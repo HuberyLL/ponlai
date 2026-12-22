@@ -1,10 +1,8 @@
 // Runs real-browser regression checks of the visual sample on a production preview, with no synthetic gameplay hooks.
 //
-// It answers "does the built page load, draw, move, pause and take its keys as it should, without
-// errors", in a real browser, on `?debug&paused&t=12&dpr=1`. The island camera: a left drag and W
-// pan it (the hand moves it by default), the wheel zooms the island view in from its start and
-// out from a nearer start (`dist=50`) to the farthest zoom, and `cameraInput=off` holds
-// it; each input step waits for the page's rendered frames.
+// In a real browser, on `?debug&paused&t=12&dpr=1`: does the built page load, draw, move, pause and
+// take its keys without errors; do a left drag and W pan the island camera, does the wheel zoom it,
+// and does `cameraInput=off` hold it.
 //
 // Usage:
 //   node tools/island/verify-scene.mjs [url] [--production]
@@ -22,8 +20,6 @@
 // GPU lock and browser: it takes the GPU lock itself, shared (docs/reference/gpu-lock.md), and drives
 // one headless Chromium page at 1672 x 941 through Playwright; no server (it needs one running).
 //
-// Cost: a few page loads and the checks' frames.
-//
 // Exit codes: 0 every check passed; 1 a check failed or the run broke.
 import '../kit/help.mjs';
 import { chromium } from 'playwright';
@@ -37,8 +33,7 @@ const base = process.argv[ 2 ] || 'http://127.0.0.1:5190';
 const out = 'artifacts/verification';
 const production = process.argv.includes( '--production' ) || base.includes( '5191' );
 await mkdir( out, { recursive: true } );
-// shared with other probes (their pixels do not depend on the GPU load), never during a timing
-// run (tools/kit/gpu-lock.mjs; released when the process exits)
+// shared with other probes (their pixels do not depend on the GPU load), never during a timing run
 await acquireGpuLock( 'verify-scene', { shared: true } );
 const browser = await chromium.launch( {
 	headless: true, channel: 'chromium',
@@ -89,8 +84,7 @@ try {
 	await page.waitForTimeout( 400 );
 	assert.equal( await page.evaluate( () => window.__PONLAI__.shared.time.value ), stopT );
 	checks.push( 'Space resumes water and vegetation, then freezes the shared simulation clock' );
-	// The hand moves the island camera by default (IslandCameraControls.ts; `cameraInput=off` holds
-	// it). Input is applied on the frames that draw it, so each step waits for rendered frames: after
+	// Input is applied on the frames that draw it, so each step waits for rendered frames: after
 	// the running page above, the paused page's next frames wait behind the GPU work it queued
 	// (FramePacer.ts, "A paused page's queue"), and a fixed wait could see no frame and no motion.
 	const drawn = ( n = 20 ) => renderedFrames( page, n );
@@ -101,8 +95,7 @@ try {
 	} );
 	const moved = ( a, b ) => b.target.map( ( v, i ) => v - a.target[ i ] );
 	const dot = ( u, v ) => u[ 0 ] * v[ 0 ] + u[ 1 ] * v[ 1 ] + u[ 2 ] * v[ 2 ];
-	// a pan moves the camera and its pivot together: the offset between them (the distance, the
-	// heading and the tilt) stays
+	// the camera and its pivot move together, so the offset between them stays
 	const panned = ( a, b ) => a.position.every( ( v, i ) => Math.abs( ( b.position[ i ] - b.target[ i ] ) - ( v - a.target[ i ] ) ) < 1e-3 );
 	const still = ( a, b ) => a.position.every( ( v, i ) => Math.abs( v - b.position[ i ] ) < 1e-3 ) && a.target.every( ( v, i ) => Math.abs( v - b.target[ i ] ) < 1e-3 );
 	const dragRight = async () => {
@@ -129,8 +122,8 @@ try {
 	const ahead = [ - start.back[ 0 ], 0, - start.back[ 2 ] ];
 	assert.ok( panned( dragged, forward ) && dot( moved( dragged, forward ), ahead ) > 0.5, `W pans the island camera forward (moved ${ moved( dragged, forward ) })` );
 	checks.push( 'A real left drag and W pan the island camera, keeping its distance, heading and tilt' );
-	// The island view starts where it frames the land, and the wheel zooms it in from there to 35 m
-	// (CameraViews.ts): the farthest zoom frames the land and its shallows.
+	// The wheel zooms in from the island view's start, which frames the land, to 35 m
+	// (CameraViews.ts).
 	await page.mouse.move( 836, 470 );
 	await page.mouse.wheel( 0, - 380 );
 	await drawn( 30 );
@@ -152,8 +145,7 @@ try {
 	await page.locator( '.lil-gui.lil-root' ).waitFor( { state: 'hidden' } );
 	assert.equal( await page.locator( '.lil-gui.lil-root' ).isVisible(), false );
 	checks.push( 'H toggles the hidden tuning controls' );
-	// From a start nearer than the farthest zoom (`dist`, m) the wheel zooms out, to the farthest zoom at most, and
-	// back in.
+	// From a start nearer than the farthest zoom (`dist`, m).
 	const loadAt = async ( query ) => {
 		await page.goto( reviewUrl( `${ base }/?debug&paused&t=12&dpr=1&${ query }` ) );
 		await page.waitForFunction( () => window.__THREE_GAME_DIAGNOSTICS__?.frame > 150, null, { timeout: 60000 } );
@@ -172,7 +164,6 @@ try {
 	const back = await pose();
 	assert.ok( back.distance < out1.distance - 1 && back.distance >= 35 - 1e-3, `the wheel zooms back in (${ out1.distance } to ${ back.distance })` );
 	checks.push( 'The wheel zooms the island view out to the farthest zoom and back in' );
-	// `cameraInput=off` holds the island view: a drag, W and the wheel leave it where it is
 	await loadAt( 'cameraInput=off' );
 	const held = await pose();
 	await dragRight();

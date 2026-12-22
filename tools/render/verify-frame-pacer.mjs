@@ -3,15 +3,14 @@
 // The frame pacer (packages/render/post/FramePacer.ts) renders on a whole divisor of the display's
 // refresh, which it estimates from the animation frames' timestamps; those jitter, so the estimate
 // wanders by a fraction of a percent. This feeds it the timestamps of 60, 120, 144 and 165 Hz
-// displays with that jitter and checks what a player gets: the tier's rate in 'auto' (60 at
-// 120 Hz, 72 at 144 Hz, every refresh at 60 Hz; 165 Hz lies on the rounding point, 2.75 refreshes
-// a frame, and takes 82.5 or 55 by the estimate, so it is not checked); the settings menu's
-// choices (every divisor at 30 fps or above, by its rate); a fixed divisor held as chosen, and on a
-// display too slow for it the largest one at 30 fps or above; and a fixed rate set right on a
-// divisor's rate (40 at 120 Hz, 72 at 144 Hz) held at that divisor however the estimate wanders,
-// not the next slower one (a 1 % cap tolerance against the estimate's 1 % boundary ran 40 at 30);
-// and 'auto' holding its divisor with late frames (it never steps to a slower rate on its own).
-// Run it after a change to the pacer; it is part of `npm run check`.
+// displays with that jitter and checks what a player gets: the tier's rate in 'auto' (60 at 120 Hz,
+// 72 at 144 Hz, every refresh at 60 Hz; 165 Hz lies on the rounding point, 2.75 refreshes a frame,
+// and takes 82.5 or 55 by the estimate, so it is not checked), its divisor held with late frames;
+// the settings menu's choices (every divisor at 30 fps or above, by its rate); a fixed divisor held
+// as chosen, and on a display too slow for it the largest one at 30 fps or above; and a fixed rate
+// set right on a divisor's rate (40 at 120 Hz, 72 at 144 Hz) held at that divisor however the
+// estimate wanders, not the next slower one. Run it after a change to the pacer; it is part of `npm
+// run check`.
 //
 // Usage:
 //   node tools/render/verify-frame-pacer.mjs
@@ -28,13 +27,12 @@ import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { FramePacer } from '../../packages/render/post/FramePacer.ts';
 
-// a seeded generator, so a failure repeats
 let seed = 12345;
 const random = () => ( ( seed = ( Math.imul( seed, 1103515245 ) + 12345 ) >>> 0 ) / 4294967296 );
 
 // `frames` more animation frames of a display at `hz` (each pacer's clock goes on from its last
-// run), their timestamps jittered by up to `jitter` ms either way, as browsers hand them to rAF;
-// returns the share of them the pacer rendered on
+// run), their timestamps jittered by up to `jitter` ms either way; returns the share of them the
+// pacer rendered on
 const clocks = new WeakMap();
 function run( pacer, hz, frames = 600, jitter = 0.4 ) {
 
@@ -46,7 +44,7 @@ function run( pacer, hz, frames = 600, jitter = 0.4 ) {
 
 }
 
-// a share of frames within 0.02; a rate within 1 % (the refresh's estimate wanders by a fraction of one)
+// a share of frames within 0.02; a rate within 1 %
 const near = ( a, b, what ) => assert.ok( Math.abs( a - b ) < 0.02, `${ what }: ${ a.toFixed( 3 ) }, expected ${ b.toFixed( 3 ) }` );
 const nearRate = ( a, b, what ) => assert.ok( Math.abs( a / b - 1 ) < 0.01, `${ what }: ${ a.toFixed( 2 ) }, expected ${ b.toFixed( 2 ) }` );
 
@@ -59,9 +57,8 @@ for ( const [ hz, divisor ] of [ [ 60, 1 ], [ 120, 2 ], [ 144, 2 ] ] ) {
 
 }
 
-// the menu's choices: every divisor whose rate is 30 fps or above (timestamps as steady as a
-// browser's on a still page, a tenth of a millisecond either way: the estimate reads the refresh to
-// a whole Hz)
+// timestamps as steady as a browser's on a still page, a tenth of a millisecond either way: the
+// estimate reads the refresh to a whole Hz
 for ( const [ hz, rates ] of [ [ 60, [ 60, 30 ] ], [ 120, [ 120, 60, 40, 30 ] ], [ 144, [ 144, 72, 48, 36 ] ], [ 165, [ 165, 82.5, 55, 41.25, 33 ] ] ] ) {
 
 	const pacer = new FramePacer( 60 );
@@ -72,8 +69,7 @@ for ( const [ hz, rates ] of [ [ 60, [ 60, 30 ] ], [ 120, [ 120, 60, 40, 30 ] ],
 
 }
 
-// a fixed divisor holds as chosen, set before the refresh is measured or after; on a display too
-// slow for it, the largest divisor at 30 fps or above
+// set before the refresh is measured or after
 for ( const hz of [ 60, 120, 144 ] ) for ( const divisor of [ 1, 2, 3, 4 ] ) for ( const early of [ true, false ] ) {
 
 	const pacer = new FramePacer( 60 );
@@ -88,8 +84,8 @@ for ( const hz of [ 60, 120, 144 ] ) for ( const divisor of [ 1, 2, 3, 4 ] ) for
 }
 assert.throws( () => new FramePacer( 60 ).setDivisor( 0 ), RangeError, 'a divisor of 0 is refused' );
 
-// a fixed rate right on a divisor's rate holds that divisor however the estimate wanders (several
-// seeds of jitter, set before and after the refresh is measured), and back to auto returns the tier's
+// several seeds of jitter, set before and after the refresh is measured; and back to auto returns
+// the tier's
 for ( const [ hz, rate, divisor ] of [ [ 120, 40, 3 ], [ 120, 60, 2 ], [ 120, 30, 4 ], [ 144, 72, 2 ], [ 144, 48, 3 ], [ 60, 30, 2 ] ] ) for ( let trial = 0; trial < 8; trial ++ ) {
 
 	const pacer = new FramePacer( 0 );
@@ -108,8 +104,8 @@ for ( const [ hz, rate, divisor ] of [ [ 120, 40, 3 ], [ 120, 60, 2 ], [ 120, 30
 
 }
 
-// 'auto' never changes its divisor on its own: frames shown late (every third rendered frame a
-// refresh behind, as on a machine that cannot hold the tier's rate) keep 60 at 120 Hz, not 40
+// Every third rendered frame is a refresh late, as on a machine that cannot hold the tier's rate:
+// 'auto' keeps 60 at 120 Hz, not 40.
 {
 
 	const pacer = new FramePacer( 60 );

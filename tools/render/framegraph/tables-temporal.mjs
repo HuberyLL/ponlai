@@ -1,10 +1,8 @@
 // The frame graph under the temporal modes (aa=taa, gt; Pipeline.declareTemporalScene): the
-// scene half Pipeline declares, mirrored in its order of
-// declaration and followed by aa=off's post passes (the temporal resolve's own passes, FSR 3's and the
-// ground truth's, and FSR 3's velocity copy before the water are not mirrored here), compiled to its expected table (passes, reads, targets, the jittered
-// span), its attachment ops with the overlay on and off, and the runtime around
-// it on a CPU mock of three's renderer (the jitter hooks around the passes that run, the opaque copy
-// and the frame-end copy). Run by tools/render/verify-framegraph.mjs.
+// scene half Pipeline declares, mirrored in its order of declaration and followed by aa=off's post
+// passes (the temporal resolve's own passes, FSR 3's and the ground truth's, and FSR 3's velocity
+// copy before the water are not mirrored here), its compiled table, its attachment ops and its
+// runtime on a CPU mock of three's renderer. Run by tools/render/verify-framegraph.mjs.
 
 import assert from 'node:assert/strict';
 import { GraphDecl, compileGraph } from '../../../packages/render/post/graph/GraphCompiler.ts';
@@ -14,17 +12,14 @@ import { BLOOM_PASSES, HAZE, declareBloomPasses, declareBloomTargets, declareHaz
 const RENDER = { of: 'render' };
 const CANVAS = { of: 'canvas' };
 
-/** The graph Pipeline declares under the temporal modes (its constructor, declareTemporalScene and
- * the post passes of declarePasses, VolumetricHaze and PhysicalBloom; the canvas
- * passes aa=off's), for the post options of a variant as tables-passes.mjs's
- * declarePipeline takes them. `debugView`: a resource name the
+/** `options` as tables-passes.mjs's declarePipeline takes them, and `debugView`: a resource name the
  * debug view keeps (its pass is left out). */
 export function declarePipelineTemporal( options = {} ) {
 
 	const o = { fsrPort: true, compositeOnce: true, meadowShadows: true, debugView: null, ...options };
 	const g = new GraphDecl();
 	const h = {};
-	// Pipeline's constructor (the scene's sample count is 1: 'scene' resolves to it)
+	// Pipeline's constructor; the scene's sample count is 1: 'scene' resolves to it
 	h.sceneColor = g.color( 'sceneColor', { size: RENDER, format: 'RGBA', type: 'HalfFloat', samples: 'scene' } );
 	h.sceneDepth = g.depth( 'sceneDepth', { size: RENDER, type: 'Float', samples: 'scene' } );
 	h.linearDepth = g.color( 'linearDepth', { size: RENDER, format: 'RG', type: 'Float' } );
@@ -41,7 +36,6 @@ export function declarePipelineTemporal( options = {} ) {
 	h.hazeVisibility = g.import( 'haze.visibility', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
 	h.hazeLight = g.import( 'haze.light', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
 	h.bloom = declareBloomTargets( g );
-	// (the meadow's screen-space shadows, after the canvas)
 	if ( o.meadowShadows ) {
 
 		h.meadowCoverage = g.color( 'meadowCoverage', { size: RENDER, format: 'RGBA', type: 'UnsignedByte', samples: 'scene' } );
@@ -97,7 +91,6 @@ export function declarePipelineTemporal( options = {} ) {
 		return { label: 'overlay', mrt: overlayMRT, jittered: true, when: () => true, whenLabel: 'rain || spray' };
 
 	} );
-	// the post passes, as under aa=off (VolumetricHaze.passes, then declarePasses')
 	const hazeReads = declareHazePasses( g, h );
 	const FOG = 'composite (air, fog, veil)';
 	g.addPass( 'postConstants', 'quad', ( b ) => ( b.read( h.surfaceDepth ), h.constants = b.write( h.constants ), { label: FOG } ) );
@@ -184,7 +177,6 @@ const opsOf = ( t, pass ) => {
 // every conditional pass of a frame with the haze's shadow, drawn directly
 const BASE = [ 'hazeShadow', 'output' ];
 
-// a CPU mock of what FrameGraph calls on three's renderer (as tables-runtime.mjs's)
 function mockRenderer( log ) {
 
 	let target = null, mrt = null;
@@ -212,7 +204,6 @@ export const checks = [
 		const scene = s.passes.slice( 0, TEMPORAL_SCENE.length ).map( ( p ) => ( { name: p.name, kind: p.kind, label: p.label, when: p.when, jittered: p.jittered, writes: p.writes, depth: p.depth, target: p.target } ) );
 		assert.deepEqual( scene, TEMPORAL_SCENE );
 		for ( const p of s.passes ) if ( READS[ p.name ] ) assert.deepEqual( p.reads, READS[ p.name ], p.name );
-		// the post passes are aa=off's, none jittered
 		assert.ok( s.passes.slice( TEMPORAL_SCENE.length ).every( ( p ) => ! p.jittered ) );
 		assert.deepEqual( s.jitterSpan, [ 'meadowDepth', 'overlay' ] );
 		assert.deepEqual( s.copies, [] );
@@ -246,7 +237,7 @@ export const checks = [
 		// the overlay is the last pass into the scene target: its velocity (read by nothing until the
 		// resolve) and its depth go
 		assert.deepEqual( opsOf( wet, 'overlay' ), { colors: [ col( 'sceneColor', 'load', 'store' ), col( 'velocity', 'load', 'discard' ) ], depth: dep( 'sceneDepth', false, 'load', 'discard' ), rewrite: true } );
-		// (and the meadow's coverage, which nothing reads at one sample, after its own pass)
+		// and the meadow's coverage, which nothing reads at one sample, after its own pass
 		assert.equal( wet.rewrites, 2 );
 		const dry = c.ops( 'derived', c.maskOf( BASE ) );
 		assert.deepEqual( opsOf( dry, 'water' ), { colors: [ col( 'sceneColor', 'load', 'store' ), col( 'velocity', 'load', 'discard' ) ], depth: dep( 'sceneDepth', true, 'load', 'store' ), rewrite: true } );

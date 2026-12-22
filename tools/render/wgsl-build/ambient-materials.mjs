@@ -1,12 +1,12 @@
 // tools/render/wgsl-build.mjs's entry for the lit materials that read the ambient volume
-// (packages/render/lighting/AmbientSample.ts): a game prop (degree 2) twice, as two materials of one model, to
-// check that the second's code names its own bindings; the islanders' lit figure (characters/); the bamboo's culms and leaves (degree 1, as the page draws
-// them: wgsl-build/plants.mjs); a surface with the
-// meadow's reading (degree 1, straight above the point); and a surface with an under-water share
-// at degree 1 (the terrain's and the stones' reading, without the terrain's own inputs). The
-// specular's relight reads the environment's own harmonics from an AmbientRelight over a sky that
-// has projected nothing (its storage buffer of zeros). With `--q "flags=ambientVolume:0"` the same materials build on the
-// environment's irradiance, for a comparison with the code before the volume.
+// (packages/render/lighting/AmbientSample.ts): a game prop (degree 2) twice, as two materials of
+// one model, to check that the second's code names its own bindings; the islanders' lit figure
+// (characters/); the bamboo's culms and leaves (degree 1, as the page draws them:
+// wgsl-build/plants.mjs); a surface with the meadow's reading (degree 1, straight above the point);
+// and a surface with an under-water share at degree 1 (the terrain's and the stones' reading,
+// without the terrain's own inputs). The specular's relight reads the environment's own harmonics
+// from an AmbientRelight over a sky that has projected nothing (its storage buffer of zeros). With
+// `--q "flags=ambientVolume:0"` the same materials build on the environment's irradiance.
 //
 // Stand-ins: a small lattice (the sizes reach the shaders through uniforms only), one directional
 // light and no environment (the materials' environment terms build as zero): the counts are each
@@ -31,7 +31,7 @@ export default async function ( { renderer } ) {
 	const nx = 3, ny = 2, nz = 4;
 	const lattice = { x0: 0, y0: - 2, z0: 0, spacing: 2, nx, ny, nz, probes: new Float32Array( ( nx * ny * nz + ny ) * PROBE_STRIDE ) };
 	const volume = new AmbientVolume( lattice );
-	// (absent before the volume's materials: the entry then builds the same materials without it)
+	// absent before the volume's materials: the entry then builds the same materials without it
 	const sample = await import( '../../../packages/render/lighting/AmbientSample.ts' ).catch( () => null );
 	sample?.installAmbientVolume( volume );
 	if ( sample?.installEnvironmentHarmonics ) {
@@ -49,7 +49,7 @@ export default async function ( { renderer } ) {
 	light.position.set( 1, 2, 1 );
 	scene.add( light );
 	const camera = new THREE.PerspectiveCamera();
-	// a box with every attribute the materials read (zeros)
+	// every attribute the materials read, in zeros
 	const box = () => {
 
 		const geometry = new THREE.BoxGeometry();
@@ -60,7 +60,6 @@ export default async function ( { renderer } ) {
 	};
 	const draw = ( material, geometry = box() ) => ( { material, object: new THREE.Mesh( geometry, material ), scene, camera } );
 
-	// a plain surface on a lighting model of its own choosing
 	const surface = ( name, model ) => {
 
 		const material = new THREE.MeshStandardNodeMaterial( { roughness: 0.8, metalness: 0 } );
@@ -76,7 +75,7 @@ export default async function ( { renderer } ) {
 		wet: { tint: 0.75, roughness: 0.35 },
 		light: { scale: float( 1 ), translucency: 0, ambient: { bands: 1, offset: 'up' } },
 	} );
-	// the leaves' atlas (painted on canvases in the page)
+	// painted on canvases in the page
 	const atlasTexture = ( name ) => {
 
 		const texture = new THREE.DataTexture( new Uint8Array( 4 ), 1, 1 );

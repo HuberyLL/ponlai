@@ -164,7 +164,7 @@ export const checks = [
 		g.setExtents( extents( 64, 32 ) );
 		g.execute( {} );
 		const inits = r.log.filter( ( e ) => e[ 0 ] === 'init' ).map( ( e ) => e[ 1 ] );
-		// (the surface target shares nothing: it initialises itself when the pass draws into it)
+		// the surface target shares nothing: it initialises itself when the pass draws into it
 		assert.equal( inits.length, 3, 'opaque and overlay (they share sceneColor and the depth) and the copy destination\'s own target' );
 		assert.deepEqual( inits.slice( 0, 2 ), drawn.slice( 0, 2 ), 'in declaration order' );
 		assert.ok( ! inits.includes( drawn[ 2 ] ), 'a target that shares nothing is not initialised ahead' );
@@ -185,7 +185,6 @@ export const checks = [
 		assert.deepEqual( [ overlayRT.width, overlayRT.height, opaqueRT.width ], [ 40, 20, 40 ] );
 		assert.equal( r.log.filter( ( e ) => e[ 0 ] === 'init' ).length, 3 );
 		assert.ok( r.log.findIndex( ( e ) => e[ 0 ] === 'copy' ) > 2, 'initialised before the frame-end copy' );
-		// no resize: no initialisation
 		r.log.length = 0;
 		g.setExtents( extents( 40, 20 ) );
 		g.execute( {} );

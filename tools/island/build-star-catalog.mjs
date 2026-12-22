@@ -1,7 +1,5 @@
 // Packs the Yale Bright Star Catalogue into the compact star list the night sky draws.
 //
-// It answers "how was public/sky/stars.bin made": run it again only to rebuild it from the catalogue.
-//
 // Usage:
 //   node tools/island/build-star-catalog.mjs <bsc5 catalog.gz> [public/sky/stars.bin]
 //
@@ -21,9 +19,6 @@
 // stdout: the target, the star count, the magnitude range and the size.
 //
 // GPU lock and browser: neither (docs/reference/gpu-lock.md).
-//
-// Cost: one pass over a small catalogue.
-//
 // Exit codes: 0 written; 1 no catalogue given or an unreadable one (an uncaught error).
 import '../kit/help.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';

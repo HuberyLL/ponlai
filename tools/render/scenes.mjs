@@ -2,10 +2,9 @@
 //
 // A test scene (scenes.html, app/scenes/; docs/reference/url-options.md, The test scenes) is a few
 // objects on level ground under the sky or in the open sea, built from the render pipeline alone,
-// so it loads in a second or two and a whole scene is captured in a minute or two. Run it first
-// after a change to the render pipeline, before the island is loaded at all: `--check` against the
-// reference answers whether anything changed, and the readings give the scene's radiance, exposure
-// and lighting.
+// so it loads in a second or two. Run it first after a change to the render pipeline, before the
+// island is loaded at all: `--check` against the reference answers whether anything changed, and
+// the readings give the scene's radiance, exposure and lighting.
 //
 // Usage:
 //   node tools/render/scenes.mjs <baseUrl> <outDir> [--scenes ball,sea] [--times a,b] [--views a,b]
@@ -33,16 +32,13 @@
 //
 // For each scene it opens one page, and for each of the scene's times and views jumps to the time
 // (`__PONLAI__.establishScene`, the first by the load itself), renders a frame at the jump's
-// camera, moves to the view (`scenePage.setView`), waits until the page is ready and captures it.
-// The scenes, their views, times and readings are the page's own (`__PONLAI__.scenePage`): this
-// tool names none. `--scenes`, `--times` and `--views` take the named ones only (a name no scene
-// has is an error).
+// camera, moves to the view (`scenePage.setView`) and captures it. The scenes, their views, times
+// and readings are the page's own (`__PONLAI__.scenePage`): a name in `--scenes`, `--times` or
+// `--views` that no scene has is an error.
 //
-// Without `--scenes` it captures the scenes whose captures are bit-identical between runs: `ball`,
-// `empty`, `plants` and `instances`. `sea` is captured only when `--scenes` names it, and is judged by its
-// readings: its captures differ between two loads by a level or so in scattered pixels over the
-// water, so they are not compared with a reference and `--verify` does not hold for it. Named, it
-// takes every option as the others do.
+// The default scenes are those whose captures are bit-identical between runs. `sea` is judged by
+// its readings: its captures differ between two loads by a level or so in scattered pixels over the
+// water, so they are not compared with a reference and `--verify` does not hold for it.
 //
 // Guarantees:
 // - A capture is a paused page in the test mode (`debug&paused&t=12&quality=<the default tier>`;
@@ -51,22 +47,19 @@
 //   loop stopped. A capture still changing at the cap fails the run.
 // - Images are compared by their decoded pixels, exactly: no tolerance anywhere.
 // - `--verify`: every capture is taken on one page in the listed order, on a second page in the
-//   reverse order (so each capture is taken twice, each time after another scene before it), and on
-//   a fresh page loaded at that time. This proves that a capture is reproducible, and that a jump to
-//   a time draws what a load of that time draws.
-// - `--rebuild n`: after the first page's captures, the page disposes its scene and starts a new
-//   one n times (`__PONLAI__.rebuild()`: packages/render/assemble/StartScene.ts `dispose`,
+//   reverse order (so each time after another scene before it), and on a fresh page loaded at that
+//   time. This proves that a capture is reproducible, and that a jump to a time draws what a load
+//   of that time draws.
+// - `--rebuild n`: the page disposes its scene and starts a new one n times
+//   (`__PONLAI__.rebuild()`: packages/render/assemble/StartScene.ts `dispose`,
 //   packages/render/SceneDispose.ts), then every capture is taken again in the same order. Each
-//   must equal the first to the pixel, with the same draw calls, triangles, geometries and textures
-//   in the diagnostics (not the compute calls, which a bake in the captured frame adds to): so a
-//   scene started after another's dispose draws as the page's first did, and the disposed one left
+//   must also have the same draw calls, triangles, geometries and textures in the diagnostics (not
+//   the compute calls, which a bake in the captured frame adds to): so the disposed scene left
 //   nothing drawing.
 // - `--check`: a capture without a reference fails. `--write-ref` writes a `reference.json` in each
 //   scene's folder (the commit served, the browser and the size), so a run that writes some scenes
 //   leaves the others' records as they were. A reference holds for the browser and the size it was
 //   captured with.
-// - `--look ponlai` loads the scenes with `renderLook=ponlai`; each look has its own output folder
-//   and reference.
 //
 // Readings: with the loop stopped on the captured frame, `scenePage.read()` gives each reading the
 // view's frame holds: its box, the scene's linear radiance there before the display chain
@@ -136,15 +129,12 @@ const outDir = path.join( path.resolve( positional[ 1 ] ), look );
 const refDir = path.resolve( options.ref ?? path.join( 'artifacts/scenes/reference', look ) );
 const list = ( text ) => text === undefined ? null : text.split( ',' ).map( ( s ) => s.trim() ).filter( Boolean );
 const wanted = { scenes: list( options.scenes ), times: list( options.times ), views: list( options.views ) };
-// the scenes captured where none is named: the page's scenes (the `scene` option's values:
-// packages/render/Settings.ts) whose captures are bit-identical between runs, so all but `sea`
 const DEFAULT_SCENES = [ 'ball', 'empty', 'plants', 'instances' ];
 const sceneNames = wanted.scenes ?? DEFAULT_SCENES;
 
 let common = `debug&paused&t=12&quality=${ DEFAULT_QUALITY }`;
 if ( look === 'ponlai' ) common += '&renderLook=ponlai';
 if ( options.q ) common += `&${ options.q }`;
-// a time's whole query: the common part, the scene and the time's own options over them
 const queryOf = ( scene, time ) => {
 
 	const p = new URLSearchParams( `scene=${ scene }&${ common }` );
@@ -153,7 +143,6 @@ const queryOf = ( scene, time ) => {
 
 };
 
-// the slot lease from capture to capture (ms), as capture.mjs's worker's
 const LEASE = 20000;
 let lockWaited = 0;
 async function slot( label ) {
@@ -180,8 +169,8 @@ async function open( query ) {
 
 }
 
-// Jumps the page to a time: the scene established, the loop running, a frame rendered at the
-// jump's camera before a view moves it (as a load renders its first frames: packages/render/assemble/SceneJump.ts).
+// The view moves only after a frame at the jump's camera, as a load renders its first frames
+// (packages/render/assemble/SceneJump.ts).
 async function jump( page, query ) {
 
 	await page.evaluate( async ( q ) => {
@@ -195,9 +184,7 @@ async function jump( page, query ) {
 
 }
 
-// Moves to a view, waits until the page is ready (the floor's frames and the loading screen gone,
-// the settled signal, the rendered output stable with the loop stopped) and captures it. Returns the PNG, the
-// readiness record, the diagnostics and the readings.
+// Returns the PNG, the readiness record, the diagnostics and the readings.
 async function captureView( page, view ) {
 
 	await page.evaluate( ( v ) => {
@@ -218,8 +205,7 @@ async function captureView( page, view ) {
 
 }
 
-// the mean of a decoded image over a box (fractions of the frame from its top-left corner), as
-// fractions of 255
+// the box in fractions of the frame from its top-left corner, the mean as fractions of 255
 function codeOver( image, [ bx, by, bw, bh ] ) {
 
 	const x0 = Math.max( 0, Math.floor( bx * image.width ) ), x1 = Math.min( image.width, Math.ceil( ( bx + bw ) * image.width ) );
@@ -231,7 +217,6 @@ function codeOver( image, [ bx, by, bw, bh ] ) {
 
 }
 
-// how two captures differ, for a failure's line
 function difference( a, b ) {
 
 	const c = compareFrames( decodePng( a ), decodePng( b ) );
@@ -249,7 +234,6 @@ const selected = ( names, wantedNames, what, scene ) => {
 };
 
 const all = [], shots = new Map(), counts = new Map();
-// what the diagnostics count of a captured frame: the work drawn and the memory held
 const countsOf = ( diag ) => JSON.stringify( [ 'calls', 'triangles', 'geometries', 'textures' ].map( ( k ) => [ k, diag[ k ] ] ) );
 const verifyDir = path.join( outDir, 'verify' );
 let shotCount = 0;
@@ -261,7 +245,8 @@ try {
 		// ---------------------------------------------------------------- the scene's page: every capture
 		await slot( scene );
 		let t0 = Date.now();
-		// (the page's lists first, from a load at the scene's defaults: the first time's query follows)
+		// the page's lists first, from a load at the scene's defaults: the first time's query
+		// follows
 		let { page, errors } = await open( queryOf( scene, { query: '' } ) );
 		const declared = await page.evaluate( () => { const s = window.__PONLAI__.scenePage; return { about: s.about, views: s.views, times: s.times }; } );
 		const times = declared.times.filter( ( t ) => ! wanted.times || wanted.times.includes( t.name ) );
@@ -361,7 +346,8 @@ try {
 			for ( const view of views ) {
 
 				const key = `${ scene }/${ time.name }.${ view }`;
-				// (the first view by the load alone; the others after a jump to the same time, as on the first page)
+				// the first view by the load alone; the others after a jump to the same time, as on
+				// the first page
 				if ( view !== views[ 0 ] ) await jump( page, queryOf( scene, time ) );
 				const shot = await captureView( page, view );
 				shotCount ++;

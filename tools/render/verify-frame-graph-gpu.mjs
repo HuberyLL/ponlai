@@ -1,11 +1,10 @@
 // Checks on the GPU that three draws the frame graph's passes into their MRT layouts as the graph expects.
 //
-// It covers the frame graph's compile path (packages/render/post/graph/Compile.ts, the refusal of a
-// material under two MRTs that blend differently in packages/render/three/DrawBuilds.ts) and its
-// warm-up, the blends per attachment the temporal modes rest on, and the app's own materials under
-// their passes' MRT. The graph's compiler and runtime on the CPU are checked by
-// tools/render/verify-framegraph.mjs. Run it after a change to the draw builds, the graph's compile
-// or warm-up, the motion MRTs, or an upgrade of three
+// It covers the frame graph's compile path (packages/render/post/graph/Compile.ts,
+// packages/render/three/DrawBuilds.ts) and its warm-up, the blends per attachment the temporal
+// modes rest on, and the app's own materials under their passes' MRT. The graph's compiler and
+// runtime on the CPU are checked by tools/render/verify-framegraph.mjs. Run it after a change to
+// the draw builds, the graph's compile or warm-up, the motion MRTs, or an upgrade of three
 // (packages/render/three/README.md).
 //
 // Usage:
@@ -15,23 +14,21 @@
 //   url   the dev server (default http://127.0.0.1:5190); it imports the source modules into the page
 //
 // What it checks, each a failure when broken:
-// 1. MRT cache keys, on fresh renderers in a bare page. One material is drawn into a single
-//    target without an MRT and into a two-attachment target with mrt( { output, velocity } ), in
-//    both orders; then again with each draw compiled first through the warm-up's compile
-//    (`compileInto`, under the draw's target and MRT), whose draw must then create no pipeline.
-//    Each draw's fragment shader must have the outputs its target has (one, or two) and every
-//    attachment the values the material writes. One material under two MRTs of one layout that
-//    blend the velocity differently: the warm-up's compile must refuse it, and compile it under two
-//    that blend alike; a control shows the fault the refusal guards against, the second MRT's draw
-//    blending as the first's (three r187 keys the pipeline by neither); it must fail, and once it
-//    passes, three keys the blends itself and the refusal can go. A scene of two meshes
-//    is compiled under the MRT with three's own compileAsync (since r187 it builds each draw under
-//    the binding it was called with, so the MRT is unbound before the second mesh builds) and
-//    through `compileInto`; both must give each mesh the velocity output.
-// 2. What the temporal frame graph rests on, in three r187 (bare page): blending
-//    per attachment comes only from the renderer's context MRT, here Motion.ts's sceneMRT and
-//    overlayMRT, the passes' own. Into a two-attachment target
-//    (`sceneColor`, `velocity`, half float, as the graph names them), each read back:
+// 1. MRT cache keys, on fresh renderers in a bare page. One material is drawn into a single target
+//    without an MRT and into a two-attachment target with mrt( { output, velocity } ), in both
+//    orders; then again with each draw compiled first through the warm-up's compile
+//    (`compileInto`), whose draw must then create no pipeline. Each draw's fragment shader must
+//    have the outputs its target has and every attachment the values the material writes. One
+//    material under two MRTs of one layout that blend the velocity differently: the warm-up's
+//    compile must refuse it, and compile it under two that blend alike. A control shows the fault
+//    the refusal guards against, the second MRT's draw blending as the first's (three r187 keys the
+//    pipeline by neither); it must fail, and once it passes, three keys the blends itself and the
+//    refusal can go. A scene of two meshes is compiled under the MRT, unbound before the second
+//    mesh builds, with three's own compileAsync and through `compileInto`; both must give each mesh
+//    the velocity output.
+// 2. What the temporal frame graph rests on, in three r187 (bare page): blending per attachment
+//    comes only from the renderer's context MRT, here Motion.ts's sceneMRT and overlayMRT. Into a
+//    two-attachment target (`sceneColor`, `velocity`, half float), each read back:
 //    - the scene MRT's clear: the colour takes the renderer's clear colour, the velocity its own
 //      clear colour (0, 0, 1, 0);
 //    - a base draw writes its velocity; an overlay drawn under the overlay MRT (the colour with the
@@ -46,15 +43,13 @@
 // 3. The app (`?debug`), in its default mode, under off, and under taa without the meadow's screen
 //    shadows: the warm-up done (FrameGraph.warmStats), and no pipeline created in the 60 frames
 //    after its first 60.
-// 4. The app's own materials (the page under taa without meadow shadows): a vegetation mesh with its depth copy (the meadow's
-//    near draw, a plain mesh whose blades its compute pass generates in the probe's renderer for
-//    the probe's camera and draws from indirect arguments), under a shadow-casting sun (whose pass
-//    builds their nodes without an MRT), drawn by a fresh renderer into a plain target and into its
-//    pass's layout and MRT (the scene MRT), in both orders; and the storm's spray, whose
-//    fragmentNode is an output struct of the overlay pass's three attachments, into that layout
-//    under the overlay MRT; drawn and warmed (`compileInto` first). Each draw needs its own
-//    pipeline (a warmed one none), a fragment shader with one output per attachment, and the
-//    vegetation's velocity its motion class over a tenth of the target.
+// 4. The app's own materials (the page under taa without meadow shadows), drawn by a fresh
+//    renderer: a vegetation mesh with its depth copy (the meadow's near draw), under a
+//    shadow-casting sun (whose pass builds their nodes without an MRT), into a plain target and
+//    into its pass's layout and MRT, in both orders; and the storm's spray into the overlay pass's;
+//    drawn and warmed (`compileInto` first). Each draw needs its own pipeline (a warmed one none),
+//    a fragment shader with one output per attachment, and the vegetation's velocity its motion
+//    class over a tenth of the target.
 //
 // Output: on stdout, `ok` or `FAIL` per check; the report as JSON in
 // artifacts/verification/frame-graph-gpu.json.
@@ -105,15 +100,14 @@ try {
 	report.mrt = await page.evaluate( probeMrt );
 	for ( const c of report.mrt.cases ) check( c.pass === c.expected, `${ c.name }: ${ c.detail }${ c.expected ? '' : ' (a control: expected to fail)' }` );
 
-	// ---- 2. the temporal graph's blends and copies
 	report.temporal = await page.evaluate( probeTemporal );
 	for ( const c of report.temporal.cases ) check( c.pass, `${ c.name }: ${ c.detail }` );
 	check( pageErrors.length === 0, `no page errors${ pageErrors.length ? `: ${ pageErrors.slice( 0, 3 ).join( '; ' ) }` : '' }` );
 	await page.close();
 
-	// ---- 3. the app, in its default mode (taa), under off, and under taa without the meadow's
-	// screen shadows; 4. the real materials, on the last (there the depth copies draw in the scene's
-	// pass, with its MRT)
+	// in the default mode (taa), under off, and under taa without the meadow's screen shadows; 4.
+	// the real materials, on the last (there the depth copies draw in the scene's pass, with its
+	// MRT)
 	for ( const [ mode, query ] of [ [ 'default mode', '' ], [ 'off', '&aa=off' ], [ 'taa without meadow shadows', '&aa=taa&flags=meadowShadows:false' ] ] ) {
 
 		const app = await browser.newPage( { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 } );
@@ -176,7 +170,6 @@ assert.equal( failed, false, 'frame graph GPU probe failed' );
 
 async function probeMrt() {
 
-	// three as the dev server serves it to src modules (the same module instances)
 	const source = await ( await fetch( '/packages/render/post/graph/ExtentUniforms.ts' ) ).text();
 	const url = ( name ) => source.match( new RegExp( `from\\s*["'](/[^"']*${ name }[^"']*)["']` ) )?.[ 1 ];
 	const THREE = await import( url( 'three_webgpu' ) );
@@ -194,7 +187,6 @@ async function probeMrt() {
 		await renderer.init();
 		renderer.setClearColor( new THREE.Color( CLEAR[ 0 ], CLEAR[ 1 ], CLEAR[ 2 ] ), CLEAR[ 3 ] );
 		const device = renderer.backend.device;
-		// fragment shader modules by label, and pipelines created
 		const modules = new Map();
 		const counts = { pipelines: 0, errors: [] };
 		const createShaderModule = device.createShaderModule.bind( device );
@@ -228,7 +220,6 @@ async function probeMrt() {
 		return rt;
 
 	};
-	// one material per case, named for its shader modules; the MRT's velocity is a constant
 	const material = () => {
 
 		const m = new THREE.MeshBasicNodeMaterial();
@@ -272,8 +263,7 @@ async function probeMrt() {
 
 	}
 
-	// the material drawn without and with the MRT, in `order`; `warm`: each draw compiled first
-	// through the warm-up's compile under its own target and MRT, the draw then creating no pipeline
+	// `warm`: each draw is compiled first under its own target and MRT
 	async function orders( order, warm ) {
 
 		const env = await setup();
@@ -306,9 +296,7 @@ async function probeMrt() {
 
 	}
 
-	// one material under two MRTs of one layout that blend the velocity differently: three r187
-	// keys the pipeline by neither (a control: drawn, the second MRT's draw blends as the first's),
-	// and the warm-up's compile refuses it (three/DrawBuilds.ts); two MRTs that blend alike compile
+	// DrawBuilds.ts refuses the second, additive MRT; the control draws it
 	const blendedMrt = ( blending ) => {
 
 		const mrt = velocityMrt();
@@ -361,15 +349,12 @@ async function probeMrt() {
 
 	}
 
-	// a scene of two meshes compiled under the MRT, the MRT unbound before the second one builds:
-	// three's own compileAsync (r187 builds each draw under the binding of its call) and the
-	// warm-up's compile both build the two under it
 	for ( const bound of [ false, true ] ) {
 
 		const env = await setup();
 		const scene = new THREE.Scene();
 		const camera = new THREE.OrthographicCamera( - 1, 1, 1, - 1, 0, 1 );
-		// (two shaders: materials of one code would share the first one's program)
+		// two shaders: materials of one code would share the first one's program
 		const ms = [ material(), material() ];
 		ms[ 1 ].colorNode = TSL.vec4( ...VELOCITY );
 		for ( const m of ms ) {
@@ -410,7 +395,7 @@ async function probeTemporal() {
 
 	const SIZE = 4;
 	const CLEAR = [ 0.125, 0.25, 0.375, 1 ];
-	// the base's colour and velocity, the overlays' and the additive draw's (halves represent them exactly)
+	// half floats represent them exactly
 	const C0 = [ 0.25, 0.5, 0.75, 1 ], V0 = [ 0.125, - 0.25, 0.375, 0.25 ];
 	const C1 = [ 1, 0.5, 0, 0.5 ], V1 = [ 0.75, 0.75, 0.5, 0.625 ];
 	const C2 = [ 0.5, 0.25, 0.125, 0.5 ], V2 = [ 0.875, 0.875, 0.875, 0.125 ];
@@ -424,8 +409,7 @@ async function probeTemporal() {
 	renderer.backend.device.addEventListener( 'uncapturederror', ( e ) => errors.push( e.error.message.split( '\n' )[ 0 ] ) );
 	renderer.onError = ( e ) => errors.push( String( e?.message ?? e ).split( '\n' )[ 0 ] );
 
-	// the graph's scene target under the temporal modes: the colour and the motion vectors, named as
-	// its resources (an MRT finds its outputs, and its blend modes, by the textures' names)
+	// an MRT finds its outputs, and its blend modes, by the textures' names
 	const sceneTarget = () => {
 
 		const rt = new THREE.RenderTarget( SIZE, SIZE, { count: 2, type: THREE.HalfFloatType, depthBuffer: false } );
@@ -434,13 +418,13 @@ async function probeTemporal() {
 		return rt;
 
 	};
-	// Motion.ts's MRTs: the scene MRT draws the colour with the material's blending, overwrites the
-	// velocity (no blend mode) and clears it to ( 0, 0, 1, 0 ); the overlay MRT draws the colour with
-	// the material's blending and keeps the velocity's rgb (Zero / One), its alpha the larger (One /
+	// the scene MRT draws the colour with the material's blending, overwrites the velocity (no
+	// blend mode) and clears it to ( 0, 0, 1, 0 ); the overlay MRT draws the colour with the
+	// material's blending and keeps the velocity's rgb (Zero / One), its alpha the larger (One /
 	// One, Max). Each material below gives its velocity through its own MRT node or outputStruct.
 	const { sceneMRT, overlayMRT } = await import( '/packages/render/post/Motion.ts' );
 
-	// a material writing a colour and (through its mrtNode) a velocity; `blending` makes it transparent
+	// the velocity goes through its mrtNode; `blending` makes it transparent
 	const meshMaterial = ( colour, velocity, blending = null ) => {
 
 		const m = new THREE.MeshBasicNodeMaterial();
@@ -457,7 +441,7 @@ async function probeTemporal() {
 		return m;
 
 	};
-	// a fragmentNode material writing both attachments by position, as the rain's drops and the spray do
+	// writes both attachments by position, as the rain's drops and the spray do
 	const structMaterial = ( colour, velocity, blending ) => {
 
 		const m = new THREE.NodeMaterial();
@@ -488,7 +472,6 @@ async function probeTemporal() {
 		renderer.setMRT( null );
 
 	};
-	// one texel's channels (a red target's one)
 	const read = async ( rt, index ) => {
 
 		const data = await renderer.readRenderTargetPixelsAsync( rt, 1, 1, 1, 1, index );
@@ -508,7 +491,6 @@ async function probeTemporal() {
 
 	};
 
-	// the scene MRT's clear
 	const a = sceneTarget();
 	clearOnly( a, sceneMRT );
 	await expect( 'scene MRT clear: the renderer\'s clear colour, the velocity ( 0, 0, 1, 0 )', a, CLEAR, [ 0, 0, 1, 0 ] );
@@ -521,13 +503,11 @@ async function probeTemporal() {
 	colour = additive( colour, C2 );
 	draw( a, overlayMRT, structMaterial( C2, V2, THREE.AdditiveBlending ), false );
 	await expect( 'overlay MRT, additive outputStruct material with a smaller alpha: colour added, velocity unchanged', a, colour, [ V0[ 0 ], V0[ 1 ], V0[ 2 ], Math.max( V0[ 3 ], V1[ 3 ], V2[ 3 ] ) ] );
-	// a transparent additive material under the scene MRT overwrites the velocity
 	const b = sceneTarget();
 	draw( b, sceneMRT, meshMaterial( C0, V0 ), true );
 	draw( b, sceneMRT, meshMaterial( C3, V3, THREE.AdditiveBlending ), false );
 	await expect( 'scene MRT, transparent additive material: colour added, velocity overwritten', b, additive( C0, C3 ), V3 );
 
-	// copyTextureToTexture between single-sampled render-target textures
 	const copyCase = async ( name, make, value ) => {
 
 		const src = make(), dst = make();
@@ -552,14 +532,7 @@ async function probeTemporal() {
 
 }
 
-// In the app's page under taa (dev server): the cache keys with the app's own materials, a
-// vegetation mesh (its depth copy and its shaded draw, and a shadow pass over them, which builds
-// their nodes without an MRT), drawn by a fresh renderer into a plain target and into the target
-// and MRT its pass draws with (the scene MRT), in both orders, and the storm's spray into the
-// overlay pass's target and MRT (it draws nowhere else), each again with each draw compiled first
-// by the warm-up's compile (`compileInto`). Every draw of the material must have its own pipeline for its layout (a
-// second draw into the other layout makes a new one; a warmed draw makes none), its fragment
-// shader as many outputs as its target has attachments, and the vegetation's velocity its class.
+// In the app's page (the header's 4).
 async function probeReal() {
 
 	const source = await ( await fetch( '/packages/render/post/graph/ExtentUniforms.ts' ) ).text();
@@ -571,10 +544,9 @@ async function probeReal() {
 	const SIZE = 64;
 	const cases = [];
 
-	// the subjects: a vegetation mesh with its depth copy, and the spray. The vegetation is the
-	// meadow's near draw (Grass.ts): a plain mesh whose blades a compute pass generates for the view
-	// it draws in, drawn from indirect arguments (`grassCulled`); no vegetation kind casts into the
-	// sun's map today, so its copy is made to cast, see `stage`.
+	// The vegetation is the meadow's near draw (Grass.ts): a plain mesh whose blades a compute pass
+	// generates for the view it draws in, drawn from indirect arguments (`grassCulled`). No
+	// vegetation kind casts into the sun's map today, so its copy is made to cast, see `stage`.
 	let vegetation = null;
 	s.scene.traverse( ( o ) => { if ( ! vegetation && o.isMesh && ! o.isInstancedMesh && o.userData.grassCulled === true && o.material?.userData?.vegetation === true && o.children.length > 0 ) vegetation = o; } );
 	const spray = s.stormSea?.spray?.mesh ?? null;
@@ -632,15 +604,15 @@ async function probeReal() {
 		names.forEach( ( name, i ) => {
 
 			rt.textures[ i ].name = name;
-			// (the metering illuminance has one channel, as Pipeline.ts declares it)
+			// the metering illuminance has one channel, as Pipeline.ts declares it
 			if ( name === METER_LIGHT ) rt.textures[ i ].format = THREE.RedFormat;
 
 		} );
 		return rt;
 
 	};
-	// the fragment stage's outputs: its entry point's return type, a location or a struct of them
-	// (its inputs, the varyings, have locations too)
+	// its entry point's return type, a location or a struct of them (its inputs, the varyings, have
+	// locations too)
 	const outputs = ( code ) => {
 
 		const ret = code?.match( /fn main\b[^{]*?->\s*(@location|[A-Za-z_]\w*)/ )?.[ 1 ];
@@ -664,9 +636,9 @@ async function probeReal() {
 
 		const scene = new THREE.Scene();
 		const copy = mesh.clone();
-		// (a clone leaves out the draw's handlers, which for the meadow generate its blades for the
-		// camera in the renderer that draws and set the indirect arguments; its depth copy's call the
-		// mesh's)
+		// a clone leaves out the draw's handlers, which for the meadow generate its blades for the
+		// camera in the renderer that draws and set the indirect arguments; its depth copy's call
+		// the mesh's
 		const sources = [], copies = [];
 		mesh.traverse( ( o ) => sources.push( o ) );
 		copy.traverse( ( o ) => copies.push( o ) );
@@ -685,10 +657,9 @@ async function probeReal() {
 			} : after;
 
 		} );
-		// (a vegetation subject casts here whether or not its kind does on the page, so the shadow
-		// pass builds its nodes)
+		// so the shadow pass builds its nodes
 		if ( mesh.material?.userData?.vegetation === true ) copy.castShadow = true;
-		// (the spray hides in calm weather)
+		// the spray hides in calm weather
 		copy.traverse( ( o ) => {
 
 			o.frustumCulled = false;
@@ -728,7 +699,7 @@ async function probeReal() {
 		sun.castShadow = true;
 		sun.shadow.mapSize.set( 256, 256 );
 		Object.assign( sun.shadow.camera, { left: - 4 * r, right: 4 * r, top: 4 * r, bottom: - 4 * r, near: 0.1, far: 40 * r } );
-		// (the shadow pass sees the subject on either layer: see `shadow` below)
+		// the shadow pass sees the subject on either layer: see `shadow` below
 		sun.shadow.camera.layers.enableAll();
 		scene.add( sun, sun.target );
 		const camera = new THREE.PerspectiveCamera( 40, 1, 0.05, 100 * r );
@@ -747,8 +718,8 @@ async function probeReal() {
 
 		const env = await setup();
 		const { scene, camera, copy, sun } = stage( subject.mesh );
-		// (the meadow skips its generation for a view it generated last, in whichever renderer: this
-		// fresh one must generate its own)
+		// the meadow skips its generation for a view it generated last, in whichever renderer: this
+		// fresh one must generate its own
 		subject.mesh.parent?.userData?.blades?.key?.fill( NaN );
 		const plainRt = target( [ 'output' ] ), passRt = target( subject.layout );
 		const results = [];
@@ -769,7 +740,7 @@ async function probeReal() {
 			env.renderer.render( scene, camera );
 			env.renderer.setRenderTarget( null );
 			env.renderer.setMRT( null );
-			// (other draws of the meadow's geometry draw every record: see `stage`)
+			// other draws of the meadow's geometry draw every record: see `stage`
 			copy.traverse( ( o ) => { if ( o.userData.grassCulled ) o.geometry.indirect = null; } );
 			await env.renderer.backend.device.queue.onSubmittedWorkDone();
 			const result = { step, pipelinesAtDraw: env.pipelines.slice( p0 ).filter( ( label ) => label.includes( subject.name ) ).length, shadowPipelines: env.pipelines.slice( p0 ).filter( ( label ) => label.includes( 'ShadowMaterial' ) ).length };
@@ -802,7 +773,6 @@ async function probeReal() {
 			// warmed: no draw builds a pipeline of the subject's; drawn: its first draw into each
 			// layout builds one
 			&& ( warm ? drawn.every( ( r ) => r.pipelinesAtDraw === 0 ) : drawn.filter( ( r, i ) => drawn.findIndex( ( x ) => x.want === r.want ) === i ).every( ( r ) => r.pipelinesAtDraw > 0 ) )
-			// the shadow pass drew the subject
 			&& results.filter( ( r ) => r.step === 'shadow' ).every( ( r ) => r.shadowPipelines > 0 || results.some( ( x ) => x !== r && x.shadowPipelines > 0 ) );
 		const detail = results.map( ( r ) => `${ r.step }: ${ r.pipelinesAtDraw } pipeline(s) at the draw${ r.outputs ? `, fragment outputs ${ JSON.stringify( r.outputs ) } (want ${ r.want })` : '' }${ r.shadowPipelines ? `, ${ r.shadowPipelines } shadow-pass pipeline(s)` : '' }${ r.velocityPixels !== undefined ? `, ${ r.velocityPixels } px of class ${ subject.velocityClass }` : '' }` ).join( '; then ' )
 			+ ( env.errors.length ? `; errors: ${ env.errors.slice( 0, 2 ).join( '; ' ) }` : '' );
@@ -813,15 +783,13 @@ async function probeReal() {
 
 	}
 
-	// The vegetation: its nodes first built by the sun's shadow pass (no MRT), then drawn in its
-	// pass; or drawn in its pass first (no shadow), then the shadow pass, then the pass again. Under
-	// the temporal modes it draws only in its pass (its velocity is its own MRT output). The spray:
-	// in the overlay pass, the only place it draws (its fragmentNode's output struct has the pass's
-	// three attachments, so it cannot draw into another layout).
+	// The vegetation is built first by the sun's shadow pass (no MRT), or drawn in its pass first.
+	// The spray draws only in the overlay pass: its fragmentNode's output struct has that pass's
+	// three attachments, so it cannot draw into another layout.
 	const subjects = [];
 	if ( vegetation ) subjects.push( { name: 'probeVegetation', what: `vegetation (${ vegetation.name }, drawn indirectly)`, mesh: vegetation, layout: [ 'sceneColor', 'velocity' ], mrt: sceneMRT, velocityClass: MOTION_CLASS.vegetation,
-		// (the camera stands in the meadow, whose blades cover about 40 % of the target: a draw with
-		// no blades generated for it leaves a few pixels at most)
+		// the camera stands in the meadow, whose blades cover about 40 % of the target: a draw with
+		// no blades generated for it leaves a few pixels at most
 		minPixels: SIZE * SIZE / 10,
 		orders: { 'shadow-first': [ 'shadow', 'pass' ], 'pass-first': [ 'pass-noShadow', 'shadow', 'pass' ] } } );
 	else cases.push( { name: 'vegetation', pass: false, detail: 'no meadow draw (a plain vegetation mesh drawn indirectly) with a depth copy in the scene' } );

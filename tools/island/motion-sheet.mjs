@@ -1,13 +1,9 @@
 // Captures an islander's clip at every frame from one time to another and lays the frames out as one contact sheet.
 //
-// It answers what a clip does over a stretch of its frames, read from stills: a pose that jumps
-// for one frame, a head that swings back, a foot that slides. At 30 frames a second a 0.3 s event
-// is nine consecutive cells, each labelled with its frame and time. It only combines tools that
-// exist: the motion preview (motions.html, app/motions/MotionPage.ts; its options in
-// docs/reference/url-options.md, The motion preview) shows the clip at a time in the test mode,
-// tools/kit/parity/capture-set.mjs captures the frames as ad-hoc views of one warm page (each
-// reached by the scene jump to its `t`, so each equals a fresh load of it), and `tools/kit/img.py
-// sheet` lays them out. For one still, load the preview with tools/kit/capture.mjs instead.
+// For reading a pose that jumps for one frame, a head that swings back, a foot that slides: at 30
+// frames a second a 0.3 s event is nine consecutive cells. It captures the motion preview
+// (motions.html; docs/reference/url-options.md, The motion preview). For one still, load the
+// preview with tools/kit/capture.mjs instead.
 //
 // Usage:
 //   node tools/island/motion-sheet.mjs <motion> <from> <to> [--side three-quarter] [--url base]
@@ -30,21 +26,19 @@
 //   --out file        the sheet (default artifacts/captures/motion-sheets/<motion>-<from>-<to>-<side>.png
 //                     under the working directory)
 //
-// The frames are those whose number (the time times 30, the clips' rate) lies from `from` to `to`;
-// each is captured at its exact time (`t=<frame>/30`), so a time between two frames starts at the
-// next. A time past the motion's length wraps round, as the preview plays it in a loop, so a
-// loop's seam is captured by running past its end. At most MAX_FRAMES a sheet.
+// The frames are those whose number (the time times 30, the clips' rate) lies from `from` to `to`,
+// each captured at its exact time. A time past the motion's length wraps round, so a loop's seam is
+// captured by running past its end. At most MAX_FRAMES a sheet.
 //
 // Output: the frames as <name>/f<frame>.png (and capture-set's .json and .log beside them) next to
-// the sheet, and the sheet: the frames in order, --cols to a row, each labelled
-// `<frame>  <time> s`, with the preview's own readout (the motion, its time and frame) drawn in the
-// cell's corner. Stdout: capture-set's lines, then the sheet's path.
+// the sheet, and the sheet: the frames in order, each labelled `<frame> <time> s`, with the
+// preview's own readout in the cell's corner. Stdout: capture-set's lines, then the sheet's path.
 //
 // GPU lock and browser: capture-set's headless pages, each leasing a shared slot of the GPU lock
 // (docs/reference/gpu-lock.md); the sheet takes neither. It needs a server of this checkout serving
 // motions.html (tools/kit/serve.mjs dev).
 //
-// Cost: a page load, then a scene jump and a capture per frame (about a second each), and the sheet.
+// Cost: a page load, then about a second per frame, and the sheet.
 //
 // Exit codes: 0 the sheet written; 1 a capture or the sheet failed; 2 bad usage.
 import '../kit/help.mjs';
@@ -94,8 +88,7 @@ if ( ! /^\d+x\d+(@[\d.]+)?$/.test( options.size ) ) usage( `bad --size ${ option
 const cols = Number( options.cols );
 if ( ! ( Number.isInteger( cols ) && cols > 0 ) ) usage( `bad --cols ${ options.cols }` );
 
-// the frames from `from` to `to`, each at its exact time (a hair of slack for a time written to a
-// few decimals, such as 4.2)
+// a hair of slack for a time written to a few decimals, such as 4.2
 const first = Math.ceil( from * FRAME_RATE - 1e-6 ), last = Math.floor( to * FRAME_RATE + 1e-6 );
 const frames = [];
 for ( let f = first; f <= last; f ++ ) frames.push( f );

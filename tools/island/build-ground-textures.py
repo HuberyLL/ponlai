@@ -1,7 +1,5 @@
 """Builds the island ground's web textures from a Poly Haven scan (CC0).
 
-It answers "how were public/textures/ground/ made": run it again only to rebuild them from the scans.
-
 Usage:
   uv run --with pillow --with numpy tools/island/build-ground-textures.py [source-dir]
 
@@ -16,14 +14,11 @@ source-dir holds the scan's 1K maps in a folder of its id, `<id>_diff_1k.jpg` (c
 Output: public/textures/ground/, meadow_*:
   <name>_albedo.jpg  the colour, unchanged
   <name>_detail.png  the normal map's x and y (R, G) and the roughness (B), 8 bits each, no
-                     alpha (the page decodes it exactly into a texture array's layer; the normal's
-                     z follows from x and y): the cliff's stone packs its scan the same way, and
-                     the two share one array, so one hex-tiled read serves each
+                     alpha, so the page decodes it exactly; the normal's z follows from x and y.
+                     The cliff's stone must keep the same packing: the two share one texture array
 stdout: a line per texture written.
 
 GPU lock and browser: neither (docs/reference/gpu-lock.md).
-
-Cost: a few image decodes and encodes.
 
 Exit codes: 0 written; 1 a missing scan file (an uncaught error).
 """

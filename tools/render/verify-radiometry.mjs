@@ -40,10 +40,8 @@ import { reviewUrl } from '../kit/page-query.mjs';
 
 assert.ok( SUN_PROJECTED_SOLID_ANGLE > 0 );
 const errors = [];
-// the sun's elevation (degrees) below which the luminance is printed, not checked
+// degrees
 const LOW_SUN = 30;
-// shared with other probes (their pixels do not depend on the GPU load), never during a timing
-// run (tools/kit/gpu-lock.mjs; released when the process exits)
 await acquireGpuLock( 'verify-radiometry', { shared: true } );
 const browser = await chromium.launch( {
 	headless: true,

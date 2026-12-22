@@ -1,21 +1,17 @@
 // tools/render/profile-frame.mjs's play run (`--play`): what a player does during each window,
-// besides the camera (the drags of `--motion user`), so its stutters are counted where play makes
-// them (docs/reference/profile-frame.md, Play run).
+// besides the camera, so its stutters are counted where play makes them
+// (docs/reference/profile-frame.md, Play run).
 //
-// At fixed shares of the window the run turns the wind up, sends a front to the clear sky, places a
-// building on the game's page, switches the graphics preset to another tier's runtime settings and
-// back (`applyQuality`, as the settings menu does), sends a front back to fair and calms the wind.
 // Each action is a mark at the page time it was done: a stutter in the 1.5 s after one is named
-// with it (stats.mjs stutterEvents). The sky's periodic bakes run on wall time, so a window
-// of a few minutes covers many of them. Load-time settings stay as loaded: changing one reloads the
+// with it (stats.mjs stutterEvents). Load-time settings stay as loaded: changing one reloads the
 // page, which a player sees as a load, not a stutter.
 
 import { GRAPHICS } from '../../../app/Graphics.ts';
 import { sleep } from './machine.mjs';
 import { progress } from './guard.mjs';
 
-// the actions by their share of the window: [ share, name, the expression (s = __PONLAI__, a = the
-// action's argument), its argument ]
+// [ share of the window, name, the expression (s = __PONLAI__, a = the action's argument), its
+// argument ]
 const actions = ( quality ) => {
 
 	const other = quality === 'high' ? 'ultra' : 'high';
@@ -36,8 +32,8 @@ const actions = ( quality ) => {
 
 };
 
-// Plays the actions over `seconds` from now; returns the marks ({ at: page ms, name, result }).
-// `game`: whether the page is the game's (the building is placed only there).
+// Returns the marks ({ at: page ms, name, result }). `game`: whether the page is the game's (the
+// building is placed only there).
 export async function play( page, seconds, { quality, game } ) {
 
 	const start = Date.now(), marks = [];

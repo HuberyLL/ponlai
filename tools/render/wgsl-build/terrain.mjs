@@ -39,7 +39,7 @@ export default async function ( { renderer } ) {
 	const lattice = { x0: 0, y0: - 2, z0: 0, spacing: 2, nx, ny, nz, probes: new Float32Array( ( nx * ny * nz + ny ) * PROBE_STRIDE ) };
 	const volume = new AmbientVolume( lattice );
 	installAmbientVolume( volume );
-	// the specular's relight over a sky that has projected nothing (as ambient-materials builds it)
+	// as ambient-materials builds it
 	installEnvironmentHarmonics( new AmbientRelight( {
 		renderer, volume, shared, sky: new AmbientSky( renderer ), weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1, dayWindows: createDayWindows( ISLAND_LOOK.day ), grade: createAmbientTables( ISLAND_LOOK.ambient ),
 	} ) );
@@ -65,7 +65,7 @@ export default async function ( { renderer } ) {
 	light.position.set( 1, 2, 1 );
 	scene.add( light );
 	const camera = new THREE.PerspectiveCamera();
-	// a box with every attribute the materials read (zeros)
+	// every attribute the materials read, in zeros
 	const box = () => {
 
 		const geometry = new THREE.BoxGeometry();

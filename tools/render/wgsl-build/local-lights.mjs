@@ -5,11 +5,10 @@
 // ambient volume as the page builds them (packages/render/lighting/AmbientSample.ts).
 //
 // Stand-ins: the detail maps and scans are empty textures of the page's kinds (one array texture
-// for the baked maps' layers, two for the scans), the shore and rim fields empty textures, the
-// wave maps the page's own, never baked, one directional light, no environment, a small ambient
-// lattice and its relight over an empty sky. The counts are each
-// material's own plus the volume's and the local lights', not the page's shadow maps, environment
-// or screen-space terms.
+// for the baked maps' layers, two for the scans), the shore and rim fields empty textures, the wave
+// maps the page's own, never baked, one directional light, no environment, a small ambient lattice
+// and its relight over an empty sky. The counts are each material's own plus the volume's and the
+// local lights', not the page's shadow maps, environment or screen-space terms.
 
 import * as THREE from 'three/webgpu';
 import { texture, int, float } from 'three/tsl';
@@ -51,7 +50,7 @@ export default function ( { renderer } ) {
 	const nx = 3, ny = 2, nz = 4;
 	const volume = new AmbientVolume( { x0: 0, y0: - 2, z0: 0, spacing: 2, nx, ny, nz, probes: new Float32Array( ( nx * ny * nz + ny ) * PROBE_STRIDE ) } );
 	installAmbientVolume( volume );
-	// the specular's relight over a sky that has projected nothing (as ambient-materials builds it)
+	// as ambient-materials builds it
 	installEnvironmentHarmonics( new AmbientRelight( {
 		renderer, volume, shared, sky: new AmbientSky( renderer ), weights: () => ( { a: 0, b: 1, blend: 0 } ), cloud: () => float( 1 ), seaCloud: () => float( 1 ), keyHeight: () => 1, dayWindows: createDayWindows( ISLAND_LOOK.day ), grade: createAmbientTables( ISLAND_LOOK.ambient ),
 	} ) );

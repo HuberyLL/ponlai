@@ -38,7 +38,6 @@ export function plan( names ) {
 export const scaleText = ( s ) => s ? s.min === s.max ? `${ s.median }` : `${ s.median } (${ s.min }-${ s.max }, ${ s.changes } changes)` : '–';
 const sceneLog = ( scene, r, extra = '' ) => `${ scene.padEnd( 20 ) } ${ extra }scale ${ scaleText( r.renderScale ) }  ${ VSYNC ? `>25 ms ${ r.over25Count }  max ${ r.interval.max }  ` : '' }median ${ r.interval.median } p95 ${ r.interval.p95 } p99 ${ r.interval.p99 } ms  gpu busy ${ r.gpu.median } (gpu interval ${ r.gpuInterval.median } p95 ${ r.gpuInterval.p95 })  js ${ r.js.median } (+ ${ r.submitWait.median } blocked)  frames ${ r.frames }  hitches ${ r.hitches.count } / gpu ${ r.gpuHitches.count }${ r.stutters ? `  stutters ${ r.stutters.count } (${ r.stutters.missed } refreshes missed)` : '' }  missing ${ r.missingPasses }  top ${ topGroups( r, 3 ) }`;
 
-// reload mode: a fresh page load per group of scenes
 export async function runVariant( page, base, evalJs, log, groups = plan( sceneNames ), shotSuffix = '', timestamps = TIMESTAMP_MODE !== 'off', out = newRun(), record = {} ) {
 
 	const results = out.scenes;
@@ -49,8 +48,7 @@ export async function runVariant( page, base, evalJs, log, groups = plan( sceneN
 		step( 'the halt before the scene' );
 		await stopPages( [ page ] );
 		if ( await holdScene( group.scenes[ 0 ], log, true ) === false ) break;
-		// between page loads the GPU should be idle: anything rendering now is outside this run (the
-		// first load's page is blank already)
+		// anything rendering now is outside this run (the first load's page is blank already)
 		if ( ! state.startIdle ) {
 
 			await page.goto( 'about:blank' );
@@ -86,7 +84,6 @@ export async function runVariant( page, base, evalJs, log, groups = plan( sceneN
 			await sceneDone( { ...record, timestamps, scene, result: r } );
 
 		}
-		// the startup frames' GPU completions arrive late with a deep queue: read them again now
 		if ( entry.startup ) entry.startup.startup = await page.evaluate( () => window.__PONLAI_PROFILE__.info().startup );
 		if ( state.stopRun ) break;
 
@@ -95,8 +92,8 @@ export async function runVariant( page, base, evalJs, log, groups = plan( sceneN
 
 }
 
-// page mode: one load, every scene switched at runtime. Each scene's results are summarised as its
-// window ends (once its frames' GPU times are in), so a later hang loses none of them.
+// Each scene's results are summarised as its window ends (once its frames' GPU times are in), so a
+// later hang loses none of them.
 export async function runPage( page, base, evalJs, log, names = sceneNames, shotSuffix = '', timestamps = TIMESTAMP_MODE !== 'off', out = newRun(), record = {} ) {
 
 	beginScene( names[ 0 ] );
@@ -148,7 +145,6 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 		if ( SCREENSHOTS ) await page.screenshot( { path: path.join( OUT, `${ scene }${ shotSuffix }.jpg` ), type: 'jpeg', quality: 70, scale: 'css' } );
 		const sw = { ms: r2( switchMs ), ...compile };
 		log( `${ scene.padEnd( 20 ) } switched in ${ Math.round( switchMs ) } ms, warmed ${ compile.seconds } s (${ compile.pipelines } pipelines, ${ compile.pipelineMs } ms JS, last ${ compile.lastCompileMs } ms after the switch)${ compile.scaleSettle ? `, scale settled at ${ compile.scaleSettle.scale } after ${ compile.scaleSettle.seconds } s more` : '' }` );
-		// the window's last frames' timestamps arrive a few frames later (the next scene waits for them)
 		await frames.settle( t1 );
 		const info = await page.evaluate( () => {
 
@@ -186,15 +182,14 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 
 }
 
-// The page (A or B) each browser page of an A/B shows, to name it on its errors
+// A or B, to name the page on its errors
 export const pageNames = new WeakMap();
 
-// The primary delta of a compare (the one the summary leads with) in one slice's stats
 const primaryMetric = ( timestamps ) => DISPLAY ? { name: 'late frames', of: ( s ) => lateShare( s.display ) } :
 	timestamps ? { name: 'GPU busy', of: ( s ) => s.gpu } : { name: 'frame interval median', of: ( s ) => s.interval };
 
-// Adaptive slices (see MIN_SLICES): after a balanced block, whether the scene has its answer. Returns
-// the stop ({ slices, reason: 'clear' | 'narrow', delta, ci }) or null to go on.
+// Adaptive slices, after a balanced block: returns the stop ({ slices, reason: 'clear' | 'narrow',
+// delta, ci }) or null to go on.
 async function stopCheck( scene, timestamps, windows, frames, n ) {
 
 	const metric = primaryMetric( timestamps );
@@ -202,7 +197,6 @@ async function stopCheck( scene, timestamps, windows, frames, n ) {
 	for ( const v of [ 0, 1 ] ) {
 
 		const mine = windows[ v ].filter( ( w ) => w.scene === scene );
-		// the display's figures are in the windows; frame stats need the slices' frames in
 		if ( ! DISPLAY ) await frames[ v ].settle( Math.max( ...mine.map( ( w ) => w.t1 ) ) );
 		values.push( mine.map( ( w ) => metric.of( w.display ? { display: w.display } : sliceStats( frames[ v ].in( w.t0, w.t1 ) ) ) ) );
 
@@ -221,11 +215,9 @@ async function stopCheck( scene, timestamps, windows, frames, n ) {
 const stopText = ( stop ) => ! stop ? '' : stop.reason === 'max' ? `${ stop.slices } slices` :
 	`${ stop.slices } of ${ SLICES } slices (${ stop.metric } ${ stop.delta > 0 ? '+' : '' }${ stop.delta } ± ${ stop.ci }: ${ stop.reason === 'clear' ? `clears zero by ${ STOP_MARGIN } or more` : `within ± ${ STOP_WIDTH }` })`;
 
-// compare in page mode: A and B in two pages of one browser, measured in alternating slices with
-// the other page stopped. Fills `outs` (A's and B's runs: each scene's slices and its frames pooled)
-// as each scene finishes. While a page stands stopped its dynamic scale's clock stands still too
-// (packages/render/assemble/SceneHandles.ts `dynamicClock`, where the build has it), so its holds and bars do not run out during the
-// other page's slices.
+// A and B in two pages of one browser, measured in alternating slices with the other page stopped
+// (docs/reference/profile-frame.md, A/B comparisons). Fills `outs` (A's and B's runs: each scene's
+// slices and its frames pooled) as each scene finishes.
 export async function runPair( context, bases, evals, log, names = sceneNames, timestamps = TIMESTAMP_MODE !== 'off', outs = [ newRun(), newRun() ] ) {
 
 	beginScene( names[ 0 ] );
@@ -237,9 +229,7 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 	pages.forEach( ( p, v ) => pageNames.set( p, 'AB'[ v ] ) );
 	for ( const p of pages ) await p.goto( 'about:blank' );
 	const gpuIdle = await loadIdle( log );
-	// one after the other (a page running starves the other's queue), each stopped once loaded and
-	// in front while it runs: the two pages are tabs of one window, and a tab behind runs frames
-	// that are not presented, at another pace (docs/reference/profile-frame.md, A/B comparisons)
+	// one after the other, each stopped once loaded and in front while it runs
 	const loaded = [];
 	for ( const v of [ 0, 1 ] ) {
 
@@ -258,8 +248,7 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 	}
 	const frames = pages.map( ( p ) => new Frames( p ) );
 	// the page's time the loop stood still from (after a stop drained) or until (before a start,
-	// which runs its first frame at once); the dynamic scale's clock stops with the loop and runs
-	// again with it
+	// which runs its first frame at once)
 	const loop = ( v, action ) => pages[ v ].evaluate( async ( action ) => {
 
 		const before = performance.now();
@@ -269,11 +258,8 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 		return action === 'start' ? before : performance.now();
 
 	}, action );
-	// per variant: its slices' windows, and the times it stood stopped (to check it drew nothing).
-	// One page runs at a time: Chrome let one page's frames starve the other's queue, so a page is
-	// stopped and drained before the other starts.
+	// per variant: its slices' windows, and the times it stood stopped (to check it drew nothing)
 	const windows = [ [], [] ], stopped = [ [], [] ], switches = {};
-	// --scale-log: each page's dynamic scale at its last stop, and per slice what ran out meanwhile
 	const atStop = [ null, null ], offSlices = [ [], [] ];
 	let active = null;
 	const halt = async () => {
@@ -285,11 +271,10 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 
 	};
 	// --display: a page that comes to the front shows, for about a frame, the surface Chrome kept
-	// when it last went to the background, before its own frames (drawn while hidden or just after)
-	// reach the screen. So a page leaves the front for the last time in a scene under a cover (opaque,
-	// the loading screen's colour), and that is what it shows when it comes back with the next scene;
-	// the cover goes once the page has drawn under it in front. It goes up and down outside the
-	// measured windows, with the loop stopped (up) or running (down): no stray frame.
+	// when it last went to the background. So a page leaves the front for the last time in a scene
+	// under a cover, which is what it shows when it comes back with the next scene; the cover goes
+	// once the page has drawn under it in front. It goes up and down outside the measured windows,
+	// with the loop stopped (up) or running (down): no stray frame.
 	const covered = [ false, false ];
 	const cover = async ( v, on ) => {
 
@@ -312,7 +297,7 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 
 			} else {
 
-				// the page has just come to the front: its new frames go to the screen under the cover
+				// its new frames go to the screen under the cover
 				await frames( 3 );
 				el?.remove();
 
@@ -322,9 +307,8 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 		covered[ v ] = on;
 
 	};
-	// the page that may have run its last slice of the scene before slice `i` (run by the other
-	// page): it does not run again up to the next point where the scene may stop, and another scene
-	// follows
+	// whether page `u` does not run again up to the next point where the scene may stop, and
+	// another scene follows
 	const leavesScene = ( u, i, last ) => {
 
 		if ( last ) return false;
@@ -336,15 +320,13 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 	};
 	let front = null;
 	// `drawn`: the page has just switched scene while stopped; it starts before it comes to the
-	// front, so the start's first frame (drawn at once) is on its canvas when it shows. Brought to
-	// the front first, it showed its last frame of the scene before until it drew.
+	// front, so the new scene is on its canvas when it shows
 	const run = async ( v, scene, slice, drawn = false ) => {
 
 		if ( active === v ) return;
 		await halt();
-		// the running page is the one in front: headed, a background tab gets no animation frames
-		// (the page hides and shows itself without restarting a loop stopped here); headless, its
-		// frames are not presented (see the loads above)
+		// the running page is the one in front: headed, a background tab gets no animation frames;
+		// headless, its frames are not presented
 		if ( ! ( DISPLAY && drawn ) ) {
 
 			await pages[ v ].bringToFront();
@@ -353,8 +335,7 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 		}
 		if ( SCALE_LOG && atStop[ v ] && slice !== undefined ) {
 
-			// the controller's clock and timers just before the page runs again: unchanged since its
-			// stop when its clock stood still
+			// unchanged since its stop when its clock stood still
 			const now = await scaleState( pages[ v ] );
 			if ( now ) offSlices[ v ].push( { scene, slice, stoppedSeconds: r2( now.page - atStop[ v ].page ), clockAdvance: r2( now.clock - atStop[ v ].clock ),
 				sinceChange: [ r2( atStop[ v ].sinceChange ), r2( now.sinceChange ) ], expired: expired( atStop[ v ], now ), suspended: now.suspended } );
@@ -373,11 +354,9 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 		if ( covered[ v ] ) await cover( v, false );
 
 	};
-	// frames the page drew while it should have stood still (more than the one in flight), added to
-	// those of an attempt before a hang
+	// more than the one in flight, added to those of an attempt before a hang
 	const strayBase = outs.map( ( o ) => o.strayFrames ?? 0 );
 	const strays = ( v ) => strayBase[ v ] + stopped[ v ].reduce( ( a, s ) => a + frames[ v ].in( s.from + 1, s.to ?? Infinity ).length, 0 );
-	// A stood stopped while B loaded
 	stopped[ 0 ].push( { from: await frames[ 0 ].now() } );
 	active = 1;
 	front = 1;
@@ -393,7 +372,6 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 		beginScene( scene );
 		if ( k > 0 || scene !== names[ 0 ] ) {
 
-			// both pages stand still while the lock is away (see holdScene), the one in front covered
 			step( 'the halt before the scene' );
 			await halt();
 			step( 'the cover before the scene' );
@@ -410,8 +388,6 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 		for ( const v of [ 0, 1 ] ) {
 
 			step( `page ${ 'AB'[ v ] }'s switch and warm-up` );
-			// the page switches stopped and out of sight (the other one stopped too), then starts
-			// and comes to the front with the new scene drawn (see `run`)
 			await halt();
 			const prepared = await prepare( pages[ v ], scene, evals[ v ], true );
 			await run( v, undefined, undefined, true );
@@ -421,8 +397,6 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 
 		}
 		if ( k === 0 ) switches[ scene ] = compile;
-		// the display's trace runs from the scene's first slice (both pages) until the figures are
-		// needed: at an adaptive stop's check, else after the scene's last slice
 		let trace = null, measured = 0;
 		const slicesFrom = Date.now();
 		const traced = [];
@@ -440,7 +414,6 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 			}
 
 		};
-		// each page's drags so far in this scene (s): its next slice plays them on from there
 		const dragged = [ 0, 0 ];
 		let stop = null;
 		for ( let i = 0; i < SLICES && ! stop; i ++ ) {
@@ -456,19 +429,17 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 
 			}
 			if ( switched ) await run( v, scene, i );
-			// on the display: the slice's sampler in the scene's trace
 			if ( DISPLAY && ! trace ) trace = await startTrace( pages[ v ], { stages: GPU_DONE } );
 			const sampler = DISPLAY ? await startSamples( pages[ v ], { gpuDone: GPU_DONE } ) : null;
-			// the measured slice starts once this page has run alone a little (its queue fills)
+			// its queue fills meanwhile
 			if ( switched ) await sleep( SETTLE * 1000 );
 			const t0 = await frames[ v ].now();
-			// the camera dragged through the slice alone, on from the page's last slice: whether a
-			// slice follows a switch (and so a settle) or not, A's k-th slice and B's see the same
-			// drags from the same view (the drags through the settle as well gave the two pages
-			// other views, by the order's switches)
+			// the camera dragged through the slice alone, not the settle, on from the page's last
+			// slice: A's k-th slice and B's see the same drags from the same view, whether a slice
+			// follows a switch or not
 			const motion = MOTION === 'user' ? driveUser( pages[ v ], SLICE, dragged[ v ] ) : null;
 			dragged[ v ] += SLICE;
-			// (a hang closes the browser under the drags: their failure is the hang's)
+			// a hang closes the browser under the drags: their failure is the hang's
 			motion?.catch( () => {} );
 			await sleep( SLICE * 1000 );
 			const t1 = await frames[ v ].now();
@@ -490,12 +461,10 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 
 		}
 		await endTrace();
-		// the time the slices took beyond their settles and measuring windows (switching pages,
-		// the display's samplers and traces)
+		// switching pages, the display's samplers and traces
 		stop.overhead = r2( ( Date.now() - slicesFrom ) / 1000 - measured );
 		log( `${ scene.padEnd( 20 ) } A switched in ${ compile[ 0 ].ms } ms, warmed ${ compile[ 0 ].seconds } s (${ compile[ 0 ].pipelines } pipelines); B ${ compile[ 1 ].ms } ms, ${ compile[ 1 ].seconds } s (${ compile[ 1 ].pipelines } pipelines); ${ stopText( stop ) }, ${ stop.overhead } s over the settles and slices${ compile[ 0 ].scaleSettle ? `; scale settled at ${ compile[ 0 ].scaleSettle.scale } / ${ compile[ 1 ].scaleSettle?.scale } after ${ compile[ 0 ].scaleSettle.seconds } / ${ compile[ 1 ].scaleSettle?.seconds } s more` : '' }` );
 		if ( k < REPEAT - 1 ) continue;
-		// the scene's last repetition is done: its results, once both pages' frames are in
 		step( 'the results' );
 		const scaleLogs = SCALE_LOG ? [ await scaleChanges( pages[ 0 ] ), await scaleChanges( pages[ 1 ] ) ] : null;
 		for ( const v of [ 0, 1 ] ) {
@@ -540,10 +509,9 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 
 }
 
-// toggle: one page, an expression flipped every BLOCK frames. `toggles` lists the expressions, each
-// `{ name, js }` (--toggle's one, named 'toggle'); each scene runs them one after another, each
-// warmed in both states and measured in its own blocks. `runs` holds each toggle's pair of results
-// ([ A, B ], by name).
+// `toggles` lists the expressions, each `{ name, js }` (--toggle's one, named 'toggle'), run one
+// after another in each scene, each warmed in both states and measured in its own blocks. `runs`
+// holds each toggle's pair of results ([ A, B ], by name).
 export async function runToggle( page, base, evalJs, toggles, log, names = sceneNames, timestamps = TIMESTAMP_MODE !== 'off', runs = {} ) {
 
 	beginScene( names[ 0 ] );
@@ -585,7 +553,7 @@ export async function runToggle( page, base, evalJs, toggles, log, names = scene
 		for ( const t of toggles ) {
 
 			step( toggles.length > 1 ? `the toggle '${ t.name }'` : 'the toggle' );
-			// both states warmed (B, then A, which the blocks start with)
+			// B, then A, which the blocks start with
 			const warmed = [];
 			for ( const on of [ true, false ] ) warmed.push( ( await warm( frames, [ await apply( t.js, on ) ], on ? WARMUP : 1 ) )[ 0 ] );
 			if ( def.change ) await page.evaluate( ( c ) => window.__PONLAI__.setWeather( c.weather, c.seconds ), def.change );
@@ -633,8 +601,7 @@ export async function runToggle( page, base, evalJs, toggles, log, names = scene
 
 		}
 		if ( k < REPEAT - 1 ) continue;
-		// the scene's last repetition is done: sort each block's frames (GPU figures drop the first 2
-		// after a change, intervals the first LAG) once their GPU times are in
+		// GPU figures drop the first 2 frames after a change, intervals the first LAG
 		await frames.settle( scenes[ scenes.length - 1 ].marks.at( -1 ).t );
 		const origin = await frames.origin();
 		const scaleLog = SCALE_LOG ? await scaleChanges( page ) : undefined;

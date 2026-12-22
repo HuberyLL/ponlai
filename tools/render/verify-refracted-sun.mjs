@@ -36,8 +36,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { reviewUrl } from '../kit/page-query.mjs';
 
 const errors = [];
-// shared with other probes (their pixels do not depend on the GPU load), never during a timing
-// run (tools/kit/gpu-lock.mjs; released when the process exits)
 await requireDevServer( process.argv[ 2 ] || 'http://127.0.0.1:5190', 'verify-refracted-sun' );
 await acquireGpuLock( 'verify-refracted-sun', { shared: true } );
 const browser = await chromium.launch( {
@@ -66,17 +64,14 @@ try {
 		} catch ( error ) { return { failure: error.message }; }
 
 	} );
-	// A paused clock moved by less than the map's angle gate (a capture's seek) must still leave
-	// the map drawn at exactly the key light's direction, as a fresh load at that time would.
 	const seek = await page.evaluate( async () => {
 
 		const s = window.__PONLAI__, map = s.refractedSun;
 		const before = map.lastSun.clone();
 		await s.setHour( s.dayCycle.hour + 0.001 );
 		const sun = s.shared.sunDir.value;
-		// polled on the page's rendered frames (tools/kit/page-eval.mjs WAIT_FRAMES) until the map is
-		// drawn at the light, or 10 s: it redraws on its interval's update, a number of frames that
-		// depends on their pace
+		// until the map is drawn at the light, or 10 s: it redraws on its interval's update, a
+		// number of frames that depends on their pace
 		const from = s.renderer.info.frame, deadline = performance.now() + 10000;
 		while ( ! map.lastSun.equals( sun ) && performance.now() < deadline ) await window.__waitFrames( 1, 10000 );
 		return { turnDegrees: before.angleTo( sun ) * 180 / Math.PI, gateDegrees: map.angleGate * 180 / Math.PI,

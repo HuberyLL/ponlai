@@ -1,48 +1,43 @@
 // Checks the ambient probes baked again round what people build: a load's lattice, bit for bit.
 //
-// It answers "is the lattice the rebake leaves what a load would merge from chunks baked with those
-// pieces and lamps, and does taking them away give the load's lattice back" (the island's
-// packages/island/world/BuiltProbes.ts, whose header promises both; the bake's functions are
-// packages/island/world/AmbientProbes.ts's and Chunks.ts `bakeChunkProbes`). Run it after a change
-// to either, or to the probes' bake; `npm run check -- --slow` runs it.
+// The lattice the rebake leaves must be what a load would merge from chunks baked with those pieces
+// and lamps, and taking them away must give the load's lattice back. Run it after a change to
+// packages/island/world/BuiltProbes.ts or to the probes' bake (AmbientProbes.ts, Chunks.ts
+// `bakeChunkProbes`); `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-built-probes.mjs [--seed 1] [--size small] [--force]
 //
 // Options:
-//   --seed n       the seed whose land is built (1; WorldLand.ts `worldLand`)
+//   --seed n       the seed whose land is built (1)
 //   --size s       its size: small, medium or large (small)
 //   --force        runs even when these inputs passed before
 //
-// The fixture: the test hamlet (HamletPlan.ts `layHamlet`) at the land's bounds' centre, turned off
-// the lattice's axes (so its walls cross the voxels obliquely), with a lamp over its fire's place.
-// The chunks round it (those whose bake reads a piece or the lamp, and a ring more) are baked as the
-// load bakes them and merged (`mergeProbes`): the load's lattice. The checks:
-//   load      a chunk's probes baked alone with nothing built (`bakeChunkProbes`) equal its build's
-//             (`buildChunk`), bit for bit
+// The fixture: the test hamlet at the land's bounds' centre, turned off the lattice's axes (so its
+// walls cross the voxels obliquely), with a lamp over its fire's place. The chunks round it (those
+// whose bake reads a piece or the lamp, and a ring more) are baked and merged as the load does it:
+// the load's lattice. The checks:
+//   load      a chunk's probes baked alone with nothing built equal its build's, bit for bit
 //   rebake    the touched chunks baked with the pieces and the lamp, written into the load's lattice
-//             and refilled round them alone (`writeChunkProbes`, `refillProbes` with their box),
-//             equal the lattice merged from them
-//   refill    a chunk's probes changed and refilled round it alone (`refillProbes` with its box)
-//             equal the whole lattice refilled, and what changed lies in the columns it reports
-//             and reaches out of the chunk
+//             and refilled round them alone, equal the lattice merged from them
+//   refill    a chunk's probes changed and refilled round it alone equal the whole lattice refilled,
+//             and what changed lies in the columns it reports and reaches out of the chunk
 //   ranges    every float the rebake changed lies in the columns that refill reports (`columnRanges`
 //             of them: what the render pipeline uploads again)
 //   removal   the load's probes written back and refilled give the load's lattice, bit for bit
-//   lamps     the lamps' records (`nameLampRecords`) are the same whatever order the chunks are
+//   lamps     the lamps' records are the same whatever order the chunks are
 //             given in; every valid lit probe's record is its bake's light; some probes the fill
 //             reached carry light; no probe outside the lamp's range names one
 //
-// A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
-// same arguments, node version and source files prints `skipped, these inputs passed at <commit> on
-// <time>` and exits 0. Failures and interrupted runs record nothing.
+// A pass is recorded (tools/island/verify-cache.mjs): a later run with the same arguments, node
+// version and source files prints `skipped` and exits 0.
 //
 // Output: stdout, each check's line and the chunks baked.
 //
 // GPU lock and browser: neither (docs/reference/gpu-lock.md); plain node, CPU only.
 //
-// Cost: the probes of a few dozen chunks, baked one after another (the touched ones twice), and one
-// chunk's whole build; a recorded pass only hashes the sources.
+// Cost: the probes of a few dozen chunks, baked one after another; a recorded pass only hashes the
+// sources.
 //
 // Exit codes: 0 every check passed, or the run was skipped; 1 a check failed.
 import '../kit/qos.mjs'; // first: the bakes run with the application policy
@@ -69,7 +64,6 @@ const argument = ( name, fallback ) => {
 
 };
 const CHUNK = COLUMNS * SPACING;
-// the hamlet's turn off the axes (rad), and the lamp: a fire's light at its place
 const TURN = 0.4;
 const LAMP = { height: 0.8, intensity: [ 1, 0.45, 0.15 ], range: 12 };
 
@@ -87,7 +81,6 @@ const check = ( ok, line ) => {
 };
 const same = ( a, b ) => a.length === b.length && Buffer.compare( Buffer.from( a.buffer, a.byteOffset, a.byteLength ), Buffer.from( b.buffer, b.byteOffset, b.byteLength ) ) === 0;
 
-// the land, and the hamlet at its bounds' centre
 const { land, grids } = worldLand( seed, size );
 const field = landField( land, grids ), fp = windowFootprint( field ), b = landBounds( land );
 const site = {
@@ -99,7 +92,7 @@ const plan = layHamlet( site, ( x, z ) => landHeight( fp, x, z ) );
 const pieces = plan.pieces;
 const lamps = [ { position: [ plan.fire[ 0 ], plan.fire[ 1 ] + LAMP.height, plan.fire[ 2 ] ], intensity: LAMP.intensity, range: LAMP.range } ];
 
-// the chunks whose bake reads a piece or the lamp (as BuiltProbes.ts finds them), and a ring more
+// as BuiltProbes.ts finds them
 const reads = ( p, ci, cj ) => {
 
 	const { min, max } = pieceBounds( p );
@@ -118,7 +111,6 @@ const near = ( ci, cj ) => touched.some( ( [ a, c ] ) => Math.abs( a - ci ) <= 1
 for ( let cj = cj0 - 5; cj <= cj0 + 5; cj ++ ) for ( let ci = ci0 - 5; ci <= ci0 + 5; ci ++ ) if ( near( ci, cj ) ) block.push( [ ci, cj ] );
 console.log( `land ${ seed }:${ size }: ${ pieces.length } pieces and a lamp; ${ touched.length } chunks touched, ${ block.length } baked` );
 
-// load: one touched chunk's probes alone against its build's
 {
 
 	const [ ci, cj ] = touched.find( ( [ ci, cj ] ) => bakeChunkProbes( landWindow( field, ci, cj ), ci, cj, {}, [] ).ambient.length > 0 ) ?? touched[ 0 ];
@@ -127,13 +119,11 @@ console.log( `land ${ seed }:${ size }: ${ pieces.length } pieces and a lamp; ${
 
 }
 
-// the load's probes, and the touched chunks' baked with the pieces and the lamp
 const loaded = block.map( ( [ ci, cj ] ) => ( { ci, cj, ambient: bakeChunkProbes( landWindow( field, ci, cj ), ci, cj, {}, [] ).ambient } ) );
 const rebaked = touched.map( ( [ ci, cj ] ) => ( { ci, cj, ...bakeChunkProbes( landWindow( field, ci, cj ), ci, cj, {}, pieces.filter( ( p ) => reads( p, ci, cj ) ), lit( ci, cj ) ) } ) );
 const key = ( ci, cj ) => `${ ci },${ cj }`, byKey = new Map( rebaked.map( ( r ) => [ key( r.ci, r.cj ), r ] ) );
 const lattice = mergeProbes( loaded ), base = lattice.probes.slice();
 
-// Whether every float that differs between two lattices' probes lies in the ranges.
 const within = ( a, b, ranges ) => {
 
 	const inside = new Uint8Array( a.length );
@@ -143,9 +133,8 @@ const within = ( a, b, ranges ) => {
 
 };
 
-// refill: a chunk's valid probes changed (doubled), refilled round it alone and over the whole
-// lattice; the chunk with the most valid probes on its border beside an invalid one outside it, so
-// the fill reaches out of it
+// the chunk with the most valid probes on its border beside an invalid one outside it, so the fill
+// reaches out of it
 {
 
 	const { nx, ny, nz } = lattice, valid = ( i, j, k ) => lattice.probes[ ( ( ( k * ny + j ) * nx + i ) + 1 ) * PROBE_STRIDE - 1 ] > 0;
@@ -179,7 +168,6 @@ const within = ( a, b, ranges ) => {
 
 }
 
-// rebake (refilled round the chunks written alone, as BuiltProbes.ts does)
 const box = chunkColumns( lattice, rebaked );
 for ( const r of rebaked ) writeChunkProbes( lattice, r.ci, r.cj, r.ambient );
 const refilled = refillProbes( lattice, box );
@@ -188,7 +176,6 @@ const expected = mergeProbes( loaded.map( ( c ) => byKey.has( key( c.ci, c.cj ) 
 check( same( lattice.probes, expected.probes ), 'rebake: the lattice written and refilled equals the one merged from the chunks baked with the pieces' );
 check( ! same( lattice.probes, base ), 'rebake: the pieces change the lattice' );
 
-// lamps
 const withLamps = rebaked.filter( ( r ) => r.lamps.length > 0 );
 const records = nameLampRecords( lattice, withLamps ), names = Float32Array.from( { length: lattice.probes.length / PROBE_STRIDE }, ( _, p ) => lattice.probes[ p * PROBE_STRIDE + LAMP_INDEX ] );
 const again = nameLampRecords( lattice, withLamps.slice().reverse() );
@@ -210,7 +197,7 @@ check( same( records, again ) && names.every( ( n, p ) => lattice.probes[ p * PR
 			if ( valid ) {
 
 				for ( let c = 0; c < LAMP_FLOATS; c ++ ) if ( records[ at + c ] !== light[ n * LAMP_FLOATS + c ] ) { wrong ++; break; }
-				// (a probe is baked with the lamp's light only within its range of the probe's point)
+				// a probe is baked with the lamp's light only within the lamp's range
 				const x = lattice.x0 + ( ( ci - cx0 ) * COLUMNS + i ) * SPACING + lattice.probes[ p * PROBE_STRIDE + PROBE_STRIDE - 4 ];
 				const y = lattice.y0 + j * SPACING + lattice.probes[ p * PROBE_STRIDE + PROBE_STRIDE - 3 ];
 				const z = lattice.z0 + ( ( cj - cz0 ) * COLUMNS + k ) * SPACING + lattice.probes[ p * PROBE_STRIDE + PROBE_STRIDE - 2 ];
@@ -228,7 +215,6 @@ check( same( records, again ) && names.every( ( n, p ) => lattice.probes[ p * PR
 
 }
 
-// removal
 for ( const c of loaded ) if ( byKey.has( key( c.ci, c.cj ) ) ) writeChunkProbes( lattice, c.ci, c.cj, c.ambient );
 refillProbes( lattice, box );
 const named = Array.from( { length: lattice.probes.length / PROBE_STRIDE }, ( _, p ) => lattice.probes[ p * PROBE_STRIDE + LAMP_INDEX ] ).filter( ( n ) => n !== 0 ).length;

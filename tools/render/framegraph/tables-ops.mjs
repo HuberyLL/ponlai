@@ -1,8 +1,7 @@
 // The frame graph's attachment ops: the derived table (the default), the legacy one (the
 // multisampled stores discarded in the rain pass only) and the all-store one (`post=store-scene`),
-// for the pipeline's graph at 4 samples and at 1 (the app's) with the rain on and off, direct and upscaled, its variants and
-// the temporal mock; the per-mask cache; the URL option; plus a CPU mock of AttachmentOps stacking
-// with a prototype patch of the command encoder (as SubmitBatch installs) in either order. Run by
+// for the pipeline's graph and the temporal mock, plus a CPU mock of AttachmentOps stacking with a
+// prototype patch of the command encoder (as SubmitBatch installs) in either order. Run by
 // tools/render/verify-framegraph.mjs.
 
 import assert from 'node:assert/strict';
@@ -29,8 +28,7 @@ const POST = [
 	row( 'display', [ col( 'display', 'clear', 'store' ) ] ),
 	row( 'output', [ col( 'canvas', 'clear', 'store' ) ] ),
 ];
-// the meadow's screen-space shadows (on by default): the depth's nearest view z and the shadows, both read
-// by the next pass
+// the meadow's screen-space shadows, on by default
 const MEADOW_ROWS = [
 	row( 'meadowDepthResolve', [ col( 'meadowDepth', 'clear', 'store' ) ] ),
 	row( 'meadowShadows', [ col( 'meadowShadows', 'clear', 'store' ) ] ),
@@ -127,7 +125,7 @@ function mockWebGPU() {
 		}
 
 	}
-	// a prototype patch as SubmitBatch's: it records `this` and the descriptor it is handed
+	// a prototype patch as SubmitBatch's
 	const patched = [];
 	const patchPrototype = () => {
 
@@ -140,11 +138,10 @@ function mockWebGPU() {
 		};
 
 	};
-	// a command recorder (CommandBatch, tried for the frame pacing and not shipped; the shipped
-	// SubmitBatch is a prototype patch, mocked above): an instance wrapper of createCommandEncoder
-	// that, while batching, returns a recording encoder without calling the earlier wrapper, and
-	// replays the recording into real encoders through the device method it saved, outside
-	// beginRender
+	// a command recorder (the shipped SubmitBatch is a prototype patch, mocked above): an instance
+	// wrapper of createCommandEncoder that, while batching, returns a recording encoder without
+	// calling the earlier wrapper, and replays the recording into real encoders through the device
+	// method it saved, outside beginRender
 	const installBatch = ( device ) => {
 
 		const create = device.createCommandEncoder.bind( device );
@@ -160,7 +157,6 @@ function mockWebGPU() {
 
 			beginRenderPass( descriptor ) {
 
-				// a deep copy, as CommandBatch's snap()
 				this.ops.push( JSON.parse( JSON.stringify( descriptor ) ) );
 				return {};
 
@@ -199,11 +195,10 @@ export const checks = [
 		const full = c.ops( 'legacy', c.maskOf( FULL ) );
 		assert.deepEqual( strip( full ), LEGACY_FULL );
 		assert.equal( full.rewrites, 1 );
-		// rain off: nothing is rewritten (the water's samples are stored, as before)
+		// rain off: nothing is rewritten
 		const dry = c.ops( 'legacy', c.maskOf( FULL.filter( ( n ) => n !== 'rain' ) ) );
 		assert.equal( dry.rewrites, 0 );
 		assert.deepEqual( find( dry, 'water' ).colors, [ col( 'sceneColor', 'load', 'store', true ) ] );
-		// post=store-scene: no discard anywhere
 		const kept = compileToday( {}, 4, [] );
 		for ( let m = 0; m <= kept.fullMask; m ++ ) assert.equal( kept.ops( 'legacy', m ).rewrites, 0 );
 		// msaa=1: the hook only touched a multisampled pass resolving into its target
@@ -217,7 +212,7 @@ export const checks = [
 		const c = compileToday();
 		const full = c.ops( 'derived', c.maskOf( FULL ) );
 		assert.deepEqual( strip( full ), DERIVED_FULL );
-		// (the vegetation depth pass's discarded coverage, the water, the rain)
+		// the vegetation depth pass's discarded coverage, the water, the rain
 		assert.equal( full.rewrites, 3 );
 
 	} ],
@@ -231,7 +226,7 @@ export const checks = [
 			colors: [ col( 'sceneColor', 'load', 'discard', true ) ], depth: dep( 'sceneDepth', true, 'load', 'store' ), rewrite: true,
 		} );
 		assert.deepEqual( find( dry, 'opaque' ).colors, [ col( 'sceneColor', 'clear', 'store', true ) ] );
-		// (and the vegetation depth pass's coverage)
+		// the rain and the vegetation depth pass's coverage
 		assert.equal( dry.rewrites, 2 );
 
 	} ],
@@ -254,8 +249,8 @@ export const checks = [
 		assert.deepEqual( find( s, 'rain' ).colors, [ col( 'sceneColor', 'load', 'store' ) ] );
 		assert.deepEqual( find( s, 'rain' ).depth, dep( 'sceneDepth', false, 'load', 'discard' ) );
 		assert.equal( s.rewrites, 2 );
-		// every mask: a store discarded only where no later pass loads or reads the attachment
-		// (the masks a frame can have: the canvas written either directly or through the upscale)
+		// every mask a frame can have: a store discarded only where no later pass loads or reads
+		// the attachment
 		const direct = c.maskOf( [ 'output' ] ), upscaled = c.maskOf( [ 'easu', 'upscaledOutput' ] );
 		for ( let m = 0; m <= c.fullMask; m ++ ) {
 
@@ -264,7 +259,7 @@ export const checks = [
 			const t = c.ops( 'derived', m );
 			for ( const p of t.passes ) for ( const x of p.colors ) {
 
-				// (the vegetation's coverage is never read)
+				// the vegetation's coverage is never read
 				if ( x.resource !== 'sceneColor' ) assert.equal( x.store, x.resource === 'meadowCoverage' ? 'discard' : 'store', `${ p.pass } ${ x.resource } mask ${ m }` );
 
 			}
@@ -407,7 +402,8 @@ export const checks = [
 					p.colors.forEach( ( x, j ) => {
 
 						assert.equal( x.store, 'store', `${ what } ${ p.pass }` );
-						// (the multisampled targets: the scene's, and the vegetation's coverage beside its depth)
+						// the multisampled targets: the scene's, and the vegetation's coverage
+						// beside its depth
 						assert.equal( x.resolve, samples > 1 && p.target.endsWith( '|sceneDepth' ) ? true : null, `${ what } ${ p.pass }` );
 						assert.equal( x.load, d.passes[ i ].colors[ j ].load, `${ what } ${ p.pass }` );
 
@@ -437,7 +433,6 @@ export const checks = [
 		assert.notEqual( c.ops( 'store', wet ), a );
 		assert.equal( a.mask, wet );
 		assert.equal( a.mode, 'derived' );
-		// a fresh compile derives equal tables (deterministic)
 		assert.deepEqual( compileToday().ops( 'derived', wet ), a );
 		assert.throws( () => c.ops( 'bogus', wet ), /unknown ops mode/ );
 
@@ -527,7 +522,7 @@ export const checks = [
 		const table = c.ops( 'legacy', c.maskOf( FULL ) );
 		const m = mockWebGPU();
 		const backend = new m.Backend();
-		// an instance wrapper installed before (as Pipeline's own scene-store hook wrapped the device)
+		// an instance wrapper installed before
 		const device = backend.device;
 		const create = device.createCommandEncoder.bind( device );
 		device.createCommandEncoder = ( d ) => {
@@ -620,7 +615,7 @@ export const checks = [
 			const batch = m.installBatch( backend.device );
 			const ops = new AttachmentOps( { backend }, { mode: 'derived' } );
 			ops.install();
-			// (the frame enters the water and the rain only, both rewritten)
+			// the frame enters the water and the rain only, both rewritten
 			assert.equal( frame( backend, ops ), 2 );
 			assert.equal( ops.overwrapped, false );
 			assert.equal( m.base.length, 0, 'nothing reaches WebGPU before the flush' );

@@ -1,15 +1,13 @@
 // tools/render/wgsl-build.mjs's entry for FSR 3 (packages/render/post/fsr3/): every kernel the page's upscaler builds,
-// from the page's own Fsr3Upscaler (its resources, inputs, flags and clear jobs), in the order a
-// frame dispatches them: the reactive-mask generator, the clears, the passes with the SPD tails
-// after their pyramids. Beside what a frame dispatches it builds the generator (on as if
-// `autoReactive` were), the shading-change pyramid's tail and the debug view. The Lanczos LUT
-// permutation is left out: the page never builds it. The settings are the page's tier's, `tier.` options included (`--q`).
+// from the page's own Fsr3Upscaler, in the order a frame dispatches them. Beside those it builds
+// the reactive-mask generator (on as if `autoReactive` were), the shading-change pyramid's tail and
+// the debug view. The Lanczos LUT permutation is left out: the page never builds it. The settings
+// are the page's tier's, `tier.` options included (`--q`).
 //
-// The frame graph is a stand-in that hands each input its texture in Pipeline.ts's format, with
-// the graph's linear filter. The exposure is the page's builder (Pipeline.ts `exposureRead`): a new
-// load of the exposure state's texel at each call, over the pre-exposure, as Fsr3Upscaler.ts's
-// `exposure` option takes it. The sizes do not reach the WGSL (the kernels read them from
-// uniforms: Passes.ts).
+// The frame graph is a stand-in that hands each input its texture in Pipeline.ts's format, with the
+// graph's linear filter. The exposure is the page's builder (Pipeline.ts `exposureRead`): a new
+// load of the exposure state's texel at each call, over the pre-exposure. The sizes do not reach
+// the WGSL (the kernels read them from uniforms: Passes.ts).
 
 import * as THREE from 'three/webgpu';
 import { exp2, ivec2, texture, textureLoad } from 'three/tsl';
@@ -20,7 +18,6 @@ import { preExposure } from '../../../packages/render/post/PreExposure.ts';
 import { loadTier } from '../../../packages/render/Quality.ts';
 import { GRAPHICS } from '../../../app/Graphics.ts';
 
-// a graph resource as Pipeline.ts declares it
 function input( name, format, type ) {
 
 	const texture = new THREE.Texture();
@@ -46,17 +43,16 @@ export default function ( { renderer } ) {
 	};
 	const exposureState = input( 'exposureState', THREE.RGBAFormat, THREE.FloatType );
 	const exposure = () => exp2( textureLoad( texture( graph.texture( exposureState ) ), ivec2( 0 ) ).x ).mul( preExposure.inverse );
-	// (the page's tier with its `tier.` options)
 	const settings = { ...GRAPHICS.profile( loadTier() ).taa, autoReactive: true };
 	const fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, exposure, debugView: true } );
 
-	// (the upscaler's private kernels, generator and clear jobs)
+	// private to the upscaler
 	const k = fsr.kernels;
 	const shaders = [ [ 'generate-reactive', fsr.generator.kernel ] ];
 	for ( const job of fsr.clearJobs ) {
 
-		// (one kernel per target and values: a target cleared at the first execution and on a reset
-		// has one)
+		// one kernel per target and values: a target cleared at the first execution and on a reset
+		// has one
 		const kernel = k.clear( job );
 		if ( shaders.some( ( [ , s ] ) => s === kernel ) ) continue;
 		const target = R.FSR3_INTERNAL_RESOURCES.find( ( d ) => d.id === job.target );

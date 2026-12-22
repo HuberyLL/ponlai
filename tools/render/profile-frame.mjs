@@ -1,18 +1,11 @@
 // Measures the frame time of named scenes on a build of the page, per pass, in Chrome.
 //
-// It answers what a frame costs and where the time goes: the frame interval (median, p95, p99), the
-// GPU time per pass (timestamp queries, labelled by `packages/render/debug/FrameProfiler.ts` through
-// `?profile`), the tick's JavaScript time, hitches with their cause, under vsync the stutters (frames
-// that missed a display refresh their pace made) with their cause, and the startup. It also
-// measures an A/B between two builds (`--compare`) or two states of one page (`--toggle`), judges
-// whether a chosen frame rate holds (`--accept`), counts the stutters of a window played as a player
-// plays it (`--play`), and measures pacing on the real display (`--display`). A
-// performance change is measured with it on a production build, before and after. The scenes, the
-// modes, how a run holds the GPU lock and how to read the results: docs/reference/profile-frame.md.
-// The steps for a change: skills/measuring-performance-changes/SKILL.md.
-// This file holds the manual and the run (main); its parts are modules of tools/render/profile-frame/
-// (the options and scenes, the statistics, the machine and the lock, the guards, the page, the
-// display mode, the runners, the reports and the browser), each described in its header.
+// It answers what a frame costs and where the time goes: the frame interval, the GPU time per pass,
+// the tick's JavaScript time, hitches and, under vsync, the stutters (frames that missed a display
+// refresh their pace made), each with its cause, and the startup. It measures a change of
+// performance on a production build, before and after. The scenes, the modes, how a run holds the
+// GPU lock and how to read the results: docs/reference/profile-frame.md. The steps for a change:
+// skills/measuring-performance-changes/SKILL.md.
 //
 // Usage:
 //   node tools/render/profile-frame.mjs [url] [options]
@@ -136,13 +129,10 @@ async function main() {
 	for ( const name of [ 'profile.json', 'meta.json' ] ) await rm( path.join( OUT, name ), { force: true } );
 	const label = `profile-frame ${ LABEL }`;
 	const begun = Date.now();
-	// Setup outside the exclusive lock: when the profile's caches may not hold this build yet, the
-	// preload under a shared GPU slot (see preload). No browser is open while a request queues: the
-	// preload opens its own inside its slot, and the run's opens once the exclusive lock is held and
-	// the GPU found idle (two headed runs died queued with their window already open).
+	// No browser is open while a request queues: a headed window would stand on the screen
+	// meanwhile.
 	const version = chromeVersion();
 	const errors = [];
-	// the run's browser, its first page and context (reopened after a hang)
 	let browser = null, page = null, context = null;
 	const temporaries = [];
 	const openRun = async () => {
@@ -177,19 +167,17 @@ async function main() {
 		const requested = Date.now();
 		await withGpuLock( label, async () => {
 
-			// the run's time from here on: the lock's wait is someone else's run
+			// the lock's wait is someone else's run
 			started = Date.now();
 			state.holdStart = started;
 			state.lockLabel = label;
 			state.freshHold = true;
 			waitedMs = started - requested;
 			if ( waitedMs > 1000 ) console.error( `[profile] GPU lock acquired after ${ ( waitedMs / 1000 ).toFixed( 0 ) } s` );
-			// the machine's load from here to the end of the run (see annotateLoads)
 			if ( LOAD_TIMELINE && ! state.timeline ) state.timeline = startLoadTimeline( { file: path.join( OUT, 'load.jsonl' ), runPid: () => state.runChromePid } );
 			// the opening check: before the browser opens, or in full-screen display mode once its
-			// window is up, on its blank page (see idleCheck: full screen removes the other windows' load)
-			// the user is told before the window takes the screen (a full-screen run opens it
-			// for its idle check), once per run (not on a reopen)
+			// window is up (see idleCheck). The user is told before the window takes the screen,
+			// once per run (not on a reopen)
 			if ( DISPLAY && ! state.headedAnnounced ) {
 
 				state.headedAnnounced = true;
@@ -199,8 +187,6 @@ async function main() {
 			}
 			const opening = () => idleCheck( { seconds: 3, wait: IDLE_WAIT } );
 			const gpuIdle = FULL_SCREEN ? ( await openRun(), await opening() ) : await opening();
-			// another client keeps the GPU busy: a run measured now is marked contended and its
-			// verdicts are inconclusive, so it stops here (releasing the lock) unless asked to go on
 			if ( gpuIdle.contended && ! CONTENDED_OK ) {
 
 				refused = gpuIdle;
@@ -209,8 +195,7 @@ async function main() {
 			}
 			if ( gpuIdle.contended ) state.idleWaitLoad = 0;
 			state.startIdle = gpuIdle;
-			// the browser opens now (its blank page draws nothing: the idle check stands for the first
-			// load's, as before)
+			// its blank page draws nothing: the idle check stands for the first load's
 			if ( ! FULL_SCREEN ) await openRun();
 			console.error( `[profile] ${ idleText( gpuIdle ) } (max ${ gpuIdle.idle?.max ?? '?' } %)${ gpuIdle.contended ? ', CONTENDED' : '' }; Chrome: ${ executablePath ?? 'Playwright Chromium' }; mode ${ TOGGLE ? 'toggle' : MODE }${ VSYNC ? ', vsync' : ', uncapped' }${ ACCEPT ? `, accept at ${ TARGET } ms` : '' }` );
 			// a run that stops making progress outside a scene (a scene's hang is `guarded`'s) fails
@@ -241,7 +226,6 @@ async function main() {
 			await writeFile( path.join( OUT, 'meta.json' ), JSON.stringify( meta, null, 1 ) );
 			if ( TOGGLE || ( COMPARE && MODE === 'page' ) ) {
 
-				// A/B in page mode: GPU time first (timestamps on), the frame rate without them
 				const reports = [];
 				let runs = null;
 				for ( const timestamps of tsModes ) {
@@ -261,7 +245,7 @@ async function main() {
 				meta.timestamps = TIMESTAMP_MODE === 'both' ? 'both' : tsModes[ 0 ];
 				const renderAt = ( s ) => s?.diagnostics ? `${ s.diagnostics.render.join( 'x' ) } -> ${ s.diagnostics.canvas.join( 'x' ) }${ s.diagnostics.upscaled ? ' (FSR)' : '' }` : null;
 				meta.render = renderAt( runs.A[ 0 ].loads[ 0 ]?.startup );
-				// each page's render at its load (a dynamic scale moves it afterwards: see each scene's scale)
+				// at its load: a dynamic scale moves it afterwards
 				meta.renderB = renderAt( runs.B[ 0 ].loads[ 0 ]?.startup );
 				if ( DISPLAY ) meta.viewport = await page.evaluate( () => ( { width: innerWidth, height: innerHeight, scale: devicePixelRatio } ) );
 				result = { meta, json: () => ( { meta, runs, reports, errors } ), markdown: () => sliceMarkdown( meta, reports ) };
@@ -361,7 +345,6 @@ async function main() {
 						const record = { mode: 'reload compare', variant: 'AB'[ v ] };
 						await guarded( group.scenes, ( scene ) => Boolean( run.scenes[ scene ] ), ( left ) => runVariant( page, COMPARE[ v ], evals[ v ], log, [ { ...group, scenes: left } ], `-${ 'AB'[ v ] }`, undefined, run, record ), `variant ${ 'AB'[ v ] }` );
 						await annotateLoads( [ run ], `variant ${ 'AB'[ v ] }` );
-						// one entry per repetition, holding every scene
 						const list = runs[ 'AB'[ v ] ];
 						const slot = list.find( ( r ) => ! Object.keys( r.scenes ).some( ( s ) => group.scenes.includes( s ) ) );
 						if ( slot ) { Object.assign( slot.scenes, run.scenes ); slot.loads.push( ...run.loads ); } else list.push( run );
@@ -373,17 +356,15 @@ async function main() {
 				result = { meta, json: () => ( { meta, runs, report, errors } ), markdown: () => compareMarkdown( meta, report ) };
 
 			}
-			// a page paused or pinned during the run: in the results and the summary
 			if ( spoiled ) meta.spoiled = spoiled;
-			// scenes that hung: in the results, the summary and the run's output
 			if ( hung.length ) {
 
 				meta.hung = hung;
 				log( `LOST: ${ hung.map( ( h ) => `${ h.scene }${ h.run ? ` (${ h.run })` : '' } ${ h.failed ? 'failed' : h.closed ? 'closed' : 'hung' }` ).join( ', ' ) }${ hung.length >= 2 ? '; the run stopped at the second' : '' }` );
 
 			}
-			// the measurements are done: once every page's loop stood still (no frame, its queue
-			// drained), nothing of this run renders and the lock goes to the next run
+			// once every page's loop stood still, nothing of this run renders and the lock goes to
+			// the next run
 			await stopPages( context.pages() );
 			held = Date.now() - started - releasedMs;
 			meta.holds = { releases: holds.length, awaySeconds: r2( releasedMs / 1000 ), taken: holds };
@@ -405,8 +386,8 @@ async function main() {
 		const { meta } = result;
 		meta.gpu = await gpuInfo( page );
 		meta.finished = new Date().toISOString();
-		// wallSeconds: the run under the exclusive lock (as before: from taking it to the results);
-		// the setup before it (launch, preload and its shared slot) and the wait for the lock apart
+		// wallSeconds: the run under the exclusive lock; the setup before it and the wait for the
+		// lock apart
 		meta.wallSeconds = r2( held / 1000 );
 		meta.lockWaitSeconds = r2( waitedMs / 1000 );
 		meta.totalSeconds = r2( ( Date.now() - begun ) / 1000 );
@@ -427,8 +408,6 @@ async function main() {
 		for ( const dir of temporaries ) await rm( dir, { recursive: true, force: true } );
 
 	}
-	// the waits for the GPU lock: the opening one, the preload's for its shared slot, and the lock's
-	// time away between scenes (see holdScene)
 	const waits = waitedMs + ( preloaded?.lockWaitMs ?? 0 ) + releasedMs;
 	console.error( `[profile] done: ${ ( held / 1000 ).toFixed( 0 ) } s under the exclusive lock${ holds.length ? ` (given up ${ holds.length } times between scenes, ${ ( releasedMs / 1000 ).toFixed( 0 ) } s away)` : '' }` );
 	console.error( `[profile] ${ ( ( Date.now() - begun - waits ) / 1000 ).toFixed( 0 ) } s in all without the waits for the GPU lock (${ ( waits / 1000 ).toFixed( 0 ) } s: before the run, for the preload's slot and between scenes)` );
@@ -444,8 +423,6 @@ async function main() {
 
 if ( flags.has( '--report' ) ) {
 
-	// re-render summary.md from a profile.json written earlier (after a change to the report), or
-	// rebuild it from the scenes.jsonl of a run that did not finish (see unfinishedReport)
 	const file = opt( 'report' );
 	const dir = file.endsWith( '.json' ) || file.endsWith( '.jsonl' ) ? path.dirname( file ) : file;
 	if ( file.endsWith( 'scenes.jsonl' ) || ( ! file.endsWith( '.json' ) && ! existsSync( path.join( dir, 'profile.json' ) ) ) ) {

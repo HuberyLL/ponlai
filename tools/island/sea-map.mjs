@@ -1,52 +1,44 @@
 // Draws the sea's life on a map from above: where each kind of the floor's life and the swimmers lies, over how the coast faces the swell.
 //
-// It answers "where does the sea's life lie, how far out does it reach, and does it follow the
-// sea's conditions", from the layout itself rather than from a frame, where the water hides the
-// deeper floor: a top-down map of the square the life is laid out in, out past the reef's bodies
-// (packages/island/life/SeaHabitat.ts `reefBox`), north up, with
-//   - the background: how much the coast near by faces the swell (`SeaHabitat.reefFacing`, dark
-//     sheltered, pale facing it), the reef's bodies in brown and the land in grey
-//   - a dot for every colony of the floor's life by kind (`FloorLife.places`), and a white point
-//     for every swimmer at the scene time (`SeaLife.places`)
+// Drawn from the layout itself, since in a frame the water hides the deeper floor: a top-down map
+// of the square the life is laid out in, out past the reef's bodies, north up, with
+//   - the background: how much the coast near by faces the swell (dark sheltered, pale facing it),
+//     the reef's bodies in brown and the land in grey
+//   - a dot for every colony of the floor's life by kind, and a white point for every swimmer at the
+//     scene time
 //   - the camera
 // and prints the counts of each kind. It judges nothing. With `--half` it draws a window of the
-// floor instead, to see how the colonies lie together (in stands, along the depths); `--kinds`
-// keeps only some kinds on it. `--animals` keeps the animals alone: the floor's animals (no
-// seagrass, weed or coral) and every swimmer, each kind in a hue of its own and the large ones
-// larger, with each kind's count.
+// floor instead, to see how the colonies lie together. `--animals` keeps the animals alone: the
+// floor's animals (no seagrass, weed or coral) and every swimmer, each kind in a hue of its own and
+// the large ones larger.
 //
-// With `--swimmers` it answers "where may each kind of swimmer go, and where do its groups swim"
-// instead: a panel per kind of swimmer (half `--size` on a side) over the same background, with
-// the water its course is made in tinted (SeaKinds.ts `course.water`: the kinds without a course,
-// the whale shark and the jellies, have none), each of its groups' routes as a line (where it
-// starts after a load or a jump), its home as a ring (a reef kind's home, where it shelters by
-// night, as a square) with the reach it roams in dashed round it, and the panel's title
-// giving the groups, the members, the clearance its routes keep from the water's edge and their
-// least bend.
+// With `--swimmers` it answers "where may each kind of swimmer go, and where do its groups swim": a
+// panel per kind of swimmer (half `--size` on a side) over the same background, with the water its
+// course is made in tinted (the kinds without a course, the whale shark and the jellies, have
+// none), each of its groups' routes as a line, its home as a ring (a reef kind's home, where it
+// shelters by night, as a square) with the reach it roams in dashed round it, and the panel's title
+// giving
 //
 // With `--hours a-b` it answers "where do the fish spend their time, and is the shallows' water
 // used evenly": it runs the sea's life afresh in the page from hour a to hour b by the census's
-// clock (SeaMotion.ts `SeaLifeMotion`, the sun's elevation from sky/DayCycle.ts, as
-// tools/island/verify-sea-life.mjs `--ecology` runs it), sampled every `--sample` scene seconds,
-// and draws a panel for every kind together and one per kind (its water faint in its hue): the
-// land grey, the shallows (the sea behind the reef's crest) teal over sand and brown over the reef's
-// rock (SeaHabitat.ts `reefInside`), the sea past it dark, and each
-// `--cell` square tinted by the share of samples a drawn fish of the panel's was in it, pale yellow
-// seldom to red at FULL or more. Each panel's title gives the groups, the share of the shallows'
-// cells visited and the fish's time by the shore's distance (BANDS); the counts printed add the
-// shallows' area by the same bands. The panel of every kind outlines the census's squares of the
-// shallows (EVEN_CELL), red where fish were in fewer than EVEN_LEAST of the samples, and its title
-// gives the share that were not (the census counts the day's samples alone). It needs the dev
-// server (the page imports the modules).
+// clock (tools/island/verify-sea-life.mjs `--ecology`), sampled every `--sample` scene seconds, and
+// draws a panel for every kind together and one per kind (its water faint in its hue): the land
+// grey, the shallows (the sea behind the reef's crest) teal over sand and brown over the reef's
+// rock, the sea past it dark, and each `--cell` square tinted by the share of samples a drawn fish
+// of the panel's was in it, pale yellow seldom to red at FULL or more. Each panel's title gives the
+// groups, the share of the shallows' cells visited and the fish's time by the shore's distance
+// (BANDS); the counts printed add the shallows' area by the same bands. The panel of every kind
+// outlines the census's squares of the shallows, red where fish were in fewer than EVEN_LEAST of
+// the samples, and its title gives the share that were not (the census counts the day's samples
+// alone). It needs the dev server (the page imports the modules).
 //
 // With `--tracks a-b` it answers "how does a group of each kind move over the hours: does it roam,
 // circle or hold one place": the same fresh run, and a panel per kind for one of its groups
-// (`--group`, counted in the kind's own order) with the path its members' centre swam, sampled
-// every `--sample` scene seconds (2), from blue at hour a through yellow to red at hour b, dashed
-// where the group is not drawn (in its reef by night), a white dot at each hour. Each panel is
-// zoomed to its path (at least TRACK_HALF on a side of the centre) over the same land, shallows and
-// sea as `--hours`, with the kind's water faint; its title gives the window's width, the distance
-// swum, how far the end lies from the start and the most the group strayed from its start.
+// (`--group`, counted in the kind's own order) with the path its members' centre swam, from blue at
+// hour a through yellow to red at hour b, dashed where the group is not drawn (in its reef by
+// night), a white dot at each hour. Each panel is zoomed to its path; its title gives the window's
+// width, the distance swum, how far the end lies from the start and the most the group strayed from
+// its start.
 //
 // Usage:
 //   node tools/island/sea-map.mjs [url] [--q query] [--out file.png] [--size 1400] [--every 1]
@@ -71,8 +63,7 @@
 //   --tracks a-b one group's path per kind from hour a to hour b (above)
 //   --group k    --tracks: which of each kind's groups (0, the first)
 //
-// It loads the page through tools/kit/probe.mjs (a shared slot of the GPU lock) and draws the map
-// in the page, on a canvas of its own, from the page's debug handle (`P.floorLife`, `P.seaLife`).
+// It loads the page through tools/kit/probe.mjs (a shared slot of the GPU lock).
 // Exit codes: 0 drawn, 1 the page or the drawing failed, 2 a usage error.
 
 import '../kit/help.mjs';
@@ -81,12 +72,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const USAGE = 'Usage: node tools/island/sea-map.mjs [url] [--q query] [--out file.png] [--size 1400] [--every 1] [--half m --centre x,z] [--kinds a,b | --animals | --swimmers all|a,b | --hours a-b [--cell 4] [--sample 10] | --tracks a-b [--group 0] [--sample 2]] (--help: the manual)';
-// `--hours`: the census's clock (tools/island/verify-sea-life.mjs: scene time CENSUS_FROM at hour
-// 0, CENSUS_DAY seconds a day), stepped FRAME seconds at a time from LEAD seconds before the first
-// hour (a run's start lies on its route); the shore's distance bands (m); the share of samples
-// drawn in full red; the census's squares of the shallows, their side, the share of the time a square
-// has fish in by its standard, the margin round the reef's box its grid starts at and the floor the
-// water it counts lies under (verify-sea-life EVEN_CELL, EVEN_LEAST, ECO_MARGIN, ECO_FLOOR)
+// `--hours`, the values of tools/island/verify-sea-life.mjs: scene time CENSUS_FROM at hour 0,
+// CENSUS_DAY seconds a day, stepped FRAME seconds at a time from LEAD seconds before the first hour
+// (a run's start lies on its route); the shore's distance bands (m); the share of samples drawn in
+// full red; the census's squares of the shallows (EVEN_CELL, EVEN_LEAST, ECO_MARGIN, ECO_FLOOR)
 const CENSUS_FROM = 600, CENSUS_DAY = 1440, FRAME = 0.25, LEAD = 60, BANDS = [ 10, 20, 40 ], FULL = 0.3;
 const EVEN_CELL = 16, EVEN_LEAST = 0.25, EVEN_MARGIN = 20, EVEN_FLOOR = - 0.65;
 // `--tracks`: the least half width of a panel's window (m)
@@ -131,7 +120,7 @@ opt.sample ||= opt.tracks ? 2 : 10;
 const time = Number( new URLSearchParams( opt.q ).get( 't' ) ?? 12 );
 const out = opt.out || path.join( 'artifacts', 'captures', `sea-map-${ Date.now() }.png` );
 
-// The drawing, in the page: returns the PNG as a data URL and the counts.
+// returns the PNG as a data URL and the counts
 const draw = `(async () => {
 	const swimmers = ${ JSON.stringify( opt.swimmers ) }, tracks = ${ JSON.stringify( opt.tracks ) }, which = ${ opt.group }, TRACK_HALF = ${ TRACK_HALF };
 	const hours = ${ JSON.stringify( opt.hours ) }, cellM = ${ opt.cell }, sample = ${ opt.sample };

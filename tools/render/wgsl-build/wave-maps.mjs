@@ -1,8 +1,8 @@
 // tools/render/wgsl-build.mjs's entry for the caustics' splats (packages/render/ocean/WaveMaps.ts): the fine and the
-// broad layer's draws at each of their two focal planes, each plane drawn as its grid's two
-// halves of triangles (the lower-left and the upper-right of each cell), as the page builds them
-// into the wave maps' array target, then the kernels of its two mip chains. (The wave maps' own
-// bakes read the shore waves and the world's fields, which the page alone builds.)
+// broad layer's draws at each of their two focal planes, each plane drawn as its grid's two halves
+// of triangles (the lower-left and the upper-right of each cell), as the page builds them into the
+// wave maps' array target, then the kernels of its two mip chains. The wave maps' own bakes read
+// the shore waves and the world's fields, which the page alone builds.
 //
 // Stand-ins: an ocean FFT of three cascades whose derivatives are a 1 x 1 array texture.
 

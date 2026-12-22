@@ -18,11 +18,9 @@ import { pageNames } from './runs.mjs';
 
 // ------------------------------------------------------------------ the browser
 
-// Chrome with a profile kept between runs (the world cache lives in its IndexedDB, the shader cache
-// beside it); a profile still in use by another run falls back to a temporary one. One in use is not
-// launched on at all: a headed Chrome holding it takes the launch over and opens a blank window of
-// its own (a measuring run's, while its lock is away between scenes and another run preloads, in
-// front of its page), and the launch fails anyway.
+// A profile still in use by another run falls back to a temporary one, and is not launched on at
+// all: a headed Chrome holding it takes the launch over and opens a blank window of its own, in
+// front of the measuring run's page, and the launch fails anyway.
 async function launch() {
 
 	const options = {
@@ -45,7 +43,7 @@ async function launch() {
 		browser = { context: await chromium.launchPersistentContext( dir, options ), dir, temporary: true };
 
 	}
-	// the browser's process, for close (Playwright does not give a persistent context's)
+	// for close: Playwright does not give a persistent context's process
 	const cdp = await browser.context.browser().newBrowserCDPSession();
 	browser.pid = ( await cdp.send( 'SystemInfo.getProcessInfo' ) ).processInfo.find( ( p ) => p.type === 'browser' )?.id ?? null;
 	await cdp.detach();
@@ -53,8 +51,7 @@ async function launch() {
 
 }
 
-// The browser launched with its pages' errors collected into `errors` (named by the page, A or B,
-// in an A/B), and its first page.
+// `errors` collects its pages' errors, named by the page (A or B) in an A/B.
 export async function open( errors ) {
 
 	const browser = await launch();
@@ -86,7 +83,7 @@ export async function open( errors ) {
 
 }
 
-// The live Chrome that holds a profile, from the profile's SingletonLock ("host-pid"), or null
+// From the profile's SingletonLock ("host-pid"), or null
 function profileHolder( dir ) {
 
 	let target;
@@ -96,10 +93,9 @@ function profileHolder( dir ) {
 
 }
 
-// Closes the browser. A hung page can keep it from closing: one still open after 30 s is killed and
-// waited for, so that it neither runs on beside the browser opened after it (the runner given up at
-// a hang would go on driving it) nor holds the profile, which would send the next browser to a
-// temporary one with cold caches.
+// A hung page can keep the browser from closing: one still open after 30 s is killed and waited
+// for, so that it neither runs on beside the browser opened after it nor holds the profile, which
+// would send the next browser to a temporary one with cold caches.
 export async function close( browser ) {
 
 	const closed = await Promise.race( [ browser.context.close().then( () => true, () => true ), sleep( 30000 ).then( () => false ) ] );
@@ -120,8 +116,7 @@ const alive = ( pid ) => {
 
 };
 
-// The browser's version, from its executable, before any browser opens (the preload's marker, the
-// profile's meta)
+// From its executable, before any browser opens.
 export function chromeVersion() {
 
 	try {
@@ -136,19 +131,13 @@ export function chromeVersion() {
 
 }
 
-// The preload: the run's first page loaded once under a shared GPU slot, before the exclusive lock,
-// so that the loads under the lock find the profile's world cache and shader cache warm. A load that
-// misses the world cache generates the island inside the exclusive hold (seconds alone, a minute
-// under a busy CPU) and compiles every shader cold; a load that hits is what every run but a build's
-// first already measured, so the preload changes no measured window, only which loads hit. The
-// browser opens once the slot is held and closes before it is released (the measuring run opens
-// its own once it holds the exclusive lock). It is skipped when the profile
-// already preloaded this build in this browser (`profile-frame-preloaded.json` in the profile, per
-// origin, as the world cache keeps one world per origin: a hash of the served index.html, whose
-// asset names carry the bundle's content hashes, and the Chrome version its executable gives (the
-// world cache is keyed by the browser); the world's options do not depend on the url), always on a dev server (its
-// index does not change with its sources), and never with `--world-cache off` (the island is then
-// generated as on a first visit by design). The url is the first load's with `drsStore=off`, so
+// The run's first page loaded once under a shared GPU slot, before the exclusive lock, so that the
+// loads under the lock find the profile's caches warm (docs/reference/profile-frame.md, The GPU
+// lock and the machine's load). It is skipped when the profile already preloaded this build in this
+// browser (`profile-frame-preloaded.json` in the profile, per origin, as the world cache keeps one
+// world per origin: a hash of the served index.html, whose asset names carry the bundle's content
+// hashes, and the Chrome version), always on a dev server (its index does not change with its
+// sources), and never with `--world-cache off`. The url is the first load's with `drsStore=off`, so
 // the preload neither restores nor stores a dynamic scale.
 export async function preload( label, chrome ) {
 
@@ -157,7 +146,7 @@ export async function preload( label, chrome ) {
 	let marker = {};
 	try { marker = JSON.parse( await readFile( markerFile, 'utf8' ) ); } catch { /* none yet */ }
 	state.renderScale = SCALES[ 0 ] ?? null;
-	// (as the run's first load: profile runs in both and auto start without timestamps)
+	// as the run's first load: profile runs in both and auto start without timestamps
 	const timestamps = TIMESTAMP_MODE === 'on' || ( TIMESTAMP_MODE === 'both' && Boolean( COMPARE || TOGGLE ) );
 	const entries = [];
 	for ( const base of COMPARE ?? [ URL_A ] ) {
@@ -178,8 +167,8 @@ export async function preload( label, chrome ) {
 	state.renderScale = null;
 	const todo = entries.filter( ( e ) => ! e.cached );
 	if ( todo.length === 0 ) return { skipped: 'this build was preloaded before', entries };
-	// a slot waits behind every exclusive request queued: after PRELOAD_WAIT the build loads under the
-	// exclusive lock as before, rather than queueing twice
+	// a slot waits behind every exclusive request queued: after PRELOAD_WAIT the build loads under
+	// the exclusive lock, rather than queueing twice
 	const requested = Date.now();
 	let lockWaitMs = 0;
 	const load = async () => {
@@ -194,7 +183,6 @@ export async function preload( label, chrome ) {
 
 		} finally {
 
-			// (the preload's page errors are not the run's)
 			if ( errors.length ) console.error( `[profile] the preload logged: ${ errors.slice( 0, 5 ).join( ' | ' ) }` );
 			await close( browser );
 

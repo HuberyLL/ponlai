@@ -1,24 +1,20 @@
 // Checks the world generator's chunks: determinism, seams and locality, over a land of each size.
 //
-// It answers "is every chunk a function of its window alone, the same however and wherever it is
-// built, with seams that meet bit for bit" (packages/island/world/Chunks.ts, whose header has the
-// rules). Run it before captures after any change to the world's generator. The world is generated
-// per chunk: S = 16 m squares on the world grid, each from its window (the chunk grown by R = 32 m)
-// of the land field alone.
+// Every chunk must be a function of its window alone, the same however and wherever it is built,
+// with seams that meet bit for bit (the rules: packages/island/world/Chunks.ts). Run it before
+// captures after any change to the world's generator. A chunk is an S = 16 m square on the world
+// grid; its window is the chunk grown by R = 32 m.
 //
 // Usage:
 //   node tools/island/verify-world-chunks.mjs [--lands 1:small,1:medium,1:large] [--threads n] [--long] [--force]
 //
 // Options:
-//   --lands a,b     the lands built, each a seed and a size (1:small,1:medium,1:large; WorldLand.ts
-//                   `worldLand`)
+//   --lands a,b     the lands built, each a seed and a size (1:small,1:medium,1:large)
 //   --threads n     the main pool's worker threads (min( 8, cores - 4 ), at least 1)
 //   --long          D2 on all chunks of both seeds, and the `columns` check
 //   --force         runs even when these inputs passed before
 //
-// For every land it builds every chunk of the land on a pool of worker threads (`buildChunk`, each
-// job handed its window as the page's workers are) and runs the checks on the hashes and on what
-// the chunks hold. Each check prints `ok` / `FAIL` lines; the definitions are beside `main`:
+// Each check prints `ok` / `FAIL` lines; the full definitions are beside `main`:
 //   D1  build order: the chunks built one after another in reverse key order in a fresh process
 //       hash as the pool's
 //   D2  thread counts: pools of 1 and 4 workers hash as the main pool (each land's 15 costliest
@@ -31,23 +27,17 @@
 //   S6  every stone owned once, and the contact shade's copies are their owners' stones
 //   S7  no island vertex or anchor near a chunk that carries no rim ground tile
 //   I1  no buried wall inland
-//   W1  the chunks' walk tiles are the ground the game's grid finds in node (game/sim/grid.ts:
-//       `topFromTiles` on the page, WorldShapes.ts `walkableAt` over the whole land), cell for cell
+//   W1  the chunks' walk tiles are the ground the game's grid finds in node, cell for cell
 //   columns  (--long) the inland column range meshes byte-identical to whole columns
 //
-// A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
-// same arguments, node version and source files (the script's whole import graph, a comment
-// included) prints `skipped, these inputs passed at <commit> on <time>` and exits 0. Failures and
-// interrupted runs record nothing. The records live in the main checkout's artifacts/verify-cache/,
-// shared by every worktree; delete the folder to forget them.
-//
-// Output: stdout, the checks' lines.
+// A pass is recorded (tools/island/verify-cache.mjs): a later run with the same arguments, node
+// version and source files prints `skipped` and exits 0.
 //
 // GPU lock and browser: neither (docs/reference/gpu-lock.md); plain node, CPU only.
 //
-// Cost: the default builds every chunk of the three lands twice (the pool and D1's fresh process; a
-// coastal chunk takes up to four times an inland one's CPU), which dominates the run; --long adds
-// D2 on every chunk and the columns check; a recorded pass only hashes the sources.
+// Cost: the default builds every chunk of the three lands twice, which dominates the run (a coastal
+// chunk takes up to four times an inland one's CPU); --long adds D2 on every chunk and the columns
+// check; a recorded pass only hashes the sources.
 //
 // Exit codes: 0 every check passed, or the run was skipped; 1 a check failed.
 import '../kit/help.mjs';
@@ -73,17 +63,15 @@ import { hashBuffers, meshClosure, positionKey } from './world-node.mjs';
 import { verifyCache } from './verify-cache.mjs';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 
-// the island's simplifier (wasm) is ready before any chunk is built, in every thread
 await simplifierReady;
 
-// the island mesh's lattice (Chunks.ts)
+// Chunks.ts
 const VOXEL = 0.125, Y0 = ISLAND_BOTTOM + 0.5;
 
 // ------------------------------------------------------------------ the worker
 
 // A job: one chunk from its window and the land; the reply carries its hash and timings and, when
-// asked (`keep`), what the seam checks compare (its meshes, floor tile, lip, rasters, items, the
-// stones it places round it, the inland columns). A `block` job makes a 2 x 2 block's share-out
+// asked (`keep`), what the seam checks compare. A `block` job makes a 2 x 2 block's share-out
 // instead (S5), an `islandBlock` job its island mesh (S2).
 if ( ! isMainThread ) {
 
@@ -127,10 +115,7 @@ if ( ! isMainThread ) {
 
 }
 
-// I1's sampling, in the job: the chunk's inland columns (land distance below INLAND, the island
-// mesh's column range) on a COLUMN grid, the window's island SDF solid at every LAYER from the
-// lattice's bottom to 0.35 m below the meadow's top and clear 0.6 m above it; and no island vertex
-// inland (a voxel farther in) below that floor. Returns the counts and the first few failures.
+// I1's sampling, in the job. Returns the counts and the first few failures.
 const INLAND = - 3.5, COLUMN = 0.5, LAYER = 0.25;
 function inlandColumns( window, ci, cj, island ) {
 
@@ -155,7 +140,7 @@ function inlandColumns( window, ci, cj, island ) {
 	if ( island ) for ( let v = 0; v < island.positions.length; v += 3 ) {
 
 		const x = island.positions[ v ], y = island.positions[ v + 1 ], z = island.positions[ v + 2 ];
-		// (the ground runs on lowered under the cliff's wall, inside its rock: GroundMesh.ts)
+		// the ground runs on lowered under the cliff's wall, inside its rock: GroundMesh.ts
 		if ( fp.dist( x, z ) >= INLAND - VOXEL || sdf.rock( x, y, z ) < 0 ) continue;
 		vertices ++;
 		if ( y < landHeight( fp, x, z ) - 0.35 ) bad.push( `a vertex below the top at ( ${ x.toFixed( 2 ) }, ${ y.toFixed( 2 ) }, ${ z.toFixed( 2 ) } )` );
@@ -174,7 +159,6 @@ const argument = ( name, fallback ) => {
 
 // ------------------------------------------------------------------ D1's fresh process
 
-// a land's label ( seed:size ) and its land and grids
 function labelledLand( label ) {
 
 	const [ seed, size ] = label.split( ':' );
@@ -201,9 +185,7 @@ if ( isMainThread && process.argv.includes( '--scratch' ) ) {
 
 // ------------------------------------------------------------------ the run
 
-// The checks, in full. A check prints `ok` / `FAIL` lines and returns whether it passed; any failure
-// sets the exit code.
-//
+// The checks, in full.
 //   D1  build order: every chunk built in a fresh process, one after another in reverse key order,
 //       hashes as the same chunk built on the main pool.
 //   D2  thread counts: the chunks built on pools of 1 and of 4 workers hash as on the main pool
@@ -246,29 +228,24 @@ if ( isMainThread && process.argv.includes( '--scratch' ) ) {
 //   I1  no buried wall inland: where the land distance is below -3.5 m (inland, the island mesh's
 //       column range: no wall, only the meadow's top) the window's island SDF is solid from the
 //       lattice's bottom to 0.35 m below the meadow's top and clear 0.6 m above it, sampled every
-//       0.5 m across and 0.25 m down; and no inland island vertex lies below that, but the
-//       ground's inside the wall's rock (lowered under it, GroundMesh.ts). A wall left standing
-//       inside the land would show as an open sample.
+//       0.5 m across and 0.25 m down; and no inland island vertex lies below that, but the ground's
+//       inside the wall's rock (lowered under it, GroundMesh.ts).
 //   columns  (--long) every chunk with inland columns meshed with the inland column range
 //       (WorldShapes.islandColumnRange) is byte-identical to the chunk meshed with whole columns.
-//
 async function main() {
 
 	const start = performance.now();
 	const long = process.argv.includes( '--long' );
 	const cache = verifyCache( import.meta.url );
 	cache.check();
-	// each land by its label, seed:size
 	const seeds = argument( '--lands', '1:small,1:medium,1:large' ).split( ',' );
 	for ( const label of seeds ) if ( ! /^\d+:(small|medium|large)$/.test( label ) ) throw new Error( `--lands takes seed:size labels, not ${ label }` );
 	const threads = Number( argument( '--threads', String( Math.max( 1, Math.min( 8, availableParallelism() - 4 ) ) ) ) );
 	console.log( `lands ${ seeds.join( ', ' ) }, ${ threads } threads${ long ? ', long' : '' }` );
 
-	// D1's fresh processes, one per seed, run alongside the pool
 	const scratch = seeds.map( ( seed ) => runScratch( seed ) );
 
 	const pool = new Pool( threads );
-	// D2's pools of 1 and 4 workers (their own threads, alongside the main pool)
 	const pools = [ new Pool( 1 ), new Pool( 4 ) ];
 	const others = [];
 	const runs = [];
@@ -295,8 +272,6 @@ async function main() {
 		run.chunks = await run.chunks;
 		run.hashes = new Map( run.chunks.map( ( c ) => [ c.key, c.hash ] ) );
 		for ( const c of run.chunks ) { built ++; for ( const [ k, v ] of Object.entries( c.timings ) ) timings[ k ] = ( timings[ k ] ?? 0 ) + v; }
-		// D2: the chunks on both pools (the default each land's 15 costliest by the main pool's
-		// time, the coastal ones, where most of the work and its order lie)
 		const sample = long ? run.keys : [ ...run.chunks ].sort( ( a, b ) => b.timings.total - a.timings.total ).slice( 0, 15 ).map( ( c ) => c.key );
 		for ( const p of pools ) others.push( Promise.all( sample.map( ( key ) => p.run( run.job( ...parseChunkKey( key ), false ) ).then( ( r ) => [ key, r.hash ] ) ) )
 			.then( ( hashes ) => ( { seed: run.seed, threads: p.size, hashes } ) ) );
@@ -305,7 +280,6 @@ async function main() {
 		const ctx = { label: `land ${ run.seed }`, field: run.field, chunks: run.chunks, land: run.land, grids: run.grids };
 		for ( const check of [ closed, seams, floorSeams, lipSeams, blockShare, stoneOwners, rimTiles, inland, walkTiles, ...( long ? [ columns ] : [] ) ] ) if ( ! await check( ctx, pool ) ) failed ++;
 		run.field = null;
-		// the meshes and rasters are not needed past the checks
 		for ( const c of run.chunks ) for ( const k of [ 'island', 'stones', 'floor', 'lip', 'rimGround', 'shore', 'walk', 'anchors', 'contact' ] ) delete c[ k ];
 
 	}
@@ -329,10 +303,10 @@ async function main() {
 
 }
 
-// A pool of worker threads. `run( make, first )` queues a job (`first`: ahead of the others, for a
-// check waiting on it); `make` builds its message when a worker takes it (a window is 4 MB: they
-// are cut only then). Each worker holds up to DEPTH jobs, so it keeps working while the main
-// thread is busy with a check and cannot hand it the next one.
+// `run( make, first )` queues a job (`first`: ahead of the others, for a check waiting on it);
+// `make` builds its message when a worker takes it (a window is 4 MB: they are cut only then). Each
+// worker holds up to DEPTH jobs, so it keeps working while the main thread is busy with a check and
+// cannot hand it the next one.
 const DEPTH = 2;
 class Pool {
 
@@ -377,7 +351,6 @@ class Pool {
 
 		while ( this.queue.length ) {
 
-			// the least loaded worker
 			const worker = this.workers.reduce( ( a, b ) => b.jobs < a.jobs ? b : a );
 			if ( worker.jobs >= DEPTH ) return;
 			const { make, resolve } = this.queue.shift(), id = this.id ++;
@@ -399,7 +372,6 @@ class Pool {
 
 }
 
-// D1's fresh process for one land: the hashes of every chunk, by key.
 function runScratch( seed ) {
 
 	return new Promise( ( resolve, reject ) => {
@@ -423,7 +395,6 @@ function runScratch( seed ) {
 
 const ms = ( t ) => `${ t.toFixed( 0 ) } ms`;
 
-// D1: the pool's chunks equal the fresh process's, built one after another in reverse key order.
 function buildOrder( run, fresh ) {
 
 	let ok = true;
@@ -448,7 +419,6 @@ const NON_MANIFOLD_PER_1000 = 1.3;
 // is that function on the 0.5 m lattice, linear between.
 const UNDER_GROUND = 0.03;
 
-// S1: the welded chunks leave no edge open where it can be seen.
 function closed( ctx ) {
 
 	const foot = Y0 + VOXEL;
@@ -477,8 +447,6 @@ function closed( ctx ) {
 		return false;
 
 	};
-	// the island (the cliff's rock and the ground that takes the land's material), the stones, and
-	// the ground that takes the sea floor's (each tile's `sea` triangles)
 	const N = TILE_SIDE;
 	const meshes = ctx.chunks.flatMap( ( k ) => {
 
@@ -502,7 +470,6 @@ function closed( ctx ) {
 
 }
 
-// Every attribute of vertex v as one key per attribute, by its float bits.
 const ATTRIBUTES = [ [ 'normals', 3 ], [ 'ao', 1 ], [ 'tint', 1 ], [ 'curv', 1 ], [ 'detail', 4 ], [ 'detail2', 4 ] ];
 function attributes( mesh, v ) {
 
@@ -515,7 +482,7 @@ function attributes( mesh, v ) {
 
 }
 
-// The vertices of a mesh by position key (a position twice in one mesh keeps every copy).
+// A position twice in one mesh keeps every copy.
 function byPosition( mesh ) {
 
 	const map = new Map();
@@ -530,9 +497,9 @@ function byPosition( mesh ) {
 
 }
 
-// Whether the copies of one position in two meshes agree: every copy on the side with fewer
-// copies must equal one on the other side (a position duplicated in one chunk may be used by
-// only one of the chunks across the border). Returns the first differing attribute's name or null.
+// Every copy on the side with fewer copies must equal one on the other side (a position duplicated
+// in one chunk may be used by only one of the chunks across the border). Returns the first
+// differing attribute's name or null.
 function sameVertex( ma, va, mb, vb ) {
 
 	const [ small, sv, large, lv ] = va.length <= vb.length ? [ ma, va, mb, vb ] : [ mb, vb, ma, va ];
@@ -549,7 +516,6 @@ function sameVertex( ma, va, mb, vb ) {
 
 }
 
-// S2: chunks agree on their shared vertices, and a 2 x 2 block meshed whole equals its chunks.
 async function seams( ctx, pool ) {
 
 	let ok = true;
@@ -558,7 +524,7 @@ async function seams( ctx, pool ) {
 	const maps = chunks.map( ( c ) => byPosition( c.island ) );
 	const index = new Map( chunks.map( ( c, n ) => [ c.key, n ] ) );
 
-	// shared vertices between every pair of neighbouring chunks (8-neighbourhood)
+	// 8-neighbourhood
 	let shared = 0, duplicated = 0, failures = 0;
 	const differs = {};
 	for ( let n = 0; n < chunks.length; n ++ ) {
@@ -592,7 +558,6 @@ async function seams( ctx, pool ) {
 	console.log( `${ failures ? 'FAIL' : 'ok  ' } S2 ${ ctx.label }: ${ shared } island vertices shared by neighbouring chunks compared in position and ${ ATTRIBUTES.length } attributes, ` +
 		`${ failures } differ${ failures ? ` (${ JSON.stringify( differs ) })` : '' }; ${ duplicated } of them sit twice at one position in a chunk` );
 
-	// the 2 x 2 block whose chunks hold the most triangles, meshed in one call
 	let best = null, most = - 1;
 	for ( const c of chunks ) {
 
@@ -646,7 +611,6 @@ async function seams( ctx, pool ) {
 
 }
 
-// columns (--long): the inland column range must not change a bit.
 function columns( ctx ) {
 
 	let ok = true, inlandChunks = 0;
@@ -669,7 +633,6 @@ function columns( ctx ) {
 
 }
 
-// D2: the chunks the pools of 1 and 4 workers built hash as the main pool's.
 function threadCounts( runs, results ) {
 
 	let ok = true;
@@ -690,7 +653,6 @@ const chunkMap = ( chunks ) => new Map( chunks.map( ( c ) => [ c.key, c ] ) );
 const f32bits = ( a ) => new Uint32Array( a.buffer, a.byteOffset, a.length );
 const sameBits = ( a, b ) => a.length === b.length && Buffer.compare( Buffer.from( a.buffer, a.byteOffset, a.byteLength ), Buffer.from( b.buffer, b.byteOffset, b.byteLength ) ) === 0;
 
-// S3: the floor tiles' border lattice points, which two (or four) tiles both compute.
 function floorSeams( ctx ) {
 
 	const N = TILE_SIDE, map = chunkMap( ctx.chunks );
@@ -723,11 +685,7 @@ function floorSeams( ctx ) {
 	}
 	console.log( `${ differ ? 'FAIL' : 'ok  ' } S3 ${ ctx.label }: ${ tiles } floor tiles, ${ shared } shared lattice points compared in height, normal, ao, bed and ground: ${ differ } differ` );
 
-	// Past the land's material (more than Heights.ts SHALLOWS[ 1 ] off the land) the ground lies
-	// under the sea (OPEN_TOP), and a tile side with no tile beyond it meets the far floor there: it
-	// must lie on the open sea's lattice, bit for bit (the far floor's heights, its normals by the
-	// same differences, its beds, unshaded), or the seam between the near tiles and the far floor
-	// cracks.
+	// else the seam between the near tiles and the far floor cracks
 	const fp = windowFootprint( ctx.field ), h = farHeight( fp.far );
 	const open = new Float32Array( 7 + GROUND_SIZE ), tile = new Float32Array( 7 + GROUND_SIZE );
 	let high = 0, past = 0, highestOpen = - Infinity, border = 0, off = 0, sides = 0;
@@ -752,11 +710,11 @@ function floorSeams( ctx ) {
 
 				const i = di === - 1 ? 0 : di === 1 ? N - 1 : k, j = dj === - 1 ? 0 : dj === 1 ? N - 1 : k, v = j * N + i;
 				const x = a.ci * S + i * FLOOR_STEP, z = a.cj * S + j * FLOOR_STEP;
-				// as SeabedTile.ts buildFarFloor makes a node, in float32
+				// as SeabedTile.ts `buildFarFloor` makes a node, in float32
 				const nx = ( h( x - FLOOR_STEP, z ) - h( x + FLOOR_STEP, z ) ) / ( 2 * FLOOR_STEP ), nz = ( h( x, z - FLOOR_STEP ) - h( x, z + FLOOR_STEP ) ) / ( 2 * FLOOR_STEP );
 				const l = Math.hypot( nx, 1, nz );
-				// (the far floor's hard ground: none, its kind the middle one, no reef and no growth,
-				// ChunkMerge.ts mergeFloor)
+				// the far floor's hard ground: none, its kind the middle one, no reef and no growth
+				// (ChunkMerge.ts `mergeFloor`)
 				open.set( [ h( x, z ), nx / l, 1 / l, nz / l, ...openSeaBeds( x, z, Math.fround( h( x, z ) ) ), 0, 0.5, 0, 0, 1 ] );
 				tile.set( [ height[ v ], ...normal.subarray( v * 3, v * 3 + 3 ), ...bed.subarray( v * 2, v * 2 + 2 ), ...ground.subarray( v * GROUND_SIZE, ( v + 1 ) * GROUND_SIZE ), ao[ v ] ] );
 				border ++;
@@ -773,8 +731,7 @@ function floorSeams( ctx ) {
 
 }
 
-// S4: the lip's pieces that cross a chunk border meet a piece of the neighbour there, with the
-// same crossing sample (root points, coast data).
+// m, S4's tolerance
 const RING = 1e-5;
 function lipSeams( ctx ) {
 
@@ -822,7 +779,6 @@ function lipSeams( ctx ) {
 		else if ( d > RING ) fail( `chunks ( ${ c.key } ) and ( ${ found[ 0 ].key } ): the crossing at ( ${ e.x }, ${ e.z } ) differs by ${ d }` );
 
 	}
-	// every end was paired: as many ends as starts were matched
 	const unpaired = ctx.chunks.reduce( ( n, c ) => n + ends.get( c.key ).filter( ( e ) => ! e.start ).length, 0 ) - crossings;
 	if ( unpaired && ! failures ) fail( `${ unpaired } lip pieces end on a border where none starts` );
 	console.log( `${ failures ? 'FAIL' : 'ok  ' } S4 ${ ctx.label }: ${ crossings } lip crossings of chunk borders, each one piece ending where one starts across it; ` +
@@ -831,8 +787,6 @@ function lipSeams( ctx ) {
 
 }
 
-// S6: every stone is owned by the one chunk its centre lies in, and the stones a chunk places
-// round itself for the contact shade are, bit for bit, the stones their own chunks keep.
 const ROCK = [ 'x', 'z', 's', 'sy', 'y', 'floor', 'rot', 'seed' ];
 function stoneOwners( ctx ) {
 
@@ -866,8 +820,6 @@ function stoneOwners( ctx ) {
 
 }
 
-// S7: chunks without island carry no rim tile, and nothing that reads the merged rim field lies
-// near their squares.
 function rimTiles( ctx ) {
 
 	const bare = ctx.chunks.filter( ( c ) => c.rimGround.length === 0 ).map( ( c ) => chunkBox( c.ci, c.cj ) );
@@ -886,7 +838,7 @@ function rimTiles( ctx ) {
 	};
 	for ( const c of ctx.chunks ) {
 
-		// (a chunk's points lie within a voxel of its square: only the bare squares beside it matter)
+		// a chunk's points lie within a voxel of its square: only the bare squares beside it matter
 		const own = chunkBox( c.ci, c.cj ), near = bare.filter( ( b ) => b.x0 <= own.x1 + 1 && b.x1 >= own.x0 - 1 && b.z0 <= own.z1 + 1 && b.z1 >= own.z0 - 1 );
 		if ( near.length === 0 ) continue;
 		const p = c.island?.positions ?? [];
@@ -901,7 +853,6 @@ function rimTiles( ctx ) {
 
 }
 
-// I1: no buried wall inland (inlandColumns, in the job).
 function inland( ctx ) {
 
 	let columns = 0, samples = 0, vertices = 0, failures = 0;
@@ -920,9 +871,6 @@ function inland( ctx ) {
 
 }
 
-// S5: the 2 x 2 block with the most coast (lip samples), made in one pass from its own
-// window (`chunkBlock`), shares out exactly its four chunks' rim ground, shore and walk texels and
-// anchors.
 async function blockShare( ctx, pool ) {
 
 	const map = chunkMap( ctx.chunks );
@@ -935,7 +883,7 @@ async function blockShare( ctx, pool ) {
 		if ( items > most ) { most = items; best = c; }
 
 	}
-	// (the worker's own time: queueing behind the pool's other jobs left out)
+	// the worker's own time: queueing behind the pool's other jobs left out
 	const { members, ms: blockMs } = await pool.run( () => ( { block: true, window: landWindow( ctx.field, best.ci, best.cj, 2 ), ci: best.ci, cj: best.cj } ), true );
 	const fields = [ 'rimGround', 'shore', 'walk', 'anchors' ];
 	const differ = [], counts = { texels: 0, anchors: 0 };
@@ -959,10 +907,8 @@ async function blockShare( ctx, pool ) {
 
 }
 
-// W1: the walk tiles the page's game reads its ground from (`topFromTiles`) against the ground the
-// game's grid finds in node over the whole land's footprint (the headless game's), cell for cell: a
-// chunk's footprint over its window must judge every cell as the whole land's does, the slope's
-// samples a quarter metre round the cell included.
+// W1: a chunk's footprint over its window must judge every cell as the whole land's does, the
+// slope's samples a quarter metre round the cell included.
 function walkTiles( ctx ) {
 
 	const page = topFromTiles( ctx.chunks.map( ( c ) => ( { ci: c.ci, cj: c.cj, walk: c.walk } ) ) );

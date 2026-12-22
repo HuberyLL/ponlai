@@ -1,11 +1,9 @@
 // Reads what colour the frame shows per kind of surface and per kind of light, as final-pixel Oklab measurements.
 //
-// It answers "what colour is the sunlit rock, the shaded grass, the sky in this view, before and
-// after a change", where a hand-placed box mixes sun and shade: final-pixel Oklab L, C and h per
-// view, per kind of surface and per kind of light, with the sky, the sea, the land's darkest 5 % and
-// any boxes. It prints what the frames hold and judges nothing: it knows no ranges. For the lighting
-// in scene units over the meadow's blades use tools/island/meadow-light.mjs. To cover
-// the day, give it a view per hour.
+// Where a hand-placed box mixes sun and shade, this reads L, C and h per view, per kind of surface
+// and per kind of light, with the sky, the sea, the land's darkest 5 % and any boxes. It judges
+// nothing. For the lighting in scene units over the meadow's blades use
+// tools/island/meadow-light.mjs. To cover the day, give it a view per hour.
 //
 // Usage:
 //   node tools/island/region-colours.mjs capture <url> <dir> --views-file f.json [--pages normal,light,ambient,classes]
@@ -32,30 +30,26 @@
 //     --out f.json         the output file (<dir>/rows.json)
 //     --json               prints the JSON instead of the table
 //
-// capture takes the frames: one tools/kit/parity/capture-set.mjs run per page, on one page each, into
-// `<dir>/<page>/`. A view's `eval` sets its variant up; each view ends with this tool's read of the
-// page. Without `--warm` a page takes a fresh load per view, since an `--eval-ready` runs on every
-// view and capture-set cannot tell it only reads. `--warm` says so (capture.mjs `--ready-reads`): a
-// view is then a scene jump, a fraction of a page load, with the same frames and readings byte for
-// byte. A view with an eval of its own still ends its page. Paths are taken from the directory the
-// tool is called in. measure is plain node over that output.
+// capture takes the frames, page by page, into `<dir>/<page>/`. A view's `eval` sets its variant
+// up. With `--warm` a view is a scene jump, a fraction of a page load, with the same frames and
+// readings byte for byte; a view with an eval of its own still ends its page. Paths are taken from
+// the directory the tool is called in. measure is plain node over that output.
 //
 // The pages:
 //   normal    the frame itself: the PNG, the exposure, the depth's sky and sea shares
 //   light     flags=lightOnly:2,grey:1: every lit surface a white card, specular off
 //   ambient   the same with ambientOnly: the key light taken out
-//   classes   flags=classes&aa=off: each cell's kind (packages/render/debug/Classes.ts; its codes stored at
-//             most 2^15, so a page pre-exposed past half float, a deep overcast night, decodes)
+//   classes   flags=classes&aa=off: each cell's kind (packages/render/debug/Classes.ts)
 //
-// The sort. The frame is cut into a grid of 256 by 144 cells, each read over the 3 by 3 pixels at its
-// centre, the same pixels on every page (packages/render/debug/RadianceAov.ts `forCellTexels`):
+// The sort. The frame is cut into a grid of 256 by 144 cells, each read over the 3 by 3 pixels at
+// its centre, the same pixels on every page:
 //   land      cells with no sky, no sea and a kind
 //   d         a cell's direct share, 1 - ambient / light (luminance)
 //   sun       land cells with d at or over 0.7 of the land's 95th percentile of d
 //   shade     land cells with d at or under 0.2 of it (the penumbra between is in neither)
 //   sky, sea  cells more than 0.99 sky or sea
-// A variant is read through the sort of its base view, so a measurement covers the same cells before
-// and after a change, whatever the change does to the lighting: a view `<base>--<variant>` takes the sort of `<base>`
+// A variant is read through the sort of its base view, so a measurement covers the same cells
+// before and after a change to the lighting: a view `<base>--<variant>` takes the sort of `<base>`
 // in the `--sort` directory, or its own name if that holds it, and needs only the normal page.
 //
 // `--own` sorts each view by its own normal page's depth read (sky and sea cells more than 0.99 so,
@@ -74,27 +68,29 @@
 // L: a crown's two halves).
 //
 // With `capture --scene`, measure adds to every measurement `scene` { Y, med, hdr } (the cells'
-// luminance in scene units before the display chain, packages/render/debug/Radiance.ts) and the
-// measurements that need the cells' direction: `sky band`, `sea away`, `<kind> flat`, `<kind> sun flat`, `land flat` and `land sun
-// flat`; the view's record adds `E`, pi times the sky's irradiance (the probe's: on a clear or fair
-// day it takes the fog layer's haze, which the land's own sky light leaves out,
-// packages/render/sky/Sky.ts `fogEnvironment`), and `preExposure`. A `--sky-bands` measurement read
-// over fewer than 64 cells has null values and `note: 'too few cells'`. The measurements' definitions are beside
-// the code that sorts them (`sortOf`).
+// luminance in scene units before the display chain) and the measurements that need the cells'
+// direction: `sky band`, the sky cells 4 to 15 degrees up and more than 90 degrees in azimuth from
+// the key light (the sun, by night the moon); `sea away`, the sea cells 0 to 5 degrees under the
+// horizon on that side; `<kind> flat`, `<kind> sun flat`, `land flat` and `land sun flat`, the
+// cells whose normal stands within about 25 degrees of straight up. The view's record adds `E`, pi
+// times the sky's irradiance (the probe's: on a clear or fair day it takes the fog layer's haze,
+// which the land's own sky light leaves out), against which a flat open card's light is read, and
+// `preExposure`. A `--sky-bands` measurement read over fewer than 64 cells has null values and
+// `note: 'too few cells'`.
 //
-// Each view's record also holds `ev` and `exposure` (packages/render/post/Exposure.ts), the key light's
-// `key` { colour, dir }, the sun's `elevation` (degrees), the land's `p95` of d, `shares` { sun,
-// shade, penumbra } of the land, and `note`, whatever the view's eval left in
-// `__PONLAI__.colourNote` (a script reads tune.set's report that way).
+// Each view's record also holds `ev` and `exposure`, the key light's `key` { colour, dir }, the
+// sun's `elevation` (degrees), the land's `p95` of d, `shares` { sun, shade, penumbra } of the
+// land, and `note`, whatever the view's eval left in `__PONLAI__.colourNote` (a script reads
+// tune.set's report that way).
 //
 // Output: capture writes `<dir>/<page>/` (capture-set's PNGs and JSON per view). measure writes
 // `<dir>/rows.json` (or `--out`) and prints a table per view, or the JSON with `--json`.
 //
-// GPU lock and browser: capture runs each page's capture-set under `tools/kit/gpu-lock.mjs run
-// --shared` (docs/reference/gpu-lock.md) in the capture tools' headless browser; measure neither.
+// GPU lock and browser: capture runs each page's capture-set under the shared GPU lock
+// (docs/reference/gpu-lock.md) in the capture tools' headless browser; measure neither.
 //
-// Cost: capture, a page load per page and view (a scene jump per view with `--warm`); measure, seconds of
-// CPU (it starts under the QoS policy, tools/kit/qos.mjs).
+// Cost: capture, a page load per page and view (a scene jump per view with `--warm`); measure,
+// seconds of CPU.
 //
 // Exit codes: 0 done; 1 a page that failed, a missing page or view, or a page's failed read; 2 bad usage.
 import '../kit/help.mjs';
@@ -108,7 +104,6 @@ import { ROOT } from '../kit/root.mjs';
 const REPO = ROOT;
 const NX = 256, NY = 144, CELL = 3;
 const MIN_CELLS = 8;
-// the least cells a --sky-bands measurement is read over
 const SKY_BAND_CELLS = 64;
 const KINDS = [ 'sky', 'sea', 'ground', 'rock', 'grass', 'leaves', 'wood', 'figure', 'other' ]; // packages/render/debug/Classes.ts
 const FIRST_LAND = KINDS.indexOf( 'ground' );
@@ -119,8 +114,7 @@ const PAGES = {
 	classes: 'flags=classes&aa=off',
 };
 
-// what each page's view hands back, as a capture's --eval-ready: its value lands in the view's JSON
-// (`scene`: the normal page also reads the scene's radiance, the normals and the camera)
+// A capture's --eval-ready, whose value lands in the view's JSON.
 const pageRead = ( scene ) => `async () => {
 
 	const cells = { grid: [ ${ NX }, ${ NY } ], cell: ${ CELL }, boxes: {} };
@@ -182,8 +176,8 @@ function parse( list, known ) {
 
 }
 
-// runs a command with the output on ours; a SIGTERM or SIGINT to this process goes on to it (the
-// GPU lock's run forwards it to the capture below, which closes its browser)
+// a SIGTERM or SIGINT to this process goes on to the command (the GPU lock's run forwards it to the
+// capture below, which closes its browser)
 function runChild( file, args ) {
 
 	return new Promise( ( resolve ) => {
@@ -250,10 +244,9 @@ function oklab( r, g, b ) {
 
 const round = ( v, digits = 4 ) => Number( v.toFixed( digits ) );
 
-// the measurement of a mean linear colour. L, C and h are the Oklab of the cells' mean linear colour,
-// so a measurement's hue is the hue of its average colour, steady where single pixels are near
-// neutral. A measurement's card (cellsRow) reads the lighting where its rgb reads the frame: `land
-// sun` over `land shade` cards is the contrast of the lighting itself.
+// L, C and h are the Oklab of the cells' mean linear colour, so a measurement's hue is the hue of
+// its average colour, steady where single pixels are near neutral. `card` reads the lighting where
+// `rgb` reads the frame: `land sun` over `land shade` cards is the contrast of the lighting itself.
 function rowOf( n, r, g, b ) {
 
 	const [ L, A, B ] = oklab( r, g, b );
@@ -273,7 +266,6 @@ const median = ( values ) => rank( Float64Array.from( values ).sort(), 0.5 );
 
 // ------------------------------------------------------------------ the frames
 
-// a view's JSON value on one page of a directory
 function pageValue( dir, page, view ) {
 
 	const file = path.join( dir, page, `${ view }.json` );
@@ -284,10 +276,9 @@ function pageValue( dir, page, view ) {
 
 }
 
-// the frame's pixels: { width, height, data (8-bit RGB) }
 const framePixels = ( dir, view ) => decodePng( readFileSync( path.join( dir, 'normal', `${ view }.png` ) ) );
 
-// each cell's mean linear colour, over the same pixels as the page's cells
+// over the same pixels as the page's cells
 function cellColours( { width, height, data } ) {
 
 	const out = new Float64Array( NX * NY * 3 );
@@ -311,8 +302,8 @@ function cellColours( { width, height, data } ) {
 // a 4 x 4 matrix (column major, as three's toArray) times ( x, y, z, w )
 const transform = ( m, x, y, z, w ) => [ 0, 1, 2, 3 ].map( ( k ) => m[ k ] * x + m[ 4 + k ] * y + m[ 8 + k ] * z + m[ 12 + k ] * w );
 
-// each cell's ray from the camera (a unit world direction, three per cell), through the centre of
-// the cell's pixels (the camera's matrices as the scene page read them)
+// the camera's matrices are as the scene page read them, between frames: unjittered (the temporal
+// modes jitter the scene passes' projection only)
 function cellRays( camera ) {
 
 	const rays = new Float64Array( NX * NY * 3 ), [ px, py, pz ] = camera.position;
@@ -328,22 +319,12 @@ function cellRays( camera ) {
 
 }
 
-// The sky's bands (measure --sky-bands e0,e1,...): a measurement `sky <a>-<b>` per pair of neighbouring edges,
-// the sky cells whose ray stands at least a and under b degrees up (half open, [a, b)) and turns more
-// than 90 degrees in azimuth from the key light's, as `sky band` takes them. Each cell's elevation
-// is its centre's ray through the camera's matrices as the scene page read them, between frames:
-// unjittered (the temporal modes jitter the scene passes' projection only, and aa=off has no
-// jitter). These are not `sky band` (4 to 15 degrees), which stays as it is.
+// The sky cells whose ray stands at least a and under b degrees up and turns more than 90 degrees
+// in azimuth from the key light's.
 const skyBandRow = ( a, b ) => `sky ${ a }-${ b }`;
 
-// The measurements that need the cells' direction (frames captured with --scene): `sky band`, the sky cells
-// whose ray stands 4 to 15 degrees up and turns more than 90 degrees in azimuth from the key
-// light's (the sun's, by night the moon's); `sea away`, the sea cells whose ray lies 0 to 5 degrees
-// under the horizon on that side; `<kind> flat`, `<kind> sun flat`, `land flat` and `land sun
-// flat`, the cells whose normal (RadianceAov.ts `normal`) stands within about 25 degrees of straight
-// up: a flat open card's light, under a sky alone, is read against the view's `E`. A view read
-// through another's sort takes these measurements from the base's normals and camera.
-// the sort of a view (see the header): { land, cells: { row: [ cell indices ] }, p95 }
+// The sort of a view: { land, cells: { row: [ cell indices ] }, p95 }. A view read through
+// another's sort takes the directional measurements from the base's normals and camera.
 function sortOf( dir, view, skyBands = [] ) {
 
 	const normal = pageValue( dir, 'normal', view ), light = pageValue( dir, 'light', view ).opaque;
@@ -360,7 +341,7 @@ function sortOf( dir, view, skyBands = [] ) {
 		if ( sea > 0.99 ) add( 'sea', c );
 		if ( sky !== 0 || sea !== 0 || cls[ c ] < FIRST_LAND ) continue;
 		land.push( c );
-		// (a card's light that a page stored as not finite is null in the JSON: no direct share)
+		// a light the page stored as not finite is null in the JSON: no direct share
 		const at = ( v, k ) => v[ c * 3 + k ] ?? NaN;
 		const a = luminance( at( ambient, 0 ), at( ambient, 1 ), at( ambient, 2 ) ), l = luminance( at( light, 0 ), at( light, 1 ), at( light, 2 ) );
 		d[ c ] = 1 - a / Math.max( l, 1e-9 );
@@ -386,7 +367,6 @@ function sortOf( dir, view, skyBands = [] ) {
 		}
 
 	}
-	// the measurements that need each cell's direction (the scene's read: see the header)
 	if ( skyBands.length && ! normal.camera ) throw new Error( `${ view }: --sky-bands needs frames captured with --scene` );
 	if ( normal.camera && normal.normal ) {
 
@@ -416,9 +396,8 @@ function sortOf( dir, view, skyBands = [] ) {
 
 }
 
-// a measurement over some cells of the frame, with its card from the light page's cells (`light`, or null)
-// and, from the scene's read (`scene`: the normal page's `opaque` and `hdr` grids, or null), its
-// radiance in scene units
+// `light`: the light page's cells, or null; `scene`: the normal page's `opaque` and `hdr` grids, or
+// null
 function cellsRow( colours, list, light, scene ) {
 
 	if ( list.length < MIN_CELLS ) return { n: list.length, L: null, C: null, h: null, rgb: null, card: null, ...( scene ? { scene: null } : {} ) };
@@ -428,7 +407,7 @@ function cellsRow( colours, list, light, scene ) {
 		r += colours[ c * 3 ];
 		g += colours[ c * 3 + 1 ];
 		b += colours[ c * 3 + 2 ];
-		// (a cell the page stored as not finite is null in the JSON: left out of the card)
+		// a cell the page stored as not finite is null in the JSON: left out of the card
 		const l = light ? luminance( light[ c * 3 ] ?? NaN, light[ c * 3 + 1 ] ?? NaN, light[ c * 3 + 2 ] ?? NaN ) : NaN;
 		if ( Number.isFinite( l ) ) {
 
@@ -451,8 +430,8 @@ function cellsRow( colours, list, light, scene ) {
 
 }
 
-// a box's numbers over every pixel (see the header). `mean` is the Oklab of the pixels' mean linear
-// colour, which a box of mixed light reads quite otherwise than by its medians.
+// `mean` is the Oklab of the pixels' mean linear colour, which a box of mixed light reads quite
+// otherwise than by its medians.
 function boxRow( { width, height, data }, [ x0, y0, w, h ] ) {
 
 	if ( x0 < 0 || y0 < 0 || x0 + w > width || y0 + h > height ) throw new Error( `box ${ [ x0, y0, w, h ] } lies outside the ${ width } by ${ height } frame` );
@@ -486,10 +465,7 @@ function boxRow( { width, height, data }, [ x0, y0, w, h ] ) {
 
 }
 
-// whether a cell lies within `deg` degrees of the sun or the moon, as the page read them (--own
-// --sky-mask-deg): each cell's ray from the camera's projection, each light's direction in the
-// camera's frame. A light more than a degree under the horizon has no disc to see, only the glow
-// that the sky is.
+// A light more than a degree under the horizon has no disc to see, only the glow that the sky is.
 function nearLight( read, deg ) {
 
 	if ( ! read.view || ! read.lights ) throw new Error( 'the pages hold no read of the lights and the camera (captured by an older region-colours): capture again' );
@@ -506,7 +482,6 @@ function nearLight( read, deg ) {
 
 }
 
-// the sort of a view by its own depth read (--own): sky and sea cells, and the land between them
 function ownSortOf( read, maskDeg ) {
 
 	const depth = read.depth, near = maskDeg > 0 ? nearLight( read, maskDeg ) : () => false;
@@ -565,7 +540,6 @@ function measure( list ) {
 			out[ row ] = few ? { ...cellsRow( colours, [], light, scene ), n: sort.cells[ row ].length, note: 'too few cells' } : cellsRow( colours, sort.cells[ row ], light, scene );
 
 		}
-		// the darkest of this frame's own land, whichever cells those are now
 		const dark = sort.land.map( ( c ) => [ luminance( colours[ c * 3 ], colours[ c * 3 + 1 ], colours[ c * 3 + 2 ] ), c ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
 		if ( dark.length ) {
 

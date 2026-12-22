@@ -12,8 +12,8 @@ import { pageNames } from './runs.mjs';
 
 // ------------------------------------------------------------------ hangs and finished scenes
 
-// The last sign of progress (a log line, a scene begun) and the scene under way, with the step it was
-// at (runPair's loads, warm-ups and slices): a scene that shows none for HANG_SECONDS is hung (guarded).
+// The last sign of progress (a log line, a scene begun) and the scene under way, with the step it
+// was at.
 export let progressAt = Date.now(), currentScene = null, currentStep = null;
 // The attempt a runner call belongs to (see guarded). An attempt given up at a hang is not cancelled:
 // its runner goes on until its next call into the closed browser fails. Until then it counts as no
@@ -41,11 +41,10 @@ export const sceneDone = ( record ) => appendFile( state.scenesFile, JSON.string
 
 // ------------------------------------------------------------------ the page's state during a run
 
-// Whether the page's clock is paused and its scale pinned, read at each page load as that page's
-// baseline (`?dpr` pins legitimately) and again after each slice or measured window. Paused, a page
-// renders at its nominal scale and stops steering it, and a scene switch leaves the pause alone, so
-// a key that reached the page (a Space toggles the pause) spoiled every scene after it. A change
-// stops the run as a second hang does, with the finished scenes written, and exits 1.
+// Read at each page load as that page's baseline (`?dpr` pins legitimately) and again after each
+// slice or measured window. A page a key has paused (a Space) renders at its nominal scale, and a
+// scene switch leaves the pause alone, so every scene after it would be spoiled: a change stops the
+// run.
 export const baselines = new WeakMap();
 export const pageState = ( page ) => page.evaluate( () => {
 
@@ -56,7 +55,7 @@ export const pageState = ( page ) => page.evaluate( () => {
 // the change that stopped the run ({ page, scene, slice, baseline, now, message })
 export let spoiled = null;
 class Spoiled extends Error {}
-// a scene whose setup or placement threw in the page (prepare): lost alone, as a hang is (guarded)
+// lost alone, as a hang is (guarded)
 export class SceneFailed extends Error {}
 export async function checkState( page, scene, slice ) {
 
@@ -72,17 +71,13 @@ export async function checkState( page, scene, slice ) {
 }
 
 // Runs `attempt( left )`, a runner over the scenes in `left` that fills its results as each scene
-// finishes (`finished( scene )` tells), and survives a hang: a scene that shows no progress for
-// HANG_SECONDS is recorded as hung, the browser is closed and opened again, and the runner goes on
-// with the scenes not finished yet (loading its pages again). A browser or page that closes or
-// crashes under the attempt (a headed window closed, Chrome gone) loses its scene the same way, as
-// does a scene whose setup or placement throws (prepare's SceneFailed: the page's loop and clock
-// were left stopped, so the browser is reopened as after a hang):
-// after a hang's reopen, the reopened browser's page closed during the next scene and the error
-// ended the run. A second loss in one run stops the run: what follows runs nothing, and the finished
-// scenes are written as usual. (Two runs of `--display --compare` hung on one scene, and the
-// watchdog that then killed the process lost every scene; what makes a scene hang is not known, so
-// a hang records the step it was at and what each page still does: probePages.)
+// finishes (`finished( scene )` tells), and survives the loss of one: a scene that shows no
+// progress for HANG_SECONDS, whose browser or page closed or crashed, or whose setup or placement
+// threw is recorded, the browser is closed and opened again, and the runner goes on with the scenes
+// not finished yet. (After a throw too: the page's loop and clock were left stopped.) A second loss
+// in one run stops the run: what follows runs nothing, and the finished scenes are written as
+// usual. What makes a scene hang is not known, so a hang records the step it was at and what each
+// page still does: probePages.
 export async function guarded( names, finished, attempt, label = '' ) {
 
 	let left = names.filter( ( scene ) => ! finished( scene ) );
@@ -115,8 +110,6 @@ export async function guarded( names, finished, attempt, label = '' ) {
 			return;
 
 		}
-		// the runner left behind fails at its next call into the closed browser, and does nothing
-		// before that (see attempts)
 		token.abandoned = true;
 		done.catch( () => {} );
 		const scene = currentScene ?? left[ 0 ];
@@ -147,12 +140,11 @@ export async function guarded( names, finished, attempt, label = '' ) {
 
 }
 
-// Playwright's errors for a browser, context or page that closed or crashed
 export const browserGone = ( error ) => /Target page, context or browser has been closed|Target crashed|Browser has been closed|has been disconnected/.test( String( error?.message ) );
 
-// What each open page does at a hang, for the report: whether its main thread answers (within 3 s),
-// its visibility and focus, and over one second its animation frames and the scene's frames (none
-// while the page stands stopped, its window is hidden, or its renderer or GPU is stuck).
+// Whether its main thread answers (within 3 s), its visibility and focus, and over one second its
+// animation frames and the scene's frames (none while the page stands stopped, its window is
+// hidden, or its renderer or GPU is stuck).
 async function probePages() {
 
 	return Promise.all( state.openPages().map( async ( p ) => {
@@ -160,7 +152,7 @@ async function probePages() {
 		const name = pageNames.get( p ) ?? null;
 		const answer = p.evaluate( () => new Promise( ( resolve ) => {
 
-			// (three's frame count: the diagnostics object is replaced every 30 frames)
+			// three's frame count: the diagnostics object is replaced every 30 frames
 			const count = () => window.__PONLAI__?.renderer?.info.frame ?? null;
 			const frame = count();
 			let animationFrames = 0;

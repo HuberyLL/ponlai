@@ -1,10 +1,10 @@
 // tools/render/wgsl-build.mjs's entry for the night's drawing: the moon on the dome (packages/render/sky/NightSky.ts:
 // its disk, the painted glow and the stars it hides, as the dome reads them), the flare and its
-// visibility (packages/render/post/Flare.ts `radiance`, `occlusion`: the sun's or the moon's, chosen by a
-// uniform) with the rods' colour's retinal scale beside it in the post constants' texel, and the
-// composite's rods' colour (packages/render/post/Purkinje.ts, its scale read as the composite reads it). The
-// dome's stars, its sky and clouds, the bloom around the flare and the rest of the composite need
-// the sky's data, the frame graph and the pipeline, which this entry does not build. The moon's maps never load in node: the disk samples two stand-in textures of their kind.
+// visibility (packages/render/post/Flare.ts `radiance`, `occlusion`: the sun's or the moon's,
+// chosen by a uniform) with the rods' colour's retinal scale beside it in the post constants'
+// texel, and the composite's rods' colour (packages/render/post/Purkinje.ts). The dome's stars, its
+// sky and clouds, the bloom around the flare and the rest of the composite need the sky's data, the
+// frame graph and the pipeline, which this entry does not build.
 
 import * as THREE from 'three/webgpu';
 import { Fn, float, ivec2, normalize, texture, textureLoad, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
@@ -15,7 +15,7 @@ import { ISLAND_LOOK } from '../../../packages/island/look/IslandLook.ts';
 
 export default function () {
 
-	// (the loader needs a browser: hand the disk empty textures instead)
+	// the loader needs a browser: the moon's disk gets empty textures instead
 	THREE.TextureLoader.prototype.load = () => new THREE.Texture();
 	const night = new NightSky();
 	// a view toward the moon: a ray per pixel, so the disk's screen derivatives vary as on the dome

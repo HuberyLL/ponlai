@@ -1,10 +1,9 @@
 // Checks the land's roster of resources: unique ids, the same on every run and path, on the land, each clump and outcrop whole, the placed plants, every outcrop reachable.
 //
-// It answers "is the roster the game's rules read (packages/island/world/Resources.ts) a sound
-// function of the land": the rules find a resource by its id, block the ground under it and count it
-// down, and the page and the headless game must hold the same one. Run it after a change to the
-// land's placement or the roster (packages/island/world/LandPlacement.ts, Resources.ts,
-// IslandPlants.ts, BambooGroves.ts, Outcrops.ts); `npm run check -- --slow` runs it.
+// The rules find a resource by its id, block the ground under it and count it down, and the page
+// and the headless game must hold the same roster. Run it after a change to the land's placement or
+// the roster (packages/island/world/LandPlacement.ts, Resources.ts, IslandPlants.ts,
+// BambooGroves.ts, Outcrops.ts); `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-resources.mjs [--worlds 1:small,2:small] [--force]
@@ -14,11 +13,10 @@
 //                   and a ring island with its lagoon)
 //   --force         runs even when these inputs passed before
 //
-// On each world it builds the land three ways: the worker's land job (chunkWorker.ts `buildLand`,
-// its record cloned as the page's cache stores it), `worldLand` (WorldLand.ts, the headless game's
-// path) and the placement again on that land (LandPlacement.ts `placeOnLand`), and asserts:
-//   ids      every id is unique, and is its kind and its cell (Resources.ts `resourceId`,
-//            `culmClump`; an outcrop's its cell of the outcrops' lattice, Outcrops.ts OUTCROPS)
+// On each world it builds the land three ways: the worker's land job (its record cloned as the
+// page's cache stores it), the headless game's path and the placement again on that land, and
+// asserts:
+//   ids      every id is unique, and is its kind and its cell
 //   same     the three rosters are equal, field for field and in order (two runs, two paths)
 //   land     every resource's place and every block lies on the land (its lattice's cells)
 //   clumps   a clump's `full` is its count of blocks, its blocks' `over` run 0, 1, ... in order,
@@ -28,30 +26,24 @@
 //   stones   the roster's stones are the placement's outcrops, one each and in their order: its id,
 //            its middle, `full` the sum of its stones' units, `size` its largest block's width, a
 //            block per block of it (half its width) whose `over` is the units of the stones after
-//            it in the order they go (Resources.ts)
+//            it in the order they go
 //   reach    every outcrop can be walked to on the game's grid with every block of the roster
-//            standing on it (the game's sim/grid.ts: an open cell of the island's main walkable
-//            region within a metre of its largest block)
+//            standing on it: an open cell of the island's main walkable region within a metre of its
+//            largest block
 //   apart    no two outcrops stand nearer than their gap (Outcrops.ts OUTCROPS `gap`)
 //   cells    a pine's, a palm's or a shrub's id names its foot's cell of the game's ground grid
 // and, with `plants=off`, that the land's job places nothing. Before the worlds it plants a fault
-// for each assertion in a copy of a roster (an id twice, a field moved by a hair, a block off the
-// land, a clump's count off by one, a plant left out, an outcrop's units off by one, its blocks out
-// of order, an outcrop left out, one moved into the sea, one walled in, two side by side, a tree
-// named by another cell) and sees it fail, so a check that cannot
-// fail is seen.
+// for each assertion in a copy of a roster and sees it fail, so a check that cannot fail is seen.
 //
-// A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
-// same arguments, node version and source files prints `skipped, these inputs passed at <commit> on
-// <time>` and exits 0. Failures and interrupted runs record nothing.
+// A pass is recorded (tools/island/verify-cache.mjs): a later run with the same arguments, node
+// version and source files prints `skipped` and exits 0.
 //
 // Output: stdout, a line per world (its resources by kind and the time) and a summary line with
 // the assertions' count; a failure's message on stderr.
 //
-// GPU lock and browser: neither; plain node, CPU only, node strips the imported TypeScript itself.
+// GPU lock and browser: neither; plain node, CPU only.
 //
-// Cost: a few seconds a world (the land built twice and placed three times); a recorded pass only
-// hashes the sources.
+// Cost: a few seconds a world; a recorded pass only hashes the sources.
 //
 // Exit codes: 0 every check passed, or the run was skipped; 1 a check failed; 2 bad usage.
 import '../kit/help.mjs';
@@ -86,7 +78,7 @@ cache.check();
 // ------------------------------------------------------------------ the assertions
 // Each returns what is wrong (an empty list when nothing is), so a planted fault can be seen to fail.
 
-// the game's grid's cell (m: the game's sim/grid.ts)
+// m: the game's sim/grid.ts
 const GRID_CELL = 0.5;
 
 function ids( roster ) {
@@ -216,7 +208,7 @@ function reach( roster, grid ) {
 
 }
 
-// the outcrops stand apart (Outcrops.ts OUTCROPS `gap`)
+// Outcrops.ts OUTCROPS `gap`
 function apart( roster ) {
 
 	const wrong = [], stones = roster.filter( ( q ) => q.kind === 'stone' );
@@ -230,7 +222,6 @@ function apart( roster ) {
 
 }
 
-// a tree's or a shrub's id names its foot's cell of the game's ground grid
 function cells( roster, grid ) {
 
 	const wrong = [];
@@ -252,13 +243,12 @@ let planted = false;
 for ( const [ s, size ] of worlds ) {
 
 	const seed = Number( s ), t0 = performance.now();
-	// the worker's land job, its record as the page's cache stores it (a structured clone)
+	// as the page's cache stores it
 	const record = structuredClone( buildLand( seed, size ) );
 	const own = worldLand( seed, size );
 	const again = placeOnLand( own.land, own.grids );
 	const roster = own.placed.resources;
 	assert.ok( roster.length > 0, `${ seed } ${ size }: the land holds no resource` );
-	// the game's ground with every block of the roster standing on it, as a new game has it
 	const land = own.land, grid = new Grid( { land, grids: own.grids, resources: roster } );
 	grid.obstructAll( roster.flatMap( ( r ) => r.blocks ?? [] ) );
 
@@ -350,7 +340,7 @@ for ( const [ s, size ] of worlds ) {
 
 }
 
-// a land without its plants holds no resource (no footprint is built for it)
+// no footprint is built for a land without its plants
 const [ s, size ] = worlds[ 0 ];
 assert.equal( buildLand( Number( s ), size, { plants: false } ).placed.resources.length, 0, 'plants=off: the land\'s job still lists resources' );
 

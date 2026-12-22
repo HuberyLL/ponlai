@@ -1,16 +1,15 @@
 // The frame graph's passes: the pipeline's graph (by default its multisampled case, 4 samples)
-// with every draw a pass of its own, the graph Pipeline declares (packages/render/post/PipelinePasses.ts, mirrored in its order of declaration: it compiles to
-// today's graph), their load-time and runtime variants, a mock temporal graph, and the compiler's
-// checks of order, culling, hazards, readOptional and determinism. Run by
-// tools/render/verify-framegraph.mjs.
+// with every draw a pass of its own, the graph Pipeline declares
+// (packages/render/post/PipelinePasses.ts, mirrored in its order of declaration), which must
+// compile to it, their variants, and the compiler's checks of order, culling, hazards, readOptional
+// and determinism. Run by tools/render/verify-framegraph.mjs.
 
 import assert from 'node:assert/strict';
 import { GraphDecl, GraphError, compileGraph, resolveSize } from '../../../packages/render/post/graph/GraphCompiler.ts';
 
 const RENDER = { of: 'render' };
 const CANVAS = { of: 'canvas' };
-// the haze's froxel grid (packages/render/weather/VolumetricHaze.ts DEFAULT_HAZE_GRID: 160x90 cells, its
-// volumes imported as fixed-size storage textures, the kernels sized by them)
+// packages/render/weather/VolumetricHaze.ts DEFAULT_HAZE_GRID
 export const HAZE = { of: 'fixed', width: 160, height: 90 };
 
 
@@ -24,7 +23,7 @@ const levelSize = ( i ) => ( { of: 'render', scale: 0.5 / 2 ** i, min: 1 } );
 const levelKey = ( i ) => `render:${ 0.5 / 2 ** i }:0:1`;
 const BLOOM_LABEL = 'bloom';
 
-/** The bloom's targets, in PhysicalBloom's order of declaration. */
+/** In PhysicalBloom's order of declaration. */
 export function declareBloomTargets( g ) {
 
 	const color = ( name, size ) => g.color( name, { size, format: 'RGBA', type: 'HalfFloat' } );
@@ -35,8 +34,8 @@ export function declareBloomTargets( g ) {
 
 }
 
-/** PhysicalBloom.passes: the mask's reads of the surface's depth declared by `skyReads`, the first
- * downsample's reads of the input by `reads`; returns the result's version (the last upsample's). */
+/** PhysicalBloom.passes: `skyReads` declares the mask's reads of the surface's depth, `reads` the
+ * first downsample's of the input. Returns the result's version (the last upsample's). */
 export function declareBloomPasses( g, t, reads, skyReads ) {
 
 	const down = [ ...t.down ], up = [ ...t.up ];
@@ -66,12 +65,11 @@ export function declareBloomPasses( g, t, reads, skyReads ) {
 
 }
 
-/** The bloom's passes, in order. */
 export const BLOOM_PASSES = [ 'bloomSky', ...Array.from( { length: LEVELS }, ( _, i ) => `bloomDown${ i }` ), ...Array.from( { length: LEVELS - 1 }, ( _, i ) => `bloomUp${ LEVELS - 2 - i }` ) ];
 
-/** The bloom's rows of the expected table (`inputReads`: the first downsample's reads of the
- * input, `skyReads` the mask's, as `resource@version:mode`), what each pass reads, and the result
- * as its reader reads it. */
+/** The bloom's rows of the expected table, what each pass reads, and the result as its reader reads
+ * it. `inputReads`, the first downsample's reads of the input, and `skyReads`, the mask's, are
+ * `resource@version:mode`. */
 export function bloomTable( inputReads, skyReads = [] ) {
 
 	const rows = [], reads = {};
@@ -91,14 +89,11 @@ export function bloomTable( inputReads, skyReads = [] ) {
 
 }
 
-/** The graph with a pass for every draw (Pipeline, VolumetricHaze.passes, PhysicalBloom, FSR), as the
- * expected table: the graph Pipeline declares (declarePipeline below)
- * compiles to it. Its scene targets take the compile's sample count: 1 is the app's scene, 4 the
- * graph's multisampled case (resolves and discarded samples), which the graph still supports. For
- * the `post=` switches of a variant: `fsrPort` (false: three-fsr), `compositeOnce` (false:
- * inline-composite), `meadowShadows` (false: the meadow's shade off, as MeadowShadows.ts's
- * MEADOW_SHADOWS is with `flags=meadowShadows:false`); store-scene changes the ops only
- * (`legacyDiscard`). */
+/** The expected table: the graph Pipeline declares (declarePipeline below) compiles to it. Its scene
+ * targets take the compile's sample count: 1 is the app's scene, 4 the graph's multisampled case
+ * (resolves and discarded samples). For the `post=` switches of a variant: `fsrPort` (false:
+ * three-fsr), `compositeOnce` (false: inline-composite), `meadowShadows` (false:
+ * `flags=meadowShadows:false`); store-scene changes the ops only (`legacyDiscard`). */
 export function declareToday( options = {} ) {
 
 	const o = { fsrPort: true, compositeOnce: true, meadowShadows: true, ...options };
@@ -109,7 +104,6 @@ export function declareToday( options = {} ) {
 	h.linearDepth = g.color( 'linearDepth', { size: RENDER, format: 'RG', type: 'Float' } );
 	h.opaqueColor = g.color( 'opaqueColor', { size: RENDER, format: 'RGBA', type: 'HalfFloat' } );
 	h.surfaceDepth = g.color( 'surfaceDepth', { size: RENDER, format: 'Red', type: 'Float' } );
-	// the haze's volumes, made outside the graph and written by its kernels through storage
 	h.hazeVisibility = g.import( 'haze.visibility', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
 	h.hazeLight = g.import( 'haze.light', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
 	h.constants = g.color( 'postConstants', { size: { of: 'fixed', width: 1, height: 1 }, format: 'RGBA', type: 'Float' } );
@@ -119,8 +113,6 @@ export function declareToday( options = {} ) {
 	h.display = g.color( 'display', { size: RENDER, format: 'RGBA', type: 'Float' } );
 	if ( o.fsrPort ) h.easu = g.color( 'FSR.easu', { size: CANVAS, format: 'RGBA', type: 'HalfFloat' } );
 	h.canvas = g.import( 'canvas', { size: CANVAS }, true );
-	// the meadow's screen-space shadows: the coverage the vegetation's depth pass draws beside the
-	// scene's depth (never read), the depth's nearest view z and the shadows
 	if ( o.meadowShadows ) {
 
 		h.meadowCoverage = g.color( 'meadowCoverage', { size: RENDER, format: 'RGBA', type: 'UnsignedByte', samples: 'scene' } );
@@ -129,8 +121,8 @@ export function declareToday( options = {} ) {
 
 	}
 
-	// the vegetation's depth into the scene's depth, its nearest sample resolved, the shadows marched
-	// over it; the opaque pass then loads that depth instead of clearing it
+	// the vegetation's depth goes into the scene's depth, which the opaque pass then loads instead
+	// of clearing
 	if ( h.meadowShadows ) {
 
 		g.addPass( 'meadowDepth', 'scene', ( b ) => {
@@ -203,7 +195,6 @@ export function declareToday( options = {} ) {
 		return { label: 'rain draw', when: () => true, whenLabel: 'rainVisible' };
 
 	} );
-	// the haze's kernels: the shadow (skipped while a rest holds it), then the light volume over it
 	g.addPass( 'hazeShadow', 'compute', ( b ) => {
 
 		h.hazeVisibility = b.storage( h.hazeVisibility );
@@ -217,8 +208,6 @@ export function declareToday( options = {} ) {
 		return { label: 'volumetric haze', size: HAZE };
 
 	} );
-	// the composite's per-frame constants, into a texel (the flare's visibility, from the surface's
-	// depth)
 	g.addPass( 'postConstants', 'quad', ( b ) => {
 
 		b.read( h.surfaceDepth );
@@ -226,8 +215,6 @@ export function declareToday( options = {} ) {
 		return { label: 'composite (air, fog, veil)' };
 
 	} );
-	// what the composite reads: the scene after the rain, the surface depth, the haze's light
-	// and the constants
 	const compositeReads = ( b ) => {
 
 		b.readOptional( h.sceneColor );
@@ -236,7 +223,6 @@ export function declareToday( options = {} ) {
 		b.read( h.constants );
 
 	};
-	// the composite of the haze and the veil, rendered once into hdr
 	if ( h.hdr ) g.addPass( 'composite', 'quad', ( b ) => {
 
 		compositeReads( b );
@@ -244,14 +230,13 @@ export function declareToday( options = {} ) {
 		return { label: 'composite (air, fog, veil)' };
 
 	} );
-	// the bloom, from hdr (from the scene's colour without the composite pass)
+	// from hdr, or from the scene's colour without the composite pass
 	h.bloom = declareBloomPasses( g, h.bloom, ( b ) => {
 
 		if ( h.hdr ) b.read( h.hdr );
 		else b.readOptional( h.sceneColor );
 
 	}, ( b ) => b.read( h.surfaceDepth ) );
-	// the sharp image: the composite (inline without its pass) and the bloom
 	g.addPass( 'sharp', 'quad', ( b ) => {
 
 		if ( h.hdr ) b.read( h.hdr );
@@ -261,7 +246,6 @@ export function declareToday( options = {} ) {
 		return { label: h.hdr ? 'sharp (composite + blooms)' : 'composite (air, fog, veil)' };
 
 	} );
-	// the grade
 	g.addPass( 'display', 'quad', ( b ) => {
 
 		b.read( h.sharp );
@@ -295,7 +279,7 @@ export function declareToday( options = {} ) {
 
 	} else {
 
-		// three's FSR1Node: its passes run inside the chain, at the canvas's size
+		// three's FSR1Node runs its passes inside the chain, at the canvas's size
 		g.addPass( 'upscaledOutputThree', 'chain', ( b ) => {
 
 			b.read( h.display );
@@ -309,14 +293,10 @@ export function declareToday( options = {} ) {
 
 }
 
-// (the meadow's shade on, as MEADOW_SHADOWS by default)
 export const compileToday = ( options = {}, samples = 4, legacyDiscard ) =>
 	compileGraph( declareToday( { meadowShadows: true, ...options } ).g, { sceneSamples: samples, ...( legacyDiscard ? { legacyDiscard } : {} ) } );
 
-/** The graph Pipeline declares (Pipeline's constructor, declarePasses,
- * VolumetricHaze.apply and passes, PhysicalBloom), in its order of
- * declaration, for the post options of a variant as in declareToday: every draw of the frame is a
- * pass of its own. Compiled, it is today's graph (declareToday). */
+/** Pipeline's own order of declaration; `options` as declareToday's. */
 export function declarePipeline( options = {} ) {
 
 	const o = { fsrPort: true, compositeOnce: true, meadowShadows: true, ...options };
@@ -333,7 +313,6 @@ export function declarePipeline( options = {} ) {
 	h.display = g.color( 'display', { size: RENDER, format: 'RGBA', type: 'Float' } );
 	if ( o.fsrPort ) h.easu = g.color( 'FSR.easu', { size: CANVAS, format: 'RGBA', type: 'HalfFloat' } );
 	h.canvas = g.import( 'canvas', { size: CANVAS }, true );
-	// (the meadow's shade, after the canvas)
 	if ( o.meadowShadows ) {
 
 		h.meadowCoverage = g.color( 'meadowCoverage', { size: RENDER, format: 'RGBA', type: 'UnsignedByte', samples: 'scene' } );
@@ -437,9 +416,8 @@ export function declarePipeline( options = {} ) {
 
 }
 
-/** VolumetricHaze.passes over the volumes in `h` (`hazeVisibility`, `hazeLight`): the shadow's
- * kernel, skipped while a rest holds it, and the light's, which reads the shadow optionally;
- * returns what the composite reads (the light volume). */
+/** Over the volumes in `h` (`hazeVisibility`, `hazeLight`); returns what the composite reads (the
+ * light volume). */
 export function declareHazePasses( g, h ) {
 
 	let visibility = h.hazeVisibility, light = h.hazeLight;
@@ -458,8 +436,6 @@ const R = 'render:1:0:0', C = 'canvas:1', HZ = 'fixed:160x90';
 const w = ( name, size, format, type, samples = 1 ) => ( { name, size, format, type, samples } );
 const BLOOM = bloomTable( [ 'hdr@1:sample' ], [ 'surfaceDepth@1:sample' ] );
 export const TODAY = [
-	// the meadow's screen-space shadows: the vegetation's depth into the scene's depth, beside a
-	// coverage it never reads, then the depth's nearest view z and the shadows over it
 	{ name: 'meadowDepth', kind: 'scene', label: 'vegetation depth', when: null, size: R, writes: [ w( 'meadowCoverage', R, 'RGBA', 'UnsignedByte', 4 ) ], depth: { ...w( 'sceneDepth', R, null, 'Float', 4 ), write: true }, target: 'meadowCoverage|sceneDepth' },
 	{ name: 'meadowDepthResolve', kind: 'quad', label: 'meadow shadows', when: null, size: R, writes: [ w( 'meadowDepth', R, 'Red', 'Float' ) ], depth: null, target: 'meadowDepth|-' },
 	{ name: 'meadowShadows', kind: 'quad', label: 'meadow shadows', when: null, size: R, writes: [ w( 'meadowShadows', R, 'Red', 'UnsignedByte' ) ], depth: null, target: 'meadowShadows|-' },
@@ -469,8 +445,8 @@ export const TODAY = [
 	{ name: 'water', kind: 'scene', label: 'water', when: null, size: R, writes: [ w( 'sceneColor', R, 'RGBA', 'HalfFloat', 4 ) ], depth: { ...w( 'sceneDepth', R, null, 'Float', 4 ), write: true }, target: 'sceneColor|sceneDepth' },
 	{ name: 'surfaceResolve', kind: 'quad', label: 'depth & copy resolves', when: null, size: R, writes: [ w( 'surfaceDepth', R, 'Red', 'Float' ) ], depth: null, target: 'surfaceDepth|-' },
 	{ name: 'rain', kind: 'scene', label: 'rain draw', when: 'rainVisible', size: R, writes: [ w( 'sceneColor', R, 'RGBA', 'HalfFloat', 4 ) ], depth: { ...w( 'sceneDepth', R, null, 'Float', 4 ), write: false }, target: 'sceneColor|sceneDepth' },
-	// the haze's kernels: no attachments and no target, their volumes written through storage, the
-	// pass sized by its grid
+	// the haze's kernels have no attachments and no target: their volumes are written through
+	// storage, the pass sized by its grid
 	{ name: 'hazeShadow', kind: 'compute', label: 'volumetric haze', when: 'not held by a rest', size: HZ, writes: [], storage: [ w( 'haze.visibility', HZ, 'RGBA', 'HalfFloat' ) ], depth: null, target: null },
 	{ name: 'hazeLight', kind: 'compute', label: 'volumetric haze', when: null, size: HZ, writes: [], storage: [ w( 'haze.light', HZ, 'RGBA', 'HalfFloat' ) ], depth: null, target: null },
 	{ name: 'postConstants', kind: 'quad', label: 'composite (air, fog, veil)', when: null, size: 'fixed:1x1', writes: [ w( 'postConstants', 'fixed:1x1', 'RGBA', 'Float' ) ], depth: null, target: 'postConstants|-' },
@@ -499,7 +475,6 @@ export const TODAY_READS = {
 };
 
 const ALL = TODAY.map( ( p ) => p.name );
-// the meadow's shade (MEADOW_SHADOWS)
 const MEADOW = [ 'meadowDepth', 'meadowDepthResolve', 'meadowShadows' ];
 const without = ( ...names ) => ALL.filter( ( n ) => ! names.includes( n ) );
 // the passes the bloom and the sharp image run after, a frame's tail
@@ -548,14 +523,12 @@ export const checks = [
 			[ 'meadowDepth', [ 'meadowCoverage:clear/store/resolve' ], 'sceneDepth:clear/store', false ],
 			[ 'meadowDepthResolve', [ 'meadowDepth:clear/store' ], null, false ],
 			[ 'meadowShadows', [ 'meadowShadows:clear/store' ], null, false ],
-			// (over the vegetation's depth)
 			[ 'opaque', [ 'sceneColor:clear/store/resolve' ], 'sceneDepth:load/store', false ],
 			[ 'depthResolve', [ 'linearDepth:clear/store' ], null, false ],
 			[ 'opaqueCopy', [ 'opaqueColor:clear/store' ], null, false ],
 			[ 'water', [ 'sceneColor:load/store/resolve' ], 'sceneDepth:load/store', false ],
 			[ 'surfaceResolve', [ 'surfaceDepth:clear/store' ], null, false ],
 			[ 'rain', [ 'sceneColor:load/discard/resolve' ], 'sceneDepth:load/discard', true ],
-			// (the haze's kernels have no attachments)
 			[ 'hazeShadow', [], null, false ],
 			[ 'hazeLight', [], null, false ],
 			[ 'postConstants', [ 'postConstants:clear/store' ], null, false ],
@@ -585,12 +558,11 @@ export const checks = [
 		assert.deepEqual( c.conditional.map( ( i ) => c.decl.passes[ i ].name ), [ 'rain', 'hazeShadow', 'output', 'easu', 'upscaledOutput' ] );
 		assert.deepEqual( c.summary().targets.map( ( t ) => [ t.key, t.size, t.samples ] ), [
 			[ 'meadowCoverage|sceneDepth', R, 4 ], [ 'meadowDepth|-', R, 1 ], [ 'meadowShadows|-', R, 1 ], [ 'sceneColor|sceneDepth', R, 4 ], [ 'linearDepth|-', R, 1 ], [ 'opaqueColor|-', R, 1 ], [ 'surfaceDepth|-', R, 1 ],
-			// (the haze's kernels draw into no target)
 			[ 'postConstants|-', 'fixed:1x1', 1 ], [ 'hdr|-', R, 1 ], ...BLOOM.rows.map( ( r ) => [ r.target, r.size, 1 ] ), [ 'sharp|-', R, 1 ],
 			[ 'display|-', R, 1 ], [ 'canvas|-', C, 1 ], [ 'FSR.easu|-', C, 1 ],
 		] );
 		assert.equal( c.jitterSpan, null );
-		// the haze's volumes are imports written through storage: they root their kernels
+		// imports written through storage root their kernels
 		assert.deepEqual( c.culled, [] );
 
 	} ],
@@ -626,7 +598,7 @@ export const checks = [
 
 		const cases = [
 			[ 'three-fsr', { fsrPort: false }, [ ...without( 'easu', 'upscaledOutput' ), 'upscaledOutputThree' ] ],
-			// (store-scene changes the ops only)
+			// store-scene changes the ops only
 			[ 'inline-composite', { compositeOnce: false }, without( 'composite' ) ],
 			[ 'legacy (all)', { fsrPort: false, compositeOnce: false }, [ ...without( 'composite', 'easu', 'upscaledOutput' ), 'upscaledOutputThree' ] ],
 		];
@@ -817,7 +789,7 @@ export const checks = [
 			return compileGraph( g, { sceneSamples: 1 } );
 
 		};
-		// (the import's storage write roots k2 either way; k2's read keeps k1)
+		// the import's storage write roots k2 either way; k2's read keeps k1
 		for ( const read of [ true, false ] ) {
 
 			const c = build( read );
@@ -985,7 +957,6 @@ export const checks = [
 		g.addPass( 'reader', 'quad', ( b ) => ( b.readOptional( a ), canvas = b.write( canvas ), { label: '' } ) );
 		const c = compileGraph( g, { sceneSamples: 1 } );
 		assert.deepEqual( c.passNames, [ 'always', 'reader' ] );
-		// today's graph declares readOptional exactly where a skippable pass produced the version
 		const today = declareToday().g;
 		for ( const p of today.passes ) for ( const r of p.reads ) {
 

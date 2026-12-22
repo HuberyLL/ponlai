@@ -1,31 +1,26 @@
 // Checks the chunks' derived products (shadow casters, refracted-sun subsets, camera ground) against the builders.
 //
-// It answers "do the products the page takes from the chunks equal what the main-thread builders
-// make from the merged meshes" (packages/island/world/ChunkDerived.ts). Run it after a change to
-// ChunkDerived.ts or to the builders it stands in for; `npm run check -- --slow` runs it.
+// What the page takes from the chunks must equal what the main-thread builders make from the merged
+// meshes. Run it after a change to packages/island/world/ChunkDerived.ts or to the builders it
+// stands in for; `npm run check -- --slow` runs it.
 //
 // Usage:
 //   node tools/island/verify-chunk-derived.mjs [--seed 1] [--size medium] [--threads n] [--force]
 //
 // Options:
-//   --seed n       the seed whose land is built (1; WorldLand.ts `worldLand`)
+//   --seed n       the seed whose land is built (1)
 //   --size s       its size: small, medium or large (medium)
 //   --threads n    the worker threads (min( 8, cores - 4 ), at least 1)
 //   --force        runs even when these inputs passed before
 //
-// Every chunk of the land is built on a pool of worker threads (Chunks.ts `buildChunk`), and
-// its meshes are merged as one island, one stones mesh and one floor (the tiles, lattice order of
-// the keys) for the builders the page runs today; the builders (three's WebGPU build, SunShadow,
-// RefractedSun, IslandGround) load through Vite's SSR loader on the main thread. The chunks take
-// their caster columns and ground grid from the island as meshed, before it is simplified (Chunks.ts,
-// IslandSimplify.ts): the workers mesh it again (`islandPoints`), and the columns' and the ground's
-// walks below run over that, the subsets over the drawn (simplified) mesh. The checks:
-//   columns   SunShadow's caster-depth columns: today's walk over the merged island mesh against the
-//             chunks' `casterColumns` folded in (`setCasters( box, columns )`, the chunks' meshes given
-//             without vertices, so nothing but the columns can fill them). Every column of the walk is
-//             inside the folded one, and every folded column inside the walk's columns of its 3 x 3
-//             cells (within one cell); prints how many differ and by how much.
-//   subsets   RefractedSun's triangle subsets at the sea level: today's cut of the merged island,
+// Every chunk of the land is built, and its meshes are merged as one island, one stones mesh and
+// one floor for the builders the page runs. The columns' and the ground's walks run over the island
+// as meshed, before it is simplified, the subsets over the drawn (simplified) mesh. The checks:
+//   columns   SunShadow's caster-depth columns: the walk over the merged island mesh against the chunks'
+//             `casterColumns` folded in. Every column of the walk is inside the folded one, and every
+//             folded column inside the walk's columns of its 3 x 3 cells (within one cell); prints how
+//             many differ and by how much.
+//   subsets   RefractedSun's triangle subsets at the sea level: the cut of the merged island,
 //             stones and floor against the chunks' `refracted` subsets, offset and joined in the
 //             merge's order: the same triangles, exactly. And `setCasters( root, subsets )` on the
 //             chunks' own meshes draws each chunk's subset as given.
@@ -34,17 +29,13 @@
 //             each grid's cell centres, a height of one is at most the other's highest over the 3 x 3
 //             cells round it); prints the largest difference at a point.
 //
-// A pass is recorded (tools/island/verify-cache.mjs, whose header has the key): a later run with the
-// same arguments, node version and source files (the script's whole import graph, a comment
-// included) prints `skipped, these inputs passed at <commit> on <time>` and exits 0. Failures and
-// interrupted runs record nothing. The records live in the main checkout's artifacts/verify-cache/,
-// shared by every worktree; delete the folder to forget them.
+// A pass is recorded (tools/island/verify-cache.mjs): a later run with the same arguments, node
+// version and source files prints `skipped` and exits 0.
 //
-// Output: stdout, each check's lines, and the time today's builders take on these meshes against what
+// Output: stdout, each check's lines, and the time the builders take on these meshes against what
 // the merge takes instead.
 //
-// GPU lock and browser: neither (docs/reference/gpu-lock.md); plain node, CPU only (three's WebGPU
-// build is imported, never run on a GPU).
+// GPU lock and browser: neither (docs/reference/gpu-lock.md); plain node, CPU only.
 //
 // Cost: a build of every chunk of the land on the worker pool, and the builders' walks
 // on the merged meshes; a recorded pass only hashes the sources.
@@ -65,10 +56,7 @@ import { verifyCache } from './verify-cache.mjs';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 import { ROOT } from '../kit/root.mjs';
 
-// the island's simplifier (wasm) is ready before any chunk is built, in every thread
 await simplifierReady;
-
-// ------------------------------------------------------------------ the worker
 
 if ( ! isMainThread ) {
 
@@ -82,7 +70,7 @@ if ( ! isMainThread ) {
 			stones: { positions: c.stones.mesh.positions, indices: c.stones.mesh.indices },
 			floor: { height: c.floor.height, cut: c.floor.cut, sea: c.floor.sea },
 			casters: c.casters, casterColumns: c.casterColumns, refracted: c.refracted, ground: c.ground, ms: c.timings.total,
-			// the island as meshed (positions do not depend on the contact shade)
+			// positions do not depend on the contact shade
 			full: c.island && islandPoints( job.window, job.ci, job.cj ),
 		};
 		parentPort.postMessage( reply );
@@ -102,9 +90,8 @@ const argument = ( name, fallback ) => {
 
 // The consumers import modules plain node cannot load (they read `import.meta.env`, and
 // RefractedSun.ts has constructor parameter properties node's type stripping cannot erase), so they
-// load through Vite's SSR loader on the main thread only, as tools/island/verify-world-stats.mjs loads its
-// planting (they read the page's settings as a page without options: packages/render/Settings.ts).
-// three's WebGPU build, written for a page, loads under node as it is.
+// load through Vite's SSR loader, on the main thread only. three's WebGPU build, written for a
+// page, loads under node as it is.
 async function loadConsumers() {
 
 	const { createServer } = await import( 'vite' );
@@ -146,7 +133,6 @@ async function buildChunks( land, grids, threads ) {
 
 }
 
-// Meshes merged in order, one index space, and each part's first vertex.
 function merge( parts ) {
 
 	let nv = 0, ni = 0;
@@ -166,8 +152,8 @@ function merge( parts ) {
 
 }
 
-// A floor tile's mesh of the sea floor's material: its lattice points from their heights, then its
-// cut points (ChunkMerge.ts `mergeFloor`), and its `sea` triangles.
+// Its lattice points from their heights, then its cut points, as ChunkMerge.ts `mergeFloor` orders
+// them.
 function floorMesh( floor, ci, cj ) {
 
 	const positions = new Float32Array( TILE_SIDE * TILE_SIDE * 3 + floor.cut.length );
@@ -268,7 +254,6 @@ async function main() {
 			const k = j * nx + i;
 			const aFilled = a.high[ k ] >= a.low[ k ], bFilled = b.high[ k ] >= b.low[ k ];
 			if ( aFilled ) filled ++;
-			// the walk's column inside the folded one
 			if ( aFilled && ! ( bFilled && b.low[ k ] <= a.low[ k ] && b.high[ k ] >= a.high[ k ] ) ) missing ++;
 			if ( aFilled !== bFilled || ( aFilled && ( a.low[ k ] !== b.low[ k ] || a.high[ k ] !== b.high[ k ] ) ) ) {
 
@@ -276,7 +261,6 @@ async function main() {
 				if ( aFilled && bFilled ) { maxLow = Math.max( maxLow, a.low[ k ] - b.low[ k ] ); maxHigh = Math.max( maxHigh, b.high[ k ] - a.high[ k ] ); }
 
 			}
-			// the folded column inside the walk's 3 x 3
 			if ( bFilled ) {
 
 				let low = Infinity, high = - Infinity;
@@ -304,7 +288,6 @@ async function main() {
 		const renderer = { coordinateSystem: THREE.WebGPUCoordinateSystem };
 		const shared = { waterLevel: { value: SEA_LEVEL }, sunDir: { value: new THREE.Vector3( 0, 1, 0 ) } };
 		const parts = { island: [ island, islands, 'island' ], stones: [ stones, chunks, 'stones' ], floor: [ floor, floors, 'floor' ] };
-		// today's cut of the merged meshes
 		const root = new THREE.Group(), sources = {};
 		for ( const [ name, [ mesh ] ] of Object.entries( parts ) ) {
 
@@ -317,7 +300,6 @@ async function main() {
 		const cutMs = time( () => today.cutSubsets( SEA_LEVEL ) );
 		const indexOf = ( sun ) => new Map( sun.casters.map( ( c ) => [ c.source, Array.from( c.proxy.geometry.getIndex().array ) ] ) );
 		const cut = indexOf( today );
-		// the chunks' subsets, joined
 		for ( const [ name, [ mesh, owners, field ] ] of Object.entries( parts ) ) {
 
 			const joined = [];
@@ -332,7 +314,6 @@ async function main() {
 			check( same, `subsets: ${ name }: ${ joined.length / 3 } of ${ mesh.indices.length / 3 } triangles, ${ same ? 'the same' : `today's cut has ${ expected.length / 3 }` }` );
 
 		}
-		// the new entry point on the chunks' own meshes
 		const chunkRoot = new THREE.Group(), given = new Map(), wanted = new Map();
 		for ( const [ name, [ , owners, field ] ] of Object.entries( parts ) ) owners.forEach( ( c ) => {
 
@@ -369,7 +350,6 @@ async function main() {
 		const buildMs = time( () => walked.build( [ merged ] ) );
 		const mergeMs = time( () => joined.fromGrids( islands.map( ( c ) => c.ground ) ) );
 		check( walked.bounds.equals( joined.bounds ) && walked.top === joined.top, `ground: the same bounds and top (${ walked.top.toFixed( 3 ) } m)` );
-		// at each grid's cell centres, the other's highest over the 3 x 3 cells round the point
 		const CELL = 0.5;
 		let beyond = 0, samples = 0, maxDiff = 0;
 		const neighbourhood = ( ground, x, z ) => {

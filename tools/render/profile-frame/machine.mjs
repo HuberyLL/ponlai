@@ -15,7 +15,6 @@ import { fmt } from './report.mjs';
 // ------------------------------------------------------------------ idle checks and the load timeline
 
 export const sleep = ( ms ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
-// an idle check's figure, as the log and summary give it (see idleCheck)
 export const idleText = ( idle ) => idle?.by === 'clients' ? `other GPU clients ${ idle.idle?.mean ?? '?' } % (this run's Chrome and WindowServer left out)` : `GPU utilisation ${ idle?.idle?.mean ?? '?' } %`;
 
 // The run's own idle check (state.startIdle) stands for the first load's check.
@@ -27,16 +26,11 @@ export function loadIdle( log ) {
 
 }
 
-// The idle checks (the opening one, a load's, a scene's hold taken again) judge the share of the
-// GPU's time that other clients take, leaving out this run's Chrome (the browser's pid and its
-// descendants, the GPU process among them, once it is open) and WindowServer, as the load
-// timeline does (tools/kit/gpu-usage.mjs `waitForIdleGpu` has the measurements against the GPU's
-// utilisation).
-// In full-screen display mode the check runs with the kiosk window up (on its blank page or with
-// the pages stopped): before the window opened, WindowServer took 16-20 % of the GPU's time,
-// another app's helper 8-16 % and another Chrome 5-11 %; with the window up the profiled Chrome took
-// 80-90 %, WindowServer 2-10 %, and the others fell below 0.5 %, coming back once the run ended.
-// With `--window WxH` the other windows stay on screen and their load counts.
+// The idle checks judge the share of the GPU's time that other clients take, leaving out this run's
+// Chrome (the browser's pid and its descendants, the GPU process among them, once it is open) and
+// WindowServer. In full-screen display mode the check runs with the kiosk window up, since full
+// screen hides the other windows and takes their load away; with `--window WxH` they stay on screen
+// and their load counts.
 export const FULL_SCREEN = DISPLAY && ! WINDOW;
 export function idleCheck( { seconds = 2, wait, log = console.error } ) {
 
@@ -44,7 +38,6 @@ export function idleCheck( { seconds = 2, wait, log = console.error } ) {
 	return waitForIdleGpu( { threshold: IDLE_THRESHOLD, seconds, wait, log, own } );
 
 }
-// the pids of a process and its descendants
 function processTree( root ) {
 
 	const children = new Map();
@@ -62,14 +55,9 @@ function processTree( root ) {
 
 }
 
-// The machine's load over the run (load-timeline.mjs: CPU per process group, GPU time per client,
-// about once a second into <out>/load.jsonl), from the exclusive lock's hold to the end of the run.
-// Each measured slice (a compare's slice, a toggle's block, a profile scene's window) gets the mean
-// load outside the run over its window (`load`: cpu, gpu); a slice is contended when its outside
-// GPU mean exceeds --idle-threshold, as the idle checks judge, and a scene is contended (the flag
-// the idle checks set, with its verdict rules) when more than a quarter of its slices are. The idle
-// checks sample a few seconds before a load or a scene; this catches what starts during one. The
-// timeline itself is state.timeline, started by main.
+// Gives each measured slice the mean load outside the run over its window, from the machine's load
+// timeline, and marks a scene contended when more than a quarter of its slices are
+// (docs/reference/profile-frame.md, Load timeline).
 export const loadRows = [];
 export async function annotateLoads( runs, label = '' ) {
 
@@ -87,9 +75,8 @@ export async function annotateLoads( runs, label = '' ) {
 
 }
 const loadWindows = ( r ) => r.slices ?? ( r.window ? [ r.window ] : [] );
-// each scene's load from the samples, its rows for the summary's table; a scene the load marks is
-// contended (also run by --report on an unfinished run's load.jsonl: scenes.jsonl holds each scene
-// as it finished, before this)
+// Also run by --report on an unfinished run's load.jsonl: scenes.jsonl holds each scene as it
+// finished, before this.
 export function markLoads( runs, label, samples, threshold ) {
 
 	const rows = [];
@@ -115,7 +102,6 @@ export function markLoads( runs, label, samples, threshold ) {
 	return rows;
 
 }
-// the summary's table of the load outside the run per scene (see annotateLoads)
 export function loadMarkdown( meta ) {
 
 	const l = meta.load;
@@ -130,24 +116,18 @@ export function loadMarkdown( meta ) {
 // ------------------------------------------------------------------ the exclusive lock per scene
 
 // The run holds the exclusive lock one scene at a time, so that captures queued meanwhile run
-// between its scenes instead of waiting for the whole run (7 scenes of a display compare held it
-// for 7-11 minutes). A runner calls holdScene before a scene's warm-up (and at its start, before its
-// page loads, which the first scene's hold covers) with every page's loop stopped and drained; the
-// pages and the browser stay open, drawing nothing, while the lock is away. The hold is a lease
-// (gpu-lock's leaseGpuLock with no budget and keepPlace): it is kept from scene to scene while no
-// request ranked before the run's first one waits, and otherwise released and asked for again at
-// once under that request's ticket number: behind the requests of a higher level queued meanwhile
-// (captures, normal, before a default low timing run) but in its first request's place within its
-// level: a timing run of the same level queued meanwhile still goes after the whole run. (Asked for again
-// under a new ticket, the first proof run gave its place up to a held-throughout run queued after
-// it, and then waited behind four more.) Only a hold taken again checks the GPU for idle
-// (one kept throughout saw nothing else run): a GPU still busy after `--idle-wait` stops the run
-// with the finished scenes written and exit 3, unless `--contended`, which marks the scene contended.
-// each hold taken again: { scene, at (s from the first grant), waitSeconds, idle }; the lock's time
-// away from this run in all (ms), and the scene whose idle check stopped the run
+// between its scenes (docs/reference/profile-frame.md, The GPU lock and the machine's load). A
+// runner calls holdScene before a scene's warm-up (and at its start, before its page loads, which
+// the first scene's hold covers) with every page's loop stopped and drained. Released, the lease is
+// asked for again at once under the first request's ticket number (keepPlace): under a new ticket
+// the run would give its place up to every run queued after it. Only a hold taken again checks the
+// GPU for idle (one kept throughout saw nothing else run).
+// `holds` is each hold taken again: { scene, at (s from the first grant), waitSeconds, idle };
+// `releasedMs` the lock's time away from this run in all; `lockStop` the scene whose idle check
+// stopped the run.
 export const holds = [];
 export let releasedMs = 0, lockStop = null;
-// (a hang names the step it was at: the lock's wait, its idle check; the step ends with the hold)
+// False when the run stops, else the idle check taken (null if the hold was kept).
 export async function holdScene( scene, log, forLoad = false ) {
 
 	try {
@@ -163,7 +143,7 @@ export async function holdScene( scene, log, forLoad = false ) {
 }
 async function takeScene( scene, log, forLoad ) {
 
-	// the attempt replaced after a hang holds nothing of its own: the lock is the run's
+	// an attempt replaced after a hang must not take the lock, which is the run's
 	if ( abandoned() ) throw new Abandoned( `an abandoned attempt asked for the lock before ${ scene }` );
 	step( 'the GPU lock between scenes' );
 	if ( state.freshHold ) {
@@ -172,7 +152,7 @@ async function takeScene( scene, log, forLoad ) {
 		return null;
 
 	}
-	// the wait may outlast a hang's timeout: it is no hang
+	// the wait may outlast a hang's timeout
 	const alive = setInterval( progress, 5000 );
 	const asked = Date.now();
 	let lease;
@@ -189,8 +169,8 @@ async function takeScene( scene, log, forLoad ) {
 	if ( lease.kept ) return null;
 	const away = Date.now() - asked;
 	releasedMs += away;
-	// with --contended, once a check found the GPU busy the later ones do not wait it out again (as
-	// the loads': it would cost IDLE_WAIT per scene under the lock and change nothing)
+	// with --contended, once a check found the GPU busy the later ones do not wait it out again: it
+	// would cost IDLE_WAIT per scene under the lock and change nothing
 	step( 'the idle check after the lock came back' );
 	const idle = await idleCheck( { seconds: 2, wait: state.idleWaitLoad === 0 ? 0 : IDLE_WAIT, log } );
 	if ( idle.contended ) state.idleWaitLoad = 0;
@@ -203,13 +183,11 @@ async function takeScene( scene, log, forLoad ) {
 		return false;
 
 	}
-	// a load right after takes this check for its own (loadIdle)
 	if ( forLoad ) state.startIdle = idle;
 	return idle;
 
 }
-// stops a single page's loop (drained) and holds the lock for the next scene; the loop runs again
-// once held. False when the run stops (see holdScene), else the idle check taken (or null if kept).
+// drained; the loop runs again once the lock is held
 export const stopPages = async ( pages ) => { for ( const p of pages ) await p.evaluate( () => window.__profileTools?.loop.stop() ).catch( () => {} ); };
 export async function nextScene( page, scene, log ) {
 

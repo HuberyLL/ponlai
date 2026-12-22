@@ -1,9 +1,9 @@
 // Checks on the GPU that the sun's shadow keeps one penumbra width and spares receivers at a low sun.
 //
 // It loads a paused page and runs the probes in packages/render/lighting/SolarShadow.ts
-// (`verifySolarShadow`, `verifySolarShadowRamp`): the disk filter of the sun's shadow keeps one
-// penumbra width at any caster distance, and receiver planes stay unoccluded at a low sun. Run it
-// after a change to the sun's shadow or its filter.
+// (`verifySolarShadow`, `verifySolarShadowRamp`): the disk filter keeps one penumbra width at any
+// caster distance, and receiver planes stay unoccluded at a low sun. Run it after a change to the
+// sun's shadow or its filter.
 //
 // Usage:
 //   node tools/render/verify-solar-shadows.mjs [url] [query]
@@ -34,8 +34,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { reviewUrl } from '../kit/page-query.mjs';
 
 const errors = [];
-// shared with other probes (their pixels do not depend on the GPU load), never during a timing
-// run (tools/kit/gpu-lock.mjs; released when the process exits)
 await requireDevServer( process.argv[ 2 ] || 'http://127.0.0.1:5190', 'verify-solar-shadows' );
 await acquireGpuLock( 'verify-solar-shadows', { shared: true } );
 const browser = await chromium.launch( {

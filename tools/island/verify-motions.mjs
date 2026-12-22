@@ -1,9 +1,8 @@
 // Finds the defects in the islanders' animation clips from their data alone, with no browser.
 //
-// It reads the clips (public/characters/motions/Motions.gltf, sampled at 30 frames a second) and
-// the bare islander the game draws them on (public/characters/hanming-hips/Hanming.gltf, in its
-// file's proportions, with no shape keys), poses every frame by forward kinematics and skins the
-// mesh as the page does, then flags each fault with its clip, bone, time, measured value and limit:
+// It poses every frame of the clips (public/characters/motions/Motions.gltf, sampled at 30 frames a
+// second) on the bare islander the game draws them on, skins the mesh as the page does, then flags
+// each fault with its clip, bone, time, measured value and limit:
 // - spike: a bone's turning velocity that jumps for one or two frames and comes back; and jerk:
 //   one that changes at once and stays. For every bone but the fingers, and for the places of
 //   Body and the feet (the rig's foot targets);
@@ -16,56 +15,39 @@
 // - sequence: the joins packages/game/view/Pose.ts plays (the stand to a way down or a movement and
 //   back, a way down's end to its posture or a lie's way up, the posture from any of its frames to
 //   its way up, a movement from any of its frames back to the stand; a movement with a way in and
-//   out, where the file has both, as a posture: the stand to its way down, the way down's end to
-//   the movement, the movement from any of its frames to its way up, the way up's end to the
-//   stand), each a blend whose length the
-//   game reads from the two poses (packages/game/view/Blend.ts `blendTime`, judged here at that
-//   length): it may turn no bone faster than its group's ordinary rate, nor move the body faster
-//   than a standing person drifts (Blend.ts TURNING, DRIFT), so only two poses too far apart for the
-//   longest blend are flagged: they need a clip between them;
+//   out, where the file has both, as a posture), each a blend whose length the game reads from the
+//   two poses (packages/game/view/Blend.ts `blendTime`): it may turn no bone faster than its
+//   group's ordinary rate, nor move the body faster than a standing person drifts, so only two
+//   poses too far apart for the longest blend are flagged: they need a clip between them;
 // - ground: a vertex below the ground, by the bone that moves it most; skate: a heel or toe point
 //   planted (within 2.5 cm of its own lowest heights and slower than 0.5 m/s, the walk's and the
 //   jog's ground speed taken out) that slides over its run; float: a foot held still (slower than
 //   0.1 m/s for 0.3 s) above the ground, or nothing on the ground for longer than a jog's flight;
-// - penetration: a limb's vertex (a hand's, a forearm's, an upper arm's, a foot's, a shin's or a
-//   thigh's) inside another bone's volume, its own limb's and its neighbours' spared, and the
-//   first 12 cm of a thigh and of an upper arm left out: the folds of the groin and the armpit,
-//   which every bent hip and shoulder creases. A volume is the skin its bone moves most, cut every
-//   5 cm along the bone, each slice's outline the median distance of its vertices from its middle
-//   in 24 directions, read from the skin as it is drawn that frame. A test of each frame's mesh
+// - penetration: a limb's vertex inside another bone's volume, its own limb's and its neighbours'
+//   spared, and the first 12 cm of a thigh and of an upper arm left out. A volume is the skin its
+//   bone moves most, sliced along the bone, as it is drawn that frame. A test of each frame's mesh
 //   with an exact inside test agrees where the two were compared;
 // - joint: a knee or elbow bent backwards or past its range, or a knee bent out of its plane;
-// - posture: the head held turned to a side or tilted against the chest for a second, further
-//   than half of what a neck reaches. This limit is not the captures': a take whose skeleton was
-//   fitted with the head's frame turned holds its head so from its first frame to its last;
+// - posture: the head held turned to a side or tilted against the chest for a second, further than
+//   half of what a neck reaches;
 // - tremor: a joint's place shaking (the head, the hands, the elbows, the knees, the feet, the
-//   body): its part above 4 Hz, as an rms over 0.5 s, more than the eye sees in a still figure
-//   (0.5 mm) plus a tenth of how far the joint travels in one period of 4 Hz at its own speed, so a
-//   moving joint may carry what a still one may not (TREMOR). Its limit is no capture's: the takes'
-//   measurement noise is shaking of this kind, which the clips' build filters out
-//   (tools/characters/README.md, The low-pass);
+//   body) more than the eye sees in a still figure plus a share of the joint's own travel (TREMOR);
 // - pacing: each clip's length, the body's horizontal speed (most, mean, at each end, each second)
 //   and the share of time almost nothing moves are reported; tools/characters/motions.json, when
 //   it exists, gives limits per clip as `clips.<Name>.pacing` with `seconds` [shortest, longest],
 //   `still` (a share) and `ends` (m/s).
-// The other limits are what ten raw motion captures reach (the CMU takes the clips were made from,
-// read at 120 frames a second from their own skeleton and sampled at 30), per group of bones
-// (pelvis, trunk, neck, head, upper arm, forearm, hand, thigh, shin, foot), times MARGIN (1.25).
-// The walk's and the jog's limits come from four gait takes, the others' from six: the gait takes'
+// The posture's and the tremor's limits are not the captures' (HEAD_TURN, TREMOR). The others are
+// what ten raw motion captures reach (the CMU takes the clips were made from, read at 120 frames a
+// second from their own skeleton and sampled at 30), per group of bones, times MARGIN (1.25). The
+// walk's and the jog's limits come from four gait takes, the others' from six: the gait takes'
 // knees lock straight and release at once, which reaches four times the turning a kneel or a sit's
-// knee does.
-// Places are measured in leg lengths. Each limit's comment says what it was read from. So a flag
-// is a fault the captures do not have: the retargeting, cutting and blending made it.
+// knee does. So a flag is a fault the captures do not have: the retargeting, cutting and blending
+// made it.
 //
 // Run it after changing the clips or the islander's rig. Today's clips fail it (the clips' report
-// lists what), so it is not part of `npm run check`. `--self-test` plants one fault of each rule in
-// copies of the clips held in memory (a one-frame knee kick, a head that starts turning at once, a
-// jump of the body, a quick nod in a loop's last 0.5 s, a loop's last frame off its first, a join
-// to a chest turned too far for a blend, the figure under the ground, lifted, a planted foot slid,
-// a knee bent sideways, the body shaking 4 mm at 7.5 Hz while it stands quietly, a hand moved into
-// the belly, a knee drawn up into the chest, a head tilted for two seconds, a pacing table the clip
-// misses: 15 faults) and checks that each is flagged where it was planted, as a flag the shipped
-// clips do not have there.
+// lists what), so it is not part of `npm run check`. `--self-test` plants faults of each rule in
+// copies of the clips held in memory and checks that each is flagged where it was planted, as a
+// flag the shipped clips do not have there.
 //
 // Usage:
 //   node tools/island/verify-motions.mjs [--clip <Name>[,<Name>...]] [--motions <file.gltf>] [--report <file.json>]
@@ -81,8 +63,8 @@
 // limit, a note), a pacing line per clip, and a JSON report: `flags` (each with `clip`, `time`,
 // `frame`, `from`, `to`, `bone`, `rule`, `value`, `limit`, `unit`, `note`), `clips` (the pacing
 // readings) and `joins` (each join's blend length in seconds, a range where it joins from any
-// frame, and its worst bone or the body: rate, limit, share of the limit). No GPU lock, no
-// browser, no Blender. Cost: CPU only, under 10 s; the self-test under 20 s.
+// frame, and its worst bone or the body: rate, limit, share of the limit). No GPU lock, no browser.
+// Cost: CPU only, under 10 s; the self-test under 20 s.
 //
 // Exit codes: 0 nothing flagged (the self-test: every fault found), 1 a flag (a fault missed),
 // 2 bad usage or missing assets (fetch them: node tools/repo/assets.mjs pull).
@@ -99,15 +81,13 @@ import { STANDOUT } from '../characters/poses.mjs';
 // ---------------------------------------------------------------------------------------------
 // What is read
 
-// the clips, and the figure the game draws them on: the bare islander (packages/island/characters/
-// looks.ts `bareLook`) on the rig of its file, which is the clips' rig
+// the bare islander (packages/island/characters/ looks.ts `bareLook`) on the rig of its file, which
+// is the clips' rig
 const MOTIONS = 'public/characters/motions/Motions.gltf';
 const MODEL = 'public/characters/hanming-hips/Hanming.gltf';
 const PARTS = [ 'Hanming_Head', 'Hanming_Body', 'Hanming_Chest', 'Hanming_Hips', 'Hanming_Legs', 'Hanming_FeetBare' ];
 const TABLE = 'tools/characters/motions.json';
 const FPS = 30, DT = 1 / FPS, DEG = 180 / Math.PI;
-// the clips the game plays in a loop (Pose.ts): the stand, the walk and the jog, the movements of
-// work, and the ways of being in a posture
 const LOOPS = new Set( [ 'Idle', 'Walk', 'Jog', ...Object.values( MOVEMENTS ), ...Object.values( POSTURES ).map( ( p ) => p.there ).filter( Boolean ) ] );
 // the clips held on the spot while the game moves the figure: their ground runs back under them
 const GAIT = new Set( [ 'Walk', 'Jog' ] );
@@ -117,10 +97,9 @@ const STAND = 'Idle';
 // ---------------------------------------------------------------------------------------------
 // Limits (the header says how each was measured)
 
-// the bones checked and their groups; the fingers hold one curl and are left out. The captures'
-// skeleton has two neck joints: the head's limits are read from the upper one and the head
-// together, as this rig's Head turns for both. The Shoulder bones are the trunk's (the captures'
-// collarbones hardly move)
+// the fingers hold one curl and are left out. The captures' skeleton has two neck joints: the
+// head's limits are read from the upper one and the head together, as this rig's Head turns for
+// both. The Shoulder bones are the trunk's (the captures' collarbones hardly move)
 const GROUP = { Body: 'pelvis', Hips: 'trunk', Abdomen: 'trunk', Torso: 'trunk', Chest: 'trunk', Neck: 'neck', Head: 'head' };
 for ( const s of [ 'L', 'R' ] ) Object.assign( GROUP, { [ `Shoulder.${ s }` ]: 'trunk', [ `UpperArm.${ s }` ]: 'upperArm', [ `LowerArm.${ s }` ]: 'foreArm', [ `Wrist.${ s }` ]: 'hand', [ `UpperLeg.${ s }` ]: 'thigh', [ `LowerLeg.${ s }` ]: 'shin', [ `Foot.${ s }` ]: 'foot' } );
 const MARGIN = 1.25;
@@ -143,13 +122,11 @@ const LIMITS = {
 		slide: 0.079 * MARGIN,
 	},
 };
-// seconds either side of a loop's seam, where the pipeline joined
 const SEAM = 0.5;
-// degrees a second a seam's quickest turn may exceed the quickest turn of the rest of its clip:
-// the 99th percentile of how much a 0.5 s stretch of the raw captures (not gait) turns quicker than
-// the 4 s around it (not their most: every capture has a stretch that holds its quickest motion,
-// and a seam is a stretch that should not). The clips' build cuts its loops by the same numbers
-// (tools/characters/poses.mjs)
+// degrees a second a seam's quickest turn may exceed the quickest turn of the rest of its clip: the
+// 99th percentile of how much a 0.5 s stretch of the raw captures (not gait) turns quicker than the
+// 4 s around it (not their most: every capture has a stretch that holds its quickest motion, and a
+// seam is a stretch that should not)
 const SEAM_EXCESS = STANDOUT;
 // degrees a bone may be off where a loop's last frame meets its first (a key's rounding)
 const LOOP_CLOSE = 0.5;
@@ -180,21 +157,19 @@ const HINGES = {
 	elbow: { upper: 'UpperArm', lower: 'LowerArm', end: 'Wrist', bends: 1, flexion: [ - 15, 160 ], sideways: null },
 };
 // degrees: the most a head may stay turned to a side, or tilted, against the chest over HELD
-// seconds: about half of what a neck reaches each way (some 80 of turn, 45 of tilt). A glance goes
-// further and comes back; a head that stays there is held crooked. Not read from the captures: an
-// actor's skeleton can be fitted with the head's own frame turned, and such a take holds its
-// head a sixth of a circle aside from its first frame to its last
+// seconds: about half of what a neck reaches each way (some 80 of turn, 45 of tilt). Not read from
+// the captures: an actor's skeleton can be fitted with the head's own frame turned, and such a take
+// holds its head a sixth of a circle aside from its first frame to its last
 const HEAD_TURN = 40, HEAD_TILT = 22, HELD = 1;
 // what counts as almost nothing moving, for the pacing: the body slower than this (m/s) and every
 // bone turning slower than this (deg/s)
 const STILL_SPEED = 0.05, STILL_TURN = 20;
-// tremor: the joints whose shaking the eye sees (the head, the hands at the knuckles, the elbows,
-// the knees, the feet and the body), and what of a place's motion counts as shaking: its part
-// above HZ (the place less its zero-phase low-pass), as an rms over WINDOW seconds. It may be
-// FLOOR metres, which the eye does not see (the motion preview draws the figure at about 2.5 mm a
-// pixel: a fifth of a pixel), plus SHARE of how far the joint travels in one period of HZ at its
-// own speed (the low-passed place's), since a shake that small hides in a moving joint's own
-// motion. None of it is read from the takes: their measurement noise is shaking of this kind
+// tremor: the part of a place's motion above HZ (the place less its zero-phase low-pass), as an rms
+// over WINDOW seconds. It may be FLOOR metres, which the eye does not see (the motion preview draws
+// the figure at about 2.5 mm a pixel: a fifth of a pixel), plus SHARE of how far the joint travels
+// in one period of HZ at its own speed, since a shake that small hides in a moving joint's own
+// motion. None of it is read from the takes: their measurement noise is shaking of this kind, which
+// the clips' build filters out (tools/characters/README.md, The low-pass)
 const TREMOR = { joints: [ 'Head', 'Middle1.L', 'Middle1.R', 'LowerArm.L', 'LowerArm.R', 'LowerLeg.L', 'LowerLeg.R', 'Foot.L', 'Foot.R', 'Body' ], hz: 4, window: 0.5, floor: 0.0005, share: 0.1 };
 
 function scale( table ) {
@@ -264,7 +239,7 @@ function readGltf( file ) {
 // ---------------------------------------------------------------------------------------------
 // The rig, the figure's vertices and the clips
 
-/** The rig: its bones in an order that puts parents first, their rest places and turns. */
+/** Its bones in an order that puts parents first. */
 function readRig( model ) {
 
 	const { json } = model;
@@ -292,7 +267,6 @@ function readRig( model ) {
 
 }
 
-/** The figure's vertices: each one's place in its bones' rest frames, its weights, its main bone. */
 function readFigure( model, rig ) {
 
 	const { json, accessor } = model;
@@ -331,7 +305,6 @@ function readFigure( model, rig ) {
 
 }
 
-/** Each clip's bones, sampled at its frames: places and turns, in the bones' order. */
 function readClips( file, rig ) {
 
 	const { json, accessor } = file;
@@ -388,7 +361,7 @@ function readClips( file, rig ) {
 // ---------------------------------------------------------------------------------------------
 // Forward kinematics and skinning
 
-/** Every frame's bones in the armature's space (Y up, the ground at 0, facing +Z): places and turns. */
+/** In the armature's space: Y up, the ground at 0, facing +Z. */
 function pose( clip, rig ) {
 
 	const nb = rig.bones.length, F = clip.frames;
@@ -417,12 +390,11 @@ function pose( clip, rig ) {
 
 }
 
-/** Every frame's skinned vertices (linear blend skinning, as the page draws them). */
+/** Linear blend skinning, as the page draws them. */
 function skin( clip, rig, figure, posed ) {
 
 	const nb = rig.bones.length, n = figure.count;
 	const out = new Float64Array( clip.frames * n * 3 );
-	// each bone's turn as a 3x3 matrix, per frame
 	const m = new Float64Array( nb * 9 );
 	const q = new Quaternion();
 	for ( let f = 0; f < clip.frames; f ++ ) {
@@ -476,7 +448,7 @@ const rotationVector = ( q, out ) => {
 
 };
 
-/** A bone's turning velocity between frames f and f + 1, in its parent's frame (deg/s). */
+/** Between frames f and f + 1, in its parent's frame (deg/s). */
 function turning( clip, rig, bone, f, g, out = new Vector3() ) {
 
 	const nb = rig.bones.length;
@@ -485,7 +457,7 @@ function turning( clip, rig, bone, f, g, out = new Vector3() ) {
 
 }
 
-/** The angle between a bone's local turns at two frames, of two clips (deg). */
+/** In degrees. */
 function apart( clipA, fa, clipB, fb, rig, bone ) {
 
 	const nb = rig.bones.length;
@@ -493,8 +465,8 @@ function apart( clipA, fa, clipB, fb, rig, bone ) {
 
 }
 
-/** The steps of a clip: pairs of frames ( f, f + 1 ); a loop's last frame is its first, so its
- * steps run on round the seam. */
+/** Pairs of frames ( f, f + 1 ); a loop's last frame is its first, so its steps run on round the
+ * seam. */
 function steps( clip ) {
 
 	const n = clip.frames - 1;
@@ -505,7 +477,6 @@ function steps( clip ) {
 // ---------------------------------------------------------------------------------------------
 // The rules
 
-/** Check the clips; returns the flags, each { clip, rule, bone, frame, time, value, limit, unit, note }. */
 function check( clips, rig, figure, table ) {
 
 	const flags = [];
@@ -535,8 +506,7 @@ function check( clips, rig, figure, table ) {
 		const report = reports.clips[ clip.name ] = { seconds: + clip.length.toFixed( 4 ), frames: clip.frames, loop: clip.loop };
 		const L = LIMITS[ GAIT.has( clip.name ) ? 'gait' : 'rest' ];
 
-		// smoothness: a rate that jumps and comes back within a frame or two (spike), a rate that
-		// changes too fast (jerk); turns, and the places of the body and the ankles
+		// turns, and the places of the body and the ankles
 		const series = [];
 		for ( const [ name, b, group ] of checked ) {
 
@@ -583,7 +553,6 @@ function check( clips, rig, figure, table ) {
 
 		}
 
-		// a loop's seam: the pipeline's join of its end to its start
 		const window = Math.round( SEAM * FPS );
 		for ( const [ name, b, group ] of clip.loop ? checked : [] ) {
 
@@ -601,10 +570,8 @@ function check( clips, rig, figure, table ) {
 
 		}
 
-		// shaking: a joint's place trembling above TREMOR.hz
 		report.tremor = tremor( clip, rig, posed, flag );
 
-		// the ground: the figure's lowest point, by the bone its vertices follow most
 		const n = figure.count;
 		let lowestFrame = [];
 		for ( let f = 0; f < clip.frames; f ++ ) {
@@ -625,7 +592,6 @@ function check( clips, rig, figure, table ) {
 		}
 		report.lowest = + Math.min( ...lowestFrame ).toFixed( 4 );
 
-		// the feet: a planted point that slides, a foot held still in the air, nothing on the ground
 		const ground = new Vector3();
 		const feet = [ 'L', 'R' ].map( ( s ) => ( { side: s, points: figure.feet[ s ].map( ( v ) => ( { v, p: ( f ) => new Vector3().fromArray( skinned, ( f * n + v ) * 3 ) } ) ) } ) );
 		if ( GAIT.has( clip.name ) ) {
@@ -646,15 +612,15 @@ function check( clips, rig, figure, table ) {
 
 			for ( const [ i, pt ] of foot.points.entries() ) {
 
-				// (on the ground: within CONTACT of the point's own lowest heights, as the captures
-				// were measured; a foot that stands above the ground is the float rule's)
+				// from the point's own lowest heights, as the captures were measured; a foot that
+				// stands above the ground is the float rule's
 				const floor = percentile( [ ...Array( clip.frames ).keys() ].map( ( f ) => pt.p( f ).y ), 0.01 );
 				let run = null;
 				const end = ( f ) => {
 
 					if ( run ) {
 
-						// (flagged on each of the run's frames, so the merged flag spans the run)
+						// flagged on each of the run's frames, so the merged flag spans the run
 						const slide = Math.hypot( run.x, run.z );
 						if ( slide > L.slide ) for ( let g = run.from; g < f; g ++ ) flag( clip, 'skate', `Foot.${ foot.side }`, g, slide, L.slide, 'm', `its ${ i ? 'toe' : 'heel' } slides while planted` );
 
@@ -679,7 +645,7 @@ function check( clips, rig, figure, table ) {
 				end( clip.frames - 1 );
 
 			}
-			// a foot held still above the ground (the ground's own run taken out)
+			// the ground's own run taken out
 			let still = 0;
 			for ( let f = 1; f + 1 < clip.frames; f ++ ) {
 
@@ -695,12 +661,11 @@ function check( clips, rig, figure, table ) {
 		for ( let f = 0; f < clip.frames; f ++ ) {
 
 			up = lowestFrame[ f ] > CONTACT ? up + 1 : 0;
-			// (flagged from the run's first frame on, so the merged flag spans the whole run)
+			// flagged from the run's first frame on, so the merged flag spans the whole run
 			if ( up * DT > FLIGHT ) for ( let g = f - up + 1; g <= f; g ++ ) flag( clip, 'float', 'Body', g, ( g - f + up ) * DT, FLIGHT, 's', `nothing within ${ CONTACT } m of the ground` );
 
 		}
 
-		// self-penetration: a limb's vertices inside the volume of a bone that is not its neighbour
 		for ( let f = 0; f < clip.frames; f ++ ) {
 
 			const q = new Quaternion(), c = new Vector3(), p = new Vector3();
@@ -733,8 +698,7 @@ function check( clips, rig, figure, table ) {
 
 		}
 
-		// posture: the head's turn to a side and its tilt against the chest, since the rest pose, as
-		// means over HELD seconds (the whole of a shorter clip)
+		// since the rest pose, as means over HELD seconds (the whole of a shorter clip)
 		{
 
 			const chest = bone( 'Chest' ), head = bone( 'Head' );
@@ -743,7 +707,7 @@ function check( clips, rig, figure, table ) {
 			const up = new Vector3( 0, 1, 0 );
 			for ( let f = 0; f < clip.frames; f ++ ) {
 
-				// the head's turn since the rest under the chest, in the figure's axes (X to its left, Y up, Z ahead)
+				// in the figure's axes: X to its left, Y up, Z ahead
 				const q = new Quaternion().fromArray( posed.wq, ( f * nb + chest ) * 4 ).invert().multiply( new Quaternion().fromArray( posed.wq, ( f * nb + head ) * 4 ) ).multiply( rest );
 				q.premultiply( rig.restWorld[ chest ] ).multiply( rig.restWorld[ chest ].clone().invert() );
 				const ahead = new Vector3( 0, 0, 1 ).applyQuaternion( q ), crown = up.clone().applyQuaternion( q );
@@ -759,7 +723,7 @@ function check( clips, rig, figure, table ) {
 
 					sum += values[ f ] - ( f >= span ? values[ f - span ] : 0 );
 					const mean = Math.abs( sum / span );
-					// (flagged over the whole window, so the merged flag spans what is held)
+					// flagged over the whole window, so the merged flag spans what is held
 					if ( f >= span - 1 && mean > limit ) for ( let g = f - span + 1; g <= f; g ++ ) flag( clip, 'posture', 'Head', g, mean, limit, 'deg', `the head stays ${ what } against the chest` );
 
 				}
@@ -768,7 +732,6 @@ function check( clips, rig, figure, table ) {
 
 		}
 
-		// joint limits: the knees' and elbows' flexion and the knees' bend out of their plane
 		for ( const [ joint, h ] of Object.entries( HINGES ) ) for ( const s of [ 'L', 'R' ] ) {
 
 			const [ a, m, e ] = [ h.upper, h.lower, h.end ].map( ( x ) => bone( `${ x }.${ s }` ) );
@@ -791,7 +754,6 @@ function check( clips, rig, figure, table ) {
 
 		}
 
-		// pacing: the body's horizontal speed, the share of time almost nothing moves, the ends' speeds
 		const body = bone( 'Body' );
 		const speed = [];
 		for ( let f = 0; f < clip.frames; f ++ ) {
@@ -818,11 +780,9 @@ function check( clips, rig, figure, table ) {
 
 	}
 
-	// sequences, as the game plays them (Pose.ts): every change of clip is a blend whose length the
-	// game reads from the two poses (Blend.ts `blendTime`), and through which a bone turns at its
-	// angle times STEEPEST over that length. A posture's way of being there loops and its way up
-	// starts from wherever it has got to, and a movement stops at any frame and goes out from it:
-	// from any of its frames. (A way down cut short plays back to its first frame: the stand's join.)
+	// A posture's way of being there loops and its way up starts from wherever it has got to, and a
+	// movement stops at any frame and goes out from it: from any of its frames. A way down cut
+	// short plays back to its first frame: the stand's join.
 	const named = new Map( clips.map( ( c ) => [ c.name, c ] ) );
 	const all = new Map( ( sequenceClips ?? clips ).map( ( c ) => [ c.name, c ] ) );
 	const joins = [];
@@ -838,8 +798,8 @@ function check( clips, rig, figure, table ) {
 		joins.push( { from: p.up, at: 'last', to: STAND, at2: 'first' } );
 
 	}
-	// (a movement with its way in and out where the file has both, as the game plays it; else
-	// through the spring from the stand and back)
+	// with its way in and out where the file has both, else through the spring from the stand and
+	// back
 	for ( const [ motion, m ] of Object.entries( MOVEMENTS ) ) {
 
 		const ways = MOVEMENT_WAYS[ motion ];
@@ -869,7 +829,6 @@ function check( clips, rig, figure, table ) {
 		const pair = `${ j.from } ${ j.at } frame -> ${ j.to } ${ j.at2 } frame`;
 		const fb = frames( B, j.at2 )[ 0 ];
 		const pB = posedPlace( B, fb, rig );
-		// each bone's worst rate over the frames joined from, as a share of its limit, and the body's
 		const worst = new Map();
 		let shortest = Infinity, longest = 0;
 		for ( const fa of frames( A, j.at ) ) {
@@ -896,8 +855,8 @@ function check( clips, rig, figure, table ) {
 			const frame = onA ? w.fa : fb;
 			const at = j.at === 'any' ? `${ j.from } at ${ ( w.fa / FPS ).toFixed( 2 ) } s -> ${ j.to } ${ j.at2 } frame (from any frame)` : pair;
 			if ( ! entry.worst || w.rate / w.limit > entry.worst.share ) entry.worst = { bone: name, rate: round( w.rate ), limit: w.limit, unit: w.unit, at: + ( w.fa / FPS ).toFixed( 3 ), seconds: round( w.seconds ), share: w.rate / w.limit };
-			// (a blend shorter than the longest moves each bone at its limit at most: only the
-			// longest's can be over)
+			// a blend shorter than the longest moves each bone at its limit at most: only the
+			// longest's can be over
 			if ( w.rate > w.limit * ( 1 + 1e-9 ) ) flags.push( { clip: target.name, rule: 'sequence', bone: name, frame, time: frame / FPS, value: round( w.rate ), limit: w.limit, unit: w.unit, note: `${ at }: a blend of ${ w.seconds.toFixed( 2 ) } s (the longest, ${ BLEND_MAX } s)` } );
 
 		}
@@ -927,7 +886,7 @@ function posedPlace( clip, f, rig ) {
 
 }
 
-/** The ground's bones named by part: the fingers are the hand. */
+/** The fingers are the hand. */
 const regionName = ( name ) => name.replace( /^(Index|Middle|Ring|Pinky|Thumb)\d\.(L|R)$/, 'Wrist.$2' );
 
 /** The leg's length, hip joint to ankle, at rest (m): the captures' places are measured in legs. */
@@ -938,7 +897,6 @@ function legLength( rig ) {
 
 }
 
-/** One flag per run of frames in a row of a clip, rule and bone, at its worst frame. */
 function merge( flags ) {
 
 	const out = [];
@@ -963,9 +921,8 @@ function merge( flags ) {
 // ---------------------------------------------------------------------------------------------
 // Tremor
 
-/** Flags each joint of TREMOR.joints whose place shakes (its part above TREMOR.hz, an rms over
- * TREMOR.window) more than its allowance, at the middle of each window over it; returns the worst
- * share of the allowance, its joint and time. */
+/** At the middle of each window over the allowance; returns the worst share of the allowance, its
+ * joint and time. */
 function tremor( clip, rig, posed, flag ) {
 
 	const nb = rig.bones.length, F = clip.frames;
@@ -1002,8 +959,8 @@ function tremor( clip, rig, posed, flag ) {
 
 }
 
-/** A series low-passed at hz with no lag: a second-order Butterworth run forward and backward, its
- * cut-off raised by 1 / 0.802 so the two passes fall 3 dB at hz (Winter, Biomechanics and Motor
+/** No lag: a second-order Butterworth run forward and backward, its cut-off raised by 1 / 0.802 so
+ * the two passes fall 3 dB at hz (Winter, Biomechanics and Motor
  * Control of Human Movement). A loop's series runs on round its end; another's ends are extended by
  * odd reflection. Each pass starts settled on its first value. */
 function lowpass( xs, hz, loop ) {
@@ -1035,7 +992,6 @@ function lowpass( xs, hz, loop ) {
 // ---------------------------------------------------------------------------------------------
 // The figure's volumes and probes
 
-/** The rest pose's world places and turns; each bone's volume, and the vertices tested against them. */
 function prepare( rig, figure ) {
 
 	const rest = { name: 'rest', frames: 1, t: new Float64Array( rig.bones.length * 3 ), r: new Float64Array( rig.bones.length * 4 ) };
@@ -1050,20 +1006,18 @@ function prepare( rig, figure ) {
 	rig.restWorld = rig.bones.map( ( _, i ) => new Quaternion().fromArray( posed.wq, i * 4 ) );
 	const byName = ( n ) => rig.byName.get( n );
 	const hand = ( s ) => new Set( rig.bones.map( ( b, i ) => regionName( b.name ) === `Wrist.${ s }` ? i : - 1 ).filter( ( i ) => i >= 0 ) );
-	// the parts whose vertices are tested (every part of a limb), and the bones of each part
 	const parts = {};
 	for ( const s of [ 'L', 'R' ] ) Object.assign( parts, { [ `Wrist.${ s }` ]: hand( s ), ...Object.fromEntries( [ 'LowerArm', 'UpperArm', 'Foot', 'LowerLeg', 'UpperLeg' ].map( ( n ) => [ `${ n }.${ s }`, new Set( [ byName( `${ n }.${ s }` ) ] ) ] ) ) } );
-	// (a limb's skin within CREASE of its joint to the trunk, along its bone, is the fold of the
-	// groin or the armpit)
+	// a limb's skin within CREASE of its joint to the trunk, along its bone, is the fold of the
+	// groin or the armpit
 	const along = ( v ) => {
 
 		for ( let k = 0; k < 4; k ++ ) if ( figure.bones[ v * 4 + k ] === figure.main[ v ] ) return figure.local[ ( v * 4 + k ) * 3 + 1 ];
 
 	};
 	figure.probes = Object.entries( parts ).map( ( [ part, bones ] ) => [ part, [ ...Array( figure.count ).keys() ].filter( ( v ) => bones.has( figure.main[ v ] ) && ( ! /^Upper/.test( part ) || along( v ) >= CREASE ) ) ] );
-	// the volumes: the trunk's, the head's, the thighs' and shins' and the arms' bones; each spares
-	// its own limb's parts (a hand on its own forearm, a shin on its own thigh), and the trunk's
-	// lowest and highest the limbs that grow from them
+	// each spares its own limb's parts (a hand on its own forearm, a shin on its own thigh), and
+	// the trunk's lowest and highest the limbs that grow from them
 	const sides = ( n ) => [ `${ n }.L`, `${ n }.R` ];
 	const volumes = [ [ 'Body', sides( 'UpperLeg' ) ], [ 'Hips', sides( 'UpperLeg' ) ], [ 'Abdomen', [] ], [ 'Torso', sides( 'UpperArm' ) ], [ 'Chest', sides( 'UpperArm' ) ], [ 'Neck', [] ], [ 'Head', [] ] ];
 	for ( const s of [ 'L', 'R' ] ) {
@@ -1073,10 +1027,8 @@ function prepare( rig, figure ) {
 		volumes.push( [ `UpperLeg.${ s }`, leg ], [ `LowerLeg.${ s }`, [ ...leg, `Foot.${ s }` ] ] );
 
 	}
-	// a volume is the skin of the vertices its bone moves most, cut into slices along the bone (its
-	// Y axis), each SLICE high, between the heights its vertices span at rest; each frame, a slice's
-	// outline is those vertices' distance from its middle by direction round the bone, as they are
-	// drawn that frame (the skin's cross-section, its crease at a bent joint included: `outlines`)
+	// the slices run along the bone (its Y axis), between the heights its vertices span at rest;
+	// their outlines are read each frame, so a crease at a bent joint is included
 	figure.volumes = volumes.map( ( [ name, spares ] ) => {
 
 		const b = byName( name );
@@ -1104,16 +1056,16 @@ function prepare( rig, figure ) {
 
 }
 
-/** A volume's slices as its vertices are drawn (points in its bone's frame): each slice's middle
- * and its outline, the median distance of its vertices from the middle in each of BINS sectors
- * (a sector with none takes the nearer of its neighbours' outlines, the smaller where both are as
- * near); a slice with too few vertices to say has none. */
+/** Points in its bone's frame. A slice's outline is the median distance of its vertices from its
+ * middle in each of BINS sectors (a sector with none takes the nearer of its neighbours' outlines,
+ * the smaller where both are as near); a slice with too few vertices to say has none. */
 function outlines( vol, points ) {
 
 	const slices = [];
 	for ( let i = 0; i < vol.count; i ++ ) {
 
-		// (each slice reads half a slice beyond its ends, so its outline does not jump between slices)
+		// each slice reads half a slice beyond its ends, so its outline does not jump between
+		// slices
 		const band = points.filter( ( x ) => x[ 1 ] >= vol.y0 + ( i - 0.5 ) * vol.h && x[ 1 ] <= vol.y0 + ( i + 1.5 ) * vol.h );
 		if ( band.length < 8 ) {
 
@@ -1155,8 +1107,7 @@ function percentile( a, p ) {
 // ---------------------------------------------------------------------------------------------
 // Self-test: one fault planted per rule, in copies of the shipped clips held in memory
 
-/** Plants each fault and checks that its rule reports it where it was planted, as a flag the
- * shipped clips do not already have there; returns the exit code. */
+/** Returns the exit code. */
 function selfTest( shipped ) {
 
 	const nb = rig.bones.length;
@@ -1169,7 +1120,6 @@ function selfTest( shipped ) {
 	const local = ( c, b, f ) => new Quaternion().fromArray( c.r, ( f * nb + b ) * 4 );
 	const setLocal = ( c, b, f, q ) => q.toArray( c.r, ( f * nb + b ) * 4 );
 	const one = ( c, f ) => ( { frames: 1, t: c.t.subarray( f * nb * 3, ( f + 1 ) * nb * 3 ), r: c.r.subarray( f * nb * 4, ( f + 1 ) * nb * 4 ) } );
-	// turn a bone by a turn given in the armature's space, at one frame
 	const turnInWorld = ( c, b, f, q ) => {
 
 		const { wq } = pose( one( c, f ), rig );
@@ -1230,7 +1180,8 @@ function selfTest( shipped ) {
 		} },
 		{ rule: 'joint', clip: 'Idle', bone: 'LowerLeg.L', frames: [ 110, 130 ], what: 'a knee bent 35 deg sideways', plant( c ) {
 
-			// (the shin turned about the thigh's front, and the foot, which is its own target, with it)
+			// the shin turned about the thigh's front, and the foot, which is its own target, with
+			// it
 			const a = B( 'UpperLeg.L' ), b = B( 'LowerLeg.L' ), foot = B( 'Foot.L' ), root = rig.bones[ foot ].parent;
 			for ( let f = 100; f <= 140; f ++ ) {
 
