@@ -15,15 +15,13 @@ const col = ( resource, load, store, resolve = null ) => ( { resource, load, sto
 const dep = ( resource, write, load, store ) => ( { resource, write, load, store } );
 const row = ( pass, colors, depth = null ) => ( { pass, colors, depth } );
 
-// every conditional pass but the upscale: rain, the haze's shadow, the light shafts
-const FULL = [ 'rain', 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output' ];
+// every conditional pass but the upscale: rain, the haze's shadow
+const FULL = [ 'rain', 'hazeShadow', 'output' ];
 
 const POST = [
 	// the haze's kernels: no attachments, so no ops (their volumes are written through storage)
 	row( 'hazeShadow', [] ),
 	row( 'hazeLight', [] ),
-	row( 'shaftsSource', [ col( 'shafts.source', 'clear', 'store' ) ] ),
-	row( 'shaftsRays', [ col( 'shafts.rays', 'clear', 'store' ) ] ),
 	row( 'postConstants', [ col( 'postConstants', 'clear', 'store' ) ] ),
 	row( 'composite', [ col( 'hdr', 'clear', 'store' ) ] ),
 	...bloomTable( [] ).rows.map( ( r ) => row( r.name, r.writes.map( ( x ) => col( x.name, 'clear', 'store' ) ) ) ),
@@ -319,7 +317,7 @@ export const checks = [
 
 	} ],
 
-	[ 'derived ops, msaa 4: the scene target per rain on/off, direct and upscaled, the haze\'s shadow and the shafts on or off', () => {
+	[ 'derived ops, msaa 4: the scene target per rain on/off, direct and upscaled, the haze\'s shadow on or off', () => {
 
 		// the scene target's rows depend on the rain alone; every other attachment is stored but the
 		// vegetation's coverage, which nothing reads

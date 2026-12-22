@@ -736,7 +736,7 @@ left and right arrows step a frame. While the page is paused, the motion stays a
   folder and in `__PONLAI__.pipeline.air.settings`, read every frame. A change of the slices, the
   jitter or the rest's length also restarts the shadow's rest accumulation.
   - Its `debug: 1` shows the key light's visibility in the froxel at each pixel's depth (a grey card
-    in that light: mid grey where lit, black where shadowed). That is the shadow the light shafts
+    in that light: mid grey where lit, black where shadowed). That is the shadow the haze's shafts
     are cut from.
   - Its `readings( height, from?, to? )` gives the medium's numbers without a capture: green's
     extinction at a height, each band's sigma, a horizontal view's RGB transmittance over 1 and

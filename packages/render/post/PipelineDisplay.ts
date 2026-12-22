@@ -44,7 +44,7 @@ type V4 = THREE.Node<'vec4'>;
 // The display chain's materials: composite, resolve, bloom, tone mapping, grade and output.
 //
 // The display chain's materials (`buildDisplay`), which the pipeline's constructor builds in its
-// place among its steps: the composite of the haze, the shafts and the rods' colour over the scene,
+// place among its steps: the composite of the haze and the rods' colour over the scene,
 // the temporal resolve (FSR 3 or the ground truth), the metering, the bloom, the sharp image, the
 // local tone mapping, the grade and the display pass (with the lens's chromatic aberration and film
 // grain, LensEffects.ts, whose passes it builds too), the output and the upscale. Its
@@ -187,16 +187,15 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	// (the air's alpha: the rain veil's opacity, for the resolve's veilReactive)
 	const veil = rain ? ( d: V3, distance: F, background: V3 ) => rain.veil( d, distance, background ) : undefined;
 	// What the post passes take that is the same for every pixel of a frame, evaluated once into
-	// a texel by a pass of its own and loaded there: the flare's visibility (a: LightShafts.ts
+	// a texel by a pass of its own and loaded there: the flare's visibility (a: Flare.ts
 	// `occlusion`, the depth taps over its body's disk times the sky constants' cloud
 	// transmittance over it, the sun's disk's or the moon's) and the rods' colour's retinal scale
 	// (r: Purkinje.ts `purkinjeScale`). In full float, so the readers get exactly the value it computed itself.
 	const constants = p.constants.output = g.color( 'postConstants', { size: { of: 'fixed', width: 1, height: 1 }, format: THREE.RGBAFormat, type: THREE.FloatType } );
 	const constant = textureLoad( texture( g.texture( constants ) ), ivec2( 0 ) ) as unknown as THREE.Node<'vec4'>;
-	// (in scene units: the haze, the shafts and the rods' colour are; hdr is pre-exposed again)
+	// (in scene units: the haze and the rods' colour are; hdr is pre-exposed again)
 	// (the opaque scene's depth tells the land from the sea for the air's light over the land)
 	const aired = p.air.apply( sceneUnits( sceneTex.rgb ), tSurfaceDepth, p.textures.linearDepth, sky, g, veil );
-	const shafts = p.shafts.build( tSurfaceDepth, sky, g );
 	// The sky's own per-frame constants, which the flare's visibility reads (the post constants
 	// below): the mean cloud transmittance over the sun's disc and over the moon's (Sky.ts
 	// `discCloudTransmittance`). The dome's discs take the clouds' transmittance per pixel instead.
@@ -213,12 +212,12 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	// key's share at its lifted cosine and the sky's irradiance lent to the land, at its fill;
 	// Purkinje.ts `purkinjeScale`)
 	const openLight = u.purkinjeKey.add( luminance( sky.landIrradianceNode ).mul( shared.skyFill ) );
-	constantsMat.fragmentNode = vec4( purkinjeScale( u.purkinjeRetina, openLight ), 0, 0, p.shafts.occlusion( tSurfaceDepth, g.extent( { of: 'render' } ), discCloud.r, discCloud.g ) );
+	constantsMat.fragmentNode = vec4( purkinjeScale( u.purkinjeRetina, openLight ), 0, 0, p.flare.occlusion( tSurfaceDepth, g.extent( { of: 'render' } ), discCloud.r, discCloud.g ) );
 	p.constants.quad = new THREE.QuadMesh( constantsMat );
 	p.constants.quad.name = 'Post.Constants';
 	// with the rods' colour by night (Purkinje.ts, off: its strength 0; its retinal scale the
 	// constants' r), so the bloom, the local tone's grid and the grade all read it
-	const composited = preExposed( purkinjeShift( aired.rgb.add( shafts ), constant.r, u.purkinje ) );
+	const composited = preExposed( purkinjeShift( aired.rgb, constant.r, u.purkinje ) );
 	// Rendered once (the composite pass, into hdr), the composite feeds the sharp image and both
 	// blooms' high passes; as an expression each of them evaluated it again, the haze's
 	// tricubic lookups included. The high passes run at half resolution and sample it bilinearly, as they sampled
@@ -272,11 +271,11 @@ export function buildDisplay( p: Pipeline, c: DisplayBuild ): void {
 	// (the sky: its surface past the far plane, view z below -9e4, at the render texel)
 	const isSky = ( at: V2 ): F => select( ( textureLoad( tSurfaceDepth, ivec2( clamp( at.mul( renderSize ), vec2( 0 ), renderSize.sub( 1 ) ) ) ) as unknown as F ).lessThan( - 9e4 ), float( 1 ), float( 0 ) );
 	// The flare (the sun's, or the moon's while it is the key) joins the first level
-	// (LightShafts.ts `flare`), divided by the strength the result comes out with (the levels'
+	// (Flare.ts `radiance`), divided by the strength the result comes out with (the levels'
 	// weights' sum, times the factor it is added with), so it shows only through the bloom.
 	const frame = g.extent( { of: 'render' } );
 	// (in hdr's units: pre-exposed)
-	const flare = ( q: V2, strength: F ) => p.shafts.flare( q, frame.x.div( frame.y ), constant.a, strength.mul( u.bloom ) ).mul( preExposure.scale );
+	const flare = ( q: V2, strength: F ) => p.flare.radiance( q, frame.x.div( frame.y ), constant.a, strength.mul( u.bloom ) ).mul( preExposure.scale );
 	const bloom = p.bloom = new PhysicalBloom( look, g, tHdr ?? sceneTex, exposure, isSky, flare );
 	const withBloom = hdrColor.add( bloom.read( uv() ).mul( u.bloom ) );
 

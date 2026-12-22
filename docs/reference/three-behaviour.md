@@ -285,7 +285,7 @@ Under the temporal modes:
 - The scene passes (the graph's jittered span) see the camera's projection jittered by a fraction
   of a render pixel. Work that the camera keys, culls or places uses the unjittered projection
   (`jitter.uniforms.unjitteredProjection`). The sky dome, the grass culling, the haze's froxel grid
-  and the sun of the light shafts all do (`post/Jitter.ts`).
+  and the flare's place on screen all do (`post/Jitter.ts`).
 
 Code that changes the scene in a way its frames do not show (a seek, a jump, a new scene, a
 control that retunes a paused frame) raises a scene event (`post/SceneEvents.ts`).

@@ -9,14 +9,14 @@
 import assert from 'node:assert/strict';
 import { GraphDecl, compileGraph } from '../../../packages/render/post/graph/GraphCompiler.ts';
 import { FrameGraph } from '../../../packages/render/post/graph/FrameGraph.ts';
-import { BLOOM_PASSES, HALF, HAZE, declareBloomPasses, declareBloomTargets, declareHazePasses, declareShaftPasses } from './tables-passes.mjs';
+import { BLOOM_PASSES, HAZE, declareBloomPasses, declareBloomTargets, declareHazePasses } from './tables-passes.mjs';
 
 const RENDER = { of: 'render' };
 const CANVAS = { of: 'canvas' };
 
 /** The graph Pipeline declares under the temporal modes (its constructor, declareTemporalScene and
- * the post passes of declarePasses, VolumetricHaze, LightShafts and
- * PhysicalBloom; the canvas passes aa=off's), for the post options of a variant as tables-passes.mjs's
+ * the post passes of declarePasses, VolumetricHaze and PhysicalBloom; the canvas
+ * passes aa=off's), for the post options of a variant as tables-passes.mjs's
  * declarePipeline takes them. `debugView`: a resource name the
  * debug view keeps (its pass is left out). */
 export function declarePipelineTemporal( options = {} ) {
@@ -40,9 +40,6 @@ export function declarePipelineTemporal( options = {} ) {
 	// VolumetricHaze.apply: its volumes imported
 	h.hazeVisibility = g.import( 'haze.visibility', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
 	h.hazeLight = g.import( 'haze.light', { size: HAZE, format: 'RGBA', type: 'HalfFloat', samples: 1 } );
-	// LightShafts.build
-	h.shaftsSource = g.color( 'shafts.source', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
-	h.shaftsRays = g.color( 'shafts.rays', { size: HALF, format: 'RGBA', type: 'HalfFloat' } );
 	h.bloom = declareBloomTargets( g );
 	// (the meadow's screen-space shadows, after the canvas)
 	if ( o.meadowShadows ) {
@@ -100,18 +97,15 @@ export function declarePipelineTemporal( options = {} ) {
 		return { label: 'overlay', mrt: overlayMRT, jittered: true, when: () => true, whenLabel: 'rain || spray' };
 
 	} );
-	// the post passes, as under aa=off (VolumetricHaze.passes, then declarePasses', LightShafts.passes
-	// first)
+	// the post passes, as under aa=off (VolumetricHaze.passes, then declarePasses')
 	const hazeReads = declareHazePasses( g, h );
 	const FOG = 'composite (air, fog, veil)';
-	const shaftReads = declareShaftPasses( g, h );
-	g.addPass( 'postConstants', 'quad', ( b ) => ( b.readOptional( shaftReads[ 0 ] ), h.constants = b.write( h.constants ), { label: FOG } ) );
+	g.addPass( 'postConstants', 'quad', ( b ) => ( b.read( h.surfaceDepth ), h.constants = b.write( h.constants ), { label: FOG } ) );
 	const compositeReads = ( b ) => {
 
 		b.readOptional( h.sceneColor );
 		b.read( h.surfaceDepth );
 		for ( const x of hazeReads ) b.read( x );
-		for ( const x of shaftReads ) b.readOptional( x );
 		b.read( h.constants );
 
 	};
@@ -167,7 +161,7 @@ export const TEMPORAL_SCENE = [
 	{ name: 'surfaceResolve', kind: 'quad', label: 'depth & copy resolves', when: null, jittered: true, writes: [ w( 'surfaceDepth', R, 'Red', 'Float' ) ], depth: null, target: 'surfaceDepth|-' },
 	{ name: 'overlay', kind: 'scene', label: 'overlay', when: 'rain || spray', jittered: true, writes: SCENE, depth: DEPTH( false ), target: 'sceneColor+velocity|sceneDepth' },
 ];
-const POST = [ 'hazeShadow', 'hazeLight', 'shaftsSource', 'shaftsRays', 'postConstants', 'composite', ...BLOOM_PASSES, 'sharp', 'display', 'output', 'easu', 'upscaledOutput' ];
+const POST = [ 'hazeShadow', 'hazeLight', 'postConstants', 'composite', ...BLOOM_PASSES, 'sharp', 'display', 'output', 'easu', 'upscaledOutput' ];
 const READS = {
 	meadowDepth: [], meadowDepthResolve: [ 'sceneDepth@1:samples' ], meadowShadows: [ 'meadowDepth@1:sample' ],
 	opaque: [ 'meadowShadows@1:sample' ],
@@ -175,8 +169,8 @@ const READS = {
 	water: [ 'opaqueColor@1:sample', 'linearDepth@1:sample' ], surfaceResolve: [ 'sceneDepth@3:samples' ],
 	overlay: [ 'linearDepth@1:sample', 'surfaceDepth@1:sample' ],
 	hazeShadow: [], hazeLight: [ 'haze.visibility@1:sample?' ],
-	shaftsSource: [ 'surfaceDepth@1:sample' ], shaftsRays: [ 'shafts.source@1:sample?' ], postConstants: [ 'shafts.source@1:sample?' ],
-	composite: [ 'sceneColor@3:sample?', 'surfaceDepth@1:sample', 'haze.light@1:sample', 'shafts.source@1:sample?', 'shafts.rays@1:sample?', 'postConstants@1:sample' ],
+	postConstants: [ 'surfaceDepth@1:sample' ],
+	composite: [ 'sceneColor@3:sample?', 'surfaceDepth@1:sample', 'haze.light@1:sample', 'postConstants@1:sample' ],
 };
 
 const col = ( resource, load, store, resolve = null ) => ( { resource, load, store, resolve } );
@@ -187,8 +181,8 @@ const opsOf = ( t, pass ) => {
 	return p && { colors: p.colors, depth: p.depth, rewrite: p.rewrite };
 
 };
-// every conditional pass of a frame with the haze's shadow and the light shafts, drawn directly
-const BASE = [ 'hazeShadow', 'shaftsSource', 'shaftsRays', 'output' ];
+// every conditional pass of a frame with the haze's shadow, drawn directly
+const BASE = [ 'hazeShadow', 'output' ];
 
 // a CPU mock of what FrameGraph calls on three's renderer (as tables-runtime.mjs's)
 function mockRenderer( log ) {

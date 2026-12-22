@@ -17,7 +17,7 @@ import type { SunShadow } from '../lighting/SunShadow.ts';
 import { ATMOSPHERE_RADIUS, MIE_G, PLANET_RADIUS, cornetteShanks, skyRayleighPhase, type Atmosphere } from '../sky/Atmosphere.ts';
 import { bandPush, bandToDisplay } from '../sky/BandMatrix.ts';
 import type { HazeKey } from './HazeKeys.ts';
-import { AEROSOL_OPEN, type HazeMedium, type MediumReadings, expShare, hazeFormKeep, meanExtinction, meanExtinctionAt, mediumReadings, skyTransmittance } from './HazeDepth.ts';
+import { AEROSOL_OPEN, type HazeMedium, type MediumReadings, expShare, hazeFormKeep, meanExtinction, mediumReadings, skyTransmittance } from './HazeDepth.ts';
 import { debugFlags } from '../debug/DebugFlags.ts';
 import { tune, tuneObject, tuneUniform } from '../debug/Tune.ts';
 import { duskForce } from '../sky/DayCycle.ts';
@@ -1770,17 +1770,6 @@ export class VolumetricHaze {
 	transmittance( height: number, direction: THREE.Vector3, rgb = _transmittance ): number {
 
 		return this.settings.sky ? skyTransmittance( height, direction, this.layer.value, this.ground.value, this.sigma.value, rgb ) : 1;
-
-	}
-
-	/** Green's extinction at sea level (1/m), as the last `update` set it, which the screen-space
-	 * rays (LightShafts.ts, off by default) read as how hazy the air is: under a clear or fair sky
-	 * about five times what they read when the air near the camera was thinned (more under cloud).
-	 * It is the sea's, not the camera's: on a clear day the air at the island camera's 68 m holds
-	 * about 1/27 of it. */
-	get seaLevelExtinction(): number {
-
-		return this.sigma.value.y * meanExtinctionAt( 0, 0, this.layer.value, this.ground.value );
 
 	}
 

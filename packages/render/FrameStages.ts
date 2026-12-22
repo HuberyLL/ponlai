@@ -221,8 +221,8 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			prepareHaze( weather.state );
 			pipeline.air.keyDir.value.copy( sky.keyDir );
 			pipeline.air.keyColor.value.copy( sky.keyColor ).multiplyScalar( 1 - THREE.MathUtils.smoothstep( sky.clouds.coverage.value, 0.7, 0.97 ) );
-			pipeline.shafts.setSun( sky.sunDir, sky.sunColor );
-			pipeline.shafts.setMoon( sky.moonDir, sky.keyColor, sky.keyIsMoon );
+			pipeline.flare.setSun( sky.sunDir, sky.sunColor );
+			pipeline.flare.setMoon( sky.moonDir, sky.keyColor, sky.keyIsMoon );
 			wind.update( render.paused ? 0 : dt, weather.state.windSpeed, weather.state.windDirection, weather.state.gustiness );
 			// the ambient probes' fade after they changed (lighting/AmbientVolume.ts)
 			render.ambient.advance( render.paused ? 0 : dt );

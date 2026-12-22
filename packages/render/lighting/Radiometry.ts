@@ -11,7 +11,7 @@ export const SCENE_RADIANCE_SCALE = 1 / 16;
 // stays clean at any size; inside, it darkens toward the limb by the quadratic law
 // 1 - u1 (1 - m) - u2 (1 - m)^2, m = sqrt( 1 - (r / R)^2 ), with visible-light coefficients
 // u1 = 0.47, u2 = 0.23. The glow round it is the sun's flare, which goes through the bloom
-// (post/LightShafts.ts `flare`, post/PhysicalBloom.ts). The setting sun's light fades as a
+// (post/Flare.ts, post/PhysicalBloom.ts). The setting sun's light fades as a
 // disk of SUN_SETTING_RADIUS (twice the true one) sinks into the sea, which the key's handoff to
 // the moon is timed to (DayCycle.ts), and the moon is drawn at that size.
 export const SUN_ANGULAR_RADIUS = 0.004675;

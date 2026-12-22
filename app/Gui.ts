@@ -384,9 +384,7 @@ export function addHazeFolders( render: RenderParts, page: PageParts ) {
 	hazeF.add( H, 'densityAA' ).name( 'density AA' );
 	hazeF.add( H, 'sky' ).name( 'haze over the sky' );
 	hazeF.add( H, 'debug', { off: 0, 'key light visibility': 1 } ).name( 'debug view' );
-	// the screen-space rays (off by default: the haze shows the shafts) and the sun's flare, for A/Bs
-	hazeF.add( pipeline.shafts.strength, 'value', 0, 2, 0.01 ).name( 'screen-space rays' ).onChange( () => renderEvent( 'retune' ) );
-	hazeF.add( pipeline.shafts.glare, 'value', 0, 4, 0.01 ).name( 'sun flare' ).onChange( () => renderEvent( 'retune' ) );
+	hazeF.add( pipeline.flare.glare, 'value', 0, 4, 0.01 ).name( 'sun flare' ).onChange( () => renderEvent( 'retune' ) );
 	hazeF.close();
 	if ( DEBUG ) {
 

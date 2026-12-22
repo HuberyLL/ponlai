@@ -179,9 +179,6 @@ export function declarePasses( p: Pipeline ): void {
 
 	}
 	let { hdr, sharp, display, easu, canvas, veilReactive } = p.resources;
-	// the light shafts: the open sky near the sun, and the rays marched over it (while the sun is
-	// toward the view: the composite weighs them by `facing`, 0 otherwise)
-	const shaftReads = p.shafts.passes( g, surfaceDepth );
 	// the post passes' per-frame constants, into a texel: the flare's visibility (the
 	// nearest surface's depth over the disk, the sky constants' cloud transmittance over it)
 	// and the rods' colour's retinal scale
@@ -197,15 +194,14 @@ export function declarePasses( p: Pipeline ): void {
 	} );
 	// what the composite reads: the scene (after the rain, which may be skipped), the nearest
 	// surface's depth, the opaque scene's (which tells the land from the sea for the haze's light
-	// over the land), the haze's light, the light shafts and the constants (the flare's
-	// visibility, the rods' colour's scale)
+	// over the land), the haze's light and the constants (the flare's visibility, the
+	// rods' colour's scale)
 	const compositeReads = ( b: PassBuilder ) => {
 
 		b.readOptional( sceneColor );
 		b.read( surfaceDepth );
 		b.read( linearDepth );
 		for ( const h of hazeReads ) b.read( h );
-		for ( const h of shaftReads ) b.readOptional( h );
 		b.read( constants );
 
 	};
@@ -213,7 +209,7 @@ export function declarePasses( p: Pipeline ): void {
 	const metering = p.metering;
 	const { exposureStatePrev } = p.resources;
 	if ( hdr ) metering.clearPass( g );
-	// the composite of the haze, the veil and the shafts, rendered once
+	// the composite of the haze and the veil, rendered once
 	const compositeQuad = p.compositeQuad;
 	if ( hdr && compositeQuad ) g.addPass( 'composite', 'quad', ( b ) => {
 

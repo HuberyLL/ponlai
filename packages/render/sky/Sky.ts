@@ -136,8 +136,8 @@ type DisplayedWeather = Pick<WeatherState, 'haze' | 'rain' | 'fog' | 'windSpeed'
 // The sun's disc and the moon's take the clouds' transmittance once, per pixel, in the composite
 // (SkyDome.ts `domeColour`); the march stores none once less than 0.003 gets through (CloudKernels.ts `makeMarch`),
 // so a deck some 6 deep along the view hides the disc whole. The mean over each disc, read from the
-// panorama into a texel ahead of the scene (`discCloudTransmittance`), is left only for the light
-// shafts (post/LightShafts.ts) and the sun's flare. The key light's colour does not take that mean
+// panorama into a texel ahead of the scene (`discCloudTransmittance`), is left only for the
+// flare (post/Flare.ts). The key light's colour does not take that mean
 // either: the lit surfaces already read the clouds' shadow map along the same ray.
 // Under a low key that map's rays spread over the key's disc (SHADOW_DISC): whatever lights the
 // ground and feeds the meter from it reads the whole disc, the air's shafts its centre from about

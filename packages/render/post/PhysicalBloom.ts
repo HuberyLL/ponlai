@@ -58,7 +58,7 @@ type V4 = THREE.Node<'vec4'>;
 //   the sky about it holds. Against one set for the whole texel mixed by its share of sky, only
 //   the skyline's glow changes: mostly less, at most 1.5 % more. `skyShare` is the sky's share of
 //   the glow.
-// - An extra term (`extra`: the sun's or the moon's flare, LightShafts.ts) joins level 0 after the
+// - An extra term (`extra`: the sun's or the moon's flare, Flare.ts) joins level 0 after the
 //   threshold and the cap, so it shows only through the bloom.
 // - Levels 1 to 7, each half the size of the one above (1/4 ... 1/256 of the render): the same
 //   13-tap downsample of the level above, without the Karis weights. Each level keeps its colour.
@@ -116,7 +116,7 @@ export class PhysicalBloom {
 	/** `look`: the display's tables, whose bloom keys it reads (look/DisplayLook.ts); `input`: the
 	 * image to bloom (scene radiance), at the render's size or the canvas's; `exposure` scales it to
 	 * the exposed image; `isSky` is 1 where screen uv `at` shows the sky; `extra`, radiance added at
-	 * screen uv to level 0 (the sun's or the moon's flare, LightShafts.ts), given `strength` to divide
+	 * screen uv to level 0 (the sun's or the moon's flare, Flare.ts), given `strength` to divide
 	 * by; the targets are declared on `graph`. */
 	constructor( private readonly look: Pick<DisplayTables, 'bloom' | 'bloomStart'>, private readonly graph: GraphResources, input: THREE.TextureNode, private readonly exposure: F, private readonly isSky: ( at: V2 ) => F, private readonly extra?: ( at: V2, strength: F ) => V3 ) {
 

@@ -407,8 +407,8 @@ export function glowToward( sky: Sky, d: V3, deck: V3, transmittance: F, pattern
 
 /** The mean cloud transmittance over the sun's disc (r) and over the moon's (g): DISC_SAMPLES
  * directions spread over each disc (a Vogel spiral, uniform by area) read from the clouds'
- * panorama, for the sky's constants texel (Pipeline.ts `skyConstants`), which the sun's flare and
- * the light shafts read; the dome's discs do not. One ray would switch the flare on and off as a
+ * panorama, for the sky's constants texel (Pipeline.ts `skyConstants`), which the flare
+ * reads; the dome's discs do not. One ray would switch the flare on and off as a
  * cloud's edge crosses the disc. */
 export function discCloudTransmittance( sky: Sky ): V4 {
 
