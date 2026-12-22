@@ -349,7 +349,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		// the rest's length at native resolution (TemporalSettings `restSequence`)
 		taa: { ...TAA, restSequence: 128 },
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1, pinned: false } },
-		water: { mirrorScale: 0.75, mirrorContent: 'all', stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.75, mirrorContent: 'scene', stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 192, height: 108, depth: 64 } },
 		hazeShadowSamples: 8,
 		ao: true,
@@ -385,7 +385,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		taa: { ...TAA },
 		// the upscalers' quality ratio: 1440p at 4K output
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1.5, pinned: false } },
-		water: { mirrorScale: 0.5, mirrorContent: 'all', stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.5, mirrorContent: 'scene', stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 160, height: 90, depth: 64 } },
 		hazeShadowSamples: 4,
 		ao: true,
@@ -429,7 +429,7 @@ export const QUALITY: QualityTable<QualityProfile> = {
 		taa: { ...TAA },
 		// the upscalers' balanced ratio: about 1270p at 4K output
 		render: { dynamic: { max: 2, floorShare: 0.75, step: 0.05, rows: 0, upscale: 1.7, pinned: false } },
-		water: { mirrorScale: 0.35, mirrorContent: 'land', stormFoam: 'full', fftAnisotropy: 4 },
+		water: { mirrorScale: 0.35, mirrorContent: 'scene', stormFoam: 'full', fftAnisotropy: 4 },
 		post: { hazeGrid: { width: 128, height: 72, depth: 64 } },
 		hazeShadowSamples: 2,
 		ao: true,

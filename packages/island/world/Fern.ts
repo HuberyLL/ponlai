@@ -161,6 +161,6 @@ export class Fern {
 /** The fern's vegetation kind. No tier changes its cost and it keeps no history. */
 export function fernKind( ferns: Fern ): VegetationKind {
 
-	return { name: 'fern', root: ferns.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'understoryDensity', testMode: 'stateless' };
+	return { name: 'fern', root: ferns.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'understoryDensity', testMode: 'stateless' };
 
 }

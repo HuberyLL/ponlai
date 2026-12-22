@@ -640,15 +640,12 @@ left and right arrows step a frame. While the page is paused, the motion stays a
   light:
   - `tier.water.mirrorScale=<k>` sets its images' linear size against the render's (0.5 by
     default; it also changes on a running page, through the graphics menu's reflections).
-  - `tier.water.mirrorContent=all|land|sky` sets what it draws: the whole scene above the sea
-    (ultra and high), all but the plants (medium), or nothing, the water reflecting the sky's
-    panorama alone (low). It also changes on a running page, through the same option.
+  - `tier.water.mirrorContent=scene|sky` sets what it draws: the scene above the sea but its
+    plants, or nothing, the water reflecting the sky's panorama alone (low). It also changes on a
+    running page, through the same option.
   - `flags=seaMirror:false` skips its passes, at load or at run time, and the water then reflects
     the sky's panorama alone, as under `sky`. So `--toggle "s.flags.seaMirror = on"` times its
     passes.
-  - `flags=mirrorPrepass:false` draws its plants without their depth prepass, each alpha-tested
-    and shaded where it is not yet hidden, at load or at run time, so
-    `--toggle "s.flags.mirrorPrepass = on"` times the prepass.
 - The screen-space ambient occlusion (`packages/render/post/GTAO.ts`) is built on every tier, with
   the opaque scene's depth prepass (`packages/render/post/OpaquePrepass.ts`); the tier's `ao`
   setting chooses whether it runs, on a running page too (off in the low tier only).

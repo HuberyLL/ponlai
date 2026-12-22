@@ -432,6 +432,6 @@ export class Herb {
 /** A herb species' vegetation kind. No tier changes its cost and it keeps no history. */
 export function herbKind( herb: Herb ): VegetationKind {
 
-	return { name: herb.species, root: herb.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'understoryDensity', testMode: 'stateless' };
+	return { name: herb.species, root: herb.root, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'understoryDensity', testMode: 'stateless' };
 
 }

@@ -1447,6 +1447,6 @@ export function setMeadowDensity( group: THREE.Group, setting: number ): boolean
 /** The meadow as a vegetation kind (vegetation/Registry.ts). */
 export function grassKind( group: THREE.Group ): VegetationKind {
 
-	return { name: 'grass', root: group, prepass: true, shadowFilter: 'vegetation', sunCaster: false, rainBake: false, mirrored: false, cost: 'grassDensity', testMode: 'stateless' };
+	return { name: 'grass', root: group, prepass: true, shadowFilter: 'vegetation', sunCaster: false, rainBake: false, cost: 'grassDensity', testMode: 'stateless' };
 
 }

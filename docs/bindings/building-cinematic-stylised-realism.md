@@ -68,8 +68,7 @@ Contents:
 - A mesh under the sea needs no registration: it is drawn in the opaque pass, and the water shows
   everything under it by one rule (`Water.ts`, refraction).
 - A mesh above the sea needs no registration either: the sea's mirror draws every opaque mesh of
-  the scene whose box reaches above the sea (`packages/render/ocean/SeaMirror.ts`). A plant kind
-  says whether it is mirrored (`mirrored` in its registration); the grass is not.
+  the scene whose box reaches above the sea, but the plants (`packages/render/ocean/SeaMirror.ts`).
 - Neutral, known lighting: the test scenes' page renders with the render pipeline's neutral look.
   The scene `ball` holds an 18 % grey card, a white card, a row of albedos from 0.03 to 0.8 and a
   row of roughness values; `empty` is level grey ground under the sky

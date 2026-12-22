@@ -583,7 +583,7 @@ export function createVegetation( render: RenderParts, island: IslandParts, { fr
 	island.bamboo = bamboo;
 	for ( const kind of bambooKinds( bamboo ) ) vegetation.add( kind );
 	// the bed's default plant: a kind without art of its own (vegetation/DefaultPlant.ts)
-	if ( bed ) vegetation.add( { name: 'bed default plant', sites: bed.defaults, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, mirrored: true, cost: 'none', testMode: 'stateless' } );
+	if ( bed ) vegetation.add( { name: 'bed default plant', sites: bed.defaults, prepass: true, shadowFilter: 'vegetation', sunCaster: true, rainBake: true, cost: 'none', testMode: 'stateless' } );
 	// the island's other plants beside the groves (world/IslandPlants.ts), and the bed's after each
 	// kind's: the broadleaf trees (Broadleaf.ts), their leaves drawn and their bark baked once here
 	// (BroadleafMaterials.ts)

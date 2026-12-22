@@ -95,10 +95,9 @@ render scale fits high at about 11 ms plus 3.1 ms times the scale squared on the
 `app/QualityDetect.ts`), so a lower upscale ratio saves less than its pixel count suggests. Ultra
 renders 2.25 times high's pixels and raises its fixed passes: its clouds, sun shadow map and mirror
 cost 0.5 to 1.4 ms each over high's. Medium and low save in the fixed passes their rows turn down:
-the sea's mirror (medium draws no plants in it, low reflects the sky alone), the meadow's
-screen-space shadows with their prepass, the ambient occlusion and the plants' swaying shadows (all
-three off on low) and the clouds. Measure a preset again with `profile-frame.mjs --quality medium`
-(or another tier) after a change to its row.
+the sea's mirror (low reflects the sky alone), the meadow's screen-space shadows with their prepass,
+the ambient occlusion and the plants' swaying shadows (all three off on low) and the clouds. Measure
+a preset again with `profile-frame.mjs --quality medium` (or another tier) after a change to its row.
 
 ## Timestamps
 

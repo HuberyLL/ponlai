@@ -586,7 +586,7 @@ export function buildYunpeng( data: WorldData, shared: Shared, nightMeterLift: n
 export function yunpengKind( yunpeng: Yunpeng ): VegetationKind {
 
 	return {
-		name: 'yunpeng', root: yunpeng.root, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true, mirrored: true,
+		name: 'yunpeng', root: yunpeng.root, prepass: false, shadowFilter: 'ordinary', sunCaster: true, rainBake: true,
 		// no tier changes its cost; its glow is a function of the day's clock
 		cost: 'none', testMode: 'stateless',
 	};

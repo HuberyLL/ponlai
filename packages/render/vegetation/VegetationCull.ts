@@ -53,17 +53,9 @@ import { hasGpuFeature } from '../three/Backend.ts';
 // keeps its place even while empty (an empty batch starts where the next one does and writes no
 // arguments).
 //
-// Views: a cull serves `views` cameras (an option; PlantInstances.ts gives two, the scene camera
-// and the sea's mirror camera), each with its own frustum, camera position, fold distance (`far`),
-// kernels, bands, counts and indirect arguments, and its own slice of the shared visible list
-// (`viewBase`). After the views' slices come `lists` more (an option), which no kernel writes: the
-// CPU does (`writeList`), for a caller that draws slots it chooses (PlantInstances.ts `list`).
-// The spheres, the payload and the batches are shared. Each view skips its dispatch
-// on its own last key, so the mirror's cull never undoes the scene's and a still view culls once.
-// A camera may carry a further test of a record's sphere (`userData.cullTest`, a `CullTest`: the
-// sea's mirror leaves out what its land hides, ocean/SeaMirror.ts), which its view's kernels take
-// when they are first built and which reads nothing but the sphere, the camera's position and what
-// stays fixed between its dispatches.
+// A cull serves one camera, the scene's: its frustum and position, its fold distance (`far`), and
+// one visible list. After that list come `lists` more (an option), which no kernel writes: the CPU
+// does (`writeList`), for a caller that draws slots it chooses (PlantInstances.ts `list`).
 //
 // Rules:
 // - Each record's sphere bounds every pose its vertex stage can give it (`CullPayload.sphere`: the
@@ -131,8 +123,8 @@ export interface CullPayload<R> {
 	 * vertex stage can give it over `geometry`, the batch's. */
 	sphere( r: R, geometry: THREE.BufferGeometry, spheres: Float32Array, i: number ): void;
 	/** Records folded away at a distance: whether slot `slot`, anchored at `origin`, is folded for
-	 * a camera at `camera` with the view's `far` (a uniform of the view's own, `VegetationCull.far`,
-	 * whose change culls again; `node` reads the kind's buffers). */
+	 * a camera at `camera` with the cull's `far` (a uniform, `VegetationCull.far`, whose change
+	 * culls again; `node` reads the kind's buffers). */
 	fold?: { folded( slot: THREE.Node<'uint'>, origin: THREE.Node<'vec3'>, camera: THREE.Node<'vec3'>, far: THREE.Node<'float'>, node: ( buffer: string ) => Storage<'vec4'> ): THREE.Node<'bool'> };
 }
 
@@ -185,10 +177,6 @@ export interface CullPool {
  * index), `bands` (each slot's band) and `counts` (a workgroup's band counts). */
 export type CullBuffers = Record<string, THREE.StorageBufferAttribute>;
 
-/** A camera's further test of a record's bounding sphere (world space, radius in w) seen from
- * `camera` (its position): true where the record may show (see the header). */
-export type CullTest = ( sphere: THREE.Node<'vec4'>, camera: THREE.Node<'vec3'> ) => THREE.Node<'bool'>;
-
 /** The pool's arrays for `batches`. */
 function poolArrays<R>( payload: CullPayload<R>, batches: CullBatchInput<R>[] ): CullPool {
 
@@ -226,32 +214,19 @@ function poolArrays<R>( payload: CullPayload<R>, batches: CullBatchInput<R>[] ):
 
 }
 
-/** The name of a view's own buffer `name` (`bands`, `counts`): the first view's plain, another's
- * suffixed by its index. The views share one `visible` buffer, view v's list from v slots on, so
- * a draw reads any view's list through one binding (`VegetationCull.viewBase`). */
-export function viewBuffer( name: string, view: number ): string {
-
-	return view === 0 ? name : `${ name }@${ view }`;
-
-}
-
-/** The storage buffers of `pool` for `views` views and `lists` lists after them. */
-function poolBuffers<R>( payload: CullPayload<R>, pool: CullPool, views = 1, lists = 0 ): CullBuffers {
+/** The storage buffers of `pool`, with `lists` lists after the camera's. */
+function poolBuffers<R>( payload: CullPayload<R>, pool: CullPool, lists = 0 ): CullBuffers {
 
 	const n = pool.slots;
 	const buffers: CullBuffers = {};
 	for ( const b of payload.buffers ) buffers[ b.name ] = new THREE.StorageBufferAttribute( pool.arrays[ b.name ], b.itemSize );
 	for ( const b of payload.scratch ?? [] ) buffers[ b.name ] = new THREE.StorageBufferAttribute( new Float32Array( n * b.floats ), 4 );
 	buffers.spheres = new THREE.StorageBufferAttribute( pool.spheres, 4 );
-	const visible = new Uint32Array( n * ( views + lists ) );
+	const visible = new Uint32Array( n * ( 1 + lists ) );
 	for ( let i = 0; i < visible.length; i ++ ) visible[ i ] = i % n;
 	buffers.visible = new THREE.StorageBufferAttribute( visible, 1 );
-	for ( let v = 0; v < views; v ++ ) {
-
-		buffers[ viewBuffer( 'bands', v ) ] = new THREE.StorageBufferAttribute( new Uint32Array( n ), 1 );
-		buffers[ viewBuffer( 'counts', v ) ] = new THREE.StorageBufferAttribute( new Uint32Array( n / GROUP * BAND_WORDS ), 1 );
-
-	}
+	buffers.bands = new THREE.StorageBufferAttribute( new Uint32Array( n ), 1 );
+	buffers.counts = new THREE.StorageBufferAttribute( new Uint32Array( n / GROUP * BAND_WORDS ), 1 );
 	return buffers;
 
 }
@@ -291,25 +266,8 @@ export function unjitteredPadded( camera: THREE.Camera ): THREE.Matrix4 | null {
 type AnyStorage = { toReadOnly(): unknown; value: THREE.StorageBufferAttribute };
 
 /** The cull's options: the kind's payload, its LOD, its kernels' label (`<name>.CullCount`) and
- * its views (default 1: see `CullView`) and the lists the CPU writes (default 0: `writeList`). */
-export interface VegetationCullOptions<R> { name: string; payload: CullPayload<R>; lod: CullLod; views?: number; lists?: number }
-
-/** One view's own cull: its visible list, bands and counts (buffers of the pool's, `viewBuffer`),
- * its indirect arguments, its frustum and camera, its fold distance, its kernels and the view it
- * last culled for. Each camera that draws the kind through the cull (the scene camera, the sea's
- * mirror camera: ocean/SeaMirror.ts) culls into a view of its own, so neither undoes the other's
- * result and each dispatches only when its own view changes. */
-interface CullView {
-	readonly indirect: THREE.IndirectStorageBufferAttribute;
-	readonly planes: THREE.UniformNode<'vec4', THREE.Vector4>[];
-	readonly cameraPosition: THREE.UniformNode<'vec3', THREE.Vector3>;
-	readonly far: THREE.UniformNode<'float', number>;
-	// the view's first slot in the shared visible list: its index times the pool's slots
-	readonly base: THREE.UniformNode<'uint', number>;
-	kernels: THREE.ComputeNode[] | null;
-	readonly lastKey: Float64Array;
-	readonly stats: { dispatches: number; skipped: number };
-}
+ * the lists the CPU writes (default 0: `writeList`). */
+export interface VegetationCullOptions<R> { name: string; payload: CullPayload<R>; lod: CullLod; lists?: number }
 
 export class VegetationCull<R> {
 
@@ -319,7 +277,17 @@ export class VegetationCull<R> {
 	readonly groups: number;
 	readonly ranges: CullRange[] = [];
 	private readonly buffers: CullBuffers;
-	private readonly views: CullView[];
+	/** The indirect arguments: a batch's bands at its range's `indirectOffsets`. */
+	readonly indirect: THREE.IndirectStorageBufferAttribute;
+	/** The fold distance the kernels hand the payload's `fold`: set it before the update. */
+	readonly far = uniform( 0 );
+	/** Debug diagnostics: the culls (dispatches) and the updates skipped as unchanged, since load. */
+	readonly stats = { dispatches: 0, skipped: 0 };
+	private readonly planes = Array.from( { length: 5 }, () => uniform( new THREE.Vector4() ) );
+	private readonly cameraPosition = uniform( new THREE.Vector3() );
+	private kernels: THREE.ComputeNode[] | null = null;
+	// the camera and the draws last culled for
+	private readonly lastKey: Float64Array;
 	// whether the device's draws honour a first instance has been read (the first update)
 	private featuresRead = false;
 	// every storage node over the pool's buffers, by buffer, type and access
@@ -345,8 +313,7 @@ export class VegetationCull<R> {
 		const pool = poolArrays( this.payload, batches );
 		this.slots = pool.slots;
 		this.groups = pool.groups;
-		const views = options.views ?? 1;
-		this.buffers = poolBuffers( this.payload, pool, views, options.lists );
+		this.buffers = poolBuffers( this.payload, pool, options.lists );
 		let draws = 0;
 		this.batches = batches.map( ( b ) => {
 
@@ -356,16 +323,8 @@ export class VegetationCull<R> {
 			return batch;
 
 		} );
-		this.views = Array.from( { length: views }, () => ( {
-			indirect: new THREE.IndirectStorageBufferAttribute( new Uint32Array( draws * 5 ), 1 ),
-			planes: Array.from( { length: 5 }, () => uniform( new THREE.Vector4() ) ),
-			cameraPosition: uniform( new THREE.Vector3() ),
-			far: uniform( 0 ),
-			base: uniform( 0, 'uint' ),
-			kernels: null,
-			lastKey: new Float64Array( 16 + 9 + batches.length ).fill( NaN ),
-			stats: { dispatches: 0, skipped: 0 },
-		} ) );
+		this.indirect = new THREE.IndirectStorageBufferAttribute( new Uint32Array( draws * 5 ), 1 );
+		this.lastKey = new Float64Array( 16 + 9 + batches.length ).fill( NaN );
 		this.bounds = batches.map( () => ( { start: uniform( 0, 'uint' ), groupStart: uniform( 0, 'uint' ), groupEnd: uniform( 0, 'uint' ) } ) );
 		pool.ranges.forEach( ( r, k ) => this.ranges.push( { ...r, indexCount: uniform( 0, 'uint' ),
 			indirectOffsets: this.batches[ k ].caps.map( ( _, j ) => ( this.batches[ k ].first + j ) * 20 ) } ) );
@@ -373,32 +332,10 @@ export class VegetationCull<R> {
 
 	}
 
-	/** The first view's indirect arguments (the scene camera's). */
-	get indirect(): THREE.IndirectStorageBufferAttribute {
-
-		return this.views[ 0 ].indirect;
-
-	}
-
-	/** View `view`'s indirect arguments: a batch's bands at its range's `indirectOffsets`. */
-	indirectOf( view: number ): THREE.IndirectStorageBufferAttribute {
-
-		return this.views[ view ].indirect;
-
-	}
-
-	/** View `view`'s first slot in the shared visible list (`viewBuffer`): a draw through the view
-	 * reads its instance's slot at `visible[ base + start + instance ]`. */
-	viewBase( view: number ): number {
-
-		return view * this.slots;
-
-	}
-
-	/** List `list`'s first slot in the shared visible list, after the views'. */
+	/** List `list`'s first slot in the visible list, after the camera's. */
 	listBase( list: number ): number {
 
-		return ( this.views.length + list ) * this.slots;
+		return ( 1 + list ) * this.slots;
 
 	}
 
@@ -412,28 +349,6 @@ export class VegetationCull<R> {
 		places.forEach( ( place, i ) => array[ first + i ] = start + place );
 		visible.addUpdateRange( first, places.length );
 		visible.needsUpdate = true;
-
-	}
-
-	/** View `view`'s fold distance, the uniform its kernels hand the payload's `fold`: set it before
-	 * the view's update. */
-	far( view = 0 ): THREE.UniformNode<'float', number> {
-
-		return this.views[ view ].far;
-
-	}
-
-	/** Debug diagnostics: the first view's culls (dispatches) and updates skipped as unchanged,
-	 * since load; `statsOf` another view's. */
-	get stats(): { dispatches: number; skipped: number } {
-
-		return this.views[ 0 ].stats;
-
-	}
-
-	statsOf( view: number ): { dispatches: number; skipped: number } {
-
-		return this.views[ view ].stats;
 
 	}
 
@@ -487,28 +402,25 @@ export class VegetationCull<R> {
 			// (a batch's arguments are the scatter's from its first dispatch on; an empty batch's stay 0,
 			// as do the first index and base vertex)
 			const first = this.batches[ k ].first * 5;
-			for ( const view of this.views ) ( view.indirect.array as Uint32Array ).fill( 0, first, first + this.batches[ k ].caps.length * 5 );
+			( this.indirect.array as Uint32Array ).fill( 0, first, first + this.batches[ k ].caps.length * 5 );
 
 		} );
-		for ( const view of this.views ) view.indirect.needsUpdate = true;
-		this.views.forEach( ( view, v ) => view.base.value = v * pool.slots );
+		this.indirect.needsUpdate = true;
 		this.lastGroup.value = pool.groups - 1;
 		this.sumPasses.value = Math.ceil( Math.max( ...pool.ranges.map( ( r ) => r.groupEnd - r.groupStart ) ) / GROUP );
 		this.dispatch[ 0 ] = pool.groups;
 
 	}
 
-	private buildKernels( v: number, test: CullTest | null ): THREE.ComputeNode[] {
+	private buildKernels(): THREE.ComputeNode[] {
 
-		const view = this.views[ v ];
 		const spheres = this.node( 'spheres', 'vec4', true );
 		const origins = this.node( this.payload.origin, 'vec4', true );
 		const visible = this.node( 'visible', 'uint' );
-		const base = view.base;
-		const bandOf = this.node( viewBuffer( 'bands', v ), 'uint' );
-		const counts = this.node( viewBuffer( 'counts', v ), 'uint' );
-		const args = storage( view.indirect, 'uint', view.indirect.count );
-		const { planes, cameraPosition, far } = view, bounds = this.bounds, fold = this.payload.fold;
+		const bandOf = this.node( 'bands', 'uint' );
+		const counts = this.node( 'counts', 'uint' );
+		const args = storage( this.indirect, 'uint', this.indirect.count );
+		const { planes, cameraPosition, far, bounds } = this, fold = this.payload.fold;
 		// the bands drawn: every batch's, or its first alone (`update`)
 		const caps = this.bands;
 		const K = Math.max( ...caps.map( ( c ) => c.length ) );
@@ -530,8 +442,6 @@ export class VegetationCull<R> {
 			let inside = s.w.greaterThanEqual( 0 );
 			const radius = pad ? s.w.add( pad ).toVar() : s.w;
 			for ( const p of planes ) inside = inside.and( dot( p.xyz, s.xyz ).add( p.w ).greaterThanEqual( radius.negate() ) );
-			// (the camera's own test: the record's sphere as the kind gave it)
-			if ( test ) inside = inside.and( test( s, cameraPosition ) );
 			// (records the kind has folded away at this distance: a plant's level outside its band)
 			if ( ! fold ) return inside;
 			const folded = fold.folded( gi, origins.element( gi ).xyz, cameraPosition, far, ( buffer ) => this.node( buffer, 'vec4', true ) );
@@ -663,7 +573,7 @@ export class VegetationCull<R> {
 
 				let place: THREE.Node<'uint'> = uint( 0 );
 				for ( let k = 0; k < K; k ++ ) place = place.add( select( band.equal( uint( k ) ), bandStart[ k ].add( offset[ k ] ).add( field( inclusive[ Math.floor( k / 3 ) ], k ) ).sub( 1 ), uint( 0 ) ) );
-				visible.element( base.add( pick( g, ( b ) => b.start ) ).add( place ) ).assign( gi );
+				visible.element( pick( g, ( b ) => b.start ).add( place ) ).assign( gi );
 
 			} );
 			// The batch's last workgroup writes its bands' draw arguments: index count, instance
@@ -693,33 +603,33 @@ export class VegetationCull<R> {
 			// (the same array, so a new pool's size reaches both: an array is read at each dispatch,
 			// never part of the pipeline)
 			kernel.dispatchSize = this.dispatch;
-			kernel.setName( `${ this.name }.${ kernel === count ? 'CullCount' : 'CullScatter' }${ v === 0 ? '' : `@${ v }` }` );
+			kernel.setName( `${ this.name }.${ kernel === count ? 'CullCount' : 'CullScatter' }` );
 
 		}
 		return [ count, scatter ];
 
 	}
 
-	/** Culls every view again at its next update, the view unchanged or not: what the cull keeps has
+	/** Culls again at the next update, the view unchanged or not: what the cull keeps has
 	 * changed (a kind's share kept, PlantInstances.ts `share`). */
 	invalidate(): void {
 
-		for ( const view of this.views ) view.lastKey.fill( NaN );
+		this.lastKey.fill( NaN );
 
 	}
 
-	/** Cull view `v` for `camera` unless its last dispatch was for the same view and the same draws.
-	 * The caller has set every batch's `indexCount`, the LOD's `on` and the view's `far`. */
-	update( renderer: THREE.Renderer, camera: THREE.Camera, v = 0 ): void {
+	/** Culls for `camera` unless the last dispatch was for the same view and the same draws. The
+	 * caller has set every batch's `indexCount`, the LOD's `on` and `far`. */
+	update( renderer: THREE.Renderer, camera: THREE.Camera ): void {
 
-		const kernels = this.pending( renderer, camera, v );
+		const kernels = this.pending( renderer, camera );
 		if ( kernels !== null ) renderer.compute( kernels );
 
 	}
 
 	/** `update`'s kernels with their inputs set, for the caller to dispatch before the view draws
 	 * (with other culls' in one compute pass), or null where the view is unchanged. */
-	pending( renderer: THREE.Renderer, camera: THREE.Camera, v = 0 ): THREE.ComputeNode[] | null {
+	pending( renderer: THREE.Renderer, camera: THREE.Camera ): THREE.ComputeNode[] | null {
 
 		if ( ! this.featuresRead ) {
 
@@ -729,9 +639,8 @@ export class VegetationCull<R> {
 			this.featuresRead = true;
 
 		}
-		const view = this.views[ v ];
-		if ( ! view.kernels ) view.kernels = this.buildKernels( v, ( camera.userData.cullTest as CullTest | undefined ) ?? null );
-		const key = view.lastKey;
+		this.kernels ??= this.buildKernels();
+		const key = this.lastKey;
 		const projection = ( TEMPORAL ? unjitteredPadded( camera ) : null ) ?? camera.projectionMatrix;
 		const e = camera.matrixWorld.elements, p = projection.elements;
 		let same = true;
@@ -748,31 +657,31 @@ export class VegetationCull<R> {
 		for ( let i = 0; i < 16; i ++ ) check( i, e[ i ] );
 		check( 16, p[ 0 ] ); check( 17, p[ 5 ] ); check( 18, p[ 8 ] );
 		check( 19, p[ 9 ] ); check( 20, p[ 10 ] ); check( 21, p[ 14 ] );
-		check( 22, view.far.value );
+		check( 22, this.far.value );
 		check( 23, this.lod.on.value );
 		check( 24, this.lod.bands.value );
 		this.ranges.forEach( ( r, k ) => check( 25 + k, r.indexCount.value ) );
 		if ( same ) {
 
-			view.stats.skipped ++;
+			this.stats.skipped ++;
 			return null;
 
 		}
-		view.stats.dispatches ++;
+		this.stats.dispatches ++;
 		_projScreen.multiplyMatrices( projection, _viewInverse.copy( camera.matrixWorld ).invert() );
 		_frustum.setFromProjectionMatrix( _projScreen, camera.coordinateSystem, camera.reversedDepth );
 		// left, right, bottom, top, near: the meadow never reaches the far plane
-		for ( let k = 0; k < 4; k ++ ) writePlane( view, k, _frustum.planes[ k ] );
-		writePlane( view, 4, _frustum.planes[ 5 ] );
-		view.cameraPosition.value.copy( _camera.setFromMatrixPosition( camera.matrixWorld ) );
-		return view.kernels;
+		for ( let k = 0; k < 4; k ++ ) writePlane( this.planes[ k ], _frustum.planes[ k ] );
+		writePlane( this.planes[ 4 ], _frustum.planes[ 5 ] );
+		this.cameraPosition.value.copy( _camera.setFromMatrixPosition( camera.matrixWorld ) );
+		return this.kernels;
 
 	}
 
 }
 
-function writePlane( view: CullView, k: number, plane: THREE.Plane ): void {
+function writePlane( to: THREE.UniformNode<'vec4', THREE.Vector4>, plane: THREE.Plane ): void {
 
-	view.planes[ k ].value.set( plane.normal.x, plane.normal.y, plane.normal.z, plane.constant );
+	to.value.set( plane.normal.x, plane.normal.y, plane.normal.z, plane.constant );
 
 }
