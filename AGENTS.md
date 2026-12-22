@@ -28,8 +28,9 @@ more: a save that no longer loads, an unlicensed asset, a secret or a binary in 
   touches the browser's globals. A package is imported through its entry points.
 - What is placed on the island derives from the land and seeded fields, never from coordinates typed
   by hand.
-- The look is judged on ultra at 4K, in the clear and fair weathers. A lower tier may use a cheaper
-  method, never other content. There is no frame-rate target, but a stutter is a defect.
+- The look is judged on ultra at 4K (`--size 1920x1080@2`), in the clear and fair weathers; trials and
+  checks run at 1080p, the tools' default. A lower tier may use a cheaper method, never other
+  content. There is no frame-rate target, but a stutter is a defect.
 - Assets and reference images never go into git: what the app loads ships in a GitHub release pinned
   by `assets.lock.json` (`tools/repo/assets.mjs`). Third-party code opens with its licence notice,
   and what asks for credit gets it in `CREDITS.md`.

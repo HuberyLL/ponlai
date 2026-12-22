@@ -11,8 +11,8 @@ Every command that renders in a browser runs under the GPU lock, and every wait 
 lease a shared slot of the lock themselves (their headers say so). Run a command of your own under
 `node tools/kit/gpu-lock.mjs run --shared -- <command>`. Wrapping a tool this way does no harm: its
 captures take over the wrapper's slot. Changes must hold in the kept weathers (clear, fair) and on
-the ultra tier at native 4K output; the parked weathers and tiers are left out of every default set
-(`docs/reference/tools.md`, Parked weathers and quality tiers).
+the ultra tier, and the look at native 4K output; the parked weathers and tiers are left out of
+every default set (`docs/reference/tools.md`, Parked weathers and quality tiers).
 
 Contents:
 
@@ -78,8 +78,9 @@ Split draws) and changing the order in which materials are first built (Build or
   `--repeat` captures each view twice for its A/A pair. For one view, use `tools/kit/capture.mjs`.
 - The store's root is `artifacts/parity` (git-ignored; the default of `carry.mjs` and
   `baseline.mjs`), so a set lives at `artifacts/parity/<sha>/<set>`. Both sides use the same
-  `--size`. The default of `capture-set.mjs` is `1728x1117@2`; `--size 1920x1080@2` gives the 4K
-  output that the rules judge at.
+  `--size`. The default is `1920x1080@1` (`size` in `tools/project.mjs`), for trials and for
+  every comparison of builds; `--size 1920x1080@2` gives the 4K output, for the last look at a
+  change of the picture.
 - The store and its key are described in `tools/kit/reference.mjs`'s header. The key holds the
   capture tools' sources (listed in `tools/project.mjs` `reference.toolFiles`), the browser build
   and the options, and a server whose build inputs differ is refused. When to recapture, how to

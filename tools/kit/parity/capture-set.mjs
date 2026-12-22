@@ -21,7 +21,7 @@
 //   --quality <tier>         default the reference tier, ultra
 //   --aa <mode>              adds `aa=<mode>`; none by default (a build without the option loads unchanged)
 //   --q "<extra&query>"      added to every view's query (such as vegPrepass=0)
-//   --size <W>x<H>[@<dpr>]   CSS size and device pixel ratio; default 1728x1117@2
+//   --size <W>x<H>[@<dpr>]   CSS size and device pixel ratio; default 1920x1080@1
 //   --repeat                 capture each view twice and compare the two
 //   --jobs <n>               pages at once; default one per 5 captures (repeats counted), at most 2
 //   --retries <n>            fresh-page retries of a failed view or a failed page start; default 1
@@ -39,10 +39,8 @@
 // Every view is the frame of `<baseUrl>?debug&paused&t=12&quality=<tier>[&aa=<mode>][&<extra>]&<the
 // view's query>` (the page reads the first of a repeated option), captured after the view's eval
 // once capture.mjs finds it ready. `<baseUrl>` is a server's root or a page of it
-// (`<server>/scenes.html`). The default size renders natively on ultra (3456x2234) and at two
-// thirds per axis on high (2304x1489), which FSR 1 brings to 3456x2234. A temporal mode (taa, and
-// the ground truth gt: 64 jitters at the canvas's resolution) is captured once its paused rest has
-// converged.
+// (`<server>/scenes.html`). A temporal mode (taa, and the ground truth gt: 64 jitters at the
+// canvas's resolution) is captured once its paused rest has converged.
 //
 // One page per set: only load-time options (tier, aa, size and ratio, the debug switches in --q)
 // need a new page. Each page loads the first view it is given and reaches each later one by
@@ -156,7 +154,7 @@ if ( positional.length !== positionals || unknown.length || ( options.reference 
 const slash = ( u ) => ! u.endsWith( '/' ) && ! u.includes( '?' ) && ! /\.html?$/.test( u ) ? u + '/' : u;
 const base = slash( positional[ 0 ] );
 const outDir = mode === 'reference' ? null : path.resolve( positional[ 1 ] );
-const sizeText = options.size ?? '1728x1117@2';
+const sizeText = options.size ?? PROJECT.size;
 const size = sizeText.match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
 if ( ! size ) { console.error( `bad --size ${ options.size }` ); process.exit( 2 ); }
 const [ , W, H, scale = '1' ] = size;

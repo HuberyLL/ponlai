@@ -29,7 +29,7 @@
 //      further check;
 //   2. key: an entry carries only when A's manifest key equals the key B asks for (tool hash,
 //      browser build, tier, aa, size, query, clip, view, sampling, anchors); the checks use the
-//      gates' size (1728x1117@2) with no extra query only;
+//      gates' size (1920x1080@1) with no extra query only;
 //   3. motion (wind, the islanders' walk, the sea, lightning, anything under a running clock, the
 //      stepper) is invisible to a paused frame, so `motionWatch`, a watch list (the configuration's
 //      `reference.watch.motion`) on the diff, plus `spot` for the clips: the first SPOT.frames
@@ -99,7 +99,7 @@ export const SPOT = { ...clipTable.CARRY_SPOT, frames: 16 };
 // image, the largest channel difference and the share of pixels over 2 levels.
 export const GT_TOLERANCE = { max: 8, over2Share: 0.0005 };
 // the gates' size: another size would be another set
-const SIZE = '1728x1117@2';
+const SIZE = PROJECT.size;
 const pausedSet = ( tier ) => tier === PROJECT.quality ? 'S1' : path.join( 'S2', tier );
 
 const readJson = ( file ) => {

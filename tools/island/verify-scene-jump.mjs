@@ -11,7 +11,7 @@
 //   node tools/island/verify-scene-jump.mjs <baseUrl> <outDir> [--fresh | --legacy] [--retune]
 //       [--views parity|taa|all|normal|special|a,b,c] [--view "name:query[::js]"]...
 //       [--order list|reverse] [--from <view or query>]... [--between <view or query>]...
-//       [--suffix .repeat] [--quality ultra] [--aa mode] [--q "extra&query"] [--size 1728x1117@2]
+//       [--suffix .repeat] [--quality ultra] [--aa mode] [--q "extra&query"] [--size 1920x1080@1]
 //       [--frames n] [--stable-* ...] [--profile dir] [--timeout 240000]
 //
 // Options:
@@ -28,7 +28,7 @@
 //   --quality q          the tier (the reference, ultra)
 //   --aa mode            the anti-aliasing mode (the tier's)
 //   --q query            extra query options (none)
-//   --size WxH@dpr       the viewport (1728x1117@2)
+//   --size WxH@dpr       the viewport (1920x1080@1)
 //   --frames n           n rendered frames after the evals instead of the stability rule
 //   --stable-min, --stable-every, --stable-repeats, --stable-tolerance, --stable-patience, --stable-cap
 //                        the stability rule, as tools/kit/capture.mjs's
@@ -96,6 +96,7 @@ import { viewTable } from '../kit/parity/tables.mjs';
 import { selectViews, viewQuery } from '../kit/parity/adhoc.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { reviewUrl } from '../kit/page-query.mjs';
+import PROJECT from '../project.mjs';
 import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 
 const { VIEWS, viewEval } = viewTable;
@@ -130,7 +131,7 @@ let views;
 try { views = selectViews( { views: options.views ?? ( adhoc.length ? undefined : 'all' ), view: adhoc } ); } catch ( error ) { console.error( error.message ); process.exit( 2 ); }
 const listed = [ ...views ];
 if ( options.order === 'reverse' ) views.reverse();
-const size = ( options.size ?? '1728x1117@2' ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
+const size = ( options.size ?? PROJECT.size ).match( /^(\d+)x(\d+)(?:@([\d.]+))?$/ );
 if ( ! size ) { console.error( `bad --size ${ options.size }` ); process.exit( 2 ); }
 const [ , W, H, scale = '1' ] = size.map( ( s, i ) => i ? Number( s ) : s );
 let common = `debug&paused&t=12&quality=${ options.quality ?? DEFAULT_QUALITY }`;
