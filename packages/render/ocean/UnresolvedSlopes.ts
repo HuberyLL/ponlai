@@ -7,8 +7,6 @@ type V4 = THREE.Node<'vec4'>;
 
 // The slope variance of the sea that the FFT cascades' filtered reads leave out, by the footprint.
 //
-// A small table built from the spectrum on the CPU: the slopes a pixel does not resolve.
-//
 // LEAN mapping (Olano & Baker, "LEAN Mapping", I3D 2010) shades the bumps a filtered read cannot
 // show as a distribution of slopes: the slopes combine linearly, so any linear filter (MIP levels,
 // trilinear and anisotropic reads) gives their mean, and their covariance, the filtered second
@@ -68,10 +66,9 @@ export const SLOPE_ROWS = { first: - 12, step: 0.25, count: 81 } as const;
 export const MAX_ANISOTROPY = 4;
 /** The table's columns: delta = log2 of the footprint's ratio of axes, 0 to log2( MAX_ANISOTROPY ). */
 export const SLOPE_COLUMNS = Math.log2( MAX_ANISOTROPY ) + 1;
-/** The table's entries, each a vec4 of the four cascades (`fillSlopeEntries`). */
 export const SLOPE_ENTRIES = SLOPE_ROWS.count * SLOPE_COLUMNS * 2;
 
-// the mip levels of a cascade of 256 texels: 0 to 8
+// a cascade of 256 texels
 const LAST_LEVEL = 8;
 // the response's grid: log2 of the wavenumber in radians per texel, the level (quarters; below 0 the
 // footprint is under a texel, read at level 0, its anisotropic reads closer together), the waves'
@@ -109,7 +106,6 @@ function levelCross( m: number, theta: number ): [ number, number ] {
 		const a0 = T * ( j + 0.5 ), a1 = T * ( j + 1.5 ), b0 = T * ( 2 * j2 + 1 ), b1 = T * ( 2 * j2 + 3 );
 		const r1 = [ ( 1 - u ) * Math.cos( a0 ) + u * Math.cos( a1 ), ( 1 - u ) * Math.sin( a0 ) + u * Math.sin( a1 ) ];
 		const r2 = [ ( 1 - u2 ) * Math.cos( b0 ) + u2 * Math.cos( b1 ), ( 1 - u2 ) * Math.sin( b0 ) + u2 * Math.sin( b1 ) ];
-		// r1 times the conjugate of r2
 		return [ r1[ 0 ] * r2[ 0 ] + r1[ 1 ] * r2[ 1 ], r1[ 1 ] * r2[ 0 ] - r1[ 0 ] * r2[ 1 ] ];
 
 	};
@@ -228,7 +224,6 @@ function filterResponse(): Float32Array {
  * squared, the spectrum's amplitude squared). */
 export interface CascadeBand { size: number; k0: number; k1: number; square: boolean; gain: number }
 
-/** The table and the totals the water reads with it (in the cascades' units). */
 export interface SlopeTable {
 	/** [ row ][ delta ][ along, across ] x 4 cascades: the slope variance lost, per axis. */
 	lost: Float32Array;
@@ -244,7 +239,6 @@ export function cascadeLevel( size: number, n: number, row: number ): number {
 
 }
 
-/** Builds the table from the wave systems (the spectrum OceanFFT sums) and the cascades' bands. */
 export function slopeTable( systems: WaveSpectrumSettings[], depth: number, bands: CascadeBand[], n: number ): SlopeTable {
 
 	const G = filterResponse();
@@ -310,12 +304,11 @@ export function slopeTable( systems: WaveSpectrumSettings[], depth: number, band
 
 }
 
-/** Something that holds four numbers, as THREE.Vector4 does. */
+/** As THREE.Vector4. */
 export interface SlopeEntry { x: number; y: number; z: number; w: number; set( x: number, y: number, z: number, w: number ): unknown }
 
-/** Writes the table into `entries` (SLOPE_ENTRIES of them), as the water's uniform array holds it:
- * entry ( row SLOPE_COLUMNS + delta ) 2 + axis, axis 0 along the footprint's long axis and 1 across,
- * the four cascades in x, y, z, w. */
+/** Entry ( row SLOPE_COLUMNS + delta ) 2 + axis, axis 0 along the footprint's long axis and 1
+ * across, the four cascades in x, y, z, w. */
 export function fillSlopeEntries( table: SlopeTable, entries: SlopeEntry[] ): void {
 
 	for ( let i = 0; i < SLOPE_ENTRIES; i ++ ) entries[ i ].set( table.lost[ i * 4 ], table.lost[ i * 4 + 1 ], table.lost[ i * 4 + 2 ], table.lost[ i * 4 + 3 ] );

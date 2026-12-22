@@ -7,12 +7,11 @@
 // The surf foam's lace texels (SurfFoam.ts `laceTexture`), generated on the CPU.
 //
 // The generator imports nothing of three's, so the lace's bake worker (LaceBake.ts) runs it off the
-// main thread; the same function on the same engine gives the same bits.
+// main thread.
 
-/** The lace texture's texels on a side. */
 export const LACE_SIZE = 512;
 
-/** The lace's texels (SurfFoam.ts `laceTexture`), size x size RGBA, periodic. */
+/** size x size RGBA (its channels: SurfFoam.ts), periodic. */
 export function laceData( size: number ): Uint8Array {
 
 	const data = new Uint8Array( size * size * 4 );

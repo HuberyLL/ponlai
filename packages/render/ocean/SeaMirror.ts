@@ -46,24 +46,23 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 // The camera (`update`): the scene camera mirrored in the sea's level (shared.ts `waterLevel`), its
 // axes and position reflected and its right axis negated, so the draws keep their winding. The
 // matrix is written from this frame's scene camera alone, never through `lookAt`, which reads the
-// position out of the camera's world matrix, a frame old here (docs/reference/three-behaviour.md,
-// lookAt and manual matrices). Its projection is the scene camera's before the temporal
-// modes' jitter (the passes lie outside the jittered span), with the near plane replaced by the plane
-// NEAR_MARGIN under the sea (Lengyel, "Oblique View Frustum Depth Projection and Clipping", Journal
-// of Game Development 1:2, 2005). Nothing under the sea enters the mirror, without a clipping plane
-// in any material; the margin keeps the foot of the rocks the waves uncover. The image is the frame
+// position out of the camera's world matrix, a frame old here (three-behaviour.md, lookAt and
+// manual matrices). Its projection is the scene camera's before the temporal modes' jitter (the
+// passes lie outside the jittered span), with the near plane replaced by the plane NEAR_MARGIN
+// under the sea (Lengyel, "Oblique View Frustum Depth Projection and Clipping", Journal of Game
+// Development 1:2, 2005). Nothing under the sea enters the mirror, without a clipping plane in any
+// material; the margin keeps the foot of the rocks the waves uncover. The image is the frame
 // mirrored left to right: the water reads it through the mirror camera's view and projection from
 // world points, never at its own pixel (`read`). A scene camera under the sea draws no mirror
 // (`due`): the water then reads the panorama alone.
 //
-// What it draws by tier (`setContent`, the water quality's `mirrorContent`, Quality.ts, applied on a
-// running page too): `scene`, the scene above the sea; `sky`, no mirror, the water reflecting the
-// sky's panorama alone, as `flags.seaMirror = false` does. So that a running page switched to a tier
-// that draws it builds no pipeline then, the first frame that may draw the mirror draws it whatever
-// the content (`primed`), the water reading the panorama alone in that frame under `sky`: the
-// copies' pipelines are built there, in the order a fresh load that draws it builds them (three
-// r187 emits shaders from shared node state, so another order gives other shaders:
-// docs/reference/three-behaviour.md). What appears later on a page that does not draw it (a game's
+// What it draws by tier (`setContent`, the water quality's `mirrorContent`, Quality.ts, applied on
+// a running page too): `scene`, the scene above the sea; `sky`, no mirror, the water reflecting the
+// sky's panorama alone, as `flags.seaMirror = false` does. So that a running page switched to a
+// tier that draws it builds no pipeline then, the first frame that may draw the mirror draws it
+// whatever the content (`primed`), the water reading the panorama alone in that frame under `sky`:
+// the copies' pipelines are built there, in the order a fresh load that draws it builds them
+// (three-behaviour.md, Build order). What appears later on a page that does not draw it (a game's
 // prop) builds when first drawn, as on any tier.
 //
 // What it draws (`install`): every mesh of the scene that draws opaque into the scene's colour and
@@ -89,15 +88,13 @@ import { debugFlags } from '../debug/DebugFlags.ts';
 // No fog: the composite hazes the water by its distance from the camera, the reflection with it, as
 // it did the reflected screen; the sky's haze is the sky's own, between the sea and the sky.
 
-/** The mirror's images' linear size against the render's, by default. */
 export const MIRROR_SCALE = 0.5;
 
-// The guard band: the mirror's frustum, and its images with it, this much wider and taller than the
-// scene camera's, at the same pixels per radian, so that the flat sea's reflection of the frame's
-// edge lies inside the images and clear of the water's fade at their borders (Water.ts
-// `MIRROR_EDGE`), and the waves' offsets near the edge find the image too.
+// The guard band: the mirror's frustum, and its images with it, at the same pixels per radian, so
+// that the flat sea's reflection of the frame's edge lies inside the images and clear of the
+// water's fade at their borders (Water.ts `MIRROR_EDGE`), and the waves' offsets near the edge find
+// the image too.
 export const MIRROR_GUARD = 1.1;
-// The near plane's depth under the sea's level (m).
 const NEAR_MARGIN = 0.05;
 // How far under the plane (m) a mesh's box may reach and still be left out of the mirror.
 const BOX_MARGIN = 0.1;
@@ -116,7 +113,6 @@ const RETIRE_AFTER = 3;
 type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
-/** What the water reads of the mirror (`read`). */
 export interface MirrorRead {
 	/** the scene above the sea, premultiplied by its coverage, pre-exposed, with mip levels */
 	colour: THREE.Texture;
@@ -143,9 +139,8 @@ const _point = new THREE.Vector3();
 const _clip = new THREE.Vector4();
 const _q = new THREE.Vector4();
 
-// whether a mesh draws opaque into the scene's colour and depth on the view's layer. Never a plant's
-// draw (vegetation/PlantInstances.ts), left out or not: its cull serves the scene camera's one view,
-// which a draw by the mirror's camera would undo.
+// Never a plant's draw (vegetation/PlantInstances.ts), left out or not: its cull serves the scene
+// camera's one view, which a draw by the mirror's camera would undo.
 function drawsOpaque( object: THREE.Object3D ): object is THREE.Mesh {
 
 	const mesh = object as THREE.Mesh;
@@ -155,7 +150,6 @@ function drawsOpaque( object: THREE.Object3D ): object is THREE.Mesh {
 
 }
 
-// The highest world y of a box under a matrix.
 function topOf( box: THREE.Box3, matrix: THREE.Matrix4 ): number {
 
 	const e = matrix.elements;
@@ -168,15 +162,11 @@ function topOf( box: THREE.Box3, matrix: THREE.Matrix4 ): number {
 // that outlived young collections and brought on the old generation's).
 type Copy = { mesh: THREE.Mesh; copy: THREE.Mesh; met: number };
 
-/** What the sea's mirror draws (see the header): the scene above the sea, or nothing (the water
- * reflects the sky's panorama alone). */
 export type MirrorContent = 'scene' | 'sky';
 
 export class SeaMirror {
 
-	/** The mirror camera (`update`). */
 	readonly camera = new THREE.PerspectiveCamera();
-	/** The copies' scene and the sky's quad. */
 	readonly scene = new THREE.Scene();
 	/** The sun's light in the mirror's scene, sharing the scene's shadow map. */
 	readonly sun = new THREE.DirectionalLight();
@@ -197,17 +187,13 @@ export class SeaMirror {
 		viewProjection: uniform( new THREE.Matrix4() ),
 		world: uniform( new THREE.Matrix4() ), position: uniform( new THREE.Vector3() ), on: uniform( 0 ),
 	};
-	/** What the mirror draws (`setContent`). */
 	content: MirrorContent = 'scene';
-	// what the copies follow: the scene, the roots left out, the copies
 	private source: THREE.Scene | null = null;
 	private readonly leftOut = new Set<THREE.Object3D>();
-	// whether a frame has drawn the mirror (see the header)
 	private primed = false;
 	private readonly copies = new Map<THREE.Mesh, Copy>();
 	private readonly retired: { copy: THREE.Mesh; at: number }[] = [];
 	private renders = 0;
-	// the frame `due` last decided for, and its answer
 	private decided: unknown = null;
 	private drawn = false;
 
@@ -291,17 +277,14 @@ export class SeaMirror {
 
 	}
 
-	/** Sets what the mirror draws (the quality's `water.mirrorContent`, applied on a running page): the
-	 * next frame draws what a load with it draws. */
 	setContent( content: MirrorContent ): void {
 
 		this.content = content;
 
 	}
 
-	/** Sets the images' linear size against the render's (the quality's `water.mirrorScale`, applied
-	 * on a running page): the graph resizes them as at a resize of the render, so the next frame
-	 * draws what a load at that scale draws. */
+	/** The graph resizes them as at a resize of the render, so the next frame draws what a load at
+	 * that scale draws. */
 	setScale( scale: number ): void {
 
 		this.scale = scale;
@@ -333,18 +316,14 @@ export class SeaMirror {
 
 	}
 
-	/** Leaves `roots` out of the mirror, as `install`'s: what never rises above the sea, or reads as
-	 * nothing in its reflection. */
 	leaveOut( ...roots: THREE.Object3D[] ): void {
 
 		for ( const o of roots ) this.leftOut.add( o );
 
 	}
 
-	/** Whether the frame draws the mirror: water, a scene camera above the sea, a content other than
-	 * `sky` and the switch on (`flags=seaMirror:false` turns it off), or the first frame that may
-	 * draw it (see the header). Decided once per frame (`frame`, any object the frame keeps), which
-	 * sets what the water reads and places the mirror camera (`update`). */
+	/** Whether the frame draws the mirror. Decided once per frame (`frame`, any object the frame
+	 * keeps), which sets what the water reads and places the mirror camera (`update`). */
 	due( frame: unknown, camera: THREE.Camera, water: boolean ): boolean {
 
 		if ( frame === this.decided ) return this.drawn;
@@ -404,8 +383,6 @@ export class SeaMirror {
 
 	}
 
-	/** The mirror camera for this frame: `camera` mirrored in the sea's level, its near plane on the
-	 * plane under the sea (see the header). */
 	update( camera: THREE.PerspectiveCamera ): void {
 
 		const c = this.camera, level = shared.waterLevel.value;
@@ -430,7 +407,7 @@ export class SeaMirror {
 		const p = c.projectionMatrix;
 		p.copy( camera.projectionMatrix );
 		const e = p.elements;
-		// the guard band: the clip x and y rows narrowed, the frustum widened
+		// the clip x and y rows narrowed, the frustum widened
 		for ( const i of [ 0, 4, 8, 12, 1, 5, 9, 13 ] ) e[ i ] /= MIRROR_GUARD;
 		this.lens.value.set( e[ 0 ], e[ 5 ], e[ 8 ], e[ 9 ] );
 		// the near plane moved onto the plane NEAR_MARGIN under the sea, in the mirror camera's view
@@ -512,7 +489,6 @@ export class SeaMirror {
 			}
 
 		}
-		// the sun's light as the scene's (its shadow map is the scene's own: see the header)
 		const sun = this.sun, key = this.key;
 		if ( key ) {
 
@@ -548,7 +524,6 @@ export class SeaMirror {
 
 	}
 
-	// a mesh's copy in the mirror's scene
 	private make( mesh: THREE.Mesh ): Copy {
 
 		const material = mesh.material as THREE.NodeMaterial;

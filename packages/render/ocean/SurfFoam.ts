@@ -31,7 +31,6 @@ type V4 = THREE.Node<'vec4'>;
 //   G small bubbles, clustered along the strands
 //   B a soft mottling (the foam's density varies)
 //   A a random value per cell (staggers when the foam left on the sand pops)
-// The water reads it as a texture of its own.
 //
 // The pattern lives in world space, never in the coordinates of the displaced surface (the shore
 // waves' horizontal motion would draw it into streaks). On the water it is carried by the water with
@@ -51,14 +50,11 @@ export const LACE_TILE = 3.5;
  * it behind, which bounds its stretch per cycle). */
 export const SURF_FOAM = { bump: 0.7, period: 1.2, maxFlow: 2.5 } as const;
 
-/** The foam's cover below which the surf's look is skipped (`surfFoamShading`); its cover fades in
- * from there. */
+/** The foam's cover below which the surf's look is skipped (`surfFoamShading`). */
 const SURF_COVER = 0.04;
 
 let cachedLace: THREE.DataTexture | null = null;
 
-/** The lace texture (made on first use from the bake's texels, LaceBake.ts, then shared): RGBA8,
- * repeating, mipmapped. */
 export function laceTexture(): THREE.DataTexture {
 
 	if ( cachedLace ) return cachedLace;
@@ -84,8 +80,6 @@ export type LaceAt = ( q: V2, flow: V2, salt: number, gx: V2, gy: V2 ) => V4;
 
 const hash11 = ( x: F ) => fract( sin( x.mul( 91.7 ).add( 17.3 ) ).mul( 43758.5453 ) );
 
-/** The lace of `lace` (a texture or a texture node) carried by the water: the dual-phase flow map
- * at the scene clock `time` (s). */
 export function flowLace( lace: THREE.Texture | THREE.TextureNode, time: F ): LaceAt {
 
 	return ( q, flow, salt, gx, gy ) => {
@@ -113,7 +107,6 @@ export function flowLace( lace: THREE.Texture | THREE.TextureNode, time: F ): La
 
 }
 
-/** What `surfFoamShading` reads at a pixel. */
 export interface FoamArgs {
 	/** the lace at a point (`flowLace`, `stillLace`) */
 	lace: LaceAt;
@@ -139,16 +132,16 @@ export interface FoamArgs {
 	sunDir: V3;
 }
 
-/** The foam's look at a pixel (`surfFoamShading`), what `surfFoamLight` lights. The relief is split
- * into world-space patterns and their weights: the weights come from values interpolated across a
- * mesh, whose screen gradients are constant per triangle, and differentiating the product drew every
- * triangle as a flat facet into the foam; only the patterns are differentiated. */
+/** The relief is split into world-space patterns and their weights: the weights come from values
+ * interpolated across a mesh, whose screen gradients are constant per triangle, and differentiating
+ * the product drew every triangle as a flat facet into the foam; only the patterns are
+ * differentiated. */
 export interface FoamInfo {
 	foam: F; density: F; height: F; surf: F; ww: F; relief: F; selfShadow: F; cavity: F;
 	reliefPat: F; reliefK: F; thinPat: F; thinK: F; bubPat: F; bubK: F;
 }
 
-/** The surf's foam at a pixel: its cover and what lights it (tidewater's surfFoamShading). */
+/** tidewater's surfFoamShading. */
 export function surfFoamShading( a: FoamArgs ): FoamInfo {
 
 	const P = a.P, xz = P.xz;
@@ -232,7 +225,6 @@ export function surfFoamShading( a: FoamArgs ): FoamInfo {
 			reliefPat.assign( big.mul( A ).add( mid.mul( A * 0.45 ) ).add( float( 1 ).sub( lace.x ).mul( A * 0.12 ) ) );
 			wwRelief.assign( reliefPat.mul( ww ) );
 			wwShadow.assign( float( 1 ).sub( occ.mul( mix( float( 0.85 ), float( 0.7 ), steep ) ) ) );
-			// the crevices between the lumps: hidden from the sky too
 			wwCav.assign( mix( float( 0.5 ), float( 1 ), smoothstep( 0.05, 0.75, lumps ) ) );
 
 		} );

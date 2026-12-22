@@ -37,7 +37,7 @@ export function createFoamPattern( renderer: THREE.WebGPURenderer, size = 1024 )
 
 	const hash2 = ( p: V2 ) => fract( sin( vec2( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ) ) ).mul( 43758.5453 ) );
 
-	// periodic Worley: ( F1, F2 ), the distances to the nearest and second nearest feature point
+	// periodic: ( F1, F2 ), the distances to the nearest and second nearest feature point
 	const worley2 = ( uv: V2, cells: number ): V2 => {
 
 		const p = uv.mul( cells );

@@ -24,8 +24,7 @@ export interface WaveSpectrumSettings {
 
 // tidewater's distant swell: a second wave system of its own wind and fetch, at a heading of its
 // own (tidewater's 5 degrees against the local sea's 25), scaled by the sea state. Its values are
-// the look's (look/Look.ts `SeaLook`), which the render pipeline's stage hands the FFT ocean as it
-// makes it (RenderStages.ts `createSeaAndPipeline`).
+// the look's (look/Look.ts `SeaLook`).
 export interface SwellParams {
 	scale: number;
 	windSpeed: number;
@@ -117,7 +116,7 @@ export function waveSystemTerms( settings: WaveSpectrumSettings ): WaveSystemTer
 }
 
 // The TMA-corrected JONSWAP energy per unit wavenumber at k, summed over the directions (both
-// spreads integrate to 1 over the circle), with the short waves' fade.
+// spreads integrate to 1 over the circle).
 function radialEnergy( k: number, depth: number, { alpha, peakOmega, gamma, fade2 }: WaveSystemTerms ): number {
 
 	const omega = dispersion( k, depth );
@@ -186,8 +185,6 @@ export function squareShare( k: number, k1: number ): number {
 
 }
 
-/** A wave system's slope spectrum: the mean square slope per unit wavenumber at k (rad/m), its energy
- * times k squared over the ring, every direction summed. */
 export function slopeDensity( settings: WaveSpectrumSettings, depth: number ): ( k: number ) => number {
 
 	const terms = waveSystemTerms( settings );
@@ -195,10 +192,10 @@ export function slopeDensity( settings: WaveSpectrumSettings, depth: number ): (
 
 }
 
-/** The mean square slope a wave system holds between the wavenumbers k0 and k1 (rad/m): its energy
- * times k squared over that ring. With `square`, k1 is the half width of a square of modes (a
- * cascade's last mode before its Nyquist) and the square's corners are counted too, each ring of
- * them by the share of its circle inside the square (`squareShare`). */
+/** The mean square slope a wave system holds between the wavenumbers k0 and k1 (rad/m). With
+ * `square`, k1 is the half width of a square of modes (a cascade's last mode before its Nyquist)
+ * and the square's corners are counted too, each ring of them by the share of its circle inside the
+ * square (`squareShare`). */
 export function slopeVariance( settings: WaveSpectrumSettings, depth: number, k0: number, k1: number, square = false ): number {
 
 	const density = slopeDensity( settings, depth );

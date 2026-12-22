@@ -21,8 +21,7 @@ type Buffer = THREE.StorageBufferNode<'vec4'>;
 
 // GPU spray torn off breaking storm crests: drops, ligaments, dense spray and mist.
 //
-// After tidewater's Spray (its boat, terrain and surf-foam couplings are left out). How the particles
-// are drawn is `sprayMesh` (the rendering note below).
+// After tidewater's Spray (its boat, terrain and surf-foam couplings are left out).
 //
 // The particles live in fixed groups: each emitter thread owns one group of slots and may only
 // burst again once its last particle has died. There is no shared atomic ring head, so which
@@ -124,7 +123,7 @@ export class Spray {
 		gate: uniform( 0 ), // storm strength
 		maxDistance: uniform( 160 ),
 	};
-	/** The camera position: compute kernels have no camera of their own. */
+	/** Compute kernels have no camera of their own. */
 	readonly eye = uniform( new THREE.Vector3() );
 
 	private renderer: THREE.WebGPURenderer;
@@ -164,7 +163,6 @@ export class Spray {
 
 		} )().compute( N, [ 64 ] ).setName( 'Spray.Clear' );
 
-		// ---- emitters: one thread per group
 		this.emitKernel = Fn( () => {
 
 			const g = instanceIndex;
@@ -211,7 +209,6 @@ export class Spray {
 
 		} )().compute( groups, [ 64 ] ).setName( 'Spray.Emit' );
 
-		// ---- integrate live particles
 		this.updateKernel = Fn( () => {
 
 			const i = instanceIndex;
@@ -284,7 +281,6 @@ export class Spray {
 
 	}
 
-	/** Remove every particle (a new storm). */
 	clear(): void {
 
 		this.renderer.compute( this.clearKernel );
@@ -316,15 +312,11 @@ export class Spray {
 /** A spray's particles, one vec4 each per buffer: ( position, age (s) ), ( velocity, radius (m) ),
  * ( kind, life (s, 0 for none), the water's height under it, seed (its fraction) ). */
 export interface SprayBuffers { pos: Buffer; vel: Buffer; info: Buffer; count: number }
-/** How a spray is drawn: its opacity's factor, its gate (0 to 1) and the distance (m) it fades out by. */
+/** The opacity's factor, the gate (0 to 1) and the distance (m) it fades out by. */
 export interface SprayLook { intensity: THREE.UniformNode<'float', number>; gate: THREE.UniformNode<'float', number>; maxDistance: THREE.UniformNode<'float', number> }
-/** The light a spray is drawn in. */
 export type SprayLight = Omit<SprayLighting, 'wind' | 'waterLevel'>;
 
-/**
- * The sprites a spray's particles are drawn as (see the note at the top on how each kind is drawn
- * and lit): one camera-facing quad per particle, collapsed where it is dead.
- */
+/** See the header: one camera-facing quad per particle, collapsed where it is dead. */
 export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: SprayLight, name: string ): THREE.Mesh {
 
 	const geometry = new THREE.BufferGeometry();
@@ -512,7 +504,6 @@ export function sprayMesh( buffers: SprayBuffers, params: SprayLook, light: Spra
 
 }
 
-// Small tileable value-noise texture for spray and mist puffs (generated once on the CPU).
 function makePuffTexture( size = 64 ): THREE.DataTexture {
 
 	const data = new Uint8Array( size * size * 4 );

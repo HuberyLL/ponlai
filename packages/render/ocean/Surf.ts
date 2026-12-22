@@ -12,23 +12,22 @@ type V2 = THREE.Node<'vec2'>;
 
 // The waves at the shore: each wave's phase and height.
 //
-// The waves at the shore as closed forms of the scene clock: the wave each point shows and its
-// height. After tidewater's beach waves (its ShoreWaves.js: the phase and the waves' heights),
-// rewritten in TSL, without its breaking wave or its swash: here the waves come in low and run out
-// at the waterline. ShoreWaves.ts draws them into the shore's surface field (the coast's swell).
+// Closed forms of the scene clock, after tidewater's beach waves (its ShoreWaves.js: the phase and
+// the waves' heights), rewritten in TSL, without its breaking wave or its swash: here the waves
+// come in low and run out at the waterline. ShoreWaves.ts draws them into the shore's surface field
+// (the coast's swell).
 //
 // The swell reaches a point at the travel time T of the surf field (ShoreWaveField.ts
 // `surfFieldPixels`), so its phase is s = ( t - T ) / period plus a slow wobble along the coast
-// (crests bend over an uneven floor), and the wave it shows is m = floor( s + 0.5 ), u = s - m
-// its own phase (crest at 0, u < 0 shoreward of it). Each wave has its own height: sets of about
-// seven, a draw per wave, peaks and shoulders along its crest that differ from wave to wave, and
-// bars with channels cut through them, where the waves run smaller (`waveAmplitude`). They are
-// functions of the land, the swell and the scene clock alone, so a paused frame holds the same
-// shore however it was reached, a scene jump leaves nothing behind and the test mode needs no
-// switch (docs/reference/test-mode.md). A point's place along the crest (`q` below: the surf
-// field's coordinate that the swell's rays carry in, ShoreWaveField.ts `surfFieldPixels`, as a
-// point on one line) takes the place of tidewater's distance along its beach, so a stretch of
-// crest keeps its height as it runs in over any floor.
+// (crests bend over an uneven floor), and the wave it shows is m = floor( s + 0.5 ), u = s - m its
+// own phase (crest at 0, u < 0 shoreward of it). Each wave has its own height: sets of about seven,
+// a draw per wave, peaks and shoulders along its crest that differ from wave to wave, and bars with
+// channels cut through them, where the waves run smaller (`waveAmplitude`). They are functions of
+// the land, the swell and the scene clock alone, so a paused frame holds the same shore however it
+// was reached. A point's place along the crest (`q` below: the surf field's coordinate that the
+// swell's rays carry in, ShoreWaveField.ts `surfFieldPixels`, as a point on one line) takes the
+// place of tidewater's distance along its beach, so a stretch of crest keeps its height as it runs
+// in over any floor.
 
 /** The shore's waves' constants. `amplitude`: the offshore amplitude (m, half the height) of the
  * waves on a beach the swell meets square on, at the swell's scale of the reference wind
@@ -37,8 +36,6 @@ type V2 = THREE.Node<'vec2'>;
  * how much the waves differ, `period` the bounds of the swell's peak period (s). */
 export const SURF = { amplitude: 0.34, variation: 0.55, period: [ 6, 12 ] } as const;
 
-/** The surf's inputs a material reads: the swell's surf amplitude and period (uniforms) and the
- * scene clock. */
 export interface SurfClock { amplitude: F; period: F; time: F }
 
 // two axes over the coast, so the along-shore variation is a function of a point on it
@@ -92,7 +89,7 @@ export function waveAmplitude( m: F, q: V2, amplitude: F ): F {
 
 }
 
-/** The wave's phase at a point: the swell's phase s (periods) and the wave m it shows, u its own. */
+/** The swell's phase s (periods) and the wave m it shows, u its own. */
 export function phaseAt( T: F, q: V2, { period, time }: SurfClock ): { s: F; m: F; u: F } {
 
 	const s = time.sub( T ).div( period ).add( wobble( q ) ).toVar();
