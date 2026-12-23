@@ -668,6 +668,66 @@ export async function waitForRest( page, { timeout = 60000 } = {} ) {
 
 }
 
+// when `orLost` gives a page up: ms, and `frames` rendered frames
+const LOST = { boot: 20000, up: 150000, still: 60000, frames: 400 };
+
+/** What `work` (a promise that waits for the page) resolves to, unless the page shows first that it
+ * will not get there: then a rejection that says why, instead of a GPU slot held to the end of the
+ * timeout by a page that draws nothing. `errors` is the page's list, its lines `pageerror: ...` and
+ * `error: ...`.
+ * An error alone gives no page up, since many a page with one still makes its picture:
+ * - before the scene is up: the page says that its start failed (the configuration's `page.failed`),
+ *   an uncaught error LOST.boot ago, or LOST.up gone since its world was in
+ *   (a load that compiles every shader on a busy machine takes under two thirds of it);
+ * - after it, while the loop runs: no new frame for LOST.still, or LOST.frames frames since an error
+ *   (a rest takes a third of them). */
+export async function orLost( page, errors, work ) {
+
+	let over = false, lose;
+	const lost = new Promise( ( resolve, reject ) => { lose = reject; } );
+	const watch = async () => {
+
+		let since = performance.now(), frame = null, moved = since, errorAt = null, errorFrame = null;
+		while ( ! over ) {
+
+			await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+			const asked = performance.now();
+			const state = await page.evaluate( ( n ) => {
+
+				const s = window[ n.handle ];
+				if ( s && window[ n.diagnostics ] ) return { frame: s.renderer.info.frame, running: s.loop?.running === true };
+				return { frame: null, world: window[ n.world ] ? !! window[ n.world ].ready : true, failed: !! ( n.failed && document.querySelector( n.failed ) ) };
+
+			}, PAGE ).catch( () => undefined );
+			if ( over || state === undefined ) continue;
+			// a page that answers late was at work (it builds its shaders in one go), not hanging
+			const now = performance.now(), busy = now - asked > 2000 ? now - asked : 0;
+			moved += busy;
+			if ( errorAt !== null ) errorAt += busy;
+			const error = errors.find( ( e ) => e.startsWith( 'pageerror:' ) ) ?? ( state.frame !== null ? errors.find( ( e ) => e.startsWith( 'error:' ) ) : undefined );
+			if ( error ) errorAt ??= now;
+			if ( state.frame === null ) {
+
+				if ( ! state.world ) since = now;
+				if ( state.failed ) return lose( new Error( `the page's start failed${ error ? `: ${ error }` : '' }` ) );
+				if ( errorAt !== null && now - errorAt > patient( LOST.boot ) ) return lose( new Error( `the page did not come up after an error: ${ error }` ) );
+				if ( now - since > patient( LOST.up ) ) return lose( new Error( `the page did not come up within ${ Math.round( ( now - since ) / 1000 ) } s` ) );
+				continue;
+
+			}
+			if ( state.frame !== frame || ! state.running ) { frame = state.frame; moved = now; }
+			if ( error ) errorFrame ??= frame;
+			if ( now - moved > patient( LOST.still ) ) return lose( new Error( `the page stopped rendering at frame ${ frame }${ error ? `, after an error: ${ error }` : '' }` ) );
+			if ( errorFrame !== null && frame - errorFrame > LOST.frames ) return lose( new Error( `the page was not ready ${ frame - errorFrame } frames after an error: ${ error }` ) );
+
+		}
+
+	};
+	watch();
+	try { return await Promise.race( [ work, lost ] ); } finally { over = true; }
+
+}
+
 /** False when the build has no `loop` (see the header). */
 export function stopLoop( page ) {
 

@@ -79,7 +79,8 @@
 // fresh page and the views still to come go on there. A page silent for three times --timeout plus
 // two minutes after its view holds the GPU slot is killed and treated the same way. A page that
 // ends before it asks for a view is started again; more than --retries such starts in a row end
-// the run.
+// the run. When the page does not come up for two views in a row, the group's other views fail
+// untried.
 //
 // Output: `<outDir>/<view>.png`, `<view>.json` (diagnostics, crop anchors, `ready`, and `page`: the
 // visit, load or jump, the view before, the GPU lock wait, the page's memory) and `<view>.log`
@@ -240,6 +241,9 @@ async function captureGroup( url, dir, list ) {
 			'--timeout', String( timeout ), ...( options[ 'page-per-view' ] ? [ '--page-per-view' ] : [] ), ...passThrough ] ),
 		{ cwd: REPO, stdio: [ 'ignore', 'pipe', 'pipe', 'ipc' ] } );
 		let output = [], current = null, timer = null, killer = null, writing = Promise.resolve(), asked = false;
+	// the views in a row whose page never came up: at two different ones it is the build that is
+	// broken, and the views still to come would only hold the GPU in turn
+	const noPage = new Set();
 		const stderr = [];
 		child.stdout.on( 'data', ( d ) => output.push( d ) );
 		child.stderr.on( 'data', ( d ) => { output.push( d ); stderr.push( d ); } );
@@ -299,10 +303,23 @@ async function captureGroup( url, dir, list ) {
 					done.push( [ item.view, item.suffix ] );
 					console.log( `${ item.key } rc=0 ${ m.mode }${ m.from ? ` from ${ m.from }` : '' } ${ m.seconds.toFixed( 1 ) } s${ m.worldSeconds >= 0.5 ? ` (+${ m.worldSeconds.toFixed( 1 ) } s loading its world)` : '' }${ m.lockSeconds >= 0.5 ? ` (+${ m.lockSeconds.toFixed( 1 ) } s waiting for the GPU lock)` : '' }` );
 
-				} else fail( item, 'failed' );
+				} else {
+
+					console.log( m.log.split( '\n' ).slice( 0, 4 ).join( '\n' ) );
+					if ( m.noPage ) noPage.add( item.key );
+					if ( noPage.size > 1 ) {
+
+						item.attempts = retries;
+						for ( const left of queue.splice( 0 ) ) console.log( `${ left.key } rc=1 FAILED (not tried: the page does not come up)` );
+
+					}
+					fail( item, 'failed' );
+
+				}
 
 			}
 
+					noPage.clear();
 		} );
 		child.on( 'close', async ( code, signal ) => {
 
