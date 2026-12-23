@@ -6,7 +6,9 @@
 // culled plants', the meadow's) by reading their arguments back after the frame, which
 // `renderer.info` leaves out. A pass is the frame graph's, or the shadow map drawn outside it; a kind
 // is the object's name without its numbers. It also times the way to the view: the seconds and the
-// frames from the scene jump to the settled picture, which every picture of the scene costs.
+// frames from the scene jump to the settled picture, which every picture of the scene costs. The
+// table is a frame that draws every pass; a resting one keeps some (post/HeldDraws.ts), and its
+// total stands beside.
 //
 // Usage:
 //   node tools/render/frame-draws.mjs [url] [--views a,b] [--view "name:query[::js]"]... [--views-file f.json] [options]
@@ -294,9 +296,10 @@ try {
 
 				const s = window[ h ], c = window.__DRAWS__;
 				const settledAt = s.renderer.info.frame;
-				c.rows.clear();
 				window.__PONLAI_PROFILE__?.reset?.();
 				let ticks = 0;
+				// (every pass drawn, as in a moving scene: post/HeldDraws.ts)
+				s.flags.heldDraws = false;
 				s.loop.start();
 				const step = () => new Promise( ( resolve ) => {
 
@@ -304,15 +307,33 @@ try {
 					look();
 
 				} );
-				await step();
-				for ( let k = 0; k < frames; k ++ ) {
+				const counted = async () => {
 
-					c.on = true;
-					const at = s.renderer.info.frame;
-					await step();
-					c.on = false;
-					ticks += s.renderer.info.frame - at;
-					await c.resolve();
+					c.rows.clear();
+					ticks = 0;
+					for ( let k = 0; k < frames; k ++ ) {
+
+						c.on = true;
+						const at = s.renderer.info.frame;
+						await step();
+						c.on = false;
+						ticks += s.renderer.info.frame - at;
+						await c.resolve();
+
+					}
+					return [ ...c.rows.values() ].map( ( r ) => ( { ...r, draws: r.draws / ticks, instances: r.instances / ticks, triangles: r.triangles / ticks } ) );
+
+				};
+				await step();
+				const rows = await counted();
+				delete s.flags.heldDraws;
+				// the frames of the temporal rest, which a picture is made of
+				let resting = null;
+				if ( s.taa ) {
+
+					s.taa.restart();
+					for ( let k = 0; k < 400 && ! ( s.taa.rest.index > 1 ); k ++ ) await step();
+					if ( s.taa.rest.index > 1 ) resting = ( await counted() ).reduce( ( sum, r ) => sum + r.triangles, 0 );
 
 				}
 				const from = performance.now(), f0 = s.renderer.info.frame;
@@ -323,13 +344,13 @@ try {
 				if ( P ) await new Promise( ( r ) => setTimeout( r, 500 ) );
 				const records = P?.take?.() ?? null;
 				await s.loop.stop();
-				return { settledAt, ticks, ms, rows: [ ...c.rows.values() ], records };
+				return { settledAt, ms, rows, resting, records };
 
 			}, { h: PROJECT.page.handle, frames: Number( o.frames ) } );
-			const rows = got.rows.map( ( r ) => ( { ...r, draws: r.draws / got.ticks, instances: r.instances / got.ticks, triangles: r.triangles / got.ticks } ) );
-			const view = results[ names[ i ] ] = { query: queries[ i ], jump: i > 0 && jumped, seconds: Number( seconds.toFixed( 1 ) ), frames: got.settledAt - from, frameMs: Number( got.ms.toFixed( 1 ) ), rows };
+			const { rows } = got;
+			const view = results[ names[ i ] ] = { query: queries[ i ], jump: i > 0 && jumped, seconds: Number( seconds.toFixed( 1 ) ), frames: got.settledAt - from, frameMs: Number( got.ms.toFixed( 1 ) ), resting: got.resting, rows };
 			const total = sumBy( rows, () => '' )[ 0 ];
-			console.log( `\n${ names[ i ] }: ${ n( total.triangles ) } triangles, ${ n( total.instances ) } instances, ${ n( total.draws ) } draws a frame; ${ view.jump ? 'jump' : 'after the load' } to settled ${ view.seconds } s, ${ view.frames } frames; a settled frame ${ view.frameMs } ms on the machine as it is` );
+			console.log( `\n${ names[ i ] }: ${ n( total.triangles ) } triangles, ${ n( total.instances ) } instances, ${ n( total.draws ) } draws a frame; ${ view.jump ? 'jump' : 'after the load' } to settled ${ view.seconds } s, ${ view.frames } frames; a settled frame ${ view.frameMs } ms on the machine as it is${ got.resting === null ? '' : `, ${ n( got.resting ) } triangles while it rests` }` );
 			console.log( `${ o.by.padEnd( 56 ) } ${ 'draws'.padStart( 7 ) } ${ 'instances'.padStart( 9 ) } ${ 'triangles'.padStart( 9 ) } ${ 'share'.padStart( 8 ) }` );
 			let left = Number( o.top );
 			const other = o.by === 'pass' ? 'kind' : 'pass';
