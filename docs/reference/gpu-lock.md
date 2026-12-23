@@ -12,6 +12,7 @@ of the lock) is the comment below the imports of `tools/kit/gpu-lock-impl.mjs`.
 Contents:
 
 - [Modes and slots](#modes-and-slots)
+- [Open pages](#open-pages)
 - [Holding a slot](#holding-a-slot)
 - [The queue and the levels](#the-queue-and-the-levels)
 - [Copies of the lock](#copies-of-the-lock)
@@ -41,6 +42,27 @@ fourth adds hardly anything. The frames are identical at every page count. Probe
 points gain about 1.35 times with two pages and 1.4 times with three. With three pages, however, a
 reading sometimes differs from a lone probe's in the last digit. Two slots give most of the gain and
 keep the readings exact.
+
+## Open pages
+
+The lock counts the pages that draw. A page also holds its memory while it loads, waits and stands
+idle: about 13 GB at ultra, 5 GB of it textures and buffers on the GPU. A few pages too many and the
+machine swaps, and then every page waits for the disk while the CPU and the GPU stand half idle.
+`launchCapture` ([tools/kit/capture-browser.mjs](../../tools/kit/capture-browser.mjs)) therefore
+limits the pages open at once on the machine, one for each 18 GB of its memory; the others wait
+their turn before they start a browser. The number in
+`artifacts/.capture-profiles/<browser build>/limit` (of the main checkout) replaces that limit, and
+tools already waiting follow it.
+
+- A set gives its place up after four minutes when another tool waits, and goes on with a new page.
+- A bench of `tools/kit/look.mjs` that stands idle closes its page when another tool waits.
+- A tool that opens a page takes its place first (`reservePage`) and the GPU lock after it. The other
+  way round, tools could wait for each other for ever.
+
+A page loads faster when its world is made already. The dev servers of all worktrees share one store
+of generated worlds
+([tools/repo/vite-world-store.mjs](../../tools/repo/vite-world-store.mjs)), so a world is generated once
+for each state of the generator's sources.
 
 ## Holding a slot
 

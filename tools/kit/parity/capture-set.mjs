@@ -24,7 +24,7 @@
 //   --size <W>x<H>[@<dpr>]   CSS size and device pixel ratio; default 1920x1080@1
 //   --repeat                 capture each view twice and compare the two
 //   --jobs <n>               pages at once; default one per 5 captures (repeats counted), at most 2;
-//                            always one while the user plays
+//                            never more than the machine's limit on open pages (capture-browser.mjs)
 //   --rest <short|full>      how long a paused temporal page rests before its picture: `short`, a quarter of
 //                            the frames, enough to look at; `full`, for a picture that is measured or shown
 //                            for good. Default short, and always full with --reference, --check and --repeat
@@ -118,8 +118,8 @@ import path from 'node:path';
 import { viewTable } from './tables.mjs';
 import { selectViews, viewQuery, loadSignature, viewDefs, describeViews, jumpClean } from './adhoc.mjs';
 import { gpuUtilisation } from '../gpu-lock.mjs';
-import { samePixels } from '../capture-browser.mjs';
-import { patient, playing } from '../playing.mjs';
+import { pageLimit, samePixels } from '../capture-browser.mjs';
+import { patient } from '../playing.mjs';
 import { ensureReference, setKey, resolveRefDir, checkServed } from '../reference.mjs';
 import PROJECT from '../../project.mjs';
 import { ROOT } from '../root.mjs';
@@ -179,7 +179,7 @@ const captures = views.length * ( options.repeat ? 2 : 1 );
 // times with the slowest views taking twice as long as at 2, 4 hardly more. An extra page costs a
 // load (a jump costs about half of one), which a small set does not earn back. Two are also the GPU
 // lock's shared slots: a third page waits for a slot unless the set runs under an exclusive hold.
-const jobs = playing() ? 1 : Math.max( 1, Number( options.jobs ?? Math.min( 2, Math.ceil( captures / 5 ) ) ) );
+const jobs = Math.min( pageLimit(), Math.max( 1, Number( options.jobs ?? Math.min( 2, Math.ceil( captures / 5 ) ) ) ) );
 const retries = Math.max( 0, Number( options.retries ?? 1 ) );
 // generous, since other agents' pages may share the GPU
 const timeout = Number( options.timeout ?? 240000 );

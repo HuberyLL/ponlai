@@ -70,7 +70,9 @@
 //
 // GPU lock and browser: a headless page in a profile slot, run as a job (tools/kit/job.mjs; its log
 // is artifacts/jobs/look.log). It takes a shared slot of the GPU lock per look and frees it; between looks
-// the page's loop is stopped, so it draws nothing. `stop` ends the page and its server.
+// the page's loop is stopped, so it draws nothing. `stop` ends the page and its server. A bench idle for
+// more than ten seconds closes its page when another tool waits for a place among the open pages
+// (tools/kit/capture-browser.mjs); the next look loads it again.
 //
 // Cost: `start` a page load and the views; a look with numbers about two seconds a view; a look with
 // changed code a page load more (unless the open page takes it), and the compile of a large shader
@@ -97,6 +99,8 @@ const SHEET = 2000, TEXT = 18;
 // what tools/kit/img.py's sheet puts between tiles, and the label's row over each (its gap with it)
 const GAP = 4, BAR = TEXT + 12;
 const MAX_VIEWS = 6;
+// ms: a bench without a command for so long gives its page's place to a tool that waits for one
+const SPARE = 10000;
 // carries the bench's token (bench.json)
 const TOKEN = 'x-look-token';
 
@@ -252,7 +256,7 @@ async function bench( o ) {
 	const { viewTable } = await import( './parity/tables.mjs' );
 	const { LookPage, StaleError } = await import( './look-page.mjs' );
 	const { leaseGpuLock, releaseGpuLock } = await import( './gpu-lock.mjs' );
-	const { decodePng, compareFrames } = await import( './capture-browser.mjs' );
+	const { decodePng, compareFrames, pageWanted } = await import( './capture-browser.mjs' );
 	const { encodePng } = await import( './png.mjs' );
 	const { requireDevServer } = await import( './dev-server.mjs' );
 
@@ -631,6 +635,8 @@ async function bench( o ) {
 			const values = { ...kept?.values, ...numbers( a.set ?? [] ) }, started = Date.now(), out = path.join( dir, `clip-${ ++ sheets }` );
 			await prove( page.sources.changed() );
 			const extra = [ o.q, tuneQuery( values ).slice( 1 ) ].filter( Boolean ).join( '&' );
+			// (the clip's page needs a place among the open ones, which this one may be holding)
+			await page.park();
 			// its table's clip for footage: the view's own pose, the scene running
 			const r = spawnSync( process.execPath, [ path.join( TOOLS, 'kit', 'parity', 'capture-clip.mjs' ), 'look', '--url', base, '--clip', 'shot', '--view', view, '--crops', '', '--full', 'all',
 				'--frames', String( frames ), '--every', String( every ), '--aa', o.aa ?? 'taa', '--quality', o.quality ?? PROJECT.quality, '--size', o.size, '--out', out, ...( extra ? [ '--q', extra ] : [] ) ], { cwd: checkout, encoding: 'utf8' } );
@@ -646,11 +652,19 @@ async function bench( o ) {
 	};
 
 	// one command at a time, each keeping the bench open for another --idle minutes
-	let queue = Promise.resolve(), idle = null;
+	let queue = Promise.resolve(), idle = null, since = Date.now();
+	// an idle bench still holds its page's gigabytes: it closes the page when another tool waits for one
+	setInterval( () => {
+
+		const waited = () => page.browser && Date.now() - since > SPARE && pageWanted();
+		if ( waited() ) queue = queue.then( async () => { if ( waited() ) { console.log( 'idle: the page gives its place to another tool' ); await page.park(); } } );
+
+	}, 2000 );
 	const rearm = () => {
 
+		since = Date.now();
 		clearTimeout( idle );
-		idle = setTimeout( async () => { console.log( `closed after ${ o.idle } min without a command` ); await page.browser.close().catch( () => {} ); process.exit( 0 ); }, Number( o.idle ) * 60000 );
+		idle = setTimeout( async () => { console.log( `closed after ${ o.idle } min without a command` ); await page.park(); process.exit( 0 ); }, Number( o.idle ) * 60000 );
 
 	};
 	const token = randomBytes( 32 ).toString( 'hex' );
@@ -666,10 +680,16 @@ async function bench( o ) {
 		request.on( 'end', () => { queue = queue.then( async () => {
 
 			clearTimeout( idle );
+			since = Infinity;
 			const command = commands[ request.url.slice( 1 ) ];
 			say = ( text ) => { console.log( text ); response.write( JSON.stringify( { say: text } ) + '\n' ); };
 			let exit = 2;
-			try { exit = command ? await command( JSON.parse( body ) ) : 2; } catch ( error ) {
+			try {
+
+				if ( ! page.browser && request.url === '/look' ) await page.open();
+				exit = command ? await command( JSON.parse( body ) ) : 2;
+
+			} catch ( error ) {
 
 				exit = error instanceof StaleError ? 3 : error instanceof Usage ? 2 : 1;
 				say( error.message );

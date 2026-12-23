@@ -237,6 +237,18 @@ export class LookPage {
 
 	begin() { this.errors = []; }
 
+	/** Closes the page and gives its place to who waits for one (capture-browser.mjs); `open` brings
+	 * it back, and the next look loads it afresh. */
+	async park() {
+
+		if ( ! this.browser ) return;
+		const { browser } = this;
+		this.browser = null;
+		this.loaded = false;
+		await browser.close().catch( () => {} );
+
+	}
+
 	/** Returns { ms, worldMs, generated }: the time it took without the wait for a slot, the world's
 	 * share, whether the world was generated. */
 	async load( query, js ) {
@@ -362,6 +374,7 @@ export class LookPage {
 	/** Its loop stopped, or the page blank when it cannot be. */
 	async rest() {
 
+		if ( ! this.browser ) return;
 		if ( this.loaded ) try { await stopLoop( this.page ); return; } catch { /* blank, below */ }
 		this.loaded = false;
 		await this.page.goto( 'about:blank' ).catch( () => {} );

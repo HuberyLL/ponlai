@@ -88,6 +88,8 @@
 // - The GPU slot is leased (`leaseGpuLock`, docs/reference/gpu-lock.md): the worker may give it up
 //   before a view once it has held it for --lease seconds; --lease 0 frees it after every view. The
 //   lease changes when views run, never what they render.
+// - Its page is one of the few that may be open at once (capture-browser.mjs): with another tool
+//   waiting for a place, the worker ends after PAGE_LEASE and capture-set starts a fresh one.
 // - A view that fails (a timeout, a page or console error, a crash, no answer within three times
 //   --timeout plus a minute) ends the worker: the page is not trusted after it, and capture-set
 //   retries the view on a fresh page. The worker says when the view holds its GPU slot (`locked`),
@@ -120,7 +122,7 @@
 // (the screenshot is still written), the page was given up or a wait timed out; 2 --worker without capture-set's IPC channel.
 import './help.mjs';
 import { acquireGpuLock, leaseGpuLock, releaseGpuLock } from './gpu-lock.mjs';
-import { LAUNCH_ARGS, launchCapture, orLost, waitForScene, waitForSettled, waitForStable, stableOptions, stopLoop, startLoop, pngCapturer, READY_FRAMES } from './capture-browser.mjs';
+import { LAUNCH_ARGS, PAGE_LEASE, launchCapture, pageWanted, orLost, waitForScene, waitForSettled, waitForStable, stableOptions, stopLoop, startLoop, pngCapturer, READY_FRAMES } from './capture-browser.mjs';
 import { evalSource, runInPage } from './page-eval.mjs';
 import { patient, playing } from './playing.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -454,6 +456,7 @@ if ( ! worker ) {
 	const viewDeadline = timeout * 3 + 60000;
 	const lease = Number( opt( 'lease', LEASE ) ) * 1000;
 	const session = await openPage( { viewport: { width: W, height: H }, deviceScaleFactor: Number( opt( 'scale', 1 ) ) } );
+	const opened = Date.now();
 	let jump = false, previous = null;
 	try {
 
@@ -516,6 +519,8 @@ if ( ! worker ) {
 			await send( { type: 'shot', key, mode, from: previous, seconds: ( Date.now() - started - worldMs - lockMs ) / 1000, lockSeconds: lockMs / 1000, worldSeconds: worldMs / 1000, ...result } );
 			// a failed view leaves a page not to be trusted
 			if ( ! result.ok || ! jump || onePerPage || last ) { releaseGpuLock(); break; }
+			// another tool waits for a place among the open pages: capture-set goes on with a fresh worker
+			if ( Date.now() - opened > PAGE_LEASE && pageWanted() ) { releaseGpuLock(); break; }
 			previous = key;
 
 		}

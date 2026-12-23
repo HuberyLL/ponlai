@@ -100,7 +100,7 @@
 import '../kit/help.mjs';
 import '../kit/qos.mjs'; // first: the measures run here, over every pixel of seven frames per view
 import { acquireGpuLock, leaseGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
-import { launchCapture, waitForScene, pngCapturer, stopLoop, startLoop, decodePng } from '../kit/capture-browser.mjs';
+import { launchCapture, reservePage, waitForScene, pngCapturer, stopLoop, startLoop, decodePng } from '../kit/capture-browser.mjs';
 import { VIEWS, viewEval } from './parity/views.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -437,6 +437,7 @@ let failed = false;
 const errors = [];
 if ( capturePages.length ) {
 
+	await reservePage( { url } );
 	await acquireGpuLock( label, { shared: true } );
 	const capture = await launchCapture( { viewport: { width: Number( options.w ), height: Number( options.h ) }, deviceScaleFactor: Number( options.scale ), url } );
 	const { page } = capture;
