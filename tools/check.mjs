@@ -174,8 +174,10 @@ const start = performance.now();
 
 // A few at once: each only reads the tree, and a pass record is written to a file of its own and
 // renamed into place (tools/island/verify-cache.mjs). The outputs are printed in the list's order.
+// They leave nearly half of the cores: the machine also draws pages, and what else runs on it (a
+// virtual machine, a player's game) has a lower priority than these and gets only what is left.
 const cores = availableParallelism();
-const slots = Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
+const slots = Math.max( 1, cores - Math.floor( cores * 0.45 ) );
 const done = new Array( cheap.length );
 let next = 0, shown = 0;
 await Promise.all( Array.from( { length: Math.min( slots, cheap.length ) }, async () => {

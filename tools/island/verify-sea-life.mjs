@@ -29,7 +29,7 @@
 //   --ecology       also takes the ecology's census on each world (below); never recorded as a pass
 //   --day s         the scene seconds of the census's day (1440, the scene clock's default day)
 //   --days n        the days the census runs (1): the minds' longest stretches starving and awake need several
-//   --threads n     the worker threads (the cores less a quarter of them, at most 4 left: 14 of 18, 3 of 4)
+//   --threads n     the worker threads (the cores less a quarter of them, at most 8: 3 of 4)
 //   --json          prints the census as JSON (one entry per world) instead of the table; always runs
 //   --force         runs even when these inputs passed before
 //
@@ -1506,7 +1506,7 @@ async function main() {
 	await worldTurn();
 	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, birds: o.birds, crabs: o.crabs, span: o.span, ecology: o.ecology, day: o.day, days: o.days } ) ) );
 	const cores = availableParallelism();
-	const threads = o.threads ?? Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
+	const threads = o.threads ?? Math.max( 1, Math.min( 8, cores - Math.min( 4, Math.floor( cores / 4 ) ) ) );
 	const results = await census( worlds, threads );
 
 	const short = [];

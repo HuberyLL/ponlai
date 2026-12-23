@@ -72,7 +72,7 @@ Threads that ask for more cores than the machine has make everything on it late,
 beside them first. Lowering their priority does not help: the scheduler then keeps them on the
 efficiency cores, and the same work takes about three times as long. The tools bound how much runs at once:
 
-- One `npm run check` at a time (`tools/check.mjs`).
+- One `npm run check` at a time, on a little over half of the cores (`tools/check.mjs`).
 - One verifier that spreads its work over the cores at a time (`worldTurn` in
   [tools/island/verify-cache.mjs](../../tools/island/verify-cache.mjs)). A new one calls it after its record
   did not let it skip.
