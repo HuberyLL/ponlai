@@ -2,7 +2,7 @@
 	"three": "0.187.0",
 	"types": "0.187.0",
 	"revision": "187",
-	"limits": { "1": 58, "2": 21, "3": 36, "fingerprinted": 22 },
+	"limits": { "1": 59, "2": 22, "3": 36, "fingerprinted": 23 },
 	"entries": [
 		{ "id": "Renderer.backend", "category": 2, "file": "src/renderers/common/Renderer.js", "owner": "Renderer", "name": "backend", "kind": "member", "use": "read", "users": [ "three/Backend.ts (each function)", "three/Internals.ts checkRenderer", "three/ThreePatches.ts", "three/Samplers.ts refreshSampler" ] },
 		{ "id": "Renderer.lighting", "category": 1, "file": "src/renderers/common/Renderer.js", "owner": "Renderer", "name": "lighting", "kind": "member", "use": "read", "users": [ "three/ThreePatches.ts primeSharedNodes" ] },
@@ -66,6 +66,8 @@
 		{ "id": "WebGPUBackend.context", "category": 2, "file": "src/renderers/webgpu/WebGPUBackend.js", "owner": "WebGPUBackend", "name": "context", "kind": "method", "use": "read", "users": [ "three/Backend.ts canvasContext (the profiler's getCurrentTexture wait)" ] },
 		{ "id": "WebGPUBackend.createNodeBuilder", "category": 2, "file": "src/renderers/webgpu/WebGPUBackend.js", "owner": "WebGPUBackend", "name": "createNodeBuilder", "kind": "method", "use": "call", "users": [ "three/ThreePatches.ts primeSharedNodes" ] },
 		{ "id": "WebGPUBackend.beginRender", "category": 2, "file": "src/renderers/webgpu/WebGPUBackend.js", "owner": "WebGPUBackend", "name": "beginRender", "kind": "method", "use": "wrap", "users": [ "three/Backend.ts wrapBeginRender (post/graph/AttachmentOps.ts: a render pass begun on an encoder of its own)" ], "fingerprint": "4fdc0d800c83b276" },
+		{ "id": "WebGPUBackend.draw", "category": 2, "file": "src/renderers/webgpu/WebGPUBackend.js", "owner": "WebGPUBackend", "name": "draw", "kind": "method", "use": "wrap", "users": [ "three/Backend.ts watchDraws (debug pages)" ], "fingerprint": "5db6ed715975f816" },
+		{ "id": "RenderObject.getDrawParameters", "category": 1, "file": "src/renderers/common/RenderObject.js", "owner": "RenderObject", "name": "getDrawParameters", "kind": "method", "use": "call", "users": [ "three/Backend.ts watchDraws" ] },
 		{ "id": "WebGPUBackend.createRenderPipeline", "category": 2, "file": "src/renderers/webgpu/WebGPUBackend.js", "owner": "WebGPUBackend", "name": "createRenderPipeline", "kind": "method", "use": "wrap", "users": [ "three/Backend.ts wrapPipelineCreation" ], "fingerprint": "36d4fdc991eb29c5" },
 		{ "id": "WebGPUBackend.createComputePipeline", "category": 2, "file": "src/renderers/webgpu/WebGPUBackend.js", "owner": "WebGPUBackend", "name": "createComputePipeline", "kind": "method", "use": "wrap", "users": [ "three/Backend.ts wrapPipelineCreation" ], "fingerprint": "e1552d70d488025d" },
 		{ "id": "WebGPUBackend.hasFeature", "category": 2, "file": "src/renderers/webgpu/WebGPUBackend.js", "owner": "WebGPUBackend", "name": "hasFeature", "kind": "method", "use": "call", "users": [ "three/Backend.ts hasGpuFeature" ] },
