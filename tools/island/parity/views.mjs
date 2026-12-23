@@ -391,6 +391,10 @@ function bedView( distance ) {
 
 }
 
+// what an ad-hoc view's eval may call and still only place the camera (tools/kit/parity/camera-eval.mjs):
+// PRE's helpers, and the methods of the sea's ground (packages/island/life/SeaHabitat.ts)
+export const CAMERA_EVAL = { places: [ 'free', 'isl', 'orbitAround', 'islanderCentre' ], reads: [ 'bed', 'coast', 'floor', 'offStones', 'reefInside', 'reefTop' ] };
+
 export const VIEW_GROUPS = [ 'parity', 'taa', 'bed', 'hamlet', 'all', 'normal', 'special' ];
 
 export function viewNames( group = 'parity' ) {

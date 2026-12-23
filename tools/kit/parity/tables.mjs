@@ -11,6 +11,8 @@
 //                          to. `q`: the view's query, added after the set's own; `eval`: page code (a
 //                          string, compared as text) that sets the view up; `crops`: the names of the
 //                          view's crop anchors.
+//   CAMERA_EVAL            { places, reads }: what an eval may call and still only place the camera
+//                          (camera-eval.mjs).
 //   viewNames( group? )    the names of a group of views. Without a group: the default set, what a run
 //                          without --views takes. `special`: the views a run leaves out unless they
 //                          are named or the group is asked for.

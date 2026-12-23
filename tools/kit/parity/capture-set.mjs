@@ -49,7 +49,7 @@
 // (packages/render/assemble/SceneJump.ts) is that the frame equals a fresh load's, byte for byte
 // wherever the fresh load is deterministic. The jump resets the
 // scene's options and camera, not what an eval changed besides (GUI settings, Tune, debug flags, a
-// uniform). So after a view with an eval of its own (an ad-hoc view's js; adhoc.mjs `jumpClean`) the
+// uniform). So after a view whose own eval does more than place the camera (adhoc.mjs `jumpClean`) the
 // page ends and the next view loads fresh, and an `--eval` or `--eval-ready` after `--` takes a page
 // per view, unless `--ready-reads` declares the `--eval-ready` read-only. A build without the jump's
 // marker (`__PONLAI__.sceneJump`) gets a page per view, said once. Views are handed out one at a

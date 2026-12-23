@@ -28,8 +28,9 @@
 // never refused.
 //
 // An eval of an ad-hoc view's own (`::js`, a views-file `eval`, the js of a `like=` view or of a
-// sweep over one) is not covered by the scene jump, which undoes the scene's options but not GUI
-// or console changes: the view after it gets a fresh page (`jumpClean`, capture-set.mjs's header).
+// sweep over one) that does more than place the camera is not covered by the scene jump, which
+// undoes the camera and the scene's options but not GUI or console changes: the view after it gets a
+// fresh page (`jumpClean`; camera-eval.mjs reads which evals only place the camera).
 //
 // Names: letters, digits, `-` and `_` (a file name, and no dot: `<view>.repeat.png` and the
 // directory scan read a dot as a suffix), distinct from the table's. The reference store keys a set's
@@ -38,11 +39,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { onlyPlacesCamera } from './camera-eval.mjs';
 import { viewTable } from './tables.mjs';
 import PROJECT from '../../project.mjs';
 import { ROOT } from '../root.mjs';
 
-const { VIEWS, viewNames, expandViews, ANCHOR_NAMES } = viewTable;
+const { VIEWS, viewNames, expandViews, ANCHOR_NAMES, CAMERA_EVAL } = viewTable;
 const NAME = /^[A-Za-z0-9_-]+$/;
 
 // none in a project that names no module, so that every option groups views by page
@@ -69,10 +71,11 @@ const ANCHORS = new Set( ANCHOR_NAMES );
 const VIEWS_EVALS = new Set( Object.values( VIEWS ).map( ( v ) => v.eval ).filter( Boolean ) );
 
 /** Whether the next scene jump undoes what the view's eval did, so its page can serve another view:
- * no eval, or exactly a table view's (tools/island/verify-scene-jump.mjs checks those views reached
- * from each other). Any other js may change what no jump resets (the GUI's settings, Tune, debug
- * flags, a uniform): capture-set ends that view's page after it. */
-export const jumpClean = ( name ) => ! VIEWS[ name ].eval || VIEWS_EVALS.has( VIEWS[ name ].eval );
+ * no eval, exactly a table view's (tools/island/verify-scene-jump.mjs checks those views reached
+ * from each other), or one that only places the camera (camera-eval.mjs). Any other js may change
+ * what no jump resets (the GUI's settings, Tune, debug flags, a uniform): capture-set ends that
+ * view's page after it. */
+export const jumpClean = ( name ) => ! VIEWS[ name ].eval || VIEWS_EVALS.has( VIEWS[ name ].eval ) || VIEWS[ name ].places === true;
 
 /** Adds the view to VIEWS, so viewEval and every reader of VIEWS take it. */
 function define( { name, q = '', eval: js, crops, like } ) {
@@ -89,7 +92,8 @@ function define( { name, q = '', eval: js, crops, like } ) {
 	const anchors = crops ?? base?.crops ?? [];
 	const bad = anchors.filter( ( a ) => ! ANCHORS.has( a ) );
 	if ( bad.length ) throw new Error( `ad-hoc view ${ name }: unknown crop anchor ${ bad.join( ', ' ) } (the table's: ${ [ ...ANCHORS ].join( ', ' ) })` );
-	VIEWS[ name ] = { q: query, eval: evalJs, crops: anchors, adhoc: true, like: likeName ?? undefined,
+	const places = ( ! likeName || jumpClean( likeName ) ) && ( ! js || onlyPlacesCamera( js, CAMERA_EVAL ) );
+	VIEWS[ name ] = { q: query, eval: evalJs, crops: anchors, adhoc: true, like: likeName ?? undefined, places,
 		def: hash( JSON.stringify( [ query, evalJs ?? '', anchors ] ) ) };
 
 }

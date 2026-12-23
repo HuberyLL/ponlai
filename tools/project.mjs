@@ -88,7 +88,7 @@ export default Object.freeze( {
 		// the sources whose change can change a stored reference's pixels, per kind of reference
 		// (tools/kit/reference.mjs, TOOL_FILES)
 		toolFiles: Object.freeze( {
-			set: Object.freeze( [ 'tools/kit/capture.mjs', 'tools/kit/capture-browser.mjs', 'tools/kit/parity/capture-set.mjs', 'tools/island/parity/views.mjs', 'tools/kit/parity/adhoc.mjs' ] ),
+			set: Object.freeze( [ 'tools/kit/capture.mjs', 'tools/kit/capture-browser.mjs', 'tools/kit/parity/capture-set.mjs', 'tools/island/parity/views.mjs', 'tools/kit/parity/adhoc.mjs', 'tools/kit/parity/camera-eval.mjs' ] ),
 			clip: Object.freeze( [ 'tools/kit/parity/capture-clip.mjs', 'tools/kit/capture-browser.mjs', 'tools/island/parity/views.mjs', 'tools/island/parity/clips.mjs' ] ),
 		} ),
 		// what a production build reads (tools/kit/reference.mjs, BUILD_INPUTS)
