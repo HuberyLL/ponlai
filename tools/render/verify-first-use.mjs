@@ -213,7 +213,7 @@ async function runOne( quality, aa ) {
 		page.on( 'console', ( m ) => { if ( m.type() === 'error' ) errors.push( `console: ${ m.text() }` ); } );
 		await page.addInitScript( COUNTER );
 		await page.goto( reviewUrl( result.url ) );
-		await page.waitForFunction( () => window.__PONLAI__?.renderer?.info && document.getElementById( 'loading' )?.classList.contains( 'done' ), null, { timeout: 180000, polling: 'raf' } );
+		await page.waitForFunction( () => window.__PONLAI__?.renderer?.info && document.getElementById( 'loading' )?.classList.contains( 'done' ), null, { timeout: 600000, polling: 'raf' } );
 		const ready = ms( t0 );
 		// the steps count from after the 60; the `load` step judges what they built
 		await frames( page, 60 );

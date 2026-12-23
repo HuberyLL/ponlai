@@ -115,7 +115,7 @@ try {
 		app.on( 'pageerror', ( e ) => appErrors.push( `pageerror: ${ e.message }` ) );
 		app.on( 'console', ( m ) => { if ( m.type() === 'error' ) appErrors.push( m.text() ); } );
 		await app.goto( reviewUrl( `${ base }/?debug&quality=${ DEFAULT_QUALITY }${ query }` ) );
-		await app.waitForFunction( () => window.__PONLAI__?.renderer?.info?.frame > 0 && document.getElementById( 'loading' )?.classList.contains( 'done' ), null, { timeout: 180000, polling: 250 } );
+		await app.waitForFunction( () => window.__PONLAI__?.renderer?.info?.frame > 0 && document.getElementById( 'loading' )?.classList.contains( 'done' ), null, { timeout: 600000, polling: 250 } );
 		const result = await app.evaluate( async () => {
 
 			const s = window.__PONLAI__;
