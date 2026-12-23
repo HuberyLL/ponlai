@@ -152,7 +152,7 @@ const viewsFile = join( out, 'views.json' );
 writeFileSync( viewsFile, JSON.stringify( views, null, '\t' ) );
 console.log( `verify-live-options: ${ options.length } options${ presets ? ' and the presets' : '' }, ${ pairs.length } pairs: ${ pairs.map( ( p ) => p.name ).join( ' ' ) }` );
 
-const capture = spawnSync( process.execPath, [ 'tools/kit/parity/capture-set.mjs', baseUrl, out, '--views-file', viewsFile, ...( size ? [ '--size', size ] : [] ) ], { stdio: 'inherit' } );
+const capture = spawnSync( process.execPath, [ 'tools/kit/parity/capture-set.mjs', baseUrl, out, '--views-file', viewsFile, '--rest', 'full', ...( size ? [ '--size', size ] : [] ) ], { stdio: 'inherit' } );
 if ( capture.status !== 0 ) {
 
 	console.error( `verify-live-options: capture-set.mjs failed (exit ${ capture.status })` );

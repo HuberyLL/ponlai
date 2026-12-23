@@ -25,6 +25,9 @@
 //   --repeat                 capture each view twice and compare the two
 //   --jobs <n>               pages at once; default one per 5 captures (repeats counted), at most 2;
 //                            always one while the user plays
+//   --rest <short|full>      how long a paused temporal page rests before its picture: `short`, a quarter of
+//                            the frames, enough to look at; `full`, for a picture that is measured or shown
+//                            for good. Default short, and always full with --reference, --check and --repeat
 //   --retries <n>            fresh-page retries of a failed view or a failed page start; default 1
 //   --timeout <ms>           capture.mjs's waits for the page; default 240000
 //   --page-per-view          a fresh page for every view
@@ -143,7 +146,7 @@ for ( let i = 0; i < args.length; i ++ ) {
 
 }
 const known = [ 'repeat', 'quality', 'aa', 'q', 'views', 'view', 'views-file', 'sweep', 'jobs', 'retries', 'timeout', 'size', 'runs', 'task', 'procedure', 'sha',
-	'reference', 'check', 'ref-url', 'diff', 'recapture-reference', 'page-per-view' ];
+	'reference', 'check', 'ref-url', 'diff', 'recapture-reference', 'page-per-view', 'rest' ];
 const unknown = Object.keys( options ).filter( ( k ) => ! known.includes( k ) );
 const mode = options.reference ? 'reference' : options.check ? 'check' : 'plain';
 const positionals = mode === 'reference' ? 1 : 2;
@@ -167,6 +170,10 @@ const quality = options.quality ?? PROJECT.quality;
 let common = `debug&paused&t=12&quality=${ quality }`;
 if ( options.aa ) common += `&aa=${ options.aa }`;
 if ( options.q ) common += `&${ options.q }`;
+const rest = mode !== 'plain' || options.repeat ? 'full' : options.rest ?? 'short';
+if ( ! [ 'short', 'full' ].includes( rest ) ) { console.error( `bad --rest ${ rest } (short or full)` ); process.exit( 2 ); }
+// (a page reads the first of a repeated option: the set's own comes before it)
+if ( rest === 'short' && PROJECT.page.shortRest ) common += `&${ PROJECT.page.shortRest }`;
 const captures = views.length * ( options.repeat ? 2 : 1 );
 // Captures are GPU-bound: 2 pages at once give about 1.75 times one page's throughput, 3 about 2
 // times with the slowest views taking twice as long as at 2, 4 hardly more. An extra page costs a
@@ -234,6 +241,9 @@ async function captureGroup( url, dir, list ) {
 	};
 	// pages in a row that ended before asking for a view, and why the last one did
 	let failedStarts = 0, startError = null;
+	// the views in a row whose page never came up: at two different ones it is the build that is
+	// broken, and the views still to come would only hold the GPU in turn
+	const noPage = new Set();
 	// serves items of one kind (first or repeat) until none is left
 	const runPage = ( repeat ) => new Promise( ( resolve ) => {
 
@@ -241,9 +251,6 @@ async function captureGroup( url, dir, list ) {
 			'--timeout', String( timeout ), ...( options[ 'page-per-view' ] ? [ '--page-per-view' ] : [] ), ...passThrough ] ),
 		{ cwd: REPO, stdio: [ 'ignore', 'pipe', 'pipe', 'ipc' ] } );
 		let output = [], current = null, timer = null, killer = null, writing = Promise.resolve(), asked = false;
-	// the views in a row whose page never came up: at two different ones it is the build that is
-	// broken, and the views still to come would only hold the GPU in turn
-	const noPage = new Set();
 		const stderr = [];
 		child.stdout.on( 'data', ( d ) => output.push( d ) );
 		child.stderr.on( 'data', ( d ) => { output.push( d ); stderr.push( d ); } );
@@ -300,6 +307,7 @@ async function captureGroup( url, dir, list ) {
 				flushLog( item, m.log );
 				if ( m.ok ) {
 
+					noPage.clear();
 					done.push( [ item.view, item.suffix ] );
 					console.log( `${ item.key } rc=0 ${ m.mode }${ m.from ? ` from ${ m.from }` : '' } ${ m.seconds.toFixed( 1 ) } s${ m.worldSeconds >= 0.5 ? ` (+${ m.worldSeconds.toFixed( 1 ) } s loading its world)` : '' }${ m.lockSeconds >= 0.5 ? ` (+${ m.lockSeconds.toFixed( 1 ) } s waiting for the GPU lock)` : '' }` );
 
@@ -319,7 +327,6 @@ async function captureGroup( url, dir, list ) {
 
 			}
 
-					noPage.clear();
 		} );
 		child.on( 'close', async ( code, signal ) => {
 

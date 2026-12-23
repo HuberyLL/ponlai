@@ -31,6 +31,9 @@ export default Object.freeze( {
 		// the first too: packages/render/post/Pipeline.ts freezes the exposure while it is set)
 		clip: '__PONLAI_CLIP__',
 		clipNotes: '__PONLAI_CLIP_NOTES__',
+		// the option that rests a paused temporal page for fewer frames, for pictures to look at
+		// (tools/kit/parity/capture-set.mjs --rest); null: it has none
+		shortRest: 'tier.taa.restSequence=32',
 	} ),
 
 	// the title of the notices the tools post (tools/kit/display-gate.mjs)
