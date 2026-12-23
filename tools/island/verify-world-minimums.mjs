@@ -59,7 +59,6 @@
 // Exit codes: 0 every world holds its least, or the run was skipped; 1 a world falls short; 2 bad
 // usage.
 import '../kit/help.mjs';
-import '../kit/qos.mjs';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';

@@ -69,8 +69,8 @@ for each state of the generator's sources.
 ## Work for the CPU
 
 Threads that ask for more cores than the machine has make everything on it late, a virtual machine
-beside them first. Lowering their priority does not help: the scheduler then keeps them on the
-efficiency cores, and the same work takes about three times as long. The tools bound how much runs at once:
+beside them first. The tools bound how much runs at once, and the checks keep the ordinary priority
+([Process priority](#process-priority)):
 
 - One `npm run check` at a time, on a little over half of the cores (`tools/check.mjs`).
 - One verifier that spreads its work over the cores at a time (`worldTurn` in
@@ -176,6 +176,12 @@ tools with the application policy instead. Every tool that imports `tools/kit/gp
 raise their own priority too. `gpu-lock.mjs run` and `job.mjs` start their commands with the
 application policy. A new CPU-heavy tool imports `tools/kit/qos.mjs` first; a one-off script runs
 through `node tools/kit/qos.mjs <command>`.
+
+The checks are the exception: `npm run check` and the verifiers that take a `worldTurn` keep the
+ordinary priority, that of a virtual machine on the same computer. With the application policy a check
+is about a tenth faster, but such a machine wakes up as much as a second late for as long as it runs.
+A priority below the ordinary one is no option: the utility class makes the same work take about
+three times as long.
 
 ## Headed runs
 

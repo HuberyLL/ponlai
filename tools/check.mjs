@@ -25,7 +25,8 @@
 // is that tree's hash with the node version. The world's verifiers also keep a record each, keyed
 // by the sources they load (tools/island/verify-cache.mjs holds both).
 //
-// One check runs at a time on the machine; the others wait their turn, first come, first served.
+// One check runs at a time on the machine; the others wait their turn, first come, first served. Its
+// processes keep the ordinary priority (docs/reference/gpu-lock.md, Process priority).
 //
 // Output: each check's output under a `[check] <name>` line, whole, in the list's order; then a
 // summary line and a line per check with pass or FAIL, its time and why it failed.
@@ -39,8 +40,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appPolicy } from './kit/qos.mjs';
 import { outputDir } from './kit/root.mjs';
+import PROJECT from './project.mjs';
 import { takeTurn } from './kit/turn.mjs';
 import { passRecord } from './island/verify-cache.mjs';
 
@@ -140,14 +141,16 @@ const apart = list === 'slow' || list === 'release';
 const cheap = apart ? share( slow ) : quick;
 const heavy = apart ? share( worlds ) : [];
 
+// with the applications' priority they would hold back whatever has the ordinary one (kit/qos.mjs)
+const env = { ...process.env, [ `${ PROJECT.machine.envPrefix }QOS` ]: 'off' };
+
 function run( name, [ cmd, args ] ) {
 
 	const t = performance.now();
-	const [ file, argv ] = appPolicy( cmd, args );
 	return new Promise( ( resolve ) => {
 
 		const out = [];
-		const child = spawn( file, argv, { cwd: ROOT, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
+		const child = spawn( cmd, args, { cwd: ROOT, env, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
 		child.stdout.on( 'data', ( b ) => out.push( b ) );
 		child.stderr.on( 'data', ( b ) => out.push( b ) );
 		const end = ( status, signal, error ) => resolve( { name, ok: status === 0, out: Buffer.concat( out ), seconds: ( performance.now() - t ) / 1000,
@@ -174,8 +177,7 @@ const start = performance.now();
 
 // A few at once: each only reads the tree, and a pass record is written to a file of its own and
 // renamed into place (tools/island/verify-cache.mjs). The outputs are printed in the list's order.
-// They leave nearly half of the cores: the machine also draws pages, and what else runs on it (a
-// virtual machine, a player's game) has a lower priority than these and gets only what is left.
+// They leave nearly half of the cores: the machine also draws pages.
 const cores = availableParallelism();
 const slots = Math.max( 1, cores - Math.floor( cores * 0.45 ) );
 const done = new Array( cheap.length );

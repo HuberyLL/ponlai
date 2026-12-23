@@ -58,7 +58,6 @@
 // and route passed, and with `--ecology` every group's needs); 1 a kind is short, a run, a route or
 // a need failed, or a source it loads imports shader code; 2 bad usage.
 import '../kit/help.mjs';
-import '../kit/qos.mjs'; // first: the worlds are built here, CPU-heavy
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';

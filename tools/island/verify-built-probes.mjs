@@ -40,7 +40,6 @@
 // sources.
 //
 // Exit codes: 0 every check passed, or the run was skipped; 1 a check failed.
-import '../kit/qos.mjs'; // first: the bakes run with the application policy
 import '../kit/help.mjs';
 import { performance } from 'node:perf_hooks';
 import { bakeChunkProbes, buildChunk, landField, landWindow, windowFootprint } from '../../packages/island/world/Chunks.ts';

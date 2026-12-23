@@ -155,7 +155,8 @@ const storeDir = () => join( mainCheckout(), 'artifacts', 'verify-cache' );
 
 /** Waits until no other verifier that spreads its work over the cores runs on the machine, whichever
  * worktree started it. Such a verifier calls this once its record did not let it skip. Several at once
- * finish no sooner, and their threads leave no core for whatever else the machine runs. */
+ * finish no sooner, and their threads leave no core for whatever else the machine runs. It does not
+ * import kit/qos.mjs either (docs/reference/gpu-lock.md, Process priority). */
 export const worldTurn = () => takeTurn( join( outputDir( mainCheckout(), 'jobs' ), 'world-turns' ), {
 	onWait: ( ahead ) => console.log( `another check of the world runs on this machine: waiting, ${ ahead } before this one` ),
 } );
