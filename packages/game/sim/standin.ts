@@ -33,7 +33,8 @@ import { isHeavy } from './work.ts';
 // to be fed and what it has room for lies ready: then it is fed first (rule 5), or it would go out
 // with all of them resting by it.
 // 5. The work the player set: what a site lacks, carried, goes to it; a site that lacks nothing is
-// built; what it lacks is fetched, the first site's first; a building marked to be fed is fed
+// built; what it lacks is fetched, the first site's first, and what it knows nowhere to get looked
+// for last; a building marked to be fed is fed
 // with what it carries, else with what it fetches (what lies or is stored somewhere before what has
 // to be gathered, what gives most of the supply first), never with what a site lacks; then the
 // other marks, in the order marked, what each gives taken where it stands.
@@ -63,8 +64,16 @@ export class StandInAgent implements Agent {
 	}
 
 	// an item into the bag: taken where it stands, else the way to it: the nearest pile, a store
-	// that holds it, a kind of the land's resources whose own way gives it, else a look round
+	// that holds it, a kind of the land's resources whose own way gives it, one the player marked that
+	// gives it, else a look round
 	private fetch( p: Perception, item: string ): Choice | undefined {
+
+		return this.known( p, item ) ?? this.look( p );
+
+	}
+
+	// the same without the look round
+	private known( p: Perception, item: string ): Choice | undefined {
 
 		const here = p.can.find( ( c ) => ( c.does === 'lift' || c.does === 'withdraw' || c.does === 'harvest' ) && c.gives === item );
 		if ( here ) return here;
@@ -72,7 +81,7 @@ export class StandInAgent implements Agent {
 		return this.find( p, 'approach', ( c ) => c.args.place === GROUND && c.args.item === item )
 			?? this.find( p, 'approach', ( c ) => store( c.args.place ) > 0 )
 			?? this.find( p, 'approach', ( c ) => yieldsOf( c.args.place ).some( ( y ) => y.own && y.item === item ) )
-			?? this.look( p );
+			?? this.find( p, 'approach', ( c ) => p.work.some( ( w ) => w.place === c.args.place && w.gives !== undefined && item in w.gives ) );
 
 	}
 
@@ -182,9 +191,16 @@ export class StandInAgent implements Agent {
 			if ( there ) return there;
 
 		}
+		// (all it knows where to get before a look round for the rest: a large island takes days to look over)
 		for ( const { item } of lacking ) {
 
-			const found = this.fetch( p, item );
+			const found = this.known( p, item );
+			if ( found ) return found;
+
+		}
+		if ( lacking.length > 0 ) {
+
+			const found = this.look( p );
 			if ( found ) return found;
 
 		}
