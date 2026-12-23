@@ -178,6 +178,15 @@ const count = ( text, name ) => {
 const readState = () => { try { return JSON.parse( readFileSync( STATE, 'utf8' ) ); } catch { return null; } };
 const alive = ( pid ) => { try { process.kill( pid, 0 ); return true; } catch { return false; } };
 
+/** Whether a bench's job runs that does not answer yet: one that loads, or waits for a place among the open pages. */
+function starting() {
+
+	if ( ! existsSync( LOG ) ) return false;
+	const last = readFileSync( LOG, 'utf8' ).split( /^(?=\[job\] start )/m ).at( - 1 ), pid = Number( last.match( /^\[job\] start \S+ pid (\d+)/ )?.[ 1 ] );
+	return pid > 0 && ! /^\[done\] /m.test( last ) && alive( pid );
+
+}
+
 /** Prints the lines the bench answers with; returns its exit code. */
 function ask( state, command, o ) {
 
@@ -211,7 +220,7 @@ async function client( { command, o } ) {
 	const state = readState(), open = state && alive( state.pid );
 	if ( command === 'stop' ) {
 
-		if ( ! open ) { console.log( 'no bench is open' ); return 0; }
+		if ( ! open && ! starting() ) { console.log( 'no bench is open' ); return 0; }
 		return spawnSync( process.execPath, [ JOB, 'stop', LOG ], { stdio: 'inherit' } ).status ?? 1;
 
 	}
@@ -224,6 +233,7 @@ async function client( { command, o } ) {
 
 	}
 	if ( open ) throw new Usage( `a bench is open here (views ${ state.views.join( ', ' ) }): use it, or look.mjs stop` );
+	if ( starting() ) throw new Usage( `a bench of this checkout is starting, or waits for a place among the open pages (${ LOG }): wait for it, or look.mjs stop` );
 	// checked here, so that a wrong option costs no page
 	const { selectViews } = await import( './parity/adhoc.mjs' );
 	if ( ! o.views && ! o.view && ! o[ 'views-file' ] ) throw new Usage( 'start needs --views <a,b,c>, --view or --views-file' );
@@ -236,8 +246,10 @@ async function client( { command, o } ) {
 	rmSync( STATE, { force: true } );
 	const started = spawnSync( process.execPath, [ JOB, 'start', '--log', LOG, '--', process.execPath, SELF, 'bench', JSON.stringify( o ) ], { cwd: checkout, encoding: 'utf8' } );
 	if ( started.status !== 0 ) throw new Error( `the bench's job did not start:\n${ started.stderr }${ started.stdout }` );
-	for ( const deadline = Date.now() + 90000; ! readState(); ) {
+	for ( let deadline = Date.now() + 90000; ! readState(); ) {
 
+		// (the wait for a place among the open pages may last many minutes and is no failure)
+		if ( /waiting for a place\s*$/.test( readFileSync( LOG, 'utf8' ) ) ) deadline = Date.now() + 90000;
 		if ( Date.now() > deadline || /^\[done\] /m.test( readFileSync( LOG, 'utf8' ) ) ) throw new Error( `the bench did not start; its log ends:\n${ readFileSync( LOG, 'utf8' ).split( '\n' ).slice( - 12 ).join( '\n' ) }` );
 		await new Promise( ( r ) => setTimeout( r, 100 ) );
 
