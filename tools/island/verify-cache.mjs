@@ -24,7 +24,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { ROOT as TOP } from '../kit/root.mjs';
+import { ROOT as TOP, outputDir } from '../kit/root.mjs';
+import { takeTurn } from '../kit/turn.mjs';
 
 const ROOT = TOP + sep;
 
@@ -143,13 +144,21 @@ function git( ...args ) {
 
 }
 
-function storeDir() {
+function mainCheckout() {
 
 	const common = git( 'rev-parse', '--path-format=absolute', '--git-common-dir' );
-	const top = common && common.endsWith( '/.git' ) ? dirname( common ) : ROOT;
-	return join( top, 'artifacts', 'verify-cache' );
+	return common && common.endsWith( '/.git' ) ? dirname( common ) : ROOT;
 
 }
+
+const storeDir = () => join( mainCheckout(), 'artifacts', 'verify-cache' );
+
+/** Waits until no other verifier that spreads its work over the cores runs on the machine, whichever
+ * worktree started it. Such a verifier calls this once its record did not let it skip. Several at once
+ * finish no sooner, and their threads leave no core for whatever else the machine runs. */
+export const worldTurn = () => takeTurn( join( outputDir( mainCheckout(), 'jobs' ), 'world-turns' ), {
+	onWait: ( ahead ) => console.log( `another check of the world runs on this machine: waiting, ${ ahead } before this one` ),
+} );
 
 /** For a check that is no verifier with an import graph (tools/check.mjs, keyed by the tree it
  * checked); `parts` is everything its verdict depends on. */

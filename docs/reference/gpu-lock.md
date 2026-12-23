@@ -13,6 +13,7 @@ Contents:
 
 - [Modes and slots](#modes-and-slots)
 - [Open pages](#open-pages)
+- [Work for the CPU](#work-for-the-cpu)
 - [Holding a slot](#holding-a-slot)
 - [The queue and the levels](#the-queue-and-the-levels)
 - [Copies of the lock](#copies-of-the-lock)
@@ -64,6 +65,20 @@ A page loads faster when its world is made already. The dev servers of all workt
 of generated worlds
 ([tools/repo/vite-world-store.mjs](../../tools/repo/vite-world-store.mjs)), so a world is generated once
 for each state of the generator's sources.
+
+## Work for the CPU
+
+Threads that ask for more cores than the machine has make everything on it late, a virtual machine
+beside them first. Lowering their priority does not help: the scheduler then keeps them on the
+efficiency cores, and the same work takes about three times as long. The tools bound how much runs at once:
+
+- One `npm run check` at a time (`tools/check.mjs`).
+- One verifier that spreads its work over the cores at a time (`worldTurn` in
+  [tools/island/verify-cache.mjs](../../tools/island/verify-cache.mjs)). A new one calls it after its record
+  did not let it skip.
+- A captured page is told it has 8 cores, so it generates a world with 6 workers.
+
+A program started by hand has no such bound: give it one of its own (`blender -t 8`).
 
 ## Holding a slot
 

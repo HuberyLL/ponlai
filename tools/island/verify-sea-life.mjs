@@ -73,7 +73,7 @@ import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { beachShare } from '../../packages/island/world/Terrain.ts';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 import { PALMS } from '../../packages/island/things/palm/Place.ts';
-import { refuseShaders, verifyCache } from './verify-cache.mjs';
+import { refuseShaders, verifyCache, worldTurn } from './verify-cache.mjs';
 
 const SIZES = [ 'small', 'medium', 'large' ];
 
@@ -1503,6 +1503,7 @@ async function main() {
 	const o = parseArgs( process.argv.slice( 2 ) );
 	const cache = refuseShaders( verifyCache( import.meta.url ) );
 	if ( ! o.json && ! o.ecology ) cache.check();
+	await worldTurn();
 	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, birds: o.birds, crabs: o.crabs, span: o.span, ecology: o.ecology, day: o.day, days: o.days } ) ) );
 	const cores = availableParallelism();
 	const threads = o.threads ?? Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );

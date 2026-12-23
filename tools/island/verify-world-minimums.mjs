@@ -65,7 +65,7 @@ import { availableParallelism, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { assert, assertions } from '../kit/assert-count.mjs';
-import { verifyCache } from './verify-cache.mjs';
+import { verifyCache, worldTurn } from './verify-cache.mjs';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { PALMS } from '../../packages/island/things/palm/Place.ts';
 import { MEADOW } from '../../packages/island/things/arranged/MeadowIslands.ts';
@@ -328,6 +328,7 @@ async function main() {
 	const cache = verifyCache( import.meta.url );
 	// the beaches' table is what a run with it is for: never skipped
 	if ( ! beaches ) cache.check();
+	await worldTurn();
 
 	plantFaults( seeds[ 0 ] );
 

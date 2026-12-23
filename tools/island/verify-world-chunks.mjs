@@ -60,7 +60,7 @@ import { farHeight, floorAt, openSeaBeds, FLOOR_STEP, OPEN_TOP } from '../../pac
 import { SHALLOWS } from '../../packages/island/world/Heights.ts';
 import { VEGETATION_STRIDE } from '../../packages/island/world/types.ts';
 import { hashBuffers, meshClosure, positionKey } from './world-node.mjs';
-import { verifyCache } from './verify-cache.mjs';
+import { verifyCache, worldTurn } from './verify-cache.mjs';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 
 await simplifierReady;
@@ -238,6 +238,7 @@ async function main() {
 	const long = process.argv.includes( '--long' );
 	const cache = verifyCache( import.meta.url );
 	cache.check();
+	await worldTurn();
 	const seeds = argument( '--lands', '1:small,1:medium,1:large' ).split( ',' );
 	for ( const label of seeds ) if ( ! /^\d+:(small|medium|large)$/.test( label ) ) throw new Error( `--lands takes seed:size labels, not ${ label }` );
 	const threads = Number( argument( '--threads', String( Math.max( 1, Math.min( 8, availableParallelism() - 4 ) ) ) ) );

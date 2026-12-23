@@ -52,7 +52,7 @@ import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { TILE_SIDE } from '../../packages/island/world/SeabedTile.ts';
 import { FLOOR_STEP } from '../../packages/island/world/Bathymetry.ts';
 import { SEA_LEVEL } from '../../packages/island/world/ChunkDerived.ts';
-import { verifyCache } from './verify-cache.mjs';
+import { verifyCache, worldTurn } from './verify-cache.mjs';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 import { ROOT } from '../kit/root.mjs';
 
@@ -181,6 +181,7 @@ async function main() {
 
 	const cache = verifyCache( import.meta.url );
 	cache.check();
+	await worldTurn();
 	const seed = Number( argument( '--seed', '1' ) ), size = argument( '--size', 'medium' );
 	if ( ! [ 'small', 'medium', 'large' ].includes( size ) ) throw new Error( `--size takes small, medium or large, not ${ size }` );
 	const threads = Number( argument( '--threads', String( Math.max( 1, Math.min( 8, availableParallelism() - 4 ) ) ) ) );

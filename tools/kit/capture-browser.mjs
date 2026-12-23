@@ -133,6 +133,10 @@ const PAGE_MEMORY = 18 * 1024 ** 3;
 /** ms: how long a set keeps its page when another tool waits for a place. A new page of a world in
  * the store costs under a minute. */
 export const PAGE_LEASE = 4 * 60000;
+/** The cores a page is told it has. It starts a worker for nearly each one to generate a world
+ * (packages/island/world/WorldChunks.ts), and with all of the machine's, two pages at once leave
+ * nothing for the rest of it. */
+const PAGE_CORES = 8;
 
 function profileRoot() {
 
@@ -358,12 +362,14 @@ export async function launchCapture( { viewport, deviceScaleFactor = 1, args = L
 		throw error;
 
 	}
-	await context.addInitScript( () => {
+	await context.addInitScript( ( cores ) => {
 
+		const own = navigator.hardwareConcurrency;
+		Object.defineProperty( navigator, 'hardwareConcurrency', { get: () => Math.min( own, cores ) } );
 		if ( window !== window.top ) return;
 		try { localStorage.clear(); sessionStorage.clear(); } catch { /* storage unavailable */ }
 
-	} );
+	}, PAGE_CORES );
 	const page = context.pages()[ 0 ] ?? await context.newPage();
 	// a persistent context has no Browser object to ask: the same string through the protocol
 	const cdp = await context.newCDPSession( page );
