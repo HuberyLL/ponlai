@@ -40,7 +40,7 @@ export default Object.freeze( {
 	name: 'Ponlai',
 
 	// where the tools write: the folder `root` under a checkout's top, and each kind of output in a
-	// folder under it (`profiles` and `storage` under the main checkout's). The project's
+	// folder under it (`profiles`, `storage` and `worlds` under the main checkout's). The project's
 	// git-ignore holds `root`.
 	output: Object.freeze( {
 		root: 'artifacts',
@@ -60,6 +60,8 @@ export default Object.freeze( {
 		profiles: '.capture-profiles',
 		// the disk clean's settings, state and log (tools/kit/storage.mjs)
 		storage: '.storage',
+		// the generated worlds the dev servers share (tools/repo/vite-world-store.mjs)
+		worlds: '.world-store',
 	} ),
 
 	// the names the tools give what they share across the checkouts on this machine; changing one

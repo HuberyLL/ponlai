@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { assets } from './tools/repo/vite-assets.mjs';
 import { worldGeneratorHash } from './tools/repo/vite-world-generator.mjs';
+import { worldStore } from './tools/repo/vite-world-store.mjs';
 import { fsAllow } from './tools/repo/vite-fs-allow.mjs';
 import { minds } from './tools/repo/vite-minds.mjs';
 
@@ -57,10 +58,11 @@ function licences(): Plugin {
 export default defineConfig( ( { mode } ) => ( {
 	base: './',
 	// assets(): fills the git-ignored public/ from the assets release (tools/repo/vite-assets.mjs);
-	// the world generator's source hash, for the world cache (packages/island/world/WorldCache.ts);
+	// the world generator's source hash, for the world cache (packages/island/world/WorldCache.ts), and
+	// the generated worlds the worktrees' dev servers share (tools/repo/vite-world-store.mjs);
 	// minds(): the dev and preview servers ask the islanders' models for the page, the keys kept on
 	// the server (tools/repo/vite-minds.mjs)
-	plugins: [ licences(), assets(), worldGeneratorHash(), minds() ],
+	plugins: [ licences(), assets(), worldGeneratorHash(), worldStore(), minds() ],
 	server: {
 		// Worktrees for parallel branches live under .claude/. A build or checkout there writes an
 		// index.html inside this root, which would make the dev server reload every open page. The

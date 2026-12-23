@@ -15,5 +15,5 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": [ "packages", "app", "vite.config.ts" ]
+	"include": [ "packages", "app", "tools/repo/world-store", "vite.config.ts" ]
 }
