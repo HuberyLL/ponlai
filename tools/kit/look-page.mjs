@@ -261,7 +261,8 @@ export class LookPage {
 			const worldMs = Date.now() - started;
 			started += await this.slot();
 			await page.evaluate( ( n ) => window[ n.gpuGate ]?.open(), PAGE );
-			await orFail( page.waitForFunction( ( n ) => window[ n.handle ] && window[ n.diagnostics ], PAGE ) );
+			// (as long as the world: a cold build of the shaders beside other pages takes over a minute)
+			await orFail( page.waitForFunction( ( n ) => window[ n.handle ] && window[ n.diagnostics ], PAGE, { timeout: this.timeout * 5 } ) );
 			await orFail( runInPage( page, js, { timeout: this.timeout } ) );
 			await orFail( waitForScene( page, { frames: STABLE.min, timeout: this.timeout } ) );
 			const chunks = await page.evaluate( ( n ) => window[ n.load ]?.timeline?.()?.filter( ( e ) => e.kind === 'chunks' ).pop()?.what ?? null, PAGE );
