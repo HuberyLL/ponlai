@@ -112,6 +112,7 @@ import { createHash } from 'node:crypto';
 import PROJECT from '../project.mjs';
 import { lockState } from './gpu-lock.mjs';
 import { patient, playing } from './playing.mjs';
+import { takeTurn, tickets } from './turn.mjs';
 import { ROOT as REPO, outputDir } from './root.mjs';
 
 // as the project's configuration names them; passed in, since a closure run in the page sees
@@ -269,22 +270,10 @@ export function pageLimit( dir = profileDir() ) {
 // (a slot without `place` is an older copy's, which waits for nobody: waiting for it could be for ever)
 const openPages = ( dir ) => list( dir ).filter( ( f ) => f.endsWith( '.lock' ) ).map( ( f ) => readJson( path.join( dir, f, 'owner.json' ) ) ).filter( ( o ) => o?.place && alive( o.pid ) ).length;
 
-// the live requests, oldest first: `<time>-<pid>`; those of processes gone are removed
-function waiting( dir ) {
-
-	const queue = path.join( dir, 'waiting' ), live = [];
-	for ( const name of list( queue ).sort() ) {
-
-		if ( alive( Number( name.split( '-' )[ 1 ] ) ) ) live.push( name );
-		else rmSync( path.join( queue, name ), { force: true } );
-
-	}
-	return live;
-
-}
+const queueOf = ( dir ) => path.join( dir, 'waiting' );
 
 /** Whether another tool waits for a place that this process's page could free. */
-export const pageWanted = () => waiting( profileDir() ).some( ( name ) => Number( name.split( '-' )[ 1 ] ) !== process.pid );
+export const pageWanted = () => tickets( queueOf( profileDir() ), { others: true } ).length > 0;
 
 function holdsGpuLock() {
 
@@ -297,32 +286,17 @@ function holdsGpuLock() {
 
 }
 
-let ticket = null;
-async function waitForPlace( dir ) {
-
-	if ( holdsGpuLock() ) return;
-	const queue = path.join( dir, 'waiting' ), name = `${ Date.now() }-${ process.pid }`;
-	mkdirSync( queue, { recursive: true } );
-	ticket = path.join( queue, name );
-	writeFileSync( ticket, '' );
-	const started = Date.now();
-	let said = false;
-	for ( ;; ) {
-
-		if ( waiting( dir )[ 0 ] === name && openPages( dir ) < pageLimit( dir ) ) return;
-		if ( ! said && Date.now() - started > 3000 ) { said = true; console.error( `[pages] ${ openPages( dir ) } of ${ pageLimit( dir ) } pages open: waiting for a place` ); }
-		await new Promise( ( resolve ) => setTimeout( resolve, 400 ) );
-
-	}
-
-}
+// Resolves to a function that lets the next one look for a place, once this one's slot is taken.
+const waitForPlace = async ( dir ) => holdsGpuLock() ? () => {} : takeTurn( queueOf( dir ), {
+	free: () => openPages( dir ) < pageLimit( dir ),
+	onWait: () => console.error( `[pages] ${ openPages( dir ) } of ${ pageLimit( dir ) } pages open: waiting for a place` ),
+} );
 
 let held = null;
 function release() {
 
-	if ( ticket ) rmSync( ticket, { force: true } );
 	if ( held ) rmSync( held, { recursive: true, force: true } );
-	held = ticket = null;
+	held = null;
 
 }
 let installed = false;
@@ -347,12 +321,10 @@ export async function reservePage( { url = null } = {} ) {
 	const dir = profileDir();
 	mkdirSync( dir, { recursive: true } );
 	installRelease();
-	await waitForPlace( dir );
+	const next = await waitForPlace( dir );
 	const slot = await takeSlot( dir, url );
 	held = path.join( dir, `${ slot }.lock` );
-	// (the ticket goes once the slot is seen to be taken)
-	if ( ticket ) rmSync( ticket, { force: true } );
-	ticket = null;
+	next();
 	reserved = { dir, slot };
 
 }

@@ -25,6 +25,8 @@
 // is that tree's hash with the node version. The world's verifiers also keep a record each, keyed
 // by the sources they load (tools/island/verify-cache.mjs holds both).
 //
+// One check runs at a time on the machine; the others wait their turn, first come, first served.
+//
 // Output: each check's output under a `[check] <name>` line, whole, in the list's order; then a
 // summary line and a line per check with pass or FAIL, its time and why it failed.
 //
@@ -38,6 +40,8 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appPolicy } from './kit/qos.mjs';
+import { outputDir } from './kit/root.mjs';
+import { takeTurn } from './kit/turn.mjs';
 import { passRecord } from './island/verify-cache.mjs';
 
 const ROOT = path.resolve( path.dirname( fileURLToPath( import.meta.url ) ), '..' );
@@ -154,6 +158,15 @@ function run( name, [ cmd, args ] ) {
 	} );
 
 }
+
+// One check at a time on the machine, whichever worktree starts it: each uses every core, and
+// several at once (a few branches merged together) leave none for what else the machine runs.
+const main = ( () => {
+
+	try { return path.dirname( execFileSync( 'git', [ 'rev-parse', '--path-format=absolute', '--git-common-dir' ], { cwd: ROOT, encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } ).trim() ); } catch { return ROOT; }
+
+} )();
+await takeTurn( path.join( outputDir( main, 'jobs' ), 'check-turns' ), { onWait: ( ahead ) => console.log( `[check] another check runs on this machine: waiting, ${ ahead } before this one` ) } );
 
 const show = ( r ) => process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` );
 const results = [];

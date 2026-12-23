@@ -56,6 +56,7 @@ tools already waiting follow it.
 
 - A set gives its place up after four minutes when another tool waits, and goes on with a new page.
 - A bench of `tools/kit/look.mjs` that stands idle closes its page when another tool waits.
+- A script of your own that keeps a page open closes it when it stands idle and `pageWanted()` holds.
 - A tool that opens a page takes its place first (`reservePage`) and the GPU lock after it. The other
   way round, tools could wait for each other for ever.
 
