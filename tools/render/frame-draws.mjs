@@ -23,6 +23,7 @@
 //   --by pass|kind   how the table is grouped (pass)
 //   --times          the GPU time of each pass too (`?profile`); on a busy machine only their shares mean
 //                    anything (tools/render/profile-frame.mjs measures a change of time)
+//   --script         the page's functions with the most time of their own, over 30 frames after the count
 //   --memory         the page's GPU textures and buffers, and the arrays its geometries keep
 //   --json file      writes every row there; --compare reads two such files and prints what changed
 //
@@ -36,9 +37,10 @@
 import '../kit/help.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { startCpuProfile } from '../kit/cpuprofile.mjs';
 import PROJECT from '../project.mjs';
 
-const USAGE = 'usage: node tools/render/frame-draws.mjs [url] [--views a,b] [--view "name:query[::js]"]... [--views-file f] [--q extra] [--size WxH@dpr] [--frames n] [--top n] [--by pass|kind] [--times] [--memory] [--json f] | --compare a.json b.json (--help: the manual)';
+const USAGE = 'usage: node tools/render/frame-draws.mjs [url] [--views a,b] [--view "name:query[::js]"]... [--views-file f] [--q extra] [--size WxH@dpr] [--frames n] [--top n] [--by pass|kind] [--times] [--script] [--memory] [--json f] | --compare a.json b.json (--help: the manual)';
 const usage = ( why ) => {
 
 	console.error( `${ why }\n${ USAGE }` );
@@ -52,7 +54,7 @@ for ( let i = 0; i < argv.length; i ++ ) {
 	const a = argv[ i ];
 	if ( ! a.startsWith( '--' ) ) { url = a; continue; }
 	const k = a.slice( 2 );
-	if ( k === 'times' || k === 'memory' ) o[ k ] = true;
+	if ( k === 'times' || k === 'memory' || k === 'script' ) o[ k ] = true;
 	else if ( k === 'compare' ) o.compare = [ argv[ ++ i ], argv[ ++ i ] ];
 	else if ( k === 'view' ) o.view.push( argv[ ++ i ] );
 	else if ( [ 'views', 'views-file', 'q', 'size', 'frames', 'top', 'by', 'json' ].includes( k ) ) o[ k ] = argv[ ++ i ];
@@ -347,6 +349,24 @@ try {
 				const all = Object.values( sums ).reduce( ( a, b ) => a + b, 0 ), js = list.map( ( r ) => r.js ).sort( ( a, b ) => a - b );
 				console.log( `GPU ${ all.toFixed( 1 ) } ms a frame over ${ list.length } frames, script ${ js[ js.length >> 1 ]?.toFixed( 1 ) } ms (shares only, unless the machine was idle)` );
 				for ( const [ k, v ] of Object.entries( sums ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).slice( 0, 25 ) ) console.log( `    ${ k.padEnd( 40 ) } ${ v.toFixed( 2 ).padStart( 8 ) } ms ${ ( v / all * 100 ).toFixed( 1 ).padStart( 6 ) } %` );
+
+			}
+			if ( o.script ) {
+
+				const profile = await startCpuProfile( page );
+				const over = await page.evaluate( async ( h ) => {
+
+					const s = window[ h ], f0 = s.renderer.info.frame;
+					s.loop.start();
+					while ( s.renderer.info.frame < f0 + 30 ) await new Promise( ( resolve ) => requestAnimationFrame( resolve ) );
+					await s.loop.stop();
+					return s.renderer.info.frame - f0;
+
+				}, PROJECT.page.handle );
+				const file = path.resolve( o.json ? path.dirname( o.json ) : 'artifacts', `${ names[ i ] }.cpuprofile` );
+				view.script = ( await profile.stop() ).write( file, over );
+				console.log( `\nscript over ${ over } frames (${ file })` );
+				for ( const [ title, list ] of Object.entries( view.script ) ) if ( Array.isArray( list ) ) { console.log( `  ${ title }` ); for ( const f of list ) console.log( `    ${ JSON.stringify( f ) }` ); }
 
 			}
 
