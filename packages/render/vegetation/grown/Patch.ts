@@ -4,7 +4,7 @@
 // another close into one cover. What lies has fallen: each piece comes to rest on those already
 // there (`Pile`), so a leaf leans on the leaf under it and nothing hovers.
 import { fbm2, mulberry32, smoothstep, type Rng } from '../../util/noise.ts';
-import { type Vec, along, cross, gauss, mix, squareTo, turn, unit } from './Axis.ts';
+import { type Vec, along, cross, dot, gauss, mix, squareTo, turn, unit } from './Axis.ts';
 import type { Bearing } from './Blade.ts';
 import { GrownMesh } from './GrownMesh.ts';
 import { type Member, type Span, addAny } from './Ring.ts';
@@ -82,6 +82,9 @@ class Pile {
 
 }
 
+/** the steepest a fallen piece lies: past this it slides flat */
+const STEEP = 0.32;
+
 function settle( mesh: GrownMesh, piece: GrownMesh, x: number, z: number, slant: Vec, pile: Pile, soft: number ): void {
 
 	const points: Vec[] = [];
@@ -96,21 +99,25 @@ function settle( mesh: GrownMesh, piece: GrownMesh, x: number, z: number, slant:
 		sh += pile.height( x + p[ 0 ], z + p[ 2 ] );
 
 	}
-	const n = points.length, mx = sx / n, mz = sz / n, mh = sh / n;
-	let xx = 1e-9, zz = 1e-9, xz = 0, xh = 0, zh = 0;
+	const n = points.length, mx = sx / n, mz = sz / n, mh = sh / n, my = points.reduce( ( sum, p ) => sum + p[ 1 ], 0 ) / n;
+	let xx = 1e-9, zz = 1e-9, xz = 0, xh = 0, zh = 0, xy = 0, zy = 0;
 	for ( const p of points ) {
 
-		const a = p[ 0 ] - mx, b = p[ 2 ] - mz, h = pile.height( x + p[ 0 ], z + p[ 2 ] ) - mh;
+		const a = p[ 0 ] - mx, b = p[ 2 ] - mz, h = pile.height( x + p[ 0 ], z + p[ 2 ] ) - mh, y = p[ 1 ] - my;
 		xx += a * a;
 		zz += b * b;
 		xz += a * b;
 		xh += a * h;
 		zh += b * h;
+		xy += a * y;
+		zy += b * y;
 
 	}
-	const det = xx * zz - xz * xz || 1e-12, gx = Math.max( - 0.8, Math.min( 0.8, ( xh * zz - zh * xz ) / det ) ), gz = Math.max( - 0.8, Math.min( 0.8, ( zh * xx - xh * xz ) / det ) );
-	const up = unit( [ - gx + slant[ 0 ], 1, - gz + slant[ 2 ] ] ), about = cross( [ 0, 1, 0 ], up ), s = Math.hypot( ...about ), axis: Vec = s > 1e-6 ? unit( about ) : [ 1, 0, 0 ], angle = Math.asin( Math.min( 1, s ) );
-	const spin = ( p: Vec ) => turn( [ p[ 0 ] - mx, p[ 1 ], p[ 2 ] - mz ], axis, angle );
+	const det = xx * zz - xz * xz || 1e-12, gx = Math.max( - STEEP, Math.min( STEEP, ( xh * zz - zh * xz ) / det ) ), gz = Math.max( - STEEP, Math.min( STEEP, ( zh * xx - xh * xz ) / det ) );
+	// (its own plane, as it curled, is laid on that one)
+	const own = unit( [ - ( xy * zz - zy * xz ) / det, 1, - ( zy * xx - xy * xz ) / det ] ), up = unit( [ - gx + slant[ 0 ], 1, - gz + slant[ 2 ] ] );
+	const about = cross( own, up ), s = Math.hypot( ...about ), axis: Vec = s > 1e-6 ? unit( about ) : [ 1, 0, 0 ], angle = Math.atan2( s, dot( own, up ) );
+	const spin = ( p: Vec ) => turn( [ p[ 0 ] - mx, p[ 1 ] - my, p[ 2 ] - mz ], axis, angle );
 	// it sinks until nearly all of it is clear of what lies there: a leaf gives a little where it touches
 	const gaps = points.map( ( p ) => {
 

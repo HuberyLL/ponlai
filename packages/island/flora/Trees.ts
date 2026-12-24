@@ -29,7 +29,7 @@ const BARK: Rind = {
 };
 export const CANOPY_TREE: PlantNumbers = {
 	name: 'canopy-tree', habit: 'branched', height: 16, fork: 3.4, stems: 2, apart: 0.42,
-	crown: { radius: 8.5, depth: 9, lobes: 24, lobe: [ 0.2, 0.36 ], flat: 0.62, uneven: 0.8 }, light: 620, step: 0.32, keep: 0.6, waver: 0.2, rise: 0.05, twig: 0.0065, pipe: 2.15,
-	surface: 'bark', age: [ 0.8, 0.45 ], flare: { by: 0.9, over: 0.55, roots: 5 }, spray: { shoot: SPRAY, variants: 9, size: [ 0.75, 1.2 ], below: 0.02, share: 0.75, out: 0.5, sky: 0.9, age: [ 0.42, 0.62 ] }, shade: 5,
+	crown: { radius: 8.5, depth: 9, lobes: 24, lobe: [ 0.2, 0.36 ], flat: 0.62, uneven: 0.8 }, light: 1500, step: 0.19, keep: 0.6, waver: 0.2, rise: 0.05, twig: 0.0052, pipe: 2.15,
+	surface: 'bark', age: [ 0.8, 0.45 ], flare: { by: 0.9, over: 0.55, roots: 5 }, spray: { shoot: SPRAY, variants: 9, size: [ 0.75, 1.2 ], below: 0.012, share: 0.6, out: 0.5, sky: 0.9, age: [ 0.42, 0.62 ] }, shade: 12,
 	surfaces: { leaf: LEAVES, twig: TWIG, bark: BARK },
 };

@@ -8,35 +8,35 @@ import type { Ring } from '../../render/vegetation/grown/Ring.ts';
 import type { Shoot } from '../../render/vegetation/grown/Shoot.ts';
 import type { Rind, Sheet } from '../../render/vegetation/grown/Surface.ts';
 
-const PINNA_OUTLINE = { widest: 0.22, base: 0.3, tip: 0.62, foot: 0.25 };
+const PINNA_OUTLINE = { widest: 0.24, base: 0.3, tip: 0.42, foot: 0.3 };
 
 /** a sword fern's leaflet: 3 to 4 cm, blunt, its margin scalloped, an ear at its upper foot */
 const SWORD_PINNA: Blade = {
-	kind: 'blade', surface: 'pinna', length: 0.04, width: 0.0115, outline: PINNA_OUTLINE, rows: 36, columns: 4,
-	bend: { arc: 0.35, sweep: 0.3, weight: 0.15 }, fold: 0.1, cup: - 0.35, margin: { kind: 'round', count: 9, depth: 0.09 }, ear: 0.35,
-	ages: { tip: 0.07, edge: 0.03 }, vary: 0.24,
+	kind: 'blade', surface: 'pinna', length: 0.05, width: 0.0128, outline: PINNA_OUTLINE, rows: 36, columns: 6,
+	bend: { arc: 0.55, sweep: 0.14, weight: 0.12, wander: 0.05 }, fold: 0.1, cup: - 0.55, wave: { count: 2.5, height: 0.12 }, margin: { kind: 'round', count: 9, depth: 0.09 }, ear: 0.35,
+	ages: { tip: 0.07, edge: 0.03 }, vary: 0.16,
 };
 
 const SWORD_FROND: Shoot = {
-	kind: 'shoot', length: 0.78, radius: [ 0.0021, 0.0005 ], surface: 'rachis', sides: 6, steps: 44, groove: 0.3,
-	bend: { arc: 0.4, weight: 0.45, limp: 0.9, wander: 0.05, waves: 1.6 },
-	bare: 0.13, rank: 'alternate', count: 118, crowd: 1.25, outline: { widest: 0.38, base: 0.42, tip: 0.55, foot: 0.34, end: 0.1 }, narrow: 0.45,
-	angle: [ 1.52, 1.0 ], lift: 0.1, tilt: 0.16, member: SWORD_PINNA, terminal: true, vary: 0.17, missing: 0.02, aged: - 0.1, woody: 0.25,
+	kind: 'shoot', length: 0.64, radius: [ 0.0021, 0.0007 ], surface: 'rachis', sides: 6, steps: 44, groove: 0.3,
+	bend: { arc: 0.45, weight: 0.5, limp: 0.7, wander: 0.05, waves: 1.6 },
+	bare: 0.1, rank: 'alternate', count: 82, crowd: 1.15, outline: { widest: 0.48, base: 0.42, tip: 0.36, foot: 0.4, end: 0.22 }, narrow: 0.4,
+	angle: [ 1.56, 1.22 ], lift: 0.06, tilt: 0.12, member: SWORD_PINNA, terminal: true, vary: 0.13, missing: 0.02, aged: - 0.1, woody: 0.2,
 };
 
-const LIVE: Ring = { kind: 'ring', count: [ 13, 19 ], member: SWORD_FROND, rise: [ 1.5, 0.45 ], open: 1.1, radius: [ 0.008, 0.045 ], drop: [ 0, 0.015 ], size: [ 0.82, 1 ], age: [ 0.3, 0.66 ], weight: [ 0.5, 1.4 ], lightness: [ 1.1, 0.95 ], warmth: [ 0.2, 0 ], vary: 0.24 };
+const LIVE: Ring = { kind: 'ring', count: [ 13, 19 ], member: SWORD_FROND, rise: [ 1.42, 0.35 ], open: 0.85, radius: [ 0.008, 0.045 ], drop: [ 0, 0.015 ], size: [ 0.82, 1 ], age: [ 0.3, 0.66 ], weight: [ 0.5, 1.4 ], lightness: [ 1.1, 0.95 ], warmth: [ 0.2, 0 ], vary: 0.24 };
 const DEAD: Ring = { kind: 'ring', count: [ 2, 5 ], member: { ...SWORD_FROND, missing: 0.3 }, rise: [ 0.2, - 0.5 ], radius: [ 0.03, 0.05 ], drop: [ 0.01, 0.02 ], size: [ 0.8, 0.95 ], age: [ 0.86, 1 ], weight: [ 2.4, 3 ], vary: 0.4 };
 
 const PINNA: Sheet = {
 	kind: 'sheet',
-	ages: [ [ 0.17, 0.27, 0.045 ], [ 0.115, 0.215, 0.036 ], [ 0.058, 0.13, 0.028 ], [ 0.17, 0.155, 0.032 ], [ 0.23, 0.13, 0.05 ], [ 0.10, 0.06, 0.032 ] ],
-	through: [ 1.25, 1.3, 0.45 ], share: 0.42, gloss: 0.42, matt: 0.7, pale: 1.25,
+	ages: [ [ 0.18, 0.28, 0.065 ], [ 0.115, 0.205, 0.05 ], [ 0.06, 0.128, 0.036 ], [ 0.17, 0.155, 0.032 ], [ 0.23, 0.13, 0.05 ], [ 0.10, 0.06, 0.032 ] ],
+	through: [ 1.25, 1.3, 0.45 ], share: 0.46, gloss: 0.5, matt: 0.7, pale: 1.2,
 	paint: { veins: 'forked', outline: PINNA_OUTLINE, aspect: 3.5, pairs: 12, climb: 0.6, midrib: 0.07, quilt: 0.6, spots: 1.5, tiles: 4, size: 256 },
 	relief: 0.0003, mottle: 0.16, vein: [ 1.2, 1.15, 1.1 ],
 };
 const RACHIS: Rind = {
 	kind: 'rind',
-	ages: [ [ 0.16, 0.24, 0.06 ], [ 0.17, 0.23, 0.055 ], [ 0.17, 0.2, 0.055 ], [ 0.15, 0.11, 0.045 ], [ 0.1, 0.06, 0.03 ], [ 0.055, 0.032, 0.02 ] ],
+	ages: [ [ 0.15, 0.23, 0.05 ], [ 0.14, 0.18, 0.038 ], [ 0.13, 0.14, 0.036 ], [ 0.12, 0.09, 0.034 ], [ 0.1, 0.06, 0.03 ], [ 0.055, 0.032, 0.02 ] ],
 	gloss: 0.45, paint: { fibres: 24, long: 14, rough: 0.2, size: 256 }, relief: 0.0002, mottle: 0.15,
 };
 

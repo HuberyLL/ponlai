@@ -93,17 +93,17 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 
 	}
 	const near = new Float64Array( light.length ).fill( 1e9 ), who = new Int32Array( light.length ), used = new Uint8Array( light.length );
+	const lx = Float64Array.from( light, ( l ) => l[ 0 ] ), ly = Float64Array.from( light, ( l ) => l[ 1 ] ), lz = Float64Array.from( light, ( l ) => l[ 2 ] );
 	let fresh = p.map( ( _, i ) => i );
 	const kill = step * 1.9;
 	for ( let round = 0; round < 400 && fresh.length > 0; round ++ ) {
 
-		for ( let i = 0; i < light.length; i ++ ) {
+		for ( const k of fresh ) {
 
-			if ( used[ i ] ) continue;
-			const l = light[ i ];
-			for ( const k of fresh ) {
+			const [ x, y, z ] = p[ k ];
+			for ( let i = 0; i < light.length; i ++ ) {
 
-				const q = p[ k ], d = ( q[ 0 ] - l[ 0 ] ) ** 2 + ( q[ 1 ] - l[ 1 ] ) ** 2 + ( q[ 2 ] - l[ 2 ] ) ** 2;
+				const dx = lx[ i ] - x, dy = ly[ i ] - y, dz = lz[ i ] - z, d = dx * dx + dy * dy + dz * dz;
 				if ( d < near[ i ] ) {
 
 					near[ i ] = d;
@@ -112,9 +112,9 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 				}
 
 			}
-			if ( near[ i ] < kill * kill ) used[ i ] = 1;
 
 		}
+		for ( let i = 0; i < light.length; i ++ ) if ( near[ i ] < kill * kill ) used[ i ] = 1;
 		const pull = new Map<number, Vec>();
 		for ( let i = 0; i < light.length; i ++ ) {
 

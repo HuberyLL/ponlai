@@ -5,6 +5,7 @@
 // radius round and along it: a groove, ring scars, the flutes of a foot.
 import { type Axis, type Vec, along, axisAt, cross } from './Axis.ts';
 import { type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';
+import { tiled } from './Tiled.ts';
 
 export interface StemLook {
 	/** by the place along it, 0 to 1 */
@@ -18,6 +19,30 @@ export interface StemLook {
 	/** metres from the plant's root to its foot */
 	reach: number;
 	phase: number;
+}
+
+/** The cords of old wood: round ridges with sharp creases between them, running along it and into one another. */
+export interface Cords {
+	/** round it */
+	count: number;
+	/** a share of the radius */
+	depth: number;
+	/** how far one runs before it joins the next, metres */
+	run: number;
+}
+
+/** The radius's factor for `cords` at an angle and a distance along it, metres. */
+export function corded( cords: Cords, seed: number ): ( angle: number, s: number ) => number {
+
+	const { count, depth, run } = cords;
+	return ( angle, s ) => {
+
+		const x = angle / ( 2 * Math.PI ) * count, y = s / run, w = 0.5 * tiled( x, y * 0.7, count, seed + 3 );
+		const a = Math.abs( tiled( x + w, y, count, seed ) ), b = Math.abs( tiled( 2 * x + w, 2.3 * y, 2 * count, seed + 1 ) ), c = Math.abs( tiled( 5 * x, 4.1 * y, 5 * count, seed + 2 ) );
+		return 1 + depth * ( 1.7 * a ** 0.7 + 0.7 * b ** 0.8 + 0.22 * c - 0.85 );
+
+	};
+
 }
 
 export function addStem( out: SurfaceMesh, axis: Axis, radius: ( u: number ) => number, sides: number, look: StemLook ): void {

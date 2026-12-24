@@ -31,7 +31,7 @@ export const ROUND_LEAF: PlantNumbers = {
 	surfaces: { herb: HERB_SHEET, stalk: STALK },
 };
 
-// ---- a cushion moss: stems of 1 to 2 cm, leaves of 2 to 3 mm all round them, 30 000 stems a square metre
+// ---- a cushion moss: stems of 1 to 2 cm, leaves of 2 to 3 mm all round them, 8 stems a square centimetre
 const MOSS_LEAF: Blade = { kind: 'blade', surface: 'moss', length: 0.0032, width: 0.0009, outline: { widest: 0.3, base: 0.4, tip: 1.3 }, rows: 4, columns: 2, bend: { arc: 0.5 }, fold: 0.3, vary: 0.3 };
 const MOSS_STEM: Shoot = {
 	kind: 'shoot', length: 0.019, radius: [ 0.00022, 0.00012 ], surface: 'moss-stem', sides: 3, steps: 5, bend: { arc: 0.2, wander: 0.2 }, bare: 0.12, rank: 'spiral', count: 26, crowd: 1.35,
@@ -44,7 +44,7 @@ const MOSS_SHEET: Sheet = {
 const MOSS_STEMS: Rind = { ...STALK, ages: [ [ 0.1, 0.12, 0.03 ], [ 0.09, 0.09, 0.03 ], [ 0.08, 0.06, 0.025 ], [ 0.07, 0.045, 0.02 ], [ 0.05, 0.03, 0.017 ], [ 0.04, 0.026, 0.016 ] ] };
 export const CUSHION_MOSS: PlantNumbers = {
 	name: 'cushion-moss', habit: 'patch', radius: 0.055, edge: 0.18, mound: { height: 0.016, lumps: 0.012, over: 0.022 }, lean: { over: 0.02, angle: 0.25 },
-	kinds: [ { density: 30000, member: MOSS_STEM, slant: 0.18, size: [ 0.7, 1.25 ], age: [ 0.3, 0.62 ], lightness: [ 0.85, 1.15 ], warmth: [ - 0.3, 0.3 ] } ],
+	kinds: [ { density: 85000, member: MOSS_STEM, slant: 0.14, size: [ 0.7, 1.25 ], age: [ 0.3, 0.62 ], lightness: [ 0.85, 1.15 ], warmth: [ - 0.3, 0.3 ] } ],
 	surfaces: { moss: MOSS_SHEET, 'moss-stem': MOSS_STEMS },
 };
 // ---- a feather moss: flat branched fronds of 3 to 6 cm lying over one another
@@ -54,8 +54,18 @@ const FEATHER: Shoot = {
 };
 export const FEATHER_MOSS: PlantNumbers = {
 	name: 'feather-moss', habit: 'patch', radius: 0.09, edge: 0.3, mound: { height: 0.008, lumps: 0.012, over: 0.035 },
-	kinds: [ { density: 4200, member: FEATHER, slant: 0.95, size: [ 0.55, 1.2 ], age: [ 0.3, 0.66 ], lightness: [ 0.85, 1.15 ], warmth: [ - 0.2, 0.4 ] } ],
+	kinds: [ { density: 9000, member: FEATHER, slant: 0.95, size: [ 0.55, 1.2 ], age: [ 0.3, 0.66 ], lightness: [ 0.85, 1.15 ], warmth: [ - 0.2, 0.4 ] } ],
 	surfaces: { moss: MOSS_SHEET, 'moss-stem': MOSS_STEMS },
+};
+
+// ---- a pale moss: loose tufts of branched strands, 3 to 9 cm, on roots and stones in the light
+export const PALE_MOSS: PlantNumbers = {
+	name: 'pale-moss', habit: 'patch', radius: 0.085, edge: 0.4, mound: { height: 0.012, lumps: 0.02, over: 0.04 },
+	kinds: [ { density: 1500, member: { ...FEATHER, vary: 0.45 }, slant: 0.65, size: [ 0.6, 1.7 ], age: [ 0.05, 0.6 ], lightness: [ 0.7, 1.25 ], warmth: [ - 0.3, 0.5 ] } ],
+	surfaces: {
+		moss: { ...MOSS_SHEET, ages: [ [ 0.42, 0.46, 0.17 ], [ 0.32, 0.37, 0.12 ], [ 0.2, 0.255, 0.07 ], [ 0.2, 0.19, 0.07 ], [ 0.17, 0.13, 0.06 ], [ 0.09, 0.07, 0.04 ] ], through: [ 1.2, 1.15, 0.6 ] },
+		'moss-stem': { ...MOSS_STEMS, ages: [ [ 0.3, 0.3, 0.14 ], [ 0.25, 0.25, 0.11 ], [ 0.17, 0.16, 0.07 ], [ 0.12, 0.09, 0.045 ], [ 0.08, 0.055, 0.03 ], [ 0.05, 0.035, 0.022 ] ] },
+	},
 };
 
 // ---- what falls: leaves of the canopy, curled as they dried, leaflets, blades, twigs and crumbs
