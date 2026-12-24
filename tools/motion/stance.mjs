@@ -4,7 +4,7 @@
 // the manifest from these: a take's `as` says which way of moving each of its stances is
 // (tools/motion/library.json). Thresholds are in legs (the hip joints' height standing) and degrees.
 import { COUNT, J } from '../../packages/motion/Skeleton.ts';
-import { FPS } from './take.mjs';
+import { FPS } from './signal.mjs';
 
 /**
  * - lie: the whole back on the ground; sit: the hips on it, the trunk up; lean: between the two; crouch: squatted or on a knee;

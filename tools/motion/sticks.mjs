@@ -7,7 +7,8 @@
 import { writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 import { COUNT, JOINTS, PARENT } from '../../packages/motion/Skeleton.ts';
-import { FPS, readTake } from './take.mjs';
+import { FPS } from './signal.mjs';
+import { readTake } from './take.mjs';
 
 const FONT = [ '111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111' ];
 

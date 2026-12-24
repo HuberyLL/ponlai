@@ -1,7 +1,8 @@
-// Reads a motion-capture take (BVH) as the motion package's poses: levelled, low-passed, 30 frames a
-// second.
+// Reads a motion-capture take (BVH) as the motion package's poses: on the standard body and a level floor, low-passed, 30
+// frames a second.
 //
-// A module of the library's build (tools/motion/README.md). The takes' skeleton rests in a T pose
+// A module of the library's build; the order it goes in, and why, is in tools/motion/README.md, From a take to the
+// library. The floor and the feet on it are floor.mjs's, the standard body standard.mjs's. The takes' skeleton rests in a T pose
 // with every joint's frame along the world's axes, so a joint's turn in the world is its turn since
 // the T pose, which is how the package writes a pose (packages/motion/Skeleton.ts); a library whose
 // takes open with the T pose instead has each joint's turn since that frame. `SOURCES` says which of
@@ -18,22 +19,25 @@
 // "Learned Motion Matching", SIGGRAPH 2020, take theirs the same way).
 import { readFileSync } from 'node:fs';
 import { COUNT, J, JOINTS, PARENT, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
+import { REACHES, SOLE, smooth } from '../../packages/motion/Feet.ts';
 import { bend } from '../../packages/motion/Limb.ts';
+import { TOE, contacts, floors, levelFloor, stand } from './floor.mjs';
+import { FPS, lowPass } from './signal.mjs';
+import { likeOwn } from './standard.mjs';
 import { between, from, mul, normalize, turn } from '../../packages/motion/quat.ts';
-
-export const FPS = 30;
 
 const sided = ( names ) => Object.fromEntries( [ 'left', 'right' ].flatMap( ( side ) => Object.entries( names ).map( ( [ part, name ] ) => [ side + part, side[ 0 ].toUpperCase() + side.slice( 1 ) + name ] ) ) );
 const LIMBS = sided( { Shoulder: 'Shoulder', UpperArm: 'Arm', LowerArm: 'ForeArm', Hand: 'Hand', UpperLeg: 'UpLeg', LowerLeg: 'Leg', Foot: 'Foot', Toes: 'ToeBase' } );
 
 /** Each library's own way of writing a take: which of its joints each of the body's is, the length
- * of its unit (m), whether its T pose is its joints at no turn or its first frame, and whether the arms
- * hang (`hangs`) where its joints have no turn. */
+ * of its unit (m), whether its T pose is its joints at no turn or its first frame, whether the arms hang
+ * (`hangs`) where its joints have no turn, and whether it was captured by a suit's sensors (`suit`) and not by markers,
+ * which can be lost. */
 export const SOURCES = {
 	robomocap: { names: { hips: 'Hips', spine: 'Spine1', chest: 'Spine3', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.01, first: false },
 	// (its unit is an inch over 0.45)
 	cmu: { names: { hips: 'Hips', spine: 'LowerBack', chest: 'Spine1', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.0254 / 0.45, first: true },
-	mastic: { names: { hips: 'Hips', spine: 'Spine1', chest: 'Spine3', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.01, first: false, hangs: true },
+	mastic: { names: { hips: 'Hips', spine: 'Spine1', chest: 'Spine3', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.01, first: false, hangs: true, suit: true },
 };
 
 /** The file's joints and channels as they are (centimetres, degrees). */
@@ -90,48 +94,6 @@ export function readBVH( path ) {
 
 }
 
-/** A second-order Butterworth low-pass, forward and backward, of a signal's columns, in place. */
-export function lowPass( x, width, count, cutoff, rate ) {
-
-	if ( ! ( cutoff > 0 ) || count < 4 ) return;
-	// (each pass takes its half of the attenuation at the cut-off)
-	const c = Math.tan( Math.PI * cutoff / rate ) / ( Math.SQRT2 - 1 ) ** 0.25, a = c * c, d = 1 + Math.SQRT2 * c + a;
-	const b0 = a / d, b1 = 2 * b0, a1 = 2 * ( a - 1 ) / d, a2 = ( 1 - Math.SQRT2 * c + a ) / d;
-	const pad = Math.min( count - 1, Math.ceil( rate / cutoff ) );
-	const line = new Float64Array( count + 2 * pad );
-	for ( let k = 0; k < width; k ++ ) {
-
-		// the ends carried on by their point reflections, so the filter starts settled
-		const first = x[ k ], last = x[ ( count - 1 ) * width + k ];
-		for ( let i = 0; i < pad; i ++ ) {
-
-			line[ i ] = 2 * first - x[ ( pad - i ) * width + k ];
-			line[ pad + count + i ] = 2 * last - x[ ( count - 2 - i ) * width + k ];
-
-		}
-		for ( let i = 0; i < count; i ++ ) line[ pad + i ] = x[ i * width + k ];
-		for ( let pass = 0; pass < 2; pass ++ ) {
-
-			let x1 = line[ 0 ], x2 = x1, y1 = x1, y2 = x1;
-			for ( let i = 0; i < line.length; i ++ ) {
-
-				const v = line[ i ], y = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
-				x2 = x1;
-				x1 = v;
-				y2 = y1;
-				y1 = y;
-				line[ i ] = y;
-
-			}
-			line.reverse();
-
-		}
-		for ( let i = 0; i < count; i ++ ) x[ i * width + k ] = line[ pad + i ];
-
-	}
-
-}
-
 /** how far a foot that stands is tipped at most, how far one is bent up to its shin, and how far over where
  * the foot stands its ankle is off the ground for sure (rad, rad, m) */
 const TIPPED = 0.6, LIFTED = 1.15, STANDS = 0.05;
@@ -150,7 +112,7 @@ function tread( count, good, local, turns, places, foot ) {
 
 		// (one that kneels has its instep on the ground)
 		turn( v, 0, turns, o( f, foot - 1 ), [ 0, 1, 0 ], 0 );
-		stands[ f ] = ( 1 - eased( ( y( f ) - ground ) / STANDS ) ) * eased( ( v[ 1 ] - UPRIGHT ) / 0.2 );
+		stands[ f ] = ( 1 - smooth( ( y( f ) - ground ) / STANDS ) ) * smooth( ( v[ 1 ] - UPRIGHT ) / 0.2 );
 		turn( v, 0, turns, o( f, foot ), [ 0, 1, 0 ], 0 );
 		const q = o( f, foot ), bent = 2 * Math.atan2( local[ q ], local[ q + 3 ] );
 		wrong[ f ] = stands[ f ] > 0.5 && v[ 1 ] < Math.cos( TIPPED ) || bent - 2 * Math.PI * Math.round( bent / 2 / Math.PI ) < - LIFTED ? 1 : 0;
@@ -185,13 +147,25 @@ function blend( a, i, b, j, share ) {
 /** the share of its bones' length a leg is stretched to at least in a body on its feet, and the least of
  * it that a person's straight leg is */
 const UP = 0.9, SHORTER = 0.97;
+/** how long before a leg would be too straight the hips are lower for it (frames), and how gently they go (the low-pass,
+ * Hz) */
+const SOON = 5, SINKS = 1.5;
+/** how high the hips are at least of somebody who gets up, on his feet from twice that (legs) */
+const RISEN = 0.35;
+/** higher over the ground than anything is that has to do with it (legs) */
+const FAR = 100;
+/** how far over the ground an ankle is that cannot be there (m) */
+const UNDER = - 0.03;
+/** seconds about what is wanted of a take that are put on the standard body with it */
+const ROUND_IT = 0.5;
 
 /** Puts a take on the standard body (Skeleton.ts STANDARD), whoever performed it: lengths come to be in
- * the performer's legs, the hips' place the middle between the hip joints, and the feet stay where they
- * stood, the legs bent to them as far as the performer's are. A performer's leg is as long as the take has
+ * the performer's legs, the hips' place the middle between the hip joints, the floor level and the feet on it
+ * where they stood (floor.mjs), the hips as low as the legs need to reach them bent as far as the performer's are, and what
+ * touches what as on his own body (standard.mjs). A performer's leg is as long as the take has
  * it when it is straightest: a solver's bones are a little longer than a person's, and its knees never
- * quite straight. Returns the performer's leg and the ground (m). */
-function level( { count, good, local, hips, offsets }, places ) {
+ * quite straight. Returns the performer's leg and the ground (m), and his own body in it (legs). */
+function level( { count, good, local, hips, offsets }, places, uneven, wanted ) {
 
 	const turns = new Float64Array( count * COUNT * 4 ), v = [ 0, 0, 0 ], legs = [ J.leftUpperLeg, J.rightUpperLeg ];
 	const at = ( f ) => places.subarray( f * COUNT * 3, ( f + 1 ) * COUNT * 3 ), of = ( a, f ) => a.subarray( f * COUNT * 4, ( f + 1 ) * COUNT * 4 );
@@ -201,10 +175,19 @@ function level( { count, good, local, hips, offsets }, places ) {
 		chain( of( local, f ), body, of( turns, f ), at( f ) );
 
 	};
+	const mean = ( i, k ) => ( offsets[ ( legs[ 0 ] + i ) * 3 + k ] + offsets[ ( legs[ 1 ] + i ) * 3 + k ] ) / 2;
+	const long = ( i ) => legs.reduce( ( sum, j ) => sum + Math.hypot( ...offsets.subarray( ( j + i ) * 3, ( j + i ) * 3 + 3 ) ) / 2, 0 );
+	const bones = legs.map( ( j ) => Math.hypot( ...offsets.subarray( ( j + 1 ) * 3, ( j + 1 ) * 3 + 3 ) ) + Math.hypot( ...offsets.subarray( ( j + 2 ) * 3, ( j + 2 ) * 3 + 3 ) ) );
+	const stretch = ( f, i ) => Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => at( f )[ ( legs[ i ] + 2 ) * 3 + k ] - at( f )[ legs[ i ] * 3 + k ] ) ) / bones[ i ];
 	for ( let f = 0; f < count; f ++ ) place( f, offsets );
+	const upright = Array.from( { length: count }, ( _, f ) => good[ f ] ? Math.max( stretch( f, 0 ), stretch( f, 1 ) ) : 0 ).filter( ( s ) => s > UP ).sort( ( a, b ) => a - b );
+	const real = Math.max( upright[ Math.floor( upright.length * 0.99 ) ] ?? 1, SHORTER );
+	const ankle = - mean( 3, 1 ), leg = ( long( 1 ) + long( 2 ) ) * real + ankle + TOE;
+	// the floor, by the feet that stand on it: over slopes and steps, or where none does, by their toes' joints, which lie half
+	// a toe and a sole over it
+	const stood = levelFloor( { count, good, local, hips }, ( f ) => place( f, offsets ), turns, places, ankle, leg, uneven );
 	for ( const j of legs ) tread( count, good, local, turns, places, j + 2 );
 	for ( let f = 0; f < count; f ++ ) place( f, offsets );
-	// the ground, by the toes: their joints lie half a toe and a sole over it when a foot is planted
 	const low = ( j ) => {
 
 		const y = [];
@@ -213,57 +196,78 @@ function level( { count, good, local, hips, offsets }, places ) {
 		return y[ Math.floor( y.length * 0.1 ) ];
 
 	};
-	const ground = Math.min( low( J.leftToes ), low( J.rightToes ) ) - TOE;
-	const mean = ( i, k ) => ( offsets[ ( legs[ 0 ] + i ) * 3 + k ] + offsets[ ( legs[ 1 ] + i ) * 3 + k ] ) / 2;
-	const long = ( i ) => legs.reduce( ( sum, j ) => sum + Math.hypot( ...offsets.subarray( ( j + i ) * 3, ( j + i ) * 3 + 3 ) ) / 2, 0 );
-	const bones = legs.map( ( j ) => Math.hypot( ...offsets.subarray( ( j + 1 ) * 3, ( j + 1 ) * 3 + 3 ) ) + Math.hypot( ...offsets.subarray( ( j + 2 ) * 3, ( j + 2 ) * 3 + 3 ) ) );
-	const stretch = ( f, i ) => Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => at( f )[ ( legs[ i ] + 2 ) * 3 + k ] - at( f )[ legs[ i ] * 3 + k ] ) ) / bones[ i ];
-	const upright = Array.from( { length: count }, ( _, f ) => good[ f ] ? Math.max( stretch( f, 0 ), stretch( f, 1 ) ) : 0 ).filter( ( s ) => s > UP ).sort( ( a, b ) => a - b );
-	const real = Math.max( upright[ Math.floor( upright.length * 0.99 ) ] ?? 1, SHORTER );
-	const ankle = - mean( 3, 1 ), leg = ( long( 1 ) + long( 2 ) ) * real + ankle + TOE;
-	const middle = [ 0, 1, 2 ].map( ( k ) => mean( 0, k ) ), sole = [ 0, - STANDARD[ J.leftToes * 3 + 1 ] - ankle / leg, 0 ];
+	const { ground, off } = stood ?? { ground: Math.min( low( J.leftToes ), low( J.rightToes ) ) - TOE, off: [ 0, 0 ] };
+	// a leg whose ankle is under the ground was solved from the wrong markers
+	if ( ! uneven ) for ( let f = 0; f < count; f ++ ) if ( legs.some( ( j, i ) => at( f )[ ( j + 2 ) * 3 + 1 ] - ground - off[ i ] < UNDER ) ) good.fill( 0, Math.max( f - FPS / 4, 0 ), f + FPS / 4 );
+	const raised = uneven ? new Float64Array( count * 2 ) : stand( { count, good, local }, ( f ) => place( f, offsets ), turns, places, ankle, leg, off.map( ( o ) => ground + o ) );
+	const middle = [ 0, 1, 2 ].map( ( k ) => mean( 0, k ) ), sole = [ 0, - SOLE[ 1 ][ 1 ] - ( ankle + TOE ) / leg, 0 ];
 	const length = - STANDARD[ J.leftLowerLeg * 3 + 1 ] - STANDARD[ J.leftFoot * 3 + 1 ];
-	const feet = new Float64Array( count * 6 ), reaches = [];
+	const feet = new Float64Array( count * 6 ), reaches = [], own = { offsets: offsets.map( ( x, i ) => ( x - ( PARENT[ Math.floor( i / 3 ) ] === 0 ? middle[ i % 3 ] : 0 ) ) / leg ), turns: turns.slice(), places: places.slice() };
 	for ( let f = 0; f < count; f ++ ) {
 
 		turn( v, 0, local, f * COUNT * 4, middle, 0 );
 		for ( let k = 0; k < 3; k ++ ) hips[ f * 3 + k ] = ( hips[ f * 3 + k ] + v[ k ] - ( k === 1 ? ground : 0 ) ) / leg;
-		const own = legs.map( ( _, i ) => Math.min( stretch( f, i ) / real, 1 ) );
+		const straight = legs.map( ( _, i ) => Math.min( stretch( f, i ) / real, 1 ) );
 		legs.forEach( ( j, i ) => {
 
 			turn( v, 0, turns, ( f * COUNT + j + 2 ) * 4, sole, 0 );
-			for ( let k = 0; k < 3; k ++ ) feet[ f * 6 + i * 3 + k ] = ( at( f )[ ( j + 2 ) * 3 + k ] - ( k === 1 ? ground : 0 ) ) / leg + v[ k ];
+			for ( let k = 0; k < 3; k ++ ) feet[ f * 6 + i * 3 + k ] = ( at( f )[ ( j + 2 ) * 3 + k ] - ( k === 1 ? ground + off[ i ] - raised[ f * 2 + i ] : 0 ) ) / leg + v[ k ];
 
 		} );
+		// (where nothing is known of the ground, on slopes and steps, he is far over it)
+		at( f ).forEach( ( x, i ) => own.places[ f * COUNT * 3 + i ] = i < 3 ? hips[ f * 3 + i ] : ( x - ( i % 3 === 1 ? ground : 0 ) ) / leg );
+		if ( uneven ) for ( let j = 0; j < COUNT; j ++ ) own.places[ ( f * COUNT + j ) * 3 + 1 ] += FAR;
 		place( f, STANDARD );
 		// how much more stretched than the captured one the leg it stands on would be
-		const i = own[ 0 ] > own[ 1 ] ? 0 : 1;
-		if ( good[ f ] && own[ i ] > UP ) reaches.push( Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => at( f )[ legs[ i ] * 3 + k ] - feet[ f * 6 + i * 3 + k ] ) ) / length - own[ i ] );
+		const i = straight[ 0 ] > straight[ 1 ] ? 0 : 1;
+		if ( good[ f ] && straight[ i ] > UP ) reaches.push( Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => at( f )[ legs[ i ] * 3 + k ] - feet[ f * 6 + i * 3 + k ] ) ) / length - straight[ i ] );
 
 	}
 	reaches.sort( ( a, b ) => a - b );
-	const sag = ( reaches[ reaches.length >> 1 ] ?? 0 ) * length;
+	const sag = ( reaches[ reaches.length >> 1 ] ?? 0 ) * length, kept = ( f, joints ) => {
+
+		for ( let i = 1; i < joints.length; i ++ ) {
+
+			const o = ( f * COUNT + joints[ i ] ) * 4;
+			from( local, o, turns, ( f * COUNT + joints[ i - 1 ] ) * 4, turns, o );
+			normalize( local, o );
+
+		}
+
+	};
+	// and lower yet where a leg would be stretched further than one is for a body that moves (Feet.ts)
+	const lower = new Float64Array( count );
 	for ( let f = 0; f < count; f ++ ) {
 
 		hips[ f * 3 + 1 ] -= sag;
+		place( f, STANDARD );
+		legs.forEach( ( j, i ) => {
+
+			const [ x, y, z ] = [ 0, 1, 2 ].map( ( k ) => at( f )[ j * 3 + k ] - feet[ f * 6 + i * 3 + k ] ), flat = Math.hypot( x, z ), most = length * REACHES;
+			if ( flat < most ) lower[ f ] = Math.max( lower[ f ], ( y - Math.sqrt( most * most - flat * flat ) ) * smooth( ( y - RISEN ) / RISEN ) );
+
+		} );
+
+	}
+	const least = lower.map( ( _, f ) => Math.max( ...lower.subarray( Math.max( f - SOON, 0 ), f + SOON + 1 ) ) );
+	lowPass( least, 1, count, SINKS, FPS );
+	for ( let f = 0; f < count; f ++ ) {
+
+		hips[ f * 3 + 1 ] -= Math.max( least[ f ], 0 );
 		place( f, STANDARD );
 		for ( const [ i, j ] of legs.entries() ) {
 
 			// (a knee is a hinge: the shin starts from in line with the thigh and bends about that alone)
 			turns.copyWithin( ( f * COUNT + j + 1 ) * 4, ( f * COUNT + j ) * 4, ( f * COUNT + j + 1 ) * 4 );
 			bend( of( turns, f ), at( f ), STANDARD, j, j + 1, j + 2, feet.subarray( f * 6 + i * 3, f * 6 + i * 3 + 3 ), [ 1, 0, 0 ] );
-			for ( const [ a, b ] of [ [ J.hips, j ], [ j, j + 1 ], [ j + 1, j + 2 ] ] ) {
-
-				from( local, ( f * COUNT + b ) * 4, turns, ( f * COUNT + a ) * 4, turns, ( f * COUNT + b ) * 4 );
-				normalize( local, ( f * COUNT + b ) * 4 );
-
-			}
+			kept( f, [ J.hips, j, j + 1, j + 2 ] );
 
 		}
-		place( f, STANDARD );
 
 	}
-	return { leg, ground };
+	likeOwn( { count, wanted, local, hips }, own, feet );
+	for ( let f = 0; f < count; f ++ ) place( f, STANDARD );
+	return { leg, ground, own };
 
 }
 
@@ -322,26 +326,31 @@ const KNEE = 0.8, BENT = 0.4, HIPS = 0.4;
  * down (rad) */
 const ANKLE = 0.7, TOES = 1.1, CURLED = - 0.5;
 
-const eased = ( x ) => {
-
-	const t = Math.min( Math.max( x, 0 ), 1 );
-	return t * t * ( 3 - 2 * t );
-
-};
-
 /** how a hand is mostly turned about its forearm from the palm's facing down at the T pose, how far to
  * either side of that hands mostly are, and how far they go (rad): less than half round in all */
 const ROLLED = - 0.35, ROLLS = 0.7, ROUND = 1.95;
+/** how far from there it goes easily (rad), beyond which an arm held straight turns from the shoulder on */
+const EASILY = 0.9;
 /** what a rad counts for by which a hand's turn jumps in a frame, against a second of it out of the way
  * by ROLLS, and what such a second counts for at most: a hand is not turned over for a moment's sake */
 const JUMPS = 5, ASTRAY = 4;
-/** how far a wrist can bend (rad) */
-const WRIST = 1.45;
+/** how far a wrist bends, towards the palm, towards the back of the hand by itself and as the hand is pressed on the
+ * ground, and towards the little finger and the thumb (rad) */
+const BENDS = 1.4, BACK = 1.2, PRESSED = 1.7, ASIDE = [ 0.65, 0.4 ];
+/** how high a hand is over the lower foot (m) as it is pressed on the ground, and from how much higher on it is not */
+const DOWN = 0.12, OFF = 0.25;
+/** the last share of that, over which it stiffens; how many times as far a hand goes whose markers are lost; how long it
+ * goes no further than a person's before they count as found, and how long a lost one takes to come to its ease (s); and
+ * by how much of its way in a tenth of a second it still comes back from there, or already leaves for there */
+const STIFF = 0.2, LOST = 1.3, FOUND = 1, COMES = 0.1;
+/** how far a hand at its ease is bent towards the little finger (rad) */
+const EASE = 0.2;
+/** by how much slower than a person can a joint whose markers were lost is carried from the last sound frame to the next */
+const CALM = 3;
 
-/** How a hand is turned about its forearm in each frame, from what the solver says of it (`spun`, rad), and
- * in which frames that has the hand half round the wrong way (`over`): a solver that takes a hand's
- * markers for one another turns it over about its own length, for a moment or a whole take, and the palm
- * faces out. A forearm turns by less than half round, so of the two ways one is a person's: the way
+/** In which frames the solver has a hand half round the wrong way, from how it says that is turned about its
+ * forearm (`spun`, rad): one that takes a hand's markers for one another turns it over about its own length,
+ * for a moment or a whole take, and the palm faces out. A forearm turns by less than half round, so of the two ways one is a person's: the way
  * through both in which the hand stays the nearest to how hands are, and jumps the least (Viterbi's
  * algorithm). An angle here is one, never a sum along the take: that would keep every whole round the
  * solver makes. */
@@ -368,7 +377,7 @@ function rolls( spun, rate ) {
 		way = from[ f * 2 + way ];
 
 	}
-	return { over, rolled: Float64Array.from( spun, ( _, f ) => angle( f, over[ f ] ) + ROLLED ) };
+	return over;
 
 }
 
@@ -377,23 +386,21 @@ function rolls( spun, rate ) {
  * bone below it back. An elbow and a knee are hinges, so the bones' own directions say it: both
  * bones are turned so that the limb bends about its hinge (`axis`, at the T pose) and to the side a
  * person's does. Where it is too straight to say, the frames round it do, and how the limb hangs and
- * the foot points. A hand's turn about the forearm (`rolls`) is shared between them, as a person's
- * forearm turns along its length; a frame whose hand no person can bend or turn so is marked `empty`. */
-function hinge( all, n, rate, offsets, upper, axis, empty ) {
+ * the foot points. A hand is turned back that is half round (`rolls`). */
+function hinge( all, n, rate, offsets, upper, axis ) {
 
 	const lower = upper + 1, end = upper + 2, leg = upper === J.leftUpperLeg || upper === J.rightUpperLeg;
-	const along = unit3( [ ...offsets.subarray( lower * 3, lower * 3 + 3 ) ] ), below = unit3( [ ...offsets.subarray( end * 3, end * 3 + 3 ) ] );
-	// (both forearms turn about their length the same way round, whichever way they point)
-	const length = below.map( ( x ) => x * Math.sign( below[ 0 ] ) );
+	// (the T pose of a take may have them a little off the ways they run in that of the body the library's are kept on)
+	const [ along, below ] = [ lower, end ].map( ( j ) => unit3( STANDARD.slice( j * 3, j * 3 + 3 ) ) ), taken = [ lower, end ].map( ( j ) => unit3( [ ...offsets.subarray( j * 3, j * 3 + 3 ) ] ) );
 	const at = ( f, j ) => ( f * COUNT + j ) * 4, v = [ 0, 0, 0 ], dirs = new Float64Array( n * 6 );
 	// how far round the upper bone the hinge lies from the hint, and how surely
 	const hints = new Float64Array( n * 6 ), round = new Float64Array( n ), sure = new Float64Array( n );
 	let known = 0;
 	for ( let f = 0; f < n; f ++ ) {
 
-		turn( v, 0, all, at( f, upper ), along, 0 );
+		turn( v, 0, all, at( f, upper ), taken[ 0 ], 0 );
 		const a = [ ...v ];
-		turn( v, 0, all, at( f, lower ), below, 0 );
+		turn( v, 0, all, at( f, lower ), taken[ 1 ], 0 );
 		const b = [ ...v ], bent = cross( a, b ), hint = [ 0, 0, 0 ];
 		// as the limb would come from the T pose the shortest way, in the frame of what it hangs from
 		const q = [ 0, 0, 0, 1 ], own = [ 0, 0, 0 ], o = at( f, leg ? J.hips : J.chest );
@@ -417,16 +424,18 @@ function hinge( all, n, rate, offsets, upper, axis, empty ) {
 		if ( leg ) {
 
 			// (one that is not much bent may have been solved bent sideways, and any backwards)
-			const most = KNEE + ( Math.PI / 2 - KNEE ) * eased( ( size - BENT ) / BENT );
+			const most = KNEE + ( Math.PI / 2 - KNEE ) * smooth( ( size - BENT ) / BENT );
 			angle = Math.min( Math.max( raw, - most ), most );
-			bend *= 1 - eased( ( Math.abs( raw ) - Math.PI / 2 ) / ( Math.PI / 4 ) );
+			bend *= 1 - smooth( ( Math.abs( raw ) - Math.PI / 2 ) / ( Math.PI / 4 ) );
 
 		} else if ( size > STRAIGHT ) known = angle;
 		sure[ f ] = bend + 0.05 ** 2;
 		round[ f ] = bend * angle + 0.05 ** 2 * Math.PI * 2 * Math.round( known / Math.PI / 2 );
 
 	}
-	const angles = spread( round, sure, rate * 0.045 ), spun = new Float64Array( n ), v2 = [ 0, 0, 0 ];
+	const angles = spread( round, sure, rate * 0.045 ), spun = new Float64Array( n ), q = [ 0, 0, 0, 1 ], off = [ 0, 0, 0, 1 ];
+	between( off, 0, below, 0, taken[ 1 ], 0 );
+	for ( const [ i, j ] of [ lower, end ].entries() ) offsets.set( [ along, below ][ i ].map( ( x ) => x * Math.hypot( ...offsets.subarray( j * 3, j * 3 + 3 ) ) ), j * 3 );
 	for ( let f = 0; f < n; f ++ ) {
 
 		const a = [ ...dirs.subarray( f * 6, f * 6 + 3 ) ], b = [ ...dirs.subarray( f * 6 + 3, f * 6 + 6 ) ];
@@ -447,23 +456,13 @@ function hinge( all, n, rate, offsets, upper, axis, empty ) {
 		all.set( frameTo( along, flat( along ), a, about( a ) ), at( f, upper ) );
 		all.set( frameTo( below, flat( below ), b, about( b ) ), at( f, lower ) );
 		if ( leg ) continue;
-		const q = [ 0, 0, 0, 1 ];
+		mul( all, at( f, end ), all, at( f, end ), off, 0 );
 		from( q, 0, all, at( f, lower ), all, at( f, end ) );
-		turn( v2, 0, q, 0, [ 1, 0, 0 ], 0 );
-		if ( v2[ 0 ] < Math.cos( WRIST ) ) empty[ f ] = 1;
-		spun[ f ] = 2 * Math.atan2( dot3( q, length ), q[ 3 ] );
+		spun[ f ] = 2 * Math.atan2( q[ 0 ], q[ 3 ] );
 
 	}
 	if ( leg ) return ankle( all, n, rate, lower );
-	const { over, rolled } = rolls( spun, rate );
-	for ( let f = 0; f < n; f ++ ) {
-
-		if ( Math.abs( rolled[ f ] - ROLLED ) > ROUND ) empty[ f ] = 1;
-		const s = rolled[ f ] / 4;
-		mul( all, at( f, lower ), all, at( f, lower ), [ ...length.map( ( x ) => x * Math.sin( s ) ), Math.cos( s ) ], 0 );
-		if ( over[ f ] ) mul( all, at( f, end ), all, at( f, end ), [ 1, 0, 0, 0 ], 0 );
-
-	}
+	rolls( spun, rate ).forEach( ( over, f ) => over && mul( all, at( f, end ), all, at( f, end ), [ 1, 0, 0, 0 ], 0 ) );
 
 }
 
@@ -513,41 +512,141 @@ function ankle( all, n, rate, shin ) {
 
 }
 
-/** Mends what the solver flipped: a joint that turns quicker than a person can (a marker lost or taken
- * for another) is carried over the gap from the last sound frame to the next, and a gap too long
- * for that is marked `empty`. */
-function mend( local, n, rate, cutoff, empty ) {
+/** How a hand is on its forearm (rad): turned about its length, by no more than half round from how hands mostly are, and
+ * then bent, about its own y (aside) and z (towards the palm or the back of it). */
+function wristOf( local, o ) {
 
-	// rad/s: a blow or a throw (a take read with a high cutoff) is quicker than anything else
-	const most = ( cutoff >= 12 ? 40 : 18 ) / rate, near = Math.round( rate * 0.3 ), pad = 2;
-	const at = ( f, j ) => ( f * COUNT + j ) * 4;
-	for ( let j = 0; j < COUNT; j ++ ) {
+	const [ x, y, z, w ] = local.subarray( o, o + 4 ), l = Math.hypot( x, w ), s = Math.hypot( y, z ), k = s ? 2 * Math.atan2( s, l ) / s / l : 0, turned = 2 * Math.atan2( x, w );
+	return [ turned - 2 * Math.PI * Math.round( ( turned - ROLLED ) / 2 / Math.PI ), ( y * w + z * x ) * k, ( z * w - y * x ) * k ];
 
-		const cuts = [];
-		for ( let f = 1; f < n; f ++ ) {
+}
 
-			const a = at( f - 1, j ), b = at( f, j ), dot = Math.abs( local[ a ] * local[ b ] + local[ a + 1 ] * local[ b + 1 ] + local[ a + 2 ] * local[ b + 2 ] + local[ a + 3 ] * local[ b + 3 ] );
-			if ( 2 * Math.acos( Math.min( dot, 1 ) ) > most ) cuts.push( f );
+// (of one sign as long as it does not jump)
+function setWrist( local, o, [ turned, y, z ] ) {
+
+	const bent = Math.hypot( y, z ), s = bent ? Math.sin( bent / 2 ) / bent : 0;
+	mul( local, o, [ Math.sin( turned / 2 ), 0, 0, Math.cos( turned / 2 ) ], 0, [ 0, y * s, z * s, Math.cos( bent / 2 ) ], 0 );
+
+}
+
+/** How far each of a hand's three angles goes at most, the way it goes now, the hand so much `pressed` on the ground
+ * (0 to 1). */
+const reaches = ( j, [ , y, z ], pressed ) => {
+
+	const left = j === J.leftHand;
+	return [ ROUND, ASIDE[ y > 0 === left ? 0 : 1 ], z < 0 === left ? BENDS : BACK + ( PRESSED - BACK ) * pressed ];
+
+};
+
+/** Bends and turns the hands no further than a person's go, and shares what a hand is turned (with what its forearm is,
+ * already) among the bones of its arm: one held straight turns as a whole once that is more than a forearm easily does, as the elbow of such a one does not say
+ * how it lies; and of the rest the forearm has half, as a person's turns along its length. */
+function wrists( local, n, rate, pressed ) {
+
+	const soft = ( a, most ) => {
+
+		const x = Math.abs( a ) / most;
+		return x <= 1 - STIFF ? a : Math.sign( a ) * most * ( 1 - STIFF * Math.exp( ( 1 - STIFF - x ) / STIFF ) );
+
+	};
+	for ( const j of [ J.leftHand, J.rightHand ] ) {
+
+		const at = ( f, k ) => ( f * COUNT + k ) * 4, about = ( angle ) => [ Math.sin( angle / 2 ), 0, 0, Math.cos( angle / 2 ) ];
+		for ( let f = 0; f < n; f ++ ) {
+
+			const hand = at( f, j ), fore = hand - 4, own = 2 * Math.atan2( local[ fore ], local[ fore + 3 ] );
+			mul( local, hand, about( own ), 0, local, hand );
+			mul( local, fore, local, fore, about( - own ), 0 );
 
 		}
+		const whole = spread( Float64Array.from( { length: n }, ( _, f ) => {
+
+			const more = wristOf( local, at( f, j ) )[ 0 ] - ROLLED, [ , y, z ] = local.subarray( at( f, j - 1 ) );
+			return Math.sign( more ) * Math.max( Math.abs( more ) - EASILY, 0 ) * ( 1 - smooth( ( 2 * Math.hypot( y, z ) - STRAIGHT ) / STRAIGHT ) );
+
+		} ), new Float64Array( n ).fill( 1 ), rate * 0.1 );
+		for ( let f = 0; f < n; f ++ ) {
+
+			const hand = at( f, j ), fore = hand - 4, upper = fore - 4, wrist = wristOf( local, hand ), most = reaches( j, wrist, pressed( f, j ) );
+			const half = ( ROLLED + soft( wrist[ 0 ] - whole[ f ] - ROLLED, most[ 0 ] ) ) / 2;
+			mul( local, upper, local, upper, about( whole[ f ] ), 0 );
+			mul( local, fore, about( - whole[ f ] ), 0, local, fore );
+			mul( local, fore, local, fore, about( whole[ f ] + half ), 0 );
+			setWrist( local, hand, [ half, soft( wrist[ 1 ], most[ 1 ] ), soft( wrist[ 2 ], most[ 2 ] ) ] );
+
+		}
+
+	}
+
+}
+
+/** Mends what the solver flipped: a joint that turns quicker than a person can, or a hand as no person's goes (its
+ * markers lost or taken for one another, for a moment or minutes), is carried over the gap from the last sound frame to
+ * the next, no quicker than a joint mostly turns. A gap too long for that is marked `empty`, but for a hand's: nothing
+ * else hangs on it. */
+function mend( local, n, rate, cutoff, empty, pressed, suit ) {
+
+	// rad/s: a blow or a throw (a take read with a high cutoff) is quicker than anything else
+	const most = ( cutoff >= 12 ? 40 : 18 ) / rate, near = Math.round( rate * 0.3 ), longest = near * 1.5, pad = 2, tenth = Math.round( rate / 10 );
+	const at = ( f, j ) => ( f * COUNT + j ) * 4, turned = ( a, b ) => 2 * Math.acos( Math.min( Math.abs( local[ a ] * local[ b ] + local[ a + 1 ] * local[ b + 1 ] + local[ a + 2 ] * local[ b + 2 ] + local[ a + 3 ] * local[ b + 3 ] ), 1 ) );
+	for ( let j = 0; j < COUNT; j ++ ) {
+
+		// (how far a hand is bent of how far a person's goes)
+		const hand = j === J.leftHand || j === J.rightHand, wrists = hand ? Array.from( { length: n }, ( _, f ) => wristOf( local, at( f, j ) ) ) : [];
+		const strains = wrists.map( ( wrist, f ) => {
+
+			const most = reaches( j, wrist, pressed( f, j ) );
+			setWrist( local, at( f, j ), wrist );
+			return Math.hypot( wrist[ 1 ] / most[ 1 ], wrist[ 2 ] / most[ 2 ] );
+
+		} );
+		// (at its ease it lies in line with the forearm, turned as it is about then: that is the last to be lost of it)
+		const cuts = [], lost = ( f ) => hand && ! suit && strains[ f ] > LOST, turns = hand && strains.some( ( _, f ) => lost( f ) ) ? spread( wrists.map( ( [ turned ] ) => turned ), wrists.map( () => 1 ), rate * FOUND / 2 ) : [];
+		for ( let f = 0; f < n; f ++ ) if ( lost( f ) || f > 0 && turned( at( f - 1, j ), at( f, j ) ) > most ) cuts.push( f );
 		for ( let i = 0; i < cuts.length; ) {
 
-			let e = i;
-			while ( e + 1 < cuts.length && cuts[ e + 1 ] - cuts[ e ] < near ) e ++;
-			const from = Math.max( cuts[ i ] - pad - 1, 0 ), to = Math.min( cuts[ e ] + pad, n - 1 );
-			i = e + 1;
-			if ( to - from > near * 1.5 ) {
+			let from = Math.max( cuts[ i ] - pad - 1, 0 ), to = from, astray = false;
+			do {
+
+				astray ||= lost( cuts[ i ] );
+				to = Math.min( cuts[ i ] + pad, n - 1 );
+				i ++;
+
+			} while ( i < cuts.length && cuts[ i ] - cuts[ i - 1 ] < ( lost( cuts[ i - 1 ] ) && lost( cuts[ i ] ) ? rate * FOUND : near ) );
+			if ( astray ) {
+
+				const comes = ( f, way ) => strains[ f ] > 1 || strains[ Math.min( Math.max( f + way * tenth, 0 ), n - 1 ) ] < strains[ f ] - COMES;
+				while ( from > 0 && comes( from, - 1 ) ) from --;
+				while ( to < n - 1 && comes( to, 1 ) ) to ++;
+
+			}
+			if ( ! hand && to - from > longest ) {
 
 				empty.fill( 1, from, to );
 				continue;
 
 			}
-			const a = local.slice( at( from, j ), at( from, j ) + 4 ), b = local.slice( at( to, j ), at( to, j ) + 4 );
-			const flip = a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ] + a[ 3 ] * b[ 3 ] < 0 ? - 1 : 1;
+			while ( to - from < longest && turned( at( from, j ), at( to, j ) ) > ( to - from ) * most / CALM ) from = Math.max( from - 1, 0 ), to = Math.min( to + 1, n - 1 );
+			const eased = ( f ) => smooth( ( f - from ) / ( to - from ) );
+			if ( hand ) {
+
+				// (bent to the other side it goes through straight; one lost from the take's start or to its end is as in the one
+				// sound frame, one lost for longer than a moment is at its ease but on the ground, and one never found stays)
+				const [ a, b = a ] = [ from, to ].filter( ( f ) => ! astray || strains[ f ] <= 1 ).map( ( f ) => wristOf( local, at( f, j ) ) );
+				if ( a ) for ( let f = from; f <= to; f ++ ) {
+
+					const far = ( g ) => smooth( Math.abs( f - g ) / rate / FOUND ), eases = astray ? Math.max( far( from ) + far( to ) - 1, 0 ) * ( 1 - pressed( f, j ) ) : 0;
+					const ease = eases ? [ turns[ f ], j === J.leftHand ? EASE : - EASE, 0 ] : a;
+					setWrist( local, at( f, j ), a.map( ( x, k ) => x + ( b[ k ] - x ) * eased( f ) ).map( ( x, k ) => x + ( ease[ k ] - x ) * eases ) );
+
+				}
+				continue;
+
+			}
+			const a = local.slice( at( from, j ), at( from, j ) + 4 ), b = local.slice( at( to, j ), at( to, j ) + 4 ), flip = a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ] + a[ 3 ] * b[ 3 ] < 0 ? - 1 : 1;
 			for ( let f = from + 1; f < to; f ++ ) {
 
-				const t = ( f - from ) / ( to - from ), s = t * t * ( 3 - 2 * t );
-				for ( let k = 0; k < 4; k ++ ) local[ at( f, j ) + k ] = a[ k ] * ( 1 - s ) + b[ k ] * flip * s;
+				for ( let k = 0; k < 4; k ++ ) local[ at( f, j ) + k ] = a[ k ] + ( b[ k ] * flip - a[ k ] ) * eased( f );
 				normalize( local, at( f, j ) );
 
 			}
@@ -562,10 +661,11 @@ function mend( local, n, rate, cutoff, empty ) {
 
 /** `source`: one of SOURCES. `cutoff`: the low-pass's, in Hz. `skeleton`: a take of the same person
  * whose joints' places are taken where this file has none (a skeleton solved from an empty first
- * frame). `uneven`: it goes over a slope or steps, and the ground is read from its feet. */
-export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, uneven = false } = {} ) {
+ * frame). `uneven`: it goes over a slope or steps, and the ground is read from its feet. `cuts`: the seconds (from, to)
+ * of it that are wanted, where the rest need not be put on the standard body with care. */
+export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, uneven = false, cuts = [ [ 0, Infinity ] ] } = {} ) {
 
-	const { names, unit, first, hangs } = SOURCES[ source ];
+	const { names, unit, first, hangs, suit } = SOURCES[ source ];
 	const bvh = readBVH( path ), n = bvh.count, rate = 1 / bvh.step, bones = bvh.joints.length;
 	if ( bvh.joints.every( ( j ) => j.offset.every( ( v ) => v === 0 ) ) ) {
 
@@ -646,8 +746,8 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 	}
 	for ( const side of [ 'left', 'right' ] ) {
 
-		hinge( all, n, rate, offsets, J[ `${ side }UpperArm` ], [ 0, side === 'left' ? - 1 : 1, 0 ], empty );
-		hinge( all, n, rate, offsets, J[ `${ side }UpperLeg` ], [ 1, 0, 0 ], empty );
+		hinge( all, n, rate, offsets, J[ `${ side }UpperArm` ], [ 0, side === 'left' ? - 1 : 1, 0 ] );
+		hinge( all, n, rate, offsets, J[ `${ side }UpperLeg` ], [ 1, 0, 0 ] );
 
 	}
 	untwist( all, n );
@@ -661,40 +761,55 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 		if ( f > 0 && local[ o ] * local[ w ] + local[ o + 1 ] * local[ w + 1 ] + local[ o + 2 ] * local[ w + 2 ] + local[ o + 3 ] * local[ w + 3 ] < 0 ) for ( let k = 0; k < 4; k ++ ) local[ o + k ] *= - 1;
 
 	}
-	mend( local, n, rate, cutoff, empty );
+	const down = [ 0, 0, 0 ], high = ( f, j ) => {
+
+		let y = 0;
+		for ( let i = j; i > 0; i = PARENT[ i ] ) {
+
+			turn( down, 0, all, ( f * COUNT + PARENT[ i ] ) * 4, offsets, i * 3 );
+			y += down[ 1 ];
+
+		}
+		return y;
+
+	};
+	const pressed = ( f, j ) => 1 - smooth( ( high( f, j ) - Math.min( high( f, J.leftToes ), high( f, J.rightToes ) ) - DOWN ) / OFF );
+	mend( local, n, rate, cutoff, empty, pressed, suit );
 	lowPass( local, COUNT * 4, n, cutoff, rate );
 	lowPass( hips, 3, n, cutoff, rate );
 
 	// thinned to FPS
 	const count = Math.floor( ( n - 1 ) * FPS / rate ) + 1;
 	// what lies within a quarter of a second of an empty frame is not the person's motion
-	const near = Math.ceil( rate / 4 ), good = new Uint8Array( count );
+	const near = Math.ceil( rate / 4 ), good = new Uint8Array( count ), taken = ( f ) => Math.min( Math.round( f * rate / FPS ), n - 1 );
 	for ( let f = 0; f < count; f ++ ) {
 
-		const s = Math.round( f * rate / FPS );
+		const s = taken( f );
 		good[ f ] = empty.subarray( Math.max( s - near, 0 ), s + near + 1 ).includes( 1 ) ? 0 : 1;
 
 	}
 	const take = { count, good, offsets, local: new Float64Array( count * COUNT * 4 ), hips: new Float64Array( count * 3 ) };
 	for ( let f = 0; f < count; f ++ ) {
 
-		const s = Math.min( Math.round( f * rate / FPS ), n - 1 );
+		const s = taken( f );
 		take.local.set( local.subarray( s * COUNT * 4, ( s + 1 ) * COUNT * 4 ), f * COUNT * 4 );
 		for ( let j = 0; j < COUNT; j ++ ) normalize( take.local, ( f * COUNT + j ) * 4 );
 		take.hips.set( hips.subarray( s * 3, s * 3 + 3 ), f * 3 );
 
 	}
-	return settle( take, uneven );
+	// (first of all, as what is asked of the standard body is read from them; and last, whatever else has moved an arm)
+	const range = () => wrists( take.local, count, FPS, ( f, j ) => pressed( taken( f ), j ) );
+	range();
+	const out = settle( take, uneven, good.map( ( is, f ) => is && cuts.some( ( [ from, to ] ) => f > ( from - ROUND_IT ) * FPS && f < ( to + ROUND_IT ) * FPS ) ? 1 : 0 ) );
+	range();
+	return out;
 
 }
 
 // Places in the world, the ground at 0, lengths in legs, the root.
-function settle( take, uneven ) {
+function settle( take, uneven, wanted ) {
 
-	const { count, local, hips } = take, places = new Float64Array( count * COUNT * 3 ), { leg, ground } = level( take, places );
-
-	// a leg whose ankle is under the ground was solved from the wrong markers
-	if ( ! uneven ) for ( let f = 0; f < count; f ++ ) if ( Math.min( places[ ( f * COUNT + J.leftFoot ) * 3 + 1 ], places[ ( f * COUNT + J.rightFoot ) * 3 + 1 ] ) < 0 ) take.good.fill( 0, Math.max( f - FPS / 4, 0 ), f + FPS / 4 );
+	const { count, local, hips } = take, places = new Float64Array( count * COUNT * 3 ), { leg, ground, own } = level( take, places, uneven, wanted );
 
 	// the root
 	const root = new Float64Array( count * 3 ), way = new Float64Array( count * 2 ), v = [ 0, 0, 0 ];
@@ -723,80 +838,7 @@ function settle( take, uneven ) {
 
 	}
 	const floor = uneven ? floors( places, count, leg ) : new Float64Array( count * 3 );
-	return { ...take, leg, ground, places, root, floor, contact: contacts( places, floor, count, leg ) };
+	return { ...take, leg, ground, own, places, root, floor, contact: contacts( places, floor, count, leg ) };
 
 }
 
-/** metres: a planted foot's toe joint over the ground */
-const TOE = 0.02;
-
-/** how fast a foot's toes go in the take (m/s) */
-function toeSpeed( places, count, leg, j, f ) {
-
-	const a = ( Math.max( f - 1, 0 ) * COUNT + j ) * 3, b = ( Math.min( f + 1, count - 1 ) * COUNT + j ) * 3;
-	return Math.hypot( places[ b ] - places[ a ], places[ b + 1 ] - places[ a + 1 ], places[ b + 2 ] - places[ a + 2 ] ) * leg * FPS / 2;
-
-}
-
-/** The ground of a take that goes up and down, from where its feet stand: per frame (legs) the ground
- * under the root, and the ground each foot (the left, the right) stands on or is on its way to. */
-function floors( places, count, leg ) {
-
-	const out = new Float64Array( count * 3 ), under = new Float64Array( count );
-	[ J.leftToes, J.rightToes ].forEach( ( j, side ) => {
-
-		const y = ( f ) => places[ ( f * COUNT + j ) * 3 + 1 ] - TOE / leg;
-		// where it stands for a fifth of a second and more, and how high
-		const stood = [];
-		for ( let f = 0; f < count; f ++ ) {
-
-			const from = f, heights = [];
-			while ( f < count && toeSpeed( places, count, leg, j, f ) < 0.3 ) heights.push( y( f ++ ) );
-			if ( f - from >= FPS / 5 ) stood.push( [ from, f - 1, heights.sort( ( a, b ) => a - b )[ heights.length >> 1 ] ] );
-
-		}
-		if ( ! stood.length ) throw new Error( 'a foot of a take over uneven ground never stands' );
-		for ( let f = 0, i = - 1; f < count; f ++ ) {
-
-			while ( i + 1 < stood.length && stood[ i + 1 ][ 0 ] <= f ) i ++;
-			const was = stood[ Math.max( i, 0 ) ], next = stood[ Math.min( i + 1, stood.length - 1 ) ];
-			const t = f <= was[ 1 ] || next === was ? 0 : ( f - was[ 1 ] ) / ( next[ 0 ] - was[ 1 ] ), s = t * t * ( 3 - 2 * t );
-			out[ f * 3 + 1 + side ] = was[ 2 ] + ( next[ 2 ] - was[ 2 ] ) * s;
-
-		}
-
-	} );
-	for ( let f = 0; f < count; f ++ ) under[ f ] = ( out[ f * 3 + 1 ] + out[ f * 3 + 2 ] ) / 2;
-	lowPass( under, 1, count, 1, FPS );
-	for ( let f = 0; f < count; f ++ ) out[ f * 3 ] = under[ f ];
-	return out;
-
-}
-
-/** Per frame, a bit for each foot that is planted (1 the left, 2 the right): its toes low over the
- * ground there and hardly moving; a gap or a touch of a frame or two is none. */
-function contacts( places, floor, count, leg ) {
-
-	const out = new Uint8Array( count );
-	[ J.leftToes, J.rightToes ].forEach( ( j, side ) => {
-
-		const on = new Uint8Array( count );
-		for ( let f = 0; f < count; f ++ ) on[ f ] = toeSpeed( places, count, leg, j, f ) < 0.4 && ( places[ ( f * COUNT + j ) * 3 + 1 ] - floor[ f * 3 + 1 + side ] ) * leg < TOE + 0.045 ? 1 : 0;
-		for ( const value of [ 1, 0 ] ) {
-
-			for ( let f = 0; f < count; ) {
-
-				let e = f;
-				while ( e < count && on[ e ] === on[ f ] ) e ++;
-				if ( on[ f ] !== value && e - f <= 3 && f > 0 && e < count ) on.fill( value, f, e );
-				f = e;
-
-			}
-
-		}
-		for ( let f = 0; f < count; f ++ ) if ( on[ f ] ) out[ f ] |= 1 << side;
-
-	} );
-	return out;
-
-}

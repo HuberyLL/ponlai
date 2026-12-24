@@ -9,10 +9,11 @@ node tools/motion/build-library.mjs --report             # every set
 node tools/motion/build-library.mjs --set man --report   # one
 ```
 
-It runs in Node.js alone, some ten seconds a set, and downloads the takes it lacks from their
-publishers; where one refuses a script, it says where the file goes once it is downloaded by hand.
-The same manifest gives the same files. The takes' terms and credits are in
-[CREDITS.md](../../CREDITS.md).
+It runs in Node.js alone, about a minute for the largest set, and downloads the takes it lacks from
+their publishers; where one refuses a script, it says where the file goes once it is downloaded by hand.
+The same manifest and code give the same files. The code is also the motion package's that fits a pose to a
+body (`packages/motion/Fit.ts`, `Touch.ts`, `Volume.ts`, `Limb.ts`): a change of what that does asks for a new
+build. The takes' terms and credits are in [CREDITS.md](../../CREDITS.md).
 
 ## The sets
 
@@ -20,8 +21,8 @@ A set is one performer's, so that all of a figure's motion has one body's weight
 and `work`, the work with tools, most of the low work and a log's lifting, which both share, by other
 performers. A figure is given its own set and `work` together (`packages/island/characters/Motions.ts`).
 
-`man.more` and `woman.more` hold the ways no job of the game asks for yet (running, a load shared by two,
-kneeling, dancing). The motion preview shows them, and the game does not load them. A job that comes to
+`man.more` and `woman.more` hold the ways no job of the game asks for yet (running, pushing, a load shared by
+two, dancing). The motion preview shows them, and the game does not load them. A job that comes to
 need one moves its stretches to the performer's own set.
 
 ## The manifest
@@ -36,7 +37,7 @@ need one moves its stretches to the performer's own set.
 - `handed`: the ways one hand leads in, mirrored for the left-handed alone; any other is mirrored
   freely.
 - `holds`: the ways in which something is held, and by what: both `hands`, a `shoulder` (and the other hand,
-  where the build finds it raised to that), a hand at the `side`, a `hip`, one `hand` that goes down to it.
+  where the build finds it raised to that), one `hand` that goes down to it.
 - `keeps`: the ways in which one hand may keep what it holds.
 - `arms`: how the right arm is held by one that carries something in that hand, as the mean of a captured
   moment (`source`, `take`, `cut`): `level`, before the body, and `hang`, down at the side. It is laid over
@@ -53,7 +54,7 @@ A stretch:
 | `as` | The way of moving: one for the whole stretch, or one for each stance the body is in (`stance.mjs` `STANCES`; `upright` stands for all those on the feet that are not named). A list for `upright` is taken in turn, passing on each time the body has been down: hands empty, then loaded, then empty. `held` is the way of a body on its feet whose hands hold what was tracked. A stance not named, or `null`, lies between two ways and is played only on the way from one to another. `touch` is the way of the moment the field below names. |
 | `things` | The hands hold what was tracked beside the performer, from when it first stirs in them until it lies again. Without it, a load is taken and let go of where the hands are lowest between a way that holds one and one that does not. |
 | `touch` | About when (s) one hand goes down to something low and touches it. The build finds the hand and the moment, and mirrors the stretch where it is the left one. |
-| `uneven` | The ground it was captured on rises and falls (a slope, steps): its height is read from the feet that stand. |
+| `uneven` | The ground it was captured on rises and falls (a slope, steps): its height under each foot is read from where that one stands. Any other is a level floor. |
 | `source` | Another source than the set's, for a take lent to it. |
 | `within` | With one way: the seconds that show it; what is round them is on the feet with the hands empty. |
 | `close` | The longest gap in a way that is still part of it (s; 0.4). |
@@ -68,14 +69,31 @@ A stretch's `arms` is for loads that take both. A capture's room is small, and p
 sped up, that would read as hurry. The steps are the same performer's ordinary walk; the arms, which a
 load holds still, are the carrying's, and so is how the trunk is held against the load.
 
-## What a solver gets wrong
+## From a take to the library
 
-A take is a skeleton that its publisher fitted to markers, and markers tell a bone's direction well and
-its turn about its own length badly. `take.mjs` therefore keeps the directions and finds the turns
-itself: an elbow and a knee are hinges, a hand and a foot turned over are turned back, the spine shares
-what the chest is turned by, and a foot that stands is flat. A leg is as long as the performer's, read
-from how far it ever stretches, so a knee is as straight as theirs was. What no such rule mends is left
-out of the manifest.
+A take is a skeleton that its publisher fitted to markers, each bone as long as its performer's. The library
+keeps what the performer did, on one standard body (`packages/motion/Skeleton.ts` `STANDARD`). `take.mjs` goes
+from the one to the other in this order:
+
+1. **How each bone is turned.** Markers tell a bone's direction well and its turn about its own length badly. So
+   the directions are kept and the turns are found: an elbow and a knee are hinges, a foot turned over is turned
+   back, and the spine shares what the chest is turned by.
+2. **The hands.** How far a palm is turned over is one angle for all of the arm below the elbow, less than half
+   round either way from how palms mostly face. Half of it is the forearm's and half the wrist's, and an arm held
+   straight turns from the shoulder on. A hand bent as no person's is has had its markers lost, or taken for
+   one another: it passes from its last sound pose to the next, and lies at ease in between where that is long. (A
+   suit of sensors, `take.mjs` `SOURCES` `suit`, has no markers to lose.)
+3. **The noise**: the source's low-pass, forward and backward, so that nothing comes late.
+4. **The floor** (`floor.mjs`). A room's floor is up to a degree off level in the axes of its capture, and a
+   solver's foot is tipped a little against the person's, by the same the whole take long. Both are read from the
+   feet as they stand: the take is turned until that floor is level, and each foot until it lies on it.
+5. **The standard body** (`standard.mjs`). The same turns on bones of other lengths are another pose: palms that
+   held one handle are in each other, and a hand by the ear is in the head. So what touches what is read from the
+   performer on his own bones, and the standard body is fitted to that as a figure is to the library
+   ([The fit](../../packages/motion/README.md#the-fit)). A leg is as long as the performer's, read from how far it
+   ever stretches, and no straighter than one is in a body that moves (`packages/motion/Feet.ts` `REACHES`).
+
+What none of this mends is left out of the manifest.
 
 ## Adding motion
 
@@ -86,5 +104,6 @@ out of the manifest.
 3. Add its stretch, from standing to standing, so that the way in and the way out are the performer's
    own. Build with `--report`: the build fails where a stretch does not show what it says, or where a
    joint of it is turned as no person's is or jerks (`sound.mjs`), and names the second.
-4. Look at the way on an islander: `node tools/island/motion-sheet.mjs <way> 0 14 --every 6`, and
-   run `node tools/game/verify-bodies.mjs` and `node tools/motion/verify-holds.mjs`.
+4. Read the way on the islanders: `node tools/motion/verify-moves.mjs --all --table` prints the worst moment of
+   every way and names its second; `node tools/island/motion-sheet.mjs <way> 0 14 --every 6` shows it. Then run
+   `node tools/game/verify-bodies.mjs` and `node tools/motion/verify-holds.mjs`.

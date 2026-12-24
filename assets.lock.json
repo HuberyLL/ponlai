@@ -1,10 +1,10 @@
 {
 	"repo": "HuberyLL/ponlai",
-	"release": "assets-2026.12.24.7",
+	"release": "assets-2026.12.24.8",
 	"archive": {
-		"name": "ponlai-assets-2026.12.24.7.tar.gz",
-		"size": 38153734,
-		"sha256": "28524b3d6dae3e8bd5102769ac31592c16fc06839118dcd756344850175ddb1a"
+		"name": "ponlai-assets-2026.12.24.8.tar.gz",
+		"size": 38626439,
+		"sha256": "eb7e84e03c909d621d9a0458f42baada3e37c4b725d4062c5e81c571000c97f1"
 	},
 	"files": {
 		"characters/hanming-hips/Hanming.bin": {
@@ -56,24 +56,24 @@
 			"sha256": "910ee2028c6a914c74aa569b4ba7f37c84d06ef613400fe5062124bb34c27321"
 		},
 		"characters/motions/man.more.motion": {
-			"size": 1549839,
-			"sha256": "9533b0572f65cf98d97eaabe1ad2ca339b2eaa033258f3c8089f9b9fec9bd925"
+			"size": 1493225,
+			"sha256": "27994415df85dd55b69256aff5346659378f8d32606714d57e75dca7afc0374a"
 		},
 		"characters/motions/man.motion": {
-			"size": 4319342,
-			"sha256": "b88c8b7c10a4f1d86501183ffab7d7892402659c6aaf87b70dc143180ba99046"
+			"size": 4591520,
+			"sha256": "b13fb99509f0c63ec18585a24a050a312c416d1b1937cc840113afd497da4492"
 		},
 		"characters/motions/woman.more.motion": {
-			"size": 1275008,
-			"sha256": "e7fc43c66cc554f6805ab259b330072be86a5e882de214153b90605e76280b6d"
+			"size": 1166402,
+			"sha256": "7ef8274ced8f3ef8bf5dcef4ca36f468337d3d2f1b909cd84df1c0119f73aec0"
 		},
 		"characters/motions/woman.motion": {
-			"size": 4533071,
-			"sha256": "526d2f4a3174488b2c2c3499edbf54e85d6ba3066c93cbc0b8d3a9bdceacda5b"
+			"size": 4742114,
+			"sha256": "6ab613f6535dc53d5b8893d7f595b04ca16fe7f7c31d5e38f46ab557f8122125"
 		},
 		"characters/motions/work.motion": {
-			"size": 1488730,
-			"sha256": "92fc4cb222d148891c31c2c06485348d2f0a214616289e02158a594ea9f6ff45"
+			"size": 1640685,
+			"sha256": "fc93c9358ff4acb5d4cf01e1ed5ec1f4d7acff46c439af0d7ebf6ce0d6f1047d"
 		},
 		"clouds/baseShape64.bin": {
 			"size": 908287,

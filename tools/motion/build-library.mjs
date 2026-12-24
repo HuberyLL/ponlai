@@ -8,7 +8,7 @@
 // files go to --out (default public/characters/motions). --report: also prints, for each way of
 // moving, how long the set shows it and in how many stretches.
 //
-// Runs in Node.js alone, about ten seconds a set.
+// Runs in Node.js alone, up to about a minute a set; the sets can be built side by side, a process each.
 //
 // Exit codes: 0 built; 1 a stretch does not hold what the manifest says, or holds a pose or a jerk that is
 // no person's (sound.mjs), each named with its second in the take; 2 could not run.
@@ -21,7 +21,8 @@ import { COLUMNS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
 import { from as since, mul, normalize } from '../../packages/motion/quat.ts';
 import { LOW, STANCES, stances } from './stance.mjs';
 import { unsound } from './sound.mjs';
-import { FPS, lowPass, readTake } from './take.mjs';
+import { FPS, lowPass } from './signal.mjs';
+import { readTake } from './take.mjs';
 import { readThings, unzip } from './things.mjs';
 
 const ROOT = resolve( import.meta.dirname, '../..' );
@@ -35,7 +36,7 @@ if ( args.includes( '--help' ) ) {
 }
 
 const manifest = JSON.parse( readFileSync( join( import.meta.dirname, 'library.json' ), 'utf8' ) );
-const WAYS = Object.keys( manifest.ways ), BETWEEN = 255, HOLDS = WAYS.map( ( w ) => ( { hands: 3, shoulder: 2, side: 2, hip: 2 } )[ manifest.holds[ w ] ] ?? 0 ), RESTING = new Set( manifest.resting.map( ( w ) => WAYS.indexOf( w ) ) );
+const WAYS = Object.keys( manifest.ways ), BETWEEN = 255, HOLDS = WAYS.map( ( w ) => ( { hands: 3, shoulder: 2 } )[ manifest.holds[ w ] ] ?? 0 ), RESTING = new Set( manifest.resting.map( ( w ) => WAYS.indexOf( w ) ) );
 const takes = resolve( ROOT, option( 'takes', 'artifacts/motion-takes' ) ), out = resolve( ROOT, option( 'out', 'public/characters/motions' ) );
 
 async function download( url, file ) {
@@ -390,7 +391,7 @@ async function armsOf() {
 	const out = {};
 	for ( const [ name, { source, take, cut } ] of Object.entries( manifest.arms ) ) {
 
-		const { local } = readTake( await fetched( source, take ), { source, cutoff: manifest.sources[ source ].cutoff } ), [ from, to ] = cut.map( ( s ) => Math.round( s * FPS ) );
+		const { local } = readTake( await fetched( source, take ), { source, cutoff: manifest.sources[ source ].cutoff, cuts: [ cut ] } ), [ from, to ] = cut.map( ( s ) => Math.round( s * FPS ) );
 		out[ name ] = ARM.flatMap( ( part ) => meanTurn( local, J[ `right${ part }` ], from, to ).map( ( v ) => Math.round( v * 1e4 ) / 1e4 ) );
 
 	}
@@ -403,13 +404,20 @@ async function build( name ) {
 	const set = manifest.sets[ name ];
 	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, holds: manifest.holds, keeps: manifest.keeps, arms: await armsOf(), stretches: [], frames: 0 };
 	const broken = [], columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map();
+	// how a stretch's take is read, or the one it has its arms from, and what of each is wanted
+	const how = ( stretch, id ) => {
+
+		const source = stretch.source ?? set.source, cutoff = stretch.cutoff ?? manifest.sources[ source ].cutoff, uneven = stretch.uneven ?? false;
+		return { source, cutoff, uneven, key: `${ source } ${ id } ${ cutoff } ${ uneven }` };
+
+	}, wanted = Map.groupBy( set.stretches.flatMap( ( s ) => [ [ how( s, s.take ).key, s.cut ], ...s.arms ? [ [ how( s, s.arms.take ).key, s.arms.cut ] ] : [] ] ), ( [ key ] ) => key );
 	for ( const stretch of set.stretches ) {
 
-		const source = stretch.source ?? set.source, cutoff = stretch.cutoff ?? manifest.sources[ source ].cutoff, lent = stretch.skeleton ?? set.skeleton;
+		const lent = stretch.skeleton ?? set.skeleton, { source } = how( stretch, stretch.take );
 		const read = async ( id ) => {
 
-			const key = `${ source } ${ id } ${ cutoff } ${ stretch.uneven ?? false }`;
-			if ( ! cache.has( key ) ) cache.set( key, readTake( await fetched( source, id ), { source, cutoff, uneven: stretch.uneven, skeleton: lent && await fetched( source, lent ) } ) );
+			const { key, cutoff, uneven } = how( stretch, id );
+			if ( ! cache.has( key ) ) cache.set( key, readTake( await fetched( source, id ), { source, cutoff, uneven, skeleton: lent && await fetched( source, lent ), cuts: wanted.get( key ).map( ( [ , cut ] ) => cut ) } ) );
 			return cache.get( key );
 
 		};

@@ -14,6 +14,13 @@ const DEG = 180 / Math.PI, wrapped = ( a ) => a - 360 * Math.floor( a / 360 + 0.
 const about = ( axis ) => ( q, o ) => wrapped( 2 * Math.atan2( q[ o + axis ], q[ o + 3 ] ) * DEG );
 /** how far a joint is turned about anything but an axis, and about anything at all */
 const beside = ( axis ) => ( q, o ) => 2 * Math.acos( Math.min( Math.hypot( q[ o + axis ], q[ o + 3 ] ), 1 ) ) * DEG;
+/** how far a hand is bent towards the little finger, or the thumb (less than nothing) */
+const aside = ( way ) => ( q, o ) => {
+
+	const [ x, y, z, w ] = [ 0, 1, 2, 3 ].map( ( k ) => q[ o + k ] * ( q[ o + 3 ] < 0 ? - 1 : 1 ) ), l = Math.hypot( x, w ), s = Math.hypot( y, z );
+	return s ? way * ( y * w + z * x ) / l / s * 2 * Math.atan2( s, l ) * DEG : 0;
+
+};
 const whole = ( q, o ) => 2 * Math.acos( Math.min( Math.abs( q[ o + 3 ] ), 1 ) ) * DEG;
 
 /** What is measured of a joint, since the T pose (Skeleton.ts: x to the left, y up, z ahead), and between
@@ -24,12 +31,13 @@ const RANGES = [
 		[ `${ side }LowerLeg`, 'bent sideways', beside( 0 ), 0, 8 ],
 		[ `${ side }Foot`, 'bent', about( 0 ), - 85, 60 ],
 		[ `${ side }Foot`, 'turned', about( 1 ), - 90, 90 ],
-		[ `${ side }Foot`, 'rolled', about( 2 ), - 60, 60 ],
+		[ `${ side }Foot`, 'rolled', about( 2 ), - 65, 65 ],
 		[ `${ side }UpperLeg`, 'turned', about( 1 ), - 115, 115 ],
 		[ `${ side }LowerArm`, 'bent', ( q, o ) => - way * about( 1 )( q, o ), - 12, 165 ],
 		[ `${ side }LowerArm`, 'turned', about( 0 ), - 90, 90 ],
 		[ `${ side }Hand`, 'turned', about( 0 ), - 80, 80 ],
-		[ `${ side }Hand`, 'bent', beside( 0 ), 0, 88 ],
+		[ `${ side }Hand`, 'bent', beside( 0 ), 0, 104 ],
+		[ `${ side }Hand`, 'bent aside', aside( way ), - 24, 38 ],
 	] ),
 	[ 'spine', 'bent', whole, 0, 95 ],
 	[ 'chest', 'bent', whole, 0, 60 ],
