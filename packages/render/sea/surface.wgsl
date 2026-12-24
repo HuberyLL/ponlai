@@ -22,10 +22,12 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	var shp = vec4f( 0.0 );
 	var slp = vec4f( 0.0 );
 	var left = 0.0;
+	let gust = gusty( S, r.xy );
 
 	for ( var t = 0u; t < TILES; t ++ ) {
 
-		let q = S.tile[ t ];
+		var q = S.tile[ t ];
+		q.z *= fed( t, gust );
 		if ( q.z <= 0.0 ) { continue; }
 
 		let u = turn( r.xy, - q.y ) / q.x;

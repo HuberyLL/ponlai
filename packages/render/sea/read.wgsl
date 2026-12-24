@@ -6,12 +6,29 @@
 const TILES: u32 = 5u;
 
 struct Sea {
-	tile: array<vec4f, 5>,	// side, angle, share here, slack
+	tile: array<vec4f, 5>,	// side, angle, share here, slack (the drift of the gusts, east and north)
 	n: f32,
 	levels: f32,
-	a: f32,
-	b: f32,
+	gust: f32,				// how uneven the wind is: the spread of ln( height ) of the short waves from patch to patch
+	gusts: f32,				// the size of such a patch, in metres; how far they have drifted is the slack of the first two tiles
 };
+
+// A wind comes in gusts, and the short waves live only as long as it feeds them: here they stand high, a few steps on the water is
+// all but smooth. The long ones have come from far and know nothing of it. The mean of their energy stays what it was.
+fn gusty( S: Sea, x: vec2f ) -> f32 {
+
+	if ( S.gust <= 0.0 ) { return 1.0; }
+	let p = ( x - vec2f( S.tile[ 0 ].w, S.tile[ 1 ].w ) ) / S.gusts;
+	let n = 0.8 * noise2( p, 61u ) + 0.5 * noise2( 2.3 * p + 7.1, 62u ) + 0.3 * noise2( 5.1 * p - 3.7, 63u );
+	return exp( S.gust * clamp( n, - 2.5, 2.0 ) - S.gust * S.gust );
+
+}
+
+fn fed( t: u32, gust: f32 ) -> f32 {
+
+	return select( select( 1.0, sqrt( gust ), t == 2u ), gust, t > 2u );
+
+}
 
 fn spline( f: f32 ) -> vec4f {
 

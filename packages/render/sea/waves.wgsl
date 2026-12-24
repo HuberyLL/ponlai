@@ -82,7 +82,9 @@ fn swell( k: f32, a: f32 ) -> f32 {
 	let r = wp / w;
 	let sg = select( 0.09, 0.07, w < wp );
 	let g = 6.0;
-	let S = P.swell.x * P.swell.x / 16.0 * 5.0 * ( 1.0 - 0.287 * log( g ) ) * r * r * r * r / w * exp( - 1.25 * r * r * r * r ) * pow( g, exp( - ( w - wp ) * ( w - wp ) / ( 2.0 * sg * sg * wp * wp ) ) );
+	// A swell has left its short waves behind on the way: the tail that a wind keeps up is cut past twice the peak.
+	let tail = exp( - pow( 0.45 / r, 6.0 ) );
+	let S = tail * P.swell.x * P.swell.x / 16.0 * 5.0 * ( 1.0 - 0.287 * log( g ) ) * r * r * r * r / w * exp( - 1.25 * r * r * r * r ) * pow( g, exp( - ( w - wp ) * ( w - wp ) / ( 2.0 * sg * sg * wp * wp ) ) );
 	let dw = select( 0.5 * w / k, w / k / ( 1.0 + 0.25 * kh * kh ), P.depth > 0.0 );
 	return S * dw / k * spread( between( a, P.swell.z ), P.swell.w );
 

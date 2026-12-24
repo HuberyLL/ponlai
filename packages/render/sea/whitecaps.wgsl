@@ -1,5 +1,6 @@
 // whitecaps.wgsl: where the open sea breaks. A crest that folds covers less water than the same water covers at rest; past a
-// limit it spills, and beats air and turbulence into the water it runs over (after Dupuy and Bruneton, SIGGRAPH Asia 2012 TB).
+// limit it spills, and holds air and turbulence, which stay in the water it has run over (after Dupuy and Bruneton, SIGGRAPH
+// Asia 2012 TB).
 // Written for foam.wgsl, on the still sea's coordinates, where the water of the open sea stays in its place.
 //!use read.wgsl
 
@@ -8,11 +9,11 @@ struct Break {
 	cell: f32,
 	limit: f32,			// the area below which a crest spills
 	corner: vec2f,
-	air: f32,			// metres of air a second for each unit under the limit
-	stir: f32,
+	air: f32,			// metres of air that a crest holds while it spills
+	stir: f32,			// and its stirring, m²/s²
 	way: f32,			// where the waves run to
 	ragged: f32,		// how much the limit differs from one finger of the front to the next
-	slack: vec2f,
+	soon: f32,			// how far under the limit it spills with its full strength
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> S: Sea;
@@ -45,7 +46,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	// A front tumbles down in fingers, and each leaves its streak.
 	let along = turn( x, - P.way );
 	let finger = noise2( along * vec2f( 0.45, 3.1 ), 11u ) + 0.6 * noise2( along * vec2f( 1.3, 7.7 ), 12u );
-	let over = max( P.limit - area + P.ragged * finger, 0.0 );
-	flow[ id.y * P.cells.x + id.x ] = vec4f( 0.0, 0.0, P.air * over, P.stir * over );
+	let force = smoothstep( 0.0, 1.0, ( P.limit - area + P.ragged * finger ) / P.soon );
+	flow[ id.y * P.cells.x + id.x ] = vec4f( 0.0, 0.0, P.air * force, P.stir * force );
 
 }

@@ -1,0 +1,362 @@
+// shore.wgsl: the water near land, where the bed bends the waves, steepens them and breaks them, where they climb a beach or a rock
+// and drain off it. One layer of water moved by its own weight and by the pressure that rising water makes, on a square grid with
+// fixed steps, so the same start always gives the same sea.
+//
+// The equations and their order of work are those of one-layer SWASH: momentum kept through a bore after Stelling and Duinmeijer
+// (Int. J. Numer. Meth. Fluids 43, 2003), the pressure after Yamazaki, Kowalik and Cheung (Int. J. Numer. Meth. Fluids 61, 2009),
+// breaking after Smit, Zijlema and Stelling (Coastal Engineering 76, 2013): a front that rises too fast gives its pressure up and
+// so becomes a bore, which loses the energy that a real one loses.
+//
+// Depth, pressure and the surface's climb live in a cell's middle, the velocities on its east and north sides.
+//!use common.wgsl
+
+struct Shore {
+	cells: vec2u,
+	cell: f32,
+	dt: f32,
+	corner: vec2f,
+	time: f32,
+	over: f32,			// how far a sweep of the pressure overshoots, 1 to 2
+	broken: f32,		// a front breaks when it rises faster than this share of the wave's speed
+	calmed: f32,		// and goes on, or spreads to its neighbours, down to this one
+	shallow: f32,		// below this depth the pressure is left out
+	rim: f32,			// the breadth of the edge where the outer sea is let in, in cells
+	sides: vec4f,		// which edges are open to it: west, east, south, north
+	soak: f32,			// how fast bare sand drinks a film of water, m/s
+	late: f32,			// between the two moments that `outer` holds: 0 the first, 1 the second
+	mixing: f32,		// the mixing length, squared, in cells; and what a breaking front adds to it
+	tumbling: f32,
+	rubbing: f32,		// the stirring that the bed's rubbing makes, as a share of depth times friction velocity ( Elder, J. Fluid Mech. 5, 1959 )
+};
+
+const DRY = 0.0005;
+
+@group( 0 ) @binding( 0 ) var<uniform> P: Shore;
+@group( 0 ) @binding( 1 ) var<storage, read> bed: array<vec2f>;				// height, roughness (Manning's n)
+@group( 0 ) @binding( 2 ) var<storage, read> last: array<vec4f>;			// depth, u to the east, v to the north, w upwards ( the mean over the depth )
+@group( 0 ) @binding( 3 ) var<storage, read_write> next: array<vec4f>;
+@group( 0 ) @binding( 4 ) var<storage, read_write> press: array<f32>;
+@group( 0 ) @binding( 5 ) var<storage, read_write> weights: array<vec4f>;	// of the four neighbours: east, west, north, south
+@group( 0 ) @binding( 6 ) var<storage, read_write> source: array<f32>;
+@group( 0 ) @binding( 7 ) var<storage, read_write> front: array<vec2f>;		// breaking or not, how fast the surface rises
+@group( 0 ) @binding( 8 ) var<storage, read> outer: array<vec4f>;			// the outer sea at two moments, one after the other: surface, velocity to the east and north
+
+fn index( q: vec2i ) -> u32 {
+
+	let c = clamp( q, vec2i( 0 ), vec2i( P.cells ) - 1 );
+	return u32( c.y ) * P.cells.x + u32( c.x );
+
+}
+
+fn away( v: vec4f, d: vec2i ) -> f32 {
+
+	return select( v.z, v.y, d.x != 0 );
+
+}
+
+fn limited( a: f32, b: f32 ) -> f32 {
+
+	return select( 0.0, 2.0 * a * b / ( a + b ), a * b > 0.0 );
+
+}
+
+// The water that stands in the side between a cell and its neighbour along d, as seen by a flow u across it: that of the cell it
+// comes from, above the higher of the two beds. Nothing flows out of a dry cell.
+fn depth_across( q: vec2i, d: vec2i, u: f32 ) -> f32 {
+
+	let i = index( q );
+	let j = index( q + d );
+	let sill = max( bed[ i ].x, bed[ j ].x );
+	let a = last[ i ].x + bed[ i ].x;
+	let b = last[ j ].x + bed[ j ].x;
+	var s: f32;
+
+	if ( u > 0.0 ) {
+
+		s = a;
+		let k = index( q - d );
+		if ( last[ k ].x > 0.1 && last[ j ].x > 0.1 ) { s += 0.5 * limited( a - last[ k ].x - bed[ k ].x, b - a ); }
+
+	} else if ( u < 0.0 ) {
+
+		s = b;
+		let k = index( q + 2 * d );
+		if ( last[ k ].x > 0.1 && last[ i ].x > 0.1 ) { s -= 0.5 * limited( last[ k ].x + bed[ k ].x - b, b - a ); }
+
+	} else {
+
+		s = max( a, b );
+
+	}
+
+	return max( s - sill, 0.0 );
+
+}
+
+// The flow through a side: velocity times the depth it finds there.
+fn through( q: vec2i, d: vec2i ) -> f32 {
+
+	if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( P.cells ) ) ) { return 0.0; }
+
+	let u = away( last[ index( q ) ], d );
+	return u * depth_across( q, d, u );
+
+}
+
+fn speed( q: vec2i, d: vec2i ) -> f32 {
+
+	return away( last[ index( q ) ], d );
+
+}
+
+// The velocity that a flow Q brings across from a to b, with its slope kept where it is smooth.
+fn brought( Q: f32, before: f32, a: f32, b: f32, after: f32 ) -> f32 {
+
+	return select( b - 0.5 * limited( after - b, b - a ), a + 0.5 * limited( a - before, b - a ), Q > 0.0 );
+
+}
+
+// One side's velocity after a step of carrying, weight and rubbing.
+fn pushed( q: vec2i, d: vec2i ) -> f32 {
+
+	let i = index( q );
+	let j = index( q + d );
+	if ( i == j ) { return 0.0; }
+
+	let u = away( last[ i ], d );
+	let a = last[ i ].x + bed[ i ].x;
+	let b = last[ j ].x + bed[ j ].x;
+	let sill = max( bed[ i ].x, bed[ j ].x );
+	if ( max( a, b ) - sill < DRY ) { return 0.0; }
+
+	let e = d.yx;
+	let deep = max( 0.5 * ( last[ i ].x + last[ j ].x ), 0.01 );
+	let here = through( q, d );
+	let ahead = 0.5 * ( here + through( q + d, d ) );
+	let behind = 0.5 * ( here + through( q - d, d ) );
+	let left = 0.5 * ( through( q, e ) + through( q + d, e ) );
+	let right = 0.5 * ( through( q - e, e ) + through( q + d - e, e ) );
+	let u1 = speed( q + d, d );
+	let u0 = speed( q - d, d );
+	let v1 = speed( q + e, d );
+	let v0 = speed( q - e, d );
+	var carry = ahead * ( brought( ahead, u0, u, u1, speed( q + 2 * d, d ) ) - u ) - behind * ( brought( behind, speed( q - 2 * d, d ), u0, u, u1 ) - u );
+	carry += left * ( brought( left, v0, u, v1, speed( q + 2 * e, d ) ) - u ) - right * ( brought( right, speed( q - 2 * e, d ), v0, u, v1 ) - u );
+
+	// What the grid cannot show of the tumbling in a front stirs its water together: a mixing length after Smagorinsky.
+	let shear = vec2f( 0.5 * ( u1 - u0 ), 0.5 * ( v1 - v0 ) );
+	let torn = max( front[ i ].x, front[ j ].x );
+	let across = 0.25 * ( speed( q, e ) + speed( q + d, e ) + speed( q - e, e ) + speed( q + d - e, e ) );
+	let h = max( max( a, b ) - sill, 0.003 );
+	let rough = 0.5 * ( bed[ i ].y + bed[ j ].y );
+	let own = P.rubbing * h * rough * sqrt( G ) * length( vec2f( u, across ) ) / pow( h, 0.16667 );
+	let mixed = min( ( ( P.mixing + P.tumbling * torn ) * length( shear ) + own / P.cell ) * P.dt / P.cell, 0.2 );
+
+	var n = u - P.dt / P.cell * ( carry / deep + G * ( b - a ) ) + mixed * ( u1 + u0 + v1 + v0 - 4.0 * u );
+
+	// The bed rubs, more the thinner the water.
+	n /= 1.0 + P.dt * G * rough * rough * length( vec2f( n, across ) ) / pow( h, 1.3333 );
+	return n;
+
+}
+
+// How the flow along d changes the rise of the water here by bringing its neighbours'.
+fn carried( q: vec2i, d: vec2i, w: f32 ) -> f32 {
+
+	let u = 0.5 * ( speed( q, d ) + speed( q - d, d ) );
+	let a = last[ index( q - d ) ].w;
+	let b = last[ index( q + d ) ].w;
+	return u * select( b - 0.5 * limited( last[ index( q + 2 * d ) ].w - b, b - w ) - ( w + 0.5 * limited( b - w, w - a ) ) , w + 0.5 * limited( w - a, b - w ) - ( a + 0.5 * limited( a - last[ index( q - 2 * d ) ].w, w - a ) ), u > 0.0 ) / P.cell;
+
+}
+
+// No wave lifts its water faster than about half its own speed; what a front one cell wide seems to do beyond that is lost in its
+// tumbling, and must not be carried on into the water behind it.
+fn lifted( w: f32, h: f32 ) -> f32 {
+
+	let most = 0.5 * sqrt( G * max( h, 0.0 ) );
+	return clamp( w, - most, most );
+
+}
+
+// A step begins: which fronts break, and the velocities before the pressure has its say.
+@compute @workgroup_size( 8, 8 )
+fn push( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= P.cells ) ) { return; }
+
+	let q = vec2i( id.xy );
+	let i = index( q );
+	let s = last[ i ];
+	let c = sqrt( G * max( s.x, 0.01 ) );
+	let most = max( max( front[ index( q + vec2i( 1, 0 ) ) ].y, front[ index( q - vec2i( 1, 0 ) ) ].y ), max( front[ index( q + vec2i( 0, 1 ) ) ].y, front[ index( q - vec2i( 0, 1 ) ) ].y ) );
+	let rise = front[ i ].y;
+	front[ i ].x = select( 0.0, 1.0, rise > P.broken * c || ( rise > P.calmed * c && ( front[ i ].x > 0.5 || most > P.broken * c ) ) );
+
+	let fast = 0.45 * P.cell / P.dt;
+	next[ i ] = vec4f( s.x, clamp( pushed( q, vec2i( 1, 0 ) ), - fast, fast ), clamp( pushed( q, vec2i( 0, 1 ) ), - fast, fast ), lifted( s.w - P.dt * ( carried( q, vec2i( 1, 0 ), s.w ) + carried( q, vec2i( 0, 1 ), s.w ) ), s.x ) );
+
+}
+
+// Half of the slope that surface and bed have together, over the depth: how much the pressure at the bed pushes sideways.
+fn lean( i: u32, j: u32 ) -> f32 {
+
+	let deep = max( 0.5 * ( last[ i ].x + last[ j ].x ), 0.02 );
+	return clamp( ( last[ j ].x + 2.0 * bed[ j ].x - last[ i ].x - 2.0 * bed[ i ].x ) / ( 2.0 * deep * P.cell ), - 0.9 / P.cell, 0.9 / P.cell );
+
+}
+
+fn joined( i: u32, j: u32 ) -> bool {
+
+	return i != j && max( last[ i ].x + bed[ i ].x, last[ j ].x + bed[ j ].x ) - max( bed[ i ].x, bed[ j ].x ) > DRY;
+
+}
+
+// How fast the water at the bed climbs.
+fn climb( q: vec2i, u: vec2f ) -> f32 {
+
+	let slope = vec2f( bed[ index( q + vec2i( 1, 0 ) ) ].x - bed[ index( q - vec2i( 1, 0 ) ) ].x, bed[ index( q + vec2i( 0, 1 ) ) ].x - bed[ index( q - vec2i( 0, 1 ) ) ].x ) / ( 2.0 * P.cell );
+	return dot( clamp( slope, vec2f( - 1.0 ), vec2f( 1.0 ) ), u );
+
+}
+
+// The equation of each cell's pressure, brought to p = source + the neighbours' weighted pressures.
+@compute @workgroup_size( 8, 8 )
+fn weigh( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= P.cells ) ) { return; }
+
+	let q = vec2i( id.xy );
+	let i = index( q );
+	let near = array<u32, 4>( index( q + vec2i( 1, 0 ) ), index( q - vec2i( 1, 0 ) ), index( q + vec2i( 0, 1 ) ), index( q - vec2i( 0, 1 ) ) );
+	let west = select( next[ near[ 1 ] ].y, 0.0, near[ 1 ] == i );
+	let south = select( next[ near[ 3 ] ].z, 0.0, near[ 3 ] == i );
+	let h = last[ i ].x;
+	let spread = ( next[ i ].y - west + next[ i ].z - south ) / P.cell;
+	let is = climb( q, 0.5 * vec2f( next[ i ].y + west, next[ i ].z + south ) );
+
+	if ( h <= P.shallow || front[ i ].x > 0.5 ) {
+
+		// A bore or a film: the surface simply follows the water. What a bore lifts, its tumbling wears away: were the lift kept, it
+		// would come back as a wave when the tumbling ends, and the sea would grow out of nothing.
+		weights[ i ] = vec4f( 0.0 );
+		source[ i ] = 0.0;
+		press[ i ] = 0.0;
+		next[ i ].w = select( lifted( is - 0.5 * h * spread, h ), 0.0, front[ i ].x > 0.5 );
+		return;
+
+	}
+
+	let half = 0.5 / P.cell;
+	var whole = 2.0 / ( h * h );
+	var w = vec4f( 0.0 );
+
+	for ( var k = 0u; k < 4u; k ++ ) {
+
+		let j = near[ k ];
+		if ( ! joined( i, j ) ) { continue; }
+
+		let t = 0.5 * lean( i, j );		// towards the neighbour, whichever side it lies on
+		whole += ( half - t ) / P.cell;
+		w[ k ] = ( half + t ) / P.cell;
+
+	}
+
+	source[ i ] = - ( spread + 2.0 * ( next[ i ].w - is ) / h ) / ( P.dt * whole );
+	weights[ i ] = w / whole;
+
+}
+
+// One sweep over every other cell, so that each reads only cells of the other colour and the order does not matter.
+fn sweep( id: vec3u, colour: u32 ) {
+
+	let q = vec2i( i32( id.x * 2u + ( ( id.y + colour ) & 1u ) ), i32( id.y ) );
+	if ( any( q >= vec2i( P.cells ) ) ) { return; }
+
+	let i = index( q );
+	let w = weights[ i ];
+	let sum = source[ i ] + w.x * press[ index( q + vec2i( 1, 0 ) ) ] + w.y * press[ index( q - vec2i( 1, 0 ) ) ] + w.z * press[ index( q + vec2i( 0, 1 ) ) ] + w.w * press[ index( q - vec2i( 0, 1 ) ) ];
+	press[ i ] += P.over * ( sum - press[ i ] );
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn red( @builtin( global_invocation_id ) id: vec3u ) {
+
+	sweep( id, 0u );
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn black( @builtin( global_invocation_id ) id: vec3u ) {
+
+	sweep( id, 1u );
+
+}
+
+// How much of the outer sea is let in here: all of it at an open edge, none past the rim's breadth.
+fn let_in( q: vec2i ) -> f32 {
+
+	let p = vec2f( q ) + 0.5;
+	let n = vec2f( P.cells );
+	let d = vec4f( p.x, n.x - p.x, p.y, n.y - p.y ) + ( 1.0 - P.sides ) * 1e6;
+	let t = clamp( 1.0 - min( min( d.x, d.y ), min( d.z, d.w ) ) / P.rim, 0.0, 1.0 );
+	return ( exp( pow( t, 3.5 ) ) - 1.0 ) / 1.71828;
+
+}
+
+fn outside( i: u32 ) -> vec4f {
+
+	return mix( outer[ i ], outer[ P.cells.x * P.cells.y + i ], P.late );
+
+}
+
+// The pressure slows and speeds the water.
+@compute @workgroup_size( 8, 8 )
+fn pull( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= P.cells ) ) { return; }
+
+	let q = vec2i( id.xy );
+	let i = index( q );
+	let e = index( q + vec2i( 1, 0 ) );
+	let n = index( q + vec2i( 0, 1 ) );
+	let half = 0.5 / P.cell;
+	var s = next[ i ];
+	if ( joined( i, e ) ) { let t = 0.5 * lean( i, e ); s.y -= P.dt * ( press[ e ] * ( half + t ) - press[ i ] * ( half - t ) ); }
+	if ( joined( i, n ) ) { let t = 0.5 * lean( i, n ); s.z -= P.dt * ( press[ n ] * ( half + t ) - press[ i ] * ( half - t ) ); }
+	if ( press[ i ] != 0.0 ) { s.w += P.dt * press[ i ] / max( s.x, P.shallow ); }
+
+	let a = let_in( q );
+	if ( a > 0.0 ) { s = vec4f( s.x, mix( s.yz, outside( i ).yz, a ), s.w ); }
+	next[ i ] = s;
+
+}
+
+fn filled( q: vec2i, d: vec2i ) -> f32 {
+
+	if ( any( q < vec2i( 0 ) ) || any( q + d >= vec2i( P.cells ) ) ) { return 0.0; }
+
+	let u = away( next[ index( q ) ], d );
+	return u * depth_across( q, d, u );
+
+}
+
+// The flow fills and empties the cells.
+@compute @workgroup_size( 8, 8 )
+fn fill( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= P.cells ) ) { return; }
+
+	let q = vec2i( id.xy );
+	let i = index( q );
+	let h = last[ i ].x;
+	var n = max( h - P.dt / P.cell * ( filled( q, vec2i( 1, 0 ) ) - filled( q - vec2i( 1, 0 ), vec2i( 1, 0 ) ) + filled( q, vec2i( 0, 1 ) ) - filled( q - vec2i( 0, 1 ), vec2i( 0, 1 ) ) ), 0.0 );
+	front[ i ].y = ( n - h ) / P.dt;
+	if ( n < 0.02 && bed[ i ].x > 0.0 ) { n = max( n - P.soak * P.dt, 0.0 ); }
+
+	let a = let_in( q );
+	if ( a > 0.0 ) { n = mix( n, max( outside( i ).x - bed[ i ].x, 0.0 ), a ); }
+	next[ i ].x = n;
+
+}

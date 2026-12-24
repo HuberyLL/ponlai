@@ -3,7 +3,8 @@
 //   stir  the turbulence the breaking leaves behind, m²/s²; it dies away, and drives the boils (boils.wgsl)
 //   foam  the layer afloat, in metres
 // The boils sweep the layer into a net whose holes grow; the layer cannot be pressed thicker than bubbles stack, so a thread has
-// a breadth; where it is thin it bursts first, so a thread keeps a clean edge and at last falls into dots.
+// a breadth; where it is thin it bursts first, so a thread keeps a clean edge and at last falls into dots. Bubbles of many sizes
+// make some spots weaker than others: a fourth value, the weakness, rides with the foam, and there it opens first.
 //!use common.wgsl
 
 struct Foam {
@@ -11,30 +12,44 @@ struct Foam {
 	cell: f32,
 	dt: f32,
 	corner: vec2f,		// of the field in the world
-	tile: f32,			// the side of the boils' tile
 	boil: f32,			// the boils' speed for a unit of sqrt( stir )
 	rise: f32,			// how fast bubbles come up, 1/s
-	calm: f32,			// how fast the stirring dies, 1/s
+	calm: f32,			// how soon the stirring dies, 1/m: turbulence as large as 1 / calm loses itself in the time it takes to turn over
 	burst: f32,			// how fast a layer of `full` bursts, 1/s
 	thin: f32,			// how much faster a thin one does
 	full: f32,			// the thickness at which a layer resists
 	press: f32,			// how hard, m²/s for each `full` above
 	time: f32,
-	spill: f32,			// the share of the air that is foam at once, in the tumbling front itself
+	yields: f32,		// the share of the bubbles that stay when they come up; the others burst
+	most: f32,			// a layer is not swept together thicker than this, in `full`
+	way: f32,			// the waves' way, along which the boils are drawn out
+	grain: f32,			// the size of a weak spot, in metres
+	weak: f32,			// how much sooner it bursts
+	streak: f32,		// how much longer than broad the smallest boils are in a film that runs over the ground
+	skin: f32,			// how hard the water's surface film is to spread, m³/s² ( surface pressure over density )
+	sharp: f32,			// 0 … 1: how much a thread's edge is held together against the grid's blur
+	keep: f32,			// 0 … 1: how much of the stirring that a shallow depth takes from the large boils goes to the small ones
+	swept: f32,			// how long a small boil rides with the larger ones before another takes its place, s
+	filmy: f32,			// how much is left of the smallest boils' strength in water too shallow even for them
+	band: array<vec4f, 4>,	// the boils by size, the largest first: the side of a tile, the size in its middle, its share of the strength, how much longer they are than broad
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Foam;
-@group( 0 ) @binding( 1 ) var<storage, read> last: array<vec4f>;			// foam, air, stir, age
+@group( 0 ) @binding( 1 ) var<storage, read> last: array<vec4f>;			// foam, air, stir, weakness
 @group( 0 ) @binding( 2 ) var<storage, read_write> next: array<vec4f>;
-@group( 0 ) @binding( 3 ) var<storage, read> boils: array<vec2f>;
-@group( 0 ) @binding( 4 ) var<storage, read> flow: array<vec4f>;			// the water's velocity, what breaks here ( air a second, stir a second )
+@group( 0 ) @binding( 3 ) var<storage, read> boils: array<vec2f>;		// a tile for each band
+@group( 0 ) @binding( 4 ) var<storage, read> flow: array<vec4f>;			// the water's velocity, the air and the stir that what breaks here holds; air below 0 where the ground is bare
+@group( 0 ) @binding( 5 ) var<storage, read> deep: array<f32>;			// the water's depth, or one value for all of it
+@group( 0 ) @binding( 6 ) var<storage, read_write> sides: array<vec2f>;	// how fast the boils sweep the layer across a cell's right and upper sides, m/s
 
 const BOILS: u32 = 512u;
+const BANDS: u32 = 4u;
+const THIN = vec2f( 0.08, 0.35 );
 
 fn at( q: vec2i ) -> vec4f {
 
-	let c = clamp( q, vec2i( 0 ), vec2i( P.cells ) - 1 );
-	return last[ u32( c.y ) * P.cells.x + u32( c.x ) ];
+	if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( P.cells ) ) ) { return vec4f( 0.0 ); }
+	return last[ u32( q.y ) * P.cells.x + u32( q.x ) ];
 
 }
 
@@ -45,32 +60,119 @@ fn flow_at( q: vec2i ) -> vec4f {
 
 }
 
-fn boil_at( x: vec2f ) -> vec2f {
+fn depth_at( q: vec2i ) -> f32 {
 
-	let p = fract( x / P.tile ) * f32( BOILS );
+	let c = clamp( q, vec2i( 0 ), vec2i( P.cells ) - 1 );
+	return deep[ min( u32( c.y ) * P.cells.x + u32( c.x ), arrayLength( &deep ) - 1u ) ];
+
+}
+
+fn tile_at( u: vec2f, band: u32 ) -> vec2f {
+
+	let p = fract( u ) * f32( BOILS );
 	let i = vec2u( p );
 	let f = fract( p );
 	let j = ( i + 1u ) % BOILS;
 	let k = i % BOILS;
-	return mix( mix( boils[ k.y * BOILS + k.x ], boils[ k.y * BOILS + j.x ], f.x ), mix( boils[ j.y * BOILS + k.x ], boils[ j.y * BOILS + j.x ], f.x ), f.y );
+	let o = band * BOILS * BOILS;
+	return mix( mix( boils[ o + k.y * BOILS + k.x ], boils[ o + k.y * BOILS + j.x ], f.x ), mix( boils[ o + j.y * BOILS + k.x ], boils[ o + j.y * BOILS + j.x ], f.x ), f.y );
 
 }
 
+// The boils of one size; those of a film that runs over the ground are the streaks that a wall draws out of the flow along it.
+fn band_at( y: vec2f, b: u32, h: f32 ) -> vec2f {
+
+	let q = P.band[ b ];
+	let v = tile_at( y / vec2f( q.x * q.w, q.x ), b );
+	if ( b < BANDS - 2u || h >= THIN.y ) { return v; }
+	let t = 0.5 * PI * smoothstep( THIN.x, THIN.y, h );
+	return v * sin( t ) + tile_at( y / vec2f( q.x * P.streak, q.x ), b ) * cos( t );
+
+}
+
+// The boils' velocity in water stirred to the speed `s`. No boil is larger than about twice the water's depth; what the large ones
+// cannot have of the stirring, the smaller ones get. Foam's water carries a film that will not be spread by a weak push, least of
+// all by a small one: as the stirring dies the small boils stop first, and the large ones go on to draw the foam into long threads.
+// Small boils ride on the large ones; were they to stand still, foam would pass from one to the next and be shaken to crumbs
+// instead of drawn out. So each is looked up where it was a moment ago, and before that is too long ago another takes over.
+fn boil_at( x: vec2f, h: f32, s: f32 ) -> vec2f {
+
+	let along = cis( P.way );
+	let y = vec2f( dot( x, along ), dot( x, vec2f( - along.y, along.x ) ) );
+	var share = vec4f( 0.0 );
+	for ( var b = 0u; b < BANDS; b ++ ) { share[ b ] = P.band[ b ].z * max( smoothstep( 0.5, 1.5, 2.0 * h / P.band[ b ].y ), select( 0.0, P.filmy, b == BANDS - 1u ) ); }
+	share *= s * mix( 1.0, 1.0 / length( share ), P.keep );
+	var u = vec2f( 0.0 );
+
+	for ( var b = 0u; b < BANDS; b ++ ) {
+
+		let push = share[ b ] * share[ b ];
+		let strength = share[ b ] * push / ( push + P.skin / P.band[ b ].y );
+		if ( strength <= 1e-5 ) { continue; }
+
+		if ( b == 0u || P.swept <= 0.0 ) {
+
+			u += strength * band_at( y, b, h );
+
+		} else {
+
+			// Smaller boils turn over sooner, and are renewed sooner.
+			let life = P.swept * pow( P.band[ b ].y / P.band[ 0 ].y, 2.0 / 3.0 );
+			let i = fract( vec2f( P.time / life, P.time / life + 0.5 ) );
+			let w = 1.0 - abs( 2.0 * i - 1.0 );
+			let turn = floor( vec2f( P.time / life, P.time / life + 0.5 ) );
+			let v = w.x * band_at( y - u * i.x * life + 3.7 * turn.x, b, h ) + w.y * band_at( y - u * i.y * life + 3.7 * turn.y + 1.9, b, h );
+			u += strength * v / length( w );
+
+		}
+
+	}
+
+	return along * u.x + vec2f( - along.y, along.x ) * u.y;
+
+}
+
+// How steeply the layer changes in a cell, from the steps on both sides of it: van Leer's mean, or the steepest that brings no new
+// highs and lows (Roe's superbee), which keeps an edge an edge.
 fn limited( a: f32, b: f32 ) -> f32 {
 
-	return select( 0.0, 2.0 * a * b / ( a + b ), a * b > 0.0 );
+	if ( a * b <= 0.0 ) { return 0.0; }
+	let p = abs( a );
+	let q = abs( b );
+	return sign( a ) * mix( 2.0 * p * q / ( p + q ), max( min( 2.0 * p, q ), min( p, 2.0 * q ) ), P.sharp );
 
 }
 
-// What crosses the side between a cell and the next one along `d`, for the layer ( x ) and for air and stir ( yz ).
-fn across( q: vec2i, d: vec2i ) -> vec4f {
+// The boils change slowly, so what they do on each side of a cell is worked out once for all parts of a step.
+@compute @workgroup_size( 8, 8 )
+fn sweep( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= P.cells ) ) { return; }
+
+	let q = vec2i( id.xy );
+	let x = P.corner + ( vec2f( q ) + 0.5 ) * P.cell;
+	let h = depth_at( q );
+	let stir = at( q ).z;
+	let stirred = P.boil * sqrt( max( 0.5 * ( vec2f( stir ) + vec2f( at( q + vec2i( 1, 0 ) ).z, at( q + vec2i( 0, 1 ) ).z ) ), vec2f( 0.0 ) ) );
+	var u = vec2f( 0.0 );
+	if ( stirred.x > 1e-4 ) { u.x = boil_at( x + vec2f( 0.5 * P.cell, 0.0 ), 0.5 * ( h + depth_at( q + vec2i( 1, 0 ) ) ), stirred.x ).x; }
+	if ( stirred.y > 1e-4 ) { u.y = boil_at( x + vec2f( 0.0, 0.5 * P.cell ), 0.5 * ( h + depth_at( q + vec2i( 0, 1 ) ) ), stirred.y ).y; }
+	sides[ id.y * P.cells.x + id.x ] = u;
+
+}
+
+fn side_at( q: vec2i ) -> vec2f {
+
+	if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( P.cells ) ) ) { return vec2f( 0.0 ); }
+	return sides[ u32( q.y ) * P.cells.x + u32( q.x ) ];
+
+}
+
+// How much of the layer the boils bring across the side between a cell and the next one along `d`, at the speed `u`.
+fn across( q: vec2i, d: vec2i, u: f32 ) -> f32 {
 
 	let a = at( q );
 	let b = at( q + d );
-	let along = vec2f( d );
-	let x = P.corner + ( vec2f( q ) + 0.5 + 0.5 * along ) * P.cell;
-	let carried = dot( 0.5 * ( flow_at( q ).xy + flow_at( q + d ).xy ), along );
-	let u = carried + dot( boil_at( x ), along ) * P.boil * sqrt( max( 0.5 * ( a.z + b.z ), 0.0 ) );
 	let c = u * P.dt / P.cell;
 	var f: f32;
 
@@ -87,11 +189,80 @@ fn across( q: vec2i, d: vec2i ) -> vec4f {
 	// Pressed together, bubbles push back.
 	let over = max( 0.5 * ( a.x + b.x ) / P.full - 1.0, 0.0 );
 	let push = min( P.press * over, 0.2 * P.cell * P.cell / P.dt ) * ( b.x - a.x ) / P.cell;
-	let rest = select( b, a, carried > 0.0 );
 
 	// No cell can give more than it holds, whichever of its four sides asks.
 	let most = 0.24 * P.cell / P.dt;
-	return vec4f( clamp( u * f - push, - most * b.x, most * a.x ), carried * rest.yzw );
+	return clamp( u * f - push, - most * b.x, most * a.x );
+
+}
+
+fn flow_near( p: vec2f ) -> vec2f {
+
+	let i = vec2i( floor( p ) );
+	let f = p - floor( p );
+	return mix( mix( flow_at( i ).xy, flow_at( i + vec2i( 1, 0 ) ).xy, f.x ), mix( flow_at( i + vec2i( 0, 1 ) ).xy, flow_at( i + vec2i( 1, 1 ) ).xy, f.x ), f.y );
+
+}
+
+fn curve( f: f32 ) -> vec4f {
+
+	return vec4f( f * ( - 0.5 + f * ( 1.0 - 0.5 * f ) ), 1.0 + f * f * ( - 2.5 + 1.5 * f ), f * ( 0.5 + f * ( 2.0 - 1.5 * f ) ), f * f * ( - 0.5 + 0.5 * f ) );
+
+}
+
+// The water carries everything along, however fast it runs: what is here now was upstream a moment ago. Where the water draws
+// together the layer thickens.
+@compute @workgroup_size( 8, 8 )
+fn drift( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= P.cells ) ) { return; }
+
+	let q = vec2i( id.xy );
+	let i = id.y * P.cells.x + id.x;
+	let here = flow_at( q ).xy;
+	let back = P.dt / P.cell;
+
+	if ( all( here == vec2f( 0.0 ) ) ) {
+
+		next[ i ] = last[ i ];
+		return;
+
+	}
+
+	let p = vec2f( q ) - back * flow_near( vec2f( q ) - 0.5 * back * here );
+	let c = vec2i( floor( p ) );
+	let x = curve( p.x - floor( p.x ) );
+	let y = curve( p.y - floor( p.y ) );
+	var s = vec4f( 0.0 );
+	var lo = vec4f( 1e9 );
+	var hi = vec4f( - 1e9 );
+
+	for ( var v = 0; v < 4; v ++ ) {
+
+		for ( var u = 0; u < 4; u ++ ) {
+
+			let k = at( c + vec2i( u - 1, v - 1 ) );
+			s += x[ u ] * y[ v ] * k;
+			if ( u > 0 && u < 3 && v > 0 && v < 3 ) { lo = min( lo, k ); hi = max( hi, k ); }
+
+		}
+
+	}
+
+	let gather = ( flow_at( q + vec2i( 1, 0 ) ).x - flow_at( q - vec2i( 1, 0 ) ).x + flow_at( q + vec2i( 0, 1 ) ).y - flow_at( q - vec2i( 0, 1 ) ).y ) / ( 2.0 * P.cell );
+	s = clamp( s, lo, hi );
+	next[ i ] = vec4f( min( s.x * exp( - P.dt * clamp( gather, - 20.0, 20.0 ) ), max( s.x, P.most * P.full ) ), s.yzw * exp( - P.dt * clamp( gather, - 3.0, 20.0 ) ) );
+
+}
+
+fn weakness( p: vec2f ) -> f32 {
+
+	let c = vec2i( floor( p ) );
+	let x = curve( p.x - floor( p.x ) );
+	let y = curve( p.y - floor( p.y ) );
+	var s = 0.0;
+	for ( var v = 0; v < 4; v ++ ) { for ( var u = 0; u < 4; u ++ ) { s += x[ u ] * y[ v ] * at( c + vec2i( u - 1, v - 1 ) ).w; } }
+	return clamp( s, 0.0, 1.0 );
 
 }
 
@@ -102,17 +273,39 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let q = vec2i( id.xy );
 	let w = flow_at( q );
-	var s = at( q ) - P.dt / P.cell * ( across( q, vec2i( 1, 0 ) ) - across( q - vec2i( 1, 0 ), vec2i( 1, 0 ) ) + across( q, vec2i( 0, 1 ) ) - across( q - vec2i( 0, 1 ), vec2i( 0, 1 ) ) );
-	s = max( s, vec4f( 0.0 ) );
+	var s = at( q );
+	let r = vec2i( 1, 0 );
+	let t = vec2i( 0, 1 );
+	let ahead = side_at( q );
+	let behind = vec2f( side_at( q - r ).x, side_at( q - t ).y );
+	s.x = max( s.x - P.dt / P.cell * ( across( q, r, ahead.x ) - across( q - r, r, behind.x ) + across( q, t, ahead.y ) - across( q - t, t, behind.y ) ), 0.0 );
 
+	if ( w.z < 0.0 ) {
+
+		// Bare sand: the film is drunk, and the foam on it sinks and bursts.
+		next[ id.y * P.cells.x + id.x ] = vec4f( s.x, s.y * 0.0, 0.0, 0.0 ) * exp( - P.dt / 3.0 );
+		return;
+
+	}
+
+	s.y = max( s.y, w.z );
+	let fades = 1.0 + 0.5 * P.calm * sqrt( s.z ) * P.dt;
+	s.z = max( s.z / ( fades * fades ), w.w );
 	let up = s.y * ( 1.0 - exp( - P.rise * P.dt ) );
-	s.y += ( 1.0 - P.spill ) * w.z * P.dt - up;
-	s.z = ( s.z + w.w * P.dt ) * exp( - P.calm * P.dt );
-	s.x += up + P.spill * w.z * P.dt;
+	s.y -= up;
+	let made = P.yields * up;
+	s.x += made;
+
+	// New foam brings its own weak spots; those of old foam ride along and are slowly made anew.
+	let x = P.corner + ( vec2f( q ) + 0.5 ) * P.cell;
+	let own = weakness( vec2f( q ) - 0.5 * ( ahead + behind ) * P.dt / P.cell );
+	let fresh = 0.5 + 0.42 * noise2( x / P.grain + 7.3 * P.time, 41u ) + 0.25 * noise2( x / P.grain * 2.1 - 5.1 * P.time, 42u );
+	s.w = mix( own, clamp( fresh, 0.0, 1.0 ), 1.0 - exp( - P.dt * 0.12 - 6.0 * made / P.full ) );
 
 	// A layer bursts from the top; where little of it is left, the films between the bubbles have drained.
-	let t = s.x / P.full;
-	s.x = max( s.x - P.dt * P.burst * P.full * ( t + P.thin * t / ( 1.0 + 30.0 * t * t ) ), 0.0 );
+	let f = s.x / P.full;
+	let soon = mix( 1.0, 0.25 + P.weak * s.w * s.w * s.w, min( P.weak, 1.0 ) );
+	s.x = max( s.x - P.dt * P.burst * soon * P.full * ( f + P.thin * f / ( 1.0 + 30.0 * f * f ) ), 0.0 );
 	next[ id.y * P.cells.x + id.x ] = s;
 
 }

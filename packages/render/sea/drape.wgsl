@@ -5,7 +5,7 @@ struct Fields {
 	field: array<vec4f, 4>,		// corner x, y, cell, slack
 	fields: u32,
 	count: u32,
-	n: f32,
+	n: vec2f,
 	levels: f32,
 };
 
