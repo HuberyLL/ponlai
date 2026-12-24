@@ -1,5 +1,6 @@
 {
 	"entryPoints": {
+		"motion": { "headless": "packages/motion/index.ts" },
 		"render": { "main": "packages/render/index.ts", "headless": "packages/render/data.ts", "setup": "packages/render/setup.ts",
 			"weather": "packages/render/weather.ts", "plants": "packages/render/plants.ts", "ground": "packages/render/ground.ts",
 			"reef": "packages/render/reef.ts", "browser": "packages/render/browser.ts" },

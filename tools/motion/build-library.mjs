@@ -1,0 +1,355 @@
+// Builds the library of motion: cuts the stretches the manifest names from their takes, says which
+// way of moving each frame is, and writes one file per set.
+//
+// Usage: node tools/motion/build-library.mjs [--set name] [--takes folder] [--out folder] [--report]
+//
+// The manifest is tools/motion/library.json (tools/motion/README.md says what its fields mean). The
+// takes it lacks are downloaded into --takes (default artifacts/motion-takes, git-ignored). The
+// files go to --out (default public/characters/motions). --report: also prints, for each way of
+// moving, how long the set shows it and in how many stretches.
+//
+// Runs in Node.js alone, about ten seconds a set.
+//
+// Exit codes: 0 built; 1 a stretch does not hold what the manifest says; 2 could not run.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
+import { COUNT, J } from '../../packages/motion/Skeleton.ts';
+import { COLUMNS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
+import { LOW, STANCES, stances } from './stance.mjs';
+import { FPS, lowPass, readTake } from './take.mjs';
+import { readThings } from './things.mjs';
+
+const ROOT = resolve( import.meta.dirname, '../..' );
+const args = process.argv.slice( 2 );
+const option = ( name, fallback ) => args.includes( `--${ name }` ) ? args[ args.indexOf( `--${ name }` ) + 1 ] : fallback;
+if ( args.includes( '--help' ) ) {
+
+	console.log( readFileSync( import.meta.filename, 'utf8' ).split( '\nimport ' )[ 0 ].replace( /^\/\/ ?/gm, '' ) );
+	process.exit( 0 );
+
+}
+
+const manifest = JSON.parse( readFileSync( join( import.meta.dirname, 'library.json' ), 'utf8' ) );
+const WAYS = Object.keys( manifest.ways ), BETWEEN = 255, HOLDS = WAYS.map( ( w ) => ( { hands: 3, shoulder: 2, side: 2, hip: 2 } )[ manifest.holds[ w ] ] ?? 0 ), RESTING = new Set( manifest.resting.map( ( w ) => WAYS.indexOf( w ) ) );
+const takes = resolve( ROOT, option( 'takes', 'artifacts/motion-takes' ) ), out = resolve( ROOT, option( 'out', 'public/characters/motions' ) );
+
+/** A take's file, or what was tracked beside it (`kind`: a source's `things` or `meta`). */
+async function fetched( source, take, kind = 'url' ) {
+
+	const file = join( takes, source, `${ take }${ { url: '.bvh', things: '.objects.npz', meta: '.meta.json' }[ kind ] }` );
+	if ( ! existsSync( file ) ) {
+
+		const url = manifest.sources[ source ][ kind ].replace( '{take}', take ).replace( '{subject}', take.split( '_' )[ 0 ].padStart( 3, '0' ) );
+		console.log( `downloading ${ source } ${ take }${ kind === 'url' ? '' : `'s ${ kind }` }` );
+		const answer = await fetch( url );
+		if ( ! answer.ok ) throw Object.assign( new Error( `${ url }: ${ answer.status }` ), { exit: 2 } );
+		mkdirSync( dirname( file ), { recursive: true } );
+		writeFileSync( `${ file }.part`, Buffer.from( await answer.arrayBuffer() ) );
+		renameSync( `${ file }.part`, file );
+
+	}
+	return file;
+
+}
+
+/** legs a second: the quickest a hand, a foot, the head or the hips of a body at rest move */
+const SETTLED = 0.12;
+
+/** How quickly a body stirs about a frame: the quickest of its hands, feet, head and hips over a
+ * third of a second. */
+function stir( take, f ) {
+
+	const a = Math.max( f - 5, 0 ), b = Math.min( f + 5, take.count - 1 );
+	return Math.max( ...[ J.hips, J.leftFoot, J.rightFoot, J.leftHand, J.rightHand, J.head ].map( ( j ) => {
+
+		const p = ( a * COUNT + j ) * 3, q = ( b * COUNT + j ) * 3;
+		return Math.hypot( take.places[ q ] - take.places[ p ], take.places[ q + 1 ] - take.places[ p + 1 ], take.places[ q + 2 ] - take.places[ p + 2 ] );
+
+	} ) ) / ( b - a ) * FPS;
+
+}
+
+/** Runs of equal values: [ value, first, end ). */
+function* runs( values ) {
+
+	for ( let f = 0; f < values.length; ) {
+
+		let e = f;
+		while ( e < values.length && values[ e ] === values[ f ] ) e ++;
+		yield [ values[ f ], f, e ];
+		f = e;
+
+	}
+
+}
+
+/** m a second: a thing slower than that lies, though a hand is at it */
+const LIES = 0.04;
+
+/** The hands that hold a thing in each frame of the capture (1 the left, 2 the right), as it was
+ * tracked: from when it first stirs in them until it lies. */
+function tracked( things, count ) {
+
+	const out = new Uint8Array( count ), per = 4;
+	for ( const t of things ) {
+
+		const at = ( f ) => Math.min( f * per, t.count - 1 ), held = Uint8Array.from( out, ( _, f ) => t.held( at( f ) ) );
+		const goes = ( f ) => {
+
+			const a = at( Math.max( f - 2, 0 ) ), b = at( Math.min( f + 2, count - 1 ) );
+			if ( ! t.seen( a ) || ! t.seen( b ) || a === b ) return false;
+			const p = t.pose( a ), q = t.pose( b );
+			return Math.hypot( q[ 9 ] - p[ 9 ], q[ 10 ] - p[ 10 ], q[ 11 ] - p[ 11 ] ) / ( b - a ) * FPS * per > LIES;
+
+		};
+		for ( const [ hands, f, e ] of [ ...runs( held.map( ( h ) => h ? 1 : 0 ) ) ] ) {
+
+			if ( ! hands ) continue;
+			let a = f, b = e;
+			while ( a > 0 && goes( a - 1 ) ) a --;
+			while ( b < count && goes( b ) ) b ++;
+			while ( b > a && ! goes( b - 1 ) ) b --;
+			// (a hand that leaves it for a moment to shift its hold has not let go)
+			const both = held.slice( f, e ).reduce( ( n, h ) => n + ( h === 3 ? 1 : 0 ), 0 ) > ( e - f ) / 2 ? 3 : 0;
+			for ( let i = a; i < b; i ++ ) out[ i ] |= both || held[ Math.min( Math.max( i, f ), e - 1 ) ];
+
+		}
+
+	}
+	return out;
+
+}
+
+/** seconds round a thing's being taken or let go of in which the arms are on their way to it or from it */
+const REACHING = 0.6;
+
+/** Each frame's way of moving, by the stretch's `as`: one way throughout (`within` its seconds, on
+ * the feet with the hands empty outside them), or one by stance; `held`: on the feet, holding what was
+ * tracked. For `upright` a list is taken in turn, passing to the next each time the body has been down. */
+function waysOf( stretch, take, from, to, grip ) {
+
+	const { as, within, close = 0.4 } = stretch, held = stances( take ).slice( from, to );
+	const way = ( name ) => {
+
+		if ( name === undefined ) return BETWEEN;
+		const i = WAYS.indexOf( name );
+		if ( i < 0 ) throw new Error( `${ stretch.take }: no way of moving is named ${ name }` );
+		return i;
+
+	};
+	if ( typeof as === 'string' ) return held.map( ( _, f ) => ! within || f + from >= within[ 0 ] * FPS && f + from < within[ 1 ] * FPS ? way( as ) : way( 'free' ) );
+	for ( const s of Object.keys( as ) ) if ( ! [ 'upright', 'held', ...STANCES ].includes( s ) ) throw new Error( `${ stretch.take }: no stance is named ${ s }` );
+	const turns = [ as.upright ].flat();
+	let turn = 0, down = false;
+	const out = held.map( ( s, f ) => {
+
+		const low = LOW.has( s );
+		if ( down && ! low ) turn ++;
+		down = low;
+		if ( grip && ! low ) {
+
+			for ( let i = Math.max( f - Math.round( REACHING * FPS ), 0 ); i < Math.min( f + REACHING * FPS, held.length ); i ++ ) if ( ! grip[ from + i ] !== ! grip[ from + f ] ) return BETWEEN;
+			if ( grip[ from + f ] ) return way( as.held );
+
+		}
+		const upright = turns[ turn % turns.length ];
+		// (a load is on the shoulder once the hand is up there, not as soon as the body is upright)
+		if ( ! low && upright && manifest.holds[ upright ] === 'shoulder' && s !== 'up' ) return BETWEEN;
+		return way( as[ s ] ?? ( low || s === 'run' || s === 'bow' && upright === 'free' ? undefined : upright ) );
+
+	} );
+	// a gap in a way shorter than `close` is part of it (the arms pass by the sides between two blows)
+	for ( const [ value, f, e ] of [ ...runs( out ) ] ) if ( value !== out[ f - 1 ] && f > 0 && e < out.length && out[ f - 1 ] === out[ e ] && out[ e ] !== BETWEEN && e - f < close * FPS && ( close > 0.4 ? out[ e ] !== way( 'free' ) : true ) ) out.fill( out[ e ], f, e );
+	// a rest begins once the body has settled into it, and ends as it stirs to leave it
+	for ( const [ w, f, e ] of [ ...runs( out ) ] ) if ( RESTING.has( w ) ) {
+
+		let a = f, b = e;
+		while ( a < b && stir( take, from + a ) > SETTLED ) a ++;
+		while ( b > a && stir( take, from + b - 1 ) > SETTLED ) b --;
+		out.fill( BETWEEN, f, a );
+		out.fill( BETWEEN, b, e );
+
+	}
+	// and one shown for a moment only is none
+	for ( const [ , f, e ] of [ ...runs( out ) ] ) if ( e - f < 0.25 * FPS ) out.fill( BETWEEN, f, e );
+	return out;
+
+}
+
+/** The hands that hold a load in each frame where it was not tracked: in a way of carrying those the
+ * manifest says, taken and let go of where the hands are lowest between two ways. */
+function gripsOf( take, ways, from ) {
+
+	const out = new Uint8Array( ways.length ), all = [ ...runs( ways.map( ( w ) => HOLDS[ w ] ? w : w === BETWEEN || WAYS[ w ] === 'grab' ? - 1 : - 2 ) ) ];
+	const low = ( f ) => take.places[ ( ( from + f ) * COUNT + J.leftHand ) * 3 + 1 ] + take.places[ ( ( from + f ) * COUNT + J.rightHand ) * 3 + 1 ];
+	all.forEach( ( [ w, f, e ], i ) => {
+
+		if ( w >= 0 ) out.fill( HOLDS[ w ], f, e );
+		if ( w !== - 1 ) return;
+		const before = all[ i - 1 ]?.[ 0 ] ?? - 2, after = all[ i + 1 ]?.[ 0 ] ?? - 2;
+		if ( before < 0 && after < 0 ) return;
+		let least = f;
+		for ( let k = f; k < e; k ++ ) if ( low( k ) < low( least ) ) least = k;
+		if ( before >= 0 && after >= 0 ) out.fill( HOLDS[ before ], f, e );
+		else if ( before >= 0 ) out.fill( HOLDS[ before ], f, i === all.length - 1 ? e : least + 1 );
+		else out.fill( HOLDS[ after ], i === 0 ? f : least, e );
+
+	} );
+	return out;
+
+}
+
+/** seconds of standing still a stretch keeps at each end of a longer one, whose middle is dropped */
+const STILL = 1.2;
+
+/** The parts of a stretch kept: broken where the capture has holes and where the body only stands. */
+function parts( take, ways, from, to, whole ) {
+
+	const n = to - from, keep = new Uint8Array( n ).fill( 1 ), still = new Uint8Array( n );
+	for ( let i = 0; i < n; i ++ ) {
+
+		const f = from + i;
+		keep[ i ] = take.good[ f ];
+		if ( whole || ways[ i ] !== 0 || f + 1 >= take.count ) continue;
+		let most = 0;
+		for ( const j of [ J.leftFoot, J.rightFoot, J.leftHand, J.rightHand, J.head ] ) {
+
+			const a = ( f * COUNT + j ) * 3, b = a + COUNT * 3;
+			most = Math.max( most, Math.hypot( take.places[ b ] - take.places[ a ], take.places[ b + 1 ] - take.places[ a + 1 ], take.places[ b + 2 ] - take.places[ a + 2 ] ) * FPS );
+
+		}
+		still[ i ] = most < 0.12 ? 1 : 0;
+
+	}
+	const margin = Math.round( STILL * FPS );
+	for ( const [ value, f, e ] of runs( still ) ) if ( value && e - f > 2 * margin + 10 ) keep.fill( 0, f + margin, e - margin );
+	return [ ...runs( keep ) ].filter( ( [ value, f, e ] ) => value && e - f >= FPS ).map( ( [ , f, e ] ) => [ from + f, from + e ] );
+
+}
+
+/** The joints that hold a load, and how quickly held arms shift (Hz): what is quicker is the tread of
+ * the steps they were captured with. */
+const ARM = [ 'Shoulder', 'UpperArm', 'LowerArm', 'Hand' ], SHIFT = 1;
+
+/** A take walked as it is, with its arms (or the one named) as another take holds them over `cut`
+ * (seconds), gone through to and fro. People carry at a stroll in a capture's small room; their legs
+ * under a load go as they do without one. */
+function carrying( take, held, { cut, arm } ) {
+
+	const joints = ( arm ? [ arm ] : [ 'left', 'right' ] ).flatMap( ( side ) => ARM.map( ( part ) => J[ side + part ] ) );
+	const from = Math.round( cut[ 0 ] * FPS ), last = Math.round( cut[ 1 ] * FPS ) - 1 - from;
+	const { count } = take, width = joints.length * 4, arms = new Float64Array( count * width ), local = take.local.slice();
+	for ( let f = 0; f < count; f ++ ) {
+
+		const t = f % ( last * 2 ), h = from + ( t < last ? t : last * 2 - t );
+		joints.forEach( ( j, i ) => {
+
+			const q = held.local.subarray( ( h * COUNT + j ) * 4, ( h * COUNT + j + 1 ) * 4 ), o = f * width + i * 4, w = o - width;
+			const same = f === 0 || arms[ w ] * q[ 0 ] + arms[ w + 1 ] * q[ 1 ] + arms[ w + 2 ] * q[ 2 ] + arms[ w + 3 ] * q[ 3 ] >= 0;
+			for ( let k = 0; k < 4; k ++ ) arms[ o + k ] = same ? q[ k ] : - q[ k ];
+
+		} );
+
+	}
+	lowPass( arms, width, count, SHIFT, FPS );
+	for ( let f = 0; f < count; f ++ ) joints.forEach( ( j, i ) => {
+
+		const q = arms.subarray( f * width + i * 4, f * width + i * 4 + 4 ), l = Math.hypot( ...q );
+		for ( let k = 0; k < 4; k ++ ) local[ ( f * COUNT + j ) * 4 + k ] = q[ k ] / l;
+
+	} );
+	return { ...take, local };
+
+}
+
+async function build( name ) {
+
+	const set = manifest.sets[ name ];
+	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, holds: manifest.holds, stretches: [], frames: 0 };
+	const columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map();
+	for ( const stretch of set.stretches ) {
+
+		const source = stretch.source ?? set.source, cutoff = stretch.cutoff ?? manifest.sources[ source ].cutoff, lent = stretch.skeleton ?? set.skeleton;
+		const read = async ( id ) => {
+
+			const key = `${ source } ${ id } ${ cutoff } ${ stretch.uneven ?? false }`;
+			if ( ! cache.has( key ) ) cache.set( key, readTake( await fetched( source, id ), { source, cutoff, uneven: stretch.uneven, skeleton: lent && await fetched( source, lent ) } ) );
+			return cache.get( key );
+
+		};
+		const { arms } = stretch, walked = await read( stretch.take );
+		const take = arms ? carrying( walked, await read( arms.take ), arms ) : walked;
+		const from = Math.round( stretch.cut[ 0 ] * FPS ), to = Math.min( Math.round( stretch.cut[ 1 ] * FPS ), take.count );
+		const things = stretch.things && tracked( readThings( await fetched( source, stretch.take, 'things' ), await fetched( source, stretch.take, 'meta' ) ), take.count );
+		const way = waysOf( stretch, take, from, to, things ), grips = things ? things.subarray( from, to ) : gripsOf( take, way, from );
+		for ( const w of new Set( [ stretch.as ].flatMap( ( a ) => typeof a === 'string' ? [ a ] : Object.values( a ).flat() ) ) ) if ( ! way.includes( WAYS.indexOf( w ) ) ) throw Object.assign( new Error( `${ name } ${ stretch.take } ${ stretch.cut }: shows no ${ w }` ), { exit: 1 } );
+		// (a take of standing alone is kept whole: it is how a body stands)
+		const moves = take.root.subarray( from * 3, to * 3 ).some( ( v, i, a ) => i % 3 < 2 && Math.abs( v - a[ i % 3 ] ) > 0.25 );
+		for ( const [ f0, f1 ] of parts( take, way, from, to, ! moves ) ) {
+
+			header.stretches.push( { start: header.frames, count: f1 - f0, leg: Math.round( take.leg * 1e3 ) / 1e3, take: stretch.take } );
+			header.frames += f1 - f0;
+			for ( let f = f0; f < f1; f ++ ) {
+
+				const row = new Int32Array( COLUMNS ), r = f * 3;
+				for ( let j = 0; j < COUNT; j ++ ) {
+
+					const q = ( f * COUNT + j ) * 4, s = take.local[ q + 3 ] < 0 ? - 1 : 1;
+					for ( let k = 0; k < 3; k ++ ) row[ j * 3 + k ] = Math.round( take.local[ q + k ] * s * TURN );
+
+				}
+				// the hips and their turn, from the root and the way it faces
+				const c = Math.cos( take.root[ r + 2 ] ), s = Math.sin( take.root[ r + 2 ] );
+				const x = take.hips[ r ] - take.root[ r ], z = take.hips[ r + 2 ] - take.root[ r + 1 ];
+				const h = take.root[ r + 2 ] / 2, q = f * COUNT * 4, [ qx, qy, qz, qw ] = take.local.subarray( q, q + 4 ), cy = Math.cos( h ), sy = - Math.sin( h );
+				const turned = [ cy * qx + sy * qz, cy * qy + sy * qw, cy * qz - sy * qx, cy * qw - sy * qy ], sign = turned[ 3 ] < 0 ? - 1 : 1;
+				for ( let k = 0; k < 3; k ++ ) row[ k ] = Math.round( turned[ k ] * sign * TURN );
+				const at = COUNT * 3;
+				row[ at ] = Math.round( ( x * c - z * s ) * PLACE );
+				row[ at + 1 ] = Math.round( ( take.hips[ r + 1 ] - take.floor[ r ] ) * PLACE );
+				row[ at + 2 ] = Math.round( ( x * s + z * c ) * PLACE );
+				// the root's place from where the stretch begins, and the way it faces as the take
+				// has it: the two are in the same axes
+				row[ at + 3 ] = Math.round( ( take.root[ r ] - take.root[ f0 * 3 ] ) * PLACE );
+				row[ at + 4 ] = Math.round( ( take.root[ r + 1 ] - take.root[ f0 * 3 + 1 ] ) * PLACE );
+				row[ at + 5 ] = Math.round( ( take.root[ r + 2 ] - Math.round( take.root[ f0 * 3 + 2 ] / Math.PI / 2 ) * Math.PI * 2 ) * PLACE );
+				// the ground: under the root from where the stretch begins, and under each foot from there
+				row[ at + 6 ] = Math.round( ( take.floor[ r ] - take.floor[ f0 * 3 ] ) * PLACE );
+				for ( const k of [ 1, 2 ] ) row[ at + 6 + k ] = Math.round( ( take.floor[ r + k ] - take.floor[ r ] ) * PLACE );
+				if ( ! row.every( Number.isFinite ) ) throw new Error( `${ stretch.take }: frame ${ f } is not a pose` );
+				columns.push( row );
+				ways.push( way[ f - from ] );
+				contacts.push( take.contact[ f ] | grips[ f - from ] << 2 );
+
+			}
+
+		}
+		for ( const [ w, f, e ] of runs( way ) ) {
+
+			const n = w === BETWEEN ? 'between' : WAYS[ w ], s = shown.get( n ) ?? [ 0, 0 ];
+			shown.set( n, [ s[ 0 ] + ( e - f ) / FPS, s[ 1 ] + 1 ] );
+
+		}
+
+	}
+	const flat = new Int32Array( header.frames * COLUMNS );
+	columns.forEach( ( row, f ) => flat.set( row, f * COLUMNS ) );
+	const plain = encode( { header, columns: flat, ways: Uint8Array.from( ways ), contacts: Uint8Array.from( contacts ) } ), file = deflateRawSync( plain, { level: 9 } );
+	mkdirSync( out, { recursive: true } );
+	writeFileSync( join( out, `${ name }.motion` ), file );
+	console.log( `${ name }: ${ ( header.frames / FPS ).toFixed( 0 ) } s in ${ header.stretches.length } stretches, ${ ( file.length / 1e6 ).toFixed( 2 ) } MB (${ ( file.length / header.frames ).toFixed( 0 ) } bytes a frame)` );
+	if ( args.includes( '--report' ) ) for ( const [ w, [ seconds, count ] ] of shown ) console.log( `  ${ w.padEnd( 9 ) } ${ seconds.toFixed( 1 ).padStart( 6 ) } s, ${ count }` );
+
+}
+
+try {
+
+	for ( const name of option( 'set' ) ? [ option( 'set' ) ] : Object.keys( manifest.sets ) ) await build( name );
+
+} catch ( e ) {
+
+	console.error( e.exit ? e.message : e );
+	process.exit( e.exit ?? 2 );
+
+}

@@ -1,0 +1,72 @@
+# The library of motion
+
+People's captured motion, cut, cleaned and marked for [the motion package](../../packages/motion/README.md):
+`library.json` says which stretches of which takes, `build-library.mjs` writes
+`public/characters/motions/<set>.motion`, assets of the release (`tools/repo/assets.mjs`).
+
+```sh
+node tools/motion/build-library.mjs --report             # every set
+node tools/motion/build-library.mjs --set man --report   # one
+```
+
+It runs in Node.js alone, some ten seconds a set, and downloads the takes it lacks from their
+publishers. The same manifest gives the same files. The takes' terms and credits are in
+[CREDITS.md](../../CREDITS.md).
+
+## The sets
+
+A set is one performer's, so that all of a figure's motion has one body's weight and pace: `man`, `woman`,
+and `work`, the work with tools, the low work and a log's lifting, which both share, by other performers. A
+figure is given its own set and `work` together (`packages/island/characters/Motions.ts`).
+
+`man.more` and `woman.more` hold the ways no job of the game asks for yet (running, a load shared by two,
+kneeling, dancing). The motion preview shows them, and the game does not load them. A job that comes to
+need one moves its stretches to the performer's own set.
+
+## The manifest
+
+- `sources`: where a take is downloaded from, what was tracked beside it (`things`), and the low-pass its
+  motion is given (Hz).
+- `ways`: the ways of moving, each with what the body does in it. A way says how a body moves, never
+  what for: the test of a new one is that two unlike jobs could use it.
+- `resting`: the ways a body stays in as long as asked, to and fro through the capture.
+- `handed`: the ways one hand leads in, mirrored for the left-handed alone; any other is mirrored
+  freely.
+- `holds`: the ways in which something is held, and by what: both `hands`, a `shoulder`, a hand at the
+  `side`, a `hip`.
+- `sets`: each with its `source`, the `skeleton` (the take whose fitted skeleton its takes are read
+  with: the same performer's fits differ by a few millimetres) and its `stretches`.
+
+A stretch:
+
+| Field | What it says |
+| --- | --- |
+| `take` | The take, by its publisher's name. |
+| `cut` | From and to (s). |
+| `as` | The way of moving: one for the whole stretch, or one for each stance the body is in (`stance.mjs` `STANCES`; `upright` stands for all those on the feet that are not named). A list for `upright` is taken in turn, passing on each time the body has been down: hands empty, then loaded, then empty. `held` is the way of a body on its feet whose hands hold what was tracked. A stance not named lies between two ways and is played only on the way from one to another. |
+| `things` | The hands hold what was tracked beside the performer, from when it first stirs in them until it lies again. Without it, a load is taken and let go of where the hands are lowest between a way that holds one and one that does not. |
+| `uneven` | The ground it was captured on rises and falls (a slope, steps): its height is read from the feet that stand. |
+| `source` | Another source than the set's, for a take lent to it. |
+| `within` | With one way: the seconds that show it; what is round them is on the feet with the hands empty. |
+| `close` | The longest gap in a way that is still part of it (s; 0.4). |
+| `cutoff` | A low-pass of its own (Hz), for a blow or a throw. |
+| `skeleton` | Another performer's skeleton, for a take lent to a set. |
+| `arms` | `take`, `cut` and perhaps `arm` (one side alone): the arms are held as in that other take. |
+
+Standing still for long is cut out of a stretch by itself, but for a take of nothing else. A body runs
+where both its feet are off the ground for some frames at each stride, however quick it goes.
+
+`arms` is for loads. A capture's room is small, and people carry in it at half their walking pace;
+sped up, that would read as hurry. The legs and the trunk are the same performer's ordinary walk,
+and only the arms, which a load holds still, are the carrying's.
+
+## Adding motion
+
+1. Find a take, first by the set's own performer. Its licence must allow a public repository and a
+   commercial game; read its own text, and credit it in `CREDITS.md`.
+2. Look at it: `node tools/motion/sticks.mjs <take.bvh> <out.png>` draws it as stick figures, and
+   `node tools/motion/stance.mjs <source> <skeleton.bvh|-> <take.bvh>` prints its stances with their seconds.
+3. Add its stretch, from standing to standing, so that the way in and the way out are the performer's
+   own. Build with `--report`: the build fails where a stretch does not show what it says.
+4. Look at the way on an islander: `node tools/island/motion-sheet.mjs <way> 0 14 --every 6`, and
+   run `node tools/game/verify-bodies.mjs`.

@@ -8,15 +8,16 @@
 //
 // Options: none.
 //
-// The layers, lowest first: render, island, game and app; a file's folder is its layer
-// (`packages/render/`, `packages/island/`, `packages/game/`, `app/`). A file may import its own
-// layer and the layers below it, never one above: a lower layer defines an interface and the higher
-// one fills it.
+// The layers, lowest first: motion and render side by side, island, game and app; a file's folder is
+// its layer (`packages/motion/`, `packages/render/`, `packages/island/`, `packages/game/`, `app/`). A
+// file may import its own layer and the layers below it, never one above or beside it: a lower layer
+// defines an interface and the higher one fills it.
 //
 // Each package offers entry points (`tools/repo/layers.json`, `entryPoints`), files of re-exports
 // only, by side:
 // - main: for the app.
-// - headless: for the code that loads without three.js, in the chunk worker and in node.
+// - headless: for the code that loads without three.js, in the chunk worker and in node. A package
+//   that is headless throughout (motion) offers this one alone.
 // - setup (the render pipeline's): what the app needs before the pipeline's other modules load (the
 //   settings, the look, the quality tiers and the render scale they set).
 // - weather (the render pipeline's): the weather's chain the game's rules run, apart from the
@@ -31,9 +32,9 @@
 // them out, so they keep chunks of their own.
 //
 // Guarantees, each a failure (exit 1) when broken:
-// - Every code file under `packages/` (.ts, .mts, .js, .mjs) is in the folder of one of the three
+// - Every code file under `packages/` (.ts, .mts, .js, .mjs) is in the folder of one of the four
 //   packages: a new file is placed in a layer by the folder it is added to.
-// - No import goes up a layer, except the pairs of files in KNOWN, which are printed but pass.
+// - No import goes up a layer, or to the layer beside it, except the pairs of files in KNOWN, which are printed but pass.
 //   KNOWN only shrinks: a pair in it that no longer imports upward fails, so the entry is removed
 //   with the change that removes the import. Imports are read with TypeScript's own pre-processor
 //   (static imports, `import type`, re-exports, side-effect and dynamic imports) plus workers'
@@ -59,7 +60,7 @@
 //   through relative imports, imports no package except the files
 //   tools/repo/vite-world-generator.mjs hashes: the build's world generator plugin makes the same
 //   walk, run here so the check fails before a build does.
-// - The browser-globals check: the render and island layers and the game's headless simulation
+// - The browser-globals check: the motion, render and island layers and the game's headless simulation
 //   (packages/game/sim/) name none of the browser globals in PAGE (the address, the browser's
 //   storage, the document, window, navigator, URLSearchParams, the frame callbacks, workers,
 //   IndexedDB, fetch), outside the files in PAGE_NEEDS. Each of those files is the one place of a
@@ -107,7 +108,7 @@ const SRC = ROOT;
 const CODE_ROOTS = [ 'packages', 'app' ];
 const outside = ( file ) => ! CODE_ROOTS.some( ( root ) => file.startsWith( `${ root }/` ) );
 const TABLE = path.join( ROOT, 'tools', 'repo', 'layers.json' );
-const RANK = { render: 0, island: 1, game: 2, app: 3 };
+const RANK = { motion: 0, render: 0, island: 1, game: 2, app: 3 };
 const CODE = /\.(ts|mts|js|mjs)$/;
 
 // As 'from -> to' (paths from the repository's root). Remove an entry with the change that removes
@@ -278,7 +279,7 @@ function pageGlobals( table, program ) {
 	for ( const source of program.getSourceFiles() ) {
 
 		const file = path.relative( SRC, source.fileName ).split( path.sep ).join( '/' );
-		if ( outside( file ) || ! ( table[ file ] === 'render' || table[ file ] === 'island' || file.startsWith( 'packages/game/sim/' ) ) ) continue;
+		if ( outside( file ) || ! ( table[ file ] === 'motion' || table[ file ] === 'render' || table[ file ] === 'island' || file.startsWith( 'packages/game/sim/' ) ) ) continue;
 		const visit = ( node ) => {
 
 			if ( ts.isTypeNode( node ) ) return;
@@ -450,7 +451,7 @@ const failures = [];
 const layers = JSON.parse( readFileSync( TABLE, 'utf8' ) );
 const files = CODE_ROOTS.flatMap( ( root ) => walk( path.join( SRC, root ) ) ).sort();
 const table = Object.fromEntries( files.map( ( f ) => [ f, f.startsWith( 'app/' ) ? 'app' : f.split( '/' )[ 1 ] ] ) );
-for ( const [ f, layer ] of Object.entries( table ) ) if ( ! ( layer in RANK ) || layer === 'app' && ! f.startsWith( 'app/' ) ) failures.push( `${ f }: not in the folder of a package (packages/render/, packages/island/, packages/game/)` );
+for ( const [ f, layer ] of Object.entries( table ) ) if ( ! ( layer in RANK ) || layer === 'app' && ! f.startsWith( 'app/' ) ) failures.push( `${ f }: not in the folder of a package (packages/motion/, packages/render/, packages/island/, packages/game/)` );
 
 const upward = new Map();
 let edges = 0;
@@ -466,7 +467,7 @@ for ( const from of files ) {
 			continue;
 
 		}
-		if ( RANK[ table[ from ] ] < RANK[ table[ to ] ] ) {
+		if ( table[ from ] !== table[ to ] && RANK[ table[ from ] ] <= RANK[ table[ to ] ] ) {
 
 			const key = `${ from } -> ${ to }`;
 			upward.set( key, `${ table[ from ] } -> ${ table[ to ] }` );
@@ -483,7 +484,7 @@ for ( const key of KNOWN ) if ( ! upward.has( key ) ) failures.push( `KNOWN list
 const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'front' }
 for ( const [ layer, sides ] of Object.entries( layers.entryPoints ) ) for ( const [ side, file ] of Object.entries( sides ) ) entryPoints.set( file, { layer, side } );
 const lazy = new Set( layers.lazy );
-for ( const layer of Object.keys( RANK ).filter( ( l ) => l !== 'app' ) ) if ( ! layers.entryPoints[ layer ]?.main || ! layers.entryPoints[ layer ]?.headless ) failures.push( `tools/repo/layers.json: the ${ layer } package has no main or no headless entry point` );
+for ( const layer of Object.keys( RANK ).filter( ( l ) => l !== 'app' ) ) if ( ! layers.entryPoints[ layer ]?.headless ) failures.push( `tools/repo/layers.json: the ${ layer } package has no headless entry point` );
 for ( const [ file, { layer } ] of entryPoints ) {
 
 	if ( table[ file ] !== layer ) { failures.push( `tools/repo/layers.json: the entry point ${ file } is not in the ${ layer } layer` ); continue; }
@@ -541,7 +542,7 @@ for ( const [ file, { side } ] of entryPoints ) {
 	for ( const f of loadClosure( file ) ) {
 
 		headlessFiles.add( f );
-		for ( const { spec } of importKinds( f ) ) if ( ! spec.startsWith( '.' ) ) failures.push( `${ f }: imports '${ spec }', and the headless entry point ${ file } loads it: a headless entry point's files import relative paths only` );
+		for ( const { spec, kind } of importKinds( f ) ) if ( kind !== 'type' && ! spec.startsWith( '.' ) ) failures.push( `${ f }: imports '${ spec }', and the headless entry point ${ file } loads it: a headless entry point's files import relative paths only` );
 
 	}
 

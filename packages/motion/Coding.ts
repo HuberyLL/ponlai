@@ -1,0 +1,156 @@
+// How a library of motion is written in its file, and read back.
+//
+// The file is one JSON header and then columns of whole numbers, all deflated together. A column is
+// one number of the body followed over the frames of a stretch (one joint's x, the hips' height).
+// A body moves smoothly, so each number is written as its difference from where the last two would
+// carry it on: nearly all of them then fit in a byte, and the file is about a third of the plain
+// one's size. Frames of a stretch stay a stretch's: nothing is carried on across two of them.
+//
+// Quantities and their steps: a turn's x, y, z (its w is taken positive) in 1/16384, some 0.007
+// degrees; a place in 1/8192 of a leg, about a tenth of a millimetre; the way the root faces in
+// 1/8192 rad.
+import { COUNT } from './Skeleton.ts';
+
+export const TURN = 16384, PLACE = 8192;
+/** each joint's turn, the hips' place from the root and the ground under it, the root's place and way,
+ * the height of the ground there, and of the ground under each foot from that */
+export const COLUMNS = COUNT * 3 + 3 + 3 + 3;
+
+/** One stretch of a take, played through without a break. */
+export interface Stretch {
+	/** its first frame in the library, and how many it has */
+	start: number;
+	count: number;
+	/** the height of its performer's hip joints (m) */
+	leg: number;
+	/** the take it was cut from */
+	take: string;
+}
+
+export interface Header {
+	/** frames a second */
+	fps: number;
+	/** the ways of moving, as the manifest names them; a frame's is an index here (255: between two) */
+	ways: string[];
+	/** those one hand leads in, which is the right one in every capture */
+	handed: string[];
+	/** those in which it holds a load, and what holds it (Library.ts `Hold`) */
+	holds: Record<string, string>;
+	stretches: Stretch[];
+	frames: number;
+}
+
+/** `columns`: whole numbers, frame by frame, COLUMNS to a frame. `ways`, `contacts`: a byte a frame:
+ * the way of moving, and what the body has hold of (1 the left foot planted, 2 the right one, 4 a load in
+ * the left hand, 8 one in the right). */
+export interface Raw { header: Header; columns: Int32Array; ways: Uint8Array; contacts: Uint8Array }
+
+const zigzag = ( v: number ) => v < 0 ? - 2 * v - 1 : 2 * v;
+const zagzig = ( v: number ) => v & 1 ? - ( v + 1 ) / 2 : v / 2;
+
+/** The file's bytes, before they are deflated. */
+export function encode( { header, columns, ways, contacts }: Raw ): Uint8Array {
+
+	const out: number[][] = [];
+	for ( let c = 0; c < COLUMNS; c ++ ) {
+
+		const bytes: number[] = [];
+		for ( const s of header.stretches ) {
+
+			let last = 0, step = 0;
+			for ( let f = s.start; f < s.start + s.count; f ++ ) {
+
+				const v = columns[ f * COLUMNS + c ];
+				let z = zigzag( v - last - step );
+				step = f === s.start ? 0 : v - last;
+				last = v;
+				while ( z > 127 ) {
+
+					bytes.push( z % 128 | 128 );
+					z = Math.floor( z / 128 );
+
+				}
+				bytes.push( z );
+
+			}
+
+		}
+		out.push( bytes );
+
+	}
+	const text = new TextEncoder().encode( JSON.stringify( header ) );
+	const size = out.reduce( ( n, b ) => n + b.length, 0 ), file = new Uint8Array( 4 + text.length + 2 * header.frames + size );
+	new DataView( file.buffer ).setUint32( 0, text.length, true );
+	file.set( text, 4 );
+	let at = 4 + text.length;
+	file.set( ways, at );
+	file.set( contacts, at += header.frames );
+	at += header.frames;
+	for ( const b of out ) {
+
+		file.set( b, at );
+		at += b.length;
+
+	}
+	return file;
+
+}
+
+/** frames of work after which a long reading gives way: a millisecond or two of it */
+const PIECE = 32768;
+/** Lets what else the thread has to do go first: a library is read while the game is played, and its
+ * frames must not wait for all of it. */
+export const giveWay = (): Promise<void> => new Promise( ( go ) => {
+
+	const { port1, port2 } = new MessageChannel();
+	port1.onmessage = () => {
+
+		port1.close();
+		go();
+
+	};
+	port2.postMessage( null );
+
+} );
+
+/** `file`: inflated. */
+export async function decode( file: Uint8Array ): Promise<Raw> {
+
+	const size = new DataView( file.buffer, file.byteOffset ).getUint32( 0, true );
+	const header = JSON.parse( new TextDecoder().decode( file.subarray( 4, 4 + size ) ) ) as Header;
+	const n = header.frames, columns = new Int32Array( n * COLUMNS );
+	let at = 4 + size;
+	const ways = file.slice( at, at += n ), contacts = file.slice( at, at += n );
+	let done = 0;
+	for ( let c = 0; c < COLUMNS; c ++ ) for ( const s of header.stretches ) {
+
+		if ( ( done += s.count ) > PIECE ) {
+
+			done = 0;
+			await giveWay();
+
+		}
+
+		let last = 0, step = 0;
+		for ( let f = s.start; f < s.start + s.count; f ++ ) {
+
+			let z = 0, place = 1, b = 0;
+			do {
+
+				b = file[ at ++ ];
+				z += ( b & 127 ) * place;
+				place *= 128;
+
+			} while ( b & 128 );
+			const v = last + step + zagzig( z );
+			step = f === s.start ? 0 : v - last;
+			last = v;
+			columns[ f * COLUMNS + c ] = v;
+
+		}
+
+	}
+	if ( at !== file.length ) throw new Error( `a motion library ends ${ file.length - at } bytes from where its columns do` );
+	return { header, columns, ways, contacts };
+
+}

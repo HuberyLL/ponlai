@@ -92,7 +92,7 @@ package's entry points (rule 11).
   drive. A second browser page (`app/scenes/`, loaded from `scenes.html`) assembles the render
   pipeline alone into small test scenes, on the render pipeline's neutral data and look. A third
   (`app/motions/`, loaded from `motions.html`) assembles the render pipeline on the same neutral
-  data with one of the island's islanders, posed by the game's view, to preview its clips.
+  data with one of the island's islanders, moved by the motion package, to preview how it moves.
 
 ### Why the layers are split this way
 
@@ -165,7 +165,8 @@ The folders, with what each holds. For the files in a folder, run
 | --- | --- |
 | `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the layers' quality merged with the graphics menu's records, the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
-| `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander playing its clips and the game's sequences of them. |
+| `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander moving in any of the motion library's ways. |
+| `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, the feet on the ground and the hands on what they hold ([README.md](packages/motion/README.md)). |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
@@ -203,7 +204,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
 | `tools/render/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
-| `tools/characters/` | The islanders' clips, rebuilt from motion-capture takes in Blender, and their comparison with the takes. |
+| `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |
 | `public/` | The assets, git-ignored, filled from the release that `assets.lock.json` pins. |
