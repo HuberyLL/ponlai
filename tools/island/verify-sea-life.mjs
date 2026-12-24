@@ -17,10 +17,10 @@
 // design's standards. What each holds, constant by constant: docs/reference/sea-life-check.md.
 //
 // Usage:
-//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools] [--birds] [--crabs] [--span s] [--ecology [--day s] [--days n]] [--threads n] [--json] [--force]
+//   node tools/island/verify-sea-life.mjs [--sizes small] [--seeds 1,2,3] [--schools] [--birds] [--crabs] [--span s] [--ecology [--day s] [--days n]] [--threads n] [--json] [--force]
 //
 // Options:
-//   --sizes a,b     the world sizes built (small,medium,large)
+//   --sizes a,b     the world sizes built (small; a release takes all three)
 //   --seeds a,b     the seeds built at every size (1,2,3)
 //   --schools       also runs the schools' simulation on each world (below)
 //   --birds         also runs the birds' simulation on each world (below)
@@ -1374,7 +1374,7 @@ function usage( message ) {
 
 function parseArgs( argv ) {
 
-	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, birds: false, crabs: false, span: 60, ecology: false, day: 1440, days: 1 };
+	const o = { sizes: [ 'small' ], seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, birds: false, crabs: false, span: 60, ecology: false, day: 1440, days: 1 };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };

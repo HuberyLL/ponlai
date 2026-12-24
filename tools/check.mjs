@@ -129,14 +129,16 @@ const quick = [
 	...byFiles( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params' ),
 	...( list === 'full' || markdownStaged() ? [ [ 'lint:docs', npm( 'lint:docs' ) ] ] : [] ),
 ];
-// each spreads its own work over the cores, so they run one at a time; the arguments name the
-// worlds of the slow list, and a release takes the checks' own defaults
-const world = ( name, always, few ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...always, ...( list === 'release' ? [] : few ), ...forced ) ];
+// each spreads its own work over the cores, so they run one at a time. Run bare, a check takes the least
+// world that shows a fault, which is what a change waits for; the arguments name the worlds of the slow
+// list, then those of a release
+const world = ( name, always, few, whole = [] ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...always, ...( list === 'release' ? whole : few ), ...forced ) ];
 const worlds = [
-	world( 'sea-life', [ '--schools', '--birds', '--crabs' ], [ '--sizes', 'small,medium', '--seeds', '1' ] ),
-	world( 'world-chunks', [], [ '--lands', '1:small' ] ),
-	world( 'world-minimums', [], [ '--seeds', '1..4' ] ),
-	...[ 'plants-off', 'chunk-derived', 'built-probes' ].map( ( name ) => world( name, [], [] ) ),
+	world( 'sea-life', [ '--schools', '--birds', '--crabs' ], [ '--sizes', 'small,medium', '--seeds', '1' ], [ '--sizes', 'small,medium,large' ] ),
+	world( 'world-chunks', [], [], [ '--lands', '1:small,1:medium,1:large' ] ),
+	world( 'world-minimums', [], [], [ '--seeds', '1..40' ] ),
+	world( 'chunk-derived', [], [], [ '--size', 'medium' ] ),
+	...[ 'plants-off', 'built-probes' ].map( ( name ) => world( name, [], [] ) ),
 ];
 const slow = [
 	...[ 'gathering', 'felling' ].map( ( name ) => [ `verify-${ name } --world 2:small`, node( `game/verify-${ name }.mjs`, '--world', '2:small' ) ] ),
