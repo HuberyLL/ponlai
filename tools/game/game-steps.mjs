@@ -36,6 +36,25 @@ export function farthestOpen( grid, p ) {
 
 }
 
+/** Has a body stand before an open cell, facing it, on open ground of the same region: what it puts
+ * down there lies on that cell. */
+export function standBefore( sim, body, at ) {
+
+	const { grid } = sim, cell = grid.centreOf( grid.indexAt( at.x, at.z ) ), region = grid.region[ grid.indexAt( cell.x, cell.z ) ];
+	for ( const [ x, z ] of [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] ) {
+
+		const from = { x: cell.x - x * grid.size, z: cell.z - z * grid.size }, k = grid.indexAt( from.x, from.z );
+		if ( k < 0 || grid.open[ k ] !== 1 || grid.region[ k ] !== region ) continue;
+		body.pos = { ...from };
+		body.prev = { ...from };
+		body.facing = { x, z };
+		return;
+
+	}
+	throw new Error( 'no open ground beside the cell' );
+
+}
+
 /** the centre of the open cell of the main ground nearest `d` metres from p */
 export function cellNear( sim, p, d ) {
 

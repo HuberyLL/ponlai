@@ -481,7 +481,7 @@ shows no row of the island's resources.
   the load limit, and no slower past it.
 - A chest is a place that holds more; the islander puts in and takes out there.
 - Items can lie on the ground: a pile holds one kind on a half-metre cell, at most 50 kg. What is
-  put down falls at the feet, and what that cell cannot take on the nearest cells that can, never
+  put down lies before the feet, and what that cell cannot take on the nearest cells that can, never
   under a trunk, a stone or a building, so nothing put down is lost. A pile blocks no one, and a
   blueprint cannot be placed over one. A pile is a place, by its id (pile1), seen with what it
   holds from afar; taken empty, it is gone. It shows as a heap of what lies there: on the turf, or

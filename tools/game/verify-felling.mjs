@@ -71,7 +71,7 @@ import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { CRITICAL_NEED } from '../../packages/game/sim/needs.ts';
 import { RESLEEP_WITHIN } from '../../packages/game/sim/content/sleep.ts';
 import { FAULTS_TOO } from './planted-faults.mjs';
-import { HOUR, cellNear, eventsOf, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
+import { HOUR, cellNear, eventsOf, placeFirst, run, standBefore, supply, unanswered, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
 const USAGE = 'usage: node tools/game/verify-felling.mjs [--world 2:small] (see the header)';
@@ -425,10 +425,10 @@ function storyD( { skip, nudge, stood } = {} ) {
 		if ( what === 'a body' ) v.pos = { ...cell }, v.prev = { ...cell };
 		if ( what === 'a pile' ) {
 
-			v.pos = { ...cell };
-			v.prev = { ...cell };
+			standBefore( sim, v, cell );
 			v.bag = { stone: 1 };
 			assert.equal( run( sim, { tool: 'do', args: { action: 'put', place: 'ground', item: 'stone' } } ).ok, true );
+			assert.ok( sim.state.piles.some( ( p ) => sim.grid.indexAt( p.x, p.z ) === sim.grid.indexAt( cell.x, cell.z ) ), 'the pile lies on the pine\'s ground' );
 			v.pos = { ...reach };
 			v.prev = { ...reach };
 
