@@ -23,7 +23,9 @@
 //
 // A tree that passed a list skips it: when the working tree holds exactly what is staged, the key
 // is that tree's hash with the node version. The world's verifiers also keep a record each, keyed
-// by the sources they load (tools/island/verify-cache.mjs holds both).
+// by the sources they load (tools/island/verify-cache.mjs holds both). And a check of the game, the
+// island or the render pipeline in the first list runs only when a file it read at its last pass has
+// changed (tools/repo/read-passes.mjs): a change to the picture does not prove the game's rules again.
 //
 // One check runs at a time on the machine; the others wait their turn, first come, first served. Its
 // processes keep the ordinary priority (docs/reference/gpu-lock.md, Process priority).
@@ -43,7 +45,8 @@ import { fileURLToPath } from 'node:url';
 import { outputDir } from './kit/root.mjs';
 import PROJECT from './project.mjs';
 import { takeTurn } from './kit/turn.mjs';
-import { passRecord } from './island/verify-cache.mjs';
+import { passRecord, storeDir } from './island/verify-cache.mjs';
+import { readPasses } from './repo/read-passes.mjs';
 
 const ROOT = path.resolve( path.dirname( fileURLToPath( import.meta.url ) ), '..' );
 
@@ -106,20 +109,24 @@ if ( tree && ! force && ! shard ) {
 }
 
 const checks = ( folder, ...names ) => names.map( ( name ) => [ `verify-${ name }`, node( `${ folder }/verify-${ name }.mjs` ) ] );
+// checks whose verdict is the files they read and nothing else
+const byFiles = ( folder, ...names ) => checks( folder, ...names ).map( ( [ name, command ] ) => [ name, command, readPasses( storeDir(), command[ 1 ] ) ] );
 const forced = force ? [ '--force' ] : [];
 
 // the longest first
 const quick = [
-	...checks( 'game', 'brain', 'felling', 'save', 'gathering', 'supply', 'memory', 'known' ),
+	...byFiles( 'game', 'brain', 'felling', 'save', 'gathering', 'supply', 'memory', 'known' ),
 	// (the build type-checks first; into a folder of its own, since a server may be serving dist/)
 	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build && npm run --silent build:template' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
 	[ 'lint', npm( 'lint' ) ],
 	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations' ),
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
-	...checks( 'game', 'game', 'invariants', 'weather-rules', 'islanders', 'gait', 'agent', 'sleep', 'talk', 'chat', 'building', 'explanations', 'live-minds',
+	...byFiles( 'game', 'game', 'invariants', 'weather-rules', 'islanders', 'gait', 'agent', 'sleep', 'talk', 'chat', 'building', 'explanations', 'live-minds',
 		'items', 'item-pictures', 'i18n', 'ink', 'player-settings', 'palette', 'opening' ),
-	...checks( 'island', 'world-seed', 'appendages' ),
-	...checks( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'graphics-options', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params' ),
+	...checks( 'island', 'world-seed' ),
+	...byFiles( 'island', 'appendages' ),
+	...checks( 'render', 'graphics-options' ),
+	...byFiles( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params' ),
 	...( list === 'full' || markdownStaged() ? [ [ 'lint:docs', npm( 'lint:docs' ) ] ] : [] ),
 ];
 // each spreads its own work over the cores, so they run one at a time; the arguments name the
@@ -144,19 +151,21 @@ const heavy = apart ? share( worlds ) : [];
 // with the applications' priority they would hold back whatever has the ordinary one (kit/qos.mjs)
 const env = { ...process.env, [ `${ PROJECT.machine.envPrefix }QOS` ]: 'off' };
 
-function run( name, [ cmd, args ] ) {
+function run( name, [ cmd, args ], passes = null ) {
 
+	const known = force ? null : passes?.known();
+	if ( known ) return { name, ok: true, out: '', seconds: 0, why: `its files as they passed on ${ known.time }` };
 	const t = performance.now();
 	return new Promise( ( resolve ) => {
 
 		const out = [];
-		const child = spawn( cmd, args, { cwd: ROOT, env, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
+		const child = spawn( cmd, args, { cwd: ROOT, env: passes?.env( env ) ?? env, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
 		child.stdout.on( 'data', ( b ) => out.push( b ) );
 		child.stderr.on( 'data', ( b ) => out.push( b ) );
 		const end = ( status, signal, error ) => resolve( { name, ok: status === 0, out: Buffer.concat( out ), seconds: ( performance.now() - t ) / 1000,
 			why: status === 0 ? '' : error ? error.message : signal ? `signal ${ signal }` : `exit ${ status }` } );
 		child.on( 'error', ( error ) => end( null, null, error ) );
-		child.on( 'close', ( status, signal ) => end( status, signal ) );
+		child.on( 'close', ( status, signal ) => { passes?.done( status === 0 ); end( status, signal ); } );
 
 	} );
 
@@ -171,7 +180,7 @@ const main = ( () => {
 } )();
 await takeTurn( path.join( outputDir( main, 'jobs' ), 'check-turns' ), { onWait: ( ahead ) => console.log( `[check] another check runs on this machine: waiting, ${ ahead } before this one` ) } );
 
-const show = ( r ) => process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` );
+const show = ( r ) => r.out && process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` );
 const results = [];
 const start = performance.now();
 
