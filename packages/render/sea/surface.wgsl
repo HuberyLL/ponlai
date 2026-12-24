@@ -10,7 +10,7 @@ struct Grid { count: u32, first: u32, a: u32, b: u32 };
 @group( 0 ) @binding( 3 ) var slope: texture_2d_array<f32>;
 @group( 0 ) @binding( 4 ) var<storage, read> rest: array<vec4f>;			// x, y, spacing, slack
 @group( 0 ) @binding( 5 ) var<storage, read> lost: array<f32>;				// the slopes' variance left out, by tile and level
-@group( 0 ) @binding( 6 ) var<storage, read_write> out: array<vec4f>;		// position, variance left out; then slopes, area, slack
+@group( 0 ) @binding( 6 ) var<storage, read_write> out: array<vec4f>;		// position, variance left out; then slopes, area, the share of the tiles that the picture reads itself
 
 @compute @workgroup_size( 64 )
 fn main( @builtin( global_invocation_id ) id: vec3u ) {
@@ -22,12 +22,14 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	var shp = vec4f( 0.0 );
 	var slp = vec4f( 0.0 );
 	var left = 0.0;
+	var fine = 0.0;
 	let gust = gusty( S, r.xy );
 
 	for ( var t = 0u; t < TILES; t ++ ) {
 
 		var q = S.tile[ t ];
 		q.z *= fed( t, gust );
+		if ( q.z < 0.0 ) { fine = max( fine, - q.z ); }
 		if ( q.z <= 0.0 ) { continue; }
 
 		let u = turn( r.xy, - q.y ) / q.x;
@@ -52,6 +54,6 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let area = ( 1.0 + slp.z ) * ( 1.0 + slp.w ) - shp.w * shp.w;
 	out[ 2u * i ] = vec4f( r.xy + shp.xy, shp.z, left );
-	out[ 2u * i + 1u ] = vec4f( slp.xy, area, 0.0 );
+	out[ 2u * i + 1u ] = vec4f( slp.xy, area, fine );
 
 }

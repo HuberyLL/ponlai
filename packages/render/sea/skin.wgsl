@@ -27,7 +27,7 @@ struct Skin {
 @group( 0 ) @binding( 5 ) var<storage, read> rest: array<vec4f>;		// x, y, spacing
 @group( 0 ) @binding( 6 ) var<storage, read> foam: array<vec4f>;		// what drape.wgsl saw at the same points
 @group( 0 ) @binding( 7 ) var<storage, read> lost: array<f32>;
-@group( 0 ) @binding( 8 ) var<storage, read_write> out: array<vec4f>;	// two for each point: place, the slopes' variance left out; velocity, depth, foam's height
+@group( 0 ) @binding( 8 ) var<storage, read_write> out: array<vec4f>;	// two for each point: place, the slopes' variance left out; velocity, depth, the share of the tiles that the picture reads itself
 
 fn water_at( x: vec2f ) -> vec4f {
 
@@ -93,15 +93,17 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let calm = 1.0 - 0.85 * min( f.x, 1.0 );
 	var at = vec3f( 0.0, 0.0, w.x * near );
 	var left = 0.0;
+	var fine = 0.0;
 	let gust = gusty( S, r.xy );
 
 	for ( var t = 0u; t < TILES; t ++ ) {
 
 		// The first two are the waves that the shore moves itself.
 		let q = S.tile[ t ];
-		var share = q.z;
-		if ( t < 2u ) { share *= 1.0 - near; } else { share *= fed( t, gust ) * P.short * calm * smoothstep( 0.0, P.fade * q.x / 11.8, depth ); }
+		var share = abs( q.z );
+		if ( t < 2u ) { share *= 1.0 - near; } else { share *= fed( t, gust ) * P.short * calm * smoothstep( 0.0, P.fade * q.w, depth ); }
 		if ( share <= 0.0 ) { continue; }
+		if ( q.z < 0.0 ) { fine = max( fine, share ); continue; }
 
 		let level = clamp( log2( max( r.z * S.n / q.x, 1e-3 ) ), 0.0, S.levels - 1.0 );
 		let l = u32( level );
@@ -120,6 +122,6 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let lump = 0.6 * domes( x * 0.8, 33u ) + 0.42 * domes( x * 1.9 + vec2f( 0.0, 0.4 * P.time ), 34u ) + 0.2 * domes( x * 4.6 + vec2f( 0.7 * P.time, 0.0 ), 35u );
 	let up = P.thick * f.x * min( f.z, 3.0 ) + P.lumps * heap * lump;
 	out[ 2u * i ] = vec4f( r.xy + at.xy, at.z + up, left );
-	out[ 2u * i + 1u ] = vec4f( w.zw * near, depth, up );
+	out[ 2u * i + 1u ] = vec4f( w.zw * near, depth, fine );
 
 }

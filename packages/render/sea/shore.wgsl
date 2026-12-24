@@ -108,8 +108,8 @@ fn through( q: vec2i, d: vec2i ) -> f32 {
 
 // One layer moves no wave quicker than sqrt( 4 g / h ): one that ought to be a little slower than that comes out far too short and
 // steep and hardly gets away, so such waves would gather in deep water. They ride on this water by themselves ( skin.wgsl ), and what
-// the bed and the rocks make of them here is worn away. Only the water's rise is smoothed: that is where a short wave has its
-// strength, a long one has it in its flow, and so keeps it.
+// the bed and the rocks make of them here is worn away. The water's rise is smoothed, where a short wave has its strength and a long
+// one, which has it in its flow, does not; and the surface with it ( crept ): a ridge whose rise alone is held stands there for ever.
 fn worn( h: f32 ) -> f32 {
 
 	return min( P.calms * h * h * P.dt / ( P.cell * P.cell ), 0.1 );
@@ -347,6 +347,18 @@ fn pull( @builtin( global_invocation_id ) id: vec3u ) {
 
 }
 
+// The water that a ridge too short for one layer gives up to its neighbour in a step, as a depth.
+fn crept( q: vec2i, d: vec2i ) -> f32 {
+
+	if ( any( q < vec2i( 0 ) ) || any( q + d >= vec2i( P.cells ) ) ) { return 0.0; }
+
+	let i = index( q );
+	let j = index( q + d );
+	if ( max( front[ i ].x, front[ j ].x ) > 0.5 ) { return 0.0; }
+	return worn( min( last[ i ].x, last[ j ].x ) ) * ( last[ i ].x + bed[ i ].x - last[ j ].x - bed[ j ].x );
+
+}
+
 fn filled( q: vec2i, d: vec2i ) -> f32 {
 
 	if ( any( q < vec2i( 0 ) ) || any( q + d >= vec2i( P.cells ) ) ) { return 0.0; }
@@ -365,7 +377,8 @@ fn fill( @builtin( global_invocation_id ) id: vec3u ) {
 	let q = vec2i( id.xy );
 	let i = index( q );
 	let h = last[ i ].x;
-	var n = max( h - P.dt / P.cell * ( filled( q, vec2i( 1, 0 ) ) - filled( q - vec2i( 1, 0 ), vec2i( 1, 0 ) ) + filled( q, vec2i( 0, 1 ) ) - filled( q - vec2i( 0, 1 ), vec2i( 0, 1 ) ) ), 0.0 );
+	var n = max( h - P.dt / P.cell * ( filled( q, vec2i( 1, 0 ) ) - filled( q - vec2i( 1, 0 ), vec2i( 1, 0 ) ) + filled( q, vec2i( 0, 1 ) ) - filled( q - vec2i( 0, 1 ), vec2i( 0, 1 ) ) )
+		- crept( q, vec2i( 1, 0 ) ) + crept( q - vec2i( 1, 0 ), vec2i( 1, 0 ) ) - crept( q, vec2i( 0, 1 ) ) + crept( q - vec2i( 0, 1 ), vec2i( 0, 1 ) ), 0.0 );
 
 	// How fast the water here grows deeper, as the water that runs in sees it: a jump that stands where a wave's backwash meets the
 	// next one breaks as well as a front that runs over still water.

@@ -6,11 +6,13 @@
 const TILES: u32 = 5u;
 
 struct Sea {
-	tile: array<vec4f, 5>,	// side, angle, share here, slack (the drift of the gusts, east and north)
+	// Side, angle, share here; the first two: how far the gusts have drifted, east and north; the others: their longest wave.
+	// A share below nothing is that of a tile too fine for the points: the picture reads its slopes itself, at each pixel.
+	tile: array<vec4f, 5>,
 	n: f32,
 	levels: f32,
 	gust: f32,				// how uneven the wind is: the spread of ln( height ) of the short waves from patch to patch
-	gusts: f32,				// the size of such a patch, in metres; how far they have drifted is the slack of the first two tiles
+	gusts: f32,				// the size of such a patch, in metres; how far they have drifted stands with the first two tiles
 };
 
 // A wind comes in gusts, and the short waves live only as long as it feeds them: here they stand high, a few steps on the water is
