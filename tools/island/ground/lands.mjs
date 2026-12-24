@@ -46,28 +46,107 @@ const cove = ( () => {
 
 	};
 	return {
-		box: [ - 13, 13, - 12.5, 8.5 ], bed: 'mossy-ledges',
+		box: [ - 13, 13, - 12.5, 8.5 ], bed: 'limestone',
 		land: { height, water: 0, waves: 0.12, walked: way( [ [ 0.5, 3 ], [ - 0.6, - 0.5 ], [ - 2.6, - 3.6 ], [ - 6.4, - 6.6 ], [ - 9.5, - 12 ] ], 0.62 ), wood: ( x, z ) => smoothstep( 6.6, 10.5, inland( x, z ) + roll( [ [ 3.1, 1.6 ] ], x, z, 5 ) ) },
-		rocks: [ rock( 'reef-shelf', 3, [ - 4.6, 0.12, 2.4 ], [ 1.5, 0.5, 0.95 ], 0.35, 0.5 ), rock( 'mossy-ledges', 5, [ 5.4, 1.1, - 2.6 ], [ 1, 0.62, 0.8 ], 0.4, 1.1 ) ],
+		rocks: [ rock( 'reef', 3, [ - 4.6, 0.12, 2.4 ], [ 1.5, 0.5, 0.95 ], 0.35, 0.5 ), rock( 'limestone', 5, [ 5.4, 1.1, - 2.6 ], [ 1, 0.62, 0.8 ], 0.4, 1.1 ) ],
+	};
+
+} )();
+
+/** Where a brook runs into the sea, past a yard of hard gravel. */
+const mouth = ( () => {
+
+	const run = [ [ - 5.2, - 14 ], [ - 3.4, - 9 ], [ - 0.2, - 5.4 ], [ 1.4, - 2 ], [ 4.6, 0.6 ], [ 8.6, 2.2 ], [ 14, 3.4 ] ], bed = ( x, z ) => off( run, x, z ) + roll( [ [ 2.3, 0.5 ], [ 0.8, 0.16 ] ], x, z, 21 );
+	const inland = ( x, z ) => 3 - 0.78 * x - 0.42 * z + roll( [ [ 7.5, 2 ], [ 2.4, 0.5 ] ], x, z, 13 );
+	const height = ( x, z ) => {
+
+		const s = inland( x, z ), wall = 2.7 * smoothstep( 13.2, 14.3, s + roll( [ [ 3, 1.2 ], [ 1, 0.3 ] ], x, z, 17 ) ) * ( 1 - smoothstep( - 5.4, - 3.4, x - 0.25 * z ) );
+		const y = ( s < 0 ? - 1 * ( 1 - Math.exp( s / 6 ) ) : 0.85 * smoothstep( 0, 10, s ) + 0.03 * Math.max( 0, s - 6 ) ) + roll( [ [ 4.2, 0.18 ], [ 1.6, 0.05 ] ], x, z, 27 ) * smoothstep( - 2, 4, s ), t = 1 - smoothstep( 0.55, 2.3, bed( x, z ) );
+		return y + ( Math.min( y, - 0.2 - 0.12 * noise3( x / 1.7, 3.1, z / 1.7 ) ) - y ) * t + wall;
+
+	};
+	return {
+		box: [ - 13, 13, - 12.5, 8.5 ], bed: 'limestone',
+		land: {
+			height, water: 0, waves: 0.12, walked: way( [ [ - 13, - 1.4 ], [ - 7, - 0.8 ], [ - 2.2, - 2.6 ], [ 0.6, - 3.6 ], [ 4, - 6.6 ], [ 8.4, - 12 ] ], 0.62, 3 ),
+			washed: ( x, z ) => ( 1 - smoothstep( 1.1, 2.7, bed( x, z ) ) ) * smoothstep( - 2.4, 0.4, inland( x, z ) ),
+			wood: ( x, z ) => smoothstep( 6.4, 10, inland( x, z ) + roll( [ [ 3.1, 1.8 ] ], x, z, 15 ) ) * smoothstep( 2.6, 4.2, Math.hypot( x + 7.4, z - 4 ) ),
+			asked: { gravel: ( x, z ) => 1 - smoothstep( 2.1, 3.2, Math.hypot( x + 7.4, z - 4 ) + roll( [ [ 1.6, 0.7 ], [ 0.5, 0.25 ] ], x, z, 33 ) ) },
+		},
+		rocks: [
+			rock( 'stream-rock', 1, [ 0.6, 0.02, - 5.4 ], [ 0.6, 0.42, 0.45 ], 0.36, 0.4 ), rock( 'stream-rock', 2, [ - 2.6, 0.02, - 8.2 ], [ 0.8, 0.5, 0.6 ], 0.44, 1.3 ), rock( 'stream-rock', 3, [ 3, - 0.08, - 1.3 ], [ 0.45, 0.32, 0.34 ], 0.28, 2.2 ),
+			rock( 'limestone', 7, [ 3.4, 0.75, - 8.2 ], [ 1.1, 0.7, 0.8 ], 0.35, 0.5 ), rock( 'reef', 4, [ 7.4, 0.06, - 1.6 ], [ 1.2, 0.5, 0.85 ], 0.3, 2.5 ),
+		],
+	};
+
+} )();
+
+/** A point between two shallows, with old reef round it and a high wall behind. */
+const point = ( () => {
+
+	const inland = ( x, z ) => 6.4 - 0.85 * Math.hypot( ( x - 1.6 ) * 0.9, Math.max( 0, z + 5 ) * 0.72 ) + roll( [ [ 6, 1.7 ], [ 2.2, 0.5 ] ], x, z, 43 );
+	const height = ( x, z ) => {
+
+		const s = inland( x, z ), wall = 6.5 * smoothstep( 8.2, 10.6, - z + roll( [ [ 5, 1.9 ], [ 1.7, 0.5 ] ], x, z, 47 ) );
+		return ( s < 0 ? - 1.5 * ( 1 - Math.exp( s / 6 ) ) : 0.95 * smoothstep( 0, 8, s ) ) + roll( [ [ 4, 0.16 ], [ 1.5, 0.05 ] ], x, z, 37 ) * smoothstep( - 2, 3, s ) + wall;
+
+	};
+	return {
+		box: [ - 13, 13, - 12.5, 8.5 ], bed: 'cliff',
+		land: {
+			height, water: 0, waves: 0.12, walked: way( [ [ - 1.2, 1.2 ], [ 0.6, - 2 ], [ 1.4, - 4.4 ], [ 5, - 6.6 ], [ 13, - 7.6 ] ], 0.6, 7 ), wood: ( x, z ) => Math.max( smoothstep( 4.4, 6.4, inland( x, z ) + roll( [ [ 2.8, 1.2 ] ], x, z, 35 ) ), smoothstep( 9.8, 11, - z ) ),
+			asked: { 'reef-rubble': ( x, z ) => 2.6 - 2.6 * smoothstep( 0.2, 1.5, Math.hypot( ( x - 5.2 ) * 0.7, z + 0.6 ) + roll( [ [ 0.9, 0.5 ] ], x, z, 39 ) ) },
+		},
+		rocks: [
+			rock( 'reef', 6, [ 7.6, 0.1, 2.2 ], [ 1.7, 0.6, 1.1 ], 0.3, 0.7 ), rock( 'dry-reef', 2, [ - 2.6, 0.5, - 1.6 ], [ 1.1, 0.5, 0.75 ], 0.35, 0.3 ),
+			rock( 'sunk-reef', 3, [ - 7.4, - 1, 0.4 ], [ 1.6, 0.55, 1.1 ], 0.4, 0.4 ), rock( 'sunk-reef', 4, [ - 5.2, - 0.95, 3.6 ], [ 1, 0.5, 0.8 ], 0.35, 1.7 ), rock( 'reef', 9, [ - 9.6, - 0.3, - 2.8 ], [ 1.5, 0.7, 1 ], 0.3, 2.9 ),
+		],
 	};
 
 } )();
 
 /** The four simple shapes every rock face has to look good on, one set of numbers for all: a boulder, a low step, an upright
- * wall and a pillar, in a row on even ground; in the `shallows` they stand in water. */
-const row = ( water ) => {
+ * wall and a pillar, in a row on even ground; in the `shallows` they stand in water, in the `deep` under it, and the `cliffs` are `k` times as large. */
+const row = ( water, k = 1 ) => {
 
-	const height = ( x, z ) => roll( [ [ 3.1, 0.07 ], [ 1.1, 0.03 ] ], x, z, 5 );
+	const height = ( x, z ) => k * roll( [ [ 3.1, 0.07 ], [ 1.1, 0.03 ] ], x / k, z / k, 5 ), sized = ( v ) => v.map( ( a ) => a * k );
+	const shape = ( at, half, round, turn, box, lumps = 0.12 ) => ( { body: block( sized( at ), sized( half ), round * k, turn, lumps * k ), box: sized( box ) } );
 	return {
-		box: [ - 8.4, 8.4, - 3.4, 3.6 ], land: water === undefined ? { height, wood: () => 0.55 } : { height, water, waves: 0.06 },
+		box: sized( [ - 8.4, 8.4, - 3.4, 3.6 ] ), land: water === undefined ? { height, wood: () => 0.55 } : { height, water, waves: 0.06 * k },
 		rocks: [
-			{ body: block( [ - 6, 0.62, 0.2 ], [ 1.25, 0.85, 1 ], 0.62, 0.3 ), box: [ - 7.7, - 4.3, - 0.5, 1.9, - 1.6, 1.9 ] },
-			{ body: block( [ - 2.4, 0.02, - 0.9 ], [ 1.5, 0.62, 1.3 ], 0.16, 0.1, 0.16 ), box: [ - 4.3, - 0.5, - 0.5, 1.1, - 2.6, 0.8 ] },
-			{ body: block( [ 1.9, 1, - 1.1 ], [ 1.75, 2.1, 0.8 ], 0.2, - 0.1, 0.16 ), box: [ - 0.2, 4, - 0.5, 3.5, - 2.3, 0.1 ] },
-			{ body: block( [ 5.8, 1.1, 0 ], [ 0.72, 2.2, 0.66 ], 0.42, 0.4 ), box: [ 4.6, 7, - 0.5, 3.7, - 1.2, 1.2 ] },
+			shape( [ - 6, 0.62, 0.2 ], [ 1.25, 0.85, 1 ], 0.62, 0.3, [ - 7.7, - 4.3, - 0.5, 1.9, - 1.6, 1.9 ] ),
+			shape( [ - 2.4, 0.02, - 0.9 ], [ 1.5, 0.62, 1.3 ], 0.16, 0.1, [ - 4.3, - 0.5, - 0.5, 1.1, - 2.6, 0.8 ], 0.16 ),
+			shape( [ 1.9, 1, - 1.1 ], [ 1.75, 2.1, 0.8 ], 0.2, - 0.1, [ - 0.2, 4, - 0.5, 3.5, - 2.3, 0.1 ], 0.16 ),
+			shape( [ 5.8, 1.1, 0 ], [ 0.72, 2.2, 0.66 ], 0.42, 0.4, [ 4.6, 7, - 0.5, 3.7, - 1.2, 1.2 ] ),
 		],
 	};
 
 };
 
-export const LANDS = { cove, plain: row(), shallows: row( 0.24 ) };
+/** Even ground with one surface on all of it, to look at that alone: `only-<surface>`. What the sea or a stream has laid lies in
+ * some water, soil under trees, and what is trodden is walked on. Of a rubble, a low heap in the middle. */
+const only = ( name ) => {
+
+	const water = { 'sea-bed': 0.45, 'wet-sand': - 0.05, pebbles: - 0.05 }[ name ], under = { 'reef-rubble': 'dry-sand', 'limestone-rubble': 'soil' }[ name ], all = ( k ) => () => name === k ? 1 : 0;
+	const heap = ( x, z, from, to ) => 1 - smoothstep( from, to, Math.hypot( 0.7 * x, z ) + roll( [ [ 1.6, 0.7 ], [ 0.6, 0.25 ] ], x, z, 29 ) );
+	return {
+		box: [ - 11, 11, - 9, 9 ],
+		land: {
+			height: ( x, z ) => roll( [ [ 6, 0.3 ], [ 2.2, 0.07 ], [ 0.7, 0.02 ] ], x, z, 9 ) + ( under ? 0.3 * heap( x, z, 0.1, 2.3 ) : 0 ), ...( water === undefined ? {} : { water, waves: name === 'pebbles' ? 0.02 : 0.12 } ),
+			wood: all( 'wood-soil' ), walked: all( 'trodden-soil' ), asked: under ? { [ under ]: () => 1, [ name ]: ( x, z ) => 2.6 * heap( x, z, 0.3, 2.5 ) } : { [ name ]: () => 1 },
+		},
+		rocks: [],
+	};
+
+};
+
+const LANDS = { cove, mouth, point, plain: row(), shallows: row( 0.24 ), deep: row( 3.6 ), cliffs: row( 1.4, 7 ) };
+
+/** A land by its name. */
+export function landOf( name ) {
+
+	const land = LANDS[ name ] ?? ( name.startsWith( 'only-' ) ? only( name.slice( 5 ) ) : null );
+	if ( ! land ) throw new Error( `no land '${ name }' (${ Object.keys( LANDS ).join( ', ' ) }, only-<surface>)` );
+	return land;
+
+}

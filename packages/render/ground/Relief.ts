@@ -31,8 +31,9 @@ export interface ReliefNumbers {
 	sheets?: readonly ( Sheet & { worn: number } )[];
 	/** the little faces a break leaves, each nearly flat and leaning its own way, with a ridge between two: their width,
 	 * how deep they are below the ridges, metres (below 0 they swell out instead, lobes with a crease between two), what is
-	 * left of it on a worn face, and how much taller than wide they are */
-	dishes?: readonly { size: number; deep: number; worn: number; tall?: number }[];
+	 * left of it on a worn face, how much taller than wide they are, and the length of the patches they come in, metres (all
+	 * over without it) */
+	dishes?: readonly { size: number; deep: number; worn: number; tall?: number; patch?: number }[];
 	/** round holes: the mean spacing of their places, the least and largest radius, how deep against the
 	 * radius, metres, and the share of places that have one */
 	pits?: readonly { every: number; radius: readonly [ number, number ]; deep: number; share: number; crowd: number }[];
@@ -40,8 +41,9 @@ export interface ReliefNumbers {
 	 * length over which they come and go */
 	flutes?: { width: number; run: number; deep: number; length: number };
 	/** the ripples waves or wind draw in sand: how far apart two crests are and how high they stand, metres, which way they
-	 * march, radians from x, how much that and their spacing wander, and the length of the patches they come in, metres */
-	ripples?: { length: number; high: number; way: number; wander: number; patch: number };
+	 * march, radians from x, how much that and their spacing wander, the length of the patches they come in, metres, and how
+	 * much of the sand has them, 0 to 1 */
+	ripples?: { length: number; high: number; way: number; wander: number; patch: number; share: number };
 	/** roughness at every size below: the longest wave and its height, metres, how fast the height falls with
 	 * the length (1: as fast as the length), and the shortest wave */
 	grain?: { length: number; high: number; fall: number; least: number };
@@ -107,8 +109,8 @@ export function relief( n: ReliefNumbers, seed: number, x: number, y: number, z:
 	}
 	if ( n.dishes ) for ( let k = 0; k < n.dishes.length; k ++ ) {
 
-		const { size, deep, worn: left, tall = 1 } = n.dishes[ k ];
-		d -= deep * ( 1 - worn + left * worn ) * ( 0.35 - broken( x / size, y / size / tall, z / size, seed + k * 977 ) ) * 3;
+		const { size, deep, worn: left, tall = 1, patch } = n.dishes[ k ], here = ( 1 - worn ) * ( patch ? smoothstep( - 0.25, 0.4, noise3( x / patch - s, y / patch + k * 5.3, z / patch + s ) ) : 1 ) + left * worn;
+		if ( here > 0 ) d -= deep * here * ( 0.35 - broken( x / size, y / size / tall, z / size, seed + k * 977 ) ) * 3;
 
 	}
 	if ( n.pits ) for ( let k = 0; k < n.pits.length; k ++ ) {
@@ -131,7 +133,7 @@ export function relief( n: ReliefNumbers, seed: number, x: number, y: number, z:
 	}
 	if ( n.ripples && n.ripples.length > 4 * voxel ) {
 
-		const { high, patch } = n.ripples, here = smoothstep( - 0.55, 0.25, noise3( x / patch + s, 4.4, z / patch - s ) );
+		const { high, patch, share } = n.ripples, here = smoothstep( - 0.4, 0.4, noise3( x / patch + s, 4.4, z / patch - s ) + ( share * 2 - 1 ) * 0.7 );
 		if ( here > 0 ) d += high * here * ( 1 - worn ) * ripple( n.ripples, seed, s, x, z );
 
 	}

@@ -15,6 +15,8 @@ export interface StoneSet {
 	kind: string;
 	grown: readonly number[];
 	each: number;
+	/** the kind of rock it has broken off: it counts as near the foot of that alone */
+	rock?: string;
 	/** the surfaces it lies on, by name (without it: all of them), and what the place is like */
 	on?: readonly string[];
 	lies?: Where;
@@ -60,6 +62,8 @@ export interface Under {
 	shares( x: number, z: number, out: Float64Array ): Site;
 	/** how much of a kind of stone the scene asks for there itself, if it does */
 	asked( kind: string, x: number, z: number ): number;
+	/** how near the foot of a kind of rock a place is, 0 to 1 */
+	foot( rock: string, at: Site ): number;
 	/** its height, metres, how far off the nearest rock a stone may not stand in is, and how wet a height is there */
 	base( x: number, z: number ): number;
 	clear( x: number, y: number, z: number ): number;
@@ -167,6 +171,7 @@ export class Strewn {
 		if ( n.gather[ 1 ] > 0 ) here *= Math.max( 0, 1 + 2.6 * n.gather[ 1 ] * noise3( x / n.gather[ 0 ] + s, s, z / n.gather[ 0 ] - s ) );
 		if ( pick >= here ) return null;
 		const site = under.shares( x, z, this.shares ), on = this.on[ set ];
+		if ( n.rock ) site.foot = under.foot( n.rock, site );
 		let room = on ? on.reduce( ( a, k ) => a + this.shares[ k ], 0 ) : 1;
 		if ( n.lies ) room *= share( n.lies, site );
 		here *= Math.max( room, under.asked( n.kind, x, z ) ) * ( 1 - ( 1 - ( n.trod ?? 0 ) ) * site.walked );

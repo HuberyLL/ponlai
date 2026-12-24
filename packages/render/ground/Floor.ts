@@ -1,9 +1,9 @@
 // The loose ground laid over a land: sand, soil and gravel, each where its rule puts it.
 //
-// The ground is built in heights. The land's own comes first (Land.ts), then what has shaped it: feet along a
-// path, what has fallen and gathered at the foot of rock and stones. Nothing lies on the ground as on a table:
-// soil and sand are heaped against it. Over that each surface has a height of its own, its relief, and sinks as
-// it thins out; where two meet, whichever stands higher shows. So sand fills the hollows of the soil before it
+// The ground is built in heights. The land's own comes first (Land.ts), then what has shaped it: the broad rises
+// of whatever lies there, feet along a path, what has fallen and gathered at the foot of rock and stones. Nothing
+// lies on the ground as on a table: soil and sand are heaped against it. Over that each surface has a height of its
+// own, its relief, and sinks as it thins out; where two meet, whichever stands higher shows. So sand fills the hollows of the soil before it
 // covers it, and a border winds round every clod and stone without having been drawn.
 //
 // Nothing here knows a place by its coordinates: one set of numbers lies on any land.
@@ -14,14 +14,14 @@ import { type Land, type Range, type Site, Sites, type Where, share, site } from
 import { type Body, chance } from './Mass.ts';
 import { type ReliefNumbers, relief } from './Relief.ts';
 import { type RockMesh, SKIN_VALUES, type Skin, type Spot } from './Rock.ts';
-import { DRY, type SkinNumbers, skinOf } from './Skin.ts';
+import { DRY, type SkinNumbers, WAVES, skinOf } from './Skin.ts';
 import { type Laid, type StoneSet, Strewn, type Under } from './Strewn.ts';
 
 /** One loose surface. */
 export interface SurfaceNumbers {
 	name: string;
-	/** where it lies by itself */
-	lies: Where;
+	/** where it lies by itself; null where only the scene can say so */
+	lies: Where | null;
 	/** how far it sinks below the others as it runs out, metres: the more against its relief, the shorter the stretch over which
 	 * it and the next lie in and out of each other */
 	thick: number;
@@ -30,6 +30,9 @@ export interface SurfaceNumbers {
 	apron: readonly [ number, number ];
 	/** how deep feet tread it, and the height of the bank they leave at both sides, metres */
 	tread: readonly [ number, number ];
+	/** its broad rises and falls: towards a border they pass into those of its neighbour */
+	swell: Roll;
+	/** what is smaller, and stands against its neighbour's */
 	relief: ReliefNumbers;
 	skin: SkinNumbers;
 	grain: GrainNumbers;
@@ -49,12 +52,23 @@ export interface FloorNumbers {
 	deep: number;
 	/** how high it is heaped at the foot of a wall or of a rock that stands on it, metres, and how far out */
 	foot: readonly [ number, number ];
-	/** the tongues of the last waves: how broad they are, metres; how wet the ground is just above the line they reached, and
-	 * the height over which it dries out above that, metres */
-	tongues: { broad: number; damp: number; dries: number };
-	/** the lines of what the waves carried and left: how far up each lies, against the height the waves run up to, and how
-	 * wide it is, metres of height */
-	drift: readonly { up: number; wide: number }[];
+	/** the tongues waves have run up in: how broad they are, metres, and how wet the ground still is just above the line the
+	 * last ones reached and just below that of earlier, higher ones; above those it is dry */
+	tongues: { broad: number; damp: readonly [ number, number ] };
+	/** the lines of what the waves carried and left, the last ones' and the earlier ones': how far up each lies, against the
+	 * height the waves run up to, and how wide it is, metres of height */
+	drift: readonly [ Line, Line ];
+}
+
+export interface Line {
+	up: number;
+	wide: number;
+}
+
+/** A rock that stands on the land: its kind, if the scene says, and how far a point is from it. */
+export interface Standing {
+	kind?: string;
+	body: Body;
 }
 
 /** The ground as a mesh, and for each point how much of each surface shows there, how hollow it is ( 0 to 1 ), how much of
@@ -76,15 +90,15 @@ export class Floor implements Under {
 	private readonly land: Land;
 	private readonly seed: number;
 	private readonly s: number;
-	private readonly rocks: Body | null;
+	private readonly rocks: readonly Standing[];
 	private readonly strewn: Strewn;
 	private readonly skins: readonly Skin[];
 	private readonly here = site();
 	private readonly there = site();
 	private readonly part: Float64Array;
 
-	/** `kinds` are the stones' bodies, one for each set; `rocks` how far a point is from the rocks that stand on the land. */
-	constructor( numbers: FloorNumbers, land: Land, seed: number, kinds: readonly Stone[], rocks: Body | null = null ) {
+	/** `kinds` are the stones' bodies, one for each set; `rocks` those that stand on the land. */
+	constructor( numbers: FloorNumbers, land: Land, seed: number, kinds: readonly Stone[], rocks: readonly Standing[] = [] ) {
 
 		this.numbers = numbers;
 		this.names = numbers.surfaces.map( ( s ) => s.name );
@@ -112,17 +126,33 @@ export class Floor implements Under {
 
 	}
 
+	/** How far a point is from the rocks that stand on the land, or from those of one kind. */
+	private far( x: number, y: number, z: number, kind?: string ): number {
+
+		let d = Infinity;
+		for ( const r of this.rocks ) if ( kind === undefined || r.kind === kind ) d = Math.min( d, r.body( x, y, z ) );
+		return d;
+
+	}
+
+	foot( rock: string, at: Site ): number {
+
+		return Math.max( rock === this.land.rock ? this.sites.at( at.x, at.z, this.here ).foot : 0, 0.6 * Math.exp( - Math.max( 0, this.far( at.x, at.y, at.z, rock ) ) / this.numbers.foot[ 1 ] ) );
+
+	}
+
 	/** How much of each surface lies at a place; returns what the rules saw there, which is what lies a little beside it. */
 	shares( x: number, z: number, out: Float64Array ): Site {
 
 		const { surfaces, winding } = this.numbers, { s } = this, at = this.sites.at( x + roll( winding, x, z, s + 41 ), z + roll( winding, x, z, s + 67 ), this.there );
 		at.drift = this.drift( at.x, at.z, at.over );
+		at.foot = Math.max( at.foot, 0.6 * Math.exp( - Math.max( 0, this.far( at.x, at.y, at.z ) ) / this.numbers.foot[ 1 ] ) );
 		let left = 1;
 		if ( this.land.asked ) for ( let k = 0; k < surfaces.length; k ++ ) left -= out[ k ] = Math.min( left, this.asked( surfaces[ k ].name, at.x, at.z ) );
 		else out.fill( 0 );
 		for ( let k = 0; k < surfaces.length; k ++ ) {
 
-			const w = k === surfaces.length - 1 ? left : left * share( surfaces[ k ].lies, at );
+			const { lies } = surfaces[ k ], w = k === surfaces.length - 1 ? left : lies ? left * share( lies, at ) : 0;
 			out[ k ] += w;
 			left -= w;
 
@@ -133,26 +163,34 @@ export class Floor implements Under {
 
 	clear( x: number, y: number, z: number ): number {
 
-		return Math.min( this.rocks?.( x, y, z ) ?? Infinity, this.sites.bare( this.sites.at( x, z, this.here ) ) > 0.25 ? - 1 : Infinity );
+		return Math.min( this.far( x, y, z ), this.sites.bare( this.sites.at( x, z, this.here ) ) > 0.25 ? - 1 : Infinity );
 
 	}
 
-	/** The ground's height before anything lies on it. */
+	/** The ground's height before anything lies on it. It leaves the shares there in `part`, and what the rules saw in `there`. */
 	base( x: number, z: number ): number {
 
-		const { surfaces, foot } = this.numbers, at = this.sites.at( x, z, this.here ), { s } = this;
-		let y = at.y;
+		const { surfaces, foot } = this.numbers, { part, s } = this;
+		this.shares( x, z, part );
+		const at = this.sites.at( x, z, this.here );
+		let y = at.y, deep = 0, bank = 0;
+		for ( let k = 0; k < surfaces.length; k ++ ) if ( part[ k ] > 0 ) {
+
+			const { swell, tread } = surfaces[ k ];
+			y += part[ k ] * roll( swell, x, z, s + k * 7.3 );
+			deep += part[ k ] * tread[ 0 ];
+			bank += part[ k ] * tread[ 1 ];
+
+		}
 		if ( at.walked > 0 ) {
 
-			let deep = 0, bank = 0;
-			this.shares( x, z, this.part );
-			for ( let k = 0; k < surfaces.length; k ++ ) { deep += this.part[ k ] * surfaces[ k ].tread[ 0 ]; bank += this.part[ k ] * surfaces[ k ].tread[ 1 ]; }
 			const side = Math.min( 1, at.walked / 0.4 );
 			y += bank * 4 * side * ( 1 - side ) * Math.max( 0, 0.5 + 1.3 * noise3( x / 0.6, s, z / 0.6 ) ) - deep * at.walked;
 
 		}
 		if ( at.foot > 0 ) y += foot[ 0 ] * at.foot * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
-		if ( this.rocks ) y += 0.5 * foot[ 0 ] * Math.exp( - Math.max( 0, this.rocks( x, y, z ) ) / foot[ 1 ] ) * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
+		const near = Math.exp( - Math.max( 0, this.far( x, y, z ) ) / foot[ 1 ] );
+		if ( near > 0.01 ) y += 0.5 * foot[ 0 ] * near * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
 		return y - UNDER_ROCK * this.sites.bare( at ) * Math.hypot( 1, at.steep );
 
 	}
@@ -173,16 +211,24 @@ export class Floor implements Under {
 
 	}
 
+	/** The height over the water at which one of the lines lies at a place, metres. */
+	private line( k: number, x: number, z: number ): number {
+
+		const { waves = WAVES } = this.land, { drift, tongues } = this.numbers;
+		return drift[ k ].up * waves * this.run( x, z, tongues.broad * ( 1 + 0.5 * k ), this.seed + 71 * k );
+
+	}
+
 	/** How much of what the waves carry they have left at a place: it lies in lines where a tongue ended, thick here and broken there. */
 	private drift( x: number, z: number, over: number ): number {
 
-		const { waves = 0.08 } = this.land, { drift, tongues } = this.numbers;
+		const { waves = WAVES } = this.land, { drift } = this.numbers;
 		let most = 0;
 		if ( over > 0 ) for ( let k = 0; k < drift.length; k ++ ) {
 
 			const { up, wide } = drift[ k ];
 			if ( Math.abs( over - up * waves * 0.7 ) > up * waves ) continue;
-			const d = ( over - up * waves * this.run( x, z, tongues.broad * ( 1 + 0.5 * k ), this.seed + 71 * k ) ) / wide;
+			const d = ( over - this.line( k, x, z ) ) / wide;
 			most = Math.max( most, Math.exp( - d * d ) * smoothstep( - 0.35, 0.35, noise3( x / 1.4 + k * 7.7, this.s, z / 1.4 ) ) );
 
 		}
@@ -190,16 +236,19 @@ export class Floor implements Under {
 
 	}
 
-	/** How wet the ground is at a height: soaked in the water and where a wave has just drawn back, damp above, then dry. */
+	/** How wet the ground is at a height: soaked in the water and where a wave has just drawn back, damp above that and less so
+	 * the higher it lies, and dry above the line of the earlier waves. */
 	wet( x: number, y: number, z: number ): number {
 
-		const { water, waves = 0.08 } = this.land;
+		const { water, waves = WAVES } = this.land;
 		if ( water === undefined ) return 0;
-		const { broad, damp, dries } = this.numbers.tongues, over = y - water;
+		const { damp } = this.numbers.tongues, over = y - water;
 		if ( over <= 0 ) return 1;
-		if ( over > 1.1 * waves + dries ) return 0;
-		const reach = waves * this.run( x, z, broad, this.seed );
-		return Math.max( ( 1 - 0.4 * Math.min( 1, over / reach ) ) * ( 1 - smoothstep( reach, reach + 0.004, over ) ), damp * ( 1 - smoothstep( 0, dries, over - reach ) ) );
+		if ( over > 1.2 * this.numbers.drift[ 1 ].up * waves ) return 0;
+		const last = this.line( 0, x, z );
+		if ( over < last ) return 1 - 0.25 * over / last;
+		const first = Math.max( last + 0.02, this.line( 1, x, z ) ), left = damp[ 0 ] + ( damp[ 1 ] - damp[ 0 ] ) * Math.min( 1, ( over - last ) / ( first - last ) );
+		return left + ( 0.75 - left ) * ( 1 - smoothstep( last, last + 0.004, over ) ) - left * smoothstep( first - 0.01, first + 0.012, over );
 
 	}
 
@@ -227,7 +276,8 @@ export class Floor implements Under {
 		const tops = new Float64Array( K ), walked = new Float32Array( nx * nz ), low = new Float32Array( nx * nz ), wood = new Float32Array( nx * nz ), drift = new Float32Array( nx * nz );
 		for ( let j = 0, k = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++, k ++ ) {
 
-			const x = X( i ), z = Z( j ), y = this.base( x, z ) + Math.cbrt( heap[ k ] ), at = this.shares( x, z, part );
+			const x = X( i ), z = Z( j ), y = this.base( x, z ) + Math.cbrt( heap[ k ] ), at = this.there;
+			part.set( this.part );
 			walked[ k ] = at.walked;
 			low[ k ] = this.here.low;
 			wood[ k ] = at.wood;

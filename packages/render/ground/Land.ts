@@ -21,6 +21,8 @@ export interface Land {
 	walked?: Share;
 	wood?: Share;
 	washed?: Share;
+	/** the kind of rock under it, which comes out where it is too steep for loose ground */
+	rock?: string;
 	/** what the scene wants there itself, by the name of a surface or of a kind of stone: it comes before the rules */
 	asked?: Readonly<Record<string, Share>>;
 }
@@ -39,7 +41,7 @@ export interface Site {
 	over: number;
 	/** how much it rises in a metre */
 	steep: number;
-	/** how near below bare rock it is: 1 right at the foot of a wall */
+	/** how near the foot of bare rock it is: 1 right below a wall, less beside a rock that stands on the land (Floor.ts) */
 	foot: number;
 	/** how far below its surroundings it lies, metres (below 0: above them) */
 	low: number;

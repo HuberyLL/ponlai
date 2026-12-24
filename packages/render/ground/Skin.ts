@@ -3,8 +3,8 @@
 // The rock has colours of its own, by bed and by block. Over them lies what its place has given it: iron
 // where water seeps, grime in the hollows, bleached edges, and growths (algae, lichen, salt), each at its
 // own heights, on faces that look its way, in patches. Water comes last and by one rule: what takes water in
-// grows darker, and what can take in no more wears it as a film that shines. So nothing is strewn: a hollow is
-// dark because it is a hollow.
+// grows darker and its colour deeper, and what can take in no more wears it as a film that shines. So nothing is
+// strewn: a hollow is dark because it is a hollow.
 //
 // Every height that has to do with the sea is one over its water, whose level the scene gives.
 //
@@ -56,7 +56,7 @@ export interface SkinNumbers {
 	coats: readonly Coat[];
 	/** the colour that shows where it is worn or trodden, and how much of it there at most */
 	bare?: { colour: Rgb; most: number };
-	/** the height over the water below which it is wet and the height the splash reaches, metres (by the open sea or a stream) */
+	/** how far up from the water it is wet and how far the splash reaches, against how far the waves run up there */
 	water?: readonly [ number, number ];
 	/** how much of its light it loses when it is soaked ( a little over half without it ) */
 	soaks?: number;
@@ -71,16 +71,20 @@ export interface SkinNumbers {
 
 const fbm = ( x: number, y: number, z: number ): number => noise3( x, y, z ) + 0.5 * noise3( x * 2.03 + 17.1, y * 2.03 + 3.7, z * 2.03 + 9.2 ) + 0.27 * noise3( x * 4.1 + 5.3, y * 4.1 + 31.9, z * 4.1 - 7.7 ) + 0.15 * noise3( x * 8.3 - 2.9, y * 8.3 + 11.3, z * 8.3 + 41.1 );
 
-/** The water's height where there is none. */
+/** The water's height where there is none, and how high waves run up where nobody says, metres. */
 export const DRY = - 1e3;
+export const WAVES = 0.08;
 
 /** How much of its light a soaked surface loses, and how much of it shows the film of water on it: the first half of
  * the wet only darkens. */
 export const soaked = ( wet: number ): number => Math.min( 1, wet / 0.6 );
 export const filmed = ( wet: number ): number => smoothstep( 0.5, 0.95, wet );
 
-/** `water` is the height of the water's surface, metres. */
-export function skinOf( n: SkinNumbers, seed: number, water = DRY ): Skin {
+/** How much deeper colours grow in what is soaked: the power by which each falls behind the strongest. */
+const DEEPER = 0.4;
+
+/** `water` is the height of the water's surface, metres, and `waves` how far up from it they run. */
+export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES ): Skin {
 
 	const s = chance( seed, 131 ) * 100, count = n.beds.length;
 	return ( p, out ) => {
@@ -142,12 +146,13 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY ): Skin {
 
 		}
 		let wet = p.wet;
-		if ( n.water ) wet = Math.max( wet, 1 - smoothstep( n.water[ 0 ], n.water[ 1 ], over - 0.25 * ( n.water[ 1 ] - n.water[ 0 ] ) * fbm( x / 0.35 + s, y / 0.35, z / 0.35 ) - 0.1 * h2 ) );
+		if ( n.water ) wet = Math.max( wet, 1 - smoothstep( n.water[ 0 ], n.water[ 1 ], ( over - 0.1 * h2 ) / waves - 0.25 * ( n.water[ 1 ] - n.water[ 0 ] ) * fbm( x / 0.35 + s, y / 0.35, z / 0.35 ) ) );
 		if ( n.damp ) wet = Math.max( wet, smoothstep( 0.1, 0.75, fbm( x / n.damp[ 1 ], y / n.damp[ 1 ] + s, z / n.damp[ 1 ] ) * 0.8 + ( n.damp[ 0 ] * 2 - 1 ) + 0.55 * h2 + 0.3 * h1 ) * smoothstep( 0.35, 0.85, ny ) );
-		const soak = soaked( wet ), dark = 1 - ( n.soaks ?? 0.55 ) * soak;
-		out[ 0 ] = r * dark;
-		out[ 1 ] = g * dark;
-		out[ 2 ] = l * dark * ( 1 - 0.06 * soak );
+		// (light finds its way out of wet stone and sand later than out of dry, and what they take from it they take more often)
+		const soak = soaked( wet ), dark = 1 - ( n.soaks ?? 0.55 ) * soak, most = Math.max( r, g, l ), deeper = DEEPER * soak;
+		out[ 0 ] = r * dark * ( r / most ) ** deeper;
+		out[ 1 ] = g * dark * ( g / most ) ** deeper;
+		out[ 2 ] = l * dark * ( l / most ) ** deeper;
 		out[ 3 ] = Math.min( 1, Math.max( 0.05, rough + ( n.roughness[ 1 ] - rough ) * filmed( wet ) ) );
 		out[ 4 ] = wet;
 		out[ 5 ] = moss;
