@@ -24,6 +24,9 @@ The rules an agent or a contributor follows, loaded as the work reaches their fo
 
 Methods for one kind of task, each with this project's facts in its binding (`docs/bindings/`).
 
+- [Building motion libraries](../skills/building-motion-libraries/SKILL.md)
+  ([binding](bindings/building-motion-libraries.md)): characters that move as people do, from
+  captured motion chosen moment by moment.
 - [Diagnosing nondeterministic frames](../skills/diagnosing-nondeterministic-frames/SKILL.md)
   ([binding](bindings/diagnosing-nondeterministic-frames.md)): a frame that differs between runs of
   the same build.
@@ -33,9 +36,6 @@ Methods for one kind of task, each with this project's facts in its binding (`do
   ([binding](bindings/fitting-a-look-to-reference-images.md)): the lighting, atmosphere and
   post-processing values that bring a frame close to the reader's own reference images, what to
   check first when a frame looks wrong, and a material's real values.
-- [Making motion clips](../skills/making-motion-clips/SKILL.md)
-  ([binding](bindings/making-motion-clips.md)): a character's clips from motion capture, checked
-  with fixed measures of motion quality.
 - [Measuring performance changes](../skills/measuring-performance-changes/SKILL.md)
   ([binding](bindings/measuring-performance-changes.md)): whether a change is faster, and where a
   frame's time goes.
