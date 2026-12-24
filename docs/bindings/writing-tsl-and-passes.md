@@ -13,6 +13,7 @@ Contents:
 - [Read first](#read-first)
 - [Version](#version)
 - [Write](#write)
+  - [Materials](#materials)
 - [WGSL build](#wgsl-build)
 - [Test scenes](#test-scenes)
 - [Checks](#checks)
@@ -41,10 +42,9 @@ sections for what the change touches:
 | Splitting or merging draws | Split draws |
 
 For a new pass, plant kind or kind of local light, read `docs/reference/extension-points.md` (the
-two declarations each must make). For a new material, read
-[building-cinematic-stylised-realism](building-cinematic-stylised-realism.md#materials). Shaders
-are TSL only, never WGSL or GLSL strings (lint rule `ponlai/tsl-only`). Code that differs by
-anti-aliasing mode reads `post/Antialiasing.ts`'s exports, never the quality tier.
+two declarations each must make). For a new material, read [Materials](#materials). Shaders are TSL
+only, never WGSL or GLSL strings (lint rule `ponlai/tsl-only`). Code that differs by anti-aliasing
+mode reads `post/Antialiasing.ts`'s exports, never the quality tier.
 
 ## Version
 
@@ -69,6 +69,47 @@ anti-aliasing mode reads `post/Antialiasing.ts`'s exports, never the quality tie
   work on the graph).
 - Code adapted from another project opens with a `/*! ... */` notice carrying its SPDX tags
   (`AGENTS.md`, Rules).
+
+### Materials
+
+A material's values (albedo, roughness, what light passes through) come from the real thing:
+[fitting-a-look-to-reference-images](fitting-a-look-to-reference-images.md#material-values).
+
+- Choose the material's layer (`ARCHITECTURE.md`, rules 10 and 11). A material any scene could use
+  (a generic ground, the rain's wet film) belongs to the render pipeline, in
+  `packages/render/materials/`, and imports the lighting modules directly. A material of this
+  island (its terrain, a plant kind, an islander's fabric) belongs to the island, in
+  `packages/island/materials/` or beside the kind it draws. It reaches the lighting model only
+  through the render pipeline's entry point, `packages/render/index.ts`; if it needs a name that the
+  entry point does not export, add the name there. Either way, the values chosen for the look come
+  from the code that reads the look (`packages/render/look/`) and are never written into the
+  material (`ARCHITECTURE.md`, rule 16).
+- Light the material as every other surface is lit. The modules named here are in
+  `packages/render/lighting/`, `packages/render/ocean/` and `packages/render/post/`; each header
+  comment says more.
+  1. Build the material on `SurfaceLightingModel`, or read its uniforms (`AmbientGrade.ts`).
+  2. Take the ambient diffuse light through the lighting model's `ambient` (`AmbientSample.ts`),
+     never from the environment's irradiance alone. `flags=ambientVolume:0` builds the lit
+     materials without it.
+     It carries the light that the ground bounces up (`AmbientRelight.ts`): never add a bounce of
+     the material's own.
+  3. A material with its own lit shading model adds `shadeLocalLights` (`LocalLights.ts`) and takes
+     its key light's cosine from `SurfaceLightingModel`'s `shadeDirection` (`KeyLift.ts`). A
+     new light source is a kind of local light registered on the render pipeline's `localLights`
+     (`add`), never a three.js light.
+  4. Write the metering illuminance beside the colour with `writeMeter` (`MeterLight.ts`), and draw
+     only in passes with multiple render targets (MRT).
+  5. A material under water is lit with `Underwater.ts`, as the terrain is.
+  6. In the temporal modes (temporal anti-aliasing and upsampling), write the velocity beside the
+     colour (`Motion.ts`). A material with a fragmentNode writes both outputs. A material whose
+     positionNode animates supplies `positionPrevious` and sets `userData.previousPosition`.
+- A mesh under the sea needs no registration: it is drawn in the opaque pass, and the water shows
+  everything under it by one rule (`Water.ts`, refraction).
+- A mesh above the sea needs no registration either: the sea's mirror draws every opaque mesh of
+  the scene whose box reaches above the sea, but the plants (`packages/render/ocean/SeaMirror.ts`).
+- The lighting alone, without the albedos and post-processing: `flags=lightOnly` (and
+  `ambientOnly`) with `__PONLAI__.radiance` (`docs/reference/url-options.md`, The lighting layer
+  and Radiance).
 
 ## WGSL build
 

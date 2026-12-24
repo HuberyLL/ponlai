@@ -1,15 +1,16 @@
 ---
 name: fitting-a-look-to-reference-images
-description: Finds the values of a physically based renderer's lighting, atmosphere and post-processing parameters (exposure, tone mapping, sun and sky light, ambient balance, haze and fog, white balance, colour grading) that bring a rendered frame close to the reader's own reference images, when the render's lighting, colour or fog differs from them. Gets still, lossless, unfiltered reference images with their sun position and time of day recorded, diagnoses where each gap comes from before changing anything, measures by region class with each measurement's view geometry, works upstream first, checks a function's form before fitting its parameters, fits many points numerically after a short trial run, stops when a fit does not converge, and judges good enough on the whole frame. Use with three.js WebGPU renderers, or any renderer with tunable look parameters, whenever a look is matched to reference images or photographs by changing lighting, atmosphere or post-processing values.
+description: Brings a rendered frame close to the reader's own reference images, or puts right one that looks wrong (too dark, flat, a colour cast, the distance too clear or too milky, a material that does not sit with the rest), by finding the layer that causes each gap and fitting the lighting, atmosphere and post-processing parameters (exposure, tone mapping, sun and sky light, ambient balance, haze and fog, white balance, colour grading). Keeps materials at real values and never tunes one to make up for the lighting, takes still, lossless, unfiltered reference images with their sun position and hour recorded, diagnoses before changing anything, measures by region class and view geometry, works upstream first, checks a function's form before fitting it, stops when a fit does not converge, and judges the whole frame. Use with any physically based renderer (three.js WebGPU first), whenever a look is matched to reference images or photographs, a frame looks wrong, or a new material needs its values.
 ---
 
 # Fitting a look to reference images
 
 Your reference images show the lighting, colour and atmosphere you aim for, and your frame does not.
 This skill finds which parameters cause the gap and fits their values to many measured points. It
-sets lighting, atmosphere and post-processing parameters only. Material values and content are
-decided elsewhere (the skill `building-cinematic-stylised-realism`). Why each rule holds:
-[background.md](background.md).
+fits lighting, atmosphere and post-processing parameters only: a material keeps the real thing's
+values ([Material values](#material-values)), and content is chosen by eye beside the reference
+images. With no reference image at hand, the table in step 3 still says where to look first. Why
+each rule holds: [background.md](background.md).
 
 ## Rules most often broken without notice
 
@@ -30,8 +31,8 @@ decided elsewhere (the skill `building-cinematic-stylised-realism`). Why each ru
   its end.
 - When a fit does not converge, the method is wrong: stop and report the readings. Do not force
   parameters past their sensible range to make it converge.
-- Never fit a material's values to a reference image. A material fitted to a finished frame absorbs
-  the lighting's errors and breaks when the lighting changes.
+- Never fit a material's values to a finished frame, and never tune one to make up for the lighting,
+  the atmosphere or the post-processing. It absorbs their errors and breaks each time they change.
 - Set nothing aside silently. Write down, with the reason, every gap you leave, every measurement
   you drop and every parameter you could not move.
 
@@ -120,13 +121,29 @@ If the images are given, skip this step, but check them against it and ask for w
 1. Order the gaps by layer: exposure and tone mapping, sun and sky light, atmosphere and fog, large
    surfaces, small surfaces. A gap that every region shares is upstream (exposure, tone mapping,
    white balance). A gap that only shadowed areas show is in the ambient light. A gap that grows
-   with distance is in the atmosphere.
-2. For each gap, name the parameter that can reduce it, and test that it does: move the parameter
-   once in each direction, render, and check whether the gap changes and nothing else changes more.
-   A parameter that does not change the gap is not the cause.
-3. A gap that no lighting, atmosphere or post-processing parameter can change is outside this
-   skill: it lies in a material's model or values, or in the content. Hand it back with the
-   readings.
+   with distance is in the atmosphere. The table below names the layer to check first for what a
+   viewer sees; stop at the first cause you find.
+2. For each gap, name the parameter that can reduce it ([look-parameters.md](look-parameters.md)
+   lists this renderer's), and test that it does: move the parameter once in each direction, render,
+   and check whether the gap changes and nothing else changes more. A parameter that does not change
+   the gap is not the cause.
+3. A gap that no lighting, atmosphere or post-processing parameter can change lies in a material's
+   model or values, or in the content. Check the material as [Material values](#material-values)
+   says. Hand a gap in the content back with the readings.
+
+| What looks wrong | Check first | Then | Last |
+| --- | --- | --- | --- |
+| The whole frame too dark or too bright; a grey card off its expected value | Exposure: its key value and what it meters | The tone curve's mid grey | Never the albedos |
+| One kind of surface too dark (the grass in sun) | Exposure, then the key light against the ambient light | The material's shading model: does it lack light transmitted through the leaf? | Its values, only if outside the real range |
+| Shadowed areas too dark or too bright against sunlit ones | The ambient light: sky brightness, bounce light, ambient grade | Occlusion strength; local tone mapping, shadow contrast | Not the albedos |
+| A colour cast over everything | White balance; the key light's and the sky's colour | The colour grade | Not the materials |
+| One hue off across the whole frame (every green too yellow) | The lighting's colour; the colour grade's hue band for that hue | The class's values, together, within the real range | Never one material alone |
+| The distance too clear, too milky or the wrong colour | The atmosphere: haze or fog density, height, colour | Exposure | Not the far materials |
+| Highlights clip; the sky burns out | The exposure's highlight limit; the tone curve's shoulder | Bloom | Not the sky's own brightness alone |
+| The frame flat or grey | Tone curve contrast; local tone mapping | Ambient light against key light | Not the materials' contrast |
+| The night looks like a darker day | The night treatment: night exposure, the Purkinje shift, the night white balance | The night lighting | Not the materials |
+| Right at noon, wrong at one time of day or in one weather | The parameter keyframed by that time of day or weather | | Never the materials |
+| One material wrong while all others are right in the same lighting | The material's shading model (transmitted light, fuzz, a wet film) | Its values against the real range | |
 
 ### 4. Plan the order and the acceptance measurements
 
@@ -173,3 +190,22 @@ parameter cannot fit it, before any fit.
 - In the change's notes, write the measurements and their residuals before and after, the
   measurements that did not pass, the gaps set aside and why, and any parameter that could not
   change its gap.
+
+## Material values
+
+A material holds the real thing's values and is never part of a fit. To write a new one, or to check
+one that step 3 names (binding: Material values):
+
+1. Find the real values: the albedo (diffuse colour, linear), the roughness and, for leaves and thin
+   things, how much light passes through. Take them from a published measurement, credited, or from a
+   photograph in even daylight with a colour chart in the frame (white-balanced and exposed on the
+   chart's grey patches, read in linear values).
+2. Write the values and their source beside the material.
+3. Check them against the range that real examples of that kind cover, and against the neighbouring
+   materials. A value outside the range is a mistake in the source or a departure. Write a departure
+   down with its reason; never leave it in silently.
+4. Look at the material first under neutral, known lighting: an 18 % grey card, a grey ball, a chrome
+   ball and a colour chart beside it, a neutral exposure and no grade. The grey card must land where
+   the lighting says it should.
+5. Then look at it in the main view at the main weather and hour, and then in the others. Build it on
+   the shared lighting model, so the same light reaches it as every other surface.

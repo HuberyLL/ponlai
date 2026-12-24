@@ -24,10 +24,6 @@ The rules an agent or a contributor follows, loaded as the work reaches their fo
 
 Methods for one kind of task, each with this project's facts in its binding (`docs/bindings/`).
 
-- [Building a stylised-realism rendered
-  image](../skills/building-cinematic-stylised-realism/SKILL.md)
-  ([binding](bindings/building-cinematic-stylised-realism.md)): where a change to the look goes, and
-  how to add a new material.
 - [Diagnosing nondeterministic frames](../skills/diagnosing-nondeterministic-frames/SKILL.md)
   ([binding](bindings/diagnosing-nondeterministic-frames.md)): a frame that differs between runs of
   the same build.
@@ -35,7 +31,8 @@ Methods for one kind of task, each with this project's facts in its binding (`do
   ([binding](bindings/diagnosing-visual-defects.md)): the cause of something wrong on screen.
 - [Fitting a look to reference images](../skills/fitting-a-look-to-reference-images/SKILL.md)
   ([binding](bindings/fitting-a-look-to-reference-images.md)): the lighting, atmosphere and
-  post-processing values that bring a frame close to the reader's own reference images.
+  post-processing values that bring a frame close to the reader's own reference images, what to
+  check first when a frame looks wrong, and a material's real values.
 - [Making motion clips](../skills/making-motion-clips/SKILL.md)
   ([binding](bindings/making-motion-clips.md)): a character's clips from motion capture, checked
   with fixed measures of motion quality.
@@ -52,7 +49,7 @@ Methods for one kind of task, each with this project's facts in its binding (`do
   planted fault.
 - [Writing TSL and passes](../skills/writing-tsl-and-passes/SKILL.md)
   ([binding](bindings/writing-tsl-and-passes.md)): shaders, compute kernels, passes and GPU buffers
-  without the failures that give no error.
+  without the failures that give no error, and how a new material is lit.
 
 ## Design
 

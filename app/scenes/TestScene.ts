@@ -5,7 +5,7 @@
 // - A scene imports the render pipeline through its entry points only, never the island or the game
 //   (tools/repo/verify-layers.mjs).
 // - Its surfaces are lit as every other surface is (`surface`;
-//   docs/bindings/building-cinematic-stylised-realism.md, Materials).
+//   docs/bindings/writing-tsl-and-passes.md, Materials).
 // - Everything it places is a function of constants: no random stream, no clock, so every load is
 //   bit-identical.
 import * as THREE from 'three/webgpu';

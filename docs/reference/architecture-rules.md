@@ -529,9 +529,9 @@ and a second scene needs its own look without editing the render pipeline.
 
 **Enforced by:** [verify-look-params.mjs](../../tools/render/verify-look-params.mjs) checks that
 each system holds its own set's values. Whether a value belongs to the look or to physics is a
-judgement, left to review. A new material follows
-[building-cinematic-stylised-realism](../../skills/building-cinematic-stylised-realism/SKILL.md)
-and its [binding](../bindings/building-cinematic-stylised-realism.md#materials).
+judgement, left to review. A new material takes its values as
+[Material values](../../skills/fitting-a-look-to-reference-images/SKILL.md#material-values) says and
+is lit as [Materials](../bindings/writing-tsl-and-passes.md#materials) says.
 
 **Came from:** none on record.
 

@@ -56,7 +56,7 @@ fuller examples. To load the assets from another URL, pass `assetBase` to `start
 - `PONLAI_LOOK` (recommended, the default): Ponlai's own exposure, fog, ambient light, bloom and
   colour grading for each weather and time of day, as used on the island.
 - `NEUTRAL_LOOK`: all gains at 1, with no fog, bloom or colour grading. A clean slate for your own
-  look, built with the skills for building a look and fitting it to your reference images.
+  look, with the skill for fitting it to your reference images.
 
 In both, the sky, the sun and the sea are physically based; the look only sets the values around
 them.
