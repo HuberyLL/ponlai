@@ -27,10 +27,10 @@ export function cells( x: number, y: number, seed: number, out: [ number, number
 }
 
 /** The same for a tile of `nx` by `ny` cells that repeats. */
-export function tiledCells( x: number, y: number, nx: number, ny: number, seed: number, out: [ number, number, number ] ): void {
+export function tiledCells( x: number, y: number, nx: number, ny: number, seed: number, out: number[] ): void {
 
 	const xi = Math.floor( x ), yi = Math.floor( y );
-	let a = 9, b = 9, id = 0;
+	let a = 9, b = 9, id = 0, dx = 0, dy = 0;
 	for ( let j = - 1; j <= 1; j ++ ) for ( let i = - 1; i <= 1; i ++ ) {
 
 		const cx = ( ( xi + i ) % nx + nx ) % nx, cy = ( ( yi + j ) % ny + ny ) % ny;
@@ -43,6 +43,8 @@ export function tiledCells( x: number, y: number, nx: number, ny: number, seed: 
 			b = a;
 			a = d;
 			id = ( ( Math.imul( h, 0x2545F491 ) >>> 8 ) & 0xffff ) / 65536;
+			dx = x - xi - i - px;
+			dy = y - yi - j - py;
 
 		} else if ( d < b ) b = d;
 
@@ -50,6 +52,8 @@ export function tiledCells( x: number, y: number, nx: number, ny: number, seed: 
 	out[ 0 ] = a;
 	out[ 1 ] = b;
 	out[ 2 ] = id;
+	out[ 3 ] = dx;
+	out[ 4 ] = dy;
 
 }
 

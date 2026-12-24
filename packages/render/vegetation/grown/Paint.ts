@@ -147,7 +147,7 @@ export interface RindPaint {
 export function paintRind( p: RindPaint, seed: number ): Painting {
 
 	const n = p.size ?? 512, data = new Float32Array( n * n * 4 ), rough = p.rough ?? 0.3, cracks = p.cracks ?? 0, down = Math.max( 1, Math.round( p.fibres / p.long ) );
-	const across = p.plates?.across ?? 0, tall = Math.max( 1, Math.round( across * 0.42 ) ), peel = p.plates?.peel ?? 0, cell: [ number, number, number ] = [ 0, 0, 0 ];
+	const across = p.plates?.across ?? 0, tall = Math.max( 1, Math.round( across * 0.42 ) ), peel = p.plates?.peel ?? 0, cell = [ 0, 0, 0, 0, 0 ];
 	const torn = Math.max( 2, Math.round( p.fibres * 0.45 ) ), run = Math.max( 1, Math.round( torn / 5 ) );
 	for ( let py = 0; py < n; py ++ ) for ( let px = 0; px < n; px ++ ) {
 
@@ -161,17 +161,23 @@ export function paintRind( p: RindPaint, seed: number ): Painting {
 
 			// a fissure runs where a noise drawn out along the stem passes through nothing; it opens and closes on its way
 			const a = Math.abs( stretched( x + warp * 0.06 + bend * 0.02, y + warp * 0.03, torn, run, seed + 51 ) ), open = smoothstep( - 0.25, 0.35, tiledFbm( x * 6, y * 3, 3, 3, seed + 61 ) );
-			const b = Math.abs( stretched( x + warp * 0.04 + bend * 0.03, y, torn * 3, run * 4, seed + 71 ) ), cut = Math.max( open * ( 1 - smoothstep( 0.02, 0.17, a ) ), 0.55 * ( 1 - smoothstep( 0.01, 0.12, b ) ) ) * cracks;
+			const b = Math.abs( stretched( x + warp * 0.04 + bend * 0.03, y, torn * 3, run * 4, seed + 71 ) ), part = smoothstep( 0.02, 0.4, tiledFbm( x * 11, y * 7, 1, 3, seed + 91 ) );
+			const cut = Math.max( open * ( 1 - smoothstep( 0.02, 0.17, a ) ), 0.6 * part * ( 1 - smoothstep( 0.01, 0.06 + 0.12 * part, b ) ) ) * cracks;
 			h -= 0.42 * cut;
 			dark = Math.max( dark, cut );
 
 		}
 		if ( across > 0 ) {
 
-			tiledCells( x * across + bend * 0.9 + warp * 0.8, y * tall + bend * 0.5, across, tall, seed + 81, cell );
-			const edge = 1 - smoothstep( 0.0, 0.1, cell[ 1 ] - cell[ 0 ] );
-			h += peel * ( 0.3 * ( cell[ 2 ] - 0.5 ) + 0.18 * ( 1 - cell[ 0 ] ) - 0.3 * edge );
-			dark = Math.max( dark, edge * peel * 0.85 );
+			// (wood breaks in angles: its edges are jagged by a fine noise, never bent by a soft one)
+			const jag = tiledFbm( x * 40, y * 40, 5, 3, seed + 101 ), chip = tiledFbm( x * 15, y * 15, 15, 2, seed + 111 );
+			tiledCells( x * across + jag * 0.24 + chip * 0.3 + warp * 0.25, y * tall + jag * 0.12 + chip * 0.24, across, tall, seed + 81, cell );
+			// a plate holds on by one end and stands off at the other: the shade lies where the next one stands over it, and no line runs all round
+			const turned = 2.4 * ( cell[ 2 ] - 0.5 ), off = Math.max( 0, Math.min( 1, 0.5 + 0.95 * ( Math.sin( turned ) * cell[ 3 ] + Math.cos( turned ) * cell[ 4 ] ) ) ), under = ( 1 - off ) ** 1.6;
+			const wide = smoothstep( - 0.12, 0.42, tiledFbm( x * 7, y * 5, 1, 3, seed + 121 ) ), gap = cell[ 1 ] - cell[ 0 ] + 0.05 * jag, edge = 1 - smoothstep( 0.02 + 0.1 * wide, 0.06 + 0.2 * wide, gap );
+			const shade = edge * Math.min( 1, 0.25 * under + 1.1 * wide );
+			h += peel * ( 0.16 * ( cell[ 2 ] - 0.5 ) + 0.3 * ( off - 0.5 ) - 0.34 * shade );
+			dark = Math.max( dark, shade * Math.min( 1, peel * 1.2 ) );
 			old += peel * 0.5 * ( cell[ 2 ] - 0.5 );
 
 		}

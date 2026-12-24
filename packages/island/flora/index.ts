@@ -5,6 +5,6 @@ import { SOFT_GRASS } from './Grass.ts';
 import { CUSHION_MOSS, FEATHER_MOSS, LITTER, PALE_MOSS, ROUND_LEAF } from './Ground.ts';
 import { SURFACE_ROOT } from './Roots.ts';
 import { CANOPY_TREE } from './Trees.ts';
-import { LIANAS, NEST_FERN } from './Vines.ts';
+import { LIANAS, NEST_FERN, TASSEL_FERN } from './Vines.ts';
 
-export const FLORA: Readonly<Record<string, PlantNumbers>> = Object.fromEntries( [ CANOPY_TREE, TREE_FERN, SWORD_FERN, SHIELD_FERN, LIANAS, NEST_FERN, SOFT_GRASS, ROUND_LEAF, CUSHION_MOSS, FEATHER_MOSS, LITTER, PALE_MOSS, SURFACE_ROOT ].map( ( p ) => [ p.name, p ] ) );
+export const FLORA: Readonly<Record<string, PlantNumbers>> = Object.fromEntries( [ CANOPY_TREE, TREE_FERN, SWORD_FERN, SHIELD_FERN, LIANAS, NEST_FERN, TASSEL_FERN, SOFT_GRASS, ROUND_LEAF, CUSHION_MOSS, FEATHER_MOSS, LITTER, PALE_MOSS, SURFACE_ROOT ].map( ( p ) => [ p.name, p ] ) );

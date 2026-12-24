@@ -65,16 +65,16 @@ export const SHIELD_FERN: PlantNumbers = {
 // leaflets hang from the arching midribs
 const PINNULE_OUTLINE = { widest: 0.36, base: 0.5, tip: 0.78, foot: 0.12 };
 const PINNULE: Blade = {
-	kind: 'blade', surface: 'pinnule', length: 0.06, width: 0.0162, outline: PINNULE_OUTLINE, rows: 14, columns: 6,
+	kind: 'blade', surface: 'pinnule', length: 0.05, width: 0.0178, outline: PINNULE_OUTLINE, rows: 14, columns: 6,
 	bend: { arc: 0.3, sweep: 0.16, weight: 0.15 }, fold: 0.2, cup: - 0.35, wave: { count: 1.5, height: 0.08 }, ages: { tip: 0.05, edge: 0.03 }, vary: 0.2,
 };
 const TREE_PINNA: Shoot = {
-	kind: 'shoot', length: 0.7, radius: [ 0.0026, 0.0007 ], surface: 'rachis', sides: 6, steps: 26, bend: { weight: 0.95, limp: - 0.55, arc: 0.1, wander: 0.05 },
-	bare: 0.02, rank: 'pairs', count: 22, crowd: 1.2, outline: { widest: 0.34, base: 0.36, tip: 0.6, foot: 0.62, end: 0.22 }, narrow: 0.75, angle: [ 1.34, 1.05 ], lift: 0.04, tilt: 0.12, member: PINNULE, terminal: true, vary: 0.16, missing: 0.012, harm: 0.25, aged: - 0.06,
+	kind: 'shoot', length: 0.64, radius: [ 0.0026, 0.0007 ], surface: 'rachis', sides: 6, steps: 26, bend: { weight: 0.95, limp: - 0.55, arc: 0.1, wander: 0.05 },
+	bare: 0.02, rank: 'pairs', count: 27, crowd: 1.12, outline: { widest: 0.34, base: 0.36, tip: 0.6, foot: 0.66, end: 0.26 }, narrow: 0.75, angle: [ 1.38, 1.12 ], lift: 0.04, tilt: 0.12, member: PINNULE, terminal: true, vary: 0.16, missing: 0.012, harm: 0.25, aged: - 0.06,
 };
 const TREE_FROND: Shoot = {
-	kind: 'shoot', length: 2.3, radius: [ 0.0235, 0.002 ], surface: 'petiole', sides: 12, steps: 54, groove: 0.22, bend: { arc: 0.6, weight: 0.85, limp: 0.8, wander: 0.05, waves: 1.3 },
-	bare: 0.2, rank: 'pairs', count: 15, crowd: 1.28, outline: { widest: 0.38, base: 0.5, tip: 0.72, foot: 0.45, end: 0.14 }, narrow: 0.85, angle: [ 1.5, 1.0 ], lift: - 0.6, member: TREE_PINNA, terminal: true, vary: 0.14, missing: 0.015, harm: 0.4, unrest: 0.08, aged: - 0.1, woody: 0.34,
+	kind: 'shoot', length: 2.3, radius: [ 0.0235, 0.002 ], surface: 'petiole', sides: 12, steps: 54, groove: 0.22, bend: { arc: 0.6, weight: 0.85, limp: 0.8, wander: 0.05, waves: 1.3, twist: - 1.5 },
+	bare: 0.2, rank: 'pairs', count: 15, crowd: 1.28, outline: { widest: 0.38, base: 0.5, tip: 0.72, foot: 0.45, end: 0.14 }, narrow: 0.85, angle: [ 1.5, 1.0 ], lift: - 0.3, member: TREE_PINNA, terminal: true, vary: 0.14, missing: 0.015, harm: 0.4, unrest: 0.08, aged: - 0.1, woody: 0.34,
 };
 const PETIOLE: Rind = {
 	kind: 'rind', ages: [ [ 0.2, 0.26, 0.06 ], [ 0.23, 0.27, 0.06 ], [ 0.24, 0.25, 0.065 ], [ 0.19, 0.14, 0.055 ], [ 0.11, 0.065, 0.034 ], [ 0.06, 0.036, 0.022 ] ],
@@ -114,7 +114,7 @@ export const TREE_FERN: PlantNumbers = {
 		{ kind: 'ring', count: [ 0, 1 ], member: { ...TREE_FROND, missing: 0.45, bend: { arc: 0.3, weight: 2.6, limp: - 0.3, wander: 0.06 } }, rise: [ - 0.2, - 0.9 ], radius: [ 0.045, 0.045 ], drop: [ 0.1, 0.16 ], size: [ 0.75, 0.9 ], age: [ 0.86, 1 ], vary: 0.3 },
 	],
 	surfaces: {
-		pinnule: { ...PINNA, ages: [ [ 0.15, 0.25, 0.045 ], [ 0.09, 0.18, 0.034 ], [ 0.045, 0.108, 0.028 ], [ 0.16, 0.15, 0.03 ], [ 0.2, 0.11, 0.045 ], [ 0.095, 0.055, 0.03 ] ], gloss: 0.36, paint: { ...PINNA.paint, outline: PINNULE_OUTLINE, aspect: 3.4, pairs: 13 } },
+		pinnule: { ...PINNA, ages: [ [ 0.15, 0.25, 0.045 ], [ 0.09, 0.18, 0.034 ], [ 0.045, 0.108, 0.028 ], [ 0.16, 0.15, 0.03 ], [ 0.2, 0.11, 0.045 ], [ 0.095, 0.055, 0.03 ] ], gloss: 0.36, paint: { ...PINNA.paint, outline: PINNULE_OUTLINE, aspect: 2.8, pairs: 13 } },
 		rachis: RACHIS, petiole: PETIOLE, caudex: CAUDEX, scale: SCALES, boot: BOOTS,
 	},
 };
