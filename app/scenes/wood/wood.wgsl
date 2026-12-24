@@ -1,4 +1,4 @@
-// needs: common.wgsl
+// needs: common.wgsl, still.wgsl
 // The wood's things say what they are and nothing of light: where, which way they face, the colour
 // they turn back, the colour they let through, how rough they are.
 
@@ -15,11 +15,12 @@ struct Corner {
 @vertex fn vs( @location( 0 ) p: vec3f, @location( 1 ) n: vec3f, @location( 2 ) a: vec4f, @location( 3 ) b: vec4f, @location( 4 ) c: vec4f, @location( 5 ) material: u32 ) -> Corner {
 
 	let at = vec4f( p, 1 );
+	let now = swayed( vec3f( dot( a, at ), dot( b, at ), dot( c, at ) ), vec3f( dot( a.xyz, n ), dot( b.xyz, n ), dot( c.xyz, n ) ), materials[ material ].kind );
 	var o: Corner;
-	o.place = vec3f( dot( a, at ), dot( b, at ), dot( c, at ) );
+	o.place = now.place;
 	o.clip = eye.toClip * vec4f( o.place, 1 );
 	o.clip += vec4f( eye.jitter.xy * o.clip.w, 0, 0 );
-	o.normal = vec3f( dot( a.xyz, n ), dot( b.xyz, n ), dot( c.xyz, n ) );
+	o.normal = now.faces;
 	o.material = material;
 	return o;
 

@@ -4,7 +4,8 @@
 // differs between the two pictures is the light. It holds the meshes, where each stands, one plain
 // colour for each material, points strewn evenly over every mesh (what the light's volume is made
 // from) and the cameras.
-import { BUFFER, glossShare, type GpuBuffer, type Kit, type Lamp, type Plane, type RenderPass, type Strewn, type Stuff, type Vec, type Which } from '../../../packages/render/light/index.ts';
+import { BUFFER, glossShare, type GpuBuffer, type Kit, type Lamp, type Plane, type RenderPass, type Strewn, type Stuff, type Sway, type Vec, type Which } from '../../../packages/render/light/index.ts';
+import wind from './wind.wgsl?raw';
 
 type Slice = [ offset: number, count: number ];
 export interface PlaceMaterial { name: string; front: Vec; through: Vec; gloss: number; matt: number; shine: number; leaf?: boolean; share?: number; metal?: boolean; check?: boolean; /** what a flame's skin sends to every side */ emit?: Vec }
@@ -18,7 +19,9 @@ export interface DrawList { instances: GpuBuffer; draws: { mesh: number; first: 
 
 const ROW = 48;
 // (common.wgsl's kinds)
-const LEAF = 1, HIGH = 2, METAL = 4, THICK = 8, GROUND = 16, SMALL = 32;
+const LEAF = 1, HIGH = 2, METAL = 4, THICK = 8, GROUND = 16, SMALL = 32, FIRM = 64;
+/** How many of the ground's heights the wind knows, each way (wind.wgsl). */
+const ACROSS = 120;
 
 /** The vertex buffers a pipeline that draws the place reads: place and normal, the row of its matrix, the material's number. */
 const LAYOUT = [
@@ -27,6 +30,9 @@ const LAYOUT = [
 	{ arrayStride: ROW, stepMode: 'instance', attributes: [ 0, 1, 2 ].map( ( i ) => ( { shaderLocation: 2 + i, offset: i * 16, format: 'float32x4' } ) ) },
 	{ arrayStride: 0, stepMode: 'instance', attributes: [ { shaderLocation: 5, offset: 0, format: 'uint32' } ] },
 ];
+
+/** A wind: where it blows to, degrees from the east by the north; how hard, 1 for a fresh breeze; and the second it is. */
+export interface Wind { way: number; strength: number; time: number }
 
 /** How the place is painted: one grey for everything and nothing let through, to judge the light alone; its colours; its colours under their gloss. */
 export type State = 'grey' | 'colour' | 'gloss';
@@ -39,6 +45,8 @@ export class Place implements Stuff<DrawList> {
 	readonly materials: GpuBuffer;
 	/** the points strewn over the meshes, one mesh after another, without the ground's */
 	readonly points: GpuBuffer;
+	readonly sway: Sway;
+	private readonly air: GpuBuffer;
 	private readonly firstPoint: number[] = [];
 	private state: State = 'gloss';
 	private hour: string | null = null;
@@ -88,6 +96,9 @@ export class Place implements Stuff<DrawList> {
 		const points = new Float32Array( total * 8 );
 		strewn.forEach( ( s, i, all ) => points.set( s, all.slice( 0, i ).reduce( ( n, a ) => n + a.length, 0 ) ) );
 		this.points = kit.filled( 'place points', points );
+		const { corner, gap, heights } = this.heights();
+		this.air = kit.uniform( 'wind', Float32Array.from( [ 1, 0, 0, 0, corner, corner, gap, 0, ...heights ] ) );
+		this.sway = { code: wind, bindings: { wind: this.air } };
 		const side = ( pick: ( ...n: number[] ) => number, from: number ) => [ 0, 1, 2 ].map( ( a ) => pick( ...file.groups.map( ( g ) => g.box[ from + a ] ) ) ) as unknown as Vec;
 		this.bounds = { lo: side( Math.min, 0 ), hi: side( Math.max, 3 ) };
 		const { fire } = file;
@@ -102,6 +113,30 @@ export class Place implements Stuff<DrawList> {
 
 	}
 
+	/** The ground's heights in an even square: its mesh is a square of points too, close together in the middle and wide apart outward. */
+	private heights(): { corner: number; gap: number; heights: number[] } {
+
+		const { position: [ offset, count ] } = this.file.meshes.find( ( m ) => m.name === 'ground' )!, p = new Float32Array( this.data, offset, count ), n = Math.round( Math.sqrt( count / 3 ) );
+		const at = ( i: number, j: number ) => p[ ( i * n + j ) * 3 + 1 ], lines = Array.from( { length: n }, ( _, j ) => p[ j * 3 + 2 ] );
+		const corner = lines[ 0 ], gap = ( lines[ n - 1 ] - corner ) / ( ACROSS - 1 );
+		const between = Array.from( { length: ACROSS }, ( _, k ) => {
+
+			const x = corner + k * gap, i = Math.max( 0, Math.min( n - 2, lines.findIndex( ( l ) => l > x ) - 1 ) );
+			return { i, f: Math.min( 1, ( x - lines[ i ] ) / ( lines[ i + 1 ] - lines[ i ] ) ) };
+
+		} );
+		return { corner, gap, heights: between.flatMap( ( z ) => between.map( ( x ) => ( at( x.i, z.i ) * ( 1 - z.f ) + at( x.i, z.i + 1 ) * z.f ) * ( 1 - x.f ) + ( at( x.i + 1, z.i ) * ( 1 - z.f ) + at( x.i + 1, z.i + 1 ) * z.f ) * x.f ) ) };
+
+	}
+
+	/** Lets the wind blow, or the air be still. */
+	blow( wind: Wind | null ): void {
+
+		const { way, strength, time } = wind ?? { way: 0, strength: 0, time: 0 }, a = way * Math.PI / 180;
+		this.kit.device.queue.writeBuffer( this.air, 0, Float32Array.from( [ Math.cos( a ), - Math.sin( a ), strength, time ] ) );
+
+	}
+
 	/** The materials as the shaders read them. */
 	private colours( state: State, grey = 0.3 ): Float32Array {
 
@@ -110,7 +145,7 @@ export class Place implements Stuff<DrawList> {
 
 			const plain = state === 'grey' && ! m.check, shine = state === 'gloss' ? m.shine : 0;
 			out.set( [ ...( plain ? [ grey, grey, grey ] : m.front ), m.gloss, ...( plain ? [ 0, 0, 0 ] : m.through ), m.matt, shine, 0, 1 - ( m.share ?? 0 ), ( glossShare( m.gloss, shine ) + glossShare( m.matt, shine ) ) / 2 ], i * 12 );
-			kinds[ i * 12 + 9 ] = ( m.leaf ? LEAF : 0 ) | ( m.metal ? METAL : 0 ) | ( this.file.meshes.some( ( k ) => k.material === i && k.big ) ? HIGH : 0 ) | ( m.name === 'soil' ? THICK | GROUND : m.name === 'stone' ? THICK : /\/(leaf|twig)$/.test( m.name ) ? SMALL : 0 );
+			kinds[ i * 12 + 9 ] = ( m.leaf ? LEAF : 0 ) | ( m.metal ? METAL : 0 ) | ( this.file.meshes.some( ( k ) => k.material === i && k.big ) ? HIGH : 0 ) | ( m.name === 'soil' ? THICK | GROUND : m.name === 'stone' ? THICK : /\/(leaf|twig)$/.test( m.name ) ? SMALL : 0 ) | ( m.check || /^(soil|stone|fire\/log)$/.test( m.name ) ? FIRM : 0 );
 
 		} );
 		return out;

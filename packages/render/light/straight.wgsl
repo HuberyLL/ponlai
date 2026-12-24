@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, points.wgsl, send.wgsl, levels.wgsl, mist.wgsl, sun.wgsl, sky.wgsl
+// needs: common.wgsl, volume.wgsl, points.wgsl, send.wgsl, still.wgsl, levels.wgsl, mist.wgsl, sun.wgsl, sky.wgsl
 // The light things get straight from the sun and the sky, gathered into the cells of one level: every
 // strewn point asks what it sees of them (sent.wgsl).
 
@@ -15,10 +15,11 @@ const TURNS = 4u;
 	var back = vec3f( 0 );
 	if ( sunny.directions > 0 ) {
 
-		let c = dot( p.faces, falls[ 0 ].toward.xyz );
+		let now = swayed( p.place, p.faces, m.kind );
+		let c = dot( now.faces, falls[ 0 ].toward.xyz );
 		if ( leaf || c > 0 ) {
 
-			let light = falls[ 0 ].light.rgb * ( sunSeen( p.place, p.faces ) * beamAt( p.place ) );
+			let light = falls[ 0 ].light.rgb * ( sunSeen( now.place, now.faces ) * beamAt( now.place ) );
 			front += light * max( c, 0 );
 			back += light * max( - c, 0 );
 

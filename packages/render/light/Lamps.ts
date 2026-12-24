@@ -5,7 +5,7 @@
 // places of one lamp.
 import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderStep } from './Gpu.ts';
 import { along, type Vec } from './Directions.ts';
-import type { Casters, Plane } from './Maps.ts';
+import { STILL, type Casters, type Plane, type Sway } from './Maps.ts';
 import common from './common.wgsl?raw';
 import code from './lampdepth.wgsl?raw';
 
@@ -19,7 +19,7 @@ export interface Lamp {
 }
 
 /** The most places all lamps have together (lamps.wgsl), a map's texels across, the nearest that is drawn and how far off things still cast shade, metres. */
-const MOST = 32, SIZE = 512, NEAR = 0.002, REACH = 30, STRIDE = 256;
+const MOST = 32, SIZE = 512, NEAR = 0.002, REACH = 30, STRIDE = 256, PLACE = 12;
 /** A side's picture leaves a texel free all round, so that the four texels round a place lie in its own map. */
 const WIDE = 1 - 2 / SIZE;
 
@@ -32,17 +32,19 @@ export class Lamps {
 	private readonly numbers: GpuBuffer;
 	private readonly each: GpuBuffer;
 	private readonly step: RenderStep;
+	private readonly sway: Sway;
 
 	constructor( private readonly kit: Kit, private readonly casters: Casters, private readonly lamps: readonly Lamp[] ) {
 
-		const all = lamps.flatMap( ( l ) => l.places.map( ( { at, share } ) => ( { at, top: l.top, light: l.light.map( ( c ) => c * share ), apart: gapOf( l ) } ) ) );
+		const all = lamps.flatMap( ( l ) => l.places.map( ( { at, share }, i ) => ( { at, top: l.top, light: l.light.map( ( c ) => c * share ), apart: gapOf( l ), mates: i === 0 ? l.places.length : 0 } ) ) );
 		if ( all.length > MOST ) throw new Error( `light: ${ all.length } places shine, ${ MOST } are allowed` );
-		const packed = new Float32Array( 4 + MOST * 8 ), sides = new Float32Array( Math.max( 1, all.length ) * 6 * STRIDE / 4 );
+		const packed = new Float32Array( 4 + MOST * PLACE ), whole = new Uint32Array( packed.buffer ), sides = new Float32Array( Math.max( 1, all.length ) * 6 * STRIDE / 4 );
 		packed.set( [ 0, SIZE, NEAR, WIDE ] );
-		new Uint32Array( packed.buffer )[ 0 ] = all.length;
+		whole[ 0 ] = all.length;
 		all.forEach( ( p, i ) => {
 
-			packed.set( [ ...p.at, p.top, ...p.light, p.apart ], 4 + i * 8 );
+			packed.set( [ ...p.at, p.top, ...p.light, p.apart ], 4 + i * PLACE );
+			whole[ 4 + i * PLACE + 8 ] = p.mates;
 			for ( let side = 0; side < 6; side ++ ) {
 
 				const o = ( i * 6 + side ) * STRIDE / 4;
@@ -56,7 +58,8 @@ export class Lamps {
 		this.numbers = kit.uniform( 'lamps', packed );
 		this.each = kit.filled( 'lamps, side by side', sides, BUFFER.UNIFORM );
 		this.depth = kit.texture( 'lamps, what stands round them', 'depth32float', all.length ? [ SIZE, SIZE, all.length * 6 ] : [ 4, 4, 1 ], TEXTURE.TARGET | TEXTURE.SAMPLED );
-		this.step = kit.render( 'lamps', common + code, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		this.sway = casters.sway ?? STILL;
+		this.step = kit.render( 'lamps', common + this.sway.code + code, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 		this.bindings = { lamps: this.numbers, lampMaps: this.depth, lampTaps: kit.sampler( 'lamp taps', false ) };
 
 	}
@@ -81,7 +84,7 @@ export class Lamps {
 
 					const layer = ( first + i ) * 6 + side;
 					const pass = encoder.beginRenderPass( { label: 'round a lamp', colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 } } );
-					this.step.set( pass, { one: { buffer: this.each, offset: layer * STRIDE, size: 32 }, materials: this.casters.materials } );
+					this.step.set( pass, { one: { buffer: this.each, offset: layer * STRIDE, size: 32 }, materials: this.casters.materials, ...this.sway.bindings } );
 					this.casters.draw( pass, seen );
 					pass.end();
 

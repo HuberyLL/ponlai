@@ -12,6 +12,6 @@ export { glossShare } from './Gloss.ts';
 export type { Lamp } from './Lamps.ts';
 export { Light, roundView } from './Light.ts';
 export type { Shining } from './Light.ts';
-export type { Plane, Which } from './Maps.ts';
+export type { Plane, Sway, Which } from './Maps.ts';
 export type { Panorama } from './Sky.ts';
 export type { Mist, Strewn, Stuff } from './Volume.ts';

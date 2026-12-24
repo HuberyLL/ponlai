@@ -106,3 +106,4 @@ const METAL = 4u;
 const THICK = 8u;     // nothing is seen through it, however coarse the cells
 const GROUND = 16u;   // counts with the low things and with the high ones
 const SMALL = 32u;    // as small as the gaps round it, like a tree's leaves and twigs: only the sky's own maps can tell its shade
+const FIRM = 64u;     // no wind moves it

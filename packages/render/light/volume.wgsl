@@ -9,6 +9,7 @@
 const CELLS = vec3u( 128, 64, 128 );
 const PROBES = vec3u( 64, 32, 64 );
 const LEVELS = 4u;
+const OPEN = 32u;      // numbers in which a probe keeps what it sees of the sky's directions (skyopen.wgsl)
 const FLOORS = 7u;     // the ground's light: a layer for each level, then the widest again, blended over ever wider squares
 // What a probe holds, nine terms of each. The first four are fitted to half the sphere alone: there is
 // no sky under the horizon, and nine terms that must also draw that step lose a fifth of what a wall

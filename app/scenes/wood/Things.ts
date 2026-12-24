@@ -30,7 +30,7 @@ export class Things {
 		this.facing = kit.texture( 'things facing', 'rgba16float', size, usage );
 		this.kind = kit.texture( 'things kind', 'rg8uint', size, usage );
 		this.eye = kit.uniform( 'eye', this.numbers );
-		this.step = kit.render( 'things', common + wood, {
+		this.step = kit.render( 'things', common + place.sway.code + wood, {
 			buffers: place.layout, primitive: { cullMode: 'none' },
 			targets: [ this.front, this.through, this.facing, this.kind ].map( ( t ) => ( { format: t.format } ) ),
 			depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },
@@ -75,7 +75,7 @@ export class Things {
 				colorAttachments: [ this.front, this.through, this.facing, this.kind ].map( ( t ) => ( { view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: clear } ) ),
 				depthStencilAttachment: { view: this.depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 },
 			} );
-			this.step.set( pass, { eye: this.eye, materials: this.place.materials } );
+			this.step.set( pass, { eye: this.eye, materials: this.place.materials, ...this.place.sway.bindings } );
 			this.place.draw( pass, this.seen! );
 			pass.end();
 

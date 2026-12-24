@@ -36,8 +36,8 @@ export class Sunlight {
 		// (a map's texel is as wide as the gaps between the disc's directions at the height its things stand:
 		// fine for what grows on the ground, coarser for the crowns, or the edge of each direction shows)
 		const { directions, size, low, high, lowTall, highTall, blend } = options;
-		this.low = new Maps( kit, casters, { label: 'sun, low things', size, count: directions, reaches: low, tall: lowTall, which: [ 'low', 'ground' ] } );
-		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, reaches: high, tall: highTall, which: [ 'high', 'ground' ] } );
+		this.low = new Maps( kit, casters, { label: 'sun, low things', size, count: directions, reaches: low, tall: lowTall, which: [ 'low', 'ground' ], moving: true } );
+		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, reaches: high, tall: highTall, which: [ 'high', 'ground' ], moving: true } );
 		this.dapples = new Dapples( kit, this.high, { size, step: 3, blend } );
 		this.sunny = kit.uniform( 'sunny', new Uint32Array( 4 ) );
 		this.bindings = { taps: kit.sampler( 'taps', false ), soft: kit.sampler( 'soft', true ), sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers, dapples: this.dapples.picture };

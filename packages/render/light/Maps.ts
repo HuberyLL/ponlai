@@ -4,15 +4,20 @@
 // of leaves under the first. Here each direction has a map of its own: a place asks them all, and the
 // width of a shadow's edge, the round spots under a gap in the leaves and the shade of leaves over
 // leaves come out by themselves. A few levels lie round one middle, each wider and coarser.
-import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
 import { dot, frameOf, type Vec } from './Directions.ts';
 import common from './common.wgsl?raw';
 import depth from './depth.wgsl?raw';
+import still from './still.wgsl?raw';
 
 /** A half space: a sphere is out of it when a x + b y + c z + d < - radius. */
 export type Plane = readonly [ number, number, number, number ];
 /** The low things (ferns, grass, stones), the high ones (trees) and the ground. */
 export type Which = readonly ( 'low' | 'high' | 'ground' )[];
+
+/** How things move in the wind: a shader file with the functions of still.wgsl, and what it binds, in group 0 from 20 on. */
+export interface Sway { code: string; bindings: Bindings }
+export const STILL: Sway = { code: still, bindings: {} };
 
 /** What casts shade. */
 export interface Casters<List extends { instances: GpuBuffer } = { instances: GpuBuffer }> {
@@ -20,6 +25,8 @@ export interface Casters<List extends { instances: GpuBuffer } = { instances: Gp
 	readonly layout: readonly object[];
 	/** what things are made of (common.wgsl `Material`) */
 	readonly materials: GpuBuffer;
+	/** how it moves; by default it does not */
+	readonly sway?: Sway;
 	/** the box all of it stands in */
 	readonly bounds: { lo: Vec; hi: Vec };
 	/** what reaches into all the half spaces */
@@ -37,6 +44,8 @@ export interface MapsOptions {
 	/** how high over the middle a level's own receivers stand, metres */
 	tall: readonly number[];
 	which: Which;
+	/** drawn as things are now, not as they rest */
+	moving?: boolean;
 }
 
 const FLOATS = 24, STRIDE = 256;
@@ -50,15 +59,17 @@ export class Maps {
 	private readonly each: GpuBuffer;
 	private readonly step: RenderStep;
 	private readonly planes: Plane[][] = [];
+	private readonly sway: Sway;
 
 	constructor( private readonly kit: Kit, private readonly casters: Casters, readonly options: MapsOptions ) {
 
-		const { label, size, count, reaches } = options;
+		const { label, size, count, reaches, moving = false } = options;
 		this.layers = count * reaches.length;
 		this.depth = kit.texture( label, 'depth16unorm', [ size, size, this.layers ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 		this.numbers = kit.buffer( `${ label } numbers`, this.layers * FLOATS * 4 );
 		this.each = kit.buffer( `${ label } numbers, one by one`, this.layers * STRIDE, BUFFER.UNIFORM | BUFFER.COPY_DST );
-		this.step = kit.render( label, common + depth, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth16unorm', depthWriteEnabled: true, depthCompare: 'less' } } );
+		this.sway = moving ? casters.sway ?? STILL : STILL;
+		this.step = kit.render( label, common + this.sway.code + depth, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth16unorm', depthWriteEnabled: true, depthCompare: 'less' } } );
 
 	}
 
@@ -115,7 +126,7 @@ export class Maps {
 			this.kit.submit( label, ( encoder ) => {
 
 				const pass = encoder.beginRenderPass( { label, colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } } );
-				this.step.set( pass, { map: { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 }, materials: this.casters.materials } );
+				this.step.set( pass, { map: { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 }, materials: this.casters.materials, ...this.sway.bindings } );
 				this.casters.draw( pass, drawn );
 				pass.end();
 

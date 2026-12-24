@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl, sun.wgsl, sky.wgsl, gloss.wgsl, probes.wgsl, thing.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl, sun.wgsl, sky.wgsl, gloss.wgsl, probes.wgsl, still.wgsl, thing.wgsl
 // The light of one picture: what each pixel's thing receives on its front and on its back from the sun
 // or the moon, from the sky and from everything round it (fires and lamps: lamplit.wgsl).
 
@@ -201,7 +201,7 @@ const DISC = 0.0025;
 		if ( ( t.kind & METAL ) > 0 && t.shine.sent > 0 ) { lit.gloss += mirrored( t.place, t.flat_, t.shine ); }
 		else {
 
-			let more = around( t.place, t.normal, t.flat_, t.kind, t.shine );
+			let more = around( t.rest.place, t.normal, t.rest.faces, t.kind, t.shine );
 			lit = Lit( lit.front + more.front, lit.back + more.back, lit.gloss + more.gloss );
 
 		}

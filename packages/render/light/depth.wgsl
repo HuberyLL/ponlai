@@ -1,4 +1,4 @@
-// needs: common.wgsl
+// needs: common.wgsl, still.wgsl
 // Draws what casts shade into one map: depth alone.
 @group( 0 ) @binding( 0 ) var<uniform> map: Map;
 @group( 0 ) @binding( 1 ) var<storage, read> materials: array<Material>;
@@ -7,7 +7,7 @@
 
 	let q = vec4f( p, 1 );
 	let kind = materials[ material ].kind;
-	var place = vec3f( dot( a, q ), dot( b, q ), dot( c, q ) );
+	var place = swayed( vec3f( dot( a, q ), dot( b, q ), dot( c, q ) ), vec3f( 0 ), kind ).place;
 	var deeper = select( map.slope.w, 0, ( kind & ( LEAF | SMALL ) ) > 0 );
 	if ( ( kind & THICK ) > 0 ) {
 

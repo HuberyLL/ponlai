@@ -1,13 +1,15 @@
 // The light between things (volume.wgsl): what stands in the cells round the camera, how bright each
 // of their sides is, and what the probes among them see.
 //
-// The order of a solve (Light.ts keeps it): `stand`, `fill`, `lay` (the mist), the sky past the crowns
-// (`askSky`), `darken`, `light` (what falls straight from the sun, the sky and lamps), a still `pass`,
-// then `pass` as many times as light is to go on from thing to thing.
+// The order of a solve (Light.ts keeps it): `stand`, `fill` and `askSky` (which directions of the sky are
+// seen past the crowns) when something else stands there; then `lay` (the mist), `seeSky`, `darken`,
+// `light` (what falls straight from the sun, the sky and lamps), a still `pass`, then `pass` as many
+// times as light is to go on from thing to thing. Light that follows the last, a moment later, goes on
+// from there without `darken`.
 import { BUFFER, TEXTURE, type Bindings, type ComputeStep, type GpuBuffer, type GpuTexture, type Kit } from './Gpu.ts';
 import { halfFit, type Vec } from './Directions.ts';
 import { Floor } from './Floor.ts';
-import type { Casters, Maps, Plane } from './Maps.ts';
+import { STILL, type Casters, type Maps, type Plane, type Sway } from './Maps.ts';
 import type { Beam } from './Sunlight.ts';
 import common from './common.wgsl?raw';
 import volume from './volume.wgsl?raw';
@@ -38,6 +40,7 @@ import mistCode from './mist.wgsl?raw';
 import air from './air.wgsl?raw';
 import misty from './misty.wgsl?raw';
 import fog from './fog.wgsl?raw';
+import skyopen from './skyopen.wgsl?raw';
 import skypast from './skypast.wgsl?raw';
 
 export const CELLS: Vec = [ 128, 64, 128 ];
@@ -45,6 +48,8 @@ const PROBES: Vec = [ 64, 32, 64 ];
 const LEVELS = 4, FLOORS = 7, PARTS = 6, TERMS = 9, STRIDE = 256, FIT = halfFit();
 /** Numbers to a cell: what is counted of it at a time (splat, skin, straight), and its light and its faces packed (volume.wgsl). */
 const COUNTS = 27, LIGHT_WORDS = 7, FACE_WORDS = 3;
+/** Directions of the sky a probe keeps in one number (skyopen.wgsl). */
+const OPEN_EACH = 8, OPEN = 32;
 /** How wide the gaps in a crown are that light comes through, metres. */
 const GAP = 0.1;
 
@@ -96,11 +101,13 @@ export class Volume {
 	private readonly scratch: GpuBuffer;
 	private readonly straight: GpuBuffer;
 	private readonly glow: GpuBuffer;
+	private readonly skyOpen: GpuBuffer;
 	private readonly skyPast: GpuBuffer;
+	private readonly sway: Sway;
 	private readonly floor: Floor;
 	private readonly floorStraight: GpuTexture;
 	private readonly floorGlow: GpuTexture;
-	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'straight' | 'sent' | 'bounced' | 'floorlit' | 'lampthings' | 'lampfloor' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skypast' | 'misty' | 'fog', ComputeStep>;
+	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'straight' | 'sent' | 'bounced' | 'floorlit' | 'lampthings' | 'lampfloor' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skyopen' | 'skypast' | 'misty' | 'fog', ComputeStep>;
 	private readonly fit: GpuBuffer;
 	private readonly mist: GpuBuffer;
 	private readonly sunMist: GpuTexture;
@@ -119,7 +126,9 @@ export class Volume {
 		this.scratch = kit.buffer( 'cells being counted', cells * COUNTS * 4 );
 		this.straight = kit.buffer( 'cells, lit straight', cells * LEVELS * LIGHT_WORDS * 4 );
 		this.glow = kit.buffer( 'cells, their light', cells * LEVELS * LIGHT_WORDS * 4 );
+		this.skyOpen = kit.buffer( 'probes, the directions they see', count * LEVELS * OPEN * 4 );
 		this.skyPast = kit.buffer( 'probes, the sky they see', count * LEVELS * TERMS * 16 );
+		this.sway = stuff.sway ?? STILL;
 		this.floor = new Floor( kit, stuff, 64, stuff.floor[ 1 ] );
 		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 2 );
 		this.floorGlow = flat( 'the ground, its light', FLOORS );
@@ -133,9 +142,9 @@ export class Volume {
 		const step = ( label: string, ...code: string[] ) => kit.compute( label, common + volume + code.join( '\n' ) );
 		this.steps = {
 			splat: step( 'splat', points, splat ), settle: step( 'settle', settle ), skin: step( 'skin', points, skin ), skinned: step( 'skinned', skinned ),
-			straight: step( 'light straight on things', points, send, levels, mistCode, sun, sky, straight ), sent: step( 'light things send', sent ), floorlit: step( 'light straight on the ground', levels, mistCode, floor, sun, sky, floorlit ),
-			lampthings: step( 'light of lamps on things', points, send, mistCode, lampCode, lampthings ), lampfloor: step( 'light of lamps on the ground', floor, mistCode, lampCode, lampfloor ),
-			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', glow ), floorglow: step( 'glow of the ground', levels, floor, probes, floorglow ), floorfar: step( 'glow of the ground, blended', floorfar ), march: step( 'march', levels, floor, mistCode, walk, march ), skypast: step( 'sky past things', levels, mistCode, skypast ),
+			straight: step( 'light straight on things', points, send, this.sway.code, levels, mistCode, sun, sky, straight ), sent: step( 'light things send', sent ), floorlit: step( 'light straight on the ground', levels, mistCode, floor, sun, sky, floorlit ),
+			lampthings: step( 'light of lamps on things', points, send, this.sway.code, mistCode, lampCode, lampthings ), lampfloor: step( 'light of lamps on the ground', floor, mistCode, lampCode, lampfloor ),
+			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', glow ), floorglow: step( 'glow of the ground', levels, floor, probes, floorglow ), floorfar: step( 'glow of the ground, blended', floorfar ), march: step( 'march', levels, floor, mistCode, walk, march ), skyopen: step( 'sky past things', levels, skyopen ), skypast: step( 'the sky probes see', levels, mistCode, skypast ),
 			misty: step( 'the sun the mist sees', levels, mistCode, sun, air, misty ), fog: step( 'the light of the mist', fog ),
 		};
 
@@ -252,8 +261,8 @@ export class Volume {
 		this.corners.forEach( ( _, level ) => {
 
 			this.clear();
-			this.strew( 'light straight on things', level, steps.straight, { ...lights, sums: this.scratch } );
-			this.strew( 'light of lamps on things', level, steps.lampthings, { mist: this.mist, ...lamps, sums: this.scratch } );
+			this.strew( 'light straight on things', level, steps.straight, { ...lights, ...this.sway.bindings, sums: this.scratch } );
+			this.strew( 'light of lamps on things', level, steps.lampthings, { mist: this.mist, ...lamps, ...this.sway.bindings, sums: this.scratch } );
 			this.level( 'light things send', steps.sent, 'which', this.which( level ), { sums: this.scratch, straight: this.straight }, CELLS.map( ( c ) => c / 4 ) as unknown as Vec );
 			this.level( 'light straight on the ground', steps.floorlit, 'here', this.patch( level ), { ...this.floor.bindings, ...lights, straight: this.floorStraight }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] );
 			this.level( 'light of lamps on the ground', steps.lampfloor, 'here', this.patch( level ), { ...this.floor.bindings, mist: this.mist, ...lamps, straight: this.floorStraight }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] );
@@ -262,18 +271,21 @@ export class Volume {
 
 	}
 
-	/** Every probe asks some directions' maps of the high things for the sky; `all`: how many directions the whole sky has; `first` starts anew. */
-	askSky( maps: Maps, all: number, first: boolean ): void {
+	/** Every probe asks some directions' maps of the high things whether it sees the sky there; `first`: how many directions have been asked before. */
+	askSky( maps: Maps, first: number ): void {
 
-		const ask = new Uint32Array( [ 0, maps.options.count, maps.options.reaches.length, first ? 1 : 0, 0, 0, 0, 0 ] );
-		new Float32Array( ask.buffer )[ 4 ] = 2 * Math.PI / all;
+		const { count, reaches } = maps.options;
+		if ( count % OPEN_EACH > 0 || first + count > OPEN * OPEN_EACH ) throw new Error( `light: ${ count } directions of the sky after ${ first }` );
+		for ( let level = 0; level < LEVELS; level ++ ) this.level( 'sky past things', this.steps.skyopen, 'ask', new Uint32Array( [ level, count, reaches.length, first ] ), { volume: this.levels, taps: this.taps, highMaps: maps.depth, highs: maps.numbers, skyOpen: this.skyOpen }, PROBES.map( ( c ) => c / 4 ) as unknown as Vec );
 
-		for ( let level = 0; level < LEVELS; level ++ ) {
+	}
 
-			ask[ 0 ] = level;
-			this.level( 'sky past things', this.steps.skypast, 'ask', ask, { volume: this.levels, mist: this.mist, taps: this.taps, highMaps: maps.depth, highs: maps.numbers, skyPast: this.skyPast }, PROBES.map( ( c ) => c / 4 ) as unknown as Vec );
+	/** How bright the sky is that they see: its directions in the order they were asked, and what each one's piece brings to a card that faces it. */
+	seeSky( directions: readonly Vec[], shares: readonly Vec[] ): void {
 
-		}
+		const pieces = this.kit.filled( 'pieces of the sky', Float32Array.from( directions.flatMap( ( d, i ) => [ ...d, 0, ...shares[ i ], 0 ] ) ) );
+		for ( let level = 0; level < LEVELS; level ++ ) this.level( 'the sky probes see', this.steps.skypast, 'how', new Uint32Array( [ level, directions.length, 0, 0 ] ), { volume: this.levels, mist: this.mist, pieces, skyOpen: this.skyOpen, skyPast: this.skyPast }, PROBES.map( ( c ) => c / 4 ) as unknown as Vec );
+		pieces.destroy();
 
 	}
 
@@ -323,7 +335,7 @@ export class Volume {
 
 	destroy(): void {
 
-		for ( const one of [ this.probes, this.levels, this.stops, this.faces, this.scratch, this.straight, this.glow, this.skyPast, this.fit, this.mist, this.sunMist, this.mistGlow, this.floor, this.floorStraight, this.floorGlow ] ) one.destroy();
+		for ( const one of [ this.probes, this.levels, this.stops, this.faces, this.scratch, this.straight, this.glow, this.skyOpen, this.skyPast, this.fit, this.mist, this.sunMist, this.mistGlow, this.floor, this.floorStraight, this.floorGlow ] ) one.destroy();
 
 	}
 

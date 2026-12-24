@@ -9,7 +9,7 @@ import type { ComputeStep, GpuBuffer, GpuTexture, Kit } from './Gpu.ts';
 import { skyDirections, type Vec } from './Directions.ts';
 import { glossTable } from './Gloss.ts';
 import { Lamps, type Lamp } from './Lamps.ts';
-import { Maps } from './Maps.ts';
+import { Maps, STILL, type Sway } from './Maps.ts';
 import { sharedOut, type Panorama } from './Sky.ts';
 import { Skylight } from './Skylight.ts';
 import { Sunlight, type Beam } from './Sunlight.ts';
@@ -79,6 +79,7 @@ export class Light {
 	private readonly choice: GpuBuffer;
 	private readonly march: GpuBuffer;
 	private readonly steps: Record<'shade' | 'lamplit' | 'shafts', ComputeStep>;
+	private readonly sway: Sway;
 	private middle: Vec = [ 0, 0, 0 ];
 	private moved = true;
 	private shining: Shining = { sun: null, sky: { width: 4, height: 2, data: new Float32Array( 32 ) } };
@@ -98,7 +99,8 @@ export class Light {
 		this.gloss = kit.uniform( 'gloss table', glossTable() );
 		this.choice = kit.uniform( 'choice', new Uint32Array( 4 ) );
 		this.march = kit.uniform( 'march', new Uint32Array( 4 ) );
-		const step = ( label: string, ...code: string[] ) => kit.compute( label, common + code.join( '\n' ) );
+		this.sway = stuff.sway ?? STILL;
+		const step = ( label: string, ...code: string[] ) => kit.compute( label, common + this.sway.code + code.join( '\n' ) );
 		this.steps = {
 			shade: step( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, sunCode, skyCode, glossCode, probesCode, thingCode, shade ),
 			lamplit: step( 'shade by lamps', mistCode, glossCode, thingCode, lampCode, lamplit ),
@@ -127,8 +129,10 @@ export class Light {
 
 	}
 
-	/** All there is to do now, in order. `bounces`: how many times light goes on from thing to thing; 0: only what comes straight from what shines. */
-	work( bounces = 6 ): Piece[] {
+	/** All there is to do now, in order. `bounces`: how many times light goes on from thing to thing; 0: only
+	 * what comes straight from what shines. `afresh`: it starts in the dark; else it goes on from the light there
+	 * was, so that a picture that follows the last one needs a bounce or two. */
+	work( { bounces = 6, afresh = true }: { bounces?: number; afresh?: boolean } = {} ): Piece[] {
 
 		const { sunlight, skylight, past, volume, lamps, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } );
 		piece( 'sun', () => {
@@ -138,6 +142,8 @@ export class Light {
 
 		} );
 		skylight.aim( sky, middle );
+		// the probes ask the sky in more directions than the picture does, a few that lie far apart at a time
+		const all = skyDirections( PAST.directions ), turns = PAST.directions / PAST.together, asked = all.map( ( _, i ) => all[ i % PAST.together * turns + Math.floor( i / PAST.together ) ] );
 		if ( this.moved ) {
 
 			piece( 'sky', () => skylight.draw() );
@@ -147,19 +153,22 @@ export class Light {
 				volume.fill();
 
 			} );
+			for ( let first = 0; first < asked.length; first += PAST.together ) piece( 'sky past', () => {
+
+				past.aim( asked.slice( first, first + PAST.together ), asked.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle );
+				past.draw();
+				volume.askSky( past, first );
+
+			} );
 
 		}
 		this.moved = false;
 		piece( 'lamps', () => lamps.draw() );
-		piece( 'cells', () => volume.lay( mist, sun ) );
-		// the probes ask the sky in more directions than the picture does, a few that lie far apart at a time
-		const directions = skyDirections( PAST.directions ), shares = sharedOut( sky, directions ), turns = PAST.directions / PAST.together;
-		for ( let turn = 0; turn < turns; turn ++ ) piece( 'sky past', () => {
+		const shares = sharedOut( sky, asked );
+		piece( 'light', () => {
 
-			const mine = Array.from( { length: PAST.together }, ( _, i ) => i * turns + turn );
-			past.aim( mine.map( ( i ) => directions[ i ] ), mine.map( ( i ) => shares[ i ] ), middle );
-			past.draw();
-			volume.askSky( past, PAST.directions, turn === 0 );
+			volume.lay( mist, sun );
+			volume.seeSky( asked, shares );
 
 		} );
 		const brightest = Math.max( ...( sun?.light ?? [ 0 ] ).map( ( c ) => c * Math.PI ), ...[ 0, 1, 2 ].map( ( c ) => shares.reduce( ( s, one ) => s + one[ c ], 0 ) ), lamps.brightest );
@@ -167,13 +176,13 @@ export class Light {
 		const up = skylight.toward, bright = sharedOut( sky, up ), rays = up.flatMap( ( d, i ): { toward: Vec; sky: Vec }[] => [ { toward: d, sky: bright[ i ] }, { toward: [ - d[ 0 ], - d[ 1 ], - d[ 2 ] ], sky: [ 0, 0, 0 ] } ] );
 		piece( 'light', () => {
 
-			volume.darken();
+			if ( afresh ) volume.darken();
 			if ( bounces > 0 || mist ) volume.light( sunlight.bindings, skylight.bindings, lamps.bindings, brightest );
 
 		} );
-		piece( 'passes', () => volume.pass( { rays, still: true } ) );
+		if ( afresh ) piece( 'passes', () => volume.pass( { rays, still: true } ) );
 		// (without bounces the mist alone passes its own light on)
-		for ( let i = 0; i < ( bounces > 0 ? bounces + 1 : mist ? 6 : 0 ); i ++ ) piece( 'passes', () => volume.pass( { rays, still: bounces === 0 } ) );
+		for ( let i = 0; i < ( bounces > 0 ? bounces + ( afresh ? 1 : 0 ) : mist ? 6 : 0 ); i ++ ) piece( 'passes', () => volume.pass( { rays, still: bounces === 0 } ) );
 		return pieces;
 
 	}
@@ -182,7 +191,7 @@ export class Light {
 	shade( seen: Seen, sum: GpuBuffer, { first = true, turn = 0, glossOnly = false, backdrop = true }: { first?: boolean; turn?: number; glossOnly?: boolean; backdrop?: boolean } = {} ): void {
 
 		const { kit, steps, sunlight, skylight, volume, lamps, gloss, choice, march } = this, { eye, depth, front, through, facing, kind } = seen;
-		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { eye, depth, front, through, facing, kind, choice, glossTable: gloss, sum };
+		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { eye, depth, front, through, facing, kind, choice, glossTable: gloss, sum, ...this.sway.bindings };
 		queue.writeBuffer( choice, 0, new Uint32Array( [ first ? 1 : 0, skylight.nearLevels, glossOnly ? 1 : 0, backdrop ? 1 : 0 ] ) );
 		queue.writeBuffer( march, 0, new Uint32Array( [ turn, 0, 0, 0 ] ) );
 		kit.computing( 'shade', ( pass ) => steps.shade.run( pass, { ...sunlight.bindings, ...skylight.bindings, ...volume.bindings, ...volume.cells, ...things }, ...groups ) );

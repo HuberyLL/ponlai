@@ -1,4 +1,4 @@
-// needs: common.wgsl, mist.wgsl, gloss.wgsl
+// needs: common.wgsl, still.wgsl, mist.wgsl, gloss.wgsl
 // What each pixel shows, as the scene wrote it down without any light, and what of the light that falls
 // on it goes to the eye. Every material goes through these same lines, whatever the light comes from.
 // Declares its bindings itself.
@@ -23,6 +23,7 @@ struct Thing {
 	place: vec3f,
 	normal: vec3f,
 	flat_: vec3f,      // the way its own triangle faces
+	rest: Swayed,      // where it lies when nothing moves, and which way its triangle faces there
 	front: vec3f,
 	through: vec3f,
 	waxy: vec3f,       // the colour of its gloss
@@ -45,6 +46,7 @@ fn thingAt( pixel: vec2u ) -> Thing {
 	t.place = eye.at.xyz + rayOf( eye, pixel ) * ( eye.at.w / textureLoad( depth, pixel, 0 ) );
 	t.normal = unfolded( f.xy );
 	t.flat_ = unfolded( f.zw );
+	t.rest = rested( t.place, t.flat_, t.kind );
 	t.front = own.rgb;
 	t.through = past.rgb;
 	let metal = ( t.kind & METAL ) > 0;
