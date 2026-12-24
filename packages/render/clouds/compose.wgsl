@@ -168,6 +168,9 @@ fn frayed( q: vec3f, side: f32, cell: f32 ) -> f32 {
 // Dry air gets at the outside of a cloud; its inside is damp all through, and stirring changes nothing there.
 fn rim_of( v: f32 ) -> f32 { let q = max( v, 0.0 ) / 0.3; return 1.0 / ( 1.0 + q * q ); }
 
+const GAINS = vec2f( - 0.05, 0.1 );	// g/m3 more at the next moment: from an edge that gives way, as one that only stands still does, to a firm one
+const THIN = 2.0;					// how far in an edge that gives way is thin, in g/m3 for each of torn
+
 fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 
 	var q = w - c.at;
@@ -183,7 +186,7 @@ fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 
 	// Where a cloud gains ground its edge is firm and round heads push out of it; where it gives way, dry air is stirred into it.
 	var firm = c.firm;
-	if ( c.next != c.page ) { firm = smoothstep( - 0.3, 0.3, leaf( c.next, r ) - leaf( c.page, r ) ); }
+	if ( c.next != c.page ) { firm = smoothstep( GAINS.x, GAINS.y, leaf( c.next, r ) - leaf( c.page, r ) ); }
 
 	if ( c.knob * firm > 0.0 ) {
 
@@ -196,6 +199,8 @@ fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 
 	var v = written( c, r ) + c.wet;
 	if ( c.torn > 0.0 ) { v += c.torn * ( 1.0 - firm ) * rim_of( v ) * frayed( q + vec3f( 0.71, 0.13, 0.37 ) * c.seed * c.eddy, 4.0 * c.eddy, cell ); }
+	// There it also thins out a long way before it ends, and light goes through it.
+	if ( v > 0.0 ) { v *= v / ( v + THIN * c.torn * ( 1.0 - firm ) + 1e-6 ); }
 	// Air has only begun to give up its water where a cloud begins: its foot melts away, whatever its head does. A page starts four
 	// cells under its cloud.
 	v = rimmed( v, c.crisp * firm * smoothstep( 0.0, min( 350.0, 0.3 * size.z ), q.z - p.lo.z - 4.0 * p.tall ), 4.0 );
@@ -249,12 +254,16 @@ fn patches( q: vec2f, salt: u32 ) -> f32 {
 }
 
 const SOON = 800.0;
+const STRAY = vec2f( 1200.0, 1.7 );		// s, and as a power of e, for an astray of 1
 const ENDS = 0.95;		// g/m3 less, and a grown layer has no cloud left in most places
 
-// How damp a sheet is over a place, in the weather that reaches that place now.
-fn wet_at( s: Sheet, w: vec2f ) -> f32 {
+// The border of a weather is no ruled line and no circle: how much sooner or later, nearer or farther than that it lies, about - 0.5 to 0.5.
+fn astray( s: Sheet, w: vec2f ) -> f32 { return 2.0 * patches( ( w - s.shift ) / 8000.0, u32( s.seed ) + 57u ) - 1.0; }
 
-	let k = clamp( dot( w, s.front ) / SOON + 2.0, 0.0, 14.999 );
+// How damp a sheet is over a place, in the weather that reaches that place now.
+fn wet_at( s: Sheet, w: vec2f, astray: f32 ) -> f32 {
+
+	let k = clamp( ( dot( w, s.front ) + STRAY.x * astray ) / SOON + 2.0, 0.0, 14.999 );
 	let i = u32( k );
 	return mix( s.soon[ i ], s.soon[ i + 1u ], k - f32( i ) );
 
@@ -266,8 +275,9 @@ fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 	var q = vec3f( w.xy - s.shift, ( w.z - s.base ) / s.tall );
 	if ( q.z < p.lo.z - 80.0 || q.z > p.lo.z + p.tall * f32( p.n.z ) + 80.0 ) { return p.far; }
 	q = vec3f( ( s.turn.x * q.x + s.turn.y * q.y ) / s.wide, ( s.turn.x * q.y - s.turn.y * q.x ) / s.wide, q.z );
-	let out_ = smoothstep( 0.5, 1.5, length( w.xy ) / max( s.rim, 1.0 ) );
-	let level = wet_at( s, w.xy ) - s.ebb * out_ + s.swing * ( 2.0 * patches( vec2f( q.x / s.long_, q.y ) * s.wide / s.patch_, u32( s.seed ) ) - 1.0 );
+	let stray = astray( s, w.xy );
+	let out_ = smoothstep( 0.5, 1.5, length( w.xy ) / max( s.rim * exp( STRAY.y * stray ), 1.0 ) );
+	let level = wet_at( s, w.xy, stray ) - s.ebb * out_ + s.swing * ( 2.0 * patches( vec2f( q.x / s.long_, q.y ) * s.wide / s.patch_, u32( s.seed ) ) - 1.0 );
 
 	// From cloudy to clear in a narrower band, about the place where the cloud ends: how much of the sky it covers stays, and it is
 	// thick up to its edge, as a dark layer is, in place of thinning out like a lens.
