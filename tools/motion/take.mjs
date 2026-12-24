@@ -132,10 +132,65 @@ export function lowPass( x, width, count, cutoff, rate ) {
 
 }
 
+/** how far a foot that stands is tipped at most, how far one is bent up to its shin, and how far over where
+ * the foot stands its ankle is off the ground for sure (rad, rad, m) */
+const TIPPED = 0.6, LIFTED = 1.15, STANDS = 0.05;
+/** how far up the shin of a leg that stands points at least (the cosine of its lean) */
+const UPRIGHT = 0.6;
+
+/** Sets a foot right that the solver has pointing up from the ground it stands on, or bent up further than
+ * an ankle goes: it lies flat where it stands, and hangs from the shin as it does at the T pose where it
+ * is lifted. */
+function tread( count, good, local, turns, places, foot ) {
+
+	const o = ( f, j ) => ( f * COUNT + j ) * 4, y = ( f ) => places[ ( f * COUNT + foot ) * 3 + 1 ], v = [ 0, 0, 0 ];
+	const low = Array.from( { length: count }, ( _, f ) => f ).filter( ( f ) => good[ f ] ).map( y ).sort( ( a, b ) => a - b ), ground = low[ Math.floor( low.length * 0.1 ) ];
+	const stands = new Float64Array( count ), wrong = new Float64Array( count );
+	for ( let f = 0; f < count; f ++ ) {
+
+		// (one that kneels has its instep on the ground)
+		turn( v, 0, turns, o( f, foot - 1 ), [ 0, 1, 0 ], 0 );
+		stands[ f ] = ( 1 - eased( ( y( f ) - ground ) / STANDS ) ) * eased( ( v[ 1 ] - UPRIGHT ) / 0.2 );
+		turn( v, 0, turns, o( f, foot ), [ 0, 1, 0 ], 0 );
+		const q = o( f, foot ), bent = 2 * Math.atan2( local[ q ], local[ q + 3 ] );
+		wrong[ f ] = stands[ f ] > 0.5 && v[ 1 ] < Math.cos( TIPPED ) || bent - 2 * Math.PI * Math.round( bent / 2 / Math.PI ) < - LIFTED ? 1 : 0;
+
+	}
+	if ( ! wrong.includes( 1 ) ) return;
+	const share = spread( wrong, wrong.map( () => 1 ), FPS * 0.1 );
+	for ( let f = 0; f < count; f ++ ) {
+
+		// (all of it where it is wrong, and passing over to that round it)
+		const s = Math.min( share[ f ] * 2, 1 ), q = o( f, foot );
+		if ( s < 1e-3 ) continue;
+		turn( v, 0, turns, o( f, foot - 1 ), [ 1, 0, 0 ], 0 );
+		const way = Math.atan2( - v[ 2 ], v[ 0 ] ) / 2, flat = [ 0, 0, 0, 1 ];
+		from( flat, 0, turns, o( f, foot - 1 ), [ 0, Math.sin( way ), 0, Math.cos( way ) ], 0 );
+		blend( flat, 0, [ 0, 0, 0, 1 ], 0, 1 - stands[ f ] );
+		blend( local, q, flat, 0, s );
+
+	}
+
+}
+
+/** A turn carried by a share of the way to another, in place. */
+function blend( a, i, b, j, share ) {
+
+	const sign = a[ i ] * b[ j ] + a[ i + 1 ] * b[ j + 1 ] + a[ i + 2 ] * b[ j + 2 ] + a[ i + 3 ] * b[ j + 3 ] < 0 ? - 1 : 1;
+	for ( let k = 0; k < 4; k ++ ) a[ i + k ] = a[ i + k ] * ( 1 - share ) + b[ j + k ] * sign * share;
+	normalize( a, i );
+
+}
+
+/** the share of its bones' length a leg is stretched to at least in a body on its feet, and the least of
+ * it that a person's straight leg is */
+const UP = 0.9, SHORTER = 0.97;
+
 /** Puts a take on the standard body (Skeleton.ts STANDARD), whoever performed it: lengths come to be in
  * the performer's legs, the hips' place the middle between the hip joints, and the feet stay where they
- * stood, the legs bent to them. A body that stands does so with its knees not quite straight, as the
- * skeleton a solver fitted too short has it stand. Returns the performer's leg and the ground (m). */
+ * stood, the legs bent to them as far as the performer's are. A performer's leg is as long as the take has
+ * it when it is straightest: a solver's bones are a little longer than a person's, and its knees never
+ * quite straight. Returns the performer's leg and the ground (m). */
 function level( { count, good, local, hips, offsets }, places ) {
 
 	const turns = new Float64Array( count * COUNT * 4 ), v = [ 0, 0, 0 ], legs = [ J.leftUpperLeg, J.rightUpperLeg ];
@@ -146,6 +201,8 @@ function level( { count, good, local, hips, offsets }, places ) {
 		chain( of( local, f ), body, of( turns, f ), at( f ) );
 
 	};
+	for ( let f = 0; f < count; f ++ ) place( f, offsets );
+	for ( const j of legs ) tread( count, good, local, turns, places, j + 2 );
 	for ( let f = 0; f < count; f ++ ) place( f, offsets );
 	// the ground, by the toes: their joints lie half a toe and a sole over it when a foot is planted
 	const low = ( j ) => {
@@ -159,7 +216,11 @@ function level( { count, good, local, hips, offsets }, places ) {
 	const ground = Math.min( low( J.leftToes ), low( J.rightToes ) ) - TOE;
 	const mean = ( i, k ) => ( offsets[ ( legs[ 0 ] + i ) * 3 + k ] + offsets[ ( legs[ 1 ] + i ) * 3 + k ] ) / 2;
 	const long = ( i ) => legs.reduce( ( sum, j ) => sum + Math.hypot( ...offsets.subarray( ( j + i ) * 3, ( j + i ) * 3 + 3 ) ) / 2, 0 );
-	const ankle = - mean( 3, 1 ), leg = long( 1 ) + long( 2 ) + ankle + TOE;
+	const bones = legs.map( ( j ) => Math.hypot( ...offsets.subarray( ( j + 1 ) * 3, ( j + 1 ) * 3 + 3 ) ) + Math.hypot( ...offsets.subarray( ( j + 2 ) * 3, ( j + 2 ) * 3 + 3 ) ) );
+	const stretch = ( f, i ) => Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => at( f )[ ( legs[ i ] + 2 ) * 3 + k ] - at( f )[ legs[ i ] * 3 + k ] ) ) / bones[ i ];
+	const upright = Array.from( { length: count }, ( _, f ) => good[ f ] ? Math.max( stretch( f, 0 ), stretch( f, 1 ) ) : 0 ).filter( ( s ) => s > UP ).sort( ( a, b ) => a - b );
+	const real = Math.max( upright[ Math.floor( upright.length * 0.99 ) ] ?? 1, SHORTER );
+	const ankle = - mean( 3, 1 ), leg = ( long( 1 ) + long( 2 ) ) * real + ankle + TOE;
 	const middle = [ 0, 1, 2 ].map( ( k ) => mean( 0, k ) ), sole = [ 0, - STANDARD[ J.leftToes * 3 + 1 ] - ankle / leg, 0 ];
 	const length = - STANDARD[ J.leftLowerLeg * 3 + 1 ] - STANDARD[ J.leftFoot * 3 + 1 ];
 	const feet = new Float64Array( count * 6 ), reaches = [];
@@ -167,6 +228,7 @@ function level( { count, good, local, hips, offsets }, places ) {
 
 		turn( v, 0, local, f * COUNT * 4, middle, 0 );
 		for ( let k = 0; k < 3; k ++ ) hips[ f * 3 + k ] = ( hips[ f * 3 + k ] + v[ k ] - ( k === 1 ? ground : 0 ) ) / leg;
+		const own = legs.map( ( _, i ) => Math.min( stretch( f, i ) / real, 1 ) );
 		legs.forEach( ( j, i ) => {
 
 			turn( v, 0, turns, ( f * COUNT + j + 2 ) * 4, sole, 0 );
@@ -174,19 +236,21 @@ function level( { count, good, local, hips, offsets }, places ) {
 
 		} );
 		place( f, STANDARD );
-		// how long the leg it stands on is
-		const reach = Math.max( ...legs.map( ( j, i ) => Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => at( f )[ j * 3 + k ] - feet[ f * 6 + i * 3 + k ] ) ) ) ) / length;
-		if ( good[ f ] && reach > 0.9 ) reaches.push( reach );
+		// how much more stretched than the captured one the leg it stands on would be
+		const i = own[ 0 ] > own[ 1 ] ? 0 : 1;
+		if ( good[ f ] && own[ i ] > UP ) reaches.push( Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => at( f )[ legs[ i ] * 3 + k ] - feet[ f * 6 + i * 3 + k ] ) ) / length - own[ i ] );
 
 	}
 	reaches.sort( ( a, b ) => a - b );
-	const sag = Math.max( ( reaches[ reaches.length >> 1 ] ?? 0 ) - 0.975, 0 ) * length;
+	const sag = ( reaches[ reaches.length >> 1 ] ?? 0 ) * length;
 	for ( let f = 0; f < count; f ++ ) {
 
 		hips[ f * 3 + 1 ] -= sag;
 		place( f, STANDARD );
 		for ( const [ i, j ] of legs.entries() ) {
 
+			// (a knee is a hinge: the shin starts from in line with the thigh and bends about that alone)
+			turns.copyWithin( ( f * COUNT + j + 1 ) * 4, ( f * COUNT + j ) * 4, ( f * COUNT + j + 1 ) * 4 );
 			bend( of( turns, f ), at( f ), STANDARD, j, j + 1, j + 2, feet.subarray( f * 6 + i * 3, f * 6 + i * 3 + 3 ), [ 1, 0, 0 ] );
 			for ( const [ a, b ] of [ [ J.hips, j ], [ j, j + 1 ], [ j + 1, j + 2 ] ] ) {
 
@@ -251,21 +315,76 @@ function spread( sums, weights, width ) {
 
 /** the sine of a limb's bend under which it is too straight to say how its hinge lies */
 const STRAIGHT = 0.2;
-/** how far round from the foot's own way a knee can bend (rad): further, a leg that is only just not
- * straight was solved bent backwards */
-const KNEE = 1;
+/** how far round from the way its foot and the pelvis have it the knee of a leg bent by no more than so
+ * much (its sine) can lie (rad), and what the pelvis counts for beside the foot */
+const KNEE = 0.8, BENT = 0.4, HIPS = 0.4;
+/** how far a foot can be turned about its own length from its shin, and its toes be bent up from it and
+ * down (rad) */
+const ANKLE = 0.7, TOES = 1.1, CURLED = - 0.5;
+
+const eased = ( x ) => {
+
+	const t = Math.min( Math.max( x, 0 ), 1 );
+	return t * t * ( 3 - 2 * t );
+
+};
+
+/** how a hand is mostly turned about its forearm from the palm's facing down at the T pose, how far to
+ * either side of that hands mostly are, and how far they go (rad): less than half round in all */
+const ROLLED = - 0.35, ROLLS = 0.7, ROUND = 1.95;
+/** what a rad counts for by which a hand's turn jumps in a frame, against a second of it out of the way
+ * by ROLLS, and what such a second counts for at most: a hand is not turned over for a moment's sake */
+const JUMPS = 5, ASTRAY = 4;
+/** how far a wrist can bend (rad) */
+const WRIST = 1.45;
+
+/** How a hand is turned about its forearm in each frame, from what the solver says of it (`spun`, rad), and
+ * in which frames that has the hand half round the wrong way (`over`): a solver that takes a hand's
+ * markers for one another turns it over about its own length, for a moment or a whole take, and the palm
+ * faces out. A forearm turns by less than half round, so of the two ways one is a person's: the way
+ * through both in which the hand stays the nearest to how hands are, and jumps the least (Viterbi's
+ * algorithm). An angle here is one, never a sum along the take: that would keep every whole round the
+ * solver makes. */
+function rolls( spun, rate ) {
+
+	const n = spun.length, angle = ( f, over ) => {
+
+		const a = spun[ f ] - ROLLED - over * Math.PI;
+		return a - 2 * Math.PI * Math.round( a / 2 / Math.PI );
+
+	};
+	const from = new Uint8Array( n * 2 ), over = new Uint8Array( n );
+	let cost = [ 0, 0 ];
+	for ( let f = 0; f < n; f ++ ) cost = [ 0, 1 ].map( ( way ) => {
+
+		const a = angle( f, way ), ways = f === 0 ? cost : cost.map( ( c, was ) => c + Math.abs( a - angle( f - 1, was ) ) * JUMPS );
+		from[ f * 2 + way ] = ways[ 1 ] < ways[ 0 ] ? 1 : 0;
+		return Math.min( ...ways ) + Math.min( ( a / ROLLS ) ** 2, ASTRAY ) / rate;
+
+	} );
+	for ( let f = n - 1, way = cost[ 1 ] < cost[ 0 ] ? 1 : 0; f >= 0; f -- ) {
+
+		over[ f ] = way;
+		way = from[ f * 2 + way ];
+
+	}
+	return { over, rolled: Float64Array.from( spun, ( _, f ) => angle( f, over[ f ] ) + ROLLED ) };
+
+}
 
 /** Finds how a limb's two bones are turned about their own length, which markers hardly tell: the
  * solvers turn an upper arm or a thigh half round where the limb is nearly straight, and turn the
  * bone below it back. An elbow and a knee are hinges, so the bones' own directions say it: both
  * bones are turned so that the limb bends about its hinge (`axis`, at the T pose) and to the side a
- * person's does. Where it is too straight to say, the frames round it do, and the foot's way or how
- * the arm hangs. The hand's turn about the forearm is shared between them; hands and feet keep
- * theirs. */
-function hinge( all, n, rate, offsets, upper, axis ) {
+ * person's does. Where it is too straight to say, the frames round it do, and how the limb hangs and
+ * the foot points. A hand's turn about the forearm (`rolls`) is shared between them, as a person's
+ * forearm turns along its length; a frame whose hand no person can bend or turn so is marked `empty`. */
+function hinge( all, n, rate, offsets, upper, axis, empty ) {
 
 	const lower = upper + 1, end = upper + 2, leg = upper === J.leftUpperLeg || upper === J.rightUpperLeg;
 	const along = unit3( [ ...offsets.subarray( lower * 3, lower * 3 + 3 ) ] ), below = unit3( [ ...offsets.subarray( end * 3, end * 3 + 3 ) ] );
+	// (both forearms turn about their length the same way round, whichever way they point)
+	const length = below.map( ( x ) => x * Math.sign( below[ 0 ] ) );
 	const at = ( f, j ) => ( f * COUNT + j ) * 4, v = [ 0, 0, 0 ], dirs = new Float64Array( n * 6 );
 	// how far round the upper bone the hinge lies from the hint, and how surely
 	const hints = new Float64Array( n * 6 ), round = new Float64Array( n ), sure = new Float64Array( n );
@@ -276,30 +395,38 @@ function hinge( all, n, rate, offsets, upper, axis ) {
 		const a = [ ...v ];
 		turn( v, 0, all, at( f, lower ), below, 0 );
 		const b = [ ...v ], bent = cross( a, b ), hint = [ 0, 0, 0 ];
-		if ( leg ) turn( hint, 0, all, at( f, end ), axis, 0 );
-		else {
+		// as the limb would come from the T pose the shortest way, in the frame of what it hangs from
+		const q = [ 0, 0, 0, 1 ], own = [ 0, 0, 0 ], o = at( f, leg ? J.hips : J.chest );
+		turn( own, 0, [ - all[ o ], - all[ o + 1 ], - all[ o + 2 ], all[ o + 3 ] ], 0, a, 0 );
+		between( q, 0, along, 0, own, 0 );
+		turn( hint, 0, q, 0, axis, 0 );
+		turn( hint, 0, all, o, hint, 0 );
+		if ( leg ) {
 
-			const q = [ 0, 0, 0, 1 ], chest = [ 0, 0, 0 ];
-			// as the arm would come from the T pose the shortest way, in the chest's own frame
-			const back = [ - all[ at( f, J.chest ) ], - all[ at( f, J.chest ) + 1 ], - all[ at( f, J.chest ) + 2 ], all[ at( f, J.chest ) + 3 ] ];
-			turn( chest, 0, back, 0, a, 0 );
-			between( q, 0, along, 0, chest, 0 );
-			turn( hint, 0, q, 0, axis, 0 );
-			turn( hint, 0, all, at( f, J.chest ), hint, 0 );
+			// and a knee points where its foot does, so far as that is not in line with the shin (by the
+			// foot's length alone: a solver turns it over about that)
+			turn( v, 0, all, at( f, end ), [ 0, 0, 1 ], 0 );
+			cross( v, b ).forEach( ( x, k ) => hint[ k ] = x + hint[ k ] * HIPS );
 
 		}
 		dirs.set( [ ...a, ...b ], f * 6 );
 		const lean = dot3( hint, a ), h = unit3( hint.map( ( x, k ) => x - a[ k ] * lean ) ), side = cross( a, h );
 		hints.set( [ ...h, ...side ], f * 6 );
-		const raw = Math.atan2( dot3( bent, side ), dot3( bent, h ) ), bend = leg && Math.abs( raw ) > KNEE ? 0 : dot3( bent, bent );
-		const angle = known + Math.atan2( Math.sin( raw - known ), Math.cos( raw - known ) );
-		if ( bend > STRAIGHT ** 2 ) known = angle;
+		const raw = Math.atan2( dot3( bent, side ), dot3( bent, h ) ), size = Math.hypot( ...bent );
+		let angle = known + Math.atan2( Math.sin( raw - known ), Math.cos( raw - known ) ), bend = size * size;
+		if ( leg ) {
+
+			// (one that is not much bent may have been solved bent sideways, and any backwards)
+			const most = KNEE + ( Math.PI / 2 - KNEE ) * eased( ( size - BENT ) / BENT );
+			angle = Math.min( Math.max( raw, - most ), most );
+			bend *= 1 - eased( ( Math.abs( raw ) - Math.PI / 2 ) / ( Math.PI / 4 ) );
+
+		} else if ( size > STRAIGHT ) known = angle;
 		sure[ f ] = bend + 0.05 ** 2;
 		round[ f ] = bend * angle + 0.05 ** 2 * Math.PI * 2 * Math.round( known / Math.PI / 2 );
 
 	}
-	const angles = spread( round, sure, rate * 0.045 );
-	let twist = 0;
+	const angles = spread( round, sure, rate * 0.045 ), spun = new Float64Array( n ), v2 = [ 0, 0, 0 ];
 	for ( let f = 0; f < n; f ++ ) {
 
 		const a = [ ...dirs.subarray( f * 6, f * 6 + 3 ) ], b = [ ...dirs.subarray( f * 6 + 3, f * 6 + 6 ) ];
@@ -318,18 +445,69 @@ function hinge( all, n, rate, offsets, upper, axis ) {
 
 		};
 		all.set( frameTo( along, flat( along ), a, about( a ) ), at( f, upper ) );
-		const base = frameTo( below, flat( below ), b, about( b ) );
-		if ( ! leg ) {
+		all.set( frameTo( below, flat( below ), b, about( b ) ), at( f, lower ) );
+		if ( leg ) continue;
+		const q = [ 0, 0, 0, 1 ];
+		from( q, 0, all, at( f, lower ), all, at( f, end ) );
+		turn( v2, 0, q, 0, [ 1, 0, 0 ], 0 );
+		if ( v2[ 0 ] < Math.cos( WRIST ) ) empty[ f ] = 1;
+		spun[ f ] = 2 * Math.atan2( dot3( q, length ), q[ 3 ] );
 
-			const q = [ 0, 0, 0, 1 ];
-			from( q, 0, base, 0, all, at( f, end ) );
-			const spun = 2 * Math.atan2( q[ 0 ] * below[ 0 ] + q[ 1 ] * below[ 1 ] + q[ 2 ] * below[ 2 ], q[ 3 ] );
-			twist = f === 0 ? Math.atan2( Math.sin( spun ), Math.cos( spun ) ) : twist + Math.atan2( Math.sin( spun - twist ), Math.cos( spun - twist ) );
-			const s = Math.sin( twist / 4 );
-			mul( base, 0, base, 0, [ below[ 0 ] * s, below[ 1 ] * s, below[ 2 ] * s, Math.cos( twist / 4 ) ], 0 );
+	}
+	if ( leg ) return ankle( all, n, rate, lower );
+	const { over, rolled } = rolls( spun, rate );
+	for ( let f = 0; f < n; f ++ ) {
 
-		}
-		all.set( base, at( f, lower ) );
+		if ( Math.abs( rolled[ f ] - ROLLED ) > ROUND ) empty[ f ] = 1;
+		const s = rolled[ f ] / 4;
+		mul( all, at( f, lower ), all, at( f, lower ), [ ...length.map( ( x ) => x * Math.sin( s ) ), Math.cos( s ) ], 0 );
+		if ( over[ f ] ) mul( all, at( f, end ), all, at( f, end ), [ 1, 0, 0, 0 ], 0 );
+
+	}
+
+}
+
+/** The spine is turned about its own length half as far as the chest is from the hips: a solver has it
+ * turn one way and the chest back. */
+function untwist( all, n ) {
+
+	const q = [ 0, 0, 0, 1 ], about = ( a, b ) => {
+
+		from( q, 0, all, a, all, b );
+		const t = 2 * Math.atan2( q[ 1 ], q[ 3 ] );
+		return t - 2 * Math.PI * Math.round( t / 2 / Math.PI );
+
+	};
+	for ( let f = 0; f < n; f ++ ) {
+
+		const o = f * COUNT * 4, s = o + J.spine * 4, h = ( about( o, o + J.chest * 4 ) / 2 - about( o, s ) ) / 2;
+		mul( all, s, all, s, [ 0, Math.sin( h ), 0, Math.cos( h ) ], 0 );
+
+	}
+
+}
+
+/** Turns a foot back that the solver has turned over about its own length, as it does with a hand, by any
+ * angle and for a moment or minutes: where it is further round from its shin than an ankle goes, it is as
+ * in the sound frames about it. The toes are a hinge on the foot. */
+function ankle( all, n, rate, shin ) {
+
+	const at = ( f, j ) => ( f * COUNT + j ) * 4, foot = shin + 1, q = [ 0, 0, 0, 1 ];
+	const own = Float64Array.from( { length: n }, ( _, f ) => {
+
+		from( q, 0, all, at( f, shin ), all, at( f, foot ) );
+		const a = 2 * Math.atan2( q[ 2 ], q[ 3 ] );
+		return a - 2 * Math.PI * Math.round( a / 2 / Math.PI );
+
+	} );
+	const sure = own.map( ( a ) => Math.abs( a ) < ANKLE ? 1 : 1e-6 ), sound = spread( own.map( ( a, f ) => Math.abs( a ) < ANKLE ? a : 0 ), sure, rate * 0.045 );
+	for ( let f = 0; f < n; f ++ ) {
+
+		from( q, 0, all, at( f, foot ), all, at( f, foot + 1 ) );
+		const a = 2 * Math.atan2( q[ 0 ], q[ 3 ] ), up = Math.min( Math.max( a - 2 * Math.PI * Math.round( a / 2 / Math.PI ), - TOES ), - CURLED ) / 2;
+		const h = sure[ f ] === 1 ? 0 : ( sound[ f ] - own[ f ] ) / 2;
+		mul( all, at( f, foot ), all, at( f, foot ), [ 0, 0, Math.sin( h ), Math.cos( h ) ], 0 );
+		mul( all, at( f, foot + 1 ), all, at( f, foot ), [ Math.sin( up ), 0, 0, Math.cos( up ) ], 0 );
 
 	}
 
@@ -468,10 +646,11 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 	}
 	for ( const side of [ 'left', 'right' ] ) {
 
-		hinge( all, n, rate, offsets, J[ `${ side }UpperArm` ], [ 0, side === 'left' ? - 1 : 1, 0 ] );
-		hinge( all, n, rate, offsets, J[ `${ side }UpperLeg` ], [ 1, 0, 0 ] );
+		hinge( all, n, rate, offsets, J[ `${ side }UpperArm` ], [ 0, side === 'left' ? - 1 : 1, 0 ], empty );
+		hinge( all, n, rate, offsets, J[ `${ side }UpperLeg` ], [ 1, 0, 0 ], empty );
 
 	}
+	untwist( all, n );
 	const local = new Float64Array( n * COUNT * 4 );
 	for ( let f = 0; f < n; f ++ ) for ( let j = 0; j < COUNT; j ++ ) {
 
@@ -513,6 +692,9 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 function settle( take, uneven ) {
 
 	const { count, local, hips } = take, places = new Float64Array( count * COUNT * 3 ), { leg, ground } = level( take, places );
+
+	// a leg whose ankle is under the ground was solved from the wrong markers
+	if ( ! uneven ) for ( let f = 0; f < count; f ++ ) if ( Math.min( places[ ( f * COUNT + J.leftFoot ) * 3 + 1 ], places[ ( f * COUNT + J.rightFoot ) * 3 + 1 ] ) < 0 ) take.good.fill( 0, Math.max( f - FPS / 4, 0 ), f + FPS / 4 );
 
 	// the root
 	const root = new Float64Array( count * 3 ), way = new Float64Array( count * 2 ), v = [ 0, 0, 0 ];

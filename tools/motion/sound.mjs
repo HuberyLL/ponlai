@@ -1,0 +1,73 @@
+// Whether a take's poses are a person's: no joint turned further than one goes, or at once.
+//
+// A module of the library's build (tools/motion/README.md). A solver that takes a marker for another, or
+// turns a hand or a foot over about its own length, writes a pose no body has, or passes to one in a frame;
+// a performer that plays it on would twitch there with it. The limits stand a little over what the sound
+// takes hold: they tell a broken joint, not an unusual one.
+import { COUNT, J, JOINTS } from '../../packages/motion/Skeleton.ts';
+import { from, toVector } from '../../packages/motion/quat.ts';
+
+/** rad/s a joint's turning speed changes by in a frame at most: a blow that lands stops an arm so */
+const JERK = 24;
+
+const DEG = 180 / Math.PI, wrapped = ( a ) => a - 360 * Math.floor( a / 360 + 0.5 );
+const about = ( axis ) => ( q, o ) => wrapped( 2 * Math.atan2( q[ o + axis ], q[ o + 3 ] ) * DEG );
+/** how far a joint is turned about anything but an axis, and about anything at all */
+const beside = ( axis ) => ( q, o ) => 2 * Math.acos( Math.min( Math.hypot( q[ o + axis ], q[ o + 3 ] ), 1 ) ) * DEG;
+const whole = ( q, o ) => 2 * Math.acos( Math.min( Math.abs( q[ o + 3 ] ), 1 ) ) * DEG;
+
+/** What is measured of a joint, since the T pose (Skeleton.ts: x to the left, y up, z ahead), and between
+ * which angles (degrees). */
+const RANGES = [
+	...[ [ 'left', 1 ], [ 'right', - 1 ] ].flatMap( ( [ side, way ] ) => [
+		[ `${ side }LowerLeg`, 'bent', about( 0 ), - 5, 172 ],
+		[ `${ side }LowerLeg`, 'bent sideways', beside( 0 ), 0, 8 ],
+		[ `${ side }Foot`, 'bent', about( 0 ), - 85, 60 ],
+		[ `${ side }Foot`, 'turned', about( 1 ), - 90, 90 ],
+		[ `${ side }Foot`, 'rolled', about( 2 ), - 60, 60 ],
+		[ `${ side }UpperLeg`, 'turned', about( 1 ), - 115, 115 ],
+		[ `${ side }LowerArm`, 'bent', ( q, o ) => - way * about( 1 )( q, o ), - 12, 165 ],
+		[ `${ side }LowerArm`, 'turned', about( 0 ), - 90, 90 ],
+		[ `${ side }Hand`, 'turned', about( 0 ), - 80, 80 ],
+		[ `${ side }Hand`, 'bent', beside( 0 ), 0, 88 ],
+	] ),
+	[ 'spine', 'bent', whole, 0, 95 ],
+	[ 'chest', 'bent', whole, 0, 60 ],
+	[ 'neck', 'bent', whole, 0, 75 ],
+	[ 'head', 'bent', whole, 0, 75 ],
+];
+
+/** What is wrong with the poses (`local`, each joint's turn from its parent) of a take's frames from `a` to
+ * `b`, played at `fps`: a line for each joint, with the first and worst of its frames. */
+export function unsound( local, a, b, fps ) {
+
+	const faults = new Map(), note = ( joint, what, f, value, over ) => {
+
+		const key = `${ joint } ${ what }`, was = faults.get( key );
+		if ( ! was ) faults.set( key, { first: f, worst: f, value, over, frames: 1 } );
+		else if ( was.frames ++, over > was.over ) Object.assign( was, { worst: f, value, over } );
+
+	};
+	const d = [ 0, 0, 0, 1 ], v = [ 0, 0, 0 ], rate = new Float64Array( COUNT * 3 );
+	for ( let f = a; f < b; f ++ ) {
+
+		for ( const [ joint, what, measure, least, most ] of RANGES ) {
+
+			const angle = measure( local, ( f * COUNT + J[ joint ] ) * 4 ), over = Math.max( least - angle, angle - most );
+			if ( over > 0 ) note( joint, what, f, `${ angle.toFixed( 0 ) }°`, over );
+
+		}
+		for ( let j = 1; f > a && j < COUNT; j ++ ) {
+
+			from( d, 0, local, ( ( f - 1 ) * COUNT + j ) * 4, local, ( f * COUNT + j ) * 4 );
+			toVector( v, 0, d[ 3 ] < 0 ? d.map( ( x ) => - x ) : d, 0 );
+			const jerk = Math.hypot( ...v.map( ( x, k ) => x * fps - rate[ j * 3 + k ] ) );
+			if ( f > a + 1 && jerk > JERK ) note( JOINTS[ j ], 'jerks', f, `${ jerk.toFixed( 0 ) } rad/s in a frame`, jerk );
+			for ( let k = 0; k < 3; k ++ ) rate[ j * 3 + k ] = v[ k ] * fps;
+
+		}
+
+	}
+	return [ ...faults ].map( ( [ what, { first, worst, value, frames } ] ) => `${ what } ${ value } at ${ ( worst / fps ).toFixed( 2 ) } s, ${ frames } frames from ${ ( first / fps ).toFixed( 2 ) } s` );
+
+}

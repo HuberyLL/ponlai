@@ -63,6 +63,15 @@ where both its feet are off the ground for some frames at each stride, however q
 sped up, that would read as hurry. The steps are the same performer's ordinary walk; the arms, which a
 load holds still, are the carrying's, and so is how the trunk is held against the load.
 
+## What a solver gets wrong
+
+A take is a skeleton that its publisher fitted to markers, and markers tell a bone's direction well and
+its turn about its own length badly. `take.mjs` therefore keeps the directions and finds the turns
+itself: an elbow and a knee are hinges, a hand and a foot turned over are turned back, the spine shares
+what the chest is turned by, and a foot that stands is flat. A leg is as long as the performer's, read
+from how far it ever stretches, so a knee is as straight as theirs was. What no such rule mends is left
+out of the manifest.
+
 ## Adding motion
 
 1. Find a take, first by the set's own performer. Its licence must allow a public repository and a
@@ -70,6 +79,7 @@ load holds still, are the carrying's, and so is how the trunk is held against th
 2. Look at it: `node tools/motion/sticks.mjs <take.bvh> <out.png>` draws it as stick figures, and
    `node tools/motion/stance.mjs <source> <skeleton.bvh|-> <take.bvh>` prints its stances with their seconds.
 3. Add its stretch, from standing to standing, so that the way in and the way out are the performer's
-   own. Build with `--report`: the build fails where a stretch does not show what it says.
+   own. Build with `--report`: the build fails where a stretch does not show what it says, or where a
+   joint of it is turned as no person's is or jerks (`sound.mjs`), and names the second.
 4. Look at the way on an islander: `node tools/island/motion-sheet.mjs <way> 0 14 --every 6`, and
    run `node tools/game/verify-bodies.mjs`.

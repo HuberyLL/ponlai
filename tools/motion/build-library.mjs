@@ -10,7 +10,8 @@
 //
 // Runs in Node.js alone, about ten seconds a set.
 //
-// Exit codes: 0 built; 1 a stretch does not hold what the manifest says; 2 could not run.
+// Exit codes: 0 built; 1 a stretch does not hold what the manifest says, or holds a pose or a jerk that is
+// no person's (sound.mjs), each named with its second in the take; 2 could not run.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
@@ -18,6 +19,7 @@ import { COUNT, J } from '../../packages/motion/Skeleton.ts';
 import { COLUMNS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
 import { from as since, mul, normalize } from '../../packages/motion/quat.ts';
 import { LOW, STANCES, stances } from './stance.mjs';
+import { unsound } from './sound.mjs';
 import { FPS, lowPass, readTake } from './take.mjs';
 import { readThings, unzip } from './things.mjs';
 
@@ -313,7 +315,7 @@ async function build( name ) {
 
 	const set = manifest.sets[ name ];
 	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, holds: manifest.holds, stretches: [], frames: 0 };
-	const columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map();
+	const broken = [], columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map();
 	for ( const stretch of set.stretches ) {
 
 		const source = stretch.source ?? set.source, cutoff = stretch.cutoff ?? manifest.sources[ source ].cutoff, lent = stretch.skeleton ?? set.skeleton;
@@ -334,6 +336,7 @@ async function build( name ) {
 		const moves = take.root.subarray( from * 3, to * 3 ).some( ( v, i, a ) => i % 3 < 2 && Math.abs( v - a[ i % 3 ] ) > 0.25 );
 		for ( const [ f0, f1 ] of parts( take, way, from, to, ! moves ) ) {
 
+			broken.push( ...unsound( take.local, f0, f1, FPS ).map( ( fault ) => `${ name } ${ stretch.take }: ${ fault }` ) );
 			header.stretches.push( { start: header.frames, count: f1 - f0, leg: Math.round( take.leg * 1e3 ) / 1e3, take: stretch.take } );
 			header.frames += f1 - f0;
 			for ( let f = f0; f < f1; f ++ ) {
@@ -379,6 +382,7 @@ async function build( name ) {
 		}
 
 	}
+	if ( broken.length > 0 ) throw Object.assign( new Error( broken.join( '\n' ) ), { exit: 1 } );
 	const flat = new Int32Array( header.frames * COLUMNS );
 	columns.forEach( ( row, f ) => flat.set( row, f * COLUMNS ) );
 	const plain = encode( { header, columns: flat, ways: Uint8Array.from( ways ), contacts: Uint8Array.from( contacts ) } ), file = deflateRawSync( plain, { level: 9 } );
