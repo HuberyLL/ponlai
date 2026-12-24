@@ -4,29 +4,30 @@
 import { type RockMesh, kept } from './Rock.ts';
 
 /** The windows as one mesh; the points along their borders are in it twice. */
-export function joined( parts: readonly RockMesh[] ): RockMesh {
+export function joined<T extends RockMesh>( parts: readonly T[] ): T {
 
-	const sum = ( k: keyof RockMesh ): number => parts.reduce( ( s, m ) => s + m[ k ].length, 0 );
-	const all = { position: new Float32Array( sum( 'position' ) ), normal: new Float32Array( sum( 'normal' ) ), skin: new Float32Array( sum( 'skin' ) ), index: new Uint32Array( sum( 'index' ) ) };
-	let points = 0, corners = 0, skins = 0;
-	for ( const m of parts ) {
+	const all = {} as Record<string, Float32Array | Uint32Array>;
+	for ( const k of Object.keys( parts[ 0 ] ) as ( keyof RockMesh )[] ) {
 
-		all.position.set( m.position, points * 3 );
-		all.normal.set( m.normal, points * 3 );
-		all.skin.set( m.skin, skins );
-		for ( let i = 0; i < m.index.length; i ++ ) all.index[ corners + i ] = m.index[ i ] + points;
-		points += m.position.length / 3;
-		corners += m.index.length;
-		skins += m.skin.length;
+		const size = parts.reduce( ( s, m ) => s + m[ k ].length, 0 ), to = all[ k ] = k === 'index' ? new Uint32Array( size ) : new Float32Array( size );
+		let at = 0, points = 0;
+		for ( const m of parts ) {
+
+			if ( k === 'index' ) for ( let i = 0; i < m.index.length; i ++ ) to[ at + i ] = m.index[ i ] + points;
+			else to.set( m[ k ], at );
+			at += m[ k ].length;
+			points += m.position.length / 3;
+
+		}
 
 	}
-	return all;
+	return all as unknown as T;
 
 }
 
-/** The mesh without its loose pieces: the largest stays, and what comes within `near` metres of the sides of its `box`
- * ( x0, x1, y0, y1, z0, z1 ), as the rest of that may lie beyond them. */
-export function unloosed( mesh: RockMesh, box: readonly number[], near: number ): RockMesh {
+/** The mesh without its loose pieces: the largest stays, what comes within `near` metres of the sides of its `box`
+ * ( x0, x1, y0, y1, z0, z1 ), as the rest of that may lie beyond them, and what has `least` triangles or more. */
+export function unloosed( mesh: RockMesh, box: readonly number[], near: number, least = Infinity ): RockMesh {
 
 	const { position: p, index } = mesh, count = p.length / 3, to = new Int32Array( count ).map( ( _, i ) => i );
 	const root = ( i: number ): number => {
@@ -70,6 +71,7 @@ export function unloosed( mesh: RockMesh, box: readonly number[], near: number )
 	let most = 0;
 	for ( let t = 0; t < index.length; t += 3 ) if ( ++ faces[ root( index[ t ] ) ] > faces[ most ] ) most = root( index[ t ] );
 	stays[ most ] = 1;
+	for ( let i = 0; i < count; i ++ ) if ( faces[ i ] >= least ) stays[ i ] = 1;
 	for ( let i = 0; i < count; i ++ ) for ( let k = 0; k < 3; k ++ ) if ( p[ i * 3 + k ] < box[ k * 2 ] + near || p[ i * 3 + k ] > box[ k * 2 + 1 ] - near ) stays[ root( i ) ] = 1;
 	const left: number[] = [];
 	for ( let i = 0; i < count; i ++ ) if ( to[ i ] === i && faces[ i ] > 0 && ! stays[ i ] ) left.push( i );

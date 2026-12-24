@@ -2,8 +2,11 @@
 //
 // The rock has colours of its own, by bed and by block. Over them lies what its place has given it: iron
 // where water seeps, grime in the hollows, bleached edges, and growths (algae, lichen, salt), each at its
-// own heights, on faces that look its way, in patches. Water comes last and by one rule: what is wet is
-// darker and shines. So nothing is strewn: a hollow is dark because it is a hollow.
+// own heights, on faces that look its way, in patches. Water comes last and by one rule: what takes water in
+// grows darker, and what can take in no more wears it as a film that shines. So nothing is strewn: a hollow is
+// dark because it is a hollow.
+//
+// Every height that has to do with the sea is one over its water, whose level the scene gives.
 //
 // Colours are linear reflectances.
 import { noise3, smoothstep } from '../util/noise.ts';
@@ -24,7 +27,7 @@ export interface Coat {
 	streak?: number;
 	/** the length over which it is common here and rare there, metres, and how strongly, 0 to 1 */
 	gather?: readonly [ number, number ];
-	/** the heights it keeps to, metres: from none to full, and from full to none */
+	/** the heights over the water it keeps to, metres: from none to full, and from full to none */
 	from?: readonly [ number, number ];
 	to?: readonly [ number, number ];
 	/** how much it seeks faces that look up (below 0: overhangs), hollows, and ridges */
@@ -53,8 +56,10 @@ export interface SkinNumbers {
 	coats: readonly Coat[];
 	/** the colour that shows where it is worn or trodden, and how much of it there at most */
 	bare?: { colour: Rgb; most: number };
-	/** the height below which it is wet and the height the splash reaches, metres (by the open sea or a stream) */
+	/** the height over the water below which it is wet and the height the splash reaches, metres (by the open sea or a stream) */
 	water?: readonly [ number, number ];
+	/** how much of its light it loses when it is soaked ( a little over half without it ) */
+	soaks?: number;
 	/** how much of the faces that look up is damp, and the length of its patches */
 	damp?: readonly [ number, number ];
 	/** where moss and small leaves get a hold: how much of the rock, the length of their patches, metres, how
@@ -66,12 +71,21 @@ export interface SkinNumbers {
 
 const fbm = ( x: number, y: number, z: number ): number => noise3( x, y, z ) + 0.5 * noise3( x * 2.03 + 17.1, y * 2.03 + 3.7, z * 2.03 + 9.2 ) + 0.27 * noise3( x * 4.1 + 5.3, y * 4.1 + 31.9, z * 4.1 - 7.7 ) + 0.15 * noise3( x * 8.3 - 2.9, y * 8.3 + 11.3, z * 8.3 + 41.1 );
 
-export function skinOf( n: SkinNumbers, seed: number ): Skin {
+/** The water's height where there is none. */
+export const DRY = - 1e3;
+
+/** How much of its light a soaked surface loses, and how much of it shows the film of water on it: the first half of
+ * the wet only darkens. */
+export const soaked = ( wet: number ): number => Math.min( 1, wet / 0.6 );
+export const filmed = ( wet: number ): number => smoothstep( 0.5, 0.95, wet );
+
+/** `water` is the height of the water's surface, metres. */
+export function skinOf( n: SkinNumbers, seed: number, water = DRY ): Skin {
 
 	const s = chance( seed, 131 ) * 100, count = n.beds.length;
 	return ( p, out ) => {
 
-		const { x, y, z, ny } = p, [ h1, h2, h3 ] = p.hollow;
+		const { x, y, z, ny } = p, [ h1, h2, h3 ] = p.hollow, over = y - water;
 		// the rock's own colour: its bed's, passing into the next one's, and its block's lightness
 		const t = p.across / n.band + 0.5 * noise3( x / 0.9 + s, y / 0.9, z / 0.9 ), i = Math.floor( t ), f = smoothstep( 0.35, 0.65, t - i );
 		const a = n.beds[ Math.floor( chance( seed, 300 + i ) * count ) ], b = n.beds[ Math.floor( chance( seed, 301 + i ) * count ) ];
@@ -82,7 +96,7 @@ export function skinOf( n: SkinNumbers, seed: number ): Skin {
 		light = Math.max( 0.3, light );
 		let r = ( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * f ) * light, g = ( a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * f ) * light, l = ( a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * f ) * light;
 		let rough = n.roughness[ 0 ] - 0.06 * drift;
-		const over = ( c: Rgb, k: number ): void => {
+		const cover = ( c: Rgb, k: number ): void => {
 
 			r += ( c[ 0 ] - r ) * k;
 			g += ( c[ 1 ] - g ) * k;
@@ -92,20 +106,20 @@ export function skinOf( n: SkinNumbers, seed: number ): Skin {
 		if ( n.iron ) {
 
 			const q = n.iron, m = fbm( x / q.length + 3 * s, y / q.length * 1.6, z / q.length ) + 0.5 * h2 + ( q.share * 2 - 1 ) * 1.1;
-			over( q.colour, 0.75 * smoothstep( 0.1, 0.8, m ) );
+			cover( q.colour, 0.75 * smoothstep( 0.1, 0.8, m ) );
 
 		}
-		if ( n.bare ) over( n.bare.colour, n.bare.most * p.worn * ( 0.8 + 0.4 * drift ) );
+		if ( n.bare ) cover( n.bare.colour, n.bare.most * p.worn * ( 0.8 + 0.4 * drift ) );
 		// grime: thin over an even face, thick in a hollow
 		const low = Math.max( 0, h1 ) * 0.9 + Math.max( 0, h2 ) * 0.7 + Math.max( 0, h3 ) * 0.5;
-		over( n.grime.colour, n.grime.most * Math.max( p.crack, smoothstep( 0.05, 0.75, low + 0.12 * drift ) ) );
+		cover( n.grime.colour, n.grime.most * Math.max( p.crack, smoothstep( 0.05, 0.75, low + 0.12 * drift ) ) );
 		for ( let k = 0; k < n.coats.length; k ++ ) {
 
 			const c = n.coats[ k ], w = 1 / c.length, v = w / ( c.streak ?? 1 ), o = s + k * 13.7;
 			const m = fbm( x * w + o, y * v, z * w - o ), rag = 0.5 * m;
 			let here = 1;
-			if ( c.from ) here *= smoothstep( c.from[ 0 ], c.from[ 1 ], y + rag * ( c.from[ 1 ] - c.from[ 0 ] ) );
-			if ( c.to ) here *= 1 - smoothstep( c.to[ 0 ], c.to[ 1 ], y + rag * ( c.to[ 1 ] - c.to[ 0 ] ) );
+			if ( c.from ) here *= smoothstep( c.from[ 0 ], c.from[ 1 ], over + rag * ( c.from[ 1 ] - c.from[ 0 ] ) );
+			if ( c.to ) here *= 1 - smoothstep( c.to[ 0 ], c.to[ 1 ], over + rag * ( c.to[ 1 ] - c.to[ 0 ] ) );
 			if ( here <= 0 ) continue;
 			const crowd = c.gather ? 1.5 * c.gather[ 1 ] * noise3( x / c.gather[ 0 ] - o, y / c.gather[ 0 ] + o, z / c.gather[ 0 ] ) : 0;
 			const e = 0.75 * m + crowd + ( c.share * 2 - 1 ) * 0.95 + ( c.up ?? 0 ) * ( ny - 0.4 ) + ( c.hollow ?? 0 ) * ( h1 * 0.6 + h2 * 0.8 );
@@ -124,18 +138,17 @@ export function skinOf( n: SkinNumbers, seed: number ): Skin {
 
 			const q = n.moss, w = 1 / q.length, e = noise3( x * w + 2 * s, y * w, z * w - s ) + 0.35 * fbm( x * w * 4 - s, y * w * 4, z * w * 4 ) + ( q.share * 2 - 1 ) * 0.7 + q.up * ( ny - 0.5 ) + q.hollow * ( 0.5 * h2 + 0.5 * h3 ) - ( q.shun ?? 0 ) * p.worn;
 			moss = smoothstep( - 0.12, 0.3, e );
-			over( q.under, 0.85 * smoothstep( - 0.12, 0.04, e ) );
+			cover( q.under, 0.85 * smoothstep( - 0.12, 0.04, e ) );
 
 		}
-		// water: soaked rock takes in more light, and shines
-		let wet = 0;
-		if ( n.water ) wet = 1 - smoothstep( n.water[ 0 ], n.water[ 1 ], y - 0.25 * ( n.water[ 1 ] - n.water[ 0 ] ) * fbm( x / 0.35 + s, y / 0.35, z / 0.35 ) - 0.1 * h2 );
+		let wet = p.wet;
+		if ( n.water ) wet = Math.max( wet, 1 - smoothstep( n.water[ 0 ], n.water[ 1 ], over - 0.25 * ( n.water[ 1 ] - n.water[ 0 ] ) * fbm( x / 0.35 + s, y / 0.35, z / 0.35 ) - 0.1 * h2 ) );
 		if ( n.damp ) wet = Math.max( wet, smoothstep( 0.1, 0.75, fbm( x / n.damp[ 1 ], y / n.damp[ 1 ] + s, z / n.damp[ 1 ] ) * 0.8 + ( n.damp[ 0 ] * 2 - 1 ) + 0.55 * h2 + 0.3 * h1 ) * smoothstep( 0.35, 0.85, ny ) );
-		const dark = 1 - 0.55 * wet;
+		const soak = soaked( wet ), dark = 1 - ( n.soaks ?? 0.55 ) * soak;
 		out[ 0 ] = r * dark;
 		out[ 1 ] = g * dark;
-		out[ 2 ] = l * dark * ( 1 - 0.06 * wet );
-		out[ 3 ] = Math.min( 1, Math.max( 0.05, rough + ( n.roughness[ 1 ] - rough ) * wet ) );
+		out[ 2 ] = l * dark * ( 1 - 0.06 * soak );
+		out[ 3 ] = Math.min( 1, Math.max( 0.05, rough + ( n.roughness[ 1 ] - rough ) * filmed( wet ) ) );
 		out[ 4 ] = wet;
 		out[ 5 ] = moss;
 

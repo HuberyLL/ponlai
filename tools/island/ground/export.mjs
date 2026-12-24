@@ -1,16 +1,21 @@
-// Writes grown rock and ground as raw arrays for Blender: export.mjs <out> <kind>:<seed> [--voxel 0.01] [--fine 1] [--box …] [--without x0,…,z1] [--as name] [--threads 6] [--set path=json;…]
+// Writes grown rock and ground as raw arrays for Blender: export.mjs <out> <kind>:<seed> [--on shape] [--voxel 0.01] [--fine 1] [--box …] [--without x0,…,z1] [--water 0] [--as name] [--threads 6] [--set path=json;…]
 //
 // A rock is grown in windows by several threads and written as one mesh ( --box is x0,x1,y0,y1,z0,z1; --without leaves
 // a box out of it, for a finer one to stand there; --fine divides the net's cells further for the small relief and the
 // skin ): <out>/<kind>-<seed>/{position,normal,skin,index}.bin and rock.json; what grows on it beside them as weed- and
 // shells-{position,normal,tint,index}.bin, and its finest grain as grain-{height,tone}.bin.
 //
-// A floor is the ground's mesh in the same files ( --voxel is the distance between its points, --box is x0,x1,z0,z1 ),
-// the different stones that lie on it, each in its own folder <set>-<length>-<which>/, their grains as <set>/, and
-// floor.json with the place of every stone. The rock that comes through is a piece of its own.
+// --on lays the rock's face on another shape than its own (lands.mjs): on the steep places of a land ( cove ), or on one of
+// the rocks that stand on it ( cove/0 ). A land brings its own water; --water is its height else.
 //
-// --set tries other numbers without touching the file: rock.wear.worn=0.01;body.rise=[0.2,4]; for a kind of stone on
-// a floor, its name first: stream-pebble:body.round=0.5.
+// The kind `floor` is the loose ground of a land, --on cove: its mesh in the same files ( --voxel is the distance between its
+// points, --box is x0,x1,z0,z1 ) with shares.bin (how much of each surface shows at a point) and lies.bin (how hollow it is,
+// how much litter gathers there), each surface's grain in surface-<k>/, the different stones that lie on it, each in its own
+// folder <set>-<length>-<which>/, their grains as <set>/, and floor.json with the place of every stone. --least leaves out the
+// stones shorter than that, metres, which nobody sees from far off.
+//
+// --set tries other numbers without touching the file: rock.wear.worn=0.01;skin.edge=0.2; for a kind of stone on a floor,
+// its name first: stream-pebble:body.round=0.5; an entry of a list by its number, name or kind: surfaces.dry-sand.thick=0.1.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -18,59 +23,71 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 const root = new URL( '../../../packages/', import.meta.url ).pathname, load = ( file ) => import( root + file );
 
 /** A kind's numbers with the changes that are its own: those without a name for the kind that was asked for. */
-function changed( numbers, changes, asked ) {
+function changed( numbers, name, changes, asked ) {
 
-	const n = structuredClone( numbers );
+	const n = structuredClone( numbers ), key = ( o, k ) => Array.isArray( o ) && isNaN( k ) ? o.findIndex( ( e ) => e.name === k || e.kind === k ) : k;
 	for ( const c of changes ? changes.split( ';' ) : [] ) {
 
 		const i = c.indexOf( '=' ), [ path, whose ] = c.slice( 0, i ).trim().split( ':' ).reverse(), steps = path.split( '.' ), last = steps.pop();
-		if ( whose ? whose !== n.name : ! asked ) continue;
-		const at = steps.reduce( ( o, k ) => o[ k ], n );
-		if ( at === undefined || ! ( last in at ) ) throw new Error( `no number '${ path }'` );
-		at[ last ] = JSON.parse( c.slice( i + 1 ) );
+		if ( whose ? whose !== name : ! asked ) continue;
+		const at = steps.reduce( ( o, k ) => o?.[ key( o, k ) ], n );
+		if ( at === undefined || ! ( key( at, last ) in at ) ) throw new Error( `no number '${ path }'` );
+		at[ key( at, last ) ] = JSON.parse( c.slice( i + 1 ) );
 
 	}
 	return n;
 
 }
 
+/** What is asked for, the same in every thread: its numbers, and the shape it lies on. */
+async function wanted( { kind, seed, on, water, least, changes } ) {
+
+	const { GROUND, LOOSE_GROUND } = await load( 'island/ground/index.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), { Sites, bedrock } = await load( 'render/ground/Land.ts' ), { LANDS } = await import( './lands.mjs' );
+	const own = ( k ) => { if ( ! GROUND[ k ] ) throw new Error( `no ground '${ k }' (${ [ 'floor', ...Object.keys( GROUND ) ].join( ', ' ) })` ); return changed( GROUND[ k ], k, changes, k === kind ); };
+	const [ place, which ] = on?.split( '/' ) ?? [], land = LANDS[ place ];
+	if ( on && ! land ) throw new Error( `no land '${ on }' (${ Object.keys( LANDS ).join( ', ' ) })` );
+	if ( kind === 'floor' ) {
+
+		const { Floor } = await load( 'render/ground/Floor.ts' ), n = changed( LOOSE_GROUND, kind, changes, true ), kinds = n.stones.map( ( s ) => own( s.kind ) ), bodies = land.rocks.map( ( r ) => r.body );
+		for ( const s of n.stones ) s.size[ 1 ] = Math.max( s.size[ 1 ], least );
+		return { n, kinds, box: land.box, floor: new Floor( n, land.land, seed, kinds.map( ( k ) => k.body ), bodies.length ? ( x, y, z ) => Math.min( ...bodies.map( ( b ) => b( x, y, z ) ) ) : null ) };
+
+	}
+	const n = own( kind ), level = land?.land.water ?? water;
+	if ( ! on ) return { n, box: n.box, body: bodyOf( n.body, seed ), level };
+	if ( which !== undefined ) return { n, ...land.rocks[ which ], level };
+	const sites = new Sites( land.land, LOOSE_GROUND.holds );
+	return { n, box: [ land.box[ 0 ], land.box[ 1 ], - 1e3, 1e3, land.box[ 2 ], land.box[ 3 ] ], body: bedrock( sites, LOOSE_GROUND.deep ), level, sites };
+
+}
+
 if ( ! isMainThread ) {
 
-	const { GROUND, FLOORS } = await load( 'island/ground/index.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), { Floor, stoneSeed } = await load( 'render/ground/Floor.ts' ), { growStone } = await load( 'render/ground/Stones.ts' );
-	const { growRock } = await load( 'render/ground/Rock.ts' ), { Mass } = await load( 'render/ground/Mass.ts' ), { skinOf } = await load( 'render/ground/Skin.ts' );
-	const { kind, seed, voxel, fine, changes } = workerData, own = ( k, asked = false ) => changed( GROUND[ k ], changes, asked );
+	const { voxel, fine, seed } = workerData, w = await wanted( workerData );
 	let grow;
-	if ( FLOORS[ kind ] ) {
+	if ( w.floor ) {
 
-		const n = changed( FLOORS[ kind ], changes, true ), kinds = n.stones.map( ( s ) => own( s.kind ) ), floor = new Floor( n, seed, kinds.map( ( k ) => k.body ), n.rock ? bodyOf( own( n.rock ).body, seed ) : null );
-		grow = ( { box, laid, stone } ) => {
-
-			if ( box ) return floor.mesh( box, voxel, laid );
-			const [ set, length, which ] = stone;
-			return growStone( kinds[ set ], n.stones[ set ].grown[ length ], stoneSeed( set, length, which ) );
-
-		};
+		const { growStone } = await load( 'render/ground/Stones.ts' ), { stoneSeed } = await load( 'render/ground/Strewn.ts' );
+		grow = ( { box, laid, stone } ) => box ? w.floor.mesh( box, voxel, laid ) : growStone( w.kinds[ stone[ 0 ] ], w.n.stones[ stone[ 0 ] ].grown[ stone[ 1 ] ], stoneSeed( ...stone ) );
 
 	} else {
 
-		const n = own( kind, true ), body = bodyOf( n.body, seed ), mass = new Mass( n.rock.mass, body, seed ), skin = skinOf( n.skin, seed );
-		grow = ( window ) => growRock( n.rock, body, skin, seed, voxel, window, fine, mass );
+		const { growRock } = await load( 'render/ground/Rock.ts' ), { Mass } = await load( 'render/ground/Mass.ts' ), { skinOf } = await load( 'render/ground/Skin.ts' ), mass = new Mass( w.n.rock.mass, w.body, seed ), skin = skinOf( w.n.skin, seed, w.level );
+		grow = ( window ) => growRock( w.n.rock, w.body, skin, seed, voxel, window, fine, mass );
 
 	}
 	parentPort.on( 'message', ( task ) => {
 
 		const m = grow( task );
-		parentPort.postMessage( m, m ? [ m.position.buffer, m.normal.buffer, m.skin.buffer, m.index.buffer ] : [] );
+		parentPort.postMessage( m, m ? Object.values( m ).map( ( a ) => a.buffer ) : [] );
 
 	} );
 
 } else {
 
 	const args = process.argv.slice( 2 ), option = ( k, d ) => { const i = args.indexOf( `--${ k }` ); return i < 0 ? d : args.splice( i, 2 )[ 1 ]; };
-	const voxel = Number( option( 'voxel', 0.01 ) ), fine = Number( option( 'fine', 1 ) ), box = option( 'box' )?.split( ',' ).map( Number ), hole = option( 'without' )?.split( ',' ).map( Number ), as = option( 'as' ), changes = option( 'set' ), threads = Number( option( 'threads', 6 ) );
-	const [ out, want ] = args, [ kind, key = '1' ] = want.split( ':' ), seed = Number( key ), t0 = performance.now(), { GROUND, FLOORS } = await load( 'island/ground/index.ts' );
-	if ( ! GROUND[ kind ] && ! FLOORS[ kind ] ) throw new Error( `no ground '${ kind }' (${ [ ...Object.keys( GROUND ), ...Object.keys( FLOORS ) ].join( ', ' ) })` );
-	const dir = join( out, as ?? `${ kind }-${ seed }` ), floor = !! FLOORS[ kind ], n = changed( ( floor ? FLOORS : GROUND )[ kind ], changes, true ), b = box ?? n.box;
+	const voxel = Number( option( 'voxel', 0.01 ) ), fine = Number( option( 'fine', 1 ) ), box = option( 'box' )?.split( ',' ).map( Number ), hole = option( 'without' )?.split( ',' ).map( Number ), as = option( 'as' ), changes = option( 'set' ), threads = Number( option( 'threads', 6 ) ), on = option( 'on' ), water = Number( option( 'water', 0 ) ), least = Number( option( 'least', 0 ) );
+	const [ out, want ] = args, [ kind, key = '1' ] = want.split( ':' ), seed = Number( key ), t0 = performance.now(), ask = { kind, seed, on, water, least, voxel, fine, changes }, w = await wanted( ask ), { n } = w, b = box ?? w.box, dir = join( out, as ?? `${ kind }-${ seed }` );
 	rmSync( dir, { recursive: true, force: true } );
 	mkdirSync( dir, { recursive: true } );
 
@@ -82,7 +99,7 @@ if ( ! isMainThread ) {
 		if ( count === 0 ) done( got );
 		for ( let t = 0; t < count; t ++ ) {
 
-			const w = new Worker( new URL( import.meta.url ), { workerData: { kind, seed, voxel, fine, changes } } );
+			const w = new Worker( new URL( import.meta.url ), { workerData: ask } );
 			let mine = next ++;
 			w.postMessage( tasks[ mine ] );
 			w.on( 'message', ( m ) => {
@@ -101,43 +118,60 @@ if ( ! isMainThread ) {
 		}
 
 	} );
-	const write = ( to, m ) => { mkdirSync( to, { recursive: true } ); for ( const k of [ 'position', 'normal', 'skin', 'index' ] ) writeFileSync( join( to, `${ k }.bin` ), m[ k ] ); };
+	const write = ( to, m ) => { mkdirSync( to, { recursive: true } ); for ( const k in m ) writeFileSync( join( to, `${ k }.bin` ), m[ k ] ); };
 	const { growGrain } = await load( 'render/ground/Grain.ts' ), { joined, unloosed } = await load( 'render/ground/Whole.ts' );
 	const grained = ( to, numbers ) => { const g = growGrain( numbers, seed ); mkdirSync( to, { recursive: true } ); for ( const k of [ 'height', 'tone' ] ) writeFileSync( join( to, `grain-${ k }.bin` ), g[ k ] ); return { side: g.side, texels: g.texels }; };
 	const M = ( m, k, per ) => ( m[ k ].length / per / 1e6 ).toFixed( 2 ), took = () => `${ ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) } s`;
 
-	if ( floor ) {
+	if ( w.floor ) {
 
-		const { Floor } = await load( 'render/ground/Floor.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), body = ( k ) => changed( GROUND[ k ], changes, false ).body;
-		const one = new Floor( n, seed, n.stones.map( ( s ) => body( s.kind ) ), n.rock ? bodyOf( body( n.rock ), seed ) : null ), laid = one.stones( b ), used = [ ...new Set( laid.map( ( s ) => `${ s.set }-${ s.length }-${ s.which }` ) ) ], tiles = [];
-		const side = Math.round( 1.2 / voxel ) * voxel;
+		const laid = w.floor.stones( b ), used = [ ...new Set( laid.map( ( s ) => `${ s.set }-${ s.length }-${ s.which }` ) ) ], tiles = [], side = Math.round( 1.6 / voxel ) * voxel;
 		for ( let x = b[ 0 ]; x < b[ 1 ] - voxel; x += side ) for ( let z = b[ 2 ]; z < b[ 3 ] - voxel; z += side ) {
 
 			const tile = [ x, Math.min( b[ 1 ], x + side ), z, Math.min( b[ 3 ], z + side ) ];
 			tiles.push( { box: tile, laid: laid.filter( ( s ) => { const r = 3 * Math.max( s.half[ 0 ], s.half[ 2 ] ) + 0.5; return s.x > tile[ 0 ] - r && s.x < tile[ 1 ] + r && s.z > tile[ 2 ] - r && s.z < tile[ 3 ] + r; } ) } );
 
 		}
-		const got = await all( [ ...tiles, ...used.map( ( s ) => ( { stone: s.split( '-' ).map( Number ) } ) ) ] ), ground = joined( got.slice( 0, tiles.length ).filter( Boolean ) );
+		const got = await all( [ ...tiles, ...used.map( ( s ) => ( { stone: s.split( '-' ).map( Number ) } ) ) ] ), ground = joined( got.slice( 0, tiles.length ) );
 		write( dir, ground );
 		used.forEach( ( s, i ) => write( join( dir, s ), got[ tiles.length + i ] ) );
-		const grains = n.stones.map( ( s, i ) => grained( join( dir, `${ i }` ), changed( GROUND[ s.kind ], changes, false ).grain ) );
-		writeFileSync( join( dir, 'floor.json' ), JSON.stringify( { used, grains, stones: laid.map( ( s ) => [ used.indexOf( `${ s.set }-${ s.length }-${ s.which }` ), s.x, s.y, s.z, s.turn, ...s.lean, s.scale ] ) } ) );
-		writeFileSync( join( dir, 'rock.json' ), JSON.stringify( { kind, seed, voxel, box: b, grain: grained( dir, n.grain ) } ) );
-		console.log( `${ want } ${ M( ground, 'position', 3 ) } M points of ground, ${ laid.length } stones of ${ used.length } kinds, ${ took() }` );
+		const surfaces = n.surfaces.map( ( s, k ) => ( { name: s.name, ...grained( join( dir, `surface-${ k }` ), s.grain ) } ) ), grains = n.stones.map( ( s, i ) => grained( join( dir, `${ i }` ), w.kinds[ i ].grain ) );
+		writeFileSync( join( dir, 'floor.json' ), JSON.stringify( { used, surfaces, grains, stones: laid.map( ( s ) => [ used.indexOf( `${ s.set }-${ s.length }-${ s.which }` ), s.x, s.y, s.z, s.turn, ...s.lean, s.scale, s.wet ] ) } ) );
+		const part = n.surfaces.map( ( s, k ) => { let t = 0; for ( let i = k; i < ground.shares.length; i += n.surfaces.length ) t += ground.shares[ i ]; return `${ s.name } ${ ( 100 * t * n.surfaces.length / ground.shares.length ).toFixed( 0 ) }%`; } );
+		console.log( `${ want } on ${ on }: ${ M( ground, 'position', 3 ) } M points of ground (${ part.join( ', ' ) }), ${ laid.length } stones of ${ used.length } kinds, ${ took() }` );
 
 	} else {
 
-		const CELLS = voxel < 0.004 ? 136 : 96, low = [ 0, 2, 4 ].map( ( k ) => Math.floor( b[ k ] / voxel ) ), high = [ 1, 3, 5 ].map( ( k ) => Math.ceil( b[ k ] / voxel ) ), windows = [];
-		for ( let k = low[ 2 ]; k < high[ 2 ]; k += CELLS ) for ( let j = low[ 1 ]; j < high[ 1 ]; j += CELLS ) for ( let i = low[ 0 ]; i < high[ 0 ]; i += CELLS ) windows.push( [ i, j, k, Math.min( CELLS, high[ 0 ] - i ), Math.min( CELLS, high[ 1 ] - j ), Math.min( CELLS, high[ 2 ] - k ) ] );
+		const CELLS = voxel < 0.004 ? 136 : 96, low = [ 0, 2, 4 ].map( ( k ) => Math.floor( b[ k ] / voxel ) ), high = [ 1, 3, 5 ].map( ( k ) => Math.ceil( b[ k ] / voxel ) ), windows = [], whole = [ ...b ];
+		if ( w.sites ) [ whole[ 2 ], whole[ 3 ] ] = [ Infinity, - Infinity ];
+		for ( let k = low[ 2 ]; k < high[ 2 ]; k += CELLS ) for ( let i = low[ 0 ]; i < high[ 0 ]; i += CELLS ) {
+
+			let from = low[ 1 ], to = high[ 1 ];
+			if ( w.sites ) {
+
+				// (of a land only what lies near its bare places, from below the loose ground to the brow)
+				const site = {};
+				let y0 = Infinity, y1 = - Infinity;
+				for ( let z = k * voxel - 0.3; z < ( k + CELLS ) * voxel + 0.4; z += 0.1 ) for ( let x = i * voxel - 0.3; x < ( i + CELLS ) * voxel + 0.4; x += 0.1 ) if ( w.sites.bare( w.sites.at( x, z, site ) ) > 0.02 ) { y0 = Math.min( y0, site.y ); y1 = Math.max( y1, site.y ); }
+				if ( y0 > y1 ) continue;
+				from = Math.floor( ( y0 - 0.7 ) / voxel );
+				to = Math.ceil( ( y1 + 0.5 ) / voxel );
+				whole[ 2 ] = Math.min( whole[ 2 ], from * voxel );
+				whole[ 3 ] = Math.max( whole[ 3 ], to * voxel );
+
+			}
+			for ( let j = Math.floor( from / CELLS ) * CELLS; j < to; j += CELLS ) { const lo = Math.max( j, from ); windows.push( [ i, lo, k, Math.min( CELLS, high[ 0 ] - i ), Math.min( j + CELLS, to ) - lo, Math.min( CELLS, high[ 2 ] - k ) ] ); }
+
+		}
 		const parts = ( await all( windows ) ).filter( Boolean ), inside = ( p, v ) => p[ v ] > hole[ 0 ] && p[ v ] < hole[ 1 ] && p[ v + 1 ] > hole[ 2 ] && p[ v + 1 ] < hole[ 3 ] && p[ v + 2 ] > hole[ 4 ] && p[ v + 2 ] < hole[ 5 ];
-		const grownAll = joined( parts ), mesh = unloosed( grownAll, b, 2 * voxel ), loose = ( grownAll.index.length - mesh.index.length ) / 3;
+		const grownAll = joined( parts ), mesh = unloosed( grownAll, whole, 2 * voxel, w.sites ? 4000 : Infinity ), loose = ( grownAll.index.length - mesh.index.length ) / 3;
 		if ( hole ) mesh.index = mesh.index.filter( ( _, i ) => ! inside( mesh.position, mesh.index[ i - i % 3 ] * 3 ) );
 		write( dir, mesh );
 		const { placesOn } = await load( 'render/ground/Places.ts' ), empty = () => ( { position: [], normal: [], tint: [], index: [] } ), weed = empty(), shells = empty();
-		const grown = ( places, k ) => placesOn( mesh, places, seed + k ).filter( ( p ) => ! hole || ! inside( [ p.x, p.y, p.z ], 0 ) );
+		const grown = ( places, k ) => placesOn( mesh, places, seed + k, w.level ).filter( ( p ) => ! hole || ! inside( [ p.x, p.y, p.z ], 0 ) );
 		if ( n.weed ) {
 
-			const { growWeed } = await load( 'render/ground/Weed.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), { Mass } = await load( 'render/ground/Mass.ts' ), mass = new Mass( n.rock.mass, bodyOf( n.body, seed ), seed );
+			const { growWeed } = await load( 'render/ground/Weed.ts' ), { Mass } = await load( 'render/ground/Mass.ts' ), mass = new Mass( n.rock.mass, w.body, seed );
 			for ( const p of grown( n.weed.places, 1 ) ) growWeed( p, n.weed, ( x, y, z ) => mass.solid( x, y, z ), weed );
 
 		}
@@ -153,8 +187,8 @@ if ( ! isMainThread ) {
 			writeFileSync( join( dir, `${ name }-index.bin` ), Uint32Array.from( g.index ) );
 
 		}
-		writeFileSync( join( dir, 'rock.json' ), JSON.stringify( { kind, seed, voxel, box: b, grain: grained( dir, n.grain ) } ) );
-		console.log( `${ want } ${ M( mesh, 'position', 3 ) } M points, ${ M( mesh, 'index', 3 ) } M triangles, ${ windows.length } windows, ${ loose } triangles loose, ${ weed.index.length / 3 } of weed, ${ shells.index.length / 3 } of shells, ${ took() }` );
+		writeFileSync( join( dir, 'rock.json' ), JSON.stringify( { kind, seed, voxel, box: whole, grain: grained( dir, n.grain ) } ) );
+		console.log( `${ want }${ on ? ` on ${ on }` : '' } ${ M( mesh, 'position', 3 ) } M points, ${ M( mesh, 'index', 3 ) } M triangles, ${ windows.length } windows, ${ loose } triangles loose, ${ weed.index.length / 3 } of weed, ${ shells.index.length / 3 } of shells, ${ took() }` );
 
 	}
 

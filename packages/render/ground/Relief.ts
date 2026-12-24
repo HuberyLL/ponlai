@@ -39,6 +39,9 @@ export interface ReliefNumbers {
 	/** rills the rain has cut down steep faces: how far apart, how long each runs, how deep, metres, and the
 	 * length over which they come and go */
 	flutes?: { width: number; run: number; deep: number; length: number };
+	/** the ripples waves or wind draw in sand: how far apart two crests are and how high they stand, metres, which way they
+	 * march, radians from x, how much that and their spacing wander, and the length of the patches they come in, metres */
+	ripples?: { length: number; high: number; way: number; wander: number; patch: number };
 	/** roughness at every size below: the longest wave and its height, metres, how fast the height falls with
 	 * the length (1: as fast as the length), and the shortest wave */
 	grain?: { length: number; high: number; fall: number; least: number };
@@ -57,7 +60,7 @@ export function reliefReach( n: ReliefNumbers ): number {
 	let d = ( n.layers?.depth ?? 0 ) + ( n.flutes?.deep ?? 0 ) + sheetReach( n.sheets ?? [] );
 	for ( const a of n.dishes ?? [] ) d += Math.abs( a.deep ) * 1.5;
 	for ( const p of n.pits ?? [] ) d += p.radius[ 1 ] * p.deep;
-	return d + ( n.grain ? n.grain.high * 2 : 0 );
+	return d + ( n.ripples?.high ?? 0 ) + ( n.grain ? n.grain.high * 2 : 0 );
 
 }
 
@@ -126,6 +129,12 @@ export function relief( n: ReliefNumbers, seed: number, x: number, y: number, z:
 		}
 
 	}
+	if ( n.ripples && n.ripples.length > 4 * voxel ) {
+
+		const { high, patch } = n.ripples, here = smoothstep( - 0.55, 0.25, noise3( x / patch + s, 4.4, z / patch - s ) );
+		if ( here > 0 ) d += high * here * ( 1 - worn ) * ripple( n.ripples, seed, s, x, z );
+
+	}
 	if ( n.grain ) {
 
 		const { length, high, fall, least } = n.grain, end = Math.max( least, 2.5 * voxel );
@@ -154,6 +163,30 @@ export function slabs( n: readonly Sheet[], seed: number, x: number, y: number, 
 	out[ 0 ] = own;
 	out[ 1 ] = own + step;
 	out[ 2 ] = Math.min( 1, 0.5 + near / voxel );
+
+}
+
+// Ripples at a point, 1 on a crest and 0 in the trough: many short trains of waves, each running a little its own way and
+// kept in step where it stands, added as turning arrows. The sum's angle is where in a wave the point lies ( phasor noise,
+// Tricard and others 2019 ), so crests stay sharp and evenly high, wind, draw apart, and fork where the trains fall out of step.
+function ripple( n: NonNullable<ReliefNumbers[ 'ripples' ]>, seed: number, s: number, x: number, z: number ): number {
+
+	const { length, way, wander } = n, cell = 3.2 * length, I = Math.floor( x / cell ), J = Math.floor( z / cell ), cx = Math.cos( way ), cz = Math.sin( way );
+	let re = 0, im = 0, sum = 0;
+	for ( let j = J - 1; j <= J + 1; j ++ ) for ( let i = I - 1; i <= I + 1; i ++ ) for ( let k = 0; k < 2; k ++ ) {
+
+		const key = Math.imul( i, 374761393 ) ^ Math.imul( j, 668265263 ) ^ seed + k * 7919, X = ( i + chance( key, 1 ) ) * cell, Z = ( j + chance( key, 2 ) ) * cell, dx = x - X, dz = z - Z, w = 1 - ( dx * dx + dz * dz ) / ( cell * cell );
+		if ( w <= 0 ) continue;
+		const a = way + wander * ( 1.6 * noise3( X / length / 14 + s, 2.2, Z / length / 14 ) + 0.5 * ( chance( key, 3 ) - 0.5 ) ), f = 1 + 0.5 * wander * noise3( X / length / 11 - s, 5.1, Z / length / 11 );
+		const t = 6.283185 * ( ( X * cx + Z * cz + f * ( dx * Math.cos( a ) + dz * Math.sin( a ) ) ) / length + 0.5 * wander * ( chance( key, 4 ) - 0.5 ) );
+		re += w * w * Math.cos( t );
+		im += w * w * Math.sin( t );
+		sum += w * w;
+
+	}
+	if ( sum === 0 ) return 0;
+	// (sharp on the crest, round in the trough, and low where two trains cancel out)
+	return Math.min( 1, 1.6 * Math.hypot( re, im ) / sum ) * ( 1 - Math.abs( Math.sin( Math.atan2( im, re ) / 2 ) ) );
 
 }
 

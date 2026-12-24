@@ -1,0 +1,191 @@
+// A piece of land as a scene kneads it, and what the ground reads of it before any surface is laid on.
+//
+// The scene gives heights, the water's level, where people walk, where the wood stands and where water runs,
+// and no more. From that follow a place's height over the water, how steep it is, whether it lies low among what
+// is round it, and whether rock comes out there: loose ground does not stay on a slope steeper than it can lie,
+// so the rock under it shows, and what has come off that lies heaped at its foot.
+import { smoothstep } from '../util/noise.ts';
+import type { Body } from './Mass.ts';
+
+type Share = ( x: number, z: number ) => number;
+
+/** All of it depends on the place alone, x and z, in metres; shares are 0 to 1. */
+export interface Land {
+	/** how high the ground lies, metres */
+	height( x: number, z: number ): number;
+	/** the level of the water, if there is any near, and how high its waves run up over that, metres */
+	water?: number;
+	waves?: number;
+	/** how much a place is walked on, how deep in the wood it is (0 in the open, 1 under close trees), and how strongly
+	 * water runs over it */
+	walked?: Share;
+	wood?: Share;
+	washed?: Share;
+	/** what the scene wants there itself, by the name of a surface or of a kind of stone: it comes before the rules */
+	asked?: Readonly<Record<string, Share>>;
+}
+
+/** Two values of something: at the first there is none, at the second all. The second may be the smaller. */
+export type Range = readonly [ number, number ];
+
+export const ramp = ( [ none, all ]: Range, v: number ): number => none < all ? smoothstep( none, all, v ) : 1 - smoothstep( all, none, v );
+
+/** What a place is like. */
+export interface Site {
+	x: number;
+	z: number;
+	/** the land's height, and that over the water, metres (far above any where there is none) */
+	y: number;
+	over: number;
+	/** how much it rises in a metre */
+	steep: number;
+	/** how near below bare rock it is: 1 right at the foot of a wall */
+	foot: number;
+	/** how far below its surroundings it lies, metres (below 0: above them) */
+	low: number;
+	walked: number;
+	wood: number;
+	washed: number;
+	/** how much of what the waves carry they have left there (Floor.ts) */
+	drift: number;
+}
+
+export const site = (): Site => ( { x: 0, z: 0, y: 0, over: 0, steep: 0, foot: 0, low: 0, walked: 0, wood: 0, washed: 0, drift: 0 } );
+
+/** Where something lies: how much there is of it by each of the things a place is, all of them multiplied. */
+export type Where = Partial<Readonly<Record<keyof Site, Range>>>;
+
+export function share( where: Where, at: Site ): number {
+
+	let s = 1;
+	for ( const k in where ) s *= ramp( where[ k as keyof Site ]!, at[ k as keyof Site ] );
+	return s;
+
+}
+
+/** Values of the places of a land, read on a lattice of the world as they are asked for and evened out between its points. */
+class Lattice {
+
+	private readonly every: number;
+	private readonly kept: number;
+	private readonly fill: ( x: number, z: number, out: Float32Array, at: number ) => void;
+	private readonly tiles = new Map<number, Float32Array>();
+
+	constructor( every: number, kept: number, fill: ( x: number, z: number, out: Float32Array, at: number ) => void ) {
+
+		this.every = every;
+		this.kept = kept;
+		this.fill = fill;
+
+	}
+
+	at( x: number, z: number, out: Float64Array ): void {
+
+		const u = x / this.every, v = z / this.every, i = Math.floor( u ), j = Math.floor( v ), I = i >> 4, J = j >> 4, id = I * 65536 + J, { kept } = this;
+		let t = this.tiles.get( id );
+		if ( ! t ) this.tiles.set( id, t = this.tile( I, J ) );
+		const o = ( ( i & 15 ) + ( j & 15 ) * 17 ) * kept, r = 17 * kept, f = u - i, g = v - j;
+		for ( let k = o; k < o + kept; k ++ ) {
+
+			const a = t[ k ] + ( t[ k + kept ] - t[ k ] ) * f, b = t[ k + r ] + ( t[ k + r + kept ] - t[ k + r ] ) * f;
+			out[ k - o ] = a + ( b - a ) * g;
+
+		}
+
+	}
+
+	private tile( I: number, J: number ): Float32Array {
+
+		const t = new Float32Array( 17 * 17 * this.kept );
+		for ( let j = 0; j < 17; j ++ ) for ( let i = 0; i < 17; i ++ ) this.fill( ( I * 16 + i ) * this.every, ( J * 16 + j ) * this.every, t, ( i + j * 17 ) * this.kept );
+		return t;
+
+	}
+
+}
+
+/** The sites of a land: its slopes and shares ten to a metre, what lies round a place three to a metre. */
+export class Sites {
+
+	readonly land: Land;
+	private readonly holds: Range;
+	private readonly near: Lattice;
+	private readonly wide: Lattice;
+	private readonly read = new Float64Array( 4 );
+
+	/** `holds`: the slope, metres a metre, up to which the ground lies, and that at which none does. */
+	constructor( land: Land, holds: Range ) {
+
+		this.land = land;
+		this.holds = holds;
+		const steep = ( x: number, z: number, e: number ): number => Math.hypot( land.height( x + e, z ) - land.height( x - e, z ), land.height( x, z + e ) - land.height( x, z - e ) ) / 2 / e;
+		this.near = new Lattice( 0.1, 4, ( x, z, out, at ) => {
+
+			out[ at ] = steep( x, z, 0.15 );
+			out[ at + 1 ] = land.walked?.( x, z ) ?? 0;
+			out[ at + 2 ] = land.wood?.( x, z ) ?? 0;
+			out[ at + 3 ] = land.washed?.( x, z ) ?? 0;
+
+		} );
+		// (what falls off a wall lies about as far from it as the wall is high, the most at its foot)
+		this.wide = new Lattice( 0.3, 2, ( x, z, out, at ) => {
+
+			const y = land.height( x, z );
+			let foot = 0, round = 0, all = 0;
+			for ( let j = - 7; j <= 7; j ++ ) for ( let i = - 7; i <= 7; i ++ ) {
+
+				const d = Math.hypot( i, j ) * 0.3;
+				if ( d > 2.1 ) continue;
+				const X = x + i * 0.3, Z = z + j * 0.3, up = land.height( X, Z ) - y, w = Math.exp( - d * d / 1.3 );
+				round += up * w;
+				all += w;
+				if ( up > 0.2 ) foot = Math.max( foot, smoothstep( 0.5, 1.7, up / ( d + 0.3 ) ) * Math.min( 1, up ) * ramp( holds, steep( X, Z, 0.15 ) ) );
+
+			}
+			out[ at ] = foot;
+			out[ at + 1 ] = round / all;
+
+		} );
+
+	}
+
+	at( x: number, z: number, out: Site ): Site {
+
+		const { land, read } = this;
+		out.x = x;
+		out.z = z;
+		out.y = land.height( x, z );
+		out.over = land.water === undefined ? 1e3 : out.y - land.water;
+		this.near.at( x, z, read );
+		out.steep = read[ 0 ];
+		out.walked = read[ 1 ];
+		out.wood = read[ 2 ];
+		out.washed = read[ 3 ];
+		this.wide.at( x, z, read );
+		out.foot = read[ 0 ];
+		out.low = read[ 1 ];
+		return out;
+
+	}
+
+	/** How far the rock has come out at a site: 0 where the ground holds, 1 where none does. */
+	bare( at: Site ): number {
+
+		return ramp( this.holds, at.steep );
+
+	}
+
+}
+
+/** The rock under a land: it lies `deep` metres down where the ground holds, and comes up to the land's own shape where none does. */
+export function bedrock( sites: Sites, deep: number ): Body {
+
+	const s = site();
+	return ( x, y, z ) => {
+
+		sites.at( x, z, s );
+		return ( y - s.y + deep * ( 1 - sites.bare( s ) ) ) / Math.hypot( 1, s.steep );
+
+	};
+
+}

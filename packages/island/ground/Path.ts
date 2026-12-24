@@ -1,5 +1,6 @@
-// The path through the wood: pale earth trodden firm over low rock, what is loose kicked to both sides.
-import type { FloorNumbers, GroundNumbers } from '../../render/data.ts';
+// Soil: loose and dark under the trees, paler and firmer in the open, and trodden pale where people walk, with what is
+// loose kicked to both sides.
+import type { GroundNumbers, StoneSet, SurfaceNumbers } from '../../render/data.ts';
 import { MOSSY_LEDGES } from './Ledges.ts';
 
 /** Low rock that comes through the path: thin crumbling beds, trodden smooth and dusted with the path's earth. */
@@ -51,18 +52,8 @@ export const PATH_STONE: GroundNumbers = {
 	grain: MOSSY_LEDGES.grain,
 };
 
-export const FOREST_PATH: FloorNumbers = {
-	name: 'forest-path',
-	box: [ - 3.6, 3.6, - 12, 1 ], step: 0.01,
-	level: 0.03, slope: [ 0.015, - 0.012 ], roll: [ [ 2.6, 0.12 ], [ 0.9, 0.035 ], [ 0.3, 0.009 ] ],
-	path: { half: 0.95, deep: 0.05, bank: 0.05, wind: [ [ 4.5, 0.9 ] ] },
-	apron: [ 0.45, 0.35 ], rock: 'path-rock', foot: [ 0.07, 0.4 ],
-	stones: [
-		{ kind: 'path-stone', grown: [ 0.14, 0.05, 0.02 ], each: 12, size: [ 0.3, 0.008 ], cover: 0.05, more: 4.6, gather: [ 0.6, 0.85 ], sunk: [ 0.3, 0.7 ], heaped: 0.4 },
-		// what feet have pressed in and left: crumbs, and here and there a stone worn flush
-		{ kind: 'path-stone', grown: [ 0.14, 0.05, 0.02 ], each: 12, size: [ 0.16, 0.008 ], cover: 0.012, more: 4.9, gather: [ 0.5, 0.8 ], sunk: [ 0.55, 0.85 ], heaped: 0, trod: 0.8 },
-	],
-	relief: { dishes: [ { size: 0.2, deep: 0.009, worn: 0.9 }, { size: 0.07, deep: 0.003, worn: 0.7 } ], grain: { length: 0.25, high: 0.014, fall: 0.85, least: 0.01 } },
+const SOIL: Pick<SurfaceNumbers, 'thick' | 'apron' | 'tread' | 'skin' | 'grain'> = {
+	thick: 0.045, apron: [ 0.45, 0.35 ], tread: [ 0.05, 0.05 ],
 	skin: {
 		beds: [ [ 0.33, 0.255, 0.165 ], [ 0.28, 0.215, 0.135 ], [ 0.37, 0.29, 0.19 ] ], band: 0.3, differ: 0, drift: [ 0.6, 0.3 ], mottle: [ [ 0.2, 0.2 ], [ 0.06, 0.18 ], [ 0.018, 0.14 ] ],
 		grime: { colour: [ 0.1, 0.075, 0.046 ], most: 0.8 }, edge: 0.1, top: 0,
@@ -80,3 +71,24 @@ export const FOREST_PATH: FloorNumbers = {
 		grains: [ { size: 0.0016, high: 0.00016, differ: 0.08, share: 0.6 }, { size: 0.006, high: 0.0011, differ: 0.4, share: 0.12 } ], pits: [], shade: 0.4, stain: 0.2,
 	},
 };
+
+export const SOILS: readonly SurfaceNumbers[] = [
+	{ name: 'trodden-soil', lies: { walked: [ 0.15, 0.6 ] }, ...SOIL, relief: { dishes: [ { size: 0.2, deep: 0.009, worn: 0.9 }, { size: 0.07, deep: 0.003, worn: 0.7 } ], grain: { length: 0.25, high: 0.014, fall: 0.85, least: 0.01 } } },
+	{
+		name: 'wood-soil', lies: { wood: [ 0.2, 0.75 ] }, ...SOIL,
+		skin: {
+			...SOIL.skin, beds: [ [ 0.13, 0.092, 0.056 ], [ 0.1, 0.072, 0.045 ], [ 0.17, 0.122, 0.074 ] ],
+			moss: { ...SOIL.skin.moss!, share: 0.7, under: [ 0.075, 0.055, 0.034 ] },
+		},
+		relief: { dishes: [ { size: 0.45, deep: 0.02, worn: 0.5 }, { size: 0.13, deep: 0.008, worn: 0.5 }, { size: 0.045, deep: 0.004, worn: 0.4 } ], grain: { length: 0.9, high: 0.035, fall: 0.85, least: 0.008 } },
+	},
+	{ name: 'soil', lies: {}, ...SOIL, relief: { dishes: [ { size: 0.3, deep: 0.012, worn: 0.8 }, { size: 0.09, deep: 0.005, worn: 0.6 } ], grain: { length: 0.6, high: 0.024, fall: 0.85, least: 0.008 } } },
+];
+
+export const SOIL_STONES: readonly StoneSet[] = [
+	// what falls from a wall inland, then what lies about, and what feet have pressed in and left: crumbs, and here and there
+	// a stone worn flush
+	{ kind: 'path-stone', lies: { foot: [ 0.12, 0.7 ], over: [ 1.2, 2.2 ] }, grown: [ 0.3, 0.14, 0.05 ], each: 12, size: [ 0.55, 0.02 ], cover: 0.16, more: 4.7, gather: [ 0.9, 0.5 ], sunk: [ 0.25, 0.65 ], heaped: 0.7, trod: 0.2 },
+	{ kind: 'path-stone', on: [ 'wood-soil', 'soil' ], grown: [ 0.14, 0.05, 0.02 ], each: 12, size: [ 0.3, 0.008 ], cover: 0.02, more: 5, gather: [ 0.8, 0.85 ], sunk: [ 0.3, 0.7 ], heaped: 0.4 },
+	{ kind: 'path-stone', on: [ 'trodden-soil', 'soil' ], grown: [ 0.14, 0.05, 0.02 ], each: 12, size: [ 0.16, 0.008 ], cover: 0.012, more: 4.9, gather: [ 0.5, 0.8 ], sunk: [ 0.55, 0.85 ], heaped: 0, trod: 0.8 },
+];

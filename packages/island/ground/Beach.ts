@@ -1,5 +1,5 @@
 // The beach: coral sand from the dry top down into the water, with broken reef half buried in it.
-import type { FloorNumbers, GroundNumbers } from '../../render/data.ts';
+import type { GroundNumbers, StoneSet, SurfaceNumbers } from '../../render/data.ts';
 
 export const REEF_RUBBLE: GroundNumbers = {
 	name: 'reef-rubble',
@@ -81,24 +81,29 @@ export const SHELL_BIT: GroundNumbers = {
 	grain: { side: 0.04, texels: 256, rough: { length: 0.004, high: 0.0001, fall: 0.8 }, grains: [], pits: [], shade: 0.3, stain: 0.1 },
 };
 
-export const BEACH: FloorNumbers = {
-	name: 'beach',
-	box: [ - 5, 5, - 9, 8 ], step: 0.012,
-	level: 0.16, slope: [ 0.012, - 0.085 ], roll: [ [ 4.2, 0.15 ], [ 1.5, 0.024 ], [ 0.55, 0.003 ] ],
-	apron: [ 0.6, 0.4 ], rock: 'reef-heap', foot: [ 0.15, 0.32 ], washed: [ 0.05, 0.3 ],
-	stones: [
-		{ kind: 'reef-rubble', grown: [ 0.3, 0.12, 0.05 ], each: 9, size: [ 0.3, 0.02 ], cover: 0.07, more: 5, gather: [ 0.5, 0.6 ], sunk: [ 0.4, 0.75 ], heaped: 0.3, rounds: [ [ 0, - 2.4, 1.7 ], [ 2.6, - 5.2, 0.55 ], [ - 3.1, - 4.6, 0.4 ] ] },
-		{ kind: 'shell-bit', grown: [ 0.024 ], each: 14, size: [ 0.05, 0.006 ], cover: 0.004, more: 6, gather: [ 0.7, 0.7 ], sunk: [ 0.3, 0.7 ], heaped: 0.2, lines: { at: [ 0.13, 0.33 ], wide: 0.02, wind: 0.05 } },
-		{ kind: 'shell-bit', grown: [ 0.024 ], each: 14, size: [ 0.03, 0.006 ], cover: 0.0022, more: 5.6, gather: [ 0.8, 0.7 ], sunk: [ 0.35, 0.75 ], heaped: 0 },
-	],
-	relief: { dishes: [ { size: 0.3, deep: 0.004, worn: 0 }, { size: 0.11, deep: 0.0016, worn: 0 } ], grain: { length: 0.5, high: 0.006, fall: 1.05, least: 0.02 } },
+const SAND: Pick<SurfaceNumbers, 'thick' | 'apron' | 'tread' | 'skin' | 'grain'> = {
+	thick: 0.05, apron: [ 0.6, 0.4 ], tread: [ 0.03, 0 ],
 	skin: {
 		beds: [ [ 0.62, 0.55, 0.43 ], [ 0.6, 0.53, 0.42 ] ], band: 0.4, differ: 0, drift: [ 1.1, 0.05 ], mottle: [ [ 0.09, 0.025 ], [ 0.02, 0.03 ] ],
 		grime: { colour: [ 0.38, 0.32, 0.23 ], most: 0.5 }, edge: 0.05, top: 0, coats: [ { colour: [ [ 0.5, 0.43, 0.32 ], [ 0.42, 0.36, 0.26 ] ], share: 0.12, cover: 0.4, length: 0.5, hollow: 0.5, roughness: 0.9 } ],
-		water: [ 0.035, 0.1 ], roughness: [ 0.92, 0.22 ],
+		soaks: 0.46, roughness: [ 0.92, 0.3 ],
 	},
 	grain: {
 		side: 0.2, texels: 1024, rough: { length: 0.022, high: 0.001, fall: 0.85 },
 		grains: [ { size: 0.0011, high: 0.0003, differ: 0.3, share: 0.95 }, { size: 0.0034, high: 0.0008, differ: 0.55, share: 0.13 } ], pits: [], shade: 0.22, stain: 0.08,
 	},
 };
+
+/** Under water the waves draw it into ripples, where they still reach they leave it firm and even, and above that wind
+ * leaves broad, soft rises, and feet their dents. */
+export const SANDS: readonly SurfaceNumbers[] = [
+	{ name: 'sea-bed', lies: { over: [ - 0.1, - 0.3 ] }, ...SAND, relief: { ripples: { length: 0.1, high: 0.014, way: 1.35, wander: 0.55, patch: 1.7 }, grain: { length: 1.3, high: 0.022, fall: 1.2, least: 0.02 } } },
+	{ name: 'wet-sand', lies: { over: [ 0.26, 0.12 ] }, ...SAND, relief: { grain: { length: 1.6, high: 0.02, fall: 1.35, least: 0.03 } } },
+	{ name: 'dry-sand', lies: { over: [ 1.15, 0.6 ] }, ...SAND, relief: { dishes: [ { size: 0.42, deep: 0.013, worn: 0.6 }, { size: 0.19, deep: 0.005, worn: 4 }, { size: 0.08, deep: 0.0016, worn: 2 } ], grain: { length: 1.9, high: 0.06, fall: 1.1, least: 0.02 } } },
+];
+
+export const SHORE_STONES: readonly StoneSet[] = [
+	{ kind: 'reef-rubble', lies: { foot: [ 0.15, 0.6 ], over: [ 2.2, 1.2 ] }, grown: [ 0.3, 0.12, 0.05 ], each: 9, size: [ 0.36, 0.02 ], cover: 0.09, more: 5, gather: [ 0.7, 0.6 ], sunk: [ 0.4, 0.75 ], heaped: 0.4 },
+	{ kind: 'shell-bit', lies: { drift: [ 0.1, 0.8 ] }, grown: [ 0.024 ], each: 14, size: [ 0.05, 0.006 ], cover: 0.02, more: 6, gather: [ 0.7, 0.4 ], sunk: [ 0.3, 0.7 ], heaped: 0.2 },
+	{ kind: 'shell-bit', on: [ 'sea-bed', 'wet-sand', 'dry-sand' ], grown: [ 0.024 ], each: 14, size: [ 0.03, 0.006 ], cover: 0.0022, more: 5.6, gather: [ 0.8, 0.7 ], sunk: [ 0.35, 0.75 ], heaped: 0 },
+];

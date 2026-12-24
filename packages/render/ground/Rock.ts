@@ -52,6 +52,8 @@ export interface Spot {
 	worn: number;
 	/** how much of the point is a crack's dark line, 0 to 1 */
 	crack: number;
+	/** how wet its place is by itself, 0 to 1 (loose ground; rock goes by its own numbers) */
+	wet: number;
 }
 
 /** Writes a spot's colour (linear), its roughness, how wet it is and how much moss it holds to `out`. */
@@ -462,7 +464,7 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 	const before = facing( plain, faces ), after = facing( position, faces );
 
 	const normal = new Float32Array( points * 3 ), values = new Float32Array( points * SKIN_VALUES ), out = new Float64Array( SKIN_VALUES );
-	const spot: Spot = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, hollow: [ 0, 0, 0 ], across: 0, block: 0, piece: 0, worn: 0, crack: 0 };
+	const spot: Spot = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, hollow: [ 0, 0, 0 ], across: 0, block: 0, piece: 0, worn: 0, crack: 0, wet: 0 };
 	for ( let v = 0; v < points; v ++ ) {
 
 		const o = v * K, x = position[ v * 3 ], y = position[ v * 3 + 1 ], z = position[ v * 3 + 2 ];

@@ -1,5 +1,5 @@
 // The stream's stones: pebbles rolled round and of every colour, sorted over a sandy bed, and the boulders at its side.
-import type { FloorNumbers, GroundNumbers } from '../../render/data.ts';
+import type { GroundNumbers, StoneSet, SurfaceNumbers } from '../../render/data.ts';
 
 export const STREAM_PEBBLE: GroundNumbers = {
 	name: 'stream-pebble',
@@ -71,16 +71,9 @@ export const WET_BOULDER: GroundNumbers = {
 	},
 };
 
-export const STREAM_BED: FloorNumbers = {
-	name: 'stream-bed',
-	box: [ - 3.4, 3.4, - 7.5, 3 ], step: 0.008,
-	level: - 0.42, slope: [ 0.02, - 0.015 ], roll: [ [ 2.8, 0.2 ], [ 0.9, 0.06 ], [ 0.35, 0.012 ] ],
-	apron: [ 0.1, 0.08 ],
-	stones: [
-		{ kind: 'stream-pebble', grown: [ 0.66, 0.36, 0.24 ], each: 12, size: [ 0.72, 0.2 ], cover: 0.5, more: 2.6, gather: [ 1.6, 0.25 ], sunk: [ 0.4, 0.68 ], heaped: 0.95 },
-		{ kind: 'stream-pebble', grown: [ 0.24, 0.12 ], each: 12, size: [ 0.24, 0.08 ], cover: 1.2, more: 4, gather: [ 0.9, 0.12 ], sunk: [ 0.2, 0.5 ], heaped: 0.95 },
-		{ kind: 'stream-pebble', grown: [ 0.08, 0.04 ], each: 9, size: [ 0.075, 0.02 ], cover: 2, more: 4, gather: [ 0.8, 0.1 ], sunk: [ 0.1, 0.4 ], heaped: 0.9 },
-	],
+/** The sand and silt the water leaves between the stones it has sorted. */
+export const PEBBLES: SurfaceNumbers = {
+	name: 'pebbles', lies: { washed: [ 0.2, 0.6 ] }, thick: 0.06, apron: [ 0.1, 0.08 ], tread: [ 0, 0 ],
 	relief: { grain: { length: 0.12, high: 0.006, fall: 0.9, least: 0.012 } },
 	skin: {
 		beds: [ [ 0.12, 0.092, 0.056 ], [ 0.095, 0.074, 0.046 ], [ 0.15, 0.118, 0.074 ] ],
@@ -94,3 +87,9 @@ export const STREAM_BED: FloorNumbers = {
 		grains: [ { size: 0.0022, high: 0.0007, differ: 0.4, share: 0.95 }, { size: 0.007, high: 0.0018, differ: 0.45, share: 0.3 } ], pits: [], shade: 0.4, stain: 0.12,
 	},
 };
+
+export const STREAM_STONES: readonly StoneSet[] = [
+	{ kind: 'stream-pebble', on: [ 'pebbles' ], grown: [ 0.66, 0.36, 0.24 ], each: 12, size: [ 0.72, 0.2 ], cover: 0.5, more: 2.6, gather: [ 1.6, 0.25 ], sunk: [ 0.4, 0.68 ], heaped: 0.95 },
+	{ kind: 'stream-pebble', on: [ 'pebbles' ], grown: [ 0.24, 0.12 ], each: 12, size: [ 0.24, 0.08 ], cover: 1.2, more: 4, gather: [ 0.9, 0.12 ], sunk: [ 0.2, 0.5 ], heaped: 0.95 },
+	{ kind: 'stream-pebble', on: [ 'pebbles' ], grown: [ 0.08, 0.04 ], each: 9, size: [ 0.075, 0.02 ], cover: 2, more: 4, gather: [ 0.8, 0.1 ], sunk: [ 0.1, 0.4 ], heaped: 0.9 },
+];

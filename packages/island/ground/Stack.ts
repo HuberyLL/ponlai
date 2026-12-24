@@ -1,6 +1,6 @@
 // The stacks in the sea: great plumb faces that meet in an edge, slabs split off them along slanting partings, soil and
 // trees on what ledges those leave, the waves' notch round the foot and the fallen blocks before it.
-import type { FloorNumbers, GroundNumbers } from '../../render/data.ts';
+import type { GroundNumbers } from '../../render/data.ts';
 
 const SKIN: GroundNumbers[ 'skin' ] = {
 	beds: [ [ 0.21, 0.185, 0.145 ], [ 0.165, 0.152, 0.125 ], [ 0.245, 0.215, 0.165 ], [ 0.23, 0.17, 0.105 ] ],
@@ -77,17 +77,5 @@ export const CLIFF_BLOCK: GroundNumbers = {
 		relief: { sheets: [ { length: 0.9, piece: 0.16, high: 0.014, share: 0.4, worn: 0.6 } ], dishes: [ { size: 0.5, deep: 0.03, worn: 0.5 }, { size: 0.15, deep: 0.01, worn: 0.5 } ], grain: { length: 0.6, high: 0.03, fall: 0.9, least: 0.01 } },
 	},
 	skin: { ...SKIN, beds: [ [ 0.21, 0.155, 0.1 ], [ 0.17, 0.135, 0.095 ], [ 0.27, 0.2, 0.13 ], [ 0.2, 0.12, 0.07 ] ], band: 3, drift: [ 1.6, 0.24 ], mottle: [ [ 0.5, 0.16 ], [ 0.16, 0.18 ], [ 0.05, 0.14 ] ], coats: SKIN.coats.slice( 0, 1 ).map( ( c ) => ( { ...c, length: c.length * 0.3, gather: undefined, streak: 2 } ) ), water: undefined, moss: undefined },
-	grain: GRAIN,
-};
-
-/** The shore of fallen blocks round a stack's foot. */
-export const STACK_FOOT: FloorNumbers = {
-	name: 'stack-foot',
-	box: [ - 46, 46, - 12, 40 ], step: 0.2,
-	level: - 1.1, slope: [ 0, - 0.01 ], roll: [ [ 17, 1.5 ], [ 6, 0.7 ], [ 2.2, 0.2 ] ],
-	apron: [ 0.4, 0.4 ], rock: 'sea-stack', foot: [ 2.2, 7 ],
-	stones: [ { kind: 'cliff-block', grown: [ 3.4, 1.5, 0.6 ], each: 10, size: [ 6.5, 0.4 ], cover: 0.62, more: 3.8, gather: [ 11, 0.45 ], sunk: [ 0.2, 0.5 ], heaped: 0.9 } ],
-	relief: { dishes: [ { size: 1.4, deep: 0.14, worn: 0.5 }, { size: 0.5, deep: 0.05, worn: 0.5 } ], grain: { length: 2.4, high: 0.16, fall: 0.8, least: 0.3 } },
-	skin: { ...SKIN, beds: [ [ 0.24, 0.195, 0.135 ], [ 0.19, 0.16, 0.115 ] ], band: 2, coats: [ { colour: [ [ 0.09, 0.083, 0.055 ], [ 0.045, 0.045, 0.03 ] ], share: 0.7, cover: 0.85, length: 1.2, to: [ 0.5, 1.6 ], roughness: 0.5 } ], water: [ 0.4, 1.2 ], moss: undefined },
 	grain: GRAIN,
 };
