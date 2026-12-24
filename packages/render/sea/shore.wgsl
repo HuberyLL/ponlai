@@ -27,6 +27,9 @@ struct Shore {
 	mixing: f32,		// the mixing length, squared, in cells; and what a breaking front adds to it
 	tumbling: f32,
 	rubbing: f32,		// the stirring that the bed's rubbing makes, as a share of depth times friction velocity ( Elder, J. Fluid Mech. 5, 1959 )
+	meets: f32,			// 0 … 1: how much a flow that runs into deeper water counts as a front
+	calms: f32,			// how fast waves too short for one layer die, as a share of the depth squared, 1/s
+	slack: vec3f,
 };
 
 const DRY = 0.0005;
@@ -100,6 +103,16 @@ fn through( q: vec2i, d: vec2i ) -> f32 {
 
 	let u = away( last[ index( q ) ], d );
 	return u * depth_across( q, d, u );
+
+}
+
+// One layer moves no wave quicker than sqrt( 4 g / h ): one that ought to be a little slower than that comes out far too short and
+// steep and hardly gets away, so such waves would gather in deep water. They ride on this water by themselves ( skin.wgsl ), and what
+// the bed and the rocks make of them here is worn away. Only the water's rise is smoothed: that is where a short wave has its
+// strength, a long one has it in its flow, and so keeps it.
+fn worn( h: f32 ) -> f32 {
+
+	return min( P.calms * h * h * P.dt / ( P.cell * P.cell ), 0.1 );
 
 }
 
@@ -194,7 +207,8 @@ fn push( @builtin( global_invocation_id ) id: vec3u ) {
 	front[ i ].x = select( 0.0, 1.0, rise > P.broken * c || ( rise > P.calmed * c && ( front[ i ].x > 0.5 || most > P.broken * c ) ) );
 
 	let fast = 0.45 * P.cell / P.dt;
-	next[ i ] = vec4f( s.x, clamp( pushed( q, vec2i( 1, 0 ) ), - fast, fast ), clamp( pushed( q, vec2i( 0, 1 ) ), - fast, fast ), lifted( s.w - P.dt * ( carried( q, vec2i( 1, 0 ), s.w ) + carried( q, vec2i( 0, 1 ), s.w ) ), s.x ) );
+	let even = last[ index( q + vec2i( 1, 0 ) ) ].w + last[ index( q - vec2i( 1, 0 ) ) ].w + last[ index( q + vec2i( 0, 1 ) ) ].w + last[ index( q - vec2i( 0, 1 ) ) ].w - 4.0 * s.w;
+	next[ i ] = vec4f( s.x, clamp( pushed( q, vec2i( 1, 0 ) ), - fast, fast ), clamp( pushed( q, vec2i( 0, 1 ) ), - fast, fast ), lifted( s.w - P.dt * ( carried( q, vec2i( 1, 0 ), s.w ) + carried( q, vec2i( 0, 1 ), s.w ) ) + worn( s.x ) * even, s.x ) );
 
 }
 
@@ -352,7 +366,12 @@ fn fill( @builtin( global_invocation_id ) id: vec3u ) {
 	let i = index( q );
 	let h = last[ i ].x;
 	var n = max( h - P.dt / P.cell * ( filled( q, vec2i( 1, 0 ) ) - filled( q - vec2i( 1, 0 ), vec2i( 1, 0 ) ) + filled( q, vec2i( 0, 1 ) ) - filled( q - vec2i( 0, 1 ), vec2i( 0, 1 ) ) ), 0.0 );
-	front[ i ].y = ( n - h ) / P.dt;
+
+	// How fast the water here grows deeper, as the water that runs in sees it: a jump that stands where a wave's backwash meets the
+	// next one breaks as well as a front that runs over still water.
+	let into = 0.5 * ( next[ i ].yz + vec2f( select( next[ index( q - vec2i( 1, 0 ) ) ].y, 0.0, q.x == 0 ), select( next[ index( q - vec2i( 0, 1 ) ) ].z, 0.0, q.y == 0 ) ) );
+	let gains = vec2f( select( last[ index( q + vec2i( 1, 0 ) ) ].x - h, h - last[ index( q - vec2i( 1, 0 ) ) ].x, into.x > 0.0 ), select( last[ index( q + vec2i( 0, 1 ) ) ].x - h, h - last[ index( q - vec2i( 0, 1 ) ) ].x, into.y > 0.0 ) );
+	front[ i ].y = ( n - h ) / P.dt + P.meets * max( dot( into, gains ) / P.cell, 0.0 );
 	if ( n < 0.02 && bed[ i ].x > 0.0 ) { n = max( n - P.soak * P.dt, 0.0 ); }
 
 	let a = let_in( q );

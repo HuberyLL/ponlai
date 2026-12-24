@@ -1,5 +1,5 @@
 // spray.wgsl: the water that a wave throws up where it meets a rock or falls over itself: drops that fly, that the air slows by
-// their size, and that fall back on the sea as foam.
+// their size, and that fall back on the sea and beat air into it.
 //
 // What throws it is the surface itself: where water is stopped it can only go up, and the shore's water (shore.wgsl) says how fast
 // it does. A wave thrown back by a wall squeezes its water into a jet several times faster than the wave (Cooker and Peregrine,
@@ -27,7 +27,7 @@ struct Spray {
 	step: u32,
 	seed: u32,
 	count: u32,
-	foam: f32,			// what a drop that falls back leaves afloat, in units of 1/256
+	settles: f32,		// for how long the sea feels what has fallen on it, s
 	slack: f32,
 };
 
@@ -43,6 +43,7 @@ struct Drop {
 @group( 0 ) @binding( 2 ) var<storage, read> front: array<vec2f>;		// shore.wgsl's: breaking or not, how fast the surface rises
 @group( 0 ) @binding( 3 ) var<storage, read> bed: array<vec2f>;
 @group( 0 ) @binding( 4 ) var<storage, read_write> drops: array<Drop>;
+@group( 0 ) @binding( 5 ) var<storage, read_write> landed: array<atomic<u32>>;	// the drops that have fallen back on each cell's water of late, in units of 1/256 of a drop
 
 fn index( q: vec2i ) -> u32 {
 
@@ -89,7 +90,14 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 		let p = ( d.at.xy - P.corner ) / P.cell;
 		let gone = any( p < vec2f( 0.0 ) ) || any( p >= vec2f( P.cells ) );
-		if ( gone || d.at.z < floor_at( d.at.xy ) ) { d.size = 0.0; }
+		if ( gone || d.at.z < floor_at( d.at.xy ) ) {
+
+			let j = index( vec2i( floor( p ) ) );
+			if ( ! gone && water[ j ].y > 0.05 ) { atomicAdd( &landed[ j ], 256u ); }
+			d.size = 0.0;
+
+		}
+
 		drops[ i ] = d;
 		return;
 
@@ -132,5 +140,15 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	d.at = vec3f( x, water[ k ].x + 0.02 ) + d.speed * P.dt * c.z;
 	d.age = 0.0;
 	drops[ i ] = d;
+
+}
+
+// What fell a while ago no longer counts.
+@compute @workgroup_size( 64 )
+fn settle( @builtin( global_invocation_id ) id: vec3u ) {
+
+	let i = id.x + id.y * 64u * 65535u;
+	if ( i >= P.cells.x * P.cells.y ) { return; }
+	atomicStore( &landed[ i ], u32( f32( atomicLoad( &landed[ i ] ) ) * exp( - P.dt / P.settles ) ) );
 
 }

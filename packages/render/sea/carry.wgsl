@@ -23,7 +23,7 @@ struct Carry {
 	lip: f32,				// a front holds air only where it rises faster than this share of its wave's speed: at its foremost part
 	ride: vec2f,			// how the fronts run, m/s: their lumps ride with them
 	slip: f32,				// how much faster than the whole depth its upper side runs where the water is a film: the ground holds back what is near it
-	slack: f32,
+	beats: f32,				// metres of air that the spray beats into the water for each drop that has fallen on a m² of late ( spray.wgsl )
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Carry;
@@ -33,6 +33,7 @@ struct Carry {
 @group( 0 ) @binding( 4 ) var<storage, read_write> flow: array<vec4f>;
 @group( 0 ) @binding( 5 ) var<storage, read_write> wet: array<vec2f>;	// shine, darkness
 @group( 0 ) @binding( 6 ) var<storage, read_write> deep: array<f32>;	// the water's depth
+@group( 0 ) @binding( 7 ) var<storage, read> landed: array<u32>;		// spray.wgsl's: drops in units of 1/256
 
 fn index( q: vec2i ) -> u32 {
 
@@ -114,14 +115,17 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let d = spline( r.y - floor( r.y ) );
 	var share = 0.0;
 	var rise = 0.0;
+	var fell = 0.0;
 
 	for ( var v = 0; v < 4; v ++ ) {
 
 		for ( var u = 0; u < 4; u ++ ) {
 
-			let q = front[ index( j + vec2i( u - 1, v - 1 ) ) ];
+			let n = index( j + vec2i( u - 1, v - 1 ) );
+			let q = front[ n ];
 			share += c[ u ] * d[ v ] * q.x;
 			rise += c[ u ] * d[ v ] * q.x * max( q.y, 0.0 );
+			if ( P.beats > 0.0 ) { fell += c[ u ] * d[ v ] * f32( landed[ n ] ); }
 
 		}
 
@@ -135,7 +139,9 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let force = min( fast, 1.5 ) * edge * smoothstep( P.lip, P.lip + 0.3, fast );
 	let shear = sqrt( 2.0 * ( ux.x * ux.x + uy.y * uy.y ) + ( ux.y + uy.x ) * ( ux.y + uy.x ) );
 	let own = P.torn * min( h, 1.0 ) * shear;
+	// Spray that falls back comes down in gouts, and each drives air under and stirs the water it hits.
+	let beaten = min( P.beats * fell / ( 256.0 * P.from_cell * P.from_cell ) * clamp( 0.8 + 0.7 * lobe + 0.5 * tooth, 0.0, 2.0 ), 1.0 );
 	// What floats runs ahead of a film, and gathers at its edge: the white line that a wave draws on the sand.
-	flow[ at ] = vec4f( w.zw * ( 1.0 + P.slip * exp( - h / 0.06 ) ), P.air * force, max( P.stir * pace * pace * force, own * own ) );
+	flow[ at ] = vec4f( w.zw * ( 1.0 + P.slip * exp( - h / 0.06 ) ), max( P.air * force, beaten ), max( max( P.stir * pace * pace * force, own * own ), 0.5 * beaten ) );
 
 }

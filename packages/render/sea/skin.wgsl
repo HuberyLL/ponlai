@@ -12,7 +12,7 @@ struct Skin {
 	fade: f32,				// the depth, in lengths of a tile's longest wave, below which it dies away
 	sides: vec4f,			// which of the shore's edges are open: west, east, south, north
 	rim: f32,				// over how many metres from an open edge the two seas pass into each other
-	thick: f32,				// how far foam stands above the water, for each `full` of it
+	thick: f32,				// how far foam that can be seen stands above the water, for each `full` of it
 	lumps: f32,				// how high a tumbling front heaps up
 	time: f32,
 	ride: vec2f,			// how the fronts run, m/s: their lumps ride with them (carry.wgsl)
@@ -118,7 +118,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let x = y + 0.25 * vec2f( noise2( y * 1.3, 31u ), noise2( y * 1.3 + 9.2, 32u ) );
 	let heap = f.x * smoothstep( 0.35, 0.9, f.y ) * min( depth * 2.5, 1.0 );
 	let lump = 0.6 * domes( x * 0.8, 33u ) + 0.42 * domes( x * 1.9 + vec2f( 0.0, 0.4 * P.time ), 34u ) + 0.2 * domes( x * 4.6 + vec2f( 0.7 * P.time, 0.0 ), 35u );
-	let up = P.thick * min( f.z, 3.0 ) + P.lumps * heap * lump;
+	let up = P.thick * f.x * min( f.z, 3.0 ) + P.lumps * heap * lump;
 	out[ 2u * i ] = vec4f( r.xy + at.xy, at.z + up, left );
 	out[ 2u * i + 1u ] = vec4f( w.zw * near, depth, up );
 
