@@ -5,11 +5,11 @@
 // stands in for; `npm run check -- --slow` runs it.
 //
 // Usage:
-//   node tools/island/verify-chunk-derived.mjs [--seed 1] [--size medium] [--threads n] [--force]
+//   node tools/island/verify-chunk-derived.mjs [--seed 1] [--size small] [--threads n] [--force]
 //
 // Options:
 //   --seed n       the seed whose land is built (1)
-//   --size s       its size: small, medium or large (medium)
+//   --size s       its size: small, medium or large (small)
 //   --threads n    the worker threads (min( 8, cores - 4 ), at least 1)
 //   --force        runs even when these inputs passed before
 //
@@ -52,7 +52,7 @@ import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { TILE_SIDE } from '../../packages/island/world/SeabedTile.ts';
 import { FLOOR_STEP } from '../../packages/island/world/Bathymetry.ts';
 import { SEA_LEVEL } from '../../packages/island/world/ChunkDerived.ts';
-import { verifyCache } from './verify-cache.mjs';
+import { verifyCache, worldTurn } from './verify-cache.mjs';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 import { ROOT } from '../kit/root.mjs';
 
@@ -181,7 +181,8 @@ async function main() {
 
 	const cache = verifyCache( import.meta.url );
 	cache.check();
-	const seed = Number( argument( '--seed', '1' ) ), size = argument( '--size', 'medium' );
+	await worldTurn();
+	const seed = Number( argument( '--seed', '1' ) ), size = argument( '--size', 'small' );
 	if ( ! [ 'small', 'medium', 'large' ].includes( size ) ) throw new Error( `--size takes small, medium or large, not ${ size }` );
 	const threads = Number( argument( '--threads', String( Math.max( 1, Math.min( 8, availableParallelism() - 4 ) ) ) ) );
 	const { THREE, SunShadow, RefractedSun, IslandGround } = await loadConsumers();

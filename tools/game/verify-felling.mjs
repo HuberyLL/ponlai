@@ -71,7 +71,7 @@ import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { CRITICAL_NEED } from '../../packages/game/sim/needs.ts';
 import { RESLEEP_WITHIN } from '../../packages/game/sim/content/sleep.ts';
 import { FAULTS_TOO } from './planted-faults.mjs';
-import { HOUR, eventsOf, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
+import { HOUR, cellNear, eventsOf, placeFirst, run, supply, unanswered, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
 const USAGE = 'usage: node tools/game/verify-felling.mjs [--world 2:small] (see the header)';
@@ -433,7 +433,15 @@ function storyD( { skip, nudge, stood } = {} ) {
 			v.prev = { ...reach };
 
 		}
-		if ( what === 'a site' ) assert.equal( sim.placeBlueprint( 'chest', cell.x, cell.z ), null, 'a chest placed on the felled pine\'s ground' );
+		if ( what === 'a site' ) {
+
+			// (whoever felled it and the logs that fell are out of the way first, wherever round the pine they were)
+			v.pos = { ...cellNear( sim, cell, 6 ) };
+			v.prev = { ...v.pos };
+			sim.state.piles = sim.state.piles.filter( ( p ) => Math.hypot( p.x - cell.x, p.z - cell.z ) > 4 );
+			assert.equal( sim.placeBlueprint( 'chest', cell.x, cell.z ), null, 'a chest placed on the felled pine\'s ground' );
+
+		}
 		let stoodUnder = false;
 		wait( sim, v, 2 * HOUR, ( s ) => {
 

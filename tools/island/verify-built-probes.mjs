@@ -40,7 +40,6 @@
 // sources.
 //
 // Exit codes: 0 every check passed, or the run was skipped; 1 a check failed.
-import '../kit/qos.mjs'; // first: the bakes run with the application policy
 import '../kit/help.mjs';
 import { performance } from 'node:perf_hooks';
 import { bakeChunkProbes, buildChunk, landField, landWindow, windowFootprint } from '../../packages/island/world/Chunks.ts';
@@ -52,7 +51,7 @@ import {
 	COLUMNS, LAMP_FLOATS, LEVELS, PROBE_WINDOW, SPACING, chunkColumns, columnRanges, lampReaches, mergeProbes, nameLampRecords, refillProbes, writeChunkProbes,
 } from '../../packages/island/world/AmbientProbes.ts';
 import { LAMP_INDEX, LAMP_VEC4S, PROBE_STRIDE } from '../../packages/render/data.ts';
-import { verifyCache } from './verify-cache.mjs';
+import { verifyCache, worldTurn } from './verify-cache.mjs';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 
 await simplifierReady;
@@ -69,6 +68,7 @@ const LAMP = { height: 0.8, intensity: [ 1, 0.45, 0.15 ], range: 12 };
 
 const cache = verifyCache( import.meta.url );
 cache.check();
+await worldTurn();
 const seed = Number( argument( '--seed', '1' ) ), size = argument( '--size', 'small' );
 if ( ! [ 'small', 'medium', 'large' ].includes( size ) ) throw new Error( `--size takes small, medium or large, not ${ size }` );
 const started = performance.now();

@@ -46,7 +46,8 @@ try {
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' ) errors.push( m.text() ); } );
 	page.on( 'response', ( r ) => { if ( r.status() >= 400 ) failures.push( `${ r.status() } ${ r.url() }` ); } );
 	page.on( 'requestfailed', ( r ) => failures.push( r.url() ) );
-	await page.goto( reviewUrl( `${ base }/?debug&paused&t=12&dpr=1` ) );
+	// the script's copies stay, so that the check of the normals has them to read
+	await page.goto( reviewUrl( `${ base }/?debug&paused&t=12&dpr=1&flags=dropUploaded:false` ) );
 	await page.waitForFunction( () => window.__THREE_GAME_DIAGNOSTICS__?.frame > 150, null, { timeout: 60000 } );
 	const inspect = await page.evaluate( () => {
 		const s = window.__PONLAI__;

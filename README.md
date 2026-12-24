@@ -22,7 +22,6 @@
 Ponlai is a physically based render pipeline for the web, built on three.js and WebGPU. This
 repository uses it to render a small island in the open sea: deep, clear water, rugged rocks and a
 meadow swaying in the wind, all lit by a physically based sun and sky.
-Its look draws on an eastern aesthetic, inspired by Ghost of Tsushima.
 
 <!-- markdownlint-disable-next-line MD034 -->
 https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d

@@ -5,7 +5,7 @@ import { interruptActivity, stepActivity } from './activities.ts';
 import { dayOf, hourOf } from './clock.ts';
 import type { SimEvent } from './events.ts';
 import { Grid } from './grid.ts';
-import { answeredNeeds, fallNeeds, setNeed } from './needs.ts';
+import { CRITICAL_NEED, answeredNeeds, fallNeeds, setNeed } from './needs.ts';
 import { fillBody, makeBody } from './body.ts';
 import { findPath, goalAt } from './path.ts';
 import { placeBuilding } from './buildings.ts';
@@ -283,7 +283,6 @@ export class Sim {
 			if ( ( state.systems.clock.tick - v.born ) % SECONDS_PER_YEAR === 0 ) this.abilities.delete( v.id );
 			const air = airAt( this, v.pos );
 			const fell = fallNeeds( v.needs, air, this.falling );
-			if ( fell ) for ( const need of fell ) this.emit( { kind: 'need', tick: state.systems.clock.tick, who: v.id, need } );
 			stepTemperature( v, air, bearableRange( this, v ) );
 			// the harms of the states the body is in now; walking and acting by the abilities as of
 			// the last tick's end
@@ -294,6 +293,9 @@ export class Sim {
 			look( this, v );
 			advanceAction( this, v );
 			stepActivity( this, v );
+			// (told once the tick's gains are in: what a sleeper loses it gets back in the same tick, so
+			// its energy rising through the line has not fallen to it)
+			if ( fell ) for ( const need of fell ) if ( v.needs[ need ] <= CRITICAL_NEED ) this.emit( { kind: 'need', tick: state.systems.clock.tick, who: v.id, need } );
 			seeStores( this, v );
 
 		}

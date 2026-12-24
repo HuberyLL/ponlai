@@ -58,6 +58,9 @@
 // captures by decoded pixels. Under --frames n the loop runs between the screenshots and stops for
 // each.
 //
+// A page that will not get there is given up before --timeout (tools/kit/capture-browser.mjs
+// `orLost`): it would hold its GPU slot for nothing. The message holds the page's own errors.
+//
 // Evals. --eval and --eval-ready take probe's forms and scope (tools/kit/page-eval.mjs: an
 // expression, a function or statements with a `return`, `await` in all three; `P`, `D`,
 // `frames( n )`, `sleep( ms )`, `until( fn, timeoutMs )`), so an eval waits with `await until( ...
@@ -85,6 +88,8 @@
 // - The GPU slot is leased (`leaseGpuLock`, docs/reference/gpu-lock.md): the worker may give it up
 //   before a view once it has held it for --lease seconds; --lease 0 frees it after every view. The
 //   lease changes when views run, never what they render.
+// - Its page is one of the few that may be open at once (capture-browser.mjs): with another tool
+//   waiting for a place, the worker ends after PAGE_LEASE and capture-set starts a fresh one.
 // - A view that fails (a timeout, a page or console error, a crash, no answer within three times
 //   --timeout plus a minute) ends the worker: the page is not trusted after it, and capture-set
 //   retries the view on a fresh page. The worker says when the view holds its GPU slot (`locked`),
@@ -114,10 +119,10 @@
 // paused capture takes about 5-7 s alone.
 //
 // Exit codes: 0 captured; 1 an eval threw, the page threw or logged an error, a request failed
-// (the screenshot is still written), or a wait timed out; 2 --worker without capture-set's IPC channel.
+// (the screenshot is still written), the page was given up or a wait timed out; 2 --worker without capture-set's IPC channel.
 import './help.mjs';
 import { acquireGpuLock, leaseGpuLock, releaseGpuLock } from './gpu-lock.mjs';
-import { LAUNCH_ARGS, launchCapture, waitForScene, waitForSettled, waitForStable, stableOptions, stopLoop, startLoop, pngCapturer, READY_FRAMES } from './capture-browser.mjs';
+import { LAUNCH_ARGS, PAGE_LEASE, launchCapture, pageWanted, orLost, waitForScene, waitForSettled, waitForStable, stableOptions, stopLoop, startLoop, pngCapturer, READY_FRAMES } from './capture-browser.mjs';
 import { evalSource, runInPage } from './page-eval.mjs';
 import { patient, playing } from './playing.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -231,6 +236,9 @@ async function loadToWorld( page, url ) {
 	return await page.evaluate( ( n ) => window[ n.world ] !== undefined, PAGE ) ? Date.now() - started : null;
 
 }
+
+/** A capture that came to nothing: the reason, and what the page said. */
+const why = ( what, error, record ) => [ `${ what }: ${ error.message ?? error }`, ...record.errors.slice( 0, 12 ), ...record.failures.slice( 0, 12 ) ].join( '\n' );
 
 const failed = ( record ) => record.evalFailed || record.errors.some( ( e ) => e.startsWith( 'pageerror:' ) || e.startsWith( 'error:' ) ) || record.failures.length > 0;
 
@@ -412,11 +420,16 @@ if ( ! worker ) {
 		// (beside the user's game one page starts at a time, its world's generation included)
 		const early = playing();
 		if ( early ) await acquireGpuLock( `capture ${ name }`, { shared: sharedFor( query ) } );
-		await loadToWorld( session.page, url );
+		await orLost( session.page, session.record().errors, loadToWorld( session.page, url ) );
 		if ( ! early ) await acquireGpuLock( `capture ${ name }`, { shared: sharedFor( query ) } );
-		const shot = await captureView( session, { url, query, evals: [], steps: argEvals, readySteps: readyEvals, out: `${ captures }/${ name }`, mode: 'load' } );
+		const shot = await orLost( session.page, session.record().errors, captureView( session, { url, query, evals: [], steps: argEvals, readySteps: readyEvals, out: `${ captures }/${ name }`, mode: 'load' } ) );
 		console.log( report( shot ) );
 		if ( failed( shot.record ) ) process.exitCode = 1;
+
+	} catch ( error ) {
+
+		console.error( why( name, error, session.record() ) );
+		process.exitCode = 1;
 
 	} finally {
 
@@ -443,6 +456,7 @@ if ( ! worker ) {
 	const viewDeadline = timeout * 3 + 60000;
 	const lease = Number( opt( 'lease', LEASE ) ) * 1000;
 	const session = await openPage( { viewport: { width: W, height: H }, deviceScaleFactor: Number( opt( 'scale', 1 ) ) } );
+	const opened = Date.now();
 	let jump = false, previous = null;
 	try {
 
@@ -463,13 +477,13 @@ if ( ! worker ) {
 
 				try {
 
-					worldMs = await loadToWorld( session.page, url ) ?? 0;
+					worldMs = await orLost( session.page, session.record().errors, loadToWorld( session.page, url ) ) ?? 0;
 
 				} catch ( error ) {
 
 					// a view that fails during the world's generation sends its failed `shot` with no
 					// `locked` before it
-					await send( { type: 'shot', key, mode, from: previous, seconds: ( Date.now() - started ) / 1000, lockSeconds: 0, ok: false, log: `${ key }: its world did not load: ${ error.message ?? error }` } );
+					await send( { type: 'shot', key, mode, from: previous, seconds: ( Date.now() - started ) / 1000, lockSeconds: 0, ok: false, noPage: true, log: why( `${ key }: its world did not load`, error, session.record() ) } );
 					break;
 
 				}
@@ -481,13 +495,14 @@ if ( ! worker ) {
 			let result;
 			try {
 
-				const shot = await within( captureView( session, { url, query, evals, steps: argEvals, readySteps: readyEvals, out, mode,
-					pageInfo: async () => ( { visit: index, mode, from: previous, pid: process.pid, ...( mode === 'load' ? { worldMs } : {} ), lockMs, ...( kept ? { lockKept: true } : {} ), ms: Date.now() - started - worldMs - lockMs, memory: await pageMemory( session.page ) } ) } ), patient( viewDeadline ), `view ${ key }` );
+				const shot = await orLost( session.page, session.record().errors, within( captureView( session, { url, query, evals, steps: argEvals, readySteps: readyEvals, out, mode,
+					pageInfo: async () => ( { visit: index, mode, from: previous, pid: process.pid, ...( mode === 'load' ? { worldMs } : {} ), lockMs, ...( kept ? { lockKept: true } : {} ), ms: Date.now() - started - worldMs - lockMs, memory: await pageMemory( session.page ) } ) } ), patient( viewDeadline ), `view ${ key }` ) );
 				result = { ok: ! failed( shot.record ), log: report( shot ) };
 
 			} catch ( error ) {
 
-				result = { ok: false, log: `${ key }: ${ error.message ?? error }` };
+				const up = await within( session.page.evaluate( ( handle ) => !! window[ handle ], PAGE.handle ), 5000, 'the page' ).catch( () => false );
+				result = { ok: false, noPage: mode === 'load' && ! up, log: why( key, error, session.record() ) };
 
 			} finally {
 
@@ -504,6 +519,8 @@ if ( ! worker ) {
 			await send( { type: 'shot', key, mode, from: previous, seconds: ( Date.now() - started - worldMs - lockMs ) / 1000, lockSeconds: lockMs / 1000, worldSeconds: worldMs / 1000, ...result } );
 			// a failed view leaves a page not to be trusted
 			if ( ! result.ok || ! jump || onePerPage || last ) { releaseGpuLock(); break; }
+			// another tool waits for a place among the open pages: capture-set goes on with a fresh worker
+			if ( Date.now() - opened > PAGE_LEASE && pageWanted() ) { releaseGpuLock(); break; }
 			previous = key;
 
 		}

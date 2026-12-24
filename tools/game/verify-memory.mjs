@@ -78,6 +78,8 @@ import '../kit/help.mjs';
 import '../kit/qos.mjs';
 import { assert } from '../kit/assert-count.mjs';
 import { HOUR, acquaint, cellNear, inland, input, placeFirst, showAround, supply } from './game-fixture.mjs';
+import { apartWithRoom, gap, groundWhere, growingWhere } from './places.mjs';
+import { reachable } from '../../packages/game/sim/resources.ts';
 import { checkParts } from './planted-faults.mjs';
 
 const MEMORY = 'brain/Remembering.ts';
@@ -208,6 +210,10 @@ function standAt( sim, v, p, d ) {
 	Object.assign( v, { pos: { ...c }, prev: { ...c }, path: null, action: null } );
 
 }
+
+/** something of a kind that grows out of sight of every built building, so by no landmark but one
+ * given with the event */
+const unbuilt = ( m, sim, kind ) => growingWhere( sim, kind, `${ kind } out of sight of the check's buildings`, ( r ) => ! m.landmarkAt( sim.state, r, m.SIGHT ) );
 
 /** every promise settled, so what was answered is acted on */
 const settle = () => new Promise( ( resolve ) => setImmediate( resolve ) );
@@ -416,7 +422,7 @@ const parts = {
 			let at = day( 5, 8 );
 			const tell = ( v_, e ) => {
 
-				const event = { tick: at, ...e }, landmark = m.landmarkOf( sim, event );
+				const event = { tick: at, ...e }, landmark = event.landmark ?? m.landmarkOf( sim, event );
 				if ( landmark ) event.landmark = landmark;
 				const names = m.namesOf( sim, event );
 				v_.recent.push( { event: names ? { ...event, names } : event } );
@@ -572,7 +578,7 @@ const parts = {
 			reads( 'what he took from the land and left lying: all of it where it is heavy, else what his hands had no room for', () => {
 
 				pick( 5, 3 ); said( w.id, 'x' ); pick( 4, 3 ); said( w.id, 'x' ); did( 'harvest', { way: 'gather', place: 'stone' }, { got: 3 } ); said( w.id, 'x' ); did( 'harvest', { way: 'gather', place: 'stone' }, { got: 1 } );
-				said( w.id, 'x' ); did( 'harvest', { way: 'fell', place: sim.resources.list.find( ( r ) => r.kind === 'bamboo' ).id }, { got: 6 } );
+				said( w.id, 'x' ); did( 'harvest', { way: 'fell', place: unbuilt( m, sim, 'bamboo' ).id }, { got: 6 } );
 
 			}, [ '我从灌木丛里找出了5根树枝，拿了3根，剩下2根留在了那儿的地上。', '小禾对我说：“x”', '我从灌木丛里找出了4根树枝，拿了3根，剩下1根留在了那儿的地上。', '小禾对我说：“x”', '我从石堆里搬出了3块石头，放在了旁边的地上。', '小禾对我说：“x”', '我从石堆里搬出了1块石头，放在了旁边的地上。', '小禾对我说：“x”', '我在做了记号的那片竹林砍了6根竹竿，都留在了那儿的地上。' ],
 			[ 'I gathered 5 branches from the bushes, took 3, and left the other 2 on the ground there.', 'Ruth said to me, "x"', 'I gathered 4 branches from the bushes, took 3, and left the other one on the ground there.', 'Ruth said to me, "x"', 'I pulled 3 rocks out of the rock pile and left them on the ground beside it.', 'Ruth said to me, "x"', 'I pulled a rock out of the rock pile and left it on the ground beside the pile.', 'Ruth said to me, "x"', 'I cut 6 bamboo poles from the marked bamboo and left them on the ground there.' ] );
@@ -590,10 +596,11 @@ const parts = {
 
 			}, [ '我在做箱子。', '小禾对我说：“x”', '我把箱子做好了，就在火堆旁边。', '我和小禾把箱子做好了，就在火堆旁边。', '小禾和阿凯把箱子做好了，就在火堆旁边。', '我和小禾、阿凯把箱子做好了，就在火堆旁边。' ],
 			[ 'I worked on the chest for a while.', 'Ruth said to me, "x"', 'I finished building the chest, by the campfire.', 'Ruth and I finished building the chest, by the campfire.', 'Ruth and Tom finished building the chest, by the campfire.', 'Ruth, Tom and I finished building the chest, by the campfire.' ] );
-			const grows = ( kind ) => sim.resources.list.find( ( r ) => r.kind === kind ).id, cleared = ( kind, action, by ) => tell( v, { kind: 'unmarked', place: grows( kind ), action, done: true, by } );
+			const grows = ( kind ) => unbuilt( m, sim, kind ).id;
+			const cleared = ( kind, action, by, landmark ) => tell( v, { kind: 'unmarked', place: grows( kind ), action, done: true, by, ...landmark && { landmark } } );
 			reads( 'whose take ended a mark: another\'s by name, his own tree not told twice, and what he took the last of', () => {
 
-				cleared( 'pine', 'fell', w.id ); cleared( 'pine', 'fell', v.id ); cleared( 'bamboo', 'fell', w.id ); cleared( 'shrub', 'gather', w.id ); cleared( 'palm', 'gather', w.id ); cleared( 'stone', 'gather', w.id ); cleared( 'shrub', 'gather', v.id );
+				cleared( 'pine', 'fell', w.id ); cleared( 'pine', 'fell', v.id ); cleared( 'bamboo', 'fell', w.id ); cleared( 'shrub', 'gather', w.id ); cleared( 'palm', 'gather', w.id ); cleared( 'stone', 'gather', w.id, { place: bed } ); cleared( 'shrub', 'gather', v.id );
 
 			}, [ '小禾把做了记号的那棵松树砍倒了，木头留在了树倒的地方。', '小禾把做了记号的那片竹林砍完了。', '小禾把做了记号的那片灌木丛的树枝捡完了。', '小禾把做了记号的那棵椰子树上的椰子摘完了。', '小禾把床附近那堆做了记号的石头搬完了，都放在了旁边的地上。', '做了记号的那片灌木丛捡光了。' ],
 			[ 'Ruth cut down the marked pine tree and left the logs where it fell.', 'Ruth finished cutting the marked bamboo.', 'Ruth finished picking up the branches from the marked bushes.', 'Ruth finished picking the coconuts from the marked coconut tree.', 'Ruth finished pulling the rocks out of the marked rock pile near the bed and left them on the ground beside it.', 'The marked bushes had no branches left.' ] );
@@ -692,24 +699,28 @@ const parts = {
 			const zh = language === 'zh-CN', sim = m.newGame( inland, { seed: 3, bodies: ADULTS, language, names: zh ? { player: '岛主', people: '岛民', island: '蓬莱' } : { player: 'Chief', people: 'islanders', island: 'Penglai' } } ), [ v, w, x ] = sim.state.villagers;
 			[ v, w, x ].forEach( ( one, i ) => one.name = ( zh ? [ '石头', '小禾', '阿凯' ] : [ 'Rock', 'Ruth', 'Tom' ] )[ i ] );
 			acquaint( sim );
-			const { clock } = sim.state.systems, gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z ), of = ( kind ) => sim.resources.list.find( ( r ) => r.kind === kind );
+			const { clock } = sim.state.systems, of = ( kind ) => unbuilt( m, sim, kind );
 			clock.tick = m.tickAt( 5, 8 * 60, clock.startHour );
 			// a building placed on the first ground that takes it about `d` metres from p, and built
-			const put = ( kind, p, d ) => {
+			const put = ( kind, p, d, fits = () => true ) => {
 
-				const { id } = placeFirst( sim, kind, ( x_, z ) => Math.abs( Math.hypot( x_ - p.x, z - p.z ) - d ) );
+				const { id } = placeFirst( sim, kind, ( x_, z ) => fits( { x: x_, z } ) ? Math.abs( gap( { x: x_, z }, p ) - d ) : Infinity );
 				return sim.state.buildings.find( ( b ) => b.id === id );
 
 			};
 			const build = ( b ) => ( b.worked = m.buildingKind( b.kind ).work, showAround( sim ), b );
-			const shrub = of( 'shrub' ), pine = of( 'pine' ), fire = build( put( 'campfire', shrub, 3 ) ), mark = ( p, but ) => m.landmarkAt( sim.state, p, m.SIGHT, but );
+			// a fire by the one and a chest by the other, neither in sight of anything beside the other, and one of
+			// each kind that grows out of sight of both (`of`)
+			const away = ( a, b ) => [ 'shrub', 'palm', 'bamboo', 'stone' ].every( ( kind ) => sim.resources.list.some( ( r ) => r.kind === kind && reachable( sim, r ) && Math.min( gap( r, a ), gap( r, b ) ) > m.SIGHT + 2 * m.CLOSE ) );
+			const [ shrub, pine ] = apartWithRoom( sim, 'shrub', 'pine', 2 * ( m.SIGHT + m.CLOSE ), 8, away ), fire = build( put( 'campfire', shrub, 3 ) ), mark = ( p, but ) => m.landmarkAt( sim.state, p, m.SIGHT, but );
 			// the rule
 			assert.ok( gap( fire, shrub ) <= m.CLOSE && gap( fire, pine ) > 2 * m.SIGHT, `the check's fire stands beside the bushes and far from the tree (${ gap( fire, shrub ) } m, ${ gap( fire, pine ) } m)` );
 			assert.deepEqual( mark( cellNear( sim, fire, 3 ) ), { place: fire.id, close: true }, 'within a few metres of a built building a thing is beside it' );
 			assert.deepEqual( mark( cellNear( sim, fire, 12 ) ), { place: fire.id }, 'farther, and in sight of it, a thing is near it' );
 			assert.equal( mark( cellNear( sim, fire, m.SIGHT + 5 ) ), undefined, 'out of sight of every building there is no landmark' );
 			assert.equal( mark( fire, fire.id ), undefined, 'a building is never its own landmark' );
-			const bed = put( 'bed', fire, 4 );
+			// (on the fire's side away from the bushes, which stay by the fire)
+			const beyond = ( p ) => gap( shrub, p ) > gap( shrub, fire ), bed = put( 'bed', fire, 4, beyond );
 			assert.ok( gap( bed, fire ) <= m.CLOSE, `the check's bed is to stand beside the fire (${ gap( bed, fire ) } m)` );
 			assert.deepEqual( mark( bed ), { place: fire.id, close: true }, 'a site is no landmark, not even of itself' );
 			const chest = build( put( 'chest', pine, 4 ) );
@@ -744,7 +755,7 @@ const parts = {
 			}, [ '我在火堆旁边的灌木丛那儿捡了4根树枝，搬到了要搭床的地方。' ], [ 'I picked up 4 branches from the bushes by the campfire and carried them to the spot marked for the bed.' ] );
 			reads( 'where the site another brought something to is', () => happens( { kind: 'outcome', who: w.id, call: { tool: 'do', args: { place: bed.id, action: 'put' } }, outcome: 'done', result: { ok: true }, moved: { [ w.id ]: { log: - 2 } } } ),
 				[ '小禾把2根木头搬到了火堆旁边要搭床的地方。' ], [ 'Ruth carried 2 logs to the spot marked for the bed, by the campfire.' ] );
-			reads( 'where the player set out a building, and all it takes', () => put( 'bed', fire, 4 ), [ '岛主想搭一张床，在火堆旁边划好了地方，一共要4根木头、3根竹竿。' ], [ 'Chief marked out a spot for a bed by the campfire. It takes 4 logs and 3 bamboo poles.' ] );
+			reads( 'where the player set out a building, and all it takes', () => put( 'bed', fire, 4, beyond ), [ '岛主想搭一张床，在火堆旁边划好了地方，一共要4根木头、3根竹竿。' ], [ 'Chief marked out a spot for a bed by the campfire. It takes 4 logs and 3 bamboo poles.' ] );
 			reads( 'where a building was built, and by whom', () => happens( { kind: 'built', building: build( bed ).id, of: 'bed', by: [ w.id ] } ), [ '小禾把第一张床搭好了，就在火堆旁边。' ], [ 'Ruth finished building the first bed, by the campfire.' ] );
 			assert.deepEqual( mark( fire ), { place: fire.id, close: true }, 'of two built buildings in sight, the nearest one is the landmark' );
 			// the tree by the chest: marked, felled, its mark wiped off, by the game's own marks
@@ -760,13 +771,15 @@ const parts = {
 			reads( 'which of each kind the player wiped the mark off', () => each.forEach( ( [ kind, action ] ) => happens( { kind: 'unmarked', place: of( kind ).id, action, done: false, landmark: beside } ) ), [ '岛主把火堆旁边那片灌木丛上的记号抹掉了。', '岛主把火堆旁边那棵椰子树上的记号抹掉了。', '岛主把火堆旁边那片竹林上的记号抹掉了。', '岛主把火堆旁边那堆石头上的记号抹掉了。' ], [ 'Chief wiped the mark off the bushes by the campfire.', 'Chief wiped the mark off the coconut tree by the campfire.', 'Chief wiped the mark off the bamboo by the campfire.', 'Chief wiped the mark off the rock pile by the campfire.' ] );
 			reads( 'which of each kind had nothing left', () => each.forEach( ( [ kind, action ] ) => happens( { kind: 'unmarked', place: of( kind ).id, action, done: true, landmark: beside } ) ), [ '火堆旁边那片做了记号的灌木丛捡光了。', '火堆旁边那棵做了记号的椰子树摘光了。', '火堆旁边那片做了记号的竹林砍光了。', '火堆旁边那堆做了记号的石头捡光了。' ], [ 'The marked bushes by the campfire had no branches left.', 'The marked coconut tree by the campfire had no coconuts left.', 'The marked bamboo by the campfire was all cut.', 'The marked rock pile by the campfire had no rocks left.' ] );
 			// farther off, and out of sight
-			standAt( sim, v, fire, 12 );
+			const byFire = ( p ) => sim.state.buildings.every( ( b ) => gap( b, p ) >= gap( fire, p ) );
+			const off = ( d ) => groundWhere( sim, fire, `ground ${ d } m from the check's fire with no building nearer`, ( p ) => gap( fire, p ) >= d && byFire( p ) );
+			standAt( sim, v, off( 12 ), 0 );
 			reads( 'farther from the landmark it is near it', () => {
 
 				did( 'repose' ); did( 'trail', { place: w.id } );
 
 			}, [ '我在火堆附近坐了一会儿。', '我跟着小禾走了一段，走到了火堆附近。' ], [ 'I sat near the campfire for a while.', 'I followed Ruth for a while, to a spot near the campfire.' ] );
-			standAt( sim, v, fire, m.SIGHT + 5 );
+			standAt( sim, v, groundWhere( sim, fire, 'ground out of sight of the check\'s buildings', ( p ) => sim.state.buildings.every( ( b ) => gap( b, p ) > m.SIGHT + 1 ) ), 0 );
 			reads( 'out of sight of every building the sentence says no place', () => {
 
 				did( 'repose' ); did( 'doze', { place: 'ground' } );
@@ -775,11 +788,11 @@ const parts = {
 			reads( 'where the thing stands is what counts, wherever he is', () => did( 'harvest', { way: 'gather', place: shrub.id }, { got: 2, changed: { branch: 2 } } ), [ '我在火堆旁边的灌木丛那儿捡了2根树枝。' ], [ 'I picked up 2 branches from the bushes by the campfire.' ] );
 			reads( 'things done at different landmarks are different lines', () => {
 
-				standAt( sim, v, fire, 3 ); did( 'repose' ); standAt( sim, v, chest, 3 ); did( 'repose' );
+				standAt( sim, v, off( 3 ), 0 ); did( 'repose' ); standAt( sim, v, chest, 3 ); did( 'repose' );
 
 			}, [ '我在火堆旁边坐了一会儿。', '我在箱子旁边坐了一会儿。' ], [ 'I sat by the campfire for a while.', 'I sat by the chest for a while.' ] );
 			v.recent = [];
-			standAt( sim, v, fire, 12 ); did( 'repose' ); put( 'chest', fire, 12 );
+			standAt( sim, v, off( 12 ), 0 ); did( 'repose' ); put( 'chest', fire, 12, byFire );
 			const before = read(), spot = v.pos, second = build( put( 'campfire', spot, 2 ) );
 			assert.ok( gap( second, spot ) < gap( fire, spot ), 'the check\'s second fire stands nearer him than the first' );
 			assert.deepEqual( before, zh ? [ '我在火堆附近坐了一会儿。', '岛主想做一个箱子，在火堆附近划好了地方，一共要20根树枝。' ] : [ 'I sat near the campfire for a while.', 'Chief marked out a spot for a chest near the campfire. It takes 20 branches.' ], `what he did and what the player set out, near the fire (${ language })` );

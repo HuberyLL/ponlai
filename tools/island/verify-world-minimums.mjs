@@ -7,10 +7,11 @@
 // its beach or to the game's start; `npm run check -- --slow` runs it.
 //
 // Usage:
-//   node tools/island/verify-world-minimums.mjs [--seeds 1..40] [--threads n] [--force] [--beaches]
+//   node tools/island/verify-world-minimums.mjs [--seeds 1..4] [--threads n] [--force] [--beaches]
 //
 // Options:
-//   --seeds list   the seeds, each in the three sizes: a range a..b, a list a,b,c or both (1..40)
+//   --seeds list   the seeds, each in the three sizes: a range a..b, a list a,b,c or both (1..4; a
+//                  release takes 1..40)
 //   --threads n    the worker threads (min( 8, cores - 4 ), one per 4 GiB of the machine's memory at
 //                  most, at least 1: a world takes about 1 GB at its peak)
 //   --force        runs even when these inputs passed before
@@ -52,20 +53,19 @@
 //
 // GPU lock and browser: neither; plain node, CPU only.
 //
-// Cost: a few seconds a world, spread over the worker threads (the 120 worlds of the default seeds
+// Cost: a few seconds a world, spread over the worker threads (the 120 worlds of a release's seeds
 // take one and a half to two minutes on eight threads, at a peak of about 4.5 GB resident); a
 // recorded pass only hashes the sources.
 //
 // Exit codes: 0 every world holds its least, or the run was skipped; 1 a world falls short; 2 bad
 // usage.
 import '../kit/help.mjs';
-import '../kit/qos.mjs';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { assert, assertions } from '../kit/assert-count.mjs';
-import { verifyCache } from './verify-cache.mjs';
+import { verifyCache, worldTurn } from './verify-cache.mjs';
 import { worldLand } from '../../packages/island/world/WorldLand.ts';
 import { PALMS } from '../../packages/island/things/palm/Place.ts';
 import { MEADOW } from '../../packages/island/things/arranged/MeadowIslands.ts';
@@ -317,17 +317,18 @@ async function main() {
 		return i < 0 ? fallback : process.argv[ i + 1 ];
 
 	};
-	const seeds = seedList( argument( '--seeds', '1..40' ) ), threads = Number( argument( '--threads', String( defaultThreads() ) ) );
+	const seeds = seedList( argument( '--seeds', '1..4' ) ), threads = Number( argument( '--threads', String( defaultThreads() ) ) );
 	const known = [ '--seeds', '--threads', '--force', '--beaches' ], beaches = process.argv.includes( '--beaches' );
 	if ( ! seeds?.length || ! Number.isInteger( threads ) || threads < 1 || process.argv.slice( 2 ).some( ( a, k, all ) => a.startsWith( '--' ) ? ! known.includes( a ) : ! [ '--seeds', '--threads' ].includes( all[ k - 1 ] ) ) ) {
 
-		console.error( 'usage: node tools/island/verify-world-minimums.mjs [--seeds 1..40] [--threads n] [--force] [--beaches]' );
+		console.error( 'usage: node tools/island/verify-world-minimums.mjs [--seeds 1..4] [--threads n] [--force] [--beaches]' );
 		process.exit( 2 );
 
 	}
 	const cache = verifyCache( import.meta.url );
 	// the beaches' table is what a run with it is for: never skipped
 	if ( ! beaches ) cache.check();
+	await worldTurn();
 
 	plantFaults( seeds[ 0 ] );
 

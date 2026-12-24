@@ -95,7 +95,7 @@ import path from 'node:path';
 import { acquireGpuLock, releaseGpuLock, gpuUtilisation } from '../gpu-lock.mjs';
 import { viewTable, clipTable } from './tables.mjs';
 import { selectViews, viewQuery } from './adhoc.mjs';
-import { launchCapture, waitForScene, waitForStable, stableOptions, decodePng, compareFrames, pngCapturer } from '../capture-browser.mjs';
+import { launchCapture, reservePage, orLost, waitForScene, waitForStable, stableOptions, decodePng, compareFrames, pngCapturer } from '../capture-browser.mjs';
 import PROJECT from '../../project.mjs';
 import { ROOT, outputDir } from '../root.mjs';
 import { reviewUrl } from '../page-query.mjs';
@@ -191,18 +191,18 @@ const url = `${ base }?${ query }`;
 await mkdir( outDir, { recursive: true } );
 const busy = await gpuUtilisation();
 const started = Date.now();
+await reservePage( { url } );
 await acquireGpuLock( `capture-clip ${ name }`, { shared: true } );
 let session = null, ready = null;
 const errors = [];
 let exitCode = 0;
 try {
 
-	const page = await open();
+	session = await launchCapture( { viewport: { width: W, height: H }, deviceScaleFactor: DSF, url } );
+	const page = await orLost( session.page, errors, open( session.page ) );
 
-	async function open() {
+	async function open( p ) {
 
-		session = await launchCapture( { viewport: { width: W, height: H }, deviceScaleFactor: DSF, url } );
-		const p = session.page;
 		p.on( 'console', ( m ) => { if ( options.verbose || m.type() === 'error' || m.type() === 'warning' ) errors.push( m.type() + ': ' + m.text() ); } );
 		p.on( 'pageerror', ( e ) => errors.push( 'pageerror: ' + e.message ) );
 		await p.goto( reviewUrl( url ) );

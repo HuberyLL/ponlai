@@ -23,7 +23,12 @@
 //
 // A tree that passed a list skips it: when the working tree holds exactly what is staged, the key
 // is that tree's hash with the node version. The world's verifiers also keep a record each, keyed
-// by the sources they load (tools/island/verify-cache.mjs holds both).
+// by the sources they load (tools/island/verify-cache.mjs holds both). And a check of the game, the
+// island or the render pipeline in the first list runs only when a file it read at its last pass has
+// changed (tools/repo/read-passes.mjs): a change to the picture does not prove the game's rules again.
+//
+// One check runs at a time on the machine; the others wait their turn, first come, first served. Its
+// processes keep the ordinary priority (docs/reference/gpu-lock.md, Process priority).
 //
 // Output: each check's output under a `[check] <name>` line, whole, in the list's order; then a
 // summary line and a line per check with pass or FAIL, its time and why it failed.
@@ -37,8 +42,11 @@ import { spawn, execFileSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appPolicy } from './kit/qos.mjs';
-import { passRecord } from './island/verify-cache.mjs';
+import { outputDir } from './kit/root.mjs';
+import PROJECT from './project.mjs';
+import { takeTurn } from './kit/turn.mjs';
+import { passRecord, storeDir } from './island/verify-cache.mjs';
+import { readPasses } from './repo/read-passes.mjs';
 
 const ROOT = path.resolve( path.dirname( fileURLToPath( import.meta.url ) ), '..' );
 
@@ -101,30 +109,36 @@ if ( tree && ! force && ! shard ) {
 }
 
 const checks = ( folder, ...names ) => names.map( ( name ) => [ `verify-${ name }`, node( `${ folder }/verify-${ name }.mjs` ) ] );
+// checks whose verdict is the files they read and nothing else
+const byFiles = ( folder, ...names ) => checks( folder, ...names ).map( ( [ name, command ] ) => [ name, command, readPasses( storeDir(), command[ 1 ] ) ] );
 const forced = force ? [ '--force' ] : [];
 
 // the longest first
 const quick = [
-	...checks( 'game', 'brain', 'felling', 'save', 'gathering', 'supply', 'memory', 'known' ),
+	...byFiles( 'game', 'brain', 'felling', 'save', 'gathering', 'supply', 'memory', 'known' ),
 	// (the build type-checks first; into a folder of its own, since a server may be serving dist/)
 	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build && npm run --silent build:template' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
 	[ 'lint', npm( 'lint' ) ],
 	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations' ),
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
-	...checks( 'game', 'game', 'invariants', 'weather-rules', 'islanders', 'gait', 'agent', 'sleep', 'talk', 'chat', 'building', 'explanations', 'live-minds',
+	...byFiles( 'game', 'game', 'invariants', 'weather-rules', 'islanders', 'gait', 'agent', 'sleep', 'talk', 'chat', 'building', 'explanations', 'live-minds',
 		'items', 'item-pictures', 'i18n', 'ink', 'player-settings', 'palette', 'opening' ),
-	...checks( 'island', 'world-seed', 'appendages' ),
-	...checks( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'graphics-options', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params' ),
+	...checks( 'island', 'world-seed' ),
+	...byFiles( 'island', 'appendages' ),
+	...checks( 'render', 'graphics-options' ),
+	...byFiles( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params' ),
 	...( list === 'full' || markdownStaged() ? [ [ 'lint:docs', npm( 'lint:docs' ) ] ] : [] ),
 ];
-// each spreads its own work over the cores, so they run one at a time; the arguments name the
-// worlds of the slow list, and a release takes the checks' own defaults
-const world = ( name, always, few ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...always, ...( list === 'release' ? [] : few ), ...forced ) ];
+// each spreads its own work over the cores, so they run one at a time. Run bare, a check takes the least
+// world that shows a fault, which is what a change waits for; the arguments name the worlds of the slow
+// list, then those of a release
+const world = ( name, always, few, whole = [] ) => [ `verify-${ name }`, node( `island/verify-${ name }.mjs`, ...always, ...( list === 'release' ? whole : few ), ...forced ) ];
 const worlds = [
-	world( 'sea-life', [ '--schools', '--birds', '--crabs' ], [ '--sizes', 'small,medium', '--seeds', '1' ] ),
-	world( 'world-chunks', [], [ '--lands', '1:small' ] ),
-	world( 'world-minimums', [], [ '--seeds', '1..4' ] ),
-	...[ 'plants-off', 'chunk-derived', 'built-probes' ].map( ( name ) => world( name, [], [] ) ),
+	world( 'sea-life', [ '--schools', '--birds', '--crabs' ], [ '--sizes', 'small,medium', '--seeds', '1' ], [ '--sizes', 'small,medium,large' ] ),
+	world( 'world-chunks', [], [], [ '--lands', '1:small,1:medium,1:large' ] ),
+	world( 'world-minimums', [], [], [ '--seeds', '1..40' ] ),
+	world( 'chunk-derived', [], [], [ '--size', 'medium' ] ),
+	...[ 'plants-off', 'built-probes' ].map( ( name ) => world( name, [], [] ) ),
 ];
 const slow = [
 	...[ 'gathering', 'felling' ].map( ( name ) => [ `verify-${ name } --world 2:small`, node( `game/verify-${ name }.mjs`, '--world', '2:small' ) ] ),
@@ -136,33 +150,47 @@ const apart = list === 'slow' || list === 'release';
 const cheap = apart ? share( slow ) : quick;
 const heavy = apart ? share( worlds ) : [];
 
-function run( name, [ cmd, args ] ) {
+// with the applications' priority they would hold back whatever has the ordinary one (kit/qos.mjs)
+const env = { ...process.env, [ `${ PROJECT.machine.envPrefix }QOS` ]: 'off' };
 
+function run( name, [ cmd, args ], passes = null ) {
+
+	const known = force ? null : passes?.known();
+	if ( known ) return { name, ok: true, out: '', seconds: 0, why: `its files as they passed on ${ known.time }` };
 	const t = performance.now();
-	const [ file, argv ] = appPolicy( cmd, args );
 	return new Promise( ( resolve ) => {
 
 		const out = [];
-		const child = spawn( file, argv, { cwd: ROOT, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
+		const child = spawn( cmd, args, { cwd: ROOT, env: passes?.env( env ) ?? env, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
 		child.stdout.on( 'data', ( b ) => out.push( b ) );
 		child.stderr.on( 'data', ( b ) => out.push( b ) );
 		const end = ( status, signal, error ) => resolve( { name, ok: status === 0, out: Buffer.concat( out ), seconds: ( performance.now() - t ) / 1000,
 			why: status === 0 ? '' : error ? error.message : signal ? `signal ${ signal }` : `exit ${ status }` } );
 		child.on( 'error', ( error ) => end( null, null, error ) );
-		child.on( 'close', ( status, signal ) => end( status, signal ) );
+		child.on( 'close', ( status, signal ) => { passes?.done( status === 0 ); end( status, signal ); } );
 
 	} );
 
 }
 
-const show = ( r ) => process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` );
+// One check at a time on the machine, whichever worktree starts it: each uses every core, and
+// several at once (a few branches merged together) leave none for what else the machine runs.
+const main = ( () => {
+
+	try { return path.dirname( execFileSync( 'git', [ 'rev-parse', '--path-format=absolute', '--git-common-dir' ], { cwd: ROOT, encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } ).trim() ); } catch { return ROOT; }
+
+} )();
+await takeTurn( path.join( outputDir( main, 'jobs' ), 'check-turns' ), { onWait: ( ahead ) => console.log( `[check] another check runs on this machine: waiting, ${ ahead } before this one` ) } );
+
+const show = ( r ) => r.out && process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` );
 const results = [];
 const start = performance.now();
 
 // A few at once: each only reads the tree, and a pass record is written to a file of its own and
 // renamed into place (tools/island/verify-cache.mjs). The outputs are printed in the list's order.
+// They leave nearly half of the cores: the machine also draws pages.
 const cores = availableParallelism();
-const slots = Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
+const slots = Math.max( 1, cores - Math.floor( cores * 0.45 ) );
 const done = new Array( cheap.length );
 let next = 0, shown = 0;
 await Promise.all( Array.from( { length: Math.min( slots, cheap.length ) }, async () => {

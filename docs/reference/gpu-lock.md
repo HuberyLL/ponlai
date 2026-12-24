@@ -12,6 +12,8 @@ of the lock) is the comment below the imports of `tools/kit/gpu-lock-impl.mjs`.
 Contents:
 
 - [Modes and slots](#modes-and-slots)
+- [Open pages](#open-pages)
+- [Work for the CPU](#work-for-the-cpu)
 - [Holding a slot](#holding-a-slot)
 - [The queue and the levels](#the-queue-and-the-levels)
 - [Copies of the lock](#copies-of-the-lock)
@@ -41,6 +43,43 @@ fourth adds hardly anything. The frames are identical at every page count. Probe
 points gain about 1.35 times with two pages and 1.4 times with three. With three pages, however, a
 reading sometimes differs from a lone probe's in the last digit. Two slots give most of the gain and
 keep the readings exact.
+
+## Open pages
+
+The lock counts the pages that draw. A page also holds its memory while it loads, waits and stands
+idle: up to 12 GB at ultra while it loads and 8 to 10 GB after, 4 GB of it textures and buffers on
+the GPU and over 1 GB the GPU driver's own while the page draws. A few pages too many and the
+machine swaps, and then every page waits for the disk while the CPU and the GPU stand half idle.
+`launchCapture` ([tools/kit/capture-browser.mjs](../../tools/kit/capture-browser.mjs)) therefore
+limits the pages open at once on the machine, one for each 18 GB of its memory; the others wait
+their turn before they start a browser. The number in
+`artifacts/.capture-profiles/<browser build>/limit` (of the main checkout) replaces that limit, and
+tools already waiting follow it.
+
+- A set gives its place up after four minutes when another tool waits, and goes on with a new page.
+- A bench of `tools/kit/look.mjs` that stands idle closes its page when another tool waits.
+- A script of your own that keeps a page open closes it when it stands idle and `pageWanted()` holds.
+- A tool that opens a page takes its place first (`reservePage`) and the GPU lock after it. The other
+  way round, tools could wait for each other for ever.
+
+A page loads faster when its world is made already. The dev servers of all worktrees share one store
+of generated worlds
+([tools/repo/vite-world-store.mjs](../../tools/repo/vite-world-store.mjs)), so a world is generated once
+for each state of the generator's sources.
+
+## Work for the CPU
+
+Threads that ask for more cores than the machine has make everything on it late, a virtual machine
+beside them first. The tools bound how much runs at once, and the checks keep the ordinary priority
+([Process priority](#process-priority)):
+
+- One `npm run check` at a time, on a little over half of the cores (`tools/check.mjs`).
+- One verifier that spreads its work over the cores at a time (`worldTurn` in
+  [tools/island/verify-cache.mjs](../../tools/island/verify-cache.mjs)). A new one calls it after its record
+  did not let it skip.
+- A captured page is told it has 8 cores, so it generates a world with 6 workers.
+
+A program started by hand has no such bound: give it one of its own (`blender -t 8`).
 
 ## Holding a slot
 
@@ -138,6 +177,12 @@ tools with the application policy instead. Every tool that imports `tools/kit/gp
 raise their own priority too. `gpu-lock.mjs run` and `job.mjs` start their commands with the
 application policy. A new CPU-heavy tool imports `tools/kit/qos.mjs` first; a one-off script runs
 through `node tools/kit/qos.mjs <command>`.
+
+The checks are the exception: `npm run check` and the verifiers that take a `worldTurn` keep the
+ordinary priority, that of a virtual machine on the same computer. With the application policy a check
+is about a tenth faster, but such a machine wakes up as much as a second late for as long as it runs.
+A priority below the ordinary one is no option: the utility class makes the same work take about
+three times as long.
 
 ## Headed runs
 

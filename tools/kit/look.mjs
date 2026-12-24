@@ -70,7 +70,9 @@
 //
 // GPU lock and browser: a headless page in a profile slot, run as a job (tools/kit/job.mjs; its log
 // is artifacts/jobs/look.log). It takes a shared slot of the GPU lock per look and frees it; between looks
-// the page's loop is stopped, so it draws nothing. `stop` ends the page and its server.
+// the page's loop is stopped, so it draws nothing. `stop` ends the page and its server. A bench idle for
+// more than ten seconds closes its page when another tool waits for a place among the open pages
+// (tools/kit/capture-browser.mjs); the next look loads it again.
 //
 // Cost: `start` a page load and the views; a look with numbers about two seconds a view; a look with
 // changed code a page load more (unless the open page takes it), and the compile of a large shader
@@ -97,6 +99,8 @@ const SHEET = 2000, TEXT = 18;
 // what tools/kit/img.py's sheet puts between tiles, and the label's row over each (its gap with it)
 const GAP = 4, BAR = TEXT + 12;
 const MAX_VIEWS = 6;
+// ms: a bench without a command for so long gives its page's place to a tool that waits for one
+const SPARE = 10000;
 // carries the bench's token (bench.json)
 const TOKEN = 'x-look-token';
 
@@ -174,6 +178,15 @@ const count = ( text, name ) => {
 const readState = () => { try { return JSON.parse( readFileSync( STATE, 'utf8' ) ); } catch { return null; } };
 const alive = ( pid ) => { try { process.kill( pid, 0 ); return true; } catch { return false; } };
 
+/** Whether a bench's job runs that does not answer yet: one that loads, or waits for a place among the open pages. */
+function starting() {
+
+	if ( ! existsSync( LOG ) ) return false;
+	const last = readFileSync( LOG, 'utf8' ).split( /^(?=\[job\] start )/m ).at( - 1 ), pid = Number( last.match( /^\[job\] start \S+ pid (\d+)/ )?.[ 1 ] );
+	return pid > 0 && ! /^\[done\] /m.test( last ) && alive( pid );
+
+}
+
 /** Prints the lines the bench answers with; returns its exit code. */
 function ask( state, command, o ) {
 
@@ -207,7 +220,7 @@ async function client( { command, o } ) {
 	const state = readState(), open = state && alive( state.pid );
 	if ( command === 'stop' ) {
 
-		if ( ! open ) { console.log( 'no bench is open' ); return 0; }
+		if ( ! open && ! starting() ) { console.log( 'no bench is open' ); return 0; }
 		return spawnSync( process.execPath, [ JOB, 'stop', LOG ], { stdio: 'inherit' } ).status ?? 1;
 
 	}
@@ -220,6 +233,7 @@ async function client( { command, o } ) {
 
 	}
 	if ( open ) throw new Usage( `a bench is open here (views ${ state.views.join( ', ' ) }): use it, or look.mjs stop` );
+	if ( starting() ) throw new Usage( `a bench of this checkout is starting, or waits for a place among the open pages (${ LOG }): wait for it, or look.mjs stop` );
 	// checked here, so that a wrong option costs no page
 	const { selectViews } = await import( './parity/adhoc.mjs' );
 	if ( ! o.views && ! o.view && ! o[ 'views-file' ] ) throw new Usage( 'start needs --views <a,b,c>, --view or --views-file' );
@@ -232,8 +246,10 @@ async function client( { command, o } ) {
 	rmSync( STATE, { force: true } );
 	const started = spawnSync( process.execPath, [ JOB, 'start', '--log', LOG, '--', process.execPath, SELF, 'bench', JSON.stringify( o ) ], { cwd: checkout, encoding: 'utf8' } );
 	if ( started.status !== 0 ) throw new Error( `the bench's job did not start:\n${ started.stderr }${ started.stdout }` );
-	for ( const deadline = Date.now() + 90000; ! readState(); ) {
+	for ( let deadline = Date.now() + 90000; ! readState(); ) {
 
+		// (the wait for a place among the open pages may last many minutes and is no failure)
+		if ( /waiting for a place\s*$/.test( readFileSync( LOG, 'utf8' ) ) ) deadline = Date.now() + 90000;
 		if ( Date.now() > deadline || /^\[done\] /m.test( readFileSync( LOG, 'utf8' ) ) ) throw new Error( `the bench did not start; its log ends:\n${ readFileSync( LOG, 'utf8' ).split( '\n' ).slice( - 12 ).join( '\n' ) }` );
 		await new Promise( ( r ) => setTimeout( r, 100 ) );
 
@@ -252,7 +268,7 @@ async function bench( o ) {
 	const { viewTable } = await import( './parity/tables.mjs' );
 	const { LookPage, StaleError } = await import( './look-page.mjs' );
 	const { leaseGpuLock, releaseGpuLock } = await import( './gpu-lock.mjs' );
-	const { decodePng, compareFrames } = await import( './capture-browser.mjs' );
+	const { decodePng, compareFrames, pageWanted } = await import( './capture-browser.mjs' );
 	const { encodePng } = await import( './png.mjs' );
 	const { requireDevServer } = await import( './dev-server.mjs' );
 
@@ -631,6 +647,8 @@ async function bench( o ) {
 			const values = { ...kept?.values, ...numbers( a.set ?? [] ) }, started = Date.now(), out = path.join( dir, `clip-${ ++ sheets }` );
 			await prove( page.sources.changed() );
 			const extra = [ o.q, tuneQuery( values ).slice( 1 ) ].filter( Boolean ).join( '&' );
+			// (the clip's page needs a place among the open ones, which this one may be holding)
+			await page.park();
 			// its table's clip for footage: the view's own pose, the scene running
 			const r = spawnSync( process.execPath, [ path.join( TOOLS, 'kit', 'parity', 'capture-clip.mjs' ), 'look', '--url', base, '--clip', 'shot', '--view', view, '--crops', '', '--full', 'all',
 				'--frames', String( frames ), '--every', String( every ), '--aa', o.aa ?? 'taa', '--quality', o.quality ?? PROJECT.quality, '--size', o.size, '--out', out, ...( extra ? [ '--q', extra ] : [] ) ], { cwd: checkout, encoding: 'utf8' } );
@@ -646,11 +664,19 @@ async function bench( o ) {
 	};
 
 	// one command at a time, each keeping the bench open for another --idle minutes
-	let queue = Promise.resolve(), idle = null;
+	let queue = Promise.resolve(), idle = null, since = Date.now();
+	// an idle bench still holds its page's gigabytes: it closes the page when another tool waits for one
+	setInterval( () => {
+
+		const waited = () => page.browser && Date.now() - since > SPARE && pageWanted();
+		if ( waited() ) queue = queue.then( async () => { if ( waited() ) { console.log( 'idle: the page gives its place to another tool' ); await page.park(); } } );
+
+	}, 2000 );
 	const rearm = () => {
 
+		since = Date.now();
 		clearTimeout( idle );
-		idle = setTimeout( async () => { console.log( `closed after ${ o.idle } min without a command` ); await page.browser.close().catch( () => {} ); process.exit( 0 ); }, Number( o.idle ) * 60000 );
+		idle = setTimeout( async () => { console.log( `closed after ${ o.idle } min without a command` ); await page.park(); process.exit( 0 ); }, Number( o.idle ) * 60000 );
 
 	};
 	const token = randomBytes( 32 ).toString( 'hex' );
@@ -666,10 +692,16 @@ async function bench( o ) {
 		request.on( 'end', () => { queue = queue.then( async () => {
 
 			clearTimeout( idle );
+			since = Infinity;
 			const command = commands[ request.url.slice( 1 ) ];
 			say = ( text ) => { console.log( text ); response.write( JSON.stringify( { say: text } ) + '\n' ); };
 			let exit = 2;
-			try { exit = command ? await command( JSON.parse( body ) ) : 2; } catch ( error ) {
+			try {
+
+				if ( ! page.browser && request.url === '/look' ) await page.open();
+				exit = command ? await command( JSON.parse( body ) ) : 2;
+
+			} catch ( error ) {
 
 				exit = error instanceof StaleError ? 3 : error instanceof Usage ? 2 : 1;
 				say( error.message );

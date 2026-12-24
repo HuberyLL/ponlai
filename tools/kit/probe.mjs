@@ -114,7 +114,7 @@
 // after a probe until it has waited 30 min. `--exclusive` keeps its hold.
 import './help.mjs';
 import { acquireGpuLock, leaseGpuLock, lockOwner, releaseGpuLock } from './gpu-lock.mjs';
-import { launchCapture, waitForScene } from './capture-browser.mjs';
+import { launchCapture, reservePage, waitForScene } from './capture-browser.mjs';
 import { evalSource as source, runInPage } from './page-eval.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -201,6 +201,7 @@ const started = Date.now();
 const fresh = options.fresh ? mkdtempSync( path.join( tmpdir(), `${ PROJECT.machine.tempPrefix }probe-` ) ) : null;
 if ( fresh ) process.env[ `${ PROJECT.machine.envPrefix }CAPTURE_PROFILES` ] = fresh;
 const label = `probe ${ queries[ 0 ] }`;
+await reservePage( { url } );
 const lockMs = await acquireGpuLock( label, { shared: ! options.exclusive } );
 const capture = await launchCapture( { viewport: { width: Number( options.w ), height: Number( options.h ) }, deviceScaleFactor: Number( options.scale ), url } );
 const { page } = capture;

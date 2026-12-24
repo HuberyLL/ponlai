@@ -8,16 +8,10 @@ import { act, perceive } from '../../packages/game/sim/agent.ts';
 import { siteNeeds, siteStore } from '../../packages/game/sim/buildings.ts';
 import { bring } from '../../packages/game/sim/items.ts';
 import { StandInAgent } from '../../packages/game/sim/standin.ts';
-import { worldLand } from '../../packages/island/world/WorldLand.ts';
-import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
+import { storedInput } from './land-store.mjs';
 
-/** Another world's island, standing on its record as a page's game does (a few seconds each). */
-export function worldInput( seed, size ) {
-
-	const land = worldLand( seed, size ), record = islandRecordOf( land );
-	return { ...recordInput( record, land.land, land.grids ), world: { seed: String( seed ), size }, island: record };
-
-}
+/** Another world's island, standing on its record as a page's game does. */
+export const worldInput = ( seed, size ) => storedInput( seed, size );
 
 /** in ticks (a tick is a game second) */
 export const HOUR = 3600;

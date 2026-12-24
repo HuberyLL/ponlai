@@ -272,7 +272,7 @@ function pageGlobals( table, program ) {
 		if ( symbol ) globals.set( symbol, name );
 
 	}
-	const hits = [];
+	const hits = [], names = new Set( globals.values() );
 	for ( const source of program.getSourceFiles() ) {
 
 		const file = path.relative( SRC, source.fileName ).split( path.sep ).join( '/' );
@@ -280,7 +280,8 @@ function pageGlobals( table, program ) {
 		const visit = ( node ) => {
 
 			if ( ts.isTypeNode( node ) ) return;
-			if ( ts.isIdentifier( node ) ) {
+			// (a global is named by its own name: asked of every identifier, the checker works out every type of the code)
+			if ( ts.isIdentifier( node ) && names.has( node.text ) ) {
 
 				let symbol = checker.getSymbolAtLocation( node );
 				if ( symbol && symbol.flags & ts.SymbolFlags.Alias ) symbol = checker.getAliasedSymbol( symbol );

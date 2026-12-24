@@ -31,7 +31,8 @@
 //   be done; one over in an instant has the next asked a game minute after it began.
 // - grove: marking one clump marks the patch it grows in, as one mark and one way there that says
 //   how much it gives in all; any clump of it finds the mark and clears it; it ends with the last
-//   culm; a mark of a save from before patches asks for its clump alone.
+//   culm; one standing where all it was asked to cut grew back can go on to the rest; a mark of a
+//   save from before patches asks for its clump alone.
 // - reach: which events reach whom (the one it is about, those who heard it, those in sight,
 //   everyone), for every kind of event there is, and which have the body decide: everything of the
 //   world it perceives (seen, heard from another islander, known while awake, handed to it), its
@@ -103,6 +104,7 @@ const FAULTS = [
 	[ 'carry out', 'sim/activities.ts', 'interruptActivity( sim, body, `chose ${ id }` );', '', /told interrupted/ ],
 	[ 'carry out', 'sim/activities.ts', 'if ( outcome !== \'interrupted\' ) body.wake.after', 'if ( false ) body.wake.after', /once a game minute/ ],
 	[ 'grove', 'sim/marks.ts', 'if ( r && y && sim.resources.patchOf( place ) ) made.left', 'if ( false ) made.left', /the whole patch/ ],
+	[ 'grove', 'sim/content/actions.ts', '( ways( s )[ w.action! ]?.marked ?? ways( s )[ w.action! ] !== undefined )', 'ways( s )[ w.action! ] !== undefined', /can go on to what the mark still asks for/ ],
 	[ 'grove', 'sim/marks.ts', 'return sim.state.systems.marks.list.find( ( m ) => m.action === action && ( m.place === place || ( patch?.includes( m.place ) ?? false ) ) );', 'return sim.state.systems.marks.list.find( ( m ) => m.action === action && m.place === place );', /finds its mark/ ],
 	[ 'reach', 'sim/senses.ts', 'export const NEAR = 15;', 'export const NEAR = 19;', /those near are told apart/ ],
 	[ 'reach', 'sim/senses.ts', '( e.kind === \'said\' || e.kind === \'left\' ) && e.heard.includes( v.id ) ) return sense;', '( e.kind === \'said\' || e.kind === \'left\' ) ) return sense;', /said(: someone asleep| reaches)/ ],
@@ -410,6 +412,16 @@ const parts = {
 
 		}
 		assert.ok( done?.done && gathered >= culms, `the mark ends with the last culm (${ gathered } of ${ culms })` );
+		// where it stands every clump was cut, so struck off the mark, and grew back: the rest of the
+		// patch is there to go to
+		const again = game( m ), [ u ] = again.state.villagers, wide = input.patches.reduce( ( a, p ) => p.length > a.length ? p : a );
+		assert.equal( m.mark( again, wide[ 0 ] ), null );
+		choose( m, again, u, `approach ${ wide[ 0 ] }` );
+		finish( again, u );
+		const [ asked ] = again.state.systems.marks.list, at = m.perceive( again, u ).atHand.map( ( h ) => h.place );
+		asked.left = asked.left.filter( ( id ) => ! at.includes( id ) );
+		assert.ok( at.some( ( id ) => wide.includes( id ) ) && asked.left.length > 0, 'the check stands at some of a patch and not at all of it' );
+		assert.ok( ids( m, again, u ).includes( `approach ${ wide[ 0 ] }` ), 'one at a clump that grew back can go on to what the mark still asks for' );
 		const other = game( m );
 		other.state.systems.marks.list.push( { place: first, action: 'fell', tick: 0 } );
 		const old = m.loadGame( other.save(), input );

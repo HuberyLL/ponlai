@@ -31,13 +31,16 @@ export default Object.freeze( {
 		// the first too: packages/render/post/Pipeline.ts freezes the exposure while it is set)
 		clip: '__PONLAI_CLIP__',
 		clipNotes: '__PONLAI_CLIP_NOTES__',
+		// the option that rests a paused temporal page for fewer frames, for pictures to look at
+		// (tools/kit/parity/capture-set.mjs --rest); null: it has none
+		shortRest: 'tier.taa.restSequence=32',
 	} ),
 
 	// the title of the notices the tools post (tools/kit/display-gate.mjs)
 	name: 'Ponlai',
 
 	// where the tools write: the folder `root` under a checkout's top, and each kind of output in a
-	// folder under it (`profiles` and `storage` under the main checkout's). The project's
+	// folder under it (`profiles`, `storage` and `worlds` under the main checkout's). The project's
 	// git-ignore holds `root`.
 	output: Object.freeze( {
 		root: 'artifacts',
@@ -57,6 +60,8 @@ export default Object.freeze( {
 		profiles: '.capture-profiles',
 		// the disk clean's settings, state and log (tools/kit/storage.mjs)
 		storage: '.storage',
+		// the generated worlds the dev servers share (tools/repo/vite-world-store.mjs)
+		worlds: '.world-store',
 	} ),
 
 	// the names the tools give what they share across the checkouts on this machine; changing one
@@ -88,7 +93,7 @@ export default Object.freeze( {
 		// the sources whose change can change a stored reference's pixels, per kind of reference
 		// (tools/kit/reference.mjs, TOOL_FILES)
 		toolFiles: Object.freeze( {
-			set: Object.freeze( [ 'tools/kit/capture.mjs', 'tools/kit/capture-browser.mjs', 'tools/kit/parity/capture-set.mjs', 'tools/island/parity/views.mjs', 'tools/kit/parity/adhoc.mjs' ] ),
+			set: Object.freeze( [ 'tools/kit/capture.mjs', 'tools/kit/capture-browser.mjs', 'tools/kit/parity/capture-set.mjs', 'tools/island/parity/views.mjs', 'tools/kit/parity/adhoc.mjs', 'tools/kit/parity/camera-eval.mjs' ] ),
 			clip: Object.freeze( [ 'tools/kit/parity/capture-clip.mjs', 'tools/kit/capture-browser.mjs', 'tools/island/parity/views.mjs', 'tools/island/parity/clips.mjs' ] ),
 		} ),
 		// what a production build reads (tools/kit/reference.mjs, BUILD_INPUTS)

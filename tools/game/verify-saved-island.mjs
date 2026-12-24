@@ -43,7 +43,7 @@
 import '../kit/help.mjs';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
-import { launchCapture, waitForScene } from '../kit/capture-browser.mjs';
+import { launchCapture, reservePage, waitForScene } from '../kit/capture-browser.mjs';
 import { runInPage } from '../kit/page-eval.mjs';
 import { reviewUrl } from '../kit/page-query.mjs';
 import PROJECT from '../project.mjs';
@@ -103,6 +103,7 @@ function differs( got, r ) {
 }
 
 const errors = [];
+await reservePage( { url: base } );
 await acquireGpuLock( 'verify-saved-island', { shared: true } );
 const capture = await launchCapture( { viewport: { width: 800, height: 450 }, url: base } );
 const { page } = capture;

@@ -85,6 +85,7 @@ Contents:
 | --- | --- |
 | Whether a render pipeline change altered what the small test scenes show (a plain surface, the sky through a day, a plant kind, the open sea), before the island loads | `tools/render/scenes.mjs` |
 | The frame time of named scenes, per pass; A/B comparisons; what each kind of content costs; whether a chosen frame rate holds | `tools/render/profile-frame.mjs` |
+| What each view draws, by pass and by kind of thing (draws, instances, triangles), what its GPU time and the page's memory go to, before beside after | `tools/render/frame-draws.mjs` |
 | Which frames stutter while a player plays (camera, weather, preset, a building), and why | `tools/render/profile-frame.mjs --play` |
 | An Xcode Instruments trace of a scene, its GPU work named by our passes | `tools/render/profile-frame.mjs --instruments` |
 | What WGSL a TSL kernel, pass or material compiles to, its bindings, and whether it exceeds WebGPU's default limits, without a GPU | `tools/render/wgsl-build.mjs` |

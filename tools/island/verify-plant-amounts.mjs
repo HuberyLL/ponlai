@@ -152,7 +152,7 @@ for ( const v of views ) for ( const t of times ) {
 }
 const file = path.join( path.resolve( outDir ), 'views.in.json' );
 writeFileSync( file, JSON.stringify( set, null, 1 ) );
-const captured = spawnSync( process.execPath, [ path.join( ROOT, 'tools/kit/parity/capture-set.mjs' ), base, outDir, '--views-file', file, '--jobs', '1',
+const captured = spawnSync( process.execPath, [ path.join( ROOT, 'tools/kit/parity/capture-set.mjs' ), base, outDir, '--views-file', file, '--jobs', '1', '--rest', 'full',
 	'--quality', options.quality ?? 'ultra', '--size', options[ 'view-size' ] ?? PROJECT.size ], { stdio: 'inherit', cwd: ROOT } );
 if ( captured.status !== 0 ) {
 

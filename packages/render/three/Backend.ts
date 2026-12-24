@@ -9,6 +9,8 @@
 // The WebGPU types are the few members used (the project builds without @webgpu/types): a caller
 // with its own narrower type of the device names it as the type argument.
 
+import type { BufferGeometry, Camera, Material, Object3D, RenderTarget, Texture } from 'three/webgpu';
+
 type Callable = ( this: unknown, ...args: unknown[] ) => unknown;
 type Backend = Record<string, unknown> & {
 	isWebGPUBackend?: boolean;
@@ -108,6 +110,40 @@ export function wrapBeginRender<Context>( renderer: unknown, wrapper: ( renderCo
 		if ( backend.beginRender !== wrapped ) return;
 		if ( own ) backend.beginRender = own;
 		else delete backend.beginRender;
+
+	};
+
+}
+
+/** One draw as three hands it to the backend. A draw with `indirect` takes its counts from that buffer. */
+export interface DrawCall {
+	object: Object3D;
+	material: Material;
+	geometry: BufferGeometry;
+	camera: Camera;
+	/** what it is drawn into */
+	context: { renderTarget: RenderTarget | null; textures: Texture[] | null; depthTexture: Texture | null; activeCubeFace: number };
+	vertexCount: number;
+	instanceCount: number;
+}
+type RenderObject = Pick<DrawCall, 'object' | 'material' | 'geometry' | 'camera' | 'context'> & { getDrawParameters(): { vertexCount: number; instanceCount: number } | null };
+
+/** Calls `seen` for each draw three submits, before it (a draw of nothing is left out). For debug
+ * pages: it wraps the backend's `draw` for the life of the page. */
+export function watchDraws( renderer: unknown, seen: ( draw: DrawCall ) => void ): void {
+
+	const backend = backendOf( renderer );
+	const own = Object.prototype.hasOwnProperty.call( backend, 'draw' ) ? backend.draw as Callable : null;
+	backend.draw = ( renderObject: RenderObject, info: unknown ) => {
+
+		const counts = renderObject.getDrawParameters();
+		if ( counts !== null ) {
+
+			const { object, material, geometry, camera, context } = renderObject;
+			seen( { object, material, geometry, camera, context, vertexCount: counts.vertexCount, instanceCount: counts.instanceCount } );
+
+		}
+		return through( backend, own, 'draw' ).call( backend, renderObject, info );
 
 	};
 

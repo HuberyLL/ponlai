@@ -136,7 +136,9 @@ register( { activities: [
 				...p.seen.filter( ( s ) => isBuilding( s ) && ! isHere( p, s.place ) ).map( ( s ) => one( { place: s.place } ) ),
 				// (one stood at that is picked bare leaves the way to the next open)
 				...kinds( p ).filter( ( { kind, way } ) => ! standing.some( ( s ) => s.kind === kind && ways( s )[ way ] !== undefined ) ).map( ( { kind } ) => one( { place: kind } ) ),
-				...marks( p ).filter( ( w ) => ! standing.some( ( s ) => markOf( p, s, w.action! )?.place === w.place && ways( s )[ w.action! ] !== undefined ) ).map( ( w ) => one( { place: w.place }, { asked: true } ) ),
+				// (a clump of a marked patch that grew back is no longer asked for: standing at it is not
+				// standing at the mark)
+				...marks( p ).filter( ( w ) => ! standing.some( ( s ) => markOf( p, s, w.action! )?.place === w.place && ( ways( s )[ w.action! ]?.marked ?? ways( s )[ w.action! ] !== undefined ) ) ).map( ( w ) => one( { place: w.place }, { asked: true } ) ),
 				...lying( p ).filter( ( item ) => ! standing.some( ( s ) => s.kind === 'pile' && count( s.shows?.items as Record<string, number>, item ) > 0 ) ).map( ( item ) => one( { place: GROUND, item } ) ),
 				...people( p ).filter( ( s ) => ! isHere( p, s.place ) ).map( ( s ) => one( { place: s.place } ) ),
 				...isHere( p, SEA ) || ! p.known[ SEA ] ? [] : [ one( { place: SEA } ) ],

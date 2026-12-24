@@ -86,6 +86,7 @@ import { exp, log, planar } from '../../packages/game/sim/maths.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { HOUR, VERSION, farthestOpen, importCatalogues, input, placeFirst, run, supply } from './game-fixture.mjs';
+import { gap as distance, groundWhere } from './places.mjs';
 
 // ------------------------------------------------------------------ clock and ticks
 
@@ -703,7 +704,8 @@ function buildChest( sim, far ) {
 		const [ a, b ] = sim.state.villagers;
 		// a chest in sight, out of reach
 		const chest = buildChest( sim );
-		walkFrom( sim, a, chest, SIGHT / 2 );
+		// (where nothing grows in reach: whoever stands beside a tree shows that too)
+		walkFrom( sim, a, groundWhere( sim, chest, 'ground half as far from the check\'s chest as they see, with nothing growing near', ( at ) => distance( at, chest ) >= SIGHT / 2 && sim.resources.list.every( ( r ) => distance( at, r ) > 5 ) ), 0 );
 		standAt( sim, b, a.pos, 1 );
 		does( sim, b, 'wait', { seconds: 600 } );
 		const p = perceive( sim, a );

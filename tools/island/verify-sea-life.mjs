@@ -17,10 +17,10 @@
 // design's standards. What each holds, constant by constant: docs/reference/sea-life-check.md.
 //
 // Usage:
-//   node tools/island/verify-sea-life.mjs [--sizes small,medium,large] [--seeds 1,2,3] [--schools] [--birds] [--crabs] [--span s] [--ecology [--day s] [--days n]] [--threads n] [--json] [--force]
+//   node tools/island/verify-sea-life.mjs [--sizes small] [--seeds 1,2,3] [--schools] [--birds] [--crabs] [--span s] [--ecology [--day s] [--days n]] [--threads n] [--json] [--force]
 //
 // Options:
-//   --sizes a,b     the world sizes built (small,medium,large)
+//   --sizes a,b     the world sizes built (small; a release takes all three)
 //   --seeds a,b     the seeds built at every size (1,2,3)
 //   --schools       also runs the schools' simulation on each world (below)
 //   --birds         also runs the birds' simulation on each world (below)
@@ -29,7 +29,7 @@
 //   --ecology       also takes the ecology's census on each world (below); never recorded as a pass
 //   --day s         the scene seconds of the census's day (1440, the scene clock's default day)
 //   --days n        the days the census runs (1): the minds' longest stretches starving and awake need several
-//   --threads n     the worker threads (the cores less a quarter of them, at most 4 left: 14 of 18, 3 of 4)
+//   --threads n     the worker threads (the cores less a quarter of them, at most 8: 3 of 4)
 //   --json          prints the census as JSON (one entry per world) instead of the table; always runs
 //   --force         runs even when these inputs passed before
 //
@@ -58,7 +58,6 @@
 // and route passed, and with `--ecology` every group's needs); 1 a kind is short, a run, a route or
 // a need failed, or a source it loads imports shader code; 2 bad usage.
 import '../kit/help.mjs';
-import '../kit/qos.mjs'; // first: the worlds are built here, CPU-heavy
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
@@ -73,7 +72,7 @@ import { LandLattice } from '../../packages/island/world/LandLattice.ts';
 import { beachShare } from '../../packages/island/world/Terrain.ts';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 import { PALMS } from '../../packages/island/things/palm/Place.ts';
-import { refuseShaders, verifyCache } from './verify-cache.mjs';
+import { refuseShaders, verifyCache, worldTurn } from './verify-cache.mjs';
 
 const SIZES = [ 'small', 'medium', 'large' ];
 
@@ -1375,7 +1374,7 @@ function usage( message ) {
 
 function parseArgs( argv ) {
 
-	const o = { sizes: SIZES, seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, birds: false, crabs: false, span: 60, ecology: false, day: 1440, days: 1 };
+	const o = { sizes: [ 'small' ], seeds: [ 1, 2, 3 ], threads: null, json: false, force: false, schools: false, birds: false, crabs: false, span: 60, ecology: false, day: 1440, days: 1 };
 	for ( let i = 0; i < argv.length; i ++ ) {
 
 		const a = argv[ i ], v = () => { if ( i + 1 >= argv.length ) usage( `${ a } needs a value` ); return argv[ ++ i ]; };
@@ -1503,9 +1502,10 @@ async function main() {
 	const o = parseArgs( process.argv.slice( 2 ) );
 	const cache = refuseShaders( verifyCache( import.meta.url ) );
 	if ( ! o.json && ! o.ecology ) cache.check();
+	await worldTurn();
 	const worlds = o.sizes.flatMap( ( size ) => o.seeds.map( ( seed ) => ( { size, seed, schools: o.schools, birds: o.birds, crabs: o.crabs, span: o.span, ecology: o.ecology, day: o.day, days: o.days } ) ) );
 	const cores = availableParallelism();
-	const threads = o.threads ?? Math.max( 1, cores - Math.min( 4, Math.floor( cores / 4 ) ) );
+	const threads = o.threads ?? Math.max( 1, Math.min( 8, cores - Math.min( 4, Math.floor( cores / 4 ) ) ) );
 	const results = await census( worlds, threads );
 
 	const short = [];

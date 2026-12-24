@@ -1,4 +1,4 @@
-// Checks the world generator's chunks: determinism, seams and locality, over a land of each size.
+// Checks the world generator's chunks: determinism, seams and locality, over whole lands.
 //
 // Every chunk must be a function of its window alone, the same however and wherever it is built,
 // with seams that meet bit for bit (the rules: packages/island/world/Chunks.ts). Run it before
@@ -6,10 +6,10 @@
 // grid; its window is the chunk grown by R = 32 m.
 //
 // Usage:
-//   node tools/island/verify-world-chunks.mjs [--lands 1:small,1:medium,1:large] [--threads n] [--long] [--force]
+//   node tools/island/verify-world-chunks.mjs [--lands 1:small] [--threads n] [--long] [--force]
 //
 // Options:
-//   --lands a,b     the lands built, each a seed and a size (1:small,1:medium,1:large)
+//   --lands a,b     the lands built, each a seed and a size (1:small; a release takes one of each size)
 //   --threads n     the main pool's worker threads (min( 8, cores - 4 ), at least 1)
 //   --long          D2 on all chunks of both seeds, and the `columns` check
 //   --force         runs even when these inputs passed before
@@ -35,7 +35,7 @@
 //
 // GPU lock and browser: neither (docs/reference/gpu-lock.md); plain node, CPU only.
 //
-// Cost: the default builds every chunk of the three lands twice, which dominates the run (a coastal
+// Cost: every chunk of a land is built twice, which dominates the run (a coastal
 // chunk takes up to four times an inland one's CPU); --long adds D2 on every chunk and the columns
 // check; a recorded pass only hashes the sources.
 //
@@ -60,7 +60,7 @@ import { farHeight, floorAt, openSeaBeds, FLOOR_STEP, OPEN_TOP } from '../../pac
 import { SHALLOWS } from '../../packages/island/world/Heights.ts';
 import { VEGETATION_STRIDE } from '../../packages/island/world/types.ts';
 import { hashBuffers, meshClosure, positionKey } from './world-node.mjs';
-import { verifyCache } from './verify-cache.mjs';
+import { verifyCache, worldTurn } from './verify-cache.mjs';
 import { simplifierReady } from '../../packages/island/world/IslandSimplify.ts';
 
 await simplifierReady;
@@ -238,7 +238,8 @@ async function main() {
 	const long = process.argv.includes( '--long' );
 	const cache = verifyCache( import.meta.url );
 	cache.check();
-	const seeds = argument( '--lands', '1:small,1:medium,1:large' ).split( ',' );
+	await worldTurn();
+	const seeds = argument( '--lands', '1:small' ).split( ',' );
 	for ( const label of seeds ) if ( ! /^\d+:(small|medium|large)$/.test( label ) ) throw new Error( `--lands takes seed:size labels, not ${ label }` );
 	const threads = Number( argument( '--threads', String( Math.max( 1, Math.min( 8, availableParallelism() - 4 ) ) ) ) );
 	console.log( `lands ${ seeds.join( ', ' ) }, ${ threads } threads${ long ? ', long' : '' }` );

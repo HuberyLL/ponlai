@@ -56,6 +56,7 @@ const MEMBERS: [ string, string, 'object' | 'function' | 'present' ][] = [
 	[ 'WebGPUBackend.context', 'backend.context', 'present' ],
 	[ 'WebGPUBackend.createNodeBuilder', 'backend.createNodeBuilder', 'function' ],
 	[ 'WebGPUBackend.beginRender', 'backend.beginRender', 'function' ],
+	[ 'WebGPUBackend.draw', 'backend.draw', 'function' ],
 	[ 'WebGPUBackend.createRenderPipeline', 'backend.createRenderPipeline', 'function' ],
 	[ 'WebGPUBackend.createComputePipeline', 'backend.createComputePipeline', 'function' ],
 	[ 'WebGPUBackend.hasFeature', 'backend.hasFeature', 'function' ],

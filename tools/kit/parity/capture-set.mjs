@@ -24,7 +24,10 @@
 //   --size <W>x<H>[@<dpr>]   CSS size and device pixel ratio; default 1920x1080@1
 //   --repeat                 capture each view twice and compare the two
 //   --jobs <n>               pages at once; default one per 5 captures (repeats counted), at most 2;
-//                            always one while the user plays
+//                            never more than the machine's limit on open pages (capture-browser.mjs)
+//   --rest <short|full>      how long a paused temporal page rests before its picture: `short`, a quarter of
+//                            the frames, enough to look at; `full`, for a picture that is measured or shown
+//                            for good. Default short, and always full with --reference, --check and --repeat
 //   --retries <n>            fresh-page retries of a failed view or a failed page start; default 1
 //   --timeout <ms>           capture.mjs's waits for the page; default 240000
 //   --page-per-view          a fresh page for every view
@@ -49,7 +52,7 @@
 // (packages/render/assemble/SceneJump.ts) is that the frame equals a fresh load's, byte for byte
 // wherever the fresh load is deterministic. The jump resets the
 // scene's options and camera, not what an eval changed besides (GUI settings, Tune, debug flags, a
-// uniform). So after a view with an eval of its own (an ad-hoc view's js; adhoc.mjs `jumpClean`) the
+// uniform). So after a view whose own eval does more than place the camera (adhoc.mjs `jumpClean`) the
 // page ends and the next view loads fresh, and an `--eval` or `--eval-ready` after `--` takes a page
 // per view, unless `--ready-reads` declares the `--eval-ready` read-only. A build without the jump's
 // marker (`__PONLAI__.sceneJump`) gets a page per view, said once. Views are handed out one at a
@@ -79,7 +82,8 @@
 // fresh page and the views still to come go on there. A page silent for three times --timeout plus
 // two minutes after its view holds the GPU slot is killed and treated the same way. A page that
 // ends before it asks for a view is started again; more than --retries such starts in a row end
-// the run.
+// the run. When the page does not come up for two views in a row, the group's other views fail
+// untried.
 //
 // Output: `<outDir>/<view>.png`, `<view>.json` (diagnostics, crop anchors, `ready`, and `page`: the
 // visit, load or jump, the view before, the GPU lock wait, the page's memory) and `<view>.log`
@@ -114,8 +118,8 @@ import path from 'node:path';
 import { viewTable } from './tables.mjs';
 import { selectViews, viewQuery, loadSignature, viewDefs, describeViews, jumpClean } from './adhoc.mjs';
 import { gpuUtilisation } from '../gpu-lock.mjs';
-import { samePixels } from '../capture-browser.mjs';
-import { patient, playing } from '../playing.mjs';
+import { pageLimit, samePixels } from '../capture-browser.mjs';
+import { patient } from '../playing.mjs';
 import { ensureReference, setKey, resolveRefDir, checkServed } from '../reference.mjs';
 import PROJECT from '../../project.mjs';
 import { ROOT } from '../root.mjs';
@@ -142,7 +146,7 @@ for ( let i = 0; i < args.length; i ++ ) {
 
 }
 const known = [ 'repeat', 'quality', 'aa', 'q', 'views', 'view', 'views-file', 'sweep', 'jobs', 'retries', 'timeout', 'size', 'runs', 'task', 'procedure', 'sha',
-	'reference', 'check', 'ref-url', 'diff', 'recapture-reference', 'page-per-view' ];
+	'reference', 'check', 'ref-url', 'diff', 'recapture-reference', 'page-per-view', 'rest' ];
 const unknown = Object.keys( options ).filter( ( k ) => ! known.includes( k ) );
 const mode = options.reference ? 'reference' : options.check ? 'check' : 'plain';
 const positionals = mode === 'reference' ? 1 : 2;
@@ -166,12 +170,16 @@ const quality = options.quality ?? PROJECT.quality;
 let common = `debug&paused&t=12&quality=${ quality }`;
 if ( options.aa ) common += `&aa=${ options.aa }`;
 if ( options.q ) common += `&${ options.q }`;
+const rest = mode !== 'plain' || options.repeat ? 'full' : options.rest ?? 'short';
+if ( ! [ 'short', 'full' ].includes( rest ) ) { console.error( `bad --rest ${ rest } (short or full)` ); process.exit( 2 ); }
+// (a page reads the first of a repeated option: the set's own comes before it)
+if ( rest === 'short' && PROJECT.page.shortRest ) common += `&${ PROJECT.page.shortRest }`;
 const captures = views.length * ( options.repeat ? 2 : 1 );
 // Captures are GPU-bound: 2 pages at once give about 1.75 times one page's throughput, 3 about 2
 // times with the slowest views taking twice as long as at 2, 4 hardly more. An extra page costs a
 // load (a jump costs about half of one), which a small set does not earn back. Two are also the GPU
 // lock's shared slots: a third page waits for a slot unless the set runs under an exclusive hold.
-const jobs = playing() ? 1 : Math.max( 1, Number( options.jobs ?? Math.min( 2, Math.ceil( captures / 5 ) ) ) );
+const jobs = Math.min( pageLimit(), Math.max( 1, Number( options.jobs ?? Math.min( 2, Math.ceil( captures / 5 ) ) ) ) );
 const retries = Math.max( 0, Number( options.retries ?? 1 ) );
 // generous, since other agents' pages may share the GPU
 const timeout = Number( options.timeout ?? 240000 );
@@ -233,6 +241,9 @@ async function captureGroup( url, dir, list ) {
 	};
 	// pages in a row that ended before asking for a view, and why the last one did
 	let failedStarts = 0, startError = null;
+	// the views in a row whose page never came up: at two different ones it is the build that is
+	// broken, and the views still to come would only hold the GPU in turn
+	const noPage = new Set();
 	// serves items of one kind (first or repeat) until none is left
 	const runPage = ( repeat ) => new Promise( ( resolve ) => {
 
@@ -296,10 +307,23 @@ async function captureGroup( url, dir, list ) {
 				flushLog( item, m.log );
 				if ( m.ok ) {
 
+					noPage.clear();
 					done.push( [ item.view, item.suffix ] );
 					console.log( `${ item.key } rc=0 ${ m.mode }${ m.from ? ` from ${ m.from }` : '' } ${ m.seconds.toFixed( 1 ) } s${ m.worldSeconds >= 0.5 ? ` (+${ m.worldSeconds.toFixed( 1 ) } s loading its world)` : '' }${ m.lockSeconds >= 0.5 ? ` (+${ m.lockSeconds.toFixed( 1 ) } s waiting for the GPU lock)` : '' }` );
 
-				} else fail( item, 'failed' );
+				} else {
+
+					console.log( m.log.split( '\n' ).slice( 0, 4 ).join( '\n' ) );
+					if ( m.noPage ) noPage.add( item.key );
+					if ( noPage.size > 1 ) {
+
+						item.attempts = retries;
+						for ( const left of queue.splice( 0 ) ) console.log( `${ left.key } rc=1 FAILED (not tried: the page does not come up)` );
+
+					}
+					fail( item, 'failed' );
+
+				}
 
 			}
 

@@ -37,6 +37,9 @@ const PAGE = PROJECT.page;
 // how long the server gets to notice an edit (ms): file events arrive within a fraction of it
 const NOTICE = 4000;
 
+// the frames drawn after new numbers before the page is asked whether it is settled
+const RETUNE_FRAMES = 6;
+
 export class StaleError extends Error {}
 
 const INLINE_MAP = 'sourceMappingURL=data:application/json;base64,';
@@ -234,6 +237,18 @@ export class LookPage {
 
 	begin() { this.errors = []; }
 
+	/** Closes the page and gives its place to who waits for one (capture-browser.mjs); `open` brings
+	 * it back, and the next look loads it afresh. */
+	async park() {
+
+		if ( ! this.browser ) return;
+		const { browser } = this;
+		this.browser = null;
+		this.loaded = false;
+		await browser.close().catch( () => {} );
+
+	}
+
 	/** Returns { ms, worldMs, generated }: the time it took without the wait for a slot, the world's
 	 * share, whether the world was generated. */
 	async load( query, js ) {
@@ -258,7 +273,8 @@ export class LookPage {
 			const worldMs = Date.now() - started;
 			started += await this.slot();
 			await page.evaluate( ( n ) => window[ n.gpuGate ]?.open(), PAGE );
-			await orFail( page.waitForFunction( ( n ) => window[ n.handle ] && window[ n.diagnostics ], PAGE ) );
+			// (as long as the world: a cold build of the shaders beside other pages takes over a minute)
+			await orFail( page.waitForFunction( ( n ) => window[ n.handle ] && window[ n.diagnostics ], PAGE, { timeout: this.timeout * 5 } ) );
 			await orFail( runInPage( page, js, { timeout: this.timeout } ) );
 			await orFail( waitForScene( page, { frames: STABLE.min, timeout: this.timeout } ) );
 			const chunks = await page.evaluate( ( n ) => window[ n.load ]?.timeline?.()?.filter( ( e ) => e.kind === 'chunks' ).pop()?.what ?? null, PAGE );
@@ -313,14 +329,17 @@ export class LookPage {
 	 * cannot use. */
 	async tune( values ) {
 
-		const invalid = await this.page.evaluate( ( { values, handle } ) => {
+		const { invalid, from } = await this.page.evaluate( ( { values, handle } ) => {
 
-			const { tune } = window[ handle ], all = {};
+			const { tune, renderer } = window[ handle ], all = {};
 			for ( const t of tune.list() ) all[ t.name ] = values[ t.name ] ?? t.default;
-			return tune.set( all ).invalid;
+			return { invalid: tune.set( all ).invalid, from: renderer.info.frame };
 
 		}, { values, handle: PAGE.handle } );
 		await startLoop( this.page );
+		// The page's settled signal still holds the last numbers' answer until frames have run with the
+		// new ones: read at once, a second variant's picture was the first one's again.
+		await this.page.waitForFunction( ( { f, handle } ) => window[ handle ].renderer.info.frame > f, { f: from + RETUNE_FRAMES, handle: PAGE.handle }, { polling: 'raf' } );
 		return invalid;
 
 	}
@@ -355,6 +374,7 @@ export class LookPage {
 	/** Its loop stopped, or the page blank when it cannot be. */
 	async rest() {
 
+		if ( ! this.browser ) return;
 		if ( this.loaded ) try { await stopLoop( this.page ); return; } catch { /* blank, below */ }
 		this.loaded = false;
 		await this.page.goto( 'about:blank' ).catch( () => {} );

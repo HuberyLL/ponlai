@@ -100,7 +100,7 @@
 import '../kit/help.mjs';
 import '../kit/qos.mjs'; // first: the measures run here, over every pixel of seven frames per view
 import { acquireGpuLock, leaseGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
-import { launchCapture, waitForScene, pngCapturer, stopLoop, startLoop, decodePng } from '../kit/capture-browser.mjs';
+import { launchCapture, reservePage, waitForScene, pngCapturer, stopLoop, startLoop, decodePng } from '../kit/capture-browser.mjs';
 import { VIEWS, viewEval } from './parity/views.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -201,7 +201,8 @@ if ( save ) mkdirSync( save, { recursive: true } );
 const extraFlags = options.flags.split( ',' ).filter( ( s ) => s !== '' );
 const queryFor = ( page, view ) => {
 
-	const flags = [ ...page.flags, ...extraFlags ];
+	// the script's copies stay: the page reads the plan of the meadow's ground, which goes after the upload
+	const flags = [ 'dropUploaded:false', ...page.flags, ...extraFlags ];
 	return [ 'debug', 'paused', 't=12', `weather=${ options.weather }`, `hour=${ view.hour.toFixed( 4 ) }`, ...( flags.length ? [ `flags=${ flags.join( ',' ) }` ] : [] ),
 		...( page.q ? [ page.q ] : [] ), ...( options.q ? [ options.q ] : [] ), ...( view.file?.q ? [ view.file.q ] : [] ) ].join( '&' );
 
@@ -437,6 +438,7 @@ let failed = false;
 const errors = [];
 if ( capturePages.length ) {
 
+	await reservePage( { url } );
 	await acquireGpuLock( label, { shared: true } );
 	const capture = await launchCapture( { viewport: { width: Number( options.w ), height: Number( options.h ) }, deviceScaleFactor: Number( options.scale ), url } );
 	const { page } = capture;

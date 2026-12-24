@@ -16,6 +16,20 @@
 //   list rather than one slot, so that n jobs at once on one page find their n warm slots again. The
 //   file is rewritten whole (by rename) on each launch; a lost race between two launches only drops
 //   one record, which costs a cold slot, never a wrong capture.
+// - Open pages are limited (`pageLimit`), because each holds gigabytes from its load to its close,
+//   drawing or not: more of them than fit in memory make the machine swap, and then every page waits
+//   for the disk with the CPU and the GPU half idle. The GPU lock cannot see this, since it counts
+//   the pages that draw. A profile slot is a place among them: a page past the limit waits its turn,
+//   first come, first served, before its browser starts. The limit is a page per PAGE_MEMORY of this
+//   machine's memory, or the number in the file `<root>/<browser build>/limit`, read at every look,
+//   and one while the user plays.
+// - Who has a place gives way: a set ends its page after PAGE_LEASE when another waits
+//   (tools/kit/capture.mjs) and goes on with a new one, a bench closes its page when it stands idle
+//   (tools/kit/look.mjs). Both ask `pageWanted`.
+// - Take the place before the GPU lock (`reservePage`, then acquireGpuLock, then launchCapture): the
+//   other way round, two tools that hold the GPU would wait for the pages of two that wait for the
+//   GPU. A process that holds the lock all the same, itself or through the process that started it,
+//   does not wait, and the lock bounds how many of those there are.
 // - The browser build is in the path because a profile does not move between browser versions:
 //   Playwright's Chromium is named by its install folder (`chromium-1243`), a CHROME_PATH browser
 //   by its `--version` output.
@@ -90,12 +104,15 @@
 import './qos.mjs'; // first: the decode and compare below run with the application policy
 import { chromium } from './gentle-pages.mjs';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import PROJECT from '../project.mjs';
-import { patient } from './playing.mjs';
+import { lockState } from './gpu-lock.mjs';
+import { patient, playing } from './playing.mjs';
+import { takeTurn, tickets } from './turn.mjs';
 import { ROOT as REPO, outputDir } from './root.mjs';
 
 // as the project's configuration names them; passed in, since a closure run in the page sees
@@ -109,6 +126,17 @@ export const READY_FRAMES = 60;
  * the header). */
 export const STABLE = { min: 1, every: 2, repeats: 1, tolerance: { level: 0, pixels: 5000 }, patience: 40, cap: 120 };
 export const LAUNCH_ARGS = [ '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu', '--disable-gpu-vsync', '--disable-frame-rate-limit' ];
+
+/** Bytes of memory for each open page (see the header): a page of the island at ultra takes 13 to 15 GB
+ * of them, and the machine has more to hold than pages. */
+const PAGE_MEMORY = 18 * 1024 ** 3;
+/** ms: how long a set keeps its page when another tool waits for a place. A new page of a world in
+ * the store costs under a minute. */
+export const PAGE_LEASE = 4 * 60000;
+/** The cores a page is told it has. It starts a worker for nearly each one to generate a world
+ * (packages/island/world/WorldChunks.ts), and with all of the machine's, two pages at once leave
+ * nothing for the rest of it. */
+const PAGE_CORES = 8;
 
 function profileRoot() {
 
@@ -184,7 +212,7 @@ function tryTake( lock ) {
 		return tryTake( lock );
 
 	}
-	writeFileSync( path.join( lock, 'owner.json' ), JSON.stringify( { pid: process.pid, label: path.basename( process.argv[ 1 ] ?? 'node' ), start: new Date().toISOString() } ) );
+	writeFileSync( path.join( lock, 'owner.json' ), JSON.stringify( { pid: process.pid, label: path.basename( process.argv[ 1 ] ?? 'node' ), start: new Date().toISOString(), place: true } ) );
 	return true;
 
 }
@@ -230,6 +258,44 @@ async function takeSlot( dir, url ) {
 
 }
 
+const profileDir = () => path.join( profileRoot(), browserBuild() );
+const list = ( dir ) => { try { return readdirSync( dir ); } catch { return []; } };
+
+/** How many pages may be open at once on this machine (see the header). */
+export function pageLimit( dir = profileDir() ) {
+
+	if ( playing() ) return 1;
+	let set = NaN;
+	try { set = Number( readFileSync( path.join( dir, 'limit' ), 'utf8' ) ); } catch { /* the machine's own */ }
+	return Number.isInteger( set ) && set > 0 ? set : Math.max( 1, Math.floor( os.totalmem() / PAGE_MEMORY ) );
+
+}
+
+// (a slot without `place` is an older copy's, which waits for nobody: waiting for it could be for ever)
+const openPages = ( dir ) => list( dir ).filter( ( f ) => f.endsWith( '.lock' ) ).map( ( f ) => readJson( path.join( dir, f, 'owner.json' ) ) ).filter( ( o ) => o?.place && alive( o.pid ) ).length;
+
+const queueOf = ( dir ) => path.join( dir, 'waiting' );
+
+/** Whether another tool waits for a place that this process's page could free. */
+export const pageWanted = () => tickets( queueOf( profileDir() ), { others: true } ).length > 0;
+
+function holdsGpuLock() {
+
+	const holders = new Set( lockState().holders.map( ( h ) => h.pid ) );
+	if ( ! holders.size ) return false;
+	let parents = new Map();
+	try { parents = new Map( execFileSync( 'ps', [ '-axo', 'pid=,ppid=' ], { encoding: 'utf8', timeout: 5000 } ).trim().split( '\n' ).map( ( l ) => l.trim().split( /\s+/ ).map( Number ) ) ); } catch { /* this process alone */ }
+	for ( let pid = process.pid, n = 0; pid > 1 && n < 64; pid = parents.get( pid ), n ++ ) if ( holders.has( pid ) ) return true;
+	return false;
+
+}
+
+// Resolves to a function that lets the next one look for a place, once this one's slot is taken.
+const waitForPlace = async ( dir ) => holdsGpuLock() ? () => {} : takeTurn( queueOf( dir ), {
+	free: () => openPages( dir ) < pageLimit( dir ),
+	onWait: () => console.error( `[pages] ${ openPages( dir ) } of ${ pageLimit( dir ) } pages open: waiting for a place` ),
+} );
+
 let held = null;
 function release() {
 
@@ -251,19 +317,33 @@ function installRelease() {
 
 }
 
+let reserved = null;
+/** Takes this process's place among the open pages, before it asks for the GPU lock (see the header);
+ * the next launchCapture opens its page there. `url`: as launchCapture's. */
+export async function reservePage( { url = null } = {} ) {
+
+	const dir = profileDir();
+	mkdirSync( dir, { recursive: true } );
+	installRelease();
+	const next = await waitForPlace( dir );
+	const slot = await takeSlot( dir, url );
+	held = path.join( dir, `${ slot }.lock` );
+	next();
+	reserved = { dir, slot };
+
+}
+
 /** Launches the capture browser in a free profile slot (that of `url`'s page first: see the header),
  * with one page of the given viewport and device scale factor. `args` are its switches
  * (verify-first-use passes its own, vsync on); `headless: false` opens a window on the real
  * display. Returns { context, page, version, slot, profile, close }: `version` as Playwright's
  * browser.version() reports it (the parity tools compare it between sets), `close()` closes the
- * browser and frees the slot. */
+ * browser and frees the slot. Waits for a place among the open pages (reservePage). */
 export async function launchCapture( { viewport, deviceScaleFactor = 1, args = LAUNCH_ARGS, url = null, headless = true } ) {
 
-	const dir = path.join( profileRoot(), browserBuild() );
-	mkdirSync( dir, { recursive: true } );
-	installRelease();
-	const slot = await takeSlot( dir, url );
-	held = path.join( dir, `${ slot }.lock` );
+	if ( ! reserved ) await reservePage( { url } );
+	const { dir, slot } = reserved;
+	reserved = null;
 	const profile = path.join( dir, String( slot ) );
 	let context;
 	try {
@@ -282,12 +362,14 @@ export async function launchCapture( { viewport, deviceScaleFactor = 1, args = L
 		throw error;
 
 	}
-	await context.addInitScript( () => {
+	await context.addInitScript( ( cores ) => {
 
+		const own = navigator.hardwareConcurrency;
+		Object.defineProperty( navigator, 'hardwareConcurrency', { get: () => Math.min( own, cores ) } );
 		if ( window !== window.top ) return;
 		try { localStorage.clear(); sessionStorage.clear(); } catch { /* storage unavailable */ }
 
-	} );
+	}, PAGE_CORES );
 	const page = context.pages()[ 0 ] ?? await context.newPage();
 	// a persistent context has no Browser object to ask: the same string through the protocol
 	const cdp = await context.newCDPSession( page );
@@ -665,6 +747,66 @@ export async function waitForRest( page, { timeout = 60000 } = {} ) {
 
 	}, { timeout: patient( timeout ), n: PAGE } );
 	return { rule: 'rest', status: 'converged', temporal: true, ...record, wallMs: Math.round( performance.now() - start ) };
+
+}
+
+// when `orLost` gives a page up: ms, and `frames` rendered frames
+const LOST = { boot: 20000, up: 150000, still: 60000, frames: 400 };
+
+/** What `work` (a promise that waits for the page) resolves to, unless the page shows first that it
+ * will not get there: then a rejection that says why, instead of a GPU slot held to the end of the
+ * timeout by a page that draws nothing. `errors` is the page's list, its lines `pageerror: ...` and
+ * `error: ...`.
+ * An error alone gives no page up, since many a page with one still makes its picture:
+ * - before the scene is up: the page says that its start failed (the configuration's `page.failed`),
+ *   an uncaught error LOST.boot ago, or LOST.up gone since its world was in
+ *   (a load that compiles every shader on a busy machine takes under two thirds of it);
+ * - after it, while the loop runs: no new frame for LOST.still, or LOST.frames frames since an error
+ *   (a rest takes a third of them). */
+export async function orLost( page, errors, work ) {
+
+	let over = false, lose;
+	const lost = new Promise( ( resolve, reject ) => { lose = reject; } );
+	const watch = async () => {
+
+		let since = performance.now(), frame = null, moved = since, errorAt = null, errorFrame = null;
+		while ( ! over ) {
+
+			await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+			const asked = performance.now();
+			const state = await page.evaluate( ( n ) => {
+
+				const s = window[ n.handle ];
+				if ( s && window[ n.diagnostics ] ) return { frame: s.renderer.info.frame, running: s.loop?.running === true };
+				return { frame: null, world: window[ n.world ] ? !! window[ n.world ].ready : true, failed: !! ( n.failed && document.querySelector( n.failed ) ) };
+
+			}, PAGE ).catch( () => undefined );
+			if ( over || state === undefined ) continue;
+			// a page that answers late was at work (it builds its shaders in one go), not hanging
+			const now = performance.now(), busy = now - asked > 2000 ? now - asked : 0;
+			moved += busy;
+			if ( errorAt !== null ) errorAt += busy;
+			const error = errors.find( ( e ) => e.startsWith( 'pageerror:' ) ) ?? ( state.frame !== null ? errors.find( ( e ) => e.startsWith( 'error:' ) ) : undefined );
+			if ( error ) errorAt ??= now;
+			if ( state.frame === null ) {
+
+				if ( ! state.world ) since = now;
+				if ( state.failed ) return lose( new Error( `the page's start failed${ error ? `: ${ error }` : '' }` ) );
+				if ( errorAt !== null && now - errorAt > patient( LOST.boot ) ) return lose( new Error( `the page did not come up after an error: ${ error }` ) );
+				if ( now - since > patient( LOST.up ) ) return lose( new Error( `the page did not come up within ${ Math.round( ( now - since ) / 1000 ) } s` ) );
+				continue;
+
+			}
+			if ( state.frame !== frame || ! state.running ) { frame = state.frame; moved = now; }
+			if ( error ) errorFrame ??= frame;
+			if ( now - moved > patient( LOST.still ) ) return lose( new Error( `the page stopped rendering at frame ${ frame }${ error ? `, after an error: ${ error }` : '' }` ) );
+			if ( errorFrame !== null && frame - errorFrame > LOST.frames ) return lose( new Error( `the page was not ready ${ frame - errorFrame } frames after an error: ${ error }` ) );
+
+		}
+
+	};
+	watch();
+	try { return await Promise.race( [ work, lost ] ); } finally { over = true; }
 
 }
 
