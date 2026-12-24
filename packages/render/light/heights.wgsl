@@ -6,7 +6,7 @@
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
-	// (the ground counts as rough, and is drawn that much deeper)
+	// (the ground is thick, and drawn that much lower)
 	textureStore( heights, id.xy, vec4f( ( maps[ 0 ].d.w + maps[ 0 ].slope.w - textureLoad( above, id.xy, 0, 0 ) ) / - maps[ 0 ].d.y ) );
 
 }
