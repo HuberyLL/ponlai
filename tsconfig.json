@@ -13,7 +13,9 @@
 		"resolveJsonModule": true,
 		"allowImportingTsExtensions": true,
 		"skipLibCheck": true,
-		"noEmit": true
+		"noEmit": true,
+		"incremental": true,
+		"tsBuildInfoFile": "artifacts/.tsbuildinfo"
 	},
 	"include": [ "packages", "app", "tools/repo/world-store", "vite.config.ts" ]
 }
