@@ -6,7 +6,9 @@
 // that body. The rule is the same for every size, and it is why rock looks as it does: a large block's
 // face stays whole, because the body lies outside the middles of the small blocks behind it, while its
 // corner stands far out and comes off in steps, larger ones first, then smaller. Nothing is lost by
-// chance alone: that leaves holes in the middle of faces, which rock does not have.
+// chance alone. A block leaves by its bed, so it is held until the one outside it has gone, and a small one in
+// the middle of a face until the whole face stands out by more than its depth: else there would be holes in
+// the middle of tops and faces, which rock does not have.
 //
 // Everything here is a function of a point, the numbers and the seed: a block's cracks come from its
 // own key, whether it fell from its middle's place. Any window of the rock may therefore be grown
@@ -28,7 +30,7 @@ export interface Cut {
 	uneven: number;
 	/** the chance that a crack of the row is missing, so that two blocks are one */
 	joined: number;
-	/** how far a block's own joints turn from its parent's, and how far they and the beds lean, radians */
+	/** how far a block's own joints turn from its parent's, and how far they lean, radians */
 	turn: number;
 	lean: number;
 	/** the blocks are ragged cells round scattered points, not bounded by parallel joints */
@@ -43,20 +45,24 @@ export interface Cut {
 	wander: readonly [ number, number ];
 	/** how wide its partings and its joints may stand open, metres */
 	open: readonly [ number, number ];
+	/** the largest blocks alone: how many blocks along its bed, towards the edge, may hold one in; 8 unless given. With 1
+	 * a pair of blocks may be gone from the middle of a top, as where thin beds have split and washed out */
+	held?: number;
 }
 
 export interface MassNumbers {
 	/** the beds' dip, and the azimuth they dip toward (from +x to +z), radians */
 	dip: number;
 	toward: number;
-	/** the azimuths of the two joints' normals, radians */
+	/** the azimuths of the two joints' normals, radians; they stand square to the beds, or `plumb` however those dip */
 	joints: readonly [ number, number ];
+	plumb?: boolean;
 	/** the bending of the cracks: each a wavelength, how far it moves the joints sideways, and the beds up and
 	 * down, metres */
 	warp: readonly Triple[];
-	/** from the largest blocks to the chips */
+	/** from the largest blocks to the chips; none for a stone that is one piece */
 	cuts: readonly Cut[];
-	/** nothing stands further out of the body than this, metres */
+	/** nothing stands further out of the body than this, metres: 0 where the body itself is the stone's face */
 	trim: number;
 }
 
@@ -113,15 +119,14 @@ export class Mass {
 		this.numbers = numbers;
 		this.body = body;
 		this.seed = seed;
-		this.beds = ! ( numbers.cuts[ 0 ].size[ 0 ] > 0 );
+		this.beds = numbers.cuts.length > 0 && ! ( numbers.cuts[ 0 ].size[ 0 ] > 0 );
 		this.shift = [ chance( seed, 11 ) * 200, chance( seed, 12 ) * 200, chance( seed, 13 ) * 200 ];
 		const { dip, toward, joints } = numbers, s = Math.sin( dip );
 		const n: Triple = [ s * Math.cos( toward ), Math.cos( dip ), s * Math.sin( toward ) ];
 		const frame: number[] = [];
 		for ( const a of joints ) {
 
-			// (a joint stands square to the beds)
-			const x = Math.cos( a ), z = Math.sin( a ), d = x * n[ 0 ] + z * n[ 2 ];
+			const x = Math.cos( a ), z = Math.sin( a ), d = numbers.plumb ? 0 : x * n[ 0 ] + z * n[ 2 ];
 			const v = [ x - d * n[ 0 ], - d * n[ 1 ], z - d * n[ 2 ] ], l = Math.hypot( v[ 0 ], v[ 1 ], v[ 2 ] );
 			frame.push( v[ 0 ] / l, v[ 1 ] / l, v[ 2 ] / l );
 
@@ -212,6 +217,14 @@ export class Mass {
 
 	}
 
+	/** How square to the beds a direction stands: 1 along their normal, 0 in their plane. */
+	upright( x: number, y: number, z: number ): number {
+
+		const f = this.frames;
+		return Math.abs( f[ 6 ] * x + f[ 7 ] * y + f[ 8 ] * z );
+
+	}
+
 	/** Whether coordinates along the parent's rows lie in this block: true for a block of parallel joints
 	 * only, whose bounds are the block itself. */
 	holds( block: number, u: Float64Array ): boolean {
@@ -225,13 +238,14 @@ export class Mass {
 	child( level: number, parent: number, u: Float64Array ): number {
 
 		const cut = this.numbers.cuts[ level ], [ su, sv, sw ] = cut.size, key = this.keys[ parent ], whole = ! ( su > 0 );
-		let cw = 0, w0 = - FAR, w1 = FAR;
+		// (the beds of all sizes lie parallel, so a parting knows how near it is to its parent's: none cuts off a thin rind)
+		let cw = 0, w0 = this.bounds[ parent * 6 + 4 ], w1 = this.bounds[ parent * 6 + 5 ];
 		if ( sw > 0 ) {
 
-			cell( u[ 2 ] / sw, stir( key, 3 ), cut.uneven, cut.joined );
+			cell( u[ 2 ] / sw, stir( key, 3 ), cut.uneven, cut.joined, w0 / sw, w1 / sw );
 			cw = CELL[ 0 ];
-			w0 = CELL[ 1 ] * sw;
-			w1 = CELL[ 2 ] * sw;
+			w0 = Math.max( w0, CELL[ 1 ] * sw );
+			w1 = Math.min( w1, CELL[ 2 ] * sw );
 
 		}
 		const bed = cut.ends ? stir( stir( key, 5 ), cw ) : stir( key, 5 );
@@ -271,10 +285,11 @@ export class Mass {
 
 		}
 		const own = stir( stir( stir( key, cu + 7919 * level ), cv ), cw );
-		const known = this.found.get( own );
+		// (a large rock has more blocks than 32 bits can tell apart: a second hash goes into the number it is filed under)
+		const id = own * 2097152 + ( stir( stir( stir( key ^ 0x2C1B3C6D, cw ), cu ), cv ) >>> 11 ), known = this.found.get( id );
 		if ( known !== undefined ) return known;
 		const at = this.record( own, level, parent, this.turned( parent, level, own ), [ u0, u1, v0, v1, w0, w1 ] );
-		this.found.set( own, at );
+		this.found.set( id, at );
 		return at;
 
 	}
@@ -294,9 +309,7 @@ export class Mass {
 			out.push( r[ 0 ] / d, r[ 1 ] / d, r[ 2 ] / d );
 
 		}
-		const a = ( chance( key, 25 ) * 2 - 1 ) * next.lean * 0.6, b = ( chance( key, 26 ) * 2 - 1 ) * next.lean * 0.6;
-		const m = [ n[ 0 ] + f[ 0 ] * a + f[ 3 ] * b, n[ 1 ] + f[ 1 ] * a + f[ 4 ] * b, n[ 2 ] + f[ 2 ] * a + f[ 5 ] * b ], d = Math.hypot( m[ 0 ], m[ 1 ], m[ 2 ] );
-		out.push( m[ 0 ] / d, m[ 1 ] / d, m[ 2 ] / d );
+		out.push( n[ 0 ], n[ 1 ], n[ 2 ] );
 		return out;
 
 	}
@@ -318,7 +331,7 @@ export class Mass {
 		const cut = this.numbers.cuts[ this.levels[ block ] ], b = this.bounds, i = block * 6, p = this.parents[ block ] * 6;
 		for ( let k = 0; k < 3; k ++ ) {
 
-			const own = cut.size[ k ] > 0 ? i : b[ p + k * 2 ] > - FAR ? p : - 1;
+			const own = k === 2 || cut.size[ k ] > 0 ? i : b[ p + k * 2 ] > - FAR ? p : - 1;
 			lo[ k ] = own < 0 ? 0 : b[ own + k * 2 ];
 			hi[ k ] = own < 0 ? 0 : b[ own + k * 2 + 1 ];
 
@@ -342,10 +355,71 @@ export class Mass {
 
 	private decide( block: number ): boolean {
 
-		const level = this.levels[ block ];
+		const level = this.levels[ block ], cut = this.numbers.cuts[ level ];
 		if ( level === 0 && this.beds ) return false;
-		const c = this.middle( block );
-		return this.stands( block, this.numbers.cuts[ level ], c[ 0 ], c[ 1 ], c[ 2 ] ) > 0;
+		const c = this.middle( block ), over = this.stands( block, cut, c[ 0 ], c[ 1 ], c[ 2 ] );
+		return over > 0 && ( level === 0 ? this.open( block, cut, c, cut.held ?? 8 ) : this.free( block, cut, c, over ) );
+
+	}
+
+	/** Whether nothing holds one of the largest blocks in on the side it would leave by, along its bed and out of the body:
+	 * there is air there, or the next block has fallen too. So a bed is lost from its edge inwards and no block falls out of
+	 * the middle of a top. It looks `steps` blocks far. */
+	private open( block: number, cut: Cut, c: Float64Array, steps: number ): boolean {
+
+		const [ x, y, z ] = c, [ su, sv ] = cut.size, e = 0.05 * Math.max( su, sv ), out = this.body( x, y, z ), f = this.frames;
+		const gx = ( this.body( x + e, y, z ) - out ) / e, gy = ( this.body( x, y + e, z ) - out ) / e, gz = ( this.body( x, y, z + e ) - out ) / e;
+		const a = f[ 0 ] * gx + f[ 1 ] * gy + f[ 2 ] * gz, b = f[ 3 ] * gx + f[ 4 ] * gy + f[ 5 ] * gz, l = Math.hypot( a, b );
+		if ( l < 0.05 ) return false;
+		const q = new Float64Array( 3 ), u = new Float64Array( 3 ), p = new Float64Array( 3 ), border = { ...this.border };
+		this.bend( x, y, z, q );
+		this.along( 0, q, u );
+		let next = block;
+		for ( let k = 1; k < 4 && next === block; k ++ ) {
+
+			const far = 0.8 * k * Math.hypot( a * su, b * sv ) / l;
+			this.moved( 0, q, a / l * far, b / l * far, 0, p );
+			const by = new Float64Array( 3 );
+			this.unbend( p, by );
+			if ( this.body( by[ 0 ], by[ 1 ], by[ 2 ] ) > this.numbers.trim ) {
+
+				Object.assign( this.border, border );
+				return true;
+
+			}
+			next = this.child( 0, 0, new Float64Array( [ u[ 0 ] + a / l * far, u[ 1 ] + b / l * far, u[ 2 ] ] ) );
+
+		}
+		Object.assign( this.border, border );
+		if ( next === block || steps === 0 ) return false;
+		const d = this.middle( next );
+		return this.stands( next, cut, d[ 0 ], d[ 1 ], d[ 2 ] ) > 0 && this.open( next, cut, d, steps - 1 );
+
+	}
+
+	/** Whether a block that stands `over` too far out can fall: how far out its parent's face is before it, not where its own
+	 * middle happens to lie, so that the blocks of one face go or stay together. */
+	private free( block: number, cut: Cut, c: Float64Array, over: number ): boolean {
+
+		const [ x, y, z ] = c, e = 0.05 * Math.max( ...cut.size ), out = this.body( x, y, z );
+		let gx = this.body( x + e, y, z ) - out, gy = this.body( x, y + e, z ) - out, gz = this.body( x, y, z + e ) - out;
+		const l = Math.hypot( gx, gy, gz ) || 1, b = this.bounds, parent = this.parents[ block ], over2 = this.parents[ parent ], q = new Float64Array( 3 ), u = new Float64Array( 3 );
+		gx /= l;
+		gy /= l;
+		gz /= l;
+		this.bend( x, y, z, q );
+		this.along( over2, q, u );
+		const way = ( at: number, k: number ): number => this.frames[ at * 9 + k * 3 ] * gx + this.frames[ at * 9 + k * 3 + 1 ] * gy + this.frames[ at * 9 + k * 3 + 2 ] * gz;
+		let far = Infinity, deep = 0;
+		for ( let k = 0; k < 3; k ++ ) {
+
+			deep += Math.abs( way( parent, k ) ) * cut.size[ k ];
+			const d = way( over2, k ), whole = k < 2 && ! ( this.numbers.cuts[ this.levels[ parent ] ].size[ k ] > 0 ), i = ( whole ? over2 : parent ) * 6 + k * 2;
+			if ( Math.abs( d ) > 0.02 ) far = Math.min( far, Math.max( 0, ( b[ d > 0 ? i + 1 : i ] - u[ k ] ) / d ) );
+
+		}
+		const face = Math.min( this.numbers.trim, out + far );
+		return face - ( out - over ) > Math.min( 0.8 * deep, 0.5 * this.numbers.trim );
 
 	}
 
@@ -425,16 +499,23 @@ export class Mass {
 const ORIGIN = new Float64Array( 3 ), BENT = new Float64Array( 3 ), CELL = new Float64Array( 8 );
 
 /** The cell of an uneven row of cracks that holds `u`, in units of the mean spacing: its number, its
- * lower and its upper crack. */
-function cell( u: number, key: number, uneven: number, joined: number ): void {
+ * lower and its upper crack. The row lies between `low` and `high`, and no crack runs close to those. */
+function cell( u: number, key: number, uneven: number, joined: number, low = - Infinity, high = Infinity ): void {
 
 	const crack = ( i: number ): number => i + uneven * ( chance( key, i ) - 0.5 );
+	const missing = ( i: number ): boolean => {
+
+		if ( chance( key, i ^ 0x5A5A ) < joined ) return true;
+		const c = crack( i );
+		return ( c < low + 0.35 && c > low ) || ( c > high - 0.35 && c < high );
+
+	};
 	let i = Math.floor( u );
 	if ( u < crack( i ) ) i --;
 	else if ( u >= crack( i + 1 ) ) i ++;
 	let j = i + 1;
-	while ( chance( key, i ^ 0x5A5A ) < joined ) i --;
-	while ( chance( key, j ^ 0x5A5A ) < joined ) j ++;
+	while ( missing( i ) ) i --;
+	while ( missing( j ) ) j ++;
 	CELL[ 0 ] = i;
 	CELL[ 1 ] = crack( i );
 	CELL[ 2 ] = crack( j );

@@ -14,7 +14,7 @@
 // large rock is grown in pieces, several at once.
 import { noise3, smoothstep } from '../util/noise.ts';
 import { type Body, Mass, type MassNumbers, chance } from './Mass.ts';
-import { type ReliefNumbers, relief, reliefReach } from './Relief.ts';
+import { type ReliefNumbers, type Sheet, relief, reliefReach, sheetReach, slabs } from './Relief.ts';
 
 export interface WearNumbers {
 	/** the radius a fresh edge is rounded to and the radius a worn one is, metres */
@@ -27,6 +27,9 @@ export interface WearNumbers {
 
 export interface RockNumbers {
 	mass: MassNumbers;
+	/** a cliff's slabs, up to metres thick: they move the rock before it wears, while relief moves its worn face, and must
+	 * therefore be thinner than an edge is round */
+	slabs?: readonly Sheet[];
 	wear: WearNumbers;
 	relief: ReliefNumbers;
 }
@@ -47,14 +50,17 @@ export interface Spot {
 	piece: number;
 	/** how worn it is, 0 to 1 */
 	worn: number;
+	/** how much of the point is a crack's dark line, 0 to 1 */
+	crack: number;
 }
 
 /** Writes a spot's colour (linear), its roughness, how wet it is and how much moss it holds to `out`. */
 export type Skin = ( spot: Spot, out: Float64Array ) => void;
 export const SKIN_VALUES = 6;
 
-/** Cracks stand open only this near the body's face, metres: deeper in they are shut by the weight on them. */
-const DEEP = 0.45;
+/** Cracks stand open only this near the body's face: deeper in they are shut by the weight on them. The least, metres,
+ * and how many times the widest crack's opening. */
+const DEEP = 0.45, DEEP_WIDE = 5;
 
 export interface RockMesh {
 	position: Float32Array;
@@ -186,8 +192,8 @@ function outside( v: number ): number {
 export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: number, voxel: number, window: Window, fine = 1, known?: Mass ): RockMesh | null {
 
 	const { wear, relief: rough } = numbers, mass = known ?? new Mass( numbers.mass, body, seed ), cuts = numbers.mass.cuts, h = voxel;
-	const reach = reliefReach( rough ), s1 = Math.max( wear.fresh / h, 1.05 ), s2 = Math.max( wear.worn / h, s1 );
-	const pad = Math.ceil( Math.max( s2 * 2.6, 0.045 / h ) ) + 3;
+	const reach = reliefReach( rough ), s1 = Math.max( wear.fresh / h, 1.05 ), s2 = Math.max( wear.worn / h, s1 ), band = reach + 2.5 * h;
+	const pad = Math.ceil( Math.max( s2 * 2.6 + band / h, Math.min( 24, 0.045 / h ) ) ) + 2;
 	const [ ci, cj, ck, mi, mj, mk ] = window, i0 = ci - pad, j0 = cj - pad, k0 = ck - pad;
 	const nx = mi + 1 + 2 * pad, ny = mj + 1 + 2 * pad, nz = mk + 1 + 2 * pad, nxy = nx * ny, total = nxy * nz;
 
@@ -197,7 +203,8 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 	const shell = new Coarse( step, box, count ).fill( body );
 	let least = Infinity;
 	for ( const v of shell.data ) if ( v < least ) least = v;
-	if ( least > numbers.mass.trim ) return null;
+	const thick = numbers.slabs ?? [], far = sheetReach( thick );
+	if ( least > numbers.mass.trim + h + far ) return null;
 	const q = new Float64Array( 3 ), u = new Float64Array( 3 ), bent = [ 0, 1, 2 ].map( () => new Coarse( step, box, count ) );
 	for ( let k = 0, n = 0; k < count[ 2 ]; k ++ ) for ( let j = 0; j < count[ 1 ]; j ++ ) for ( let i = 0; i < count[ 0 ]; i ++, n ++ ) {
 
@@ -206,54 +213,130 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 
 	}
 
+	// The slabs move the rock along the way the body faces: a point holds now what stood as far outside it as its slab stands
+	// back. `was` finds that point, in the space before the cracks are bent, and says how far out of the body it lies.
+	const way = thick.length === 0 ? [] : [ 0, 1, 2 ].map( () => new Coarse( step, box, count ) ), slab = new Float64Array( 3 ), p = new Float64Array( 3 );
+	if ( thick.length > 0 ) for ( let k = 0, n = 0; k < count[ 2 ]; k ++ ) for ( let j = 0; j < count[ 1 ]; j ++ ) for ( let i = 0; i < count[ 0 ]; i ++, n ++ ) {
+
+		const x = ( box[ 0 ] + i ) * step, y = ( box[ 1 ] + j ) * step, z = ( box[ 2 ] + k ) * step;
+		const a = body( x + step, y, z ) - body( x - step, y, z ), b = body( x, y + step, z ) - body( x, y - step, z ), c = body( x, y, z + step ) - body( x, y, z - step ), l = Math.hypot( a, b, c ) || 1;
+		way[ 0 ].data[ n ] = a / l;
+		way[ 1 ].data[ n ] = b / l;
+		way[ 2 ].data[ n ] = c / l;
+
+	}
+	const moved = ( x: number, y: number, z: number, back: number ): void => {
+
+		p[ 0 ] = x;
+		p[ 1 ] = y;
+		p[ 2 ] = z;
+		if ( back !== 0 ) for ( let a = 0; a < 3; a ++ ) p[ a ] += way[ a ].at( x, y, z ) * back;
+
+	};
+	const was = ( x: number, y: number, z: number, back: number ): number => {
+
+		moved( x, y, z, back );
+		for ( let a = 0; a < 3; a ++ ) q[ a ] = bent[ a ].at( p[ 0 ], p[ 1 ], p[ 2 ] );
+		return shell.at( p[ 0 ], p[ 1 ], p[ 2 ] );
+
+	};
+	const back = ( x: number, y: number, z: number ): number => {
+
+		if ( thick.length === 0 ) return 0;
+		slabs( thick, seed, x, y, z, h, slab );
+		return slab[ 0 ];
+
+	};
+
 	// how much of each cell is rock, and the block it is in
-	const rock = new Float32Array( total ), block = new Int32Array( total ), first = new Int32Array( total ), fill = new Filling( mass, h );
+	const rock = new Float32Array( total ), gap = new Float32Array( total ), block = new Int32Array( total ), first = new Int32Array( total ), fill = new Filling( mass, h );
+	const { trim } = numbers.mass, inside = - mass.sure( 0 ) - far;
+	let gaps = false;
 	for ( let k = 0, n = 0; k < nz; k ++ ) for ( let j = 0; j < ny; j ++ ) {
 
 		const y = ( j0 + j ) * h, z = ( k0 + k ) * h;
 		fill.row();
 		for ( let i = 0; i < nx; i ++, n ++ ) {
 
-			const x = ( i0 + i ) * h, out = shell.at( x, y, z );
-			if ( out > numbers.mass.trim ) continue;
-			q[ 0 ] = bent[ 0 ].at( x, y, z );
-			q[ 1 ] = bent[ 1 ].at( x, y, z );
-			q[ 2 ] = bent[ 2 ].at( x, y, z );
-			rock[ n ] = fill.at( x, y, z, q, out );
-			block[ n ] = fill.block;
-			first[ n ] = fill.first;
+			const x = ( i0 + i ) * h, here = shell.at( x, y, z );
+			if ( here > trim + h + far ) continue;
+			const cliff = thick.length > 0 && here > inside, out = was( x, y, z, cliff ? back( x, y, z ) : 0 );
+			if ( out <= trim + h ) {
+
+				rock[ n ] = fill.at( p[ 0 ], p[ 1 ], p[ 2 ], q, out );
+				if ( fill.gap > 0 ) {
+
+					gap[ n ] = fill.gap;
+					gaps = true;
+
+				}
+				block[ n ] = fill.block;
+				first[ n ] = fill.first;
+
+			}
+			// (a cell that a slab's border runs through is part this slab, part the next)
+			if ( ! cliff || slab[ 2 ] >= 1 ) continue;
+			const other = was( x, y, z, slab[ 1 ] ), next = other > trim + h ? 0 : fill.at( p[ 0 ], p[ 1 ], p[ 2 ], q, other );
+			if ( rock[ n ] === 0 && next > 0 ) {
+
+				block[ n ] = fill.block;
+				first[ n ] = fill.first;
+
+			}
+			rock[ n ] = rock[ n ] * slab[ 2 ] + next * ( 1 - slab[ 2 ] );
 
 		}
 
 	}
 
 	// worn
-	const fresh = blur( rock, nx, ny, nz, s1 ), worn = s2 > s1 * 1.05 ? blur( rock, nx, ny, nz, s2 ) : fresh;
+	const fresh = blur( rock, nx, ny, nz, s1 ), worn = s2 > s1 * 1.05 ? blur( rock, nx, ny, nz, s2 ) : fresh, gaping = gaps ? blur( gap, nx, ny, nz, s1 ) : null;
 	const field = new Float32Array( total ), offset = chance( seed, 71 ) * 200;
 	const wornAt = ( x: number, y: number, z: number ): number => smoothstep( - 0.45, 0.45, noise3( x / wear.length + offset, y / wear.length, z / wear.length - offset ) + ( wear.share * 2 - 1 ) * 0.9 );
-	const band = reach + 2.5 * h;
-	let any = false;
+	const even = new Float32Array( total );
 	for ( let k = 0, n = 0; k < nz; k ++ ) for ( let j = 0; j < ny; j ++ ) for ( let i = 0; i < nx; i ++, n ++ ) {
 
 		const a = fresh[ n ], b = worn[ n ];
 		if ( ( a > 0.9995 && b > 0.9995 ) || ( a < 0.0005 && b < 0.0005 ) ) {
 
-			field[ n ] = a > 0.5 ? - 1 : 1;
+			even[ n ] = a > 0.5 ? - band - h : band + h;
 			continue;
 
 		}
-		const x = ( i0 + i ) * h, y = ( j0 + j ) * h, z = ( k0 + k ) * h, t = wornAt( x, y, z );
-		const f = outside( a ) * s1 * h;
-		let d = Math.max( f, f * ( 1 - t ) + outside( b ) * s2 * h * t );
-		if ( Math.abs( d ) < band ) {
-
-			d -= relief( rough, seed, x, y, z, mass.layer( x, y, z ), h, t );
-			any = true;
-
-		}
-		field[ n ] = d;
+		// (the narrow blur knows no depth beyond three of its radii: from there on the wide one's holds)
+		const t = wornAt( ( i0 + i ) * h, ( j0 + j ) * h, ( k0 + k ) * h ), o = outside( a ), wide = outside( b ) * s2 * h, f = o * s1 * h + ( wide - o * s1 * h ) * smoothstep( 1.7, 2.7, Math.abs( o ) );
+		even[ n ] = Math.max( f, f + ( wide - f ) * t );
 
 	}
+	// Relief moves the face along the way it looks, so it is read on the face, at the point nearest to each cell near it. Read
+	// at the cell itself, deep relief would eat holes into the rock behind the face; and a blur tells depth for a few cells only.
+	const face = new Face( even, nx, ny, nz, h, band ), w = new Float64Array( 3 ), relieved = new Float32Array( total ).fill( NaN );
+	for ( let n = 0; n < total; n ++ ) field[ n ] = even[ n ] < 0 ? - band - h : band + h;
+	for ( let c = 0; c < face.cells.length; c ++ ) {
+
+		const n = face.cells[ c ], d = face.nearest( n, w ), x = i0 * h + w[ 0 ], y = j0 * h + w[ 1 ], z = k0 * h + w[ 2 ];
+		relieved[ n ] = relief( rough, seed, x, y, z, mass.layer( x, y, z ), h, wornAt( x, y, z ) );
+		field[ n ] = d - relieved[ n ];
+
+	}
+	ease( field, relieved, face.cells, nx, nxy, 1.3 * h );
+	// An open crack is cut out last: relief is the face's, and would widen a crack into a hole. It opens only where it meets
+	// the face: a parting that runs just below one leaves it whole.
+	if ( gaping ) for ( let c = 0; c < face.cells.length; c ++ ) {
+
+		const n = face.cells[ c ];
+		if ( gaping[ n ] <= 0.0005 ) continue;
+		face.nearest( n, w );
+		const m = Math.min( nx - 1, Math.max( 0, Math.round( w[ 0 ] / h ) ) ) + Math.min( ny - 1, Math.max( 0, Math.round( w[ 1 ] / h ) ) ) * nx + Math.min( nz - 1, Math.max( 0, Math.round( w[ 2 ] / h ) ) ) * nxy;
+		// (a leaning crack meets the face a little to the side of the nearest point)
+		let mouth = gaping[ m ];
+		for ( const o of [ 1, nx, nxy ] ) mouth = Math.max( mouth, gaping[ m - o ] ?? 0, gaping[ m + o ] ?? 0, gaping[ m - 2 * o ] ?? 0, gaping[ m + 2 * o ] ?? 0 );
+		const open = - outside( Math.min( gaping[ n ], mouth ) ) * s1 * h;
+		if ( open > field[ n ] ) field[ n ] = open;
+
+	}
+	const any = face.cells.length > 0;
+	if ( gaping ) for ( let n = 0; n < total; n ++ ) if ( field[ n ] === - band - h && gaping[ n ] > 0.0005 ) field[ n ] = Math.max( field[ n ], - outside( gaping[ n ] ) * s1 * h );
 	if ( ! any ) return null;
 
 	// the net: a point in each cell the face runs through, from two cells before the window's first to one
@@ -305,10 +388,16 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 	if ( inner.length === 0 ) return null;
 
 	// how hollow the rock is round a point, at three sizes
-	const s3 = 0.015 / h, near = s3 > s1 * 1.3 ? blur( rock, nx, ny, nz, Math.min( s3, pad / 2.6 ) ) : fresh;
+	if ( gaps ) for ( let n = 0; n < total; n ++ ) rock[ n ] *= 1 - gap[ n ];
+	const near = blur( rock, nx, ny, nz, Math.min( Math.max( s1, 0.015 / h ), pad / 2.6 ) );
 	const wideStep = Math.max( 0.05, h ), wideLow = ( [ ci, cj, ck ] as const ).map( ( v ) => Math.floor( v * h / wideStep ) - 14 ) as [ number, number, number ];
 	const wideSize = ( [ mi, mj, mk ] as const ).map( ( n ) => Math.ceil( n * h / wideStep ) + 29 ) as [ number, number, number ];
-	const filled = new Coarse( wideStep, wideLow, wideSize ).fill( ( x, y, z ) => mass.solid( x, y, z, Math.min( 2, cuts.length ) ) ? 1 : 0 );
+	const filled = new Coarse( wideStep, wideLow, wideSize ).fill( ( x, y, z ) => {
+
+		moved( x, y, z, back( x, y, z ) );
+		return mass.solid( p[ 0 ], p[ 1 ], p[ 2 ], Math.min( 2, cuts.length ) ) ? 1 : 0;
+
+	} );
 	const mid = new Coarse( wideStep, wideLow, wideSize ), wide = new Coarse( wideStep, wideLow, wideSize );
 	mid.data.set( blur( filled.data, wideSize[ 0 ], wideSize[ 1 ], wideSize[ 2 ], 1.1 ) );
 	wide.data.set( blur( filled.data, wideSize[ 0 ], wideSize[ 1 ], wideSize[ 2 ], 4 ) );
@@ -342,12 +431,26 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 
 	const { data, from, faces, shown } = divided( corner, K, inner, outer, fine ), points = data.length / K;
 	// the relief the lattice was too coarse for, along the normal; and how that turns the normals
-	const position = new Float32Array( points * 3 ), plain = new Float32Array( points * 3 );
+	const position = new Float32Array( points * 3 ), plain = new Float32Array( points * 3 ), line = new Float32Array( points ), cell = h / fine;
 	for ( let v = 0; v < points; v ++ ) {
 
 		const o = v * K, x = data[ o ], y = data[ o + 1 ], z = data[ o + 2 ], l = 1 / ( Math.hypot( data[ o + 3 ], data[ o + 4 ], data[ o + 5 ] ) || 1 );
 		for ( let a = 0; a < 3; a ++ ) data[ o + 3 + a ] *= l;
-		const more = relief( rough, seed, x, y, z, mass.layer( x, y, z ), h / fine, wornAt( x, y, z ) ) - data[ o + 7 ];
+		let more = relief( rough, seed, x, y, z, mass.layer( x, y, z ), cell, wornAt( x, y, z ), h ) - data[ o + 7 ];
+		if ( cuts.length > 0 ) {
+
+			const out = was( x, y, z, back( x, y, z ) );
+			fill.seam( q, out, mass.upright( data[ o + 3 ], data[ o + 4 ], data[ o + 5 ] ) );
+			const { away, open } = fill, wide = open + 0.7 * cell;
+			if ( away < 3 * wide ) {
+
+				// (a groove where the crack is too narrow to be cut out; its line is as dark as it is wide against the cell)
+				more -= Math.min( 4 * open, 0.03 ) * ( 1 - smoothstep( 0.35 * h, 0.7 * h, open ) ) * ( 1 - smoothstep( 0, wide, away ) );
+				line[ v ] = Math.min( 1, ( 2 * open + 0.0012 ) / cell ) * ( 1 - smoothstep( 0.4 * wide, 1.6 * wide, away ) );
+
+			}
+
+		}
 		for ( let a = 0; a < 3; a ++ ) {
 
 			plain[ v * 3 + a ] = data[ o + a ];
@@ -359,7 +462,7 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 	const before = facing( plain, faces ), after = facing( position, faces );
 
 	const normal = new Float32Array( points * 3 ), values = new Float32Array( points * SKIN_VALUES ), out = new Float64Array( SKIN_VALUES );
-	const spot: Spot = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, hollow: [ 0, 0, 0 ], across: 0, block: 0, piece: 0, worn: 0 };
+	const spot: Spot = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, hollow: [ 0, 0, 0 ], across: 0, block: 0, piece: 0, worn: 0, crack: 0 };
 	for ( let v = 0; v < points; v ++ ) {
 
 		const o = v * K, x = position[ v * 3 ], y = position[ v * 3 + 1 ], z = position[ v * 3 + 2 ];
@@ -377,14 +480,13 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 		spot.hollow[ 0 ] = data[ o + 6 ];
 		spot.hollow[ 1 ] = mid.at( x, y, z ) * 2 - 1;
 		spot.hollow[ 2 ] = wide.at( x, y, z ) * 2 - 1;
-		q[ 0 ] = bent[ 0 ].at( x, y, z );
-		q[ 1 ] = bent[ 1 ].at( x, y, z );
-		q[ 2 ] = bent[ 2 ].at( x, y, z );
+		was( x, y, z, back( x, y, z ) );
 		mass.along( 0, q, u );
 		spot.across = u[ 2 ];
 		spot.piece = piece[ from[ v ] ];
 		spot.block = large[ from[ v ] ];
 		spot.worn = wornAt( x, y, z );
+		spot.crack = line[ v ];
 		skin( spot, out );
 		values.set( out, v * SKIN_VALUES );
 
@@ -397,6 +499,35 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 
 	}
 	return kept( { position, normal, skin: values, index } );
+
+}
+
+/** Smooths the field where the relief it has been moved by changes by more than `step` from one cell to the next: that is a
+ * wall, and the points of the face nearest to the cells along it lie by turns on this side of it and on that, which would
+ * make a comb of it. */
+function ease( field: Float32Array, moved: Float32Array, cells: readonly number[], nx: number, nxy: number, step: number ): void {
+
+	const round: number[] = [], weight: number[] = [], walls: number[] = [];
+	for ( let c = - 1; c <= 1; c ++ ) for ( let b = - 1; b <= 1; b ++ ) for ( let a = - 1; a <= 1; a ++ ) {
+
+		round.push( a + b * nx + c * nxy );
+		weight.push( ( a ? 0.25 : 0.5 ) * ( b ? 0.25 : 0.5 ) * ( c ? 0.25 : 0.5 ) );
+
+	}
+	for ( const n of cells ) if ( round.some( ( o ) => Math.abs( moved[ n + o ] - moved[ n ] ) > step ) ) walls.push( n );
+	const eased = new Float32Array( walls.length );
+	for ( let pass = 0; pass < 2; pass ++ ) {
+
+		for ( let i = 0; i < walls.length; i ++ ) {
+
+			let v = 0;
+			for ( let k = 0; k < 27; k ++ ) v += weight[ k ] * field[ walls[ i ] + round[ k ] ];
+			eased[ i ] = v;
+
+		}
+		for ( let i = 0; i < walls.length; i ++ ) field[ walls[ i ] ] = eased[ i ];
+
+	}
 
 }
 
@@ -495,7 +626,7 @@ function facing( p: Float32Array, faces: Uint32Array ): Float32Array {
 }
 
 /** The mesh without the points no face uses. */
-function kept( m: RockMesh ): RockMesh {
+export function kept( m: RockMesh ): RockMesh {
 
 	const to = new Int32Array( m.position.length / 3 ).fill( - 1 );
 	let n = 0;
@@ -517,16 +648,127 @@ function kept( m: RockMesh ): RockMesh {
 
 }
 
+/** The lattice's cells near a face, and the point of the face nearest to each. The face is where the field `even` passes
+ * through 0; the field need be true for the cells next to it only. */
+class Face {
+
+	/** the cells within `band` of the face */
+	readonly cells: number[] = [];
+
+	private readonly even: Float32Array;
+	private readonly nx: number;
+	private readonly nxy: number;
+	private readonly h: number;
+	/** of each cell, the patch of the face nearest to it: from 1, 0 for a cell further off */
+	private readonly patch: Int32Array;
+	/** each patch's middle and the way it looks */
+	private readonly patches: number[] = [];
+
+	constructor( even: Float32Array, nx: number, ny: number, nz: number, h: number, band: number ) {
+
+		this.even = even;
+		this.nx = nx;
+		this.nxy = nx * ny;
+		this.h = h;
+		const { cells, patches } = this, nxy = nx * ny, patch = this.patch = new Int32Array( nxy * nz );
+		for ( let k = 1; k < nz - 1; k ++ ) for ( let j = 1; j < ny - 1; j ++ ) for ( let i = 1, n = 1 + j * nx + k * nxy; i < nx - 1; i ++, n ++ ) {
+
+			const d = even[ n ], s = d < 0;
+			if ( Math.abs( d ) > 2 * h || ( s === even[ n + 1 ] < 0 && s === even[ n - 1 ] < 0 && s === even[ n + nx ] < 0 && s === even[ n - nx ] < 0 && s === even[ n + nxy ] < 0 && s === even[ n - nxy ] < 0 ) ) continue;
+			const gx = even[ n + 1 ] - even[ n - 1 ], gy = even[ n + nx ] - even[ n - nx ], gz = even[ n + nxy ] - even[ n - nxy ], l = Math.hypot( gx, gy, gz ) || 1, t = Math.max( - h, Math.min( h, d * 2 * h / l ) );
+			patches.push( i * h - gx / l * t, j * h - gy / l * t, k * h - gz / l * t, gx / l, gy / l, gz / l );
+			patch[ n ] = patches.length / 6;
+			cells.push( n );
+
+		}
+		// outward and inward from there, a cell at a time: each takes the best of its neighbours' patches
+		const w = new Float64Array( 3 ), steps = [ 1, - 1, nx, - nx, nxy, - nxy ], round: number[] = [];
+		for ( let c = - 1; c <= 1; c ++ ) for ( let b = - 1; b <= 1; b ++ ) for ( let a = - 1; a <= 1; a ++ ) if ( a || b || c ) round.push( a + b * nx + c * nxy );
+		for ( let from = 0, to = cells.length; from < to; from = to, to = cells.length ) {
+
+			const next: number[] = [];
+			for ( let c = from; c < to; c ++ ) for ( const o of steps ) {
+
+				const n = cells[ c ] + o;
+				if ( patch[ n ] !== 0 ) continue;
+				const i = n % nx, k = Math.floor( n / nxy ), j = Math.floor( n / nx ) - k * ny;
+				if ( i < 1 || j < 1 || k < 1 || i > nx - 2 || j > ny - 2 || k > nz - 2 ) continue;
+				patch[ n ] = - 1;
+				next.push( n );
+
+			}
+			const found = next.map( ( n ) => {
+
+				let best = Infinity, which = 0;
+				for ( const o of round ) {
+
+					const p = patch[ n + o ];
+					if ( p <= 0 ) continue;
+					const d = this.far( n, p, w );
+					if ( d < best ) {
+
+						best = d;
+						which = p;
+
+					}
+
+				}
+				return best <= band ? which : 0;
+
+			} );
+			for ( let c = 0; c < next.length; c ++ ) if ( found[ c ] > 0 ) {
+
+				patch[ next[ c ] ] = found[ c ];
+				cells.push( next[ c ] );
+
+			}
+
+		}
+
+	}
+
+	/** How far a cell's middle lies outside the face; the point of the face nearest to it, from the lattice's first cell. */
+	nearest( n: number, out: Float64Array ): number {
+
+		const d = this.far( n, this.patch[ n ], out );
+		return this.even[ n ] < 0 ? - d : d;
+
+	}
+
+	// (a patch is a small round of the face, not a point: else the depth under an even face would wave from cell to cell)
+	private far( n: number, p: number, out: Float64Array ): number {
+
+		const { nx, nxy, h, patches } = this, o = p * 6 - 6, k = Math.floor( n / nxy ), j = Math.floor( ( n - k * nxy ) / nx ), i = n - k * nxy - j * nx;
+		const x = i * h - patches[ o ], y = j * h - patches[ o + 1 ], z = k * h - patches[ o + 2 ], a = x * patches[ o + 3 ] + y * patches[ o + 4 ] + z * patches[ o + 5 ];
+		const u = x - a * patches[ o + 3 ], v = y - a * patches[ o + 4 ], w = z - a * patches[ o + 5 ], side = Math.sqrt( u * u + v * v + w * w ), t = side > h ? h / side : 1;
+		out[ 0 ] = patches[ o ] + u * t;
+		out[ 1 ] = patches[ o + 1 ] + v * t;
+		out[ 2 ] = patches[ o + 2 ] + w * t;
+		return side > h ? Math.hypot( a, side - h ) : Math.abs( a );
+
+	}
+
+}
+
 /** How much of a lattice's cells is rock. */
 class Filling {
 
 	/** the smallest block at the last point, and its largest */
 	block = 0;
 	first = 0;
+	/** how much of the cell is an open crack, narrow or wide */
+	gap = 0;
+	private parted = 0;
+	/** after `seam`: how far the nearest crack is, metres, and how far it stands open to each side */
+	away = 0;
+	open = 0;
 
 	private readonly mass: Mass;
 	private readonly h: number;
 	private readonly sure: number[];
+	private readonly deep: number;
+	/** no crack reaches further than this from its middle, metres */
+	private readonly most: number;
 	private readonly last: Int32Array;
 	private readonly u = new Float64Array( 3 );
 	private readonly q = new Float64Array( 3 );
@@ -538,6 +780,9 @@ class Filling {
 		this.mass = mass;
 		this.h = h;
 		this.sure = mass.numbers.cuts.map( ( _, l ) => mass.sure( l ) );
+		const widest = Math.max( 0, ...mass.numbers.cuts.map( ( c ) => Math.max( ...c.open ) ) );
+		this.deep = Math.max( DEEP, DEEP_WIDE * widest );
+		this.most = Math.max( 0.05, 1.2 * widest );
 		this.last = new Int32Array( mass.numbers.cuts.length );
 
 	}
@@ -549,12 +794,50 @@ class Filling {
 
 	}
 
+	/** The crack nearest to a point of the face, given where it lies in the bent space, how far out of the body, and how square
+	 * to the beds the face looks: one that is shut counts too, but no parting that is the face itself. */
+	seam( q: Float64Array, out: number, upright: number ): void {
+
+		const { mass, u, most } = this, cuts = mass.numbers.cuts, share = Math.max( 0, 1 + Math.min( 0, out ) / this.deep );
+		let at = 0, best = Infinity;
+		this.away = Infinity;
+		this.open = 0;
+		const met = ( away: number, open: number, key: number, k: number ): void => {
+
+			if ( away > most || open <= 0 ) return;
+			const g = Math.max( 0, share * open * gape( key, k ) );
+			if ( away - g >= best ) return;
+			best = away - g;
+			this.away = away;
+			this.open = g;
+
+		};
+		for ( let l = 0; l < cuts.length; l ++ ) {
+
+			const cut = cuts[ l ];
+			mass.along( at, q, u );
+			const next = mass.child( l, at, u ), b = next * 6, key = mass.key( at );
+			for ( let k = cut.ragged ? 4 : 0; k < ( upright > 0.8 ? 4 : 6 ); k ++ ) {
+
+				const bound = mass.bounds[ b + k ];
+				met( ( k & 1 ? 1 : - 1 ) * ( bound - u[ k >> 1 ] ), cut.open[ k > 3 ? 0 : 1 ], key, Math.round( bound * 4096 ) );
+
+			}
+			if ( cut.ragged ) met( mass.border.away, cut.open[ 1 ], mass.border.key, 70 );
+			at = next;
+
+		}
+
+	}
+
 	/** At a point, given where it lies in the bent space and how far out of the body. */
 	at( x: number, y: number, z: number, q: Float64Array, out: number ): number {
 
-		const { mass, u, last, near } = this, cuts = mass.numbers.cuts, w = 1.2 * this.h, share = 1 + Math.min( 0, out ) / DEEP;
-		let at = 0, count = 0, rock = 1, left = 1;
+		const { mass, u, last, near, most } = this, cuts = mass.numbers.cuts, w = 1.2 * this.h, share = 1 + Math.min( 0, out ) / this.deep;
+		let at = 0, count = 0, rock = 1;
 		this.first = 0;
+		this.gap = 0;
+		this.parted = 0;
 		for ( let l = 0; l < cuts.length; l ++ ) {
 
 			if ( share <= 0 && - out > this.sure[ l ] ) break;
@@ -565,7 +848,7 @@ class Filling {
 			for ( let k = cut.ragged ? 4 : 0; k < 6; k ++ ) {
 
 				const side = k & 1 ? 1 : - 1, bound = mass.bounds[ b + k ], away = side * ( bound - u[ k >> 1 ] );
-				if ( away > 0.05 && away > w ) continue;
+				if ( away > most && away > w ) continue;
 				if ( away < 0.6 * w ) {
 
 					near.fill( 0, count * 5, count * 5 + 5 );
@@ -575,7 +858,7 @@ class Filling {
 					count ++;
 
 				}
-				if ( share > 0 ) left = Math.min( left, shut( away, share * cut.open[ k > 3 ? 0 : 1 ] * gape( mass.key( at ), Math.round( bound * 4096 ) ), w ) );
+				if ( share > 0 ) this.part( away, share * cut.open[ k > 3 ? 0 : 1 ] * gape( mass.key( at ), Math.round( bound * 4096 ) ) );
 
 			}
 			if ( cut.ragged ) {
@@ -587,7 +870,7 @@ class Filling {
 					count ++;
 
 				}
-				if ( share > 0 && away < 0.05 ) left = Math.min( left, shut( away, share * cut.open[ 1 ] * gape( key, 70 ), w ) );
+				if ( share > 0 && away < most ) this.part( away, share * cut.open[ 1 ] * gape( key, 70 ) );
 
 			}
 			if ( l === 0 && mass.beds ) {
@@ -615,7 +898,17 @@ class Filling {
 			rock = stands ? Math.min( rock, 0.5 + away / w ) : Math.max( rock, 0.5 - away / w );
 
 		}
-		return rock * left;
+		return Math.min( rock, 1 - this.parted, Math.max( 0, 0.5 - ( out - mass.numbers.trim ) / w ) );
+
+	}
+
+	/** Opens a crack by `g` to each side. A wide one is rock gone, whose lips wear round like any edge; one of a cell or so
+	 * would be lost in the wear, and is cut out after it. */
+	private part( away: number, g: number ): void {
+
+		const here = 1 - shut( away, g, 1.2 * this.h );
+		if ( g > 1.5 * this.h ) this.parted = Math.max( this.parted, here );
+		else this.gap = Math.max( this.gap, here );
 
 	}
 

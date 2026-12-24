@@ -51,13 +51,15 @@ export interface SkinNumbers {
 	edge: number;
 	top: number;
 	coats: readonly Coat[];
+	/** the colour that shows where it is worn or trodden, and how much of it there at most */
+	bare?: { colour: Rgb; most: number };
 	/** the height below which it is wet and the height the splash reaches, metres (by the open sea or a stream) */
 	water?: readonly [ number, number ];
 	/** how much of the faces that look up is damp, and the length of its patches */
 	damp?: readonly [ number, number ];
 	/** where moss and small leaves get a hold: how much of the rock, the length of their patches, metres, how
-	 * much they seek faces that look up and hollows, and the colour of what lies under them */
-	moss?: { share: number; length: number; up: number; hollow: number; under: Rgb };
+	 * much they seek faces that look up and hollows and shun what is trodden, and the colour of what lies under them */
+	moss?: { share: number; length: number; up: number; hollow: number; shun?: number; under: Rgb };
 	/** the dry rock's roughness, and that of wet rock */
 	roughness: readonly [ number, number ];
 }
@@ -93,9 +95,10 @@ export function skinOf( n: SkinNumbers, seed: number ): Skin {
 			over( q.colour, 0.75 * smoothstep( 0.1, 0.8, m ) );
 
 		}
+		if ( n.bare ) over( n.bare.colour, n.bare.most * p.worn * ( 0.8 + 0.4 * drift ) );
 		// grime: thin over an even face, thick in a hollow
 		const low = Math.max( 0, h1 ) * 0.9 + Math.max( 0, h2 ) * 0.7 + Math.max( 0, h3 ) * 0.5;
-		over( n.grime.colour, n.grime.most * smoothstep( 0.05, 0.75, low + 0.12 * drift ) );
+		over( n.grime.colour, n.grime.most * Math.max( p.crack, smoothstep( 0.05, 0.75, low + 0.12 * drift ) ) );
 		for ( let k = 0; k < n.coats.length; k ++ ) {
 
 			const c = n.coats[ k ], w = 1 / c.length, v = w / ( c.streak ?? 1 ), o = s + k * 13.7;
@@ -119,8 +122,8 @@ export function skinOf( n: SkinNumbers, seed: number ): Skin {
 		let moss = 0;
 		if ( n.moss ) {
 
-			const q = n.moss, w = 1 / q.length, e = noise3( x * w + 2 * s, y * w, z * w - s ) + 0.35 * fbm( x * w * 4 - s, y * w * 4, z * w * 4 ) + ( q.share * 2 - 1 ) * 0.7 + q.up * ( ny - 0.5 ) + q.hollow * ( 0.5 * h2 + 0.5 * h3 );
-			moss = smoothstep( - 0.06, 0.1, e );
+			const q = n.moss, w = 1 / q.length, e = noise3( x * w + 2 * s, y * w, z * w - s ) + 0.35 * fbm( x * w * 4 - s, y * w * 4, z * w * 4 ) + ( q.share * 2 - 1 ) * 0.7 + q.up * ( ny - 0.5 ) + q.hollow * ( 0.5 * h2 + 0.5 * h3 ) - ( q.shun ?? 0 ) * p.worn;
+			moss = smoothstep( - 0.12, 0.3, e );
 			over( q.under, 0.85 * smoothstep( - 0.12, 0.04, e ) );
 
 		}

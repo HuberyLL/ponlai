@@ -45,7 +45,7 @@ export function growShell( place: Place, n: ShellNumbers, out: Growth ): void {
 	for ( let j = 0; j + 1 < rings.length; j ++ ) for ( let i = 0; i < n.round; i ++ ) {
 
 		const a = first + j * n.round + i, c = first + j * n.round + ( i + 1 ) % n.round;
-		out.index.push( a, a + n.round, c + n.round, a, c + n.round, c );
+		out.index.push( a, c + n.round, a + n.round, a, c, c + n.round );
 
 	}
 

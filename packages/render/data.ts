@@ -4,6 +4,7 @@
 // node (tools/repo/verify-entry-points.mjs). A name is in one entry point only: these are not in
 // render/index.ts.
 export type { Bounds, ShoreField } from './RenderTypes.ts';
+export type { FloorNumbers } from './ground/Floor.ts';
 export type { GroundNumbers } from './ground/Ground.ts';
 export { LEVEL_MARGIN } from './lighting/CasterFormat.ts';
 export type { CasterColumns, SubmergedSubset } from './lighting/CasterFormat.ts';
