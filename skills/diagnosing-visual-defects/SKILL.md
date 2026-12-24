@@ -1,6 +1,6 @@
 ---
 name: diagnosing-visual-defects
-description: Finds the cause of something wrong on screen in a real-time renderer, such as a band, a seam, specks, a flicker, a dark patch, a halo or something that vanishes for a frame, by turning parts off one at a time and bisecting before any code is changed. Reproduces the defect in the cheapest still view, records its fingerprint, ablates the parts that draw there until it finds the one that causes the defect, confirms it with a sweep of that part's parameter, checks the suspect quantity against a physical or published range, judges temporal defects on clips against a many-sample reference, and then fixes the cause at its source. Use with three.js WebGPU renderers, or any real-time renderer, whenever the cause of a visible artefact is not yet known. It hands nondeterministic frames (the same inputs giving different pixels) to diagnosing-nondeterministic-frames, and images that are technically correct but look wrong to building-cinematic-stylised-realism.
+description: Finds the cause of something wrong on screen in a real-time renderer, such as a band, a seam, specks, a flicker, a dark patch, a halo or something that vanishes for a frame, by turning parts off one at a time and bisecting before any code is changed. Reproduces the defect in the cheapest still view, records its fingerprint, ablates the parts that draw there until it finds the one that causes the defect, confirms it with a sweep of that part's parameter, checks the suspect quantity against a physical or published range, judges temporal defects on clips against a many-sample reference, and then fixes the cause at its source. Use with three.js WebGPU renderers, or any real-time renderer, whenever the cause of a visible artefact is not yet known. It hands nondeterministic frames (the same inputs giving different pixels) to diagnosing-nondeterministic-frames, and images that are technically correct but look wrong to fitting-a-look-to-reference-images.
 ---
 
 # Diagnosing visual defects
@@ -28,7 +28,7 @@ defect by experiment, confirms it, and only then changes code.
   as on crops.
 - If the same inputs give different pixels between runs, stop and use
   `diagnosing-nondeterministic-frames`. If the image is technically correct but looks wrong (too
-  dark, flat, a colour cast), use `building-cinematic-stylised-realism`.
+  dark, flat, a colour cast), use `fitting-a-look-to-reference-images`.
 
 ## The project's facts: the binding
 

@@ -237,7 +237,7 @@ samples neither the render target it draws into nor a history or a reactive inpu
 resolve needs from it goes out through its velocity. Its reflection comes from the sea's mirror
 (`ocean/SeaMirror.ts`), images drawn earlier in the same frame from the mirrored camera, which the
 water reads by projecting world points through that camera, never at its own pixel
-(`ocean/Water.ts`; [Materials](../bindings/building-cinematic-stylised-realism.md#materials)).
+(`ocean/Water.ts`; [Materials](../bindings/writing-tsl-and-passes.md#materials)).
 
 Check: none; judgement.
 
@@ -268,7 +268,7 @@ Check: the lint rule `ponlai/history-on-graph`; `tools/render/verify-framegraph.
 Under the temporal modes:
 
 - Every scene material writes the velocity alongside the colour (`post/Motion.ts`; how:
-  [Materials](../bindings/building-cinematic-stylised-realism.md#materials)).
+  [Materials](../bindings/writing-tsl-and-passes.md#materials)).
 - The blend state of each render target comes only from the pass's own MRT (`post/Motion.ts`
   `sceneMRT`, `overlayMRT`), whatever a material's MRT node says.
 - An MRT and its pass's render target are a pair. three.js keys a draw's build by the MRT and its

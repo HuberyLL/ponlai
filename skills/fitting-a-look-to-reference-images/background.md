@@ -33,8 +33,7 @@ no later step reveals.
 The layers depend on each other in one direction: the exposure scales everything, the lighting
 falls on every surface, and the atmosphere covers what lies far away. A downstream parameter fitted
 before an upstream one absorbs the upstream error, and must be fitted again when the upstream one
-changes. The order is the one that the skill `building-cinematic-stylised-realism` uses for every
-change to the rendered image.
+changes.
 
 ## Form before parameters
 
@@ -58,9 +57,19 @@ weathers.
 
 ## Never fit materials
 
-A material fitted to a finished frame absorbs the share of the lighting's errors that the frame
-shows, and breaks when the lighting is corrected. Materials take measured, physically plausible
-values; the lighting, the atmosphere and the post-processing carry the look.
+A physically based renderer gives every surface the same lighting. If each material holds real
+values, the relations between materials come out right without tuning one against another: how much
+darker wet stone is than dry sand, or how a leaf glows against the sky. New content then joins
+without tuning of its own. A material fitted to a finished frame absorbs the share of the lighting's
+errors that the frame shows, and breaks when the lighting is corrected, each material in its own way.
+
+An older form of the same loop involves exposure. An exposure metered from the frame's luminance
+also reads the albedo, so a dark material does not darken anything on screen. Authors then push
+albedos darker to make the image read, and the exposure follows them. Metering from the illuminance
+(the light falling on the scene) breaks the loop (Patry 2021, below).
+
+A material is looked at under neutral, known lighting first because only there does a wrong value
+show as the material's own: in a finished frame it cannot be told from a fault of the lighting.
 
 ## Good enough on the whole frame
 
@@ -68,3 +77,29 @@ A viewer sees a frame as a whole. The bar is region statistics within a threshol
 would notice, or no difference seen side by side; fitting the last few measurements costs more than
 it shows. About four in five acceptance measurements passing is a pass, with the rest written down,
 so the work can end and the next gap can start.
+
+## Sources
+
+Each entry states only what the cited page states.
+
+- Sébastien Lagarde and Charles de Rousiers, *Moving Frostbite to Physically Based Rendering 3.0*,
+  SIGGRAPH 2014 course Physically Based Shading in Theory and Practice
+  (<https://seblagarde.wordpress.com/wp-content/uploads/2015/07/course_notes_moving_frostbite_to_pbr_v32.pdf>).
+  Its notes state the decoupling of material and lighting information as a core principle (section
+  1); validation against measured and path-traced references and an in-engine reference mode
+  (section 2); lights in photometric units (section 4); a physically based camera and the problem
+  of exposing from luminance that includes the albedo (section 5.1); and, for the move to physically
+  based rendering, an object viewer with a sun calibrated so that a lit object returns its diffuse
+  albedo, and view modes that check material ranges and lighting illuminance (section 6).
+- Jasmin Patry, *Real-Time Samurai Cinema: Lighting, Atmosphere, and Tonemapping in Ghost of
+  Tsushima*, SIGGRAPH 2021 course Advances in Real-Time Rendering in Games
+  (<https://advances.realtimerendering.com/s2021/>). It states that materials are authored with
+  physically plausible values and, on exposure, that an exposure and albedo feedback loop in earlier
+  games resulted in albedo values that were too dark; that the team created a diffuse colour
+  reference chart; and that it switched to a primarily illuminance-based exposure, using luminance
+  only where highlights exceed a threshold.
+- Jahirul Amin, *The Grey, the Chrome and the Colour Chart*, CAVE Academy, 15 July 2021
+  (<https://caveacademy.com/?p=35653>). It describes the grey ball (light direction, intensity and
+  shadow), the chrome ball (where things are in space), the colour chart (exposure and white
+  balance, not colour correction), and a look development team using them to work in a colour
+  controlled neutral space.

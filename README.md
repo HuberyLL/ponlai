@@ -48,8 +48,8 @@ https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d
   screenshots.
 - **Tools**: the agent captures and compares screenshots, measures frame time and breaks down GPU
   time by render pass itself, without a person looking at the screen.
-- **Skills**: written workflows for the agent, from building a look and matching it to reference
-  images to verifying, profiling and debugging a change.
+- **Skills**: written workflows for the agent, from matching a look to reference images to verifying,
+  profiling and debugging a change.
 - **Frame graph**: every render pass declares the render targets it reads and writes, so the agent
   can add or change a pass without breaking the others.
 
@@ -122,15 +122,10 @@ the checks and tools need.
 ### Agent skills
 
 Each skill is a general workflow that works in any project; your project's specifics go in a
-separate binding file next to it (this repository's are in `docs/bindings/`). Two of them are about
-the look:
-
-- [Building cinematic stylised realism](skills/building-cinematic-stylised-realism/SKILL.md): get a
-  stylised look without breaking physically based rendering. Materials stay realistic; the styling
-  is done through the content, a few global lighting settings per weather and time of day, and
-  post-processing.
-- [Fitting a look to reference images](skills/fitting-a-look-to-reference-images/SKILL.md): tune
-  exposure, lighting, fog and colour grading until your renders match your own reference images.
+separate binding file next to it (this repository's are in `docs/bindings/`). One of them is about
+the look: [Fitting a look to reference images](skills/fitting-a-look-to-reference-images/SKILL.md)
+tunes exposure, lighting, fog and colour grading until your renders match your own reference images,
+while materials keep their real values.
 
 The others cover verifying changes, measuring performance, debugging visual artifacts and frames
 that differ between runs, and writing shaders, tools and docs (see Skills in [the docs

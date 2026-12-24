@@ -1,17 +1,16 @@
 # The renderer's look parameters
 
-This page lists where each look parameter of this renderer lives, what it does on screen, and which
-place of the style it belongs to. The places are lighting (departures from physical correctness
-made globally, per weather and time of day), atmosphere, and post-processing (exposure, tone
-mapping, colour grading and the night treatment). Content and material values are not look
-parameters: they live in the scene's content and its materials. Paths are under
-`packages/render/`. Each module's header comment holds the detail.
+This page lists where each look parameter of this renderer lives and what it does on screen, layer by
+layer: lighting (departures from physical correctness made globally, per weather and time of day),
+atmosphere, and post-processing (exposure, tone mapping, colour grading and the night treatment).
+Content and material values are not look parameters: they live in the scene's content and its
+materials. Paths are under `packages/render/`. Each module's header comment holds the detail.
 
 - [How the parameters are set](#how-the-parameters-are-set)
 - [Lighting](#lighting)
 - [Atmosphere](#atmosphere)
 - [Post-processing](#post-processing)
-- [Parameters that are not style](#parameters-that-are-not-style)
+- [What is not a look parameter](#what-is-not-a-look-parameter)
 
 ## How the parameters are set
 
@@ -77,7 +76,7 @@ Each of these parameters acts at once on every surface lit by the shared lightin
 | Bloom and vignette (`post.bloom.*`) | `display.bloom`, `bloomStart`, `strengths`, `vignette` | The bloom's thresholds, shares and weights, and the vignette's strength and shape. |
 | Purkinje shift at night (`post.purkinje.strength@night`) | `display.purkinje` (`post/Purkinje.ts`) | Lifts dark colours and turns them blue as the light falls, as the eye's rods do, so a moonlit scene is not just a darker day. |
 
-## Parameters that are not style
+## What is not a look parameter
 
 - The sky's own colour comes from a physically based atmosphere model (`sky/Atmosphere.ts`). Its
   look parameters are the gains above, not the sky's model.

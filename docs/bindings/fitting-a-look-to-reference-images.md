@@ -37,8 +37,8 @@ Rules): keep them and the run's notes in the task's artifacts folder.
 
 ## Parameters
 
-- The parameters, what each does on screen and where it is read: the skill
-  `building-cinematic-stylised-realism`, its `look-parameters.md`.
+- The parameters, what each does on screen and where it is read: the skill's
+  [look-parameters.md](../../skills/fitting-a-look-to-reference-images/look-parameters.md).
 - The island's values are in `packages/island/look/`; write fitted values there.
 - To try values without a rebuild, use the tunable parameters (`docs/reference/url-options.md`,
   Tunable parameters). At run time, call `__PONLAI__.tune.set( { name: value } )` (`P.tune` in a
@@ -65,3 +65,16 @@ Rules): keep them and the run's notes in the task's artifacts folder.
 - Write fitted values in `packages/island/look/`, with the reason in the module's header comment,
   in the project's own terms.
 - Never write in the repository which images a value was fitted to.
+
+## Material values
+
+- Each material's header comment states its values and their source, and a departure from real values
+  with its reason.
+- Neutral, known lighting: the test scenes' page (`scenes.html`) renders with the render pipeline's
+  neutral look, every gain 1 and every offset 0 (`packages/render/look/NeutralLook.ts`). The scene
+  `ball` holds an 18 % grey card, a white card, a row of albedos from 0.03 to 0.8 and a row of
+  roughness values; `empty` is level grey ground under the sky (`docs/reference/url-options.md`, The
+  test scenes). Capture and read them with `tools/render/scenes.mjs`; `--look ponlai` loads the
+  island's look instead.
+- Where a material's code goes and how it is lit by the shared lighting model:
+  [writing-tsl-and-passes](writing-tsl-and-passes.md#materials).

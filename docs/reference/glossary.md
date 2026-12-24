@@ -74,8 +74,7 @@ Lip and rim
 
 Lookdev
 : Look development: making each material right on its own. Its values are checked against the
-  real range
-  ([building-cinematic-stylised-realism](../../skills/building-cinematic-stylised-realism/SKILL.md)).
+  real range ([Material values](../../skills/fitting-a-look-to-reference-images/SKILL.md#material-values)).
 
 Parked
 : Kept compiling and loadable by name, but out of the default checks until revived as its own
@@ -107,11 +106,6 @@ Sea life
 Settled
 : The page's signal that a paused frame is final (`settled`, `packages/render/post/Settled.ts`).
   Captures are taken once it is true.
-
-Stylised realism
-: A physically based image whose style sits in the content, the lighting's parameters and the
-  post-processing, never in the materials
-  ([building-cinematic-stylised-realism](../../skills/building-cinematic-stylised-realism/SKILL.md)).
 
 Sward
 : The meadow's grass as one even cover, about 0.5 m tall.
