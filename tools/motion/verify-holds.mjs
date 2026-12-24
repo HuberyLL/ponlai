@@ -5,8 +5,9 @@
 // a grown man and woman, a left-handed man and a child (BODIES). No thing says how it is held; the check reads
 // every frame what would be drawn, and holds that
 // - it is taken up within TAKEN seconds and let go of within LET of arriving, and every hold (Load.ts `Hold`) comes up;
-// - hands really hold it: a palm that holds it is within OFF of its surface but for LOOSE of the frames, and turned to
-//   it (FACED) but for AWAY of them, and half of the time at least TOUCHING of its five fingers lie on it;
+// - hands really hold it: a palm that holds it, the one that steadies it on the other's shoulder too, is within
+//   OFF of its surface but for LOOSE of the frames, and turned to it (FACED) but for AWAY of them, and half of the
+//   time at least TOUCHING of its five fingers lie on it;
 // - what is open is kept upright, within TILTED of it;
 // - nothing jumps: the speed of what is held changes by at most LOADED in a frame, a joint's by JUMP, and a joint's
 //   turning speed by JERK;
@@ -195,7 +196,8 @@ export function play( choice, load, { pick = 0.35, leg = LEG, leftHanded = false
 
 		};
 		const gap = ( point, by ) => gapTo( load, ...seen( point, mid, v ), by ), walks = t > GOES && t < STOP - 0.5;
-		const holding = one || hold === 'shoulder' ? [ leftHanded ? 0 : 1 ] : [ 0, 1 ], legs = places.map( ( x ) => x / leg );
+		// (what lies on the shoulder the other hand steadies where the captured one does)
+		const lead = leftHanded ? 0 : 1, holding = one || hold === 'shoulder' && hands.share[ 1 - lead ] < 0.95 ? [ lead ] : [ 0, 1 ], legs = places.map( ( x ) => x / leg );
 		let off = 0, faces = 1, touch = 0;
 		for ( const i of holding ) {
 

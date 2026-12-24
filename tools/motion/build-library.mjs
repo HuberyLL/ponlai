@@ -15,7 +15,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
-import { COUNT, J, MIRROR, PARENT } from '../../packages/motion/Skeleton.ts';
+import { COUNT, J, MIRROR, PARENT, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
 import { palmsOf } from '../../packages/motion/Library.ts';
 import { COLUMNS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
 import { from as since, mul, normalize } from '../../packages/motion/quat.ts';
@@ -200,8 +200,13 @@ function waysOf( stretch, take, from, to, grip ) {
 
 }
 
+/** how far under its shoulder the other hand is at most (legs) as it steadies what lies on the one, and the least
+ * time it does or does not (s) */
+const STEADIES = 0.2, SHORTEST = 0.4;
+
 /** The hands that hold a load in each frame where it was not tracked: in a way of carrying those the
- * manifest says, taken and let go of where the hands are lowest between two ways. */
+ * manifest says, taken and let go of where the hands are lowest between two ways. On a shoulder the other hand too,
+ * where it is raised to it. */
 function gripsOf( take, ways, from ) {
 
 	const out = new Uint8Array( ways.length ), all = [ ...runs( ways.map( ( w ) => HOLDS[ w ] ? w : w === BETWEEN || WAYS[ w ] === 'grab' ? - 1 : - 2 ) ) ];
@@ -219,7 +224,16 @@ function gripsOf( take, ways, from ) {
 		else out.fill( HOLDS[ after ], i === 0 ? f : least, e );
 
 	} );
-	return out;
+	const turns = new Float64Array( COUNT * 4 ), places = new Float64Array( COUNT * 3 );
+	const steadies = out.map( ( held, f ) => {
+
+		if ( held !== 2 || WAYS[ ways[ f ] ] !== 'shoulder' ) return 0;
+		chain( take.local.subarray( ( from + f ) * COUNT * 4, ( from + f + 1 ) * COUNT * 4 ), STANDARD, turns, places );
+		return places[ J.leftHand * 3 + 1 ] > places[ J.leftUpperArm * 3 + 1 ] - STEADIES ? 1 : 0;
+
+	} );
+	for ( const [ , f, e ] of [ ...runs( steadies ) ] ) if ( f > 0 && e < out.length && e - f < SHORTEST * FPS ) steadies.fill( steadies[ f - 1 ], f, e );
+	return out.map( ( held, f ) => held | steadies[ f ] );
 
 }
 

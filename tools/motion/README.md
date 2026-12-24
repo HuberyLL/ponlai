@@ -35,8 +35,8 @@ need one moves its stretches to the performer's own set.
   made on the spot it does something, and goes on to another stretch of it.
 - `handed`: the ways one hand leads in, mirrored for the left-handed alone; any other is mirrored
   freely.
-- `holds`: the ways in which something is held, and by what: both `hands`, a `shoulder`, a hand at the
-  `side`, a `hip`, one `hand` that goes down to it.
+- `holds`: the ways in which something is held, and by what: both `hands`, a `shoulder` (and the other hand,
+  where the build finds it raised to that), a hand at the `side`, a `hip`, one `hand` that goes down to it.
 - `keeps`: the ways in which one hand may keep what it holds.
 - `arms`: how the right arm is held by one that carries something in that hand, as the mean of a captured
   moment (`source`, `take`, `cut`): `level`, before the body, and `hang`, down at the side. It is laid over

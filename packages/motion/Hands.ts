@@ -50,9 +50,9 @@ const LAY = 14;
  * it (m, rad) */
 const AIMED = 0.2, ASKEW = 0.4;
 /** seconds in which what a load is off its place in the hands by halves, and off its way up on the
- * shoulder, and what a hand's share in the load is off as it comes to it, and as it leaves it,
- * wherever the body goes on from then */
-const SETTLES = 0.2, SWINGS = 0.14, LAG = 0.02, LEAVES = 0.07;
+ * shoulder, and what a hand's share in the load is off as it comes to it, as it leaves it, and as it comes
+ * to steady it on the other's shoulder, wherever the body goes on from then */
+const SETTLES = 0.2, SWINGS = 0.14, LAG = 0.02, LEAVES = 0.07, STEADIES = 0.12;
 /** how high the leading hand is from its shoulder (legs) as a load begins to go up on it, and as it lies
  * there; how far over the joint and beside the middle of the head it then lies (legs), and how much its
  * front end is down, under the hand on it (rad) */
@@ -408,7 +408,8 @@ export class Hands {
 				const own = library.grip[ o + ( mirrored ? 1 - i : i ) ];
 				const goal = single ? i !== lead ? 0 : holds ? 1 : smooth( 1 - until / NEAR ) : busy || this.leaves ? smooth( 1 - ( any + ( own - any ) * high ) / NEAR ) : 0;
 				share[ i ] -= goal;
-				if ( dt > 0 ) decay( share, this.shareRate, i, share[ i ] > 0 ? LEAVES : LAG, dt );
+				// (the hand that steadies it on the shoulder comes to it at any time, and at leisure)
+				if ( dt > 0 ) decay( share, this.shareRate, i, share[ i ] > 0 ? LEAVES : LAG + ( i === lead ? 0 : ( STEADIES - LAG ) * high ), dt );
 				share[ i ] += goal;
 				if ( share[ i ] < 1e-3 ) {
 

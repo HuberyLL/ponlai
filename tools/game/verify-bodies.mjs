@@ -30,7 +30,8 @@
 //   is taken up from before the feet and put down there, not on them (TROD), and where the game says
 //   that it lies it is taken from and laid, to PLACED;
 // - hands really hold it: a palm of one on its shoulder, and both of one before it, within HELD of
-//   its surface, out or in, but for LOOSE of the frames, and turned to it within FACED but for AWAY of them;
+//   its surface, out or in, but for LOOSE of the frames, and every one that is, turned to it within FACED but
+//   for AWAY of them;
 // - it is lifted and put down as people do: it goes no quicker than HURRIED, seen from the body;
 // - the same game shows the same movements, to the last bit;
 // - every way of moving a job of the rules is made with (sim/registry.ts `Motion`) is in both
@@ -379,7 +380,7 @@ function play( choice, { Body = Performer, glides = false, trace = false, pick =
 		} );
 		read.held ++;
 		if ( ( had.id === 'stone' ? Math.max( ...off ) : Math.min( ...off ) ) > HELD ) read.loose ++;
-		if ( had.id === 'stone' ? ! faces.every( Boolean ) : ! faces.some( ( to, i ) => to && off[ i ] <= HELD ) ) read.away ++;
+		if ( had.id === 'stone' ? ! faces.every( Boolean ) : ! faces.every( ( to, i ) => to || off[ i ] > HELD ) ) read.away ++;
 
 	};
 	const frame = () => {
