@@ -87,3 +87,10 @@ fn turning( k: f32, h: f32 ) -> f32 {
 	return sqrt( G * k * ( 1.0 + c * c ) );
 
 }
+
+// How much faster than its whole depth the upper side of a film runs, and what floats with it: `most` for the thinnest one.
+fn slips( most: f32, h: f32 ) -> f32 {
+
+	return most * exp( - h / 0.06 );
+
+}

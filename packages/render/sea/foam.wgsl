@@ -31,6 +31,7 @@ struct Foam {
 	keep: f32,			// 0 … 1: how much of the stirring that a shallow depth takes from the large boils goes to the small ones
 	swept: f32,			// how long a small boil rides with the larger ones before another takes its place, s
 	filmy: f32,			// how much is left of the smallest boils' strength in water too shallow even for them
+	slip: f32,			// carry.wgsl's: how much faster than a film the foam on it runs
 	band: array<vec4f, 4>,	// the boils by size, the largest first: the side of a tile, the size in its middle, its share of the strength, how much longer they are than broad
 };
 
@@ -41,10 +42,12 @@ struct Foam {
 @group( 0 ) @binding( 4 ) var<storage, read> flow: array<vec4f>;			// the water's velocity, the air and the stir that what breaks here holds; air below 0 where the ground is bare
 @group( 0 ) @binding( 5 ) var<storage, read> deep: array<f32>;			// the water's depth, or one value for all of it
 @group( 0 ) @binding( 6 ) var<storage, read_write> sides: array<vec2f>;	// how fast the boils sweep the layer across a cell's right and upper sides, m/s
+@group( 0 ) @binding( 7 ) var<storage, read> before: array<f32>;		// the depth a step ago
 
 const BOILS: u32 = 512u;
 const BANDS: u32 = 4u;
 const THIN = vec2f( 0.08, 0.35 );
+const FILM = 0.01;				// no film counts as thinner than this, m
 
 fn at( q: vec2i ) -> vec4f {
 
@@ -210,8 +213,18 @@ fn curve( f: f32 ) -> vec4f {
 
 }
 
-// The water carries everything along, however fast it runs: what is here now was upstream a moment ago. Where the water draws
-// together the layer thickens.
+// What the foam on a film has in speed beyond the film's own.
+fn ahead_at( q: vec2i ) -> vec2f {
+
+	let more = slips( P.slip, depth_at( q ) );
+	return flow_at( q ).xy * more / ( 1.0 + more );
+
+}
+
+// The water carries everything along, however fast it runs: what is here now was upstream a moment ago. The flow that draws the foam
+// together deepens the water under it as well, so the layer is carried as a share of the depth: told from the flow alone, a hollow
+// that a film runs into for ever would gather foam that nothing has made. Only what foam runs ahead of its film heaps it up beyond that.
+// The air and the stirring are the water's own and never grow on the way.
 @compute @workgroup_size( 8, 8 )
 fn drift( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -231,27 +244,40 @@ fn drift( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let p = vec2f( q ) - back * flow_near( vec2f( q ) - 0.5 * back * here );
 	let c = vec2i( floor( p ) );
-	let x = curve( p.x - floor( p.x ) );
-	let y = curve( p.y - floor( p.y ) );
+	let f = p - floor( p );
+	let x = curve( f.x );
+	let y = curve( f.y );
+	let near = array<vec2f, 2>( 1.0 - f, f );
 	var s = vec4f( 0.0 );
 	var lo = vec4f( 1e9 );
 	var hi = vec4f( - 1e9 );
+	var share = vec2f( 1e9, 0.0 );
+	var stood = 0.0;
 
 	for ( var v = 0; v < 4; v ++ ) {
 
 		for ( var u = 0; u < 4; u ++ ) {
 
-			let k = at( c + vec2i( u - 1, v - 1 ) );
+			let j = c + vec2i( u - 1, v - 1 );
+			let k = at( j );
 			s += x[ u ] * y[ v ] * k;
-			if ( u > 0 && u < 3 && v > 0 && v < 3 ) { lo = min( lo, k ); hi = max( hi, k ); }
+			if ( u == 0 || u == 3 || v == 0 || v == 3 ) { continue; }
+			let e = clamp( j, vec2i( 0 ), vec2i( P.cells ) - 1 );
+			let h = before[ u32( e.y ) * P.cells.x + u32( e.x ) ] + FILM;
+			lo = min( lo, k );
+			hi = max( hi, k );
+			share = vec2f( min( share.x, k.x / h ), max( share.y, k.x / h ) );
+			stood += near[ u - 1 ].x * near[ v - 1 ].y * h;
 
 		}
 
 	}
 
-	let gather = ( flow_at( q + vec2i( 1, 0 ) ).x - flow_at( q - vec2i( 1, 0 ) ).x + flow_at( q + vec2i( 0, 1 ) ).y - flow_at( q - vec2i( 0, 1 ) ).y ) / ( 2.0 * P.cell );
 	s = clamp( s, lo, hi );
-	next[ i ] = vec4f( min( s.x * exp( - P.dt * clamp( gather, - 20.0, 20.0 ) ), max( s.x, P.most * P.full ) ), s.yzw * exp( - P.dt * clamp( gather, - 3.0, 20.0 ) ) );
+	let h = depth_at( q ) + FILM;
+	let gather = ( ahead_at( q + vec2i( 1, 0 ) ).x - ahead_at( q - vec2i( 1, 0 ) ).x + ahead_at( q + vec2i( 0, 1 ) ).y - ahead_at( q - vec2i( 0, 1 ) ).y ) / ( 2.0 * P.cell );
+	let layer = clamp( s.x / stood, share.x, share.y ) * h * exp( - P.dt * clamp( gather, - 20.0, 20.0 ) );
+	next[ i ] = vec4f( min( layer, max( s.x, P.most * P.full ) ), s.y * min( h / stood, 1.0 ), s.zw );
 
 }
 

@@ -142,6 +142,6 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	// Spray that falls back comes down in gouts, and each drives air under and stirs the water it hits.
 	let beaten = min( P.beats * fell / ( 256.0 * P.from_cell * P.from_cell ) * clamp( 0.8 + 0.7 * lobe + 0.5 * tooth, 0.0, 2.0 ), 1.0 );
 	// What floats runs ahead of a film, and gathers at its edge: the white line that a wave draws on the sand.
-	flow[ at ] = vec4f( w.zw * ( 1.0 + P.slip * exp( - h / 0.06 ) ), max( P.air * force, beaten ), max( max( P.stir * pace * pace * force, own * own ), 0.5 * beaten ) );
+	flow[ at ] = vec4f( w.zw * ( 1.0 + slips( P.slip, h ) ), max( P.air * force, beaten ), max( max( P.stir * pace * pace * force, own * own ), 0.5 * beaten ) );
 
 }
