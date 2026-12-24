@@ -41,6 +41,8 @@ export interface Patch {
 	mound?: { height: number; lumps: number; over: number };
 	/** the share of the radius over which it thins out */
 	edge?: number;
+	/** grown on a bank or a log's side: how steep, radians. Its things hang and turn to the light as they do there; the patch itself comes out level, its way down along +x */
+	slope?: number;
 }
 
 /** The heights of what has fallen on a square of ground, on a fine grid. */
@@ -149,6 +151,16 @@ export function growPatch( mesh: GrownMesh, patch: Patch, seed: number ): void {
 		return m.height * ( 1 - r * r ) ** 0.8 + m.lumps * ( fbm2( x / m.over + ox, z / m.over + oz, 3 ) + 0.3 ) * ( 1 - r );
 
 	};
+	// (grown where it stands: the slope is laid under it, then taken away again)
+	const { slope = 0 } = patch, tipped = ( v: Readonly<Vec> ) => turn( v, [ 0, 0, 1 ], - slope ), level = ( v: Readonly<Vec> ) => turn( v, [ 0, 0, 1 ], slope );
+	const plant = ( into: GrownMesh, member: Member, foot: Vec, toward: Vec, face: Vec, bearing: Bearing, rng: Rng ) => {
+
+		if ( slope === 0 ) return addAny( into, member, foot, toward, face, bearing, rng );
+		const piece = new GrownMesh();
+		addAny( piece, member, tipped( foot ), tipped( toward ), tipped( face ), bearing, rng );
+		into.take( piece, level, level );
+
+	};
 	const pile = new Pile( patch.radius * 1.3, Math.max( 0.003, patch.radius / 260 ) );
 	patch.kinds.forEach( ( kind, k ) => {
 
@@ -174,7 +186,7 @@ export function growPatch( mesh: GrownMesh, patch: Patch, seed: number ): void {
 			if ( kind.lies ) {
 
 				const piece = new GrownMesh(), turned = own() < ( kind.turned ?? 0.4 ) ? - 1 : 1;
-				addAny( piece, kind.member, [ 0, 0, 0 ], flat, [ 0, turned, 0 ], bearing, own );
+				plant( piece, kind.member, [ 0, 0, 0 ], flat, [ 0, turned, 0 ], bearing, own );
 				settle( mesh, piece, x, z, [ gauss( own ) * slant, 0, gauss( own ) * slant ], pile, 1 - ( kind.sinks ?? ( kind.member.kind === 'blade' ? 0.14 : 0.03 ) ) );
 				continue;
 
@@ -188,7 +200,7 @@ export function growPatch( mesh: GrownMesh, patch: Patch, seed: number ): void {
 
 			}
 			up = unit( up );
-			addAny( mesh, kind.member, [ x, ground( x, z ), z ], up, squareTo( flat, up ), bearing, own );
+			plant( mesh, kind.member, [ x, ground( x, z ), z ], up, squareTo( flat, up ), bearing, own );
 
 		}
 

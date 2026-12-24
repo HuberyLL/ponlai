@@ -1,4 +1,4 @@
-// Writes grown plants as raw arrays for Blender: export.mjs <out> [--variants <file.json>] <plant>[~<variant>]:<seed> …
+// Writes grown plants as raw arrays for Blender: export.mjs <out> [--variants <file.json>] [--jobs <n>] <plant>[~<variant>]:<seed> …
 //
 // One folder a plant and seed: plant.bin with every array one after another, and plant.json: where
 // each array lies in it (`mesh`; `kinds` and `placed` for what repeats, as Repeats in GrownMesh.ts
@@ -6,9 +6,11 @@
 // sheets/ as 16-bit PNGs.
 // A variant is a plant with some numbers changed, for comparing several in one shot:
 // { "<plant>": { "<variant>": { "rings.0.member.count": 140 } } }.
-// What is already written for the same numbers, seed and code is kept.
+// What is already written for the same numbers, seed and code is kept; the rest is grown, `n` plants at
+// once, each in a process of its own.
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import zlib from 'node:zlib';
 import { join } from 'node:path';
 
@@ -62,12 +64,15 @@ function changed( numbers, changes ) {
 
 }
 
-const args = process.argv.slice( 2 ), out = args.shift(), variants = args[ 0 ] === '--variants' ? JSON.parse( readFileSync( args.splice( 0, 2 )[ 1 ], 'utf8' ) ) : {};
+const args = process.argv.slice( 2 ), out = args.shift(), option = ( name ) => args.includes( name ) ? args.splice( args.indexOf( name ), 2 )[ 1 ] : null;
+const changes = option( '--variants' ), jobs = Number( option( '--jobs' ) ?? 1 ), variants = changes ? JSON.parse( readFileSync( changes, 'utf8' ) ) : {};
 const sheets = join( out, 'sheets' ), hash = ( ...parts ) => createHash( 'sha1' ).update( parts.join( '\n' ) ).digest( 'hex' ).slice( 0, 12 );
 const grown = join( root, 'render/vegetation/grown' ), files = readdirSync( grown ).filter( ( f ) => f.endsWith( '.ts' ) ).sort();
 const code = hash( ...files.filter( ( f ) => f !== 'Paint.ts' && f !== 'Surface.ts' ).map( ( f ) => readFileSync( join( grown, f ), 'utf8' ) ) ), brush = hash( ...[ 'Paint.ts', 'Tiled.ts' ].map( ( f ) => readFileSync( join( grown, f ), 'utf8' ) ) );
 mkdirSync( sheets, { recursive: true } );
-for ( const want of args ) {
+
+/** What a wanted plant takes: its numbers, its painted sheets, and whether what is written is still right. */
+function known( want ) {
 
 	const [ key, seed = '1' ] = want.split( ':' ), [ name, variant ] = key.split( '~' ), base = FLORA[ name ];
 	if ( ! base ) throw new Error( `no plant '${ name }' (${ Object.keys( FLORA ).join( ', ' ) })` );
@@ -88,13 +93,14 @@ for ( const want of args ) {
 		painted[ surface ] = file;
 
 	}
-	const stamp = hash( JSON.stringify( form ), code, seed ), before = existsSync( about ) ? JSON.parse( readFileSync( about, 'utf8' ) ) : null;
-	if ( before?.stamp === stamp ) {
+	const stamp = hash( JSON.stringify( form ), code, seed ), before = existsSync( about ) ? JSON.parse( readFileSync( about, 'utf8' ) ) : null, bin = join( dir, 'plant.bin' );
+	return { want, name, seed, numbers, surfaces, painted, dir, about, stamp, before, stale: before?.stamp !== stamp, size: existsSync( bin ) ? statSync( bin ).size : 0 };
 
-		writeFileSync( about, JSON.stringify( { ...before, surfaces, sheets: painted } ) );
-		continue;
+}
 
-	}
+/** Grows one plant and writes it. */
+function write( { want, name, seed, numbers, surfaces, painted, dir, about, stamp } ) {
+
 	const t0 = performance.now(), plant = growPlant( numbers, Number( seed ) );
 	mkdirSync( dir, { recursive: true } );
 	for ( const old of readdirSync( dir ) ) if ( old.endsWith( '.bin' ) ) rmSync( join( dir, old ) );
@@ -116,5 +122,21 @@ for ( const want of args ) {
 	closeSync( file );
 	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), stamp, height: plant.height, footprint: plant.footprint, triangles, mesh, kinds, placed, surfaces, sheets: painted } ) );
 	console.log( `${ want } ${ plant.height.toFixed( 2 ) } m high, ${ plant.footprint.toFixed( 2 ) } m round, ${ JSON.stringify( triangles ) }${ placed ? `, ${ placed[ 1 ] / PLACE } times one of ${ kinds.length } kinds (${ kinds.reduce( ( sum, k ) => sum + Object.values( count( k ) ).reduce( ( a, b ) => a + b, 0 ), 0 ) } triangles)` : '' }, ${ Math.round( performance.now() - t0 ) } ms` );
+
+}
+
+const all = [ ...new Set( args ) ].map( known ), stale = all.filter( ( q ) => q.stale ).sort( ( a, b ) => b.size - a.size );
+for ( const q of all ) if ( ! q.stale ) writeFileSync( q.about, JSON.stringify( { ...q.before, surfaces: q.surfaces, sheets: q.painted } ) );
+if ( jobs <= 1 || stale.length <= 1 ) stale.forEach( write );
+else {
+
+	// (the largest first, by what they weighed the last time)
+	const next = () => stale.length === 0 ? null : new Promise( ( done, fail ) => {
+
+		const { want } = stale.shift();
+		spawn( process.execPath, [ ...process.execArgv, process.argv[ 1 ], out, ...( changes ? [ '--variants', changes ] : [] ), want ], { stdio: 'inherit' } ).on( 'exit', ( bad ) => bad ? fail( new Error( `${ want } did not grow` ) ) : done( next() ) );
+
+	} );
+	await Promise.all( Array.from( { length: jobs }, next ) );
 
 }

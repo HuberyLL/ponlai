@@ -4,30 +4,30 @@ import type { Blade, Cluster, Dress, PlantNumbers, Rind, Ring, Rope, Sheet, Shoo
 import { PINNA } from './Fern.ts';
 import { CUSHION_MOSS, MOSS_STEM, ROUND_LEAF } from './Ground.ts';
 
-// ---- the nest fern: a funnel of straps of 45 to 65 cm by 9 to 11, swollen between their side veins and
+// ---- the nest fern: a funnel of straps of 45 to 65 cm by 7 to 10, swollen between their side veins and
 // waved at the margin, over a skirt of its own dead leaves
 const STRAP_OUTLINE = { widest: 0.58, base: 1.05, tip: 0.85, foot: 0.16 };
 const STRAP: Blade = {
-	kind: 'blade', surface: 'strap', length: 0.55, width: 0.11, outline: STRAP_OUTLINE, rows: 176, columns: 12,
-	bend: { arc: 0.55, weight: 0.75, limp: 0.8, wander: 0.05, waves: 1.4 }, fold: 0.34, cup: - 0.4, wave: { count: 6, height: 0.14 }, margin: { kind: 'round', count: 23, depth: 0.12, uneven: 0.9 }, pucker: { count: 23, height: 0.2, climb: 0.5 }, lean: 0.16,
+	kind: 'blade', surface: 'strap', length: 0.55, width: 0.084, outline: STRAP_OUTLINE, rows: 176, columns: 12,
+	bend: { arc: 0.55, weight: 0.75, limp: 0.8, wander: 0.07, waves: 1.4, twist: 0.3 }, fold: 0.34, cup: - 0.4, wave: { count: 3.7, height: 0.2 }, margin: { kind: 'round', count: 21, depth: 0.15, uneven: 1 }, pucker: { count: 21, height: 0.2, climb: 0.5 }, torn: { count: 0.8, depth: 0.85 }, lean: 0.16,
 	ages: { tip: 0.1, edge: 0.03 }, rib: { radius: 0.0032, surface: 'rib' }, tiles: 4, vary: 0.24,
 };
 // (dried, it shrinks and creases, and what was thin between its side veins has torn out)
-const DEAD_STRAP: Blade = { ...STRAP, width: 0.086, bend: { arc: 0.3, weight: 1.9, limp: 0.15, wander: 0.12, waves: 2 }, fold: 0.3, cup: 0.5, wave: { count: 5, height: 0.2 }, margin: { kind: 'teeth', count: 15, depth: 0.5, uneven: 1 }, pucker: undefined, crumple: { height: 0.42, size: 0.95 }, lean: 0.4, vary: 0.5 };
-const ROLLED_STRAP: Blade = { ...DEAD_STRAP, width: 0.054, crumple: { height: 0.6, size: 0.7 }, bend: { arc: 0.2, weight: 2.1, limp: 0, wander: 0.2, waves: 2.4, twist: 1.2 }, fold: 0.5, cup: 1.7, wave: { count: 4, height: 0.3 }, vary: 0.6 };
+const DEAD_STRAP: Blade = { ...STRAP, width: 0.088, bend: { arc: 0.4, weight: 1.8, limp: 0.15, wander: 0.1, waves: 1.6, twist: 0.35 }, fold: 0.35, cup: 0.8, wave: { count: 4, height: 0.24 }, margin: { kind: 'teeth', count: 13, depth: 0.55, uneven: 1 }, pucker: undefined, crumple: { height: 0.4, size: 0.62 }, torn: { count: 4, depth: 1 }, lean: 0.4, vary: 0.5 };
+const ROLLED_STRAP: Blade = { ...DEAD_STRAP, width: 0.052, crumple: { height: 0.5, size: 0.7 }, bend: { arc: 0.2, weight: 2.1, limp: 0, wander: 0.14, waves: 2, twist: 0.6 }, fold: 0.6, cup: 1.8, torn: { count: 2.5, depth: 1 }, wave: { count: 4, height: 0.3 }, vary: 0.6 };
 const RIBBON: Blade = {
 	kind: 'blade', surface: 'ribbon', length: 0.85, width: 0.021, outline: { widest: 0.4, base: 0.5, tip: 0.9, foot: 0.5 }, rows: 40, columns: 4,
 	bend: { arc: 0.4, weight: 3.2, limp: - 0.2, wander: 0.08, waves: 1.5, twist: 0.8 }, fold: 0.3, ages: { tip: 0.12 }, vary: 0.35,
 };
-const LIVE: Ring = { kind: 'ring', count: [ 36, 46 ], member: STRAP, rise: [ 1.36, 0.1 ], open: 0.95, radius: [ 0.02, 0.06 ], drop: [ 0, 0.07 ], size: [ 0.6, 0.98 ], age: [ 0.12, 0.56 ], weight: [ 0.4, 1.45 ], lightness: [ 1.12, 0.92 ], warmth: [ 0.3, - 0.1 ], vary: 0.26 };
-const SKIRT: Ring = { kind: 'ring', count: [ 46, 60 ], member: DEAD_STRAP, rise: [ 0.4, - 1.3 ], radius: [ 0.045, 0.06 ], drop: [ 0.04, 0.22 ], size: [ 0.8, 1.15 ], age: [ 0.84, 0.98 ], lightness: [ 1.2, 0.7 ], warmth: [ 0.4, 0 ], vary: 0.45 };
-const ROLLED: Ring = { ...SKIRT, count: [ 34, 46 ], member: ROLLED_STRAP, rise: [ - 0.1, - 1.3 ], age: [ 0.88, 1 ] };
+const LIVE: Ring = { kind: 'ring', count: [ 52, 64 ], member: STRAP, rise: [ 1.44, 0.08 ], open: 1.25, radius: [ 0.012, 0.06 ], drop: [ 0, 0.08 ], size: [ 0.46, 1 ], age: [ 0.12, 0.56 ], weight: [ 0.4, 1.3 ], lightness: [ 1.12, 0.92 ], warmth: [ 0.3, - 0.1 ], vary: 0.32 };
+const SKIRT: Ring = { kind: 'ring', count: [ 38, 50 ], member: DEAD_STRAP, rise: [ 0.4, - 1.3 ], radius: [ 0.045, 0.06 ], drop: [ 0.04, 0.22 ], size: [ 0.8, 1.15 ], age: [ 0.84, 0.98 ], lightness: [ 1.05, 0.6 ], warmth: [ 0.4, 0 ], vary: 0.45 };
+const ROLLED: Ring = { ...SKIRT, count: [ 22, 32 ], member: ROLLED_STRAP, rise: [ - 0.1, - 1.3 ], age: [ 0.88, 1 ] };
 const RIBBONS: Ring = { kind: 'ring', count: [ 22, 34 ], member: RIBBON, rise: [ 0.1, - 1.1 ], radius: [ 0.04, 0.05 ], drop: [ 0.1, 0.4 ], size: [ 0.6, 1.2 ], age: [ 0.36, 0.62 ], vary: 0.4 };
 export const NEST: Cluster = { kind: 'cluster', rings: [ LIVE, SKIRT, ROLLED, RIBBONS ] };
 const STRAP_SHEET: Sheet = {
 	kind: 'sheet', ages: [ [ 0.2, 0.33, 0.05 ], [ 0.12, 0.24, 0.036 ], [ 0.05, 0.125, 0.028 ], [ 0.25, 0.17, 0.035 ], [ 0.25, 0.086, 0.036 ], [ 0.13, 0.05, 0.026 ] ],
 	through: [ 1.6, 1.35, 0.16 ], share: 0.46, gloss: 0.5, shine: 0.45, matt: 0.65, pale: 1.2,
-	paint: { veins: 'pinnate', outline: STRAP_OUTLINE, aspect: 4.4, pairs: 23, climb: 0.35, swing: 0.5, midrib: 0.1, quilt: 1.3, spots: 9, holes: 0.5, tiles: 4, size: 1024 }, relief: 0.0026, mottle: 0.26, vein: [ 1.2, 1.15, 1.1 ],
+	paint: { veins: 'pinnate', outline: STRAP_OUTLINE, aspect: 6.5, pairs: 23, climb: 0.35, swing: 0.5, midrib: 0.1, quilt: 1.3, spots: 9, holes: 0.5, tiles: 4, size: 1024 }, relief: 0.0026, mottle: 0.26, vein: [ 1.2, 1.15, 1.1 ],
 };
 const RIB: Rind = {
 	kind: 'rind', ages: [ [ 0.2, 0.26, 0.07 ], [ 0.2, 0.25, 0.07 ], [ 0.17, 0.2, 0.06 ], [ 0.16, 0.11, 0.05 ], [ 0.09, 0.05, 0.03 ], [ 0.05, 0.03, 0.02 ] ],
@@ -73,36 +73,39 @@ export const TASSEL_FERN: PlantNumbers = { name: 'tassel-fern', habit: 'clump', 
 // pendula)
 const CRISP_OUTLINE = { widest: 0.48, base: 0.8, tip: 0.85, foot: 0.2 };
 const CRISP: Blade = {
-	...STRAP, surface: 'crisp', length: 0.5, width: 0.092, outline: CRISP_OUTLINE, rows: 104, columns: 8,
-	bend: { arc: 0.4, weight: 0.28, limp: 0.9, wander: 0.07, waves: 1.3 }, fold: 0.42, wave: { count: 5, height: 0.12 }, margin: { kind: 'round', count: 13, depth: 0.32, uneven: 0.6 }, pucker: { count: 13, height: 0.2, climb: 0.5 }, vary: 0.3,
+	...STRAP, surface: 'crisp', length: 0.52, width: 0.098, outline: CRISP_OUTLINE, rows: 104, columns: 8,
+	bend: { arc: 0.42, weight: 0.5, limp: 0.8, wander: 0.07, waves: 1.3, twist: 0.35 }, fold: 0.42, wave: { count: 3.4, height: 0.16 }, margin: { kind: 'round', count: 13, depth: 0.32, uneven: 0.9 }, pucker: { count: 13, height: 0.2, climb: 0.5 }, torn: { count: 0.5, depth: 0.8 }, vary: 0.36,
 };
-const DEAD_CRISP: Blade = { ...CRISP, length: 0.36, width: 0.054, bend: { arc: 0.4, weight: 2.2, limp: - 0.2, wander: 0.16, waves: 1.6, twist: 0.8 }, fold: 0.7, cup: 1.7, wave: { count: 2.2, height: 0.22 }, pucker: undefined, crumple: { height: 0.26, size: 1.7 }, margin: { kind: 'teeth', count: 7, depth: 0.55, uneven: 1 }, vary: 0.6 };
+const DEAD_CRISP: Blade = { ...CRISP, length: 0.36, width: 0.054, bend: { arc: 0.4, weight: 2.2, limp: - 0.2, wander: 0.14, waves: 1.6, twist: 0.5 }, fold: 0.6, cup: 1.4, wave: { count: 2.2, height: 0.22 }, pucker: undefined, crumple: { height: 0.26, size: 1.7 }, margin: { kind: 'teeth', count: 7, depth: 0.55, uneven: 1 }, vary: 0.6 };
 const PENDANT_OUTLINE = { widest: 0.28, base: 0.42, tip: 0.7, foot: 0.3 };
 const PENDANT: Shoot = {
-	kind: 'shoot', length: 1.15, radius: [ 0.0026, 0.0009 ], surface: 'rib', sides: 6, steps: 46, bend: { arc: 0.7, weight: 3.6, limp: - 0.5, wander: 0.07, waves: 1.6 },
-	bare: 0.05, rank: 'alternate', count: 92, crowd: 1.1, outline: { widest: 0.45, base: 0.3, tip: 0.4, foot: 0.55, end: 0.35 }, angle: [ 1.35, 1 ], lift: 0.1, tilt: 0.16,
-	member: { kind: 'blade', surface: 'pendant', length: 0.043, width: 0.0125, outline: PENDANT_OUTLINE, rows: 12, columns: 4, bend: { arc: 0.45, sweep: 0.16, weight: 0.5, wander: 0.06 }, fold: 0.14, cup: - 0.3, ages: { tip: 0.07, edge: 0.03 }, vary: 0.18 },
+	kind: 'shoot', length: 1.15, radius: [ 0.0026, 0.0009 ], surface: 'rib', sides: 6, steps: 46, bend: { arc: 0.7, weight: 3.8, limp: - 0.55, wander: 0.05, waves: 1.6 },
+	bare: 0.05, rank: 'alternate', count: 104, crowd: 1.1, outline: { widest: 0.45, base: 0.3, tip: 0.4, foot: 0.55, end: 0.35 }, angle: [ 1.35, 1 ], lift: 0.1, tilt: 0.16,
+	member: { kind: 'blade', surface: 'pendant', length: 0.036, width: 0.0125, outline: PENDANT_OUTLINE, rows: 12, columns: 4, bend: { arc: 0.45, sweep: 0.16, weight: 0.5, wander: 0.06 }, fold: 0.14, cup: - 0.3, ages: { tip: 0.07, edge: 0.03 }, vary: 0.18 },
 	terminal: true, vary: 0.22, missing: 0.03, harm: 0.7, unrest: 0.14, aged: - 0.1,
 };
-const PENDANTS: Ring = { kind: 'ring', gap: { share: 0.45, toward: 0 }, count: [ 15, 26 ], member: PENDANT, rise: [ 0.2, - 1.1 ], radius: [ 0.02, 0.05 ], drop: [ 0.06, 0.2 ], size: [ 0.65, 1.15 ], age: [ 0.42, 0.62 ], lightness: [ 1, 0.85 ], vary: 0.4 };
+const PENDANTS: Ring = { kind: 'ring', gap: { share: 0.5, toward: 0 }, count: [ 30, 46 ], member: PENDANT, rise: [ 0.2, - 1.2 ], radius: [ 0.015, 0.05 ], drop: [ 0.04, 0.2 ], size: [ 0.55, 1.25 ], age: [ 0.42, 0.62 ], lightness: [ 1, 0.85 ], vary: 0.4 };
+/** the long smooth straps that hang under them in a heavy bundle, as a shoestring fern's (Vittaria) and an adder's tongue's do */
+const CURTAIN: Ring = { kind: 'ring', gap: { share: 0.4, toward: 0 }, count: [ 60, 95 ], member: { ...RIBBON, length: 0.78, width: 0.019, bend: { arc: 0.6, weight: 3.4, limp: - 0.3, wander: 0.05, waves: 1.3, twist: 0.5 } }, rise: [ 0.7, - 1.2 ], radius: [ 0.015, 0.06 ], drop: [ 0, 0.14 ], size: [ 0.45, 1.2 ], age: [ 0.3, 0.52 ], lightness: [ 1.05, 0.8 ], vary: 0.35 };
 const PERCHED: Cluster = { kind: 'cluster', rings: [
-	{ kind: 'ring', count: [ 24, 36 ], member: CRISP, rise: [ 1.35, 0 ], open: 0.9, radius: [ 0.015, 0.05 ], drop: [ 0, 0.06 ], size: [ 0.6, 1 ], age: [ 0.2, 0.62 ], weight: [ 0.4, 1.6 ], lightness: [ 1.1, 0.9 ], warmth: [ 0.3, - 0.1 ], vary: 0.4 },
-	{ kind: 'ring', count: [ 26, 40 ], member: DEAD_CRISP, rise: [ 0.2, - 1.2 ], radius: [ 0.03, 0.05 ], drop: [ 0.04, 0.16 ], size: [ 0.7, 1.15 ], age: [ 0.82, 1 ], lightness: [ 1.1, 0.8 ], vary: 0.5 },
-	PENDANTS,
+	{ kind: 'ring', count: [ 26, 42 ], member: CRISP, rise: [ 1.36, - 0.1 ], open: 1, radius: [ 0.012, 0.05 ], drop: [ 0, 0.08 ], size: [ 0.5, 1.05 ], age: [ 0.14, 0.54 ], weight: [ 0.3, 1.3 ], lightness: [ 1.1, 0.9 ], warmth: [ 0.3, - 0.1 ], vary: 0.55 },
+	{ kind: 'ring', count: [ 26, 40 ], member: DEAD_CRISP, rise: [ 0.2, - 1.2 ], radius: [ 0.03, 0.05 ], drop: [ 0.04, 0.16 ], size: [ 0.7, 1.15 ], age: [ 0.82, 1 ], lightness: [ 1, 0.6 ], vary: 0.5 },
+	{ ...CURTAIN, count: [ 0, 100 ] },
 ] };
 const CRISP_SHEET: Sheet = {
-	...STRAP_SHEET, ages: [ [ 0.2, 0.33, 0.05 ], [ 0.12, 0.24, 0.036 ], [ 0.045, 0.115, 0.028 ], [ 0.19, 0.16, 0.045 ], [ 0.25, 0.165, 0.1 ], [ 0.16, 0.11, 0.072 ] ], share: 0.42,
+	...STRAP_SHEET, ages: [ [ 0.2, 0.33, 0.05 ], [ 0.12, 0.24, 0.036 ], [ 0.045, 0.115, 0.028 ], [ 0.19, 0.16, 0.045 ], [ 0.2, 0.115, 0.06 ], [ 0.11, 0.068, 0.045 ] ], share: 0.42,
 	paint: { ...STRAP_SHEET.paint, outline: CRISP_OUTLINE, aspect: 5, pairs: 13 },
 };
-const PERCH = { member: PERCHED, around: true, repeat: 6, per: 0.95, slant: [ 0, 0 ], size: [ 0.7, 1.35 ], age: [ 0, 1 ], stands: { over: 1.5, share: 0.66 } } satisfies Dress;
-const DROOP = { member: PENDANTS, around: true, repeat: 4, per: 0.65, slant: [ 0, 0 ], size: [ 0.6, 1.2 ], age: [ 0, 1 ], stands: { over: 1.5, share: 0.6 } } satisfies Dress;
+const PERCH = { member: PERCHED, around: true, repeat: 8, per: 1.5, slant: [ 0, 0.4 ], size: [ 0.4, 1.2 ], age: [ 0, 1 ], stands: { over: 1.5, share: 0.66 } } satisfies Dress;
+const DROOP = { member: CURTAIN, around: true, repeat: 4, per: 0.6, slant: [ 0, 0 ], size: [ 0.6, 1.2 ], age: [ 0, 1 ], stands: { over: 1.5, share: 0.6 } } satisfies Dress;
+const TAILS = { ...DROOP, member: PENDANTS, per: 0.4 } satisfies Dress;
 const WOODY: Omit<Rope, 'strands' | 'radius' | 'dress'> = { turns: 0.35, loose: 1.4, surface: 'vine', age: [ 0.55, 0.95 ], knots: 0.5, sides: 26, fine: 60, cords: { count: 6, depth: 0.16, run: 0.3, broken: 0.3 } };
 export const LIANAS: PlantNumbers = {
 	name: 'lianas', habit: 'hanging', height: 9,
 	ropes: [
-		{ count: [ 3, 3 ], spread: 0.5, fall: [ 0.92, 1 ], swing: 0.85, aside: 0.35, rope: { ...WOODY, strands: [ 1, 3 ], radius: [ 0.008, 0.026 ], dress: [ { ...DRESS[ 0 ], per: 7 }, { ...DRESS[ 1 ], per: 24 }, { ...DRESS[ 2 ], per: 500, stands: { over: 0.6, share: 0.45 } }, { ...DRESS[ 3 ], per: 30 }, { ...DRESS[ 5 ], per: 5 }, PERCH, DROOP ] } },
+		{ count: [ 3, 3 ], spread: 0.5, fall: [ 0.92, 1 ], swing: 0.85, aside: 0.35, rope: { ...WOODY, strands: [ 1, 3 ], radius: [ 0.008, 0.026 ], dress: [ { ...DRESS[ 0 ], per: 7 }, { ...DRESS[ 1 ], per: 24 }, { ...DRESS[ 2 ], per: 500, stands: { over: 0.6, share: 0.45 } }, { ...DRESS[ 3 ], per: 30 }, { ...DRESS[ 5 ], per: 5 }, PERCH, DROOP, TAILS ] } },
 		// the old one: a single stem in its moss
-		{ count: [ 1, 1 ], spread: 0.4, fall: [ 1, 1 ], swing: 0.8, aside: 0.4, rope: { ...WOODY, strands: [ 1, 1 ], radius: [ 0.032, 0.045 ], age: [ 0.8, 0.95 ], dress: [ { ...DRESS[ 2 ], per: 2200, stands: { over: 0.6, share: 0.6 } }, { ...DRESS[ 3 ], per: 120 }, { ...DRESS[ 4 ], per: 0.6 }, { ...PERCH, per: 1.1 }, DROOP ] } },
+		{ count: [ 1, 1 ], spread: 0.4, fall: [ 1, 1 ], swing: 0.8, aside: 0.4, rope: { ...WOODY, strands: [ 1, 1 ], radius: [ 0.032, 0.045 ], age: [ 0.8, 0.95 ], dress: [ { ...DRESS[ 2 ], per: 2200, stands: { over: 0.6, share: 0.6 } }, { ...DRESS[ 3 ], per: 120 }, { ...DRESS[ 4 ], per: 0.6 }, { ...PERCH, per: 1.7 }, DROOP, TAILS ] } },
 		{ count: [ 4, 7 ], spread: 1.4, fall: [ 0.4, 1 ], swing: 0.5, aside: 0.7, rope: { strands: [ 1, 3 ], radius: [ 0.002, 0.012 ], turns: 0.6, loose: 2.4, surface: 'vine', age: [ 0.7, 1 ], knots: 0.5, sides: 9, dress: [ { ...DRESS[ 0 ], per: 4 }, { ...DRESS[ 1 ], per: 8 }, { ...DRESS[ 2 ], per: 160 }, { ...DRESS[ 5 ], per: 3 } ] } },
 	],
 	surfaces: { vine: VINE, herb: ROUND_LEAF.surfaces.herb, stalk: ROUND_LEAF.surfaces.stalk, moss: CUSHION_MOSS.surfaces.moss, 'moss-stem': CUSHION_MOSS.surfaces[ 'moss-stem' ], crisp: CRISP_SHEET, pendant: { ...PINNA, paint: { ...PINNA.paint, outline: PENDANT_OUTLINE, aspect: 3.4 } }, ...SURFACES },

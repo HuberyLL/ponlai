@@ -29,20 +29,22 @@ export const ROUND_LEAF: PlantNumbers = {
 };
 
 // ---- a creeper: rooting runners of 10 to 20 cm whose pairs of scalloped oval leaves of 1 to 3 cm stand on stalks and turn level, over ground and logs
-const CREEPER_OUTLINE = { widest: 0.4, base: 0.42, tip: 0.7, foot: 0.15 };
+const CREEPER_OUTLINE = { widest: 0.33, base: 0.36, tip: 1, foot: 0.2 };
 const CREEPER_LEAF: Blade = {
-	kind: 'blade', surface: 'creeper', length: 0.028, width: 0.021, outline: CREEPER_OUTLINE, rows: 24, columns: 12, margin: { kind: 'round', count: 6, depth: 0.09, uneven: 0.3 },
-	bend: { arc: 1.05, limp: - 0.7, twist: 0.15 }, fold: 0.2, cup: - 0.35, pucker: { count: 5, height: 0.09, climb: 0.6 }, ages: { edge: 0.05 }, stalk: { length: 0.018, radius: 0.0006, surface: 'stalk' }, tiles: 4, vary: 0.42,
+	kind: 'blade', surface: 'creeper', length: 0.027, width: 0.0178, outline: CREEPER_OUTLINE, rows: 24, columns: 12, margin: { kind: 'round', count: 6, depth: 0.09, uneven: 0.6 },
+	bend: { arc: 1.05, limp: - 0.7, twist: 0.15 }, fold: 0.36, cup: - 0.55, wave: { count: 1.3, height: 0.12 }, pucker: { count: 5, height: 0.11, climb: 0.6 }, torn: { count: 0.12, depth: 0.6 }, ages: { edge: 0.05 }, stalk: { length: 0.018, radius: 0.0006, surface: 'stalk' }, tiles: 4, vary: 0.42,
 };
 const CREEPER: Shoot = {
 	kind: 'shoot', length: 0.17, radius: [ 0.0011, 0.0006 ], surface: 'stalk', sides: 5, steps: 16, bend: { sweep: 0.3, wander: 0.5, waves: 2 },
-	bare: 0.04, rank: 'pairs', count: 6, crowd: 1.25, outline: { widest: 0.35, base: 0.5, tip: 0.7, foot: 0.6, end: 0.22 }, angle: [ 1.35, 0.8 ], lift: 0.95, member: CREEPER_LEAF, terminal: true, vary: 0.3, missing: 0.08, aged: - 0.35,
+	bare: 0.04, rank: 'pairs', count: 6, crowd: 1.25, outline: { widest: 0.35, base: 0.5, tip: 0.7, foot: 0.6, end: 0.22 }, angle: [ 1.35, 0.8 ], lift: 0.95, hang: 0.5, member: CREEPER_LEAF, terminal: true, vary: 0.3, missing: 0.08, aged: - 0.35,
 };
-export const CREEPING_LEAF: PlantNumbers = {
+export const CREEPING_LEAF = {
 	name: 'creeping-leaf', habit: 'patch', radius: 0.17, edge: 0.5, mound: { height: 0.02, lumps: 0.05, over: 0.1 },
 	kinds: [ { density: 620, member: CREEPER, lies: true, turned: 0, sinks: 0.55, slant: 0.08, size: [ 0.5, 1.15 ], age: [ 0.25, 0.72 ], aging: 1.2, lightness: [ 0.78, 1.15 ], warmth: [ - 0.7, 0.7 ] } ],
-	surfaces: { creeper: { ...HERB_SHEET, gloss: 0.42, paint: { veins: 'pinnate', outline: CREEPER_OUTLINE, aspect: 1.33, pairs: 5, climb: 0.7, swing: 0.6, net: 18, midrib: 0.045, quilt: 0.9, spots: 4, holes: 0.3, tiles: 4, size: 512 } }, stalk: STALK },
-};
+	surfaces: { creeper: { ...HERB_SHEET, gloss: 0.42, paint: { veins: 'pinnate', outline: CREEPER_OUTLINE, aspect: 1.52, pairs: 5, climb: 0.7, swing: 0.6, net: 18, midrib: 0.045, quilt: 0.9, spots: 4, holes: 0.3, tiles: 4, size: 512 } }, stalk: STALK },
+} satisfies PlantNumbers;
+/** the same down a bank or a log's side, where its leaves hang one over the next like tiles */
+export const CREEPING_BANK: PlantNumbers = { ...CREEPING_LEAF, name: 'creeping-bank', slope: 1.1, kinds: [ { ...CREEPING_LEAF.kinds[ 0 ], density: 900 } ] };
 
 // ---- a cushion moss: domes of stems of 1 to 2 cm, leaves of 2 to 3 mm all round them, 9 stems a square centimetre
 const MOSS_LEAF: Blade = { kind: 'blade', surface: 'moss', length: 0.0032, width: 0.0009, outline: { widest: 0.3, base: 0.4, tip: 1.3 }, rows: 4, columns: 2, bend: { arc: 0.5 }, fold: 0.3, vary: 0.3 };
@@ -86,11 +88,14 @@ const FEATHER: Shoot = {
 	...MOSS_STEM, length: 0.05, radius: [ 0.0004, 0.0002 ], steps: 12, bend: { arc: 0.5, wander: 0.35, waves: 1.5 }, bare: 0.06, rank: 'alternate', count: 30, crowd: 1.1, outline: { widest: 0.35, base: 0.5, tip: 0.8, foot: 0.3 }, angle: [ 1.1, 0.7 ], lift: 0.1, vary: 0.35, aged: - 0.25,
 	member: { ...MOSS_STEM, length: 0.013, radius: [ 0.00018, 0.0001 ], steps: 4, bend: { arc: 0.3, wander: 0.1 }, bare: 0, count: 15, crowd: 1, angle: [ 0.7, 0.5 ], outline: { widest: 0.4, base: 0.4, tip: 0.5, foot: 0.5, end: 0.4 }, member: { ...MOSS_LEAF, length: 0.0021, width: 0.0009, rows: 3 }, vary: 0.25, aged: - 0.12 },
 };
-export const FEATHER_MOSS: PlantNumbers = {
+export const FEATHER_MOSS = {
 	name: 'feather-moss', habit: 'patch', radius: 0.09, edge: 0.3, mound: { height: 0.008, lumps: 0.012, over: 0.035 },
 	kinds: [ { density: 9000, member: FEATHER, slant: 0.95, size: [ 0.55, 1.2 ], age: [ 0.3, 0.66 ], lightness: [ 0.85, 1.15 ], warmth: [ - 0.2, 0.4 ] } ],
 	surfaces: { moss: MOSS_SHEET, 'moss-stem': MOSS_STEMS },
-};
+} satisfies PlantNumbers;
+
+/** the same down a bank or a log's side, every frond hanging over the one below */
+export const FEATHER_BANK: PlantNumbers = { ...FEATHER_MOSS, name: 'feather-bank', radius: 0.07, slope: 1, kinds: [ { ...FEATHER_MOSS.kinds[ 0 ], member: { ...FEATHER, bend: { arc: 0.5, weight: 1.7, limp: - 0.3, wander: 0.3, waves: 1.5 } }, slant: 0.75 } ] };
 
 // ---- a pale moss: loose tufts of branched strands, 3 to 9 cm, on roots and stones in the light
 export const PALE_MOSS: PlantNumbers = {

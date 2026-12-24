@@ -41,6 +41,8 @@ export interface Shoot {
 	tilt?: number;
 	/** leaves that stand round it: how far their faces turn from the line's tip to the sky, 0 to 1 */
 	light?: number;
+	/** members in two ranks: how far their lines swing round to the way down where the line lies on a slope, and their faces to the sky, 0 to 1 */
+	hang?: number;
 	member: Blade | Shoot;
 	/** whether a member ends it */
 	terminal?: boolean;
@@ -77,7 +79,7 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 		arc: ( b.arc ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.25,
 		weight: ( b.weight ?? 0 ) * vary( rng, v ),
 		sweep: - lead * ( b.sweep ?? 0 ) + gauss( rng ) * v * 0.3,
-		twist: ( b.twist ?? 0 ) + gauss( rng ) * v * 0.6,
+		twist: gauss( rng ) * ( ( b.twist ?? 0 ) + v * 0.6 ),
 	}, rng );
 	// (a smaller shoot is thinner by less than it is shorter)
 	const [ r0, r1 ] = shoot.radius, thick = bearing.size ** 0.7, radius = ( u: number ) => thick * mix( r0, r1, u ** 0.75 );
@@ -127,7 +129,16 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 				const sign = rank === 0 ? 1 : - 1, side = cross( at.t, at.n ), lift = ( shoot.lift ?? 0 ) + unrest * slow( at01, rank, 0 ) + gauss( rng ) * v * 0.3;
 				const out = unit( along( [ side[ 0 ] * sign * Math.cos( lift ), side[ 1 ] * sign * Math.cos( lift ), side[ 2 ] * sign * Math.cos( lift ) ], at.n, Math.sin( lift ) ) );
 				dir = unit( along( [ at.t[ 0 ] * Math.cos( angle ), at.t[ 1 ] * Math.cos( angle ), at.t[ 2 ] * Math.cos( angle ) ], out, Math.sin( angle ) ) );
-				n = squareTo( at.n, dir );
+				n = at.n;
+				if ( shoot.hang ) {
+
+					// (down along the slope: as long as the slope is steep, nothing on the level)
+					const down = along( [ 0, - 1, 0 ], at.n, at.n[ 1 ] ), h = shoot.hang * vary( rng, v );
+					dir = unit( along( [ dir[ 0 ] * ( 1 - Math.min( 1, h ) * Math.hypot( ...down ) ), dir[ 1 ] * ( 1 - Math.min( 1, h ) * Math.hypot( ...down ) ), dir[ 2 ] * ( 1 - Math.min( 1, h ) * Math.hypot( ...down ) ) ], down, h ) );
+					n = unit( along( n, UP, 2 * h * Math.hypot( ...down ) ) );
+
+				}
+				n = squareTo( n, dir );
 
 			}
 			const tilt = ( shoot.tilt ?? 0 ) + 1.3 * unrest * slow( at01, rank, 1 ) + gauss( rng ) * v * 0.5;

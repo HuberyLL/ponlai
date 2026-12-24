@@ -15,7 +15,7 @@
 // The bending of a leaf's sheet is that of its `leaf`: folded at the midrib, rolled to a true arc,
 // curled along its length, its margin waved. Between its side veins it may swell, and once dead it
 // shrinks and creases.
-import { type Rng, noise3 } from '../../util/noise.ts';
+import { mulberry32, type Rng, noise3 } from '../../util/noise.ts';
 import { type Axis, type Bend, type Vec, along, axisAt, cross, gauss, growAxis, mix, squareTo, unit, vary } from './Axis.ts';
 import { type GrownMesh, type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';
 import { addStem } from './Stem.ts';
@@ -46,7 +46,7 @@ export interface Margin {
 	count: number;
 	/** how deep a cut goes, as a share of the half width */
 	depth: number;
-	/** how unlike one cut is to the next: 0 all as deep, 1 from none to a tear of twice the depth */
+	/** how unlike one cut is to the next: 0 all alike; 1 from none to a tear of twice the depth, the lobes drawn apart and together, and stretches of the margin that lie calm */
 	uneven?: number;
 }
 
@@ -72,11 +72,13 @@ export interface Blade {
 	pucker?: { count: number; height: number; climb?: number };
 	/** dried and shrunk: how far its creases throw it about and how far apart they lie, both as shares of the half width; `from` is where that sets in along a blade whose tip alone has dried */
 	crumple?: { height: number; size: number; from?: number };
+	/** slits the wind and the rain have torn from the margin toward the midrib: their usual number on a side, and how deep the deepest goes, as a share of the half width; what lies between two of them hangs by itself */
+	torn?: { count: number; depth: number };
 	/** how far the margin runs ahead of the midrib toward the tip, as a share of the half width */
 	lean?: number;
 	/** an ear at the foot, on the side toward its bearer's tip, as a share of the half width */
 	ear?: number;
-	/** how much older its tip and its margin are than its foot; the tip's age sets in at `from` (0) */
+	/** how much older its tip and its margin are than its foot; the tip's age sets in at `from` (0), sooner on one blade than on another */
 	ages?: { tip?: number; edge?: number; from?: number };
 	stalk?: { length: number; radius: number; surface: string };
 	/** the midrib's own thickness under the blade, metres at the foot */
@@ -105,11 +107,11 @@ export interface Bearing {
 
 const smooth = ( a: number, b: number, x: number ) => { const t = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
-/** The share of the half width that a margin's cuts leave at `t`; `cuts` are the depths' factors, one for the cut at each lobe's foot. */
-export function marginAt( m: Margin | undefined, t: number, cuts?: readonly number[] ): number {
+/** The share of the half width that a margin's cuts leave at `t`; `cuts` are the depths' factors, one for the cut at each lobe's foot; `drawn` is the share of the length by which the lobes there are drawn toward the tip. */
+export function marginAt( m: Margin | undefined, t: number, cuts?: readonly number[], drawn = 0 ): number {
 
 	if ( ! m ) return 1;
-	const q = t * m.count, f = q - Math.floor( q );
+	const q = Math.max( 0, t + drawn ) * m.count, f = q - Math.floor( q );
 	const cut = m.kind === 'round' ? ( 1 - Math.sin( Math.PI * f ) ) ** 1.6 : 1 - ( f < 0.78 ? f / 0.78 : ( 1 - f ) / 0.22 );
 	// (the cuts close up at the foot and the tip, where a lobe has no room)
 	return 1 - Math.min( 0.92, m.depth * ( cuts?.[ Math.round( q ) ] ?? 1 ) ) * cut * Math.min( 1, t * 8, ( 1 - t ) * 6 );
@@ -145,12 +147,21 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 	const fold = ( blade.fold ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.15, cup = ( blade.cup ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.25;
 	const wave = blade.wave, waveOf = [ rng() * 6.283, rng() * 6.283, vary( rng, 0.4 ), vary( rng, 0.4 ) ];
 	const { margin } = blade, uneven = margin?.uneven ?? 0, cuts = uneven > 0 ? [ 0, 1 ].map( () => Array.from( { length: margin!.count + 2 }, () => 1 - uneven + 2 * uneven * rng() ** 1.6 ) ) : undefined;
-	const { pucker, crumple } = blade, swells = pucker && [ 0, 1 ].map( () => ( { from: rng(), by: Array.from( { length: pucker.count + 3 }, () => vary( rng, 0.5 ) ) } ) ), own = crumple ? rng() * 200 : 0;
-	const dried = ( t: number ) => crumple?.from ? smooth( crumple.from, crumple.from + 0.12, t ) : Math.min( 1, t * 5 );
+	// (each side has its own slow run: where its lobes draw apart, and where it lies calm)
+	const drift = tone[ 3 ] * 173, drawn = ( t: number, k: number ) => 0.055 * uneven * noise3( t * 4.5, drift, 7.3 * k ), ruffled = ( t: number, k: number ) => mix( 1, smooth( - 0.45, 0.25, noise3( t * 3.2, drift + 40, 7.3 * k ) ), 0.65 * uneven );
+	const { pucker, crumple, torn } = blade, swells = pucker && [ 0, 1 ].map( () => ( { from: rng(), by: Array.from( { length: pucker.count + 3 }, () => vary( rng, 0.5 ) ) } ) ), own = crumple ? rng() * 200 : 0;
 	const crease = ( x: number, y: number, z: number ) => 0.6 - 2.2 * Math.abs( noise3( x, y, z ) );
 	const points: Vec[] = [], uv: number[] = [], tones: Tone[] = [], tile = Math.floor( rng() * ( blade.tiles ?? 1 ) ), tiles = blade.tiles ?? 1;
 	// (no two dry back alike: the blade's own number says how far)
-	const agedTip = ( blade.ages?.tip ?? 0 ) * mix( 1, 0.35 + 1.3 * tone[ 3 ], Math.min( 1, 3 * v ) ), agedEdge = blade.ages?.edge ?? 0, agedFrom = blade.ages?.from ?? 0;
+	const agedTip = ( blade.ages?.tip ?? 0 ) * mix( 1, 0.35 + 1.3 * tone[ 3 ], Math.min( 1, 3 * v ) ), agedEdge = blade.ages?.edge ?? 0, sooner = blade.ages?.from ? ( tone[ 3 ] * 7.31 % 1 - 0.62 ) * v * 0.9 : 0, agedFrom = blade.ages?.from ? Math.min( 0.96, blade.ages.from + sooner ) : 0;
+	const dried = ( t: number ) => crumple?.from ? smooth( crumple.from + sooner, crumple.from + sooner + 0.12, t ) : Math.min( 1, t * 5 );
+	const slits = [ 0, 1 ].map( ( k ) => {
+
+		if ( ! torn ) return [];
+		const by = mulberry32( Math.floor( ( tone[ 3 ] * 0.5 + k * 0.5 ) * 4294967295 ) );
+		return Array.from( { length: Math.round( torn.count * 2 * by() ) }, () => ( { at: 0.08 + 0.88 * by(), deep: torn.depth * ( 1 - by() ** 2 * 0.8 ), wide: 0.004 + 0.012 * by() ** 2, hangs: ( by() - 0.6 ) * 0.5 } ) ).sort( ( a, b ) => a.at - b.at );
+
+	} );
 	const ripe = ( t: number, a: number ) => Math.min( 1, tone[ 0 ] + agedTip * Math.max( 0, ( t - agedFrom ) / ( 1 - agedFrom ) ) ** 2 + agedEdge * a * a );
 	for ( let i = 0; i <= rows; i ++ ) {
 
@@ -158,11 +169,12 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		const q = i / rows, t = margin ? q : mix( q, 0.5 - 0.5 * Math.cos( Math.PI * q ), 0.55 );
 		// (a tip that dried on a green blade has shrunk)
 		const shrunk = ( 1 - 0.5 * smooth( 0.2, 0.55, ripe( t, 0 ) - tone[ 0 ] ) ) * ( crumple ? 1 - 0.55 * dried( t ) * smooth( - 0.1, 0.4, noise3( t * length / half / crumple.size * 0.3, 0.5, own ) ) : 1 );
-		const at = axisAt( axis, t ), side = cross( at.t, at.n ), w = half * shrunk * outline( blade.outline, t ), cut = [ marginAt( margin, t, cuts?.[ 0 ] ), marginAt( margin, t, cuts?.[ 1 ] ) ];
+		const at = axisAt( axis, t ), side = cross( at.t, at.n ), w = half * shrunk * outline( blade.outline, t ), cut = [ 0, 1 ].map( ( k ) => mix( 1, marginAt( margin, t, cuts?.[ k ], drawn( t, k ) ), ruffled( t, k ) ) );
+		const slit = slits.map( ( all ) => all.reduce( ( left, one ) => Math.min( left, 1 - one.deep * Math.max( 0, 1 - Math.abs( t - one.at ) / one.wide ) ), 1 ) ), hung = slits.map( ( all ) => all.reduce( ( h, one ) => t > one.at ? one.hangs : h, 0 ) );
 		for ( let j = 0; j <= columns; j ++ ) {
 
 			const s = j / columns * 2 - 1, a = Math.abs( s ), sign = s < 0 ? - 1 : 1, k = s < 0 ? 0 : 1;
-			let h = w * mix( 1, cut[ k ], a );
+			let h = w * mix( 1, cut[ k ], a ) * mix( 1, slit[ k ], Math.min( 1, a * 3 ) );
 			if ( blade.ear && sign === lead ) h += half * blade.ear * Math.exp( - ( ( ( t - 0.07 ) / 0.08 ) ** 2 ) ) * Math.min( 1, t * 40 );
 			// the arc from the midrib out to the margin: its angle grows from `fold` by `cup`
 			let across: number, up: number;
@@ -180,11 +192,12 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 			if ( wave ) up += h * wave.height * waveOf[ 2 + k ] * a ** 1.6 * ( Math.sin( 6.283 * wave.count * t + waveOf[ k ] ) + 0.45 * Math.sin( 6.283 * wave.count * 2.3 * t + 2 * waveOf[ 1 - k ] ) );
 			if ( pucker && swells ) {
 
-				const of = swells[ k ], q = Math.max( 0, pucker.count * ( t - ( pucker.climb ?? 0.5 ) * a * w / length ) + of.from ), f = q - Math.floor( q );
-				up += w * pucker.height * of.by[ Math.floor( q ) ] * 4 * f * ( 1 - f ) * Math.min( 1, a * 4 ) * ( 1 - 0.3 * a );
+				const of = swells[ k ], q = Math.max( 0, pucker.count * ( t + drawn( t, k ) - ( pucker.climb ?? 0.5 ) * a * w / length ) + of.from ), f = q - Math.floor( q );
+				up += w * pucker.height * ruffled( t, k ) * ( of.by[ Math.floor( q ) ] ?? 1 ) * 4 * f * ( 1 - f ) * Math.min( 1, a * 4 ) * ( 1 - 0.3 * a );
 
 			}
 
+			if ( hung[ k ] !== 0 ) up += h * a * hung[ k ];
 			let ahead = ( blade.lean ?? 0 ) * h * a ** 1.2 * ( 1 - t ** 4 ), aside = 0;
 			if ( crumple ) {
 

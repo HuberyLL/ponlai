@@ -59,7 +59,7 @@ export interface Bend {
 	/** its slow swings to either side, and how many of them its length holds */
 	wander?: number;
 	waves?: number;
-	/** its face's turn about the line */
+	/** its face's turn about the line; of a leaf or a shoot, to either side by chance */
 	twist?: number;
 }
 
