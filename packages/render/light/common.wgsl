@@ -1,0 +1,108 @@
+// What the light's shaders share: the camera's rays, folded directions, and the question every light
+// is asked with - does anything stand between this place and that direction?
+
+const PI = 3.14159265358979;
+
+struct Eye {
+	toClip: mat4x4f,
+	at: vec4f,        // w: the near plane
+	right: vec4f,     // as long as half the picture is wide a metre away; w: the picture's width in pixels
+	up: vec4f,        // as long as half the picture is high; w: its height
+	ahead: vec4f,
+	jitter: vec4f,    // xy: this frame's shift of the picture, in halves of it
+}
+
+/** The ray through a pixel's middle; its end lies one metre along the view. */
+fn rayOf( eye: Eye, pixel: vec2u ) -> vec3f {
+
+	let q = ( vec2f( pixel ) + 0.5 ) / vec2f( eye.right.w, eye.up.w ) * 2 - 1;
+	return eye.ahead.xyz + eye.right.xyz * ( q.x - eye.jitter.x ) + eye.up.xyz * ( - q.y - eye.jitter.y );
+
+}
+
+fn unfolded( f: vec2f ) -> vec3f {
+
+	let n = vec3f( f, 1 - abs( f.x ) - abs( f.y ) );
+	let t = max( - n.z, 0 );
+	return normalize( vec3f( n.xy - select( vec2f( - t ), vec2f( t ), n.xy >= vec2f( 0 ) ), n.z ) );
+
+}
+
+/** What stands nearest a light, seen along one direction from far off. */
+struct Map {
+	u: vec4f,         // a place's coordinates in the map: across and up, -1 to 1
+	v: vec4f,
+	d: vec4f,         // and its depth, 0 nearest the light
+	toward: vec4f,    // the direction of the light; w: how many texels across
+	light: vec4f,     // what comes from there onto a card that faces it, over a white card's brightness times pi
+	slope: vec4f,     // xy: turns a plane's lean into depth a texel; z: the depth two things must differ by
+}
+
+fn mapped( m: Map, p: vec3f ) -> vec3f {
+
+	let q = vec4f( p, 1 );
+	return vec3f( dot( m.u, q ), dot( m.v, q ), dot( m.d, q ) );
+
+}
+
+/** Whether a map tells of a place: it lies in the picture and before the map's far end. */
+fn holds( at: vec3f ) -> bool { return all( abs( at.xy ) < vec2f( 0.995 ) ) && at.z < 1; }
+
+/** Where between four texels a place lies: `st` whole texels, `f` the way to the next. */
+struct Between { i: vec2f, f: vec2f }
+fn between( m: Map, at: vec3f ) -> Between {
+
+	let st = vec2f( at.x, - at.y ) * 0.5 * m.toward.w + 0.5 * m.toward.w - 0.5;
+	let i = floor( st );
+	return Between( i, st - i );
+
+}
+
+/** How deep a plane through a place lies at the four texels round it, in the order a gather gives them. */
+fn plane( m: Map, z: f32, g: vec3f, f: vec2f ) -> vec4f {
+
+	let facing = dot( g, m.toward.xyz );
+	let steep = select( - 1.0, 1.0, facing > 0 ) / max( abs( facing ), 0.04 );
+	let lean = vec2f( dot( g, m.u.xyz ), - dot( g, m.v.xyz ) ) * m.slope.xy * steep;
+	let low = z - dot( lean, f ) - m.slope.z;
+	return vec4f( low + lean.y, low + lean.x + lean.y, low + lean.x, low );
+
+}
+
+fn blended( free: vec4f, f: vec2f ) -> f32 { return mix( mix( free.w, free.z, f.x ), mix( free.x, free.y, f.x ), f.y ); }
+
+/** Whether a place sees the light of a map: 0 to 1 across a texel. `g` is the way its own triangle
+ * faces: the four texels round it are judged against that plane, not against the place alone, so a
+ * leaf in the light never shades itself and what touches it still does. */
+fn seen( maps: texture_depth_2d_array, taps: sampler, m: Map, layer: u32, at: vec3f, g: vec3f ) -> f32 {
+
+	let b = between( m, at );
+	let there = textureGather( maps, taps, ( b.i + 1 ) / m.toward.w, layer );
+	return blended( select( vec4f( 0 ), vec4f( 1 ), there >= plane( m, at.z, g, b.f ) ), b.f );
+
+}
+
+/** The sun's light past the crowns, on a few level planes one above the other (dapple.wgsl). */
+struct Fall {
+	u: vec4f,         // a place's coordinates in the picture, -1 to 1: the same on every plane
+	v: vec4f,
+	middle: vec4f,    // w: how many planes
+	across: vec4f,    // half the picture as steps in the world; w: the lowest plane's height
+	up: vec4f,        // w: from one plane to the next
+	toward: vec4f,    // the middle of the sun; w: directions over its disc
+	light: vec4f,     // what all of it brings to a card that faces it, as in `Map`
+}
+
+/** What a thing is made of: the colour it turns back on either side, the one it lets through; how rough
+ * its face and its back are; how much of it is glossy, how strongly, and what part of the light from
+ * everywhere that turns back. */
+struct Material { front: vec3f, gloss: f32, through: vec3f, matt: f32, shine: f32, kind: u32, waxy: f32, sheen: f32 }
+
+/** What a thing turns back of light from everywhere, colour and gloss together. */
+fn turnedBack( m: Material ) -> vec3f { return mix( m.front, vec3f( m.waxy ), m.sheen ); }
+const LEAF = 1u;      // thin: lit from both sides
+const HIGH = 2u;      // stands high: a tree's
+const METAL = 4u;
+const THICK = 8u;     // nothing is seen through it, however coarse the cells
+const GROUND = 16u;   // counts with the low things and with the high ones
+const SMALL = 32u;    // as small as the gaps round it, like a tree's leaves and twigs: only the sky's own maps can tell its shade

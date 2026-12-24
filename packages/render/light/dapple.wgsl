@@ -1,0 +1,40 @@
+// needs: common.wgsl
+// How much of the sun's disc is seen past the crowns, on a few level planes one above the other.
+//
+// A spot of light under a tree is an image of the sun, and its edge is as wide as the crown is far.
+// The maps give the crown's leaves once for each direction, sharp, so a place that asks them alone
+// shows the grain of all those edges. On a plane the answers of neighbours are blended, as the light
+// itself is; a place under it reads the plane and asks the maps only for what stands in between.
+
+struct One { level: u32, first: u32, along: vec2i, spread: f32 }
+
+@group( 0 ) @binding( 0 ) var<uniform> one: One;
+@group( 0 ) @binding( 1 ) var<storage, read> falls: array<Fall>;
+@group( 0 ) @binding( 2 ) var maps: texture_depth_2d_array;
+@group( 0 ) @binding( 3 ) var<storage, read> suns: array<Map>;
+@group( 0 ) @binding( 4 ) var taps: sampler;
+@group( 0 ) @binding( 5 ) var drawn: texture_storage_2d<rgba16float, write>;
+
+@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+
+	let fall = falls[ one.level ];
+	let q = ( vec2f( id.xy ) + 0.5 ) / vec2f( textureDimensions( drawn ) ) * 2 - 1;
+	let line = fall.middle.xyz + fall.across.xyz * q.x - fall.up.xyz * q.y;
+	let directions = u32( fall.toward.w );
+	var open = vec4f( 0 );
+	for ( var k = 0u; k < 4; k ++ ) {
+
+		let height = fall.across.w + fall.up.w * f32( one.first + k );
+		let p = line + fall.toward.xyz * ( ( height - line.y ) / fall.toward.y );
+		for ( var i = 0u; i < directions; i ++ ) {
+
+			let layer = one.level * directions + i;
+			let at = mapped( suns[ layer ], p );
+			open[ k ] += select( 1.0, seen( maps, taps, suns[ layer ], layer, at, vec3f( 0, 1, 0 ) ), holds( at ) );
+
+		}
+
+	}
+	textureStore( drawn, id.xy, open / f32( directions ) );
+
+}

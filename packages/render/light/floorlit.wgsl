@@ -1,0 +1,26 @@
+// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, floor.wgsl, sun.wgsl, sky.wgsl
+// What the ground gets straight from the sun and the sky, on a flat map for each level.
+
+struct Patch { corner: vec3f, cell: f32, soil: vec3f, level: u32 }
+
+@group( 0 ) @binding( 0 ) var<uniform> here: Patch;
+@group( 0 ) @binding( 1 ) var straight: texture_storage_2d_array<rgba16float, write>;
+
+@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+
+	// (as many spots as keep the grid finer than a spot of light)
+	let across = clamp( u32( here.cell / 0.05 ), 2, 8 );
+	var light = vec3f( 0 );
+	for ( var s = 0u; s < across * across; s ++ ) {
+
+		let q = here.corner.xz + ( vec2f( id.xy ) + ( vec2f( f32( s % across ), f32( s / across ) ) + 0.5 ) / f32( across ) ) * here.cell;
+		var p = vec3f( q.x, 0, q.y );
+		p.y = floorAt( p );
+		let n = floorNormal( p, 0.1 );
+		if ( sunny.directions > 0 ) { light += falls[ 0 ].light.rgb * ( max( dot( n, falls[ 0 ].toward.xyz ), 0 ) * sunSeen( p, n ) * beamAt( p ) ); }
+		for ( var i = s % 4; i < skies.directions; i += 4 ) { light += wides[ i ].light.rgb * ( 4 * max( dot( n, wides[ i ].toward.xyz ), 0 ) * max( skySeen( i, p, n ), 0 ) * leftAfter( wayFrom( p, wides[ i ].toward.xyz ) ) ); }
+
+	}
+	textureStore( straight, id.xy, here.level, vec4f( light * here.soil / ( f32( across * across ) * PI ), 1 ) );
+
+}

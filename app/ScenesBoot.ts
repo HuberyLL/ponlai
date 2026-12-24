@@ -24,6 +24,12 @@ if ( query.get( 'scene' ) === 'detail' ) {
 	const { startDetail } = await import( './scenes/detail/DetailPage.ts' );
 	await startDetail( query.get( 'place' ) ?? '' );
 
+} else if ( query.get( 'scene' ) === 'wood' ) {
+
+	// (the wood is drawn by the new light alone)
+	const { startWood } = await import( './scenes/wood/WoodPage.ts' );
+	await startWood( query.get( 'place' ) ?? '' );
+
 } else {
 
 	const { startScenePage } = await import( './scenes/ScenePage.ts' );

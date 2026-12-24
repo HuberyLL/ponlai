@@ -1,0 +1,39 @@
+// needs: common.wgsl, volume.wgsl, points.wgsl, send.wgsl, levels.wgsl, mist.wgsl, sun.wgsl, sky.wgsl
+// The light things get straight from the sun and the sky, gathered into the cells of one level: every
+// strewn point asks what it sees of them (sent.wgsl).
+
+// (the points of a cell share the sky's directions out among them)
+const TURNS = 4u;
+
+@compute @workgroup_size( 256 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+
+	let p = pointAt( id.xy );
+	if ( p.area == 0 || sumsAt( p.place, 1 ) < 0 ) { return; }
+	let m = materials[ one.material ];
+	let leaf = ( m.kind & LEAF ) > 0;
+	var front = vec3f( 0 );
+	var back = vec3f( 0 );
+	if ( sunny.directions > 0 ) {
+
+		let c = dot( p.faces, falls[ 0 ].toward.xyz );
+		if ( leaf || c > 0 ) {
+
+			let light = falls[ 0 ].light.rgb * ( sunSeen( p.place, p.faces ) * beamAt( p.place ) );
+			front += light * max( c, 0 );
+			back += light * max( - c, 0 );
+
+		}
+
+	}
+	for ( var i = ( p.index * 2654435769u ) >> 30; i < skies.directions; i += TURNS ) {
+
+		let c = dot( p.faces, wides[ i ].toward.xyz );
+		if ( ! leaf && c <= 0 ) { continue; }
+		let light = wides[ i ].light.rgb * ( max( skySeen( i, p.place, p.faces ), 0 ) * leftAfter( wayFrom( p.place, wides[ i ].toward.xyz ) ) * f32( TURNS ) );
+		front += light * max( c, 0 );
+		back += light * max( - c, 0 );
+
+	}
+	send( p, m, front, back );
+
+}
