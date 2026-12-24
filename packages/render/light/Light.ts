@@ -59,6 +59,8 @@ export interface Piece { name: string; run(): void }
 const SUN = { directions: 16, size: 2048 }, SKY = { directions: 64, size: 1024 }, PAST = { directions: 256, size: 1024, together: 16 };
 /** How high trees stand, and how far off they still cast shade on what is seen, metres. */
 const TALL = 26, FAR = 64;
+/** How high over the ground the crowns stand, on the whole. */
+const CROWNS = 9;
 
 /** For a camera near by, round a place a little ahead of it; for one that looks from afar, round what it looks at. */
 export function roundView( eye: Vec, target: Vec ): Round {
@@ -91,7 +93,7 @@ export class Light {
 		while ( rings.at( - 1 )! * 3 < FAR ) rings.push( Math.round( rings.at( - 1 )! * 2.1 ) );
 		rings.push( FAR );
 		const tall = rings.map( () => TALL );
-		this.sunlight = new Sunlight( kit, stuff, { ...SUN, low: [ 6, 20, 45 ], lowTall: [ 4, 6, 8 ], high: rings, highTall: tall, blend: 0.012 } );
+		this.sunlight = new Sunlight( kit, stuff, { ...SUN, low: [ 6, 20, 45 ], lowTall: [ 4, 6, 8 ], high: rings, highTall: tall, blend: 0.012, crowns: CROWNS } );
 		this.skylight = new Skylight( kit, stuff, { ...SKY, near: [ 8, 22 ], nearTall: [ 4, TALL ], wide: rings, wideTall: tall } );
 		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, reaches: [ 14, 70 ], tall: [ 12, TALL ], which: [ 'high', 'ground' ] } );
 		this.volume = new Volume( kit, stuff );
@@ -131,13 +133,14 @@ export class Light {
 
 	/** All there is to do now, in order. `bounces`: how many times light goes on from thing to thing; 0: only
 	 * what comes straight from what shines. `afresh`: it starts in the dark; else it goes on from the light there
-	 * was, so that a picture that follows the last one needs a bounce or two. */
-	work( { bounces = 6, afresh = true }: { bounces?: number; afresh?: boolean } = {} ): Piece[] {
+	 * was, so that a picture that follows the last one needs a bounce or two. `stirred`: how far the wind has
+	 * moved the leaves since the last picture, metres. */
+	work( { bounces = 6, afresh = true, stirred = 0 }: { bounces?: number; afresh?: boolean; stirred?: number } = {} ): Piece[] {
 
 		const { sunlight, skylight, past, volume, lamps, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } );
 		piece( 'sun', () => {
 
-			sunlight.aim( sun, middle, this.stuff.floor[ 0 ] );
+			sunlight.aim( sun, middle, this.stuff.floor[ 0 ], afresh ? null : { stirred } );
 			sunlight.draw();
 
 		} );

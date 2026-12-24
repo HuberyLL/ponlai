@@ -66,6 +66,9 @@ declare global {
 
 }
 
+/** How fast a fresh breeze moves a crown's leaves, on the whole, metres a second (wind.wgsl). */
+const LEAVES = 0.1;
+
 // eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
 const now = () => performance.now();
 
@@ -188,7 +191,7 @@ export async function startWood( address: string ): Promise<void> {
 			const { sun, way, time, ...seen } = pictures[ i ];
 			place.blow( wind ? { ...wind, time } : null );
 			light.shine( { ...await clearDay( sun, way ), mist: mist ?? null } );
-			for ( const { run } of light.work( i === begin ? {} : { bounces, afresh: false } ) ) run();
+			for ( const { run } of light.work( i === begin ? {} : { bounces, afresh: false, stirred: wind ? LEAVES * wind.strength * Math.abs( time - pictures[ i - 1 ].time ) : 0 } ) ) run();
 			if ( i >= first ) {
 
 				things.look( seen );

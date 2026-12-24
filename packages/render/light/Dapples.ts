@@ -4,6 +4,7 @@ import { dot, frameOf, type Vec } from './Directions.ts';
 import type { Maps } from './Maps.ts';
 import common from './common.wgsl?raw';
 import dapple from './dapple.wgsl?raw';
+import linger from './linger.wgsl?raw';
 import soften from './soften.wgsl?raw';
 
 const FLOATS = 28, PLANES = 8;
@@ -14,38 +15,60 @@ export interface DapplesOptions {
 	step: number;
 	/** how far the neighbours are blended, metres; at the least half a texel */
 	blend: number;
+	/** how high over the lowest ground the crowns stand, metres */
+	crowns: number;
 }
+
+/** What went on since the last picture: how far leaves were moved by the wind, metres. */
+export interface Since { stirred: number }
+
+/** So far may the last pictures lag behind, or their edges widen what the sun's own width makes soft: the
+ * sun's way, in radians (its disc is .0093 wide), and what the wind moves, in metres. */
+const LAG = { sun: 0.0018, wind: 0.01 };
 
 export class Dapples {
 
-	/** four planes a layer, level by level */
-	readonly picture: GpuTexture;
 	readonly numbers: GpuBuffer;
-	private readonly ones: { one: GpuBuffer; across: GpuBuffer; up: GpuBuffer }[] = [];
+	/** four planes a layer, level by level: the new picture, and the last one */
+	private readonly pictures: GpuTexture[];
+	private readonly before: GpuBuffer;
+	private readonly ones: Record<'one' | 'across' | 'up' | 'linger', GpuBuffer>[] = [];
 	private readonly scratch: GpuTexture[];
 	private readonly fall: ComputeStep;
 	private readonly blend: ComputeStep;
+	private readonly linger: ComputeStep;
 	private readonly taps;
+	private readonly soft;
+	private packed: Float32Array | null = null;
+	private toward: Vec = [ 0, 1, 0 ];
+	private share = 1;
 
 	/** `maps` hold what stands high, in directions over the sun's disc. */
 	constructor( private readonly kit: Kit, private readonly maps: Maps, readonly options: DapplesOptions ) {
 
 		const { size } = options, levels = maps.options.reaches.length, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
-		this.picture = kit.texture( 'dapples', 'rgba16float', [ size, size, levels * PLANES / 4 ], usage );
+		this.pictures = [ 0, 1 ].map( () => kit.texture( 'dapples', 'rgba16float', [ size, size, levels * PLANES / 4 ], usage ) );
 		this.scratch = [ 0, 1 ].map( ( i ) => kit.texture( `dapples being drawn ${ i }`, 'rgba16float', [ size, size ], usage ) );
 		this.numbers = kit.buffer( 'dapples numbers', levels * FLOATS * 4 );
+		this.before = kit.buffer( 'dapples numbers, the last', levels * FLOATS * 4 );
 		this.fall = kit.compute( 'dapples', common + dapple );
 		this.blend = kit.compute( 'dapples soften', soften );
+		this.linger = kit.compute( 'dapples linger', common + linger );
 		this.taps = kit.sampler( 'dapples taps', false );
+		this.soft = kit.sampler( 'dapples soft', true );
 
 	}
 
-	/** `lowest`: the height of the lowest places that stand under the crowns. */
-	aim( toward: Vec, light: Vec, middle: Vec, lowest: number ): void {
+	get picture(): GpuTexture { return this.pictures[ 0 ]; }
 
-		const { reaches, tall, count } = this.maps.options, { step, blend, size } = this.options, { u, v } = frameOf( toward ), packed = new Float32Array( reaches.length * FLOATS );
-		for ( const o of this.ones ) for ( const b of [ o.one, o.across, o.up ] ) b.destroy();
+	/** `lowest`: the height of the lowest places that stand under the crowns; `since`: null when no picture went before this one. */
+	aim( toward: Vec, light: Vec, middle: Vec, lowest: number, since: Since | null ): void {
+
+		const { reaches, tall, count } = this.maps.options, { step, blend, size, crowns } = this.options, { u, v } = frameOf( toward ), packed = new Float32Array( reaches.length * FLOATS ), { queue } = this.kit.device;
+		for ( const o of this.ones ) for ( const b of Object.values( o ) ) b.destroy();
 		this.ones.length = 0;
+		this.share = since && this.packed ? 1 - Math.exp( - Math.hypot( ...toward.map( ( c, i ) => c - this.toward[ i ] ) ) / LAG.sun - since.stirred / LAG.wind ) : 1;
+		if ( this.packed ) queue.writeBuffer( this.before, 0, this.packed );
 		reaches.forEach( ( reach, level ) => {
 
 			const soften = Math.max( blend * size / 2 / reach, 0.55 );
@@ -69,25 +92,34 @@ export class Dapples {
 					return this.kit.uniform( 'dapples one', data );
 
 				};
+				const linger = new Uint32Array( [ level, 0, 0, 0 ] );
+				new Float32Array( linger.buffer ).set( [ this.share, lowest + crowns ], 1 );
 				// (blended as far up as across: the picture's texels are lower than wide under a low sun)
-				this.ones.push( { one: one( [ 0, 0 ], 0 ), across: one( [ 1, 0 ], soften ), up: one( [ 0, 1 ], Math.min( 6, soften * half[ 0 ] / half[ 1 ] ) ) } );
+				this.ones.push( { one: one( [ 0, 0 ], 0 ), across: one( [ 1, 0 ], soften ), up: one( [ 0, 1 ], Math.min( 6, soften * half[ 0 ] / half[ 1 ] ) ), linger: this.kit.uniform( 'dapples linger', linger ) } );
 
 			}
 
 		} );
-		this.kit.device.queue.writeBuffer( this.numbers, 0, packed );
+		queue.writeBuffer( this.numbers, 0, packed );
+		this.packed = packed;
+		this.toward = toward;
 
 	}
 
+	/** The next picture stands for itself: there is no light now to go on from. */
+	forget(): void { this.packed = null; }
+
 	draw(): void {
 
-		const { maps, numbers, taps, scratch, picture } = this, groups = Math.ceil( this.options.size / 8 );
+		this.pictures.reverse();
+		const { maps, numbers, before, taps, soft, scratch, pictures: [ picture, old ], share } = this, groups = Math.ceil( this.options.size / 8 );
 		this.kit.computing( 'dapples', ( pass ) => this.ones.forEach( ( o, layer ) => {
 
-			const view = picture.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } );
+			const [ drawn, last ] = [ picture, old ].map( ( texture ) => ( { texture, view: texture.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ) } ) );
 			this.fall.run( pass, { one: o.one, falls: numbers, maps: maps.depth, suns: maps.numbers, taps, drawn: scratch[ 0 ] }, groups, groups );
 			this.blend.run( pass, { one: o.across, raw: scratch[ 0 ], drawn: scratch[ 1 ] }, groups, groups );
-			this.blend.run( pass, { one: o.up, raw: scratch[ 1 ], drawn: { texture: picture, view } }, groups, groups );
+			this.blend.run( pass, { one: o.up, raw: scratch[ 1 ], drawn: share < 1 ? scratch[ 0 ] : drawn }, groups, groups );
+			if ( share < 1 ) this.linger.run( pass, { one: o.linger, falls: numbers, before, fresh: scratch[ 0 ], last, soft, drawn }, groups, groups );
 
 		} ) );
 
@@ -95,9 +127,7 @@ export class Dapples {
 
 	destroy(): void {
 
-		for ( const t of [ this.picture, ...this.scratch ] ) t.destroy();
-		for ( const o of this.ones ) for ( const b of [ o.one, o.across, o.up ] ) b.destroy();
-		this.numbers.destroy();
+		for ( const one of [ ...this.pictures, ...this.scratch, ...this.ones.flatMap( ( o ) => Object.values( o ) ), this.numbers, this.before ] ) one.destroy();
 
 	}
 
