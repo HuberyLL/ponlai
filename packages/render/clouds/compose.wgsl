@@ -58,8 +58,8 @@ struct Sheet {
 	page: u32,
 	wide: f32,
 	tall: f32,
-	wet: f32,			// g/m3 more than the page has
-	swing: f32,			// and how much that changes over the sky
+	sharp: f32,			// how abruptly it ends: 1, and it thins out like a lens; 8, and it stays thick up to its edge
+	swing: f32,			// how much its damp changes over the sky
 	patch_: f32,		// m, over how far
 	piece: f32,			// m, the size of a piece
 	rough: f32,
@@ -70,6 +70,10 @@ struct Sheet {
 	crisp: f32,			// as a cloud's
 	ebb: f32,			// g/m3 less far from the origin: the weather sits over the island, and the sky is lighter beyond it
 	rim: f32,			// m, how far out half of that is gone
+	steep: f32,			// how fast its rim thickens: the larger, the nearer to a cut
+	pad0: f32,
+	front: vec2f,		// s/m: weather comes over the sea with the wind; so many seconds from now a place far off is like here
+	soon: array<f32, 16>,	// g/m3 more than the page has, at times SOON seconds apart, the third of them now
 };
 
 // Rain under a cloud, seen from afar: a curtain from its base to the sea, in streaks that lean with the wind.
@@ -149,7 +153,7 @@ fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 	// Air has only begun to give up its water where a cloud begins: its foot melts away, whatever its head does. A page starts four
 	// cells under its cloud.
 	let crisp = c.crisp * smoothstep( 0.0, 350.0, q.z - p.lo.z - 4.0 * p.tall );
-	if ( c.rough + c.knob == 0.0 ) { return rimmed( written( c, q ) + c.wet, crisp ); }
+	if ( c.rough + c.knob == 0.0 ) { return rimmed( written( c, q ) + c.wet, crisp, 4.0 ); }
 
 	let e = swirl( q + vec3f( 0.37, 0.71, 0.13 ) * c.seed * c.eddy, c.eddy, cell );
 	var r = q + e.xyz * c.rough;
@@ -163,7 +167,7 @@ fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 
 	}
 
-	return rimmed( written( c, r ) + c.wet, crisp );
+	return rimmed( written( c, r ) + c.wet, crisp, 4.0 );
 
 }
 
@@ -186,7 +190,7 @@ fn wrapped( k: u32, q: vec3f ) -> f32 {
 }
 
 // A growing cloud's rim is as thick as its inside a few metres in, which cells as coarse as a page's cannot say.
-fn rimmed( v: f32, crisp: f32 ) -> f32 { return select( v, v + crisp * ( 1.0 - exp( - 4.0 * v / max( crisp, 1e-4 ) ) ), v > 0.0 ); }
+fn rimmed( v: f32, crisp: f32, steep: f32 ) -> f32 { return select( v, v + crisp * ( 1.0 - exp( - steep * v / max( crisp, 1e-4 ) ) ), v > 0.0 ); }
 
 // Smooth noise over the plane, 0 to 1.
 fn patches( q: vec2f, salt: u32 ) -> f32 {
@@ -212,6 +216,18 @@ fn patches( q: vec2f, salt: u32 ) -> f32 {
 
 }
 
+const SOON = 800.0;
+const ENDS = 0.95;		// g/m3 less, and a grown layer has no cloud left in most places
+
+// How damp a sheet is over a place, in the weather that reaches that place now.
+fn wet_at( s: Sheet, w: vec2f ) -> f32 {
+
+	let k = clamp( dot( w, s.front ) / SOON + 2.0, 0.0, 14.999 );
+	let i = u32( k );
+	return mix( s.soon[ i ], s.soon[ i + 1u ], k - f32( i ) );
+
+}
+
 fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 
 	let p = pages[ s.page ];
@@ -219,7 +235,11 @@ fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 	if ( q.z < p.lo.z - 80.0 || q.z > p.lo.z + p.tall * f32( p.n.z ) + 80.0 ) { return p.far; }
 	q = vec3f( ( s.turn.x * q.x + s.turn.y * q.y ) / s.wide, ( s.turn.x * q.y - s.turn.y * q.x ) / s.wide, q.z );
 	let out_ = smoothstep( 0.5, 1.5, length( w.xy ) / max( s.rim, 1.0 ) );
-	var damp = s.wet - s.ebb * out_ + s.swing * ( 2.0 * patches( vec2f( q.x / s.long_, q.y ) * s.wide / s.patch_, u32( s.seed ) ) - 1.0 );
+	let level = wet_at( s, w.xy ) - s.ebb * out_ + s.swing * ( 2.0 * patches( vec2f( q.x / s.long_, q.y ) * s.wide / s.patch_, u32( s.seed ) ) - 1.0 );
+
+	// From cloudy to clear in a narrower band, about the place where the cloud ends: how much of the sky it covers stays, and it is
+	// thick up to its edge, as a dark layer is, in place of thinning out like a lens.
+	var damp = max( ( level + ENDS ) * s.sharp - ENDS, - 2.5 );
 
 	if ( s.rough + s.torn > 0.0 ) {
 
@@ -260,7 +280,8 @@ fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 
 	}
 
-	return rimmed( v + damp, s.crisp );
+	// more water than this makes no cloud darker, only brings its foot down to the sea
+	return rimmed( v + min( damp, 0.4 ), s.crisp, s.steep );
 
 }
 
