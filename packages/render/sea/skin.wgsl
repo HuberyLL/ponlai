@@ -90,7 +90,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let d = vec4f( p.x, n.x - p.x, p.y, n.y - p.y ) + ( 1.0 - P.sides ) * 1e6;
 	let near = smoothstep( 0.0, P.rim, min( min( d.x, d.y ), min( d.z, d.w ) ) );
 	let depth = mix( 1e3, max( w.y, 0.0 ), near );
-	let calm = 1.0 - 0.85 * min( f.x, 1.0 );
+	let calm = 1.0 - 0.85 * min( f.x, 1.0 );		// foam stills the ripples; a wave of some metres carries it
 	var at = vec3f( 0.0, 0.0, w.x * near );
 	var left = 0.0;
 	var fine = 0.0;
@@ -101,7 +101,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 		// The first two are the waves that the shore moves itself.
 		let q = S.tile[ t ];
 		var share = abs( q.z );
-		if ( t < 2u ) { share *= 1.0 - near; } else { share *= fed( t, gust ) * P.short * calm * smoothstep( 0.0, P.fade * q.w, depth ); }
+		if ( t < 2u ) { share *= 1.0 - near; } else { share *= fed( t, gust ) * P.short * select( 1.0, calm, t > 2u ) * smoothstep( 0.0, P.fade * q.w, depth ); }
 		if ( share <= 0.0 ) { continue; }
 		if ( q.z < 0.0 ) { fine = max( fine, share ); continue; }
 
