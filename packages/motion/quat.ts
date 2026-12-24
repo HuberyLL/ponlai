@@ -40,6 +40,17 @@ export function turn( out: Floats, o: number, q: ArrayLike<number>, i: number, v
 
 }
 
+/** out = q^-1 v q: v as seen from q. */
+export function seenFrom( out: Floats, o: number, q: ArrayLike<number>, i: number, v: ArrayLike<number>, j: number ): void {
+
+	const x = - q[ i ], y = - q[ i + 1 ], z = - q[ i + 2 ], w = q[ i + 3 ], vx = v[ j ], vy = v[ j + 1 ], vz = v[ j + 2 ];
+	const tx = 2 * ( y * vz - z * vy ), ty = 2 * ( z * vx - x * vz ), tz = 2 * ( x * vy - y * vx );
+	out[ o ] = vx + w * tx + y * tz - z * ty;
+	out[ o + 1 ] = vy + w * ty + z * tx - x * tz;
+	out[ o + 2 ] = vz + w * tz + x * ty - y * tx;
+
+}
+
 export function normalize( q: Floats, o: number ): void {
 
 	const l = Math.hypot( q[ o ], q[ o + 1 ], q[ o + 2 ], q[ o + 3 ] ) || 1;

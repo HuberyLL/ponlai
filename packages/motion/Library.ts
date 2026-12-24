@@ -41,8 +41,9 @@ export const FEATURES = GROUPS.reduce( ( n, g ) => n + g[ 1 ], 0 );
 /** A frame between two ways of moving. */
 export const BETWEEN = 255;
 
-/** How a load is held: between the hands, over a shoulder, hanging from a hand, or against a hip. */
-export type Hold = 'hands' | 'shoulder' | 'side' | 'hip';
+/** What holds a load in a way of moving: both hands, a shoulder, a hand it hangs from, a hip; or one `hand`, which
+ * touches it where the way begins (the captures say nothing of what it then holds). */
+export type Holder = 'hands' | 'shoulder' | 'side' | 'hip' | 'hand';
 
 /** Frames a way of moving is shown in without a break, [start, end). */
 export interface Run { start: number; end: number }
@@ -57,7 +58,7 @@ export interface Arrival {
 	 * vertical, and its height over the ground: the root itself, or the middle of the load it takes up
 	 * or puts down, which lies along its hands */
 	spot: readonly [ number, number, number, number ];
-	/** how far its feet then get past the middle of that load (`past`) */
+	/** how far its feet then get past the middle of that load (`past`; one hand's lies beside them) */
 	past: number;
 	/** the last frame before it in which the body is on its feet: it goes there first */
 	stood: number;
@@ -78,6 +79,8 @@ const STOOD = 0.92;
 const TRAVELS = 0.17;
 /** the middle of the palm from the wrist, along the arm and under it (legs) */
 export const PALM: readonly [ number, number ] = [ 0.1, - 0.02 ];
+/** how far before the palm the middle of what one hand touches is taken to be (legs) */
+const UNDER = 0.04;
 /** the joints of each foot, and the end of the toes: this many times as far from the ankle as their
  * joint */
 const FEET = [ [ J.leftFoot * 3, J.leftToes * 3 ], [ J.rightFoot * 3, J.rightToes * 3 ] ] as const, TIP = 1.4;
@@ -116,7 +119,11 @@ export class Library {
 	/** whether a body stays in a way of moving as it is; in the others it does something */
 	readonly rests: readonly boolean[];
 	/** how a way of moving holds a load (null: its hands are free) */
-	readonly holds: readonly ( Hold | null )[];
+	readonly holds: readonly ( Holder | null )[];
+	/** whether one hand may keep what it holds in a way of moving made on the spot */
+	readonly keeps: readonly boolean[];
+	/** how the right arm carries something: the turns of its four joints from their parents', by what it is held for */
+	readonly arms: Readonly<Partial<Record<string, readonly number[]>>>;
 	/** whether a way of moving goes with travelling; the others are made on the spot */
 	readonly travels: readonly boolean[];
 	readonly stretches: readonly Stretch[];
@@ -170,7 +177,9 @@ export class Library {
 		this.ways = first.ways;
 		this.handed = first.ways.map( ( name ) => first.handed.includes( name ) );
 		this.rests = first.ways.map( ( name ) => first.resting.includes( name ) );
-		this.holds = first.ways.map( ( name ) => ( first.holds[ name ] ?? null ) as Hold | null );
+		this.holds = first.ways.map( ( name ) => ( first.holds[ name ] ?? null ) as Holder | null );
+		this.keeps = first.ways.map( ( name ) => first.keeps.includes( name ) );
+		this.arms = first.arms;
 		const n = this.frames = raws.reduce( ( s, r ) => s + r.header.frames, 0 );
 		const stretches: Stretch[] = [];
 		this.way = new Uint8Array( n );
@@ -292,7 +301,7 @@ export class Library {
 	private arrive( calm: Uint8Array, palms: Float32Array ): void {
 
 		const { runs, travels, rests, contact, stretches, fps } = this, H = 3, pose = newPose(), places = new Float32Array( COUNT * 3 ), turns = new Float32Array( COUNT * 4 );
-		const arrival = ( at: number, lead: number, end: number, stays: boolean, load = false ): Arrival => {
+		const arrival = ( at: number, lead: number, end: number, stays: boolean, load = false, alone = false ): Arrival => {
 
 			let stood = at;
 			while ( stood > lead && this.hips[ stood * 3 + 1 ] / PLACE < STOOD ) stood --;
@@ -303,6 +312,15 @@ export class Library {
 			this.pose( at, false, pose );
 			places.set( pose.hips );
 			chain( pose.turns, STANDARD, turns, places );
+			if ( alone ) {
+
+				// (what the right hand touches is under its palm, and lies along its thumb)
+				turn( _v, 0, turns, J.rightHand * 4, [ 0, 0, 1 ], 0 );
+				const lies = Math.atan2( _v[ 0 ], _v[ 2 ] );
+				turn( _v, 0, turns, J.rightHand * 4, [ 0, - 1, 0 ], 0 );
+				return { ...own, spot: [ p[ 3 ] + _v[ 0 ] * UNDER, p[ 5 ] + _v[ 2 ] * UNDER, lies, p[ 4 ] ], past: - Infinity };
+
+			}
 			return { ...own, spot: [ x, z, along, ( p[ 1 ] + p[ 4 ] ) / 2 ], past: past( places, x, z, along ) };
 
 		};
@@ -326,6 +344,14 @@ export class Library {
 				// a load is taken up on the way to the first run that holds it, and let go of after
 				// the last
 				if ( ! this.holds[ w ] ) return;
+				if ( this.holds[ w ] === 'hand' ) {
+
+					// (the same going down does for both)
+					takes.push( arrival( r.start, this.leads( r.start, left ), r.end, false, true, true ) );
+					( this.lets[ w ] as Arrival[] ).push( takes[ takes.length - 1 ] );
+					return;
+
+				}
 				let f = r.start;
 				while ( f > first && contact[ f - 1 ] >> 2 ) f --;
 				if ( f > first && takes[ takes.length - 1 ]?.at !== f ) takes.push( arrival( f, this.leads( f, first ), r.end, false, true ) );

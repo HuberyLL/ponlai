@@ -20,6 +20,7 @@ import { bareLook, loadMotions, loadVillager, PROPORTIONS } from '../../packages
 import { settings } from '../AppSettings.ts';
 import { groundDisc, surface } from '../scenes/TestScene.ts';
 import { MotionPlayer, frameOf } from './MotionPlayer.ts';
+import { isThing } from './things.ts';
 import { MotionPanel, VIEWS, type MotionState, type MotionView } from './MotionPanel.ts';
 
 /** the ground's height over the sea (m) and its albedo (linear) */
@@ -29,7 +30,7 @@ const FOV = 30;
  * width and its height) */
 const WIDE = 0.75, TALL = 2.1;
 /** what a jump may change on this page: the render pipeline's scene options and the motion's */
-const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock', 'motion', 'motionView' ];
+const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock', 'motion', 'motionThing', 'motionView' ];
 
 // the directions the camera looks from, toward the islander (it faces +z, its left is +x)
 const SIDES: Record<MotionView, THREE.Vector3> = {
@@ -45,6 +46,8 @@ const motionEvent = declareSceneEvents( {
 } );
 
 const viewOf = ( name: string | null ): MotionView => ( VIEWS as readonly string[] ).includes( name ?? '' ) ? name as MotionView : 'three-quarter';
+
+const thingOf = ( name: string | null | undefined ): MotionPlayer[ 'holds' ] => isThing( name ) ? name : null;
 
 /** Thin lines every 10 cm (faded out where they would crowd), strong ones every metre, the x axis
  * reddish and the z axis bluish, so a foot that slides or a body that drifts shows against it. */
@@ -246,6 +249,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			stage.add( root );
 			player = new MotionPlayer( root, figure, await loadMotions( sex, true ) );
 			if ( ! player.motions.includes( state.motion ) ) state.motion = 'free';
+			player.holds = thingOf( settings.get( 'motionThing' ) );
 			player.set( state.motion );
 			state.time = player.wrap( render.simTime );
 			clockAt = render.simTime;
@@ -328,6 +332,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 				state.view = viewOf( query.get( 'motionView' ) );
 				const motion = query.get( 'motion' ) ?? '';
 				state.motion = player.motions.includes( motion ) ? motion : 'free';
+				player.holds = thingOf( query.get( 'motionThing' ) );
 				player.set( state.motion );
 				state.time = player.wrap( render.simTime );
 				clockAt = render.simTime;

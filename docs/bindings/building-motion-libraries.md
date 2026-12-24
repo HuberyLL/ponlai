@@ -37,7 +37,8 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
 - [The motion package](../../packages/motion/README.md). Its limits are constants at the head of the file
   they belong to: how a body gathers speed and is drawn to its place in `Performer.ts`, what an arrival
   off its place costs in `Choice.ts`, the features' weights in `Library.ts`, the feet's in `Feet.ts`,
-  the hands' and the load's in `Hands.ts`.
+  the hands' and the load's in `Hands.ts`, how a thing is held in `Load.ts`, how far an arm and a finger go in
+  `Arm.ts` and `Fingers.ts`.
 - The figures: `packages/island/characters/Motions.ts` (which files, which bone is which joint) and
   `Villagers.ts`; the game's `packages/game/view/VillagerView.ts` draws a load where the body has it.
 
@@ -45,6 +46,9 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
 
 - `node tools/game/verify-bodies.mjs` plays a day with each library; `--trace man` prints it, for
   reading where a fault begins, and `--faults` runs its planted faults. `npm run check` runs it.
+- `node tools/motion/verify-holds.mjs` has bodies of four kinds carry each thing of `app/motions/things.ts`;
+  `--table` prints what it reads of each, `--trace` a play, `--faults` its planted faults. `npm run check` runs
+  it too.
 
 ## Preview
 

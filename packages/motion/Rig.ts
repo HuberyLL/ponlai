@@ -1,6 +1,7 @@
 import type { Object3D } from 'three/webgpu';
 import type { Figure, Performer } from './Performer.ts';
-import { between, from, mul, turn } from './quat.ts';
+import type { Fingers } from './Fingers.ts';
+import { between, from, mul, seenFrom, turn } from './quat.ts';
 import { COUNT, J, JOINTS, PARENT, STANDARD, type Joint } from './Skeleton.ts';
 
 // A figure's bones as a person's joints: what a body needs to know of the figure it is played on, and
@@ -25,12 +26,19 @@ export interface RigNames {
 		ball: number;
 		tip?: number;
 	};
+	/** the bones of each hand's fingers, the thumb first, three to a finger from the one nearest the palm; without them the
+	 * fingers stay as they rest */
+	fingers?: Readonly<Record<'left' | 'right', readonly ( readonly string[] )[]>>;
 }
 
 /** the joints whose limb is brought to the T pose's line, and the joint at its other end */
 const LIMBS: readonly ( readonly [ Joint, Joint ] )[] = [ 'left', 'right' ].flatMap( ( s ) => ( [ [ 'UpperArm', 'LowerArm' ], [ 'LowerArm', 'Hand' ], [ 'UpperLeg', 'LowerLeg' ], [ 'LowerLeg', 'Foot' ] ] as const ).map( ( [ a, b ] ) => [ s + a, s + b ] as [ Joint, Joint ] ) );
 /** how high a person's ankle and the ball of the foot stand (legs) */
 const ANKLE = 1 + STANDARD[ J.leftLowerLeg * 3 + 1 ] + STANDARD[ J.leftFoot * 3 + 1 ], BALL = ANKLE + STANDARD[ J.leftToes * 3 + 1 ];
+
+/** a finger's last bone, of the length of the one before; half its thickness, and the point before the palm of a
+ * left hand that its thumb bends to (legs, from the wrist) */
+const LAST = 1.05, THICK = 0.0125, OPPOSED = [ 0.16, - 0.09, 0 ] as const;
 
 interface Bound {
 	joint: number;
@@ -44,6 +52,9 @@ interface Bound {
 	origin: Float64Array | null;
 }
 
+/** A finger's bone: the axis it bends about and its turn as it rests, in its parent's frame. */
+interface Digit { bone: Object3D; rest: Float64Array; axis: Float64Array }
+
 interface Frame { turn: Float64Array; place: Float64Array }
 
 const _q = new Float64Array( 4 ), _v = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 );
@@ -56,6 +67,7 @@ export class Rig {
 	private readonly names: RigNames;
 	private readonly offsets = new Float64Array( COUNT * 3 );
 	private bound: Bound[] = [];
+	private digits: Digit[] = [];
 	// the hip joints' height over the soles in the bones' units, and the hips' bone from their middle
 	private unit = 1;
 	private readonly pelvis = new Float64Array( 3 );
@@ -71,7 +83,7 @@ export class Rig {
 
 			return unit();
 
-		}, offsets: this.offsets, ankle: null, tip: null, bearing: null };
+		}, offsets: this.offsets, ankle: null, tip: null, bearing: null, fingers: null };
 		this.measure();
 
 	}
@@ -165,11 +177,75 @@ export class Rig {
 			return [ { joint, bone, on, before, after, origin: on < 0 ? parent.place : null } ];
 
 		} );
+		this.hands( ( o ) => frameOf( o ), align );
+
+	}
+
+	// The fingers, each a plane of three bones: how they lie from the wrist at the T pose, and what turns each.
+	private hands( frameOf: ( o: Object3D ) => Frame, align: readonly Float64Array[] ): void {
+
+		const { model, names, body, unit } = this;
+		this.digits = [];
+		if ( ! names.fingers ) return;
+		body.fingers = ( [ 'left', 'right' ] as const ).map( ( side ) => {
+
+			const flip = side === 'left' ? 1 : - 1, hand = J[ `${ side }Hand` ], on = align[ hand ], wrist = frameOf( model.getObjectByName( names.bones[ `${ side }Hand` ]! )! ).place;
+			return names.fingers![ side ].map( ( bones, i ) => {
+
+				const found = bones.map( ( name ) => {
+
+					const bone = model.getObjectByName( name );
+					if ( ! bone ) throw new Error( `the figure has no bone ${ name }` );
+					return bone;
+
+				} );
+				const at = found.map( ( bone ) => {
+
+					const { place } = frameOf( bone ), v = new Float64Array( 3 );
+					for ( let k = 0; k < 3; k ++ ) v[ k ] = ( place[ k ] - wrist[ k ] ) / unit;
+					turn( v, 0, on, 0, v, 0 );
+					return v;
+
+				} );
+				// (its last bone has no other end: it is about as long as the one before)
+				const last = at[ 2 ].map( ( v, k ) => v + ( v - at[ 1 ][ k ] ) * LAST ), parts = [ at[ 0 ], at[ 1 ], at[ 2 ], last ], lengths = [ 0, 1, 2 ].map( ( k ) => Math.hypot( ...parts[ k ].map( ( v, n ) => parts[ k + 1 ][ n ] - v ) ) );
+				// a finger is straight along the palm; a thumb as it rests, and bends to before the palm
+				const straight = i ? parts[ 0 ].map( ( _, n ) => n === 1 ? 0 : last[ n ] - parts[ 0 ][ n ] ) : parts[ 0 ].map( ( v, n ) => parts[ 1 ][ n ] - v );
+				const l = Math.hypot( ...straight );
+				for ( let k = 0; k < 3; k ++ ) straight[ k ] /= l;
+				const bends = i ? Float64Array.of( 0, - 1, 0 ) : Float64Array.of( OPPOSED[ 0 ] * flip - last[ 0 ], OPPOSED[ 1 ] - last[ 1 ], OPPOSED[ 2 ] - last[ 2 ] );
+				const along = bends[ 0 ] * straight[ 0 ] + bends[ 1 ] * straight[ 1 ] + bends[ 2 ] * straight[ 2 ];
+				for ( let k = 0; k < 3; k ++ ) bends[ k ] -= straight[ k ] * along;
+				const m = Math.hypot( ...bends );
+				for ( let k = 0; k < 3; k ++ ) bends[ k ] /= m;
+				let before = 0;
+				const rest = lengths.map( ( _, k ) => {
+
+					const d = parts[ k ].map( ( v, n ) => parts[ k + 1 ][ n ] - v ), a = Math.atan2( d[ 0 ] * bends[ 0 ] + d[ 1 ] * bends[ 1 ] + d[ 2 ] * bends[ 2 ], d[ 0 ] * straight[ 0 ] + d[ 1 ] * straight[ 1 ] + d[ 2 ] * straight[ 2 ] ), own = a - before;
+					before = a;
+					return own;
+
+				} );
+				// (it bends about the axis square to its plane, seen from the bone's parent as it rests)
+				const axis = Float64Array.of( straight[ 1 ] * bends[ 2 ] - straight[ 2 ] * bends[ 1 ], straight[ 2 ] * bends[ 0 ] - straight[ 0 ] * bends[ 2 ], straight[ 0 ] * bends[ 1 ] - straight[ 1 ] * bends[ 0 ] );
+				seenFrom( axis, 0, on, 0, axis, 0 );
+				for ( const bone of found ) {
+
+					const seen = new Float64Array( 3 );
+					seenFrom( seen, 0, frameOf( bone.parent! ).turn, 0, axis, 0 );
+					this.digits.push( { bone, axis: seen, rest: Float64Array.from( bone.quaternion.toArray() ) } );
+
+				}
+				return { base: at[ 0 ], straight, bends, lengths, rest, thick: THICK };
+
+			} );
+
+		} ) as unknown as readonly [ Fingers, Fingers ];
 
 	}
 
 	/** Put the figure in a performer's pose. */
-	pose( { turns, places }: Pick<Performer, 'turns' | 'places'> ): void {
+	pose( { turns, places, bends }: Pick<Performer, 'turns' | 'places' | 'bends'> ): void {
 
 		const { model } = this, scale = model.scale.y;
 		for ( const { joint, bone, on, before, after, origin } of this.bound ) {
@@ -194,6 +270,17 @@ export class Rig {
 			bone.position.set( _v[ 0 ], _v[ 1 ], _v[ 2 ] );
 
 		}
+		this.digits.forEach( ( { bone, axis, rest }, i ) => {
+
+			const half = bends[ i ] / 2, s = Math.sin( half );
+			_q[ 0 ] = axis[ 0 ] * s;
+			_q[ 1 ] = axis[ 1 ] * s;
+			_q[ 2 ] = axis[ 2 ] * s;
+			_q[ 3 ] = Math.cos( half );
+			mul( _q, 0, _q, 0, rest, 0 );
+			bone.quaternion.set( _q[ 0 ], _q[ 1 ], _q[ 2 ], _q[ 3 ] );
+
+		} );
 
 	}
 

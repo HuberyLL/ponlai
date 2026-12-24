@@ -110,7 +110,7 @@ const BESIDE = 0.8, LOW = 0.8;
  * further, and turned further from the way to it (the cosine) */
 const TAKEN = 8, LOADED = 2, LAID = 0.01, BUMP = 0.08, TROD = 0.06, PLACED = 0.05, HELD = 0.05, LOOSE = 0.02, FACED = 0.5, AWAY = 0.05;
 /** the loads (packages/motion Performer.ts `Load`), about as large as VillagerView.ts draws them */
-const LOADS = { log: { id: 'log', way: 'shoulder', half: [ 0.1, 0.1, 0.6 ] }, stone: { id: 'stone', way: 'front', half: [ 0.17, 0.1, 0.14 ] } };
+const LOADS = { log: { id: 'log', half: [ 0.1, 0.1, 0.6 ], shape: 'roll', weight: 16 }, stone: { id: 'stone', half: [ 0.17, 0.1, 0.14 ], weight: 20 } };
 // the bed as BedView.ts has it, about: its deck above the ground (m), along the way its sleeper faces
 const DECK_TOP = 0.3;
 const onDeck = ( { turn }, x, z ) => Math.abs( x * Math.sin( turn ) + z * Math.cos( turn ) ) <= 1 && Math.abs( x * Math.cos( turn ) - z * Math.sin( turn ) ) <= 0.45;
@@ -165,9 +165,17 @@ class Hasty extends Performer {
 	}
 
 }
-/** its loads are taken up, and put down, as if they were as thin as a line, and its feet nowhere */
+/** its loads are taken up, and put down, as if they were as thin as a line, and its feet nowhere, nor do they
+ * step out of them */
 class Trampling extends Performer {
 
+	constructor( ...a ) {
+
+		super( ...a );
+		const { feet } = this, fits = feet.fit.bind( feet );
+		feet.fit = ( dt, how, ground ) => fits( dt, { ...how, thing: null }, ground );
+
+	}
 	kind( ...a ) {
 
 		super.kind( ...a );
@@ -223,13 +231,13 @@ const Snatching = handed( ( fits, hands, args ) => {
 const Floating = handed( ( fits, hands, [ dt, by, ground ] ) => fits( dt, by, ( x, z ) => ground( x, z ) + 0.1 ) );
 const Empty = handed( ( fits, hands, args ) => {
 
-	hands.reach = () => 0;
+	hands.arms.reach = () => 0;
 	fits( ...args );
 
 } );
 const Facing = handed( ( fits, hands, args ) => {
 
-	hands.face = () => {};
+	hands.arms.lie = hands.arms.face = () => {};
 	fits( ...args );
 
 } );
@@ -370,8 +378,8 @@ function play( choice, { Body = Performer, glides = false, trace = false, pick =
 
 		} );
 		read.held ++;
-		if ( ( had.way === 'front' ? Math.max( ...off ) : Math.min( ...off ) ) > HELD ) read.loose ++;
-		if ( had.way === 'front' ? ! faces.every( Boolean ) : ! faces.some( ( to, i ) => to && off[ i ] <= HELD ) ) read.away ++;
+		if ( ( had.id === 'stone' ? Math.max( ...off ) : Math.min( ...off ) ) > HELD ) read.loose ++;
+		if ( had.id === 'stone' ? ! faces.every( Boolean ) : ! faces.some( ( to, i ) => to && off[ i ] <= HELD ) ) read.away ++;
 
 	};
 	const frame = () => {

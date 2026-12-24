@@ -10,7 +10,8 @@ import { turn } from './quat.ts';
 // A foot stands or is in the air. Where the capture's foot stands, the body's does, where it came down,
 // and does not move until the capture's is lifted. When the body goes on by another capture its feet
 // may stand elsewhere than that one's: near enough they stay, and otherwise step there, one after the
-// other. So no foot is ever drawn over the ground.
+// other. So no foot is ever drawn over the ground. Nor does one stand in a thing that lies there: it steps
+// out of it.
 
 /** legs: a foot that stands further than this from the capture's steps there, and waits for the other to
  * stand first unless it is as far again */
@@ -21,6 +22,9 @@ const STEP = 0.28, LOW = 0.03, HIGH = 0.25, MOST = 0.09, LIFTS = 0.03;
 /** how slow the capture's foot goes (m/s) once it is put down, and the seconds in which what a foot in the
  * air is off the capture's by halves */
 const LANDS = 0.4, FREE = 0.11;
+/** legs: a foot that stands deeper than this in what lies there steps out of it; and where along a foot that is
+ * looked for, from the ankle (0) by the toes' joint (1) to their tip */
+const TREADS = 0.02, ALONG = [ 0, 0.35, 0.7, 1.05, 1.4 ];
 /** how high the hips are (legs) once a body is wholly down on the ground (on its feet from twice that),
  * and the steepest it leans (m a metre) */
 const DOWN = 0.3, STEEP = 0.6;
@@ -50,6 +54,8 @@ export interface Stepping {
 	treads: ArrayLike<number>;
 	/** how much lower the hips are to go for the hands' sake (legs) */
 	stoop: number;
+	/** what lies on the ground there: its middle, the way its length points and half its sides (world, m) */
+	thing: { at: ArrayLike<number>; turn: number; half: readonly number[] } | null;
 }
 
 export class Feet {
@@ -69,9 +75,11 @@ export class Feet {
 	// where its toes stand (world)
 	private readonly stood = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
 	private readonly raw = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
-	// how far through a step of its own a foot is (-1: in none), and what it was off by at its start
+	// how far through a step of its own a foot is (-1: in none), and what it was off by at its start and is to
+	// be at its end
 	private readonly step = [ - 1, - 1 ];
 	private readonly stepFrom = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
+	private readonly stepTo = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
 	private readonly lift = new Float64Array( 2 );
 	private readonly liftRate = new Float64Array( 2 );
 	private readonly under = new Float64Array( 2 );
@@ -92,7 +100,7 @@ export class Feet {
 
 	}
 
-	fit( dt: number, { body, place, pose, turns, places, going, stride, planted: bits, treads, stoop }: Stepping, ground: Ground ): void {
+	fit( dt: number, { body, place, pose, turns, places, going, stride, planted: bits, treads, stoop, thing }: Stepping, ground: Ground ): void {
 
 		const leg = body.leg, own = STANDARD, C = Math.cos( place.turn ), S = Math.sin( place.turn ), { captured } = this;
 		// the capture's body, for where its feet are
@@ -134,7 +142,8 @@ export class Feet {
 			const rx = this.fresh ? 0 : ( tx - raw[ 0 ] ) / dt, rz = this.fresh ? 0 : ( tz - raw[ 1 ] ) / dt;
 			raw[ 0 ] = tx;
 			raw[ 1 ] = tz;
-			const speed = Math.hypot( rx, rz );
+			const speed = Math.hypot( rx, rz ), heelX = ( - _v[ 0 ] * C - _v[ 2 ] * S ) * leg, heelZ = ( _v[ 0 ] * S - _v[ 2 ] * C ) * leg;
+			const treadsIn = ( x: number, z: number ) => thing !== null && outOf( thing, x + heelX, z + heelZ, x, z, TREADS * leg, _out );
 			let lift = 0;
 			if ( ! on ) {
 
@@ -144,15 +153,21 @@ export class Feet {
 			} else if ( this.planted[ i ] ) {
 
 				const slip = Math.hypot( stood[ 0 ] - tx, stood[ 1 ] - tz ) / leg;
-				if ( slip > SLIP && ( this.planted[ 1 - i ] || slip > SLIP * 2 ) ) {
+				if ( ( slip > SLIP || treadsIn( stood[ 0 ], stood[ 1 ] ) ) && ( this.planted[ 1 - i ] || slip > SLIP * 2 ) ) {
 
 					this.planted[ i ] = false;
 					this.step[ i ] = 0;
 
 				}
 
-			} else if ( this.step[ i ] < 0 && ( this.fresh || Math.hypot( off[ 0 ], off[ 1 ] ) > SLIP * leg ) ) this.step[ i ] = this.fresh ? 1 : 0;
-			if ( this.step[ i ] === 0 ) this.stepFrom[ i ].set( off.subarray( 0, 2 ) );
+			} else if ( this.step[ i ] < 0 && ( this.fresh || Math.hypot( off[ 0 ], off[ 1 ] ) > SLIP * leg || treadsIn( tx + off[ 0 ], tz + off[ 1 ] ) ) ) this.step[ i ] = this.fresh ? 1 : 0;
+			if ( this.step[ i ] === 0 ) {
+
+				this.stepFrom[ i ].set( off );
+				if ( ! treadsIn( tx, tz ) ) _out.fill( 0 );
+				this.stepTo[ i ].set( _out );
+
+			}
 			if ( on && ! this.planted[ i ] && speed < LANDS && ( this.step[ i ] < 0 || this.step[ i ] >= 1 ) ) {
 
 				stood[ 0 ] = tx + off[ 0 ];
@@ -171,14 +186,15 @@ export class Feet {
 
 			} else if ( this.step[ i ] >= 0 ) {
 
-				const from = this.stepFrom[ i ], t = this.step[ i ] = Math.min( this.step[ i ] + dt / STEP, 1 ), left = 1 - t * t * t * ( t * ( t * 6 - 15 ) + 10 );
+				const from = this.stepFrom[ i ], to = this.stepTo[ i ], t = this.step[ i ] = Math.min( this.step[ i ] + dt / STEP, 1 ), left = 1 - t * t * t * ( t * ( t * 6 - 15 ) + 10 );
 				for ( let k = 0; k < 2; k ++ ) {
 
-					offRate[ k ] = ( from[ k ] * left - off[ k ] ) / dt;
-					off[ k ] = from[ k ] * left;
+					const now = to[ k ] + ( from[ k ] - to[ k ] ) * left;
+					offRate[ k ] = ( now - off[ k ] ) / dt;
+					off[ k ] = now;
 
 				}
-				lift = Math.min( LOW + HIGH * Math.hypot( from[ 0 ], from[ 1 ] ) / leg, MOST ) * Math.sin( Math.PI * t ) ** 0.8;
+				lift = Math.min( LOW + HIGH * Math.hypot( from[ 0 ] - to[ 0 ], from[ 1 ] - to[ 1 ] ) / leg, MOST ) * Math.sin( Math.PI * t ) ** 0.8;
 
 			} else {
 
@@ -291,4 +307,29 @@ const lengthOf = ( o: ArrayLike<number>, thigh: number ) => Math.hypot( o[ thigh
 const legOf = ( at: ArrayLike<number>, thigh: number ) => Math.min( Math.hypot( at[ thigh * 3 + 6 ] - at[ thigh * 3 ], at[ thigh * 3 + 7 ] - at[ thigh * 3 + 1 ], at[ thigh * 3 + 8 ] - at[ thigh * 3 + 2 ] ) / LEG, 1 );
 const LEG = lengthOf( STANDARD, J.leftUpperLeg );
 
+// Whether a foot, its ankle and its toes' joint there, is deeper than `deep` in what lies there; and the shortest way
+// out of it (m).
+function outOf( { at, turn: way, half }: NonNullable<Stepping[ 'thing' ]>, ax: number, az: number, tx: number, tz: number, deep: number, out: Float64Array ): boolean {
+
+	const s = Math.sin( way ), c = Math.cos( way ), [ wide, , long ] = half, sides = _sides.fill( 0 );
+	let most = 0;
+	for ( const u of ALONG ) {
+
+		const X = ax + ( tx - ax ) * u - at[ 0 ], Z = az + ( tz - az ) * u - at[ 2 ], across = X * c - Z * s, along = X * s + Z * c;
+		most = Math.max( most, Math.min( wide - Math.abs( across ), long - Math.abs( along ) ) );
+		sides[ 0 ] = Math.max( sides[ 0 ], wide - across );
+		sides[ 1 ] = Math.max( sides[ 1 ], wide + across );
+		sides[ 2 ] = Math.max( sides[ 2 ], long - along );
+		sides[ 3 ] = Math.max( sides[ 3 ], long + along );
+
+	}
+	if ( most <= deep ) return false;
+	const side = sides.indexOf( Math.min( ...sides ) ), far = sides[ side ] * ( side & 1 ? - 1 : 1 );
+	out[ 0 ] = far * ( side < 2 ? c : s );
+	out[ 1 ] = far * ( side < 2 ? - s : c );
+	return true;
+
+}
+
+const _out = new Float64Array( 2 ), _sides = new Float64Array( 4 );
 const _v = new Float64Array( 3 ), _w = new Float64Array( 3 ), _hips = new Float64Array( 3 ), _feet = [ new Float64Array( 3 ), new Float64Array( 3 ) ];

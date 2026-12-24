@@ -43,10 +43,14 @@ const sided = ( s: 'L' | 'R', side: 'left' | 'right' ) => ( {
 	[ `${ side }UpperLeg` ]: `UpperLeg${ s }`, [ `${ side }LowerLeg` ]: `LowerLeg${ s }`, [ `${ side }Foot` ]: `Foot${ s }`,
 } );
 
+/** (a finger's first bone lies in the palm; a thumb has none) */
+const fingers = ( s: 'L' | 'R' ) => [ [ 1, 2, 3 ].map( ( i ) => `Thumb${ i }${ s }` ), ...[ 'Index', 'Middle', 'Ring', 'Pinky' ].map( ( f ) => [ 2, 3, 4 ].map( ( i ) => `${ f }${ i }${ s }` ) ) ];
+
 /** The kit's rig (GLTFLoader drops the dot from its names: Foot.L -> FootL). Its abdomen moves with the
  * hips, as the lowest of a back's joints nearly does. Its foot turns about the back of its sole, and
  * is a hand's breadth shorter than a person's: it stands with its middle where a person's is. */
 export const KIT_RIG: RigNames = {
 	bones: { hips: 'Body', spine: 'Torso', chest: 'Chest', neck: 'Neck', head: 'Head', ...sided( 'L', 'left' ), ...sided( 'R', 'right' ) },
 	foot: { ahead: - 0.03, ball: 0.163, tip: 0.215 },
+	fingers: { left: fingers( 'L' ), right: fingers( 'R' ) },
 };

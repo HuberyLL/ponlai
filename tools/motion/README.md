@@ -36,7 +36,11 @@ need one moves its stretches to the performer's own set.
 - `handed`: the ways one hand leads in, mirrored for the left-handed alone; any other is mirrored
   freely.
 - `holds`: the ways in which something is held, and by what: both `hands`, a `shoulder`, a hand at the
-  `side`, a `hip`.
+  `side`, a `hip`, one `hand` that goes down to it.
+- `keeps`: the ways in which one hand may keep what it holds.
+- `arms`: how the right arm is held by one that carries something in that hand, as the mean of a captured
+  moment (`source`, `take`, `cut`): `level`, before the body, and `hang`, down at the side. It is laid over
+  whatever the body does.
 - `sets`: each with its `source`, the `skeleton` (the take whose fitted skeleton its takes are read
   with: the same performer's fits differ by a few millimetres) and its `stretches`.
 
@@ -46,8 +50,9 @@ A stretch:
 | --- | --- |
 | `take` | The take, by its publisher's name. |
 | `cut` | From and to (s). |
-| `as` | The way of moving: one for the whole stretch, or one for each stance the body is in (`stance.mjs` `STANCES`; `upright` stands for all those on the feet that are not named). A list for `upright` is taken in turn, passing on each time the body has been down: hands empty, then loaded, then empty. `held` is the way of a body on its feet whose hands hold what was tracked. A stance not named lies between two ways and is played only on the way from one to another. |
+| `as` | The way of moving: one for the whole stretch, or one for each stance the body is in (`stance.mjs` `STANCES`; `upright` stands for all those on the feet that are not named). A list for `upright` is taken in turn, passing on each time the body has been down: hands empty, then loaded, then empty. `held` is the way of a body on its feet whose hands hold what was tracked. A stance not named, or `null`, lies between two ways and is played only on the way from one to another. `touch` is the way of the moment the field below names. |
 | `things` | The hands hold what was tracked beside the performer, from when it first stirs in them until it lies again. Without it, a load is taken and let go of where the hands are lowest between a way that holds one and one that does not. |
+| `touch` | About when (s) one hand goes down to something low and touches it. The build finds the hand and the moment, and mirrors the stretch where it is the left one. |
 | `uneven` | The ground it was captured on rises and falls (a slope, steps): its height is read from the feet that stand. |
 | `source` | Another source than the set's, for a take lent to it. |
 | `within` | With one way: the seconds that show it; what is round them is on the feet with the hands empty. |
@@ -59,7 +64,7 @@ A stretch:
 Standing still for long is cut out of a stretch by itself, but for a take of nothing else. A body runs
 where both its feet are off the ground for some frames at each stride, however quick it goes.
 
-`arms` is for loads. A capture's room is small, and people carry in it at half their walking pace;
+A stretch's `arms` is for loads that take both. A capture's room is small, and people carry in it at half their walking pace;
 sped up, that would read as hurry. The steps are the same performer's ordinary walk; the arms, which a
 load holds still, are the carrying's, and so is how the trunk is held against the load.
 
@@ -82,4 +87,4 @@ out of the manifest.
    own. Build with `--report`: the build fails where a stretch does not show what it says, or where a
    joint of it is turned as no person's is or jerks (`sound.mjs`), and names the second.
 4. Look at the way on an islander: `node tools/island/motion-sheet.mjs <way> 0 14 --every 6`, and
-   run `node tools/game/verify-bodies.mjs`.
+   run `node tools/game/verify-bodies.mjs` and `node tools/motion/verify-holds.mjs`.

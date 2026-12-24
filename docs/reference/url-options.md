@@ -553,16 +553,22 @@ options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`) and its o
   as asked, walks off round a corner and stands: how it goes into the movement and out of it shows
   too. A way of travelling is walked all the way. A time past the end wraps round, so the page plays
   in a loop. The ways no job of the game asks for yet are here too, from each sex's further set.
+- `motionThing` names a thing of a general set (`app/motions/things.ts`: a nut to a crate) for the
+  islander to take up, carry and put down, held as its shape, size and weight say. Of the ways made on
+  the spot it shows those that one hand may keep something in (`keeps` in the library's list), as
+  `motion=mouth&motionThing=cup`. A way that holds something is shown with a box or a log without it.
 - `motionSex` and `motionAge` (years) choose the islander: each sex has a library of its own, and
   a child or an old body moves by it in its own measures.
 - `t` is the motion's time (s), as it is the scene's: `?paused&motion=sit&t=4.2` is a still at
-  4.2 s (frame 126) in the test mode. A scene jump may change `t`, `motion` and `motionView`.
+  4.2 s (frame 126) in the test mode. A scene jump may change `t`, `motion`, `motionThing` and
+  `motionView`.
 - `motionView` sets the side the camera looks from: `front`, `side` (the islander's left),
   `top` or `three-quarter` (the default). The camera follows the islander and orbits with the mouse.
 - `joints` shows the skeleton's joints and bones over the islander.
 
 The page shows the way's name, the time and the frame (30 a second) in its top-left corner, and the
-timeline at its bottom, where a click seeks. Its panel (hidden in the test mode) chooses the way,
+timeline at its bottom, where a click seeks. Its panel (hidden in the test mode) chooses the way
+and the thing held,
 plays or pauses it, steps a frame back or forward, and sets the speed from 0.1 to 1, the camera's
 side, the joints, the walking speed, which body it is (each goes through a way's captures in its own
 order) and how long it stays at what it does. The keys: space plays or pauses, the left and right arrows
@@ -963,6 +969,7 @@ the two equal).
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
 | `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire` | none | app | the test scene `scenes.html` shows |
 | `motion` | text | free | app | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`) |
+| `motionThing` | text |  | app | the thing the islander holds on `motions.html`, one of `app/motions/things.ts` (none: what the way of moving is shown with) |
 | `motionSex` | `male`, `female` | male | app | the sex of the islander on `motions.html` |
 | `motionAge` | a number, 2 to 100 | 30 | app | the age of the islander on `motions.html` (years) |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the islander from |

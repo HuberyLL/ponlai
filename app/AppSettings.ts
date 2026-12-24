@@ -25,6 +25,7 @@ export const APP_SETTINGS = {
 	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants', 'instances', 'campfire' ], about: 'the test scene `scenes.html` shows' },
 	// the motion preview (motions.html)
 	motion: { type: 'text', default: 'free', about: 'the way of moving `motions.html` shows, one of the motion library\'s (`tools/motion/library.json`)' },
+	motionThing: { type: 'text', default: '', about: 'the thing the islander holds on `motions.html`, one of `app/motions/things.ts` (none: what the way of moving is shown with)' },
 	motionSex: { type: 'choice', default: 'male', values: [ 'male', 'female' ], about: 'the sex of the islander on `motions.html`' },
 	motionAge: { type: 'number', default: '30', range: [ 2, 100 ], about: 'the age of the islander on `motions.html` (years)' },
 	motionView: { type: 'choice', default: 'three-quarter', values: [ 'front', 'side', 'top', 'three-quarter' ], about: 'the side `motions.html` looks at the islander from' },

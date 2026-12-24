@@ -40,24 +40,34 @@ figure's bones, read from the figure's own rest pose.
 
 ## What the hands hold
 
-A load (`Load`: its size, and the way of moving people carry such a thing in) is the body's own
-business from the ground to the ground. The game says only that the body is to carry it, and where it
-lies as it is taken up or is to lie once it is put down.
+Any thing is held as a person of the body's size would hold it, and none needs a motion of its own. Three
+questions are answered apart, each in one place:
 
-- The captures say in which frames hands hold something, so a load leaves the ground and comes down to it
-  in a captured lifting and setting down, and at no other time. A body whose hands are full goes on
-  only to moments whose hands are full.
-- While hands hold it, the load is where the captured hands are, clear of the belly, the head and the
-  feet by its own size, and the palms are brought to its sides. So neither is ever where the other is
-  not, whatever the captured person held.
-- While none do, it lies on the ground, before the body, beside its work or where the game says. How a
-  thing lies on a slope is one rule (`lieOn`), which a game that draws its own heaps lays them by too,
-  so nothing moves as it passes from the hands to a heap.
-- A hand goes with the forearm the fit moves, turned on it as the captured one is, and only then to the
-  load's face, no further than a wrist and a forearm turn. A hand kept to the way it faced in the
-  capture would be wrung by an arm that goes elsewhere.
-- What two hands hold between them, and what lies on a shoulder, is fitted so. A load that hangs from
-  one hand or rests on a hip is in the library, and has no fit of its own yet.
+1. **How the body moves with it** is captured. The captures say in which frames hands hold something, so a
+   thing leaves the ground and comes down to it in a captured lifting and setting down, of both hands
+   or of one, and at no other time. A body whose hands are full goes on only to moments whose hands are
+   full. What one hand holds changes only that arm, held as a captured one that carries (`arms` in the
+   library): the rest of the body goes about its ways, and in those where a hand has something to
+   itself (`keeps`: eating, sitting) it keeps it.
+2. **How the thing is held** is the thing's own to say ([Load.ts](Load.ts)). It gives its size, its weight,
+   its shape, whether it is open and where its handle is, if it has one; `holdOf` reads from these, against
+   the body's size, whether it goes in the fingers, in the fist, hanging by its handle, on both palms, between
+   them, in the arms or on a shoulder. So a bucket that a grown body carries by its handle a child holds by
+   its sides. A thing that is held as nothing of its kind is says so itself (`hold`, `way`).
+3. **How the hands lie on it** is worked out, every frame. The arm brings the palm to the thing's surface,
+   turned to it, with a real wrist's and forearm's reach ([Arm.ts](Arm.ts)); then each finger bends until it
+   touches ([Fingers.ts](Fingers.ts)). Both ask the thing one question, how far a point is from its surface
+   (`gapTo`), so any size fits.
+
+What holds all three together ([Hands.ts](Hands.ts)):
+
+- While hands hold it, the thing is where they carry it, clear of the belly, the head, the legs and the feet
+  by its own size, and what is open stays upright. The palms are brought to it just before they take hold.
+  So neither is ever where the other is not, whatever the captured person held.
+- While none do, it lies on the ground, before the body, beside its work or where the game says, and a foot
+  that would stand in it steps out of it. How a thing lies on a slope is one rule (`lieOn`), which a game
+  that draws its own heaps lays them by too, so nothing moves as it passes from the hands to a heap.
+- It passes between the hands and the ground by an offset that dies away, as poses do.
 
 ## What holds the pace true
 
@@ -84,6 +94,10 @@ performer.step( dt, intent, ground );
 rig.pose( performer );
 ```
 
+A load is `{ id, half: [ 0.17, 0.12, 0.14 ], weight: 6 }` and no more; `shape`, `open` and `handle` say what is
+not a plain box. The names of a rig's finger bones are optional (`RigNames.fingers`): without them the hands
+keep the fingers of its rest pose.
+
 `Intent` ([Performer.ts](Performer.ts)) is all a game says: the way to move in (`way`), the one to get
 there in (`by`), where the point it follows will be (`where`), the place and the facing in the end
 (`to`), the load (`load`) and where that lies in the world (`lies`). `performer.hands` says where the load is, for the game to draw it there.
@@ -95,6 +109,7 @@ The same calls give the same motion: no clock and no random number is read.
 ## Checking it
 
 `tools/game/verify-bodies.mjs` plays the game's day and reads every joint every frame: where it is, how
-it is turned and how quickly either changes.
+it is turned and how quickly either changes. `tools/motion/verify-holds.mjs` has bodies of four kinds carry
+a general set of things, a nut to a crate, and reads how each is held.
 `motions.html` shows any way of moving on an islander
 ([The motion preview](../../docs/reference/url-options.md#the-motion-preview)).

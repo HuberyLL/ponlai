@@ -4,6 +4,7 @@
 // is a developer's tool: its words are English and not the player's interface.
 import GUI from 'lil-gui';
 import { FRAME_RATE, frameOf, type MotionPlayer } from './MotionPlayer.ts';
+import { THINGS } from './things.ts';
 
 export const VIEWS = [ 'front', 'side', 'top', 'three-quarter' ] as const;
 export type MotionView = typeof VIEWS[ number ];
@@ -27,7 +28,7 @@ export interface MotionPanelHooks {
 	setView( view: MotionView ): void;
 	setJoints( on: boolean ): void;
 	/** starts the motion over with the player's settings changed */
-	setPlayer( to: Partial<Pick<MotionPlayer, 'walkSpeed' | 'stays' | 'body'>> ): void;
+	setPlayer( to: Partial<Pick<MotionPlayer, 'walkSpeed' | 'stays' | 'body' | 'holds'>> ): void;
 	/** false in the test mode */
 	gui: boolean;
 }
@@ -77,6 +78,8 @@ export class MotionPanel {
 		const { walkSpeed, stays, body } = this.player;
 		this.controls = { time: state.time, walkSpeed, stays, body };
 		gui.add( state, 'motion', [ ...hooks.motions ] ).name( 'motion' ).listen().onChange( ( m: string ) => hooks.setMotion( m ) );
+		// (lil-gui keys its choices by name: null is the way's own)
+		gui.add( { holds: this.player.holds }, 'holds', { 'as the motion has it': null, ...Object.fromEntries( Object.keys( THINGS ).map( ( name ) => [ name, name ] ) ) } ).name( 'holds' ).onChange( ( holds: MotionPlayer[ 'holds' ] ) => hooks.setPlayer( { holds } ) );
 		gui.add( state, 'playing' ).name( 'play (space)' ).listen();
 		gui.add( { back: () => this.stepFrames( - 1 ) }, 'back' ).name( 'frame back (left)' );
 		gui.add( { forward: () => this.stepFrames( 1 ) }, 'forward' ).name( 'frame forward (right)' );

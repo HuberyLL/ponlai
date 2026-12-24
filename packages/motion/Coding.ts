@@ -36,8 +36,13 @@ export interface Header {
 	handed: string[];
 	/** those a body stays in as it is, to and fro through the capture */
 	resting: string[];
-	/** those in which it holds a load, and what holds it (Library.ts `Hold`) */
+	/** those in which it holds a load, and what holds it (Library.ts `Holder`) */
 	holds: Record<string, string>;
+	/** those in which one hand may keep what it holds */
+	keeps: string[];
+	/** how the right arm carries something: the turns of its shoulder, upper arm, forearm and hand from their
+	 * parents' */
+	arms: Record<string, number[]>;
 	stretches: Stretch[];
 	frames: number;
 }

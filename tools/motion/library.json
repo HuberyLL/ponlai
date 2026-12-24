@@ -9,6 +9,7 @@
 		"front": "a load held before the body in both hands",
 		"shoulder": "a long load on one shoulder",
 		"grab": "down to the ground for a moment, to take something up or put it down",
+		"pick": "one hand down to something low for a moment, to take it up or put it down",
 		"low": "the hands busy at the ground, stooping or squatting",
 		"hands": "both hands busy before the body",
 		"reach": "both arms raised overhead",
@@ -44,8 +45,13 @@
 		"prone": "on the front"
 	},
 	"resting": ["sit", "lie", "kneel", "squat", "seat", "prone"],
-	"handed": ["shoulder", "side", "hip", "swing", "scoop", "tap", "tap.low", "saw", "rake", "sweep", "cast", "wipe", "throw", "offer", "mouth", "wave"],
-	"holds": {"front": "hands", "over": "hands", "shared": "hands", "shoulder": "shoulder", "side": "side", "hip": "hip"},
+	"handed": ["pick", "shoulder", "side", "hip", "swing", "scoop", "tap", "tap.low", "saw", "rake", "sweep", "cast", "wipe", "throw", "offer", "mouth", "wave"],
+	"holds": {"pick": "hand", "front": "hands", "over": "hands", "shared": "hands", "shoulder": "shoulder", "side": "side", "hip": "hip"},
+	"keeps": ["mouth", "offer", "sit", "seat", "kneel", "squat"],
+	"arms": {
+		"level": {"source": "robomocap", "take": "static_manipulation/SM06/session_003", "cut": [65.6, 66.8]},
+		"hang": {"source": "robomocap", "take": "locomanipulation/LM17/session_027", "cut": [12.4, 14]}
+	},
 	"sets": {
 		"man": {
 			"source": "robomocap",
@@ -141,7 +147,12 @@
 				{"take": "static_manipulation/SM11/session_001", "cut": [10, 114], "as": {"hang": "free", "stoop": "low", "crouch": "low"}},
 				{"take": "locomotion_posture_dynamics/D04/session_001", "cut": [1, 60], "as": {"hang": "free", "stoop": "low", "crouch": "low"}},
 				{"take": "locomotion_posture_dynamics/D03/session_001", "cut": [1, 40], "as": {"upright": "free", "crouch": "squat"}},
-				{"take": "locomotion_posture_dynamics/D08/session_001", "cut": [1, 60], "as": {"upright": "free", "crouch": "kneel"}}
+				{"take": "locomotion_posture_dynamics/D08/session_001", "cut": [1, 60], "as": {"upright": "free", "crouch": "kneel"}},
+				{"take": "locomanipulation/LM67/session_011", "skeleton": "locomanipulation/LM67/session_011", "cut": [17.1, 22.7], "touch": 19.9, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_012", "skeleton": "locomanipulation/LM67/session_012", "cut": [26.9, 32.5], "touch": 29.7, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_012", "skeleton": "locomanipulation/LM67/session_012", "cut": [40.3, 45.9], "touch": 43.1, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_012", "skeleton": "locomanipulation/LM67/session_012", "cut": [53.4, 59.0], "touch": 56.2, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_009", "skeleton": "locomanipulation/LM67/session_009", "cut": [66.1, 71.7], "touch": 68.9, "as": {"upright": "free", "touch": "pick"}}
 			]
 		},
 		"woman": {
@@ -235,7 +246,18 @@
 				{"take": "static_manipulation/SM11/session_002", "cut": [1, 70], "as": {"hang": "free", "stoop": "low", "crouch": "low"}},
 				{"take": "locomotion_posture_dynamics/D04/session_006", "cut": [1, 70], "as": {"hang": "free", "stoop": "low", "crouch": "low"}},
 				{"take": "locomotion_posture_dynamics/D03/session_006", "cut": [1, 40], "as": {"upright": "free", "crouch": "squat"}},
-				{"take": "locomotion_posture_dynamics/D08/session_004", "cut": [0.5, 70], "as": {"upright": "free", "crouch": "kneel"}}
+				{"take": "locomotion_posture_dynamics/D08/session_004", "cut": [0.5, 70], "as": {"upright": "free", "crouch": "kneel"}},
+				{"take": "locomanipulation/LM67/session_017", "skeleton": "locomanipulation/LM67/session_017", "cut": [10.2, 15.8], "touch": 13.0, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_017", "skeleton": "locomanipulation/LM67/session_017", "cut": [18.0, 23.6], "touch": 20.8, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_017", "skeleton": "locomanipulation/LM67/session_017", "cut": [40.8, 46.4], "touch": 43.6, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_017", "skeleton": "locomanipulation/LM67/session_017", "cut": [68.1, 73.7], "touch": 70.9, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_017", "skeleton": "locomanipulation/LM67/session_017", "cut": [89.5, 95.1], "touch": 92.3, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_017", "skeleton": "locomanipulation/LM67/session_017", "cut": [111.1, 116.7], "touch": 113.9, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_017", "skeleton": "locomanipulation/LM67/session_017", "cut": [117.3, 122.9], "touch": 120.1, "as": {"upright": "free", "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_016", "skeleton": "locomanipulation/LM67/session_016", "cut": [54.6, 60.2], "touch": 57.4, "as": {"upright": ["free", null], "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_016", "skeleton": "locomanipulation/LM67/session_016", "cut": [63.2, 68.8], "touch": 66.0, "as": {"upright": ["free", null], "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_016", "skeleton": "locomanipulation/LM67/session_016", "cut": [77.2, 82.8], "touch": 80.0, "as": {"upright": [null, "free"], "touch": "pick"}},
+				{"take": "locomanipulation/LM67/session_016", "skeleton": "locomanipulation/LM67/session_016", "cut": [86.5, 92.1], "touch": 89.3, "as": {"upright": [null, "free"], "touch": "pick"}}
 			]
 		},
 		"work": {
@@ -340,7 +362,21 @@
 				{"source": "mastic", "take": "MCSWS02G01R02", "cut": [0.5, 99], "as": {"stoop": "low", "crouch": "low", "sit": "low"}},
 				{"source": "mastic", "take": "MCWIS01G01R01", "cut": [0.5, 99], "as": {"stoop": "low", "crouch": "low", "sit": "low"}},
 				{"source": "mastic", "take": "MCWIS01G01R02", "cut": [0.5, 99], "as": {"stoop": "low", "crouch": "low", "sit": "low"}},
-				{"source": "mastic", "take": "MCWIS01G01R03", "cut": [0.5, 99], "as": {"stoop": "low", "crouch": "low", "sit": "low"}}
+				{"source": "mastic", "take": "MCWIS01G01R03", "cut": [0.5, 99], "as": {"stoop": "low", "crouch": "low", "sit": "low"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_002", "skeleton": "locomanipulation/LM67/session_002", "cut": [3.8, 9.4], "touch": 6.6, "as": {"upright": "free", "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_002", "skeleton": "locomanipulation/LM67/session_002", "cut": [18.7, 24.3], "touch": 21.5, "as": {"upright": "free", "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_002", "skeleton": "locomanipulation/LM67/session_002", "cut": [48.6, 54.2], "touch": 51.4, "as": {"upright": "free", "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_002", "skeleton": "locomanipulation/LM67/session_002", "cut": [63.9, 69.5], "touch": 66.7, "as": {"upright": "free", "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_002", "skeleton": "locomanipulation/LM67/session_002", "cut": [77.0, 82.6], "touch": 79.8, "as": {"upright": "free", "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_002", "skeleton": "locomanipulation/LM67/session_002", "cut": [91.1, 96.7], "touch": 93.9, "as": {"upright": "free", "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_002", "skeleton": "locomanipulation/LM67/session_002", "cut": [104.3, 109.9], "touch": 107.1, "as": {"upright": "free", "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_003", "skeleton": "locomanipulation/LM67/session_003", "cut": [21.0, 26.6], "touch": 23.8, "as": {"upright": ["free", null], "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_003", "skeleton": "locomanipulation/LM67/session_003", "cut": [29.9, 35.5], "touch": 32.7, "as": {"upright": ["free", null], "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_003", "skeleton": "locomanipulation/LM67/session_003", "cut": [81.4, 87.0], "touch": 84.2, "as": {"upright": ["free", null], "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_003", "skeleton": "locomanipulation/LM67/session_003", "cut": [41.6, 47.2], "touch": 44.4, "as": {"upright": [null, "free"], "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_003", "skeleton": "locomanipulation/LM67/session_003", "cut": [58.2, 63.8], "touch": 61.0, "as": {"upright": [null, "free"], "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_001", "skeleton": "locomanipulation/LM67/session_001", "cut": [88.1, 93.7], "touch": 90.9, "as": {"upright": [null, "free"], "touch": "pick"}},
+				{"source": "robomocap", "take": "locomanipulation/LM67/session_001", "skeleton": "locomanipulation/LM67/session_001", "cut": [52.1, 57.7], "touch": 54.9, "as": {"upright": [null, "free"], "touch": "pick"}}
 			]
 		},
 		"man.more": {

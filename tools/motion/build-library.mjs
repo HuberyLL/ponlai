@@ -15,7 +15,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
-import { COUNT, J } from '../../packages/motion/Skeleton.ts';
+import { COUNT, J, MIRROR, PARENT } from '../../packages/motion/Skeleton.ts';
+import { palmsOf } from '../../packages/motion/Library.ts';
 import { COLUMNS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
 import { from as since, mul, normalize } from '../../packages/motion/quat.ts';
 import { LOW, STANCES, stances } from './stance.mjs';
@@ -154,14 +155,14 @@ function waysOf( stretch, take, from, to, grip ) {
 	const { as, within, close = 0.4 } = stretch, held = stances( take ).slice( from, to );
 	const way = ( name ) => {
 
-		if ( name === undefined ) return BETWEEN;
+		if ( name === undefined || name === null ) return BETWEEN;
 		const i = WAYS.indexOf( name );
 		if ( i < 0 ) throw new Error( `${ stretch.take }: no way of moving is named ${ name }` );
 		return i;
 
 	};
 	if ( typeof as === 'string' ) return held.map( ( _, f ) => ! within || f + from >= within[ 0 ] * FPS && f + from < within[ 1 ] * FPS ? way( as ) : way( 'free' ) );
-	for ( const s of Object.keys( as ) ) if ( ! [ 'upright', 'held', ...STANCES ].includes( s ) ) throw new Error( `${ stretch.take }: no stance is named ${ s }` );
+	for ( const s of Object.keys( as ) ) if ( ! [ 'upright', 'held', 'touch', ...STANCES ].includes( s ) ) throw new Error( `${ stretch.take }: no stance is named ${ s }` );
 	const turns = [ as.upright ].flat();
 	let turn = 0, down = false;
 	const out = held.map( ( s, f ) => {
@@ -218,6 +219,64 @@ function gripsOf( take, ways, from ) {
 		else out.fill( HOLDS[ after ], i === 0 ? f : least, e );
 
 	} );
+	return out;
+
+}
+
+/** seconds about the one the manifest gives in which a hand touches what it goes down to; how far over its
+ * lowest it is there still (legs); and the least it stays so (s) */
+const ABOUT = 0.7, TOUCHES = 0.02, STAYS = 0.3;
+
+/** The palms' heights in each frame of a take, the left's and the right's. */
+function palmHeights( take ) {
+
+	const turns = new Float64Array( COUNT * 4 ), palms = new Float64Array( 6 ), out = new Float64Array( take.count * 2 );
+	for ( let f = 0; f < take.count; f ++ ) {
+
+		const o = f * COUNT * 4;
+		for ( let k = 0; k < 4; k ++ ) turns[ k ] = take.local[ o + k ];
+		for ( let j = 1; j < COUNT; j ++ ) mul( turns, j * 4, turns, PARENT[ j ] * 4, take.local, o + j * 4 );
+		palmsOf( turns, take.places.subarray( f * COUNT * 3, ( f + 1 ) * COUNT * 3 ), palms, 0 );
+		out[ f * 2 ] = palms[ 1 ] - take.floor[ f * 3 ];
+		out[ f * 2 + 1 ] = palms[ 4 ] - take.floor[ f * 3 ];
+
+	}
+	return out;
+
+}
+
+/** Where a hand goes down to something and touches it, about a second of a take: which hand, and from when
+ * to when, from the last frame in which it lies there. */
+function touched( take, second ) {
+
+	const heights = palmHeights( take ), first = Math.max( Math.round( ( second - ABOUT ) * FPS ), 0 ), last = Math.min( Math.round( ( second + ABOUT ) * FPS ), take.count - 1 );
+	let least = first * 2;
+	for ( let i = first * 2; i < last * 2 + 2; i ++ ) if ( heights[ i ] < heights[ least ] ) least = i;
+	const hand = least % 2, y = ( f ) => heights[ f * 2 + hand ];
+	let at = least >> 1;
+	while ( at < last && y( at + 1 ) < heights[ least ] + TOUCHES ) at ++;
+	return { hand, at, until: at + Math.ceil( STAYS * FPS ) };
+
+}
+
+/** A take's mirror image. */
+function mirrored( take ) {
+
+	const { count } = take, out = { ...take, local: new Float64Array( count * COUNT * 4 ), places: new Float64Array( count * COUNT * 3 ), hips: take.hips.slice(), root: take.root.slice(), floor: take.floor.slice(), contact: take.contact.map( ( c ) => ( c & 1 ) << 1 | c >> 1 & 1 ) };
+	for ( let f = 0; f < count; f ++ ) {
+
+		for ( let j = 0; j < COUNT; j ++ ) {
+
+			const a = ( f * COUNT + MIRROR[ j ] ) * 4, b = ( f * COUNT + j ) * 4, p = ( f * COUNT + MIRROR[ j ] ) * 3, q = ( f * COUNT + j ) * 3;
+			for ( let k = 0; k < 4; k ++ ) out.local[ b + k ] = take.local[ a + k ] * ( k === 1 || k === 2 ? - 1 : 1 );
+			for ( let k = 0; k < 3; k ++ ) out.places[ q + k ] = take.places[ p + k ] * ( k === 0 ? - 1 : 1 );
+
+		}
+		for ( const k of [ 0, 2 ] ) out.root[ f * 3 + k ] *= - 1;
+		out.hips[ f * 3 ] *= - 1;
+		[ out.floor[ f * 3 + 1 ], out.floor[ f * 3 + 2 ] ] = [ take.floor[ f * 3 + 2 ], take.floor[ f * 3 + 1 ] ];
+
+	}
 	return out;
 
 }
@@ -311,10 +370,24 @@ function carrying( take, held, { cut, arm } ) {
 
 }
 
+/** How the right arm is held in each of the manifest's `arms`: the mean turn of each of its joints. */
+async function armsOf() {
+
+	const out = {};
+	for ( const [ name, { source, take, cut } ] of Object.entries( manifest.arms ) ) {
+
+		const { local } = readTake( await fetched( source, take ), { source, cutoff: manifest.sources[ source ].cutoff } ), [ from, to ] = cut.map( ( s ) => Math.round( s * FPS ) );
+		out[ name ] = ARM.flatMap( ( part ) => meanTurn( local, J[ `right${ part }` ], from, to ).map( ( v ) => Math.round( v * 1e4 ) / 1e4 ) );
+
+	}
+	return out;
+
+}
+
 async function build( name ) {
 
 	const set = manifest.sets[ name ];
-	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, holds: manifest.holds, stretches: [], frames: 0 };
+	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, holds: manifest.holds, keeps: manifest.keeps, arms: await armsOf(), stretches: [], frames: 0 };
 	const broken = [], columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map();
 	for ( const stretch of set.stretches ) {
 
@@ -326,12 +399,15 @@ async function build( name ) {
 			return cache.get( key );
 
 		};
-		const { arms } = stretch, walked = await read( stretch.take );
-		const take = arms ? carrying( walked, await read( arms.take ), arms ) : walked;
+		const { arms } = stretch, walked = await read( stretch.take ), touch = stretch.touch && touched( walked, stretch.touch );
+		// (one hand leads in what it does alone: the right one)
+		const take = arms ? carrying( walked, await read( arms.take ), arms ) : touch?.hand === 0 ? mirrored( walked ) : walked;
 		const from = Math.round( stretch.cut[ 0 ] * FPS ), to = Math.min( Math.round( stretch.cut[ 1 ] * FPS ), take.count );
 		const things = stretch.things && tracked( readThings( await fetched( source, stretch.take, 'things' ), await fetched( source, stretch.take, 'meta' ) ), take.count );
-		const way = waysOf( stretch, take, from, to, things ), grips = things ? things.subarray( from, to ) : gripsOf( take, way, from );
-		for ( const w of new Set( [ stretch.as ].flatMap( ( a ) => typeof a === 'string' ? [ a ] : Object.values( a ).flat() ) ) ) if ( ! way.includes( WAYS.indexOf( w ) ) ) throw Object.assign( new Error( `${ name } ${ stretch.take } ${ stretch.cut }: shows no ${ w }` ), { exit: 1 } );
+		const way = waysOf( stretch, take, from, to, things );
+		if ( touch ) way.fill( WAYS.indexOf( stretch.as.touch ), touch.at - from, touch.until - from );
+		const grips = things ? things.subarray( from, to ) : gripsOf( take, way, from );
+		for ( const w of new Set( [ stretch.as ].flatMap( ( a ) => typeof a === 'string' ? [ a ] : Object.values( a ).flat() ) ) ) if ( w !== null && ! way.includes( WAYS.indexOf( w ) ) ) throw Object.assign( new Error( `${ name } ${ stretch.take } ${ stretch.cut }: shows no ${ w }` ), { exit: 1 } );
 		// (a take of standing alone is kept whole: it is how a body stands)
 		const moves = take.root.subarray( from * 3, to * 3 ).some( ( v, i, a ) => i % 3 < 2 && Math.abs( v - a[ i % 3 ] ) > 0.25 );
 		for ( const [ f0, f1 ] of parts( take, way, from, to, ! moves ) ) {

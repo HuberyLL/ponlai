@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { J, type Load, type Performer } from '../../motion/index.ts';
 import { FIGURE_HEIGHT, type Villager as Figure, TRAMPLE, type TrampleWalker } from '../../island/index.ts';
 import type { Sex } from '../../island/land.ts';
+import { weightOfKind } from '../sim/items.ts';
 import type { EntityId, GridApi, Villager } from '../sim/types.ts';
 import { Drawn, type Rest } from './Drawn.ts';
 import { layHeap, shownOf, type HeapAt } from './Pieces.ts';
@@ -48,15 +49,15 @@ function shareOf( id: string, salt: number ): number {
 
 /** the share of the islanders who lead with the left hand */
 const LEFT_HANDED = 0.1;
-/** carried on the shoulder; the rest are held before the chest */
-const SHOULDERED = new Set( [ 'log', 'culm' ] );
+/** round along their length, and too long for a second one */
+const ROUND = new Set( [ 'log', 'culm' ] );
 const ARMFUL = 2;
 
 // by kind and count of pieces, centred on its middle, its length along +z, and as a body's load
 const carried = new Map<string, { piece: THREE.BufferGeometry; load: Load }>();
 function carriedOf( { kind, n }: Carry ): { piece: THREE.BufferGeometry; load: Load } {
 
-	const shown = Math.min( shownOf( kind, n ), SHOULDERED.has( kind ) ? 1 : ARMFUL ), key = `${ kind } ${ shown }`;
+	const shown = Math.min( shownOf( kind, n ), ROUND.has( kind ) ? 1 : ARMFUL ), key = `${ kind } ${ shown }`;
 	let c = carried.get( key );
 	if ( ! c ) {
 
@@ -66,7 +67,7 @@ function carriedOf( { kind, n }: Carry ): { piece: THREE.BufferGeometry; load: L
 		piece.computeBoundingBox();
 		const half = piece.boundingBox!.getSize( new THREE.Vector3() ).multiplyScalar( 0.5 );
 		piece.translate( ...piece.boundingBox!.getCenter( new THREE.Vector3() ).negate().toArray() );
-		c = { piece, load: { id: key, way: SHOULDERED.has( kind ) ? 'shoulder' : 'front', half: [ half.x, half.y, half.z ] } };
+		c = { piece, load: { id: key, half: [ half.x, half.y, half.z ], shape: ROUND.has( kind ) ? 'roll' : 'box', weight: weightOfKind( kind ) * shown } };
 		carried.set( key, c );
 
 	}
@@ -74,7 +75,7 @@ function carriedOf( { kind, n }: Carry ): { piece: THREE.BufferGeometry; load: L
 
 }
 
-const _turned = new THREE.Quaternion(), _euler = new THREE.Euler();
+const _turned = new THREE.Quaternion();
 
 export class VillagerView implements TrampleWalker {
 
@@ -195,7 +196,7 @@ export class VillagerView implements TrampleWalker {
 	}
 
 	// The piece drawn where the body has its load.
-	private carry( { load, at, turn, tip }: Performer[ 'hands' ] ): void {
+	private carry( { load, at, turned }: Performer[ 'hands' ] ): void {
 
 		const { root } = this;
 		if ( load !== this.pieceOf ) {
@@ -218,7 +219,7 @@ export class VillagerView implements TrampleWalker {
 		// (it hangs in the islander's group, which stands and turns with the body)
 		root.updateMatrixWorld();
 		root.worldToLocal( this.piece.position.fromArray( at ) );
-		this.piece.quaternion.setFromEuler( _euler.set( - tip, turn, 0, 'YXZ' ) ).premultiply( _turned.copy( root.quaternion ).invert() );
+		this.piece.quaternion.fromArray( turned ).premultiply( _turned.copy( root.quaternion ).invert() );
 
 	}
 

@@ -1,7 +1,9 @@
 import { COMING, folded, type Choice, type Found, type Goal } from './Choice.ts';
 import { AHEAD, BETWEEN, FEATURES, FROM, Library, newPose, spotOf, type Arrival, type Pose } from './Library.ts';
 import { Feet, smooth, type Ground } from './Feet.ts';
-import { Hands, foldsOf, gripOf } from './Hands.ts';
+import type { Fingers } from './Fingers.ts';
+import { Hands } from './Hands.ts';
+import { barOf, foldsOf, holdOf, newBar, palmOn, singly, type Load } from './Load.ts';
 import { Inertia, decay, newRates, ratesOf, type Rates } from './Inertia.ts';
 import { COUNT, PARENT } from './Skeleton.ts';
 import { from, mul, wrap } from './quat.ts';
@@ -29,24 +31,17 @@ import { from, mul, wrap } from './quat.ts';
 // A body asked for more than the captures of its way do goes at their quickest and falls behind.
 //
 // Its hands are full or empty as the captured person's are, so it goes on only to moments where they are as
-// its own: a load comes into its hands, and leaves them, by a captured taking up and putting down alone.
+// its own: a load comes into its hands, and leaves them, by a captured taking up and putting down alone. What
+// one hand holds is no part of how the rest of the body moves: it goes on as a body with free hands does, comes to
+// it and lets go of it by a captured going down with one hand, and carries it wherever its other hand is
+// enough (Library.ts `keeps`).
 
 /** A place on the ground and the way faced there: x, z (m) and rad about the vertical, 0 along +z. */
 export interface Place { x: number; z: number; turn: number }
 
-/** What a body carries. */
-export interface Load {
-	/** which load it is: another one is taken up anew */
-	readonly id: string;
-	/** the way of moving with it, one that holds something */
-	readonly way: string;
-	/** half its size, as it lies on the ground (m): its length along z */
-	readonly half: readonly [ number, number, number ];
-}
-
 export interface Intent {
 	/** how it is to move: one of the library's ways. One that goes with travelling is the load's own
-	 * while it carries one */
+	 * while it carries one in both hands */
 	way: string;
 	/** the way it travels in with its hands empty */
 	by: string;
@@ -77,12 +72,16 @@ export interface Figure {
 	/** how the body holds itself beside what it does: what each joint leans forward by (rad), beyond
 	 * what carries it (an old back's stoop) */
 	bearing?: ArrayLike<number> | null;
+	/** the fingers of its left and its right hand (null: they stay as they rest) */
+	fingers?: readonly [ Fingers, Fingers ] | null;
 }
 
 const LN2 = 0.6931471805599453, GOLDEN = 0.6180339887498949;
 /** seconds: what the followed place lags the body's by is made up in the first, and what it faces off
  * by halves in the second */
 const FOLLOW = 0.35, FACE = 0.22;
+/** frames before a hand does something with what it holds from which its arm goes as the capture's */
+const ACTS = 24;
 /** m/s²: how quickly a body gathers speed, and how gently it is sure to lose it */
 const GATHER = 3, BRAKE = 1.4;
 /** how far (legs) the place a body follows goes on ahead of it */
@@ -129,9 +128,9 @@ interface Wish {
 	way: number;
 	/** where it, or the middle of the load, is to be (m; turn null: any way round; null: wherever it is) */
 	goal: { x: number; z: number; turn: number | null } | null;
-	/** the load's height over the ground there (m; null: the goal is the body's own) */
+	/** how high over the ground there its palms are to be on the load (legs; null: the goal is the body's own) */
 	height: number | null;
-	/** how far the load reaches to either side of its middle, across the line of the hands (m) */
+	/** how far the load reaches to either side of its middle, across the line of both hands (m) */
 	deep: number;
 	folds: number;
 	loose: number;
@@ -157,6 +156,12 @@ export class Performer {
 	/** its hands, and the load in them or on the ground beside it */
 	readonly hands = new Hands();
 	readonly feet = new Feet();
+	/** how much further than the figure rests its fingers' joints are bent (Fingers.ts) */
+	get bends(): Float64Array {
+
+		return this.hands.grasp.bends;
+
+	}
 
 	// the moment of the library it follows, and the arrival it comes by (null: it is on its way)
 	private at = 0;
@@ -210,6 +215,8 @@ export class Performer {
 	private fresh = true;
 	// it went on from another moment in this step
 	private passed = false;
+	// the hand that goes down alone has touched in this step what it went for
+	private touched = false;
 
 	constructor( choice: Choice, body: Figure ) {
 
@@ -244,6 +251,13 @@ export class Performer {
 
 	/** Whether its hands hold its load. */
 	get holding(): boolean {
+
+		return this.full || this.hands.single && this.hands.held;
+
+	}
+
+	// whether the captured person's do
+	private get full(): boolean {
 
 		return this.library.contact[ Math.floor( this.at ) ] >> 2 > 0;
 
@@ -281,11 +295,20 @@ export class Performer {
 
 	}
 
+	// the way of moving with a load in both hands or on the shoulder, and that of a hand going down alone
+	private wayWith( load: Load ): number {
+
+		const { library: { holds, runs }, hands } = this, by = load.id === hands.load?.id ? hands.hold! : holdOf( load, this.body.leg ), w = load.way && ! singly( by ) ? this.wayOf( load.way ) : holds.findIndex( ( h, i ) => runs[ i ].length > 0 && h === ( singly( by ) ? 'hand' : by === 'shoulder' ? by : 'hands' ) );
+		if ( w < 0 ) throw new Error( `the library shows no way of moving with ${ load.id }` );
+		return w;
+
+	}
+
 	/** Put it somewhere, already moving as asked, or at rest so. `pick` in [ 0, 1): which of the moments
 	 * the library has of that. `load`: what it carries, or what lies beside it. */
 	put( place: Readonly<Place>, way: string, pick: number, load: Load | null, ground: Ground ): void {
 
-		const { library } = this, asked = this.wayOf( way ), goes = library.travels[ asked ], w = goes && load ? this.wayOf( load.way ) : asked;
+		const { library, body: { leg } } = this, asked = this.wayOf( way ), goes = library.travels[ asked ], single = load !== null && singly( holdOf( load, leg ) ), w = goes && load && ! single ? this.wayWith( load ) : asked;
 		const still = library.comes[ w ].filter( ( a ) => a.still ), enters = library.enters[ w ], a = still[ Math.floor( pick * still.length ) ] ?? enters[ Math.floor( pick * enters.length ) ];
 		this.at = a.still ? Math.floor( a.at + pick * 7919 % 1 * ( a.end - 1 - a.at ) ) : a.at;
 		this.mirrored = library.handed[ w ] ? this.leftHanded : Math.floor( pick * 1024 ) % 2 === 1;
@@ -302,7 +325,7 @@ export class Performer {
 		for ( const rate of [ this.ledRate, this.rootOff, this.rootRate, this.treadOff, this.treadRate ] ) rate.fill( 0 );
 		this.inertia.reset();
 		this.feet.reset();
-		this.hands.reset( load, this.holding );
+		this.hands.reset( load, leg, single ? goes || library.keeps[ asked ] : this.full );
 		if ( load && ! this.holding ) this.beside( load, place, ground );
 		this.fresh = true;
 
@@ -328,10 +351,13 @@ export class Performer {
 		this.since += dt;
 		this.age += dt;
 		if ( this.arrival && this.at >= this.arrival.at ) this.left.set( this.arrival, this.age );
+		this.touched = this.reaches !== null && was < this.reaches.at && this.at >= this.reaches.at;
 		this.choose( rate, intent, anew, ground );
 
 		library.sample( this.at, this.mirrored, this.pose );
 		this.inertia.apply( this.pose );
+		// (a hand that has something to do with what it holds does it as the capture does)
+		this.hands.carry( dt * rate, this.pose, library, body.leg, this.leftHanded ? 0 : 1, this.acts );
 		if ( body.bearing ) this.bear( body.bearing );
 		this.fit( dt, ground );
 		this.fresh = this.passed = false;
@@ -349,21 +375,23 @@ export class Performer {
 			// another load than the one that lies there: it lies where it is said to, or where that did, or
 			// before a body that goes off with it, or beside one that stays
 			const had = hands.load;
-			hands.load = load;
+			hands.has( load, body.leg );
 			if ( load && lies ) hands.lay( lies.x, lies.z, lies.turn, ground );
 			else if ( load && had ) hands.lay( hands.at[ 0 ], hands.at[ 2 ], hands.turn, ground );
 			else if ( load ) this.beside( load, goes ? place : intent.to ?? place, ground, goes );
 
 		}
-		const held = holding ? hands.load : null, by = this.wayOf( held ? held.way : intent.by ), frame = Math.floor( this.at );
-		const rid = held !== null && ( ! goes || load?.id !== held.id ), take = ! holding && goes && load !== null;
-		const way = take ? this.wayOf( load.way ) : held && goes ? by : asked, entering = ! rid && ! take && goes && library.way[ frame ] !== way;
+		const held = holding ? hands.load : null, frame = Math.floor( this.at ), { single } = hands;
+		// (one hand may keep its load on the spot too)
+		const bears = goes || single && library.keeps[ asked ], by = held && ! single ? this.wayWith( held ) : this.wayOf( intent.by );
+		const rid = held !== null && ( ! bears || load?.id !== held.id ), take = ! holding && bears && load !== null && load.id === hands.load?.id;
+		const way = take ? this.wayWith( load ) : held && ! single && goes ? by : asked, entering = ! rid && ! take && goes && library.way[ frame ] !== way;
 		const wished = rid ? `rid ${ held.id }` : take ? `take ${ load.id }` : `${ entering ? 'into' : 'be' } ${ way }`, anew = wished !== this.wished;
 		this.wished = wished;
 		if ( ! rid ) wish.lies = null;
 		wish.by = rid || take || ! goes ? by : way;
-		wish.way = rid ? by : way;
-		wish.arrivals = rid ? library.lets[ by ] : take ? library.takes[ way ] : entering ? library.enters[ way ] : library.comes[ way ];
+		wish.way = rid ? this.wayWith( held ) : way;
+		wish.arrivals = rid ? library.lets[ wish.way ] : take ? library.takes[ way ] : entering ? library.enters[ way ] : library.comes[ way ];
 		const { x, z, turn } = intent.to ?? place;
 		if ( rid ) {
 
@@ -371,23 +399,23 @@ export class Performer {
 			if ( anew ) {
 
 				wish.lies = load?.id !== held.id ? lies : null;
-				if ( wish.lies ) this.goal( wish.lies.x, wish.lies.z, wish.lies.turn - acrossOf( held ) );
+				if ( wish.lies ) this.to( held, wish.lies.x, wish.lies.z, wish.lies.turn );
 				else if ( goes ) this.goal( x + Math.sin( turn ) * CLEAR * body.leg, z + Math.cos( turn ) * CLEAR * body.leg, null );
 				else this.goal( ...this.aside( held, { x, z, turn }, ground ), null );
 
 			}
-			this.kind( held, foldsOf( held ), wish.lies ? 1 : FREELY );
+			this.kind( held, wish.lies ? 1 : FREELY );
 
 		} else if ( take ) {
 
-			this.goal( hands.at[ 0 ], hands.at[ 2 ], hands.turn - acrossOf( load ) );
-			this.kind( load, foldsOf( load ), 1 );
+			this.to( load, hands.at[ 0 ], hands.at[ 2 ], hands.turn );
+			this.kind( load, 1 );
 
 		} else {
 
 			if ( entering || ! intent.to ) wish.goal = null;
 			else this.goal( x, z, turn );
-			this.kind( null, 1, 1 );
+			this.kind( null, 1 );
 
 		}
 		if ( anew ) this.waited = 0;
@@ -412,13 +440,40 @@ export class Performer {
 
 	}
 
-	private kind( load: Load | null, folds: number, loose: number ): void {
+	// its hands are to come to a load that lies there, or is to
+	private to( load: Load, x: number, z: number, turn: number ): void {
 
-		const { wish } = this;
-		wish.height = load ? load.half[ 1 ] : null;
+		if ( ! this.hands.single ) return this.goal( x, z, turn - acrossOf( load ) );
+		// (one hand comes to where it holds it, and to what is not long from any side)
+		const { at, way } = barOf( load, _bar ), c = Math.cos( turn ), s = Math.sin( turn );
+		this.goal( x + at[ 0 ] * c + at[ 2 ] * s, z + at[ 2 ] * c - at[ 0 ] * s, way[ 0 ] ? turn + Math.PI / 2 : way[ 2 ] ? turn : null );
+
+	}
+
+	private kind( load: Load | null, loose: number ): void {
+
+		const { wish, hands: { hold, single }, body: { leg } } = this;
+		wish.height = load ? palmOn( load, hold!, leg ) : null;
 		wish.deep = load ? Math[ foldsOf( load ) === 2 ? 'min' : 'max' ]( load.half[ 0 ], load.half[ 2 ] ) : 0;
-		wish.folds = folds;
+		wish.folds = ! load ? 1 : single ? 2 : foldsOf( load );
 		wish.loose = loose;
+
+	}
+
+	/** The captured going down, of one hand, that it follows to take its load up or put it down. */
+	private get reaches(): Arrival | null {
+
+		const { arrival, wish, hands } = this;
+		return arrival && wish.height !== null && hands.single && wish.arrivals.includes( arrival ) ? arrival : null;
+
+	}
+
+	// whether the hand that holds something does, or is about to do, as the captured one does: it puts it down, or
+	// brings it to the mouth
+	private get acts(): boolean {
+
+		const { arrival, wish, library } = this;
+		return arrival !== null && ! library.travels[ wish.way ] && library.handed[ wish.way ] && wish.arrivals.includes( arrival ) && arrival.at - this.at < ACTS;
 
 	}
 
@@ -472,7 +527,7 @@ export class Performer {
 			if ( hands ) back( sx * flip, sz );
 			turn -= _d[ 2 ];
 			back( _d[ 0 ], _d[ 1 ] );
-			const cost = Math.hypot( x - place.x, z - place.z ) / leg + Math.abs( wrap( turn - place.turn ) ) / 2 + ( hands ? Math.abs( a.spot[ 3 ] - gripOf( height / leg ) ) * 4 : 0 );
+			const cost = Math.hypot( x - place.x, z - place.z ) / leg + Math.abs( wrap( turn - place.turn ) ) / 2 + ( hands ? Math.abs( a.spot[ 3 ] - height ) * 4 : 0 );
 			if ( cost >= best ) continue;
 			best = cost;
 			Object.assign( out, { x, z, turn: place.turn + wrap( turn - place.turn ) } );
@@ -704,7 +759,7 @@ export class Performer {
 
 	private choose( rate: number, intent: Intent, anew: boolean, ground: Ground ): void {
 
-		const { library, query, place, body, wish, choice, mirrored } = this, frame = Math.floor( this.at ), { arrivals, by } = wish, { holding } = this;
+		const { library, query, place, body, wish, choice, mirrored, full } = this, frame = Math.floor( this.at ), { arrivals, by } = wish;
 		// (an arrival it came by, not over yet, may serve what it now goes for)
 		const here = arrivals.find( ( a ) => frame >= a.lead && frame < ( a.still ? a.end : a.end - LAST ) && ( frame < a.at || this.arrival === a || ! library.travels[ wish.way ] ) ) ?? null;
 		const start = wish.start ?? intent.to ?? place, shown = library.way[ frame ] === by, run = shown ? library.runs[ by ].find( ( r ) => frame >= r.start && frame < r.end )! : null;
@@ -752,7 +807,7 @@ export class Performer {
 		// what it would cost to go on from the best other moment
 		const entering = library.enters[ by ];
 		let best: Found | null = null, least = now - ( now === Infinity ? 0 : WORTH );
-		const way = shown ? choice.along( query, by, this.sides( by ), least - away ) : arrivals === entering ? null : choice.toward( query, entering, null, this.sides( by ), holding, least - away, { until: 1 } );
+		const way = shown ? choice.along( query, by, this.sides( by ), least - away ) : arrivals === entering ? null : choice.toward( query, entering, null, this.sides( by ), full, least - away, { until: 1 } );
 		if ( way ) {
 
 			best = way;
@@ -760,7 +815,7 @@ export class Performer {
 
 		}
 		const near = wish.goal === null || Math.hypot( wish.goal.x - place.x, wish.goal.z - place.z ) < SIGHT * body.leg;
-		if ( near ) best = choice.toward( query, arrivals, goal, this.sides( wish.way ), holding, least, { until: wish.height !== null ? - COMING : arrivals === entering ? 1 : Infinity, not: restless ? [ here.at, here.end ] : undefined, again: library.travels[ wish.way ] || library.rests[ wish.way ] ? undefined : this.familiar( arrivals ) } ) ?? best;
+		if ( near ) best = choice.toward( query, arrivals, goal, this.sides( wish.way ), full, least, { until: wish.height !== null ? - COMING : arrivals === entering ? 1 : Infinity, not: restless ? [ here.at, here.end ] : undefined, again: library.travels[ wish.way ] || library.rests[ wish.way ] ? undefined : this.familiar( arrivals ) } ) ?? best;
 		if ( restless ) this.rounds = 0;
 		if ( ! best || best.mirrored === mirrored && Math.abs( best.frame - frame ) < 4 ) {
 
@@ -789,7 +844,7 @@ export class Performer {
 
 		if ( ! goal ) return null;
 		const { place, body: { leg } } = this, c = Math.cos( place.turn ), s = Math.sin( place.turn ), x = ( goal.x - place.x ) / leg, z = ( goal.z - place.z ) / leg;
-		return { x: x * c - z * s, z: x * s + z * c, turn: goal.turn === null ? null : goal.turn - place.turn, height: height === null ? null : gripOf( height / leg ), deep: deep / leg, folds, loose };
+		return { x: x * c - z * s, z: x * s + z * c, turn: goal.turn === null ? null : goal.turn - place.turn, height, deep: deep / leg, folds, loose };
 
 	}
 
@@ -855,10 +910,10 @@ export class Performer {
 			tread[ k ] += treadOff[ k ];
 
 		}
-		feet.fit( dt, { body, place, pose, turns, places, going: this.going, stride: this.stride, planted: mirrored ? ( contact & 1 ) << 1 | contact >> 1 & 1 : contact & 3, treads: tread, stoop: hands.stoop }, ground );
+		feet.fit( dt, { body, place, pose, turns, places, going: this.going, stride: this.stride, planted: mirrored ? ( contact & 1 ) << 1 | contact >> 1 & 1 : contact & 3, treads: tread, stoop: hands.stoop, thing: hands.load && ! hands.held ? { at: hands.at, turn: hands.turn, half: hands.load.half } : null }, ground );
 		const meets = this.arrival && wish.height !== null && wish.arrivals.includes( this.arrival ) ? this.arrival.spot[ 3 ] : null;
-		const until = this.arrival && frame < this.arrival.at && library.contact[ frame ] >> 2 && ! ( library.contact[ this.arrival.at ] >> 2 ) ? this.arrival.at - this.at : Infinity;
-		hands.fit( dt, { library, body, place, height: feet.height, turns, places, captured: feet.captured, frame, mirrored, stooped: feet.stooped, lies: wish.lies, busy: wish.height !== null, meets, passed: this.passed, until, leftHanded: this.leftHanded }, ground );
+		const { reaches, touched } = this, until = reaches || touched ? touched ? Infinity : Math.max( reaches!.at - this.at, 0 ) : this.arrival && frame < this.arrival.at && library.contact[ frame ] >> 2 && ! ( library.contact[ this.arrival.at ] >> 2 ) ? this.arrival.at - this.at : Infinity;
+		hands.fit( dt, { library, body, place, height: feet.height, turns, places, captured: feet.captured, frame, mirrored, stooped: feet.stooped, lies: wish.lies, busy: wish.height !== null, meets, passed: this.passed, until, touched, leftHanded: this.leftHanded }, ground );
 		for ( let k = 0; k < COUNT * 3; k ++ ) places[ k ] *= body.leg;
 
 	}
@@ -899,6 +954,6 @@ const acrossOf = ( load: Load ) => foldsOf( load ) === 2 ? Math.PI / 2 : 0;
 const LEFT = [ false ] as const, RIGHT = [ true ] as const, BOTH = [ false, true ] as const;
 const within = ( v: number, most: number ) => Math.min( Math.max( v, - most ), most );
 
-const _s = new Float64Array( 3 ), _r0 = new Float64Array( 3 ), _r1 = new Float64Array( 3 ), _s0 = new Float64Array( 3 ), _s1 = new Float64Array( 3 );
+const _bar = newBar(), _s = new Float64Array( 3 ), _r0 = new Float64Array( 3 ), _r1 = new Float64Array( 3 ), _s0 = new Float64Array( 3 ), _s1 = new Float64Array( 3 );
 const _p = new Float64Array( 2 ), _n = new Float64Array( 2 ), _e = new Float64Array( 2 ), _at = new Float64Array( 3 ), _speed = new Float64Array( 3 ), _d = new Float64Array( 3 ), _a = new Float64Array( 3 ), _e3 = new Float64Array( 3 );
 const _f = new Float64Array( 1 ), _fr = new Float64Array( 1 ), _x = new Float64Array( 4 ), _own = new Float32Array( FEATURES );
