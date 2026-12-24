@@ -32,7 +32,7 @@ export const SEA_STACK: GroundNumbers = {
 			// great columns, some of them gone from top to foot: the gullies; then lesser ones, that notch the edges
 			cuts: [
 				{ size: [ 9, 7, 38 ], uneven: 0.95, joined: 0.25, turn: 0, lean: 0.05, ragged: true, ends: true, proud: 0, loose: 3.2, wander: [ 2.4, 26 ], open: [ 0, 0.9 ] },
-				{ size: [ 2.6, 2.2, 7 ], uneven: 0.95, joined: 0.3, turn: 0.12, lean: 0.06, ragged: true, ends: true, proud: 1.2, loose: 1, wander: [ 1.2, 8 ], open: [ 0.03, 0.07 ] },
+				{ size: [ 2.6, 2.2, 7 ], uneven: 0.95, joined: 0.3, turn: 0.12, lean: 0.06, ragged: true, ends: true, proud: 1.2, loose: 1, wander: [ 1.2, 8 ], open: [ 0.03, 0.07 ], pressed: true },
 			],
 			trim: 4.2,
 		},

@@ -12,8 +12,8 @@ export const PATH_ROCK: GroundNumbers = {
 			dip: 0.27, toward: 1.75, joints: [ 0.5, 2 ], warp: [ [ 1.6, 0.09, 0.07 ], [ 0.5, 0.03, 0.025 ] ],
 			cuts: [
 				{ size: [ 0, 0, 0.1 ], uneven: 0.95, joined: 0.25, turn: 0, lean: 0, ends: true, proud: 0, loose: 0.015, wander: [ 0.06, 0.8 ], open: [ 0.012, 0 ] },
-				{ size: [ 0.42, 0.3, 0 ], uneven: 0.95, joined: 0, turn: 0.4, lean: 0.1, ragged: true, ends: true, proud: 0.02, loose: 0.03, wander: [ 0.04, 0.5 ], open: [ 0, 0.01 ] },
-				{ size: [ 0.15, 0.11, 0.035 ], uneven: 0.95, joined: 0.2, turn: 0.5, lean: 0.2, ragged: true, ends: true, proud: 0.035, loose: 0.01, wander: [ 0.015, 0.4 ], open: [ 0.001, 0.004 ] },
+				{ size: [ 0.42, 0.3, 0 ], uneven: 0.95, joined: 0, turn: 0.4, lean: 0.1, ragged: true, ends: true, proud: 0.02, loose: 0.03, wander: [ 0.04, 0.5 ], open: [ 0, 0.01 ], pressed: true },
+				{ size: [ 0.15, 0.11, 0.035 ], uneven: 0.95, joined: 0.2, turn: 0.5, lean: 0.2, ragged: true, ends: true, proud: 0.035, loose: 0.01, wander: [ 0.015, 0.4 ], open: [ 0.001, 0.004 ], pressed: true },
 			],
 			trim: 0.08,
 		},

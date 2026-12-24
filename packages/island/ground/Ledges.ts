@@ -10,8 +10,8 @@ export const MOSSY_LEDGES: GroundNumbers = {
 			dip: 0.22, toward: 1.9, joints: [ 0.25, 1.7 ], warp: [ [ 3.2, 0.14, 0.12 ] ],
 			cuts: [
 				{ size: [ 0, 0, 0.5 ], uneven: 0.95, joined: 0.3, turn: 0, lean: 0, ends: true, proud: 0, loose: 0.12, wander: [ 0.3, 1.8 ], open: [ 0.04, 0 ] },
-				{ size: [ 2, 1.2, 0 ], uneven: 0.95, joined: 0, turn: 0.3, lean: 0, ragged: true, ends: true, proud: 0.05, loose: 0.15, wander: [ 0.15, 2 ], open: [ 0, 0.04 ] },
-				{ size: [ 0.55, 0.4, 0.17 ], uneven: 0.95, joined: 0.3, turn: 0.5, lean: 0.15, ragged: true, ends: true, proud: 0.18, loose: 0.03, wander: [ 0.08, 1 ], open: [ 0, 0.004 ] },
+				{ size: [ 2, 1.2, 0 ], uneven: 0.95, joined: 0, turn: 0.3, lean: 0, ragged: true, ends: true, proud: 0.05, loose: 0.15, wander: [ 0.15, 2 ], open: [ 0, 0.04 ], pressed: true },
+				{ size: [ 0.55, 0.4, 0.17 ], uneven: 0.95, joined: 0.3, turn: 0.5, lean: 0.15, ragged: true, ends: true, proud: 0.18, loose: 0.03, wander: [ 0.08, 1 ], open: [ 0, 0.004 ], pressed: true },
 			],
 			trim: 0.5,
 		},

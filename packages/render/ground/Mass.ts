@@ -6,9 +6,9 @@
 // that body. The rule is the same for every size, and it is why rock looks as it does: a large block's
 // face stays whole, because the body lies outside the middles of the small blocks behind it, while its
 // corner stands far out and comes off in steps, larger ones first, then smaller. Nothing is lost by
-// chance alone. A block leaves by its bed, so it is held until the one outside it has gone, and a small one in
-// the middle of a face until the whole face stands out by more than its depth: else there would be holes in
-// the middle of tops and faces, which rock does not have.
+// chance alone. A block leaves by its bed, so it is held until the one outside it has gone, a small one in
+// the middle of a face until the whole face stands out by more than its depth, and one with rock on it by that
+// rock's weight: else there would be holes in the middle of tops and faces, which rock does not have.
 //
 // Everything here is a function of a point, the numbers and the seed: a block's cracks come from its
 // own key, whether it fell from its middle's place. Any window of the rock may therefore be grown
@@ -48,6 +48,9 @@ export interface Cut {
 	/** the largest blocks alone: how many blocks along its bed, towards the edge, may hold one in; 8 unless given. With 1
 	 * a pair of blocks may be gone from the middle of a top, as where thin beds have split and washed out */
 	held?: number;
+	/** a block with rock still on it stays, pressed down by that: blocks come off from the top, so a face has steps and
+	 * no slots */
+	pressed?: boolean;
 }
 
 export interface MassNumbers {
@@ -358,7 +361,21 @@ export class Mass {
 		const level = this.levels[ block ], cut = this.numbers.cuts[ level ];
 		if ( level === 0 && this.beds ) return false;
 		const c = this.middle( block ), over = this.stands( block, cut, c[ 0 ], c[ 1 ], c[ 2 ] );
-		return over > 0 && ( level === 0 ? this.open( block, cut, c, cut.held ?? 8 ) : this.free( block, cut, c, over ) );
+		return over > 0 && ( level === 0 ? this.open( block, cut, c, cut.held ?? 8 ) : this.free( block, cut, c, over ) ) && ! ( cut.pressed && this.under( block ) );
+
+	}
+
+	/** Whether rock of a block's own size or larger rests on it: whether there is any just above its middle, across the beds. */
+	private under( block: number ): boolean {
+
+		// (found in the bent space, where the beds are flat: so each look goes strictly upwards, and ends)
+		const lo = new Float64Array( 3 ), hi = new Float64Array( 3 ), q = new Float64Array( 3 ), at = new Float64Array( 3 ), border = { ...this.border };
+		this.extent( block, lo, hi );
+		this.moved( this.parents[ block ], ORIGIN, ( lo[ 0 ] + hi[ 0 ] ) / 2, ( lo[ 1 ] + hi[ 1 ] ) / 2, hi[ 2 ] + 0.06 * ( hi[ 2 ] - lo[ 2 ] ), q );
+		this.unbend( q, at );
+		const rests = this.body( at[ 0 ], at[ 1 ], at[ 2 ] ) <= this.numbers.trim && this.held( q, this.levels[ block ] + 1 );
+		Object.assign( this.border, border );
+		return rests;
 
 	}
 

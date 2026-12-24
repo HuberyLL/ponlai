@@ -77,8 +77,8 @@ export const STREAM_BED: FloorNumbers = {
 	level: - 0.42, slope: [ 0.02, - 0.015 ], roll: [ [ 2.8, 0.2 ], [ 0.9, 0.06 ], [ 0.35, 0.012 ] ],
 	apron: [ 0.1, 0.08 ],
 	stones: [
-		{ kind: 'stream-pebble', grown: [ 0.5, 0.28 ], each: 12, size: [ 0.52, 0.2 ], cover: 0.5, more: 2.6, gather: [ 1.6, 0.25 ], sunk: [ 0.15, 0.45 ], heaped: 0.95 },
-		{ kind: 'stream-pebble', grown: [ 0.24, 0.12 ], each: 12, size: [ 0.24, 0.08 ], cover: 1.2, more: 4, gather: [ 0.9, 0.12 ], sunk: [ 0.1, 0.35 ], heaped: 0.95 },
+		{ kind: 'stream-pebble', grown: [ 0.66, 0.36, 0.24 ], each: 12, size: [ 0.72, 0.2 ], cover: 0.5, more: 2.6, gather: [ 1.6, 0.25 ], sunk: [ 0.4, 0.68 ], heaped: 0.95 },
+		{ kind: 'stream-pebble', grown: [ 0.24, 0.12 ], each: 12, size: [ 0.24, 0.08 ], cover: 1.2, more: 4, gather: [ 0.9, 0.12 ], sunk: [ 0.2, 0.5 ], heaped: 0.95 },
 		{ kind: 'stream-pebble', grown: [ 0.08, 0.04 ], each: 9, size: [ 0.075, 0.02 ], cover: 2, more: 4, gather: [ 0.8, 0.1 ], sunk: [ 0.1, 0.4 ], heaped: 0.9 },
 	],
 	relief: { grain: { length: 0.12, high: 0.006, fall: 0.9, least: 0.012 } },

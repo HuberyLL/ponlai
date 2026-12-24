@@ -41,8 +41,8 @@ export const REEF_HEAP: GroundNumbers = {
 			dip: 0.22, toward: 1.3, joints: [ 0.3, 1.8 ], warp: [ [ 0.75, 0.1, 0.12 ], [ 0.28, 0.045, 0.045 ] ],
 			cuts: [
 				{ size: [ 0, 0, 0.18 ], uneven: 0.95, joined: 0.15, turn: 0, lean: 0, ends: true, proud: 0.02, loose: 0.03, wander: [ 0.12, 0.5 ], open: [ 0.035, 0 ] },
-				{ size: [ 0.5, 0.38, 0 ], uneven: 0.95, joined: 0, turn: 0.5, lean: 0.3, ragged: true, ends: true, proud: 0.03, loose: 0.07, wander: [ 0.05, 0.45 ], open: [ 0, 0.055 ] },
-				{ size: [ 0.16, 0.12, 0.05 ], uneven: 0.95, joined: 0.3, turn: 0.5, lean: 0.35, ragged: true, ends: true, proud: 0.05, loose: 0.015, wander: [ 0.025, 0.25 ], open: [ 0.002, 0.006 ] },
+				{ size: [ 0.5, 0.38, 0 ], uneven: 0.95, joined: 0, turn: 0.5, lean: 0.3, ragged: true, ends: true, proud: 0.03, loose: 0.07, wander: [ 0.05, 0.45 ], open: [ 0, 0.055 ], pressed: true },
+				{ size: [ 0.16, 0.12, 0.05 ], uneven: 0.95, joined: 0.3, turn: 0.5, lean: 0.35, ragged: true, ends: true, proud: 0.05, loose: 0.015, wander: [ 0.025, 0.25 ], open: [ 0.002, 0.006 ], pressed: true },
 			],
 			trim: 0.12,
 		},
