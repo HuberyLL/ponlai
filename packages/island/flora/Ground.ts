@@ -106,18 +106,18 @@ export const PALE_MOSS: PlantNumbers = {
 const FALLEN_OUTLINE = { widest: 0.45, base: 0.62, tip: 0.95 }, NARROW = { widest: 0.4, base: 0.7, tip: 1.15 };
 const FALLEN: Blade = {
 	kind: 'blade', surface: 'fallen', length: 0.072, width: 0.031, outline: FALLEN_OUTLINE, rows: 26, columns: 14,
-	bend: { arc: - 0.2, limp: 0.3, twist: 0.15 }, fold: 0.1, cup: 0.3, wave: { count: 1.6, height: 0.1 }, crumple: { height: 0.24, size: 1.05 }, ages: { tip: 0.06, edge: 0.07 }, stalk: { length: 0.012, radius: 0.0009, surface: 'twig' }, tiles: 6, vary: 0.6,
+	bend: { arc: 0.12, limp: 0.3, twist: 0.1 }, fold: 0.1, cup: 0.2, wave: { count: 1.4, height: 0.05 }, crumple: { height: 0.14, size: 1 }, ages: { tip: 0.06, edge: 0.07 }, stalk: { length: 0.012, radius: 0.0009, surface: 'twig' }, tiles: 6, vary: 0.6,
 };
 const BROKEN: Blade = {
 	kind: 'blade', surface: 'fallen', length: 0.027, width: 0.019, outline: { widest: 0.45, base: 0.3, tip: 0.35, foot: 0.45, end: 0.3 }, rows: 16, columns: 10, margin: { kind: 'teeth', count: 3, depth: 0.55, uneven: 1 },
-	bend: { arc: 0.15 }, fold: 0.06, cup: 0.25, crumple: { height: 0.24, size: 1 }, tiles: 6, vary: 0.8,
+	bend: { arc: 0.15 }, fold: 0.06, cup: 0.2, crumple: { height: 0.14, size: 1 }, tiles: 6, vary: 0.8,
 };
 const TWIG: Shoot = {
 	kind: 'shoot', length: 0.16, radius: [ 0.0028, 0.0012 ], surface: 'twig', sides: 7, steps: 12, bend: { wander: 0.2, waves: 1.6 }, bare: 0.2, rank: 'alternate', count: 4, outline: { widest: 0.3, base: 0.4, tip: 0.6, foot: 0.5 }, angle: [ 0.8, 0.7 ], vary: 0.6, missing: 0.3,
 	member: { kind: 'shoot', length: 0.055, radius: [ 0.0014, 0.0007 ], surface: 'twig', sides: 5, steps: 6, bend: { wander: 0.25 }, bare: 1, rank: 'alternate', count: 0, outline: FALLEN_OUTLINE, angle: [ 0.8, 0.8 ], member: FALLEN },
 };
 const FALLEN_SHEET: Sheet = {
-	...HERB_SHEET, ages: [ [ 0.2, 0.24, 0.05 ], [ 0.16, 0.19, 0.04 ], [ 0.2, 0.17, 0.06 ], [ 0.34, 0.208, 0.085 ], [ 0.18, 0.08, 0.034 ], [ 0.05, 0.031, 0.025 ] ],
+	...HERB_SHEET, ages: [ [ 0.2, 0.24, 0.05 ], [ 0.16, 0.19, 0.04 ], [ 0.2, 0.17, 0.06 ], [ 0.4, 0.27, 0.13 ], [ 0.17, 0.062, 0.03 ], [ 0.042, 0.026, 0.024 ] ],
 	share: 0.24, through: [ 1.4, 1.1, 0.6 ], gloss: 0.5, matt: 0.75, pale: 1.25, mottle: 0.3, relief: 0.001, vein: [ 1.25, 1.2, 1.15 ],
 	paint: { veins: 'pinnate', outline: FALLEN_OUTLINE, aspect: 2.44, pairs: 9, climb: 0.7, swing: 1, net: 34, midrib: 0.05, quilt: 0.9, spots: 7, holes: 0.7, tiles: 6, size: 512 },
 };
@@ -129,11 +129,11 @@ export const LITTER: PlantNumbers = {
 	name: 'litter', habit: 'patch', radius: 0.55, edge: 0.4,
 	kinds: [
 		{ density: 190, member: FALLEN, lies: true, slant: 0.05, size: [ 0.4, 1.2 ], age: [ 0.9, 1 ], aging: 0.6, lightness: [ 0.5, 1 ], warmth: [ - 0.6, 0.4 ] },
-		{ density: 4500, member: { ...BROKEN, length: 0.0075, width: 0.0046, rows: 7, columns: 4, margin: { kind: 'teeth', count: 2, depth: 0.6, uneven: 1 }, crumple: { height: 0.35, size: 1.4 }, vary: 0.95 }, lies: true, slant: 0.12, size: [ 0.35, 1.8 ], age: [ 0.72, 1 ], aging: 0.6, lightness: [ 0.4, 1.5 ], warmth: [ - 1, 1 ] },
+		{ density: 4500, member: { ...BROKEN, length: 0.0075, width: 0.0046, rows: 7, columns: 4, margin: { kind: 'teeth', count: 2, depth: 0.6, uneven: 1 }, crumple: { height: 0.16, size: 1.2 }, vary: 0.95 }, lies: true, slant: 0.04, size: [ 0.35, 1.8 ], age: [ 0.72, 1 ], aging: 0.6, lightness: [ 0.7, 1.7 ], warmth: [ - 1, 1 ] },
 		{ density: 30, member: TWIG, lies: true, slant: 0.05, size: [ 0.35, 1.5 ], age: [ 0.6, 1 ], lightness: [ 0.6, 1.3 ] },
-		{ density: 760, member: BROKEN, lies: true, slant: 0.09, size: [ 0.3, 1.4 ], age: [ 0.7, 1 ], aging: 0.75, lightness: [ 0.35, 1.4 ], warmth: [ - 1.4, 1.4 ] },
-		{ density: 230, member: { ...FALLEN, length: 0.066, width: 0.016, outline: NARROW }, lies: true, slant: 0.08, size: [ 0.45, 1.25 ], age: [ 0.7, 1 ], aging: 0.8, lightness: [ 0.45, 1.5 ], warmth: [ - 1.2, 1.2 ] },
-		{ density: 230, member: FALLEN, lies: true, slant: 0.09, size: [ 0.4, 1.35 ], age: [ 0.7, 1 ], aging: 0.7, lightness: [ 0.45, 1.5 ], warmth: [ - 1.2, 1.2 ] },
+		{ density: 760, member: BROKEN, lies: true, slant: 0.05, size: [ 0.3, 1.4 ], age: [ 0.7, 1 ], aging: 0.75, lightness: [ 0.35, 1.4 ], warmth: [ - 1.4, 1.4 ] },
+		{ density: 230, member: { ...FALLEN, length: 0.066, width: 0.016, outline: NARROW }, lies: true, slant: 0.05, size: [ 0.45, 1.25 ], age: [ 0.7, 1 ], aging: 0.8, lightness: [ 0.45, 1.5 ], warmth: [ - 1.2, 1.2 ] },
+		{ density: 230, member: FALLEN, lies: true, slant: 0.05, size: [ 0.4, 1.35 ], age: [ 0.7, 1 ], aging: 0.7, lightness: [ 0.45, 1.5 ], warmth: [ - 1.2, 1.2 ] },
 	],
 	surfaces: { fallen: FALLEN_SHEET, twig: TWIG_RIND },
 };

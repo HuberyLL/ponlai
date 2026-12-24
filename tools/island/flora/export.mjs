@@ -8,7 +8,7 @@
 // { "<plant>": { "<variant>": { "rings.0.member.count": 140 } } }.
 // What is already written for the same numbers, seed and code is kept.
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import zlib from 'node:zlib';
 import { join } from 'node:path';
 
@@ -77,7 +77,14 @@ for ( const want of args ) {
 	for ( const [ surface, s ] of Object.entries( surfaces ) ) {
 
 		const file = `${ s.kind }-${ hash( JSON.stringify( s.paint ), brush ) }.png`;
-		if ( ! existsSync( join( sheets, file ) ) ) writeFileSync( join( sheets, file ), png16( s.kind === 'sheet' ? paintBlade( s.paint, 7 ) : paintRind( s.paint, 7 ) ) );
+		if ( ! existsSync( join( sheets, file ) ) ) {
+
+			// (whole or not at all: several exports may run at once)
+			const part = join( sheets, `${ file }.${ process.pid }` );
+			writeFileSync( part, png16( s.kind === 'sheet' ? paintBlade( s.paint, 7 ) : paintRind( s.paint, 7 ) ) );
+			renameSync( part, join( sheets, file ) );
+
+		}
 		painted[ surface ] = file;
 
 	}
