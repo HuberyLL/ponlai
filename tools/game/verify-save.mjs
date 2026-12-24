@@ -95,8 +95,9 @@ import { ISLAND_FORMAT, OLDER_KEY, REPLACED_KEY, SAVE_FORMAT, SAVE_KEY, UNREAD_K
 import { MIGRATIONS, migrate } from '../../packages/game/migrations.ts';
 import { START_SKY, START_WIND, TICKS_PER_UNIT } from '../../packages/game/sim/weather.ts';
 import { DWELL, seededStreams } from '../../packages/render/sky/WeatherChain.ts';
-import { recordedLand, worldLand } from '../../packages/island/world/WorldLand.ts';
-import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
+import { recordedLand } from '../../packages/island/world/WorldLand.ts';
+import { recordInput } from '../../packages/game/sim/grid.ts';
+import { storedInput } from './land-store.mjs';
 import { seedOf } from '../../packages/island/world/WorldSeed.ts';
 import { WORLD_GENERATOR } from '../../packages/island/land.ts';
 import { Session } from '../../packages/game/Session.ts';
@@ -1328,18 +1329,21 @@ function carried32( chain ) {
 // ------------------------------------------------------------------ the sample saves
 
 // the island a sample is played on, as the page builds it (app/WorldBoot.ts): from the island the
-// save holds, else (a save from before format 30) the one the generator makes of the world's name
+// save holds, else (a save from before format 30) the one the generator makes of the world's name. A
+// record's land takes seconds to make, and the samples share theirs
+const lands = new Map();
 function islandOf( world ) {
 
 	const name = { seed: world.seed, size: world.size };
 	if ( world.island ) {
 
-		const { land, grids } = recordedLand( world.island );
+		const key = JSON.stringify( world.island );
+		if ( ! lands.has( key ) ) lands.set( key, recordedLand( world.island ) );
+		const { land, grids } = lands.get( key );
 		return { ...recordInput( world.island, land, grids ), world: name, island: world.island, version: world.land };
 
 	}
-	const made = worldLand( seedOf( world.seed ), world.size ), island = islandRecordOf( made );
-	return { ...recordInput( island, made.land, made.grids ), world: name, island };
+	return { ...storedInput( seedOf( world.seed ), world.size ), world: name };
 
 }
 

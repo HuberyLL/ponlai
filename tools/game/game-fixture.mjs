@@ -6,19 +6,17 @@
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { landMiddle } from '../../packages/island/world/Terrain.ts';
-import { worldLand } from '../../packages/island/world/WorldLand.ts';
-import { islandRecordOf, recordInput } from '../../packages/game/sim/grid.ts';
+import { storedInput } from './land-store.mjs';
 export { HOUR, acquaint, cellNear, farthestOpen, placeFirst, run, seenAll, showAround, supply, without, worldInput } from './game-steps.mjs';
 
 /** Standing on its record as a page's game does: the walkable ground, the start and the resources
  * the land's job places on it, and the record a session's saves keep. */
-const own = worldLand( 1, 'medium' );
-export const island = islandRecordOf( own );
-export const input = { ...recordInput( island, own.land, own.grids ), world: { seed: '1', size: 'medium' }, island };
+export const input = storedInput( 1, 'medium' );
+export const island = input.island;
 
 /** The same island with the game's start on its open middle: for the checks of sentences, which lay
  * out buildings close together, near what grows, whatever the ground of the beach it starts on. */
-export const inland = { ...input, start: landMiddle( own.grids.terrain ) };
+export const inland = { ...input, start: landMiddle( input.grids.terrain ) };
 
 /** As the page passes it, for a save to record (Session.save). */
 export const VERSION = JSON.parse( readFileSync( new URL( '../../package.json', import.meta.url ), 'utf8' ) ).version;

@@ -102,10 +102,11 @@ export function refuseShaders( cache ) {
 
 }
 
-// Every repository file the script loads (itself included) and whether it imports a package.
-export function sourceGraph( entry ) {
+// Every repository file the scripts `entries` load (themselves included), and package-lock.json where
+// one imports a package.
+export function sourceGraph( ...entries ) {
 
-	const files = new Set(), queue = [ entry ];
+	const files = new Set(), queue = entries;
 	let packages = false;
 	while ( queue.length > 0 ) {
 
@@ -151,7 +152,8 @@ function mainCheckout() {
 
 }
 
-const storeDir = () => join( mainCheckout(), 'artifacts', 'verify-cache' );
+/** Where the passes are kept, for every worktree. */
+export const storeDir = () => join( mainCheckout(), 'artifacts', 'verify-cache' );
 
 /** Waits until no other verifier that spreads its work over the cores runs on the machine, whichever
  * worktree started it. Such a verifier calls this once its record did not let it skip. Several at once
