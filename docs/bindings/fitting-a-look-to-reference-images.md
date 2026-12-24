@@ -19,7 +19,6 @@ Rules): keep them and the run's notes in the task's artifacts folder.
   (their headers). Put a view of your own in a views file of the same form.
 - To keep the sun at a fixed position relative to the camera, so that elevations compare like for
   like, use `tools/island/meadow-light.mjs` `--elev` and `--azimuth` (its header).
-- The kept weathers are clear and fair. Fit the clear day first.
 
 ## Measure
 
@@ -56,15 +55,13 @@ Rules): keep them and the run's notes in the task's artifacts folder.
 - This project has no single written acceptance threshold. Unless the task sets one, use about
   the smallest differences a viewer sees in a whole frame: a third of a stop in luminance, and 0.03
   in the Oklab (a, b) plane for colour, lightness aside.
-- Measured ranges that the look already holds are in `docs/reference/look-values.md`. To check the
-  clear day's ratio of key light to ambient light on the meadow, run
-  `tools/island/meadow-light.mjs --expect`.
+- To measure the ratio of key light to ambient light on the meadow, run
+  `tools/island/meadow-light.mjs --pages land,landAmbient`.
 - To compare side by side, use `uv run tools/kit/img.py sheet` with the reference and the capture
   as columns.
 
 ## Record
 
 - Write fitted values in `packages/island/look/`, with the reason in the module's header comment,
-  in the project's own terms. Write a measured value worth keeping in
-  `docs/reference/look-values.md`.
+  in the project's own terms.
 - Never write in the repository which images a value was fitted to.

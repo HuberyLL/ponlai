@@ -62,7 +62,7 @@ const WARY = 15, FLUSH = 8, RUNNING = 3.5;
 // the birds' spacing (m: tidewater's 0.5 at the drawn scale) and the flock's spread along the beach
 const SPACE = 1, SPREAD = 11;
 // the height (m over the still water) the flight's ends are read at: the top of the beach's still
-// band of wet sand (docs/design/sea-and-sky.md, The surf)
+// band of wet sand
 const FRONT = 0.25;
 // the flock's speed along its flight's curve (m/s), and how near its spot (m) a bird coming in to
 // land glides straight onto it

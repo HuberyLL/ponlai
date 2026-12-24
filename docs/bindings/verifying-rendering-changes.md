@@ -10,9 +10,9 @@ Every command that renders in a browser runs under the GPU lock, and every wait 
 `tools/kit/job.mjs` (`AGENTS.md`; `docs/reference/gpu-lock.md`). The capture, probe and verify tools
 lease a shared slot of the lock themselves (their headers say so). Run a command of your own under
 `node tools/kit/gpu-lock.mjs run --shared -- <command>`. Wrapping a tool this way does no harm: its
-captures take over the wrapper's slot. Changes must hold in the kept weathers (clear, fair) and on
-the ultra tier, and the look at native 4K output; the parked weathers and tiers are left out of
-every default set (`docs/reference/tools.md`, Parked weathers and quality tiers).
+captures take over the wrapper's slot. The default sets cover the clear and fair
+weathers and the ultra tier; the parked weathers and tiers are left out of them
+(`docs/reference/tools.md`, Parked weathers and quality tiers).
 
 Contents:
 

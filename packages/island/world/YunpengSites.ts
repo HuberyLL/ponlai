@@ -12,7 +12,7 @@ import type { RimGroundField } from './types.ts';
 // Yunpeng.ts builds the clumps. They are an accent and never a stand: tall and glowing, a drift of them
 // would hide the islanders by night.
 // Parked: no cell draws a candidate (`chance` 0), so the island holds none; the kind, its lights and
-// its rules stay, to stand again by `chance` alone (docs/design/island.md, The yunpeng).
+// its rules stay, to stand again by `chance` alone (docs/design/island.md, The parked plants).
 //
 // - A world lattice of `cell` m draws at most one candidate per cell, from the cell's own stream
 //   (`candidateAt`): where in the cell, whether one is there at all (`chance`), and its clump's

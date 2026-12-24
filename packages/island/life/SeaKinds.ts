@@ -301,21 +301,20 @@ const SHARK_STROKE: Stroke = { wave: 6.6, envelope: [ 0.25, - 1.1, 1.85 ] };
 
 export function kinds(): Kind[] {
 
-	// A kind's places are the reef platform's own zones (world/Reef.ts): the sand of the moat behind
-	// the reef, the seagrass on it, the reef's flats and the passes through it. Its homes lie anywhere
-	// on the shallows behind the reef's crest that its ground allows, near the shore or far out: the
-	// island's view shows all of the shallows, and by day the fish spread over the whole of them
-	// (docs/design/life-and-islanders.md, How many). The cliffs and what grows on them shade the first
-	// metres for much of the day (LIT, m). The bare sand of any width is the ring at the shore's foot,
-	// between the land and the meadows, so the kinds of the bare sand (the mullet, the silversides)
-	// keep to it and swim along the shore (SwimPath.ts `along`). The reef's flats, most of the
-	// shallows and the shallowest of them (most a metre or two deep), are where the grazers and the
-	// hunters of the reef go (the parrotfish, the chromis over the flats' corals, the blacktips and the
-	// trevally), in water as shallow as their bodies allow. Every kind's water and homes keep behind
-	// the reef's crest (SeaHabitat.ts `crest`, `behind`): past it the floor falls down the fore reef
-	// to a terrace 6 to 8 m down, which the island's view shows as deep blue, and a fish there is a
-	// dim shape over it. The one exception is the whale shark, whose loop runs along the fore reef
-	// just past the crest.
+	// A kind's places are the reef platform's own zones (world/Reef.ts): the sand of the moat behind the
+	// reef, the seagrass on it, the reef's flats and the passes through it. Its homes lie anywhere on the
+	// shallows behind the reef's crest that its ground allows, near the shore or far out: the island's
+	// view shows all of the shallows, and by day the fish spread over the whole of them. The cliffs and
+	// what grows on them shade the first metres for much of the day (LIT, m). The bare sand of any width
+	// is the ring at the shore's foot, between the land and the meadows, so the kinds of the bare sand
+	// (the mullet, the silversides) keep to it and swim along the shore (SwimPath.ts `along`). The reef's
+	// flats, most of the shallows and the shallowest of them (most a metre or two deep), are where the
+	// grazers and the hunters of the reef go (the parrotfish, the chromis over the flats' corals, the
+	// blacktips and the trevally), in water as shallow as their bodies allow. Every kind's water and
+	// homes keep behind the reef's crest (SeaHabitat.ts `crest`, `behind`): past it the floor falls down
+	// the fore reef to a terrace 6 to 8 m down, which the island's view shows as deep blue, and a fish
+	// there is a dim shape over it. The one exception is the whale shark, whose loop runs along the fore
+	// reef just past the crest.
 	const LIT = 8;
 	const behind = ( H: SeaHabitat, x: number, z: number ) => H.crest( x, z ) <= 0;
 	// the distance from the coast at least `near` (m), the floor between `shallow` and `deep` (m,

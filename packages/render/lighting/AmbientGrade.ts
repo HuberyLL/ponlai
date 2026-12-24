@@ -53,7 +53,7 @@ import { overcastDeckLight, withMoon } from '../sky/Weather.ts';
 // sun's rows keep these). Raised so, the key's bounce off the lit meadow is a flat, warm green
 // light in the shadow beside it, which does not follow the sun's shadow: the grass in a wide shadow
 // beside the lit meadow stays green and turns only a little blue, while the lit grass moves by a
-// few per cent (the readings: docs/reference/look-values.md, Lighting and shadows). The bounce at
+// few per cent. The bounce at
 // 1 is set with the probes' sky gain (AmbientRelight.ts `probeSky`) by the lit ground's share of
 // the key light's direct light and the shadows' depth under it (there). Under the cloudy sky every row takes about half of
 // the bounce at no grade (8 / 15), under overcast a third (0.33 from 2 degrees down). The moon's

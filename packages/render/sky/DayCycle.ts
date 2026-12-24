@@ -32,7 +32,7 @@ import type { Exposure } from '../look/ExposureLook.ts';
 // moon's light takes over toward midnight: the sea's radiance under a clear or fair evening climbs
 // back about twofold, the far meadow's under cloudy and overcast skies about 10 to 27 %, and the
 // land's light and its illuminance 2 to 4 %. The night is art-directed, not a simulation of the
-// eye's night vision (docs/design/night.md).
+// eye's night vision.
 //
 // A clear twilight is not yet the night. After a clear sunset the glow holds low in the west under
 // a blue sky, falling slowly to about -9 degrees, and long before a clear sunrise the air is blue

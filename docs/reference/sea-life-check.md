@@ -88,8 +88,8 @@ predator's prey (PREY_LEAST). Then the minds (SeaMotion.ts `minds`): per kind th
 groups' samples at each activity by night, twilight and day, and the commonest by ACT_HOURS hours of
 the day; per predator its strikes and catches by period and a group's strikes a game hour of each;
 per kind the longest a group went starving while about (SeaMind.ts `Mind.starving`: the time at rest
-not counted) and, for a kind that rests, without rest. Its numbers are read against the standards in
-docs/design/life-and-islanders.md; it fails only the needs: a group of a kind that finds its food (a
+not counted) and, for a kind that rests, without rest. Its numbers are for reading; it fails only the
+needs: a group of a kind that finds its food (a
 predator's hunger is its hunts' luck) starving longer than STARVING_MOST seconds, or one that rests
 going without rest longer than AWAKE_MOST.
 

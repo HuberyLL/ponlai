@@ -24,7 +24,7 @@
 // facets flat and their edges crisp (all but the shoulder's, meshed by plain surface nets:
 // WorldShapes.ts `cliffSharpCells`).
 //
-// Rules (the look is in docs/design/island.md, The cliffs):
+// Rules (where the coast is cliff: docs/design/island.md, The coast):
 // - Every property of a scar comes from its own position hash, never from a running count, and every
 //   choice reads only seeds near it (a gully at the seed that ranks first within 3.7 m, a pocket giving
 //   way to a higher-ranked proposal crowding it). A scar ends within REACH_A or REACH_B of its anchor,
