@@ -1,0 +1,156 @@
+// A line of growth: a stem, a midrib, a vine or a limb as points, each with its direction and its face.
+//
+// Every part of a grown plant stands on one (`growAxis`), so one set of numbers (`Bend`) bends them
+// all: the curve it grows with, what its weight pulls it down by, its slow swings and its twist.
+// Plain numbers, without three: a worker, Node and the browser run it alike.
+import type { Rng } from '../../util/noise.ts';
+
+export type Vec = [ number, number, number ];
+
+export const UP: Readonly<Vec> = [ 0, 1, 0 ];
+/** The angle between one leaf and the next round a stem, radians. */
+export const GOLDEN = Math.PI * ( 3 - Math.sqrt( 5 ) );
+
+export const dot = ( a: Readonly<Vec>, b: Readonly<Vec> ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
+export const cross = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
+/** `a + b * k` */
+export const along = ( a: Readonly<Vec>, b: Readonly<Vec>, k: number ): Vec => [ a[ 0 ] + b[ 0 ] * k, a[ 1 ] + b[ 1 ] * k, a[ 2 ] + b[ 2 ] * k ];
+export const mix = ( a: number, b: number, t: number ) => a + ( b - a ) * t;
+
+export function unit( a: Readonly<Vec> ): Vec {
+
+	const l = Math.hypot( a[ 0 ], a[ 1 ], a[ 2 ] ) || 1;
+	return [ a[ 0 ] / l, a[ 1 ] / l, a[ 2 ] / l ];
+
+}
+
+/** `v` turned about the unit `axis`. */
+export function turn( v: Readonly<Vec>, axis: Readonly<Vec>, angle: number ): Vec {
+
+	const c = Math.cos( angle ), s = Math.sin( angle ), k = dot( axis, v ) * ( 1 - c ), w = cross( axis, v );
+	return [ v[ 0 ] * c + w[ 0 ] * s + axis[ 0 ] * k, v[ 1 ] * c + w[ 1 ] * s + axis[ 1 ] * k, v[ 2 ] * c + w[ 2 ] * s + axis[ 2 ] * k ];
+
+}
+
+/** The part of `v` square to the unit `t`, as a unit vector; any square one where `v` lies along `t`. */
+export function squareTo( v: Readonly<Vec>, t: Readonly<Vec> ): Vec {
+
+	const q = along( v, t, - dot( v, t ) );
+	if ( Math.hypot( ...q ) > 1e-4 ) return unit( q );
+	return unit( cross( t, Math.abs( t[ 0 ] ) < 0.8 ? [ 1, 0, 0 ] : [ 0, 0, 1 ] ) );
+
+}
+
+/** A normal deviate from two draws of the stream. */
+export const gauss = ( rng: Rng ) => Math.sqrt( - 2 * Math.log( 1 - rng() ) ) * Math.cos( 2 * Math.PI * rng() );
+/** A size's factor: `spread` is its usual share more or less. */
+export const vary = ( rng: Rng, spread: number ) => Math.exp( Math.max( - 2.5, Math.min( 2.5, gauss( rng ) ) ) * spread );
+
+/** How a line bends on its way. Angles in radians over the whole length. */
+export interface Bend {
+	/** in the plane of its face: a positive one lays the tip back, away from the face */
+	arc?: number;
+	/** by its own weight, were it to stand out level all the way */
+	weight?: number;
+	/** where along it the bend gathers: 0 evenly, 1 toward the tip, -0.5 at the foot */
+	limp?: number;
+	/** sideways, in its face's own plane: a sickle leaf's */
+	sweep?: number;
+	/** its slow swings to either side, and how many of them its length holds */
+	wander?: number;
+	waves?: number;
+	/** its face's turn about the line */
+	twist?: number;
+}
+
+export interface Axis {
+	/** steps + 1 of each, from the foot */
+	p: Vec[];
+	/** its direction there */
+	t: Vec[];
+	/** the way its face looks, square to the direction */
+	n: Vec[];
+	steps: number;
+	length: number;
+}
+
+const DOWN: Readonly<Vec> = [ 0, - 1, 0 ];
+
+/** The line from `foot` toward `toward` with its upper face toward `face`. */
+export function growAxis( foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, length: number, steps: number, bend: Bend, rng: Rng ): Axis {
+
+	let t = unit( toward ), n = squareTo( face, t ), p: Vec = [ foot[ 0 ], foot[ 1 ], foot[ 2 ] ];
+	const axis: Axis = { p: [ p ], t: [ t ], n: [ n ], steps, length };
+	const { arc = 0, weight = 0, limp = 0, sweep = 0, wander = 0, waves = 1.5, twist = 0 } = bend;
+	const phase = rng() * 6.283, other = rng() * 6.283, ds = 1 / steps, stride = length / steps;
+	for ( let i = 0; i < steps; i ++ ) {
+
+		// (the share of the bend within the step, exact: a bend that gathers at the foot has no value there)
+		const share = ( ( i + 1 ) * ds ) ** ( 1 + limp ) - ( i * ds ) ** ( 1 + limp );
+		const side = cross( t, n );
+		if ( arc !== 0 ) {
+
+			t = turn( t, side, - arc * share );
+			n = turn( n, side, - arc * share );
+
+		}
+		if ( weight !== 0 ) {
+
+			const about = cross( t, DOWN ), lever = Math.hypot( ...about );
+			if ( lever > 1e-5 ) {
+
+				const u = unit( about ), a = Math.min( weight * share * lever, Math.acos( Math.max( - 1, Math.min( 1, - t[ 1 ] ) ) ) );
+				t = turn( t, u, a );
+				n = turn( n, u, a );
+
+			}
+
+		}
+		if ( sweep !== 0 ) t = turn( t, n, sweep * share );
+		if ( wander !== 0 ) {
+
+			const w = 6.283 * waves, q = ( i + 0.5 ) * ds;
+			const a = wander * w * Math.cos( w * q + phase ) * ds, b = 0.6 * wander * w * 1.37 * Math.cos( w * 1.37 * q + other ) * ds;
+			t = turn( turn( t, n, a ), side, b );
+
+		}
+		if ( twist !== 0 ) n = turn( n, t, twist * ds );
+		t = unit( t );
+		n = squareTo( n, t );
+		p = along( p, t, stride );
+		axis.p.push( p );
+		axis.t.push( t );
+		axis.n.push( n );
+
+	}
+	return axis;
+
+}
+
+/** The place at `u` (0 the foot, 1 the tip), between two stations. */
+export function axisAt( axis: Axis, u: number ): { p: Vec; t: Vec; n: Vec } {
+
+	const x = Math.max( 0, Math.min( 1, u ) ) * axis.steps, i = Math.min( Math.floor( x ), axis.steps - 1 ), f = x - i;
+	const lerp = ( a: Vec, b: Vec ): Vec => [ mix( a[ 0 ], b[ 0 ], f ), mix( a[ 1 ], b[ 1 ], f ), mix( a[ 2 ], b[ 2 ], f ) ];
+	const t = unit( lerp( axis.t[ i ], axis.t[ i + 1 ] ) );
+	return { p: lerp( axis.p[ i ], axis.p[ i + 1 ] ), t, n: squareTo( lerp( axis.n[ i ], axis.n[ i + 1 ] ), t ) };
+
+}
+
+/** The line through `points`, its face carried along it without turning. */
+export function axisThrough( points: Vec[], face: Readonly<Vec> ): Axis {
+
+	const steps = points.length - 1, axis: Axis = { p: points, t: [], n: [], steps, length: 0 };
+	let n = face;
+	for ( let i = 0; i <= steps; i ++ ) {
+
+		const a = points[ Math.max( i - 1, 0 ) ], b = points[ Math.min( i + 1, steps ) ], t = unit( [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ] );
+		n = squareTo( n, t );
+		axis.t.push( t );
+		axis.n.push( n as Vec );
+		if ( i > 0 ) axis.length += Math.hypot( points[ i ][ 0 ] - points[ i - 1 ][ 0 ], points[ i ][ 1 ] - points[ i - 1 ][ 1 ], points[ i ][ 2 ] - points[ i - 1 ][ 2 ] );
+
+	}
+	return axis;
+
+}

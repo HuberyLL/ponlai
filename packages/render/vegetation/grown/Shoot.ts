@@ -1,0 +1,134 @@
+// A line that bears blades, or shoots that bear blades: a frond, a leafy twig, a vine's side shoot.
+//
+// A fern's frond is a shoot of blades in two ranks; a tree fern's is a shoot of such shoots. The
+// members' sizes follow an outline, as a leaf's half width does, so a frond has a leaf's shape for
+// the same three numbers.
+import type { Rng } from '../../util/noise.ts';
+import { type Bend, type Vec, GOLDEN, UP, along, axisAt, cross, dot, gauss, growAxis, mix, squareTo, turn, unit, vary } from './Axis.ts';
+import { type Bearing, type Blade, type Outline, addBlade, outline } from './Blade.ts';
+import type { GrownMesh } from './GrownMesh.ts';
+import { addStem } from './Stem.ts';
+
+export interface Shoot {
+	kind: 'shoot';
+	/** metres, its bare foot included */
+	length: number;
+	/** its line's radius at the foot and at the tip, metres */
+	radius: readonly [ number, number ];
+	surface: string;
+	sides: number;
+	steps: number;
+	/** the groove along its face, as a share of the radius */
+	groove?: number;
+	bend?: Bend;
+	/** the share of its length without members, from the foot */
+	bare: number;
+	/** two ranks in pairs or by turns, or a spiral round it */
+	rank: 'pairs' | 'alternate' | 'spiral';
+	/** nodes, each with a pair or with one member; 0 for a bare line */
+	count: number;
+	/** how the nodes draw together toward the tip: 1 even, above 1 closer there */
+	crowd?: number;
+	/** the members' length along it, 1 at the longest */
+	outline: Outline;
+	/** how their width follows their length: 1 the same shape, 0 all as broad */
+	narrow?: number;
+	/** between a member and the line, at the foot and at the tip, radians */
+	angle: readonly [ number, number ];
+	/** how far the ranks rise over the plane of its face, radians */
+	lift?: number;
+	/** a member's turn about its own line, its edge toward the tip up, radians */
+	tilt?: number;
+	/** a spiral's leaves: how far their faces turn from the line's tip to the sky, 0 to 1 */
+	light?: number;
+	member: Blade | Shoot;
+	/** whether a member ends it */
+	terminal?: boolean;
+	/** how much one member's place, direction and size differ from the next's */
+	vary?: number;
+	/** the share of the members lost */
+	missing?: number;
+	/** how much older than its foot its tip is (below 0: it is still growing) */
+	aged?: number;
+	/** its line's own age against its members' */
+	woody?: number;
+}
+
+export function addMember( mesh: GrownMesh, member: Blade | Shoot, foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, bearing: Bearing, rng: Rng ): void {
+
+	if ( member.kind === 'blade' ) addBlade( mesh, member, foot, toward, face, bearing, rng );
+	else addShoot( mesh, member, foot, toward, face, bearing, rng );
+
+}
+
+export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, bearing: Bearing, rng: Rng ): void {
+
+	const v = shoot.vary ?? 0.15, length = shoot.length * bearing.size;
+	const dir0 = unit( toward ), n0 = squareTo( face, dir0 ), side0 = cross( dir0, n0 );
+	const lead = bearing.ahead && dot( side0, bearing.ahead ) < 0 ? - 1 : 1, b = shoot.bend ?? {};
+	const axis = growAxis( foot, dir0, n0, length, shoot.steps, {
+		...b,
+		arc: ( b.arc ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.25,
+		weight: ( b.weight ?? 0 ) * vary( rng, v ),
+		sweep: - lead * ( b.sweep ?? 0 ) + gauss( rng ) * v * 0.3,
+		twist: ( b.twist ?? 0 ) + gauss( rng ) * v * 0.6,
+	}, rng );
+	// (a smaller shoot is thinner by less than it is shorter)
+	const [ r0, r1 ] = shoot.radius, thick = bearing.size ** 0.7, radius = ( u: number ) => thick * mix( r0, r1, u ** 0.75 );
+	const own = rng(), age = bearing.age, aged = shoot.aged ?? 0;
+	const groove = shoot.groove ?? 0;
+	addStem( mesh.surface( shoot.surface ), axis, radius, shoot.sides, {
+		tone: ( u ) => [ Math.max( 0, Math.min( 1, age + ( shoot.woody ?? 0 ) * ( 1 - u ) ** 2 ) ), bearing.lightness, bearing.warmth, own ],
+		shape: groove > 0 ? ( a ) => 1 - groove * Math.exp( - ( ( ( a > Math.PI ? a - 2 * Math.PI : a ) / 0.55 ) ** 2 ) ) : undefined,
+		tile: 0.05, reach: bearing.reach, phase: bearing.phase,
+	} );
+
+	const crowd = shoot.crowd ?? 1, count = shoot.count === 0 ? 0 : Math.max( 2, Math.round( shoot.count * bearing.size ** 0.35 ) ), narrow = shoot.narrow ?? 1;
+	const spin = rng() * 6.283;
+	for ( let i = 0; i < count; i ++ ) {
+
+		const both = shoot.rank === 'pairs' ? 2 : 1;
+		for ( let k = 0; k < both; k ++ ) {
+
+			const q = ( i + 0.5 + ( rng() - 0.5 ) * v ) / count, at01 = 1 - ( 1 - Math.min( q, 1 ) ) ** crowd, u = mix( shoot.bare, 1, at01 );
+			const at = axisAt( axis, u ), s = outline( shoot.outline, at01 ) * vary( rng, v * 0.6 );
+			const lost = rng() < ( shoot.missing ?? 0 );
+			let angle = mix( shoot.angle[ 0 ], shoot.angle[ 1 ], at01 ) + gauss( rng ) * v * 0.35;
+			angle = Math.max( 0.05, angle );
+			let dir: Vec, n: Vec;
+			if ( shoot.rank === 'spiral' ) {
+
+				const round = turn( at.n, at.t, spin + i * GOLDEN + gauss( rng ) * v * 0.6 );
+				dir = unit( along( [ at.t[ 0 ] * Math.cos( angle ), at.t[ 1 ] * Math.cos( angle ), at.t[ 2 ] * Math.cos( angle ) ], round, Math.sin( angle ) ) );
+				const own = squareTo( at.t, dir ), sky = squareTo( UP, dir ), l = shoot.light ?? 0;
+				n = squareTo( [ mix( own[ 0 ], sky[ 0 ], l ), mix( own[ 1 ], sky[ 1 ], l ), mix( own[ 2 ], sky[ 2 ], l ) ], dir );
+
+			} else {
+
+				const sign = ( shoot.rank === 'pairs' ? k : i ) % 2 === 0 ? 1 : - 1, side = cross( at.t, at.n ), lift = ( shoot.lift ?? 0 ) + gauss( rng ) * v * 0.3;
+				const out = unit( along( [ side[ 0 ] * sign * Math.cos( lift ), side[ 1 ] * sign * Math.cos( lift ), side[ 2 ] * sign * Math.cos( lift ) ], at.n, Math.sin( lift ) ) );
+				dir = unit( along( [ at.t[ 0 ] * Math.cos( angle ), at.t[ 1 ] * Math.cos( angle ), at.t[ 2 ] * Math.cos( angle ) ], out, Math.sin( angle ) ) );
+				n = squareTo( at.n, dir );
+
+			}
+			const tilt = ( shoot.tilt ?? 0 ) + gauss( rng ) * v * 0.5;
+			// (the edge toward the tip up, whichever side it stands on)
+			if ( tilt !== 0 ) n = turn( n, dir, tilt * ( dot( cross( dir, n ), at.t ) < 0 ? 1 : - 1 ) );
+			if ( lost ) continue;
+			addMember( mesh, shoot.member, along( at.p, dir, radius( u ) * 0.6 ), dir, n, {
+				age: Math.max( 0, Math.min( 1, age + aged * at01 + gauss( rng ) * v * 0.12 ) ),
+				lightness: bearing.lightness, warmth: bearing.warmth,
+				reach: bearing.reach + u * length, phase: bearing.phase, size: s * bearing.size, broad: s ** narrow * bearing.broad, ahead: at.t,
+			}, rng );
+
+		}
+
+	}
+	if ( shoot.terminal ) {
+
+		const at = axisAt( axis, 1 ), s = Math.max( 0.35, outline( shoot.outline, 0.97 ) );
+		addMember( mesh, shoot.member, at.p, at.t, at.n, { age: Math.max( 0, Math.min( 1, age + aged ) ), lightness: bearing.lightness, warmth: bearing.warmth, reach: bearing.reach + length, phase: bearing.phase, size: s * bearing.size, broad: s ** narrow * bearing.broad, ahead: at.t }, rng );
+
+	}
+
+}

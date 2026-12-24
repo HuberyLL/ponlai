@@ -1,0 +1,135 @@
+// What hangs or climbs: ropes of strands wound round one another, and what lives on them.
+//
+// A strand is a stem along its own line round the rope's; the rope hangs as a slack line does and
+// swings a little on its way down. What grows on a stem (`Dress`) stands out of its surface: moss,
+// small leaves, perched rosettes, roots. A trunk is dressed the same way.
+import { fbm2, mulberry32, type Rng } from '../../util/noise.ts';
+import { type Axis, type Vec, along, axisAt, axisThrough, cross, gauss, mix, turn, unit } from './Axis.ts';
+import type { GrownMesh } from './GrownMesh.ts';
+import { type Member, type Span, addAny } from './Ring.ts';
+import { addStem } from './Stem.ts';
+
+export interface Dress {
+	member: Member;
+	/** a ring that holds the stem in its middle, not one standing on its side */
+	around?: boolean;
+	/** on each metre of the stem */
+	per: number;
+	/** the part of its length they grow on, from its foot */
+	from?: number;
+	to?: number;
+	/** how far they lean from square to the stem toward its tip, radians: below 0 toward its foot */
+	slant: Span;
+	/** how much of the way they turn from the stem to the sky's side, 0 to 1 */
+	sky?: number;
+	size: Span;
+	age: Span;
+	aging?: number;
+	lightness?: Span;
+	warmth?: Span;
+	/** in stands of this many metres, over this share of the length */
+	stands?: { over: number; share: number };
+	/** the side of the stem they keep to, as an angle from its face, and how strictly, 0 to 1 */
+	side?: { toward: number; hold: number };
+}
+
+/** Things standing out of a stem, whose radius at a place is `radius`. */
+export function dressStem( mesh: GrownMesh, axis: Axis, radius: ( u: number, angle: number ) => number, dress: Dress, reach: number, seed: number ): void {
+
+	const from = dress.from ?? 0, to = dress.to ?? 1, count = Math.round( axis.length * ( to - from ) * dress.per ), rng: Rng = mulberry32( seed ), offset = rng() * 100;
+	for ( let i = 0; i < count; i ++ ) {
+
+		const own = mulberry32( Math.floor( rng() * 4294967296 ) ), u = mix( from, to, own() );
+		let a = own() * 6.283;
+		if ( dress.side ) a = dress.side.toward + ( a - Math.PI ) * ( 1 - dress.side.hold );
+		if ( dress.stands && fbm2( u * axis.length / dress.stands.over + offset, a * 0.5, 2 ) * 0.9 + 0.5 + ( own() - 0.5 ) * 0.2 > dress.stands.share ) continue;
+		const at = axisAt( axis, u ), out = turn( at.n, at.t, a ), slant = mix( dress.slant[ 0 ], dress.slant[ 1 ], own() );
+		let dir = unit( along( [ out[ 0 ] * Math.cos( slant ), out[ 1 ] * Math.cos( slant ), out[ 2 ] * Math.cos( slant ) ], at.t, Math.sin( slant ) ) );
+		if ( dress.sky ) dir = unit( along( dir, [ 0, 1, 0 ], dress.sky ) );
+		const size = mix( dress.size[ 0 ], dress.size[ 1 ], own() ** 1.3 );
+		if ( dress.around ) dir = at.t[ 1 ] < 0 ? [ - at.t[ 0 ], - at.t[ 1 ], - at.t[ 2 ] ] : at.t;
+		addAny( mesh, dress.member, dress.around ? at.p : along( at.p, out, radius( u, a ) * 0.96 ), dir, at.t, {
+			age: mix( dress.age[ 0 ], dress.age[ 1 ], own() ** ( dress.aging ?? 1 ) ), lightness: mix( dress.lightness?.[ 0 ] ?? 1, dress.lightness?.[ 1 ] ?? 1, own() ), warmth: mix( dress.warmth?.[ 0 ] ?? 0, dress.warmth?.[ 1 ] ?? 0, own() ),
+			reach: reach + u * axis.length, phase: own(), size, broad: size,
+		}, own );
+
+	}
+
+}
+
+export interface Rope {
+	/** strands wound together, and each one's radius, metres */
+	strands: Span;
+	radius: Span;
+	/** turns in a metre, and how loosely they lie: 1 touching */
+	turns: number;
+	loose: number;
+	surface: string;
+	/** a strand's age: 0 green, 1 dry */
+	age: Span;
+	sides?: number;
+	/** knots and swellings, as a share of the radius */
+	knots?: number;
+	dress?: Dress[];
+}
+
+/** A rope along `line`. */
+export function addRope( mesh: GrownMesh, rope: Rope, line: Axis, reach: number, seed: number ): void {
+
+	const rng = mulberry32( seed ), count = Math.round( mix( rope.strands[ 0 ], rope.strands[ 1 ], rng() ) ), steps = Math.max( 24, Math.round( line.length * 26 ) );
+	const each = Array.from( { length: count }, () => mix( rope.radius[ 0 ], rope.radius[ 1 ], rng() ) ), mean = each.reduce( ( a, b ) => a + b, 0 ) / count;
+	const about = count > 1 ? mean * rope.loose / Math.sin( Math.PI / Math.max( count, 2 ) ) * ( count === 2 ? 1 : 0.92 ) : 0;
+	const strands = each.map( ( r, k ) => {
+
+		const phase = k / count * 6.283 + gauss( rng ) * 0.3, o = rng() * 100, points: Vec[] = [];
+		for ( let i = 0; i <= steps; i ++ ) {
+
+			const u = i / steps, s = u * line.length, at = axisAt( line, u ), side = cross( at.t, at.n );
+			const a = phase + 6.283 * rope.turns * s + 1.6 * fbm2( s * 0.9 + o, k * 7.1, 2 ), d = about * ( 1 + 0.8 * fbm2( s * 1.4 + o, 40 + k * 3.3, 2 ) );
+			points.push( along( along( at.p, at.n, d * Math.cos( a ) ), side, d * Math.sin( a ) ) );
+
+		}
+		const axis = axisThrough( points, line.n[ 0 ] ), age = mix( rope.age[ 0 ], rope.age[ 1 ], rng() ), own = rng(), knots = rope.knots ?? 0.12, light = 1 + 0.12 * gauss( rng );
+		const radius = ( u: number ) => r * ( 1 + knots * ( 1.5 * fbm2( u * line.length * 5 + o, 9, 3 ) + 0.5 * fbm2( u * line.length * 21 + o, 19, 2 ) ) ) * ( 1 - 0.15 * u );
+		addStem( mesh.surface( rope.surface ), axis, radius, rope.sides ?? ( r > 0.012 ? 14 : 8 ), {
+			tone: ( u ) => [ Math.max( 0, Math.min( 1, age + 0.25 * fbm2( u * line.length * 3 + o, 3, 2 ) ) ), light, 0.1 * fbm2( u * 9 + o, 5, 2 ), own ],
+			shape: ( a, u ) => 1 + knots * 0.6 * fbm2( Math.cos( a ) * 1.3 + u * line.length * 9 + o, Math.sin( a ) * 1.3 + 7, 2 ),
+			tile: 0.06, rows: steps, reach, phase: own,
+		} );
+		return { axis, radius };
+
+	} );
+	( rope.dress ?? [] ).forEach( ( d, k ) => strands.forEach( ( s, i ) => dressStem( mesh, s.axis, s.radius, { ...d, per: d.per / count }, reach, ( Math.imul( seed + 31 * i, 0x9E3779B1 ) ^ Math.imul( k + 3, 0x85EBCA6B ) ) >>> 0 ) ) );
+
+}
+
+/** What hangs from a height: ropes, bare strings, and rosettes on them. */
+export interface Hanging {
+	habit: 'hanging';
+	/** the height it hangs from, metres */
+	height: number;
+	ropes: Array<{ count: Span; rope: Rope; /** how far from the middle they hang, metres */ spread: number; /** how much of the height they fall through */ fall: Span; /** how far they swing on the way, metres */ swing: number; /** how far aside the foot of the leaning ones stands, metres */ aside?: number }>;
+}
+
+export function growHanging( mesh: GrownMesh, plant: Hanging, seed: number ): void {
+
+	plant.ropes.forEach( ( kind, k ) => {
+
+		const rng = mulberry32( ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 1, 0xC2B2AE35 ) ) >>> 0 ), count = Math.round( mix( kind.count[ 0 ], kind.count[ 1 ], rng() ) );
+		for ( let i = 0; i < count; i ++ ) {
+
+			const a = rng() * 6.283, r = kind.spread * Math.sqrt( rng() ), x = r * Math.cos( a ), z = r * Math.sin( a ), fall = plant.height * mix( kind.fall[ 0 ], kind.fall[ 1 ], rng() ), o = rng() * 100, n = Math.max( 16, Math.round( fall * 10 ) );
+			const lean = ( kind.aside ?? 0 ) * gauss( rng ), toward = rng() * 6.283, points: Vec[] = [];
+			for ( let j = 0; j <= n; j ++ ) {
+
+				const u = j / n, y = plant.height - fall * u, loose = Math.sin( Math.PI * Math.min( 1, u * 1.15 ) ) ** 0.7;
+				points.push( [ x + lean * Math.cos( toward ) * u + kind.swing * loose * 1.7 * fbm2( y * 0.35 + o, 1, 3 ), y, z + lean * Math.sin( toward ) * u + kind.swing * loose * 1.7 * fbm2( y * 0.35 + o, 77, 3 ) ] );
+
+			}
+			addRope( mesh, kind.rope, axisThrough( points, [ 0, 0, 1 ] ), 0, Math.floor( rng() * 4294967296 ) );
+
+		}
+
+	} );
+
+}

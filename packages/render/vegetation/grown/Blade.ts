@@ -1,0 +1,187 @@
+// One blade from its numbers: a leaf, a leaflet, a strap, a grass blade, a petal or a scale.
+//
+// A blade is a grid laid along its midrib (Axis.ts). Its margin is cut in the mesh, lobes and teeth
+// included, so it holds up close by and casts its own shadow; its veins and spots come from its
+// surface's paint, which reads the same outline (`u` runs over the widest place, `v` from the foot
+// to the tip).
+//
+// The bending of a leaf's sheet follows the leaf of zambrini-squirrel (meshlib.py `leaf`, MIT
+// License, Copyright (c) 2026 Zambrini; the notice is in CREDITS.md): folded at the midrib, rolled
+// to a true arc, curled along its length, its margin waved.
+import type { Rng } from '../../util/noise.ts';
+import { type Axis, type Bend, type Vec, along, axisAt, cross, gauss, growAxis, mix, squareTo, unit, vary } from './Axis.ts';
+import { type GrownMesh, type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';
+import { addStem } from './Stem.ts';
+
+/** A leaf's outline, a frond's or a crown's: the half width along its length, 1 at the widest. */
+export interface Outline {
+	/** where it is widest, from 0 the foot to 1 the tip */
+	widest: number;
+	/** how it closes to the foot and to the tip: 0.35 blunt, 0.5 an ellipse, 1 a parabola, 2 drawn out */
+	base: number;
+	tip: number;
+	/** the half width left at the very foot and at the very tip */
+	foot?: number;
+	end?: number;
+}
+
+export function outline( o: Outline, t: number ): number {
+
+	const low = t < o.widest, x = low ? t / o.widest : ( 1 - t ) / ( 1 - o.widest ), least = ( low ? o.foot : o.end ) ?? 0;
+	return least + ( 1 - least ) * Math.max( 0, 1 - ( 1 - Math.min( x, 1 ) ) ** 2 ) ** ( low ? o.base : o.tip );
+
+}
+
+export interface Margin {
+	/** round lobes with sharp cuts between them, or teeth that point to the tip */
+	kind: 'round' | 'teeth';
+	/** on one side */
+	count: number;
+	/** how deep a cut goes, as a share of the half width */
+	depth: number;
+}
+
+export interface Blade {
+	kind: 'blade';
+	surface: string;
+	/** metres */
+	length: number;
+	width: number;
+	outline: Outline;
+	/** the grid: along, and across (even) */
+	rows: number;
+	columns: number;
+	bend?: Bend;
+	/** how the halves rise from the midrib, radians: a trough above 0, a ridge below */
+	fold?: number;
+	/** each half's own curve out to its margin, radians: upward above 0 */
+	cup?: number;
+	/** the margin's waves on a side, and their height as a share of the half width */
+	wave?: { count: number; height: number };
+	margin?: Margin;
+	/** how far the margin runs ahead of the midrib toward the tip, as a share of the half width */
+	lean?: number;
+	/** an ear at the foot, on the side toward its bearer's tip, as a share of the half width */
+	ear?: number;
+	/** how much older its tip and its margin are than its foot; the tip's age sets in at `from` (0) */
+	ages?: { tip?: number; edge?: number; from?: number };
+	stalk?: { length: number; radius: number; surface: string };
+	/** the midrib's own thickness under the blade, metres at the foot */
+	rib?: { radius: number; surface: string };
+	/** how many paintings of the blade lie side by side on its surface's sheet */
+	tiles?: number;
+	/** how much one differs from the next: 0.2 for a tidy plant */
+	vary?: number;
+}
+
+/** What a part passes on to those it bears. */
+export interface Bearing {
+	/** 0 just unfolded, 0.5 full grown, 0.75 old, 1 dead */
+	age: number;
+	lightness: number;
+	warmth: number;
+	/** metres from the plant's root along it */
+	reach: number;
+	phase: number;
+	/** its length's and its width's factors */
+	size: number;
+	broad: number;
+	/** its bearer's tip lies toward this */
+	ahead?: Readonly<Vec>;
+}
+
+/** The share of the half width that a margin's cuts leave at `t`. */
+export function marginAt( m: Margin | undefined, t: number ): number {
+
+	if ( ! m ) return 1;
+	const q = t * m.count, f = q - Math.floor( q );
+	const cut = m.kind === 'round' ? ( 1 - Math.sin( Math.PI * f ) ) ** 1.6 : 1 - ( f < 0.78 ? f / 0.78 : ( 1 - f ) / 0.22 );
+	// (the cuts close up at the foot and the tip, where a lobe has no room)
+	return 1 - m.depth * cut * Math.min( 1, t * 8, ( 1 - t ) * 6 );
+
+}
+
+/** One blade standing at `foot`, growing toward `toward`, its upper face toward `face`. */
+export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, bearing: Bearing, rng: Rng ): void {
+
+	const v = blade.vary ?? 0.2, size = bearing.size * vary( rng, v * 0.5 ), broad = bearing.broad * vary( rng, v * 0.4 );
+	const length = blade.length * size, half = blade.width / 2 * broad;
+	if ( length < 1e-4 || half < 5e-5 ) return;
+	let from: Vec = [ foot[ 0 ], foot[ 1 ], foot[ 2 ] ], dir = unit( toward ), n = squareTo( face, dir );
+	const tone: Tone = [ bearing.age, bearing.lightness * vary( rng, 0.35 * v ), bearing.warmth + gauss( rng ) * v * 0.5, rng() ];
+	if ( blade.stalk ) {
+
+		const s = blade.stalk, axis = growAxis( from, dir, n, s.length * size, 4, { weight: 0.25, arc: gauss( rng ) * v * 0.5, wander: 0.06 }, rng );
+		addStem( mesh.surface( s.surface ), axis, ( u ) => s.radius * size ** 0.5 * mix( 1.15, 0.8, u ), 5, { tone: ( u ) => [ mix( 0.55, 0.4, u ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], reach: bearing.reach, phase: bearing.phase } );
+		( { p: from, t: dir, n } = axisAt( axis, 1 ) );
+
+	}
+
+	// which side of the blade lies toward the bearer's tip, and so which way it sickles
+	const side0 = cross( dir, n ), lead = bearing.ahead && side0[ 0 ] * bearing.ahead[ 0 ] + side0[ 1 ] * bearing.ahead[ 1 ] + side0[ 2 ] * bearing.ahead[ 2 ] < 0 ? - 1 : 1;
+	const b = blade.bend ?? {}, bend: Bend = {
+		...b,
+		arc: ( b.arc ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.5,
+		sweep: - lead * ( b.sweep ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.2,
+		twist: ( b.twist ?? 0 ) * ( rng() < 0.5 ? - 1 : 1 ) * vary( rng, v ) + gauss( rng ) * v * 0.7,
+	};
+	const { rows, columns } = blade;
+	const axis: Axis = growAxis( from, dir, n, length, Math.min( rows, 14 ), bend, rng );
+	const fold = ( blade.fold ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.15, cup = ( blade.cup ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.25;
+	const wave = blade.wave, waveOf = [ rng() * 6.283, rng() * 6.283, vary( rng, 0.4 ), vary( rng, 0.4 ) ];
+	const points: Vec[] = [], uv: number[] = [], tones: Tone[] = [], tile = Math.floor( rng() * ( blade.tiles ?? 1 ) ), tiles = blade.tiles ?? 1;
+	const agedTip = blade.ages?.tip ?? 0, agedEdge = blade.ages?.edge ?? 0, agedFrom = blade.ages?.from ?? 0;
+	const ripe = ( t: number, a: number ) => Math.min( 1, tone[ 0 ] + agedTip * Math.max( 0, ( t - agedFrom ) / ( 1 - agedFrom ) ) ** 2 + agedEdge * a * a );
+	for ( let i = 0; i <= rows; i ++ ) {
+
+		// rows closer at the foot and the tip, where an outline turns; even ones where the margin's cuts need them
+		const q = i / rows, t = blade.margin ? q : mix( q, 0.5 - 0.5 * Math.cos( Math.PI * q ), 0.55 );
+		const at = axisAt( axis, t ), side = cross( at.t, at.n ), w = half * outline( blade.outline, t ), cut = marginAt( blade.margin, t );
+		for ( let j = 0; j <= columns; j ++ ) {
+
+			const s = j / columns * 2 - 1, a = Math.abs( s ), sign = s < 0 ? - 1 : 1, k = s < 0 ? 0 : 1;
+			let h = w * mix( 1, cut, a );
+			if ( blade.ear && sign === lead ) h += half * blade.ear * Math.exp( - ( ( ( t - 0.07 ) / 0.08 ) ** 2 ) ) * Math.min( 1, t * 40 );
+			// the arc from the midrib out to the margin: its angle grows from `fold` by `cup`
+			let across: number, up: number;
+			if ( Math.abs( cup ) > 1e-3 ) {
+
+				across = h * ( Math.sin( fold + cup * a ) - Math.sin( fold ) ) / cup;
+				up = h * ( Math.cos( fold ) - Math.cos( fold + cup * a ) ) / cup;
+
+			} else {
+
+				across = h * a * Math.cos( fold );
+				up = h * a * Math.sin( fold );
+
+			}
+			if ( wave ) up += h * wave.height * waveOf[ 2 + k ] * a ** 1.6 * ( Math.sin( 6.283 * wave.count * t + waveOf[ k ] ) + 0.45 * Math.sin( 6.283 * wave.count * 2.3 * t + 2 * waveOf[ 1 - k ] ) );
+			const ahead = ( blade.lean ?? 0 ) * h * a ** 1.2 * ( 1 - t ** 4 );
+			let p = along( at.p, side, across * sign );
+			p = along( p, at.n, up );
+			points.push( along( p, at.t, ahead ) );
+			uv.push( ( tile + 0.5 + 0.49 * s * h / half / ( 1 + ( blade.ear ?? 0 ) ) ) / tiles, t );
+			tones.push( [ ripe( t, a ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ] );
+
+		}
+
+	}
+	put( mesh.surface( blade.surface ), points, gridNormals( points, rows, columns ), uv, tones, rows, columns, bearing );
+	if ( blade.rib ) {
+
+		// (under the sheet: the midrib of a real leaf stands out from its back)
+		const { radius, surface } = blade.rib, r = radius * size;
+		const lower: Axis = { ...axis, p: axis.p.map( ( p, i ) => along( p, axis.n[ i ], - r * 0.55 * ( 1 - i / axis.steps ) ) ) };
+		addStem( mesh.surface( surface ), lower, ( u ) => r * ( 1 - u ) ** 0.8 + 1e-5, 5, { tone: ( u ) => [ ripe( u, 0 ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], reach: bearing.reach, phase: bearing.phase } );
+
+	}
+
+}
+
+function put( out: SurfaceMesh, points: Vec[], normals: Vec[], uv: number[], tones: Tone[], rows: number, columns: number, bearing: Bearing ): void {
+
+	const first = out.count, m = columns + 1;
+	for ( let i = 0; i < points.length; i ++ ) out.vertex( points[ i ], normals[ i ], uv[ i * 2 ], uv[ i * 2 + 1 ], tones[ i ], bearing.reach, Math.floor( i / m ) / rows, bearing.phase );
+	out.grid( first, rows, columns );
+
+}
