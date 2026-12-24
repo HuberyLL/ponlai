@@ -49,15 +49,11 @@ export interface Branched {
 	age: Span;
 	flare: { by: number; over: number; roots: number };
 	/** the leafy twigs: how many different ones, and where a limb is thin enough to bear them, metres */
-	spray: { shoot: Shoot; variants: number; size: Span; below: number; /** share of the places used */ share: number; /** how far they turn to the outside and to the sky */ out: number; sky: number; age: Span };
+	spray: { shoot: Shoot; variants: number; size: Span; below: number; /** share of the places used, and how many stand on each (1) */ share: number; per?: number; /** how far they turn to the outside and to the sky */ out: number; sky: number; age: Span };
 	/** how many sprays over one it takes to shade it off */
 	shade: number;
 	dress?: Dress[];
 }
-
-/** Leafy twigs, each kind once, and where they stand: position, direction and face (both as long as
- * its size), kind, age and lightness, twelve numbers a twig. */
-export interface Sprays { kinds: GrownMesh[]; placed: Float32Array }
 
 interface Skeleton { p: Vec[]; parent: number[] }
 
@@ -71,7 +67,7 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 		for ( let i = 0; i < plant.light; i ++ ) {
 
 			const q = unit( [ gauss( rng ), gauss( rng ), gauss( rng ) ] ), s = r * mix( 0.55, 1, rng() ) ** 0.6;
-			if ( q[ 1 ] < - 0.25 ) continue;
+			if ( q[ 1 ] < - 0.1 ) continue;
 			light.push( [ c[ 0 ] + q[ 0 ] * s, c[ 1 ] + q[ 1 ] * s * crown.flat, c[ 2 ] + q[ 2 ] * s ] );
 
 		}
@@ -143,7 +139,7 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 
 }
 
-export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): Sprays {
+export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void {
 
 	const rng = mulberry32( seed ), { p, parent } = colonise( plant, rng ), n = p.length, kids: number[][] = p.map( () => [] );
 	for ( let i = 1; i < n; i ++ ) kids[ parent[ i ] ].push( i );
@@ -217,39 +213,47 @@ export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): Spra
 	}
 
 	// the leafy twigs: on every tip and along the thin wood, out and to the sky
-	const { spray } = plant, kinds: GrownMesh[] = [];
+	// (one tree is greener, browner or paler than the next)
+	const { spray } = plant, kinds: number[] = [], lightness = vary( rng, 0.16 ), warmth = gauss( rng ) * 0.55, older = gauss( rng ) * 0.05;
 	for ( let k = 0; k < spray.variants; k ++ ) {
 
 		const kind = new GrownMesh(), own = mulberry32( ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 11, 0x27D4EB2F ) ) >>> 0 );
-		addShoot( kind, spray.shoot, [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], { age: mix( spray.age[ 0 ], spray.age[ 1 ], own() ), lightness: 1, warmth: 0, reach: 0, phase: own(), size: 1, broad: 1 }, own );
-		kinds.push( kind );
+		addShoot( kind, spray.shoot, [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], { age: mix( spray.age[ 0 ], spray.age[ 1 ], own() ) + older, lightness: lightness * vary( own, 0.12 ), warmth: warmth + gauss( own ) * 0.3, reach: 0, phase: own(), size: 1, broad: 1 }, own );
+		kinds.push( mesh.repeats.add( kind ) );
 
 	}
-	const places: Array<{ at: Vec; dir: Vec; face: Vec; size: number }> = [], middle: Vec = [ 0, plant.height - plant.crown.depth * 1.05, 0 ];
+	const places: Array<{ at: Vec; dir: Vec; face: Vec; size: number; reach: number }> = [], middle: Vec = [ 0, plant.height - plant.crown.depth * 1.05, 0 ], far = new Float64Array( n );
 	for ( let i = 1; i < n; i ++ ) {
 
+		const q = p[ parent[ i ] ];
+		far[ i ] = far[ parent[ i ] ] + Math.hypot( p[ i ][ 0 ] - q[ 0 ], p[ i ][ 1 ] - q[ 1 ], p[ i ][ 2 ] - q[ 2 ] );
 		if ( radius[ i ] > spray.below || p[ i ][ 1 ] < plant.fork * 0.8 ) continue;
 		if ( kids[ i ].length > 0 && rng() > spray.share ) continue;
 		const d = unit( along( p[ i ], p[ parent[ i ] ], - 1 ) ), out = unit( along( p[ i ], middle, - 1 ) );
-		const dir = unit( [ d[ 0 ] + out[ 0 ] * spray.out + gauss( rng ) * 0.4, d[ 1 ] + out[ 1 ] * spray.out + gauss( rng ) * 0.3, d[ 2 ] + out[ 2 ] * spray.out + gauss( rng ) * 0.4 ] );
-		const face = squareTo( [ out[ 0 ] * 0.55 + gauss( rng ) * 0.22, spray.sky, out[ 2 ] * 0.55 + gauss( rng ) * 0.22 ], dir );
-		places.push( { at: p[ i ], dir, face, size: mix( spray.size[ 0 ], spray.size[ 1 ], rng() ) } );
+		for ( let k = 0; k < ( spray.per ?? 1 ); k ++ ) {
 
-	}
-	const kept = places.filter( ( a ) => {
-
-		let over = 0;
-		for ( const b of places ) {
-
-			const dy = b.at[ 1 ] - a.at[ 1 ];
-			if ( dy > 0.25 && Math.hypot( b.at[ 0 ] - a.at[ 0 ], b.at[ 2 ] - a.at[ 2 ] ) < dy * 0.6 + 0.2 ) over ++;
+			const dir = unit( [ d[ 0 ] + out[ 0 ] * spray.out + gauss( rng ) * 0.55, d[ 1 ] + out[ 1 ] * spray.out + gauss( rng ) * 0.4, d[ 2 ] + out[ 2 ] * spray.out + gauss( rng ) * 0.55 ] );
+			const face = squareTo( [ out[ 0 ] * 0.55 + gauss( rng ) * 0.22, spray.sky, out[ 2 ] * 0.55 + gauss( rng ) * 0.22 ], dir );
+			places.push( { at: p[ i ], dir, face, size: mix( spray.size[ 0 ], spray.size[ 1 ], rng() ), reach: far[ i ] } );
 
 		}
-		return rng() < Math.exp( - Math.max( 0, over - plant.shade ) / plant.shade );
 
-	} );
-	const placed = new Float32Array( kept.length * 12 );
-	kept.forEach( ( s, k ) => placed.set( [ ...s.at, s.dir[ 0 ] * s.size, s.dir[ 1 ] * s.size, s.dir[ 2 ] * s.size, s.face[ 0 ] * s.size, s.face[ 1 ] * s.size, s.face[ 2 ] * s.size, Math.floor( rng() * spray.variants ), rng(), vary( rng, 0.1 ) ], k * 12 ) );
-	return { kinds, placed };
+	}
+	// how many stand over each: counted by the columns of a grid, the widening cone of those above it
+	const cell = 0.4, columns = new Map<number, number[]>(), column = ( x: number, z: number ) => ( Math.floor( x / cell ) + 512 ) * 1024 + Math.floor( z / cell ) + 512;
+	for ( const b of places ) {
+
+		const k = column( b.at[ 0 ], b.at[ 2 ] ), list = columns.get( k );
+		if ( list ) list.push( b.at[ 1 ] );
+		else columns.set( k, [ b.at[ 1 ] ] );
+
+	}
+	for ( const a of places ) {
+
+		let over = 0;
+		for ( let i = - 2; i <= 2; i ++ ) for ( let j = - 2; j <= 2; j ++ ) for ( const y of columns.get( column( a.at[ 0 ] + i * cell, a.at[ 2 ] + j * cell ) ) ?? [] ) if ( y - a.at[ 1 ] > 0.25 + 0.5 * cell * Math.hypot( i, j ) ) over ++;
+		if ( rng() < Math.exp( - Math.max( 0, over - plant.shade ) / plant.shade ) ) mesh.repeats.place( a.at, a.dir, a.face, a.size, kinds[ Math.floor( rng() * spray.variants ) ], a.reach, vary( rng, 0.1 ) );
+
+	}
 
 }

@@ -22,6 +22,8 @@ export interface Sheet {
 	/** the face's roughness (its wax), and the back's */
 	gloss: number;
 	matt: number;
+	/** how strongly the face mirrors: 0.5 a common leaf */
+	shine?: number;
 	/** how much paler the back is */
 	pale: number;
 	paint: BladePaint;
@@ -42,6 +44,9 @@ export interface Rind {
 	relief: number;
 	/** how far the paint's darker places push the age up or down */
 	mottle: number;
+	/** what wet years leave on old wood and stone, each from 0 none to 1 all over: dark damp, green algae in the hollows and on
+	 * what faces up, pale rounds of lichen */
+	weather?: { damp: number; algae: number; lichen: number };
 }
 
 export type Surface = Sheet | Rind;

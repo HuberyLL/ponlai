@@ -1,20 +1,23 @@
 // Writes grown plants as raw arrays for Blender: export.mjs <out> [--variants <file.json>] <plant>[~<variant>]:<seed> …
 //
-// One folder a plant and seed: <surface>-<attribute>.bin for each surface, a tree's leafy twigs as
-// spray<k>-<surface>-<attribute>.bin with their places in placed.bin, and plant.json (surfaces,
-// height, footprint, triangles). The surfaces' painted sheets go to sheets/ as 16-bit PNGs.
+// One folder a plant and seed: plant.bin with every array one after another, and plant.json: where
+// each array lies in it (`mesh`; `kinds` and `placed` for what repeats, as Repeats in GrownMesh.ts
+// lays it out), the surfaces, height, footprint and triangles. The surfaces' painted sheets go to
+// sheets/ as 16-bit PNGs.
 // A variant is a plant with some numbers changed, for comparing several in one shot:
 // { "<plant>": { "<variant>": { "rings.0.member.count": 140 } } }.
 // What is already written for the same numbers, seed and code is kept.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import zlib from 'node:zlib';
 import { join } from 'node:path';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
 const { FLORA } = await import( `${ root }island/flora/index.ts` );
 const { growPlant } = await import( `${ root }render/vegetation/grown/Grown.ts` );
+const { PLACE } = await import( `${ root }render/vegetation/grown/GrownMesh.ts` );
 const { paintBlade, paintRind } = await import( `${ root }render/vegetation/grown/Paint.ts` );
+const { float32Of } = await import( `${ root }render/util/Steps.ts` );
 
 function png16( { width, height, data } ) {
 
@@ -62,7 +65,7 @@ function changed( numbers, changes ) {
 const args = process.argv.slice( 2 ), out = args.shift(), variants = args[ 0 ] === '--variants' ? JSON.parse( readFileSync( args.splice( 0, 2 )[ 1 ], 'utf8' ) ) : {};
 const sheets = join( out, 'sheets' ), hash = ( ...parts ) => createHash( 'sha1' ).update( parts.join( '\n' ) ).digest( 'hex' ).slice( 0, 12 );
 const grown = join( root, 'render/vegetation/grown' ), files = readdirSync( grown ).filter( ( f ) => f.endsWith( '.ts' ) ).sort();
-const code = hash( ...files.filter( ( f ) => f !== 'Paint.ts' && f !== 'Surface.ts' ).map( ( f ) => readFileSync( join( grown, f ), 'utf8' ) ) ), brush = hash( readFileSync( join( grown, 'Paint.ts' ), 'utf8' ) );
+const code = hash( ...files.filter( ( f ) => f !== 'Paint.ts' && f !== 'Surface.ts' ).map( ( f ) => readFileSync( join( grown, f ), 'utf8' ) ) ), brush = hash( ...[ 'Paint.ts', 'Tiled.ts' ].map( ( f ) => readFileSync( join( grown, f ), 'utf8' ) ) );
 mkdirSync( sheets, { recursive: true } );
 for ( const want of args ) {
 
@@ -87,21 +90,24 @@ for ( const want of args ) {
 	}
 	const t0 = performance.now(), plant = growPlant( numbers, Number( seed ) );
 	mkdirSync( dir, { recursive: true } );
-	const write = ( mesh, prefix ) => {
+	for ( const old of readdirSync( dir ) ) if ( old.endsWith( '.bin' ) ) rmSync( join( dir, old ) );
+	// (every array lies in one file, one after another; `plant.json` says where each begins, in bytes, and its length)
+	const chunks = [];
+	let end = 0;
+	const lay = ( array ) => {
 
-		const counts = {};
-		for ( const [ surface, a ] of Object.entries( mesh.arrays() ) ) {
-
-			for ( const [ k, array ] of Object.entries( a ) ) writeFileSync( join( dir, `${ prefix }${ surface }-${ k }.bin` ), array );
-			counts[ surface ] = a.index.length / 3;
-
-		}
-		return counts;
+		chunks.push( array );
+		end += array.byteLength;
+		return [ end - array.byteLength, array.length ];
 
 	};
-	const triangles = write( plant.mesh, '' ), sprays = plant.sprays ? plant.sprays.kinds.map( ( k, i ) => write( k, `spray${ i }-` ) ) : null;
-	if ( plant.sprays ) writeFileSync( join( dir, 'placed.bin' ), plant.sprays.placed );
-	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), stamp, height: plant.height, footprint: plant.footprint, triangles, sprays, surfaces, sheets: painted } ) );
-	console.log( `${ want } ${ plant.height.toFixed( 2 ) } m high, ${ plant.footprint.toFixed( 2 ) } m round, ${ JSON.stringify( triangles ) }${ sprays ? `, ${ plant.sprays.placed.length / 12 } twigs of ${ JSON.stringify( sprays[ 0 ] ) }` : '' }, ${ Math.round( performance.now() - t0 ) } ms` );
+	const lie = ( mesh ) => Object.fromEntries( Object.entries( mesh.arrays() ).map( ( [ surface, a ] ) => [ surface, Object.fromEntries( Object.entries( a ).map( ( [ k, array ] ) => [ k, lay( array ) ] ) ) ] ) );
+	const count = ( laid ) => Object.fromEntries( Object.entries( laid ).map( ( [ surface, a ] ) => [ surface, a.index[ 1 ] / 3 ] ) );
+	const { repeats } = plant.mesh, mesh = lie( plant.mesh ), kinds = repeats.kinds.map( lie ), placed = repeats.placed.length > 0 ? lay( float32Of( repeats.placed ) ) : null, triangles = count( mesh );
+	const file = openSync( join( dir, 'plant.bin' ), 'w' );
+	for ( const array of chunks ) writeSync( file, array );
+	closeSync( file );
+	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), stamp, height: plant.height, footprint: plant.footprint, triangles, mesh, kinds, placed, surfaces, sheets: painted } ) );
+	console.log( `${ want } ${ plant.height.toFixed( 2 ) } m high, ${ plant.footprint.toFixed( 2 ) } m round, ${ JSON.stringify( triangles ) }${ placed ? `, ${ placed[ 1 ] / PLACE } times one of ${ kinds.length } kinds (${ kinds.reduce( ( sum, k ) => sum + Object.values( count( k ) ).reduce( ( a, b ) => a + b, 0 ), 0 ) } triangles)` : '' }, ${ Math.round( performance.now() - t0 ) } ms` );
 
 }

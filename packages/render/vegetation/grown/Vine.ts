@@ -4,15 +4,19 @@
 // swings a little on its way down. What grows on a stem (`Dress`) stands out of its surface: moss,
 // small leaves, perched rosettes, roots. A trunk is dressed the same way.
 import { fbm2, mulberry32, type Rng } from '../../util/noise.ts';
-import { type Axis, type Vec, along, axisAt, axisThrough, cross, gauss, mix, turn, unit } from './Axis.ts';
+import { type Axis, type Vec, along, axisAt, axisThrough, cross, dot, gauss, mix, squareTo, turn, unit } from './Axis.ts';
+import type { Bearing, Blade } from './Blade.ts';
 import type { GrownMesh } from './GrownMesh.ts';
 import { type Member, type Span, addAny } from './Ring.ts';
+import type { Shoot } from './Shoot.ts';
 import { type Cords, addStem, corded } from './Stem.ts';
 
 export interface Dress {
 	member: Member;
 	/** a ring that holds the stem in its middle, not one standing on its side */
 	around?: boolean;
+	/** what stands by the hundred: this many different ones are grown, and repeated */
+	repeat?: number;
 	/** on each metre of the stem */
 	per: number;
 	/** the part of its length they grow on, from its foot */
@@ -33,6 +37,46 @@ export interface Dress {
 	side?: { toward: number; hold: number };
 }
 
+const UP: Vec = [ 0, 1, 0 ];
+/** the slopes that what hangs is grown at lie this far apart, radians */
+const SLOPE = Math.PI / 6;
+
+/** Whether its own weight bends any part of it. */
+function hangs( member: Member | Blade | Shoot ): boolean {
+
+	if ( member.kind === 'cluster' ) return member.rings.some( hangs );
+	if ( member.kind === 'ring' ) return hangs( member.member );
+	return ( member.bend?.weight ?? 0 ) !== 0 || ( member.kind === 'shoot' && member.count > 0 && hangs( member.member ) );
+
+}
+
+/** One of the few that are grown for a dress, placed once more. What its weight bends is grown at
+ * several slopes, and turned only about the upright and by the rest to the nearest of them: it
+ * hangs down wherever it stands. */
+function repeat( mesh: GrownMesh, dress: Dress, foot: Vec, dir: Vec, bearing: Bearing, rng: Rng ): void {
+
+	const { member } = dress, count = dress.repeat!, one = Math.floor( rng() * count ), level = hangs( member ) ? Math.round( Math.asin( Math.max( - 1, Math.min( 1, dir[ 1 ] ) ) ) / SLOPE ) : 0;
+	const kind = mesh.repeats.kind( member, ( level + 3 ) * count + one, ( grown ) => {
+
+		const own = mulberry32( Math.imul( ( level + 3 ) * 256 + one + 1, 0x9E3779B1 ) >>> 0 );
+		addAny( grown, member, [ 0, 0, 0 ], [ Math.cos( level * SLOPE ), Math.sin( level * SLOPE ), 0 ], UP, {
+			age: mix( dress.age[ 0 ], dress.age[ 1 ], ( ( one + 0.5 ) / count ) ** ( dress.aging ?? 1 ) ), lightness: 1, warmth: mix( dress.warmth?.[ 0 ] ?? 0, dress.warmth?.[ 1 ] ?? 0, own() ), reach: 0, phase: own(), size: 1, broad: 1,
+		}, own );
+
+	} );
+	if ( ! hangs( member ) ) {
+
+		mesh.repeats.place( foot, dir, turn( squareTo( UP, dir ), dir, gauss( rng ) * 0.5 ), bearing.size, kind, bearing.reach, bearing.lightness );
+		return;
+
+	}
+	const heading = Math.abs( level ) < 3 ? Math.atan2( dir[ 2 ], dir[ 0 ] ) : rng() * 6.283, x: Vec = [ Math.cos( heading ), 0, Math.sin( heading ) ];
+	const grown: Vec = [ x[ 0 ] * Math.cos( level * SLOPE ), Math.sin( level * SLOPE ), x[ 2 ] * Math.cos( level * SLOPE ) ], about = cross( grown, dir ), s = Math.hypot( ...about ), rest = Math.atan2( s, dot( grown, dir ) );
+	const lean = ( v: Vec ) => s > 1e-6 ? turn( v, unit( about ), rest ) : v;
+	mesh.repeats.place( foot, lean( x ), lean( UP ), bearing.size, kind, bearing.reach, bearing.lightness );
+
+}
+
 /** Things standing out of a stem, whose radius at a place is `radius`. */
 export function dressStem( mesh: GrownMesh, axis: Axis, radius: ( u: number, angle: number ) => number, dress: Dress, reach: number, seed: number ): void {
 
@@ -48,10 +92,13 @@ export function dressStem( mesh: GrownMesh, axis: Axis, radius: ( u: number, ang
 		if ( dress.sky ) dir = unit( along( dir, [ 0, 1, 0 ], dress.sky ) );
 		const size = mix( dress.size[ 0 ], dress.size[ 1 ], own() ** 1.3 );
 		if ( dress.around ) dir = at.t[ 1 ] < 0 ? [ - at.t[ 0 ], - at.t[ 1 ], - at.t[ 2 ] ] : at.t;
-		addAny( mesh, dress.member, dress.around ? at.p : along( at.p, out, radius( u, a ) * 0.96 ), dir, at.t, {
+		const foot = dress.around ? at.p : along( at.p, out, radius( u, a ) * 0.96 ), bearing: Bearing = {
 			age: mix( dress.age[ 0 ], dress.age[ 1 ], own() ** ( dress.aging ?? 1 ) ), lightness: mix( dress.lightness?.[ 0 ] ?? 1, dress.lightness?.[ 1 ] ?? 1, own() ), warmth: mix( dress.warmth?.[ 0 ] ?? 0, dress.warmth?.[ 1 ] ?? 0, own() ),
 			reach: reach + u * axis.length, phase: own(), size, broad: size,
-		}, own );
+		};
+		// (a leaf on a stem turns its face to the sky)
+		if ( dress.repeat ) repeat( mesh, dress, foot, dir, bearing, own );
+		else addAny( mesh, dress.member, foot, dir, UP, bearing, own );
 
 	}
 
@@ -83,14 +130,15 @@ export function addRope( mesh: GrownMesh, rope: Rope, line: Axis, reach: number,
 
 	const rng = mulberry32( seed ), count = Math.round( mix( rope.strands[ 0 ], rope.strands[ 1 ], rng() ) ), steps = Math.max( 24, Math.round( line.length * ( rope.fine ?? 26 ) ) );
 	const each = Array.from( { length: count }, () => mix( rope.radius[ 0 ], rope.radius[ 1 ], rng() ) ), mean = each.reduce( ( a, b ) => a + b, 0 ) / count;
-	const about = count > 1 ? mean * rope.loose / Math.sin( Math.PI / Math.max( count, 2 ) ) * ( count === 2 ? 1 : 0.92 ) : 0;
+	const whole = rng() * 100, about = count > 1 ? mean * rope.loose / Math.sin( Math.PI / Math.max( count, 2 ) ) * ( count === 2 ? 1 : 0.92 ) : 0;
 	const strands = each.map( ( r, k ) => {
 
 		const phase = k / count * 6.283 + gauss( rng ) * 0.3, o = rng() * 100, points: Vec[] = [];
 		for ( let i = 0; i <= steps; i ++ ) {
 
 			const u = i / steps, s = u * line.length, at = axisAt( line, u ), side = cross( at.t, at.n );
-			const a = phase + 6.283 * rope.turns * s + 1.6 * fbm2( s * 0.9 + o, k * 7.1, 2 ), d = about * ( 1 + 0.8 * fbm2( s * 1.4 + o, 40 + k * 3.3, 2 ) );
+			// (they part and grow together again: where the way between them closes, one strand lies in the next)
+			const a = phase + 6.283 * rope.turns * s + 1.6 * fbm2( s * 0.9 + o, k * 7.1, 2 ), d = about * Math.max( 0.35, 1 + rope.loose * ( 0.9 * fbm2( s * 1.1 + o, 40 + k * 3.3, 3 ) + 0.7 * fbm2( s * 0.8 + whole, 90, 2 ) ) );
 			points.push( along( along( at.p, at.n, d * Math.cos( a ) ), side, d * Math.sin( a ) ) );
 
 		}

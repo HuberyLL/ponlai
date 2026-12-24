@@ -5,7 +5,7 @@
 // radius round and along it: a groove, ring scars, the flutes of a foot.
 import { type Axis, type Vec, along, axisAt, cross } from './Axis.ts';
 import { type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';
-import { tiled } from './Tiled.ts';
+import { tiled, tiledCells } from './Tiled.ts';
 
 export interface StemLook {
 	/** by the place along it, 0 to 1 */
@@ -29,17 +29,31 @@ export interface Cords {
 	depth: number;
 	/** how far one runs before it joins the next, metres */
 	run: number;
+	/** how far knots, splits and lost bark break them, 0 to 1 */
+	broken?: number;
 }
 
 /** The radius's factor for `cords` at an angle and a distance along it, metres. */
 export function corded( cords: Cords, seed: number ): ( angle: number, s: number ) => number {
 
-	const { count, depth, run } = cords;
+	const { count, depth, run, broken = 0 } = cords, cell: [ number, number, number ] = [ 0, 0, 0 ];
 	return ( angle, s ) => {
 
 		const x = angle / ( 2 * Math.PI ) * count, y = s / run, w = 0.5 * tiled( x, y * 0.7, count, seed + 3 );
 		const a = Math.abs( tiled( x + w, y, count, seed ) ), b = Math.abs( tiled( 2 * x + w, 2.3 * y, 2 * count, seed + 1 ) ), c = Math.abs( tiled( 5 * x, 4.1 * y, 5 * count, seed + 2 ) );
-		return 1 + depth * ( 1.7 * a ** 0.7 + 0.7 * b ** 0.8 + 0.22 * c - 0.85 );
+		let k = 1.7 * a ** 0.7 + 0.7 * b ** 0.8 + 0.22 * c - 0.85;
+		if ( broken > 0 ) {
+
+			// plates of bark standing over the wood where they have not come off, and knots
+			// (their cells must close round the stem: each goes round it a whole number of times)
+			const plates = Math.max( 2, Math.round( 1.5 * count ) ), knots = Math.max( 1, Math.round( 0.5 * count ) );
+			tiledCells( x / count * plates + 1.2 * w, 2.2 * y + 0.8 * w, plates, 64, seed + 7, cell );
+			k += broken * ( 0.9 * ( cell[ 2 ] - 0.5 ) * Math.min( 1, ( cell[ 1 ] - cell[ 0 ] ) * 7 ) + 0.5 * tiled( 7 * x, 9 * y, 7 * count, seed + 8 ) );
+			tiledCells( x / count * knots, 0.8 * y, knots, 32, seed + 9, cell );
+			if ( cell[ 2 ] > 0.62 ) k += broken * 1.5 * Math.exp( - ( ( cell[ 0 ] / 0.17 ) ** 2 ) );
+
+		}
+		return 1 + depth * k;
 
 	};
 

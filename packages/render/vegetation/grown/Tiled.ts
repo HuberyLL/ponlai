@@ -26,6 +26,33 @@ export function cells( x: number, y: number, seed: number, out: [ number, number
 
 }
 
+/** The same for a tile of `nx` by `ny` cells that repeats. */
+export function tiledCells( x: number, y: number, nx: number, ny: number, seed: number, out: [ number, number, number ] ): void {
+
+	const xi = Math.floor( x ), yi = Math.floor( y );
+	let a = 9, b = 9, id = 0;
+	for ( let j = - 1; j <= 1; j ++ ) for ( let i = - 1; i <= 1; i ++ ) {
+
+		const cx = ( ( xi + i ) % nx + nx ) % nx, cy = ( ( yi + j ) % ny + ny ) % ny;
+		let h = Math.imul( cx + 1, 0x27d4eb2d ) ^ Math.imul( cy + 1, 0x165667b1 ) ^ Math.imul( seed + 1, 0x9E3779B1 );
+		h = Math.imul( h ^ ( h >>> 15 ), 0x85EBCA6B );
+		h ^= h >>> 13;
+		const px = ( h & 0xffff ) / 65536, py = ( ( h >>> 16 ) & 0xffff ) / 65536, d = Math.hypot( xi + i + px - x, yi + j + py - y );
+		if ( d < a ) {
+
+			b = a;
+			a = d;
+			id = ( ( Math.imul( h, 0x2545F491 ) >>> 8 ) & 0xffff ) / 65536;
+
+		} else if ( d < b ) b = d;
+
+	}
+	out[ 0 ] = a;
+	out[ 1 ] = b;
+	out[ 2 ] = id;
+
+}
+
 /** Gradient noise that repeats after `period` cells both ways. */
 export function tiled( x: number, y: number, period: number, seed: number ): number {
 

@@ -58,9 +58,55 @@ export class SurfaceMesh {
 /** A surface's arrays, as a geometry, Blender or a worker's message takes them. */
 export interface SurfaceArrays { position: Float32Array; normal: Float32Array; uv: Float32Array; tone: Float32Array; sway: Float32Array; index: Uint32Array }
 
+/** the numbers a place takes in `Repeats.placed` */
+export const PLACE = 12;
+
+/** What stands in a plant many times over: each kind is written once, grown along x with y up, and
+ * where one stands takes twelve numbers: the place, its x and its y axis (both as long as its size),
+ * its kind, its reach from the root (metres, for the wind) and its lightness as a factor. */
+export class Repeats {
+
+	readonly kinds: GrownMesh[] = [];
+	readonly placed = new Growing();
+	private readonly known = new Map<object, Map<number, number>>();
+
+	/** One more kind; returns its number. */
+	add( kind: GrownMesh ): number {
+
+		return this.kinds.push( kind ) - 1;
+
+	}
+
+	/** The number of the `which`-th kind of `of`, grown the first time it is asked for. */
+	kind( of: object, which: number, grow: ( kind: GrownMesh ) => void ): number {
+
+		let list = this.known.get( of );
+		if ( ! list ) this.known.set( of, list = new Map() );
+		let k = list.get( which );
+		if ( k === undefined ) {
+
+			const kind = new GrownMesh();
+			grow( kind );
+			list.set( which, k = this.add( kind ) );
+
+		}
+		return k;
+
+	}
+
+	place( at: Readonly<Vec>, x: Readonly<Vec>, y: Readonly<Vec>, size: number, kind: number, reach: number, lightness: number ): void {
+
+		this.placed.push( at[ 0 ], at[ 1 ], at[ 2 ], x[ 0 ] * size, x[ 1 ] * size, x[ 2 ] * size, y[ 0 ] * size, y[ 1 ] * size, y[ 2 ] * size, kind, reach, lightness );
+
+	}
+
+}
+
 export class GrownMesh {
 
 	readonly surfaces = new Map<string, SurfaceMesh>();
+	/** the parts too many to write out one by one: a tree's leafy twigs, the moss on a stem */
+	readonly repeats = new Repeats();
 
 	surface( name: string ): SurfaceMesh {
 

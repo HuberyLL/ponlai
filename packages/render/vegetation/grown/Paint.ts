@@ -9,7 +9,7 @@
 // License, Copyright (c) 2026 Zambrini; the notice is in CREDITS.md), written anew for any outline.
 import { fbm2, mulberry32, smoothstep } from '../../util/noise.ts';
 import { type Outline, outline } from './Blade.ts';
-import { cells, stretched, tiledFbm } from './Tiled.ts';
+import { cells, stretched, tiledCells, tiledFbm } from './Tiled.ts';
 
 export interface BladePaint {
 	/** side veins off a midrib, fine lines along the whole blade, or a fern's side veins that fork */
@@ -136,24 +136,49 @@ export interface RindPaint {
 	long: number;
 	/** 0 smooth, 1 torn into strands */
 	rough?: number;
+	/** fissures along it, from 0 none to 1 deep */
+	cracks?: number;
+	/** plates across the tile that crack apart and peel, and how much they stand out, 0 to 1 */
+	plates?: { across: number; peel: number };
 	size?: number;
 }
 
-/** A square tile, `v` along the stem: fibres, with darker and older places. */
+/** A square tile, `v` along the stem: fibres, fissures and plates, with darker and older places. */
 export function paintRind( p: RindPaint, seed: number ): Painting {
 
-	const n = p.size ?? 512, data = new Float32Array( n * n * 4 ), rough = p.rough ?? 0.3, down = Math.max( 1, Math.round( p.fibres / p.long ) );
+	const n = p.size ?? 512, data = new Float32Array( n * n * 4 ), rough = p.rough ?? 0.3, cracks = p.cracks ?? 0, down = Math.max( 1, Math.round( p.fibres / p.long ) );
+	const across = p.plates?.across ?? 0, tall = Math.max( 1, Math.round( across * 0.42 ) ), peel = p.plates?.peel ?? 0, cell: [ number, number, number ] = [ 0, 0, 0 ];
+	const torn = Math.max( 2, Math.round( p.fibres * 0.45 ) ), run = Math.max( 1, Math.round( torn / 5 ) );
 	for ( let py = 0; py < n; py ++ ) for ( let px = 0; px < n; px ++ ) {
 
 		const x = ( px + 0.5 ) / n, y = ( py + 0.5 ) / n;
 		// (a period must be a whole number of cells both ways, so the two ways are scaled apart by their own periods)
-		const warp = tiledFbm( x * 4, y * 4, 4, 3, seed );
-		const fibre = stretched( x + warp * 0.03, y, p.fibres, down, seed + 5 ), fine = stretched( x, y, p.fibres * 3, down * 3, seed + 9 );
-		const ridge = 1 - Math.abs( fibre ) * 1.8;
+		const warp = tiledFbm( x * 4, y * 4, 4, 3, seed ), bend = tiledFbm( x * 9, y * 9, 9, 3, seed + 31 );
+		const fibre = stretched( x + warp * 0.03, y, p.fibres, down, seed + 5 ), fine = stretched( x + bend * 0.008, y, p.fibres * 3, down * 3, seed + 9 );
+		const ridge = 1 - Math.abs( fibre ) * 1.8, grain = tiledFbm( x * 48, y * 30, 6, 3, seed + 41 );
+		let h = 0.5 + 0.35 * ( ridge - 0.6 ) * ( 0.4 + rough ) + 0.16 * fine + 0.12 * warp + 0.1 * rough * grain, dark = ( 0.55 - ridge ) * 2 * rough, old = 0.6 * tiledFbm( x * 5, y * 5, 5, 4, seed + 21 ) + 0.12 * fine;
+		if ( cracks > 0 ) {
+
+			// a fissure runs where a noise drawn out along the stem passes through nothing; it opens and closes on its way
+			const a = Math.abs( stretched( x + warp * 0.06 + bend * 0.02, y + warp * 0.03, torn, run, seed + 51 ) ), open = smoothstep( - 0.25, 0.35, tiledFbm( x * 6, y * 3, 3, 3, seed + 61 ) );
+			const b = Math.abs( stretched( x + warp * 0.04 + bend * 0.03, y, torn * 3, run * 4, seed + 71 ) ), cut = Math.max( open * ( 1 - smoothstep( 0.02, 0.17, a ) ), 0.55 * ( 1 - smoothstep( 0.01, 0.12, b ) ) ) * cracks;
+			h -= 0.42 * cut;
+			dark = Math.max( dark, cut );
+
+		}
+		if ( across > 0 ) {
+
+			tiledCells( x * across + bend * 0.9 + warp * 0.8, y * tall + bend * 0.5, across, tall, seed + 81, cell );
+			const edge = 1 - smoothstep( 0.0, 0.1, cell[ 1 ] - cell[ 0 ] );
+			h += peel * ( 0.3 * ( cell[ 2 ] - 0.5 ) + 0.18 * ( 1 - cell[ 0 ] ) - 0.3 * edge );
+			dark = Math.max( dark, edge * peel * 0.85 );
+			old += peel * 0.5 * ( cell[ 2 ] - 0.5 );
+
+		}
 		const i = ( py * n + px ) * 4;
-		data[ i ] = Math.max( 0, Math.min( 1, 0.5 + 0.35 * ( ridge - 0.6 ) * ( 0.4 + rough ) + 0.18 * fine + 0.12 * warp ) );
-		data[ i + 1 ] = Math.max( 0, Math.min( 1, ( 0.55 - ridge ) * 2 * rough ) );
-		data[ i + 2 ] = Math.max( 0, Math.min( 1, 0.5 + 0.6 * tiledFbm( x * 5, y * 5, 5, 4, seed + 21 ) + 0.12 * fine ) );
+		data[ i ] = Math.max( 0, Math.min( 1, h ) );
+		data[ i + 1 ] = Math.max( 0, Math.min( 1, dark ) );
+		data[ i + 2 ] = Math.max( 0, Math.min( 1, 0.5 + old ) );
 		data[ i + 3 ] = 1;
 
 	}

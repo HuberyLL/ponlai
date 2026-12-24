@@ -39,6 +39,8 @@ export interface Margin {
 	count: number;
 	/** how deep a cut goes, as a share of the half width */
 	depth: number;
+	/** how unlike one cut is to the next: 0 all as deep, 1 from none to a tear of twice the depth */
+	uneven?: number;
 }
 
 export interface Blade {
@@ -90,14 +92,16 @@ export interface Bearing {
 	ahead?: Readonly<Vec>;
 }
 
-/** The share of the half width that a margin's cuts leave at `t`. */
-export function marginAt( m: Margin | undefined, t: number ): number {
+const smooth = ( a: number, b: number, x: number ) => { const t = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
+
+/** The share of the half width that a margin's cuts leave at `t`; `cuts` are the depths' factors, one for the cut at each lobe's foot. */
+export function marginAt( m: Margin | undefined, t: number, cuts?: readonly number[] ): number {
 
 	if ( ! m ) return 1;
 	const q = t * m.count, f = q - Math.floor( q );
 	const cut = m.kind === 'round' ? ( 1 - Math.sin( Math.PI * f ) ) ** 1.6 : 1 - ( f < 0.78 ? f / 0.78 : ( 1 - f ) / 0.22 );
 	// (the cuts close up at the foot and the tip, where a lobe has no room)
-	return 1 - m.depth * cut * Math.min( 1, t * 8, ( 1 - t ) * 6 );
+	return 1 - Math.min( 0.92, m.depth * ( cuts?.[ Math.round( q ) ] ?? 1 ) ) * cut * Math.min( 1, t * 8, ( 1 - t ) * 6 );
 
 }
 
@@ -129,18 +133,22 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 	const axis: Axis = growAxis( from, dir, n, length, Math.min( rows, 14 ), bend, rng );
 	const fold = ( blade.fold ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.15, cup = ( blade.cup ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.25;
 	const wave = blade.wave, waveOf = [ rng() * 6.283, rng() * 6.283, vary( rng, 0.4 ), vary( rng, 0.4 ) ];
+	const { margin } = blade, uneven = margin?.uneven ?? 0, cuts = uneven > 0 ? [ 0, 1 ].map( () => Array.from( { length: margin!.count + 2 }, () => 1 - uneven + 2 * uneven * rng() ** 1.6 ) ) : undefined;
 	const points: Vec[] = [], uv: number[] = [], tones: Tone[] = [], tile = Math.floor( rng() * ( blade.tiles ?? 1 ) ), tiles = blade.tiles ?? 1;
-	const agedTip = blade.ages?.tip ?? 0, agedEdge = blade.ages?.edge ?? 0, agedFrom = blade.ages?.from ?? 0;
+	// (no two dry back alike: the blade's own number says how far)
+	const agedTip = ( blade.ages?.tip ?? 0 ) * mix( 1, 0.35 + 1.3 * tone[ 3 ], Math.min( 1, 3 * v ) ), agedEdge = blade.ages?.edge ?? 0, agedFrom = blade.ages?.from ?? 0;
 	const ripe = ( t: number, a: number ) => Math.min( 1, tone[ 0 ] + agedTip * Math.max( 0, ( t - agedFrom ) / ( 1 - agedFrom ) ) ** 2 + agedEdge * a * a );
 	for ( let i = 0; i <= rows; i ++ ) {
 
 		// rows closer at the foot and the tip, where an outline turns; even ones where the margin's cuts need them
-		const q = i / rows, t = blade.margin ? q : mix( q, 0.5 - 0.5 * Math.cos( Math.PI * q ), 0.55 );
-		const at = axisAt( axis, t ), side = cross( at.t, at.n ), w = half * outline( blade.outline, t ), cut = marginAt( blade.margin, t );
+		const q = i / rows, t = margin ? q : mix( q, 0.5 - 0.5 * Math.cos( Math.PI * q ), 0.55 );
+		// (a tip that dried on a green blade has shrunk)
+		const shrunk = 1 - 0.5 * smooth( 0.2, 0.55, ripe( t, 0 ) - tone[ 0 ] );
+		const at = axisAt( axis, t ), side = cross( at.t, at.n ), w = half * shrunk * outline( blade.outline, t ), cut = [ marginAt( margin, t, cuts?.[ 0 ] ), marginAt( margin, t, cuts?.[ 1 ] ) ];
 		for ( let j = 0; j <= columns; j ++ ) {
 
 			const s = j / columns * 2 - 1, a = Math.abs( s ), sign = s < 0 ? - 1 : 1, k = s < 0 ? 0 : 1;
-			let h = w * mix( 1, cut, a );
+			let h = w * mix( 1, cut[ k ], a );
 			if ( blade.ear && sign === lead ) h += half * blade.ear * Math.exp( - ( ( ( t - 0.07 ) / 0.08 ) ** 2 ) ) * Math.min( 1, t * 40 );
 			// the arc from the midrib out to the margin: its angle grows from `fold` by `cup`
 			let across: number, up: number;

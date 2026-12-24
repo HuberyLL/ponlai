@@ -7,11 +7,11 @@
 // shoots and rings.
 import { mulberry32 } from '../../util/noise.ts';
 import { GOLDEN, type Vec, gauss, mix, vary } from './Axis.ts';
-import { GrownMesh } from './GrownMesh.ts';
+import { GrownMesh, PLACE } from './GrownMesh.ts';
 import { type Patch, growPatch } from './Patch.ts';
 import { type Ring, type Span, addRing } from './Ring.ts';
 import type { Surface } from './Surface.ts';
-import { type Branched, type Sprays, growTree } from './Tree.ts';
+import { type Branched, growTree } from './Tree.ts';
 import { type Trunk, growTrunk } from './Trunk.ts';
 import { type Hanging, growHanging } from './Vine.ts';
 
@@ -31,8 +31,6 @@ export type PlantNumbers = { name: string; surfaces: Record<string, Surface> } &
 export interface GrownPlant {
 	name: string;
 	mesh: GrownMesh;
-	/** the parts that repeat, where a plant has too many to write out: a tree's leafy twigs */
-	sprays: Sprays | null;
 	surfaces: Record<string, Surface>;
 	/** metres: its top over the ground, and the radius of the ground under it */
 	height: number;
@@ -54,13 +52,12 @@ function growClump( mesh: GrownMesh, plant: Clump, seed: number ): void {
 
 export function growPlant( numbers: PlantNumbers, seed: number ): GrownPlant {
 
-	const mesh = new GrownMesh();
-	let sprays: Sprays | null = null;
+	const mesh = new GrownMesh(), { placed } = mesh.repeats;
 	switch ( numbers.habit ) {
 
 		case 'clump': growClump( mesh, numbers, seed ); break;
 		case 'trunk': growTrunk( mesh, numbers, seed ); break;
-		case 'branched': sprays = growTree( mesh, numbers, seed ); break;
+		case 'branched': growTree( mesh, numbers, seed ); break;
 		case 'hanging': growHanging( mesh, numbers, seed ); break;
 		case 'patch': growPatch( mesh, numbers, seed ); break;
 
@@ -73,7 +70,7 @@ export function growPlant( numbers: PlantNumbers, seed: number ): GrownPlant {
 
 	};
 	for ( const s of mesh.surfaces.values() ) for ( let i = 0; i < s.position.length; i += 3 ) reach( s.position.get( i ), s.position.get( i + 1 ), s.position.get( i + 2 ) );
-	if ( sprays ) for ( let i = 0; i < sprays.placed.length; i += 12 ) reach( sprays.placed[ i ], sprays.placed[ i + 1 ], sprays.placed[ i + 2 ] );
-	return { name: numbers.name, mesh, sprays, surfaces: numbers.surfaces, height, footprint };
+	for ( let i = 0; i < placed.length; i += PLACE ) reach( placed.get( i ), placed.get( i + 1 ), placed.get( i + 2 ) );
+	return { name: numbers.name, mesh, surfaces: numbers.surfaces, height, footprint };
 
 }

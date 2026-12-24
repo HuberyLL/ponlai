@@ -48,6 +48,10 @@ export interface Shoot {
 	vary?: number;
 	/** the share of the members lost */
 	missing?: number;
+	/** what has eaten or broken it: the usual number of gaps, each of several neighbours on one side lost or bitten short */
+	harm?: number;
+	/** how far its ranks swing slowly out of their plane and back along it, radians */
+	unrest?: number;
 	/** how much older than its foot its tip is (below 0: it is still growing) */
 	aged?: number;
 	/** its line's own age against its members' */
@@ -84,17 +88,21 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 	} );
 
 	const crowd = shoot.crowd ?? 1, count = shoot.count === 0 ? 0 : Math.max( 2, Math.round( shoot.count * bearing.size ** 0.35 ) ), narrow = shoot.narrow ?? 1;
-	const spin = rng() * 6.283;
+	const spin = rng() * 6.283, unrest = shoot.unrest ?? 0, swing = Array.from( { length: 8 }, () => rng() * 6.283 );
+	const gaps = Array.from( { length: shoot.harm ? Math.floor( - Math.log( 1 - rng() * 0.999 ) * shoot.harm + rng() * 0.5 ) : 0 }, () => ( { at: rng(), half: 0.015 + 0.07 * rng() ** 2, side: rng() < 0.5 ? 0 : 1, left: rng() < 0.6 ? 0 : 0.25 + 0.5 * rng() } ) );
+	/** a slow wave along each rank */
+	const slow = ( u: number, k: number, j: number ) => Math.sin( 6.283 * ( 0.9 + 0.5 * j ) * u + swing[ 2 * j + k ] ) + 0.6 * Math.sin( 6.283 * ( 2.3 + 0.7 * j ) * u + swing[ 2 * j + 1 - k ] );
 	for ( let i = 0; i < count; i ++ ) {
 
 		const both = shoot.rank === 'pairs' ? 2 : 1;
 		for ( let k = 0; k < both; k ++ ) {
 
 			const q = ( i + 0.5 + ( rng() - 0.5 ) * v ) / count, at01 = 1 - ( 1 - Math.min( q, 1 ) ) ** crowd, u = mix( shoot.bare, 1, at01 );
-			const at = axisAt( axis, u ), s = outline( shoot.outline, at01 ) * vary( rng, v * 0.6 );
-			const lost = rng() < ( shoot.missing ?? 0 );
+			const rank = ( shoot.rank === 'pairs' ? k : i ) % 2, hole = gaps.find( ( g ) => g.side === rank && Math.abs( at01 - g.at ) < g.half );
+			const at = axisAt( axis, u ), s = outline( shoot.outline, at01 ) * vary( rng, v * 0.6 ) * ( hole ? hole.left * vary( rng, 0.3 ) : 1 );
+			const lost = rng() < ( shoot.missing ?? 0 ) || hole?.left === 0;
 			let angle = mix( shoot.angle[ 0 ], shoot.angle[ 1 ], at01 ) + gauss( rng ) * v * 0.35;
-			angle = Math.max( 0.05, angle );
+			angle = Math.max( 0.05, angle + 0.4 * unrest * slow( at01, rank, 2 ) );
 			let dir: Vec, n: Vec;
 			if ( shoot.rank === 'spiral' ) {
 
@@ -105,13 +113,13 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 
 			} else {
 
-				const sign = ( shoot.rank === 'pairs' ? k : i ) % 2 === 0 ? 1 : - 1, side = cross( at.t, at.n ), lift = ( shoot.lift ?? 0 ) + gauss( rng ) * v * 0.3;
+				const sign = rank === 0 ? 1 : - 1, side = cross( at.t, at.n ), lift = ( shoot.lift ?? 0 ) + unrest * slow( at01, rank, 0 ) + gauss( rng ) * v * 0.3;
 				const out = unit( along( [ side[ 0 ] * sign * Math.cos( lift ), side[ 1 ] * sign * Math.cos( lift ), side[ 2 ] * sign * Math.cos( lift ) ], at.n, Math.sin( lift ) ) );
 				dir = unit( along( [ at.t[ 0 ] * Math.cos( angle ), at.t[ 1 ] * Math.cos( angle ), at.t[ 2 ] * Math.cos( angle ) ], out, Math.sin( angle ) ) );
 				n = squareTo( at.n, dir );
 
 			}
-			const tilt = ( shoot.tilt ?? 0 ) + gauss( rng ) * v * 0.5;
+			const tilt = ( shoot.tilt ?? 0 ) + 1.3 * unrest * slow( at01, rank, 1 ) + gauss( rng ) * v * 0.5;
 			// (the edge toward the tip up, whichever side it stands on)
 			if ( tilt !== 0 ) n = turn( n, dir, tilt * ( dot( cross( dir, n ), at.t ) < 0 ? 1 : - 1 ) );
 			if ( lost ) continue;
