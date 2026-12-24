@@ -7,10 +7,9 @@
 import { readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 
-/** The arrays of an .npz file by name: `shape`, and `at( i )` a value of it. */
-export function readNpz( path, wanted ) {
+/** The files of a zip that `wanted` says yes to, by name: each its name and what gives its content. */
+export function* unzip( file, wanted = () => true ) {
 
-	const file = readFileSync( path ), out = {};
 	// the zip's directory, from the record at the file's end
 	let end = file.length - 22;
 	while ( file.readUInt32LE( end ) !== 0x06054b50 ) end --;
@@ -18,14 +17,21 @@ export function readNpz( path, wanted ) {
 	for ( let n = file.readUInt16LE( end + 10 ); n > 0; n -- ) {
 
 		const method = file.readUInt16LE( at + 10 ), size = file.readUInt32LE( at + 20 ), named = file.readUInt16LE( at + 28 ), local = file.readUInt32LE( at + 42 );
-		const name = file.toString( 'latin1', at + 46, at + 46 + named ).replace( /\.npy$/, '' );
+		const name = file.toString( 'latin1', at + 46, at + 46 + named );
 		at += 46 + named + file.readUInt16LE( at + 30 ) + file.readUInt16LE( at + 32 );
-		if ( ! wanted.includes( name ) ) continue;
+		if ( ! wanted( name ) ) continue;
 		const from = local + 30 + file.readUInt16LE( local + 26 ) + file.readUInt16LE( local + 28 ), packed = file.subarray( from, from + size );
-		out[ name ] = readNpy( method === 0 ? packed : inflateRawSync( packed ) );
+		yield [ name, () => method === 0 ? packed : inflateRawSync( packed ) ];
 
 	}
-	return out;
+
+}
+
+/** The arrays of an .npz file by name: `shape`, and `at( i )` a value of it. */
+export function readNpz( path, wanted ) {
+
+	const named = ( file ) => file.replace( /\.npy$/, '' );
+	return Object.fromEntries( [ ...unzip( readFileSync( path ), ( file ) => wanted.includes( named( file ) ) ) ].map( ( [ file, content ] ) => [ named( file ), readNpy( content() ) ] ) );
 
 }
 

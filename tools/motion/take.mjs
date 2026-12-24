@@ -27,11 +27,13 @@ const sided = ( names ) => Object.fromEntries( [ 'left', 'right' ].flatMap( ( si
 const LIMBS = sided( { Shoulder: 'Shoulder', UpperArm: 'Arm', LowerArm: 'ForeArm', Hand: 'Hand', UpperLeg: 'UpLeg', LowerLeg: 'Leg', Foot: 'Foot', Toes: 'ToeBase' } );
 
 /** Each library's own way of writing a take: which of its joints each of the body's is, the length
- * of its unit (m), and whether its T pose is its joints at no turn or its first frame. */
+ * of its unit (m), whether its T pose is its joints at no turn or its first frame, and whether the arms
+ * hang (`hangs`) where its joints have no turn. */
 export const SOURCES = {
 	robomocap: { names: { hips: 'Hips', spine: 'Spine1', chest: 'Spine3', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.01, first: false },
 	// (its unit is an inch over 0.45)
 	cmu: { names: { hips: 'Hips', spine: 'LowerBack', chest: 'Spine1', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.0254 / 0.45, first: true },
+	mastic: { names: { hips: 'Hips', spine: 'Spine1', chest: 'Spine3', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.01, first: false, hangs: true },
 };
 
 /** The file's joints and channels as they are (centimetres, degrees). */
@@ -385,7 +387,7 @@ function mend( local, n, rate, cutoff, empty ) {
  * frame). `uneven`: it goes over a slope or steps, and the ground is read from its feet. */
 export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, uneven = false } = {} ) {
 
-	const { names, unit, first } = SOURCES[ source ];
+	const { names, unit, first, hangs } = SOURCES[ source ];
 	const bvh = readBVH( path ), n = bvh.count, rate = 1 / bvh.step, bones = bvh.joints.length;
 	if ( bvh.joints.every( ( j ) => j.offset.every( ( v ) => v === 0 ) ) ) {
 
@@ -419,7 +421,15 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 	} );
 	// the T pose: every joint's turn and place (metres)
 	if ( first ) turnsAt( 0 );
-	else bvh.joints.forEach( ( _, i ) => world.set( [ 0, 0, 0, 1 ], i * 4 ) );
+	else bvh.joints.forEach( ( j, i ) => {
+
+		// (an arm that hangs is a quarter round from it)
+		const side = [ 'LeftArm', 'RightArm' ].indexOf( j.name );
+		if ( hangs && side >= 0 ) world.set( [ 0, 0, side ? - Math.SQRT1_2 : Math.SQRT1_2, Math.SQRT1_2 ], i * 4 );
+		else if ( hangs && j.parent >= 0 ) world.copyWithin( i * 4, j.parent * 4, j.parent * 4 + 4 );
+		else world.set( [ 0, 0, 0, 1 ], i * 4 );
+
+	} );
 	const back = world.slice(), rest = new Float64Array( bones * 3 );
 	for ( let i = 0; i < bones; i ++ ) for ( let k = 0; k < 3; k ++ ) back[ i * 4 + k ] *= - 1;
 	bvh.joints.forEach( ( j, i ) => {

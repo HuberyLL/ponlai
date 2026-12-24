@@ -12,13 +12,14 @@
 //
 // Exit codes: 0 built; 1 a stretch does not hold what the manifest says; 2 could not run.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { COUNT, J } from '../../packages/motion/Skeleton.ts';
 import { COLUMNS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
+import { from as since, mul, normalize } from '../../packages/motion/quat.ts';
 import { LOW, STANCES, stances } from './stance.mjs';
 import { FPS, lowPass, readTake } from './take.mjs';
-import { readThings } from './things.mjs';
+import { readThings, unzip } from './things.mjs';
 
 const ROOT = resolve( import.meta.dirname, '../..' );
 const args = process.argv.slice( 2 );
@@ -34,19 +35,38 @@ const manifest = JSON.parse( readFileSync( join( import.meta.dirname, 'library.j
 const WAYS = Object.keys( manifest.ways ), BETWEEN = 255, HOLDS = WAYS.map( ( w ) => ( { hands: 3, shoulder: 2, side: 2, hip: 2 } )[ manifest.holds[ w ] ] ?? 0 ), RESTING = new Set( manifest.resting.map( ( w ) => WAYS.indexOf( w ) ) );
 const takes = resolve( ROOT, option( 'takes', 'artifacts/motion-takes' ) ), out = resolve( ROOT, option( 'out', 'public/characters/motions' ) );
 
-/** A take's file, or what was tracked beside it (`kind`: a source's `things` or `meta`). */
+async function download( url, file ) {
+
+	const answer = await fetch( url );
+	if ( ! answer.ok ) throw Object.assign( new Error( `${ url }: ${ answer.status }; downloaded by hand, it goes to ${ file }` ), { exit: 2 } );
+	mkdirSync( dirname( file ), { recursive: true } );
+	writeFileSync( `${ file }.part`, Buffer.from( await answer.arrayBuffer() ) );
+	renameSync( `${ file }.part`, file );
+
+}
+
+/** A take's file, or what was tracked beside it (`kind`: a source's `things` or `meta`). A source that
+ * is published as one `archive` is unpacked whole, from `archive.zip` in its folder. */
 async function fetched( source, take, kind = 'url' ) {
 
-	const file = join( takes, source, `${ take }${ { url: '.bvh', things: '.objects.npz', meta: '.meta.json' }[ kind ] }` );
-	if ( ! existsSync( file ) ) {
+	const file = join( takes, source, `${ take }${ { url: '.bvh', things: '.objects.npz', meta: '.meta.json' }[ kind ] }` ), { archive } = manifest.sources[ source ];
+	if ( existsSync( file ) ) return file;
+	if ( archive ) {
 
-		const url = manifest.sources[ source ][ kind ].replace( '{take}', take ).replace( '{subject}', take.split( '_' )[ 0 ].padStart( 3, '0' ) );
+		const zip = join( takes, source, 'archive.zip' );
+		if ( ! existsSync( zip ) ) {
+
+			console.log( `downloading ${ source }` );
+			await download( archive, zip );
+
+		}
+		for ( const [ name, content ] of unzip( readFileSync( zip ), ( n ) => n.endsWith( '.bvh' ) ) ) writeFileSync( join( takes, source, basename( name ) ), content() );
+		if ( ! existsSync( file ) ) throw Object.assign( new Error( `${ archive } holds no ${ take }` ), { exit: 2 } );
+
+	} else {
+
 		console.log( `downloading ${ source } ${ take }${ kind === 'url' ? '' : `'s ${ kind }` }` );
-		const answer = await fetch( url );
-		if ( ! answer.ok ) throw Object.assign( new Error( `${ url }: ${ answer.status }` ), { exit: 2 } );
-		mkdirSync( dirname( file ), { recursive: true } );
-		writeFileSync( `${ file }.part`, Buffer.from( await answer.arrayBuffer() ) );
-		renameSync( `${ file }.part`, file );
+		await download( manifest.sources[ source ][ kind ].replace( '{take}', take ).replace( '{subject}', take.split( '_' )[ 0 ].padStart( 3, '0' ) ), file );
 
 	}
 	return file;
@@ -231,10 +251,27 @@ function parts( take, ways, from, to, whole ) {
 /** The joints that hold a load, and how quickly held arms shift (Hz): what is quicker is the tread of
  * the steps they were captured with. */
 const ARM = [ 'Shoulder', 'UpperArm', 'LowerArm', 'Hand' ], SHIFT = 1;
+const TRUNK = [ J.spine, J.chest, J.neck, J.head ];
+
+/** A joint's mean turn over some frames. */
+function meanTurn( local, joint, from, to ) {
+
+	const sum = [ 0, 0, 0, 0 ];
+	for ( let f = from; f < to; f ++ ) {
+
+		const q = local.subarray( ( f * COUNT + joint ) * 4, ( f * COUNT + joint + 1 ) * 4 ), sign = q[ 3 ] < 0 ? - 1 : 1;
+		for ( let k = 0; k < 4; k ++ ) sum[ k ] += q[ k ] * sign;
+
+	}
+	normalize( sum, 0 );
+	return sum;
+
+}
 
 /** A take walked as it is, with its arms (or the one named) as another take holds them over `cut`
- * (seconds), gone through to and fro. People carry at a stroll in a capture's small room; their legs
- * under a load go as they do without one. */
+ * (seconds), gone through to and fro, and its trunk held as it is held there: a body leans against
+ * what it carries. People carry at a stroll in a capture's small room; their legs under a load go as
+ * they do without one. */
 function carrying( take, held, { cut, arm } ) {
 
 	const joints = ( arm ? [ arm ] : [ 'left', 'right' ] ).flatMap( ( side ) => ARM.map( ( part ) => J[ side + part ] ) );
@@ -259,6 +296,15 @@ function carrying( take, held, { cut, arm } ) {
 		for ( let k = 0; k < 4; k ++ ) local[ ( f * COUNT + j ) * 4 + k ] = q[ k ] / l;
 
 	} );
+	// (the trunk goes on moving with the steps, about how it is held under the load)
+	for ( const j of TRUNK ) {
+
+		const own = meanTurn( take.local, j, 0, count ), under = meanTurn( held.local, j, from, from + last + 1 ), back = [ 0, 0, 0, 1 ];
+		since( back, 0, own, 0, [ 0, 0, 0, 1 ], 0 );
+		mul( back, 0, under, 0, back, 0 );
+		for ( let f = 0; f < count; f ++ ) mul( local, ( f * COUNT + j ) * 4, back, 0, local, ( f * COUNT + j ) * 4 );
+
+	}
 	return { ...take, local };
 
 }
@@ -266,7 +312,7 @@ function carrying( take, held, { cut, arm } ) {
 async function build( name ) {
 
 	const set = manifest.sets[ name ];
-	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, holds: manifest.holds, stretches: [], frames: 0 };
+	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, holds: manifest.holds, stretches: [], frames: 0 };
 	const columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map();
 	for ( const stretch of set.stretches ) {
 

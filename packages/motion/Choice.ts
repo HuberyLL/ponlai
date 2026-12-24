@@ -191,23 +191,32 @@ export class Choice {
 
 	/** The nearest frame that leads to one of some arrivals, or follows it, within `most`. `holding`:
 	 * whether the body's hands hold a load, as the frame's must. `until`: how far past the arrival
-	 * itself its frames are looked at. `not`: frames [ from, to ] left out. */
-	toward( query: Float32Array, arrivals: readonly Arrival[], goal: Goal | null, sides: readonly boolean[], holding: boolean, most: number, { until = Infinity, not }: { until?: number; not?: readonly [ number, number ] } = {} ): Found | null {
+	 * itself its frames are looked at. `not`: frames [ from, to ] left out. `again`: what each arrival
+	 * costs this body beside that. */
+	toward( query: Float32Array, arrivals: readonly Arrival[], goal: Goal | null, sides: readonly boolean[], holding: boolean, most: number, { until = Infinity, not, again }: { until?: number; not?: readonly [ number, number ]; again?: ArrayLike<number> } = {} ): Found | null {
 
 		const { contact } = this.library, longest = longestOf( arrivals );
 		let found: Found | null = null, best = most;
 		for ( const mirrored of sides ) {
 
 			const q = this.seen( query, mirrored );
-			for ( const a of arrivals ) for ( let f = a.lead, end = Math.min( a.at + until, a.end ); f < end; f += EVERY ) {
+			for ( let i = 0; i < arrivals.length; i ++ ) {
 
-				if ( contact[ f ] >> 2 > 0 !== holding || not && f >= not[ 0 ] && f <= not[ 1 ] ) continue;
-				const coming = this.coming( a, f, mirrored, goal, longest );
-				if ( coming >= best ) continue;
-				const cost = coming + this.distance( q, f, FROM.feet, FROM.rise, best - coming );
-				if ( cost >= best ) continue;
-				best = cost;
-				found = { frame: f, mirrored, cost, arrival: a };
+				const a = arrivals[ i ], more = again?.[ i ] ?? 0;
+				if ( more >= best ) continue;
+				for ( let f = a.lead, end = Math.min( a.at + until, a.end ); f < end; f += EVERY ) {
+
+					if ( contact[ f ] >> 2 > 0 !== holding || not && f >= not[ 0 ] && f <= not[ 1 ] ) continue;
+					const coming = this.coming( a, f, mirrored, goal, longest ) + more;
+					if ( coming >= best ) continue;
+					let cost = coming + this.distance( q, f, FROM.feet, FROM.rise, best - coming );
+					// (one that leads nowhere in particular is to set off where the body is to go)
+					if ( ! goal && cost < best ) cost += this.distance( q, Math.max( f, a.at ), 0, FROM.feet, best - cost );
+					if ( cost >= best ) continue;
+					best = cost;
+					found = { frame: f, mirrored, cost, arrival: a };
+
+				}
 
 			}
 

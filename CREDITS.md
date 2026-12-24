@@ -95,9 +95,14 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
 - *RoboMoCap*, BitRobot, [huggingface.co/datasets/BitRobot/robomocap](https://huggingface.co/datasets/BitRobot/robomocap)
   ([arXiv 2611.10994](https://arxiv.org/abs/2611.10994)), CC-BY-4.0:
   `public/characters/motions/man.motion`, `woman.motion`, `man.more.motion` and `woman.more.motion`
-  are built from its takes, and the lifting of logs in `work.motion`, which
-  `tools/motion/library.json` names; changed: cut, low-passed, carried to one skeleton, and in the
-  carrying the arms of one take joined to the walk of another.
+  are built from its takes, and part of `work.motion` (the lifting of logs, and work at the ground),
+  which `tools/motion/library.json` names; changed: cut, low-passed, carried to one skeleton, and in
+  the carrying the arms and the trunk's hold of one take joined to the walk of another.
+- *Motion Capture Benchmark of Industrial Tasks for Ergonomic Assessment and European Historic
+  Crafts*, Olivas-Padilla, Manitsaris, Glushkova and Menychtas,
+  [doi.org/10.5281/zenodo.6472155](https://doi.org/10.5281/zenodo.6472155), CC-BY-4.0: part of
+  `public/characters/motions/work.motion` (the work at the ground of the mastic growers), whose takes
+  `tools/motion/library.json` names; changed: cut, low-passed and carried to one skeleton.
 - *CMU Graphics Lab Motion Capture Database*, Carnegie Mellon University,
   [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), through Bruce Hahne's MotionBuilder-friendly BVH
   release: free for all uses, and it may be included in products but not resold directly, even

@@ -23,8 +23,10 @@ Four steps, each in one place:
 2. **The choice** ([Choice.ts](Choice.ts)). Motion matching, with one question asked in two ways: the
    moment nearest to how the body now is whose next second goes where its own is to, or the one that
    leads to an arrival nearest to the place it is to be at, facing as asked. Whichever is nearer is
-   gone on from. Walking up, turning, stopping, sitting down, lying down and bending for a load are the
-   same search, so there is no state for any of them and no table of transitions.
+   gone on from. What a body did a short while ago lies further off for it, the more so the more
+   lately it was, so at its work it goes through what the library has. Walking up, turning, stopping,
+   sitting down, lying down and bending for a load are the same search, so there is no state for any
+   of them and no table of transitions.
 3. **The inertia** ([Inertia.ts](Inertia.ts)). When the body goes on from another moment, what it
    differs by, in pose and in speed, dies away over a few tenths of a second. It is the only place
    where one motion passes into another, so nothing else can make a pose jump.

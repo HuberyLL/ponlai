@@ -10,14 +10,15 @@ node tools/motion/build-library.mjs --set man --report   # one
 ```
 
 It runs in Node.js alone, some ten seconds a set, and downloads the takes it lacks from their
-publishers. The same manifest gives the same files. The takes' terms and credits are in
+publishers; where one refuses a script, it says where the file goes once it is downloaded by hand.
+The same manifest gives the same files. The takes' terms and credits are in
 [CREDITS.md](../../CREDITS.md).
 
 ## The sets
 
 A set is one performer's, so that all of a figure's motion has one body's weight and pace: `man`, `woman`,
-and `work`, the work with tools, the low work and a log's lifting, which both share, by other performers. A
-figure is given its own set and `work` together (`packages/island/characters/Motions.ts`).
+and `work`, the work with tools, most of the low work and a log's lifting, which both share, by other
+performers. A figure is given its own set and `work` together (`packages/island/characters/Motions.ts`).
 
 `man.more` and `woman.more` hold the ways no job of the game asks for yet (running, a load shared by two,
 kneeling, dancing). The motion preview shows them, and the game does not load them. A job that comes to
@@ -25,11 +26,13 @@ need one moves its stretches to the performer's own set.
 
 ## The manifest
 
-- `sources`: where a take is downloaded from, what was tracked beside it (`things`), and the low-pass its
-  motion is given (Hz).
+- `sources`: where a take is downloaded from (`url`, or the one `archive` that holds every take), what was
+  tracked beside it (`things`), and the low-pass its motion is given (Hz). How a source writes its
+  takes, its joints' names and its T pose, is `take.mjs` `SOURCES`.
 - `ways`: the ways of moving, each with what the body does in it. A way says how a body moves, never
   what for: the test of a new one is that two unlike jobs could use it.
-- `resting`: the ways a body stays in as long as asked, to and fro through the capture.
+- `resting`: the ways a body stays in as long as asked, to and fro through the capture. In any other
+  made on the spot it does something, and goes on to another stretch of it.
 - `handed`: the ways one hand leads in, mirrored for the left-handed alone; any other is mirrored
   freely.
 - `holds`: the ways in which something is held, and by what: both `hands`, a `shoulder`, a hand at the
@@ -57,8 +60,8 @@ Standing still for long is cut out of a stretch by itself, but for a take of not
 where both its feet are off the ground for some frames at each stride, however quick it goes.
 
 `arms` is for loads. A capture's room is small, and people carry in it at half their walking pace;
-sped up, that would read as hurry. The legs and the trunk are the same performer's ordinary walk,
-and only the arms, which a load holds still, are the carrying's.
+sped up, that would read as hurry. The steps are the same performer's ordinary walk; the arms, which a
+load holds still, are the carrying's, and so is how the trunk is held against the load.
 
 ## Adding motion
 

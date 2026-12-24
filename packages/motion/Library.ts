@@ -72,8 +72,6 @@ const PIECE = 1024;
 /** how slow (legs a second) a body is that stays as it is, and its hands where they are not at its sides;
  * the shortest stand (s) */
 const STILL = 0.08, IDLE = 0.35, STAND = 0.7;
-/** the share of a way's frames in which a body is so that is at rest in it */
-const CALM = 0.7;
 /** the height of the hips (legs) over which a body is on its feet */
 const STOOD = 0.92;
 /** the mean pace (legs a second) from which a way of moving goes with travelling */
@@ -93,6 +91,21 @@ export const newPose = (): Pose => ( { turns: new Float32Array( COUNT * 4 ), hip
 
 const _at = new Int32Array( 4 ), _w = new Float64Array( 4 ), _v = new Float64Array( 3 );
 
+/** The longest part of a run in which the body stays at its place; all of it where it never does. */
+function longest( calm: Uint8Array, run: Run ): Run {
+
+	let found: Run | null = null;
+	for ( let f = run.start; f < run.end; f ++ ) {
+
+		const start = f;
+		while ( f < run.end && calm[ f ] ) f ++;
+		if ( f > start && ( ! found || f - start > found.end - found.start ) ) found = { start, end: f };
+
+	}
+	return found ?? run;
+
+}
+
 export class Library {
 
 	readonly fps: number;
@@ -100,6 +113,8 @@ export class Library {
 	readonly ways: readonly string[];
 	/** whether one hand leads in a way of moving: the right one, and the left in the mirror image */
 	readonly handed: readonly boolean[];
+	/** whether a body stays in a way of moving as it is; in the others it does something */
+	readonly rests: readonly boolean[];
 	/** how a way of moving holds a load (null: its hands are free) */
 	readonly holds: readonly ( Hold | null )[];
 	/** whether a way of moving goes with travelling; the others are made on the spot */
@@ -154,6 +169,7 @@ export class Library {
 		this.fps = first.fps;
 		this.ways = first.ways;
 		this.handed = first.ways.map( ( name ) => first.handed.includes( name ) );
+		this.rests = first.ways.map( ( name ) => first.resting.includes( name ) );
 		this.holds = first.ways.map( ( name ) => ( first.holds[ name ] ?? null ) as Hold | null );
 		const n = this.frames = raws.reduce( ( s, r ) => s + r.header.frames, 0 );
 		const stretches: Stretch[] = [];
@@ -271,10 +287,11 @@ export class Library {
 
 	}
 
-	// where the captures' bodies come to: `calm` says of a frame whether the body stays as it is
+	// where the captures' bodies come to. `calm`: of each frame, 1 where the body stays at its place, 2
+	// where it stays as it is, its hands too
 	private arrive( calm: Uint8Array, palms: Float32Array ): void {
 
-		const { runs, travels, contact, stretches, fps } = this, H = 3, pose = newPose(), places = new Float32Array( COUNT * 3 ), turns = new Float32Array( COUNT * 4 );
+		const { runs, travels, rests, contact, stretches, fps } = this, H = 3, pose = newPose(), places = new Float32Array( COUNT * 3 ), turns = new Float32Array( COUNT * 4 );
 		const arrival = ( at: number, lead: number, end: number, stays: boolean, load = false ): Arrival => {
 
 			let stood = at;
@@ -296,13 +313,13 @@ export class Library {
 
 				// (what leads up to it begins no earlier than the way was last left)
 				const first = stretches[ this.stretch[ r.start ] ].start, left = Math.max( first, i ? own[ i - 1 ].end : 0 );
-				let rests = 0;
-				for ( let f = r.start; f < r.end; f ++ ) rests += calm[ f ];
-				enters.push( arrival( r.start, this.leads( r.start, left ), r.end, ! travels[ w ] && rests > ( r.end - r.start ) * CALM ) );
+				// (it is at rest from when it has settled: its shifting about before that is on the way there)
+				const at = rests[ w ] ? longest( calm, r ) : r;
+				enters.push( arrival( at.start, this.leads( at.start, left ), at.end, rests[ w ] ) );
 				for ( let f = r.start + H; travels[ w ] && f < r.end - H; f ++ ) {
 
 					const start = f;
-					while ( f < r.end - H && calm[ f ] ) f ++;
+					while ( f < r.end - H && calm[ f ] === 2 ) f ++;
 					if ( f - start >= STAND * fps ) stands.push( arrival( start, this.leads( start, Math.max( first, stands.length ? stands[ stands.length - 1 ].at + 1 : 0 ) ), f, true ) );
 
 				}
@@ -482,8 +499,8 @@ export class Library {
 			if ( f > s.start ) this.moved[ f ] = this.moved[ f - 1 ] + ( step( 4 ) + step( 5 ) ) / 2 + Math.abs( va ) / this.fps * TURNING;
 			// it stays where it is, and so do its hands and its head
 			const swift = ( to: number ) => Math.hypot( out[ o + to ], out[ o + to + 1 ], out[ o + to + 2 ] );
-			const stays = Math.hypot( vx, vz ) < STILL && Math.abs( va ) < STILL * 3 && ( ( this.contact[ f ] & 3 ) === 3 || seen[ f * W + tips.length * 3 + 1 ] < 0.6 );
-			calm[ f ] = stays && Math.max( swift( FROM.handsSpeed ), swift( FROM.handsSpeed + 3 ) ) < IDLE ? 1 : 0;
+			const stays = Math.hypot( vx, vz ) < STILL && Math.abs( va ) < STILL * 3, down = ( this.contact[ f ] & 3 ) === 3 || seen[ f * W + tips.length * 3 + 1 ] < 0.6;
+			calm[ f ] = ! stays ? 0 : down && Math.max( swift( FROM.handsSpeed ), swift( FROM.handsSpeed + 3 ) ) < IDLE ? 2 : 1;
 
 		}
 		this.arrive( calm, palms );

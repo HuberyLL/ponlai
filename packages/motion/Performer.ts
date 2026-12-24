@@ -79,7 +79,7 @@ export interface Figure {
 	bearing?: ArrayLike<number> | null;
 }
 
-const LN2 = 0.6931471805599453;
+const LN2 = 0.6931471805599453, GOLDEN = 0.6180339887498949;
 /** seconds: what the followed place lags the body's by is made up in the first, and what it faces off
  * by halves in the second */
 const FOLLOW = 0.35, FACE = 0.22;
@@ -104,6 +104,9 @@ const THERE = 0.35, SIGHT = 6;
 const LAST = 6;
 /** times to and fro after which a body at rest goes on to another rest as near as OTHER */
 const ROUNDS = 2, OTHER = 2.5;
+/** what it costs a body at work to come to the same moment again at once, and the seconds in which it
+ * forgets half of that; how long ago at most a body put somewhere takes itself to have come to one */
+const AGAIN = 2, FORGETS = 90, LONG_AGO = 180;
 /** how freely a load is put down about its place, against how exactly a body sits */
 const FREELY = 5;
 /** the height (legs) under which the captures' loads lie on the ground */
@@ -168,6 +171,12 @@ export class Performer {
 	// seconds since the last search, and those it has waited where it can come to what it goes for
 	private since = 0;
 	private waited = 0;
+	// the seconds it has moved, and when it was last at each arrival; those it never came to count as
+	// long ago each by its own `pick`, so no two bodies go about a thing in the same order
+	private age = 0;
+	private pick = 0;
+	private readonly left = new Map<Arrival, number>();
+	private readonly again: number[] = [];
 	// it goes back through its stay at rest, and how often it has turned round there
 	private back = false;
 	private rounds = 0;
@@ -277,10 +286,13 @@ export class Performer {
 	put( place: Readonly<Place>, way: string, pick: number, load: Load | null, ground: Ground ): void {
 
 		const { library } = this, asked = this.wayOf( way ), goes = library.travels[ asked ], w = goes && load ? this.wayOf( load.way ) : asked;
-		const still = library.comes[ w ].filter( ( a ) => a.still ), a = still[ Math.floor( pick * still.length ) ] ?? library.enters[ w ][ 0 ];
+		const still = library.comes[ w ].filter( ( a ) => a.still ), enters = library.enters[ w ], a = still[ Math.floor( pick * still.length ) ] ?? enters[ Math.floor( pick * enters.length ) ];
 		this.at = a.still ? Math.floor( a.at + pick * 7919 % 1 * ( a.end - 1 - a.at ) ) : a.at;
 		this.mirrored = library.handed[ w ] ? this.leftHanded : Math.floor( pick * 1024 ) % 2 === 1;
 		this.arrival = a;
+		this.pick = pick;
+		this.age = 0;
+		this.left.clear();
 		this.wished = '';
 		this.since = this.stride = this.waited = this.rounds = 0;
 		this.back = false;
@@ -312,6 +324,8 @@ export class Performer {
 		this.travel( dt, was );
 		this.inertia.step( dt );
 		this.since += dt;
+		this.age += dt;
+		if ( this.arrival && this.at >= this.arrival.at ) this.left.set( this.arrival, this.age );
 		this.choose( rate, intent, anew, ground );
 
 		library.sample( this.at, this.mirrored, this.pose );
@@ -744,7 +758,7 @@ export class Performer {
 
 		}
 		const near = wish.goal === null || Math.hypot( wish.goal.x - place.x, wish.goal.z - place.z ) < SIGHT * body.leg;
-		if ( near ) best = choice.toward( query, arrivals, goal, this.sides( wish.way ), holding, least, { until: wish.height !== null ? - COMING : arrivals === entering ? 1 : Infinity, not: restless ? [ here.at, here.end ] : undefined } ) ?? best;
+		if ( near ) best = choice.toward( query, arrivals, goal, this.sides( wish.way ), holding, least, { until: wish.height !== null ? - COMING : arrivals === entering ? 1 : Infinity, not: restless ? [ here.at, here.end ] : undefined, again: library.travels[ wish.way ] || library.rests[ wish.way ] ? undefined : this.familiar( arrivals ) } ) ?? best;
 		if ( restless ) this.rounds = 0;
 		if ( ! best || best.mirrored === mirrored && Math.abs( best.frame - frame ) < 4 ) {
 
@@ -753,6 +767,18 @@ export class Performer {
 
 		}
 		this.follow( best, rate );
+
+	}
+
+	// What each arrival at its work costs for having been come to not long ago: a person does not do the
+	// same over again, though it is what lies nearest to how they are. (Where it stands, sits or lies
+	// it keeps to what brings it there best.)
+	private familiar( arrivals: readonly Arrival[] ): readonly number[] {
+
+		const { again, left, pick, age } = this;
+		again.length = arrivals.length;
+		for ( let i = 0; i < arrivals.length; i ++ ) again[ i ] = AGAIN * 2 ** ( ( ( left.get( arrivals[ i ] ) ?? - ( pick + i * GOLDEN ) % 1 * LONG_AGO ) - age ) / FORGETS );
+		return again;
 
 	}
 

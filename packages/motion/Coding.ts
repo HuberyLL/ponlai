@@ -34,6 +34,8 @@ export interface Header {
 	ways: string[];
 	/** those one hand leads in, which is the right one in every capture */
 	handed: string[];
+	/** those a body stays in as it is, to and fro through the capture */
+	resting: string[];
 	/** those in which it holds a load, and what holds it (Library.ts `Hold`) */
 	holds: Record<string, string>;
 	stretches: Stretch[];
