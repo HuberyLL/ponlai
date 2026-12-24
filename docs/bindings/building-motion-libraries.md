@@ -17,9 +17,10 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
 
 ## Takes
 
-- Two datasets, their terms in [CREDITS.md](../../CREDITS.md): RoboMoCap (optical, 120 frames a
+- Three datasets, their terms in [CREDITS.md](../../CREDITS.md): RoboMoCap (optical, 120 frames a
   second, 14 performers; the takes are named `<family>/<primitive>/session_<n>`) for a man's and a
-  woman's own sets, and the CMU database for the work with tools and low at the ground.
+  woman's own sets, the CMU database (optical) for the work with tools and low at the ground, and the
+  mastic growers' part of a set of crafts (a suit of inertial sensors) for more of the latter.
 - Its performers walk at up to about 1.5 leg lengths a second, and the takes that show a load carried
   that quickly are few; the game's islanders walk at 1.3 m a second on screen, about 1 with a load
   (`packages/game/sim/types.ts`, `WALK_SPEED`).
@@ -28,22 +29,26 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
 
 ## Build
 
-- [The library's manual](../../tools/motion/README.md): the manifest's fields, the build, and how a
-  take is added.
+- [The library's manual](../../tools/motion/README.md): the manifest's fields, the build, what is put right
+  in a take and how it comes on to the standard body, and how a take is added.
 - The files are assets: a new build is a new release (`tools/repo/assets.mjs`).
 
 ## Runtime
 
 - [The motion package](../../packages/motion/README.md). Its limits are constants at the head of the file
   they belong to: how a body gathers speed and is drawn to its place in `Performer.ts`, what an arrival
-  off its place costs in `Choice.ts`, the features' weights in `Library.ts`, the feet's in `Feet.ts`,
-  the hands' and the load's in `Hands.ts`, how a thing is held in `Load.ts`, how far an arm and a finger go in
-  `Arm.ts` and `Fingers.ts`.
+  off its place costs in `Choice.ts`, the features' weights in `Library.ts`, how quickly one capture passes
+  into another in `Inertia.ts`, how easily each joint gives way and how far it goes in `Fit.ts`, what counts as
+  touching in `Touch.ts`, the feet's in `Feet.ts`, the hands' and the load's in `Hands.ts`, how a thing is held in
+  `Load.ts`, how far a finger goes in `Fingers.ts`, over how long the fit's changes are averaged in `Shown.ts`.
 - The figures: `packages/island/characters/Motions.ts` (which files, which bone is which joint) and
   `Villagers.ts`; the game's `packages/game/view/VillagerView.ts` draws a load where the body has it.
 
 ## Check
 
+- `node tools/motion/verify-moves.mjs` plays every way and every thing carried on the game's own figures and reads
+  their skin: what is in what, how the feet stand, what starts too suddenly. `--all --table` prints the worst
+  moment of each, for finding what to mend first; `--faults` runs its planted faults. `npm run check` runs it.
 - `node tools/game/verify-bodies.mjs` plays a day with each library; `--trace man` prints it, for
   reading where a fault begins, and `--faults` runs its planted faults. `npm run check` runs it.
 - `node tools/motion/verify-holds.mjs` has bodies of four kinds carry each thing of `app/motions/things.ts`;

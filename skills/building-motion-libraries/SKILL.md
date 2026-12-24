@@ -1,6 +1,6 @@
 ---
 name: building-motion-libraries
-description: Makes characters move as people do from a library of captured human motion, by motion matching, inertialization and foot locking, and finds what is wrong when a figure's feet slide, its pose pops between two motions, it marks time in half steps, freezes mid-stride, glides to its place, falls behind, works or sits a metre off, or walks at a hurried or dragging pace. Sorts the motion by how the body moves rather than by what the game does, chooses takes by performer, licence and speed, cuts and marks them from a manifest, keeps every transition in one place, never plays a capture faster to go faster, and reads every joint of a played day of the game before a sheet of stills is looked at. Use whenever human characters are animated in a real-time game or renderer (three.js first), when motion capture is chosen, cut or added, when hand-joined animation clips or state machines are to be replaced, or when a character's movement is said to be stiff, sliding, jumpy or unnatural.
+description: Makes characters move as people do from a library of captured human motion, by motion matching, inertialization and one fit of the whole body, and finds what is wrong when a figure's hands go through its body or are twisted, its feet slide or hover, its pose pops or quickens for a moment, it marks time in half steps, glides to its place, falls behind, works or sits a metre off, or walks at a hurried pace. Sorts the motion by how the body moves rather than by what the game does, chooses takes by performer, licence and speed, cuts and marks them from a manifest, keeps every transition in one place, never plays a capture faster to go faster, and reads every joint of a played day before a sheet of stills is looked at. Use whenever human characters are animated in a real-time game or renderer (three.js first), when motion capture is chosen, cut or added, when hand-joined animation clips or state machines are to be replaced, or when a character's movement is said to be stiff, sliding, jumpy or unnatural.
 ---
 
 # Building motion libraries
@@ -8,7 +8,8 @@ description: Makes characters move as people do from a library of captured human
 A figure looks alive when every moment of it follows from the last as a person's would. Clips
 joined by hand get there one join at a time and break with each new action. The method here: a large
 library of what people did, a search that goes on from the nearest moment of it, one place where
-motions pass into each other, and a last small fit to the ground.
+motions pass into each other, and one fit of the whole body to its own proportions, the ground and what
+it holds.
 
 ## Rules for the whole task
 
@@ -23,6 +24,10 @@ motions pass into each other, and a last small fit to the ground.
   difference die away. A second blend anywhere else is a defect.
 - One performer for one figure. Two people's gaits joined read as two people, however smooth the
   join.
+- A pose is not its joint angles. Copied to a body with shorter arms they put its hands in its thighs, and
+  each limb put right afterwards puts another wrong. A pose is also what touches what: read that from the
+  captured body, and fit the whole figure to it at once. This holds twice, as a take comes on to the
+  library's body and as the library comes on to a figure.
 - Coming to a place is captured motion too. Standing still, sitting down, lying down, bending for a load
   and letting go of it are one thing: a moment a body comes to, with the way there before it. One search
   finds them all; a state or a rule for each is the thing that breaks.
@@ -73,8 +78,16 @@ beat to match.
 
 - Low-pass at the capture's rate, forward and backward, on each joint's turn as a quaternion, before
   frames are thinned: 6 Hz for everyday motion, 10 to 12 for blows and throws.
-- Bring every take onto one skeleton and one unit: lengths in leg lengths, time in the performer's
-  own seconds. A smaller body then runs its time quicker by the root of the ratio of legs.
+- Find what the capture's solver has wrong before anything is built on it. Markers say where a bone points and
+  hardly how it is turned about its length: take the hinge of an elbow and a knee from the bones'
+  directions; read a palm's turn as one angle of the whole forearm, and share it with the wrist last of
+  all; take a hand bent past a person's range for one whose markers were lost.
+- Read the floor from the feet that stand on it, and each foot from how it stands. A room's floor is often
+  a degree off level in the capture's axes, which is centimetres a few metres on: one height for a whole take
+  leaves feet hovering.
+- Bring every take onto one body by the fit of step 4, with the performer on his own bones as the captured
+  person, and to one unit: lengths in leg lengths, time in the performer's own seconds. A smaller body then
+  runs its time quicker by the root of the ratio of legs.
 - The root is the hips' place on the ground and the way they face, both smoothed over a stride.
 - Mark each frame with its way from the body's own stance, not by hand; frames between two ways are
   ways in and out. Fail the build when a stretch does not show what the manifest says.
@@ -96,15 +109,25 @@ beat to match.
   as asked. For the second, what the arrival would end off the place by is a cost beside the pose's.
 - An arrival for hands is where the load is, not where the feet are: the captured hands' spot, moved ahead
   by the load's own depth, so that it is never taken from or laid on the feet.
-- Pass by inertialization: the offset in pose and in speed at the change, dying away as a critically
-  damped spring, quicker for near poses.
-- Lock a planted foot where it was put down and let it go when it is dragged; bend the leg to it with
-  its knee kept in its plane.
+- Pass by inertialization: the offset in pose and in speed at the change, dying away with the least jerk, the
+  longer the further it is. A spring is quickest at its start, and that is seen as a twitch.
+- Lock a planted foot where it was put down and let it go when it is dragged.
 - Make up what an arrival is off by over all that the body still moves until then, never over time alone:
   a body that stands still is not to glide.
-- Work out the hands and the load together: the load from the captured hands, clear of the body by its
-  own size, then the palms onto its sides. Let it leave the ground and come down to it by an offset that
-  dies away.
+- What both hands hold goes a way of its own between the ground and where it is carried, clear of the body by its
+  own size, as a person moves a thing (the least jerk, the longer the further); the palms are asked to be on it.
+- Fit last, in one solve over all joints (damped least squares) that starts from the captured pose and asks for
+  all of it together: planted feet, palms on the load, hands at the face or the knee as far from it as the
+  captured ones, no part in another, each passing the other on the side the captured one does.
+- Average only what the fit changes, over a tenth of a second and more to either side, and pass the captured pose
+  through as it is. The body has to be worked out so much ahead of what is drawn; then a correction comes and
+  goes unseen.
+- Give the fit only what goes smoothly. What can change at once (the ground at a step's edge, the side a thing is
+  on) is asked of it, so that it is averaged with the rest.
+- Read what is asked from the captured pose, never from the fit's own answer: a body that answers to itself stays
+  in a bad pose once it is in one.
+- Keep and average the changes as quaternions. An axis times an angle turns into its opposite at half round, and the
+  mean of the two is no turn at all.
 
 ### 5. Read a day of it (binding: Check)
 
@@ -114,6 +137,10 @@ performer. Read every joint every frame, and judge:
 | Measure | What it reads | A usual cause |
 | --- | --- | --- |
 | Jump | A joint's speed changing by several m/s in a frame | A change of capture beside the one place for it |
+| Sudden | A joint that quickens more than the captured one does about then | An offset taken in at once; what the fit changes not averaged |
+| Through | How deep a part of the skin is in another, in what is held or in the ground | Joint angles copied to other proportions; limbs bent one after another |
+| Wrist | How far a hand is bent and turned on its forearm | Markers lost in the take; the palm's turn put on the wrist alone |
+| Hover | A standing foot's sole over its ground | The floor of the take taken for level |
 | Slip | The share of planted frames in which the toes move | A pull toward the place that is no share of the travel; a body asked for more than its captures reach |
 | Half steps | A moment played again less than a stride after | A wish the way's captures do not reach |
 | Behind | How far the body trails where it should be | The same; or a way down and up longer than the game allows for |
@@ -122,8 +149,13 @@ performer. Read every joint every frame, and judge:
 | Seat | How far from the seat it comes to rest, and from how far off it goes down | The way down not corrected; an arrival taken up too far from its place |
 | Load | Its speed's change in a frame, how far off the ground it lies, a foot in it, a palm off it | The load fitted apart from the hands; its size left out of where the body stands |
 
-Prove each with a planted fault: a figure drawn on its point, one whose inertia is dropped, one
-whose feet are left as captured.
+Read them from the skin that is drawn, not from the fit's own idea of how thick a body is, which would hide a
+fault in that. Prove each with a planted fault: a figure drawn on its point, one whose inertia is dropped, one whose
+feet are left as captured, one given the bare joint angles.
+
+Before a fault is mended, find the step that brings it in: read the same measure of the performer on his own bones,
+on the library's body, on the figure with the joint angles alone, after the fit and as drawn. The first that shows it
+is the one to change; a mend further on hides it in one motion and leaves it in the others.
 
 ### 6. Look (binding: Preview)
 
