@@ -66,8 +66,8 @@ struct Sheet {
 	eddy: f32,
 	seed: f32,
 	long_: f32,			// patches this many times longer than wide, along the wind
-	knob: f32,			// these two as a cloud's
-	crisp: f32,
+	torn: f32,			// g/m3 that eddies half a kilometre wide and finer add and take: they tear its edge
+	crisp: f32,			// as a cloud's
 	ebb: f32,			// g/m3 less far from the origin: the weather sits over the island, and the sky is lighter beyond it
 	rim: f32,			// m, how far out half of that is gone
 };
@@ -146,7 +146,10 @@ fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 	let size = vec3f( p.n ) * vec3f( p.cell, p.cell, p.tall );
 	let room = 0.4 * c.eddy * c.rough + 2.0 * p.cell;
 	if ( any( q < p.lo - room ) || any( q > p.lo + size + room ) ) { return p.far; }
-	if ( c.rough + c.knob == 0.0 ) { return rimmed( written( c, q ) + c.wet, c.crisp ); }
+	// Air has only begun to give up its water where a cloud begins: its foot melts away, whatever its head does. A page starts four
+	// cells under its cloud.
+	let crisp = c.crisp * smoothstep( 0.0, 350.0, q.z - p.lo.z - 4.0 * p.tall );
+	if ( c.rough + c.knob == 0.0 ) { return rimmed( written( c, q ) + c.wet, crisp ); }
 
 	let e = swirl( q + vec3f( 0.37, 0.71, 0.13 ) * c.seed * c.eddy, c.eddy, cell );
 	var r = q + e.xyz * c.rough;
@@ -160,7 +163,7 @@ fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 
 	}
 
-	return rimmed( written( c, r ) + c.wet, c.crisp );
+	return rimmed( written( c, r ) + c.wet, crisp );
 
 }
 
@@ -216,8 +219,25 @@ fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 	if ( q.z < p.lo.z - 80.0 || q.z > p.lo.z + p.tall * f32( p.n.z ) + 80.0 ) { return p.far; }
 	q = vec3f( ( s.turn.x * q.x + s.turn.y * q.y ) / s.wide, ( s.turn.x * q.y - s.turn.y * q.x ) / s.wide, q.z );
 	let out_ = smoothstep( 0.5, 1.5, length( w.xy ) / max( s.rim, 1.0 ) );
-	let damp = s.wet - s.ebb * out_ + s.swing * ( 2.0 * patches( vec2f( q.x / s.long_, q.y ) * s.wide / s.patch_, u32( s.seed ) ) - 1.0 );
-	if ( s.rough > 0.0 ) { q += swirl( q, s.eddy, cell ).xyz * s.rough; }
+	var damp = s.wet - s.ebb * out_ + s.swing * ( 2.0 * patches( vec2f( q.x / s.long_, q.y ) * s.wide / s.patch_, u32( s.seed ) ) - 1.0 );
+
+	if ( s.rough + s.torn > 0.0 ) {
+
+		let e = swirl( q, s.eddy, cell ).xyz;
+
+		if ( s.torn > 0.0 ) {
+
+			// Stirred air is damp here and dry there, the more so the wider the eddy. Where a layer is near its end that leaves rags
+			// of it and holes. A look at the block laid four times as wide; its numbers spread by 0.23 of a side.
+			let side = s.eddy * 4.0;
+			let texel = side / f32( textureDimensions( eddies ).x );
+			damp += s.torn * 4.2 * ( textureSampleLevel( eddies, around, q / side, log2( max( cell / texel, 1.0 ) ) ).x + 0.3 * e.x / s.eddy );
+
+		}
+
+		q += e * s.rough;
+
+	}
 
 	// six-sided pieces ( Heitz and Neyret 2018; Mikkelsen 2022 ): each place blends the three nearest, sharply
 	let u = q.xy / s.piece;
