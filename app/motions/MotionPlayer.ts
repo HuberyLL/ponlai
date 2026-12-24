@@ -16,9 +16,8 @@ import type { Villager } from '../../packages/island/index.ts';
 export const FRAME_RATE = 30;
 /** the figures step at the display's rate */
 const STEP = 1 / 60;
-/** seconds standing first, moving as asked at the place, and standing last; those in which a load is
- * taken up first, and put down last */
-const LEAD = 1, THERE = 10, TAIL = 2, TAKES = 4, LETS = 5;
+/** seconds standing first, and last; those in which a load is taken up first, and put down last */
+const LEAD = 1, TAIL = 2, TAKES = 4, LETS = 5;
 /** the game's walk (m/s) at its day of 1440 s (the game's sim/types.ts WALK_SPEED) */
 export const GAME_WALK = 1.3;
 /** where it is to be there, and at last */
@@ -56,6 +55,10 @@ export class MotionPlayer {
 	readonly root: THREE.Group;
 	readonly figure: Villager;
 	walkSpeed = GAME_WALK;
+	/** seconds it moves as asked at the place */
+	stays = 10;
+	/** which body it is, from 1: each goes through a way's captures in its own order (Performer.ts `put`) */
+	body = 1;
 	private way = 'free';
 	private readonly further: Choice;
 	private performer: Performer;
@@ -85,7 +88,7 @@ export class MotionPlayer {
 
 	}
 
-	/** Set again, a motion starts over: the way to take a new walk speed. */
+	/** Set again, a motion starts over: the way to take a new walk speed, stay or body. */
 	set( way: string ): void {
 
 		const { motions, rig } = this.figure;
@@ -113,7 +116,7 @@ export class MotionPlayer {
 
 	private get off(): number {
 
-		return this.there + ( this.way === 'free' || this.load ? 1 : THERE );
+		return this.there + ( this.way === 'free' || this.load ? 1 : this.stays );
 
 	}
 
@@ -143,7 +146,7 @@ export class MotionPlayer {
 		const n = Math.max( Math.round( this.wrap( time ) / STEP ), 1 ), { performer, root } = this;
 		if ( n < this.stepped || this.stepped === 0 ) {
 
-			performer.put( { x: 0, z: 0, turn: 0 }, 'free', 0.35, null, () => 0 );
+			performer.put( { x: 0, z: 0, turn: 0 }, 'free', ( 0.35 + ( this.body - 1 ) * 0.618 ) % 1, null, () => 0 );
 			this.stepped = 0;
 
 		}

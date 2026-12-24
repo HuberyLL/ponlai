@@ -26,7 +26,8 @@ export interface MotionPanelHooks {
 	setMotion( motion: string ): void;
 	setView( view: MotionView ): void;
 	setJoints( on: boolean ): void;
-	setWalkSpeed( speed: number ): void;
+	/** starts the motion over with the player's settings changed */
+	setPlayer( to: Partial<Pick<MotionPlayer, 'walkSpeed' | 'stays' | 'body'>> ): void;
 	/** false in the test mode */
 	gui: boolean;
 }
@@ -48,7 +49,7 @@ export class MotionPanel {
 	private readonly readout: HTMLElement;
 	private readonly bar: HTMLElement;
 	private readonly cursor: HTMLElement;
-	private readonly controls: { time: number; walkSpeed: number };
+	private readonly controls: { time: number; walkSpeed: number; stays: number; body: number };
 	private readonly timeControl: ReturnType<GUI[ 'add' ]>;
 	private last = '';
 
@@ -73,7 +74,8 @@ export class MotionPanel {
 		} );
 
 		const gui = new GUI( { title: 'Motion preview' } );
-		this.controls = { time: state.time, walkSpeed: this.player.walkSpeed };
+		const { walkSpeed, stays, body } = this.player;
+		this.controls = { time: state.time, walkSpeed, stays, body };
 		gui.add( state, 'motion', [ ...hooks.motions ] ).name( 'motion' ).listen().onChange( ( m: string ) => hooks.setMotion( m ) );
 		gui.add( state, 'playing' ).name( 'play (space)' ).listen();
 		gui.add( { back: () => this.stepFrames( - 1 ) }, 'back' ).name( 'frame back (left)' );
@@ -82,7 +84,9 @@ export class MotionPanel {
 		this.timeControl = gui.add( this.controls, 'time', 0, this.player.length, 1 / FRAME_RATE ).name( 'time (s)' ).onChange( ( t: number ) => this.seek( t ) );
 		gui.add( state, 'view', [ ...VIEWS ] ).name( 'camera side' ).listen().onChange( ( v: MotionView ) => hooks.setView( v ) );
 		gui.add( state, 'joints' ).name( 'joints' ).listen().onChange( ( on: boolean ) => hooks.setJoints( on ) );
-		gui.add( this.controls, 'walkSpeed', 0.5, 3, 0.1 ).name( 'walk (m/s)' ).onFinishChange( ( v: number ) => hooks.setWalkSpeed( v ) );
+		gui.add( this.controls, 'walkSpeed', 0.5, 3, 0.1 ).name( 'walk (m/s)' ).onFinishChange( ( v: number ) => hooks.setPlayer( { walkSpeed: v } ) );
+		gui.add( this.controls, 'body', 1, 24, 1 ).name( 'which body' ).onFinishChange( ( v: number ) => hooks.setPlayer( { body: v } ) );
+		gui.add( this.controls, 'stays', 10, 180, 5 ).name( 'stays (s)' ).onFinishChange( ( v: number ) => hooks.setPlayer( { stays: v } ) );
 		if ( ! hooks.gui ) gui.hide();
 		window.addEventListener( 'keydown', ( e ) => {
 

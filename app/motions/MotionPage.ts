@@ -277,9 +277,9 @@ export async function startMotionPage( look: Look ): Promise<void> {
 
 				},
 				setJoints: showJoints,
-				setWalkSpeed: ( speed ) => {
+				setPlayer: ( to ) => {
 
-					player.walkSpeed = speed;
+					Object.assign( player, to );
 					setMotion( state.motion );
 
 				},
