@@ -1,10 +1,6 @@
 // What hangs in the forest: lianas wound of several stems, bare aerial roots, a mossy old vine, and
 // the nest ferns that perch on them.
-import type { Blade } from '../../render/vegetation/grown/Blade.ts';
-import type { PlantNumbers } from '../../render/vegetation/grown/Grown.ts';
-import type { Cluster, Ring } from '../../render/vegetation/grown/Ring.ts';
-import type { Shoot } from '../../render/vegetation/grown/Shoot.ts';
-import type { Rind, Sheet } from '../../render/vegetation/grown/Surface.ts';
+import type { Blade, Cluster, PlantNumbers, Rind, Ring, Rope, Sheet, Shoot } from '../../render/plants.ts';
 import { CUSHION_MOSS, ROUND_LEAF } from './Ground.ts';
 
 // ---- the nest fern: a funnel of straps of 45 to 65 cm by 6 to 7, their margins waved and scalloped,
@@ -33,7 +29,7 @@ export const NEST: Cluster = { kind: 'cluster', rings: [ LIVE, SKIRT, ROLLED, RI
 const YOUNG_NEST: Cluster = { kind: 'cluster', rings: [ LIVE, { ...SKIRT, count: [ 9, 17 ] }, { ...ROLLED, count: [ 6, 13 ] }, RIBBONS ] };
 
 const STRAP_SHEET: Sheet = {
-	kind: 'sheet', ages: [ [ 0.2, 0.33, 0.05 ], [ 0.12, 0.24, 0.036 ], [ 0.05, 0.125, 0.028 ], [ 0.21, 0.17, 0.035 ], [ 0.17, 0.062, 0.03 ], [ 0.115, 0.042, 0.022 ] ],
+	kind: 'sheet', ages: [ [ 0.2, 0.33, 0.05 ], [ 0.12, 0.24, 0.036 ], [ 0.05, 0.125, 0.028 ], [ 0.21, 0.17, 0.035 ], [ 0.24, 0.085, 0.038 ], [ 0.16, 0.058, 0.028 ] ],
 	through: [ 1.4, 1.35, 0.3 ], share: 0.46, gloss: 0.5, shine: 0.24, matt: 0.65, pale: 1.2,
 	paint: { veins: 'pinnate', outline: STRAP_OUTLINE, aspect: 5.4, pairs: 30, climb: 0.35, swing: 0.5, midrib: 0.1, quilt: 1.3, spots: 9, holes: 0.5, tiles: 4, size: 1024 }, relief: 0.0026, mottle: 0.26, vein: [ 1.2, 1.15, 1.1 ],
 };
@@ -75,7 +71,7 @@ const DRESS = [
 	{ member: HANGING_MOSS, repeat: 10, per: 70, slant: [ 0.2, 1.1 ], size: [ 0.6, 1.9 ], age: [ 0.35, 0.8 ], stands: { over: 0.35, share: 0.5 } },
 	{ member: TUFT, repeat: 5, per: 1.1, slant: [ - 0.4, 0.2 ], size: [ 0.6, 1.4 ], age: [ 0, 1 ] },
 	{ member: ROOTLET, repeat: 8, per: 9, slant: [ - 0.4, 1 ], size: [ 0.3, 1.6 ], age: [ 0.7, 1 ], stands: { over: 0.6, share: 0.5 } },
-] satisfies NonNullable<import( '../../render/vegetation/grown/Vine.ts' ).Rope[ 'dress' ]>;
+] satisfies NonNullable<Rope[ 'dress' ]>;
 export const TASSEL_FERN: PlantNumbers = { name: 'tassel-fern', habit: 'clump', rings: [ TASSELS ], crowns: [ 1, 1 ], spread: 0, vary: 0.12, surfaces: { stalk: ROUND_LEAF.surfaces.stalk, ...SURFACES } };
 export const LIANAS: PlantNumbers = {
 	name: 'lianas', habit: 'hanging', height: 9,

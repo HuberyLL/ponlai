@@ -2,11 +2,7 @@
 //
 // Sizes and counts are the living plants' (Nephrolepis, Cyclosorus and Dryopteris, Cyathea); the
 // three share one way of building a frond (packages/render/vegetation/grown/Shoot.ts).
-import type { Blade } from '../../render/vegetation/grown/Blade.ts';
-import type { PlantNumbers } from '../../render/vegetation/grown/Grown.ts';
-import type { Ring } from '../../render/vegetation/grown/Ring.ts';
-import type { Shoot } from '../../render/vegetation/grown/Shoot.ts';
-import type { Rind, Sheet } from '../../render/vegetation/grown/Surface.ts';
+import type { Blade, PlantNumbers, Rind, Ring, Sheet, Shoot } from '../../render/plants.ts';
 
 const PINNA_OUTLINE = { widest: 0.24, base: 0.3, tip: 0.42, foot: 0.3 };
 

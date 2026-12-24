@@ -6,7 +6,7 @@
 //   (0 to 1) that picks where the surface's mottling is read;
 // - `sway`: how far along the plant it hangs from the root (m), how loose it is on its own blade
 //   (0 the foot, 1 the tip), and its branch's phase (0 to 1), for the wind.
-import { Growing, float32Of } from '../../util/Steps.ts';
+import { Growing, float32Of } from '../../util/Growing.ts';
 import { type Vec, cross, unit } from './Axis.ts';
 
 /** Age, lightness, warmth, the blade's own number. */

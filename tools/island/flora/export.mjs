@@ -17,7 +17,7 @@ const { FLORA } = await import( `${ root }island/flora/index.ts` );
 const { growPlant } = await import( `${ root }render/vegetation/grown/Grown.ts` );
 const { PLACE } = await import( `${ root }render/vegetation/grown/GrownMesh.ts` );
 const { paintBlade, paintRind } = await import( `${ root }render/vegetation/grown/Paint.ts` );
-const { float32Of } = await import( `${ root }render/util/Steps.ts` );
+const { float32Of } = await import( `${ root }render/util/Growing.ts` );
 
 function png16( { width, height, data } ) {
 

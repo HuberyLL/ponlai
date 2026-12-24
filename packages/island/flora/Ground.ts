@@ -1,8 +1,5 @@
 // What covers the forest's floor: a round-leaved herb, two mosses, and what has fallen.
-import type { Blade } from '../../render/vegetation/grown/Blade.ts';
-import type { PlantNumbers } from '../../render/vegetation/grown/Grown.ts';
-import type { Shoot } from '../../render/vegetation/grown/Shoot.ts';
-import type { Rind, Sheet } from '../../render/vegetation/grown/Surface.ts';
+import type { Blade, PlantNumbers, Rind, Sheet, Shoot } from '../../render/plants.ts';
 
 // ---- the herb: stems of 5 to 16 cm with 5 to 9 oval leaves of 2.5 to 5 cm, their faces to the sky
 const HERB_OUTLINE = { widest: 0.48, base: 0.6, tip: 0.8 };

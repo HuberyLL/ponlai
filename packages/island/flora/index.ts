@@ -1,5 +1,5 @@
 // The plants grown from numbers, by name.
-import type { PlantNumbers } from '../../render/vegetation/grown/Grown.ts';
+import type { PlantNumbers } from '../../render/plants.ts';
 import { SHIELD_FERN, SWORD_FERN, TREE_FERN } from './Fern.ts';
 import { SOFT_GRASS } from './Grass.ts';
 import { CUSHION_MOSS, FEATHER_MOSS, LITTER, PALE_MOSS, ROUND_LEAF } from './Ground.ts';

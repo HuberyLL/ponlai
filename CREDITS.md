@@ -33,6 +33,9 @@ the notice.
   heliconia and bird of paradise (`packages/render/vegetation/Frond.ts`,
   `packages/island/world/PlantNodes.ts`, `Herbs.ts`, `HerbMaterials.ts`, and `fern/`, `banana/` and
   `palm/` in `packages/island/things/`).
+- [squirrel-view](https://github.com/Zambrini/squirrel-view-opus-5-6), by Zambrini: © 2026 Zambrini.
+  The bending of a leaf's sheet and its veins (`packages/render/vegetation/grown/Blade.ts`,
+  `Paint.ts`).
 - [three-geospatial](https://github.com/takram-design-engineering/three-geospatial), by Shota
   Matsuda: © 2024 Shota Matsuda. The lunar disk (`packages/render/sky/NightSky.ts`).
 - [a-starry-sky](https://github.com/Dante83/a-starry-sky), by David Evans: © 2018-2026 David Evans.

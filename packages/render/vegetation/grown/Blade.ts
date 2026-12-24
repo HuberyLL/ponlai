@@ -1,3 +1,10 @@
+/*!
+ * Adapted from squirrel-view by Zambrini (https://github.com/Zambrini/squirrel-view-opus-5-6),
+ * src/meshlib.py.
+ * SPDX-FileCopyrightText: Copyright (c) 2026 Zambrini
+ * SPDX-License-Identifier: MIT
+ */
+
 // One blade from its numbers: a leaf, a leaflet, a strap, a grass blade, a petal or a scale.
 //
 // A blade is a grid laid along its midrib (Axis.ts). Its margin is cut in the mesh, lobes and teeth
@@ -5,9 +12,8 @@
 // surface's paint, which reads the same outline (`u` runs over the widest place, `v` from the foot
 // to the tip).
 //
-// The bending of a leaf's sheet follows the leaf of zambrini-squirrel (meshlib.py `leaf`, MIT
-// License, Copyright (c) 2026 Zambrini; the notice is in CREDITS.md): folded at the midrib, rolled
-// to a true arc, curled along its length, its margin waved.
+// The bending of a leaf's sheet is that of its `leaf`: folded at the midrib, rolled to a true arc,
+// curled along its length, its margin waved.
 import type { Rng } from '../../util/noise.ts';
 import { type Axis, type Bend, type Vec, along, axisAt, cross, gauss, growAxis, mix, squareTo, unit, vary } from './Axis.ts';
 import { type GrownMesh, type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';

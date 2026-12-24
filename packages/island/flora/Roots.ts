@@ -1,6 +1,5 @@
 // The great roots that run over the forest's floor, weathered pale where the sun reaches them.
-import type { PlantNumbers } from '../../render/vegetation/grown/Grown.ts';
-import type { Rind } from '../../render/vegetation/grown/Surface.ts';
+import type { PlantNumbers, Rind } from '../../render/plants.ts';
 
 export const ROOT_RIND: Rind = {
 	kind: 'rind', ages: [ [ 0.3, 0.27, 0.17 ], [ 0.3, 0.26, 0.175 ], [ 0.29, 0.235, 0.155 ], [ 0.22, 0.165, 0.105 ], [ 0.13, 0.085, 0.05 ], [ 0.055, 0.038, 0.026 ] ],

@@ -1,9 +1,6 @@
 // The forest's round-crowned trees: broadleaves of 12 to 25 m (Ficus, Syzygium, Litsea), one or two
 // stems, wide crowns of many domes, leaves of 7 to 10 cm on the outer twigs only.
-import type { Blade } from '../../render/vegetation/grown/Blade.ts';
-import type { PlantNumbers } from '../../render/vegetation/grown/Grown.ts';
-import type { Shoot } from '../../render/vegetation/grown/Shoot.ts';
-import type { Rind, Sheet } from '../../render/vegetation/grown/Surface.ts';
+import type { Blade, PlantNumbers, Rind, Sheet, Shoot } from '../../render/plants.ts';
 
 const OUTLINE = { widest: 0.48, base: 0.7, tip: 0.85 };
 const LEAF: Blade = {

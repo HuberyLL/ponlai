@@ -1,9 +1,6 @@
 // The soft grass of the forest's floor: 12 to 20 cm, fairly broad blades in small tufts, nearly every
 // tip dry and curled (carpet grass, Axonopus, unmown).
-import type { Blade } from '../../render/vegetation/grown/Blade.ts';
-import type { PlantNumbers } from '../../render/vegetation/grown/Grown.ts';
-import type { Ring } from '../../render/vegetation/grown/Ring.ts';
-import type { Sheet } from '../../render/vegetation/grown/Surface.ts';
+import type { Blade, PlantNumbers, Ring, Sheet } from '../../render/plants.ts';
 
 const OUTLINE = { widest: 0.55, base: 0.28, tip: 0.5, foot: 0.45, end: 0.1 };
 const BLADE: Blade = {

@@ -1,3 +1,10 @@
+/*!
+ * Adapted from squirrel-view by Zambrini (https://github.com/Zambrini/squirrel-view-opus-5-6),
+ * src/tex_leaf.py.
+ * SPDX-FileCopyrightText: Copyright (c) 2026 Zambrini
+ * SPDX-License-Identifier: MIT
+ */
+
 // The sheets the grown surfaces are read from: a leaf's veins, net and spots; a rind's fibres.
 //
 // A sheet holds no colour. Its four channels (0 to 1) are the relief, the veins, the spots (an
@@ -5,8 +12,7 @@
 // eaten away). The surface's own colours are laid over it by age (Surface.ts), so one sheet serves a
 // leaf's whole life, and one blade differs from the next by where its spots are read.
 //
-// The veins and the Voronoi net follow the leaf painter of zambrini-squirrel (tex_leaf.py, MIT
-// License, Copyright (c) 2026 Zambrini; the notice is in CREDITS.md), written anew for any outline.
+// The veins and the Voronoi net are those of its leaf painter, written anew for any outline.
 import { fbm2, mulberry32, smoothstep } from '../../util/noise.ts';
 import { type Outline, outline } from './Blade.ts';
 import { cells, stretched, tiledCells, tiledFbm } from './Tiled.ts';
