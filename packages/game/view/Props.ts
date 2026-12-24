@@ -57,6 +57,8 @@ export class PropBuilder {
 	// and which of them each drawn part is
 	private readonly occluders: Occluder[] = [];
 	private readonly owners: number[] = [];
+	/** what the pieces laid from here on are moved by together (a heap that lies along a slope) */
+	frame: THREE.Matrix4 | null = null;
 
 	/** `smooth`: shaded by the template's own normals (a stone's). `shades` false: a detail too
 	 * small to shade the others (a culm's node ring), which keeps down the shading's cost,
@@ -66,6 +68,7 @@ export class PropBuilder {
 		const g = source.index ? source.toNonIndexed() : source.clone();
 		for ( const name of Object.keys( g.attributes ) ) if ( name !== 'position' && ! ( smooth && name === 'normal' ) ) g.deleteAttribute( name );
 		g.applyMatrix4( matrix );
+		if ( this.frame ) g.applyMatrix4( this.frame );
 		if ( ! smooth ) g.computeVertexNormals();
 		const n = g.getAttribute( 'position' ).count;
 		const col = new Float32Array( n * 3 );
@@ -86,6 +89,7 @@ export class PropBuilder {
 		const box = source.boundingBox ?? ( source.computeBoundingBox(), source.boundingBox! );
 		const c = box.getCenter( new THREE.Vector3() ), h = box.getSize( new THREE.Vector3() ).multiplyScalar( 0.5 );
 		const t = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+		if ( this.frame ) matrix = new THREE.Matrix4().multiplyMatrices( this.frame, matrix );
 		matrix.decompose( t, q, s );
 		const ax = [ new THREE.Vector3( 1, 0, 0 ), new THREE.Vector3( 0, 1, 0 ), new THREE.Vector3( 0, 0, 1 ) ].map( ( a ) => a.applyQuaternion( q ) );
 		h.multiply( s );

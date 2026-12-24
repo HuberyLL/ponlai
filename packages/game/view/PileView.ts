@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { pileKind } from '../sim/piles.ts';
 import type { PileState } from '../sim/types.ts';
-import { inBasket, layHeap, lengthOf, shownOf } from './Pieces.ts';
+import { inBasket, layHeap, lengthOf, lieHeap, shownOf } from './Pieces.ts';
 import { BOX, LOG, PropBuilder, at, buildingMaterial, hashAt } from './Props.ts';
 import type { RGB } from './Props.ts';
+import type { HeapAt } from './Pieces.ts';
 
 // Items lying on the ground: a heap of their kind, in a shallow basket where the turf would hide it.
 //
@@ -102,6 +103,14 @@ function gridTurn( group: readonly PileState[], hash: ( k: number ) => number ):
 
 }
 
+/** Where a group's heap lies on the ground (world): at the middle of its piles. */
+export function heapOf( group: readonly PileState[] ): HeapAt {
+
+	const first = group[ 0 ], hash = ( k: number ) => hashAt( first.x, first.z, k ), middle = ( f: ( q: PileState ) => number ) => group.reduce( ( sum, q ) => sum + f( q ), 0 ) / group.length;
+	return { x: middle( ( q ) => q.x ), z: middle( ( q ) => q.z ), turn: lengthOf( pileKind( first ) ) > 0 ? gridTurn( group, hash ) : hash( 1 ) * 2 * Math.PI, y: 0 };
+
+}
+
 // its share of its group's heap
 function pileGeometry( p: PileState, group: readonly PileState[] ): THREE.BufferGeometry {
 
@@ -120,11 +129,13 @@ function pileGeometry( p: PileState, group: readonly PileState[] ): THREE.Buffer
 
 	}
 	const n = group.reduce( ( sum, q ) => sum + countOf( q ), 0 );
-	const x = group.reduce( ( sum, q ) => sum + q.x, 0 ) / group.length - p.x, z = group.reduce( ( sum, q ) => sum + q.z, 0 ) / group.length - p.z;
-	layHeap( b, kind, shownOf( kind, n ), hash, { x, z, turn: lengthOf( kind ) > 0 ? gridTurn( group, hash ) : hash( 1 ) * 2 * Math.PI, y: basket ? FLOOR : 0 } );
+	const { x, z, turn } = heapOf( group );
+	layHeap( b, kind, shownOf( kind, n ), hash, { x: x - p.x, z: z - p.z, turn, y: basket ? FLOOR : 0 } );
 	return b.geometry( `pile of ${ kind }` );
 
 }
+
+const _at = new THREE.Matrix4(), _scale = new THREE.Vector3();
 
 export class PileView {
 
@@ -133,19 +144,30 @@ export class PileView {
 	readonly z: number;
 	private readonly kind: string;
 	private key: string;
+	/** the heap it is a share of */
+	heap: HeapAt;
 
-	constructor( p: PileState, ground: number, group: readonly PileState[] = [ p ] ) {
+	constructor( p: PileState, ground: ( x: number, z: number ) => number, group: readonly PileState[] = [ p ] ) {
 
 		this.x = p.x;
 		this.z = p.z;
 		this.kind = pileKind( p );
 		this.key = keyOf( group );
+		this.heap = heapOf( group );
 		this.mesh = new THREE.Mesh( pileGeometry( p, group ), buildingMaterial() );
 		this.mesh.name = 'pile';
-		this.mesh.position.set( p.x, ground, p.z );
+		this.lie( ground );
 		this.mesh.castShadow = true;
 		this.mesh.receiveShadow = true;
 		this.show();
+
+	}
+
+	// Where the heap it is a share of lies, its own cell's share where that has it.
+	private lie( ground: ( x: number, z: number ) => number ): void {
+
+		const { mesh: { position, quaternion } } = this;
+		lieHeap( this.kind, this.heap, ground ).multiply( _at.makeTranslation( this.x, 0, this.z ) ).decompose( position, quaternion, _scale );
 
 	}
 
@@ -164,13 +186,15 @@ export class PileView {
 	}
 
 	/** True when its shape changed. */
-	update( p: PileState, group: readonly PileState[] ): boolean {
+	update( p: PileState, ground: ( x: number, z: number ) => number, group: readonly PileState[] ): boolean {
 
 		const key = keyOf( group );
 		if ( key === this.key ) return false;
 		this.key = key;
+		this.heap = heapOf( group );
 		this.mesh.geometry.dispose();
 		this.mesh.geometry = pileGeometry( p, group );
+		this.lie( ground );
 		this.show();
 		return true;
 

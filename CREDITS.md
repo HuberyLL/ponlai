@@ -92,15 +92,19 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   [quaternius.com](https://quaternius.com/packs/ultimatemodularcharacters.html), CC0-1.0:
   `public/characters/hanming/` and `public/characters/hanming-hips/` are built from it, and
   Ponlai's changes to it are MIT.
+- *RoboMoCap*, BitRobot, [huggingface.co/datasets/BitRobot/robomocap](https://huggingface.co/datasets/BitRobot/robomocap)
+  ([arXiv 2611.10994](https://arxiv.org/abs/2611.10994)), CC-BY-4.0:
+  `public/characters/motions/man.motion`, `woman.motion`, `man.more.motion` and `woman.more.motion`
+  are built from its takes, and the lifting of logs in `work.motion`, which
+  `tools/motion/library.json` names; changed: cut, low-passed, carried to one skeleton, and in the
+  carrying the arms of one take joined to the walk of another.
 - *CMU Graphics Lab Motion Capture Database*, Carnegie Mellon University,
   [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), through Bruce Hahne's MotionBuilder-friendly BVH
   release: free for all uses, and it may be included in products but not resold directly, even
   converted. With the acknowledgement it asks for: the data used in this project was obtained from
-  mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. The clips in
-  `public/characters/motions/` are cut from its motions 136_21 (the walk), 16_36 (the jog), 77_02
-  (the stand), 77_07 (kneeling down, the work low down and rising), 80_20 (the work with the
-  hands), 82_05 (sitting) and 113_08 (sitting down, standing up, lying down and getting up),
-  carried over to the kit's rig, and keep these terms rather than Ponlai's.
+  mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217.
+  The rest of `public/characters/motions/work.motion` is built from its takes, which
+  `tools/motion/library.json` names, and keeps these terms rather than Ponlai's.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
   public domain: `public/characters/hanming/textures/feather-atlas.png` and its copy in

@@ -1,25 +1,23 @@
 import * as THREE from 'three/webgpu';
-import { animate, FIGURE_HEIGHT, type Villager as Figure, TRAMPLE, type TrampleWalker } from '../../island/index.ts';
+import { J, type Load, type Performer } from '../../motion/index.ts';
+import { FIGURE_HEIGHT, type Villager as Figure, TRAMPLE, type TrampleWalker } from '../../island/index.ts';
 import type { Sex } from '../../island/land.ts';
 import type { EntityId, GridApi, Villager } from '../sim/types.ts';
-import { blendTime, groupOf, type Blends } from './Blend.ts';
 import { Drawn, type Rest } from './Drawn.ts';
-import type { Pose } from './Pose.ts';
-import { layHeap, shownOf } from './Pieces.ts';
+import { layHeap, shownOf, type HeapAt } from './Pieces.ts';
 import { PropBuilder, buildingMaterial } from './Props.ts';
 
 // One islander on screen: the sim's body drawn by a loaded figure or a stand-in.
 //
-// Drawn.ts says where the figure is drawn and how it is posed, and knows no three.js; this plays
-// the figure's clips by it. Every clip plays all along with the share the pose gives it, so no clip
-// starts or is cut. Each islander's stand starts at its own point of the clip and runs at its own
-// rate, so a group does not breathe as one. The figure's clock runs at the game's pace, so a paused
-// game freezes the islanders mid-step.
+// Drawn.ts says what its body is asked to do and moves it, and knows no three.js; this puts the figure
+// where the body is and in its pose. Each islander stands in its own way (it starts from its own
+// moment of the library) and has the hand it leads with. The body's clock runs at the game's pace, so a
+// paused game freezes the islanders mid-step.
 //
-// What it carries of the heavy things (GameView `carryOf`) is in its hands. The arms reach for it
-// over a spring after the pose is mixed (characters/Arms.ts), so the walk and its stride are the
-// walk's own. The piece casts no shadow: the shadow map of what moves would build it a pipeline the
-// first time someone lifts something.
+// What it carries of the heavy things (GameView `carryOf`) is its body's load (packages/motion Hands.ts),
+// which knows its size and the way people carry such a thing: this draws the piece where the body has
+// it, in its hands or on the ground beside it. The piece casts no shadow: the shadow map of what moves
+// would build it a pipeline the first time someone lifts something.
 //
 // It parts the meadow (world/Trample.ts) along the positions it has shown, kept by the game's clock
 // (`record`, `track`): a paused game holds its trail, and a new view starts without one.
@@ -28,6 +26,12 @@ export type { Rest };
 
 /** `kind`: of heavy piece. */
 export interface Carry { kind: string; n: number }
+
+/** A pile, or a site, by its id, and where its heap lies (null: out of reach). */
+export interface Heap { id: string; at: HeapAt | null }
+
+/** Whether two would look the same in the hands. */
+export const alike = ( a: Carry | null, b: Carry | null ): boolean => ( a && carriedOf( a ).load ) === ( b && carriedOf( b ).load );
 
 /** In [ 0, 1), the same in every game: an islander's own share of a choice that should differ
  * between islanders. */
@@ -42,40 +46,35 @@ function shareOf( id: string, salt: number ): number {
 
 }
 
-/** seconds its arms' hold trails its target by */
-const HOLD_LAG = 0.15;
+/** the share of the islanders who lead with the left hand */
+const LEFT_HANDED = 0.1;
 /** carried on the shoulder; the rest are held before the chest */
 const SHOULDERED = new Set( [ 'log', 'culm' ] );
 const ARMFUL = 2;
 
-// by kind and count of pieces, centred on its middle, its length along +z
-const carried = new Map<string, THREE.BufferGeometry>();
-function carriedGeometry( { kind, n }: Carry ): THREE.BufferGeometry {
+// by kind and count of pieces, centred on its middle, its length along +z, and as a body's load
+const carried = new Map<string, { piece: THREE.BufferGeometry; load: Load }>();
+function carriedOf( { kind, n }: Carry ): { piece: THREE.BufferGeometry; load: Load } {
 
 	const shown = Math.min( shownOf( kind, n ), SHOULDERED.has( kind ) ? 1 : ARMFUL ), key = `${ kind } ${ shown }`;
-	let g = carried.get( key );
-	if ( ! g ) {
+	let c = carried.get( key );
+	if ( ! c ) {
 
 		const b = new PropBuilder();
 		layHeap( b, kind, shown, ( k ) => ( k * 0.618034 ) % 1, { x: 0, z: 0, turn: Math.PI / 2, y: 0 } );
-		g = b.geometry( `carried ${ key }` );
-		g.computeBoundingBox();
-		g.translate( ...g.boundingBox!.getCenter( new THREE.Vector3() ).negate().toArray() );
-		carried.set( key, g );
+		const piece = b.geometry( `carried ${ key }` );
+		piece.computeBoundingBox();
+		const half = piece.boundingBox!.getSize( new THREE.Vector3() ).multiplyScalar( 0.5 );
+		piece.translate( ...piece.boundingBox!.getCenter( new THREE.Vector3() ).negate().toArray() );
+		c = { piece, load: { id: key, way: SHOULDERED.has( kind ) ? 'shoulder' : 'front', half: [ half.x, half.y, half.z ] } };
+		carried.set( key, c );
 
 	}
-	return g;
+	return c;
 
 }
 
-const _p = new THREE.Vector3(), _l = new THREE.Vector3(), _r = new THREE.Vector3(), _t = new THREE.Vector3(), _head = new THREE.Vector3();
-const spring = ( value: number, rate: number, target: number, lag: number, dt: number ): [ number, number ] => {
-
-	const w = 2 / lag, e = Math.exp( - w * dt );
-	const y = value - target, c = rate + w * y;
-	return [ target + ( y + c * dt ) * e, ( rate - w * c * dt ) * e ];
-
-};
+const _turned = new THREE.Quaternion(), _euler = new THREE.Euler();
 
 export class VillagerView implements TrampleWalker {
 
@@ -94,20 +93,16 @@ export class VillagerView implements TrampleWalker {
 	stamp = 0;
 	private standIn: THREE.Mesh | null = null;
 	private readonly follow = new Drawn();
-	// lengths in seconds; `blends`: between two of its clips' frames
-	private lengths: Record<string, number> = {};
-	private blends: Blends = () => 0;
-	// null: nothing
-	private load: THREE.Mesh | null = null;
-	private loadKey = '';
-	private loadKind = '';
-	// `crownLift`: how far the crown stands over the head bone (m), measured while it stands (0:
-	// not yet)
-	private hips: THREE.Object3D | null = null;
-	private head: THREE.Object3D | null = null;
-	private crownLift = 0;
-	private hold = 0;
-	private holdRate = 0;
+	private bones: { hips: THREE.Object3D; head: THREE.Object3D } | null = null;
+	// what it carries as shown, and the load it is
+	private piece: THREE.Mesh | null = null;
+	private pieceOf: Load | null = null;
+	/** the heavy things its figure has to do with, and those the rules have it carry: they differ from when
+	 * the rules move a thing until its hands have */
+	bears: Carry | null = null;
+	carries: Carry | null = null;
+	/** the heap that what it takes up lies in, or that it puts something down to (GameView.ts) */
+	heap: Heap | null = null;
 	// positions as x, z, with their times (game ticks), oldest first
 	private readonly shown: number[] = [];
 	private readonly times: number[] = [];
@@ -137,36 +132,15 @@ export class VillagerView implements TrampleWalker {
 
 	}
 
-	/** It starts idling. */
 	attach( figure: Figure ): void {
 
 		this.standIn?.removeFromParent();
 		this.standIn = null;
 		this.figure = figure;
-		// a figure may come from an earlier view
-		figure.mixer.stopAllAction();
-		figure.mixer.setTime( 0 );
 		this.root.add( figure.group );
-		this.hips = figure.group.getObjectByName( 'Body' ) ?? null;
-		this.head = figure.group.getObjectByName( 'Head' ) ?? null;
-		this.crownLift = 0;
-		// the stand runs on its own, from the islander's own point of it, a little quicker or
-		// slower than its neighbour's
-		this.follow.reset();
-		this.lengths = {};
-		this.blends = clipBlends( figure );
-		for ( const [ name, action ] of Object.entries( figure.actions ) ) {
-
-			this.lengths[ name ] = action.getClip().duration;
-			action.reset().setEffectiveWeight( 0 ).play();
-			action.timeScale = 0;
-
-		}
-		const idle = figure.actions.Idle;
-		idle.setEffectiveWeight( 1 );
-		idle.time = shareOf( this.id, 1 ) * idle.getClip().duration;
-		idle.timeScale = 0.88 + 0.24 * shareOf( this.id, 2 );
-		this.follow.pose.phase = shareOf( this.id, 3 );
+		const bone = ( name: string ) => figure.group.getObjectByName( name )!;
+		this.bones = { hips: bone( 'Body' ), head: bone( 'Head' ) };
+		this.follow.attach( figure.motions, figure.rig.body, shareOf( this.id, 1 ), shareOf( this.id, 2 ) < LEFT_HANDED );
 
 	}
 
@@ -180,15 +154,8 @@ export class VillagerView implements TrampleWalker {
 	 */
 	update( v: Readonly<Villager>, age: number, grid: GridApi, above: ( x: number, z: number ) => number, alpha: number, realDt: number, factor: number, swap: boolean, rest: Rest | null = null, carry: Carry | null = null, kindOf?: ( place: unknown ) => string | undefined ): boolean {
 
-		const gameDt = realDt * factor, f = this.figure, drawn = this.follow, pose = drawn.pose;
-		const measures = f ? { strides: { walk: f.strideSpeed, jog: f.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths, blends: this.blends } : null;
-		drawn.step( v, alpha, rest, gameDt, measures, this.ticksPerSecond, ( x, z ) => grid.height( x, z ), above, kindOf );
-		this.root.position.set( drawn.x, drawn.y, drawn.z );
-		this.root.rotation.y = drawn.heading;
-
+		const gameDt = realDt * factor, f = this.figure, drawn = this.follow;
 		let swapped = false;
-		this.centre.copy( this.root.position ).y += ( f ? f.height : FIGURE_HEIGHT ) / 2;
-		this.crown.copy( this.root.position ).y += f ? f.height : rest?.posture === 'lie' ? 0.3 : FIGURE_HEIGHT;
 		if ( f ) {
 
 			f.age?.set( age );
@@ -198,78 +165,60 @@ export class VillagerView implements TrampleWalker {
 				swapped = true;
 
 			}
-			poseFigure( f, pose, this.lengths );
-			animate( f, gameDt );
-			this.root.updateMatrixWorld( true );
-			this.carry( f, pose.inPosture ? null : carry, gameDt );
-			// wherever the pose puts them: lying, they lie along the ground behind the feet
-			this.hips?.getWorldPosition( this.centre );
-			// as far over the head bone as the crown stands over it upright (the least seen out of
-			// a posture: a stoop only lowers the head), so it follows the head as it bends, sits
-			// and lies
-			if ( this.head ) {
 
-				this.head.getWorldPosition( _head );
-				const lift = this.crown.y - _head.y;
-				if ( ! pose.inPosture && lift > 0 ) this.crownLift = this.crownLift > 0 ? Math.min( this.crownLift, lift ) : lift;
-				// a figure that has not stood yet: a head's height over the bone, about its eighth
-				if ( this.crownLift > 0 || pose.inPosture ) this.crown.copy( _head ).y += this.crownLift || 0.13 * f.height;
+		}
+		const ground = ( x: number, z: number ) => grid.height( x, z ) + above( x, z );
+		const load = carry ? carriedOf( carry ).load : null, at = this.heap?.at;
+		drawn.step( v, alpha, rest, load, at ? { x: at.x, z: at.z, turn: at.turn + Math.PI / 2 } : null, gameDt, this.ticksPerSecond, ground, kindOf );
+		const { root } = this, body = drawn.performer, height = f ? f.height : FIGURE_HEIGHT;
+		root.position.set( drawn.x, drawn.y, drawn.z );
+		root.rotation.set( body ? - Math.atan( body.tilt[ 0 ] ) : 0, drawn.heading, body ? Math.atan( body.tilt[ 1 ] ) : 0, 'YXZ' );
+		this.centre.copy( root.position ).y += height / 2;
+		this.crown.copy( root.position ).y += f || rest?.posture !== 'lie' ? height : 0.3;
+		if ( f && body ) {
 
-			}
+			f.rig.pose( body );
+			this.carry( body.hands );
+			if ( this.pieceOf === load ) this.bears = carry;
+			else if ( ! this.pieceOf ) this.bears = null;
+			root.updateMatrixWorld( true );
+			// wherever the pose puts them
+			this.bones!.hips.getWorldPosition( this.centre );
+			this.bones!.head.getWorldPosition( this.crown );
+			// (as far over the head's joint as it is over it upright)
+			const { leg, offsets } = f.rig.body;
+			this.crown.y += height - leg * ( 1 + offsets[ J.spine * 3 + 1 ] + offsets[ J.chest * 3 + 1 ] + offsets[ J.neck * 3 + 1 ] + offsets[ J.head * 3 + 1 ] );
 
 		} else if ( this.standIn ) this.standIn.rotation.x = rest?.posture === 'lie' ? - Math.PI / 2 : 0;
 		return swapped;
 
 	}
 
-	private carry( f: Figure, load: Carry | null, dt: number ): void {
+	// The piece drawn where the body has its load.
+	private carry( { load, at, turn, tip }: Performer[ 'hands' ] ): void {
 
-		const key = load ? `${ load.kind } ${ load.n }` : '';
-		if ( key !== this.loadKey ) {
+		const { root } = this;
+		if ( load !== this.pieceOf ) {
 
-			// it shows and goes as the rules take it up and put it down; the arms come to it and
-			// let go over their spring
-			this.load?.removeFromParent();
-			this.load = null;
-			this.loadKey = key;
+			this.piece?.removeFromParent();
+			this.piece = null;
+			this.pieceOf = load;
 			if ( load ) {
 
-				this.load = new THREE.Mesh( carriedGeometry( load ), buildingMaterial() );
-				this.load.name = 'carried';
-				this.load.receiveShadow = true;
-				this.root.add( this.load );
-				this.loadKind = load.kind;
+				const { piece } = [ ...carried.values() ].find( ( c ) => c.load === load )!;
+				this.piece = new THREE.Mesh( piece, buildingMaterial() );
+				this.piece.name = `carried ${ load.id }`;
+				this.piece.receiveShadow = true;
+				root.add( this.piece );
 
 			}
 
 		}
-		if ( dt > 0 ) [ this.hold, this.holdRate ] = spring( this.hold, this.holdRate, load ? 1 : 0, HOLD_LAG, dt );
-		this.hold = Math.min( Math.max( this.hold, 0 ), 1 );
-		if ( this.hold <= 0 || ! this.loadKind ) return;
-		const kind = this.loadKind, scale = f.height / FIGURE_HEIGHT;
-		f.arms.shoulder( 1, this.root, _l );
-		f.arms.shoulder( - 1, this.root, _r );
-		if ( SHOULDERED.has( kind ) ) {
-
-			// on the right shoulder, along the way it faces, its front end a little up; the right
-			// hand laid over it before the shoulder: the wrist under its front side, the fingers
-			// over its top
-			_p.copy( _r ).add( _t.set( - 0.02, 0.09, 0 ).multiplyScalar( scale ) );
-			this.load?.position.copy( _p );
-			this.load?.rotation.set( - 0.12, 0, 0 );
-			f.arms.reach( - 1, this.root, _t.copy( _p ).add( _l.set( 0, - 0.07, 0.17 ).multiplyScalar( scale ) ), this.hold, _l.copy( _p ).add( _r.set( 0, 0.08, 0.02 ).multiplyScalar( scale ) ) );
-
-		} else {
-
-			// before the chest, between the hands
-			_p.addVectors( _l, _r ).multiplyScalar( 0.5 ).add( _t.set( 0, - 0.38, 0.3 ).multiplyScalar( scale ) );
-			this.load?.position.copy( _p );
-			this.load?.rotation.set( 0, 0, 0 );
-			const half = 0.13 * scale;
-			f.arms.reach( 1, this.root, _t.copy( _p ).add( _l.set( half, 0.02, - 0.02 ) ), this.hold );
-			f.arms.reach( - 1, this.root, _t.copy( _p ).add( _l.set( - half, 0.02, - 0.02 ) ), this.hold );
-
-		}
+		if ( ! this.piece ) return;
+		// (it hangs in the islander's group, which stands and turns with the body)
+		root.updateMatrixWorld();
+		root.worldToLocal( this.piece.position.fromArray( at ) );
+		this.piece.quaternion.setFromEuler( _euler.set( - tip, turn, 0, 'YXZ' ) ).premultiply( _turned.copy( root.quaternion ).invert() );
 
 	}
 
@@ -358,103 +307,9 @@ export class VillagerView implements TrampleWalker {
 
 }
 
-/** Not the stand's time: it runs on its own. The mixer applies them at the next `animate`.
- * `lengths` in seconds. */
-export function poseFigure( f: Figure, pose: Readonly<Pose>, lengths: Readonly<Record<string, number>> ): void {
-
-	const a = f.actions;
-	for ( const name in a ) if ( name !== 'Idle' ) a[ name ].setEffectiveWeight( 0 );
-	a.Idle.setEffectiveWeight( pose.idle );
-	a.Walk.setEffectiveWeight( pose.walk );
-	a.Walk.time = pose.phase * lengths.Walk;
-	a.Jog.setEffectiveWeight( pose.jog );
-	a.Jog.time = pose.phase * lengths.Jog;
-	if ( pose.clip ) {
-
-		a[ pose.clip ].setEffectiveWeight( pose.act );
-		a[ pose.clip ].time = pose.time;
-
-	}
-	if ( pose.stillClip ) {
-
-		a[ pose.stillClip ].setEffectiveWeight( pose.still );
-		a[ pose.stillClip ].time = pose.stillTime;
-
-	}
-	if ( pose.wasClip ) {
-
-		a[ pose.wasClip ].setEffectiveWeight( pose.was );
-		a[ pose.wasClip ].time = pose.wasTime;
-
-	}
-
-}
-
-const _a = [ 0, 0, 0, 0 ], _b = [ 0, 0, 0, 0 ], _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
-
-/** Interpolated as the mixer does (turns along the sphere, places along a line, a stepped track
- * held), into `out`. */
-function sample( track: THREE.KeyframeTrack, time: number, out: number[] ): number[] {
-
-	const { times, values } = track, n = values.length / times.length;
-	// the last key at or before the time (the first, before it)
-	let lo = 0, hi = times.length - 1;
-	while ( lo < hi ) {
-
-		const mid = ( lo + hi + 1 ) >> 1;
-		if ( times[ mid ] <= time ) lo = mid;
-		else hi = mid - 1;
-
-	}
-	const next = Math.min( lo + 1, times.length - 1 );
-	const u = next === lo || track.getInterpolation() === THREE.InterpolateDiscrete ? 0 : Math.min( Math.max( ( time - times[ lo ] ) / ( times[ next ] - times[ lo ] ), 0 ), 1 );
-	if ( n === 4 ) _qa.fromArray( values, lo * 4 ).slerp( _qb.fromArray( values, next * 4 ), u ).toArray( out );
-	else for ( let c = 0; c < n; c ++ ) out[ c ] = values[ lo * n + c ] * ( 1 - u ) + values[ next * n + c ] * u;
-	return out;
-
-}
-
-/** Blend.ts `blendTime`, read from the clips' tracks as they are when it is asked. The stand is
- * read at the time its own clip has reached. */
-export function clipBlends( f: Figure ): Blends {
-
-	return ( from, at, to, at2 ) => {
-
-		const a = f.actions[ from ], b = f.actions[ to ];
-		const ta = from === 'Idle' ? a.time : at, tb = to === 'Idle' ? b.time : at2;
-		const others = new Map( b.getClip().tracks.map( ( t ) => [ t.name, t ] ) );
-		const turns: [ string, number ][] = [];
-		let place = 0;
-		for ( const track of a.getClip().tracks ) {
-
-			const other = others.get( track.name );
-			if ( ! other ) continue;
-			const dot = track.name.lastIndexOf( '.' ), bone = track.name.slice( 0, dot ), what = track.name.slice( dot + 1 );
-			if ( what === 'quaternion' && groupOf( bone ) ) {
-
-				const p = sample( track, ta, _a ), q = sample( other, tb, _b );
-				const dot4 = Math.abs( p[ 0 ] * q[ 0 ] + p[ 1 ] * q[ 1 ] + p[ 2 ] * q[ 2 ] + p[ 3 ] * q[ 3 ] );
-				turns.push( [ bone, 2 * Math.acos( Math.min( dot4, 1 ) ) ] );
-
-			} else if ( what === 'position' && bone === 'Body' ) {
-
-				const p = sample( track, ta, _a ), q = sample( other, tb, _b );
-				place = Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] );
-
-			}
-
-		}
-		return blendTime( { turns, place } );
-
-	};
-
-}
-
 /** Each load builds its own mesh, material and skeleton. */
 export function disposeFigure( f: Figure ): void {
 
-	f.mixer.stopAllAction();
-	f.mixer.uncacheRoot( f.mixer.getRoot() );
 	f.group.removeFromParent();
 	f.group.traverse( ( o ) => {
 

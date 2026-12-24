@@ -13,6 +13,8 @@
 //
 // No babies: the youngest body drawn is a two-year-old's.
 
+import type { Joint } from '../../motion/index.ts';
+
 export type Sex = 'male' | 'female';
 
 /** Every value relative to the adult of the same sex, but the height (m) and the weights (0..1). */
@@ -68,12 +70,12 @@ const SPINE_LOSS: Readonly<Record<Sex, number>> = { male: 0.06, female: 0.09 };
 // comfortable walking pace against the adult's
 const PACE: Keys = [ [ 3, .70 ], [ 5, .77 ], [ 8, .88 ], [ 12, .96 ], [ 18, 1 ], [ 60, 1 ], [ 70, .93 ], [ 80, .80 ], [ 90, .65 ] ];
 
-/** degrees each bone of the back and neck bends forward at the elder weight 1: most in the upper
+/** degrees each joint of the back and neck bends forward at the elder weight 1: most in the upper
  * back (a kyphosis; a bend low in the back folded the belly into the closed top), the head
  * raised against the rest so the gaze stays about level, and the upper arms turned back as far as
  * the back bends, so they hang plumb from the shoulders (carried with the back, they swung back
  * and held the hands behind the hips, bent at the wrist) */
-export const STOOP = { Abdomen: 2, Torso: 8, Chest: 12, UpperArmL: - 22, UpperArmR: - 22, Neck: 8, Head: - 24 } as const;
+export const STOOP: Readonly<Partial<Record<Joint, number>>> = { spine: 10, chest: 12, leftUpperArm: - 22, rightUpperArm: - 22, neck: 8, head: - 24 };
 
 type Keys = readonly ( readonly [ number, number ] )[];
 

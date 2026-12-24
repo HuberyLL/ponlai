@@ -19,7 +19,7 @@ import type { BuildingState, Items } from '../types.ts';
 const words = ( items: Items ) => Object.keys( items ).map( ( kind ) => `${ items[ kind ] } ${ kind }` ).join( ', ' );
 
 register( { options: [
-	{ id: 'feed', at: 'building', motion: 'hands', make: ( b: BuildingState ) => ( {
+	{ id: 'feed', at: 'building', motion: 'grab', make: ( b: BuildingState ) => ( {
 		open: () => isBuilt( b ) && takesMore( b ),
 		start: ( sim, body, args ) => {
 

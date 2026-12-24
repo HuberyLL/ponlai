@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { lieOn } from '../../motion/index.ts';
 import { looseStone } from '../../island/index.ts';
 import { PropBuilder, at } from './Props.ts';
 import type { RGB } from './Props.ts';
@@ -275,6 +276,20 @@ export const shownOf = ( kind: string, n: number ): number => Math.min( n, piece
 export const lengthOf = ( kind: string ): number => pieceOf( kind ).long ?? 0;
 
 export const inBasket = ( kind: string ): boolean => pieceOf( kind ).basket;
+
+const _lies = new Float64Array( 2 );
+
+/** What brings a kind's heap from level ground at height 0 to where it lies on the ground (world). A heap
+ * of long things lies along the ground's rise, as one of them does in the hands that lay it there
+ * (motion/Hands.ts); any other stands level. */
+export function lieHeap( kind: string, { x, z, turn }: HeapAt, ground: ( x: number, z: number ) => number ): THREE.Matrix4 {
+
+	const way = turn + Math.PI / 2;
+	lieOn( ground, x, z, way, lengthOf( kind ) / 2, _lies );
+	const lies = new THREE.Matrix4().makeRotationAxis( new THREE.Vector3( Math.cos( way ), 0, - Math.sin( way ) ), - _lies[ 1 ] );
+	return lies.setPosition( x, _lies[ 0 ], z ).multiply( new THREE.Matrix4().makeTranslation( - x, 0, - z ) );
+
+}
 
 /** `shown` pieces: shownOf. */
 export function layHeap( b: PropBuilder, kind: string, shown: number, hash: ( k: number ) => number, o: HeapAt ): void {

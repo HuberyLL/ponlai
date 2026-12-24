@@ -26,7 +26,7 @@ export const CHEST_BRANCHES = 20;
 register( {
 	buildings: [ { id: 'chest', radius: CHEST_RADIUS, work: CHEST_WORK, materials: { branch: CHEST_BRANCHES }, capacity: CHEST_CAPACITY } ],
 	options: [
-		{ id: 'put', at: 'chest', motion: 'hands', make: ( box: BuildingState ) => ( {
+		{ id: 'put', at: 'chest', motion: 'grab', make: ( box: BuildingState ) => ( {
 			open: () => true,
 			start: ( sim, body, args ) => {
 
@@ -41,7 +41,7 @@ register( {
 
 			},
 		} ) },
-		{ id: 'take', at: 'chest', motion: 'hands', make: ( box: BuildingState ) => ( {
+		{ id: 'take', at: 'chest', motion: 'grab', make: ( box: BuildingState ) => ( {
 			open: () => total( box.items ) > 0,
 			start: ( sim, body, args ) => {
 

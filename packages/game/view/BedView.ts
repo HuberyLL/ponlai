@@ -27,10 +27,8 @@ const SEAT = 0.015;
 // m above the ground
 const BEARER_Y = 2 * SILL + BEARER - SEAT, DECK_FOOT = BEARER_Y + BEARER - SEAT;
 export const DECK = DECK_FOOT + SPLIT;
-/** how far a figure lying on its back has its root (its feet's point as it stands) toward its
- * feet from the middle of its length (m): it lies down to its right, and the clip LieDown ends
- * with the soles some 0.25 m to the root's left and the crown some 1.55 m to its right */
-export const LYING_AHEAD = 0.65;
+/** how far toward its feet from the middle of its length one lying on the back has its hips (m) */
+const LYING_AHEAD = - 0.15;
 // half a culm, convex side up, along x (unit length and radius, centred, its flat side at y = 0)
 const HALF = new THREE.CylinderGeometry( 1, 1, 1, 6, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 );
 
@@ -65,13 +63,12 @@ function bedGeometry( bed: BuildingState ): THREE.BufferGeometry {
 
 }
 
-/** The root of the lying pose, and the turn that lays it along the bed, the head toward the bed's
- * -x end: sleepers stand facing across the bed and lie down to their right. */
+/** Where the hips of its sleeper rest, on the back along the bed, and the way the body faces there as it
+ * lies down: its feet's, toward the bed's +x end. */
 export function sleeperAt( bed: BuildingState ): { x: number; z: number; turn: number } {
 
 	const yaw = bedYaw( bed ), c = Math.cos( yaw ), s = Math.sin( yaw );
-	// the bed's +x end in the world, toward which the feet lie
-	return { x: bed.x + c * LYING_AHEAD, z: bed.z - s * LYING_AHEAD, turn: yaw };
+	return { x: bed.x + c * LYING_AHEAD, z: bed.z - s * LYING_AHEAD, turn: yaw + Math.PI / 2 };
 
 }
 

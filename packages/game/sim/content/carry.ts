@@ -20,7 +20,7 @@ function before( { grid }: Sim, { pos, facing }: Villager ): Vec2 {
 }
 
 register( { options: [
-	{ id: 'put', at: 'ground', motion: 'crouch', make: () => ( {
+	{ id: 'put', at: 'ground', motion: 'grab', make: () => ( {
 		open: () => true,
 		start: ( sim, body, args ) => {
 
@@ -34,7 +34,7 @@ register( { options: [
 
 		},
 	} ) },
-	{ id: 'take', at: 'pile', motion: 'crouch', make: ( pile: PileState ) => ( {
+	{ id: 'take', at: 'pile', motion: 'grab', make: ( pile: PileState ) => ( {
 		open: () => true,
 		start: ( sim, body, args ) => {
 

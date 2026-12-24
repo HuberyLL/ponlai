@@ -46,6 +46,7 @@ import { outputDir } from './kit/root.mjs';
 import PROJECT from './project.mjs';
 import { takeTurn } from './kit/turn.mjs';
 import { passRecord, storeDir } from './island/verify-cache.mjs';
+import { ensureAssets } from './repo/assets.mjs';
 import { readPasses } from './repo/read-passes.mjs';
 
 const ROOT = path.resolve( path.dirname( fileURLToPath( import.meta.url ) ), '..' );
@@ -121,7 +122,7 @@ const quick = [
 	[ 'lint', npm( 'lint' ) ],
 	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations' ),
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
-	...byFiles( 'game', 'game', 'invariants', 'weather-rules', 'islanders', 'gait', 'agent', 'sleep', 'talk', 'chat', 'building', 'explanations', 'live-minds',
+	...byFiles( 'game', 'game', 'invariants', 'weather-rules', 'islanders', 'bodies', 'agent', 'sleep', 'talk', 'chat', 'building', 'explanations', 'live-minds',
 		'items', 'item-pictures', 'i18n', 'ink', 'player-settings', 'palette', 'opening' ),
 	...checks( 'island', 'world-seed' ),
 	...byFiles( 'island', 'appendages' ),
@@ -181,6 +182,9 @@ const main = ( () => {
 
 } )();
 await takeTurn( path.join( outputDir( main, 'jobs' ), 'check-turns' ), { onWait: ( ahead ) => console.log( `[check] another check runs on this machine: waiting, ${ ahead } before this one` ) } );
+
+// a check and the build read the assets: those that public/ lacks are pulled once, before either
+if ( ! apart ) await ensureAssets( ROOT, console );
 
 const show = ( r ) => r.out && process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` );
 const results = [];

@@ -1,181 +1,190 @@
-import type { Motion } from '../sim/registry.ts';
-import type { Villager } from '../sim/types.ts';
-import type { Blends } from './Blend.ts';
-import { Gait } from './Gait.ts';
-import { FAST_WALK, Pose, type Posture, type Strides } from './Pose.ts';
+import { Performer, type Choice, type Figure, type Intent, type Load, type Place } from '../../motion/index.ts';
+import { motionOf, type Motion } from '../sim/registry.ts';
+import type { ActionCall, Vec2, Villager } from '../sim/types.ts';
 
-// Where an islander's figure is drawn each frame, its heading and its pose, from its body and how it rests.
+// What an islander's body is asked to do, read from the rules, and where that brings its figure.
 //
-// The figure follows its body through Gait.ts and is posed by Pose.ts; this joins the two with how
-// the body rests at a place (`Rest`, GameView `restOf`):
+// The rules move a point and say what is under way; a body moves as people do. So what is read here is
+// an intent alone (packages/motion Performer.ts): where its body will be over the next seconds along its
+// path, which way it is to face there, and in which way it is to move, one of the motion library's:
 //
-// - it faces the way it goes while it is more than a hand's breadth from its body (or its seat),
-//   and sets off at its whole pace only once it faces about that way, so it never goes sideways or
-//   backwards; near enough, it faces as its body or its seat does, or at what it works at;
-// - it takes a posture only once it stands still where it is to take it, facing as it is to. While
-//   a posture is held (Pose `holds`) the figure stays where it took it, so the clip alone moves it
-//   and it never slides into or out of a posture;
-// - it follows its body at no more than CATCH_UP times its body's speed as it last walked, and no
-//   quicker than a fast walk (Pose.ts FAST_WALK) unless its body itself goes quicker, so a body the
-//   rules sent off as it woke is caught up over a few strides, walking.
+// - while it rests, sitting or lying at its seat (`Rest`, GameView `restOf`);
+// - at work, the movement its work is made with (sim/registry.ts `Motion`);
+// - what it did at once (put down, handed over) is shown afterwards: the body stays where it did
+//   it until it has made the movement (`gesture`), then goes after its point;
+// - else on its feet.
 //
-// Nothing here knows three.js: tools/game/verify-gait.mjs steps it with the simulation, and the
-// motion preview (app/motions/) with a body of its own (`step` reads only the body's place, facing
-// and actions).
+// Of a heavy load only what it is is said, and where it lies in the world. The body takes it up and
+// puts it down itself, and has it lie beside it while its hands are at work or it rests, of which the
+// rules know nothing.
+//
+// The figure is where its own steps bring it, some way off its point: nothing slides it there. A body
+// further off than walking makes up (the game was moved on, or a save loaded) is put down anew.
+//
+// Nothing here knows three.js, so a check can step it with the simulation (tools/game/verify-bodies.mjs).
 
-/** Where a body rests while its islander does something at a place: in a posture, at a seat of
- * its own (a point and the way it faces, walked to before the posture is taken: by a fire, or on
- * a bed's deck), or at work facing a point. */
+/** Where a body rests while its islander does something at a place: in a posture, at a seat of its own
+ * (where its hips come to rest, and the way it faces there: by a fire, on a bed's deck), or at
+ * work facing a point. */
 export interface Rest {
-	posture?: Posture;
-	seat?: { x: number; z: number; turn: number };
+	posture?: 'sit' | 'lie';
+	seat?: Place;
 	face?: { x: number; z: number };
 }
 
-/** how near its seat (m), and how near the seat's way (rad), a figure takes its posture there */
-export const SEATED = 0.1, SQUARED = 0.25;
-/** the distances from its body (m) from which a figure faces the way to it rather than as its
- * body does: wholly from TOWARD, blending in from NEAR */
-const NEAR = 0.04, TOWARD = 0.15;
-/** the cosine of the angle between the way a figure faces and the way it goes from which it goes
- * at its whole pace; it sets off from SETTING_OFF (about 66 degrees) */
-const ALIGNED = 0.75, SETTING_OFF = 0;
+/** What a step reads of an islander. */
+export type Mover = Readonly<Pick<Villager, 'pos' | 'prev' | 'path' | 'facing' | 'action' | 'last'>>;
 
-/** `lengths` in seconds, by clip; `blends`: between two of its clips' frames. */
-export interface Measures { strides: Strides; lengths: Readonly<Record<string, number>>; blends: Blends }
-
-/** seconds the figure's lift off the ground trails what is under its feet by, as it steps on or
- * off a bed's deck */
-export const LIFT_LAG = 0.15;
-/** how much quicker than its body (or its walk) a figure catches up after a posture: a fast walk,
- * which the walk alone plays */
-export const CATCH_UP = FAST_WALK;
-
-const wrap = ( a: number ) => a - 2 * Math.PI * Math.round( a / ( 2 * Math.PI ) );
-const smooth = ( a: number, b: number, x: number ) => {
-
-	const t = Math.min( Math.max( ( x - a ) / ( b - a ), 0 ), 1 );
-	return t * t * ( 3 - 2 * t );
-
-};
-
-const spring = ( value: number, rate: number, target: number, lag: number, dt: number ): [ number, number ] => {
-
-	const w = 2 / lag, e = Math.exp( - w * dt );
-	const y = value - target, c = rate + w * y;
-	return [ target + ( y + c * dt ) * e, ( rate - w * c * dt ) * e ];
-
-};
+/** game ticks a second at the game's usual pace: a game run quicker shows its people move quicker */
+const USUAL = 60;
+/** the longest step a body is posed by (s) */
+const STEP = 1 / 30;
+/** seconds a gesture is held once its movement is reached, and those after which one that has not
+ * been reached is given up */
+const HELD = 0.5, GIVEN_UP = 5;
+/** m between a figure and its point from which it is put down anew */
+const LOST = 16;
 
 export class Drawn {
 
-	readonly gait: Gait;
-	readonly pose: Pose;
-	/** the figure's feet (m) and the way it faces (rad about the vertical, 0 along +z) */
+	/** null: no figure, and its point stands for it */
+	performer: Performer | null = null;
 	x = 0;
 	y = 0;
 	z = 0;
 	heading = 0;
-	// a figure just put on: it takes the posture its islander is in at once
 	private fresh = true;
-	// where a posture holds the figure, and its lift off the ground with that lift's rate
-	private spot: { x: number; z: number; turn?: number } | null = null;
-	private lift = 0;
-	private liftRate = 0;
-	// the body's speed as it last walked (m per second of the game's pace)
+	// which of its own moments it starts from, in [ 0, 1)
+	private pick = 0;
+	private last: Villager[ 'last' ] | undefined;
+	private under: ActionCall | null = null;
+	private gesture: { way: Motion; to: Place; left: number; waited: number } | null = null;
+	private load: string | undefined;
+	// the way its point goes on from here, and how fast (m a second)
+	private readonly way: number[] = [];
 	private pace = 0;
-	/** false: it faces as its body does, a fault tools/game/verify-gait.mjs plants */
-	facesWay = true;
+	private readonly intent: Intent = { way: 'free', by: 'free', to: null, load: null, lies: null, where: ( ahead, out ) => {
 
-	/** a check gives other ways of following and posing (tools/game/verify-gait.mjs) */
-	constructor( gait = new Gait(), pose = new Pose() ) {
+		const { way } = this;
+		let left = this.pace * ahead, x = way[ 0 ], z = way[ 1 ];
+		for ( let i = 2; i < way.length; i += 2 ) {
 
-		this.gait = gait;
-		this.pose = pose;
+			const dx = way[ i ] - x, dz = way[ i + 1 ] - z, d = Math.hypot( dx, dz );
+			if ( d > left ) {
 
-	}
+				x += dx / d * left;
+				z += dz / d * left;
+				break;
 
-	/** It stands, and takes its islander's posture at the next step. */
-	reset(): void {
+			}
+			x = way[ i ];
+			z = way[ i + 1 ];
+			left -= d;
 
-		this.pose.reset();
+		}
+		out[ 0 ] = x;
+		out[ 1 ] = z;
+
+	} };
+
+	/** Its figure's body, and what it moves by. */
+	attach( motions: Choice, body: Figure, pick: number, leftHanded = false ): void {
+
+		this.performer = new Performer( motions, body );
+		this.performer.leftHanded = leftHanded;
+		this.pick = pick;
 		this.fresh = true;
 
 	}
 
 	/**
-	 * A frame of `dt` seconds of the game's pace: the body `v` between its last two ticks
-	 * (`alpha`). `figure`: null for a stand-in, which only follows. `ticksPerSecond`: game ticks a
-	 * second of the game's pace. `height`: the ground's. `above`: how high above the ground what
-	 * stands there is to stand on (a bed's deck; else 0). `kindOf`: the kind of place a place id
-	 * names, for its work's movement.
+	 * A frame of `dt` seconds: the body `v` between its last two ticks (`alpha`). `lies`: where the load
+	 * it takes up lies, or the one it has put down (null: before it). `ticksPerSecond`:
+	 * game ticks a second. `ground`: the height of what it stands on at a point. `kindOf`: the kind of
+	 * place a place id names, for its work's movement.
 	 */
-	step( v: Readonly<Pick<Villager, 'pos' | 'prev' | 'path' | 'facing' | 'action' | 'last'>>, alpha: number, rest: Rest | null, dt: number, figure: Measures | null, ticksPerSecond: number, height: ( x: number, z: number ) => number, above: ( x: number, z: number ) => number = () => 0, kindOf?: ( place: unknown ) => string | undefined ): void {
+	step( v: Mover, alpha: number, rest: Rest | null, load: Load | null, lies: Place | null, dt: number, ticksPerSecond: number, ground: ( x: number, z: number ) => number, kindOf?: ( place: unknown ) => string | undefined ): void {
 
-		const gait = this.gait, pose = this.pose;
-		const x = v.prev.x + ( v.pos.x - v.prev.x ) * alpha;
-		const z = v.prev.z + ( v.pos.z - v.prev.z ) * alpha;
-		let heading = Math.atan2( v.facing.x, v.facing.z );
-		// a seat not yet taken: the figure walks to it, then turns as the seat faces
-		const seat = rest?.posture && rest.seat && ! pose.holds ? rest.seat : null;
-		const goal = seat ?? { x, z };
-		const off = Math.hypot( goal.x - gait.x, goal.z - gait.z );
-		const posture: Posture | null = rest?.posture && ( ! seat || ( off <= SEATED && Math.abs( wrap( gait.heading - seat.turn ) ) <= SQUARED ) ) ? rest.posture : null;
-		const toward = rest?.face;
-		if ( rest?.seat ) heading = rest.seat.turn;
-		else if ( toward && Math.hypot( toward.x - x, toward.z - z ) > 0.05 ) heading = Math.atan2( toward.x - x, toward.z - z );
-		// a step or more from where it is going, it faces the way it goes; and it sets off only as
-		// it turns that way (a figure facing away turns first, then walks)
-		const way = Math.atan2( goal.x - gait.x, goal.z - gait.z );
-		const faces = this.facesWay && gait.placed && ! pose.holds;
-		if ( faces ) heading += wrap( way - heading ) * smooth( NEAR, TOWARD, off );
-		const setOff = faces && off > NEAR ? smooth( SETTING_OFF, ALIGNED, Math.cos( wrap( gait.heading - way ) ) ) : 1;
-		const at = rest?.seat;
-		if ( ! gait.placed ) gait.place( at?.x ?? x, at?.z ?? z, at?.turn ?? heading );
-		if ( this.fresh && figure ) {
+		const { performer, intent, way } = this;
+		const x = v.prev.x + ( v.pos.x - v.prev.x ) * alpha, z = v.prev.z + ( v.pos.z - v.prev.z ) * alpha;
+		const face = rest?.face, facing = face && Math.hypot( face.x - x, face.z - z ) > 0.05 ? Math.atan2( face.x - x, face.z - z ) : Math.atan2( v.facing.x, v.facing.z );
+		if ( ! performer ) {
 
-			this.fresh = false;
-			if ( rest?.posture ) {
-
-				pose.settle( rest.posture, figure.lengths );
-				this.spot = at ? { ...at } : { x: gait.x, z: gait.z };
-				gait.place( this.spot.x, this.spot.z, this.spot.turn ?? heading );
-
-			}
-			this.lift = above( gait.x, gait.z );
-			this.liftRate = 0;
+			this.x = x;
+			this.z = z;
+			this.y = ground( x, z );
+			this.heading = facing;
+			return;
 
 		}
-		const stride = figure ? figure.strides.walk : 1, pace = this.pace || stride;
-
-		const spot = pose.holds ? this.spot : null;
-		// its stride may take the share of the pose a posture or a movement going out leaves it
-		const carry = 1 - pose.still - pose.was - pose.act;
-		if ( spot ) gait.follow( spot.x, spot.z, spot.turn ?? heading, dt, stride, Infinity, true );
-		// the step to a seat at its body's pace, or before its body first walks, its walk's own
-		else if ( seat ) gait.follow( seat.x, seat.z, heading, dt, stride, pace * setOff, false, carry );
+		const work = this.read( v, facing, load, kindOf ), { gesture } = this;
+		const quick = Math.max( ticksPerSecond / USUAL, 1 );
+		intent.way = gesture?.way ?? rest?.posture ?? work ?? 'free';
+		intent.load = load;
+		intent.lies = lies;
+		way.length = 0;
+		if ( gesture ) way.push( gesture.to.x, gesture.to.z );
 		else {
 
-			// read from a full tick's step, not the last one's that ends its path, so one that
-			// stopped is still caught up as quickly
-			const body = Math.hypot( v.pos.x - v.prev.x, v.pos.z - v.prev.z ) * ticksPerSecond;
-			if ( body > 0 && v.path ) this.pace = body;
-			const most = Math.max( this.pace, Math.min( CATCH_UP * this.pace, FAST_WALK * stride ) ) || CATCH_UP * stride;
-			gait.follow( x, z, heading, dt, stride, most * setOff, false, carry );
+			way.push( x, z, v.pos.x, v.pos.z );
+			if ( v.path ) for ( const p of v.path as readonly Vec2[] ) way.push( p.x, p.z );
 
 		}
-		const ground = height( gait.x, gait.z );
-		if ( dt > 0 ) [ this.lift, this.liftRate ] = spring( this.lift, this.liftRate, above( gait.x, gait.z ), LIFT_LAG, dt );
-		this.x = gait.x;
-		this.z = gait.z;
-		this.y = ground + this.lift;
-		this.heading = gait.heading;
-		if ( ! figure ) return;
-		const was = pose.posture;
-		const work: Motion | null = pose.read( v, kindOf );
-		pose.follow( gait.walk, gait.speed, figure.strides, work, posture, figure.lengths, figure.blends, dt );
-		if ( pose.posture && ! was ) this.spot = { x: gait.x, z: gait.z, turn: gait.heading };
-		if ( ! pose.holds ) this.spot = null;
+		this.pace = Math.hypot( v.pos.x - v.prev.x, v.pos.z - v.prev.z ) * ticksPerSecond / quick;
+		// (one that lies down where it is lies there)
+		const end = { x: way[ way.length - 2 ], z: way[ way.length - 1 ], turn: facing };
+		intent.to = gesture?.to ?? ( rest?.posture ? rest.seat ?? null : end );
+
+		const at = intent.to ?? end;
+		if ( this.fresh || Math.hypot( performer.place.x - way[ 0 ], performer.place.z - way[ 1 ] ) > LOST ) {
+
+			this.gesture = null;
+			performer.put( intent.way === 'free' ? { x, z, turn: facing } : at, intent.way, this.pick, load, ground );
+			this.fresh = false;
+			performer.step( 1e-3, intent, ground );
+
+		}
+		for ( let left = dt * quick; left > 1e-6; left -= STEP ) performer.step( Math.min( left, STEP ), intent, ground );
+		if ( gesture && dt > 0 ) {
+
+			if ( performer.shows === gesture.way ) gesture.left -= dt * quick;
+			gesture.waited += dt * quick;
+			if ( gesture.left <= 0 || gesture.waited > GIVEN_UP ) this.gesture = null;
+
+		}
+		this.x = performer.place.x;
+		this.z = performer.place.z;
+		this.y = performer.height;
+		this.heading = performer.place.turn;
+
+	}
+
+	// The movement of the work under way. What was done at once is over when it is read: it is taken up
+	// as a gesture where the body stands, but not at the first reading, before which it was done. What
+	// brought it a heavy load, or took one, shows as its taking up or putting down.
+	private read( v: Mover, facing: number, load: Load | null, kindOf: ( place: unknown ) => string | undefined = () => undefined ): Motion | null {
+
+		const motion = ( call: ActionCall ): Motion | null => {
+
+			if ( call.tool === 'use' ) return 'mouth';
+			if ( call.tool !== 'do' ) return null;
+			const args = call.args as { action?: unknown; place?: unknown };
+			return motionOf( args.action, kindOf( args.place ) ) ?? null;
+
+		};
+		if ( v.last !== this.last ) {
+
+			const way = this.last !== undefined && v.last?.outcome === 'done' && v.last.call !== this.under ? motion( v.last.call ) : null;
+			if ( way && load?.id === this.load ) this.gesture = { way, to: { x: v.pos.x, z: v.pos.z, turn: facing }, left: HELD, waited: 0 };
+			this.last = v.last;
+
+		}
+		this.load = load?.id;
+		if ( ! v.action ) return null;
+		this.under = v.action.call;
+		// (still on its way there)
+		if ( v.path ) return null;
+		return motion( v.action.call );
 
 	}
 

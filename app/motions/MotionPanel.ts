@@ -1,17 +1,16 @@
-// The motion preview's controls and readout: the panel, the time and frame shown, the timeline and a check's flags.
+// The motion preview's controls and readout: the panel, the time and frame shown, and the timeline.
 //
-// A motion check's report (`motionReport`) is JSON whose `flags` each name a clip, a time, a bone,
-// a rule, the value measured and its limit. The panel is hidden in the test mode, so a capture
-// holds the islander, the readout and the timeline. It is a developer's tool: its words are English
-// and not the player's interface.
+// The panel is hidden in the test mode, so a capture holds the islander, the readout and the timeline. It
+// is a developer's tool: its words are English and not the player's interface.
 import GUI from 'lil-gui';
-import { FRAME_RATE, frameOf, type Motion, type MotionPlayer } from './MotionPlayer.ts';
+import { FRAME_RATE, frameOf, type MotionPlayer } from './MotionPlayer.ts';
 
 export const VIEWS = [ 'front', 'side', 'top', 'three-quarter' ] as const;
 export type MotionView = typeof VIEWS[ number ];
 
 export interface MotionState {
-	motion: Motion;
+	/** the way of moving shown */
+	motion: string;
 	/** the motion's time (s) */
 	time: number;
 	playing: boolean;
@@ -19,18 +18,12 @@ export interface MotionState {
 	speed: number;
 	view: MotionView;
 	joints: boolean;
-	/** whether the camera frames the islander as it is at the shown time, not the whole motion */
-	close: boolean;
-	/** whether the camera follows the islander (the sequences in which it walks off) */
-	follow: boolean;
 }
 
-export interface MotionFlag { clip: string; time: number; bone: string; rule: string; value: number; limit: number }
-
 export interface MotionPanelHooks {
-	motions: readonly Motion[];
+	motions: readonly string[];
 	player(): MotionPlayer;
-	setMotion( motion: Motion ): void;
+	setMotion( motion: string ): void;
 	setView( view: MotionView ): void;
 	setJoints( on: boolean ): void;
 	setWalkSpeed( speed: number ): void;
@@ -45,11 +38,7 @@ const STYLE = `
 #motion-timeline { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 5; font: 12px/1.35 ui-monospace, Menlo, monospace; color: #f2f2ee; }
 #motion-bar { position: relative; height: 18px; background: #0008; border: 1px solid #fff6; cursor: pointer; }
 #motion-bar .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff3; }
-#motion-bar .flag { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: #ff4a3a; }
 #motion-bar .cursor { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; }
-#motion-flags { margin-top: 4px; max-height: 7.5em; overflow: auto; background: #0008; white-space: pre; }
-#motion-flags:empty { display: none; }
-#motion-flags .near { color: #ff8a7a; }
 `;
 
 export class MotionPanel {
@@ -59,10 +48,8 @@ export class MotionPanel {
 	private readonly readout: HTMLElement;
 	private readonly bar: HTMLElement;
 	private readonly cursor: HTMLElement;
-	private readonly list: HTMLElement;
 	private readonly controls: { time: number; walkSpeed: number };
 	private readonly timeControl: ReturnType<GUI[ 'add' ]>;
-	private flags: MotionFlag[] = [];
 	private last = '';
 
 	constructor( state: MotionState, hooks: MotionPanelHooks ) {
@@ -76,8 +63,7 @@ export class MotionPanel {
 		const timeline = Object.assign( document.createElement( 'div' ), { id: 'motion-timeline' } );
 		this.bar = Object.assign( document.createElement( 'div' ), { id: 'motion-bar' } );
 		this.cursor = Object.assign( document.createElement( 'div' ), { className: 'cursor' } );
-		this.list = Object.assign( document.createElement( 'div' ), { id: 'motion-flags' } );
-		timeline.append( this.bar, this.list );
+		timeline.append( this.bar );
 		document.body.append( this.readout, timeline );
 		this.bar.addEventListener( 'pointerdown', ( e ) => {
 
@@ -88,7 +74,7 @@ export class MotionPanel {
 
 		const gui = new GUI( { title: 'Motion preview' } );
 		this.controls = { time: state.time, walkSpeed: this.player.walkSpeed };
-		gui.add( state, 'motion', [ ...hooks.motions ] ).name( 'motion' ).listen().onChange( ( m: Motion ) => hooks.setMotion( m ) );
+		gui.add( state, 'motion', [ ...hooks.motions ] ).name( 'motion' ).listen().onChange( ( m: string ) => hooks.setMotion( m ) );
 		gui.add( state, 'playing' ).name( 'play (space)' ).listen();
 		gui.add( { back: () => this.stepFrames( - 1 ) }, 'back' ).name( 'frame back (left)' );
 		gui.add( { forward: () => this.stepFrames( 1 ) }, 'forward' ).name( 'frame forward (right)' );
@@ -96,8 +82,7 @@ export class MotionPanel {
 		this.timeControl = gui.add( this.controls, 'time', 0, this.player.length, 1 / FRAME_RATE ).name( 'time (s)' ).onChange( ( t: number ) => this.seek( t ) );
 		gui.add( state, 'view', [ ...VIEWS ] ).name( 'camera side' ).listen().onChange( ( v: MotionView ) => hooks.setView( v ) );
 		gui.add( state, 'joints' ).name( 'joints' ).listen().onChange( ( on: boolean ) => hooks.setJoints( on ) );
-		gui.add( state, 'follow' ).name( 'follow the islander' ).listen();
-		gui.add( this.controls, 'walkSpeed', 0.5, 3, 0.1 ).name( 'sequence walk (m/s)' ).onFinishChange( ( v: number ) => hooks.setWalkSpeed( v ) );
+		gui.add( this.controls, 'walkSpeed', 0.5, 3, 0.1 ).name( 'walk (m/s)' ).onFinishChange( ( v: number ) => hooks.setWalkSpeed( v ) );
 		if ( ! hooks.gui ) gui.hide();
 		window.addEventListener( 'keydown', ( e ) => {
 
@@ -132,27 +117,7 @@ export class MotionPanel {
 
 	}
 
-	/** Keeps no flags where the report cannot be read. */
-	async loadReport( url: string ): Promise<void> {
-
-		try {
-
-			const response = await fetch( url );
-			if ( ! response.ok ) throw new Error( `${ response.status } ${ response.statusText }` );
-			const json = await response.json() as MotionFlag[] | { flags?: MotionFlag[] };
-			this.flags = ( Array.isArray( json ) ? json : json.flags ?? [] ).filter( ( f ) => typeof f?.clip === 'string' && Number.isFinite( f.time ) );
-
-		} catch ( error ) {
-
-			console.warn( `[motion] the report at ${ url } could not be read: ${ error }` );
-			this.flags = [];
-
-		}
-		this.motionChanged();
-
-	}
-
-	/** Rebuilds the timeline: the motion, its length or the flags changed. */
+	/** Rebuilds the timeline: the motion or its length changed. */
 	motionChanged(): void {
 
 		const length = this.player.length;
@@ -165,13 +130,6 @@ export class MotionPanel {
 			this.bar.append( tick );
 
 		}
-		for ( const flag of this.flagsShown() ) {
-
-			const mark = Object.assign( document.createElement( 'div' ), { className: 'flag', title: describe( flag ) } );
-			mark.style.left = `${ flag.time / length * 100 }%`;
-			this.bar.append( mark );
-
-		}
 		this.bar.append( this.cursor );
 		this.last = '';
 
@@ -181,39 +139,15 @@ export class MotionPanel {
 
 		const { state, player } = this;
 		const frame = frameOf( state.time ), length = player.length;
-		const key = `${ state.motion } ${ frame } ${ state.playing } ${ player.sequence ? state.time : '' }`;
+		const key = `${ state.motion } ${ frame } ${ state.playing }`;
 		if ( key === this.last ) return;
 		this.last = key;
 		this.controls.time = state.time;
 		this.timeControl.updateDisplay();
-		let text = `  ${ state.time.toFixed( 3 ) } s / ${ length.toFixed( 3 ) } s   frame ${ frame } / ${ frameOf( length ) }${ state.playing ? '' : '   paused' }`;
-		if ( player.sequence ) text += '\n' + player.shares().map( ( s ) => `${ s.clip } ${ s.share.toFixed( 2 ) } at ${ s.time.toFixed( 3 ) } s (frame ${ frameOf( s.time ) })` ).join( '\n' );
+		const { way, take, frame: moment, mirrored } = player.shows;
+		const text = `  ${ state.time.toFixed( 3 ) } s / ${ length.toFixed( 3 ) } s   frame ${ frame } / ${ frameOf( length ) }${ state.playing ? '' : '   paused' }\n${ way ?? 'between' }   ${ take }${ mirrored ? ' (mirrored)' : '' }, library frame ${ moment }`;
 		this.readout.replaceChildren( Object.assign( document.createElement( 'b' ), { textContent: state.motion } ), text );
 		this.cursor.style.left = `${ state.time / length * 100 }%`;
-		// those within a frame of the time shown first
-		const near = ( f: MotionFlag ) => Math.abs( f.time - state.time ) <= 1 / FRAME_RATE + 1e-6;
-		const flags = [ ...this.flagsListed() ].sort( ( a, b ) => Number( near( b ) ) - Number( near( a ) ) || a.time - b.time );
-		this.list.replaceChildren( ...flags.map( ( f ) => Object.assign( document.createElement( 'div' ), { className: near( f ) ? 'near' : '', textContent: describe( f ) } ) ) );
-
-	}
-
-	// a sequence marks none: its time is not its clips'
-	private flagsShown(): MotionFlag[] {
-
-		return this.player.sequence ? [] : this.flags.filter( ( f ) => f.clip === this.state.motion );
-
-	}
-
-	// in a sequence, the flags of the clips it shows now
-	private flagsListed(): MotionFlag[] {
-
-		if ( ! this.player.sequence ) return this.flagsShown();
-		const showing = new Set( this.player.shares().map( ( s ) => s.clip ) );
-		return this.flags.filter( ( f ) => showing.has( f.clip ) );
-
 	}
 
 }
-
-const describe = ( f: MotionFlag ) => `${ f.clip } ${ f.time.toFixed( 3 ) } s (frame ${ Math.round( f.time * FRAME_RATE ) })  ${ f.bone }  ${ f.rule }  ${ fmt( f.value ) } > ${ fmt( f.limit ) }`;
-const fmt = ( v: number ) => Number.isFinite( v ) ? String( Math.round( v * 1000 ) / 1000 ) : String( v );
