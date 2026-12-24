@@ -94,3 +94,36 @@ fn slips( most: f32, h: f32 ) -> f32 {
 	return most * exp( - h / 0.06 );
 
 }
+
+// In how many parts a way of so many cells is walked, a cell at a time. Never without end: a loop that a broken number keeps going
+// stops the whole machine's GPU, and no error says so.
+fn strides( cells: f32 ) -> u32 {
+
+	return 1u + u32( clamp( cells, 0.0, 63.0 ) );
+
+}
+
+// How far above the level that the cells round a place give it the water stands there. A pool keeps its level whatever lies under it;
+// but water that runs thin down a steep place follows the ground, and the level between two cells cuts off every edge of a rock: there
+// it is the depth that is read between the cells, and laid on the ground. fall: how steep the level is.
+fn clings( level: f32, depth: f32, ground: f32, fall: f32 ) -> f32 {
+
+	let film = smoothstep( 0.2, 0.5, fall ) * ( 1.0 - smoothstep( 0.1, 0.3, depth ) );
+	return film * max( depth - 0.002 - ( level - ground ), 0.0 );
+
+}
+
+// The weights of a cubic B-spline between four cells, and those of its slope.
+fn spline( f: f32 ) -> vec4f {
+
+	let g = 1.0 - f;
+	return vec4f( g * g * g, 3.0 * f * f * f - 6.0 * f * f + 4.0, 3.0 * g * g * g - 6.0 * g * g + 4.0, f * f * f ) / 6.0;
+
+}
+
+fn tilt( f: f32 ) -> vec4f {
+
+	let g = 1.0 - f;
+	return vec4f( - g * g, 3.0 * f * f - 4.0 * f, 4.0 * g - 3.0 * g * g, f * f ) * 0.5;
+
+}

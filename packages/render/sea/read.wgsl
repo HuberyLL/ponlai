@@ -32,13 +32,6 @@ fn fed( t: u32, gust: f32 ) -> f32 {
 
 }
 
-fn spline( f: f32 ) -> vec4f {
-
-	let g = 1.0 - f;
-	return vec4f( g * g * g, 3.0 * f * f * f - 6.0 * f * f + 4.0, 3.0 * g * g * g - 6.0 * g * g + 4.0, f * f * f ) / 6.0;
-
-}
-
 struct Wave { shape: vec4f, slope: vec4f };
 
 fn tile_at( shape: texture_2d_array<f32>, slope: texture_2d_array<f32>, layer: u32, u: vec2f, level: u32 ) -> Wave {

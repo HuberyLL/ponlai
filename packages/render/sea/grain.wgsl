@@ -16,7 +16,7 @@ struct Grain {
 @group( 0 ) @binding( 0 ) var<uniform> P: Grain;
 @group( 0 ) @binding( 1 ) var<storage, read> last: array<vec4f>;		// the two journeys, in metres
 @group( 0 ) @binding( 2 ) var<storage, read_write> next: array<vec4f>;
-@group( 0 ) @binding( 3 ) var<storage, read> flow: array<vec4f>;		// the water's velocity
+@group( 0 ) @binding( 3 ) var<storage, read> flow: array<vec4f>;		// the water's velocity; the third below 0 where the ground is bare
 @group( 0 ) @binding( 4 ) var<storage, read> sides: array<vec2f>;		// the boils', on the cells' right and upper sides
 
 fn index( q: vec2i ) -> u32 {
@@ -33,10 +33,40 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let q = vec2i( id.xy );
 	let u = flow[ index( q ) ].xy + 0.5 * ( sides[ index( q ) ] + vec2f( sides[ index( q - vec2i( 1, 0 ) ) ].x, sides[ index( q - vec2i( 0, 1 ) ) ].y ) );
-	let p = vec2f( q ) - u * P.dt / P.cell;
+	let whole = - u * P.dt / P.cell;
+	let steps = strides( length( whole ) );
+	var p = vec2f( q );
+
+	// Not past the last water on the way: bare ground sends none ( foam.wgsl's drift ).
+	for ( var k = 1u; k <= steps; k ++ ) {
+
+		let there = vec2f( q ) + whole * f32( k ) / f32( steps );
+		if ( flow[ index( vec2i( round( there ) ) ) ].z < 0.0 ) { break; }
+		p = there;
+
+	}
+
 	let i = vec2i( floor( p ) );
 	let f = p - floor( p );
-	var g = mix( mix( last[ index( i ) ], last[ index( i + vec2i( 1, 0 ) ) ], f.x ), mix( last[ index( i + vec2i( 0, 1 ) ) ], last[ index( i + 1 ) ], f.x ), f.y ) + vec4f( u, u ) * P.dt;
+	let near = array<vec2f, 2>( 1.0 - f, f );
+	var g = vec4f( 0.0 );
+	var wet = 0.0;
+
+	for ( var v = 0; v < 2; v ++ ) {
+
+		for ( var h = 0; h < 2; h ++ ) {
+
+			let k = index( i + vec2i( h, v ) );
+			if ( flow[ k ].z < 0.0 ) { continue; }
+			let m = near[ h ].x * near[ v ].y;
+			g += m * last[ k ];
+			wet += m;
+
+		}
+
+	}
+
+	g = select( last[ index( q ) ], g / max( wet, 1e-4 ), wet > 0.001 ) + vec4f( u, u ) * P.dt;
 
 	let at = fract( P.time / P.anew + vec2f( 0.0, 0.5 ) );
 	if ( at.x < P.dt / P.anew ) { g = vec4f( 0.0, 0.0, g.zw ); }

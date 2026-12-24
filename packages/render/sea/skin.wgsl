@@ -1,6 +1,7 @@
 // skin.wgsl: the water's surface near the shore at the points of a view's grid: the long waves as the shore moves them
 // (shore.wgsl, level.wgsl), out past its open edges those of the open sea; the shorter waves riding on them (maps.wgsl), weaker
-// where the water is shallow or foam lies on it; and the foam's own thickness (cover.wgsl).
+// where the water is shallow or foam lies on it; and the foam's own thickness (cover.wgsl). Down a steep rock the water follows the
+// ground that the view draws.
 //!use read.wgsl
 
 struct Skin {
@@ -16,7 +17,8 @@ struct Skin {
 	lumps: f32,				// how high a tumbling front heaps up
 	time: f32,
 	ride: vec2f,			// how the fronts run, m/s: their lumps ride with them (carry.wgsl)
-	slack: vec2f,
+	heads: f32,				// how large the largest of those lumps are, in metres
+	slack: f32,
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> S: Sea;
@@ -24,31 +26,37 @@ struct Skin {
 @group( 0 ) @binding( 2 ) var shape: texture_2d_array<f32>;
 @group( 0 ) @binding( 3 ) var slope: texture_2d_array<f32>;
 @group( 0 ) @binding( 4 ) var<storage, read> water: array<vec4f>;		// the surface run on under dry ground, the depth, the velocity
-@group( 0 ) @binding( 5 ) var<storage, read> rest: array<vec4f>;		// x, y, spacing
+@group( 0 ) @binding( 5 ) var<storage, read> rest: array<vec4f>;		// x, y, spacing, the height of the ground there ( far down where nobody knows it )
 @group( 0 ) @binding( 6 ) var<storage, read> foam: array<vec4f>;		// what drape.wgsl saw at the same points
 @group( 0 ) @binding( 7 ) var<storage, read> lost: array<f32>;
 @group( 0 ) @binding( 8 ) var<storage, read_write> out: array<vec4f>;	// two for each point: place, the slopes' variance left out; velocity, depth, the share of the tiles that the picture reads itself
 
-fn water_at( x: vec2f ) -> vec4f {
+fn water_at( x: vec2f, ground: f32 ) -> vec4f {
 
 	let p = ( x - P.corner ) / P.cell - 0.5;
 	let i = vec2i( floor( p ) );
 	let f = p - floor( p );
 	let a = spline( f.x );
 	let b = spline( f.y );
+	let da = tilt( f.x );
+	let db = tilt( f.y );
 	var w = vec4f( 0.0 );
+	var fall = vec2f( 0.0 );
 
 	for ( var v = 0; v < 4; v ++ ) {
 
 		for ( var u = 0; u < 4; u ++ ) {
 
 			let q = clamp( i + vec2i( u - 1, v - 1 ), vec2i( 0 ), vec2i( P.cells ) - 1 );
-			w += a[ u ] * b[ v ] * water[ u32( q.y ) * P.cells.x + u32( q.x ) ];
+			let k = water[ u32( q.y ) * P.cells.x + u32( q.x ) ];
+			w += a[ u ] * b[ v ] * k;
+			fall += vec2f( da[ u ] * b[ v ], a[ u ] * db[ v ] ) * k.x / P.cell;
 
 		}
 
 	}
 
+	w.x += clings( w.x, w.y, ground, length( fall ) );
 	return w;
 
 }
@@ -83,7 +91,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	if ( i >= P.count ) { return; }
 
 	let r = rest[ i ];
-	let w = water_at( r.xy );
+	let w = water_at( r.xy, r.w );
 	let f = foam[ i ];
 	let p = r.xy - P.corner;
 	let n = vec2f( P.cells ) * P.cell;
@@ -117,9 +125,9 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	// A front that tumbles is a heap of water and air, all lumps; a layer of foam has its own thickness.
 	let y = r.xy - P.ride * P.time;
-	let x = y + 0.25 * vec2f( noise2( y * 1.3, 31u ), noise2( y * 1.3 + 9.2, 32u ) );
+	let x = y / P.heads + 0.2 * vec2f( noise2( y * 1.625 / P.heads, 31u ), noise2( y * 1.625 / P.heads + 9.2, 32u ) );
 	let heap = f.x * smoothstep( 0.35, 0.9, f.y ) * min( depth * 2.5, 1.0 );
-	let lump = 0.6 * domes( x * 0.8, 33u ) + 0.42 * domes( x * 1.9 + vec2f( 0.0, 0.4 * P.time ), 34u ) + 0.2 * domes( x * 4.6 + vec2f( 0.7 * P.time, 0.0 ), 35u );
+	let lump = 0.6 * domes( x, 33u ) + 0.42 * domes( x * 2.375 + vec2f( 0.0, 0.4 * P.time ), 34u ) + 0.2 * domes( x * 5.75 + vec2f( 0.7 * P.time, 0.0 ), 35u );
 	let up = P.thick * f.x * min( f.z, 3.0 ) + P.lumps * heap * lump;
 	out[ 2u * i ] = vec4f( r.xy + at.xy, at.z + up, left );
 	out[ 2u * i + 1u ] = vec4f( w.zw * near, depth, fine );
