@@ -28,7 +28,7 @@ export class Dapples {
 	private readonly taps;
 
 	/** `maps` hold what stands high, in directions over the sun's disc. */
-	constructor( private readonly kit: Kit, private readonly maps: Maps, readonly options: DapplesOptions = { size: 2048, step: 3, blend: 0.012 } ) {
+	constructor( private readonly kit: Kit, private readonly maps: Maps, readonly options: DapplesOptions ) {
 
 		const { size } = options, levels = maps.options.reaches.length, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
 		this.picture = kit.texture( 'dapples', 'rgba16float', [ size, size, levels * PLANES / 4 ], usage );

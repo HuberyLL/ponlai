@@ -137,10 +137,20 @@ export class RenderStep extends Step {}
 
 export interface RenderState { vertex?: string; fragment?: string | null; buffers?: object[]; targets?: object[]; primitive?: object; depth?: object; constants?: Record<string, number> }
 
-/** Makes buffers, textures and steps on one device. */
+/** Makes buffers, textures and steps on one device. A shader asked for again in the same way is the same step: its pipeline is built once. */
 export class Kit {
 
+	private readonly steps = new Map<string, Step>();
+
 	constructor( readonly device: Device ) {}
+
+	private once<T extends Step>( how: unknown, code: string, make: () => T ): T {
+
+		const key = JSON.stringify( how ) + code;
+		if ( ! this.steps.has( key ) ) this.steps.set( key, make() );
+		return this.steps.get( key ) as T;
+
+	}
 
 	buffer( label: string, size: number, usage: number = BUFFER.STORAGE | BUFFER.COPY_DST | BUFFER.COPY_SRC ): GpuBuffer {
 
@@ -181,14 +191,14 @@ export class Kit {
 	compute( label: string, code: string, entryPoint = 'main', constants: Record<string, number> = {} ): ComputeStep {
 
 		const { device } = this;
-		return new ComputeStep( device, label, code, STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) );
+		return this.once( [ entryPoint, constants ], code, () => new ComputeStep( device, label, code, STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
 
 	}
 
 	render( label: string, code: string, state: RenderState ): RenderStep {
 
 		const { device } = this;
-		return new RenderStep( device, label, code, STAGE.vertex | STAGE.fragment, ( layout ) => {
+		return this.once( state, code, () => new RenderStep( device, label, code, STAGE.vertex | STAGE.fragment, ( layout ) => {
 
 			const module = device.createShaderModule( { label, code } );
 			return device.createRenderPipeline( {
@@ -196,7 +206,7 @@ export class Kit {
 				...( state.fragment === null ? {} : { fragment: { module, entryPoint: state.fragment ?? 'fs', targets: state.targets ?? [], constants: state.constants ?? {} } } ), ...( state.depth ? { depthStencil: state.depth } : {} ),
 			} );
 
-		} );
+		} ) );
 
 	}
 

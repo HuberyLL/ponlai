@@ -1,29 +1,10 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl, sun.wgsl, sky.wgsl, gloss.wgsl, probes.wgsl
-// The light of one picture: what each pixel's thing receives on its front and on its back, and what
-// of that it sends to the camera. Every material goes through these same lines.
+// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl, sun.wgsl, sky.wgsl, gloss.wgsl, probes.wgsl, thing.wgsl
+// The light of one picture: what each pixel's thing receives on its front and on its back from the sun
+// or the moon, from the sky and from everything round it (fires and lamps: lamplit.wgsl).
 
-struct Choice {
-	first: u32,        // 1: starts the sum anew
-	way: u32,          // how the sky and the light of things are found: 0 the quick way; the slow exact ones to judge it by: 1 the sky alone, from many directions' maps a few each frame; 2 both, each direction walking the cells from the place itself
-	share: f32,        // what part of the sky this frame's directions stand for, as a factor
-	nearLevels: u32,   // how many levels the maps of the low things have
-	glossOnly: u32,    // 1: the gloss alone
-	backdrop: u32,     // 1: the sky is drawn where nothing stands
-}
-
-@group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
-@group( 0 ) @binding( 1 ) var<uniform> choice: Choice;
-@group( 0 ) @binding( 2 ) var depth: texture_depth_2d;
-@group( 0 ) @binding( 3 ) var front: texture_2d<f32>;
-@group( 0 ) @binding( 4 ) var through: texture_2d<f32>;
-@group( 0 ) @binding( 5 ) var facing: texture_2d<f32>;
-@group( 0 ) @binding( 6 ) var kind: texture_2d<u32>;             // what it is, and how much of it is glossy
 @group( 0 ) @binding( 7 ) var nearMaps: texture_depth_2d_array;      // the sky's directions, low things alone
 @group( 0 ) @binding( 8 ) var<storage, read> nears: array<Map>;
 @group( 0 ) @binding( 9 ) var<storage, read_write> sum: array<vec4f>;
-
-/** `gloss`: what the gloss sends to the eye. */
-struct Lit { front: vec3f, back: vec3f, gloss: vec3f }
 
 /** What one of the sky's directions sees past the low things over a place, 0 to 1; below 0 where no map reaches. */
 fn pastLow( i: u32, p: vec3f, g: vec3f ) -> f32 {
@@ -36,46 +17,6 @@ fn pastLow( i: u32, p: vec3f, g: vec3f ) -> f32 {
 
 	}
 	return - 1;
-
-}
-
-/** The slow exact sky: every direction has a map of everything. */
-fn slowSky( p: vec3f, n: vec3f, g: vec3f ) -> Lit {
-
-	var lit: Lit;
-	for ( var i = 0u; i < skies.directions; i ++ ) {
-
-		let c = dot( n, wides[ i ].toward.xyz );
-		let light = wides[ i ].light.rgb * ( max( skySeen( i, p, g ), 0 ) * leftAfter( wayFrom( p, wides[ i ].toward.xyz ) ) );
-		lit.front += light * max( c, 0 );
-		lit.back += light * max( - c, 0 );
-
-	}
-	return Lit( lit.front * choice.share, lit.back * choice.share, vec3f( 0 ) );
-
-}
-
-/** The sky and the light of things without the probes: each direction walks the cells from the place itself. */
-fn slowAround( p: vec3f, n: vec3f, g: vec3f, k: u32 ) -> Lit {
-
-	var lit: Lit;
-	let level = min( levelOf( p ), LEVELS - 1 );
-	let start = p + g * select( volume.levels[ level ].w, 0.02, ( k & ( LEAF | GROUND ) ) > 0 );
-	let piece = 2 * PI / f32( skies.directions );
-	for ( var i = 0u; i < skies.directions; i ++ ) {
-
-		let d = wides[ i ].toward.xyz;
-		let c = dot( n, d );
-		let v = skySeen( i, p, g );
-		let up = walk( start, d, level, 0.16 );
-		let down = walk( start, - d, level, 0.16 );
-		let above = mix( up.all.rgb / max( up.all.w, 0.05 ) * piece, wides[ i ].light.rgb * leftAfter( wayFrom( p, d ) ), max( v, 0 ) );
-		let below = down.all.rgb * piece;
-		lit.front += above * max( c, 0 ) + below * max( - c, 0 );
-		lit.back += above * max( - c, 0 ) + below * max( c, 0 );
-
-	}
-	return lit;
 
 }
 
@@ -244,67 +185,30 @@ const DISC = 0.0025;
 	if ( any( id.xy >= size ) ) { return; }
 	let index = id.y * size.x + id.x;
 	var out = vec4f( 0 );
-	let shown = textureLoad( kind, id.xy, 0 );
-	if ( shown.x > 0 ) {
+	let t = thingAt( id.xy );
+	if ( t.there ) {
 
-		let k = shown.x - 1;
-		let p = eye.at.xyz + rayOf( eye, id.xy ) * ( eye.at.w / textureLoad( depth, id.xy, 0 ) );
-		let f = textureLoad( facing, id.xy, 0 );
-		let n = unfolded( f.xy );
-		let g = unfolded( f.zw );
-		let own = textureLoad( front, id.xy, 0 );
-		let past = textureLoad( through, id.xy, 0 );
-		let metal = ( k & METAL ) > 0;
-		var shine: Gloss;
-		if ( past.w > 0 ) {
-
-			shine = glossOf( n, normalize( eye.at.xyz - p ), own.w, past.w );
-			if ( metal ) {
-
-				shine.eta = 1000;
-				shine.sent = 1;
-
-			}
-
-		}
 		var lit: Lit;
 		if ( sunny.directions > 0 ) {
 
 			let toward = falls[ 0 ].toward.xyz;
-			let c = dot( n, toward );
-			let light = falls[ 0 ].light.rgb * ( sunSeen( p, g ) * beamAt( p ) );
+			let c = dot( t.normal, toward );
+			let light = falls[ 0 ].light.rgb * ( sunSeen( t.place, t.flat_ ) * beamAt( t.place ) );
 			lit = Lit( light * max( c, 0 ), light * max( - c, 0 ), vec3f( 0 ) );
-			if ( shine.sent > 0 ) { lit.gloss = light * ( glossToward( shine, toward, max( shine.alpha, DISC ) ) * shine.more ); }
+			if ( t.shine.sent > 0 ) { lit.gloss = light * ( glossToward( t.shine, toward, max( t.shine.alpha, DISC ) ) * t.shine.more ); }
 
 		}
-		if ( metal && shine.sent > 0 ) { lit.gloss += mirrored( p, g, shine ); }
-		else if ( skies.directions > 0 ) {
+		if ( ( t.kind & METAL ) > 0 && t.shine.sent > 0 ) { lit.gloss += mirrored( t.place, t.flat_, t.shine ); }
+		else {
 
-			var more: Lit;
-			switch ( choice.way ) {
-
-				case 1: { more = slowSky( p, n, g ); }
-				case 2: { more = slowAround( p, n, g, k ); }
-				default: { more = around( p, n, g, k, shine ); }
-
-			}
+			let more = around( t.place, t.normal, t.flat_, t.kind, t.shine );
 			lit = Lit( lit.front + more.front, lit.back + more.back, lit.gloss + more.gloss );
 
 		}
-		let plain = ( own.rgb * lit.front * ( 1 - shine.taken ) + past.rgb * lit.back ) / PI;
-		let glossy = lit.gloss * select( vec3f( f32( shown.y ) / 255 ), own.rgb, metal );
-		out = vec4f( select( plain, vec3f( 0 ), metal || choice.glossOnly == 1 ) + glossy, 1 );
+		out = vec4f( sent( t, lit ), 1 );
 
-	} else if ( choice.backdrop == 1 ) {
-
-		let d = normalize( rayOf( eye, id.xy ) );
-		out = vec4f( skyToward( d, 0 ), 0 );
-
-	}
-	// (the mist before it dims it: shafts.wgsl adds the mist's own light)
-	let ray = rayOf( eye, id.xy );
-	let span = spanInMist( eye.at.xyz, normalize( ray ), length( ray ) * eye.at.w / max( textureLoad( depth, id.xy, 0 ), 1e-9 ) );
-	out = vec4f( out.rgb * exp( - mist.thick * ( span.y - span.x ) ), out.w );
+	} else if ( choice.backdrop == 1 ) { out = vec4f( skyToward( normalize( rayOf( eye, id.xy ) ), 0 ), 0 ); }
+	out = vec4f( out.rgb * leftOnTheWay( id.xy ), out.w );
 	sum[ index ] = select( sum[ index ], vec4f( 0 ), choice.first == 1 ) + out;
 
 }

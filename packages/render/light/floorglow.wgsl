@@ -1,5 +1,6 @@
 // needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, probes.wgsl
-// How bright the ground is: what it gets straight from the sun and the sky, and what things send it.
+// How bright the ground is: what it gets straight from the sun and the sky, then from fires and lamps
+// (floorlit.wgsl, lampfloor.wgsl), and what things send it.
 
 struct Patch { corner: vec3f, cell: f32, soil: vec3f, level: u32 }
 
@@ -17,6 +18,6 @@ struct Patch { corner: vec3f, cell: f32, soil: vec3f, level: u32 }
 	var falling = vec3f( 0 );
 	for ( var k = 0u; k < 9; k ++ ) { falling += whole[ k ].rgb * ( terms[ k ] * CARD[ k ] ); }
 	falling = max( falling / max( freeAt( here.level, p + n * here.cell ), 0.02 ), vec3f( 0 ) );
-	textureStore( floorGlow, id.xy, here.level, textureLoad( straight, id.xy, here.level, 0 ) + vec4f( here.soil * falling / PI, 0 ) );
+	textureStore( floorGlow, id.xy, here.level, textureLoad( straight, id.xy, here.level, 0 ) + textureLoad( straight, id.xy, here.level + LEVELS, 0 ) + vec4f( here.soil * falling / PI, 0 ) );
 
 }

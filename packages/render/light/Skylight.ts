@@ -13,20 +13,21 @@ export class Skylight {
 
 	bindings: Bindings;
 	readonly toward: Vec[];
+	/** how many levels the maps of the low things have */
+	readonly nearLevels: number;
 	private readonly near: Maps;
 	private readonly wide: Maps;
 	private readonly skies: GpuBuffer;
 	private picture: GpuTexture;
 
-	/** Without options there is no sky, only the bindings a shader needs all the same. */
-	constructor( private readonly kit: Kit, casters: Casters, private readonly options: SkylightOptions | null ) {
+	constructor( private readonly kit: Kit, casters: Casters, { directions, size, near, nearTall, wide, wideTall }: SkylightOptions ) {
 
-		const { directions, size, near, nearTall, wide, wideTall } = options ?? { directions: 1, size: 4, near: [ 1 ], nearTall: [ 1 ], wide: [ 1 ], wideTall: [ 1 ] };
+		this.nearLevels = near.length;
 		this.toward = skyDirections( directions );
 		// (the probes know what the ground hides of the sky, softly: drawn here too, it would take the lowest light twice)
 		this.near = new Maps( kit, casters, { label: 'sky, low things', size, count: directions, reaches: near, tall: nearTall, which: [ 'low' ] } );
 		this.wide = new Maps( kit, casters, { label: 'sky, everything', size, count: directions, reaches: wide, tall: wideTall, which: [ 'low', 'high', 'ground' ] } );
-		this.skies = kit.uniform( 'skies', new Uint32Array( [ options ? directions : 0, wide.length, 0, 0 ] ) );
+		this.skies = kit.uniform( 'skies', new Uint32Array( [ directions, wide.length, 0, 0 ] ) );
 		this.picture = kit.texture( 'the sky', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		this.bindings = { nearMaps: this.near.depth, nears: this.near.numbers, skies: this.skies, wideMaps: this.wide.depth, wides: this.wide.numbers, skyTaps: kit.sampler( 'sky taps', false ), skyPicture: this.picture, skyBlend: kit.sampler( 'the sky, blended', true, 'repeat' ) };
 
@@ -34,7 +35,6 @@ export class Skylight {
 
 	aim( sky: Panorama, middle: Vec ): void {
 
-		if ( ! this.options ) return;
 		const shares = sharedOut( sky, this.toward );
 		for ( const maps of [ this.near, this.wide ] ) maps.aim( this.toward, shares, middle );
 		const { kit } = this, sizes = halves( sky );
@@ -47,7 +47,6 @@ export class Skylight {
 
 	draw(): void {
 
-		if ( ! this.options ) return;
 		for ( const maps of [ this.near, this.wide ] ) maps.draw();
 
 	}

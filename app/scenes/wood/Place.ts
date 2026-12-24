@@ -4,14 +4,15 @@
 // differs between the two pictures is the light. It holds the meshes, where each stands, one plain
 // colour for each material, points strewn evenly over every mesh (what the light's volume is made
 // from) and the cameras.
-import { BUFFER, glossShare, type GpuBuffer, type Kit, type Plane, type RenderPass, type Strewn, type Stuff, type Vec, type Which } from '../../../packages/render/light/index.ts';
+import { BUFFER, glossShare, type GpuBuffer, type Kit, type Lamp, type Plane, type RenderPass, type Strewn, type Stuff, type Vec, type Which } from '../../../packages/render/light/index.ts';
 
 type Slice = [ offset: number, count: number ];
-export interface PlaceMaterial { name: string; front: Vec; through: Vec; gloss: number; matt: number; shine: number; leaf?: boolean; share?: number; metal?: boolean; check?: boolean }
+export interface PlaceMaterial { name: string; front: Vec; through: Vec; gloss: number; matt: number; shine: number; leaf?: boolean; share?: number; metal?: boolean; check?: boolean; /** what a flame's skin sends to every side */ emit?: Vec }
 interface PlaceMesh { name: string; material: number; big: boolean; position: Slice; normal: Slice; index: Slice; points: Slice; box: number[]; area: number }
-interface PlaceGroup { meshes: number[]; at: Slice; near: boolean; box: number[] }
+/** `only`: the hour it stands there, always by default */
+interface PlaceGroup { meshes: number[]; at: Slice; near: boolean; box: number[]; only?: string }
 export interface PlaceView { eye: Vec; target: Vec; fov: number }
-export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; suns: Record<string, { sun: number; way: number; haze: number }> }
+export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; /** the night's: places in its flame, each with its share of the light */ fire?: { places: [ ...at: Vec, share: number ][]; light: Vec; top: number }; suns: Record<string, { sun: number; way: number; haze: number }> }
 
 export interface DrawList { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[]; triangles: number }
 
@@ -40,6 +41,8 @@ export class Place implements Stuff<DrawList> {
 	readonly points: GpuBuffer;
 	private readonly firstPoint: number[] = [];
 	private state: State = 'gloss';
+	private hour: string | null = null;
+	private readonly burning: readonly Lamp[];
 	/** the materials' numbers in order, read at a stride of 0: one number for a whole draw */
 	private readonly numbers: GpuBuffer;
 	private readonly spheres: Float32Array[];
@@ -87,6 +90,8 @@ export class Place implements Stuff<DrawList> {
 		this.points = kit.filled( 'place points', points );
 		const side = ( pick: ( ...n: number[] ) => number, from: number ) => [ 0, 1, 2 ].map( ( a ) => pick( ...file.groups.map( ( g ) => g.box[ from + a ] ) ) ) as unknown as Vec;
 		this.bounds = { lo: side( Math.min, 0 ), hi: side( Math.max, 3 ) };
+		const { fire } = file;
+		this.burning = fire ? [ { places: fire.places.map( ( [ x, y, z, share ] ) => ( { at: [ x, y, z ], share } ) ), light: fire.light, top: fire.top } ] : [];
 
 	}
 
@@ -109,6 +114,27 @@ export class Place implements Stuff<DrawList> {
 
 		} );
 		return out;
+
+	}
+
+	/** Lets stand what stands at an hour; hands back a name for all of it. */
+	show( hour: string ): string {
+
+		this.hour = this.file.groups.some( ( g ) => g.only === hour ) ? hour : null;
+		return this.hour ?? 'as ever';
+
+	}
+
+	/** What burns there at an hour. */
+	fires( hour: string ): readonly Lamp[] {
+
+		return this.file.groups.some( ( g ) => g.only === hour ) ? this.burning : [];
+
+	}
+
+	private emits( mesh: number ): Vec | undefined {
+
+		return this.file.materials[ this.file.meshes[ mesh ].material ].emit;
 
 	}
 
@@ -135,15 +161,35 @@ export class Place implements Stuff<DrawList> {
 
 	}
 
-	/** What stands inside all the half spaces. */
+	/** What stands inside all the half spaces; flames, which stop no light, are left out. */
 	list( label: string, planes: readonly Plane[], which: Which ): DrawList {
+
+		return this.choose( label, planes, ( mesh ) => {
+
+			const { big, name } = this.file.meshes[ mesh ];
+			return ! this.emits( mesh ) && which.includes( name === 'ground' ? 'ground' : big ? 'high' : 'low' );
+
+		} );
+
+	}
+
+	/** The flames, and what each skin of theirs sends. */
+	flames(): { list: DrawList; sends: Vec } | null {
+
+		const list = this.choose( 'flames', [], ( mesh ) => this.emits( mesh ) !== undefined );
+		if ( list.draws.length > 0 ) return { list, sends: this.emits( list.draws[ 0 ].mesh )! };
+		list.instances.destroy();
+		return null;
+
+	}
+
+	private choose( label: string, planes: readonly Plane[], wanted: ( mesh: number ) => boolean ): DrawList {
 
 		const chosen: { group: number; rows: number[] }[] = [];
 		let total = 0;
 		this.file.groups.forEach( ( g, i ) => {
 
-			const { big, name } = this.file.meshes[ g.meshes[ 0 ] ];
-			if ( ! which.includes( name === 'ground' ? 'ground' : big ? 'high' : 'low' ) ) return;
+			if ( ( g.only && g.only !== this.hour ) || ! wanted( g.meshes[ 0 ] ) ) return;
 			const s = this.spheres[ i ], rows: number[] = [];
 			for ( let n = 0; n < s.length / 4; n ++ ) {
 

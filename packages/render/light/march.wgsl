@@ -1,7 +1,7 @@
 // needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl
 // Every probe looks round: rays go out through the cells and gather what these send.
 
-struct March { level: u32, rays: u32, mapped: u32, spread: f32 }     // mapped: the sky comes from maps, not at the rays' ends
+struct March { level: u32, rays: u32, spread: f32 }
 
 @group( 0 ) @binding( 0 ) var<uniform> how: March;
 @group( 0 ) @binding( 1 ) var<storage, read> rays: array<vec4f>;       // two each: the direction, and what its piece of sky brings to a card that faces it
@@ -29,7 +29,6 @@ fn fitted( sums: ptr<function, array<vec4f, 9>>, k: u32 ) -> vec4f {
 	let p = own.xyz + ( vec3f( id ) + 0.5 ) * 2 * own.w;
 	let piece = 4 * PI / f32( how.rays );
 	let index = probeAt( how.level, id ) * 9;
-	var sky: array<vec4f, 9>;        // w: how much of it is seen
 	var lows: array<vec4f, 9>;
 	var highs: array<vec4f, 9>;
 	var below: array<vec4f, 9>;
@@ -51,7 +50,6 @@ fn fitted( sums: ptr<function, array<vec4f, 9>>, k: u32 ) -> vec4f {
 			whole[ k ] += met.all * ( piece * terms[ k ] );
 			if ( d.y > 0 ) {
 
-				sky[ k ] += past * ( ( 1 - met.high.w ) * terms[ k ] );
 				lost[ k ] += past * ( ( met.all.w - met.high.w ) * terms[ k ] );
 				lows[ k ] += met.low * ( piece * terms[ k ] );
 				highs[ k ] += met.high * ( piece * terms[ k ] );
@@ -64,11 +62,8 @@ fn fitted( sums: ptr<function, array<vec4f, 9>>, k: u32 ) -> vec4f {
 	}
 	let sun = textureLoad( sunMist, id + vec3u( 0, 0, how.level * PROBES.z ), 0 ).x;
 	let free = select( 0.0, 1.0, ! buried && blind < 0.25 * f32( how.rays ) );
-	for ( var k = 0u; k < 9; k ++ ) {
-
-		if ( how.mapped > 0 ) { sky[ k ] = skyPast[ index + k ]; }
-
-	}
+	var sky: array<vec4f, 9>;        // as the high things leave it; w: how much of it is seen
+	for ( var k = 0u; k < 9; k ++ ) { sky[ k ] = skyPast[ index + k ]; }
 	for ( var k = 0u; k < 9; k ++ ) {
 
 		let seen = fitted( &sky, k );

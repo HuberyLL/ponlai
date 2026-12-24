@@ -1,8 +1,11 @@
 // The sun, or the moon: its maps, its dapples, and the bindings a shader asks them with (sun.wgsl).
-import type { Bindings, GpuBuffer, GpuSampler, Kit } from './Gpu.ts';
+import type { Bindings, GpuBuffer, Kit } from './Gpu.ts';
 import { Dapples } from './Dapples.ts';
 import { discDirections, type Vec } from './Directions.ts';
 import { Maps, type Casters } from './Maps.ts';
+
+/** A light far off: toward its middle, and how bright a white card is that faces it. */
+export interface Beam { toward: Vec; light: Vec }
 
 export interface SunlightOptions {
 	/** directions over the disc */
@@ -26,26 +29,29 @@ export class Sunlight {
 	private readonly high: Maps;
 	private readonly dapples: Dapples;
 	private readonly sunny: GpuBuffer;
+	private there = false;
 
-	/** Without options there is no sun, only the bindings a shader needs all the same. */
-	constructor( kit: Kit, casters: Casters, samplers: { taps: GpuSampler; soft: GpuSampler }, private readonly options: SunlightOptions | null ) {
+	constructor( private readonly kit: Kit, casters: Casters, private readonly options: SunlightOptions ) {
 
 		// (a map's texel is as wide as the gaps between the disc's directions at the height its things stand:
 		// fine for what grows on the ground, coarser for the crowns, or the edge of each direction shows)
-		const { directions, size, low, high, lowTall, highTall, blend } = options ?? { directions: 1, size: 4, low: [ 1 ], high: [ 1 ], lowTall: [ 1 ], highTall: [ 1 ], blend: 1 };
+		const { directions, size, low, high, lowTall, highTall, blend } = options;
 		this.low = new Maps( kit, casters, { label: 'sun, low things', size, count: directions, reaches: low, tall: lowTall, which: [ 'low', 'ground' ] } );
 		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, reaches: high, tall: highTall, which: [ 'high', 'ground' ] } );
-		this.dapples = new Dapples( kit, this.high, { size: options ? size : 8, step: 3, blend } );
-		this.sunny = kit.uniform( 'sunny', new Uint32Array( [ options ? directions : 0, low.length, high.length, 0 ] ) );
-		this.bindings = { ...samplers, sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers, dapples: this.dapples.picture };
+		this.dapples = new Dapples( kit, this.high, { size, step: 3, blend } );
+		this.sunny = kit.uniform( 'sunny', new Uint32Array( 4 ) );
+		this.bindings = { taps: kit.sampler( 'taps', false ), soft: kit.sampler( 'soft', true ), sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers, dapples: this.dapples.picture };
 
 	}
 
-	/** `light`: how bright a white card is that faces it. `lowest`: the height of the lowest ground in reach. */
-	aim( toward: Vec, light: Vec, middle: Vec, lowest: number ): void {
+	/** `lowest`: the height of the lowest ground in reach. */
+	aim( beam: Beam | null, middle: Vec, lowest: number ): void {
 
-		if ( ! this.options ) return;
-		const { directions } = this.options, whole = light.map( ( c ) => c * Math.PI ) as unknown as Vec, each = whole.map( ( c ) => c / directions ) as unknown as Vec;
+		const { directions, low, high } = this.options;
+		this.there = beam !== null;
+		this.kit.device.queue.writeBuffer( this.sunny, 0, new Uint32Array( [ beam ? directions : 0, low.length, high.length, 0 ] ) );
+		if ( ! beam ) return;
+		const { toward, light } = beam, whole = light.map( ( c ) => c * Math.PI ) as unknown as Vec, each = whole.map( ( c ) => c / directions ) as unknown as Vec;
 		const rays = discDirections( toward, directions ), lights = rays.map( () => each );
 		for ( const maps of [ this.low, this.high ] ) maps.aim( rays, lights, middle );
 		this.dapples.aim( toward, whole, middle, lowest );
@@ -54,7 +60,7 @@ export class Sunlight {
 
 	draw(): void {
 
-		if ( ! this.options ) return;
+		if ( ! this.there ) return;
 		for ( const maps of [ this.low, this.high ] ) maps.draw( true );
 		this.dapples.draw();
 

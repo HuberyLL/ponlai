@@ -3,6 +3,8 @@ import { TEXTURE, along, cross, unit, type GpuBuffer, type GpuTexture, type Kit,
 import type { DrawList, Place, PlaceView } from './Place.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import wood from './wood.wgsl?raw';
+import flame from './flame.wgsl?raw';
+import addflames from './addflames.wgsl?raw';
 
 const NEAR = 0.05;
 
@@ -17,6 +19,7 @@ export class Things {
 	private readonly step: RenderStep;
 	private readonly numbers = new Float32Array( 36 );
 	private seen: DrawList | null = null;
+	private readonly flames: { list: DrawList; sends: GpuBuffer; picture: GpuTexture } | null;
 
 	constructor( private readonly kit: Kit, private readonly place: Place, readonly width: number, readonly height: number ) {
 
@@ -32,6 +35,8 @@ export class Things {
 			targets: [ this.front, this.through, this.facing, this.kind ].map( ( t ) => ( { format: t.format } ) ),
 			depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },
 		} );
+		const flames = place.flames();
+		this.flames = flames && { list: flames.list, sends: kit.uniform( 'what a flame sends', Float32Array.from( [ ...flames.sends, 0 ] ) ), picture: kit.texture( 'flames', 'rgba16float', size, usage ) };
 
 	}
 
@@ -78,8 +83,28 @@ export class Things {
 
 	}
 
+	/** Adds the flames of the frame just drawn to a picture's sum. */
+	addFlames( sum: GpuBuffer ): void {
+
+		const { kit, flames, place, width, height } = this;
+		if ( ! flames ) return;
+		const adding = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
+		const step = kit.render( 'flames', common + flame, { buffers: place.layout, primitive: { cullMode: 'none' }, targets: [ { format: 'rgba16float', blend: adding } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
+		kit.submit( 'flames', ( encoder ) => {
+
+			const pass = encoder.beginRenderPass( { label: 'flames', colorAttachments: [ { view: flames.picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthReadOnly: true } } );
+			step.set( pass, { eye: this.eye, sends: flames.sends } );
+			place.draw( pass, flames.list );
+			pass.end();
+
+		} );
+		kit.computing( 'flames added', ( pass ) => kit.compute( 'flames added', addflames ).run( pass, { flames: flames.picture, sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+
+	}
+
 	destroy(): void {
 
+		if ( this.flames ) for ( const one of [ this.flames.list.instances, this.flames.sends, this.flames.picture ] ) one.destroy();
 		for ( const t of [ this.depth, this.front, this.through, this.facing, this.kind ] ) t.destroy();
 		this.eye.destroy();
 		this.seen?.instances.destroy();

@@ -1,13 +1,14 @@
 // The light between things (volume.wgsl): what stands in the cells round the camera, how bright each
 // of their sides is, and what the probes among them see.
 //
-// The order of a solve: `stand`, `fill`, `lay` (the mist), the sky past the crowns (`askSky`, or left
-// to the rays), `darken`, `light` (what falls straight from the sun and the sky), a still `pass`, then
-// `pass` as many times as light is to go on from thing to thing.
+// The order of a solve (Light.ts keeps it): `stand`, `fill`, `lay` (the mist), the sky past the crowns
+// (`askSky`), `darken`, `light` (what falls straight from the sun, the sky and lamps), a still `pass`,
+// then `pass` as many times as light is to go on from thing to thing.
 import { BUFFER, TEXTURE, type Bindings, type ComputeStep, type GpuBuffer, type GpuTexture, type Kit } from './Gpu.ts';
 import { halfFit, type Vec } from './Directions.ts';
 import { Floor } from './Floor.ts';
 import type { Casters, Maps, Plane } from './Maps.ts';
+import type { Beam } from './Sunlight.ts';
 import common from './common.wgsl?raw';
 import volume from './volume.wgsl?raw';
 import levels from './levels.wgsl?raw';
@@ -26,6 +27,9 @@ import straight from './straight.wgsl?raw';
 import sent from './sent.wgsl?raw';
 import bounced from './bounced.wgsl?raw';
 import floorlit from './floorlit.wgsl?raw';
+import lampCode from './lamps.wgsl?raw';
+import lampthings from './lampthings.wgsl?raw';
+import lampfloor from './lampfloor.wgsl?raw';
 import glow from './glow.wgsl?raw';
 import floorglow from './floorglow.wgsl?raw';
 import floorfar from './floorfar.wgsl?raw';
@@ -73,8 +77,6 @@ export interface Mist {
 export interface PassOptions {
 	/** toward the ray, and what its piece of the sky brings to a card that faces it */
 	rays: readonly { toward: Vec; sky: Vec }[];
-	/** the sky was asked of maps (`askSky`); otherwise the rays meet it where they end */
-	mapped: boolean;
 	/** things send nothing: only the sky arrives */
 	still?: boolean;
 }
@@ -98,7 +100,7 @@ export class Volume {
 	private readonly floor: Floor;
 	private readonly floorStraight: GpuTexture;
 	private readonly floorGlow: GpuTexture;
-	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'straight' | 'sent' | 'bounced' | 'floorlit' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skypast' | 'misty' | 'fog', ComputeStep>;
+	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'straight' | 'sent' | 'bounced' | 'floorlit' | 'lampthings' | 'lampfloor' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skypast' | 'misty' | 'fog', ComputeStep>;
 	private readonly fit: GpuBuffer;
 	private readonly mist: GpuBuffer;
 	private readonly sunMist: GpuTexture;
@@ -119,7 +121,7 @@ export class Volume {
 		this.glow = kit.buffer( 'cells, their light', cells * LEVELS * LIGHT_WORDS * 4 );
 		this.skyPast = kit.buffer( 'probes, the sky they see', count * LEVELS * TERMS * 16 );
 		this.floor = new Floor( kit, stuff, 64, stuff.floor[ 1 ] );
-		this.floorStraight = flat( 'the ground, lit straight', LEVELS );
+		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 2 );
 		this.floorGlow = flat( 'the ground, its light', FLOORS );
 		this.fit = kit.uniform( 'half fit', new Float32Array( 84 ).map( ( _, i, all ) => i < 81 ? FIT[ i ] : all[ i ] ) );
 		this.taps = kit.sampler( 'probe taps', false );
@@ -132,6 +134,7 @@ export class Volume {
 		this.steps = {
 			splat: step( 'splat', points, splat ), settle: step( 'settle', settle ), skin: step( 'skin', points, skin ), skinned: step( 'skinned', skinned ),
 			straight: step( 'light straight on things', points, send, levels, mistCode, sun, sky, straight ), sent: step( 'light things send', sent ), floorlit: step( 'light straight on the ground', levels, mistCode, floor, sun, sky, floorlit ),
+			lampthings: step( 'light of lamps on things', points, send, mistCode, lampCode, lampthings ), lampfloor: step( 'light of lamps on the ground', floor, mistCode, lampCode, lampfloor ),
 			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', glow ), floorglow: step( 'glow of the ground', levels, floor, probes, floorglow ), floorfar: step( 'glow of the ground, blended', floorfar ), march: step( 'march', levels, floor, mistCode, walk, march ), skypast: step( 'sky past things', levels, mistCode, skypast ),
 			misty: step( 'the sun the mist sees', levels, mistCode, sun, air, misty ), fog: step( 'the light of the mist', fog ),
 		};
@@ -232,16 +235,16 @@ export class Volume {
 
 	}
 
-	/** Lays the mist, or takes it away; `toward` and `light`: the sun's middle and how bright a white card is that faces it. */
-	lay( mist: Mist | null, toward: Vec, light: Vec ): void {
+	/** Lays the mist, or takes it away; `sun`: what shines through it. */
+	lay( mist: Mist | null, sun: Beam | null ): void {
 
 		this.misty = mist !== null;
-		this.kit.device.queue.writeBuffer( this.mist, 0, Float32Array.from( [ ...toward, mist?.thick ?? 0, ...light.map( ( c ) => c * Math.PI ), mist?.top ?? 0, mist?.ahead ?? 0, mist?.far ?? 0, 0, 0 ] ) );
+		this.kit.device.queue.writeBuffer( this.mist, 0, Float32Array.from( [ ...( sun?.toward ?? [ 0, 1, 0 ] ), mist?.thick ?? 0, ...( sun?.light ?? [ 0, 0, 0 ] ).map( ( c ) => c * Math.PI ), mist?.top ?? 0, mist?.ahead ?? 0, mist?.far ?? 0, 0, 0 ] ) );
 
 	}
 
-	/** The light that falls straight on things and on the ground; `sunny` and `skies`: the bindings of the sun and of the sky; `brightest`: the most they bring to a card that faces them. */
-	light( sunny: Bindings, skies: Bindings, brightest: number ): void {
+	/** The light that falls straight on things and on the ground; `sunny`, `skies` and `lamps`: the bindings each is asked with; `brightest`: the most any of them brings to a card that faces it. */
+	light( sunny: Bindings, skies: Bindings, lamps: Bindings, brightest: number ): void {
 
 		const { steps } = this, lights = { ...this.bindings, ...sunny, ...skies };
 		this.brightest = brightest;
@@ -250,8 +253,10 @@ export class Volume {
 
 			this.clear();
 			this.strew( 'light straight on things', level, steps.straight, { ...lights, sums: this.scratch } );
+			this.strew( 'light of lamps on things', level, steps.lampthings, { mist: this.mist, ...lamps, sums: this.scratch } );
 			this.level( 'light things send', steps.sent, 'which', this.which( level ), { sums: this.scratch, straight: this.straight }, CELLS.map( ( c ) => c / 4 ) as unknown as Vec );
 			this.level( 'light straight on the ground', steps.floorlit, 'here', this.patch( level ), { ...this.floor.bindings, ...lights, straight: this.floorStraight }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] );
+			this.level( 'light of lamps on the ground', steps.lampfloor, 'here', this.patch( level ), { ...this.floor.bindings, mist: this.mist, ...lamps, straight: this.floorStraight }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] );
 
 		} );
 
@@ -299,7 +304,7 @@ export class Volume {
 	}
 
 	/** Light goes one step on: things take what the probes know, the probes look at them. */
-	pass( { rays, mapped, still = false }: PassOptions ): void {
+	pass( { rays, still = false }: PassOptions ): void {
 
 		const { kit, steps } = this, list = kit.filled( 'rays', Float32Array.from( rays.flatMap( ( r ) => [ ...r.toward, 0, ...r.sky, 0 ] ) ), BUFFER.STORAGE | BUFFER.COPY_DST );
 		if ( ! still ) this.spread();
@@ -307,8 +312,8 @@ export class Volume {
 		for ( let level = 0; level < LEVELS; level ++ ) {
 
 			// (a cell is half as wide as the gap between two rays that far off)
-			const data = new Uint32Array( [ level, rays.length, mapped ? 1 : 0, 0 ] );
-			new Float32Array( data.buffer )[ 3 ] = 0.5 * Math.sqrt( 4 * Math.PI / rays.length );
+			const data = new Uint32Array( [ level, rays.length, 0, 0 ] );
+			new Float32Array( data.buffer )[ 2 ] = 0.5 * Math.sqrt( 4 * Math.PI / rays.length );
 			this.level( 'march', steps.march, 'how', data, { ...this.cells, volume: this.levels, mist: this.mist, rays: list, skyPast: this.skyPast, probes: this.probes, sunMist: this.sunMist, fit: this.fit }, PROBES.map( ( c ) => c / 4 ) as unknown as Vec );
 
 		}
