@@ -43,10 +43,10 @@ struct Cloud {
 	knob: f32,			// how far round heads push out of it, in the same measure
 	eddy: f32,			// m, the side of the block of eddies
 	seed: f32,
-	crisp: f32,			// g/m3 that stand right behind its edge: much while it grows, none when it dies away
-	pad0: f32,
-	pad1: f32,
-	pad2: f32,
+	crisp: f32,			// g/m3 that stand right behind its edge where it grows
+	torn: f32,			// g/m3 that stirred air adds and takes where it gives way: there its edge comes apart in rags
+	faint: f32,			// the share of its water that is left: 1, and far less in its last minutes, when light goes through all of it
+	firm: f32,			// how far its edge counts as growing, 0 to 1, when the page after is the same one and cannot tell
 };
 
 // A sheet of cloud over the whole sky: a page grown in a box that repeats sideways, laid out piece by piece with every piece taken
@@ -71,7 +71,7 @@ struct Sheet {
 	ebb: f32,			// g/m3 less far from the origin: the weather sits over the island, and the sky is lighter beyond it
 	rim: f32,			// m, how far out half of that is gone
 	steep: f32,			// how fast its rim thickens: the larger, the nearer to a cut
-	pad0: f32,
+	faint: f32,			// as a cloud's
 	front: vec2f,		// s/m: weather comes over the sea with the wind; so many seconds from now a place far off is like here
 	soon: array<f32, 16>,	// g/m3 more than the page has, at times SOON seconds apart, the third of them now
 };
@@ -141,6 +141,33 @@ fn swirl( q: vec3f, side: f32, cell: f32 ) -> vec4f {
 
 }
 
+// Air that is being stirred is damp here and dry there, from eddies half a kilometre wide down to a cell: about - 1 to 1. An eddy an
+// eighth as wide differs half as much from what is round it.
+fn frayed( q: vec3f, side: f32, cell: f32 ) -> f32 {
+
+	let texel = side / f32( textureDimensions( eddies ).x );
+	var p = q;
+	var part = 1.0;
+	var wide = 1.0;
+	var s = 0.0;
+
+	for ( var k = 0u; k < 4u; k ++ ) {
+
+		s += part * textureSampleLevel( eddies, around, p / side, log2( max( cell * wide / texel, 1.0 ) ) )[ k % 3u ];
+		// each look four times as fine, and turned, so that they do not line up
+		p = vec3f( 0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y, p.z ) * 4.0;
+		wide *= 4.0;
+		part *= 0.63;
+
+	}
+
+	return 4.2 * s;
+
+}
+
+// Dry air gets at the outside of a cloud; its inside is damp all through, and stirring changes nothing there.
+fn rim_of( v: f32 ) -> f32 { let q = max( v, 0.0 ) / 0.3; return 1.0 / ( 1.0 + q * q ); }
+
 fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 
 	var q = w - c.at;
@@ -150,24 +177,29 @@ fn held( c: Cloud, w: vec3f, cell: f32 ) -> f32 {
 	let size = vec3f( p.n ) * vec3f( p.cell, p.cell, p.tall );
 	let room = 0.4 * c.eddy * c.rough + 2.0 * p.cell;
 	if ( any( q < p.lo - room ) || any( q > p.lo + size + room ) ) { return p.far; }
-	// Air has only begun to give up its water where a cloud begins: its foot melts away, whatever its head does. A page starts four
-	// cells under its cloud.
-	let crisp = c.crisp * smoothstep( 0.0, 350.0, q.z - p.lo.z - 4.0 * p.tall );
-	if ( c.rough + c.knob == 0.0 ) { return rimmed( written( c, q ) + c.wet, crisp, 4.0 ); }
 
 	let e = swirl( q + vec3f( 0.37, 0.71, 0.13 ) * c.seed * c.eddy, c.eddy, cell );
 	var r = q + e.xyz * c.rough;
 
-	if ( c.knob > 0.0 ) {
+	// Where a cloud gains ground its edge is firm and round heads push out of it; where it gives way, dry air is stirred into it.
+	var firm = c.firm;
+	if ( c.next != c.page ) { firm = smoothstep( - 0.3, 0.3, leaf( c.next, r ) - leaf( c.page, r ) ); }
+
+	if ( c.knob * firm > 0.0 ) {
 
 		// outward is where there is less cloud
 		let h = 1.5 * p.cell;
 		let s = vec3f( written( c, r + vec3f( h, 0.0, 0.0 ) ) - written( c, r - vec3f( h, 0.0, 0.0 ) ), written( c, r + vec3f( 0.0, h, 0.0 ) ) - written( c, r - vec3f( 0.0, h, 0.0 ) ), written( c, r + vec3f( 0.0, 0.0, h ) ) - written( c, r - vec3f( 0.0, 0.0, h ) ) );
-		r += s / max( length( s ), 1e-3 ) * e.w * c.knob;
+		r += s / max( length( s ), 1e-3 ) * e.w * c.knob * firm;
 
 	}
 
-	return rimmed( written( c, r ) + c.wet, crisp, 4.0 );
+	var v = written( c, r ) + c.wet;
+	if ( c.torn > 0.0 ) { v += c.torn * ( 1.0 - firm ) * rim_of( v ) * frayed( q + vec3f( 0.71, 0.13, 0.37 ) * c.seed * c.eddy, 4.0 * c.eddy, cell ); }
+	// Air has only begun to give up its water where a cloud begins: its foot melts away, whatever its head does. A page starts four
+	// cells under its cloud.
+	v = rimmed( v, c.crisp * firm * smoothstep( 0.0, min( 350.0, 0.3 * size.z ), q.z - p.lo.z - 4.0 * p.tall ), 4.0 );
+	return select( v, v * c.faint, v > 0.0 );
 
 }
 
@@ -239,25 +271,10 @@ fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 
 	// From cloudy to clear in a narrower band, about the place where the cloud ends: how much of the sky it covers stays, and it is
 	// thick up to its edge, as a dark layer is, in place of thinning out like a lens.
-	var damp = max( ( level + ENDS ) * s.sharp - ENDS, - 2.5 );
+	let damp = max( ( level + ENDS ) * s.sharp - ENDS, - 2.5 );
 
-	if ( s.rough + s.torn > 0.0 ) {
-
-		let e = swirl( q, s.eddy, cell ).xyz;
-
-		if ( s.torn > 0.0 ) {
-
-			// Stirred air is damp here and dry there, the more so the wider the eddy. Where a layer is near its end that leaves rags
-			// of it and holes. A look at the block laid four times as wide; its numbers spread by 0.23 of a side.
-			let side = s.eddy * 4.0;
-			let texel = side / f32( textureDimensions( eddies ).x );
-			damp += s.torn * 4.2 * ( textureSampleLevel( eddies, around, q / side, log2( max( cell / texel, 1.0 ) ) ).x + 0.3 * e.x / s.eddy );
-
-		}
-
-		q += e * s.rough;
-
-	}
+	let still = q;
+	if ( s.rough > 0.0 ) { q += swirl( q, s.eddy, cell ).xyz * s.rough; }
 
 	// six-sided pieces ( Heitz and Neyret 2018; Mikkelsen 2022 ): each place blends the three nearest, sharply
 	let u = q.xy / s.piece;
@@ -281,7 +298,11 @@ fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 	}
 
 	// more water than this makes no cloud darker, only brings its foot down to the sea
-	return rimmed( v + min( damp, 0.4 ), s.crisp, s.steep );
+	v += min( damp, 0.4 );
+	// where a layer is near its end, stirred air leaves rags of it and holes
+	if ( s.torn > 0.0 && v > - 2.0 * s.torn - 0.5 ) { v += s.torn * rim_of( v ) * frayed( still, 4.0 * s.eddy, cell ); }
+	v = rimmed( v, s.crisp, s.steep );
+	return select( v, v * s.faint, v > 0.0 );
 
 }
 
@@ -312,7 +333,7 @@ fn density( p: vec3f, cell: f32 ) -> f32 {
 		let far = dot( q, q );
 		if ( far > 4.0 ) { continue; }
 		// streaks: shafts a tenth as wide as the curtain, the same all the way down
-		let shaft = 0.25 + 1.5 * smoothstep( 0.35, 0.75, patches( q * 7.0, u32( r.seed ) ) );
+		let shaft = 0.5 + smoothstep( 0.2, 0.9, patches( q * 7.0, u32( r.seed ) ) );
 		s += r.thick * shaft * exp( - 1.6 * far ) * smoothstep( - 150.0, 100.0, fall );
 
 	}
