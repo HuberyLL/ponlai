@@ -23,11 +23,9 @@ struct March { frame: u32 }
 	let ray = rayOf( eye, id.xy );
 	let d = normalize( ray );
 	let near = textureLoad( depth, id.xy, 0 );
-	var end = length( ray ) * eye.at.w / max( near, 1e-9 );
-	var start = 0.0;
-	if ( eye.at.y > mist.top ) { start = select( end, ( mist.top - eye.at.y ) / d.y, d.y < 0 ); }
-	else if ( d.y > 0 ) { end = min( end, ( mist.top - eye.at.y ) / d.y ); }
-	end = min( end, start + mist.far );
+	let span = spanInMist( eye.at.xyz, d, length( ray ) * eye.at.w / max( near, 1e-9 ) );
+	let start = span.x;
+	let end = span.y;
 	if ( start >= end ) { return; }
 	// (each pixel's steps lie a little further than its neighbour's: Jimenez, Next Generation Post Processing, 2014)
 	let shift = fract( 52.9829189 * fract( dot( vec2f( id.xy ), vec2f( 0.06711056, 0.00583715 ) ) ) + f32( how.frame ) * 0.618034 );

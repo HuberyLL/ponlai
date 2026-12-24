@@ -12,7 +12,7 @@ export interface DapplesOptions {
 	size: number;
 	/** from one plane to the next, metres along the light */
 	step: number;
-	/** how far the neighbours are blended, texels across */
+	/** how far the neighbours are blended, metres; at the least half a texel */
 	blend: number;
 }
 
@@ -28,7 +28,7 @@ export class Dapples {
 	private readonly taps;
 
 	/** `maps` hold what stands high, in directions over the sun's disc. */
-	constructor( private readonly kit: Kit, private readonly maps: Maps, readonly options: DapplesOptions = { size: 2048, step: 3, blend: 1 } ) {
+	constructor( private readonly kit: Kit, private readonly maps: Maps, readonly options: DapplesOptions = { size: 2048, step: 3, blend: 0.012 } ) {
 
 		const { size } = options, levels = maps.options.reaches.length, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
 		this.picture = kit.texture( 'dapples', 'rgba16float', [ size, size, levels * PLANES / 4 ], usage );
@@ -43,11 +43,12 @@ export class Dapples {
 	/** `lowest`: the height of the lowest places that stand under the crowns. */
 	aim( toward: Vec, light: Vec, middle: Vec, lowest: number ): void {
 
-		const { reaches, tall, count } = this.maps.options, { step, blend } = this.options, { u, v } = frameOf( toward ), packed = new Float32Array( reaches.length * FLOATS );
+		const { reaches, tall, count } = this.maps.options, { step, blend, size } = this.options, { u, v } = frameOf( toward ), packed = new Float32Array( reaches.length * FLOATS );
 		for ( const o of this.ones ) for ( const b of [ o.one, o.across, o.up ] ) b.destroy();
 		this.ones.length = 0;
 		reaches.forEach( ( reach, level ) => {
 
+			const soften = Math.max( blend * size / 2 / reach, 0.55 );
 			const high = tall[ level ], c: Vec = [ middle[ 0 ], middle[ 1 ] + high / 2, middle[ 2 ] ], half = [ reach, reach * toward[ 1 ] + high / 2 * Math.hypot( toward[ 0 ], toward[ 2 ] ) + 0.05 ];
 			packed.set( [
 				...u.map( ( a ) => a / half[ 0 ] ), - dot( u, c ) / half[ 0 ],
@@ -69,7 +70,7 @@ export class Dapples {
 
 				};
 				// (blended as far up as across: the picture's texels are lower than wide under a low sun)
-				this.ones.push( { one: one( [ 0, 0 ], 0 ), across: one( [ 1, 0 ], blend ), up: one( [ 0, 1 ], Math.min( 6, blend * half[ 0 ] / half[ 1 ] ) ) } );
+				this.ones.push( { one: one( [ 0, 0 ], 0 ), across: one( [ 1, 0 ], soften ), up: one( [ 0, 1 ], Math.min( 6, soften * half[ 0 ] / half[ 1 ] ) ) } );
 
 			}
 

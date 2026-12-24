@@ -15,7 +15,7 @@ export interface SunlightOptions {
 	/** how high the places stand that a low thing may shade, metres; the same for the high */
 	lowTall: readonly number[];
 	highTall: readonly number[];
-	/** how far the dapples are blended, texels */
+	/** how far the dapples are blended, metres */
 	blend: number;
 }
 

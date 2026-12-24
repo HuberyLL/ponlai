@@ -5,6 +5,10 @@
 // The maps give the crown's leaves once for each direction, sharp, so a place that asks them alone
 // shows the grain of all those edges. On a plane the answers of neighbours are blended, as the light
 // itself is; a place under it reads the plane and asks the maps only for what stands in between.
+//
+// The light spreads on its way down from the plane, as wide as the disc: so a plane tells what comes
+// through it to a place this far under it, which is where its readers stand on average (sun.wgsl).
+const UNDER = 5.0;     // metres along the light
 
 struct One { level: u32, first: u32, along: vec2i, spread: f32 }
 
@@ -21,6 +25,7 @@ struct One { level: u32, first: u32, along: vec2i, spread: f32 }
 	let q = ( vec2f( id.xy ) + 0.5 ) / vec2f( textureDimensions( drawn ) ) * 2 - 1;
 	let line = fall.middle.xyz + fall.across.xyz * q.x - fall.up.xyz * q.y;
 	let directions = u32( fall.toward.w );
+	let down = UNDER * fall.toward.y;
 	var open = vec4f( 0 );
 	for ( var k = 0u; k < 4; k ++ ) {
 
@@ -29,7 +34,8 @@ struct One { level: u32, first: u32, along: vec2i, spread: f32 }
 		for ( var i = 0u; i < directions; i ++ ) {
 
 			let layer = one.level * directions + i;
-			let at = mapped( suns[ layer ], p );
+			let toward = suns[ layer ].toward.xyz;
+			let at = mapped( suns[ layer ], p - fall.toward.xyz * UNDER + toward * ( down / toward.y ) );
 			open[ k ] += select( 1.0, seen( maps, taps, suns[ layer ], layer, at, vec3f( 0, 1, 0 ) ), holds( at ) );
 
 		}

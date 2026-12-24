@@ -7,13 +7,21 @@ struct Mist {
 	light: vec3f,
 	top: f32,         // the height it reaches
 	ahead: f32,       // how much it scatters forward: 0 evenly, near 1 hardly aside
-	far: f32,         // no way through it is longer, metres: where it ends sideways
+	far: f32,         // and how far it reaches from the middle of the world, each way along x and z
 }
 
 @group( 3 ) @binding( 3 ) var<uniform> mist: Mist;
 
+/** How far the mist goes on sideways from a place in it, metres along a direction. */
+fn edgeFrom( p: vec3f, d: vec3f ) -> f32 {
+
+	let ways = ( mist.far - sign( d.xz ) * p.xz ) / max( abs( d.xz ), vec2f( 1e-4 ) );
+	return max( min( ways.x, ways.y ), 0 );
+
+}
+
 /** How far light runs through the mist to a place, out of a direction that goes up, metres. */
-fn wayFrom( p: vec3f, d: vec3f ) -> f32 { return min( max( mist.top - p.y, 0 ) / max( d.y, 0.001 ), mist.far ); }
+fn wayFrom( p: vec3f, d: vec3f ) -> f32 { return min( max( mist.top - p.y, 0 ) / max( d.y, 0.001 ), edgeFrom( p, d ) ); }
 
 /** What is left of the sun's beam at a place. */
 fn beamAt( p: vec3f ) -> f32 { return exp( - mist.thick * wayFrom( p, mist.toward ) ); }
@@ -23,11 +31,14 @@ fn beamAt( p: vec3f ) -> f32 { return exp( - mist.thick * wayFrom( p, mist.towar
  * similarity relation: van de Hulst, Multiple Light Scattering, 1980). */
 fn leftAfter( metres: f32 ) -> f32 { return exp( - mist.thick * ( 1 - mist.ahead ) * metres ); }
 
-/** How much of the way from one place to another lies in the mist, metres. */
-fn wayInMist( a: vec3f, b: vec3f ) -> f32 {
+/** From where to where a ray so many metres long runs through the mist. */
+fn spanInMist( p: vec3f, d: vec3f, metres: f32 ) -> vec2f {
 
-	let low = min( a.y, b.y );
-	return min( length( b - a ) * clamp( ( mist.top - low ) / max( abs( b.y - a.y ), 1e-4 ), 0, 1 ), mist.far );
+	let over = mist.top - p.y;
+	var span = vec2f( 0, min( metres, edgeFrom( p, d ) ) );
+	if ( over < 0 ) { span.x = select( metres, over / d.y, d.y < 0 ); }
+	else if ( d.y > 0 ) { span.y = min( span.y, over / d.y ); }
+	return vec2f( min( span.x, span.y ), span.y );
 
 }
 

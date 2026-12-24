@@ -35,7 +35,7 @@ struct Map {
 	d: vec4f,         // and its depth, 0 nearest the light
 	toward: vec4f,    // the direction of the light; w: how many texels across
 	light: vec4f,     // what comes from there onto a card that faces it, over a white card's brightness times pi
-	slope: vec4f,     // xy: turns a plane's lean into depth a texel; z: the depth two things must differ by
+	slope: vec4f,     // xy: turns a plane's lean into depth a texel; z: the depth two things must differ by; w: how much deeper rough things are drawn
 }
 
 fn mapped( m: Map, p: vec3f ) -> vec3f {

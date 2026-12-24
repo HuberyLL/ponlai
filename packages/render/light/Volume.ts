@@ -51,7 +51,6 @@ export interface Strewn { firstPoint: number; points: number; firstRow: number; 
 export interface Stuff<List extends { instances: GpuBuffer } = { instances: GpuBuffer }> extends Casters<List> {
 	/** eight numbers each (points.wgsl `Strewn`): the place on the thing, the way it faces, the area it stands for, 0 */
 	readonly points: GpuBuffer;
-	readonly materials: GpuBuffer;
 	/** the colour of the ground, which has no points: it is a map of heights (Floor.ts) */
 	readonly soil: Vec;
 	/** the heights of its lowest and its highest spot */
@@ -67,7 +66,7 @@ export interface Mist {
 	top: number;
 	/** how much it scatters forward: 0 evenly, near 1 hardly aside */
 	ahead: number;
-	/** no way through it is longer, metres */
+	/** how far it reaches from the middle of the world, each way along x and z, metres */
 	far: number;
 }
 

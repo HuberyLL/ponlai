@@ -25,7 +25,7 @@ struct Choice {
 /** `gloss`: what the gloss sends to the eye. */
 struct Lit { front: vec3f, back: vec3f, gloss: vec3f }
 
-/** What one of the sky's directions sees of the low things over a place: 1 where there is nothing. */
+/** What one of the sky's directions sees past the low things over a place, 0 to 1; below 0 where no map reaches. */
 fn pastLow( i: u32, p: vec3f, g: vec3f ) -> f32 {
 
 	for ( var l = 0u; l < choice.nearLevels; l ++ ) {
@@ -35,7 +35,7 @@ fn pastLow( i: u32, p: vec3f, g: vec3f ) -> f32 {
 		if ( holds( at ) ) { return seen( nearMaps, taps, nears[ k ], k, at, g ); }
 
 	}
-	return 1;
+	return - 1;
 
 }
 
@@ -201,7 +201,13 @@ fn around( p: vec3f, n: vec3f, g: vec3f, k: u32, shine: Gloss ) -> Lit {
 			let clear = leftAfter( wayFrom( p, d ) );
 			light = select( mix( blocked * piece, wides[ i ].light.rgb * clear, v ) + mistSending( fields.mist.rgb, fields.mist.w, d ) * ( ( 1 - clear ) * piece ), past.rgb * piece, v < 0 );
 
-		} else { light = mix( blocked, past.rgb, pastLow( i, p, g ) ) * piece; }
+		} else {
+
+			// (far off, where no map holds the low things, the probes tell how much they hide)
+			let v = pastLow( i, p, g );
+			light = mix( blocked, past.rgb, select( v, 1 - clamp( things.w, 0, 1 ), v < 0 ) ) * piece;
+
+		}
 		lit.front += light * max( c, 0 ) + below * ( piece * max( - c, 0 ) );
 		lit.back += light * max( - c, 0 ) + below * ( piece * max( c, 0 ) );
 		if ( shine.sent > 0 ) {
@@ -287,15 +293,18 @@ const DISC = 0.0025;
 		}
 		let plain = ( own.rgb * lit.front * ( 1 - shine.taken ) + past.rgb * lit.back ) / PI;
 		let glossy = lit.gloss * select( vec3f( f32( shown.y ) / 255 ), own.rgb, metal );
-		// (and the mist between it and the eye dims it: shafts.wgsl adds the mist's own light)
-		out = vec4f( ( select( plain, vec3f( 0 ), metal || choice.glossOnly == 1 ) + glossy ) * exp( - mist.thick * wayInMist( eye.at.xyz, p ) ), 1 );
+		out = vec4f( select( plain, vec3f( 0 ), metal || choice.glossOnly == 1 ) + glossy, 1 );
 
 	} else if ( choice.backdrop == 1 ) {
 
 		let d = normalize( rayOf( eye, id.xy ) );
-		out = vec4f( skyToward( d, 0 ) * exp( - mist.thick * wayInMist( eye.at.xyz, eye.at.xyz + d * 1000 ) ), 0 );
+		out = vec4f( skyToward( d, 0 ), 0 );
 
 	}
+	// (the mist before it dims it: shafts.wgsl adds the mist's own light)
+	let ray = rayOf( eye, id.xy );
+	let span = spanInMist( eye.at.xyz, normalize( ray ), length( ray ) * eye.at.w / max( textureLoad( depth, id.xy, 0 ), 1e-9 ) );
+	out = vec4f( out.rgb * exp( - mist.thick * ( span.y - span.x ) ), out.w );
 	sum[ index ] = select( sum[ index ], vec4f( 0 ), choice.first == 1 ) + out;
 
 }

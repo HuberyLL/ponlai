@@ -59,7 +59,7 @@ export interface Job {
 	/** the levels of the slow sky's maps: how far they reach and how high their places stand, metres */
 	skyReaches?: number[];
 	skyTall?: number[];
-	/** how far the dapples are blended, texels */
+	/** how far the dapples are blended, metres */
 	blend?: number;
 }
 interface SkyFile { sunlight: Vec; sun: number; way: number }
@@ -142,7 +142,7 @@ export async function startWood( address: string ): Promise<void> {
 		rings.push( 64 );
 		const sky: Panorama = withSky ? await panorama( sun ) : { width: 4, height: 2, data: new Float32Array( 32 ) };
 
-		const sunlight = new Sunlight( kit, place, { taps, soft }, withSun ? { directions: sunRays, size, low: [ 6, 20 ], lowTall: [ 4, 6 ], high: job.highReaches ?? rings, highTall: ( job.highReaches ?? rings ).map( () => 26 ), blend: job.blend ?? 1 } : null );
+		const sunlight = new Sunlight( kit, place, { taps, soft }, withSun ? { directions: sunRays, size, low: [ 6, 20, 45 ], lowTall: [ 4, 6, 8 ], high: job.highReaches ?? rings, highTall: ( job.highReaches ?? rings ).map( () => 26 ), blend: job.blend ?? 0.012 } : null );
 		sunlight.aim( sunward( given.sun, given.way ), given.sunlight, middle, - 0.5 );
 		took.sun = await waited( () => sunlight.draw() );
 

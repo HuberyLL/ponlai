@@ -16,8 +16,10 @@ export type Which = readonly ( 'low' | 'high' | 'ground' )[];
 
 /** What casts shade. */
 export interface Casters<List extends { instances: GpuBuffer } = { instances: GpuBuffer }> {
-	/** the vertex buffers: the place at location 0, the rows of its matrix at 2 to 4 */
+	/** the vertex buffers: the place at location 0, the rows of its matrix at 2 to 4, the material's number at 5 */
 	readonly layout: readonly object[];
+	/** what things are made of (common.wgsl `Material`) */
+	readonly materials: GpuBuffer;
 	/** the box all of it stands in */
 	readonly bounds: { lo: Vec; hi: Vec };
 	/** what reaches into all the half spaces */
@@ -72,16 +74,17 @@ export class Maps {
 			const c: Vec = [ middle[ 0 ], middle[ 1 ] + high / 2, middle[ 2 ] ], half = [ reach, reach * d[ 1 ] + high / 2 * flat + 0.05 ];
 			const along = [ lo, hi ].flatMap( ( a ) => [ lo, hi ].flatMap( ( b ) => [ lo, hi ].map( ( e ) => dot( d, [ a[ 0 ], b[ 1 ], e[ 2 ] ] ) ) ) );
 			const near = Math.max( ...along ) + 0.1, far = Math.max( Math.min( ...along ), dot( d, c ) - reach * flat - high / 2 * d[ 1 ] - 1 ), range = near - far;
-			// (two surfaces must differ by more than a rough one rises within a texel, or it shades itself; by
-			// little all the same, for leaves lie close to one another)
-			const apart = 0.002 + Math.min( 0.3 * 2 * half[ 0 ] / size, 0.008 );
+			// (two surfaces must differ by more than a rough one rises within a texel, or it shades itself. Leaves
+			// are smooth and lie close to one another: little is enough for them, so whatever is rough is drawn
+			// the rest further off)
+			const rough = 0.002 + Math.min( 0.3 * 2 * half[ 0 ] / size, 0.008 ), apart = Math.min( rough, 0.004 );
 			const numbers = [
 				...u.map( ( a ) => a / half[ 0 ] ), - dot( u, c ) / half[ 0 ],
 				...v.map( ( a ) => a / half[ 1 ] ), - dot( v, c ) / half[ 1 ],
 				...d.map( ( a ) => - a / range ), near / range,
 				...d, size,
 				...light[ i ], 0,
-				2 * half[ 0 ] ** 2 / size / range, 2 * half[ 1 ] ** 2 / size / range, apart / range, 0,
+				2 * half[ 0 ] ** 2 / size / range, 2 * half[ 1 ] ** 2 / size / range, apart / range, ( rough - apart ) / range,
 			];
 			packed.set( numbers, layer * FLOATS );
 			spread.set( numbers, layer * STRIDE / 4 );
@@ -112,7 +115,7 @@ export class Maps {
 			this.kit.submit( label, ( encoder ) => {
 
 				const pass = encoder.beginRenderPass( { label, colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } } );
-				this.step.set( pass, { map: { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 } } );
+				this.step.set( pass, { map: { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 }, materials: this.casters.materials } );
 				this.casters.draw( pass, drawn );
 				pass.end();
 
