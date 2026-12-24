@@ -828,7 +828,7 @@ export class Performer {
 		}
 		feet.fit( dt, { body, place, pose, turns, places, going: this.going, stride: this.stride, planted: mirrored ? ( contact & 1 ) << 1 | contact >> 1 & 1 : contact & 3, treads: tread, stoop: hands.stoop }, ground );
 		const until = this.arrival && frame < this.arrival.at && library.contact[ frame ] >> 2 && ! ( library.contact[ this.arrival.at ] >> 2 ) ? this.arrival.at - this.at : Infinity;
-		hands.fit( dt, { library, body, place, height: feet.height, turns, places, captured: feet.captured, frame, mirrored, stooped: feet.stooped, lies: wish.lies, busy: wish.height !== null || frame > 0 && library.contact[ Math.max( frame - 12, library.stretches[ library.stretch[ frame ] ].start ) ] >> 2 > 0, until, leftHanded: this.leftHanded }, ground );
+		hands.fit( dt, { library, body, place, height: feet.height, turns, places, captured: feet.captured, frame, mirrored, stooped: feet.stooped, lies: wish.lies, busy: wish.height !== null, until, leftHanded: this.leftHanded }, ground );
 		for ( let k = 0; k < COUNT * 3; k ++ ) places[ k ] *= body.leg;
 
 	}

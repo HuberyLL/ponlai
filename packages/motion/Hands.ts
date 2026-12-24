@@ -48,8 +48,8 @@ const FOOT = 0.15;
 const BELLY = 0.14;
 /** the share of an arm it is stretched to at most before the body goes lower, and how much lower the
  * shoulders then go (legs): on bent knees until its hips are as low as in a squat, and the rest by bowing,
- * by how much at most (rad) */
-const STRETCH = 0.96, LOWER = 0.55, SQUAT = 0.42, BOWS = 0.9;
+ * by how much at most (rad); seconds in which what the back is off its bow by halves */
+const STRETCH = 0.96, LOWER = 0.55, SQUAT = 0.42, BOWS = 0.9, STRAIGHTENS = 0.07;
 /** where the mouth is from the head's joint (legs: up, ahead), and how near it a hand is at it */
 const MOUTH = [ 0.03, 0.11 ] as const, AT_MOUTH = 0.32;
 /** a hand's share in a load under which it is off it */
@@ -70,7 +70,7 @@ export interface Holding {
 	captured: Float32Array;
 	frame: number;
 	mirrored: boolean;
-	/** whether its hands go for the load, or hold it */
+	/** whether its hands are to go for the load, or to let go of it */
 	busy: boolean;
 	/** how much lower than the capture has it the body is for them already (legs) */
 	stooped: number;
@@ -117,11 +117,17 @@ export class Hands {
 	private readonly lies = new Float64Array( 2 );
 	// the turn it has on the shoulder from the body's
 	private over = 0;
+	// whether it has let go of the load and its hands are on their way from it still. (A capture's hands
+	// may be on theirs where this body, which goes on from there, never held a thing.)
+	private leaves = false;
 	// each hand's share in the load
 	private readonly share = new Float64Array( 2 );
 	private readonly shareRate = new Float64Array( 2 );
 	private readonly lower = new Float64Array( 1 );
 	private readonly lowerRate = new Float64Array( 1 );
+	// how far it bows for them (rad)
+	private readonly bent = new Float64Array( 1 );
+	private readonly bentRate = new Float64Array( 1 );
 	// how much lower each shoulder is for the bow (legs)
 	private readonly bowed = new Float64Array( 2 );
 
@@ -131,9 +137,10 @@ export class Hands {
 		this.load = load;
 		this.held = held;
 		this.known = false;
+		this.leaves = held;
 		this.stoop = 0;
 		this.over = 0;
-		for ( const a of [ this.gap, this.gapRate, this.share, this.shareRate, this.lower, this.lowerRate, this.raised, this.raisedRate ] ) a.fill( 0 );
+		for ( const a of [ this.gap, this.gapRate, this.share, this.shareRate, this.lower, this.lowerRate, this.bent, this.bentRate, this.raised, this.raisedRate ] ) a.fill( 0 );
 		this.bowed.fill( 0 );
 		if ( held ) this.share.fill( 1 );
 		if ( load ) this.fold = foldsOf( load ) === 2 ? Math.PI / 2 : 0;
@@ -262,17 +269,19 @@ export class Hands {
 			was.set( _now );
 			this.known = true;
 
-			this.bow( lower - stooped, turns, places, body );
+			this.bow( dt, lower - stooped, turns, places, body );
 
 			// the hands on its sides, wherever it now is
 			const x = ( at[ 0 ] - place.x ) / leg, z = ( at[ 2 ] - place.z ) / leg, y = ( at[ 1 ] - height ) / leg, mx = x * C - z * S, mz = x * S + z * C;
 			const along = this.turn - place.turn - this.fold, ca = Math.cos( along ), sa = Math.sin( along ), apart = Math.hypot( _p[ 0 ] - _p[ 3 ], _p[ 2 ] - _p[ 5 ] ) / 2;
 			// (one longer than the hands are apart is held from under it)
 			const under = smooth( ( wide - apart - 0.02 ) / 0.1 ), far = wide + ( Math.min( apart, wide ) - wide ) * under;
+			const o = frame * 2, any = Math.min( library.grip[ o ], library.grip[ o + 1 ] );
+			this.leaves = holds || this.leaves && any < NEAR;
 			for ( let i = 0; i < 2; i ++ ) {
 
-				const o = frame * 2, own = library.grip[ o + ( mirrored ? 1 - i : i ) ], any = Math.min( library.grip[ o ], library.grip[ o + 1 ] );
-				const goal = busy || holds ? smooth( 1 - ( any + ( own - any ) * high ) / NEAR ) : 0;
+				const own = library.grip[ o + ( mirrored ? 1 - i : i ) ];
+				const goal = busy || this.leaves ? smooth( 1 - ( any + ( own - any ) * high ) / NEAR ) : 0;
 				share[ i ] -= goal;
 				if ( dt > 0 ) decay( share, this.shareRate, i, share[ i ] > 0 ? LEAVES : LAG, dt );
 				share[ i ] += goal;
@@ -304,7 +313,7 @@ export class Hands {
 			this.held = false;
 			share.fill( 0 );
 			this.shareRate.fill( 0 );
-			this.bow( lower - stooped, turns, places, body );
+			this.bow( dt, lower - stooped, turns, places, body );
 
 		}
 		this.lower[ 0 ] -= need;
@@ -317,24 +326,30 @@ export class Hands {
 
 	// The body bows until its shoulders are lower by `by` (legs): half of it from the waist and half from
 	// the chest, its head held up against it.
-	private bow( by: number, turns: Float32Array, places: Float32Array, body: Figure ): void {
+	private bow( dt: number, by: number, turns: Float32Array, places: Float32Array, body: Figure ): void {
 
-		const { bowed } = this, s = J.spine * 3, c = J.chest * 3, shoulders = [ J.leftUpperArm * 3, J.rightUpperArm * 3 ];
+		const { bowed, bent } = this, s = J.spine * 3, c = J.chest * 3, shoulders = [ J.leftUpperArm * 3, J.rightUpperArm * 3 ];
 		bowed.fill( 0 );
-		if ( by < 1e-3 ) return;
 		const up = ( places[ shoulders[ 0 ] + 1 ] + places[ shoulders[ 1 ] + 1 ] ) / 2 - places[ c + 1 ], ahead = ( places[ shoulders[ 0 ] + 2 ] + places[ shoulders[ 1 ] + 2 ] ) / 2 - places[ c + 2 ], cu = places[ c + 1 ] - places[ s + 1 ], ca = places[ c + 2 ] - places[ s + 2 ];
-		let least = 0, most = BOWS;
-		for ( let n = 0; n < 12; n ++ ) {
+		let least = 0, most = by > 0 ? BOWS : 0;
+		for ( let n = 0; n < 12 && by > 0; n ++ ) {
 
 			const a = ( least + most ) / 2, falls = up + cu - ( up * Math.cos( a ) - ahead * Math.sin( a ) + cu * Math.cos( a / 2 ) - ca * Math.sin( a / 2 ) );
 			if ( falls < by ) least = a;
 			else most = a;
 
 		}
+		// (as the knees come to bend for it instead, what is left to bow for is gone at once: a back
+		// straightens in its own time)
+		bent[ 0 ] -= least;
+		if ( dt > 0 ) decay( bent, this.bentRate, 0, STRAIGHTENS, dt );
+		bent[ 0 ] += least;
+		const bows = bent[ 0 ];
+		if ( Math.abs( bows ) < 1e-3 ) return;
 		for ( let i = 0; i < 2; i ++ ) bowed[ i ] = places[ shoulders[ i ] + 1 ];
 		for ( let j = J.spine; j <= J.rightHand; j ++ ) {
 
-			const a = j === J.spine || j === J.head ? least / 2 : least, p = PARENT[ j ];
+			const a = j === J.spine || j === J.head ? bows / 2 : bows, p = PARENT[ j ];
 			_q4[ 0 ] = Math.sin( a / 2 );
 			_q4[ 3 ] = Math.cos( a / 2 );
 			mul( turns, j * 4, _q4, 0, turns, j * 4 );
