@@ -47,7 +47,8 @@ keep the readings exact.
 ## Open pages
 
 The lock counts the pages that draw. A page also holds its memory while it loads, waits and stands
-idle: about 13 GB at ultra, 5 GB of it textures and buffers on the GPU. A few pages too many and the
+idle: up to 12 GB at ultra while it loads and 8 to 10 GB after, 4 GB of it textures and buffers on
+the GPU and over 1 GB the GPU driver's own while the page draws. A few pages too many and the
 machine swaps, and then every page waits for the disk while the CPU and the GPU stand half idle.
 `launchCapture` ([tools/kit/capture-browser.mjs](../../tools/kit/capture-browser.mjs)) therefore
 limits the pages open at once on the machine, one for each 18 GB of its memory; the others wait

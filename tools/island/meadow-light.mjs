@@ -201,7 +201,8 @@ if ( save ) mkdirSync( save, { recursive: true } );
 const extraFlags = options.flags.split( ',' ).filter( ( s ) => s !== '' );
 const queryFor = ( page, view ) => {
 
-	const flags = [ ...page.flags, ...extraFlags ];
+	// the script's copies stay: the page reads the plan of the meadow's ground, which goes after the upload
+	const flags = [ 'dropUploaded:false', ...page.flags, ...extraFlags ];
 	return [ 'debug', 'paused', 't=12', `weather=${ options.weather }`, `hour=${ view.hour.toFixed( 4 ) }`, ...( flags.length ? [ `flags=${ flags.join( ',' ) }` ] : [] ),
 		...( page.q ? [ page.q ] : [] ), ...( options.q ? [ options.q ] : [] ), ...( view.file?.q ? [ view.file.q ] : [] ) ].join( '&' );
 
