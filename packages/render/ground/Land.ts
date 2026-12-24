@@ -43,6 +43,8 @@ export interface Site {
 	steep: number;
 	/** how near the foot of bare rock it is: 1 right below a wall, less beside a rock that stands on the land (Floor.ts) */
 	foot: number;
+	/** where rock is bare, how high the loose ground at its foot lies, metres; else the land's height */
+	level: number;
 	/** how far below its surroundings it lies, metres (below 0: above them) */
 	low: number;
 	walked: number;
@@ -52,7 +54,7 @@ export interface Site {
 	drift: number;
 }
 
-export const site = (): Site => ( { x: 0, z: 0, y: 0, over: 0, steep: 0, foot: 0, low: 0, walked: 0, wood: 0, washed: 0, drift: 0 } );
+export const site = (): Site => ( { x: 0, z: 0, y: 0, over: 0, steep: 0, foot: 0, level: 0, low: 0, walked: 0, wood: 0, washed: 0, drift: 0 } );
 
 /** Where something lies: how much there is of it by each of the things a place is, all of them multiplied. */
 export type Where = Partial<Readonly<Record<keyof Site, Range>>>;
@@ -113,7 +115,7 @@ export class Sites {
 	private readonly holds: Range;
 	private readonly near: Lattice;
 	private readonly wide: Lattice;
-	private readonly read = new Float64Array( 4 );
+	private readonly read = new Float64Array( 5 );
 
 	/** `holds`: the slope, metres a metre, up to which the ground lies, and that at which none does. */
 	constructor( land: Land, holds: Range ) {
@@ -121,12 +123,13 @@ export class Sites {
 		this.land = land;
 		this.holds = holds;
 		const steep = ( x: number, z: number, e: number ): number => Math.hypot( land.height( x + e, z ) - land.height( x - e, z ), land.height( x, z + e ) - land.height( x, z - e ) ) / 2 / e;
-		this.near = new Lattice( 0.1, 4, ( x, z, out, at ) => {
+		this.near = new Lattice( 0.1, 5, ( x, z, out, at ) => {
 
 			out[ at ] = steep( x, z, 0.15 );
 			out[ at + 1 ] = land.walked?.( x, z ) ?? 0;
 			out[ at + 2 ] = land.wood?.( x, z ) ?? 0;
 			out[ at + 3 ] = land.washed?.( x, z ) ?? 0;
+			out[ at + 4 ] = this.footOf( x, z );
 
 		} );
 		// (what falls off a wall lies about as far from it as the wall is high, the most at its foot)
@@ -163,10 +166,29 @@ export class Sites {
 		out.walked = read[ 1 ];
 		out.wood = read[ 2 ];
 		out.washed = read[ 3 ];
+		out.level = read[ 4 ];
 		this.wide.at( x, z, read );
 		out.foot = read[ 0 ];
 		out.low = read[ 1 ];
 		return out;
+
+	}
+
+	/** The land's height where bare rock under a place ends, straight down the slope; its own where the ground holds. */
+	private footOf( x: number, z: number ): number {
+
+		const { land } = this, e = 0.15;
+		let y = land.height( x, z );
+		for ( let k = 0; k < 40; k ++ ) {
+
+			const a = land.height( x + e, z ) - land.height( x - e, z ), b = land.height( x, z + e ) - land.height( x, z - e ), l = Math.hypot( a, b );
+			if ( ramp( this.holds, l / 2 / e ) < 0.1 ) break;
+			x -= 0.1 * a / l;
+			z -= 0.1 * b / l;
+			y = Math.min( y, land.height( x, z ) );
+
+		}
+		return y;
 
 	}
 
@@ -179,14 +201,46 @@ export class Sites {
 
 }
 
-/** The rock under a land: it lies `deep` metres down where the ground holds, and comes up to the land's own shape where none does. */
-export function bedrock( sites: Sites, deep: number ): Body {
+/** The rock under a land. It lies `deep` metres down where the ground holds and comes up to the land's own shape where none
+ * does. How far out of it a point lies is how far it is from those bare places, told up to `reach` metres: so a wall's blocks
+ * may stand out before its foot, and the even ground there, close as it is to the rock below, brings none forth. */
+export function bedrock( sites: Sites, deep: number, reach: number ): Body {
 
-	const s = site();
+	const s = site(), STEPS = 6, EVERY = 0.1, wide = Math.ceil( reach / EVERY ), one = new Float64Array( 1 ), grown = new Float64Array( STEPS );
+	// the rock's height as far as it is bare, and the height up to which a point lies within each part of the reach of that
+	const own = new Lattice( EVERY, 1, ( x, z, out, at ) => { sites.at( x, z, s ); out[ at ] = s.y - ( deep + reach ) * ( 1 - sites.bare( s ) ); } );
+	const within = new Lattice( 2 * EVERY, STEPS, ( x, z, out, at ) => {
+
+		out.fill( - Infinity, at, at + STEPS );
+		for ( let j = - wide; j <= wide; j ++ ) for ( let i = - wide; i <= wide; i ++ ) {
+
+			const far = ( i * i + j * j ) * EVERY * EVERY;
+			if ( far > reach * reach ) continue;
+			own.at( x + i * EVERY, z + j * EVERY, one );
+			for ( let k = 0; k < STEPS; k ++ ) {
+
+				const r = reach * ( k + 1 ) / STEPS;
+				if ( r * r >= far ) out[ at + k ] = Math.max( out[ at + k ], one[ 0 ] + Math.sqrt( r * r - far ) );
+
+			}
+
+		}
+
+	} );
 	return ( x, y, z ) => {
 
 		sites.at( x, z, s );
-		return ( y - s.y + deep * ( 1 - sites.bare( s ) ) ) / Math.hypot( 1, s.steep );
+		let low = s.y - deep * ( 1 - sites.bare( s ) );
+		if ( y <= low ) return ( y - low ) / Math.hypot( 1, s.steep );
+		within.at( x, z, grown );
+		for ( let k = 0; k < STEPS; k ++ ) {
+
+			const high = Math.max( low + 1e-3, grown[ k ] );
+			if ( y < high ) return reach * ( k + ( y - low ) / ( high - low ) ) / STEPS;
+			low = high;
+
+		}
+		return reach + y - low;
 
 	};
 

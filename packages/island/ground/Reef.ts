@@ -21,7 +21,7 @@ export const REEF: GroundNumbers = {
 			dip: 0.13, toward: 2.6, joints: [ 0.35, 1.75 ], warp: [ [ 2.2, 0.14, 0.1 ], [ 0.75, 0.05, 0.04 ] ],
 			cuts: [
 				{ size: [ 0, 0, 0.34 ], uneven: 0.95, joined: 0.35, turn: 0, lean: 0, ends: true, proud: 0, loose: 0.06, wander: [ 0.16, 1.8 ], open: [ 0.02, 0 ] },
-				{ size: [ 1, 0.7, 0 ], uneven: 0.95, joined: 0, turn: 0.4, lean: 0.24, ragged: true, ends: true, proud: 0.04, loose: 0.08, wander: [ 0.1, 1.2 ], open: [ 0, 0.02 ], pressed: true },
+				{ size: [ 1, 0.7, 0 ], uneven: 0.95, joined: 0, turn: 0.4, lean: 0.24, ragged: true, ends: true, proud: 0.07, loose: 0.05, wander: [ 0.1, 1.2 ], open: [ 0, 0.02 ], pressed: true },
 				{ size: [ 0.42, 0.3, 0.12 ], uneven: 0.95, joined: 0.3, turn: 0.8, lean: 0.4, ragged: true, ends: true, proud: 0.16, loose: 0.02, wander: [ 0.05, 0.9 ], open: [ 0, 0.005 ], pressed: true },
 				{ size: [ 0.14, 0.1, 0.045 ], uneven: 0.95, joined: 0.3, turn: 0.6, lean: 0.3, ragged: true, ends: true, proud: 0.07, loose: 0.015, wander: [ 0.025, 0.4 ], open: [ 0, 0.002 ], pressed: true },
 			],

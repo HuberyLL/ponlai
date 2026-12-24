@@ -23,7 +23,7 @@ export const WOOD_STONE: GroundNumbers = {
 		...PATH_STONE.skin, beds: [ [ 0.23, 0.2, 0.15 ], [ 0.17, 0.145, 0.105 ], [ 0.3, 0.265, 0.2 ], [ 0.13, 0.105, 0.072 ] ],
 		coats: [
 			{ colour: [ [ 0.15, 0.11, 0.072 ], [ 0.21, 0.158, 0.105 ] ], share: 0.5, cover: 0.8, length: 0.03, hollow: 0.6, roughness: 0.92 },
-			{ colour: [ [ 0.1, 0.11, 0.045 ], [ 0.07, 0.082, 0.03 ] ], share: 0.35, cover: 0.6, length: 0.035, up: 0.6, gather: [ 0.2, 0.7 ], roughness: 0.9 },
+			{ colour: [ [ 0.1, 0.11, 0.045 ], [ 0.07, 0.082, 0.03 ] ], share: 0.3, cover: 0.5, length: 0.035, up: 0.6, gather: [ 0.2, 0.7 ], roughness: 0.9 },
 		],
 	},
 };
@@ -109,7 +109,7 @@ export const SOILS: readonly SurfaceNumbers[] = [
 export const SOIL_STONES: readonly StoneSet[] = [
 	// what lies about in the soil; crumbs of it, where it is loose; and what feet have pressed in and left, here and there a
 	// stone worn flush
-	{ kind: 'path-stone', on: [ 'soil' ], grown: [ 0.14, 0.05, 0.02 ], each: 12, size: [ 0.3, 0.008 ], cover: 0.02, more: 5, gather: [ 0.8, 0.85 ], sunk: [ 0.3, 0.7 ], heaped: 0.4 },
+	{ kind: 'path-stone', on: [ 'soil' ], grown: [ 0.14, 0.05, 0.02 ], each: 12, size: [ 0.3, 0.008 ], cover: 0.014, more: 4.6, gather: [ 1.1, 0.95 ], sunk: [ 0.3, 0.7 ], heaped: 0.4 },
 	{ kind: 'wood-stone', on: [ 'wood-soil' ], grown: [ 0.14, 0.05 ], each: 12, size: [ 0.3, 0.02 ], cover: 0.012, more: 4.3, gather: [ 0.9, 0.8 ], sunk: [ 0.35, 0.75 ], heaped: 0.3 },
 	{ kind: 'soil-crumb', on: [ 'wood-soil' ], grown: [ 0.03, 0.012 ], each: 12, size: [ 0.036, 0.006 ], cover: 0.06, more: 4.4, gather: [ 0.3, 0.5 ], sunk: [ 0.35, 0.8 ], heaped: 0.5, trod: 0.1 },
 	{ kind: 'gravel-stone', on: [ 'gravel' ], grown: [ 0.05, 0.02 ], each: 14, size: [ 0.06, 0.009 ], cover: 0.028, more: 5.2, gather: [ 3.4, 0.75 ], sunk: [ 0.35, 0.75 ], heaped: 0.1, trod: 0.6 },

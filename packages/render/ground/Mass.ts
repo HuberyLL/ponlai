@@ -6,9 +6,10 @@
 // that body. The rule is the same for every size, and it is why rock looks as it does: a large block's
 // face stays whole, because the body lies outside the middles of the small blocks behind it, while its
 // corner stands far out and comes off in steps, larger ones first, then smaller. Nothing is lost by
-// chance alone. A block leaves by its bed, so it is held until the one outside it has gone, a small one in
-// the middle of a face until the whole face stands out by more than its depth, and one with rock on it by that
-// rock's weight: else there would be holes in the middle of tops and faces, which rock does not have.
+// chance alone. A block leaves by its bed, so it is held until the one outside it has gone, a smaller one
+// until the whole face it is part of stands out by more than its depth, the smallest only from the edges and corners of
+// that face, and one with rock on it by that rock's weight: else there would be holes in the middle of tops and faces,
+// which rock does not have.
 //
 // Everything here is a function of a point, the numbers and the seed: a block's cracks come from its
 // own key, whether it fell from its middle's place. Any window of the rock may therefore be grown
@@ -305,7 +306,8 @@ export class Mass {
 		const n = f.slice( 6, 9 ), out: number[] = [];
 		for ( let k = 0; k < 2; k ++ ) {
 
-			const a = ( chance( key, 21 + k ) * 2 - 1 ) * next.turn, l = ( chance( key, 23 + k ) * 2 - 1 ) * next.lean;
+			// (the two sets turn together: turned each its own way they would come to run side by side somewhere, and cut long slivers)
+			const a = ( chance( key, 21 ) * 2 - 1 ) * next.turn + k * ( chance( key, 22 ) * 2 - 1 ) * Math.min( next.turn, 0.25 ), l = ( chance( key, 23 + k ) * 2 - 1 ) * next.lean;
 			const x = f[ k * 3 ], y = f[ k * 3 + 1 ], z = f[ k * 3 + 2 ], c = Math.cos( a ), s = Math.sin( a );
 			const r = [ x * c + ( n[ 1 ] * z - n[ 2 ] * y ) * s + n[ 0 ] * l, y * c + ( n[ 2 ] * x - n[ 0 ] * z ) * s + n[ 1 ] * l, z * c + ( n[ 0 ] * y - n[ 1 ] * x ) * s + n[ 2 ] * l ];
 			const d = Math.hypot( r[ 0 ], r[ 1 ], r[ 2 ] );
@@ -361,7 +363,7 @@ export class Mass {
 		const level = this.levels[ block ], cut = this.numbers.cuts[ level ];
 		if ( level === 0 && this.beds ) return false;
 		const c = this.middle( block ), over = this.stands( block, cut, c[ 0 ], c[ 1 ], c[ 2 ] );
-		return over > 0 && ( level === 0 ? this.open( block, cut, c, cut.held ?? 8 ) : this.free( block, cut, c, over ) ) && ! ( cut.pressed && this.under( block ) );
+		return over > 0 && ( level === 0 ? this.open( block, cut, c, cut.held ?? 8 ) : level === 1 ? this.free( block, cut, c, over ) : this.edge( block ) ) && ! ( cut.pressed && this.under( block ) );
 
 	}
 
@@ -437,6 +439,35 @@ export class Mass {
 		}
 		const face = Math.min( this.numbers.trim, out + far );
 		return face - ( out - over ) > Math.min( 0.8 * deep, 0.5 * this.numbers.trim );
+
+	}
+
+	/** Whether a block lies on an edge or a corner of the larger ones and not in the middle of a face of theirs, however that
+	 * face runs across its own cracks: what is free round it does not all lie to one side. */
+	private edge( block: number ): boolean {
+
+		const lo = new Float64Array( 3 ), hi = new Float64Array( 3 ), q = new Float64Array( 3 ), at = new Float64Array( 3 ), border = { ...this.border };
+		this.extent( block, lo, hi );
+		/** what of the 27 places round a middle, `far` of the block's size away from it, is rock of the larger blocks, or is not */
+		const round = ( [ a, b, c ]: Triple, far: number, rock: boolean ): Triple[] => {
+
+			const found: Triple[] = [];
+			for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) {
+
+				const p: Triple = [ a + i * far, b + j * far, c + k * far ];
+				this.moved( this.parents[ block ], ORIGIN, lo[ 0 ] + p[ 0 ] * ( hi[ 0 ] - lo[ 0 ] ), lo[ 1 ] + p[ 1 ] * ( hi[ 1 ] - lo[ 1 ] ), lo[ 2 ] + p[ 2 ] * ( hi[ 2 ] - lo[ 2 ] ), q );
+				this.unbend( q, at );
+				if ( rock === ( this.body( at[ 0 ], at[ 1 ], at[ 2 ] ) <= this.numbers.trim && this.held( q, this.levels[ block ] ) ) ) found.push( rock ? p : [ i, j, k ] );
+
+			}
+			return found;
+
+		};
+		const sum = ( of: Triple[] ): Triple => of.reduce<Triple>( ( [ a, b, c ], [ i, j, k ] ) => [ a + i, b + j, c + k ], [ 0, 0, 0 ] );
+		// (seen from the middle of what of it is rock: its own may lie before the face, in the air)
+		const own = round( [ 0.5, 0.5, 0.5 ], 0.35, true ), middle = sum( own ).map( ( v ) => v / own.length ) as unknown as Triple, free = own.length ? round( middle, 0.8, false ) : [], [ a, b, c ] = sum( free );
+		Object.assign( this.border, border );
+		return free.some( ( [ i, j, k ] ) => i * a + j * b + k * c <= 0 );
 
 	}
 

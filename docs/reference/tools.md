@@ -158,6 +158,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | What the generated islands look like from above (the terrain's surfaces, relief and coast, with cross-sections), for many seeds and sizes, with the terrain's, the sea floor's and the reef's measures, and how often they pass the playability check, with how many retries and how long each takes; with the land's resources (plants, stone outcrops, the start) drawn over them | `tools/island/top-view.mjs` |
 | Real-browser regression checks of the built app on a production preview | `tools/island/verify-scene.mjs` |
 | Build the ground's, the moon's and the Milky Way's textures and the star list | `tools/island/build-ground-textures.py`, `tools/island/build-moon-textures.py`, `tools/island/build-milky-way.py`, `tools/island/build-star-catalog.mjs` |
+| How a rock face or a loose ground of `packages/island/ground/` comes out on a shape or a whole land: grown there and written as raw arrays, to be looked at in Blender | `tools/island/ground/export.mjs` |
 
 ## Game: the game's tools (`tools/game/`)
 

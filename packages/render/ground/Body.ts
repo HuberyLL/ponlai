@@ -122,7 +122,7 @@ function stack( n: Stack, seed: number ): Body {
 
 		}
 		for ( const [ length, far ] of n.face ) out += far * noise3( x / length + s, y / length * 0.45, z / length - s );
-		out += n.notch[ 0 ] * Math.exp( - ( ( ( y - n.notch[ 1 ] ) / n.notch[ 2 ] ) ** 2 ) );
+		if ( n.notch[ 0 ] > 0 ) out += n.notch[ 0 ] * Math.exp( - ( ( ( y - n.notch[ 1 ] ) / n.notch[ 2 ] ) ** 2 ) );
 		return smax( y - n.height - roll( n.roll, x, z, s + 9 ), out, n.brow );
 
 	};

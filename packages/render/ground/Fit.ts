@@ -3,6 +3,7 @@
 // Rock is broken by the same cracks at every size: a stone a third as thick has come out from between cracks a third
 // as far apart. So the blocks go with the body: laid on a pillar, cracks meant for a cliff would leave three blocks of it.
 // What weather does to a face does not: grain, sheets and rills have the size they have on any rock.
+import { type Sites, bedrock, site } from './Land.ts';
 import type { Body, MassNumbers, Triple } from './Mass.ts';
 import type { ReliefNumbers } from './Relief.ts';
 import type { RockNumbers } from './Rock.ts';
@@ -36,6 +37,20 @@ export function fitted( n: RockNumbers, deep: number ): RockNumbers {
 		...n, mass: { ...mass, cuts: mass.cuts.map( ( c ) => ( { ...c, size: [ c.size[ 0 ], c.size[ 1 ], Math.min( c.size[ 2 ], 2 * deep ) ] as const } ) ) },
 		slabs: n.slabs?.map( ( s ) => ( { ...s, length: s.length * k, piece: s.piece * k, high: s.high * k } ) ), wear: { ...n.wear, fresh: n.wear.fresh * Math.sqrt( k ), worn: n.wear.worn * Math.sqrt( k ) },
 	};
+
+}
+
+/** The rock of a land's walls, of all in the box x0, x1, z0, z1: its numbers for walls as high as the highest there, and the body
+ * those weather back to. Where the ground holds it lies `deep` metres down. */
+export function walls( n: RockNumbers, sites: Sites, deep: number, [ x0, x1, z0, z1 ]: readonly number[] ): { rock: RockNumbers; body: Body } {
+
+	const at = site();
+	let high = 0;
+	for ( let z = z0; z <= z1; z += 0.2 ) for ( let x = x0; x <= x1; x += 0.2 ) if ( sites.bare( sites.at( x, z, at ) ) > 0.5 ) high = Math.max( high, at.y - at.level );
+	// (blocks between joints stand out of their body on the whole, beds without them as often fall short of it; and a wall's
+	// face is to be where the land has it)
+	const rock = fitted( n, high / 2 ), { trim, cuts } = rock.mass, under = bedrock( sites, deep, trim ), out = cuts.length > 0 && cuts[ 0 ].size[ 0 ] > 0 ? 0.7 * trim : 0;
+	return { rock, body: ( x, y, z ) => under( x, y, z ) + out };
 
 }
 

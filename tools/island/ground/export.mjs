@@ -18,6 +18,7 @@
 //
 // --set tries other numbers without touching the file: rock.wear.worn=0.01;skin.edge=0.2; for a kind of stone on a floor,
 // its name first: stream-pebble:body.round=0.5; an entry of a list by its number, name or kind: surfaces.dry-sand.thick=0.1.
+import '../../kit/qos.mjs';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -45,7 +46,7 @@ function changed( numbers, name, changes, asked ) {
 /** What is asked for, the same in every thread: its numbers, and the shape it lies on. */
 async function wanted( { kind, seed, on, water, least, changes } ) {
 
-	const { GROUND, LOOSE_GROUND } = await load( 'island/ground/index.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), { Sites, bedrock } = await load( 'render/ground/Land.ts' ), { landOf } = await import( './lands.mjs' );
+	const { GROUND, LOOSE_GROUND } = await load( 'island/ground/index.ts' ), { bodyOf } = await load( 'render/ground/Body.ts' ), { Sites } = await load( 'render/ground/Land.ts' ), { landOf } = await import( './lands.mjs' );
 	const own = ( k ) => { if ( ! GROUND[ k ] ) throw new Error( `no ground '${ k }' (${ [ 'floor', ...Object.keys( GROUND ) ].join( ', ' ) })` ); return changed( GROUND[ k ], k, changes, k === kind ); };
 	const [ place, which ] = on?.split( '/' ) ?? [], land = on && landOf( place );
 	if ( kind === 'floor' ) {
@@ -64,11 +65,8 @@ async function wanted( { kind, seed, on, water, least, changes } ) {
 		return { n: { ...n, rock: fitted( n.rock, thickness( body, box ) ) }, body, box, level, waves };
 
 	}
-	// (a land's walls are as thick as they are high, for all that shows)
-	const { fitted } = await load( 'render/ground/Fit.ts' ), sites = new Sites( land.land, LOOSE_GROUND.holds );
-	let low = Infinity, high = - Infinity;
-	for ( let z = land.box[ 2 ]; z <= land.box[ 3 ]; z += 0.5 ) for ( let x = land.box[ 0 ]; x <= land.box[ 1 ]; x += 0.5 ) { const y = land.land.height( x, z ); low = Math.min( low, y ); high = Math.max( high, y ); }
-	return { n: { ...n, rock: fitted( n.rock, ( high - low ) / 2 ) }, box: [ land.box[ 0 ], land.box[ 1 ], - 1e3, 1e3, land.box[ 2 ], land.box[ 3 ] ], body: bedrock( sites, LOOSE_GROUND.deep ), level, waves, sites };
+	const { walls } = await load( 'render/ground/Fit.ts' ), sites = new Sites( land.land, LOOSE_GROUND.holds ), { rock, body } = walls( n.rock, sites, LOOSE_GROUND.deep, land.box );
+	return { n: { ...n, rock }, box: [ land.box[ 0 ], land.box[ 1 ], - 1e3, 1e3, land.box[ 2 ], land.box[ 3 ] ], body, level, waves, sites };
 
 }
 
@@ -96,8 +94,11 @@ if ( ! isMainThread ) {
 
 } else {
 
-	const args = process.argv.slice( 2 ), option = ( k, d ) => { const i = args.indexOf( `--${ k }` ); return i < 0 ? d : args.splice( i, 2 )[ 1 ]; };
+	// (--box 0,1 or --box=0,1; of an option given twice the last counts)
+	const args = process.argv.slice( 2 ).flatMap( ( a ) => /^--\w+=/.test( a ) ? [ a.slice( 0, a.indexOf( '=' ) ), a.slice( a.indexOf( '=' ) + 1 ) ] : [ a ] );
+	const option = ( k, v ) => { for ( let i; ( i = args.indexOf( `--${ k }` ) ) >= 0; ) v = args.splice( i, 2 )[ 1 ]; return v; };
 	const voxel = Number( option( 'voxel', 0.01 ) ), fine = Number( option( 'fine', 1 ) ), box = option( 'box' )?.split( ',' ).map( Number ), hole = option( 'without' )?.split( ',' ).map( Number ), as = option( 'as' ), changes = option( 'set' ), threads = Number( option( 'threads', 6 ) ), on = option( 'on' ), water = Number( option( 'water', 0 ) ), least = Number( option( 'least', 0 ) );
+	if ( args.length !== 2 ) throw new Error( `an output folder and <kind>:<seed> are asked for, not '${ args.join( ' ' ) }'` );
 	const [ out, want ] = args, [ kind, key = '1' ] = want.split( ':' ), seed = Number( key ), t0 = performance.now(), ask = { kind, seed, on, water, least, voxel, fine, changes }, w = await wanted( ask ), { n } = w, b = box ?? w.box, dir = join( out, as ?? `${ kind }-${ seed }` );
 	rmSync( dir, { recursive: true, force: true } );
 	mkdirSync( dir, { recursive: true } );
@@ -165,12 +166,12 @@ if ( ! isMainThread ) {
 			if ( w.sites ) {
 
 				// (of a land only what lies near its bare places, from below the loose ground to the brow)
-				const site = {};
+				const site = {}, m = n.rock.mass.trim + 0.3;
 				let y0 = Infinity, y1 = - Infinity;
-				for ( let z = k * voxel - 0.3; z < ( k + CELLS ) * voxel + 0.4; z += 0.1 ) for ( let x = i * voxel - 0.3; x < ( i + CELLS ) * voxel + 0.4; x += 0.1 ) if ( w.sites.bare( w.sites.at( x, z, site ) ) > 0.02 ) { y0 = Math.min( y0, site.y ); y1 = Math.max( y1, site.y ); }
+				for ( let z = k * voxel - m; z < ( k + CELLS ) * voxel + m; z += 0.1 ) for ( let x = i * voxel - m; x < ( i + CELLS ) * voxel + m; x += 0.1 ) if ( w.sites.bare( w.sites.at( x, z, site ) ) > 0.02 ) { y0 = Math.min( y0, site.y ); y1 = Math.max( y1, site.y ); }
 				if ( y0 > y1 ) continue;
 				from = Math.floor( ( y0 - 0.7 ) / voxel );
-				to = Math.ceil( ( y1 + 0.5 ) / voxel );
+				to = Math.ceil( ( y1 + m ) / voxel );
 				whole[ 2 ] = Math.min( whole[ 2 ], from * voxel );
 				whole[ 3 ] = Math.max( whole[ 3 ], to * voxel );
 

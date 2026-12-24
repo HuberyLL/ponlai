@@ -84,11 +84,11 @@ const mouth = ( () => {
 /** A point between two shallows, with old reef round it and a high wall behind. */
 const point = ( () => {
 
-	const inland = ( x, z ) => 6.4 - 0.85 * Math.hypot( ( x - 1.6 ) * 0.9, Math.max( 0, z + 5 ) * 0.72 ) + roll( [ [ 6, 1.7 ], [ 2.2, 0.5 ] ], x, z, 43 );
+	const inland = ( x, z ) => 6.4 - 0.85 * Math.hypot( ( x - 2.4 ) * 0.9, Math.max( 0, z + 5 ) * 0.72 ) + roll( [ [ 6, 1.7 ], [ 2.2, 0.5 ] ], x, z, 43 );
 	const height = ( x, z ) => {
 
 		const s = inland( x, z ), wall = 6.5 * smoothstep( 8.2, 10.6, - z + roll( [ [ 5, 1.9 ], [ 1.7, 0.5 ] ], x, z, 47 ) );
-		return ( s < 0 ? - 1.5 * ( 1 - Math.exp( s / 6 ) ) : 0.95 * smoothstep( 0, 8, s ) ) + roll( [ [ 4, 0.16 ], [ 1.5, 0.05 ] ], x, z, 37 ) * smoothstep( - 2, 3, s ) + wall;
+		return ( s < 0 ? - 2.4 * ( 1 - Math.exp( s / 4.4 ) ) : 0.95 * smoothstep( 0, 8, s ) ) + roll( [ [ 4, 0.16 ], [ 1.5, 0.05 ] ], x, z, 37 ) * smoothstep( - 2, 3, s ) + wall;
 
 	};
 	return {
@@ -99,7 +99,7 @@ const point = ( () => {
 		},
 		rocks: [
 			rock( 'reef', 6, [ 7.6, 0.1, 2.2 ], [ 1.7, 0.6, 1.1 ], 0.3, 0.7 ), rock( 'dry-reef', 2, [ - 2.6, 0.5, - 1.6 ], [ 1.1, 0.5, 0.75 ], 0.35, 0.3 ),
-			rock( 'sunk-reef', 3, [ - 7.4, - 1, 0.4 ], [ 1.6, 0.55, 1.1 ], 0.4, 0.4 ), rock( 'sunk-reef', 4, [ - 5.2, - 0.95, 3.6 ], [ 1, 0.5, 0.8 ], 0.35, 1.7 ), rock( 'reef', 9, [ - 9.6, - 0.3, - 2.8 ], [ 1.5, 0.7, 1 ], 0.3, 2.9 ),
+			rock( 'sunk-reef', 3, [ - 7.6, height( - 7.6, 0.6 ) + 0.16, 0.6 ], [ 1.5, 0.45, 1 ], 0.35, 0.4 ), rock( 'sunk-reef', 4, [ - 6, height( - 6, 3.8 ) + 0.1, 3.8 ], [ 1, 0.4, 0.75 ], 0.3, 1.7 ), rock( 'reef', 9, [ - 9.4, - 0.25, - 2.6 ], [ 1.5, 0.75, 1 ], 0.3, 2.9 ),
 		],
 	};
 

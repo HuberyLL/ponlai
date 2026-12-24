@@ -191,7 +191,9 @@ export class Floor implements Under {
 		if ( at.foot > 0 ) y += foot[ 0 ] * at.foot * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
 		const near = Math.exp( - Math.max( 0, this.far( x, y, z ) ) / foot[ 1 ] );
 		if ( near > 0.01 ) y += 0.5 * foot[ 0 ] * near * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
-		return y - UNDER_ROCK * this.sites.bare( at ) * Math.hypot( 1, at.steep );
+		// (it goes on level behind the face of a wall, and fills what the rock has lost at its foot)
+		const bare = this.sites.bare( at );
+		return bare > 0 ? Math.max( y - UNDER_ROCK * bare * Math.hypot( 1, at.steep ), y + at.level - at.y ) : y;
 
 	}
 
