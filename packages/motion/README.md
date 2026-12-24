@@ -53,6 +53,9 @@ lies as it is taken up or is to lie once it is put down.
 - While none do, it lies on the ground, before the body, beside its work or where the game says. How a
   thing lies on a slope is one rule (`lieOn`), which a game that draws its own heaps lays them by too,
   so nothing moves as it passes from the hands to a heap.
+- A hand goes with the forearm the fit moves, turned on it as the captured one is, and only then to the
+  load's face, no further than a wrist and a forearm turn. A hand kept to the way it faced in the
+  capture would be wrung by an arm that goes elsewhere.
 - What two hands hold between them, and what lies on a shoulder, is fitted so. A load that hangs from
   one hand or rests on a hip is in the library, and has no fit of its own yet.
 
@@ -62,7 +65,9 @@ lies as it is taken up or is to lie once it is put down.
   share of the way it goes anyway, so it does not glide; it falls behind and catches up instead. What
   an arrival would end off its place by is made up over all that the body still moves until then.
 - Captures play at their own speed. A smaller body moves quicker, by the root of the legs' lengths,
-  as gravity has it; nothing else changes the rate.
+  as gravity has it. A load that goes further than the captured one did, up from the ground or onto a
+  shoulder, takes the longer for it: the capture plays as much slower as the hands would else go
+  quicker than the captured ones.
 - A body asked for more than its captures do goes as quickly as they do. The answer to a body that
   falls behind is a quicker capture, never a quicker playback.
 
@@ -89,6 +94,7 @@ The same calls give the same motion: no clock and no random number is read.
 
 ## Checking it
 
-`tools/game/verify-bodies.mjs` plays the game's day and reads every joint every frame.
+`tools/game/verify-bodies.mjs` plays the game's day and reads every joint every frame: where it is, how
+it is turned and how quickly either changes.
 `motions.html` shows any way of moving on an islander
 ([The motion preview](../../docs/reference/url-options.md#the-motion-preview)).

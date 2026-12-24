@@ -15,14 +15,18 @@ import { turn } from './quat.ts';
 /** legs: a foot that stands further than this from the capture's steps there, and waits for the other to
  * stand first unless it is as far again */
 const SLIP = 0.15;
-/** such a step's seconds, and how high it goes (legs): at least, and for each leg of its length */
-const STEP = 0.28, LOW = 0.03, HIGH = 0.25, MOST = 0.09;
+/** such a step's seconds, and how high it goes (legs): at least, for each leg of its length, and at most;
+ * and the seconds in which the foot is half way to that height */
+const STEP = 0.28, LOW = 0.03, HIGH = 0.25, MOST = 0.09, LIFTS = 0.03;
 /** how slow the capture's foot goes (m/s) once it is put down, and the seconds in which what a foot in the
  * air is off the capture's by halves */
 const LANDS = 0.4, FREE = 0.11;
 /** how high the hips are (legs) once a body is wholly down on the ground (on its feet from twice that),
  * and the steepest it leans (m a metre) */
 const DOWN = 0.3, STEEP = 0.6;
+/** the share of its length up to which a leg is as straight as the captured one, and to which it is stretched
+ * before the hips go lower: nearer to its whole length the least shift of a foot would jerk the knee */
+const STRAIGHT = 0.985;
 
 export const smooth = ( t: number ) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * ( 3 - 2 * t );
 
@@ -69,6 +73,7 @@ export class Feet {
 	private readonly step = [ - 1, - 1 ];
 	private readonly stepFrom = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
 	private readonly lift = new Float64Array( 2 );
+	private readonly liftRate = new Float64Array( 2 );
 	private readonly under = new Float64Array( 2 );
 	private readonly underRate = new Float64Array( 2 );
 	private readonly drop = new Float64Array( 1 );
@@ -80,7 +85,7 @@ export class Feet {
 	/** The feet of a body put somewhere else. */
 	reset(): void {
 
-		for ( const a of [ ...this.foot, ...this.footRate, this.underRate, this.lift, this.drop, this.dropRate, this.riseRate ] ) a.fill( 0 );
+		for ( const a of [ ...this.foot, ...this.footRate, this.underRate, this.lift, this.liftRate, this.drop, this.dropRate, this.riseRate ] ) a.fill( 0 );
 		this.planted.fill( false );
 		this.step.fill( - 1 );
 		this.fresh = true;
@@ -97,7 +102,9 @@ export class Feet {
 		const hips = _hips;
 		for ( let k = 0; k < 3; k ++ ) hips[ k ] = pose.hips[ k ];
 		const X = ( x: number, z: number ) => place.x + ( x * C + z * S ) * leg, Z = ( x: number, z: number ) => place.z + ( z * C - x * S ) * leg;
-		this.lean( dt, body, place, ground, 1 - smooth( ( hips[ 1 ] - DOWN ) / DOWN ) );
+		// (how far the body is on its feet: down on the ground it takes no steps, and has nowhere lower to go)
+		const up = smooth( ( hips[ 1 ] - DOWN ) / DOWN );
+		this.lean( dt, body, place, ground, 1 - up );
 		const { tilt } = this;
 		let low = 0;
 		for ( let i = 0; i < 2; i ++ ) {
@@ -115,7 +122,7 @@ export class Feet {
 			const pace = Math.hypot( going[ 0 ], going[ 1 ] );
 			if ( pace > 1e-3 ) {
 
-				const ux = going[ 0 ] / pace, uz = going[ 1 ] / pace, more = ( ( target[ 0 ] - hips[ 0 ] ) * ux + ( target[ 2 ] - hips[ 2 ] ) * uz ) * stride;
+				const ux = going[ 0 ] / pace, uz = going[ 1 ] / pace, more = ( ( target[ 0 ] - hips[ 0 ] ) * ux + ( target[ 2 ] - hips[ 2 ] ) * uz ) * stride * up;
 				target[ 0 ] += ux * more;
 				target[ 2 ] += uz * more;
 
@@ -181,7 +188,9 @@ export class Feet {
 				if ( on ) lift = LOW;
 
 			}
-			this.lift[ i ] += ( lift - this.lift[ i ] ) * ( 1 - 2 ** ( - dt / 0.02 ) );
+			this.lift[ i ] -= lift;
+			decay( this.lift, this.liftRate, i, LIFTS, dt );
+			this.lift[ i ] += lift;
 			target[ 1 ] += this.lift[ i ];
 			if ( body.tip ) {
 
@@ -208,18 +217,17 @@ export class Feet {
 			target[ 1 ] += ( this.under[ i ] - low ) / leg;
 			turn( _v, 0, turns, 0, body.offsets, thigh * 3 );
 			const x = target[ 0 ] - hips[ 0 ] - _v[ 0 ], z = target[ 2 ] - hips[ 2 ] - _v[ 2 ], y = hips[ 1 ] + _v[ 1 ] - target[ 1 ];
-			const length = Math.hypot( body.offsets[ thigh * 3 + 3 ], body.offsets[ thigh * 3 + 4 ], body.offsets[ thigh * 3 + 5 ] ) + Math.hypot( body.offsets[ thigh * 3 + 6 ], body.offsets[ thigh * 3 + 7 ], body.offsets[ thigh * 3 + 8 ] );
-			const flat = Math.min( Math.hypot( x, z ), length * 0.98 ), far = Math.hypot( flat, y );
-			if ( far > length * 0.985 ) need = Math.max( need, y - Math.sqrt( ( length * 0.985 ) ** 2 - flat * flat ) );
+			const length = lengthOf( body.offsets, thigh );
+			const most = length * STRAIGHT, flat = Math.min( Math.hypot( x, z ), most * 0.995 ), far = Math.hypot( flat, y );
+			if ( far > most ) need = Math.max( need, y - Math.sqrt( most ** 2 - flat * flat ) );
 
 		}
-		// (one that sits or lies on the ground has nowhere lower to go)
-		need *= smooth( ( hips[ 1 ] - DOWN ) / DOWN );
+		need *= up;
 		this.drop[ 0 ] -= need;
 		if ( this.fresh ) this.drop[ 0 ] = 0;
 		else decay( this.drop, this.dropRate, 0, 0.08, dt );
 		this.drop[ 0 ] += need;
-		this.stooped = stoop * smooth( ( hips[ 1 ] - DOWN ) / DOWN );
+		this.stooped = stoop * up;
 		hips[ 1 ] -= Math.max( this.drop[ 0 ], 0 ) + this.stooped;
 
 		places.set( hips );
@@ -227,7 +235,7 @@ export class Feet {
 		for ( let i = 0; i < 2; i ++ ) {
 
 			const thigh = i ? J.rightUpperLeg : J.leftUpperLeg;
-			bend( turns, places, body.offsets, thigh, thigh + 1, thigh + 2, _feet[ i ], [ 1, 0, 0 ] );
+			bend( turns, places, body.offsets, thigh, thigh + 1, thigh + 2, _feet[ i ], [ 1, 0, 0 ], Math.min( legOf( captured, thigh ), STRAIGHT ) * lengthOf( body.offsets, thigh ) );
 			turn( places, ( thigh + 3 ) * 3, turns, ( thigh + 2 ) * 4, body.offsets, ( thigh + 3 ) * 3 );
 			for ( let k = 0; k < 3; k ++ ) places[ ( thigh + 3 ) * 3 + k ] += places[ ( thigh + 2 ) * 3 + k ];
 
@@ -277,5 +285,10 @@ export class Feet {
 	}
 
 }
+
+/** how long a body's leg is, from its `thigh` on, and how far the standard body's is stretched, of its length */
+const lengthOf = ( o: ArrayLike<number>, thigh: number ) => Math.hypot( o[ thigh * 3 + 3 ], o[ thigh * 3 + 4 ], o[ thigh * 3 + 5 ] ) + Math.hypot( o[ thigh * 3 + 6 ], o[ thigh * 3 + 7 ], o[ thigh * 3 + 8 ] );
+const legOf = ( at: ArrayLike<number>, thigh: number ) => Math.min( Math.hypot( at[ thigh * 3 + 6 ] - at[ thigh * 3 ], at[ thigh * 3 + 7 ] - at[ thigh * 3 + 1 ], at[ thigh * 3 + 8 ] - at[ thigh * 3 + 2 ] ) / LEG, 1 );
+const LEG = lengthOf( STANDARD, J.leftUpperLeg );
 
 const _v = new Float64Array( 3 ), _w = new Float64Array( 3 ), _hips = new Float64Array( 3 ), _feet = [ new Float64Array( 3 ), new Float64Array( 3 ) ];

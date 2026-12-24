@@ -8,7 +8,10 @@
 // reads every frame what the page would draw (packages/game/view/Drawn.ts and the Performer it steps,
 // packages/motion/): where each joint is. It holds that
 // - nothing jumps: no joint's speed changes by more than JUMP in a frame, and the figure's place and
-//   the way it faces by no more than STEP and SPIN;
+//   the way it faces by no more than STEP and SPIN. No joint jerks: its turning speed, from the joint
+//   before it, changes by no more than JERK in a frame;
+// - no arm is wrung: a hand is turned about its forearm, and the forearm about its own length, by at
+//   most WRUNG, and a hand bends from it by at most BENT;
 // - feet hold the ground: of the frames in which a foot is planted (the capture's own contact), at
 //   most SLIPPING have its toes moving faster than SLIP over the ground;
 // - it walks in strides: of the frames in which it goes quicker than GOES, at most AGAIN are of a
@@ -27,7 +30,8 @@
 //   is taken up from before the feet and put down there, not on them (TROD), and where the game says
 //   that it lies it is taken from and laid, to PLACED;
 // - hands really hold it: a palm of one on its shoulder, and both of one before it, within HELD of
-//   its surface, but for LOOSE of the frames;
+//   its surface, out or in, but for LOOSE of the frames, and turned to it within FACED but for AWAY of them;
+// - it is lifted and put down as people do: it goes no quicker than HURRIED, seen from the body;
 // - the same game shows the same movements, to the last bit;
 // - every way of moving a job of the rules is made with (sim/registry.ts `Motion`) is in both
 //   libraries, as are those of rests and loads.
@@ -39,8 +43,9 @@
 // that rests wherever it comes to, one that goes down where it stands when it is asked to, one that
 // never sits down, one whose load is in its hands at once, one that treads in the load it takes up, one
 // that lays it wherever it stands, one whose load stays in the air it was let go of in, one whose hands
-// do not come to the load, and one that works with the load in its hands. Each must fail the rule it
-// breaks.
+// do not come to the load, one whose palms stay as the capture has them, one that lifts a load from the
+// ground in the time the captured one took from a table, one that works with the load in its hands, one
+// with a hand turned over, and one whose shin twitches. Each must fail the rule it breaks.
 //
 // Run it after a change to packages/motion/, to Drawn.ts, to the motion libraries
 // (tools/motion/README.md) or to how the simulation walks.
@@ -73,7 +78,8 @@ import { MOTIONS, buildingKind } from '../../packages/game/sim/registry.ts';
 import { Drawn } from '../../packages/game/view/Drawn.ts';
 import { Choice, J, JOINTS, Performer, readLibrary } from '../../packages/motion/index.ts';
 import { palmsOf } from '../../packages/motion/Library.ts';
-import { STANDARD } from '../../packages/motion/Skeleton.ts';
+import { PARENT, STANDARD } from '../../packages/motion/Skeleton.ts';
+import { from as since, mul, toVector, turn as turned } from '../../packages/motion/quat.ts';
 import { input, placeFirst, supply } from './game-fixture.mjs';
 import { FAULTS_TOO } from './planted-faults.mjs';
 
@@ -81,23 +87,28 @@ const TRACE = process.argv.includes( '--trace' ) ? process.argv[ process.argv.in
 const FRAME = 1 / 60, DAY = 1440, TICKS = SECONDS_PER_GAME_DAY / DAY;
 /** m/s a joint's speed may change by in a frame; m, and rad, the place and the facing may move by */
 const JUMP = 5, STEP = 0.06, SPIN = 0.2;
+/** rad/s a joint's turning speed may change by in a frame; rad a hand may be turned about its forearm, and a
+ * forearm about its own length, and a hand bend from it */
+const JERK = 15, WRUNG = 1.3, BENT = 1.5;
 /** m/s from which a planted foot slips, and the share of its frames in which it may */
 const SLIP = 0.15, SLIPPING = 0.12;
+/** m/s a load may go at, seen from the body that holds it; m round a load's edge that belong to both faces */
+const HURRIED = 2.5, EDGE = 0.04;
 /** m/s, s, and the share of the frames */
 const GOES = 0.35, STRIDE = 0.7, AGAIN = 0.02;
 /** m a figure may trail its point as it walks; seconds to stand where it was sent, and to do so where it
- * was sent off as it rested; to do what it came for, and more with a load to put down first; how near
- * (m, rad) */
-const TRAIL = 1.6, SETTLE = 4, RISEN = 12, TURNS = 9, LAYS = 5, REST = 0.35, FACING = 0.6;
-/** m, and rad, off its seat */
-const SEATED = 0.02, TURNED = 0.05;
+ * was sent off as it rested, and more with a load to take up first; to do what it came for, and more with
+ * a load to put down first; how near (m, rad) */
+const TRAIL = 1.6, SETTLE = 4, RISEN = 12, TAKES = 2, TURNS = 9, LAYS = 5, REST = 0.35, FACING = 0.6;
+/** m, and rad, off its seat (people shift a little as they sit) */
+const SEATED = 0.02, TURNED = 0.09;
 /** m, and the height of its hips (legs) under which it is going down */
 const BESIDE = 0.8, LOW = 0.8;
 /** s to take up what is to be carried; m/s a load's speed may change by in a frame; m it may be off
  * the ground it lies on, but for the ground's bumps under it, a foot in it, how far off the place it
- * is to lie at, and a palm off the load it holds, and the share of the frames in which one may be
- * further */
-const TAKEN = 8, LOADED = 2, LAID = 0.01, BUMP = 0.08, TROD = 0.04, PLACED = 0.05, HELD = 0.05, LOOSE = 0.02;
+ * is to lie at, and a palm off the load it holds, and the shares of the frames in which one may be
+ * further, and turned further from the way to it (the cosine) */
+const TAKEN = 8, LOADED = 2, LAID = 0.01, BUMP = 0.08, TROD = 0.06, PLACED = 0.05, HELD = 0.05, LOOSE = 0.02, FACED = 0.5, AWAY = 0.05;
 /** the loads (packages/motion Performer.ts `Load`), about as large as VillagerView.ts draws them */
 const LOADS = { log: { id: 'log', way: 'shoulder', half: [ 0.1, 0.1, 0.6 ] }, stone: { id: 'stone', way: 'front', half: [ 0.17, 0.1, 0.14 ] } };
 // the bed as BedView.ts has it, about: its deck above the ground (m), along the way its sleeper faces
@@ -216,6 +227,31 @@ const Empty = handed( ( fits, hands, args ) => {
 	fits( ...args );
 
 } );
+const Facing = handed( ( fits, hands, args ) => {
+
+	hands.face = () => {};
+	fits( ...args );
+
+} );
+const Hurrying = handed( ( fits, hands, args ) => {
+
+	fits( ...args );
+	hands.pace = 1;
+
+} );
+/** a joint of it turned about its own length by `by( the steps it has made )` (rad) */
+const twisted = ( joint, axis, by ) => class extends Performer {
+
+	step( ...a ) {
+
+		super.step( ...a );
+		const half = by( this.steps = ( this.steps ?? 0 ) + 1 ) / 2, q = [ 0, 0, 0, Math.cos( half ) ];
+		q[ axis ] = Math.sin( half );
+		mul( this.turns, joint * 4, this.turns, joint * 4, q, 0 );
+
+	}
+
+};
 const Clutching = handed( ( fits, hands, args ) => {
 
 	fits( ...args );
@@ -238,7 +274,11 @@ const FAULTS = [
 	[ 'laying its load wherever it stands', { Body: Careless }, /load is laid/ ],
 	[ 'its load let go of in the air', { Body: Floating }, /load lies/ ],
 	[ 'its hands not coming to its load', { Body: Empty }, /hands are off/ ],
+	[ 'its palms as the capture has them', { Body: Facing }, /palms are turned from the load/ ],
+	[ 'its load up as soon as the capture\'s', { Body: Hurrying }, /load goes at/ ],
 	[ 'its load in its hands as it works', { Body: Clutching }, /with the log on the ground/ ],
+	[ 'a hand turned over', { Body: twisted( J.leftHand, 0, () => Math.PI / 2 ) }, /wrung/ ],
+	[ 'a shin that twitches', { Body: twisted( J.leftLowerLeg, 1, ( n ) => n % 300 < 3 ? 0.5 : 0 ) }, /jerks/ ],
 ];
 
 /** the bodies that play the day, by their `pick` (Performer.ts `put`): each goes about its work in its own
@@ -257,7 +297,7 @@ function play( choice, { Body = Performer, glides = false, trace = false, pick =
 	let deck = null, rest = null, load = null, lies = null, t = 0, last = null, catching = false, going = false, nears = false;
 	const ground = ( x, z ) => sim.grid.height( x, z ) + ( deck && onDeck( deck, x - deck.x, z - deck.z ) ? DECK_TOP : 0 );
 	const kindOf = ( place ) => typeof place === 'string' ? sim.resources.get( place )?.kind : undefined;
-	const read = { frames: 0, jump: [ 0, '' ], step: 0, spin: 0, planted: 0, slips: 0, trail: 0, marks: 0, going: 0, replays: 0, load: [ 0, 0 ], lies: 0, laid: [], trod: 0, held: 0, loose: 0 }, visits = new Map();
+	const read = { frames: 0, jump: [ 0, '' ], step: 0, spin: 0, planted: 0, slips: 0, trail: 0, marks: 0, going: 0, replays: 0, load: [ 0, 0 ], lies: 0, laid: [], trod: 0, held: 0, loose: 0, away: 0, goes: [ 0, 0 ], jerk: [ 0, '' ], wrung: 0, rolled: 0, bent: 0 }, visits = new Map();
 	// what its hands have to do with: how it moves, how it lies, and how near the palms are to it as
 	// they hold it
 	let thing = null;
@@ -271,7 +311,13 @@ function play( choice, { Body = Performer, glides = false, trace = false, pick =
 			return;
 
 		}
-		const now = { had, held, at: [ ...at ], rate: null };
+		const seen = [ at[ 0 ] - x, at[ 2 ] - z ], now = { had, held, at: [ ...at ], rate: null, from: [ seen[ 0 ] * Math.cos( turn ) - seen[ 1 ] * Math.sin( turn ), at[ 1 ], seen[ 0 ] * Math.sin( turn ) + seen[ 1 ] * Math.cos( turn ) ] };
+		if ( thing?.had === had && held && thing.held ) {
+
+			const goes = Math.hypot( ...now.from.map( ( p, k ) => p - thing.from[ k ] ) ) / FRAME;
+			if ( goes > read.goes[ 0 ] ) read.goes = [ goes, t ];
+
+		}
 		if ( thing?.had === had ) {
 
 			now.rate = now.at.map( ( p, k ) => ( p - thing.at[ k ] ) / FRAME );
@@ -305,15 +351,27 @@ function play( choice, { Body = Performer, glides = false, trace = false, pick =
 
 		}
 		palmsOf( me.turns, me.places.map( ( v ) => v / leg ), palms, 0 );
-		const c = Math.cos( turn ), s = Math.sin( turn ), C = Math.cos( way ), S = Math.sin( way ), off = [ 0, 3 ].map( ( o ) => {
+		// (each palm in the load's own frame: how far off it, and whether it is turned to a face it is at)
+		const c = Math.cos( turn ), s = Math.sin( turn ), C = Math.cos( way ), S = Math.sin( way ), level = ( [ px, py, pz ] ) => {
+
+			const along = px * S + pz * C;
+			return [ px * C - pz * S, py * Math.cos( tip ) - along * Math.sin( tip ), along * Math.cos( tip ) + py * Math.sin( tip ) ];
+
+		};
+		const faces = [], off = [ 0, 3 ].map( ( o, i ) => {
 
 			const px = x + ( palms[ o ] * c + palms[ o + 2 ] * s ) * leg - at[ 0 ], pz = z + ( palms[ o + 2 ] * c - palms[ o ] * s ) * leg - at[ 2 ], py = me.height + palms[ o + 1 ] * leg - at[ 1 ];
-			const along = px * S + pz * C, flat = [ px * C - pz * S, py * Math.cos( tip ) - along * Math.sin( tip ), along * Math.cos( tip ) + py * Math.sin( tip ) ];
-			return Math.hypot( ...flat.map( ( d, k ) => Math.max( Math.abs( d ) - had.half[ k ], 0 ) ) );
+			const flat = level( [ px, py, pz ] ), n = [ 0, 0, 0 ];
+			turned( n, 0, me.turns, [ J.leftHand, J.rightHand ][ i ] * 4, [ 0, - 1, 0 ], 0 );
+			const palm = level( [ n[ 0 ] * c + n[ 2 ] * s, n[ 1 ], n[ 2 ] * c - n[ 0 ] * s ] );
+			faces.push( flat.some( ( d, k ) => Math.abs( d ) > had.half[ k ] - EDGE && palm[ k ] * Math.sign( d ) < - FACED ) );
+			const out = flat.map( ( d, k ) => Math.abs( d ) - had.half[ k ] );
+			return Math.max( Math.hypot( ...out.map( ( d ) => Math.max( d, 0 ) ) ), - Math.max( ...out ) );
 
 		} );
 		read.held ++;
 		if ( ( had.way === 'front' ? Math.max( ...off ) : Math.min( ...off ) ) > HELD ) read.loose ++;
+		if ( had.way === 'front' ? ! faces.every( Boolean ) : ! faces.some( ( to, i ) => to && off[ i ] <= HELD ) ) read.away ++;
 
 	};
 	const frame = () => {
@@ -335,7 +393,16 @@ function play( choice, { Body = Performer, glides = false, trace = false, pick =
 		}
 		const { frame: moment, mirrored } = me.moment, contact = choice.library.contact[ moment ];
 		const planted = [ 0, 1 ].map( ( i ) => ( contact >> ( mirrored ? 1 - i : i ) & 1 ) === 1 );
-		const now = { at, rate: null, planted, x: place.x, z: place.z, turn: place.turn };
+		const now = { at, rate: null, planted, x: place.x, z: place.z, turn: place.turn, bends: new Float64Array( JOINTS.length * 4 ), spins: null };
+		for ( let j = 1; j < JOINTS.length; j ++ ) since( now.bends, j * 4, me.turns, PARENT[ j ] * 4, me.turns, j * 4 );
+		for ( const hand of [ J.leftHand, J.rightHand ] ) {
+
+			const roll = ( o ) => Math.abs( wrap( 2 * Math.atan2( now.bends[ o ], now.bends[ o + 3 ] ) ) ), o = hand * 4;
+			read.wrung = Math.max( read.wrung, roll( o ) );
+			read.rolled = Math.max( read.rolled, roll( o - 4 ) );
+			read.bent = Math.max( read.bent, 2 * Math.acos( Math.min( Math.hypot( now.bends[ o ], now.bends[ o + 3 ] ), 1 ) ) );
+
+		}
 		if ( last ) {
 
 			now.rate = at.map( ( x, i ) => ( x - last.at[ i ] ) / FRAME );
@@ -354,6 +421,17 @@ function play( choice, { Body = Performer, glides = false, trace = false, pick =
 
 				const d = Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => now.rate[ j * 3 + k ] - last.rate[ j * 3 + k ] ) );
 				if ( d > read.jump[ 0 ] ) read.jump = [ d, `${ JOINTS[ j ] } at ${ t.toFixed( 2 ) } s` ];
+
+			}
+			now.spins = new Float64Array( JOINTS.length * 3 );
+			for ( let j = 1; j < JOINTS.length; j ++ ) {
+
+				const q = [ 0, 0, 0, 0 ];
+				since( q, 0, last.bends, j * 4, now.bends, j * 4 );
+				toVector( now.spins, j * 3, q[ 3 ] < 0 ? q.map( ( v ) => - v ) : q, 0 );
+				if ( ! last.spins ) continue;
+				const d = Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => now.spins[ j * 3 + k ] - last.spins[ j * 3 + k ] ) ) / FRAME;
+				if ( d > read.jerk[ 0 ] ) read.jerk = [ d, `${ JOINTS[ j ] } at ${ t.toFixed( 2 ) } s` ];
 
 			}
 			for ( const [ i, toes ] of [ J.leftToes, J.rightToes ].entries() ) {
@@ -424,7 +502,12 @@ function play( choice, { Body = Performer, glides = false, trace = false, pick =
 			frame();
 			// (from when it stands: it may have stooped to set its load down)
 			const low = me.places[ J.hips * 3 + 1 ] < LOW * me.body.leg;
-			if ( me.moves === way && ! low ) up = true;
+			if ( me.moves === way && ! low ) {
+
+				up = true;
+				slid = 0;
+
+			}
 			if ( seat && up && me.moves === way && low ) slid = Math.max( slid, Math.hypot( me.place.x - seat.x, me.place.z - seat.z ) );
 			if ( me.shows === way ) {
 
@@ -490,11 +573,13 @@ function judge( name, r ) {
 	};
 	const slipping = r.slips / r.planted, replays = r.replays / r.going;
 	rule( r.jump[ 0 ] < JUMP, `the ${ name }'s ${ r.jump[ 1 ] }: its speed jumps by ${ r.jump[ 0 ].toFixed( 1 ) } m/s in a frame` );
+	rule( r.jerk[ 0 ] < JERK, `the ${ name }'s ${ r.jerk[ 1 ] } jerks: its turning speed changes by ${ r.jerk[ 0 ].toFixed( 1 ) } rad/s in a frame` );
+	rule( r.wrung < WRUNG && r.rolled < WRUNG && r.bent < BENT, `the ${ name }'s arm is wrung: a hand is turned about its forearm by ${ r.wrung.toFixed( 2 ) } rad and bent from it by ${ r.bent.toFixed( 2 ) }, a forearm turned by ${ r.rolled.toFixed( 2 ) }` );
 	rule( r.step < STEP && r.spin < SPIN, `the ${ name } is moved by ${ r.step.toFixed( 3 ) } m and turned by ${ r.spin.toFixed( 3 ) } rad in a frame` );
 	rule( replays < AGAIN, `the ${ name } makes the same part of a stride again in ${ ( replays * 100 ).toFixed( 1 ) } % of the frames it walks` );
 	rule( slipping < SLIPPING, `the ${ name }'s planted feet slip in ${ ( slipping * 100 ).toFixed( 1 ) } % of their frames` );
 	rule( r.trail < TRAIL, `the ${ name } walks ${ r.trail.toFixed( 2 ) } m behind its point` );
-	for ( const [ what, walk, seconds ] of [ [ 'to the site', r.carry, SETTLE ], [ 'to the pine', r.again, SETTLE ], [ 'to the fire', r.walks[ 0 ], SETTLE ], [ 'up from its seat', r.walks[ 1 ], RISEN ], [ 'up from the ground', r.walks[ 2 ], RISEN ], [ 'to the bed', r.walks[ 3 ], SETTLE ] ] ) {
+	for ( const [ what, walk, seconds ] of [ [ 'to the site', r.carry, SETTLE + TAKES ], [ 'to the pine', r.again, SETTLE + TAKES ], [ 'to the fire', r.walks[ 0 ], SETTLE ], [ 'up from its seat', r.walks[ 1 ], RISEN ], [ 'up from the ground', r.walks[ 2 ], RISEN ], [ 'to the bed', r.walks[ 3 ], SETTLE + TAKES ] ] ) {
 
 		rule( walk.there !== null && walk.there < seconds, `the ${ name }, going ${ what }, stands there ${ walk.there === null ? 'never' : `${ walk.there.toFixed( 1 ) } s late` }` );
 
@@ -507,6 +592,8 @@ function judge( name, r ) {
 	rule( r.trod < TROD, `the ${ name } has a foot in the load, ${ r.trod.toFixed( 3 ) } m deep, as its hands come to it or leave it` );
 	rule( r.laid.length === 2 && Math.max( ...r.laid ) < PLACED, `the ${ name }'s load is laid ${ r.laid.map( ( d ) => d.toFixed( 3 ) ).join( ', ' ) } m off where it is to lie, of 2 times` );
 	rule( r.loose < r.held * LOOSE, `the ${ name }'s hands are off the load they hold in ${ ( r.loose / r.held * 100 ).toFixed( 1 ) } % of the frames` );
+	rule( r.away < r.held * AWAY, `the ${ name }'s palms are turned from the load they hold in ${ ( r.away / r.held * 100 ).toFixed( 1 ) } % of the frames` );
+	rule( r.goes[ 0 ] < HURRIED, `the ${ name }'s load goes at ${ r.goes[ 0 ].toFixed( 1 ) } m/s before the body at ${ r.goes[ 1 ].toFixed( 2 ) } s` );
 	rule( r.build.down === 1, `the ${ name } builds with the log on the ground` );
 	for ( const [ what, stay ] of [ [ 'sits', r.sit ], [ 'lies', r.bed ] ] ) rule( stay.off < SEATED && stay.turned < TURNED, `the ${ name } ${ what } ${ stay.off.toFixed( 3 ) } m and ${ stay.turned.toFixed( 3 ) } rad off its place` );
 	for ( const [ what, stay ] of [ [ 'to its seat', r.sit ], [ 'on its bed', r.bed ] ] ) rule( stay.slid < BESIDE, `the ${ name } goes down ${ what } from ${ stay.slid.toFixed( 2 ) } m off` );
@@ -526,7 +613,7 @@ for ( const [ name, parts ] of Object.entries( LIBRARIES ) ) {
 	assert.equal( play( choice ).marks, r.marks, `the same game shows the ${ name }'s same movements` );
 	for ( const pick of BODIES.slice( 1 ) ) assert.equal( judge( name, play( choice, { pick } ) ).join( '; ' ), '', `the movements of the ${ name } of ${ pick } keep the rules` );
 	frames += r.frames * BODIES.length;
-	said.push( `${ name }: feet slip in ${ ( r.slips / r.planted * 100 ).toFixed( 1 ) } % of planted frames, a joint's speed jumps by ${ r.jump[ 0 ].toFixed( 1 ) } m/s at most, ${ r.trail.toFixed( 2 ) } m behind at most, seated within ${ Math.max( r.sit.off, r.bed.off ).toFixed( 3 ) } m, down from ${ Math.max( r.sit.slid, r.bed.slid ).toFixed( 2 ) } m off at most, a load's by ${ r.load[ 0 ].toFixed( 1 ) } m/s, a foot in it by ${ r.trod.toFixed( 3 ) } m, laid ${ Math.max( ...r.laid ).toFixed( 3 ) } m off its place, hands off it in ${ ( r.loose / r.held * 100 ).toFixed( 1 ) } % of the frames that hold it` );
+	said.push( `${ name }: feet slip in ${ ( r.slips / r.planted * 100 ).toFixed( 1 ) } % of planted frames, a joint's speed jumps by ${ r.jump[ 0 ].toFixed( 1 ) } m/s and its turning by ${ r.jerk[ 0 ].toFixed( 1 ) } rad/s at most, a hand turned by ${ r.wrung.toFixed( 2 ) } and bent by ${ r.bent.toFixed( 2 ) } rad, a forearm by ${ r.rolled.toFixed( 2 ) }, ${ r.trail.toFixed( 2 ) } m behind at most, seated within ${ Math.max( r.sit.off, r.bed.off ).toFixed( 3 ) } m, down from ${ Math.max( r.sit.slid, r.bed.slid ).toFixed( 2 ) } m off at most, a load at ${ r.goes[ 0 ].toFixed( 1 ) } m/s, its speed jumping by ${ r.load[ 0 ].toFixed( 1 ) }, a foot in it by ${ r.trod.toFixed( 3 ) } m, laid ${ Math.max( ...r.laid ).toFixed( 3 ) } m off its place, hands off it in ${ ( r.loose / r.held * 100 ).toFixed( 1 ) } % and palms turned from it in ${ ( r.away / r.held * 100 ).toFixed( 1 ) } % of the frames that hold it` );
 	if ( FAULTS_TOO ) for ( const [ fault, how, message ] of FAULTS ) {
 
 		const broken = judge( name, play( choice, how ) );

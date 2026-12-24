@@ -5,7 +5,7 @@ import { decay } from './Inertia.ts';
 import { bend } from './Limb.ts';
 import { J, PARENT } from './Skeleton.ts';
 import { folded } from './Choice.ts';
-import { mul, turn, wrap } from './quat.ts';
+import { between, from, mul, turn, wrap } from './quat.ts';
 
 // A body's hands and the load they hold: worked out together, so that neither is ever put where the
 // other is not.
@@ -19,7 +19,18 @@ import { mul, turn, wrap } from './quat.ts';
 // go, so a load of any size is held by its sides, whatever the captured person held.
 //
 // A load that lies lower than the captured hands go is reached with the whole body: the hips go down
-// (`stoop`) as far as a squat, and the back bows for the rest.
+// (`stoop`) as far as a squat, and the back bows for the rest. What the captured hands end over it by is
+// made up over all their way down, in step with it (`HIGH`), and given back on their way up: a body
+// that bends a little further than the captured one does so from the start.
+//
+// An arm brought to a load carries its hand along, as the captured one was held on its forearm; the palm
+// is then turned to lie on the load's face, and what that turns the hand about the forearm by is shared
+// with the forearm. A hand held to the way it faced in the capture would be wrung as the arm goes
+// elsewhere under it.
+//
+// What the hands have further to go than the captured ones takes them longer: a load that lies lower than
+// the captured one did, or goes up on a shoulder, is not lifted in the time the other took. The capture
+// is played as much slower (`pace`) as they would else go quicker than it has them go.
 //
 // A free hand that the capture brings to its own mouth is brought to the figure's, however long the
 // figure's arms are.
@@ -50,6 +61,21 @@ const BELLY = 0.14;
  * shoulders then go (legs): on bent knees until its hips are as low as in a squat, and the rest by bowing,
  * by how much at most (rad); seconds in which what the back is off its bow by halves */
 const STRETCH = 0.96, LOWER = 0.55, SQUAT = 0.42, BOWS = 0.9, STRAIGHTENS = 0.07;
+/** how high the captured hands are as they begin to go lower than they did for a load, and by how much at
+ * least they are on their way to it then (legs) */
+const HIGH = 0.9, DEEP = 0.25;
+/** how far a wrist bends at most on a load, and an arm turns about its length from the upper arm to the hand,
+ * but for how far the captured one does; and about how far a hand is turned at most for its palm to lie on
+ * it (rad) */
+const WRIST = 1, SPAN = 2.2, TURNS = 0.9;
+/** which way a palm on a bar tends to face, beside the way its arm brings it: under one that lies before
+ * the body, and on the outer side and the top of one on the shoulder, as the captured ones are (inward, up) */
+const BORNE = 0.5, STEADIED = [ 0.5, - 0.25 ] as const;
+/** how much quicker than the captured hands (legs a second) these, or what they hold, may go, and the seconds
+ * in which the pace is half way to what that asks for, and the least it is */
+const QUICKER = 0.15, PACED = 0.03, SLOWEST = 0.3;
+/** how often an arm and its hand are fitted to each other */
+const FITS = 2;
 /** where the mouth is from the head's joint (legs: up, ahead), and how near it a hand is at it */
 const MOUTH = [ 0.03, 0.11 ] as const, AT_MOUTH = 0.32;
 /** a hand's share in a load under which it is off it */
@@ -74,6 +100,10 @@ export interface Holding {
 	busy: boolean;
 	/** how much lower than the capture has it the body is for them already (legs) */
 	stooped: number;
+	/** how high the captured hands are as they take the load, or let go of it (legs), if the capture goes
+	 * there, and whether it is another moment's than the last step's */
+	meets: number | null;
+	passed: boolean;
 	/** frames until they let go (Infinity: they do not), and where the load is to lie then (null:
 	 * wherever they bring it) */
 	until: number;
@@ -104,6 +134,11 @@ export class Hands {
 	tip = 0;
 	/** how much lower the hips are to go for the hands to reach (legs) */
 	stoop = 0;
+	/** how quickly the capture is to be played, of its own speed */
+	pace = 1;
+	// where the captured palms, and these and the load in them, were from the body (legs)
+	private readonly path = new Float64Array( 6 );
+	private readonly gone = new Float64Array( 9 );
 	// how the load lies in the hands: its length from the line between them (rad)
 	private fold = 0;
 	// what it is off its place in the hands by (world: x, y, z, turn, tip)
@@ -113,7 +148,9 @@ export class Hands {
 	private readonly raised = new Float64Array( 1 );
 	private readonly raisedRate = new Float64Array( 1 );
 	private readonly was = new Float64Array( 5 );
+	// whether that is known from the last step, and whether the body was only just put here
 	private known = false;
+	private fresh = true;
 	private readonly lies = new Float64Array( 2 );
 	// the turn it has on the shoulder from the body's
 	private over = 0;
@@ -123,8 +160,19 @@ export class Hands {
 	// each hand's share in the load
 	private readonly share = new Float64Array( 2 );
 	private readonly shareRate = new Float64Array( 2 );
-	private readonly lower = new Float64Array( 1 );
-	private readonly lowerRate = new Float64Array( 1 );
+	// from which side each hand lies on a bar: the way its palm faces square to it, level and up
+	private readonly round = new Float64Array( 4 );
+	private readonly roundRate = new Float64Array( 4 );
+	// how high the captured hands are where they meet the load, how much lower this body's then are, by
+	// how much they now are, and what that is off by since the capture is another (legs)
+	private meets: number | null = null;
+	private deeper = 0;
+	private lowered = 0;
+	private readonly loweredOff = new Float64Array( 1 );
+	private readonly loweredRate = new Float64Array( 1 );
+	// how much lower than that the body goes for an arm too short for its load (legs)
+	private readonly more = new Float64Array( 1 );
+	private readonly moreRate = new Float64Array( 1 );
 	// how far it bows for them (rad)
 	private readonly bent = new Float64Array( 1 );
 	private readonly bentRate = new Float64Array( 1 );
@@ -137,10 +185,13 @@ export class Hands {
 		this.load = load;
 		this.held = held;
 		this.known = false;
+		this.fresh = true;
 		this.leaves = held;
 		this.stoop = 0;
-		this.over = 0;
-		for ( const a of [ this.gap, this.gapRate, this.share, this.shareRate, this.lower, this.lowerRate, this.bent, this.bentRate, this.raised, this.raisedRate ] ) a.fill( 0 );
+		this.pace = 1;
+		this.over = this.deeper = this.lowered = 0;
+		this.meets = null;
+		for ( const a of [ this.gap, this.gapRate, this.share, this.shareRate, this.round, this.roundRate, this.loweredOff, this.loweredRate, this.more, this.moreRate, this.bent, this.bentRate, this.raised, this.raisedRate ] ) a.fill( 0 );
 		this.bowed.fill( 0 );
 		if ( held ) this.share.fill( 1 );
 		if ( load ) this.fold = foldsOf( load ) === 2 ? Math.PI / 2 : 0;
@@ -175,12 +226,17 @@ export class Hands {
 
 	}
 
-	fit( dt: number, by: Holding, ground: Ground ): void {
+	fit( seconds: number, by: Holding, ground: Ground ): void {
 
-		const { library, body, place, height, turns, places, captured, frame, mirrored, busy, stooped, until, lies, leftHanded } = by;
-		const leg = body.leg, C = Math.cos( place.turn ), S = Math.sin( place.turn ), { load, at, share, gap, gapRate, was } = this;
+		// (what dies away in the hands does so in their time)
+		const dt = seconds * this.pace;
+		const { library, body, place, height, turns, places, captured, frame, mirrored, busy, stooped, meets, passed, until, lies, leftHanded } = by;
+		const leg = body.leg, C = Math.cos( place.turn ), S = Math.sin( place.turn ), { load, at, share, gap, gapRate, was } = this, had = this.known && this.held;
 		palmsOf( turns, places, _p, 0 );
-		const lower = Math.min( Math.max( this.lower[ 0 ], 0 ), LOWER );
+		_c.set( _p );
+		for ( const k of [ 1, 4 ] ) _c[ k ] += stooped;
+		this.deepen( dt, meets, passed, ( _p[ 1 ] + _p[ 4 ] ) / 2 + stooped, by, ground );
+		const lower = Math.min( Math.max( this.lowered, 0 ) + Math.max( this.more[ 0 ], 0 ), LOWER );
 		let need = 0;
 		if ( load ) {
 
@@ -205,7 +261,7 @@ export class Hands {
 			const turned = across + this.fold;
 			if ( high < 1e-3 || ! this.known ) this.over = turned + folded( - turned, 2 );
 			_h[ 0 ] = ( _p[ 0 ] + _p[ 3 ] ) / 2;
-			_h[ 1 ] = ( _p[ 1 ] + _p[ 4 ] ) / 2 - Math.min( ABOVE, tall / 2 ) + stooped;
+			_h[ 1 ] = ( _p[ 1 ] + _p[ 4 ] ) / 2 - over( tall ) + stooped - this.lowered;
 			_h[ 2 ] = ( _p[ 2 ] + _p[ 5 ] ) / 2 + Math.min( BEHIND, deep / 2 );
 			// (clear of the belly, unless it is well under it)
 			const chest = J.chest * 3, clear = places[ chest + 2 ] + BELLY + deep;
@@ -276,6 +332,8 @@ export class Hands {
 			const along = this.turn - place.turn - this.fold, ca = Math.cos( along ), sa = Math.sin( along ), apart = Math.hypot( _p[ 0 ] - _p[ 3 ], _p[ 2 ] - _p[ 5 ] ) / 2;
 			// (one longer than the hands are apart is held from under it)
 			const under = smooth( ( wide - apart - 0.02 ) / 0.1 ), far = wide + ( Math.min( apart, wide ) - wide ) * under;
+			// a bar is held round it, wherever along it each hand is and from whichever side it comes
+			const bar = foldsOf( load ) === 2 || load.way === 'shoulder', way = this.turn - place.turn, flat = Math.cos( this.tip ), ax = Math.sin( way ) * flat, ay = Math.sin( this.tip ), az = Math.cos( way ) * flat, long = load.half[ 2 ] / leg;
 			const o = frame * 2, any = Math.min( library.grip[ o ], library.grip[ o + 1 ] );
 			this.leaves = holds || this.leaves && any < NEAR;
 			for ( let i = 0; i < 2; i ++ ) {
@@ -285,26 +343,34 @@ export class Hands {
 				share[ i ] -= goal;
 				if ( dt > 0 ) decay( share, this.shareRate, i, share[ i ] > 0 ? LEAVES : LAG, dt );
 				share[ i ] += goal;
-				if ( share[ i ] < 1e-3 ) continue;
-				const s = i ? - 1 : 1, up = Math.min( ABOVE, tall / 2 ) * ( 1 - under ) - tall * under, back = Math.min( BEHIND, deep / 2 ) * ( 1 - under );
-				_t[ 0 ] = mx + ca * far * s - sa * back;
-				_t[ 1 ] = y + up;
-				_t[ 2 ] = mz - sa * far * s - ca * back;
-				if ( high > 1e-3 ) {
+				if ( share[ i ] < 1e-3 ) {
 
-					// on the shoulder a hand steadies it on its own side of it, as high and as far
-					// along it as the capture has the palm
-					const q = i * 3, c2 = Math.cos( this.turn - place.turn ), s2 = Math.sin( this.turn - place.turn );
-					const length = Math.min( Math.max( ( _p[ q ] - mx ) * s2 + ( _p[ q + 2 ] - mz ) * c2, - load.half[ 2 ] / leg ), load.half[ 2 ] / leg );
-					const axis = y + length * Math.sin( this.tip ), rise = ( _p[ q + 1 ] - axis ) / tall;
-					const thick = load.half[ 0 ] / leg, outer = s * c2, round = Math.hypot( outer, rise ) || 1;
-					_w[ 0 ] = mx + outer / round * thick * c2 + length * s2;
-					_w[ 1 ] = axis + rise / round * tall;
-					_w[ 2 ] = mz - outer / round * thick * s2 + length * c2;
-					for ( let k = 0; k < 3; k ++ ) _t[ k ] += ( _w[ k ] - _t[ k ] ) * high;
+					this.round.fill( 0, i * 2, i * 2 + 2 );
+					this.roundRate.fill( 0, i * 2, i * 2 + 2 );
+					continue;
 
 				}
-				need = Math.max( need, this.reach( i, _t, share[ i ], stooped, turns, places, body ) );
+				if ( bar ) {
+
+					const q = i * 3, length = Math.min( Math.max( ( _p[ q ] - mx ) * ax + ( _p[ q + 2 ] - mz ) * az, - long ), long );
+					_g.at.set( [ mx + ax * length, y + ay * length, mz + az * length ] );
+					_g.way.set( [ ax, ay, az ] );
+					_g.thick = load.half[ 0 ] / leg;
+					_g.tall = tall;
+					// (one clear of the ground)
+					_g.tends[ 0 ] = ( i ? 1 : - 1 ) * STEADIED[ 0 ] * high;
+					_g.tends[ 1 ] = BORNE * ( 1 - high ) * smooth( ( y - tall - FOOT ) / FOOT ) + STEADIED[ 1 ] * high;
+
+				} else {
+
+					// (the palm lies on the side it holds, or under it)
+					const s = i ? - 1 : 1, up = over( tall ) * ( 1 - under ) - tall * under, back = Math.min( BEHIND, deep / 2 ) * ( 1 - under );
+					_g.at.set( [ mx + ca * far * s - sa * back, y + up, mz - sa * far * s - ca * back ] );
+					_g.way.set( [ - ca * s * ( 1 - under ), under, sa * s * ( 1 - under ) ] );
+					_g.thick = 0;
+
+				}
+				need = Math.max( need, this.reach( dt, i, _g, share[ i ], stooped, turns, places, body ) );
 
 			}
 
@@ -316,11 +382,75 @@ export class Hands {
 			this.bow( dt, lower - stooped, turns, places, body );
 
 		}
-		this.lower[ 0 ] -= need;
-		if ( dt > 0 ) decay( this.lower, this.lowerRate, 0, 0.06, dt );
-		this.lower[ 0 ] += need;
-		this.stoop = Math.min( Math.max( this.lower[ 0 ], 0 ), LOWER, Math.max( places[ 1 ] + stooped - SQUAT, 0 ) );
-		this.eat( turns, places, captured, body );
+		const { more } = this, short = Math.max( need - Math.max( this.lowered, 0 ), 0 );
+		more[ 0 ] -= short;
+		if ( dt > 0 ) decay( more, this.moreRate, 0, 0.06, dt );
+		more[ 0 ] += short;
+		this.stoop = Math.min( Math.max( this.lowered, 0 ) + Math.max( more[ 0 ], 0 ), LOWER, Math.max( places[ 1 ] + stooped - SQUAT, 0 ) );
+		this.eat( dt, turns, places, captured, body );
+		palmsOf( turns, places, _t, 0 );
+		if ( load ) {
+
+			const x = ( at[ 0 ] - place.x ) / leg, z = ( at[ 2 ] - place.z ) / leg;
+			_t[ 6 ] = x * C - z * S;
+			_t[ 7 ] = ( at[ 1 ] - height ) / leg;
+			_t[ 8 ] = x * S + z * C;
+
+		}
+		this.takeTime( seconds, load !== null, had && this.held );
+
+	}
+
+	// The pace at which these hands and the load they hold go no quicker than the captured hands, by how far
+	// each has just gone.
+	private takeTime( dt: number, busy: boolean, holding: boolean ): void {
+
+		const { path, gone } = this, far = ( a: Float64Array, b: Float64Array, o: number ) => Math.hypot( a[ o ] - b[ o ], a[ o + 1 ] - b[ o + 1 ], a[ o + 2 ] - b[ o + 2 ] );
+		if ( dt > 0 && ! this.fresh ) {
+
+			const own = Math.max( far( _c, path, 0 ), far( _c, path, 3 ) ), now = Math.max( far( _t, gone, 0 ), far( _t, gone, 3 ), holding ? far( _t, gone, 6 ) : 0 );
+			// (what it goes at now is at the pace it is played at)
+			const most = own + QUICKER * this.pace * dt, to = busy && now > most ? Math.max( most / now, SLOWEST ) : 1;
+			this.pace += ( to - this.pace ) * ( 1 - 2 ** ( - dt / PACED ) );
+
+		}
+		path.set( _c );
+		gone.set( _t );
+		this.fresh = false;
+
+	}
+
+	// How much lower than the captured hands, now `high` (legs), this body's are to be. As they meet the load
+	// they are at it; until then, and as they come up from it, by as much of that as the captured hands
+	// are down there. Where what they go for changes, or lies otherwise, the body passes to that.
+	private deepen( dt: number, meets: number | null, passed: boolean, high: number, { body, height, until, lies }: Holding, ground: Ground ): void {
+
+		const { load, at, loweredOff: off, loweredRate: rate } = this, asked = this.asked( high );
+		if ( meets !== null || passed || ! load ) this.meets = load ? meets : null;
+		if ( load && this.meets !== null && ( ! this.held || until < Infinity ) ) {
+
+			// (where it lies, or is to lie)
+			let y = at[ 1 ];
+			if ( this.held ) {
+
+				const { x, z, turn: way } = lies ?? { x: at[ 0 ], z: at[ 2 ], turn: this.turn };
+				lieOn( ground, x, z, way, load.half[ 2 ], _l );
+				y = _l[ 0 ] + load.half[ 1 ];
+
+			}
+			this.deeper = this.meets - ( y - height ) / body.leg - over( load.half[ 1 ] / body.leg );
+
+		}
+		const now = this.asked( high );
+		if ( ! this.fresh ) off[ 0 ] += asked - now;
+		if ( dt > 0 ) decay( off, rate, 0, SETTLES, dt );
+		this.lowered = now + off[ 0 ];
+
+	}
+
+	private asked( high: number ): number {
+
+		return this.meets === null ? 0 : this.deeper * smooth( ( HIGH - high ) / Math.max( HIGH - this.meets, DEEP ) );
 
 	}
 
@@ -362,27 +492,113 @@ export class Hands {
 
 	}
 
-	// a palm brought to a point (legs, from the body's place); returns how much lower the body would have
-	// to be for the arm to reach it
-	private reach( side: number, target: ArrayLike<number>, share: number, stooped: number, turns: Float32Array, places: Float32Array, body: Figure ): number {
+	// A palm brought to what it is to hold, and to lie on it. Returns how much lower the body would have to
+	// be for the arm to reach it.
+	private reach( dt: number, side: number, grip: Grip, share: number, stooped: number, turns: Float32Array, places: Float32Array, body: Figure ): number {
 
-		const upper = side ? J.rightUpperArm : J.leftUpperArm, hand = upper + 2, { offsets } = body;
-		_w[ 0 ] = side ? - PALM[ 0 ] : PALM[ 0 ];
-		_w[ 1 ] = PALM[ 1 ];
-		_w[ 2 ] = 0;
-		turn( _w, 0, turns, hand * 4, _w, 0 );
-		for ( let k = 0; k < 3; k ++ ) _w[ k ] = target[ k ] - _w[ k ];
-		const arm = STRETCH * ( Math.hypot( offsets[ upper * 3 + 3 ], offsets[ upper * 3 + 4 ], offsets[ upper * 3 + 5 ] ) + Math.hypot( offsets[ hand * 3 ], offsets[ hand * 3 + 1 ], offsets[ hand * 3 + 2 ] ) );
-		const flat = Math.min( Math.hypot( _w[ 0 ] - places[ upper * 3 ], _w[ 2 ] - places[ upper * 3 + 2 ] ), arm * 0.95 );
-		// (the body is already as much lower as it was)
-		const lower = places[ upper * 3 + 1 ] + stooped + this.bowed[ side ] - _w[ 1 ] - Math.sqrt( arm * arm - flat * flat );
-		for ( let k = 0; k < 3; k ++ ) _w[ k ] = places[ hand * 3 + k ] * ( 1 - share ) + _w[ k ] * share;
-		bend( turns, places, offsets, upper, upper + 1, hand, _w, [ 0, side ? 1 : - 1, 0 ] );
+		const upper = side ? J.rightUpperArm : J.leftUpperArm, fore = upper + 1, hand = upper + 2, { offsets } = body, U = upper * 3;
+		const length = Math.hypot( offsets[ U + 3 ], offsets[ U + 4 ], offsets[ U + 5 ] ) + Math.hypot( offsets[ U + 6 ], offsets[ U + 7 ], offsets[ U + 8 ] ), arm = STRETCH * length;
+		from( _own, 0, turns, upper * 4, turns, fore * 4 );
+		const turned = wrap( rollOf( _own ) );
+		from( _own, 0, turns, fore * 4, turns, hand * 4 );
+		for ( let k = 0; k < 3; k ++ ) _was[ k ] = places[ hand * 3 + k ];
+		// (an arm hangs as straight as it does, and is held back from it as far as it is brought to the load)
+		const hung = Math.hypot( _was[ 0 ] - places[ U ], _was[ 1 ] - places[ U + 1 ], _was[ 2 ] - places[ U + 2 ] ), own = hung * ( 1 - share );
+		let lower = 0, lies = grip.thick === 0 && grip.way.some( Boolean ), before = 0;
+		if ( lies ) _n.set( grip.way );
+		else _n.fill( 0 );
+		// (where the wrist is to be depends on how the hand lies, and that on where the arm goes)
+		for ( let n = 0; n <= FITS; n ++ ) {
+
+			_v[ 0 ] = side ? - PALM[ 0 ] : PALM[ 0 ];
+			_v[ 1 ] = PALM[ 1 ];
+			_v[ 2 ] = 0;
+			turn( _v, 0, turns, hand * 4, _v, 0 );
+			for ( let k = 0; k < 3; k ++ ) _v[ k ] = grip.at[ k ] - _n[ k ] * before - _v[ k ];
+			const flat = Math.min( Math.hypot( _v[ 0 ] - places[ U ], _v[ 2 ] - places[ U + 2 ] ), arm * 0.95 );
+			// (the body is already as much lower as it was)
+			lower = places[ U + 1 ] + stooped + this.bowed[ side ] - _v[ 1 ] - Math.sqrt( arm * arm - flat * flat );
+			for ( let k = 0; k < 3; k ++ ) _v[ k ] = _was[ k ] * ( 1 - share ) + _v[ k ] * share;
+			bend( turns, places, offsets, upper, fore, hand, _v, [ 0, side ? 1 : - 1, 0 ], own );
+			mul( turns, hand * 4, turns, fore * 4, _own, 0 );
+			if ( n === 0 && grip.thick > 0 ) {
+
+				before = this.come( dt, side, grip, turns, hand );
+				lies = true;
+
+			}
+			if ( lies ) this.face( turns, fore, hand, share, turned );
+
+		}
+		// the forearm turns with the hand by half of what that now turns more
+		from( _q4, 0, turns, fore * 4, turns, hand * 4 );
+		const rolled = wrap( rollOf( _q4 ) - rollOf( _own ) ) / 4;
+		_q4[ 0 ] = Math.sin( rolled );
+		_q4[ 1 ] = _q4[ 2 ] = 0;
+		_q4[ 3 ] = Math.cos( rolled );
+		mul( turns, fore * 4, turns, fore * 4, _q4, 0 );
 		return Math.min( Math.max( lower, 0 ), LOWER ) * share;
 
 	}
 
-	private eat( turns: Float32Array, places: Float32Array, captured: Float32Array, body: Figure ): void {
+	// From which side a hand comes to a bar: from the one its arm brings it to, and it stays there but for
+	// what the arm goes round it. Into `_n`; returns how far before the bar's middle its face then is.
+	private come( dt: number, side: number, { way, thick, tall, tends }: Grip, turns: Float32Array, hand: number ): number {
+
+		const { round, roundRate } = this, o = side * 2, flat = Math.hypot( way[ 0 ], way[ 2 ] ) || 1, x = way[ 2 ] / flat, z = - way[ 0 ] / flat;
+		// (square to it: level, and up)
+		const ux = - way[ 0 ] * way[ 1 ] / flat, uy = flat, uz = - way[ 2 ] * way[ 1 ] / flat;
+		_v[ 0 ] = _v[ 2 ] = 0;
+		_v[ 1 ] = - 1;
+		turn( _v, 0, turns, hand * 4, _v, 0 );
+		for ( let k = 0; k < 2; k ++ ) _v[ k ] += tends[ k ];
+		const level = _v[ 0 ] * x + _v[ 2 ] * z, up = _v[ 0 ] * ux + _v[ 1 ] * uy + _v[ 2 ] * uz;
+		if ( round[ o ] === 0 && round[ o + 1 ] === 0 ) round.set( [ level, up ], o );
+		for ( const [ k, to ] of [ level, up ].entries() ) {
+
+			round[ o + k ] -= to;
+			if ( dt > 0 ) decay( round, roundRate, o + k, SETTLES, dt );
+			round[ o + k ] += to;
+
+		}
+		const l = Math.hypot( round[ o ], round[ o + 1 ] ) || 1, a = round[ o ] / l, b = round[ o + 1 ] / l;
+		_n[ 0 ] = x * a + ux * b;
+		_n[ 1 ] = uy * b;
+		_n[ 2 ] = z * a + uz * b;
+		return 1 / Math.hypot( a / thick, b / tall );
+
+	}
+
+	// a hand's palm turned to face the way `_n` by a share of it, as far as the wrist lets it and the arm,
+	// whose forearm is `turned` about its length already
+	private face( turns: Float32Array, fore: number, hand: number, share: number, turned: number ): void {
+
+		_v[ 0 ] = _v[ 2 ] = 0;
+		_v[ 1 ] = - 1;
+		turn( _v, 0, turns, hand * 4, _v, 0 );
+		between( _q4, 0, _v, 0, _n, 0 );
+		const sine = Math.hypot( _q4[ 0 ], _q4[ 1 ], _q4[ 2 ] ), off = 2 * Math.atan2( sine, Math.abs( _q4[ 3 ] ) ), half = TURNS * Math.tanh( off / TURNS ) * share / 2, by = sine > 1e-9 ? Math.sin( half ) / sine : 0;
+		for ( let k = 0; k < 3; k ++ ) _q4[ k ] *= by;
+		_q4[ 3 ] = Math.cos( half );
+		mul( turns, hand * 4, _q4, 0, turns, hand * 4 );
+		// the hand's own bend from the forearm, apart from its turn about it
+		from( _q4, 0, turns, fore * 4, turns, hand * 4 );
+		const roll = rollOf( _q4 ), own = rollOf( _own ), more = wrap( roll - own ), all = turned + own, bends = bendOf( _q4 ), bent = Math.min( bends, Math.max( WRIST, bendOf( _own ) ) );
+		// (what turns it further round than the captured one is, the nearer to all an arm turns the less)
+		const room = Math.max( SPAN - Math.abs( all ), 1e-3 ), on = more * all > 0 ? room * Math.tanh( more / room ) : more;
+		if ( bent === bends && on === more ) return;
+		const swing = _s4, to = bends > 1e-6 ? Math.sin( bent / 2 ) / Math.sin( bends / 2 ) : 0;
+		mul( swing, 0, _q4, 0, [ - Math.sin( roll / 2 ), 0, 0, Math.cos( roll / 2 ) ], 0 );
+		swing[ 0 ] = 0;
+		swing[ 1 ] *= to;
+		swing[ 2 ] *= to;
+		swing[ 3 ] = Math.cos( bent / 2 );
+		mul( _q4, 0, swing, 0, [ Math.sin( ( own + on ) / 2 ), 0, 0, Math.cos( ( own + on ) / 2 ) ], 0 );
+		mul( turns, hand * 4, turns, fore * 4, _q4, 0 );
+
+	}
+
+	private eat( dt: number, turns: Float32Array, places: Float32Array, captured: Float32Array, body: Figure ): void {
 
 		_w[ 0 ] = 0;
 		_w[ 1 ] = MOUTH[ 0 ];
@@ -394,13 +610,15 @@ export class Hands {
 			let far = 0;
 			for ( let k = 0; k < 3; k ++ ) {
 
-				_t[ k ] = _q[ i * 3 + k ] - captured[ J.head * 3 + k ] - _m[ k ];
-				far += _t[ k ] ** 2;
-				_t[ k ] += places[ J.head * 3 + k ] + _m[ k ];
+				const off = _q[ i * 3 + k ] - captured[ J.head * 3 + k ] - _m[ k ];
+				far += off ** 2;
+				_g.at[ k ] = off + places[ J.head * 3 + k ] + _m[ k ];
 
 			}
+			_g.way.fill( 0 );
+			_g.thick = 0;
 			const near = smooth( ( AT_MOUTH - Math.sqrt( far ) ) / AT_MOUTH * 2 ) * ( 1 - this.share[ i ] );
-			if ( near > 1e-3 ) this.reach( i, _t, near, 0, turns, places, body );
+			if ( near > 1e-3 ) this.reach( dt, i, _g, near, 0, turns, places, body );
 
 		}
 
@@ -415,4 +633,21 @@ export function foldsOf( { half }: Load ): number {
 
 }
 
-const _p = new Float64Array( 6 ), _q = new Float64Array( 6 ), _h = new Float64Array( 3 ), _t = new Float64Array( 3 ), _w = new Float64Array( 3 ), _m = new Float64Array( 3 ), _now = new Float64Array( 5 ), _q4 = new Float64Array( 4 );
+/** What a palm is brought to: a point of a face, which faces `way` into it; or, where it is `thick`, a bar
+ * along `way` that is so thick to its sides and so `tall` (half, legs), whose middle is at the point: the
+ * palm lies on it from the side its arm brings it to, and from the one that it `tends` to face (to the
+ * body's side, up). No way: a point alone. */
+interface Grip { at: Float64Array; way: Float64Array; thick: number; tall: number; tends: Float64Array }
+
+/** how far over a load's middle the palms are, on one half as high as `tall` (legs) */
+const over = ( tall: number ) => Math.min( ABOVE, tall / 2 );
+/** how high over the ground they are on a load that lies on it */
+export const gripOf = ( tall: number ): number => tall + over( tall );
+/** how far a hand is turned about its forearm, along the arm (x), and how far it bends from it (rad), by its
+ * turn from the forearm's */
+const rollOf = ( q: ArrayLike<number> ) => 2 * Math.atan2( q[ 0 ], q[ 3 ] );
+const bendOf = ( q: ArrayLike<number> ) => 2 * Math.acos( Math.min( Math.hypot( q[ 0 ], q[ 3 ] ), 1 ) );
+
+const _g: Grip = { at: new Float64Array( 3 ), way: new Float64Array( 3 ), thick: 0, tall: 0, tends: new Float64Array( 2 ) };
+const _own = new Float64Array( 4 ), _s4 = new Float64Array( 4 ), _was = new Float64Array( 3 ), _v = new Float64Array( 3 ), _n = new Float64Array( 3 ), _l = new Float64Array( 2 );
+const _c = new Float64Array( 6 ), _t = new Float64Array( 9 ), _p = new Float64Array( 6 ), _q = new Float64Array( 6 ), _h = new Float64Array( 3 ), _w = new Float64Array( 3 ), _m = new Float64Array( 3 ), _now = new Float64Array( 5 ), _q4 = new Float64Array( 4 );

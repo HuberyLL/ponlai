@@ -1,7 +1,7 @@
 import { COMING, folded, type Choice, type Found, type Goal } from './Choice.ts';
 import { AHEAD, BETWEEN, FEATURES, FROM, Library, newPose, spotOf, type Arrival, type Pose } from './Library.ts';
 import { Feet, smooth, type Ground } from './Feet.ts';
-import { Hands, foldsOf } from './Hands.ts';
+import { Hands, foldsOf, gripOf } from './Hands.ts';
 import { Inertia, decay, newRates, ratesOf, type Rates } from './Inertia.ts';
 import { COUNT, PARENT } from './Skeleton.ts';
 import { from, mul, wrap } from './quat.ts';
@@ -109,8 +109,6 @@ const ROUNDS = 2, OTHER = 2.5;
 const AGAIN = 2, FORGETS = 90, LONG_AGO = 180;
 /** how freely a load is put down about its place, against how exactly a body sits */
 const FREELY = 5;
-/** the height (legs) under which the captures' loads lie on the ground */
-const GROUNDED = 0.45;
 /** the share of a way's seconds that are slower than what counts as its quickest */
 const QUICKEST = 0.995;
 /** frames over which a capture's speed at a moment is read */
@@ -210,6 +208,8 @@ export class Performer {
 	 * that, and falls behind */
 	private readonly paces: readonly number[];
 	private fresh = true;
+	// it went on from another moment in this step
+	private passed = false;
 
 	constructor( choice: Choice, body: Figure ) {
 
@@ -313,7 +313,9 @@ export class Performer {
 
 		if ( ! ( dt > 0 ) ) return;
 		const { library, body } = this;
-		const rate = this.quicker = Math.sqrt( library.stretches[ library.stretch[ Math.floor( this.at ) ] ].leg / body.leg ), go = dt * rate * library.fps;
+		this.quicker = Math.sqrt( library.stretches[ library.stretch[ Math.floor( this.at ) ] ].leg / body.leg );
+		// (its hands take their time)
+		const rate = this.quicker * this.hands.pace, go = dt * rate * library.fps;
 		const anew = this.aim( intent, ground );
 		this.lead( dt, intent );
 
@@ -332,7 +334,7 @@ export class Performer {
 		this.inertia.apply( this.pose );
 		if ( body.bearing ) this.bear( body.bearing );
 		this.fit( dt, ground );
-		this.fresh = false;
+		this.fresh = this.passed = false;
 
 	}
 
@@ -470,7 +472,7 @@ export class Performer {
 			if ( hands ) back( sx * flip, sz );
 			turn -= _d[ 2 ];
 			back( _d[ 0 ], _d[ 1 ] );
-			const cost = Math.hypot( x - place.x, z - place.z ) / leg + Math.abs( wrap( turn - place.turn ) ) / 2 + ( hands ? Math.abs( a.spot[ 3 ] - Math.max( height / leg, GROUNDED ) ) * 4 : 0 );
+			const cost = Math.hypot( x - place.x, z - place.z ) / leg + Math.abs( wrap( turn - place.turn ) ) / 2 + ( hands ? Math.abs( a.spot[ 3 ] - gripOf( height / leg ) ) * 4 : 0 );
 			if ( cost >= best ) continue;
 			best = cost;
 			Object.assign( out, { x, z, turn: place.turn + wrap( turn - place.turn ) } );
@@ -787,7 +789,7 @@ export class Performer {
 
 		if ( ! goal ) return null;
 		const { place, body: { leg } } = this, c = Math.cos( place.turn ), s = Math.sin( place.turn ), x = ( goal.x - place.x ) / leg, z = ( goal.z - place.z ) / leg;
-		return { x: x * c - z * s, z: x * s + z * c, turn: goal.turn === null ? null : goal.turn - place.turn, height: height === null ? null : Math.max( height / leg, GROUNDED ), deep: deep / leg, folds, loose };
+		return { x: x * c - z * s, z: x * s + z * c, turn: goal.turn === null ? null : goal.turn - place.turn, height: height === null ? null : gripOf( height / leg ), deep: deep / leg, folds, loose };
 
 	}
 
@@ -802,6 +804,7 @@ export class Performer {
 		for ( let k = 0; k < 3; k ++ ) rootOff[ k ] = this.fresh ? 0 : rootOff[ k ] + _s0[ k ] - _s1[ k ];
 		// the difference in speed dies away without swinging past
 		for ( let k = 0; k < 3; k ++ ) this.rootRate[ k ] = - rootOff[ k ] * 2 * LN2 / this.rootHalf;
+		this.passed = true;
 		this.treads();
 		for ( let k = 0; k < 2; k ++ ) treadOff[ k ] += tread[ k ];
 		this.at = found.frame;
@@ -853,8 +856,9 @@ export class Performer {
 
 		}
 		feet.fit( dt, { body, place, pose, turns, places, going: this.going, stride: this.stride, planted: mirrored ? ( contact & 1 ) << 1 | contact >> 1 & 1 : contact & 3, treads: tread, stoop: hands.stoop }, ground );
+		const meets = this.arrival && wish.height !== null && wish.arrivals.includes( this.arrival ) ? this.arrival.spot[ 3 ] : null;
 		const until = this.arrival && frame < this.arrival.at && library.contact[ frame ] >> 2 && ! ( library.contact[ this.arrival.at ] >> 2 ) ? this.arrival.at - this.at : Infinity;
-		hands.fit( dt, { library, body, place, height: feet.height, turns, places, captured: feet.captured, frame, mirrored, stooped: feet.stooped, lies: wish.lies, busy: wish.height !== null, until, leftHanded: this.leftHanded }, ground );
+		hands.fit( dt, { library, body, place, height: feet.height, turns, places, captured: feet.captured, frame, mirrored, stooped: feet.stooped, lies: wish.lies, busy: wish.height !== null, meets, passed: this.passed, until, leftHanded: this.leftHanded }, ground );
 		for ( let k = 0; k < COUNT * 3; k ++ ) places[ k ] *= body.leg;
 
 	}

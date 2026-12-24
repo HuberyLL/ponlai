@@ -26,7 +26,7 @@ export interface Goal {
 	z: number;
 	/** null: any way round */
 	turn: number | null;
-	/** the load's height over the ground (null: it is the body that is to be there) */
+	/** the height of the hands on the load as it lies there (null: it is the body that is to be there) */
 	height: number | null;
 	/** how far that load reaches to either side of its middle, across the line of the hands (legs) */
 	deep: number;
@@ -44,7 +44,7 @@ const BRIEF = 0.15, SHORT = 1.2, STAY = 6;
 /** how far off (legs, rad) costs 1 in the end, by how much more on the way there for each leg the body
  * still moves, and once there */
 const OFF = 0.06, OFF_MORE = 0.15, ASIDE = 0.12, ASIDE_MORE = 0.3, OFF_THERE = 0.25, ASIDE_THERE = 0.6;
-/** the same for the height of a load (legs) */
+/** the same for how high the hands are on a load (legs) */
 const HIGHER = 0.2;
 /** frames of a way of moving that must follow the one a search goes to: the second it was looked at for */
 const LEFT = 30;
