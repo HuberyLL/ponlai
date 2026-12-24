@@ -43,6 +43,8 @@ export interface Patch {
 	edge?: number;
 	/** grown on a bank or a log's side: how steep, radians. Its things hang and turn to the light as they do there; the patch itself comes out level, its way down along +x */
 	slope?: number;
+	/** how far one patch as a whole differs from the next: in age, lightness and warmth. A carpet of moss is a mosaic of such patches */
+	differs?: { age?: number; lightness?: number; warmth?: number };
 }
 
 /** The heights of what has fallen on a square of ground, on a fine grid. */
@@ -143,6 +145,7 @@ function settle( mesh: GrownMesh, piece: GrownMesh, x: number, z: number, slant:
 export function growPatch( mesh: GrownMesh, patch: Patch, seed: number ): void {
 
 	const area = Math.PI * patch.radius ** 2, edge = patch.edge ?? 0.35, base = mulberry32( seed ), ox = base() * 200, oz = base() * 200;
+	const { differs = {} } = patch, older = gauss( base ) * ( differs.age ?? 0 ), lighter = 1 + gauss( base ) * ( differs.lightness ?? 0 ), warmer = gauss( base ) * ( differs.warmth ?? 0 );
 	const ground = ( x: number, z: number ) => {
 
 		const m = patch.mound;
@@ -177,8 +180,8 @@ export function growPatch( mesh: GrownMesh, patch: Patch, seed: number ): void {
 
 			}
 			const bearing: Bearing = {
-				age: mix( kind.age[ 0 ], kind.age[ 1 ], own() ** ( kind.aging ?? 1 ) ),
-				lightness: mix( kind.lightness?.[ 0 ] ?? 1, kind.lightness?.[ 1 ] ?? 1, own() ), warmth: mix( kind.warmth?.[ 0 ] ?? 0, kind.warmth?.[ 1 ] ?? 0, own() ),
+				age: Math.max( 0, Math.min( 1, mix( kind.age[ 0 ], kind.age[ 1 ], own() ** ( kind.aging ?? 1 ) ) + older ) ),
+				lightness: mix( kind.lightness?.[ 0 ] ?? 1, kind.lightness?.[ 1 ] ?? 1, own() ) * lighter, warmth: mix( kind.warmth?.[ 0 ] ?? 0, kind.warmth?.[ 1 ] ?? 0, own() ) + warmer,
 				reach: 0, phase: own(), size: mix( kind.size[ 0 ], kind.size[ 1 ], own() ** 1.3 ), broad: 1,
 			};
 			bearing.broad = bearing.size;

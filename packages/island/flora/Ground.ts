@@ -58,7 +58,7 @@ const MOSS_SHEET: Sheet = {
 };
 const MOSS_STEMS: Rind = { ...STALK, ages: [ [ 0.1, 0.12, 0.03 ], [ 0.09, 0.09, 0.03 ], [ 0.08, 0.06, 0.025 ], [ 0.07, 0.045, 0.02 ], [ 0.05, 0.03, 0.017 ], [ 0.04, 0.026, 0.016 ] ] };
 export const CUSHION_MOSS: PlantNumbers = {
-	name: 'cushion-moss', habit: 'patch', radius: 0.042, edge: 0.12, mound: { height: 0.024, lumps: 0.008, over: 0.017 }, lean: { over: 0.02, angle: 0.25 },
+	name: 'cushion-moss', habit: 'patch', radius: 0.042, edge: 0.12, mound: { height: 0.024, lumps: 0.008, over: 0.017 }, lean: { over: 0.02, angle: 0.25 }, differs: { age: 0.08, lightness: 0.1, warmth: 0.25 },
 	kinds: [ { density: 90000, member: MOSS_STEM, slant: 0.14, size: [ 0.7, 1.25 ], age: [ 0.1, 0.55 ], lightness: [ 0.85, 1.15 ], warmth: [ - 0.3, 0.3 ] } ],
 	surfaces: { moss: MOSS_SHEET, 'moss-stem': MOSS_STEMS },
 };
@@ -89,13 +89,16 @@ const FEATHER: Shoot = {
 	member: { ...MOSS_STEM, length: 0.013, radius: [ 0.00018, 0.0001 ], steps: 4, bend: { arc: 0.3, wander: 0.1 }, bare: 0, count: 15, crowd: 1, angle: [ 0.7, 0.5 ], outline: { widest: 0.4, base: 0.4, tip: 0.5, foot: 0.5, end: 0.4 }, member: { ...MOSS_LEAF, length: 0.0021, width: 0.0009, rows: 3 }, vary: 0.25, aged: - 0.12 },
 };
 export const FEATHER_MOSS = {
-	name: 'feather-moss', habit: 'patch', radius: 0.09, edge: 0.3, mound: { height: 0.008, lumps: 0.012, over: 0.035 },
+	name: 'feather-moss', habit: 'patch', radius: 0.09, edge: 0.3, mound: { height: 0.008, lumps: 0.012, over: 0.035 }, differs: { age: 0.13, lightness: 0.14, warmth: 0.35 },
 	kinds: [ { density: 9000, member: FEATHER, slant: 0.95, size: [ 0.55, 1.2 ], age: [ 0.3, 0.66 ], lightness: [ 0.85, 1.15 ], warmth: [ - 0.2, 0.4 ] } ],
 	surfaces: { moss: MOSS_SHEET, 'moss-stem': MOSS_STEMS },
 } satisfies PlantNumbers;
 
 /** the same down a bank or a log's side, every frond hanging over the one below */
-export const FEATHER_BANK: PlantNumbers = { ...FEATHER_MOSS, name: 'feather-bank', radius: 0.07, slope: 1, kinds: [ { ...FEATHER_MOSS.kinds[ 0 ], member: { ...FEATHER, bend: { arc: 0.5, weight: 1.7, limp: - 0.3, wander: 0.3, waves: 1.5 } }, slant: 0.75 } ] };
+export const FEATHER_BANK: PlantNumbers = {
+	...FEATHER_MOSS, name: 'feather-bank', radius: 0.05, slope: 1, mound: { height: 0.004, lumps: 0.012, over: 0.035 },
+	kinds: [ { ...FEATHER_MOSS.kinds[ 0 ], density: 11000, member: { ...FEATHER, length: 0.034, bend: { arc: 0.5, weight: 1.7, limp: - 0.3, wander: 0.3, waves: 1.5 } }, slant: 0.75 } ],
+};
 
 // ---- a pale moss: loose tufts of branched strands, 3 to 9 cm, on roots and stones in the light
 export const PALE_MOSS: PlantNumbers = {
@@ -122,8 +125,8 @@ const TWIG: Shoot = {
 	member: { kind: 'shoot', length: 0.055, radius: [ 0.0014, 0.0007 ], surface: 'twig', sides: 5, steps: 6, bend: { wander: 0.25 }, bare: 1, rank: 'alternate', count: 0, outline: FALLEN_OUTLINE, angle: [ 0.8, 0.8 ], member: FALLEN },
 };
 const FALLEN_SHEET: Sheet = {
-	...HERB_SHEET, ages: [ [ 0.2, 0.24, 0.05 ], [ 0.16, 0.19, 0.04 ], [ 0.2, 0.17, 0.06 ], [ 0.4, 0.27, 0.13 ], [ 0.17, 0.062, 0.03 ], [ 0.042, 0.026, 0.024 ] ],
-	share: 0.24, through: [ 1.4, 1.1, 0.6 ], gloss: 0.5, matt: 0.75, pale: 1.25, mottle: 0.3, relief: 0.001, vein: [ 1.25, 1.2, 1.15 ],
+	...HERB_SHEET, ages: [ [ 0.2, 0.24, 0.05 ], [ 0.16, 0.19, 0.04 ], [ 0.24, 0.2, 0.08 ], [ 0.44, 0.3, 0.15 ], [ 0.26, 0.115, 0.045 ], [ 0.036, 0.02, 0.024 ] ],
+	share: 0.24, through: [ 1.4, 1.1, 0.6 ], gloss: 0.32, matt: 0.6, pale: 1.25, mottle: 0.3, relief: 0.001, vein: [ 1.25, 1.2, 1.15 ],
 	paint: { veins: 'pinnate', outline: FALLEN_OUTLINE, aspect: 2.44, pairs: 9, climb: 0.7, swing: 1, net: 34, midrib: 0.05, quilt: 0.9, spots: 7, holes: 0.7, tiles: 6, size: 512 },
 };
 const TWIG_RIND: Rind = {
@@ -134,11 +137,11 @@ export const LITTER: PlantNumbers = {
 	name: 'litter', habit: 'patch', radius: 0.55, edge: 0.4,
 	kinds: [
 		{ density: 190, member: FALLEN, lies: true, slant: 0.05, size: [ 0.4, 1.2 ], age: [ 0.9, 1 ], aging: 0.6, lightness: [ 0.5, 1 ], warmth: [ - 0.6, 0.4 ] },
-		{ density: 4500, member: { ...BROKEN, length: 0.0075, width: 0.0046, rows: 7, columns: 4, margin: { kind: 'teeth', count: 2, depth: 0.6, uneven: 1 }, crumple: { height: 0.16, size: 1.2 }, vary: 0.95 }, lies: true, slant: 0.04, size: [ 0.35, 1.8 ], age: [ 0.72, 1 ], aging: 0.6, lightness: [ 0.7, 1.7 ], warmth: [ - 1, 1 ] },
-		{ density: 30, member: TWIG, lies: true, slant: 0.05, size: [ 0.35, 1.5 ], age: [ 0.6, 1 ], lightness: [ 0.6, 1.3 ] },
-		{ density: 760, member: BROKEN, lies: true, slant: 0.05, size: [ 0.3, 1.4 ], age: [ 0.7, 1 ], aging: 0.75, lightness: [ 0.35, 1.4 ], warmth: [ - 1.4, 1.4 ] },
-		{ density: 230, member: { ...FALLEN, length: 0.066, width: 0.016, outline: NARROW }, lies: true, slant: 0.05, size: [ 0.45, 1.25 ], age: [ 0.7, 1 ], aging: 0.8, lightness: [ 0.45, 1.5 ], warmth: [ - 1.2, 1.2 ] },
-		{ density: 230, member: FALLEN, lies: true, slant: 0.05, size: [ 0.4, 1.35 ], age: [ 0.7, 1 ], aging: 0.7, lightness: [ 0.45, 1.5 ], warmth: [ - 1.2, 1.2 ] },
+		{ density: 15000, member: { ...BROKEN, length: 0.0075, width: 0.0046, rows: 7, columns: 4, margin: { kind: 'teeth', count: 2, depth: 0.6, uneven: 1 }, crumple: { height: 0.16, size: 1.2 }, vary: 0.95 }, lies: true, slant: 0.04, size: [ 0.35, 1.8 ], age: [ 0.9, 1 ], aging: 0.35, lightness: [ 0.25, 0.9 ], warmth: [ - 1, 1 ] },
+		{ density: 30, member: TWIG, lies: true, slant: 0.05, size: [ 0.3, 0.8 ], age: [ 0.6, 1 ], lightness: [ 0.6, 1.3 ] },
+		{ density: 640, member: BROKEN, lies: true, slant: 0.05, size: [ 0.3, 1.2 ], age: [ 0.72, 1 ], aging: 0.75, lightness: [ 0.3, 1.1 ], warmth: [ - 1.4, 1.4 ] },
+		{ density: 340, member: { ...FALLEN, length: 0.066, width: 0.016, outline: NARROW }, lies: true, slant: 0.05, size: [ 0.45, 1.25 ], age: [ 0.72, 1 ], aging: 0.8, lightness: [ 0.3, 1.1 ], warmth: [ - 1.2, 1.2 ] },
+		{ density: 210, member: FALLEN, lies: true, slant: 0.05, size: [ 0.4, 1.35 ], age: [ 0.74, 1 ], aging: 0.7, lightness: [ 0.3, 1.05 ], warmth: [ - 1.2, 1.2 ] },
 	],
 	surfaces: { fallen: FALLEN_SHEET, twig: TWIG_RIND },
 };
