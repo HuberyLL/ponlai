@@ -1,36 +1,52 @@
 import type { Place, Figure } from './Performer.ts';
 import type { Pose } from './Library.ts';
-import { decay } from './Inertia.ts';
+import type { Fit } from './Fit.ts';
+import { Off, Passing, decay, gone, timeFor } from './Inertia.ts';
+import type { Moment } from './Shown.ts';
+import type { Space } from './Space.ts';
 import { bend } from './Limb.ts';
 import { chain, COUNT, J, STANDARD } from './Skeleton.ts';
 import { turn } from './quat.ts';
 
 // A body's feet on the ground as it lies: each stands on its own ground, and the legs are bent to them.
 //
-// A foot stands or is in the air. Where the capture's foot stands, the body's does, where it came down,
-// and does not move until the capture's is lifted. When the body goes on by another capture its feet
-// may stand elsewhere than that one's: near enough they stay, and otherwise step there, one after the
-// other. So no foot is ever drawn over the ground. Nor does one stand in a thing that lies there: it steps
-// out of it.
+// A foot stands or is in the air. One that stands does not move until the capture's is lifted, or until it is too far
+// from that one's place, or in something: then it takes a step of its own there, one foot after the other. One in the
+// air goes from where it was lifted to where it is to come down, and is there as the capture's comes down, or as soon
+// as a person's foot is (Inertia.ts `Off`): clear of the other foot and of what lies there. So no foot is ever drawn
+// over the ground, or through it, nor made to hurry, and none is put down on another: what still has some way to go once
+// the capture's is down is lifted for that. When the body passes to another capture its feet do not go with the rest of
+// the pose, which takes as long as it has far to go: they step to the places that one has for them.
+//
+// Where the ground rises and falls, a foot in the air goes over a string pulled taut from where it was to where it comes
+// down (`taut`), and so is over an edge before it gets there. That can change at once, so it is asked of the body with all
+// else (`ask`, Fit.ts), and the pose it is asked of has the ground eased (`given`). For a foot that is far down the hips go
+// lower: no leg is pulled straighter than a person's is in motion (`REACHES`).
 
 /** legs: a foot that stands further than this from the capture's steps there, and waits for the other to
- * stand first unless it is as far again */
-const SLIP = 0.15;
-/** such a step's seconds, and how high it goes (legs): at least, for each leg of its length, and at most;
- * and the seconds in which the foot is half way to that height */
-const STEP = 0.28, LOW = 0.03, HIGH = 0.25, MOST = 0.09, LIFTS = 0.03;
-/** how slow the capture's foot goes (m/s) once it is put down, and the seconds in which what a foot in the
- * air is off the capture's by halves */
-const LANDS = 0.4, FREE = 0.11;
-/** legs: a foot that stands deeper than this in what lies there steps out of it; and where along a foot that is
- * looked for, from the ankle (0) by the toes' joint (1) to their tip */
-const TREADS = 0.02, ALONG = [ 0, 0.35, 0.7, 1.05, 1.4 ];
+ * stand first unless it is as far again; and how near to where it is to come down one is there */
+const SLIP = 0.15, THERE = 0.015;
+/** how high one goes for what it has to go once the capture's is down: for each leg of that, and at most (legs); and over
+ * how much of that height it passes from the capture's to its own */
+const HIGH = 0.45, MOST = 0.09, BLENDS = 0.3;
+/** legs: a foot deeper than this in what lies there, or in the other foot, steps out of it; where along a foot that is
+ * looked for, from the ankle (0) by the toes' joint (1) to their tip; and from where to where the other foot goes so */
+const TREADS = 0.015, ALONG = [ 0, 0.35, 0.7, 1.05, 1.4 ], FOOT = [ - 0.3, 1.45 ] as const;
+/** how much longer the way out of that to the side it is on now may be than the shortest, half (legs) */
+const NEARER = 0.05;
+/** what of a foot is on the ground, from the ankle: under the heel, the ball of the foot, and the back of the heel (legs) */
+export const SOLE = [ [ 0, - 0.074, - 0.05 ], [ 0, - 0.074, 0.184 ], [ 0, - 0.03, - 0.075 ] ] as const;
 /** how high the hips are (legs) once a body is wholly down on the ground (on its feet from twice that),
  * and the steepest it leans (m a metre) */
 const DOWN = 0.3, STEEP = 0.6;
+/** at how many places the ground is looked at between a foot in the air and where it comes down */
+const BETWEEN = 6;
 /** the share of its length up to which a leg is as straight as the captured one, and to which it is stretched
  * before the hips go lower: nearer to its whole length the least shift of a foot would jerk the knee */
-const STRAIGHT = 0.985;
+export const REACHES = 0.985;
+/** how much it matters that a foot is where it is to be, against what a joint's turn costs (Fit.ts): one that stands, and
+ * one in the air, which goes round the other leg; and the seconds in which the one half passes into the other */
+const STANDS = 3000, GOES = 150, FIRM = 0.04;
 
 export const smooth = ( t: number ) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * ( 3 - 2 * t );
 
@@ -42,6 +58,8 @@ export interface Stepping {
 	body: Figure;
 	place: Readonly<Place>;
 	pose: Pose;
+	/** the capture's own, whatever is still laid over it: its feet are where the body's are to be */
+	own: Pose;
 	turns: Float32Array;
 	places: Float32Array;
 	/** how the capture goes, seen from the place (m/s), and by how much longer than its steps the
@@ -52,60 +70,82 @@ export interface Stepping {
 	 * root each foot's own is (legs) */
 	planted: number;
 	treads: ArrayLike<number>;
-	/** how much lower the hips are to go for the hands' sake (legs) */
-	stoop: number;
-	/** what lies on the ground there: its middle, the way its length points and half its sides (world, m) */
-	thing: { at: ArrayLike<number>; turn: number; half: readonly number[] } | null;
+	/** of each foot that is not, when it next is (s), if that is soon, and where, from where the body now is (x, z: legs) */
+	lands: readonly ( { readonly in: number; readonly x: number; readonly z: number } | null )[];
+	/** if the body has just passed to this capture: how much quicker each foot of the one it left goes than this one's
+	 * (x, y, z: legs a second) */
+	passed: ArrayLike<number> | null;
+	/** half the width of its feet (legs) */
+	sole: number;
+	/** what lies on the ground there */
+	thing: Lies | null;
 }
+
+/** Something on the ground: its middle, the way its length points and half its sides (world, m). */
+interface Lies { at: ArrayLike<number>; turn: number; half: readonly number[] }
 
 export class Feet {
 
-	/** the ground under the body (m) */
+	/** the ground under the body (m), and how it rises (Space.ts `tilt`) */
 	height = 0;
-	/** how much lower the hips went for the hands (legs) */
-	stooped = 0;
-	/** Performer.ts `tilt` */
 	readonly tilt = new Float64Array( 2 );
-	/** the capture's joints' places (legs): the standard body's */
+	/** the capture's joints' places (legs) and turns: the standard body's */
 	readonly captured = new Float32Array( COUNT * 3 );
-	/** whether each foot stands, and what it is off the capture's by (world: x, z in m) */
+	readonly turned = new Float32Array( COUNT * 4 );
+	/** where the figure's ankles are to be (legs); and where the pose that is fitted has them, which never goes up or down at
+	 * once, as the ground does */
+	readonly to = [ new Float64Array( 3 ), new Float64Array( 3 ) ];
+	private readonly given = [ new Float64Array( 3 ), new Float64Array( 3 ) ];
+	/** whether each foot stands, and what it is off the capture's by (world: x, z in m; and how much higher, in legs) */
 	readonly planted = [ false, false ];
-	readonly foot = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
-	private readonly footRate = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
-	// where its toes stand (world)
-	private readonly stood = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
-	private readonly raw = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
-	// how far through a step of its own a foot is (-1: in none), and what it was off by at its start and is to
-	// be at its end
-	private readonly step = [ - 1, - 1 ];
-	private readonly stepFrom = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
-	private readonly stepTo = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
-	private readonly lift = new Float64Array( 2 );
-	private readonly liftRate = new Float64Array( 2 );
+	readonly foot = [ new Float64Array( 3 ), new Float64Array( 3 ) ];
+	// what one in the air is off where it is to come down (x, z), and what each is off the capture's height (legs)
+	private readonly aside = [ new Off( 3 ), new Off( 3 ) ];
+	private readonly over = [ new Off( 1 ), new Off( 1 ) ];
+	// and how far from the capture's place it is to come down, to be clear of what is there (world: x, z; m)
+	private readonly clear = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
+	// seconds since it was lifted, and how much higher than the capture's height it goes
+	private readonly since = new Float64Array( 2 );
+	private readonly lift = [ new Passing( 1 ), new Passing( 1 ) ];
+	// where its toes are (world: x, z; and the ankle's height), how fast they go there, and the way from them to the ankle
+	private readonly at = [ new Float64Array( 3 ), new Float64Array( 3 ) ];
+	private readonly atRate = [ new Float64Array( 3 ), new Float64Array( 3 ) ];
+	private readonly heel = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
+	// how high the ground is that it stands on or goes over (m), and the same without a jump where that steps up or down
 	private readonly under = new Float64Array( 2 );
-	private readonly underRate = new Float64Array( 2 );
+	private readonly eased = new Float64Array( 2 );
+	private readonly easedRate = new Float64Array( 2 );
 	private readonly drop = new Float64Array( 1 );
 	private readonly dropRate = new Float64Array( 1 );
 	private readonly rise = new Float64Array( 2 );
 	private readonly riseRate = new Float64Array( 2 );
+	// how firmly each stands, from 0 to 1
+	private readonly firm = new Float64Array( 2 );
+	private readonly firmRate = new Float64Array( 2 );
 	private fresh = true;
 
 	/** The feet of a body put somewhere else. */
 	reset(): void {
 
-		for ( const a of [ ...this.foot, ...this.footRate, this.underRate, this.lift, this.liftRate, this.drop, this.dropRate, this.riseRate ] ) a.fill( 0 );
+		for ( const a of [ ...this.foot, ...this.atRate, ...this.clear, this.since, this.easedRate, this.drop, this.dropRate, this.riseRate ] ) a.fill( 0 );
+		for ( const a of [ ...this.aside, ...this.over ] ) a.reset();
+		for ( const a of this.lift ) a.set();
 		this.planted.fill( false );
-		this.step.fill( - 1 );
+		this.firm.fill( 0 );
+		this.firmRate.fill( 0 );
 		this.fresh = true;
 
 	}
 
-	fit( dt: number, { body, place, pose, turns, places, going, stride, planted: bits, treads, stoop, thing }: Stepping, ground: Ground ): void {
+	fit( dt: number, { body, place, pose, own, turns, places, going, stride, planted: bits, treads, lands, passed, sole, thing }: Stepping, ground: Ground ): void {
 
-		const leg = body.leg, own = STANDARD, C = Math.cos( place.turn ), S = Math.sin( place.turn ), { captured } = this;
-		// the capture's body, for where its feet are
+		const leg = body.leg, C = Math.cos( place.turn ), S = Math.sin( place.turn ), { captured, fresh } = this;
+		// the capture's body, and where its feet are for good
 		captured.set( pose.hips );
-		chain( pose.turns, own, turns, captured );
+		chain( pose.turns, STANDARD, turns, captured );
+		this.turned.set( turns );
+		_own.set( own.hips );
+		chain( own.turns, STANDARD, _ownTurns, _own );
 		// the figure's
 		const hips = _hips;
 		for ( let k = 0; k < 3; k ++ ) hips[ k ] = pose.hips[ k ];
@@ -113,101 +153,130 @@ export class Feet {
 		// (how far the body is on its feet: down on the ground it takes no steps, and has nowhere lower to go)
 		const up = smooth( ( hips[ 1 ] - DOWN ) / DOWN );
 		this.lean( dt, body, place, ground, 1 - up );
-		const { tilt } = this;
+		const { tilt } = this, pace = Math.hypot( going[ 0 ], going[ 1 ] ), ux = going[ 0 ] / ( pace || 1 ), uz = going[ 1 ] / ( pace || 1 );
 		let low = 0;
 		for ( let i = 0; i < 2; i ++ ) {
 
-			const ankle = i ? J.rightFoot : J.leftFoot, toes = i ? J.rightToes : J.leftToes, thigh = i ? J.rightUpperLeg : J.leftUpperLeg, target = _feet[ i ], off = this.foot[ i ], offRate = this.footRate[ i ], stood = this.stood[ i ];
-			// where the figure's foot turns about, its sole on the ground the capture's is on: as far
-			// aside as its own hips are wide
-			const wide = body.offsets[ thigh * 3 ] - own[ thigh * 3 ];
+			const ankle = i ? J.rightFoot : J.leftFoot, toes = i ? J.rightToes : J.leftToes, thigh = i ? J.rightUpperLeg : J.leftUpperLeg, target = this.to[ i ], off = this.foot[ i ], aside = this.aside[ i ], over = this.over[ i ], at = this.at[ i ], atRate = this.atRate[ i ];
+			// where the figure's foot turns about, its sole as high as the capture's: as far aside as its own hips are wide, and as
+			// much further along the way as its steps are longer
+			const wide = body.offsets[ thigh * 3 ] - STANDARD[ thigh * 3 ];
 			_v[ 0 ] = 0;
 			_v[ 1 ] = body.ankle?.[ 0 ] ?? 0;
 			_v[ 2 ] = body.ankle?.[ 1 ] ?? 0;
 			turn( _v, 0, turns, ankle * 4, _v, 0 );
-			for ( let k = 0; k < 3; k ++ ) target[ k ] = captured[ ankle * 3 + k ] + _v[ k ] + ( k === 0 ? wide : 0 );
-			target[ 1 ] -= treads[ i ];
-			const pace = Math.hypot( going[ 0 ], going[ 1 ] );
-			if ( pace > 1e-3 ) {
+			const ax = _v[ 0 ] + wide, az = _v[ 2 ];
+			const along = ( x: number, z: number ) => ( ( x - own.hips[ 0 ] ) * ux + ( z - own.hips[ 2 ] ) * uz ) * stride * up;
+			target[ 0 ] = _own[ ankle * 3 ] + ax;
+			const down = _v[ 1 ] - lowest( turns, ankle );
+			target[ 1 ] = _own[ ankle * 3 + 1 ] + lowest( _ownTurns, ankle ) + down - treads[ i ];
+			target[ 2 ] = _own[ ankle * 3 + 2 ] + az;
+			const more = along( target[ 0 ], target[ 2 ] );
+			target[ 0 ] += ux * more;
+			target[ 2 ] += uz * more;
+			turn( _v, 0, turns, ankle * 4, body.offsets, toes * 3 );
+			// the toes in the world
+			const tx = X( target[ 0 ] + _v[ 0 ], target[ 2 ] + _v[ 2 ] ), tz = Z( target[ 0 ] + _v[ 0 ], target[ 2 ] + _v[ 2 ] ), heel = this.heel[ i ];
+			const on = ( bits >> i & 1 ) === 1;
+			heel[ 0 ] = ( - _v[ 0 ] * C - _v[ 2 ] * S ) * leg;
+			heel[ 1 ] = ( _v[ 0 ] * S - _v[ 2 ] * C ) * leg;
+			// how far out of what lies there, and of the other foot where that stands, one there would have to be, into `_out`
+			const treadsIn = ( x: number, z: number ): boolean => {
 
-				const ux = going[ 0 ] / pace, uz = going[ 1 ] / pace, more = ( ( target[ 0 ] - hips[ 0 ] ) * ux + ( target[ 2 ] - hips[ 2 ] ) * uz ) * stride * up;
-				target[ 0 ] += ux * more;
-				target[ 2 ] += uz * more;
+				_out.fill( 0 );
+				let is = false;
+				const past = ( what: Lies ) => {
+
+					if ( ! outOf( what, x + _out[ 0 ] + heel[ 0 ], z + _out[ 1 ] + heel[ 1 ], x + _out[ 0 ], z + _out[ 1 ], at[ 0 ] - x, at[ 1 ] - z, leg, _more ) ) return;
+					is = true;
+					for ( let k = 0; k < 2; k ++ ) _out[ k ] += _more[ k ];
+
+				};
+				if ( thing ) past( thing );
+				if ( this.planted[ 1 - i ] ) past( this.other( 1 - i, sole * leg ) );
+				return is;
+
+			};
+			if ( fresh ) {
+
+				off.fill( 0 );
+				this.planted[ i ] = on;
+
+			} else if ( passed ) {
+
+				// (it goes on from where it is, as fast as it goes)
+				off[ 0 ] = at[ 0 ] + atRate[ 0 ] * dt - tx;
+				off[ 1 ] = at[ 1 ] + atRate[ 1 ] * dt - tz;
+				over.by[ 0 ] = at[ 2 ] + atRate[ 2 ] * dt - target[ 1 ];
+				aside.rate[ 0 ] += passed[ i * 3 ] * C + passed[ i * 3 + 2 ] * S;
+				aside.rate[ 1 ] += passed[ i * 3 + 2 ] * C - passed[ i * 3 ] * S;
+				over.rate[ 0 ] += passed[ i * 3 + 1 ];
 
 			}
-			turn( _v, 0, turns, ankle * 4, body.offsets, toes * 3 );
-			// the toes in the world, and the ground there and under the ankle
-			const tx = X( target[ 0 ] + _v[ 0 ], target[ 2 ] + _v[ 2 ] ), tz = Z( target[ 0 ] + _v[ 0 ], target[ 2 ] + _v[ 2 ] );
-			const on = ( bits >> i & 1 ) === 1, raw = this.raw[ i ];
-			const rx = this.fresh ? 0 : ( tx - raw[ 0 ] ) / dt, rz = this.fresh ? 0 : ( tz - raw[ 1 ] ) / dt;
-			raw[ 0 ] = tx;
-			raw[ 1 ] = tz;
-			const speed = Math.hypot( rx, rz ), heelX = ( - _v[ 0 ] * C - _v[ 2 ] * S ) * leg, heelZ = ( _v[ 0 ] * S - _v[ 2 ] * C ) * leg;
-			const treadsIn = ( x: number, z: number ) => thing !== null && outOf( thing, x + heelX, z + heelZ, x, z, TREADS * leg, _out );
-			let lift = 0;
-			if ( ! on ) {
+			let sets = passed !== null, high = 0, comes = false;
+			if ( this.planted[ i ] && ! fresh ) {
 
-				this.planted[ i ] = false;
-				this.step[ i ] = - 1;
-
-			} else if ( this.planted[ i ] ) {
-
-				const slip = Math.hypot( stood[ 0 ] - tx, stood[ 1 ] - tz ) / leg;
-				if ( ( slip > SLIP || treadsIn( stood[ 0 ], stood[ 1 ] ) ) && ( this.planted[ 1 - i ] || slip > SLIP * 2 ) ) {
+				// it stays where it stands until it steps, or is lifted with the capture's, and then goes as quickly as that at once
+				off[ 0 ] = at[ 0 ] - tx;
+				off[ 1 ] = at[ 1 ] - tz;
+				if ( ! passed ) aside.reset();
+				const slip = Math.hypot( off[ 0 ], off[ 1 ] ), least = Math.hypot( this.foot[ 1 - i ][ 0 ], this.foot[ 1 - i ][ 1 ] );
+				if ( ! on || ( slip > SLIP * leg || slip >= least && treadsIn( at[ 0 ], at[ 1 ] ) ) && ( this.planted[ 1 - i ] || slip > SLIP * 2 * leg ) ) {
 
 					this.planted[ i ] = false;
-					this.step[ i ] = 0;
+					this.since[ i ] = 0;
+					sets = true;
 
 				}
 
-			} else if ( this.step[ i ] < 0 && ( this.fresh || Math.hypot( off[ 0 ], off[ 1 ] ) > SLIP * leg || treadsIn( tx + off[ 0 ], tz + off[ 1 ] ) ) ) this.step[ i ] = this.fresh ? 1 : 0;
-			if ( this.step[ i ] === 0 ) {
-
-				this.stepFrom[ i ].set( off );
-				if ( ! treadsIn( tx, tz ) ) _out.fill( 0 );
-				this.stepTo[ i ].set( _out );
-
 			}
-			if ( on && ! this.planted[ i ] && speed < LANDS && ( this.step[ i ] < 0 || this.step[ i ] >= 1 ) ) {
+			if ( ! this.planted[ i ] && ! fresh ) {
 
-				stood[ 0 ] = tx + off[ 0 ];
-				stood[ 1 ] = tz + off[ 1 ];
-				this.planted[ i ] = true;
-				this.step[ i ] = - 1;
+				const land = on ? null : lands[ i ], longer = land ? along( land.x + ax, land.z + az ) : 0, fx = land ? X( land.x + ax + ux * longer + _v[ 0 ], land.z + az + uz * longer + _v[ 2 ] ) : tx, fz = land ? Z( land.x + ax + ux * longer + _v[ 0 ], land.z + az + uz * longer + _v[ 2 ] ) : tz;
+				if ( ! treadsIn( fx, fz ) ) _out.fill( 0 );
+				const clear = this.clear[ i ], other = Math.hypot( _out[ 0 ] - clear[ 0 ], _out[ 1 ] - clear[ 1 ] ) > THERE * leg;
+				if ( other ) clear.set( _out );
+				comes = on || land !== null;
+				_down[ 0 ] = fx + clear[ 0 ];
+				_down[ 1 ] = fz + clear[ 1 ];
+				const far = Math.hypot( off[ 0 ] - clear[ 0 ], off[ 1 ] - clear[ 1 ] ) / leg, rises = ( way: number ) => Math.min( HIGH * way, MOST );
+				if ( sets || other ) {
 
-			}
-			if ( this.planted[ i ] ) {
-
-				const nx = stood[ 0 ] - tx, nz = stood[ 1 ] - tz;
-				offRate[ 0 ] = this.fresh ? 0 : ( nx - off[ 0 ] ) / dt;
-				offRate[ 1 ] = this.fresh ? 0 : ( nz - off[ 1 ] ) / dt;
-				off[ 0 ] = nx;
-				off[ 1 ] = nz;
-
-			} else if ( this.step[ i ] >= 0 ) {
-
-				const from = this.stepFrom[ i ], to = this.stepTo[ i ], t = this.step[ i ] = Math.min( this.step[ i ] + dt / STEP, 1 ), left = 1 - t * t * t * ( t * ( t * 6 - 15 ) + 10 );
-				for ( let k = 0; k < 2; k ++ ) {
-
-					const now = to[ k ] + ( from[ k ] - to[ k ] ) * left;
-					offRate[ k ] = ( now - off[ k ] ) / dt;
-					off[ k ] = now;
+					for ( let k = 0; k < 2; k ++ ) aside.by[ k ] = ( off[ k ] - clear[ k ] ) / leg;
+					aside.go( Math.max( aside.needs(), over.needs(), on ? timeFor( rises( far ) ) * 2 : 0 ) );
+					over.go( aside.left );
+					sets = true;
 
 				}
-				lift = Math.min( LOW + HIGH * Math.hypot( from[ 0 ] - to[ 0 ], from[ 1 ] - to[ 1 ] ) / leg, MOST ) * Math.sin( Math.PI * t ) ** 0.8;
-
-			} else {
-
-				decay( off, offRate, 0, FREE, dt );
-				decay( off, offRate, 1, FREE, dt );
-				// (the capture's foot is down, but it is still on its way there)
-				if ( on ) lift = LOW;
+				if ( ! sets ) aside.step( dt );
+				for ( let k = 0; k < 2; k ++ ) off[ k ] = aside.by[ k ] * leg + clear[ k ];
+				this.since[ i ] += dt;
+				const rise = rises( Math.hypot( aside.by[ 0 ], aside.by[ 1 ] ) * aside.later( on ? 0 : land ? land.in : Infinity ) );
+				if ( rise ) high = rise * gone( this.since[ i ] / timeFor( rise ) ) * gone( aside.left / timeFor( rise ) );
+				if ( on && ! ( aside.left > 0 ) ) this.planted[ i ] = true;
 
 			}
-			this.lift[ i ] -= lift;
-			decay( this.lift, this.liftRate, i, LIFTS, dt );
-			this.lift[ i ] += lift;
-			target[ 1 ] += this.lift[ i ];
+			if ( ! fresh ) {
+
+				if ( ! sets ) over.step( dt );
+				else if ( this.planted[ i ] ) over.go();
+				off[ 2 ] = over.by[ 0 ];
+
+			}
+			// (as high as the capture's, and as it goes for its own way: whichever is more)
+			const lift = this.lift[ i ], lacks = high - target[ 1 ] - off[ 2 ] + down;
+			_more[ 0 ] = ( lacks + Math.hypot( lacks, high * BLENDS ) ) / 2;
+			lift.step( dt, _more, sets && ! fresh ? lift.now : null );
+			const now = [ tx + off[ 0 ], tz + off[ 1 ], target[ 1 ] + off[ 2 ] ];
+			this.under[ i ] = comes && ! this.planted[ i ] ? taut( this.under[ i ], at, now, _down, ground ) : ground( now[ 0 ], now[ 1 ] );
+			for ( let k = 0; k < 3; k ++ ) {
+
+				atRate[ k ] = fresh ? 0 : ( now[ k ] - at[ k ] ) / dt;
+				at[ k ] = now[ k ];
+
+			}
+			// (and never under the ground, whatever it goes on by)
+			target[ 1 ] = Math.max( target[ 1 ] + off[ 2 ] + lift.now[ 0 ], down );
 			if ( body.tip ) {
 
 				_w[ 0 ] = 0;
@@ -219,9 +288,15 @@ export class Feet {
 			}
 			target[ 0 ] += ( off[ 0 ] * C - off[ 1 ] * S ) / leg;
 			target[ 2 ] += ( off[ 0 ] * S + off[ 1 ] * C ) / leg;
-			const fx = target[ 0 ] + _v[ 0 ], fz = target[ 2 ] + _v[ 2 ];
-			this.ease( i, ground( X( fx, fz ), Z( fx, fz ) ) - ( fz * tilt[ 0 ] + fx * tilt[ 1 ] ) * leg, dt );
-			low += this.under[ i ] / 2;
+			// (over the plane the body leans with)
+			const { eased, easedRate } = this, under = this.under[ i ] - ( ( target[ 2 ] + _v[ 2 ] ) * tilt[ 0 ] + ( target[ 0 ] + _v[ 0 ] ) * tilt[ 1 ] ) * leg;
+			eased[ i ] -= under;
+			if ( fresh ) eased[ i ] = 0;
+			else decay( eased, easedRate, i, 0.06, dt );
+			this.given[ i ].set( [ target[ 0 ], eased[ i ] / leg, target[ 2 ] ] );
+			eased[ i ] += under;
+			target[ 1 ] += under / leg;
+			low += eased[ i ] / 2;
 
 		}
 		this.height = low;
@@ -229,12 +304,15 @@ export class Feet {
 		let need = 0;
 		for ( let i = 0; i < 2; i ++ ) {
 
-			const thigh = i ? J.rightUpperLeg : J.leftUpperLeg, target = _feet[ i ];
-			target[ 1 ] += ( this.under[ i ] - low ) / leg;
+			const thigh = i ? J.rightUpperLeg : J.leftUpperLeg, target = this.to[ i ];
+			target[ 1 ] -= low / leg;
+			this.given[ i ][ 1 ] += target[ 1 ];
 			turn( _v, 0, turns, 0, body.offsets, thigh * 3 );
-			const x = target[ 0 ] - hips[ 0 ] - _v[ 0 ], z = target[ 2 ] - hips[ 2 ] - _v[ 2 ], y = hips[ 1 ] + _v[ 1 ] - target[ 1 ];
+			// (one in the air is as far from its place as it is; the body does not go down after it)
+			const [ dx, dz ] = this.foot[ i ], by = ( 1 - smooth( this.firm[ i ] ) ) / leg;
+			const x = target[ 0 ] - ( dx * C - dz * S ) * by - hips[ 0 ] - _v[ 0 ], z = target[ 2 ] - ( dx * S + dz * C ) * by - hips[ 2 ] - _v[ 2 ], y = hips[ 1 ] + _v[ 1 ] - target[ 1 ];
 			const length = lengthOf( body.offsets, thigh );
-			const most = length * STRAIGHT, flat = Math.min( Math.hypot( x, z ), most * 0.995 ), far = Math.hypot( flat, y );
+			const most = length * REACHES, flat = Math.min( Math.hypot( x, z ), most * 0.995 ), far = Math.hypot( flat, y );
 			if ( far > most ) need = Math.max( need, y - Math.sqrt( most ** 2 - flat * flat ) );
 
 		}
@@ -243,20 +321,86 @@ export class Feet {
 		if ( this.fresh ) this.drop[ 0 ] = 0;
 		else decay( this.drop, this.dropRate, 0, 0.08, dt );
 		this.drop[ 0 ] += need;
-		this.stooped = stoop * up;
-		hips[ 1 ] -= Math.max( this.drop[ 0 ], 0 ) + this.stooped;
+		hips[ 1 ] -= Math.max( this.drop[ 0 ], 0 );
 
 		places.set( hips );
 		chain( pose.turns, body.offsets, turns, places );
+		this.stand( body, turns, places, this.given );
 		for ( let i = 0; i < 2; i ++ ) {
 
-			const thigh = i ? J.rightUpperLeg : J.leftUpperLeg;
-			bend( turns, places, body.offsets, thigh, thigh + 1, thigh + 2, _feet[ i ], [ 1, 0, 0 ], Math.min( legOf( captured, thigh ), STRAIGHT ) * lengthOf( body.offsets, thigh ) );
-			turn( places, ( thigh + 3 ) * 3, turns, ( thigh + 2 ) * 4, body.offsets, ( thigh + 3 ) * 3 );
-			for ( let k = 0; k < 3; k ++ ) places[ ( thigh + 3 ) * 3 + k ] += places[ ( thigh + 2 ) * 3 + k ];
+			const { firm, firmRate } = this, on = this.planted[ i ] ? 1 : 0;
+			firm[ i ] -= on;
+			if ( this.fresh ) firm[ i ] = 0;
+			else decay( firm, firmRate, i, FIRM, dt );
+			firm[ i ] += on;
 
 		}
 		this.fresh = false;
+
+	}
+
+	/** The legs bent for the feet to be where they are to, as firmly as each stands; or wholly for them to be where they are
+	 * `given`. */
+	stand( { offsets }: Figure, turns: Float32Array, places: Float32Array, given: readonly Float64Array[] | null = null ): void {
+
+		for ( let i = 0; i < 2; i ++ ) {
+
+			const thigh = i ? J.rightUpperLeg : J.leftUpperLeg, ankle = ( thigh + 2 ) * 3, by = given ? 1 : smooth( this.firm[ i ] ), to = given ? given[ i ] : this.to[ i ];
+			if ( ! by ) continue;
+			for ( let k = 0; k < 3; k ++ ) _v[ k ] = places[ ankle + k ] + ( to[ k ] - places[ ankle + k ] ) * by;
+			bend( turns, places, offsets, thigh, thigh + 1, thigh + 2, _v, [ 1, 0, 0 ], this.longest( offsets, i ) );
+			turn( places, ( thigh + 3 ) * 3, turns, ( thigh + 2 ) * 4, offsets, ( thigh + 3 ) * 3 );
+			for ( let k = 0; k < 3; k ++ ) places[ ( thigh + 3 ) * 3 + k ] += places[ ( thigh + 2 ) * 3 + k ];
+
+		}
+
+	}
+
+	/** Where they are, into a moment: how firmly, and how long the legs may be. */
+	tell( { ends, firm, long }: Moment, { offsets }: Figure, space: Space ): void {
+
+		for ( let i = 0; i < 2; i ++ ) {
+
+			space.outOf( ends, 6 + i * 3, this.to[ i ], 0 );
+			firm[ 2 + i ] = this.firm[ i ];
+			long[ i ] = this.longest( offsets, i );
+
+		}
+
+	}
+
+	// how long a leg may be: stretched as far as the captured one, or as far as one is without jerking the knee
+	private longest( offsets: ArrayLike<number>, i: number ): number {
+
+		const thigh = i ? J.rightUpperLeg : J.leftUpperLeg;
+		return Math.min( legOf( this.captured, thigh ), REACHES ) * lengthOf( offsets, thigh );
+
+	}
+
+	/** Ask of a pose that is fitted that they stay there. */
+	ask( fit: Fit ): void {
+
+		const { places } = fit;
+		for ( let i = 0; i < 2; i ++ ) {
+
+			const ankle = i ? J.rightFoot : J.leftFoot, o = ankle * 3, to = this.to[ i ];
+			for ( let k = 0; k < 3; k ++ ) _v[ k ] = places[ o + k ];
+			fit.bring( ankle, _v, to[ 0 ] - _v[ 0 ], to[ 1 ] - _v[ 1 ], to[ 2 ] - _v[ 2 ], GOES + ( STANDS - GOES ) * this.firm[ i ] );
+
+		}
+
+	}
+
+	// a foot that stands as what the other is to be clear of, both as wide as this to either side (m)
+	private other( i: number, wide: number ): Lies {
+
+		const { at: { [ i ]: at }, heel: { [ i ]: heel } } = this, long = Math.hypot( heel[ 0 ], heel[ 1 ] ), middle = 1 - ( FOOT[ 0 ] + FOOT[ 1 ] ) / 2;
+		_other.at[ 0 ] = at[ 0 ] + heel[ 0 ] * middle;
+		_other.at[ 2 ] = at[ 1 ] + heel[ 1 ] * middle;
+		_other.turn = Math.atan2( - heel[ 0 ], - heel[ 1 ] );
+		_other.half[ 0 ] = wide * 2;
+		_other.half[ 2 ] = long * ( FOOT[ 1 ] - FOOT[ 0 ] ) / 2;
+		return _other;
 
 	}
 
@@ -284,32 +428,45 @@ export class Feet {
 
 	}
 
-	// the ground under a foot, without a jump where it steps up or down
-	private ease( i: number, height: number, dt: number ): void {
+}
 
-		if ( this.fresh ) {
+// The ground a foot goes over from where it was, there `height` high, to where it is now, on its way to where it comes
+// `down`: along a string pulled taut from it to there over all that lies between. So it rises as evenly as a slope does,
+// and is over an edge before it gets there.
+function taut( height: number, was: ArrayLike<number>, is: ArrayLike<number>, down: ArrayLike<number>, ground: Ground ): number {
 
-			this.under[ i ] = height;
-			this.underRate[ i ] = 0;
-			return;
-
-		}
-		this.under[ i ] -= height;
-		decay( this.under, this.underRate, i, 0.06, dt );
-		this.under[ i ] += height;
-
-	}
+	const x = down[ 0 ] - was[ 0 ], z = down[ 1 ] - was[ 1 ], far = Math.hypot( x, z ), left = Math.hypot( down[ 0 ] - is[ 0 ], down[ 1 ] - is[ 1 ] );
+	const rise = ground( down[ 0 ], down[ 1 ] ) - height;
+	let more = 0;
+	for ( let k = 1; k < BETWEEN; k ++ ) more = Math.max( more, ( ground( was[ 0 ] + x * k / BETWEEN, was[ 1 ] + z * k / BETWEEN ) - height - rise * k / BETWEEN ) * BETWEEN / Math.max( k - 1, 1 ) );
+	return Math.max( left < far ? height + ( rise + more ) * ( 1 - left / far ) : height, ground( is[ 0 ], is[ 1 ] ) );
 
 }
 
+const within = ( v: number, most: number ) => Math.min( Math.max( v, - most ), most );
 /** how long a body's leg is, from its `thigh` on, and how far the standard body's is stretched, of its length */
 const lengthOf = ( o: ArrayLike<number>, thigh: number ) => Math.hypot( o[ thigh * 3 + 3 ], o[ thigh * 3 + 4 ], o[ thigh * 3 + 5 ] ) + Math.hypot( o[ thigh * 3 + 6 ], o[ thigh * 3 + 7 ], o[ thigh * 3 + 8 ] );
 const legOf = ( at: ArrayLike<number>, thigh: number ) => Math.min( Math.hypot( at[ thigh * 3 + 6 ] - at[ thigh * 3 ], at[ thigh * 3 + 7 ] - at[ thigh * 3 + 1 ], at[ thigh * 3 + 8 ] - at[ thigh * 3 + 2 ] ) / LEG, 1 );
 const LEG = lengthOf( STANDARD, J.leftUpperLeg );
 
-// Whether a foot, its ankle and its toes' joint there, is deeper than `deep` in what lies there; and the shortest way
-// out of it (m).
-function outOf( { at, turn: way, half }: NonNullable<Stepping[ 'thing' ]>, ax: number, az: number, tx: number, tz: number, deep: number, out: Float64Array ): boolean {
+/** how high the lowest of a foot's sole is over its ankle, as that is turned (legs) */
+function lowest( turns: ArrayLike<number>, ankle: number ): number {
+
+	let low = Infinity;
+	for ( const at of SOLE ) {
+
+		turn( _w, 0, turns, ankle * 4, at, 0 );
+		low = Math.min( low, _w[ 1 ] );
+
+	}
+	return low;
+
+}
+
+// Whether a foot, its ankle and its toes' joint there, is too deep in what lies there; and the shortest way out of it
+// (m), or one hardly longer to the side it is on now, so far from there (`x`, `z`): it does not go over that to stand
+// beyond.
+function outOf( { at, turn: way, half }: Lies, ax: number, az: number, tx: number, tz: number, x: number, z: number, leg: number, out: Float64Array ): boolean {
 
 	const s = Math.sin( way ), c = Math.cos( way ), [ wide, , long ] = half, sides = _sides.fill( 0 );
 	let most = 0;
@@ -323,13 +480,15 @@ function outOf( { at, turn: way, half }: NonNullable<Stepping[ 'thing' ]>, ax: n
 		sides[ 3 ] = Math.max( sides[ 3 ], long + along );
 
 	}
-	if ( most <= deep ) return false;
-	const side = sides.indexOf( Math.min( ...sides ) ), far = sides[ side ] * ( side & 1 ? - 1 : 1 );
+	if ( most <= TREADS * leg ) return false;
+	const near = within( x * c - z * s, NEARER * leg ), ahead = within( x * s + z * c, NEARER * leg ), ways = [ sides[ 0 ] - near, sides[ 1 ] + near, sides[ 2 ] - ahead, sides[ 3 ] + ahead ];
+	const side = ways.indexOf( Math.min( ...ways ) ), far = sides[ side ] * ( side & 1 ? - 1 : 1 );
 	out[ 0 ] = far * ( side < 2 ? c : s );
 	out[ 1 ] = far * ( side < 2 ? - s : c );
 	return true;
 
 }
 
-const _out = new Float64Array( 2 ), _sides = new Float64Array( 4 );
-const _v = new Float64Array( 3 ), _w = new Float64Array( 3 ), _hips = new Float64Array( 3 ), _feet = [ new Float64Array( 3 ), new Float64Array( 3 ) ];
+const _out = new Float64Array( 2 ), _more = new Float64Array( 2 ), _down = new Float64Array( 2 ), _sides = new Float64Array( 4 ), _other = { at: [ 0, 0, 0 ], turn: 0, half: [ 0, 0, 0 ] };
+const _own = new Float64Array( COUNT * 3 ), _ownTurns = new Float64Array( COUNT * 4 );
+const _v = new Float64Array( 3 ), _w = new Float64Array( 3 ), _hips = new Float64Array( 3 );

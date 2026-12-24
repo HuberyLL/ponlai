@@ -9,9 +9,10 @@ It plays people's captured motion and never blends clips by hand-written rules.
 It knows nothing of this game: it imports no other package, and three.js only as the type of the
 bones it writes to.
 
-## How a frame is made
+## How a body moves
 
-Four steps, each in one place:
+A body is worked out in steps of its own, thirty a second whatever the frame rate, a little ahead of what is
+seen of it. A step has four stages, each in one place:
 
 1. **The library** ([Library.ts](Library.ts), its file [Coding.ts](Coding.ts)). Captured motion,
    thirty poses a second. Each frame is marked with the way of moving it shows, the feet that stand
@@ -28,15 +29,48 @@ Four steps, each in one place:
    sitting down, lying down and bending for a load are the same search, so there is no state for any
    of them and no table of transitions.
 3. **The inertia** ([Inertia.ts](Inertia.ts)). When the body goes on from another moment, what it
-   differs by, in pose and in speed, dies away over a few tenths of a second. It is the only place
-   where one motion passes into another, so nothing else can make a pose jump.
-4. **The fit**, last. The feet ([Feet.ts](Feet.ts)): a foot that stands stays where it was put down, on
-   the ground as it lies there, and one that steps comes down where the next stand needs it. The hands and
-   what they hold ([Hands.ts](Hands.ts)) are worked out together. Limbs bend to both
-   ([Limb.ts](Limb.ts)).
+   differs by, in pose and in speed, dies away as a person moves from one place to another: with the least
+   jerk there can be, and the longer the further it is. It is the only place where one motion passes into
+   another, so nothing else can make a pose jump.
+4. **The fit** ([Fit.ts](Fit.ts)). One solver gives the captured pose to the figure, with all that is to hold
+   there asked of the whole body at once.
 
-[Performer.ts](Performer.ts) is one body and runs the four. [Rig.ts](Rig.ts) writes its pose onto a
+[Performer.ts](Performer.ts) is one body and runs the four. [Rig.ts](Rig.ts) writes what is seen of it onto a
 figure's bones, read from the figure's own rest pose.
+
+### The fit
+
+A figure is not the person who was captured: its arms are shorter, its trunk is thicker, what it lifts is another
+thing. Turning its joints as his were turned puts its hands in its thighs. So a pose is read twice: how each
+joint is turned, and what touches what. The second is asked of the figure in its own proportions:
+
+- its parts ([Touch.ts](Touch.ts)): none goes through another, and each passes another on the side the captured
+  one does; a hand at the face, on a knee or on the ground is at the same place of the figure's own. How thick
+  each part is comes from the figure's skin ([Volume.ts](Volume.ts));
+- its feet ([Feet.ts](Feet.ts)): one that stands stays where it was put down, on the ground as it lies there, and
+  one that steps comes down where the next stand needs it;
+- its hands and what they hold ([Hands.ts](Hands.ts)), which is fitted along with the body.
+
+The solver finds the pose nearest to the captured one that does all of this, each joint giving way as easily as a
+person's does (damped least squares). Nothing is put right after something else, so nothing puts that wrong again.
+
+### What is seen
+
+Each step is fitted by itself, so what the fit changes could come and go in a moment. What is seen
+([Shown.ts](Shown.ts)) is the captured pose with the mean of what was changed around then, as many steps after as
+before: a change sets in before it is needed and lags behind nothing. That is why a body is worked out ahead. A foot
+that stands and a hand at what it holds are then put where they are to be to the last bit; the limb bends the
+little that is missing ([Limb.ts](Limb.ts)).
+
+Two rules follow for whoever changes the fit:
+
+- What the fit is *given* (the captured pose, where the body is, a load's own way) must go smoothly. What can change
+  at once, as a step's edge under a foot, is *asked* of it, since only what it changes is smoothed.
+- What is asked is read from the pose given, never from the fit's own answer. That would answer to itself, and a body
+  could stay in a bad pose it once came to be in.
+
+The library's motions are all kept on one standard body, and were given to it by the same fit, with the performer as
+the captured person ([tools/motion/standard.mjs](../../tools/motion/standard.mjs)).
 
 ## What the hands hold
 
@@ -54,10 +88,10 @@ questions are answered apart, each in one place:
    the body's size, whether it goes in the fingers, in the fist, hanging by its handle, on both palms, between
    them, in the arms or on a shoulder. So a bucket that a grown body carries by its handle a child holds by
    its sides. A thing that is held as nothing of its kind is says so itself (`hold`, `way`).
-3. **How the hands lie on it** is worked out, every frame. The arm brings the palm to the thing's surface,
-   turned to it, with a real wrist's and forearm's reach ([Arm.ts](Arm.ts)); then each finger bends until it
-   touches ([Fingers.ts](Fingers.ts)). Both ask the thing one question, how far a point is from its surface
-   (`gapTo`), so any size fits.
+3. **How the hands lie on it** is worked out. Each hand has a place on the thing's surface, where the fit brings its
+   palm, turned to it, within what a wrist and a forearm can do; then each finger bends until it touches
+   ([Fingers.ts](Fingers.ts)). Both ask the thing one question, how far a point is from its surface (`gapTo`), so
+   any size fits.
 
 What holds all three together ([Hands.ts](Hands.ts)):
 
@@ -67,13 +101,17 @@ What holds all three together ([Hands.ts](Hands.ts)):
 - While none do, it lies on the ground, before the body, beside its work or where the game says, and a foot
   that would stand in it steps out of it. How a thing lies on a slope is one rule (`lieOn`), which a game
   that draws its own heaps lays them by too, so nothing moves as it passes from the hands to a heap.
-- It passes between the hands and the ground by an offset that dies away, as poses do.
+- What takes both hands goes a way of its own between the ground and where they carry it, as a person moves a thing,
+  and the palms go with it: at its sides until there is room under it, then in under it. It is laid clear of the legs,
+  and let go of where it lies, not over it.
 
 ## What holds the pace true
 
 - The captured steps carry the body. Its place is drawn toward where it should be only by a small
   share of the way it goes anyway, so it does not glide; it falls behind and catches up instead. What
   an arrival would end off its place by is made up over all that the body still moves until then.
+- What a body adds of its own to the captured motion (passing into another capture, a step to stand elsewhere, a
+  load's way to the hands) takes the longer the further it goes, and never pushes harder than a person at ease does.
 - Captures play at their own speed. A smaller body moves quicker, by the root of the legs' lengths,
   as gravity has it. A load that goes further than the captured one did, up from the ground or onto a
   shoulder, takes the longer for it: the capture plays as much slower as the hands would else go
@@ -91,7 +129,7 @@ const performer = new Performer( choice, rig.body );
 performer.put( { x, z, turn }, 'free', pick, null, ground ); // null: the load it carries
 // each frame
 performer.step( dt, intent, ground );
-rig.pose( performer );
+rig.pose( performer.shown );
 ```
 
 A load is `{ id, half: [ 0.17, 0.12, 0.14 ], weight: 6 }` and no more; `shape`, `open` and `handle` say what is
@@ -100,7 +138,8 @@ keep the fingers of its rest pose.
 
 `Intent` ([Performer.ts](Performer.ts)) is all a game says: the way to move in (`way`), the one to get
 there in (`by`), where the point it follows will be (`where`), the place and the facing in the end
-(`to`), the load (`load`) and where that lies in the world (`lies`). `performer.hands` says where the load is, for the game to draw it there.
+(`to`), the load (`load`) and where that lies in the world (`lies`). `performer.shown` ([Shown.ts](Shown.ts)) is all
+that is to be drawn: where the body is (`place`, `height`, `tilt`), its pose, and where its load is (`at`, `turned`).
 A new job of the game picks one of the library's ways, and a new way is a line in the library's
 manifest: neither changes a line here.
 
@@ -108,8 +147,12 @@ The same calls give the same motion: no clock and no random number is read.
 
 ## Checking it
 
-`tools/game/verify-bodies.mjs` plays the game's day and reads every joint every frame: where it is, how
-it is turned and how quickly either changes. `tools/motion/verify-holds.mjs` has bodies of four kinds carry
-a general set of things, a nut to a crate, and reads how each is held.
+`npm run check` runs two, each with planted faults of its own (`--faults`):
+
+- `tools/motion/verify-holds.mjs` has bodies of four kinds carry a general set of things, a nut to a crate, and reads
+  how each is held;
+- `tools/game/verify-bodies.mjs` plays the game's day and reads every joint every frame: where it is, how it is turned
+  and how quickly either changes.
+
 `motions.html` shows any way of moving on an islander
 ([The motion preview](../../docs/reference/url-options.md#the-motion-preview)).

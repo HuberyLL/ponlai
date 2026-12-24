@@ -153,6 +153,91 @@ export function gapTo( { half: [ wide, tall, long ], shape, handle }: Load, x: n
 
 }
 
+/** Where something is: its middle (legs) and its turn, in a body's space. */
+export interface Lying { mid: Float64Array; turned: Float64Array }
+export const newLying = (): Lying => ( { mid: new Float64Array( 3 ), turned: Float64Array.of( 0, 0, 0, 1 ) } );
+
+/** How far a point (from the thing's middle, along its axes) is out of it, and the shortest way out, into `out`; the
+ * lengths are legs `leg` long (m). */
+export function outOf( load: Load, leg: number, p: ArrayLike<number>, out: Float64Array ): number {
+
+	const x = p[ 0 ] * leg, y = p[ 1 ] * leg, z = p[ 2 ] * leg, h = 1e-3, far = gapTo( load, x, y, z );
+	out[ 0 ] = gapTo( load, x + h, y, z ) - far;
+	out[ 1 ] = gapTo( load, x, y + h, z ) - far;
+	out[ 2 ] = gapTo( load, x, y, z + h ) - far;
+	const steep = Math.hypot( out[ 0 ], out[ 1 ], out[ 2 ] ) || 1;
+	for ( let k = 0; k < 3; k ++ ) out[ k ] /= steep;
+	return far / leg;
+
+}
+
+/** Which side of a thing a part of a body is on that goes from one point to another (from its middle, along its axes;
+ * legs): the way by which all of it is furthest out of it, or least far in, into `out`. The one it was on (`now`) stays it
+ * for as long as none is further by `stays`. */
+export function sideOf( load: Load, leg: number, a: ArrayLike<number>, b: ArrayLike<number>, out: Float64Array, now: ArrayLike<number> | null = null, stays = 0 ): void {
+
+	const { half, shape = 'box' } = load, long = shape === 'jar' ? 1 : 2;
+	let best = - Infinity;
+	const by = ( x: number, y: number, z: number ) => {
+
+		const l = Math.hypot( x, y, z );
+		if ( l < 1e-6 ) return;
+		x /= l;
+		y /= l;
+		z /= l;
+		const over = Math.min( a[ 0 ] * x + a[ 1 ] * y + a[ 2 ] * z, b[ 0 ] * x + b[ 1 ] * y + b[ 2 ] * z ) - reachOf( load, x, y, z ) / leg + ( now ? ( x * now[ 0 ] + y * now[ 1 ] + z * now[ 2 ] ) * stays : 0 );
+		if ( over <= best ) return;
+		best = over;
+		out[ 0 ] = x;
+		out[ 1 ] = y;
+		out[ 2 ] = z;
+
+	};
+	if ( shape === 'box' ) {
+
+		// (a side of it, or past one of its edges)
+		const x = b[ 0 ] - a[ 0 ], y = b[ 1 ] - a[ 1 ], z = b[ 2 ] - a[ 2 ];
+		for ( const s of [ 1, - 1 ] ) {
+
+			by( s, 0, 0 );
+			by( 0, s, 0 );
+			by( 0, 0, s );
+			by( 0, z * s, - y * s );
+			by( - z * s, 0, x * s );
+			by( y * s, - x * s, 0 );
+
+		}
+		return;
+
+	}
+	// (from its middle line, or its middle, to what of the part is nearest to that)
+	let on = 0, all = 0;
+	for ( let k = 0; k < 3; k ++ ) {
+
+		if ( k === long && shape !== 'ball' ) continue;
+		const d = ( b[ k ] - a[ k ] ) / half[ k ];
+		on -= a[ k ] / half[ k ] * d;
+		all += d * d;
+
+	}
+	const u = all > 1e-9 ? Math.min( Math.max( on / all, 0 ), 1 ) : 0;
+	for ( let k = 0; k < 3; k ++ ) _w[ k ] = k === long && shape !== 'ball' ? 0 : ( a[ k ] + ( b[ k ] - a[ k ] ) * u ) / half[ k ] ** 2;
+	by( _w[ 0 ], _w[ 1 ], _w[ 2 ] );
+	if ( shape === 'ball' ) return;
+	for ( const s of [ 1, - 1 ] ) by( 0, long === 1 ? s : 0, long === 2 ? s : 0 );
+
+}
+
+/** How far a thing reaches from its middle, some way (a unit vector along its axes; m). */
+export function reachOf( { half: [ wide, tall, long ], shape }: Load, x: number, y: number, z: number ): number {
+
+	if ( shape === 'ball' ) return Math.hypot( x * wide, y * tall, z * long );
+	if ( shape === 'jar' ) return Math.hypot( x * wide, z * long ) + Math.abs( y ) * tall;
+	if ( shape === 'roll' ) return Math.hypot( x * wide, y * tall ) + Math.abs( z ) * long;
+	return Math.abs( x ) * wide + Math.abs( y ) * tall + Math.abs( z ) * long;
+
+}
+
 /** the palms are this far over the middle of what they hold between them at most, and over its underside: what
  * is tall is held low, for it to be clear of the legs (legs) */
 const ABOVE = 0.06, HANGS = 0.17;
@@ -161,6 +246,9 @@ export const over = ( tall: number ): number => Math.min( ABOVE, tall / 2, HANGS
 /** how far from the palm the middle of what the fingers hold is, beyond half its size (legs) */
 export const FINGERS = 0.012;
 
+/** how high over the ground the middle of a palm is, at the least, whose fingers reach down to it (legs) */
+const HANGS_DOWN = 0.1;
+
 /** which way the palms face under what lies in the arms, up and ahead: while it is on the ground, and off it */
 export const SCOOPS = [ 0.3, 0.95 ] as const, BEARS = [ 0.99, 0.15 ] as const;
 
@@ -168,10 +256,84 @@ export const SCOOPS = [ 0.3, 0.95 ] as const, BEARS = [ 0.99, 0.15 ] as const;
 export function palmOn( load: Load, hold: Hold, leg: number ): number {
 
 	const tall = load.half[ 1 ] / leg;
-	if ( ! singly( hold ) ) return tall + ( hold === 'arms' || hold === 'shoulder' ? - tall * SCOOPS[ 0 ] : over( tall ) );
+	if ( ! singly( hold ) ) return Math.max( tall + ( hold === 'arms' || hold === 'shoulder' ? - tall * SCOOPS[ 0 ] : over( tall ) ), HANGS_DOWN );
 	const { at, half, way } = barOf( load, _bar );
 	// (on what lies, or beside what stands)
 	return ( at[ 1 ] + ( way[ 1 ] ? 0 : half[ 1 ] ) ) / leg + tall + ( hold === 'fingers' ? FINGERS : 0 );
+
+}
+
+/** Which way of a thing (a unit vector along its axes, in place) is up once it lies on the ground that was let go of with
+ * this one up, and how high its middle is there (m). What stands does; what is round lies as it comes to; any other
+ * falls on the side that its middle is over. */
+export function restOf( { half: [ wide, tall, long ], shape = 'box', open, handle }: Load, up: Float64Array ): number {
+
+	if ( shape === 'ball' ) return Math.hypot( up[ 0 ] * wide, up[ 1 ] * tall, up[ 2 ] * long );
+	let [ x, y ] = up;
+	if ( shape === 'jar' || open || handle && handle.at[ 1 ] > tall / 2 ) up.set( [ 0, 1, 0 ] );
+	else if ( shape === 'roll' && Math.hypot( x, y ) > 1e-6 ) up.set( [ x, y, 0 ].map( ( v ) => v / Math.hypot( x, y ) ) );
+	else up.set( Math.abs( x ) * tall > Math.abs( y ) * wide ? [ Math.sign( x ), 0, 0 ] : [ 0, Math.sign( y ) || 1, 0 ] );
+	[ x, y ] = up;
+	return Math.hypot( x * wide, y * tall );
+
+}
+
+/** The room a load takes on the ground (legs): how far it reaches to either side of its middle, along what one hand has
+ * hold of or from the one hand to the other, and across that; how high it is; and whether both hands have it. */
+export interface Lay { long: number; deep: number; high: number; both: boolean }
+
+/** How a thing lies there, for one hand or for both, with legs so long (m). */
+export function layOf( load: Load, alone: boolean, leg: number ): Lay {
+
+	const { half: [ wide, tall, long ] } = load, most = Math.max( wide, long ) / leg, both = ! alone, high = 2 * tall / leg;
+	if ( both ) return { long: most, deep: foldsOf( load ) === 2 ? Math.min( wide, long ) / leg : most, high, both };
+	const { at, way } = barOf( load, _bar );
+	if ( way[ 2 ] ) return { long: ( long + Math.abs( at[ 2 ] ) ) / leg, deep: wide / leg, high, both };
+	if ( way[ 0 ] ) return { long: ( wide + Math.abs( at[ 0 ] ) ) / leg, deep: long / leg, high, both };
+	return { long: most, deep: most, high, both };
+
+}
+
+/** The points of a thing that would touch the ground first (from its middle, m), turned as it is (`axes`: its own three
+ * ways as they are then, one after the other): the lower corners of a box, both ends of what is round, the least point of
+ * a ball. Returns how many. */
+export function lowest( { half, shape = 'box' }: Load, axes: ArrayLike<number>, out: Float64Array ): number {
+
+	const up = ( i: number ) => axes[ i * 3 + 1 ], n = shape === 'ball' ? 1 : shape === 'roll' ? 2 : 4;
+	out.fill( 0, 0, n * 3 );
+	const add = ( p: number, i: number, by: number ) => {
+
+		for ( let k = 0; k < 3; k ++ ) out[ p * 3 + k ] += axes[ i * 3 + k ] * by;
+
+	};
+	if ( n < 4 ) {
+
+		// (what is round is lowest where its surface faces down)
+		const across = n === 1 ? 3 : 2;
+		let far = 0;
+		for ( let i = 0; i < across; i ++ ) far += ( up( i ) * half[ i ] ) ** 2;
+		far = Math.sqrt( far ) || 1;
+		for ( let p = 0; p < n; p ++ ) {
+
+			for ( let i = 0; i < across; i ++ ) add( p, i, - up( i ) * half[ i ] ** 2 / far );
+			if ( n === 2 ) add( p, 2, p ? half[ 2 ] : - half[ 2 ] );
+
+		}
+		return n;
+
+	}
+	// (the face that is most below; of what stands round, the square within its rim)
+	let low = 0;
+	for ( let i = 1; i < 3; i ++ ) if ( Math.abs( up( i ) ) > Math.abs( up( low ) ) ) low = i;
+	const a = ( low + 1 ) % 3, b = ( low + 2 ) % 3, wide = shape === 'jar' && low === 1 ? Math.SQRT1_2 : 1;
+	for ( let p = 0; p < 4; p ++ ) {
+
+		add( p, low, up( low ) > 0 ? - half[ low ] : half[ low ] );
+		add( p, a, ( p & 1 ? 1 : - 1 ) * half[ a ] * wide );
+		add( p, b, ( p & 2 ? 1 : - 1 ) * half[ b ] * wide );
+
+	}
+	return n;
 
 }
 
@@ -186,4 +348,4 @@ export function lieOn( ground: Ground, x: number, z: number, turn: number, long:
 
 }
 
-const _bar = newBar();
+const _bar = newBar(), _w = new Float64Array( 3 );

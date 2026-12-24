@@ -3,23 +3,24 @@ import { between, mul, turn, type Floats } from './quat.ts';
 // A limb of two bones bent so that its end comes to a point: a leg to where its foot stands, an arm
 // to what its hand holds.
 //
-// The limb keeps the way it bends in the capture: it is opened or closed at its middle joint, about
-// the axis it already bends about, until it is as long as the way to the point, and then turned as
-// one to point there. A point it can only just reach is approached softly, so a limb never snaps
-// straight; one that is let be as long as it is in the capture stays so, however straight.
+// A knee and an elbow are hinges, and which way one lies goes with the bone above it. So the limb is opened or
+// closed about that alone, until it is as long as the way to the point, and then turned as one to point there:
+// its middle joint stays out to the side it is on, however straight the limb is. A point it can only just
+// reach is approached softly, so a limb never snaps straight; one that is let be as long as it is in the
+// capture stays so, however straight.
 
 /** the share of a limb's length over which it nears its whole length, and the least it leaves of it */
 const SOFT = 0.08, LEAST = 2e-4;
 
-const _q = new Float64Array( 4 ), _u = new Float64Array( 3 ), _w = new Float64Array( 3 ), _x = new Float64Array( 3 );
+const _q = new Float64Array( 4 ), _u = new Float64Array( 3 ), _w = new Float64Array( 3 ), _x = new Float64Array( 3 ), _h = new Float64Array( 3 );
 
 const unit = ( v: Float64Array ) => {
 
 	const l = Math.hypot( v[ 0 ], v[ 1 ], v[ 2 ] ) || 1;
 	for ( let k = 0; k < 3; k ++ ) v[ k ] /= l;
-	return l;
 
 };
+const dot = ( a: Float64Array, b: Float64Array ): number => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
 
 /** How far a limb of a length, let be as long as `own`, reaches toward a point `far` away. */
 function reach( far: number, length: number, own: number ): number {
@@ -41,33 +42,24 @@ export function bend( turns: Floats, places: Floats, offsets: ArrayLike<number>,
 	const upper = _u, lower = _w;
 	turn( upper, 0, turns, root * 4, offsets, mid * 3 );
 	turn( lower, 0, turns, mid * 4, offsets, end * 3 );
-	const a = unit( upper ), b = unit( lower );
+	turn( _h, 0, turns, root * 4, hinge, 0 );
+	const aa = dot( upper, upper ), bb = dot( lower, lower ), ab = dot( upper, lower ), a = Math.sqrt( aa ), b = Math.sqrt( bb );
 	const way = Math.hypot( target[ 0 ] - places[ root * 3 ], target[ 1 ] - places[ root * 3 + 1 ], target[ 2 ] - places[ root * 3 + 2 ] );
-	// the angle between the bones now, and the one at which the limb is as long as it reaches
-	const cos = Math.min( Math.max( upper[ 0 ] * lower[ 0 ] + upper[ 1 ] * lower[ 1 ] + upper[ 2 ] * lower[ 2 ], - 1 ), 1 );
-	const far = Math.max( reach( way, a + b, own ?? Math.sqrt( a * a + b * b + 2 * a * b * cos ) ), Math.abs( a - b ) * 1.02 );
-	const want = Math.acos( Math.min( Math.max( ( far * far - a * a - b * b ) / ( 2 * a * b ), - 1 ), 1 ) );
-	// the axis it bends about: the bones' own, held to the hinge where they are nearly in line
-	// (as the upper bone has the hinge: a forearm turns about its own length with its hand)
-	turn( _x, 0, turns, root * 4, hinge, 0 );
-	const cx = upper[ 1 ] * lower[ 2 ] - upper[ 2 ] * lower[ 1 ], cy = upper[ 2 ] * lower[ 0 ] - upper[ 0 ] * lower[ 2 ], cz = upper[ 0 ] * lower[ 1 ] - upper[ 1 ] * lower[ 0 ];
-	// (bent backwards a little, as a capture may have a straight limb, it is brought to bend its own way)
-	const side = cx * _x[ 0 ] + cy * _x[ 1 ] + cz * _x[ 2 ] < 0 ? - 1 : 1, open = want - Math.acos( cos ) * side;
-	_x[ 0 ] = cx * side + _x[ 0 ] * 0.15;
-	_x[ 1 ] = cy * side + _x[ 1 ] * 0.15;
-	_x[ 2 ] = cz * side + _x[ 2 ] * 0.15;
-	unit( _x );
-	const s = Math.sin( open / 2 );
-	_q[ 0 ] = _x[ 0 ] * s;
-	_q[ 1 ] = _x[ 1 ] * s;
-	_q[ 2 ] = _x[ 2 ] * s;
-	_q[ 3 ] = Math.cos( open / 2 );
+	const far = Math.max( reach( way, a + b, own ?? Math.sqrt( aa + bb + 2 * ab ) ), Math.abs( a - b ) * 1.02 );
+	// how far about the hinge the lower bone is from the upper one, and is to be for the limb to be so long (what of
+	// them is along the hinge stays)
+	const u = dot( upper, _h ), l = dot( lower, _h );
+	const is = Math.atan2( _h[ 0 ] * ( upper[ 1 ] * lower[ 2 ] - upper[ 2 ] * lower[ 1 ] ) + _h[ 1 ] * ( upper[ 2 ] * lower[ 0 ] - upper[ 0 ] * lower[ 2 ] ) + _h[ 2 ] * ( upper[ 0 ] * lower[ 1 ] - upper[ 1 ] * lower[ 0 ] ), ab - u * l );
+	const want = Math.acos( Math.min( Math.max( ( ( far * far - aa - bb ) / 2 - u * l ) / Math.sqrt( ( aa - u * u ) * ( bb - l * l ) ), - 1 ), 1 ) );
+	const s = Math.sin( ( want - is ) / 2 );
+	for ( let k = 0; k < 3; k ++ ) _q[ k ] = _h[ k ] * s;
+	_q[ 3 ] = Math.cos( ( want - is ) / 2 );
 	mul( turns, mid * 4, _q, 0, turns, mid * 4 );
 	// and turned as one toward the point
 	turn( lower, 0, turns, mid * 4, offsets, end * 3 );
 	for ( let k = 0; k < 3; k ++ ) {
 
-		_x[ k ] = upper[ k ] * a + lower[ k ];
+		_x[ k ] = upper[ k ] + lower[ k ];
 		_w[ k ] = target[ k ] - places[ root * 3 + k ];
 
 	}

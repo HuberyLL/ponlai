@@ -1,6 +1,7 @@
 import { COLUMNS, PLACE, TURN, decode, giveWay, type Raw, type Stretch } from './Coding.ts';
 import { turn, type Floats } from './quat.ts';
 import { chain, COUNT, J, MIRROR, STANDARD } from './Skeleton.ts';
+import type { Lay } from './Load.ts';
 
 // The library of motion as a body moves by it: every frame's pose, its way of moving, and what a
 // search compares.
@@ -29,8 +30,8 @@ export const AHEAD: readonly number[] = [ 1 / 3, 2 / 3, 1 ];
 /** the features' groups, in order: each one's length, and its weight */
 const GROUPS = [
 	[ 'path', 6, 1.4 ], [ 'facing', 6, 1.3 ],
-	[ 'feet', 6, 0.8 ], [ 'hands', 6, 0.5 ], [ 'head', 3, 0.7 ],
-	[ 'feetSpeed', 6, 1 ], [ 'handsSpeed', 6, 0.35 ], [ 'hipsSpeed', 3, 1 ],
+	[ 'feet', 6, 1.1 ], [ 'hands', 6, 1.1 ], [ 'head', 3, 1.2 ],
+	[ 'feetSpeed', 6, 1 ], [ 'handsSpeed', 6, 0.5 ], [ 'hipsSpeed', 3, 1 ],
 	[ 'rise', 3, 5 ],
 ] as const;
 export type Group = typeof GROUPS[ number ][ 0 ];
@@ -41,9 +42,9 @@ export const FEATURES = GROUPS.reduce( ( n, g ) => n + g[ 1 ], 0 );
 /** A frame between two ways of moving. */
 export const BETWEEN = 255;
 
-/** What holds a load in a way of moving: both hands, a shoulder, a hand it hangs from, a hip; or one `hand`, which
- * touches it where the way begins (the captures say nothing of what it then holds). */
-export type Holder = 'hands' | 'shoulder' | 'side' | 'hip' | 'hand';
+/** What holds a load in a way of moving: both hands, a shoulder; or one `hand`, which touches it where the way begins
+ * (the captures say nothing of what it then holds). */
+export type Holder = 'hands' | 'shoulder' | 'hand';
 
 /** Frames a way of moving is shown in without a break, [start, end). */
 export interface Run { start: number; end: number }
@@ -58,16 +59,16 @@ export interface Arrival {
 	 * vertical, and its height over the ground: the root itself, or the middle of the load it takes up
 	 * or puts down, which lies along its hands */
 	spot: readonly [ number, number, number, number ];
-	/** how far its feet then get past the middle of that load (`past`; one hand's lies beside them) */
-	past: number;
+	/** where its legs then are (`legsOf`) */
+	legs: Floats;
 	/** the last frame before it in which the body is on its feet: it goes there first */
 	stood: number;
 	/** whether it then stays as it is, on to `end` */
 	still: boolean;
 }
 
-/** seconds before a way of moving begins that count as leading up to it */
-const LEAD = 4;
+/** seconds before a way of moving begins that count as leading up to it, and on its feet before it goes down for it */
+const LEAD = 4, FROM_FEET = 1;
 /** frames whose features are read before what else the page does has its turn */
 const PIECE = 1024;
 /** how slow (legs a second) a body is that stays as it is, and its hands where they are not at its sides;
@@ -81,9 +82,11 @@ const TRAVELS = 0.17;
 export const PALM: readonly [ number, number ] = [ 0.1, - 0.02 ];
 /** how far before the palm the middle of what one hand touches is taken to be (legs) */
 const UNDER = 0.04;
-/** the joints of each foot, and the end of the toes: this many times as far from the ankle as their
- * joint */
-const FEET = [ [ J.leftFoot * 3, J.leftToes * 3 ], [ J.rightFoot * 3, J.rightToes * 3 ] ] as const, TIP = 1.4;
+/** the joints of each leg from the knee down, how thick it is about them (legs), and the ball of the foot, which its toes get
+ * past by that: this many times as far from the ankle as their joint */
+const LEGS = [ [ J.leftLowerLeg, J.leftFoot, J.leftToes ], [ J.rightLowerLeg, J.rightFoot, J.rightToes ] ].map( ( leg ) => leg.map( ( j ) => j * 3 ) ), THICK = [ 0.075, 0.05, 0.05 ] as const, BALL = 1.1;
+/** what of a leg is higher than a load counts as this many times as much further off that */
+const HIGHER = 2, NOWHERE = new Float32Array( 18 );
 /** what a rad of turning counts for in how much a body moves (legs) */
 const TURNING = 0.3;
 
@@ -92,7 +95,7 @@ const TURNING = 0.3;
 export interface Pose { turns: Float32Array; hips: Float32Array }
 export const newPose = (): Pose => ( { turns: new Float32Array( COUNT * 4 ), hips: new Float32Array( 3 ) } );
 
-const _at = new Int32Array( 4 ), _w = new Float64Array( 4 ), _v = new Float64Array( 3 );
+const _at = new Int32Array( 4 ), _w = new Float64Array( 4 ), _v = new Float64Array( 3 ), _root = new Float64Array( 3 );
 
 /** The longest part of a run in which the body stays at its place; all of it where it never does. */
 function longest( calm: Uint8Array, run: Run ): Run {
@@ -133,6 +136,10 @@ export class Library {
 	readonly contact: Uint8Array;
 	/** the frames from each to the nearest in which the left hand, and the right, holds a load */
 	readonly grip: Uint8Array;
+	/** how far up on the shoulder what it holds is, from 0 (before the body) to 1 */
+	readonly high: Float32Array;
+	/** the frames from each to the next in which the left foot, and the right, stands (255: none so soon) */
+	readonly lands: Uint8Array;
 	/** a frame's stretch */
 	readonly stretch: Uint16Array;
 	/** the root's place (x, z) and the way it faces, in its stretch */
@@ -189,6 +196,8 @@ export class Library {
 		this.ground = new Float32Array( n * 3 );
 		this.moved = new Float32Array( n );
 		this.grip = new Uint8Array( n * 2 ).fill( 255 );
+		this.high = new Float32Array( n );
+		this.lands = new Uint8Array( n * 2 );
 		this.turns = new Int16Array( n * COUNT * 3 );
 		this.hips = new Int16Array( n * 3 );
 		let at = 0;
@@ -215,6 +224,7 @@ export class Library {
 		this.stretches = stretches;
 		this.gripped();
 		this.runs = this.ways.map( ( _, w ) => this.runsOf( w ) );
+		this.shouldered();
 		// by how far the captures get in a second, not by how they shift about
 		this.travels = this.runs.map( ( runs ) => {
 
@@ -266,16 +276,22 @@ export class Library {
 	 * before it. */
 	private leads( to: number, from: number ): number {
 
-		let f = to;
+		let f = to, stood = 0;
 		const holds = this.contact[ Math.max( to - 1, from ) ] >> 2 > 0;
-		while ( f > Math.max( from, to - LEAD * this.fps ) && this.contact[ f - 1 ] >> 2 > 0 === holds ) f --;
+		while ( f > from && this.contact[ f - 1 ] >> 2 > 0 === holds && ( to - f < LEAD * this.fps || stood < FROM_FEET * this.fps ) ) if ( this.hips[ -- f * 3 + 1 ] / PLACE >= STOOD ) stood ++;
 		return f;
 
 	}
 
 	private gripped(): void {
 
-		const { grip, contact, frames } = this;
+		const { grip, lands, contact, frames } = this;
+		for ( const foot of [ 0, 1 ] ) for ( let f = frames - 1, far = 255; f >= 0; f -- ) {
+
+			if ( f === frames - 1 || this.stretch[ f ] !== this.stretch[ f + 1 ] ) far = 255;
+			lands[ f * 2 + foot ] = far = contact[ f ] >> foot & 1 ? 0 : Math.min( far + 1, 255 );
+
+		}
 		for ( const hand of [ 0, 1 ] ) for ( const back of [ false, true ] ) for ( let i = 0, far = 255, s = - 1; i < frames; i ++ ) {
 
 			const f = back ? frames - 1 - i : i;
@@ -285,6 +301,29 @@ export class Library {
 			grip[ f * 2 + hand ] = Math.min( grip[ f * 2 + hand ], far );
 
 		}
+
+	}
+
+	// What goes on the shoulder is up there where the captures have it so, and before the body as the hands take it or let
+	// go of it: it goes from the one to the other as anything goes, at the least jerk, in all the time they take for that.
+	// (How high their hands are does not say it: they get there sooner, and by a shorter way, than what is held.)
+	private shouldered(): void {
+
+		const { high, contact, runs, holds, stretch } = this, held = ( f: number, s: number ) => stretch[ f ] === s && contact[ f ] >> 2 > 0;
+		holds.forEach( ( by, w ) => by === 'shoulder' && runs[ w ].forEach( ( { start, end } ) => {
+
+			const s = stretch[ start ];
+			let from = start, to = end;
+			while ( from > 0 && held( from - 1, s ) ) from --;
+			while ( to < this.frames && held( to, s ) ) to ++;
+			for ( let f = from; f < to; f ++ ) {
+
+				const t = f < start ? ( f - from ) / ( start - from ) : f < end ? 1 : ( to - 1 - f ) / ( to - end );
+				high[ f ] = Math.max( high[ f ], t ** 3 * ( 10 - 15 * t + 6 * t * t ) );
+
+			}
+
+		} ) );
 
 	}
 
@@ -307,21 +346,22 @@ export class Library {
 			while ( stood > lead && this.hips[ stood * 3 + 1 ] / PLACE < STOOD ) stood --;
 			// the load lies between the palms, along them
 			const own = { lead, at, end, stood, still: stays };
-			if ( ! load ) return { ...own, spot: [ 0, 0, 0, 0 ], past: 0 };
-			const p = palms.subarray( at * 6, at * 6 + 6 ), x = ( p[ 0 ] + p[ 3 ] ) / 2, z = ( p[ 2 ] + p[ 5 ] ) / 2, along = Math.atan2( p[ 5 ] - p[ 2 ], p[ 0 ] - p[ 3 ] );
+			if ( ! load ) return { ...own, spot: [ 0, 0, 0, 0 ], legs: NOWHERE };
+			const p = palms.subarray( at * 6, at * 6 + 6 ), x = ( p[ 0 ] + p[ 3 ] ) / 2, z = ( p[ 2 ] + p[ 5 ] ) / 2;
 			this.pose( at, false, pose );
 			places.set( pose.hips );
 			chain( pose.turns, STANDARD, turns, places );
+			const legs = legsOf( places, new Float32Array( 18 ) );
 			if ( alone ) {
 
 				// (what the right hand touches is under its palm, and lies along its thumb)
 				turn( _v, 0, turns, J.rightHand * 4, [ 0, 0, 1 ], 0 );
 				const lies = Math.atan2( _v[ 0 ], _v[ 2 ] );
 				turn( _v, 0, turns, J.rightHand * 4, [ 0, - 1, 0 ], 0 );
-				return { ...own, spot: [ p[ 3 ] + _v[ 0 ] * UNDER, p[ 5 ] + _v[ 2 ] * UNDER, lies, p[ 4 ] ], past: - Infinity };
+				return { ...own, spot: [ p[ 3 ] + _v[ 0 ] * UNDER, p[ 5 ] + _v[ 2 ] * UNDER, lies, p[ 4 ] ], legs };
 
 			}
-			return { ...own, spot: [ x, z, along, ( p[ 1 ] + p[ 4 ] ) / 2 ], past: past( places, x, z, along ) };
+			return { ...own, spot: [ x, z, across( p ), ( p[ 1 ] + p[ 4 ] ) / 2 ], legs };
 
 		};
 		runs.forEach( ( own, w ) => {
@@ -367,6 +407,33 @@ export class Library {
 			( this.takes as Arrival[][] ).push( takes );
 
 		} );
+		// (what no capture shows taken up so, or put down, is so as what is held alike)
+		for ( const all of [ this.takes, this.lets ] as Arrival[][][] ) {
+
+			const own = [ ...all ];
+			this.holds.forEach( ( held, w ) => {
+
+				if ( held && ! own[ w ].length ) all[ w ] = own.flatMap( ( a, v ) => this.holds[ v ] === held ? a : [] );
+
+			} );
+
+		}
+
+	}
+
+	/** How far up on the shoulder what it holds is at a moment between two frames. */
+	highAt( at: number ): number {
+
+		const f = Math.floor( at ), { high } = this;
+		return high[ f ] + ( high[ Math.min( f + 1, this.last( f ) ) ] - high[ f ] ) * ( at - f );
+
+	}
+
+	/** Whether a foot (0 the left one) stands all the way from one moment to another. */
+	stands( from: number, to: number, foot: number ): boolean {
+
+		for ( let f = Math.floor( Math.min( from, to ) ); f <= Math.max( from, to ); f ++ ) if ( ! ( this.contact[ f ] >> foot & 1 ) ) return false;
+		return true;
 
 	}
 
@@ -448,6 +515,27 @@ export class Library {
 			out[ 2 ] *= - 1;
 
 		}
+
+	}
+
+	/** Where a foot is from the root in a frame: to its side, and ahead (legs). */
+	footAt( frame: number, mirrored: boolean, side: number, out: Floats ): void {
+
+		const o = frame * FEATURES + FROM.feet + ( mirrored ? 1 - side : side ) * 3;
+		out[ 0 ] = this.features[ o ] / this.scale[ FROM.feet ] * ( mirrored ? - 1 : 1 );
+		out[ 1 ] = this.features[ o + 2 ] / this.scale[ FROM.feet ];
+
+	}
+
+	/** How far the root goes between two moments of a stretch, seen from the first: x, z (legs) and the way it turns. */
+	between( a: number, b: number, mirrored: boolean, out: Float64Array ): void {
+
+		this.rootAt( a, mirrored, _root );
+		this.rootAt( b, mirrored, out );
+		const c = Math.cos( _root[ 2 ] ), s = Math.sin( _root[ 2 ] ), x = out[ 0 ] - _root[ 0 ], z = out[ 1 ] - _root[ 1 ];
+		out[ 0 ] = x * c - z * s;
+		out[ 1 ] = x * s + z * c;
+		out[ 2 ] -= _root[ 2 ];
 
 	}
 
@@ -571,29 +659,95 @@ export class Library {
 
 }
 
-/** How far the feet of a body whose joints are placed so get past a line on the ground, away from the
- * body: the middle of a load that lies along the hands, turned `along` from across it. */
-export function past( places: ArrayLike<number>, x: number, z: number, along: number ): number {
+/** Where the legs of a body whose joints are placed so are, from the knee down: of each its knee, its ankle and the ball of
+ * its foot, x, y, z. */
+export function legsOf( places: ArrayLike<number>, out: Floats ): Floats {
 
-	const s = Math.sin( along ), c = Math.cos( along );
+	LEGS.forEach( ( [ knee, ankle, toes ], i ) => {
+
+		for ( let k = 0; k < 3; k ++ ) {
+
+			const from = places[ ankle + k ];
+			out[ i * 9 + k ] = places[ knee + k ];
+			out[ i * 9 + 3 + k ] = from;
+			out[ i * 9 + 6 + k ] = from + ( places[ toes + k ] - from ) * BALL;
+
+		}
+
+	} );
+	return out;
+
+}
+
+/** How far the legs get past a line on the ground, across it, `way` (rad), that a load of such a height (`high`) is to be laid
+ * along, its middle at the point given: of them what is beside it, and no higher than it is. Both hands lay it ahead of both
+ * feet, however long it is, but a knee may be beside it. */
+export function past( legs: ArrayLike<number>, x: number, z: number, way: number, { long, high, both }: Pick<Lay, 'long' | 'high' | 'both'> ): number {
+
+	const s = Math.sin( way ), c = Math.cos( way );
 	let most = - Infinity;
-	for ( const [ ankle, toes ] of FEET ) for ( const u of [ 0, TIP ] ) most = Math.max( most, ( places[ ankle ] + ( places[ toes ] - places[ ankle ] ) * u - x ) * s + ( places[ ankle + 2 ] + ( places[ toes + 2 ] - places[ ankle + 2 ] ) * u - z ) * c );
+	for ( let leg = 0; leg < 18; leg += 9 ) for ( let i = 0; i < 2; i ++ ) {
+
+		// (along each part of it: how far aside it is, how far it gets, and how much higher than the load it is)
+		const o = leg + i * 3, x0 = legs[ o ] - x, z0 = legs[ o + 2 ] - z, x1 = legs[ o + 3 ] - x, z1 = legs[ o + 5 ] - z;
+		const a = x0 * c - z0 * s, aside = x1 * c - z1 * s - a, p = x0 * s + z0 * c + THICK[ i ], on = x1 * s + z1 * c + THICK[ i + 1 ] - p, h = legs[ o + 1 ] - THICK[ i ] - high, up = legs[ o + 4 ] - THICK[ i + 1 ] - high - h;
+		const beside = i && both ? Infinity : long + THICK[ i + 1 ], u = ( - beside - a ) / ( aside || 1e-9 ), v = ( beside - a ) / ( aside || 1e-9 ), from = Math.max( Math.min( u, v ), 0 ), to = Math.min( Math.max( u, v ), 1 );
+		if ( from > to ) continue;
+		const even = Math.min( Math.max( - h / ( up || 1e-9 ), from ), to );
+		for ( const at of [ from, even, to ] ) most = Math.max( most, p + on * at - Math.max( h + up * at, 0 ) * HIGHER );
+
+	}
 	return most;
 
 }
 
-/** Where the middle of a load comes to lie as a body takes it up or puts it down so, from the body:
- * x, z (legs), rad. Where the captured hands have it, or as much further off as a load half as deep
- * as `deep` (legs) must be to lie before the feet. */
-export function spotOf( { spot, past }: Arrival, deep: number, out: Floats ): Floats {
+/** Where the middle of a load lies clear of the legs of the body that would have it at a place, turned so (rad): as much
+ * further off them as it must be, ahead of both hands, or to the side of its length that is the nearer for what one hand has
+ * hold of. `out`: x, z. `side`: the one it is to go to (0: whichever is nearer); returns that, 0 where nothing is in its way. */
+export function clearOf( legs: ArrayLike<number>, x: number, z: number, turned: number, lay: Lay, out: Floats, side = 0 ): number {
 
-	const more = Math.max( past + deep, 0 );
-	out[ 0 ] = spot[ 0 ] + Math.sin( spot[ 2 ] ) * more;
-	out[ 1 ] = spot[ 1 ] + Math.cos( spot[ 2 ] ) * more;
+	let more = lay.both || side ? past( legs, x, z, turned + side * Math.PI / 2, lay ) + lay.deep : Infinity;
+	if ( more === Infinity ) for ( const s of ASIDE ) {
+
+		const far = past( legs, x, z, turned + s * Math.PI / 2, lay ) + lay.deep;
+		if ( far >= more ) continue;
+		more = far;
+		side = s;
+
+	}
+	more = Math.max( more, 0 );
+	const way = turned + side * Math.PI / 2;
+	out[ 0 ] = x + Math.sin( way ) * more;
+	out[ 1 ] = z + Math.cos( way ) * more;
+	return more ? side : 0;
+
+}
+const ASIDE = [ - 1, 1 ] as const;
+
+/** Where the middle of a load comes to lie as a body takes it up or puts it down so, from the body: x, z (legs), rad.
+ * Where the captured hands have it, clear of the legs. */
+export function spotOf( { spot, legs }: Arrival, lay: Lay, out: Floats ): Floats {
+
+	clearOf( legs, spot[ 0 ], spot[ 1 ], spot[ 2 ], lay, out );
 	out[ 2 ] = spot[ 2 ];
 	return out;
 
 }
+
+/** how far apart along a thing the hands that hold it are at the least (legs) */
+const SPACED = 0.11;
+/** How far apart along a thing the hands that hold it are, that would be so far (less than 0: past each other): each stays on
+ * its own side of the other. */
+export function spaced( far: number ): number {
+
+	const near = SPACED - far;
+	return near < - SPACED ? far : near > SPACED ? SPACED : far + ( near + SPACED ) ** 2 / SPACED / 4;
+
+}
+
+/** Which way what both palms hold between them faces (rad, 0 as the body does). However near each other the captured ones
+ * come, or past each other, as they do when they have it by one end, it does not turn round for that. */
+export const across = ( palms: ArrayLike<number> ): number => Math.atan2( palms[ 5 ] - palms[ 2 ], spaced( palms[ 0 ] - palms[ 3 ] ) );
 
 /** Where the palms are, the left and the right, of a body whose joints turn and are placed so. */
 export function palmsOf( turns: ArrayLike<number>, places: ArrayLike<number>, out: Floats, o: number ): void {

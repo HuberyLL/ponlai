@@ -166,7 +166,7 @@ The folders, with what each holds. For the files in a folder, run
 | `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the layers' quality merged with the graphics menu's records, the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
 | `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander moving in any of the motion library's ways. |
-| `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, the feet on the ground and the hands on what they hold ([README.md](packages/motion/README.md)). |
+| `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, and the fit to the figure's own proportions, its feet on the ground and its hands on what they hold ([README.md](packages/motion/README.md)). |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |

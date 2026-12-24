@@ -1,4 +1,5 @@
 import { FEATURES, FROM, Library, spotOf, type Arrival } from './Library.ts';
+import type { Lay } from './Load.ts';
 import { wrap } from './quat.ts';
 
 // Which moment of the library a body goes on from.
@@ -28,8 +29,8 @@ export interface Goal {
 	turn: number | null;
 	/** the height of the hands on the load as it lies there (null: it is the body that is to be there) */
 	height: number | null;
-	/** how far that load reaches to either side of its middle, across the line of the hands (legs) */
-	deep: number;
+	/** how far that load reaches as it lies there */
+	lay: Lay;
 	/** in how many ways round a load is the same to the hands */
 	folds: number;
 	/** how far off counts as near, against what does for a seat */
@@ -52,6 +53,9 @@ const LEFT = 30;
 export const COMING = 15;
 /** every how many frames an arrival is looked at */
 const EVERY = 2;
+/** frames about the one a body follows that are no other moment to go on from: it would only do over what it has just
+ * done */
+const SAME = 10;
 const SMALL = 16, LARGE = 64;
 
 const _s = new Float64Array( 3 );
@@ -109,7 +113,7 @@ export class Choice {
 		if ( goal.height !== null ) {
 
 			const C = Math.cos( turn ), S = Math.sin( turn );
-			spotOf( arrival, goal.deep, _s );
+			spotOf( arrival, goal.lay, _s );
 			x += _s[ 0 ] * C + _s[ 1 ] * S;
 			z += _s[ 1 ] * C - _s[ 0 ] * S;
 			turn += _s[ 2 ];
@@ -120,6 +124,13 @@ export class Choice {
 		cost += far / ( ( there ? OFF_THERE : OFF + OFF_MORE * moves ) * goal.loose ) ** 2;
 		if ( goal.turn !== null ) cost += ( folded( turn * flip - goal.turn, goal.folds ) / ( there ? ASIDE_THERE : ASIDE + ASIDE_MORE * moves ) / goal.loose ) ** 2;
 		return cost;
+
+	}
+
+	/** What it costs a body to go on by the arrival it follows, into another way of moving: as `toward` has it of others. */
+	into( query: Float32Array, arrival: Arrival, frame: number, mirrored: boolean ): number {
+
+		return this.coming( arrival, frame, mirrored, null, 0 ) + this.distance( this.seen( query, mirrored ), arrival.at, 0, FROM.feet, Infinity );
 
 	}
 
@@ -161,8 +172,8 @@ export class Choice {
 	}
 
 	/** The nearest frame that shows a way of moving, within `most`. `sides`: whether the captures as
-	 * they are, and their mirror images, may be taken. */
-	along( query: Float32Array, way: number, sides: readonly boolean[], most: number ): Found | null {
+	 * they are, and their mirror images, may be taken. `now`: the frame it follows. */
+	along( query: Float32Array, way: number, sides: readonly boolean[], most: number, now: number ): Found | null {
 
 		let frame = - 1, mirrored = false, best = most;
 		for ( const side of sides ) {
@@ -175,7 +186,7 @@ export class Choice {
 				else for ( const stop = Math.min( end, ( Math.floor( f / SMALL ) + 1 ) * SMALL ); f < stop; f ++ ) {
 
 					const cost = this.distance( q, f, 0, FEATURES, best );
-					if ( cost >= best ) continue;
+					if ( cost >= best || Math.abs( f - now ) < SAME ) continue;
 					best = cost;
 					frame = f;
 					mirrored = side;
@@ -189,11 +200,11 @@ export class Choice {
 
 	}
 
-	/** The nearest frame that leads to one of some arrivals, or follows it, within `most`. `holding`:
-	 * whether the body's hands hold a load, as the frame's must. `until`: how far past the arrival
+	/** The nearest frame that leads to one of some arrivals, or follows it, within `most`. `now`: the frame it follows.
+	 * `holding`: whether the body's hands hold a load, as the frame's must. `until`: how far past the arrival
 	 * itself its frames are looked at. `not`: frames [ from, to ] left out. `again`: what each arrival
 	 * costs this body beside that. */
-	toward( query: Float32Array, arrivals: readonly Arrival[], goal: Goal | null, sides: readonly boolean[], holding: boolean, most: number, { until = Infinity, not, again }: { until?: number; not?: readonly [ number, number ]; again?: ArrayLike<number> } = {} ): Found | null {
+	toward( query: Float32Array, arrivals: readonly Arrival[], goal: Goal | null, sides: readonly boolean[], holding: boolean, most: number, now: number, { until = Infinity, not, again }: { until?: number; not?: readonly [ number, number ]; again?: ArrayLike<number> } = {} ): Found | null {
 
 		const { contact } = this.library, longest = longestOf( arrivals );
 		let found: Found | null = null, best = most;
@@ -206,7 +217,7 @@ export class Choice {
 				if ( more >= best ) continue;
 				for ( let f = a.lead, end = Math.min( a.at + until, a.end ); f < end; f += EVERY ) {
 
-					if ( contact[ f ] >> 2 > 0 !== holding || not && f >= not[ 0 ] && f <= not[ 1 ] ) continue;
+					if ( contact[ f ] >> 2 > 0 !== holding || Math.abs( f - now ) < SAME || not && f >= not[ 0 ] && f <= not[ 1 ] ) continue;
 					const coming = this.coming( a, f, mirrored, goal, longest ) + more;
 					if ( coming >= best ) continue;
 					let cost = coming + this.distance( q, f, FROM.feet, FROM.rise, best - coming );

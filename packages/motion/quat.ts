@@ -79,6 +79,26 @@ export function fromVector( out: Floats, o: number, v: ArrayLike<number>, i: num
 
 }
 
+/** So much of a turn, about the same axis, the shorter way. */
+export function partOf( out: Floats, o: number, q: ArrayLike<number>, i: number, share: number ): void {
+
+	toVector( _v, 0, q, i );
+	for ( let k = 0; k < 3; k ++ ) _v[ k ] *= share;
+	fromVector( out, o, _v, 0 );
+
+}
+
+/** Adds a turn, `by` times, to a sum of turns that are all no further than half round from `like`: their mean, once that is
+ * normalized. (A turn is written in two ways, one the other's opposite: each is taken as it is the nearer to `like`.) */
+export function addTurn( sum: Floats, o: number, q: ArrayLike<number>, i: number, like: ArrayLike<number>, j: number, by: number ): void {
+
+	const s = q[ i ] * like[ j ] + q[ i + 1 ] * like[ j + 1 ] + q[ i + 2 ] * like[ j + 2 ] + q[ i + 3 ] * like[ j + 3 ] < 0 ? - by : by;
+	for ( let k = 0; k < 4; k ++ ) sum[ o + k ] += q[ i + k ] * s;
+
+}
+
+const _v = new Float64Array( 3 );
+
 /** The least turn that brings the direction a onto b (unit vectors). */
 export function between( out: Floats, o: number, a: ArrayLike<number>, i: number, b: ArrayLike<number>, j: number ): void {
 

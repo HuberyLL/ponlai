@@ -1,7 +1,7 @@
 import type { Load } from '../../packages/motion/index.ts';
 
-// A general set of things to hold, for looking at how the motion library holds them and for its check
-// (tools/motion/verify-holds.mjs): small and large, light and heavy, of every shape, with a handle and
+// A general set of things to hold, for looking at how the motion library holds them and for its checks
+// (tools/motion/verify-holds.mjs, verify-moves.mjs): small and large, light and heavy, of every shape, with a handle and
 // without. None says how it is held: that follows from the rest (packages/motion/Load.ts). Sizes are half
 // of the thing's, its length along z (m); weights in kg.
 
@@ -24,6 +24,11 @@ export const THINGS = {
 	log: { half: [ 0.1, 0.1, 0.6 ], shape: 'roll', weight: 16 },
 	pole: { half: [ 0.02, 0.02, 1.3 ], shape: 'roll', weight: 2 },
 } as const satisfies Record<string, Omit<Load, 'id'>>;
+
+/** half as wide as this (legs) a thing is as wide as a body's arms go round */
+const ROUND = 0.33;
+/** Whether a body with legs so long (m) can carry a thing: no one is asked to who cannot. */
+export const fits = ( { half }: Pick<Load, 'half'>, leg: number ): boolean => Math.min( half[ 0 ], half[ 2 ] ) / leg <= ROUND;
 
 export type ThingName = keyof typeof THINGS;
 export const isThing = ( name: string | null | undefined ): name is ThingName => Object.hasOwn( THINGS, name ?? '' );

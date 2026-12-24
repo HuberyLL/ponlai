@@ -1,0 +1,548 @@
+import { OUT, SOFT, type Fit } from './Fit.ts';
+import { smooth, type Ground } from './Feet.ts';
+import { outOf, reachOf, sideOf, type Load, type Lying } from './Load.ts';
+import { Passing } from './Inertia.ts';
+import { seenFrom, turn } from './quat.ts';
+import { PARTS, PERSON, gapFrom, middleOf, pastPart, placeOn, ringAt, ringReach, type Volume } from './Volume.ts';
+
+// What of a body touches what: as the captured person's does, whatever the figure's proportions.
+//
+// A person is never in himself, nor in the ground; a figure that takes over the turns of his joints is. So what a
+// pose says is read twice: how each joint is turned, and how far each part of the body is from the others and from the
+// ground. That is read off the captured person, thickness and all, and asked of the figure (Fit.ts):
+//
+// - no two parts come nearer than the captured ones do, or, where those are well apart, than `CLEAR`; and the one is on
+//   the side of the other that the captured one is on, however deep in it the pose has it: so what passes by another
+//   part goes round it as the captured one does, and never comes out on its other side;
+// - a hand that is at the face is at the same place of the figure's own, two hands that have hold of one thing are as
+//   far from each other, a hand that lies on the body lies on it, on the captured side of it, and what is on the ground
+//   is on it;
+// - each part is on the side of the thing it holds, or that lies there, that the captured one is furthest out by, and an
+//   arm on the side its hand is at (`clear`). When that becomes another, the part goes round the thing to it, never through.
+//
+// The second is a matter of degree (`Near`): it comes on from further off than a touch, and what is asked for goes from
+// the place the pose has a part at to the one it is to have as it does. So the way there is the captured one's too, a
+// little longer or shorter all along, and nothing jumps at its end.
+//
+// What is to be is read from the pose that is given, and never from what the fit makes of it: that would answer to itself,
+// and a body could stay as it once came to be, however bad.
+//
+// The library's build asks the same of the body all its motions are kept on, when it gives that a performer's movement
+// (tools/motion/standard.mjs): he is the captured person then, with his own thickness.
+
+/** legs: parts that are further apart than this in the capture may come as near as this */
+const CLEAR = 0.02;
+/** how much it matters to be at each other as the captured parts are, against what a joint's turn costs (Fit.ts), and the
+ * degree from which it does in full */
+const AT = 60, FULL = 0.1;
+/** how near (legs) a part comes to what is held or lies there, and how deep in it a hand is that has hold of it */
+const BESIDE = 0.008, HOLDS = 0.012;
+/** how deep in each other the captured parts may count to be (legs), a mean person's thickness being but a mean one's */
+const DEEP = 0.015;
+/** how near (legs) two parts are for one to be at the other all the way, and from how near on it begins to be; two hands
+ * by their palms' middles */
+interface Near { whole: number; from: number }
+const FACE: Near = { whole: 0.04, from: 0.24 }, BODY: Near = { whole: 0.02, from: 0.14 }, HANDS: Near = { whole: 0.2, from: 0.5 }, GROUND: Near = { whole: 0.01, from: 0.12 };
+/** of all that a hand is at only what it is nearest to counts: how much further off (legs) something else counts for a
+ * third as much */
+const NEXT = 0.015;
+
+/** how much alike (a cosine) the way out of a part and the captured side of it are, for that way to be taken; and how deep
+ * (legs) one is in it for the captured side to be all that counts */
+const ALIKE = 0.6;
+export const INTO = 0.05;
+/** by how much further out of a thing (legs) the captured part is on another side of it than the one the figure's is to be
+ * on, for that to be the other one; and by how much in one step (rad) it is another, to which it then goes round it */
+export const STAYS = 0.1, ANOTHER = 0.35;
+
+const degree = ( far: number, { whole, from }: Near ): number => far < from ? 1 - smooth( ( far - whole ) / ( from - whole ) ) : 0;
+
+/** the parts, by their names in Volume.ts `PARTS` */
+const PELVIS = 0, WAIST = 1, CHEST = 2, NECK = 3, HEAD = 4, LEFT = 5, RIGHT = 11, UPPER = 0, FORE = 1, HAND = 2, THIGH = 3, SHIN = 4, FOOT = 5;
+/** where a part is looked at: which of its rings; a hand at its palm, its knuckles and the tips of its fingers */
+const stations: { part: number; ring: number }[] = [];
+const station = ( part: number, ring: number ): number => {
+
+	const i = stations.findIndex( ( s ) => s.part === part && s.ring === ring );
+	return i >= 0 ? i : stations.push( { part, ring } ) - 1;
+
+};
+const PALM = 1, KNUCKLES = 3, TIPS = 5, HELD = [ PALM, KNUCKLES, TIPS ] as const;
+
+/** A station and the part it is kept out of. `soft`: they are of one flesh, and lie on each other as
+ * a matter of course. `hand`: the hand (0 the left) that may lie on that part, and which of the things it may be at that is. */
+interface Pair { a: number; b: number; soft: boolean; hand: number; group: number }
+const GROUPS = 4;
+const PAIRS: readonly Pair[] = [ LEFT, RIGHT ].flatMap( ( own, hand ) => {
+
+	const other = LEFT + RIGHT - own, out: Pair[] = [], pairs = ( part: number, rings: readonly number[], bs: readonly number[], soft = false, group = - 1 ) => {
+
+		for ( const ring of rings ) for ( const b of bs ) out.push( { a: station( part, ring ), b, soft, hand: group < 0 ? - 1 : hand, group: hand * GROUPS + group } );
+
+	};
+	pairs( own + HAND, HELD, [ PELVIS, WAIST, CHEST ], false, 0 );
+	pairs( own + HAND, HELD, [ own + THIGH, own + SHIN ], false, 1 );
+	pairs( own + HAND, HELD, [ other + THIGH, other + SHIN ], false, 2 );
+	pairs( own + HAND, HELD, [ other + UPPER, other + FORE ], false, 3 );
+	pairs( own + HAND, HELD, [ NECK, HEAD, other + HAND, own + FOOT, other + FOOT ] );
+	pairs( own + FORE, [ 1, 3, 5 ], [ PELVIS, WAIST, CHEST, NECK, HEAD, own + THIGH, other + THIGH, own + SHIN, other + SHIN, other + UPPER, other + FORE, other + HAND ] );
+	pairs( own + UPPER, [ 3, 5 ], [ WAIST, CHEST ], true );
+	pairs( own + THIGH, [ 2, 3, 4, 5 ], [ WAIST, CHEST ], true );
+	pairs( own + THIGH, [ 2, 3, 4, 5 ], [ other + THIGH, other + SHIN, other + FOOT ] );
+	pairs( own + SHIN, [ 1, 3, 5 ], [ PELVIS, WAIST, CHEST, other + THIGH, other + SHIN, other + FOOT ] );
+	pairs( own + FOOT, [ 1, 4 ], [ PELVIS, other + THIGH, other + SHIN, other + FOOT ] );
+	return out;
+
+} );
+/** what of each hand is at the face as the captured one's is */
+const AT_FACE = [ LEFT, RIGHT ].map( ( s ) => [ PALM, TIPS ].map( ( ring ) => station( s + HAND, ring ) ) );
+/** what may lie on the ground */
+const LOW: readonly number[] = [
+	...[ 0, 1, 2, 4 ].map( ( r ) => station( PELVIS, r ) ), ...[ 1, 4 ].flatMap( ( r ) => [ station( WAIST, r ), station( CHEST, r ) ] ), ...[ 1, 3 ].map( ( r ) => station( HEAD, r ) ),
+	...[ LEFT, RIGHT ].flatMap( ( s ) => ( [ [ UPPER, 3 ], [ UPPER, 5 ], [ FORE, 3 ], [ FORE, 5 ], [ HAND, PALM ], [ HAND, KNUCKLES ], [ HAND, TIPS ], [ THIGH, 1 ], [ THIGH, 3 ], [ THIGH, 5 ], [ SHIN, 0 ], [ SHIN, 2 ], [ SHIN, 4 ], [ SHIN, 5 ] ] as const ).map( ( [ p, r ] ) => station( s + p, r ) ) ),
+];
+const STATIONS: readonly { part: number; ring: number }[] = stations;
+/** which hand a station is of (-1: none) */
+const HAND_OF = STATIONS.map( ( { part } ) => part === LEFT + HAND ? 0 : part === RIGHT + HAND ? 1 : - 1 );
+/** and which one's arm */
+const ARM_OF = STATIONS.map( ( { part } ) => part >= LEFT + UPPER && part <= LEFT + HAND ? 0 : part >= RIGHT + UPPER && part <= RIGHT + HAND ? 1 : - 1 );
+/** the first and the last station of each part (none: it is looked at nowhere) */
+const ENDS: readonly ( readonly number[] )[] = PARTS.map( ( _, part ) => {
+
+	const own = STATIONS.map( ( _, i ) => i ).filter( ( i ) => STATIONS[ i ].part === part ).sort( ( a, b ) => STATIONS[ a ].ring - STATIONS[ b ].ring );
+	return own.length ? [ own[ 0 ], own[ own.length - 1 ] ] : own;
+
+} );
+
+/** Where a body's parts are: its joints' turns and places, its thickness, and the middles of what is looked at. */
+class Body {
+
+	turns: ArrayLike<number> = [];
+	places: ArrayLike<number> = [];
+	volume: Volume = PERSON;
+	/** the stations' middles, and the parts' */
+	readonly at = new Float64Array( STATIONS.length * 3 );
+	private readonly middle = new Float64Array( PARTS.length * 3 );
+
+	look( turns: ArrayLike<number>, places: ArrayLike<number>, volume: Volume ): void {
+
+		this.turns = turns;
+		this.places = places;
+		this.volume = volume;
+		STATIONS.forEach( ( { part, ring }, i ) => ringAt( volume[ part ], ring, turns, places, this.at, i * 3 ) );
+		volume.forEach( ( part, i ) => middleOf( part, turns, places, this.middle, i * 3 ) );
+
+	}
+
+	/** Whether a station is near enough to a part for it to matter. */
+	near( a: number, b: number, far: number ): boolean {
+
+		const { at, middle, volume } = this, { part, ring } = STATIONS[ a ], { rings } = volume[ part ], x = at[ a * 3 ] - middle[ b * 3 ], y = at[ a * 3 + 1 ] - middle[ b * 3 + 1 ], z = at[ a * 3 + 2 ] - middle[ b * 3 + 2 ], most = volume[ b ].most + Math.max( rings[ ring * 4 + 2 ], rings[ ring * 4 + 3 ] ) + far;
+		return x * x + y * y + z * z < most * most;
+
+	}
+
+	/** How far a station's skin is from a part's. The way out of that at it goes into `_n`, how far the station's skin is
+	 * from its middle there into `reached`, and which place of the part is nearest into `spot`. */
+	gap( a: number, b: number, spot?: Float64Array ): number {
+
+		const { at, turns, places, volume } = this, { part, ring } = STATIONS[ a ], far = gapFrom( volume[ b ], turns, places, at[ a * 3 ], at[ a * 3 + 1 ], at[ a * 3 + 2 ], _n, spot );
+		return far - ( reached = ringReach( volume[ part ], ring, turns, _n ) );
+
+	}
+
+	/** How high a station's skin is, over 0. */
+	high( a: number ): number {
+
+		const { part, ring } = STATIONS[ a ];
+		return this.at[ a * 3 + 1 ] - ( reached = ringReach( this.volume[ part ], ring, this.turns, UPWARD ) );
+
+	}
+
+}
+
+let reached = 0;
+
+export class Touches {
+
+	private readonly person = new Body();
+	private readonly figure = new Body();
+	// by pair: how far apart the captured ones are, to what degree the one lies on the other, and how far apart the
+	// figure's then are to be
+	private readonly apart = new Float64Array( PAIRS.length );
+	private readonly lies = new Float64Array( PAIRS.length );
+	private readonly to = new Float64Array( PAIRS.length );
+	// and which side of the other the captured one is on, seen from that one's joint, once it is asked for
+	private readonly side = new Float64Array( PAIRS.length * 3 );
+	private readonly sided = new Uint8Array( PAIRS.length );
+	// by part: which side of the thing it has to do with (`thing`) it is to be on, seen from that (`goal`), and on its way
+	// round it to that (`round`); and how many steps ago that was last asked for
+	private readonly goal = new Float64Array( PARTS.length * 3 );
+	private readonly sides = PARTS.map( () => new Passing( 3 ) );
+	private readonly round = new Float64Array( PARTS.length * 3 );
+	private readonly asked = new Uint8Array( PARTS.length );
+	// by station of an arm: the way there from the middle of its palm, in the pose given
+	private readonly arms = new Float64Array( STATIONS.length * 3 );
+	private thing: Load | null = null;
+	private dt = 0;
+	private readonly least = new Float64Array( GROUPS * 2 );
+	private readonly sum = new Float64Array( GROUPS * 2 );
+	// the same by station and the ground
+	private readonly high = new Float64Array( LOW.length );
+	private readonly down = new Float64Array( LOW.length );
+	private readonly downTo = new Float64Array( LOW.length );
+	private free: ArrayLike<number> = [ 1, 1 ];
+	// to what degree each hand is at the face, and where its palm and its finger tips are to be from the head's middle
+	private readonly face = new Float64Array( 2 );
+	private readonly faceTo = new Float64Array( 12 );
+	// and both hands at one thing, and where the left palm is to be from the right one
+	private both = 0;
+	private readonly bothTo = new Float64Array( 3 );
+	private readonly own: Volume;
+
+	/** `own`: how thick the captured person is (legs). */
+	constructor( own: Volume = PERSON ) {
+
+		this.own = own;
+
+	}
+
+	/** A body put somewhere else. */
+	reset(): void {
+
+		this.thing = null;
+
+	}
+
+	/**
+	 * Read what is to be asked of a figure in a pose: from the captured person in his (a standard body's joints' turns and
+	 * places), and from where the figure's own parts are in it. `free`: how far each hand is free to be where the captured
+	 * one is (1), not at something of its own (0).
+	 */
+	read( dt: number, turned: ArrayLike<number>, captured: ArrayLike<number>, turns: ArrayLike<number>, places: ArrayLike<number>, volume: Volume, ground: Ground, free: ArrayLike<number> ): void {
+
+		const { person, figure, apart, lies, to, least, sum, high, down, downTo, face, faceTo, bothTo } = this;
+		person.look( turned, captured, this.own );
+		figure.look( turns, places, volume );
+		STATIONS.forEach( ( _, a ) => {
+
+			const palm = ARM_OF[ a ] < 0 ? a * 3 : AT_FACE[ ARM_OF[ a ] ][ 0 ] * 3;
+			for ( let k = 0; k < 3; k ++ ) this.arms[ a * 3 + k ] = figure.at[ a * 3 + k ] - figure.at[ palm + k ];
+
+		} );
+		this.sided.fill( 0 );
+		this.dt = dt;
+		this.free = free;
+		for ( let part = 0; part < PARTS.length; part ++ ) this.asked[ part ] = Math.min( this.asked[ part ] + 1, 2 );
+		least.fill( Infinity );
+		for ( let i = 0; i < PAIRS.length; i ++ ) {
+
+			const { a, b, hand, group } = PAIRS[ i ], far = apart[ i ] = person.near( a, b, hand < 0 ? CLEAR : BODY.from ) ? person.gap( a, b ) : Infinity;
+			if ( hand >= 0 && far < least[ group ] ) least[ group ] = far;
+
+		}
+		sum.fill( 0 );
+		for ( let i = 0; i < PAIRS.length; i ++ ) {
+
+			const { hand, group } = PAIRS[ i ];
+			lies[ i ] = hand < 0 || ! ( least[ group ] < BODY.from ) || apart[ i ] === Infinity ? 0 : Math.exp( ( least[ group ] - apart[ i ] ) / NEXT );
+			if ( lies[ i ] ) sum[ group ] += lies[ i ];
+
+		}
+		for ( let i = 0; i < PAIRS.length; i ++ ) {
+
+			const { hand, group } = PAIRS[ i ];
+			if ( ! lies[ i ] ) continue;
+			const by = degree( least[ group ], BODY ) * free[ hand ], now = this.past( i, volume, turns, places );
+			to[ i ] = now + ( Math.max( apart[ i ], 0 ) - now ) * by;
+			lies[ i ] *= Math.min( by / FULL, 1 ) / sum[ group ];
+
+		}
+		for ( let i = 0; i < LOW.length; i ++ ) {
+
+			const a = LOW[ i ], own = high[ i ] = person.high( a ), hand = HAND_OF[ a ], by = down[ i ] = degree( own, GROUND ) * ( hand < 0 ? 1 : free[ hand ] );
+			if ( ! by ) continue;
+			const now = figure.high( a ) - ground( figure.at[ a * 3 ], figure.at[ a * 3 + 2 ] );
+			downTo[ i ] = now + ( Math.max( own, 0 ) - now ) * by;
+
+		}
+		for ( let hand = 0; hand < 2; hand ++ ) {
+
+			let near = Infinity;
+			for ( const a of AT_FACE[ hand ] ) if ( person.near( a, HEAD, FACE.from ) ) near = Math.min( near, person.gap( a, HEAD ) );
+			const by = face[ hand ] = degree( near, FACE ) * free[ hand ];
+			if ( by ) AT_FACE[ hand ].forEach( ( a, k ) => {
+
+				// by the same place of the figure's head as it is by his own, and as far from it the same way
+				const { part, ring } = STATIONS[ a ], o = ( hand * 2 + k ) * 3;
+				person.gap( a, HEAD, _spot );
+				placeOn( person.volume[ HEAD ], turned, captured, _spot, 0, _s );
+				let l = 0;
+				for ( let c = 0; c < 3; c ++ ) l += ( _n[ c ] = person.at[ a * 3 + c ] - _s[ c ] ) ** 2;
+				l = Math.sqrt( l ) || 1;
+				for ( let c = 0; c < 3; c ++ ) _n[ c ] /= l;
+				l -= ringReach( person.volume[ part ], ring, turned, _n );
+				seenBy( turned, turns, volume[ HEAD ].joint, _n );
+				l = Math.max( l, 0 ) + ringReach( volume[ part ], ring, turns, _n );
+				placeOn( volume[ HEAD ], turns, places, _spot, 0, _s );
+				for ( let c = 0; c < 3; c ++ ) {
+
+					const now = figure.at[ a * 3 + c ];
+					faceTo[ o + c ] = now + ( _s[ c ] + _n[ c ] * l - now ) * by - places[ volume[ HEAD ].joint * 3 + c ];
+
+				}
+
+			} );
+
+		}
+		const [ [ l ], [ r ] ] = AT_FACE, off = ( { at }: Body, k: number ) => at[ l * 3 + k ] - at[ r * 3 + k ];
+		this.both = degree( Math.hypot( off( person, 0 ), off( person, 1 ), off( person, 2 ) ), HANDS ) * free[ 0 ] * free[ 1 ];
+		if ( this.both ) for ( let k = 0; k < 3; k ++ ) bothTo[ k ] = off( figure, k ) + ( off( person, k ) - off( figure, k ) ) * this.both;
+
+	}
+
+	/** Ask it of the pose as it now is. */
+	ask( fit: Fit, volume: Volume, ground: Ground ): void {
+
+		const { figure, apart, lies, to, high, down, downTo, free, face, faceTo, bothTo } = this, { turns, places } = fit, { at } = figure;
+		figure.look( turns, places, volume );
+		for ( let i = 0; i < PAIRS.length; i ++ ) {
+
+			const { a, b, soft } = PAIRS[ i ], by = lies[ i ], on = PARTS[ STATIONS[ a ].part ];
+			if ( ! by && ! figure.near( a, b, CLEAR + SOFT ) ) continue;
+			const least = Math.min( Math.max( apart[ i ], - DEEP ), soft ? 0 : CLEAR );
+			if ( by ) {
+
+				const now = this.past( i, volume, turns, places );
+				for ( let k = 0; k < 3; k ++ ) _p[ k ] = at[ a * 3 + k ] - _n[ k ] * reached;
+				fit.pull( on, _p[ 0 ], _p[ 1 ], _p[ 2 ], _n, 1 );
+				fit.pull( PARTS[ b ], _p[ 0 ], _p[ 1 ], _p[ 2 ], _n, - 1 );
+				fit.end( now - Math.max( to[ i ], least ), AT * by );
+
+			}
+			const now = figure.gap( a, b );
+			if ( now >= least + SOFT ) continue;
+			const over = this.beside( i, now, volume, turns, places ) - least;
+			if ( over >= SOFT ) continue;
+			for ( let k = 0; k < 3; k ++ ) _p[ k ] = at[ a * 3 + k ] - _n[ k ] * reached;
+			fit.pull( on, _p[ 0 ], _p[ 1 ], _p[ 2 ], _n, 1 );
+			fit.pull( PARTS[ b ], _p[ 0 ], _p[ 1 ], _p[ 2 ], _n, - 1 );
+			fit.keep( over, OUT );
+
+		}
+		for ( let i = 0; i < LOW.length; i ++ ) {
+
+			const a = LOW[ i ], by = down[ i ], x = at[ a * 3 ], z = at[ a * 3 + 2 ];
+			if ( ! by && at[ a * 3 + 1 ] > 0.25 ) continue;
+			// (a hand at a thing may be at the ground it lies on, and what is as near the ground when it stands, as an ankle may be)
+			const { part, ring } = STATIONS[ a ], now = figure.high( a ) - ground( x, z ), hand = HAND_OF[ a ], least = Math.min( Math.max( high[ i ], - DEEP ), hand < 0 ? CLEAR : CLEAR * free[ hand ], volume[ part ].stands[ ring ] - SOFT );
+			if ( by ) {
+
+				fit.pull( PARTS[ part ], x, at[ a * 3 + 1 ] - reached, z, UPWARD, 1 );
+				fit.end( now - Math.max( downTo[ i ], least ), AT * Math.min( by / FULL, 1 ) );
+
+			}
+			if ( now >= least + SOFT ) continue;
+			fit.pull( PARTS[ part ], x, at[ a * 3 + 1 ] - reached, z, UPWARD, 1 );
+			fit.keep( now - least, OUT );
+
+		}
+		for ( let hand = 0; hand < 2; hand ++ ) if ( face[ hand ] ) AT_FACE[ hand ].forEach( ( a, k ) => {
+
+			const o = ( hand * 2 + k ) * 3, joint = volume[ HEAD ].joint;
+			this.apartBy( fit, a, joint, at[ a * 3 ], at[ a * 3 + 1 ], at[ a * 3 + 2 ], at[ a * 3 ] - places[ joint * 3 ] - faceTo[ o ], at[ a * 3 + 1 ] - places[ joint * 3 + 1 ] - faceTo[ o + 1 ], at[ a * 3 + 2 ] - places[ joint * 3 + 2 ] - faceTo[ o + 2 ], AT * Math.min( face[ hand ] / FULL, 1 ) );
+
+		} );
+		if ( this.both ) {
+
+			const [ [ l ], [ r ] ] = AT_FACE, off = ( k: number ) => at[ l * 3 + k ] - at[ r * 3 + k ] - bothTo[ k ];
+			this.apartBy( fit, l, PARTS[ STATIONS[ r ].part ], at[ r * 3 ], at[ r * 3 + 1 ], at[ r * 3 + 2 ], off( 0 ), off( 1 ), off( 2 ), AT * Math.min( this.both / FULL, 1 ) );
+
+		}
+
+	}
+
+	// Which side of the other the captured one of a pair is on, as the figure has that: into `_c`.
+	private sideFor( i: number, turns: ArrayLike<number> ): void {
+
+		const { person, side, sided } = this, { a, b } = PAIRS[ i ], joint = PARTS[ b ] * 4;
+		if ( ! sided[ i ] ) {
+
+			_c.set( _n );
+			const was = reached;
+			person.gap( a, b );
+			seenFrom( side, i * 3, person.turns, joint, _n, 0 );
+			_n.set( _c );
+			reached = was;
+			sided[ i ] = 1;
+
+		}
+		turn( _c, 0, turns, joint, side, i * 3 );
+
+	}
+
+	// How far a pair of the figure is apart by the way in `_n`; what the station reaches that way goes into `reached`.
+	private by( i: number, volume: Volume, turns: ArrayLike<number>, places: ArrayLike<number> ): number {
+
+		const { at } = this.figure, { a, b } = PAIRS[ i ], { part, ring } = STATIONS[ a ];
+		reached = ringReach( volume[ part ], ring, turns, _n );
+		return pastPart( volume[ b ], turns, places, at[ a * 3 ], at[ a * 3 + 1 ], at[ a * 3 + 2 ], _n ) - reached;
+
+	}
+
+	// The same by the captured side, which is then in `_n`.
+	private past( i: number, volume: Volume, turns: ArrayLike<number>, places: ArrayLike<number> ): number {
+
+		this.sideFor( i, turns );
+		_n.set( _c );
+		return this.by( i, volume, turns, places );
+
+	}
+
+	// How far a station is out of a part (`now`, by the shortest way, which is in `_n`), on the captured side of it: where the
+	// shortest way leads elsewhere, by that side, which is then in `_n`, as is what the station reaches that way in
+	// `reached`.
+	private beside( i: number, now: number, volume: Volume, turns: ArrayLike<number>, places: ArrayLike<number> ): number {
+
+		if ( now >= 0 ) return now;
+		this.sideFor( i, turns );
+		return aside( _n, _c, now, smooth( - now / INTO ), () => this.by( i, volume, turns, places ) );
+
+	}
+
+	/** Ask of the pose as it now is (`ask` has looked at it) that the body and a thing stay out of each other: what it holds,
+	 * which goes with a joint of it or by itself (`goes`: Fit.ts), or what lies there (null). `now`: where the thing is and
+	 * how it is turned (legs), and `given`: where it would be if the captured person had it. A part is to be on the side of
+	 * it that his is on; an arm on the one it comes to its hand's place on it from (`spots`), by its share, and as long as it
+	 * is hardly in it by the shortest way out. Where one is on another side, it goes round the thing to that, and never
+	 * through it; an arm is there by the time its hand is (`comes`: the seconds that has until then). */
+	clear( fit: Fit, load: Load, leg: number, now: Lying, given: Lying, goes: number | null, share: ArrayLike<number>, spots: readonly { on: ArrayLike<number> }[], comes: ArrayLike<number> ): void {
+
+		const { at, turns, volume } = this.figure, { round, asked } = this, { mid, turned } = now, most = Math.hypot( load.half[ 0 ], load.half[ 1 ], load.half[ 2 ] ) / leg;
+		if ( load !== this.thing ) asked.fill( 2 );
+		this.thing = load;
+		[ LEFT, RIGHT ].forEach( ( own, hand ) => {
+
+			if ( comes[ hand ] < Infinity ) for ( const part of [ own + UPPER, own + FORE ] ) if ( asked[ part ] ) this.sideTo( part, load, leg, now, given, share, spots, comes );
+
+		} );
+		for ( let a = 0; a < STATIONS.length; a ++ ) {
+
+			const { part, ring } = STATIONS[ a ], { rings } = volume[ part ], hand = HAND_OF[ a ], wide = Math.max( rings[ ring * 4 + 2 ], rings[ ring * 4 + 3 ] ) + BESIDE + SOFT;
+			if ( PARTS[ part ] === goes ) continue;
+			for ( let k = 0; k < 3; k ++ ) _p[ k ] = at[ a * 3 + k ] - mid[ k ];
+			if ( _p[ 0 ] * _p[ 0 ] + _p[ 1 ] * _p[ 1 ] + _p[ 2 ] * _p[ 2 ] > ( most + wide ) ** 2 ) continue;
+			seenFrom( _p, 0, turned, 0, _p, 0 );
+			const far = outOf( load, leg, _p, _s );
+			if ( far > wide ) continue;
+			const own = hand < 0 ? 0 : share[ hand ];
+			// (how far it reaches the way that is in `_s`, which goes into `_n` as it is in the world)
+			let reach = 0;
+			const reaches = () => {
+
+				turn( _n, 0, turned, 0, _s, 0 );
+				return reach = ringReach( volume[ part ], ring, turns, _n );
+
+			};
+			let over = far - reaches();
+			if ( over >= BESIDE + SOFT ) continue;
+			if ( asked[ part ] ) this.sideTo( part, load, leg, now, given, share, spots, comes );
+			over = aside( _s, round.subarray( part * 3, part * 3 + 3 ), over, ARM_OF[ a ] < 0 ? 1 : smooth( - over / INTO ), () => _p[ 0 ] * _s[ 0 ] + _p[ 1 ] * _s[ 1 ] + _p[ 2 ] * _s[ 2 ] - reachOf( load, _s[ 0 ], _s[ 1 ], _s[ 2 ] ) / leg - reaches() ) - BESIDE + ( BESIDE + HOLDS ) * own;
+			if ( over >= SOFT ) continue;
+			for ( let k = 0; k < 3; k ++ ) _p[ k ] = at[ a * 3 + k ] - _n[ k ] * reach;
+			fit.pull( PARTS[ part ], _p[ 0 ], _p[ 1 ], _p[ 2 ], _n, 1 );
+			if ( goes !== null ) fit.pull( goes, _p[ 0 ], _p[ 1 ], _p[ 2 ], _n, - 1 );
+			fit.keep( over, OUT * ( 1 - own * own ) );
+
+		}
+
+	}
+
+	// Which side of a thing a part is to be on, in this step: the one by which the captured one is furthest out of it.
+	private sideTo( part: number, load: Load, leg: number, { mid, turned }: Lying, given: Lying, share: ArrayLike<number>, spots: readonly { on: ArrayLike<number> }[], comes: ArrayLike<number> ): void {
+
+		const { person, figure: { at, turns, volume }, arms, round, goal, asked, dt } = this, side = this.sides[ part ], o = part * 3, own = ARM_OF[ ENDS[ part ][ 0 ] ];
+		// (it goes round it as any part goes that far)
+		const goes = ( from: ArrayLike<number> | null ) => side.step( dt, _c, from, null, Math.min( from ? side.needs( _c, Math.hypot( load.half[ 0 ], load.half[ 1 ], load.half[ 2 ] ) / leg, from ) : Math.max( side.left - dt, 0 ), own < 0 ? Infinity : comes[ own ] ) );
+		ENDS[ part ].forEach( ( e, i ) => {
+
+			const arm = ARM_OF[ e ], own = arm < 0 ? 0 : comes[ arm ] < Infinity ? 1 : Math.min( share[ arm ], 1 ), out = i ? _b : _a;
+			for ( let k = 0; k < 3; k ++ ) out[ k ] = person.at[ e * 3 + k ] - given.mid[ k ];
+			seenFrom( out, 0, given.turned, 0, out, 0 );
+			if ( ! own ) return;
+			seenFrom( _c, 0, given.turned, 0, arms, e * 3 );
+			for ( let k = 0; k < 3; k ++ ) out[ k ] += ( spots[ arm ].on[ k ] + _c[ k ] - out[ k ] ) * own;
+
+		} );
+		const known = asked[ part ] < 2;
+		sideOf( load, leg, _a, _b, _c, known ? goal.subarray( o, o + 3 ) : null, STAYS );
+		if ( ! known ) {
+
+			// (it comes to it on the side it is on)
+			let out = true;
+			ENDS[ part ].forEach( ( e, i ) => {
+
+				const from = i ? _b : _a;
+				for ( let k = 0; k < 3; k ++ ) from[ k ] = at[ e * 3 + k ] - mid[ k ];
+				seenFrom( from, 0, turned, 0, from, 0 );
+				const far = outOf( load, leg, from, _d );
+				turn( _e, 0, turned, 0, _d, 0 );
+				if ( far < ringReach( volume[ part ], STATIONS[ e ].ring, turns, _e ) - DEEP ) out = false;
+
+			} );
+			if ( out ) {
+
+				sideOf( load, leg, _a, _b, _d );
+				goes( _d );
+
+			} else side.set( _c );
+
+		} else goes( _c[ 0 ] * goal[ o ] + _c[ 1 ] * goal[ o + 1 ] + _c[ 2 ] * goal[ o + 2 ] < Math.cos( ANOTHER ) ? side.now : null );
+		goal.set( _c, o );
+		asked[ part ] = 0;
+		const { now } = side, l = Math.hypot( now[ 0 ], now[ 1 ], now[ 2 ] );
+		for ( let k = 0; k < 3; k ++ ) round[ o + k ] = l > 0.1 ? now[ k ] / l : _c[ k ];
+
+	}
+
+	// a station is `x, y, z` further from a point that goes with a joint than it is to be
+	private apartBy( fit: Fit, a: number, joint: number, px: number, py: number, pz: number, x: number, y: number, z: number, weight: number ): void {
+
+		const { at } = this.figure, on = PARTS[ STATIONS[ a ].part ], off = [ x, y, z ];
+		for ( let k = 0; k < 3; k ++ ) {
+
+			fit.pull( on, at[ a * 3 ], at[ a * 3 + 1 ], at[ a * 3 + 2 ], AXES[ k ], 1 );
+			fit.pull( joint, px, py, pz, AXES[ k ], - 1 );
+			fit.end( off[ k ], weight );
+
+		}
+
+	}
+
+}
+
+/** The shortest way out of something, `out`, turned toward the side of it that one is to be on, where it leads elsewhere, by
+ * a share of that (`share`). `now`: how far out one is by it; returns how far by the way it is then, which `past` says. */
+function aside( out: Float64Array, side: ArrayLike<number>, now: number, share: number, past: () => number ): number {
+
+	const alike = out[ 0 ] * side[ 0 ] + out[ 1 ] * side[ 1 ] + out[ 2 ] * side[ 2 ];
+	if ( alike >= ALIKE || ! ( share > 0 ) ) return now;
+	const by = smooth( ( ALIKE - alike ) / ALIKE ) * share;
+	let l = 0;
+	for ( let k = 0; k < 3; k ++ ) l += ( out[ k ] += ( side[ k ] - out[ k ] ) * by ) ** 2;
+	l = Math.sqrt( l ) || 1;
+	for ( let k = 0; k < 3; k ++ ) out[ k ] /= l;
+	return now + ( past() - now ) * by;
+
+}
+
+/** A way seen from a joint of one body, as the other's has it: in place. */
+function seenBy( was: ArrayLike<number>, is: ArrayLike<number>, joint: number, way: Float64Array ): void {
+
+	seenFrom( way, 0, was, joint * 4, way, 0 );
+	turn( way, 0, is, joint * 4, way, 0 );
+
+}
+
+const UPWARD = [ 0, 1, 0 ] as const, AXES = [ [ 1, 0, 0 ], UPWARD, [ 0, 0, 1 ] ] as const;
+const _n = new Float64Array( 3 ), _d = new Float64Array( 3 ), _e = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 ), _c = new Float64Array( 3 ), _p = new Float64Array( 3 ), _s = new Float64Array( 3 ), _spot = new Float64Array( 4 );

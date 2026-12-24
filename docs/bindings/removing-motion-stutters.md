@@ -24,7 +24,7 @@ Contents: [Drawn state](#drawn-state), [Thresholds](#thresholds), [Trace](#trace
   last two steps (its fields in `ShoreCrabs.ts` `SAMPLE`), and `placeOf`, where the page draws
   it (a coconut crab or a lobster backed into its den). The crabs step 60 times a second (`RATE`).
 - The islanders: `packages/game/view/Drawn.ts` steps a `Performer` (`packages/motion/Performer.ts`), whose
-  `place`, `turns` and `places` are what the page draws. `tools/game/verify-bodies.mjs` steps them
+  `shown` (`Shown.ts`) is what the page draws. `tools/game/verify-bodies.mjs` steps them
   with the simulation at 60 frames a second and reads every joint; its header holds its limits. How
   such a figure is built is [another skill's](building-motion-libraries.md).
 - `tools/island/verify-sea-life.mjs` reads them every frame of its first run at 60 frames a second:

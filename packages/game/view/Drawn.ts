@@ -37,8 +37,6 @@ export type Mover = Readonly<Pick<Villager, 'pos' | 'prev' | 'path' | 'facing' |
 
 /** game ticks a second at the game's usual pace: a game run quicker shows its people move quicker */
 const USUAL = 60;
-/** the longest step a body is posed by (s) */
-const STEP = 1 / 30;
 /** seconds a gesture is held once its movement is reached, and those after which one that has not
  * been reached is given up */
 const HELD = 0.5, GIVEN_UP = 5;
@@ -66,7 +64,7 @@ export class Drawn {
 	private readonly intent: Intent = { way: 'free', by: 'free', to: null, load: null, lies: null, where: ( ahead, out ) => {
 
 		const { way } = this;
-		let left = this.pace * ahead, x = way[ 0 ], z = way[ 1 ];
+		let left = this.pace * Math.max( ahead, 0 ), x = way[ 0 ], z = way[ 1 ];
 		for ( let i = 2; i < way.length; i += 2 ) {
 
 			const dx = way[ i ] - x, dz = way[ i + 1 ] - z, d = Math.hypot( dx, dz );
@@ -135,8 +133,8 @@ export class Drawn {
 		const end = { x: way[ way.length - 2 ], z: way[ way.length - 1 ], turn: facing };
 		intent.to = gesture?.to ?? ( rest?.posture ? rest.seat ?? null : end );
 
-		const at = intent.to ?? end;
-		if ( this.fresh || Math.hypot( performer.place.x - way[ 0 ], performer.place.z - way[ 1 ] ) > LOST ) {
+		const at = intent.to ?? end, { shown } = performer, { place } = shown;
+		if ( this.fresh || Math.hypot( place.x - way[ 0 ], place.z - way[ 1 ] ) > LOST ) {
 
 			this.gesture = null;
 			performer.put( intent.way === 'free' ? { x, z, turn: facing } : at, intent.way, this.pick, load, ground );
@@ -144,18 +142,18 @@ export class Drawn {
 			performer.step( 1e-3, intent, ground );
 
 		}
-		for ( let left = dt * quick; left > 1e-6; left -= STEP ) performer.step( Math.min( left, STEP ), intent, ground );
+		performer.step( dt * quick, intent, ground );
 		if ( gesture && dt > 0 ) {
 
-			if ( performer.shows === gesture.way ) gesture.left -= dt * quick;
+			if ( shown.way === gesture.way ) gesture.left -= dt * quick;
 			gesture.waited += dt * quick;
 			if ( gesture.left <= 0 || gesture.waited > GIVEN_UP ) this.gesture = null;
 
 		}
-		this.x = performer.place.x;
-		this.z = performer.place.z;
-		this.y = performer.height;
-		this.heading = performer.place.turn;
+		this.x = place.x;
+		this.z = place.z;
+		this.y = shown.height;
+		this.heading = place.turn;
 
 	}
 

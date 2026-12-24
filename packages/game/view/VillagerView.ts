@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { J, type Load, type Performer } from '../../motion/index.ts';
+import { J, type Load, type Shown } from '../../motion/index.ts';
 import { FIGURE_HEIGHT, type Villager as Figure, TRAMPLE, type TrampleWalker } from '../../island/index.ts';
 import type { Sex } from '../../island/land.ts';
 import { weightOfKind } from '../sim/items.ts';
@@ -171,7 +171,7 @@ export class VillagerView implements TrampleWalker {
 		const ground = ( x: number, z: number ) => grid.height( x, z ) + above( x, z );
 		const load = carry ? carriedOf( carry ).load : null, at = this.heap?.at;
 		drawn.step( v, alpha, rest, load, at ? { x: at.x, z: at.z, turn: at.turn + Math.PI / 2 } : null, gameDt, this.ticksPerSecond, ground, kindOf );
-		const { root } = this, body = drawn.performer, height = f ? f.height : FIGURE_HEIGHT;
+		const { root } = this, body = drawn.performer?.shown, height = f ? f.height : FIGURE_HEIGHT;
 		root.position.set( drawn.x, drawn.y, drawn.z );
 		root.rotation.set( body ? - Math.atan( body.tilt[ 0 ] ) : 0, drawn.heading, body ? Math.atan( body.tilt[ 1 ] ) : 0, 'YXZ' );
 		this.centre.copy( root.position ).y += height / 2;
@@ -179,7 +179,7 @@ export class VillagerView implements TrampleWalker {
 		if ( f && body ) {
 
 			f.rig.pose( body );
-			this.carry( body.hands );
+			this.carry( body );
 			if ( this.pieceOf === load ) this.bears = carry;
 			else if ( ! this.pieceOf ) this.bears = null;
 			root.updateMatrixWorld( true );
@@ -196,7 +196,7 @@ export class VillagerView implements TrampleWalker {
 	}
 
 	// The piece drawn where the body has its load.
-	private carry( { load, at, turned }: Performer[ 'hands' ] ): void {
+	private carry( { load, at, turned }: Shown ): void {
 
 		const { root } = this;
 		if ( load !== this.pieceOf ) {

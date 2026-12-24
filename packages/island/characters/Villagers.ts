@@ -371,17 +371,18 @@ export class Villagers implements TrampleWalker {
 		while ( time - this.played > 1e-6 ) {
 
 			const step = Math.min( time - this.played, STEP );
+			this.played += step;
 			const p = this.at( this.played, _track ), way = this.path.getTangentAt( this.along( this.played ) );
 			this.to.x = p.x;
 			this.to.z = p.z;
 			this.to.turn = Math.atan2( way.x, way.z );
 			performer.step( step, intent, this.ground );
-			this.played += step;
 
 		}
-		walker.rig.pose( performer );
-		walker.group.position.set( performer.place.x, performer.height, performer.place.z );
-		walker.group.rotation.y = performer.place.turn;
+		const { shown } = performer;
+		walker.rig.pose( shown );
+		walker.group.position.set( shown.place.x, shown.height, shown.place.z );
+		walker.group.rotation.y = shown.place.turn;
 
 	}
 

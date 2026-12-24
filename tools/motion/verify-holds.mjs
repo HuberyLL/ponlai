@@ -44,14 +44,14 @@
 import '../kit/help.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { THINGS } from '../../app/motions/things.ts';
+import { THINGS, fits } from '../../app/motions/things.ts';
 import { Choice, Performer, holdOf, readLibrary, singly } from '../../packages/motion/index.ts';
-import { pointOf } from '../../packages/motion/Arm.ts';
 import { BONES } from '../../packages/motion/Fingers.ts';
-import { gapTo } from '../../packages/motion/Load.ts';
-import { COUNT, J, JOINTS, PARENT, STANDARD } from '../../packages/motion/Skeleton.ts';
-import { from, mul, seenFrom, toVector, turn, wrap } from '../../packages/motion/quat.ts';
+import { J, STANDARD } from '../../packages/motion/Skeleton.ts';
+import { turn } from '../../packages/motion/quat.ts';
 import { assert, assertions } from '../kit/assert-count.mjs';
+import { Aloof, Snatching, Through, Unturned, after, bodyWith, nothing, twisted } from './faults.mjs';
+import { HANDS, Seen } from './seen.mjs';
 
 const ROOT = resolve( import.meta.dirname, '../..' ), DT = 1 / 60, WALK = 1.3;
 /** the hip joints' height of a grown body (m) */
@@ -70,8 +70,6 @@ const OFF = 0.015, LOOSE = 0.15, FACED = 0.5, AWAY = 0.17, TOUCHING = 3;
 const TILTED = 0.05, LOADED = 2, JUMP = 4, JERK = 16, WRUNG = 1.3, BENT = 1.25;
 /** m; legs; m */
 const INSIDE = 0.06, STOOPED = 0.05, LAID = 0.005;
-/** half as wide as this (legs) a thing is more than a body's arms go round: no one is asked to carry it */
-const ROUND = 0.36;
 
 // A grown person's fingers (Fingers.ts), the left hand's: each one's root from the wrist, the way it is straight and
 // the way it bends to, and its bones' lengths (m, at legs of 0.94 m).
@@ -86,8 +84,6 @@ const hand = ( flip ) => [
 
 } );
 const FINGERS = [ hand( 1 ), hand( - 1 ) ], NEAR = 0.006;
-/** legs */
-const THICK = 0.04;
 /** the way it walks (m), and when it sets off (s) */
 const LINE = [ [ 0, 0 ], [ 0, 3 ], [ 3, 3 ], [ 3, 6 ] ], GOES = 7;
 function along( far, out ) {
@@ -120,108 +116,55 @@ export function play( choice, load, { pick = 0.35, leg = LEG, leftHanded = false
 	me.put( { x: 0, z: 0, turn: 0 }, 'free', pick, null, ground );
 	const hold = holdOf( load, leg ), one = singly( hold ), STOP = GOES + 9 / WALK + 1, END = STOP + LET + 1;
 	const r = { hold, leg, frames: 0, taken: Infinity, let: Infinity, palms: [], facing: [], fingers: [], tilt: 0, load: [ 0, 0 ], joint: [ 0, '', 0 ], jerk: [ 0, '', 0 ], wrung: 0, bent: 0, inside: 0, lies: 0, stoops: [], marks: 0 };
-	const palm = new Float64Array( 3 ), q = [ 0, 0, 0, 0 ], v = [ 0, 0, 0 ], w = [ 0, 0, 0 ];
-	let last = null, had = false;
+	const seen = new Seen( DT, me.body ), w = [ 0, 0, 0 ];
+	let had = false;
 	for ( let n = 0; n < END / DT; n ++ ) {
 
 		const t = n * DT, far = ( s ) => Math.max( Math.min( s, STOP ) - GOES, 0 ) * WALK;
 		me.step( DT, { way: 'free', by: 'free', load: t > 1 && t < STOP ? lies : null, to: t < GOES ? { x: 0, z: 0, turn: 0 } : { x: 3, z: 6, turn: 0 }, where: ( a, out ) => along( far( t + a ), out ) }, ground );
-		const { hands, place, turns, places } = me, { held, at, turned } = hands;
+		const { hands, shown } = me, { turns, places, held, at, turned } = shown;
 		r.frames ++;
 		if ( held && ! had && r.taken === Infinity ) r.taken = t - 1;
 		if ( ! held && had ) r.let = t - STOP;
 		had = held;
 
 		// how each joint, and what is held, goes on from the last frame
-		const c = Math.cos( place.turn ), s = Math.sin( place.turn ), now = { at: new Float64Array( COUNT * 3 ), bends: new Float64Array( COUNT * 4 ), rate: null, spin: null, load: hands.load ? Float64Array.from( at ) : null, goes: null };
-		for ( let j = 0; j < COUNT; j ++ ) {
-
-			const [ x, y, z ] = places.subarray( j * 3, j * 3 + 3 );
-			now.at.set( [ place.x + x * c + z * s, y, place.z + z * c - x * s ], j * 3 );
-			if ( j ) from( now.bends, j * 4, turns, PARENT[ j ] * 4, turns, j * 4 );
-
-		}
-		for ( const x of now.at ) r.marks = ( r.marks * 31 + Math.fround( x ) * 1e6 ) % 1e9;
-		if ( last ) {
-
-			now.rate = now.at.map( ( x, i ) => ( x - last.at[ i ] ) / DT );
-			now.spin = new Float64Array( COUNT * 3 );
-			for ( let j = 1; j < COUNT; j ++ ) {
-
-				from( q, 0, last.bends, j * 4, now.bends, j * 4 );
-				toVector( now.spin, j * 3, q, 0 );
-
-			}
-			if ( now.load && last.load ) now.goes = now.load.map( ( x, k ) => ( x - last.load[ k ] ) / DT );
-			const by = ( a, b, o ) => Math.hypot( a[ o ] - b[ o ], a[ o + 1 ] - b[ o + 1 ], a[ o + 2 ] - b[ o + 2 ] );
-			if ( last.rate ) for ( let j = 0; j < COUNT; j ++ ) {
-
-				const jump = by( now.rate, last.rate, j * 3 ), jerk = by( now.spin, last.spin, j * 3 ) / DT;
-				if ( jump > r.joint[ 0 ] ) r.joint = [ jump, JOINTS[ j ], t ];
-				if ( jerk > r.jerk[ 0 ] ) r.jerk = [ jerk, JOINTS[ j ], t ];
-
-			}
-			if ( now.goes && last.goes && by( now.goes, last.goes, 0 ) > r.load[ 0 ] ) r.load = [ by( now.goes, last.goes, 0 ), t ];
-
-		}
-		last = now;
-		for ( const h of [ J.leftHand * 4, J.rightHand * 4 ] ) {
-
-			r.wrung = Math.max( r.wrung, Math.abs( wrap( 2 * Math.atan2( now.bends[ h ], now.bends[ h + 3 ] ) ) ) );
-			r.bent = Math.max( r.bent, 2 * Math.acos( Math.min( Math.hypot( now.bends[ h ], now.bends[ h + 3 ] ), 1 ) ) );
-
-		}
+		seen.read( shown, shown.load && load );
+		for ( const x of seen.at ) r.marks = ( r.marks * 31 + Math.fround( x ) * 1e6 ) % 1e9;
+		if ( seen.jump[ 0 ] > r.joint[ 0 ] ) r.joint = [ ...seen.jump, t ];
+		if ( seen.jerk[ 0 ] > r.jerk[ 0 ] ) r.jerk = [ ...seen.jerk, t ];
+		if ( seen.flung > r.load[ 0 ] ) r.load = [ seen.flung, t ];
+		r.wrung = Math.max( r.wrung, seen.wrung );
+		r.bent = Math.max( r.bent, seen.bent );
 		// (no part of it is in the ground; and off the hands it lies on it)
-		if ( hands.load ) {
+		if ( shown.load ) {
 
-			const [ wide, tall, long ] = load.half.map( ( half, k ) => {
-
-				turn( v, 0, turned, 0, [ + ( k === 0 ), + ( k === 1 ), + ( k === 2 ) ], 0 );
-				return Math.abs( v[ 1 ] ) * half;
-
-			} ), low = at[ 1 ] - ( load.shape === 'ball' ? load.half[ 1 ] : wide + tall + long );
+			const low = Math.min( ...seen.lies( () => 0 ) );
 			r.lies = Math.max( r.lies, held ? - low : Math.abs( low ) );
 
 		}
 		if ( ! held ) continue;
 
-		// it as seen from the body, and how far points of the body are from its surface
-		const X = at[ 0 ] - place.x, Z = at[ 2 ] - place.z, mid = [ X * c - Z * s, at[ 1 ], X * s + Z * c ], yaw = [ 0, Math.sin( place.turn / 2 ), 0, Math.cos( place.turn / 2 ) ];
-		const seen = ( point, about, out ) => {
-
-			for ( let k = 0; k < 3; k ++ ) out[ k ] = point[ k ] - about[ k ];
-			turn( out, 0, yaw, 0, out, 0 );
-			seenFrom( out, 0, turned, 0, out, 0 );
-			return out;
-
-		};
-		const gap = ( point, by ) => gapTo( load, ...seen( point, mid, v ), by ), walks = t > GOES && t < STOP - 0.5;
 		// (what lies on the shoulder the other hand steadies where the captured one does)
-		const lead = leftHanded ? 0 : 1, holding = one || hold === 'shoulder' && hands.share[ 1 - lead ] < 0.95 ? [ lead ] : [ 0, 1 ], legs = places.map( ( x ) => x / leg );
+		const walks = t > GOES && t < STOP - 0.5, lead = leftHanded ? 0 : 1, holding = one || hold === 'shoulder' && hands.share[ 1 - lead ] < 0.95 ? [ lead ] : [ 0, 1 ];
 		let off = 0, faces = 1, touch = 0;
 		for ( const i of holding ) {
 
-			const h = i ? J.rightHand : J.leftHand;
-			pointOf( turns, legs, i, one ? hands.tool : [ 0.1, - 0.02, 0 ], palm );
-			for ( let k = 0; k < 3; k ++ ) palm[ k ] *= leg;
-			const here = gap( palm, one ), e = 1e-3;
-			off = Math.max( off, Math.abs( here - ( one ? hands.apart * leg : 0 ) ) );
-			turn( w, 0, turns, h * 4, [ 0, - 1, 0 ], 0 );
-			// (the way to it from the back of the hand: down the slope of that distance)
-			const back = Array.from( palm, ( x, k ) => x - w[ k ] * THICK * leg ), slope = [ 0, 1, 2 ].map( ( k ) => ( gap( back, one ) - gap( back.map( ( x, m ) => m === k ? x + e : x ), one ) ) / e ), steep = Math.hypot( ...slope ) || 1;
-			faces = Math.min( faces, w.reduce( ( sum, x, k ) => sum + x * slope[ k ] / steep, 0 ) );
+			const h = HANDS[ i ], palm = seen.palm( i, one ? hands.tool : undefined, one );
+			off = Math.max( off, Math.abs( palm.off - ( one ? hands.apart * leg : 0 ) ) );
+			faces = Math.min( faces, palm.faces );
 			FINGERS[ i ].forEach( ( { base, straight, bends, lengths, rest, thick }, f ) => {
 
 				const root = [ ...base ];
 				let a = 0, near = Infinity;
 				for ( let k = 0; k < BONES; k ++ ) {
 
-					a += rest[ k ] + me.bends[ ( i * 5 + f ) * 3 + k ];
+					a += rest[ k ] + shown.bends[ ( i * 5 + f ) * 3 + k ];
 					const bone = root.map( ( _, m ) => ( straight[ m ] * Math.cos( a ) + bends[ m ] * Math.sin( a ) ) * lengths[ k ] );
 					for ( const u of [ 0.5, 1 ] ) {
 
 						turn( w, 0, turns, h * 4, root.map( ( x, m ) => x + bone[ m ] * u ), 0 );
-						near = Math.min( near, gap( w.map( ( x, m ) => x * leg + places[ h * 3 + m ] ), one ) );
+						near = Math.min( near, seen.gap( w.map( ( x, m ) => x * leg + places[ h * 3 + m ] ), one ) );
 
 					}
 					bone.forEach( ( x, m ) => root[ m ] += x );
@@ -245,16 +188,16 @@ export function play( choice, load, { pick = 0.35, leg = LEG, leftHanded = false
 		for ( const [ a, b, wide ] of [ [ 'UpperLeg', 'LowerLeg', 0.08 ], [ 'LowerLeg', 'Foot', 0.055 ] ] ) for ( const side of [ 'left', 'right' ] ) for ( const u of [ 0, 0.25, 0.5, 0.75 ] ) {
 
 			const p = J[ side + a ] * 3, o = J[ side + b ] * 3;
-			inside = Math.max( inside, wide * leg - gap( [ 0, 1, 2 ].map( ( k ) => places[ p + k ] + ( places[ o + k ] - places[ p + k ] ) * u ) ) );
+			inside = Math.max( inside, wide * leg - seen.gap( [ 0, 1, 2 ].map( ( k ) => places[ p + k ] + ( places[ o + k ] - places[ p + k ] ) * u ) ) );
 
 		}
 		if ( walks ) {
 
-			r.stoops.push( hands.stoop );
+			r.stoops.push( - me.whole.way[ 1 ] );
 			r.inside = Math.max( r.inside, inside );
 
 		}
-		if ( trace && n % 6 === 0 ) console.log( [ t.toFixed( 1 ), me.shows ?? '-', me.moves, `at ${ Array.from( at, ( x ) => x.toFixed( 2 ) ) }`, `palm ${ ( off * 1e3 ).toFixed( 0 ) } mm`, `faces ${ faces.toFixed( 2 ) }`, `fingers ${ touch }`, `leg ${ ( inside * 1e3 ).toFixed( 0 ) } mm`, `stoop ${ hands.stoop.toFixed( 2 ) }` ].join( '\t' ) );
+		if ( trace && n % 6 === 0 ) console.log( [ t.toFixed( 1 ), shown.way ?? '-', me.moves, `at ${ Array.from( at, ( x ) => x.toFixed( 2 ) ) }`, `palm ${ ( off * 1e3 ).toFixed( 0 ) } mm`, `faces ${ faces.toFixed( 2 ) }`, `fingers ${ touch }`, `leg ${ ( inside * 1e3 ).toFixed( 0 ) } mm`, `lower ${ ( - me.whole.way[ 1 ] ).toFixed( 2 ) }` ].join( '\t' ) );
 
 	}
 	return r;
@@ -299,54 +242,24 @@ const RULES = {
 };
 const judge = ( r ) => Object.entries( RULES ).filter( ( [ , [ of, most ] ] ) => ! ( of( r ) <= most ) ).map( ( [ rule, [ of, most ] ] ) => `${ rule }: ${ of( r ).toFixed( 3 ) }, at most ${ most }` );
 
-// ---- the planted faults: a body is a Performer with parts of its hands replaced
-const with_ = ( change ) => class extends Performer {
+// ---- the planted faults (faults.mjs)
+const Stooping = bodyWith( ( hands ) => after( hands, 'ask', ( fit ) => {
 
-	constructor( ...a ) {
+	if ( ! hands.held ) return;
+	fit.pull( J.hips, 0, 0, 0, UP, 1 );
+	fit.end( fit.way[ 1 ] + 0.2, 1000 );
 
-		super( ...a );
-		change( this.hands, this );
-
-	}
-
-};
-const Snatching = with_( ( hands ) => {
-
-	const fits = hands.fit.bind( hands );
-	hands.fit = ( ...a ) => {
-
-		fits( ...a );
-		if ( hands.held ) for ( const o of [ hands.gap, hands.gapRate ] ) o.fill( 0 );
-
-	};
-
-} );
-const Lower = with_( ( { arms } ) => {
-
-	const reach = arms.reach.bind( arms );
-	arms.reach = ( ...a ) => reach( ...a ) + 0.2;
-
-} );
-class Twisted extends Performer {
-
-	step( ...a ) {
-
-		super.step( ...a );
-		mul( this.turns, J.rightHand * 4, this.turns, J.rightHand * 4, [ Math.SQRT1_2, 0, 0, Math.SQRT1_2 ], 0 );
-
-	}
-
-}
+} ) );
 const FAULTS = [
-	[ 'its hands not coming to it', 'box', { Body: with_( ( { arms } ) => arms.reach = () => 0 ) }, /palm off/ ],
-	[ 'its palms as the capture has them', 'bundle', { Body: with_( ( { arms } ) => arms.lie = arms.face = () => {} ) }, /palm turned/ ],
-	[ 'its fingers open', 'coconut', { Body: with_( ( { grasp } ) => grasp.close = () => {} ) }, /fingers off/ ],
+	[ 'its hands not coming to it', 'box', { Body: Aloof }, /palm off/ ],
+	[ 'its palms as the capture has them', 'bundle', { Body: Unturned }, /palm turned/ ],
+	[ 'its fingers open', 'coconut', { Body: bodyWith( ( { grasp } ) => grasp.close = nothing ) }, /fingers off/ ],
 	[ 'taking it for a narrower one', 'crate', { told: { half: [ 0.2, 0.2, 0.15 ] } }, /palm off/ ],
 	[ 'not told that it is open', 'cup', { told: { open: false } }, /tilt/ ],
 	[ 'it in the hands at once', 'log', { Body: Snatching }, /jump of its speed/ ],
-	[ 'its arm not making way for the leg', 'bucket', { Body: with_( ( { arms } ) => arms.aside = () => {} ) }, /in a leg/ ],
-	[ 'going lower for it', 'box', { Body: Lower }, /lower for it/ ],
-	[ 'a hand turned over', 'stick', { Body: Twisted }, /wrung/ ],
+	[ 'its arm not making way for the leg', 'bucket', { Body: Through }, /in a leg/ ],
+	[ 'going lower for it', 'box', { Body: Stooping }, /lower for it/ ],
+	[ 'a hand turned over', 'stick', { Body: twisted( J.rightHand, 0, () => Math.PI / 2 ) }, /wrung/ ],
 	[ 'let go of in the air', 'pot', { floor: 0.1 }, /off the ground/ ],
 ];
 
@@ -366,7 +279,7 @@ if ( process.argv[ 1 ] === import.meta.filename ) {
 		if ( ! choices.has( set ) ) choices.set( set, await read( [ set, 'work' ] ) );
 		for ( const [ id, thing ] of Object.entries( THINGS ) ) {
 
-			if ( only && ! only.includes( id ) || Math.min( thing.half[ 0 ], thing.half[ 2 ] ) / body.leg > ROUND ) continue;
+			if ( only && ! only.includes( id ) || ! fits( thing, body.leg ) ) continue;
 			const load = { id, ...thing }, r = play( choices.get( set ), load, { ...body, trace: args.includes( '--trace' ) } );
 			first ??= [ load, set, body, r.marks ];
 			frames += r.frames;
@@ -384,6 +297,7 @@ if ( process.argv[ 1 ] === import.meta.filename ) {
 	if ( args.includes( '--faults' ) ) for ( const [ fault, id, how, message ] of FAULTS ) {
 
 		const said = judge( play( choices.get( 'man' ), { id, ...THINGS[ id ] }, how ) );
+		if ( table ) console.log( `with the ${ id }, ${ fault }: ${ said.join( '; ' ) || 'none' }` );
 		assert.ok( said.some( ( s ) => message.test( s ) ), `a body with the ${ id }, ${ fault }, must break the rule ${ message }, and breaks: ${ said.join( '; ' ) || 'none' }` );
 
 	}
