@@ -11,8 +11,7 @@ Ambient volume
   ambient diffuse lighting (`packages/render/lighting/AmbientSample.ts`).
 
 Baking lighting into albedo
-: Tuning a material's colour to make up for an error in the lighting
-  ([Art direction](../design/art-direction.md), How the look is made).
+: Tuning a material's colour to make up for an error in the lighting.
 
 Binding
 : The page of this project's facts that goes with a skill: a skill in `skills/<name>/SKILL.md`
@@ -25,8 +24,7 @@ Chunk
   (`packages/island/world/Chunks.ts`, its header).
 
 Cloud deck
-: A closed, continuous layer of cloud covering the sky, as under the parked overcast weather
-  ([Sea and sky](../design/sea-and-sky.md#the-clouds)).
+: A closed, continuous layer of cloud covering the sky, as under the overcast weather.
 
 Fresh load
 : A browser page loaded from scratch with a given URL, with no earlier scene or history. A scene
@@ -46,14 +44,13 @@ History-dependent effect
 
 Island view
 : The game's own view: the island camera zoomed out over the island. The look is judged from this
-  view as well as close up ([Art direction](../design/art-direction.md), How the look is judged).
+  view as well as close up.
 
 Kept weathers
 : Clear and fair: the weathers in which every change must work. The other weathers are parked.
 
 Key light
-: The one dominant light in the scene: the sun by day, the moon by night
-  ([Sea and sky](../design/sea-and-sky.md#the-sun)).
+: The one dominant light in the scene: the sun by day, the moon by night.
 
 Keyframe
 : A set of look values given at one sun elevation (`packages/render/post/DayKeys.ts`). A value
@@ -62,13 +59,11 @@ Keyframe
 
 Lighting
 : The stage of the look that sets the lighting and post-processing for the whole scene, by weather
-  and hour, after lookdev has made each material right on its own
-  ([Art direction](../design/art-direction.md), How the look is made).
+  and hour, after lookdev has made each material right on its own.
 
 Lip and rim
 : The rim is the island's top edge above the cliffs, where the meadow meets the stone; the lip is
-  the edge line of the rim itself, where the turf ends over the stone
-  ([The island](../design/island.md#the-rim)).
+  the edge line of the rim itself, where the turf ends over the stone.
 
 `Look`
 : The type of a complete set of look values (`packages/render/look/Look.ts`): the values chosen for
@@ -79,7 +74,7 @@ Lip and rim
 
 Lookdev
 : Look development: making each material right on its own. Its values are checked against the
-  real range, then seen first on the clear day at noon, before the other weathers and hours
+  real range
   ([building-cinematic-stylised-realism](../../skills/building-cinematic-stylised-realism/SKILL.md)).
 
 Parked
@@ -114,12 +109,12 @@ Settled
   Captures are taken once it is true.
 
 Stylised realism
-: The island's rendered image: physically based and developed like a photograph, but not aimed at
-  photorealism ([Art direction](../design/art-direction.md), How the look is made).
+: A physically based image whose style sits in the content, the lighting's parameters and the
+  post-processing, never in the materials
+  ([building-cinematic-stylised-realism](../../skills/building-cinematic-stylised-realism/SKILL.md)).
 
 Sward
-: The meadow's grass as one even cover, about 0.5 m tall
-  ([The island](../design/island.md#the-meadow)).
+: The meadow's grass as one even cover, about 0.5 m tall.
 
 Temporal modes
 : The anti-aliasing modes that resolve over frames: `taa` and `gt` (the ground truth,
@@ -133,4 +128,4 @@ Test mode
 Yunpeng
 : A herb of the old texts: single clumps of straight white stalks far apart on the open meadow,
   which glow softly at night (`packages/island/world/Yunpeng.ts`;
-  [The island](../design/island.md#the-yunpeng-parked)).
+  [The island](../design/island.md#the-parked-plants)).

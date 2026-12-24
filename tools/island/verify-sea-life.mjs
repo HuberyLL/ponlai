@@ -541,7 +541,7 @@ const VIEWS = [ { name: 'far', distance: 70 }, { name: 'near', distance: 35 } ],
 // centroid lies within REEF_FISH of it
 const VIEW_DEPTH = - 1.5, REEF_FISH = 4;
 // the coast's views stand COAST_SPACING metres apart along the shore; the flow's schools a view
-// sees are tallied up to SPREAD_HIST; the standards: docs/design/life-and-islanders.md, How many.
+// sees are tallied up to SPREAD_HIST, each view read against SPREAD_STANDARD.
 // PREY_LEAST: the prey groups each predator's range must come near
 const PREY_LEAST = 4;
 const COAST_SPACING = 20, SPREAD_HIST = 20, SPREAD_TWO = 2, SPREAD_STANDARD = { far: { empty: 0, two: 0.9 }, near: { empty: 0.2, two: 0 } }, JELLIES = 'moon jellies';

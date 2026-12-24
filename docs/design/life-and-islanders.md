@@ -1,9 +1,9 @@
 # Life and islanders
 
-What the island's creatures and its people look like and why, and what to avoid. What every subject
-shares (lighting, exposure, post-processing) is in [Art direction](art-direction.md). The sea's
-ordinary life is built (`packages/island/life/SeaLife.ts`, [The sea's life](#the-seas-life)); the
-creatures of the texts are designed, not yet built.
+Which creatures live on and round the island, how they behave, and who its people are. How they look is
+judged by eye from the game's camera, and no page sets it. The sea's ordinary life is built
+(`packages/island/life/SeaLife.ts`, [The sea's life](#the-seas-life)); the creatures of the texts are
+designed, not yet built.
 
 Contents:
 
@@ -23,8 +23,7 @@ Contents:
   ([The sea's life](#the-seas-life)) as on the shore and in the air.
 - The island's plants take the texts and a temperate climate as a source of ideas, not as a rule: a
   plant from another place or climate (a palm, a banana, a broadleaf tree) grows on the island when
-  it fits the island's ecology and the image. Common wildflowers dropped into the meadow did not
-  read as the island's.
+  it fits the island's ecology and the image.
 - Each creature is a real species in body, gait and habitat, with one or two departures from life,
   as the texts themselves make them: the Liezi's trees are trees whose flowers and fruit are pearl
   and jade. No creature comes from the texts alone, without a living model, and neither does a
@@ -37,13 +36,8 @@ Contents:
   all pure white", the Liezi; "its creatures, birds and beasts, are all white", the Shiji). This
   inspires the creatures taken from the texts; it is not a rule. A real species keeps its own
   colours.
-- Creatures belong to nature, so they are shaded as realistically as the plants, never stylised.
-  From the island view they read by silhouette and motion: a flock wheeling overhead, a tall bird
-  standing at the water's edge, a large shadow gliding through the clear shallows, a school breaking
-  the surface. A small creature of the texts is made larger than life where that view would lose it.
 - No beings of human form (the jiaoren), no herds of phoenixes and qilin, and no dragons but the
-  bones they shed (as on Fangzhang in the Shiyi ji), which read as rock, like a whale's fossil ribs.
-  Any of these would turn the photographic image into an illustrated myth.
+  bones they shed (as on Fangzhang in the Shiyi ji).
 
 ## The cast
 
@@ -53,8 +47,7 @@ The cast the texts give so far:
   - The shen: giant clams with blue-green and gold mantles in sunlit water one to five metres deep
     (in the Liji the pheasant "enters the great water and becomes a shen"). On a calm, warm
     afternoon the mirage over the sea is its breath ("by the sea the shen's breath forms towers",
-    the Shiji), drawn as a real mirage, a stretched and doubled horizon. Avoid a palace painted on
-    the sky.
+    the Shiji), a real mirage.
   - The young ao, green turtles, graze the seagrass meadows. The great ao that hold the islands up
     in the Liezi are the island's story, never seen whole.
   - The luobu, Penglai's own great sea snail in the Shiyi ji, crawls out of its shell and carries it
@@ -211,29 +204,9 @@ the coast; where the prey are too thin for that, the coast holds fewer of it tha
 for, as prey bound their predators' numbers. The reef's fish keep to the reefs; a coast without a
 reef is the flow's and the jellies'.
 
-The counts hold these standards, measured over a day by the ecology's census
-(`tools/island/verify-sea-life.mjs --ecology`) on every world size, by day and by night (by night
-the jellies count among the flow's schools; by day they hardly show):
-
-- Wherever the camera turns along the coast: no far view (70 m) shows nothing at all, nine in ten
-  far views show two or more schools of the flow, and no more than one near view (35 m) in five is
-  empty. The census looks from a station every 20 m of the coast, since a mean over the coast hides
-  a stretch left bare.
-- By day the fish spread over the whole of the shallows alike, near the shore or far out, over
-  sand or the reef's flats: cut into squares 16 m a side, nine in ten squares have fish in them for
-  a quarter of the day or more (the jellies left out: by day they hardly show). This is judged over
-  the day, not at each moment: the groups roam, so a square empty now has fish an hour later, and
-  by night most of them rest at home or shelter in the reef.
-- Every reef a view shows has its fish by day; a lead is in view of a far view most of the time.
-- The groups of a kind keep apart, so open water lies between them at any moment: under some group
-  at a moment is about 2 % of the water. Where they go over a day is the spread above, and every
-  group's range together is no measure of crowding: a group roams its whole reach in a day.
-- Each predator's range comes within the distance its hunt perceives of four or more prey groups.
-- No kind but the whale shark has more than 1 % of its drawn fish over 2 m past the reef's crest.
-- Nothing caps the total: every school and swarm has its kind's full size (a school of silversides
-  its hundreds) on every tier, and a larger island has more of them. The counts are set by how the
-  sea looks. What they cost is what the camera sees, which the game's view keeps close, and the
-  schools' and large swimmers' steps on the CPU.
+Nothing caps the total: every school and swarm has its kind's full size on every tier, and a larger
+island has more of them. The ecology's census (`tools/island/verify-sea-life.mjs --ecology`) prints what
+a view shows over a day and a night.
 
 ### The food chain
 

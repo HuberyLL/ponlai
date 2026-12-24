@@ -1,4 +1,4 @@
-// Measures the meadow's light, cover and colour on its leaf pixels, and guards the land's key-to-ambient ratio.
+// Measures the meadow's light, cover and colour on its leaf pixels, and the land's key-to-ambient ratio.
 //
 // In linear radiance per class of pixel, where a box on a screenshot mixes them. For colour per
 // kind of surface over the whole frame use tools/island/region-colours.mjs.
@@ -8,7 +8,7 @@
 //       [--target x,z|lawn] [--views-file f.json [--views a,b]] [--side afternoon] [--weather clear] [--flags a,b]
 //       [--q extra] [--expect lo,hi] [--w 1920 --h 1080 --scale 2] [--timeout 60000] [--out dir]
 //       [--pages a,b|none] [--save dir] [--reuse dir]
-//   node tools/island/meadow-light.mjs --elev 22 --weather clear --pages land,landAmbient --expect 11.9,14.5
+//   node tools/island/meadow-light.mjs --elev 22 --weather clear --pages land,landAmbient
 //
 // Options:
 //   url                   the server (http://127.0.0.1:5190/, the dev server; a preview works too, every page carries `debug`)
@@ -79,11 +79,8 @@
 // of level, and of it the point farthest from the meadow's edge (a chamfer distance; the first in
 // the lattice's order). The first page a view loads finds it (a land page, where the meadow is whole),
 // or --reuse's run gives it, and every page of the view looks at it.
-// Its window on the default view at `--elev 22 --weather clear` is 11.9 to 14.5 (13.2 within 10 %;
-// the generated islands read 13.1 to 13.2 on medium seed 1, small seed 2 and large seed 3): run it
-// so (`--pages land,landAmbient` reads it alone) before merging a change that should leave the
-// lighting as it is. The window records the present balance and is no target: a change to the
-// lighting restates it here.
+// `--pages land,landAmbient` reads it alone. A change that should leave the lighting as it is reads the
+// same before and after it (`--expect` holds a window of the caller's own).
 //
 // Output: in --out, meadow-light.json (every view's measures, the sun's actual elevation and its
 // azimuth from the view), per view <view>.png (the normal page's canvas) and <view>.sort.png (the

@@ -523,10 +523,9 @@ where it is created, from the set the app passes to its stages; no module holds 
 table is created, and the values that do not pass through the look yet:
 [Look.ts](../../packages/render/look/Look.ts), its header.
 
-**Why:** a material tuned to make up for the lighting breaks when the lighting changes
-([art-direction.md](../design/art-direction.md), How the look is made). A look spread over the sky,
-the haze, the exposure and the grade cannot be read, compared or replaced as one thing, and a
-second scene needs its own look without editing the render pipeline.
+**Why:** a material tuned to make up for the lighting breaks when the lighting changes. A look spread
+over the sky, the haze, the exposure and the grade cannot be read, compared or replaced as one thing,
+and a second scene needs its own look without editing the render pipeline.
 
 **Enforced by:** [verify-look-params.mjs](../../tools/render/verify-look-params.mjs) checks that
 each system holds its own set's values. Whether a value belongs to the look or to physics is a
@@ -548,8 +547,7 @@ and its [binding](../bindings/building-cinematic-stylised-realism.md#materials).
   (`SCENE_RADIANCE_SCALE`, [Radiometry.ts](../../packages/render/lighting/Radiometry.ts)) brings
   that unit into a half float's range; it is applied where the light enters and undone where the
   exposure reads.
-- Albedo is the linear diffuse reflectance of the real material, within the real range
-  ([look-values.md](look-values.md), Albedo).
+- Albedo is the linear diffuse reflectance of the real material, within the real range.
 - Exposure is in stops: EV is log2 of the factor that brings scene radiance to the exposed image.
   What a render target stores is the scene's value times a whole power of two (the pre-exposure,
   [PreExposure.ts](../../packages/render/post/PreExposure.ts)): every writer multiplies by it and

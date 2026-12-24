@@ -151,7 +151,7 @@ import { LensEffects } from './LensEffects.ts';
 // `createDisplayTables`. This file keeps the targets, the constructor's steps, the sizes and the
 // per-frame updates.
 
-// Rules (the look itself is in docs/design/art-direction.md):
+// Rules:
 // - Sizes are owned by the graph (graph/FrameGraph.ts): it sizes every target by its size class
 //   from `setSize`, and every pass reads its sizes from the graph's shared extent uniforms
 //   (`graph.extent( cls )`, `graph.texel( cls )` for one over it), never from a copy of its own.

@@ -309,8 +309,7 @@ export interface LensSettings {
 	depthOfField: 0 | 1 | 2; motionBlur: 0 | 1 | 2; filmGrain: 0 | 1 | 2 | 3; chromaticAberration: boolean;
 }
 
-// every tier's: the player's tastes, which no preset sets (the bloom, the flare and the vignette on,
-// the rest off: docs/design/art-direction.md, Post-processing)
+// every tier's: the player's tastes, which no preset sets
 const LENS_DEFAULTS: Readonly<LensSettings> = {
 	bloom: true, flare: true, vignette: true, depthOfField: 0, motionBlur: 0, filmGrain: 0, chromaticAberration: false,
 };

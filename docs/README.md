@@ -56,16 +56,10 @@ Methods for one kind of task, each with this project's facts in its binding (`do
 
 ## Design
 
-What the look and the game are, and why.
+What the island and the game are, and why.
 
-- [Art direction](design/art-direction.md): the island's look as a whole (lighting, shadows and fill
-  light, exposure, post-processing) and how it is judged.
-  - [The island](design/island.md): the land, the cliffs, the sea floor, the meadow, the bamboo, the
-    yunpeng, the wind.
-  - [Sea and sky](design/sea-and-sky.md): the sea, its foam and its water, the sun, the atmosphere
-    and fog, the clouds, the sky's colour, the parked weathers.
-  - [Night](design/night.md): the moon, the night lighting, the stars.
-  - [Life and islanders](design/life-and-islanders.md): the creatures and the people.
+- [The island](design/island.md): the land, the coast, the sea floor, the plants, the stone, the wind.
+- [Life and islanders](design/life-and-islanders.md): the creatures and the people.
 - [Game design](design/game-design.md): the game, the page at `/`.
 - [Game UI](design/ui.md): the player's interface.
 
@@ -89,8 +83,6 @@ Facts to look up.
   its stepped runs, its ecology census, its birds' runs and its crabs' runs.
 - [Extension points](reference/extension-points.md): where a plant kind, a kind of local light, an
   extra pass of the frame, a scene event or a history is registered, and what each takes.
-- [Look values](reference/look-values.md): the measured values of the island's look (lighting and
-  shadows, exposure, water).
 - [Architecture rules](reference/architecture-rules.md): the rules across the layers in full, each
   with why it holds, what enforces it and the mistake it came from.
 - [three.js and WebGPU behaviour](reference/three-behaviour.md): what three.js r187, WebGPU and TSL

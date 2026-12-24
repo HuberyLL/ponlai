@@ -19,15 +19,11 @@ Contents:
 
 ## Look
 
-- The look this project means, and what to avoid: `docs/design/art-direction.md` (The look; How
-  the look is made; Lighting; Shadows and fill light; The exposure; Post-processing), and one page
-  per subject beside it: `island.md`, `sea-and-sky.md`, `night.md`, `life-and-islanders.md`.
-- Kept weathers: clear and fair. The others are parked (`packages/render/sky/Weather.ts`
-  `PARKED_WEATHER`) and need no support (`docs/reference/tools.md`, Parked weathers and quality
-  tiers).
-- Main view and conditions: the island view on the clear day at noon, on the ultra quality tier at
-  native 4K output. The test scenes (`scenes.html`) render with the render pipeline's neutral look
-  instead, which holds no style: every gain is 1 and every offset 0
+- The look is judged beside the reference images, by the owner's word and from the game's camera
+  (`AGENTS.md`, Rules). No page lists what it has to be.
+- Main view and conditions: the island view, near, far and all round, in every weather and at every
+  hour, on the ultra quality tier at native 4K output. The test scenes (`scenes.html`) render with the
+  render pipeline's neutral look instead, which holds no style: every gain is 1 and every offset 0
   (`packages/render/look/NeutralLook.ts`). A value there that breaks this is a fault, not a look.
 - The island's values for the look are its own set, in `packages/island/look/`. The render
   pipeline's tables and the code that reads them are in `packages/render/look/` (the skill's
@@ -85,14 +81,13 @@ Contents:
   (`docs/reference/url-options.md`, Tunable parameters): `__PONLAI__.tune.set( { name: value } )`
   at run time, or `tune=<base64 JSON>` in the URL.
 - The clear day's key-to-ambient ratio on the land's open lawn, without its plants:
-  `tools/island/meadow-light.mjs`, with the window its `--expect` option takes (see its header).
+  `tools/island/meadow-light.mjs` (its header).
 
 ## Post-processing
 
 - The exposure, display and colour grading tables are in the same set
   (`packages/island/look/Exposure.ts`, `Display.ts`). The local tone mapping keyframes are in
   `packages/render/post/LocalTone.ts`.
-- Where the grey card lands under the island's look: `docs/reference/look-values.md`, Exposure.
 
 ## Check
 
@@ -108,8 +103,5 @@ Contents:
 
 ## Record
 
-- Art decisions and departures from real values: `docs/design/art-direction.md`, with the measured
-  effect in the module's header comment. The departure on record: the cliff's stone is kept darker
-  than real limestone (`docs/design/island.md`, The cliffs).
-- Measured look values (lighting ratios, the grey card's levels, albedos):
-  `docs/reference/look-values.md`.
+- A value's reason, when it is a physical fact, and a departure from real values: the module's header
+  comment. A value that is a choice of the look needs no reason beside it.

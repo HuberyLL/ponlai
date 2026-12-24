@@ -11,7 +11,7 @@ import type { HeightFn } from './WorldShapes.ts';
 // The island's plants: the things placed on the land, one after another.
 //
 // The island holds plants in layers round its woods, with open meadow between them, never filled
-// (docs/design/island.md, The other plants). Where each kind stands is its folder's
+// (docs/design/island.md, The plants). Where each kind stands is its folder's
 // (things/<name>/Place.ts) or an arrangement's of several (things/arranged/); this module runs them in
 // their order (things/Placed.ts) and holds what they share. Every plant keeps a room clear of those
 // placed before it (`room`, by kind), so none stands in another's crown; a kind with no room (the

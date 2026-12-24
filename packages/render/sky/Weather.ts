@@ -1,7 +1,6 @@
 // Weather presets, their blending and the auto-weather chain.
 //
-// Bad weather dims and desaturates the existing light; it never adds a grey screen veil
-// (docs/design/sea-and-sky.md, The parked weathers). A weather change moves the whole sky from one
+// Bad weather dims and desaturates the existing light. A weather change moves the whole sky from one
 // preset's values to the next's (a front, in time alone: the clouds are one model whose parameters
 // the skies set, Clouds.ts), and the island's lighting follows its progress. No tier or setting
 // alters the weather state (Quality.ts).

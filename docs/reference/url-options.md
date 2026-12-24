@@ -531,8 +531,7 @@ the island's or the game's.
   - `campfire`: a campfire in a ring of stones on dark ground, with a post its light reaches. It
     shows the fire's flame, smoke and light by night and against the sun.
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
-  render pipeline's neutral one, to compare a scene with the island's own values
-  (`docs/reference/look-values.md`).
+  render pipeline's neutral one, to compare a scene with the island's own values.
 - The page mounts the same handles as the island's page, on the same pages: `window.__PONLAI__`
   (the render pipeline's parts, `establishScene( query )`, `loop`, `radiance`, `tune`) and
   `window.__THREE_GAME_DIAGNOSTICS__` with its `settled`. `__PONLAI__.scenePage` holds the scene's

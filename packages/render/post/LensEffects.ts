@@ -16,8 +16,7 @@ type U = THREE.Node<'uint'>;
 
 // The lens's optional effects: depth of field, motion blur, film grain and chromatic aberration.
 //
-// They are the player's tastes (Quality.ts `effects`; no preset sets them, all off by default:
-// docs/design/art-direction.md, Post-processing). Each works after the temporal resolve, on the
+// They are the player's tastes (Quality.ts `effects`; no preset sets them, all off by default). Each works after the temporal resolve, on the
 // image at the output's resolution, as AMD's FSR 2 integration notes place them (FidelityFX-FSR2
 // README, "Placement in the frame"). Under `aa=off` they run on the render's image, which the
 // output pass then upscales.
