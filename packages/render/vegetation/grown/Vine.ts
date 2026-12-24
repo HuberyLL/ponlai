@@ -17,8 +17,9 @@ export interface Dress {
 	around?: boolean;
 	/** what stands by the hundred: this many different ones are grown, and repeated */
 	repeat?: number;
-	/** on each metre of the stem */
+	/** on each metre of the stem; with a `girth`, of one of that radius, metres: a thicker one bears more in proportion */
 	per: number;
+	girth?: number;
 	/** the part of its length they grow on, from its foot */
 	from?: number;
 	to?: number;
@@ -26,6 +27,8 @@ export interface Dress {
 	slant: Span;
 	/** how much of the way they turn from the stem to the sky's side, 0 to 1 */
 	sky?: number;
+	/** how strictly they keep to the side of a leaning stem that faces up, 0 to 1 */
+	top?: number;
 	size: Span;
 	age: Span;
 	aging?: number;
@@ -80,14 +83,17 @@ function repeat( mesh: GrownMesh, dress: Dress, foot: Vec, dir: Vec, bearing: Be
 /** Things standing out of a stem, whose radius at a place is `radius`. */
 export function dressStem( mesh: GrownMesh, axis: Axis, radius: ( u: number, angle: number ) => number, dress: Dress, reach: number, seed: number ): void {
 
-	const from = dress.from ?? 0, to = dress.to ?? 1, count = Math.round( axis.length * ( to - from ) * dress.per ), rng: Rng = mulberry32( seed ), offset = rng() * 100;
+	const from = dress.from ?? 0, to = dress.to ?? 1, widest = dress.girth ? Math.max( ...Array.from( { length: 17 }, ( _, k ) => radius( mix( from, to, k / 16 ), 0 ) ) ) : 0;
+	const count = Math.round( axis.length * ( to - from ) * dress.per * ( dress.girth ? widest / dress.girth : 1 ) ), rng: Rng = mulberry32( seed ), offset = rng() * 100;
 	for ( let i = 0; i < count; i ++ ) {
 
 		const own = mulberry32( Math.floor( rng() * 4294967296 ) ), u = mix( from, to, own() );
 		let a = own() * 6.283;
+		if ( dress.girth && own() > radius( u, a ) / widest ) continue;
 		if ( dress.side ) a = dress.side.toward + ( a - Math.PI ) * ( 1 - dress.side.hold );
 		if ( dress.stands && fbm2( u * axis.length / dress.stands.over + offset, a * 0.5, 2 ) * 0.9 + 0.5 + ( own() - 0.5 ) * 0.2 > dress.stands.share ) continue;
 		const at = axisAt( axis, u ), out = turn( at.n, at.t, a ), slant = mix( dress.slant[ 0 ], dress.slant[ 1 ], own() );
+		if ( dress.top && own() < dress.top * ( 0.5 - 0.5 * out[ 1 ] ) ** 0.7 ) continue;
 		let dir = unit( along( [ out[ 0 ] * Math.cos( slant ), out[ 1 ] * Math.cos( slant ), out[ 2 ] * Math.cos( slant ) ], at.t, Math.sin( slant ) ) );
 		if ( dress.sky ) dir = unit( along( dir, [ 0, 1, 0 ], dress.sky ) );
 		const size = mix( dress.size[ 0 ], dress.size[ 1 ], own() ** 1.3 );

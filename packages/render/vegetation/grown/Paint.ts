@@ -142,8 +142,11 @@ export interface RindPaint {
 	long: number;
 	/** 0 smooth, 1 torn into strands */
 	rough?: number;
-	/** fissures along it, from 0 none to 1 deep */
+	/** fissures along it, from 0 none to 1 deep, and how many run across the tile (by itself, half as many as the fibres) */
 	cracks?: number;
+	fissures?: number;
+	/** how pitted it is between them, 0 to 1 */
+	pits?: number;
 	/** plates across the tile that crack apart and peel, and how much they stand out, 0 to 1 */
 	plates?: { across: number; peel: number };
 	size?: number;
@@ -152,9 +155,9 @@ export interface RindPaint {
 /** A square tile, `v` along the stem: fibres, fissures and plates, with darker and older places. */
 export function paintRind( p: RindPaint, seed: number ): Painting {
 
-	const n = p.size ?? 512, data = new Float32Array( n * n * 4 ), rough = p.rough ?? 0.3, cracks = p.cracks ?? 0, down = Math.max( 1, Math.round( p.fibres / p.long ) );
+	const n = p.size ?? 512, data = new Float32Array( n * n * 4 ), rough = p.rough ?? 0.3, cracks = p.cracks ?? 0, pits = p.pits ?? 0, down = Math.max( 1, Math.round( p.fibres / p.long ) );
 	const across = p.plates?.across ?? 0, tall = Math.max( 1, Math.round( across * 0.42 ) ), peel = p.plates?.peel ?? 0, cell = [ 0, 0, 0, 0, 0 ];
-	const torn = Math.max( 2, Math.round( p.fibres * 0.45 ) ), run = Math.max( 1, Math.round( torn / 5 ) );
+	const torn = Math.max( 2, p.fissures ?? Math.round( p.fibres * 0.45 ) ), run = Math.max( 1, Math.round( torn / 5 ) );
 	for ( let py = 0; py < n; py ++ ) for ( let px = 0; px < n; px ++ ) {
 
 		const x = ( px + 0.5 ) / n, y = ( py + 0.5 ) / n;
@@ -163,6 +166,13 @@ export function paintRind( p: RindPaint, seed: number ): Painting {
 		const fibre = stretched( x + warp * 0.03, y, p.fibres, down, seed + 5 ), fine = stretched( x + bend * 0.008, y, p.fibres * 3, down * 3, seed + 9 );
 		const ridge = 1 - Math.abs( fibre ) * 1.8, grain = tiledFbm( x * 48, y * 30, 6, 3, seed + 41 );
 		let h = 0.5 + 0.35 * ( ridge - 0.6 ) * ( 0.4 + rough ) + 0.16 * fine + 0.12 * warp + 0.1 * rough * grain, dark = ( 0.55 - ridge ) * 2 * rough, old = 0.6 * tiledFbm( x * 5, y * 5, 5, 4, seed + 21 ) + 0.12 * fine;
+		if ( pits > 0 ) {
+
+			const pit = tiledFbm( x * 90, y * 60, 30, 4, seed + 131 );
+			h += 0.3 * pits * pit;
+			dark = Math.max( dark, pits * smoothstep( 0.12, 0.5, - pit ) );
+
+		}
 		if ( cracks > 0 ) {
 
 			// a fissure runs where a noise drawn out along the stem passes through nothing; it opens and closes on its way

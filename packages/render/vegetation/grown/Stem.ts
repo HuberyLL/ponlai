@@ -2,10 +2,14 @@
 //
 // `u` runs round it (as many whole turns of the surface's tile as its girth holds) and `v` along it
 // in the same measure, so a bark keeps its size from the trunk to a limb. A `shape` changes the
-// radius round and along it: a groove, ring scars, the flutes of a foot.
-import { type Axis, type Vec, along, axisAt, cross } from './Axis.ts';
+// radius round and along it: a groove, ring scars, the flutes of a foot. A line that ends thick has
+// broken off or been cut: its end is closed, a little hollow, older than the stem.
+import { type Axis, type Vec, along, axisAt, cross, mix } from './Axis.ts';
 import { type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';
 import { tiled, tiledCells } from './Tiled.ts';
+
+/** an end thinner than this needs no closing, metres */
+const THICK_END = 0.0025;
 
 export interface StemLook {
 	/** by the place along it, 0 to 1 */
@@ -87,5 +91,17 @@ export function addStem( out: SurfaceMesh, axis: Axis, radius: ( u: number ) => 
 
 	}
 	out.grid( first, rows, sides );
+
+	const end = radius( 1 );
+	if ( end < THICK_END ) return;
+	const cut = out.count, at = axisAt( axis, 1 ), tone = look.tone( 1 ), old: Tone = [ Math.min( 1, tone[ 0 ] + 0.35 ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ];
+	for ( const [ share, deep ] of [ [ 1, 0 ], [ 0.8, 0.12 ], [ 0, 0.3 ] ] ) for ( let j = 0; j <= sides; j ++ ) {
+
+		const rim = points[ rows * ( sides + 1 ) + j ], a = j / sides * 2 * Math.PI;
+		const p: Vec = [ mix( at.p[ 0 ], rim[ 0 ], share ), mix( at.p[ 1 ], rim[ 1 ], share ), mix( at.p[ 2 ], rim[ 2 ], share ) ];
+		out.vertex( along( p, at.t, - deep * end ), at.t, 0.5 + share * end * Math.cos( a ) / tile, 0.5 + share * end * Math.sin( a ) / tile, old, look.reach + axis.length, 0, look.phase );
+
+	}
+	out.grid( cut, 2, sides );
 
 }

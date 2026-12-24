@@ -43,7 +43,9 @@ export function growTrunk( mesh: GrownMesh, plant: Trunk, seed: number ): void {
 		let r = scale * mix( plant.radius[ 0 ], plant.radius[ 1 ], u ** 0.8 );
 		if ( flare ) r *= 1 + flare.by * Math.exp( - ( ( s / flare.over ) ** 1.3 ) );
 		if ( swell ) r *= 1 + swell.by * Math.exp( - ( ( Math.max( 0, axis.length - s - 0.3 * swell.over ) / swell.over ) ** 2 ) );
-		return r;
+		// (it ends in a round head, where the young leaves stand)
+		const head = Math.max( 0, 1 - ( axis.length - s ) / r );
+		return r * Math.sqrt( Math.max( 0, 1 - head * head ) );
 
 	};
 	// a scar runs round the stem a little askew; the stem stands out over it and is cut in under it
@@ -70,7 +72,8 @@ export function growTrunk( mesh: GrownMesh, plant: Trunk, seed: number ): void {
 	addStem( mesh.surface( plant.surface ), axis, radius, plant.sides, {
 		tone: ( u ) => {
 
-			const s = u * axis.length, band = scars?.stain ? scars.stain * Math.exp( - past( s, o ) / 0.09 ) : 0;
+			// (under the crown it is clothed in what its youngest leaves shed)
+			const s = u * axis.length, band = ( scars?.stain ? scars.stain * Math.exp( - past( s, o ) / 0.09 ) : 0 ) + ( swell ? 0.38 * Math.exp( - ( ( ( axis.length - s ) / swell.over ) ** 2 ) ) : 0 );
 			return [ Math.max( 0, Math.min( 1, mix( plant.age[ 0 ], plant.age[ 1 ], u ) + 0.16 * fbm2( s * 4 + o, 11, 3 ) + band ) ), 1, 0, 0.5 ];
 
 		},

@@ -39,6 +39,8 @@ export interface Rind {
 	kind: 'rind';
 	ages: Ages;
 	gloss: number;
+	/** how strongly it mirrors: 0.5 a smooth green stem, 0.1 dry bark */
+	shine?: number;
 	paint: RindPaint;
 	/** how high the paint's relief is, metres */
 	relief: number;

@@ -27,6 +27,8 @@ export interface PatchKind {
 	stands?: { over: number; share: number };
 	/** the share of the fallen that lies on its face */
 	turned?: number;
+	/** the share of a lying piece that may sink into what lies there already: a runner threads through the others */
+	sinks?: number;
 }
 
 export interface Patch {
@@ -173,7 +175,7 @@ export function growPatch( mesh: GrownMesh, patch: Patch, seed: number ): void {
 
 				const piece = new GrownMesh(), turned = own() < ( kind.turned ?? 0.4 ) ? - 1 : 1;
 				addAny( piece, kind.member, [ 0, 0, 0 ], flat, [ 0, turned, 0 ], bearing, own );
-				settle( mesh, piece, x, z, [ gauss( own ) * slant, 0, gauss( own ) * slant ], pile, kind.member.kind === 'blade' ? 0.86 : 0.97 );
+				settle( mesh, piece, x, z, [ gauss( own ) * slant, 0, gauss( own ) * slant ], pile, 1 - ( kind.sinks ?? ( kind.member.kind === 'blade' ? 0.14 : 0.03 ) ) );
 				continue;
 
 			}

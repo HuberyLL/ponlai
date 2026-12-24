@@ -13,8 +13,9 @@
 // to the tip).
 //
 // The bending of a leaf's sheet is that of its `leaf`: folded at the midrib, rolled to a true arc,
-// curled along its length, its margin waved.
-import type { Rng } from '../../util/noise.ts';
+// curled along its length, its margin waved. Between its side veins it may swell, and once dead it
+// shrinks and creases.
+import { type Rng, noise3 } from '../../util/noise.ts';
 import { type Axis, type Bend, type Vec, along, axisAt, cross, gauss, growAxis, mix, squareTo, unit, vary } from './Axis.ts';
 import { type GrownMesh, type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';
 import { addStem } from './Stem.ts';
@@ -67,6 +68,10 @@ export interface Blade {
 	/** the margin's waves on a side, and their height as a share of the half width */
 	wave?: { count: number; height: number };
 	margin?: Margin;
+	/** the sheet's swellings between its side veins: how many on a side, their height, and how far a vein runs ahead on its way out, both as shares of the half width */
+	pucker?: { count: number; height: number; climb?: number };
+	/** dried and shrunk: how far its creases throw it about and how far apart they lie, both as shares of the half width; `from` is where that sets in along a blade whose tip alone has dried */
+	crumple?: { height: number; size: number; from?: number };
 	/** how far the margin runs ahead of the midrib toward the tip, as a share of the half width */
 	lean?: number;
 	/** an ear at the foot, on the side toward its bearer's tip, as a share of the half width */
@@ -140,6 +145,9 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 	const fold = ( blade.fold ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.15, cup = ( blade.cup ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.25;
 	const wave = blade.wave, waveOf = [ rng() * 6.283, rng() * 6.283, vary( rng, 0.4 ), vary( rng, 0.4 ) ];
 	const { margin } = blade, uneven = margin?.uneven ?? 0, cuts = uneven > 0 ? [ 0, 1 ].map( () => Array.from( { length: margin!.count + 2 }, () => 1 - uneven + 2 * uneven * rng() ** 1.6 ) ) : undefined;
+	const { pucker, crumple } = blade, swells = pucker && [ 0, 1 ].map( () => ( { from: rng(), by: Array.from( { length: pucker.count + 3 }, () => vary( rng, 0.5 ) ) } ) ), own = crumple ? rng() * 200 : 0;
+	const dried = ( t: number ) => crumple?.from ? smooth( crumple.from, crumple.from + 0.12, t ) : Math.min( 1, t * 5 );
+	const crease = ( x: number, y: number, z: number ) => 0.6 - 2.2 * Math.abs( noise3( x, y, z ) );
 	const points: Vec[] = [], uv: number[] = [], tones: Tone[] = [], tile = Math.floor( rng() * ( blade.tiles ?? 1 ) ), tiles = blade.tiles ?? 1;
 	// (no two dry back alike: the blade's own number says how far)
 	const agedTip = ( blade.ages?.tip ?? 0 ) * mix( 1, 0.35 + 1.3 * tone[ 3 ], Math.min( 1, 3 * v ) ), agedEdge = blade.ages?.edge ?? 0, agedFrom = blade.ages?.from ?? 0;
@@ -149,7 +157,7 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		// rows closer at the foot and the tip, where an outline turns; even ones where the margin's cuts need them
 		const q = i / rows, t = margin ? q : mix( q, 0.5 - 0.5 * Math.cos( Math.PI * q ), 0.55 );
 		// (a tip that dried on a green blade has shrunk)
-		const shrunk = 1 - 0.5 * smooth( 0.2, 0.55, ripe( t, 0 ) - tone[ 0 ] );
+		const shrunk = ( 1 - 0.5 * smooth( 0.2, 0.55, ripe( t, 0 ) - tone[ 0 ] ) ) * ( crumple ? 1 - 0.55 * dried( t ) * smooth( - 0.1, 0.4, noise3( t * length / half / crumple.size * 0.3, 0.5, own ) ) : 1 );
 		const at = axisAt( axis, t ), side = cross( at.t, at.n ), w = half * shrunk * outline( blade.outline, t ), cut = [ marginAt( margin, t, cuts?.[ 0 ] ), marginAt( margin, t, cuts?.[ 1 ] ) ];
 		for ( let j = 0; j <= columns; j ++ ) {
 
@@ -170,8 +178,24 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 
 			}
 			if ( wave ) up += h * wave.height * waveOf[ 2 + k ] * a ** 1.6 * ( Math.sin( 6.283 * wave.count * t + waveOf[ k ] ) + 0.45 * Math.sin( 6.283 * wave.count * 2.3 * t + 2 * waveOf[ 1 - k ] ) );
-			const ahead = ( blade.lean ?? 0 ) * h * a ** 1.2 * ( 1 - t ** 4 );
-			let p = along( at.p, side, across * sign );
+			if ( pucker && swells ) {
+
+				const of = swells[ k ], q = Math.max( 0, pucker.count * ( t - ( pucker.climb ?? 0.5 ) * a * w / length ) + of.from ), f = q - Math.floor( q );
+				up += w * pucker.height * of.by[ Math.floor( q ) ] * 4 * f * ( 1 - f ) * Math.min( 1, a * 4 ) * ( 1 - 0.3 * a );
+
+			}
+
+			let ahead = ( blade.lean ?? 0 ) * h * a ** 1.2 * ( 1 - t ** 4 ), aside = 0;
+			if ( crumple ) {
+
+				const x = s * h / half / crumple.size, y = t * length / half / crumple.size, e = half * crumple.height * dried( t );
+				up += e * ( crease( x * 0.45, y * 0.45, own ) + 0.5 * crease( x, y, own + 9 ) );
+				aside = e * noise3( x * 0.5, y * 0.5, own + 31 );
+				ahead += e * noise3( x * 0.5, y * 0.5, own + 57 );
+
+			}
+
+			let p = along( at.p, side, across * sign + aside );
 			p = along( p, at.n, up );
 			points.push( along( p, at.t, ahead ) );
 			uv.push( ( tile + 0.5 + 0.49 * s * h / half / ( 1 + ( blade.ear ?? 0 ) ) ) / tiles, t );

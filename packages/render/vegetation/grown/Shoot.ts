@@ -3,7 +3,7 @@
 // A fern's frond is a shoot of blades in two ranks; a tree fern's is a shoot of such shoots. The
 // members' sizes follow an outline, as a leaf's half width does, so a frond has a leaf's shape for
 // the same three numbers.
-import type { Rng } from '../../util/noise.ts';
+import { mulberry32, type Rng } from '../../util/noise.ts';
 import { type Bend, type Vec, GOLDEN, UP, along, axisAt, cross, dot, gauss, growAxis, mix, squareTo, turn, unit, vary } from './Axis.ts';
 import { type Bearing, type Blade, type Outline, addBlade, outline } from './Blade.ts';
 import type { GrownMesh } from './GrownMesh.ts';
@@ -23,8 +23,8 @@ export interface Shoot {
 	bend?: Bend;
 	/** the share of its length without members, from the foot */
 	bare: number;
-	/** two ranks in pairs or by turns, or a spiral round it */
-	rank: 'pairs' | 'alternate' | 'spiral';
+	/** two ranks in pairs or by turns, or round it: a spiral, or pairs that each stand across the last */
+	rank: 'pairs' | 'alternate' | 'spiral' | 'crossed';
 	/** nodes, each with a pair or with one member; 0 for a bare line */
 	count: number;
 	/** how the nodes draw together toward the tip: 1 even, above 1 closer there */
@@ -39,11 +39,13 @@ export interface Shoot {
 	lift?: number;
 	/** a member's turn about its own line, its edge toward the tip up, radians */
 	tilt?: number;
-	/** a spiral's leaves: how far their faces turn from the line's tip to the sky, 0 to 1 */
+	/** leaves that stand round it: how far their faces turn from the line's tip to the sky, 0 to 1 */
 	light?: number;
 	member: Blade | Shoot;
 	/** whether a member ends it */
 	terminal?: boolean;
+	/** scales, hairs or thorns on its own line: how many, over which share of its length from the foot, and how far they stand off it, radians */
+	fur?: { member: Blade; count: number; over: number; angle: readonly [ number, number ] };
 	/** how much one member's place, direction and size differ from the next's */
 	vary?: number;
 	/** the share of the members lost */
@@ -87,6 +89,15 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 		tile: 0.05, reach: bearing.reach, phase: bearing.phase,
 	} );
 
+	const { fur } = shoot, wild = mulberry32( Math.floor( own * 4294967296 ) );
+	for ( let i = 0; i < ( fur ? fur.count * bearing.size : 0 ); i ++ ) {
+
+		const u = fur!.over * wild() ** 1.4, at = axisAt( axis, u ), out = turn( at.n, at.t, wild() * 6.283 ), angle = mix( fur!.angle[ 0 ], fur!.angle[ 1 ], wild() ), size = vary( wild, 0.35 );
+		const dir = unit( along( [ at.t[ 0 ] * Math.cos( angle ), at.t[ 1 ] * Math.cos( angle ), at.t[ 2 ] * Math.cos( angle ) ], out, Math.sin( angle ) ) );
+		addBlade( mesh, fur!.member, along( at.p, out, radius( u ) * 0.92 ), dir, squareTo( out, dir ), { age: Math.max( 0, Math.min( 1, wild() * 0.9 ) ), lightness: bearing.lightness, warmth: bearing.warmth, reach: bearing.reach + u * length, phase: bearing.phase, size, broad: size }, wild );
+
+	}
+
 	const crowd = shoot.crowd ?? 1, count = shoot.count === 0 ? 0 : Math.max( 2, Math.round( shoot.count * bearing.size ** 0.35 ) ), narrow = shoot.narrow ?? 1;
 	const spin = rng() * 6.283, unrest = shoot.unrest ?? 0, swing = Array.from( { length: 8 }, () => rng() * 6.283 );
 	const gaps = Array.from( { length: shoot.harm ? Math.floor( - Math.log( 1 - rng() * 0.999 ) * shoot.harm + rng() * 0.5 ) : 0 }, () => ( { at: rng(), half: 0.015 + 0.07 * rng() ** 2, side: rng() < 0.5 ? 0 : 1, left: rng() < 0.6 ? 0 : 0.25 + 0.5 * rng() } ) );
@@ -94,19 +105,19 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 	const slow = ( u: number, k: number, j: number ) => Math.sin( 6.283 * ( 0.9 + 0.5 * j ) * u + swing[ 2 * j + k ] ) + 0.6 * Math.sin( 6.283 * ( 2.3 + 0.7 * j ) * u + swing[ 2 * j + 1 - k ] );
 	for ( let i = 0; i < count; i ++ ) {
 
-		const both = shoot.rank === 'pairs' ? 2 : 1;
+		const both = shoot.rank === 'pairs' || shoot.rank === 'crossed' ? 2 : 1;
 		for ( let k = 0; k < both; k ++ ) {
 
 			const q = ( i + 0.5 + ( rng() - 0.5 ) * v ) / count, at01 = 1 - ( 1 - Math.min( q, 1 ) ) ** crowd, u = mix( shoot.bare, 1, at01 );
-			const rank = ( shoot.rank === 'pairs' ? k : i ) % 2, hole = gaps.find( ( g ) => g.side === rank && Math.abs( at01 - g.at ) < g.half );
+			const rank = ( both === 2 ? k : i ) % 2, hole = gaps.find( ( g ) => g.side === rank && Math.abs( at01 - g.at ) < g.half );
 			const at = axisAt( axis, u ), s = outline( shoot.outline, at01 ) * vary( rng, v * 0.6 ) * ( hole ? hole.left * vary( rng, 0.3 ) : 1 );
 			const lost = rng() < ( shoot.missing ?? 0 ) || hole?.left === 0;
 			let angle = mix( shoot.angle[ 0 ], shoot.angle[ 1 ], at01 ) + gauss( rng ) * v * 0.35;
 			angle = Math.max( 0.05, angle + 0.4 * unrest * slow( at01, rank, 2 ) );
 			let dir: Vec, n: Vec;
-			if ( shoot.rank === 'spiral' ) {
+			if ( shoot.rank === 'spiral' || shoot.rank === 'crossed' ) {
 
-				const round = turn( at.n, at.t, spin + i * GOLDEN + gauss( rng ) * v * 0.6 );
+				const step = shoot.rank === 'spiral' ? i * GOLDEN : ( i / 2 + k ) * Math.PI, round = turn( at.n, at.t, spin + step + gauss( rng ) * v * 0.6 );
 				dir = unit( along( [ at.t[ 0 ] * Math.cos( angle ), at.t[ 1 ] * Math.cos( angle ), at.t[ 2 ] * Math.cos( angle ) ], round, Math.sin( angle ) ) );
 				const own = squareTo( at.t, dir ), sky = squareTo( UP, dir ), l = shoot.light ?? 0;
 				n = squareTo( [ mix( own[ 0 ], sky[ 0 ], l ), mix( own[ 1 ], sky[ 1 ], l ), mix( own[ 2 ], sky[ 2 ], l ) ], dir );
