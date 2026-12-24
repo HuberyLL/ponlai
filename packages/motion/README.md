@@ -147,8 +147,11 @@ The same calls give the same motion: no clock and no random number is read.
 
 ## Checking it
 
-`npm run check` runs two, each with planted faults of its own (`--faults`):
+`npm run check` runs three, each with planted faults of its own (`--faults`):
 
+- `tools/motion/verify-moves.mjs` plays every way of moving and every thing carried on the game's own figures, and
+  reads their skin for what no person's body does: a part through another, a foot that stands in the air, a hand
+  bent back, a start more sudden than the captured one. `--all --table` prints each motion's worst moment;
 - `tools/motion/verify-holds.mjs` has bodies of four kinds carry a general set of things, a nut to a crate, and reads
   how each is held;
 - `tools/game/verify-bodies.mjs` plays the game's day and reads every joint every frame: where it is, how it is turned

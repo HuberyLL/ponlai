@@ -124,7 +124,7 @@ const quick = [
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
 	...byFiles( 'game', 'game', 'invariants', 'weather-rules', 'islanders', 'bodies', 'agent', 'sleep', 'talk', 'chat', 'building', 'explanations', 'live-minds',
 		'items', 'item-pictures', 'i18n', 'ink', 'player-settings', 'palette', 'opening' ),
-	...byFiles( 'motion', 'holds' ),
+	...byFiles( 'motion', 'moves', 'holds' ),
 	...checks( 'island', 'world-seed' ),
 	...byFiles( 'island', 'appendages' ),
 	...checks( 'render', 'graphics-options' ),
