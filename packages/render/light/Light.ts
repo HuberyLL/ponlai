@@ -100,10 +100,10 @@ export class Light {
 		this.choice = kit.uniform( 'choice', new Uint32Array( 4 ) );
 		this.march = kit.uniform( 'march', new Uint32Array( 4 ) );
 		this.sway = stuff.sway ?? STILL;
-		const step = ( label: string, ...code: string[] ) => kit.compute( label, common + this.sway.code + code.join( '\n' ) );
+		const step = ( label: string, ...code: string[] ) => kit.compute( label, common + code.join( '\n' ) ), thing = this.sway.code + thingCode;
 		this.steps = {
-			shade: step( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, sunCode, skyCode, glossCode, probesCode, thingCode, shade ),
-			lamplit: step( 'shade by lamps', mistCode, glossCode, thingCode, lampCode, lamplit ),
+			shade: step( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, sunCode, skyCode, glossCode, probesCode, thing, shade ),
+			lamplit: step( 'shade by lamps', mistCode, glossCode, thing, lampCode, lamplit ),
 			shafts: step( 'shafts', volumeCode, levelsCode, mistCode, sunCode, skyCode, airCode, probesCode, shafts ),
 		};
 

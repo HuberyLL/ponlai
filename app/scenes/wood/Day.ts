@@ -27,7 +27,7 @@ export class Day {
 	/** `height` and `way` of the sun, degrees. */
 	async at( height: number, way: number ): Promise<Pick<Shining, 'sun' | 'sky'>> {
 
-		const { width, height: rows, heights, sunlight } = this.file, i = Math.max( 0, Math.min( heights.length - 2, heights.findIndex( ( h ) => h > height ) - 1 ) );
+		const { width, height: rows, heights, sunlight } = this.file, higher = heights.findIndex( ( h ) => h > height ), i = higher < 0 ? heights.length - 2 : Math.max( 0, higher - 1 );
 		const f = Math.max( 0, Math.min( 1, ( height - heights[ i ] ) / ( heights[ i + 1 ] - heights[ i ] ) ) ), [ a, b ] = await Promise.all( [ this.sky( i ), this.sky( i + 1 ) ] );
 		const turned = ( ( way / 360 ) % 1 + 1 ) % 1 * width, data = new Float32Array( width * rows * 4 );
 		for ( let x = 0; x < width; x ++ ) {

@@ -31,6 +31,10 @@
 		// (between full light and full shade the places' own edges would show, one behind the other)
 		let edge = seen > 0.01 && hidden > 0.01;
 		let mid = 0.5 * past / max( hidden, 1e-3 );
+		// (behind what hides a place from afar, as much stands close to the spot as before the places nothing hides from afar)
+		var low = 0.0;
+		for ( var i = 0u; i < mates; i ++ ) { low += select( 0, 1 - met[ i ].seen - met[ i ].close, met[ i ].past <= mid ); }
+		let behind = seen / max( seen + low, 1e-3 );
 		for ( var i = first; i < first + mates; i ++ ) {
 
 			let to = lamps.all[ i ].at - t.place;
@@ -44,7 +48,7 @@
 
 				let soft = own.past > mid;
 				open = ( 1 - own.close ) * lampOpen( i, - to, select( 2 * mid, own.past, soft ), mid );
-				if ( ! soft ) { open = min( open, own.seen ); }
+				if ( soft ) { open *= behind; } else { open = min( open, own.seen ); }
 
 			}
 			let light = lampLight( i, t.place ) * ( open * leftAfter( far ) );
