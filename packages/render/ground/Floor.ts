@@ -46,6 +46,8 @@ export interface FloorNumbers {
 	winding: Roll;
 	/** how much of the colour of what lies next to it is in a surface near their border */
 	mixed: number;
+	/** what is strewn of each over the other where two meet: the size of its patches, metres, from the largest down */
+	strewn: NonNullable<ReliefNumbers[ 'grain' ]>;
 	/** the slope, metres a metre, up to which the ground lies, and that at which rock shows; how deep the rock is under ground
 	 * that lies, metres */
 	holds: Range;
@@ -190,7 +192,7 @@ export class Floor implements Under {
 		}
 		if ( at.foot > 0 ) y += foot[ 0 ] * at.foot * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
 		const near = Math.exp( - Math.max( 0, this.far( x, y, z ) ) / foot[ 1 ] );
-		if ( near > 0.01 ) y += 0.5 * foot[ 0 ] * near * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
+		if ( near > 0.01 ) y += 0.5 * foot[ 0 ] * ( near - 0.01 ) * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
 		// (it goes on level behind the face of a wall, and fills what the rock has lost at its foot)
 		const bare = this.sites.bare( at );
 		return bare > 0 ? Math.max( y - UNDER_ROCK * bare * Math.hypot( 1, at.steep ), y + at.level - at.y ) : y;
@@ -257,7 +259,7 @@ export class Floor implements Under {
 	/** The ground over a box, x0, x1, z0, z1, with a point every `step`, round the stones laid in it. */
 	mesh( box: readonly [ number, number, number, number ], step: number, laid: readonly Laid[] ): FloorMesh {
 
-		const { surfaces, mixed } = this.numbers, K = surfaces.length, pad = Math.ceil( 0.5 / step ), nx = Math.round( ( box[ 1 ] - box[ 0 ] ) / step ) + 1 + 2 * pad, nz = Math.round( ( box[ 3 ] - box[ 2 ] ) / step ) + 1 + 2 * pad, { s } = this;
+		const { surfaces, mixed, strewn } = this.numbers, scatter = { grain: strewn }, K = surfaces.length, pad = Math.ceil( 0.5 / step ), nx = Math.round( ( box[ 1 ] - box[ 0 ] ) / step ) + 1 + 2 * pad, nz = Math.round( ( box[ 3 ] - box[ 2 ] ) / step ) + 1 + 2 * pad, { s } = this;
 		const X = ( i: number ): number => box[ 0 ] + ( i - pad ) * step, Z = ( j: number ): number => box[ 2 ] + ( j - pad ) * step;
 		const height = new Float32Array( nx * nz ), heap = new Float32Array( nx * nz ), cover = new Float32Array( nx * nz ).fill( - 1e3 ), shown = new Float32Array( nx * nz * K ), shares = new Float32Array( nx * nz * K ), part = new Float64Array( K );
 		// what is heaped at the stones' feet, more on one side than on the other
@@ -265,17 +267,17 @@ export class Floor implements Under {
 
 			this.shares( o.x, o.z, part );
 			const { apron } = surfaces[ part.indexOf( Math.max( ...part ) ) ];
-			const L = 2 * o.half[ 0 ], far = Math.abs( apron[ 1 ] ) * L, R = Math.max( o.half[ 0 ], o.half[ 2 ] ) + 2.4 * far, c = Math.cos( o.turn ), t = Math.sin( o.turn );
+			const L = 2 * o.half[ 0 ], far = Math.abs( apron[ 1 ] ) * L, R = Math.max( o.half[ 0 ], o.half[ 2 ] ) + HEAPED * far, c = Math.cos( o.turn ), t = Math.sin( o.turn );
 			for ( let j = Math.max( 0, Math.ceil( ( o.z - R - Z( 0 ) ) / step ) ); j < nz && Z( j ) < o.z + R; j ++ ) for ( let i = Math.max( 0, Math.ceil( ( o.x - R - X( 0 ) ) / step ) ); i < nx && X( i ) < o.x + R; i ++ ) {
 
 				const dx = X( i ) - o.x, dz = Z( j ) - o.z, a = ( dx * c - dz * t ) / o.half[ 0 ], b = ( dx * t + dz * c ) / o.half[ 2 ], q = Math.hypot( a, b ), d = Math.max( 0, q - 0.85 ) * Math.hypot( dx, dz ) / ( q || 1 ), k = i + j * nx;
 				if ( q < 1 ) cover[ k ] = Math.max( cover[ k ], o.y + o.half[ 1 ] * Math.sqrt( 1 - q * q ) );
-				heap[ k ] += ( apron[ 0 ] * o.half[ 1 ] * Math.exp( - ( ( d / far ) ** 1.4 ) ) * ( 0.75 + 0.9 * noise3( X( i ) / L * 0.8 + s, o.turn, Z( j ) / L * 0.8 ) ) ) ** 3;
+				heap[ k ] += ( apron[ 0 ] * o.half[ 1 ] * Math.max( 0, Math.exp( - ( ( d / far ) ** 1.4 ) ) - NONE ) * ( 0.75 + 0.9 * noise3( X( i ) / L * 0.8 + s, o.turn, Z( j ) / L * 0.8 ) ) ) ** 3;
 
 			}
 
 		}
-		const tops = new Float64Array( K ), walked = new Float32Array( nx * nz ), low = new Float32Array( nx * nz ), wood = new Float32Array( nx * nz ), drift = new Float32Array( nx * nz );
+		const tops = new Float64Array( K ), lies = new Float64Array( K ), walked = new Float32Array( nx * nz ), low = new Float32Array( nx * nz ), wood = new Float32Array( nx * nz ), drift = new Float32Array( nx * nz );
 		for ( let j = 0, k = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++, k ++ ) {
 
 			const x = X( i ), z = Z( j ), y = this.base( x, z ) + Math.cbrt( heap[ k ] ), at = this.there;
@@ -284,25 +286,38 @@ export class Floor implements Under {
 			low[ k ] = this.here.low;
 			wood[ k ] = at.wood;
 			drift[ k ] = at.drift;
-			let most = 0, top = - Infinity;
+			let most = 0, top = - Infinity, high = - Infinity;
 			for ( let q = 0; q < K; q ++ ) most = Math.max( most, part[ q ] );
 			for ( let q = 0; q < K; q ++ ) {
 
-				tops[ q ] = part[ q ] < 0.01 ? - Infinity : relief( surfaces[ q ].relief, this.seed + q * 17, x, y, z, y, step, at.walked ) - surfaces[ q ].thick * ( most - part[ q ] ) / most;
+				tops[ q ] = lies[ q ] = - Infinity;
+				if ( part[ q ] < 0.01 ) continue;
+				// (it thins out towards a border, too thin there for ripples and hollows of its own, and ends strewn over the other:
+				// that says which of the two shows, and heaps up nothing)
+				const thin = smoothstep( 0.95, 0.4, part[ q ] );
+				lies[ q ] = relief( surfaces[ q ].relief, this.seed + q * 17, x, y, z, y, step, at.walked ) * ( 1 - 0.8 * thin ) - surfaces[ q ].thick * ( ( most - part[ q ] ) / most ) ** 2;
+				tops[ q ] = lies[ q ] + ( thin > 0 ? thin * relief( scatter, this.seed + 211 + q * 17, x, y, z, y, step, 0 ) : 0 );
 				top = Math.max( top, tops[ q ] );
+				high = Math.max( high, lies[ q ] );
 
 			}
 			// (a grain or two of each where they meet)
-			let sum = 0, h = 0;
+			let sum = 0, h = 0, all = 0;
 			for ( let q = 0; q < K; q ++ ) if ( tops[ q ] > top - SOFT ) sum += shown[ k * K + q ] = 1 - ( top - tops[ q ] ) / SOFT;
 			for ( let q = 0; q < K; q ++ ) {
 
 				const b = shown[ k * K + q ] /= sum;
-				if ( b > 0 ) h += b * tops[ q ];
+				if ( lies[ q ] > high - THIN ) {
+
+					const w = 1 - ( high - lies[ q ] ) / THIN;
+					all += w;
+					h += w * lies[ q ];
+
+				}
 				shares[ k * K + q ] = b * ( 1 - mixed ) + part[ q ] * mixed;
 
 			}
-			height[ k ] = y + h;
+			height[ k ] = y + h / all;
 
 		}
 
@@ -313,7 +328,7 @@ export class Floor implements Under {
 			return b.map( ( v, k ) => Math.max( - 1, Math.min( 1, ( v - height[ k ] ) / ( 0.5 * r ) ) ) );
 
 		} );
-		const mx = nx - 2 * pad, mz = nz - 2 * pad, position = new Float32Array( mx * mz * 3 ), normal = new Float32Array( mx * mz * 3 ), values = new Float32Array( mx * mz * SKIN_VALUES ), out = new Float64Array( SKIN_VALUES ), show = new Float32Array( mx * mz * K ), lies = new Float32Array( mx * mz * LIE_VALUES );
+		const mx = nx - 2 * pad, mz = nz - 2 * pad, position = new Float32Array( mx * mz * 3 ), normal = new Float32Array( mx * mz * 3 ), values = new Float32Array( mx * mz * SKIN_VALUES ), out = new Float64Array( SKIN_VALUES ), show = new Float32Array( mx * mz * K ), litter = new Float32Array( mx * mz * LIE_VALUES );
 		const spot: Spot = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, hollow: [ 0, 0, 0 ], across: 0, block: 0, piece: 0, worn: 0, crack: 0, wet: 0 };
 		for ( let j = 0, v = 0; j < mz; j ++ ) for ( let i = 0; i < mx; i ++, v ++ ) {
 
@@ -335,9 +350,9 @@ export class Floor implements Under {
 			}
 			// what falls from the trees is blown and kicked into the hollows, the sides of paths and the feet of stones
 			const side = Math.min( 1, walked[ k ] / 0.3 ), hollow = Math.max( 0, Math.min( 1, 0.5 * spot.hollow[ 2 ] + 0.35 * spot.hollow[ 1 ] + 4 * low[ k ] ) );
-			lies[ v * LIE_VALUES ] = hollow;
-			lies[ v * LIE_VALUES + 2 ] = drift[ k ];
-			lies[ v * LIE_VALUES + 1 ] = Math.min( 1, wood[ k ] * ( 0.45 + 0.9 * hollow + 1.6 * side * ( 1 - side ) ) * ( 1 - 0.95 * walked[ k ] ) );
+			litter[ v * LIE_VALUES ] = hollow;
+			litter[ v * LIE_VALUES + 2 ] = drift[ k ];
+			litter[ v * LIE_VALUES + 1 ] = Math.min( 1, wood[ k ] * ( 0.45 + 0.9 * hollow + 1.6 * side * ( 1 - side ) ) * ( 1 - 0.95 * walked[ k ] ) );
 
 		}
 		const index = new Uint32Array( ( mx - 1 ) * ( mz - 1 ) * 6 );
@@ -347,14 +362,17 @@ export class Floor implements Under {
 			index.set( [ a, a + mx, a + mx + 1, a, a + mx + 1, a + 1 ], f );
 
 		}
-		return { position, normal, skin: values, index, shares: show, lies };
+		return { position, normal, skin: values, index, shares: show, lies: litter };
 
 	}
 
 }
 
-/** The height over which two surfaces pass into one another where they meet, metres. */
-const SOFT = 0.004;
+/** The height over which one surface shows less and less beside another, and that over which the ground passes from one to the
+ * other, metres. */
+const SOFT = 0.004, THIN = 0.02;
+/** How many times as far as its numbers say something is heaped at a stone's foot, and what would still be left there. */
+const HEAPED = 2.4, NONE = Math.exp( - ( HEAPED ** 1.4 ) );
 
 /** A box of heights blurred by about `r` cells: three running means along each axis. */
 function soft( a: Float32Array, nx: number, nz: number, r: number ): Float32Array {

@@ -249,14 +249,21 @@ function nearest( x: number, y: number, z: number, seed: number ): void {
 
 }
 
+const LEAN = 0.0006 * 512;
+
 // The faces of a break: round each of scattered points a shallow dish, leant and set in or out by chance; where two
 // meet, the lower one ends and leaves a ridge. About 0 in the middle, up to 1 on the highest ridges.
 function broken( x: number, y: number, z: number, seed: number ): number {
 
-	const i = Math.floor( x ), j = Math.floor( y ), k = Math.floor( z );
+	// (a dish is deepest up to LEAN off its point along each axis: those of four cells each way are asked for the lowest here, but
+	// for the ones too far off to be it)
+	const i = Math.floor( x ), j = Math.floor( y ), k = Math.floor( z ), i0 = Math.floor( x - 0.5 ) - 1, j0 = Math.floor( y - 0.5 ) - 1, k0 = Math.floor( z - 0.5 ) - 1;
 	let low = Infinity;
-	for ( let c = k - 1; c <= k + 1; c ++ ) for ( let b = j - 1; b <= j + 1; b ++ ) for ( let a = i - 1; a <= i + 1; a ++ ) {
+	for ( let n = - 1; n < 64; n ++ ) {
 
+		const a = n < 0 ? i : i0 + ( n & 3 ), b = n < 0 ? j : j0 + ( ( n >> 2 ) & 3 ), c = n < 0 ? k : k0 + ( n >> 4 );
+		const X = Math.max( 0, a - LEAN - x, x - a - 1 - LEAN ), Y = Math.max( 0, b - LEAN - y, y - b - 1 - LEAN ), Z = Math.max( 0, c - LEAN - z, z - c - 1 - LEAN );
+		if ( 0.5 * ( X * X + Y * Y + Z * Z ) - 1.5 * LEAN * LEAN >= low ) continue;
 		let h = Math.imul( a, 374761393 ) ^ Math.imul( b, 668265263 ) ^ Math.imul( c, 1440662683 ) ^ seed;
 		h = Math.imul( h ^ ( h >>> 13 ), 1274126177 );
 		h ^= h >>> 16;

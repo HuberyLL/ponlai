@@ -67,7 +67,11 @@ export function share( where: Where, at: Site ): number {
 
 }
 
-/** Values of the places of a land, read on a lattice of the world as they are asked for and evened out between its points. */
+// (a tile of it: 16 points, and those round them)
+const SIDE = 18;
+
+/** Values of the places of a land, read on a lattice of the world as they are asked for and evened out between its points: by a
+ * curve that has no bend at them, since a side light shows the smallest. */
 class Lattice {
 
 	private readonly every: number;
@@ -85,14 +89,15 @@ class Lattice {
 
 	at( x: number, z: number, out: Float64Array ): void {
 
-		const u = x / this.every, v = z / this.every, i = Math.floor( u ), j = Math.floor( v ), I = i >> 4, J = j >> 4, id = I * 65536 + J, { kept } = this;
+		const u = x / this.every, v = z / this.every, i = Math.round( u ), j = Math.round( v ), I = i >> 4, J = j >> 4, id = I * 65536 + J, { kept } = this;
 		let t = this.tiles.get( id );
 		if ( ! t ) this.tiles.set( id, t = this.tile( I, J ) );
-		const o = ( ( i & 15 ) + ( j & 15 ) * 17 ) * kept, r = 17 * kept, f = u - i, g = v - j;
-		for ( let k = o; k < o + kept; k ++ ) {
+		// (of the point nearest to it and those round that, each by a square's curve)
+		const o = ( ( i & 15 ) + ( j & 15 ) * SIDE ) * kept, f = u - i, g = v - j, a = 0.5 * ( 0.5 - f ) ** 2, c = 0.5 * ( 0.5 + f ) ** 2, b = 1 - a - c, p = 0.5 * ( 0.5 - g ) ** 2, r = 0.5 * ( 0.5 + g ) ** 2, q = 1 - p - r;
+		for ( let k = 0; k < kept; k ++ ) {
 
-			const a = t[ k ] + ( t[ k + kept ] - t[ k ] ) * f, b = t[ k + r ] + ( t[ k + r + kept ] - t[ k + r ] ) * f;
-			out[ k - o ] = a + ( b - a ) * g;
+			const l = o + k, m = l + SIDE * kept, n = m + SIDE * kept, d = 2 * kept;
+			out[ k ] = p * ( a * t[ l ] + b * t[ l + kept ] + c * t[ l + d ] ) + q * ( a * t[ m ] + b * t[ m + kept ] + c * t[ m + d ] ) + r * ( a * t[ n ] + b * t[ n + kept ] + c * t[ n + d ] );
 
 		}
 
@@ -100,8 +105,8 @@ class Lattice {
 
 	private tile( I: number, J: number ): Float32Array {
 
-		const t = new Float32Array( 17 * 17 * this.kept );
-		for ( let j = 0; j < 17; j ++ ) for ( let i = 0; i < 17; i ++ ) this.fill( ( I * 16 + i ) * this.every, ( J * 16 + j ) * this.every, t, ( i + j * 17 ) * this.kept );
+		const t = new Float32Array( SIDE * SIDE * this.kept );
+		for ( let j = 0; j < SIDE; j ++ ) for ( let i = 0; i < SIDE; i ++ ) this.fill( ( I * 16 + i - 1 ) * this.every, ( J * 16 + j - 1 ) * this.every, t, ( i + j * SIDE ) * this.kept );
 		return t;
 
 	}

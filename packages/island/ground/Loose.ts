@@ -15,7 +15,7 @@ const RUBBLE: readonly StoneSet[] = [
 export const LOOSE_GROUND: FloorNumbers = {
 	surfaces: [ PEBBLES, ...SANDS, ...SOILS ],
 	stones: [ ...RUBBLE, ...STREAM_STONES, ...SHORE_STONES, ...SOIL_STONES ],
-	winding: [ [ 2.4, 0.9 ], [ 0.8, 0.35 ], [ 0.27, 0.12 ], [ 0.09, 0.05 ], [ 0.03, 0.022 ] ], mixed: 0.3,
+	winding: [ [ 2.4, 0.9 ], [ 0.8, 0.35 ], [ 0.27, 0.12 ], [ 0.09, 0.05 ], [ 0.03, 0.022 ] ], mixed: 0.4, strewn: { length: 0.22, high: 0.014, fall: 0.35, least: 0.004 },
 	holds: [ 0.75, 1.35 ], deep: 0.6,
 	foot: [ 0.18, 0.5 ],
 	tongues: { broad: 2.6, damp: [ 0.55, 0.16 ] }, drift: [ { up: 1.03, wide: 0.006 }, { up: 2.4, wide: 0.016 } ],
