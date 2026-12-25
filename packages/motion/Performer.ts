@@ -104,7 +104,7 @@ const WORTH = 1;
 const FINE = 0.35;
 /** what it costs a body to be still on its way to what it goes for, and more for each second it waits
  * there */
-const AWAY = 4, IMPATIENT = 3;
+const AWAY = 4, IMPATIENT = 8;
 /** and what it costs for each second it goes on in another way of moving than it is asked for: how long it waits for a moment
  * to leave that from */
 const LATE = 3;
@@ -201,9 +201,9 @@ export class Performer {
 	// and those in which it has hardly stirred though it is to go; and how fast it moves, its turning included (m/s)
 	private stalled = 0;
 	private stirs = 0;
-	// and those since it passed to the moment it follows; and the frame at which it leaves that, once it is to (0: it is not)
+	// and those since it passed to the moment it follows; and how many frames more it goes by that, once it is to leave it (Infinity: it is not)
 	private held = 0;
-	private leaves = 0;
+	private leaves = Infinity;
 	// the seconds it has moved, and when it was last at each arrival; those it never came to count as
 	// long ago each by its own `pick`, so no two bodies go about a thing in the same order
 	private age = 0;
@@ -342,7 +342,8 @@ export class Performer {
 		this.age = 0;
 		this.left.clear();
 		this.wished = '';
-		this.since = this.stride = this.waited = this.late = this.stalled = this.stirs = this.held = this.leaves = this.rounds = 0;
+		this.since = this.stride = this.waited = this.late = this.stalled = this.stirs = this.held = this.rounds = 0;
+		this.leaves = Infinity;
 		this.pace = this.brisk = 1;
 		this.back = false;
 		this.gait.fill( 0 );
@@ -401,6 +402,7 @@ export class Performer {
 		this.inertia.step( dt );
 		this.since += dt;
 		this.held += dt;
+		this.leaves -= go;
 		this.age += dt;
 		if ( this.arrival && this.at >= this.arrival.at ) this.left.set( this.arrival, this.age );
 		const { reaches } = this, now = reaches !== null && was < reaches.at && this.at >= reaches.at;
@@ -844,7 +846,11 @@ export class Performer {
 		gait[ 1 ] += ( oz - gait[ 1 ] ) * ease;
 		this.stirs += ( Math.hypot( ex, ez ) + Math.abs( speed[ 2 ] ) * TURNING * leg - this.stirs ) * ease;
 		const { fast } = this.lead.soon;
-		this.stalled = bound || ! ( fast > GOES ) || this.stirs > fast * HARDLY ? 0 : Math.min( this.stalled + dt, LONG );
+		this.going.where( 0, _n );
+		// (one that is a step from where it is to stand is to go, however little further that is; and one that is still getting up to go
+		// does what it can)
+		const goes = fast > GOES || Math.hypot( _n[ 0 ] - place.x, _n[ 1 ] - place.z ) > THERE * leg;
+		this.stalled = bound || ! goes || ! this.goesBy( wish.by ) || this.stirs > Math.max( fast, GOES ) * HARDLY ? 0 : Math.min( this.stalled + dt, LONG );
 		const pace = Math.hypot( ox, oz ), went = ( ( ex * C - ez * S ) * ox + ( ex * S + ez * C ) * oz ) / Math.max( pace, 1e-6 );
 		const longer = smooth( pace / 0.4 ) * within( went / Math.max( pace, 0.1 ) - 1, 0.35 );
 		this.stride += ( longer - this.stride ) * ( 1 - 2 ** ( - dt / LENGTHENS ) );
@@ -866,7 +872,7 @@ export class Performer {
 		this.late = shown || here !== null && this.arrival === here ? 0 : this.late + dt;
 		// (it stays as impatient as it was when it set out for one, or it would go back to waiting)
 		if ( here && this.arrival === here ) this.waited = frame < here.at ? this.waited : 0;
-		else if ( waits && Math.hypot( start.x - place.x, start.z - place.z ) < THERE * body.leg ) this.waited += this.since;
+		else if ( waits && Math.hypot( start.x - place.x, start.z - place.z ) < THERE * body.leg ) this.waited += dt;
 
 		// what it costs to go on as it is, by the arrival and on its way
 		const goal = this.seen( wish ), restless = here !== null && here === this.arrival && here.still && frame >= here.at && this.rounds >= ROUNDS;
@@ -881,9 +887,10 @@ export class Performer {
 		}
 		const ending = ( ! here || this.arrival !== here ) && ! into && this.lasts( frame ) < LAST;
 		const { leaves } = this;
-		if ( leaves > 0 && ! anew && ! ending ? this.at < leaves : this.since < SEARCH && ! anew && ! ending ) return;
+		if ( ! anew && ! ending && ( leaves < Infinity ? leaves > 0 : this.since < SEARCH ) ) return;
 		if ( ! anew && ending && this.since < SEARCH / 3 && this.arrival ) return;
-		this.since = this.leaves = 0;
+		this.since = 0;
+		this.leaves = Infinity;
 
 		const own = _own, o = frame * FEATURES, n = Math.min( frame + 1, library.last( frame ) ) * FEATURES, u = this.at - frame;
 		for ( let k = FROM.feet; k < FEATURES; k ++ ) own[ k ] = library.features[ o + k ] * ( 1 - u ) + library.features[ n + k ] * u;
@@ -926,8 +933,9 @@ export class Performer {
 			return;
 
 		}
-		const more = ending ? 0 : choice.ends( frame, mirrored, best, this.lasts( frame, ENDS ), LATE );
-		if ( more > 0 ) this.leaves = this.at + more;
+		// (who stands, sits or lies is at nothing to end)
+		const more = ending || arrival?.still && frame >= arrival.at ? 0 : choice.ends( frame, mirrored, best, this.lasts( frame, ENDS ), LATE );
+		if ( more > 0 ) this.leaves = more;
 		else this.follow( best, rate );
 
 	}
@@ -972,7 +980,8 @@ export class Performer {
 		this.passed = true;
 		this.at = found.frame;
 		this.mirrored = found.mirrored;
-		this.since = this.held = this.leaves = this.rounds = 0;
+		this.since = this.held = this.rounds = 0;
+		this.leaves = Infinity;
 		this.back = false;
 		this.arrival = found.arrival;
 		this.lent = this.laden && ! ( this.library.contact[ Math.floor( found.frame ) ] >> 2 );
