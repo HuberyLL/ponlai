@@ -19,6 +19,8 @@ export interface Roots {
 	out: Span;
 	/** how high its way there arches over the straight line, as a share of that line */
 	arch?: number;
+	/** how closely it keeps to the stem on its way down before it turns away over the ground, 0 (it leaves at once) to 1: a great tree's roots flow out of its foot */
+	hug?: number;
 	/** how far it runs on over the ground, metres */
 	run: Span;
 	/** its radius at the stem and at its end, metres */
@@ -146,7 +148,7 @@ export function growRoots( mesh: GrownMesh, roots: Roots, stem: ( height: number
 		const own = thick * vary( rng, 0.28 ), r0 = h > 0.5 ? Math.min( own, 0.6 * r ) : own;
 		const from: Vec = [ p[ 0 ] + Math.cos( a ) * r * 0.45, h, p[ 2 ] + Math.sin( a ) * r * 0.45 ], to: Vec = [ p[ 0 ] + Math.cos( a ) * ( r + out ), r0 * 0.4, p[ 2 ] + Math.sin( a ) * ( r + out ) ], line = Math.hypot( r + out, h ), up = ( roots.arch ?? 0 ) * line;
 		// (it leaves the stem outward and comes down ever steeper; a low one slopes to the ground and lies down on it)
-		const c: Vec = [ mix( from[ 0 ], to[ 0 ], 0.62 ), mix( from[ 1 ], to[ 1 ], up > 0 ? 0.25 : 0.8 ) + up, mix( from[ 2 ], to[ 2 ], 0.62 ) ], n = Math.max( 5, Math.round( line / step ) ), o = rng() * 100, air: Vec[] = [];
+		const away = mix( 0.62, 0.14, roots.hug ?? 0 ), c: Vec = [ mix( from[ 0 ], to[ 0 ], away ), mix( from[ 1 ], to[ 1 ], up > 0 ? 0.25 : mix( 0.8, 0.96, roots.hug ?? 0 ) ) + up, mix( from[ 2 ], to[ 2 ], away ) ], n = Math.max( 5, Math.round( line / step ) ), o = rng() * 100, air: Vec[] = [];
 		for ( let k = 0; k <= n; k ++ ) {
 
 			const t = k / n, s = 1 - t, sway = 0.1 * roots.swing * line * Math.sin( Math.PI * t );
