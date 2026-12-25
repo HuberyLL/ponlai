@@ -192,7 +192,8 @@ fn lifted( w: f32, h: f32 ) -> f32 {
 
 }
 
-// A step begins: which fronts break, and the velocities before the pressure has its say.
+// A step begins: the velocities before the pressure has its say. A front's tumbling is that of the step before: here every cell reads
+// its neighbours' marks, so none may be changed ( weigh ).
 @compute @workgroup_size( 8, 8 )
 fn push( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -201,11 +202,6 @@ fn push( @builtin( global_invocation_id ) id: vec3u ) {
 	let q = vec2i( id.xy );
 	let i = index( q );
 	let s = last[ i ];
-	let c = sqrt( G * max( s.x, 0.01 ) );
-	let most = max( max( front[ index( q + vec2i( 1, 0 ) ) ].y, front[ index( q - vec2i( 1, 0 ) ) ].y ), max( front[ index( q + vec2i( 0, 1 ) ) ].y, front[ index( q - vec2i( 0, 1 ) ) ].y ) );
-	let rise = front[ i ].y;
-	front[ i ].x = select( 0.0, 1.0, rise > P.broken * c || ( rise > P.calmed * c && ( front[ i ].x > 0.5 || most > P.broken * c ) ) );
-
 	let fast = 0.45 * P.cell / P.dt;
 	let even = last[ index( q + vec2i( 1, 0 ) ) ].w + last[ index( q - vec2i( 1, 0 ) ) ].w + last[ index( q + vec2i( 0, 1 ) ) ].w + last[ index( q - vec2i( 0, 1 ) ) ].w - 4.0 * s.w;
 	next[ i ] = vec4f( s.x, clamp( pushed( q, vec2i( 1, 0 ) ), - fast, fast ), clamp( pushed( q, vec2i( 0, 1 ) ), - fast, fast ), lifted( s.w - P.dt * ( carried( q, vec2i( 1, 0 ), s.w ) + carried( q, vec2i( 0, 1 ), s.w ) ) + worn( s.x ) * even, s.x ) );
@@ -234,7 +230,7 @@ fn climb( q: vec2i, u: vec2f ) -> f32 {
 
 }
 
-// The equation of each cell's pressure, brought to p = source + the neighbours' weighted pressures.
+// Which fronts break; then the equation of each cell's pressure, brought to p = source + the neighbours' weighted pressures.
 @compute @workgroup_size( 8, 8 )
 fn weigh( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -249,14 +245,20 @@ fn weigh( @builtin( global_invocation_id ) id: vec3u ) {
 	let spread = ( next[ i ].y - west + next[ i ].z - south ) / P.cell;
 	let is = climb( q, 0.5 * vec2f( next[ i ].y + west, next[ i ].z + south ) );
 
-	if ( h <= P.shallow || front[ i ].x > 0.5 ) {
+	let c = sqrt( G * max( h, 0.01 ) );
+	let most = max( max( front[ near[ 0 ] ].y, front[ near[ 1 ] ].y ), max( front[ near[ 2 ] ].y, front[ near[ 3 ] ].y ) );
+	let rise = front[ i ].y;
+	let breaks = rise > P.broken * c || ( rise > P.calmed * c && ( front[ i ].x > 0.5 || most > P.broken * c ) );
+	front[ i ].x = select( 0.0, 1.0, breaks );
+
+	if ( h <= P.shallow || breaks ) {
 
 		// A bore or a film: the surface simply follows the water. What a bore lifts, its tumbling wears away: were the lift kept, it
 		// would come back as a wave when the tumbling ends, and the sea would grow out of nothing.
 		weights[ i ] = vec4f( 0.0 );
 		source[ i ] = 0.0;
 		press[ i ] = 0.0;
-		next[ i ].w = select( lifted( is - 0.5 * h * spread, h ), 0.0, front[ i ].x > 0.5 );
+		next[ i ].w = select( lifted( is - 0.5 * h * spread, h ), 0.0, breaks );
 		return;
 
 	}
