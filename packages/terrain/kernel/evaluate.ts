@@ -6,20 +6,29 @@
 // came loose is moved, and the last level is only asked place by place.
 //
 // Which processes and which kinds of rock there are is told from outside; nothing here knows any of them.
-import type { Act, Area, Chart, Ground, Heap, Level, Makers, Process, Recipe, Setting } from './types.ts';
+import type { Act, Area, Chart, Ground, Heap, Kind, Level, Makers, Process, Recipe, Rock, Setting } from './types.ts';
 import { cellX, cellZ, newChart } from './chart.ts';
 import { join, layHeap, seam } from './ground.ts';
+import { withLaid } from './laid.ts';
 import { coneOf, layered } from './maths.ts';
 import { chartOfPart, layLow, partsIn } from './refine.ts';
 
 export interface World { recipe: Recipe; makers: Makers; set: Setting; chart: Chart; parts: Int32Array }
 export interface Part { id: number; chart: Chart; heaps: Heap[] }
 
-export function settingOf( r: Recipe, makers: Makers ): Setting {
+/** What holds in a world: its laws, and its rock with all that lies on its first chart. */
+export function settingOf( r: Recipe, makers: Makers, first: Chart ): Setting {
 
-	const rock = makers.rocks[ r.rock.of ];
-	if ( ! rock ) throw new Error( `the recipe names a kind of rock there is not: ${ r.rock.of }` );
-	return { seed: r.seed, rock: rock( r.rock as never, r.seed ), laws: r.laws, size: r.size };
+	const make = ( kind: Kind ): Rock => {
+
+		const rock = makers.rocks[ kind.of ];
+		if ( ! rock ) throw new Error( `the recipe names a kind of rock there is not: ${ kind.of }` );
+		return rock( kind as never, r.seed );
+
+	};
+	const base = make( r.rock ), lays = Object.entries( r.lays ?? {} );
+	const rock = lays.length ? withLaid( first, base, Object.fromEntries( lays.map( ( [ name, kind ] ) => [ name, make( kind ) ] ) ) ) : base;
+	return { seed: r.seed, rock, laws: r.laws, size: r.size };
 
 }
 
@@ -54,8 +63,8 @@ function run( level: Level, chart: Chart, set: Setting, above: Chart | null, mak
 /** The first level: the whole world, once. */
 export function growWorld( recipe: Recipe, makers: Makers ): World {
 
-	const level = recipe.levels[ 0 ], n = Math.round( recipe.size / level.cell ), set = settingOf( recipe, makers );
-	const chart = newChart( level.cell, - n / 2, - n / 2, n, n );
+	const level = recipe.levels[ 0 ], n = Math.round( recipe.size / level.cell );
+	const chart = newChart( level.cell, - n / 2, - n / 2, n, n ), set = settingOf( recipe, makers, chart );
 	// ground is never quite level, and water finds its way by the little there is
 	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = recipe.start + 0.3 * level.cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * level.cell, 3, recipe.seed + 90 );
 	const divider = run( level, chart, set, null, makers ).find( ( p ) => p.divide );

@@ -18,6 +18,7 @@
 //   --grain N           the size of the shadow maps (2048)
 //   --haze M            how far one sees through the air (5200)
 //   --sun X,Y,Z         the way to the sun (-0.55,0.62,0.55)
+//   --dry               leaves the streams uncoloured
 //   --seed N            another world of the same recipe (its own seed)
 //   --law JSON          changes laws of the recipe, as '{"fall":true}': the same recipe in another world
 // A value that starts with a minus is written with =, as --to=-300,40,300.
@@ -37,10 +38,10 @@ import { encodePng } from '../kit/png.mjs';
 import { cellAt } from '../../packages/terrain/kernel/chart.ts';
 import { closeUp, growGround, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { nearby, solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
-import { runsAt } from '../../packages/terrain/kernel/hollow.ts';
+import { POINT, runsAt } from '../../packages/terrain/kernel/hollow.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
-import { growArea, shared } from './grow.mjs';
+import { growArea, share } from './grow.mjs';
 import { meshTile } from './mesh.mjs';
 import { render } from './render.mjs';
 
@@ -66,7 +67,7 @@ if ( isMainThread ) {
 
 	const one = ( d ) => ( { type: 'string', default: d } ), many = { type: 'string', multiple: true };
 	const { values: o, positionals: [ name, out ] } = parseArgs( { allowPositionals: true, options: {
-		eye: many, to: many, fov: one( '44' ), step: one( '2' ), far: one( '1800' ), size: one( '960x540' ), smooth: one( '1' ), sky: one( '48' ), grain: one( '2048' ), haze: one( '5200' ), sun: one( '-0.55,0.62,0.55' ), seed: { type: 'string' }, law: one( '{}' ),
+		eye: many, to: many, fov: one( '44' ), step: one( '2' ), far: one( '1800' ), size: one( '960x540' ), smooth: one( '1' ), sky: one( '48' ), grain: one( '2048' ), haze: one( '5200' ), sun: one( '-0.55,0.62,0.55' ), seed: { type: 'string' }, law: one( '{}' ), dry: { type: 'boolean' },
 	} } );
 	const nums = ( s ) => s.split( /[,x]/ ).map( Number ), step = Number( o.step ), far = Number( o.far ), [ W, H ] = nums( o.size ), smooth = Number( o.smooth ), fov = Number( o.fov );
 	const threads = Math.max( 1, availableParallelism() - 1 ), t0 = performance.now(), since = () => ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) + ' s';
@@ -105,11 +106,10 @@ if ( isMainThread ) {
 
 	const { world, parts } = await growArea( recipe, area ), g = growGround( world, area, parts ), { sea } = recipe.laws, { chart } = g;
 	console.log( `${ name }: ${ parts.length } parts grown, ${ g.pieces.length } pieces loose, ${ since() }` );
-	const share = ( v ) => v && typeof v === 'object' ? ArrayBuffer.isView( v ) ? shared( v ) : Array.isArray( v ) ? v.map( share ) : Object.fromEntries( Object.entries( v ).map( ( [ k, e ] ) => [ k, share( e ) ] ) ) : v;
 	const { set, close, ...plain } = g, data = share( plain ), meshes = [];
 	await Promise.all( Array.from( { length: threads }, () => new Promise( ( done, fail ) => {
 
-		const w = new Worker( new URL( import.meta.url ), { workerData: { mesh: recipe, ground: data, step } } );
+		const w = new Worker( new URL( import.meta.url ), { workerData: { mesh: recipe, ground: data, first: world.chart, step } } );
 		const next = () => tiles.length ? w.postMessage( tiles.shift() ) : w.terminate().then( done );
 		w.on( 'message', ( m ) => { if ( m.idx?.length ) meshes.push( m ); next(); } );
 		w.on( 'error', fail );
@@ -128,11 +128,12 @@ if ( isMainThread ) {
 	}
 	console.log( `${ ( casts / 3e6 ).toFixed( 2 ) } M triangles, ${ since() }` );
 
-	// the streams that the first level laid, in blue: the cells they pass, their corners rounded off, and the middle of the hollows
+	// the streams that the first level laid, in blue: the cells they pass, their corners rounded off, and the middle of the hollows that have a roof somewhere
+	const roofs = new Set( world.chart.hollows.filter( ( { line } ) => line.some( ( v, q ) => q % POINT === 5 && v < 0 ) ).map( ( { id } ) => id ) ), wet = g.hollows.filter( ( { id } ) => roofs.has( id ) );
 	const tint = ( x, y, z ) => {
 
 		if ( sea !== null && y <= sea + 0.3 ) return WATER;
-		if ( Math.abs( y - runsAt( g.hollows, x, z ) ) < 2.5 ) return WATER;
+		if ( Math.abs( y - runsAt( wet, x, z ) ) < 2.5 ) return WATER;
 		const { fixed, sinks, low, w, h, cell, i0, j0 } = chart, k = cellAt( chart, x, z );
 		if ( y > low[ k ] + 4 ) return null;
 		let near = 0;
@@ -147,7 +148,7 @@ if ( isMainThread ) {
 	for ( let k = 0; k < views.length; k ++ ) {
 
 		const file = k ? out.replace( '.png', `-${ k + 1 }.png` ) : out;
-		const p = await render( mesh, { ...views[ k ], width: W * smooth, height: H * smooth, fov, sky: Number( o.sky ), haze: Number( o.haze ), sun: nums( o.sun ), grain: Number( o.grain ), tint, threads } );
+		const p = await render( mesh, { ...views[ k ], width: W * smooth, height: H * smooth, fov, sky: Number( o.sky ), haze: Number( o.haze ), sun: nums( o.sun ), grain: Number( o.grain ), tint: o.dry ? ( x, y ) => sea !== null && y <= sea + 0.3 ? WATER : null : tint, threads } );
 		const small = new Uint8Array( W * H * 3 );
 		for ( let y = 0; y < H; y ++ ) for ( let x = 0; x < W; x ++ ) for ( let c = 0; c < 3; c ++ ) {
 
@@ -163,7 +164,7 @@ if ( isMainThread ) {
 
 } else if ( workerData?.mesh ) {
 
-	const { mesh: recipe, ground, step } = workerData, g = { ...ground, set: settingOf( recipe, makers ), close: closeUp( recipe.levels.at( - 1 ), makers ) };
+	const { mesh: recipe, ground, first, step } = workerData, g = { ...ground, set: settingOf( recipe, makers, first ), close: closeUp( recipe.levels.at( - 1 ), makers ) };
 	parentPort.on( 'message', ( [ x, z, v ] ) => {
 
 		// a coarser square reaches a step further, so that no gap shows where it meets a finer one

@@ -13,17 +13,24 @@ import { makers } from '../../packages/terrain/makers.ts';
 
 const ROOT = new URL( '../../', import.meta.url ).pathname, CACHE = `${ ROOT }artifacts/terrain/cache`;
 
-export const shared = ( a ) => {
+/** The same thing with every array of numbers in it in memory that worker threads share. */
+export function share( v ) {
 
-	const s = new a.constructor( new SharedArrayBuffer( a.byteLength ) );
-	s.set( a );
-	return s;
+	if ( ArrayBuffer.isView( v ) ) {
 
-};
+		const s = new v.constructor( new SharedArrayBuffer( v.byteLength ) );
+		s.set( v );
+		return s;
 
-function keyOf( { seed, size, start, rock, laws, levels } ) {
+	}
+	if ( Array.isArray( v ) ) return v.map( share );
+	return v && typeof v === 'object' ? Object.fromEntries( Object.entries( v ).map( ( [ k, e ] ) => [ k, share( e ) ] ) ) : v;
 
-	const h = createHash( 'sha1' ).update( JSON.stringify( [ seed, size, start, rock, laws.sea, levels[ 0 ] ] ) );
+}
+
+function keyOf( { seed, size, start, rock, lays, laws, levels } ) {
+
+	const h = createHash( 'sha1' ).update( JSON.stringify( [ seed, size, start, rock, lays, laws.sea, levels[ 0 ] ] ) );
 	for ( const d of [ 'kernel', 'processes', 'rocks' ] ) for ( const f of readdirSync( `${ ROOT }packages/terrain/${ d }` ).sort() ) h.update( readFileSync( `${ ROOT }packages/terrain/${ d }/${ f }` ) );
 	return h.digest( 'hex' ).slice( 0, 12 );
 
@@ -42,8 +49,8 @@ export function growFirst( recipe ) {
 		writeFileSync( file, serialize( kept ) );
 
 	}
-	const chart = Object.fromEntries( Object.entries( kept.chart ).map( ( [ k, v ] ) => [ k, ArrayBuffer.isView( v ) ? shared( v ) : v ] ) );
-	return { recipe, makers, set: settingOf( recipe, makers ), chart, parts: shared( kept.parts ) };
+	const { chart, parts } = share( kept );
+	return { recipe, makers, set: settingOf( recipe, makers, chart ), chart, parts };
 
 }
 
@@ -67,7 +74,7 @@ export async function growArea( recipe, area, { threads = Math.max( 1, available
 
 if ( ! isMainThread && workerData?.grow ) {
 
-	const { grow: recipe, chart, parts } = workerData, world = { recipe, makers, set: settingOf( recipe, makers ), chart, parts };
+	const { grow: recipe, chart, parts } = workerData, world = { recipe, makers, set: settingOf( recipe, makers, chart ), chart, parts };
 	parentPort.on( 'message', ( id ) => parentPort.postMessage( growPart( world, id ) ) );
 	parentPort.postMessage( {} );
 

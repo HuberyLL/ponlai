@@ -19,7 +19,7 @@ export function addHollow( chart: Chart, line: Float64Array ): Hollow {
 
 }
 
-/** Those stretches of some hollows that come within `pad` metres of a square. */
+/** Those stretches of some hollows that come within `pad` metres of a square and are not choked. */
 export function hollowsIn( all: Hollow[], x0: number, z0: number, x1: number, z1: number, pad = 8 ): Hollow[] {
 
 	const found: Hollow[] = [];
@@ -29,7 +29,7 @@ export function hollowsIn( all: Hollow[], x0: number, z0: number, x1: number, z1
 		for ( let p = 0; p < line.length - POINT; p += POINT ) {
 
 			const o = p + POINT, r = Math.max( line[ p + 3 ], line[ o + 3 ] ) + pad;
-			const near = Math.max( line[ p ], line[ o ] ) + r > x0 && Math.min( line[ p ], line[ o ] ) - r < x1 && Math.max( line[ p + 2 ], line[ o + 2 ] ) + r > z0 && Math.min( line[ p + 2 ], line[ o + 2 ] ) - r < z1;
+			const near = line[ p + 3 ] > 0 && line[ o + 3 ] > 0 && Math.max( line[ p ], line[ o ] ) + r > x0 && Math.min( line[ p ], line[ o ] ) - r < x1 && Math.max( line[ p + 2 ], line[ o + 2 ] ) + r > z0 && Math.min( line[ p + 2 ], line[ o + 2 ] ) - r < z1;
 			if ( near && from < 0 ) from = p;
 			if ( ! near && from >= 0 ) {
 
@@ -129,11 +129,11 @@ export function cutOpen( chart: Chart, set: Setting ): void {
 		const one = [ { id, line: line.subarray( p, o + POINT ) } ], a = cellAt( chart, Math.min( line[ p ], line[ o ] ) - r, Math.min( line[ p + 2 ], line[ o + 2 ] ) - r ), b = cellAt( chart, Math.max( line[ p ], line[ o ] ) + r, Math.max( line[ p + 2 ], line[ o + 2 ] ) + r );
 		for ( let j = Math.floor( a / w ); j <= Math.floor( b / w ); j ++ ) for ( let i = a % w; i <= b % w; i ++ ) {
 
-			const k = j * w + i, x = cellX( chart, k ), z = cellZ( chart, k ), slope = set.rock.rests( x, line[ p + 1 ], z, cell );
-			if ( openAt( one, x, z, slope, 0 ) === Infinity ) continue;
+			// a cell that the wall runs through stays as it is: a finer level cuts it where the wall is
+			const k = j * w + i, x = cellX( chart, k ), z = cellZ( chart, k ), y = openAt( one, x, z, set.rock.rests( x, line[ p + 1 ], z, cell ), 0.7 * cell );
+			if ( y === Infinity ) continue;
 			sinks[ k ] = 1;
-			// a cell that the wall runs through keeps its height: a finer level cuts it where the wall is
-			rock[ k ] = Math.min( rock[ k ], openAt( one, x, z, slope, 0.7 * cell ) );
+			rock[ k ] = Math.min( rock[ k ], y );
 
 		}
 

@@ -88,6 +88,16 @@ export interface Chart {
 	hollows: Hollow[];
 	/** 1 where that is open to the sky, and water goes down into it */
 	sinks: Uint8Array;
+	/** what processes have laid on the first level's chart, in the order it came. A finer chart has none: it asks the rock, which knows */
+	laid: Layer[];
+}
+
+/** Matter that a process has put on the ground. */
+export interface Layer {
+	/** which of the kinds of rock that the recipe says are laid */
+	kind: string;
+	/** the surface it came to lie on: a height for each cell of the first level's chart, metres */
+	floor: Float32Array;
 }
 
 /**
@@ -204,6 +214,8 @@ export interface Recipe {
 	/** the height of the ground before anything happened, metres */
 	start: number;
 	rock: Kind;
+	/** the kinds of rock that its processes lay on that, each by a name of its own */
+	lays?: Record<string, Kind>;
 	laws: Laws;
 	/** from the large and slow to the small and quick */
 	levels: Level[];
