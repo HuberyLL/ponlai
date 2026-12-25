@@ -8,6 +8,7 @@
 import type { Chart, Process } from '../kernel/types.ts';
 import { cellAt, cellX, cellZ } from '../kernel/chart.ts';
 import { cutOpen, POINT } from '../kernel/hollow.ts';
+import { move } from '../kernel/laid.ts';
 import { layered } from '../kernel/maths.ts';
 
 /** what a rock holds in bending, as a part of the free wall it holds */
@@ -48,7 +49,7 @@ export function founder(): Process {
 					}
 
 				}
-				for ( const [ k, by ] of sinks ) chart.rock[ k ] -= by;
+				if ( sinks.size ) move( chart, ( k ) => - ( sinks.get( k ) ?? 0 ) );
 
 			}
 			if ( open ) cutOpen( chart, set );

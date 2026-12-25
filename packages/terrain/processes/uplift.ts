@@ -2,6 +2,7 @@
 // give or take the share `uneven` over broad stretches.
 import type { Process } from '../kernel/types.ts';
 import { cellX, cellZ } from '../kernel/chart.ts';
+import { move } from '../kernel/laid.ts';
 import { layered } from '../kernel/maths.ts';
 import { weigh, type Sketch } from '../kernel/sketch.ts';
 
@@ -23,8 +24,7 @@ export function uplift( p: { metres: number; where: Sketch; uneven: number } ): 
 		},
 		step( chart, _set, years, era ) {
 
-			const m = p.metres * years / era;
-			for ( let k = 0; k < weight.length; k ++ ) chart.rock[ k ] += m * weight[ k ];
+			move( chart, ( k ) => p.metres * years / era * weight[ k ] );
 
 		},
 	};

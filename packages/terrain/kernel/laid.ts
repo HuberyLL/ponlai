@@ -4,7 +4,7 @@
 // that surface did. What is found at a place is the last layer whose floor is under it: where the
 // ground was cut between two of them, the later one lies lower there.
 import type { Chart, Field, Rock } from './types.ts';
-import { linearAt } from './chart.ts';
+import { cellAt, linearAt } from './chart.ts';
 import { POINT } from './hollow.ts';
 
 /** From now on what a process adds to the first level's chart is this kind of rock, one that the recipe names. */
@@ -14,6 +14,22 @@ export function lay( chart: Chart, kind: string ): void {
 	// a hollow that is open to the sky is from now on ground like any other, or what comes to lie in it would be cut out again
 	for ( const { line } of chart.hollows ) for ( let o = 0; o < line.length; o += POINT ) if ( line[ o + 5 ] >= 0 ) line[ o + 3 ] = 0;
 	chart.sinks.fill( 0 );
+
+}
+
+/** Raises the ground of the first level's chart, or lowers it, with all that lies in it: `by` gives the metres for a cell. */
+export function move( chart: Chart, by: ( k: number ) => number ): void {
+
+	const { rock, hollows, laid } = chart;
+	for ( const { line } of hollows ) for ( let o = 0; o < line.length; o += POINT ) line[ o + 1 ] += by( cellAt( chart, line[ o ], line[ o + 2 ] ) );
+	for ( let k = 0; k < rock.length; k ++ ) {
+
+		const m = by( k );
+		if ( ! m ) continue;
+		rock[ k ] += m;
+		for ( const { floor } of laid ) floor[ k ] += m;
+
+	}
 
 }
 
