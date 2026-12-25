@@ -44,6 +44,8 @@ Contents:
 - [Game: the game's tools (`tools/game/`)](#game-the-games-tools-toolsgame)
 - [Characters: the islanders' clips
   (`tools/characters/`)](#characters-the-islanders-clips-toolscharacters)
+- [Terrain: the terrain generator's tools
+  (`tools/terrain/`)](#terrain-the-terrain-generators-tools-toolsterrain)
 - [Repo: the repository's checks (`tools/repo/`,
   `tools/`)](#repo-the-repositorys-checks-toolsrepo-tools)
 - [Parked weathers and quality tiers](#parked-weathers-and-quality-tiers)
@@ -209,6 +211,15 @@ How the clips are made, the manifest and the comparison: `tools/characters/READM
 | Find where to cut the clips (a loop's two ends, the frames where one clip hands over to the next, nearest by the game's blend) and write them into the manifest | `tools/characters/build-motions.mjs --search` (the measure: `tools/characters/poses.mjs`) |
 | Cut a stretch or one stride cycle out of a motion-capture take, as a BVH at 30 frames a second | `tools/characters/cut.py` |
 | Repeat a build's Blender half from the plan it left | `tools/characters/blender/build.py` |
+
+## Terrain: the terrain generator's tools (`tools/terrain/`)
+
+The generator, a trial that the game does not use: `packages/terrain/kernel/types.ts`.
+
+| Question | Tool |
+| --- | --- |
+| What a recipe of the generator grows, as a grey model seen from given cameras (`--law`: the same recipe where another law holds) | `tools/terrain/grey.mjs` |
+| Whether the generator keeps its promises: no landform named in its kernel, no seam between two areas, the same ground in any order and on any machine | `tools/terrain/verify-terrain.mjs` |
 
 ## Repo: the repository's checks (`tools/repo/`, `tools/`)
 
