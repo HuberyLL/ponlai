@@ -69,7 +69,22 @@ export interface SkinNumbers {
 	roughness: readonly [ number, number ];
 }
 
-const fbm = ( x: number, y: number, z: number ): number => noise3( x, y, z ) + 0.5 * noise3( x * 2.03 + 17.1, y * 2.03 + 3.7, z * 2.03 + 9.2 ) + 0.27 * noise3( x * 4.1 + 5.3, y * 4.1 + 31.9, z * 4.1 - 7.7 ) + 0.15 * noise3( x * 8.3 - 2.9, y * 8.3 + 11.3, z * 8.3 + 41.1 );
+/** How much of a wave points `cell` apart can show, given its length. One of two cells and less they catch at every phase in
+ * turn, and it comes out as stripes along the mesh. */
+const shows = ( length: number, cell: number ): number => smoothstep( 1.5, 2.5, length / cell );
+
+/** Waves of four sizes, the longest 1 long, as points `cell` apart show them. */
+function fbm( x: number, y: number, z: number, cell: number ): number {
+
+	const a = shows( 1, cell ), b = shows( 1 / 2.03, cell ), c = shows( 1 / 4.1, cell ), d = shows( 1 / 8.3, cell );
+	let v = 0;
+	if ( a > 0 ) v += a * noise3( x, y, z );
+	if ( b > 0 ) v += 0.5 * b * noise3( x * 2.03 + 17.1, y * 2.03 + 3.7, z * 2.03 + 9.2 );
+	if ( c > 0 ) v += 0.27 * c * noise3( x * 4.1 + 5.3, y * 4.1 + 31.9, z * 4.1 - 7.7 );
+	if ( d > 0 ) v += 0.15 * d * noise3( x * 8.3 - 2.9, y * 8.3 + 11.3, z * 8.3 + 41.1 );
+	return v;
+
+}
 
 /** The water's height where there is none, and how high waves run up where nobody says, metres. */
 export const DRY = - 1e3;
@@ -80,6 +95,9 @@ export const WAVES = 0.08;
 export const soaked = ( wet: number ): number => Math.min( 1, wet / 0.6 );
 export const filmed = ( wet: number ): number => smoothstep( 0.5, 0.95, wet );
 
+/** How far the waves a coat's patches come from spread its edge, when only their average is left. */
+const EVEN = 0.36;
+
 /** How much deeper colours grow in what is soaked: the power by which each falls behind the strongest. */
 const DEEPER = 0.4;
 
@@ -89,13 +107,18 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 	const s = chance( seed, 131 ) * 100, count = n.beds.length;
 	return ( p, out ) => {
 
-		const { x, y, z, ny } = p, [ h1, h2, h3 ] = p.hollow, over = y - water;
+		const { x, y, z, ny, cell } = p, [ h1, h2, h3 ] = p.hollow, over = y - water;
 		// the rock's own colour: its bed's, passing into the next one's, and its block's lightness
 		const t = p.across / n.band + 0.5 * noise3( x / 0.9 + s, y / 0.9, z / 0.9 ), i = Math.floor( t ), f = smoothstep( 0.35, 0.65, t - i );
 		const a = n.beds[ Math.floor( chance( seed, 300 + i ) * count ) ], b = n.beds[ Math.floor( chance( seed, 301 + i ) * count ) ];
-		const drift = fbm( x / n.drift[ 0 ] - s, y / n.drift[ 0 ] + s, z / n.drift[ 0 ] );
+		const drift = fbm( x / n.drift[ 0 ] - s, y / n.drift[ 0 ] + s, z / n.drift[ 0 ], cell / n.drift[ 0 ] );
 		let light = 1 + n.differ * ( 0.7 * ( chance( p.block, 7 ) * 2 - 1 ) + 0.5 * ( chance( p.piece, 8 ) * 2 - 1 ) ) + n.drift[ 1 ] * drift;
-		for ( const [ length, amount ] of n.mottle ) light += amount * 1.7 * noise3( x / length + s, y / length - s, z / length );
+		for ( const [ length, amount ] of n.mottle ) {
+
+			const here = shows( length, cell );
+			if ( here > 0 ) light += amount * here * 1.7 * noise3( x / length + s, y / length - s, z / length );
+
+		}
 		light *= 1 + n.edge * Math.max( 0, - h1 ) * 1.6 + n.top * Math.max( 0, ny ) * ( 1 - Math.max( 0, h2 ) );
 		light = Math.max( 0.3, light );
 		let r = ( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * f ) * light, g = ( a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * f ) * light, l = ( a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * f ) * light;
@@ -109,7 +132,7 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 		};
 		if ( n.iron ) {
 
-			const q = n.iron, m = fbm( x / q.length + 3 * s, y / q.length * 1.6, z / q.length ) + 0.5 * h2 + ( q.share * 2 - 1 ) * 1.1;
+			const q = n.iron, m = fbm( x / q.length + 3 * s, y / q.length * 1.6, z / q.length, cell / q.length ) + 0.5 * h2 + ( q.share * 2 - 1 ) * 1.1;
 			cover( q.colour, 0.75 * smoothstep( 0.1, 0.8, m ) );
 
 		}
@@ -120,14 +143,15 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 		for ( let k = 0; k < n.coats.length; k ++ ) {
 
 			const c = n.coats[ k ], w = 1 / c.length, v = w / ( c.streak ?? 1 ), o = s + k * 13.7;
-			const m = fbm( x * w + o, y * v, z * w - o ), rag = 0.5 * m;
+			const m = fbm( x * w + o, y * v, z * w - o, cell * w ), rag = 0.5 * m;
 			let here = 1;
 			if ( c.from ) here *= smoothstep( c.from[ 0 ], c.from[ 1 ], over + rag * ( c.from[ 1 ] - c.from[ 0 ] ) );
 			if ( c.to ) here *= 1 - smoothstep( c.to[ 0 ], c.to[ 1 ], over + rag * ( c.to[ 1 ] - c.to[ 0 ] ) );
 			if ( here <= 0 ) continue;
 			const crowd = c.gather ? 1.5 * c.gather[ 1 ] * noise3( x / c.gather[ 0 ] - o, y / c.gather[ 0 ] + o, z / c.gather[ 0 ] ) : 0;
 			const e = 0.75 * m + crowd + ( c.share * 2 - 1 ) * 0.95 + ( c.up ?? 0 ) * ( ny - 0.4 ) + ( c.hollow ?? 0 ) * ( h1 * 0.6 + h2 * 0.8 );
-			const thick = smoothstep( - 0.12, 0.3, e ) * here;
+			// (where the points cannot show its patches, each takes what the patches cover on average)
+			const even = EVEN * ( 1 - shows( c.length, cell ) ), thick = smoothstep( - 0.12 - even, 0.3 + even, e ) * here;
 			if ( thick <= 0 ) continue;
 			const d = smoothstep( 0.05, 0.9, e ), k2 = c.cover * thick, [ p0, p1 ] = c.colour;
 			r += ( p0[ 0 ] + ( p1[ 0 ] - p0[ 0 ] ) * d - r ) * k2;
@@ -140,14 +164,14 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 		let moss = 0;
 		if ( n.moss ) {
 
-			const q = n.moss, w = 1 / q.length, e = noise3( x * w + 2 * s, y * w, z * w - s ) + 0.35 * fbm( x * w * 4 - s, y * w * 4, z * w * 4 ) + ( q.share * 2 - 1 ) * 0.7 + q.up * ( ny - 0.5 ) + q.hollow * ( 0.5 * h2 + 0.5 * h3 ) - ( q.shun ?? 0 ) * p.worn;
+			const q = n.moss, w = 1 / q.length, e = noise3( x * w + 2 * s, y * w, z * w - s ) + 0.35 * fbm( x * w * 4 - s, y * w * 4, z * w * 4, cell * w * 4 ) + ( q.share * 2 - 1 ) * 0.7 + q.up * ( ny - 0.5 ) + q.hollow * ( 0.5 * h2 + 0.5 * h3 ) - ( q.shun ?? 0 ) * p.worn;
 			moss = smoothstep( - 0.12, 0.3, e );
 			cover( q.under, 0.85 * smoothstep( - 0.12, 0.04, e ) );
 
 		}
 		let wet = p.wet;
-		if ( n.water ) wet = Math.max( wet, 1 - smoothstep( n.water[ 0 ], n.water[ 1 ], ( over - 0.1 * h2 ) / waves - 0.25 * ( n.water[ 1 ] - n.water[ 0 ] ) * fbm( x / 0.35 + s, y / 0.35, z / 0.35 ) ) );
-		if ( n.damp ) wet = Math.max( wet, smoothstep( 0.1, 0.75, fbm( x / n.damp[ 1 ], y / n.damp[ 1 ] + s, z / n.damp[ 1 ] ) * 0.8 + ( n.damp[ 0 ] * 2 - 1 ) + 0.55 * h2 + 0.3 * h1 ) * smoothstep( 0.35, 0.85, ny ) );
+		if ( n.water ) wet = Math.max( wet, 1 - smoothstep( n.water[ 0 ], n.water[ 1 ], ( over - 0.1 * h2 ) / waves - 0.25 * ( n.water[ 1 ] - n.water[ 0 ] ) * fbm( x / 0.35 + s, y / 0.35, z / 0.35, cell / 0.35 ) ) );
+		if ( n.damp ) wet = Math.max( wet, smoothstep( 0.1, 0.75, fbm( x / n.damp[ 1 ], y / n.damp[ 1 ] + s, z / n.damp[ 1 ], cell / n.damp[ 1 ] ) * 0.8 + ( n.damp[ 0 ] * 2 - 1 ) + 0.55 * h2 + 0.3 * h1 ) * smoothstep( 0.35, 0.85, ny ) );
 		// (light finds its way out of wet stone and sand later than out of dry, and what they take from it they take more often)
 		const soak = soaked( wet ), dark = 1 - ( n.soaks ?? 0.55 ) * soak, most = Math.max( r, g, l ), deeper = DEEPER * soak;
 		out[ 0 ] = r * dark * ( r / most ) ** deeper;
