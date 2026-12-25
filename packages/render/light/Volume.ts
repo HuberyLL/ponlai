@@ -7,16 +7,15 @@
 // times as light is to go on from thing to thing. Light that follows the last, a moment later, goes on
 // from there without `darken`.
 import { BUFFER, TEXTURE, type Bindings, type ComputeStep, type GpuBuffer, type GpuTexture, type Kit } from './Gpu.ts';
-import { halfFit, type Vec } from './Directions.ts';
+import { DISC, halfFit, type Vec } from './Directions.ts';
 import { Floor } from './Floor.ts';
 import { STILL, type Casters, type Maps, type Plane, type Sway } from './Maps.ts';
-import type { Beam } from './Sunlight.ts';
+import type { Beam, Beams } from './Sunlight.ts';
 import common from './common.wgsl?raw';
 import volume from './volume.wgsl?raw';
 import levels from './levels.wgsl?raw';
 import floor from './floor.wgsl?raw';
 import walk from './walk.wgsl?raw';
-import sun from './sun.wgsl?raw';
 import sky from './sky.wgsl?raw';
 import probes from './probes.wgsl?raw';
 import points from './points.wgsl?raw';
@@ -29,7 +28,6 @@ import straight from './straight.wgsl?raw';
 import sent from './sent.wgsl?raw';
 import bounced from './bounced.wgsl?raw';
 import floorlit from './floorlit.wgsl?raw';
-import lampCode from './lamps.wgsl?raw';
 import lampthings from './lampthings.wgsl?raw';
 import lampfloor from './lampfloor.wgsl?raw';
 import glow from './glow.wgsl?raw';
@@ -37,7 +35,6 @@ import floorglow from './floorglow.wgsl?raw';
 import floorfar from './floorfar.wgsl?raw';
 import march from './march.wgsl?raw';
 import mistCode from './mist.wgsl?raw';
-import air from './air.wgsl?raw';
 import misty from './misty.wgsl?raw';
 import fog from './fog.wgsl?raw';
 import skyopen from './skyopen.wgsl?raw';
@@ -58,7 +55,7 @@ export interface Strewn { firstPoint: number; points: number; firstRow: number; 
 
 /** What a volume is filled with: things that cast shade, with points strewn evenly over them. */
 export interface Stuff<List extends { instances: GpuBuffer } = { instances: GpuBuffer }> extends Casters<List> {
-	/** eight numbers each (points.wgsl `Strewn`): the place on the thing, the way it faces, the area it stands for, 0 */
+	/** eight numbers each (points.wgsl `Strewn`) */
 	readonly points: GpuBuffer;
 	/** the colour of the ground, which has no points: it is a map of heights (Floor.ts) */
 	readonly soil: Vec;
@@ -66,6 +63,9 @@ export interface Stuff<List extends { instances: GpuBuffer } = { instances: GpuB
 	readonly floor: readonly [ lo: number, hi: number ];
 	strewn( list: List ): Strewn[];
 }
+
+/** What shines from near by, flames (Lamps.ts) or what glows (Glows.ts): `code` answers the questions of lamps.wgsl. */
+export interface Near { readonly any: boolean; readonly code: string; readonly bindings: Bindings }
 
 /** An even haze from the ground up to a height (mist.wgsl). */
 export interface Mist {
@@ -107,7 +107,7 @@ export class Volume {
 	private readonly floor: Floor;
 	private readonly floorStraight: GpuTexture;
 	private readonly floorGlow: GpuTexture;
-	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'straight' | 'sent' | 'bounced' | 'floorlit' | 'lampthings' | 'lampfloor' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skyopen' | 'skypast' | 'misty' | 'fog', ComputeStep>;
+	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'sent' | 'bounced' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skyopen' | 'skypast' | 'fog', ComputeStep>;
 	private readonly fit: GpuBuffer;
 	private readonly mist: GpuBuffer;
 	private readonly sunMist: GpuTexture;
@@ -130,7 +130,7 @@ export class Volume {
 		this.skyPast = kit.buffer( 'probes, the sky they see', count * LEVELS * TERMS * 16 );
 		this.sway = stuff.sway ?? STILL;
 		this.floor = new Floor( kit, stuff, 64, stuff.floor[ 1 ] );
-		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 2 );
+		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 3 );
 		this.floorGlow = flat( 'the ground, its light', FLOORS );
 		this.fit = kit.uniform( 'half fit', new Float32Array( 84 ).map( ( _, i, all ) => i < 81 ? FIT[ i ] : all[ i ] ) );
 		this.taps = kit.sampler( 'probe taps', false );
@@ -142,10 +142,9 @@ export class Volume {
 		const step = ( label: string, ...code: string[] ) => kit.compute( label, common + volume + code.join( '\n' ) );
 		this.steps = {
 			splat: step( 'splat', points, splat ), settle: step( 'settle', settle ), skin: step( 'skin', points, skin ), skinned: step( 'skinned', skinned ),
-			straight: step( 'light straight on things', points, send, this.sway.code, levels, mistCode, sun, sky, straight ), sent: step( 'light things send', sent ), floorlit: step( 'light straight on the ground', levels, mistCode, floor, sun, sky, floorlit ),
-			lampthings: step( 'light of lamps on things', points, send, this.sway.code, mistCode, lampCode, lampthings ), lampfloor: step( 'light of lamps on the ground', floor, mistCode, lampCode, lampfloor ),
+			sent: step( 'light things send', sent ),
 			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', glow ), floorglow: step( 'glow of the ground', levels, floor, probes, floorglow ), floorfar: step( 'glow of the ground, blended', floorfar ), march: step( 'march', levels, floor, mistCode, walk, march ), skyopen: step( 'sky past things', levels, skyopen ), skypast: step( 'the sky probes see', levels, mistCode, skypast ),
-			misty: step( 'the sun the mist sees', levels, mistCode, sun, air, misty ), fog: step( 'the light of the mist', fog ),
+			fog: step( 'the light of the mist', fog ),
 		};
 
 	}
@@ -201,11 +200,11 @@ export class Volume {
 
 	}
 
-	/** What the ground's steps are told of a level (floorlit.wgsl `Patch`). */
-	private patch( level: number ): Float32Array {
+	/** What the ground's steps are told of a level (floorlit.wgsl `Patch`); `layer`: where a map of it is laid. */
+	private patch( level: number, layer = level ): Float32Array {
 
 		const { at, cell } = this.corners[ level ], numbers = Float32Array.from( [ ...at, cell, ...this.stuff.soil, 0 ] );
-		new Uint32Array( numbers.buffer )[ 7 ] = level;
+		new Uint32Array( numbers.buffer )[ 7 ] = layer;
 		return numbers;
 
 	}
@@ -248,24 +247,27 @@ export class Volume {
 	lay( mist: Mist | null, sun: Beam | null ): void {
 
 		this.misty = mist !== null;
-		this.kit.device.queue.writeBuffer( this.mist, 0, Float32Array.from( [ ...( sun?.toward ?? [ 0, 1, 0 ] ), mist?.thick ?? 0, ...( sun?.light ?? [ 0, 0, 0 ] ).map( ( c ) => c * Math.PI ), mist?.top ?? 0, mist?.ahead ?? 0, mist?.far ?? 0, 0, 0 ] ) );
+		this.kit.device.queue.writeBuffer( this.mist, 0, Float32Array.from( [ ...( sun?.toward ?? [ 0, 1, 0 ] ), mist?.thick ?? 0, ...( sun?.light ?? [ 0, 0, 0 ] ).map( ( c ) => c * Math.PI ), mist?.top ?? 0, mist?.ahead ?? 0, mist?.far ?? 0, ( mist?.ahead ?? 0 ) * ( 1 + Math.cos( sun?.half ?? DISC ) ) / 2, 0 ] ) );
 
 	}
 
-	/** The light that falls straight on things and on the ground; `sunny`, `skies` and `lamps`: the bindings each is asked with; `brightest`: the most any of them brings to a card that faces it. */
-	light( sunny: Bindings, skies: Bindings, lamps: Bindings, brightest: number ): void {
+	/** The light that falls straight on things and on the ground; `beams` and `skies`: what the sun and the sky are asked with; `near`: what shines from near by, two of them; `brightest`: the most any of all brings to a card that faces it. */
+	light( beams: Beams, skies: Bindings, near: readonly Near[], brightest: number ): void {
 
-		const { steps } = this, lights = { ...this.bindings, ...sunny, ...skies };
+		const { kit, steps } = this, lights = { ...this.bindings, ...beams.bindings, ...skies }, step = ( label: string, ...code: string[] ) => kit.compute( label, common + volume + code.join( '\n' ) );
+		// (built once for each kind of beam: Gpu.ts)
+		const straightly = step( 'light straight on things', points, send, this.sway.code, levels, mistCode, beams.code, sky, straight ), flatly = step( 'light straight on the ground', levels, mistCode, floor, beams.code, sky, floorlit ), airily = step( 'the sun the mist sees', levels, mistCode, beams.code, misty );
+		const nearly = near.map( ( { any, code, bindings } ) => ( { any, bindings: { ...this.bindings, ...this.cells, ...bindings }, things: step( 'light from near by on things', levels, floor, points, send, this.sway.code, mistCode, code, lampthings ), ground: step( 'light from near by on the ground', levels, floor, mistCode, code, lampfloor ) } ) );
 		this.brightest = brightest;
-		if ( this.misty ) for ( let level = 0; level < LEVELS; level ++ ) this.level( 'the sun the mist sees', steps.misty, 'which', new Uint32Array( [ level, 0, 0, 0 ] ), { ...lights, sunMist: this.sunMist }, PROBES.map( ( c ) => c / 4 ) as unknown as Vec );
+		if ( this.misty ) for ( let level = 0; level < LEVELS; level ++ ) this.level( 'the sun the mist sees', airily, 'which', new Uint32Array( [ level, 0, 0, 0 ] ), { ...lights, sunMist: this.sunMist }, PROBES.map( ( c ) => c / 4 ) as unknown as Vec );
 		this.corners.forEach( ( _, level ) => {
 
 			this.clear();
-			this.strew( 'light straight on things', level, steps.straight, { ...lights, ...this.sway.bindings, sums: this.scratch } );
-			this.strew( 'light of lamps on things', level, steps.lampthings, { mist: this.mist, ...lamps, ...this.sway.bindings, sums: this.scratch } );
+			this.strew( 'light straight on things', level, straightly, { ...lights, ...this.sway.bindings, sums: this.scratch } );
+			for ( const { any, things, bindings } of nearly ) if ( any ) this.strew( 'light from near by on things', level, things, { ...bindings, ...this.sway.bindings, sums: this.scratch } );
 			this.level( 'light things send', steps.sent, 'which', this.which( level ), { sums: this.scratch, straight: this.straight }, CELLS.map( ( c ) => c / 4 ) as unknown as Vec );
-			this.level( 'light straight on the ground', steps.floorlit, 'here', this.patch( level ), { ...this.floor.bindings, ...lights, straight: this.floorStraight }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] );
-			this.level( 'light of lamps on the ground', steps.lampfloor, 'here', this.patch( level ), { ...this.floor.bindings, mist: this.mist, ...lamps, straight: this.floorStraight }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] );
+			this.level( 'light straight on the ground', flatly, 'here', this.patch( level ), { ...this.floor.bindings, ...lights, straight: this.floorStraight }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] );
+			nearly.forEach( ( { ground, bindings }, i ) => this.level( 'light from near by on the ground', ground, 'here', this.patch( level, LEVELS * ( i + 1 ) + level ), { ...bindings, straight: this.floorStraight }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] ) );
 
 		} );
 

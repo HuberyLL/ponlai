@@ -2,7 +2,7 @@
 // The light things get straight from the sun and the sky, gathered into the cells of one level: every
 // strewn point asks what it sees of them (sent.wgsl).
 
-// (the points of a cell share the sky's directions out among them)
+// (the points of a cell share the sky's directions out among them, and a moon's)
 const TURNS = 4u;
 
 @compute @workgroup_size( 256 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
@@ -13,13 +13,16 @@ const TURNS = 4u;
 	let leaf = ( m.kind & LEAF ) > 0;
 	var front = vec3f( 0 );
 	var back = vec3f( 0 );
-	if ( sunny.directions > 0 ) {
+	if ( beamParts() > 0 ) {
 
 		let now = swayed( p.place, p.faces, m.kind );
-		let c = dot( now.faces, falls[ 0 ].toward.xyz );
-		if ( leaf || c > 0 ) {
+		let place = select( now.place, p.place, BEAM_RESTS );
+		let faces = select( now.faces, p.faces, BEAM_RESTS );
+		for ( var i = ( ( p.index * 2654435769u ) >> 30 ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
 
-			let light = falls[ 0 ].light.rgb * ( sunSeen( now.place, now.faces ) * beamAt( now.place ) );
+			let c = dot( now.faces, beamToward( i ) );
+			if ( ! leaf && c <= 0 ) { continue; }
+			let light = beamLight( i, place, faces ) * f32( BEAM_TURNS );
 			front += light * max( c, 0 );
 			back += light * max( - c, 0 );
 

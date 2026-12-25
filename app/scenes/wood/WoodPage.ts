@@ -4,11 +4,11 @@
 // repository and waits; a tool then asks `window.__WOOD__.shoot( job )` for pictures, which go back
 // to the same server as raw brightness. Nothing of the old lighting is loaded.
 import { WebGPURenderer } from 'three/webgpu';
-import { BUFFER, Kit, Light, gpuDevice, roundView, sunward, type Device, type GpuBuffer, type Lamp, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
+import { BUFFER, Kit, Light, gpuDevice, roundView, sunward, type Device, type Face, type GpuBuffer, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
 import { Day } from './Day.ts';
-import { Place, type PlaceView, type State, type Wind } from './Place.ts';
+import { Place, type Glowing, type PlaceView, type State, type Wind } from './Place.ts';
 import { shiftsOf } from './Shift.ts';
 import { Things } from './Things.ts';
 import pack from './pack.wgsl?raw';
@@ -24,8 +24,8 @@ export interface Job {
 	state?: State;
 	/** the hour and the weather, by the name the place has for it; or a clear day's, by the height of the sun and its way, degrees */
 	sun?: string | [ height: number, way: number ];
-	/** one light alone; all that shine by default */
-	light?: 'sun' | 'sky' | 'fire';
+	/** some of the lights, their names joined by +: sun ( or moon ), sky, fire, torches, plants, water; all that shine by default */
+	light?: string;
 	mist?: Mist;
 	wind?: Wind;
 	/** frames in the still */
@@ -37,7 +37,7 @@ export interface Job {
 	/** the sky is drawn where nothing stands */
 	backdrop?: boolean;
 }
-/** Pictures one after another, the light of each going on from the last: the sun walks, the wind blows, the camera glides. */
+/** Pictures one after another, the light of each going on from the last: the sun walks, the wind blows, flames flicker, the camera glides. */
 export interface Clip {
 	name: string;
 	/** the view whose light serves for all of it */
@@ -47,8 +47,12 @@ export interface Clip {
 	state?: State;
 	mist?: Mist;
 	wind?: Omit<Wind, 'time'>;
-	/** the height of the sun and its way, degrees, and the second it is */
-	pictures: ( PlaceView & { sun: number; way: number; time: number } )[];
+	/** the hour by its name, one for all pictures; without it each says how high the sun stands and where */
+	sun?: string;
+	/** some of the lights, as in `Job` */
+	light?: string;
+	/** the second it is, and the height of the sun and its way, degrees */
+	pictures: ( PlaceView & { time: number; sun?: number; way?: number } )[];
 	/** the first and the last to be drawn; `before`: how many before them only bring the light there */
 	first?: number;
 	last?: number;
@@ -58,7 +62,8 @@ export interface Clip {
 	/** how many times light goes on from thing to thing from one picture to the next */
 	bounces?: number;
 }
-interface SkyFile { sunlight: Vec; sun: number; way: number }
+/** `wide`: how wide its disc is, degrees, if it is no common sun or moon; `face`: the file with its face; `sky_seen`: how much of the sky's light the eye sees */
+interface SkyFile { sunlight: Vec; sun: number; way: number; wide?: number; face?: string; sky_seen?: number }
 
 declare global {
 
@@ -68,6 +73,8 @@ declare global {
 
 /** How fast a fresh breeze moves a crown's leaves, on the whole, metres a second (wind.wgsl). */
 const LEAVES = 0.1;
+/** How long a clip's picture is open, seconds: half the time until the next. What is quick, flames, is drawn smeared by it. */
+const SHUTTER = 1 / 48;
 
 // eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
 const now = () => performance.now();
@@ -102,22 +109,28 @@ export async function startWood( address: string ): Promise<void> {
 		return now() - t;
 
 	};
-	const none: readonly Lamp[] = [];
+	const faces = new Map<string, Promise<Face>>();
+	const faceOf = ( name: string ) => {
 
-	let days: Promise<Day> | null = null;
-	const clearDay = async ( height: number, way: number ) => ( await ( days ??= Day.load( address ) ) ).at( height, way );
-	const named = async ( sun: string ): Promise<Pick<Shining, 'sun' | 'sky'>> => {
-
-		const { sunlight, sun: height, way } = skies[ sun ];
-		return { sun: Math.max( ...sunlight ) > 0 ? { toward: sunward( height, way ), light: sunlight } : null, sky: await panorama( sun ) };
+		if ( ! faces.has( name ) ) faces.set( name, fetch( `${ address }sky/${ name }.f16` ).then( ( r ) => r.arrayBuffer() ).then( ( b ) => ( { size: Math.sqrt( b.byteLength / 8 ), data: new Uint16Array( b ) } ) ) );
+		return faces.get( name )!;
 
 	};
 
-	/** What shines at an hour: all of it, or one light alone. */
-	async function shining( { sun = 'noon', light, mist }: Job ): Promise<Shining> {
+	let days: Promise<Day> | null = null;
+	const clearDay = async ( height: number, way: number ) => ( await ( days ??= Day.load( address ) ) ).at( height, way );
+	const named = async ( sun: string ): Promise<Pick<Shining, 'sun' | 'sky' | 'seen'>> => {
 
-		const all = typeof sun === 'string' ? await named( sun ) : await clearDay( ...sun ), only = ( one: string ) => light === undefined || light === one;
-		return { sun: only( 'sun' ) ? all.sun : null, sky: only( 'sky' ) ? all.sky : dark, lamps: only( 'fire' ) && typeof sun === 'string' ? place.fires( sun ) : none, mist: mist ?? null };
+		const { sunlight, sun: height, way, wide, face, sky_seen: seen } = skies[ sun ];
+		return { sun: Math.max( ...sunlight ) > 0 ? { toward: sunward( height, way ), light: sunlight, half: wide && wide / 2 * Math.PI / 180 } : null, sky: await panorama( sun ), seen: { sky: seen, face: face ? await faceOf( face ) : null } };
+
+	};
+
+	/** What shines at an hour, all of it or some lights alone. What stands there then is to be shown first (`lightFor`). */
+	async function shining( { sun = 'noon', light, mist }: Pick<Job, 'sun' | 'light' | 'mist'> ): Promise<Shining> {
+
+		const all: Pick<Shining, 'sun' | 'sky' | 'seen'> = typeof sun === 'string' ? await named( sun ) : await clearDay( ...sun ), only = ( one: string | Glowing ) => light === undefined || light.split( '+' ).includes( one );
+		return { sun: only( 'sun' ) ? all.sun : null, sky: only( 'sky' ) ? all.sky : dark, seen: only( 'sky' ) ? all.seen : { sky: 0 }, ...place.kindle( only ), mist: mist ?? null };
 
 	}
 
@@ -155,13 +168,13 @@ export async function startWood( address: string ): Promise<void> {
 		place.paint( state );
 		light.shine( await shining( job ) );
 		for ( const { name, run } of light.work( { bounces } ) ) took[ name ] = ( took[ name ] ?? 0 ) + await waited( run );
-		const sum = kit.buffer( 'sum', job.width * job.height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC ), shifts = shiftsOf( frames ), flames = ( job.light ?? 'fire' ) === 'fire' && ! glossOnly;
+		const sum = kit.buffer( 'sum', job.width * job.height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC ), shifts = shiftsOf( frames );
 		took.frames = 0;
 		for ( let f = 0; f < frames; f ++ ) took.frames += await waited( () => {
 
 			things.draw( ...shifts[ f ] );
 			light.shade( things, sum, { first: f === 0, turn: f, glossOnly, backdrop } );
-			if ( flames ) things.addFlames( sum );
+			if ( ! glossOnly ) things.addFlames( sum, light.air );
 
 		} );
 		await keep( job, sum, frames );
@@ -179,18 +192,18 @@ export async function startWood( address: string ): Promise<void> {
 
 	}
 
-	async function play( { name, view, width, height, state = 'gloss', mist, wind, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2 }: Clip ): Promise<Record<string, unknown>> {
+	async function play( { name, view, width, height, state = 'gloss', mist, wind, sun: hour, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2 }: Clip ): Promise<Record<string, unknown>> {
 
-		const t0 = now(), light = lightFor( { view } ), things = new Things( kit, place, width, height ), shifts = shiftsOf( frames );
+		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ] } ), things = new Things( kit, place, width, height ), shifts = shiftsOf( frames );
 		const sum = kit.buffer( 'sum', width * height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ frames, 0, 0, 0 ] ) );
 		errors.length = 0;
 		place.paint( state );
 		const begin = Math.max( 0, first - before );
 		for ( let i = begin; i <= last; i ++ ) {
 
-			const { sun, way, time, ...seen } = pictures[ i ];
+			const { sun = 0, way = 0, time, ...seen } = pictures[ i ];
 			place.blow( wind ? { ...wind, time } : null );
-			light.shine( { ...await clearDay( sun, way ), mist: mist ?? null } );
+			light.shine( await shining( { sun: hour ?? [ sun, way ], light: only, mist } ) );
 			for ( const { run } of light.work( i === begin ? {} : { bounces, afresh: false, stirred: wind ? LEAVES * wind.strength * Math.abs( time - pictures[ i - 1 ].time ) : 0 } ) ) run();
 			if ( i >= first ) {
 
@@ -199,6 +212,8 @@ export async function startWood( address: string ): Promise<void> {
 
 					things.draw( ...shift );
 					light.shade( things, sum, { first: turn === 0, turn, backdrop: true } );
+					if ( wind ) place.flicker( { ...wind, time: time + ( ( turn + 0.5 ) / frames - 0.5 ) * SHUTTER } );
+					things.addFlames( sum, light.air );
 
 				} );
 				kit.computing( 'shrink', ( pass ) => kit.compute( 'shrink', common + volume + shrink ).run( pass, { frames: count, sum, small }, Math.ceil( width * height / 64 ) ) );

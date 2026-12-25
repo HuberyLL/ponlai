@@ -4,12 +4,12 @@
 // over the cell would: they hang in clusters, and the light comes through the gaps.
 
 struct Which { level: u32, ratio: u32, part: vec3u }
-const COUNTS = 18u;
+const COUNTS = 19u;
 const FINE = 1048576.0;
 
 @group( 0 ) @binding( 0 ) var<uniform> which: Which;
 @group( 0 ) @binding( 1 ) var<storage, read> cover: array<u32>;
-@group( 0 ) @binding( 2 ) var stops: texture_storage_3d<rgba16float, write>;    // the optical depth of a cell along each axis: of the high things, then of the low
+@group( 0 ) @binding( 2 ) var stops: texture_storage_3d<rgba16float, write>;    // the optical depth of a cell along each axis: of the high things, then of the low; w: how much of these glows
 
 var<private> columns: array<vec2f, 192>;    // what each fine column stops, of the low things and the high ones: 64 along each axis
 
@@ -19,6 +19,8 @@ fn depthOf( covered: f32 ) -> f32 { return - log( 1 - min( 0.9985, covered ) ); 
 @compute @workgroup_size( 4, 4, 4 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let ratio = which.ratio;
+	var all_ = 0.0;
+	var glowing = 0.0;
 	for ( var i = 0u; i < ratio * ratio * ratio; i ++ ) {
 
 		let step = vec3u( i % ratio, i / ratio % ratio, i / ( ratio * ratio ) );
@@ -28,10 +30,12 @@ fn depthOf( covered: f32 ) -> f32 { return - log( 1 - min( 0.9985, covered ) ); 
 		for ( var a = 0u; a < 3; a ++ ) {
 
 			// leaves stop light by chance, one after another; a solid's side covers what it covers
+			all_ += had( o + a ) + had( o + 6 + a * 2 ) + had( o + 7 + a * 2 );
 			low[ a ] = had( o + a ) + depthOf( max( had( o + 6 + a * 2 ), had( o + 7 + a * 2 ) ) );
 			high[ a ] = had( o + 3 + a ) + depthOf( max( had( o + 12 + a * 2 ), had( o + 13 + a * 2 ) ) );
 
 		}
+		glowing += had( o + 18 );
 		columns[ step.z * ratio + step.y ] += vec2f( low.x, high.x );
 		columns[ 64 + step.z * ratio + step.x ] += vec2f( low.y, high.y );
 		columns[ 128 + step.y * ratio + step.x ] += vec2f( low.z, high.z );
@@ -46,7 +50,7 @@ fn depthOf( covered: f32 ) -> f32 { return - log( 1 - min( 0.9985, covered ) ); 
 
 	}
 	let place = id + which.part * CELLS / ratio + vec3u( 0, 0, which.level * CELLS.z );
-	textureStore( stops, place + vec3u( 0, 0, LEVELS * CELLS.z ), vec4f( past[ 0 ].x, past[ 1 ].x, past[ 2 ].x, 0 ) );
+	textureStore( stops, place + vec3u( 0, 0, LEVELS * CELLS.z ), vec4f( past[ 0 ].x, past[ 1 ].x, past[ 2 ].x, glowing / max( all_, 1e-6 ) ) );
 	textureStore( stops, place, vec4f( past[ 0 ].y, past[ 1 ].y, past[ 2 ].y, 0 ) );
 
 }

@@ -107,3 +107,27 @@ const THICK = 8u;     // nothing is seen through it, however coarse the cells
 const GROUND = 16u;   // counts with the low things and with the high ones
 const SMALL = 32u;    // as small as the gaps round it, like a tree's leaves and twigs: only the sky's own maps can tell its shade
 const FIRM = 64u;     // no wind moves it
+const GLOWS = 128u;   // glows all over: its own light on itself is in what is seen of it, not in what falls on it
+
+/** A number of 16 bits for the one copy of a thing that stands at a place, never 0 (Glows.ts has it too). */
+fn copyAt( x: f32, z: f32 ) -> u32 { return max( ( bitcast<u32>( x ) ^ ( bitcast<u32>( z ) * 2654435761u ) ) >> 16, 1 ); }
+
+/** How bright a colour is. */
+fn brightness( c: vec3f ) -> f32 { return dot( c, vec3f( 0.2126, 0.7152, 0.0722 ) ); }
+
+/** Three numbers from 0 to 1, others for each `who`; those of `n` one after another fill the room between evenly
+ * (Jarzynski and Olano, Hash Functions for GPU Rendering, 2020; Roberts, The Unreasonable Effectiveness of
+ * Quasirandom Sequences, 2018). */
+fn chances( who: vec3u, n: u32 ) -> vec3f {
+
+	var v = who * 1664525u + 1013904223u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	v ^= v >> vec3u( 16 );
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	return fract( vec3f( v >> vec3u( 8 ) ) / 16777216 + fract( f32( n ) * vec3f( 0.8191725134, 0.6710436067, 0.5497004779 ) ) );
+
+}

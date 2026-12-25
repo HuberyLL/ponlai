@@ -12,3 +12,6 @@ fn swayed( rest: vec3f, faces: vec3f, kind: u32 ) -> Swayed { return Swayed( res
 
 /** Where a thing rests that is at a place now, and which way it faces there. */
 fn rested( place: vec3f, faces: vec3f, kind: u32 ) -> Swayed { return Swayed( place, faces ); }
+
+/** How strongly a thing glows now that rests at a place, over what it does on the whole. */
+fn waxing( rest: vec3f, kind: u32 ) -> f32 { return 1; }

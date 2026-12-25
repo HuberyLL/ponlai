@@ -6,7 +6,7 @@ struct Choice {
 	first: u32,        // 1: starts the sum anew
 	nearLevels: u32,   // how many levels the maps of the low things have
 	glossOnly: u32,    // 1: the gloss alone
-	backdrop: u32,     // 1: the sky is drawn where nothing stands
+	turn: u32,         // which frame of a picture it is
 }
 
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
@@ -15,11 +15,12 @@ struct Choice {
 @group( 0 ) @binding( 3 ) var front: texture_2d<f32>;        // the colour it turns back; w: how rough it is
 @group( 0 ) @binding( 4 ) var through: texture_2d<f32>;      // the colour it lets through; w: how strong its gloss is
 @group( 0 ) @binding( 5 ) var facing: texture_2d<f32>;       // the smooth normal and the triangle's own, folded
-@group( 0 ) @binding( 6 ) var kind: texture_2d<u32>;         // what it is, 0: nothing; how much of it is glossy
+@group( 0 ) @binding( 6 ) var kind: texture_2d<u32>;         // what it is, 0: nothing; how much of it is glossy; which copy of a thing that glows, 0 for all else (common.wgsl `copyAt`)
 
 struct Thing {
 	there: bool,
 	kind: u32,
+	copy: u32,
 	place: vec3f,
 	normal: vec3f,
 	flat_: vec3f,      // the way its own triangle faces
@@ -43,6 +44,7 @@ fn thingAt( pixel: vec2u ) -> Thing {
 	let own = textureLoad( front, pixel, 0 );
 	let past = textureLoad( through, pixel, 0 );
 	t.kind = shown.x - 1;
+	t.copy = shown.z | ( shown.w << 8 );
 	t.place = eye.at.xyz + rayOf( eye, pixel ) * ( eye.at.w / textureLoad( depth, pixel, 0 ) );
 	t.normal = unfolded( f.xy );
 	t.flat_ = unfolded( f.zw );

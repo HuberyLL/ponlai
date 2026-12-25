@@ -1,6 +1,7 @@
 // needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl, sun.wgsl, sky.wgsl, gloss.wgsl, probes.wgsl, still.wgsl, thing.wgsl
 // The light of one picture: what each pixel's thing receives on its front and on its back from the sun
-// or the moon, from the sky and from everything round it (fires and lamps: lamplit.wgsl).
+// or the moon, from the sky and from everything round it (fires and lamps: lamplit.wgsl; what is seen of the
+// sky and of what glows: unlit.wgsl).
 
 @group( 0 ) @binding( 7 ) var nearMaps: texture_depth_2d_array;      // the sky's directions, low things alone
 @group( 0 ) @binding( 8 ) var<storage, read> nears: array<Map>;
@@ -176,9 +177,6 @@ fn mirrored( p: vec3f, g: vec3f, shine: Gloss ) -> vec3f {
 
 }
 
-/** Half the sun's own width: no reflection of it is narrower. */
-const DISC = 0.0025;
-
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let size = textureDimensions( depth );
@@ -189,13 +187,17 @@ const DISC = 0.0025;
 	if ( t.there ) {
 
 		var lit: Lit;
-		if ( sunny.directions > 0 ) {
+		let place = select( t.place, t.rest.place, BEAM_RESTS );
+		let faces = select( t.flat_, t.rest.faces, BEAM_RESTS );
+		// (neighbours ask different parts of a great moon, and each pixel others in the next frame)
+		for ( var i = ( id.x + id.y * 2 + choice.turn ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
 
-			let toward = falls[ 0 ].toward.xyz;
+			let toward = beamToward( i );
 			let c = dot( t.normal, toward );
-			let light = falls[ 0 ].light.rgb * ( sunSeen( t.place, t.flat_ ) * beamAt( t.place ) );
-			lit = Lit( light * max( c, 0 ), light * max( - c, 0 ), vec3f( 0 ) );
-			if ( t.shine.sent > 0 ) { lit.gloss = light * ( glossToward( t.shine, toward, max( t.shine.alpha, DISC ) ) * t.shine.more ); }
+			let light = beamLight( i, place, faces ) * f32( BEAM_TURNS );
+			lit.front += light * max( c, 0 );
+			lit.back += light * max( - c, 0 );
+			if ( t.shine.sent > 0 ) { lit.gloss += light * ( glossToward( t.shine, toward, max( t.shine.alpha, beamWide() ) ) * t.shine.more ); }
 
 		}
 		if ( ( t.kind & METAL ) > 0 && t.shine.sent > 0 ) { lit.gloss += mirrored( t.place, t.flat_, t.shine ); }
@@ -207,7 +209,7 @@ const DISC = 0.0025;
 		}
 		out = vec4f( sent( t, lit ), 1 );
 
-	} else if ( choice.backdrop == 1 ) { out = vec4f( skyToward( normalize( rayOf( eye, id.xy ) ), 0 ), 0 ); }
+	}
 	out = vec4f( out.rgb * leftOnTheWay( id.xy ), out.w );
 	sum[ index ] = select( sum[ index ], vec4f( 0 ), choice.first == 1 ) + out;
 

@@ -5,13 +5,15 @@
 // it does not load in plain node. It holds re-exports only.
 export { gpuDevice } from '../three/Backend.ts';
 export { BUFFER, TEXTURE, Kit } from './Gpu.ts';
-export type { Device, GpuBuffer, GpuTexture, RenderPass, RenderStep } from './Gpu.ts';
+export type { Bindings, Device, GpuBuffer, GpuTexture, RenderPass, RenderStep } from './Gpu.ts';
 export { along, cross, sunward, unit } from './Directions.ts';
 export type { Vec } from './Directions.ts';
 export { glossShare } from './Gloss.ts';
+export { copyAt } from './Glows.ts';
+export type { Glow } from './Glows.ts';
 export type { Lamp } from './Lamps.ts';
 export { Light, roundView } from './Light.ts';
-export type { Shining } from './Light.ts';
+export type { Face, Shining } from './Light.ts';
 export type { Plane, Sway, Which } from './Maps.ts';
 export type { Panorama } from './Sky.ts';
 export type { Mist, Strewn, Stuff } from './Volume.ts';

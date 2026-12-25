@@ -14,7 +14,7 @@ struct Strewn { x: f32, y: f32, z: f32, facesX: f32, facesY: f32, facesZ: f32, a
 
 const FINE = 1048576.0;       // sums are kept in whole numbers of this small a part
 
-struct Point { index: u32, place: vec3f, faces: vec3f, area: f32 }       // the area in faces of a cell; 0: there is no such point
+struct Point { index: u32, place: vec3f, faces: vec3f, area: f32, copy: u32 }       // the area in faces of a cell; 0: there is no such point; which copy of its thing it is on (common.wgsl `copyAt`)
 
 fn pointAt( id: vec2u ) -> Point {
 
@@ -29,7 +29,7 @@ fn pointAt( id: vec2u ) -> Point {
 	let c = rows[ row + 2 ];
 	let turned = vec3f( dot( a.xyz, faces ), dot( b.xyz, faces ), dot( c.xyz, faces ) );
 	let size = length( turned );
-	return Point( index, vec3f( dot( a, at ), dot( b, at ), dot( c, at ) ), turned / size, own.area * size * size / ( box.cell * box.cell ) );
+	return Point( index, vec3f( dot( a, at ), dot( b, at ), dot( c, at ) ), turned / size, own.area * size * size / ( box.cell * box.cell ), copyAt( a.w, c.w ) );
 
 }
 

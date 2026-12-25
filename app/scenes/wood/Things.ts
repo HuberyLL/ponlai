@@ -1,7 +1,9 @@
 // The wood seen by a camera: one drawing of everything into what each pixel shows, without light.
-import { TEXTURE, along, cross, unit, type GpuBuffer, type GpuTexture, type Kit, type Plane, type RenderStep, type Vec } from '../../../packages/render/light/index.ts';
+import { TEXTURE, along, cross, unit, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type Plane, type RenderStep, type Vec } from '../../../packages/render/light/index.ts';
 import type { DrawList, Place, PlaceView } from './Place.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
+import mist from '../../../packages/render/light/mist.wgsl?raw';
+import volume from '../../../packages/render/light/volume.wgsl?raw';
 import wood from './wood.wgsl?raw';
 import flame from './flame.wgsl?raw';
 import addflames from './addflames.wgsl?raw';
@@ -15,11 +17,13 @@ export class Things {
 	readonly through: GpuTexture;
 	readonly facing: GpuTexture;
 	readonly kind: GpuTexture;
+	readonly glow: GpuTexture;
 	readonly eye: GpuBuffer;
 	private readonly step: RenderStep;
 	private readonly numbers = new Float32Array( 36 );
 	private seen: DrawList | null = null;
-	private readonly flames: { list: DrawList; sends: GpuBuffer; picture: GpuTexture } | null;
+	/** the flames alone, before they are added; made when any burn */
+	private flames: GpuTexture | null = null;
 
 	constructor( private readonly kit: Kit, private readonly place: Place, readonly width: number, readonly height: number ) {
 
@@ -28,15 +32,21 @@ export class Things {
 		this.front = kit.texture( 'things front', 'rgba16float', size, usage );
 		this.through = kit.texture( 'things through', 'rgba16float', size, usage );
 		this.facing = kit.texture( 'things facing', 'rgba16float', size, usage );
-		this.kind = kit.texture( 'things kind', 'rg8uint', size, usage );
+		this.kind = kit.texture( 'things kind', 'rgba8uint', size, usage );
+		this.glow = kit.texture( 'things glow', 'r32uint', size, usage );
 		this.eye = kit.uniform( 'eye', this.numbers );
-		this.step = kit.render( 'things', common + place.sway.code + wood, {
-			buffers: place.layout, primitive: { cullMode: 'none' },
-			targets: [ this.front, this.through, this.facing, this.kind ].map( ( t ) => ( { format: t.format } ) ),
+		this.step = kit.render( 'things', common + volume + place.sway.code + wood, {
+			buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' },
+			targets: this.shown.map( ( t ) => ( { format: t.format } ) ),
 			depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },
 		} );
-		const flames = place.flames();
-		this.flames = flames && { list: flames.list, sends: kit.uniform( 'what a flame sends', Float32Array.from( [ ...flames.sends, 0 ] ) ), picture: kit.texture( 'flames', 'rgba16float', size, usage ) };
+
+	}
+
+	/** What each pixel shows, as the pass writes it. */
+	private get shown(): GpuTexture[] {
+
+		return [ this.front, this.through, this.facing, this.kind, this.glow ];
 
 	}
 
@@ -72,40 +82,41 @@ export class Things {
 			const clear = { r: 0, g: 0, b: 0, a: 0 };
 			const pass = encoder.beginRenderPass( {
 				label: 'things',
-				colorAttachments: [ this.front, this.through, this.facing, this.kind ].map( ( t ) => ( { view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: clear } ) ),
+				colorAttachments: this.shown.map( ( t ) => ( { view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: clear } ) ),
 				depthStencilAttachment: { view: this.depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 },
 			} );
 			this.step.set( pass, { eye: this.eye, materials: this.place.materials, ...this.place.sway.bindings } );
-			this.place.draw( pass, this.seen! );
+			this.place.draw( pass, this.seen!, true );
 			pass.end();
 
 		} );
 
 	}
 
-	/** Adds the flames of the frame just drawn to a picture's sum. */
-	addFlames( sum: GpuBuffer ): void {
+	/** Adds the flames of the frame just drawn to a picture's sum; `air`: the mist before them (mist.wgsl). */
+	addFlames( sum: GpuBuffer, air: Bindings ): void {
 
-		const { kit, flames, place, width, height } = this;
-		if ( ! flames ) return;
-		const adding = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
-		const step = kit.render( 'flames', common + flame, { buffers: place.layout, primitive: { cullMode: 'none' }, targets: [ { format: 'rgba16float', blend: adding } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
+		const { kit, place, width, height } = this, list = place.flames();
+		if ( ! list ) return;
+		const picture = this.flames ??= kit.texture( 'flames', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED ), adding = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
+		const step = kit.render( 'flames', common + mist + flame, { buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' }, targets: [ { format: 'rgba16float', blend: adding } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
 		kit.submit( 'flames', ( encoder ) => {
 
-			const pass = encoder.beginRenderPass( { label: 'flames', colorAttachments: [ { view: flames.picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthReadOnly: true } } );
-			step.set( pass, { eye: this.eye, sends: flames.sends } );
-			place.draw( pass, flames.list );
+			const pass = encoder.beginRenderPass( { label: 'flames', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthReadOnly: true } } );
+			step.set( pass, { eye: this.eye, dance: place.dance, ...air } );
+			place.draw( pass, list, true );
 			pass.end();
 
 		} );
-		kit.computing( 'flames added', ( pass ) => kit.compute( 'flames added', addflames ).run( pass, { flames: flames.picture, sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+		kit.computing( 'flames added', ( pass ) => kit.compute( 'flames added', addflames ).run( pass, { flames: picture, sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+		list.instances.destroy();
 
 	}
 
 	destroy(): void {
 
-		if ( this.flames ) for ( const one of [ this.flames.list.instances, this.flames.sends, this.flames.picture ] ) one.destroy();
-		for ( const t of [ this.depth, this.front, this.through, this.facing, this.kind ] ) t.destroy();
+		this.flames?.destroy();
+		for ( const t of [ this.depth, ...this.shown ] ) t.destroy();
 		this.eye.destroy();
 		this.seen?.instances.destroy();
 

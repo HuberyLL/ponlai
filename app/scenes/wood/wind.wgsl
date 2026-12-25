@@ -11,6 +11,7 @@ struct Wind {
 	time: f32,          // seconds
 	corner: vec2f,      // the ground's heights, a square of ACROSS each way: where the first is
 	gap: f32,           // and how far apart they are, metres
+	waxes: f32,         // how much the light of plants and water comes and goes: 0 not at all
 	ground: array<vec4f, 3600>,
 }
 const ACROSS = 120;
@@ -99,5 +100,17 @@ fn rested( place: vec3f, faces: vec3f, kind: u32 ) -> Swayed {
 
 	}
 	return Swayed( rest, normalize( faces + sway.turn ) );
+
+}
+
+/** Plants wax and wane by themselves, slowly, each a little after its neighbour; light runs through water in waves. */
+fn waxing( rest: vec3f, kind: u32 ) -> f32 {
+
+	if ( wind.waxes == 0 ) { return 1; }
+	let water = ( kind & THICK ) > 0;
+	let along = dot( rest.xz, select( vec2f( 0.9, -0.7 ), vec2f( 3.1, 2.3 ), water ) );
+	let across = dot( rest.xz, select( vec2f( -0.5, 1.1 ), vec2f( -2.7, 3.7 ), water ) );
+	let fast = select( 0.9, 1.7, water );
+	return 1 + wind.waxes * ( 0.6 * sin( along - fast * wind.time ) + 0.4 * sin( across - 1.37 * fast * wind.time + 1.9 ) );
 
 }

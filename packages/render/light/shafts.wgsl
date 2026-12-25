@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, sun.wgsl, sky.wgsl, air.wgsl, probes.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, sun.wgsl, sky.wgsl, probes.wgsl
 // The mist between the eye and what it sees: along each pixel's ray, how much of the sun is seen
 // from there and what the probes know of the rest. A shaft of light is nothing more than a gap.
 //
@@ -29,8 +29,8 @@ struct March { frame: u32 }
 	if ( start >= end ) { return; }
 	// (each pixel's steps lie a little further than its neighbour's: Jimenez, Next Generation Post Processing, 2014)
 	let shift = fract( 52.9829189 * fract( dot( vec2f( id.xy ), vec2f( 0.06711056, 0.00583715 ) ) ) + f32( how.frame ) * 0.618034 );
+	let turn = u32( shift * 64 );
 	let terms = termsOf( d );
-	let sunward = turnedBy( dot( d, mist.toward ) );
 	let bend = array<f32, 3>( 1, mist.ahead, mist.ahead * mist.ahead );
 	let ends = array<vec3f, 2>( eye.at.xyz + d * start, eye.at.xyz + d * end );
 	var missed: array<array<vec3f, 9>, 2>;
@@ -66,7 +66,7 @@ struct March { frame: u32 }
 		let round = fieldAt( level, ALL, p );
 		var even = vec3f( 0 );
 		for ( var k = 0u; k < 9; k ++ ) { even += round[ k ].rgb * ( terms[ k ] * bend[ select( select( 2u, 1u, k < 4 ), 0u, k == 0 ) ] ) + mix( missed[ 0 ][ k ], missed[ 1 ][ k ], along ) * round[ k ].w; }
-		let glowing = max( even / free, vec3f( 0 ) ) + mist.light * ( sunInAir( p ) * beamAt( p ) * sunward );
+		let glowing = max( even / free, vec3f( 0 ) ) + mist.light * beamTurned( p, d, turn + i * 7 );
 		let next = clear * exp( - mist.thick * ( t1 - t0 ) );
 		light += glowing * ( clear - next );
 		clear = next;

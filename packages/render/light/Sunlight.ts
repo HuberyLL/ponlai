@@ -1,11 +1,15 @@
-// The sun, or the moon: its maps, its dapples, and the bindings a shader asks them with (sun.wgsl).
+// The sun, or a moon as small: its maps, its dapples, and the bindings a shader asks them with (sun.wgsl).
 import type { Bindings, GpuBuffer, Kit } from './Gpu.ts';
 import { Dapples, type Since } from './Dapples.ts';
 import { discDirections, type Vec } from './Directions.ts';
 import { Maps, type Casters } from './Maps.ts';
+import code from './sun.wgsl?raw';
 
-/** A light far off: toward its middle, and how bright a white card is that faces it. */
-export interface Beam { toward: Vec; light: Vec }
+/** A light far off: toward its middle, how bright a white card is that faces it, and half the angle its disc is wide, radians (the sun's by default). */
+export interface Beam { toward: Vec; light: Vec; half?: number }
+
+/** What a shader asks a beam with: the code that knows how (sun.wgsl, or what stands in for it), and what that binds. */
+export interface Beams { readonly code: string; readonly bindings: Bindings }
 
 export interface SunlightOptions {
 	/** directions over the disc */
@@ -23,14 +27,14 @@ export interface SunlightOptions {
 	crowns: number;
 }
 
-export class Sunlight {
+export class Sunlight implements Beams {
 
+	readonly code = code;
 	private readonly fixed: Bindings;
 	private readonly low: Maps;
 	private readonly high: Maps;
 	private readonly dapples: Dapples;
 	private readonly sunny: GpuBuffer;
-	private there = false;
 
 	constructor( private readonly kit: Kit, casters: Casters, private readonly options: SunlightOptions ) {
 
@@ -48,22 +52,21 @@ export class Sunlight {
 	get bindings(): Bindings { return { ...this.fixed, dapples: this.dapples.picture }; }
 
 	/** `lowest`: the height of the lowest ground in reach; `since`: what went on since the last picture, null if none went before. */
-	aim( beam: Beam | null, middle: Vec, lowest: number, since: Since | null ): void {
+	aim( { toward, light }: Beam, middle: Vec, lowest: number, since: Since | null ): void {
 
-		const { directions, low, high } = this.options;
-		this.there = beam !== null;
-		this.kit.device.queue.writeBuffer( this.sunny, 0, new Uint32Array( [ beam ? directions : 0, low.length, high.length, 0 ] ) );
-		if ( ! beam ) { this.dapples.forget(); return; }
-		const { toward, light } = beam, whole = light.map( ( c ) => c * Math.PI ) as unknown as Vec, each = whole.map( ( c ) => c / directions ) as unknown as Vec;
+		const { directions, low, high } = this.options, whole = light.map( ( c ) => c * Math.PI ) as unknown as Vec, each = whole.map( ( c ) => c / directions ) as unknown as Vec;
 		const rays = discDirections( toward, directions ), lights = rays.map( () => each );
+		this.kit.device.queue.writeBuffer( this.sunny, 0, new Uint32Array( [ directions, low.length, high.length, 0 ] ) );
 		for ( const maps of [ this.low, this.high ] ) maps.aim( rays, lights, middle );
 		this.dapples.aim( toward, whole, middle, lowest, since );
 
 	}
 
+	/** It has not shone for a while: there is no light to go on from. */
+	forget(): void { this.dapples.forget(); }
+
 	draw(): void {
 
-		if ( ! this.there ) return;
 		for ( const maps of [ this.low, this.high ] ) maps.draw( true );
 		this.dapples.draw();
 

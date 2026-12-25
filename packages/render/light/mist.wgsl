@@ -2,12 +2,13 @@
 // Mist: an even haze from the ground up to a height, that scatters light and swallows none. It dims
 // what comes through it and shines itself. Declares its binding itself, beside the volume's.
 struct Mist {
-	toward: vec3f,    // the middle of the sun, and what all of it brings to a card that faces it
+	toward: vec3f,    // the middle of the sun or the moon, and what all of it brings to a card that faces it
 	thick: f32,       // how much of a beam a metre scatters; 0: no mist
 	light: vec3f,
 	top: f32,         // the height it reaches
 	ahead: f32,       // how much it scatters forward: 0 evenly, near 1 hardly aside
 	far: f32,         // and how far it reaches from the middle of the world, each way along x and z
+	spread: f32,      // `ahead` once more, less by as much as the light's own breadth blurs what is scattered of it
 }
 
 @group( 3 ) @binding( 3 ) var<uniform> mist: Mist;
@@ -23,8 +24,8 @@ fn edgeFrom( p: vec3f, d: vec3f ) -> f32 {
 /** How far light runs through the mist to a place, out of a direction that goes up, metres. */
 fn wayFrom( p: vec3f, d: vec3f ) -> f32 { return min( max( mist.top - p.y, 0 ) / max( d.y, 0.001 ), edgeFrom( p, d ) ); }
 
-/** What is left of the sun's beam at a place. */
-fn beamAt( p: vec3f ) -> f32 { return exp( - mist.thick * wayFrom( p, mist.toward ) ); }
+/** What is left at a place of a beam from far off. */
+fn beamAt( p: vec3f, toward: vec3f ) -> f32 { return exp( - mist.thick * wayFrom( p, toward ) ); }
 
 /** What is left after so many metres of light that comes from everywhere. What the mist turns only a
  * little is still on its way, so it counts as if it scattered less, but evenly to all sides (the
@@ -42,10 +43,9 @@ fn spanInMist( p: vec3f, d: vec3f, metres: f32 ) -> vec2f {
 
 }
 
-/** What part of the light the mist turns by an angle, for each steradian; `c`: the cosine of the angle (Henyey and Greenstein, 1941). */
-fn turnedBy( c: f32 ) -> f32 {
+/** What part of the light the mist turns by an angle, for each steradian; `c`: the cosine of the angle, `g`: how far ahead it scatters (Henyey and Greenstein, 1941). */
+fn turnedBy( c: f32, g: f32 ) -> f32 {
 
-	let g = mist.ahead;
 	let k = 1 + g * g - 2 * g * c;
 	return ( 1 - g * g ) / ( 4 * PI * k * sqrt( k ) );
 
@@ -78,6 +78,6 @@ fn turnedAfter( c: f32, metres: f32 ) -> f32 {
  * `leftAfter`: `even`, the light round it from everywhere, a mean; `sun`, how much of the sun it sees. */
 fn mistSending( even: vec3f, sun: f32, d: vec3f ) -> vec3f {
 
-	return even + mist.light * ( sun * turnedBy( dot( d, mist.toward ) ) / ( 1 - mist.ahead ) );
+	return even + mist.light * ( sun * turnedBy( dot( d, mist.toward ), mist.spread ) / ( 1 - mist.ahead ) );
 
 }

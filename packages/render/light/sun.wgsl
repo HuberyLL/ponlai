@@ -1,5 +1,10 @@
-// needs: common.wgsl
-// How much of the sun, or the moon, a place sees. Declares its bindings itself, in a group of their own.
+// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl
+// The sun, or a moon as small: how much of it a place sees. Declares its bindings itself, in a group of
+// their own.
+//
+// Whatever shines from far off is asked through the functions at the end of this file. It has a number of
+// parts, each a direction with its own light: the sun is one, a great moon many (moon.wgsl), a covered sky
+// has none (nobeam.wgsl). A step is built with one of the three.
 struct Sun { directions: u32, lowLevels: u32, highLevels: u32 }     // no directions: no sun
 
 @group( 2 ) @binding( 0 ) var<uniform> sunny: Sun;
@@ -88,3 +93,58 @@ fn sunSeen( p: vec3f, g: vec3f ) -> f32 {
 	return mix( fallen.x * lit.x / open.x, fallen.y * lit.y / open.y, next );
 
 }
+
+/** How much of the sun a place in the air sees past the crowns, 0 to 1; what stands low is left out. */
+fn sunInAir( p: vec3f ) -> f32 {
+
+	if ( sunny.directions == 0 ) { return 0; }
+	for ( var level = 0u; level < sunny.highLevels; level ++ ) {
+
+		let fall = falls[ level ];
+		let spot = vec2f( dot( fall.u, vec4f( p, 1 ) ), dot( fall.v, vec4f( p, 1 ) ) );
+		if ( any( abs( spot ) >= vec2f( 0.98 ) ) || ! holds( mapped( highSuns[ level * sunny.directions ], p ) ) ) { continue; }
+		let steps = ( p.y - fall.across.w ) / fall.up.w;
+		var over = vec2f( 1 );
+		for ( var j = 0u; j < 2; j ++ ) {
+
+			let which = max( floor( steps ), 0 ) + f32( j );
+			if ( which < fall.middle.w ) { over[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, level * 2 + u32( which ) / 4, 0 )[ u32( which ) % 4 ]; continue; }
+			// (over the highest plane: a few of the maps' own directions)
+			over[ j ] = 0;
+			for ( var i = 0u; i < 4; i ++ ) {
+
+				let k = level * sunny.directions + ( i * 5 + 2 ) % sunny.directions;
+				over[ j ] += seen( highSunMaps, taps, highSuns[ k ], k, mapped( highSuns[ k ], p ), highSuns[ k ].toward.xyz ) / 4;
+
+			}
+
+		}
+		return mix( over.x, over.y, clamp( steps - floor( steps ), 0, 1 ) * select( 0.0, 1.0, steps > 0 ) );
+
+	}
+	return 1;
+
+}
+
+/** Of the parts, one in so many is enough for each frame of a pixel, each point in a cell and each spot on the ground: they take turns. */
+const BEAM_TURNS = 1u;
+
+/** Whether its maps hold things as they rest: a place is then asked where it rests, too. */
+const BEAM_RESTS = false;
+
+fn beamParts() -> u32 { return min( sunny.directions, 1 ); }
+
+/** Toward a part. */
+fn beamToward( i: u32 ) -> vec3f { return falls[ 0 ].toward.xyz; }
+
+/** Half the angle a part is wide, radians: no reflection of it is narrower. */
+fn beamWide() -> f32 { return 0.0025; }
+
+/** What a part brings to a card that faces it, past all that stands in its way and through the mist. `g`: the way the place's own triangle faces. */
+fn beamLight( i: u32, p: vec3f, g: vec3f ) -> vec3f { return falls[ 0 ].light.rgb * ( sunSeen( p, g ) * beamAt( p, falls[ 0 ].toward.xyz ) ); }
+
+/** How much of all of it reaches a place in the air. `turn`: any number, another for each that asks. */
+fn beamReaching( p: vec3f, turn: u32 ) -> f32 { return sunInAir( p ) * beamAt( p, mist.toward ); }
+
+/** And how much of it the mist there turns toward one who looks along `d`, for each steradian. */
+fn beamTurned( p: vec3f, d: vec3f, turn: u32 ) -> f32 { return beamReaching( p, turn ) * turnedBy( dot( d, mist.toward ), mist.ahead ); }

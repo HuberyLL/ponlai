@@ -1,7 +1,28 @@
-// needs: common.wgsl, still.wgsl, mist.wgsl, gloss.wgsl, thing.wgsl, lamps.wgsl
-// The light of fires and lamps in one picture, added to that of the sun and the sky (shade.wgsl).
+// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, still.wgsl, mist.wgsl, gloss.wgsl, thing.wgsl, lamps.wgsl
+// The light of fires and lamps in one picture, or of what glows, added to that of the sun and the sky (shade.wgsl).
 
 @group( 0 ) @binding( 9 ) var<storage, read_write> sum: array<vec4f>;
+
+/** How many ways to the lamps a pixel follows in a frame. */
+const WAYS = 8u;
+
+/** What one of them does to a thing, nothing standing between. */
+fn litBy( i: u32, t: Thing, thin: bool ) -> Lit {
+
+	var lit: Lit;
+	let to = lampAt( i ) - t.place;
+	let far = max( length( to ), 1e-3 );
+	let toward = to / far;
+	let c = dot( t.normal, toward );
+	if ( c <= 0 && ! thin ) { return lit; }
+	let light = lampLight( i, t.place ) * leftAfter( far );
+	lit.front = light * max( c, 0 );
+	lit.back = light * max( - c, 0 );
+	// (a reflection no narrower than the lamp is wide: together a flame's places draw all of its)
+	if ( t.shine.sent > 0 ) { lit.gloss = light * ( glossToward( t.shine, toward, max( t.shine.alpha, lampWide( i ) / far ) ) * t.shine.more ); }
+	return lit;
+
+}
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -10,56 +31,40 @@
 	let t = thingAt( id.xy );
 	if ( ! t.there ) { return; }
 	let thin = any( t.through > vec3f( 0 ) );
-	var lit: Lit;
-	for ( var first = 0u; first < lamps.places; first += lamps.all[ first ].mates ) {
+	let begins = chances( vec3u( id.xy, 7 ), choice.turn );
+	let list = lampsAt( t.place, begins.yz );
+	let many = min( list.y, LAMPS );
+	var parts: array<f32, LAMPS>;
+	var whole = 0.0;
+	for ( var k = 0u; k < many; k ++ ) {
 
-		let mates = lamps.all[ first ].mates;
-		var met: array<Met, 32>;
-		var seen = 0.0;
-		var hidden = 0.0;
-		var past = 0.0;
-		for ( var i = 0u; i < mates; i ++ ) {
-
-			let one = lampMet( first + i, t.place, t.flat_ );
-			let rest = 1 - one.seen - one.close;
-			met[ i ] = one;
-			seen += one.seen;
-			hidden += rest;
-			past += rest * one.past;
-
-		}
-		// (between full light and full shade the places' own edges would show, one behind the other)
-		let edge = seen > 0.01 && hidden > 0.01;
-		let mid = 0.5 * past / max( hidden, 1e-3 );
-		// (behind what hides a place from afar, as much stands close to the spot as before the places nothing hides from afar)
-		var low = 0.0;
-		for ( var i = 0u; i < mates; i ++ ) { low += select( 0, 1 - met[ i ].seen - met[ i ].close, met[ i ].past <= mid ); }
-		let behind = seen / max( seen + low, 1e-3 );
-		for ( var i = first; i < first + mates; i ++ ) {
-
-			let to = lamps.all[ i ].at - t.place;
-			let far = max( length( to ), 1e-3 );
-			let toward = to / far;
-			let c = dot( t.normal, toward );
-			if ( c <= 0 && ! thin ) { continue; }
-			let own = met[ i - first ];
-			var open = own.seen;
-			if ( edge && own.close < 1 ) {
-
-				let soft = own.past > mid;
-				open = ( 1 - own.close ) * lampOpen( i, - to, select( 2 * mid, own.past, soft ), mid );
-				if ( soft ) { open *= behind; } else { open = min( open, own.seen ); }
-
-			}
-			let light = lampLight( i, t.place ) * ( open * leftAfter( far ) );
-			lit.front += light * max( c, 0 );
-			lit.back += light * max( - c, 0 );
-			// (a reflection no narrower than the gap between two places: together they draw the whole flame's)
-			if ( t.shine.sent > 0 ) { lit.gloss += light * ( glossToward( t.shine, toward, max( t.shine.alpha, 0.5 * lamps.all[ i ].apart / far ) ) * t.shine.more ); }
-
-		}
+		let i = lampNth( list.x + k );
+		if ( t.copy == 0 || ! lampIsOf( i, t.copy ) ) { parts[ k ] = brightness( sent( t, litBy( i, t, thin ) ) ); }
+		whole += parts[ k ];
 
 	}
-	sum[ id.y * size.x + id.x ] += vec4f( sent( t, lit ) * leftOnTheWay( id.xy ), 0 );
+	if ( whole <= 0 ) { return; }
+	// (even steps through the sum of all, begun somewhere else by each pixel and in each frame)
+	var light = vec3f( 0 );
+	var k = 0u;
+	var before = 0.0;
+	for ( var j = 0u; j < WAYS; j ++ ) {
+
+		let at = ( f32( j ) + begins.x ) / f32( WAYS ) * whole;
+		while ( k + 1 < many && before + parts[ k ] <= at ) {
+
+			before += parts[ k ];
+			k ++;
+
+		}
+		if ( parts[ k ] <= 0 ) { continue; }
+		let i = lampNth( list.x + k );
+		let spot = chances( vec3u( id.xy, 0 ), choice.turn * WAYS + j );
+		let shake = chances( vec3u( id.xy, 1 ), choice.turn * WAYS + j );
+		let open = lampOpen( i, t.place, t.flat_, ( t.kind & SMALL ) > 0, spot.xy, shake );
+		if ( open > 0 ) { light += sent( t, litBy( i, t, thin ) ) * ( open / parts[ k ] ); }
+
+	}
+	sum[ id.y * size.x + id.x ] += vec4f( light * ( whole / f32( WAYS ) * leftOnTheWay( id.xy ) ), 0 );
 
 }

@@ -1,0 +1,106 @@
+// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl
+// What glows all over, plants and shining water, as many small lights. Stands in for lamps.wgsl and
+// answers the same questions; which light tells where: Glows.ts.
+//
+// A patch of glowing skin is one light. There are far too many of them for maps of what stands round each. But
+// each is wide for how near it is to what it lights, so its shadows have no edges, and the cells that know what
+// stands where are fine enough: the way to a light is followed through these.
+
+/** `wide`: what a card gets falls off as one over the square of the distance and of this; `light`: what it brings to
+ * a card a metre off on its brightest side, as in `Map`; `reach`: how far the thing it belongs to goes on round it;
+ * `sends`: what part of that light goes along a direction, nine numbers (Glows.ts), never below 0; `of_`: what kind of
+ * thing that is, in the first eight bits, and which copy of it (common.wgsl). */
+struct Glow { at: vec3f, wide: f32, light: vec3f, reach: f32, sends: vec3u, of_: u32 }
+
+@group( 2 ) @binding( 17 ) var<storage, read> glows: array<Glow>;
+// The ground is cut into squares, and for each there is a list of lights: what is near by patches, what is further
+// off by the handful. The corner of all squares and how wide one is, metres; how many there are along x and along z;
+// the list for anywhere else, where it begins and how many it holds; then the same two for each square, and the lists.
+@group( 2 ) @binding( 18 ) var<storage, read> glowLists: array<u32>;
+@group( 1 ) @binding( 2 ) var stops: texture_3d<f32>;       // as in walk.wgsl
+
+const LAMPS = 384u;
+const LISTS = 8u;
+
+fn lampsAlong() -> vec2u { return vec2u( glowLists[ 5 ], glowLists[ 6 ] ); }
+
+/** (`shake`: from one square to the next the lists change little, and chance blends that little over a square) */
+fn lampsAt( p: vec3f, shake: vec2f ) -> vec2u {
+
+	let q = floor( ( p.xz - vec2f( bitcast<f32>( glowLists[ 0 ] ), bitcast<f32>( glowLists[ 1 ] ) ) ) / bitcast<f32>( glowLists[ 2 ] ) + shake - 0.5 );
+	let across = vec2f( vec2u( glowLists[ 3 ], glowLists[ 4 ] ) );
+	if ( any( q < vec2f( 0 ) ) || any( q >= across ) ) { return lampsAlong(); }
+	let at = LISTS + 2 * ( u32( q.y ) * glowLists[ 3 ] + u32( q.x ) );
+	return vec2u( glowLists[ at ], glowLists[ at + 1 ] );
+
+}
+
+fn lampNth( k: u32 ) -> u32 { return glowLists[ k ]; }
+fn lampIsOf( i: u32, copy: u32 ) -> bool { return glows[ i ].of_ >> 8 == copy; }
+
+fn lampAt( i: u32 ) -> vec3f { return glows[ i ].at; }
+fn lampWide( i: u32 ) -> f32 { return glows[ i ].wide; }
+fn lampSends( i: u32 ) -> vec3f { return glows[ i ].light; }
+fn lampAlong( i: u32, d: vec3f ) -> f32 { return sending( glows[ i ].sends, d ); }
+
+/** (two times: a byte tells of numbers from - 1 to 1) */
+fn sending( s: vec3u, d: vec3f ) -> f32 {
+
+	let first = unpack4x8snorm( s.x );
+	let twos = vec4f( d.x * d.y, d.y * d.z, d.x * d.z, d.y * d.y - 1.0 / 3 );
+	return 2 * max( first.x + dot( first.yzw, d ) + dot( unpack4x8snorm( s.y ), twos ) + unpack4x8snorm( s.z ).x * ( d.x * d.x - d.z * d.z ), 0 );
+
+}
+
+fn lampLight( i: u32, p: vec3f ) -> vec3f {
+
+	let own = glows[ i ];
+	let v = p - own.at;
+	let far = dot( v, v );
+	return own.light * ( sending( own.sends, v / sqrt( max( far, 1e-6 ) ) ) / ( far + own.wide * own.wide ) );
+
+}
+
+/** How much of a light is seen from a place, 0 to 1: past what stands in the cells between, and over the ground. What
+ * the thing it belongs to hides of it is told by `sends`: as near to it as that goes on, only what does not glow counts,
+ * the grass at a bud's foot. */
+fn lampOpen( i: u32, p: vec3f, g: vec3f, amid: bool, spot: vec2f, shake: vec3f ) -> f32 {
+
+	let own = glows[ i ];
+	let ahead = normalize( own.at - p );
+	let u = normalize( cross( select( vec3f( 0, 1, 0 ), vec3f( 1, 0, 0 ), abs( ahead.y ) > 0.99 ), ahead ) );
+	let turn = spot.y * 2 * PI;
+	var to = own.at + ( u * cos( turn ) + cross( ahead, u ) * sin( turn ) ) * ( own.wide * sqrt( spot.x ) );
+	to.y = max( to.y, own.at.y );
+	// (a cell off the place's own surface, or it would stand in its own light; a leaf is a small part of what its cell
+	// stops, and its neighbours there do stand before it)
+	let finest = volume.levels[ min( levelOf( p ), LEVELS - 1 ) ].w;
+	let start = p + g * select( select( - finest, finest, dot( g, ahead ) > 0 ), 0, amid );
+	let way = to - start;
+	let far = length( way );
+	let d = normalize( way );
+	var stopped = 0.0;
+	var t = finest * shake.x;
+	for ( var k = 0u; k < 64 && t < far; k ++ ) {
+
+		// (coarser cells midway, where both ends are far)
+		let q = start + d * t;
+		let wide = 0.1 * min( t, far - t );
+		var level = 0u;
+		while ( level < LEVELS - 1 && ( volume.levels[ level ].w < wide || inside( level, q ) < 0 ) ) { level ++; }
+		let size = volume.levels[ level ].w;
+		let cell = ( q - volume.levels[ level ].xyz ) / size;
+		if ( all( cell >= vec3f( 0 ) ) && all( cell < vec3f( CELLS ) ) ) {
+
+			let place = vec3u( cell ) + vec3u( 0, 0, level * CELLS.z );
+			let low = textureLoad( stops, place + vec3u( 0, 0, LEVELS * CELLS.z ), 0 );
+			stopped += length( d * textureLoad( stops, place, 0 ).xyz ) + length( d * low.xyz ) * ( 1 - select( 0, low.w, far - t < own.reach ) );
+
+		}
+		if ( stopped > 6 || q.y < floorAt( q ) - 0.02 ) { return 0; }
+		t += size;
+
+	}
+	return exp( - stopped );
+
+}
