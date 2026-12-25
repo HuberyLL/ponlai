@@ -19,6 +19,7 @@ struct Air {
 	damp: f32,			// W/m2 of vapour's heat from the ground
 	deep: f32,			// m, the depth in which the ground's heat is given to the air
 	cooling: f32,		// W/m2 that a cloud's top sends away to space
+	rain: vec4f,		// 1/s: how fast the water that a cloud cannot bear falls out of it; g/kg that it bears
 	spots: array<vec4f, 16>,	// where the ground gives more: place, radius, W/m2 (heat; damp in proportion)
 	spans: array<vec4f, 16>,	// from when, until when, times over in damp, 0
 };
@@ -199,6 +200,15 @@ fn parcels( @builtin( global_invocation_id ) g: vec3u ) {
 
 	var v = vec2f( old[ 3u * n + i ], old[ 4u * n + i ] ) + A.step * d;
 	v += ( vec2f( l.h, l.q ) - v ) * min( A.step * l.calm, 1.0 );
+
+	if ( A.rain.x > 0.0 ) {
+
+		// What has run together into rain leaves the parcel, and the heat it gave off stays.
+		let gone = max( excess( v.x, v.y, l.p, l.exner ) - A.rain.y, 0.0 ) * min( A.step * A.rain.x, 0.5 );
+		v += vec2f( LV / CP * 0.001 / l.exner, - 1.0 ) * gone;
+
+	}
+
 	next[ 3u * n + i ] = v.x;
 	next[ 4u * n + i ] = v.y;
 

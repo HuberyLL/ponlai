@@ -8,7 +8,7 @@
 
 const FALL = 0.63;			// 2 ^ -2/3: how a front roughened by eddies looks across scales
 const FIRST = 4u;			// the widest eddies across the block
-const TIMES = 5u;			// how many sizes
+const TIMES = 4u;			// how many sizes
 
 struct Block { n: u32, seed: u32, still: f32, level: u32 };
 
