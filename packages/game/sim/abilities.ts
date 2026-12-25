@@ -1,5 +1,6 @@
-import { ATTRIBUTES, PEAK, attributeNow } from './attributes.ts';
+import { ATTRIBUTES, MEANS, PEAK, ageing, attributeNow } from './attributes.ts';
 import type { Attribute } from './attributes.ts';
+import type { Sex } from '../../island/land.ts';
 import type { Villager } from './types.ts';
 
 // What an islander can do now: walking and working, from its attributes and the states it is in.
@@ -55,5 +56,13 @@ export function allWork( factor: number ): Effects {
 export function loadedWalk( load: number, limit: number ): number {
 
 	return 1 - ( 1 - LOADED_WALK ) * Math.min( 1, load / limit );
+
+}
+
+/** How fast the mean islander of an age walks with so much on them (kg), as a share of `WALK_SPEED` (types.ts). */
+export function usualWalk( sex: Sex, years: number, load: number ): number {
+
+	const now = ( attribute: Attribute ) => MEANS[ sex ][ attribute ] / PEAK * ageing( attribute, years );
+	return now( 'athletics' ) * loadedWalk( load, LOAD_AT_PEAK * now( 'strength' ) );
 
 }

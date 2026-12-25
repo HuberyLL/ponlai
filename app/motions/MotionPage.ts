@@ -242,12 +242,12 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		async afterAmbient( { render, shared } ) {
 
 			// (as the game's islanders load: app/main.ts)
-			const dress = bareLook( 0 ), sex = settings.get( 'motionSex' ) === 'female' ? 'female' : 'male';
-			const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex, age: Number( settings.get( 'motionAge' ) ?? 30 ) } );
+			const dress = bareLook( 0 ), sex = settings.get( 'motionSex' ) === 'female' ? 'female' : 'male', years = Number( settings.get( 'motionAge' ) ?? 30 );
+			const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex, age: years } );
 			const root = new THREE.Group();
 			root.name = 'islander';
 			stage.add( root );
-			player = new MotionPlayer( root, figure, await loadMotions( sex, true ) );
+			player = new MotionPlayer( root, figure, await loadMotions( sex, true ), { sex, years } );
 			if ( ! player.motions.includes( state.motion ) ) state.motion = 'free';
 			player.holds = thingOf( settings.get( 'motionThing' ) );
 			player.set( state.motion );

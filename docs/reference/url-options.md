@@ -568,13 +568,13 @@ options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`) and its o
 
 The page shows the way's name, the time and the frame (30 a second) in its top-left corner, and the
 timeline at its bottom, where a click seeks. Its panel (hidden in the test mode) chooses the way
-and the thing held,
-plays or pauses it, steps a frame back or forward, and sets the speed from 0.1 to 1, the camera's
-side, the joints, the walking speed, which body it is (each goes through a way's captures in its own
-order) and how long it stays at what it does. The keys: space plays or pauses, the left and right arrows
-step a frame. While the page is paused, the motion stays at its time. `__PONLAI__.motionPage` holds
-`state`, `show( motion, time )` and `setView( side )`. `tools/island/motion-sheet.mjs` captures a
-stretch of it frame by frame as one contact sheet.
+and the thing held, plays or pauses it, steps a frame back or forward, and sets the speed from 0.1
+to 1, the camera's side, the joints, the walking speed (of a grown one with empty hands: age and
+what is carried slow it as in the game), which body it is (each goes through a way's captures in its
+own order) and how long it stays at what it does. The keys: space plays or pauses, the left and
+right arrows step a frame. While the page is paused, the motion stays at its time.
+`__PONLAI__.motionPage` holds `state`, `show( motion, time )` and `setView( side )`.
+`tools/island/motion-sheet.mjs` captures a stretch of it frame by frame as one contact sheet.
 
 ## Ambient light, occlusion and other views
 

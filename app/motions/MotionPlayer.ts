@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { Performer, type Choice, type Load } from '../../packages/motion/index.ts';
 import type { Villager } from '../../packages/island/index.ts';
-import { MotionPlay, SHOWN, STEP, shownBy, waysOf } from './MotionPlay.ts';
+import { MotionPlay, SHOWN, STEP, shownBy, waysOf, type Showing } from './MotionPlay.ts';
 import type { ThingName } from './things.ts';
 
 /** the frames a second the preview counts (the library's own) */
@@ -44,15 +44,17 @@ export class MotionPlayer {
 	holds: ThingName | null = SHOWN.holds;
 	body = SHOWN.body;
 	private readonly further: Choice;
+	private readonly who: Pick<Showing, 'sex' | 'years'>;
 	private play: MotionPlay;
 	private readonly thing = new THREE.Group();
 	private readonly material = new THREE.MeshStandardNodeMaterial( { color: 0x8a6a48, roughness: 0.8, side: THREE.DoubleSide } );
 
-	constructor( root: THREE.Group, figure: Villager, further: Choice ) {
+	constructor( root: THREE.Group, figure: Villager, further: Choice, who: Pick<Showing, 'sex' | 'years'> ) {
 
 		this.root = root;
 		this.figure = figure;
 		this.further = further;
+		this.who = who;
 		this.play = this.playOf( SHOWN.way );
 		root.add( figure.group );
 		this.thing.name = 'load';
@@ -69,8 +71,8 @@ export class MotionPlayer {
 
 	private playOf( way: string ): MotionPlay {
 
-		const { figure: { motions, rig }, further, walkSpeed, stays, holds, body } = this;
-		return new MotionPlay( new Performer( shownBy( way, motions, further ), rig.body ), { way, holds, walkSpeed, stays, body } );
+		const { figure: { motions, rig }, further, who, walkSpeed, stays, holds, body } = this;
+		return new MotionPlay( new Performer( shownBy( way, motions, further ), rig.body ), { way, holds, walkSpeed, stays, body, ...who } );
 
 	}
 
