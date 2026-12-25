@@ -1,0 +1,84 @@
+// The island's buildings: each age's materials, parts and plans, and small pieces of them to look at.
+import { Build, type Log, type Shaped, type Solid, type Standing, type Vec, feel, groundOf, growBundle, growLog, layLine, layRope, marksIn, matWall, shapeLog, thatch, tieCrossing, tieHead, weaveMat } from '../../render/building.ts';
+import { type Era, TRIBE } from './Tribe.ts';
+
+export const ERAS: Readonly<Record<string, Era>> = { tribe: TRIBE };
+
+/** Something small enough to judge by itself: a part, or a piece of a structure. */
+export type Sample = ( build: Build, era: Era, seed: number ) => void;
+
+const NEW = { age: 0, damp: 0 };
+/** two or three years after it was put up: what faces the sky has gone grey */
+const USED = { age: 0.32, damp: 0.05 };
+
+/** A coil of rope let fall on the ground, one turn over another, its end run out beside it. */
+function coil( turns: number, radius: number, thick: number ): Vec[] {
+
+	const line = Array.from( { length: turns * 48 + 1 }, ( _, k ): Vec => {
+
+		const a = k / 48 * 6.2832, r = radius * ( 1 + 0.1 * Math.sin( 0.41 * a + 1 ) + 0.03 * Math.sin( 2 * a + 0.4 ) );
+		return [ r * Math.cos( a ) + 0.012 * Math.sin( 0.23 * a ), thick * ( 0.6 + 1.05 * k / 48 ), r * Math.sin( a ) + 0.012 * Math.cos( 0.31 * a ) ];
+
+	} ), from = line[ line.length - 1 ];
+	for ( let k = 1; k <= 24; k ++ ) line.push( [ from[ 0 ] + 0.009 * k, from[ 1 ], from[ 2 ] + 0.012 * k + 0.02 * Math.sin( k * 0.35 ) ] );
+	return layLine( line, { solids: [ groundOf( () => 0 ) ], thick, falls: 0.03, held: [ false, false ], stiff: 0.5, grip: 0.97, rounds: 400 } );
+
+}
+
+/** A post, a beam on it and a pole of the roof beside it, tied to one another: none quite where it should be. */
+function joint( build: Build, era: Era, seed: number ): void {
+
+	const s = build.structure( USED, seed ), { log, lashing, thatch: { pole } } = era, d = lashing.rope.thick, post = 0.07, beam = 0.06, sunk = 0.028, pitch = 0.82;
+	const standing = ( form: Log, at: Vec, way: Vec, up: Vec ): Standing & { form: Log; grown: Shaped } => ( { at, way, up, length: form.length, form, grown: shapeLog( form, Math.floor( s.rng() * 4294967296 ) ) } );
+	// the beam lies along x with its middle at the height 0, in a hollow cut for it in the post's head
+	const lies = standing( { ...log, length: 1.9, radius: [ beam * 1.06, beam * 0.95 ], crooked: 0.012 }, [ - 1.05, 0.004, 0.006 ], [ 1, 0.006, - 0.008 ], [ 0, 1, 0 ] );
+	const stands = standing( { ...log, length: 1.5, radius: [ post * 1.08, post ], crooked: 0.014, ends: [ log.ends[ 0 ], { reach: 0.008, bites: 14, broken: 0.12, saddle: { radius: beam * 1.06, deep: sunk } } ] }, [ 0.012, - 1.5 - beam + sunk + 0.002, 0.004 ], [ - 0.008, 1, 0.004 ], [ 0, 0, 1 ] );
+	const up: Vec = [ 0.02, Math.sin( pitch ), - Math.cos( pitch ) ], out: Vec = [ 0, Math.cos( pitch ), Math.sin( pitch ) ], r = pole.radius[ 0 ] * 1.05, far = beam + r - 0.004, x = post + r + 0.045, foot = 0.62;
+	const leans = standing( { ...pole, length: 1.7, radius: [ r, r * 0.86 ] }, [ x - up[ 0 ] * foot, out[ 1 ] * far - up[ 1 ] * foot, out[ 2 ] * far - up[ 2 ] * foot ], up, out );
+	const near: Solid[] = [ feel( lies, 0.65, 1.55 ), feel( stands, 1.0, 1.5 ), feel( leans, foot - 0.35, foot + 0.35 ) ];
+	const head = s.kind( 'lashing', [], 1000, ( mesh, own ) => tieHead( mesh, lashing, near.slice( 0, 2 ), beam, post, own ) );
+	s.place( head, [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ] );
+	// the pole's tie: laid out where the two lie on one another, in the frame of the beam and the pole
+	const at: Vec = [ x, out[ 1 ] * beam, out[ 2 ] * beam ], side: Vec = [ 0, - Math.sin( pitch ), Math.cos( pitch ) ], turned = near.map( ( solid ): Solid => ( a, b, c, way ) => {
+
+		const d = solid( at[ 0 ] + a, at[ 1 ] + out[ 1 ] * b + side[ 1 ] * c, at[ 2 ] + out[ 2 ] * b + side[ 2 ] * c, way ), [ wx, wy, wz ] = way;
+		way[ 0 ] = wx;
+		way[ 1 ] = wy * out[ 1 ] + wz * out[ 2 ];
+		way[ 2 ] = wy * side[ 1 ] + wz * side[ 2 ];
+		return d;
+
+	} );
+	const slung = s.kind( 'lashing', [ 'pole' ], 1000, ( mesh, own ) => tieCrossing( mesh, { ...lashing, turns: lashing.turns - 1, round: 2 }, turned, beam, r, [ 0, 0, 1 ], own ) );
+	s.place( slung, at, [ 1, 0, 0 ], out );
+	// the logs grow last, with the marks the ropes left in them
+	const ropes = [ ...s.about<Vec[]>( head ), ...s.about<Vec[]>( slung ).map( ( [ a, b, c ] ): Vec => [ at[ 0 ] + a, at[ 1 ] + out[ 1 ] * b + side[ 1 ] * c, at[ 2 ] + out[ 2 ] * b + side[ 2 ] * c ] ) ];
+	for ( const [ part, one ] of [ [ 'beam', lies ], [ 'post', stands ], [ 'rafter', leans ] ] as const ) s.place( s.kind( part, [ one.length ], 1000, ( mesh ) => one.grown.grow( mesh, marksIn( one, ropes, d ) ) ), one.at, one.way, one.up );
+
+}
+
+/** Two metres of a roof from its eave up, the last courses still to come. It is held up by two beams on four posts as high as a person can reach, so that it stands wherever it is looked at. */
+function roof( build: Build, era: Era, seed: number ): void {
+
+	const pitch = 0.83, half = 1.05, up: Vec = [ 0, Math.sin( pitch ), - Math.cos( pitch ) ], down: Vec = [ 0, - Math.cos( pitch ), - Math.sin( pitch ) ], { thatch: form } = era, beam = 0.05, frame = build.structure( USED, seed + 1 );
+	// (what holds it up is there for its shadow, and may be laid in larger cells)
+	const log = { ...era.log, fine: [ 0.0022, 0.0046 ] as [ number, number ] };
+	for ( const w of [ 0.5, 1.95 ] ) {
+
+		const under = form.pole.radius[ 0 ] + beam, y = up[ 1 ] * w + down[ 1 ] * under, z = up[ 2 ] * w + down[ 2 ] * under, long = 2 * half + 0.3, high = 1.62 + y - beam + 0.02;
+		frame.place( frame.kind( 'beam', [ long ], 4, ( mesh, own ) => growLog( mesh, { ...log, length: long, radius: [ beam * 1.05, beam * 0.92 ], crooked: 0.012 }, own ) ), [ - long / 2, y, z ], [ 1, 0, 0 ], [ 0, 1, 0 ] );
+		for ( const x of [ - 0.8, 0.8 ] ) frame.place( frame.kind( 'post', [ high ], 1, ( mesh, own ) => growLog( mesh, { ...log, length: high, radius: [ 0.066, 0.058 ], crooked: 0.014 }, own ) ), [ x, y - beam - high + 0.02, z ], [ 0, 1, 0 ], x < 0 ? [ 0, 0, 1 ] : [ 1, 0, 0 ] );
+
+	}
+	thatch( build.structure( USED, seed ), form, { eave: [ [ - half, 0, 0 ], [ half, 0, 0 ] ], up, length: 2.75, covered: 2.42 } );
+
+}
+
+export const SAMPLES: Readonly<Record<string, Sample>> = {
+	log: ( build, era, seed ) => { const s = build.structure( NEW, seed ); s.place( build.stock.kind( 'log', [ era.log.length ], seed, ( mesh, own ) => growLog( mesh, era.log, own ) ), [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ] ); },
+	bundle: ( build, era, seed ) => { const s = build.structure( NEW, seed ); s.place( build.stock.kind( 'bundle', [], seed, ( mesh, own ) => growBundle( mesh, era.bundle, own ) ), [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ] ); },
+	rope: ( build, era, seed ) => { const s = build.structure( NEW, seed ); s.place( build.stock.kind( 'rope', [ 'coil' ], seed, ( mesh, own ) => layRope( mesh, era.rope, coil( 8, 0.105, era.rope.thick ), own ) ), [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ] ); },
+	mat: ( build, era, seed ) => { const s = build.structure( NEW, seed ); s.place( build.stock.kind( 'mat', [ era.mat.width, era.mat.height ], seed, ( mesh, own ) => weaveMat( mesh, era.mat, own ) ), [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ] ); },
+	roof,
+	joint,
+	wall: ( build, era, seed ) => matWall( build.structure( USED, seed ), era.matWall, [ - 0.93, 0, 0 ], [ 0.93, 0, 0 ], 1.55 ),
+};
