@@ -60,9 +60,11 @@ async function wanted( { kind, seed, on, water, least, changes } ) {
 	if ( ! on ) return { n, box: n.box, body: bodyOf( n.body, seed ), level };
 	if ( which !== undefined ) {
 
-		// (cracks as far apart as so large a rock has them)
-		const { fitted, thickness } = await load( 'render/ground/Fit.ts' ), { body, box } = land.rocks[ which ];
-		return { n: { ...n, rock: fitted( n.rock, thickness( body, box ) ) }, body, box, level, waves };
+		// (cracks as far apart as so large a rock has them; and its blocks stand out of its body, which a box that fits the body
+		// would cut open)
+		const { fitted, thickness } = await load( 'render/ground/Fit.ts' ), { reliefReach, sheetReach } = await load( 'render/ground/Relief.ts' ), { body, box } = land.rocks[ which ];
+		const rock = fitted( n.rock, thickness( body, box ) ), out = rock.mass.trim + reliefReach( rock.relief ) + sheetReach( rock.slabs ?? [] );
+		return { n: { ...n, rock }, body, box: box.map( ( v, k ) => k === 2 ? v : k % 2 ? v + out : v - out ), level, waves };
 
 	}
 	const { walls } = await load( 'render/ground/Fit.ts' ), sites = new Sites( land.land, LOOSE_GROUND.holds ), { rock, body } = walls( n.rock, sites, LOOSE_GROUND.deep, land.box );
@@ -99,10 +101,12 @@ if ( ! isMainThread ) {
 	const option = ( k, v ) => { for ( let i; ( i = args.indexOf( `--${ k }` ) ) >= 0; ) v = args.splice( i, 2 )[ 1 ]; return v; };
 	const voxel = Number( option( 'voxel', 0.01 ) ), fine = Number( option( 'fine', 1 ) ), box = option( 'box' )?.split( ',' ).map( Number ), hole = option( 'without' )?.split( ',' ).map( Number ), as = option( 'as' ), changes = option( 'set' ), threads = Number( option( 'threads', 6 ) ), on = option( 'on' ), water = Number( option( 'water', 0 ) ), least = Number( option( 'least', 0 ) );
 	if ( args.length !== 2 ) throw new Error( `an output folder and <kind>:<seed> are asked for, not '${ args.join( ' ' ) }'` );
-	const [ out, want ] = args, [ kind, key = '1' ] = want.split( ':' ), seed = Number( key ), t0 = performance.now(), ask = { kind, seed, on, water, least, voxel, fine, changes }, w = await wanted( ask ), { n } = w, b = box ?? w.box, dir = join( out, as ?? `${ kind }-${ seed }` );
+	const [ out, want ] = args, [ kind, key = '1' ] = want.split( ':' ), seed = Number( key ), t0 = performance.now(), ask = { kind, seed, on, water, least, voxel, fine, changes }, w = await wanted( ask ), { n } = w, b = box ?? w.box, last = join( out, as ?? `${ kind }-${ seed }` ), dir = `${ last }.new`;
 	rmSync( dir, { recursive: true, force: true } );
 	mkdirSync( dir, { recursive: true } );
 
+	/** Puts what has been written in the place of the last one, which may be read till then. */
+	const finished = () => { rmSync( last, { recursive: true, force: true } ); renameSync( dir, last ); };
 	/** Every task's result, in the tasks' order, from several threads. */
 	const all = ( tasks ) => new Promise( ( done, fail ) => {
 
@@ -152,7 +156,8 @@ if ( ! isMainThread ) {
 		fresh.forEach( ( s, i ) => { const to = store( s ), part = `${ to }.${ process.pid }`; write( part, got[ tiles.length + i ] ); if ( existsSync( to ) ) rmSync( part, { recursive: true } ); else renameSync( part, to ); } );
 		for ( const s of used ) cpSync( store( s ), join( dir, s ), { recursive: true } );
 		const surfaces = n.surfaces.map( ( s, k ) => ( { name: s.name, ...grained( join( dir, `surface-${ k }` ), s.grain ) } ) ), grains = n.stones.map( ( s, i ) => grained( join( dir, `${ i }` ), w.kinds[ i ].grain ) );
-		writeFileSync( join( dir, 'floor.json' ), JSON.stringify( { used, surfaces, grains, stones: laid.map( ( s ) => [ used.indexOf( `${ s.set }-${ s.length }-${ s.which }` ), s.x, s.y, s.z, s.turn, ...s.lean, s.scale, s.wet ] ) } ) );
+		writeFileSync( join( dir, 'floor.json' ), JSON.stringify( { used, surfaces, grains, stones: laid.map( ( s ) => [ used.indexOf( `${ s.set }-${ s.length }-${ s.which }` ), s.x, s.y, s.z, s.turn, ...s.lean, s.scale, s.wet, s.line ] ) } ) );
+		finished();
 		const part = n.surfaces.map( ( s, k ) => { let t = 0; for ( let i = k; i < ground.shares.length; i += n.surfaces.length ) t += ground.shares[ i ]; return `${ s.name } ${ ( 100 * t * n.surfaces.length / ground.shares.length ).toFixed( 0 ) }%`; } );
 		console.log( `${ want } on ${ on }: ${ M( ground, 'position', 3 ) } M points of ground (${ part.join( ', ' ) }), ${ laid.length } stones of ${ used.length } kinds, ${ took() }` );
 
@@ -206,6 +211,7 @@ if ( ! isMainThread ) {
 
 		}
 		writeFileSync( join( dir, 'rock.json' ), JSON.stringify( { kind, seed, voxel, box: whole, grain: grained( dir, n.grain ) } ) );
+		finished();
 		console.log( `${ want }${ on ? ` on ${ on }` : '' } ${ M( mesh, 'position', 3 ) } M points, ${ M( mesh, 'index', 3 ) } M triangles, ${ windows.length } windows, ${ loose } triangles loose, ${ weed.index.length / 3 } of weed, ${ shells.index.length / 3 } of shells, ${ took() }` );
 
 	}
