@@ -23,6 +23,8 @@ export interface ReefSurface {
 	grain?: { over: number; high: number; dark: number };
 	/** fine ridges that run the way a sheet grew: how high, metres, and how much darker the grooves between are. Where they run is in the uv: its first number counts them, its second says how many times they have doubled */
 	lines?: { high: number; dark: number };
+	/** the finest relief of what has a grain, as bone and wood have: how far across a fibre is, how many times as long, how high, metres, and how much darker the furrows and the hair cracks between them are. The uv says where they run: how far along the grain a point lies and how far round, metres */
+	fibres?: { over: number; along: number; high: number; dark: number };
 	/** how far its colour wanders from place to place: up or down in age, over how many metres */
 	mottle?: { age: number; over: number };
 	/** its own light by night */

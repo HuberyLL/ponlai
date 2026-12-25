@@ -1,168 +1,239 @@
-// A great whale's skeleton, as a body for a reef to grow over ( Rock.ts ).
+// Bones, as a body for a reef to grow over ( Rock.ts ): shafts that bend, blades, drums and knobs, and
+// what is cut out of them.
 //
-// It lies on its belly, as it came down: the lower jaws have fallen open to either side of the
-// skull, the ribs stand in the sand like the posts of a hall and still carry the back, and behind
-// them the spine sinks until the sand has it. A few ribs have come down and lie beside it. In a whale
-// with baleen a quarter of the length is skull, fifteen or so pairs of ribs hang from the back, and of
-// some sixty vertebrae those over the loins have the longest blades.
-import { type Rng, mulberry32, smoothstep } from '../util/noise.ts';
-import { type Vec, along, cross, gauss, mix, squareTo, unit, vary } from '../vegetation/grown/Axis.ts';
+// The pieces of one bone flow into one another; against the next bone it stands sharp. A piece knows
+// how far a point lies from it, and where the point is in its own frame: a bone's grain, its cracks
+// and its pores run along it, round every bend.
+import { type Vec, along, cross, mix, squareTo, unit } from '../vegetation/grown/Axis.ts';
 
-export interface Whale {
-	/** from the tip of its jaws to the end of its tail, metres */
-	long: number;
-	/** the share of its ribs that has come down, and how far its vertebrae have slipped out of line, 0 to 1 */
-	fallen: number;
-	slipped: number;
-	/** over how much one bone flows into the next it touches, metres */
+/** A point in the frame of a piece, metres: along its grain, across it, through the thin of it, and how far round it on its skin. */
+export type Own = [ number, number, number, number ];
+
+/** One stretch of a piece. */
+export interface Stretch {
+	/** a ball that holds it, for a quick look */
+	at: Vec;
+	r: number;
+	/** how far a point lies from it, metres, below 0 inside; near its skin as good as exact, further off never too far */
+	away( x: number, y: number, z: number ): number;
+	own( x: number, y: number, z: number ): Own;
+}
+
+/** A piece of a bone: its stretches, of which the nearest alone counts. */
+export type Piece = Stretch[];
+
+export interface Bone {
+	pieces: Piece[];
+	/** what is taken out of it */
+	cuts?: Piece[];
+	/** over how much its pieces flow into one another, and the rims of its cuts are rounded, metres */
 	blend: number;
 }
 
-/** A length of bone between two points, its radius at either; `flat`: how thick it is along `thin` against its width; `one`: the bone it is a length of. */
-interface Shaft { a: Vec; b: Vec; ra: number; rb: number; thin: Vec; flat: number; one?: object }
-/** The body of a vertebra: a drum with a waist, its middle, its axis, half its length and its radius. */
-interface Drum { at: Vec; axis: Vec; half: number; radius: number }
+/** Where a piece lies: its origin, and the ways its axes look, square to one another ( mirrored too: a left bone is a right one ). */
+export interface Pose { at: Vec; x: Vec; y: Vec; z: Vec }
 
-type Bone = Shaft | Drum;
+/** The larger of two distances, the edge where they meet rounded over so many metres. */
+export const most = ( a: number, b: number, soft: number ) => Math.max( a, b ) + soft * Math.log1p( Math.exp( - Math.abs( a - b ) / soft ) );
 
-const UP: Vec = [ 0, 1, 0 ];
+/** A smooth line through knots [ at, value ]: between two of them it leaves neither behind, so a waist stays a waist ( Fritsch and Carlson, 1980 ). */
+export function curve( knots: readonly ( readonly [ number, number ] )[] ): ( x: number ) => number {
 
-/** How far a point lies from a bone, metres, below 0 inside; exact on its skin, near enough round it. */
-function away( bone: Bone, x: number, y: number, z: number ): number {
+	const n = knots.length, step = ( i: number ) => ( knots[ i + 1 ][ 1 ] - knots[ i ][ 1 ] ) / ( knots[ i + 1 ][ 0 ] - knots[ i ][ 0 ] ), lean = knots.map( ( _, i ) => {
 
-	if ( 'half' in bone ) {
+		if ( i === 0 || i === n - 1 ) return step( i === 0 ? 0 : n - 2 );
+		const a = step( i - 1 ), b = step( i );
+		return a * b <= 0 ? 0 : 2 * a * b / ( a + b );
 
-		const { at, axis, half, radius } = bone, dx = x - at[ 0 ], dy = y - at[ 1 ], dz = z - at[ 2 ], s = dx * axis[ 0 ] + dy * axis[ 1 ] + dz * axis[ 2 ], q = Math.min( 1, Math.abs( s ) / half ), off = Math.sqrt( Math.max( 0, dx * dx + dy * dy + dz * dz - s * s ) );
-		const round = 0.16 * radius, a = Math.abs( s ) - half + round, b = off - radius * ( 0.82 + 0.18 * q * q ) + round;
-		return Math.min( 0, Math.max( a, b ) ) + Math.hypot( Math.max( 0, a ), Math.max( 0, b ) ) - round;
+	} );
+	// (read from a table: it is asked for at every point of a grid)
+	const from = knots[ 0 ][ 0 ], long = knots[ n - 1 ][ 0 ] - from, parts = 1024, table = new Float64Array( parts + 2 );
+	for ( let k = 0, i = 0; k <= parts; k ++ ) {
+
+		const x = from + long * k / parts;
+		while ( i < n - 2 && x > knots[ i + 1 ][ 0 ] ) i ++;
+		const wide = knots[ i + 1 ][ 0 ] - knots[ i ][ 0 ], t = ( x - knots[ i ][ 0 ] ) / wide, u = 1 - t;
+		table[ k ] = knots[ i ][ 1 ] * u * u * ( 1 + 2 * t ) + knots[ i + 1 ][ 1 ] * t * t * ( 3 - 2 * t ) + wide * t * u * ( lean[ i ] * u - lean[ i + 1 ] * t );
 
 	}
-	const { a, b, ra, rb, thin, flat } = bone, ex = b[ 0 ] - a[ 0 ], ey = b[ 1 ] - a[ 1 ], ez = b[ 2 ] - a[ 2 ], px = x - a[ 0 ], py = y - a[ 1 ], pz = z - a[ 2 ];
-	const t = Math.max( 0, Math.min( 1, ( px * ex + py * ey + pz * ez ) / ( ex * ex + ey * ey + ez * ez ) ) ), dx = px - t * ex, dy = py - t * ey, dz = pz - t * ez, r = ra + ( rb - ra ) * t;
-	const e = dx * thin[ 0 ] + dy * thin[ 1 ] + dz * thin[ 2 ], rest = Math.max( 0, dx * dx + dy * dy + dz * dz - e * e ), k = Math.sqrt( rest + ( e / flat ) ** 2 ) / r;
-	return k < 0.2 ? - r * flat * ( 1 - k ) : k * ( k - 1 ) * r / Math.sqrt( rest / ( r * r ) + ( e / ( flat * flat * r ) ) ** 2 );
+	table[ parts + 1 ] = table[ parts ];
+	return ( x ) => {
+
+		const q = Math.max( 0, Math.min( 1, ( x - from ) / long ) ) * parts, i = Math.floor( q );
+		return table[ i ] + ( table[ i + 1 ] - table[ i ] ) * ( q - i );
+
+	};
 
 }
 
-/** A bone that bends: through several points, each with its radius. */
-const bent = ( points: readonly Vec[], radii: readonly number[], thin: Vec, flat: number ): Shaft[] => points.slice( 1 ).map( ( b, i ) => ( { a: points[ i ], b, ra: radii[ i ], rb: radii[ i + 1 ], thin, flat, one: points } ) );
+/** The same through values at even steps from 0 to 1. */
+const even = ( values: readonly number[] ) => curve( values.map( ( v, i ) => [ i / ( values.length - 1 ), v ] as const ) );
 
-/** The skull and the lower jaws, the skull's hinge at the origin and its tip along x, for a whale twenty metres long. */
-function skull( rng: Rng ): Bone[] {
+/** A place along a shaft. */
+export interface Station {
+	at: Vec;
+	/** half as broad, and half as thick, as it is there, metres; `back`: its half thickness on the side its face looks away from, if that is another */
+	wide: number;
+	thick: number;
+	back?: number;
+	/** the way its flat side looks */
+	face: Vec;
+}
 
-	const out: Bone[] = [];
-	for ( const s of [ - 1, 1 ] ) {
+/** A shaft that bends through its stations. `blunt`: how far its ends stand out against half their breadth, 1 round. */
+export function bow( line: readonly Station[], blunt = 1 ): Piece {
 
-		const jaw = 0.16 * rng();
-		out.push(
-			// (the plates of the upper jaw, the two bars that run along it, the wings over the eyes)
-			...bent( [ [ 0.85, 0.78, 0.5 * s ], [ 2.1, 0.78, 0.4 * s ], [ 3.5, 0.62, 0.22 * s ], [ 4.85, 0.32, 0.05 * s ] ], [ 0.46, 0.33, 0.19, 0.075 ], unit( [ 0.12, 1, 0.22 * s ] ), 0.26 ),
-			...bent( [ [ 0.7, 1.12, 0.17 * s ], [ 1.4, 1.1, 0.24 * s ], [ 2.4, 0.98, 0.16 * s ], [ 3.8, 0.7, 0.1 * s ], [ 5, 0.33, 0.05 * s ] ], [ 0.12, 0.11, 0.105, 0.085, 0.045 ], UP, 0.75 ),
-			...bent( [ [ 0.6, 1, 0.3 * s ], [ 0.78, 0.96, 0.8 * s ], [ 0.95, 0.8, 1.24 * s ] ], [ 0.36, 0.28, 0.2 ], unit( [ 0, 1, 0.3 * s ] ), 0.3 ),
-			// (what holds the lower jaw, and its arm forward under the eye)
-			...bent( [ [ 0.05, 0.72, 0.5 * s ], [ 0.3, 0.6, 0.95 * s ], [ 0.42, 0.46, 1.2 * s ] ], [ 0.34, 0.27, 0.23 ], UP, 0.8 ),
-			...bent( [ [ 0.42, 0.55, 1.2 * s ], [ 0.95, 0.62, 1.3 * s ] ], [ 0.17, 0.08 ], UP, 0.8 ),
-			{ a: [ - 0.24, 0.72, 0.13 * s ], b: [ - 0.16, 0.72, 0.13 * s ], ra: 0.15, rb: 0.16, thin: UP, flat: 1 },
-			// (the lower jaw: a bow as long as the skull, on its side in the sand)
-			...bent( [ [ 0.3, 0.24, 1.38 ], [ 1.15, 0.27, 1.78 ], [ 2.3, 0.24, 1.86 ], [ 3.5, 0.2, 1.52 ], [ 4.6, 0.15, 0.92 ], [ 5.35, 0.11, 0.42 ] ].map( ( [ x, y, z ] ) => [ x, y, ( z + jaw * x ) * s ] as Vec ), [ 0.2, 0.19, 0.165, 0.15, 0.13, 0.085 ], [ 0, 0, 1 ], 0.72 ),
-			{ a: [ 1.25, 0.36, ( 1.76 + jaw ) * s ], b: [ 1.42, 0.56, ( 1.72 + jaw ) * s ], ra: 0.12, rb: 0.045, thin: [ 0, 0, 1 ], flat: 0.5 },
-		);
+	// (its frame turns from station to station, so that its grain runs on through every joint)
+	const frames = line.map( ( s, i ) => {
 
-	}
-	// (the keel under the upper jaw, the case of the brain, and the shield that slopes up from the neck)
-	out.push( ...bent( [ [ 0.5, 0.56, 0 ], [ 2.2, 0.62, 0 ], [ 4.4, 0.38, 0 ] ], [ 0.17, 0.12, 0.05 ], [ 0, 0, 1 ], 0.7 ) );
-	out.push( { a: [ 0.05, 0.84, 0 ], b: [ 0.5, 0.86, 0 ], ra: 0.42, rb: 0.44, thin: UP, flat: 0.8 }, { a: [ - 0.12, 0.92, 0 ], b: [ 0.66, 1.3, 0 ], ra: 0.5, rb: 0.24, thin: unit( [ - 0.45, 0.9, 0 ] ), flat: 0.24 } );
-	return out;
+		const p = line[ Math.max( 0, i - 1 ) ].at, n = line[ Math.min( line.length - 1, i + 1 ) ].at, way = unit( [ n[ 0 ] - p[ 0 ], n[ 1 ] - p[ 1 ], n[ 2 ] - p[ 2 ] ] ), face = squareTo( s.face, way );
+		return { side: cross( way, face ), face };
+
+	} );
+	let far = 0;
+	return line.slice( 1 ).map( ( b, i ) => {
+
+		const a = line[ i ], { side: sa, face: fa } = frames[ i ], { side: sb, face: fb } = frames[ i + 1 ], start = far, ex = b.at[ 0 ] - a.at[ 0 ], ey = b.at[ 1 ] - a.at[ 1 ], ez = b.at[ 2 ] - a.at[ 2 ], long2 = ex * ex + ey * ey + ez * ez, long = Math.sqrt( long2 ), first = i === 0, last = i === line.length - 2, a_ = a.back ?? a.thick, b_ = b.back ?? b.thick;
+		far += long;
+		return {
+			at: along( a.at, [ ex, ey, ez ], 0.5 ), r: long / 2 + Math.max( a.wide, a.thick, a_, b.wide, b.thick, b_ ),
+			own: ( x, y, z ) => {
+
+				const px = x - a.at[ 0 ], py = y - a.at[ 1 ], pz = z - a.at[ 2 ], raw = ( px * ex + py * ey + pz * ez ) / long2, t = Math.max( 0, Math.min( 1, raw ) ), u = 1 - t, dx = px - t * ex, dy = py - t * ey, dz = pz - t * ez;
+				const across = dx * ( sa[ 0 ] * u + sb[ 0 ] * t ) + dy * ( sa[ 1 ] * u + sb[ 1 ] * t ) + dz * ( sa[ 2 ] * u + sb[ 2 ] * t ), through = dx * ( fa[ 0 ] * u + fb[ 0 ] * t ) + dy * ( fa[ 1 ] * u + fb[ 1 ] * t ) + dz * ( fa[ 2 ] * u + fb[ 2 ] * t );
+				const wide = a.wide * u + b.wide * t, thick = a.thick * u + b.thick * t;
+				return [ start + ( ( first && raw < 0 ) || ( last && raw > 1 ) ? raw : t ) * long, across, through, Math.atan2( through / thick, across / wide ) * ( wide + thick ) / 2 ];
+
+			},
+			away: ( x, y, z ) => {
+
+				const px = x - a.at[ 0 ], py = y - a.at[ 1 ], pz = z - a.at[ 2 ], raw = ( px * ex + py * ey + pz * ez ) / long2, t = Math.max( 0, Math.min( 1, raw ) );
+				const dx = px - t * ex, dy = py - t * ey, dz = pz - t * ez, over = ( raw - t ) * long, wide = a.wide + ( b.wide - a.wide ) * t, end = wide * ( ( first && over < 0 ) || ( last && over > 0 ) ? blunt : 1 );
+				const f = dx * ( a.face[ 0 ] + ( b.face[ 0 ] - a.face[ 0 ] ) * t ) + dy * ( a.face[ 1 ] + ( b.face[ 1 ] - a.face[ 1 ] ) * t ) + dz * ( a.face[ 2 ] + ( b.face[ 2 ] - a.face[ 2 ] ) * t );
+				const thick = f > 0 ? a.thick + ( b.thick - a.thick ) * t : a_ + ( b_ - a_ ) * t, rest = Math.max( 0, dx * dx + dy * dy + dz * dz - f * f - over * over );
+				const u = rest / ( wide * wide ), v = f * f / ( thick * thick ), w = over * over / ( end * end ), k = Math.sqrt( u + v + w );
+				return k < 0.2 ? - Math.min( wide, thick ) * ( 1 - k ) : k * ( k - 1 ) / Math.sqrt( u / ( wide * wide ) + v / ( thick * thick ) + w / ( end * end ) );
+
+			},
+		};
+
+	} );
 
 }
 
-/** All its bones, its neck at the origin of the floor and its head along x. */
-function skeleton( t: Whale, rng: Rng ): Bone[] {
+/** A flat piece. Each list: at even steps from its foot to its tip, metres. */
+export interface Blade {
+	long: number;
+	/** half its breadth, how far its middle lies off the straight, and half its thickness */
+	half: readonly number[];
+	middle?: readonly number[];
+	thick: readonly number[];
+	/** how far the middle of its tip stands out beyond the corners */
+	crown?: number;
+	/** how far its tip is bent out of its plane, and how far its sides are, toward z */
+	bend?: number;
+	cup?: number;
+}
 
-	const k = t.long / 20, out: Bone[] = skull( rng ), ribs = 15, last = 57;
-	const at: Vec = [ - 0.42, 0.78, 0 ];
-	let head = 0;
-	for ( let i = 0; i < last; i ++ ) {
+/** A blade with its foot at the origin: it runs along y, x is its breadth, z the way its flat side looks. */
+export function blade( { long, half, middle = [ 0, 0 ], thick, crown = 0, bend = 0, cup = 0 }: Blade ): Piece {
 
-		// (7 in the neck, thin as plates; 15 that bear ribs; 14 over the loins; the tail)
-		const neck = i < 7, chest = i - 7, loin = smoothstep( 14, 26, i ), tail = Math.max( 0, ( i - 34 ) / ( last - 35 ) ), radius = neck ? 0.2 : mix( mix( 0.165, 0.215, loin ), 0.045, tail ** 1.15 ), half = neck ? 0.036 : mix( mix( 0.1, 0.185, smoothstep( 0, 14, chest ) ), 0.045, tail );
-		const gap = neck ? 0.02 : 0.045 * ( 1 - 0.6 * tail );
-		at[ 0 ] -= half + gap;
-		// (the back: up from the skull to the chest, which the ribs carry, then down to the sand)
-		const far = - at[ 0 ], back = mix( 0.78, 2.02, smoothstep( 0.2, 3.6, far ) ) * mix( 1, 0.13, smoothstep( 4.6, 10, far ) ), slope = Math.atan2( back - at[ 1 ], half * 2 );
-		at[ 1 ] = back;
-		head += 0.02 * gauss( rng ) * ( far > 6 ? 1.6 : 0.4 );
-		at[ 2 ] += Math.sin( head ) * half * 2;
-		const slip = t.slipped * ( far > 6 ? 1 : 0.35 ), p: Vec = [ at[ 0 ], at[ 1 ] + 0.03 * slip * gauss( rng ), at[ 2 ] + 0.06 * slip * gauss( rng ) ];
-		const axis = unit( [ 1, - 0.8 * Math.sin( slope ) + 0.05 * slip * gauss( rng ), - Math.sin( head ) + 0.08 * slip * gauss( rng ) ] ), roll = ( far > 7 ? 0.5 : 0.08 ) * slip * gauss( rng ), upright = squareTo( [ 0, Math.cos( roll ), Math.sin( roll ) ], axis ), side = cross( axis, upright );
-		out.push( { at: p, axis, half, radius } );
-		// (the arch over the cord and the blade that stands on it, leaned back)
-		const high = neck ? 0.16 : mix( 0.42, 0.74, smoothstep( 0, 16, chest ) ) * ( 1 - smoothstep( 0.05, 0.62, tail ) ), foot = along( p, upright, radius * 0.9 ), tip = along( along( foot, upright, high ), axis, - 0.42 * high );
-		if ( high > 0.05 ) out.push( { a: foot, b: tip, ra: neck ? 0.05 : half * 0.72, rb: neck ? 0.03 : half * 0.8, thin: side, flat: 0.3 } );
-		// (a blade to either side, longest over the loins)
-		const wide = neck ? 0.2 : mix( 0.24, 0.52, loin ) * ( 1 - smoothstep( 0, 0.5, tail ) );
-		for ( const s of [ - 1, 1 ] ) {
+	const w = even( half ), m = even( middle ), h = even( thick ), corner = Math.min( 0.05, 0.45 * half[ half.length - 1 ] ), e = 0.02;
+	return [ {
+		at: [ 0, long / 2, 0 ], r: Math.hypot( long / 2 + crown, Math.max( ...half ) + Math.max( ...middle.map( Math.abs ) ) ) + Math.max( ...thick ) + Math.abs( bend ) + Math.abs( cup ),
+		own: ( x, y, z ) => {
 
-			const from = along( along( p, side, 0.8 * radius * s ), upright, chest < 15 ? 0.55 * radius : 0 ), to = along( along( from, side, wide * s * vary( rng, 0.05 ) ), upright, chest < 12 ? 0.08 : - 0.06 );
-			if ( wide > 0.06 ) out.push( { a: from, b: to, ra: neck ? 0.05 : half * 0.62, rb: neck ? 0.04 : half * 0.78, thin: upright, flat: 0.3 } );
-			if ( neck || chest >= ribs ) continue;
-			// (a rib: out from the blade's end, round and down, straighter as it goes; the first are short, those of the middle longest)
-			const q = chest / ( ribs - 1 ), length = mix( 1.35, 3.05, Math.sin( Math.PI * Math.min( 1, 0.12 + 0.95 * q ) ** 0.75 ) ) * vary( rng, 0.03 ), thick = mix( 0.062, 0.047, q ), down = rng() < t.fallen, steps = 11, points: Vec[] = [ along( to, side, - 0.04 * s ) ], radii = [ thick * 0.8 ];
-			// (lying, it is the same bow on its side, a little way off)
-			const lies = down ? { at: [ p[ 0 ] + 0.5 * gauss( rng ), 0.045, p[ 2 ] + s * mix( 1.7, 2.5, rng() ) ] as Vec, x: unit( [ gauss( rng ), 0, 1.4 * gauss( rng ) ] ) } : null, lean = mix( - 0.12, 0.42, q ) + 0.05 * gauss( rng );
-			if ( lies ) points[ 0 ] = lies.at;
-			for ( let j = 1; j <= steps; j ++ ) {
+			// (round one edge from the one side to the other)
+			const q = Math.max( 0, Math.min( 1, y / long ) ), u = x - m( q ), wide = w( q ), up = z - bend * q * q - cup * Math.min( 1, u * u / ( wide * wide ) ), over = Math.max( 0, h( q ) - Math.abs( up ) );
+			return [ y, u, z, up > 0 ? u + over : 2 * ( wide + h( q ) ) - u - over ];
 
-				const u = j / steps, a = mix( 0.35, - 1.86, ( 1 - Math.exp( - 2.3 * u ) ) / ( 1 - Math.exp( - 2.3 ) ) ), step = length / steps, c = Math.cos( a ) * step, d = Math.sin( a ) * step, was = points[ j - 1 ];
-				points.push( lies ? [ was[ 0 ] + lies.x[ 0 ] * c - lies.x[ 2 ] * d, 0.05 + 0.02 * Math.sin( 3 * u ), was[ 2 ] + lies.x[ 2 ] * c + lies.x[ 0 ] * d ] : [ was[ 0 ] + d * lean, was[ 1 ] + d, was[ 2 ] + s * c ] );
-				radii.push( thick * mix( 1.1, 0.72, smoothstep( 0.5, 1, u ) ) );
+		},
+		away: ( x, y, z ) => {
 
-			}
-			out.push( ...bent( points, radii, axis, 0.72 ) );
+			const q = Math.max( 0, Math.min( 1, y / long ) ), u = x - m( q ), wide = w( q ), lean = ( ( u < 0 ? - 1 : 1 ) * ( m( q + e ) - m( q - e ) ) + w( q + e ) - w( q - e ) ) / ( 2 * e * long );
+			const a = ( Math.abs( u ) - wide ) / Math.sqrt( 1 + lean * lean ) + corner, b = ( y > long / 2 ? y - long - crown * ( 1 - Math.min( 1, u * u / ( wide * wide ) ) ) : - y ) + corner;
+			const flat = Math.min( 0, most( a, b, 0.3 * corner ) ) + Math.hypot( Math.max( 0, a ), Math.max( 0, b ) ) - corner;
+			// (it thins out toward its sides)
+			const thin = Math.min( 1, u * u / ( wide * wide ) ), here = h( q ) * ( 1 - 0.45 * thin * thin ), round = Math.min( 0.9 * here, 0.4 * wide ), c = flat + round, d = Math.abs( z - bend * q * q - cup * thin ) - here + round;
+			return Math.min( 0, Math.max( c, d ) ) + Math.hypot( Math.max( 0, c ), Math.max( 0, d ) ) - round;
 
-		}
-		at[ 0 ] -= half;
-
-	}
-	// (the shoulder blades and the flippers' bones, fallen flat beside the chest)
-	for ( const s of [ - 1, 1 ] ) {
-
-		const p: Vec = [ - 1.7 + 0.3 * gauss( rng ), 0.07, s * ( 2.25 + 0.2 * rng() ) ], turned = 0.5 * gauss( rng ) - 0.3, way = ( a: number ): Vec => [ - Math.cos( a + turned ), 0, s * Math.sin( a + turned ) ];
-		for ( let j = 0; j < 6; j ++ ) out.push( { a: p, b: along( p, way( - 1 + 0.4 * j ), 0.72 - 0.05 * Math.abs( j - 2.5 ) ), ra: 0.09, rb: 0.17, thin: UP, flat: 0.3 } );
-		const elbow = along( p, way( 2.7 ), 0.62 );
-		out.push( { a: along( p, way( 2.7 ), 0.2 ), b: elbow, ra: 0.14, rb: 0.12, thin: UP, flat: 0.8 } );
-		for ( const o of [ - 1, 1 ] ) {
-
-			const wrist = along( along( elbow, way( 2.6 ), 0.9 ), way( 1.1 ), 0.13 * o );
-			out.push( { a: along( along( elbow, way( 2.6 ), 0.12 ), way( 1.1 ), 0.1 * o ), b: wrist, ra: 0.08, rb: 0.075, thin: UP, flat: 0.6 } );
-			// (two fingers from each)
-			for ( const f of [ 0, 1 ] ) {
-
-				let q = along( wrist, way( 2.6 ), 0.14 );
-				for ( let j = 0; j < 5; j ++ ) {
-
-					const a = 2.6 - o * ( 0.1 + 0.13 * f ) - 0.05 * j, l = 0.2 - 0.022 * j, e = along( along( q, way( a ), l * 0.62 ), way( a + 1.57 ), 0.02 * gauss( rng ) );
-					out.push( { a: along( q, way( a ), 0.04 ), b: e, ra: 0.045 - 0.005 * j, rb: 0.042 - 0.005 * j, thin: UP, flat: 0.7 } );
-					q = along( e, way( a ), 0.08 );
-
-				}
-
-			}
-
-		}
-
-	}
-	return out.map( ( b ) => 'half' in b ? { ...b, at: [ b.at[ 0 ] * k, b.at[ 1 ] * k, b.at[ 2 ] * k ], half: b.half * k, radius: b.radius * k } : { ...b, a: [ b.a[ 0 ] * k, b.a[ 1 ] * k, b.a[ 2 ] * k ], b: [ b.b[ 0 ] * k, b.b[ 1 ] * k, b.b[ 2 ] * k ], ra: b.ra * k, rb: b.rb * k } );
+		},
+	} ];
 
 }
 
-/** The skeleton as a form: its neck stands over `at` on the floor, its head turned by `turn` from x toward z. `height`: the floor under it. */
-export function whaleForm( t: Whale, at: readonly [ number, number ], turn: number, height: ( x: number, z: number ) => number, seed: number ): { low: Vec; high: Vec; distance( x: number, y: number, z: number ): number } {
+/** The body of a vertebra, its axis along x: half its length, half its breadth along z, half its height along y; a waist between two rims, and near each end the seam where the plate that closes it has grown on. */
+export function drum( half: number, wide: number, high: number, waist = 0.14 ): Piece {
 
-	const bones = skeleton( t, mulberry32( seed ) ), wide = 0.4, c = Math.cos( turn ), s = Math.sin( turn ), known = new Map<number, Bone[]>(), low: Vec = [ 9e9, - 0.35, 9e9 ], high: Vec = [ - 9e9, 0, - 9e9 ];
-	/** a ball round each, for a quick look */
-	const balls = bones.map( ( b ) => 'half' in b ? { at: b.at, r: Math.hypot( b.half, b.radius ) } : { at: [ ( b.a[ 0 ] + b.b[ 0 ] ) / 2, ( b.a[ 1 ] + b.b[ 1 ] ) / 2, ( b.a[ 2 ] + b.b[ 2 ] ) / 2 ] as Vec, r: Math.hypot( b.a[ 0 ] - b.b[ 0 ], b.a[ 1 ] - b.b[ 1 ], b.a[ 2 ] - b.b[ 2 ] ) / 2 + Math.max( b.ra, b.rb ) } );
-	for ( const { at: p, r } of balls ) {
+	const round = 0.13 * Math.min( wide, high, 1.6 * half ), seam = half - Math.min( 0.036, 0.2 * half );
+	return [ {
+		at: [ 0, 0, 0 ], r: Math.hypot( half, Math.max( wide, high ) ),
+		own: ( x, y, z ) => [ x, z, y, Math.atan2( y, z ) * ( wide + high ) / 2 ],
+		away: ( x, y, z ) => {
+
+			const q = Math.min( 1, Math.abs( x ) / half ), f = 1 - waist * ( 1 - q * q * q ), u = z * z / ( wide * wide * f * f ), v = y * y / ( high * high * f * f ), k = Math.sqrt( u + v );
+			const off = k < 0.2 ? - f * Math.min( wide, high ) * ( 1 - k ) : k * ( k - 1 ) / Math.sqrt( u / ( wide * wide * f * f ) + v / ( high * high * f * f ) );
+			const a = off + 0.007 * Math.exp( - ( ( ( Math.abs( x ) - seam ) / 0.007 ) ** 2 ) ) + round, b = Math.abs( x ) - half * ( 1.03 - 0.06 * Math.min( 1, k ) ) + round;
+			return Math.min( 0, Math.max( a, b ) ) + Math.hypot( Math.max( 0, a ), Math.max( 0, b ) ) - round;
+
+		},
+	} ];
+
+}
+
+/** A knob, or as a cut a hollow: its half axes, metres. */
+export function lump( [ a, b, c ]: Readonly<Vec> ): Piece {
+
+	const least = Math.min( a, b, c );
+	return [ {
+		at: [ 0, 0, 0 ], r: Math.max( a, b, c ),
+		own: ( x, y, z ) => [ x, z, y, Math.atan2( y, z ) * ( b + c ) / 2 ],
+		away: ( x, y, z ) => {
+
+			const u = x * x / ( a * a ), v = y * y / ( b * b ), w = z * z / ( c * c ), k = Math.sqrt( u + v + w );
+			return k < 0.2 ? - least * ( 1 - k ) : k * ( k - 1 ) / Math.sqrt( u / ( a * a ) + v / ( b * b ) + w / ( c * c ) );
+
+		},
+	} ];
+
+}
+
+/** A frame from the way one axis looks, and about how a second does. */
+export function frame( at: Vec, x: Readonly<Vec>, y: Readonly<Vec> ): Pose {
+
+	const a = unit( x ), b = squareTo( y, a );
+	return { at, x: a, y: b, z: cross( a, b ) };
+
+}
+
+/** A point of a frame, seen from outside it. */
+export const from = ( { at, x, y, z }: Pose, [ a, b, c ]: Readonly<Vec> ): Vec => along( along( along( at, x, a ), y, b ), z, c );
+
+/** A piece laid down in a frame. */
+export const posed = ( piece: Piece, pose: Pose ): Piece => piece.map( ( s ) => {
+
+	const { at, x: a, y: b, z: c } = pose, inside = <T>( of: ( x: number, y: number, z: number ) => T ) => ( x: number, y: number, z: number ) => {
+
+		const dx = x - at[ 0 ], dy = y - at[ 1 ], dz = z - at[ 2 ];
+		return of( dx * a[ 0 ] + dy * a[ 1 ] + dz * a[ 2 ], dx * b[ 0 ] + dy * b[ 1 ] + dz * b[ 2 ], dx * c[ 0 ] + dy * c[ 1 ] + dz * c[ 2 ] );
+
+	};
+	return { at: from( pose, s.at ), r: s.r, away: inside( s.away ), own: inside( s.own ) };
+
+} );
+
+/** A whole bone laid down in a frame. */
+export const laid = ( { pieces, cuts, blend }: Bone, pose: Pose ): Bone => ( { pieces: pieces.map( ( p ) => posed( p, pose ) ), cuts: cuts?.map( ( p ) => posed( p, pose ) ), blend } );
+
+/** The floor bones lie on: the spot under their origin, how far they are turned from x toward z, and the floor's height. */
+export interface Lying { at: readonly [ number, number ]; turn: number; height( x: number, z: number ): number }
+
+/** Bones as a form for a reef: its box, how far a point lies from them, and the point in the frame of the piece it is nearest to ( Rock.ts, `Form` ). `touch`: over how much one bone flows into the next, metres. */
+export function bonesForm( bones: readonly Bone[], touch: number, { at, turn, height }: Lying ): { low: Vec; high: Vec; distance( x: number, y: number, z: number ): number; own( x: number, y: number, z: number ): Own } {
+
+	interface Near { some: { bone: number; blend: number; pieces: Piece[]; cuts: Piece[] }[]; rest: number }
+	const wide = 0.25, corner = wide * Math.sqrt( 3 ) / 2, c = Math.cos( turn ), s = Math.sin( turn ), known = new Map<number, Near>(), low: Vec = [ 9e9, - 0.35, 9e9 ], high: Vec = [ - 9e9, 0, - 9e9 ];
+	for ( const { at: p, r } of bones.flatMap( ( b ) => b.pieces.flat() ) ) {
 
 		const x = at[ 0 ] + p[ 0 ] * c - p[ 2 ] * s, z = at[ 1 ] + p[ 0 ] * s + p[ 2 ] * c, over = r + 0.1;
 		low[ 0 ] = Math.min( low[ 0 ], x - over );
@@ -172,44 +243,116 @@ export function whaleForm( t: Whale, at: readonly [ number, number ], turn: numb
 		high[ 2 ] = Math.max( high[ 2 ], z + over );
 
 	}
-	const near = ( x: number, y: number, z: number ): Bone[] => {
+	/** what comes near a cell of the water, and how near at least all the rest is not */
+	const near = ( x: number, y: number, z: number ): Near => {
 
-		const i = Math.floor( x / wide ), j = Math.floor( y / wide ), l = Math.floor( z / wide ), key = ( ( i + 512 ) * 1024 + j + 512 ) * 1024 + l + 512;
-		let some = known.get( key );
-		if ( some === undefined ) {
+		const i = Math.floor( x / wide ), j = Math.floor( y / wide ), k = Math.floor( z / wide ), key = ( ( i + 512 ) * 1024 + j + 512 ) * 1024 + k + 512;
+		let cell = known.get( key );
+		if ( cell ) return cell;
+		const off = ( { at: p, r }: Stretch ) => Math.hypot( ( i + 0.5 ) * wide - p[ 0 ], ( j + 0.5 ) * wide - p[ 1 ], ( k + 0.5 ) * wide - p[ 2 ] ) - r;
+		let least = 9e9, rest = 9e9;
+		for ( const b of bones ) for ( const p of b.pieces ) for ( const q of p ) least = Math.min( least, off( q ) );
+		const reach = Math.max( 0, least ) + corner + 0.22, pick = ( list: readonly Piece[], count: boolean ) => list.map( ( p ) => p.filter( ( q ) => {
 
-			const off = balls.map( ( b ) => Math.hypot( ( i + 0.5 ) * wide - b.at[ 0 ], ( j + 0.5 ) * wide - b.at[ 1 ], ( l + 0.5 ) * wide - b.at[ 2 ] ) - b.r ), least = Math.min( ...off );
-			// (as far as the nearest may be from the other side of the cell)
-			known.set( key, some = bones.filter( ( _, q ) => off[ q ] < Math.max( 0, least ) + 1.75 * wide ) );
+			const d = off( q );
+			if ( d >= reach && count ) rest = Math.min( rest, d - corner );
+			return d < reach;
+
+		} ) ).filter( ( p ) => p.length > 0 );
+		const some = bones.map( ( b, bone ) => ( { bone, blend: b.blend, pieces: pick( b.pieces, true ), cuts: pick( b.cuts ?? [], false ) } ) ).filter( ( b ) => b.pieces.length > 0 );
+		known.set( key, cell = { some, rest } );
+		return cell;
+
+	};
+	const local = ( x: number, y: number, z: number ): Vec => {
+
+		const dx = x - at[ 0 ], dz = z - at[ 1 ];
+		return [ dx * c + dz * s, y - height( x, z ), dz * c - dx * s ];
+
+	};
+	const nearest = ( piece: Piece, x: number, y: number, z: number ) => {
+
+		let d = 9e9;
+		for ( let i = 0; i < piece.length; i ++ ) {
+
+			// (one whose ball lies further off than what is found already is not asked)
+			const { at: p, r } = piece[ i ], dx = x - p[ 0 ], dy = y - p[ 1 ], dz = z - p[ 2 ], far = d + r;
+			if ( far > 0 && dx * dx + dy * dy + dz * dz < far * far ) d = Math.min( d, piece[ i ].away( x, y, z ) );
 
 		}
-		return some;
+		return d;
 
 	};
 	return {
 		low, high,
-		distance: ( x, y, z ) => {
+		distance: ( ex, ey, ez ) => {
 
-			const dx = x - at[ 0 ], dz = z - at[ 1 ], px = dx * c + dz * s, pz = dz * c - dx * s, py = y - height( x, z );
-			let sum = 0, least = 9;
-			// (the lengths of one bone meet without a swelling: of them the nearest alone counts)
-			for ( let i = 0, some = near( px, py, pz ); i < some.length; i ++ ) {
+			const [ x, y, z ] = local( ex, ey, ez ), { some, rest } = near( x, y, z );
+			let all = 0, least = rest;
+			for ( const { blend, pieces, cuts } of some ) {
 
-				const b = some[ i ], one = 'one' in b ? b.one : undefined;
-				let d = away( b, px, py, pz );
-				for ( let next = some[ i + 1 ]; one && next && 'one' in next && next.one === one; next = some[ i + 1 ] ) {
+				let sum = 0, d = 9e9;
+				for ( const p of pieces ) {
 
-					d = Math.min( d, away( next, px, py, pz ) );
-					i ++;
+					const one = nearest( p, x, y, z );
+					d = Math.min( d, one );
+					if ( one < 9 * blend ) sum += Math.exp( - Math.max( - 20 * blend, one ) / blend );
 
 				}
+				if ( sum > 1.3e-4 ) d = - blend * Math.log( sum );
+				for ( const p of cuts ) d = most( d, - nearest( p, x, y, z ), 0.6 * blend );
 				least = Math.min( least, d );
-				if ( d < 9 * t.blend ) sum += Math.exp( - Math.max( - 20 * t.blend, d ) / t.blend );
+				if ( d < 9 * touch ) all += Math.exp( - Math.max( - 20 * touch, d ) / touch );
 
 			}
-			return sum > 1.3e-4 ? - t.blend * Math.log( sum ) : least;
+			return all > 1.3e-4 ? - touch * Math.log( all ) : least;
+
+		},
+		own: ( ex, ey, ez ) => {
+
+			const [ x, y, z ] = local( ex, ey, ez );
+			let d = 9e9, best: Own = [ x, z, y, z ];
+			for ( const { bone, pieces } of near( x, y, z ).some ) for ( const p of pieces ) for ( const q of p ) {
+
+				if ( Math.hypot( x - q.at[ 0 ], y - q.at[ 1 ], z - q.at[ 2 ] ) - q.r >= d ) continue;
+				const one = q.away( x, y, z );
+				if ( one >= d ) continue;
+				d = one;
+				// (every bone at a place of its own, so that no two have the same cracks)
+				best = q.own( x, y, z );
+				best[ 0 ] += 3.7 * bone;
+
+			}
+			return best;
 
 		},
 	};
+
+}
+
+/** A bow's stations drawn through fewer: at `n` even steps, smooth in all their numbers. */
+export function drawn( knots: readonly Station[], n: number ): Station[] {
+
+	const t = knots.map( ( _, i ) => i / ( knots.length - 1 ) ), line = ( of: ( s: Station ) => number ) => curve( knots.map( ( s, i ) => [ t[ i ], of( s ) ] as const ) );
+	const at = [ 0, 1, 2 ].map( ( k ) => line( ( s ) => s.at[ k ] ) ), face = [ 0, 1, 2 ].map( ( k ) => line( ( s ) => s.face[ k ] ) ), wide = line( ( s ) => s.wide ), thick = line( ( s ) => s.thick ), back = line( ( s ) => s.back ?? s.thick );
+	return Array.from( { length: n + 1 }, ( _, i ) => {
+
+		const q = i / n;
+		return { at: at.map( ( f ) => f( q ) ) as Vec, face: unit( face.map( ( f ) => f( q ) ) as Vec ), wide: wide( q ), thick: thick( q ), back: back( q ) };
+
+	} );
+
+}
+
+/** A stretch of a bow from one share of its way to another, as what is left of it when it has broken. */
+export function broken( line: readonly Station[], a: number, b: number ): Station[] {
+
+	const n = line.length - 1, at = ( q: number ): Station => {
+
+		const i = Math.min( n - 1, Math.floor( q * n ) ), t = q * n - i, s = line[ i ], e = line[ i + 1 ];
+		return { at: along( s.at, [ e.at[ 0 ] - s.at[ 0 ], e.at[ 1 ] - s.at[ 1 ], e.at[ 2 ] - s.at[ 2 ] ], t ), face: s.face, wide: mix( s.wide, e.wide, t ), thick: mix( s.thick, e.thick, t ), back: mix( s.back ?? s.thick, e.back ?? e.thick, t ) };
+
+	};
+	return [ at( a ), ...line.filter( ( _, i ) => i / n > a + 0.2 / n && i / n < b - 0.2 / n ), at( b ) ];
 
 }

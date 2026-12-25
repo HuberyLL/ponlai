@@ -1,6 +1,6 @@
 // The reef's rock and what covers it, as numbers ( render/reef/Rock.ts ), and the sand between.
 import type { Ball, Bed, Cup, Lobes, Plate, ReefDress, ReefSurface, Rock, Thicket, Tuft } from '../../render/reef.ts';
-import { RING, glow } from './Glow.ts';
+import { CRACKS, RING, glow } from './Glow.ts';
 
 const bead = ( surface: string, radius: number, length: number, more: Partial<Cup> = {} ): Cup => ( { surface, radius, length, foot: 1.2, wall: 0.4, deep: 0.8, sides: 8, ...more } );
 
@@ -115,7 +115,7 @@ const crust = ( margin: readonly [ number, number, number ], young: readonly [ n
 /** What the rock and its cover are made of. */
 export const ROCK_SURFACES: Record<string, ReefSurface> = {
 	rock: { ages: [ [ 0.36, 0.33, 0.24 ], [ 0.23, 0.205, 0.13 ], [ 0.14, 0.12, 0.072 ], [ 0.09, 0.075, 0.048 ], [ 0.055, 0.05, 0.034 ], [ 0.04, 0.036, 0.026 ] ], gloss: 0.75, shine: 0.2, grain: { over: 0.0028, high: 0.0009, dark: 0.5 }, mottle: { age: 0.25, over: 0.022 } },
-	ivory: { ages: [ [ 0.86, 0.82, 0.7 ], [ 0.76, 0.71, 0.57 ], [ 0.64, 0.58, 0.44 ], [ 0.47, 0.41, 0.29 ], [ 0.3, 0.26, 0.17 ], [ 0.2, 0.17, 0.11 ] ], gloss: 0.6, shine: 0.3, flesh: { share: 0.15, deep: 0.004 }, grain: { over: 0.0024, high: 0.0006, dark: 0.45 }, mottle: { age: 0.3, over: 0.06 } },
+	ivory: { ages: [ [ 0.8, 0.76, 0.64 ], [ 0.68, 0.63, 0.5 ], [ 0.54, 0.485, 0.36 ], [ 0.36, 0.315, 0.215 ], [ 0.22, 0.19, 0.125 ], [ 0.13, 0.11, 0.075 ] ], gloss: 0.6, shine: 0.3, flesh: { share: 0.12, deep: 0.003 }, grain: { over: 0.0018, high: 0.0004, dark: 0.34 }, fibres: { over: 0.0014, along: 9, high: 0.0003, dark: 0.22 }, mottle: { age: 0.3, over: 0.07 }, glow: glow( 'cyan', 22, CRACKS ) },
 	rose: crust( [ 0.56, 0.43, 0.42 ], [ 0.36, 0.22, 0.225 ], [ 0.24, 0.13, 0.142 ], [ 0.14, 0.08, 0.088 ], { mottle: { age: 0.2, over: 0.014 }, glow: glow( 'teal', 35 ) } ),
 	mauve: crust( [ 0.48, 0.42, 0.46 ], [ 0.28, 0.215, 0.26 ], [ 0.18, 0.13, 0.165 ], [ 0.11, 0.08, 0.1 ], { mottle: { age: 0.2, over: 0.014 }, glow: glow( 'blue', 55 ) } ),
 	olive: crust( [ 0.58, 0.54, 0.34 ], [ 0.33, 0.29, 0.13 ], [ 0.2, 0.165, 0.066 ], [ 0.12, 0.1, 0.046 ], { flesh: { share: 0.3, deep: 0.003 }, glow: glow( 'green', 56 ) } ),
@@ -135,6 +135,7 @@ export const ROCK_SURFACES: Record<string, ReefSurface> = {
 	disc: crust( [ 0.5, 0.58, 0.32 ], [ 0.24, 0.36, 0.115 ], [ 0.12, 0.215, 0.058 ], [ 0.21, 0.225, 0.15 ], { through: { share: 0.2, colour: [ 0.9, 1.1, 0.5 ] }, gloss: 0.5 } ),
 	ribbon: crust( [ 0.42, 0.48, 0.3 ], [ 0.24, 0.27, 0.12 ], [ 0.14, 0.155, 0.062 ], [ 0.08, 0.085, 0.036 ], { through: { share: 0.45, colour: [ 1, 1.05, 0.6 ] }, gloss: 0.4, shine: 0.4 } ),
 	plume: crust( [ 0.78, 0.74, 0.62 ], [ 0.5, 0.42, 0.28 ], [ 0.27, 0.205, 0.12 ], [ 0.13, 0.095, 0.055 ], { glow: glow( 'blue', 62 ) } ),
+	blood: crust( [ 0.8, 0.5, 0.42 ], [ 0.56, 0.1, 0.075 ], [ 0.4, 0.042, 0.036 ], [ 0.22, 0.025, 0.026 ], { through: { share: 0.35, colour: [ 1.2, 0.5, 0.45 ] }, gloss: 0.4, shine: 0.45 } ),
 	honey: crust( [ 0.62, 0.5, 0.27 ], [ 0.46, 0.325, 0.11 ], [ 0.32, 0.2, 0.055 ], [ 0.19, 0.115, 0.036 ], { flesh: { share: 0.5, deep: 0.005 }, gloss: 0.75, grain: { over: 0.0034, high: 0.0011, dark: 0.45 }, mottle: { age: 0.2, over: 0.012 } } ),
 	plum: crust( [ 0.42, 0.37, 0.45 ], [ 0.25, 0.195, 0.28 ], [ 0.15, 0.108, 0.175 ], [ 0.088, 0.062, 0.102 ], { flesh: { share: 0.5, deep: 0.005 }, gloss: 0.75, grain: { over: 0.003, high: 0.001, dark: 0.45 }, mottle: { age: 0.2, over: 0.012 } } ),
 	bush: crust( [ 0.8, 0.76, 0.62 ], [ 0.5, 0.38, 0.2 ], [ 0.33, 0.215, 0.088 ], [ 0.18, 0.12, 0.052 ], { flesh: { share: 0.35, deep: 0.003 }, glow: glow( 'cyan', 81 ) } ),

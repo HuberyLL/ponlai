@@ -8,7 +8,6 @@
 export type { Arms } from './reef/Arms.ts';
 export type { Ball } from './reef/Ball.ts';
 export type { Bed } from './reef/Bed.ts';
-export type { Whale } from './reef/Bones.ts';
 export type { CoralNumbers } from './reef/Coral.ts';
 export type { Cup } from './reef/Cups.ts';
 export type { Dress as ReefDress } from './reef/Dress.ts';
@@ -23,3 +22,4 @@ export type { Sparks } from './reef/Sparks.ts';
 export type { ReefSurface } from './reef/Surface.ts';
 export type { Thicket } from './reef/Thicket.ts';
 export type { Tuft } from './reef/Turf.ts';
+export type { Whale } from './reef/Whale.ts';

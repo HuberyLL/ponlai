@@ -18,12 +18,14 @@ import { type Small, addSmall } from './Small.ts';
 import { type Tuft, addTuft } from './Turf.ts';
 
 /**
- * A body to grow over: its distance at a point, metres, below 0 inside, within a box. `seen`: false
- * where nobody will ever look, a cut or a back. `skin`, for a place too large to be as fine all over
- * as the rock's own numbers ask: the grid its body is cut out on, and the one that each part of it is
- * to look as if cut out on, the rock's own near who looks and wider further off.
+ * A body to grow over: its distance at a point, metres, below 0 inside, within a box. `own`: the point in
+ * the frame of the part of it that lies nearest, for what has a grain: along that, across it, through
+ * it, and how far round the part it lies on its skin, metres. `seen`: false where nobody will ever look,
+ * a cut or a back. `skin`, for a place too large to be as fine all over as the rock's own numbers ask:
+ * the grid its body is cut out on, and the one that each part of it is to look as if cut out on, the
+ * rock's own near who looks and wider further off.
  */
-export interface Form { low: Vec; high: Vec; distance( x: number, y: number, z: number ): number; seen?( x: number, y: number, z: number ): boolean; skin?: { cell: number; fine( x: number, y: number, z: number ): number } }
+export interface Form { low: Vec; high: Vec; distance( x: number, y: number, z: number ): number; own?( x: number, y: number, z: number ): readonly [ number, number, number, number ]; seen?( x: number, y: number, z: number ): boolean; skin?: { cell: number; fine( x: number, y: number, z: number ): number } }
 
 /** how long the longest edges of a skin are against the grid it was cut out on */
 const EDGE = 1.6;
@@ -85,8 +87,14 @@ export interface Rock {
 	/** shelves that stand out from what is steep: how far apart, how wide, how thick */
 	shelves?: { room: number; radius: Span; thick: Span };
 	holes?: { room: number; radius: Span };
-	/** its relief: over how many metres, how high, and how sharply creased, 0 to 1; or `pits`: hollows with steep sides, over this share of it */
-	relief: readonly { over: number; high: number; crease: number; pits?: number }[];
+	/**
+	 * its relief: over how many metres, how high, and how sharply creased, 0 to 1; or `pits`: hollows with
+	 * steep sides, over this share of it; or `split`: cracks that run along the grain, so wide against what lies between them.
+	 * `along`: so many times as long along the form's grain as across it. `inner`: only where the shell has gone.
+	 */
+	relief: readonly { over: number; high: number; crease: number; pits?: number; split?: number; along?: number; inner?: boolean }[];
+	/** a hard shell over what is spongy, as a bone has: how thick it is, metres, and from what share of a flat side it has broken away; at ends and edges far more of it has gone */
+	shell?: { thick: number; gone: number };
 	/** crusts: how close they settle, how ragged they are, and how often a place stays free of them, against their weights */
 	settle: number;
 	ragged: number;
@@ -103,9 +111,7 @@ export const likes = ( [ low, high ]: Light, open: number ) => smoothstep( low -
 /** The bare rock: the form, and what old corals have added to it. */
 function growBody( t: Rock, form: Form, rng: Rng, n: number ): Hull {
 
-	const { skin } = form, rough = new Field( Math.max( 0.03, t.cell * 3 ), 0.02 );
-	rough.body( form.low, form.high, form.distance, 0.02 );
-	const first = rough.hull(), field = new Field( skin?.cell ?? t.cell, t.blend );
+	const { skin } = form, field = new Field( skin?.cell ?? t.cell, t.blend );
 	field.body( form.low, form.high, ( x, y, z ) => form.distance( x, y, z ) - t.uneven * ( noise3( x * 3.1 + n, y * 3.1, z * 3.1 ) + 0.6 * noise3( x * 7.3, y * 7.3 + n, z * 7.3 ) ), 0.02 + t.uneven );
 	const lump = ( at: Vec, half: Vec, x: Vec, y: Vec, knob: number ) => {
 
@@ -119,7 +125,9 @@ function growBody( t: Rock, form: Form, rng: Rng, n: number ): Hull {
 		}, least * knob );
 
 	};
-	const { heads, shelves, holes } = t;
+	const { heads, shelves, holes } = t, rough = new Field( Math.max( 0.03, t.cell * 3 ), 0.02 );
+	if ( heads || shelves || holes ) rough.body( form.low, form.high, form.distance, 0.02 );
+	const first = rough.hull();
 	if ( heads ) for ( const s of first.strew( rng, heads.room ) ) {
 
 		const r = heads.radius[ 0 ] + ( heads.radius[ 1 ] - heads.radius[ 0 ] ) * rng() ** 2, up = unit( along( s.n, [ 0, 1, 0 ], 0.5 ) ), x = squareTo( [ gauss( rng ), gauss( rng ), gauss( rng ) ], up ), flat = mix( heads.flat[ 0 ], heads.flat[ 1 ], rng() );
@@ -146,16 +154,67 @@ function growBody( t: Rock, form: Form, rng: Rng, n: number ): Hull {
 		}
 
 	}
-	const cutOut = field.hull().smooth( 1 ), hull = skin ? cutOut.finer( ( x, y, z ) => EDGE * skin.fine( x, y, z ) ).hull.smooth( 1 ) : cutOut;
-	for ( const { over: o, high, crease, pits } of t.relief ) {
+	const cutOut = field.hull().smooth( 1 ), hull = skin ? cutOut.finer( ( x, y, z ) => EDGE * skin.fine( x, y, z ) ).hull.smooth( 1 ) : cutOut, { own } = form;
+	// (what has parts of its own has edges and seams finer than the grid: its skin, now fine enough, is laid on the form once more)
+	if ( own && skin ) for ( let k = 0; k < 2; k ++ ) hull.lift( ( _, x, y, z ) => - 0.9 * Math.max( - skin.cell, Math.min( skin.cell, form.distance( x, y, z ) ) ) );
+	const { count, age, light } = hull, inner = new Float32Array( t.shell ? count : 0 );
+	if ( t.shell ) {
 
-		const edge = pits ? edgeOf( pits ) : 0;
-		hull.lift( ( _, x, y, z ) => {
+		const { thick, gone } = t.shell, least = 0.6 * edgeOf( gone ), facing = hull.normals, r = 0.035;
+		hull.lift( ( i, x, y, z ) => {
 
-			const v = noise3( x / o + n, y / o, z / o );
-			return pits ? - high * smoothstep( edge - 0.03, edge + mix( 0.3, 0.1, crease ), v ) : high * mix( v, 0.45 - 1.6 * Math.abs( v ), crease );
+			// (how far it bulges there: 0 on a flat side, near 1 on a corner)
+			const out: Vec = [ facing[ i * 3 ], facing[ i * 3 + 1 ], facing[ i * 3 + 2 ] ], a = squareTo( [ 0.36, 0.48, 0.8 ], out ), b = cross( out, a );
+			let bulge = 0;
+			for ( const q of [ - r, r ] ) bulge += ( form.distance( x + q * a[ 0 ], y + q * a[ 1 ], z + q * a[ 2 ] ) + form.distance( x + q * b[ 0 ], y + q * b[ 1 ], z + q * b[ 2 ] ) ) / ( 4 * r );
+			const v = 0.55 * noise3( x / 0.09 + n, y / 0.09, z / 0.09 ) + 0.25 * noise3( x / 0.024, y / 0.024 + n, z / 0.024 ) + 0.09 * noise3( x / 0.007, y / 0.007, z / 0.007 + n );
+			inner[ i ] = smoothstep( 0, 0.035, v + 1.4 * ( Math.max( 0, bulge ) - 0.06 ) - least );
+			return - thick * inner[ i ];
 
 		} );
+		for ( let i = 0; i < count; i ++ ) age[ i ] += 0.16 * inner[ i ];
+
+	}
+	// (where each point lies along its part and how fine the skin is there: asked once, for the relief moves nothing by more than a few millimetres)
+	const frame = new Float32Array( own ? count * 4 : 0 ), fine = new Float32Array( own && skin ? count : 0 ), { position: p } = hull;
+	if ( own ) for ( let i = 0; i < count; i ++ ) {
+
+		frame.set( own( p[ i * 3 ], p[ i * 3 + 1 ], p[ i * 3 + 2 ] ), i * 4 );
+		if ( skin ) fine[ i ] = skin.fine( p[ i * 3 ], p[ i * 3 + 1 ], p[ i * 3 + 2 ] );
+
+	}
+	for ( const { over: o, high, crease, pits, split, along: far = 1, inner: within } of t.relief ) {
+
+		const edge = pits ? edgeOf( pits ) : 0, dark = new Float32Array( own ? count : 0 );
+		hull.lift( ( i, x, y, z ) => {
+
+			// (no finer than the skin is there)
+			const here = ( own && skin ? 1 - smoothstep( 0.35, 0.8, fine[ i ] / o ) : 1 ) * ( t.shell ? within ? inner[ i ] : 1 - inner[ i ] : 1 );
+			if ( here === 0 ) return 0;
+			const a = own ? frame[ i * 4 ] : x, b = own ? frame[ i * 4 + 1 ] : y, c = own ? frame[ i * 4 + 2 ] : z;
+			if ( split ) {
+
+				// (each has a line of its own round the part, wanders a little and opens only here and there; where the skin is too coarse for it, it is as much fainter as it is wider)
+				const s = frame[ i * 4 + 3 ] / o + 0.8 * noise3( a / ( 3 * o * far ) + n, frame[ i * 4 + 3 ] / ( 6 * o ), 0.5 ) + 0.12 * noise3( a / ( 1.5 * o ), 3.3, n ), line = Math.round( s ), off = s - line + 0.3 * noise3( line * 7.7, n, 1.5 ), wide = Math.max( split, skin ? 0.8 * fine[ i ] / o : 0 );
+				const q = here * split / wide * Math.exp( - ( ( off / wide ) ** 2 ) ) * smoothstep( 0.08, 0.34, noise3( a / ( o * far ) + line * 5.3, line * 3.7, n ) );
+				dark[ i ] = q;
+				return - high * q;
+
+			}
+			const v = noise3( a / ( o * far ) + n, b / o, c / o );
+			if ( ! pits ) return here * high * mix( v, 0.45 - 1.6 * Math.abs( v ), crease );
+			const q = here * smoothstep( edge - 0.03, edge + mix( 0.3, 0.1, crease ), v );
+			if ( own ) dark[ i ] = q;
+			return - high * q;
+
+		} );
+		// (what lies in them is old and dark)
+		for ( let i = 0; i < dark.length; i ++ ) {
+
+			age[ i ] += ( within ? 0.34 : 0.42 ) * dark[ i ];
+			light[ i ] *= 1 - 0.3 * dark[ i ];
+
+		}
 
 	}
 	return hull;
@@ -206,11 +265,16 @@ export function growRock( t: Rock, form: Form, shows: ( x: number, y: number, z:
 	for ( let i = 0; i < count; i ++ ) {
 
 		const x = p[ i * 3 ], y = p[ i * 3 + 1 ], z = p[ i * 3 + 2 ], up = normals[ i * 3 + 1 ];
-		age[ i ] = Math.max( 0, Math.min( 1, 0.55 + 0.3 * noise3( x * 11 + n, y * 11, z * 11 ) + 0.18 * noise3( x * 45, y * 45 + n, z * 45 ) - 0.22 * smoothstep( 0.55, 0.95, up ) * open[ i ] ) );
-		light[ i ] = 1 + 0.16 * noise3( x * 60, y * 60, z * 60 + n );
+		age[ i ] = Math.max( 0, Math.min( 1, 0.05 + age[ i ] + 0.3 * noise3( x * 11 + n, y * 11, z * 11 ) + 0.18 * noise3( x * 45, y * 45 + n, z * 45 ) - 0.22 * smoothstep( 0.55, 0.95, up ) * open[ i ] ) );
+		light[ i ] *= 1 + 0.16 * noise3( x * 60, y * 60, z * 60 + n );
 
 	}
-	hull.write( colony.mesh.surface( t.surface ), { own, warmth: ( i ) => 1.2 * noise3( p[ i * 3 ] * 5 + n, p[ i * 3 + 1 ] * 5, p[ i * 3 + 2 ] * 5 ) } );
+	hull.write( colony.mesh.surface( t.surface ), { own, warmth: ( i ) => 1.2 * noise3( p[ i * 3 ] * 5 + n, p[ i * 3 + 1 ] * 5, p[ i * 3 + 2 ] * 5 ), uv: form.own && ( ( i ) => {
+
+		const [ a, , , round ] = form.own!( p[ i * 3 ], p[ i * 3 + 1 ], p[ i * 3 + 2 ] );
+		return [ a, round ];
+
+	} ) } );
 	t.crusts.forEach( ( c, k ) => {
 
 		const { hull: part, from } = hull.part( ( i ) => which[ i ] >= 0 && settled[ which[ i ] ].kind === k && margin[ i ] > - 0.004 );

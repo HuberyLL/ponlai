@@ -20,7 +20,7 @@ const { SPARK_SURFACES, sparks } = await import( `${ root }island/reef/Glow.ts` 
 
 const [ out, want, , gives = 0 ] = process.argv.slice( 2 ), [ name, seed = '1' ] = want.split( ':' ), place = PLACES[ name ];
 if ( ! place ) throw new Error( `no place '${ name }' (${ Object.keys( PLACES ).join( ', ' ) })` );
-const t0 = performance.now(), floor = growReef( { ...reef, rock: place.rock ?? reef.rock, standing: place.bare ? [] : reef.standing.filter( ( s ) => place.weeds !== false || ! s.plant ) }, place.form, place.ground, place.water ?? WATER, Number( seed ), place.clear ), stamp = createHash( 'sha1' ).update( String( Date.now() ) ).digest( 'hex' ).slice( 0, 12 );
+const t0 = performance.now(), floor = growReef( { ...reef, rock: place.rock ?? reef.rock, bed: place.bed ?? reef.bed, standing: place.bare ? [] : ( place.standing ?? reef.standing ).filter( ( s ) => place.weeds !== false || ! s.plant ) }, place.form, place.ground, place.water ?? WATER, Number( seed ), place.clear ), stamp = createHash( 'sha1' ).update( String( Date.now() ) ).digest( 'hex' ).slice( 0, 12 );
 mkdirSync( out, { recursive: true } );
 console.log( `grown in ${ Math.round( performance.now() - t0 ) } ms` );
 writeColony( floor.rock, { name: `${ name }-rock`, seed, dir: join( out, `${ name }-rock-${ seed }` ), stamp, surfaces: ROCK_SURFACES, lit: place.bare ? () => 1 : floor.lit, gives: Number( gives ) } );

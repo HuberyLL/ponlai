@@ -2,8 +2,8 @@
 // else. What grows there, and where, is the generator's.
 const packages = new URL( '../../../packages/', import.meta.url ).pathname;
 const { mulberry32, noise3, smoothstep } = await import( `${ packages }render/util/noise.ts` );
-const { whaleForm } = await import( `${ packages }render/reef/Bones.ts` );
-const { bones, whale } = await import( `${ packages }island/reef/Whale.ts` );
+const { whaleForm } = await import( `${ packages }render/reef/Whale.ts` );
+const { bones, onBones, openSand, whale } = await import( `${ packages }island/reef/Whale.ts` );
 
 /** A body of round masses grown into one another; each: its middle, its half axes, how far it is turned about the upright. */
 function masses( list, blend = 0.09 ) {
@@ -64,8 +64,38 @@ function strewn( seed, low, high, tries, room, tall = [ 0.5, 1 ] ) {
 
 }
 
-/** How fine a large place's rock need be: as its own numbers ask near `eye`, and wider the further off, metres. */
-const seenFrom = ( ...eyes ) => ( { cell: 0.016, fine: ( x, y, z ) => Math.min( 0.034, Math.max( 0.009, 0.0032 * Math.min( ...eyes.map( ( e ) => Math.hypot( x - e[ 0 ], y - e[ 1 ], z - e[ 2 ] ) ) ) ) ) } );
+/** How fine a large place's rock need be: as its own numbers ask near `eyes`, and wider the further off, metres. */
+const seenFrom = ( ...eyes ) => ( { cell: 0.016, fine: ( x, y, z ) => {
+
+	let near = 1e9;
+	for ( const e of eyes ) near = Math.min( near, ( x - e[ 0 ] ) ** 2 + ( y - e[ 1 ] ) ** 2 + ( z - e[ 2 ] ) ** 2 );
+	return Math.min( 0.034, Math.max( 0.009, 0.0032 * Math.sqrt( near ) ) );
+
+} } );
+
+/** The same for cameras that each look one way, [ eye, what it looks at, its upright field of view in degrees ]: fine only in what they show, 16 wide to 9 high. */
+function watched( cameras, least ) {
+
+	const all = cameras.map( ( [ eye, to, fov ] ) => {
+
+		const way = to.map( ( v, k ) => v - eye[ k ] ), long = Math.hypot( ...way );
+		return { eye, way: way.map( ( v ) => v / long ), edge: Math.cos( Math.atan( 2.04 * Math.tan( fov * Math.PI / 360 ) ) + 0.08 ) };
+
+	} );
+	return ( x, y, z ) => {
+
+		let fine = 0.034;
+		for ( const { eye, way, edge } of all ) {
+
+			const dx = x - eye[ 0 ], dy = y - eye[ 1 ], dz = z - eye[ 2 ], far = Math.sqrt( dx * dx + dy * dy + dz * dz );
+			fine = Math.min( fine, 0.0032 * far * ( dx * way[ 0 ] + dy * way[ 1 ] + dz * way[ 2 ] > edge * far ? 1 : 4 ) );
+
+		}
+		return Math.max( least, fine );
+
+	};
+
+}
 
 const patch = masses( [
 	[ [ - 0.4, 0.05, - 0.7 ], [ 1.2, 0.66, 0.62 ], 0.1 ], [ [ - 1.35, 0.25, - 0.95 ], [ 0.75, 0.82, 0.6 ], - 0.3 ], [ [ 0.75, 0, - 0.75 ], [ 0.62, 0.44, 0.45 ], 0.4 ],
@@ -167,7 +197,7 @@ const court = masses( [
 	[ [ - 2.4, 1, - 2.4 ], [ 0.75, 0.14, 0.55 ], - 0.3 ], [ [ 2.6, 1.15, - 2.4 ], [ 0.8, 0.15, 0.6 ], 0.2 ], [ [ - 3.5, 0, - 0.5 ], [ 0.6, 0.4, 0.5 ] ], [ [ 3.7, 0, - 0.3 ], [ 0.6, 0.45, 0.5 ], 0.4 ],
 ], 0.08 );
 
-const grave = ( x, z ) => 0.12 * noise3( x * 0.25, 1.4, z * 0.25 ) + 0.02 * z, sunk = whaleForm( whale, [ 1.2, - 2.9 ], 0.42, grave, 3 );
+const grave = ( x, z ) => 0.12 * noise3( x * 0.25, 1.4, z * 0.25 ) + 0.02 * z, sunk = whaleForm( whale, { at: [ 1.2, - 2.9 ], turn: 0.42, height: grave }, 3 );
 
 /** What passes through the water by night, for its sparks: along a line of points, metres, in so many seconds; `radius`: how thick it is, metres. */
 const swum = ( points, took, radius ) => points.slice( 1 ).map( ( to, i ) => ( { from: points[ i ], to, since: took * i / ( points.length - 1 ), took: took / ( points.length - 1 ), radius } ) );
@@ -215,8 +245,17 @@ export const PLACES = {
 	},
 	/** a whale's bones on open sand */
 	whale: {
-		rock: bones, weeds: false, form: { ...sunk, skin: { cell: 0.018, fine: seenFrom( [ 1.4, 0.6, 1.9 ], [ - 2.2, 0.85, - 3.6 ] ).fine } },
-		ground: { cell: 0.013, low: [ - 13.5, - 11.5 ], high: [ 9.5, 6 ], height: grave, rock: sunk.distance }, water: { flow: [ 0.45, 0, - 0.893 ], level: 9 },
+		rock: bones, bed: openSand, standing: onBones, weeds: false,
+		// (as fine as its pictures need it: from its side, from over it, along its ribs, its eye, its back, the tip of its jaw, its hand, the worms on its brow)
+		form: { ...sunk, skin: { cell: 0.018, fine: watched( [
+			[ [ 0.1, 0.42, 2 ], [ 0.85, 1.25, - 3.2 ], 64 ], [ [ 5.6, 5.4, 4.6 ], [ - 0.4, 0.2, - 3 ], 52 ], [ [ - 4.1, 0.8, - 5 ], [ 1, 1.35, - 3 ], 68 ], [ [ 2.9, 0.8, 0.1 ], [ 1.8, 0.55, - 1.3 ], 46 ],
+			[ [ - 0.6, 2.75, - 2.5 ], [ - 1.9, 2.15, - 3.9 ], 48 ], [ [ 6.9, 0.42, 1.75 ], [ 5.6, 0.18, 0.35 ], 46 ], [ [ - 4.85, 0.46, - 0.58 ], [ - 2.4, 0.5, - 1.9 ], 60 ], [ [ 3.1, 0.625, - 0.77 ], [ 2.94, 0.42, - 1.13 ], 42 ],
+		], 0.0022 ) } },
+		ground: { cell: 0.0145, low: [ - 17.4, - 12 ], high: [ 11, 6.6 ], height: grave, rock: sunk.distance }, water: { flow: [ 0.45, 0, - 0.893 ], level: 9 },
+		// (nothing large before who looks along its ribs, and the bones of its hand not hidden)
+		clear: [ { at: [ - 2.9, 1.7, - 4.5 ], round: 0.8, foot: 0 }, { at: [ - 3.5, 0.1, - 1.45 ], round: 0.75, foot: 0.75 }, { at: [ - 2.5, 0.1, - 1.45 ], round: 0.35, foot: 0.45 } ],
+		// (a fish that darts in between two ribs, stoops to the sand of the hall they make and is out again on its other side)
+		sparks: { low: [ - 3, 0.05, - 6.4 ], high: [ - 0.7, 1.6, - 1.1 ], now: 1.22, stirs: swum( winding( [ [ - 1.5, 1.15, - 1.5 ], [ - 1.87, 0.85, - 2.5 ], [ - 2.2, 0.52, - 3.3 ], [ - 2.45, 0.34, - 4.05 ], [ - 2.4, 0.34, - 4.7 ], [ - 2, 0.55, - 5.25 ], [ - 1.55, 0.85, - 5.65 ], [ - 1.1, 1.2, - 6 ] ], 8, 0.03 ), 1.2, 0.085 ) },
 	},
 	/** a tree of red coral in the middle of a court of the reef */
 	treasure: {
