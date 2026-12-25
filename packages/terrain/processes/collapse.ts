@@ -8,12 +8,13 @@
 // soft ones give way first, and chips fall between the cracks.
 import type { Blocks, Chart, Heap, Process, Setting, Spot } from '../kernel/types.ts';
 import { cellX, cellZ } from '../kernel/chart.ts';
+import { roofed } from '../kernel/hollow.ts';
 import { clamp, coneOf, hash, layered, noise3, ramp } from '../kernel/maths.ts';
 
 /** how long a free wall of the full height the rock holds lasts, years */
 const LASTS = 20000;
 
-interface Scratch { rests: Float32Array; stands: Float32Array; block: Int32Array; edge: Int32Array; sum: Float64Array; count: Int32Array; floor: Float64Array; floors: Int32Array; heaps: Heap[]; steps: number }
+interface Scratch { rests: Float32Array; stands: Float32Array; held: Uint8Array; block: Int32Array; edge: Int32Array; sum: Float64Array; count: Int32Array; floor: Float64Array; floors: Int32Array; heaps: Heap[]; steps: number }
 
 export function collapse(): Process {
 
@@ -23,7 +24,7 @@ export function collapse(): Process {
 		begin( chart, set ) {
 
 			const n = chart.rock.length, b = chart.blocks, m = b ? b.top.length : 0;
-			s = { rests: new Float32Array( n ), stands: new Float32Array( n ), block: new Int32Array( b ? n : 0 ), edge: new Int32Array( b ? n : 0 ), sum: new Float64Array( m ), count: new Int32Array( m ), floor: new Float64Array( 2 * m ), floors: new Int32Array( 2 * m ), heaps: [], steps: 0 };
+			s = { rests: new Float32Array( n ), stands: new Float32Array( n ), held: new Uint8Array( m ), block: new Int32Array( b ? n : 0 ), edge: new Int32Array( b ? n : 0 ), sum: new Float64Array( m ), count: new Int32Array( m ), floor: new Float64Array( 2 * m ), floors: new Int32Array( 2 * m ), heaps: [], steps: 0 };
 			if ( b ) placeCells( chart, b, set, s );
 
 		},
@@ -85,6 +86,13 @@ function cells( chart: Chart, set: Setting, years: number, s: Scratch ): void {
 function placeCells( chart: Chart, b: Blocks, set: Setting, s: Scratch ): void {
 
 	const c = set.rock.cracks!, p = new Float64Array( 2 ), half = 0.75 * chart.cell;
+	// a roof that stands is held by what it leans on, and holds that in turn
+	if ( chart.hollows.length ) for ( let q = 0; q < b.top.length; q ++ ) {
+
+		c.centre( b.i0 + q % b.w, b.j0 + Math.floor( q / b.w ), p );
+		if ( roofed( chart.hollows, p[ 0 ], p[ 1 ], 1.5 ) ) s.held[ q ] = 1;
+
+	}
 	for ( let k = 0; k < chart.rock.length; k ++ ) {
 
 		s.block[ k ] = - 1;
@@ -167,7 +175,7 @@ function blocks( chart: Chart, b: Blocks, set: Setting, years: number, s: Scratc
 	}
 	for ( let q = 0; q < b.top.length; q ++ ) {
 
-		if ( b.part[ q ] < 0 || drop[ q ] ) continue;
+		if ( b.part[ q ] < 0 || drop[ q ] || s.held[ q ] ) continue;
 		const i = b.i0 + q % b.w, j = b.j0 + Math.floor( q / b.w );
 		let load = 0, low = Infinity, free = 0;
 		for ( let e = 0; e < 4; e ++ ) {

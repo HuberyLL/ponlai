@@ -1,4 +1,5 @@
 export { canyons } from './canyons.ts';
+export { caves } from './caves.ts';
 export { drowned } from './drowned.ts';
 export { floating } from './floating.ts';
 export { mountains } from './mountains.ts';

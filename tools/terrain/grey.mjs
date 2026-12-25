@@ -37,6 +37,7 @@ import { encodePng } from '../kit/png.mjs';
 import { cellAt } from '../../packages/terrain/kernel/chart.ts';
 import { closeUp, growGround, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { nearby, solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
+import { runsAt } from '../../packages/terrain/kernel/hollow.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { growArea, shared } from './grow.mjs';
@@ -127,16 +128,17 @@ if ( isMainThread ) {
 	}
 	console.log( `${ ( casts / 3e6 ).toFixed( 2 ) } M triangles, ${ since() }` );
 
-	// the streams that the first level laid, in blue: the cells they pass, their corners rounded off
+	// the streams that the first level laid, in blue: the cells they pass, their corners rounded off, and the middle of the hollows
 	const tint = ( x, y, z ) => {
 
 		if ( sea !== null && y <= sea + 0.3 ) return WATER;
-		const { fixed, low, w, h, cell, i0, j0 } = chart, k = cellAt( chart, x, z );
+		if ( Math.abs( y - runsAt( g.hollows, x, z ) ) < 2.5 ) return WATER;
+		const { fixed, sinks, low, w, h, cell, i0, j0 } = chart, k = cellAt( chart, x, z );
 		if ( y > low[ k ] + 4 ) return null;
 		let near = 0;
 		for ( let j = Math.max( 0, Math.floor( k / w ) - 2 ); j <= Math.min( h - 1, Math.floor( k / w ) + 2 ); j ++ ) for ( let i = Math.max( 0, k % w - 2 ); i <= Math.min( w - 1, k % w + 2 ); i ++ ) {
 
-			if ( fixed[ j * w + i ] ) near += Math.max( 0, 1 - Math.hypot( x / cell - 0.5 - i0 - i, z / cell - 0.5 - j0 - j ) / 1.7 );
+			if ( fixed[ j * w + i ] && ! sinks[ j * w + i ] ) near += Math.max( 0, 1 - Math.hypot( x / cell - 0.5 - i0 - i, z / cell - 0.5 - j0 - j ) / 1.7 );
 
 		}
 		return near > 0.85 ? WATER : null;
