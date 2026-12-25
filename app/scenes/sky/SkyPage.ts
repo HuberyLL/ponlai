@@ -323,7 +323,7 @@ export async function startSky( address: string ): Promise<void> {
 
 	const shootClip = async ( job: ClipJob ): Promise<Record<string, unknown>> => {
 
-		const { name, seed, frames, step, pace, own = 43200, hour, hours = 1 / 60, weathers, takes = 45, wind = [ 5, - 2 ], comes = 15, day = 0, view: shot, goes, stand, curtains, first = 128, paths = 16, keep = 0.9, looks = 1, fine = 1.5, most = 12, mirrors: size = [ 1024, 256 ], light = false } = job;
+		const { name, seed, frames, step, pace, own = 43200, hour, hours = 1 / 60, weathers, takes = 45, wind = [ 5, - 2 ], comes = 15, day = 0, view: shot, goes, stand, curtains, first = 128, paths = 16, keep = 0.94, looks = 1, fine = 1.5, most = 12, mirrors: size = [ 1024, 256 ], light = false } = job;
 		const turn = ( t: number ): Turn => {
 
 			const s = ( t - own ) / pace, k = Math.max( weathers.filter( ( [ from ] ) => from <= s ).length - 1, 0 ), [ from, to ] = weathers[ k ], f = Math.min( ( s - from ) / takes, 1 );
@@ -351,7 +351,7 @@ export async function startSky( address: string ): Promise<void> {
 			await done( 'sky' );
 			await clouds.set( scene.clouds, scene.sheets, scene.showers );
 			await done( 'book' );
-			await clouds.light( { way: toward( lamp.way, lamp.up ), half: lamp.half * RAD, eye: view.eye, ...LIGHT, under: up.under }, undefined, { moved, keep: n > 0 ? keep : 0, gain: before.unit / unit } );
+			await clouds.light( { way: toward( lamp.way, lamp.up ), half: lamp.half * RAD, eye: view.eye, ...LIGHT, under: up.under, even: up.even }, undefined, { moved, keep: n > 0 ? keep : 0, gain: before.unit / unit } );
 			await done( 'cells' );
 			await clouds.follow( Math.ceil( ( n > 0 ? paths : first ) / 8 ) );
 			await done( 'paths' );

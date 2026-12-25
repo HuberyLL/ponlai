@@ -60,6 +60,8 @@ export interface CloudLight {
 	flash?: Flash;
 	/** under a closed sky the light in the clear air is followed as well, up to so many metres; `share`, from 0 to 1: how closed it is */
 	under?: { high: number; share: number };
+	/** how much of the light comes from all round and not from the lamp, as in the dusk: then it is even over a stretch of cloud, and grains share what they know */
+	even?: number;
 }
 
 /** A shower as wide as this, m, falls everywhere. */
@@ -335,10 +337,10 @@ export class Clouds {
 	/** Makes the light inside the clouds of what all paths found. */
 	private settle( glow: Glow ): void {
 
-		// ( a stroke burns for too short a time to follow many paths )
-		const { kit, net: N, shade, smooth } = this, { sum, texture, known } = glow, ALONE = Number( glow === this.struck ), SOFT = ALONE ? 1 : this.soft;
-
-		kit.computing( 'clouds, settle', ( pass ) => kit.compute( 'clouds, settle', shader( 'glow.wgsl' ), 'settle', { SOFT, ALONE } ).run( pass, { N: N!, V: this.numbers( 0, 0, { known } ), shade, smooth_: smooth, sum, glow_out: texture }, GRAINS[ 0 ] / 4, GRAINS[ 1 ] / 4, GRAINS[ 2 ] / 4 ) );
+		// ( a stroke burns for too short a time to follow many paths, and its light is that of a lamp )
+		const { kit, net: N, shade, smooth } = this, { sum, texture, known } = glow, { under, even = 0 } = this.lit!;
+		const H = this.kept( kit.uniform( 'clouds, sharing', new Float32Array( glow === this.struck ? [ 1, 0, 0, 0 ] : [ this.soft, under?.share ?? 0, even, 0 ] ) ) );
+		kit.computing( 'clouds, settle', ( pass ) => kit.compute( 'clouds, settle', shader( 'glow.wgsl' ), 'settle' ).run( pass, { N: N!, V: this.numbers( 0, 0, { known } ), H, shade, smooth_: smooth, sum, glow_out: texture }, GRAINS[ 0 ] / 4, GRAINS[ 1 ] / 4, GRAINS[ 2 ] / 4 ) );
 
 	}
 

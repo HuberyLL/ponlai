@@ -173,6 +173,8 @@ export interface Above {
 	kind: SkyKind;
 	/** how closed the sky is, and up to where its light then is that of the air under the clouds (Clouds.ts) */
 	under: { high: number; share: number };
+	/** how much of the clouds' light comes from the whole sky and not from a lamp (Clouds.ts): most of it while the sun is about to set, or gone, and the moon not yet there */
+	even: number;
 }
 
 export class Skies {
@@ -206,7 +208,7 @@ export class Skies {
 		const kind = this.kind( t ), high = this.options.sun( t ), night = moonlit( high ) * ( 1 - shut( kind.dark ) );
 		const thinned = ( up: Up ): Up => night > 0 ? { ...up, faint: up.faint * ( 1 - night * ( 1 - beforeMoon( up ) ) ) } : up;
 		return {
-			kind, under: { high: kind.low.base + 200, share: shut( kind.dark ) }, air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 }, clouds: [ ...this.low.at( t, still ), ...this.over.at( t, still ) ].map( ( up ) => placed( thinned( up ) ) ),
+			kind, under: { high: kind.low.base + 200, share: shut( kind.dark ) }, even: step( 10, 0, high ) * ( 1 - moonlit( high ) ), air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 }, clouds: [ ...this.low.at( t, still ), ...this.over.at( t, still ) ].map( ( up ) => placed( thinned( up ) ) ),
 			sheets: ( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), showers: this.showers( t, kind ),
 		};
 
