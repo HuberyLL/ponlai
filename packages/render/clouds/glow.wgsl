@@ -6,8 +6,10 @@
 // slowly, so few paths in each grain tell it, and a frame needs to follow only some of them. The lamp's light that is turned once, which
 // draws every fold, is not in it: the picture adds it where it looks ( look.wgsl ).
 //
-// The paths start where the cloud of a grain is, more of them where it is thick, and beside its neighbours a grain has as much say as
-// it holds cloud.
+// The paths start where the eye sees the cloud of a grain, more of them where it is thick. A grain far off is taller than many a layer
+// of cloud: the light of all of it would be that of the bright top and the dark foot together, and only the foot is seen from below.
+// Beside its neighbours a grain has as much say as it holds cloud, times the root of how much of that is seen: worked out for a flat
+// cloud, this shows its true light within two hundredths, however thick the grains are ( the whole grain's light up to four times it ).
 //!use lamp.wgsl
 
 override ALONE: bool = false;					// the light of a stroke of lightning and no other
@@ -39,7 +41,20 @@ struct Sharing {
 };
 @group( 0 ) @binding( 31 ) var<uniform> H: Sharing;
 
+const BEFORE = 10u;								// looks from a place back to the eye, for the cloud that stands before it
+const APART = 0.75;								// cells from one to the next
+
 fn thick_at( k: u32, w: vec3f ) -> f32 { return in_net( grams, smooth_, k, w ).x; }
+
+// The share of a place that the eye sees through the cloud close before it. e: the way of the look there.
+fn shows( k: u32, w: vec3f, e: vec3f ) -> f32 {
+
+	let h = APART * N[ k ].cell;
+	var s = 0.0;
+	for ( var i = 0u; i < BEFORE; i ++ ) { s += thick_at( k, w - e * ( f32( i ) + 0.5 ) * h ); }
+	return exp( - V.thick * s * h );
+
+}
 
 @compute @workgroup_size( 4, 4, 4 )
 fn peaks( @builtin( global_invocation_id ) g: vec3u ) {
@@ -255,14 +270,18 @@ fn follow( @builtin( workgroup_id ) which: vec3u, @builtin( local_invocation_id 
 
 	for ( var s = 0u; s < V.spp; s ++ ) {
 
-		// somewhere in the grain, more likely where there is more cloud
+		// somewhere in the grain, more likely where there is more cloud and the eye sees it
 		var w = vec3f( 0.0 );
 		var m = 0.0;
+		var holds = 0.0;
+		let look = rising( mid, normalize( vec3f( mid.xy, mid.z - dot( mid.xy, mid.xy ) * BEND ) - V.eye.xyz ) );
 
 		for ( var j = 0u; j < 8u; j ++ ) {
 
 			let p = mid + ( vec3f( rnd(), rnd(), rnd() ) - 0.5 ) * size;
-			let v = thick_at( k, p ) + haze;
+			let here = thick_at( k, p ) + haze;
+			let v = here * shows( k, p, look );
+			holds += here;
 			m += v;
 			if ( rnd() * m < v ) { w = p; }
 
@@ -270,7 +289,7 @@ fn follow( @builtin( workgroup_id ) which: vec3u, @builtin( local_invocation_id 
 
 		if ( m <= 0.0 ) { continue; }
 		let o = vec3f( w.xy, w.z - dot( w.xy, w.xy ) * BEND );
-		all_ += m * vec4f( sent( o, normalize( o - V.eye.xyz + vec3f( 1.3e-6, 1.1e-6, 1.7e-6 ) ) ), 1.0 );
+		all_ += sqrt( m * holds ) * vec4f( sent( o, normalize( o - V.eye.xyz + vec3f( 1.3e-6, 1.1e-6, 1.7e-6 ) ) ), 1.0 );
 
 	}
 
