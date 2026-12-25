@@ -182,9 +182,9 @@ class Flagging extends Performer {
 
 	step( dt, intent, ...a ) {
 
-		const { place, going } = this, point = [ 0, 0 ];
+		const { place, gait } = this, point = [ 0, 0 ];
 		intent.where( 0, point );
-		this.flags = Math.hypot( going[ 0 ], going[ 1 ] ) > GOES && ( this.flags || Math.hypot( point[ 0 ] - place.x, point[ 1 ] - place.z ) < TRAIL / 2 );
+		this.flags = Math.hypot( gait[ 0 ], gait[ 1 ] ) > GOES && ( this.flags || Math.hypot( point[ 0 ] - place.x, point[ 1 ] - place.z ) < TRAIL / 2 );
 		super.step( this.flags ? dt * 0.5 : dt, intent, ...a );
 
 	}

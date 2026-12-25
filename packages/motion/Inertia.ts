@@ -1,6 +1,6 @@
-import { COUNT, J, STANDARD, chain } from './Skeleton.ts';
+import { COUNT, J, JOINTS, STANDARD, chain } from './Skeleton.ts';
 import type { Pose } from './Library.ts';
-import { fromVector, mul, toVector, type Floats } from './quat.ts';
+import { between, from, fromVector, mul, toVector, turn, wrap, type Floats } from './quat.ts';
 
 // A body's inertia: how it goes on when what it follows changes.
 //
@@ -8,6 +8,9 @@ import { fromVector, mul, toVector, type Floats } from './quat.ts';
 // joint is and in how fast it turns, is kept as an offset, and the offset dies away. So a pose never jumps and
 // neither does its speed, whatever the two motions are, and only one capture is ever played at a time (Bollo,
 // "Inertialization: High-Performance Animation Transitions in Gears of War", GDC 2018).
+//
+// What the pose differs by is kept bone by bone, as where the bone points, seen from what it hangs from, and how it is turned
+// about its own length. Taken as one turn the two go together, and a hand is thrown aside on its way.
 //
 // It dies away as a person goes from one place to another: with the least jerk there can be, gently off and gently
 // to rest (Flash and Hogan, "The Coordination of Arm Movements", 1985), and in as long as it takes for no part to be
@@ -22,9 +25,11 @@ const LN2 = 0.6931471805599453;
 export const PUSH = 6;
 const SOON = 0.15, HALTS = 0.15;
 /** the hardest push on the way of the least jerk from rest to rest, where that is 1 long and takes 1 s */
-const HARDEST = 10 / Math.sqrt( 3 );
+export const HARDEST = 10 / Math.sqrt( 3 );
 /** the parts of a body whose way tells how far a pose is from another; and the seconds over which their speed is read */
-const ENDS = [ J.hips, J.head, J.leftHand, J.rightHand, J.leftFoot, J.rightFoot ].map( ( j ) => j * 3 ), H = 1 / 60;
+const ENDS = [ J.hips, J.head, J.leftHand, J.rightHand, J.leftFoot, J.rightFoot, J.leftLowerArm, J.rightLowerArm ].map( ( j ) => j * 3 ), H = 1 / 60;
+/** how hard what a change adds turns a bone at the most (rad a second a second) */
+const TURNS = 30;
 
 const _a = new Float64Array( 4 ), _b = new Float64Array( 4 ), _v = new Float64Array( 3 );
 
@@ -90,7 +95,7 @@ function comes( off: ArrayLike<number>, rate: ArrayLike<number>, i: number, most
 }
 
 /** The seconds in which that is there and at rest, pushed no harder than `push`. */
-function takes( off: ArrayLike<number>, rate: ArrayLike<number>, i: number, push: number ): number {
+export function takes( off: ArrayLike<number>, rate: ArrayLike<number>, i: number, push: number ): number {
 
 	const c = comes( off, rate, i, ( far ) => Math.sqrt( 5.7 * far * push ) );
 	let far = 0, fast = 0;
@@ -296,10 +301,26 @@ export class Passing {
 
 const _by = new Float64Array( 12 );
 
+/** What a pose is off another by: of each joint, where its bone points (a turn, as the axis times the angle) and how it is turned
+ * about its own length; and then where the hips are. */
+const EACH = 6, HIPS = COUNT * EACH, ALL = HIPS + 3;
+/** along which axis each joint's bone lies at the T pose */
+const ALONG: readonly number[] = JOINTS.map( ( name ) => /Shoulder|Arm|Hand/.test( name ) ? 0 : /Foot|Toes/.test( name ) ? 2 : 1 ), AXES = [ 1, 0, 0, 0, 1, 0, 0, 0, 1 ];
+/** Each joint is seen from its parent, but a forearm from the chest. (How an upper arm is turned about its length nobody sees as
+ * long as the elbow is straight. If its forearm went with that, the hand would be thrown aside as the elbow bends.) */
+const FOREARMS = [ J.leftLowerArm, J.rightLowerArm ];
+
+function see( turns: ArrayLike<number>, out: Float64Array ): void {
+
+	out.set( turns );
+	for ( const f of FOREARMS ) for ( let up = f - 1; up > f - 3; up -- ) mul( out, f * 4, turns, up * 4, out, f * 4 );
+
+}
+
 export class Inertia {
 
-	// what the pose is off the capture's: each joint's turn, as the axis times the angle, and then the hips' place
-	private readonly off = new Off( COUNT * 3 + 3 );
+	// what the pose is off the capture's
+	private readonly off = new Off( ALL );
 
 	reset(): void {
 
@@ -312,51 +333,39 @@ export class Inertia {
 	pass( was: Pose, wasRates: Rates, is: Pose, isRates: Rates, quick: number ): void {
 
 		const { off } = this, { by, rate } = off;
-		for ( let j = 0; j < COUNT; j ++ ) {
-
-			const o = j * 4, t = j * 3;
-			fromVector( _a, 0, by, t );
-			mul( _a, 0, _a, 0, was.turns, o );
-			_b.set( [ - is.turns[ o ], - is.turns[ o + 1 ], - is.turns[ o + 2 ], is.turns[ o + 3 ] ] );
-			mul( _a, 0, _a, 0, _b, 0 );
-			toVector( by, t, _a, 0 );
-			for ( let k = 0; k < 3; k ++ ) rate[ t + k ] += wasRates.turns[ t + k ] - isRates.turns[ t + k ];
-
-		}
-		for ( let k = 0; k < 3; k ++ ) {
-
-			by[ HIPS + k ] += was.hips[ k ] - is.hips[ k ];
-			rate[ HIPS + k ] += wasRates.hips[ k ] - isRates.hips[ k ];
-
-		}
+		// what is shown against what the new capture has, now and a moment on
+		this.shown( was, 0, _now );
+		onward( was, wasRates, _pose );
+		this.shown( _pose, H, _next );
+		onward( is, isRates, _pose );
+		less( _now, is, by );
+		less( _next, _pose, rate );
+		for ( let i = 0; i < ALL; i ++ ) rate[ i ] = ( i < HIPS && i % EACH > 2 ? wrap( rate[ i ] - by[ i ] ) : rate[ i ] - by[ i ] ) / H;
 		// as long as the part takes that takes the longest
-		this.ends( is, null, _is );
-		this.ends( is, 0, _now );
-		this.ends( is, H, _next );
-		for ( let i = 0; i < _is.length; i ++ ) {
+		places( _now, _nowAt );
+		places( _next, _nextAt );
+		places( is, _isAt );
+		places( _pose, _onAt );
+		for ( let i = 0; i < _nowAt.length; i ++ ) {
 
-			_next[ i ] = ( _next[ i ] - _now[ i ] ) / H;
-			_now[ i ] -= _is[ i ];
+			_nowAt[ i ] -= _isAt[ i ];
+			_nextAt[ i ] = ( _nextAt[ i ] - _onAt[ i ] - _nowAt[ i ] ) / H;
 
 		}
-		off.go( ENDS.reduce( ( time, e ) => Math.max( time, takes( _now, _next, e, PUSH * quick * quick ) ), 0 ) );
+		let time = ENDS.reduce( ( time, e ) => Math.max( time, takes( _nowAt, _nextAt, e, PUSH * quick * quick ) ), 0 );
+		for ( let i = 0; i < HIPS; i += 3 ) time = Math.max( time, takes( by, rate, i, TURNS * quick * quick ) );
+		off.go( time );
 
 	}
 
-	// where the parts of a body are in a pose, or `on` seconds after it is so far off that
-	private ends( pose: Pose, on: number | null, places: Float32Array ): void {
+	// a capture's pose as it is shown, so many seconds on
+	private shown( pose: Pose, on: number, out: Pose ): void {
 
-		const { by, rate } = this.off;
-		_pose.turns.set( pose.turns );
-		_pose.hips.set( pose.hips );
-		if ( on !== null ) {
-
-			for ( let i = 0; i < by.length; i ++ ) _off[ i ] = by[ i ] + rate[ i ] * on;
-			laid( _off, _pose );
-
-		}
-		places.set( _pose.hips );
-		chain( _pose.turns, STANDARD, _turns, places );
+		const { by, rate, left } = this.off;
+		copy( pose, out );
+		if ( ! ( left > 0 ) ) return;
+		for ( let i = 0; i < ALL; i ++ ) _off[ i ] = by[ i ] + rate[ i ] * on;
+		lay( _off, out );
 
 	}
 
@@ -366,27 +375,110 @@ export class Inertia {
 
 	}
 
+	/** How far the parts of a body are off where the capture's pose has them, and how fast that changes (legs, legs a second: of
+	 * each of `ENDS`). Returns whether they are off it at all. */
+	parts( pose: Pose, way: Float32Array, rate: Float32Array ): boolean {
+
+		if ( ! ( this.off.left > 0 ) ) return false;
+		this.shown( pose, 0, _now );
+		this.shown( pose, H, _next );
+		places( _now, _nowAt );
+		places( _next, _nextAt );
+		places( pose, _isAt );
+		ENDS.forEach( ( e, i ) => {
+
+			for ( let k = 0; k < 3; k ++ ) {
+
+				way[ i * 3 + k ] = _nowAt[ e + k ] - _isAt[ e + k ];
+				rate[ i * 3 + k ] = ( _nextAt[ e + k ] - _nowAt[ e + k ] ) / H;
+
+			}
+
+		} );
+		return true;
+
+	}
+
 	/** The body's pose: the capture's, and what is left of the difference. */
 	apply( pose: Pose ): void {
 
-		if ( this.off.left > 0 ) laid( this.off.by, pose );
+		if ( this.off.left > 0 ) lay( this.off.by, pose );
 
 	}
 
 }
 
-const HIPS = COUNT * 3;
-const _pose: Pose = { turns: new Float32Array( COUNT * 4 ), hips: new Float32Array( 3 ) }, _off = new Float64Array( COUNT * 3 + 3 ), _turns = new Float32Array( COUNT * 4 );
-const _is = new Float32Array( COUNT * 3 ), _now = new Float32Array( COUNT * 3 ), _next = new Float32Array( COUNT * 3 );
+const newPose = (): Pose => ( { turns: new Float32Array( COUNT * 4 ), hips: new Float32Array( 3 ) } );
+const _pose = newPose(), _now = newPose(), _next = newPose(), _off = new Float64Array( ALL ), _turns = new Float32Array( COUNT * 4 ), _p = new Float64Array( COUNT * 4 ), _q = new Float64Array( COUNT * 4 ), _u = new Float64Array( 3 ), _w = new Float64Array( 3 );
+const _nowAt = new Float32Array( COUNT * 3 ), _nextAt = new Float32Array( COUNT * 3 ), _isAt = new Float32Array( COUNT * 3 ), _onAt = new Float32Array( COUNT * 3 );
 
-function laid( off: Float64Array, { turns, hips }: Pose ): void {
+function copy( from: Pose, to: Pose ): void {
+
+	to.turns.set( from.turns );
+	to.hips.set( from.hips );
+
+}
+
+// where the parts of a body are in a pose
+function places( { turns, hips }: Pose, out: Float32Array ): void {
+
+	out.set( hips );
+	chain( turns, STANDARD, _turns, out );
+
+}
+
+// a pose a moment on, as it changes
+function onward( pose: Pose, rates: Rates, out: Pose ): void {
 
 	for ( let j = 0; j < COUNT; j ++ ) {
 
-		fromVector( _a, 0, off, j * 3 );
-		mul( turns, j * 4, _a, 0, turns, j * 4 );
+		for ( let k = 0; k < 3; k ++ ) _v[ k ] = rates.turns[ j * 3 + k ] * H;
+		fromVector( _a, 0, _v, 0 );
+		mul( out.turns, j * 4, _a, 0, pose.turns, j * 4 );
 
 	}
+	for ( let k = 0; k < 3; k ++ ) out.hips[ k ] = pose.hips[ k ] + rates.hips[ k ] * H;
+
+}
+
+// what a pose is off another by
+function less( pose: Pose, other: Pose, out: Float64Array ): void {
+
+	see( pose.turns, _p );
+	see( other.turns, _q );
+	for ( let j = 0; j < COUNT; j ++ ) {
+
+		const o = j * 4, t = j * EACH, axis = ALONG[ j ];
+		turn( _u, 0, _q, o, AXES, axis * 3 );
+		turn( _w, 0, _p, o, AXES, axis * 3 );
+		between( _a, 0, _u, 0, _w, 0 );
+		toVector( out, t, _a, 0 );
+		mul( _a, 0, _a, 0, _q, o );
+		from( _b, 0, _a, 0, _p, o );
+		out[ t + 3 ] = wrap( 2 * Math.atan2( _b[ axis ], _b[ 3 ] ) );
+
+	}
+	for ( let k = 0; k < 3; k ++ ) out[ HIPS + k ] = pose.hips[ k ] - other.hips[ k ];
+
+}
+
+// and that laid over a pose
+function lay( off: Float64Array, { turns, hips }: Pose ): void {
+
+	see( turns, _q );
+	for ( let j = 0; j < COUNT; j ++ ) {
+
+		const o = j * 4, t = j * EACH;
+		fromVector( _a, 0, off, t );
+		mul( _q, o, _a, 0, _q, o );
+		_b.fill( 0 );
+		_b[ ALONG[ j ] ] = Math.sin( off[ t + 3 ] / 2 );
+		_b[ 3 ] = Math.cos( off[ t + 3 ] / 2 );
+		mul( _q, o, _q, o, _b, 0 );
+
+	}
+	for ( const f of FOREARMS ) for ( let up = f - 2; up < f; up ++ ) from( _q, f * 4, _q, up * 4, _q, f * 4 );
+	turns.set( _q );
 	for ( let k = 0; k < 3; k ++ ) hips[ k ] += off[ HIPS + k ];
 
 }

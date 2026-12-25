@@ -65,7 +65,7 @@ export const Aloof = bodyWith( ( hands ) => {
 
 } );
 /** Its palms stay as the captured ones are. */
-export const Unturned = bodyWith( ( hands ) => hands.lie = nothing );
+export const Unturned = bodyWith( ( hands ) => hands.twist = nothing );
 /** What it takes up is in its hands at once, and as they have it. */
 export const Snatching = bodyWith( ( { laid } ) => laid.step = () => laid.set() );
 /** What it holds goes through it. */

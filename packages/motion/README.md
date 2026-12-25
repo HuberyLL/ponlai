@@ -12,7 +12,7 @@ bones it writes to.
 ## How a body moves
 
 A body is worked out in steps of its own, thirty a second whatever the frame rate, a little ahead of what is
-seen of it. A step has four stages, each in one place:
+seen of it. A step has five stages, each in one place:
 
 1. **The library** ([Library.ts](Library.ts), its file [Coding.ts](Coding.ts)). Captured motion,
    thirty poses a second. Each frame is marked with the way of moving it shows, the feet that stand
@@ -25,17 +25,24 @@ seen of it. A step has four stages, each in one place:
    moment nearest to how the body now is whose next second goes where its own is to, or the one that
    leads to an arrival nearest to the place it is to be at, facing as asked. Whichever is nearer is
    gone on from. What a body did a short while ago lies further off for it, the more so the more
-   lately it was, so at its work it goes through what the library has. Walking up, turning, stopping,
-   sitting down, lying down and bending for a load are the same search, so there is no state for any
-   of them and no table of transitions.
-3. **The inertia** ([Inertia.ts](Inertia.ts)). When the body goes on from another moment, what it
+   lately it was, so at its work it goes through what the library has. What keeps a body where it is
+   lies further off too, the longer it has been to go. It leaves a capture where what its limbs are at
+   ends, if that is soon: an arm caught in the middle of a stroke would jerk. Walking up, turning,
+   stopping, sitting down, lying down and bending for a load are the same search, so there is no state
+   for any of them and no table of transitions.
+3. **The lead** ([Lead.ts](Lead.ts)). Where a body is to be is a point that sets off, stops and turns
+   corners at once, as nobody does. The body follows a place that goes that point's way as a person goes it:
+   it gathers speed and loses it as people do, and cuts its corners. The choice looks for captures that go as
+   this place will, and what those are off by is made up beside them, in step with the way they go anyway.
+4. **The inertia** ([Inertia.ts](Inertia.ts)). When the body goes on from another moment, what it
    differs by, in pose and in speed, dies away as a person moves from one place to another: with the least
-   jerk there can be, and the longer the further it is. It is the only place where one motion passes into
+   jerk there can be, and the longer the further it is. What differs is kept bone by bone: where it points,
+   and how it is turned about its own length. It is the only place where one motion passes into
    another, so nothing else can make a pose jump.
-4. **The fit** ([Fit.ts](Fit.ts)). One solver gives the captured pose to the figure, with all that is to hold
+5. **The fit** ([Fit.ts](Fit.ts)). One solver gives the captured pose to the figure, with all that is to hold
    there asked of the whole body at once.
 
-[Performer.ts](Performer.ts) is one body and runs the four. [Rig.ts](Rig.ts) writes what is seen of it onto a
+[Performer.ts](Performer.ts) is one body and runs the five. [Rig.ts](Rig.ts) writes what is seen of it onto a
 figure's bones, read from the figure's own rest pose.
 
 ### The fit
@@ -48,7 +55,7 @@ joint is turned, and what touches what. The second is asked of the figure in its
   one does; a hand at the face, on a knee or on the ground is at the same place of the figure's own. How thick
   each part is comes from the figure's skin ([Volume.ts](Volume.ts));
 - its feet ([Feet.ts](Feet.ts)): one that stands stays where it was put down, on the ground as it lies there, and
-  one that steps comes down where the next stand needs it;
+  one in the air goes as the captured one does, making up what it is off that by in step with the way it still goes;
 - its hands and what they hold ([Hands.ts](Hands.ts)), which is fitted along with the body.
 
 The solver finds the pose nearest to the captured one that does all of this, each joint giving way as easily as a
@@ -59,13 +66,16 @@ person's does (damped least squares). Nothing is put right after something else,
 Each step is fitted by itself, so what the fit changes could come and go in a moment. What is seen
 ([Shown.ts](Shown.ts)) is the captured pose with the mean of what was changed around then, as many steps after as
 before: a change sets in before it is needed and lags behind nothing. That is why a body is worked out ahead. A foot
-that stands and a hand at what it holds are then put where they are to be to the last bit; the limb bends the
-little that is missing ([Limb.ts](Limb.ts)).
+that stands is then put where it stands to the last bit; the leg bends the little that is missing
+([Limb.ts](Limb.ts)). No arm is bent so for a hand: what the hands hold is put where they are seen to have it.
 
-Two rules follow for whoever changes the fit:
+Three rules follow for whoever changes the fit:
 
 - What the fit is *given* (the captured pose, where the body is, a load's own way) must go smoothly. What can change
   at once, as a step's edge under a foot, is *asked* of it, since only what it changes is smoothed.
+- What the body does of its own to have something (a hand's way to a load and its turning, a step elsewhere) goes on from
+  what was asked before when that is another at once, and gets there as anything does that a body moves (`Passing`,
+  [Inertia.ts](Inertia.ts)). So neither taking hold, nor letting go, nor another capture is a jerk.
 - What is asked is read from the pose given, never from the fit's own answer. That would answer to itself, and a body
   could stay in a bad pose it once came to be in.
 
@@ -77,12 +87,12 @@ the captured person ([tools/motion/standard.mjs](../../tools/motion/standard.mjs
 Any thing is held as a person of the body's size would hold it, and none needs a motion of its own. Three
 questions are answered apart, each in one place:
 
-1. **How the body moves with it** is captured. The captures say in which frames hands hold something, so a
-   thing leaves the ground and comes down to it in a captured lifting and setting down, of both hands
-   or of one, and at no other time. A body whose hands are full goes on only to moments whose hands are
-   full. What one hand holds changes only that arm, held as a captured one that carries (`arms` in the
-   library): the rest of the body goes about its ways, and in those where a hand has something to
-   itself (`keeps`: eating, sitting) it keeps it.
+1. **How the body moves with it** is captured. A thing leaves the ground and comes down to it in a captured
+   lifting and setting down, of both hands or of one, and at no other time. Between the two the legs go as
+   they do without it, by the captures of whoever walks so with empty hands, and the arms are held as those
+   hold theirs who carry so: the one that carries something alone (`arms` in the library), or both, and the
+   back with them (`bearings`). A hand that has something to itself keeps it where the other is enough
+   (`keeps`: eating, sitting).
 2. **How the thing is held** is the thing's own to say ([Load.ts](Load.ts)). It gives its size, its weight,
    its shape, whether it is open and where its handle is, if it has one; `holdOf` reads from these, against
    the body's size, whether it goes in the fingers, in the fist, hanging by its handle, on both palms, between

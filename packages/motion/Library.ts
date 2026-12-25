@@ -1,5 +1,5 @@
 import { COLUMNS, PLACE, TURN, decode, giveWay, type Raw, type Stretch } from './Coding.ts';
-import { turn, type Floats } from './quat.ts';
+import { mul, normalize, turn, type Floats } from './quat.ts';
 import { chain, COUNT, J, MIRROR, STANDARD } from './Skeleton.ts';
 import type { Lay } from './Load.ts';
 
@@ -18,21 +18,22 @@ import type { Lay } from './Load.ts';
 // whichever frame it goes on from.
 //
 // FEATURES are what two moments are compared by, after Holden et al., "Learned Motion Matching"
-// (SIGGRAPH 2020), with the hands and the head added, which tell apart what a body does standing in
-// one place, and the ground's rise, which tells a climb from a walk: where the root goes over the next
-// second, which way it then faces and how high it then is, where the feet, the hands and the head
-// are, and how the feet, the hands and the hips move. Each group but the rise is divided by its own
-// spread over the library, so none outweighs another by its unit; most captures are of level
-// ground, and what they spread by there says nothing.
+// (SIGGRAPH 2020), with the hands, the elbows and the head added, which tell apart what a body does
+// standing in one place, and the ground's rise, which tells a climb from a walk: where the root goes
+// over the next second, which way it then faces and how high it then is, where the feet, the hands, the
+// elbows and the head are, and how the feet, the hands and the hips move. (With the hands where they
+// are to be an arm may still be another: it is the elbow that is then seen to jerk.) Each group has a
+// unit: how far off is as bad as another group's.
 
 /** The seconds ahead a way is looked along. */
 export const AHEAD: readonly number[] = [ 1 / 3, 2 / 3, 1 ];
-/** the features' groups, in order: each one's length, and its weight */
+/** the features' groups, in order: each one's length, and how far off (legs, legs a second) costs 1. Where a body goes and
+ * faces is weighed by itself (Choice.ts `going`) */
 const GROUPS = [
-	[ 'path', 6, 1.4 ], [ 'facing', 6, 1.3 ],
-	[ 'feet', 6, 1.1 ], [ 'hands', 6, 1.1 ], [ 'head', 3, 1.2 ],
-	[ 'feetSpeed', 6, 1 ], [ 'handsSpeed', 6, 0.5 ], [ 'hipsSpeed', 3, 1 ],
-	[ 'rise', 3, 5 ],
+	[ 'path', AHEAD.length * 2, 1 ], [ 'facing', AHEAD.length * 2, 1 ],
+	[ 'feet', 6, 0.12 ], [ 'hands', 6, 0.22 ], [ 'head', 3, 0.1 ], [ 'elbows', 6, 0.22 ],
+	[ 'feetSpeed', 6, 1 ], [ 'handsSpeed', 6, 2 ], [ 'hipsSpeed', 3, 0.5 ],
+	[ 'rise', AHEAD.length, 0.35 ],
 ] as const;
 export type Group = typeof GROUPS[ number ][ 0 ];
 /** where each group begins */
@@ -67,8 +68,15 @@ export interface Arrival {
 	still: boolean;
 }
 
+/** How one holds himself who carries something so: how the joints of the arms that hold it are turned from their parents (those of
+ * the right one alone, where one hand leads), and what those of his back are turned by from how one has them whose hands are empty. */
+export interface Bearing { readonly arms: readonly Turned[]; readonly back: readonly Turned[] }
+interface Turned { readonly joint: number; readonly turn: Float64Array }
+
 /** seconds before a way of moving begins that count as leading up to it, and on its feet before it goes down for it */
 const LEAD = 4, FROM_FEET = 1;
+/** the frames at a capture's end by which it is told how it would go on */
+const ENDS = 6;
 /** frames whose features are read before what else the page does has its turn */
 const PIECE = 1024;
 /** how slow (legs a second) a body is that stays as it is, and its hands where they are not at its sides;
@@ -88,7 +96,10 @@ const LEGS = [ [ J.leftLowerLeg, J.leftFoot, J.leftToes ], [ J.rightLowerLeg, J.
 /** what of a leg is higher than a load counts as this many times as much further off that */
 const HIGHER = 2, NOWHERE = new Float32Array( 18 );
 /** what a rad of turning counts for in how much a body moves (legs) */
-const TURNING = 0.3;
+export const TURNING = 0.3;
+/** those are looked at who carry something for how they hold themselves every so many frames, as they get so far in a second (legs),
+ * what goes on the shoulder that far up on it; and the joints that say it */
+const SOME = 10, GOES = 0.3, UP = 0.9, ARM = [ 0, 1, 2, 3 ], BACK = [ J.spine, J.chest, J.neck, J.head ];
 
 /** A pose: each joint's turn relative to its parent since the T pose, and the hips' place from the
  * root (legs). */
@@ -127,6 +138,8 @@ export class Library {
 	readonly keeps: readonly boolean[];
 	/** how the right arm carries something: the turns of its four joints from their parents', by what it is held for */
 	readonly arms: Readonly<Partial<Record<string, readonly number[]>>>;
+	/** and how one holds himself who carries something in both hands, or on the shoulder, by way (null: it is not carried so) */
+	bearings: readonly ( Bearing | null )[] = [];
 	/** whether a way of moving goes with travelling; the others are made on the spot */
 	readonly travels: readonly boolean[];
 	readonly stretches: readonly Stretch[];
@@ -138,8 +151,13 @@ export class Library {
 	readonly grip: Uint8Array;
 	/** how far up on the shoulder what it holds is, from 0 (before the body) to 1 */
 	readonly high: Float32Array;
-	/** the frames from each to the next in which the left foot, and the right, stands (255: none so soon) */
+	/** the frames from each to the next in which the left foot, and the right, stands, or its stretch is over (255: none so soon) */
 	readonly lands: Uint8Array;
+	/** where the ball of each foot is from the root in each frame, the left one first: to its side, how high the ankle over it is,
+	 * and ahead (legs) */
+	readonly balls: Float32Array;
+	/** and how far each has gone over the ground since its stretch began (legs) */
+	readonly trod: Float32Array;
 	/** a frame's stretch */
 	readonly stretch: Uint16Array;
 	/** the root's place (x, z) and the way it faces, in its stretch */
@@ -198,6 +216,8 @@ export class Library {
 		this.grip = new Uint8Array( n * 2 ).fill( 255 );
 		this.high = new Float32Array( n );
 		this.lands = new Uint8Array( n * 2 );
+		this.balls = new Float32Array( n * 6 );
+		this.trod = new Float32Array( n * 2 );
 		this.turns = new Int16Array( n * COUNT * 3 );
 		this.hips = new Int16Array( n * 3 );
 		let at = 0;
@@ -272,12 +292,10 @@ export class Library {
 
 	}
 
-	/** The first frame that leads up to one, no earlier than `from`, its hands as they are just
-	 * before it. */
-	private leads( to: number, from: number ): number {
+	/** The first frame that leads up to one, no earlier than `from`, its hands full, or empty, as they are there (`holds`). */
+	private leads( to: number, from: number, holds = this.contact[ to ] >> 2 > 0 ): number {
 
 		let f = to, stood = 0;
-		const holds = this.contact[ Math.max( to - 1, from ) ] >> 2 > 0;
 		while ( f > from && this.contact[ f - 1 ] >> 2 > 0 === holds && ( to - f < LEAD * this.fps || stood < FROM_FEET * this.fps ) ) if ( this.hips[ -- f * 3 + 1 ] / PLACE >= STOOD ) stood ++;
 		return f;
 
@@ -288,7 +306,8 @@ export class Library {
 		const { grip, lands, contact, frames } = this;
 		for ( const foot of [ 0, 1 ] ) for ( let f = frames - 1, far = 255; f >= 0; f -- ) {
 
-			if ( f === frames - 1 || this.stretch[ f ] !== this.stretch[ f + 1 ] ) far = 255;
+			// (one that is in the air as its stretch ends is on its way to there, as far as anyone knows)
+			if ( f === frames - 1 || this.stretch[ f ] !== this.stretch[ f + 1 ] ) far = - 1;
 			lands[ f * 2 + foot ] = far = contact[ f ] >> foot & 1 ? 0 : Math.min( far + 1, 255 );
 
 		}
@@ -394,12 +413,12 @@ export class Library {
 				}
 				let f = r.start;
 				while ( f > first && contact[ f - 1 ] >> 2 ) f --;
-				if ( f > first && takes[ takes.length - 1 ]?.at !== f ) takes.push( arrival( f, this.leads( f, first ), r.end, false, true ) );
+				if ( f > first && takes[ takes.length - 1 ]?.at !== f ) takes.push( arrival( f, this.leads( f, first, false ), r.end, false, true ) );
 				const last = this.last( r.start ), lets = this.lets[ w ] as Arrival[];
 				for ( f = r.end; f <= last && contact[ f ] >> 2; ) f ++;
 				let end = f;
 				while ( end <= last && ! ( contact[ end ] >> 2 ) ) end ++;
-				if ( f <= last && lets[ lets.length - 1 ]?.at !== f ) lets.push( arrival( f, this.leads( f, first ), end, false, true ) );
+				if ( f <= last && lets[ lets.length - 1 ]?.at !== f ) lets.push( arrival( f, this.leads( f, first, true ), end, false, true ) );
 
 			} );
 			( this.enters as Arrival[][] ).push( enters );
@@ -418,6 +437,51 @@ export class Library {
 			} );
 
 		}
+
+	}
+
+	// how those hold themselves who carry something so, on their way with it: their mean
+	private borne(): ( Bearing | null )[] {
+
+		const { ways, runs, holds, travels, handed, contact, high, fps } = this, pose = newPose(), half = fps >> 1;
+		const mean = ( w: number, joints: readonly number[], full: boolean, sides: readonly boolean[] ): Float64Array[] => {
+
+			const sums = joints.map( () => new Float64Array( 4 ) );
+			for ( const r of runs[ w ] ) for ( let f = r.start; f < r.end; f += SOME ) {
+
+				if ( contact[ f ] >> 2 > 0 !== full || holds[ w ] === 'shoulder' && high[ f ] < UP || this.gone( Math.max( f - half, r.start ), Math.min( f + half, r.end - 1 ) ) < GOES ) continue;
+				for ( const mirrored of sides ) {
+
+					this.pose( f, mirrored, pose );
+					joints.forEach( ( j, i ) => {
+
+						for ( let k = 0; k < 4; k ++ ) sums[ i ][ k ] += pose.turns[ j * 4 + k ];
+
+					} );
+
+				}
+
+			}
+			for ( const sum of sums ) normalize( sum, 0 );
+			return sums;
+
+		};
+		const long = ( w: number ) => holds[ w ] || ! travels[ w ] ? 0 : runs[ w ].reduce( ( n, r ) => n + r.end - r.start, 0 ), walks = ways.map( ( _, w ) => w ).reduce( ( a, b ) => long( b ) > long( a ) ? b : a );
+		const own = mean( walks, BACK, false, [ false, true ] );
+		return ways.map( ( _, w ) => {
+
+			if ( ! travels[ w ] || holds[ w ] !== 'hands' && holds[ w ] !== 'shoulder' ) return null;
+			const sides = handed[ w ] ? [ false ] : [ false, true ], joints = ( handed[ w ] ? [ J.rightShoulder ] : [ J.leftShoulder, J.rightShoulder ] ).flatMap( ( j ) => ARM.map( ( k ) => j + k ) );
+			const arms = mean( w, joints, true, sides ), back = mean( w, BACK, true, sides );
+			back.forEach( ( turn, i ) => {
+
+				_w.set( [ - own[ i ][ 0 ], - own[ i ][ 1 ], - own[ i ][ 2 ], own[ i ][ 3 ] ] );
+				mul( turn, 0, turn, 0, _w, 0 );
+
+			} );
+			return { arms: joints.map( ( joint, i ) => ( { joint, turn: arms[ i ] } ) ), back: BACK.map( ( joint, i ) => ( { joint, turn: back[ i ] } ) ) };
+
+		} );
 
 	}
 
@@ -518,12 +582,21 @@ export class Library {
 
 	}
 
-	/** Where a foot is from the root in a frame: to its side, and ahead (legs). */
-	footAt( frame: number, mirrored: boolean, side: number, out: Floats ): void {
+	/** Where the ball of a foot (0 the left one) is from the root at a moment between two frames (`balls`). */
+	ballAt( at: number, mirrored: boolean, side: number, out: Floats ): void {
 
-		const o = frame * FEATURES + FROM.feet + ( mirrored ? 1 - side : side ) * 3;
-		out[ 0 ] = this.features[ o ] / this.scale[ FROM.feet ] * ( mirrored ? - 1 : 1 );
-		out[ 1 ] = this.features[ o + 2 ] / this.scale[ FROM.feet ];
+		const f = Math.floor( at ), o = ( mirrored ? 1 - side : side ) * 3, { balls } = this;
+		this.about( f, at - f );
+		for ( let k = 0; k < 3; k ++ ) out[ k ] = balls[ _at[ 0 ] * 6 + o + k ] * _w[ 0 ] + balls[ _at[ 1 ] * 6 + o + k ] * _w[ 1 ] + balls[ _at[ 2 ] * 6 + o + k ] * _w[ 2 ] + balls[ _at[ 3 ] * 6 + o + k ] * _w[ 3 ];
+		if ( mirrored ) out[ 0 ] *= - 1;
+
+	}
+
+	/** How far it has gone over the ground at such a moment (`trod`). */
+	trodAt( at: number, mirrored: boolean, side: number ): number {
+
+		const { trod } = this, f = Math.floor( at ), i = mirrored ? 1 - side : side, a = trod[ f * 2 + i ];
+		return a + ( trod[ Math.min( f + 1, this.last( f ) ) * 2 + i ] - a ) * ( at - f );
 
 	}
 
@@ -558,8 +631,8 @@ export class Library {
 
 		const n = this.frames, out = this.features;
 		const pose = newPose(), turns = new Float32Array( COUNT * 4 ), places = new Float32Array( COUNT * 3 );
-		const tips = [ J.leftFoot, J.rightFoot, J.leftHand, J.rightHand, J.head ];
-		const seen = new Float32Array( n * ( tips.length + 1 ) * 3 ), W = ( tips.length + 1 ) * 3, palms = new Float32Array( n * 6 );
+		const tips = [ J.leftFoot, J.rightFoot, J.leftHand, J.rightHand, J.head, J.leftLowerArm, J.rightLowerArm, J.hips ], [ head, hips ] = [ J.head, J.hips ].map( ( j ) => tips.indexOf( j ) );
+		const seen = new Float32Array( n * tips.length * 3 ), W = tips.length * 3, palms = new Float32Array( n * 6 );
 		for ( let f = 0; f < n; f ++ ) {
 
 			if ( f % PIECE === 0 ) await giveWay();
@@ -571,7 +644,19 @@ export class Library {
 				for ( let k = 0; k < 3; k ++ ) seen[ f * W + i * 3 + k ] = places[ j * 3 + k ];
 
 			} );
-			seen.set( pose.hips, f * W + tips.length * 3 );
+			for ( const [ i, j ] of [ J.leftFoot, J.rightFoot ].entries() ) {
+
+				this.balls.set( [ places[ j * 3 + 3 ], places[ j * 3 + 1 ], places[ j * 3 + 5 ] ], f * 6 + i * 3 );
+				if ( ! f || this.stretch[ f ] !== this.stretch[ f - 1 ] ) continue;
+				const [ x, z ] = [ f - 1, f ].map( ( g ) => {
+
+					const a = this.root[ g * 3 + 2 ], bx = this.balls[ g * 6 + i * 3 ], bz = this.balls[ g * 6 + i * 3 + 2 ];
+					return [ this.root[ g * 3 ] + bx * Math.cos( a ) + bz * Math.sin( a ), this.root[ g * 3 + 1 ] + bz * Math.cos( a ) - bx * Math.sin( a ) ];
+
+				} ).reduce( ( a, b ) => [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ] );
+				this.trod[ f * 2 + i ] = this.trod[ f * 2 - 2 + i ] + Math.hypot( x, z );
+
+			}
 			palmsOf( turns, places, palms, f * 6 );
 
 		}
@@ -582,16 +667,26 @@ export class Library {
 			const o = f * FEATURES, last = s.start + s.count - 1, r = f * 3, c = Math.cos( this.root[ r + 2 ] ), sn = Math.sin( this.root[ r + 2 ] );
 			AHEAD.forEach( ( t, i ) => {
 
-				const g = Math.min( f + Math.round( t * this.fps ), last ) * 3;
-				out[ o + FROM.rise + i ] = this.ground[ g ] - this.ground[ r ];
-				const x = this.root[ g ] - this.root[ r ], z = this.root[ g + 1 ] - this.root[ r + 1 ], a = this.root[ g + 2 ] - this.root[ r + 2 ];
+				// (past the capture's end it goes on as it did in its last moments, round the same bend)
+				const to = f + Math.round( t * this.fps ), g = Math.min( to, last ), G = g * 3, past = to - g, e = Math.max( last - ENDS, s.start ) * 3, n = Math.max( last - e / 3, 1 ), bend = ( this.root[ last * 3 + 2 ] - this.root[ e + 2 ] ) / n;
+				let x = this.root[ G ] - this.root[ r ], z = this.root[ G + 1 ] - this.root[ r + 1 ], a = this.root[ G + 2 ] - this.root[ r + 2 ];
+				out[ o + FROM.rise + i ] = this.ground[ G ] - this.ground[ r ];
+				const ex = ( this.root[ last * 3 ] - this.root[ e ] ) / n, ez = ( this.root[ last * 3 + 1 ] - this.root[ e + 1 ] ) / n;
+				for ( let k = 1; k <= past; k ++ ) {
+
+					const b = bend * ( k + n / 2 ), C = Math.cos( b ), S = Math.sin( b );
+					x += ex * C + ez * S;
+					z += ez * C - ex * S;
+
+				}
+				a += bend * past;
 				out[ o + FROM.path + i * 2 ] = x * c - z * sn;
 				out[ o + FROM.path + i * 2 + 1 ] = x * sn + z * c;
 				out[ o + FROM.facing + i * 2 ] = Math.sin( a );
 				out[ o + FROM.facing + i * 2 + 1 ] = Math.cos( a );
 
 			} );
-			for ( let k = 0; k < 15; k ++ ) out[ o + FROM.feet + k ] = seen[ f * W + k ];
+			for ( let k = 0; k < hips * 3; k ++ ) out[ o + FROM.feet + k ] = seen[ f * W + k ];
 			// speeds as the ground sees them: the root's own is part of each
 			const g0 = Math.max( f - 1, s.start ), g1 = Math.min( f + 1, last ), per = this.fps / Math.max( g1 - g0, 1 );
 			const vx = ( this.root[ g1 * 3 ] - this.root[ g0 * 3 ] ) * per, vz = ( this.root[ g1 * 3 + 1 ] - this.root[ g0 * 3 + 1 ] ) * per, va = ( this.root[ g1 * 3 + 2 ] - this.root[ g0 * 3 + 2 ] ) * per;
@@ -607,34 +702,19 @@ export class Library {
 			speed( FROM.feetSpeed + 3, 1 );
 			speed( FROM.handsSpeed, 2 );
 			speed( FROM.handsSpeed + 3, 3 );
-			speed( FROM.hipsSpeed, 5 );
+			speed( FROM.hipsSpeed, hips );
 			// how much it moves: its hips and its head together, and its turning
 			const step = ( i: number ) => Math.hypot( seen[ f * W + i * 3 ] - seen[ g0 * W + i * 3 ] + ( side + va * seen[ f * W + i * 3 + 2 ] ) / this.fps, seen[ f * W + i * 3 + 1 ] - seen[ g0 * W + i * 3 + 1 ], seen[ f * W + i * 3 + 2 ] - seen[ g0 * W + i * 3 + 2 ] + ( forward - va * seen[ f * W + i * 3 ] ) / this.fps );
-			if ( f > s.start ) this.moved[ f ] = this.moved[ f - 1 ] + ( step( 4 ) + step( 5 ) ) / 2 + Math.abs( va ) / this.fps * TURNING;
+			if ( f > s.start ) this.moved[ f ] = this.moved[ f - 1 ] + ( step( head ) + step( hips ) ) / 2 + Math.abs( va ) / this.fps * TURNING;
 			// it stays where it is, and so do its hands and its head
 			const swift = ( to: number ) => Math.hypot( out[ o + to ], out[ o + to + 1 ], out[ o + to + 2 ] );
-			const stays = Math.hypot( vx, vz ) < STILL && Math.abs( va ) < STILL * 3, down = ( this.contact[ f ] & 3 ) === 3 || seen[ f * W + tips.length * 3 + 1 ] < 0.6;
+			const stays = Math.hypot( vx, vz ) < STILL && Math.abs( va ) < STILL * 3, down = ( this.contact[ f ] & 3 ) === 3 || seen[ f * W + hips * 3 + 1 ] < 0.6;
 			calm[ f ] = ! stays ? 0 : down && Math.max( swift( FROM.handsSpeed ), swift( FROM.handsSpeed + 3 ) ) < IDLE ? 2 : 1;
 
 		}
 		this.arrive( calm, palms );
-		// each group by its spread, a group's sides and axes alike
-		for ( const [ name, size, weight ] of GROUPS ) {
-
-			if ( name === 'rise' ) {
-
-				this.scale.fill( weight / Math.sqrt( size ), FROM.rise, FROM.rise + size );
-				continue;
-
-			}
-			const from = FROM[ name ], mean = new Float64Array( size );
-			let spread = 0;
-			await giveWay();
-			for ( let f = 0; f < n; f ++ ) for ( let k = 0; k < size; k ++ ) mean[ k ] += out[ f * FEATURES + from + k ] / n;
-			for ( let f = 0; f < n; f ++ ) for ( let k = 0; k < size; k ++ ) spread += ( out[ f * FEATURES + from + k ] - mean[ k ] ) ** 2 / n / size;
-			this.scale.fill( weight / Math.sqrt( spread * size ), from, from + size );
-
-		}
+		this.bearings = this.borne();
+		for ( const [ name, size, unit ] of GROUPS ) this.scale.fill( 1 / unit, FROM[ name ], FROM[ name ] + size );
 		await giveWay();
 		for ( let i = 0; i < out.length; i ++ ) out[ i ] *= this.scale[ i % FEATURES ];
 
@@ -643,7 +723,7 @@ export class Library {
 	/** A query's or a frame's features as its mirror image has them. */
 	static mirror( from: ArrayLike<number>, o: number, to: Float32Array ): void {
 
-		for ( let i = 0; i < 3; i ++ ) {
+		for ( let i = 0; i < AHEAD.length; i ++ ) {
 
 			to[ FROM.path + i * 2 ] = - from[ o + FROM.path + i * 2 ];
 			to[ FROM.path + i * 2 + 1 ] = from[ o + FROM.path + i * 2 + 1 ];
@@ -651,8 +731,8 @@ export class Library {
 			to[ FROM.facing + i * 2 + 1 ] = from[ o + FROM.facing + i * 2 + 1 ];
 
 		}
-		for ( const pair of [ FROM.feet, FROM.hands, FROM.feetSpeed, FROM.handsSpeed ] ) for ( let k = 0; k < 6; k ++ ) to[ pair + k ] = from[ o + pair + ( k + 3 ) % 6 ] * ( k % 3 === 0 ? - 1 : 1 );
-		for ( let k = 0; k < 3; k ++ ) to[ FROM.rise + k ] = from[ o + FROM.rise + k ];
+		for ( const pair of [ FROM.feet, FROM.hands, FROM.elbows, FROM.feetSpeed, FROM.handsSpeed ] ) for ( let k = 0; k < 6; k ++ ) to[ pair + k ] = from[ o + pair + ( k + 3 ) % 6 ] * ( k % 3 === 0 ? - 1 : 1 );
+		for ( let k = 0; k < AHEAD.length; k ++ ) to[ FROM.rise + k ] = from[ o + FROM.rise + k ];
 		for ( const one of [ FROM.head, FROM.hipsSpeed ] ) for ( let k = 0; k < 3; k ++ ) to[ one + k ] = from[ o + one + k ] * ( k === 0 ? - 1 : 1 );
 
 	}

@@ -5,7 +5,7 @@ import { BONES, FINGERS_A_HAND } from './Fingers.ts';
 import { laidOver } from './Fit.ts';
 import { inHand, pointOf, toolOf, type Held } from './Hands.ts';
 import { bend } from './Limb.ts';
-import { addTurn, mul, normalize, turn } from './quat.ts';
+import { addTurn, between, mul, normalize, partOf, turn } from './quat.ts';
 import { COUNT, J } from './Skeleton.ts';
 import { Space } from './Space.ts';
 
@@ -19,8 +19,9 @@ import { Space } from './Space.ts';
 // to Interactive Motion Editing for Human-like Figures", SIGGRAPH 1999; Gleicher, "Comparing Constraint-Based Motion
 // Editing Methods", Graphical Models 63, 2001.) The captured pose under it goes through its moments as quickly as it was.
 //
-// What the change is for holds to the last bit all the same. A foot that stands, and a hand at what it holds, are where
-// the moments have them (`Moment.ends`): the limb bends the little that is missing.
+// A foot that stands is where the moments have it to the last bit all the same (`Moment.ends`): the leg bends the little that
+// is missing. No arm is bent so for a hand. An arm often hangs nearly straight, and there a hair's breadth at the hand is an
+// inch at the elbow, which would jerk. So it is what the hands hold that goes with them, as they are seen (`goesWith`).
 //
 // So a motion is the same at any number of frames a second, and costs as much.
 
@@ -46,8 +47,8 @@ export class Moment {
 	readonly local = new Float64Array( COUNT * 4 );
 	readonly hips = new Float64Array( 3 );
 	readonly change = Float64Array.from( { length: CHANGES }, ( _, i ) => i < HIPS && i % 4 === 3 || i === CHANGES - 1 ? 1 : 0 );
-	/** where the hands and the ankles are to be, the left one first: a hand on the thing, seen from that, and an ankle in the
-	 * world (m); and how firmly they are there, from 0 to 1. And how long each leg may be */
+	/** where the hands and the ankles are, the left one first: a hand on the thing, seen from that, and an ankle in the world (m);
+	 * and how firmly the hands of both have hold of it, and the feet stand, from 0 to 1. And how long each leg may be */
 	readonly ends = new Float64Array( 12 );
 	readonly firm = new Float64Array( 4 );
 	readonly long = new Float64Array( 2 );
@@ -60,8 +61,8 @@ export class Moment {
 	readonly within = Float64Array.of( 0, 0, 0, 1 );
 	tasted = 0;
 	readonly carried = Float64Array.of( 0, 0, 0, 0, 0, 0, 1 );
-	/** where it lies, or in both hands lay or is to lie, or is in one: its middle and its turn in the world (m); and how near
-	 * it is to that, from 0 to 1 */
+	/** where it is: its middle and its turn in the world (m); and how near it is to where it lies, from 0 (there it goes with the
+	 * hands as they are seen) to 1 (it is where this says) */
 	readonly at = Float64Array.of( 0, 0, 0, 0, 0, 0, 1 );
 	near = 1;
 	/** how much further than the figure rests its fingers' joints are bent */
@@ -199,8 +200,8 @@ export class Shown {
 
 	}
 
-	// What it has to do with, as the nearest moment has it, and its hands on that.
-	private hands( { load, hold, lead }: Moment, m0: Moment, m1: Moment, m2: Moment, m3: Moment, u: number, { leg, offsets }: Figure ): void {
+	// What it has to do with, as the nearest moment has it.
+	private hands( { load, hold, lead }: Moment, m0: Moment, m1: Moment, m2: Moment, m3: Moment, u: number, { leg }: Figure ): void {
 
 		const { turns, places, space, at, turned } = this, one = singly( hold! );
 		// (through the moments that have to do with it)
@@ -208,29 +209,14 @@ export class Shown {
 		if ( m2.load !== load ) m2 = m1;
 		if ( m0.load !== load ) m0 = m1;
 		if ( m3.load !== load ) m3 = m2;
-		// a hand on the thing, where that is
-		const pin = ( i: number, thing: Float64Array ) => {
-
-			const by = m1.firm[ i ] + ( m2.firm[ i ] - m1.firm[ i ] ) * u, upper = i ? J.rightUpperArm : J.leftUpperArm, U = upper * 3, H = U + 6;
-			if ( by < 1e-3 ) return;
-			through( _p, 0, m0.ends, m1.ends, m2.ends, m3.ends, i * 3, 3 );
-			turn( _p, 0, thing, 3, _p, 0 );
-			pointOf( turns, places, i, toolOf( hold ), _v, 0 );
-			for ( let k = 0; k < 3; k ++ ) _p[ k ] = places[ H + k ] + ( _p[ k ] + thing[ k ] - _v[ k ] ) * by;
-			bend( turns, places, offsets, upper, upper + 1, upper + 2, _p, [ 0, i ? 1 : - 1, 0 ], Math.hypot( places[ H ] - places[ U ], places[ H + 1 ] - places[ U + 1 ], places[ H + 2 ] - places[ U + 2 ] ) );
-
-		};
-
-		// where it is in the world (it stops as it is laid down); and seen from the body, where it lies, or is as good as
-		// there
+		// where it is in the world (it stops as it is laid down)
 		const w0 = m0.held === m1.held ? m0 : m1, w3 = m3.held === m2.held ? m3 : m2;
 		through( at, 0, w0.at, m1.at, m2.at, w3.at, 0, 3 );
 		turning( turned, 0, w0.at, m1.at, m2.at, w3.at, 3 );
+		this.held = m1.held || m2.held;
+		if ( ! this.held ) return;
 		space.into( _lies, 0, at, 0 );
 		space.turnInto( _lies, 3, turned, 0 );
-		this.held = m1.held || m2.held;
-		if ( one || ! this.held ) for ( let i = 0; i < 2; i ++ ) pin( i, _lies );
-		if ( ! this.held ) return;
 
 		// as it is held (in the moments it is): in the one hand, as that now is, or where both have it
 		const h1 = m1.held ? m1 : m2, h2 = m2.held ? m2 : m1, h0 = m0.held ? m0 : h1, h3 = m3.held ? m3 : h2, { mid, turned: way } = _held;
@@ -247,13 +233,54 @@ export class Shown {
 		}
 		for ( let k = 0; k < 3; k ++ ) _thing[ k ] = mid[ k ] + _change[ OFF + k ];
 		mul( _thing, 3, _change, OFF + 3, way, 0 );
-		// (and there, the nearer it is to that)
+		if ( ! one ) for ( let i = 0; i < 2; i ++ ) {
+
+			through( _places, i * 3, h0.ends, h1.ends, h2.ends, h3.ends, i * 3, 3 );
+			pointOf( turns, places, i, toolOf( hold ), _points, i * 3 );
+			_firm[ i ] = h1.firm[ i ] + ( h2.firm[ i ] - h1.firm[ i ] ) * u;
+
+		}
+		if ( ! one ) goesWith( _thing, _places, _points, _firm );
+		// (and where it is in the world, the nearer it is to where it lies)
 		const near = m1.near + ( m2.near - m1.near ) * u, side = alike( _lies, _thing, 3 );
 		for ( let k = 0; k < 7; k ++ ) _thing[ k ] += ( _lies[ k ] * ( k < 3 ? 1 : side ) - _thing[ k ] ) * near;
 		normalize( _thing, 3 );
-		if ( ! one ) for ( let i = 0; i < 2; i ++ ) pin( i, _thing );
 		space.outOf( at, 0, _thing, 0 );
 		space.turnOut( turned, 0, _thing, 3 );
+
+	}
+
+}
+
+// A thing, its middle and its turn, brought to where both hands have it: `places` of it, seen from it, to the `points` where the hands
+// are, by their middle and the way from the one to the other. `firm`: how firmly each has hold of it.
+function goesWith( thing: Float64Array, places: Float64Array, points: Float64Array, firm: ArrayLike<number> ): void {
+
+	const all = firm[ 0 ] + firm[ 1 ];
+	if ( ! ( all > 0 ) ) return;
+	turn( places, 0, thing, 3, places, 0 );
+	turn( places, 3, thing, 3, places, 3 );
+	let from = 0, to = 0;
+	for ( let k = 0; k < 3; k ++ ) {
+
+		from += ( _p[ k ] = places[ 3 + k ] - places[ k ] ) ** 2;
+		to += ( _v[ k ] = points[ 3 + k ] - points[ k ] ) ** 2;
+
+	}
+	for ( let k = 0; k < 3; k ++ ) {
+
+		_p[ k ] /= Math.sqrt( from ) || 1;
+		_v[ k ] /= Math.sqrt( to ) || 1;
+
+	}
+	between( _q, 0, _p, 0, _v, 0 );
+	partOf( _q, 0, _q, 0, Math.min( firm[ 0 ], firm[ 1 ] ) );
+	mul( thing, 3, _q, 0, thing, 3 );
+	for ( let k = 0; k < 3; k ++ ) thing[ k ] = 0;
+	for ( let i = 0; i < 2; i ++ ) {
+
+		turn( _p, 0, _q, 0, places, i * 3 );
+		for ( let k = 0; k < 3; k ++ ) thing[ k ] += ( points[ i * 3 + k ] - _p[ k ] ) * firm[ i ] / all;
 
 	}
 
@@ -291,4 +318,5 @@ function turning( out: Float64Array, o: number, a: Float64Array, b: Float64Array
 const alike = ( a: Float64Array, b: Float64Array, o: number ): number => a[ o ] * b[ o ] + a[ o + 1 ] * b[ o + 1 ] + a[ o + 2 ] * b[ o + 2 ] + a[ o + 3 ] * b[ o + 3 ] < 0 ? - 1 : 1;
 
 const _place = new Float64Array( 6 ), _at: Place = { x: 0, z: 0, turn: 0 }, _hips = new Float64Array( 3 ), _local = new Float64Array( COUNT * 4 ), _change = new Float64Array( CHANGES );
-const _held = newLying(), _grip: Held = { load: null, hold: null, lead: 1, within: [ 0, 0, 0, 1 ], tasted: 0 }, _thing = new Float64Array( 7 ), _lies = new Float64Array( 7 ), _p = new Float64Array( 3 ), _v = new Float64Array( 3 );
+const _held = newLying(), _grip: Held = { load: null, hold: null, lead: 1, within: [ 0, 0, 0, 1 ], tasted: 0 }, _thing = new Float64Array( 7 ), _lies = new Float64Array( 7 ), _p = new Float64Array( 3 ), _v = new Float64Array( 3 ), _q = new Float64Array( 4 );
+const _places = new Float64Array( 6 ), _points = new Float64Array( 6 ), _firm = new Float64Array( 2 );

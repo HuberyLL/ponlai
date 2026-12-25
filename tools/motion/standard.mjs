@@ -17,6 +17,7 @@ import { COUNT, J, PARENT, STANDARD, chain } from '../../packages/motion/Skeleto
 import { Touches } from '../../packages/motion/Touch.ts';
 import { PERSON, stretched } from '../../packages/motion/Volume.ts';
 import { addTurn, from, normalize } from '../../packages/motion/quat.ts';
+import { FPS } from './signal.mjs';
 
 /** how many frames before and after it the change of a pose is smoothed over, and how often it is fitted */
 const AROUND = 12, TIMES = 3;
@@ -48,7 +49,12 @@ export function likeOwn( { count, wanted, local, hips }, own, feet ) {
 			changes.set( NONE, f * CHANGES );
 			if ( ! wanted[ f ] ) continue;
 			place( f );
-			touches.read( Infinity, of( own.turns, f, 4 ), of( own.places, f, 3 ), turns, places, PERSON, ground, FREE );
+			touches.read( Infinity, of( own.turns, f, 4 ), of( own.places, f, 3 ), turns, places, PERSON, ground, FREE, ( seconds ) => {
+
+				const g = Math.min( Math.max( f + Math.round( seconds * FPS ), 0 ), count - 1 );
+				return { turns: of( own.turns, g, 4 ), places: of( own.places, g, 3 ) };
+
+			} );
 			fit.start( Infinity, turns, places, STANDARD, null );
 			const keep = () => LEGS.forEach( ( j, i ) => {
 

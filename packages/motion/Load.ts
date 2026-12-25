@@ -171,20 +171,33 @@ export function outOf( load: Load, leg: number, p: ArrayLike<number>, out: Float
 
 }
 
+/** A way out of a thing that lies on the ground, made level where it leads into that: nothing is under it. `under`: the way to the
+ * ground, seen from the thing. Returns how long what is left of it is. */
+export function overGround( out: Float64Array, under: ArrayLike<number> ): number {
+
+	const down = Math.max( out[ 0 ] * under[ 0 ] + out[ 1 ] * under[ 1 ] + out[ 2 ] * under[ 2 ], 0 );
+	for ( let k = 0; k < 3; k ++ ) out[ k ] -= under[ k ] * down;
+	return Math.hypot( out[ 0 ], out[ 1 ], out[ 2 ] );
+
+}
+
 /** Which side of a thing a part of a body is on that goes from one point to another (from its middle, along its axes;
- * legs): the way by which all of it is furthest out of it, or least far in, into `out`. The one it was on (`now`) stays it
- * for as long as none is further by `stays`. */
-export function sideOf( load: Load, leg: number, a: ArrayLike<number>, b: ArrayLike<number>, out: Float64Array, now: ArrayLike<number> | null = null, stays = 0 ): void {
+ * legs): the way by which all of it is furthest out of it, or least far in, into `out`. `under`: the way to the ground it lies on,
+ * if it does. The one it was on (`now`) stays it for as long as none is further by `stays`. */
+export function sideOf( load: Load, leg: number, a: ArrayLike<number>, b: ArrayLike<number>, out: Float64Array, under: ArrayLike<number> | null, now: ArrayLike<number> | null = null, stays = 0 ): void {
 
 	const { half, shape = 'box' } = load, long = shape === 'jar' ? 1 : 2;
 	let best = - Infinity;
 	const by = ( x: number, y: number, z: number ) => {
 
-		const l = Math.hypot( x, y, z );
+		_v[ 0 ] = x;
+		_v[ 1 ] = y;
+		_v[ 2 ] = z;
+		const l = under ? overGround( _v, under ) : Math.hypot( x, y, z );
 		if ( l < 1e-6 ) return;
-		x /= l;
-		y /= l;
-		z /= l;
+		x = _v[ 0 ] / l;
+		y = _v[ 1 ] / l;
+		z = _v[ 2 ] / l;
 		const over = Math.min( a[ 0 ] * x + a[ 1 ] * y + a[ 2 ] * z, b[ 0 ] * x + b[ 1 ] * y + b[ 2 ] * z ) - reachOf( load, x, y, z ) / leg + ( now ? ( x * now[ 0 ] + y * now[ 1 ] + z * now[ 2 ] ) * stays : 0 );
 		if ( over <= best ) return;
 		best = over;
@@ -348,4 +361,4 @@ export function lieOn( ground: Ground, x: number, z: number, turn: number, long:
 
 }
 
-const _bar = newBar(), _w = new Float64Array( 3 );
+const _bar = newBar(), _v = new Float64Array( 3 ), _w = new Float64Array( 3 );
