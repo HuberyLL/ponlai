@@ -2,7 +2,7 @@
 // A shader that uses it binds the fields' numbers as `T`, their pictures as `cover` and a sampler as `smooth_round`.
 
 struct Froth {
-	field: array<vec4f, 4>,		// corner x, y, cell, slack; the finest first
+	field: array<vec4f, 4>,		// corner x, y, cell, over how many metres it fades out at its edge; the finest first
 	n: vec2f,					// cells
 	fields: u32,				// 0: there is no foam
 	levels: f32,
@@ -20,7 +20,7 @@ fn froth_at( x: vec2f, wide: f32 ) -> vec4f {
 		let side = q.z * T.n;
 		let p = x - q.xy;
 		let edge = min( min( p.x, p.y ), min( side.x - p.x, side.y - p.y ) );
-		let share = left * smoothstep( 0.0, 0.06 * side.x, edge );
+		let share = left * smoothstep( 0.0, q.w, edge );
 		if ( share <= 0.0 ) { continue; }
 
 		sum += share * textureSampleLevel( cover, smooth_round, p / side, k, clamp( log2( max( wide / q.z, 1e-3 ) ), 0.0, T.levels - 1.0 ) );

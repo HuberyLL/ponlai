@@ -1,5 +1,7 @@
 // fresnel.wgsl: what a smooth face of water does with light.
 
+const WATER = 1.34;			// how much slower light is in water
+
 // The share that it mirrors, for light that no plane is preferred in. c: the cosine to the face; n: how much denser the other side is.
 fn fresnel( c: f32, n: f32 ) -> f32 {
 

@@ -1,5 +1,7 @@
 // The water's surface for one picture: a grid's points (View.ts), moved by the waves, ready to be drawn.
 import { BUFFER, type GpuBuffer, type RenderPass } from '../light/Gpu.ts';
+import type { Heights } from './Depths.ts';
+import type { Cover } from './Foam.ts';
 import { pour, type Drawer, type Given, type Kernels, type Work } from './Kernels.ts';
 import { EARTH, type Grid } from './View.ts';
 import { ALL, type Shares, type Waves } from './Waves.ts';
@@ -11,6 +13,8 @@ export class Sheet {
 	readonly rest: GpuBuffer;
 	readonly water: GpuBuffer;
 	readonly facing: GpuBuffer;
+	/** near a shore: what each point has of the foam (drape.wgsl) */
+	laid: GpuBuffer | null = null;
 	private readonly faces: GpuBuffer;
 	private readonly between: GpuBuffer;
 	private readonly leans: GpuBuffer;
@@ -46,6 +50,29 @@ export class Sheet {
 
 	}
 
+	/** The water near a shore, at every point: `skin`, all that skin.wgsl binds but the points themselves; `ground`: what lies under them. */
+	shore( work: Work, ground: Heights, cover: Cover, skin: Given ): this {
+
+		const { kernels, points: count, rest, water: out } = this, { field, fields, n, levels } = cover.numbers;
+		this.laid ??= kernels.kit.buffer( 'foam on the water', count * 16 );
+		work.each( kernels.kernel( 'points.wgsl', 'under' ), { P: { cells: ground.cells, cell: ground.cell, corner: ground.corner, count }, heights: ground.heights, rest }, count );
+		work.each( kernels.kernel( 'drape.wgsl' ), { P: { field, fields, count, n, levels }, cover: cover.map, rest, out: this.laid }, count );
+		work.each( kernels.kernel( 'skin.wgsl' ), { ...skin, rest, foam: this.laid, out }, count );
+		return this;
+
+	}
+
+	/** The mean variance of the slopes that the points leave out. */
+	async left(): Promise<number> {
+
+		const { kernels, points: count, water } = this, sum = kernels.kit.buffer( 'slopes left out', 16 ), work = kernels.work( 'slopes left out' );
+		work.each( kernels.kernel( 'points.wgsl', 'left' ), { P: { cells: [ 1, 1 ], cell: 1, corner: [ 0, 0 ], count }, water, sum }, count / 16 ).go();
+		const [ all ] = new Uint32Array( await kernels.kit.read( sum ) );
+		sum.destroy();
+		return all / 4096 / Math.ceil( count / 16 );
+
+	}
+
 	/** Once the points stand: the earth's curve, the rows' gaps, the way each point looks. `shore`: the points know the water's depth. */
 	settle( work: Work, eye: readonly [ number, number ], { curved = false, shore = false } = {} ): this {
 
@@ -70,7 +97,7 @@ export class Sheet {
 
 	destroy(): void {
 
-		for ( const buffer of [ this.rest, this.water, this.facing, this.faces, this.between, this.leans ] ) buffer.destroy();
+		for ( const buffer of [ this.rest, this.water, this.facing, this.faces, this.between, this.leans, this.laid ] ) buffer?.destroy();
 
 	}
 

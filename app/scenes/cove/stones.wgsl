@@ -101,7 +101,7 @@ fn gather( @builtin( global_invocation_id ) id: vec3u ) {
 	if ( R.light.y > 0.0 ) { sunny[ i ] += open / R.light.z; return; }
 
 	var light = sky_at( s, R.light.x );
-	if ( s.z < 0.0 ) { light = mix( R.deep.rgb, light, fresnel( - s.z, 1.34 ) ); }
+	if ( s.z < 0.0 ) { light = mix( R.deep.rgb, light, fresnel( - s.z, WATER ) ); }
 	light *= c * R.light.x;
 	got[ i ] += vec4f( light * open, dot( light, LUMA ) );
 
@@ -114,6 +114,9 @@ struct Tale { toward: vec4f, sunlight: vec4f, moss: vec4f, wood: vec4f };
 @group( 0 ) @binding( 17 ) var net: texture_2d<f32>;
 @group( 0 ) @binding( 18 ) var depths: texture_2d<f32>;
 @group( 0 ) @binding( 19 ) var shade: texture_2d<f32>;
+@group( 0 ) @binding( 21 ) var<uniform> M: Veil;
+@group( 0 ) @binding( 22 ) var crossed: texture_3d<f32>;
+@group( 0 ) @binding( 23 ) var aside: texture_3d<f32>;
 
 @compute @workgroup_size( 64 )
 fn finish( @builtin( global_invocation_id ) id: vec3u ) {
@@ -220,6 +223,6 @@ fn laid( @builtin( vertex_index ) i: u32 ) -> Dark {
 fn darkened( p: Dark ) -> @location( 0 ) vec4f {
 
 	if ( p.high <= 0.0 ) { discard; }
-	return vec4f( 0.0, 0.0, 0.0, 1.0 );
+	return vec4f( 0.0, 1.0, 1.0, 1.0 );
 
 }

@@ -88,3 +88,44 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	}
 
 }
+
+// All of it as a picture: how much of a cell a large bubble's film covers, how much its ring or a crumb, and which way what stands
+// there leans, as the slopes of its height over the layer of foam (foam.wgsl) that it lies on.
+struct Laid {
+	cells: vec2u,			// the picture's
+	cell: f32,
+	full: f32,				// the thickness of a layer of foam that resists (foam.wgsl)
+	corner: vec2f,
+	foam_cell: f32,
+	slack: f32,
+	foam_corner: vec2f,
+	foam_cells: vec2u,
+};
+
+@group( 0 ) @binding( 3 ) var<uniform> Q: Laid;
+@group( 0 ) @binding( 4 ) var<storage, read> strewn: array<u32>;		// `rings`, once it is done
+@group( 0 ) @binding( 5 ) var<storage, read> foam: array<vec4f>;
+@group( 0 ) @binding( 6 ) var into: texture_storage_2d<rgba16float, write>;
+
+fn stands_at( q: vec2i ) -> f32 {
+
+	let c = vec2u( clamp( q, vec2i( 0 ), vec2i( Q.cells ) - 1 ) );
+	let x = ( Q.corner + ( vec2f( c ) + 0.5 ) * Q.cell - Q.foam_corner ) / Q.foam_cell;
+	let j = vec2u( clamp( x, vec2f( 0.0 ), vec2f( Q.foam_cells ) - 1.0 ) );
+	return f32( strewn[ Q.cells.x * Q.cells.y + c.y * Q.cells.x + c.x ] ) / 65536.0 + min( foam[ j.y * Q.foam_cells.x + j.x ].x, 1.5 * Q.full );
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn lay( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= Q.cells ) ) { return; }
+
+	let q = vec2i( id.xy );
+	let own = strewn[ id.y * Q.cells.x + id.x ];
+	let ring = clamp( ( f32( own & 1023u ) / 1023.0 - 0.62 ) / 0.16, 0.0, 1.0 );
+	var slope = 0.5 / Q.cell * vec2f( stands_at( q + vec2i( 1, 0 ) ) - stands_at( q - vec2i( 1, 0 ) ), stands_at( q + vec2i( 0, 1 ) ) - stands_at( q - vec2i( 0, 1 ) ) );
+	slope /= sqrt( 1.0 + dot( slope, slope ) / 1.96 );
+	textureStore( into, id.xy, vec4f( select( vec2f( 0.0 ), vec2f( 1.0 - ring, ring ), own > 0u ), slope ) );
+
+}

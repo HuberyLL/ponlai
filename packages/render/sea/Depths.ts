@@ -33,7 +33,14 @@ export interface NetKind {
 const BENDS = [ 1.331, 1.334, 1.340 ] as const, ONE = 1 / 65536, DEEPEST = 60;
 
 /** What stands over the water and shades it, seen along the sun's way on the still level. */
-export interface Shade { map: GpuTexture; corner: readonly [ number, number ]; side: readonly [ number, number ] }
+export interface Shade {
+	/** the share of the sun and of the sky's light that is left; of a land also how high its shadow reaches, and how soft its end is, metres */
+	map: GpuTexture;
+	corner: readonly [ number, number ];
+	side: readonly [ number, number ];
+	/** the light that a land and the foam before it send (lands.wgsl) */
+	land?: { around: GpuTexture; upward: GpuTexture };
+}
 
 export class Depths {
 
@@ -47,6 +54,7 @@ export class Depths {
 	private readonly heights: GpuBuffer;
 	private readonly clear: GpuBuffer;
 	private readonly none: GpuTexture;
+	private readonly clean: GpuTexture;
 	private bent = 0;
 
 	constructor( private readonly kernels: Kernels, private readonly heaven: Heaven, private readonly dims: Dimming, private readonly deep: Vec, private readonly kind: NetKind = {} ) {
@@ -60,6 +68,7 @@ export class Depths {
 		this.heights = kit.buffer( 'water over the ground', cells[ 0 ] * cells[ 1 ] * 12 );
 		this.clear = kit.filled( 'no foam', new Float32Array( 4 ), BUFFER.STORAGE );
 		this.none = kit.texture( 'no shade', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED );
+		this.clean = kit.texture( 'no mist', 'rgba16float', [ 1, 1, 1 ], TEXTURE.SAMPLED, '3d' );
 
 	}
 
@@ -89,18 +98,18 @@ export class Depths {
 
 	}
 
-	/** What sunlit.wgsl binds. */
-	given( still: number, shade?: Shade ): Given {
+	/** What sunlit.wgsl and lands.wgsl bind. `mist`: what is in the air (Flying.shading). */
+	given( still: number, shade?: Shade, mist: Given = { M: { corner: [ 0, 0, 0, 0 ] }, crossed: this.clean, aside: this.clean } ): Given {
 
 		const { heaven, net, depths, cells, levels, none, bent, dims: { absorb }, kind: { ground, size = 1, blur = 0, clouds = 0.04 } } = this;
-		const W: Block = { toward: [ ...heaven.toward, still ], sunlight: [ ...heaven.sun, DEEPEST ], absorb: [ ...absorb, ground ? 1 : 0 ], corner: ground?.corner ?? [ 0, 0 ], cell: ( ground?.cell ?? 1 ) * size, levels, cells, blur, bent, clouds, shaded: shade?.corner ?? [ 0, 0 ], shaded_side: shade?.side ?? [ 0, 0 ] };
-		return { W, net, depths, shade: shade?.map ?? none, smooth_round: heaven.smooth };
+		const W: Block = { toward: [ ...heaven.toward, still ], sunlight: [ ...heaven.sun, DEEPEST ], absorb: [ ...absorb, ground ? 1 : 0 ], corner: ground?.corner ?? [ 0, 0 ], cell: ( ground?.cell ?? 1 ) * size, levels, cells, blur, bent, clouds, lands: shade?.land ? 1 : 0, shaded: shade?.corner ?? [ 0, 0 ], shaded_side: shade?.side ?? [ 0, 0 ] };
+		return { W, net, depths, shade: shade?.map ?? none, around: shade?.land?.around ?? none, upward: shade?.land?.upward ?? none, smooth_round: heaven.smooth, ...mist };
 
 	}
 
 	destroy(): void {
 
-		for ( const thing of [ this.net, this.depths, this.counts, this.heights, this.clear, this.none ] ) thing.destroy();
+		for ( const thing of [ this.net, this.depths, this.counts, this.heights, this.clear, this.none, this.clean ] ) thing.destroy();
 
 	}
 

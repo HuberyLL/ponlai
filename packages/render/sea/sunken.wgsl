@@ -6,8 +6,7 @@
 // So a stone, a fish and the ground are all one, and what a wave uncovers beside a stone is what is there.
 // A shader that uses `sunken_at` binds the two pictures and the camera as `E`.
 //!use eye.wgsl
-
-const DENSE = 1.34;			// how much slower light is in water
+//!use fresnel.wgsl
 
 // The spot of the still surface that shows the place p; one over the surface shows itself.
 fn window( E: Eye, p: vec3f ) -> vec3f {
@@ -22,13 +21,13 @@ fn window( E: Eye, p: vec3f ) -> vec3f {
 
 	// How far out it lies: Newton's way to the place where the two angles agree. Under water no ray runs flatter than so.
 	let least = max( flat - 1.1215 * deep, 0.0 );
-	var s = clamp( flat / ( 1.0 + deep / ( DENSE * high ) ), least, flat );
+	var s = clamp( flat / ( 1.0 + deep / ( WATER * high ) ), least, flat );
 
 	for ( var i = 0; i < 4; i ++ ) {
 
 		let a = inverseSqrt( s * s + high * high );
 		let b = inverseSqrt( ( flat - s ) * ( flat - s ) + deep * deep );
-		s = clamp( s - ( s * a - DENSE * ( flat - s ) * b ) / ( high * high * a * a * a + DENSE * deep * deep * b * b * b ), least, flat );
+		s = clamp( s - ( s * a - WATER * ( flat - s ) * b ) / ( high * high * a * a * a + WATER * deep * deep * b * b * b ), least, flat );
 
 	}
 

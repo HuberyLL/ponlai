@@ -63,3 +63,17 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	next[ i ] = clamp( c, 0.0, 1.5 );
 
 }
+
+// As a picture: how much hangs over a place, for all depths alike.
+struct Hung { cells: vec2u, slack: vec2u };
+
+@group( 0 ) @binding( 5 ) var<uniform> Q: Hung;
+@group( 0 ) @binding( 6 ) var into: texture_storage_2d<rgba16float, write>;
+
+@compute @workgroup_size( 8, 8 )
+fn lay( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= Q.cells ) ) { return; }
+	textureStore( into, id.xy, vec4f( clamp( last[ id.y * Q.cells.x + id.x ], 0.0, 1.5 ), 0.0, 0.0, 1.0 ) );
+
+}

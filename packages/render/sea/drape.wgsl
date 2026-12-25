@@ -2,7 +2,7 @@
 // averaged over the point's spacing.
 
 struct Fields {
-	field: array<vec4f, 4>,		// corner x, y, cell, slack
+	field: array<vec4f, 4>,		// corner x, y, cell, over how many metres it fades out at its edge
 	fields: u32,
 	count: u32,
 	n: vec2f,
@@ -39,9 +39,11 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	for ( var k = 0u; k < P.fields && left > 0.0; k ++ ) {
 
 		let q = P.field[ k ];
-		let u = ( r.xy - q.xy ) / ( q.z * P.n );
-		let edge = min( min( u.x, u.y ), min( 1.0 - u.x, 1.0 - u.y ) );
-		let share = left * smoothstep( 0.0, 0.05, edge );
+		let p = r.xy - q.xy;
+		let side = q.z * P.n;
+		let u = p / side;
+		let edge = min( min( p.x, p.y ), min( side.x - p.x, side.y - p.y ) );
+		let share = left * smoothstep( 0.0, q.w, edge );
 		if ( share <= 0.0 ) { continue; }
 
 		let level = clamp( log2( r.z / q.z ), 0.0, P.levels - 1.0 );

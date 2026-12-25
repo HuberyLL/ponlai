@@ -1,7 +1,7 @@
 // The one foam of the whole sea, on a field of cells that lies on the still sea or, near a shore, on the water that moves there
 // (foam.wgsl): what breaks gives it air and stirring, the boils of the stirred water sweep it into a net, and it bursts.
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit } from '../light/Gpu.ts';
-import { level, pour, type Block, type Kernels, type Work } from './Kernels.ts';
+import { level, pour, type Block, type Given, type Kernels, type Work } from './Kernels.ts';
 import type { View } from './View.ts';
 import type { Shares, Waves } from './Waves.ts';
 
@@ -32,6 +32,7 @@ export interface FoamOptions extends Partial<FoamLook>, Partial<BoilKind> {
 	corner: readonly [ number, number ];
 	cells: readonly [ number, number ];
 	cell: number;
+	fades?: number;
 }
 
 const LOOK: FoamLook = { boil: 1, rise: 0.8, calm: 1.2, burst: 0.12, thin: 6, full: 0.02, press: 0.0008, yields: 1, most: 2.5, way: 0, grain: 0.06, weak: 0, streak: 3.5, skin: 5e-5, sharp: 0, keep: 1, swept: 0, broad: 1, filmy: 1, slip: 0, drags: 0 };
@@ -39,11 +40,26 @@ const BOILS: BoilKind = { largest: 6, smallest: 0.35, spread: 0.75, pace: 2.5, l
 
 const pick = <T extends object>( of: T, given: Partial<T> ): T => Object.fromEntries( Object.entries( of ).map( ( [ k, v ] ) => [ k, given[ k as keyof T ] ?? v ] ) ) as T;
 
-export class Foam {
+/** A field of foam as it is at a moment: all that a picture of it asks for. */
+export interface FoamField {
+	readonly corner: readonly [ number, number ];
+	readonly cells: readonly [ number, number ];
+	readonly cell: number;
+	readonly look: Pick<FoamLook, 'full'>;
+	readonly boils: Pick<BoilKind, 'rides'>;
+	readonly time: number;
+	readonly state: GpuBuffer;
+	readonly ways: GpuBuffer;
+	/** over how many metres it fades out at its edge, into the next field or into nothing */
+	readonly fades?: number;
+}
+
+export class Foam implements FoamField {
 
 	readonly corner: readonly [ number, number ];
 	readonly cells: readonly [ number, number ];
 	readonly cell: number;
+	readonly fades?: number;
 	readonly look: FoamLook;
 	readonly boils: BoilKind;
 	/** foam, air, stirring, weakness of each cell (foam.wgsl) */
@@ -65,12 +81,13 @@ export class Foam {
 	private readonly all: GpuBuffer;
 	private readonly band: number[][];
 
-	constructor( private readonly kernels: Kernels, { corner, cells, cell, ...rest }: FoamOptions ) {
+	constructor( private readonly kernels: Kernels, { corner, cells, cell, fades, ...rest }: FoamOptions ) {
 
 		const { kit } = kernels, n = cells[ 0 ] * cells[ 1 ], boils = pick( BOILS, rest ), least = Math.max( boils.smallest, 3.5 * cell );
 		this.corner = corner;
 		this.cells = cells;
 		this.cell = cell;
+		this.fades = fades;
 		this.look = pick( LOOK, rest );
 		this.boils = { ...boils, smallest: least, largest: Math.max( boils.largest, 6 * least ) };
 		const { largest, smallest, lean, long } = this.boils, sizes = Array.from( { length: BANDS + 1 }, ( _, i ) => largest * ( smallest / largest ) ** ( i / BANDS ) );
@@ -156,7 +173,7 @@ export class Cover {
 	readonly levels: number;
 	private readonly look: CoverLook;
 
-	constructor( private readonly kernels: Kernels, readonly fields: readonly Foam[], look: Partial<CoverLook> = {} ) {
+	constructor( private readonly kernels: Kernels, readonly fields: readonly FoamField[], look: Partial<CoverLook> = {} ) {
 
 		const [ w, h ] = fields[ 0 ].cells;
 		this.look = pick( COVER, look );
@@ -179,7 +196,14 @@ export class Cover {
 	get numbers(): Block {
 
 		const { fields } = this;
-		return { field: Array.from( { length: 4 }, ( _, i ) => fields[ i ] ? [ ...fields[ i ].corner, fields[ i ].cell, 0 ] : [ 0, 0, 1, 0 ] ), n: fields[ 0 ].cells, fields: fields.length, levels: this.levels };
+		return { field: Array.from( { length: 4 }, ( _, i ) => fields[ i ] ? [ ...fields[ i ].corner, fields[ i ].cell, fields[ i ].fades ?? 0.06 * fields[ i ].cells[ 0 ] * fields[ i ].cell ] : [ 0, 0, 1, 1 ] ), n: fields[ 0 ].cells, fields: fields.length, levels: this.levels };
+
+	}
+
+	/** What froth.wgsl binds. */
+	get given(): Given {
+
+		return { T: this.numbers, cover: this.map };
 
 	}
 

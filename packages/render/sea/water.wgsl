@@ -16,6 +16,7 @@
 //!use sunlit.wgsl
 //!use froth.wgsl
 //!use lit.wgsl
+//!use lands.wgsl
 
 struct Look {
 	toward: vec4f,			// towards the sun; how wide its disc is, half of it, as a slope
@@ -55,7 +56,20 @@ struct Look {
 @group( 0 ) @binding( 18 ) var<uniform> W: Sunlit;
 @group( 0 ) @binding( 19 ) var shade: texture_2d<f32>;
 
-const WATER = 1.34;
+struct Strewn {			// what lies on a shore's water in single pieces, and what hangs in it (Surf.ts)
+	rings: vec4f,			// where the picture of the crumbs lies: its corner, its sides; none: there is no such picture
+	hung: vec4f,			// and that of the stirred sand
+	sand: vec4f,			// its light; how much more a metre of water full of it counts
+};
+
+@group( 0 ) @binding( 20 ) var<uniform> R: Strewn;
+@group( 0 ) @binding( 21 ) var rings: texture_2d<f32>;
+@group( 0 ) @binding( 22 ) var silt: texture_2d<f32>;
+@group( 0 ) @binding( 23 ) var around: texture_2d<f32>;
+@group( 0 ) @binding( 24 ) var upward: texture_2d<f32>;
+@group( 0 ) @binding( 25 ) var<uniform> M: Veil;
+@group( 0 ) @binding( 26 ) var crossed: texture_3d<f32>;
+@group( 0 ) @binding( 27 ) var aside: texture_3d<f32>;
 
 struct Spot {
 	@builtin( position ) place: vec4f,
@@ -163,16 +177,18 @@ fn met( p: vec3f, l: vec3f, inner: vec3f, u: vec3f ) -> vec3f {
 
 // What comes up through a facet along the ray that it bends: what lies there, less what the water takes of it on the way, and the
 // water's own light, which it has from the sun and the sky: where along the way ( u: 0 to 1, a chance for each piece of that light )
-// the sun's rays come past the stones it is all there, elsewhere only the sky's share.
-fn under( p: vec3f, d: vec3f, u: f32 ) -> vec3f {
+// the sun's rays come past the stones it is all there, elsewhere only the sky's share. cloud: how much sand hangs in it.
+fn under( p: vec3f, d: vec3f, u: f32, cloud: f32 ) -> vec3f {
 
 	var thing = Met( vec4f( 0.0 ), - 1.0 );
 	if ( ( L.stands & 2u ) > 0u ) { thing = sunken_at( p, d, max( p.z - L.fill.w, 0.05 ) / max( - d.z, 0.2 ) ); }
 
 	let far = select( 1e3, thing.far, thing.far >= 0.0 );
 	let q = p - log( 1.0 - u * ( 1.0 - exp( - L.fill.g * far ) ) ) / L.fill.g * d;
-	let own = L.deep.rgb * mix( L.absorb.w, 1.0, unshaded( q.xy, W.toward.w - q.z ) );
-	return thing.light.rgb * exp( - L.absorb.rgb * far ) + own * ( 1.0 - exp( - L.fill.rgb * far ) );
+	let deep = W.toward.w - q.z;
+	let own = mix( L.deep.rgb, R.sand.rgb, min( cloud, 1.0 ) ) * mix( unshaded( q.xy, deep ), open_at( q.xy, deep ).y, L.absorb.w );
+	let thick = far * ( 1.0 + R.sand.w * cloud );
+	return thing.light.rgb * exp( - L.absorb.rgb * thick ) + own * ( 1.0 - exp( - L.fill.rgb * thick ) );
 
 }
 
@@ -191,9 +207,20 @@ fn slopes_at( t: u32, x: vec2f, level: u32 ) -> vec2f {
 
 }
 
-fn lit( n: vec3f, open: f32 ) -> vec3f {
+// The light on something of a surface at p ( of the still sea at x ) that looks along `face`, itself facing n.
+fn lit( p: vec3f, x: vec2f, n: vec3f, face: vec3f, open: vec2f ) -> vec3f {
 
-	return ( open * L.sunlight.rgb * max( dot( n, L.toward.xyz ), 0.0 ) + from_sky( n ) + from_sea( n ) ) / PI;
+	let mist = veiled( p, n );
+	return ( L.sunlight.rgb * ( open.x * mist.x * leaning_sun( n, face, L.toward.xyz ) + mist.y ) + leaning_sky( n, face ) * from_round( x, face, open.y ) ) / PI;
+
+}
+
+// A picture that lies on the still sea, at the breadth of a pixel there; nothing beside it.
+fn laid( picture: texture_2d<f32>, where_: vec4f, x: vec2f, wide: f32 ) -> vec4f {
+
+	let u = ( x - where_.xy ) / max( where_.zw, vec2f( 1e-6 ) );
+	if ( where_.z <= 0.0 || any( u < vec2f( 0.0 ) ) || any( u > vec2f( 1.0 ) ) ) { return vec4f( 0.0 ); }
+	return textureSampleLevel( picture, smooth_round, u, log2( max( wide * f32( textureDimensions( picture ).x ) / where_.z, 1.0 ) ) );
 
 }
 
@@ -245,7 +272,8 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 	let high = c / max( spread * length( away ), 1e-9 );
 	let stood = hidden( c, r );
 	let shake = unit3( vec3u( vec2u( p.place.xy ), 7u ) );
-	let open = unshaded( p.at.xy, W.toward.w - p.at.z );
+	let open = open_at( p.rest, 0.0 );		// (as it is on the water's surface)
+	let cloud = laid( silt, R.hung, p.rest, 0.0 ).x;
 	var above = vec3f( 0.0 );
 	var below = vec3f( 0.0 );
 
@@ -259,7 +287,7 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 		let l = 2.0 * o * m - v;
 		let up = dot( l, n );
 		let d = refract( - v, m, 1.0 / WATER );
-		let inner = under( p.at, d, fract( u.y + 0.37 * u.x ) );
+		let inner = under( p.at, d, fract( u.y + 0.37 * u.x ), cloud );
 		if ( up > 0.0 ) { above += F * ( 1.0 + stood ) / ( 1.0 + stood + hidden( up, r ) ) * met( p.at, l, inner, fract( u.zxy + vec3f( 0.31, 0.57, 0.83 ) * f32( i + 1u ) + u.y ) ); }
 		below += ( 1.0 - F ) * ( 1.0 + stood ) / ( 1.0 + stood + hidden( - dot( d, n ), r ) ) * inner;
 
@@ -267,9 +295,10 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 
 	above /= f32( L.facets );
 	below /= f32( L.facets );
-	let foam = froth_at( p.rest, 0.5 * wide ) * L.parts.w;
+	var foam = froth_at( p.rest, 0.5 * wide ) * vec4f( L.parts.ww, 1.0, 1.0 );
+	let crumbs = laid( rings, R.rings, p.rest, 0.5 * wide );
 	let shoal = p.facing.w;
-	if ( foam.y > 0.0 ) { below = mix( below, ( 1.0 - fresnel( c, WATER ) ) * mix( L.milk.rgb, L.over.rgb, shoal ) * lit( vec3f( 0.0, 0.0, 1.0 ), open ), foam.y ); }
+	if ( foam.y > 0.0 ) { below = mix( below, ( 1.0 - fresnel( c, WATER ) ) * mix( L.milk.rgb, L.over.rgb, shoal ) * lit( p.at, p.rest, vec3f( 0.0, 0.0, 1.0 ), face, open ), foam.y ); }
 	var light = L.parts.x * above + L.parts.y * below;
 
 	// The sun. Its disc is as wide as if the facets that show it were a little more spread.
@@ -281,11 +310,14 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 		let m = normalize( v + s );
 		let o = dot( v, m );
 		let R = r + L.toward.w * L.toward.w / ( 2.0 * max( o, 0.05 ) );
-		light += open * L.parts.z * L.sunlight.rgb * fresnel( o, WATER ) * facets( dot( n, m ), R ) / ( 4.0 * c * ( 1.0 + hidden( c, R ) + hidden( up, R ) ) );
+		light += open.x * exp( - crossed_at( p.at ) ) * L.parts.z * L.sunlight.rgb * fresnel( o, WATER ) * facets( dot( n, m ), R ) / ( 4.0 * c * ( 1.0 + hidden( c, R ) + hidden( up, R ) ) );
 
 	}
 
-	if ( foam.x > 0.0 ) { light = mix( light, mix( mix( L.thin.rgb, L.over.rgb, shoal ), L.white.rgb, foam.w ) * lit( face, open ), foam.x ); }
+	// A large bubble is a film that shows the water, in a ring that does not; a crumb is white, and stands up from the water, so that a low
+	// sun lights one side of it.
+	foam.x = max( foam.x * ( 1.0 - 0.7 * crumbs.x ), 0.8 * crumbs.y * L.parts.w );
+	if ( foam.x > 0.0 ) { light = mix( light, mix( mix( L.thin.rgb, L.over.rgb, shoal ), L.white.rgb, foam.w ) * lit( p.at, p.rest, normalize( face - vec3f( crumbs.zw, 0.0 ) ), face, open ), foam.x ); }
 	return shows * vec4f( through_air( A, light, - v, far ), 1.0 );
 
 }

@@ -42,7 +42,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 			if ( below ) {
 
-				light = mix( B.deep.rgb, light, fresnel( z, 1.34 ) );
+				light = mix( B.deep.rgb, light, fresnel( z, WATER ) );
 				d.z = - d.z;
 
 			}

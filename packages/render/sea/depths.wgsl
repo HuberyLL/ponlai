@@ -21,7 +21,6 @@ struct Depths {
 
 const RINGS = 64u;
 const ROUND = 48u;
-const WATER = 1.34;
 
 @compute @workgroup_size( 8 )
 fn main( @builtin( global_invocation_id ) id: vec3u ) {

@@ -1,7 +1,7 @@
 // The open sea: the waves of a weather, drawn once from the seed, and their sums at a moment as textures that any kernel or
 // picture reads (read.wgsl). The same seed and the same moment give the same sea, whatever came before.
 import { TEXTURE, type GpuBuffer, type GpuTexture } from '../light/Gpu.ts';
-import { level, pyramid, type Block, type Kernels } from './Kernels.ts';
+import { level, pyramid, type Block, type Kernels, type Work } from './Kernels.ts';
 import { TILE_CUTS, TILE_SIZES, TILE_TURNS, type Weather } from './weathers.ts';
 
 const N = 512, TILES = TILE_SIZES.length, LEVELS = 10, FIELDS = 5, TAU = 2 * Math.PI;
@@ -34,7 +34,8 @@ export class Waves {
 	time = 0;
 
 	private readonly amplitude: GpuBuffer;
-	private readonly sums: GpuBuffer;
+	/** the same as `shape` holds, but not pulled together, one field after the other: what a shore's edge is fed with (rim.wgsl) */
+	readonly sums: GpuBuffer;
 	private readonly tiles: Block[];
 
 	private constructor( private readonly kernels: Kernels, readonly options: WavesOptions ) {
@@ -100,15 +101,24 @@ export class Waves {
 	/** The whole sea at a moment. */
 	at( time: number ): this {
 
-		const { kernels, sums, amplitude: drawn, shape, slope, options: { sharp = 1 } } = this, work = kernels.work( 'move the waves' ), move = kernels.kernel( 'waves.wgsl', 'move_on' ), add = kernels.kernel( 'fft.wgsl' ), halve = kernels.kernel( 'maps.wgsl', 'halve' );
+		const work = this.kernels.work( 'move the waves' );
+		this.move( work, time );
+		work.go();
+		return this;
+
+	}
+
+	/** The same as a part of other work. `maps`: the textures too, not only the sums. */
+	move( work: Work, time: number, { maps: all = true } = {} ): void {
+
+		const { kernels, sums, amplitude: drawn, shape, slope, options: { sharp = 1 } } = this, move = kernels.kernel( 'waves.wgsl', 'move_on' ), add = kernels.kernel( 'fft.wgsl' ), halve = kernels.kernel( 'maps.wgsl', 'halve' );
 		for ( const P of this.tiles ) work.run( move, { P, M: { time, sharp, fields: FIELDS }, amplitude: drawn, sums }, N / 8, N / 8 );
 		const lines = FIELDS * TILES * N;
 		for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines }, sums }, Math.min( lines, 1024 ), lines / 1024 );
+		this.time = time;
+		if ( ! all ) return;
 		work.run( kernels.kernel( 'maps.wgsl', 'gather' ), { S: { n: N, a: 0, b: 0, c: 0 }, sums, shape: level( shape, 0 ), slope: level( slope, 0 ) }, N / 8, N / 8, TILES );
 		for ( let l = 1; l < LEVELS; l ++ ) for ( const maps of [ shape, slope ] ) work.run( halve, { large: level( maps, l - 1 ), small: level( maps, l ) }, Math.max( N >> l, 8 ) / 8, Math.max( N >> l, 8 ) / 8, TILES );
-		work.go();
-		this.time = time;
-		return this;
 
 	}
 
