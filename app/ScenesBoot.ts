@@ -30,6 +30,12 @@ if ( query.get( 'scene' ) === 'detail' ) {
 	const { startWood } = await import( './scenes/wood/WoodPage.ts' );
 	await startWood( query.get( 'place' ) ?? '' );
 
+} else if ( query.get( 'scene' ) === 'sky' ) {
+
+	// (the new sky draws a frame of its own)
+	const { startSky } = await import( './scenes/sky/SkyPage.ts' );
+	await startSky( query.get( 'place' ) ?? '' );
+
 } else {
 
 	const { startScenePage } = await import( './scenes/ScenePage.ts' );
