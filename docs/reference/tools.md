@@ -159,6 +159,8 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Real-browser regression checks of the built app on a production preview | `tools/island/verify-scene.mjs` |
 | Build the ground's, the moon's and the Milky Way's textures and the star list | `tools/island/build-ground-textures.py`, `tools/island/build-moon-textures.py`, `tools/island/build-milky-way.py`, `tools/island/build-star-catalog.mjs` |
 | How a rock face or a loose ground of `packages/island/ground/` comes out on a shape or a whole land: grown there and written as raw arrays, to be looked at in Blender | `tools/island/ground/export.mjs` |
+| Grow corals, sponges, anemones and shells one at a time and write them as raw arrays for Blender, a variant of their numbers too (`--variants`), and how much light each small patch gives off by night (`--gives`) | `tools/island/reef/export.mjs` |
+| Grow a stretch of sea floor, with everything that stands on it, and write it as raw arrays for Blender; the places it knows are `tools/island/reef/places.mjs` | `tools/island/reef/scene.mjs` |
 
 ## Game: the game's tools (`tools/game/`)
 

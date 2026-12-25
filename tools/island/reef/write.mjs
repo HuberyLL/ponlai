@@ -6,9 +6,15 @@ import { join } from 'node:path';
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
 const { PLACED } = await import( `${ root }render/reef/Colony.ts` );
 const { float32Of } = await import( `${ root }render/util/Growing.ts` );
+const { givesOff } = await import( `${ root }render/reef/Glow.ts` );
 
-/** Writes `colony` to the folder `dir`. `lit( x, y, z )`: how far each place of it is lit by night, for a thing so large that this changes over it. */
-export function writeColony( colony, { name, seed, dir, stamp, surfaces, lit } ) {
+/**
+ * Writes `colony` to the folder `dir`. `lit( x, y, z )`: how far each place of it is lit by night, for a
+ * thing so large that this changes over it. `gives`: if given, gives.json beside it says how much light each
+ * patch of it so many metres across gives off by night, for whoever carries light from place to place:
+ * a list of [ x, y, z, the way it faces x, y, z, square metres, red, green, blue ], those that give none left out.
+ */
+export function writeColony( colony, { name, seed, dir, stamp, surfaces, lit, gives } ) {
 
 	mkdirSync( dir, { recursive: true } );
 	const chunks = [];
@@ -36,6 +42,7 @@ export function writeColony( colony, { name, seed, dir, stamp, surfaces, lit } )
 	for ( const array of chunks ) writeSync( file, array );
 	closeSync( file );
 	writeFileSync( join( dir, 'plant.json' ), JSON.stringify( { name, seed: Number( seed ), stamp, height, footprint, triangles, mesh, kinds, placed, placedLit, surfaces } ) );
+	if ( gives ) writeFileSync( join( dir, 'gives.json' ), JSON.stringify( givesOff( colony, surfaces, gives, lit ).filter( ( p ) => Math.max( ...p.light ) > 0 ).map( ( { at, faces, area, light } ) => [ ...at, ...faces, area, ...light ].map( ( v ) => Number( v.toPrecision( 4 ) ) ) ) ) );
 	console.log( `${ name }:${ seed } ${ height.toFixed( 2 ) } m high, ${ footprint.toFixed( 2 ) } m round, ${ JSON.stringify( triangles ) }${ placed ? `, ${ placed[ 1 ] / PLACED } times one of ${ kinds.length } kinds (${ kinds.reduce( ( sum, k ) => sum + Object.values( count( k ) ).reduce( ( a, b ) => a + b, 0 ), 0 ) } triangles)` : '' }, ${ ( end / 1048576 ).toFixed( 0 ) } MB` );
 
 }
