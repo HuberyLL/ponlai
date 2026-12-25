@@ -11,14 +11,17 @@
 //    same whichever parts were grown before it.
 // 3. `floating` is `pillars` with two events added and one law changed, and up to the first of those
 //    events both are the same ground to the last bit.
-// 4. Where what nothing holds falls, nothing hangs: every stone of a stretch of towers, sampled each
-//    metre, is joined to the ground. A single sample may be a bump whose root is thinner than that.
+// 4. Where what nothing holds falls, nothing hangs: every stone of a stretch of towers, and of a roof
+//    that stands between two pits, sampled each metre, is joined to the ground. A single sample may be
+//    a bump whose root is thinner than that.
+// 5. What an eruption lays is all there, to the hundredth part, is rock of its own kind, and has the
+//    rock from before under it.
 // `--prove` plants the fault that each of them is for and fails unless the check finds it.
 //
 // Output: a line per check, then the digest of each recipe: the first level and six parts. Two
 // machines that print the same digests grow the same ground.
 //
-// GPU lock and browser: neither. Cost: about a minute.
+// GPU lock and browser: neither. Cost: about two minutes.
 //
 // Exit codes: 0 everything passes; 1 a failure (listed) or a bad option.
 import '../kit/help.mjs';
@@ -27,8 +30,9 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { growGround, growPart, growWorld, partsFor } from '../../packages/terrain/kernel/evaluate.ts';
+import { growGround, growPart, growWorld, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
+import { cellAt } from '../../packages/terrain/kernel/chart.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { growArea, growFirst } from './grow.mjs';
@@ -75,7 +79,7 @@ const digests = prove ? [] : Object.keys( recipes ).map( ( name ) => promisify( 
 }
 
 // 2. areas and order
-const AREAS = { mountains: [ - 400, - 300, 0, 100 ], pillars: [ 1900, 700, 2300, 1100 ], floating: [ 1900, 500, 2900, 1300 ] };
+const AREAS = { mountains: [ - 400, - 300, 0, 100 ], pillars: [ 1900, 700, 2300, 1100 ], floating: [ 1900, 500, 2900, 1300 ], caves: [ - 1250, - 2010, - 950, - 1710 ], volcano: [ - 100, - 100, 300, 300 ], caldera: [ 0, 0, 400, 400 ] };
 const toArea = ( [ x0, z0, x1, z1 ] ) => ( { x0, z0, x1, z1 } );
 for ( const [ name, recipe ] of Object.entries( recipes ) ) {
 
@@ -99,7 +103,7 @@ for ( const [ name, recipe ] of Object.entries( recipes ) ) {
 		grounds.push( growGround( world, area, prove && area === b ? parts.filter( ( p ) => p.id % 3 ) : parts ) );
 
 	}
-	const faults = [], { chart: { rock, low }, pieces } = grounds[ 0 ], lo = low.reduce( ( m, y ) => Math.min( m, y ), Infinity ), hi = pieces.reduce( ( m, p ) => Math.max( m, p.at[ 1 ] + p.reach ), rock.reduce( ( m, y ) => Math.max( m, y ), - Infinity ) ) + 10;
+	const faults = [], { chart: { rock, low }, pieces, hollows } = grounds[ 0 ], lo = hollows.reduce( ( m, { line } ) => Math.min( m, line[ 1 ] ), low.reduce( ( m, y ) => Math.min( m, y ), Infinity ) ), hi = pieces.reduce( ( m, p ) => Math.max( m, p.at[ 1 ] + p.reach ), rock.reduce( ( m, y ) => Math.max( m, y ), - Infinity ) ) + 10;
 	let places = 0, close = 0;
 	for ( let z = b.z0 + 0.5; z < a.z1; z += 9.3 ) for ( let x = b.x0 + 0.5; x < a.x1; x += 9.3 ) for ( let y = lo; y < hi; y += 6.7 ) {
 
@@ -145,9 +149,9 @@ for ( const [ name, recipe ] of Object.entries( recipes ) ) {
 }
 
 // 4. nothing hangs
-{
+for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 'towers' ], [ 'caves', [ - 1180, - 2060, - 1020, - 1900 ], 'pits and the roof between them' ] ] ) {
 
-	const a = toArea( [ 2220, 520, 2380, 680 ] ), { world, parts } = await growArea( recipes.pillars, a ), g = growGround( world, a, parts ), n = a.x1 - a.x0, spans = [];
+	const a = toArea( corners ), { world, parts } = await growArea( recipes[ name ], a ), g = growGround( world, a, parts ), n = a.x1 - a.x0, spans = [];
 	for ( let c = 0; c < n * n; c ++ ) {
 
 		const s = new Float64Array( 2 );
@@ -179,7 +183,25 @@ for ( const [ name, recipe ] of Object.entries( recipes ) ) {
 	const ground = take( spans.map( ( _, c ) => c ) ), faults = [];
 	// one that the edge of the area cuts may be held outside
 	for ( let c = 0; c < rock.length; c ++ ) if ( rock[ c ] ) { const p = take( [ c ] ); if ( p.size > 1 && ! p.cut ) faults.push( `${ p.size } m3 at ${ p.at.join( ', ' ) }` ); }
-	expect( faults, `pillars: nothing hangs in ${ n } m by ${ n } m of towers, ${ ( ground.size / 1e6 ).toFixed( 1 ) } million m3 of rock` );
+	expect( faults, `${ name }: nothing hangs in ${ n } m by ${ n } m of ${ what }, ${ ( ground.size / 1e6 ).toFixed( 1 ) } million m3 of rock` );
+
+}
+
+// 5. laid matter
+{
+
+	const act = { do: 'erupt', vents: [ { at: [ 0, 0 ], wide: 0, deep: 0, share: 1 } ], ash: { of: 'ash', volume: 1e7, half: 60 }, lava: { of: 'lava', volume: 2e8, flow: 5e6, stiff: 10 } };
+	const on = ( eras ) => ( { ...recipes.volcano, size: 4096, start: 0, laws: { ...recipes.volcano.laws, sea: null }, levels: [ { cell: 16, eras } ] } ), recipe = on( [ { years: 1e4, steps: 5, acts: [ act ] } ] );
+	// the fault: a tenth of it is lost
+	const { erupt } = makers.processes, leaky = { ...makers, processes: { ...makers.processes, erupt: ( n ) => { const p = erupt( n ); return { ...p, step( c, ...rest ) { const old = c.rock.slice(); p.step( c, ...rest ); c.rock.forEach( ( y, k ) => { c.rock[ k ] = old[ k ] + 0.9 * ( y - old[ k ] ); } ); } }; } } };
+	const { chart } = growWorld( recipe, prove ? leaky : makers ), before = growWorld( on( [] ), makers ).chart.rock;
+	const laid = chart.rock.reduce( ( sum, y, k ) => sum + y - before[ k ], 0 ) * chart.cell ** 2, asked = act.ash.volume + act.lava.volume;
+	// the last flow may be more than was left to come, and no flow is larger than 3.25 times the usual one
+	expect( laid < 0.99 * asked || laid > asked + 3.25 * act.lava.flow ? [ `${ ( laid / 1e6 ).toFixed( 1 ) } of ${ ( asked / 1e6 ).toFixed( 1 ) } million m3` ] : [], `what comes up through a vent is all there: ${ ( laid / 1e6 ).toFixed( 1 ) } million m3 where ${ ( asked / 1e6 ).toFixed( 1 ) } were to come` );
+	// ash fell last, and at the vent there is most of it. The fault: a rock that knows nothing of what was laid
+	const { rock } = settingOf( prove ? { ...recipe, lays: undefined } : recipe, makers, chart ), top = chart.rock[ cellAt( chart, 40, 40 ) ], faults = [];
+	for ( const [ y, kind ] of [ [ top - 1, recipe.lays.ash ], [ - 30, recipe.rock ] ] ) { const s = rock.stands( 40, y, 40, 1 ); if ( s < 0.5 * kind.stands || s > 1.5 * kind.stands ) faults.push( `at ${ y.toFixed( 0 ) } m it holds a wall of ${ s.toFixed( 1 ) } m where ${ kind.stands } was to be` ); }
+	expect( faults, 'what was laid is rock of its own kind, and the rock from before is under it' );
 
 }
 

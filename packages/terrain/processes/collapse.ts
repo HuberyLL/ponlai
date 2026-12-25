@@ -229,12 +229,16 @@ function blocks( chart: Chart, b: Blocks, set: Setting, years: number, s: Scratc
 
 }
 
+/** rock that holds a free wall of this height is rough all over, metres */
+const FIRM = 2;
+
 /** Metres of rock lost at one spot: soft beds step back, and pieces between the fine cracks have dropped out. */
 function chips( set: Setting, { x, y, z, i, j, u, v }: Spot, width: number ): number {
 
 	const { rock, seed } = set, k = rock.bed( x, y, z ), hard = rock.hardness( k );
 	const rough = ( width < 2 ? 0.35 * noise3( x / 2.3, y / 1.7, z / 2.3, seed + 5 ) : 0 ) + 0.55 * noise3( x / 6.1, y / 9.7, z / 6.1, seed + 9 );
-	if ( ! rock.cracks ) return 1.1 * ( 0.5 - hard ) + rough;
+	// what holds no wall holds no step either
+	if ( ! rock.cracks ) return ( 1.1 * ( 0.5 - hard ) + rough ) * Math.min( 1, rock.stands( x, y, z, width ) / FIRM );
 	// a block parts into thirds, and what drops out of one is one bed thick, or four, or seven
 	const p = 3 * i + clamp( Math.floor( 3 * u ), 0, 2 ), q = 3 * j + clamp( Math.floor( 3 * v ), 0, 2 );
 	let sum = 1.2 * clamp( 0.8 - hard, 0, 1 ) + rough;
