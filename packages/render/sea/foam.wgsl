@@ -30,8 +30,9 @@ struct Foam {
 	sharp: f32,			// 0 … 1: how much a thread's edge is held together against the grid's blur
 	keep: f32,			// 0 … 1: how much of the stirring that a shallow depth takes from the large boils goes to the small ones
 	swept: f32,			// how long a small boil rides with the larger ones before another takes its place, s
+	broad: f32,			// how much broader than twice the depth a boil can be
 	filmy: f32,			// how much is left of the smallest boils' strength in water too shallow even for them
-	slip: f32,			// carry.wgsl's: how much faster than a film the foam on it runs
+	slip: f32,			// how much faster than a film the foam on it runs: the ground holds back the water that is near it
 	drags: f32,			// how much air a sheet of water holds, in its own depths, once it is stirred harder than its weight can keep it whole
 	since: f32,			// how long before the step's end this part of it is, s: what is here at the end was that much upstream
 	band: array<vec4f, 4>,	// the boils by size, the largest first: the side of a tile, the size in its middle, its share of the strength, how much longer they are than broad
@@ -43,7 +44,7 @@ struct Foam {
 @group( 0 ) @binding( 3 ) var<storage, read> boils: array<vec2f>;		// a tile for each band
 @group( 0 ) @binding( 4 ) var<storage, read> flow: array<vec4f>;			// the water's velocity, the air and the stir that what breaks here holds; air below 0 where the ground is bare
 @group( 0 ) @binding( 5 ) var<storage, read> deep: array<vec2f>;		// the water's depth, 0 where the ground is bare, and the depth that the water's own cells hold there; or one value for all of it
-@group( 0 ) @binding( 6 ) var<storage, read_write> sides: array<vec2f>;	// how fast the boils sweep the layer across a cell's right and upper sides, m/s
+@group( 0 ) @binding( 6 ) var<storage, read_write> sides: array<vec2f>;	// how fast the layer crosses a cell's right and upper sides, beyond the water's own speed, m/s
 @group( 0 ) @binding( 7 ) var<storage, read> before: array<vec2f>;		// both a step ago
 
 const BOILS: u32 = 512u;
@@ -95,8 +96,8 @@ fn band_at( y: vec2f, b: u32, h: f32 ) -> vec2f {
 
 }
 
-// The boils' velocity in water stirred to the speed `s`. No boil is larger than about twice the water's depth; what the large ones
-// cannot have of the stirring, the smaller ones get. Foam's water carries a film that will not be spread by a weak push, least of
+// The boils' velocity in water stirred to the speed `s`. No boil is much larger than the water is deep ( `broad` ); what the large
+// ones cannot have of the stirring, the smaller ones get. Foam's water carries a film that will not be spread by a weak push, least of
 // all by a small one: as the stirring dies the small boils stop first, and the large ones go on to draw the foam into long threads.
 // Small boils ride on the large ones; were they to stand still, foam would pass from one to the next and be shaken to crumbs
 // instead of drawn out. So each is looked up where it was a moment ago, and before that is too long ago another takes over.
@@ -109,7 +110,7 @@ fn boil_at( x: vec2f, h: f32, s: f32 ) -> vec2f {
 
 	for ( var b = 0u; b < BANDS; b ++ ) {
 
-		let fits = smoothstep( 0.5, 1.5, 2.0 * h / P.band[ b ].y );
+		let fits = smoothstep( 0.5, 1.5, P.broad * 2.0 * h / P.band[ b ].y );
 		let last = b == BANDS - 1u;
 		share[ b ] = P.band[ b ].z * select( fits, max( fits, P.filmy ), last );
 		whole[ b ] = P.band[ b ].z * select( fits, 1.0, last );
@@ -158,6 +159,17 @@ fn limited( a: f32, b: f32 ) -> f32 {
 
 }
 
+// What floats runs ahead of a film. Before it is only bare ground, so it gathers at the film's edge: the white line that a wave draws
+// on the sand. It is moved with the boils' push, from cell to cell, for a heap grows only where nothing is lost on the way.
+fn ahead_at( q: vec2i, d: vec2i ) -> vec2f {
+
+	let a = flow_at( q );
+	let b = flow_at( q + d );
+	if ( a.z < 0.0 || b.z < 0.0 ) { return vec2f( 0.0 ); }
+	return 0.5 * ( a.xy * slips( P.slip, depth_at( q ) ) + b.xy * slips( P.slip, depth_at( q + d ) ) );
+
+}
+
 // The boils change slowly, so what they do on each side of a cell is worked out once for all parts of a step.
 @compute @workgroup_size( 8, 8 )
 fn sweep( @builtin( global_invocation_id ) id: vec3u ) {
@@ -184,7 +196,7 @@ fn sweep( @builtin( global_invocation_id ) id: vec3u ) {
 
 	}
 
-	sides[ id.y * P.cells.x + id.x ] = u / f32( parts );
+	sides[ id.y * P.cells.x + id.x ] = u / f32( parts ) + vec2f( ahead_at( q, vec2i( 1, 0 ) ).x, ahead_at( q, vec2i( 0, 1 ) ).y );
 
 }
 
@@ -252,17 +264,9 @@ fn curve( f: f32 ) -> vec4f {
 
 }
 
-// What the foam on a film has in speed beyond the film's own.
-fn ahead_at( q: vec2i ) -> vec2f {
-
-	let more = slips( P.slip, depth_at( q ) );
-	return flow_at( q ).xy * more / ( 1.0 + more );
-
-}
-
 // The water carries everything along, however fast it runs: what is here now was upstream a moment ago. The flow that draws the foam
 // together deepens the water under it as well, so the layer is carried as a share of the depth: told from the flow alone, a hollow
-// that a film runs into for ever would gather foam that nothing has made. Only what foam runs ahead of its film heaps it up beyond that.
+// that a film runs into for ever would gather foam that nothing has made.
 // The depth is that of the cells that moved the water: over the edges of a rock the true one jumps, and the flow knows nothing of it.
 // The air and the stirring are the water's own and never grow on the way. What lies on bare ground stays there: water that has bare
 // ground upstream holds what the last water on the way there holds. If each step fetched foam from the ground, it would fetch the
@@ -350,8 +354,7 @@ fn drift( @builtin( global_invocation_id ) id: vec3u ) {
 	}
 
 	let h = deep[ i ].y + FILM;
-	let gather = ( ahead_at( q + vec2i( 1, 0 ) ).x - ahead_at( q - vec2i( 1, 0 ) ).x + ahead_at( q + vec2i( 0, 1 ) ).y - ahead_at( q - vec2i( 0, 1 ) ).y ) / ( 2.0 * P.cell );
-	let layer = clamp( s.x / stood, share.x, share.y ) * h * exp( - P.dt * clamp( gather, - 20.0, 20.0 ) );
+	let layer = clamp( s.x / stood, share.x, share.y ) * h;
 	next[ i ] = vec4f( min( layer, max( s.x, P.most * P.full ) ), s.y * min( h / stood, 1.0 ), s.zw );
 
 }

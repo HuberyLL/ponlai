@@ -22,7 +22,6 @@ struct Carry {
 	torn: f32,				// the mixing length, as a share of the depth, by which water that shears stirs itself
 	lip: f32,				// a front holds air only where it rises faster than this share of its wave's speed: at its foremost part
 	ride: vec2f,			// how the fronts run, m/s: their lumps ride with them
-	slip: f32,				// how much faster than the whole depth its upper side runs where the water is a film: the ground holds back what is near it
 	beats: f32,				// metres of air that the spray beats into the water for each drop that has fallen on a m² of late ( spray.wgsl )
 	rubs: f32,				// the stirring that the ground makes in the water running over it, as a share of its speed squared
 };
@@ -32,7 +31,7 @@ struct Carry {
 @group( 0 ) @binding( 2 ) var<storage, read> front: array<vec2f>;		// shore.wgsl's
 @group( 0 ) @binding( 3 ) var<storage, read> ground: array<f32>;		// the height under each cell of foam
 @group( 0 ) @binding( 4 ) var<storage, read_write> flow: array<vec4f>;
-@group( 0 ) @binding( 5 ) var<storage, read_write> wet: array<vec2f>;	// shine, darkness
+@group( 0 ) @binding( 5 ) var<storage, read_write> wet: array<vec2f>;	// shine, darkness; all of it shines at the start, or the first step takes the whole sea for the tip of a wash
 @group( 0 ) @binding( 6 ) var<storage, read_write> deep: array<vec2f>;	// the water's depth over that ground, 0 where it is bare; and the depth that the shore's cells hold there
 @group( 0 ) @binding( 7 ) var<storage, read> landed: array<u32>;		// spray.wgsl's: drops in units of 1/256
 
@@ -80,13 +79,16 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let steep = length( fall );
 	var h = w.x - ground[ at ] + clings( w.x, w.y, ground[ at ], steep );
 
+	// The thinnest films come and go from step to step. Ground is bare when nothing has run over it for a moment.
+	let bare = exp( - 0.1 / P.film );
+	var tip = 0.0;
+
 	if ( h < P.dry ) {
 
 		// What the water left shines for a while, stays dark for longer.
 		wet[ at ] *= exp( - P.dt / vec2f( P.film, P.damp ) );
 
-		// The thinnest films come and go from step to step. Ground is bare when nothing has run over it for a moment.
-		if ( wet[ at ].x < exp( - 0.1 / P.film ) ) {
+		if ( wet[ at ].x < bare ) {
 
 			deep[ at ] = vec2f( 0.0 );
 			flow[ at ] = vec4f( 0.0, 0.0, - 1.0, 0.0 );
@@ -96,6 +98,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	} else {
 
+		tip = select( 0.0, 1.0, wet[ at ].x < bare );
 		wet[ at ] = vec2f( 1.0 );
 
 	}
@@ -139,7 +142,8 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let own = P.torn * min( h, 1.0 ) * shear;
 	// Spray that falls back comes down in gouts, and each drives air under and stirs the water it hits.
 	let beaten = min( P.beats * fell / ( 256.0 * P.from_cell * P.from_cell ) * clamp( 0.8 + 0.7 * lobe + 0.5 * tooth, 0.0, 2.0 ), 1.0 );
-	// What floats runs ahead of a film, and gathers at its edge: the white line that a wave draws on the sand.
-	flow[ at ] = vec4f( w.zw * ( 1.0 + slips( P.slip, h ) ), max( P.air * force, beaten ), max( max( P.stir * pace * pace * force, own * own ), max( 0.5 * beaten, P.rubs * dot( w.zw, w.zw ) ) ) );
+	// The tip of a film that runs out over bare ground is a front too, a small one: what comes from behind rolls over it.
+	tip *= smoothstep( 0.3, 1.0, length( w.zw ) );
+	flow[ at ] = vec4f( w.zw, max( P.air * max( force, tip ), beaten ), max( max( P.stir * pace * pace * force, own * own ), max( 0.5 * beaten, P.rubs * dot( w.zw, w.zw ) ) ) );
 
 }

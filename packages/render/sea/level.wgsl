@@ -1,6 +1,7 @@
 // level.wgsl: the shore's water (shore.wgsl) made ready to be drawn: the surface's height, run on level under the dry ground
 // beside it so that the water's edge falls where the finest ground says and not where a cell ends; the depth; the velocity in
-// the cells' middles.
+// the cells' middles, run on as well: were it none there, all that is read between the cells would slow down towards the edge, and
+// what floats would never come up to the tip of a wash.
 
 struct Level {
 	cells: vec2u,
@@ -46,6 +47,7 @@ fn run_on( @builtin( global_invocation_id ) id: vec3u ) {
 	if ( s.y < 0.0 ) {
 
 		var sum = 0.0;
+		var flow = vec2f( 0.0 );
 		var n = 0.0;
 
 		for ( var v = - 1; v < 2; v ++ ) {
@@ -53,14 +55,14 @@ fn run_on( @builtin( global_invocation_id ) id: vec3u ) {
 			for ( var u = - 1; u < 2; u ++ ) {
 
 				let k = last[ index( q + vec2i( u, v ) ) ];
-				if ( k.y >= 0.0 ) { sum += k.x; n += 1.0; }
+				if ( k.y >= 0.0 ) { sum += k.x; flow += k.zw; n += 1.0; }
 
 			}
 
 		}
 
 		// Under the ground beside the water, never above it.
-		if ( n > 0.0 ) { s = vec4f( min( sum / n, bed[ i ].x - 0.004 ), 0.0, 0.0, 0.0 ); }
+		if ( n > 0.0 ) { s = vec4f( min( sum / n, bed[ i ].x - 0.004 ), 0.0, flow / n ); }
 
 	}
 
