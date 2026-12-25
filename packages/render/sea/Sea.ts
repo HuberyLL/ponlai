@@ -1,0 +1,141 @@
+// A picture of the sea: what stands round it, the twins that the water mirrors, and the water's surface, summed over many passes.
+import { TEXTURE, type GpuTexture, type RenderPass } from '../light/Gpu.ts';
+import type { Depths, Shade } from './Depths.ts';
+import type { Cover } from './Foam.ts';
+import { wide, type Heaven } from './Heaven.ts';
+import type { Block, Drawer, Given, Kernels } from './Kernels.ts';
+import { into, NEARER, Picture, places } from './Picture.ts';
+import type { Sheet } from './Sheet.ts';
+import type { Vec, View } from './View.ts';
+import type { Shares, Waves } from './Waves.ts';
+
+/** A kind of water, told in the primaries of Rec. 2020 (Heaven.ts). */
+export interface WaterKind {
+	/** what a metre of it takes of a ray, and how soon its own light fills one */
+	absorb: Vec;
+	fill: Vec;
+	/** that light, as a share of what a white card in the open sends back */
+	deep: Vec;
+	/** colours, a screen's: of water full of bubbles; of a thin layer of foam; of both where the ground is close under them; of foam that lies thick */
+	milk?: Vec;
+	thin?: Vec;
+	over?: Vec;
+	white?: Vec;
+}
+
+type Set = ( drawer: Drawer, given: Given ) => void;
+
+/** The three ways to see what stands in and round the water: as it stands; its twin under the still level, which is what a mirror shows (mirrored.wgsl); what the still water shows of all that lies in it (sunken.wgsl). */
+export type Seen = 'standing' | 'twin' | 'sunken';
+
+/** Something in or round the water. It belongs to whoever builds the place; the sea only asks for it to be drawn. */
+export interface Standing {
+	/** what it can be asked for */
+	readonly seen: readonly Seen[];
+	/** how deep it reaches */
+	readonly low: number;
+	draw( pass: RenderPass, set: Set, how: Seen, given: { E: Block; A: Block } ): void;
+}
+
+/** How much of each part of the water's light is shown: what it mirrors, what comes through it, the sun's glints, its foam. */
+export interface Parts { mirrored?: number; through?: number; glints?: number; foam?: number }
+
+export interface Taken {
+	view: View;
+	heaven: Heaven;
+	water: WaterKind;
+	waves: Waves;
+	/** how much of each tile the grid carries; one below nothing is read for each pixel */
+	shares: Shares;
+	sheet: Sheet;
+	foam?: Cover;
+	standing?: readonly Standing[];
+	/** the light in the water, and what shades it */
+	depths: Depths;
+	shade?: Shade;
+	/** the still level */
+	level?: number;
+	passes: number;
+	/** facets of the water asked for each pixel in a pass */
+	facets: number;
+	parts?: Parts;
+}
+
+/** The least that a mirror's slopes vary: a grid without any waves would have no width of a glint at all. */
+const SMOOTHEST = 1e-8, SMOOTHEST_RIPPLED = 3e-4;
+/** Half the width of the sun's disc. */
+const SUN = 0.265 * Math.PI / 180;
+
+export const lightOf = ( water: WaterKind, heaven: Heaven ): Vec => [ 0, 1, 2 ].map( ( i ) => water.deep[ i ] * heaven.white[ i ] ) as unknown as Vec;
+
+export class Sea {
+
+	private readonly rooms = new Map<string, readonly GpuTexture[]>();
+
+	constructor( private readonly kernels: Kernels ) {}
+
+	/** Takes a picture: the light of each pixel, row by row from the top, four numbers to each. */
+	async take( { view, heaven, water, waves, shares, sheet, foam: cover, standing = [], depths, shade, level = 0, passes, facets, parts: { mirrored = 1, through = 1, glints = 1, foam = 1 } = {} }: Taken ): Promise<Float32Array<ArrayBuffer>> {
+
+		const { kernels } = this, { width, height } = view, which = ( how: Seen ) => standing.filter( ( s ) => s.seen.includes( how ) ), round = which( 'twin' ), inside = which( 'sunken' ), pad = round.length > 0 ? Math.ceil( width / 2 ) : 0, A = heaven.air, deep = lightOf( water, heaven ), rippled = shares.some( ( s ) => s < 0 ), slopes = waves.steepness.reduce( ( sum, s, t ) => sum + s * shares[ t ] ** 2, 0 );
+		// (waves show a little of what lies beside the picture; a mirror all that stands round it)
+		const edge = inside.length > 0 ? Math.ceil( width / 12 ) : 0, [ twinLight, twinDepth ] = this.room( 'twins', width + 2 * pad, height + 2 * pad ), [ sunkLight, sunkDepth ] = this.room( 'sunken', width + 2 * edge, height + 2 * edge ), picture = new Picture( kernels, width, height ), backdrop = kernels.drawer( 'sky.wgsl', { vertex: 'all_over', fragment: 'backdrop', targets: [ { format: 'rgba16float' } ], depth: { ...NEARER, depthWriteEnabled: false, depthCompare: 'always' } } );
+		const surface = kernels.drawer( 'water.wgsl', { targets: [ { format: 'rgba16float' } ], depth: NEARER } );
+		const L = {
+			toward: [ ...heaven.toward, SUN ], sunlight: [ ...heaven.sun, rippled ? SMOOTHEST_RIPPLED : SMOOTHEST ], absorb: [ ...water.absorb, heaven.sky[ 1 ] / ( Math.PI * heaven.white[ 1 ] ) ], fill: [ ...water.fill, Math.min( level - 1, ...inside.map( ( s ) => s.low ) ) ], deep: [ ...deep, 0 ],
+			milk: [ ...wide( water.milk ?? [ 0.05, 0.3, 0.36 ] ), 0 ], thin: [ ...wide( water.thin ?? [ 0.43, 0.68, 0.78 ] ), 0 ], over: [ ...wide( water.over ?? [ 0.46, 0.49, 0.59 ] ), 0 ], white: [ ...wide( water.white ?? [ 0.86, 0.88, 0.89 ] ), 0 ],
+			parts: [ mirrored, through, glints, foam ], facets, stands: ( round.length > 0 ? 1 : 0 ) + ( inside.length > 0 ? 2 : 0 ), slopes,
+		}, T = cover?.numbers ?? { field: new Array( 16 ).fill( 0 ), n: [ 1, 1 ], fields: 0, levels: 1 };
+		const light = depths.given( level, shade );
+		kernels.work( 'draw the twins' ).draw( into( [ twinLight ], twinDepth ), ( pass, set ) => round.forEach( ( s ) => s.draw( pass, set, 'twin', { E: view.eye( { pad, level } ), A } ) ) ).go();
+		let turn = 0;
+		for ( const shift of places( passes ) ) {
+
+			const work = kernels.work( 'take a picture' ), E = view.eye( { shift, pad, level, turn } );
+			if ( inside.length > 0 || turn === 0 ) work.draw( into( [ sunkLight ], sunkDepth ), ( pass, set ) => inside.forEach( ( s ) => s.draw( pass, set, 'sunken', { E: view.eye( { shift, pad: edge, level, turn } ), A } ) ) );
+			work.draw( picture.target, ( pass, set ) => {
+
+				set( backdrop, { S: heaven.numbers, A, E, photo: heaven.photo, smooth_round: heaven.smooth } );
+				pass.draw( 3 );
+				which( 'standing' ).forEach( ( s ) => s.draw( pass, set, 'standing', { E, A } ) );
+				sheet.draw( pass, set, surface, {
+					E, A, S: waves.sea( shares ), T, L: { ...L, pass_now: turn },
+					lost: waves.lost, slope: waves.slope, sky: heaven.map, bright: heaven.bright, smooth_round: heaven.smooth, mirrored: twinLight, mirrored_far: twinDepth, sunken: sunkLight, sunken_far: sunkDepth, W: light.W, shade: light.shade, cover: cover?.map ?? this.bare( 2 ),
+				} );
+
+			} );
+			picture.add( work );
+			work.go();
+			// (one pass after another: a long queue of them would keep the screen waiting)
+			if ( ++ turn % 4 === 0 ) await kernels.kit.device.queue.onSubmittedWorkDone();
+
+		}
+		const data = await picture.read();
+		picture.destroy();
+		return data;
+
+	}
+
+	/** A picture of nothing. */
+	private bare( layers: number ): GpuTexture {
+
+		return this.kept( `nothing ${ layers }`, () => [ this.kernels.kit.texture( 'nothing', 'rgba16float', [ 1, 1, layers ], TEXTURE.SAMPLED ) ] )[ 0 ];
+
+	}
+
+	/** Room for a view of what stands round the water or lies in it: its light, and how far it is. */
+	private room( what: string, width: number, height: number ): readonly GpuTexture[] {
+
+		const { kit } = this.kernels, usage = TEXTURE.TARGET | TEXTURE.SAMPLED;
+		return this.kept( `${ what } ${ width } ${ height }`, () => [ kit.texture( what, 'rgba16float', [ width, height ], usage ), kit.texture( `${ what } depth`, 'depth32float', [ width, height ], usage ) ] );
+
+	}
+
+	private kept( key: string, make: () => readonly GpuTexture[] ): readonly GpuTexture[] {
+
+		if ( ! this.rooms.has( key ) ) this.rooms.set( key, make() );
+		return this.rooms.get( key )!;
+
+	}
+
+}

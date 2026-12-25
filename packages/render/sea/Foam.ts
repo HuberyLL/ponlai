@@ -1,0 +1,269 @@
+// The one foam of the whole sea, on a field of cells that lies on the still sea or, near a shore, on the water that moves there
+// (foam.wgsl): what breaks gives it air and stirring, the boils of the stirred water sweep it into a net, and it bursts.
+import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit } from '../light/Gpu.ts';
+import { level, pour, type Block, type Kernels, type Work } from './Kernels.ts';
+import type { View } from './View.ts';
+import type { Shares, Waves } from './Waves.ts';
+
+const BANDS = 4, N = 512;
+
+/** How a field's foam behaves: the numbers of foam.wgsl that are not worked out from others. */
+export interface FoamLook {
+	boil: number; rise: number; calm: number; burst: number; thin: number; full: number; press: number; yields: number; most: number; way: number; grain: number; weak: number;
+	streak: number; skin: number; sharp: number; keep: number; swept: number; broad: number; filmy: number; slip: number; drags: number;
+}
+export interface BoilKind {
+	/** of the boils, as wave lengths, metres */
+	largest: number;
+	smallest: number;
+	/** the welling's share of their energy; how fast one a metre long changes; how much longer than broad they are */
+	spread: number;
+	pace: number;
+	long: number;
+	/** what the small ones get beyond the share that turbulence gives them, as a power of size */
+	lean: number;
+	seed: number;
+	/** into how many parts a step's boiling is cut: the boils cannot bring foam farther than a quarter of a cell in one */
+	subs: number;
+	/** for how many seconds the fine pattern in the foam goes with the water before it sets out anew; 0: there is none */
+	rides: number;
+}
+export interface FoamOptions extends Partial<FoamLook>, Partial<BoilKind> {
+	corner: readonly [ number, number ];
+	cells: readonly [ number, number ];
+	cell: number;
+}
+
+const LOOK: FoamLook = { boil: 1, rise: 0.8, calm: 1.2, burst: 0.12, thin: 6, full: 0.02, press: 0.0008, yields: 1, most: 2.5, way: 0, grain: 0.06, weak: 0, streak: 3.5, skin: 5e-5, sharp: 0, keep: 1, swept: 0, broad: 1, filmy: 1, slip: 0, drags: 0 };
+const BOILS: BoilKind = { largest: 6, smallest: 0.35, spread: 0.75, pace: 2.5, long: 1, lean: 0, seed: 5, subs: 1, rides: 0 };
+
+const pick = <T extends object>( of: T, given: Partial<T> ): T => Object.fromEntries( Object.entries( of ).map( ( [ k, v ] ) => [ k, given[ k as keyof T ] ?? v ] ) ) as T;
+
+export class Foam {
+
+	readonly corner: readonly [ number, number ];
+	readonly cells: readonly [ number, number ];
+	readonly cell: number;
+	readonly look: FoamLook;
+	readonly boils: BoilKind;
+	/** foam, air, stirring, weakness of each cell (foam.wgsl) */
+	state: GpuBuffer;
+	/** what the water does there: its velocity, the air and the stirring that what breaks holds */
+	readonly flow: GpuBuffer;
+	/** the boils' speed on each cell's right and upper sides */
+	readonly sides: GpuBuffer;
+	/** how far the water has come, twice (grain.wgsl) */
+	ways: GpuBuffer;
+	/** how deep the water is, and was a step ago; one value for all the open sea */
+	deep: GpuBuffer;
+	before: GpuBuffer;
+	time = 0;
+
+	private spare: GpuBuffer;
+	private spareWays: GpuBuffer | null;
+	private readonly tiles: { v: GpuBuffer; size: number; largest: number; smallest: number }[];
+	private readonly all: GpuBuffer;
+	private readonly band: number[][];
+
+	constructor( private readonly kernels: Kernels, { corner, cells, cell, ...rest }: FoamOptions ) {
+
+		const { kit } = kernels, n = cells[ 0 ] * cells[ 1 ], boils = pick( BOILS, rest ), least = Math.max( boils.smallest, 3.5 * cell );
+		this.corner = corner;
+		this.cells = cells;
+		this.cell = cell;
+		this.look = pick( LOOK, rest );
+		this.boils = { ...boils, smallest: least, largest: Math.max( boils.largest, 6 * least ) };
+		const { largest, smallest, lean, long } = this.boils, sizes = Array.from( { length: BANDS + 1 }, ( _, i ) => largest * ( smallest / largest ) ** ( i / BANDS ) );
+		const shares = Array.from( { length: BANDS }, ( _, i ) => ( sizes[ i ] ** ( 2 / 3 ) - sizes[ i + 1 ] ** ( 2 / 3 ) ) * ( sizes[ i ] * sizes[ i + 1 ] ) ** ( - 0.5 * lean ) ), whole = shares.reduce( ( a, b ) => a + b );
+		this.tiles = shares.map( ( _, i ) => ( { v: kit.buffer( 'boils', N * N * 8 ), size: N * sizes[ i + 1 ] / 4, largest: sizes[ i ], smallest: sizes[ i + 1 ] } ) );
+		this.band = shares.map( ( e, i ) => [ this.tiles[ i ].size, Math.sqrt( sizes[ i ] * sizes[ i + 1 ] ), Math.sqrt( e / whole ), long ] );
+		this.all = kit.buffer( 'boils of all sizes', BANDS * N * N * 8 );
+		const room = ( label: string, bytes: number ) => kit.buffer( label, n * bytes );
+		this.state = room( 'foam', 16 );
+		this.spare = room( 'foam before', 16 );
+		this.flow = room( 'foam flow', 16 );
+		this.sides = room( 'foam sides', 8 );
+		this.ways = boils.rides ? room( 'foam ways', 16 ) : kit.buffer( 'foam ways', 16 );
+		this.spareWays = boils.rides ? room( 'foam ways before', 16 ) : null;
+		this.deep = this.before = kit.filled( 'foam depth', new Float32Array( [ 1e3, 1e3 ] ), BUFFER.STORAGE );
+
+	}
+
+	private numbers( dt: number, time: number, since: number ): Block {
+
+		return { cells: this.cells, cell: this.cell, dt, corner: this.corner, time, since, ...this.look, band: this.band };
+
+	}
+
+	/** One step on. `drift`: the water carries the foam along. */
+	step( work: Work, dt: number, { drift = false } = {} ): void {
+
+		const { kernels, cells, boils: { spread, pace, seed, subs, rides } } = this, [ x, y ] = [ cells[ 0 ] / 8, cells[ 1 ] / 8 ], boil = kernels.kernel( 'boils.wgsl' ), add = kernels.kernel( 'fft.wgsl' ), main = kernels.kernel( 'foam.wgsl' );
+		this.tiles.forEach( ( { v, size, largest, smallest }, i ) => {
+
+			work.run( boil, { P: { size, largest, smallest, spread, time: this.time, pace, n: N, seed: seed + 7 * i }, sums: v }, N / 8, N / 8 );
+			for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines: N }, sums: v }, N );
+
+		} );
+		this.tiles.forEach( ( { v }, i ) => work.copy( v, this.all, { at: i * N * N * 8 } ) );
+		const { flow, deep, before, sides } = this;
+		if ( drift ) {
+
+			work.run( kernels.kernel( 'foam.wgsl', 'drift' ), { P: this.numbers( dt, this.time, 0 ), last: this.state, next: this.spare, flow, deep, before }, x, y );
+			[ this.state, this.spare ] = [ this.spare, this.state ];
+
+		}
+		work.run( kernels.kernel( 'foam.wgsl', 'sweep' ), { P: this.numbers( dt, this.time, 0 ), last: this.state, boils: this.all, flow, deep, sides }, x, y );
+		for ( let q = 0; q < subs; q ++ ) {
+
+			work.run( main, { P: this.numbers( dt / subs, this.time + q * dt / subs, dt * ( 1 - ( q + 0.5 ) / subs ) ), last: this.state, next: this.spare, flow, deep, sides }, x, y );
+			[ this.state, this.spare ] = [ this.spare, this.state ];
+
+		}
+		if ( rides && this.spareWays ) {
+
+			work.run( kernels.kernel( 'grain.wgsl' ), { P: { cells, cell: this.cell, dt, time: this.time, anew: rides }, last: this.ways, next: this.spareWays, flow, sides }, x, y );
+			[ this.ways, this.spareWays ] = [ this.spareWays, this.ways ];
+
+		}
+		this.time += dt;
+
+	}
+
+	/** Lays foam that is there from the start. */
+	lay( state: Float32Array ): void {
+
+		pour( this.kernels.kit, this.state, state );
+
+	}
+
+	destroy(): void {
+
+		for ( const b of [ this.state, this.spare, this.flow, this.sides, this.ways, this.spareWays, this.all, this.deep, this.before, ...this.tiles.map( ( t ) => t.v ) ] ) b?.destroy();
+
+	}
+
+}
+
+/** How foam hides the water (cover.wgsl). */
+export interface CoverLook { white: number; whole: number; air: number; one: number; heaped: number; edge: number; grains: number; grainy: number; holed: number; ragged: number }
+const COVER: CoverLook = { white: 1e3, whole: 0.45, air: 0.06, one: 1, heaped: 3.5, edge: 2, grains: 0.045, grainy: 0, holed: 2, ragged: 0.012 };
+
+/** The foam of several fields, the finest first, as pictures to shade by: how much it covers, the bubbles under it, how thick it is, how heaped. */
+export class Cover {
+
+	readonly map: GpuTexture;
+	readonly levels: number;
+	private readonly look: CoverLook;
+
+	constructor( private readonly kernels: Kernels, readonly fields: readonly Foam[], look: Partial<CoverLook> = {} ) {
+
+		const [ w, h ] = fields[ 0 ].cells;
+		this.look = pick( COVER, look );
+		this.levels = Math.floor( Math.log2( Math.min( w, h ) ) ) - 1;
+		this.map = layers( kernels.kit, 'foam cover', [ w, h, Math.max( fields.length, 2 ) ], this.levels );
+
+	}
+
+	/** The fields as they are now. */
+	lay( work: Work ): this {
+
+		const { kernels, map, fields, look: { grains, grainy, ...look } } = this, [ w, h ] = fields[ 0 ].cells, main = kernels.kernel( 'cover.wgsl' ), halve = kernels.kernel( 'cover.wgsl', 'halve' );
+		fields.forEach( ( f, layer ) => work.run( main, { P: { cells: f.cells, layer, full: f.look.full, cell: f.cell, corner: f.corner, grains: Math.max( grains, 2.5 * f.cell ), grainy: f.boils.rides ? grainy : 0, time: f.time, anew: f.boils.rides || 1, ...look }, state: f.state, into: level( map, 0 ), ways: f.ways }, w / 8, h / 8 ) );
+		for ( let l = 1; l < this.levels; l ++ ) work.run( halve, { large: level( map, l - 1 ), small: level( map, l ) }, ( w >> l ) / 8, ( h >> l ) / 8, fields.length );
+		return this;
+
+	}
+
+	/** Where the fields lie, for drape.wgsl and water.wgsl. */
+	get numbers(): Block {
+
+		const { fields } = this;
+		return { field: Array.from( { length: 4 }, ( _, i ) => fields[ i ] ? [ ...fields[ i ].corner, fields[ i ].cell, 0 ] : [ 0, 0, 1, 0 ] ), n: fields[ 0 ].cells, fields: fields.length, levels: this.levels };
+
+	}
+
+	destroy(): void {
+
+		this.map.destroy();
+
+	}
+
+}
+
+function layers( kit: Kit, label: string, size: readonly number[], levels: number ): GpuTexture {
+
+	return kit.device.createTexture( { label, format: 'rgba16float', size, usage: TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, mipLevelCount: levels } );
+
+}
+
+/** What breaks on the open sea (whitecaps.wgsl). */
+export interface Breaking {
+	/** the area below which a crest spills: the higher, the more of them do */
+	limit: number;
+	/** metres of air that it holds then, and its stirring, m²/s² */
+	air?: number;
+	stir?: number;
+	/** the waves that count */
+	shares: Shares;
+	/** how much the limit differs along a front, and how far under it a crest spills with its full strength */
+	ragged?: number;
+	soon?: number;
+}
+
+/** The whitecaps before a camera: three fields one behind the other, the nearest the finest, and what has broken on them in the last seconds. */
+export class Whitecaps {
+
+	readonly fields: readonly Foam[];
+	readonly cover: Cover;
+	private time: number;
+
+	constructor( private readonly kernels: Kernels, private readonly waves: Waves, view: View, till: number, private readonly breaking: Breaking, { cells = 4096, sizes = [ 0.06, 0.18, 0.6 ], seconds = 14, look = {} as Partial<CoverLook> } = {} ) {
+
+		const [ x, y ] = view.ground( view.width / 2, view.height ), { at } = view.camera, near = [ x - at[ 0 ], y - at[ 1 ] ], far = Math.hypot( near[ 0 ], near[ 1 ] );
+		this.fields = sizes.map( ( cell ) => {
+
+			const side = cells * cell, corner = [ 0, 1 ].map( ( k ) => at[ k ] + near[ k ] * ( 1 + side * 0.47 / far ) - side / 2 ) as [ number, number ];
+			return new Foam( kernels, { corner, cells: [ cells, cells ], cell, yields: 0.08, burst: 0.3, rise: 1.5, smallest: 0.22, largest: 5, lean: 0.1, long: 2, way: waves.options.weather.way, weak: 1.5, grain: 0.25, spread: 0.35, sharp: 1, pace: 0.9, swept: 2, calm: 0.5, subs: 2 } );
+
+		} );
+		this.cover = new Cover( kernels, this.fields, { white: 0.25, one: 0.9, heaped: 5, ...look } );
+		this.time = till - seconds;
+
+	}
+
+	/** On to a moment, in steps of a thirtieth of a second. */
+	async go( till: number ): Promise<this> {
+
+		const { kernels, waves, fields, breaking: { limit, air = 0.8, stir = 0.25, shares, ragged = 0.03, soon = 0.06 } } = this, dt = 1 / 30, main = kernels.kernel( 'whitecaps.wgsl' );
+		for ( let n = 1; this.time < till - 1e-6; n ++ ) {
+
+			this.time += dt;
+			waves.at( this.time );
+			const work = kernels.work( 'whitecaps' );
+			for ( const f of fields ) {
+
+				work.run( main, { S: waves.sea( shares ), P: { cells: f.cells, cell: f.cell, limit, corner: f.corner, air, stir, way: waves.options.weather.way, ragged, soon }, shape: waves.shape, slope: waves.slope, flow: f.flow }, f.cells[ 0 ] / 8, f.cells[ 1 ] / 8 );
+				f.step( work, dt );
+
+			}
+			work.go();
+			if ( n % 16 === 0 ) await kernels.kit.device.queue.onSubmittedWorkDone();
+
+		}
+		const work = kernels.work( 'whitecaps cover' );
+		this.cover.lay( work );
+		work.go();
+		waves.at( till );
+		return this;
+
+	}
+
+	destroy(): void {
+
+		this.cover.destroy();
+		for ( const f of this.fields ) f.destroy();
+
+	}
+
+}

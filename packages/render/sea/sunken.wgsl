@@ -1,0 +1,88 @@
+// sunken.wgsl: what lies in the water, as its surface shows it.
+//
+// Still water bends every ray by the same rule, so each place under it has one spot of the surface through which the eye sees it.
+// Everything in the water is drawn once at those spots, by the same camera (`sunken`: the light it sends up; `sunken_far`: how long
+// the way to it is). Waves send a ray another way: it is followed on through the same picture until something stands before it.
+// So a stone, a fish and the ground are all one, and what a wave uncovers beside a stone is what is there.
+// A shader that uses `sunken_at` binds the two pictures and the camera as `E`.
+//!use eye.wgsl
+
+const DENSE = 1.34;			// how much slower light is in water
+
+// The spot of the still surface that shows the place p; one over the surface shows itself.
+fn window( E: Eye, p: vec3f ) -> vec3f {
+
+	let deep = E.up.w - p.z;
+	if ( deep <= 0.0 ) { return p; }
+
+	let high = max( E.at.z - E.up.w, 1e-3 );
+	let q = p.xy - E.at.xy;
+	let flat = length( q );
+	if ( flat < 1e-6 ) { return vec3f( p.xy, E.up.w ); }
+
+	// How far out it lies: Newton's way to the place where the two angles agree. Under water no ray runs flatter than so.
+	let least = max( flat - 1.1215 * deep, 0.0 );
+	var s = clamp( flat / ( 1.0 + deep / ( DENSE * high ) ), least, flat );
+
+	for ( var i = 0; i < 4; i ++ ) {
+
+		let a = inverseSqrt( s * s + high * high );
+		let b = inverseSqrt( ( flat - s ) * ( flat - s ) + deep * deep );
+		s = clamp( s - ( s * a - DENSE * ( flat - s ) * b ) / ( high * high * a * a * a + DENSE * deep * deep * b * b * b ), least, flat );
+
+	}
+
+	return vec3f( E.at.xy + q * s / flat, E.up.w );
+
+}
+
+// The same as the rasteriser wants it; pad: pixels more on each side.
+fn clip_sunken( E: Eye, p: vec3f, pad: f32 ) -> vec4f {
+
+	let s = window( E, p );
+	let q = clip( E, s, pad );
+	return vec4f( q.xy, NEAR * q.w / ( distance( s, E.at.xyz ) + distance( p, s ) ), q.w );
+
+}
+
+struct Met { light: vec4f, far: f32 };			// far: how much water lies between; below 0: the ray meets nothing
+
+const SUNKEN_STEPS = 20;
+
+// How far behind what the picture shows a place is; below 0: nothing stands before it.
+fn behind( p: vec3f, size: vec2f ) -> f32 {
+
+	let s = window( E, p );
+	let x = seen( E, s ).xy + 0.5 * ( size - vec2f( E.ahead.w, E.right.w ) );
+	let thing = textureLoad( sunken_far, vec2i( clamp( x, vec2f( 0.0 ), size - 1.0 ) ), 0 );
+	return select( - 1.0, distance( s, E.at.xyz ) + distance( p, s ) - NEAR / thing, thing > 0.0 );
+
+}
+
+// p: where the ray goes in, d: its way, going down; most: how far it is followed.
+fn sunken_at( p: vec3f, d: vec3f, most: f32 ) -> Met {
+
+	let size = vec2f( textureDimensions( sunken ) );
+	var a = 0.0;
+
+	for ( var i = 1; i <= SUNKEN_STEPS; i ++ ) {
+
+		var c = most * f32( i ) / f32( SUNKEN_STEPS );
+		if ( behind( p + d * c, size ) <= 0.0 ) { a = c; continue; }
+
+		// Between the last step and this one it went in: where?
+		for ( var k = 0; k < 9; k ++ ) {
+
+			let m = 0.5 * ( a + c );
+			if ( behind( p + d * m, size ) > 0.0 ) { c = m; } else { a = m; }
+
+		}
+
+		let x = seen( E, window( E, p + d * c ) ).xy + 0.5 * ( size - vec2f( E.ahead.w, E.right.w ) );
+		return Met( textureLoad( sunken, vec2i( clamp( x, vec2f( 0.0 ), size - 1.0 ) ), 0 ), c );
+
+	}
+
+	return Met( vec4f( 0.0 ), - 1.0 );
+
+}

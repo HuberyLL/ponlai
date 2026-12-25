@@ -1,4 +1,4 @@
-// cover.wgsl: what foam and bubbles hide of the water, as a texture to shade by, with smaller copies (maps.wgsl halves them).
+// cover.wgsl: what foam and bubbles hide of the water, as a texture to shade by, with smaller copies (`halve`).
 // Cover is worked out where the layer is sharp and averaged afterwards, so that from far off a net of threads is a grey, not a
 // blur that is either there or not.   ( cover, bubbles in the water, thickness, heap )
 //
@@ -33,7 +33,7 @@ struct Lay {
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Lay;
 @group( 0 ) @binding( 1 ) var<storage, read> state: array<vec4f>;
-@group( 0 ) @binding( 2 ) var into: texture_storage_2d_array<rgba32float, write>;
+@group( 0 ) @binding( 2 ) var into: texture_storage_2d_array<rgba16float, write>;
 @group( 0 ) @binding( 3 ) var<storage, read> ways: array<vec4f>;		// how far the water has come, twice
 
 fn foam_at( x: vec2f ) -> f32 {
@@ -109,5 +109,19 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let deep = exp( - pow( t / P.heaped, 2.0 ) - pow( s.y / P.white, 2.0 ) );
 	let cover = 1.0 - ( 1.0 - P.one * ( 1.0 - exp( - pow( thick / P.whole, P.edge ) ) ) ) * deep;
 	textureStore( into, id.xy, P.layer, vec4f( cover, 1.0 - exp( - s.y / P.air ), min( t, 4.0 ), 1.0 - deep ) );
+
+}
+
+@group( 0 ) @binding( 4 ) var large: texture_2d_array<f32>;
+@group( 0 ) @binding( 5 ) var small: texture_storage_2d_array<rgba16float, write>;
+
+@compute @workgroup_size( 8, 8 )
+fn halve( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= textureDimensions( small ) ) ) { return; }
+
+	let p = id.xy * 2u;
+	let q = textureLoad( large, p, id.z, 0 ) + textureLoad( large, p + vec2u( 1u, 0u ), id.z, 0 ) + textureLoad( large, p + vec2u( 0u, 1u ), id.z, 0 ) + textureLoad( large, p + vec2u( 1u, 1u ), id.z, 0 );
+	textureStore( small, id.xy, id.z, 0.25 * q );
 
 }

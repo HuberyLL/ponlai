@@ -1,0 +1,291 @@
+// water.wgsl: what the water's surface looks like: at each spot a share of the light is mirrored and the rest comes from below.
+//
+// The grid carries the waves; the ripples too small for it are a roughness, the spread of their slopes. So a spot is many small
+// facets, and each of them mirrors another piece of the sky or of what stands round the water (mirrored.wgsl), and lets through what lies
+// under it. A few facets are drawn in each pass, those that the eye sees most of the likeliest. The sun is too small to be met so:
+// how many facets send it to the eye is worked out.
+//
+// Bubbles under the surface send light back before it gets down; foam lies on it and is as white as it is thick.
+//!use eye.wgsl
+//!use air.wgsl
+//!use heavens.wgsl
+//!use fresnel.wgsl
+//!use read.wgsl
+//!use mirrored.wgsl
+//!use sunken.wgsl
+//!use sunlit.wgsl
+//!use froth.wgsl
+//!use lit.wgsl
+
+struct Look {
+	toward: vec4f,			// towards the sun; how wide its disc is, half of it, as a slope
+	sunlight: vec4f,		// across its own way; the least roughness
+	absorb: vec4f,			// what a metre of water takes of a ray; how much of its own light it still has where the sun is shut out
+	fill: vec4f,			// how soon its own light fills one; the level of the lowest ground
+	deep: vec4f,			// that light
+	milk: vec4f,			// the colour of water full of bubbles, over deep water
+	thin: vec4f,			// of a thin layer of foam, which lets the water's own through
+	over: vec4f,			// of both where the ground is close under them
+	white: vec4f,			// of foam that lies thick
+	parts: vec4f,			// how much of each is shown: what it mirrors, what comes through it, the sun's glints, foam
+	facets: u32,			// in each pass
+	pass_now: u32,
+	stands: u32,			// 1: something stands round the water; 2: something lies in it; 3: both
+	slopes: f32,			// the variance of all the sea's slopes
+};
+
+@group( 0 ) @binding( 0 ) var<uniform> E: Eye;
+@group( 0 ) @binding( 1 ) var<uniform> A: Air;
+@group( 0 ) @binding( 2 ) var<uniform> L: Look;
+@group( 0 ) @binding( 3 ) var<uniform> S: Sea;
+@group( 0 ) @binding( 4 ) var<storage, read> water: array<vec4f>;
+@group( 0 ) @binding( 5 ) var<storage, read> facing: array<vec4f>;
+@group( 0 ) @binding( 6 ) var<storage, read> rest: array<vec4f>;
+@group( 0 ) @binding( 7 ) var<storage, read> lost: array<f32>;
+@group( 0 ) @binding( 8 ) var sky: texture_2d<f32>;
+@group( 0 ) @binding( 9 ) var smooth_round: sampler;
+@group( 0 ) @binding( 10 ) var mirrored: texture_2d<f32>;
+@group( 0 ) @binding( 11 ) var mirrored_far: texture_depth_2d;
+@group( 0 ) @binding( 12 ) var slope: texture_2d_array<f32>;
+@group( 0 ) @binding( 13 ) var<uniform> T: Froth;
+@group( 0 ) @binding( 14 ) var cover: texture_2d_array<f32>;
+@group( 0 ) @binding( 15 ) var bright: texture_2d<f32>;
+@group( 0 ) @binding( 16 ) var sunken: texture_2d<f32>;
+@group( 0 ) @binding( 17 ) var sunken_far: texture_depth_2d;
+@group( 0 ) @binding( 18 ) var<uniform> W: Sunlit;
+@group( 0 ) @binding( 19 ) var shade: texture_2d<f32>;
+
+const WATER = 1.34;
+
+struct Spot {
+	@builtin( position ) place: vec4f,
+	@location( 0 ) at: vec3f,
+	@location( 1 ) rest: vec2f,
+	@location( 2 ) facing: vec4f,		// the way it looks; how shallow the water is
+	@location( 3 ) own: vec2f,			// the fourth root of the slopes' variance; the share of the tiles read here
+};
+
+@vertex
+fn vs( @builtin( vertex_index ) i: u32 ) -> Spot {
+
+	let w = water[ 2u * i ];
+	return Spot( clip( E, w.xyz, 0.0 ), w.xyz, rest[ i ].xy, facing[ i ], vec2f( pow( max( w.w, L.sunlight.w ), 0.25 ), water[ 2u * i + 1u ].w ) );
+
+}
+
+fn normal_share( x: f32 ) -> f32 {
+
+	// (the normal distribution's sum, by Abramowitz and Stegun's 7.1.26)
+	let z = abs( x ) * 0.7071067811865476;
+	let t = 1.0 / ( 1.0 + 0.3275911 * z );
+	let e = 1.0 - t * ( 0.254829592 + t * ( - 0.284496736 + t * ( 1.421413741 + t * ( - 1.453152027 + t * 1.061405429 ) ) ) ) * exp( - z * z );
+	return 0.5 + 0.5 * select( e, - e, x < 0.0 );
+
+}
+
+fn normal_at( x: f32 ) -> f32 { return 0.3989422804014327 * exp( - 0.5 * x * x ); }
+
+// How a facet leans towards the eye, in units of the slopes' spread. a: how high the eye stands over the face, in the same units.
+// Facets that lean towards it show it more of themselves: their share goes as ( a + x ) times the normal curve. u: 0 to 1.
+fn leaning( a: f32, u: f32 ) -> f32 {
+
+	let least = - min( a, 6.0 );
+	let none = a * normal_share( least ) - normal_at( least );
+	let want = none + u * ( a * normal_share( 6.0 ) - normal_at( 6.0 ) - none );
+	var lo = least;
+	var hi = 6.0;
+
+	for ( var i = 0; i < 16; i ++ ) {
+
+		let m = 0.5 * ( lo + hi );
+		if ( a * normal_share( m ) - normal_at( m ) < want ) { lo = m; } else { hi = m; }
+
+	}
+
+	return 0.5 * ( lo + hi );
+
+}
+
+// A facing that mirrors the eye's ray back up from the grid's own face `g`, not down into it: turned towards that face as far as need be.
+fn upright( n: vec3f, g: vec3f, v: vec3f ) -> vec3f {
+
+	let least = min( 0.9 * dot( g, v ), 0.01 );
+	if ( dot( 2.0 * dot( n, v ) * n - v, g ) >= least ) { return n; }
+
+	var lo = 0.0;
+	var hi = 1.0;
+
+	for ( var i = 0; i < 8; i ++ ) {
+
+		let k = 0.5 * ( lo + hi );
+		let m = normalize( mix( n, g, k ) );
+		if ( dot( 2.0 * dot( m, v ) * m - v, g ) >= least ) { hi = k; } else { lo = k; }
+
+	}
+
+	return normalize( mix( n, g, hi ) );
+
+}
+
+// What stands along a way that goes up, or the sky.
+fn beyond( p: vec3f, l: vec3f, shake: f32 ) -> vec3f {
+
+	if ( ( L.stands & 1u ) > 0u ) {
+
+		let thing = mirrored_at( p, l, shake );
+		if ( thing.a > 0.0 ) { return thing.rgb; }
+
+	}
+
+	return sky_at( l, 2e-5 );
+
+}
+
+// What a facet mirrors. A way that goes down, or up so little that the next wave stands before it, meets the sea once more: a facet
+// of that wave, leaning as the whole sea's do, mirrors what is beyond and lets through what lies under it, about the same as here
+// ( inner ). Without this the far sides of ripples would mirror a bright horizon that no eye on the water sees there.
+fn met( p: vec3f, l: vec3f, inner: vec3f, u: vec3f ) -> vec3f {
+
+	let shut = hidden( max( l.z, 1e-4 ), L.slopes );
+	if ( l.z > 0.0 && u.x * ( 1.0 + shut ) >= shut ) { return beyond( p, l, u.y ); }
+
+	let flat = max( length( l.xy ), 1e-6 );
+	let h = - l.xy / flat;
+	let spread = sqrt( 0.5 * L.slopes );
+	let lean = leaning( max( - l.z / ( spread * flat ), - 3.0 ), u.z );
+	let side = gauss2( vec2f( max( fract( u.x * 97.0 + u.y ), 1e-6 ), u.y ) ).x;
+	let m = normalize( vec3f( spread * ( lean * h + side * vec2f( - h.y, h.x ) ), 1.0 ) );
+	let o = max( - dot( l, m ), 1e-4 );
+	let away = l + 2.0 * o * m;
+	return mix( inner, beyond( p, vec3f( away.xy, abs( away.z ) ), u.y ), fresnel( o, WATER ) );
+
+}
+
+// What comes up through a facet along the ray that it bends: what lies there, less what the water takes of it on the way, and the
+// water's own light, which it has from the sun and the sky: where along the way ( u: 0 to 1, a chance for each piece of that light )
+// the sun's rays come past the stones it is all there, elsewhere only the sky's share.
+fn under( p: vec3f, d: vec3f, u: f32 ) -> vec3f {
+
+	var thing = Met( vec4f( 0.0 ), - 1.0 );
+	if ( ( L.stands & 2u ) > 0u ) { thing = sunken_at( p, d, max( p.z - L.fill.w, 0.05 ) / max( - d.z, 0.2 ) ); }
+
+	let far = select( 1e3, thing.far, thing.far >= 0.0 );
+	let q = p - log( 1.0 - u * ( 1.0 - exp( - L.fill.g * far ) ) ) / L.fill.g * d;
+	let own = L.deep.rgb * mix( L.absorb.w, 1.0, unshaded( q.xy, W.toward.w - q.z ) );
+	return thing.light.rgb * exp( - L.absorb.rgb * far ) + own * ( 1.0 - exp( - L.fill.rgb * far ) );
+
+}
+
+// The slopes of a tile that the grid leaves to the picture, down to the finest one it has.
+fn slopes_at( t: u32, x: vec2f, level: u32 ) -> vec2f {
+
+	let q = S.tile[ t ];
+	let n = i32( S.n ) >> level;
+	let p = ( fract( turn( x, - q.y ) / q.x ) + 0.5 / S.n ) * f32( n ) - 0.5;
+	let i = vec2i( floor( p ) );
+	let a = spline( p.x - floor( p.x ) );
+	let b = spline( p.y - floor( p.y ) );
+	var sum = vec2f( 0.0 );
+	for ( var v = 0; v < 4; v ++ ) { for ( var u = 0; u < 4; u ++ ) { sum += a[ u ] * b[ v ] * textureLoad( slope, ( i + vec2i( u - 1, v - 1 ) + 4 * n ) % n, t, level ).xy; } }
+	return sum;
+
+}
+
+fn lit( n: vec3f, open: f32 ) -> vec3f {
+
+	return ( open * L.sunlight.rgb * max( dot( n, L.toward.xyz ), 0.0 ) + from_sky( n ) + from_sea( n ) ) / PI;
+
+}
+
+@fragment
+fn fs( p: Spot ) -> @location( 0 ) vec4f {
+
+	let far = distance( p.at, E.at.xyz );
+	let wide = far / E.at.w;
+	let v = ( E.at.xyz - p.at ) / far;
+	var g = normalize( cross( dpdx( p.at ), dpdy( p.at ) ) );
+	g *= select( 1.0, - 1.0, dot( g, v ) < 0.0 );
+	let face = normalize( p.facing.xyz );
+	var r = pow( p.own.x, 4.0 );
+	var n = upright( face, g, v );
+	var shows = 1.0;
+
+	// The ripples too fine for the grid, each pass another spot of the pixel. Seen at a slant, those that lean towards the eye show
+	// more of themselves and those that lean away less or nothing, so the passes count by how much of a ripple the eye sees.
+	if ( p.own.y > 0.0 ) {
+
+		var tilt = vec2f( 0.0 );
+		var fine = 0.0;
+
+		for ( var t = 2u; t < TILES; t ++ ) {
+
+			if ( S.tile[ t ].z >= 0.0 ) { continue; }
+			let level = u32( clamp( floor( log2( max( 0.25 * wide * S.n / S.tile[ t ].x, 1.0 ) ) ), 0.0, S.levels - 1.0 ) );
+			let gone = lost[ t * 16u + level ];
+			tilt += slopes_at( t, p.rest, level );
+			r += p.own.y * p.own.y * gone;
+			fine += p.own.y * p.own.y * ( lost[ t * 16u + 15u ] - gone );
+
+		}
+
+		let m = normalize( n - vec3f( tilt * p.own.y * n.z, 0.0 ) );
+		let c = max( dot( n, v ), 1e-3 );
+		shows = max( dot( m, v ), 0.0 ) / ( c * max( dot( m, n ), 0.1 ) * ( 1.0 + hidden( c, fine ) ) );
+		if ( shows <= 0.0 ) { return vec4f( 0.0 ); }
+		n = m;
+
+	}
+
+	// Two ways along the face: towards the eye and across.
+	let c = max( dot( n, v ), 1e-4 );
+	let away = v - c * n;
+	let h = select( normalize( cross( n, vec3f( 0.36, 0.48, 0.8 ) ) ), away / max( length( away ), 1e-9 ), dot( away, away ) > 1e-12 );
+	let k = cross( n, h );
+	let spread = sqrt( 0.5 * r );
+	let high = c / max( spread * length( away ), 1e-9 );
+	let stood = hidden( c, r );
+	let shake = unit3( vec3u( vec2u( p.place.xy ), 7u ) );
+	let open = unshaded( p.at.xy, W.toward.w - p.at.z );
+	var above = vec3f( 0.0 );
+	var below = vec3f( 0.0 );
+
+	for ( var i = 0u; i < L.facets; i ++ ) {
+
+		let q = f32( L.pass_now * L.facets + i );
+		let u = fract( shake + q * vec3f( 0.8191725133961645, 0.6710436067037893, 0.5497004779019703 ) );
+		let m = normalize( n + spread * ( leaning( high, u.x ) * h + gauss2( vec2f( max( u.y, 1e-6 ), u.z ) ).x * k ) );
+		let o = max( dot( v, m ), 1e-5 );
+		let F = fresnel( o, WATER );
+		let l = 2.0 * o * m - v;
+		let up = dot( l, n );
+		let d = refract( - v, m, 1.0 / WATER );
+		let inner = under( p.at, d, fract( u.y + 0.37 * u.x ) );
+		if ( up > 0.0 ) { above += F * ( 1.0 + stood ) / ( 1.0 + stood + hidden( up, r ) ) * met( p.at, l, inner, fract( u.zxy + vec3f( 0.31, 0.57, 0.83 ) * f32( i + 1u ) + u.y ) ); }
+		below += ( 1.0 - F ) * ( 1.0 + stood ) / ( 1.0 + stood + hidden( - dot( d, n ), r ) ) * inner;
+
+	}
+
+	above /= f32( L.facets );
+	below /= f32( L.facets );
+	let foam = froth_at( p.rest, 0.5 * wide ) * L.parts.w;
+	let shoal = p.facing.w;
+	if ( foam.y > 0.0 ) { below = mix( below, ( 1.0 - fresnel( c, WATER ) ) * mix( L.milk.rgb, L.over.rgb, shoal ) * lit( vec3f( 0.0, 0.0, 1.0 ), open ), foam.y ); }
+	var light = L.parts.x * above + L.parts.y * below;
+
+	// The sun. Its disc is as wide as if the facets that show it were a little more spread.
+	let s = L.toward.xyz;
+	let up = dot( n, s );
+
+	if ( up > 0.0 && L.parts.z > 0.0 ) {
+
+		let m = normalize( v + s );
+		let o = dot( v, m );
+		let R = r + L.toward.w * L.toward.w / ( 2.0 * max( o, 0.05 ) );
+		light += open * L.parts.z * L.sunlight.rgb * fresnel( o, WATER ) * facets( dot( n, m ), R ) / ( 4.0 * c * ( 1.0 + hidden( c, R ) + hidden( up, R ) ) );
+
+	}
+
+	if ( foam.x > 0.0 ) { light = mix( light, mix( mix( L.thin.rgb, L.over.rgb, shoal ), L.white.rgb, foam.w ) * lit( face, open ), foam.x ); }
+	return shows * vec4f( through_air( A, light, - v, far ), 1.0 );
+
+}

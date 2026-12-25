@@ -1,0 +1,129 @@
+// The open sea: the waves of a weather, drawn once from the seed, and their sums at a moment as textures that any kernel or
+// picture reads (read.wgsl). The same seed and the same moment give the same sea, whatever came before.
+import { TEXTURE, type GpuBuffer, type GpuTexture } from '../light/Gpu.ts';
+import { level, pyramid, type Block, type Kernels } from './Kernels.ts';
+import { TILE_CUTS, TILE_SIZES, TILE_TURNS, type Weather } from './weathers.ts';
+
+const N = 512, TILES = TILE_SIZES.length, LEVELS = 10, FIELDS = 5, TAU = 2 * Math.PI;
+/** How much of each tile a reader takes; below nothing: the picture reads that tile's slopes itself. */
+export type Shares = readonly number[];
+export const ALL: Shares = [ 1, 1, 1, 1, 1 ];
+
+export interface WavesOptions {
+	weather: Weather;
+	seed: number;
+	/** the water's depth, which the long waves feel */
+	depth?: number;
+	/** how far a crest is pulled together: 1 is the motion of real particles */
+	sharp?: number;
+	/** beside a shore of this depth, the shortest wave that the shore moves itself (the first two tiles); the shorter ones ride on it */
+	cut?: number;
+}
+
+export class Waves {
+
+	/** ( Dx, Dy, η, ∂Dx/∂y ) and ( ∂η/∂x, ∂η/∂y, ∂Dx/∂x, ∂Dy/∂y ), a layer for each tile, with their smaller copies (maps.wgsl) */
+	readonly shape: GpuTexture;
+	readonly slope: GpuTexture;
+	/** what each smaller copy of a tile leaves out of the slopes' variance */
+	readonly lost: GpuBuffer;
+	/** the variance of each tile's height and slopes */
+	readonly height = new Float64Array( TILES );
+	readonly steepness = new Float64Array( TILES );
+	readonly cuts: readonly number[];
+	time = 0;
+
+	private readonly amplitude: GpuBuffer;
+	private readonly sums: GpuBuffer;
+	private readonly tiles: Block[];
+
+	private constructor( private readonly kernels: Kernels, readonly options: WavesOptions ) {
+
+		const { weather, seed, depth = 15, cut } = options, { kit } = kernels;
+		this.cuts = [ ...TILE_CUTS.slice( 0, 2 ), cut ?? TILE_CUTS[ 2 ], ...TILE_CUTS.slice( 3 ) ];
+		this.amplitude = kit.buffer( 'sea amplitudes', TILES * N * N * 8 );
+		this.sums = kit.buffer( 'sea sums', FIELDS * TILES * N * N * 8 );
+		this.lost = kit.buffer( 'sea lost slopes', TILES * 16 * 4 );
+		const maps = ( label: string ) => pyramid( kit, label, 'rgba32float', [ N, N, TILES ], TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, LEVELS );
+		this.shape = maps( 'sea shape' );
+		this.slope = maps( 'sea slope' );
+		this.tiles = TILE_SIZES.map( ( size, index ) => ( {
+			size, turn: TILE_TURNS[ index ], longest: this.cuts[ index ], shortest: this.cuts[ index + 1 ], n: N, index, seed, depth: index < ( cut === undefined ? 1 : 2 ) ? depth : 0,
+			wind: weather.wind, age: weather.age, way: weather.way, ripple: weather.ripple, swell: weather.swell, gain: [ weather.gain, weather.narrow, 0, 0 ],
+		} ) );
+
+	}
+
+	static async draw( kernels: Kernels, options: WavesOptions ): Promise<Waves> {
+
+		const waves = new Waves( kernels, options ), work = kernels.work( 'draw the waves' ), seed = kernels.kernel( 'waves.wgsl', 'seed' );
+		for ( const P of waves.tiles ) work.run( seed, { P, drawn: waves.amplitude }, N / 8, N / 8 );
+		work.go();
+		waves.measure( new Float32Array( await kernels.kit.read( waves.amplitude ) ) );
+		return waves;
+
+	}
+
+	/** What the smaller copies leave out: a copy is a mean of its cells, then a cubic spline between them, and each wave comes through both by a known share. */
+	private measure( amplitude: Float32Array ): void {
+
+		const signed = Array.from( { length: N }, ( _, i ) => i < N / 2 ? i : i - N ), sinc = ( x: number ) => x === 0 ? 1 : Math.sin( Math.PI * x ) / ( Math.PI * x );
+		const kept = Array.from( { length: LEVELS }, ( _, level ) => signed.map( ( m ) => {
+
+			const e = TAU * m / N;
+			let share = 1;
+			for ( let j = 0; j < level; j ++ ) share *= Math.cos( e * 2 ** j / 2 );
+			return level === 0 ? 1 : share * sinc( e * 2 ** level / TAU ) ** 4 * 3 / ( 2 + Math.cos( e ) );
+
+		} ) );
+		const lost = new Float32Array( TILES * 16 );
+		TILE_SIZES.forEach( ( size, t ) => {
+
+			const gone = new Float64Array( LEVELS );
+			for ( let j = 0, at = 2 * t * N * N; j < N; j ++ ) for ( let i = 0; i < N; i ++, at += 2 ) {
+
+				const power = ( amplitude[ at ] ** 2 + amplitude[ at + 1 ] ** 2 ) / 2;
+				if ( power === 0 ) continue;
+				const steep = ( signed[ i ] ** 2 + signed[ j ] ** 2 ) * ( TAU / size ) ** 2 * power;
+				this.height[ t ] += power;
+				this.steepness[ t ] += steep;
+				for ( let level = 0; level < LEVELS; level ++ ) gone[ level ] += steep * ( 1 - Math.min( Math.abs( kept[ level ][ i ] * kept[ level ][ j ] ), 1 ) ** 2 );
+
+			}
+			for ( let level = 0; level < 16; level ++ ) lost[ t * 16 + level ] = level < LEVELS ? gone[ level ] : this.steepness[ t ];
+
+		} );
+		this.kernels.kit.device.queue.writeBuffer( this.lost, 0, lost );
+
+	}
+
+	/** The whole sea at a moment. */
+	at( time: number ): this {
+
+		const { kernels, sums, amplitude: drawn, shape, slope, options: { sharp = 1 } } = this, work = kernels.work( 'move the waves' ), move = kernels.kernel( 'waves.wgsl', 'move_on' ), add = kernels.kernel( 'fft.wgsl' ), halve = kernels.kernel( 'maps.wgsl', 'halve' );
+		for ( const P of this.tiles ) work.run( move, { P, M: { time, sharp, fields: FIELDS }, amplitude: drawn, sums }, N / 8, N / 8 );
+		const lines = FIELDS * TILES * N;
+		for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines }, sums }, Math.min( lines, 1024 ), lines / 1024 );
+		work.run( kernels.kernel( 'maps.wgsl', 'gather' ), { S: { n: N, a: 0, b: 0, c: 0 }, sums, shape: level( shape, 0 ), slope: level( slope, 0 ) }, N / 8, N / 8, TILES );
+		for ( let l = 1; l < LEVELS; l ++ ) for ( const maps of [ shape, slope ] ) work.run( halve, { large: level( maps, l - 1 ), small: level( maps, l ) }, Math.max( N >> l, 8 ) / 8, Math.max( N >> l, 8 ) / 8, TILES );
+		work.go();
+		this.time = time;
+		return this;
+
+	}
+
+	/** The numbers by which read.wgsl finds a place in the tiles. */
+	sea( shares: Shares = ALL ): Block {
+
+		const { weather: { wind, way, gust, patch } } = this.options, far = 0.8 * wind * this.time, drift = [ far * Math.cos( way ), far * Math.sin( way ) ];
+		return { tile: TILE_SIZES.map( ( size, t ) => [ size, TILE_TURNS[ t ], shares[ t ], t < 2 ? drift[ t ] : this.cuts[ t ] ] ), n: N, levels: LEVELS, gust, gusts: patch };
+
+	}
+
+	destroy(): void {
+
+		for ( const thing of [ this.shape, this.slope, this.lost, this.amplitude, this.sums ] ) thing.destroy();
+
+	}
+
+}

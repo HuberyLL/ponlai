@@ -22,7 +22,7 @@ struct Net {
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Net;
 @group( 0 ) @binding( 1 ) var<storage, read> surface: array<vec4f>;		// skin.wgsl's
-@group( 0 ) @binding( 2 ) var<storage, read> foam: array<vec4f>;		// drape.wgsl's
+@group( 0 ) @binding( 2 ) var<storage, read> foam: array<vec4f>;		// drape.wgsl's; or one for all
 @group( 0 ) @binding( 3 ) var<storage, read> ground: array<f32>;		// heights
 @group( 0 ) @binding( 4 ) var<storage, read_write> net: array<atomic<u32>>;
 
@@ -76,7 +76,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let o = - dot( n, d );
 	let s = ( i - P.bends * o ) / ( i + P.bends * o );
 	let t = ( P.bends * i - o ) / ( P.bends * i + o );
-	var light = dot( a, P.sun ) * ( 1.0 - 0.5 * ( s * s + t * t ) ) * ( 1.0 - foam[ id.y * P.cols + id.x ].x );
+	var light = dot( a, P.sun ) * ( 1.0 - 0.5 * ( s * s + t * t ) ) * ( 1.0 - foam[ min( id.y * P.cols + id.x, arrayLength( &foam ) - 1u ) ].x );
 
 	// Down to the ground.
 	var far = deep / max( - d.z, 0.2 );
@@ -106,5 +106,55 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 		}
 
 	}
+
+}
+
+// How high the water stands over each cell, and the light of the cells that lie dry just now, which have the sun as it comes.
+@group( 0 ) @binding( 5 ) var<storage, read_write> levels: array<atomic<i32>>;		// three to a cell: heights, how much of a point it got, light
+
+@compute @workgroup_size( 8, 8 )
+fn tell( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( id.x >= P.cols || id.y >= P.rows ) { return; }
+
+	let c = i32( id.x );
+	let r = i32( id.y );
+	let p = place( c, r );
+	let area = abs( 0.25 * cross( place( c + 1, r ) - place( c - 1, r ), place( c, r + 1 ) - place( c, r - 1 ) ).z );
+	let light = select( 0.0, P.sun.z * area / ( P.cell * P.cell ), p.z <= ground_at( p.xy ) );
+	let q = ( p.xy - P.corner ) / P.cell - 0.5;
+	let k = vec2i( floor( q ) );
+	let f = q - floor( q );
+
+	for ( var j = 0u; j < 4u; j ++ ) {
+
+		let s = vec2u( j & 1u, j >> 1u );
+		let g = k + vec2i( s );
+		if ( any( g < vec2i( 0 ) ) || any( g >= vec2i( P.cells ) ) ) { continue; }
+		let share = 65536.0 * select( f.x, 1.0 - f.x, s.x == 0u ) * select( f.y, 1.0 - f.y, s.y == 0u );
+		let i = 3u * ( u32( g.y ) * P.cells.x + u32( g.x ) );
+		atomicAdd( &levels[ i ], i32( round( share * p.z ) ) );
+		atomicAdd( &levels[ i + 1u ], i32( round( share ) ) );
+		atomicAdd( &levels[ i + 2u ], i32( round( share * light ) ) );
+
+	}
+
+}
+
+@group( 0 ) @binding( 6 ) var<storage, read> counts: array<u32>;
+@group( 0 ) @binding( 7 ) var<storage, read> told: array<i32>;
+@group( 0 ) @binding( 8 ) var into: texture_storage_2d<rgba16float, write>;
+
+// All of it as a picture: the three colours, and the water's height.
+@compute @workgroup_size( 8, 8 )
+fn lay( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= P.cells ) ) { return; }
+
+	let i = id.y * P.cells.x + id.x;
+	let n = P.cells.x * P.cells.y;
+	let q = vec3f( vec3i( told[ 3u * i ], told[ 3u * i + 1u ], told[ 3u * i + 2u ] ) ) / 65536.0;
+	let near = vec2i( ( vec2f( id.xy ) + 0.5 ) * vec2f( f32( P.cols ), f32( P.rows ) ) / vec2f( P.cells ) );
+	textureStore( into, id.xy, vec4f( vec3f( vec3u( counts[ i ], counts[ i + n ], counts[ i + 2u * n ] ) ) * P.one + q.z, select( place( near.x, near.y ).z, q.x / max( q.y, 1e-3 ), q.y > 0.01 ) ) );
 
 }
