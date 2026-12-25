@@ -13,7 +13,7 @@ const COLOURS = {
 } as const;
 
 /** a point at the very tip */
-export const POINT: Ages = [ 1, 0.02, 0, 0, 0, 0 ];
+export const POINT: Ages = [ 1, 0.045, 0.001, 0, 0, 0 ];
 /** a hair's breadth of light along what has just grown */
 export const RIM: Ages = [ 1, 0.16, 0.015, 0, 0, 0 ];
 /** broader: the rings round a coral's cups, the bands of an arm */
@@ -24,7 +24,7 @@ export const FLESH: Ages = [ 1, 0.45, 0.12, 0.02, 0, 0 ];
 export const glow = ( colour: keyof typeof COLOURS, strength: number, ages: Ages = RIM, more: Partial<ReefGlow> = {} ): ReefGlow => ( { colour: COLOURS[ colour ], strength, ages, ...more } );
 
 /** Sea sparkle: fine blue points in the water that flash where something passes. */
-export const sparks: Sparks = { surface: 'spark', per: 60000, clump: 0.35, share: 0.9, size: [ 0.0006, 0.0021 ], wake: 1, widens: 0.1, spent: 3.6, eddies: 1.1, fades: [ 0.5, 2.2 ], answer: 0.85, late: 0.25 };
+export const sparks: Sparks = { surface: 'spark', per: 60000, clump: 0.3, share: 0.68, size: [ 0.0006, 0.0021 ], wake: 1, widens: 0.1, spent: 3.6, eddies: 1.1, fades: [ 0.5, 2.2 ], answer: 0.85, late: 0.25 };
 
 export const SPARK_SURFACES: Record<string, ReefSurface> = {
 	spark: { ages: [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ] ], gloss: 1, shine: 0, glow: { colour: [ 0.03, 0.36, 1 ], strength: 900, ages: [ 1, 1, 1, 1, 1, 1 ] } },

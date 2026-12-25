@@ -45,7 +45,7 @@ export const redcoral: CoralNumbers = {
 	radius: { tip: 0.0055, grown: 0.1, over: 4 }, between: [ 0.13, 0.32 ], angle: [ 0.7, 1.1 ], orders: 11, rises: 0.6, parts: 1.3, trunk: 0.6, wander: 0.6, room: 0.115, pale: 0.05, alive: 9, lumps: [ { over: 0.07, high: 0.004 }, { over: 0.018, high: 0.0009 } ],
 	dress: [ { small: polyp( 'star', 0.0062 ), kinds: 8, room: 0.0125, lean: 0.3, ages: [ 0, 0.8 ], size: [ 0.85, 1.1 ], vary: 0.25 } ],
 	surfaces: {
-		red: flesh( [ 0.95, 0.4, 0.3 ], [ 0.72, 0.07, 0.036 ], [ 0.58, 0.026, 0.017 ], [ 0.36, 0.015, 0.013 ], { flesh: { share: 0.3, deep: 0.004 }, grain: { over: 0.0018, high: 0.0002, dark: 0.25 }, glow: glow( 'gold', 150, POINT ) } ),
+		red: flesh( [ 0.95, 0.4, 0.3 ], [ 0.72, 0.07, 0.036 ], [ 0.58, 0.026, 0.017 ], [ 0.36, 0.015, 0.013 ], { flesh: { share: 0.3, deep: 0.004 }, grain: { over: 0.0018, high: 0.0002, dark: 0.25 }, glow: glow( 'gold', 260, POINT ) } ),
 		star: flesh( [ 0.96, 0.92, 0.88 ], [ 0.92, 0.84, 0.79 ], [ 0.84, 0.68, 0.62 ], [ 0.6, 0.36, 0.32 ], { flesh: { share: 0.6, deep: 0.002 }, through: { share: 0.45, colour: [ 1.05, 0.98, 0.96 ] } } ),
 	},
 };
