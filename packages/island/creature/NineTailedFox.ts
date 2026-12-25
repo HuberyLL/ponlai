@@ -6,7 +6,6 @@
 import type { Bone } from '../../render/creature/Bones.ts';
 import type { Place } from '../../render/creature/Coat.ts';
 import type { Kind } from '../../render/creature/Creature.ts';
-import type { Flesh, Section } from '../../render/creature/Flesh.ts';
 import type { Trail } from '../../render/creature/Trail.ts';
 import { add, blend, sub, throughout, unit, type Vec } from '../../render/creature/Vec.ts';
 import { FOX } from './Fox.ts';
@@ -33,13 +32,6 @@ const TAILS: Tail[] = [ 0, 1, 2, 3, 4 ].map( ( i ) => {
 
 const joints = ( { name, path }: Tail ): Bone[] => path.slice( 1 ).map( ( to, k ) => ( { name: `${ name }${ k + 1 }`, parent: k ? `${ name }${ k }` : 'pelvis', from: path[ k ], to } ) );
 
-const flesh = ( { name, path }: Tail ): Flesh => ( { kind: 'loft', name, blend: 7, ends: [ 9, 4 ], sections: path.map( ( at, k ): Section => {
-
-	const r = [ 11, 9.4, 8.4, 7.4, 6.6, 5.8, 5, 4.2, 3 ][ k ];
-	return { at, wide: r, up: r, down: r, bone: `${ name }${ Math.min( LINKS, k + 1 ) }` };
-
-} ) } );
-
 /** A brush: slender at its root, fullest past the middle, dark on its back, white at the tip. */
 const brush = ( { name, path }: Tail ): Place[] => path.flatMap( ( at, k ): Place[] => {
 
@@ -55,9 +47,6 @@ const trail = ( { name, hang, fan }: Tail, i: number ): Trail => ( {
 	swing: [ 4.4, 2.8 ], damp: 0.62, weight: 0.3, late: 0.07 * i, sway: { far: [ 6, 16 ], often: 0.38, from: 0.23 * i },
 } );
 
-/** The rump, broad enough for the arch of roots. */
-const RUMP: Record<number, Partial<Section>> = { [ - 238 ]: { wide: 32, up: 20, down: 27 }, [ - 215 ]: { wide: 38 }, [ - 185 ]: { wide: 43 } };
-
 const stands = FOX.acts!.look.keys[ 0 ][ 1 ];
 
 export const NINE_TAILED_FOX: Kind = {
@@ -65,8 +54,6 @@ export const NINE_TAILED_FOX: Kind = {
 	name: 'ninetails',
 	unit: UNIT,
 	bones: [ ...FOX.bones.filter( ( b ) => ! b.name.startsWith( 'tail' ) ), ...TAILS.flatMap( joints ) ],
-	flesh: [ ...FOX.flesh.flatMap( ( f ): Flesh[] => f.name === 'tail' ? [] : f.kind === 'loft' && f.name === 'trunk' ? [ { ...f, sections: f.sections.map( ( q ) => ( { ...q, ...RUMP[ q.at[ 2 ] ] } ) ) } ] : [ f ] ), ...TAILS.map( flesh ) ],
-	box: { low: [ - 420, - 5, - 700 ], high: [ 420, 540, 450 ] },
 	coat: { ...FOX_COAT, places: [ ...FOX_COAT.places.filter( ( p ) => ! p.of?.includes( 'tail*' ) ), ...TAILS.flatMap( brush ) ], marks: FOX_COAT.marks.filter( ( m ) => ! m.of?.includes( 'tail*' ) ) },
 	gaits: { walk: walk( 325, UNIT ), trot: trot( 325, UNIT ), gallop: gallop( 325, UNIT ) },
 	breath: 0.33,
@@ -76,10 +63,10 @@ export const NINE_TAILED_FOX: Kind = {
 		spread: { seconds: 8.4, keys: [
 			[ 0, { ...stands, neck: [ - 16, 4, 0 ], head: [ 2, 6, 0 ], trail: [ 4, 2, 0, 0 ], fan: 0 } ],
 			[ 0.9, { neck: [ - 17, 8, 0 ], head: [ 2, 12, 0 ], fan: 0 } ],
-			[ 1.6, { move: [ 4, - 3, 2 ], shoulders: [ - 4, 5, - 1 ], neck: [ - 27, 28, 3 ], head: [ 0, 46, 4 ], ears: [ 0, 0, 0, 0 ], gaze: [ 3, 1 ] } ],
-			[ 3, { fan: 1, neck: [ - 25, 32, 4 ], head: [ 2, 53, 6 ], gaze: [ 0, 1 ] } ],
+			[ 1.6, { move: [ 4, - 3, 2 ], shoulders: [ - 4, 3, - 1 ], neck: [ - 27, 11, 2 ], head: [ 3, 21, 3 ], ears: [ 0, 0, 0, 0 ], gaze: [ 3, 1 ] } ],
+			[ 3, { fan: 1, neck: [ - 25, 12, 2 ], head: [ 6, 24, 4 ], gaze: [ 0, 1 ] } ],
 			[ 4.4, { ears: [ 0, 0, 0, 0 ] } ], [ 4.6, { ears: [ 0, 0, 40, 8 ] } ], [ 4.9, { ears: [ 0, 0, 4, 2 ] } ],
-			[ 6, { move: [ 4, - 3, 2 ], shoulders: [ - 4, 5, - 1 ], neck: [ - 25, 31, 4 ], head: [ 2, 52, 5 ], fan: 1 } ],
+			[ 6, { move: [ 4, - 3, 2 ], shoulders: [ - 4, 3, - 1 ], neck: [ - 25, 12, 2 ], head: [ 6, 23, 3 ], fan: 1 } ],
 			[ 7.8, { move: [ 4, - 4, 0 ], shoulders: [ - 2, 1, - 1 ], neck: [ - 20, 8, 0 ], head: [ 0, 14, 0 ], gaze: [ 2, 0 ], fan: 0 } ],
 		] },
 	},

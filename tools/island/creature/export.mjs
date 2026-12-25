@@ -1,41 +1,30 @@
-// Writes a grown creature as raw arrays for Blender:
+// Grows a creature's coat on its skin and writes both as raw arrays for Blender:
 // export.mjs <out folder> <kind> [--least <width>] [--within <frame|body>:<x>:<y>:<z>:<reach>] [--seed <n>] [--as <name>]
 //
-// <kind>.bin holds every array one after another, <kind>.json where each lies in it, the bones, the
-// coat's tones and what else the kind has. Lengths are metres, x to the creature's left, y up, z
-// ahead. `--least`: no hair thinner than this, in the kind's own unit, and fewer instead. `--within`: hair
-// only near a place, for a picture that shows no more. `--as`: the files' name. The bare body is kept in
-// <out>/bodies for the same numbers and code, so that a change of coat does not grow it again.
-import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
-import { deserialize, serialize } from 'node:v8';
+// The skin is read from <out>/bodies/<kind>.skin, which pull.mjs writes. <kind>.bin holds every array one
+// after another, <kind>.json where each lies in it, the bones, the coat's tones and what else the kind has.
+// Lengths are metres, x to the creature's left, y up, z ahead. `--least`: no hair thinner than this, in the
+// kind's own unit, and fewer instead. `--within`: hair only near a place, for a picture that shows no more.
+// `--as`: the files' name.
+import '../../kit/qos.mjs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
-
-const root = new URL( '../../../packages/', import.meta.url ).pathname;
-const { growBody, inBody } = await import( `${ root }render/creature/Creature.ts` );
-const { lieOf, growCoat } = await import( `${ root }render/creature/Coat.ts` );
-const { strongest } = await import( `${ root }render/creature/Skin.ts` );
-const { KINDS } = await import( `${ root }island/creature/index.ts` );
+import { growCoat, lieOf } from '../../../packages/render/creature/Coat.ts';
+import { bodyOf, inBody, whiskersOn } from '../../../packages/render/creature/Creature.ts';
+import { KINDS } from '../../../packages/island/creature/index.ts';
 
 const args = process.argv.slice( 2 ), option = ( name ) => args.includes( name ) ? args.splice( args.indexOf( name ), 2 )[ 1 ] : null;
 const least = Number( option( '--least' ) ?? 0 ), within = option( '--within' ), seed = Number( option( '--seed' ) ?? 1 ), as = option( '--as' );
 const [ out, name ] = args, kind = KINDS[ name ];
 if ( ! kind ) throw new Error( `no kind '${ name }'; there are ${ Object.keys( KINDS ).join( ', ' ) }` );
 const begun = performance.now(), say = ( what ) => console.log( `${ ( ( performance.now() - begun ) / 1000 ).toFixed( 1 ) } s  ${ what }` );
-const bodies = join( out, 'bodies' ), code = [ 'Vec', 'Flesh', 'Bones', 'Skin' ].map( ( f ) => readFileSync( `${ root }render/creature/${ f }.ts`, 'utf8' ) );
-const { bones: b, frames: f, flesh, cell, fine, box, supple } = kind, key = createHash( 'sha1' ).update( JSON.stringify( [ b, f, flesh, cell, fine, box, supple, code ] ) ).digest( 'hex' ).slice( 0, 12 ), kept = join( bodies, `${ name }-${ key }` );
-const known = existsSync( kept ), body = growBody( kind, known ? deserialize( readFileSync( kept ) ) : undefined ), { skin, bones } = body, u = kind.unit;
-if ( ! known ) {
-
-	mkdirSync( bodies, { recursive: true } );
-	for ( const old of readdirSync( bodies ).filter( ( q ) => q.startsWith( `${ name }-` ) ) ) rmSync( join( bodies, old ) );
-	writeFileSync( kept, serialize( { skin, weights: body.weights } ) );
-
-}
-say( `${ skin.position.length / 3 } points of skin${ known ? ', kept' : '' }` );
+const from = join( out, 'bodies', `${ name }.skin` );
+if ( ! existsSync( from ) ) throw new Error( `there is no ${ from }: pull it first ( tools/island/creature/pull.mjs )` );
+const pulled = readFileSync( from ), body = bodyOf( kind, pulled.buffer.slice( pulled.byteOffset, pulled.byteOffset + pulled.byteLength ) ), { skin, horn, bones } = body, u = kind.unit;
+say( `${ skin.position.length / 3 } points of skin` );
 const arrays = {}, add = ( key, a ) => { arrays[ key ] = a; }, scaled = ( a ) => a.map( ( v ) => v * u );
-const { bone, share: held } = strongest( body.weights, bones.names.length, 6 );
-add( 'skin', scaled( skin.position ) ); add( 'normal', skin.normal ); add( 'index', skin.index ); add( 'bone', bone ); add( 'held', held );
+add( 'skin', scaled( skin.position ) ); add( 'normal', skin.normal ); add( 'index', skin.index ); add( 'bone', skin.bone ); add( 'held', skin.held );
+if ( horn ) { add( 'horn', scaled( horn.position ) ); add( 'hornIndex', horn.index ); add( 'hornBone', horn.bone ); }
 const head = { name, unit: u, bones: { names: bones.names, parent: bones.parent, from: bones.from.map( ( v ) => v.map( ( q ) => q * u ) ), to: bones.to.map( ( v ) => v.map( ( q ) => q * u ) ) } };
 if ( kind.coat ) {
 
@@ -50,8 +39,7 @@ if ( kind.coat ) {
 
 }
 if ( kind.eyes ) head.eyes = kind.eyes.map( ( e ) => ( { ...e, at: inBody( body.frames, e.in, e.at ).map( ( q ) => q * u ), look: inBody( body.frames, e.in, e.at.map( ( q, i ) => q + e.look[ i ] ) ).map( ( q ) => q * u ), radius: e.radius * u } ) );
-if ( kind.whiskers ) head.whiskers = kind.whiskers.map( ( w ) => ( { ...w, points: w.points.map( ( p ) => inBody( body.frames, w.in, p ).map( ( q ) => q * u ) ), r: w.r * u } ) );
-if ( kind.claws ) head.claws = kind.claws.map( ( c ) => ( { ...c, points: c.points.map( ( p ) => inBody( body.frames, c.in, p ).map( ( q ) => q * u ) ), r: c.r.map( ( q ) => q * u ) } ) );
+head.whiskers = whiskersOn( body ).map( ( w ) => ( { ...w, points: w.points.map( ( p ) => p.map( ( q ) => q * u ) ), r: w.r * u } ) );
 if ( kind.hide ) head.hide = kind.hide;
 mkdirSync( out, { recursive: true } );
 const to = join( out, as ?? name ), file = openSync( `${ to }.bin.part`, 'w' );

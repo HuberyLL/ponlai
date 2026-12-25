@@ -4,10 +4,10 @@
 // The kind gives a few dozen places ( Place ); between them everything passes over evenly. Hair grows on
 // three levels, as it hangs together on a real animal: guides, which follow the skin round the body
 // the way the coat flows; locks, which gather to the guides; hairs, which gather to the locks.
-import type { Body } from './Creature.ts';
-import { solidsOf, type Flesh, type Solid } from './Flesh.ts';
+import { nearestOn, type Body } from './Creature.ts';
 import { noise3, mulberry32, type Rng } from '../util/noise.ts';
-import { spread, type Skin } from './Skin.ts';
+import { HELD, spread, type Skin } from './Skin.ts';
+import { nearest, solidsOf, type Volume } from './Volume.ts';
 import { clamp, cross, mix, smooth, squareTo, sub, turned, unit, type Vec } from './Vec.ts';
 
 /** The coat at one place. What a place leaves out is taken from the places round it. */
@@ -34,26 +34,30 @@ export interface Place {
 	lock?: number;
 	/** how far its own weight bends it */
 	droop?: number;
+	/** how much more, or less, a hair strays and bows here than the coat's `stray` and `arc` say: a face's little, a loose bib's much */
+	wild?: number;
 }
 
 /** A hair's colours, reflectance from root to tip: at even steps along it, or at the shares of its length in `at`. `wool`: those of the under hair among it. */
 export type Tone = { along: Vec[]; at?: number[]; wool?: Vec[]; vary?: number };
 
 /** A marking: hair within these volumes bears another tone, or none grows. */
-export interface Mark { tones: Record<string, number>; on: Flesh[]; soft: number; ragged?: number; grain?: number; of?: string[]; share?: number }
+export interface Mark { tones: Record<string, number>; on: Volume[]; soft: number; ragged?: number; grain?: number; of?: string[]; share?: number }
 
 export interface CoatNumbers {
 	places: Place[];
 	tones: Record<string, Tone>;
 	marks: Mark[];
 	/** where no hair grows */
-	bare: Flesh[];
+	bare: Volume[];
 	/** The long outer hairs. Only so much of each is seen as the ones over it leave: with a cover of ten, a tenth. */
 	outer: Growing;
 	/** the wool under them: a bed no eye sees through, `long` of the outer hair's length */
 	wool: Growing & { long: number };
 	/** how far the tip of a lock, and of a hair in it, strays from its neighbours' way, in shares of its length: a sleek coat's little, a winter coat's much */
 	stray: [ number, number ];
+	/** how far a long hair bows to one side on its way, in shares of its length: no two bow alike, so that they cross */
+	arc?: number;
 }
 
 export interface Growing {
@@ -71,6 +75,7 @@ export interface Lie {
 	thick: Float32Array;
 	lock: Float32Array;
 	droop: Float32Array;
+	wild: Float32Array;
 	flow: Float32Array;
 	toneNames: string[];
 	/** points × tones */
@@ -81,17 +86,26 @@ const DEG = Math.PI / 180;
 
 export function lieOf( body: Body, coat: CoatNumbers ): Lie {
 
-	const { skin, bones, weights, frames, kind } = body, P = skin.position, N = skin.normal, n = P.length / 3, m = bones.names.length, toneNames = Object.keys( coat.tones ), T = toneNames.length;
+	const { skin, bones, frames, kind } = body, P = skin.position, N = skin.normal, n = P.length / 3, toneNames = Object.keys( coat.tones ), T = toneNames.length;
 	const along = bones.names.map( ( _, i ) => unit( sub( bones.to[ i ], bones.from[ i ] ) ) );
-	const bonesOf = ( of: string[] | undefined ) => of && bones.names.flatMap( ( b, i ) => of.some( ( o ) => b === o || b.startsWith( o + '.' ) || ( o.endsWith( '*' ) && b.startsWith( o.slice( 0, - 1 ) ) ) ) ? [ i ] : [] );
+	// (how much a point follows the bones that something is meant for)
+	const bonesOf = ( of: string[] | undefined ) => of && bones.names.map( ( b ) => of.some( ( o ) => b === o || b.startsWith( o + '.' ) || ( o.endsWith( '*' ) && b.startsWith( o.slice( 0, - 1 ) ) ) ) );
+	const share = ( on: boolean[], i: number ) => { let b = 0; for ( let k = i * HELD; k < ( i + 1 ) * HELD; k ++ ) if ( on[ skin.bone[ k ] ] ) b += skin.held[ k ]; return b; };
 	const places = coat.places.map( ( p ) => {
 
 		const f = p.in ? frames[ p.in ] : null, way = ( v: Vec ) => f ? turned( f.turn, v ) : v;
 		return { ...p, at: f ? ( [ 0, 1, 2 ].map( ( i ) => f.at[ i ] + turned( f.turn, p.at )[ i ] ) as Vec ) : p.at, flow: p.flow === 'along' ? null : unit( way( p.flow ) ), facing: p.facing && unit( way( p.facing ) ), on: bonesOf( p.of ), tone: toneNames.map( ( t ) => p.tones[ t ] ?? 0 ) };
 
 	} );
+	// (a place is meant on the skin, wherever this body has it: it goes to the nearest point of its bones' skin that looks its way)
+	for ( const p of places ) {
+
+		const { on, facing: f } = p, i = nearestOn( skin, p.at, 2 * p.reach, ( q ) => ! skin.bare[ q ] && ! ( f && N[ q * 3 ] * f[ 0 ] + N[ q * 3 + 1 ] * f[ 1 ] + N[ q * 3 + 2 ] * f[ 2 ] < 0.3 ) && ! ( on && share( on, q ) < 0.5 ) );
+		if ( i >= 0 ) p.at = [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ];
+
+	}
 	for ( const p of coat.places ) for ( const t of Object.keys( p.tones ) ) if ( ! toneNames.includes( t ) ) throw new Error( `no tone '${ t }' in the coat of ${ kind.name }` );
-	const W = 9 + T;
+	const W = 10 + T;
 	let all: Float32Array = new Float32Array( n * W );
 	for ( let i = 0; i < n; i ++ ) {
 
@@ -102,19 +116,19 @@ export function lieOf( body: Body, coat: CoatNumbers ): Lie {
 			const d2 = ( ( x - p.at[ 0 ] ) ** 2 + ( y - p.at[ 1 ] ) ** 2 + ( z - p.at[ 2 ] ) ** 2 ) / ( p.reach * p.reach );
 			let w = Math.exp( - 0.5 * Math.min( d2, 60 ) ) + 1e-14 / ( 1 + d2 );
 			if ( p.facing ) w *= smooth( - 0.25, 0.35, nx * p.facing[ 0 ] + ny * p.facing[ 1 ] + nz * p.facing[ 2 ] ) + 1e-6;
-			if ( p.on ) { let b = 0; for ( const k of p.on ) b += weights[ i * m + k ]; w *= b * b + 1e-6; }
+			if ( p.on ) w *= share( p.on, i ) ** 2 + 1e-6;
 			sum += w;
-			all[ o ] += w * p.length; all[ o + 1 ] += w * p.lift; all[ o + 2 ] += w * ( p.lie ?? p.lift * 0.4 ); all[ o + 3 ] += w * ( p.thick ?? 1 ); all[ o + 4 ] += w * ( p.lock ?? 0.6 ); all[ o + 5 ] += w * ( p.droop ?? 0 );
+			all[ o ] += w * p.length; all[ o + 1 ] += w * p.lift; all[ o + 2 ] += w * ( p.lie ?? p.lift * 0.4 ); all[ o + 3 ] += w * ( p.thick ?? 1 ); all[ o + 4 ] += w * ( p.lock ?? 0.6 ); all[ o + 5 ] += w * ( p.droop ?? 0 ); all[ o + 9 ] += w * ( p.wild ?? 1 );
 			let f = p.flow;
 			if ( ! f ) {
 
 				const a: Vec = [ 0, 0, 0 ];
-				for ( let k = 0; k < m; k ++ ) { const q = weights[ i * m + k ]; if ( q ) for ( let c = 0; c < 3; c ++ ) a[ c ] += q * along[ k ][ c ]; }
+				for ( let k = i * HELD; k < ( i + 1 ) * HELD; k ++ ) for ( let c = 0; c < 3; c ++ ) a[ c ] += skin.held[ k ] * along[ skin.bone[ k ] ][ c ];
 				f = unit( [ a[ 0 ] * s, a[ 1 ], a[ 2 ] ] );
 
 			}
 			all[ o + 6 ] += w * f[ 0 ] * s; all[ o + 7 ] += w * f[ 1 ]; all[ o + 8 ] += w * f[ 2 ];
-			for ( let t = 0; t < T; t ++ ) all[ o + 9 + t ] += w * p.tone[ t ];
+			for ( let t = 0; t < T; t ++ ) all[ o + 10 + t ] += w * p.tone[ t ];
 
 		}
 		for ( let k = 0; k < W; k ++ ) all[ o + k ] /= sum;
@@ -123,33 +137,30 @@ export function lieOf( body: Body, coat: CoatNumbers ): Lie {
 	all = spread( skin, all, W, 6 );
 
 	// the markings, each over the ones before it, then what stays bare
-	const near = ( on: readonly Solid[], x: number, y: number, z: number ) => { let d = 1e9; for ( const s of on ) { const f = Math.hypot( x - s.middle[ 0 ], y - s.middle[ 1 ], z - s.middle[ 2 ] ) - s.reach; d = Math.min( d, f > d ? f : s.at( x, y, z ) ); } return d; };
 	for ( const mark of coat.marks ) {
 
 		const on = solidsOf( mark.on, frames ), tone = toneNames.map( ( t ) => mark.tones[ t ] ?? 0 ), grain = mark.grain ?? 8, ragged = mark.ragged ?? 0, only = bonesOf( mark.of );
 		for ( let i = 0; i < n; i ++ ) {
 
 			const x = P[ i * 3 ], y = P[ i * 3 + 1 ], z = P[ i * 3 + 2 ];
-			const d = near( on, Math.abs( x ), y, z ) + ragged * ( noise3( x / grain, y / grain, z / grain ) + 0.5 * noise3( 2.3 * x / grain, 2.3 * y / grain, 2.3 * z / grain ) );
+			const d = nearest( on, Math.abs( x ), y, z ) + ragged * ( noise3( x / grain, y / grain, z / grain ) + 0.5 * noise3( 2.3 * x / grain, 2.3 * y / grain, 2.3 * z / grain ) );
 			let k = smooth( mark.soft, - mark.soft, d ) * ( mark.share ?? 1 );
-			if ( only ) { let b = 0; for ( const q of only ) b += weights[ i * m + q ]; k *= smooth( 0.3, 0.7, b ); }
-			if ( k > 0 ) for ( let t = 0; t < T; t ++ ) all[ i * W + 9 + t ] = mix( all[ i * W + 9 + t ], tone[ t ], k );
+			if ( only && k > 0 ) k *= smooth( 0.3, 0.7, share( only, i ) );
+			if ( k > 0 ) for ( let t = 0; t < T; t ++ ) all[ i * W + 10 + t ] = mix( all[ i * W + 10 + t ], tone[ t ], k );
 
 		}
 
 	}
-	const bare = solidsOf( coat.bare, frames ), cuts = body.solids.filter( ( s ) => s.cut );
-	const out: Lie = { length: new Float32Array( n ), lift: new Float32Array( n ), lie: new Float32Array( n ), thick: new Float32Array( n ), lock: new Float32Array( n ), droop: new Float32Array( n ), flow: new Float32Array( n * 3 ), toneNames, tones: new Float32Array( n * T ) };
+	const bare = solidsOf( coat.bare, frames );
+	const out: Lie = { length: new Float32Array( n ), lift: new Float32Array( n ), lie: new Float32Array( n ), thick: new Float32Array( n ), lock: new Float32Array( n ), droop: new Float32Array( n ), wild: new Float32Array( n ), flow: new Float32Array( n * 3 ), toneNames, tones: new Float32Array( n * T ) };
 	for ( let i = 0; i < n; i ++ ) {
 
 		const o = i * W, x = Math.abs( P[ i * 3 ] ), y = P[ i * 3 + 1 ], z = P[ i * 3 + 2 ];
-		let thick = all[ o + 3 ];
-		// (nothing grows on the walls of a cut: a lid's edge, a nostril, the inside of a lip)
-		thick *= smooth( 0.35, 0.9, near( cuts, x, y, z ) ) * smooth( - 0.3, 0.5, near( bare, x, y, z ) );
-		out.length[ i ] = all[ o ]; out.lift[ i ] = all[ o + 1 ] * DEG; out.lie[ i ] = all[ o + 2 ] * DEG; out.thick[ i ] = thick; out.lock[ i ] = all[ o + 4 ]; out.droop[ i ] = all[ o + 5 ];
+		const thick = skin.bare[ i ] ? 0 : all[ o + 3 ] * smooth( - 0.3, 0.5, nearest( bare, x, y, z ) );
+		out.length[ i ] = all[ o ]; out.lift[ i ] = all[ o + 1 ] * DEG; out.lie[ i ] = all[ o + 2 ] * DEG; out.thick[ i ] = thick; out.lock[ i ] = all[ o + 4 ]; out.droop[ i ] = all[ o + 5 ]; out.wild[ i ] = all[ o + 9 ];
 		const f = squareTo( [ all[ o + 6 ], all[ o + 7 ], all[ o + 8 ] ], [ N[ i * 3 ], N[ i * 3 + 1 ], N[ i * 3 + 2 ] ] );
 		out.flow.set( f, i * 3 );
-		for ( let t = 0; t < T; t ++ ) out.tones[ i * T + t ] = all[ o + 9 + t ];
+		for ( let t = 0; t < T; t ++ ) out.tones[ i * T + t ] = all[ o + 10 + t ];
 
 	}
 	return out;
@@ -184,7 +195,8 @@ export interface Growth {
 	steps?: number;
 }
 
-const gauss = ( rng: Rng ) => Math.sqrt( - 2 * Math.log( 1 - rng() ) ) * Math.cos( 2 * Math.PI * rng() );
+// (kept within what one sees: among a million hairs the odd one would stand out far beyond the rest)
+const gauss = ( rng: Rng ) => clamp( Math.sqrt( - 2 * Math.log( 1 - rng() ) ) * Math.cos( 2 * Math.PI * rng() ), - 2.1, 2.1 );
 
 /** The places a count of strands stands at: a triangle and a point in it, as many to an area as `density` says. */
 function scatter( skin: Skin, density: Float32Array, rng: Rng, within: Growth['within'] ) {
@@ -277,7 +289,7 @@ export function growCoat( body: Body, coat: CoatNumbers, lie: Lie, growth: Growt
 	const strands = ( count: number, spots: { triangle: number[]; corner: number[] } ): Strands => ( { count, steps: K, point: new Float32Array( count * K * 3 ), triangle: Uint32Array.from( spots.triangle ), corner: Float32Array.from( spots.corner ), length: new Float32Array( count ) } );
 
 	// guides: each follows the skin the way the coat flows, standing off it by its lift
-	const unitOf = body.kind.cell / 2.6, wideGuide = roomy( 0.15, 1.5 * unitOf, 7 * unitOf ), margin = growth.within && { at: growth.within.at, reach: growth.within.reach * 1.15 + 20 * unitOf };
+	const wideGuide = roomy( 0.15, 1.5, 7 ), margin = growth.within && { at: growth.within.at, reach: growth.within.reach * 1.15 + 20 };
 	const gs = scatter( skin, wideGuide, rng, margin ), guides = strands( gs.triangle.length, gs ), guideN = new Float32Array( guides.count * 3 );
 	const p: Vec = [ 0, 0, 0 ], q: Vec = [ 0, 0, 0 ];
 	const walk = ( v: number, x: number, y: number, z: number ) => {
@@ -299,17 +311,19 @@ export function growCoat( body: Body, coat: CoatNumbers, lie: Lie, growth: Growt
 		const t = guides.triangle[ g ], u = guides.corner[ g * 2 ], v = guides.corner[ g * 2 + 1 ];
 		vec( P, t, u, v, p ); vec( N, t, u, v, q );
 		guideN.set( unit( q ), g * 3 );
-		// (locks stand and lie by turns: that is what breaks a coat into flakes)
+		// (tufts stand and lie by turns, and no two point quite the same way: that is what breaks a coat into flakes)
 		const L = at( lie.length, t, u, v ), wave = 0.9 / L, loose = at( lie.lock, t, u, v ), swell = 1.5 * loose * noise3( p[ 0 ] * wave, p[ 1 ] * wave, p[ 2 ] * wave ), long = L * ( 1 + 0.04 * gauss( rng ) + 0.1 * swell ), step = long / ( K - 1 );
-		const lift = at( lie.lift, t, u, v ) * ( 1 + 0.6 * swell ) + 0.14 * loose * gauss( rng ), low = at( lie.lie, t, u, v ) * ( 1 + 0.6 * swell ), droop = at( lie.droop, t, u, v ), aside = loose * ( 0.26 * gauss( rng ) + 0.42 * noise3( p[ 0 ] * wave + 9, p[ 1 ] * wave, p[ 2 ] * wave ) );
+		const lift = at( lie.lift, t, u, v ) * ( 1 + 0.6 * swell ) + 0.26 * loose * gauss( rng ), low = at( lie.lie, t, u, v ) * ( 1 + 0.6 * swell ), droop = at( lie.droop, t, u, v ), aside = loose * ( 0.42 * gauss( rng ) + 0.5 * noise3( p[ 0 ] * wave + 9, p[ 1 ] * wave, p[ 2 ] * wave ) );
 		guides.length[ g ] = long;
+		// (a hair goes the way its root sends it and leans only a little with the flow it passes: it bridges a hollow of the skin, it does not fold into it)
+		const sent = vec( lie.flow, t, u, v, [ 0, 0, 0 ] );
 		let from = I[ t * 3 ], way: Vec | null = null;
 		const o = g * K * 3;
 		guides.point.set( p, o );
 		for ( let i = 1; i < K; i ++ ) {
 
 			from = walk( from, p[ 0 ], p[ 1 ], p[ 2 ] );
-			const s = ( i - 0.5 ) / ( K - 1 ), a = mix( lift, low, Math.sqrt( s ) ), nn: Vec = [ N[ from * 3 ], N[ from * 3 + 1 ], N[ from * 3 + 2 ] ], f: Vec = [ lie.flow[ from * 3 ], lie.flow[ from * 3 + 1 ], lie.flow[ from * 3 + 2 ] ], side = cross( nn, f );
+			const s = ( i - 0.5 ) / ( K - 1 ), a = mix( lift, low, Math.sqrt( s ) ), nn: Vec = [ N[ from * 3 ], N[ from * 3 + 1 ], N[ from * 3 + 2 ] ], f = squareTo( [ mix( sent[ 0 ], lie.flow[ from * 3 ], 0.3 ), mix( sent[ 1 ], lie.flow[ from * 3 + 1 ], 0.3 ), mix( sent[ 2 ], lie.flow[ from * 3 + 2 ], 0.3 ) ], nn ), side = cross( nn, f );
 			const c = Math.cos( a ), e = Math.sin( a );
 			let d: Vec = [ 0, 1, 2 ].map( ( k ) => ( f[ k ] * Math.cos( aside ) + side[ k ] * Math.sin( aside ) ) * c + nn[ k ] * e ) as Vec;
 			d[ 1 ] -= droop * s;
@@ -327,7 +341,7 @@ export function growCoat( body: Body, coat: CoatNumbers, lie: Lie, growth: Growt
 
 	// what stands between them: led by the three nearest, gathered to the first of them toward the tip
 	const found = new Int32Array( 3 ), far = new Float64Array( 3 );
-	const between = ( out: Strands, i: number, led: Strands, roots: Roots, nn: Vec, long: ( led: number ) => number, gather: number, stray: number, frizz: number ) => {
+	const between = ( out: Strands, i: number, led: Strands, roots: Roots, nn: Vec, long: ( led: number ) => number, gather: number, stray: number, frizz: number, waves: number ) => {
 
 		const t = out.triangle[ i ], u = out.corner[ i * 2 ], v = out.corner[ i * 2 + 1 ], o = i * K * 3, G = led.point;
 		vec( P, t, u, v, p );
@@ -338,7 +352,7 @@ export function growCoat( body: Body, coat: CoatNumbers, lie: Lie, growth: Growt
 		for ( let k = 0; k < 3; k ++ ) if ( found[ k ] >= 0 ) sum += w[ k ] = 1 / ( far[ k ] + 0.1 * far[ 0 ] + 1e-6 );
 		const L = long( led.length[ found[ 0 ] ] ), first = found[ 0 ] * K * 3, share = Math.min( 1, L / led.length[ found[ 0 ] ] );
 		out.length[ i ] = L;
-		const e1 = gauss( rng ) * stray, e2 = gauss( rng ) * stray, e3 = gauss( rng ) * stray * 0.7, f1 = rng() * 6.28, f2 = rng() * 6.28, turns = 5 + 6 * rng();
+		const e1 = gauss( rng ) * stray, e2 = gauss( rng ) * stray, e3 = gauss( rng ) * stray * 0.7, f1 = rng() * 6.28, f2 = rng() * 6.28, turns = waves * ( 0.6 + 0.8 * rng() );
 		for ( let j = 0; j < K; j ++ ) {
 
 			const s = j / ( K - 1 ), at = s * share * ( K - 1 ), a = Math.min( K - 2, Math.floor( at ) ), b = at - a, pull = gather * s ** 1.4, bend = s ** 1.7 * L, curl = frizz * L * Math.sqrt( s );
@@ -355,19 +369,19 @@ export function growCoat( body: Body, coat: CoatNumbers, lie: Lie, growth: Growt
 		return true;
 
 	};
-	const ls = scatter( skin, roomy( 0.036, 0.5 * unitOf, 2.2 * unitOf ), rng, margin ), locks = strands( ls.triangle.length, ls ), lockN = new Float32Array( locks.count * 3 ), byGuide = new Roots( guides, guideN, 5 * unitOf );
+	const ls = scatter( skin, roomy( 0.036, 0.5, 2.2 ), rng, margin ), locks = strands( ls.triangle.length, ls ), lockN = new Float32Array( locks.count * 3 ), byGuide = new Roots( guides, guideN, 5 );
 	for ( let i = 0; i < locks.count; i ++ ) {
 
 		const t = locks.triangle[ i ], u = locks.corner[ i * 2 ], v = locks.corner[ i * 2 + 1 ], nn = unit( vec( N, t, u, v, q ) );
 		lockN.set( nn, i * 3 );
-		const own = at( lie.length, t, u, v ), hold = at( lie.lock, t, u, v );
-		// (their tips end at different depths: the ones before stand out light against the ones behind)
-		between( locks, i, guides, byGuide, nn, ( led ) => 0.5 * ( led + own ) * ( 1 + 0.13 * gauss( rng ) ), 1.2 * hold * hold, coat.stray[ 0 ] * hold / 0.4, 0 );
+		const own = at( lie.length, t, u, v ), hold = at( lie.lock, t, u, v ), wild = at( lie.wild, t, u, v );
+		// (they lean together to the tuft's tip, and end at different depths: the ones before stand out light against the ones behind)
+		between( locks, i, guides, byGuide, nn, ( led ) => 0.5 * ( led + own ) * ( 1 + 0.13 * gauss( rng ) ), Math.min( 0.9, 1.7 * hold ), coat.stray[ 0 ] * wild, 0, 0 );
 
 	}
 
 	// the hairs: as many as cover the skin, given their length and width. What stands covers less than what lies
-	const byLock = new Roots( locks, lockN, 2 * unitOf ), lockShade = Float32Array.from( { length: locks.count }, () => gauss( rng ) ), lockDraw = Float32Array.from( { length: locks.count }, () => rng() );
+	const byLock = new Roots( locks, lockN, 2 ), lockShade = Float32Array.from( { length: locks.count }, () => gauss( rng ) ), lockDraw = Float32Array.from( { length: locks.count }, () => rng() );
 	const wide = ( g: Growing, L: number ) => Math.max( growth.least, g.width[ 0 ] + g.width[ 1 ] * L );
 	const grown = [ { of: coat.outer, long: 1 }, { of: coat.wool, long: coat.wool.long } ].map( ( { of, long } ) => scatter( skin, Float32Array.from( { length: n }, ( _, i ) => {
 
@@ -379,14 +393,16 @@ export function growCoat( body: Body, coat: CoatNumbers, lie: Lie, growth: Growt
 	const hairs: Hairs = { ...strands( count, spots ), tone: new Uint8Array( count ), outer: new Uint8Array( count ), width: new Float32Array( count ), shade: new Float32Array( count ) };
 	for ( let i = 0; i < count; i ++ ) {
 
-		const t = hairs.triangle[ i ], u = hairs.corner[ i * 2 ], v = hairs.corner[ i * 2 + 1 ], nn = unit( vec( N, t, u, v, q ) ), outer = i < outers, own = at( lie.length, t, u, v ), hold = at( lie.lock, t, u, v ), stray = outer && rng() < 0.05;
-		const ok = between( hairs, i, locks, byLock, nn, ( led ) => outer ? led * ( 1 + ( stray ? 0.14 : 0.06 ) * gauss( rng ) ) : own * coat.wool.long * ( 1 + 0.18 * gauss( rng ) ), stray ? 0.2 : outer ? 0.45 + 0.6 * hold : 0.5 * hold, stray ? 0.1 + coat.stray[ 1 ] : outer ? coat.stray[ 1 ] : 0.03 + coat.stray[ 1 ], outer ? 0.004 : 0.016 ), lock = ok ? found[ 0 ] : 0;
+		const t = hairs.triangle[ i ], u = hairs.corner[ i * 2 ], v = hairs.corner[ i * 2 + 1 ], nn = unit( vec( N, t, u, v, q ) ), outer = i < outers, own = at( lie.length, t, u, v ), hold = at( lie.lock, t, u, v ), wild = at( lie.wild, t, u, v ), stray = outer && rng() < 0.07;
+		// (short hair that holds to no lock lies as even as velvet)
+		const bound = Math.min( 1, 4 * hold );
+		const ok = between( hairs, i, locks, byLock, nn, ( led ) => outer ? led * ( 1 + ( stray ? 0.14 : 0.1 ) * gauss( rng ) ) : own * coat.wool.long * ( 1 + 0.18 * gauss( rng ) ), stray ? 0.1 * bound : outer ? 0.25 * bound + 0.3 * hold : 0.5 * hold, wild * ( stray ? 0.1 + coat.stray[ 1 ] : outer ? coat.stray[ 1 ] : 0.03 + coat.stray[ 1 ] ), wild * ( outer ? coat.arc ?? 0.02 : 0.016 ), outer ? 3 : 8 ), lock = ok ? found[ 0 ] : 0;
 		if ( ! ok ) { vec( P, t, u, v, p ); for ( let j = 0; j < K; j ++ ) hairs.point.set( [ p[ 0 ] + nn[ 0 ] * j * own / K, p[ 1 ] + nn[ 1 ] * j * own / K, p[ 2 ] + nn[ 2 ] * j * own / K ], ( i * K + j ) * 3 ); }
 		hairs.outer[ i ] = outer ? 1 : 0;
 		hairs.width[ i ] = wide( outer ? coat.outer : coat.wool, own ) * ( 0.85 + 0.3 * rng() );
-		hairs.shade[ i ] = 0.6 * lockShade[ lock ] + 0.8 * gauss( rng );
+		hairs.shade[ i ] = 0.5 * bound * lockShade[ lock ] + 0.9 * gauss( rng );
 		// (which tone: by its shares there; a lock is mostly of one)
-		let draw = ( lockDraw[ lock ] + 0.6 * rng() ) % 1, tone = 0, sum = 0;
+		let draw = rng() < bound ? ( lockDraw[ lock ] + 0.6 * rng() ) % 1 : rng(), tone = 0, sum = 0;
 		for ( let k = 0; k < T; k ++ ) sum += at2( lie.tones, T, k, I, t, u, v );
 		draw *= sum;
 		for ( let k = 0; k < T; k ++ ) { draw -= at2( lie.tones, T, k, I, t, u, v ); if ( draw <= 0 ) { tone = k; break; } }

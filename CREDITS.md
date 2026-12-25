@@ -126,6 +126,14 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro
   WebGPU and is published there under its MIT licence. `public/clouds/baseShape64.bin`.
+- The creatures' bodies (`packages/island/creature/`, `tools/island/creature/`) are measured on, and
+  pulled into shape from, models that are not in the repository, all CC-BY-4.0. The red fox: the
+  bare body *Canine model*, Lova Dahn,
+  [Sketchfab](https://sketchfab.com/3d-models/5e9bd77e509c4b58aebab6385feae68c), changed to the
+  measures of a fox; the skull *Red Fox (Vulpes vulpes)*, rasmus_allesoee,
+  [Sketchfab](https://sketchfab.com/3d-models/3c1916acb5184d9cbebb182ea0b12a4d); and *Test scan of
+  taxidermy fox*, Jakob.Normand,
+  [Sketchfab](https://sketchfab.com/3d-models/b961f8be18fd4765be1fccfe47ee2512).
 
 ## Fonts
 
