@@ -103,33 +103,44 @@ const wood = masses( [
 
 // The wonders ( `weeds: false`: they stand far out, where none of the meadow or of the great weeds comes ).
 
-/** A stone as the old gardens prized them: narrow at its foot and heavy at its head, bent, worn through with holes; `high` metres from end to end. */
-function gardenStone( rng, at, high ) {
+/** A stone as the old gardens prized them: thin at its foot, bent, heavy at its head and hanging over, and worn through so often that it is half holes. `high`: metres from end to end; `wide`: how broad it is against that; `turn`: about the upright. */
+function gardenStone( rng, at, high, wide = 1, turn = 0 ) {
 
-	const solid = [], holes = [], n = 6, bend = rng() * 6.283, lean = ( rng() - 0.5 ) * 0.5;
-	for ( let i = 0; i < n; i ++ ) {
+	const solid = [], holes = [], c = Math.cos( turn ), s = Math.sin( turn ), bend = 6.283 * rng(), over = rng() < 0.5 ? - 1 : 1, some = ( a, b ) => high * ( a + ( b - a ) * rng() );
+	const put = ( list, x, y, z, half, tilt ) => list.push( [ [ at[ 0 ] + x * c - z * s, at[ 1 ] + y, at[ 2 ] + x * s + z * c ], half, turn + tilt ] );
+	const spine = ( t ) => high * ( 0.11 * Math.sin( bend + 4.2 * t ) - 0.11 * Math.sin( bend ) + 0.24 * over * t * t ), broad = ( t ) => high * wide * ( 0.07 + 0.25 * smoothstep( 0.02, 0.62, t ) - 0.07 * smoothstep( 0.8, 1, t ) );
+	for ( let i = 0; i < 12; i ++ ) {
 
-		const t = i / ( n - 1 ), r = high * ( 0.11 + 0.17 * smoothstep( 0.05, 0.75, t ) ) * ( 0.85 + 0.3 * rng() ), x = at[ 0 ] + high * ( 0.13 * Math.sin( bend + 3.6 * t ) + lean * ( t - 0.5 ) ), y = at[ 1 ] + high * ( t - 0.5 ), z = at[ 2 ] + 0.08 * high * Math.sin( bend * 1.7 + 4.2 * t );
-		solid.push( [ [ x, y, z ], [ r * ( 0.85 + 0.3 * rng() ), high * ( 0.17 + 0.07 * rng() ), r * ( 0.55 + 0.25 * rng() ) ], rng() * 0.8 - 0.4 ] );
-		// (an arm out to one side, that comes round a hole)
-		if ( i > 1 ) solid.push( [ [ x + ( i % 2 ? 1 : - 1 ) * r * 0.95, y + ( 0.02 + 0.08 * rng() ) * high, z + 0.1 * r ], [ r * ( 0.4 + 0.3 * rng() ), high * ( 0.05 + 0.09 * rng() ), r * 0.42 ], rng() * 0.6 - 0.3 ] );
-		if ( i > 0 ) holes.push( [ [ x + ( i % 2 ? 1 : - 1 ) * r * ( 0.4 + 0.3 * rng() ), y - 0.05 * high * rng(), z ], [ r * ( 0.26 + 0.2 * rng() ), high * ( 0.045 + 0.05 * rng() ), r * 1.6 ], rng() * 0.9 - 0.45 ] );
-		if ( rng() < 0.6 ) holes.push( [ [ x + ( rng() - 0.5 ) * r, y + ( rng() - 0.5 ) * 0.12 * high, z + 0.75 * r ], [ r * 0.3, high * 0.05, r * 0.45 ], rng() ] );
+		const t = i / 11, r = broad( t );
+		for ( const u of r > 0.17 * high ? [ - 0.55, 0.45 ] : [ 0 ] ) put( solid, spine( t ) + r * u + some( - 0.03, 0.03 ), high * ( t - 0.5 ) + some( - 0.03, 0.03 ), some( - 0.04, 0.04 ), [ r * ( u ? 0.45 + 0.3 * rng() : 0.8 + 0.4 * rng() ), some( 0.05, 0.1 ), some( 0.07, 0.13 ) * Math.min( 1, 0.5 + r / ( 0.2 * high ) ) ], 0.7 * ( rng() - 0.5 ) );
 
 	}
-	return { solid, holes };
+	// (few and wide, the widest first, so that light still falls through them once they are grown over)
+	for ( let k = 0; k < 90; k ++ ) {
+
+		const t = 0.2 + 0.7 * rng(), x = spine( t ) + broad( t ) * ( 1.9 * rng() - 0.95 ), y = high * ( t - 0.5 ), r = high * ( k < 30 ? 0.085 + 0.035 * rng() : 0.045 + 0.03 * rng() );
+		if ( holes.some( ( h ) => Math.hypot( h.x - x, h.y - y ) < h.r + r + 0.055 * high ) ) continue;
+		holes.push( { x, y, r } );
+
+	}
+	const cut = [];
+	for ( const { x, y, r } of holes ) put( cut, x, y, 0, [ r * ( 0.85 + 0.3 * rng() ), r * ( 0.9 + 0.5 * rng() ), 0.6 * high ], 0.5 * ( rng() - 0.5 ) );
+	return { solid, cut };
 
 }
 
-// (stones that hang in deep water, one behind another up toward the light; the one overhead shows its dark side)
+// (stones that hang in deep water, one behind another up toward the light: a near one to look down on, one overhead that shows its dark side)
 const hung = ( () => {
 
-	const rng = mulberry32( 5 ), stones = [ [ [ 1.75, 2.75, - 2.3 ], 3.3 ], [ [ - 1.5, 2.1, - 4.6 ], 2.5 ], [ [ 4.9, 3.9, - 6.2 ], 2.7 ], [ [ - 4.7, 3.7, - 7.2 ], 3 ] ].map( ( [ at, high ] ) => gardenStone( rng, at, high ) );
+	const rng = mulberry32( 11 ), stones = [
+		[ [ 1.6, 3, - 2.6 ], 5, 1.15, 0.15 ], [ [ - 2.9, 2.3, - 5.6 ], 3.4, 1, - 0.3 ], [ [ 5.8, 3.4, - 7.4 ], 3.6, 1.1, 0.4 ], [ [ - 6, 4, - 8.8 ], 3.5, 1.1, 0.1 ],
+		[ [ 4.4, 0.7, - 4 ], 1.4, 1.1, - 0.4 ], [ [ - 0.7, 4.3, - 7 ], 1.3, 1.1, 0.2 ], [ [ - 1.1, 0.2, - 3.2 ], 1.1, 1.2, 0.5 ],
+	].map( ( [ at, high, wide, turn ] ) => gardenStone( rng, at, high, wide, turn ) );
 	return carved( masses( [
 		...stones.flatMap( ( s ) => s.solid ),
-		[ [ - 3.6, 4.75, - 0.4 ], [ 1.9, 0.62, 1.35 ], 0.2 ], [ [ - 2.5, 4.35, - 0.1 ], [ 0.9, 0.5, 0.75 ], - 0.3 ], [ [ - 4.3, 4.15, - 0.9 ], [ 0.95, 0.7, 0.8 ] ],
-		[ [ - 0.35, 0.75, - 1.7 ], [ 0.42, 0.24, 0.34 ], 0.4 ], [ [ 0.35, 3.95, - 4.2 ], [ 0.5, 0.3, 0.4 ], - 0.4 ], [ [ 3.9, 1.35, - 4.4 ], [ 0.7, 0.42, 0.5 ], 0.3 ], [ [ - 3.2, 0.9, - 3.6 ], [ 0.55, 0.3, 0.42 ], - 0.2 ],
-	], 0.07 ), masses( [ ...stones.flatMap( ( s ) => s.holes ), [ [ - 3.1, 4.3, - 0.3 ], [ 0.42, 1.2, 0.36 ], 0.3 ] ], 0.04 ), 0.05 );
+		[ [ - 2.6, 4.6, - 0.6 ], [ 2.3, 0.5, 1.4 ], 0.2 ], [ [ - 1.1, 4.4, - 0.5 ], [ 1.1, 0.36, 0.8 ], - 0.3 ], [ [ - 3.9, 4.1, - 0.9 ], [ 0.95, 0.7, 0.8 ] ],
+		[ [ - 1.75, 0.55, 1.2 ], [ 0.62, 0.3, 0.5 ], 0.3 ], [ [ - 1.65, 0.15, 1.15 ], [ 0.4, 0.4, 0.34 ] ], [ [ - 2.25, 0.37, 0.9 ], [ 0.42, 0.26, 0.4 ] ],
+	], 0.07 ), masses( [ ...stones.flatMap( ( s ) => s.cut ), [ [ - 2.2, 4.2, - 0.3 ], [ 0.42, 1.4, 0.34 ], 0.3 ], [ [ - 0.95, 4.2, - 0.4 ], [ 0.26, 1.2, 0.3 ] ], [ [ - 3.8, 4.2, - 0.9 ], [ 0.42, 1.4, 0.32 ] ] ], 0.04 ), 0.05 );
 
 } )();
 
@@ -161,6 +172,14 @@ const grave = ( x, z ) => 0.12 * noise3( x * 0.25, 1.4, z * 0.25 ) + 0.02 * z, s
 /** What passes through the water by night, for its sparks: along a line of points, metres, in so many seconds; `radius`: how thick it is, metres. */
 const swum = ( points, took, radius ) => points.slice( 1 ).map( ( to, i ) => ( { from: points[ i ], to, since: took * i / ( points.length - 1 ), took: took / ( points.length - 1 ), radius } ) );
 
+/** A line that runs through its points without a corner, `n` steps from each to the next, swung a little from side to side as by a tail's strokes. */
+const winding = ( points, n, swing ) => points.slice( 0, - 1 ).flatMap( ( b, i ) => Array.from( { length: n }, ( _, k ) => {
+
+	const t = k / n, a = points[ i - 1 ] ?? b, c = points[ i + 1 ], d = points[ i + 2 ] ?? c;
+	return b.map( ( v, m ) => 0.5 * ( 2 * v + ( c[ m ] - a[ m ] ) * t + ( 2 * a[ m ] - 5 * v + 4 * c[ m ] - d[ m ] ) * t * t + ( 3 * v - a[ m ] - 3 * c[ m ] + d[ m ] ) * t ** 3 ) + swing * Math.sin( 1.4 * ( i * n + k ) + m ) );
+
+} ) );
+
 /** The water where a place says nothing of it: three metres of it, running away from who looks. */
 export const WATER = { flow: [ 0.45, 0, - 0.893 ], level: 3 };
 
@@ -191,27 +210,29 @@ export const PLACES = {
 	kelp: {
 		form: { low: [ - 5.9, - 0.6, - 6.3 ], high: [ 5.9, 1.9, 2.4 ], distance: wood, skin: seenFrom( [ 0.3, 1.75, 4.7 ] ) },
 		ground: { cell: 0.011, low: [ - 5.8, - 6.4 ], high: [ 5.8, 5.4 ], height: falls, rock: wood }, water: { flow: [ 0.45, 0, - 0.893 ], level: 6.6 },
+		// (a fish as long as an arm that comes out of the wood, crosses the open before it and goes in again)
+		sparks: { low: [ - 3.1, 1.2, - 5.4 ], high: [ 1.5, 3.4, 0.3 ], now: 6.2, stirs: swum( winding( [ [ 0.95, 3, - 5.2 ], [ 0.98, 2.8, - 3.2 ], [ 0.75, 2.5, - 1.5 ], [ - 0.2, 2.2, - 0.35 ], [ - 1.25, 1.9, - 0.3 ], [ - 2.1, 1.75, - 0.55 ], [ - 2.8, 1.7, - 1.1 ] ], 9, 0.03 ), 6.2, 0.07 ) },
 	},
 	/** a whale's bones on open sand */
 	whale: {
-		rock: bones, weeds: false, form: { ...sunk, skin: { cell: 0.018, fine: seenFrom( [ 4.4, 1.5, 4.4 ] ).fine } },
-		ground: { cell: 0.013, low: [ - 13.5, - 11.5 ], high: [ 9.5, 6 ], height: grave, rock: sunk.distance }, water: { flow: [ 0.45, 0, - 0.893 ], level: 5.6 },
+		rock: bones, weeds: false, form: { ...sunk, skin: { cell: 0.018, fine: seenFrom( [ 1.4, 0.6, 1.9 ], [ - 2.2, 0.85, - 3.6 ] ).fine } },
+		ground: { cell: 0.013, low: [ - 13.5, - 11.5 ], high: [ 9.5, 6 ], height: grave, rock: sunk.distance }, water: { flow: [ 0.45, 0, - 0.893 ], level: 9 },
 	},
 	/** a tree of red coral in the middle of a court of the reef */
 	treasure: {
 		weeds: false, form: { low: [ - 4.3, - 0.6, - 4.7 ], high: [ 4.5, 1.8, 0.4 ], distance: court, skin: seenFrom( [ 0.3, 1.2, 3.4 ] ) },
 		ground: { cell: 0.011, low: [ - 4.8, - 5 ], high: [ 4.8, 4 ], height: ( x, z ) => 0.07 * noise3( x * 0.4, 12.2, z * 0.4 ) - 0.02 * z, rock: court }, water: { flow: [ 0.45, 0, - 0.893 ], level: 4.2 },
-		clear: [ { at: [ 0, 0.28, - 0.9 ], round: 0.6, foot: 0.17 } ], set: [ { coral: 'redcoral', seed: 7, at: [ 0, 0.24, - 0.9 ], up: [ 0, 1, 0 ], front: [ 1, 0, 0 ], size: 1, open: 1, lit: 1 } ],
+		clear: [ { at: [ 0, 0.28, - 0.9 ], round: 0.6, foot: 0.17 } ], set: [ { coral: 'redcoral', seed: 4, at: [ 0, 0.24, - 0.9 ], up: [ 0, 1, 0 ], front: [ 1, 0, 0 ], size: 1, form: 0, open: 1, lit: 1 } ],
 	},
 	/** a hall in the reef whose roof has holes */
 	hall: {
-		weeds: false, form: { low: [ - 6.1, - 0.6, - 6.9 ], high: [ 5.1, 4.6, 2.3 ], distance: hall, seen: ( x ) => x > - 5.4, skin: seenFrom( [ 0.3, 1.1, 4 ] ) },
+		weeds: false, form: { low: [ - 6.1, - 0.6, - 6.9 ], high: [ 5.1, 4.6, 2.3 ], distance: hall, seen: ( x ) => x > - 5.4, skin: seenFrom( [ - 0.6, 0.7, 1.6 ] ) },
 		ground: { cell: 0.011, low: [ - 5.8, - 7 ], high: [ 5.8, 4.8 ], height: ( x, z ) => 0.1 * noise3( x * 0.4, 14.2, z * 0.4 ), rock: hall }, water: { flow: [ 0.2, 0, - 0.98 ], level: 5.2 },
 	},
 	/** stones that hang in the water, grown over on every side */
 	hung: {
-		weeds: false, form: { low: [ - 6.4, - 0.1, - 8.7 ], high: [ 6.6, 6, 1.2 ], distance: hung, skin: seenFrom( [ 0.2, 2.1, 4 ] ) },
-		ground: { cell: 0.014, low: [ - 6.5, - 9 ], high: [ 6.5, 5 ], height: ( x, z ) => - 3.4 + 0.25 * noise3( x * 0.25, 16.2, z * 0.25 ), rock: hung }, water: { flow: [ 0.45, 0, - 0.893 ], level: 6.4 },
+		weeds: false, form: { low: [ - 8.2, - 0.6, - 9.5 ], high: [ 8.2, 6.3, 2.1 ], distance: hung, skin: seenFrom( [ 0.1, 1.3, 3.7 ] ) },
+		ground: { cell: 0.014, low: [ - 8.4, - 10 ], high: [ 8.4, 5 ], height: ( x, z ) => - 3.4 + 0.25 * noise3( x * 0.25, 16.2, z * 0.25 ), rock: hung }, water: { flow: [ 0.45, 0, - 0.893 ], level: 6.4 },
 	},
 	/** the first look: an outcrop three metres wide with a ledge, a boulder before it, sand to the right */
 	patch: {
