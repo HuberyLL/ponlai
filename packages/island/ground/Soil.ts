@@ -1,6 +1,6 @@
 // Soil: loose and dark under the trees, paler and firmer in the open, and trodden pale where people walk, with what is
 // loose kicked to both sides. A yard's hard gravel lies only where a scene asks for it.
-import type { GroundNumbers, StoneSet, SurfaceNumbers } from '../../render/data.ts';
+import type { GroundNumbers, StoneSet, SurfaceNumbers } from '../../render/ground.ts';
 import { LIMESTONE } from './Limestone.ts';
 
 export const PATH_STONE: GroundNumbers = {

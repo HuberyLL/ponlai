@@ -1,5 +1,5 @@
 // The shore's rock: old reef, broken by the waves, pale and salted on top, dark and weedy where the water reaches.
-import type { GroundNumbers } from '../../render/data.ts';
+import type { GroundNumbers } from '../../render/ground.ts';
 
 /** What the sea grows on it below the lowest waves: turf, pink crusts and green where the light comes, live coral as pale
  * crusts, and sand on whatever looks up. */

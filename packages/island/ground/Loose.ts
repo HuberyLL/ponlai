@@ -1,5 +1,5 @@
 // The loose ground of the island: every surface and the stones that lie on them, as one set of numbers for any land.
-import type { FloorNumbers, StoneSet } from '../../render/data.ts';
+import type { FloorNumbers, StoneSet } from '../../render/ground.ts';
 import { SANDS, SHORE_STONES } from './Beach.ts';
 import { SOILS, SOIL_STONES } from './Soil.ts';
 import { PEBBLES, STREAM_STONES } from './Stream.ts';

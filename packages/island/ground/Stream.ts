@@ -1,5 +1,5 @@
 // The stream's stones: pebbles rolled round and of every colour, sorted over a sandy bed, and the boulders at its side.
-import type { GroundNumbers, StoneSet, SurfaceNumbers } from '../../render/data.ts';
+import type { GroundNumbers, StoneSet, SurfaceNumbers } from '../../render/ground.ts';
 
 export const STREAM_PEBBLE: GroundNumbers = {
 	name: 'stream-pebble',

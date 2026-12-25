@@ -1,6 +1,6 @@
 // The rock of high cliffs and of the stacks in the sea: great plumb faces that meet in an edge, slabs split off them along
 // slanting partings, soil on what ledges those leave, and the blocks that have fallen from it.
-import type { GroundNumbers } from '../../render/data.ts';
+import type { GroundNumbers } from '../../render/ground.ts';
 
 const SKIN: GroundNumbers[ 'skin' ] = {
 	beds: [ [ 0.265, 0.23, 0.172 ], [ 0.21, 0.19, 0.148 ], [ 0.31, 0.268, 0.198 ], [ 0.28, 0.205, 0.125 ] ],

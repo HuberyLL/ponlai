@@ -1,5 +1,5 @@
 // The beach: coral sand from the dry top down into the water, and the bits of shell the waves leave on it.
-import type { GroundNumbers, StoneSet, SurfaceNumbers } from '../../render/data.ts';
+import type { GroundNumbers, StoneSet, SurfaceNumbers } from '../../render/ground.ts';
 
 /** Bits of shell and coral, the size of a nail to that of a thumb. */
 export const SHELL_BIT: GroundNumbers = {

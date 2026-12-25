@@ -1,5 +1,5 @@
 // The forest's rock: pale limestone, thick in the bed, its faces flat between worn edges and streaked by the rain that runs down them.
-import type { GroundNumbers } from '../../render/data.ts';
+import type { GroundNumbers } from '../../render/ground.ts';
 
 export const LIMESTONE: GroundNumbers = {
 	name: 'limestone',

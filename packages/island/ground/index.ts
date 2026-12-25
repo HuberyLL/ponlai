@@ -1,5 +1,5 @@
 // The kinds of stone and ground, by name: each is numbers only, grown by the render package's ground.
-import type { GroundNumbers } from '../../render/data.ts';
+import type { GroundNumbers } from '../../render/ground.ts';
 import { SHELL_BIT } from './Beach.ts';
 import { CLIFF, CLIFF_BLOCK } from './Cliff.ts';
 import { LIMESTONE, LIMESTONE_RUBBLE } from './Limestone.ts';
