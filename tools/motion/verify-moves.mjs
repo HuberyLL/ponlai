@@ -20,15 +20,17 @@
 //   as it is where the body passes from one capture to another in too short a time, or something is asked of it at once, is
 //   one of a leg at most LEGS times a minute and another at most ARMS, and either at most ALL_TWITCH times a minute of all
 //   plays; and none is turned harder by more than HARD;
+// - the body as a whole goes and turns no more suddenly than the captured one does about then, but for SHOVED and SPUN
+//   (`shoves`);
 // - it does not go to and fro between captures: it passes from one to another at most CHANGES times within a second (`changes`);
 // - nothing jumps or jerks, and no arm is wrung, as verify-holds.mjs has it (seen.mjs).
 //
 // What it measures today is in its output; the limits stand about a half over that, and well under what a planted fault
 // reads. `--faults` plants those (FAULTS): a body that does not feel itself, with its hands empty and with a box in them, one
 // that does not feel what it holds, one lower than it stands and one higher, one whose feet follow the capture alone, one
-// that passes from one moment of the library to another at once, one that does so in too short a time, one that does so for
-// another by which it would not set off either, one whose hands turn at once to what they take, one with a hand turned over and
-// one with a hand bent back. Each must break the rule it is for.
+// that passes from one moment of the library to another at once, one that does so in too short a time, one that goes at once as
+// the one does whom it passes to, one that passes to another by which it would not set off either, one whose hands turn at once
+// to what they take, one with a hand turned over and one with a hand bent back. Each must break the rule it is for.
 //
 // Run it with `--all --table` after a change to packages/motion/, to a figure's proportions or to the motion libraries
 // (tools/motion/README.md). A play is looked at in the preview, or frame by frame with tools/island/motion-sheet.mjs, at the
@@ -61,10 +63,10 @@ import { THINGS, fits } from '../../app/motions/things.ts';
 import { Performer } from '../../packages/motion/index.ts';
 import { newPose } from '../../packages/motion/Library.ts';
 import { COUNT, J, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
-import { from, mul, toVector } from '../../packages/motion/quat.ts';
+import { from, mul, toVector, wrap } from '../../packages/motion/quat.ts';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { ROOT } from '../kit/root.mjs';
-import { Cut, Loose, Through, after, bodyWith, nothing, twisted } from './faults.mjs';
+import { Cut, Loose, Shoved, Through, after, bodyWith, nothing, twisted } from './faults.mjs';
 import { openFigures } from './figures.mjs';
 import { Seen } from './seen.mjs';
 
@@ -77,13 +79,15 @@ const SUDDEN = 2, OFTEN = 6;
 const TWITCH = 40, LEGS = 65, ARMS = 40, ALL_TWITCH = 24;
 /** rad/s², of a leg and of another part */
 const HARD = { legs: 180, arms: 165 };
+/** legs/s², rad/s² */
+const SHOVED = 10, SPUN = 20;
 /** times within a second; and how many frames further on it is the same moment that is shown at the next step */
 const CHANGES = 4, ON_BY = 4;
 /** m/s in a frame, rad/s in a frame (of a grown body: a smaller one moves quicker); rad */
 const JUMP = 4, JERK = 20, WRUNG = 1.3, ROLLED = 1.9, BENT = 1.75, GROWN = 0.92;
 /** a foot is on the ground so near over it, and slips so fast; it hovers so high over it, and hardly goes anywhere (m, m/s; m,
  * m/s); and the shares of the steps for which the captured one stands */
-const ON = 0.01, SLIP = 0.3, HIGH = 0.03, STILL = 0.15, SLIPPING = 0.08, HOVERING = 0.05;
+const ON = 0.01, SLIP = 0.3, HIGH = 0.03, STILL = 0.15, SLIPPING = 0.05, HOVERING = 0.05;
 /** its skin is looked at every so many steps */
 const EVERY = 4;
 
@@ -247,6 +251,29 @@ function twitches( poses, theirs, pushes ) {
 
 }
 
+/** How much more suddenly a body goes (legs/s²) and turns (rad/s²) than the captured one does about then, at the most, and when. `ways`: where
+ * it is and how it faces at each step (m, rad), `theirs`: as `twitches` has it. */
+function shoves( ways, theirs, { root, stretch, stretches, fps }, leg ) {
+
+	const worst = { way: [ 0, '', 0 ], turn: [ 0, '', 0 ] }, pushed = ( at, i, d, dt ) => [ Math.hypot( at( i + d, 0 ) - 2 * at( i, 0 ) + at( i - d, 0 ), at( i + d, 1 ) - 2 * at( i, 1 ) + at( i - d, 1 ) ) / dt / dt, Math.abs( wrap( at( i + d, 2 ) - 2 * at( i, 2 ) + at( i - d, 2 ) ) ) / dt / dt ];
+	const his = theirs.map( ( [ frame, , quicker ] ) => {
+
+		const { start, count } = stretches[ stretch[ frame ] ], f = Math.min( Math.max( frame, start + 1 ), start + count - 2 );
+		return pushed( ( f, k ) => root[ f * 3 + k ], f, 1, 1 / fps ).map( ( by ) => by * quicker ** 2 );
+
+	} );
+	for ( let i = OVER; i < ways.length - OVER; i ++ ) pushed( ( i, k ) => ways[ i ][ k ], i, OVER, OVER * STEP ).forEach( ( by, k ) => {
+
+		let own = 0;
+		for ( let n = Math.max( i - HIS, 0 ); n <= Math.min( i + HIS, his.length - 1 ); n ++ ) own = Math.max( own, his[ n ][ k ] );
+		const more = by / ( k ? 1 : leg ) - own, kind = k ? 'turn' : 'way';
+		if ( more > worst[ kind ][ 0 ] ) worst[ kind ] = [ more, '', i * STEP ];
+
+	} );
+	return worst;
+
+}
+
 /** The most times within a second that what is shown passes to another moment of the library, and from when on. */
 function changes( shows ) {
 
@@ -277,7 +304,7 @@ function look( figure, showing, Body = Performer ) {
 	if ( play.load && ! fits( play.load, leg ) ) return null;
 	if ( ! speeds.has( library ) ) speeds.set( library, speedsOf( library ) );
 	if ( ! pushed.has( library ) ) pushed.set( library, pushesOf( library ) );
-	const captured = speeds.get( library ), goes = [], theirs = [], poses = [], shows = [], own = [ 0, 0, 0 ], stands = [ false, false ], still = [ false, false ];
+	const captured = speeds.get( library ), goes = [], theirs = [], poses = [], shows = [], ways = [], own = [ 0, 0, 0 ], stands = [ false, false ], still = [ false, false ];
 	const r = { seconds: play.length, poses: 0, itself: 0, inThing: 0, deep: [ 0, '', 0 ], thing: [ 0, '', 0 ], sunk: [ 0, '', 0 ], sat: [ 0, '', 0 ], gripped: 0, grip: [ 0, '', 0 ], jump: [ 0, '', 0 ], jerk: [ 0, '', 0 ], wrung: [ 0, '', 0 ], rolled: [ 0, '', 0 ], bent: [ 0, '', 0 ], stands: 0, hovers: 0, on: 0, slips: 0, over: [ 0, '', 0 ], slip: [ 0, '', 0 ] };
 	const keep = ( rule, [ by, what ], t ) => {
 
@@ -294,6 +321,7 @@ function look( figure, showing, Body = Performer ) {
 		for ( const rule of [ 'wrung', 'rolled', 'bent' ] ) keep( rule, [ seen[ rule ], '' ], t );
 		poses.push( facing( shown.turns, shown.place.turn ) );
 		shows.push( [ shown.moment.frame, shown.moment.mirrored, performer.quicker ] );
+		ways.push( [ shown.place.x, shown.place.z, shown.place.turn ] );
 		if ( seen.rate ) {
 
 			goes.push( Object.values( POINTS ).map( ( j ) => Math.hypot( seen.rate[ j * 3 ], seen.rate[ j * 3 + 1 ], seen.rate[ j * 3 + 2 ] ) / leg ) );
@@ -341,6 +369,7 @@ function look( figure, showing, Body = Performer ) {
 	}
 	r.starts = starts( goes, theirs );
 	r.changes = changes( shows );
+	r.shoved = shoves( ways, shows, library, leg );
 	const all = twitches( poses, shows, pushed.get( library ) );
 	r.legs = all.filter( ( { part } ) => /thigh|shin/.test( part ) );
 	r.arms = all.filter( ( { part } ) => ! /thigh|shin/.test( part ) );
@@ -367,6 +396,8 @@ const RULES = {
 	'twitches of its arms, its trunk and its head a minute': [ ( r ) => often( r.arms, r.seconds ), ARMS ],
 	'a twitch of its legs (rad/s²)': [ ( r ) => hardest( r.legs ), HARD.legs ],
 	'a twitch of its arms, its trunk or its head (rad/s²)': [ ( r ) => hardest( r.arms ), HARD.arms ],
+	'the whole of it shoved (legs/s²)': [ ( r ) => r.shoved.way, SHOVED ],
+	'the whole of it turned at once (rad/s²)': [ ( r ) => r.shoved.turn, SPUN ],
 	'passing to another moment, times within a second': [ ( r ) => r.changes, CHANGES ],
 	'jump of a joint\'s speed (m/s)': [ ( r ) => r.jump, JUMP ],
 	'jerk of a joint (rad/s)': [ ( r ) => r.jerk, JERK ],
@@ -398,6 +429,8 @@ const FAULTS = [
 		inertia.pass = ( was, wasRates, is, isRates, quick ) => pass( was, wasRates, is, isRates, quick * 5 );
 
 	} ), /twitches of its arms/ ],
+	[ 'going at once as the one does whom it passes to', 'woman', 'run', Shoved, /the whole of it shoved/ ],
+	[ 'turning at once as the one does whom it passes to', 'man', 'axe', Shoved, /the whole of it turned at once/ ],
 	[ 'leaving a moment for another by which it would not set off either', 'woman', 'rake', bodyWith( ( hands, body ) => after( body, 'look', () => {
 
 		body.choice.look( body.swift, body.laden, 0 );

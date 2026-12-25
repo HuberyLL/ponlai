@@ -95,7 +95,7 @@ const JUMP = 5, STEP = 0.06, SPIN = 0.2;
 const JERK = 15, WRUNG = 1.3, ROLLED = 1.9, BENT = 1.75;
 /** how near the ground a foot that stands is on it (m), m/s from which it slips there, and the share of those frames in
  * which it may; and how deep in the ground the ball of one may be (m) */
-const ON = 0.01, SLIP = 0.3, SLIPPING = 0.08, SUNK = 0.05;
+const ON = 0.01, SLIP = 0.3, SLIPPING = 0.04, SUNK = 0.05;
 /** m/s a load may go at, seen from the body that holds it */
 const HURRIED = 2.5;
 /** m/s, s, and the share of the frames */
