@@ -12,5 +12,5 @@ export type { Cluster, Ring } from './vegetation/grown/Ring.ts';
 export type { Roots } from './vegetation/grown/Roots.ts';
 export type { Shoot } from './vegetation/grown/Shoot.ts';
 export type { Glow, Rind, Sheet } from './vegetation/grown/Surface.ts';
-export type { Borne, Turned } from './vegetation/grown/Turned.ts';
+export type { Turned } from './vegetation/grown/Turned.ts';
 export type { Dress, Rope } from './vegetation/grown/Vine.ts';
