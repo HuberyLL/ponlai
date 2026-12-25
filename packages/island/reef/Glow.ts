@@ -8,8 +8,8 @@ import type { ReefGlow, ReefSurface, Sparks } from '../../render/reef.ts';
 type Ages = ReefGlow[ 'ages' ];
 
 const COLOURS = {
-	green: [ 0.03, 0.85, 0.26 ], teal: [ 0.012, 0.82, 0.6 ], cyan: [ 0.035, 0.74, 0.95 ], blue: [ 0.02, 0.26, 1 ],
-	moon: [ 0.5, 0.78, 1 ],
+	green: [ 0.012, 0.8, 0.43 ], teal: [ 0.01, 0.76, 0.74 ], cyan: [ 0.03, 0.62, 1 ], blue: [ 0.02, 0.23, 1 ],
+	moon: [ 0.14, 0.62, 1 ], gold: [ 1, 0.4, 0.09 ],
 } as const;
 
 /** a hair's breadth of light along what has just grown */
@@ -22,7 +22,7 @@ export const FLESH: Ages = [ 1, 0.45, 0.12, 0.02, 0, 0 ];
 export const glow = ( colour: keyof typeof COLOURS, strength: number, ages: Ages = RIM, more: Partial<ReefGlow> = {} ): ReefGlow => ( { colour: COLOURS[ colour ], strength, ages, ...more } );
 
 /** Sea sparkle: fine blue points in the water that flash where something passes. */
-export const sparks: Sparks = { surface: 'spark', per: 9000, clump: 0.5, share: 0.7, size: [ 0.0009, 0.0026 ], wake: 1.5, widens: 0.35, fades: [ 0.35, 1.6 ], answer: 0.8, late: 0.5 };
+export const sparks: Sparks = { surface: 'spark', per: 60000, clump: 0.35, share: 0.9, size: [ 0.0006, 0.0021 ], wake: 1, widens: 0.1, spent: 3.6, eddies: 1.1, fades: [ 0.5, 2.2 ], answer: 0.85, late: 0.25 };
 
 export const SPARK_SURFACES: Record<string, ReefSurface> = {
 	spark: { ages: [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ] ], gloss: 1, shine: 0, glow: { colour: [ 0.03, 0.36, 1 ], strength: 900, ages: [ 1, 1, 1, 1, 1, 1 ] } },

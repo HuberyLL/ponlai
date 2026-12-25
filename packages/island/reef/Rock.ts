@@ -8,7 +8,7 @@ const bead = ( surface: string, radius: number, length: number, more: Partial<Cu
 export const DOWN: Tuft = { surface: 'down', threads: 14, high: 0.0085, thick: 0.0005, round: 0.0036, lean: 0.85, bend: 0.8, steps: 5, forked: 0.45 };
 
 /** what little of it stands on the thin crusts too */
-const stray: ReefDress = { tuft: DOWN, kinds: 4, room: 0.0125, lean: 0, size: [ 0.55, 0.55 ], vary: 0.35 };
+const stray: ReefDress = { small: { form: 'tuft', ...DOWN }, kinds: 4, room: 0.0125, lean: 0, size: [ 0.55, 0.55 ], vary: 0.35 };
 
 /** a sponge of fat lobes, each with its hole */
 const lobes: { form: 'lobes' } & Lobes = { form: 'lobes', surface: 'honey', cell: 0.0022, count: [ 3, 7 ], round: 0.026, high: [ 0.018, 0.04 ], thick: [ 0.009, 0.014 ], hole: 0.0045, lean: 0.75, lumps: { over: 0.008, high: 0.0009 } };
@@ -35,7 +35,7 @@ const button: Ball = {
 };
 
 export const rock: Rock = {
-	surface: 'rock', cell: 0.009, blend: 0.015,
+	surface: 'rock', cell: 0.009, blend: 0.015, uneven: 0.03,
 	heads: { room: 0.2, radius: [ 0.07, 0.24 ], flat: [ 0.55, 0.95 ] },
 	shelves: { room: 0.42, radius: [ 0.09, 0.24 ], thick: [ 0.016, 0.032 ] },
 	holes: { room: 0.3, radius: [ 0.03, 0.09 ] },
@@ -115,33 +115,34 @@ const crust = ( margin: readonly [ number, number, number ], young: readonly [ n
 /** What the rock and its cover are made of. */
 export const ROCK_SURFACES: Record<string, ReefSurface> = {
 	rock: { ages: [ [ 0.36, 0.33, 0.24 ], [ 0.23, 0.205, 0.13 ], [ 0.14, 0.12, 0.072 ], [ 0.09, 0.075, 0.048 ], [ 0.055, 0.05, 0.034 ], [ 0.04, 0.036, 0.026 ] ], gloss: 0.75, shine: 0.2, grain: { over: 0.0028, high: 0.0009, dark: 0.5 }, mottle: { age: 0.25, over: 0.022 } },
-	rose: crust( [ 0.56, 0.43, 0.42 ], [ 0.36, 0.22, 0.225 ], [ 0.24, 0.13, 0.142 ], [ 0.14, 0.08, 0.088 ], { mottle: { age: 0.2, over: 0.014 }, glow: glow( 'teal', 14 ) } ),
-	mauve: crust( [ 0.48, 0.42, 0.46 ], [ 0.28, 0.215, 0.26 ], [ 0.18, 0.13, 0.165 ], [ 0.11, 0.08, 0.1 ], { mottle: { age: 0.2, over: 0.014 }, glow: glow( 'blue', 14 ) } ),
-	olive: crust( [ 0.58, 0.54, 0.34 ], [ 0.33, 0.29, 0.13 ], [ 0.2, 0.165, 0.066 ], [ 0.12, 0.1, 0.046 ], { flesh: { share: 0.3, deep: 0.003 }, glow: glow( 'green', 22 ) } ),
-	moss: crust( [ 0.5, 0.56, 0.36 ], [ 0.24, 0.3, 0.13 ], [ 0.13, 0.175, 0.075 ], [ 0.08, 0.105, 0.05 ], { flesh: { share: 0.3, deep: 0.003 }, glow: glow( 'green', 20 ) } ),
-	slate: crust( [ 0.42, 0.46, 0.52 ], [ 0.25, 0.29, 0.36 ], [ 0.155, 0.185, 0.25 ], [ 0.09, 0.11, 0.155 ], { flesh: { share: 0.4, deep: 0.004 }, gloss: 0.6, glow: glow( 'blue', 22 ) } ),
+	ivory: { ages: [ [ 0.86, 0.82, 0.7 ], [ 0.76, 0.71, 0.57 ], [ 0.64, 0.58, 0.44 ], [ 0.47, 0.41, 0.29 ], [ 0.3, 0.26, 0.17 ], [ 0.2, 0.17, 0.11 ] ], gloss: 0.6, shine: 0.3, flesh: { share: 0.15, deep: 0.004 }, grain: { over: 0.0024, high: 0.0006, dark: 0.45 }, mottle: { age: 0.3, over: 0.06 } },
+	rose: crust( [ 0.56, 0.43, 0.42 ], [ 0.36, 0.22, 0.225 ], [ 0.24, 0.13, 0.142 ], [ 0.14, 0.08, 0.088 ], { mottle: { age: 0.2, over: 0.014 }, glow: glow( 'teal', 35 ) } ),
+	mauve: crust( [ 0.48, 0.42, 0.46 ], [ 0.28, 0.215, 0.26 ], [ 0.18, 0.13, 0.165 ], [ 0.11, 0.08, 0.1 ], { mottle: { age: 0.2, over: 0.014 }, glow: glow( 'blue', 55 ) } ),
+	olive: crust( [ 0.58, 0.54, 0.34 ], [ 0.33, 0.29, 0.13 ], [ 0.2, 0.165, 0.066 ], [ 0.12, 0.1, 0.046 ], { flesh: { share: 0.3, deep: 0.003 }, glow: glow( 'green', 56 ) } ),
+	moss: crust( [ 0.5, 0.56, 0.36 ], [ 0.24, 0.3, 0.13 ], [ 0.13, 0.175, 0.075 ], [ 0.08, 0.105, 0.05 ], { flesh: { share: 0.3, deep: 0.003 }, glow: glow( 'green', 50 ) } ),
+	slate: crust( [ 0.42, 0.46, 0.52 ], [ 0.25, 0.29, 0.36 ], [ 0.155, 0.185, 0.25 ], [ 0.09, 0.11, 0.155 ], { flesh: { share: 0.4, deep: 0.004 }, gloss: 0.6, glow: glow( 'blue', 80 ) } ),
 	ember: crust( [ 0.56, 0.35, 0.23 ], [ 0.42, 0.19, 0.09 ], [ 0.31, 0.11, 0.045 ], [ 0.19, 0.065, 0.03 ], { flesh: { share: 0.4, deep: 0.004 }, gloss: 0.6 } ),
 	down: { ages: [ [ 0.36, 0.33, 0.17 ], [ 0.22, 0.2, 0.085 ], [ 0.135, 0.12, 0.046 ], [ 0.08, 0.07, 0.03 ], [ 0.05, 0.045, 0.022 ], [ 0.03, 0.03, 0.02 ] ], gloss: 0.6, shine: 0.2, flesh: { share: 0.5, deep: 0.002 } },
 	straw: { ages: [ [ 0.5, 0.44, 0.22 ], [ 0.33, 0.265, 0.105 ], [ 0.2, 0.15, 0.055 ], [ 0.11, 0.085, 0.036 ], [ 0.06, 0.05, 0.024 ], [ 0.03, 0.03, 0.02 ] ], gloss: 0.6, shine: 0.2, flesh: { share: 0.5, deep: 0.002 } },
 	wine: { ages: [ [ 0.4, 0.2, 0.2 ], [ 0.27, 0.095, 0.1 ], [ 0.17, 0.05, 0.06 ], [ 0.1, 0.035, 0.042 ], [ 0.05, 0.03, 0.03 ], [ 0.03, 0.025, 0.02 ] ], gloss: 0.5, shine: 0.3, flesh: { share: 0.5, deep: 0.002 } },
 	hair: { ages: [ [ 0.42, 0.42, 0.24 ], [ 0.25, 0.25, 0.11 ], [ 0.15, 0.155, 0.058 ], [ 0.08, 0.085, 0.034 ], [ 0.05, 0.05, 0.024 ], [ 0.03, 0.03, 0.02 ] ], gloss: 0.5, shine: 0.3, flesh: { share: 0.5, deep: 0.002 } },
-	polyp: crust( [ 0.5, 0.6, 0.52 ], [ 0.3, 0.36, 0.25 ], [ 0.17, 0.195, 0.1 ], [ 0.09, 0.1, 0.05 ], { flesh: { share: 0.5, deep: 0.003 }, gloss: 0.4, shine: 0.5, glow: glow( 'green', 24, RING ) } ),
-	urn: crust( [ 0.74, 0.78, 0.8 ], [ 0.4, 0.46, 0.51 ], [ 0.225, 0.27, 0.325 ], [ 0.12, 0.15, 0.19 ], { flesh: { share: 0.45, deep: 0.005 }, gloss: 0.7, grain: { over: 0.0028, high: 0.0009, dark: 0.4 }, mottle: { age: 0.16, over: 0.014 }, glow: glow( 'cyan', 30 ) } ),
-	tube: crust( [ 0.76, 0.72, 0.54 ], [ 0.48, 0.42, 0.23 ], [ 0.31, 0.255, 0.115 ], [ 0.17, 0.135, 0.06 ], { flesh: { share: 0.45, deep: 0.004 }, gloss: 0.65, glow: glow( 'teal', 26 ) } ),
-	daisy: crust( [ 0.4, 0.52, 0.72 ], [ 0.17, 0.27, 0.52 ], [ 0.085, 0.145, 0.36 ], [ 0.045, 0.07, 0.19 ], { flesh: { share: 0.6, deep: 0.004 }, gloss: 0.35, shine: 0.5, glow: glow( 'blue', 16 ) } ),
-	petal: crust( [ 0.62, 0.72, 0.82 ], [ 0.26, 0.38, 0.62 ], [ 0.1, 0.17, 0.4 ], [ 0.05, 0.08, 0.2 ], { flesh: { share: 0.7, deep: 0.003 }, gloss: 0.3, shine: 0.5, glow: glow( 'cyan', 30, RING ) } ),
-	fan: crust( [ 0.66, 0.6, 0.42 ], [ 0.4, 0.29, 0.13 ], [ 0.24, 0.155, 0.058 ], [ 0.13, 0.09, 0.038 ], { through: { share: 0.4, colour: [ 1.1, 0.95, 0.55 ] }, gloss: 0.4, shine: 0.4, glow: glow( 'teal', 10 ) } ),
+	polyp: crust( [ 0.5, 0.6, 0.52 ], [ 0.3, 0.36, 0.25 ], [ 0.17, 0.195, 0.1 ], [ 0.09, 0.1, 0.05 ], { flesh: { share: 0.5, deep: 0.003 }, gloss: 0.4, shine: 0.5, glow: glow( 'green', 60, RING ) } ),
+	urn: crust( [ 0.74, 0.78, 0.8 ], [ 0.4, 0.46, 0.51 ], [ 0.225, 0.27, 0.325 ], [ 0.12, 0.15, 0.19 ], { flesh: { share: 0.45, deep: 0.005 }, gloss: 0.7, grain: { over: 0.0028, high: 0.0009, dark: 0.4 }, mottle: { age: 0.16, over: 0.014 }, glow: glow( 'cyan', 76 ) } ),
+	tube: crust( [ 0.76, 0.72, 0.54 ], [ 0.48, 0.42, 0.23 ], [ 0.31, 0.255, 0.115 ], [ 0.17, 0.135, 0.06 ], { flesh: { share: 0.45, deep: 0.004 }, gloss: 0.65, glow: glow( 'teal', 66 ) } ),
+	daisy: crust( [ 0.4, 0.52, 0.72 ], [ 0.17, 0.27, 0.52 ], [ 0.085, 0.145, 0.36 ], [ 0.045, 0.07, 0.19 ], { flesh: { share: 0.6, deep: 0.004 }, gloss: 0.35, shine: 0.5, glow: glow( 'blue', 62 ) } ),
+	petal: crust( [ 0.62, 0.72, 0.82 ], [ 0.26, 0.38, 0.62 ], [ 0.1, 0.17, 0.4 ], [ 0.05, 0.08, 0.2 ], { flesh: { share: 0.7, deep: 0.003 }, gloss: 0.3, shine: 0.5, glow: glow( 'cyan', 76, RING ) } ),
+	fan: crust( [ 0.66, 0.6, 0.42 ], [ 0.4, 0.29, 0.13 ], [ 0.24, 0.155, 0.058 ], [ 0.13, 0.09, 0.038 ], { through: { share: 0.4, colour: [ 1.1, 0.95, 0.55 ] }, gloss: 0.4, shine: 0.4, glow: glow( 'teal', 25 ) } ),
 	disc: crust( [ 0.5, 0.58, 0.32 ], [ 0.24, 0.36, 0.115 ], [ 0.12, 0.215, 0.058 ], [ 0.21, 0.225, 0.15 ], { through: { share: 0.2, colour: [ 0.9, 1.1, 0.5 ] }, gloss: 0.5 } ),
 	ribbon: crust( [ 0.42, 0.48, 0.3 ], [ 0.24, 0.27, 0.12 ], [ 0.14, 0.155, 0.062 ], [ 0.08, 0.085, 0.036 ], { through: { share: 0.45, colour: [ 1, 1.05, 0.6 ] }, gloss: 0.4, shine: 0.4 } ),
-	plume: crust( [ 0.78, 0.74, 0.62 ], [ 0.5, 0.42, 0.28 ], [ 0.27, 0.205, 0.12 ], [ 0.13, 0.095, 0.055 ], { glow: glow( 'blue', 16 ) } ),
+	plume: crust( [ 0.78, 0.74, 0.62 ], [ 0.5, 0.42, 0.28 ], [ 0.27, 0.205, 0.12 ], [ 0.13, 0.095, 0.055 ], { glow: glow( 'blue', 62 ) } ),
 	honey: crust( [ 0.62, 0.5, 0.27 ], [ 0.46, 0.325, 0.11 ], [ 0.32, 0.2, 0.055 ], [ 0.19, 0.115, 0.036 ], { flesh: { share: 0.5, deep: 0.005 }, gloss: 0.75, grain: { over: 0.0034, high: 0.0011, dark: 0.45 }, mottle: { age: 0.2, over: 0.012 } } ),
 	plum: crust( [ 0.42, 0.37, 0.45 ], [ 0.25, 0.195, 0.28 ], [ 0.15, 0.108, 0.175 ], [ 0.088, 0.062, 0.102 ], { flesh: { share: 0.5, deep: 0.005 }, gloss: 0.75, grain: { over: 0.003, high: 0.001, dark: 0.45 }, mottle: { age: 0.2, over: 0.012 } } ),
-	bush: crust( [ 0.8, 0.76, 0.62 ], [ 0.5, 0.38, 0.2 ], [ 0.33, 0.215, 0.088 ], [ 0.18, 0.12, 0.052 ], { flesh: { share: 0.35, deep: 0.003 }, glow: glow( 'cyan', 32 ) } ),
-	knob: crust( [ 0.66, 0.68, 0.36 ], [ 0.42, 0.42, 0.15 ], [ 0.29, 0.29, 0.09 ], [ 0.16, 0.16, 0.055 ], { flesh: { share: 0.45, deep: 0.005 }, glow: glow( 'teal', 26 ) } ),
-	bracket: crust( [ 0.74, 0.7, 0.54 ], [ 0.42, 0.33, 0.17 ], [ 0.27, 0.19, 0.086 ], [ 0.15, 0.11, 0.05 ], { flesh: { share: 0.3, deep: 0.003 }, glow: glow( 'cyan', 28 ) } ),
-	button: crust( [ 0.56, 0.62, 0.38 ], [ 0.36, 0.38, 0.2 ], [ 0.23, 0.225, 0.11 ], [ 0.13, 0.13, 0.065 ], { flesh: { share: 0.45, deep: 0.004 }, glow: glow( 'green', 28, RING ) } ),
-	speck: crust( [ 0.78, 0.76, 0.7 ], [ 0.62, 0.58, 0.5 ], [ 0.46, 0.41, 0.34 ], [ 0.3, 0.25, 0.2 ], { glow: glow( 'cyan', 26, RING ) } ),
-	pale: crust( [ 0.8, 0.8, 0.72 ], [ 0.6, 0.58, 0.46 ], [ 0.36, 0.33, 0.23 ], [ 0.18, 0.16, 0.11 ], { flesh: { share: 0.7, deep: 0.004 }, gloss: 0.4, shine: 0.5, glow: glow( 'teal', 22 ) } ),
+	bush: crust( [ 0.8, 0.76, 0.62 ], [ 0.5, 0.38, 0.2 ], [ 0.33, 0.215, 0.088 ], [ 0.18, 0.12, 0.052 ], { flesh: { share: 0.35, deep: 0.003 }, glow: glow( 'cyan', 81 ) } ),
+	knob: crust( [ 0.66, 0.68, 0.36 ], [ 0.42, 0.42, 0.15 ], [ 0.29, 0.29, 0.09 ], [ 0.16, 0.16, 0.055 ], { flesh: { share: 0.45, deep: 0.005 }, glow: glow( 'teal', 66 ) } ),
+	bracket: crust( [ 0.74, 0.7, 0.54 ], [ 0.42, 0.33, 0.17 ], [ 0.27, 0.19, 0.086 ], [ 0.15, 0.11, 0.05 ], { flesh: { share: 0.3, deep: 0.003 }, glow: glow( 'cyan', 70 ) } ),
+	button: crust( [ 0.56, 0.62, 0.38 ], [ 0.36, 0.38, 0.2 ], [ 0.23, 0.225, 0.11 ], [ 0.13, 0.13, 0.065 ], { flesh: { share: 0.45, deep: 0.004 }, glow: glow( 'green', 70, RING ) } ),
+	speck: crust( [ 0.78, 0.76, 0.7 ], [ 0.62, 0.58, 0.5 ], [ 0.46, 0.41, 0.34 ], [ 0.3, 0.25, 0.2 ], { glow: glow( 'cyan', 66, RING ) } ),
+	pale: crust( [ 0.8, 0.8, 0.72 ], [ 0.6, 0.58, 0.46 ], [ 0.36, 0.33, 0.23 ], [ 0.18, 0.16, 0.11 ], { flesh: { share: 0.7, deep: 0.004 }, gloss: 0.4, shine: 0.5, glow: glow( 'teal', 56 ) } ),
 };
 
 export const bed: Bed = {
