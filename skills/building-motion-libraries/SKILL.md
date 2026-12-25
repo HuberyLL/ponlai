@@ -67,12 +67,16 @@ props. A few dozen ways cover a game of hundreds of actions.
   second, in leg lengths, against the speeds the game asks for, before anything is built.
 - For an action on the spot, takes that begin and end standing: the way in and the way out are the
   performer's.
-- For each way of travelling, a stretch of standing still in it, a load in the arms included, or a
-  body that stops will hold the middle of a step.
+- For each way of travelling, a stretch of standing still in it, or a body that stops will hold the
+  middle of a step.
 
-A load is often captured only at a stroll. Keep the performer's ordinary walk for the legs and the
-trunk and take the arms alone from the carrying; arms that hold a load hardly move, so there is no
-beat to match.
+A load is often captured only at a stroll, which reads as hurry when it is played quicker. Let a body go
+by the same captures whether it carries something or not, and take from the carrying how the arms and the
+back are held, which hardly changes with the steps. The captured load is for taking up and setting down.
+
+A room lets a person run for a second or two. Carry such a take on by its last stride gone through again,
+so that who runs on does not change captures at every other step; by a single step and its mirror image
+only where the performer goes straight, or the body runs to and fro.
 
 ### 3. Clean, cut and mark (binding: Build)
 
@@ -91,7 +95,10 @@ beat to match.
 - The root is the hips' place on the ground and the way they face, both smoothed over a stride.
 - Mark each frame with its way from the body's own stance, not by hand; frames between two ways are
   ways in and out. Fail the build when a stretch does not show what the manifest says.
-- Mark a foot planted when its toes are low and slow.
+- Mark a foot planted when its toes are low and slow. A runner's is so for two or three frames, and may
+  be drawn some centimetres up: take where it is slowest against how fast he goes. Fail the build when a
+  foot is unmarked for longer than a step takes, for that step is carried through the air.
+- End a stretch where the performer is at nothing. A body that follows it to its end leaves it there.
 - Mark the frames in which hands hold something, from the thing itself where it was tracked, else from
   where the hands are lowest between a way that holds one and one that does not.
 - Mark where a captured body comes to something (its arrivals), and store for every frame how far the root
@@ -101,7 +108,12 @@ beat to match.
 
 - Compare the place of the root and its facing over the next second, the feet, the hands and the
   head, and the speeds of the feet, the hands and the hips. Divide each group by its own spread.
-- Search a few times a second and leave the present capture only for a clearly nearer one.
+- Have the body follow a place that goes as a person does, gathering speed and cutting corners, and never
+  the game's own point, which starts, stops and turns at once.
+- Search a few times a second and leave the present capture only for a clearly nearer one, and at the end
+  of the stroke the limbs are at. A limb caught halfway jerks.
+- Whatever keeps a body where it is while it is to go costs alike, staying and any other moment that would
+  not set it off. Charge the first alone and it hops from one such moment to the next.
 - Limit what is wished for to what the way's captures reach. A wish beyond them makes the search
   return to the same quick half step again and again.
 - Ask the search two things at once, and go on from the nearer: the moment whose next second goes where
@@ -111,6 +123,8 @@ beat to match.
   by the load's own depth, so that it is never taken from or laid on the feet.
 - Pass by inertialization: the offset in pose and in speed at the change, dying away with the least jerk, the
   longer the further it is. A spring is quickest at its start, and that is seen as a twitch.
+- What is asked of a hand (where it goes, how it is turned, how near it is to have come) passes likewise from
+  what was asked of it before when the next capture asks another thing.
 - Lock a planted foot where it was put down and let it go when it is dragged.
 - Make up what an arrival is off by over all that the body still moves until then, never over time alone:
   a body that stands still is not to glide.
@@ -138,6 +152,8 @@ performer. Read every joint every frame, and judge:
 | --- | --- | --- |
 | Jump | A joint's speed changing by several m/s in a frame | A change of capture beside the one place for it |
 | Sudden | A joint that quickens more than the captured one does about then | An offset taken in at once; what the fit changes not averaged |
+| Twitch | A part of the body turned harder than the captured one is about then (rad/s²), read in the world | A step that is not marked; a stretch that ends in the middle of a movement; a limb put right after the fit |
+| To and fro | Changes of capture within a second | A cost that the present capture pays and the others do not |
 | Through | How deep a part of the skin is in another, in what is held or in the ground | Joint angles copied to other proportions; limbs bent one after another |
 | Wrist | How far a hand is bent and turned on its forearm | Markers lost in the take; the palm's turn put on the wrist alone |
 | Hover | A standing foot's sole over its ground | The floor of the take taken for level |
