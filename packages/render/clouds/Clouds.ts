@@ -317,6 +317,8 @@ export class Clouds {
 
 		this.kit.submit( 'clouds, empty', ( encoder ) => encoder.clearBuffer( glow.sum ) );
 		glow.passes = glow.known = 0;
+		// under a closed sky even the first paths ask what light is known: another sky's must not be found there
+		this.settle( glow );
 
 	}
 
