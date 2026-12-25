@@ -58,7 +58,7 @@ export const FOX: Kind = {
 	// (between the eyes, with the palate level)
 	frames: { head: { at: [ 0, 376.8, 349.3 ], pitch: 15 } },
 	coat: FOX_COAT,
-	eyes: [ { bone: 'eye', in: 'head', at: EYE, radius: 8.2, look: [ 0.22, - 0.02, 0.97 ], iris: [ 0.27, 0.2, 0.085 ], inner: [ 0.4, 0.32, 0.16 ], broad: 0.74, pupil: [ 0.1, 0.32 ], white: [ 0.02, 0.014, 0.012 ] } ],
+	eyes: [ { bone: 'eye', in: 'head', at: EYE, radius: 8.2, look: [ 0.22, - 0.02, 0.97 ], iris: [ 0.15, 0.07, 0.018 ], inner: [ 0.27, 0.15, 0.045 ], broad: 0.74, pupil: [ 0.1, 0.32 ], white: [ 0.02, 0.014, 0.012 ] } ],
 	whiskers: whiskers(),
 	hide: { bare: [ 0.014, 0.012, 0.012 ], under: [ 0.13, 0.09, 0.07 ] },
 	build: { trunk: [ 'pelvis', 'loin', 'back', 'chest' ], neck: [ 'neck1', 'neck2' ], head: 'head', jaw: 'jaw', ears: 'ear', eyes: 'eye', legs: [

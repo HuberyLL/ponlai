@@ -6,6 +6,7 @@
 // the skin has to lie, to which the nearest skin is drawn again and again.
 import { inBody } from '../../../packages/render/creature/Creature.ts';
 import { onEar } from '../../../packages/render/creature/Ear.ts';
+import { lidLines } from '../../../packages/render/creature/Lids.ts';
 import { add, cross, dot, size, squareTo, sub, throughout, unit } from '../../../packages/render/creature/Vec.ts';
 import { between, lineOf } from './cuts.mjs';
 import { treeOf } from './near.mjs';
@@ -109,16 +110,6 @@ function earPins( base, from, ear, place, wave ) {
 
 }
 
-/** The two lids' edges, from the inner corner to the outer one: on the ball that they arch over, and off it straight at the corners, where both end in one point. */
-export function lidLines( { at, lid, out, across, edge } ) {
-
-	const O = unit( out ), A = unit( across ), r0 = 0.73 * lid, d0 = Math.sqrt( lid ** 2 - r0 ** 2 ), deep = ( r ) => r < r0 ? Math.sqrt( lid ** 2 - r * r ) : d0 - ( r - r0 ) * r0 / d0;
-	const line = ( k ) => edge.map( ( e ) => add( add( add( at, A, e.at ), [ 0, 1, 0 ], e[ k ] ), O, deep( Math.hypot( e.at, e[ k ] ) ) ) ), lidAbove = line( 'top' ), lidBelow = line( 'bottom' );
-	for ( const i of [ 0, edge.length - 1 ] ) lidAbove[ i ] = lidBelow[ i ] = lidAbove[ i ].map( ( v, c ) => ( v + lidBelow[ i ][ c ] ) / 2 );
-	return { lidAbove, lidBelow };
-
-}
-
 /** The bone a known place goes with: a measured part names its own along its joints, a line of the base's what it follows there. */
 function boneOf( plan, from, { part, u = 0 } ) {
 
@@ -138,7 +129,7 @@ const SOFT = 0.24, LEAST = 2, MOST = 31;
  */
 export function pull( base, from, plan, cuts, frames, say = () => {} ) {
 
-	const pins = [], inHead = ( v ) => inBody( frames, 'head', v ), { wave, ear } = plan, { mouth: lips, ...lines } = { ...plan.lines, ...lidLines( plan.eye ) };
+	const pins = [], inHead = ( v ) => inBody( frames, 'head', v ), { wave, ear } = plan, lids = lidLines( plan.eye ), { mouth: lips, ...lines } = { ...plan.lines, lidAbove: lids.above, lidBelow: lids.below };
 	// the parts measured on the base itself
 	for ( const [ key, part ] of Object.entries( plan.parts ) ) if ( part.form?.of === plan.base ) for ( const q of cuts[ key ] ) q.from.forEach( ( p, i ) => { if ( p[ 0 ] >= 0 ) pins.push( { ...onSkin( base, p ), to: inBody( frames, part.in, q.skin[ i ] ), area: q.area[ i ], wave: wave[ key ] ?? wave.parts, part: key, high: q.high, u: q.u } ); } );
 	// lines that both have ( an animal's place on its ear is given as `onEar` takes it )

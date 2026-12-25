@@ -2,13 +2,16 @@
 // Millimetres; the head's places are in the head's frame ( Fox.ts ).
 import type { CoatNumbers, Place, Tone } from '../../render/creature/Coat.ts';
 import { onEar } from '../../render/creature/Ear.ts';
+import { lidLines } from '../../render/creature/Lids.ts';
 import type { Ball, Volume } from '../../render/creature/Volume.ts';
-import { add, times, type Vec } from '../../render/creature/Vec.ts';
-import { EAR, MOUTH, NOSE, WHISKERS } from './FoxHead.ts';
+import { add, sub, times, type Vec } from '../../render/creature/Vec.ts';
+import { EAR, EYE, LIDS, MOUTH, NOSE, WHISKERS } from './FoxHead.ts';
 
 const RUST = { rust: 1 }, RUSSET = { russet: 1 }, MILK = { milk: 1 }, WHITE = { white: 1 }, BLACK = { black: 1 };
-/** Short hair that lies close and holds to no lock. */
-const VELVET = { lock: 0, wild: 0.6, thick: 1.3 };
+/** Short hair that lies close and hardly gathers. */
+const VELVET = { lock: 0.1, wild: 0.8, thick: 1.3 };
+/** The long hair: fine, and closed to wisps that part. */
+const SOFT = { stout: 0.55, lock: 0.5 };
 const HEAD = [ 'head', 'jaw' ], GORGE = [ 'head', 'jaw', 'neck2' ], TRUNK = [ 'pelvis', 'loin', 'back', 'chest', 'scapula', 'neck1', 'neck2' ], ARM = [ 'scapula', 'humerus', 'radius', 'hand' ], LEG = [ 'pelvis', 'femur', 'tibia', 'foot' ];
 
 const face = ( at: Vec, reach: number, length: number, lift: number, flow: Vec, tones: Record<string, number>, more: Partial<Place> = {} ): Place => ( { in: 'head', of: HEAD, at, reach, length, lift, flow, tones, ...more } );
@@ -19,7 +22,11 @@ const pinna = ( within: boolean, height: number, round: number, reach: number, l
 	return { in: 'head', of: [ 'ear' ], facing: within ? times( out, - 1 ) : out, at, reach, length, lift, lie, flow: add( times( up, rise ), front, across ), tones, lock: 0.3, ...more };
 
 };
-const body = ( at: Vec, reach: number, length: number, lift: number, flow: Vec, tones: Record<string, number>, more: Partial<Place> = {} ): Place => ( { of: TRUNK, at, reach, length, lift, flow, tones, ...more } );
+const body = ( at: Vec, reach: number, length: number, lift: number, flow: Vec, tones: Record<string, number>, more: Partial<Place> = {} ): Place => ( { of: TRUNK, at, reach, length, lift, flow, tones, ...SOFT, ...more } );
+
+const EDGES = lidLines( LIDS ), CORNER = EDGES.above[ 0 ];
+/** The shortest hair, along a lid's edge from the inner corner to the outer: it grows up to the edge and points away from the eye, the more to the back the further back it stands. */
+const lashes = ( edge: Vec[], away: number, reach: number, length: number ): Place[] => edge.slice( 1, - 1 ).map( ( p, i, { length: n } ) => face( add( add( p, [ 0, away, 0 ] ), sub( p, EYE ), 0.02 ), reach, length, 13, [ 0.1 + 0.4 * i / n, away > 0 ? 1.1 - 0.5 * i / n : - 1 + 0.55 * i / n, 0.1 - 1.1 * i / n ], RUSSET, VELVET ) );
 
 const places: Place[] = [
 	// the muzzle, from the nose back: as short and even as velvet, pale on its bridge
@@ -28,16 +35,16 @@ const places: Place[] = [
 	face( [ 0, - 8, 52 ], 9, 2.7, 9, [ 0, 0.35, - 1 ], { tan: 1 }, VELVET ),
 	face( [ 0, 0, 37 ], 9, 3.4, 9, [ 0, 0.5, - 1 ], { tan: 0.65, russet: 0.35 }, VELVET ),
 	face( [ 0, 5, 27 ], 6, 4.4, 14, [ 0, 0.7, - 0.7 ], { russet: 0.8, tan: 0.2 }, VELVET ),
-	face( [ 13, - 13, 50 ], 8, 3, 9, [ 0.15, 0.1, - 1 ], { tan: 0.55, russet: 0.45 }, VELVET ),
-	face( [ 16, - 10, 30 ], 9, 3.4, 9, [ 0.25, 0.12, - 1 ], RUSSET, VELVET ),
-	face( [ 14, - 29, 62 ], 7, 2.2, 14, [ 0.3, - 0.35, - 1 ], MILK, VELVET ),
+	face( [ 13, - 13, 50 ], 8, 3, 9, [ 0.15, 0.47, - 0.88 ], { tan: 0.55, russet: 0.45 }, VELVET ),
+	face( [ 16, - 10, 30 ], 9, 3.4, 9, [ 0.25, 0.47, - 0.88 ], RUSSET, VELVET ),
+	face( [ 14, - 29, 62 ], 7, 2.2, 14, [ 0.3, - 0.7, - 0.7 ], MILK, VELVET ),
 	face( [ 18, - 31, 44 ], 8, 3, 13, [ 0.2, - 0.35, - 1 ], MILK, VELVET ),
-	face( [ 19.4, - 30, 26 ], 8, 4.8, 18, [ 0.45, - 0.35, - 0.85 ], MILK, { lock: 0.06, wild: 0.8 } ),
-	...MOUTH.slice( 1, 9 ).map( ( [ x, y, z ], i ) => face( [ x + 4, y + 2.4, z + 1 ], 3, 1.6 + i * 0.12, 10, [ 0.1, - 0.45, - 0.9 ], MILK, VELVET ) ),
+	face( [ 19.4, - 30, 26 ], 8, 4.8, 18, [ 0.45, - 0.2, - 0.95 ], MILK, { lock: 0.06, wild: 0.8 } ),
+	...MOUTH.slice( 1, 9 ).map( ( [ x, y, z ], i ) => face( [ x + 4, y + 2.4, z + 1 ], 3, 1.6 + i * 0.12, 10, [ 0.1, - 0.9 + i * 0.05, - 0.5 - i * 0.05 ], MILK, VELVET ) ),
 	face( [ 0, - 46, 63 ], 4, 1.6, 10, [ 0, - 0.6, - 0.8 ], MILK, VELVET ),
-	face( [ 0, - 51, 54 ], 6, 2.4, 13, [ 0, - 0.3, - 1 ], MILK, VELVET ),
-	face( [ 0, - 53, 44 ], 8, 3.6, 16, [ 0, - 0.2, - 1 ], MILK, { lock: 0.08 } ),
-	face( [ 11, - 50.5, 36 ], 8, 4.4, 16, [ 0.15, - 0.3, - 1 ], MILK, { lock: 0.08 } ),
+	face( [ 0, - 51, 54 ], 6, 2.4, 40, [ 0, - 0.3, - 1 ], MILK, { ...VELVET, lie: 32 } ),
+	face( [ 0, - 53, 44 ], 8, 3.6, 40, [ 0, - 0.2, - 1 ], MILK, { lock: 0.08, lie: 32 } ),
+	face( [ 11, - 50.5, 36 ], 8, 4.4, 28, [ 0.15, - 0.75, - 0.75 ], MILK, { lock: 0.08, lie: 22 } ),
 	// (longer from here back, and hanging more: it fills the corner between the jaw and the throat)
 	face( [ 0, - 52, 26 ], 11, 7, 16, [ 0, - 0.15, - 1 ], WHITE, { lock: 0.2 } ),
 	face( [ 0, - 51, 8 ], 10, 11, 34, [ 0, - 0.2, - 1 ], WHITE, { lock: 0.22, lie: 16 } ),
@@ -47,46 +54,47 @@ const places: Place[] = [
 	face( [ 0, - 36, - 42 ], 11, 48, 78, [ 0, - 0.8, - 0.6 ], WHITE, { of: GORGE, lock: 0.32, lie: 40, droop: 0.06, wild: 1.8 } ),
 	// the forehead: seen from the side its fur stands 5 deep before the eyes, 21 over them and 32 between the ears, all of
 	// it hair that lies back over the next: steep only as the skin rises there
-	face( [ 0, 3, 28 ], 5, 6.5, 20, [ 0, 0.7, - 0.7 ], { ginger: 0.4, russet: 0.6 }, { lock: 0.06, lie: 15 } ),
-	face( [ 0, 7, 21 ], 5, 18, 42, [ 0, 0.8, - 0.6 ], { ginger: 0.6, russet: 0.3, tick: 0.1 }, { lock: 0.12, lie: 37 } ),
-	face( [ 0, 11, 13 ], 6, 28, 53, [ 0, 0.8, - 0.6 ], { ginger: 0.85, tick: 0.15 }, { lock: 0.18, lie: 47 } ),
-	face( [ 0, 14.5, 6 ], 7, 31, 54, [ 0, 0.7, - 0.7 ], { ginger: 0.82, tick: 0.18 }, { lock: 0.22, lie: 47 } ),
-	face( [ 0, 18.3, - 4 ], 9, 34, 56, [ 0, 0.55, - 0.85 ], { ginger: 0.82, tick: 0.18 }, { lock: 0.24, lie: 48 } ),
-	face( [ 0, 22.5, - 17 ], 11, 39, 58, [ 0, 0.4, - 0.9 ], { ginger: 0.85, tick: 0.15 }, { lock: 0.25, lie: 49 } ),
-	face( [ 0, 26, - 38 ], 12, 46, 60, [ 0, 0.1, - 1 ], { ginger: 0.85, rust: 0.1, tick: 0.05 }, { lock: 0.25, lie: 47 } ),
+	face( [ 0, 3, 28 ], 5, 6.5, 20, [ 0, 0.7, - 0.7 ], { russet: 1 }, { lock: 0.06, lie: 15 } ),
+	face( [ 0, 7, 21 ], 5, 13, 48, [ 0, 0.8, - 0.6 ], { tick: 0.6, russet: 0.4 }, { lock: 0.12, lie: 44 } ),
+	face( [ 0, 11, 13 ], 6, 19, 88, [ 0, 0.8, - 0.6 ], { tick: 0.7, flame: 0.3 }, { lock: 0.18, lie: 86 } ),
+	face( [ 0, 14.5, 6 ], 7, 22, 96, [ 0, 0.7, - 0.7 ], { tick: 0.75, flame: 0.25 }, { lock: 0.22, lie: 96 } ),
+	face( [ 0, 18.3, - 4 ], 9, 24, 95, [ 0, 0.55, - 0.85 ], { tick: 0.75, flame: 0.25 }, { lock: 0.24, lie: 92 } ),
+	face( [ 0, 22.5, - 17 ], 11, 28, 90, [ 0, 0.4, - 0.9 ], { tick: 0.7, flame: 0.3 }, { lock: 0.25, lie: 82 } ),
+	face( [ 0, 26, - 38 ], 12, 39, 74, [ 0, 0.1, - 1 ], { tick: 0.4, flame: 0.6 }, { lock: 0.25, lie: 58 } ),
 	face( [ 0, 25, - 66 ], 16, 47, 57, [ 0, - 0.2, - 1 ], { rust: 0.85, bay: 0.15 }, { lock: 0.27, lie: 32 } ),
-	face( [ 12, 9, 15 ], 5, 11, 32, [ 0.12, 0.75, - 0.65 ], { flame: 0.6, russet: 0.3, tick: 0.1 }, { lock: 0.12, lie: 27 } ),
-	face( [ 14, 14, 3 ], 6, 20, 43, [ 0.12, 0.75, - 0.65 ], { ginger: 0.78, tick: 0.22 }, { lock: 0.2, lie: 38 } ),
-	face( [ 20, 18.5, - 11 ], 8, 31, 53, [ 0.12, 0.7, - 0.7 ], { ginger: 0.78, tick: 0.22 }, { lock: 0.24, lie: 42 } ),
-	face( [ 22, 22, - 34 ], 8, 36, 56, [ 0.1, 0.6, - 0.8 ], { ginger: 0.85, tan: 0.15 }, { lock: 0.27, lie: 44 } ),
+	face( [ 12, 9, 15 ], 5, 9, 52, [ 0.08, 0.95, - 0.1 ], { russet: 0.5, tick: 0.5 }, { lock: 0.12, lie: 48 } ),
+	face( [ 14, 14, 3 ], 6, 15, 74, [ 0.08, 0.95, - 0.1 ], { tick: 0.75, flame: 0.25 }, { lock: 0.2, lie: 68 } ),
+	face( [ 20, 18.5, - 11 ], 8, 22, 68, [ 0.12, 0.8, - 0.6 ], { tick: 0.75, flame: 0.25 }, { lock: 0.24, lie: 60 } ),
+	face( [ 22, 22, - 34 ], 8, 26, 56, [ 0.25, 0.1, - 0.95 ], { tick: 0.5, flame: 0.3, tan: 0.2 }, { lock: 0.27, lie: 44 } ),
 	// round the eye: short, close and deep red
+	...lashes( EDGES.above, 0.8, 2, 1.2 ), ...lashes( EDGES.below, - 0.9, 2.2, 1.1 ),
 	face( [ 15.6, - 5, 13 ], 4.4, 1.3, 5, [ 0.05, 0.6, - 0.8 ], RUSSET, VELVET ),
-	face( [ 13, 2, 18 ], 5, 2.6, 9, [ 0.05, 0.6, - 0.8 ], RUSSET, VELVET ),
-	face( [ 21, 7.8, 7.5 ], 3, 2.4, 12, [ 0.2, 0.8, - 0.55 ], RUSSET, VELVET ),
-	face( [ 19, 11.5, 5 ], 3.5, 8, 24, [ 0.15, 0.8, - 0.6 ], { russet: 0.4, flame: 0.6 }, { lock: 0.08, lie: 20 } ),
-	face( [ 27, 12.5, - 4 ], 4, 10, 28, [ 0.3, 0.7, - 0.65 ], { russet: 0.2, flame: 0.7, tick: 0.1 }, { lock: 0.1, lie: 23 } ),
-	face( [ 29, 8, - 3.5 ], 3, 3.2, 16, [ 0.45, 0.6, - 0.65 ], { russet: 0.7, flame: 0.3 }, VELVET ),
-	face( [ 24, - 8.6, 6 ], 4, 1.8, 7, [ 0.5, - 0.55, - 0.65 ], RUSSET, VELVET ),
-	face( [ 31, - 6.8, - 4 ], 4, 2.6, 10, [ 0.45, - 0.35, - 0.8 ], RUSSET, VELVET ),
-	face( [ 33, 1, - 10 ], 4, 4, 16, [ 0.5, 0.1, - 0.85 ], { flame: 0.9, tick: 0.1 }, { lock: 0.08 } ),
-	face( [ 30, 14, - 17 ], 8, 18, 46, [ 0.4, 0.5, - 0.8 ], { ginger: 0.76, tick: 0.24 }, { lock: 0.25, lie: 32 } ),
-	face( [ 25, - 14, 11 ], 6, 4, 14, [ 0.5, - 0.25, - 0.85 ], { russet: 0.7, flame: 0.3 }, { lock: 0.05 } ),
-	face( [ 34, - 11, - 9 ], 7, 9, 28, [ 0.55, - 0.35, - 0.85 ], { flame: 0.78, tick: 0.22 }, { lock: 0.18, lie: 16 } ),
+	face( [ 13, 2, 18 ], 5, 2.6, 9, [ 0.05, 1, - 0.05 ], RUSSET, VELVET ),
+	face( [ 21, 7.8, 7.5 ], 3, 2.4, 12, [ 0.1, 1, 0.2 ], RUSSET, VELVET ),
+	face( [ 19, 11.5, 5 ], 3.5, 7, 30, [ 0.1, 1, 0.15 ], { russet: 0.6, tick: 0.4 }, { lock: 0.08, lie: 20 } ),
+	face( [ 27, 12.5, - 4 ], 4, 8, 28, [ 0.3, 0.6, - 0.75 ], { russet: 0.3, tick: 0.7 }, { lock: 0.1, lie: 23 } ),
+	face( [ 29, 8, - 3.5 ], 3, 3.2, 16, [ 0.45, 0.1, - 0.9 ], { russet: 1 }, VELVET ),
+	face( [ 24, - 8.6, 6 ], 4, 1.8, 7, [ 0.45, 0.45, - 0.75 ], RUSSET, VELVET ),
+	face( [ 31, - 6.8, - 4 ], 4, 2.6, 10, [ 0.45, 0.2, - 0.9 ], RUSSET, VELVET ),
+	face( [ 33, 1, - 10 ], 4, 4.4, 20, [ 0.45, - 0.6, - 0.75 ], { russet: 0.7, tick: 0.3 }, { lock: 0.08 } ),
+	face( [ 30, 14, - 17 ], 8, 12, 38, [ 0.4, - 0.4, - 0.9 ], { tick: 0.7, flame: 0.3 }, { lock: 0.25, lie: 30 } ),
+	face( [ 25, - 14, 11 ], 6, 4, 14, [ 0.5, 0.15, - 0.95 ], { russet: 0.8, tick: 0.2 }, { lock: 0.1 } ),
+	face( [ 34, - 11, - 9 ], 7, 7.5, 30, [ 0.5, 0, - 0.95 ], { tick: 0.7, russet: 0.3 }, { lock: 0.18, lie: 16 } ),
 	// the cheeks: they stand out to the side, so that the white of them is seen from the front
-	face( [ 38, 2, - 26 ], 11, 17, 38, [ 0.55, - 0.3, - 0.85 ], { flame: 0.7, tick: 0.3 }, { lock: 0.24, lie: 28, wild: 1.3 } ),
-	face( [ 25, - 21, 9 ], 7, 8, 30, [ 0.62, - 0.4, - 0.78 ], { milk: 0.8, tan: 0.2 }, { lock: 0.12, lie: 20 } ),
-	face( [ 26, - 29, - 2 ], 8, 17, 48, [ 0.62, - 0.45, - 0.7 ], WHITE, { lock: 0.2, lie: 32, wild: 1.4 } ),
-	face( [ 38, - 14, - 30 ], 12, 27, 46, [ 0.55, - 0.55, - 0.72 ], { flame: 0.75, tick: 0.25 }, { lock: 0.25, lie: 32, wild: 1.4 } ),
-	face( [ 33, - 30, - 16 ], 11, 28, 53, [ 0.55, - 0.6, - 0.66 ], WHITE, { lock: 0.22, lie: 35, wild: 1.6 } ),
-	face( [ 35, - 24, - 46 ], 14, 44, 56, [ 0.42, - 0.8, - 0.54 ], { rust: 0.75, cream: 0.25 }, { lock: 0.28, lie: 32, droop: 0.04, wild: 1.5 } ),
+	face( [ 38, 2, - 26 ], 11, 12, 38, [ 0.5, - 0.65, - 0.75 ], { tick: 0.85, flame: 0.15 }, { lock: 0.24, lie: 28, wild: 1.3 } ),
+	face( [ 25, - 21, 9 ], 7, 8, 30, [ 0.6, - 0.22, - 0.88 ], { milk: 0.8, tan: 0.2 }, { lock: 0.12, lie: 20 } ),
+	face( [ 26, - 29, - 2 ], 8, 17, 48, [ 0.6, - 0.32, - 0.82 ], WHITE, { lock: 0.2, lie: 32, wild: 1.4 } ),
+	face( [ 38, - 14, - 30 ], 12, 19, 46, [ 0.55, - 0.38, - 0.85 ], { tick: 0.8, flame: 0.2 }, { lock: 0.25, lie: 32, wild: 1.4 } ),
+	face( [ 33, - 30, - 16 ], 11, 28, 53, [ 0.55, - 0.45, - 0.8 ], WHITE, { lock: 0.22, lie: 35, wild: 1.6 } ),
+	face( [ 35, - 24, - 46 ], 14, 42, 54, [ 0.42, - 0.55, - 0.8 ], { rust: 0.75, cream: 0.25 }, { lock: 0.28, lie: 32, droop: 0.04, wild: 1.5 } ),
 	face( [ 26, - 38, - 32 ], 12, 40, 58, [ 0.4, - 0.83, - 0.46 ], WHITE, { lock: 0.28, lie: 32, droop: 0.04, wild: 1.8 } ),
-	face( [ 21, - 42, - 6 ], 10, 19, 42, [ 0.42, - 0.6, - 0.72 ], WHITE, { lock: 0.22, lie: 24, wild: 1.4 } ),
-	face( [ 41, 0, - 48 ], 10, 28, 44, [ 0.45, - 0.62, - 0.74 ], { flame: 0.8, tan: 0.2 }, { lock: 0.28, lie: 28, wild: 1.3 } ),
+	face( [ 21, - 42, - 6 ], 10, 19, 42, [ 0.42, - 0.42, - 0.85 ], WHITE, { lock: 0.22, lie: 24, wild: 1.4 } ),
+	face( [ 41, 0, - 48 ], 10, 22, 44, [ 0.45, - 0.5, - 0.8 ], { tick: 0.6, flame: 0.4 }, { lock: 0.28, lie: 28, wild: 1.3 } ),
 	face( [ 34, 12, - 80 ], 14, 48, 54, [ 0.3, - 0.77, - 0.64 ], RUST, { lock: 0.28, lie: 26 } ),
 
 	// the ears: velvet on the back, black from near the root
 	...[ - 0.7, 0, 0.7 ].flatMap( ( round ) => [
-		pinna( false, 0.06, round, 12, 13, 22, 10, [ 1, 0 ], { rust: 0.8, black: 0.2 }, { lock: 0.4 } ),
+		pinna( false, 0.06, round, 12, 13, 22, 10, round > 0.5 ? [ - 0.5, - 0.8 ] : [ 1, 0 ], { rust: 0.8, black: 0.2 }, { lock: 0.4 } ),
 		pinna( false, 0.3, round, 11, 6, 13, 6, [ 1, 0 ], { black: 0.92, rust: 0.08 }, { lock: 0.12 } ),
 		pinna( false, 0.62, round, 11, 3.6, 11, 6, [ 1, 0 ], BLACK, { lock: 0.08 } ),
 		pinna( false, 0.93, round, 9, 2.8, 10, 6, [ 1, 0 ], BLACK, { lock: 0.05 } ),
@@ -99,7 +107,7 @@ const places: Place[] = [
 	pinna( true, 0.46, - 0.15, 9, 5, 20, 10, [ 1, 0 ], { dusk: 0.6, tan: 0.4 }, { thick: 0.8 } ),
 	pinna( true, 0.7, 0, 8, 4.6, 16, 8, [ 1, 0 ], { tan: 0.75, cream: 0.25 }, { thick: 1.7, lock: 0.12 } ),
 	pinna( true, 0.9, 0, 8, 4, 14, 8, [ 1, 0 ], { tan: 0.7, cream: 0.3 }, { thick: 1.8, lock: 0.08 } ),
-	{ in: 'head', of: [ 'ear', 'head' ], facing: [ 0.6, 0.2, 0.75 ], at: [ 48, 5, - 47 ], reach: 9, length: 13, lift: 32, lie: 18, flow: [ 0.15, 0.9, - 0.45 ], tones: { tan: 0.7, cream: 0.3 }, lock: 0.3, thick: 1.3 },
+	{ in: 'head', of: [ 'ear', 'head' ], facing: [ 0.6, 0.2, 0.75 ], at: [ 48, 5, - 47 ], reach: 9, length: 11, lift: 26, lie: 16, flow: [ 0.2, - 0.5, - 0.8 ], tones: { tan: 0.7, cream: 0.3 }, lock: 0.3, thick: 1.3 },
 
 	// the neck's ruff and the bib: as deep as the trunk
 	body( [ 0, 402, 245 ], 30, 64, 58, [ 0, - 0.2, - 1 ], { rust: 0.8, bay: 0.2 }, { lock: 0.27, lie: 25 } ),
@@ -169,25 +177,27 @@ const places: Place[] = [
 ];
 
 const tones: Record<string, Tone> = {
-	// (dark wool below, and only the last fifth of a hair seen: its light end over the dark of the ones behind)
-	rust: { at: [ 0, 0.45, 0.72, 0.86, 1 ], along: [ [ 0.045, 0.03, 0.025 ], [ 0.085, 0.042, 0.025 ], [ 0.34, 0.09, 0.016 ], [ 0.64, 0.19, 0.03 ], [ 0.58, 0.155, 0.022 ] ], wool: [ [ 0.11, 0.075, 0.06 ], [ 0.2, 0.1, 0.048 ], [ 0.36, 0.13, 0.034 ] ], vary: 0.2 },
+	// The long hair of the neck and the trunk: grey at the root, its colour from the middle on, and a paler end. ( rust ) the
+	// shoulder's and the back's, ( amber ) the neck's sides, read on a photograph where it passes into the white of the breast
+	rust: { ends: [ 99, 40, 22, 9, 3, 0 ], along: [ [ 0.07, 0.05, 0.042 ], [ 0.13, 0.06, 0.034 ], [ 0.38, 0.11, 0.022 ], [ 0.55, 0.185, 0.036 ], [ 0.64, 0.27, 0.075 ], [ 0.66, 0.32, 0.11 ] ], wool: [ [ 0.11, 0.075, 0.06 ], [ 0.2, 0.1, 0.048 ], [ 0.36, 0.13, 0.034 ] ], vary: 0.18 },
+	amber: { ends: [ 99, 40, 22, 10, 3, 0 ], along: [ [ 0.1, 0.08, 0.07 ], [ 0.2, 0.11, 0.06 ], [ 0.5, 0.24, 0.07 ], [ 0.66, 0.38, 0.15 ], [ 0.74, 0.5, 0.26 ], [ 0.74, 0.52, 0.3 ] ], wool: [ [ 0.13, 0.1, 0.085 ], [ 0.28, 0.16, 0.085 ], [ 0.48, 0.26, 0.1 ] ], vary: 0.14 },
 	gold: { at: [ 0, 0.5, 0.78, 0.88, 1 ], along: [ [ 0.05, 0.036, 0.03 ], [ 0.085, 0.05, 0.034 ], [ 0.16, 0.062, 0.024 ], [ 0.68, 0.29, 0.075 ], [ 0.72, 0.33, 0.095 ] ], wool: [ [ 0.11, 0.08, 0.067 ], [ 0.17, 0.1, 0.062 ], [ 0.28, 0.145, 0.064 ] ], vary: 0.18 },
 	bay: { at: [ 0, 0.5, 0.75, 0.87, 1 ], along: [ [ 0.05, 0.035, 0.03 ], [ 0.09, 0.045, 0.028 ], [ 0.3, 0.09, 0.02 ], [ 0.38, 0.105, 0.02 ], [ 0.07, 0.024, 0.012 ] ], wool: [ [ 0.12, 0.085, 0.07 ], [ 0.2, 0.11, 0.06 ], [ 0.3, 0.13, 0.045 ] ], vary: 0.2 },
-	// the face's: short hair red to its root; the cheeks' and the brow's deep red with a lighter end; the forehead's lighter still
-	russet: { along: [ [ 0.2, 0.068, 0.02 ], [ 0.4, 0.118, 0.024 ], [ 0.56, 0.17, 0.032 ], [ 0.66, 0.225, 0.046 ] ], vary: 0.16 },
-	flame: { at: [ 0, 0.5, 0.74, 0.86, 0.95, 1 ], along: [ [ 0.045, 0.028, 0.022 ], [ 0.08, 0.035, 0.02 ], [ 0.26, 0.07, 0.016 ], [ 0.54, 0.15, 0.03 ], [ 0.72, 0.25, 0.055 ], [ 0.78, 0.34, 0.09 ] ], wool: [ [ 0.1, 0.06, 0.045 ], [ 0.18, 0.07, 0.032 ], [ 0.32, 0.1, 0.028 ] ], vary: 0.26 },
-	ginger: { at: [ 0, 0.5, 0.74, 0.86, 0.95, 1 ], along: [ [ 0.05, 0.032, 0.025 ], [ 0.1, 0.045, 0.024 ], [ 0.34, 0.11, 0.028 ], [ 0.62, 0.22, 0.05 ], [ 0.78, 0.34, 0.09 ], [ 0.82, 0.46, 0.16 ] ], wool: [ [ 0.11, 0.07, 0.05 ], [ 0.2, 0.09, 0.04 ], [ 0.36, 0.135, 0.04 ] ], vary: 0.24 },
-	tan: { along: [ [ 0.12, 0.08, 0.055 ], [ 0.3, 0.16, 0.07 ], [ 0.5, 0.22, 0.075 ], [ 0.64, 0.3, 0.115 ], [ 0.64, 0.31, 0.13 ] ], vary: 0.18 },
+	// The face's guard hairs, read on photographs: dark at the root, then deep rust, and a pale end that is as long on a short
+	// hair as on a long one, so that it is seen as a dash; the bed under them is rust. ( tick ) most of the face; ( flame ) the few
+	// without the pale end; ( russet ) the short hair round the eye; ( tan ) the muzzle's
+	tick: { ends: [ 99, 7.9, 3.7, 2.6, 1.2, 0 ], along: [ [ 0.05, 0.03, 0.022 ], [ 0.1, 0.034, 0.014 ], [ 0.32, 0.105, 0.022 ], [ 0.51, 0.3, 0.15 ], [ 0.8, 0.6, 0.35 ], [ 0.84, 0.66, 0.42 ] ], wool: [ [ 0.094, 0.035, 0.018 ], [ 0.21, 0.065, 0.019 ], [ 0.375, 0.113, 0.023 ] ], vary: 0.2 },
+	flame: { ends: [ 99, 9, 4, 1.5, 0 ], along: [ [ 0.05, 0.03, 0.022 ], [ 0.1, 0.034, 0.014 ], [ 0.3, 0.09, 0.018 ], [ 0.52, 0.17, 0.034 ], [ 0.6, 0.23, 0.055 ] ], wool: [ [ 0.094, 0.035, 0.018 ], [ 0.21, 0.065, 0.019 ], [ 0.375, 0.113, 0.023 ] ], vary: 0.24 },
+	russet: { ends: [ 99, 3.2, 1.8, 0.8, 0 ], along: [ [ 0.09, 0.035, 0.018 ], [ 0.2, 0.06, 0.018 ], [ 0.42, 0.125, 0.024 ], [ 0.68, 0.3, 0.09 ], [ 0.74, 0.4, 0.16 ] ], wool: [ [ 0.1, 0.036, 0.018 ], [ 0.24, 0.072, 0.02 ], [ 0.44, 0.135, 0.028 ] ], vary: 0.2 },
+	tan: { ends: [ 99, 3, 1.6, 0.7, 0 ], along: [ [ 0.08, 0.045, 0.03 ], [ 0.16, 0.08, 0.04 ], [ 0.42, 0.2, 0.08 ], [ 0.66, 0.42, 0.2 ], [ 0.62, 0.4, 0.2 ] ], wool: [ [ 0.1, 0.06, 0.04 ], [ 0.22, 0.11, 0.05 ], [ 0.4, 0.2, 0.08 ] ], vary: 0.2 },
 	cream: { along: [ [ 0.17, 0.125, 0.09 ], [ 0.4, 0.26, 0.14 ], [ 0.66, 0.44, 0.21 ], [ 0.76, 0.53, 0.27 ], [ 0.74, 0.52, 0.29 ] ], vary: 0.12 },
-	// (red with a pale end: the thin light hairs that stand over the brow and the cheeks)
-	tick: { along: [ [ 0.05, 0.032, 0.026 ], [ 0.11, 0.045, 0.022 ], [ 0.4, 0.11, 0.02 ], [ 0.84, 0.6, 0.34 ], [ 0.78, 0.55, 0.32 ] ], vary: 0.2 },
 	// (grey wool, a cream band, a black end: the rump's)
 	frost: { at: [ 0, 0.45, 0.7, 0.8, 0.9, 1 ], along: [ [ 0.09, 0.075, 0.065 ], [ 0.13, 0.1, 0.08 ], [ 0.24, 0.17, 0.11 ], [ 0.72, 0.54, 0.29 ], [ 0.66, 0.47, 0.24 ], [ 0.05, 0.035, 0.026 ] ], wool: [ [ 0.15, 0.125, 0.11 ], [ 0.24, 0.19, 0.15 ], [ 0.42, 0.32, 0.2 ] ], vary: 0.18 },
 	sable: { at: [ 0, 0.5, 0.72, 0.84, 0.92, 1 ], along: [ [ 0.08, 0.06, 0.05 ], [ 0.12, 0.076, 0.046 ], [ 0.32, 0.155, 0.055 ], [ 0.27, 0.12, 0.04 ], [ 0.05, 0.028, 0.017 ], [ 0.016, 0.011, 0.009 ] ], wool: [ [ 0.1, 0.078, 0.065 ], [ 0.16, 0.1, 0.058 ], [ 0.24, 0.125, 0.052 ] ], vary: 0.2 },
 	// (grey at the root: where the tufts part it is darker)
-	white: { at: [ 0, 0.2, 0.42, 0.7, 1 ], along: [ [ 0.2, 0.18, 0.168 ], [ 0.48, 0.45, 0.42 ], [ 0.84, 0.805, 0.75 ], [ 0.93, 0.9, 0.845 ], [ 0.93, 0.9, 0.85 ] ], wool: [ [ 0.2, 0.185, 0.175 ], [ 0.4, 0.38, 0.355 ], [ 0.64, 0.61, 0.57 ] ], vary: 0.1 },
-	// (the short white hair of the lips and the chin: white to its root)
-	milk: { along: [ [ 0.6, 0.565, 0.52 ], [ 0.86, 0.83, 0.785 ], [ 0.93, 0.905, 0.86 ] ], wool: [ [ 0.5, 0.47, 0.44 ], [ 0.72, 0.69, 0.65 ], [ 0.86, 0.83, 0.79 ] ], vary: 0.08 },
+	white: { ends: [ 99, 40, 26, 12, 0 ], along: [ [ 0.1, 0.096, 0.092 ], [ 0.22, 0.212, 0.205 ], [ 0.55, 0.535, 0.51 ], [ 0.92, 0.905, 0.87 ], [ 0.95, 0.94, 0.908 ] ], wool: [ [ 0.1, 0.096, 0.093 ], [ 0.24, 0.23, 0.22 ], [ 0.52, 0.505, 0.48 ] ], vary: 0.08 },
+	// (the short white hair of the lips and the chin: brown-grey between the hairs)
+	milk: { ends: [ 99, 2.6, 1.3, 0 ], along: [ [ 0.3, 0.25, 0.2 ], [ 0.62, 0.57, 0.5 ], [ 0.92, 0.89, 0.83 ], [ 0.93, 0.91, 0.86 ] ], wool: [ [ 0.3, 0.26, 0.21 ], [ 0.56, 0.52, 0.46 ], [ 0.82, 0.78, 0.72 ] ], vary: 0.08 },
 	black: { along: [ [ 0.028, 0.021, 0.018 ], [ 0.018, 0.013, 0.011 ], [ 0.011, 0.008, 0.007 ], [ 0.009, 0.0065, 0.0055 ], [ 0.009, 0.0065, 0.0055 ] ], wool: [ [ 0.035, 0.027, 0.023 ], [ 0.026, 0.019, 0.016 ], [ 0.018, 0.013, 0.011 ] ], vary: 0.25 },
 	dusk: { along: [ [ 0.12, 0.09, 0.08 ], [ 0.14, 0.1, 0.085 ], [ 0.16, 0.12, 0.1 ], [ 0.2, 0.15, 0.12 ], [ 0.24, 0.18, 0.14 ] ], vary: 0.2 },
 };
@@ -211,7 +221,9 @@ export const FOX_COAT: CoatNumbers = {
 		// black lips, and the dark corner of the eye
 		{ tones: BLACK, soft: 1.1, ragged: 0.7, grain: 4, of: [ 'head', 'jaw' ], on: [ { kind: 'cord', name: 'lip', in: 'head', points: MOUTH, r: [ 1.3, 1.3, 1.2, 1.1, 1.2, 1.4, 1.6, 1.9, 2.1, 1.6 ] } ] },
 		{ tones: BLACK, soft: 0.5, share: 0.6, of: [ 'head' ], on: WHISKERS.map( ( at, i ): Ball => ( { kind: 'ball', name: `root${ i }`, in: 'head', at, r: [ 0.7, 0.7, 0.7 ] } ) ) },
-		{ tones: { bay: 0.3, black: 0.7 }, soft: 1.2, ragged: 0.6, grain: 4, share: 0.85, of: [ 'head' ], on: [ { kind: 'ball', name: 'eyecorner', in: 'head', at: [ 16.4, - 0.4, 10.4 ], r: [ 3, 1.9, 3 ] } ] },
+		{ tones: { bay: 0.3, black: 0.7 }, soft: 1.2, ragged: 0.6, grain: 4, share: 0.85, of: [ 'head' ], on: [ { kind: 'ball', name: 'eyecorner', in: 'head', at: add( CORNER, [ - 0.8, - 0.4, 0.9 ] ), r: [ 2.6, 1.7, 2.6 ] } ] },
+		// a dark line along the upper lid, and more of it under the lower one
+		{ tones: { black: 0.85, russet: 0.15 }, soft: 0.6, ragged: 0.35, grain: 1.6, of: [ 'head' ], on: [ { kind: 'cord', name: 'lidLine', in: 'head', points: EDGES.above, r: EDGES.above.map( () => 0.5 ) }, { kind: 'cord', name: 'underLid', in: 'head', points: EDGES.below, r: EDGES.below.map( () => 1.2 ) } ] },
 		// black stockings: up the front of the fore leg to the elbow, up the hind leg to the hock
 		{ tones: BLACK, soft: 5, ragged: 6, grain: 14, of: [ 'radius', 'hand', 'fingers', 'humerus' ], on: [ { kind: 'cord', name: 'stocking', points: [ [ 33, 0, 128 ], [ 32, 40, 108 ], [ 34, 90, 104 ], [ 37, 140, 106 ], [ 40, 188, 110 ], [ 43, 225, 122 ] ], r: [ 26, 21, 18, 15, 12, 7 ] } ] },
 		{ tones: BLACK, soft: 5, ragged: 5, grain: 14, of: [ 'foot', 'toes', 'tibia', 'femur' ], on: [ { kind: 'cord', name: 'hindStocking', points: [ [ 34, 0, - 160 ], [ 34, 40, - 182 ], [ 37, 90, - 186 ], [ 41, 130, - 176 ], [ 45, 180, - 134 ], [ 48, 222, - 100 ] ], r: [ 24, 17, 13, 11, 9, 6 ] } ] },
@@ -221,11 +233,17 @@ export const FOX_COAT: CoatNumbers = {
 	bare: [
 		{ kind: 'patch', name: 'nose', in: 'head', from: [ 0, - 24, 62 ], line: NOSE },
 		{ kind: 'cord', name: 'lipEdge', in: 'head', points: MOUTH, r: [ 0.9, 0.9, 0.8, 0.8, 0.8, 0.9, 1.1, 1.3, 1.4, 1 ] },
+		// (the lids' own edge, wider below and in the inner corner)
+		{ kind: 'cord', name: 'lidEdge', in: 'head', points: EDGES.above, r: EDGES.above.map( () => 0.3 ) },
+		{ kind: 'cord', name: 'lowerLidEdge', in: 'head', points: EDGES.below, r: EDGES.below.map( ( _, i ) => i === 0 ? 1 : 0.65 ) },
 		{ kind: 'ball', name: 'palmpad', at: [ 32, 2, 106 ], r: [ 10, 5, 8 ] },
 		{ kind: 'ball', name: 'solepad', at: [ 33, 2, - 186 ], r: [ 9, 5, 7.5 ] },
 	],
-	outer: { width: [ 0.052, 0.0012 ], cover: 6.5 },
-	wool: { width: [ 0.06, 0.001 ], cover: 3.5, long: 0.52 },
-	stray: [ 0.06, 0.045 ],
+	// a few stout guard hairs, one and a half to a square millimetre, over a close bed
+	outer: { width: [ 0.045, 0.0085, 0.13 ], cover: 2.1, many: 1.3 },
+	wool: { width: [ 0.045, 0.002, 0.07 ], cover: 5, long: 0.7 },
+	stray: [ 0.12, 0.06 ],
 	arc: 0.02,
+	tuft: { apart: [ 0.13, 1.1, 3.6 ], grip: 0.5 },
+	fibre: { core: 0.45 },
 };

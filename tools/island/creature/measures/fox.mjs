@@ -46,7 +46,7 @@ export default {
 		{ at: [ 33, 8, - 174 ], reach: 26, cell: 1.2 },
 	],
 	// ( the lids arch over the eyeball, `lid` from its middle, and their edge turns in to `ball` )
-	eye: { at: EYE, ball: 8.28, lid: 9.6, ...LIDS },
+	eye: LIDS,
 	ear: EAR,
 	// how short a wave of the measures the skin follows in each part; what is shorter stays the base's own
 	wave: { parts: 40, trunk: 48, foreleg: 24, shank: 24, tail: 26, paws: 24, head: 18, muzzle: 14, crest: 14, chin: 14, furrow: 9, mouth: 8, ear: 12, earInner: 12, earOuter: 12, tragus: 12, earRoot: 12, earBack: 16, palate: 12, tongue: 12, brow: 14, lidAbove: 4.5, lidBelow: 4.5, nose: 8, lips: 10, chinSides: 10 },

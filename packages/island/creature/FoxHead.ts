@@ -2,15 +2,16 @@
 // ( tools/island/creature/measures/fox.mjs ), and the coat follows it. Millimetres, in the head's frame
 // ( Fox.ts ), read on photographs of living foxes from the side and from the front.
 import type { EarSheet } from '../../render/creature/Ear.ts';
+import type { Lids } from '../../render/creature/Lids.ts';
 import type { Vec } from '../../render/creature/Vec.ts';
 
 /** The eyeball's middle, in the head's frame. */
 export const EYE: Vec = [ 24.5, 0.2, - 0.8 ];
 
-/** Which way the lids open, the way from their inner corner to the outer one ( level, and 45 degrees to the side ), and how high the upper one's edge and the lower one's stand along it. */
-export const LIDS: { out: Vec; across: Vec; edge: { at: number; top: number; bottom: number }[] } = { out: [ 0.714, 0, 0.7 ], across: [ 0.7, 0.02, - 0.714 ], edge: [
-	{ at: - 11, top: - 0.7, bottom: - 1.2 }, { at: - 9, top: 1.2, bottom: - 2.6 }, { at: - 7, top: 3.4, bottom: - 3.4 }, { at: - 5, top: 4.6, bottom: - 3.8 }, { at: - 1.5, top: 5, bottom: - 4.1 },
-	{ at: 1.5, top: 4.9, bottom: - 4 }, { at: 5, top: 4.4, bottom: - 3.4 }, { at: 7, top: 2.8, bottom: - 2.4 }, { at: 8.6, top: 1.1, bottom: - 1.3 }, { at: 9.8, top: - 0.2, bottom: - 0.7 },
+/** Which way the lids open, the way from their inner corner to the outer one ( level, and 45 degrees to the side ), and how high the upper one's edge and the lower one's stand along it: an almond, its outer corner pointed and higher than the inner one, the lower lid straight up to it. */
+export const LIDS: Lids = { at: EYE, ball: 8.28, lid: 9.6, out: [ 0.714, 0, 0.7 ], across: [ 0.7, 0.02, - 0.714 ], edge: [
+	{ at: - 10.8, top: - 2.2, bottom: - 2.2 }, { at: - 9, top: 0.9, bottom: - 3.1 }, { at: - 6.5, top: 3, bottom: - 3.5 }, { at: - 3.5, top: 4.2, bottom: - 3.6 }, { at: - 0.5, top: 4.6, bottom: - 3.5 },
+	{ at: 2.5, top: 4.3, bottom: - 2.9 }, { at: 5.3, top: 3.4, bottom: - 1.9 }, { at: 8, top: 2, bottom: - 0.7 }, { at: 10.4, top: 0.6, bottom: 0.3 },
 ] };
 
 /** Where the lips meet, from the middle to the corner under the eye. */
