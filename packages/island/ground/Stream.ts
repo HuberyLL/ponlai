@@ -36,7 +36,7 @@ export const STREAM_ROCK: GroundNumbers = {
 	box: [ - 0.95, 0.95, - 0.55, 0.8, - 0.8, 0.8 ],
 	rock: {
 		mass: {
-			dip: 0.35, toward: 1, joints: [ 0.4, 1.9 ], warp: [ [ 0.9, 0.09, 0.09 ], [ 0.35, 0.02, 0.02 ] ],
+			dip: 0.35, toward: 1, joints: [ 0.4, 1.9 ], warp: [ [ 0.9, 0.1, 0.1 ], [ 0.32, 0.034, 0.03 ], [ 0.1, 0.009, 0.008 ] ],
 			cuts: [ { size: [ 0.85, 0.65, 0.5 ], uneven: 0.95, joined: 0.3, turn: 0.5, lean: 0.4, ragged: true, ends: true, proud: 0.24, loose: 0.03, wander: [ 0.08, 1 ], open: [ 0, 0.004 ], pressed: true } ],
 			trim: 0.12,
 		},
@@ -76,9 +76,10 @@ export const WET_BOULDER: GroundNumbers = {
 	},
 };
 
-/** The sand and silt the water leaves between the stones it has sorted. */
+/** The sand and silt the water leaves between the stones it has sorted. It ends sooner than they do, so that the outer ones lie
+ * in the sand or soil beside the bed. */
 export const PEBBLES: SurfaceNumbers = {
-	name: 'pebbles', lies: { washed: [ 0.2, 0.6 ] }, thick: 0.06, apron: [ 0.1, 0.08 ], tread: [ 0, 0 ],
+	name: 'pebbles', lies: { washed: [ 0.35, 0.9 ] }, thick: 0.06, apron: [ 0.1, 0.08 ], tread: [ 0, 0 ],
 	swell: [ [ 1.9, 0.09 ] ], relief: { grain: { length: 0.12, high: 0.006, fall: 0.9, least: 0.012 } },
 	skin: {
 		beds: [ [ 0.24, 0.19, 0.12 ], [ 0.18, 0.143, 0.09 ], [ 0.32, 0.262, 0.175 ] ],
@@ -93,10 +94,11 @@ export const PEBBLES: SurfaceNumbers = {
 	},
 };
 
+// (the smaller ones cover the bed several times over, so only well outside it do they thin out: their share grows that slowly)
 export const STREAM_STONES: readonly StoneSet[] = [
-	{ kind: 'stream-pebble', on: [ 'pebbles' ], grown: [ 0.66, 0.36, 0.24 ], each: 12, size: [ 0.72, 0.2 ], cover: 0.34, more: 3.1, gather: [ 1.6, 0.4 ], sunk: [ 0.4, 0.68 ], heaped: 0.95, trod: 0.8 },
-	{ kind: 'stream-pebble', on: [ 'pebbles' ], grown: [ 0.24, 0.12 ], each: 12, size: [ 0.24, 0.08 ], cover: 1.2, more: 4, gather: [ 0.9, 0.2 ], sunk: [ 0.2, 0.5 ], heaped: 0.95, trod: 0.8 },
-	{ kind: 'stream-pebble', on: [ 'pebbles' ], grown: [ 0.08, 0.04 ], each: 9, size: [ 0.075, 0.02 ], cover: 2, more: 4, gather: [ 0.8, 0.1 ], sunk: [ 0.1, 0.4 ], heaped: 0.9, trod: 0.8 },
+	{ kind: 'stream-pebble', lies: { washed: [ 0.1, 0.9 ] }, grown: [ 0.66, 0.36, 0.24 ], each: 12, size: [ 0.72, 0.2 ], cover: 0.34, more: 3.1, gather: [ 1.6, 0.4 ], sunk: [ 0.4, 0.68 ], heaped: 0.95, trod: 0.8 },
+	{ kind: 'stream-pebble', lies: { washed: [ 0, 2.2 ] }, grown: [ 0.24, 0.12 ], each: 12, size: [ 0.24, 0.08 ], cover: 1.2, more: 4, gather: [ 0.9, 0.2 ], sunk: [ 0.2, 0.5 ], heaped: 0.95, trod: 0.8 },
+	{ kind: 'stream-pebble', lies: { washed: [ 0, 2.8 ] }, grown: [ 0.08, 0.04 ], each: 9, size: [ 0.075, 0.02 ], cover: 2, more: 4, gather: [ 0.8, 0.1 ], sunk: [ 0.1, 0.4 ], heaped: 0.9, trod: 0.8 },
 	// those a high water has carried out beside its bed, the farther the fewer, sunk in whatever lies there
 	{ kind: 'stream-pebble', lies: { washed: [ 0.01, 0.4 ] }, grown: [ 0.36, 0.24, 0.12, 0.04 ], each: 12, size: [ 0.34, 0.02 ], cover: 0.16, more: 4.4, gather: [ 0.8, 0.7 ], sunk: [ 0.45, 0.8 ], heaped: 0.2 },
 ];

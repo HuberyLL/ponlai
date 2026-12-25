@@ -71,7 +71,7 @@ const mouth = ( () => {
 			height, water: 0, waves: 0.12, walked: way( [ [ - 13, - 1.4 ], [ - 7, - 0.8 ], [ - 2.2, - 2.6 ], [ 0.6, - 3.6 ], [ 4, - 6.6 ], [ 8.4, - 12 ] ], 0.62, 3 ),
 			washed: ( x, z ) => ( 1 - smoothstep( 1.1, 2.7, bed( x, z ) ) ) * smoothstep( - 2.4, 0.4, inland( x, z ) ),
 			wood: ( x, z ) => smoothstep( 6.4, 10, inland( x, z ) + roll( [ [ 3.1, 1.8 ] ], x, z, 15 ) ) * smoothstep( 2.6, 4.2, Math.hypot( x + 7.4, z - 4 ) ),
-			asked: { gravel: ( x, z ) => 1 - smoothstep( 2.1, 3.2, Math.hypot( x + 7.4, z - 4 ) + roll( [ [ 1.6, 0.7 ], [ 0.5, 0.25 ] ], x, z, 33 ) ) },
+			asked: { gravel: ( x, z ) => 1 - smoothstep( 1.5, 3.8, Math.hypot( x + 7.4, z - 4 ) + roll( [ [ 1.6, 0.7 ], [ 0.5, 0.25 ] ], x, z, 33 ) ) },
 		},
 		rocks: [
 			rock( 'stream-rock', 1, [ 0.6, 0.02, - 5.4 ], [ 0.6, 0.42, 0.45 ], 0.36, 0.4 ), rock( 'stream-rock', 2, [ - 2.6, 0.02, - 8.2 ], [ 0.8, 0.5, 0.6 ], 0.44, 1.3 ), rock( 'stream-rock', 3, [ 3, - 0.08, - 1.3 ], [ 0.45, 0.32, 0.34 ], 0.28, 2.2 ),
@@ -133,7 +133,7 @@ const only = ( name ) => {
 		box: [ - 11, 11, - 9, 9 ],
 		land: {
 			height: ( x, z ) => roll( [ [ 6, 0.3 ], [ 2.2, 0.07 ], [ 0.7, 0.02 ] ], x, z, 9 ) + ( under ? 0.3 * heap( x, z, 0.1, 2.3 ) : 0 ), ...( water === undefined ? {} : { water, waves: name === 'pebbles' ? 0.02 : 0.12 } ),
-			wood: all( 'wood-soil' ), walked: all( 'trodden-soil' ), asked: under ? { [ under ]: () => 1, [ name ]: ( x, z ) => 2.3 * heap( x, z, - 0.5, 3.8 ) } : { [ name ]: () => 1 },
+			wood: all( 'wood-soil' ), walked: all( 'trodden-soil' ), washed: all( 'pebbles' ), asked: under ? { [ under ]: () => 1, [ name ]: ( x, z ) => 2.3 * heap( x, z, - 0.5, 3.8 ) } : { [ name ]: () => 1 },
 		},
 		rocks: [],
 	};
