@@ -336,9 +336,9 @@ export class Clouds {
 	private settle( glow: Glow ): void {
 
 		// ( a stroke burns for too short a time to follow many paths )
-		const { kit, net: N, shade, smooth } = this, { sum, texture, known } = glow, SOFT = glow === this.struck ? 1 : this.soft;
+		const { kit, net: N, shade, smooth } = this, { sum, texture, known } = glow, ALONE = Number( glow === this.struck ), SOFT = ALONE ? 1 : this.soft;
 
-		kit.computing( 'clouds, settle', ( pass ) => kit.compute( 'clouds, settle', shader( 'glow.wgsl' ), 'settle', { SOFT } ).run( pass, { N: N!, V: this.numbers( 0, 0, { known } ), shade, smooth_: smooth, sum, glow_out: texture }, GRAINS[ 0 ] / 4, GRAINS[ 1 ] / 4, GRAINS[ 2 ] / 4 ) );
+		kit.computing( 'clouds, settle', ( pass ) => kit.compute( 'clouds, settle', shader( 'glow.wgsl' ), 'settle', { SOFT, ALONE } ).run( pass, { N: N!, V: this.numbers( 0, 0, { known } ), shade, smooth_: smooth, sum, glow_out: texture }, GRAINS[ 0 ] / 4, GRAINS[ 1 ] / 4, GRAINS[ 2 ] / 4 ) );
 
 	}
 

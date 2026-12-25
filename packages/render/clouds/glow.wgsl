@@ -11,7 +11,7 @@
 //!use lamp.wgsl
 
 override SOFT: f32 = 1.0;						// how little a neighbour counts: half as much a grain away, for 1
-override ALONE: bool = false;					// follows the light of a stroke of lightning and no other
+override ALONE: bool = false;					// the light of a stroke of lightning and no other
 const HAZE = 1e-5;								// g/m3: what turns light in the clear air under a closed sky, where that is followed too
 const SPECK = 1.25;								// so many times as bright as the third brightest round it a grain may be
 const EVEN = 100.0;								// m: over so far the light is even in a closed sky under so much cloud ( DEEP, optical depths straight up )
@@ -303,7 +303,8 @@ fn carry( @builtin( global_invocation_id ) g: vec3u ) {
 // Each grain with its neighbours, which know nearly the same. x y z hold the light times w: between grains too, each has as much say as it holds cloud.
 // None may be much brighter than the third brightest round it: a rare path that found a bright place far off would stand there as a speck.
 // Under a closed sky few paths find their way out, but the light there has come from all round and is even over a hundred metres and more: there
-// neighbours as near as that count for more. ( Under a heaped cloud they do not, or its shaded side would lose its folds. )
+// neighbours as near as that count for more. ( Under a heaped cloud they do not, or its shaded side would lose its folds; nor for a stroke's
+// light, which is bright in one place and would run along the whole layer. )
 @compute @workgroup_size( 4, 4, 4 )
 fn settle( @builtin( global_invocation_id ) g: vec3u ) {
 
@@ -313,7 +314,7 @@ fn settle( @builtin( global_invocation_id ) g: vec3u ) {
 	let c = vec3i( vec3u( g.xy, g.z % GRAINS.z ) );
 	let size = 2.0 * vec3f( N[ k ].cell, N[ k ].cell, N[ k ].tall );
 	let over = V.thick * in_net( shade, smooth_, k, N[ k ].lo + ( vec3f( c ) + 0.5 ) * size ).x * max( V.sun.z, 0.02 );
-	let soft = mix( vec3f( SOFT ), min( 0.5 * max( size * size / ( EVEN * EVEN ), vec3f( 1.0 ) ), vec3f( SOFT ) ), V.flash.w * smoothstep( DEEP.x, DEEP.y, over ) );
+	let soft = mix( vec3f( SOFT ), min( 0.5 * max( size * size / ( EVEN * EVEN ), vec3f( 1.0 ) ), vec3f( SOFT ) ), select( V.flash.w, 0.0, ALONE ) * smoothstep( DEEP.x, DEEP.y, over ) );
 	var near: array<vec4f, 27>;
 	var top = array<vec3f, 3>( vec3f( - 1.0 ), vec3f( - 1.0 ), vec3f( - 1.0 ) );
 
