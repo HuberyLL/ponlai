@@ -185,7 +185,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/fire/` | The campfires: a baked flame and smoke played back over the scene, and their light. |
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
-| `packages/render/light/` | The new light: the sun, the sky, the light things pass on to each other, the gloss and the mist, worked out and never set by hour or weather. It stands on its own, on a page of its own (`app/scenes/wood/`), until it takes the place of `lighting/`. |
+| `packages/render/light/` | The new light: the sun, the sky, the light things pass on to each other, the gloss and the mist, on what is dry, wet or no larger than a mote, worked out and never set by hour or weather. It stands on its own, on a page of its own (`app/scenes/wood/`), until it takes the place of `lighting/`. |
 | `packages/render/materials/` | The generic materials, procedural textures and wet surfaces. |
 | `packages/render/vegetation/` | What every plant kind shares: the registry, the default plant, the instances, the culling, the levels of detail and the wind's motion. |
 | `packages/render/detail/` | The detail system: any mesh, however fine, built ahead into levels of small blocks, of which the graphics card picks for each view what a pixel can tell apart. It stands on its own, on a page of its own (`app/scenes/detail/`), and draws nothing of the island. |

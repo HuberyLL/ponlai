@@ -12,6 +12,7 @@ struct Wind {
 	corner: vec2f,      // the ground's heights, a square of ACROSS each way: where the first is
 	gap: f32,           // and how far apart they are, metres
 	waxes: f32,         // how much the light of plants and water comes and goes: 0 not at all
+	drums: f32,         // how hard rain beats on the leaves: 0 not at all, 1 a downpour
 	ground: array<vec4f, 3600>,
 }
 const ACROSS = 120;
@@ -41,13 +42,31 @@ const LEAVES = array<Wave, 3>(
 	Wave( vec3f( 16, -12, -24 ), 21.3, vec3f( -0.6, 0.7, 0.4 ), 5.2 ),
 );
 
+/** How far drops that land press a leaf down just now, metres, and how that changes along x, y and z: each place is hit
+ * now and then, gives way and swings out. (Told as waves so fast that no one sees them run.) */
+const HITS = array<vec3f, 3>( vec3f( 0.9, 0.35, -0.7 ), vec3f( -0.6, 0.5, 1.1 ), vec3f( 1.2, -0.4, 0.5 ) );      // turns a metre
+fn drummed( rest: vec3f ) -> vec4f {
+
+	var out = vec4f( 0 );
+	for ( var w = 0u; w < 3; w ++ ) {
+
+		let every = 0.9 + 0.55 * f32( w );
+		let t = fract( dot( HITS[ w ], rest ) + wind.time / every ) * every;
+		let left = exp( -5 * t );
+		out += left * vec4f( HITS[ w ] * ( every * ( 26 * cos( 26 * t ) - 5 * sin( 26 * t ) ) ), sin( 26 * t ) );
+
+	}
+	return out * 0.006;
+
+}
+
 /** How far a thing that rests at a place is moved, and what that does to the way it faces. */
 struct Sway { by: vec3f, turn: vec3f }
 
 fn swayAt( rest: vec3f, faces: vec3f, kind: u32 ) -> Sway {
 
 	var out: Sway;
-	if ( wind.strength == 0 || ( kind & FIRM ) > 0 ) { return out; }
+	if ( ( wind.strength == 0 && wind.drums == 0 ) || ( kind & FIRM ) > 0 ) { return out; }
 	let q = ( rest.xz - wind.corner ) / wind.gap;
 	let i = vec2i( floor( q ) );
 	let f = q - floor( q );
@@ -68,6 +87,13 @@ fn swayAt( rest: vec3f, faces: vec3f, kind: u32 ) -> Sway {
 
 	}
 	if ( ( kind & ( LEAF | SMALL ) ) == 0 ) { return out; }
+	if ( wind.drums > 0 && ! high ) {
+
+		let hit = drummed( rest ) * ( wind.drums * min( over / 0.25, 1 ) );
+		out.by.y -= hit.w;
+		out.turn -= hit.xyz * faces.y;
+
+	}
 	let flutter = gust * 0.0032 * min( over / 0.25, 1 );
 	for ( var w = 0u; w < 3; w ++ ) {
 

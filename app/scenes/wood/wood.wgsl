@@ -259,6 +259,33 @@ fn wetted( dry: Paint, n: vec3f, much: f32, takes: Takes ) -> Paint {
 	return o;
 
 }
+/** Drops that stand on a leaf: which way their face looks at a place, and how much of it is theirs. A cell of the room holds
+ * one ball at the most, and where a leaf cuts through it stands a drop as wide as the cut; `q` is the place as it rests,
+ * `pixel` how wide a pixel is there. Those smaller than a pixel are not told apart: they are the film. */
+fn beaded( q: vec3f, n: vec3f, pixel: f32, much: f32 ) -> vec4f {
+
+	const CELLS_ = array<f32, 2>( 0.011, 0.0046 );
+	var out = vec4f( n, 0 );
+	for ( var s = 0u; s < 2; s ++ ) {
+
+		let cell = CELLS_[ s ];
+		let at = q / cell;
+		let i = vec3u( vec3i( floor( at ) ) + 65536 );
+		let own = chances( i, s );
+		if ( own.x > 0.75 * much ) { continue; }
+		let ball = 0.38 * mix( 0.45, 1, own.y );
+		let v = fract( at ) - ( ball + 0.02 + ( 1 - 2 * ball - 0.04 ) * chances( i, s + 7 ) );
+		let off = dot( v, n );
+		let wide = sqrt( max( ball * ball - off * off, 0 ) );
+		let across = v - n * off;
+		let far = length( across ) / max( wide, 1e-4 );
+		let shown = smoothstep( 0.8, 1.8, wide * cell / pixel ) * step( 0.06, wide );
+		if ( far < 1 && shown > out.w ) { out = vec4f( normalize( n * sqrt( 1 - 0.85 * far * far ) + across / wide * 0.92 ), shown ); }
+
+	}
+	return out;
+
+}
 const FILM_ROUGH = 0.17;
 const MURK = vec3f( 2, 3.5, 7 );      // how much of each colour the water of a pool stops, a metre
 const FILM_SHINE = 0.3;       // water's: an index of 1.33
@@ -291,6 +318,15 @@ const FILM_SHINE = 0.3;       // water's: an index of 1.33
 			let murk = 0.934 * exp( MURK * ( - 2.4 * ( waterAt( i.place ) - i.place.y ) ) );
 			paint.front *= murk;
 			paint.through *= murk;
+
+		} else if ( what == LEAFY && much > 0.5 && n.y > 0 && wideOf( m.kind ) > 0.0075 ) {
+
+			let bead = beaded( i.rest, n, max( length( step.place[ 0 ] ), length( step.place[ 1 ] ) ), much );
+			paint.normal = normalize( mix( paint.normal, bead.xyz, bead.w ) );
+			paint.rough = mix( paint.rough, 0.12, bead.w );
+			paint.shine = mix( paint.shine, FILM_SHINE, bead.w );
+			paint.waxy = mix( paint.waxy, 1, bead.w );
+			paint.front *= 1 - 0.2 * bead.w;
 
 		}
 

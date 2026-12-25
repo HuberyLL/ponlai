@@ -75,8 +75,8 @@ export class Things {
 
 	}
 
-	/** Draws the frame, its picture shifted by so many pixels. */
-	draw( shiftX = 0, shiftY = 0 ): void {
+	/** Draws the frame, its picture shifted by so many pixels; `more`: what else is there just now. */
+	draw( shiftX = 0, shiftY = 0, more?: DrawList ): void {
 
 		const { kit, numbers } = this;
 		numbers.set( [ 2 * shiftX / this.width, 2 * shiftY / this.height, shiftX, shiftY ], 32 );
@@ -90,7 +90,7 @@ export class Things {
 				depthStencilAttachment: { view: this.depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 },
 			} );
 			this.step.set( pass, { eye: this.eye, materials: this.place.materials, ...this.place.paints, ...this.place.sway.bindings, ...this.place.weather.bindings } );
-			this.place.draw( pass, this.seen!, true );
+			for ( const list of [ this.seen!, ...( more ? [ more ] : [] ) ] ) this.place.draw( pass, list, true );
 			pass.end();
 
 		} );

@@ -1,6 +1,6 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, lamps.wgsl
-// The mist lit by fires and lamps, or by what glows: a halo round each, and dark streaks behind what stands
-// before it.
+// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, lamps.wgsl, evenly.wgsl
+// The mist, or vapour that drifts, lit by fires and lamps, or by what glows: a halo round each, and dark
+// streaks behind what stands before it.
 //
 // The mist right beside a lamp gets by far the most light, and turns it mostly onward. So the spots asked
 // along a pixel's ray lie as close as the light that comes from there: even steps of the angle at which the
@@ -56,7 +56,8 @@ fn passing( i: u32, d: vec3f, span: vec2f ) -> Passing {
 	if ( any( id.xy >= size ) || mist.thick == 0 ) { return; }
 	let ray = rayOf( eye, id.xy );
 	let d = normalize( ray );
-	let span = spanSeen( eye, d, length( ray ) * eye.at.w / max( textureLoad( depth, id.xy, 0 ), 1e-9 ) );
+	let begins = chances( vec3u( id.xy, 11 ), halo.turn );
+	let span = hangsFrom( eye, d, length( ray ) * eye.at.w / max( textureLoad( depth, id.xy, 0 ), 1e-9 ), begins.y );
 	if ( span.x >= span.y ) { return; }
 	let list = lampsAlong();
 	let many = min( list.y, LAMPS );
@@ -71,13 +72,12 @@ fn passing( i: u32, d: vec3f, span: vec2f ) -> Passing {
 
 	}
 	if ( whole <= 0 ) { return; }
-	let begins = chances( vec3u( id.xy, 11 ), halo.turn ).x;
 	var light = vec3f( 0 );
 	var k = 0u;
 	var before = 0.0;
 	for ( var j = 0u; j < WAYS; j ++ ) {
 
-		let at = ( f32( j ) + begins ) / f32( WAYS ) * whole;
+		let at = ( f32( j ) + begins.x ) / f32( WAYS ) * whole;
 		while ( k + 1 < many && before + parts[ k ] <= at ) {
 
 			before += parts[ k ];
@@ -90,13 +90,15 @@ fn passing( i: u32, d: vec3f, span: vec2f ) -> Passing {
 		// (where in a lamp's part the step falls says where along the ray: one row of steps for both)
 		let t = clamp( by.at + by.near * tan( angleOf( mix( by.first, by.last, clamp( ( at - before ) / parts[ k ], 0, 1 ) ) ) ), span.x, span.y );
 		let p = eye.at.xyz + d * t;
+		let there = hangsAt( p, t, span );
+		if ( there <= 0 ) { continue; }
 		let v = p - lampAt( i );
 		let far = max( length( v ), 1e-3 );
 		let spot = chances( vec3u( id.xy, 12 ), halo.turn * WAYS + j );
 		let shake = chances( vec3u( id.xy, 13 ), halo.turn * WAYS + j );
-		light += lampSends( i ) * ( lampAlong( i, v / far ) / brightness( lampSends( i ) ) * leftAfter( far ) * exp( - mist.thick * ( t - span.x ) ) * lampOpen( i, p, vec4f( 0 ), false, spot.xy, shake ) );
+		light += lampSends( i ) * ( lampAlong( i, v / far ) / brightness( lampSends( i ) ) * leftAfter( far ) * there * lampOpen( i, p, vec4f( 0 ), false, spot.xy, shake ) );
 
 	}
-	sum[ id.y * size.x + id.x ] += vec4f( light * ( mist.thick * whole / f32( WAYS ) ), 0 );
+	sum[ id.y * size.x + id.x ] += vec4f( light * ( whole / f32( WAYS ) ), 0 );
 
 }

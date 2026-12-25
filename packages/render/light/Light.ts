@@ -33,6 +33,9 @@ import lamplit from './lamplit.wgsl?raw';
 import shafts from './shafts.wgsl?raw';
 import unlit from './unlit.wgsl?raw';
 import haloes from './haloes.wgsl?raw';
+import evenly from './evenly.wgsl?raw';
+import wispy from './wispy.wgsl?raw';
+import wisps from './wisps.wgsl?raw';
 import speckCode from './speck.wgsl?raw';
 import airlit from './airlit.wgsl?raw';
 import airlamps from './airlamps.wgsl?raw';
@@ -65,6 +68,9 @@ export interface Round {
 
 /** One picture as the scene wrote it down, without any light (thing.wgsl). */
 export interface Seen { readonly width: number; readonly height: number; readonly eye: GpuBuffer; readonly depth: GpuTexture; readonly front: GpuTexture; readonly through: GpuTexture; readonly facing: GpuTexture; readonly kind: GpuTexture; readonly glow: GpuTexture }
+
+/** Vapour that drifts, low mist or smoke: how thick it is where (vapour.wgsl says what is asked), and what that code is asked with. It may ask how high the ground is (floor.wgsl). */
+export interface Vapour { code: string; bindings: Bindings }
 
 export interface Piece { name: string; run(): void }
 
@@ -150,14 +156,15 @@ export class Light {
 	private get near(): readonly Near[] { return [ this.lamps, this.glows ]; }
 
 	/** The steps of a picture, for whatever shines from far off or from near by (each is built once: Gpu.ts). */
-	private step( which: 'shade' | 'unlit' | 'shafts' | 'airlit' | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' } ): ComputeStep {
+	private step( which: 'shade' | 'unlit' | 'shafts' | 'airlit' | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' } | { vapour: Vapour; of?: Near } ): ComputeStep {
 
 		const { kit, beams } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, common + code.join( '\n' ) ), thing = this.sway.code + thingCode;
 		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, thing, shade );
 		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, thing, unlit );
 		if ( which === 'shafts' ) return make( 'shafts', volumeCode, levelsCode, mistCode, beams.code, skyCode, probesCode, shafts );
 		if ( which === 'airlit' ) return make( 'airlit', volumeCode, levelsCode, mistCode, beams.code, probesCode, speckCode, airlit );
-		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, thing, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : [ haloes ] ) );
+		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, haloes ) : make( 'wisps', volumeCode, levelsCode, floorCode, mistCode, beams.code, probesCode, which.vapour.code, wisps );
+		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, thing, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : [ evenly, haloes ] ) );
 
 	}
 
@@ -275,7 +282,7 @@ export class Light {
 
 		const { kit, beams, skylight, volume, near, shining: { mist, sun, seen: behind } } = this, { eye, depth, front, through, facing, kind, glow } = seen, { skyPicture, skyBlend } = skylight.bindings;
 		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { eye, depth, front, through, facing, kind, choice: this.choice, glossTable: this.gloss, sum, ...this.sway.bindings };
-		const run = ( which: Parameters<Light[ 'step' ]>[ 0 ], bindings: Bindings ) => kit.computing( typeof which === 'string' ? which : which.which, ( pass ) => this.step( which ).run( pass, bindings, ...groups ) );
+		const run = ( which: Parameters<Light[ 'step' ]>[ 0 ], bindings: Bindings ) => kit.computing( typeof which === 'string' ? which : 'which' in which ? which.which : 'wisps', ( pass ) => this.step( which ).run( pass, bindings, ...groups ) );
 		queue.writeBuffer( this.choice, 0, new Uint32Array( [ first ? 1 : 0, skylight.nearLevels, glossOnly ? 1 : 0, turn ] ) );
 		run( 'shade', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, ...volume.cells, ...things } );
 		const shines = near.filter( ( n ) => n.any );
@@ -286,12 +293,30 @@ export class Light {
 		run( 'unlit', { ...volume.bindings, ...things, glow, behind: this.behind, face: this.face, skyPicture, skyBlend, smooth_: this.smooth } );
 		over?.();
 		if ( ! mist ) return;
-		queue.writeBuffer( this.march, 0, new Uint32Array( [ turn, 0, 0, 0 ] ) );
+		this.turn( mist, turn );
 		run( 'shafts', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, eye, depth, sum, how: this.march } );
-		const turning = Float32Array.from( [ 0, 0, 0, 0, ...turned( mist.ahead ) ] );
+		for ( const of of shines ) run( { of, which: 'haloes' }, { ...volume.bindings, ...volume.cells, ...of.bindings, eye, depth, sum, halo: this.halo } );
+
+	}
+
+	/** Lays vapour that drifts over a frame's lit things. */
+	wisps( vapour: Vapour, seen: Seen, frame: GpuBuffer, turn: number ): void {
+
+		const { kit, beams, volume, near, shining: { mist } } = this, { eye, depth } = seen, all = { ...volume.bindings, ...volume.cells, ...vapour.bindings, eye, depth, sum: frame }, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const;
+		if ( ! mist ) return;
+		this.turn( mist, turn );
+		kit.computing( 'wisps', ( pass ) => this.step( { vapour } ).run( pass, { ...beams.bindings, ...all, how: this.march }, ...groups ) );
+		for ( const of of near.filter( ( n ) => n.any ) ) kit.computing( 'wisps by lamps', ( pass ) => this.step( { vapour, of } ).run( pass, { ...of.bindings, ...all, halo: this.halo }, ...groups ) );
+
+	}
+
+	/** Tells the marches through the mist which frame of a picture this is. */
+	private turn( mist: Mist, turn: number ): void {
+
+		const { queue } = this.kit.device, turning = Float32Array.from( [ 0, 0, 0, 0, ...turned( mist.ahead ) ] );
 		new Uint32Array( turning.buffer )[ 0 ] = turn;
 		queue.writeBuffer( this.halo, 0, turning );
-		for ( const of of shines ) run( { of, which: 'haloes' }, { ...volume.bindings, ...volume.cells, ...of.bindings, eye, depth, sum, halo: this.halo } );
+		queue.writeBuffer( this.march, 0, new Uint32Array( [ turn, 0, 0, 0 ] ) );
 
 	}
 

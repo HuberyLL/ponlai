@@ -181,10 +181,10 @@ export class Kit {
 
 	}
 
-	/** `linear`: blends between texels; `across`, `up`: what lies past the picture's left and right edges, and past its lower and upper ones; `slant`: how many times longer than wide a place it is asked for may be. */
+	/** `linear`: blends between texels; `across`, `up`: what lies past the picture's left and right edges, and past all its others; `slant`: how many times longer than wide a place it is asked for may be. */
 	sampler( label: string, linear: boolean, across: 'clamp-to-edge' | 'repeat' = 'clamp-to-edge', up: 'clamp-to-edge' | 'repeat' = 'clamp-to-edge', slant = 1 ): GpuSampler {
 
-		const filter = linear ? 'linear' : 'nearest', sampler = this.device.createSampler( { label, addressModeU: across, addressModeV: up, magFilter: filter, minFilter: filter, mipmapFilter: filter, maxAnisotropy: slant } );
+		const filter = linear ? 'linear' : 'nearest', sampler = this.device.createSampler( { label, addressModeU: across, addressModeV: up, addressModeW: up, magFilter: filter, minFilter: filter, mipmapFilter: filter, maxAnisotropy: slant } );
 		if ( linear ) smooth.add( sampler );
 		return sampler;
 

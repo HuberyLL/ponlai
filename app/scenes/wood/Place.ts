@@ -29,7 +29,7 @@ interface PlaceFire { places: [ ...at: Vec, share: number ][]; light: Vec; top: 
 /** What gives light of its own. */
 export type Glowing = 'fire' | 'torches' | 'plants' | 'water';
 export interface PlaceView { eye: Vec; target: Vec; fov: number }
-export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures; /** where water stands after rain: pools.bin beside it */ pools?: Pools }
+export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures; /** where water stands after rain: pools.bin beside it */ pools?: Pools; /** how many leaves near the cameras let drops fall from their tips: where these rest is in tips.bin, with their kinds */ tips?: number; /** single leaves that fall (Leaffall.ts): the meshes of their shapes */ falling?: number[] }
 
 export interface DrawList { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[]; triangles: number }
 
@@ -48,6 +48,9 @@ const DOTS = 1;
 
 /** The numbers of a skin (wood.wgsl `Skin`). */
 const SKIN = 68;
+
+/** How much brighter a glowing bit of wood is than the thin flame round it. */
+const EMBERS = 24;
 
 /** The hour at which it glows, and the camp fire burns as low as that night asks. */
 const GLOWS = 'moon';
@@ -81,10 +84,14 @@ export class Place implements Stuff<DrawList> {
 	/** what its things are painted with (wood.wgsl) */
 	readonly paints: Bindings;
 	readonly weather: Weather;
+	/** where drops hang after rain, four numbers each, and how many there are */
+	readonly tips: { at: GpuBuffer; count: number };
 	private readonly skins: GpuBuffer;
 	/** how the flames are torn about now (flame.wgsl) */
 	readonly dance: GpuBuffer;
 	private readonly air: GpuBuffer;
+	/** the ground's heights, an even square of them */
+	private readonly ground: { corner: number; gap: number; heights: number[] };
 	private draught: Draught | null = null;
 	private readonly firstPoint: number[] = [];
 	private state: State = 'gloss';
@@ -103,7 +110,7 @@ export class Place implements Stuff<DrawList> {
 	private readonly spheres: Float32Array[];
 	private readonly at: Float32Array[];
 
-	private constructor( private readonly kit: Kit, readonly file: PlaceFile, readonly data: ArrayBuffer, sheets: ArrayBuffer | null, grains: ArrayBuffer | null, pools: ArrayBuffer | null ) {
+	private constructor( private readonly kit: Kit, readonly file: PlaceFile, readonly data: ArrayBuffer, sheets: ArrayBuffer | null, grains: ArrayBuffer | null, pools: ArrayBuffer | null, tips: ArrayBuffer | null ) {
 
 		const cuts = [ 0 ], ends: number[] = [];
 		for ( const [ at, count ] of file.meshes.flatMap( ( { position, normal, index, glow, seen, burns, uv, tone } ): ( readonly [ number, number ] )[] => [ position, normal, index, ...[ glow, seen, burns ].filter( ( s ) => s !== undefined ), ...( uv && tone ? [ [ uv[ 0 ], uv[ 1 ] / 2 ], [ tone[ 0 ], tone[ 1 ] / 4 ] ] as const : [] ) ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] ) ) {
@@ -161,14 +168,15 @@ export class Place implements Stuff<DrawList> {
 		const points = new Float32Array( total * 8 );
 		strewn.forEach( ( s, i, all ) => points.set( s, all.slice( 0, i ).reduce( ( n, a ) => n + a.length, 0 ) ) );
 		this.points = kit.filled( 'place points', points );
-		const { corner, gap, heights } = this.heights();
-		this.air = kit.uniform( 'wind', Float32Array.from( [ 1, 0, 0, 0, corner, corner, gap, 0, ...heights ] ) );
+		const { corner, gap, heights } = this.ground = this.heights();
+		this.air = kit.uniform( 'wind', Float32Array.from( [ 1, 0, 0, 0, corner, corner, gap, 0, 0, 0, 0, 0, ...heights ] ) );
 		this.sway = { code: wind, bindings: { wind: this.air } };
 		const side = ( pick: ( ...n: number[] ) => number, from: number ) => [ 0, 1, 2 ].map( ( a ) => pick( ...file.groups.map( ( g ) => g.box[ from + a ] ) ) ) as unknown as Vec;
 		this.bounds = { lo: side( Math.min, 0 ), hi: side( Math.max, 3 ) };
 		this.shows = kit.buffer( 'what materials show of their own light', file.materials.length * 12, BUFFER.VERTEX | BUFFER.COPY_DST );
 		this.dance = kit.uniform( 'dance', new Float32Array( 4 + FLAMES * 8 ) );
 		this.weather = new Weather( kit, this, file.pools, pools );
+		this.tips = { count: file.tips ?? 0, at: kit.filled( 'tips', tips ? new Float32Array( tips ) : new Float32Array( 4 ) ) };
 		this.dark = kit.buffer( 'no light', Math.max( ...file.meshes.map( ( m ) => m.position[ 1 ] ) ) * 4, BUFFER.VERTEX | BUFFER.COPY_DST );
 
 	}
@@ -177,7 +185,7 @@ export class Place implements Stuff<DrawList> {
 
 		const bytes = ( name: string ) => fetch( `${ address }place/${ name }.bin` ).then( ( r ) => r.arrayBuffer() );
 		const [ file, data ] = await Promise.all( [ fetch( `${ address }place/place.json` ).then( ( r ) => r.json() as Promise<PlaceFile> ), bytes( 'place' ) ] );
-		return new Place( kit, file, data, file.sheets ? await bytes( 'sheets' ) : null, file.grains ? await bytes( 'grains' ) : null, file.pools ? await bytes( 'pools' ) : null );
+		return new Place( kit, file, data, file.sheets ? await bytes( 'sheets' ) : null, file.grains ? await bytes( 'grains' ) : null, file.pools ? await bytes( 'pools' ) : null, file.tips ? await bytes( 'tips' ) : null );
 
 	}
 
@@ -197,12 +205,23 @@ export class Place implements Stuff<DrawList> {
 
 	}
 
-	/** Lets the wind blow, or the air be still; flames flicker, and what glows comes and goes, by the same clock. */
+	/** How high the ground is at a place, metres. */
+	groundAt( x: number, z: number ): number {
+
+		const { corner, gap, heights } = this.ground, [ u, v ] = [ x, z ].map( ( p ) => Math.min( Math.max( ( p - corner ) / gap, 0 ), ACROSS - 1.001 ) ), i = Math.floor( u ), j = Math.floor( v ), f = u - i, g = v - j, k = j * ACROSS + i;
+		return ( heights[ k ] * ( 1 - f ) + heights[ k + 1 ] * f ) * ( 1 - g ) + ( heights[ k + ACROSS ] * ( 1 - f ) + heights[ k + ACROSS + 1 ] * f ) * g;
+
+	}
+
+	/** The wind that blows now. */
+	get breeze(): Pick<Draught, 'toward' | 'strength'> { return this.draught ?? { toward: [ 1, 0 ], strength: 0 }; }
+
+	/** Lets the wind blow, or the air be still; leaves nod under the rain, if it falls (`Weather.set` says so first); flames flicker, and what glows comes and goes, by the same clock. */
 	blow( wind: Wind | null ): void {
 
 		const { way, strength, time, waxes = 0 } = wind ?? { way: 0, strength: 0, time: 0 }, a = way * Math.PI / 180, { queue } = this.kit.device;
 		queue.writeBuffer( this.air, 0, Float32Array.from( [ Math.cos( a ), - Math.sin( a ), strength, time ] ) );
-		queue.writeBuffer( this.air, 28, Float32Array.from( [ waxes ] ) );
+		queue.writeBuffer( this.air, 28, Float32Array.of( waxes, wind ? this.weather.rains : 0 ) );
 		this.draught = wind && { toward: [ Math.cos( a ), - Math.sin( a ) ], strength, time };
 		this.flicker( wind );
 
@@ -283,7 +302,7 @@ export class Place implements Stuff<DrawList> {
 	kindle( wanted: ( of: Glowing ) => boolean ): { lamps: readonly Lamp[]; glows: readonly Glow[] } {
 
 		const { file: { fire, torches = [], glows, shown = {}, materials, meshes }, hour } = this, strong = ( of: Glowing ) => wanted( of ) ? ( hour === GLOWS ? glows?.[ of ] ?? 0 : of === 'fire' ? 1 : 0 ) : 0;
-		this.shining = { fire: hour ? strong( 'fire' ) : 0, torches: strong( 'torches' ), plants: strong( 'plants' ), water: strong( 'water' ) };
+		this.shining = { fire: hour ? strong( 'fire' ) : 0, torches: torches.length > 0 ? strong( 'torches' ) : 0, plants: strong( 'plants' ), water: strong( 'water' ) };
 		const shows = new Float32Array( materials.length * 3 );
 		materials.forEach( ( { emit, name, skin }, i ) => {
 
@@ -342,6 +361,19 @@ export class Place implements Stuff<DrawList> {
 		for ( const { of, lights } of file.carpets ?? [] ) if ( shining[ of ] ) glows.push( ...lights.map( ( l ) => stood( l, HERE, shining[ of ]!, 0, CARPET ) ) );
 		this.glowing = { of, glows };
 		return glows;
+
+	}
+
+	/** All that glows now. */
+	get shown(): readonly Glow[] { return this.glowing.glows; }
+
+	/** The fire's hot top now, how wide it is, and what its hottest bits send to the eye; null where none burns. */
+	embers(): { at: Vec; wide: number; light: Vec } | null {
+
+		const { file: { fire, meshes, materials, shown = {} }, shining: { fire: much = 0 }, draught } = this;
+		if ( ! fire || much === 0 ) return null;
+		const mesh = meshes.findIndex( ( m ) => m.name === 'fire/flame' ), flame = this.standing( mesh )[ 0 ], { foot, high, broad } = flame, top: Vec = [ foot[ 0 ], foot[ 1 ] + 0.6 * high, foot[ 2 ] ];
+		return { at: draught ? danced( flame, top, draught ) : top, wide: broad, light: materials[ meshes[ mesh ].material ].emit!.map( ( c ) => c * much * ( shown.fire ?? 1 ) * EMBERS ) as unknown as Vec };
 
 	}
 

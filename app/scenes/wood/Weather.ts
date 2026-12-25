@@ -10,6 +10,8 @@ export interface Weathered { hard?: number; ends?: [ from: number, to: number ];
 export interface Pools { corner: [ number, number ]; gap: number; across: number; levels: { at: number; area: number; box: number[] }[] }
 
 const FALLS: Vec = [ - 0.5, - 7.5, 0.9 ];
+const NEVER: [ number, number ] = [ 1e8, 1e9 ];
+const NONE = - 1000;
 
 export class Weather {
 
@@ -20,8 +22,12 @@ export class Weather {
 	private now: Weathered = {};
 	private drawn = '';
 
+	/** how high water would stand at each point of the square, metres */
+	private readonly levels: Float32Array;
+
 	constructor( private readonly kit: Kit, casters: Casters, readonly pools: Pools | undefined, heights: ArrayBuffer | null ) {
 
+		this.levels = heights ? new Float32Array( heights ) : new Float32Array();
 		const across = pools && heights ? pools.across : 1;
 		this.rain = new Rain( kit, casters, { size: 2048, reaches: [ 9, 40 ], tall: 6 } );
 		this.numbers = kit.uniform( 'weather', new Float32Array( 16 ) );
@@ -34,13 +40,31 @@ export class Weather {
 	/** Whether water stands in the hollows now. */
 	get flooded(): boolean { return this.pools !== undefined && this.now.pools === true; }
 
+	/** How high water stands at a place, metres; far below anything where none does. */
+	waterAt( x: number, z: number ): number {
+
+		const { pools } = this;
+		if ( ! this.flooded || ! pools ) return NONE;
+		const [ i, j ] = [ x, z ].map( ( v, a ) => Math.round( ( v - pools.corner[ a ] ) / pools.gap ) );
+		return i >= 0 && j >= 0 && i < pools.across && j < pools.across ? this.levels[ j * pools.across + i ] : NONE;
+
+	}
+
 	/** Whether it rains, or has just rained. */
 	get falls(): boolean { return ( this.now.hard ?? 0 ) > 0; }
+
+	/** How hard it rains now (weather.wgsl `rainAt`). */
+	get rains(): number {
+
+		const { hard = 0, time = 0, ends: [ from, to ] = NEVER } = this.now, k = Math.min( Math.max( ( time - from ) / ( to - from ), 0 ), 1 );
+		return hard * ( 1 - k * k * ( 3 - 2 * k ) );
+
+	}
 
 	/** `middle`: what the rain's maps lie round; they are drawn again only when that or the way it falls has changed. */
 	set( now: Weathered, middle: Vec, turn = 0 ): void {
 
-		const { falls = FALLS, hard = 0, wet = 0, shelter = 0, time = 0, ends = [ 1e8, 1e9 ] } = now, { pools } = this, of = JSON.stringify( [ falls, middle ] );
+		const { falls = FALLS, hard = 0, wet = 0, shelter = 0, time = 0, ends = NEVER } = now, { pools } = this, of = JSON.stringify( [ falls, middle ] );
 		this.now = now;
 		this.kit.device.queue.writeBuffer( this.numbers, 0, Float32Array.from( [ ...falls, hard, wet, shelter, time, this.flooded ? pools!.across : 0, ...( pools?.corner ?? [ 0, 0 ] ), pools?.gap ?? 1, turn, ...ends ] ) );
 		if ( this.drawn === of || ( hard === 0 && wet === 0 ) ) return;
