@@ -10,7 +10,11 @@ import { between, from, fromVector, mul, toVector, turn, wrap, type Floats } fro
 // "Inertialization: High-Performance Animation Transitions in Gears of War", GDC 2018).
 //
 // What the pose differs by is kept bone by bone, as where the bone points, seen from what it hangs from, and how it is turned
-// about its own length. Taken as one turn the two go together, and a hand is thrown aside on its way.
+// about its own length. Taken as one turn the two go together, and a hand is thrown aside on its way. Where it points is told by
+// the turn that brings it there from the middle of all the ways its joint lets it (Grassia, "Practical Parameterization of
+// Rotations Using the Exponential Map", 1998), so that it goes from one way to another as a joint does, past that middle. The
+// shortest way between two that are nearly opposite may lead anywhere: that of a forearm that hangs, up to the other shoulder,
+// leads through the trunk.
 //
 // It dies away as a person goes from one place to another: with the least jerk there can be, gently off and gently
 // to rest (Flash and Hogan, "The Coordination of Arm Movements", 1985), and in as long as it takes for no part to be
@@ -301,14 +305,22 @@ export class Passing {
 
 const _by = new Float64Array( 12 );
 
-/** What a pose is off another by: of each joint, where its bone points (a turn, as the axis times the angle) and how it is turned
- * about its own length; and then where the hips are. */
+/** What a pose is off another by: of each joint, where its bone points (by its turn from the middle of its ways, as the axis times
+ * the angle) and how it is turned about its own length; and then where the hips are. */
 const EACH = 6, HIPS = COUNT * EACH, ALL = HIPS + 3;
 /** along which axis each joint's bone lies at the T pose */
 const ALONG: readonly number[] = JOINTS.map( ( name ) => /Shoulder|Arm|Hand/.test( name ) ? 0 : /Foot|Toes/.test( name ) ? 2 : 1 ), AXES = [ 1, 0, 0, 0, 1, 0, 0, 0, 1 ];
 /** Each joint is seen from its parent, but a forearm from the chest. (How an upper arm is turned about its length nobody sees as
  * long as the elbow is straight. If its forearm went with that, the hand would be thrown aside as the elbow bends.) */
 const FOREARMS = [ J.leftLowerArm, J.rightLowerArm ];
+/** Which way that axis lies in the middle of all the ways its joint lets it: as at the T pose, but for an arm, whose is before the
+ * body. */
+const MIDDLE: readonly number[] = JOINTS.flatMap( ( name, j ) => {
+
+	const to = /LowerArm/.test( name ) ? [ 0, 0, 1 ] : /UpperArm/.test( name ) ? [ 0.5, - 0.3, 0.8 ] : null, long = to ? Math.hypot( ...to ) : 1;
+	return to ? to.map( ( v, k ) => ( /^left/.test( name ) || k === 0 ? v : - v ) / long ) : AXES.slice( ALONG[ j ] * 3, ALONG[ j ] * 3 + 3 );
+
+} );
 
 function see( turns: ArrayLike<number>, out: Float64Array ): void {
 
@@ -441,6 +453,15 @@ function onward( pose: Pose, rates: Rates, out: Pose ): void {
 
 }
 
+// How each joint's axis is turned from the middle of its ways, and that as the axis times the angle.
+function swung( turns: ArrayLike<number>, j: number, out: Float64Array, by: Float64Array, i: number ): void {
+
+	turn( _u, 0, turns, j * 4, AXES, ALONG[ j ] * 3 );
+	between( out, 0, MIDDLE, j * 3, _u, 0 );
+	toVector( by, i, out, 0 );
+
+}
+
 // what a pose is off another by
 function less( pose: Pose, other: Pose, out: Float64Array ): void {
 
@@ -449,11 +470,11 @@ function less( pose: Pose, other: Pose, out: Float64Array ): void {
 	for ( let j = 0; j < COUNT; j ++ ) {
 
 		const o = j * 4, t = j * EACH, axis = ALONG[ j ];
-		turn( _u, 0, _q, o, AXES, axis * 3 );
-		turn( _w, 0, _p, o, AXES, axis * 3 );
-		between( _a, 0, _u, 0, _w, 0 );
-		toVector( out, t, _a, 0 );
-		mul( _a, 0, _a, 0, _q, o );
+		swung( _q, j, _b, _w, 0 );
+		swung( _p, j, _a, out, t );
+		for ( let k = 0; k < 3; k ++ ) out[ t + k ] -= _w[ k ];
+		from( _b, 0, _b, 0, _q, o );
+		mul( _a, 0, _a, 0, _b, 0 );
 		from( _b, 0, _a, 0, _p, o );
 		out[ t + 3 ] = wrap( 2 * Math.atan2( _b[ axis ], _b[ 3 ] ) );
 
@@ -469,7 +490,10 @@ function lay( off: Float64Array, { turns, hips }: Pose ): void {
 	for ( let j = 0; j < COUNT; j ++ ) {
 
 		const o = j * 4, t = j * EACH;
-		fromVector( _a, 0, off, t );
+		swung( _q, j, _a, _w, 0 );
+		from( _q, o, _a, 0, _q, o );
+		for ( let k = 0; k < 3; k ++ ) _w[ k ] += off[ t + k ];
+		fromVector( _a, 0, _w, 0 );
 		mul( _q, o, _a, 0, _q, o );
 		_b.fill( 0 );
 		_b[ ALONG[ j ] ] = Math.sin( off[ t + 3 ] / 2 );
