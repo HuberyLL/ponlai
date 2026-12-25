@@ -6,7 +6,7 @@ import type { Stroke } from './Lightning.ts';
 import { shader } from './shaders.ts';
 
 /** `cloud`: the nets that dim it (Clouds.ts); `thick`: 1/m for a gram of cloud in a cubic metre; `unit`: how much light counts as 1. */
-export function boltIn( kit: Kit, cloud: Bindings, { line, light, long, shows }: Stroke, view: View, thick: number, unit: number ): GpuTexture {
+export function boltIn( kit: Kit, cloud: Bindings, { line, light, long, shows }: Pick<Stroke, 'line' | 'light' | 'long' | 'shows'>, view: View, thick: number, unit: number ): GpuTexture {
 
 	const { eye, right, up, ahead, size } = view, many = line.length / 4, code = shader( 'bolt.wgsl' ), numbers = new Float32Array( 24 ), out = kit.texture( 'bolt', 'rgba16float', size, TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC );
 	numbers.set( [ ...right, 0, ...up, 0, ...ahead, 0, ...eye, thick, ...light.map( ( v ) => v * shows / unit ), long ] );

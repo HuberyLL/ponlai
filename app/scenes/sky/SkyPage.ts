@@ -32,6 +32,8 @@ interface CloudScene {
 	clouds: Cloud[];
 	sheets: CloudSheet[];
 	showers: Shower[];
+	/** a stroke of lightning at its brightest, if one burns */
+	stroke?: Omit<Stroke, 'line' | 'id' | 'from' | 'to' | 'beats'> & { line: number[] };
 	/** for the colour step: how open the sky is, from 0 to 1, and where the sun stands, whatever lights the clouds */
 	tone: { open: number; high: number; way: number; unit: number };
 	/** the plain sea and land under it: what the water sends back, its waves' file with the sides of their two squares and the variance of the finest, a low island, a tall stone */
@@ -218,11 +220,30 @@ export async function startSky( address: string ): Promise<void> {
 		if ( whole ) {
 
 			const around = await clouds.look( { eye: view.eye, round: true, size: [ 1536, 384 ] }, 2 ), front = clouds.develop( film, view.size ), round = clouds.develop( around, [ 1536, 384 ] );
-			const picture = await putTogether( clouds, front, round, scene, heaven, looks * 4 );
+			let picture = await putTogether( clouds, front, round, scene, heaven, looks * 4 );
+			const last: { bright?: number } = {};
+			if ( scene.stroke ) {
+
+				// the exposure is that of the calm sky
+				await developed( picture, view, tone, last );
+				const { stroke } = scene, eye = viewOf( view.eye, view.way, view.up, view.fov, view.size ), all_round: Round = { eye: view.eye, round: true, size: [ 1536, 384 ] };
+				await clouds.strike( { bolt: stroke.bolt, light: stroke.light.map( ( v ) => v / tone.unit ) as Three }, 1024, false );
+				const lit = async ( v: typeof eye | Round, by: Seen, times: number ): Promise<Seen> => {
+
+					const struck = await clouds!.look( v, times, { struck: true } ), own = clouds!.develop( struck, v.size ), light = clouds!.add( by.light, own.light, 1 );
+					for ( const one of [ struck, own.light, own.far ] ) one.destroy();
+					return { ...by, light };
+
+				};
+				const [ a, b ] = [ await lit( eye, front, looks * 2 ), await lit( all_round, round, 4 ) ], bolt = boltIn( kit, clouds.cloud, { ...stroke, line: Float32Array.from( stroke.line ) }, eye, light.thick, tone.unit );
+				picture = await putTogether( clouds, a, b, scene, heaven, looks * 4, { bolt, much: 1 } );
+				for ( const one of [ a.light, b.light, bolt ] ) one.destroy();
+
+			}
 			for ( const one of [ around, front.light, front.far, round.light, round.far ] ) one.destroy();
 			await done( 'whole' );
 			await send( `${ name }.whole`, picture.light );
-			await send( `${ name }.shown`, await developed( picture, view, tone ) );
+			await send( `${ name }.shown`, await developed( picture, view, tone, last, 0 ) );
 			await done( 'colours' );
 
 		}
