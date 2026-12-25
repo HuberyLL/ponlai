@@ -1,4 +1,4 @@
-// The page the light is built on: a small wood, two cameras, and pictures of it for comparing.
+// The page the light is built on: a small wood, its cameras, and pictures of it for comparing.
 //
 // `scenes.html?scene=wood&place=<address>` reads the wood from a small file server outside the
 // repository and waits; a tool then asks `window.__WOOD__.shoot( job )` for pictures, which go back

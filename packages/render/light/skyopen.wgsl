@@ -27,7 +27,7 @@ struct Ask { level: u32, directions: u32, levels: u32, first: u32 }     // first
 				let k = l * ask.directions + i;
 				let at = mapped( highs[ k ], p );
 				if ( ! holds( at ) ) { continue; }
-				v = seen( highMaps, taps, highs[ k ], k, at, highs[ k ].toward.xyz );
+				v = seen( highMaps, taps, highs[ k ], k, at, vec4f( highs[ k ].toward.xyz, WIDE ) );
 				break;
 
 			}

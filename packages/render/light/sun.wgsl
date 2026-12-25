@@ -21,12 +21,12 @@ struct Sun { directions: u32, lowLevels: u32, highLevels: u32 }     // no direct
  * that a place which none of these directions reach has an answer. */
 const UNKNOWN = 0.001;
 
-/** What part of the disc a place sees, 0 to 1. `g`: the way its own triangle faces.
+/** What part of the disc a place sees, 0 to 1. `g`: its own surface (common.wgsl `surface`).
  *
  * What stands high and far over the place is read from the dapples, soft; what stands between the
  * place and their plane is asked of the maps, one direction over the disc after another. Two planes
  * are read and blended, so that no step shows where one takes over. */
-fn sunSeen( p: vec3f, g: vec3f ) -> f32 {
+fn sunSeen( p: vec3f, g: vec4f ) -> f32 {
 
 	var level = 0u;
 	var spot = vec2f( 2 );
@@ -70,7 +70,7 @@ fn sunSeen( p: vec3f, g: vec3f ) -> f32 {
 		for ( var j = 0u; j < 2; j ++ ) {
 
 			var over = vec4<bool>( true );
-			if ( known[ j ] ) { over = there >= plane( m, at.z - ( heights[ j ] - p.y ) / m.toward.y * length( m.d.xyz ), vec3f( 0, 1, 0 ), b.f ); }
+			if ( known[ j ] ) { over = there >= plane( m, at.z - ( heights[ j ] - p.y ) / m.toward.y * length( m.d.xyz ), vec4f( 0, 1, 0, WIDE ), b.f ); }
 			let o = blended( select( vec4f( 0 ), vec4f( 1 ), over ), b.f );
 			let v = blended( select( vec4f( 0 ), vec4f( 1 ), over & free ), b.f );
 			open[ j ] += o + UNKNOWN;
@@ -114,7 +114,7 @@ fn sunInAir( p: vec3f ) -> f32 {
 			for ( var i = 0u; i < 4; i ++ ) {
 
 				let k = level * sunny.directions + ( i * 5 + 2 ) % sunny.directions;
-				over[ j ] += seen( highSunMaps, taps, highSuns[ k ], k, mapped( highSuns[ k ], p ), highSuns[ k ].toward.xyz ) / 4;
+				over[ j ] += seen( highSunMaps, taps, highSuns[ k ], k, mapped( highSuns[ k ], p ), vec4f( highSuns[ k ].toward.xyz, WIDE ) ) / 4;
 
 			}
 
@@ -140,8 +140,8 @@ fn beamToward( i: u32 ) -> vec3f { return falls[ 0 ].toward.xyz; }
 /** Half the angle a part is wide, radians: no reflection of it is narrower. */
 fn beamWide() -> f32 { return 0.0025; }
 
-/** What a part brings to a card that faces it, past all that stands in its way and through the mist. `g`: the way the place's own triangle faces. */
-fn beamLight( i: u32, p: vec3f, g: vec3f ) -> vec3f { return falls[ 0 ].light.rgb * ( sunSeen( p, g ) * beamAt( p, falls[ 0 ].toward.xyz ) ); }
+/** What a part brings to a card that faces it, past all that stands in its way and through the mist. `g`: the place's own surface. */
+fn beamLight( i: u32, p: vec3f, g: vec4f ) -> vec3f { return falls[ 0 ].light.rgb * ( sunSeen( p, g ) * beamAt( p, falls[ 0 ].toward.xyz ) ); }
 
 /** How much of all of it reaches a place in the air. `turn`: any number, another for each that asks. */
 fn beamReaching( p: vec3f, turn: u32 ) -> f32 { return sunInAir( p ) * beamAt( p, mist.toward ); }

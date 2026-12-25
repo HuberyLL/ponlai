@@ -9,8 +9,8 @@ struct Skies { directions: u32, levels: u32 }     // no directions: no sky
 @group( 2 ) @binding( 14 ) var skyPicture: texture_2d<f32>;    // rows from straight up, columns from the east by the north
 @group( 2 ) @binding( 15 ) var skyBlend: sampler;
 
-/** Whether a place sees the sky in a direction, 0 to 1; below 0 where no map reaches. `g`: the way its own triangle faces. */
-fn skySeen( i: u32, p: vec3f, g: vec3f ) -> f32 {
+/** Whether a place sees the sky in a direction, 0 to 1; below 0 where no map reaches. `g`: its own surface (common.wgsl `surface`). */
+fn skySeen( i: u32, p: vec3f, g: vec4f ) -> f32 {
 
 	for ( var l = 0u; l < skies.levels; l ++ ) {
 

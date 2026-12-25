@@ -20,7 +20,7 @@ fn beamToward( i: u32 ) -> vec3f { return moons[ i ].toward.xyz; }
 fn beamWide() -> f32 { return moony.wide; }
 
 /** Whether a place sees the disc in one of its directions, 0 to 1. */
-fn moonSeen( i: u32, p: vec3f, g: vec3f ) -> f32 {
+fn moonSeen( i: u32, p: vec3f, g: vec4f ) -> f32 {
 
 	for ( var l = 0u; l < moony.levels; l ++ ) {
 
@@ -33,7 +33,7 @@ fn moonSeen( i: u32, p: vec3f, g: vec3f ) -> f32 {
 
 }
 
-fn beamLight( i: u32, p: vec3f, g: vec3f ) -> vec3f { return moons[ i ].light.rgb * ( moonSeen( i, p, g ) * beamAt( p, moons[ i ].toward.xyz ) ); }
+fn beamLight( i: u32, p: vec3f, g: vec4f ) -> vec3f { return moons[ i ].light.rgb * ( moonSeen( i, p, g ) * beamAt( p, moons[ i ].toward.xyz ) ); }
 
 /** In the air so many of its directions are asked at a time, each from another ring of the disc. */
 const RINGS = 4u;
@@ -45,7 +45,7 @@ fn beamReaching( p: vec3f, turn: u32 ) -> f32 {
 	for ( var j = 0u; j < RINGS; j ++ ) {
 
 		let i = j * each + ( turn + j * 5 ) % each;
-		sum += moonSeen( i, p, beamToward( i ) ) * beamAt( p, beamToward( i ) );
+		sum += moonSeen( i, p, vec4f( beamToward( i ), WIDE ) ) * beamAt( p, beamToward( i ) );
 
 	}
 	return sum / f32( RINGS );
@@ -59,7 +59,7 @@ fn beamTurned( p: vec3f, d: vec3f, turn: u32 ) -> f32 {
 	for ( var j = 0u; j < RINGS; j ++ ) {
 
 		let i = j * each + ( turn + j * 5 ) % each;
-		sum += moonSeen( i, p, beamToward( i ) ) * beamAt( p, beamToward( i ) ) * turnedBy( dot( d, beamToward( i ) ), mist.ahead );
+		sum += moonSeen( i, p, vec4f( beamToward( i ), WIDE ) ) * beamAt( p, beamToward( i ) ) * turnedBy( dot( d, beamToward( i ) ), mist.ahead );
 
 	}
 	return sum / f32( RINGS );

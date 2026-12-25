@@ -29,8 +29,8 @@ export interface Casters<List extends { instances: GpuBuffer } = { instances: Gp
 	readonly sway?: Sway;
 	/** the box all of it stands in */
 	readonly bounds: { lo: Vec; hi: Vec };
-	/** what reaches into all the half spaces */
-	list( label: string, planes: readonly Plane[], which: Which ): List;
+	/** what reaches into all the half spaces; `thick`: of that the thick things alone (common.wgsl's kinds), or all but those */
+	list( label: string, planes: readonly Plane[], which: Which, thick?: boolean ): List;
 	draw( pass: RenderPass, list: List ): void;
 }
 

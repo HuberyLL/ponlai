@@ -2,14 +2,15 @@
 // A flame sends light and lets all light through: each of its skins adds its own to what lies behind, less
 // by what the mist before it takes away. How it is torn about is told in Flames.ts; at rest nothing moves it.
 
-/** A material's flame, in its mesh: where its foot is, how high it reaches and how broad it is; `dances`: 0 at rest. */
-struct Flame { foot: vec3f, high: f32, broad: f32, dances: f32 }
-struct Dance { toward: vec2f, strength: f32, time: f32, each: array<Flame, 64> }
+/** A material's flame, in its mesh: where its foot is, how high it reaches and how broad it is; `dances`: 0 at rest; `torn`:
+ * whether its corners say how it looks, 0: all of it alike. */
+struct Flame { foot: vec3f, high: f32, broad: f32, dances: f32, torn: f32 }
+struct Dance { toward: vec2f, strength: f32, time: f32, each: array<Flame, 256> }
 
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<uniform> dance: Dance;
 
-struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) place: vec3f, @location( 1 ) @interpolate( flat ) sends: vec3f }
+struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) place: vec3f, @location( 1 ) @interpolate( flat ) sends: vec3f, @location( 2 ) faces: vec3f, @location( 3 ) burns: vec4f }
 
 /** Where a place in a flame is now (Flames.ts). */
 fn danced( at: vec3f, foot: vec3f, high: f32, broad: f32 ) -> vec3f {
@@ -30,7 +31,7 @@ fn danced( at: vec3f, foot: vec3f, high: f32, broad: f32 ) -> vec3f {
 
 }
 
-@vertex fn vs( @location( 0 ) p: vec3f, @location( 2 ) a: vec4f, @location( 3 ) b: vec4f, @location( 4 ) c: vec4f, @location( 5 ) material: u32, @location( 7 ) sends: vec3f ) -> Corner {
+@vertex fn vs( @location( 0 ) p: vec3f, @location( 1 ) n: vec3f, @location( 2 ) a: vec4f, @location( 3 ) b: vec4f, @location( 4 ) c: vec4f, @location( 5 ) material: u32, @location( 6 ) burns: vec3f, @location( 7 ) sends: vec3f ) -> Corner {
 
 	let at = vec4f( p, 1 );
 	var place = vec3f( dot( a, at ), dot( b, at ), dot( c, at ) );
@@ -43,7 +44,7 @@ fn danced( at: vec3f, foot: vec3f, high: f32, broad: f32 ) -> vec3f {
 
 	}
 	let clip = eye.toClip * vec4f( place, 1 );
-	return Corner( clip + vec4f( eye.jitter.xy * clip.w, 0, 0 ), place, sends );
+	return Corner( clip + vec4f( eye.jitter.xy * clip.w, 0, 0 ), place, sends, vec3f( dot( a.xyz, n ), dot( b.xyz, n ), dot( c.xyz, n ) ), vec4f( burns, own.torn ) );
 
 }
 
@@ -51,6 +52,8 @@ fn danced( at: vec3f, foot: vec3f, high: f32, broad: f32 ) -> vec3f {
 
 	let way = i.place - eye.at.xyz;
 	let span = spanInMist( eye.at.xyz, normalize( way ), length( way ) );
-	return vec4f( i.sends * exp( - mist.thick * ( span.y - span.x ) ), 0 );
+	// (a flame is thin where its skin is seen aslant)
+	let aslant = dot( normalize( i.faces ), normalize( way ) );
+	return vec4f( i.sends * mix( vec3f( 1 ), i.burns.rgb * ( aslant * aslant ), i.burns.w ) * exp( - mist.thick * ( span.y - span.x ) ), 0 );
 
 }

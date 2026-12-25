@@ -8,7 +8,7 @@
 @group( 0 ) @binding( 9 ) var<storage, read_write> sum: array<vec4f>;
 
 /** What one of the sky's directions sees past the low things over a place, 0 to 1; below 0 where no map reaches. */
-fn pastLow( i: u32, p: vec3f, g: vec3f ) -> f32 {
+fn pastLow( i: u32, p: vec3f, g: vec4f ) -> f32 {
 
 	for ( var l = 0u; l < choice.nearLevels; l ++ ) {
 
@@ -114,6 +114,7 @@ fn around( p: vec3f, n: vec3f, g: vec3f, k: u32, shine: Gloss ) -> Lit {
 	var weights = 0.0;
 	let wide = max( shine.alpha, NARROWEST );
 	let tree = ( k & ( HIGH | SMALL ) ) == ( HIGH | SMALL );
+	let own = surface( g, k );
 	let fields = fieldsAt( p, select( g, vec3f( 0 ), ( k & LEAF ) > 0 ) );
 	let ground = underAt( p );
 	let theirs = underAt( fields.at );
@@ -139,14 +140,14 @@ fn around( p: vec3f, n: vec3f, g: vec3f, k: u32, shine: Gloss ) -> Lit {
 		var light: vec3f;
 		if ( tree ) {
 
-			let v = skySeen( i, p, g );
+			let v = skySeen( i, p, own );
 			let clear = leftAfter( wayFrom( p, d ) );
 			light = select( mix( blocked * piece, wides[ i ].light.rgb * clear, v ) + mistSending( fields.mist.rgb, fields.mist.w, d ) * ( ( 1 - clear ) * piece ), past.rgb * piece, v < 0 );
 
 		} else {
 
 			// (far off, where no map holds the low things, the probes tell how much they hide)
-			let v = pastLow( i, p, g );
+			let v = pastLow( i, p, own );
 			light = mix( blocked, past.rgb, select( v, 1 - clamp( things.w, 0, 1 ), v < 0 ) ) * piece;
 
 		}
@@ -188,13 +189,13 @@ fn mirrored( p: vec3f, g: vec3f, shine: Gloss ) -> vec3f {
 
 		var lit: Lit;
 		let place = select( t.place, t.rest.place, BEAM_RESTS );
-		let faces = select( t.flat_, t.rest.faces, BEAM_RESTS );
+		let own = surface( select( t.flat_, t.rest.faces, BEAM_RESTS ), t.kind );
 		// (neighbours ask different parts of a great moon, and each pixel others in the next frame)
 		for ( var i = ( id.x + id.y * 2 + choice.turn ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
 
 			let toward = beamToward( i );
 			let c = dot( t.normal, toward );
-			let light = beamLight( i, place, faces ) * f32( BEAM_TURNS );
+			let light = beamLight( i, place, own ) * f32( BEAM_TURNS );
 			lit.front += light * max( c, 0 );
 			lit.back += light * max( - c, 0 );
 			if ( t.shine.sent > 0 ) { lit.gloss += light * ( glossToward( t.shine, toward, max( t.shine.alpha, beamWide() ) ) * t.shine.more ); }

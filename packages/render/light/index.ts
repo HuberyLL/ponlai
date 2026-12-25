@@ -9,7 +9,7 @@ export type { Bindings, Device, GpuBuffer, GpuTexture, RenderPass, RenderStep } 
 export { along, cross, sunward, unit } from './Directions.ts';
 export type { Vec } from './Directions.ts';
 export { glossShare } from './Gloss.ts';
-export { copyAt } from './Glows.ts';
+export { CARPET, copyAt, glowingAs } from './Glows.ts';
 export type { Glow } from './Glows.ts';
 export type { Lamp } from './Lamps.ts';
 export { Light, roundView } from './Light.ts';

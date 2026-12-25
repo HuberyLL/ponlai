@@ -17,12 +17,12 @@ const TURNS = 4u;
 
 		let now = swayed( p.place, p.faces, m.kind );
 		let place = select( now.place, p.place, BEAM_RESTS );
-		let faces = select( now.faces, p.faces, BEAM_RESTS );
+		let own = surface( select( now.faces, p.faces, BEAM_RESTS ), m.kind );
 		for ( var i = ( ( p.index * 2654435769u ) >> 30 ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
 
 			let c = dot( now.faces, beamToward( i ) );
 			if ( ! leaf && c <= 0 ) { continue; }
-			let light = beamLight( i, place, faces ) * f32( BEAM_TURNS );
+			let light = beamLight( i, place, own ) * f32( BEAM_TURNS );
 			front += light * max( c, 0 );
 			back += light * max( - c, 0 );
 
@@ -33,7 +33,7 @@ const TURNS = 4u;
 
 		let c = dot( p.faces, wides[ i ].toward.xyz );
 		if ( ! leaf && c <= 0 ) { continue; }
-		let light = wides[ i ].light.rgb * ( max( skySeen( i, p.place, p.faces ), 0 ) * leftAfter( wayFrom( p.place, wides[ i ].toward.xyz ) ) * f32( TURNS ) );
+		let light = wides[ i ].light.rgb * ( max( skySeen( i, p.place, surface( p.faces, m.kind ) ), 0 ) * leftAfter( wayFrom( p.place, wides[ i ].toward.xyz ) ) * f32( TURNS ) );
 		front += light * max( c, 0 );
 		back += light * max( - c, 0 );
 

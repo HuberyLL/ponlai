@@ -19,13 +19,13 @@ export interface Glow {
 	wide: number;
 	/** what it brings to a card a metre off on its brightest side, over a white card's brightness times pi */
 	light: Vec;
-	/** how far the thing it belongs to goes on round it, metres: what that hides of it is told by `sends`; 0 for a flat square of shining water, which hides nothing */
+	/** how far the thing it belongs to goes on round it, metres: what that hides of it is told by `sends`; 0 for a flat square of shining water, which hides nothing; for a square of a carpet, of moss, below 0: less what falls on a thing among its leaves, on the mean of its two sides, over `light` and one over how wide that spreads (a hand over it `sends` tells of all that stands there, whether that glows or not) */
 	reach: number;
 	/** what part of the light goes along a direction ( x, y, z ), as so much of 1, x, y, z, xy, yz, xz, y² - 1/3, x² - z²; below 0 none does */
 	sends: readonly number[];
 	/** what it is on (common.wgsl): that says how it waxes and wanes */
 	kind: number;
-	/** which copy of a thing it belongs to (`copyAt`): that one is not lit by it, but is seen as bright as its own light makes it */
+	/** which thing it belongs to (`glowingAs`): that one is not lit by it, but is seen as bright as its own light makes it */
 	copy: number;
 	/** the smaller lights it is made of, for what is near */
 	parts?: readonly Glow[];
@@ -66,7 +66,7 @@ export class Glows {
 
 			packed.set( [ ...at, wide, ...light, reach ], i * ROW );
 			// (halved: a byte tells of numbers from - 1 to 1)
-			whole.set( [ bytes( sends.slice( 0, 4 ) ), bytes( sends.slice( 4, 8 ) ), bytes( sends.slice( 8 ) ), ( kind | copy << 8 ) >>> 0 ], i * ROW + 8 );
+			whole.set( [ bytes( sends.slice( 0, 4 ) ), bytes( sends.slice( 4, 8 ) ), bytes( sends.slice( 8 ) ), ( kind & 255 | copy << 8 ) >>> 0 ], i * ROW + 8 );
 
 		} );
 		this.steady = kit.filled( 'what glows, on the whole', packed );
@@ -100,6 +100,9 @@ export function copyAt( x: number, z: number ): number {
 	return Math.max( ( bits[ 0 ] ^ Math.imul( bits[ 1 ], 2654435761 ) ) >>> 16, 1 );
 
 }
+
+/** The same in one byte, to tell a thing that glows from its neighbours: 1 to 254; all that is a carpet is 255 (common.wgsl). */
+export const glowingAs = ( copy: number ) => 1 + copy % 254, CARPET = 255;
 
 const bytes = ( numbers: readonly number[] ) => numbers.reduce( ( all, n, i ) => all | ( Math.round( Math.max( - 1, Math.min( 1, n / 2 ) ) * 127 ) & 255 ) << 8 * i, 0 ) >>> 0;
 

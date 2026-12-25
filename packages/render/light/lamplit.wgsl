@@ -14,12 +14,15 @@ fn litBy( i: u32, t: Thing, thin: bool ) -> Lit {
 	let far = max( length( to ), 1e-3 );
 	let toward = to / far;
 	let c = dot( t.normal, toward );
+	lit.front = lampAmid( i, t.place, t.normal, t.kind );
+	lit.back = lampAmid( i, t.place, - t.normal, t.kind );
+	lit.gloss = lit.front * ( t.shine.sent / PI );
 	if ( c <= 0 && ! thin ) { return lit; }
-	let light = lampLight( i, t.place ) * leftAfter( far );
-	lit.front = light * max( c, 0 );
-	lit.back = light * max( - c, 0 );
+	let light = lampLight( i, t.place, t.kind ) * leftAfter( far );
+	lit.front += light * max( c, 0 );
+	lit.back += light * max( - c, 0 );
 	// (a reflection no narrower than the lamp is wide: together a flame's places draw all of its)
-	if ( t.shine.sent > 0 ) { lit.gloss = light * ( glossToward( t.shine, toward, max( t.shine.alpha, lampWide( i ) / far ) ) * t.shine.more ); }
+	if ( t.shine.sent > 0 ) { lit.gloss += light * ( glossToward( t.shine, toward, max( t.shine.alpha, lampWide( i ) / far ) ) * t.shine.more ); }
 	return lit;
 
 }
@@ -61,7 +64,7 @@ fn litBy( i: u32, t: Thing, thin: bool ) -> Lit {
 		let i = lampNth( list.x + k );
 		let spot = chances( vec3u( id.xy, 0 ), choice.turn * WAYS + j );
 		let shake = chances( vec3u( id.xy, 1 ), choice.turn * WAYS + j );
-		let open = lampOpen( i, t.place, t.flat_, ( t.kind & SMALL ) > 0, spot.xy, shake );
+		let open = lampOpen( i, t.place, surface( t.flat_, t.kind ), ( t.kind & SMALL ) > 0, spot.xy, shake );
 		if ( open > 0 ) { light += sent( t, litBy( i, t, thin ) ) * ( open / parts[ k ] ); }
 
 	}

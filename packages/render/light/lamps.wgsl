@@ -6,18 +6,24 @@
 // reach. It is therefore told as a few places strewn over it, each a small disc of light. Whoever asks
 // picks some of all the places there are, the more often the more light they bring if nothing stands
 // between (Shirley, Wang and Zimmerman, Monte Carlo Techniques for Direct Lighting Calculations, 1996), and
-// follows the way to one spot on the disc of each through a map of what stands round the flame (as Unreal
-// Engine 5 does: Shadow Map Ray Tracing). So the work does not grow with the number of flames, and chance
-// decides nothing but the edge of a shadow.
+// asks a map of what stands round the flame whether the way is open. So the work does not grow with the
+// number of flames, and chance decides nothing but the edge of a shadow.
+//
+// A torch has one map, drawn from its middle, and the way to one spot of each place is followed through it (as
+// Unreal Engine 5 does: Shadow Map Ray Tracing). That lets light through where small things lie close to one
+// another: what a leaf hides from the middle is not known, and a spot beside it may look past the leaf. A fire on
+// the ground, among grass and moss, therefore has many maps, and each answers for the places round it as it sees.
 
 /** `top`: how much of its light goes straight up or down, against what goes to a side; `light`: what it
  * brings to a card a metre off to the side, as in `Map`; `apart`: how far the next place of the same flame
  * lies, metres; `eye`: whose maps know what stands round it. */
 struct LampPlace { at: vec3f, top: f32, light: vec3f, apart: f32, eye: u32 }
 /** Where six maps are drawn from, a square of `size` texels for each side: the first of them is the `first`
- * of its size, counted from `layer` on. `solid`: how thick the things are that lie right among the flames, metres,
- * a fire's logs; 0: it burns free. */
-struct LampEye { at: vec3f, size: f32, layer: u32, first: u32, solid: f32 }
+ * of its size, counted from `layer` on. They show leaves and all else that is thin; what is thick, stones and the ground,
+ * has six of its own, half as wide, the layer and the first of which are `thick`: a leaf close to a flame hides what
+ * lies behind it, and light would pass through a rock. `one`: 1 where it is the only one of its flame, and the way to
+ * each place is followed. */
+struct LampEye { at: vec3f, size: f32, layer: u32, first: u32, thick: u32, one: u32 }
 /** `near`: the plane that is drawn as 1; `page`: how many texels across a layer is. */
 struct Lamps { places: u32, near: f32, page: f32, all: array<LampPlace, 128>, eyes: array<LampEye, 64> }
 
@@ -33,7 +39,7 @@ fn lampsAt( p: vec3f, shake: vec2f ) -> vec2u { return vec2u( 0, lamps.places );
 fn lampsAlong() -> vec2u { return vec2u( 0, lamps.places ); }
 fn lampNth( k: u32 ) -> u32 { return k; }
 
-/** Whether it is a part of the thing it is asked for (common.wgsl `copyAt`), which knows its own light already. */
+/** Whether it is a part of the thing it is asked for (common.wgsl `glowingAs`), which knows its own light already. */
 fn lampIsOf( i: u32, copy: u32 ) -> bool { return false; }
 
 /** Where it is, half how wide, what it brings to a card a metre off to the side it sends the most to, and what part
@@ -50,9 +56,10 @@ fn lampAlong( i: u32, d: vec3f ) -> f32 {
 
 /** Where on it its light comes from, as a place sees it: a flame is many places already. */
 fn lampFrom( i: u32, p: vec3f ) -> vec3f { return lampAt( i ); }
+fn lampAmid( i: u32, p: vec3f, n: vec3f, kind: u32 ) -> vec3f { return vec3f( 0 ); }     // (nothing stands among flames)
 
 /** What one of them brings to a card that faces it, nothing standing between. */
-fn lampLight( i: u32, p: vec3f ) -> vec3f {
+fn lampLight( i: u32, p: vec3f, kind: u32 ) -> vec3f {
 
 	let own = lamps.all[ i ];
 	let v = p - own.at;
@@ -66,66 +73,77 @@ fn lampLight( i: u32, p: vec3f ) -> vec3f {
 const DISC_OF_PLACE = 0.55;
 
 /** The stretches a way to a lamp is followed in: so many from the place asked, short ones first, up to the last
- * bit before the lamp; then that bit, cut at so many metres before the spot. The last is the spot itself. */
+ * bit before the lamp; then that bit, cut at so many metres before the spot. */
 const STRETCHES = 5u;
-const BEFORE = array<f32, 6>( 0.4, 0.15, 0.08, 0.03, 0, 0 );
+const BEFORE = array<f32, 4>( 0.4, 0.15, 0.08, 0.03 );
 
-/** Whether the way from a place to a lamp is open: 1 or 0. `g`: the way the place's own triangle faces, nought in
+/** How far from an eye the thing is that one of its maps shows toward `q`, if it stands before the surface `g` (common.wgsl
+ * `surface`) of the place at `v`, both as seen from the eye; ENDLESS if nothing does. `shake`: chance, which draws the
+ * texels soft. */
+const ENDLESS = 1e9;
+fn standsBefore( own: LampEye, thick: bool, q: vec3f, v: vec3f, g: vec4f, shake: vec2f ) -> f32 {
+
+	let size = own.size * select( 1, 0.5, thick );
+	let wide = 1 - 2 / size;                        // a side's picture leaves a texel free all round
+	let across = u32( lamps.page / size );
+	let a = abs( q );
+	let axis = select( select( 2u, 1u, a.y >= a.z ), 0u, a.x >= a.y && a.x >= a.z );
+	let aside = vec2f( q[ ( axis + 1 ) % 3 ], q[ ( axis + 2 ) % 3 ] ) / max( a[ axis ], 1e-4 );
+	let texel = clamp( floor( ( aside * wide * 0.5 + 0.5 ) * size + shake - 0.5 ), vec2f( 0 ), vec2f( size - 1 ) );
+	let tile = select( own.first, own.thick & 65535, thick ) + axis * 2 + select( 0u, 1u, q[ axis ] < 0 );
+	let there = textureLoad( lampMaps, vec2u( texel ) + vec2u( tile % across, tile / across % across ) * u32( size ), select( own.layer, own.thick >> 16, thick ) + tile / ( across * across ), 0 ) / lamps.near;
+	let middle = ( ( texel + 0.5 ) / size * 2 - 1 ) / wide;
+	var d = vec3f( select( 1.0, - 1.0, q[ axis ] < 0 ) );
+	d[ ( axis + 1 ) % 3 ] = middle.x;
+	d[ ( axis + 2 ) % 3 ] = middle.y;
+	// (one over the distance along an axis changes evenly across the picture of a flat thing: so what a texel
+	// shows is judged against the place's own plane there, and a leaf in the light never shades itself. And no
+	// further from the place than its surface goes on: beside a leaf of moss stands another)
+	let far = length( v );
+	let long = length( d );
+	let facing = dot( g.xyz, v );
+	let steep = select( - 1.0, 1.0, facing > 0 ) / max( abs( facing ), 0.04 * far );
+	let plane = clamp( dot( g.xyz, d ) * steep, long / ( far + g.w ), long / max( far - g.w, 1e-3 ) );
+	return select( ENDLESS, long / there, there > plane * ( 1 + min( 0.6 / size + 0.003 * plane, apartOf( g ) * plane ) ) );
+
+}
+
+/** Whether the way from a place to a lamp is open: 1 or 0. `g`: the place's own surface (common.wgsl `surface`), all nought in
  * the air; `amid`: whether it is one of many small things that fill the air round it, a tree's leaves (that is of use
  * to glows.wgsl alone); `spot`: chance, which spot of the lamp is asked; `shake`: chance too, which draws the maps' texels
  * soft and the stretches of a way as one.
  *
- * The maps are seen from the eye, a hand off the spot at the most. What stands near the lamp hides other things
- * from the spot than from the eye, so the maps are read where the way itself runs, stretch by stretch; and what
- * a map shows there is in the way if it stands as far from the eye as that stretch. Among a fire's logs the ends
- * of a stretch lie in all directions from the eye: there one point of it is asked whether it lies in a log. */
-fn lampOpen( i: u32, p: vec3f, g: vec3f, amid: bool, spot: vec2f, shake: vec3f ) -> f32 {
+ * Where a flame has one eye, what stands near it hides other things from a spot than from the eye, a hand off at the
+ * most. So the map is read where the way itself runs, stretch by stretch; and what it shows there is in the way if
+ * it stands as far from the eye as that stretch. */
+fn lampOpen( i: u32, p: vec3f, g: vec4f, amid: bool, spot: vec2f, shake: vec3f ) -> f32 {
 
 	let place = lamps.all[ i ];
 	let own = lamps.eyes[ place.eye ];
+	let v = p - own.at;
+	if ( own.one == 0 ) { return select( 0.0, 1.0, min( standsBefore( own, false, v, v, g, shake.xy ), standsBefore( own, true, v, v, g, shake.xy ) ) == ENDLESS ); }
 	let ahead = normalize( place.at - p );
 	let u = normalize( cross( select( vec3f( 0, 1, 0 ), vec3f( 1, 0, 0 ), abs( ahead.y ) > 0.99 ), ahead ) );
 	let turn = spot.y * 2 * PI;
-	let v = p - own.at;
 	let way = place.at + ( u * cos( turn ) + cross( ahead, u ) * sin( turn ) ) * ( DISC_OF_PLACE * place.apart * sqrt( spot.x ) ) - p;
 	let far = max( length( way ), 1e-3 );
 	let closest = - dot( v, way ) / ( far * far );      // where the way passes nearest the eye
-	// (one over the distance along an axis changes evenly across the picture of a flat thing: so what a texel
-	// shows is judged against the place's own plane there, and a leaf in the light never shades itself)
-	let facing = dot( g, v );
-	let steep = select( - 1.0, 1.0, facing > 0 ) / max( abs( facing ), 0.04 * length( v ) );
 	let last = min( far, 1 ) / far;
-	let wide = 1 - 2 / own.size;                        // a side's picture leaves a texel free all round
-	let across = u32( lamps.page / own.size );
 	var from_ = 0.0;
 	var off = length( v );
-	for ( var k = 0u; k < STRETCHES + select( 3u, 5u, own.solid > 0 ); k ++ ) {
+	for ( var k = 0u; k < STRETCHES + 3; k ++ ) {
 
 		let u = f32( k + 1 ) / f32( STRETCHES );
 		let to = select( 1 - BEFORE[ max( k + 1, STRETCHES ) - STRETCHES ] * last, u * u * ( 1 - BEFORE[ 0 ] * last ), k < STRETCHES );
 		let next = length( v + way * to );
 		let q = v + way * mix( from_, to, shake.z );
-		let a = abs( q );
-		let axis = select( select( 2u, 1u, a.y >= a.z ), 0u, a.x >= a.y && a.x >= a.z );
-		let aside = vec2f( q[ ( axis + 1 ) % 3 ], q[ ( axis + 2 ) % 3 ] ) / max( a[ axis ], 1e-4 );
-		let texel = clamp( floor( ( aside * wide * 0.5 + 0.5 ) * own.size + shake.xy - 0.5 ), vec2f( 0 ), vec2f( own.size - 1 ) );
-		let tile = own.first + axis * 2 + select( 0u, 1u, q[ axis ] < 0 );
-		let there = textureLoad( lampMaps, vec2u( texel ) + vec2u( tile % across, tile / across % across ) * u32( own.size ), own.layer + tile / ( across * across ), 0 ) / lamps.near;
-		let middle = ( ( texel + 0.5 ) / own.size * 2 - 1 ) / wide;
-		var d = vec3f( select( 1.0, - 1.0, q[ axis ] < 0 ) );
-		d[ ( axis + 1 ) % 3 ] = middle.x;
-		d[ ( axis + 2 ) % 3 ] = middle.y;
-		let plane = max( dot( g, d ) * steep, 0 );
-		if ( there > plane * ( 1 + 0.6 / own.size + 0.003 * plane ) ) {
+		let near = length( v + way * clamp( closest, from_, to ) );
+		let most = max( off, next );
+		for ( var s = 0u; s < 2; s ++ ) {
 
-			let shown = length( d ) / there;
-			let near = length( v + way * clamp( closest, from_, to ) );
-			let most = max( off, next );
 			// (what it shows is the side toward the lamp: the thing goes on behind it)
-			let passes = ( shown < most + 0.003 ) && ( shown > near - 0.25 * ( most - near ) );
-			let behind = length( q ) - shown;
-			let lies = ( behind > 0.002 ) && ( behind < own.solid );
-			if ( select( passes, lies, own.solid > 0 && k > STRETCHES ) ) { return 0; }
+			let shown = standsBefore( own, s == 1, q, v, g, shake.xy );
+			if ( shown < most + 0.003 && shown > near - 0.25 * ( most - near ) ) { return 0; }
 
 		}
 		from_ = to;

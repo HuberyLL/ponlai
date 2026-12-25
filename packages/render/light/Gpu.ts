@@ -174,16 +174,17 @@ export class Kit {
 
 	}
 
-	texture( label: string, format: string, size: readonly number[], usage: number = TEXTURE.SAMPLED | TEXTURE.STORAGE, dimension: '2d' | '3d' = '2d' ): GpuTexture {
+	/** `levels`: how many times it is there, each half as large as the last. */
+	texture( label: string, format: string, size: readonly number[], usage: number = TEXTURE.SAMPLED | TEXTURE.STORAGE, dimension: '2d' | '3d' = '2d', levels = 1 ): GpuTexture {
 
-		return this.device.createTexture( { label, format, size, usage, dimension } );
+		return this.device.createTexture( { label, format, size, usage, dimension, mipLevelCount: levels } );
 
 	}
 
-	/** `linear`: blends between texels; `across`: what lies past the picture's left and right edges. */
-	sampler( label: string, linear: boolean, across: 'clamp-to-edge' | 'repeat' = 'clamp-to-edge' ): GpuSampler {
+	/** `linear`: blends between texels; `across`, `up`: what lies past the picture's left and right edges, and past its lower and upper ones; `slant`: how many times longer than wide a place it is asked for may be. */
+	sampler( label: string, linear: boolean, across: 'clamp-to-edge' | 'repeat' = 'clamp-to-edge', up: 'clamp-to-edge' | 'repeat' = 'clamp-to-edge', slant = 1 ): GpuSampler {
 
-		const filter = linear ? 'linear' : 'nearest', sampler = this.device.createSampler( { label, addressModeU: across, magFilter: filter, minFilter: filter, mipmapFilter: filter } );
+		const filter = linear ? 'linear' : 'nearest', sampler = this.device.createSampler( { label, addressModeU: across, addressModeV: up, magFilter: filter, minFilter: filter, mipmapFilter: filter, maxAnisotropy: slant } );
 		if ( linear ) smooth.add( sampler );
 		return sampler;
 

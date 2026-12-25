@@ -1,5 +1,5 @@
-// Fires and lamps: flames that send light to every side, with six maps of what stands round each, and
-// the bindings a shader asks them with (lamps.wgsl).
+// Fires and lamps: flames that send light to every side, with twelve maps of what stands round each, six of
+// what is thin and six of what is thick, and the bindings a shader asks them with (lamps.wgsl).
 //
 // A wood's trees are far from most of its lamps, so what a side's maps draw is chosen once for a lamp, and
 // serves as long as it burns there. How bright it is and where in its flame the light lies may change with
@@ -18,22 +18,24 @@ export interface Lamp {
 	light: Vec;
 	/** how much of that a card straight over it gets */
 	top: number;
-	/** from how many spots in it maps are drawn of what stands round it: one for a torch, a few for a fire among logs; and how many texels across a side's map is, a power of two */
+	/** from how many spots in it maps are drawn of what stands round it: one for a torch, that stands clear of all it lights; a dozen or more for a fire on the ground (lamps.wgsl); and how many texels across a side's map is, a power of two */
 	eyes?: number;
 	size?: number;
-	/** how thick the things are that lie right among its flames, metres: a fire's logs; 0 by default, it burns free */
-	solid?: number;
 }
 
 /** The most places and eyes all lamps have together (lamps.wgsl), the texels across a layer of maps, the nearest that is drawn and how far off things still cast shade, metres. */
 const PLACES = 128, EYES = 64, PAGE = 2048, NEAR = 0.002, REACH = 30, STRIDE = 256;
 /** Numbers to a place and to an eye (lamps.wgsl). */
 const PLACE = 12, EYE = 8;
+/** An eye's maps: six for what is thin, six for what is thick. */
+const SIDES = 12;
 /** So far may a flame's light wander while what stands round it stays chosen, metres. */
 const SLACK = 0.3;
 
-/** An eye, and where its six maps lie. */
-interface Eye { lamp: number; at: Vec; size: number; layer: number; first: number }
+/** Six maps that lie one after another: how many texels across each is, and where the first lies among those of its size. */
+interface Six { size: number; layer: number; first: number }
+/** An eye, and where it keeps what it sees: the thin things, and the thick ones half as wide. */
+interface Eye { lamp: number; at: Vec; thin: Six; thick: Six }
 
 export class Lamps {
 
@@ -53,31 +55,33 @@ export class Lamps {
 
 	constructor( private readonly kit: Kit, private readonly casters: Casters, private lamps: readonly Lamp[] ) {
 
-		const all = lamps.reduce( ( n, l ) => n + l.places.length, 0 ), taken = new Map<number, number>();
+		const all = lamps.reduce( ( n, l ) => n + l.places.length, 0 ), taken = new Map<number, Six[]>();
+		const six = ( size: number ): Six => {
+
+			const own = taken.get( size ) ?? [], one = { size, layer: 0, first: own.length * 6 };
+			taken.set( size, [ ...own, one ] );
+			return one;
+
+		};
 		this.whose = lamps.map( ( lamp, i ) => {
 
 			const { size = 512 } = lamp, { eyes, whose } = eyesOf( lamp );
-			for ( const at of eyes ) {
-
-				this.eyes.push( { lamp: i, at, size, layer: 0, first: taken.get( size ) ?? 0 } );
-				taken.set( size, ( taken.get( size ) ?? 0 ) + 6 );
-
-			}
+			for ( const at of eyes ) this.eyes.push( { lamp: i, at, thin: six( size ), thick: six( size / 2 ) } );
 			return whose;
 
 		} );
 		if ( all > PLACES || this.eyes.length > EYES ) throw new Error( `light: ${ all } places shine and have ${ this.eyes.length } eyes, ${ PLACES } and ${ EYES } are allowed` );
 		// (the maps of one size lie together, as many to a layer as there is room for)
 		let layers = 0;
-		for ( const [ size, tiles ] of taken ) {
+		for ( const [ size, sixes ] of taken ) {
 
-			for ( const eye of this.eyes ) if ( eye.size === size ) eye.layer = layers;
-			layers += Math.ceil( tiles / ( PAGE / size ) ** 2 );
+			for ( const one of sixes ) one.layer = layers;
+			layers += Math.ceil( sixes.length * 6 / ( PAGE / size ) ** 2 );
 
 		}
 		this.layers = layers;
 		this.numbers = kit.uniform( 'lamps', new Float32Array( 4 + PLACES * PLACE + EYES * EYE ) );
-		this.each = kit.uniform( 'lamps, side by side', new Float32Array( Math.max( 1, this.eyes.length ) * 6 * STRIDE / 4 ) );
+		this.each = kit.uniform( 'lamps, side by side', new Float32Array( Math.max( 1, this.eyes.length ) * SIDES * STRIDE / 4 ) );
 		this.depth = kit.texture( 'lamps, what stands round them', 'depth32float', layers ? [ PAGE, PAGE, layers ] : [ 4, 4, 1 ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 		this.sway = casters.sway ?? STILL;
 		this.step = kit.render( 'lamps', common + this.sway.code + depth, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
@@ -127,7 +131,7 @@ export class Lamps {
 
 	private write(): void {
 
-		const packed = new Float32Array( 4 + PLACES * PLACE + EYES * EYE ), whole = new Uint32Array( packed.buffer ), sides = new Float32Array( Math.max( 1, this.eyes.length ) * 6 * STRIDE / 4 );
+		const packed = new Float32Array( 4 + PLACES * PLACE + EYES * EYE ), whole = new Uint32Array( packed.buffer ), sides = new Float32Array( Math.max( 1, this.eyes.length ) * SIDES * STRIDE / 4 );
 		let place = 0, firstEye = 0;
 		packed.set( [ 0, NEAR, PAGE ] );
 		this.lamps.forEach( ( lamp, l ) => {
@@ -144,18 +148,18 @@ export class Lamps {
 
 		} );
 		whole[ 0 ] = place;
-		this.eyes.forEach( ( { lamp, at, size, layer, first }, i ) => {
+		this.eyes.forEach( ( { lamp, at, thin, thick }, i ) => {
 
 			const o = 4 + PLACES * PLACE + i * EYE;
-			packed.set( [ ...at, size ], o );
-			whole.set( [ layer, first ], o + 4 );
-			packed[ o + 6 ] = this.lamps[ lamp ].solid ?? 0;
-			for ( let side = 0; side < 6; side ++ ) {
+			packed.set( [ ...at, thin.size ], o );
+			whole.set( [ thin.layer, thin.first ], o + 4 );
+			whole.set( [ thick.layer << 16 | thick.first, ( this.lamps[ lamp ].eyes ?? 1 ) > 1 ? 0 : 1 ], o + 6 );
+			for ( let side = 0; side < SIDES; side ++ ) {
 
 				// (a side's picture leaves a texel free all round, so that what is read beside its edge is its own)
-				const e = ( i * 6 + side ) * STRIDE / 4;
+				const e = ( i * SIDES + side ) * STRIDE / 4, { size } = side < 6 ? thin : thick;
 				sides.set( [ ...at, NEAR, 0, side % 2 ? - 1 : 1, 1 - 2 / size, 2 / size ], e );
-				new Uint32Array( sides.buffer )[ e + 4 ] = side >> 1;
+				new Uint32Array( sides.buffer )[ e + 4 ] = side % 6 >> 1;
 
 			}
 
@@ -168,18 +172,18 @@ export class Lamps {
 	/** Draws what stands round every eye. */
 	draw(): void {
 
-		const tiles = this.eyes.flatMap( ( eye, i ) => [ 0, 1, 2, 3, 4, 5 ].map( ( side ) => {
+		const tiles = this.eyes.flatMap( ( eye, i ) => Array.from( { length: SIDES }, ( _, side ) => {
 
-			const n = PAGE / eye.size, k = eye.first + side;
-			return { eye, side, one: i * 6 + side, layer: eye.layer + Math.floor( k / n ** 2 ), x: k % n * eye.size, y: Math.floor( k / n ) % n * eye.size };
+			const { size, layer, first } = side < 6 ? eye.thin : eye.thick, n = PAGE / size, k = first + side % 6;
+			return { eye, side, size, one: i * SIDES + side, layer: layer + Math.floor( k / n ** 2 ), x: k % n * size, y: Math.floor( k / n ) % n * size };
 
 		} ) );
 		for ( let layer = 0; layer < this.layers; layer ++ ) this.kit.submit( 'round a lamp', ( encoder ) => {
 
 			const pass = encoder.beginRenderPass( { label: 'round a lamp', colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 } } );
-			for ( const { eye, side, one, x, y } of tiles.filter( ( t ) => t.layer === layer ) ) {
+			for ( const { eye, side, size, one, x, y } of tiles.filter( ( t ) => t.layer === layer ) ) {
 
-				pass.setViewport( x, y, eye.size, eye.size, 0, 1 );
+				pass.setViewport( x, y, size, size, 0, 1 );
 				this.step.set( pass, { one: { buffer: this.each, offset: one * STRIDE, size: 32 }, materials: this.casters.materials, ...this.sway.bindings } );
 				this.casters.draw( pass, this.standing( eye.lamp, side ) );
 
@@ -190,14 +194,14 @@ export class Lamps {
 
 	}
 
-	/** What stands on one side of a lamp. */
+	/** What stands on one side of a lamp: thin things on the first six, thick ones on the others. */
 	private standing( lamp: number, side: number ): { instances: GpuBuffer } {
 
 		const key = `${ lamp } ${ side }`;
 		if ( ! this.round.has( key ) ) {
 
 			const { middle, reach } = roundOf( this.lamps[ lamp ] );
-			this.round.set( key, this.casters.list( 'round a lamp', sidePlanes( middle, reach + SLACK, side ), [ 'low', 'high', 'ground' ] ) );
+			this.round.set( key, this.casters.list( 'round a lamp', sidePlanes( middle, reach + SLACK, side % 6 ), [ 'low', 'high', 'ground' ], side >= 6 ) );
 
 		}
 		return this.round.get( key )!;

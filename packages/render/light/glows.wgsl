@@ -7,9 +7,9 @@
 // stands where are fine enough: the way to a light is followed through these.
 
 /** `wide`: what a card gets falls off as one over the square of the distance and of this; `light`: what it brings to
- * a card a metre off on its brightest side, as in `Map`; `reach`: how far the thing it belongs to goes on round it, 0
- * for a flat square of shining water; `sends`: what part of that light goes along a direction, nine numbers (Glows.ts),
- * never below 0; `of_`: what kind of thing that is, in the first eight bits, and which copy of it (common.wgsl). */
+ * a card a metre off on its brightest side, as in `Map`; `reach`: how far the thing it belongs to goes on round it; 0
+ * for a flat square of shining water, below 0 for one of a carpet: that is what stands among its leaves gets (`lampAmid`);
+ * `sends`: what part of that light goes along a direction, nine numbers (Glows.ts), never below 0; `of_`: what kind of thing that is, in the first eight bits, and which one (common.wgsl `glowingAs`). */
 struct Glow { at: vec3f, wide: f32, light: vec3f, reach: f32, sends: vec3u, of_: u32 }
 
 @group( 2 ) @binding( 17 ) var<storage, read> glows: array<Glow>;
@@ -20,6 +20,10 @@ struct Glow { at: vec3f, wide: f32, light: vec3f, reach: f32, sends: vec3u, of_:
 @group( 1 ) @binding( 2 ) var stops: texture_3d<f32>;       // as in walk.wgsl
 
 const LAMPS = 384u;
+/** How high a carpet of moss, fallen leaves and grass stands over the leaves of it that shine; and how far among the
+ * others these shine; metres. */
+const HAND = 0.085;
+const FINGER = 0.04;
 const LISTS = 8u;
 
 fn lampsAlong() -> vec2u { return vec2u( glowLists[ 5 ], glowLists[ 6 ] ); }
@@ -43,8 +47,8 @@ fn lampWide( i: u32 ) -> f32 { return glows[ i ].wide; }
 fn lampSends( i: u32 ) -> vec3f { return glows[ i ].light; }
 fn lampAlong( i: u32, d: vec3f ) -> f32 { return sending( glows[ i ].sends, d ); }
 
-/** Where on a light its light comes from, as a place sees it. A bud's comes from its middle. Shining water lies in flat
- * squares, and what stands in it is nearer to them than they are wide: over a square its light comes from right below,
+/** Where on a light its light comes from, as a place sees it. A bud's comes from its middle. Shining water and moss lie in flat
+ * squares, and what stands in them is nearer to them than they are wide: over a square its light comes from right below,
  * beside it from its middle. (Asked from their middles, a leaf a finger over the water gets a fifth of its light; this
  * way the squares together are within a twentieth of a whole sheet, however near the place is.) */
 fn lampFrom( i: u32, p: vec3f ) -> vec3f {
@@ -67,19 +71,47 @@ fn sending( s: vec3u, d: vec3f ) -> f32 {
 
 }
 
-fn lampLight( i: u32, p: vec3f ) -> vec3f {
+/** How wide a square's light spreads among the leaves, twice the mean square of the way there, square metres. */
+fn spread( wide: f32 ) -> f32 { return wide * wide + 4 * FINGER * FINGER; }
+
+/** How far a thing is among the shining leaves of a carpet, 0 to 1: a leaf, or the soil. A stone there pushes them aside. */
+fn among( i: u32, p: vec3f, kind: u32 ) -> f32 {
+
+	let own = glows[ i ];
+	if ( own.reach >= 0 || ( kind & ( THICK | GROUND ) ) == THICK || ( kind & HIGH ) > 0 ) { return 0; }
+	let v = own.at.xz - p.xz;
+	let h = ( p.y - own.at.y ) / HAND;
+	return exp( - 2 * dot( v, v ) / spread( own.wide ) ) * max( 1 - h * h, 0 );
+
+}
+
+/** What falls there on the side of a thing that faces `n` ( 0: on the mean of its two sides ). `sends` tells only of what
+ * leaves the carpet, and half of its light does not. The shining leaves are all round, but the higher a leaf stands the
+ * more of them lie below it, and one on top is lit from below alone; the soil has them all over it. (0.4 and 0.7: as rays
+ * through the carpet's leaves have it) */
+fn lampAmid( i: u32, p: vec3f, n: vec3f, kind: u32 ) -> vec3f {
+
+	let own = glows[ i ];
+	let h = clamp( ( p.y - own.at.y ) / HAND, - 1, 1 );
+	let above = select( - 0.7 * h, 1, ( kind & GROUND ) > 0 );
+	return own.light * ( - own.reach * among( i, p, kind ) * ( 1 - 0.4 * abs( h ) ) * ( 1 + above * n.y ) / spread( own.wide ) );
+
+}
+
+/** What comes from it otherwise, from one side. */
+fn lampLight( i: u32, p: vec3f, kind: u32 ) -> vec3f {
 
 	let own = glows[ i ];
 	let v = p - lampFrom( i, p );
 	let far = dot( v, v );
-	return own.light * ( sending( own.sends, v / sqrt( max( far, 1e-6 ) ) ) / ( far + own.wide * own.wide * select( 0.7, 1, own.reach > 0 ) ) );
+	return own.light * ( sending( own.sends, v / sqrt( max( far, 1e-6 ) ) ) * ( 1 - among( i, p, kind ) ) / ( far + own.wide * own.wide * select( 0.7, 1, own.reach > 0 ) ) );
 
 }
 
 /** How much of a light is seen from a place, 0 to 1: past what stands in the cells between, and over the ground. What
  * the thing it belongs to hides of it is told by `sends`: as near to it as that goes on, only what does not glow counts,
- * the grass at a bud's foot. */
-fn lampOpen( i: u32, p: vec3f, g: vec3f, amid: bool, spot: vec2f, shake: vec3f ) -> f32 {
+ * the grass at a bud's foot; and for a carpet nothing that is as low as that does, for what stands in it is told of too. */
+fn lampOpen( i: u32, p: vec3f, g: vec4f, amid: bool, spot: vec2f, shake: vec3f ) -> f32 {
 
 	let own = glows[ i ];
 	let from_ = lampFrom( i, p );
@@ -91,7 +123,7 @@ fn lampOpen( i: u32, p: vec3f, g: vec3f, amid: bool, spot: vec2f, shake: vec3f )
 	// (a cell off the place's own surface, or it would stand in its own light; a leaf is a small part of what its cell
 	// stops, and its neighbours there do stand before it)
 	let finest = volume.levels[ min( levelOf( p ), LEVELS - 1 ) ].w;
-	let start = p + g * select( select( - finest, finest, dot( g, ahead ) > 0 ), 0, amid );
+	let start = p + g.xyz * select( select( - finest, finest, dot( g.xyz, ahead ) > 0 ), 0, amid );
 	let way = to - start;
 	let far = length( way );
 	let d = normalize( way );
@@ -110,7 +142,12 @@ fn lampOpen( i: u32, p: vec3f, g: vec3f, amid: bool, spot: vec2f, shake: vec3f )
 
 			let place = vec3u( cell ) + vec3u( 0, 0, level * CELLS.z );
 			let low = textureLoad( stops, place + vec3u( 0, 0, LEVELS * CELLS.z ), 0 );
-			stopped += length( d * textureLoad( stops, place, 0 ).xyz ) + length( d * low.xyz ) * ( 1 - select( 0, low.w, far - t < own.reach ) );
+			// (a cell tells of all that is in it, and a thin carpet is spread over its whole height: one that begins
+			// in the carpet counts for nothing)
+			let foot = q.y - fract( cell.y ) * size;
+			let within = ( far - t < 1 && foot < min( floorAt( q ) + 0.035, own.at.y ) + HAND ) || ( far - t < 1.5 * size && foot < own.at.y );
+			let near = select( far - t < own.reach, within, own.reach < 0 );
+			stopped += length( d * textureLoad( stops, place, 0 ).xyz ) + length( d * low.xyz ) * ( 1 - select( 0, select( low.w, 1, own.reach < 0 ), near ) );
 
 		}
 		if ( stopped > 6 || q.y < floorAt( q ) - 0.02 ) { return 0; }

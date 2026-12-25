@@ -10,6 +10,15 @@ struct Patch { corner: vec3f, cell: f32, soil: vec3f, layer: u32 }     // layer:
 /** How many ways to the lamps each spot follows. */
 const WAYS = 4u;
 
+/** What the ground gets of a lamp, nothing standing between. */
+fn falling( i: u32, p: vec3f, n: vec3f ) -> vec3f {
+
+	let to = lampFrom( i, p ) - p;
+	let far = length( to );
+	return lampAmid( i, p, n, GROUND ) + lampLight( i, p, GROUND ) * ( max( dot( n, to ) / max( far, 1e-3 ), 0 ) * leftAfter( far ) );
+
+}
+
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let across = clamp( u32( here.cell / 0.05 ), 2, 8 );
@@ -28,9 +37,7 @@ const WAYS = 4u;
 		for ( var k = 0u; k < many; k ++ ) {
 
 			let i = lampNth( list.x + k );
-			let to = lampFrom( i, p ) - p;
-			let far = length( to );
-			parts[ k ] = brightness( lampLight( i, p ) ) * ( max( dot( n, to ) / max( far, 1e-3 ), 0 ) * leftAfter( far ) );
+			parts[ k ] = brightness( falling( i, p, n ) );
 			whole += parts[ k ];
 
 		}
@@ -47,8 +54,7 @@ const WAYS = 4u;
 			}
 			if ( parts[ k ] <= 0 ) { continue; }
 			let i = lampNth( list.x + k );
-			let its = lampLight( i, p );
-			light += its * ( whole / ( brightness( its ) * f32( WAYS ) ) * lampOpen( i, p, n, false, chances( vec3u( id.xy, here.layer + 32 ), s * WAYS + j ).xy, chances( vec3u( id.xy, here.layer + 64 ), s * WAYS + j ) ) );
+			light += falling( i, p, n ) * ( whole / ( parts[ k ] * f32( WAYS ) ) * lampOpen( i, p, vec4f( n, WIDE ), false, chances( vec3u( id.xy, here.layer + 32 ), s * WAYS + j ).xy, chances( vec3u( id.xy, here.layer + 64 ), s * WAYS + j ) ) );
 
 		}
 

@@ -17,8 +17,8 @@ struct Patch { corner: vec3f, cell: f32, soil: vec3f, level: u32 }
 		var p = vec3f( q.x, 0, q.y );
 		p.y = floorAt( p );
 		let n = floorNormal( p, 0.1 );
-		for ( var i = s % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) { light += beamLight( i, p, n ) * ( f32( BEAM_TURNS ) * max( dot( n, beamToward( i ) ), 0 ) ); }
-		for ( var i = s % 4; i < skies.directions; i += 4 ) { light += wides[ i ].light.rgb * ( 4 * max( dot( n, wides[ i ].toward.xyz ), 0 ) * max( skySeen( i, p, n ), 0 ) * leftAfter( wayFrom( p, wides[ i ].toward.xyz ) ) ); }
+		for ( var i = s % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) { light += beamLight( i, p, vec4f( n, WIDE ) ) * ( f32( BEAM_TURNS ) * max( dot( n, beamToward( i ) ), 0 ) ); }
+		for ( var i = s % 4; i < skies.directions; i += 4 ) { light += wides[ i ].light.rgb * ( 4 * max( dot( n, wides[ i ].toward.xyz ), 0 ) * max( skySeen( i, p, vec4f( n, WIDE ) ), 0 ) * leftAfter( wayFrom( p, wides[ i ].toward.xyz ) ) ); }
 
 	}
 	textureStore( straight, id.xy, here.level, vec4f( light * here.soil / ( f32( across * across ) * PI ), 1 ) );

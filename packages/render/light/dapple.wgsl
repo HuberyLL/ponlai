@@ -36,7 +36,7 @@ struct One { level: u32, first: u32, along: vec2i, spread: f32 }
 			let layer = one.level * directions + i;
 			let toward = suns[ layer ].toward.xyz;
 			let at = mapped( suns[ layer ], p - fall.toward.xyz * UNDER + toward * ( down / toward.y ) );
-			open[ k ] += select( 1.0, seen( maps, taps, suns[ layer ], layer, at, vec3f( 0, 1, 0 ) ), holds( at ) );
+			open[ k ] += select( 1.0, seen( maps, taps, suns[ layer ], layer, at, vec4f( 0, 1, 0, WIDE ) ), holds( at ) );
 
 		}
 

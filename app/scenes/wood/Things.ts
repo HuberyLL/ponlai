@@ -67,7 +67,7 @@ export class Things {
 
 		}
 		this.seen?.instances.destroy();
-		this.seen = this.place.list( 'seen by the camera', planes, [ 'low', 'high', 'ground' ] );
+		this.seen = this.place.list( 'seen by the camera', planes, [ 'low', 'high', 'ground' ], undefined, 'eye' );
 
 	}
 
@@ -85,7 +85,7 @@ export class Things {
 				colorAttachments: this.shown.map( ( t ) => ( { view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: clear } ) ),
 				depthStencilAttachment: { view: this.depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 },
 			} );
-			this.step.set( pass, { eye: this.eye, materials: this.place.materials, ...this.place.sway.bindings } );
+			this.step.set( pass, { eye: this.eye, materials: this.place.materials, ...this.place.paints, ...this.place.sway.bindings } );
 			this.place.draw( pass, this.seen!, true );
 			pass.end();
 

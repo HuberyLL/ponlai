@@ -94,7 +94,7 @@ fn passing( i: u32, d: vec3f, span: vec2f ) -> Passing {
 		let far = max( length( v ), 1e-3 );
 		let spot = chances( vec3u( id.xy, 12 ), halo.turn * WAYS + j );
 		let shake = chances( vec3u( id.xy, 13 ), halo.turn * WAYS + j );
-		light += lampSends( i ) * ( lampAlong( i, v / far ) / brightness( lampSends( i ) ) * leftAfter( far ) * exp( - mist.thick * ( t - span.x ) ) * lampOpen( i, p, vec3f( 0 ), false, spot.xy, shake ) );
+		light += lampSends( i ) * ( lampAlong( i, v / far ) / brightness( lampSends( i ) ) * leftAfter( far ) * exp( - mist.thick * ( t - span.x ) ) * lampOpen( i, p, vec4f( 0 ), false, spot.xy, shake ) );
 
 	}
 	sum[ id.y * size.x + id.x ] += vec4f( light * ( mist.thick * whole / f32( WAYS ) ), 0 );
