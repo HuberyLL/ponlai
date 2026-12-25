@@ -33,6 +33,12 @@ export function cracksFrom( n: CrackNumbers, seed: number ): OpenCracks {
 			out[ 1 ] = x * b[ 0 ] + z * b[ 1 ] + bend( x, z, 1 );
 
 		},
+		step( p, q, out ) {
+
+			out[ 0 ] = ( p * b[ 1 ] - q * a[ 1 ] ) / det;
+			out[ 1 ] = ( q * a[ 0 ] - p * b[ 0 ] ) / det;
+
+		},
 		line,
 		index( f, s ) {
 
@@ -45,14 +51,15 @@ export function cracksFrom( n: CrackNumbers, seed: number ): OpenCracks {
 		centre( i, j, out ) {
 
 			const p = 0.5 * ( line( 0, i ) + line( 0, i + 1 ) ), q = 0.5 * ( line( 1, j ) + line( 1, j + 1 ) );
-			let x = ( p * b[ 1 ] - q * a[ 1 ] ) / det, z = ( q * a[ 0 ] - p * b[ 0 ] ) / det;
+			cracks.step( p, q, tmp );
+			let x = tmp[ 0 ], z = tmp[ 1 ];
 			// the bend is gentle: three rounds of putting it back leave millimetres
 			for ( let r = 0; r < 3; r ++ ) {
 
 				cracks.across( x, z, tmp );
-				const e = p - tmp[ 0 ], g = q - tmp[ 1 ];
-				x += ( e * b[ 1 ] - g * a[ 1 ] ) / det;
-				z += ( g * a[ 0 ] - e * b[ 0 ] ) / det;
+				cracks.step( p - tmp[ 0 ], q - tmp[ 1 ], tmp );
+				x += tmp[ 0 ];
+				z += tmp[ 1 ];
 
 			}
 			out[ 0 ] = x;

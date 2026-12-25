@@ -1,4 +1,4 @@
-// Checks what the terrain generator (packages/terrain/) promises: no special cases, no seams, the same ground every time.
+// Checks what the terrain generator (packages/terrain/) promises: no special cases, no seams, nothing left hanging, the same ground every time.
 //
 // Usage:
 //   node tools/terrain/verify-terrain.mjs                     every check
@@ -11,6 +11,8 @@
 //    same whichever parts were grown before it.
 // 3. `floating` is `pillars` with two events added and one law changed, and up to the first of those
 //    events both are the same ground to the last bit.
+// 4. Where what nothing holds falls, nothing hangs: every stone of a stretch of towers, sampled each
+//    metre, is joined to the ground. A single sample may be a bump whose root is thinner than that.
 // `--prove` plants the fault that each of them is for and fails unless the check finds it.
 //
 // Output: a line per check, then the digest of each recipe: the first level and six parts. Two
@@ -26,7 +28,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { growGround, growPart, growWorld, partsFor } from '../../packages/terrain/kernel/evaluate.ts';
-import { solidAt } from '../../packages/terrain/kernel/ground.ts';
+import { solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { growArea, growFirst } from './grow.mjs';
@@ -139,6 +141,45 @@ for ( const [ name, recipe ] of Object.entries( recipes ) ) {
 		say( same, `${ ids.length } parts of both are the same before those events` );
 
 	}
+
+}
+
+// 4. nothing hangs
+{
+
+	const a = toArea( [ 2220, 520, 2380, 680 ] ), { world, parts } = await growArea( recipes.pillars, a ), g = growGround( world, a, parts ), n = a.x1 - a.x0, spans = [];
+	for ( let c = 0; c < n * n; c ++ ) {
+
+		const s = new Float64Array( 2 );
+		spanAt( g, a.x0 + c % n + 0.5, a.z0 + Math.floor( c / n ) + 0.5, 3, s );
+		spans.push( s );
+
+	}
+	const lo = Math.min( ...spans.map( ( s ) => s[ 0 ] ) ), h = Math.ceil( Math.max( ...spans.map( ( s ) => s[ 1 ] ) ) - lo ) + 10, rock = new Uint8Array( n * n * h );
+	for ( let c = 0; c < n * n; c ++ ) for ( let k = 0, y = lo + 0.5; k < h; k ++, y ++ ) if ( y < spans[ c ][ 0 ] || ( y < spans[ c ][ 1 ] && solidAt( g, a.x0 + c % n + 0.5, y, a.z0 + Math.floor( c / n ) + 0.5, 1 ) < 0 ) ) rock[ k * n * n + c ] = 1;
+	// the fault: a stone in the air
+	if ( prove ) rock.fill( 1, ( h - 3 ) * n * n + n * n / 2 + 40, ( h - 3 ) * n * n + n * n / 2 + 44 );
+	// what hangs together with a sample, through sides, edges and corners, is taken away; the ground first
+	const take = ( from ) => {
+
+		const all = [];
+		let cut = false;
+		const seen = ( c ) => { if ( rock[ c ] ) { rock[ c ] = 0; all.push( c ); } };
+		from.forEach( seen );
+		for ( let q = 0; q < all.length; q ++ ) {
+
+			const c = all[ q ], k = Math.floor( c / n / n ), j = Math.floor( c / n ) % n, i = c % n;
+			if ( i === 0 || j === 0 || i === n - 1 || j === n - 1 ) cut = true;
+			for ( let w = Math.max( 0, k - 1 ); w <= Math.min( h - 1, k + 1 ); w ++ ) for ( let v = Math.max( 0, j - 1 ); v <= Math.min( n - 1, j + 1 ); v ++ ) for ( let u = Math.max( 0, i - 1 ); u <= Math.min( n - 1, i + 1 ); u ++ ) seen( ( w * n + v ) * n + u );
+
+		}
+		return { size: all.length, cut, at: [ a.x0 + all[ 0 ] % n, Math.round( lo + all[ 0 ] / n / n ), a.z0 + Math.floor( all[ 0 ] / n ) % n ] };
+
+	};
+	const ground = take( spans.map( ( _, c ) => c ) ), faults = [];
+	// one that the edge of the area cuts may be held outside
+	for ( let c = 0; c < rock.length; c ++ ) if ( rock[ c ] ) { const p = take( [ c ] ); if ( p.size > 1 && ! p.cut ) faults.push( `${ p.size } m3 at ${ p.at.join( ', ' ) }` ); }
+	expect( faults, `pillars: nothing hangs in ${ n } m by ${ n } m of towers, ${ ( ground.size / 1e6 ).toFixed( 1 ) } million m3 of rock` );
 
 }
 

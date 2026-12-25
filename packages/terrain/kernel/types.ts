@@ -37,6 +37,8 @@ export interface Cracks {
 	spacing: number;
 	/** a place in the cracks' own coordinates: the distance across each family, metres */
 	across( x: number, z: number, out: Float64Array ): void;
+	/** a short step in those coordinates, back in metres along x and z */
+	step( a: number, b: number, out: Float64Array ): void;
 	/** where line k of a family lies, in those coordinates */
 	line( family: 0 | 1, k: number ): number;
 	/** the block a coordinate is in */
@@ -121,6 +123,18 @@ export interface Piece {
 	axes: [ number, number, number, number, number, number, number, number, number ];
 }
 
+/** A spot on the outside of the ground, as the levels before the last have left it. */
+export interface Spot {
+	x: number;
+	y: number;
+	z: number;
+	/** in rock with cracks: the block it is on, and how far across that block it lies, 0 to 1 */
+	i: number;
+	j: number;
+	u: number;
+	v: number;
+}
+
 export interface Setting { seed: number; rock: Rock; laws: Laws; size: number }
 
 /** The ground of an area after a level's work, put together from its parts. */
@@ -147,8 +161,12 @@ export interface Process {
 	act?( ground: Ground ): void;
 	/** how far round an area `act` looks, metres */
 	reach?( set: Setting ): number;
-	/** metres of rock taken at one place, asked when somebody looks closely enough */
-	at?( set: Setting, x: number, y: number, z: number, width: number ): number;
+	/**
+	 * How deep the rock is gone at one spot of the outside, metres, asked when somebody looks closely enough.
+	 * A single spot cannot know whether it is held. So all that lies behind a spot gets its one answer, and
+	 * what is left holds on to the rock behind it.
+	 */
+	at?( set: Setting, spot: Spot, width: number ): number;
 }
 
 /** One line of a recipe: which process, and its numbers. */

@@ -6,7 +6,7 @@
 // step back one piece at a time. The pieces are the chart's cells, or the rock's own blocks where
 // its cracks are wider apart than a cell. Seen closely, the same thing happens to single beds: the
 // soft ones give way first, and chips fall between the cracks.
-import type { Blocks, Chart, Heap, Process, Setting } from '../kernel/types.ts';
+import type { Blocks, Chart, Heap, Process, Setting, Spot } from '../kernel/types.ts';
 import { cellX, cellZ } from '../kernel/chart.ts';
 import { clamp, coneOf, hash, layered, noise3, ramp } from '../kernel/maths.ts';
 
@@ -221,22 +221,16 @@ function blocks( chart: Chart, b: Blocks, set: Setting, years: number, s: Scratc
 
 }
 
-/** Metres of rock lost at one place: soft beds step back, and pieces between the fine cracks have dropped out. */
-function chips( set: Setting, x: number, y: number, z: number, width: number ): number {
+/** Metres of rock lost at one spot: soft beds step back, and pieces between the fine cracks have dropped out. */
+function chips( set: Setting, { x, y, z, i, j, u, v }: Spot, width: number ): number {
 
-	const { rock, seed } = set, c = rock.cracks, k = rock.bed( x, y, z ), hard = rock.hardness( k );
+	const { rock, seed } = set, k = rock.bed( x, y, z ), hard = rock.hardness( k );
 	const rough = ( width < 2 ? 0.35 * noise3( x / 2.3, y / 1.7, z / 2.3, seed + 5 ) : 0 ) + 0.55 * noise3( x / 6.1, y / 9.7, z / 6.1, seed + 9 );
-	if ( ! c ) return 1.1 * ( 0.5 - hard ) + rough;
-	c.across( x, z, chip );
-	// pieces of three sizes, each as thick as some beds: a third of a block, a half, and a whole corner
+	if ( ! rock.cracks ) return 1.1 * ( 0.5 - hard ) + rough;
+	// a block parts into thirds, and what drops out of one is one bed thick, or four, or seven
+	const p = 3 * i + clamp( Math.floor( 3 * u ), 0, 2 ), q = 3 * j + clamp( Math.floor( 3 * v ), 0, 2 );
 	let sum = 1.2 * clamp( 0.8 - hard, 0, 1 ) + rough;
-	for ( let q = 0; q < 3; q ++ ) {
-
-		const size = c.spacing * ( q + 2 ) / 6, beds = 1 + 3 * q, group = Math.floor( k / beds );
-		if ( hash( Math.floor( chip[ 0 ] / size + 0.37 * q ), Math.floor( chip[ 1 ] / size + 0.61 * q ), group, seed + 6 + q ) < 0.34 - 0.06 * q ) sum += 0.55 + 0.5 * q;
-
-	}
+	for ( let s = 0; s < 3; s ++ ) if ( hash( p, q, Math.floor( k / ( 1 + 3 * s ) ), seed + 6 + s ) < 0.34 - 0.06 * s ) sum += 0.55 + 0.5 * s;
 	return sum;
 
 }
-const chip = new Float64Array( 2 );

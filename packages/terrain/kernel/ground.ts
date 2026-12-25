@@ -3,13 +3,16 @@
 // The parts of the area are put together, and each finer level is asked only as closely as somebody
 // looks. Rock that stands between its cracks is known by its blocks, so its walls are exact however
 // closely one looks; the rest is known by the heights of the chart.
-import type { Blocks, Chart, Ground, Heap, Piece, Process, Setting } from './types.ts';
+import type { Blocks, Chart, Cracks, Ground, Heap, Piece, Process, Setting, Spot } from './types.ts';
 import type { Part } from './evaluate.ts';
 import { cellAt, cellX, cellZ, linearAt, newChart, smoothAt } from './chart.ts';
 import { cracked, FREE } from './refine.ts';
-import { layered, roundMax } from './maths.ts';
+import { clamp, layered, roundMax } from './maths.ts';
 
-const here = new Float64Array( 2 );
+/** what the last level adds is seen by whoever looks closer than this, metres */
+const CLOSE = 5;
+
+const here = new Float64Array( 2 ), moved = new Float64Array( 2 ), inward = new Float64Array( 4 ), spot: Spot = { x: 0, y: 0, z: 0, i: 0, j: 0, u: 0, v: 0 };
 
 /** Puts the parts of an area together. Each cell and block comes from the one part that owns it. */
 export function join( set: Setting, above: Chart, cell: number, parts: Part[], x0: number, z0: number, x1: number, z1: number, close: Process[] ): Ground {
@@ -192,12 +195,24 @@ export function layHeap( chart: Chart, bare: Float64Array, p: Heap, set: Setting
 
 }
 
-/** metres of rock gone at a place, as far as somebody looking this closely can tell */
-export function lost( g: Ground, x: number, y: number, z: number, width: number ): number {
+/** metres of rock gone at a spot of the outside, as far as somebody looking this closely can tell */
+function lost( g: Ground, s: Spot, width: number ): number {
 
 	let sum = 0;
-	if ( width < 5 ) for ( const p of g.close ) if ( p.at ) sum += p.at( g.set, x, y, z, width );
+	for ( const p of g.close ) if ( p.at ) sum += p.at( g.set, s, width );
 	return sum;
+
+}
+
+/** finds the block that a spot is on */
+function onBlock( c: Cracks, s: Spot ): void {
+
+	c.across( s.x, s.z, moved );
+	s.i = c.index( 0, moved[ 0 ] );
+	s.j = c.index( 1, moved[ 1 ] );
+	const a = c.line( 0, s.i ), b = c.line( 1, s.j );
+	s.u = ( moved[ 0 ] - a ) / ( c.line( 0, s.i + 1 ) - a );
+	s.v = ( moved[ 1 ] - b ) / ( c.line( 1, s.j + 1 ) - b );
 
 }
 
@@ -206,8 +221,19 @@ function groundAt( g: Ground, x: number, y: number, z: number, width: number ): 
 
 	const { chart, set } = g, { low } = chart, e = chart.cell;
 	const s = linearAt( chart, low, x, z ), sx = ( linearAt( chart, low, x + e, z ) - linearAt( chart, low, x - e, z ) ) / ( 2 * e ), sz = ( linearAt( chart, low, x, z + e ) - linearAt( chart, low, x, z - e ) ) / ( 2 * e );
-	let d = ( y - s + ( width < 5 ? 0.5 * layered( x, z, 7, 3, set.seed + 98, width ) : 0 ) ) / Math.sqrt( 1 + Math.min( 9, sx * sx + sz * sz ) );
-	if ( ! chart.blocks ) return Math.abs( d ) < 6 ? d + lost( g, x, y, z, width ) : d;
+	const over = y - s + ( width < CLOSE ? 0.5 * layered( x, z, 7, 3, set.seed + 98, width ) : 0 ), steep = sx * sx + sz * sz, d = over / Math.sqrt( 1 + Math.min( 9, steep ) );
+	if ( ! chart.blocks ) {
+
+		if ( width >= CLOSE || Math.abs( d ) >= 6 ) return d;
+		// straight out of the slope
+		const t = over / ( 1 + steep );
+		spot.x = x + sx * t;
+		spot.y = y - t;
+		spot.z = z + sz * t;
+		if ( set.rock.cracks ) onBlock( set.rock.cracks, spot );
+		return d + lost( g, spot, width );
+
+	}
 	set.rock.cracks!.across( x, z, here );
 	return Math.min( d, wornAt( g, chart.blocks, null, x, y, z, width, d ) );
 
@@ -241,53 +267,80 @@ export function solidAt( g: Ground, x: number, y: number, z: number, width: numb
 
 }
 
-/** blocks with what has dropped off their faces; `here` holds the place across the cracks. Beyond `least` nobody asks. */
-function wornAt( g: Ground, b: Blocks, under: Float64Array | null, x: number, y: number, z: number, width: number, least: number ): number {
-
-	const sa = here[ 0 ], sb = here[ 1 ], own = blocksAt( g, b, under, sa, y, sb, 0, 0 );
-	// a crack is as wide as one can just make out from close by, and from further off it is not there
-	return own < least && own > - 8 && own < 8 ? blocksAt( g, b, under, sa, y, sb, lost( g, x, y, z, width ), width > 1.6 ? 0 : Math.max( 0.5, 0.85 * width ) ) : own;
-
-}
+/** the middle of a block that stays whatever is taken from its sides, as a share of its least width */
+const MIDDLE = 0.3;
 
 /**
- * Signed distance to standing blocks, at a place given across their cracks. `under` is where each ends
- * below, if it does; `gone` is how much of their faces is lost, and `crack` half the gap between two of them.
+ * Signed distance to blocks with what has dropped off them; `here` holds the place across the cracks.
+ * `under` is where each ends below, if it does. Beyond `least` nobody asks.
+ *
+ * What is gone at a place is asked at the spot of the outside that lies straight out from the block's
+ * middle through it. So a place that is still rock has rock all the way in to the middle, and nothing hangs.
  */
-function blocksAt( g: Ground, b: Blocks, under: Float64Array | null, sa: number, y: number, sb: number, gone: number, crack: number ): number {
+function wornAt( g: Ground, b: Blocks, under: Float64Array | null, x: number, y: number, z: number, width: number, least: number ): number {
 
-	const c = g.set.rock.cracks!, { stands } = b, i = c.index( 0, sa ) - b.i0, j = c.index( 1, sb ) - b.j0;
-	let best = Infinity;
+	const c = g.set.rock.cracks!, sa = here[ 0 ], sb = here[ 1 ], i = c.index( 0, sa ) - b.i0, j = c.index( 1, sb ) - b.j0;
+	// a crack is as wide as one can just make out from close by, and from further off it is not there
+	const crack = width > 1.6 ? 0 : Math.max( 0.5, 0.85 * width );
+	let best = least;
 	for ( let v = j - 1; v <= j + 1; v ++ ) for ( let u = i - 1; u <= i + 1; u ++ ) {
 
 		if ( u < 0 || v < 0 || u >= b.w || v >= b.h ) continue;
 		const q = v * b.w + u;
-		if ( ! stands[ q ] ) continue;
+		if ( ! b.stands[ q ] ) continue;
 		const a0 = c.line( 0, b.i0 + u ), a1 = c.line( 0, b.i0 + u + 1 ), b0 = c.line( 1, b.j0 + v ), b1 = c.line( 1, b.j0 + v + 1 );
-		const top = level( b, q, u, v, ( sa - a0 ) / ( a1 - a0 ), ( sb - b0 ) / ( b1 - b0 ) );
-		let d = y - top + 0.5 * gone;
-		if ( under ) d = roundMax( d, under[ q ] - y + gone, 2 );
-		for ( let e = 0; e < 4; e ++ ) {
+		const top = level( b, q, u, v, ( sa - a0 ) / ( a1 - a0 ), ( sb - b0 ) / ( b1 - b0 ) ), end = under ? under[ q ] : - Infinity;
+		const half = 0.5 * Math.min( a1 - a0, b1 - b0, b.top[ q ] - end );
+		inward[ 0 ] = sa - a0; inward[ 1 ] = a1 - sa; inward[ 2 ] = sb - b0; inward[ 3 ] = b1 - sb;
+		let d = blockAt( b, under, q, y, top, 0, 0 );
+		if ( width < CLOSE && d > - half && d < Math.min( best + 1, 4 ) ) {
 
-			const foot = b.foot[ 4 * q + e ];
-			const inward = e === 0 ? sa - a0 : e === 1 ? a1 - sa : e === 2 ? sb - b0 : b1 - sb;
-			const o = beside( b, q, e ), most = 0.24 * ( e < 2 ? a1 - a0 : b1 - b0 );
-			let air = y - foot;
-			// a neighbour that ends above this height leaves the side free below it
-			if ( under && stands[ o ] ) air = Math.max( air, under[ o ] - y );
-			if ( air < - 4 || ( foot > b.top[ q ] - 1.5 && ! ( under && stands[ o ] && under[ o ] > y ) ) ) {
+			const ca = clamp( sa, a0 + half, a1 - half ), cb = clamp( sb, b0 + half, b1 - half ), cy = Math.max( end + half, Math.min( y, b.top[ q ] - half ) );
+			const m = Math.max( Math.abs( sa - ca ), Math.abs( sb - cb ), Math.abs( y - cy ) );
+			if ( m > MIDDLE * half ) {
 
-				if ( inward < 0 ) d = Math.max( d, - inward );
-				continue;
+				const f = half / m, oa = ca + f * ( sa - ca ), ob = cb + f * ( sb - cb );
+				c.step( oa - sa, ob - sb, moved );
+				spot.x = x + moved[ 0 ];
+				spot.y = cy + f * ( y - cy );
+				spot.z = z + moved[ 1 ];
+				spot.i = b.i0 + u;
+				spot.j = b.j0 + v;
+				spot.u = ( oa - a0 ) / ( a1 - a0 );
+				spot.v = ( ob - b0 ) / ( b1 - b0 );
+				d = Math.min( blockAt( b, under, q, y, top, lost( g, spot, width ), crack ), m - MIDDLE * half );
 
 			}
-			d = roundMax( d, Math.min( Math.min( gone, most ) + ( stands[ o ] ? crack : 0 ) - inward, air ), 3.4 );
 
 		}
 		if ( d < best ) best = d;
 
 	}
 	return best;
+
+}
+
+/** Signed distance to one block, `inward` from its sides: `gone` is how much of its outside is lost, and `crack` half the gap to a neighbour. */
+function blockAt( b: Blocks, under: Float64Array | null, q: number, y: number, top: number, gone: number, crack: number ): number {
+
+	let d = y - top + 0.5 * gone;
+	if ( under ) d = roundMax( d, under[ q ] - y + gone, 2 );
+	for ( let e = 0; e < 4; e ++ ) {
+
+		const foot = b.foot[ 4 * q + e ], o = beside( b, q, e ), beyond = under && b.stands[ o ] ? under[ o ] : - Infinity;
+		// a neighbour that ends above this height leaves the side free below it
+		const air = Math.max( y - foot, beyond - y );
+		if ( air < - 4 || ( foot > b.top[ q ] - 1.5 && beyond <= y ) ) {
+
+			if ( inward[ e ] < 0 ) d = Math.max( d, - inward[ e ] );
+			continue;
+
+		}
+		const most = 0.24 * ( e < 2 ? inward[ 0 ] + inward[ 1 ] : inward[ 2 ] + inward[ 3 ] );
+		d = roundMax( d, Math.min( Math.min( gone, most ) + ( b.stands[ o ] ? crack : 0 ) - inward[ e ], air ), 3.4 );
+
+	}
+	return d;
 
 }
 
