@@ -33,6 +33,11 @@ const BALL = { roll: 0, phase: [ 43, 28 ], relief: 2.5, dark: [ 0.035, 0.1, 0.1 
 const SENDS = [ [ 385, 0.84 ], [ 450, 0.92 ], [ 550, 1 ], [ 650, 1.06 ], [ 715, 1.09 ] ] as const;
 /** How much of the air's reddening its light is spared: it stands so low that it would light the night yellow. */
 const COLD = 0.85;
+/**
+ * The sky across from it is so much darker than moonlit air: there the stars stand on near black, and the clouds, which it lights
+ * from the front, are the brightest of all. In plain air they are hardly brighter than a blue sky, to an eye that sees blue best.
+ */
+const FAR_SIDE = 0.25;
 /** The places of its face that stand for all of it, evenly spread. */
 const SPOTS = Array.from( { length: PLACES }, ( _, k ) => [ Math.sqrt( ( k + 0.5 ) / PLACES ) * Math.cos( k * 2.399963 ), Math.sqrt( ( k + 0.5 ) / PLACES ) * Math.sin( k * 2.399963 ) ] as const );
 
@@ -92,7 +97,7 @@ export class Moon {
 		const { way, wide, bright, lamp } = look, half = wide / 2 * RAD, over = side( way ), up = cross( over, way ), of = await this.sharesOf( { ...BALL, ...look } );
 		const lost = ( w: number ) => 1.24062e-3 * ( w * 1e-3 ) ** - 4 * 8 + air.haze * air.low * ( w / 550 ) ** - air.slope, slant = 1 / Math.max( way[ 2 ], 0.12 );
 		return {
-			way, light: WAVES.map( ( w ) => along( SENDS, w ) * Math.exp( COLD * slant * ( lost( w ) - lost( 550 ) ) ) * 0.5 * bright * lamp * Math.sin( half ) ** 2 ),
+			way, far: FAR_SIDE, light: WAVES.map( ( w ) => along( SENDS, w ) * Math.exp( COLD * slant * ( lost( w ) - lost( 550 ) ) ) * 0.5 * bright * lamp * Math.sin( half ) ** 2 ),
 			parts: SPOTS.map( ( [ x, y ], k ) => {
 
 				const d = way.map( ( v, q ) => v + ( over[ q ] * x + up[ q ] * y ) * Math.tan( half ) ), l = Math.hypot( ...d );

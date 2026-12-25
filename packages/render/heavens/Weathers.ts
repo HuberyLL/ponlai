@@ -10,6 +10,7 @@
 import type { Air } from '../clouds/Air.ts';
 import type { Cloud, Sheet, Shower } from '../clouds/Clouds.ts';
 import { Roster, hash, mixed, type Library, type Up, type Weather } from '../clouds/Roster.ts';
+import { MOON } from './Day.ts';
 import { airAt, step } from './Hours.ts';
 
 type V2 = readonly [ number, number ];
@@ -67,19 +68,41 @@ const stormy = ( { drops }: SkyKind ) => step( 1, 2, drops );
 /** How little warm air the ground still sends up, by the sun's height: 1 from sunset to sunrise. */
 const calm = ( high: number ) => 1 - step( - 2, 13, high );
 
+/** How far the night is on: the great moon lights the world. */
+const moonlit = ( high: number ) => step( - 5, - 11, high );
+
 /**
  * What the hour does to heaped clouds: as the sun goes the ground sends nothing up any more, and what is left sinks, spreads and
- * thins; at night only that is there. Under a closed sky the hour makes no difference.
+ * thins. Later the sea, warmer than the air by then, sends up new ones, softer at the edges than the day's. Under a closed sky the
+ * hour makes no difference.
  */
 function lowAt( { low, dark }: SkyKind, high: number ): Weather {
 
 	const f = calm( high ) * ( 1 - shut( dark ) );
 	if ( f <= 0 ) return low;
-	const fewer = ( [ many, from, to ]: Weather[ 'banks' ], share: number ) => [ many * share, from, to ] as const;
-	return mixed( low, {
-		...low, banks: fewer( low.banks, 0.75 ), heaps: fewer( low.heaps, 0.6 ), puffs: fewer( low.puffs, 0.5 ),
+	const some = ( [ many, from, to ]: Weather[ 'banks' ], share: number ) => [ many * share, from, to ] as const;
+	const dusk = {
+		...low, banks: some( low.banks, 0.75 ), heaps: some( low.heaps, 0.6 ), puffs: some( low.puffs, 0.5 ),
 		tall: 0, crisp: 0, rough: 0.2, flat: low.flat * 0.55, spread: low.spread * 1.45, faint: low.faint * 0.08, torn: Math.max( low.torn, 0.3 ), loose: 1,
-	}, f );
+	};
+	const night = {
+		...low, banks: some( low.banks, 0.9 ), heaps: some( low.heaps, 0.8 ), puffs: some( low.puffs, 0.7 ),
+		crisp: low.crisp * 0.6, rough: 0.15, flat: low.flat * 0.9, spread: low.spread * 1.1, faint: low.faint * 0.9, torn: Math.max( low.torn, 0.2 ), loose: 0.35,
+	};
+	return mixed( low, mixed( dusk, night, moonlit( high ) ), f );
+
+}
+
+/**
+ * What is left of a cloud's water where it stands before the great moon at night, 0 to 1. The moon lights a cloud all round it from the
+ * front, and a full one is bright; before its face a full one would be dark with a bright rim, and hide it: there it is a thin
+ * one, and the light comes through.
+ */
+function beforeMoon( { at: [ x, y, z ], tall, half }: Up ): number {
+
+	const h = z + 1200 * tall, far = Math.hypot( x, y, h ), a = MOON.way * Math.PI / 180, e = MOON.up * Math.PI / 180;
+	const off = Math.acos( Math.min( ( ( x * Math.cos( a ) + y * Math.sin( a ) ) * Math.cos( e ) + h * Math.sin( e ) ) / far, 1 ) ) - Math.atan( half / far );
+	return 0.1 + 0.9 * step( 22, 55, off * 180 / Math.PI );
 
 }
 
@@ -163,8 +186,8 @@ export class Skies {
 		this.low = new Roster( { ...shared, seed, weather: ( t ) => lowAt( this.kind( t ), options.sun( t ) ) } );
 		this.over = new Roster( { ...shared, seed: seed + 501, reach: 90e3, weather: ( t ) => {
 
-			const { over } = this.kind( t ), f = calm( options.sun( t ) );
-			return { ...over, faint: over.faint * ( 1 - 0.85 * f ), torn: Math.max( over.torn, 0.3 * f ), loose: f };
+			const { over } = this.kind( t ), high = options.sun( t ), f = calm( high ), n = moonlit( high );
+			return { ...over, faint: over.faint * ( 1 - ( 0.85 - 0.45 * n ) * f ), torn: Math.max( over.torn, 0.3 * f ), loose: f };
 
 		} } );
 
@@ -180,9 +203,10 @@ export class Skies {
 	/** All that is up at a time. `still`: every cloud at one of its grown moments, and none between two. */
 	at( t: number, still = false ): Above {
 
-		const kind = this.kind( t ), high = this.options.sun( t );
+		const kind = this.kind( t ), high = this.options.sun( t ), night = moonlit( high ) * ( 1 - shut( kind.dark ) );
+		const thinned = ( up: Up ): Up => night > 0 ? { ...up, faint: up.faint * ( 1 - night * ( 1 - beforeMoon( up ) ) ) } : up;
 		return {
-			kind, under: { high: kind.low.base + 200, share: shut( kind.dark ) }, air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 }, clouds: [ ...this.low.at( t, still ), ...this.over.at( t, still ) ].map( placed ),
+			kind, under: { high: kind.low.base + 200, share: shut( kind.dark ) }, air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 }, clouds: [ ...this.low.at( t, still ), ...this.over.at( t, still ) ].map( ( up ) => placed( thinned( up ) ) ),
 			sheets: ( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), showers: this.showers( t, kind ),
 		};
 

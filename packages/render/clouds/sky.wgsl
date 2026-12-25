@@ -17,7 +17,7 @@ struct Sky {
 	eaten: vec4f,			// 1/km that haze takes, not turns
 	sun: vec4f,				// the sun's light over the air, by band
 	ground: vec4f,			// how much the ground sends back
-	way: vec4f,				// where the sun stands; w: the size of its disc (cosine), or 1 for none
+	way: vec4f,				// where the sun stands; w: for clear.wgsl, how bright the far side of the sky is beside plain air
 	low: f32,				// km, the height in which the haze falls to a third
 	lean: f32,				// the haze's mean cosine
 	eye: f32,				// km over the sea

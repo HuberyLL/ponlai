@@ -16,6 +16,8 @@ export interface SkyLamp {
 	way: readonly [ number, number, number ];
 	/** its light by band, the sun's being 1 */
 	light?: number | readonly number[];
+	/** how bright the air on the far side of the sky from it is, beside plain air: 1 if left out */
+	far?: number;
 	/** the parts of a wide one: where each stands and its share of the light. Lighting the ground or a cloud it is one lamp; the air takes its light from all of them. */
 	parts?: readonly { way: SkyLamp[ 'way' ]; share: number }[];
 }
@@ -95,8 +97,8 @@ export class ClearSky {
 		const { kit, smooth, through, many, round, deep, down, leaves } = this, step = ( name: string ) => kit.compute( `sky, ${ name }`, shader( 'clear.wgsl' ), name ), lay = ( name: string ) => kit.compute( `sky, lay ${ name }`, shader( 'lay.wgsl' ), name );
 		this.spent.splice( 0 ).forEach( ( b ) => b.destroy() );
 		kit.submit( 'sky, empty', ( encoder ) => [ round, deep, down, leaves ].forEach( ( b ) => encoder.clearBuffer( b ) ) );
-		const by = ( way: SkyLamp[ 'way' ], light: SkyLamp[ 'light' ], share: number, first: boolean ) => through.map( ( _, b ) => this.numbers( way, light, unit / share, lamps[ 0 ].way, first, b, air, eye ) );
-		const numbers = lamps.map( ( { way, light }, n ) => by( way, light, 1, n === 0 ) ), parts = lamps.map( ( { light, parts: all }, n ) => all ? all.map( ( { way, share }, k ) => by( way, light, share, n === 0 && k === 0 ) ) : [ numbers[ n ] ] );
+		const by = ( way: SkyLamp[ 'way' ], { light, far = 1 }: SkyLamp, share: number, first: boolean ) => through.map( ( _, b ) => this.numbers( [ ...way, far ], light, unit / share, lamps[ 0 ].way, first, b, air, eye ) );
+		const numbers = lamps.map( ( lamp, n ) => by( lamp.way, lamp, 1, n === 0 ) ), parts = lamps.map( ( lamp, n ) => lamp.parts?.map( ( { way, share }, k ) => by( way, lamp, share, n === 0 && k === 0 ) ) ?? [ numbers[ n ] ] );
 		kit.computing( 'sky, tables', ( pass ) => through.forEach( ( t, b ) => step( 'make_through' ).run( pass, { S: numbers[ 0 ][ b ].S, table_out: t }, ceil( THROUGH[ 0 ], 8 ), ceil( THROUGH[ 1 ], 8 ) ) ) );
 		kit.computing( 'sky, turned often', ( pass ) => through.forEach( ( t, b ) => step( 'make_many' ).run( pass, { S: numbers[ 0 ][ b ].S, smooth_: smooth, through: t, table_out: many[ b ] }, ceil( MANY[ 0 ], 4 ), ceil( MANY[ 1 ], 4 ) ) ) );
 		kit.computing( 'sky, light', ( pass ) => numbers.forEach( ( one, n ) => one.forEach( ( { S, M }, b ) => {
@@ -123,13 +125,13 @@ export class ClearSky {
 
 	}
 
-	private numbers( way: SkyLamp[ 'way' ], light: SkyLamp[ 'light' ], unit: number, turn: SkyLamp[ 'way' ], first: boolean, b: number, air: Air, high: number ): { S: GpuBuffer; M: GpuBuffer } {
+	private numbers( way: readonly number[], light: SkyLamp[ 'light' ], unit: number, turn: SkyLamp[ 'way' ], first: boolean, b: number, air: Air, high: number ): { S: GpuBuffer; M: GpuBuffer } {
 
 		const four = ( f: ( w: number, k: number ) => number ) => [ 0, 1, 2, 3 ].map( ( i ) => f( WAVES[ 4 * b + i ], 4 * b + i ) );
 		const haze = ( w: number ) => air.haze * ( w / 550 ) ** - air.slope, S = new ArrayBuffer( 160 ), f = new Float32Array( S );
 		f.set( [
 			...four( ( w ) => 1.24062e-6 * ( w * 1e-3 ) ** - 4 * 1e3 ), ...four( haze ), ...four( ( w ) => air.ozone * 2.687e20 / 15000 * told( OZONE, w ) * 1e3 ), ...four( ( w ) => haze( w ) * air.eaten ),
-			...four( ( _, k ) => SUNS[ k ] * ( typeof light === 'object' ? light[ k ] : light ?? 1 ) / unit ), ...four( () => air.ground ), ...way, 1, air.low, air.lean, high,
+			...four( ( _, k ) => SUNS[ k ] * ( typeof light === 'object' ? light[ k ] : light ?? 1 ) / unit ), ...four( () => air.ground ), ...way, air.low, air.lean, high,
 		] );
 		new Uint32Array( S )[ 31 ] = 96;
 		f.set( [ 0, 0, 20, 4, ...four( ( w ) => air.dust * ( w / 550 ) ** - 1.2 ) ], 32 );

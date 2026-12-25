@@ -26,6 +26,9 @@ const HIGHEST = 15.0;		// km
 // Finest at the horizon, on both sides of it.
 fn leaning( v: f32 ) -> f32 { let y = 2.0 * v - 1.0; return sign( y ) * y * y * 0.5 * PI; }
 
+// How bright the air is beside plain air: on the far side of the sky from a lamp it may be darker.
+fn away( d: vec3f ) -> f32 { return mix( S.way.w, 1.0, smoothstep( - 0.34, 0.77, dot( d, S.way.xyz ) ) ); }
+
 fn coloured( l: vec4f ) -> vec3f { return vec3f( dot( l, M.red ), dot( l, M.green ), dot( l, M.blue ) ); }
 
 // The whole round: across, the way from east by north; down, from straight down to straight up.
@@ -39,7 +42,7 @@ fn all_round( @builtin( global_invocation_id ) g: vec3u ) {
 	let r = FOOT + S.eye;
 	let far = far_of( r, d.z );
 	let w = walk( r, d, far, S.steps, 0u );
-	var l = w.light;
+	var l = w.light * away( d );
 
 	if ( meets_ground( r, d.z ) >= 0.0 ) {
 
@@ -65,7 +68,7 @@ fn up_to( @builtin( global_invocation_id ) g: vec3u ) {
 	let r = FOOT + max( S.eye, 0.002 );
 	let w = walk( r, d, min( u * u * REACH, far_of( r, d.z ) ), S.steps, 0u );
 	let i = ( g.z * AIR.y + g.y ) * AIR.x + g.x;
-	sum[ 2u * i ] += vec4f( coloured( w.light * S.sun ), 0.0 );
+	sum[ 2u * i ] += vec4f( coloured( w.light * S.sun ) * away( d ), 0.0 );
 	sum[ 2u * i + 1u ] += vec4f( coloured( w.left * M.plain ) * M.white.xyz * M.white.w, 0.0 );
 
 }

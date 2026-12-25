@@ -66,9 +66,9 @@ const SET: Light = { ...PLAIN, most: 7, mean: 0.9, ev: 4.6, wb: [ 1.18, 1, 1.58 
 // the whole world goes violet for a minute
 const DUSK: Light = { ...PLAIN, mean: 0.27, ev: 7.1, wb: [ 2.3, 1, 4.9 ], cyan: 0.12, deep: 0.12, con: 1.12, gold: 0.1 };
 const DIM: Light = { ...CLOSED, most: 13.5, mean: 0.2, ev: 7.9, wb: [ 0.76, 0.85, 1.85 ], cyan: 0.12, deep: 0.1, pale: 0.1, dusk: 1 };
-// every night, lit by the great moon, by coloured light or by nothing: under an open sky the lens stays as it is, whichever way it
-// looks, and only under a closed one does it open further; what is dim is deep blue, what is bright has its own colour
-const NIGHT: Light = { ...PLAIN, mean: 0.0287, most: 5.1, least: 2.52, ev: 2.52, rods: [ 0.128, 0.934, 4.22 ], own: 0.85, to: 1.1, keen: 22, pale: 0.045, con: 0.98, dusk: 1.18, bloom: 0.1 };
+// every night, lit by the great moon, by coloured light or by nothing: under an open sky the lens stays nearly as it is, a little
+// wider where the moon is behind it, and only under a closed one does it open further; what is dim is deep blue, what is bright has its own colour
+const NIGHT: Light = { ...PLAIN, mean: 0.06, most: 3.3, least: 2.52, ev: 2.52, rods: [ 0.128, 0.934, 4.22 ], own: 0.85, to: 1.1, keen: 22, pale: 0.045, con: 0.98, dusk: 1.18, bloom: 0.1 };
 // the same under a closed sky: no disc and no bright rim in it, so its even blue has to be brighter, and it is a calmer one. A storm is darker still, and the lens opens for it
 const SHUT: Light = { ...NIGHT, mean: 0.15, most: 8.4, rods: [ 0.32, 1, 2.5 ] };
 // how far a lens opens at most, by the sun's height: a little further than under the plain sky of that hour. Thick cloud with a strip of light under it stays dark, and the strip stays light

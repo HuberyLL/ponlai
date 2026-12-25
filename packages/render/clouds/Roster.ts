@@ -60,6 +60,8 @@ export interface Up {
 	/** m, the side of the block of eddies that folds it; and how far they have risen by now */
 	eddy: number;
 	rise: number;
+	/** m from its middle to its rim, more or less */
+	half: number;
 }
 
 type Kind = 'banks' | 'heaps' | 'puffs';
@@ -229,7 +231,7 @@ export class Roster {
 
 		const { now, life } = b, p = age * ( life.t.length - 1 ), page = still ? Math.min( Math.floor( p + 0.5 ), life.t.length - 1 ) : p;
 		return {
-			life, page, at: [ x, y, now.base - FOOT * b.tall + b.high ], turn: b.turn * 2 * Math.PI, flip: Math.floor( b.turn * 997 ) % 2 ? 1 : - 1, wide: b.size, tall: b.tall, rough: now.rough, knob: 0.2,
+			life, page, half: KINDS[ kind ].side / 2 * b.size, at: [ x, y, now.base - FOOT * b.tall + b.high ], turn: b.turn * 2 * Math.PI, flip: Math.floor( b.turn * 997 ) % 2 ? 1 : - 1, wide: b.size, tall: b.tall, rough: now.rough, knob: 0.2,
 			// it comes out of nothing, first where it is thickest, and goes as it came
 			wet: now.wet - ( still ? 0 : ( SLIGHT + now.wet ) * ( 1 - step( 0, 0.07, age ) + step( 0.92, 1, age ) ) ),
 			// old clouds lose their firm edges, then their water
