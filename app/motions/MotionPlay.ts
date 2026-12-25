@@ -62,7 +62,7 @@ export const waysOf = ( { library: { ways, runs } }: Choice ): string[] => ways.
 export const shownBy = ( way: string, own: Choice, further: Choice ): Choice => waysOf( own ).includes( way ) ? own : further;
 
 /** The point `far` along a way whose corners are `wide` times as far apart. */
-function along( { by }: Way, far: number, wide: number, out: Float64Array ): void {
+function along( { by }: Way, far: number, wide: number, out: Float64Array | number[] ): void {
 
 	let left = Math.max( far, 0 ), [ x, z ] = by[ 0 ];
 	for ( const [ a, b ] of by.slice( 1 ) ) {
@@ -143,11 +143,12 @@ export class MotionPlay {
 	}
 
 	/** Where it is to be some seconds after a time: on, as far as it has been sent by then. */
-	private place( s: number, ahead: number, out: Float64Array ): void {
+	place<Out extends Float64Array | number[]>( s: number, ahead: number, out: Out ): Out {
 
 		const { off, lead, pace, wide } = this;
 		if ( s < off ) along( THERE, s < lead ? 0 : ( s + ahead - lead ) * pace, wide, out );
 		else along( this.round, ( s + ahead - off ) * pace, wide, out );
+		return out;
 
 	}
 
