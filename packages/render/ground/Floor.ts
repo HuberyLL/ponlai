@@ -85,6 +85,8 @@ export const LIE_VALUES = 3;
 
 /** How many times as far as its numbers say anything is heaped at the foot of a rock. */
 const REACH = 4.5;
+/** Over how many times as far, to either side, the wind's way there is felt. */
+const FELT = 1.6;
 /** How far loose ground stays below the face of bare rock, metres. */
 const UNDER_ROCK = 1.2;
 
@@ -96,6 +98,8 @@ export class Floor implements Under {
 	private readonly land: Land;
 	private readonly seed: number;
 	private readonly s: number;
+	/** how far up the highest waves run, metres; 0 where there is no water */
+	private readonly surf: number;
 	private readonly rocks: readonly Standing[];
 	private readonly strewn: Strewn;
 	private readonly skins: readonly Skin[];
@@ -112,6 +116,7 @@ export class Floor implements Under {
 		this.land = land;
 		this.seed = seed;
 		this.s = chance( seed, 5 ) * 100;
+		this.surf = land.water === undefined ? 0 : numbers.drift[ 1 ].up * ( land.waves ?? WAVES );
 		this.rocks = rocks;
 		this.part = new Float64Array( numbers.surfaces.length );
 		this.strewn = new Strewn( numbers.stones, kinds, seed, this );
@@ -189,7 +194,7 @@ export class Floor implements Under {
 
 		}
 		// (sand that waves run over is planed by them: whatever corner the land has at the water's edge, none is left in it)
-		if ( this.land.water !== undefined ) y += at.low * ( 1 - at.washed ) * ( 1 - smoothstep( 1, 3, Math.abs( at.over ) / ( this.numbers.drift[ 1 ].up * ( this.land.waves ?? WAVES ) ) ) ) * ( 1 - smoothstep( 0.25, 0.6, Math.abs( at.low ) ) );
+		if ( this.surf > 0 ) y += at.low * ( 1 - at.washed ) * ( 1 - smoothstep( 1, 3, Math.abs( at.over ) / this.surf ) ) * ( 1 - smoothstep( 0.25, 0.6, Math.abs( at.low ) ) );
 		if ( at.walked > 0 ) {
 
 			const side = Math.min( 1, at.walked / 0.4 );
@@ -205,14 +210,17 @@ export class Floor implements Under {
 	}
 
 	/** What is heaped at the foot of the rocks that stand on the land, metres: high and drawn out behind them, low before them
-	 * with a trough round it, and nowhere even, so that no rock meets the ground in a line. */
+	 * with a trough round it, and nowhere even, so that no rock meets the ground in a line. Waves take away most of what the
+	 * wind has heaped. */
 	private bank( x: number, y: number, z: number ): number {
 
 		const { foot: [ high, out ], wind } = this.numbers, { s } = this, d = Math.max( 0, this.far( x, y, z ) );
 		if ( d > REACH * out ) return 0;
-		const e = 0.1, a = this.far( x + e, y, z ) - this.far( x - e, y, z ), b = this.far( x, y, z + e ) - this.far( x, y, z - e ), lee = smoothstep( - 0.4, 1, ( a * Math.cos( wind ) + b * Math.sin( wind ) ) / ( Math.hypot( a, b ) || 1 ) );
+		// (felt over a stretch and not at the point: half way between two rocks the nearer one is suddenly the other, and the ground would jump there)
+		const u = Math.cos( wind ) * FELT * out, v = Math.sin( wind ) * FELT * out, lee = smoothstep( - 0.4, 1, ( this.far( x + u, y, z + v ) - this.far( x - u, y, z - v ) ) / ( 2 * FELT * out ) );
+		const left = this.surf > 0 ? smoothstep( 0, 1, ( y - this.land.water! ) / this.surf ) : 1;
 		const way = d / out, tail = Math.exp( - way / ( 0.6 + 1.2 * lee ) ), uneven = 1 + 1.2 * noise3( x / out / 2.4 + s, 1.7, z / out / 2.4 );
-		return high * smoothstep( REACH, 0.6 * REACH, way ) * ( ( 0.45 + 1.1 * lee ) * tail * uneven - 0.4 * ( 1 - lee ) * Math.exp( - ( ( ( way - 0.75 ) / 0.45 ) ** 2 ) ) );
+		return high * smoothstep( REACH, 0.6 * REACH, way ) * ( ( 0.45 + 1.1 * lee ) * ( 0.2 + 0.8 * left ) * tail * uneven - 0.4 * ( 1 - lee ) * Math.exp( - ( ( ( way - 0.75 ) / 0.45 ) ** 2 ) ) );
 
 	}
 
