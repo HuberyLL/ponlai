@@ -1,5 +1,6 @@
 // The stones that lie on loose ground, laid from the largest down: few large, many small, each at rest on the
-// ground or on larger ones and part sunk.
+// ground or on larger ones and part sunk. One that comes down on the side of a larger one slides off it until something
+// holds it; else it would hang there with nothing below.
 //
 // A stone's place depends on the seed, the land and the larger stones near it, so any part of the ground may be
 // laid alone. Stones longer than about two centimetres are stones, grown as rock is (Stones.ts); what is smaller
@@ -51,8 +52,9 @@ export interface Laid {
 	scale: number;
 	/** half its length, height and breadth, metres */
 	half: readonly [ number, number, number ];
-	/** how wet its place is */
+	/** how wet its place is, and the height up to which the stone is, metres: what stands out of the water is dry on top */
 	wet: number;
+	line: number;
 }
 
 /** The ground as the stones see it. */
@@ -85,7 +87,12 @@ export const stoneSeed = ( set: number, length: number, which: number ): number 
 // this much of the one before, so half is a little over two sizes down)
 const FULL = 0.8, NEXT = 0.72;
 
+/** The slope on which a stone still lies still, metres a metre, and how much of its height it sits down into what it lies on,
+ * neither being as smooth as it is reckoned here. */
+const HOLDS = 0.45, SITS = 0.1;
+
 type Near = ( x: number, z: number, r: number ) => Set<Laid>;
+type Slid = Laid & { key: number; slid: boolean };
 
 export class Strewn {
 
@@ -138,7 +145,7 @@ export class Strewn {
 		for ( let c = 0; c < classes.length; c ++ ) {
 
 			// (what lies outside the box still keeps a smaller one inside from its place)
-			const { set, length, cover } = classes[ c ], g = length * 0.95, margin = 2.5 * length + 0.3, laid: Laid[] = [];
+			const { set, length, cover } = classes[ c ], g = length * 0.95, margin = 3 * length + 0.3, laid: Slid[] = [];
 			for ( let i = Math.floor( ( box[ 0 ] - margin ) / g ); i <= ( box[ 1 ] + margin ) / g; i ++ ) for ( let j = Math.floor( ( box[ 2 ] - margin ) / g ); j <= ( box[ 3 ] + margin ) / g; j ++ ) {
 
 				const s = this.place( set, length, cover, g, mix( mix( mix( this.seed, 977 + c * 131 + set ), i ), j ), i, j, near );
@@ -146,13 +153,18 @@ export class Strewn {
 
 			}
 			if ( laid.length === 0 ) continue;
-			// (stones of one size do not see each other: they keep to their own squares)
-			const kept = new Map<number, Laid[]>(), most = laid.reduce( ( r, s ) => Math.max( r, s.half[ 0 ], s.half[ 2 ] ), 0 ), cell = Math.max( 2 * most, 0.02 );
+			// (stones of one size do not see each other: they keep to their own squares, and where two have slid together the one
+			// with the lower key stays, whichever was laid first)
+			const kept = new Map<number, Laid[]>(), all = new Map<number, Slid[]>(), most = laid.reduce( ( r, s ) => Math.max( r, s.half[ 0 ], s.half[ 2 ] ), 0 ), cell = Math.max( 2 * most, 0.02 );
+			const square = ( s: Laid ): number => Math.floor( s.x / cell ) * 65536 + Math.floor( s.z / cell ), into = <T>( map: Map<number, T[]>, k: number, s: T ): void => { const l = map.get( k ); if ( l ) l.push( s ); else map.set( k, [ s ] ); };
+			for ( const s of laid ) into( all, square( s ), s );
 			for ( const s of laid ) {
 
-				const k = Math.floor( s.x / cell ) * 65536 + Math.floor( s.z / cell ), l = kept.get( k ), r = Math.max( s.half[ 0 ], s.half[ 2 ] );
-				if ( l ) l.push( s );
-				else kept.set( k, [ s ] );
+				const k = square( s ), r = Math.max( s.half[ 0 ], s.half[ 2 ] );
+				let stays = true;
+				for ( let a = - 1; a < 2 && stays; a ++ ) for ( let b = - 1; b < 2 && stays; b ++ ) for ( const o of all.get( k + a * 65536 + b ) ?? [] ) if ( o.key < s.key && ( o.slid || s.slid ) && Math.abs( o.y - s.y ) < 0.8 * ( o.half[ 1 ] + s.half[ 1 ] ) && Math.hypot( o.x - s.x, o.z - s.z ) < 0.4 * ( o.half[ 0 ] + o.half[ 2 ] + s.half[ 0 ] + s.half[ 2 ] ) ) stays = false;
+				if ( ! stays ) continue;
+				into( kept, k, s );
 				if ( s.x > box[ 0 ] - r && s.x < box[ 1 ] + r && s.z > box[ 2 ] - r && s.z < box[ 3 ] + r ) out.push( s );
 
 			}
@@ -163,9 +175,11 @@ export class Strewn {
 
 	}
 
-	private place( set: number, length: number, cover: number, g: number, key: number, i: number, j: number, near: Near ): Laid | null {
+	private place( set: number, length: number, cover: number, g: number, key: number, i: number, j: number, near: Near ): Slid | null {
 
-		const n = this.sets[ set ], { under } = this, x = ( i + 0.5 + 0.55 * ( chance( key, 1 ) - 0.5 ) ) * g, z = ( j + 0.5 + 0.55 * ( chance( key, 2 ) - 0.5 ) ) * g, s = this.s + set * 9.1, pick = chance( key, 3 );
+		const n = this.sets[ set ], { under } = this;
+		let x = ( i + 0.5 + 0.55 * ( chance( key, 1 ) - 0.5 ) ) * g, z = ( j + 0.5 + 0.55 * ( chance( key, 2 ) - 0.5 ) ) * g;
+		const s = this.s + set * 9.1, pick = chance( key, 3 );
 		// (a stone fills a little over half of its square)
 		let here = cover / 0.55;
 		if ( n.gather[ 1 ] > 0 ) here *= Math.max( 0, 1 + 2.6 * n.gather[ 1 ] * noise3( x / n.gather[ 0 ] + s, s, z / n.gather[ 0 ] - s ) );
@@ -181,11 +195,12 @@ export class Strewn {
 		let which = 0;
 		for ( let k = 1; k < n.grown.length; k ++ ) if ( Math.abs( Math.log( n.grown[ k ] / L ) ) < Math.abs( Math.log( n.grown[ which ] / L ) ) ) which = k;
 		const v = Math.floor( chance( key, 5 ) * n.each ), one = halfOf( this.kinds[ set ], stoneSeed( set, which, v ) ), scale = L / n.grown[ which ], unit = n.grown[ which ] / 2 / this.kinds[ set ].half[ 0 ] * scale;
-		const half = [ one[ 0 ] * unit * FULL, one[ 1 ] * unit * 0.95, one[ 2 ] * unit * FULL ] as const, r = ( half[ 0 ] + half[ 2 ] ) / 2, turn = chance( key, 6 ) * Math.PI * 2, ground = under.base( x, z );
+		const half = [ one[ 0 ] * unit * FULL, one[ 1 ] * unit * 0.95, one[ 2 ] * unit * FULL ] as const, r = ( half[ 0 ] + half[ 2 ] ) / 2, turn = chance( key, 6 ) * Math.PI * 2;
+		let ground = under.base( x, z );
 		if ( under.clear( x, ground, z ) < 0.6 * r ) return null;
-		const others = [ ...near( x, z, r ) ], close = 1 - 0.5 * n.heaped;
+		// (as far round it as it may slide)
+		const others = [ ...near( x, z, 3 * r ) ], close = 1 - 0.5 * n.heaped;
 		for ( const o of others ) if ( Math.hypot( o.x - x, o.z - z ) < close * ( r + ( o.half[ 0 ] + o.half[ 2 ] ) / 2 ) ) return null;
-		// at rest: as low as the ground and the larger stones let its under side come
 		const top = ( X: number, Z: number ): number => {
 
 			let y = - Infinity;
@@ -198,19 +213,57 @@ export class Strewn {
 			return y;
 
 		};
-		const sunk = n.sunk[ 0 ] + ( n.sunk[ 1 ] - n.sunk[ 0 ] ) * chance( key, 7 ), low = ground + half[ 1 ] * ( 1 - 2 * sunk );
-		let y = low;
-		for ( let k = 0; k < 9; k ++ ) {
+		// at rest: as low as the ground and the larger stones let its under side come, and where that is no steeper than it holds
+		const sunk = n.sunk[ 0 ] + ( n.sunk[ 1 ] - n.sunk[ 0 ] ) * chance( key, 7 ), sits = SITS * half[ 1 ];
+		let low = ground + half[ 1 ] * ( 1 - 2 * sunk );
+		const rest = ( X: number, Z: number ): number => {
 
-			const a = k * 0.785398, d = k === 8 ? 0 : 0.62, h = top( x + Math.cos( a ) * d * r, z + Math.sin( a ) * d * r );
-			y = Math.max( y, h + half[ 1 ] * Math.sqrt( 1 - d * d ) );
+			let y = low;
+			for ( let k = 0; k < 9; k ++ ) {
+
+				const a = k * 0.785398, d = k === 8 ? 0 : 0.62;
+				y = Math.max( y, top( X + Math.cos( a ) * d * r, Z + Math.sin( a ) * d * r ) + half[ 1 ] * Math.sqrt( 1 - d * d ) - sits );
+
+			}
+			return y;
+
+		};
+		let y = rest( x, z ), slid = false;
+		const x0 = x, z0 = z, e = 0.2 * r;
+		for ( let k = 0, step = 0.35 * r; y > low; k ++, step *= 0.9 ) {
+
+			const a = ( rest( x + e, z ) - rest( x - e, z ) ) / 2 / e, b = ( rest( x, z + e ) - rest( x, z - e ) ) / 2 / e, l = Math.hypot( a, b );
+			if ( l < HOLDS ) break;
+			if ( k === 12 ) return null;
+			x -= a / l * step;
+			z -= b / l * step;
+			y = rest( x, z );
+			slid = true;
+
+		}
+		if ( slid ) {
+
+			if ( Math.hypot( x - x0, z - z0 ) > 2 * r || under.clear( x, y, z ) < 0.6 * r ) return null;
+			const now = under.base( x, z );
+			low += now - ground;
+			ground = now;
+			y = rest( x, z );
 
 		}
 		if ( y - low > half[ 1 ] * 2.4 * n.heaped + 1e-6 ) return null;
-		// leaning with what it lies on
-		const e = 0.7 * r, up = ( X: number, Z: number ): number => Math.max( under.base( X, Z ), top( X, Z ) );
-		const lean = [ up( x + e, z ) - up( x - e, z ), up( x, z + e ) - up( x, z - e ) ].map( ( d, k ) => Math.max( - 0.7, Math.min( 0.7, Math.atan2( d, 2 * e ) * 0.85 + 0.24 * ( chance( key, 8 + k ) - 0.5 ) ) ) );
-		return { set, length: which, which: v, x, y, z, turn, lean: [ lean[ 0 ], lean[ 1 ] ], scale, half, wet: under.wet( x, y, z ) };
+		// leaning with what it lies on, which is nothing that stands higher than its own middle
+		const f = 0.7 * r, up = ( X: number, Z: number ): number => Math.max( under.base( X, Z ), Math.min( y, top( X, Z ) ) );
+		const lean = [ up( x + f, z ) - up( x - f, z ), up( x, z + f ) - up( x, z - f ) ].map( ( d, k ) => Math.max( - 0.7, Math.min( 0.7, Math.atan2( d, 2 * f ) * 0.85 + 0.24 * ( chance( key, 8 + k ) - 0.5 ) ) ) );
+		// how far up it is wet: where it is so at its foot, by halves up to the height where it no longer is
+		const foot = Math.max( ground, y - half[ 1 ] ), wet = under.wet( x, foot, z ), all = y + 2 * half[ 1 ];
+		let line = all;
+		if ( wet > 0.5 && under.wet( x, y + half[ 1 ], z ) <= 0.5 ) {
+
+			let a = foot, b = y + half[ 1 ];
+			for ( let k = 0; k < 6; k ++ ) if ( under.wet( x, line = ( a + b ) / 2, z ) > 0.5 ) a = line; else b = line;
+
+		}
+		return { set, length: which, which: v, x, y, z, turn, lean: [ lean[ 0 ], lean[ 1 ] ], scale, half, wet, line, key, slid };
 
 	}
 
