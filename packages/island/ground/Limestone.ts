@@ -57,8 +57,8 @@ export const LIMESTONE_RUBBLE: GroundNumbers = {
 	box: [ - 0.24, 0.24, - 0.16, 0.16, - 0.2, 0.2 ],
 	rock: {
 		mass: {
-			dip: 0.2, toward: 1, joints: [ 0.3, 1.8 ], warp: [ [ 0.35, 0.02, 0.02 ] ],
-			cuts: [ { size: [ 0.13, 0.1, 0.06 ], uneven: 0.95, joined: 0.4, turn: 0.5, lean: 0.25, ragged: true, ends: true, proud: 0.012, loose: 0.018, wander: [ 0.015, 0.2 ], open: [ 0.0006, 0.0012 ], pressed: true } ],
+			dip: 0.2, toward: 1, joints: [ 0.3, 1.8 ], warp: [ [ 0.35, 0.02, 0.02 ], [ 0.09, 0.009, 0.006 ], [ 0.03, 0.0025, 0.002 ] ],
+			cuts: [ { size: [ 0.13, 0.1, 0.06 ], uneven: 0.95, joined: 0.4, turn: 0.5, lean: 0.25, ragged: true, ends: true, proud: 0.012, loose: 0.018, wander: [ 0.015, 0.2 ], open: [ 0.0002, 0.0003 ], pressed: true } ],
 			trim: 0,
 		},
 		wear: { fresh: 0.002, worn: 0.011, share: 0.45, length: 0.2 },

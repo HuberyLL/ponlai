@@ -5,7 +5,7 @@ import type { GroundNumbers } from '../../render/data.ts';
  * crusts, and sand on whatever looks up. */
 const SUNK = ( [
 	{ colour: [ [ 0.115, 0.1, 0.048 ], [ 0.062, 0.058, 0.03 ] ], share: 0.55, cover: 0.82, length: 0.1, gather: [ 0.5, 0.5 ], hollow: 0.3, roughness: 0.95 },
-	{ colour: [ [ 0.33, 0.175, 0.185 ], [ 0.23, 0.11, 0.14 ] ], share: 0.26, cover: 0.8, length: 0.07, gather: [ 0.6, 0.7 ], up: - 0.3, hollow: - 0.3, roughness: 0.8 },
+	{ colour: [ [ 0.31, 0.185, 0.185 ], [ 0.22, 0.12, 0.14 ] ], share: 0.15, cover: 0.8, length: 0.07, gather: [ 0.6, 0.7 ], up: - 0.3, hollow: - 0.3, roughness: 0.8 },
 	{ colour: [ [ 0.17, 0.19, 0.065 ], [ 0.105, 0.13, 0.04 ] ], share: 0.3, cover: 0.7, length: 0.13, gather: [ 0.8, 0.6 ], up: 1, roughness: 0.95 },
 	{ colour: [ [ 0.4, 0.34, 0.2 ], [ 0.3, 0.24, 0.13 ] ], share: 0.18, cover: 0.85, length: 0.15, gather: [ 0.9, 0.8 ], hollow: - 0.5, roughness: 0.85 },
 	{ colour: [ [ 0.54, 0.48, 0.37 ], [ 0.6, 0.53, 0.42 ] ], share: 0.12, cover: 0.85, length: 0.11, up: 1.1, hollow: 1.2, roughness: 0.95 },
@@ -93,8 +93,8 @@ export const REEF_RUBBLE: GroundNumbers = {
 	box: [ - 0.3, 0.3, - 0.18, 0.18, - 0.25, 0.25 ],
 	rock: {
 		mass: {
-			dip: 0.2, toward: 1, joints: [ 0.3, 1.8 ], warp: [ [ 0.35, 0.03, 0.02 ] ],
-			cuts: [ { size: [ 0.16, 0.12, 0.07 ], uneven: 0.95, joined: 0.3, turn: 0.5, lean: 0.2, ragged: true, ends: true, proud: 0.012, loose: 0.015, wander: [ 0.02, 0.2 ], open: [ 0.0012, 0.0015 ], pressed: true } ],
+			dip: 0.2, toward: 1, joints: [ 0.3, 1.8 ], warp: [ [ 0.35, 0.03, 0.02 ], [ 0.09, 0.011, 0.007 ], [ 0.03, 0.003, 0.002 ] ],
+			cuts: [ { size: [ 0.16, 0.12, 0.07 ], uneven: 0.95, joined: 0.3, turn: 0.5, lean: 0.2, ragged: true, ends: true, proud: 0.012, loose: 0.015, wander: [ 0.02, 0.2 ], open: [ 0.0003, 0.0004 ], pressed: true } ],
 			trim: 0,
 		},
 		wear: { fresh: 0.002, worn: 0.007, share: 0.5, length: 0.15 },
@@ -132,8 +132,8 @@ export const DRY_REEF: GroundNumbers = {
 		band: 0.3, differ: 0.16, drift: [ 0.6, 0.22 ], mottle: [ [ 0.16, 0.16 ], [ 0.05, 0.2 ], [ 0.016, 0.18 ], [ 0.005, 0.14 ] ],
 		grime: { colour: [ 0.04, 0.038, 0.03 ], most: 0.9 }, edge: 0.25, top: 0.15,
 		coats: [
-			{ colour: [ [ 0.13, 0.125, 0.1 ], [ 0.045, 0.045, 0.038 ] ], share: 0.32, cover: 0.75, length: 0.11, gather: [ 0.8, 0.7 ], up: - 0.9, hollow: 1, roughness: 0.8 },
-			{ colour: [ [ 0.06, 0.06, 0.05 ], [ 0.03, 0.03, 0.026 ] ], share: 0.26, cover: 0.75, length: 0.045, gather: [ 0.4, 0.6 ], hollow: 0.7, roughness: 0.8 },
+			{ colour: [ [ 0.15, 0.143, 0.115 ], [ 0.05, 0.05, 0.042 ] ], share: 0, cover: 0.8, length: 0.11, gather: [ 0.8, 0.5 ], up: - 1.1, hollow: 1, roughness: 0.8 },
+			{ colour: [ [ 0.1, 0.097, 0.08 ], [ 0.045, 0.045, 0.038 ] ], share: 0.18, cover: 0.7, length: 0.045, gather: [ 0.4, 0.6 ], hollow: 0.7, roughness: 0.8 },
 			{ colour: [ [ 0.5, 0.465, 0.37 ], [ 0.56, 0.525, 0.425 ] ], share: 0.45, cover: 0.6, length: 0.13, up: 0.7, hollow: - 0.4, roughness: 0.9 },
 		],
 		roughness: [ 0.85, 0.4 ],

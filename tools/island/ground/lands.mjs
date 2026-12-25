@@ -99,7 +99,7 @@ const point = ( () => {
 		},
 		rocks: [
 			rock( 'reef', 6, [ 7.6, 0.1, 2.2 ], [ 1.7, 0.6, 1.1 ], 0.3, 0.7 ), rock( 'dry-reef', 2, [ - 2.6, 0.5, - 1.6 ], [ 1.1, 0.5, 0.75 ], 0.35, 0.3 ),
-			rock( 'sunk-reef', 3, [ - 7.6, height( - 7.6, 0.6 ) + 0.16, 0.6 ], [ 1.5, 0.45, 1 ], 0.35, 0.4 ), rock( 'sunk-reef', 4, [ - 6, height( - 6, 3.8 ) + 0.1, 3.8 ], [ 1, 0.4, 0.75 ], 0.3, 1.7 ), rock( 'reef', 9, [ - 9.4, - 0.25, - 2.6 ], [ 1.5, 0.75, 1 ], 0.3, 2.9 ),
+			rock( 'reef', 9, [ - 9.4, - 0.25, - 2.6 ], [ 1.5, 0.75, 1 ], 0.3, 2.9 ),
 		],
 	};
 
@@ -128,12 +128,12 @@ const row = ( water, k = 1 ) => {
 const only = ( name ) => {
 
 	const water = { 'sea-bed': 0.45, 'wet-sand': - 0.05, pebbles: - 0.05 }[ name ], under = { 'reef-rubble': 'dry-sand', 'limestone-rubble': 'soil' }[ name ], all = ( k ) => () => name === k ? 1 : 0;
-	const heap = ( x, z, from, to ) => 1 - smoothstep( from, to, Math.hypot( 0.7 * x, z ) + roll( [ [ 1.6, 0.7 ], [ 0.6, 0.25 ] ], x, z, 29 ) );
+	const heap = ( x, z, from, to ) => 1 - smoothstep( from, to, Math.hypot( 0.4 * x, 0.8 * z ) + roll( [ [ 1.6, 0.7 ], [ 0.6, 0.25 ] ], x, z, 29 ) );
 	return {
 		box: [ - 11, 11, - 9, 9 ],
 		land: {
 			height: ( x, z ) => roll( [ [ 6, 0.3 ], [ 2.2, 0.07 ], [ 0.7, 0.02 ] ], x, z, 9 ) + ( under ? 0.3 * heap( x, z, 0.1, 2.3 ) : 0 ), ...( water === undefined ? {} : { water, waves: name === 'pebbles' ? 0.02 : 0.12 } ),
-			wood: all( 'wood-soil' ), walked: all( 'trodden-soil' ), asked: under ? { [ under ]: () => 1, [ name ]: ( x, z ) => 2.6 * heap( x, z, 0.3, 2.5 ) } : { [ name ]: () => 1 },
+			wood: all( 'wood-soil' ), walked: all( 'trodden-soil' ), asked: under ? { [ under ]: () => 1, [ name ]: ( x, z ) => 2.3 * heap( x, z, - 0.5, 3.8 ) } : { [ name ]: () => 1 },
 		},
 		rocks: [],
 	};
