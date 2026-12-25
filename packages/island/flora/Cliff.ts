@@ -10,9 +10,9 @@ const LEAVES = LAUREL_TREE.surfaces.leaf as Sheet, TWIG = CANOPY_TREE.surfaces.t
 const MOSSES = { moss: CUSHION_MOSS.surfaces.moss, 'moss-stem': CUSHION_MOSS.surfaces[ 'moss-stem' ] };
 
 // ---- the tiered pine (Pinus parviflora, P. hwangshanensis): 7 to 12 m, a dark plated stem, limbs that lie level and carry flat pads of needle tufts with air between them
-const NEEDLE: Blade = { kind: 'blade', surface: 'needle', length: 0.082, width: 0.0021, outline: { widest: 0.4, base: 0.2, tip: 0.35, foot: 0.7 }, rows: 3, columns: 2, bend: { arc: 0.2, wander: 0.06 }, fold: 0.35, ages: { tip: 0.1 }, vary: 0.18 };
+const NEEDLE: Blade = { kind: 'blade', surface: 'needle', length: 0.07, width: 0.0021, outline: { widest: 0.4, base: 0.2, tip: 0.35, foot: 0.7 }, rows: 3, columns: 2, bend: { arc: 0.2, wander: 0.06 }, fold: 0.35, ages: { tip: 0.1 }, vary: 0.18 };
 const NEEDLES: Shoot = {
-	kind: 'shoot', length: 0.17, radius: [ 0.0034, 0.0022 ], surface: 'twig', sides: 5, steps: 6, bend: { arc: - 0.5, wander: 0.16 }, bare: 0.14, rank: 'spiral', count: 66, crowd: 1.2, outline: { widest: 0.65, base: 0.35, tip: 0.3, foot: 0.75, end: 0.8 }, angle: [ 1.2, 0.35 ], light: 0.2, member: NEEDLE, vary: 0.2, aged: - 0.24,
+	kind: 'shoot', length: 0.17, radius: [ 0.0034, 0.0022 ], surface: 'twig', sides: 5, steps: 6, bend: { arc: - 0.5, wander: 0.16 }, bare: 0.14, rank: 'spiral', count: 92, crowd: 1.2, outline: { widest: 0.65, base: 0.35, tip: 0.3, foot: 0.75, end: 0.8 }, angle: [ 1.2, 0.35 ], light: 0.2, member: NEEDLE, vary: 0.2, aged: - 0.24,
 };
 const PINE_SPRAY: Shoot = {
 	kind: 'shoot', length: 0.42, radius: [ 0.0085, 0.004 ], surface: 'twig', sides: 5, steps: 8, bend: { arc: - 0.3, wander: 0.25, waves: 1.3 }, bare: 0.2, rank: 'spiral', count: 9, crowd: 1.15, light: 0.7,
