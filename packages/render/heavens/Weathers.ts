@@ -1,0 +1,246 @@
+// The weathers as one table of numbers, and all that is up in the sky at a moment.
+//
+// A weather is these numbers and nothing else, and between two weathers the numbers lie between theirs.
+// They decide what is born, how damp the layers are and where rain falls. A cloud that is up already
+// lives its own life out (clouds/Roster.ts), and what is to come is over the sea first, for it comes
+// with the wind: so no change is ever seen to jump. All of it is worked out from the seed and the time
+// alone, and any moment can be asked for by itself.
+//
+// Metres and the clouds' own seconds, of which several go by in one of the scene's; x east, y north, z up.
+import type { Air } from '../clouds/Air.ts';
+import type { Cloud, Sheet, Shower } from '../clouds/Clouds.ts';
+import { Roster, hash, mixed, type Library, type Up, type Weather } from '../clouds/Roster.ts';
+import { airAt, step } from './Hours.ts';
+
+type V2 = readonly [ number, number ];
+export type SkyName = 'clear' | 'fair' | 'cloudy' | 'overcast' | 'rain' | 'storm';
+export interface SkyKind {
+	/** the heaped clouds low down, and what has spread above them */
+	low: Weather;
+	over: Weather;
+	/** g/m3 that the dark ragged layer holds more than it was grown with, and the light even one above it; at NONE there is none */
+	dark: number;
+	veil: number;
+	/** how thick the wisps of ice are */
+	ice: number;
+	/** 1/km that the haze turns away over the sea, and km in which it falls to a third */
+	haze: number;
+	thin: number;
+	/** 0: dry, 1: rain, 2: a storm's */
+	drops: number;
+}
+/** The weather over the island at a time: on its way from one to another, or at rest at `to` with `progress` 1. */
+export interface Turn { from: SkyName; to: SkyName; progress: number }
+
+const NONE = - 2.8;
+const LOW: Weather = { banks: [ 0.14, 0.62, 0.97 ], heaps: [ 0.42, 0.5, 0.92 ], puffs: [ 0.45, 0.34, 0.9 ], tall: 0.12, base: 780, wet: 0, rough: 0.13, crisp: 0.16, ebb: 0, flat: 1, faint: 1, spread: 1, torn: 0.16, loose: 0 };
+/** The clouds above, where there are none. */
+const OFF: Weather = { ...LOW, banks: [ 0, 0.35, 0.85 ], heaps: [ 0, 0.4, 0.9 ], puffs: [ 0, 0.3, 0.9 ], base: 3400, faint: 0.16, flat: 0.45, spread: 2.2, torn: 0.25, tall: 0, rough: 0.2, crisp: 0 };
+/** Under a closed sky no sun warms the sea: what is heaped lies flat, thin and without an edge, and the layer above it is what one sees. */
+const CLOSED: Weather = { ...LOW, tall: 0, banks: [ 0.4, 0.3, 0.85 ], heaps: [ 0.3, 0.35, 0.85 ], puffs: [ 0.05, 0.3, 0.85 ], wet: 0.05, torn: 0.08, flat: 0.45, spread: 1.35, ebb: 0.2, rough: 0.07, crisp: 0, faint: 0.08, base: 720 };
+export const SKIES: Readonly<Record<SkyName, SkyKind>> = {
+	clear: { low: { ...LOW, tall: 0.03, puffs: [ 0.16, 0.45, 0.92 ], heaps: [ 0.12, 0.55, 0.95 ], banks: [ 0.03, 0.66, 0.98 ] }, over: OFF, dark: NONE, veil: NONE, ice: 0.5, haze: 0.026, thin: 0.9, drops: 0 },
+	fair: { low: { ...LOW, tall: 0.05, puffs: [ 0.2, 0.34, 0.9 ], heaps: [ 0.36, 0.5, 0.92 ], banks: [ 0.14, 0.62, 0.97 ] }, over: { ...OFF, banks: [ 0.3, 0.35, 0.85 ], heaps: [ 0.15, 0.4, 0.9 ] }, dark: NONE, veil: NONE, ice: 0.25, haze: 0.026, thin: 0.9, drops: 0 },
+	cloudy: { low: { ...LOW, tall: 0.08, banks: [ 0.7, 0.25, 0.75 ], heaps: [ 0.6, 0.3, 0.85 ], puffs: [ 0.25, 0.3, 0.85 ], wet: 0.08, spread: 1.35 }, over: { ...OFF, base: 3100, faint: 0.35, flat: 0.5, torn: 0.08, banks: [ 0.3, 0.35, 0.85 ], heaps: [ 0.12, 0.4, 0.9 ] }, dark: NONE, veil: NONE, ice: 0, haze: 0.028, thin: 1, drops: 0 },
+	overcast: { low: CLOSED, over: OFF, dark: - 0.62, veil: 0, ice: 0, haze: 0.031, thin: 1.2, drops: 0 },
+	rain: { low: { ...CLOSED, faint: 0.12, base: 700 }, over: OFF, dark: - 0.5, veil: 0.05, ice: 0, haze: 0.035, thin: 1.2, drops: 1 },
+	storm: { low: { ...LOW, tall: 0, banks: [ 0.9, 0.2, 0.7 ], heaps: [ 0.7, 0.3, 0.8 ], puffs: [ 0.2, 0.3, 0.85 ], torn: 0.3, ebb: 0.6, base: 620, rough: 0.18, flat: 1, spread: 1.3 }, over: OFF, dark: - 0.1, veil: 0.3, ice: 0, haze: 0.04, thin: 1.5, drops: 2 },
+};
+
+const between = ( p: number, q: number, f: number ) => p * ( 1 - f ) + q * f;
+export function skyBetween( a: SkyKind, b: SkyKind, f: number ): SkyKind {
+
+	if ( f <= 0 || a === b ) return a;
+	if ( f >= 1 ) return b;
+	return {
+		low: mixed( a.low, b.low, f ), over: mixed( a.over, b.over, f ), dark: between( a.dark, b.dark, f ), veil: between( a.veil, b.veil, f ), ice: between( a.ice, b.ice, f ),
+		haze: between( a.haze, b.haze, f ), thin: between( a.thin, b.thin, f ), drops: between( a.drops, b.drops, f ),
+	};
+
+}
+
+/** How far a dark layer counts as closed. */
+const shut = ( dark: number ) => step( NONE + 1.2, - 1, dark );
+/** How far it is a storm's: higher, thicker, darker, with hard edges. */
+const stormy = ( { drops }: SkyKind ) => step( 1, 2, drops );
+
+/** How little warm air the ground still sends up, by the sun's height: 1 from sunset to sunrise. */
+const calm = ( high: number ) => 1 - step( - 2, 13, high );
+
+/**
+ * What the hour does to heaped clouds: as the sun goes the ground sends nothing up any more, and what is left sinks, spreads and
+ * thins; at night only that is there. Under a closed sky the hour makes no difference.
+ */
+function lowAt( { low, dark }: SkyKind, high: number ): Weather {
+
+	const f = calm( high ) * ( 1 - shut( dark ) );
+	if ( f <= 0 ) return low;
+	const fewer = ( [ many, from, to ]: Weather[ 'banks' ], share: number ) => [ many * share, from, to ] as const;
+	return mixed( low, {
+		...low, banks: fewer( low.banks, 0.75 ), heaps: fewer( low.heaps, 0.6 ), puffs: fewer( low.puffs, 0.5 ),
+		tall: 0, crisp: 0, rough: 0.2, flat: low.flat * 0.55, spread: low.spread * 1.45, faint: low.faint * 0.08, torn: Math.max( low.torn, 0.3 ), loose: 1,
+	}, f );
+
+}
+
+/** A layer over the whole sky, but for how damp it is; `turn`: degrees. */
+type Laid = Omit<Sheet, 'page' | 'shift' | 'front' | 'soon' | 'slip' | 'rise'>;
+const PLAIN: Laid = { base: 0, turn: 0, wide: 1, tall: 1, swing: 0, patch: 9000, piece: 4000, rough: 0.1, eddy: 640, seed: 1, long: 1, crisp: 0, ebb: 0, rim: 20e3, torn: 0, steep: 4, sharp: 1, faint: 1, fine: 0, foot: 0 };
+const LAYERS = {
+	/** a storm's dark layer hangs higher, is thicker and closed; by day light comes in under the rim of either, at night nothing is brighter than the cloud but the sky beyond it, and that would be a line or a few lights on the horizon: then the layer goes on */
+	dark: { page: { run: 'deck3', t: 5400 }, laid: ( w: SkyKind, high: number ): Laid | null => {
+
+		if ( w.dark <= NONE + 0.05 ) return null;
+		const g = stormy( w ), day = step( - 1, 2, high ), base = 170 + 210 * g;
+		return { ...PLAIN, base, swing: 1.5 + 0.7 * g, patch: 8000 - 1000 * g, fine: g, faint: 0.3 * 7 ** g, long: 2, rough: 0.15, crisp: 0.06 * g, seed: 27, ebb: ( 0.3 + 0.9 * g ) * day, rim: 9000 - 1500 * g, torn: 0.2 + 0.1 * g, wide: 1.4, turn: - 8, steep: 8 - 2 * g, sharp: 1.5 + 3.5 * g, tall: 1.5 + 0.3 * g, foot: 600 - 300 * Math.min( w.drops, 1 ) };
+
+	} },
+	veil: { page: { run: 'deck2', t: 3600 }, laid: ( w: SkyKind, high: number ): Laid | null => {
+
+		if ( w.veil <= NONE + 0.05 ) return null;
+		const g = stormy( w ), rim = g * step( - 1, 2, high );
+		return { ...PLAIN, base: 2900, swing: 0.4 + 0.2 * g, patch: 5000, faint: 1 + 2 * g, rough: 0.06, seed: 7, tall: 0.6 + 0.9 * g, wide: 1.5, ebb: 1.5 * rim, rim: 30000, torn: 0.1 };
+
+	} },
+	ice: { page: { run: 'veil4', t: 0 }, laid: ( w: SkyKind ): Laid | null => w.ice <= 0.001 ? null : { ...PLAIN, base: 7400, piece: 11000, rough: 0.02, seed: 2, turn: 12, faint: w.ice } },
+} as const;
+type LayerName = keyof typeof LAYERS;
+/** The times that a layer's damp is told for: so many of them, s apart, the third of them now (shape.wgsl). */
+const TIMES = 16, SOON = 800;
+/** m/s: a layer is no board that slides by. Where it is damp goes along it by itself, and its eddies rise. */
+const SLIPS = [ 0.7, 0.4 ], RISES = 0.35;
+
+/**
+ * Rain falls in curtains, each under a place of its own that rides on the wind: how far apart they come up, m, and how often, s; how
+ * long they last; how many of those places have one; nearer than `near` to the island they thin out, or nothing would be seen there.
+ */
+interface Curtain { side: number; span: number; long: number; many: number; near: V2; reach: number; wide: V2; thick: V2; uneven: number }
+const CURTAINS: Readonly<Record<'rain' | 'storm', Curtain>> = {
+	/** broad and thin */
+	rain: { side: 6500, span: 1500, long: 3600, many: 0.42, near: [ 7000, 11000 ], reach: 19e3, wide: [ 3800, 5200 ], thick: [ 0.008, 0.013 ], uneven: 1.4 },
+	/** dense, with light between them */
+	storm: { side: 4600, span: 1200, long: 2700, many: 0.45, near: [ 3500, 5500 ], reach: 15e3, wide: [ 1500, 2700 ], thick: [ 0.03, 0.05 ], uneven: 1.7 },
+};
+/** m that rain stays behind its cloud for each m that it falls: the wind is weaker lower down. */
+const TRAILS = 0.3;
+/** m over the clouds' feet that it comes from. */
+const LEAVES = 60;
+/** The rain that falls everywhere under a wet sky, g/m3 of cloud that would hide as much; in a storm less, for its curtains hold the most of it. */
+const DRIZZLE = { wide: 14000, thick: 0.0006, less: 0.0002 };
+
+export interface SkiesOptions {
+	library: Library;
+	seed: number;
+	/** the weather over the island, for times past and to come */
+	turn( t: number ): Turn;
+	/** the sun's height, degrees */
+	sun( t: number ): number;
+	/** m/s that the sky rides on */
+	wind?: V2;
+	/** m/s at which a new weather comes over the sea with the wind; 0: everywhere at once */
+	comes?: number;
+	/** how much of its life ahead the weather lies that a cloud is born for: at a half it is in its prime when that weather is there */
+	ahead?: number;
+}
+export interface Above {
+	clouds: Cloud[];
+	sheets: Sheet[];
+	showers: Shower[];
+	air: Air;
+	kind: SkyKind;
+	/** how closed the sky is, and up to where its light then is that of the air under the clouds (Clouds.ts) */
+	under: { high: number; share: number };
+}
+
+export class Skies {
+
+	private readonly low: Roster;
+	private readonly over: Roster;
+
+	constructor( private readonly options: SkiesOptions ) {
+
+		const { library, seed, wind = [ 0, 0 ], ahead = 0 } = options, front = this.front(), shared = { library, carried: wind, front, ahead };
+		this.low = new Roster( { ...shared, seed, weather: ( t ) => lowAt( this.kind( t ), options.sun( t ) ) } );
+		this.over = new Roster( { ...shared, seed: seed + 501, reach: 90e3, weather: ( t ) => {
+
+			const { over } = this.kind( t ), f = calm( options.sun( t ) );
+			return { ...over, faint: over.faint * ( 1 - 0.85 * f ), torn: Math.max( over.torn, 0.3 * f ), loose: f };
+
+		} } );
+
+	}
+
+	kind( t: number ): SkyKind {
+
+		const { from, to, progress } = this.options.turn( t );
+		return skyBetween( SKIES[ from ], SKIES[ to ], progress );
+
+	}
+
+	/** All that is up at a time. `still`: every cloud at one of its grown moments, and none between two. */
+	at( t: number, still = false ): Above {
+
+		const kind = this.kind( t ), high = this.options.sun( t );
+		return {
+			kind, under: { high: kind.low.base + 200, share: shut( kind.dark ) }, air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 }, clouds: [ ...this.low.at( t, still ), ...this.over.at( t, still ) ].map( placed ),
+			sheets: ( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), showers: this.showers( t, kind ),
+		};
+
+	}
+
+	/** s/m: a place so far along it has now the weather that comes here so much later. */
+	private front(): V2 {
+
+		const { wind = [ 0, 0 ], comes = 0 } = this.options, fast = Math.hypot( ...wind );
+		return comes > 0 && fast > 0 ? [ - wind[ 0 ] / fast / comes, - wind[ 1 ] / fast / comes ] : [ 0, 0 ];
+
+	}
+
+	private sheet( name: LayerName, t: number, high: number, still: boolean ): Sheet[] {
+
+		const { seed, wind = [ 0, 0 ] } = this.options, { page, laid } = LAYERS[ name ], front = this.front(), moves = front[ 0 ] !== 0 || front[ 1 ] !== 0;
+		const { from, to, progress } = this.options.turn( t ), a = laid( SKIES[ from ], high ), b = laid( SKIES[ to ], high ), damp = ( w: SkyKind ) => name === 'ice' ? 0 : w[ name ];
+		const soon = Array.from( { length: TIMES }, ( _, k ) => damp( this.kind( moves ? t + SOON * ( k - 2 ) : t ) ) );
+		if ( ! a && ! b || Math.max( ...soon ) <= NONE + 0.05 ) return [];
+		// a layer has the same numbers all through, but for how damp it is, where only one of the two weathers has it: so it grows in and thins out, and is never moved
+		const own = { ...( a ?? b )! };
+		if ( a && b ) for ( const key of Object.keys( own ) as ( keyof Laid )[] ) own[ key ] = between( a[ key ], b[ key ], progress );
+		if ( name === 'ice' ) own.faint = Math.max( this.kind( t ).ice, 0.001 );
+		return [ { ...own, seed: own.seed + 10 * seed, turn: own.turn * Math.PI / 180, page, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front, soon } ];
+
+	}
+
+	private showers( t: number, { drops, low }: SkyKind ): Shower[] {
+
+		const { seed, wind = [ 0, 0 ] } = this.options, front = this.front(), fast = Math.hypot( ...wind ) || 1, lean: V2 = [ - TRAILS * wind[ 0 ] / fast, - TRAILS * wind[ 1 ] / fast ], base = low.base + LEAVES;
+		const heavy = ( q: number ) => Math.min( Math.max( q - 1, 0 ), 1 ), out: Shower[] = [];
+		if ( drops > 0.02 ) out.push( { at: [ 0, 0 ], lean, base, wide: DRIZZLE.wide, thick: DRIZZLE.thick * Math.min( drops, 1 ) - DRIZZLE.less * heavy( drops ), seed: 2, uneven: 1 } );
+		for ( const [ n, name ] of ( [ 'rain', 'storm' ] as const ).entries() ) {
+
+			const { side, span, long, many, near, reach, wide, thick, uneven } = CURTAINS[ name ], key = ( n + 7 ) * 100003 + seed * 7, x0 = - wind[ 0 ] * t, y0 = - wind[ 1 ] * t;
+			for ( let slot = Math.floor( t / span - long * 1.25 / span ); slot <= Math.floor( t / span ); slot ++ ) for ( let j = Math.floor( ( y0 - reach ) / side ); j * side < y0 + reach; j ++ ) for ( let i = Math.floor( ( x0 - reach ) / side ); i * side < x0 + reach; i ++ ) {
+
+				const u = hash( i, j, slot * 4 + key );
+				if ( u[ 0 ] > many ) continue;
+				const v = hash( i, j, slot * 4 + 1 + key ), age = ( t - ( slot + u[ 1 ] ) * span ) / ( long * ( 0.75 + 0.5 * u[ 2 ] ) ), x = ( i + v[ 0 ] ) * side - x0, y = ( j + v[ 1 ] ) * side - y0, far = Math.hypot( x, y );
+				if ( age <= 0 || age >= 1 || far >= reach ) continue;
+				const there = this.kind( t + x * front[ 0 ] + y * front[ 1 ] ).drops, share = name === 'storm' ? heavy( there ) : Math.min( there, 1 ) * ( 1 - heavy( there ) ), w = hash( i, j, slot * 4 + 2 + key );
+				const full = between( ...thick, v[ 2 ] ) * share * Math.sin( Math.PI * age ) ** 2 * step( ...near, far ) * ( 1 - step( 0.8 * reach, reach, far ) );
+				if ( full > 1e-5 ) out.push( { at: [ x, y ], lean, base, wide: between( ...wide, w[ 0 ] ), thick: full, seed: Math.floor( w[ 1 ] * 9000 ) + 3, uneven } );
+
+			}
+
+		}
+		return out;
+
+	}
+
+}
+
+/** A cloud of the roster with the pages of the book that show it. */
+function placed( { life, page, ...rest }: Up ): Cloud {
+
+	const k = Math.min( Math.floor( page ), life.t.length - 1 ), last = Math.min( k + 1, life.t.length - 1 ), moment = ( n: number ) => ( { run: life.run, life: life.k, t: life.t[ n ] } );
+	return { ...rest, page: moment( k ), next: last > k ? moment( last ) : null, mix: last > k ? page - k : 0, firm: 0 };
+
+}
