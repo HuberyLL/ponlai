@@ -76,9 +76,9 @@ interface ClipJob {
 	/** m/s of the clouds' own time: the wind, and how fast a new weather comes over the sea */
 	wind?: [ number, number ];
 	comes?: number;
-	/** degrees, `pans`: how far the camera turns in a second */
+	/** degrees; and, if the camera moves, where it goes from there in so many seconds, slowly at both ends */
 	view: CloudScene[ 'view' ];
-	pans?: number;
+	goes?: { to: Partial<CloudScene[ 'view' ]>; takes: number };
 	stand: Stand;
 	/** a coloured light, in place of the one that the night has of its own; null for none */
 	curtains?: Day[ 'heaven' ][ 'curtains' ] | null;
@@ -96,6 +96,20 @@ interface ClipJob {
 	light?: boolean | 'all';
 }
 export type Job = ClearJob | CloudJob | ClipJob;
+/** A picture's light, and that of the sky alone as the level camera sees it. */
+interface Picture { light: ArrayBuffer; sky: ArrayBuffer }
+
+/** The exposure goes by the sky that a camera sees which looks the same way but nearly level, whatever the real one sees of it. */
+const LEVEL = { up: 11, fov: 66, size: [ 96, 40 ] as [ number, number ] };
+const levelView = ( { eye, way }: CloudScene[ 'view' ] ) => viewOf( eye, way, LEVEL.up, LEVEL.fov, LEVEL.size );
+
+/** The camera between two views, at first and at last slowly. */
+function onTheWay( a: CloudScene[ 'view' ], b: Partial<CloudScene[ 'view' ]>, share: number ): CloudScene[ 'view' ] {
+
+	const f = share * share * ( 3 - 2 * share ), go = ( p: number, q = p ) => p + ( q - p ) * f, [ x, y, z ] = a.eye, eye = b.eye ?? a.eye;
+	return { size: a.size, eye: [ go( x, eye[ 0 ] ), go( y, eye[ 1 ] ), go( z, eye[ 2 ] ) ], way: go( a.way, b.way ), up: go( a.up, b.up ), fov: go( a.fov, b.fov ) };
+
+}
 
 declare global {
 
@@ -207,7 +221,7 @@ export async function startSky( address: string ): Promise<void> {
 			const picture = await putTogether( clouds, front, round, scene, heaven, looks * 4 );
 			for ( const one of [ around, front.light, front.far, round.light, round.far ] ) one.destroy();
 			await done( 'whole' );
-			await send( `${ name }.whole`, picture );
+			await send( `${ name }.whole`, picture.light );
 			await send( `${ name }.shown`, await developed( picture, view, tone ) );
 			await done( 'colours' );
 
@@ -249,51 +263,67 @@ export async function startSky( address: string ): Promise<void> {
 	};
 
 	/** The clear sky and what stands beyond it, the clouds before it, and the stand-ins for the sea and the land. */
-	const putTogether = async ( up: Clouds, front: Seen, round: Seen, { view, stand, tone: { unit }, rings, held }: CloudScene, heaven: Heaven | null, times: number, struck: { bolt: GpuTexture; much: number } | null = null ): Promise<ArrayBuffer> => {
+	const putTogether = async ( up: Clouds, front: Seen, round: Seen, { view, stand, tone: { unit }, rings, held }: CloudScene, heaven: Heaven | null, times: number, struck: { bolt: GpuTexture; much: number } | null = null ): Promise<Picture> => {
 
-		const [ wide, high ] = view.size, { right, up: over, ahead } = viewOf( view.eye, view.way, view.up, view.fov, view.size );
-		const out = kit.buffer( 'whole', wide * high * 16 ), waves = await wavesOf( stand.waves );
+		const [ wide, high ] = view.size, seenBy = viewOf( view.eye, view.way, view.up, view.fov, view.size );
+		const out = kit.buffer( 'whole', wide * high * 16 ), alone = kit.buffer( 'whole, sky alone', LEVEL.size[ 0 ] * LEVEL.size[ 1 ] * 16 ), waves = await wavesOf( stand.waves );
 		const around = kit.sampler( 'waves', true, 'repeat', 'repeat' ), code = shadersOf( { ...SHADERS, 'whole.wgsl': standIns } )( 'whole.wgsl' ), step = kit.compute( 'whole', code, 'put_together' ), each = 8;
-		const dark = kit.texture( 'whole, nothing', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST ), far = heaven ? ( await further() ).picture( heaven, viewOf( view.eye, view.way, view.up, view.fov, view.size ), unit ) : dark, mirror = heaven ? ( await further() ).mirror : dark, moon = heaven?.moon;
+		const dark = kit.texture( 'whole, nothing', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST ), far = heaven ? ( await further() ).picture( heaven, seenBy, unit ) : dark, mirror = heaven ? ( await further() ).mirror : dark, moon = heaven?.moon;
 		const halo = kit.filled( 'whole, ring', HALO ), turned_back = kit.filled( 'whole, rainbow', RAINBOW ), seen = kit.buffer( 'whole, how free sun and moon stand', 32 );
-		kit.submit( 'whole, empty', ( encoder ) => encoder.clearBuffer( out ) );
-		for ( let n = 0; n < times; n ++ ) {
+		kit.submit( 'whole, empty', ( encoder ) => [ out, alone ].forEach( ( one ) => encoder.clearBuffer( one ) ) );
+		const numbersOf = ( { right, up: over, ahead, size }: typeof seenBy, n: number ) => {
 
 			const numbers = new Float32Array( 44 );
 			numbers.set( [ ...right, 0, ...over, 0, ...ahead, 0 ] );
-			new Uint32Array( numbers.buffer ).set( [ wide, high, each, n ], 12 );
+			new Uint32Array( numbers.buffer ).set( [ ...size, each, n ], 12 );
 			numbers.set( [ ...stand.water, stand.fine, ...stand.sides, 0, 0, ...stand.isle, ...stand.stone, ...moon ? [ ...moon.way, moon.wide / 2 ] : [ 0, 1, 0, 0 ], ...HELD, held, ...rings, struck?.much ?? 0 ], 16 );
-			const S = kit.uniform( 'whole', numbers );
-			if ( n === 0 ) kit.computing( 'whole, free', ( pass ) => kit.compute( 'whole, free', code, 'stand_free' ).run( pass, { ...up.lamp, S, round_: round.light, seen_out: seen }, 1 ) );
+			return kit.uniform( 'whole', numbers );
+
+		};
+		for ( let n = 0; n < times; n ++ ) {
+
+			const S = numbersOf( seenBy, n );
+			if ( n === 0 ) {
+
+				const level = numbersOf( levelView( view ), 0 );
+				kit.computing( 'whole, free', ( pass ) => kit.compute( 'whole, free', code, 'stand_free' ).run( pass, { ...up.lamp, S, round_: round.light, seen_out: seen }, 1 ) );
+				kit.computing( 'whole, sky alone', ( pass ) => kit.compute( 'whole, sky alone', code, 'sky_alone' ).run( pass, { ...up.lamp, S: level, round_: round.light, mirror, seen, whole: alone }, Math.ceil( LEVEL.size[ 0 ] / 8 ), Math.ceil( LEVEL.size[ 1 ] / 8 ) ) );
+
+			}
 			kit.computing( 'whole', ( pass ) => step.run( pass, { ...up.lamp, S, front: front.light, front_far: front.far, round_: round.light, waves, around, halo, turned_back, heaven: far, mirror, bolt: struck?.bolt ?? dark, seen, whole: out }, Math.ceil( wide / 8 ), Math.ceil( high / 8 ) ) );
 			await device.queue.onSubmittedWorkDone();
 			S.destroy();
 
 		}
-		const data = new Float32Array( await kit.read( out ) ).map( ( v ) => v / times );
-		for ( const one of new Set( [ out, halo, turned_back, seen, dark, far ] ) ) one.destroy();
-		return data.buffer;
+		const data = new Float32Array( await kit.read( out ) ).map( ( v ) => v / times ), sky = await kit.read( alone );
+		for ( const one of new Set( [ out, alone, halo, turned_back, seen, dark, far ] ) ) one.destroy();
+		return { light: data.buffer, sky };
 
 	};
 
 	/** The finished picture as a screen shows it, half floats. `last`: how bright the sky was in the frame before, which the exposure follows. */
-	const developed = async ( picture: ArrayBuffer, view: CloudScene[ 'view' ], { open, high, way, unit }: CloudScene[ 'tone' ], last: { bright?: number } = {}, follows = 1 ): Promise<ArrayBuffer> => {
+	const developed = async ( picture: Picture, view: CloudScene[ 'view' ], { open, high, way, unit }: CloudScene[ 'tone' ], last: { bright?: number } = {}, follows = 1 ): Promise<ArrayBuffer> => {
 
 		grading ??= new Grading( kit );
-		const light = kit.texture( 'whole, light', 'rgba16float', view.size, TEXTURE.SAMPLED | TEXTURE.COPY_DST );
-		device.queue.writeTexture( { texture: light }, Uint16Array.from( new Float32Array( picture ), ( v ) => DataUtils.toHalfFloat( Math.min( v, 65000 ) ) ), { bytesPerRow: view.size[ 0 ] * 8 }, view.size );
-		const shot = { light, unit, view: viewOf( view.eye, view.way, view.up, view.fov, view.size ), sun: toward( way, high ), high }, now_ = await grading.bright( shot );
+		const laid = ( name: string, light: ArrayBuffer, size: [ number, number ] ) => {
+
+			const texture = kit.texture( `whole, ${ name }`, 'rgba16float', size, TEXTURE.SAMPLED | TEXTURE.COPY_DST );
+			device.queue.writeTexture( { texture }, Uint16Array.from( new Float32Array( light ), ( v ) => DataUtils.toHalfFloat( Math.min( v, 65000 ) ) ), { bytesPerRow: size[ 0 ] * 8 }, size );
+			return texture;
+
+		};
+		const light = laid( 'light', picture.light, view.size ), sky = laid( 'sky', picture.sky, LEVEL.size );
+		const shot = { light, unit, view: viewOf( view.eye, view.way, view.up, view.fov, view.size ), sun: toward( way, high ), high }, now_ = await grading.bright( { ...shot, light: sky, view: levelView( view ) } );
 		last.bright = last.bright === undefined ? now_ : last.bright * ( now_ / last.bright ) ** follows;
 		const shown = grading.develop( shot, open, last.bright ), out = await texels( shown );
-		light.destroy();
-		shown.destroy();
+		for ( const one of [ light, sky, shown ] ) one.destroy();
 		return out;
 
 	};
 
 	const shootClip = async ( job: ClipJob ): Promise<Record<string, unknown>> => {
 
-		const { name, seed, frames, step, pace, own = 43200, hour, hours = 1 / 60, weathers, takes = 45, wind = [ 5, - 2 ], comes = 15, day = 0, view: shot, pans = 0, stand, curtains, first = 128, paths = 16, keep = 0.9, looks = 1, fine = 1.5, most = 12, mirrors: size = [ 1024, 256 ], light = false } = job;
+		const { name, seed, frames, step, pace, own = 43200, hour, hours = 1 / 60, weathers, takes = 45, wind = [ 5, - 2 ], comes = 15, day = 0, view: shot, goes, stand, curtains, first = 128, paths = 16, keep = 0.9, looks = 1, fine = 1.5, most = 12, mirrors: size = [ 1024, 256 ], light = false } = job;
 		const turn = ( t: number ): Turn => {
 
 			const s = ( t - own ) / pace, k = Math.max( weathers.filter( ( [ from ] ) => from <= s ).length - 1, 0 ), [ from, to ] = weathers[ k ], f = Math.min( ( s - from ) / takes, 1 );
@@ -315,7 +345,7 @@ export async function startSky( address: string ): Promise<void> {
 		for ( let n = 0; n < frames; n ++ ) {
 
 			const s = n * step, t = own + s * pace, clock = ( day * 24 + hour ) * 60 + s, up = skies.at( t ), night = nightAt( seed, clock ), { sun, lamp, unit, ...there } = dayAt( hour + s * hours, curtains === undefined ? night : { ...night, curtains: curtains && { ...curtains, time: ( curtains.time ?? 0 ) + s } } ), moved: [ number, number ] = [ wind[ 0 ] * t, wind[ 1 ] * t ];
-			const view = { ...shot, way: shot.way + pans * s }, scene: CloudScene = { ...there, view, lamp, air: up.air, light: LIGHT, clouds: up.clouds, sheets: up.sheets, showers: up.showers, tone: { open, high: sun.up, way: sun.way, unit }, stand };
+			const view = goes ? onTheWay( shot, goes.to, Math.min( s / goes.takes, 1 ) ) : shot, scene: CloudScene = { ...there, view, lamp, air: up.air, light: LIGHT, clouds: up.clouds, sheets: up.sheets, showers: up.showers, tone: { open, high: sun.up, way: sun.way, unit }, stand };
 			await done( 'who is up' );
 			const heaven = await lightAir( scene, clouds );
 			await done( 'sky' );
@@ -375,7 +405,7 @@ export async function startSky( address: string ): Promise<void> {
 			if ( light && ( n === 0 || light === 'all' ) ) {
 
 				const by = light === 'all' ? as : name;
-				await send( `${ by }.whole`, picture );
+				await send( `${ by }.whole`, picture.light );
 				await send( `${ by }.told`, new TextEncoder().encode( JSON.stringify( { view, tone: scene.tone, flares: struck?.much ?? 0, grade: grading!.gradeOf( scene.tone, open, last.bright! ) } ) ).buffer );
 
 			}

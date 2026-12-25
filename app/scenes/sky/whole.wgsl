@@ -189,6 +189,21 @@ fn stand_free() {
 
 }
 
+// The sky alone, with no land or sea before it, from the picture of all round: the exposure goes by it, so that it is the same however much sky the camera sees.
+@compute @workgroup_size( 8, 8 )
+fn sky_alone( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g.xy >= S.size ) ) { return; }
+
+	let d = way( vec2f( g.xy ) + 0.5 );
+	if ( d.z <= 0.0 ) { return; }
+	let c = clouds_all_round( d );
+	var l = held( d ) * ( c.xyz + c.w * behind( d ) ) + c.w * textureSampleLevel( mirror, smooth_, dome_at( d ), 0.0 ).xyz;
+	if ( seen[ 1 ] > 0.0 ) { l += S.ring.z * sunlight( V.eye.z ) * seen[ 1 ] * astray( apart( d, normalize( vec3f( seen[ 2 ], seen[ 3 ], seen[ 4 ] ) ) ) ); }
+	whole[ g.y * S.size.x + g.x ] = vec4f( l, 1.0 );
+
+}
+
 // The clouds of a texel that the horizon crosses are of both its sides; a look takes those of the nearest one that lies all on its own, and
 // the clear air of that one too: what the clouds' shade takes from it goes by how far the look went there.
 fn way( q: vec2f ) -> vec3f {
