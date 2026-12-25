@@ -24,6 +24,12 @@ struct Carry {
 	ride: vec2f,			// how the fronts run, m/s: their lumps ride with them
 	beats: f32,				// metres of air that the spray beats into the water for each drop that has fallen on a m² of late ( spray.wgsl )
 	rubs: f32,				// the stirring that the ground makes in the water running over it, as a share of its speed squared
+	apart: f32,				// two cells whose surfaces lie further apart than this are not one water ( falls.wgsl ); 0: there are no such
+	spats: f32,				// how much of a cell of the shore's one small drop wets, where any fall
+	holds: f32,				// no more air than this share of its depth is beaten into the water
+	gouts: f32,				// 0 … 1: how unevenly a front that stands in a stream beats it in
+	spills: f32,			// how fast what a fall has driven down runs off where it comes up again, m/s down a slope of 1 of it; 0: nothing falls
+	slack: vec3f,
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Carry;
@@ -33,7 +39,8 @@ struct Carry {
 @group( 0 ) @binding( 4 ) var<storage, read_write> flow: array<vec4f>;
 @group( 0 ) @binding( 5 ) var<storage, read_write> wet: array<vec2f>;	// shine, darkness; all of it shines at the start, or the first step takes the whole sea for the tip of a wash
 @group( 0 ) @binding( 6 ) var<storage, read_write> deep: array<vec2f>;	// the water's depth over that ground, 0 where it is bare; and the depth that the shore's cells hold there
-@group( 0 ) @binding( 7 ) var<storage, read> landed: array<u32>;		// spray.wgsl's: drops in units of 1/256
+@group( 0 ) @binding( 7 ) var<storage, read> landed: array<u32>;		// spray.wgsl's or falls.wgsl's: drops in units of 1/256, and from the 24th bit on, where there are spats, how often the ground was splashed
+@group( 0 ) @binding( 8 ) var<storage, read> boil: array<f32>;			// falls.wgsl's: how much comes up there
 
 fn index( q: vec2i ) -> u32 {
 
@@ -56,6 +63,18 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let b = spline( f.y );
 	let da = tilt( f.x );
 	let db = tilt( f.y );
+	let own_cell = water[ index( vec2i( floor( p + 0.5 ) ) ) ];
+
+	if ( own_cell.y < - 1.5 ) {
+
+		// A film down steep ground wets it and carries no foam.
+		wet[ at ] = vec2f( 1.0 );
+		deep[ at ] = vec2f( 0.0 );
+		flow[ at ] = vec4f( 0.0, 0.0, - 1.0, 0.0 );
+		return;
+
+	}
+
 	var w = vec4f( 0.0 );
 	var fall = vec2f( 0.0 );
 	var ux = vec2f( 0.0 );
@@ -65,7 +84,9 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 		for ( var u = 0; u < 4; u ++ ) {
 
-			let q = water[ index( i + vec2i( u - 1, v - 1 ) ) ];
+			var q = water[ index( i + vec2i( u - 1, v - 1 ) ) ];
+			if ( q.y < - 1.5 ) { q.y = 0.0; }
+			if ( P.apart > 0.0 && abs( q.x - own_cell.x ) > P.apart ) { q = own_cell; }
 			w += a[ u ] * b[ v ] * q;
 			let t = vec2f( da[ u ] * b[ v ], a[ u ] * db[ v ] ) / P.from_cell;
 			fall -= t * q.x;
@@ -77,7 +98,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	}
 
 	let steep = length( fall );
-	var h = w.x - ground[ at ] + clings( w.x, w.y, ground[ at ], steep );
+	var h = w.x - ground[ at ] + select( clings( w.x, w.y, ground[ at ], steep ), 0.0, P.apart > 0.0 );
 
 	// The thinnest films come and go from step to step. Ground is bare when nothing has run over it for a moment.
 	let bare = exp( - 0.1 / P.film );
@@ -87,8 +108,10 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 		// What the water left shines for a while, stays dark for longer.
 		wet[ at ] *= exp( - P.dt / vec2f( P.film, P.damp ) );
+		if ( P.spats > 0.0 ) { wet[ at ] += ( 1.0 - wet[ at ] ) * ( 1.0 - exp( - P.spats * vec2f( 0.5, 1.0 ) * f32( landed[ index( vec2i( floor( p + 0.5 ) ) ) ] >> 24u ) ) ); }
 
-		if ( wet[ at ].x < bare ) {
+		// (a splash makes ground shine too, but no water stands there)
+		if ( wet[ at ].x < bare || ( P.spats > 0.0 && w.x < ground[ at ] - 0.02 ) ) {
 
 			deep[ at ] = vec2f( 0.0 );
 			flow[ at ] = vec4f( 0.0, 0.0, - 1.0, 0.0 );
@@ -126,7 +149,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 			let q = front[ n ];
 			share += c[ u ] * d[ v ] * q.x;
 			rise += c[ u ] * d[ v ] * q.x * max( q.y, 0.0 );
-			if ( P.beats > 0.0 ) { fell += c[ u ] * d[ v ] * f32( landed[ n ] ); }
+			if ( P.beats > 0.0 ) { fell += c[ u ] * d[ v ] * f32( landed[ n ] & 0xffffffu ); }
 
 		}
 
@@ -137,13 +160,25 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let edge = smoothstep( 0.4, 0.52, share + P.uneven * tooth );
 	let pace = sqrt( G * max( h, 0.05 ) );
 	let fast = rise / ( max( share, 0.05 ) * pace );
-	let force = min( fast, 1.5 ) * edge * smoothstep( P.lip, P.lip + 0.3, fast );
+	let uneven = clamp( 0.8 + 0.7 * lobe + 0.5 * tooth, 0.0, 2.0 );
+	let force = min( fast, 1.5 ) * edge * smoothstep( P.lip, P.lip + 0.3, fast ) * mix( 1.0, uneven, P.gouts );
 	let shear = sqrt( 2.0 * ( ux.x * ux.x + uy.y * uy.y ) + ( ux.y + uy.x ) * ( ux.y + uy.x ) );
 	let own = P.torn * min( h, 1.0 ) * shear;
 	// Spray that falls back comes down in gouts, and each drives air under and stirs the water it hits.
-	let beaten = min( P.beats * fell / ( 256.0 * P.from_cell * P.from_cell ) * clamp( 0.8 + 0.7 * lobe + 0.5 * tooth, 0.0, 2.0 ), 1.0 );
+	let beaten = min( P.beats * fell / ( 256.0 * P.from_cell * P.from_cell ) * uneven, 1.0 );
 	// The tip of a film that runs out over bare ground is a front too, a small one: what comes from behind rolls over it.
 	tip *= smoothstep( 0.3, 1.0, length( w.zw ) );
-	flow[ at ] = vec4f( w.zw, max( P.air * max( force, tip ), beaten ), max( max( P.stir * pace * pace * force, own * own ), max( 0.5 * beaten, P.rubs * dot( w.zw, w.zw ) ) ) );
+	// (one layer of water cannot tell of that: under a fall its water goes down, and up again round it, and over the pool it runs away from there)
+	var off = vec2f( 0.0 );
+
+	if ( P.spills > 0.0 ) {
+
+		let n = vec2i( floor( p + 0.5 ) );
+		let e = vec2i( 2, 0 );
+		off = - P.spills / ( 4.0 * P.from_cell ) * vec2f( boil[ index( n + e.xy ) ] - boil[ index( n - e.xy ) ], boil[ index( n + e.yx ) ] - boil[ index( n - e.yx ) ] ) * smoothstep( 0.02, 0.12, h ) * ( 1.0 + 0.5 * lobe );
+
+	}
+
+	flow[ at ] = vec4f( w.zw + off, min( max( P.air * max( force, tip ), beaten ), P.holds * h ), max( max( P.stir * pace * pace * force, own * own ), max( 0.5 * beaten, P.rubs * dot( w.zw, w.zw ) ) ) );
 
 }

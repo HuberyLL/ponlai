@@ -5,6 +5,7 @@ import type { Heights } from './Depths.ts';
 import { Cover, type CoverLook, type FoamField } from './Foam.ts';
 import { wide, type Heaven } from './Heaven.ts';
 import { level, pyramid, type Block, type Given, type Kernels, type Work } from './Kernels.ts';
+import type { Square } from './Ripples.ts';
 import type { WaterKind } from './Sea.ts';
 import type { Sheet } from './Sheet.ts';
 import { ALL, type Shares, type Waves } from './Waves.ts';
@@ -29,13 +30,18 @@ export interface Coast {
 	readonly bubbles?: { readonly list: GpuBuffer; readonly count: number; readonly seed: number };
 	/** the sand that hangs in the water, in each of the water's cells (silt.wgsl) */
 	readonly silt?: GpuBuffer;
+	/** small waves of its own on its water (ripples.wgsl) */
+	readonly ripples?: Square & { readonly state: GpuBuffer };
+	/** two cells of its water whose surfaces lie further apart than this are not one water: some of it falls; 0: none does */
+	readonly apart?: number;
 }
 
 export interface SurfLook {
 	/** how the foam hides the water */
 	cover: Partial<CoverLook>;
-	/** how far a full layer of foam stands above the water, how high a tumbling front heaps up, and how large the largest of its lumps are, metres */
+	/** how far a full layer of foam stands above the water, and no more than so many of them; how high a tumbling front heaps up, and how large the largest of its lumps are, metres */
 	thick: number;
+	most?: number;
 	lumps: number;
 	heads: number;
 	/** over how many metres from an open edge the shore's water and the open sea pass into each other */
@@ -59,6 +65,7 @@ export class Surf {
 	private readonly silt: GpuTexture | null = null;
 	private readonly strewn: GpuBuffer | null = null;
 	private readonly none: GpuTexture;
+	private readonly still: GpuBuffer;
 	private readonly ringed: readonly [ number, number ] = [ 1, 1 ];
 	private readonly levels: number = 1;
 
@@ -67,6 +74,7 @@ export class Surf {
 		const { kit } = kernels, { foam, bubbles, silt, cells } = coast, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
 		this.cover = new Cover( kernels, [ foam ], look.cover );
 		this.wet = pyramid( kit, 'wet ground', 'rgba16float', foam.cells, usage, this.cover.levels );
+		this.still = kit.buffer( 'no ripples', 16 );
 		this.none = kit.texture( 'nothing', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED );
 		if ( bubbles && look.crumbs ) {
 
@@ -110,8 +118,8 @@ export class Surf {
 	/** Its water at a grid's points: the shore's own waves, the sea's short ones on them, the foam's thickness. `ground`: what lies under it, which thin water follows. */
 	raise( work: Work, sheet: Sheet, ground: Heights, shares: Shares = ALL ): this {
 
-		const { waves, water, cells, cell, corner, sides, time, ride } = this.coast, { thick, lumps, heads, rim } = this.look;
-		sheet.shore( work, ground, this.cover, { S: waves.sea( shares ), shape: waves.shape, slope: waves.slope, lost: waves.lost, water, P: { cells, cell, count: sheet.points, corner, short: 1, fade: 0.1, sides, rim, thick, lumps, time, ride, heads } } );
+		const { waves, water, cells, cell, corner, sides, time, ride, ripples, apart = 0 } = this.coast, { thick, most = 3, lumps, heads, rim } = this.look;
+		sheet.shore( work, ground, this.cover, { S: waves.sea( shares ), shape: waves.shape, slope: waves.slope, lost: waves.lost, water, P: { cells, cell, count: sheet.points, corner, short: 1, fade: 0.1, sides, rim, thick, lumps, time, ride, heads, small: ripples?.cell ?? 0, small_corner: ripples?.corner ?? [ 0, 0 ], small_cells: ripples?.cells ?? [ 0, 0 ], apart, most }, ripples: ripples?.state ?? this.still } );
 		return this;
 
 	}
@@ -134,7 +142,7 @@ export class Surf {
 
 	destroy(): void {
 
-		for ( const thing of [ this.cover, this.wet, this.rings, this.silt, this.strewn, this.none ] ) thing?.destroy();
+		for ( const thing of [ this.cover, this.wet, this.rings, this.silt, this.strewn, this.none, this.still ] ) thing?.destroy();
 
 	}
 

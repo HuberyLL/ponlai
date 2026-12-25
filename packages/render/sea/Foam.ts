@@ -163,8 +163,8 @@ export class Foam implements FoamField {
 }
 
 /** How foam hides the water (cover.wgsl). */
-export interface CoverLook { white: number; whole: number; air: number; one: number; heaped: number; edge: number; grains: number; grainy: number; holed: number; ragged: number }
-const COVER: CoverLook = { white: 1e3, whole: 0.45, air: 0.06, one: 1, heaped: 3.5, edge: 2, grains: 0.045, grainy: 0, holed: 2, ragged: 0.012 };
+export interface CoverLook { white: number; whole: number; air: number; one: number; heaped: number; edge: number; grains: number; grainy: number; holed: number; ragged: number; strands: number; bulk: number; heads: number }
+const COVER: CoverLook = { white: 1e3, whole: 0.45, air: 0.06, one: 1, heaped: 3.5, edge: 2, grains: 0.045, grainy: 0, holed: 2, ragged: 0.012, strands: 0, bulk: 0, heads: 0.1 };
 
 /** The foam of several fields, the finest first, as pictures to shade by: how much it covers, the bubbles under it, how thick it is, how heaped. */
 export class Cover {

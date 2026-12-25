@@ -1,14 +1,17 @@
 // A piece of shore whose sea breaks: its water (Shore.ts), the foam that this carries and leaves (carry.wgsl, Foam.ts), the crumbs in it
 // (bubbles.wgsl), the drops that it throws (throw.wgsl, spray.wgsl), the sand that it stirs up (silt.wgsl), all moved on in step.
-import type { GpuBuffer } from '../light/Gpu.ts';
+import { BUFFER, type GpuBuffer } from '../light/Gpu.ts';
+import { Breath, type BreathKind } from './Breath.ts';
+import type { Falls } from './Falls.ts';
 import { Foam, type FoamOptions } from './Foam.ts';
 import type { Block, Kernels, Work } from './Kernels.ts';
-import { Shore, STEP, type ShoreOptions } from './Shore.ts';
+import { Ripples, type RipplesKind } from './Ripples.ts';
+import { Shore, type ShoreOptions } from './Shore.ts';
 import type { Coast } from './Surf.ts';
 import type { Waves } from './Waves.ts';
 
 /** How the water hands itself to the foam: the numbers of carry.wgsl that a place may change. */
-export interface CarryKind { air: number; stir: number; ragged: number; dry: number; film: number; damp: number; uneven: number; torn: number; lip: number; beats: number; rubs: number }
+export interface CarryKind { air: number; stir: number; ragged: number; dry: number; film: number; damp: number; uneven: number; torn: number; lip: number; beats: number; rubs: number; spats: number; holds: number; gouts: number; spills: number }
 export interface CrumbKind {
 	/** of how many there is room, and how many a full layer of foam holds in a m² */
 	count: number;
@@ -31,20 +34,28 @@ export interface BreakersOptions {
 	foam: FoamOptions;
 	/** the height of the ground under each of the foam's cells */
 	ground: Float32Array;
+	/** up to which height the ground is wet from the start; by default as high as the sea's waves have come of late */
+	damp?: number;
 	/** how the fronts run, m/s */
 	ride: readonly [ number, number ];
 	carry?: Partial<CarryKind>;
 	crumbs?: Partial<CrumbKind>;
 	spray?: Partial<SprayKind>;
 	silt?: Partial<SiltKind>;
+	/** small waves of its own */
+	ripples?: Partial<RipplesKind>;
+	/** the air round its falls, and the mist in it */
+	breath?: Partial<BreathKind>;
 }
 
-const CARRY: CarryKind = { air: 0.5, stir: 0.05, ragged: 0.35, dry: 0.0015, film: 9, damp: 300, uneven: 0.12, torn: 0.1, lip: 0.35, beats: 0, rubs: 0 };
+const CARRY: CarryKind = { air: 0.5, stir: 0.05, ragged: 0.35, dry: 0.0015, film: 9, damp: 300, uneven: 0.12, torn: 0.1, lip: 0.35, beats: 0, rubs: 0, spats: 0, holds: 1e9, gouts: 0, spills: 0 };
 const CRUMBS: CrumbKind = { count: 2e6, crowd: 4000, life: 7, small: 0.004, large: 0.025, wander: 0.004, seed: 17 };
 const SPRAY: SprayKind = { count: 1e6, seed: 9, least: 1.2, throws: 900, jet: 2.6, back: 0.5, drag: 2.3e-4, wind: [ 0, 0 ], strand: 0.55, large: 0.012, small: 0.0008, settles: 0.5, loose: 1, churns: 0, alike: 0, pace: 0.935, fine: 0.6, lumps: 1, gathers: 0, draws: 0.3, frays: 0, whole: 0 };
 const SILT: SiltKind = { lifts: 1.6, scours: 9, sinks: 0.02, spreads: 0.05, puff: 2.6 };
-/** The foam moves on once for so many steps of the water, the sand in it once for so many. */
-const FOAM_STEPS = 2, SILT_STEPS = 4;
+/** Two cells of water whose surfaces lie so far apart, metres, are not one water where some of it falls. */
+const APART = 0.15;
+/** The foam moves on once for so many steps of the water, the sand in it once for so many, and the air round what falls once for so many of the foam's. */
+const FOAM_STEPS = 2, SILT_STEPS = 4, AIR_STEPS = 2;
 
 export class Breakers implements Coast {
 
@@ -54,22 +65,31 @@ export class Breakers implements Coast {
 	readonly bubbles?: { list: GpuBuffer; count: number; seed: number };
 	/** the drops: place, radius ( 0: there is none ), velocity, age */
 	readonly drops?: { list: GpuBuffer; count: number };
+	readonly ripples?: Ripples;
+	/** the air round what falls: there is some once it is known where that is */
+	breath: Breath | null = null;
 
+	private readonly breathes: Partial<BreathKind> | null;
 	private readonly shore: Shore;
 	private readonly carry: Block;
 	private readonly ground: GpuBuffer;
 	private readonly landed: GpuBuffer;
+	/** what the ripples hear of what comes down, where nothing falls */
+	private readonly quiet: GpuBuffer | null = null;
+	private readonly unmoved: GpuBuffer;
 	private readonly crumbs: Block | null = null;
 	private readonly spray: { numbers: Block; tiles: [ number, number ]; chances: GpuBuffer; air: GpuBuffer; pulls: GpuBuffer } | null = null;
 	private readonly sand: { numbers: Block; last: GpuBuffer; next: GpuBuffer } | null = null;
 	private since = 0;
 	private steps = 0;
 
-	constructor( private readonly kernels: Kernels, readonly waves: Waves, { shore, foam, ground, ride, carry, crumbs, spray, silt }: BreakersOptions ) {
+	constructor( private readonly kernels: Kernels, readonly waves: Waves, { shore, foam, ground, damp, ride, carry, crumbs, spray, silt, ripples, breath }: BreakersOptions ) {
 
 		const { kit } = kernels, n = foam.cells[ 0 ] * foam.cells[ 1 ], m = shore.cells[ 0 ] * shore.cells[ 1 ];
 		if ( ground.length !== n ) throw new Error( `sea: ${ foam.cells } cells of foam need as many heights of ground, not ${ ground.length }` );
 		this.shore = new Shore( kernels, waves, shore );
+		const { falls } = this.shore;
+		this.drops = falls?.drops;
 		this.foam = new Foam( kernels, foam );
 		this.foam.deep.destroy();
 		this.foam.deep = kit.buffer( 'foam depth', n * 8 );
@@ -79,14 +99,15 @@ export class Breakers implements Coast {
 		const wet = new Float32Array( 2 * n );
 		for ( let i = 0; i < n; i ++ ) {
 
-			wet[ 2 * i ] = 1;
-			wet[ 2 * i + 1 ] = Math.min( Math.max( ( 1.15 - ground[ i ] ) / 0.75, 0 ), 1 );
+			wet[ 2 * i ] = damp === undefined || ground[ i ] < damp ? 1 : 0;
+			wet[ 2 * i + 1 ] = damp === undefined ? Math.min( Math.max( ( 1.15 - ground[ i ] ) / 0.75, 0 ), 1 ) : wet[ 2 * i ];
 
 		}
-		this.wet = kit.filled( 'wet ground', wet );
+		this.wet = kit.filled( 'wet ground', wet, BUFFER.STORAGE | BUFFER.COPY_DST | BUFFER.COPY_SRC );
 		this.ride = ride;
-		this.landed = kit.buffer( 'drops landed', spray ? m * 4 : 16 );
-		this.carry = { ...CARRY, ...carry, ride, ...( spray ? {} : { beats: 0 } ) };
+		this.unmoved = kit.buffer( 'nothing comes up', 16 );
+		this.landed = falls?.landed ?? kit.buffer( 'drops landed', spray ? m * 4 : 16 );
+		this.carry = { ...CARRY, ...carry, ride, ...( spray || falls ? {} : { beats: 0 } ), ...( falls ? {} : { spats: 0, spills: 0 } ) };
 		if ( crumbs ) {
 
 			const { count, crowd, wander, ...kind } = { ...CRUMBS, ...crumbs }, { yields, rise, full, press } = this.foam.look;
@@ -103,11 +124,21 @@ export class Breakers implements Coast {
 			this.spray = { numbers: { ...numbers, weighs: 0, air_cells: [ 0, 0, 0 ], air_cell: 0, air_corner: [ 0, 0, 0 ], one: 1 }, tiles, chances, air: kit.buffer( 'no air', 16 ), pulls: kit.buffer( 'no pulls', 16 ) };
 
 		}
+		if ( ripples ) {
+
+			this.ripples = new Ripples( kernels, foam, shore, ripples );
+			if ( ! falls ) this.quiet = kit.buffer( 'nothing comes down', m * 4 );
+
+		}
+		this.breathes = falls && breath ? breath : null;
 		if ( silt ) this.sand = { numbers: { ...SILT, ...silt }, last: kit.buffer( 'sand in the water', m * 4 ), next: kit.buffer( 'sand in the water before', m * 4 ) };
 
 	}
 
 	get time(): number { return this.shore.time; }
+	/** what falls free over a brink of its ground */
+	get falls(): Falls | null { return this.shore.falls; }
+	get apart(): number { return this.falls ? APART : 0; }
 	get corner(): readonly [ number, number ] { return this.shore.corner; }
 	get cells(): readonly [ number, number ] { return this.shore.cells; }
 	get cell(): number { return this.shore.cell; }
@@ -115,22 +146,26 @@ export class Breakers implements Coast {
 	get water(): GpuBuffer { return this.shore.flat; }
 	get silt(): GpuBuffer | undefined { return this.sand?.last; }
 
-	/** Runs the water alone from rest until its waves have come in, then all of it. */
+	/** Runs the water alone from rest until its waves have come in, then all of it; the air moves only round what falls, and where that is shows once the water has found its ways. */
 	async start( before: number, seconds: number ): Promise<this> {
 
-		await this.many( Math.round( before / STEP / SILT_STEPS ), ( work ) => {
+		await this.many( Math.round( before / this.shore.dt / SILT_STEPS ), ( work ) => {
 
 			this.shore.step( work, SILT_STEPS );
-			if ( this.sand ) this.stir( work, SILT_STEPS * STEP, true );
+			if ( this.sand ) this.stir( work, SILT_STEPS * this.shore.dt, true );
 
 		} );
-		return this.go( seconds );
+		if ( ! this.falls || ! this.breathes ) return this.go( seconds );
+		await this.go( seconds / 2 );
+		const box = await this.falls.found();
+		if ( box ) this.breath = new Breath( this.kernels, this.falls, box, this.breathes );
+		return this.go( seconds / 2 );
 
 	}
 
 	async go( seconds: number ): Promise<this> {
 
-		return this.many( Math.round( seconds / STEP / FOAM_STEPS ), ( work ) => this.step( work ) );
+		return this.many( Math.round( seconds / this.shore.dt / FOAM_STEPS ), ( work ) => this.step( work ) );
 
 	}
 
@@ -151,14 +186,21 @@ export class Breakers implements Coast {
 
 	private step( work: Work ): void {
 
-		const { kernels, shore, foam, crumbs, bubbles, spray, drops, landed, wet, ground } = this, dt = FOAM_STEPS * STEP, first = this.steps === 0;
+		const { kernels, shore, foam, crumbs, bubbles, spray, drops, landed, wet, ground, ripples, quiet } = this, dt = FOAM_STEPS * shore.dt, first = this.steps === 0;
 		shore.step( work, FOAM_STEPS ).level( work, 6 );
 		const { cells, cell, corner, front, bed, flat: water, time } = shore;
 		[ foam.deep, foam.before ] = [ foam.before, foam.deep ];
-		work.run( kernels.kernel( 'carry.wgsl' ), { P: { cells: foam.cells, cell: foam.cell, corner: foam.corner, from_cells: cells, from_cell: cell, from_corner: corner, time, dt, ...this.carry }, water, front, ground, flow: foam.flow, wet, deep: foam.deep, landed }, foam.cells[ 0 ] / 8, foam.cells[ 1 ] / 8 );
+		work.run( kernels.kernel( 'carry.wgsl' ), { P: { cells: foam.cells, cell: foam.cell, corner: foam.corner, from_cells: cells, from_cell: cell, from_corner: corner, time, dt, apart: shore.falls ? APART : 0, ...this.carry }, water, front, ground, flow: foam.flow, wet, deep: foam.deep, landed, boil: shore.falls?.boil ?? this.unmoved }, foam.cells[ 0 ] / 8, foam.cells[ 1 ] / 8 );
 		// (nothing was there a step before the first)
 		if ( first ) work.copy( foam.deep, foam.before );
 		foam.step( work, dt, { drift: true } );
+		if ( ripples ) {
+
+			const struck = shore.falls?.struck ?? quiet!;
+			ripples.go( work, dt, { water, deep: foam.deep, struck } );
+			if ( shore.falls ) work.clear( struck );
+
+		}
 		if ( crumbs && bubbles ) work.each( kernels.kernel( 'bubbles.wgsl' ), { P: { ...crumbs, cells: foam.cells, cell: foam.cell, corner: foam.corner, dt, step: this.steps }, foam: foam.state, flow: foam.flow, sides: foam.sides, bubbles: bubbles.list }, bubbles.count );
 		if ( spray && drops ) {
 
@@ -169,10 +211,11 @@ export class Breakers implements Coast {
 
 		}
 		this.steps ++;
+		if ( this.steps % AIR_STEPS === 0 ) this.breath?.go( work, AIR_STEPS * dt, { bed, water, corner, cells, cell } );
 		this.since += FOAM_STEPS;
 		if ( this.sand && this.since >= SILT_STEPS ) {
 
-			this.stir( work, this.since * STEP );
+			this.stir( work, this.since * shore.dt );
 			this.since = 0;
 
 		}
@@ -200,10 +243,13 @@ export class Breakers implements Coast {
 
 	destroy(): void {
 
-		const { shore, foam, wet, ground, landed, bubbles, drops, spray, sand } = this;
+		const { shore, foam, wet, ground, landed, bubbles, drops, spray, sand, ripples, quiet } = this;
 		shore.destroy();
 		foam.destroy();
-		for ( const b of [ wet, ground, landed, bubbles?.list, drops?.list, spray?.chances, spray?.air, spray?.pulls, sand?.last, sand?.next ] ) b?.destroy();
+		ripples?.destroy();
+		this.breath?.destroy();
+		quiet?.destroy();
+		for ( const b of [ wet, ground, landed, this.unmoved, bubbles?.list, drops?.list, spray?.chances, spray?.air, spray?.pulls, sand?.last, sand?.next ] ) b?.destroy();
 
 	}
 

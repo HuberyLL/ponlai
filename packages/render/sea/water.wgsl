@@ -18,6 +18,9 @@
 //!use lit.wgsl
 //!use lands.wgsl
 
+// How much a ripple that leans away from the eye counts all the same.
+const LEAST = 1e-3;
+
 struct Look {
 	toward: vec4f,			// towards the sun; how wide its disc is, half of it, as a slope
 	sunlight: vec4f,		// across its own way; the least roughness
@@ -27,11 +30,11 @@ struct Look {
 	milk: vec4f,			// the colour of water full of bubbles, over deep water
 	thin: vec4f,			// of a thin layer of foam, which lets the water's own through
 	over: vec4f,			// of both where the ground is close under them
-	white: vec4f,			// of foam that lies thick
+	white: vec4f,			// of foam that lies thick; how much of the water's own shine lies on what is white with the air in it
 	parts: vec4f,			// how much of each is shown: what it mirrors, what comes through it, the sun's glints, foam
 	facets: u32,			// in each pass
 	pass_now: u32,
-	stands: u32,			// 1: something stands round the water; 2: something lies in it; 3: both
+	stands: u32,			// 1: something stands round the water, 2: something lies in it; 4: the picture of what stands round it has all in it, the sky too; 8: the water has no one level, and the still one is right where a spot of it is; 16: some of it falls, and the grid between its brink and its foot shows none
 	slopes: f32,			// the variance of all the sea's slopes
 };
 
@@ -76,7 +79,7 @@ struct Spot {
 	@location( 0 ) at: vec3f,
 	@location( 1 ) rest: vec2f,
 	@location( 2 ) facing: vec4f,		// the way it looks; how shallow the water is
-	@location( 3 ) own: vec2f,			// the fourth root of the slopes' variance; the share of the tiles read here
+	@location( 3 ) own: vec3f,			// the fourth root of the slopes' variance; the share of the tiles read here; the depth, below nothing where no water is near
 };
 
 @vertex
@@ -92,7 +95,7 @@ fn vs( @builtin( vertex_index ) i: u32 ) -> Spot {
 	// much as the points stand apart, and that which has run dry as farther; everywhere else the two meet where their heights say.
 	let film = smoothstep( 0.2, 0.5, length( f.xy ) / max( f.z, 1e-3 ) ) * smoothstep( 0.37, 0.72, f.w );
 	place.z *= place.w / ( place.w - film * r.z * ( 2.0 * smoothstep( - 0.0005, 0.0005, w.z - r.w ) - 1.0 ) );
-	return Spot( place, w.xyz, r.xy, f, vec2f( pow( max( w.w, L.sunlight.w ), 0.25 ), water[ 2u * i + 1u ].w ) );
+	return Spot( place, w.xyz, r.xy, f, vec3f( pow( max( w.w, L.sunlight.w ), 0.25 ), water[ 2u * i + 1u ].wz ) );
 
 }
 
@@ -157,6 +160,7 @@ fn beyond( p: vec3f, l: vec3f, shake: f32 ) -> vec3f {
 
 		let thing = mirrored_at( p, l, shake );
 		if ( thing.a > 0.0 ) { return thing.rgb; }
+		if ( ( L.stands & 4u ) > 0u ) { return mirrored_beyond( p, l ); }
 
 	}
 
@@ -187,14 +191,19 @@ fn met( p: vec3f, l: vec3f, inner: vec3f, u: vec3f ) -> vec3f {
 // What comes up through a facet along the ray that it bends: what lies there, less what the water takes of it on the way, and the
 // water's own light, which it has from the sun and the sky: from somewhere along the way and round about ( u: three chances ), all of it where the
 // sun's rays come past the stones there, elsewhere less. cloud: how much sand hangs in it.
-fn under( p: vec3f, d: vec3f, u: vec3f, cloud: f32 ) -> vec3f {
+fn under( p: vec3f, d: vec3f, u: vec3f, cloud: f32, own_depth: f32 ) -> vec3f {
 
 	var thing = Met( vec4f( 0.0 ), - 1.0 );
-	if ( ( L.stands & 2u ) > 0u ) { thing = sunken_at( p, d, max( p.z - L.fill.w, 0.05 ) / max( - d.z, 0.2 ) ); }
+	let level = select( W.toward.w, p.z, ( L.stands & 8u ) > 0u );
+	if ( ( L.stands & 2u ) > 0u ) { thing = sunken_at( p, d, max( p.z - L.fill.w, 0.05 ) / max( - d.z, 0.2 ), level ); }
+	// (no pool is without a bed: a wave by its far edge may send a ray past all that is seen in it, but something stands there)
+	if ( ( L.stands & 16u ) > 0u && thing.far < 0.0 ) { thing = sunken_there( p ); }
 
-	let far = select( 1e3, thing.far, thing.far >= 0.0 );
+	var far = select( 1e3, thing.far, thing.far >= 0.0 );
+	// (and where it hangs over a brink the ray leaves it again below, whatever it meets then)
+	if ( ( L.stands & 16u ) > 0u ) { far = min( far, 0.05 + 6.0 * own_depth ); }
 	let q = p - log( 1.0 - u.x * ( 1.0 - exp( - L.fill.g * far ) ) ) / L.fill.g * d;
-	let deep = W.toward.w - q.z;
+	let deep = level - q.z;
 	let own = mix( L.deep.rgb, R.sand.rgb, min( cloud, 1.0 ) ) * strayed( q.xy, deep, L.absorb.rgb * ( 1.0 + R.sand.w * cloud ), L.absorb.w, u.yz );
 	let thick = far * ( 1.0 + R.sand.w * cloud );
 	return thing.light.rgb * exp( - L.absorb.rgb * thick ) + own * ( 1.0 - exp( - L.fill.rgb * thick ) );
@@ -241,10 +250,15 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 	let v = ( E.at.xyz - p.at ) / far;
 	var g = normalize( cross( dpdx( p.at ), dpdy( p.at ) ) );
 	g *= select( 1.0, - 1.0, dot( g, v ) < 0.0 );
+	// (the grid goes on where there is no water: under the ground, but where that hangs over it hangs down before the rock)
+	if ( p.own.z < 0.0 || ( ( L.stands & 16u ) > 0u && abs( g.z ) < 0.15 ) ) { discard; }
 	let face = normalize( p.facing.xyz );
 	var r = pow( p.own.x, 4.0 );
 	var n = upright( face, g, v );
 	var shows = 1.0;
+
+	// (where it runs thin over an edge its own picture may show nothing at all in the water: there the wet ground is seen itself, not a depth that is not there)
+	if ( ( L.stands & 16u ) > 0u && sunken_there( p.at ).far < 0.0 && sunken_at( p.at, refract( - v, n, 1.0 / WATER ), 0.6, p.at.z ).far < 0.0 ) { discard; }
 
 	// The ripples too fine for the grid, each pass another spot of the pixel. Seen at a slant, those that lean towards the eye show
 	// more of themselves and those that lean away less or nothing, so the passes count by how much of a ripple the eye sees.
@@ -267,8 +281,9 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 		let m = normalize( n - vec3f( tilt * p.own.y * n.z, 0.0 ) );
 		let c = max( dot( n, v ), 1e-3 );
 		shows = max( dot( m, v ), 0.0 ) / ( c * max( dot( m, n ), 0.1 ) * ( 1.0 + hidden( c, fine ) ) );
-		if ( shows <= 0.0 ) { return vec4f( 0.0 ); }
-		n = m;
+
+		// (where all the ripples of a pixel lean away, by a stone that thin water runs down, it has the light of the face that they lie on: with no weight at all in any pass it would stay black)
+		if ( shows > LEAST ) { n = m; } else { shows = LEAST; }
 
 	}
 
@@ -296,7 +311,7 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 		let l = 2.0 * o * m - v;
 		let up = dot( l, n );
 		let d = refract( - v, m, 1.0 / WATER );
-		let inner = under( p.at, d, fract( vec3f( u.y + 0.37 * u.x, u.z + 0.61 * u.x, u.x + 0.23 * u.y ) ), cloud );
+		let inner = under( p.at, d, fract( vec3f( u.y + 0.37 * u.x, u.z + 0.61 * u.x, u.x + 0.23 * u.y ) ), cloud, max( p.own.z, 0.0 ) );
 		if ( up > 0.0 ) { above += F * ( 1.0 + stood ) / ( 1.0 + stood + hidden( up, r ) ) * met( p.at, l, inner, fract( u.zxy + vec3f( 0.31, 0.57, 0.83 ) * f32( i + 1u ) + u.y ) ); }
 		below += ( 1.0 - F ) * ( 1.0 + stood ) / ( 1.0 + stood + hidden( - dot( d, n ), r ) ) * inner;
 
@@ -313,20 +328,24 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 	// The sun. Its disc is as wide as if the facets that show it were a little more spread.
 	let s = L.toward.xyz;
 	let up = dot( n, s );
+	var shine = L.parts.x * above;
 
 	if ( up > 0.0 && L.parts.z > 0.0 ) {
 
 		let m = normalize( v + s );
 		let o = dot( v, m );
-		let R = r + L.toward.w * L.toward.w / ( 2.0 * max( o, 0.05 ) );
-		light += open.x * exp( - crossed_at( p.at ) ) * L.parts.z * L.sunlight.rgb * fresnel( o, WATER ) * facets( dot( n, m ), R ) / ( 4.0 * c * ( 1.0 + hidden( c, R ) + hidden( up, R ) ) );
+		let R = r + 0.003 * L.white.w * foam.w + L.toward.w * L.toward.w / ( 2.0 * max( o, 0.05 ) );
+		let glint = open.x * exp( - crossed_at( p.at ) ) * L.parts.z * L.sunlight.rgb * fresnel( o, WATER ) * facets( dot( n, m ), R ) / ( 4.0 * c * ( 1.0 + hidden( c, R ) + hidden( up, R ) ) );
+		light += glint;
+		shine += glint;
 
 	}
 
 	// A large bubble is a film that shows the water, in a ring that does not; a crumb is white, and stands up from the water, so that a low
 	// sun lights one side of it.
 	foam.x = max( foam.x * ( 1.0 - 0.7 * crumbs.x ), 0.8 * crumbs.y * L.parts.w );
-	if ( foam.x > 0.0 ) { light = mix( light, mix( mix( L.thin.rgb, L.over.rgb, shoal ), L.white.rgb, foam.w ) * lit( p.at, p.rest, normalize( face - vec3f( crumbs.zw, 0.0 ) ), face, open ), foam.x ); }
+	// (water that tumbles is white with the air in it, and has the shine of water all the same)
+	if ( foam.x > 0.0 ) { light = mix( light, mix( mix( L.thin.rgb, L.over.rgb, shoal ), L.white.rgb, foam.w ) * lit( p.at, p.rest, normalize( face - vec3f( crumbs.zw, 0.0 ) ), face, open ) + L.white.w * foam.w * shine, foam.x ); }
 	return shows * vec4f( through_air( A, light, - v, far ), 1.0 );
 
 }

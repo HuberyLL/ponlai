@@ -78,3 +78,13 @@ fn mirrored_at( p: vec3f, l: vec3f, shake: f32 ) -> vec4f {
 	return vec4f( 0.0 );
 
 }
+
+// What the same picture shows where such a ray goes out of sight, for one that has the sky in it too: the spot toward which it runs, or the last one before the picture's edge.
+fn mirrored_beyond( p: vec3f, l: vec3f ) -> vec3f {
+
+	let size = vec2f( textureDimensions( mirrored ) );
+	let b = vec3f( l.xy, - l.z );
+	let along = vec3f( dot( b, E.right.xyz ), - dot( b, E.up.xyz ), max( dot( b, E.ahead.xyz ), 1e-3 ) );
+	return textureLoad( mirrored, vec2i( clamp( 0.5 * size + E.at.w * along.xy / along.z, vec2f( 0.0 ), size - 1.0 ) ), 0 ).rgb;
+
+}

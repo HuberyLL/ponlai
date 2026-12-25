@@ -8,7 +8,10 @@
 // From near by a layer is no even sheet: its bubbles are of many sizes, so it is pricked with holes where a large one has burst, thin
 // in some spots and dense in others, and its edge is ragged. That is finer than the foam's cells can carry, so it is a fixed pattern
 // that goes where the water goes (grain.wgsl).
+//
+// So are the lumps of water that tumbles in a brook: it stands higher by as much air as it holds, here more and there less, and what it holds runs in strands.
 //!use common.wgsl
+//!use domes.wgsl
 
 struct Lay {
 	cells: vec2u,
@@ -28,7 +31,10 @@ struct Lay {
 	ragged: f32,		// how far its edge is frayed, in metres
 	time: f32,			// of the journeys, and how long one lasts (grain.wgsl)
 	anew: f32,
-	slack: f32,
+	strands: f32,		// how uneven the air in the water is; 0: it is told by the cells alone
+	bulk: f32,			// how many `full` thick a metre of air in the water counts, heaped up in lumps; 0: such water stands no higher
+	heads: f32,			// how large the largest of those are, in metres
+	slack: vec2f,
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Lay;
@@ -82,6 +88,16 @@ fn grain_at( x: vec2f, seed: u32 ) -> vec4f {
 
 }
 
+// Water that tumbles, by the pattern that set out from the place it has come from: how much higher than on the whole it stands, in parts of that, and how much more air it holds, of about unit spread.
+fn lumps_at( y: vec2f, seed: u32 ) -> vec2f {
+
+	let a = domes( y, seed );
+	let b = domes( y * 2.375 + 5.3, seed + 1u );
+	let c = domes( y * 5.75 + 1.7, seed + 2u );
+	return vec2f( 2.2 * a + 1.6 * b + 0.9 * c - 2.8, 0.8 * noise2( y * 1.7 + 3.1, seed + 3u ) + 0.9 * noise2( y * 4.3 + 8.9, seed + 4u ) );
+
+}
+
 @compute @workgroup_size( 8, 8 )
 fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -90,6 +106,8 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let s = state[ id.y * P.cells.x + id.x ];
 	var t = s.x / P.full;
 	var thick = t;
+	var air = s.y;
+	var heap = 0.0;
 
 	if ( P.grainy > 0.0 ) {
 
@@ -104,11 +122,21 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 		thick *= exp( P.grainy * g.y ) * ( 1.0 - min( much.x * a.x + much.y * b.x, 1.0 ) * exp( - pow( thick / P.holed, 2.0 ) ) );
 		t = foam_at( x + P.ragged * g.zw ) / P.full;
 
+		if ( air > 1e-4 && P.strands > 0.0 ) {
+
+			let u = lumps_at( ( x - way.xy ) / P.heads, 140u + 20u * u32( floor( at.x ) ) );
+			let v = lumps_at( ( x - way.zw ) / P.heads, 150u + 20u * u32( floor( at.y ) ) );
+			let l = ( much.x * u + much.y * v ) / length( much );
+			air *= exp( P.strands * l.y - 0.5 * P.strands * P.strands );
+			heap = P.bulk * s.y * max( 1.0 + l.x, 0.0 );
+
+		}
+
 	}
 
-	let deep = exp( - pow( t / P.heaped, 2.0 ) - pow( s.y / P.white, 2.0 ) );
+	let deep = exp( - pow( t / P.heaped, 2.0 ) - pow( air / P.white, 2.0 ) );
 	let cover = 1.0 - ( 1.0 - P.one * ( 1.0 - exp( - pow( thick / P.whole, P.edge ) ) ) ) * deep;
-	textureStore( into, id.xy, P.layer, vec4f( cover, 1.0 - exp( - s.y / P.air ), min( t, 4.0 ), 1.0 - deep ) );
+	textureStore( into, id.xy, P.layer, vec4f( cover, 1.0 - exp( - air / P.air ), min( t, 4.0 ) + heap, 1.0 - deep ) );
 
 }
 

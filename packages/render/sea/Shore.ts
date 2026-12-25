@@ -1,13 +1,14 @@
-// The water near land (shore.wgsl), stepped from rest: the open sea's long waves come in over its edge (rim.wgsl), and it is made ready for
-// all that reads it (level.wgsl). The same start always gives the same sea.
+// The water near land (shore.wgsl), stepped from rest: the open sea's long waves come in over its edge (rim.wgsl), or, inland, it wells up in some places
+// and drains away in others; and it is made ready for all that reads it (level.wgsl). The same start always gives the same water.
 import type { GpuBuffer } from '../light/Gpu.ts';
+import { brinksOf, Falls, type FallsKind } from './Falls.ts';
 import { felt } from './felt.ts';
-import type { Block, Given, Kernels, Work } from './Kernels.ts';
+import { pour, type Block, type Given, type Kernels, type Work } from './Kernels.ts';
 import type { Waves } from './Waves.ts';
 
 /** How it moves: the numbers of shore.wgsl that a place may change. */
 export interface ShoreKind {
-	over: number; broken: number; calmed: number; shallow: number; soak: number; mixing: number; tumbling: number; rubbing: number; meets: number; calms: number;
+	over: number; broken: number; calmed: number; shallow: number; soak: number; mixing: number; tumbling: number; rubbing: number; meets: number; calms: number; steepest: number; squeezed: number;
 	/** how often the pressure's sums are swept in a step */
 	sweeps: number;
 	/** how much of the next shorter waves comes in with the longest */
@@ -21,15 +22,25 @@ export interface ShoreOptions extends Partial<ShoreKind> {
 	bed: Float32Array;
 	rough?: number;
 	feels?: number;
-	/** which of its edges are open sea: west, east, south, north; and how broad a rim there takes it in, metres */
-	sides: readonly number[];
-	rim: number;
+	/** which of its edges are open sea: west, east, south, north, none by default; and how broad a rim there takes it in, metres */
+	sides?: readonly number[];
+	rim?: number;
+	/** how deep the water of each cell is at the start; by default the still sea's */
+	still?: Float32Array;
+	/** inland: how fast water wells up in each cell, or, below nothing, drains away, m/s */
+	springs?: Float32Array;
+	/** where the ground drops at once by so much as this says, the water falls free */
+	falls?: Partial<FallsKind>;
+	/** seconds of one step */
+	dt?: number;
 }
 
-const KIND: ShoreKind = { over: 1.5, broken: 0.6, calmed: 0.3, shallow: 0.08, soak: 0.0015, mixing: 0.05, tumbling: 1, rubbing: 0.5, meets: 1, calms: 0.008, sweeps: 10, short: 1 };
+const KIND: ShoreKind = { over: 1.5, broken: 0.6, calmed: 0.3, shallow: 0.08, soak: 0.0015, mixing: 0.05, tumbling: 1, rubbing: 0.5, meets: 1, calms: 0.008, steepest: 1e9, squeezed: 0, sweeps: 10, short: 1 };
 /** Seconds of one step; and how many of them the outer sea is a straight line for. */
-export const STEP = 1 / 120;
+const STEP = 1 / 120;
 const HOLD = 6;
+/** Water thinner than this, metres, is a film where the ground is steep and some of it falls. */
+const FILMS = 0.02;
 
 export class Shore {
 
@@ -42,6 +53,10 @@ export class Shore {
 	readonly front: GpuBuffer;
 	/** the surface run on under dry ground, the depth, the velocity: as they were when `level` last ran */
 	flat: GpuBuffer;
+	/** what falls free over a brink */
+	readonly falls: Falls | null = null;
+	/** seconds of one step */
+	readonly dt: number;
 	time = 0;
 
 	private readonly kind: ShoreKind;
@@ -54,7 +69,7 @@ export class Shore {
 	/** which half of `outer` is written next */
 	private slot = 0;
 
-	constructor( private readonly kernels: Kernels, private readonly waves: Waves, { corner, cells, cell, bed, rough = 0.018, feels = 1, sides, rim, ...kind }: ShoreOptions ) {
+	constructor( private readonly kernels: Kernels, private readonly waves: Waves, { corner, cells, cell, bed, rough = 0.018, feels = 1, sides = [ 0, 0, 0, 0 ], rim = 1, still: deep, springs, falls, dt = STEP, ...kind }: ShoreOptions ) {
 
 		const { kit } = kernels, n = cells[ 0 ] * cells[ 1 ], room = ( label: string, bytes: number ) => kit.buffer( label, n * bytes );
 		if ( bed.length !== n ) throw new Error( `sea: a shore of ${ cells } cells needs as many heights, not ${ bed.length }` );
@@ -62,6 +77,7 @@ export class Shore {
 		this.cells = cells;
 		this.cell = cell;
 		this.sides = sides;
+		this.dt = dt;
 		this.rim = rim / cell;
 		this.kind = { ...KIND, ...kind };
 		const heights = felt( bed, cells, cell, feels ), own = new Float32Array( 2 * n ), still = new Float32Array( 4 * n );
@@ -69,7 +85,15 @@ export class Shore {
 
 			own[ 2 * i ] = heights[ i ];
 			own[ 2 * i + 1 ] = rough;
-			still[ 4 * i ] = Math.max( - heights[ i ], 0 );
+			still[ 4 * i ] = deep ? deep[ i ] : Math.max( - heights[ i ], 0 );
+
+		}
+		if ( falls ) {
+
+			const brinks = brinksOf( heights, cells, cell, falls.high ?? 0.22 ), step = [ 0, - 1, 0, - cells[ 0 ] ];
+			// (each side is told by the cell west or south of it: shore.wgsl `falls_over`)
+			for ( let k = 0; k < brinks.length; k += 2 ) own[ 2 * ( brinks[ k ] + step[ brinks[ k + 1 ] ] ) + 1 ] += 1 << brinks[ k + 1 ];
+			if ( brinks.length > 0 ) this.falls = new Falls( kernels, corner, cells, cell, brinks, heights, springs ?? new Float32Array( n ), falls );
 
 		}
 		this.bed = kit.filled( 'shore bed', own );
@@ -79,6 +103,13 @@ export class Shore {
 		this.flat = room( 'shore surface', 16 );
 		this.spare = room( 'shore surface before', 16 );
 		this.own = { press: room( 'shore pressure', 4 ), weights: room( 'shore weights', 16 ), source: room( 'shore source', 4 ), outer: room( 'sea outside', 32 ) };
+		if ( springs ) {
+
+			const wells = new Float32Array( 8 * n );
+			for ( let i = 0; i < 2 * n; i ++ ) wells[ 4 * i + 3 ] = springs[ i % n ];
+			pour( kit, this.own.outer, wells );
+
+		}
 
 	}
 
@@ -100,17 +131,18 @@ export class Shore {
 
 	step( work: Work, times = 1 ): this {
 
-		const { kernels, corner, cells, cell, sides, rim, bed, front, own, kind: { sweeps, short: _, ...kind } } = this, k = ( entry: string ) => kernels.kernel( 'shore.wgsl', entry ), [ x, y ] = this.groups, half = cells[ 0 ] / 16;
-		if ( this.steps === 0 ) this.outside( work, 0 );
+		const { kernels, corner, cells, cell, sides, rim, bed, front, own, dt, kind: { sweeps, short: _, ...kind } } = this, sea = sides.some( ( s ) => s > 0 ), k = ( entry: string ) => kernels.kernel( 'shore.wgsl', entry ), [ x, y ] = this.groups, half = cells[ 0 ] / 16;
+		if ( sea && this.steps === 0 ) this.outside( work, 0 );
 		for ( let i = 0; i < times; i ++ ) {
 
-			if ( this.steps % HOLD === 0 ) this.outside( work, this.time + HOLD * STEP );
-			const f = ( this.steps % HOLD + 1 ) / HOLD, P: Block = { cells, cell, dt: STEP, corner, time: this.time, late: this.slot === 0 ? f : 1 - f, rim, sides, ...kind }, given: Given = { P, bed, last: this.last, next: this.next, front, ...own };
+			if ( sea && this.steps % HOLD === 0 ) this.outside( work, this.time + HOLD * dt );
+			const f = ( this.steps % HOLD + 1 ) / HOLD, P: Block = { cells, cell, dt, corner, time: this.time, late: this.slot === 0 ? f : 1 - f, rim, sides, ...kind }, given: Given = { P, bed, last: this.last, next: this.next, front, ...own };
 			work.run( k( 'push' ), given, x, y ).run( k( 'weigh' ), given, x, y );
 			for ( let s = 0; s < sweeps; s ++ ) work.run( k( 'red' ), given, half, y ).run( k( 'black' ), given, half, y );
 			work.run( k( 'pull' ), given, x, y ).run( k( 'fill' ), given, x, y );
+			this.falls?.go( work, dt, { last: this.last, next: this.next, bed, outer: own.outer } );
 			[ this.last, this.next ] = [ this.next, this.last ];
-			this.time += STEP;
+			this.time += dt;
 			this.steps ++;
 
 		}
@@ -121,7 +153,7 @@ export class Shore {
 	/** Makes `flat` of the water as it is now; `on`: over how many cells of dry ground its surface runs on. */
 	level( work: Work, on: number ): this {
 
-		const { kernels, bed, cells } = this, P = { cells, dry: 0.0006 }, [ x, y ] = this.groups, run_on = kernels.kernel( 'level.wgsl', 'run_on' );
+		const { kernels, bed, cells } = this, P = { cells, dry: 0.0006, films: this.falls ? FILMS : 0 }, [ x, y ] = this.groups, run_on = kernels.kernel( 'level.wgsl', 'run_on' );
 		work.run( kernels.kernel( 'level.wgsl', 'start' ), { P, bed, water: this.last, next: this.flat }, x, y );
 		for ( let i = 0; i < on; i ++ ) {
 
@@ -135,6 +167,7 @@ export class Shore {
 
 	destroy(): void {
 
+		this.falls?.destroy();
 		for ( const b of [ this.bed, this.front, this.flat, this.spare, this.last, this.next, ...Object.values( this.own ) ] ) b.destroy();
 
 	}

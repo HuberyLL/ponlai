@@ -151,6 +151,15 @@ column (`.element( i )`) to the `outputStruct` outside it.
 
 Check: none; the shader fails to compile.
 
+### tanh of a large number
+
+A graphics card may work out `tanh( x )` from powers of e, which leave the range of numbers from
+about x = 44 on: the result is not a number, and `clamp` then turns it into its lower bound. Limit
+the argument, `tanh( min( x, 20 ) )`, which changes nothing: tanh( 20 ) is 1 already
+(`sea/ripples.wgsl`, `ocean/OceanFFT.ts`).
+
+Check: none; judgement.
+
 ### Bit-identical depth
 
 **r187.** Programs that must produce bit-identical depth need `@invariant` on the clip position.

@@ -76,7 +76,8 @@ fn open_at( x: vec2f, deep: f32 ) -> vec2f {
 	let y = ( entered( x, deep ) - W.shaded ) / W.shaded_side;
 	if ( any( y < vec2f( 0.0 ) ) || any( y > vec2f( 1.0 ) ) ) { return vec2f( 1.0 ); }
 	let there = textureSampleLevel( shade, smooth_round, y, 0.0 );
-	if ( deep >= 0.0 || W.lands < 0.5 ) { return there.rg; }
+	// (where nobody knows how high up the shade reaches, a wood's, it is the same all the way)
+	if ( deep >= 0.0 || W.lands < 0.5 || there.a < 0.0 ) { return there.rg; }
 	return vec2f( clamp( 0.5 + 0.5 * ( W.toward.w - deep - there.b ) / max( there.a, 1e-3 ), 0.0, 1.0 ), there.g );
 
 }
