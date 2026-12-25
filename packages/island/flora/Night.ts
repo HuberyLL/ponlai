@@ -31,8 +31,8 @@ export const LAMP_SHOOTS: PlantNumbers = {
 		core: {
 			kind: 'rind', ages: [ [ 0.5, 0.5, 0.26 ], [ 0.46, 0.44, 0.22 ], [ 0.42, 0.37, 0.18 ], [ 0.36, 0.27, 0.13 ], [ 0.22, 0.14, 0.08 ], [ 0.1, 0.065, 0.04 ] ], gloss: 0.4, shine: 0.4, paint: { fibres: 14, long: 8, rough: 0.2, size: 256 }, relief: 0.0002, mottle: 0.1, flesh: { share: 0.5, deep: 0.006 }, glow: { colour: [ 1, 0.74, 0.33 ], strength: 0.013, all: 1, inside: 0.3 },
 		},
-		// (its tip looks out between the inmost sheaths: a paler green by day, hardly lit by night)
-		cap: { kind: 'rind', ages: [ [ 0.3, 0.29, 0.11 ], [ 0.26, 0.22, 0.09 ], [ 0.2, 0.15, 0.07 ], [ 0.14, 0.095, 0.05 ], [ 0.1, 0.065, 0.04 ], [ 0.06, 0.04, 0.028 ] ], gloss: 0.4, shine: 0.4, paint: { fibres: 14, long: 8, rough: 0.2, size: 256 }, relief: 0.0002, mottle: 0.1, glow: { colour: [ 1, 0.62, 0.22 ], strength: 0.0012, all: 1, inside: 0.1 } },
+		// (its tip looks out between the inmost sheaths: a paler green by day, dark by night, as the light is gone before it comes so high)
+		cap: { kind: 'rind', ages: [ [ 0.3, 0.29, 0.11 ], [ 0.26, 0.22, 0.09 ], [ 0.2, 0.15, 0.07 ], [ 0.14, 0.095, 0.05 ], [ 0.1, 0.065, 0.04 ], [ 0.06, 0.04, 0.028 ] ], gloss: 0.4, shine: 0.4, paint: { fibres: 14, long: 8, rough: 0.2, size: 256 }, relief: 0.0002, mottle: 0.1, glow: { colour: [ 1, 0.62, 0.22 ], strength: 0.00025, all: 1, inside: 0.6 } },
 		sheath: {
 			kind: 'sheet', ages: [ [ 0.13, 0.105, 0.042 ], [ 0.092, 0.062, 0.035 ], [ 0.082, 0.048, 0.032 ], [ 0.12, 0.074, 0.042 ], [ 0.27, 0.185, 0.1 ], [ 0.36, 0.27, 0.155 ] ],
 			through: [ 1.3, 1, 0.5 ], share: 0.1, gloss: 0.4, shine: 0.45, matt: 0.4, pale: 1.5, paint: { veins: 'parallel', outline: SHEATH_OUTLINE, aspect: 1.05, pairs: 39, streaks: 0.3, spots: 46, tiles: 4, size: 512 }, relief: 0.0005, mottle: 0.24, vein: [ 0.74, 0.68, 0.66 ],
@@ -86,8 +86,9 @@ const BELOW = { widest: 0.24, base: 0.4, tip: 1.1, foot: 0.7, end: 0.16 };
 const nightQueen = ( name: string, open: boolean ): PlantNumbers => ( {
 	name, habit: 'clump', crowns: [ 1, 1 ], spread: 0, vary: 0.1,
 	rings: [
-		{ kind: 'ring', count: [ 6, 9 ], member: CANE, rise: [ 1.54, 1.02 ], radius: [ 0.01, 0.08 ], size: [ 1.12, 0.62 ], age: [ 0.24, 0.5 ], vary: 0.24 },
-		{ kind: 'ring', count: [ 2, 3 ], member: { ...CANE, length: 0.98, count: 5, outline: BELOW, terminal: neck( open ) }, rise: [ 1.5, 1.24 ], radius: [ 0.02, 0.08 ], size: [ 1.1, 0.88 ], age: [ 0.22, 0.4 ], vary: 0.2 },
+		// (the leafy ones stay below the flowers)
+		{ kind: 'ring', count: [ 6, 9 ], member: CANE, rise: [ 1.5, 0.86 ], radius: [ 0.01, 0.08 ], size: [ 0.84, 0.58 ], age: [ 0.24, 0.5 ], vary: 0.2 },
+		{ kind: 'ring', count: [ 2, 3 ], member: { ...CANE, length: 1.22, count: 5, crowd: 0.7, outline: BELOW, terminal: neck( open ) }, rise: [ 1.42, 1.16 ], radius: [ 0.02, 0.08 ], size: [ 1.1, 0.88 ], age: [ 0.22, 0.4 ], vary: 0.2 },
 		// (one that opens tomorrow)
 		{ kind: 'ring', count: [ 1, 2 ], member: { ...CANE, length: 0.72, count: 4, outline: BELOW, terminal: neck( false ) }, rise: [ 1.35, 1 ], radius: [ 0.02, 0.08 ], size: [ 0.85, 0.7 ], age: [ 0.2, 0.34 ], vary: 0.26 },
 	],
@@ -131,4 +132,4 @@ export const SHINING_ROUND_LEAF = shining( ROUND_LEAF, 'shining-round-leaf', { h
 const FERN_LIGHT: Glow[ 'colour' ] = [ [ 0.1, 1, 0.84 ], [ 0.07, 0.9, 0.75 ], [ 0.04, 0.55, 0.47 ], [ 0.012, 0.19, 0.165 ], [ 0.002, 0.04, 0.036 ], [ 0, 0, 0 ] ];
 export const SHINING_FERN = shining( SWORD_FERN, 'shining-fern', { pinna: { colour: FERN_LIGHT, strength: 0.0042, all: - 0.55, veins: 1.5 }, midrib: { colour: FERN_LIGHT, strength: 0.0024, all: 1 } } );
 /** rows of points along the lianas' stems */
-export const SHINING_LIANAS = shining( LIANAS, 'shining-lianas', { vine: { colour: [ 0.1, 1, 0.82 ], strength: 0.008, strings: { across: 3, along: 5, share: 0.55 } } } );
+export const SHINING_LIANAS = shining( LIANAS, 'shining-lianas', { vine: { colour: [ 0.1, 1, 0.82 ], strength: 0.014, strings: { across: 3, along: 5, share: 0.7 } } } );

@@ -253,7 +253,7 @@ export const SILVER_PERCH: PlantNumbers = {
 	],
 	surfaces: {
 		frond: {
-			...LEAFLET_SHEET, ages: [ [ 0.075, 0.125, 0.045 ], [ 0.036, 0.07, 0.034 ], [ 0.0165, 0.038, 0.0235 ], [ 0.03, 0.036, 0.018 ], [ 0.115, 0.07, 0.036 ], [ 0.08, 0.05, 0.03 ] ], through: [ 1.1, 1.3, 0.6 ], share: 0.17, gloss: 0.46, shine: 0.3, pale: 1.35, back: { colour: [ 0.5, 0.52, 0.47 ], cover: 0.92 },
+			...LEAFLET_SHEET, ages: [ [ 0.075, 0.125, 0.045 ], [ 0.036, 0.07, 0.034 ], [ 0.0165, 0.038, 0.0235 ], [ 0.03, 0.036, 0.018 ], [ 0.115, 0.07, 0.036 ], [ 0.08, 0.05, 0.03 ] ], through: [ 1.1, 1.3, 0.6 ], share: 0.09, gloss: 0.46, shine: 0.3, pale: 1.35, back: { colour: [ 0.62, 0.64, 0.59 ], cover: 0.95 },
 			paint: { veins: 'pinnate', outline: { widest: 0.3, base: 0.3, tip: 0.7, foot: 0.8 }, aspect: 3.4, pairs: 5, climb: 1.2, swing: 0.5, net: 14, midrib: 0.09, quilt: 0.4, spots: 3, tiles: 4, size: 512 }, relief: 0.0004, mottle: 0.24, vein: [ 1.4, 1.45, 1.1 ],
 		},
 		stalk: { ...STALK, ages: [ [ 0.1, 0.07, 0.03 ], [ 0.062, 0.032, 0.016 ], [ 0.038, 0.017, 0.0105 ], [ 0.029, 0.0135, 0.009 ], [ 0.024, 0.0125, 0.009 ], [ 0.018, 0.0115, 0.009 ] ], gloss: 0.3, shine: 0.5 }, vine: VINE,

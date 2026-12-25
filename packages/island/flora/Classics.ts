@@ -89,13 +89,13 @@ const STEM = SCALE_TREE as Extract<PlantNumbers, { habit: 'trunk' }>, SCALES = S
 const TANGLE = ( GREAT_ROOTS as Extract<PlantNumbers, { habit: 'roots' }> ).roots[ 0 ];
 export const JIANMU: PlantNumbers = {
 	...STEM, name: 'jianmu', height: [ 27, 31 ], radius: [ 0.92, 0.6 ], sides: 310, flare: { by: 0.6, over: 1.8 }, swell: { by: 0.24, over: 1 }, lean: 0.03,
-	roots: [ { ...TANGLE, count: [ 9, 9 ], from: [ 1.1, 3.4 ], out: [ 2.2, 4.6 ], run: [ 6, 11 ], radius: [ 0.46, 0.05 ], swing: 2.6, over: 2.6, forks: 1, part: 0.8, tall: 1.4, sides: 64, fine: 30, tile: 0.7, runs: 3.4, cords: { count: 9, depth: 0.2, run: 2.4, broken: 0.5 } } ],
+	roots: [ { ...TANGLE, count: [ 9, 9 ], from: [ 2, 4.6 ], hug: 0.85, out: [ 1.8, 3.8 ], run: [ 6, 11 ], radius: [ 0.46, 0.05 ], swing: 2.6, over: 2.6, forks: 1, part: 0.8, tall: 1.4, sides: 64, fine: 30, tile: 0.7, runs: 3.4, cords: { count: 9, depth: 0.2, run: 2.4, broken: 0.5 } } ],
 	rings: [ { kind: 'ring', count: [ 9, 9 ], even: true, member: CROOK, rise: [ 0.72, - 0.06 ], radius: [ 0.16, 0.46 ], drop: [ 0, 2.6 ], size: [ 0.8, 1.1 ], age: [ 0.3, 0.55 ], vary: 0.14 } ],
 	surfaces: {
 		moss: STEM.surfaces.moss, 'moss-stem': STEM.surfaces[ 'moss-stem' ], thorn: STEM.surfaces.thorn,
 		scales: { ...SCALES, ages: [ [ 0.112, 0.046, 0.126 ], [ 0.086, 0.032, 0.099 ], [ 0.059, 0.0225, 0.068 ], [ 0.035, 0.0145, 0.039 ], [ 0.0165, 0.0085, 0.0165 ], [ 0.007, 0.0045, 0.0065 ] ], gloss: 0.6, shine: 0.25, weather: { damp: 0.5, algae: 0.12, lichen: 0.1 } },
 		limb: { ...BARK, ages: [ [ 0.14, 0.055, 0.15 ], [ 0.115, 0.042, 0.122 ], [ 0.086, 0.032, 0.09 ], [ 0.056, 0.023, 0.056 ], [ 0.03, 0.015, 0.028 ], [ 0.013, 0.008, 0.012 ] ], gloss: 0.74, shine: 0.18, relief: 0.004 },
-		root: { ...GREAT_ROOTS.surfaces.root as Rind, ages: [ [ 0.115, 0.07, 0.1 ], [ 0.105, 0.06, 0.09 ], [ 0.085, 0.046, 0.07 ], [ 0.058, 0.032, 0.046 ], [ 0.034, 0.02, 0.026 ], [ 0.017, 0.011, 0.013 ] ], weather: { damp: 0.5, algae: 0.4, lichen: 0.25 } },
+		root: { ...GREAT_ROOTS.surfaces.root as Rind, ages: [ [ 0.112, 0.056, 0.108 ], [ 0.1, 0.047, 0.094 ], [ 0.078, 0.036, 0.072 ], [ 0.052, 0.025, 0.046 ], [ 0.03, 0.016, 0.026 ], [ 0.015, 0.0095, 0.0125 ] ], weather: { damp: 0.55, algae: 0.22, lichen: 0.06 } },
 		leaf: LEAVES, twig: { ...TWIG, ages: [ [ 0.07, 0.04, 0.065 ], [ 0.058, 0.03, 0.052 ], [ 0.045, 0.024, 0.038 ], [ 0.034, 0.02, 0.028 ], [ 0.024, 0.016, 0.019 ], [ 0.017, 0.012, 0.013 ] ] }, pollen: POLLEN,
 		dusk: { ...petal( [ [ 0.03, 0.0085, 0.021 ], [ 0.02, 0.0055, 0.0145 ], [ 0.013, 0.004, 0.0095 ], [ 0.0095, 0.0036, 0.0065 ], [ 0.013, 0.006, 0.006 ], [ 0.02, 0.012, 0.009 ] ], [ 3.2, 0.7, 1.2 ], DUSK_OUTLINE, 1.55 ), gloss: 0.42, shine: 0.42 },
 		column: { ...POLLEN, ages: [ [ 0.3, 0.12, 0.1 ], [ 0.26, 0.09, 0.08 ], [ 0.2, 0.06, 0.06 ], [ 0.13, 0.04, 0.04 ], [ 0.07, 0.03, 0.03 ], [ 0.03, 0.018, 0.018 ] ] },
@@ -161,8 +161,8 @@ export const MIGU: PlantNumbers = {
 		...FIG.surfaces,
 		leaf: { ...LEAVES, gloss: 0.72, shine: 0.1, paint: { ...LEAVES.paint, outline: MULBERRY_OUTLINE, aspect: 1.31, pairs: 6, climb: 0.7, net: 34, quilt: 1 }, relief: 0.0008 },
 		bark: { ...BARK, ages: [ [ 0.24, 0.215, 0.165 ], [ 0.23, 0.2, 0.15 ], [ 0.2, 0.17, 0.125 ], [ 0.15, 0.125, 0.09 ], [ 0.075, 0.062, 0.046 ], [ 0.028, 0.024, 0.02 ] ], paint: { fibres: 22, long: 8, rough: 0.3, pits: 0.5, lines: { count: 11, strength: 1 }, size: 1024 }, relief: 0.003, mottle: 0.35, weather: { damp: 0.45, algae: 0.3, lichen: 0.3 } },
-		head: { ...POLLEN, ages: [ [ 0.42, 0.44, 0.16 ], [ 0.5, 0.42, 0.14 ], [ 0.52, 0.36, 0.1 ], [ 0.42, 0.24, 0.07 ], [ 0.22, 0.12, 0.05 ], [ 0.1, 0.06, 0.03 ] ], glow: { colour: [ 1, 0.62, 0.25 ], strength: 0.008, all: 1 } },
-		thread: { kind: 'sheet', ages: [ [ 0.62, 0.55, 0.36 ], [ 0.6, 0.5, 0.33 ], [ 0.56, 0.42, 0.28 ], [ 0.48, 0.3, 0.22 ], [ 0.27, 0.15, 0.1 ], [ 0.12, 0.07, 0.05 ] ], through: [ 1.05, 1, 0.9 ], share: 0.5, gloss: 0.5, shine: 0.3, matt: 0.6, pale: 1, paint: { veins: 'parallel', outline: { widest: 0.3, base: 0.3, tip: 0.6, foot: 0.7 }, aspect: 34, pairs: 1, size: 32 }, relief: 0, mottle: 0.05, vein: [ 1, 1, 1 ], glow: { colour: [ [ 1, 0.78, 0.44 ], [ 1, 0.74, 0.4 ], [ 0.86, 0.58, 0.28 ], [ 0.5, 0.29, 0.12 ], [ 0.12, 0.06, 0.02 ], [ 0, 0, 0 ] ], strength: 0.0066, all: 1 } },
+		head: { ...POLLEN, ages: [ [ 0.42, 0.44, 0.16 ], [ 0.5, 0.42, 0.14 ], [ 0.52, 0.36, 0.1 ], [ 0.42, 0.24, 0.07 ], [ 0.22, 0.12, 0.05 ], [ 0.1, 0.06, 0.03 ] ], glow: { colour: [ 1, 0.62, 0.25 ], strength: 0.026, all: 1 } },
+		thread: { kind: 'sheet', ages: [ [ 0.62, 0.55, 0.36 ], [ 0.6, 0.5, 0.33 ], [ 0.56, 0.42, 0.28 ], [ 0.48, 0.3, 0.22 ], [ 0.27, 0.15, 0.1 ], [ 0.12, 0.07, 0.05 ] ], through: [ 1.05, 1, 0.9 ], share: 0.5, gloss: 0.5, shine: 0.3, matt: 0.6, pale: 1, paint: { veins: 'parallel', outline: { widest: 0.3, base: 0.3, tip: 0.6, foot: 0.7 }, aspect: 34, pairs: 1, size: 32 }, relief: 0, mottle: 0.05, vein: [ 1, 1, 1 ], glow: { colour: [ [ 1, 0.78, 0.44 ], [ 1, 0.74, 0.4 ], [ 0.86, 0.58, 0.28 ], [ 0.5, 0.29, 0.12 ], [ 0.12, 0.06, 0.02 ], [ 0, 0, 0 ] ], strength: 0.021, all: 1 } },
 	},
 };
 
