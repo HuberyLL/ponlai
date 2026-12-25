@@ -211,7 +211,7 @@ export const PLACES = {
 		form: { low: [ - 5.9, - 0.6, - 6.3 ], high: [ 5.9, 1.9, 2.4 ], distance: wood, skin: seenFrom( [ 0.3, 1.75, 4.7 ] ) },
 		ground: { cell: 0.011, low: [ - 5.8, - 6.4 ], high: [ 5.8, 5.4 ], height: falls, rock: wood }, water: { flow: [ 0.45, 0, - 0.893 ], level: 6.6 },
 		// (a fish as long as an arm that comes out of the wood, crosses the open before it and goes in again)
-		sparks: { low: [ - 3.1, 1.2, - 5.4 ], high: [ 1.5, 3.4, 0.3 ], now: 6.2, stirs: swum( winding( [ [ 0.95, 3, - 5.2 ], [ 0.98, 2.8, - 3.2 ], [ 0.75, 2.5, - 1.5 ], [ - 0.2, 2.2, - 0.35 ], [ - 1.25, 1.9, - 0.3 ], [ - 2.1, 1.75, - 0.55 ], [ - 2.8, 1.7, - 1.1 ] ], 9, 0.03 ), 6.2, 0.07 ) },
+		sparks: { low: [ - 2.6, 0.9, - 2.9 ], high: [ 2.4, 3.1, 1.9 ], now: 5.6, stirs: swum( winding( [ [ 1.7, 2.75, - 2.7 ], [ 1.95, 2.6, - 1.7 ], [ 1.75, 2.35, - 0.7 ], [ 1.05, 2.15, 0.05 ], [ 0.35, 1.75, 0.75 ], [ - 0.4, 1.45, 1.2 ], [ - 1.1, 1.5, 1 ], [ - 1.55, 1.75, 0.45 ], [ - 1.75, 1.95, - 0.1 ] ], 8, 0.035 ), 5.6, 0.06 ) },
 	},
 	/** a whale's bones on open sand */
 	whale: {
