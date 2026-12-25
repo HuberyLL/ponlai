@@ -122,6 +122,9 @@ What holds all three together ([Hands.ts](Hands.ts)):
 - The captured steps carry the body. Its place is drawn toward where it should be only by a small
   share of the way it goes anyway, so it does not glide; it falls behind and catches up instead. What
   an arrival would end off its place by is made up over all that the body still moves until then.
+- What the body goes beside its capture is a speed of its own, which changes no more suddenly than a push would
+  change it. As it passes to another capture, one that goes quicker, slower or another way, its whole speed stays what
+  it was. Else every part of it would jump alike, which no look at its joints shows.
 - What a body adds of its own to the captured motion (passing into another capture, a step to stand elsewhere, a
   load's way to the hands) takes the longer the further it goes, and never pushes harder than a person at ease does.
 - Captures play at their own speed. A smaller body moves quicker, by the root of the legs' lengths,

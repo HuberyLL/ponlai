@@ -7,7 +7,7 @@ import { Touches } from './Touch.ts';
 import { PARTS, PERSON, halfOf, stretched, type Volume } from './Volume.ts';
 import { Hands, type Bodily } from './Hands.ts';
 import { barOf, foldsOf, holdOf, layOf, newBar, palmOn, singly, unevenUnder, type Lay, type Load } from './Load.ts';
-import { Inertia, PUSH, away, newRates, ratesOf, type Rates } from './Inertia.ts';
+import { Inertia, newRates, ratesOf, type Rates } from './Inertia.ts';
 import { Lead, SOON, stopsIn, type Going } from './Lead.ts';
 import { AHEAD as EARLY, STEP, Shown } from './Shown.ts';
 import { Space } from './Space.ts';
@@ -33,7 +33,9 @@ import { from, mul, wrap } from './quat.ts';
 // - the inertia (Inertia.ts): what the body differs by from the capture dies away;
 // - the travel: the capture's own steps carry the body. What an arrival will end off its place by is
 //   made up over all that the body still moves until then, and what its capture will be off its way by in a
-//   moment is made up until then, by a share of the way it goes anyway, so it never glides;
+//   moment is made up until then, by a share of the way it goes anyway, so it never glides. What it goes so
+//   beside its capture is a speed of its own, which changes as a push changes it and no more suddenly; and as
+//   the body passes to another capture, the whole of its speed stays what it was;
 // - the fit: that the feet stand on the ground (Feet.ts), that the hands have hold of what they hold (Hands.ts) and
 //   that no part goes through another (Touch.ts) is asked of the whole body at once (Fit.ts).
 //
@@ -133,6 +135,8 @@ const H = 0.25;
 const DRAWN = 0.18, HELD = 0.3;
 /** and how much it turns beside its capture at most for each leg it goes (rad) */
 const TURNED = 0.35;
+/** how suddenly at most what it goes and turns beside its capture changes (legs/s², rad/s²) */
+const PUSHES = 5, TWISTS = 12;
 /** how far before a body, or beside it, a load lies clear of its feet (legs), and how far from even the ground is that
  * it is not put down on (m) */
 const CLEAR = 0.5, EVEN = 0.05;
@@ -239,11 +243,9 @@ export class Performer {
 	private ground: Ground | null = null;
 	// it moves in a way nobody stands in
 	private hastes = false;
-	// what the root's own speed differs by from the capture's, and the seconds until that is gone
-	private readonly rootOff = new Float64Array( 3 );
-	private readonly rootRate = new Float64Array( 3 );
-	private readonly rootPush = new Float64Array( 3 );
-	private rootLeft = 0;
+	// how the body goes (m/s) and turns (rad/s), and what of that is beside its capture
+	private readonly speed = new Float64Array( 3 );
+	private readonly beyond = new Float64Array( 3 );
 	// how much quicker than the captured body's its time runs, and how much slower than it would for what it holds
 	// (`Hands.pace`); and how many frames that is in this step
 	private quicker = 1;
@@ -341,7 +343,8 @@ export class Performer {
 		Object.assign( this.place, { x: place.x, z: place.z, turn: place.turn } );
 		this.lead.put( place.x, place.z, place.turn );
 		this.hastes = false;
-		for ( const rate of [ this.rootOff, this.rootRate, this.rootPush ] ) rate.fill( 0 );
+		this.speed.fill( 0 );
+		this.beyond.fill( 0 );
 		this.inertia.reset();
 		this.feet.reset();
 		this.whole.reset();
@@ -756,43 +759,58 @@ export class Performer {
 
 	}
 
-	// The capture's step carries the body, and what its last capture's speed differs by dies away.
+	// The capture's step carries the body, and beside that it goes as it must to be where it is to be. What it goes so changes no more suddenly
+	// than a person pushes, however suddenly it must; and as the body passes to another capture, it goes on just as it went.
 	private travel( dt: number, was: number ): void {
 
-		const { place, body, rootOff, rootRate, rootPush, library, wish } = this, { leg } = body;
+		const { place, body, speed, beyond, library, wish } = this, { leg } = body;
 		library.rootAt( was, this.mirrored, _r0 );
 		library.rootAt( this.at, this.mirrored, _r1 );
 		const c = Math.cos( _r0[ 2 ] ), s = Math.sin( _r0[ 2 ] ), x = ( _r1[ 0 ] - _r0[ 0 ] ) * this.brisk, z = ( _r1[ 1 ] - _r0[ 1 ] ) * this.brisk;
-		for ( let k = 0; k < 3; k ++ ) away( rootOff, rootRate, rootPush, k, this.rootLeft, dt );
-		this.rootLeft -= dt;
-		const side = ( x * c - z * s ) * leg + rootOff[ 0 ] * dt, forward = ( x * s + z * c ) * leg + rootOff[ 1 ] * dt, turned = _r1[ 2 ] - _r0[ 2 ] + rootOff[ 2 ] * dt;
-		const C = Math.cos( place.turn ), S = Math.sin( place.turn ), X = place.x, Z = place.z;
+		const side = ( x * c - z * s ) * leg, forward = ( x * s + z * c ) * leg, turned = _r1[ 2 ] - _r0[ 2 ];
+		const { x: X, z: Z, turn: W } = place, C = Math.cos( W ), S = Math.sin( W );
 		place.x += side * C + forward * S;
 		place.z += forward * C - side * S;
 		place.turn += turned;
+		if ( this.held === 0 && ! this.fresh ) {
+
+			beyond[ 0 ] = speed[ 0 ] - ( place.x - X ) / dt;
+			beyond[ 1 ] = speed[ 1 ] - ( place.z - Z ) / dt;
+			beyond[ 2 ] = speed[ 2 ] - turned / dt;
+
+		}
+		// (what it must go, and turn, beside it in this step)
+		const shift = ( dx: number, dz: number ) => {
+
+			const ax = dx / dt - beyond[ 0 ], az = dz / dt - beyond[ 1 ], k = Math.min( PUSHES * leg * dt / Math.max( Math.hypot( ax, az ), 1e-9 ), 1 );
+			place.x += ( beyond[ 0 ] += ax * k ) * dt;
+			place.z += ( beyond[ 1 ] += az * k ) * dt;
+
+		}, twist = ( by: number ) => {
+
+			place.turn += ( beyond[ 2 ] += within( by / dt - beyond[ 2 ], TWISTS * dt ) ) * dt;
+
+		};
 		const { bound } = this;
 		if ( bound && this.at < bound.at ) {
 
 			// what it will end off its place by is made up over all it moves until then
 			const moves = this.movedAt( this.at ) - this.movedAt( was ), left = library.moved[ bound.at ] - this.movedAt( was ), share = Math.min( moves / Math.max( left, 1e-6 ), 1 );
 			this.short( bound, wish, _e3 );
-			place.turn += within( _e3[ 2 ] * share, moves * MAKES_UP * 2 );
+			twist( within( _e3[ 2 ] * share, moves * MAKES_UP * 2 ) );
 			this.short( bound, wish, _e3 );
 			const far = Math.hypot( _e3[ 0 ], _e3[ 1 ] ), k = Math.min( share, moves * leg * MAKES_UP / Math.max( far, 1e-6 ) );
-			place.x += _e3[ 0 ] * k;
-			place.z += _e3[ 1 ] * k;
+			shift( _e3[ 0 ] * k, _e3[ 1 ] * k );
 
 		} else {
 
 			// (no further than the foot it stands on lets it)
-			const gone = Math.hypot( side, forward ), { planted, foot } = this.feet, { goal } = wish;
+			const gone = Math.hypot( side, forward ), { planted, foot } = this.feet, { goal } = wish, { soon } = this.lead, n = SOON * library.fps * this.quicker, m = Math.min( n, library.last( Math.floor( this.at ) ) - this.at );
 			const drawn = ( dx: number, dz: number, share: number ) => {
 
-				const far = Math.hypot( dx, dz );
-				if ( ! ( far > 1e-6 ) ) return;
+				const far = Math.max( Math.hypot( dx, dz ), 1e-6 );
 				const lag = Math.max( ...foot.map( ( [ fx, fz ], i ) => planted[ i ] ? - ( fx * dx + fz * dz ) / far : 0 ) ) / leg, k = Math.min( far * share, gone * DRAWN * ( 1 - smooth( lag / HELD ) ) ) / far;
-				place.x += dx * k;
-				place.z += dz * k;
+				shift( dx * k, dz * k );
 
 			}, most = Math.abs( turned ) * DRAWN + gone / leg * TURNED;
 			if ( bound && goal && wish.height === null ) {
@@ -800,30 +818,32 @@ export class Performer {
 				// once there it keeps to its place
 				const share = 1 - 2 ** ( - dt / 0.25 );
 				drawn( goal.x - place.x, goal.z - place.z, share );
-				place.turn += within( wrap( ( goal.turn ?? place.turn ) - place.turn ) * share, most );
+				twist( within( wrap( ( goal.turn ?? place.turn ) - place.turn ) * share, most ) );
 
-			} else if ( ! bound ) {
+			} else if ( ! bound && m > 2 ) {
 
 				// on its way, what its capture will be off by in a moment from where it is to be then is made up until then
-				const { soon } = this.lead, n = SOON * library.fps * this.quicker, m = Math.min( n, library.last( Math.floor( this.at ) ) - this.at );
-				if ( m > 2 ) {
+				library.between( this.at, this.at + m, this.mirrored, _d );
+				const off = within( wrap( soon.at[ 2 ] - place.turn - _d[ 2 ] * n / m ), most * SOON / dt ), a = place.turn + off / 2, C = Math.cos( a ) * leg * this.brisk * n / m, S = Math.sin( a ) * leg * this.brisk * n / m;
+				twist( off * dt / SOON );
+				drawn( soon.at[ 0 ] - place.x - _d[ 0 ] * C - _d[ 1 ] * S, soon.at[ 1 ] - place.z - _d[ 1 ] * C + _d[ 0 ] * S, dt / SOON );
 
-					library.between( this.at, this.at + m, this.mirrored, _d );
-					const off = within( wrap( soon.at[ 2 ] - place.turn - _d[ 2 ] * n / m ), most * SOON / dt ), a = place.turn + off / 2, C = Math.cos( a ) * leg * this.brisk * n / m, S = Math.sin( a ) * leg * this.brisk * n / m;
-					place.turn += off * dt / SOON;
-					drawn( soon.at[ 0 ] - place.x - _d[ 0 ] * C - _d[ 1 ] * S, soon.at[ 1 ] - place.z - _d[ 1 ] * C + _d[ 0 ] * S, dt / SOON );
+			} else {
 
-				}
+				twist( 0 );
+				shift( 0, 0 );
 
 			}
 
 		}
+		const ex = speed[ 0 ] = ( place.x - X ) / dt, ez = speed[ 1 ] = ( place.z - Z ) / dt;
+		speed[ 2 ] = ( place.turn - W ) / dt;
 		// its steps are as much longer or shorter than the capture's as it goes further or less far
-		const ex = ( place.x - X ) / dt, ez = ( place.z - Z ) / dt, ox = ( x * c - z * s ) * leg / dt / this.brisk, oz = ( x * s + z * c ) * leg / dt / this.brisk;
+		const ox = ( x * c - z * s ) * leg / dt / this.brisk, oz = ( x * s + z * c ) * leg / dt / this.brisk;
 		const ease = 1 - 2 ** ( - dt / 0.06 ), { gait } = this;
 		gait[ 0 ] += ( ox - gait[ 0 ] ) * ease;
 		gait[ 1 ] += ( oz - gait[ 1 ] ) * ease;
-		this.stirs += ( Math.hypot( ex, ez ) + Math.abs( turned ) / dt * TURNING * leg - this.stirs ) * ease;
+		this.stirs += ( Math.hypot( ex, ez ) + Math.abs( speed[ 2 ] ) * TURNING * leg - this.stirs ) * ease;
 		const { fast } = this.lead.soon;
 		this.stalled = bound || ! ( fast > GOES ) || this.stirs > fast * HARDLY ? 0 : Math.min( this.stalled + dt, LONG );
 		const pace = Math.hypot( ox, oz ), went = ( ( ex * C - ez * S ) * ox + ( ex * S + ez * C ) * oz ) / Math.max( pace, 1e-6 );
@@ -948,8 +968,8 @@ export class Performer {
 	// The body passes to another moment of the library, keeping its pose and its speed.
 	private follow( found: Found, rate: number ): void {
 
-		const { was, wasRates, is, isRates, rootOff } = this;
-		this.motion( rate, was, wasRates, _s0 );
+		const { was, wasRates, is, isRates } = this;
+		this.motion( rate, was, wasRates );
 		this.passed = true;
 		this.at = found.frame;
 		this.mirrored = found.mirrored;
@@ -959,11 +979,9 @@ export class Performer {
 		this.lent = this.laden && ! ( this.library.contact[ Math.floor( found.frame ) ] >> 2 );
 		this.took = false;
 		this.hands.bears( null, 0, this.acts( this.at ) );
-		this.motion( rate, is, isRates, _s1 );
+		this.motion( rate, is, isRates );
 		if ( this.fresh ) this.inertia.reset();
 		else this.inertia.pass( was, wasRates, is, isRates, this.quicker );
-		for ( let k = 0; k < 3; k ++ ) rootOff[ k ] = this.fresh ? 0 : rootOff[ k ] + _s0[ k ] - _s1[ k ];
-		this.rootLeft = timeToGo( Math.hypot( rootOff[ 0 ], rootOff[ 1 ] ) / this.body.leg + Math.abs( rootOff[ 2 ] ) * TURNING, this.quicker );
 
 	}
 
@@ -1014,16 +1032,11 @@ export class Performer {
 
 	}
 
-	// The moment it follows: its pose, how fast that changes, and how fast its root goes (m and rad a second: to its side, ahead, and
-	// turning).
-	private motion( rate: number, pose: Pose, rates: Rates, root: Float64Array ): void {
+	// The moment it follows: its pose, and how fast that changes.
+	private motion( rate: number, pose: Pose, rates: Rates ): void {
 
 		const { library, spare, at, mirrored } = this, last = library.last( Math.floor( at ) ), a = Math.min( at, last - H ), per = library.fps * rate / H;
 		ratesOf( this.captured( a, mirrored, pose ), this.captured( a + H, mirrored, spare ), 1 / per, rates );
-		library.between( a, a + H, mirrored, root );
-		root[ 0 ] *= this.body.leg * per;
-		root[ 1 ] *= this.body.leg * per;
-		root[ 2 ] *= per;
 		this.captured( at, mirrored, pose );
 
 	}
@@ -1197,8 +1210,6 @@ const LOOKS = 1.5;
 const FOOT = PARTS.indexOf( J.leftFoot ), FALLS = 1;
 /** the seconds in which its steps are half as long as they come to be */
 const LENGTHENS = 0.15;
-/** seconds in which it comes to go `by` legs a second quicker or slower, on legs that step at their own time */
-const timeToGo = ( by: number, quick: number ): number => Math.max( by * 1.875 / PUSH / quick ** 2, 0.1 );
 
 /** the way a load's length lies from the way a body faces that has it before it (rad) */
 const acrossOf = ( load: Load ) => foldsOf( load ) === 2 ? Math.PI / 2 : 0;
@@ -1210,5 +1221,5 @@ const within = ( v: number, most: number ) => Math.min( Math.max( v, - most ), m
  * `parts`: the hips, the head, the hands, the feet), how many numbers */
 const SHOWS: readonly ( readonly [ number, boolean, number, number ] )[] = [ [ FROM.feet, false, 12, 6 ], [ FROM.hands, false, 6, 6 ], [ FROM.head, false, 3, 3 ], [ FROM.elbows, false, 18, 6 ], [ FROM.feetSpeed, true, 12, 6 ], [ FROM.handsSpeed, true, 6, 6 ], [ FROM.hipsSpeed, true, 0, 3 ] ];
 const _way = new Float32Array( 24 ), _wayRate = new Float32Array( 24 );
-const _bar = newBar(), _s = new Float64Array( 3 ), _r0 = new Float64Array( 3 ), _r1 = new Float64Array( 3 ), _s0 = new Float64Array( 3 ), _s1 = new Float64Array( 3 );
+const _bar = newBar(), _s = new Float64Array( 3 ), _r0 = new Float64Array( 3 ), _r1 = new Float64Array( 3 );
 const _p = new Float64Array( 3 ), _n = new Float64Array( 2 ), _d = new Float64Array( 3 ), _e3 = new Float64Array( 3 ), _x = new Float64Array( 4 ), _own = new Float32Array( FEATURES ), _all = new Float64Array( COUNT * 4 ), _legs = new Float64Array( 18 );

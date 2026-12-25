@@ -4,6 +4,7 @@
 // Each is a Performer (packages/motion) of which one part of a step does something else. A module; it is no command of its
 // own.
 import { Performer } from '../../packages/motion/index.ts';
+import { STEP } from '../../packages/motion/Shown.ts';
 import { mul } from '../../packages/motion/quat.ts';
 
 /** A Performer that `change( hands, itself )` has been at. */
@@ -34,14 +35,26 @@ export function after( of, name, then ) {
 
 export const nothing = () => {};
 
+/** It goes, and turns, at once as the one does whom it passes to. */
+export class Shoved extends Performer {
+
+	travel( ...a ) {
+
+		const { held } = this;
+		this.held = held || STEP;
+		super.travel( ...a );
+		this.held = held;
+
+	}
+
+}
 /** It passes from one moment of its library to another at once. */
-export class Cut extends Performer {
+export class Cut extends Shoved {
 
 	follow( ...a ) {
 
 		super.follow( ...a );
 		this.inertia.reset();
-		this.rootOff.fill( 0 );
 
 	}
 
