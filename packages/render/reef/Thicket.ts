@@ -31,9 +31,10 @@ export interface Branching {
 	between: Span;
 	angle: Span;
 	orders: number;
-	/** how strongly it turns up, and outward, a metre */
+	/** how strongly it turns up, and outward, a metre; how far from its middle it must have come, against its reach, before that takes hold ( a tree rises on one trunk first ), 0 if not said */
 	rises: number;
 	parts: number;
+	trunk?: number;
 	/** how it swings on its way */
 	wander: number;
 	/** how far apart branches keep, metres */
@@ -125,7 +126,8 @@ export function growLines( t: Branching, reach: number, height: number, seed: nu
 			const line = lines[ tip.line ], p = line.points[ line.points.length - 1 ], out = Math.hypot( p[ 0 ], p[ 2 ] ) || 1;
 			const near = tip.since < 1.8 * t.room ? tip.fork : null;
 			let fork = tip.fork, since = tip.since + step;
-			let d: Vec = [ tip.d[ 0 ] + step * t.parts * p[ 0 ] / out, tip.d[ 1 ] + step * t.rises, tip.d[ 2 ] + step * t.parts * p[ 2 ] / out ];
+			const parts = t.parts * ( t.trunk ? Math.min( 1, out / ( t.trunk * reach ) ) : 1 );
+			let d: Vec = [ tip.d[ 0 ] + step * parts * p[ 0 ] / out, tip.d[ 1 ] + step * t.rises, tip.d[ 2 ] + step * parts * p[ 2 ] / out ];
 			const w = t.wander * Math.sqrt( step );
 			d = unit( [ d[ 0 ] + w * gauss( rng ), d[ 1 ] + w * gauss( rng ), d[ 2 ] + w * gauss( rng ) ] );
 			const { push } = crowd( along( p, d, 0.7 * t.room ), tip.line, near );

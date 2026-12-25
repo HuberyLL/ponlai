@@ -60,9 +60,15 @@ export function flash( t: Sparks, speck: Readonly<Speck>, stirs: readonly Stir[]
 	const [ x, y, z ] = speck.at;
 	for ( const { from, to, since, took, radius } of stirs ) {
 
+		const first = radius * t.wake, w = 0.5 / first, throws = first * t.eddies, d = to.map( ( v, k ) => v - from[ k ] ), p = [ x - from[ 0 ], y - from[ 1 ], z - from[ 2 ] ], long2 = d[ 0 ] ** 2 + d[ 1 ] ** 2 + d[ 2 ] ** 2 || 1e-9;
+		const along = () => Math.max( 0, Math.min( 1, ( p[ 0 ] * d[ 0 ] + p[ 1 ] * d[ 1 ] + p[ 2 ] * d[ 2 ] ) / long2 ) ), away = ( u: number ) => Math.hypot( p[ 0 ] - u * d[ 0 ], p[ 1 ] - u * d[ 1 ], p[ 2 ] - u * d[ 2 ] );
+		// (no eddy brings the wake to a speck so far off)
+		if ( away( along() ) > t.spent * first + 1.8 * throws ) continue;
 		// (a wake is no tube: its eddies carry some of the water far out and leave some of it still)
-		const first = radius * t.wake, w = 0.5 / first, throws = first * t.eddies, d = to.map( ( v, k ) => v - from[ k ] ), p = [ x - from[ 0 ] + throws * noise3( x * w, y * w, z * w + 5 ), y - from[ 1 ] + throws * noise3( x * w + 9, y * w, z * w ), z - from[ 2 ] + throws * noise3( x * w, y * w + 7, z * w ) ], long2 = d[ 0 ] ** 2 + d[ 1 ] ** 2 + d[ 2 ] ** 2 || 1e-9, u = Math.max( 0, Math.min( 1, ( p[ 0 ] * d[ 0 ] + p[ 1 ] * d[ 1 ] + p[ 2 ] * d[ 2 ] ) / long2 ) );
-		const off = Math.hypot( p[ 0 ] - u * d[ 0 ], p[ 1 ] - u * d[ 1 ], p[ 2 ] - u * d[ 2 ] ), ago = now - since - u * took - Math.max( 0, off - first ) / t.widens - late;
+		p[ 0 ] += throws * noise3( x * w, y * w, z * w + 5 );
+		p[ 1 ] += throws * noise3( x * w + 9, y * w, z * w );
+		p[ 2 ] += throws * noise3( x * w, y * w + 7, z * w );
+		const u = along(), off = away( u ), ago = now - since - u * took - Math.max( 0, off - first ) / t.widens - late;
 		if ( ago < 0 || off > t.spent * first ) continue;
 		light = Math.max( light, Math.exp( - ago / fades ) * ( 1 - ( off / ( t.spent * first ) ) ** 2 ) ** 2 );
 

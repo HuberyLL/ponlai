@@ -10,6 +10,8 @@ import type { ReefGlow } from './Glow.ts';
 
 export interface ReefSurface {
 	ages: Ages;
+	/** the other colours its colonies come in, each a ramp like `ages`: a colony keeps to one, over all its surfaces */
+	forms?: readonly Ages[];
 	/** its roughness, and how strongly it mirrors: 0.5 a smooth wet skin */
 	gloss: number;
 	shine: number;
