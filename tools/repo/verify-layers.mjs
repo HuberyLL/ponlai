@@ -21,7 +21,8 @@
 //   settings, the look, the quality tiers and the render scale they set).
 // - weather (the render pipeline's): the weather's chain the game's rules run, apart from the
 //   headless one so the chunk worker does not load it.
-// - plants (the render pipeline's): the grown plants' numbers, apart from the headless one likewise.
+// - plants, ground (the render pipeline's): the grown plants' numbers, and the ground's, apart from
+//   the headless one likewise.
 // - browser (the render pipeline's): the host a running scene takes from a browser page, which only
 //   the app layer imports.
 // - front (the game's): the loading screen the app shows before the game loads, checked as a main
