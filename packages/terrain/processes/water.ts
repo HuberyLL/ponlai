@@ -10,6 +10,7 @@
 import type { Chart, Process, Setting } from '../kernel/types.ts';
 import { cellAt, cellX, cellZ, DI, DIAGONAL, DJ } from '../kernel/chart.ts';
 import { hash } from '../kernel/maths.ts';
+import { newQueue, type Queue } from '../kernel/queue.ts';
 
 /** the ground whose water makes a stream that the next level takes as given, m² */
 const STREAM = 60000;
@@ -17,7 +18,7 @@ const STREAM = 60000;
 /** the longest stretch of stream that makes one part, cells */
 const STRETCH = 10;
 
-interface Scratch { key: Float64Array; rank: Int32Array; heap: Int32Array; wear: Float32Array; edge: Uint8Array; steps: number }
+interface Scratch { key: Float64Array; queue: Queue; rank: Int32Array; wear: Float32Array; edge: Uint8Array; steps: number }
 
 export interface WaterNumbers {
 	/** how fast it cuts */
@@ -34,8 +35,8 @@ export function water( p: WaterNumbers ): Process {
 		name: 'water',
 		begin( chart, set, above ) {
 
-			const n = chart.rock.length;
-			s = { key: new Float64Array( n ), rank: new Int32Array( n ), heap: new Int32Array( n + 1 ), wear: new Float32Array( n ), edge: new Uint8Array( n ), steps: 0 };
+			const n = chart.rock.length, key = new Float64Array( n );
+			s = { key, queue: newQueue( key ), rank: new Int32Array( n ), wear: new Float32Array( n ), edge: new Uint8Array( n ), steps: 0 };
 			if ( above ) layStreams( chart, above, s.edge );
 			else for ( let k = 0; k < n; k ++ ) {
 
@@ -70,42 +71,10 @@ export function water( p: WaterNumbers ): Process {
 /** Finds where the water of every cell goes: `to`, `flow` and `order`. */
 function drain( chart: Chart, set: Setting, s: Scratch ): void {
 
-	const { w, h, rock, fixed, part, to, flow, cell } = chart, n = rock.length, sea = set.laws.sea;
-	const { key, rank, heap } = s, order = chart.order.length === n ? chart.order : new Int32Array( n );
-	let len = 0, m = 0;
+	const { w, h, rock, fixed, part, to, flow, sinks, cell } = chart, n = rock.length, sea = set.laws.sea;
+	const { key, queue, rank } = s, order = chart.order.length === n ? chart.order : new Int32Array( n );
+	let m = 0;
 
-	const less = ( a: number, b: number ): boolean => key[ a ] < key[ b ] || ( key[ a ] === key[ b ] && a < b );
-	const push = ( k: number ): void => {
-
-		let c = ++ len;
-		while ( c > 1 ) {
-
-			const q = c >> 1;
-			if ( ! less( k, heap[ q ] ) ) break;
-			heap[ c ] = heap[ q ];
-			c = q;
-
-		}
-		heap[ c ] = k;
-
-	};
-	const pop = (): number => {
-
-		const top = heap[ 1 ], last = heap[ len -- ];
-		let c = 1;
-		while ( c * 2 <= len ) {
-
-			let q = c * 2;
-			if ( q < len && less( heap[ q + 1 ], heap[ q ] ) ) q ++;
-			if ( ! less( heap[ q ], last ) ) break;
-			heap[ c ] = heap[ q ];
-			c = q;
-
-		}
-		heap[ c ] = last;
-		return top;
-
-	};
 	const visit = ( k: number ): void => {
 
 		const i = k % w, j = ( k - i ) / w;
@@ -119,7 +88,7 @@ function drain( chart: Chart, set: Setting, s: Scratch ): void {
 			to[ c ] = k;
 			// over level ground and through pits it wanders
 			key[ c ] = rock[ c ] > key[ k ] ? rock[ c ] : key[ k ] + 1e-6 * ( 0.2 + hash( chart.i0 + a, chart.j0 + b, 4, set.seed ) );
-			push( c );
+			queue.push( c );
 
 		}
 
@@ -128,7 +97,7 @@ function drain( chart: Chart, set: Setting, s: Scratch ): void {
 	rank.fill( - 1 );
 	for ( let k = 0; k < n; k ++ ) {
 
-		fixed[ k ] = s.edge[ k ] || ( sea !== null && rock[ k ] <= sea ) ? 1 : 0;
+		fixed[ k ] = s.edge[ k ] || sinks[ k ] || ( sea !== null && rock[ k ] <= sea ) ? 1 : 0;
 		if ( ! fixed[ k ] ) continue;
 		key[ k ] = rock[ k ];
 		to[ k ] = k;
@@ -139,9 +108,9 @@ function drain( chart: Chart, set: Setting, s: Scratch ): void {
 	for ( let q = 0, e = m; q < e; q ++ ) visit( order[ q ] );
 	const flood = (): void => {
 
-		while ( len ) {
+		while ( queue.size() ) {
 
-			const k = pop();
+			const k = queue.pop();
 			rank[ k ] = m;
 			order[ m ++ ] = k;
 			visit( k );

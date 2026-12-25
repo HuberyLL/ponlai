@@ -13,7 +13,7 @@ export function newChart( cell: number, i0: number, j0: number, w: number, h: nu
 		cell, i0, j0, w, h,
 		rock: new Float64Array( n ), low: new Float64Array( n ),
 		fixed: new Uint8Array( n ), part: new Int32Array( n ), to: new Int32Array( n ),
-		flow: new Float64Array( n ), order: new Int32Array( n ), tired: new Float32Array( n ), blocks: null,
+		flow: new Float64Array( n ), order: new Int32Array( n ), tired: new Float32Array( n ), blocks: null, hollows: [], sinks: new Uint8Array( n ),
 	};
 
 }

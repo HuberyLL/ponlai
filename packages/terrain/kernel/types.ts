@@ -84,6 +84,21 @@ export interface Chart {
 	tired: Float32Array;
 	/** the blocks between the rock's cracks, where those are wider than a cell */
 	blocks: Blocks | null;
+	/** the air in the rock */
+	hollows: Hollow[];
+	/** 1 where that is open to the sky, and water goes down into it */
+	sinks: Uint8Array;
+}
+
+/**
+ * Air in the rock, along a line. It lies in the rock's own frame, as beds and cracks do, so a piece that
+ * comes loose keeps its share of it.
+ */
+export interface Hollow {
+	/** a stretch of it, cut out for an area, keeps the number of the whole */
+	id: number;
+	/** its points, POINT numbers to each ( hollow.ts ) */
+	line: Float64Array;
 }
 
 /** The rock's own cells, of the lattice of its cracks: index ( j - j0 ) * w + ( i - i0 ). */
@@ -143,6 +158,7 @@ export interface Ground {
 	chart: Chart;
 	heaps: Heap[];
 	pieces: Piece[];
+	hollows: Hollow[];
 	/** the processes of the last level, asked place by place */
 	close: Process[];
 }

@@ -5,6 +5,7 @@
 // a wall there, along its own cracks; other rock has a slope.
 import type { Blocks, Chart, Rock, Setting } from './types.ts';
 import { cellAt, cellX, cellZ, DIAGONAL, newChart, smoothAt } from './chart.ts';
+import { cutOpen, hollowsIn } from './hollow.ts';
 import { layered } from './maths.ts';
 
 /** cracks matter on a chart whose cells are smaller than the blocks between them */
@@ -90,6 +91,8 @@ export function chartOfPart( above: Chart, parts: Int32Array, id: number, cell: 
 
 	}
 	if ( byBlock ) chart.blocks = layBlocks( chart, above, set, parts, id );
+	chart.hollows = hollowsIn( above.hollows, x0 - pad, z0 - pad, x1 + pad, z1 + pad );
+	cutOpen( chart, set );
 	return chart;
 
 }

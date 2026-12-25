@@ -6,11 +6,15 @@
 import type { Blocks, Chart, Cracks, Ground, Heap, Piece, Process, Setting, Spot } from './types.ts';
 import type { Part } from './evaluate.ts';
 import { cellAt, cellX, cellZ, linearAt, newChart, smoothAt } from './chart.ts';
+import { airAt, hollowsIn, POINT, wall } from './hollow.ts';
 import { cracked, FREE } from './refine.ts';
 import { clamp, layered, roundMax } from './maths.ts';
 
 /** what the last level adds is seen by whoever looks closer than this, metres */
 const CLOSE = 5;
+
+/** deeper in the rock than this nobody is told how deep, or what lies far outside an area would count in it, metres */
+const DEEP = 40;
 
 const here = new Float64Array( 2 ), moved = new Float64Array( 2 ), inward = new Float64Array( 4 ), spot: Spot = { x: 0, y: 0, z: 0, i: 0, j: 0, u: 0, v: 0 };
 
@@ -28,12 +32,13 @@ export function join( set: Setting, above: Chart, cell: number, parts: Part[], x
 		chart.low[ o ] = c.low[ k ];
 		chart.flow[ o ] = c.flow[ k ];
 		chart.fixed[ o ] = c.fixed[ k ];
+		chart.sinks[ o ] = c.sinks[ k ];
 		chart.part[ o ] = id;
 
 	}
 	for ( let k = 0; k < chart.rock.length; k ++ ) if ( chart.part[ k ] < 0 ) chart.rock[ k ] = chart.low[ k ] = smoothAt( above, above.rock, cellX( chart, k ), cellZ( chart, k ) );
 	if ( cracked( set.rock, cell ) ) chart.blocks = joinBlocks( parts, set, chart );
-	const g: Ground = { set, chart, heaps: parts.flatMap( ( p ) => p.heaps ), pieces: [], close };
+	const g: Ground = { set, chart, heaps: parts.flatMap( ( p ) => p.heaps ), pieces: [], hollows: hollowsIn( above.hollows, x0, z0, x1, z1, DEEP ), close };
 	settle( g );
 	return g;
 
@@ -216,12 +221,44 @@ function onBlock( c: Cracks, s: Spot ): void {
 
 }
 
+/** rock between two hollows feels the other one when that is further off by less than this, metres */
+const BLADE = 6;
+
+/** the distance to rock, once the hollows are taken out of it */
+function hollowed( g: Ground, d: number, x: number, y: number, z: number, width: number ): number {
+
+	if ( ! g.hollows.length ) return d;
+	let air = airAt( g.hollows, x, y, z ), { under } = wall;
+	// where two hollows meet, the blade of rock between them is worn round, and nothing drops off its edge or its tip would hang
+	const blade = Math.max( 0, BLADE - wall.next );
+	air -= blade * blade / ( 4 * BLADE );
+	if ( width < CLOSE && air < 4 && under < 4 && d < 4 ) {
+
+		under += uneven( g.set, x, z, width );
+		if ( air > - 4 ) {
+
+			spot.x = wall.x;
+			spot.y = wall.y;
+			spot.z = wall.z;
+			if ( g.set.rock.cracks ) onBlock( g.set.rock.cracks, spot );
+			air -= wall.per * lost( g, spot, width ) * Math.min( 1, wall.next / BLADE );
+
+		}
+
+	}
+	return roundMax( d, - Math.max( air, under ), 1.5 );
+
+}
+
+/** how much higher or lower than the chart says open ground lies, for somebody who looks closely, metres */
+const uneven = ( set: Setting, x: number, z: number, width: number ): number => width < CLOSE ? - 0.5 * layered( x, z, 7, 3, set.seed + 98, width ) : 0;
+
 /** Signed distance to the ground of an area, without the pieces that have come away. */
 function groundAt( g: Ground, x: number, y: number, z: number, width: number ): number {
 
 	const { chart, set } = g, { low } = chart, e = chart.cell;
 	const s = linearAt( chart, low, x, z ), sx = ( linearAt( chart, low, x + e, z ) - linearAt( chart, low, x - e, z ) ) / ( 2 * e ), sz = ( linearAt( chart, low, x, z + e ) - linearAt( chart, low, x, z - e ) ) / ( 2 * e );
-	const over = y - s + ( width < CLOSE ? 0.5 * layered( x, z, 7, 3, set.seed + 98, width ) : 0 ), steep = sx * sx + sz * sz, d = over / Math.sqrt( 1 + Math.min( 9, steep ) );
+	const over = y - s - uneven( set, x, z, width ), steep = sx * sx + sz * sz, d = over / Math.sqrt( 1 + Math.min( 9, steep ) );
 	if ( ! chart.blocks ) {
 
 		if ( width >= CLOSE || Math.abs( d ) >= 6 ) return d;
@@ -248,24 +285,32 @@ export function pieceAt( g: Ground, s: Piece, x: number, y: number, z: number, w
 	const py = s.centre[ 1 ] + dx * a[ 3 ] + dy * a[ 4 ] + dz * a[ 5 ];
 	const pz = s.centre[ 2 ] + dx * a[ 6 ] + dy * a[ 7 ] + dz * a[ 8 ];
 	g.set.rock.cracks!.across( px, pz, here );
-	return wornAt( g, s.blocks, s.under, px, py, pz, width, Infinity );
+	return hollowed( g, wornAt( g, s.blocks, s.under, px, py, pz, width, Infinity ), px, py, pz, width );
 
 }
 
-/** The same ground with only the pieces that reach into a stretch of it, for asking many places there. */
-export const nearby = ( g: Ground, x0: number, z0: number, x1: number, z1: number ): Ground => ( {
-	...g,
-	pieces: g.pieces.filter( ( { at, reach: r } ) => at[ 0 ] + r > x0 && at[ 0 ] - r < x1 && at[ 2 ] + r > z0 && at[ 2 ] - r < z1 ),
-} );
+/** The same ground with only the pieces and hollows that reach into a stretch of it, for asking many places there. */
+export function nearby( g: Ground, x0: number, z0: number, x1: number, z1: number ): Ground {
+
+	const pieces = g.pieces.filter( ( { at, reach: r } ) => at[ 0 ] + r > x0 && at[ 0 ] - r < x1 && at[ 2 ] + r > z0 && at[ 2 ] - r < z1 );
+	// a piece brings along what was hollow in it, from where it was
+	const from = pieces.map( ( { centre: [ x, , z ], reach: r } ) => [ x - r, z - r, x + r, z + r ] ), all = [ [ x0, z0, x1, z1 ], ...from ];
+	const box = all.reduce( ( a, b ) => [ Math.min( a[ 0 ], b[ 0 ] ), Math.min( a[ 1 ], b[ 1 ] ), Math.max( a[ 2 ], b[ 2 ] ), Math.max( a[ 3 ], b[ 3 ] ) ] );
+	return { ...g, pieces, hollows: hollowsIn( g.hollows, box[ 0 ], box[ 1 ], box[ 2 ], box[ 3 ] ) };
+
+}
 
 /** Signed distance to everything there is in an area. */
 export function solidAt( g: Ground, x: number, y: number, z: number, width: number ): number {
 
-	let d = groundAt( g, x, y, z, width );
+	let d = hollowed( g, groundAt( g, x, y, z, width ), x, y, z, width );
 	for ( const s of g.pieces ) d = Math.min( d, pieceAt( g, s, x, y, z, width ) );
-	return d;
+	return Math.max( - DEEP, d );
 
 }
+
+/** how far a block reaches into the ground beside it, metres */
+const OVER = 3;
 
 /** the middle of a block that stays whatever is taken from its sides, as a share of its least width; it is never thinner than somebody looking from far off can tell */
 const MIDDLE = 0.3;
@@ -293,7 +338,9 @@ function wornAt( g: Ground, b: Blocks, under: Float64Array | null, x: number, y:
 		const half = 0.5 * Math.min( a1 - a0, b1 - b0, b.top[ q ] - end ), middle = Math.min( half, Math.max( MIDDLE * half, 0.5 * width ) );
 		inward[ 0 ] = sa - a0; inward[ 1 ] = a1 - sa; inward[ 2 ] = sb - b0; inward[ 3 ] = b1 - sb;
 		let d = blockAt( b, under, q, y, top, 0, 0 );
-		if ( width < CLOSE && d > - half && d < Math.min( best + 1, 4 ) ) {
+		// one with no free side is ground like any other
+		if ( ! under && ! free( b, q ) ) d -= uneven( g.set, x, z, width );
+		else if ( width < CLOSE && d > - half && d < Math.min( best + 1, 4 ) ) {
 
 			const ca = clamp( sa, a0 + half, a1 - half ), cb = clamp( sb, b0 + half, b1 - half ), cy = Math.max( end + half, Math.min( y, b.top[ q ] - half ) );
 			const m = Math.max( Math.abs( sa - ca ), Math.abs( sb - cb ), Math.abs( y - cy ) );
@@ -320,6 +367,9 @@ function wornAt( g: Ground, b: Blocks, under: Float64Array | null, x: number, y:
 
 }
 
+/** whether a block has a wall on any side */
+const free = ( b: Blocks, q: number ): boolean => Math.min( b.foot[ 4 * q ], b.foot[ 4 * q + 1 ], b.foot[ 4 * q + 2 ], b.foot[ 4 * q + 3 ] ) < b.top[ q ] - 1.5;
+
 /** Signed distance to one block, `inward` from its sides: `gone` is how much of its outside is lost, and `crack` half the gap to a neighbour. */
 function blockAt( b: Blocks, under: Float64Array | null, q: number, y: number, top: number, gone: number, crack: number ): number {
 
@@ -332,7 +382,8 @@ function blockAt( b: Blocks, under: Float64Array | null, q: number, y: number, t
 		const air = Math.max( y - foot, beyond - y );
 		if ( air < - 4 || ( foot > b.top[ q ] - 1.5 && beyond <= y ) ) {
 
-			if ( inward[ e ] < 0 ) d = Math.max( d, - inward[ e ] );
+			// where the ground beside it is as high, it goes on a little under that, or a gap would be left between the two
+			if ( inward[ e ] < 0 ) d = Math.max( d, - inward[ e ] - ( under || b.stands[ o ] ? 0 : OVER ) );
 			continue;
 
 		}
@@ -386,6 +437,12 @@ export function spanAt( g: Ground, x: number, z: number, reach: number, out: Flo
 			lo = Math.min( lo, b.top[ o ] );
 
 		}
+
+	}
+	for ( const { line } of g.hollows ) for ( let p = 0; p < line.length - POINT; p += POINT ) {
+
+		const o = p + POINT, wide = Math.max( line[ p + 3 ], line[ o + 3 ] ) + reach + 6;
+		if ( Math.max( line[ p ], line[ o ] ) + wide > x && Math.min( line[ p ], line[ o ] ) - wide < x && Math.max( line[ p + 2 ], line[ o + 2 ] ) + wide > z && Math.min( line[ p + 2 ], line[ o + 2 ] ) - wide < z ) lo = Math.min( lo, line[ p + 1 ], line[ o + 1 ] );
 
 	}
 	for ( const s of g.pieces ) {
