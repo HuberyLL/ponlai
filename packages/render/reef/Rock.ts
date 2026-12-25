@@ -78,11 +78,13 @@ export interface Rock {
 	surface: string;
 	cell: number;
 	blend: number;
+	/** how far its skin is out of its form's, metres */
+	uneven: number;
 	/** old heads: how far apart, how big, and how flat */
-	heads: { room: number; radius: Span; flat: Span };
+	heads?: { room: number; radius: Span; flat: Span };
 	/** shelves that stand out from what is steep: how far apart, how wide, how thick */
-	shelves: { room: number; radius: Span; thick: Span };
-	holes: { room: number; radius: Span };
+	shelves?: { room: number; radius: Span; thick: Span };
+	holes?: { room: number; radius: Span };
 	/** its relief: over how many metres, how high, and how sharply creased, 0 to 1; or `pits`: hollows with steep sides, over this share of it */
 	relief: readonly { over: number; high: number; crease: number; pits?: number }[];
 	/** crusts: how close they settle, how ragged they are, and how often a place stays free of them, against their weights */
@@ -90,8 +92,8 @@ export interface Rock {
 	ragged: number;
 	free: number;
 	crusts: Crust[];
-	/** the down: its tufts, and how close they stand */
-	down: { tufts: ( Tuft & { weight: number } )[]; kinds: number; room: number };
+	/** the down: its tufts, how close they stand, and what share of the rock between the crusts they leave bare, 0 if not said */
+	down: { tufts: ( Tuft & { weight: number } )[]; kinds: number; room: number; bare?: number };
 	sitting: Sitting[];
 }
 
@@ -104,7 +106,7 @@ function growBody( t: Rock, form: Form, rng: Rng, n: number ): Hull {
 	const { skin } = form, rough = new Field( Math.max( 0.03, t.cell * 3 ), 0.02 );
 	rough.body( form.low, form.high, form.distance, 0.02 );
 	const first = rough.hull(), field = new Field( skin?.cell ?? t.cell, t.blend );
-	field.body( form.low, form.high, ( x, y, z ) => form.distance( x, y, z ) - 0.03 * noise3( x * 3.1 + n, y * 3.1, z * 3.1 ) - 0.018 * noise3( x * 7.3, y * 7.3 + n, z * 7.3 ), 0.05 );
+	field.body( form.low, form.high, ( x, y, z ) => form.distance( x, y, z ) - t.uneven * ( noise3( x * 3.1 + n, y * 3.1, z * 3.1 ) + 0.6 * noise3( x * 7.3, y * 7.3 + n, z * 7.3 ) ), 0.02 + t.uneven );
 	const lump = ( at: Vec, half: Vec, x: Vec, y: Vec, knob: number ) => {
 
 		const z = cross( x, y ), r = Math.max( ...half ) * 1.25, least = Math.min( ...half ), q = rng() * 90;
@@ -117,22 +119,23 @@ function growBody( t: Rock, form: Form, rng: Rng, n: number ): Hull {
 		}, least * knob );
 
 	};
-	for ( const s of first.strew( rng, t.heads.room ) ) {
+	const { heads, shelves, holes } = t;
+	if ( heads ) for ( const s of first.strew( rng, heads.room ) ) {
 
-		const r = t.heads.radius[ 0 ] + ( t.heads.radius[ 1 ] - t.heads.radius[ 0 ] ) * rng() ** 2, up = unit( along( s.n, [ 0, 1, 0 ], 0.5 ) ), x = squareTo( [ gauss( rng ), gauss( rng ), gauss( rng ) ], up ), flat = mix( t.heads.flat[ 0 ], t.heads.flat[ 1 ], rng() );
+		const r = heads.radius[ 0 ] + ( heads.radius[ 1 ] - heads.radius[ 0 ] ) * rng() ** 2, up = unit( along( s.n, [ 0, 1, 0 ], 0.5 ) ), x = squareTo( [ gauss( rng ), gauss( rng ), gauss( rng ) ], up ), flat = mix( heads.flat[ 0 ], heads.flat[ 1 ], rng() );
 		lump( along( s.p, s.n, r * ( 0.1 - 0.35 * rng() ) ), [ r * vary( rng, 0.18 ), r * flat, r * vary( rng, 0.18 ) ], x, up, 0.32 );
 
 	}
 	const normals = first.normals;
-	for ( const s of first.strew( rng, t.shelves.room, ( i ) => Math.abs( normals[ i * 3 + 1 ] ) < 0.55 ? t.shelves.room : 0 ) ) {
+	if ( shelves ) for ( const s of first.strew( rng, shelves.room, ( i ) => Math.abs( normals[ i * 3 + 1 ] ) < 0.55 ? shelves.room : 0 ) ) {
 
-		const r = mix( t.shelves.radius[ 0 ], t.shelves.radius[ 1 ], rng() ), out = squareTo( s.n, [ 0, 1, 0 ] ), x = unit( [ out[ 0 ], 0.12 * gauss( rng ) - 0.08, out[ 2 ] ] ), y = squareTo( [ 0.1 * gauss( rng ), 1, 0.1 * gauss( rng ) ], x );
-		lump( along( s.p, out, r * 0.3 ), [ r, mix( t.shelves.thick[ 0 ], t.shelves.thick[ 1 ], rng() ), r * vary( rng, 0.25 ) ], x, y, 0.4 );
+		const r = mix( shelves.radius[ 0 ], shelves.radius[ 1 ], rng() ), out = squareTo( s.n, [ 0, 1, 0 ] ), x = unit( [ out[ 0 ], 0.12 * gauss( rng ) - 0.08, out[ 2 ] ] ), y = squareTo( [ 0.1 * gauss( rng ), 1, 0.1 * gauss( rng ) ], x );
+		lump( along( s.p, out, r * 0.3 ), [ r, mix( shelves.thick[ 0 ], shelves.thick[ 1 ], rng() ), r * vary( rng, 0.25 ) ], x, y, 0.4 );
 
 	}
-	for ( const s of first.strew( rng, t.holes.room, ( i ) => normals[ i * 3 + 1 ] < 0.75 ? t.holes.room : 0 ) ) {
+	if ( holes ) for ( const s of first.strew( rng, holes.room, ( i ) => normals[ i * 3 + 1 ] < 0.75 ? holes.room : 0 ) ) {
 
-		const r = t.holes.radius[ 0 ] + ( t.holes.radius[ 1 ] - t.holes.radius[ 0 ] ) * rng() ** 1.6;
+		const r = holes.radius[ 0 ] + ( holes.radius[ 1 ] - holes.radius[ 0 ] ) * rng() ** 1.6;
 		let p = along( s.p, s.n, r * 0.25 );
 		// (a hole runs in and winds: a few bites one behind another)
 		for ( let k = 0; k < 3; k ++ ) {
@@ -258,8 +261,11 @@ export function growRock( t: Rock, form: Form, shows: ( x: number, y: number, z:
 	} );
 	// the down between them, shorter in the shade and where much feeds on it
 	const tufts = t.down.tufts.map( ( tuft ) => colony.kindsOf( tuft, t.down.kinds, ( mesh ) => addTuft( mesh, tuft, rng ) ) ), whole = t.down.tufts.reduce( ( sum, q ) => sum + q.weight, 0 );
-	const bare = hull.strew( rng, t.down.room, ( i ) => kindOf( i ) < 0 || margin[ i ] < 0.001 ? t.down.room : 0 ), by: Spot[][] = tufts.map( () => [] );
-	for ( const s of bare ) {
+	// (where the skin is coarser than its own numbers ask, for nobody comes near, they stand as much further apart and are as much larger)
+	const wider = ( i: number ) => skin ? Math.max( 1, Math.min( 3, skin.fine( p[ i * 3 ], p[ i * 3 + 1 ], p[ i * 3 + 2 ] ) / t.cell ) ) : 1;
+	const least = t.down.bare ? edgeOf( t.down.bare ) : 9, free = ( i: number ) => ( kindOf( i ) < 0 || margin[ i ] < 0.001 ) && noise3( p[ i * 3 ] * 4.4 - n, p[ i * 3 + 1 ] * 4.4, p[ i * 3 + 2 ] * 4.4 ) + 0.3 * noise3( p[ i * 3 ] * 21, p[ i * 3 + 1 ] * 21 + n, p[ i * 3 + 2 ] * 21 ) < least;
+	const downy = hull.strew( rng, t.down.room, ( i ) => free( i ) ? t.down.room * wider( i ) : 0 ), by: Spot[][] = tufts.map( () => [] );
+	for ( const s of downy ) {
 
 		// (each sort in patches of its own)
 		let most = - 9, best = 0;
@@ -277,7 +283,7 @@ export function growRock( t: Rock, form: Form, shows: ( x: number, y: number, z:
 		by[ best ].push( s );
 
 	}
-	by.forEach( ( spots, k ) => putOn( colony, tufts[ k ], spots, null, 0, ( s ) => mix( 0.45, 1.1, smoothstep( 0.05, 0.6, open[ s.at ] ) ) * ( 0.85 + 0.5 * noise3( s.p[ 0 ] * 9, s.p[ 1 ] * 9 + n, s.p[ 2 ] * 9 ) ) * vary( rng, 0.2 ), own, rng, true ) );
+	by.forEach( ( spots, k ) => putOn( colony, tufts[ k ], spots, null, 0, ( s ) => mix( 0.45, 1.1, smoothstep( 0.05, 0.6, open[ s.at ] ) ) * ( 0.85 + 0.5 * noise3( s.p[ 0 ] * 9, s.p[ 1 ] * 9 + n, s.p[ 2 ] * 9 ) ) * vary( rng, 0.2 ) * wider( s.at ), own, rng, true ) );
 	const taken = stand?.( hull, open );
 	for ( const sitting of t.sitting ) sit( colony, hull, open, taken, ( i ) => kindOf( i ) >= 0, sitting, own, rng );
 	return { colony, hull, open };

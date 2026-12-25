@@ -20,9 +20,11 @@ export interface Sparks {
 	share: number;
 	/** how wide one looks when it is lit, metres */
 	size: Span;
-	/** how wide the wake is at first, as a share of what made it, and how fast it widens, metres a second */
+	/** how wide the wake is at first, against what made it; how fast it widens, metres a second; how many times as wide it is when it is spent; and how far its eddies throw its edge about, as a share of its first width */
 	wake: number;
 	widens: number;
+	spent: number;
+	eddies: number;
 	/** how long a flash takes to fall to a third, seconds; what share of the specks answer; and how much later than the wake some of them do, seconds */
 	fades: Span;
 	answer: number;
@@ -55,13 +57,14 @@ export function flash( t: Sparks, speck: Readonly<Speck>, stirs: readonly Stir[]
 	const answers = speck.own * 7.13 % 1, late = t.late * ( speck.own * 23.7 % 1 ) ** 2, fades = mix( t.fades[ 0 ], t.fades[ 1 ], speck.own * 71.9 % 1 );
 	if ( answers > t.answer ) return 0;
 	let light = 0;
+	const [ x, y, z ] = speck.at;
 	for ( const { from, to, since, took, radius } of stirs ) {
 
-		const d = to.map( ( v, k ) => v - from[ k ] ), p = speck.at.map( ( v, k ) => v - from[ k ] ), long2 = d[ 0 ] ** 2 + d[ 1 ] ** 2 + d[ 2 ] ** 2 || 1e-9, u = Math.max( 0, Math.min( 1, ( p[ 0 ] * d[ 0 ] + p[ 1 ] * d[ 1 ] + p[ 2 ] * d[ 2 ] ) / long2 ) );
-		const off = Math.hypot( p[ 0 ] - u * d[ 0 ], p[ 1 ] - u * d[ 1 ], p[ 2 ] - u * d[ 2 ] ), first = radius * t.wake, ago = now - since - u * took - Math.max( 0, off - first ) / t.widens - late;
-		// (the wake is spent four times as wide as it began)
-		if ( ago < 0 || off > 4 * first ) continue;
-		light = Math.max( light, Math.exp( - ago / fades ) * ( 1 - ( off / ( 4 * first ) ) ** 2 ) );
+		// (a wake is no tube: its eddies carry some of the water far out and leave some of it still)
+		const first = radius * t.wake, w = 0.5 / first, throws = first * t.eddies, d = to.map( ( v, k ) => v - from[ k ] ), p = [ x - from[ 0 ] + throws * noise3( x * w, y * w, z * w + 5 ), y - from[ 1 ] + throws * noise3( x * w + 9, y * w, z * w ), z - from[ 2 ] + throws * noise3( x * w, y * w + 7, z * w ) ], long2 = d[ 0 ] ** 2 + d[ 1 ] ** 2 + d[ 2 ] ** 2 || 1e-9, u = Math.max( 0, Math.min( 1, ( p[ 0 ] * d[ 0 ] + p[ 1 ] * d[ 1 ] + p[ 2 ] * d[ 2 ] ) / long2 ) );
+		const off = Math.hypot( p[ 0 ] - u * d[ 0 ], p[ 1 ] - u * d[ 1 ], p[ 2 ] - u * d[ 2 ] ), ago = now - since - u * took - Math.max( 0, off - first ) / t.widens - late;
+		if ( ago < 0 || off > t.spent * first ) continue;
+		light = Math.max( light, Math.exp( - ago / fades ) * ( 1 - ( off / ( t.spent * first ) ) ** 2 ) ** 2 );
 
 	}
 	return light;

@@ -323,63 +323,64 @@ export class Hull {
 	}
 
 	/** Places spread over the skin as evenly as living things that keep off one another: none nearer to the next than
-	 * its spacing. `spacing` gives the distance at a point, metres, 0 for none there; `least` is the smallest it gives. */
+	 * its spacing. `spacing` gives the distance at a point, metres, 0 for none there; `least` is the smallest it gives.
+	 * Darts are thrown at random and kept where they are free ( Cook, 1986 ), in rounds over the whole skin: a round takes the
+	 * triangles as they lie, so that what is looked at next is near by in memory. */
 	strew( rng: Rng, least: number, spacing: ( at: number ) => number = () => least, tries = 5 ): Spot[] {
 
-		const { position: p, index, age, light } = this, n = this.normals, total = new Float64Array( index.length / 3 );
+		const { position: p, index, age, light } = this, n = this.normals, wants = new Float32Array( index.length / 3 ), space = Float32Array.from( age, ( _, i ) => spacing( i ) );
 		let sum = 0;
 		for ( let f = 0; f < index.length; f += 3 ) {
 
 			const a = index[ f ] * 3, b = index[ f + 1 ] * 3, c = index[ f + 2 ] * 3, ux = p[ b ] - p[ a ], uy = p[ b + 1 ] - p[ a + 1 ], uz = p[ b + 2 ] - p[ a + 2 ], vx = p[ c ] - p[ a ], vy = p[ c + 1 ] - p[ a + 1 ], vz = p[ c + 2 ] - p[ a + 2 ];
 			// (where they stand wide apart fewer are tried)
-			const s = Math.min( spacing( index[ f ] ) || 1e9, spacing( index[ f + 1 ] ) || 1e9, spacing( index[ f + 2 ] ) || 1e9 );
-			sum += s > 1e8 ? 0 : Math.hypot( uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx ) / 2 / ( s * s );
-			total[ f / 3 ] = sum;
+			const s = Math.min( space[ index[ f ] ] || 1e9, space[ index[ f + 1 ] ] || 1e9, space[ index[ f + 2 ] ] || 1e9 ), nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+			sum += wants[ f / 3 ] = s > 1e8 ? 0 : Math.sqrt( nx * nx + ny * ny + nz * nz ) / 2 / ( s * s );
 
 		}
-		const count = Math.ceil( sum * tries ), out: Spot[] = [], grid = new Map<number, number[]>(), room: number[] = [];
+		const rounds = Math.max( 1, Math.ceil( tries ) ), per = tries / rounds, out: Spot[] = [], room: number[] = [];
 		let widest = least;
-		for ( let i = 0; i < age.length; i ++ ) widest = Math.max( widest, spacing( i ) );
-		const cell = widest, key = ( i: number, j: number, k: number ) => ( ( i + 4096 ) * 8192 + j + 4096 ) * 8192 + k + 4096;
-		for ( let t = 0; t < count; t ++ ) {
+		for ( let i = 0; i < space.length; i ++ ) widest = Math.max( widest, space[ i ] );
+		// (what stands already, listed by the cell it stands in; two cells may share a list, which costs a look and changes nothing)
+		const cell = widest, mask = ( 1 << Math.max( 8, Math.min( 22, Math.ceil( Math.log2( 1 + sum ) ) ) ) ) - 1, first = new Int32Array( mask + 1 ).fill( - 1 ), next: number[] = [];
+		const listOf = ( i: number, j: number, k: number ) => ( Math.imul( i, 73856093 ) ^ Math.imul( j, 19349663 ) ^ Math.imul( k, 83492791 ) ) & mask;
+		// (a cell's own list and those it shares a side with are where most darts find their place taken)
+		const round = Array.from( { length: 27 }, ( _, i ) => [ i % 3 - 1, Math.floor( i / 3 ) % 3 - 1, Math.floor( i / 9 ) - 1 ] as const ).sort( ( u, v ) => Math.abs( u[ 0 ] ) + Math.abs( u[ 1 ] ) + Math.abs( u[ 2 ] ) - Math.abs( v[ 0 ] ) - Math.abs( v[ 1 ] ) - Math.abs( v[ 2 ] ) );
+		const free = ( x: number, y: number, z: number, s: number, i: number, j: number, k: number ): boolean => {
 
-			const want = rng() * sum;
-			let lo = 0, hi = total.length - 1;
-			while ( lo < hi ) {
+			for ( const [ di, dj, dk ] of round ) for ( let o = first[ listOf( i + di, j + dj, k + dk ) ]; o >= 0; o = next[ o ] ) {
 
-				const mid = ( lo + hi ) >> 1;
-				if ( total[ mid ] < want ) lo = mid + 1;
-				else hi = mid;
+				const e = out[ o ].p, d = Math.min( s, room[ o ] ), ex = e[ 0 ] - x, ey = e[ 1 ] - y, ez = e[ 2 ] - z;
+				if ( ex * ex + ey * ey + ez * ez < d * d ) return false;
 
 			}
-			const f = lo * 3, a = index[ f ], b = index[ f + 1 ], c = index[ f + 2 ], r = Math.sqrt( rng() ), q = rng(), wa = 1 - r, wb = r * ( 1 - q ), wc = r * q;
-			const at = wa > wb && wa > wc ? a : wb > wc ? b : c, s = spacing( at );
-			if ( ! ( s > 0 ) ) continue;
+			return true;
+
+		};
+		const dart = ( f: number ): void => {
+
+			const a = index[ f ], b = index[ f + 1 ], c = index[ f + 2 ], r = Math.sqrt( rng() ), q = rng(), wa = 1 - r, wb = r * ( 1 - q ), wc = r * q;
+			const at = wa > wb && wa > wc ? a : wb > wc ? b : c, s = space[ at ];
+			if ( ! ( s > 0 ) ) return;
 			const mix = ( list: Float32Array, k: number ) => wa * list[ a * 3 + k ] + wb * list[ b * 3 + k ] + wc * list[ c * 3 + k ];
 			const x = mix( p, 0 ), y = mix( p, 1 ), z = mix( p, 2 ), i = Math.floor( x / cell ), j = Math.floor( y / cell ), k = Math.floor( z / cell );
-			let free = true;
-			for ( let di = - 1; di <= 1 && free; di ++ ) for ( let dj = - 1; dj <= 1 && free; dj ++ ) for ( let dk = - 1; dk <= 1 && free; dk ++ ) {
-
-				const list = grid.get( key( i + di, j + dj, k + dk ) );
-				if ( list ) for ( const o of list ) {
-
-					const e = out[ o ].p, d = Math.min( s, room[ o ] );
-					if ( ( e[ 0 ] - x ) ** 2 + ( e[ 1 ] - y ) ** 2 + ( e[ 2 ] - z ) ** 2 < d * d ) {
-
-						free = false;
-						break;
-
-					}
-
-				}
-
-			}
-			if ( ! free ) continue;
-			const here = key( i, j, k ), list = grid.get( here ), nx = mix( n, 0 ), ny = mix( n, 1 ), nz = mix( n, 2 ), l = Math.hypot( nx, ny, nz ) || 1;
-			if ( list ) list.push( out.length );
-			else grid.set( here, [ out.length ] );
+			if ( ! free( x, y, z, s, i, j, k ) ) return;
+			const here = listOf( i, j, k ), nx = mix( n, 0 ), ny = mix( n, 1 ), nz = mix( n, 2 ), l = Math.hypot( nx, ny, nz ) || 1;
+			next.push( first[ here ] );
+			first[ here ] = out.length;
 			room.push( s );
 			out.push( { p: [ x, y, z ], n: [ nx / l, ny / l, nz / l ], age: wa * age[ a ] + wb * age[ b ] + wc * age[ c ], light: wa * light[ a ] + wb * light[ b ] + wc * light[ c ], at } );
+
+		};
+		for ( let k = 0; k < rounds; k ++ ) {
+
+			let due = rng();
+			for ( let f = 0; f < wants.length; f ++ ) {
+
+				due += wants[ f ] * per;
+				for ( ; due >= 1; due -- ) dart( f * 3 );
+
+			}
 
 		}
 		return out;

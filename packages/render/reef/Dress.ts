@@ -10,12 +10,12 @@ import type { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
 import { type Colony, LIKE_SKIN } from './Colony.ts';
 import { type Cup, addCup } from './Cups.ts';
 import type { Hull, Spot } from './Hull.ts';
-import { type Tuft, addTuft } from './Turf.ts';
+import { type Small, addSmall } from './Small.ts';
 
 export interface Dress {
-	/** what it is of: cups, or tufts of the down that grows on what is dead */
+	/** what it is of: cups, or anything small, as the tufts of the down that grows on what is dead */
 	cup?: Cup;
-	tuft?: Tuft;
+	small?: Small;
 	/** how many different ones, and how close they stand, metres */
 	kinds: number;
 	room: number;
@@ -107,11 +107,11 @@ export function putOn( colony: Colony, kinds: readonly number[], spots: readonly
 
 }
 
-export function dress( colony: Colony, hull: Hull, way: Float32Array | null, { cup, tuft, kinds, room, lean, ages = [ 0, 1 ], up = - 1.1, size = [ 1, 1 ], vary: v = 0.14 }: Dress, own: number, rng: Rng ): void {
+export function dress( colony: Colony, hull: Hull, way: Float32Array | null, { cup, small, kinds, room, lean, ages = [ 0, 1 ], up = - 1.1, size = [ 1, 1 ], vary: v = 0.14 }: Dress, own: number, rng: Rng ): void {
 
-	const part = cup ?? tuft;
+	const part = cup ?? small;
 	if ( ! part ) return;
-	const n = hull.normals, numbers = colony.kindsOf( part, kinds, ( mesh: GrownMesh ) => cup ? addCup( mesh, cup, rng ) : tuft && addTuft( mesh, tuft, rng ) );
+	const n = hull.normals, numbers = colony.kindsOf( part, kinds, ( mesh: GrownMesh ) => cup ? addCup( mesh, cup, rng ) : small && addSmall( mesh, small, rng ) );
 	const spots = hull.strew( rng, room, ( i ) => hull.age[ i ] >= ages[ 0 ] && hull.age[ i ] <= ages[ 1 ] && n[ i * 3 + 1 ] > up ? room : 0 );
 	putOn( colony, numbers, spots, way, lean, ( s ) => mix( size[ 0 ], size[ 1 ], Math.min( 1, s.age / 0.6 ) ) * vary( rng, v ), own, rng, ! cup, 0, cup ? undefined : 0.5 );
 

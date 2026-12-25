@@ -8,8 +8,8 @@ import { Hull } from './Hull.ts';
 import { type Piece, addCrumb, addPiece } from './Rubble.ts';
 import { edgeOf } from './Shade.ts';
 
-/** Where the sand lies: a rectangle, its height in it before the waves have shaped it, and how far a place is from the rock, metres ( below 0 inside it ). */
-export interface Ground { low: readonly [ number, number ]; high: readonly [ number, number ]; height( x: number, z: number ): number; rock( x: number, y: number, z: number ): number }
+/** Where the sand lies: a rectangle, its height in it before the waves have shaped it, and how far a place is from the rock, metres ( below 0 inside it ). `cell`: its grid, for a place too large for the bed's own. */
+export interface Ground { low: readonly [ number, number ]; high: readonly [ number, number ]; height( x: number, z: number ): number; rock( x: number, y: number, z: number ): number; cell?: number }
 
 export interface Bed {
 	surface: string;
@@ -55,7 +55,7 @@ function far( { reach, cell }: Bed[ 'far' ], { low, high }: Ground, height: ( x:
 
 export function layBed( t: Bed, ground: Ground, seed: number ): Laid {
 
-	const colony = new Colony(), rng = mulberry32( seed ), n = rng() * 70, { ripples: r } = t, cx = Math.cos( r.way ), cz = Math.sin( r.way );
+	const colony = new Colony(), rng = mulberry32( seed ), n = rng() * 70, { ripples: r } = t, cell = ground.cell ?? t.cell, cx = Math.cos( r.way ), cz = Math.sin( r.way );
 	const edge = edgeOf( r.share );
 	const height = ( x: number, z: number ): number => {
 
@@ -71,13 +71,14 @@ export function layBed( t: Bed, ground: Ground, seed: number ): Laid {
 		return h;
 
 	};
-	const nx = Math.round( ( ground.high[ 0 ] - ground.low[ 0 ] ) / t.cell ), nz = Math.round( ( ground.high[ 1 ] - ground.low[ 1 ] ) / t.cell ), m = nz + 1, position = new Float32Array( ( nx + 1 ) * m * 3 ), age = new Float32Array( ( nx + 1 ) * m ), light = new Float32Array( ( nx + 1 ) * m ), index = new Uint32Array( nx * nz * 6 );
+	const nx = Math.round( ( ground.high[ 0 ] - ground.low[ 0 ] ) / cell ), nz = Math.round( ( ground.high[ 1 ] - ground.low[ 1 ] ) / cell ), m = nz + 1, position = new Float32Array( ( nx + 1 ) * m * 3 ), age = new Float32Array( ( nx + 1 ) * m ), light = new Float32Array( ( nx + 1 ) * m ), off = new Float32Array( ( nx + 1 ) * m ), index = new Uint32Array( nx * nz * 6 );
 	for ( let i = 0, q = 0; i <= nx; i ++ ) for ( let j = 0; j <= nz; j ++, q ++ ) {
 
-		const x = ground.low[ 0 ] + i * t.cell, z = ground.low[ 1 ] + j * t.cell;
+		const x = ground.low[ 0 ] + i * cell, z = ground.low[ 1 ] + j * cell;
 		position[ q * 3 ] = x;
 		position[ q * 3 + 1 ] = height( x, z );
 		position[ q * 3 + 2 ] = z;
+		off[ q ] = ground.rock( x, position[ q * 3 + 1 ], z );
 		age[ q ] = 0.35 + 0.35 * noise3( x * 2.3 + n, z * 2.3, 3 ) + 0.15 * noise3( x * 11, z * 11 + n, 3 );
 		light[ q ] = 1 + 0.05 * noise3( x * 30, z * 30, n );
 
@@ -92,11 +93,10 @@ export function layBed( t: Bed, ground: Ground, seed: number ): Laid {
 	out.write( colony.mesh.surface( t.surface ), { own: 0.5 } );
 	const hull = new Hull( position, index, age, light ), normals = hull.normals, own = rng();
 	hull.write( colony.mesh.surface( t.surface ), { own } );
-	const under = ( at: number ) => ground.rock( position[ at * 3 ], position[ at * 3 + 1 ], position[ at * 3 + 2 ] ) < 0.01;
 	/** sets a thing down on the sand, on whichever side it falls */
 	const set = ( p: Vec, kind: number, size: number, sunk: number, tone: number ) => {
 
-		const at = ( Math.round( ( p[ 0 ] - ground.low[ 0 ] ) / t.cell ) * m + Math.round( ( p[ 2 ] - ground.low[ 1 ] ) / t.cell ) ) * 3, up: Vec = unit( [ normals[ at ] + 0.2 * gauss( rng ), normals[ at + 1 ], normals[ at + 2 ] + 0.2 * gauss( rng ) ] ), a = rng() * 6.283, x = squareTo( [ Math.cos( a ), 0, Math.sin( a ) ], up );
+		const at = ( Math.round( ( p[ 0 ] - ground.low[ 0 ] ) / cell ) * m + Math.round( ( p[ 2 ] - ground.low[ 1 ] ) / cell ) ) * 3, up: Vec = unit( [ normals[ at ] + 0.2 * gauss( rng ), normals[ at + 1 ], normals[ at + 2 ] + 0.2 * gauss( rng ) ] ), a = rng() * 6.283, x = squareTo( [ Math.cos( a ), 0, Math.sin( a ) ], up );
 		colony.place( [ p[ 0 ], p[ 1 ] + sunk * size, p[ 2 ] ], x, up, size, kind, [ LIKE_SKIN + tone, vary( rng, 0.1 ), 0.4 * gauss( rng ), own ] );
 
 	};
@@ -104,9 +104,9 @@ export function layBed( t: Bed, ground: Ground, seed: number ): Laid {
 	for ( const s of hull.strew( rng, least, ( i ) => {
 
 		const x = position[ i * 3 ], z = position[ i * 3 + 2 ];
-		if ( under( i ) ) return 0;
+		if ( off[ i ] < 0.01 ) return 0;
 		// (they gather in the troughs and in drifts; elsewhere the sand is nearly clean)
-		const drift = noise3( x * 1.6 + n, 9, z * 1.6 ) + 0.5 * noise3( x * 6, 9 + n, z * 6 ) + 0.5 * Math.exp( - Math.max( 0, ground.rock( x, position[ i * 3 + 1 ], z ) ) / 0.25 );
+		const drift = noise3( x * 1.6 + n, 9, z * 1.6 ) + 0.5 * noise3( x * 6, 9 + n, z * 6 ) + 0.5 * Math.exp( - off[ i ] / 0.25 );
 		return least * mix( 4.5, 1, smoothstep( - 0.25, 0.45, drift ) );
 
 	}, 3 ) ) set( s.p, chips[ Math.floor( rng() * chips.length ) ], crumbs.size[ 0 ] + ( crumbs.size[ 1 ] - crumbs.size[ 0 ] ) * rng() ** 3, 0.12, 0.2 * gauss( rng ) );
@@ -115,8 +115,8 @@ export function layBed( t: Bed, ground: Ground, seed: number ): Laid {
 		const numbers = colony.kindsOf( piece, kinds, ( mesh ) => addPiece( mesh, piece, rng ) ), room = Math.sqrt( 0.6 / per ), long = ( piece.radius[ 0 ] + piece.radius[ 1 ] ) / 2;
 		for ( const s of hull.strew( rng, room, ( i ) => {
 
-			if ( under( i ) ) return 0;
-			const x = position[ i * 3 ], z = position[ i * 3 + 2 ], away = Math.max( 0, ground.rock( x, position[ i * 3 + 1 ], z ) ), lies = Math.max( some, Math.exp( - away / fades ) * ( 1 + 1.4 * noise3( x * 2.1, z * 2.1, n ) ) );
+			if ( off[ i ] < 0.01 ) return 0;
+			const x = position[ i * 3 ], z = position[ i * 3 + 2 ], lies = Math.max( some, Math.exp( - off[ i ] / fades ) * ( 1 + 1.4 * noise3( x * 2.1, z * 2.1, n ) ) );
 			return room / Math.sqrt( Math.max( 0.004, Math.min( 1, lies ) ) );
 
 		}, 4 ) ) {

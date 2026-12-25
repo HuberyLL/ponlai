@@ -15,10 +15,11 @@ import { Field } from './Field.ts';
 
 /** How something parts into branches that share the room out among themselves. */
 export interface Branching {
-	/** the crown it fills: its radius and its height, metres, and how uneven its outline is, 0 to 1 */
+	/** the crown it fills: its radius and its height, metres, and how uneven its outline is, 0 to 1; how deep it is from front to back against its width, 1 if not said */
 	reach: Span;
 	height: Span;
 	ragged: number;
+	deep?: number;
 	/** the mound it rises from */
 	foot: { radius: number; height: number };
 	/** how many branches rise from the mound, and how far they lean out at its edge, radians */
@@ -100,7 +101,7 @@ export function growLines( t: Branching, reach: number, height: number, seed: nu
 	};
 	const outside = ( p: Vec ) => {
 
-		const a = Math.hypot( p[ 0 ], p[ 2 ] ) / reach, b = Math.max( 0, p[ 1 ] ) / height;
+		const a = Math.hypot( p[ 0 ], p[ 2 ] / ( t.deep ?? 1 ) ) / reach, b = Math.max( 0, p[ 1 ] ) / height;
 		return Math.sqrt( a * a + b * b ) * ( 1 + t.ragged * 0.9 * noise3( p[ 0 ] / reach * 2.1 + seed % 97, p[ 1 ] / reach * 2.1, p[ 2 ] / reach * 2.1 ) );
 
 	};
@@ -109,7 +110,7 @@ export function growLines( t: Branching, reach: number, height: number, seed: nu
 	const count = Math.round( mix( t.stems[ 0 ], t.stems[ 1 ], rng() ) ), spin = rng() * 6.283;
 	for ( let i = 0; i < count; i ++ ) {
 
-		const q = Math.sqrt( ( i + 0.5 ) / count ), a = spin + i * 2.39996 + 0.35 * gauss( rng ), r = q * t.foot.radius, lean = t.splay * q * vary( rng, 0.2 ), y = t.foot.height * ( 1 - q * q ) - t.radius.grown;
+		const q = count === 1 ? 0 : Math.sqrt( ( i + 0.5 ) / count ), a = spin + i * 2.39996 + 0.35 * gauss( rng ), r = q * t.foot.radius, lean = t.splay * q * vary( rng, 0.2 ), y = t.foot.height * ( 1 - q * q ) - t.radius.grown;
 		const p: Vec = [ r * Math.cos( a ), y, r * Math.sin( a ) ], d = unit( [ Math.sin( lean ) * Math.cos( a ) + 0.12 * gauss( rng ), Math.cos( lean ), Math.sin( lean ) * Math.sin( a ) + 0.12 * gauss( rng ) ] );
 		lines.push( { points: [ p ], mother: - 1, at: 0, children: [], order: 0, left: [] } );
 		keep( p, i, 0 );
@@ -130,7 +131,7 @@ export function growLines( t: Branching, reach: number, height: number, seed: nu
 			const { push } = crowd( along( p, d, 0.7 * t.room ), tip.line, near );
 			d = unit( along( d, push, 0.2 ) );
 			const q = along( p, d, step );
-			if ( crowd( q, tip.line, near ).least < 0.55 * t.room || outside( q ) > 1 || ( q[ 1 ] < - 0.02 ) ) continue;
+			if ( crowd( q, tip.line, near ).least < 0.55 * t.room || outside( q ) > 1 || ( q[ 1 ] < - 0.02 && d[ 1 ] < 0 ) ) continue;
 			line.points.push( q );
 			keep( q, tip.line, line.points.length - 1 );
 			let run = tip.run - step;
