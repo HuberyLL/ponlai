@@ -97,6 +97,9 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 		sweep: - lead * ( b.sweep ?? 0 ) + gauss( rng ) * v * 0.3,
 		twist: gauss( rng ) * ( ( b.twist ?? 0 ) + v * 0.6 ),
 	}, rng, mesh.floor( length, held, bearing.phase ) );
+	// (one that never rose from the ground its foot stands in lies on it, not in it)
+	const level = mesh.floor( length, thick * r0, bearing.phase );
+	if ( level !== undefined && foot[ 1 ] < level && axis.p.every( ( p ) => p[ 1 ] < Math.min( level, foot[ 1 ] + 0.3 * length ) ) ) for ( const p of axis.p ) p[ 1 ] += level - foot[ 1 ];
 	const radius = ( u: number ) => thick * mix( r0, r1, u ** 0.75 );
 	const own = rng(), age = bearing.age, aged = shoot.aged ?? 0;
 	const groove = shoot.groove ?? 0, { joints } = shoot;
