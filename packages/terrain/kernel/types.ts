@@ -193,6 +193,8 @@ export interface Process {
 	 * what is left holds on to the rock behind it.
 	 */
 	at?( set: Setting, spot: Spot, width: number ): number;
+	/** Signed distance to what it has put into the air of an area, metres, asked place by place in the same way. */
+	fills?( ground: Ground, x: number, y: number, z: number, width: number ): number;
 }
 
 /** One line of a recipe: which process, and its numbers. */

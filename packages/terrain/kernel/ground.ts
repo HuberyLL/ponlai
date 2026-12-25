@@ -305,6 +305,7 @@ export function solidAt( g: Ground, x: number, y: number, z: number, width: numb
 
 	let d = hollowed( g, groundAt( g, x, y, z, width ), x, y, z, width );
 	for ( const s of g.pieces ) d = Math.min( d, pieceAt( g, s, x, y, z, width ) );
+	for ( const p of g.close ) if ( p.fills ) d = Math.min( d, p.fills( g, x, y, z, width ) );
 	return Math.max( - DEEP, d );
 
 }

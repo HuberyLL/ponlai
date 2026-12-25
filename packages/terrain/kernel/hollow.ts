@@ -173,6 +173,30 @@ export function runsAt( all: Hollow[], x: number, z: number ): number {
 
 }
 
+/**
+ * The floor and the roof over a place of the map, and whether the stream runs there, or null where no roof
+ * stands, or one that is down less than `edge` metres away, or the walls are near.
+ */
+export function roomAt( all: Hollow[], x: number, z: number, edge: number ): { floor: number; roof: number; bed: boolean } | null {
+
+	let near = 0.85, floor = 0, roof = 0, bed = false;
+	for ( const { line } of all ) for ( let p = 0; p < line.length - POINT; p += POINT ) {
+
+		const o = p + POINT, { t, d } = across( line, p, x, z ), w = mix( line[ p + 3 ], line[ o + 3 ], t );
+		if ( line[ p + 5 ] >= 0 && line[ o + 5 ] >= 0 && d < w + edge ) return null;
+		if ( d >= w ) continue;
+		if ( d < BED * w ) bed = true;
+		if ( d >= near * w ) continue;
+		near = d / w;
+		const low = mix( line[ p + 1 ], line[ o + 1 ], t );
+		floor = low + BANKS * Math.max( 0, d - BED * w );
+		roof = low + mix( line[ p + 4 ], line[ o + 4 ], t ) * ( MIDDLE + ROUND * Math.sqrt( 1 - near * near ) );
+
+	}
+	return near < 0.85 ? { floor, roof, bed } : null;
+
+}
+
 /** how far along a stretch of a line a place of the map is, 0 to 1, and how far from it */
 function across( line: Float64Array, p: number, x: number, z: number ): { t: number; d: number } {
 
