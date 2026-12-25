@@ -19,7 +19,7 @@ export interface Glow {
 	wide: number;
 	/** what it brings to a card a metre off on its brightest side, over a white card's brightness times pi */
 	light: Vec;
-	/** how far the thing it belongs to goes on round it, metres: what that hides of it is told by `sends` */
+	/** how far the thing it belongs to goes on round it, metres: what that hides of it is told by `sends`; 0 for a flat square of shining water, which hides nothing */
 	reach: number;
 	/** what part of the light goes along a direction ( x, y, z ), as so much of 1, x, y, z, xy, yz, xz, y² - 1/3, x² - z²; below 0 none does */
 	sends: readonly number[];

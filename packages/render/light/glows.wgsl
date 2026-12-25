@@ -7,9 +7,9 @@
 // stands where are fine enough: the way to a light is followed through these.
 
 /** `wide`: what a card gets falls off as one over the square of the distance and of this; `light`: what it brings to
- * a card a metre off on its brightest side, as in `Map`; `reach`: how far the thing it belongs to goes on round it;
- * `sends`: what part of that light goes along a direction, nine numbers (Glows.ts), never below 0; `of_`: what kind of
- * thing that is, in the first eight bits, and which copy of it (common.wgsl). */
+ * a card a metre off on its brightest side, as in `Map`; `reach`: how far the thing it belongs to goes on round it, 0
+ * for a flat square of shining water; `sends`: what part of that light goes along a direction, nine numbers (Glows.ts),
+ * never below 0; `of_`: what kind of thing that is, in the first eight bits, and which copy of it (common.wgsl). */
 struct Glow { at: vec3f, wide: f32, light: vec3f, reach: f32, sends: vec3u, of_: u32 }
 
 @group( 2 ) @binding( 17 ) var<storage, read> glows: array<Glow>;
