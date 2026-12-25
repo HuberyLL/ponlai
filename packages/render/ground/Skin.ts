@@ -22,9 +22,11 @@ export interface Coat {
 	/** how much of its place it covers, 0 to 1, and how completely */
 	share: number;
 	cover: number;
-	/** the length of its patches, metres, and how much longer they are down the face than across it */
+	/** the length of its patches, metres, how much longer they are down the face than across it, and how sharply they end:
+	 * a stain fades out ( 1, without it ), lichen and earth have an edge ( 3 ) */
 	length: number;
 	streak?: number;
+	sharp?: number;
 	/** the length over which it is common here and rare there, metres, and how strongly, 0 to 1 */
 	gather?: readonly [ number, number ];
 	/** the heights over the water it keeps to, metres: from none to full, and from full to none */
@@ -100,6 +102,9 @@ export const filmed = ( wet: number ): number => smoothstep( 0.5, 0.95, wet );
 /** How far the waves a coat's patches come from spread its edge, when only their average is left. */
 const EVEN = 0.36;
 
+/** The length of the patches the earth on a rock breaks up into, metres. */
+const CRUMB = 0.07;
+
 /** How much deeper colours grow in what is soaked: the power by which each falls behind the strongest. */
 const DEEPER = 0.4;
 
@@ -153,7 +158,7 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 			const crowd = c.gather ? 1.5 * c.gather[ 1 ] * noise3( x / c.gather[ 0 ] - o, y / c.gather[ 0 ] + o, z / c.gather[ 0 ] ) : 0;
 			const e = 0.75 * m + crowd + ( c.share * 2 - 1 ) * 0.95 + ( c.up ?? 0 ) * ( ny - 0.4 ) + ( c.hollow ?? 0 ) * ( h1 * 0.6 + h2 * 0.8 );
 			// (where the points cannot show its patches, each takes what the patches cover on average)
-			const even = EVEN * ( 1 - shows( c.length, cell ) ), thick = smoothstep( - 0.12 - even, 0.3 + even, e ) * here;
+			const fade = 0.21 / ( c.sharp ?? 1 ) + EVEN * ( 1 - shows( c.length, cell ) ), thick = smoothstep( 0.09 - fade, 0.09 + fade, e ) * here;
 			if ( thick <= 0 ) continue;
 			const d = smoothstep( 0.05, 0.9, e ), k2 = c.cover * thick, [ p0, p1 ] = c.colour;
 			r += ( p0[ 0 ] + ( p1[ 0 ] - p0[ 0 ] ) * d - r ) * k2;
@@ -168,7 +173,9 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 
 			const q = n.moss, w = 1 / q.length, e = noise3( x * w + 2 * s, y * w, z * w - s ) + 0.35 * fbm( x * w * 4 - s, y * w * 4, z * w * 4, cell * w * 4 ) + ( q.share * 2 - 1 ) * 0.7 + q.up * ( ny - 0.5 ) + q.hollow * ( 0.5 * h2 + 0.5 * h3 ) - ( q.shun ?? 0 ) * p.worn;
 			moss = smoothstep( - 0.12, 0.3, e );
-			cover( q.under, 0.85 * smoothstep( - 0.12, 0.04, e ) );
+			// (earth fills what is low close by, so its edge follows every hollow and is ragged; one that only faded would look painted)
+			const crumb = fbm( x / CRUMB + s, y / CRUMB, z / CRUMB - s, cell / CRUMB ), lies = 0.9 * smoothstep( 0.08, 0.18, e + 0.5 * h1 + 0.4 * crumb ), tone = 1 + 0.35 * crumb;
+			cover( [ q.under[ 0 ] * tone, q.under[ 1 ] * tone, q.under[ 2 ] * tone ], lies );
 
 		}
 		let wet = p.wet;

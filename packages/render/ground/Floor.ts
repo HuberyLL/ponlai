@@ -335,6 +335,8 @@ export class Floor implements Under {
 			const k = i + pad + ( j + pad ) * nx, gx = ( height[ k - 1 ] - height[ k + 1 ] ) / 2 / step, gz = ( height[ k - nx ] - height[ k + nx ] ) / 2 / step, l = Math.hypot( gx, 1, gz );
 			position.set( [ spot.x = X( i + pad ), spot.y = height[ k ], spot.z = Z( j + pad ) ], v * 3 );
 			normal.set( [ spot.nx = gx / l, spot.ny = 1 / l, spot.nz = gz / l ], v * 3 );
+			// (down a steep bank its points lie further apart than on level ground)
+			spot.cell = step * l;
 			for ( let a = 0; a < 3; a ++ ) spot.hollow[ a ] = hollows[ a ][ k ];
 			spot.across = 0.2 * noise3( spot.x / 1.3 + s, 7.7, spot.z / 1.3 );
 			spot.worn = walked[ k ];

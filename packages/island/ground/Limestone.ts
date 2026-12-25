@@ -35,10 +35,10 @@ export const LIMESTONE: GroundNumbers = {
 			{ colour: [ [ 0.38, 0.32, 0.19 ], [ 0.13, 0.11, 0.065 ] ], share: 0.5, cover: 0.8, length: 0.018, streak: 11, gather: [ 0.5, 0.7 ], up: - 0.6, hollow: 0.6, roughness: 0.75 },
 			{ colour: [ [ 0.62, 0.6, 0.48 ], [ 0.7, 0.69, 0.58 ] ], share: 0.42, cover: 0.65, length: 0.022, streak: 9, gather: [ 0.4, 0.6 ], up: - 0.6, hollow: - 0.4, roughness: 0.8 },
 			{ colour: [ [ 0.27, 0.26, 0.15 ], [ 0.12, 0.125, 0.055 ] ], share: 0.12, cover: 0.6, length: 0.4, streak: 2, hollow: 0.9, roughness: 0.8 },
-			{ colour: [ [ 0.5, 0.51, 0.45 ], [ 0.57, 0.59, 0.53 ] ], share: 0.42, cover: 0.6, length: 0.08, gather: [ 0.6, 0.5 ], hollow: - 0.5, up: 0.5, roughness: 0.85 },
-			{ colour: [ [ 0.14, 0.135, 0.095 ], [ 0.05, 0.048, 0.034 ] ], share: 0.16, cover: 0.6, length: 0.055, gather: [ 0.4, 0.7 ], roughness: 0.8 },
+			{ colour: [ [ 0.5, 0.51, 0.45 ], [ 0.57, 0.59, 0.53 ] ], share: 0.42, cover: 0.6, length: 0.08, sharp: 2.5, gather: [ 0.6, 0.5 ], hollow: - 0.5, up: 0.5, roughness: 0.85 },
+			{ colour: [ [ 0.14, 0.135, 0.095 ], [ 0.05, 0.048, 0.034 ] ], share: 0.16, cover: 0.6, length: 0.055, sharp: 2.5, gather: [ 0.4, 0.7 ], roughness: 0.8 },
 			// soil that has gathered on its level places
-			{ colour: [ [ 0.23, 0.172, 0.112 ], [ 0.15, 0.112, 0.071 ] ], share: 0.05, cover: 0.92, length: 0.24, gather: [ 0.8, 0.5 ], up: 1.5, hollow: 1, roughness: 0.93 },
+			{ colour: [ [ 0.23, 0.172, 0.112 ], [ 0.15, 0.112, 0.071 ] ], share: 0.05, cover: 0.92, length: 0.24, sharp: 3, gather: [ 0.8, 0.5 ], up: 1.5, hollow: 1, roughness: 0.93 },
 		],
 		moss: { share: 0.42, length: 0.7, up: 0.35, hollow: 0.35, under: [ 0.05, 0.046, 0.026 ] },
 		damp: [ 0.12, 0.6 ], roughness: [ 0.82, 0.4 ],
