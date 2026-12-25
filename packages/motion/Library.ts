@@ -64,6 +64,9 @@ export interface Arrival {
 	legs: Floats;
 	/** when its hands, or the one that leads, set out for where they then are */
 	sets: number;
+	/** how far from there they still get, seen from the body itself, from each frame from `lead` on until then, and how far from there they have
+	 * got at each after it (legs) */
+	off: Floats;
 	/** the last frame before it in which the body is on its feet: it goes there first */
 	stood: number;
 	/** and the first from which on it is no more than a step (NEAR) from where that is */
@@ -378,28 +381,25 @@ export class Library {
 		// `one`: the right hand leads; `load`: they come to a load, or let go of one
 		const arrival = ( at: number, lead: number, end: number, stays: boolean, one: boolean, load = false ): Arrival => {
 
-			let stood = at, sets = at - 1, most = 0;
+			let stood = at, sets = at - 1, past = at + 1;
 			while ( stood > lead && this.hips[ stood * 3 + 1 ] / PLACE < STOOD ) stood --;
 			let near = stood;
 			while ( near > lead && this.gone( near - 1, stood ) < NEAR ) near --;
-			// how far its hands have to go yet, squared
-			const far = ( f: number ) => {
+			if ( ! load ) return { lead, at, end, stood, near, sets, off: NOWHERE, still: stays, spot: [ 0, 0, 0, 0 ], legs: NOWHERE };
+			const last = Math.min( this.last( at ), at + LEAD * fps ), full = contact[ at ] >> 2 > 0;
+			while ( past <= last && contact[ past ] >> 2 > 0 === full ) past ++;
+			const off = Float32Array.from( { length: past - lead }, ( _, i ) => {
 
 				let sum = 0;
-				for ( let k = 0; k < 3; k ++ ) {
+				for ( let k = one ? 3 : 0; k < 6; k ++ ) sum += ( palms[ ( lead + i ) * 6 + k ] - palms[ at * 6 + k ] ) ** 2;
+				return Math.sqrt( one ? sum : sum / 2 );
 
-					const right = palms[ f * 6 + 3 + k ] - palms[ at * 6 + 3 + k ];
-					sum += ( one ? right : ( right + palms[ f * 6 + k ] - palms[ at * 6 + k ] ) / 2 ) ** 2;
-
-				}
-				return sum;
-
-			};
-			for ( let f = lead; f < at; f ++ ) most = Math.max( most, far( f ) );
-			while ( sets > lead && far( sets ) < most * SETS ** 2 ) sets --;
+			} ), then = at - lead;
+			for ( let i = then - 1; i >= 0; i -- ) off[ i ] = Math.max( off[ i ], off[ i + 1 ] );
+			for ( let i = then + 1; i < off.length; i ++ ) off[ i ] = Math.max( off[ i ], off[ i - 1 ] );
+			while ( sets > lead && off[ sets - lead ] < off[ 0 ] * SETS ) sets --;
 			// the load lies between the palms, along them
-			const own = { lead, at, end, stood, near, sets, still: stays };
-			if ( ! load ) return { ...own, spot: [ 0, 0, 0, 0 ], legs: NOWHERE };
+			const own = { lead, at, end, stood, near, sets, off, still: stays };
 			const p = palms.subarray( at * 6, at * 6 + 6 ), x = ( p[ 0 ] + p[ 3 ] ) / 2, z = ( p[ 2 ] + p[ 5 ] ) / 2;
 			this.pose( at, false, pose );
 			places.set( pose.hips );
@@ -524,6 +524,15 @@ export class Library {
 
 		const f = Math.floor( at ), { high } = this;
 		return high[ f ] + ( high[ Math.min( f + 1, this.last( f ) ) ] - high[ f ] ) * ( at - f );
+
+	}
+
+	/** How much of their way to where they touch something, or of that back from there, the captured hands have between them and where they
+	 * set out from, or go to, at a moment: 1 as they are there. Their body's own way over the ground is none of it. */
+	nearAt( { lead, at, off }: Arrival, moment: number ): number {
+
+		const end = off.length - 1, f = Math.min( Math.max( moment - lead, 0 ), end ), n = Math.floor( f ), far = off[ n ] + ( off[ Math.min( n + 1, end ) ] - off[ n ] ) * ( f - n );
+		return Math.max( 1 - far / Math.max( off[ moment < at ? 0 : end ] * SETS, 1e-6 ), 0 );
 
 	}
 

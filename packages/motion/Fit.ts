@@ -51,9 +51,10 @@ export const OUT = 900;
 const STIFF = 400;
 const HINGES: Readonly<Record<number, readonly [ number, number, number ]>> = { [ J.leftLowerArm ]: [ 0, - 1, 0 ], [ J.rightLowerArm ]: [ 0, 1, 0 ], [ J.leftLowerLeg ]: [ 1, 0, 0 ], [ J.rightLowerLeg ]: [ 1, 0, 0 ] };
 /** how far a knee and an elbow bend, how far they stay bent where the captured one is (nearer to straight the least shift of
- * its end would jerk it), how far a wrist bends, and an arm turns about its length from the upper arm to the hand (rad), and
- * what it costs to go further */
-const FOLDS = 2.55, OPENS = 0.35, WRIST = 0.95, SPAN = 2.1, LIMIT = 300;
+ * its end would jerk it), how far a wrist bends, and what it costs to go further; and how far an arm turns about its length, from
+ * the upper arm to the hand, either way (`rolledOf`; rad) */
+const FOLDS = 2.55, OPENS = 0.35, WRIST = 0.95, LIMIT = 300;
+export const SPAN = 2.1;
 /** how near to the opposite of where it is to point something no longer tends there by the shorter way (rad) */
 const TURNS_OVER = 0.5;
 /** the quickest a part of the body goes back to the captured pose (legs a second), and the seconds in which it is half
@@ -730,6 +731,14 @@ const past = ( bent: number, own: number ): number => Math.min( bent - Math.min(
 
 /** how far something is turned about x, of all its turn (rad) */
 const rollOf = ( q: ArrayLike<number>, o: number ): number => wrap( 2 * Math.atan2( q[ o ], q[ o + 3 ] ) );
+/** How far the arm of a hand is turned about its length, from the upper arm to the hand (rad, either way from the middle). */
+export function rolledOf( turns: ArrayLike<number>, hand: number ): number {
+
+	from( _q, 0, turns, ( hand - 1 ) * 4, turns, hand * 4 );
+	from( _r, 0, turns, ( hand - 2 ) * 4, turns, ( hand - 1 ) * 4 );
+	return rollOf( _q, 0 ) + rollOf( _r, 0 );
+
+}
 
 const X = [ 1, 0, 0 ] as const, Y = [ 0, 1, 0 ] as const, Z = [ 0, 0, 1 ] as const, DOWN = [ 0, - 1, 0 ] as const;
 export const AXES = [ X, Y, Z ] as const;

@@ -1072,7 +1072,7 @@ export class Performer {
 			this.alone( own, this.at, this.now, this.laden );
 			this.alone( this.captured( ago, mirrored, this.spare ), ago, this.ago, this.laden );
 
-		}
+		} else if ( this.met ) this.alone( own, this.at, this.now, this.laden );
 		const later = ( frames: number ): Bodily => {
 
 			const at = Math.min( this.at + frames, library.last( frame ) );
@@ -1080,7 +1080,7 @@ export class Performer {
 			return this.then;
 
 		};
-		const by = { library, body, space, under, turns, places, volume, captured: feet.captured, turned: feet.turned, own: this.now, before: this.ago, passed: this.passed, laden: this.laden, lent: this.lent, there: this.met && this.there, legs: this.standing, anew, frame, mirrored, lies: wish.lies, busy: wish.height !== null, until, left, pace: this.quicker * library.fps, slow: this.pace, later, touched, leftHanded: this.leftHanded };
+		const by = { library, body, space, under, turns, places, volume, captured: feet.captured, turned: feet.turned, own: this.now, before: this.ago, passed: this.passed, laden: this.laden, lent: this.lent, there: this.met && this.there, near: ( frames: number ): number => this.met ? smooth( library.nearAt( this.met, this.at + frames ) ) : 0, legs: this.standing, anew, frame, mirrored, lies: wish.lies, busy: wish.height !== null, until, left, pace: this.quicker * library.fps, slow: this.pace, later, touched, leftHanded: this.leftHanded };
 		hands.wish( dt, by, ground );
 		touches.read( dt, feet.turned, feet.captured, turns, places, volume, under, hands.free, ( seconds ) => {
 
