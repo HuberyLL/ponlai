@@ -4,6 +4,7 @@
 import { add, cross, dot, size, squareTo, sub, times, unit } from '../../../packages/render/creature/Vec.ts';
 import { lineOf } from './cuts.mjs';
 import { treeOf } from './near.mjs';
+import { alongChain } from './weights.mjs';
 
 const smooth = ( a, b, x ) => { const t = Math.max( 0, Math.min( 1, ( x - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
 
@@ -48,13 +49,14 @@ function opening( { P, I, middle }, root, out, hole ) {
  * `skin`: points `P`, triangles `I`, which lie in the `middle`, and its `fields`, as refine.mjs gives them; the field
  * `weights` holds each point's shares of the bones. `limb`: its `path` from the root out, its radius at even steps
  * along that ( `r` ), how wide it opens the skin ( `hole` ), and its `bones`: which of the shares each link of it is.
+ * `step`: how far apart its rings stand, if they are not to be as far as its points are at its root.
  */
-export function sprout( skin, { path, r, hole, bones } ) {
+export function sprout( skin, { path, r, hole, bones, step: apart } ) {
 
 	const { P, I, middle, fields } = skin, at = ( i ) => [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ], line = lineOf( path ), out = unit( sub( path[ 1 ], path[ 0 ] ) ), { gone, ring } = opening( skin, path[ 0 ], out, hole ), m = ring.length;
 	// ( the rim lies askew to the limb: over a stretch as long as that needs its rings turn square to it )
 	const askew = Math.max( ...ring.map( ( i ) => Math.abs( dot( sub( at( i ), path[ 0 ] ), out ) ) ) ), flare = Math.max( 1.6 * hole, 2.4 * askew ), end = r[ r.length - 1 ];
-	const step = Math.max( 0.8, 2 * Math.PI * r[ 1 ] / m ), many = Math.max( 8, Math.ceil( line.long / step ) ), U0 = squareTo( [ 0, 1, 0 ], out ), V0 = cross( out, U0 );
+	const step = apart ?? Math.max( 0.8, 2 * Math.PI * r[ 1 ] / m ), many = Math.max( 8, Math.ceil( line.long / step ) ), U0 = squareTo( [ 0, 1, 0 ], out ), V0 = cross( out, U0 );
 	const angle = ( i ) => { const d = sub( at( i ), path[ 0 ] ); return Math.atan2( dot( d, V0 ), dot( d, U0 ) ); };
 	let round = 0, sx = 0, sy = 0;
 	for ( let j = 0; j < m; j ++ ) { const d = angle( ring[ ( j + 1 ) % m ] ) - angle( ring[ j ] ); round += d - 2 * Math.PI * Math.round( d / ( 2 * Math.PI ) ); }
@@ -66,16 +68,14 @@ export function sprout( skin, { path, r, hole, bones } ) {
 	const put = ( p, i, s ) => {
 
 		// ( the skin's own bones let go within the flare, then link after link takes over )
-		const own = 1 - smooth( 0, 1.3 * flare / line.long, s ), u = line.of( s ), k = Math.min( bones.length - 1, Math.floor( u ) ), f = u - k, before = k > 0 ? 0.5 * ( 1 - smooth( 0, 0.5, f ) ) : 0, after = k < bones.length - 1 ? 0.5 * smooth( 0.5, 1, f ) : 0;
+		const own = 1 - smooth( 0, 1.3 * flare / line.long, s ), links = alongChain( line.of( s ), bones.length );
 		Q.push( ...p ); mid.push( 0 );
 		names.forEach( ( name, q ) => {
 
 			const { wide } = fields[ name ], a = more[ q ], o = a.length;
 			for ( let c = 0; c < wide; c ++ ) a.push( ( name === 'weights' ? own : 1 ) * a[ i * wide + c ] );
 			if ( name !== 'weights' ) return;
-			a[ o + bones[ k ] ] += ( 1 - own ) * ( 1 - before - after );
-			if ( before ) a[ o + bones[ k - 1 ] ] += ( 1 - own ) * before;
-			if ( after ) a[ o + bones[ k + 1 ] ] += ( 1 - own ) * after;
+			for ( const [ k, w ] of links ) a[ o + bones[ k ] ] += ( 1 - own ) * w;
 
 		} );
 		return Q.length / 3 - 1;

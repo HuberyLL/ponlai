@@ -67,3 +67,18 @@ export const gallop = ( tall: number, unit: number, own: Own = {} ): Gait => gai
 	},
 	low: 0.07 * tall, arch: [ 13, 0.92 ], neck: 14, nose: 0, steady: 0.6, nod: 0, trail: [ 30, 20, 0, 0 ],
 }, own );
+
+/** How brisk a walk of so long a stride is, by its size. */
+const pace = ( tall: number, unit: number, froude: number, stride: number ) => Math.sqrt( froude * GRAVITY * tall * unit ) / ( stride * unit );
+
+/**
+ * A beast on hooves. Its foot is as long as its shin: a strut that stands in one line with the leg while it bears it, and folds
+ * only once it is lifted, the fore one far back; the stride is shorter for its height than a dog's ( Hodson and others 2000 and 2001, on horses ).
+ */
+export const hoofed = {
+	walk: ( tall: number, unit: number, own: Own = {} ): Gait => walk( tall, unit, {
+		stride: 1.4 * tall, pace: pace( tall, unit, 0.19, 1.4 * tall ), low: 0.05 * tall, steady: 0.75, nod: 2.6, ...own,
+		hind: { lift: 0.06 * tall, narrow: 0.35, slope: [ [ 0, - 16 ], [ 0.12, - 9 ], [ 0.32, 5 ], [ 0.5, 24 ], [ 0.62, 44 ], [ 0.7, 60 ], [ 0.79, 46 ], [ 0.92, - 10 ] ], ...own.hind },
+		fore: { lift: 0.12 * tall, narrow: 0.35, slope: [ [ 0, - 22 ], [ 0.1, - 16 ], [ 0.31, - 1 ], [ 0.5, 20 ], [ 0.62, 42 ], [ 0.71, 58 ], [ 0.8, 46 ], [ 0.9, 6 ], [ 0.96, - 18 ] ], ...own.fore },
+	} ),
+};

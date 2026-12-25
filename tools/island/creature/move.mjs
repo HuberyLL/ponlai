@@ -18,8 +18,8 @@ if ( ! kind ) throw new Error( `no kind '${ name }'; there are ${ Object.keys( K
 const pulled = readFileSync( join( out, 'bodies', `${ name }.skin` ) ), s = bodyOf( kind, pulled.buffer.slice( pulled.byteOffset, pulled.byteOffset + pulled.byteLength ) ).bones, u = kind.unit, motion = motionOf( kind, s, what ), seconds = Number( asked ?? motion.seconds ), frames = Math.max( 1, Math.round( seconds * near ) );
 // (a motion that goes round is cut into even frames: the last one passes into the first)
 const fps = motion.loop && ! asked ? frames / seconds : near;
-// (what it trails has come to its own swing before the first frame)
-const each = Math.ceil( 240 / fps ), dt = 1 / ( fps * each ), before = Math.round( 2 * fps ), next = play( kind, s, motion, dt, - before / fps );
+// (what it trails has come to its own swing before the first frame: a heavy tail takes a while)
+const each = Math.ceil( 240 / fps ), dt = 1 / ( fps * each ), before = Math.round( ( motion.loop ? 6 : 2 ) * fps ), next = play( kind, s, motion, dt, - before / fps );
 const B = s.names.length, all = new Float32Array( frames * B * 12 ), head = s.find( kind.build.head ), chest = s.find( kind.build.trunk.at( - 1 ) );
 const drawn = [], heights = [], down = [];
 let turned = 0, last = null;

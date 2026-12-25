@@ -7,22 +7,30 @@ import type { Lie, Tone } from './Coat.ts';
 import { layFur, type Fur } from './Fur.ts';
 import type { Gait } from './Gait.ts';
 import { painted, type Layer } from './Paint.ts';
+import type { Plumage } from './Feathers.ts';
+import type { Scales } from './Plates.ts';
 import { regionsOf, type Ground } from './Regions.ts';
 import { readBody, type Horn, type Skin, type Socket } from './Skin.ts';
 import type { Build } from './Stance.ts';
 import type { Trail } from './Trail.ts';
-import type { Vec } from './Vec.ts';
-import type { Row } from './Whiskers.ts';
+import { clamp, mix, type Vec } from './Vec.ts';
+import { whiskersOn, type Row } from './Whiskers.ts';
 
 export interface Kind {
 	name: string;
 	/** metres in one of its units: a small animal is given in millimetres */
 	unit: number;
 	coat?: Coat;
+	scales?: Scales;
+	plumage?: Plumage;
 	eyes?: Look;
 	whiskers?: Row[];
 	/** its bare skin, by the parts of it that the body tells ( `skin`: all the others, and what shows between the hairs ) */
 	hide?: Record<string, Leather>;
+	/** the bare skin's colours, laid over one another, where `hide` gives one for all of it; for a skin that no fur covers */
+	flesh?: { tones: Record<string, Vec>; paint: Layer[] };
+	/** what stands in its skin, by the stuffs that its body's file names */
+	horn?: Record<string, Stuff>;
 	/** which bones the motions move, the ways it goes, and what it trails */
 	build: Build;
 	gaits?: Record<string, Gait>;
@@ -56,6 +64,16 @@ export interface Leather {
 	wet?: number;
 }
 
+/** What stands in a skin and does not bend, by its stuff: a claw's horn, an antler, a tusk. */
+export interface Stuff {
+	/** its colours from the root to the tip */
+	tones: Vec[];
+	/** how light the bottom of its furrows is against its ridges, 1 the same */
+	furrow?: number;
+	/** how rough it is at the root and at the tip */
+	rough: [ number, number ];
+}
+
 export interface Body {
 	kind: Kind;
 	bones: Skeleton;
@@ -76,9 +94,13 @@ export const bodyOf = ( kind: Kind, file: ArrayBuffer ): Body => ( { kind, ...re
 /** The body in the terms that all that grows on it is given in. */
 export function groundOf( { kind, bones, skin, marks, eyes, parts }: Body ): Ground {
 
-	const tails = [ ...new Set( bones.names.map( ( n ) => n.replace( /\.[LR]$/, '' ) ).filter( ( n ) => n.startsWith( 'tail' ) ).map( ( n ) => n.replace( /\d+$/, '' ) ) ) ]
-		.map( ( stem ) => [ ...new Set( bones.names.map( ( n ) => n.replace( /\.[LR]$/, '' ) ) ) ].filter( ( n ) => n.replace( /\d+$/, '' ) === stem ) );
-	return { skin, parts, eyes, regions: regionsOf( skin, bones, kind.build, tails, marks, eyes[ 0 ]?.at ?? marks.nose ) };
+	const names = [ ...new Set( bones.names.map( ( n ) => n.replace( /\.[LR]$/, '' ) ) ) ], stem = ( n: string ) => n.replace( /\d+$/, '' );
+	const chains = ( of: string ) => [ ...new Set( names.filter( ( n ) => n.startsWith( of ) ).map( stem ) ) ].map( ( s ) => names.filter( ( n ) => stem( n ) === s ) );
+	const ground: Ground = { skin, bones, parts, eyes, marks, regions: regionsOf( skin, bones, kind.build, { tail: chains( 'tail' ), barbel: chains( 'barbel' ) }, marks, eyes[ 0 ]?.at ?? marks.nose ) };
+	// ( a wing's back is what looks up while it rests spread, its belly what looks down )
+	const { wing } = ground.regions.share;
+	if ( kind.build.wing ) ground.skin = { ...skin, high: skin.high.map( ( h, i ) => mix( h, clamp( 1.25 * skin.normal[ i * 3 + 1 ], - 1, 1 ), wing[ i ] ) ) };
+	return { ...ground, whiskers: whiskersOn( ground, bones, kind.whiskers ?? [] ).map( ( w ) => w.points[ 0 ] ) };
 
 }
 

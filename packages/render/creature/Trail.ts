@@ -17,7 +17,7 @@ export interface Trail {
 	fan?: Held;
 	/** how much later than the first of them it does what the motion asks, seconds */
 	late?: number;
-	/** a slow swing of its own that runs down it: how far, lifted and to the left, degrees; how often a second; where in the swing it begins, in turns */
+	/** a slow swing of its own that runs down it: how far, lifted and to the left, degrees; how often a second; where in the swing it begins, in turns ( its fellow on the other side swings in its own time ) */
 	sway?: { far: [ number, number ]; often: number; from: number };
 	/** there is one on either side */
 	both?: boolean;
@@ -38,7 +38,7 @@ const DEG = Math.PI / 180;
 const ROOT = [ 0.5, 0.8, 1 ];
 
 /** Each link's turn from rest against the one before it. */
-function heldBy( trail: Trail, rest: Vec, n: number ): ( how: Carriage, t: number ) => Turn[] {
+function heldBy( trail: Trail, rest: Vec, n: number, side: number ): ( how: Carriage, t: number ) => Turn[] {
 
 	const done = ( k: number ) => n < 6 ? 1 : ROOT[ k ] ?? 1, sway = trail.sway;
 	// (against the bone it grows from: the root's turn, then the bend toward the tip)
@@ -59,7 +59,7 @@ function heldBy( trail: Trail, rest: Vec, n: number ): ( how: Carriage, t: numbe
 			// (once it is spread it is no longer carried as the gait would)
 			const root = done( k ) - ( k ? done( k - 1 ) : 0 ), along = k ? 1 / ( n - 1 ) : 0;
 			let lift = ( root * up + along * bendUp ) * low, aside = ( root * left + along * bendLeft ) * low;
-			if ( sway ) { const s = Math.sin( 2 * Math.PI * ( sway.often * t + sway.from - 0.6 * k / n ) ) * 2 * ( k + 1 ) / ( n * ( n + 1 ) ); lift += sway.far[ 0 ] * s; aside += sway.far[ 1 ] * s; }
+			if ( sway ) { const s = Math.sin( 2 * Math.PI * ( sway.often * t + sway.from + ( side < 0 ? 0.37 : 0 ) - 0.6 * k / n ) ) * 2 * ( k + 1 ) / ( n * ( n + 1 ) ); lift += sway.far[ 0 ] * s; aside += sway.far[ 1 ] * s; }
 			return after( k ? after( back( at[ k - 1 ] ), q ) : q, after( turnAbout( [ 0, 1, 0 ], - aside * DEG ), turnAbout( [ 1, 0, 0 ], lift * DEG ) ) );
 
 		} );
@@ -72,7 +72,7 @@ function heldBy( trail: Trail, rest: Vec, n: number ): ( how: Carriage, t: numbe
 export function trailOf( s: Skeleton, trail: Trail, side = 1 ) {
 
 	const links = trail.bones.map( ( b ) => s.find( b, side ) ), n = links.length, rest = links.map( ( i ) => unit( sub( s.to[ i ], s.from[ i ] ) ) ), long = links.map( ( i ) => Math.hypot( ...sub( s.to[ i ], s.from[ i ] ) ) );
-	const holds = heldBy( trail, [ rest[ 0 ][ 0 ] * side, rest[ 0 ][ 1 ], rest[ 0 ][ 2 ] ], n );
+	const holds = heldBy( trail, [ rest[ 0 ][ 0 ] * side, rest[ 0 ][ 1 ], rest[ 0 ][ 2 ] ], n, side );
 	let way: Vec[] | null = null;
 	const speed: Vec[] = links.map( () => [ 0, 0, 0 ] ), was: ( Vec | null )[] = links.map( () => null ), before: Vec[] = links.map( () => [ 0, 0, 0 ] );
 	return ( pose: Pose, at: Placed, how: Carriage, t: number, dt: number ) => {

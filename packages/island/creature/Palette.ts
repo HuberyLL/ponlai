@@ -2,6 +2,17 @@
 // under it. Reflectance; read on photographs. `ends` are lengths before the tip in the kind's own unit.
 import type { Tone } from '../../render/creature/Coat.ts';
 
+/** The colours of scales, from the root, which the next row covers, to the tip's worn edge. */
+export const HORNS: Record<string, Tone> = {
+	// ( malachite and azurite, as the old painters ground them: dark where the light does not reach )
+	jade: { along: [ [ 0.006, 0.014, 0.012 ], [ 0.012, 0.04, 0.033 ], [ 0.02, 0.076, 0.062 ], [ 0.034, 0.112, 0.09 ], [ 0.085, 0.165, 0.13 ] ], vary: 0.55, lustre: 0.55 },
+	teal: { along: [ [ 0.005, 0.012, 0.015 ], [ 0.01, 0.036, 0.046 ], [ 0.016, 0.068, 0.084 ], [ 0.03, 0.105, 0.122 ], [ 0.08, 0.16, 0.165 ] ], vary: 0.5, lustre: 0.7 },
+	moss: { along: [ [ 0.009, 0.013, 0.008 ], [ 0.02, 0.032, 0.018 ], [ 0.038, 0.058, 0.03 ], [ 0.06, 0.082, 0.044 ], [ 0.13, 0.14, 0.085 ] ], vary: 0.34, lustre: 0.3 },
+	bronze: { along: [ [ 0.014, 0.01, 0.007 ], [ 0.04, 0.027, 0.014 ], [ 0.08, 0.054, 0.026 ], [ 0.125, 0.088, 0.042 ], [ 0.2, 0.15, 0.08 ] ], vary: 0.3, lustre: 0.6 },
+	shell: { along: [ [ 0.05, 0.048, 0.038 ], [ 0.1, 0.1, 0.08 ], [ 0.16, 0.16, 0.13 ], [ 0.21, 0.21, 0.175 ], [ 0.28, 0.275, 0.23 ] ], vary: 0.24, lustre: 0.2 },
+	bark: { along: [ [ 0.01, 0.008, 0.006 ], [ 0.022, 0.017, 0.012 ], [ 0.038, 0.03, 0.02 ], [ 0.055, 0.044, 0.03 ], [ 0.1, 0.082, 0.06 ] ], vary: 0.3, lustre: 0.1 },
+};
+
 export const TONES: Record<string, Tone> = {
 	// The long hair of the neck and the trunk: grey at the root, its colour from the middle on, and a paler end. ( rust ) the
 	// shoulder's and the back's, ( amber ) the neck's sides, read on a photograph where it passes into the white of the breast
@@ -24,6 +35,23 @@ export const TONES: Record<string, Tone> = {
 	sable: { at: [ 0, 0.5, 0.72, 0.84, 0.92, 1 ], along: [ [ 0.08, 0.06, 0.05 ], [ 0.12, 0.076, 0.046 ], [ 0.32, 0.155, 0.055 ], [ 0.27, 0.12, 0.04 ], [ 0.05, 0.028, 0.017 ], [ 0.016, 0.011, 0.009 ] ], wool: [ [ 0.1, 0.078, 0.065 ], [ 0.16, 0.1, 0.058 ], [ 0.24, 0.125, 0.052 ] ], vary: 0.2 },
 	// (grey at the root: where the tufts part it is darker)
 	white: { ends: [ 99, 40, 26, 12, 0 ], along: [ [ 0.1, 0.096, 0.092 ], [ 0.22, 0.212, 0.205 ], [ 0.55, 0.535, 0.51 ], [ 0.92, 0.905, 0.87 ], [ 0.95, 0.94, 0.908 ] ], wool: [ [ 0.1, 0.096, 0.093 ], [ 0.24, 0.23, 0.22 ], [ 0.52, 0.505, 0.48 ] ], vary: 0.08 },
+	// The hair of a white beast, white to its root, that the depth of its coat may stay light; ( ivory ) the same a breath warmer
+	snow: { along: [ [ 0.7, 0.67, 0.63 ], [ 0.82, 0.8, 0.765 ], [ 0.9, 0.885, 0.86 ], [ 0.93, 0.92, 0.9 ], [ 0.94, 0.93, 0.91 ] ], wool: [ [ 0.66, 0.62, 0.575 ], [ 0.78, 0.75, 0.71 ], [ 0.86, 0.84, 0.81 ] ], vary: 0.05 },
+	ivory: { along: [ [ 0.66, 0.6, 0.52 ], [ 0.78, 0.72, 0.64 ], [ 0.88, 0.83, 0.75 ], [ 0.92, 0.88, 0.81 ], [ 0.92, 0.88, 0.82 ] ], wool: [ [ 0.62, 0.56, 0.48 ], [ 0.75, 0.69, 0.61 ], [ 0.84, 0.79, 0.71 ] ], vary: 0.06 },
+	// ( the short hair of a white beast's face and legs: a breath of grey; ( smoke ) round its eyes; ( umber ) in the hollow of its ears )
+	ash: { along: [ [ 0.4, 0.385, 0.37 ], [ 0.54, 0.525, 0.51 ], [ 0.68, 0.665, 0.65 ], [ 0.76, 0.745, 0.73 ], [ 0.78, 0.765, 0.75 ] ], wool: [ [ 0.38, 0.365, 0.35 ], [ 0.5, 0.485, 0.47 ], [ 0.62, 0.605, 0.59 ] ], vary: 0.09 },
+	smoke: { along: [ [ 0.13, 0.11, 0.1 ], [ 0.2, 0.17, 0.15 ], [ 0.31, 0.27, 0.24 ], [ 0.42, 0.37, 0.33 ], [ 0.46, 0.41, 0.37 ] ], wool: [ [ 0.12, 0.1, 0.09 ], [ 0.2, 0.17, 0.15 ], [ 0.3, 0.26, 0.23 ] ], vary: 0.2 },
+	// ( ( mist ) its brow's: grey with pale ends, that part and show the grey )
+	mist: { ends: [ 99, 11, 5.5, 2.5, 0 ], along: [ [ 0.17, 0.15, 0.135 ], [ 0.27, 0.245, 0.225 ], [ 0.44, 0.41, 0.385 ], [ 0.74, 0.72, 0.69 ], [ 0.84, 0.825, 0.8 ] ], wool: [ [ 0.17, 0.15, 0.135 ], [ 0.27, 0.245, 0.225 ], [ 0.42, 0.39, 0.365 ] ], vary: 0.2 },
+	// A lion's: ( fawn ) its short coat, ( hay ) its underside, ( tawny ) the mane, nearly black in its depth and pale only
+	// where the clumps curl up, ( peat ) the dark of its ears, its brow and its tail
+	fawn: { along: [ [ 0.1, 0.062, 0.034 ], [ 0.19, 0.115, 0.056 ], [ 0.31, 0.195, 0.095 ], [ 0.36, 0.235, 0.12 ], [ 0.3, 0.19, 0.095 ] ], vary: 0.2 },
+	hay: { along: [ [ 0.2, 0.14, 0.085 ], [ 0.34, 0.25, 0.155 ], [ 0.48, 0.37, 0.24 ], [ 0.54, 0.43, 0.29 ], [ 0.55, 0.44, 0.31 ] ], vary: 0.14 },
+	tawny: { at: [ 0, 0.3, 0.58, 0.8, 1 ], along: [ [ 0.03, 0.019, 0.012 ], [ 0.085, 0.049, 0.026 ], [ 0.215, 0.126, 0.06 ], [ 0.34, 0.218, 0.112 ], [ 0.45, 0.325, 0.185 ] ], wool: [ [ 0.018, 0.011, 0.008 ], [ 0.05, 0.028, 0.015 ], [ 0.12, 0.068, 0.032 ] ], vary: 0.26 },
+	peat: { along: [ [ 0.014, 0.009, 0.007 ], [ 0.024, 0.015, 0.01 ], [ 0.045, 0.027, 0.016 ], [ 0.075, 0.045, 0.026 ], [ 0.11, 0.068, 0.04 ] ], vary: 0.25 },
+	// ( a long mane's: grey-brown in its depth, worn pale to its ends )
+	reed: { at: [ 0, 0.35, 0.7, 1 ], along: [ [ 0.05, 0.043, 0.034 ], [ 0.13, 0.112, 0.086 ], [ 0.31, 0.27, 0.205 ], [ 0.52, 0.47, 0.375 ] ], vary: 0.34 },
+	umber: { along: [ [ 0.045, 0.036, 0.034 ], [ 0.06, 0.047, 0.044 ], [ 0.085, 0.067, 0.062 ], [ 0.12, 0.097, 0.09 ], [ 0.16, 0.132, 0.122 ] ], vary: 0.24 },
 	// (the short white hair of the lips and the chin: brown-grey between the hairs)
 	milk: { ends: [ 99, 2.6, 1.3, 0 ], along: [ [ 0.3, 0.25, 0.2 ], [ 0.62, 0.57, 0.5 ], [ 0.92, 0.89, 0.83 ], [ 0.93, 0.91, 0.86 ] ], wool: [ [ 0.3, 0.26, 0.21 ], [ 0.56, 0.52, 0.46 ], [ 0.82, 0.78, 0.72 ] ], vary: 0.08 },
 	black: { along: [ [ 0.028, 0.021, 0.018 ], [ 0.018, 0.013, 0.011 ], [ 0.011, 0.008, 0.007 ], [ 0.009, 0.0065, 0.0055 ], [ 0.009, 0.0065, 0.0055 ] ], wool: [ [ 0.035, 0.027, 0.023 ], [ 0.026, 0.019, 0.016 ], [ 0.018, 0.013, 0.011 ] ], vary: 0.25 },

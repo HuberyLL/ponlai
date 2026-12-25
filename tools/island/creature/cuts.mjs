@@ -28,6 +28,14 @@ export function lineOf( points ) {
 
 }
 
+/** So many bones of one length one after the other along a smooth line, `name`1 and on, the first hung on `parent`: a neck, a tail. */
+export function linksOf( name, many, points, parent ) {
+
+	const line = lineOf( points ), node = Array.from( { length: many + 1 }, ( _, i ) => line.at( line.of( i / many ) ) );
+	return node.slice( 1 ).map( ( to, i ) => ( { name: `${ name }${ i + 1 }`, parent: i ? `${ name }${ i }` : parent, from: node[ i ], to } ) );
+
+}
+
 /** Values given at a few places, straight between them. */
 export function between( rows, t ) {
 

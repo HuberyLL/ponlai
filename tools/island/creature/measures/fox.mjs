@@ -7,6 +7,7 @@
 // 145, shoulder joint to hip joint 335 to 360. The tape: round the chest 349 to 381 on seven bare forms;
 // weight 6.5 kg, round the neck 226 over its fur, skull 152, for 77 grown males ( Csányi and others 2023 ).
 import dog from '../bases/dog.mjs';
+import { linksOf } from '../cuts.mjs';
 import { lidLines } from '../lids.ts';
 import { EAR, EYE, LIDS, MOUTH, NOSE } from './fox-head.mjs';
 
@@ -44,9 +45,8 @@ export default {
 		{ name: 'loin', parent: 'pelvis', from: [ 0, 351, - 160 ], to: [ 0, 357, - 60 ] },
 		{ name: 'back', parent: 'loin', from: [ 0, 357, - 60 ], to: [ 0, 347, 50 ] },
 		{ name: 'chest', parent: 'back', from: [ 0, 347, 50 ], to: [ 0, 326, 172 ] },
-		{ name: 'neck1', parent: 'chest', from: [ 0, 326, 172 ], to: [ 0, 352, 222 ] },
-		{ name: 'neck2', parent: 'neck1', from: [ 0, 352, 222 ], to: [ 0, 378, 263 ] },
-		{ name: 'head', parent: 'neck2', from: [ 0, 392, 285 ], to: [ 0, 340, 421 ] },
+		...linksOf( 'neck', 4, [ [ 0, 326, 172 ], [ 0, 352, 222 ], [ 0, 378, 263 ], [ 0, 392, 285 ] ], 'chest' ),
+		{ name: 'head', parent: 'neck4', from: [ 0, 392, 285 ], to: [ 0, 340, 421 ] },
 		{ name: 'jaw', parent: 'head', from: [ 0, 371, 305 ], to: [ 0, 318, 398 ] },
 		{ name: 'ear', parent: 'head', from: [ 37, 397, 291.5 ], to: [ 68, 462, 321 ] },
 		{ name: 'eye', parent: 'head', from: [ 24.5, 377.2, 348.6 ], to: [ 26.6, 374.7, 357.3 ] },
@@ -64,6 +64,8 @@ export default {
 	// ( between the eyes, with the palate level )
 	frames: { head: { at: [ 0, 376.8, 349.3 ], pitch: 15 } },
 	marks: { nose: [ 'head', 0, - 22, 81 ], chin: [ 'head', 0, - 45, 65 ], corner: [ 'head', ...MOUTH[ MOUTH.length - 1 ] ], tail: [ '', ...TAIL[ TAIL.length - 1 ] ], head: [ 'head', 0, 0, 0 ] },
+	// ( the neck's foot, from the withers to the breastbone's point, and its top, from behind the skull to behind the jaw )
+	neck: { withers: [ 0, 372, 128 ], breast: [ 0, 268, 186 ], poll: [ 0, 404, 281 ], throat: [ 0, 338, 303 ] },
 	look: [ 0.22, - 0.02, 0.97 ],
 	// its own bare skin, by its parts
 	bare: {

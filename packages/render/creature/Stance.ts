@@ -15,6 +15,23 @@ export interface Leg {
 	toes: string;
 }
 
+/**
+ * A wing, of the left side. It rests spread out level; its three bones and every long feather turn in the wing's own
+ * plane, as a real one's do, and folded that plane is rolled down against the flank. Angles in degrees, in that plane
+ * from straight aside ( 0 ) to straight back ( 90 ).
+ */
+export interface Wing {
+	/** the upper arm, the forearm, the hand */
+	arm: [ string, string, string ];
+	/** the names of the long feathers' bones, from the wing's tip in; those of one name are numbered from 1 */
+	quills: string[];
+	/** Folded: which way each of the three points, and the outermost and the innermost feather; how far the plane is rolled down, and how it slopes to the rear; how far the shoulder stands off the body, and each feather on the one under it, the kind's unit. */
+	shut: { arm: Vec; quills: [ number, number ]; roll: number; slope: number; out: number; stack: number };
+}
+
+/** The long feathers of a tail: the bone they stand on, and their own bones' name, numbered from the outermost in. */
+export interface Fanned { on: string; quill: string }
+
 /** The bones the motions move by name. */
 export interface Build {
 	/** the trunk from the hips to the shoulders */
@@ -25,9 +42,15 @@ export interface Build {
 	ears?: string;
 	eyes?: string;
 	legs: Leg[];
+	/** a bird's wings and the feathers of its tail */
+	wing?: Wing;
+	fan?: Fanned;
 	/** how much each bone's flesh widens and deepens with a breath, shares */
 	swells?: Record<string, [ number, number ]>;
 }
+
+/** How a wing is held, radians. `open`: 0 folded, 1 spread as it rests; `lift`: raised over the level, and `tip`: the hand still more; `sweep`: drawn back; `twist`: its front edge up. */
+export interface Span { open: number; lift: number; tip: number; sweep: number; twist: number }
 
 /** A turn by its angles, radians: nose down, to the left, left side up. */
 export interface Bearing { pitch: number; yaw: number; roll: number }
@@ -64,10 +87,28 @@ export interface Stance {
 	lids?: number;
 	/** the breath in the chest, 0 to 1 */
 	breath?: number;
+	/** the left wing and the right one: folded where nothing is said */
+	wings?: [ Span, Span ];
+	/** the tail: lifted, turned to the left, and how wide its feathers are spread against how they rest */
+	tail?: [ number, number, number ];
 }
 
 const level = ( b: Bearing ) => euler( b.pitch, b.yaw, b.roll );
 const between = ( a: Bearing, b: Bearing, t: number ): Bearing => ( { pitch: a.pitch + ( b.pitch - a.pitch ) * t, yaw: a.yaw + ( b.yaw - a.yaw ) * t, roll: a.roll + ( b.roll - a.roll ) * t } );
+
+/**
+ * How each of a neck's bones is turned. As a whole it heads where the stance says, but it leaves the shoulders
+ * and comes to the head in one curve, each joint taking its share: a neck that kept straight would fold at the
+ * throat whenever the head is held level over it.
+ */
+function curved( shoulders: Bearing, neck: Bearing, head: Bearing, many: number ): Bearing[] {
+
+	const at = Array.from( { length: many }, ( _, i ) => ( i + 1 ) / ( many + 1 ) ), arch = at.reduce( ( s, t ) => s + t * ( 1 - t ), 0 ) / many;
+	const run = ( a: number, all: number, b: number ) => at.map( ( t ) => a + ( b - a ) * t + ( all - ( a + b ) / 2 ) * t * ( 1 - t ) / arch );
+	const [ pitch, yaw, roll ] = ( [ 'pitch', 'yaw', 'roll' ] as const ).map( ( k ) => run( shoulders[ k ], neck[ k ], head[ k ] ) );
+	return at.map( ( _, i ) => ( { pitch: pitch[ i ], yaw: yaw[ i ], roll: roll[ i ] } ) );
+
+}
 
 /** The turn that carries the pair of square unit vectors a, n into b, m. */
 function carry( a: Vec, n: Vec, b: Vec, m: Vec ): Turn {
@@ -78,6 +119,29 @@ function carry( a: Vec, n: Vec, b: Vec, m: Vec ): Turn {
 	const i = R[ 0 ][ 0 ] > R[ 1 ][ 1 ] && R[ 0 ][ 0 ] > R[ 2 ][ 2 ] ? 0 : R[ 1 ][ 1 ] > R[ 2 ][ 2 ] ? 1 : 2, j = ( i + 1 ) % 3, k = ( i + 2 ) % 3, s = 2 * Math.sqrt( Math.max( 1e-12, 1 + R[ i ][ i ] - R[ j ][ j ] - R[ k ][ k ] ) ), q: Turn = [ 0, 0, 0, ( R[ k ][ j ] - R[ j ][ k ] ) / s ];
 	q[ i ] = s / 4; q[ j ] = ( R[ j ][ i ] + R[ i ][ j ] ) / s; q[ k ] = ( R[ k ][ i ] + R[ i ][ k ] ) / s;
 	return q;
+
+}
+
+const FOLDED: Span = { open: 0, lift: 0, tip: 0, sweep: 0, twist: 0 }, DEG = Math.PI / 180;
+
+/** The bones whose names are `name` and a number, on one side, from 1 on. */
+export function numbered( s: Skeleton, name: string, side: number ): number[] {
+
+	const all: number[] = [];
+	for ( let k = 1; ; k ++ ) { const i = s.names.indexOf( `${ name }${ k }.${ side > 0 ? 'L' : 'R' }` ); if ( i < 0 ) return all; all.push( i ); }
+
+}
+
+/** How a wing's bones and its feathers are turned, and how far each has slid over the next, by the turn of the breast that it hangs on. */
+function winged( s: Skeleton, { arm, quills, shut }: Wing, { open, lift, tip, sweep, twist }: Span, side: number, on: Turn ) {
+
+	const out = new Map<number, { turn: Turn; slide: Vec }>(), bones = arm.map( ( b ) => s.find( b, side ) ), feathers = quills.flatMap( ( q ) => numbered( s, q, side ) );
+	const rest = ( i: number ) => { const d = sub( s.to[ i ], s.from[ i ] ); return Math.atan2( - d[ 2 ], Math.abs( d[ 0 ] ) ); }, sloped = after( on, turnAbout( [ 1, 0, 0 ], - shut.slope * DEG * ( 1 - open ) ) );
+	const plane = ( hand: number ) => after( after( sloped, turnAbout( [ 0, 0, 1 ], side * ( ( 1 - open ) * - shut.roll * DEG + open * ( lift + hand * tip ) ) ) ), turnAbout( [ 1, 0, 0 ], - twist ) );
+	const planes = [ plane( 0 ), plane( 0 ), plane( 1 ) ], put = ( i: number, k: number, folded: number, slide: Vec ) => out.set( i, { turn: after( planes[ k ], turnAbout( [ 0, 1, 0 ], side * ( ( folded * DEG - rest( i ) ) * ( 1 - open ) + sweep ) ) ), slide } );
+	bones.forEach( ( i, k ) => put( i, k, shut.arm[ k ], k ? [ 0, 0, 0 ] : turned( on, [ side * shut.out * ( 1 - open ), 0, 0 ] ) ) );
+	feathers.forEach( ( i, q ) => { const k = Math.max( 0, bones.indexOf( s.parent[ i ] ) ), t = feathers.length > 1 ? q / ( feathers.length - 1 ) : 0; put( i, k, shut.quills[ 0 ] + ( shut.quills[ 1 ] - shut.quills[ 0 ] ) * t, turned( planes[ k ], [ 0, shut.stack * q * ( 1 - open ), 0 ] ) ); } );
+	return out;
 
 }
 
@@ -95,16 +159,28 @@ export function stand( s: Skeleton, build: Build, stance: Stance ): Stood {
 	const pose = restPose( s ), world: Turn[] = [], from: Vec[] = [];
 	const drawn: number[] = [], given = new Map<number, Turn>(), slid = new Map<number, Vec>();
 	build.trunk.forEach( ( b, i, all ) => given.set( s.find( b ), level( between( stance.hips, stance.shoulders, all.length > 1 ? i / ( all.length - 1 ) : 1 ) ) ) );
-	build.neck.forEach( ( b, i, all ) => given.set( s.find( b ), level( between( stance.shoulders, stance.neck, ( i + 1 ) / all.length ) ) ) );
+	curved( stance.shoulders, stance.neck, stance.head, build.neck.length ).forEach( ( b, i ) => given.set( s.find( build.neck[ i ] ), level( b ) ) );
 	given.set( s.find( build.head ), level( stance.head ) );
 	const heading = euler( 0, stance.shoulders.yaw );
 	// (bones come after their parents: when a leg's first bone is reached, what it hangs on is placed)
 	const leg = new Map<number, { leg: Leg; foot: Footing; side: number; which: number }>();
 	build.legs.forEach( ( l, i ) => [ 1, - 1 ].forEach( ( side, k ) => { if ( stance.feet[ i * 2 + k ] ) leg.set( s.find( l.blade ?? l.upper, side ), { leg: l, foot: stance.feet[ i * 2 + k ], side, which: i * 2 + k } ); } ) );
+	const wing = new Map( ( build.wing ? [ 1, - 1 ] : [] ).map( ( side ) => [ s.find( build.wing!.arm[ 0 ], side ), side ] ) ), slides = new Map<number, Vec>(), tail = build.fan && s.find( build.fan.on );
 	for ( let i = 0; i < s.names.length; i ++ ) {
 
 		const p = s.parent[ i ];
 		from.push( p < 0 ? stance.at : add( from[ p ], turned( world[ p ], sub( s.from[ i ], s.from[ p ] ) ) ) );
+		if ( wing.has( i ) ) { const side = wing.get( i )!; for ( const [ b, { turn, slide } ] of winged( s, build.wing!, stance.wings?.[ side > 0 ? 0 : 1 ] ?? FOLDED, side, world[ p ] ) ) { given.set( b, turn ); slides.set( b, slide ); } }
+		const slide = slides.get( i );
+		if ( slide ) { from[ i ] = add( from[ i ], slide ); slid.set( i, turned( back( world[ p ] ), slide ) ); }
+		if ( i === tail && stance.tail ) {
+
+			// (its feathers turn in the tail's own plane, away from its middle)
+			const [ lift, turn, wide ] = stance.tail, on = after( world[ p ], euler( lift, turn ) );
+			given.set( i, on );
+			for ( const side of [ 1, - 1 ] ) for ( const q of numbered( s, build.fan!.quill, side ) ) { const d = sub( s.to[ q ], s.from[ q ] ); given.set( q, after( on, turnAbout( [ 0, 1, 0 ], - side * Math.atan2( Math.abs( d[ 0 ] ), - d[ 2 ] ) * ( wide - 1 ) ) ) ); }
+
+		}
 		const l = leg.get( i );
 		if ( l ) {
 

@@ -1,11 +1,12 @@
-// Grows a creature's coat on its skin and writes both as raw arrays for Blender:
-// export.mjs <out folder> <kind> [--least <width>] [--within <mark>:<reach>|<x>:<y>:<z>:<reach>] [--coat <file>] [--seed <n>] [--as <name>]
+// Grows a creature's coat and its scales on its skin and writes them all as raw arrays for Blender:
+// export.mjs <out folder> <kind> [--least <width>] [--near <place>:<reach>:<width>] [--within <place>:<reach>] [--coat <file>] [--seed <n>] [--as <name>]
 //
 // The skin is read from <out>/bodies/<kind>.skin, which pull.mjs writes. <kind>.bin holds every array one
 // after another, <kind>.json where each lies in it, the bones, the coat's tones and what else the kind has.
 // Lengths are metres, x to the creature's left, y up, z ahead. `--least`: no hair thinner than this, in the
-// kind's own unit, and fewer instead. `--within`: hair only near a place ( the body's own, by name: `head`,
-// `nose` ), for a picture that shows no more. `--coat`: a module whose default export takes the kind's coat
+// kind's own unit, and fewer instead; `--near`: but down to that width within a reach of a place ( the body's
+// own, by name: `head`, `nose`; or its <x>:<y>:<z> ), for a picture from near by. `--within`: hair only near a
+// place, for a picture that shows no more. `--coat`: a module whose default export takes the kind's coat
 // and gives the one to grow instead, for a trial of other numbers. `--as`: the files' name.
 import '../../kit/qos.mjs';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from 'node:fs';
@@ -13,11 +14,14 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { growCoat } from '../../../packages/render/creature/Coat.ts';
 import { bodyOf, coatOn, groundOf } from '../../../packages/render/creature/Creature.ts';
+import { painted } from '../../../packages/render/creature/Paint.ts';
+import { plumesOn } from '../../../packages/render/creature/Feathers.ts';
+import { platesOn } from '../../../packages/render/creature/Plates.ts';
 import { whiskersOn } from '../../../packages/render/creature/Whiskers.ts';
 import { KINDS } from '../../../packages/island/creature/index.ts';
 
 const args = process.argv.slice( 2 ), option = ( name ) => args.includes( name ) ? args.splice( args.indexOf( name ), 2 )[ 1 ] : null;
-const least = Number( option( '--least' ) ?? 0 ), within = option( '--within' ), seed = Number( option( '--seed' ) ?? 1 ), as = option( '--as' ), other = option( '--coat' );
+const least = Number( option( '--least' ) ?? 0 ), within = option( '--within' ), near = option( '--near' ), seed = Number( option( '--seed' ) ?? 1 ), as = option( '--as' ), other = option( '--coat' );
 const [ out, name ] = args, kind = KINDS[ name ];
 if ( ! kind ) throw new Error( `no kind '${ name }'; there are ${ Object.keys( KINDS ).join( ', ' ) }` );
 const begun = performance.now(), say = ( what ) => console.log( `${ ( ( performance.now() - begun ) / 1000 ).toFixed( 1 ) } s  ${ what }` );
@@ -28,15 +32,28 @@ const ground = groundOf( body );
 say( `${ n } points of skin` );
 const arrays = {}, add = ( key, a ) => { arrays[ key ] = a; }, scaled = ( a ) => a.map( ( v ) => v * u );
 add( 'skin', scaled( skin.position ) ); add( 'normal', skin.normal ); add( 'index', skin.index ); add( 'bone', skin.bone ); add( 'held', skin.held );
-if ( horn ) { add( 'horn', scaled( horn.position ) ); add( 'hornIndex', horn.index ); add( 'hornBone', horn.bone ); }
+if ( horn ) {
+
+	const of = body.stuffs.map( ( name ) => { const s = kind.horn?.[ name ]; if ( ! s ) throw new Error( `the ${ kind.name } does not say what its ${ name } is like` ); return s; } ), tint = new Float32Array( horn.bone.length * 3 ), rough = new Float32Array( horn.bone.length );
+	for ( let i = 0; i < rough.length; i ++ ) {
+
+		const { tones, furrow = 1, rough: [ root, tip ] } = of[ horn.stuff[ i ] ], at = horn.along[ i ] * ( tones.length - 1 ), k = Math.min( tones.length - 2, Math.floor( at ) ), deep = 1 + ( furrow - 1 ) * horn.deep[ i ];
+		for ( let c = 0; c < 3; c ++ ) tint[ i * 3 + c ] = deep * ( tones[ k ][ c ] + ( tones[ k + 1 ][ c ] - tones[ k ][ c ] ) * ( at - k ) );
+		rough[ i ] = root + ( tip - root ) * horn.along[ i ];
+
+	}
+	add( 'horn', scaled( horn.position ) ); add( 'hornIndex', horn.index ); add( 'hornBone', horn.bone ); add( 'hornTint', tint ); add( 'hornRough', rough );
+
+}
 const head = { name, unit: u, bones: { names: bones.names, parent: bones.parent, from: bones.from.map( ( v ) => v.map( ( q ) => q * u ) ), to: bones.to.map( ( v ) => v.map( ( q ) => q * u ) ) } };
 
-// the bare skin: its colour, how rough and how wet it is and how high its grain stands, by its parts
+// the bare skin: its colour, how rough and how wet it is and how high its grain stands, by its parts; under a fur it shows only where that parts
+const furred = kind.coat && ! kind.coat.fur.only;
 if ( kind.hide ) {
 
-	const of = parts.map( ( p ) => kind.hide[ p ] ?? kind.hide.skin ), base = kind.hide.skin, on = ( f ) => Float32Array.from( { length: n }, ( _, i ) => { const a = f( base ), b = f( of[ skin.part[ i ] ] ); return a + ( b - a ) * skin.bare[ i ]; } );
-	add( 'hide', Float32Array.from( { length: n * 3 }, ( _, k ) => { const i = Math.floor( k / 3 ), c = k % 3, a = base.colour[ c ]; return a + ( of[ skin.part[ i ] ].colour[ c ] - a ) * skin.bare[ i ]; } ) );
-	add( 'bare', skin.bare ); add( 'rough', on( ( h ) => h.rough ) ); add( 'wet', on( ( h ) => h.wet ?? 0 ) ); add( 'grain', on( ( h ) => h.grain?.[ 0 ] ?? 0 ) );
+	const of = parts.map( ( p ) => kind.hide[ p ] ?? kind.hide.skin ), base = kind.hide.skin, own = kind.flesh && painted( ground, kind.flesh.tones, kind.flesh.paint ), tones = own?.names.map( ( t ) => kind.flesh.tones[ t ] ), on = ( f ) => Float32Array.from( { length: n }, ( _, i ) => { const a = f( base ), b = f( of[ skin.part[ i ] ] ); return a + ( b - a ) * skin.bare[ i ]; } );
+	add( 'hide', Float32Array.from( { length: n * 3 }, ( _, k ) => { const i = Math.floor( k / 3 ), c = k % 3, a = own ? tones.reduce( ( s, t, q ) => s + own.shares[ i * tones.length + q ] * t[ c ], 0 ) : base.colour[ c ]; return a + ( of[ skin.part[ i ] ].colour[ c ] - a ) * skin.bare[ i ]; } ) );
+	add( 'bare', furred ? skin.bare : new Float32Array( n ).fill( 1 ) ); add( 'rough', on( ( h ) => h.rough ) ); add( 'wet', on( ( h ) => h.wet ?? 0 ) ); add( 'grain', on( ( h ) => h.grain?.[ 0 ] ?? 0 ) );
 	head.hide = { grain: ( kind.hide.nose?.grain?.[ 1 ] ?? 0.5 ) * u };
 
 }
@@ -44,17 +61,35 @@ const coat = other ? ( await import( pathToFileURL( resolve( other ) ).href ) ).
 if ( coat ) {
 
 	const lie = coatOn( ground, coat ), { sort } = coat.fur;
-	add( 'thick', lie.thick ); add( 'tones', lie.tones );
+	if ( furred ) { add( 'thick', lie.thick ); add( 'tones', lie.tones ); }
 	say( 'the coat laid' );
-	const w = within?.split( ':' ), at = w && ( w.length === 2 ? marks[ w[ 0 ] ] : w.slice( 0, 3 ).map( Number ) );
-	const hair = growCoat( skin, sort, lie, { seed, least, within: at && { at, reach: Number( w.at( - 1 ) ) } } );
+	const placeOf = ( w ) => w.length === 1 ? marks[ w[ 0 ] ] : w.map( Number ), w = within?.split( ':' ), q = near?.split( ':' );
+	const hair = growCoat( skin, sort, lie, { seed, least, within: w && { at: placeOf( w.slice( 0, - 1 ) ), reach: Number( w.at( - 1 ) ) }, near: q && { at: placeOf( q.slice( 0, - 2 ) ), reach: Number( q.at( - 2 ) ), fine: Number( q.at( - 1 ) ) } } );
 	add( 'hair', scaled( hair.point ) ); add( 'triangle', hair.triangle ); add( 'corner', hair.corner ); add( 'tone', hair.tone ); add( 'outer', hair.outer ); add( 'width', scaled( hair.width ) ); add( 'shade', hair.shade ); add( 'length', scaled( hair.length ) );
 	head.coat = { steps: hair.steps, count: hair.count, ...( sort.fibre && { fibre: sort.fibre } ), tones: lie.toneNames.map( ( t ) => ( { name: t, ...coat.tones[ t ] } ) ) };
 	say( `${ hair.count } hairs` );
 
 }
+if ( kind.scales ) {
+
+	const p = platesOn( ground, kind.scales, seed ), { metal = 0, sheen = [ 1, 1, 1 ], rough = 0.4, film = [ 392, 436 ], tones } = kind.scales;
+	add( 'plate', scaled( p.position ) ); add( 'plateIndex', p.index ); add( 'plateOf', p.plate ); add( 'plateAlong', p.along ); add( 'plateRim', p.rim ); add( 'plateTriangle', p.triangle ); add( 'plateCorner', p.corner ); add( 'plateUnder', p.under ); add( 'plateTone', p.tone ); add( 'plateShade', p.shade );
+	head.scales = { count: p.count, metal, sheen, rough, film, tones: p.toneNames.map( ( t ) => ( { name: t, ...tones[ t ] } ) ) };
+	say( `${ p.count } scales` );
+
+}
+if ( kind.plumage ) {
+
+	const p = plumesOn( ground, kind.plumage, { seed, least: least || 0.3 } ), { rough = 0.42, through = 0.25, film = [ 380, 430 ] } = kind.plumage;
+	add( 'barb', scaled( p.point ) ); add( 'barbTint', p.tint ); add( 'barbLustre', p.lustre ); add( 'barbFace', p.face ); add( 'barbWidth', scaled( p.width ) ); add( 'barbOf', p.of );
+	add( 'holderAt', scaled( p.at ) ); add( 'holderTriangle', p.triangle ); add( 'holderCorner', p.corner ); add( 'holderUnder', p.under ); add( 'holderBone', p.bone ); add( 'holderSecond', p.second );
+	head.plumes = { count: p.count, steps: p.steps, holders: p.holders, rough, through, film };
+	say( `${ p.count } barbs of feathers, held in ${ p.holders } places` );
+
+}
 if ( kind.eyes ) head.eyes = body.eyes.map( ( e ) => ( { ...kind.eyes, bone: kind.build.eyes, radius: e.radius * u, at: e.at.map( ( q ) => q * u ), look: e.at.map( ( q, i ) => ( q + e.look[ i ] ) * u ) } ) );
 head.whiskers = whiskersOn( ground, bones, kind.whiskers ?? [] ).map( ( w ) => ( { ...w, points: w.points.map( ( p ) => p.map( ( q ) => q * u ) ), r: w.r * u } ) );
+if ( kind.hide?.whisker ) head.whisker = kind.hide.whisker.colour;
 mkdirSync( out, { recursive: true } );
 const to = join( out, as ?? name ), file = openSync( `${ to }.bin.part`, 'w' );
 let offset = 0;

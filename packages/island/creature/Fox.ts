@@ -3,6 +3,8 @@
 import type { Coat, Kind, Leather, Look } from '../../render/creature/Creature.ts';
 import { PLUSH } from '../../render/creature/Fur.ts';
 import type { Row } from '../../render/creature/Whiskers.ts';
+import { FOUR_LEGS } from './FourLegs.ts';
+import { look } from './Acts.ts';
 import { gallop, trot, walk } from './Gaits.ts';
 import { TONES } from './Palette.ts';
 
@@ -74,23 +76,10 @@ export const FOX: Kind = {
 	eyes: FOX_EYE,
 	whiskers: FOX_WHISKERS,
 	hide: FOX_HIDE,
-	build: { trunk: [ 'pelvis', 'loin', 'back', 'chest' ], neck: [ 'neck1', 'neck2' ], head: 'head', jaw: 'jaw', ears: 'ear', eyes: 'eye', legs: [
-		{ upper: 'femur', lower: 'tibia', foot: 'foot', toes: 'toes' },
-		{ blade: 'scapula', upper: 'humerus', lower: 'radius', foot: 'hand', toes: 'fingers' },
-	], swells: { loin: [ 0.02, 0.014 ], back: [ 0.034, 0.02 ], chest: [ 0.02, 0.012 ] } },
+	horn: { claw: { tones: [ [ 0.05, 0.038, 0.028 ], [ 0.062, 0.046, 0.034 ] ], rough: [ 0.36, 0.32 ] } },
+	build: FOUR_LEGS,
 	gaits: { walk: walk( 325, 0.001 ), trot: trot( 325, 0.001 ), gallop: gallop( 325, 0.001 ) },
 	breath: 0.4,
-	acts: {
-		// it stands, looks round at who is there, hears something and looks back
-		look: { seconds: 6, loop: true, keys: [
-			[ 0, { move: [ 4, - 4, 0 ], hips: [ 0, 0, 1.5 ], shoulders: [ - 2, 1, - 1 ], neck: [ - 26, 6, 0 ], head: [ - 4, 8, 0 ], ears: [ 0, 0, 0, 0 ], gaze: [ 2, 0 ], trail: [ 6, 8, 4, 6 ], feet: [ { at: [ 4, 0, - 34 ], slope: 8 }, { at: [ 2, 0, 26 ], slope: - 5 }, { at: [ 0, 0, 14 ], slope: - 3 }, { at: [ 0, 0, - 16 ], slope: 4 } ] } ],
-			[ 1.4, { neck: [ - 27, 10, 0 ], head: [ - 4, 12, 0 ], gaze: [ 8, 0 ] } ],
-			[ 2, { shoulders: [ - 2, 5, - 1 ], neck: [ - 24, 32, 4 ], head: [ 4, 52, 5 ], ears: [ 0, 0, 0, 0 ], gaze: [ 3, 1 ], trail: [ 6, 8, - 2, 10 ] } ],
-			[ 3.3, { neck: [ - 24, 33, 4 ], head: [ 6, 54, 6 ], ears: [ 0, 0, 6, 4 ], gaze: [ 0, 1 ] } ],
-			[ 3.6, { ears: [ 0, 0, 55, 10 ] } ],
-			[ 4, { neck: [ - 25, 30, 3 ], head: [ 4, 48, 4 ], ears: [ 0, 0, 30, 6 ] } ],
-			[ 4.8, { shoulders: [ - 2, 1, - 1 ], neck: [ - 27, 2, 0 ], head: [ - 5, 0, - 2 ], ears: [ 4, 0, 0, 0 ], gaze: [ - 4, 0 ], trail: [ 6, 8, 6, 2 ] } ],
-		] },
-	},
+	acts: { look: look( 325 ) },
 	trails: [ { bones: Array.from( { length: 9 }, ( _, i ) => `tail${ i + 1 }` ), swing: [ 7, 5 ], damp: 0.8, weight: 0.16 } ],
 };

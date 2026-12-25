@@ -1,5 +1,7 @@
-// What stands in the base's skin and does not bend ( its claws ): each piece goes along with the skin round
-// its root, turned and made larger or smaller as that was, and keeps its form.
+// What stands in the skin and does not bend: the base's own ( its claws ), each piece of which goes along with
+// the skin round its root, turned and made larger or smaller as that was, and keeps its form; and what a
+// table lets grow ( antlers, tusks ).
+import { antlerOf } from './antler.mjs';
 import { welded } from './base.mjs';
 import { readScan } from './scan.mjs';
 
@@ -38,6 +40,23 @@ export function hornOn( file, from, base, places, weights, wide, near = 4 ) {
 
 	}
 	for ( let t = 0; t < I.length; t += 3 ) if ( id[ I[ t ] ] >= 0 ) out.index.push( id[ I[ t ] ], id[ I[ t + 1 ] ], id[ I[ t + 2 ] ] );
-	return { position: Float32Array.from( out.position ), index: Uint32Array.from( out.index ), bone: Uint8Array.from( out.bone ) };
+	return pieceOf( 'claw', { position: Float32Array.from( out.position ), index: Uint32Array.from( out.index ), bone: Uint8Array.from( out.bone ) } );
+
+}
+
+/** One piece or more of a stuff. */
+const pieceOf = ( stuff, { position, index, bone, along, deep } ) => { const n = position.length / 3; return { stuff, position, index, bone, along: along ?? new Float32Array( n ).fill( 0.5 ), deep: deep ?? new Float32Array( n ) }; };
+
+/** What the table lets grow: `horns`, each of a `stuff`, on a `bone`, of `beams` ( antler.mjs ) that begin under the skin, in the resting body's coordinates. */
+export const grownHorns = ( horns, names ) => horns.map( ( { stuff, bone, beams, ...how } ) => { const a = antlerOf( beams, how ); return pieceOf( stuff, { ...a, bone: new Uint8Array( a.along.length ).fill( names.indexOf( names.includes( bone ) ? bone : `${ bone }.L` ) ) } ); } );
+
+/** All of an animal's horn in one, and what stuffs there are. */
+export function allHorn( pieces ) {
+
+	const stuffs = [ ...new Set( pieces.map( ( p ) => p.stuff ) ) ], from = [ 0 ], joined = ( key, Type ) => { const out = new Type( pieces.reduce( ( s, p ) => s + p[ key ].length, 0 ) ); let at = 0; for ( const p of pieces ) { out.set( p[ key ], at ); at += p[ key ].length; } return out; };
+	for ( const p of pieces ) from.push( from.at( - 1 ) + p.bone.length );
+	const index = joined( 'index', Uint32Array );
+	pieces.reduce( ( at, p, i ) => { for ( let k = 0; k < p.index.length; k ++ ) index[ at + k ] += from[ i ]; return at + p.index.length; }, 0 );
+	return { stuffs, horn: { position: joined( 'position', Float32Array ), index, bone: joined( 'bone', Uint8Array ), stuff: Uint8Array.from( pieces.flatMap( ( p ) => Array.from( p.bone, () => stuffs.indexOf( p.stuff ) ) ) ), along: joined( 'along', Float32Array ), deep: joined( 'deep', Float32Array ) } };
 
 }

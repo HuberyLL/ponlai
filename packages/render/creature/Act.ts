@@ -3,7 +3,7 @@
 // while the neck is still turning.
 import type { Skeleton } from './Bones.ts';
 import { around, type Round } from './Gait.ts';
-import type { Bearing, Build, Stance } from './Stance.ts';
+import type { Bearing, Build, Span, Stance } from './Stance.ts';
 import { throughout, type Vec } from './Vec.ts';
 
 /** A foot, moved from where it rests ( outward, up, ahead ), the pitch of its long bone and of the toes, the way it heads, and the blade's swing and lift. Degrees. */
@@ -30,6 +30,12 @@ export interface Hold {
 	trail?: [ number, number, number, number ];
 	/** how far the trails are spread from one another, 1 as the kind says */
 	fan?: number;
+	/** both wings: 0 folded to 1 open; then degrees: lifted, the hand still more, drawn back, the front edge up */
+	wings?: [ number, number, number, number, number ];
+	/** so many wing-beats a second, and how strong they are, 0 to 1 */
+	beat?: [ number, number ];
+	/** the feathers of the tail: lifted, to the left, degrees; how wide they are spread, 1 as they rest */
+	tail?: [ number, number, number ];
 }
 
 export interface Act {
@@ -84,11 +90,13 @@ export function resting( s: Skeleton, build: Build ): Stance {
 
 }
 
+const spanned = ( [ open, lift, tip, sweep, twist ]: number[] ): Span => ( { open, lift: lift * DEG, tip: tip * DEG, sweep: sweep * DEG, twist: twist * DEG } );
+
 /** Puts what the tracks say at `t` onto a stance. */
 export function held( stance: Stance, tracks: Partial<Record<string, Track>>, t: number ): Stance {
 
 	const turn = ( b: Bearing, v: number[] | undefined ): Bearing => v ? { pitch: b.pitch + v[ 0 ] * DEG, yaw: b.yaw + v[ 1 ] * DEG, roll: b.roll + v[ 2 ] * DEG } : b, on = ( name: string ) => tracks[ name ]?.( t );
-	const move = on( 'move' ), ears = on( 'ears' ), gaze = on( 'gaze' );
+	const move = on( 'move' ), ears = on( 'ears' ), gaze = on( 'gaze' ), wings = on( 'wings' ), tail = on( 'tail' );
 	return {
 		...stance,
 		at: move ? [ stance.at[ 0 ] + move[ 0 ], stance.at[ 1 ] + move[ 1 ], stance.at[ 2 ] + move[ 2 ] ] : stance.at,
@@ -102,6 +110,7 @@ export function held( stance: Stance, tracks: Partial<Record<string, Track>>, t:
 		...( ears && { ears: [ [ ears[ 0 ] * DEG, ears[ 1 ] * DEG ], [ ears[ 2 ] * DEG, ears[ 3 ] * DEG ] ] } ),
 		...( gaze && { gaze: [ gaze[ 0 ] * DEG, gaze[ 1 ] * DEG ] } ),
 		...( tracks.jaw && { jaw: on( 'jaw' )![ 0 ] * DEG } ), ...( tracks.lids && { lids: on( 'lids' )![ 0 ] } ),
+		...( wings && { wings: [ spanned( wings ), spanned( wings ) ] } ), ...( tail && { tail: [ - tail[ 0 ] * DEG, tail[ 1 ] * DEG, tail[ 2 ] ] } ),
 	};
 
 }
