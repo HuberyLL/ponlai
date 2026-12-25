@@ -267,7 +267,7 @@ export function solidAt( g: Ground, x: number, y: number, z: number, width: numb
 
 }
 
-/** the middle of a block that stays whatever is taken from its sides, as a share of its least width */
+/** the middle of a block that stays whatever is taken from its sides, as a share of its least width; it is never thinner than somebody looking from far off can tell */
 const MIDDLE = 0.3;
 
 /**
@@ -290,14 +290,14 @@ function wornAt( g: Ground, b: Blocks, under: Float64Array | null, x: number, y:
 		if ( ! b.stands[ q ] ) continue;
 		const a0 = c.line( 0, b.i0 + u ), a1 = c.line( 0, b.i0 + u + 1 ), b0 = c.line( 1, b.j0 + v ), b1 = c.line( 1, b.j0 + v + 1 );
 		const top = level( b, q, u, v, ( sa - a0 ) / ( a1 - a0 ), ( sb - b0 ) / ( b1 - b0 ) ), end = under ? under[ q ] : - Infinity;
-		const half = 0.5 * Math.min( a1 - a0, b1 - b0, b.top[ q ] - end );
+		const half = 0.5 * Math.min( a1 - a0, b1 - b0, b.top[ q ] - end ), middle = Math.min( half, Math.max( MIDDLE * half, 0.5 * width ) );
 		inward[ 0 ] = sa - a0; inward[ 1 ] = a1 - sa; inward[ 2 ] = sb - b0; inward[ 3 ] = b1 - sb;
 		let d = blockAt( b, under, q, y, top, 0, 0 );
 		if ( width < CLOSE && d > - half && d < Math.min( best + 1, 4 ) ) {
 
 			const ca = clamp( sa, a0 + half, a1 - half ), cb = clamp( sb, b0 + half, b1 - half ), cy = Math.max( end + half, Math.min( y, b.top[ q ] - half ) );
 			const m = Math.max( Math.abs( sa - ca ), Math.abs( sb - cb ), Math.abs( y - cy ) );
-			if ( m > MIDDLE * half ) {
+			if ( m > middle ) {
 
 				const f = half / m, oa = ca + f * ( sa - ca ), ob = cb + f * ( sb - cb );
 				c.step( oa - sa, ob - sb, moved );
@@ -308,7 +308,7 @@ function wornAt( g: Ground, b: Blocks, under: Float64Array | null, x: number, y:
 				spot.j = b.j0 + v;
 				spot.u = ( oa - a0 ) / ( a1 - a0 );
 				spot.v = ( ob - b0 ) / ( b1 - b0 );
-				d = Math.min( blockAt( b, under, q, y, top, lost( g, spot, width ), crack ), m - MIDDLE * half );
+				d = Math.min( blockAt( b, under, q, y, top, lost( g, spot, width ), crack ), m - middle );
 
 			}
 
