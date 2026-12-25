@@ -83,7 +83,16 @@ struct Spot {
 fn vs( @builtin( vertex_index ) i: u32 ) -> Spot {
 
 	let w = water[ 2u * i ];
-	return Spot( clip( E, w.xyz, 0.0 ), w.xyz, rest[ i ].xy, facing[ i ], vec2f( pow( max( w.w, L.sunlight.w ), 0.25 ), water[ 2u * i + 1u ].w ) );
+	let r = rest[ i ];
+	let f = facing[ i ];
+	var place = clip( E, w.xyz, 0.0 );
+
+	// A film on a rough rock is thinner than the rock's edges are sharp: between the points of the grid they would stand out of it in rows of
+	// specks, and bare rock would show water in its dents. So on a steep face the water that lies on the rock counts as nearer to the eye by as
+	// much as the points stand apart, and that which has run dry as farther; everywhere else the two meet where their heights say.
+	let film = smoothstep( 0.2, 0.5, length( f.xy ) / max( f.z, 1e-3 ) ) * smoothstep( 0.37, 0.72, f.w );
+	place.z *= place.w / ( place.w - film * r.z * ( 2.0 * smoothstep( - 0.0005, 0.0005, w.z - r.w ) - 1.0 ) );
+	return Spot( place, w.xyz, r.xy, f, vec2f( pow( max( w.w, L.sunlight.w ), 0.25 ), water[ 2u * i + 1u ].w ) );
 
 }
 

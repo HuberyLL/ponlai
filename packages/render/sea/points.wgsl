@@ -12,7 +12,9 @@ struct Points {
 @group( 0 ) @binding( 1 ) var<storage, read> heights: array<f32>;
 @group( 0 ) @binding( 2 ) var<storage, read_write> rest: array<vec4f>;
 
-// How high the ground lies under each point; far down where nobody knows it.
+// How high the ground lies under each point; far down where nobody knows it. It is read as it is drawn, two triangles to a square, cut from
+// its north-west corner to its south-east one: a film a few millimetres thick lies on it, and what is smooth between the four corners
+// stands centimetres off on a rough rock, where the water would then show through it in rows of specks.
 @compute @workgroup_size( 64 )
 fn under( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -25,7 +27,9 @@ fn under( @builtin( global_invocation_id ) id: vec3u ) {
 	let q = vec2u( p - 0.5 );
 	let f = fract( p - 0.5 );
 	let j = min( q + 1u, P.cells - 1u );
-	rest[ i ].w = mix( mix( heights[ q.y * P.cells.x + q.x ], heights[ q.y * P.cells.x + j.x ], f.x ), mix( heights[ j.y * P.cells.x + q.x ], heights[ j.y * P.cells.x + j.x ], f.x ), f.y );
+	let near = select( heights[ j.y * P.cells.x + j.x ], heights[ q.y * P.cells.x + q.x ], f.x + f.y < 1.0 );
+	let g = select( 1.0 - f.yx, f, f.x + f.y < 1.0 );		// how far it is from that corner towards the two at the cut's ends
+	rest[ i ].w = near + g.x * ( heights[ q.y * P.cells.x + j.x ] - near ) + g.y * ( heights[ j.y * P.cells.x + q.x ] - near );
 
 }
 

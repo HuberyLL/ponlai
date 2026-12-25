@@ -56,7 +56,11 @@ fn water_at( x: vec2f, ground: f32 ) -> vec4f {
 
 	}
 
-	w.x += clings( w.x, w.y, ground, length( fall ) );
+	let steep = length( fall );
+	w.x += clings( w.x, w.y, ground, steep );
+
+	// Far from all water the surface goes well under the ground, which no grid follows into every crack.
+	if ( ground > - 900.0 ) { w.x = mix( min( w.x, ground - 0.3 ), w.x, smoothstep( - 0.4, - 0.1, w.y ) ); }
 	return w;
 
 }

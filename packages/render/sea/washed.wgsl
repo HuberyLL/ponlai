@@ -95,7 +95,7 @@ fn washed( p: vec3f, n: vec3f, v: vec3f, colour: vec3f, pores: f32, sunny: f32, 
 		let left = wet_at( p.xy, 0.5 * wide );
 		let film = left.x * flat;
 		// (what the wet grains mirror, each its own way, makes up for the light that this keeps out)
-		light = mix( colour, damp, select( left.y, 1.0, under > 0.0 ) ) / PI * ( sun + around );
+		light = mix( colour, damp, left.y ) / PI * ( sun + around );
 
 		if ( film > 0.0 ) {
 
