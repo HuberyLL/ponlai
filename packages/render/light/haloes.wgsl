@@ -56,7 +56,7 @@ fn passing( i: u32, d: vec3f, span: vec2f ) -> Passing {
 	if ( any( id.xy >= size ) || mist.thick == 0 ) { return; }
 	let ray = rayOf( eye, id.xy );
 	let d = normalize( ray );
-	let span = spanInMist( eye.at.xyz, d, length( ray ) * eye.at.w / max( textureLoad( depth, id.xy, 0 ), 1e-9 ) );
+	let span = spanSeen( eye, d, length( ray ) * eye.at.w / max( textureLoad( depth, id.xy, 0 ), 1e-9 ) );
 	if ( span.x >= span.y ) { return; }
 	let list = lampsAlong();
 	let many = min( list.y, LAMPS );

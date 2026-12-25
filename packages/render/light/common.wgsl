@@ -8,7 +8,7 @@ struct Eye {
 	at: vec4f,        // w: the near plane
 	right: vec4f,     // as long as half the picture is wide a metre away; w: the picture's width in pixels
 	up: vec4f,        // as long as half the picture is high; w: its height
-	ahead: vec4f,
+	ahead: vec4f,     // w: the height under which nothing is shown: that of the water a picture is mirrored in
 	jitter: vec4f,    // xy: this frame's shift of the picture, in halves of it
 }
 
@@ -135,6 +135,16 @@ fn copyAt( x: f32, z: f32 ) -> u32 { return max( ( bitcast<u32>( x ) ^ ( bitcast
 
 /** The same in one byte, to tell a thing that glows from its neighbours: 1 to 254, and 255 for all that is a carpet; 0 for what does not glow (Glows.ts). */
 fn glowingAs( kind: u32, copy: u32 ) -> u32 { return select( 0, select( 1 + copy % 254, 255, ( kind & CARPET ) > 0 ), ( kind & GLOWS ) > 0 ); }
+
+/** What part of the light a smooth surface turns back that meets it at an angle; `eta`: how much slower light runs past it, `c`: the angle's cosine. */
+fn mirrors( eta: f32, c: f32 ) -> f32 {
+
+	let g = sqrt( eta * eta - 1 + c * c );
+	let a = ( g - c ) / ( g + c );
+	let b = ( c * ( g + c ) - 1 ) / ( c * ( g - c ) + 1 );
+	return 0.5 * a * a * ( 1 + b * b );
+
+}
 
 /** How bright a colour is. */
 fn brightness( c: vec3f ) -> f32 { return dot( c, vec3f( 0.2126, 0.7152, 0.0722 ) ); }

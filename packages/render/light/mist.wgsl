@@ -43,6 +43,14 @@ fn spanInMist( p: vec3f, d: vec3f, metres: f32 ) -> vec2f {
 
 }
 
+/** The same along what a camera sees: one that stands under water sees nothing before the ray has left it. */
+fn spanSeen( eye: Eye, d: vec3f, metres: f32 ) -> vec2f {
+
+	let span = spanInMist( eye.at.xyz, d, metres );
+	return vec2f( min( max( span.x, select( 0, ( eye.ahead.w - eye.at.y ) / max( d.y, 1e-6 ), d.y > 0 ) ), span.y ), span.y );
+
+}
+
 /** What part of the light the mist turns by an angle, for each steradian; `c`: the cosine of the angle, `g`: how far ahead it scatters (Henyey and Greenstein, 1941). */
 fn turnedBy( c: f32, g: f32 ) -> f32 {
 

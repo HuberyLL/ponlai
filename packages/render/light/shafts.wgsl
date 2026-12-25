@@ -23,7 +23,7 @@ struct March { frame: u32 }
 	let ray = rayOf( eye, id.xy );
 	let d = normalize( ray );
 	let near = textureLoad( depth, id.xy, 0 );
-	let span = spanInMist( eye.at.xyz, d, length( ray ) * eye.at.w / max( near, 1e-9 ) );
+	let span = spanSeen( eye, d, length( ray ) * eye.at.w / max( near, 1e-9 ) );
 	let start = span.x;
 	let end = span.y;
 	if ( start >= end ) { return; }

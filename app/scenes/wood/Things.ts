@@ -2,13 +2,17 @@
 import { TEXTURE, along, cross, unit, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type Plane, type RenderStep, type Vec } from '../../../packages/render/light/index.ts';
 import type { DrawList, Place, PlaceView } from './Place.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
-import mist from '../../../packages/render/light/mist.wgsl?raw';
+import mistCode from '../../../packages/render/light/mist.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
+import rain from '../../../packages/render/light/rain.wgsl?raw';
+import weather from './weather.wgsl?raw';
 import wood from './wood.wgsl?raw';
 import flame from './flame.wgsl?raw';
 import addflames from './addflames.wgsl?raw';
 
 const NEAR = 0.05;
+/** Lower than anything. */
+const BOTTOM = - 1e9;
 
 export class Things {
 
@@ -35,7 +39,7 @@ export class Things {
 		this.kind = kit.texture( 'things kind', 'rgba8uint', size, usage );
 		this.glow = kit.texture( 'things glow', 'r32uint', size, usage );
 		this.eye = kit.uniform( 'eye', this.numbers );
-		this.step = kit.render( 'things', common + volume + place.sway.code + wood, {
+		this.step = kit.render( 'things', common + volume + place.sway.code + rain + weather + wood, {
 			buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' },
 			targets: this.shown.map( ( t ) => ( { format: t.format } ) ),
 			depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },
@@ -50,14 +54,14 @@ export class Things {
 
 	}
 
-	/** Stands the camera; what lies outside its picture is left out from here on. */
-	look( view: PlaceView ): void {
+	/** Stands the camera; what lies outside its picture is left out from here on. `above`: a height under which nothing is shown. */
+	look( view: PlaceView, above = BOTTOM ): void {
 
 		const { width, height, numbers } = this, ahead = unit( along( view.target, view.eye, - 1 ) ), side = unit( cross( ahead, [ 0, 1, 0 ] ) ), up = cross( side, ahead );
 		const t = Math.tan( view.fov * Math.PI / 360 ), a = t * width / height, e = view.eye, at = ( d: Vec ) => - ( d[ 0 ] * e[ 0 ] + d[ 1 ] * e[ 1 ] + d[ 2 ] * e[ 2 ] );
 		// (depth runs from 1 at the near plane to 0 without end: the floats lie densest far away)
 		numbers.set( [ side[ 0 ] / a, up[ 0 ] / t, 0, ahead[ 0 ], side[ 1 ] / a, up[ 1 ] / t, 0, ahead[ 1 ], side[ 2 ] / a, up[ 2 ] / t, 0, ahead[ 2 ], at( side ) / a, at( up ) / t, NEAR, at( ahead ) ], 0 );
-		numbers.set( [ ...e, NEAR, ...side.map( ( s ) => s * a ), width, ...up.map( ( s ) => s * t ), height, ...ahead, 0 ], 16 );
+		numbers.set( [ ...e, NEAR, ...side.map( ( s ) => s * a ), width, ...up.map( ( s ) => s * t ), height, ...ahead, above ], 16 );
 		const planes: Plane[] = [ [ ...ahead, at( ahead ) ] ];
 		for ( const [ axis, half ] of [ [ side, a ], [ up, t ] ] as const ) for ( const s of [ - 1, 1 ] ) {
 
@@ -85,7 +89,7 @@ export class Things {
 				colorAttachments: this.shown.map( ( t ) => ( { view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: clear } ) ),
 				depthStencilAttachment: { view: this.depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 },
 			} );
-			this.step.set( pass, { eye: this.eye, materials: this.place.materials, ...this.place.paints, ...this.place.sway.bindings } );
+			this.step.set( pass, { eye: this.eye, materials: this.place.materials, ...this.place.paints, ...this.place.sway.bindings, ...this.place.weather.bindings } );
 			this.place.draw( pass, this.seen!, true );
 			pass.end();
 
@@ -93,17 +97,17 @@ export class Things {
 
 	}
 
-	/** Adds the flames of the frame just drawn to a picture's sum; `air`: the mist before them (mist.wgsl). */
-	addFlames( sum: GpuBuffer, air: Bindings ): void {
+	/** Adds the flames of the frame just drawn to a picture's sum; `mist`: what is before them (mist.wgsl). */
+	addFlames( sum: GpuBuffer, mist: Bindings ): void {
 
 		const { kit, place, width, height } = this, list = place.flames();
 		if ( ! list ) return;
 		const picture = this.flames ??= kit.texture( 'flames', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED ), adding = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
-		const step = kit.render( 'flames', common + mist + flame, { buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' }, targets: [ { format: 'rgba16float', blend: adding } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
+		const step = kit.render( 'flames', common + mistCode + flame, { buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' }, targets: [ { format: 'rgba16float', blend: adding } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
 		kit.submit( 'flames', ( encoder ) => {
 
 			const pass = encoder.beginRenderPass( { label: 'flames', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthReadOnly: true } } );
-			step.set( pass, { eye: this.eye, dance: place.dance, ...air } );
+			step.set( pass, { eye: this.eye, dance: place.dance, ...mist } );
 			place.draw( pass, list, true );
 			pass.end();
 

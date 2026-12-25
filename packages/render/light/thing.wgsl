@@ -80,7 +80,7 @@ fn sent( t: Thing, lit: Lit ) -> vec3f {
 fn leftOnTheWay( pixel: vec2u ) -> f32 {
 
 	let ray = rayOf( eye, pixel );
-	let span = spanInMist( eye.at.xyz, normalize( ray ), length( ray ) * eye.at.w / max( textureLoad( depth, pixel, 0 ), 1e-9 ) );
+	let span = spanSeen( eye, normalize( ray ), length( ray ) * eye.at.w / max( textureLoad( depth, pixel, 0 ), 1e-9 ) );
 	return exp( - mist.thick * ( span.y - span.x ) );
 
 }

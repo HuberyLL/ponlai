@@ -6,6 +6,7 @@
 // from) and the cameras.
 import { BUFFER, CARPET, TEXTURE, copyAt, glossShare, glowingAs, type Bindings, type Glow, type GpuBuffer, type GpuTexture, type Kit, type Lamp, type Plane, type RenderPass, type Strewn, type Stuff, type Sway, type Vec, type Which } from '../../../packages/render/light/index.ts';
 import { danced, heightNow, type Draught, type Flame } from './Flames.ts';
+import { Weather, type Pools } from './Weather.ts';
 import wind from './wind.wgsl?raw';
 
 type Slice = [ offset: number, count: number ];
@@ -28,7 +29,7 @@ interface PlaceFire { places: [ ...at: Vec, share: number ][]; light: Vec; top: 
 /** What gives light of its own. */
 export type Glowing = 'fire' | 'torches' | 'plants' | 'water';
 export interface PlaceView { eye: Vec; target: Vec; fov: number }
-export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures }
+export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures; /** where water stands after rain: pools.bin beside it */ pools?: Pools }
 
 export interface DrawList { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[]; triangles: number }
 
@@ -79,6 +80,7 @@ export class Place implements Stuff<DrawList> {
 	readonly sway: Sway;
 	/** what its things are painted with (wood.wgsl) */
 	readonly paints: Bindings;
+	readonly weather: Weather;
 	private readonly skins: GpuBuffer;
 	/** how the flames are torn about now (flame.wgsl) */
 	readonly dance: GpuBuffer;
@@ -101,7 +103,7 @@ export class Place implements Stuff<DrawList> {
 	private readonly spheres: Float32Array[];
 	private readonly at: Float32Array[];
 
-	private constructor( private readonly kit: Kit, readonly file: PlaceFile, readonly data: ArrayBuffer, sheets: ArrayBuffer | null, grains: ArrayBuffer | null ) {
+	private constructor( private readonly kit: Kit, readonly file: PlaceFile, readonly data: ArrayBuffer, sheets: ArrayBuffer | null, grains: ArrayBuffer | null, pools: ArrayBuffer | null ) {
 
 		const cuts = [ 0 ], ends: number[] = [];
 		for ( const [ at, count ] of file.meshes.flatMap( ( { position, normal, index, glow, seen, burns, uv, tone } ): ( readonly [ number, number ] )[] => [ position, normal, index, ...[ glow, seen, burns ].filter( ( s ) => s !== undefined ), ...( uv && tone ? [ [ uv[ 0 ], uv[ 1 ] / 2 ], [ tone[ 0 ], tone[ 1 ] / 4 ] ] as const : [] ) ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] ) ) {
@@ -166,6 +168,7 @@ export class Place implements Stuff<DrawList> {
 		this.bounds = { lo: side( Math.min, 0 ), hi: side( Math.max, 3 ) };
 		this.shows = kit.buffer( 'what materials show of their own light', file.materials.length * 12, BUFFER.VERTEX | BUFFER.COPY_DST );
 		this.dance = kit.uniform( 'dance', new Float32Array( 4 + FLAMES * 8 ) );
+		this.weather = new Weather( kit, this, file.pools, pools );
 		this.dark = kit.buffer( 'no light', Math.max( ...file.meshes.map( ( m ) => m.position[ 1 ] ) ) * 4, BUFFER.VERTEX | BUFFER.COPY_DST );
 
 	}
@@ -174,7 +177,7 @@ export class Place implements Stuff<DrawList> {
 
 		const bytes = ( name: string ) => fetch( `${ address }place/${ name }.bin` ).then( ( r ) => r.arrayBuffer() );
 		const [ file, data ] = await Promise.all( [ fetch( `${ address }place/place.json` ).then( ( r ) => r.json() as Promise<PlaceFile> ), bytes( 'place' ) ] );
-		return new Place( kit, file, data, file.sheets ? await bytes( 'sheets' ) : null, file.grains ? await bytes( 'grains' ) : null );
+		return new Place( kit, file, data, file.sheets ? await bytes( 'sheets' ) : null, file.grains ? await bytes( 'grains' ) : null, file.pools ? await bytes( 'pools' ) : null );
 
 	}
 

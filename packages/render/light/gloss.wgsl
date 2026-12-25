@@ -34,6 +34,33 @@ fn glossOf( n: vec3f, v: vec3f, rough: f32, shine: f32 ) -> Gloss {
 
 }
 
+/** How much of the light its tiny mirrors turn away goes past the others that stand before it. */
+fn leaves( alpha: f32, nl: f32 ) -> f32 {
+
+	let a2 = alpha * alpha;
+	return 2 * nl / ( nl + sqrt( a2 + ( 1 - a2 ) * nl * nl ) );
+
+}
+
+/** The way one of its tiny mirrors faces, by chance as often as the eye sees it (Heitz, Sampling the GGX
+ * Distribution of Visible Normals, 2018). */
+fn tinyMirror( s: Gloss, chance: vec2f ) -> vec3f {
+
+	let u = normalize( cross( select( vec3f( 0, 1, 0 ), vec3f( 1, 0, 0 ), abs( s.n.y ) > 0.9 ), s.n ) );
+	let w = cross( s.n, u );
+	let v = normalize( vec3f( s.alpha * dot( s.v, u ), s.alpha * dot( s.v, w ), s.nv ) );
+	let a = select( vec3f( 1, 0, 0 ), vec3f( - v.y, v.x, 0 ) / max( length( v.xy ), 1e-6 ), length( v.xy ) > 1e-6 );
+	let b = cross( v, a );
+	let r = sqrt( chance.x );
+	let turn = 2 * PI * chance.y;
+	let x = r * cos( turn );
+	let half = 0.5 * ( 1 + v.z );
+	let y = ( 1 - half ) * sqrt( 1 - x * x ) + half * r * sin( turn );
+	let h = a * x + b * y + v * sqrt( max( 0, 1 - x * x - y * y ) );
+	return normalize( ( u * h.x + w * h.y ) * s.alpha + s.n * max( h.z, 1e-5 ) );
+
+}
+
 /** What the gloss sends to the eye of light from a direction, that light being what falls on a card that faces it. */
 fn glossToward( s: Gloss, l: vec3f, alpha: f32 ) -> f32 {
 
@@ -46,9 +73,6 @@ fn glossToward( s: Gloss, l: vec3f, alpha: f32 ) -> f32 {
 	let e = nh * nh * ( a2 - 1 ) + 1;
 	let spread = a2 / ( PI * e * e );
 	let shadow = 0.5 / ( nl * sqrt( a2 + ( 1 - a2 ) * s.nv * s.nv ) + s.nv * sqrt( a2 + ( 1 - a2 ) * nl * nl ) );
-	let g = sqrt( s.eta * s.eta - 1 + c * c );
-	let a = ( g - c ) / ( g + c );
-	let b = ( c * ( g + c ) - 1 ) / ( c * ( g - c ) + 1 );
-	return spread * shadow * 0.5 * a * a * ( 1 + b * b ) * nl;
+	return spread * shadow * mirrors( s.eta, c ) * nl;
 
 }

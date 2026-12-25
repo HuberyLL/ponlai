@@ -7,10 +7,14 @@ import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Kit, Light, gpuDevice, roundView, sunward, type Device, type Face, type GpuBuffer, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
+import { Airborne, type Open } from './Airborne.ts';
 import { Day } from './Day.ts';
 import { Place, type Glowing, type PlaceView, type State, type Wind } from './Place.ts';
+import { Pools } from './Pools.ts';
 import { shiftsOf } from './Shift.ts';
 import { Things } from './Things.ts';
+import type { Weathered } from './Weather.ts';
+import gather from './gather.wgsl?raw';
 import pack from './pack.wgsl?raw';
 import shrink from './shrink.wgsl?raw';
 
@@ -28,6 +32,7 @@ export interface Job {
 	light?: string;
 	mist?: Mist;
 	wind?: Wind;
+	weather?: Weathered;
 	/** frames in the still */
 	frames?: number;
 	/** how many times light goes on from thing to thing; 0: only what comes straight from what shines */
@@ -75,6 +80,12 @@ declare global {
 const LEAVES = 0.1;
 /** How long a clip's picture is open, seconds: half the time until the next. What is quick, flames, is drawn smeared by it. */
 const SHUTTER = 1 / 48;
+
+/** When the shutter is open for one of a picture's frames: together they share the picture's own time. */
+const openAt = ( time: number, turn: number, frames: number ): Open => ( { from: time + ( turn / frames - 0.5 ) * SHUTTER, long: SHUTTER / frames } );
+
+/** Work groups for so many numbers, 64 to a group: no more to a side than a device allows. */
+const rows = ( count: number ): [ x: number, y: number ] => [ Math.min( Math.ceil( count / 64 ), 32768 ), Math.ceil( count / 64 / 32768 ) ];
 
 // eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
 const now = () => performance.now();
@@ -134,7 +145,7 @@ export async function startWood( address: string ): Promise<void> {
 
 	}
 
-	let held: { key: string; light: Light } | null = null;
+	let held: { key: string; light: Light; middle: Vec } | null = null;
 
 	/** The light round a view; what stands there and where it is seen from decide whether the last one still serves. */
 	function lightFor( { view, sun = 'noon' }: Pick<Job, 'view' | 'sun'> ): Light {
@@ -144,7 +155,7 @@ export async function startWood( address: string ): Promise<void> {
 
 			held?.light.destroy();
 			const round = roundView( eye, target );
-			held = { key, light: new Light( kit, place, round ) };
+			held = { key, light: new Light( kit, place, round ), middle: round.middle };
 			held.light.stand( round.middle );
 
 		}
@@ -155,6 +166,7 @@ export async function startWood( address: string ): Promise<void> {
 	async function shootThings( job: Job, things: Things ): Promise<void> {
 
 		const out = kit.buffer( 'packed', job.width * job.height * 32, BUFFER.STORAGE | BUFFER.COPY_SRC ), packer = kit.compute( 'pack', common + pack );
+		things.look( place.file.views[ job.view ] );
 		things.draw();
 		kit.computing( 'pack', ( pass ) => packer.run( pass, { eye: things.eye, depth: things.depth, facing: things.facing, kind: things.kind, packed: out }, Math.ceil( job.width / 8 ), Math.ceil( job.height / 8 ) ) );
 		await send( `${ job.name }.f32`, await kit.read( out ) );
@@ -168,18 +180,52 @@ export async function startWood( address: string ): Promise<void> {
 		place.paint( state );
 		light.shine( await shining( job ) );
 		for ( const { name, run } of light.work( { bounces } ) ) took[ name ] = ( took[ name ] ?? 0 ) + await waited( run );
-		const sum = kit.buffer( 'sum', job.width * job.height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC ), shifts = shiftsOf( frames );
+		const over = overlays( things );
+		over.look( place.file.views[ job.view ] );
 		took.frames = 0;
-		for ( let f = 0; f < frames; f ++ ) took.frames += await waited( () => {
-
-			things.draw( ...shifts[ f ] );
-			light.shade( things, sum, { first: f === 0, turn: f, glossOnly, backdrop } );
-			if ( ! glossOnly ) things.addFlames( sum, light.air );
-
-		} );
-		await keep( job, sum, frames );
-		sum.destroy();
+		for ( let f = 0; f < frames; f ++ ) took.frames += await waited( () => over.frame( light, f, shiftsOf( frames )[ f ], openAt( job.weather?.time ?? 0, f, frames ), { glossOnly, backdrop } ) );
+		await keep( job, over.sum, frames );
+		over.destroy();
 		return Object.fromEntries( Object.entries( took ).map( ( [ name, ms ] ) => [ name, Math.round( ms ) ] ) );
+
+	}
+
+	/** Adds up a picture's frames: its things lit, and what lies over them. */
+	function overlays( things: Things ) {
+
+		const { width, height } = things, texels = ( label: string ) => kit.buffer( label, width * height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC ), sum = texels( 'sum' ), frame = texels( 'frame' );
+		const pools = place.weather.flooded ? new Pools( kit, place, width, height ) : null, airborne = new Airborne( kit, place ), how = [ 0, 1 ].map( ( first ) => kit.uniform( 'how', Uint32Array.of( first, 0, 0, 0 ) ) );
+		return {
+			sum,
+			look( view: PlaceView ): void {
+
+				things.look( view );
+				pools?.look( view );
+				airborne.look( view );
+
+			},
+			frame( light: Light, turn: number, shift: readonly [ x: number, y: number ], open: Open, { glossOnly = false, backdrop = true } = {} ): void {
+
+				place.weather.turned( turn );
+				pools?.draw( light, turn, shift );
+				things.draw( ...shift );
+				airborne.fly( things, light, turn, open );
+				light.shade( things, frame, { turn, glossOnly, backdrop, over: () => {
+
+					pools?.lay( things, frame, light );
+					airborne.lay( things, frame, light );
+
+				} } );
+				if ( ! glossOnly ) things.addFlames( frame, light.mist );
+				kit.computing( 'gather', ( pass ) => kit.compute( 'gather', gather ).run( pass, { how: how[ turn === 0 ? 1 : 0 ], frame, sum }, ...rows( width * height ) ) );
+
+			},
+			destroy(): void {
+
+				for ( const one of [ sum, frame, pools, airborne, ...how ] ) one?.destroy();
+
+			},
+		};
 
 	}
 
@@ -195,7 +241,7 @@ export async function startWood( address: string ): Promise<void> {
 	async function play( { name, view, width, height, state = 'gloss', mist, wind, sun: hour, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2 }: Clip ): Promise<Record<string, unknown>> {
 
 		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ] } ), things = new Things( kit, place, width, height ), shifts = shiftsOf( frames );
-		const sum = kit.buffer( 'sum', width * height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ frames, 0, 0, 0 ] ) );
+		const over = overlays( things ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ frames, 0, 0, 0 ] ) );
 		errors.length = 0;
 		place.paint( state );
 		const begin = Math.max( 0, first - before );
@@ -207,23 +253,22 @@ export async function startWood( address: string ): Promise<void> {
 			for ( const { run } of light.work( i === begin ? {} : { bounces, afresh: false, stirred: wind ? LEAVES * wind.strength * Math.abs( time - pictures[ i - 1 ].time ) : 0 } ) ) run();
 			if ( i >= first ) {
 
-				things.look( seen );
+				over.look( seen );
 				shifts.forEach( ( shift, turn ) => {
 
-					things.draw( ...shift );
-					light.shade( things, sum, { first: turn === 0, turn, backdrop: true } );
-					if ( wind ) place.flicker( { ...wind, time: time + ( ( turn + 0.5 ) / frames - 0.5 ) * SHUTTER } );
-					things.addFlames( sum, light.air );
+					const open = openAt( time, turn, frames );
+					if ( wind ) place.flicker( { ...wind, time: open.from + open.long / 2 } );
+					over.frame( light, turn, shift, open );
 
 				} );
-				kit.computing( 'shrink', ( pass ) => kit.compute( 'shrink', common + volume + shrink ).run( pass, { frames: count, sum, small }, Math.ceil( width * height / 64 ) ) );
+				kit.computing( 'shrink', ( pass ) => kit.compute( 'shrink', common + volume + shrink ).run( pass, { frames: count, sum: over.sum, small }, Math.ceil( width * height / 64 ) ) );
 				await send( `${ name }/${ String( i ).padStart( 4, '0' ) }.e5`, await kit.read( small ) );
 
 			} else await device.queue.onSubmittedWorkDone();
 			if ( errors.length > 0 ) throw new Error( errors[ 0 ] );
 
 		}
-		for ( const one of [ things, sum, small, count ] ) one.destroy();
+		for ( const one of [ things, over, small, count ] ) one.destroy();
 		return { pictures: last - first + 1, ms: Math.round( now() - t0 ) };
 
 	}
@@ -236,7 +281,7 @@ export async function startWood( address: string ): Promise<void> {
 			const t0 = now(), light = job.what === 'light' ? lightFor( job ) : null, things = new Things( kit, place, job.width, job.height );
 			errors.length = 0;
 			place.blow( job.wind ?? null );
-			things.look( place.file.views[ job.view ] );
+			place.weather.set( job.weather ?? {}, held?.middle ?? [ 0, 0, 0 ] );
 			const took = light ? await shootLight( job, things, light ) : await shootThings( job, things );
 			things.destroy();
 			if ( errors.length > 0 ) throw new Error( errors[ 0 ] );

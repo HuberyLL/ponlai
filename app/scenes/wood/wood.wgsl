@@ -1,4 +1,4 @@
-// needs: common.wgsl, still.wgsl, volume.wgsl
+// needs: common.wgsl, still.wgsl, volume.wgsl, rain.wgsl, weather.wgsl
 // The wood's things say what they are and nothing of the light on them: where, which way they face, the
 // colour they turn back, the colour they let through, how rough they are, and what they give of themselves.
 
@@ -39,6 +39,7 @@ struct Corner {
 	@location( 6 ) tone: vec4f,
 	@location( 7 ) @interpolate( flat ) whole: f32,      // a number of this one copy's own, 0 to 1
 	@location( 8 ) shows: f32,      // how strongly what glows does so now
+	@location( 9 ) rest: vec3f,     // where it lies when nothing moves it
 }
 
 @vertex fn vs( @location( 0 ) p: vec3f, @location( 1 ) n: vec3f, @location( 2 ) a: vec4f, @location( 3 ) b: vec4f, @location( 4 ) c: vec4f, @location( 5 ) material: u32, @location( 6 ) glow: vec3f, @location( 7 ) shows: vec3f, @location( 8 ) uv: vec2f, @location( 9 ) tone: vec4f ) -> Corner {
@@ -59,6 +60,7 @@ struct Corner {
 	o.tone = tone;
 	o.whole = f32( copyAt( a.w, c.w ) ) / 65536;
 	o.shows = shows.x * waxing( rest, kind );
+	o.rest = rest;
 	return o;
 
 }
@@ -204,6 +206,63 @@ fn grainy( skin: u32, i: Corner, n: vec3f, step: Steps ) -> Paint {
 
 }
 
+/** How wet a place is that faces this way. What looks up gets the rain first, what hangs over least; under a crown
+ * or a leaf less comes down. Right beside standing water all is soaked. */
+fn wetAt( p: vec3f, n: vec3f, pixel: vec2f ) -> f32 {
+
+	if ( weather.wet == 0 ) { return 0; }
+	const TAPS = 6u;
+	let chance = chances( vec3u( vec2u( pixel ), 17 ), u32( weather.turn ) );
+	var open = 0.0;
+	for ( var k = 0u; k < TAPS; k ++ ) {
+
+		// (drops splash and run: no shelter ends sharply)
+		let turn = 2.39996 * f32( k ) + 2 * PI * chance.x;
+		let q = p + vec3f( 0, 0.04, 0 ) + n * 0.03 + vec3f( cos( turn ), 0, sin( turn ) ) * ( 0.16 * sqrt( ( f32( k ) + chance.y ) / f32( TAPS ) ) );
+		open += ( 1 - 0.6 * smoothstep( 0.0, 1.5, underHigh( q ) ) ) * ( 1 - smoothstep( 0.02, 0.2, underLow( q ) ) ) / f32( TAPS );
+
+	}
+	let got = mix( 1 - weather.shelter, 1, open ) * mix( 0.2, 1, smoothstep( - 0.4, 0.3, n.y ) );
+	return max( weather.wet * got, 1 - smoothstep( 0.0, 0.06, p.y - waterAt( p ) ) );
+
+}
+
+/** How much of its light a thing loses when it is soaked, and how much of it can wear a film of water. */
+struct Takes { soaks: f32, holds: f32 }
+
+/** Leaves shed water, and the dead ones and moss drink it; so do bark, soil and stone. */
+fn takesOf( m: Material, what: u32, age: f32 ) -> Takes {
+
+	if ( what == SOIL ) { return Takes( 0.55, 0.7 ); }
+	if ( ( m.kind & LEAF ) == 0 ) { return Takes( 0.5, select( 0.6, 1, what == STONE ) ); }
+	let moss = 1 - rising( wideOf( m.kind ), 0.0055, 0.0075 );
+	let dead = select( 0, rising( age, 0.7, 0.92 ), what == LEAFY );
+	return Takes( mix( mix( 0.1, 0.5, dead ), 0.35, moss ), mix( 0.85, 0.5, moss ) );
+
+}
+
+/** What water does to a surface (the ground's own rule: ground/Skin.ts). What takes it in grows darker and its colour deeper;
+ * what can take in no more wears it as a film, smooth over all that is rough under it. `n`: the way it faces without its relief. */
+fn wetted( dry: Paint, n: vec3f, much: f32, takes: Takes ) -> Paint {
+
+	var o = dry;
+	let soak = min( much / 0.6, 1 );
+	let film = smoothstep( 0.5, 0.95, much ) * takes.holds;
+	let most = max( max( o.front.r, max( o.front.g, o.front.b ) ), 1e-4 );
+	let dark = 1 - takes.soaks * soak;
+	o.front *= dark * pow( max( o.front / most, vec3f( 1e-3 ) ), vec3f( 0.73 * takes.soaks * soak ) );
+	o.through *= mix( 1, dark, 0.5 );
+	o.rough = mix( o.rough, FILM_ROUGH, film );
+	o.shine = mix( o.shine, FILM_SHINE, film );
+	o.waxy = mix( o.waxy, 1, film );
+	o.normal = normalize( mix( o.normal, n, 0.6 * film ) );
+	return o;
+
+}
+const FILM_ROUGH = 0.17;
+const MURK = vec3f( 2, 3.5, 7 );      // how much of each colour the water of a pool stops, a metre
+const FILM_SHINE = 0.3;       // water's: an index of 1.33
+
 @fragment fn fs( i: Corner, @builtin( front_facing ) front: bool ) -> Thing {
 
 	let m = materials[ i.material ];
@@ -211,11 +270,31 @@ fn grainy( skin: u32, i: Corner, n: vec3f, step: Steps ) -> Paint {
 	let side = select( - 1.0, 1.0, front );
 	var flat_ = normalize( cross( dpdy( i.place ), dpdx( i.place ) ) );
 	flat_ *= select( - 1.0, 1.0, dot( flat_, eye.at.xyz - i.place ) > 0 );
+	if ( i.place.y < eye.ahead.w ) { discard; }
 	let step = Steps( mat2x3f( dpdx( i.place ), dpdy( i.place ) ), mat2x2f( dpdx( i.uv ), dpdy( i.uv ) ) );
 	var paint = Paint( m.front, m.through, select( m.matt, m.gloss, front ), m.shine, m.waxy, normalize( i.normal ) * side, vec3f( 0 ) );
 	let what = u32( skins[ i.material ].ages[ 0 ].w );
 	if ( what == LEAFY || what == STEM ) { paint = painted( i.material, i, paint.normal, front, step ); }
 	else if ( what > 0 ) { paint = grainy( i.material, i, paint.normal, step ); }
+	let n = normalize( i.normal ) * side;
+	let much = wetAt( i.place, n, i.clip.xy );
+	if ( much > 0 ) {
+
+		var takes = takesOf( m, what, i.tone.x );
+		let under = i.place.y < waterAt( i.place );
+		if ( under ) { takes.holds = 0; }
+		paint = wetted( paint, n, much, takes );
+		if ( under ) {
+
+			// (water wets it on all sides: hardly anything mirrors between the two. Its face throws a little of the light back that comes down, and what stains it takes light both on the way down and on the way back)
+			paint.shine *= 0.1;
+			let murk = 0.934 * exp( MURK * ( - 2.4 * ( waterAt( i.place ) - i.place.y ) ) );
+			paint.front *= murk;
+			paint.through *= murk;
+
+		}
+
+	}
 	var o: Thing;
 	o.front = vec4f( paint.front, paint.rough );
 	o.through = vec4f( paint.through, paint.shine );

@@ -33,6 +33,10 @@ import lamplit from './lamplit.wgsl?raw';
 import shafts from './shafts.wgsl?raw';
 import unlit from './unlit.wgsl?raw';
 import haloes from './haloes.wgsl?raw';
+import speckCode from './speck.wgsl?raw';
+import airlit from './airlit.wgsl?raw';
+import airlamps from './airlamps.wgsl?raw';
+import type { Specks } from './Specks.ts';
 
 /** The face of a moon as the eye sees it: a square picture round its middle, up is up, four half floats a texel. The light it sends is its beam's. */
 export interface Face { size: number; data: Uint16Array }
@@ -97,6 +101,7 @@ export class Light {
 	private readonly choice: GpuBuffer;
 	private readonly march: GpuBuffer;
 	private readonly halo: GpuBuffer;
+	private readonly airy: GpuBuffer;
 	private readonly behind: GpuBuffer;
 	private readonly smooth;
 	private face: GpuTexture;
@@ -123,6 +128,7 @@ export class Light {
 		this.choice = kit.uniform( 'choice', new Uint32Array( 4 ) );
 		this.march = kit.uniform( 'march', new Uint32Array( 4 ) );
 		this.halo = kit.uniform( 'halo', new Float32Array( 72 ) );
+		this.airy = kit.uniform( 'airy', new Uint32Array( 4 ) );
 		this.behind = kit.uniform( 'behind', new Float32Array( 12 ) );
 		this.smooth = kit.sampler( 'smooth', true );
 		this.face = kit.texture( 'no face', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
@@ -138,19 +144,20 @@ export class Light {
 	}
 
 	/** The mist, for what the scene draws itself (mist.wgsl). */
-	get air(): Bindings { return this.volume.bindings; }
+	get mist(): Bindings { return this.volume.bindings; }
 
 	/** What shines from near by, flames and what glows. */
 	private get near(): readonly Near[] { return [ this.lamps, this.glows ]; }
 
 	/** The steps of a picture, for whatever shines from far off or from near by (each is built once: Gpu.ts). */
-	private step( which: 'shade' | 'unlit' | 'shafts' | { of: Near; which: 'lamplit' | 'haloes' } ): ComputeStep {
+	private step( which: 'shade' | 'unlit' | 'shafts' | 'airlit' | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' } ): ComputeStep {
 
 		const { kit, beams } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, common + code.join( '\n' ) ), thing = this.sway.code + thingCode;
 		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, thing, shade );
 		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, thing, unlit );
 		if ( which === 'shafts' ) return make( 'shafts', volumeCode, levelsCode, mistCode, beams.code, skyCode, probesCode, shafts );
-		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, thing, lamplit ] : [ haloes ] ) );
+		if ( which === 'airlit' ) return make( 'airlit', volumeCode, levelsCode, mistCode, beams.code, probesCode, speckCode, airlit );
+		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, thing, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : [ haloes ] ) );
 
 	}
 
@@ -262,8 +269,9 @@ export class Light {
 
 	}
 
-	/** Adds the light of one picture to a sum of four numbers a pixel: red, green, blue, and whether something is there. `first`: starts the sum anew; `turn`: which frame of it this is. */
-	shade( seen: Seen, sum: GpuBuffer, { first = true, turn = 0, glossOnly = false, backdrop = true }: { first?: boolean; turn?: number; glossOnly?: boolean; backdrop?: boolean } = {} ): void {
+	/** Adds the light of one picture to a sum of four numbers a pixel: red, green, blue, and whether something is there. `first`: starts the sum anew; `turn`: which frame of it this is;
+	 * `over`: lays what else is seen over the lit things, before the mist in front of it is. */
+	shade( seen: Seen, sum: GpuBuffer, { first = true, turn = 0, glossOnly = false, backdrop = true, over }: { first?: boolean; turn?: number; glossOnly?: boolean; backdrop?: boolean; over?: () => void } = {} ): void {
 
 		const { kit, beams, skylight, volume, near, shining: { mist, sun, seen: behind } } = this, { eye, depth, front, through, facing, kind, glow } = seen, { skyPicture, skyBlend } = skylight.bindings;
 		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { eye, depth, front, through, facing, kind, choice: this.choice, glossTable: this.gloss, sum, ...this.sway.bindings };
@@ -276,6 +284,7 @@ export class Light {
 		const toward = sun?.toward ?? [ 0, 1, 0 ], right = unit( cross( toward, [ 0, 1, 1e-9 ] ) ), up = cross( right, toward ), across = behind?.face && sun?.half ? 1 / Math.tan( sun.half ) : 0;
 		queue.writeBuffer( this.behind, 0, Float32Array.from( [ ...toward, across, ...right, backdrop ? behind?.sky ?? 1 : 0, ...up, 0 ] ) );
 		run( 'unlit', { ...volume.bindings, ...things, glow, behind: this.behind, face: this.face, skyPicture, skyBlend, smooth_: this.smooth } );
+		over?.();
 		if ( ! mist ) return;
 		queue.writeBuffer( this.march, 0, new Uint32Array( [ turn, 0, 0, 0 ] ) );
 		run( 'shafts', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, eye, depth, sum, how: this.march } );
@@ -286,9 +295,19 @@ export class Light {
 
 	}
 
+	/** Lights small things in the air, as `seen` sees them in one frame, by all that lights the mist. */
+	air( specks: Specks, seen: Pick<Seen, 'eye'>, turn: number ): void {
+
+		const { kit, beams, volume, near } = this, bindings = { eye: seen.eye, specks: specks.all, airy: this.airy, ...volume.bindings }, groups = Math.ceil( specks.count / 64 );
+		kit.device.queue.writeBuffer( this.airy, 0, Uint32Array.of( turn, 0, 0, 0 ) );
+		kit.computing( 'airlit', ( pass ) => this.step( 'airlit' ).run( pass, { ...beams.bindings, ...bindings }, groups ) );
+		for ( const of of near.filter( ( n ) => n.any ) ) kit.computing( 'airlamps', ( pass ) => this.step( { of, which: 'airlamps' } ).run( pass, { ...volume.cells, ...of.bindings, ...bindings }, groups ) );
+
+	}
+
 	destroy(): void {
 
-		for ( const one of [ this.sunlight, this.moonlight, this.skylight, this.past, this.volume, this.lamps, this.glows, this.gloss, this.choice, this.march, this.halo, this.behind, this.face ] ) one?.destroy();
+		for ( const one of [ this.sunlight, this.moonlight, this.skylight, this.past, this.volume, this.lamps, this.glows, this.gloss, this.choice, this.march, this.halo, this.airy, this.behind, this.face ] ) one?.destroy();
 
 	}
 

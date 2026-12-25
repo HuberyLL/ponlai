@@ -21,8 +21,10 @@ fn pastLow( i: u32, p: vec3f, g: vec4f ) -> f32 {
 
 }
 
-/** The narrowest reflection the sky's directions can draw. */
+/** The narrowest reflection the sky's directions can draw; and one so narrow that it is not drawn with them any
+ * more: a single ray of it in each frame shows more. Water makes such reflections. */
 const NARROWEST = 0.3;
+const KEEN = 0.05;
 
 /** `at`: where the probes stand that tell it. */
 struct Fields { sky: array<vec4f, 9>, low: array<vec4f, 9>, high: array<vec4f, 9>, below: array<vec4f, 9>, mist: vec4f, at: vec3f }
@@ -94,7 +96,11 @@ fn groundFrom( p: vec3f, u: Under, d: vec3f ) -> vec3f {
 
 }
 
-/** The sky and the light of other things.
+/** The light from everywhere on a thing; and what lies in one direction: how much of that is open past the small things
+ * close by, leaf by leaf, and what those send that are in the way. */
+struct Round { lit: Lit, open: f32, blocked: vec3f }
+
+/** The sky and the light of other things. `glimpse`: the one direction, if one is asked for.
  *
  * Upward, each direction is asked of the sky's maps. A tree's leaf or twig sees the sky or another part
  * of the tree. Anything else, its trunk too, sees past the low things what the probes know of the crowns
@@ -107,11 +113,14 @@ fn groundFrom( p: vec3f, u: Under, d: vec3f ) -> vec3f {
  * itself takes the place of the ground as it is seen from there.
  *
  * The gloss is asked with the same directions. They are too few to draw a narrow reflection, so a
- * wider one is weighed over them and set to the strength the gloss has. */
-fn around( p: vec3f, n: vec3f, g: vec3f, k: u32, shine: Gloss ) -> Lit {
+ * wider one is weighed over them and set to the strength the gloss has; a very narrow one is left out here
+ * (`glimpsed`). */
+fn around( p: vec3f, n: vec3f, g: vec3f, k: u32, shine: Gloss, glimpse: vec3f ) -> Round {
 
 	var lit: Lit;
 	var weights = 0.0;
+	var there = vec4f( 0 );
+	var beside = 0.0;
 	let wide = max( shine.alpha, NARROWEST );
 	let tree = ( k & ( HIGH | SMALL ) ) == ( HIGH | SMALL );
 	let own = surface( g, k );
@@ -138,9 +147,11 @@ fn around( p: vec3f, n: vec3f, g: vec3f, k: u32, shine: Gloss ) -> Lit {
 		let below = under.rgb + clamp( 1 - under.w, 0, 1 ) * ( groundFrom( p, ground, - d ) - groundFrom( fields.at, theirs, - d ) );
 		let blocked = max( things.rgb, vec3f( 0 ) ) / max( things.w, 0.2 );
 		var light: vec3f;
+		var open = 1 - clamp( things.w, 0, 1 );
 		if ( tree ) {
 
 			let v = skySeen( i, p, own );
+			open = select( v, open, v < 0 );
 			let clear = leftAfter( wayFrom( p, d ) );
 			light = select( mix( blocked * piece, wides[ i ].light.rgb * clear, v ) + mistSending( fields.mist.rgb, fields.mist.w, d ) * ( ( 1 - clear ) * piece ), past.rgb * piece, v < 0 );
 
@@ -148,12 +159,16 @@ fn around( p: vec3f, n: vec3f, g: vec3f, k: u32, shine: Gloss ) -> Lit {
 
 			// (far off, where no map holds the low things, the probes tell how much they hide)
 			let v = pastLow( i, p, own );
-			light = mix( blocked, past.rgb, select( v, 1 - clamp( things.w, 0, 1 ), v < 0 ) ) * piece;
+			open = select( v, open, v < 0 );
+			light = mix( blocked, past.rgb, open ) * piece;
 
 		}
+		let near = exp( 40 * ( dot( d, glimpse ) - 1 ) );
+		there += vec4f( blocked, open ) * near;
+		beside += near;
 		lit.front += light * max( c, 0 ) + below * ( piece * max( - c, 0 ) );
 		lit.back += light * max( - c, 0 ) + below * ( piece * max( c, 0 ) );
-		if ( shine.sent > 0 ) {
+		if ( shine.sent > 0 && shine.alpha >= KEEN ) {
 
 			let up = glossToward( shine, d, wide );
 			let down = glossToward( shine, - d, wide );
@@ -164,7 +179,8 @@ fn around( p: vec3f, n: vec3f, g: vec3f, k: u32, shine: Gloss ) -> Lit {
 
 	}
 	lit.gloss *= shine.sent / max( weights, 1e-6 );
-	return Lit( max( lit.front, vec3f( 0 ) ), max( lit.back, vec3f( 0 ) ), max( lit.gloss, vec3f( 0 ) ) );
+	there /= max( beside, 1e-30 );
+	return Round( Lit( max( lit.front, vec3f( 0 ) ), max( lit.back, vec3f( 0 ) ), max( lit.gloss, vec3f( 0 ) ) ), there.w, there.rgb );
 
 }
 
@@ -175,6 +191,23 @@ fn mirrored( p: vec3f, g: vec3f, shine: Gloss ) -> vec3f {
 	let level = min( levelOf( p ), LEVELS - 1 );
 	let met = walk( p + g * volume.levels[ level ].w, d, level, max( 2 * shine.alpha, 0.02 ) );
 	return met.all.rgb + select( vec3f( 0 ), skyToward( d, 2 * shine.alpha ), skies.directions > 0 ) * ( met.clear * ( 1 - met.all.w ) );
+
+}
+
+/** What a wet or polished surface shows: in each frame one ray, `d`, from one of its tiny mirrors, which faces `h`. The cells
+ * tell what it meets, and what of the small things close by is in its way is known leaf by leaf (`around`). */
+fn glimpsed( p: vec3f, g: vec3f, tree: bool, h: vec3f, d: vec3f, shine: Gloss, round: Round ) -> vec3f {
+
+	let level = min( levelOf( p ), LEVELS - 1 );
+	let met = walk( p + g * volume.levels[ level ].w, d, level, max( 2 * shine.alpha, 0.02 ) );
+	var light = met.all.rgb;
+	if ( d.y > 0 && skies.directions > 0 ) {
+
+		let high = select( met.high, vec4f( 0 ), tree );
+		light = mix( round.blocked, met.mist + high.rgb + skyToward( d, 2 * shine.alpha ) * ( met.clear * ( 1 - high.w ) ), round.open );
+
+	}
+	return light * ( mirrors( shine.eta, max( dot( shine.v, h ), 0 ) ) * leaves( shine.alpha, max( dot( shine.n, d ), 0.01 ) ) * shine.more );
 
 }
 
@@ -204,8 +237,20 @@ fn mirrored( p: vec3f, g: vec3f, shine: Gloss ) -> vec3f {
 		if ( ( t.kind & METAL ) > 0 && t.shine.sent > 0 ) { lit.gloss += mirrored( t.place, t.flat_, t.shine ); }
 		else {
 
-			let more = around( t.rest.place, t.normal, t.rest.faces, t.kind, t.shine );
-			lit = Lit( lit.front + more.front, lit.back + more.back, lit.gloss + more.gloss );
+			let keen = t.shine.sent > 0 && t.shine.alpha < KEEN;
+			var h = t.normal;
+			var d = h;
+			if ( keen ) {
+
+				h = tinyMirror( t.shine, chances( vec3u( id.xy, 21 ), choice.turn ).xy );
+				d = reflect( - t.shine.v, h );
+				// (its relief is drawn, not there: a ray that would run into the thing itself runs along it)
+				d = normalize( d + t.flat_ * max( 0.03 - dot( d, t.flat_ ), 0 ) );
+
+			}
+			let more = around( t.rest.place, t.normal, t.rest.faces, t.kind, t.shine, d );
+			lit = Lit( lit.front + more.lit.front, lit.back + more.lit.back, lit.gloss + more.lit.gloss );
+			if ( keen ) { lit.gloss += glimpsed( t.place, t.flat_, ( t.kind & ( HIGH | SMALL ) ) == ( HIGH | SMALL ), h, d, t.shine, more ); }
 
 		}
 		out = vec4f( sent( t, lit ), 1 );

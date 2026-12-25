@@ -51,7 +51,7 @@ fn danced( at: vec3f, foot: vec3f, high: f32, broad: f32 ) -> vec3f {
 @fragment fn fs( i: Corner ) -> @location( 0 ) vec4f {
 
 	let way = i.place - eye.at.xyz;
-	let span = spanInMist( eye.at.xyz, normalize( way ), length( way ) );
+	let span = spanSeen( eye, normalize( way ), length( way ) );
 	// (a flame is thin where its skin is seen aslant)
 	let aslant = dot( normalize( i.faces ), normalize( way ) );
 	return vec4f( i.sends * mix( vec3f( 1 ), i.burns.rgb * ( aslant * aslant ), i.burns.w ) * exp( - mist.thick * ( span.y - span.x ) ), 0 );
