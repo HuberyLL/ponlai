@@ -84,8 +84,9 @@ const PIECE = 1024;
 const STILL = 0.08, IDLE = 0.35, STAND = 0.7;
 /** the height of the hips (legs) over which a body is on its feet */
 const STOOD = 0.92;
-/** the mean pace (legs a second) from which a way of moving goes with travelling */
-const TRAVELS = 0.17;
+/** the mean pace (legs a second) from which a way of moving goes with travelling; and the share of a way's seconds that are slower than
+ * what it mostly goes at, and than the quickest that is gone in it */
+const TRAVELS = 0.17, MOSTLY = 0.5, QUICKEST = 0.99;
 /** the middle of the palm from the wrist, along the arm and under it (legs) */
 export const PALM: readonly [ number, number ] = [ 0.1, - 0.02 ];
 /** how far before the palm the middle of what one hand touches is taken to be (legs) */
@@ -142,6 +143,8 @@ export class Library {
 	bearings: readonly ( Bearing | null )[] = [];
 	/** whether a way of moving goes with travelling; the others are made on the spot */
 	readonly travels: readonly boolean[];
+	/** and how fast each way's captures get along mostly, and at their quickest (legs a second) */
+	readonly paces: readonly ( readonly [ number, number ] )[];
 	readonly stretches: readonly Stretch[];
 	/** a frame's way of moving (an index into `ways`), and what the body has hold of: 1 and 2 the ground
 	 * under its left and its right foot, 4 and 8 a load in its left and its right hand */
@@ -246,13 +249,15 @@ export class Library {
 		this.runs = this.ways.map( ( _, w ) => this.runsOf( w ) );
 		this.shouldered();
 		// by how far the captures get in a second, not by how they shift about
-		this.travels = this.runs.map( ( runs ) => {
+		const gone = this.runs.map( ( runs ) => {
 
-			let gone = 0, count = 0;
-			for ( const r of runs ) for ( let f = r.start + this.fps; f < r.end; f ++, count ++ ) gone += this.gone( f - this.fps, f );
-			return gone > TRAVELS * count && count > 0;
+			const far: number[] = [];
+			for ( const r of runs ) for ( let f = r.start + this.fps; f < r.end; f ++ ) far.push( this.gone( f - this.fps, f ) );
+			return Float64Array.from( far ).sort();
 
 		} );
+		this.travels = gone.map( ( far ) => far.reduce( ( a, b ) => a + b, 0 ) > TRAVELS * far.length );
+		this.paces = gone.map( ( far ) => [ far[ Math.floor( far.length * MOSTLY ) ] ?? 0, far[ Math.floor( far.length * QUICKEST ) ] ?? 0 ] );
 		this.enters = [];
 		this.comes = [];
 		this.takes = [];

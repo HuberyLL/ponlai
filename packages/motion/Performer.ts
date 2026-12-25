@@ -126,8 +126,6 @@ const ROUNDS = 2, OTHER = 2.5;
 const AGAIN = 2, FORGETS = 90, LONG_AGO = 180;
 /** how freely a load is put down about its place, against how exactly a body sits */
 const FREELY = 5;
-/** the share of a way's seconds that are slower than what it mostly goes at, and than the quickest that is gone in it */
-const MOSTLY = 0.5, QUICKEST = 0.99;
 /** frames over which a capture's speed at a moment is read */
 const H = 0.25;
 /** the share of its travel a body may be drawn aside by; how far (legs) the foot it stands on may be left behind by that */
@@ -262,9 +260,6 @@ export class Performer {
 	private readonly lands: ( { in: number; x: number; z: number; way: number } | null )[] = [ null, null ];
 	private readonly went = new Float64Array( 6 );
 	private readonly query = new Float32Array( FEATURES );
-	/** how fast each way's captures get along mostly, and at their quickest (legs a second): a body asked for more than that falls
-	 * behind */
-	private readonly paces: readonly ( readonly [ number, number ] )[];
 	private fresh = true;
 	// it went on from another moment in this step
 	private passed = false;
@@ -276,15 +271,6 @@ export class Performer {
 		this.choice = choice;
 		this.library = choice.library;
 		this.body = body;
-		const { root, fps, runs } = this.library;
-		this.paces = runs.map( ( own ) => {
-
-			const gone: number[] = [];
-			for ( const r of own ) for ( let f = r.start + fps; f < r.end; f ++ ) gone.push( Math.hypot( root[ f * 3 ] - root[ ( f - fps ) * 3 ], root[ f * 3 + 1 ] - root[ ( f - fps ) * 3 + 1 ] ) );
-			gone.sort( ( a, b ) => a - b );
-			return [ gone[ Math.floor( gone.length * MOSTLY ) ] ?? 0, gone[ Math.floor( gone.length * QUICKEST ) ] ?? 0 ];
-
-		} );
 
 	}
 
@@ -298,8 +284,8 @@ export class Performer {
 	/** How fast it goes in a way of moving that goes with travelling, as those captured in it mostly did (m/s). */
 	paceOf( way: string ): number {
 
-		const { body: { leg }, library: { stretches } } = this;
-		return this.paces[ this.wayOf( way ) ][ 0 ] * leg * Math.sqrt( stretches[ 0 ].leg / leg );
+		const { body: { leg }, library: { stretches, paces } } = this;
+		return paces[ this.wayOf( way ) ][ 0 ] * leg * Math.sqrt( stretches[ 0 ].leg / leg );
 
 	}
 
@@ -675,7 +661,7 @@ export class Performer {
 
 		const { lead, going, gait, wish, place, body: { leg }, library } = this, by = this.quicker / this.brisk;
 		going.turn = ( wish.start ?? intent.to ?? place ).turn;
-		going.can = this.paces[ wish.by ][ 1 ] * leg * by * ( 1 + BRISK );
+		going.can = library.paces[ wish.by ][ 1 ] * leg * by * ( 1 + BRISK );
 		going.leg = leg;
 		lead.step( dt, going );
 		// (it waits for a body that has not kept up, and goes on from the body's own speed: what is looked for is what a body can do from

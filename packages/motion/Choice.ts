@@ -1,4 +1,4 @@
-import { AHEAD, FEATURES, FROM, Library, TURNING, spotOf, type Arrival } from './Library.ts';
+import { AHEAD, FEATURES, FROM, Library, TURNING, spotOf, type Arrival, type Run } from './Library.ts';
 import type { Lay } from './Load.ts';
 import { wrap } from './quat.ts';
 
@@ -14,10 +14,11 @@ import { wrap } from './quat.ts';
 //
 // Nothing is said here of any one motion; more captures make better answers.
 //
-// The nearest is found exactly, without looking at every frame: runs of 16 and of 64 frames keep the
+// The nearest is found exactly, without looking at every frame: runs of 8 and of 64 frames keep the
 // bounds of their features, and a run whose bounds are already further than the best found so far
-// is passed over (Holden et al., "Learned Motion Matching", SIGGRAPH 2020, section 3.3). An arrival
-// that ends elsewhere is passed over before any pose is compared.
+// is passed over (Holden et al., "Learned Motion Matching", SIGGRAPH 2020, section 3.3). The run whose
+// bounds are nearest is looked at first, so that the best is near from the start and most of the others
+// are passed over. An arrival that ends elsewhere is passed over before any pose is compared.
 
 /** `frame`: where a body goes on from, between two frames where that is nearer: at a run a foot goes a hand's length from one to the
  * next */
@@ -64,7 +65,7 @@ const EVERY = 2;
 /** frames about the one a body follows that are no other moment to go on from: it would only do over what it has just
  * done */
 const SAME = 10;
-const SMALL = 16, LARGE = 64;
+const SMALL = 8, LARGE = 64;
 /** what it counts for where a body goes and which way it faces; how far off that passes for the same (legs, rad), and by how much
  * more for each leg it goes until then */
 const WAY = 0.5, FACE = 0.3, CLOSE = 0.1, MADE_UP = 0.18, HASTE = 0.2, TURNED = 0.2, TURNS = 0.15;
@@ -84,7 +85,13 @@ const PARTS: readonly ( readonly [ number, number, number ] )[] = [ [ FROM.feet,
 const LADEN = PARTS.slice( 0, 3 );
 /** What being off by the root of `d` costs: next to nothing while it is not seen, and from there on about as much as it is; and for
  * where a body goes and which way it faces less and less the further off it is */
-const POWER = 0.75, off = ( d: number ) => ( 1 + d / POWER ) ** POWER - 1, offs = ( d: number ) => Math.sqrt( 1 + 2 * d ) - 1;
+const off = ( d: number ) => {
+
+	// ( 1 + d / p ) ** p - 1 for p of 3 / 4, by roots, which take a tenth of the time
+	const far = 1 + d / 0.75;
+	return Math.sqrt( far * Math.sqrt( far ) ) - 1;
+
+}, offs = ( d: number ) => Math.sqrt( 1 + 2 * d ) - 1;
 /** What being off by 1 counts for, squared, where a body is to be `x`, `z` from where it is: which way that is; what counts for being off
  * along that, which a body makes up by its pace, and beside it; and for facing another way there. */
 function ease( x: number, z: number, out: Float64Array, o: number ): void {
@@ -110,7 +117,8 @@ const stirs = ( row: Float32Array, o: number ): number => {
 /** What it costs that a capture serves for so many seconds only: about what the change after it will cost, the sooner the more */
 const brief = ( seconds: number, lasts = LASTS ): number => ENDS * Math.max( 1 - seconds / lasts, 0 );
 
-const _s = new Float64Array( 3 );
+/** what each part is off a frame's by, squared, how much of that is made up by the way to the next, and that way, squared */
+const _parts = new Float64Array( PARTS.length * 3 );
 
 export class Choice {
 
@@ -132,6 +140,11 @@ export class Choice {
 	private laden = false;
 	// what it costs not to stir
 	private stalled = 0;
+	// the least that the frames of each run of LARGE cost, as they are and mirrored; and where the load of an arrival comes to lie
+	private readonly least: Float32Array;
+	private readonly spot = new Float64Array( 3 );
+	private spotted: Arrival | null = null;
+	private lain: Lay | null = null;
 
 	constructor( library: Library ) {
 
@@ -139,6 +152,7 @@ export class Choice {
 		const { frames, features, stretch } = library;
 		const empty = ( size: number ) => new Float32Array( Math.ceil( frames / size ) * FEATURES * 2 ).map( ( _, i ) => i % 2 ? - Infinity : Infinity );
 		const small = this.small = empty( SMALL ), large = this.large = empty( LARGE ), row = FEATURES * 2;
+		this.least = new Float32Array( large.length / row * 2 );
 		// (with the one after its last, for what is between the two)
 		for ( let f = 0; f < frames; f ++ ) for ( let b = f % SMALL === 0 && f > 0 && stretch[ f ] === stretch[ f - 1 ] ? f - 1 : f; b <= f; b ++ ) for ( let k = 0, from = f * FEATURES, to = Math.floor( b / SMALL ) * row; k < FEATURES; k ++, from ++, to += 2 ) {
 
@@ -220,18 +234,20 @@ export class Choice {
 		const goes = ( Math.min( longest, STAY * fps ) - ( arrival.end - ( arrival.still ? arrival.at : Math.max( frame, arrival.at ) ) ) ) / fps;
 		let cost = ( there ? 0 : ( arrival.at - frame ) / fps * WAIT ) + Math.max( goes, 0 ) * ( arrival.still ? BRIEF : SHORT ) + Math.max( frame - arrival.end, 0 ) / fps * PAST;
 		if ( ! goal ) return cost + ( there ? 0 : ( arrival.at - frame ) / fps * LAGS );
+		if ( goal.height !== null ) cost += ( ( arrival.spot[ 3 ] - goal.height ) / HIGHER ) ** 2;
+		if ( cost >= most ) return cost;
 		const { root, moved } = library, a = frame * 3, b = Math.max( arrival.at, frame ) * 3, flip = mirrored ? - 1 : 1;
 		const c = Math.cos( root[ a + 2 ] ), s = Math.sin( root[ a + 2 ] ), dx = root[ b ] - root[ a ], dz = root[ b + 1 ] - root[ a + 1 ];
 		let x = dx * c - dz * s, z = dx * s + dz * c, turn = root[ b + 2 ] - root[ a + 2 ];
 		const moves = moved[ b / 3 ] - moved[ frame ];
 		if ( goal.height !== null ) {
 
-			const C = Math.cos( turn ), S = Math.sin( turn );
-			spotOf( arrival, goal.lay, _s );
-			x += _s[ 0 ] * C + _s[ 1 ] * S;
-			z += _s[ 1 ] * C - _s[ 0 ] * S;
-			turn += _s[ 2 ];
-			cost += ( ( arrival.spot[ 3 ] - goal.height ) / HIGHER ) ** 2;
+			// (that is the same for all the frames that lead there)
+			const { spot } = this, C = Math.cos( turn ), S = Math.sin( turn );
+			if ( this.spotted !== arrival || this.lain !== goal.lay ) spotOf( this.spotted = arrival, this.lain = goal.lay, spot );
+			x += spot[ 0 ] * C + spot[ 1 ] * S;
+			z += spot[ 1 ] * C - spot[ 0 ] * S;
+			turn += spot[ 2 ];
 
 		}
 		const offX = goal.x - x * flip, offZ = goal.z - z, far = Math.hypot( offX, offZ );
@@ -270,32 +286,46 @@ export class Choice {
 	}
 
 	// What a body in one pose, going so, is off a capture's by at a frame, or `part` of the way to the next where it is nearer: part by
-	// part, the feet, the hands, and the trunk with the head on it.
+	// part, the feet, the hands, and the trunk with the head on it. (From `most` on it is of no matter how much.)
 	private distance( q: Float32Array, frame: number, most: number ): number {
 
-		const { parts, still, moving, library: { features, stretch } } = this, o = frame * FEATURES, n = stretch[ frame + 1 ] === stretch[ frame ] ? o + FEATURES : o;
-		let along = 0, long = 0, sum = 0;
-		for ( const [ at, goes, bends ] of parts ) for ( let k = 0; k < 3; k ++ ) {
+		const { parts, still, moving, library: { features, stretch } } = this, o = frame * FEATURES, n = stretch[ frame + 1 ] === stretch[ frame ] ? o + FEATURES : o, count = parts.length;
+		const over = ( 1 + most ) * ( 1 + most );
+		let along = 0, long = 0, least = 0;
+		for ( let p = 0; p < count; p ++ ) {
 
-			const a = features[ o + at + k ], b = features[ n + at + k ] - a, c = features[ o + goes + k ], d = features[ n + goes + k ] - c;
-			along += ( q[ at + k ] - a ) * b * still + ( q[ goes + k ] - c ) * d * moving;
-			long += b * b * still + d * d * moving;
-			if ( bends < 0 ) continue;
-			const e = features[ o + bends + k ], g = features[ n + bends + k ] - e;
-			along += ( q[ bends + k ] - e ) * g * still;
-			long += g * g * still;
+			const part = parts[ p ], at = part[ 0 ], goes = part[ 1 ], bends = part[ 2 ];
+			let far = 0, by = 0, way = 0;
+			for ( let k = 0; k < 3; k ++ ) {
+
+				const f = features[ o + at + k ], a = q[ at + k ] - f, b = features[ n + at + k ] - f, g = features[ o + goes + k ], c = q[ goes + k ] - g, d = features[ n + goes + k ] - g;
+				far += a * a * still + c * c * moving;
+				by += a * b * still + c * d * moving;
+				way += b * b * still + d * d * moving;
+
+			}
+			if ( bends >= 0 ) for ( let k = 0; k < 3; k ++ ) {
+
+				const f = features[ o + bends + k ], a = q[ bends + k ] - f, b = features[ n + bends + k ] - f;
+				far += a * a * still;
+				by += a * b * still;
+				way += b * b * still;
+
+			}
+			_parts[ p * 3 ] = far;
+			_parts[ p * 3 + 1 ] = by;
+			_parts[ p * 3 + 2 ] = way;
+			along += by;
+			long += way;
+			// (wherever between the two it is, those parts are no nearer than this, and cost no less than one that is off by all of it)
+			least += way > 0 ? Math.max( far - by * by / way, 0 ) : far;
+			const all = 1 + least / 0.75;
+			if ( all * all * all >= over * over ) return Infinity;
 
 		}
-		const u = this.part = long > 0 ? Math.min( Math.max( along / long, 0 ), 1 ) : 0, v = 1 - u;
-		for ( const [ at, goes, bends ] of parts ) {
-
-			let d = 0;
-			for ( let k = 0; k < 3; k ++ ) d += ( q[ at + k ] - features[ o + at + k ] * v - features[ n + at + k ] * u ) ** 2 * still + ( q[ goes + k ] - features[ o + goes + k ] * v - features[ n + goes + k ] * u ) ** 2 * moving;
-			if ( bends >= 0 ) for ( let k = 0; k < 3; k ++ ) d += ( q[ bends + k ] - features[ o + bends + k ] * v - features[ n + bends + k ] * u ) ** 2 * still;
-			sum += off( d );
-			if ( sum >= most ) return sum;
-
-		}
+		const u = this.part = long > 0 ? Math.min( Math.max( along / long, 0 ), 1 ) : 0;
+		let sum = 0;
+		for ( let p = 0; p < count && sum < most; p ++ ) sum += off( Math.max( _parts[ p * 3 ] + ( _parts[ p * 3 + 2 ] * u - 2 * _parts[ p * 3 + 1 ] ) * u, 0 ) );
 		return sum;
 
 	}
@@ -320,29 +350,32 @@ export class Choice {
 
 	}
 
-	private outside( q: Float32Array, bounds: Float32Array, b: number, most: number ): boolean {
+	// The least that any frame costs of a run of them whose features have these bounds. (From `most` on it is of no matter how much.)
+	private within( q: Float32Array, bounds: Float32Array, b: number, most: number ): number {
 
-		const { parts, eased, still, moving } = this, row = b * FEATURES * 2, by = ( k: number ) => {
-
-			const v = q[ k ], o = row + k * 2, d = v < bounds[ o ] ? bounds[ o ] - v : v > bounds[ o + 1 ] ? v - bounds[ o + 1 ] : 0;
-			return d * d;
-
-		};
+		const { parts, eased, still, moving } = this, row = b * FEATURES * 2;
 		let sum = 0;
 		for ( let i = 0; i < AHEAD.length; i ++ ) {
 
 			const p = FROM.path + i * 2, f = FROM.facing + i * 2, e = i * 5;
-			sum += WAY * offs( ( by( p ) + by( p + 1 ) ) * Math.min( eased[ e + 2 ], eased[ e + 3 ] ) ) + FACE * offs( ( by( f ) + by( f + 1 ) ) * eased[ e + 4 ] ) + by( FROM.rise + i );
+			sum += WAY * offs( ( past( q, bounds, row, p ) + past( q, bounds, row, p + 1 ) ) * Math.min( eased[ e + 2 ], eased[ e + 3 ] ) ) + FACE * offs( ( past( q, bounds, row, f ) + past( q, bounds, row, f + 1 ) ) * eased[ e + 4 ] ) + past( q, bounds, row, FROM.rise + i );
 
 		}
-		if ( sum >= most ) return true;
-		for ( const [ at, goes, bends ] of parts ) {
+		for ( let p = 0; p < parts.length && sum < most; p ++ ) {
 
-			sum += off( ( by( at ) + by( at + 1 ) + by( at + 2 ) + ( bends < 0 ? 0 : by( bends ) + by( bends + 1 ) + by( bends + 2 ) ) ) * still + ( by( goes ) + by( goes + 1 ) + by( goes + 2 ) ) * moving );
-			if ( sum >= most ) return true;
+			const part = parts[ p ], at = part[ 0 ], goes = part[ 1 ], bends = part[ 2 ];
+			let is = 0, moves = 0;
+			for ( let k = 0; k < 3; k ++ ) {
+
+				is += past( q, bounds, row, at + k );
+				moves += past( q, bounds, row, goes + k );
+				if ( bends >= 0 ) is += past( q, bounds, row, bends + k );
+
+			}
+			sum += off( is * still + moves * moving );
 
 		}
-		return false;
+		return sum;
 
 	}
 
@@ -374,34 +407,51 @@ export class Choice {
 	along( query: Float32Array, way: number, sides: readonly boolean[], most: number, now: number, mirror: boolean ): Found | null {
 
 		if ( ! ( most > 0 ) ) return null;
-		const { laden, library: { contact, fps } } = this;
+		const { laden, small, large, least, library: { contact, fps, runs } } = this;
 		let frame = - 1, mirrored = false, best = most;
+		// (the frames of a run that are in one of LARGE)
+		const look = ( q: Float32Array, side: boolean, { start, end }: Run, b: number ) => {
+
+			for ( let s = Math.max( b * LARGE, Math.floor( start / SMALL ) * SMALL ), to = Math.min( ( b + 1 ) * LARGE, end - LEFT ); s < to; s += SMALL ) if ( this.within( q, small, s / SMALL, best ) < best ) for ( let f = Math.max( s, start ), stop = Math.min( s + SMALL, to ); f < stop; f ++ ) {
+
+				if ( Math.abs( f - now ) < SAME || ! laden && contact[ f ] >> 2 ) continue;
+				const left = ( now > f && now < end && side === mirror ? now - f : end - f ) / fps;
+				let cost = brief( left ) + this.going( q, f );
+				if ( cost >= best ) continue;
+				cost += this.distance( q, f, best - cost );
+				if ( cost >= best ) continue;
+				const { part } = this;
+				cost += brief( Math.min( this.serves( f, side, end ), left ) ) - brief( left );
+				if ( cost >= best ) continue;
+				best = cost;
+				frame = f + part;
+				mirrored = side;
+
+			}
+
+		};
+		let near = most, first: Run | null = null, at = 0, by = false;
 		for ( const side of sides ) {
 
 			const q = this.seen( query, side );
-			for ( const run of this.library.runs[ way ] ) for ( let f = run.start, end = run.end - LEFT; f < end; ) {
+			for ( const run of runs[ way ] ) for ( let b = Math.floor( run.start / LARGE ); b * LARGE < run.end - LEFT; b ++ ) {
 
-				if ( f % LARGE === 0 && f + LARGE <= end && this.outside( q, this.large, f / LARGE, best ) ) f += LARGE;
-				else if ( f % SMALL === 0 && f + SMALL <= end && this.outside( q, this.small, f / SMALL, best ) ) f += SMALL;
-				else for ( const stop = Math.min( end, ( Math.floor( f / SMALL ) + 1 ) * SMALL ); f < stop; f ++ ) {
-
-					if ( Math.abs( f - now ) < SAME || ! laden && contact[ f ] >> 2 ) continue;
-					const left = ( now > f && now < run.end && side === mirror ? now - f : run.end - f ) / fps;
-					let cost = brief( left );
-					cost += this.distance( q, f, best - cost );
-					if ( cost >= best ) continue;
-					const { part } = this;
-					cost += this.going( q, f );
-					if ( cost >= best ) continue;
-					cost += brief( Math.min( this.serves( f, side, run.end ), left ) ) - brief( left );
-					if ( cost >= best ) continue;
-					best = cost;
-					frame = f + part;
-					mirrored = side;
-
-				}
+				const far = least[ b * 2 + Number( side ) ] = this.within( q, large, b, most );
+				if ( far >= near ) continue;
+				near = far;
+				first = run;
+				at = b;
+				by = side;
 
 			}
+
+		}
+		if ( ! first ) return null;
+		look( this.seen( query, by ), by, first, at );
+		for ( const side of sides ) {
+
+			const q = this.seen( query, side );
+			for ( const run of runs[ way ] ) for ( let b = Math.floor( run.start / LARGE ); b * LARGE < run.end - LEFT; b ++ ) if ( least[ b * 2 + Number( side ) ] < best && ( run !== first || b !== at || side !== by ) ) look( q, side, run, b );
 
 		}
 		return frame < 0 ? null : { frame, mirrored, cost: best, arrival: null };
@@ -442,6 +492,14 @@ export class Choice {
 		return found;
 
 	}
+
+}
+
+/** How far a feature is out of the bounds of a run of frames, squared. */
+function past( q: Float32Array, bounds: Float32Array, row: number, k: number ): number {
+
+	const v = q[ k ], o = row + k * 2, d = Math.max( bounds[ o ] - v, v - bounds[ o + 1 ], 0 );
+	return d * d;
 
 }
 
