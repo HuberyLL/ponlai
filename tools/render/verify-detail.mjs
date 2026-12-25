@@ -1,12 +1,13 @@
 // Checks what the detail system builds (packages/render/detail/), on the CPU, with no GPU.
 //
-// It builds three small things, a bumpy closed ball, a crowd of loose leaves and a thing with the crowd standing in
-// it many times over, and checks that
+// It builds four small things, a bumpy closed ball, a crowd of loose leaves, a thing with the crowd standing in
+// it many times over and a flat plate with stains, and checks that
 // - no level is said to be finer than what it was made from, and a group's ball holds its members' (else a place would be
 //   drawn twice or not at all);
 // - the ball stays closed to the last bit where near and coarse levels meet, seen from close by;
 // - from near to far each thing hides as much as its finest, and takes ever fewer triangles;
 // - the finest is drawn whole when no error is allowed;
+// - stains on a flat plate, which has no shape to lose, are still there where they are many pixels wide;
 // - the same input gives the same bytes.
 // Which blocks a view takes is found by the rule of the shader (packages/render/detail/walk.wgsl), written again here.
 //
@@ -97,6 +98,7 @@ function taken( packed, eye, focal, limit ) {
 
 				const w = ( bu[ b + 9 ] + c ) * 6, step = bf[ b + 15 ];
 				out.push( ...stands( m, bf[ b + 12 ] + step * ( corners[ w ] & 0xffff ), bf[ b + 13 ] + step * ( corners[ w ] >>> 16 ), bf[ b + 14 ] + step * ( corners[ w + 1 ] & 0xffff ) ), ...new Array( S - 3 ).fill( 0 ) );
+				out[ out.length - S + CORNER.tone ] = ( corners[ w + 4 ] & 255 ) / 255;
 
 			}
 			for ( let t = bu[ b + 10 ]; t < bu[ b + 10 ] + ( n & 0xffff ); t ++ ) {
@@ -173,6 +175,31 @@ for ( const { thing, closed, wide } of things ) {
 	console.log( `verify-detail: ${ thing.name }: ${ packed.roots[ 0 ].finest } triangles, from near to far ${ counts.join( ', ' ) }` );
 
 }
+// (round stains 60 mm wide, seen where that is 20 pixels, and where it is 5)
+const stain = ( x, y ) => Math.hypot( ( ( x * 10 ) % 1 + 1 ) % 1 - 0.5, ( ( y * 10 ) % 1 + 1 ) % 1 - 0.5 ) < 0.3 ? 0.8 : 0.4, N = 160, plate = { corners: new Float32Array( ( N + 1 ) ** 2 * S ), index: new Uint32Array( N * N * 6 ), material: new Uint8Array( N * N * 2 ) };
+for ( let j = 0, q = 0; j <= N; j ++ ) for ( let i = 0; i <= N; i ++ ) {
+
+	const c = j * ( N + 1 ) + i, x = i / N - 0.5, y = j / N - 0.5;
+	plate.corners.set( [ x, y, 0, 0, 0, 1, x, y, stain( x, y ), 0.5, 0.5, 0.5, 0, 0, 0 ], c * S );
+	if ( i < N && j < N ) for ( const k of [ c, c + 1, c + N + 2, c, c + N + 2, c + N + 1 ] ) plate.index[ q ++ ] = k;
+
+}
+const stained = pack( [ build( 'plate', plate, [ stone ] ) ] ), lost = [ [ 3, 0 ], [ 3, 1 ], [ 12, 1 ] ].map( ( [ far, limit ] ) => {
+
+	const { corners, index } = taken( stained, [ 0, 0, far ], FOCAL, limit );
+	let off = 0;
+	for ( let j = 0; j < index.length; j += 3 ) {
+
+		const [ a, b, c ] = [ 0, 1, 2 ].map( ( k ) => corners.subarray( index[ j + k ] * S, index[ j + k ] * S + S ) ), mean = ( k ) => ( a[ k ] + b[ k ] + c[ k ] ) / 3;
+		off += Math.abs( mean( CORNER.tone ) - stain( mean( 0 ), mean( 1 ) ) ) * Math.abs( ( b[ 0 ] - a[ 0 ] ) * ( c[ 1 ] - a[ 1 ] ) - ( b[ 1 ] - a[ 1 ] ) * ( c[ 0 ] - a[ 0 ] ) ) / 2;
+
+	}
+	return { off, count: index.length / 3 };
+
+} );
+console.log( `verify-detail: plate: ${ N * N * 2 } triangles, ${ lost.map( ( l ) => `${ l.count } with its stains ${ ( l.off / 0.4 * 100 ).toFixed( 1 ) } % off` ).join( ', ' ) }` );
+assert.ok( lost[ 1 ].off < lost[ 0 ].off + 0.4 * 0.04 && lost[ 2 ].off < lost[ 0 ].off + 0.4 * 0.1, 'the plate loses its stains where they can be seen' );
+assert.ok( lost[ 0 ].count > 4 * lost[ 1 ].count && lost[ 1 ].count > lost[ 2 ].count, 'the plate takes no fewer triangles further away' );
 const bytes = ( t ) => { const p = pack( [ t ] ); return Buffer.concat( [ p.nodes, p.blocks, p.corners.buffer, p.triangles.buffer ].map( ( b ) => Buffer.from( b ) ) ); };
 assert.ok( bytes( build( 'crowd', leaves( 4000, 0.3 ), [ leaf ] ) ).equals( bytes( crowd ) ), 'the same leaves gave other bytes' );
 console.log( 'verify-detail: ok' );
