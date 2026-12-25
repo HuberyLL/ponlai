@@ -21,7 +21,7 @@ struct Stand {
 
 @group( 0 ) @binding( 30 ) var<uniform> S: Stand;
 @group( 0 ) @binding( 31 ) var front: texture_2d<f32>;		// the clouds of this picture: their light, and what is left of what stands behind
-@group( 0 ) @binding( 32 ) var front_far: texture_2d<f32>;	// km
+@group( 0 ) @binding( 32 ) var front_far: texture_2d<f32>;	// km, how far they are; how much they hide
 @group( 0 ) @binding( 33 ) var round_: texture_2d<f32>;		// the clouds of the whole sky, finest at the horizon
 @group( 0 ) @binding( 34 ) var waves: texture_2d<f32>;		// slopes: the wide square, and in z w the fine one
 @group( 0 ) @binding( 35 ) var around: sampler;
@@ -318,7 +318,8 @@ fn put_together( @builtin( global_invocation_id ) g: vec3u ) {
 		let side = sides[ select( 0u, 1u, wet < 1e8 ) ];
 		let e = way( vec2f( side ) + within_ );
 		let clouds = textureLoad( front, side, 0 );
-		let far = textureLoad( front_far, side, 0 ).x * 1000.0;
+		let there = textureLoad( front_far, side, 0 ).xy;
+		let far = select( 140000.0, there.x * 1000.0, there.y > 0.001 );
 		let dry = meets_land( o, d );
 		let stop = select( wet, min( dry, wet ), dry > 0.0 );
 		let h = held( d );
@@ -341,7 +342,7 @@ fn put_together( @builtin( global_invocation_id ) g: vec3u ) {
 		if ( stop < wet ) { l = h * land_light( p ); air = air_before( o, d, stop ); } else { l = sea_light( o, d, p, stop ); air = textureSampleLevel( air_light, smooth_, u, 0.0 ).xyz; }
 		l = h * air + textureSampleLevel( air_left, smooth_, u, 0.0 ).xyz * l;
 
-		// land and clouds are ordered by which is nearer
+		// land and clouds are ordered by which is nearer. What a look brings holds the shade in the air behind the land too, so it does not go before it
 		if ( stop < wet && far > stop ) { sum += vec4f( l, 0.0 ); } else { sum += vec4f( h * clouds.xyz + clouds.w * l, 0.0 ); }
 
 	}
