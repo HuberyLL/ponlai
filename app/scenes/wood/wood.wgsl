@@ -210,7 +210,8 @@ fn grainy( skin: u32, i: Corner, n: vec3f, step: Steps ) -> Paint {
 }
 
 /** How wet a place is that faces this way. What looks up gets the rain first, what hangs over least; under a crown
- * or a leaf less comes down. Right beside standing water all is soaked. */
+ * or a leaf less comes down. What stands right beside still water drinks it and grows dark, but wears no film of it: that takes
+ * water that runs, splashes or rains over it. */
 fn wetAt( p: vec3f, n: vec3f, pixel: vec2f ) -> f32 {
 
 	if ( weather.wet == 0 ) { return 0; }
@@ -226,7 +227,8 @@ fn wetAt( p: vec3f, n: vec3f, pixel: vec2f ) -> f32 {
 
 	}
 	let got = mix( 1 - weather.shelter, 1, open ) * mix( 0.2, 1, smoothstep( - 0.4, 0.3, n.y ) );
-	return max( max( weather.wet * got, splashedAt( p ) ), 1 - smoothstep( 0.0, 0.06, p.y - waterAt( p ) ) );
+	let over = p.y - waterAt( p );
+	return max( max( weather.wet * got, splashedAt( p ) ), select( 0.5 * ( 1 - smoothstep( 0.0, 0.06, over ) ), 1, over < 0 ) );
 
 }
 

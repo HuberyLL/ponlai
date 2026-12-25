@@ -1,0 +1,284 @@
+// The page the waters of the island are built on: a pool in the wood, the brook that falls into it and the stream that leaves it, and pictures of them for comparing.
+//
+// The wood and its light are those of app/scenes/wood/, with a place of its own; the water is the sea's (packages/render/sea/). A tool serves the files, waits, and asks
+// `window.__GLADE__.shoot( job )` for pictures, which go back to it as raw light. Nothing of the old water is loaded.
+import { WebGPURenderer } from 'three/webgpu';
+import { BUFFER, Kit, Light, TEXTURE, gpuDevice, roundView, sunward, type Device, type GpuBuffer, type GpuTexture, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
+import { Depths, Kernels, lawn, lightOf, places, Sheet, Surf, Surface, type Breakers, type Heaven, type Parts, type SurfLook, type Work } from '../../../packages/render/sea/index.ts';
+import { Day } from '../wood/Day.ts';
+import { Place, type PlaceView } from '../wood/Place.ts';
+import type { Weathered } from '../wood/Weather.ts';
+import airing from './airing.wgsl?raw';
+import { Airlight } from './Airlight.ts';
+import asking from './asking.wgsl?raw';
+import { Basin, begin, type BrookKind } from './Basin.ts';
+import bathed from './bathed.wgsl?raw';
+import { Canopy } from './Canopy.ts';
+import canopy from './canopy.wgsl?raw';
+import { TO_SCREEN } from './colours.ts';
+import lay from './lay.wgsl?raw';
+import { Round } from './Round.ts';
+import { heavenOf } from './skies.ts';
+import { BROOK, CALM, FRESH, LOOK, RIPPLES, TEA } from './waters.ts';
+
+export interface Job {
+	/** the picture's file */
+	name: string;
+	/** a camera of the place, by its name, or one of its own */
+	view: string | PlaceView;
+	width: number;
+	height: number;
+	/** an hour of the light lab's by its name, or a clear day's by the height of the sun and its way, degrees */
+	sun?: string | [ height: number, way: number ];
+	mist?: Mist | null;
+	weather?: Weathered;
+	passes?: number;
+	facets?: number;
+	/** how many times light goes on from thing to thing */
+	bounces?: number;
+	/** how much of each part of the water's light is shown; `surface: false`: the wood alone, dry */
+	parts?: Parts;
+	/** for how many seconds the brook has run when the picture is taken; 0: the pool stands full and still, and nothing runs */
+	runs?: number;
+	/** what this place's waters do otherwise than waters.ts says */
+	brook?: Partial<BrookKind>;
+	/** and what their foam looks like otherwise */
+	look?: Partial<SurfLook>;
+	/** nothing comes in: a pool of its own, with what drips from the trees */
+	still?: boolean;
+	/** what the water is like; by default clear, and stained by leaves where it is still */
+	water?: 'fresh' | 'tea';
+	/** what the waters are in each cell goes along, for looking into: height, depth or less than nothing, velocity ( level.wgsl ); the foam; how wet the ground is; the air round the falls ( breath.wgsl ); and the last frames of what the water mirrors and of what lies in it, and its surface as it is drawn ( skin.wgsl ) */
+	fields?: boolean;
+	/** the level of the water that mirrors; by default the pool's */
+	level?: number;
+	/** so many pictures one after the other, name/000 and so on, and how many seconds lie between two */
+	frames?: number;
+	each?: number;
+}
+interface SkyFile { sunlight: Vec; sun: number; way: number }
+
+declare global {
+
+	interface Window { __GLADE__?: { ready: boolean; shoot( job: Job ): Promise<Record<string, unknown>> } }
+
+}
+
+// eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
+const now = () => performance.now();
+
+export async function startGlade( address: string ): Promise<void> {
+
+	const status = document.getElementById( 'loading' )!, errors: string[] = [];
+	const { gpu } = navigator as unknown as { gpu: { requestAdapter( options: object ): Promise<{ limits: Record<string, number> }> } }, { limits } = await gpu.requestAdapter( { powerPreference: 'high-performance' } );
+	const renderer = new WebGPURenderer( { antialias: false, requiredLimits: { maxBufferSize: limits.maxBufferSize, maxStorageBufferBindingSize: limits.maxStorageBufferBindingSize } } );
+	await renderer.init();
+	const device = gpuDevice<Device>( renderer ), kit = new Kit( device ), kernels = new Kernels( kit, { 'airing.wgsl': airing, 'asking.wgsl': asking, 'bathed.wgsl': bathed, 'canopy.wgsl': canopy, 'lay.wgsl': lay } );
+	device.addEventListener( 'uncapturederror', ( event ) => errors.push( event.error.message ) );
+	const place = await Place.load( kit, address ), basin = await Basin.load( kernels, address ), skies = await fetch( `${ address }sky/skies.json` ).then( ( r ) => r.json() as Promise<Record<string, SkyFile>> );
+	let days: Promise<Day> | null = null;
+
+	/** What shines at an hour. */
+	async function shining( sun: NonNullable<Job[ 'sun' ]>, mist: Mist | null ): Promise<Shining> {
+
+		if ( typeof sun !== 'string' ) return { ...await ( await ( days ??= Day.load( address ) ) ).at( ...sun ), mist };
+		const { sunlight, sun: height, way } = skies[ sun ], data: ArrayBuffer = await fetch( `${ address }sky/${ sun }.f32` ).then( ( r ) => r.arrayBuffer() ), sky: Panorama = { width: 1024, height: 512, data: new Float32Array( data ) };
+		return { sun: Math.max( ...sunlight ) > 0 ? { toward: sunward( height, way ), light: sunlight } : null, sky, mist };
+
+	}
+
+	const brooks = new Map<string, Promise<{ brook: Breakers; level: number }>>(), keyOf = ( ...of: unknown[] ) => JSON.stringify( of );
+	/** The waters after so many seconds, each run once. */
+	function brookAfter( seconds: number, still: boolean, { shore, foam, carry, ...other }: Partial<BrookKind> = {} ): Promise<{ brook: Breakers; level: number }> {
+
+		const key = keyOf( seconds, still, { shore, foam, carry, ...other } );
+		if ( ! brooks.has( key ) ) brooks.set( key, begin( kernels, basin, { ...BROOK, ...( still ? { waves: CALM } : {} ), ...other, shore: { ...BROOK.shore, ...shore }, foam: { ...BROOK.foam, ...foam }, carry: { ...BROOK.carry, ...carry } }, seconds > 0 && ! still ).then( async ( begun ) => {
+
+			if ( seconds > 0 ) await begun.brook.start( Math.max( seconds - 20, 0 ), Math.min( seconds, 20 ) );
+			return begun;
+
+		} ) );
+		return brooks.get( key )!;
+
+	}
+
+	/** Tells the wood how high the water stands at each place, a little past its shores, and what it wets: what lies in it is seen bent, and what lies by it or is splashed is dark and shines. */
+	async function flood( brook: Breakers ): Promise<void> {
+
+		const { corner, gap, across } = place.weather.pools!, water = new Float32Array( await kit.read( brook.water ) ), wet = new Float32Array( await kit.read( brook.wet ) ), heights = new Float32Array( across * across ).fill( - 1000 ), damp = new Float32Array( 3 * across * across ), { corner: own, cell, cells } = brook;
+		for ( let j = 0; j < across; j ++ ) for ( let i = 0; i < across; i ++ ) {
+
+			// (the wood's z goes south)
+			const p = [ corner[ 0 ] + i * gap - own[ 0 ], - corner[ 1 ] - j * gap - own[ 1 ] ], [ x, y ] = p.map( ( q ) => Math.floor( q / cell ) ), [ u, v ] = p.map( ( q ) => Math.floor( q / basin.cell ) );
+			if ( x < 0 || y < 0 || x >= cells[ 0 ] || y >= cells[ 1 ] || u >= basin.cells[ 0 ] || v >= basin.cells[ 1 ] ) continue;
+			const k = ( y * cells[ 0 ] + x ) * 4, l = v * basin.cells[ 0 ] + u, o = j * across + i;
+			if ( water[ k + 1 ] >= 0 ) heights[ o ] = water[ k ];
+			damp.set( [ water[ k + 1 ] < 0.03 ? 0.4 * wet[ 2 * l ] + 0.6 * wet[ 2 * l + 1 ] : 0, basin.data[ l ] ], 3 * o );
+
+		}
+		// (a stone's side stands in the water beside the stone, but the hollow under a ledge does not stand in what runs over the ledge)
+		for ( let j = 0; j < across; j ++ ) for ( let i = 0; i < across; i ++ ) {
+
+			const o = j * across + i, level = heights[ o ];
+			let low = level > - 1000 ? damp[ 3 * o + 1 ] : 0;
+			if ( level > - 1000 ) for ( let v = Math.max( j - 4, 0 ); v <= Math.min( j + 4, across - 1 ); v += 2 ) for ( let u = Math.max( i - 4, 0 ); u <= Math.min( i + 4, across - 1 ); u += 2 ) {
+
+				const n = v * across + u;
+				if ( Math.abs( heights[ n ] - level ) < 0.1 ) low = Math.min( low, damp[ 3 * n + 1 ] );
+
+			}
+			damp[ 3 * o + 2 ] = low - 0.02;
+
+		}
+		place.weather.stand( heights, damp );
+
+	}
+
+	async function keep( name: string, data: Float32Array<ArrayBuffer> ): Promise<void> {
+
+		const answer = await fetch( `${ address }out/${ name }.f32`, { method: 'PUT', body: data } );
+		if ( ! answer.ok ) throw new Error( `glade: ${ name } was not kept (${ answer.status })` );
+
+	}
+
+	async function send( name: string, sum: GpuBuffer ): Promise<void> {
+
+		const data = new Float32Array( await kit.read( sum ) ), out = new Float32Array( data.length / 4 * 3 );
+		for ( let i = 0, o = 0; i < data.length; i += 4 ) for ( let c = 0; c < 3; c ++ ) out[ o ++ ] = data[ i + c ] / Math.max( data[ i + 3 ], 1e-9 );
+		await keep( name, out );
+
+	}
+
+	let held: { key: string; light: Light } | null = null;
+	/** The wood's light round a view: what stands there never changes, so it serves until the eye goes elsewhere. */
+	function lightFor( { eye, target }: PlaceView ): Light {
+
+		const key = JSON.stringify( [ eye, target ] );
+		if ( held?.key !== key ) {
+
+			held?.light.destroy();
+			const round = roundView( eye, target );
+			held = { key, light: new Light( kit, place, round ) };
+			held.light.stand( round.middle );
+
+		}
+		return held.light;
+
+	}
+
+	async function shoot( { name, view: which, width, height, sun = 'noon', mist = null, weather = {}, passes = 32, facets = 4, bounces = 6, parts = {}, runs = 0, still = false, water: what = still ? 'tea' : 'fresh', brook: as = {}, look = {}, fields = false, level: asked, frames = 1, each = 1 / 12 }: Job ): Promise<Record<string, unknown>> {
+
+		const t0 = now(), took: Record<string, number> = {}, step = ( what: string ) => { took[ what ] = Math.round( now() - t0 ); }, at = typeof which === 'string' ? place.file.views[ which ] : which, { brook, level: full } = await brookAfter( runs, still, as ), level = asked ?? full, wet = parts.surface !== false;
+		/** The water as it stands so many seconds after the first picture. */
+		const stand = async ( after: number ): Promise<void> => {
+
+			const water = kernels.work( 'the water stands' );
+			brook.level( water );
+			brook.waves.at( runs + after );
+			brook.falls?.gather( water );
+			water.go();
+			await flood( brook );
+
+		};
+		step( 'water' );
+		await stand( 0 );
+		const light = lightFor( at );
+		place.weather.set( { wet: 0.12, ...weather, pools: wet }, roundView( at.eye, at.target ).middle );
+		place.show( 'day' );
+		place.paint( 'real' );
+		place.blow( null );
+		const shines = await shining( sun, mist ), heaven: Heaven = heavenOf( kernels, shines ), kind = { fresh: FRESH, tea: TEA }[ what ], deep = lightOf( kind, heaven );
+		heaven.bake( deep );
+		light.shine( shines );
+		for ( const { run } of light.work( { bounces } ) ) run();
+		await device.queue.onSubmittedWorkDone();
+		step( 'light' );
+
+		const round = new Round( kernels, place, width, height, { breath: wet ? brook.breath : null } ), view = round.look( at, level ), surf = new Surf( kernels, brook, { ...LOOK, ...look } ), { corner, cell, cells } = basin,
+			// (the light on the water and the net that it throws are told over cells of the small waves)
+			size = Math.max( Math.round( BROOK.small / cell ), 1 ), wide = size * cell, rows = cells.map( ( n ) => Math.floor( n / size ) ) as [ number, number ],
+			// (there is no water farther from the eye than the farthest corner of this ground)
+			far = Math.hypot( ...[ 0, 1 ].map( ( i ) => Math.max( Math.abs( corner[ i ] - view.camera.at[ i ] ), Math.abs( corner[ i ] + cells[ i ] * cell - view.camera.at[ i ] ) ) ) ), sheet = new Sheet( kernels, view.fan( { along: 1.3, across: 0.9, finest: 0.006, far } ) ), over = new Sheet( kernels, lawn( [ corner[ 0 ] + wide / 2, corner[ 1 ] + wide / 2 ], rows[ 0 ], rows[ 1 ], wide, true ) );
+		const canopied = new Canopy( kernels, corner, rows, wide, level ), depths = new Depths( kernels, heaven, kind, deep, { ground: basin, size, blur: 0.02 } ), { falls, breath } = brook, airy = falls && wet ? new Airlight( kernels, heaven, falls.from, falls.to ) : null;
+		const seen = kit.texture( 'the water seen', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED ), flying = kit.texture( 'the water that flies', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED ), all = kit.buffer( 'the picture', width * height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC );
+		airy?.ask( light, shines, basin );
+		for ( let frame = 0; frame < frames; frame ++ ) {
+
+			if ( frame > 0 ) {
+
+				await brook.go( each );
+				await stand( frame * each );
+
+			}
+			const ready = kernels.work( 'the surface' );
+			surf.lay( ready ).raise( ready, sheet, basin, RIPPLES ).raise( ready, over, basin );
+			sheet.settle( ready, [ view.camera.at[ 0 ], view.camera.at[ 1 ] ], { shore: true } );
+			ready.go();
+			// (what stands round the water lets the same light through to it in every picture)
+			if ( frame === 0 ) canopied.ask( light, shines, over.water, heaven );
+			const below = kernels.work( 'the light in the water' ), left = await over.left();
+			if ( frame === 0 ) depths.bake( below );
+			depths.cast( below, { surface: over.water, foam: over.laid ?? undefined, rows: rows[ 1 ], columns: rows[ 0 ], left } );
+			below.go();
+			const given = depths.given( level, canopied.shade ), surface = new Surface( kernels, { heaven, water: kind, waves: brook.waves, shares: RIPPLES, foam: surf.given( kind, heaven ), facets, parts, stands: 1 + 2 + 4 + 8 + 16, low: basin.low } );
+			await device.queue.onSubmittedWorkDone();
+			if ( frame === 0 ) step( 'surface' );
+
+			let turn = 0;
+			for ( const shift of places( passes ) ) {
+
+				const E = view.eye( { shift, pad: round.pad, level, turn } ), fly = ( work: Work, into: GpuTexture, depth: GpuTexture, mirror: boolean ) => {
+
+					work.draw( { colorAttachments: [ { view: into.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 0 ] } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } }, ( pass, set ) => {
+
+						if ( airy ) falls?.draw( pass, set, { E, ...airy.given( breath ) }, { turn, mirror } );
+
+					} );
+
+				};
+				const F = { first: turn === 0 ? 1 : 0 }, laid = { P: { turned: TO_SCREEN, size: [ width, height ], thick: shines.mist?.thick ?? 0, top: shines.mist?.top ?? 0 }, F, E, frame: round.frame, seen_: seen, flying, all_: all, depth: round.depth };
+				const water = () => {
+
+					const work = kernels.work( 'a frame of the water' );
+					work.draw( { colorAttachments: [ { view: seen.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, - 1 ] } ], depthStencilAttachment: { view: round.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } }, ( pass, set ) => {
+
+						if ( wet ) surface.draw( pass, set, sheet, turn, { E, ...round.seen, ...given } );
+
+					} );
+					fly( work, flying, round.depth, false );
+					work.run( kernels.kernel( 'lay.wgsl', 'over' ), laid, width / 8, height / 8 );
+					work.go();
+
+				};
+				round.draw( light, { turn, shift, heaven, mist: shines.mist ?? null, below: given, level, fly, over: water } );
+				kernels.work( 'a frame added' ).run( kernels.kernel( 'lay.wgsl', 'add' ), laid, width / 8, height / 8 ).go();
+				if ( ++ turn % 2 === 0 ) await device.queue.onSubmittedWorkDone();
+
+			}
+			await device.queue.onSubmittedWorkDone();
+			if ( fields ) for ( const [ what, from ] of Object.entries( { twin: round.twin.lit, inside: round.inside.lit, skin: over.water } ) ) await keep( `${ name }-${ what }`, new Float32Array( await kit.read( from ) ) );
+			await send( frames > 1 ? `${ name }/${ String( frame ).padStart( 3, '0' ) }` : name, all );
+			surface.destroy();
+
+		}
+		step( 'frames' );
+		// (what is larger than the tool can take in one piece stays here)
+		if ( fields ) for ( const [ what, from ] of Object.entries( { water: brook.water, foam: brook.foam.state, wet: brook.wet } ) ) if ( from.size < 6e7 ) await keep( `${ name }-${ what }`, new Float32Array( await kit.read( from ) ) );
+		if ( fields && breath ) await keep( `${ name }-breath`, new Float32Array( await kit.read( breath.air[ 0 ] ) ) );
+		const told = { ...await falls?.told(), air: breath && { corner: breath.corner, cells: breath.cells } };
+		if ( frames > 1 ) {
+
+			// (this one has run on)
+			for ( const [ key, of ] of brooks ) if ( ( await of ).brook === brook ) brooks.delete( key );
+			brook.destroy();
+
+		}
+		for ( const thing of [ heaven, round, surf, sheet, over, canopied, airy, depths, seen, flying, all ] ) thing?.destroy();
+		return { size: [ width, height ], level: full, points: sheet.points, falls: told, took, errors: errors.splice( 0 ) };
+
+	}
+
+	window.__GLADE__ = { ready: true, shoot };
+	status.textContent = 'glade';
+
+}
