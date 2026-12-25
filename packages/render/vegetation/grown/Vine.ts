@@ -4,9 +4,10 @@
 // swings a little on its way down. What grows on a stem (`Dress`) stands out of its surface: moss,
 // small leaves, perched rosettes, roots. A trunk is dressed the same way.
 import { fbm2, mulberry32, type Rng } from '../../util/noise.ts';
-import { type Axis, type Vec, along, axisAt, axisThrough, cross, dot, eased, gauss, mix, squareTo, turn, unit } from './Axis.ts';
+import { type Axis, type Vec, along, axisAt, axisThrough, cross, eased, gauss, mix, turn, unit } from './Axis.ts';
 import type { Bearing } from './Blade.ts';
 import type { GrownMesh } from './GrownMesh.ts';
+import { placeOneOf } from './Repeat.ts';
 import { type Member, type Span, addAny } from './Ring.ts';
 import { type Cords, addStem, corded } from './Stem.ts';
 
@@ -40,45 +41,6 @@ export interface Dress {
 }
 
 const UP: Vec = [ 0, 1, 0 ];
-/** the slopes that what hangs is grown at lie this far apart, radians */
-const SLOPE = Math.PI / 6;
-
-/** Whether its own weight bends any part of it. */
-function hangs( member: Member ): boolean {
-
-	if ( member.kind === 'cluster' ) return member.rings.some( hangs );
-	if ( member.kind === 'ring' ) return hangs( member.member );
-	if ( ( member.bend?.weight ?? 0 ) !== 0 ) return true;
-	return member.kind === 'shoot' && ( ( member.member !== undefined && member.count > 0 && hangs( member.member ) ) || ( typeof member.terminal === 'object' && hangs( member.terminal ) ) );
-
-}
-
-/** One of the few that are grown for a dress, placed once more. What its weight bends is grown at
- * several slopes, and turned only about the upright and by the rest to the nearest of them: it
- * hangs down wherever it stands. */
-function repeat( mesh: GrownMesh, dress: Dress, foot: Vec, dir: Vec, bearing: Bearing, rng: Rng ): void {
-
-	const { member } = dress, count = dress.repeat!, one = Math.floor( rng() * count ), level = hangs( member ) ? Math.round( Math.asin( Math.max( - 1, Math.min( 1, dir[ 1 ] ) ) ) / SLOPE ) : 0;
-	const kind = mesh.repeats.kind( member, ( level + 3 ) * count + one, ( grown ) => {
-
-		const own = mulberry32( Math.imul( ( level + 3 ) * 256 + one + 1, 0x9E3779B1 ) >>> 0 );
-		addAny( grown, member, [ 0, 0, 0 ], [ Math.cos( level * SLOPE ), Math.sin( level * SLOPE ), 0 ], UP, {
-			age: mix( dress.age[ 0 ], dress.age[ 1 ], ( ( one + 0.5 ) / count ) ** ( dress.aging ?? 1 ) ), lightness: 1, warmth: mix( dress.warmth?.[ 0 ] ?? 0, dress.warmth?.[ 1 ] ?? 0, own() ), reach: 0, phase: own(), size: 1, broad: 1,
-		}, own );
-
-	} );
-	if ( ! hangs( member ) ) {
-
-		mesh.repeats.place( foot, dir, turn( squareTo( UP, dir ), dir, gauss( rng ) * 0.5 ), bearing.size, kind, bearing.reach, bearing.lightness );
-		return;
-
-	}
-	const heading = Math.abs( level ) < 3 ? Math.atan2( dir[ 2 ], dir[ 0 ] ) : rng() * 6.283, x: Vec = [ Math.cos( heading ), 0, Math.sin( heading ) ];
-	const grown: Vec = [ x[ 0 ] * Math.cos( level * SLOPE ), Math.sin( level * SLOPE ), x[ 2 ] * Math.cos( level * SLOPE ) ], about = cross( grown, dir ), s = Math.hypot( ...about ), rest = Math.atan2( s, dot( grown, dir ) );
-	const lean = ( v: Vec ) => s > 1e-6 ? turn( v, unit( about ), rest ) : v;
-	mesh.repeats.place( foot, lean( x ), lean( UP ), bearing.size, kind, bearing.reach, bearing.lightness );
-
-}
 
 /** Things standing out of a stem, whose radius at a place is `radius`. */
 export function dressStem( mesh: GrownMesh, axis: Axis, radius: ( u: number, angle: number ) => number, dress: Dress, reach: number, seed: number ): void {
@@ -104,7 +66,7 @@ export function dressStem( mesh: GrownMesh, axis: Axis, radius: ( u: number, ang
 			reach: reach + u * axis.length, phase: own(), size, broad: size,
 		};
 		// (a leaf on a stem turns its face to the sky)
-		if ( dress.repeat ) repeat( mesh, dress, foot, dir, bearing, own );
+		if ( dress.repeat ) placeOneOf( mesh, dress.member, { count: dress.repeat, age: dress.age, aging: dress.aging, warmth: dress.warmth }, foot, dir, bearing, own );
 		else addAny( mesh, dress.member, foot, dir, UP, bearing, own );
 
 	}

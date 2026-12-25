@@ -1,7 +1,9 @@
 // One stem with rings of leaves on it: a tree fern, a palm, a dragon tree.
-import { fbm2, mulberry32 } from '../../util/noise.ts';
+import { fbm2, mulberry32, smoothstep } from '../../util/noise.ts';
 import { type Bend, UP, axisAt, gauss, growAxis, mix, unit, vary } from './Axis.ts';
-import type { GrownMesh } from './GrownMesh.ts';
+import { Fused } from './Fused.ts';
+import type { GrownMesh, Tone } from './GrownMesh.ts';
+import type { Source } from './Joined.ts';
 import { type Ring, type Span, addRing } from './Ring.ts';
 import { type Roots, growRoots } from './Roots.ts';
 import { addStem } from './Stem.ts';
@@ -15,6 +17,8 @@ export interface Trunk {
 	radius: Span;
 	surface: string;
 	sides: number;
+	/** rows a metre (as many as its scales or its scars need) */
+	fine?: number;
 	bend: Bend;
 	/** how far it leans at the foot, radians */
 	lean?: number;
@@ -35,16 +39,11 @@ export interface Trunk {
 	dress?: Dress[];
 	/** what it stands on, over the ground */
 	roots?: Roots[];
+	/** its `grown` roots and limbs share one skin with it: how wide the hollow in the angle between two is filled, as a share of the thinner one's radius */
+	hollow?: number;
 	/** the crown's rings, and how far from the foot each stands, as a share of the height (1 without) */
 	rings: Array<Ring & { at?: number }>;
 }
-
-const smooth = ( a: number, b: number, x: number ) => {
-
-	const t = Math.max( 0, Math.min( 1, ( x - a ) / ( b - a ) ) );
-	return t * t * ( 3 - 2 * t );
-
-};
 
 /** A stem's scales at an angle and a distance along it, metres: how far they stand out, metres, and how much older the stem is there. */
 function cobbled( { small, large, share, depth }: NonNullable<Trunk[ 'cobbles' ]>, radius: number, seed: number ): ( angle: number, s: number ) => [ number, number ] {
@@ -56,11 +55,11 @@ function cobbled( { small, large, share, depth }: NonNullable<Trunk[ 'cobbles' ]
 		tiledCells( t * across, s / large * 0.92, across, 4096, seed, cell );
 		// a large one where its cell's number says so: an uneven round, a little wider than high, its edge steep and its face flat
 		const [ , , id, dx, dy ] = cell, wide = 0.27 + 0.2 * ( ( id * 7.13 ) % 1 ), d = Math.max( 0, Math.hypot( dx * ( 0.8 + 0.4 * ( ( id * 3.7 ) % 1 ) ), dy ) / wide + 0.12 * waver );
-		if ( id < share && d < 1 ) return [ large * depth * wide * 1.6 * ( 1 - d ** 3.2 ) ** 0.5, 0.3 * ( ( id * 13.7 ) % 1 - 0.5 ) + 0.5 * smooth( 0.86, 1, d ) ];
-		const beside = id < share ? smooth( 1, 1.16, d ) : 1;
+		if ( id < share && d < 1 ) return [ large * depth * wide * 1.6 * ( 1 - d ** 3.2 ) ** 0.5, 0.3 * ( ( id * 13.7 ) % 1 - 0.5 ) + 0.5 * smoothstep( 0.86, 1, d ) ];
+		const beside = id < share ? smoothstep( 1, 1.16, d ) : 1;
 		tiledCells( t * many + 0.25 * waver, s / small + 0.2 * waver, many, 4096, seed + 1, cell );
-		const gap = cell[ 1 ] - cell[ 0 ], up = smooth( 0.04, 0.42, gap ) * beside;
-		return [ small * depth * ( up * ( 0.7 + 0.6 * cell[ 2 ] ) - 0.25 * ( 1 - beside ) ), 0.34 * ( cell[ 2 ] - 0.5 ) + 0.5 * ( 1 - smooth( 0.03, 0.26, gap * beside ) ) ];
+		const gap = cell[ 1 ] - cell[ 0 ], up = smoothstep( 0.04, 0.42, gap ) * beside;
+		return [ small * depth * ( up * ( 0.7 + 0.6 * cell[ 2 ] ) - 0.25 * ( 1 - beside ) ), 0.34 * ( cell[ 2 ] - 0.5 ) + 0.5 * ( 1 - smoothstep( 0.03, 0.26, gap * beside ) ) ];
 
 	};
 
@@ -91,6 +90,7 @@ export function growTrunk( mesh: GrownMesh, plant: Trunk, seed: number ): void {
 	}, past = ( s: number, a: number ) => { const q = ring( s, a ); return q - Math.floor( q ); };
 	/** how strong the scar at `s` is, against the usual one */
 	const strong = ( s: number ) => 1 - wild * ( 0.5 + 0.5 * Math.sin( Math.floor( ring( s, 0 ) ) * 7.31 + o ) );
+	const lumpy = ( a: number, s: number ) => lumps ? lumps.height * 1.6 * fbm2( Math.cos( a ) * plant.radius[ 0 ] / lumps.over + o, s / lumps.over + Math.sin( a ) * plant.radius[ 0 ] / lumps.over, 3 ) : 0;
 	const shape = ( a: number, u: number ) => {
 
 		const s = u * axis.length;
@@ -102,27 +102,44 @@ export function growTrunk( mesh: GrownMesh, plant: Trunk, seed: number ): void {
 
 		}
 		if ( scales ) k += scales( a, s )[ 0 ] / Math.max( radius( u ), 0.02 );
-		if ( lumps ) k += lumps.height * 1.6 * fbm2( Math.cos( a ) * plant.radius[ 0 ] / lumps.over + o, s / lumps.over + Math.sin( a ) * plant.radius[ 0 ] / lumps.over, 3 );
-		return k;
+		return k + lumpy( a, s );
 
 	};
-	addStem( mesh.surface( plant.surface ), axis, radius, plant.sides, {
-		tone: ( u ) => {
+	const tone = ( u: number ): Tone => {
 
-			// (under the crown it is clothed in what its youngest leaves shed)
-			const s = u * axis.length, band = ( scars?.stain ? scars.stain * strong( s ) * Math.exp( - past( s, o ) / 0.09 ) : 0 ) + ( swell ? 0.38 * Math.exp( - ( ( ( axis.length - s ) / swell.over ) ** 2 ) ) : 0 );
-			return [ Math.max( 0, Math.min( 1, mix( plant.age[ 0 ], plant.age[ 1 ], u ) + 0.16 * fbm2( s * 4 + o, 11, 3 ) + band ) ), 1, 0, 0.5 ];
+		// (under the crown it is clothed in what its youngest leaves shed)
+		const s = u * axis.length, band = ( scars?.stain ? scars.stain * strong( s ) * Math.exp( - past( s, o ) / 0.09 ) : 0 ) + ( swell ? 0.38 * Math.exp( - ( ( ( axis.length - s ) / swell.over ) ** 2 ) ) : 0 );
+		return [ Math.max( 0, Math.min( 1, mix( plant.age[ 0 ], plant.age[ 1 ], u ) + 0.16 * fbm2( s * 4 + o, 11, 3 ) + band ) ), 1, 0, 0.5 ];
 
-		},
-		shape, stain: scales && ( ( a, u ) => scales( a, u * axis.length )[ 1 ] ), tile: 0.18, rows: Math.round( axis.length * ( plant.cobbles ? 7 / plant.cobbles.small : scars ? 260 : 60 ) ), reach: 0, phase: 0,
+	};
+	/** the roots under it and the crown on it */
+	const bear = () => {
+
+		( plant.roots ?? [] ).forEach( ( q, k ) => growRoots( mesh, q, ( h ) => ( { p: axisAt( axis, h / axis.length ).p, r: radius( h / axis.length ) } ), ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 31, 0x27D4EB2F ) ) >>> 0 ) );
+		plant.rings.forEach( ( ring, k ) => {
+
+			const at = axisAt( axis, ring.at ?? 1 );
+			addRing( mesh, ring, at.p, unit( [ at.t[ 0 ] + UP[ 0 ] * 0.5, at.t[ 1 ] + UP[ 1 ] * 0.5, at.t[ 2 ] + UP[ 2 ] * 0.5 ] ), scale, height * ( ring.at ?? 1 ), ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 1, 0xC2B2AE35 ) ) >>> 0 );
+
+		} );
+
+	};
+	const source: Source | undefined = plant.hollow === undefined ? undefined : { skin: new Fused( plant.hollow ), scales: plant.cobbles && ( ( r, own ) => cobbled( plant.cobbles!, r, own ) ), age: ( h ) => tone( Math.max( 0, Math.min( 1, h / axis.length ) ) )[ 0 ], later: [] };
+	const pieces = Math.ceil( axis.length / 0.1 ), body = source?.skin.add( Array.from( { length: pieces + 1 }, ( _, i ) => axisAt( axis, i / pieces ).p ), ( i ) => radius( i / pieces ) );
+	if ( source ) {
+
+		mesh.source = source;
+		bear();
+		mesh.source = undefined;
+
+	}
+	const skin = addStem( mesh.surface( plant.surface ), axis, radius, plant.sides, {
+		tone,
+		...( source ? { fused: { skin: source.skin, body: body! }, relief: ( a, u, own ) => radius( u ) * lumpy( a, u * axis.length ) * smoothstep( 0.5, 1, own ) + ( scales ? scales( a, u * axis.length )[ 0 ] : 0 ) } : { shape } ),
+		stain: scales && ( ( a, u ) => scales( a, u * axis.length )[ 1 ] ), tile: 0.18, rows: Math.round( axis.length * ( plant.fine ?? ( plant.cobbles ? 7 / plant.cobbles.small : scars ? 260 : 60 ) ) ), reach: 0, phase: 0,
 	} );
-	( plant.dress ?? [] ).forEach( ( d, k ) => dressStem( mesh, axis, ( u, a ) => radius( u ) * shape( a, u ), d, 0, ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 5, 0x85EBCA6B ) ) >>> 0 ) );
-	( plant.roots ?? [] ).forEach( ( q, k ) => growRoots( mesh, q, ( h ) => ( { p: axisAt( axis, h / axis.length ).p, r: radius( h / axis.length ) } ), ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 31, 0x27D4EB2F ) ) >>> 0 ) );
-	plant.rings.forEach( ( ring, k ) => {
-
-		const at = axisAt( axis, ring.at ?? 1 );
-		addRing( mesh, ring, at.p, unit( [ at.t[ 0 ] + UP[ 0 ] * 0.5, at.t[ 1 ] + UP[ 1 ] * 0.5, at.t[ 2 ] + UP[ 2 ] * 0.5 ] ), scale, height * ( ring.at ?? 1 ), ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 1, 0xC2B2AE35 ) ) >>> 0 );
-
-	} );
+	( plant.dress ?? [] ).forEach( ( d, k ) => dressStem( mesh, axis, skin, d, 0, ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 5, 0x85EBCA6B ) ) >>> 0 ) );
+	if ( source ) source.later.forEach( ( write ) => write() );
+	else bear();
 
 }

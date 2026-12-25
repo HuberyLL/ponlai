@@ -8,8 +8,10 @@ import { mulberry32, type Rng } from '../../util/noise.ts';
 import { type Bend, type Vec, GOLDEN, UP, along, axisAt, cross, dot, gauss, growAxis, mix, squareTo, turn, unit, vary } from './Axis.ts';
 import { type Bearing, type Blade, type Outline, addBlade, outline } from './Blade.ts';
 import type { GrownMesh } from './GrownMesh.ts';
+import { type Joined, joined } from './Joined.ts';
+import { type Few, placeOneOf } from './Repeat.ts';
 import { type Member, addAny } from './Ring.ts';
-import { addStem } from './Stem.ts';
+import { type StemLook, addStem } from './Stem.ts';
 import { type Turned, addTurned } from './Turned.ts';
 
 /** What a shoot and a ring bear. */
@@ -55,10 +57,14 @@ export interface Shoot {
 	hang?: number;
 	/** none: a bare line */
 	member?: Part;
+	/** its members are a few different ones, placed again and again: a great limb's sprays */
+	few?: Few;
 	/** whether a member ends it, or what else does: a flower, a head of leaves */
 	terminal?: boolean | Member;
 	/** it lies loose: its foot has broken off too */
 	loose?: boolean;
+	/** a great limb: it has grown together with the trunk that bears it */
+	grown?: Joined;
 	/** scales, hairs or thorns on its own line: how many, over which share of its length from the foot, and how far they stand off it, radians */
 	fur?: { member: Blade; count: number; over: number; angle: readonly [ number, number ] };
 	/** how much one member's place, direction and size differ from the next's */
@@ -110,7 +116,7 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 		return q - Math.floor( q );
 
 	};
-	addStem( mesh.surface( shoot.surface ), axis, radius, shoot.sides, {
+	const look: StemLook = {
 		tone: ( u ) => [ Math.max( 0, Math.min( 1, age + ( shoot.woody ?? 0 ) * ( 1 - u ) ** 2 + ( joints ? 0.3 * Math.exp( - past( u, 0 ) / 0.07 ) : 0 ) ) ), bearing.lightness, bearing.warmth, own ],
 		shape: groove > 0 || joints ? ( a, u ) => {
 
@@ -119,7 +125,13 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 
 		} : undefined,
 		tile: shoot.tile ?? 0.05, rows: joints ? Math.max( shoot.steps, Math.round( length / joints.every * 14 ) ) : undefined, loose: shoot.loose, reach: bearing.reach, phase: bearing.phase,
-	} );
+	}, { source } = mesh;
+	if ( shoot.grown && source ) {
+
+		Object.assign( look, joined( source, shoot.grown, { body: source.skin.add( axis.p, ( i ) => radius( i / axis.steps ) ), radius, shape: look.shape, tone: look.tone, length, coarse: shoot.steps / length, height: foot[ 1 ], thick: thick * r0, own: own * 100 } ) );
+		source.later.push( () => void addStem( mesh.surface( shoot.surface ), axis, radius, shoot.sides, look ) );
+
+	} else addStem( mesh.surface( shoot.surface ), axis, radius, shoot.sides, look );
 
 	const { fur } = shoot, wild = mulberry32( Math.floor( own * 4294967296 ) );
 	for ( let i = 0; i < ( fur ? fur.count * bearing.size : 0 ); i ++ ) {
@@ -175,11 +187,13 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 			// (the edge toward the tip up, whichever side it stands on)
 			if ( tilt !== 0 ) n = turn( n, dir, tilt * ( dot( cross( dir, n ), at.t ) < 0 ? 1 : - 1 ) );
 			if ( lost ) continue;
-			addMember( mesh, member!, along( at.p, dir, radius( u ) * 0.6 ), dir, n, {
+			const from = along( at.p, dir, radius( u ) * 0.6 ), its: Bearing = {
 				age: Math.max( 0, Math.min( 1, age + aged * at01 + gauss( rng ) * v * 0.12 ) ),
 				lightness: bearing.lightness, warmth: bearing.warmth,
 				reach: bearing.reach + u * length, phase: bearing.phase, size: s * bearing.size, broad: s ** narrow * bearing.broad, ahead: at.t,
-			}, rng );
+			};
+			if ( shoot.few ) placeOneOf( mesh, member!, shoot.few, from, dir, its, rng );
+			else addMember( mesh, member!, from, dir, n, its, rng );
 
 		}
 
@@ -187,7 +201,9 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 	if ( shoot.terminal ) {
 
 		const at = axisAt( axis, 1 ), s = end === member ? Math.max( 0.35, outline( shoot.outline, 0.97 ) ) : 1;
-		if ( end ) addAny( mesh, end, at.p, at.t, at.n, { age: Math.max( 0, Math.min( 1, age + aged ) ), lightness: bearing.lightness, warmth: bearing.warmth, reach: bearing.reach + length, phase: bearing.phase, size: s * bearing.size, broad: s ** narrow * bearing.broad, ahead: at.t }, rng );
+		const its: Bearing = { age: Math.max( 0, Math.min( 1, age + aged ) ), lightness: bearing.lightness, warmth: bearing.warmth, reach: bearing.reach + length, phase: bearing.phase, size: s * bearing.size, broad: s ** narrow * bearing.broad, ahead: at.t };
+		if ( end && end === member && shoot.few ) placeOneOf( mesh, end, shoot.few, at.p, at.t, its, rng );
+		else if ( end ) addAny( mesh, end, at.p, at.t, at.n, its, rng );
 
 	}
 

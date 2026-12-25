@@ -3,8 +3,11 @@
 // `u` runs round it (as many whole turns of the surface's tile as its girth holds) and `v` along it
 // in the same measure, so a bark keeps its size from the trunk to a limb. A `shape` changes the
 // radius round and along it: a groove, ring scars, the flutes of a foot. A line that ends thick has
-// broken off: its end is closed, ragged at the edge, a little hollow and older than the stem.
+// broken off: its end is closed, ragged at the edge, a little hollow and older than the stem. One
+// that has grown together with others lies on the skin they share (Fused.ts).
+import { smoothstep } from '../../util/noise.ts';
 import { type Axis, type Vec, along, axisAt, cross, mix } from './Axis.ts';
+import type { Fused } from './Fused.ts';
 import { type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';
 import { tiled, tiledCells } from './Tiled.ts';
 
@@ -24,6 +27,12 @@ export interface StemLook {
 	tile?: number;
 	/** rows along it (its line's steps) */
 	rows?: number;
+	/** the place along it, 0 to 1, of the row that this share of them comes before: they stand closer where there is more to show (evenly) */
+	spaced?: ( share: number ) => number;
+	/** the skin it shares with what it has grown together with, and its number there */
+	fused?: { skin: Fused; body: number };
+	/** what stands on its skin at an angle and a place along it, metres: scales, cords. `own`: how much the skin there is its own, 1 all of it, 0.5 on the middle between it and what it has grown together with */
+	relief?: ( angle: number, u: number, own: number ) => number;
 	/** broken off at its foot as well */
 	loose?: boolean;
 	/** how deep a broken end is rotted out, as a share of its radius */
@@ -71,13 +80,15 @@ export function corded( cords: Cords, seed: number ): ( angle: number, s: number
 
 }
 
-export function addStem( out: SurfaceMesh, axis: Axis, radius: ( u: number ) => number, sides: number, look: StemLook ): void {
+/** Writes it. Returns how far its skin lies from its line at a place along it and an angle, for what stands on it. */
+export function addStem( out: SurfaceMesh, axis: Axis, radius: ( u: number ) => number, sides: number, look: StemLook ): ( u: number, angle: number ) => number {
 
-	const rows = look.rows ?? axis.steps, first = out.count, points: Vec[] = [];
+	const rows = look.rows ?? axis.steps, first = out.count, points: Vec[] = [], on = Array.from( { length: rows + 1 }, ( _, i ) => look.spaced ? look.spaced( i / rows ) : i / rows );
 	const tile = look.tile ?? 0.1, turns = Math.max( 1, Math.round( 2 * Math.PI * radius( 0.1 ) / tile ) );
+	let skin = ( u: number, angle: number ) => radius( u ) * ( look.shape ? look.shape( angle, u ) : 1 ), shown: Uint8Array | undefined;
 	for ( let i = 0; i <= rows; i ++ ) {
 
-		const u = i / rows, at = axisAt( axis, u ), side = cross( at.t, at.n ), r = radius( u );
+		const u = on[ i ], at = axisAt( axis, u ), side = cross( at.t, at.n ), r = radius( u );
 		for ( let j = 0; j <= sides; j ++ ) {
 
 			const a = ( j % sides ) / sides * 2 * Math.PI, k = r * ( look.shape ? look.shape( a, u ) : 1 );
@@ -86,14 +97,45 @@ export function addStem( out: SurfaceMesh, axis: Axis, radius: ( u: number ) => 
 		}
 
 	}
+	if ( look.fused || look.relief ) {
+
+		const laid = look.fused?.skin.lay( points, rows, sides, ( i ) => axisAt( axis, on[ i ] ).p, look.fused.body ), up = gridNormals( points, rows, sides, true ), far = new Float32Array( points.length ), m = sides + 1;
+		for ( let i = 0; i <= rows; i ++ ) {
+
+			const { p } = axisAt( axis, on[ i ] );
+			for ( let j = 0; j <= sides; j ++ ) {
+
+				const k = i * m + j, own = laid ? laid.own[ k ] : 1;
+				points[ k ] = along( points[ k ], up[ k ], ( look.relief ? look.relief( ( j % sides ) / sides * 2 * Math.PI, on[ i ], own ) * smoothstep( 0, 0.3, own ) : 0 ) );
+				far[ k ] = Math.hypot( points[ k ][ 0 ] - p[ 0 ], points[ k ][ 1 ] - p[ 1 ], points[ k ][ 2 ] - p[ 2 ] );
+
+			}
+
+		}
+		shown = laid?.shown;
+		skin = ( u, angle ) => {
+
+			let i = 0, over = rows;
+			while ( over - i > 1 ) {
+
+				const half = ( i + over ) >> 1;
+				if ( on[ half ] <= u ) i = half;
+				else over = half;
+
+			}
+			return far[ i * m + ( ( Math.round( angle / ( 2 * Math.PI ) * sides ) % sides ) + sides ) % sides ];
+
+		};
+
+	}
 	const ends = [ ...( radius( 1 ) >= THICK_END ? [ rows ] : [] ), ...( look.loose && radius( 0 ) >= THICK_END ? [ 0 ] : [] ) ];
 	for ( const i of ends ) {
 
-		const { t } = axisAt( axis, i / rows ), out = i === 0 ? - 1 : 1, seed = Math.floor( look.phase * 1e6 ) + i;
+		const { t } = axisAt( axis, on[ i ] ), out = i === 0 ? - 1 : 1, seed = Math.floor( look.phase * 1e6 ) + i;
 		for ( let j = 0; j <= sides; j ++ ) {
 
 			const a = ( j % sides ) / sides, k = i * ( sides + 1 ) + j;
-			points[ k ] = along( points[ k ], t, out * SPLINTERS * radius( i / rows ) * Math.max( 0, 0.8 * tiled( a * 3, 0.5, 3, seed ) + 0.6 * Math.abs( tiled( a * 9, 0.5, 9, seed + 1 ) ) ) );
+			points[ k ] = along( points[ k ], t, out * SPLINTERS * radius( on[ i ] ) * Math.max( 0, 0.8 * tiled( a * 3, 0.5, 3, seed ) + 0.6 * Math.abs( tiled( a * 9, 0.5, 9, seed + 1 ) ) ) );
 
 		}
 
@@ -101,7 +143,7 @@ export function addStem( out: SurfaceMesh, axis: Axis, radius: ( u: number ) => 
 	const normals = gridNormals( points, rows, sides, true );
 	for ( let i = 0; i <= rows; i ++ ) {
 
-		const u = i / rows, tone = look.tone( u );
+		const u = on[ i ], tone = look.tone( u );
 		for ( let j = 0; j <= sides; j ++ ) {
 
 			const k = i * ( sides + 1 ) + j, old = look.stain ? Math.max( 0, Math.min( 1, tone[ 0 ] + look.stain( ( j % sides ) / sides * 2 * Math.PI, u ) ) ) : tone[ 0 ];
@@ -110,11 +152,11 @@ export function addStem( out: SurfaceMesh, axis: Axis, radius: ( u: number ) => 
 		}
 
 	}
-	out.grid( first, rows, sides );
+	out.grid( first, rows, sides, shown );
 
 	for ( const i of ends ) {
 
-		const cut = out.count, u = i / rows, end = radius( u ), at = axisAt( axis, u ), tone = look.tone( u ), old: Tone = [ Math.min( 1, tone[ 0 ] + 0.35 ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], away: Vec = i === 0 ? [ - at.t[ 0 ], - at.t[ 1 ], - at.t[ 2 ] ] : at.t;
+		const cut = out.count, u = on[ i ], end = radius( u ), at = axisAt( axis, u ), tone = look.tone( u ), old: Tone = [ Math.min( 1, tone[ 0 ] + 0.35 ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], away: Vec = i === 0 ? [ - at.t[ 0 ], - at.t[ 1 ], - at.t[ 2 ] ] : at.t;
 		const rot = look.hollow ?? 0, rings: Array<[ number, number ]> = rot ? [ [ 1, 0 ], [ 0.9, 0.05 ], [ 0.78, 0.22 * rot ], [ 0.66, 0.6 * rot ], [ 0.52, rot ], [ 0, 1.1 * rot ] ] : [ [ 1, 0 ], [ 0.8, 0.12 ], [ 0, 0.3 ] ];
 		for ( const [ share, deep ] of i === 0 ? rings.reverse() : rings ) for ( let j = 0; j <= sides; j ++ ) {
 
@@ -126,5 +168,6 @@ export function addStem( out: SurfaceMesh, axis: Axis, radius: ( u: number ) => 
 		out.grid( cut, rings.length - 1, sides );
 
 	}
+	return skin;
 
 }

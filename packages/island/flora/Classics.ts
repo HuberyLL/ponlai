@@ -70,32 +70,39 @@ const fruit = ( surface: string, length: number, radius: number, hang: number, s
 	length: hang, radius: [ 0.0017, 0.0022 ], surface: 'twig', sides: 5, steps: 8, bend: { weight: 2.2, limp: - 0.3, wander: 0.15 }, vary: 0.3,
 	terminal: { kind: 'turned', surface, length, radius, section: FRUIT_SECTION, rows: sides > 12 ? 2 : 1, sides, lumps: { across: 1.2, height: 0.02 }, ages: { end: - 0.24 }, vary: 0.14 },
 } );
+/** what ends a twig of the crown: here a black flower, there some yellow fruit, often neither */
+const CROOK_END: Cluster = { kind: 'cluster', rings: [
+	{ kind: 'ring', count: [ 0, 1 ], member: stalk( { length: 0.05, radius: [ 0.0024, 0.0028 ], surface: 'twig', sides: 5, steps: 4, bend: { arc: 0.3 }, terminal: DUSK_FLOWER, vary: 0.3 } ), rise: [ 1.4, 1.2 ], radius: [ 0, 0 ], size: [ 1, 1 ], age: [ 0.1, 0.4 ], vary: 0.2 },
+	{ kind: 'ring', count: [ 0, 3 ], member: fruit( 'gold', 0.052, 0.024, 0.075, 10 ), rise: [ 0.9, - 0.4 ], radius: [ 0.002, 0.004 ], size: [ 1.1, 0.75 ], age: [ 0.24, 0.6 ], vary: 0.26 },
+] };
 const CROOK_SPRAY: Shoot = {
-	...SIDE, length: 0.36, radius: [ 0.0062, 0.0032 ], sides: 4, steps: 5, count: 10, member: { ...LEAF, length: 0.2, width: 0.072, rows: 7, columns: 4 }, aged: - 0.05,
-	terminal: { kind: 'cluster', rings: [
-		{ kind: 'ring', count: [ 0, 1 ], member: stalk( { length: 0.05, radius: [ 0.0024, 0.0028 ], surface: 'twig', sides: 5, steps: 4, bend: { arc: 0.3 }, terminal: DUSK_FLOWER, vary: 0.3 } ), rise: [ 1.4, 1.2 ], radius: [ 0, 0 ], size: [ 1, 1 ], age: [ 0.1, 0.4 ], vary: 0.2 },
-		{ kind: 'ring', count: [ 0, 3 ], member: fruit( 'gold', 0.052, 0.024, 0.075, 10 ), rise: [ 0.9, - 0.4 ], radius: [ 0.002, 0.004 ], size: [ 1.1, 0.75 ], age: [ 0.24, 0.6 ], vary: 0.26 },
-	] },
+	...SIDE, length: 0.6, radius: [ 0.0078, 0.0036 ], sides: 5, steps: 8, count: 6, aged: - 0.05, terminal: CROOK_END,
+	member: { ...SIDE, length: 0.29, radius: [ 0.0046, 0.0026 ], sides: 4, steps: 5, count: 7, member: { ...LEAF, length: 0.2, width: 0.072, rows: 7, columns: 4 }, terminal: CROOK_END },
 };
 const CROOK: Shoot = {
-	kind: 'shoot', length: 12.6, radius: [ 0.38, 0.05 ], surface: 'limb', tile: 0.6, sides: 24, steps: 130, bend: { arc: - 1.05, limp: 0.1, wander: 0.85, waves: 2.6, twist: 1 }, bare: 0.4, rank: 'spiral', count: 23, crowd: 1.15, light: 0.6,
+	kind: 'shoot', length: 15, radius: [ 0.4, 0.05 ], surface: 'limb', tile: 0.6, sides: 72, steps: 170, grown: { scaly: [ 0.4, 2.6 ], fine: 45, near: 0.7 }, bend: { arc: - 0.95, limp: 0.1, wander: 0.85, waves: 2.6, twist: 1 }, bare: 0.32, rank: 'spiral', count: 34, crowd: 1.15, light: 0.6,
 	outline: { widest: 0.4, base: 0.35, tip: 0.5, foot: 0.72, end: 0.66 }, angle: [ 1.2, 0.6 ], vary: 0.16, aged: 0, terminal: true,
 	member: {
-		kind: 'shoot', length: 2.05, radius: [ 0.033, 0.0068 ], surface: 'limb', tile: 0.2, sides: 8, steps: 24, bend: { arc: - 0.4, weight: 0.3, wander: 0.5, waves: 2 }, bare: 0.22, rank: 'spiral', count: 10, crowd: 1.15, light: 0.7,
-		outline: { widest: 0.45, base: 0.4, tip: 0.5, foot: 0.7, end: 0.7 }, angle: [ 1.15, 0.6 ], member: CROOK_SPRAY, terminal: true, vary: 0.24, aged: 0,
+		kind: 'shoot', length: 3.8, radius: [ 0.05, 0.0085 ], surface: 'limb', tile: 0.2, sides: 8, steps: 30, bend: { arc: - 0.4, weight: 0.3, wander: 0.6, waves: 2.4 }, bare: 0.2, rank: 'spiral', count: 14, crowd: 1.15, light: 0.7,
+		outline: { widest: 0.45, base: 0.4, tip: 0.5, foot: 0.7, end: 0.7 }, angle: [ 1.15, 0.6 ], member: CROOK_SPRAY, few: { count: 10, age: [ 0.28, 0.6 ] }, terminal: true, vary: 0.24, aged: 0,
 	},
 };
 const STEM = SCALE_TREE as Extract<PlantNumbers, { habit: 'trunk' }>, SCALES = STEM.surfaces.scales as Rind;
+/** the colour of the stem, and of the roots that have grown together with it */
+const PURPLE: Pick<Rind, 'ages' | 'gloss' | 'shine' | 'weather'> = {
+	ages: [ [ 0.112, 0.046, 0.126 ], [ 0.086, 0.032, 0.099 ], [ 0.059, 0.0225, 0.068 ], [ 0.035, 0.0145, 0.039 ], [ 0.0165, 0.0085, 0.0165 ], [ 0.007, 0.0045, 0.0065 ] ],
+	gloss: 0.62, shine: 0.24, weather: { damp: 0.5, algae: 0.14, lichen: 0.1 },
+};
 const TANGLE = ( GREAT_ROOTS as Extract<PlantNumbers, { habit: 'roots' }> ).roots[ 0 ];
 export const JIANMU: PlantNumbers = {
-	...STEM, name: 'jianmu', height: [ 27, 31 ], radius: [ 0.92, 0.6 ], sides: 310, flare: { by: 0.6, over: 1.8 }, swell: { by: 0.24, over: 1 }, lean: 0.03,
-	roots: [ { ...TANGLE, count: [ 9, 9 ], from: [ 2, 4.6 ], hug: 0.85, out: [ 1.8, 3.8 ], run: [ 6, 11 ], radius: [ 0.46, 0.05 ], swing: 2.6, over: 2.6, forks: 1, part: 0.8, tall: 1.4, sides: 64, fine: 30, tile: 0.7, runs: 3.4, cords: { count: 9, depth: 0.2, run: 2.4, broken: 0.5 } } ],
+	...STEM, name: 'jianmu', height: [ 27, 31 ], radius: [ 0.92, 0.6 ], sides: 640, fine: 100, flare: { by: 0.6, over: 1.3 }, swell: { by: 0.24, over: 1 }, lean: 0.03, hollow: 1,
+	roots: [ { ...TANGLE, count: [ 9, 9 ], from: [ 2, 4.6 ], hug: 0.85, out: [ 1.8, 3.8 ], run: [ 6, 11 ], radius: [ 0.46, 0.05 ], swing: 2.6, over: 2.6, forks: 1, part: 0.8, sides: 180, fine: 34, tile: 0.7, runs: 3.4, cords: { count: 9, depth: 0.2, run: 2.4, broken: 0.5 }, grown: { rise: 1.6, scaly: [ 1.4, 5.2 ], fine: 100, far: [ 1.2, 0.5 ] } } ],
 	rings: [ { kind: 'ring', count: [ 9, 9 ], even: true, member: CROOK, rise: [ 0.72, - 0.06 ], radius: [ 0.16, 0.46 ], drop: [ 0, 2.6 ], size: [ 0.8, 1.1 ], age: [ 0.3, 0.55 ], vary: 0.14 } ],
 	surfaces: {
 		moss: STEM.surfaces.moss, 'moss-stem': STEM.surfaces[ 'moss-stem' ], thorn: STEM.surfaces.thorn,
-		scales: { ...SCALES, ages: [ [ 0.112, 0.046, 0.126 ], [ 0.086, 0.032, 0.099 ], [ 0.059, 0.0225, 0.068 ], [ 0.035, 0.0145, 0.039 ], [ 0.0165, 0.0085, 0.0165 ], [ 0.007, 0.0045, 0.0065 ] ], gloss: 0.6, shine: 0.25, weather: { damp: 0.5, algae: 0.12, lichen: 0.1 } },
+		scales: { ...SCALES, ...PURPLE },
 		limb: { ...BARK, ages: [ [ 0.14, 0.055, 0.15 ], [ 0.115, 0.042, 0.122 ], [ 0.086, 0.032, 0.09 ], [ 0.056, 0.023, 0.056 ], [ 0.03, 0.015, 0.028 ], [ 0.013, 0.008, 0.012 ] ], gloss: 0.74, shine: 0.18, relief: 0.004 },
-		root: { ...GREAT_ROOTS.surfaces.root as Rind, ages: [ [ 0.112, 0.056, 0.108 ], [ 0.1, 0.047, 0.094 ], [ 0.078, 0.036, 0.072 ], [ 0.052, 0.025, 0.046 ], [ 0.03, 0.016, 0.026 ], [ 0.015, 0.0095, 0.0125 ] ], weather: { damp: 0.55, algae: 0.22, lichen: 0.06 } },
+		root: { ...GREAT_ROOTS.surfaces.root as Rind, ...PURPLE, mottle: 0.45 },
 		leaf: LEAVES, twig: { ...TWIG, ages: [ [ 0.07, 0.04, 0.065 ], [ 0.058, 0.03, 0.052 ], [ 0.045, 0.024, 0.038 ], [ 0.034, 0.02, 0.028 ], [ 0.024, 0.016, 0.019 ], [ 0.017, 0.012, 0.013 ] ] }, pollen: POLLEN,
 		dusk: { ...petal( [ [ 0.03, 0.0085, 0.021 ], [ 0.02, 0.0055, 0.0145 ], [ 0.013, 0.004, 0.0095 ], [ 0.0095, 0.0036, 0.0065 ], [ 0.013, 0.006, 0.006 ], [ 0.02, 0.012, 0.009 ] ], [ 3.2, 0.7, 1.2 ], DUSK_OUTLINE, 1.55 ), gloss: 0.42, shine: 0.42 },
 		column: { ...POLLEN, ages: [ [ 0.3, 0.12, 0.1 ], [ 0.26, 0.09, 0.08 ], [ 0.2, 0.06, 0.06 ], [ 0.13, 0.04, 0.04 ], [ 0.07, 0.03, 0.03 ], [ 0.03, 0.018, 0.018 ] ] },

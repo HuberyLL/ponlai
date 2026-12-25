@@ -8,6 +8,7 @@
 //   (0 the foot, 1 the tip), and its branch's phase (0 to 1), for the wind.
 import { Growing, float32Of } from '../../util/Growing.ts';
 import { type Vec, cross, unit } from './Axis.ts';
+import type { Source } from './Joined.ts';
 
 /** Age, lightness, warmth, the blade's own number. */
 export type Tone = [ number, number, number, number ];
@@ -40,13 +41,15 @@ export class SurfaceMesh {
 	}
 
 	/** Two triangles for each cell of a grid of `rows + 1` by `columns + 1` vertices starting at
-	 * `first`, wound to face the way the columns' direction crosses the rows'. */
-	grid( first: number, rows: number, columns: number ): void {
+	 * `first`, wound to face the way the columns' direction crosses the rows'. `shown`: how much of
+	 * each vertex shows; a cell none of whose corners do is left out. */
+	grid( first: number, rows: number, columns: number, shown?: ArrayLike<number> ): void {
 
 		const m = columns + 1;
 		for ( let i = 0; i < rows; i ++ ) for ( let j = 0; j < columns; j ++ ) {
 
-			const a = first + i * m + j, b = a + 1, c = a + m, d = c + 1;
+			const k = i * m + j, a = first + k, b = a + 1, c = a + m, d = c + 1;
+			if ( shown && shown[ k ] + shown[ k + 1 ] + shown[ k + m ] + shown[ k + m + 1 ] === 0 ) continue;
 			this.index.push( a, b, d, a, d, c );
 
 		}
@@ -109,6 +112,8 @@ export class GrownMesh {
 	readonly repeats = new Repeats();
 	/** the height of the ground the plant stands on. None under what sits on a trunk or a rock, or a part grown by itself and put in its place later */
 	ground?: number;
+	/** the stem that its great roots and limbs have grown together with, while they are laid */
+	source?: Source;
 
 	/** The height a line of that length and thickness lies at where it comes down on the ground, metres; `own` (0 to 1) keeps those that lie across one another apart. */
 	floor( length: number, thick: number, own: number ): number | undefined {

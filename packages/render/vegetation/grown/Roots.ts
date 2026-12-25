@@ -3,12 +3,15 @@
 //
 // Each finds its way from the stem to where it meets the ground, then wanders over it. Where it
 // comes upon one that lies there already it climbs over it, so a tree's roots lie as they grew, in
-// layers. It ends under the ground.
+// layers. It ends under the ground. Old ones have grown together with the stem and with one another
+// (`grown`): each comes out of the stem as a low ridge, the stem's scales run on down it, draw out
+// and pass into its own cords, and one skin lies over all of them (Joined.ts).
 import { fbm2, mulberry32, smoothstep } from '../../util/noise.ts';
 import { type Vec, GOLDEN, axisThrough, eased, gauss, mix, vary } from './Axis.ts';
 import type { GrownMesh } from './GrownMesh.ts';
+import { type Joined, joined } from './Joined.ts';
 import type { Span } from './Ring.ts';
-import { type Cords, addStem, corded } from './Stem.ts';
+import { type Cords, type StemLook, addStem, corded } from './Stem.ts';
 import { type Dress, dressStem } from './Vine.ts';
 
 export interface Roots {
@@ -43,6 +46,8 @@ export interface Roots {
 	knots?: number;
 	runs?: number;
 	cords?: Cords;
+	/** they have grown together with the stem, and with each other where they cross; and over what length one rises out of the stem, metres */
+	grown?: Joined & { rise: number };
 	dress?: Dress[];
 }
 
@@ -88,8 +93,9 @@ class Lay {
 export function growRoots( mesh: GrownMesh, roots: Roots, stem: ( height: number ) => { p: Vec; r: number }, seed: number ): void {
 
 	const rng = mulberry32( seed ), count = Math.round( mix( roots.count[ 0 ], roots.count[ 1 ], rng() ) ), spin = rng() * 6.283, step = 0.05, lay = new Lay();
-	const [ thick, thin ] = roots.radius, swell = roots.knots ?? 0.15, runs = roots.runs ?? 1;
-	const one = ( air: Vec[], x0: number, z0: number, toward: number, run: number, r0: number, deep: number ) => {
+	const [ thick, thin ] = roots.radius, swell = roots.knots ?? 0.15, runs = roots.runs ?? 1, { source } = mesh, grown = source && roots.grown;
+	/** `past`: how far from the stem it begins, `from`: the radius of the root it leaves, metres */
+	const one = ( air: Vec[], x0: number, z0: number, toward: number, run: number, r0: number, deep: number, past: number, from: number ) => {
 
 		const n = Math.max( 4, Math.round( run / step ) ), o = rng() * 100, flat: Array<[ number, number ]> = [ [ x0, z0 ] ], radius: number[] = [];
 		let heading = toward;
@@ -115,28 +121,46 @@ export function growRoots( mesh: GrownMesh, roots: Roots, stem: ( height: number
 			return [ x, over[ i ] + r * mix( 0.42, - 1.15, smoothstep( 0.62, 1, u ) ) + waves, z ];
 
 		} );
-		const joined = [ ...air, ...ground.slice( air.length > 0 ? 1 : 0 ) ], points = joined.map( ( p, i ) => {
+		const smoothed = ( line: Vec[] ) => line.map( ( p, i ) => {
 
-			const a = joined[ Math.max( 0, i - 1 ) ], b = joined[ Math.min( joined.length - 1, i + 1 ) ];
-			return i === 0 || i === joined.length - 1 ? p : [ 0, 1, 2 ].map( ( k ) => ( a[ k ] + 2 * p[ k ] + b[ k ] ) / 4 ) as Vec;
+			const a = line[ Math.max( 0, i - 1 ) ], b = line[ Math.min( line.length - 1, i + 1 ) ];
+			return i === 0 || i === line.length - 1 ? p : [ 0, 1, 2 ].map( ( k ) => ( a[ k ] + 2 * p[ k ] + b[ k ] ) / 4 ) as Vec;
 
 		} );
+		let points = smoothed( [ ...air, ...ground.slice( air.length > 0 ? 1 : 0 ) ] );
+		if ( grown ) for ( let k = 0; k < 12; k ++ ) points = smoothed( points );
 		ground.forEach( ( p, i ) => lay.lie( p[ 0 ], p[ 2 ], radius[ i ], p[ 1 ] + radius[ i ] ) );
 		const lift = Math.max( 0, air.length - 1 ), axis = axisThrough( eased( points, ( i ) => radius[ Math.max( 0, i - lift ) ] ), [ 0.01, 1, 0.02 ] ), aloft = air.length > 0 ? ( air.length - 1 ) / ( points.length - 1 ) : 0, own = rng(), age = mix( roots.age[ 0 ], roots.age[ 1 ], rng() ), light = 1 + 0.1 * gauss( rng );
-		const at = ( u: number ) => ( u < aloft ? r0 : mix( r0, thin, ( ( u - aloft ) / ( 1 - aloft ) ) ** 0.8 ) ) * ( 1 + swell * ( 1.4 * fbm2( u * axis.length * 2.6 / runs + o, 9, 3 ) + 0.4 * fbm2( u * axis.length * 13 / runs + o, 19, 2 ) ) );
-		const cords = roots.cords && corded( { ...roots.cords, count: Math.max( 3, Math.round( roots.cords.count * ( r0 / thick ) ** 0.5 ) ) }, Math.floor( rng() * 1000 ) ), tall = deep === 0 ? ( roots.tall ?? 1 ) - 1 : 0;
-		const shape = ( a: number, u: number ) => ( 1 + swell * 0.7 * fbm2( Math.cos( a ) * 1.3 + u * axis.length * 5 / runs + o, Math.sin( a ) * 1.3 + 7, 2 ) ) * ( cords ? cords( a, u * axis.length ) : 1 ) * ( 1 + tall * Math.cos( a ) ** 2 * Math.exp( - u * axis.length / 0.6 ) );
-		addStem( mesh.surface( roots.surface ), axis, at, Math.max( 8, Math.round( roots.sides * ( r0 / thick ) ** 0.7 ) ), {
-			tone: ( u ) => [ Math.max( 0, Math.min( 1, age + 0.3 * fbm2( u * axis.length * 2.2 + o, 3, 3 ) ) ), light, 0.12 * fbm2( u * 7 + o, 5, 2 ), own ], shape, tile: roots.tile, rows: Math.max( 12, Math.round( axis.length * roots.fine ) ), reach: 0, phase: own,
-		} );
-		( roots.dress ?? [] ).forEach( ( d, k ) => dressStem( mesh, axis, ( u, a ) => at( u ) * shape( a, u ), d, 0, Math.floor( rng() * 4294967296 ) + k ) );
+		const long = axis.length, rises = ( u: number ) => {
+
+			// (out of a stem it comes as a low ridge, out of another root with a broad foot, never broader than that root)
+			if ( ! grown ) return 1;
+			return deep === 0 ? mix( 0.3, 1, smoothstep( 0, grown.rise, u * long ) ) : 1 + Math.max( 0, Math.min( 0.9, 0.8 * from / r0 - 1 ) ) * Math.exp( - Math.max( 0, u * long - from ) / ( 1.6 * r0 ) );
+
+		};
+		const at = ( u: number ) => ( u < aloft ? r0 : mix( r0, thin, ( ( u - aloft ) / ( 1 - aloft ) ) ** 0.8 ) ) * ( 1 + swell * ( 1.4 * fbm2( u * long * 2.6 / runs + o, 9, 3 ) + 0.4 * fbm2( u * long * 13 / runs + o, 19, 2 ) ) ) * rises( u );
+		const cords = roots.cords && corded( { ...roots.cords, count: Math.max( 3, Math.round( roots.cords.count * ( r0 / thick ) ** 0.5 ) ) }, Math.floor( rng() * 1000 ) ), tall = deep === 0 && ! grown ? ( roots.tall ?? 1 ) - 1 : 0;
+		const shape = ( a: number, u: number ) => ( 1 + swell * 0.7 * fbm2( Math.cos( a ) * 1.3 + u * long * 5 / runs + o, Math.sin( a ) * 1.3 + 7, 2 ) ) * ( cords ? cords( a, u * long ) : 1 ) * ( 1 + tall * Math.cos( a ) ** 2 * Math.exp( - u * long / 0.6 ) );
+		const look: StemLook = {
+			tone: ( u ) => [ Math.max( 0, Math.min( 1, age + 0.3 * fbm2( u * long * 2.2 + o, 3, 3 ) ) ), light, 0.12 * fbm2( u * 7 + o, 5, 2 ), own ], shape, tile: roots.tile, rows: Math.max( 12, Math.round( long * roots.fine ) ), reach: 0, phase: own,
+		};
+		if ( grown ) Object.assign( look, joined( source, grown, { body: source.skin.add( axis.p, ( i ) => at( i / axis.steps ) ), radius: at, shape, tone: look.tone, length: long, coarse: roots.fine, height: axis.p[ 0 ][ 1 ], past, thick: r0, own: o } ) );
+		const seeds = ( roots.dress ?? [] ).map( ( _, k ) => Math.floor( rng() * 4294967296 ) + k );
+		const write = () => {
+
+			const skin = addStem( mesh.surface( roots.surface ), axis, at, Math.max( 8, Math.round( roots.sides * ( r0 / thick ) ** 0.7 ) ), look );
+			( roots.dress ?? [] ).forEach( ( d, k ) => dressStem( mesh, axis, skin, d, 0, seeds[ k ] ) );
+
+		};
+		if ( grown ) source.later.push( write );
+		else write();
 		// where it forks, the smaller part sets off to one side
 		if ( deep >= 2 ) return;
 		const forks = Math.floor( ( roots.forks ?? 0 ) * ( deep === 0 ? 1 : 0.6 ) * vary( rng, 0.5 ) + rng() );
 		for ( let k = 0; k < forks; k ++ ) {
 
 			const q = mix( 0.1, 0.72, rng() ), i = Math.round( q * n ), side = rng() < 0.5 ? - 1 : 1, [ x, z ] = flat[ i ], ahead = Math.atan2( flat[ i + 1 ][ 1 ] - z, flat[ i + 1 ][ 0 ] - x );
-			one( [ [ x, Math.max( 0, ground[ i ][ 1 ] ), z ] ], x, z, ahead + side * ( roots.part ?? 0.7 ) * vary( rng, 0.35 ), run * ( 1 - q ) * mix( 0.5, 1.05, rng() ), radius[ i ] * mix( 0.45, 0.8, rng() ), deep + 1 );
+			one( [ [ x, Math.max( 0, ground[ i ][ 1 ] ), z ] ], x, z, ahead + side * ( roots.part ?? 0.7 ) * vary( rng, 0.35 ), run * ( 1 - q ) * mix( 0.5, 1.05, rng() ), radius[ i ] * mix( 0.45, 0.8, rng() ), deep + 1, past + q * run + lift * step, radius[ i ] );
 
 		}
 
@@ -155,7 +179,7 @@ export function growRoots( mesh: GrownMesh, roots: Roots, stem: ( height: number
 			air.push( [ 0, 1, 2 ].map( ( q ) => s * s * from[ q ] + 2 * s * t * c[ q ] + t * t * to[ q ] + ( q === 1 ? 0.3 : 1 ) * sway * fbm2( t * line * 0.9 + o, 20 * q, 2 ) ) as Vec );
 
 		}
-		one( air, to[ 0 ], to[ 2 ], a + gauss( rng ) * 0.15, mix( roots.run[ 0 ], roots.run[ 1 ], rng() ), r0, 0 );
+		one( air, to[ 0 ], to[ 2 ], a + gauss( rng ) * 0.15, mix( roots.run[ 0 ], roots.run[ 1 ], rng() ), r0, 0, 0, 0 );
 
 	}
 
