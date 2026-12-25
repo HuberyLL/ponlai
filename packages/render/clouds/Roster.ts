@@ -35,8 +35,8 @@ export interface Weather {
 	/** how far even an edge that grows gives way, 0 to 1: at night no warm air pushes it out */
 	loose: number;
 }
-/** One grown cloud with the moments of its life, and where the book keeps each. */
-export interface Life { readonly run: string; readonly k: number; readonly t: readonly number[] }
+/** One grown cloud with the moments of its life, and where the book keeps each; `k`: which of its run, none if it is the only one. */
+export interface Life { readonly run: string; readonly k?: number; readonly t: readonly number[] }
 export type Library = ReadonlyMap<string, readonly Life[]>;
 /** A cloud in the sky. */
 export interface Up {

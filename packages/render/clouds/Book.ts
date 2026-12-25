@@ -30,7 +30,7 @@ const nameOf = ( { run, life, t, after, size }: PageKey ) => `${ run } ${ life ?
 
 export class Book {
 
-	/** the kinds of clouds with all their lives */
+	/** the kinds of clouds with all their lives, and by its own name each that is the only one of its run */
 	readonly library: Library;
 	readonly bindings: Bindings;
 	private readonly block: GpuTexture;
@@ -52,7 +52,12 @@ export class Book {
 		for ( const run of Object.keys( file.runs ).sort() ) {
 
 			const one = file.runs[ run ];
-			if ( ! isLives( one ) ) continue;
+			if ( ! isLives( one ) ) {
+
+				if ( one.kind === 'whole' ) kinds.set( run, [ { run, t: one.t } ] );
+				continue;
+
+			}
 			for ( const life of one.lives ) {
 
 				this.lives.set( `${ run } ${ life.k }`, life );
