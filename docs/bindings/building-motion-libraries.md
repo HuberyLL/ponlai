@@ -17,14 +17,15 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
 
 ## Takes
 
-- Three datasets, their terms in [CREDITS.md](../../CREDITS.md): RoboMoCap (optical, 120 frames a
+- Four datasets, their terms in [CREDITS.md](../../CREDITS.md): RoboMoCap (optical, 120 frames a
   second, 14 performers; the takes are named `<family>/<primitive>/session_<n>`) for a man's and a
-  woman's own sets, the CMU database (optical) for the work with tools and low at the ground, and the
-  mastic growers' part of a set of crafts (a suit of inertial sensors) for more of the latter.
-- Its performers walk at up to about 1.5 leg lengths a second, and the takes that show a load carried
+  woman's own sets, the Ohio State University's (optical, 30 frames a second, a man and a woman) for the
+  running and more of the turning, the CMU database (optical) for the work with tools and low at the ground,
+  and the mastic growers' part of a set of crafts (a suit of inertial sensors) for more of the latter.
+- RoboMoCap's performers walk at up to about 1.5 leg lengths a second, and the takes that show a load carried
   that quickly are few; the game's islanders walk at 1.3 m a second on screen, about 1 with a load
   (`packages/game/sim/types.ts`, `WALK_SPEED`).
-- RoboMoCap also tracked the things its performers handled, beside some of the takes
+- It also tracked the things its performers handled, beside some of the takes
   (`tools/motion/things.mjs` reads them): the surest mark of when hands hold something.
 
 ## Build

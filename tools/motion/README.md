@@ -60,14 +60,15 @@ A stretch:
 | `close` | The longest gap in a way that is still part of it (s; 0.4). |
 | `cutoff` | A low-pass of its own (Hz), for a blow or a throw. |
 | `skeleton` | Another performer's skeleton, for a take lent to a set. |
-| `arms` | `take`, `cut` and perhaps `arm` (one side alone): the arms are held as in that other take. |
+| `on` | The seconds it goes on for past its end, by its last stride gone through again and again, or by its last step and that one's mirror image where the performer goes straight on (`stride.mjs`): a room lets a person run for a second or two. The build fails where none ends as it began. |
 
-Standing still for long is cut out of a stretch by itself, but for a take of nothing else. A body runs
-where both its feet are off the ground for some frames at each stride, however quick it goes.
+Standing still for long is cut out of a stretch by itself, but for a take of nothing else. A stretch that is cut off
+while the performer is still at something ends where he last was at nothing, for a body that follows it leaves it there.
+A body runs where both its feet are off the ground for some frames at each stride, however quick it goes.
 
-A stretch's `arms` is for loads that take both. A capture's room is small, and people carry in it at half their walking pace;
-sped up, that would read as hurry. The steps are the same performer's ordinary walk; the arms, which a
-load holds still, are the carrying's, and so is how the trunk is held against the load.
+What is captured of carrying in both hands or on a shoulder is for how it is taken up and laid down, and for how
+those who carry so hold their arms and their back (`packages/motion/Library.ts` `bearings`). The steps of a body with a load are
+those of whoever walks so with empty hands: a capture's room is small, and people carry in it at half their walking pace.
 
 ## From a take to the library
 
@@ -86,7 +87,9 @@ from the one to the other in this order:
 3. **The noise**: the source's low-pass, forward and backward, so that nothing comes late.
 4. **The floor** (`floor.mjs`). A room's floor is up to a degree off level in the axes of its capture, and a
    solver's foot is tipped a little against the person's, by the same the whole take long. Both are read from the
-   feet as they stand: the take is turned until that floor is level, and each foot until it lies on it.
+   feet as they stand: the take is turned until that floor is level, and each foot until it lies on it. A foot that
+   somebody walks or runs by stands at each step, for as short a time as that takes, however high the solver has it:
+   a step that is not marked would be carried through the air.
 5. **The standard body** (`standard.mjs`). The same turns on bones of other lengths are another pose: palms that
    held one handle are in each other, and a hand by the ear is in the head. So what touches what is read from the
    performer on his own bones, and the standard body is fitted to that as a figure is to the library
@@ -103,7 +106,8 @@ What none of this mends is left out of the manifest.
    `node tools/motion/stance.mjs <source> <skeleton.bvh|-> <take.bvh>` prints its stances with their seconds.
 3. Add its stretch, from standing to standing, so that the way in and the way out are the performer's
    own. Build with `--report`: the build fails where a stretch does not show what it says, or where a
-   joint of it is turned as no person's is or jerks (`sound.mjs`), and names the second.
+   joint of it is turned as no person's is or jerks, or a step of it is not marked (`sound.mjs`), and names
+   the second.
 4. Read the way on the islanders: `node tools/motion/verify-moves.mjs --all --table` prints the worst moment of
    every way and names its second; `node tools/island/motion-sheet.mjs <way> 0 14 --every 6` shows it. Then run
    `node tools/game/verify-bodies.mjs` and `node tools/motion/verify-holds.mjs`.

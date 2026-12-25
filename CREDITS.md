@@ -97,8 +97,14 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   `public/characters/motions/man.motion`, `woman.motion`, `man.more.motion` and `woman.more.motion`
   are built from its takes, and part of `work.motion` (the lifting of logs, and work at the ground),
   which `tools/motion/library.json` names; changed: cut, low-passed, the hands, the feet and the
-  floor put right, fitted to one skeleton, and in the carrying the arms and the trunk's hold of one
-  take joined to the walk of another.
+  floor put right, and fitted to one skeleton.
+- *Open Motion Project* by ACCAD/The Ohio State University,
+  [accad.osu.edu](https://accad.osu.edu/research/motion-lab/system-data), licensed under a
+  [Creative Commons Attribution 3.0 Unported License](https://creativecommons.org/licenses/by/3.0/): the
+  running and some of the walking and turning of `public/characters/motions/man.motion`,
+  `woman.motion`, `man.more.motion` and `woman.more.motion`, whose takes `tools/motion/library.json`
+  names; changed: cut, low-passed, the hands, the feet and the floor put right, fitted to one skeleton,
+  and a run gone on with by its last stride.
 - *Motion Capture Benchmark of Industrial Tasks for Ergonomic Assessment and European Historic
   Crafts*, Olivas-Padilla, Manitsaris, Glushkova and Menychtas,
   [doi.org/10.5281/zenodo.6472155](https://doi.org/10.5281/zenodo.6472155), CC-BY-4.0: part of

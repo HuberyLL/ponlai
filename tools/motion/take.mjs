@@ -5,8 +5,9 @@
 // library. The floor and the feet on it are floor.mjs's, the standard body standard.mjs's. The takes' skeleton rests in a T pose
 // with every joint's frame along the world's axes, so a joint's turn in the world is its turn since
 // the T pose, which is how the package writes a pose (packages/motion/Skeleton.ts); a library whose
-// takes open with the T pose instead has each joint's turn since that frame. `SOURCES` says which of
-// a take's joints each of the body's is; a joint named by none goes into the ones round it.
+// takes open with the T pose instead has each joint's turn since that frame, and of one whose joints' frames
+// lie otherwise it is said how. `SOURCES` says that, and which of a take's joints each of the body's is; a joint
+// named by none goes into the ones round it.
 //
 // The low-pass is the one biomechanics uses for captured motion: a Butterworth filter run forward
 // and backward, so nothing is delayed (Winter, Biomechanics and Motor Control of Human Movement),
@@ -28,16 +29,25 @@ import { between, from, mul, normalize, turn } from '../../packages/motion/quat.
 
 const sided = ( names ) => Object.fromEntries( [ 'left', 'right' ].flatMap( ( side ) => Object.entries( names ).map( ( [ part, name ] ) => [ side + part, side[ 0 ].toUpperCase() + side.slice( 1 ) + name ] ) ) );
 const LIMBS = sided( { Shoulder: 'Shoulder', UpperArm: 'Arm', LowerArm: 'ForeArm', Hand: 'Hand', UpperLeg: 'UpLeg', LowerLeg: 'Leg', Foot: 'Foot', Toes: 'ToeBase' } );
+/** the joints of the Ohio State University's motion-capture lab */
+const LAB = { hips: 'Hips', spine: 'Spine', chest: 'Spine1', neck: 'Neck', head: 'Head', ...LIMBS };
 
 /** Each library's own way of writing a take: which of its joints each of the body's is, the length
  * of its unit (m), whether its T pose is its joints at no turn or its first frame, whether the arms hang
- * (`hangs`) where its joints have no turn, and whether it was captured by a suit's sensors (`suit`) and not by markers,
- * which can be lost. */
+ * (`hangs`) where its joints have no turn, how a joint's frame lies in the T pose where that is not along the world's axes
+ * (`rests`), and whether it was captured by a suit's sensors (`suit`) and not by markers, which can be lost. */
 export const SOURCES = {
 	robomocap: { names: { hips: 'Hips', spine: 'Spine1', chest: 'Spine3', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.01, first: false },
 	// (its unit is an inch over 0.45)
 	cmu: { names: { hips: 'Hips', spine: 'LowerBack', chest: 'Spine1', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.0254 / 0.45, first: true },
 	mastic: { names: { hips: 'Hips', spine: 'Spine1', chest: 'Spine3', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.01, first: false, hangs: true, suit: true },
+	// (the lab solved its two people on two skeletons: the woman's rests in a T pose, and in the man's the bones of the trunk and
+	// the arms run along their joints' x)
+	'accad.woman': { names: LAB, unit: 0.01, first: false },
+	'accad.man': { names: LAB, unit: 0.01, first: false, rests: {
+		Hips: [ - 0.421, - 0.557, 0.412, 0.586 ], Spine: [ 0.401, 0.423, 0.509, 0.634 ], Spine1: [ 0.487, 0.519, 0.486, 0.507 ], Neck: [ - 0.442, - 0.695, 0.248, 0.51 ], Head: [ 0.098, - 0.009, 0.697, 0.71 ],
+		LeftShoulder: [ 0.5, 0.5, 0.5, 0.5 ], RightShoulder: [ 0.5, 0.5, 0.5, 0.5 ], RightArm: [ 0, 1, 0, 0 ], RightForeArm: [ 0, 1, 0, 0 ], RightHand: [ 0, 1, 0, 0 ],
+	} },
 };
 
 /** The file's joints and channels as they are (centimetres, degrees). */
@@ -665,7 +675,7 @@ function mend( local, n, rate, cutoff, empty, pressed, suit ) {
  * of it that are wanted, where the rest need not be put on the standard body with care. */
 export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, uneven = false, cuts = [ [ 0, Infinity ] ] } = {} ) {
 
-	const { names, unit, first, hangs, suit } = SOURCES[ source ];
+	const { names, unit, first, hangs, suit, rests } = SOURCES[ source ];
 	const bvh = readBVH( path ), n = bvh.count, rate = 1 / bvh.step, bones = bvh.joints.length;
 	if ( bvh.joints.every( ( j ) => j.offset.every( ( v ) => v === 0 ) ) ) {
 
@@ -705,7 +715,12 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 		const side = [ 'LeftArm', 'RightArm' ].indexOf( j.name );
 		if ( hangs && side >= 0 ) world.set( [ 0, 0, side ? - Math.SQRT1_2 : Math.SQRT1_2, Math.SQRT1_2 ], i * 4 );
 		else if ( hangs && j.parent >= 0 ) world.copyWithin( i * 4, j.parent * 4, j.parent * 4 + 4 );
-		else world.set( [ 0, 0, 0, 1 ], i * 4 );
+		else {
+
+			world.set( rests?.[ j.name ] ?? [ 0, 0, 0, 1 ], i * 4 );
+			normalize( world, i * 4 );
+
+		}
 
 	} );
 	const back = world.slice(), rest = new Float64Array( bones * 3 );

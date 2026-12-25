@@ -1,9 +1,11 @@
-// Whether a take's poses are a person's: no joint turned further than one goes, or at once.
+// Whether a take's poses are a person's: no joint turned further than one goes, or at once; and whether the steps of
+// whoever goes somewhere are known.
 //
 // A module of the library's build (tools/motion/README.md). A solver that takes a marker for another, or
 // turns a hand or a foot over about its own length, writes a pose no body has, or passes to one in a frame;
 // a performer that plays it on would twitch there with it. The limits stand a little over what the sound
-// takes hold: they tell a broken joint, not an unusual one.
+// takes hold: they tell a broken joint, not an unusual one. And a step that is not marked (floor.mjs) is one the performer
+// carries through the air, where the captured foot stood still.
 import { COUNT, J, JOINTS } from '../../packages/motion/Skeleton.ts';
 import { from, toVector } from '../../packages/motion/quat.ts';
 
@@ -77,5 +79,34 @@ export function unsound( local, a, b, fps ) {
 
 	}
 	return [ ...faults ].map( ( [ what, { first, worst, value, frames } ] ) => `${ what } ${ value } at ${ ( worst / fps ).toFixed( 2 ) } s, ${ frames } frames from ${ ( first / fps ).toFixed( 2 ) } s` );
+
+}
+
+/** how long a foot of somebody who goes that fast is off the ground at most (s; m/s, over so many seconds before and after): the
+ * longest of any of the takes is 0.77 */
+const SWINGS = 0.9, GOES = 1, ABOUT = 0.2;
+
+/** The steps that are not marked (`contact`) in a take's frames from `a` to `b`, played at `fps`: a line for each time in which a foot
+ * is off the ground for longer than anybody's is as he goes. */
+export function unmarked( { contact, root, leg }, a, b, fps ) {
+
+	const out = [], near = Math.round( ABOUT * fps ), goes = ( f ) => {
+
+		const p = Math.max( f - near, a ), q = Math.min( f + near, b - 1 );
+		return Math.hypot( root[ q * 3 ] - root[ p * 3 ], root[ q * 3 + 1 ] - root[ p * 3 + 1 ] ) * leg * fps / ( q - p ) > GOES;
+
+	};
+	[ 'left', 'right' ].forEach( ( side, i ) => {
+
+		for ( let f = a, since = a; f <= b; f ++ ) {
+
+			if ( f < b && ! ( contact[ f ] >> i & 1 ) && goes( f ) ) continue;
+			if ( f - since > SWINGS * fps ) out.push( `${ side }Foot off the ground for ${ ( ( f - since ) / fps ).toFixed( 2 ) } s from ${ ( since / fps ).toFixed( 2 ) } s, as he goes somewhere` );
+			since = f + 1;
+
+		}
+
+	} );
+	return out;
 
 }

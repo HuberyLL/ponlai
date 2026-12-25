@@ -11,17 +11,18 @@
 // Runs in Node.js alone, up to about a minute a set; the sets can be built side by side, a process each.
 //
 // Exit codes: 0 built; 1 a stretch does not hold what the manifest says, or holds a pose or a jerk that is
-// no person's (sound.mjs), each named with its second in the take; 2 could not run.
+// no person's or a step that is not marked (sound.mjs), each named with its second in the take; 2 could not run.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { COUNT, J, MIRROR, PARENT, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
 import { palmsOf } from '../../packages/motion/Library.ts';
 import { COLUMNS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
-import { from as since, mul, normalize } from '../../packages/motion/quat.ts';
+import { mul, normalize } from '../../packages/motion/quat.ts';
 import { LOW, STANCES, stances } from './stance.mjs';
-import { unsound } from './sound.mjs';
-import { FPS, lowPass } from './signal.mjs';
+import { unmarked, unsound } from './sound.mjs';
+import { FPS } from './signal.mjs';
+import { carriedOn } from './stride.mjs';
 import { readTake } from './take.mjs';
 import { readThings, unzip } from './things.mjs';
 
@@ -298,6 +299,44 @@ function mirrored( take ) {
 
 /** seconds of standing still a stretch keeps at each end of a longer one, whose middle is dropped */
 const STILL = 1.2;
+/** legs a second: a body that stirs no more stands still; one whose hands go no quicker is at the end of what they were at; and one
+ * that goes no quicker is going nowhere */
+const STANDS = 0.12, ENDED = 1, LINGERS = 0.4;
+/** the seconds before its end in which that is looked for; and the frames before it at which a body that follows it is off it
+ * (packages/motion Performer.ts `LAST`) */
+const LATEST = 1, OFF = 6;
+
+/** How fast the part of a body that goes the fastest goes from a frame to the next (legs a second). */
+function stirs( { places }, f ) {
+
+	return Math.max( ...[ J.leftFoot, J.rightFoot, J.leftHand, J.rightHand, J.head ].map( ( j ) => {
+
+		const a = ( f * COUNT + j ) * 3, b = a + COUNT * 3;
+		return Math.hypot( places[ b ] - places[ a ], places[ b + 1 ] - places[ a + 1 ], places[ b + 2 ] - places[ a + 2 ] ) * FPS;
+
+	} ) );
+
+}
+
+/** Where a stretch ends that is cut off at `to`. Whoever follows a person to there leaves him in the middle of whatever he is at, so
+ * it is where he last was at nothing, or at the least there was. (One who is on his way is always at the same.) */
+function ended( take, from, to ) {
+
+	const { root } = take, first = Math.max( to - LATEST * FPS, from + FPS ), r = ( to - 1 ) * 3, s = Math.max( to - 1 - FPS / 3, from ) * 3;
+	if ( Math.hypot( root[ r ] - root[ s ], root[ r + 1 ] - root[ s + 1 ] ) * 3 > LINGERS ) return to;
+	let best = to, least = Infinity;
+	for ( let e = to; e >= first; e -- ) {
+
+		const by = stirs( take, e - 1 - OFF );
+		if ( by >= least ) continue;
+		least = by;
+		best = e;
+		if ( by < ENDED ) break;
+
+	}
+	return best;
+
+}
 
 /** The parts of a stretch kept: broken where the capture has holes and where the body only stands. */
 function parts( take, ways, from, to, whole ) {
@@ -307,27 +346,17 @@ function parts( take, ways, from, to, whole ) {
 
 		const f = from + i;
 		keep[ i ] = take.good[ f ];
-		if ( whole || ways[ i ] !== 0 || f + 1 >= take.count ) continue;
-		let most = 0;
-		for ( const j of [ J.leftFoot, J.rightFoot, J.leftHand, J.rightHand, J.head ] ) {
-
-			const a = ( f * COUNT + j ) * 3, b = a + COUNT * 3;
-			most = Math.max( most, Math.hypot( take.places[ b ] - take.places[ a ], take.places[ b + 1 ] - take.places[ a + 1 ], take.places[ b + 2 ] - take.places[ a + 2 ] ) * FPS );
-
-		}
-		still[ i ] = most < 0.12 ? 1 : 0;
+		if ( ! whole && ways[ i ] === 0 && f + 1 < take.count ) still[ i ] = stirs( take, f ) < STANDS ? 1 : 0;
 
 	}
 	const margin = Math.round( STILL * FPS );
 	for ( const [ value, f, e ] of runs( still ) ) if ( value && e - f > 2 * margin + 10 ) keep.fill( 0, f + margin, e - margin );
-	return [ ...runs( keep ) ].filter( ( [ value, f, e ] ) => value && e - f >= FPS ).map( ( [ , f, e ] ) => [ from + f, from + e ] );
+	return [ ...runs( keep ) ].filter( ( [ value, f, e ] ) => value && e - f >= FPS ).map( ( [ , f, e ] ) => [ from + f, ended( take, from + f, from + e ) ] );
 
 }
 
-/** The joints that hold a load, and how quickly held arms shift (Hz): what is quicker is the tread of
- * the steps they were captured with. */
-const ARM = [ 'Shoulder', 'UpperArm', 'LowerArm', 'Hand' ], SHIFT = 1;
-const TRUNK = [ J.spine, J.chest, J.neck, J.head ];
+/** an arm's joints */
+const ARM = [ 'Shoulder', 'UpperArm', 'LowerArm', 'Hand' ];
 
 /** A joint's mean turn over some frames. */
 function meanTurn( local, joint, from, to ) {
@@ -341,47 +370,6 @@ function meanTurn( local, joint, from, to ) {
 	}
 	normalize( sum, 0 );
 	return sum;
-
-}
-
-/** A take walked as it is, with its arms (or the one named) as another take holds them over `cut`
- * (seconds), gone through to and fro, and its trunk held as it is held there: a body leans against
- * what it carries. People carry at a stroll in a capture's small room; their legs under a load go as
- * they do without one. */
-function carrying( take, held, { cut, arm } ) {
-
-	const joints = ( arm ? [ arm ] : [ 'left', 'right' ] ).flatMap( ( side ) => ARM.map( ( part ) => J[ side + part ] ) );
-	const from = Math.round( cut[ 0 ] * FPS ), last = Math.round( cut[ 1 ] * FPS ) - 1 - from;
-	const { count } = take, width = joints.length * 4, arms = new Float64Array( count * width ), local = take.local.slice();
-	for ( let f = 0; f < count; f ++ ) {
-
-		const t = f % ( last * 2 ), h = from + ( t < last ? t : last * 2 - t );
-		joints.forEach( ( j, i ) => {
-
-			const q = held.local.subarray( ( h * COUNT + j ) * 4, ( h * COUNT + j + 1 ) * 4 ), o = f * width + i * 4, w = o - width;
-			const same = f === 0 || arms[ w ] * q[ 0 ] + arms[ w + 1 ] * q[ 1 ] + arms[ w + 2 ] * q[ 2 ] + arms[ w + 3 ] * q[ 3 ] >= 0;
-			for ( let k = 0; k < 4; k ++ ) arms[ o + k ] = same ? q[ k ] : - q[ k ];
-
-		} );
-
-	}
-	lowPass( arms, width, count, SHIFT, FPS );
-	for ( let f = 0; f < count; f ++ ) joints.forEach( ( j, i ) => {
-
-		const q = arms.subarray( f * width + i * 4, f * width + i * 4 + 4 ), l = Math.hypot( ...q );
-		for ( let k = 0; k < 4; k ++ ) local[ ( f * COUNT + j ) * 4 + k ] = q[ k ] / l;
-
-	} );
-	// (the trunk goes on moving with the steps, about how it is held under the load)
-	for ( const j of TRUNK ) {
-
-		const own = meanTurn( take.local, j, 0, count ), under = meanTurn( held.local, j, from, from + last + 1 ), back = [ 0, 0, 0, 1 ];
-		since( back, 0, own, 0, [ 0, 0, 0, 1 ], 0 );
-		mul( back, 0, under, 0, back, 0 );
-		for ( let f = 0; f < count; f ++ ) mul( local, ( f * COUNT + j ) * 4, back, 0, local, ( f * COUNT + j ) * 4 );
-
-	}
-	return { ...take, local };
 
 }
 
@@ -404,27 +392,21 @@ async function build( name ) {
 	const set = manifest.sets[ name ];
 	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, holds: manifest.holds, keeps: manifest.keeps, arms: await armsOf(), stretches: [], frames: 0 };
 	const broken = [], columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map();
-	// how a stretch's take is read, or the one it has its arms from, and what of each is wanted
-	const how = ( stretch, id ) => {
+	// how a stretch's take is read, and what of each is wanted
+	const how = ( stretch ) => {
 
 		const source = stretch.source ?? set.source, cutoff = stretch.cutoff ?? manifest.sources[ source ].cutoff, uneven = stretch.uneven ?? false;
-		return { source, cutoff, uneven, key: `${ source } ${ id } ${ cutoff } ${ uneven }` };
+		return { source, cutoff, uneven, key: `${ source } ${ stretch.take } ${ cutoff } ${ uneven }` };
 
-	}, wanted = Map.groupBy( set.stretches.flatMap( ( s ) => [ [ how( s, s.take ).key, s.cut ], ...s.arms ? [ [ how( s, s.arms.take ).key, s.arms.cut ] ] : [] ] ), ( [ key ] ) => key );
+	}, wanted = Map.groupBy( set.stretches, ( s ) => how( s ).key );
 	for ( const stretch of set.stretches ) {
 
-		const lent = stretch.skeleton ?? set.skeleton, { source } = how( stretch, stretch.take );
-		const read = async ( id ) => {
-
-			const { key, cutoff, uneven } = how( stretch, id );
-			if ( ! cache.has( key ) ) cache.set( key, readTake( await fetched( source, id ), { source, cutoff, uneven, skeleton: lent && await fetched( source, lent ), cuts: wanted.get( key ).map( ( [ , cut ] ) => cut ) } ) );
-			return cache.get( key );
-
-		};
-		const { arms } = stretch, walked = await read( stretch.take ), touch = stretch.touch && touched( walked, stretch.touch );
+		const lent = stretch.skeleton ?? set.skeleton, { source, cutoff, uneven, key } = how( stretch ), { on } = stretch;
+		if ( ! cache.has( key ) ) cache.set( key, readTake( await fetched( source, stretch.take ), { source, cutoff, uneven, skeleton: lent && await fetched( source, lent ), cuts: wanted.get( key ).map( ( { cut } ) => cut ) } ) );
+		const read = cache.get( key ), from = Math.round( stretch.cut[ 0 ] * FPS ), end = Math.min( Math.round( stretch.cut[ 1 ] * FPS ), read.count ), carried = on && carriedOn( read, from, end, on, `${ name } ${ stretch.take }` ), whole = carried ? carried.take : read, touch = stretch.touch && touched( whole, stretch.touch );
 		// (one hand leads in what it does alone: the right one)
-		const take = arms ? carrying( walked, await read( arms.take ), arms ) : touch?.hand === 0 ? mirrored( walked ) : walked;
-		const from = Math.round( stretch.cut[ 0 ] * FPS ), to = Math.min( Math.round( stretch.cut[ 1 ] * FPS ), take.count );
+		const take = touch?.hand === 0 ? mirrored( whole ) : whole, to = carried ? take.count : end;
+		if ( carried && args.includes( '--report' ) ) console.log( `  ${ stretch.take } goes on by its last ${ carried.told }` );
 		const things = stretch.things && tracked( readThings( await fetched( source, stretch.take, 'things' ), await fetched( source, stretch.take, 'meta' ) ), take.count );
 		const way = waysOf( stretch, take, from, to, things );
 		if ( touch ) way.fill( WAYS.indexOf( stretch.as.touch ), touch.at - from, touch.until - from );
@@ -434,7 +416,7 @@ async function build( name ) {
 		const moves = take.root.subarray( from * 3, to * 3 ).some( ( v, i, a ) => i % 3 < 2 && Math.abs( v - a[ i % 3 ] ) > 0.25 );
 		for ( const [ f0, f1 ] of parts( take, way, from, to, ! moves ) ) {
 
-			broken.push( ...unsound( take.local, f0, f1, FPS ).map( ( fault ) => `${ name } ${ stretch.take }: ${ fault }` ) );
+			broken.push( ...[ ...unsound( take.local, f0, f1, FPS ), ...unmarked( take, f0, f1, FPS ) ].map( ( fault ) => `${ name } ${ stretch.take }: ${ fault }` ) );
 			header.stretches.push( { start: header.frames, count: f1 - f0, leg: Math.round( take.leg * 1e3 ) / 1e3, take: stretch.take } );
 			header.frames += f1 - f0;
 			for ( let f = f0; f < f1; f ++ ) {
