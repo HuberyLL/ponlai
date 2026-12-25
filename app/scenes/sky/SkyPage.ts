@@ -92,6 +92,8 @@ interface ClipJob {
 	looks?: number;
 	fine?: number;
 	most?: number;
+	/** every frame stands alone, as the first does: for pictures far apart in time */
+	apart?: boolean;
 	/** the breadth and height of the round picture that the sea mirrors */
 	mirrors?: [ number, number ];
 	/** sends the first frame's light too, before the colour step, and the numbers that step goes by; or that of every frame */
@@ -344,7 +346,7 @@ export async function startSky( address: string ): Promise<void> {
 
 	const shootClip = async ( job: ClipJob ): Promise<Record<string, unknown>> => {
 
-		const { name, seed, frames, step, pace, own = 43200, hour, hours = 1 / 60, weathers, takes = 45, wind = [ 5, - 2 ], comes = 15, day = 0, view: shot, goes, stand, curtains, first = 128, paths = 16, keep = 0.94, looks = 1, fine = 1.5, most = 12, mirrors: size = [ 1024, 256 ], light = false } = job;
+		const { name, seed, frames, step, pace, own = 43200, hour, hours = 1 / 60, weathers, takes = 45, wind = [ 5, - 2 ], comes = 15, day = 0, view: shot, goes, stand, curtains, first = 128, paths = 16, keep = 0.94, looks = 1, fine = 1.5, most = 12, apart = false, mirrors: size = [ 1024, 256 ], light = false } = job;
 		const turn = ( t: number ): Turn => {
 
 			const s = ( t - own ) / pace, k = Math.max( weathers.filter( ( [ from ] ) => from <= s ).length - 1, 0 ), [ from, to ] = weathers[ k ], f = Math.min( ( s - from ) / takes, 1 );
@@ -352,7 +354,7 @@ export async function startSky( address: string ): Promise<void> {
 
 		};
 		const skies = new Skies( { library: book.library, seed, turn, sun: ( t ) => sunAt( hour + ( t - own ) / pace * hours ).up, wind, comes, ahead: 0.5 } );
-		const main = new Steady( kit, most ), rest = new Steady( kit, most ), took: Record<string, number> = {}, last: { bright?: number } = {}, opens: number[] = [];
+		const main = new Steady( kit, apart ? 1 : most ), rest = new Steady( kit, apart ? 1 : most ), took: Record<string, number> = {}, last: { bright?: number } = {}, opens: number[] = [];
 		clouds ??= new Clouds( kit, book, clear );
 		Object.assign( clouds, { finest: 25, soft: 4 } );
 		let before = { moved: [ 0, 0 ], unit: 1 }, t0 = now(), open = 0, burning: { stroke: Stroke; main: Steady; rest: Steady } | null = null;
@@ -365,19 +367,19 @@ export async function startSky( address: string ): Promise<void> {
 		};
 		for ( let n = 0; n < frames; n ++ ) {
 
-			const s = n * step, t = own + s * pace, clock = ( day * 24 + hour ) * 60 + s, up = skies.at( t ), night = nightAt( seed, clock ), { sun, lamp, unit, ...there } = dayAt( hour + s * hours, curtains === undefined ? night : { ...night, curtains: curtains && { ...curtains, time: ( curtains.time ?? 0 ) + s } } ), moved: [ number, number ] = [ wind[ 0 ] * t, wind[ 1 ] * t ];
+			const goesOn = n > 0 && ! apart, s = n * step, t = own + s * pace, clock = ( day * 24 + hour ) * 60 + s, up = skies.at( t ), night = nightAt( seed, clock ), { sun, lamp, unit, ...there } = dayAt( hour + s * hours, curtains === undefined ? night : { ...night, curtains: curtains && { ...curtains, time: ( curtains.time ?? 0 ) + s } } ), moved: [ number, number ] = [ wind[ 0 ] * t, wind[ 1 ] * t ];
 			const view = goes ? onTheWay( shot, goes.to, Math.min( s / goes.takes, 1 ) ) : shot, scene: CloudScene = { ...there, view, lamp, air: up.air, light: LIGHT, clouds: up.clouds, sheets: up.sheets, showers: up.showers, tone: { open, high: sun.up, way: sun.way, unit }, stand };
 			await done( 'who is up' );
 			const heaven = await lightAir( scene, clouds );
 			await done( 'sky' );
 			await clouds.set( scene.clouds, scene.sheets, scene.showers );
 			await done( 'book' );
-			await clouds.light( { way: toward( lamp.way, lamp.up ), half: lamp.half * RAD, eye: view.eye, ...LIGHT, under: up.under, even: up.even }, undefined, { moved, keep: n > 0 ? keep : 0, gain: before.unit / unit } );
+			await clouds.light( { way: toward( lamp.way, lamp.up ), half: lamp.half * RAD, eye: view.eye, ...LIGHT, under: up.under, even: up.even }, undefined, { moved, keep: goesOn ? keep : 0, gain: before.unit / unit } );
 			await done( 'cells' );
-			await clouds.follow( Math.ceil( ( n > 0 ? paths : first ) / 8 ) );
+			await clouds.follow( Math.ceil( ( goesOn ? paths : first ) / 8 ) );
 			await done( 'paths' );
 			const now_ = await clouds.open();
-			scene.tone.open = open = n > 0 ? open + ( now_ - open ) * 0.1 : now_;
+			scene.tone.open = open = goesOn ? open + ( now_ - open ) * 0.1 : now_;
 			opens.push( Math.round( open * 100 ) / 100 );
 			const went = [ moved[ 0 ] - before.moved[ 0 ], moved[ 1 ] - before.moved[ 1 ] ] as const, gain = before.unit / unit;
 			const seen = async ( steady: Steady, v: ReturnType<typeof viewOf> | Round, times: number, struck = false ) => {
@@ -388,9 +390,9 @@ export async function startSky( address: string ): Promise<void> {
 
 			};
 			const eye = viewOf( view.eye, view.way, view.up, view.fov, view.size ), all_round: Round = { eye: view.eye, round: true, size };
-			let front = await seen( main, eye, n > 0 ? looks : 8 );
+			let front = await seen( main, eye, goesOn ? looks : 8 );
 			await done( 'look' );
-			let round = await seen( rest, all_round, n > 0 ? 1 : 4 );
+			let round = await seen( rest, all_round, goesOn ? 1 : 4 );
 			await done( 'look round' );
 			// a stroke of lightning is a light of its own on top of all that; it leaves the exposure as it was
 			const stroke = strokeAt( seed, clock, Math.min( Math.max( up.kind.drops - 1, 0 ), 1 ) ), added: GpuTexture[] = [];
@@ -415,10 +417,10 @@ export async function startSky( address: string ): Promise<void> {
 				await done( 'lightning' );
 
 			}
-			const picture = await putTogether( clouds, front, round, scene, heaven, n > 0 ? 4 : 32, struck );
+			const picture = await putTogether( clouds, front, round, scene, heaven, goesOn ? 4 : 32, struck );
 			added.forEach( ( one ) => one.destroy() );
 			await done( 'whole' );
-			const shown = new Uint16Array( await developed( picture, view, scene.tone, last, struck ? 0 : 0.2 ) ), bytes = new Uint8Array( shown.length );
+			const shown = new Uint16Array( await developed( picture, view, scene.tone, last, apart ? 1 : struck ? 0 : 0.2 ) ), bytes = new Uint8Array( shown.length );
 			// a dither of one step, the same in every frame, or an even sky would show its steps
 			for ( let k = 0; k < shown.length; k ++ ) bytes[ k ] = Math.min( Math.max( DataUtils.fromHalfFloat( shown[ k ] ) * 255 + ( Math.imul( k + 1, 0x9e3779b1 ) >>> 16 ) / 65536, 0 ), 255 );
 			const as = `clips/${ name }/${ String( n ).padStart( 4, '0' ) }`;
