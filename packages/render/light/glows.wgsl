@@ -43,6 +43,21 @@ fn lampWide( i: u32 ) -> f32 { return glows[ i ].wide; }
 fn lampSends( i: u32 ) -> vec3f { return glows[ i ].light; }
 fn lampAlong( i: u32, d: vec3f ) -> f32 { return sending( glows[ i ].sends, d ); }
 
+/** Where on a light its light comes from, as a place sees it. A bud's comes from its middle. Shining water lies in flat
+ * squares, and what stands in it is nearer to them than they are wide: over a square its light comes from right below,
+ * beside it from its middle. (Asked from their middles, a leaf a finger over the water gets a fifth of its light; this
+ * way the squares together are within a twentieth of a whole sheet, however near the place is.) */
+fn lampFrom( i: u32, p: vec3f ) -> vec3f {
+
+	let own = glows[ i ];
+	if ( own.reach > 0 ) { return own.at; }
+	let v = own.at.xz - p.xz;
+	let e = dot( v, v ) / ( own.wide * own.wide );
+	let q = p.xz + v * ( 1 - 1 / ( 1 + e * e * e * e ) );
+	return vec3f( q.x, own.at.y, q.y );
+
+}
+
 /** (two times: a byte tells of numbers from - 1 to 1) */
 fn sending( s: vec3u, d: vec3f ) -> f32 {
 
@@ -55,9 +70,9 @@ fn sending( s: vec3u, d: vec3f ) -> f32 {
 fn lampLight( i: u32, p: vec3f ) -> vec3f {
 
 	let own = glows[ i ];
-	let v = p - own.at;
+	let v = p - lampFrom( i, p );
 	let far = dot( v, v );
-	return own.light * ( sending( own.sends, v / sqrt( max( far, 1e-6 ) ) ) / ( far + own.wide * own.wide ) );
+	return own.light * ( sending( own.sends, v / sqrt( max( far, 1e-6 ) ) ) / ( far + own.wide * own.wide * select( 0.7, 1, own.reach > 0 ) ) );
 
 }
 
@@ -67,10 +82,11 @@ fn lampLight( i: u32, p: vec3f ) -> vec3f {
 fn lampOpen( i: u32, p: vec3f, g: vec3f, amid: bool, spot: vec2f, shake: vec3f ) -> f32 {
 
 	let own = glows[ i ];
-	let ahead = normalize( own.at - p );
+	let from_ = lampFrom( i, p );
+	let ahead = normalize( from_ - p );
 	let u = normalize( cross( select( vec3f( 0, 1, 0 ), vec3f( 1, 0, 0 ), abs( ahead.y ) > 0.99 ), ahead ) );
 	let turn = spot.y * 2 * PI;
-	var to = own.at + ( u * cos( turn ) + cross( ahead, u ) * sin( turn ) ) * ( own.wide * sqrt( spot.x ) );
+	var to = from_ + ( u * cos( turn ) + cross( ahead, u ) * sin( turn ) ) * ( own.wide * sqrt( spot.x ) );
 	to.y = max( to.y, own.at.y );
 	// (a cell off the place's own surface, or it would stand in its own light; a leaf is a small part of what its cell
 	// stops, and its neighbours there do stand before it)

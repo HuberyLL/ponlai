@@ -28,7 +28,7 @@ const WAYS = 4u;
 		for ( var k = 0u; k < many; k ++ ) {
 
 			let i = lampNth( list.x + k );
-			let to = lampAt( i ) - p;
+			let to = lampFrom( i, p ) - p;
 			let far = length( to );
 			parts[ k ] = brightness( lampLight( i, p ) ) * ( max( dot( n, to ) / max( far, 1e-3 ), 0 ) * leftAfter( far ) );
 			whole += parts[ k ];

@@ -10,7 +10,7 @@ const WAYS = 8u;
 fn litBy( i: u32, t: Thing, thin: bool ) -> Lit {
 
 	var lit: Lit;
-	let to = lampAt( i ) - t.place;
+	let to = lampFrom( i, t.place ) - t.place;
 	let far = max( length( to ), 1e-3 );
 	let toward = to / far;
 	let c = dot( t.normal, toward );

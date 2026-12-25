@@ -22,7 +22,7 @@ const WAYS = 4u;
 	for ( var k = 0u; k < many; k ++ ) {
 
 		let i = lampNth( list.x + k );
-		let to = lampAt( i ) - now.place;
+		let to = lampFrom( i, now.place ) - now.place;
 		let far = length( to );
 		let c = dot( now.faces, to ) / max( far, 1e-3 );
 		if ( ( leaf || c > 0 ) && ! ( glows && lampIsOf( i, p.copy ) ) ) { parts[ k ] = brightness( lampLight( i, now.place ) ) * ( abs( c ) * leftAfter( far ) ); }
@@ -47,7 +47,7 @@ const WAYS = 4u;
 		let i = lampNth( list.x + k );
 		let light = lampLight( i, now.place );
 		let got = light * ( whole / ( brightness( light ) * f32( WAYS ) ) * lampOpen( i, now.place, now.faces, ( m.kind & SMALL ) > 0, chances( who, j + 1 ).xy, chances( who + 7, j + 1 ) ) );
-		if ( dot( now.faces, lampAt( i ) - now.place ) > 0 ) { front += got; } else { back += got; }
+		if ( dot( now.faces, lampFrom( i, now.place ) - now.place ) > 0 ) { front += got; } else { back += got; }
 
 	}
 	send( p, m, front, back );

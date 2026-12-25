@@ -48,6 +48,9 @@ fn lampAlong( i: u32, d: vec3f ) -> f32 {
 
 }
 
+/** Where on it its light comes from, as a place sees it: a flame is many places already. */
+fn lampFrom( i: u32, p: vec3f ) -> vec3f { return lampAt( i ); }
+
 /** What one of them brings to a card that faces it, nothing standing between. */
 fn lampLight( i: u32, p: vec3f ) -> vec3f {
 
