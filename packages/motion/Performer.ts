@@ -1,4 +1,4 @@
-import { COMING, EACH, ROAD, folded, type Choice, type Found, type Goal } from './Choice.ts';
+import { COMING, EACH, MAKES_UP, ROAD, folded, type Choice, type Found, type Goal } from './Choice.ts';
 import { AHEAD, BETWEEN, FEATURES, FROM, Library, TURNING, legsOf, newPose, spotOf, type Arrival, type Pose } from './Library.ts';
 import { Feet, smooth, type Ground } from './Feet.ts';
 import { Fit } from './Fit.ts';
@@ -6,7 +6,7 @@ import type { Fingers } from './Fingers.ts';
 import { Touches } from './Touch.ts';
 import { PARTS, PERSON, halfOf, stretched, type Volume } from './Volume.ts';
 import { Hands, type Bodily } from './Hands.ts';
-import { barOf, foldsOf, holdOf, layOf, newBar, palmOn, singly, type Lay, type Load } from './Load.ts';
+import { barOf, foldsOf, holdOf, layOf, newBar, palmOn, singly, unevenUnder, type Lay, type Load } from './Load.ts';
 import { Inertia, PUSH, away, newRates, ratesOf, type Rates } from './Inertia.ts';
 import { Lead, SOON, stopsIn, type Going } from './Lead.ts';
 import { AHEAD as EARLY, STEP, Shown } from './Shown.ts';
@@ -130,13 +130,12 @@ const FREELY = 5;
 const MOSTLY = 0.5, QUICKEST = 0.99;
 /** frames over which a capture's speed at a moment is read */
 const H = 0.25;
-/** the share of its travel a body may be drawn aside by, and of what it moves on its way to an
- * arrival; how far (legs) the foot it stands on may be left behind by that */
-const DRAWN = 0.18, MADE_UP = 0.6, HELD = 0.3;
+/** the share of its travel a body may be drawn aside by; how far (legs) the foot it stands on may be left behind by that */
+const DRAWN = 0.18, HELD = 0.3;
 /** and how much it turns beside its capture at most for each leg it goes (rad) */
 const TURNED = 0.35;
-/** how far before a body, or beside it, a load lies clear of its feet (legs), and the step in the ground it
- * is not put down over (m) */
+/** how far before a body, or beside it, a load lies clear of its feet (legs), and how far from even the ground is that
+ * it is not put down on (m) */
 const CLEAR = 0.5, EVEN = 0.05;
 
 /** What a body goes for: the arrivals that end there, and where that is. */
@@ -238,6 +237,7 @@ export class Performer {
 
 	} };
 	private intent: Intent | null = null;
+	private ground: Ground | null = null;
 	// it moves in a way nobody stands in
 	private hastes = false;
 	// what the root's own speed differs by from the capture's, and the seconds until that is gone
@@ -393,6 +393,7 @@ export class Performer {
 		this.quicker = Math.sqrt( library.stretches[ library.stretch[ Math.floor( this.at ) ] ].leg / body.leg ) * this.pace * this.brisk;
 		const rate = this.quicker, go = this.goes = dt * rate * library.fps;
 		this.intent = intent;
+		this.ground = ground;
 		const anew = this.aim( intent, ground );
 		this.keepUp( dt, intent );
 
@@ -583,21 +584,23 @@ export class Performer {
 	}
 
 	// where a load lies out of the way of a body that works at a place: on the side of the hand it does not
-	// lead with, on the nearest ground there without a step in it
-	private aside( { half }: Load, { x, z, turn }: Readonly<Place>, ground: Ground ): [ number, number ] {
+	// lead with, on the nearest even ground there, along the body or across it
+	private aside( load: Load, { x, z, turn }: Readonly<Place>, ground: Ground ): [ number, number ] {
 
-		const side = this.leftHanded ? - 1 : 1, sx = Math.cos( turn ) * side, sz = - Math.sin( turn ) * side, long = Math.max( half[ 0 ], half[ 2 ] );
-		const step = ( px: number, pz: number, dx: number, dz: number ) => Math.abs( ground( px, pz ) - ( ground( px + dx, pz + dz ) + ground( px - dx, pz - dz ) ) / 2 );
-		let out = CLEAR * this.body.leg + Math.min( half[ 0 ], half[ 2 ] );
-		for ( let k = 0; k < 8; k ++, out += 0.1 ) {
-
-			const px = x + sx * out, pz = z + sz * out;
-			if ( step( px, pz, sx * long, sz * long ) < EVEN && step( px, pz, sz * long, - sx * long ) < EVEN ) break;
-
-		}
+		const side = this.leftHanded ? - 1 : 1, sx = Math.cos( turn ) * side, sz = - Math.sin( turn ) * side, uneven = ( way: number ) => unevenUnder( load, ground, x + sx * out, z + sz * out, way ) >= EVEN;
+		let out = CLEAR * this.body.leg + Math.min( load.half[ 0 ], load.half[ 2 ] );
+		for ( let k = 0; k < 8 && ( uneven( turn ) || uneven( turn + Math.PI / 2 ) ); k ++ ) out += 0.1;
 		return [ x + sx * out, z + sz * out ];
 
 	}
+
+	// how much the ground is no place for the load in its hands where these come to with it (legs, rad, from the body): 1 for EVEN
+	private readonly uneven = ( x: number, z: number, turn: number ): number => {
+
+		const { place, body: { leg }, hands } = this, load = hands.load!, c = Math.cos( place.turn ), s = Math.sin( place.turn ), lies = place.turn + turn + ( hands.single ? 0 : acrossOf( load ) );
+		return ( unevenUnder( load, this.ground!, place.x + ( x * c + z * s ) * leg, place.z + ( z * c - x * s ) * leg, lies ) / EVEN ) ** 2;
+
+	};
 
 	// lay a load beside a place, or before it, its length across
 	private beside( load: Load, place: Readonly<Place>, ground: Ground, before = false ): void {
@@ -775,9 +778,9 @@ export class Performer {
 			// what it will end off its place by is made up over all it moves until then
 			const moves = this.movedAt( this.at ) - this.movedAt( was ), left = library.moved[ bound.at ] - this.movedAt( was ), share = Math.min( moves / Math.max( left, 1e-6 ), 1 );
 			this.short( bound, wish, _e3 );
-			place.turn += within( _e3[ 2 ] * share, moves * MADE_UP * 2 );
+			place.turn += within( _e3[ 2 ] * share, moves * MAKES_UP * 2 );
 			this.short( bound, wish, _e3 );
-			const far = Math.hypot( _e3[ 0 ], _e3[ 1 ] ), k = Math.min( share, moves * leg * MADE_UP / Math.max( far, 1e-6 ) );
+			const far = Math.hypot( _e3[ 0 ], _e3[ 1 ] ), k = Math.min( share, moves * leg * MAKES_UP / Math.max( far, 1e-6 ) );
 			place.x += _e3[ 0 ] * k;
 			place.z += _e3[ 1 ] * k;
 
@@ -940,7 +943,7 @@ export class Performer {
 
 		if ( ! goal ) return null;
 		const { place, body: { leg } } = this, c = Math.cos( place.turn ), s = Math.sin( place.turn ), x = ( goal.x - place.x ) / leg, z = ( goal.z - place.z ) / leg;
-		return { x: x * c - z * s, z: x * s + z * c, turn: goal.turn === null ? null : goal.turn - place.turn, height, lay, folds, loose };
+		return { x: x * c - z * s, z: x * s + z * c, turn: goal.turn === null ? null : goal.turn - place.turn, height, lay, folds, loose, uneven: loose > 1 ? this.uneven : null };
 
 	}
 
@@ -1110,7 +1113,7 @@ export class Performer {
 		if ( goes && this.at < to.at ) {
 
 			// (with what it still makes up on its way there: `travel`)
-			const left = ( library.moved[ to.at ] - this.movedAt( this.at ) ) * MADE_UP, flip = mirrored ? - 1 : 1, { goal } = wish;
+			const left = ( library.moved[ to.at ] - this.movedAt( this.at ) ) * MAKES_UP, flip = mirrored ? - 1 : 1, { goal } = wish;
 			this.short( to, wish, _e3 );
 			turn += within( _e3[ 2 ], left * 2 );
 			spotOf( to, wish.lay, _s );

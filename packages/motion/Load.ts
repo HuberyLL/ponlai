@@ -361,4 +361,20 @@ export function lieOn( ground: Ground, x: number, z: number, turn: number, long:
 
 }
 
+/** How far the ground under a thing that lies there, its length along `turn`, is from being level or a slope (m): there a corner of
+ * it would stand off the ground, or in it. */
+export function unevenUnder( { half }: Load, ground: Ground, x: number, z: number, turn: number ): number {
+
+	const c = Math.cos( turn ), s = Math.sin( turn ), middle = ground( x, z );
+	let most = 0;
+	for ( const side of [ half[ 0 ], - half[ 0 ] ] ) {
+
+		const dx = side * c + half[ 2 ] * s, dz = half[ 2 ] * c - side * s;
+		most = Math.max( most, Math.abs( middle - ( ground( x + dx, z + dz ) + ground( x - dx, z - dz ) ) / 2 ) );
+
+	}
+	return most;
+
+}
+
 const _bar = newBar(), _v = new Float64Array( 3 ), _w = new Float64Array( 3 );

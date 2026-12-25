@@ -108,9 +108,10 @@ What holds all three together ([Hands.ts](Hands.ts)):
 - While hands hold it, the thing is where they carry it, clear of the belly, the head, the legs and the feet
   by its own size, and what is open stays upright. The palms are brought to it just before they take hold.
   So neither is ever where the other is not, whatever the captured person held.
-- While none do, it lies on the ground, before the body, beside its work or where the game says, and a foot
-  that would stand in it steps out of it. How a thing lies on a slope is one rule (`lieOn`), which a game
-  that draws its own heaps lays them by too, so nothing moves as it passes from the hands to a heap.
+- While none do, it lies on the ground: where the game says, or where the body chooses, before it or beside its
+  work, wherever that is even (`unevenUnder`). A foot that would stand in it steps out of it. How a thing lies on a
+  slope is one rule (`lieOn`), which a game that draws its own heaps lays them by too, so nothing moves as it passes
+  from the hands to a heap.
 - What takes both hands goes a way of its own between the ground and where they carry it, as a person moves a thing,
   and the palms go with it: at its sides until there is room under it, then in under it. It is laid clear of the legs,
   and let go of where it lies, not over it.

@@ -37,6 +37,9 @@ export interface Goal {
 	folds: number;
 	/** how far off counts as near, against what does for a seat */
 	loose: number;
+	/** what the ground is no place for a load that may lie anywhere about here costs, where that would be (legs, rad, as the goal is
+	 * seen); null: it is to lie just here, or it is nothing to be laid */
+	uneven: ( ( x: number, z: number, turn: number ) => number ) | null;
 }
 
 /** what a second of leading up costs beside the pose's distance; and how much more where a body only gets up to go, which it then
@@ -50,6 +53,8 @@ const BRIEF = 0.15, SHORT = 1.2, STAY = 6;
 const OFF = 0.06, OFF_MORE = 0.15, ASIDE = 0.12, ASIDE_MORE = 0.3, OFF_THERE = 0.25, ASIDE_THERE = 0.6;
 /** the same for how high the hands are on a load (legs) */
 const HIGHER = 0.2;
+/** the share of what a body still moves until it is there by which it makes up at most what that is off by */
+export const MAKES_UP = 0.6;
 /** frames of a way of moving that must follow the one a search goes to: the second it was looked at for */
 const LEFT = 20;
 /** frames before a load is taken up or put down by which the hands must be on their way */
@@ -208,8 +213,8 @@ export class Choice {
 	}
 
 	/** What it costs to come to a goal by an arrival from one of its frames, whatever the body's pose.
-	 * `longest`: frames the arrivals beside it go on for at most. */
-	coming( arrival: Arrival, frame: number, mirrored: boolean, goal: Goal | null, longest: number ): number {
+	 * `longest`: frames the arrivals beside it go on for at most. `most`: what is of no matter from there on. */
+	coming( arrival: Arrival, frame: number, mirrored: boolean, goal: Goal | null, longest: number, most = Infinity ): number {
 
 		const { library } = this, { fps } = library, there = frame >= arrival.at;
 		const goes = ( Math.min( longest, STAY * fps ) - ( arrival.end - ( arrival.still ? arrival.at : Math.max( frame, arrival.at ) ) ) ) / fps;
@@ -229,10 +234,13 @@ export class Choice {
 			cost += ( ( arrival.spot[ 3 ] - goal.height ) / HIGHER ) ** 2;
 
 		}
-		const far = ( ( x * flip - goal.x ) ** 2 + ( z - goal.z ) ** 2 );
-		cost += far / ( ( there ? OFF_THERE : OFF + OFF_MORE * moves ) * goal.loose ) ** 2;
+		const offX = goal.x - x * flip, offZ = goal.z - z, far = Math.hypot( offX, offZ );
+		cost += ( far / ( there ? OFF_THERE : OFF + OFF_MORE * moves ) / goal.loose ) ** 2;
 		if ( goal.turn !== null ) cost += ( folded( turn * flip - goal.turn, goal.folds ) / ( there ? ASIDE_THERE : ASIDE + ASIDE_MORE * moves ) / goal.loose ) ** 2;
-		return cost;
+		if ( ! goal.uneven || cost >= most ) return cost;
+		// (it comes to lie where that leads with what the body makes up on its way)
+		const made = Math.min( moves * MAKES_UP / Math.max( far, 1e-6 ), 1 );
+		return cost + goal.uneven( x * flip + offX * made, z + offZ * made, turn * flip );
 
 	}
 
@@ -417,7 +425,7 @@ export class Choice {
 				for ( let f = a.lead, end = Math.min( a.at + until, a.end ); f < end; f += EVERY ) {
 
 					if ( ! laden && contact[ f ] >> 2 || Math.abs( f - now ) < SAME || not && f >= not[ 0 ] && f <= not[ 1 ] ) continue;
-					const coming = this.coming( a, f, mirrored, goal, longest ) + more;
+					const coming = this.coming( a, f, mirrored, goal, longest, best - more ) + more;
 					if ( coming >= best ) continue;
 					let cost = coming + this.distance( q, f, best - coming );
 					const { part } = this;
