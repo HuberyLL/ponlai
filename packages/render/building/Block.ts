@@ -13,7 +13,8 @@ import { mulberry32, noise3, smax, smoothstep, type Rng } from '../util/noise.ts
 import { type Vec, cross, gauss, mix, unit, vary } from '../vegetation/grown/Axis.ts';
 import type { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
 import type { Span } from '../vegetation/grown/Ring.ts';
-import { type Body, trusted } from './Net.ts';
+import { type Chips, type Scoop, scoopAt, scooped } from './Chips.ts';
+import { type Body, netOf, trusted } from './Net.ts';
 import { type Face, growSolid } from './Solid.ts';
 
 export interface Block extends Face {
@@ -39,16 +40,11 @@ export interface Block extends Face {
 	round?: number;
 	/** holes for pegs and nails: where each is, along and across from the middle, and their radius, metres */
 	holes?: { at: readonly ( readonly [ number, number ] )[]; radius: number };
-	/** what its edges have lost: chips on a metre of edge, how deep one goes, metres, the small ones being the many, and how many times as long as deep; the share of its corners that are gone, and how deep; the share of the parts that have lost an end */
-	chips: { per: number; deep: Span; long: Span; corners: number; corner: Span; broken?: number };
+	/** what its edges have lost, the share of its corners that are gone, and how deep; the share of the parts that have lost an end */
+	chips: Chips & { corners: number; corner: Span; broken?: number };
 }
 
 interface Plane { x: number; y: number; z: number; far: number }
-/** a ball that takes a scoop out of the edge, ragged by `rag` in waves of `wave` metres */
-interface Chip { x: number; y: number; z: number; r: number; rag: number; wave: number; own: number }
-
-/** the chips are looked up by cells of this size, metres */
-const CELL = 0.012;
 
 /** The box that what lies inside all the planes fills: from corner to corner, each where three of them meet. */
 function boxOf( planes: readonly Plane[] ): [ Vec, Vec ] {
@@ -127,15 +123,9 @@ function planesOf( n: Block, half: Vec, rng: Rng ): Plane[] {
 }
 
 /** The scoops out of its edges and corners. */
-function chipsOf( n: Block, half: Vec, rng: Rng ): Chip[] {
+function chipsOf( n: Block, half: Vec, rng: Rng ): Scoop[] {
 
-	const out: Chip[] = [], { per, deep, long, corners, corner } = n.chips, scoop = ( at: Vec, way: Vec, d: number, wide: number ) => {
-
-		// (a ball that takes `d` off the edge and is `wide` across there)
-		const r = Math.max( d, ( wide * wide / 4 + d * d ) / ( 2 * d ) ), k = r - d;
-		out.push( { x: at[ 0 ] + way[ 0 ] * k, y: at[ 1 ] + way[ 1 ] * k, z: at[ 2 ] + way[ 2 ] * k, r, rag: 0.34 * d, wave: Math.max( 0.004, 0.3 * wide ), own: rng() * 100 } );
-
-	};
+	const out: Scoop[] = [], { per, deep, long, corners, corner } = n.chips;
 	for ( let axis = 0; axis < 3; axis ++ ) for ( const s of [ 1, - 1 ] ) for ( const t of [ 1, - 1 ] ) {
 
 		const a = ( axis + 1 ) % 3, b = ( axis + 2 ) % 3;
@@ -149,7 +139,7 @@ function chipsOf( n: Block, half: Vec, rng: Rng ): Chip[] {
 			way[ a ] = s * tilt;
 			way[ b ] = t * ( 1 - tilt );
 			way[ axis ] = 0.25 * gauss( rng );
-			scoop( at, unit( way ), d, d * mix( long[ 0 ], long[ 1 ], rng() ) );
+			out.push( scoopAt( at, unit( way ), d, d * mix( long[ 0 ], long[ 1 ], rng() ), rng ) );
 
 		}
 
@@ -157,7 +147,7 @@ function chipsOf( n: Block, half: Vec, rng: Rng ): Chip[] {
 	for ( const x of [ 1, - 1 ] ) for ( const y of [ 1, - 1 ] ) for ( const z of [ 1, - 1 ] ) if ( rng() < corners ) {
 
 		const d = mix( corner[ 0 ], corner[ 1 ], rng() ** 2 );
-		scoop( [ x * half[ 0 ], y * half[ 1 ], z * half[ 2 ] ], unit( [ x * ( 0.3 + rng() ), y * ( 0.3 + rng() ), z * ( 0.3 + rng() ) ] ), d, d * mix( 3, 6, rng() ) );
+		out.push( scoopAt( [ x * half[ 0 ], y * half[ 1 ], z * half[ 2 ] ], unit( [ x * ( 0.3 + rng() ), y * ( 0.3 + rng() ), z * ( 0.3 + rng() ) ] ), d, d * mix( 3, 6, rng() ), rng ) );
 
 	}
 	return out;
@@ -177,23 +167,7 @@ function breakOf( n: Block, half: Vec, rng: Rng ): ( ( x: number, y: number, z: 
 export function growBlock( mesh: GrownMesh, n: Block, seed: number ): void {
 
 	const rng = mulberry32( seed ), own = rng() * 200, half = n.size.map( ( s ) => s / 2 * ( 1 + n.differ * Math.max( - 2, Math.min( 2, gauss( rng ) ) ) ) ) as Vec, planes = planesOf( n, half, rng ), chips = chipsOf( n, half, rng ), broken = breakOf( n, half, rng );
-	const bow = n.bowed * gauss( rng ), bowed = 0.5 * n.bowed * gauss( rng ), twist = n.twisted * gauss( rng ) / 2, { bent, round, ragged, holes } = n, cells = new Map<number, Chip[]>();
-	const cellOf = ( x: number, y: number, z: number ) => ( Math.floor( x / CELL ) + 512 ) * 1048576 + ( Math.floor( y / CELL ) + 512 ) * 1024 + Math.floor( z / CELL ) + 512;
-	for ( const c of chips ) {
-
-		// (in every cell from which the net might miss it, and only where it can reach into the block)
-		const reach = c.r + c.rag + trusted( n.fine ), low = [ c.x, c.y, c.z ].map( ( v, a ) => Math.max( v - reach, - half[ a ] - CELL ) ), high = [ c.x, c.y, c.z ].map( ( v, a ) => Math.min( v + reach, half[ a ] + CELL ) );
-		for ( let x = Math.floor( low[ 0 ] / CELL ); x <= Math.floor( high[ 0 ] / CELL ); x ++ ) for ( let y = Math.floor( low[ 1 ] / CELL ); y <= Math.floor( high[ 1 ] / CELL ); y ++ ) for ( let z = Math.floor( low[ 2 ] / CELL ); z <= Math.floor( high[ 2 ] / CELL ); z ++ ) {
-
-			// (a cell all of which lies outside the ball has none of it)
-			if ( Math.hypot( ( x + 0.5 ) * CELL - c.x, ( y + 0.5 ) * CELL - c.y, ( z + 0.5 ) * CELL - c.z ) > reach + 0.87 * CELL ) continue;
-			const k = ( x + 512 ) * 1048576 + ( y + 512 ) * 1024 + z + 512, list = cells.get( k );
-			if ( list ) list.push( c );
-			else cells.set( k, [ c ] );
-
-		}
-
-	}
+	const bow = n.bowed * gauss( rng ), bowed = 0.5 * n.bowed * gauss( rng ), twist = n.twisted * gauss( rng ) / 2, { bent, round, ragged, holes } = n, chipped = scooped( chips, half.map( ( h ) => - h ) as Vec, half, trusted( n.fine ) );
 
 	/** The place a point had before the part was bent, bowed and twisted, and how far round the former it lay. */
 	const q = [ 0, 0, 0, 0 ], flat = ( x: number, y: number, z: number ) => {
@@ -240,18 +214,7 @@ export function growBlock( mesh: GrownMesh, n: Block, seed: number ): void {
 		return d;
 
 	};
-	const lost = ( x: number, y: number, z: number ) => {
-
-		let d = broken ? broken( x, y, z ) : - Infinity;
-		for ( const c of cells.get( cellOf( x, y, z ) ) ?? [] ) {
-
-			const { wave: w, own: o } = c;
-			d = Math.max( d, c.r - Math.hypot( x - c.x, y - c.y, z - c.z ) + c.rag * ( noise3( x / w + o, y / w, z / w ) + 0.45 * noise3( x / w * 2.7, y / w * 2.7 + o, z / w * 2.7 ) ) );
-
-		}
-		return d;
-
-	};
+	const lost = ( x: number, y: number, z: number ) => broken ? Math.max( broken( x, y, z ), chipped( x, y, z ) ) : chipped( x, y, z );
 	const body: Body = ( x, y, z ) => {
 
 		flat( x, y, z );
@@ -261,7 +224,7 @@ export function growBlock( mesh: GrownMesh, n: Block, seed: number ): void {
 	};
 	const room = 0.004 + 2 * ( Math.abs( bow ) + Math.abs( bowed ) ) + Math.abs( twist ) * Math.max( half[ 1 ], half[ 2 ] ), far = bent ? bent.radius * ( 1 + bent.narrows / 2 ) : 0, wide = bent ? ( far + half[ 1 ] ) * Math.sin( Math.min( Math.PI / 2, half[ 2 ] / bent.radius ) ) : half[ 2 ], down = bent ? Math.min( - half[ 1 ], ( far - half[ 1 ] ) * Math.cos( Math.min( Math.PI, half[ 2 ] / bent.radius ) ) - far ) : - half[ 1 ];
 	growSolid( mesh, n, {
-		body, half, low: [ - half[ 0 ] - room, down - room, - wide - room ], high: [ half[ 0 ] + room, half[ 1 ] + room, wide + room ],
+		half, net: netOf( body, [ - half[ 0 ] - room, down - room, - wide - room ], [ half[ 0 ] + room, half[ 1 ] + room, wide + room ], n.fine ),
 		at: ( x, y, z, look, to ) => {
 
 			flat( x, y, z );

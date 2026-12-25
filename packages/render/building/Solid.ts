@@ -1,16 +1,21 @@
 // The face of a part that has no grain: brick, tile, stone, dried earth, lime, iron.
 //
-// A shape says how far outside it a point lies, where a point of its face lay before the part was bent,
-// and how much of that place is a break. The mesh is a net drawn over it (Net.ts), and all that a face
-// has is worked out once a point: on what the maker finished lie the marks of the tool, the mould or
-// the hand (Marks.ts), on a break the roughness of what broke; over both the cracks, the sand it was
-// dusted with, the straw in it. How a face is worn and what colour it takes from that are the ground's
+// A shape is a net over its face (Net.ts, or laid out as a sheet, Sheet.ts) and says where a point of
+// that lay before the part was bent, and how much of the place is a break. All that a face has is worked
+// out once a point: on what the maker finished lie the marks of the tool, the mould or the hand
+// (Marks.ts), on a break the roughness of what broke; over both the cracks, the sand it was dusted with,
+// the straw in it. How a face is worn and what colour it takes from that are the ground's
 // own rules for a stone (ground/Relief.ts, ground/Skin.ts), so a wall and the rock it was broken from
 // are of one kind.
 //
+// Over the face may lie coats: a glaze, gesso under lacquer, leaf of gold, a red wash over white lime.
+// Each has a thickness and a skin of its own, cracks by itself and comes off in flakes, and none stays
+// where the one under it has gone. The outermost may be painted.
+//
 // The colours are in the mesh: a vertex's `tone` is what the dry part reflects, linear, and how rough
 // it is; its `uv` how low it lies against the face round it (0.5 even, 1 deep in a hollow, 0 on an edge)
-// and how much of a break it is.
+// and how much of its finish is gone: of a plain part how much of a break it is, of a coated one how far
+// its outermost coat has come off, or on a painted one how far from gold its colour is.
 import { mulberry32, noise3, smoothstep } from '../util/noise.ts';
 import { chance } from '../ground/Mass.ts';
 import { type ReliefNumbers, relief } from '../ground/Relief.ts';
@@ -20,7 +25,22 @@ import { type Vec, cross, gauss, mix, squareTo, unit } from '../vegetation/grown
 import type { GrownMesh, SurfaceMesh } from '../vegetation/grown/GrownMesh.ts';
 import type { Span } from '../vegetation/grown/Ring.ts';
 import { type Mark, type Side, markAt } from './Marks.ts';
-import { type Body, lookOf, netOf, sunkIn } from './Net.ts';
+import { type Net, lookOf, sunkIn } from './Net.ts';
+
+/** A coat over what a part is made of. */
+export interface Layer {
+	/** how thick it lies, metres */
+	thick: number;
+	skin: SkinNumbers;
+	/** what is gone of it: the share of the face, the size of a flake, the length over which the bare places gather, metres; how ragged a flake's rim is, 0 to 1 ( 0.5 without it ); how much sooner it goes from what stands out than from what lies low, and at an edge */
+	off: { share: number; flake: number; length: number; ragged?: number; rubbed?: number };
+	/** its own cracks, right through it, as the body's */
+	cracks?: { size: number; wide: number; share: number; even?: number };
+	/** how much of what stands out and lies in under it it evens out, 0 to 1: plaster takes the axe's scars in a post, paint shows every grain */
+	levels?: number;
+	/** it ran while it was soft: the colour where it gathered in the hollows, and where it is thin on what stands out */
+	ran?: { low: Rgb; high: Rgb };
+}
 
 /** What a solid part is made of and how it was finished. */
 export interface Face {
@@ -30,8 +50,8 @@ export interface Face {
 	face: ReliefNumbers;
 	torn: ReliefNumbers;
 	marks: readonly Mark[];
-	/** the cracks of drying, of the fire or of a blow: the size of the pieces between them, how wide and how deep the widest are, metres, and how much of the part has any, 0 to 1 */
-	cracks?: { size: number; wide: number; deep: number; share: number };
+	/** the cracks of drying, of the fire or of a blow: the size of the pieces between them, how wide and how deep the widest are, metres, how much of the part has any, 0 to 1, and over how far one keeps its width, metres ( 0.011 without it: clay opens and shuts at every grain ) */
+	cracks?: { size: number; wide: number; deep: number; share: number; even?: number };
 	/** coarse sand the clay was dusted with: how far apart its grains are, how large one is, metres, their colour, and how much of the part has any */
 	grit?: { every: number; size: number; colour: Rgb; share: number };
 	/** chopped straw in the earth: stalks on a square metre of its face, how long and how wide one is, metres, and their colours */
@@ -41,19 +61,28 @@ export interface Face {
 	burnt?: { colour: Rgb; share: number; shaded: number };
 	/** the colour of a fresh break, and how much of it is left, 0 to 1 */
 	fresh: { colour: Rgb; share: number };
+	/** what stands out of its face has been rubbed down before it was coated: over how many metres, and how much of it, 0 to 1 */
+	rubbed?: readonly { reach: number; share: number }[];
+	/** its coats, the lowest first */
+	layers?: readonly Layer[];
 	/** metres between two points of its mesh */
 	fine: number;
 }
 
 export interface Shape {
-	body: Body;
-	/** the box it lies in */
-	low: Vec;
-	high: Vec;
+	net: Net;
 	/** half its size as it lay before it was bent: its marks lie on the six sides of that */
 	half: Vec;
-	/** Fills `to` with where a point of its face lay then ( 0 to 2 ), the way the face looked there ( 3 to 5 ), and how much of a break ( 6 ) and how worn ( 7 ) it is, both 0 to 1. */
-	at: ( x: number, y: number, z: number, look: Readonly<Vec>, to: Float64Array ) => void;
+	/** Fills `to` with where a point of its face lay then ( 0 to 2 ), the way the face looked there ( 3 to 5 ), and how much of a break ( 6 ) and how worn ( 7 ) it is, both 0 to 1. `p`: which point of the net it is. */
+	at: ( x: number, y: number, z: number, look: Readonly<Vec>, to: Float64Array, p: number ) => void;
+	/** a part that is round about x: the radius its way round is measured on. The marks of its sides then lie along x and round it */
+	round?: number;
+	/** Fills `to` with the painting on its outermost coat at a point of its face: the colour there ( 0 to 2 ), how much of it is gold ( 3 ) and how much of the place it covers ( 4 ). */
+	paint?: ( x: number, y: number, z: number, look: Readonly<Vec>, to: Float64Array ) => void;
+	/** how much sooner than elsewhere its coats have gone from a place, by itself 0: at the foot of a wall, where hands touch it */
+	bare?: ( x: number, y: number, z: number ) => number;
+	/** it lies here as it was laid out, and will stand on a wall, z down that: how far above the wall's foot its middle comes, metres. Rain then runs down it, and what keeps to a height ( `from`, `to` ) counts from that foot */
+	stands?: number;
 }
 
 /** the faces, by the axis they look along: which marks each bears, and which way its `u` and `v` run */
@@ -93,7 +122,7 @@ function cracked( n: NonNullable<Face[ 'cracks' ]>, x: number, y: number, z: num
 	// (not every border has parted, and one that has is wide in one place and shut in the next)
 	const pair = chance( mine ^ other, 4 );
 	if ( pair > 0.62 ) return 0;
-	const wide = here * n.wide * ( 0.15 + 0.95 * ( pair / 0.62 ) ** 3 ) * Math.max( 0, 0.75 + 1.1 * noise3( x / 0.011, y / 0.011, z / 0.011 + own ) ), off = 0.5 * ( b - a ) * n.size;
+	const { even = 0.011 } = n, wide = here * n.wide * ( 0.15 + 0.95 * ( pair / 0.62 ) ** 3 ) * Math.max( 0, 0.75 + 1.1 * noise3( x / even, y / even, z / even + own ) ), off = 0.5 * ( b - a ) * n.size;
 	return Math.max( 0, 1 - off / ( 0.5 * wide + 0.6 * fine ) ) * Math.min( 1, wide / ( 0.8 * fine ) );
 
 }
@@ -135,16 +164,51 @@ function kilned( n: Face, half: Vec, seed: number ): ( at: Float64Array ) => num
 
 }
 
+/** How far a coat has gone at a place, metres to where it still lies: above 0 where the part is bare. It goes by whole flakes, each round its own middle. */
+function flaked( n: Layer, seed: number ): ( x: number, y: number, z: number, sooner: number ) => number {
+
+	const { share, flake, length, ragged = 0.5 } = n.off, own = chance( seed, 3 ) * 200, w = 0.3 * flake, known = new Map<number, number>();
+	/** how surely a flake is gone, by its cell */
+	const gone = ( i: number, j: number, k: number, h: number ) => {
+
+		const id = ( ( i + 4096 ) * 8192 + j + 4096 ) * 8192 + k + 4096, had = known.get( id );
+		if ( had !== undefined ) return had;
+		const g = 0.9 * noise3( i * flake / length + own, j * flake / length, k * flake / length - own ) + 0.35 * noise3( i * flake / length * 3.1, j * flake / length * 3.1 + own, k * flake / length * 3.1 ) + 0.3 * ( chance( h, 9 ) - 0.5 ) + 1.1 * ( share - 0.5 );
+		known.set( id, g );
+		return g;
+
+	};
+	return ( x, y, z, sooner ) => {
+
+		if ( share <= 0 ) return - flake;
+		const rag = ( o: number ) => ragged * w * ( noise3( x / w / 1.7 + o, y / w / 1.7, z / w / 1.7 + own ) + 0.5 * noise3( x / w * 1.9, y / w * 1.9 + o, z / w * 1.9 + own ) );
+		const X = ( x + rag( 0 ) ) / flake, Y = ( y + rag( 5.7 ) ) / flake, Z = ( z + rag( 11.3 ) ) / flake, I = Math.floor( X ), J = Math.floor( Y ), K = Math.floor( Z );
+		let kept = 1.5, lost = 1.5;
+		for ( let k = K - 1; k <= K + 1; k ++ ) for ( let j = J - 1; j <= J + 1; j ++ ) for ( let i = I - 1; i <= I + 1; i ++ ) {
+
+			const h = key( i, j, k, seed ), d = Math.hypot( i + chance( h, 1 ) - X, j + chance( h, 2 ) - Y, k + chance( h, 3 ) - Z );
+			if ( gone( i, j, k, h ) + sooner > 0 ) lost = Math.min( lost, d );
+			else kept = Math.min( kept, d );
+
+		}
+		return ( kept - lost ) / 2 * flake;
+
+	};
+
+}
+
 /** Round a stalk of straw that was trodden flat, across and up, as shares of its half width. */
 const STALK = [ [ - 1, 0 ], [ 0, 0.4 ], [ 1, 0 ], [ 0, - 0.4 ] ] as const;
 
 /** Stalks of straw in the face. A stalk is stiff and straight: where the face is uneven it goes under and comes out again, and here and there an end stands off. The hand that smoothed the top pressed them in there; on the sides they lie bare, in tufts. */
-function strawed( out: SurfaceMesh, n: NonNullable<Face[ 'straw' ]>, points: Float64Array, looks: Float64Array, half: Vec, area: number, own: number, seed: number ): void {
+function strawed( out: SurfaceMesh, n: NonNullable<Face[ 'straw' ]>, points: Float64Array, looks: Float64Array, half: Vec, area: number, own: number, seed: number, hidden?: Uint8Array ): void {
 
 	const rng = mulberry32( seed + 91 ), count = points.length / 3;
 	for ( let s = Math.round( n.per * area ); s > 0; s -- ) {
 
-		const c = 3 * Math.floor( rng() * count ), at: Vec = [ points[ c ], points[ c + 1 ], points[ c + 2 ] ], up: Vec = [ looks[ c ], looks[ c + 1 ], looks[ c + 2 ] ], here = noise3( at[ 0 ] / 0.05 + own, at[ 1 ] / 0.05, at[ 2 ] / 0.05 ) + 0.5 * noise3( at[ 0 ] / 0.02, at[ 1 ] / 0.02 + own, at[ 2 ] / 0.02 );
+		const c = 3 * Math.floor( rng() * count );
+		if ( hidden?.[ c / 3 ] ) continue;
+		const at: Vec = [ points[ c ], points[ c + 1 ], points[ c + 2 ] ], up: Vec = [ looks[ c ], looks[ c + 1 ], looks[ c + 2 ] ], here = noise3( at[ 0 ] / 0.05 + own, at[ 1 ] / 0.05, at[ 2 ] / 0.05 ) + 0.5 * noise3( at[ 0 ] / 0.02, at[ 1 ] / 0.02 + own, at[ 2 ] / 0.02 );
 		if ( here < 0.55 * rng() - 0.3 + 0.55 * smoothstep( 0.4, 0.9, Math.abs( up[ 1 ] ) ) ) continue;
 		// (trodden and pressed flat: more of them lie level than stand)
 		const way = unit( squareTo( [ gauss( rng ), 0.45 * gauss( rng ), gauss( rng ) ], up ) ), side = unit( cross( way, up ) ), grown = mix( n.long[ 0 ], n.long[ 1 ], rng() ** 1.7 );
@@ -177,19 +241,97 @@ function strawed( out: SurfaceMesh, n: NonNullable<Face[ 'straw' ]>, points: Flo
 
 }
 
-export function growSolid( mesh: GrownMesh, n: Face, shape: Shape, seed: number ): void {
+interface Bared { points: Float64Array; normals: Float64Array; faces: Uint32Array; moved: Float64Array; torn: Float32Array; own: number; /** how far each point stands out of the form it was finished to, or lies in: what a coat may even out */ proud?: Float32Array }
 
-	const { half } = shape, own = chance( seed, 77 ) * 200, { points, normals, faces } = netOf( shape.body, shape.low, shape.high, n.fine ), count = points.length / 3, at = new Float64Array( 8 ), hot = kilned( n, half, seed );
-	const torn = new Float32Array( count ), split = new Float32Array( count ), sand = new Float32Array( count ), heat = new Float32Array( count ), moved = new Float64Array( points.length );
+/** Lays a part's coats on it: moves its points out by what is left of each, and returns what gives a point the colour and the roughness of what lies uppermost there, and says how much of the finish is gone. */
+function coated( n: Face, shape: Shape, { points, normals, faces, moved, torn, own, proud }: Bared, seed: number ): ( p: number, spot: Spot, it: Float64Array ) => number {
+
+	const layers = n.layers!, count = points.length / 3, low = sunkIn( moved, lookOf( moved, faces ), Math.max( 0.004, 3.5 * n.fine ) ), lies = layers.map( () => new Float32Array( count ) ), split = layers.map( ( l ) => l.cracks ? new Float32Array( count ) : null ), gone = layers.map( ( l, k ) => flaked( l, seed + 611 + 97 * k ) );
+	const edge = 0.45 * n.fine, painted = shape.paint ? new Float32Array( count * 5 ) : null, colours = new Float64Array( 5 );
+	let gilt = false;
 	for ( let p = 0; p < count; p ++ ) {
 
-		shape.at( points[ p * 3 ], points[ p * 3 + 1 ], points[ p * 3 + 2 ], [ normals[ p * 3 ], normals[ p * 3 + 1 ], normals[ p * 3 + 2 ] ], at );
+		// (nothing is left of them on a break)
+		let left = 1 - torn[ p ], up = 0, uneven = proud ? proud[ p ] : 0;
+		const sooner = shape.bare?.( points[ p * 3 ], points[ p * 3 + 1 ], points[ p * 3 + 2 ] ) ?? 0, x = moved[ p * 3 ], y = moved[ p * 3 + 1 ], z = moved[ p * 3 + 2 ];
+		layers.forEach( ( l, k ) => {
+
+			if ( left <= 0 ) return;
+			left *= smoothstep( edge, - edge, gone[ k ]( x, y, z, sooner - ( l.off.rubbed ?? 0 ) * low[ p ] * 2 ) );
+			lies[ k ][ p ] = left;
+			let c = 0;
+			if ( l.cracks ) c = split[ k ]![ p ] = left * cracked( { ...l.cracks, deep: 0 }, x, y, z, own + 17 * k, seed + 733 + 31 * k, n.fine );
+			up += l.thick * left * ( 1 - c );
+			if ( ! l.levels ) return;
+			// (it lies thicker in a hollow, and thinner on what stands out, but never bares that)
+			const fills = Math.max( - 0.8 * l.thick, - uneven * l.levels ) * left;
+			up += fills;
+			uneven += fills;
+
+		} );
+		if ( painted ) {
+
+			shape.paint!( points[ p * 3 ], points[ p * 3 + 1 ], points[ p * 3 + 2 ], [ normals[ p * 3 ], normals[ p * 3 + 1 ], normals[ p * 3 + 2 ] ], colours );
+			painted.set( colours, 5 * p );
+			gilt ||= colours[ 3 ] * colours[ 4 ] > 0;
+
+		}
+		for ( let k = 0; k < 3; k ++ ) moved[ p * 3 + k ] += up * normals[ p * 3 + k ];
+
+	}
+	const skins = layers.map( ( l, k ) => skinOf( l.skin, seed + 211 * ( k + 1 ), shape.stands === undefined ? undefined : 0 ) ), own6 = new Float64Array( 6 ), last = layers.length - 1;
+	return ( p, spot, it ) => {
+
+		const crack = spot.crack;
+		layers.forEach( ( l, k ) => {
+
+			const left = lies[ k ][ p ];
+			if ( left <= 0 ) return;
+			spot.crack = Math.min( 1, 1.3 * ( split[ k ]?.[ p ] ?? 0 ) );
+			skins[ k ]( spot, own6 );
+			if ( l.ran ) for ( let c = 0; c < 3; c ++ ) own6[ c ] *= mix( 1, spot.hollow[ 0 ] > 0 ? l.ran.low[ c ] : l.ran.high[ c ], Math.min( 1, 1.6 * Math.abs( spot.hollow[ 0 ] ) ) );
+			// (a painter's colour takes the place of the coat's own, but not of what has settled on it)
+			if ( painted && k === last ) {
+
+				const plain = l.skin.beds[ 0 ], cover = painted[ 5 * p + 4 ];
+				for ( let c = 0; c < 3; c ++ ) own6[ c ] = mix( own6[ c ], painted[ 5 * p + c ] * own6[ c ] / plain[ c ], cover );
+				own6[ 3 ] = mix( own6[ 3 ], GOLD, painted[ 5 * p + 3 ] * cover );
+
+			}
+			for ( let c = 0; c < 4; c ++ ) it[ c ] = mix( it[ c ], own6[ c ], left );
+
+		} );
+		spot.crack = crack;
+		// (where there is gold the finish is the gold's; a painting without any, a glaze, is finished all over)
+		return 1 - lies[ last ][ p ] * ( gilt ? painted![ 5 * p + 3 ] * painted![ 5 * p + 4 ] : 1 );
+
+	};
+
+}
+
+/** how rough leaf of gold is where it was laid well */
+const GOLD = 0.34;
+
+export function growSolid( mesh: GrownMesh, n: Face, shape: Shape, seed: number ): void {
+
+	const { half } = shape, own = chance( seed, 77 ) * 200, { points, normals, faces } = shape.net, count = points.length / 3, at = new Float64Array( 8 ), hot = kilned( n, half, seed );
+	const torn = new Float32Array( count ), split = new Float32Array( count ), sand = new Float32Array( count ), heat = new Float32Array( count ), moved = new Float64Array( points.length ), uneven = n.layers?.some( ( l ) => l.levels ) ? new Float32Array( count ) : undefined;
+	for ( let p = 0; p < count; p ++ ) {
+
+		shape.at( points[ p * 3 ], points[ p * 3 + 1 ], points[ p * 3 + 2 ], [ normals[ p * 3 ], normals[ p * 3 + 1 ], normals[ p * 3 + 2 ] ], at, p );
 		const [ a, b, c, nx, ny, nz, cut, worn ] = at;
 		let d = 0;
 		if ( cut < 1 ) {
 
 			d += ( 1 - cut ) * relief( n.face, seed, a, b, c, b, n.fine, 0.5 * worn );
-			const w = [ nx ** 6, ny ** 6, nz ** 6 ], sum = w[ 0 ] + w[ 1 ] + w[ 2 ];
+			// (the sides of a round part are one face, unrolled)
+			if ( shape.round && n.marks.length ) {
+
+				const share = 1 - nx ** 6, way = Math.atan2( c, b ) * shape.round;
+				if ( share > 0.02 ) n.marks.forEach( ( m, k ) => { if ( m.on.includes( 'sides' ) ) d += ( 1 - cut ) * share * markAt( m, a, way, half[ 0 ], Math.PI * shape.round!, seed + 1009 * k ); } );
+
+			}
+			const w = [ nx ** 6, shape.round ? 0 : ny ** 6, shape.round ? 0 : nz ** 6 ], sum = w[ 0 ] + w[ 1 ] + w[ 2 ] || 1;
 			for ( const look of LOOKS ) {
 
 				const share = w[ look.axis ] / sum;
@@ -201,6 +343,7 @@ export function growSolid( mesh: GrownMesh, n: Face, shape: Shape, seed: number 
 
 		}
 		if ( cut > 0 ) d += cut * relief( n.torn, seed + 17, a, b, c, b, n.fine, 0 );
+		if ( uneven ) uneven[ p ] = d;
 		if ( n.cracks ) d -= n.cracks.deep * ( split[ p ] = cracked( n.cracks, a, b, c, own, seed + 31, n.fine ) );
 		if ( n.grit && cut < 0.5 ) d += 0.55 * n.grit.size * ( sand[ p ] = sanded( n.grit, a, b, c, own, seed + 57 ) );
 		heat[ p ] = hot( at ) * ( 1 - 0.8 * cut );
@@ -208,13 +351,33 @@ export function growSolid( mesh: GrownMesh, n: Face, shape: Shape, seed: number 
 		for ( let k = 0; k < 3; k ++ ) moved[ p * 3 + k ] = points[ p * 3 + k ] + d * normals[ p * 3 + k ];
 
 	}
-	const look = lookOf( moved, faces ), near = sunkIn( moved, look, Math.max( 0.004, 3.5 * n.fine ) ), wide = sunkIn( moved, look, Math.max( 0.016, 10 * n.fine ) ), skin = skinOf( n.skin, seed ), it = new Float64Array( 6 ), { fresh } = n, plain = n.skin.beds.reduce( ( t, c ) => t + ( c[ 0 ] + c[ 1 ] + c[ 2 ] ) / 3, 0 ) / n.skin.beds.length;
+	for ( const { reach, share } of n.rubbed ?? [] ) {
+
+		const way = lookOf( moved, faces ), low = sunkIn( moved, way, reach );
+		for ( let p = 0; p < count; p ++ ) if ( low[ p ] < 0 ) {
+
+			const by = Math.max( - 0.7, low[ p ] ) * reach * share * ( 0.6 + 0.8 * smoothstep( - 0.4, 0.5, noise3( moved[ p * 3 ] / 0.07 + own, moved[ p * 3 + 1 ] / 0.07, moved[ p * 3 + 2 ] / 0.07 ) ) );
+			for ( let k = 0; k < 3; k ++ ) moved[ p * 3 + k ] += by * way[ p * 3 + k ];
+
+		}
+
+	}
+	const coats = n.layers ? coated( n, shape, { points, normals, faces, moved, torn, own, proud: uneven }, seed ) : null, look = lookOf( moved, faces ), near = sunkIn( moved, look, Math.max( 0.004, 3.5 * n.fine ) ), wide = sunkIn( moved, look, Math.max( 0.016, 10 * n.fine ) ), skin = skinOf( n.skin, seed, shape.stands === undefined ? undefined : 0 ), it = new Float64Array( 6 ), { fresh } = n, plain = n.skin.beds.reduce( ( t, c ) => t + ( c[ 0 ] + c[ 1 ] + c[ 2 ] ) / 3, 0 ) / n.skin.beds.length;
+	// (straw in the earth is not seen through what was laid over it)
+	const hidden = coats && n.straw ? new Uint8Array( count ) : undefined;
 	const spot: Spot = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, hollow: [ 0, 0, 0 ], across: 0, block: Math.floor( chance( seed, 5 ) * 1e9 ), piece: Math.floor( chance( seed, 6 ) * 1e9 ), worn: 0, crack: 0, wet: 0, cell: n.fine }, out = mesh.surface( n.surface ), first = out.count;
 	for ( let p = 0; p < count; p ++ ) {
 
 		const P: Vec = [ moved[ p * 3 ], moved[ p * 3 + 1 ], moved[ p * 3 + 2 ] ], N: Vec = [ look[ p * 3 ], look[ p * 3 + 1 ], look[ p * 3 + 2 ] ];
 		[ spot.x, spot.y, spot.z ] = P;
 		[ spot.nx, spot.ny, spot.nz ] = [ normals[ p * 3 ], normals[ p * 3 + 1 ], normals[ p * 3 + 2 ] ];
+		spot.across = P[ 1 ];
+		if ( shape.stands !== undefined ) {
+
+			[ spot.y, spot.z ] = [ shape.stands - P[ 2 ], P[ 1 ] ];
+			[ spot.ny, spot.nz ] = [ - normals[ p * 3 + 2 ], normals[ p * 3 + 1 ] ];
+
+		}
 		spot.hollow[ 0 ] = 1.6 * near[ p ];
 		spot.hollow[ 1 ] = 1.4 * wide[ p ];
 		spot.worn = smoothstep( 0.05, 0.4, - spot.hollow[ 1 ] );
@@ -224,7 +387,10 @@ export function growSolid( mesh: GrownMesh, n: Face, shape: Shape, seed: number 
 		if ( n.burnt ) for ( let k = 0; k < 3; k ++ ) it[ k ] = mix( it[ k ], n.burnt.colour[ k ] * shade, heat[ p ] );
 		if ( n.grit ) for ( let k = 0; k < 3; k ++ ) it[ k ] = mix( it[ k ], n.grit.colour[ k ], smoothstep( 0.1, 0.5, sand[ p ] ) );
 		const f = fresh.share * torn[ p ] * ( 1 - 0.8 * Math.max( 0, spot.hollow[ 0 ] ) ) * ( 0.75 + 0.5 * noise3( P[ 0 ] / 0.012, P[ 1 ] / 0.012, P[ 2 ] / 0.012 + own ) );
-		out.vertex( P, N, Math.max( 0, Math.min( 1, 0.5 + 0.5 * ( 0.7 * spot.hollow[ 0 ] + 0.6 * spot.hollow[ 1 ] ) ) ), torn[ p ], [ mix( it[ 0 ], fresh.colour[ 0 ], f ), mix( it[ 1 ], fresh.colour[ 1 ], f ), mix( it[ 2 ], fresh.colour[ 2 ], f ), it[ 3 ] ], 0, 0, 0 );
+		for ( let k = 0; k < 3; k ++ ) it[ k ] = mix( it[ k ], fresh.colour[ k ], f );
+		const bare = coats ? coats( p, spot, it ) : torn[ p ];
+		if ( hidden && torn[ p ] < 0.5 && bare < 0.5 ) hidden[ p ] = 1;
+		out.vertex( P, N, Math.max( 0, Math.min( 1, 0.5 + 0.5 * ( 0.7 * spot.hollow[ 0 ] + 0.6 * spot.hollow[ 1 ] ) ) ), bare, [ it[ 0 ], it[ 1 ], it[ 2 ], it[ 3 ] ], 0, 0, 0 );
 
 	}
 	// (each piece is parted along the shorter of its two ways across, so that an edge runs along the triangles)
@@ -237,6 +403,6 @@ export function growSolid( mesh: GrownMesh, n: Face, shape: Shape, seed: number 
 		area += 0.5 * Math.sqrt( u * v );
 
 	}
-	if ( n.straw ) strawed( out, n.straw, moved, look, half, area, own, seed );
+	if ( n.straw ) strawed( out, n.straw, moved, look, half, area, own, seed, hidden );
 
 }

@@ -8,7 +8,7 @@
 // that one lies bare.
 import { mulberry32, noise3, smax, smoothstep } from '../util/noise.ts';
 import type { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
-import type { Body } from './Net.ts';
+import { type Body, netOf } from './Net.ts';
 import { type Face, growSolid } from './Solid.ts';
 
 export interface Coat extends Face {
@@ -65,8 +65,7 @@ export function growCoat( mesh: GrownMesh, n: Coat, wide: number, high: number, 
 	const slab: Body = ( x, y, z ) => Math.max( y - read( face, x, z ), - y, Math.abs( x ) - wide / 2, Math.abs( z ) - high / 2 );
 	const most = thick + 1.4 * waves.high + 0.003;
 	growSolid( mesh, n, {
-		half: [ wide / 2, thick, high / 2 ], low: [ - wide / 2, - 0.002, - high / 2 ], high: [ wide / 2, most, high / 2 ],
-		body: ( x, y, z ) => smax( slab( x, y, z ), read( lost, x, z ), edge ),
+		half: [ wide / 2, thick, high / 2 ], stands: high / 2, net: netOf( ( x, y, z ) => smax( slab( x, y, z ), read( lost, x, z ), edge ), [ - wide / 2, - 0.002, - high / 2 ], [ wide / 2, most, high / 2 ], n.fine ),
 		at: ( x, y, z, look, to ) => {
 
 			to[ 0 ] = x;

@@ -8,7 +8,7 @@ import { mulberry32, noise3, smax, type Rng } from '../util/noise.ts';
 import { type Vec, gauss, mix } from '../vegetation/grown/Axis.ts';
 import type { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
 import type { Span } from '../vegetation/grown/Ring.ts';
-import type { Body } from './Net.ts';
+import { type Body, netOf } from './Net.ts';
 import { type Face, growSolid } from './Solid.ts';
 
 /** It lies along x: its point at the far end, the top of its head just before 0. */
@@ -36,7 +36,7 @@ export interface Strap extends Face {
 }
 
 const bar = ( mesh: GrownMesh, n: Face, body: Body, low: Vec, high: Vec, seed: number ) => growSolid( mesh, n, {
-	body, low, high, half: [ ( high[ 0 ] - low[ 0 ] ) / 2, ( high[ 1 ] - low[ 1 ] ) / 2, ( high[ 2 ] - low[ 2 ] ) / 2 ],
+	net: netOf( body, low, high, n.fine ), half: [ ( high[ 0 ] - low[ 0 ] ) / 2, ( high[ 1 ] - low[ 1 ] ) / 2, ( high[ 2 ] - low[ 2 ] ) / 2 ],
 	at: ( x, y, z, look, to ) => { to.set( [ x, y, z, look[ 0 ], look[ 1 ], look[ 2 ], 0, 0 ] ); },
 }, seed );
 

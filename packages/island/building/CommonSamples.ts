@@ -1,9 +1,7 @@
 // The parts every age uses, laid out to be looked at: each as it lies beside a building site.
 import { type Block, type Build, type Structure, type Timber, type Vec, Heap, growBlock, growCane, growCoat, growHook, growNail, growPane, growStrap, growTimber, hangCloth, sheafOf } from '../../render/building.ts';
 import type { COMMON } from './Common.ts';
-
-/** Something small enough to judge by itself, put up from one table of numbers: a part, or a piece of a structure. */
-export type Sample<Numbers> = ( build: Build, numbers: Numbers, seed: number ) => void;
+import type { Sample } from './Laying.ts';
 
 const NEW = { age: 0, damp: 0 };
 /** some years out in the open */

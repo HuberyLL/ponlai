@@ -1,0 +1,479 @@
+// The forms of parts that are no plain blocks: turned about their length, cut to an outline, drawn along
+// to one section, and several of these in one piece, with what is carved on each.
+//
+// Whatever its form, a part answers three questions: how far outside it a point lies (the net asks that,
+// Net.ts), where a point of its face lay before it was bent and which way the face looked there (the
+// marks of the tools ask that, Solid.ts), and what is painted there. An outline is worked out once on a
+// lattice (Drawing.ts) and read from it.
+//
+// A carving is the drawing of one side, laid on as that side is seen from outside: what it says stands
+// out is where the face lies.
+import { smax } from '../util/noise.ts';
+import type { Vec } from '../vegetation/grown/Axis.ts';
+import { type Drawn, type Paint, type Point, type Stroke, draw, laid, outlineOf, readFrom } from './Drawing.ts';
+import { type Body, trusted } from './Net.ts';
+
+/** Turned about x. Its line gives places along x with their radii, from one end to the other; with `arc` or `hollow` it is the closed line round the wall of something hollow. */
+export interface Turned {
+	kind: 'turned';
+	line: readonly Point[];
+	straight?: boolean;
+	hollow?: boolean;
+	/** it goes only so far round, radians, its middle toward y: a tile. Its marks then lie on it unrolled, `top` outside and `under` inside */
+	arc?: number;
+	/** its round is made of so many ribs with a groove between two of them, so deep, metres */
+	ribs?: { count: number; deep: number };
+}
+
+/** Cut to an outline in x and y, as thick across it as said. */
+export interface Sawn {
+	kind: 'sawn';
+	line: readonly Point[];
+	straight?: boolean;
+	thick: number;
+	holes?: readonly ( readonly Point[] )[];
+}
+
+/** Openwork: only what is drawn stands, as thick as said and as much more as the drawing is high, in front and behind. */
+export interface Pierced { kind: 'pierced'; of: readonly Stroke[]; thick: number }
+
+/** The same section all along x: its line in z and y. */
+export interface Run { kind: 'run'; line: readonly Point[]; straight?: boolean; long: number }
+
+export interface Box { kind: 'box'; size: Vec }
+
+/** A ball drawn out along the three axes. */
+export interface Ball { kind: 'ball'; size: Vec }
+
+/** A limb of something modelled: a tube that runs smoothly through some places, each with its radius. */
+export interface Limb { kind: 'limb'; line: readonly ( readonly [ x: number, y: number, z: number, radius: number ] )[]; flat?: number }
+
+export interface Joined {
+	kind: 'joined';
+	of: readonly Placed[];
+	/** how far the corner between two of them is filled, metres */
+	soft?: number;
+}
+
+export interface Placed {
+	form: Form;
+	at?: Vec;
+	/** turned about x, then y, then z, radians */
+	turn?: Vec;
+	/** mirrored front to back */
+	flip?: boolean;
+	/** it is taken out of those before it and not put to them */
+	less?: boolean;
+	soft?: number;
+	carved?: readonly Carving[];
+}
+
+export type Form = Turned | Sawn | Pierced | Run | Box | Ball | Limb | Joined;
+
+/** A drawing on one side of a form, as it is seen from there: `front` looks toward z, `top` toward y, `far` toward x; `round` goes about x, x upward. */
+export interface Carving {
+	on: 'front' | 'back' | 'top' | 'under' | 'far' | 'near' | 'round';
+	of: readonly Stroke[];
+	/** it repeats across at this distance, metres; on something round so many times about */
+	every?: number;
+	times?: number;
+	/** its colours, and which of them lies where nothing is drawn */
+	paints?: readonly Paint[];
+	ground?: number;
+}
+
+/** What a part answers. */
+export interface Lying {
+	far: Body;
+	low: Vec;
+	high: Vec;
+	/** Fills `to` with where a point of its face lay before it was bent ( 0 to 2 ) and the way the face looked there ( 3 to 5 ). */
+	at: ( x: number, y: number, z: number, look: Readonly<Vec>, to: Float64Array ) => void;
+	/** Fills `to` with the colour painted at a point of its face ( 0 to 2 ), how much of it is gold ( 3 ) and how much of the place it covers ( 4 ). */
+	paint?: ( x: number, y: number, z: number, look: Readonly<Vec>, to: Float64Array ) => void;
+	/** something round about x: the radius its way round is measured on */
+	round?: number;
+}
+
+/** What is drawn on one side, and how to read it at a place. */
+interface Cut { on: Carving[ 'on' ]; drawn: Drawn; most: number; least: number; radius: number; every: number }
+
+const smin = ( a: number, b: number, k: number ) => - smax( - a, - b, k );
+
+/** The lattice a carving is read from: as large as what is drawn, or as one repeat of it. */
+function carve( c: Carving, radius: number, step: number ): Cut {
+
+	let low: Point = [ Infinity, Infinity ], high: Point = [ - Infinity, - Infinity ];
+	for ( const s of c.of ) {
+
+		const w = ( typeof s.wide === 'number' ? s.wide : Math.max( 0, ...s.wide ?? [] ) ) + ( s.round?.wide ?? 0 ) + 3 * step;
+		for ( const [ x, y ] of s.line ) {
+
+			low = [ Math.min( low[ 0 ], x - w ), Math.min( low[ 1 ], y - w ) ];
+			high = [ Math.max( high[ 0 ], x + w ), Math.max( high[ 1 ], y + w ) ];
+
+		}
+
+	}
+	const every = c.times ? 2 * Math.PI * radius / c.times : c.every ?? 0;
+	let of = c.of;
+	if ( every ) {
+
+		low = [ - every / 2, low[ 1 ] ];
+		high = [ every / 2, high[ 1 ] ];
+		// (each stroke with its neighbours', so that one leaf lies over the next at the seam as it does within)
+		of = c.of.flatMap( ( s ) => [ - 1, 1, 0 ].flatMap( ( k ) => laid( [ s ], { at: [ k * every, 0 ] } ) ) );
+
+	}
+	const drawn = draw( of, low, high, step, c.paints, c.paints ? c.ground ?? 0 : undefined );
+	let most = 0, least = 0;
+	for ( const h of drawn.high ) {
+
+		most = Math.max( most, h );
+		least = Math.min( least, h );
+
+	}
+	return { on: c.on, drawn, most, least, radius, every };
+
+}
+
+/** Where on its drawing a place lies: across and up. */
+function onto( c: Cut, x: number, y: number, z: number, to: Float64Array ): void {
+
+	switch ( c.on ) {
+
+		case 'front': to[ 0 ] = x; to[ 1 ] = y; break;
+		case 'back': to[ 0 ] = - x; to[ 1 ] = y; break;
+		case 'top': to[ 0 ] = x; to[ 1 ] = - z; break;
+		case 'under': to[ 0 ] = x; to[ 1 ] = z; break;
+		case 'far': to[ 0 ] = - z; to[ 1 ] = y; break;
+		case 'near': to[ 0 ] = z; to[ 1 ] = y; break;
+		case 'round': to[ 0 ] = Math.atan2( - y, z ) * c.radius; to[ 1 ] = x;
+
+	}
+	if ( c.every ) to[ 0 ] -= Math.round( to[ 0 ] / c.every ) * c.every;
+
+}
+
+/** How squarely a face that looks `look` at a place bears a carving. */
+function faces( on: Carving[ 'on' ], y: number, z: number, look: Readonly<Vec> ): number {
+
+	switch ( on ) {
+
+		case 'front': return look[ 2 ];
+		case 'back': return - look[ 2 ];
+		case 'top': return look[ 1 ];
+		case 'under': return - look[ 1 ];
+		case 'far': return look[ 0 ];
+		case 'near': return - look[ 0 ];
+		case 'round': return ( look[ 1 ] * y + look[ 2 ] * z ) / ( Math.hypot( y, z ) || 1 );
+
+	}
+
+}
+
+const plainAt: Lying[ 'at' ] = ( x, y, z, look, to ) => {
+
+	to[ 0 ] = x;
+	to[ 1 ] = y;
+	to[ 2 ] = z;
+	to[ 3 ] = look[ 0 ];
+	to[ 4 ] = look[ 1 ];
+	to[ 5 ] = look[ 2 ];
+
+};
+
+/** A limb's places with more between them, on a curve through all of them; two alone stay a straight tube. */
+function smoothed( line: Limb[ 'line' ] ): Limb[ 'line' ] {
+
+	if ( line.length < 3 ) return line;
+	const out: Array<[ number, number, number, number ]> = [], near = ( i: number ) => line[ Math.max( 0, Math.min( line.length - 1, i ) ) ], steps = 5;
+	for ( let i = 0; i + 1 < line.length; i ++ ) for ( let k = 0; k < steps; k ++ ) {
+
+		const t = k / steps, [ a, b, c, d ] = [ near( i - 1 ), near( i ), near( i + 1 ), near( i + 2 ) ];
+		out.push( [ 0, 1, 2, 3 ].map( ( e ) => 0.5 * ( 2 * b[ e ] + ( c[ e ] - a[ e ] ) * t + ( 2 * a[ e ] - 5 * b[ e ] + 4 * c[ e ] - d[ e ] ) * t * t + ( 3 * b[ e ] - a[ e ] - 3 * c[ e ] + d[ e ] ) * t ** 3 ) ) as [ number, number, number, number ] );
+
+	}
+	const last = line[ line.length - 1 ];
+	out.push( [ last[ 0 ], last[ 1 ], last[ 2 ], last[ 3 ] ] );
+	return out;
+
+}
+
+const boxOf = ( line: readonly Point[] ): [ Point, Point ] => [ [ Math.min( ...line.map( ( p ) => p[ 0 ] ) ), Math.min( ...line.map( ( p ) => p[ 1 ] ) ) ], [ Math.max( ...line.map( ( p ) => p[ 0 ] ) ), Math.max( ...line.map( ( p ) => p[ 1 ] ) ) ] ];
+
+/** A form with nothing on it. `edge`: how far an edge between two of its faces is rounded, metres. */
+function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
+
+	const k = 1.7 * edge;
+	switch ( n.kind ) {
+
+		case 'box': {
+
+			const [ x, y, z ] = n.size.map( ( s ) => s / 2 );
+			return { low: [ - x, - y, - z ], high: [ x, y, z ], at: plainAt, far: ( a, b, c ) => {
+
+				const p = Math.abs( a ) - x, q = Math.abs( b ) - y, r = Math.abs( c ) - z;
+				// (far off a corner the greatest of the three understates it, which costs the net a little and misses nothing)
+				return smax( smax( p, q, k ), r, k );
+
+			} };
+
+		}
+		case 'ball': {
+
+			const [ x, y, z ] = n.size.map( ( s ) => s / 2 ), least = Math.min( x, y, z );
+			return { low: [ - x, - y, - z ], high: [ x, y, z ], at: plainAt, far: ( a, b, c ) => {
+
+				const u = Math.hypot( a / x, b / y, c / z ), v = Math.hypot( a / ( x * x ), b / ( y * y ), c / ( z * z ) );
+				return v < 1e-9 ? - least : u * ( u - 1 ) / v;
+
+			} };
+
+		}
+		case 'limb': {
+
+			const { flat = 1 } = n, line = smoothed( n.line ), low: Vec = [ Infinity, Infinity, Infinity ], high: Vec = [ - Infinity, - Infinity, - Infinity ];
+			for ( const p of line ) for ( let a = 0; a < 3; a ++ ) {
+
+				low[ a ] = Math.min( low[ a ], p[ a ] - p[ 3 ] );
+				high[ a ] = Math.max( high[ a ], p[ a ] + p[ 3 ] );
+
+			}
+			return { low, high, at: plainAt, far: ( x, y, z ) => {
+
+				let d = Infinity;
+				for ( let i = 0; i + 1 < line.length; i ++ ) {
+
+					const a = line[ i ], b = line[ i + 1 ], ex = b[ 0 ] - a[ 0 ], ey = b[ 1 ] - a[ 1 ], ez = b[ 2 ] - a[ 2 ], l2 = ex * ex + ey * ey + ez * ez || 1e-12, t = Math.max( 0, Math.min( 1, ( ( x - a[ 0 ] ) * ex + ( y - a[ 1 ] ) * ey + ( z - a[ 2 ] ) * ez ) / l2 ) );
+					d = Math.min( d, Math.hypot( x - a[ 0 ] - t * ex, y - a[ 1 ] - t * ey, ( z - a[ 2 ] - t * ez ) / flat ) - a[ 3 ] - t * ( b[ 3 ] - a[ 3 ] ) );
+
+				}
+				return d * Math.min( 1, flat );
+
+			} };
+
+		}
+		case 'sawn': {
+
+			const out = outlineOf( n.line, step, n.straight ), holes = ( n.holes ?? [] ).map( ( h ) => outlineOf( h, step, n.straight ) ), half = n.thick / 2, [ l, h ] = boxOf( n.line );
+			return { low: [ l[ 0 ], l[ 1 ], - half ], high: [ h[ 0 ], h[ 1 ], half ], at: plainAt, far: ( x, y, z ) => {
+
+				let d = readFrom( out, out.outside, x, y );
+				for ( const o of holes ) d = smax( d, - readFrom( o, o.outside, x, y ), 0.0005 );
+				return smax( d, Math.abs( z ) - half, k );
+
+			} };
+
+		}
+		case 'pierced': {
+
+			const { drawn, most } = carve( { on: 'front', of: n.of }, 0, step ), half = n.thick / 2, low: Vec = [ drawn.low[ 0 ], drawn.low[ 1 ], - half - most ], high: Vec = [ drawn.low[ 0 ] + ( drawn.nx - 1 ) * step, drawn.low[ 1 ] + ( drawn.ny - 1 ) * step, half + most ];
+			return { low, high, at: plainAt, far: ( x, y, z ) => smax( readFrom( drawn, drawn.outside, x, y ), Math.abs( z ) - half - readFrom( drawn, drawn.high, x, y ), k ) };
+
+		}
+		case 'run': {
+
+			const out = outlineOf( n.line, step, n.straight ), half = n.long / 2, [ l, h ] = boxOf( n.line );
+			return { low: [ - half, l[ 1 ], l[ 0 ] ], high: [ half, h[ 1 ], h[ 0 ] ], at: plainAt, far: ( x, y, z ) => smax( readFrom( out, out.outside, z, y ), Math.abs( x ) - half, k ) };
+
+		}
+		case 'turned': {
+
+			const shut = n.arc !== undefined || n.hollow, line = shut ? n.line : [ ...n.line, ...[ ...n.line ].reverse().map( ( [ x, r ] ): Point => [ x, - r ] ) ], out = outlineOf( line, step, n.straight ), [ l, h ] = boxOf( n.line ), R = h[ 1 ], { ribs, arc } = n;
+			const mid = arc === undefined ? R : ( l[ 1 ] + R ) / 2, half = arc === undefined ? 0 : arc / 2, wide = half && half < Math.PI / 2 ? R * Math.sin( half ) : R, down = half ? Math.min( R, l[ 1 ] ) * Math.cos( Math.min( Math.PI, half ) ) : - R;
+			return {
+				low: [ l[ 0 ], half ? down : - R, - wide ], high: [ h[ 0 ], R, wide ], round: arc === undefined ? R : undefined,
+				far: ( x, y, z ) => {
+
+					let r = Math.hypot( y, z );
+					if ( ribs ) r += ribs.deep * ( 1 - Math.abs( Math.sin( ribs.count * Math.atan2( - y, z ) / 2 ) ) ) ** 1.6;
+					const d = readFrom( out, out.outside, x, r );
+					// (the cut along its length runs through the middle)
+					return half ? smax( d, half <= Math.PI / 2 ? Math.abs( z ) * Math.cos( half ) - y * Math.sin( half ) : Math.min( r, ( Math.abs( Math.atan2( z, y ) ) - half ) * r ), k ) : d;
+
+				},
+				at: ! half ? plainAt : ( x, y, z, look, to ) => {
+
+					const r = Math.hypot( y, z ) || 1e-9, c = y / r, s = z / r;
+					to[ 0 ] = x;
+					to[ 1 ] = r - mid;
+					to[ 2 ] = Math.atan2( z, y ) * mid;
+					to[ 3 ] = look[ 0 ];
+					to[ 4 ] = look[ 1 ] * c + look[ 2 ] * s;
+					to[ 5 ] = look[ 2 ] * c - look[ 1 ] * s;
+
+				},
+			};
+
+		}
+
+	}
+
+}
+
+/** A form with its carvings on it. */
+function withCarvings( base: Lying, carved: readonly Carving[], step: number, fine: number ): Lying {
+
+	const cuts = carved.map( ( c ) => carve( c, c.on === 'round' ? base.round ?? Math.max( base.high[ 1 ], base.high[ 2 ] ) : 0, step ) ), most = Math.max( 0, ...cuts.map( ( c ) => c.most ) ), least = Math.min( 0, ...cuts.map( ( c ) => c.least ) ), reach = 1.6 * trusted( fine ), uv = new Float64Array( 2 );
+	const painted = cuts.filter( ( c ) => c.drawn.paint );
+	return {
+		...base, low: base.low.map( ( v ) => v - most ) as Vec, high: base.high.map( ( v ) => v + most ) as Vec,
+		far: ( x, y, z ) => {
+
+			const d = base.far( x, y, z );
+			if ( most === 0 && least === 0 ) return d;
+			// (a carving is no deeper than its deepest place: beyond that it need not be read)
+			if ( d > most + reach ) return d - most;
+			if ( d < least - reach ) return d - least;
+			let X = x, Y = y, Z = z;
+			for ( const c of cuts ) {
+
+				// (each on its own side of the part)
+				if ( c.on === 'front' && z < 0 || c.on === 'back' && z > 0 || c.on === 'top' && y < 0 || c.on === 'under' && y > 0 || c.on === 'far' && x < 0 && base.low[ 0 ] < 0 || c.on === 'near' && x > 0 && base.high[ 0 ] > 0 ) continue;
+				onto( c, x, y, z, uv );
+				const h = readFrom( c.drawn, c.drawn.high, uv[ 0 ], uv[ 1 ] );
+				if ( h === 0 ) continue;
+				if ( c.on === 'front' ) Z -= h;
+				else if ( c.on === 'back' ) Z += h;
+				else if ( c.on === 'top' ) Y -= h;
+				else if ( c.on === 'under' ) Y += h;
+				else if ( c.on === 'far' ) X -= h;
+				else if ( c.on === 'near' ) X += h;
+				else {
+
+					const r = Math.hypot( y, z ) || 1e-9, q = Math.max( 0, r - h ) / r;
+					Y *= q;
+					Z *= q;
+
+				}
+
+			}
+			return Math.max( - 0.99 * reach, Math.min( 0.99 * reach, base.far( X, Y, Z ) ) );
+
+		},
+		paint: painted.length === 0 ? base.paint : ( x, y, z, look, to ) => {
+
+			let best = 0.35, by: Cut | null = null;
+			for ( const c of painted ) {
+
+				const s = faces( c.on, y, z, look );
+				if ( s <= best ) continue;
+				best = s;
+				by = c;
+
+			}
+			to[ 4 ] = 0;
+			if ( ! by ) return;
+			onto( by, x, y, z, uv );
+			for ( let e = 0; e < 4; e ++ ) to[ e ] = readFrom( by.drawn, by.drawn.paint!, uv[ 0 ], uv[ 1 ], 4, e );
+			to[ 4 ] = 1;
+
+		},
+	};
+
+}
+
+/** The way a placed form is turned: nine numbers that take a direction of its own to one of the whole. */
+function turning( [ a, b, c ]: Readonly<Vec>, flip: boolean ): number[] {
+
+	const [ ca, sa, cb, sb, cc, sc ] = [ Math.cos( a ), Math.sin( a ), Math.cos( b ), Math.sin( b ), Math.cos( c ), Math.sin( c ) ], f = flip ? - 1 : 1;
+	return [ cc * cb, cc * sb * sa - sc * ca, f * ( cc * sb * ca + sc * sa ), sc * cb, sc * sb * sa + cc * ca, f * ( sc * sb * ca - cc * sa ), - sb, cb * sa, f * cb * ca ];
+
+}
+
+/** What a form answers. `edge`: how far its edges are rounded; `fine`: the steps of the net that will ask it, metres; `bare`: as it is before anything is carved on it. */
+export function lieOf( form: Form, carved: readonly Carving[] | undefined, edge: number, fine: number, bare = false ): Lying {
+
+	const step = Math.min( fine, 0.002 ), wear = ( l: Lying ) => carved?.length && ! bare ? withCarvings( l, carved, step, fine ) : l;
+	if ( form.kind !== 'joined' ) return wear( plain( form, edge, step ) );
+	const parts = form.of.map( ( p ) => {
+
+		const m = turning( p.turn ?? [ 0, 0, 0 ], p.flip === true ), [ ox, oy, oz ] = p.at ?? [ 0, 0, 0 ], own = lieOf( p.form, p.carved, edge, fine, bare ), low: Vec = [ Infinity, Infinity, Infinity ], high: Vec = [ - Infinity, - Infinity, - Infinity ];
+		for ( let c = 0; c < 8; c ++ ) {
+
+			const x = c & 1 ? own.high[ 0 ] : own.low[ 0 ], y = c & 2 ? own.high[ 1 ] : own.low[ 1 ], z = c & 4 ? own.high[ 2 ] : own.low[ 2 ];
+			[ m[ 0 ] * x + m[ 1 ] * y + m[ 2 ] * z + ox, m[ 3 ] * x + m[ 4 ] * y + m[ 5 ] * z + oy, m[ 6 ] * x + m[ 7 ] * y + m[ 8 ] * z + oz ].forEach( ( v, a ) => {
+
+				low[ a ] = Math.min( low[ a ], v );
+				high[ a ] = Math.max( high[ a ], v );
+
+			} );
+
+		}
+		return { own, m, ox, oy, oz, low, high, less: p.less === true, soft: p.soft ?? form.soft ?? 0 };
+
+	} ), added = parts.filter( ( p ) => ! p.less );
+	type Part = typeof parts[ number ];
+	/** How far outside one of them a place lies; one whose box is further off than the net reaches says only that. */
+	const reach = 1.6 * trusted( fine ), ask = ( p: Part, x: number, y: number, z: number ): number => {
+
+		const off = Math.max( p.low[ 0 ] - x, x - p.high[ 0 ], p.low[ 1 ] - y, y - p.high[ 1 ], p.low[ 2 ] - z, z - p.high[ 2 ] );
+		if ( off > reach + p.soft ) return off;
+		const a = x - p.ox, b = y - p.oy, c = z - p.oz, m = p.m;
+		return p.own.far( m[ 0 ] * a + m[ 3 ] * b + m[ 6 ] * c, m[ 1 ] * a + m[ 4 ] * b + m[ 7 ] * c, m[ 2 ] * a + m[ 5 ] * b + m[ 8 ] * c );
+
+	};
+	const nearest = ( x: number, y: number, z: number ): Part => {
+
+		let best = added[ 0 ], d = Infinity;
+		for ( const p of parts ) {
+
+			// (the last whose face runs through the place, or else the one it is nearest to)
+			const e = ask( p, x, y, z );
+			if ( Math.abs( e ) < 0.6 * fine || ! p.less && Math.abs( e ) < d ) {
+
+				d = Math.abs( e ) < 0.6 * fine ? 0 : Math.abs( e );
+				best = p;
+
+			}
+
+		}
+		return best;
+
+	};
+	/** A place and a direction as one of them has them. */
+	const inward = ( { m, ox, oy, oz }: Part, x: number, y: number, z: number, look: Readonly<Vec> ): [ Vec, Vec ] => {
+
+		const a = x - ox, b = y - oy, c = z - oz, [ u, v, w ] = look;
+		return [ [ m[ 0 ] * a + m[ 3 ] * b + m[ 6 ] * c, m[ 1 ] * a + m[ 4 ] * b + m[ 7 ] * c, m[ 2 ] * a + m[ 5 ] * b + m[ 8 ] * c ], [ m[ 0 ] * u + m[ 3 ] * v + m[ 6 ] * w, m[ 1 ] * u + m[ 4 ] * v + m[ 7 ] * w, m[ 2 ] * u + m[ 5 ] * v + m[ 8 ] * w ] ];
+
+	};
+	const low: Vec = [ Infinity, Infinity, Infinity ], high: Vec = [ - Infinity, - Infinity, - Infinity ];
+	for ( const p of added ) for ( let a = 0; a < 3; a ++ ) {
+
+		low[ a ] = Math.min( low[ a ], p.low[ a ] );
+		high[ a ] = Math.max( high[ a ], p.high[ a ] );
+
+	}
+	return wear( {
+		low, high,
+		far: ( x, y, z ) => {
+
+			let d = Infinity;
+			for ( const p of parts ) {
+
+				const e = ask( p, x, y, z );
+				if ( p.less ) d = smax( d, - e, Math.max( 0.0004, p.soft ) );
+				else d = d === Infinity ? e : p.soft ? smin( d, e, p.soft ) : Math.min( d, e );
+
+			}
+			return d;
+
+		},
+		at: ( x, y, z, look, to ) => {
+
+			const p = nearest( x, y, z ), [ q, l ] = inward( p, x, y, z, look );
+			p.own.at( q[ 0 ], q[ 1 ], q[ 2 ], l, to );
+
+		},
+		paint: parts.some( ( p ) => p.own.paint ) ? ( x, y, z, look, to ) => {
+
+			const p = nearest( x, y, z ), [ q, l ] = inward( p, x, y, z, look );
+			to[ 4 ] = 0;
+			p.own.paint?.( q[ 0 ], q[ 1 ], q[ 2 ], l, to );
+
+		} : undefined,
+	} );
+
+}

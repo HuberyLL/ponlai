@@ -6,7 +6,10 @@
 // year's line, a flame, a knot with the fibres parting round it, the rings on its end, is the tree's age
 // at each place of the face, so the lines run on over an edge and from the face onto the end.
 //
-// It lies along x, its top toward y, its middle at 0. A vertex holds what its surface (Material.ts,
+// A piece may have any other form (Form.ts): a round column, a bracket's arm cut to an outline, a panel
+// carved in relief. The tree in it is the same, and so are the marks of the tools.
+//
+// It lies along x, its top toward y, its middle at 0; one with a form of its own as that lies. A vertex holds what its surface (Material.ts,
 // `Timbered`) is laid on by: `uv` the tree's age there, in tiles of its painted years, and the place along
 // the grain, or on an end the way round the pith; `tone` the place across the face, how much of
 // heartwood and how much of a knot it is, and how dark a crack or the rim of a dead knot it lies in.
@@ -15,7 +18,8 @@ import { chance } from '../ground/Mass.ts';
 import { type Vec, gauss, mix, vary } from '../vegetation/grown/Axis.ts';
 import type { GrownMesh, SurfaceMesh } from '../vegetation/grown/GrownMesh.ts';
 import type { Span } from '../vegetation/grown/Ring.ts';
-import { type Body, lookOf, netOf, trusted } from './Net.ts';
+import { type Carving, type Form, type Lying, lieOf } from './Form.ts';
+import { type Body, type Net, lookOf, netOf, trusted } from './Net.ts';
 import { type Stem, stemOf } from './Stem.ts';
 
 /** Struck off with an axe or an adze: shallow hollows side by side, each a stroke, with a crest where two of them meet. */
@@ -57,6 +61,9 @@ export interface Timber {
 	size: Vec;
 	differ: Vec;
 	tapers?: readonly [ number, number ];
+	/** its form, where it is no squared piece, and what is carved on it; its size is then that of the form */
+	form?: Form;
+	carved?: readonly Carving[];
 	stem: Stem;
 	/** where the tree's middle lay from the piece's own, up and across, metres: anywhere between the two */
 	heart: { up: Span; across: Span };
@@ -120,14 +127,47 @@ function cutAt( n: Cut, u: number, v: number, seed: number ): number {
 /** The most a cut takes off a face, metres. */
 const most = ( n: Cut ): number => n.kind === 'sawn' ? 3 * n.deep : n.kind === 'split' ? 1.9 * n.high : 2.4 * n.deep;
 
+/** The marks of the tools on a piece with a form of its own: its points moved out or in by them, each by those of the side it looks to. */
+function worked( { points, normals }: Net, n: Timber, lies: Lying, mid: Vec, seeds: readonly number[] ): void {
+
+	for ( let p = 0; p < points.length; p += 3 ) {
+
+		const x = points[ p ] - mid[ 0 ], y = points[ p + 1 ] - mid[ 1 ], z = points[ p + 2 ] - mid[ 2 ], a = normals[ p ] ** 6, b = normals[ p + 1 ] ** 6, c = normals[ p + 2 ] ** 6, sum = a + b + c || 1, end = a / sum;
+		let d = end > 0.02 ? end * cutAt( n.ends, y, z, seeds[ normals[ p ] > 0 ? 4 : 5 ] ) : 0;
+		if ( lies.round && end < 0.98 ) d += ( 1 - end ) * cutAt( n.broad, x, Math.atan2( z, y ) * lies.round, seeds[ 0 ] );
+		else {
+
+			if ( b / sum > 0.02 ) d += b / sum * cutAt( n.broad, x, z, seeds[ normals[ p + 1 ] > 0 ? 0 : 1 ] );
+			if ( c / sum > 0.02 ) d += c / sum * cutAt( n.narrow, x, y, seeds[ normals[ p + 2 ] > 0 ? 2 : 3 ] );
+
+		}
+		for ( let k = 0; k < 3; k ++ ) points[ p + k ] += d * normals[ p + k ];
+
+	}
+
+}
+
+const formed = new WeakMap<Form, { carved: Timber[ 'carved' ]; edge: number; fine: number; lies: Lying }>();
+/** What a form answers, worked out once for all the pieces that have it. */
+function formOf( form: Form, n: Timber ): Lying {
+
+	const edge = n.edge[ 0 ], fine = n.fine[ 1 ], had = formed.get( form );
+	if ( had && had.carved === n.carved && had.edge === edge && had.fine === fine ) return had.lies;
+	const lies = lieOf( form, n.carved, edge, fine );
+	formed.set( form, { carved: n.carved, edge, fine, lies } );
+	return lies;
+
+}
+
 export function growTimber( mesh: GrownMesh, n: Timber, seed: number ): void {
 
-	const rng = mulberry32( seed ), own = rng() * 200, half = n.size.map( ( s, a ) => s / 2 * ( 1 + n.differ[ a ] * Math.max( - 2, Math.min( 2, gauss( rng ) ) ) ) ) as Vec, [ hx, hy, hz ] = half, long = 2 * hx, heart = [ mix( ...n.heart.up, rng() ), mix( ...n.heart.across, rng() ) ] as const, stem = stemOf( n.stem, heart, long, rng );
+	const lies = n.form && formOf( n.form, n ), mid = lies ? lies.low.map( ( v, a ) => ( v + lies.high[ a ] ) / 2 ) as Vec : [ 0, 0, 0 ] as const;
+	const rng = mulberry32( seed ), own = rng() * 200, half = ( lies ? lies.high.map( ( v, a ) => ( v - lies.low[ a ] ) / 2 ) : n.size.map( ( s, a ) => s / 2 * ( 1 + n.differ[ a ] * Math.max( - 2, Math.min( 2, gauss( rng ) ) ) ) ) ) as Vec, [ hx, hy, hz ] = half, long = 2 * hx, heart = [ mix( ...n.heart.up, rng() ), mix( ...n.heart.across, rng() ) ] as const, stem = stemOf( n.stem, heart, long, rng );
 	const lean = Array.from( { length: 6 }, () => [ n.askew * gauss( rng ), n.askew * gauss( rng ) ] ), seeds = Array.from( { length: 6 }, () => Math.floor( rng() * 1e9 ) ), bow = n.bowed * gauss( rng ), side = 0.5 * n.bowed * gauss( rng ), cup = n.cupped * ( 0.4 + 0.8 * rng() ) * ( heart[ 0 ] > 0 ? 1 : - 1 ), wind = n.wound * gauss( rng ) / 2, [ thins, narrows ] = n.tapers ?? [ 0, 0 ];
 	const pithAt = ( x: number ) => stem.pith( x + hx );
 	const checks = checksOf( n, half, pithAt, rng ), cut = Math.max( most( n.broad ), most( n.narrow ), most( n.ends ) ), near = 1.6 * trusted( [ n.fine[ 0 ], n.fine[ 1 ], n.fine[ 1 ] ] ) + cut;
 	// (does the piece reach the tree's own round anywhere?)
-	const waney = [ - hx, 0, hx ].some( ( x ) => [ - 1, 1 ].some( ( a ) => [ - 1, 1 ].some( ( b ) => { const [ y, z ] = pithAt( x ); return Math.hypot( a * hy - y, b * hz - z ) > 0.94 * stem.reach( x + hx, a * hy, b * hz ); } ) ) );
+	const waney = ! lies && [ - hx, 0, hx ].some( ( x ) => [ - 1, 1 ].some( ( a ) => [ - 1, 1 ].some( ( b ) => { const [ y, z ] = pithAt( x ); return Math.hypot( a * hy - y, b * hz - z ) > 0.94 * stem.reach( x + hx, a * hy, b * hz ); } ) ) );
 
 	const q = [ 0, 0, 0 ], flat = ( x: number, y: number, z: number ) => {
 
@@ -140,6 +180,7 @@ export function growTimber( mesh: GrownMesh, n: Timber, seed: number ): void {
 	/** How far outside the uncracked piece a place lies. */
 	const whole = ( x: number, y: number, z: number ): number => {
 
+		if ( lies ) return lies.far( x + mid[ 0 ], y + mid[ 1 ], z + mid[ 2 ] );
 		const f = ( x / hx + 1 ) / 2, Hy = hy * ( 1 - thins * f ), Hz = hz * ( 1 - narrows * f );
 		const far = [ y - Hy + lean[ 0 ][ 0 ] * x + lean[ 0 ][ 1 ] * z, - y - Hy + lean[ 1 ][ 0 ] * x + lean[ 1 ][ 1 ] * z, z - Hz + lean[ 2 ][ 0 ] * x + lean[ 2 ][ 1 ] * y, - z - Hz + lean[ 3 ][ 0 ] * x + lean[ 3 ][ 1 ] * y, x - hx + 3 * ( lean[ 4 ][ 0 ] * y + lean[ 4 ][ 1 ] * z ), - x - hx + 3 * ( lean[ 5 ][ 0 ] * y + lean[ 5 ][ 1 ] * z ) ], plain = Math.max( ...far );
 		if ( plain < - near ) return plain + cut;
@@ -187,15 +228,16 @@ export function growTimber( mesh: GrownMesh, n: Timber, seed: number ): void {
 	};
 	const body: Body = ( x, y, z ) => {
 
-		flat( x, y, z );
+		flat( x - mid[ 0 ], y - mid[ 1 ], z - mid[ 2 ] );
 		const d = whole( q[ 0 ], q[ 1 ], q[ 2 ] );
 		return d > 0.004 ? d : Math.max( d, cracked( q[ 0 ], q[ 1 ], q[ 2 ] ) );
 
 	};
-	const room = 0.004 + 0.3 * cut + 2 * ( Math.abs( bow ) + Math.abs( side ) + Math.abs( cup ) ) + Math.abs( wind ) * Math.max( hy, hz ) + 3 * n.askew * Math.max( hx, hz ), net = netOf( body, [ - hx - room, - hy - room, - hz - room ], [ hx + room, hy + room, hz + room ], [ n.fine[ 0 ], n.fine[ 1 ], n.fine[ 1 ] ] );
-	addFaces( mesh.surface( n.wood ), mesh.surface( n.end ), net, n, half, ( p, to ) => {
+	const room = 0.004 + 0.3 * cut + 2 * ( Math.abs( bow ) + Math.abs( side ) + Math.abs( cup ) ) + Math.abs( wind ) * Math.max( hy, hz ) + 3 * n.askew * Math.max( hx, hz ), net = netOf( body, half.map( ( h, a ) => mid[ a ] - h - room ) as Vec, half.map( ( h, a ) => mid[ a ] + h + room ) as Vec, [ n.fine[ 0 ], n.fine[ 1 ], n.fine[ 1 ] ] );
+	if ( lies ) worked( net, n, lies, mid as Vec, seeds );
+	addFaces( mesh.surface( n.wood ), mesh.surface( n.end ), net, n, half, lies?.round, ( p, to ) => {
 
-		flat( net.points[ p * 3 ], net.points[ p * 3 + 1 ], net.points[ p * 3 + 2 ] );
+		flat( net.points[ p * 3 ] - mid[ 0 ], net.points[ p * 3 + 1 ] - mid[ 1 ], net.points[ p * 3 + 2 ] - mid[ 2 ] );
 		const [ x, y, z ] = q, inside = - whole( x, y, z ), deep = cracked( x, y, z );
 		stem.at( x + hx, y, z, to );
 		const [ py, pz ] = pithAt( x );
@@ -225,13 +267,14 @@ function checksOf( n: Timber, half: Vec, pithAt: ( x: number ) => readonly [ num
 
 }
 
-/** Lays the net's pieces on the two surfaces: those that look along the grain on that of the ends. `about` fills a list for a point: what the stem says of it ( 0 to 4 ), how dark it lies ( 5 ), its angle round the pith ( 6 ) and its place in the uncracked, unbent piece ( 7 to 9 ). */
-function addFaces( wood: SurfaceMesh, end: SurfaceMesh, { points, normals, faces }: ReturnType<typeof netOf>, n: Timber, [ , hy, hz ]: Vec, about: ( p: number, to: Float64Array ) => void ): void {
+/** Lays the net's pieces on the two surfaces: those that look along the grain on that of the ends. `round`: the radius of a piece that is round about its length. `about` fills a list for a point: what the stem says of it ( 0 to 4 ), how dark it lies ( 5 ), its angle round the pith ( 6 ) and its place in the uncracked, unbent piece ( 7 to 9 ). */
+function addFaces( wood: SurfaceMesh, end: SurfaceMesh, { points, normals, faces }: Net, n: Timber, [ , hy, hz ]: Vec, round: number | undefined, about: ( p: number, to: Float64Array ) => void ): void {
 
-	const count = points.length / 3, look = lookOf( points, faces ), W = 10, all = new Float64Array( count * W ), rim = 4 * ( hy + hz );
+	const count = points.length / 3, look = lookOf( points, faces ), W = 10, all = new Float64Array( count * W ), rim = round ? 2 * Math.PI * round : 4 * ( hy + hz );
 	/** the place on the way round the piece, metres, 0 at an edge */
 	const roundOf = ( y: number, z: number ): number => {
 
+		if ( round ) return ( Math.atan2( z, y ) + Math.PI ) * round;
 		const a = y / hy, b = z / hz;
 		if ( Math.abs( a ) >= Math.abs( b ) ) return a > 0 ? hz + z / a : 3 * hz + 2 * hy + z / a;
 		return b > 0 ? 2 * hz + hy - y / b : 4 * hz + 3 * hy - y / b;

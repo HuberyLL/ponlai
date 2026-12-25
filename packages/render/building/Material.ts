@@ -33,6 +33,10 @@ export interface Mineral {
 	grain: GrainNumbers;
 	/** how strongly it mirrors: 0.5 a dressed stone */
 	shine: number;
+	/** what lies over it where its outermost coat is whole, a glaze, lacquer, leaf of gold ( its mesh says where, Solid.ts ): how strongly that mirrors, how much of the grain shows through it, 0 to 1, and whether it is a metal */
+	finish?: { shine: number; grain: number; metal?: boolean };
+	/** so thin that light comes through it, paper, shell, horn: what colour that gets on its way, and how much of the light goes through */
+	through?: { colour: Rgb; share: number };
 	weathering: {
 		/** the dirt of years: its colour, and how much of the part's own it hides on the oldest out in the open and in the hollows */
 		grime: { colour: Rgb; open: number; low: number };
@@ -74,6 +78,8 @@ export interface Glass {
 	clear: Rgb;
 	/** its refractive index */
 	bends: number;
+	/** coloured in the pot: what one pane of it leaves of the light */
+	stained?: Rgb;
 	weathering: {
 		/** dust and the marks of rain: their colour, and how much of the light they take on the oldest, out in the open and along its rim, where no cloth comes */
 		dust: { colour: Rgb; open: number; rim: number };

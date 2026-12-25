@@ -8,7 +8,8 @@
 // clay as its height (red: 0.5 is even, 0 and 1 the grain's `reach`, which stands with the material) and
 // its tone (green: 0.5 leaves the colour as it is). A sample is one of a table's in packages/island/building.
 // A variant is that table with some numbers changed, for comparing several in one shot:
-// { "wide": { "mat.wide": 0.03 } }. What is already written for the same numbers, seed and code is kept.
+// { "wide": { "mat.wide": 0.03 } }. What is already written for the same seed, the same code and the same
+// of those numbers its growing asked for is kept.
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
@@ -88,8 +89,19 @@ const sheets = join( out, 'sheets' ), hash = ( ...parts ) => createHash( 'sha1' 
 const folder = ( dir ) => readdirSync( dir ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( dir, f ) );
 const grown = join( root, 'render/vegetation/grown' ), built = join( root, 'render/building' ), ground = join( root, 'render/ground' );
 // (what only its materials are made of changes no shape)
-const code = hash( ...[ ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ), ...[ 'index', 'CommonSamples' ].map( ( f ) => join( root, `island/building/${ f }.ts` ) ) ].filter( ( f ) => ! /(Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( read ) ), brush = hash( ...[ join( built, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
+const engine = hash( ...[ ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ) ].filter( ( f ) => ! /(Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( read ) ), brush = hash( ...[ join( built, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
 mkdirSync( sheets, { recursive: true } );
+
+/** The text a sample's laying hangs on, in the files its table names: its own piece of them and every other that one names, so that work on one sample leaves the others as they were grown. */
+function layingOf( { from }, name ) {
+
+	const pieces = from.flatMap( ( f ) => read( join( root, `island/building/${ f }.ts` ) ).split( /\n(?=(?:export )?(?:const|function|interface|type|class) |\t\w+: \( build)/ ) ).map( ( text ) => ( { text, is: /^(?:export )?(?:const|function|interface|type|class) (\w+)|^\t(\w+): \( build/.exec( text )?.slice( 1 ).find( Boolean ) } ) ).filter( ( { is } ) => is );
+	const taken = new Set( pieces.filter( ( { is } ) => is === name ) );
+	if ( taken.size === 0 ) throw new Error( `none of ${ from.join( ', ' ) } lays '${ name }'` );
+	for ( const { text } of taken ) for ( const other of pieces ) if ( ! /_SAMPLES$/.test( other.is ) && new RegExp( `\\b${ other.is }\\b` ).test( text ) ) taken.add( other );
+	return [ ...taken ].map( ( { text } ) => text ).join( '\n' );
+
+}
 
 /** The most a grain can stand out or lie in, metres. */
 const reachOf = ( { rough, grains, pits, cracks } ) => 2.5 * rough.high + grains.reduce( ( s, g ) => s + 1.5 * g.high, 0 ) + pits.reduce( ( s, p ) => s + p.radius[ 1 ] * p.deep, 0 ) + ( cracks?.deep ?? 0 );
@@ -126,16 +138,23 @@ for ( const want of new Set( args ) ) {
 	const [ key, seed = '1' ] = want.split( ':' ), [ name, variant ] = key.split( '~' ), all = Object.values( TABLES ), table = all.find( ( t ) => name in t.samples ), t0 = performance.now();
 	if ( ! table ) throw new Error( `no sample '${ name }' (${ all.flatMap( ( t ) => Object.keys( t.samples ) ).join( ', ' ) })` );
 	if ( variant && ! variants[ variant ] ) throw new Error( `no variant ${ variant }` );
-	const numbers = variant ? changed( table.numbers, variants[ variant ] ) : table.numbers, { materials: made, ...form } = numbers, materials = Object.fromEntries( Object.entries( made ).map( ( [ k, m ] ) => [ k, m.grain ? { ...m, reach: reachOf( m.grain ) } : m ] ) ), dir = join( out, `${ key }-${ seed }` ), about = join( dir, 'parts.json' ), stamp = hash( JSON.stringify( form ), code, seed );
+	const numbers = variant ? changed( table.numbers, variants[ variant ] ) : table.numbers, made = numbers.materials, code = hash( engine, layingOf( table, name ) ), stampOf = ( reads ) => hash( JSON.stringify( reads.map( ( k ) => numbers[ k ] ) ), code, seed ), materials = Object.fromEntries( Object.entries( made ).map( ( [ k, m ] ) => [ k, m.grain ? { ...m, reach: reachOf( m.grain ) } : m ] ) ), dir = join( out, `${ key }-${ seed }` ), about = join( dir, 'parts.json' );
 	const painted = Object.fromEntries( Object.entries( materials ).map( ( [ k, m ] ) => [ k, m.kind === 'glass' ? null : m.kind === 'wood' ? [ paint( m.paint ), paint( m.fibre ) ] : paint( m.paint ?? m.grain, m.kind ) ] ) ), before = existsSync( about ) ? JSON.parse( read( about ) ) : null;
-	if ( before?.stamp === stamp ) {
+	if ( before?.reads && before.stamp === stampOf( before.reads ) ) {
 
 		writeFileSync( about, JSON.stringify( { ...before, materials, sheets: painted } ) );
 		continue;
 
 	}
-	const build = new Build();
-	table.samples[ name ]( build, numbers, Number( seed ) );
+	const build = new Build(), asked = new Set();
+	table.samples[ name ]( build, new Proxy( numbers, { get: ( of, k ) => {
+
+		if ( typeof k === 'string' ) asked.add( k );
+		return of[ k ];
+
+	} } ), Number( seed ) );
+	const reads = [ ...asked ].filter( ( k ) => k !== 'materials' ).sort(), used = new Set( build.stock.kinds.flatMap( ( { mesh } ) => Object.keys( mesh.arrays() ) ) );
+	for ( const k of used ) if ( ! ( k in made ) ) throw new Error( `${ want } has a surface '${ k }' that its table's materials do not name` );
 	mkdirSync( dir, { recursive: true } );
 	const file = openSync( join( dir, 'parts.bin' ), 'w' );
 	let end = 0;
@@ -153,7 +172,7 @@ for ( const want of new Set( args ) ) {
 	const lines = lay( build.array() );
 	closeSync( file );
 	const triangles = kinds.reduce( ( sum, k ) => sum + Object.values( k.surfaces ).reduce( ( a, s ) => a + s.index[ 1 ] / 3, 0 ), 0 );
-	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), stamp, kinds, lines, materials, sheets: painted } ) );
+	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), reads, stamp: stampOf( reads ), kinds, lines, materials, sheets: painted } ) );
 	console.log( `${ want } ${ build.lines.length } lines of ${ kinds.length } parts, ${ Math.round( triangles / 1000 ) }k triangles, ${ Math.round( performance.now() - t0 ) } ms` );
 
 }

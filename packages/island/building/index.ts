@@ -1,7 +1,31 @@
 // The island's buildings: each age's materials, parts and plans, and small pieces of them to look at.
 import { type Build, type Log, type Shaped, type Solid, type Standing, type Vec, feel, groundOf, growBundle, growLog, layLine, layRope, marksIn, matWall, shapeLog, thatch, tieCrossing, tieHead, weaveMat } from '../../render/building.ts';
+import { BRICKS, BRICK_SAMPLES } from './china/Bricks.ts';
+import { METALS, METAL_SAMPLES } from './china/Metals.ts';
+import { PAINTINGS, PAINT_SAMPLES } from './china/Paints.ts';
+import { PAPERS, PAPER_SAMPLES } from './china/Papers.ts';
+import { STONES, STONE_SAMPLES } from './china/Stones.ts';
+import { TILES, TILE_SAMPLES } from './china/Tiles.ts';
+import { WALLS, WALL_SAMPLES } from './china/Walls.ts';
+import { WOODS, WOOD_SAMPLES } from './china/Woods.ts';
+import { CITY_CONCRETE, CITY_CONCRETE_SAMPLES } from './city/Concrete.ts';
+import { CITY_TILES, CITY_TILE_SAMPLES } from './city/Tiles.ts';
+import { CITY_GROUNDS, CITY_GROUND_SAMPLES } from './city/Grounds.ts';
+import { CITY_METALS, CITY_METAL_SAMPLES } from './city/Metals.ts';
+import { CITY_GLASS, CITY_GLASS_SAMPLES } from './city/Glass.ts';
+import { CITY_PLASTICS, CITY_PLASTIC_SAMPLES } from './city/Plastics.ts';
+import { CITY_BOARDS, CITY_BOARD_SAMPLES } from './city/Boards.ts';
+import { CITY_UNITS, CITY_UNIT_SAMPLES } from './city/Units.ts';
 import { COMMON } from './Common.ts';
-import { COMMON_SAMPLES, type Sample } from './CommonSamples.ts';
+import { COMMON_SAMPLES } from './CommonSamples.ts';
+import { EUROPE_STONES, EUROPE_STONE_SAMPLES } from './europe/Stones.ts';
+import { EUROPE_BRICKS, EUROPE_BRICK_SAMPLES } from './europe/Bricks.ts';
+import { EUROPE_ROOFS, EUROPE_ROOF_SAMPLES } from './europe/Roofs.ts';
+import { EUROPE_WALLS, EUROPE_WALL_SAMPLES } from './europe/Walls.ts';
+import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
+import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
+import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
+import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
 const NEW = { age: 0, damp: 0 };
@@ -80,5 +104,31 @@ const TRIBE_SAMPLES: Readonly<Record<string, Sample<Era>>> = {
 	wall: ( build, era, seed ) => matWall( build.structure( USED, seed ), era.matWall, [ - 0.93, 0, 0 ], [ 0.93, 0, 0 ], 1.55 ),
 };
 
-/** Every table of numbers with the pieces that show what it makes. */
-export const TABLES = { common: { numbers: COMMON, samples: COMMON_SAMPLES }, tribe: { numbers: TRIBE, samples: TRIBE_SAMPLES } } as const;
+/** Every table of numbers with the pieces that show what it makes, and the files those stand in: one for each age, or for each trade of an age that has many. */
+export const TABLES = {
+	common: { numbers: COMMON, samples: COMMON_SAMPLES, from: [ 'CommonSamples' ] },
+	tribe: { numbers: TRIBE, samples: TRIBE_SAMPLES, from: [ 'index' ] },
+	chinaTiles: { numbers: TILES, samples: TILE_SAMPLES, from: [ 'china/Tiles', 'china/Beasts', 'Making', 'Laying' ] },
+	chinaBricks: { numbers: BRICKS, samples: BRICK_SAMPLES, from: [ 'china/Bricks', 'Making', 'Laying' ] },
+	chinaWoods: { numbers: WOODS, samples: WOOD_SAMPLES, from: [ 'china/Woods', 'Making', 'Laying' ] },
+	chinaWalls: { numbers: WALLS, samples: WALL_SAMPLES, from: [ 'china/Walls', 'china/Bricks', 'Making', 'Laying' ] },
+	chinaPaints: { numbers: PAINTINGS, samples: PAINT_SAMPLES, from: [ 'china/Paints', 'Making', 'Laying' ] },
+	chinaMetals: { numbers: METALS, samples: METAL_SAMPLES, from: [ 'china/Metals', 'Making', 'Laying' ] },
+	chinaPapers: { numbers: PAPERS, samples: PAPER_SAMPLES, from: [ 'china/Papers', 'Making', 'Laying' ] },
+	chinaStones: { numbers: STONES, samples: STONE_SAMPLES, from: [ 'china/Stones', 'china/Beasts', 'Making', 'Laying' ] },
+	europeStones: { numbers: EUROPE_STONES, samples: EUROPE_STONE_SAMPLES, from: [ 'europe/Stones', 'Making', 'Laying' ] },
+	europeBricks: { numbers: EUROPE_BRICKS, samples: EUROPE_BRICK_SAMPLES, from: [ 'europe/Bricks', 'Making', 'Laying' ] },
+	europeRoofs: { numbers: EUROPE_ROOFS, samples: EUROPE_ROOF_SAMPLES, from: [ 'europe/Roofs', 'Making', 'Laying' ] },
+	europeWalls: { numbers: EUROPE_WALLS, samples: EUROPE_WALL_SAMPLES, from: [ 'europe/Walls', 'Making', 'Laying' ] },
+	europeWoods: { numbers: EUROPE_WOODS, samples: EUROPE_WOOD_SAMPLES, from: [ 'europe/Woods', 'Making', 'Laying' ] },
+	europeMetals: { numbers: EUROPE_METALS, samples: EUROPE_METAL_SAMPLES, from: [ 'europe/Metals', 'Making', 'Laying' ] },
+	europeGlass: { numbers: EUROPE_GLASS, samples: EUROPE_GLASS_SAMPLES, from: [ 'europe/Glass', 'Making', 'Laying' ] },
+	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES, from: [ 'city/Concrete', 'Making', 'Laying' ] },
+	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES, from: [ 'city/Tiles', 'Making', 'Laying' ] },
+	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES, from: [ 'city/Grounds', 'Making', 'Laying' ] },
+	cityMetals: { numbers: CITY_METALS, samples: CITY_METAL_SAMPLES, from: [ 'city/Metals', 'Making', 'Laying' ] },
+	cityGlass: { numbers: CITY_GLASS, samples: CITY_GLASS_SAMPLES, from: [ 'city/Glass', 'Making', 'Laying' ] },
+	cityPlastics: { numbers: CITY_PLASTICS, samples: CITY_PLASTIC_SAMPLES, from: [ 'city/Plastics', 'Making', 'Laying' ] },
+	cityBoards: { numbers: CITY_BOARDS, samples: CITY_BOARD_SAMPLES, from: [ 'city/Boards', 'Making', 'Laying' ] },
+	cityUnits: { numbers: CITY_UNITS, samples: CITY_UNIT_SAMPLES, from: [ 'city/Units', 'Making', 'Laying' ] },
+} as const;

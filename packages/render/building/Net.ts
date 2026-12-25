@@ -28,62 +28,93 @@ export const trusted = ( cell: Cell ): number => BLOCK / 2 * Math.hypot( ...step
 
 export function netOf( body: Body, low: Readonly<Vec>, high: Readonly<Vec>, cell: Cell ): Net {
 
-	const steps = stepsOf( cell ), [ cx, cy, cz ] = steps, [ nx, ny, nz ] = low.map( ( v, a ) => Math.ceil( ( high[ a ] - v ) / steps[ a ] ) + 3 ), nxy = nx * ny, far = new Float32Array( nxy * nz ), [ ox, oy, oz ] = low.map( ( v, a ) => v - steps[ a ] ), reach = 1.6 * trusted( cell );
-	for ( let K = 0; K < nz; K += BLOCK ) for ( let J = 0; J < ny; J += BLOCK ) for ( let I = 0; I < nx; I += BLOCK ) {
+	const steps = stepsOf( cell ), [ cx, cy, cz ] = steps, [ nx, ny, nz ] = low.map( ( v, a ) => Math.ceil( ( high[ a ] - v ) / steps[ a ] ) + 3 ), nxy = nx * ny, [ ox, oy, oz ] = low.map( ( v, a ) => v - steps[ a ] ), reach = 1.6 * trusted( cell );
+	// (only two rows of blocks and two layers of points are ever held: a lattice as fine as a painted line would not fit whole)
+	const HELD = 2 * BLOCK, far = new Float32Array( nxy * HELD ), bx = Math.ceil( nx / BLOCK ), by = Math.ceil( ny / BLOCK ), asked = new Uint8Array( bx * by * 2 ), busy = new Uint8Array( bx * by );
+	const fill = ( K: number ) => {
 
-		const c = body( ox + ( I + BLOCK / 2 ) * cx, oy + ( J + BLOCK / 2 ) * cy, oz + ( K + BLOCK / 2 ) * cz ), asked = Math.abs( c ) < reach;
-		for ( let k = K; k < Math.min( nz, K + BLOCK ); k ++ ) for ( let j = J; j < Math.min( ny, J + BLOCK ); j ++ ) for ( let i = I; i < Math.min( nx, I + BLOCK ); i ++ ) far[ i + j * nx + k * nxy ] = asked ? body( ox + i * cx, oy + j * cy, oz + k * cz ) : c;
+		const slot = K / BLOCK % 2 * bx * by;
+		for ( let J = 0; J < ny; J += BLOCK ) for ( let I = 0; I < nx; I += BLOCK ) {
 
-	}
-	const at = new Int32Array( nxy * nz ).fill( - 1 ), points: number[] = [], normals: number[] = [], corner = new Float64Array( 8 ), held = ( v: number, most: number ) => Math.max( - most, Math.min( most, v ) );
-	for ( let k = 0; k < nz - 1; k ++ ) for ( let j = 0; j < ny - 1; j ++ ) for ( let i = 0; i < nx - 1; i ++ ) {
-
-		const n = i + j * nx + k * nxy, sign = far[ n ] < 0;
-		if ( far[ n + 1 ] < 0 === sign && far[ n + nx ] < 0 === sign && far[ n + nx + 1 ] < 0 === sign && far[ n + nxy ] < 0 === sign && far[ n + nxy + 1 ] < 0 === sign && far[ n + nxy + nx ] < 0 === sign && far[ n + nxy + nx + 1 ] < 0 === sign ) continue;
-		for ( let c = 0; c < 8; c ++ ) corner[ c ] = far[ n + ( c & 1 ) + ( c >> 1 & 1 ) * nx + ( c >> 2 ) * nxy ];
-		let x = 0, y = 0, z = 0, e = 0, gx = 0, gy = 0, gz = 0;
-		for ( let c = 0; c < 8; c ++ ) for ( let a = 1; a < 8; a <<= 1 ) {
-
-			if ( c & a ) continue;
-			const p = corner[ c ], q = corner[ c | a ];
-			if ( a === 1 ) gx += q - p;
-			else if ( a === 2 ) gy += q - p;
-			else gz += q - p;
-			if ( p < 0 === q < 0 ) continue;
-			const t = p / ( p - q );
-			x += ( c & 1 ) + ( a === 1 ? t : 0 );
-			y += ( c >> 1 & 1 ) + ( a === 2 ? t : 0 );
-			z += ( c >> 2 ) + ( a === 4 ? t : 0 );
-			e ++;
+			const c = body( ox + ( I + BLOCK / 2 ) * cx, oy + ( J + BLOCK / 2 ) * cy, oz + ( K + BLOCK / 2 ) * cz ), near = Math.abs( c ) < reach;
+			asked[ slot + I / BLOCK + J / BLOCK * bx ] = near ? 1 : 0;
+			for ( let k = K; k < Math.min( nz, K + BLOCK ); k ++ ) for ( let j = J; j < Math.min( ny, J + BLOCK ); j ++ ) for ( let i = I; i < Math.min( nx, I + BLOCK ); i ++ ) far[ i + j * nx + k % HELD * nxy ] = near ? body( ox + i * cx, oy + j * cy, oz + k * cz ) : c;
 
 		}
-		gx /= 4 * cx;
-		gy /= 4 * cy;
-		gz /= 4 * cz;
-		const slope = Math.hypot( gx, gy, gz ) || 1;
-		gx /= slope;
-		gy /= slope;
-		gz /= slope;
-		const X = ox + ( i + x / e ) * cx, Y = oy + ( j + y / e ) * cy, Z = oz + ( k + z / e ) * cz, d = body( X, Y, Z ) / Math.max( 0.4, slope );
-		at[ n ] = points.length / 3;
-		// (onto the face, but never out of reach of its neighbours)
-		points.push( X - held( gx * d, 0.6 * cx ), Y - held( gy * d, 0.6 * cy ), Z - held( gz * d, 0.6 * cz ) );
-		normals.push( gx, gy, gz );
 
-	}
-	const faces: number[] = [], ways = [ [ 1, nx, nxy ], [ nx, nxy, 1 ], [ nxy, 1, nx ] ] as const;
-	for ( let k = 1; k < nz - 1; k ++ ) for ( let j = 1; j < ny - 1; j ++ ) for ( let i = 1; i < nx - 1; i ++ ) {
+	};
+	const layers = [ new Int32Array( nxy ), new Int32Array( nxy ) ], points: number[] = [], normals: number[] = [], faces: number[] = [], corner = new Float64Array( 8 ), held = ( v: number, most: number ) => Math.max( - most, Math.min( most, v ) );
+	for ( let k = 0; k < nz - 1; k ++ ) {
 
-		// (a step that passes the face lies on the rim of a cell that has a point)
-		const n = i + j * nx + k * nxy, c = at[ n ], inside = far[ n ] < 0;
-		if ( c < 0 ) continue;
-		for ( const [ step, u, v ] of ways ) {
+		if ( k === 0 ) fill( 0 );
+		if ( k % BLOCK === 0 && k + BLOCK < nz ) fill( k + BLOCK );
+		// (a cell reaches into the blocks beside its own)
+		if ( k % BLOCK === 0 ) for ( let J = 0; J < by; J ++ ) for ( let I = 0; I < bx; I ++ ) {
 
-			if ( far[ n + step ] < 0 === inside ) continue;
-			const a = at[ n - u - v ], b = at[ n - v ], d = at[ n - u ];
-			if ( a < 0 || b < 0 || d < 0 ) continue;
-			if ( inside ) faces.push( a, b, c, d );
-			else faces.push( a, d, c, b );
+			let on = 0;
+			for ( let j = J; j <= Math.min( by - 1, J + 1 ); j ++ ) for ( let i = I; i <= Math.min( bx - 1, I + 1 ); i ++ ) on |= asked[ i + j * bx ] | asked[ bx * by + i + j * bx ];
+			busy[ I + J * bx ] = on;
+
+		}
+		const here = k % HELD * nxy, next = ( k + 1 ) % HELD * nxy, at = layers[ k % 2 ], under = layers[ 1 - k % 2 ];
+		at.fill( - 1 );
+		for ( let j = 0; j < ny - 1; j ++ ) for ( let i = 0; i < nx - 1; i ++ ) {
+
+			if ( i % BLOCK === 0 && ! busy[ i / BLOCK + Math.floor( j / BLOCK ) * bx ] ) {
+
+				i += BLOCK - 1;
+				continue;
+
+			}
+			const m = i + j * nx, n = here + m, u = next + m, sign = far[ n ] < 0;
+			if ( far[ n + 1 ] < 0 === sign && far[ n + nx ] < 0 === sign && far[ n + nx + 1 ] < 0 === sign && far[ u ] < 0 === sign && far[ u + 1 ] < 0 === sign && far[ u + nx ] < 0 === sign && far[ u + nx + 1 ] < 0 === sign ) continue;
+			for ( let c = 0; c < 8; c ++ ) corner[ c ] = far[ ( c >> 2 ? u : n ) + ( c & 1 ) + ( c >> 1 & 1 ) * nx ];
+			let x = 0, y = 0, z = 0, e = 0, gx = 0, gy = 0, gz = 0;
+			for ( let c = 0; c < 8; c ++ ) for ( let a = 1; a < 8; a <<= 1 ) {
+
+				if ( c & a ) continue;
+				const p = corner[ c ], q = corner[ c | a ];
+				if ( a === 1 ) gx += q - p;
+				else if ( a === 2 ) gy += q - p;
+				else gz += q - p;
+				if ( p < 0 === q < 0 ) continue;
+				const t = p / ( p - q );
+				x += ( c & 1 ) + ( a === 1 ? t : 0 );
+				y += ( c >> 1 & 1 ) + ( a === 2 ? t : 0 );
+				z += ( c >> 2 ) + ( a === 4 ? t : 0 );
+				e ++;
+
+			}
+			gx /= 4 * cx;
+			gy /= 4 * cy;
+			gz /= 4 * cz;
+			const slope = Math.hypot( gx, gy, gz ) || 1;
+			gx /= slope;
+			gy /= slope;
+			gz /= slope;
+			const X = ox + ( i + x / e ) * cx, Y = oy + ( j + y / e ) * cy, Z = oz + ( k + z / e ) * cz, d = body( X, Y, Z ) / Math.max( 0.4, slope );
+			at[ m ] = points.length / 3;
+			// (onto the face, but never out of reach of its neighbours)
+			points.push( X - held( gx * d, 0.6 * cx ), Y - held( gy * d, 0.6 * cy ), Z - held( gz * d, 0.6 * cz ) );
+			normals.push( gx, gy, gz );
+
+		}
+		if ( k === 0 ) continue;
+		for ( let j = 1; j < ny - 1; j ++ ) for ( let i = 1; i < nx - 1; i ++ ) {
+
+			// (a step that passes the face lies on the rim of a cell that has a point)
+			const m = i + j * nx, c = at[ m ];
+			if ( c < 0 ) continue;
+			const n = here + m, inside = far[ n ] < 0, piece = ( a: number, b: number, d: number ) => {
+
+				if ( a < 0 || b < 0 || d < 0 ) return;
+				if ( inside ) faces.push( a, b, c, d );
+				else faces.push( a, d, c, b );
+
+			};
+			if ( far[ n + 1 ] < 0 !== inside ) piece( under[ m - nx ], under[ m ], at[ m - nx ] );
+			if ( far[ n + nx ] < 0 !== inside ) piece( under[ m - 1 ], at[ m - 1 ], under[ m ] );
+			if ( far[ next + m ] < 0 !== inside ) piece( at[ m - 1 - nx ], at[ m - nx ], at[ m - 1 ] );
 
 		}
 

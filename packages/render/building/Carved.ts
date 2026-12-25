@@ -1,0 +1,136 @@
+// A part without a grain in any form (Form.ts): what was turned, moulded, pressed or carved, with its
+// drawing on it: a tile's end, the drum under a column, a panel of a balustrade, a painted beam.
+//
+// Its edges lose chips like a block's. Where they run nobody has written down, for they come out of the
+// form; they are found on a coarse net of it as it was before anything was carved on it, where the pieces
+// round a point look different ways.
+import { mulberry32, noise3, smoothstep, type Rng } from '../util/noise.ts';
+import { type Vec, cross, gauss, mix, unit, vary } from '../vegetation/grown/Axis.ts';
+import type { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
+import { type Chips, type Scoop, scoopAt, scooped } from './Chips.ts';
+import { type Carving, type Form, type Lying, lieOf } from './Form.ts';
+import { type Body, netOf, trusted } from './Net.ts';
+import { type Face, growSolid } from './Solid.ts';
+
+export interface Carved extends Face {
+	form: Form;
+	carved?: readonly Carving[];
+	/** how far an edge between two of its faces is rounded, metres */
+	edge: number;
+	/** no two came out alike: waves of this length shift its face so far, metres */
+	warped?: { length: number; high: number };
+	/** what its edges have lost */
+	chips?: Chips;
+	/** the length over which it is worn here and fresh there, metres */
+	wears: number;
+	/** how much sooner than elsewhere its coats go at its foot: so much at the very end where x is least, fading out over so many metres */
+	foot?: { more: number; high: number };
+}
+
+/** What a form has answered already: one drawing serves every part cut from it. */
+const known = new WeakMap<Form, { carved: Carved[ 'carved' ]; edge: number; fine: number; lies: Lying; edges: Edges | null }>();
+
+interface Edges { at: Float64Array; way: Float64Array; long: number }
+
+/** Where a form has edges: points along them, the way each looks out, and how long they are in all, metres. */
+function edgesOf( lies: Lying, fine: number ): Edges {
+
+	const cell = Math.max( 0.0025, 3 * fine ), { points, faces } = netOf( lies.far, lies.low, lies.high, cell ), count = points.length / 3, way = new Float64Array( points.length ), mid = new Float64Array( points.length ), all = new Float64Array( count ), met = new Uint8Array( count );
+	for ( let f = 0; f < faces.length; f += 4 ) {
+
+		const [ a, b, c, d ] = faces.subarray( f, f + 4 ), of = ( p: number, q: number ): Vec => [ points[ q * 3 ] - points[ p * 3 ], points[ q * 3 + 1 ] - points[ p * 3 + 1 ], points[ q * 3 + 2 ] - points[ p * 3 + 2 ] ], n = cross( of( a, c ), of( b, d ) ), area = Math.hypot( ...n );
+		for ( const p of [ a, b, c, d ] ) {
+
+			all[ p ] += area;
+			met[ p ] ++;
+			for ( let k = 0; k < 3; k ++ ) {
+
+				way[ p * 3 + k ] += n[ k ];
+				mid[ p * 3 + k ] += ( points[ a * 3 + k ] + points[ b * 3 + k ] + points[ c * 3 + k ] + points[ d * 3 + k ] ) / 4;
+
+			}
+
+		}
+
+	}
+	const at: number[] = [], out: number[] = [];
+	for ( let p = 0; p < count; p ++ ) {
+
+		// (there the pieces round a point look different ways, and it stands out of what they lie on)
+		const l = Math.hypot( way[ p * 3 ], way[ p * 3 + 1 ], way[ p * 3 + 2 ] );
+		if ( l > 0.9 * all[ p ] || l === 0 ) continue;
+		let up = 0;
+		for ( let k = 0; k < 3; k ++ ) up += ( points[ p * 3 + k ] - mid[ p * 3 + k ] / met[ p ] ) * way[ p * 3 + k ] / l;
+		if ( up < 0.08 * cell ) continue;
+		for ( let k = 0; k < 3; k ++ ) {
+
+			at.push( points[ p * 3 + k ] );
+			out.push( way[ p * 3 + k ] / l );
+
+		}
+
+	}
+	// (an edge is found about two cells wide)
+	return { at: Float64Array.from( at ), way: Float64Array.from( out ), long: at.length / 3 * cell / 2 };
+
+}
+
+function chipsOf( { per, deep, long }: Chips, { at, way, long: all }: Edges, rng: Rng ): Scoop[] {
+
+	const out: Scoop[] = [], count = at.length / 3;
+	if ( count > 0 ) for ( let left = all * per * vary( rng, 0.4 ); left > rng(); left -- ) {
+
+		const p = 3 * Math.floor( rng() * count ), d = mix( deep[ 0 ], deep[ 1 ], rng() ** 4 ), w = unit( [ way[ p ] + 0.5 * gauss( rng ), way[ p + 1 ] + 0.5 * gauss( rng ), way[ p + 2 ] + 0.5 * gauss( rng ) ] );
+		out.push( scoopAt( [ at[ p ], at[ p + 1 ], at[ p + 2 ] ], w, d, d * mix( long[ 0 ], long[ 1 ], rng() ), rng ) );
+
+	}
+	return out;
+
+}
+
+export function growCarved( mesh: GrownMesh, n: Carved, seed: number ): void {
+
+	const rng = mulberry32( seed ), own = rng() * 200;
+	let has = known.get( n.form );
+	if ( ! has || has.carved !== n.carved || has.edge !== n.edge || has.fine !== n.fine ) known.set( n.form, has = { carved: n.carved, edge: n.edge, fine: n.fine, lies: lieOf( n.form, n.carved, n.edge, n.fine ), edges: null } );
+	const { lies } = has, { warped } = n, chipped = n.chips && n.chips.per > 0 ? scooped( chipsOf( n.chips, has.edges ??= edgesOf( lieOf( n.form, undefined, n.edge, n.fine, true ), n.fine ), rng ), lies.low, lies.high, trusted( n.fine ) ) : null;
+	const q: Vec = [ 0, 0, 0 ], unwarped = ( x: number, y: number, z: number ) => {
+
+		q[ 0 ] = x;
+		q[ 1 ] = y;
+		q[ 2 ] = z;
+		if ( ! warped ) return;
+		const { length: l, high: h } = warped, a = x / l + own, b = y / l, c = z / l;
+		q[ 0 ] += h * noise3( a, b, c );
+		q[ 1 ] += h * noise3( a + 31.7, b, c + 7.3 );
+		q[ 2 ] += h * noise3( a, b + 17.9, c + 43.1 );
+
+	};
+	const body: Body = ( x, y, z ) => {
+
+		unwarped( x, y, z );
+		const d = lies.far( q[ 0 ], q[ 1 ], q[ 2 ] );
+		return chipped ? Math.max( d, chipped( q[ 0 ], q[ 1 ], q[ 2 ] ) ) : d;
+
+	};
+	const room = 0.003 + 1.2 * ( warped?.high ?? 0 ), foot = lies.low[ 0 ], { round, paint } = lies;
+	growSolid( mesh, n, {
+		round, half: lies.high.map( ( h, a ) => ( h - lies.low[ a ] ) / 2 ) as Vec, net: netOf( body, lies.low.map( ( v ) => v - room ) as Vec, lies.high.map( ( v ) => v + room ) as Vec, n.fine ),
+		at: ( x, y, z, look, to ) => {
+
+			unwarped( x, y, z );
+			lies.at( q[ 0 ], q[ 1 ], q[ 2 ], look, to );
+			to[ 6 ] = chipped ? smoothstep( - 0.0002, 0.0006, chipped( q[ 0 ], q[ 1 ], q[ 2 ] ) - lies.far( q[ 0 ], q[ 1 ], q[ 2 ] ) ) : 0;
+			to[ 7 ] = smoothstep( - 0.35, 0.5, noise3( x / n.wears + own, y / n.wears, z / n.wears - own ) );
+
+		},
+		paint: paint && ( ( x, y, z, look, to ) => {
+
+			unwarped( x, y, z );
+			paint( q[ 0 ], q[ 1 ], q[ 2 ], look, to );
+
+		} ),
+		bare: n.foot && ( ( x ) => n.foot!.more * smoothstep( n.foot!.high, 0, x - foot ) ),
+	}, seed );
+
+}
