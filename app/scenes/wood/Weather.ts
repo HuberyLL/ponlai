@@ -25,16 +25,30 @@ export class Weather {
 
 	/** how high water would stand at each point of the square, metres */
 	private readonly levels: Float32Array;
+	private readonly across: number;
 
 	constructor( private readonly kit: Kit, casters: Casters, readonly pools: Pools | undefined, heights: ArrayBuffer | null ) {
 
 		this.levels = heights ? new Float32Array( heights ) : new Float32Array();
-		const across = pools && heights ? pools.across : 1;
+		this.across = pools && heights ? pools.across : 1;
 		this.rain = new Rain( kit, casters, { size: 2048, reaches: [ 9, 40 ], tall: 6 } );
 		this.numbers = kit.uniform( 'weather', new Float32Array( 16 ) );
-		this.heights = kit.texture( 'pools', 'r32float', [ across, across ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
-		if ( heights ) kit.device.queue.writeTexture( { texture: this.heights }, new Uint8Array( heights ), { bytesPerRow: across * 4 }, [ across, across ] );
+		this.heights = kit.texture( 'pools', 'rgba32float', [ this.across, this.across ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
+		if ( heights ) this.stand( this.levels );
 		this.bindings = { weather: this.numbers, pools: this.heights, ...this.rain.bindings };
+
+	}
+
+	/**
+	 * How high water stands at each point of the square, metres.
+	 *
+	 * @param damp three numbers for each: how wet water that runs or splashes there keeps it, and up to which height; down to where the water that stands there reaches
+	 */
+	stand( levels: Float32Array, damp?: Float32Array ): void {
+
+		const { across } = this, all = new Float32Array( across * across * 4 );
+		for ( let i = 0; i < across * across; i ++ ) all.set( [ levels[ i ], damp?.[ 3 * i ] ?? 0, damp?.[ 3 * i + 1 ] ?? NONE, damp?.[ 3 * i + 2 ] ?? NONE ], i * 4 );
+		this.kit.device.queue.writeTexture( { texture: this.heights }, all, { bytesPerRow: across * 16 }, [ across, across ] );
 
 	}
 

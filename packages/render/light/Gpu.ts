@@ -18,7 +18,7 @@ export interface RenderPass {
 	setPipeline( p: Pipeline ): void; setBindGroup( i: number, g: BindGroup, offsets?: number[] ): void;
 	setViewport( x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number ): void;
 	setVertexBuffer( slot: number, buffer: GpuBuffer, offset?: number, size?: number ): void; setIndexBuffer( buffer: GpuBuffer, format: string, offset?: number, size?: number ): void;
-	draw( vertices: number, instances?: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void; end(): void;
+	draw( vertices: number, instances?: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void; drawIndirect( numbers: GpuBuffer, offset: number ): void; end(): void;
 }
 export interface Encoder {
 	beginComputePass( descriptor?: object ): ComputePass; beginRenderPass( descriptor: object ): RenderPass; finish(): object;
@@ -35,7 +35,7 @@ export interface Device {
 	addEventListener( name: string, listener: ( event: { error: { message: string } } ) => void ): void;
 }
 
-export const BUFFER = { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 } as const;
+export const BUFFER = { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128, INDIRECT: 256 } as const;
 export const TEXTURE = { COPY_SRC: 1, COPY_DST: 2, SAMPLED: 4, STORAGE: 8, TARGET: 16 } as const;
 const STAGE = { vertex: 1, fragment: 2, compute: 4 } as const;
 

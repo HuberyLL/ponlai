@@ -9,6 +9,7 @@ import volume from '../../../packages/render/light/volume.wgsl?raw';
 import rain from '../../../packages/render/light/rain.wgsl?raw';
 import weather from './weather.wgsl?raw';
 import worn from '../../../packages/render/effects/worn.wgsl?raw';
+import straight from './straight.wgsl?raw';
 import wood from './wood.wgsl?raw';
 import format from '../../../packages/render/detail/format.wgsl?raw';
 import finely from './finely.wgsl?raw';
@@ -41,7 +42,8 @@ export class Things {
 	/** the flames alone, before they are added; made when any burn */
 	private flames: GpuTexture | null = null;
 
-	constructor( private readonly kit: Kit, private readonly place: Place, readonly width: number, readonly height: number ) {
+	/** `how` they are seen: a shader file with the functions of straight.wgsl. */
+	constructor( private readonly kit: Kit, private readonly place: Place, readonly width: number, readonly height: number, private readonly how: string = straight ) {
 
 		const usage = TEXTURE.TARGET | TEXTURE.SAMPLED, size = [ width, height ];
 		this.depth = kit.texture( 'things depth', 'depth32float', size, usage );
@@ -51,7 +53,7 @@ export class Things {
 		this.kind = kit.texture( 'things kind', 'rgba8uint', size, usage );
 		this.glow = kit.texture( 'things glow', 'r32uint', size, usage );
 		this.eye = kit.uniform( 'eye', this.numbers );
-		const code = [ common, volume, place.sway.code, rain, weather, worn, wood ], targets = this.shown.map( ( t ) => ( { format: t.format } ) );
+		const code = [ common, volume, place.sway.code, rain, weather, worn, how, wood ], targets = this.shown.map( ( t ) => ( { format: t.format } ) );
 		this.step = kit.render( 'things', code, { buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' }, targets, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 		this.painting = kit.render( 'things, pixel by pixel', [ ...code, format, finely, sight ], { vertex: 'whole', fragment: 'asked', targets, depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'always' } } );
 
@@ -64,10 +66,10 @@ export class Things {
 
 	}
 
-	/** Stands the camera; what lies outside its picture is left out from here on. `above`: a height under which nothing is shown. */
-	look( view: PlaceView, above = BOTTOM ): void {
+	/** Stands the camera; what lies outside its picture is left out from here on. `above`: a height under which nothing is shown; `head`: -1 stands it on its head. */
+	look( view: PlaceView, above = BOTTOM, head: 1 | - 1 = 1 ): void {
 
-		const { width, height, numbers } = this, ahead = unit( along( view.target, view.eye, - 1 ) ), side = unit( cross( ahead, [ 0, 1, 0 ] ) ), up = cross( side, ahead );
+		const { width, height, numbers } = this, ahead = unit( along( view.target, view.eye, - 1 ) ), side = unit( cross( ahead, [ 0, 1, 0 ] ) ), up = cross( side, ahead ).map( ( c ) => c * head ) as unknown as Vec;
 		const t = Math.tan( view.fov * Math.PI / 360 ), a = t * width / height, e = view.eye, at = ( d: Vec ) => - ( d[ 0 ] * e[ 0 ] + d[ 1 ] * e[ 1 ] + d[ 2 ] * e[ 2 ] );
 		// (depth runs from 1 at the near plane to 0 without end: the floats lie densest far away)
 		numbers.set( [ side[ 0 ] / a, up[ 0 ] / t, 0, ahead[ 0 ], side[ 1 ] / a, up[ 1 ] / t, 0, ahead[ 1 ], side[ 2 ] / a, up[ 2 ] / t, 0, ahead[ 2 ], at( side ) / a, at( up ) / t, NEAR, at( ahead ) ], 0 );
@@ -81,9 +83,9 @@ export class Things {
 
 		}
 		this.kit.device.queue.writeBuffer( this.eye, 0, numbers );
-		// (what is mirrored in water ends at its height, which the detail system does not know)
+		// (what is mirrored in water ends at its height, and what lies in it is seen bent: the detail system knows neither)
 		const { place: { fine } } = this;
-		this.fine = fine && above === BOTTOM ? { eye: e, planes, near: NEAR, high: t, wide: a } : null;
+		this.fine = fine && above === BOTTOM && this.how === straight ? { eye: e, planes, near: NEAR, high: t, wide: a } : null;
 		if ( fine && this.fine ) this.sight ??= new Sight( fine, this.place, width, height );
 		this.seen = this.place.list( planes, EVERYTHING, this.fine ? 'left' : undefined, 'eye' );
 

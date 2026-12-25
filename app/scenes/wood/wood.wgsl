@@ -1,4 +1,4 @@
-// needs: common.wgsl, still.wgsl, volume.wgsl, rain.wgsl, weather.wgsl, worn.wgsl
+// needs: common.wgsl, still.wgsl, volume.wgsl, rain.wgsl, weather.wgsl, worn.wgsl, straight.wgsl
 // The wood's things say what they are and nothing of the light on them: where, which way they face, the
 // colour they turn back, the colour they let through, how rough they are, and what they give of themselves.
 
@@ -52,7 +52,7 @@ struct Corner {
 	let now = swayed( rest, vec3f( dot( a.xyz, n ), dot( b.xyz, n ), dot( c.xyz, n ) ), kind );
 	var o: Corner;
 	o.place = now.place;
-	o.clip = eye.toClip * vec4f( o.place, 1 );
+	o.clip = shownAt( o.place );
 	o.clip += vec4f( eye.jitter.xy * o.clip.w, 0, 0 );
 	o.normal = now.faces;
 	o.material = material;
@@ -168,11 +168,11 @@ fn painted( skin: u32, i: Corner, n: vec3f, face: bool, step: Steps ) -> Paint {
 
 }
 
-/** The height and the tone of a grain at a place, and how much higher it is one pixel across and one up: laid on from above, or from three sides at once. */
+/** The height and the tone of a grain at a place, and how much higher it is one pixel across and one up: laid on from three sides at once, or, on ground that is no steep bank, from above. */
 fn grainAt( layer: i32, side: f32, p: vec3f, n: vec3f, step: mat2x3f, level: bool ) -> vec4f {
 
 	var w = n * n * n * n;
-	w = select( w / ( w.x + w.y + w.z ), vec3f( 0, 1, 0 ), level );
+	w = mix( w / ( w.x + w.y + w.z ), vec3f( 0, 1, 0 ), select( 0, smoothstep( 0.6, 0.85, n.y ), level ) );
 	var out = vec4f( 0 );
 	for ( var k = 0u; k < 3; k ++ ) {
 
@@ -226,7 +226,7 @@ fn wetAt( p: vec3f, n: vec3f, pixel: vec2f ) -> f32 {
 
 	}
 	let got = mix( 1 - weather.shelter, 1, open ) * mix( 0.2, 1, smoothstep( - 0.4, 0.3, n.y ) );
-	return max( weather.wet * got, 1 - smoothstep( 0.0, 0.06, p.y - waterAt( p ) ) );
+	return max( max( weather.wet * got, splashedAt( p ) ), 1 - smoothstep( 0.0, 0.06, p.y - waterAt( p ) ) );
 
 }
 
@@ -290,7 +290,6 @@ fn beaded( q: vec3f, n: vec3f, pixel: f32, much: f32 ) -> vec4f {
 
 }
 const FILM_ROUGH = 0.17;
-const MURK = vec3f( 2, 3.5, 7 );      // how much of each colour the water of a pool stops, a metre
 const FILM_SHINE = 0.3;       // water's: an index of 1.33
 
 @fragment fn fs( i: Corner, @builtin( front_facing ) front: bool ) -> Thing {
@@ -307,7 +306,7 @@ fn painting( i: Corner, front: bool, plane: vec3f, step: Steps ) -> Thing {
 	let side = select( - 1.0, 1.0, front );
 	var flat_ = normalize( plane );
 	flat_ *= select( - 1.0, 1.0, dot( flat_, eye.at.xyz - i.place ) > 0 );
-	if ( i.place.y < eye.ahead.w ) { discard; }
+	if ( leftOut( i.place ) ) { discard; }
 	// (what wears away is thin and dark, or glows, along the edge of what is left)
 	let wears = worn[ ( m.kind >> 16 ) & 7 ];
 	var edge = 0.0;
@@ -334,7 +333,7 @@ fn painting( i: Corner, front: bool, plane: vec3f, step: Steps ) -> Thing {
 
 			// (water wets it on all sides: hardly anything mirrors between the two. Its face throws a little of the light back that comes down, and what stains it takes light both on the way down and on the way back)
 			paint.shine *= 0.1;
-			let murk = 0.934 * exp( MURK * ( - 2.4 * ( waterAt( i.place ) - i.place.y ) ) );
+			let murk = murkAt( waterAt( i.place ) - i.place.y );
 			paint.front *= murk;
 			paint.through *= murk;
 
