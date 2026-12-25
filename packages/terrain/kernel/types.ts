@@ -24,12 +24,12 @@ export interface Rock {
 	clears: number;
 	/** the upright cracks that split it into blocks, or null when they are too fine to matter */
 	cracks: Cracks | null;
-	/** the level of the bed boundary at or below a height */
-	bed( y: number ): number;
-	/** which bed a height is in, for a number of its own to each bed */
-	bedIndex( y: number ): number;
+	/** which bed a place is in: a whole number, for a lot of its own to each bed */
+	bed( x: number, y: number, z: number ): number;
+	/** how high the floor of that bed lies there, metres */
+	floor( x: number, y: number, z: number ): number;
 	/** 0 for the softest bed, 1 for the hardest */
-	bedHardness( index: number ): number;
+	hardness( bed: number ): number;
 }
 
 /** Two families of upright cracks: the lines k and k + 1 of each family bound a block. */

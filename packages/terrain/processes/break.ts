@@ -143,7 +143,7 @@ function loosen( g: Ground, b: Blocks, m: Mass, { taper, least }: BreakNumbers )
 	for ( const p of whole ) {
 
 		const tall = b.top[ p.k ] - m.level;
-		p.end = Math.max( m.level, set.rock.bed( m.level + tall * clamp( taper * p.r / ( widest + 0.5 * c.spacing ) + 0.24 * ( hash( p.i, p.j, 62, set.seed ) - 0.4 ), 0, 0.88 ) ) );
+		p.end = Math.max( m.level, set.rock.floor( p.x, m.level + tall * clamp( taper * p.r / ( widest + 0.5 * c.spacing ) + 0.24 * ( hash( p.i, p.j, 62, set.seed ) - 0.4 ), 0, 0.88 ), p.z ) );
 
 	}
 	const place = joined( b, whole, m.from );

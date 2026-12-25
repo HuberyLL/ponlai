@@ -194,7 +194,7 @@ function blocks( chart: Chart, b: Blocks, set: Setting, years: number, s: Scratc
 		const foot = low + ( 1 - set.rock.clears ) * c.spacing * set.rock.rests( mid[ 0 ], low, mid[ 1 ], chart.cell );
 		const lot = hash( i, j, 40 + s.steps, set.seed );
 		// three in ten break off at a bed on the way down, the others at the foot
-		drop[ q ] = lot < 0.3 && b.top[ q ] - foot > 25 ? Math.max( foot, set.rock.bed( b.top[ q ] - ( 0.12 + 2 * lot ) * ( b.top[ q ] - foot ) ) ) : foot;
+		drop[ q ] = lot < 0.3 && b.top[ q ] - foot > 25 ? Math.max( foot, set.rock.floor( mid[ 0 ], b.top[ q ] - ( 0.12 + 2 * lot ) * ( b.top[ q ] - foot ), mid[ 1 ] ) ) : foot;
 		drop[ q ] = Math.min( drop[ q ], b.top[ q ] - 0.01 );
 		const fallen = b.top[ q ] - drop[ q ];
 		s.heaps.push( { x: mid[ 0 ], z: mid[ 1 ], height: coneOf( 0.3 * ( 1 - set.rock.clears ) * fallen * c.spacing * c.spacing, set.rock.rests( mid[ 0 ], low, mid[ 1 ], chart.cell ) ) } );
@@ -224,7 +224,7 @@ function blocks( chart: Chart, b: Blocks, set: Setting, years: number, s: Scratc
 /** Metres of rock lost at one place: soft beds step back, and pieces between the fine cracks have dropped out. */
 function chips( set: Setting, x: number, y: number, z: number, width: number ): number {
 
-	const { rock, seed } = set, c = rock.cracks, k = rock.bedIndex( y ), hard = rock.bedHardness( k );
+	const { rock, seed } = set, c = rock.cracks, k = rock.bed( x, y, z ), hard = rock.hardness( k );
 	const rough = ( width < 2 ? 0.35 * noise3( x / 2.3, y / 1.7, z / 2.3, seed + 5 ) : 0 ) + 0.55 * noise3( x / 6.1, y / 9.7, z / 6.1, seed + 9 );
 	if ( ! c ) return 1.1 * ( 0.5 - hard ) + rough;
 	c.across( x, z, chip );
