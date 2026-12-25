@@ -148,6 +148,7 @@ export const ROCK_SURFACES: Record<string, ReefSurface> = {
 export const bed: Bed = {
 	surface: 'sand', cell: 0.007, swell: [ { over: 1.9, high: 0.06 }, { over: 0.75, high: 0.02 } ], ripples: { length: 0.115, high: 0.0125, way: 0.5, wind: 0.75, share: 0.75 },
 	grain: [ { over: 0.05, high: 0.0022 }, { over: 0.017, high: 0.0007 } ],
+	bank: 0.035,
 	far: { reach: 34, cell: 0.09 },
 	crumbs: { surface: 'crumb', per: 11000, size: [ 0.0012, 0.007 ], kinds: 18 },
 	pieces: [

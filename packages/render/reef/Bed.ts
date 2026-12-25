@@ -20,6 +20,8 @@ export interface Bed {
 	ripples: { length: number; high: number; way: number; wind: number; share: number };
 	/** small unevenness */
 	grain: readonly { over: number; high: number }[];
+	/** how high the sand is swept up against the rock, metres */
+	bank: number;
 	/** the sand beyond the place, only to be seen from afar: how far it runs on, metres, and its grid */
 	far: { reach: number; cell: number };
 	/** crumbs: how many a square metre where they gather, how big, metres */
@@ -67,7 +69,7 @@ export function layBed( t: Bed, ground: Ground, seed: number ): Laid {
 		h += r.high * where * ( crest - 0.33 ) * ( 0.75 + 0.5 * noise3( x * 3.3, z * 3.3, n ) ) * smoothstep( 0.02, 0.35, near );
 		for ( const g of t.grain ) h += g.high * noise3( x / g.over, z / g.over, n );
 		// (the sand is swept up against the rock, and scoured out a hand's breadth before it)
-		h += 0.035 * Math.exp( - Math.max( 0, near ) / 0.05 ) - 0.02 * Math.exp( - ( ( ( near - 0.16 ) / 0.1 ) ** 2 ) );
+		h += t.bank * Math.exp( - Math.max( 0, near ) / 0.05 ) - 0.02 * Math.exp( - ( ( ( near - 0.16 ) / 0.1 ) ** 2 ) );
 		return h;
 
 	};

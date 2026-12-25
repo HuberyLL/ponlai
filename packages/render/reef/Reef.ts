@@ -32,6 +32,8 @@ export interface Standing {
 	clump: number;
 	share: number;
 	size: Span;
+	/** how far round its foot it may reach against how thick that is which bears it, 0.8 if not said: a ball on a thin shaft looks like a bead on a string */
+	bears?: number;
 	/** how far it turns from the way the rock faces to straight up, 0 to 1 */
 	up: number;
 	/** how deep its foot is sunk in what it stands on, metres */
@@ -108,7 +110,7 @@ export function growReef( t: Reef, form: Form, ground: Ground, water: Water, see
 	/** stands one of a kind on a place, if those that stand already leave it the room ( their feet stand apart; crowns may touch ), what is under it can bear it and what is over it lets it grow */
 	const settle = ( s: Standing, p: Readonly<Vec>, n: Readonly<Vec>, open: number, rng: Rng ): void => {
 
-		const free = s.tall ? ( water.level - p[ 1 ] - 0.3 ) / s.tall : 9, bears = s.sand ? 1 : bearing( p, n ), size = Math.min( free, bears < 1 ? 0.8 * bears / s.round : 9, 0.3 * opening( p, n ) / s.round, mix( s.size[ 0 ], s.size[ 1 ], rng() ** 1.3 ) ), round = s.round * size;
+		const free = s.tall ? ( water.level - p[ 1 ] - 0.3 ) / s.tall : 9, bears = s.sand ? 1 : bearing( p, n ), size = Math.min( free, bears < 1 ? ( s.bears ?? 0.8 ) * bears / s.round : 9, 0.3 * opening( p, n ) / s.round, mix( s.size[ 0 ], s.size[ 1 ], rng() ** 1.3 ) ), round = s.round * size;
 		if ( size < 0.6 * s.size[ 0 ] || clear.some( ( c ) => Math.hypot( c.at[ 0 ] - p[ 0 ], c.at[ 1 ] - p[ 1 ], c.at[ 2 ] - p[ 2 ] ) < c.round ) ) return;
 		if ( stands.some( ( o ) => Math.hypot( o.at[ 0 ] - p[ 0 ], o.at[ 1 ] - p[ 1 ], o.at[ 2 ] - p[ 2 ] ) < ( o.round + round ) * 0.82 ) ) return;
 		const way = unit( [ n[ 0 ] * ( 1 - s.up ) + 0.1 * gauss( rng ), n[ 1 ] * ( 1 - s.up ) + s.up, n[ 2 ] * ( 1 - s.up ) + 0.1 * gauss( rng ) ] );
@@ -119,7 +121,14 @@ export function growReef( t: Reef, form: Form, ground: Ground, water: Water, see
 	};
 	const { colony: rock } = growRock( t.rock, form, ( x, y, z ) => y > ground.height( x, z ) - 0.14 && ( form.seen?.( x, y, z ) ?? true ), seed, ( hull, open ) => {
 
-		const { normals, position: p } = hull;
+		const { normals, position: p } = hull, buried = new Uint8Array( hull.count );
+		// (the waves and the reef's foot move the sand by less than a hand's breadth)
+		for ( let i = 0; i < buried.length; i ++ ) {
+
+			const x = p[ i * 3 ], y = p[ i * 3 + 1 ], z = p[ i * 3 + 2 ];
+			if ( y < ground.height( x, z ) + 0.2 && y < bed.height( x, z ) + 0.02 ) buried[ i ] = 1;
+
+		}
 		for ( const s of kinds ) {
 
 			if ( s.sand ) continue;
@@ -127,7 +136,7 @@ export function growReef( t: Reef, form: Form, ground: Ground, water: Water, see
 			const spots = hull.strew( rng, room, ( i ) => {
 
 				const y = normals[ i * 3 + 1 ];
-				if ( y < s.facing[ 0 ] || y > s.facing[ 1 ] || likes( s.light, open[ i ] ) < 0.5 || p[ i * 3 + 1 ] < bed.height( p[ i * 3 ], p[ i * 3 + 2 ] ) + 0.02 || p[ i * 3 + 1 ] > water.level - 0.4 ) return 0;
+				if ( buried[ i ] || y < s.facing[ 0 ] || y > s.facing[ 1 ] || likes( s.light, open[ i ] ) < 0.5 || p[ i * 3 + 1 ] > water.level - 0.4 ) return 0;
 				const deep = water.level - p[ i * 3 + 1 ];
 				if ( s.depth && ( deep < s.depth[ 0 ] || deep > s.depth[ 1 ] ) ) return 0;
 				if ( s.swept ) {
