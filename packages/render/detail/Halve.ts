@@ -1,0 +1,101 @@
+// A joined surface with half its triangles, its locked corners where they were.
+//
+// The simplifier moves what is left to where it fits best, and its attributes with it: a corner that
+// stands for a bumpy place gets the mean of the ways that place faces, which is shorter than 1.
+import { CORNER, type Mesh } from './Mesh.ts';
+import { simplifier } from './Meshopt.ts';
+
+const S = CORNER.size;
+/** the attributes that steer it and move with it: the way it faces, uv, tones */
+const STEERS = CORNER.sway - CORNER.normal;
+
+export interface Halved extends Mesh {
+	/** how far the surface has moved, metres */
+	error: number;
+	/** the corner each was before */
+	was: Uint32Array;
+}
+
+/** Only the corners that are used, each once. */
+export function compact( { corners, index, material }: Mesh ): Halved {
+
+	const to = new Map<number, number>(), was: number[] = [], out = new Uint32Array( index.length );
+	for ( let i = 0; i < index.length; i ++ ) {
+
+		let k = to.get( index[ i ] );
+		if ( k === undefined ) {
+
+			to.set( index[ i ], k = was.length );
+			was.push( index[ i ] );
+
+		}
+		out[ i ] = k;
+
+	}
+	const own = new Float32Array( was.length * S );
+	was.forEach( ( c, k ) => own.set( corners.subarray( c * S, c * S + S ), k * S ) );
+	return { corners: own, index: out, material, error: 0, was: Uint32Array.from( was ) };
+
+}
+
+/** `m` holds only corners it uses (`compact`). */
+export function halve( m: Mesh, locked: Uint8Array, target: number ): Halved {
+
+	const n = m.corners.length / S, places = new Float32Array( n * 3 ), attributes = new Float32Array( n * STEERS );
+	const lo = [ Infinity, Infinity, Infinity ], hi = [ - Infinity, - Infinity, - Infinity ];
+	for ( let i = 0; i < n; i ++ ) for ( let k = 0; k < 3; k ++ ) {
+
+		const v = places[ i * 3 + k ] = m.corners[ i * S + k ];
+		lo[ k ] = Math.min( lo[ k ], v );
+		hi[ k ] = Math.max( hi[ k ], v );
+
+	}
+	for ( let i = 0; i < n; i ++ ) for ( let k = 0; k < STEERS; k ++ ) attributes[ i * STEERS + k ] = m.corners[ i * S + CORNER.normal + k ];
+	// A bump that changes the way a surface faces is seen when it is as wide as a pixel, however flat it is. So a turn by 1
+	// counts as a move by about the length of an edge; the simplifier takes weights against the size of what it is given.
+	const edge = Math.sqrt( areaOf( m ) / ( m.index.length / 3 ) * 2 ), size = Math.max( hi[ 0 ] - lo[ 0 ], hi[ 1 ] - lo[ 1 ], hi[ 2 ] - lo[ 2 ], 1e-9 ), w = edge / size;
+	const weights = [ w, w, w, w * 0.2, w * 0.2, w, w, w, w * 0.5 ];
+	// (triangles of several materials: each is thinned by itself, the others' edges held)
+	const kinds = new Set( m.material ), index: number[] = [], material: number[] = [];
+	let error = 0;
+	for ( const kind of kinds ) {
+
+		const mine = kinds.size === 1 ? m.index.slice() : Uint32Array.from( [ ...m.index ].filter( ( _, i ) => m.material[ ( i / 3 ) | 0 ] === kind ) );
+		const want = Math.max( 1, Math.round( target * mine.length / m.index.length ) ) * 3;
+		const [ left, moved ] = simplifier.simplifyWithUpdate( mine, places, 3, attributes, STEERS, weights, locked, Math.min( want, mine.length ), 1e9, [ 'ErrorAbsolute' ] );
+		error = Math.max( error, moved );
+		for ( let i = 0; i < left; i ++ ) index.push( mine[ i ] );
+		for ( let i = 0; i < left; i += 3 ) material.push( kind );
+
+	}
+	const corners = m.corners.slice();
+	for ( let i = 0; i < n; i ++ ) {
+
+		if ( locked[ i ] ) continue;
+		const o = i * S;
+		for ( let k = 0; k < 3; k ++ ) corners[ o + k ] = places[ i * 3 + k ];
+		for ( let k = 0; k < STEERS; k ++ ) corners[ o + CORNER.normal + k ] = attributes[ i * STEERS + k ];
+		const l = Math.hypot( corners[ o + 3 ], corners[ o + 4 ], corners[ o + 5 ] );
+		if ( l > 1 ) for ( let k = 3; k < 6; k ++ ) corners[ o + k ] /= l;
+		for ( let k = CORNER.tone; k < CORNER.tone + 4; k ++ ) corners[ o + k ] = Math.min( 1, Math.max( 0, corners[ o + k ] ) );
+
+	}
+	const out = compact( { corners, index: Uint32Array.from( index ), material: Uint8Array.from( material ) } );
+	out.error = error;
+	return out;
+
+}
+
+export function areaOf( { corners, index }: Mesh ): number {
+
+	let sum = 0;
+	for ( let t = 0; t < index.length; t += 3 ) {
+
+		const a = index[ t ] * S, b = index[ t + 1 ] * S, c = index[ t + 2 ] * S;
+		const ex = corners[ b ] - corners[ a ], ey = corners[ b + 1 ] - corners[ a + 1 ], ez = corners[ b + 2 ] - corners[ a + 2 ], fx = corners[ c ] - corners[ a ], fy = corners[ c + 1 ] - corners[ a + 1 ], fz = corners[ c + 2 ] - corners[ a + 2 ];
+		sum += Math.hypot( ey * fz - ez * fy, ez * fx - ex * fz, ex * fy - ey * fx ) / 2;
+
+	}
+	return sum;
+
+}

@@ -1,0 +1,44 @@
+// How built things lie in the graphics card's buffers (Pack.ts writes them).
+
+struct Node {
+	ball: vec4f,       // holds the balls of all groups under it: what their errors are measured from
+	error: f32,        // the largest of theirs, metres
+	first: u32,
+	count: u32,        // how many children; what they are in the top eight bits
+	hold: f32,         // how far from the ball's middle their triangles reach
+}
+const NODES = 0u;
+const BLOCKS = 1u;
+const PARTS = 2u;
+
+struct Block {
+	tight: vec4f,      // holds its triangles
+	ball: vec4f,       // of the group it was made from
+	error: f32,        // how far it lies from the finest
+	corner: u32,
+	triangle: u32,
+	count: u32,        // triangles; corners in the upper half
+	origin: vec3f,
+	step: f32,
+}
+
+/** A part as it stands in its thing, or a thing or a part as it stands in the world. */
+struct Place {
+	a: vec4f,          // the rows of its matrix, which sizes all sides alike
+	b: vec4f,
+	c: vec4f,
+	node: u32,         // the root of what stands there
+	reach: f32,        // added to its corners' reach from the root
+	light: f32,        // what their second tone is multiplied by
+	thing: u32,
+}
+
+/** A block to be drawn, and where it stands. */
+struct Pick { place: u32, block: u32 }
+
+const CORNER_WORDS = 6u;
+const MOST_TRIANGLES = 128u;
+
+fn sizeOf( p: Place ) -> f32 { return length( vec3f( p.a.x, p.b.x, p.c.x ) ); }
+fn stands( p: Place, at: vec3f ) -> vec3f { let q = vec4f( at, 1 ); return vec3f( dot( p.a, q ), dot( p.b, q ), dot( p.c, q ) ); }
+fn turned( p: Place, way: vec3f ) -> vec3f { return vec3f( dot( p.a.xyz, way ), dot( p.b.xyz, way ), dot( p.c.xyz, way ) ); }

@@ -23,6 +23,8 @@
 //   headless one so the chunk worker does not load it.
 // - plants, ground, reef (the render pipeline's): the grown plants' numbers, the ground's and the sea
 //   floor's, apart from the headless one likewise.
+// - detail, details (the render pipeline's): the detail system, for a page of its own and for what builds things ahead
+//   (it takes three.js's copy of meshoptimizer), checked as main ones.
 // - browser (the render pipeline's): the host a running scene takes from a browser page, which only
 //   the app layer imports.
 // - front (the game's): the loading screen the app shows before the game loads, checked as a main
@@ -52,7 +54,7 @@
 //   only the render pipeline's entry points, its lazy entry points and the files beside it, by any
 //   kind of import: a scene is built from the render pipeline alone, and the island's numbers reach
 //   the scene page only through its entry (app/ScenesBoot.ts).
-// - The entry points but the main and front ones, and every file they load (static imports and
+// - The entry points but the main, front and detail ones, and every file they load (static imports and
 //   re-exports, `import type` left out) import relative paths only: no package, three.js least of
 //   all, so node and a worker load them as they are.
 // - The chunk worker (packages/island/world/chunkWorker.ts) and everything it imports, followed
@@ -480,7 +482,7 @@ const known = new Set( KNOWN );
 for ( const [ key, pair ] of upward ) if ( ! known.has( key ) ) failures.push( `upward import (${ pair }): ${ key }` );
 for ( const key of KNOWN ) if ( ! upward.has( key ) ) failures.push( `KNOWN lists ${ key }, which no longer imports upward: remove the entry` );
 
-const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'front' }
+const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'detail' | 'front' }
 for ( const [ layer, sides ] of Object.entries( layers.entryPoints ) ) for ( const [ side, file ] of Object.entries( sides ) ) entryPoints.set( file, { layer, side } );
 const lazy = new Set( layers.lazy );
 for ( const layer of Object.keys( RANK ).filter( ( l ) => l !== 'app' ) ) if ( ! layers.entryPoints[ layer ]?.main || ! layers.entryPoints[ layer ]?.headless ) failures.push( `tools/repo/layers.json: the ${ layer } package has no main or no headless entry point` );
@@ -537,7 +539,7 @@ for ( const from of sceneFiles ) {
 const headlessFiles = new Set();
 for ( const [ file, { side } ] of entryPoints ) {
 
-	if ( side === 'main' || side === 'front' ) continue;
+	if ( [ 'main', 'front', 'detail', 'details' ].includes( side ) ) continue;
 	for ( const f of loadClosure( file ) ) {
 
 		headlessFiles.add( f );

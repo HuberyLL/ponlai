@@ -12,10 +12,11 @@
 // Options: none.
 //
 // What it checks, each a failure when broken:
-// - Every entry point but the main ones and the game's front-end one loads in plain node, with its
-//   types stripped and nothing installed first, without throwing, and every value name it
-//   re-exports is defined once it has loaded. The main entry points do not load in node, and need
-//   not: some of their modules read `import.meta.env`, which the bundler provides.
+// - Every entry point but the main ones, the game's front-end one and the render pipeline's detail one
+//   loads in plain node, with its types stripped and nothing installed first, without throwing, and
+//   every value name it re-exports is defined once it has loaded. The main entry points do not load
+//   in node, and need not: some of their modules read `import.meta.env`, which the bundler provides,
+//   as it does the shader files the detail one imports.
 // - Every file that an entry point other than a headless one loads, followed through its static
 //   imports and re-exports with `import type` left out, has no `await` at module scope and names
 //   none of the browser globals in PAGE at module scope. Module scope is the code that runs as the
@@ -164,7 +165,7 @@ const read = new Set();
 for ( const [ pkg, sides ] of Object.entries( entryPoints ) ) for ( const [ side, entry ] of Object.entries( sides ) ) {
 
 	// the game's front-end entry point is a browser page's, read as a main one
-	if ( side !== 'main' && side !== 'front' ) try {
+	if ( ! [ 'main', 'front', 'detail' ].includes( side ) ) try {
 
 		const module = await import( pathToFileURL( path.join( SRC, entry ) ).href );
 		const missing = valueNames( entry ).filter( ( name ) => module[ name ] === undefined );
