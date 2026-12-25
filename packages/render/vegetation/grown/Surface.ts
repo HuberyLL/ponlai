@@ -46,6 +46,8 @@ export interface Sheet {
 	shine?: number;
 	/** how much paler the back is */
 	pale: number;
+	/** wax, hair or a stain that gives the back a colour of its own, and the share of it that is covered */
+	back?: { colour: Rgb; cover: number };
 	paint: BladePaint;
 	/** how high the paint's relief is, metres */
 	relief: number;

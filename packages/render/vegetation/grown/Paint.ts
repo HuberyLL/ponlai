@@ -187,6 +187,8 @@ export interface RindPaint {
 	plates?: { across: number; peel: number };
 	/** bands across it, as its growth left them: how many along the tile, and how unlike one is to the next, 0 to 1 */
 	zones?: { count: number; strength: number };
+	/** flat dark lines that run on along it, waver, join and thin out: how many across the tile, and how dark, 0 to 1 */
+	lines?: { count: number; strength: number };
 	size?: number;
 }
 
@@ -194,7 +196,7 @@ export interface RindPaint {
 export function paintRind( p: RindPaint, seed: number ): Painting {
 
 	const n = p.size ?? 512, data = new Float32Array( n * n * 4 ), rough = p.rough ?? 0.3, cracks = p.cracks ?? 0, pits = p.pits ?? 0, down = Math.max( 1, Math.round( p.fibres / p.long ) );
-	const across = p.plates?.across ?? 0, tall = Math.max( 1, Math.round( across * 0.42 ) ), peel = p.plates?.peel ?? 0, { zones } = p, cell = [ 0, 0, 0, 0, 0 ];
+	const across = p.plates?.across ?? 0, tall = Math.max( 1, Math.round( across * 0.42 ) ), peel = p.plates?.peel ?? 0, { zones, lines } = p, cell = [ 0, 0, 0, 0, 0 ];
 	const torn = Math.max( 2, p.fissures ?? Math.round( p.fibres * 0.45 ) ), run = Math.max( 1, Math.round( torn / 5 ) );
 	for ( let py = 0; py < n; py ++ ) for ( let px = 0; px < n; px ++ ) {
 
@@ -233,6 +235,12 @@ export function paintRind( p: RindPaint, seed: number ): Painting {
 			h += peel * ( 0.16 * ( cell[ 2 ] - 0.5 ) + 0.3 * ( off - 0.5 ) - 0.34 * shade );
 			dark = Math.max( dark, shade * Math.min( 1, peel * 1.2 ) );
 			old += peel * 0.5 * ( cell[ 2 ] - 0.5 );
+
+		}
+		if ( lines ) {
+
+			const a = Math.abs( stretched( x + warp * 0.05 + bend * 0.025, y + warp * 0.06, lines.count, Math.max( 1, Math.round( lines.count / 9 ) ), seed + 151 ) ), wide = 0.17 + 0.2 * tiledFbm( x * 8, y * 4, 4, 3, seed + 161 ) + 0.05 * grain;
+			dark = Math.max( dark, lines.strength * ( 1 - smoothstep( wide * 0.55, wide, a ) ) );
 
 		}
 		if ( zones ) {

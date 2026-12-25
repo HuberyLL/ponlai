@@ -4,7 +4,7 @@
 // swings a little on its way down. What grows on a stem (`Dress`) stands out of its surface: moss,
 // small leaves, perched rosettes, roots. A trunk is dressed the same way.
 import { fbm2, mulberry32, type Rng } from '../../util/noise.ts';
-import { type Axis, type Vec, along, axisAt, axisThrough, cross, dot, gauss, mix, squareTo, turn, unit } from './Axis.ts';
+import { type Axis, type Vec, along, axisAt, axisThrough, cross, dot, eased, gauss, mix, squareTo, turn, unit } from './Axis.ts';
 import type { Bearing } from './Blade.ts';
 import type { GrownMesh } from './GrownMesh.ts';
 import { type Member, type Span, addAny } from './Ring.ts';
@@ -157,7 +157,7 @@ export function addRope( mesh: GrownMesh, rope: Rope, line: Axis, reach: number,
 			points.push( along( along( at.p, at.n, d * Math.cos( a ) + ( stray && stray * fbm2( s * 7 + o, 131, 3 ) ) ), side, d * Math.sin( a ) + ( stray && stray * fbm2( s * 7 + o, 157, 3 ) ) ) );
 
 		}
-		const axis = axisThrough( points, line.n[ 0 ] ), age = mix( rope.age[ 0 ], rope.age[ 1 ], rng() ), own = rng(), knots = rope.knots ?? 0.12, light = 1 + 0.12 * gauss( rng );
+		const axis = axisThrough( eased( points, r ), line.n[ 0 ] ), age = mix( rope.age[ 0 ], rope.age[ 1 ], rng() ), own = rng(), knots = rope.knots ?? 0.12, light = 1 + 0.12 * gauss( rng );
 		const thins = ( u: number ) => rope.point ? Math.max( 0.12, Math.min( 1, ( 1 - u ) * line.length / rope.point ) ) ** 0.6 : 1;
 		const radius = ( u: number ) => r * ( 1 + knots * ( 1.5 * fbm2( u * line.length * 5 / runs + o, 9, 3 ) + 0.5 * fbm2( u * line.length * 21 / runs + o, 19, 2 ) ) ) * ( 1 - 0.15 * u ) * thins( u );
 		const cords = rope.cords && corded( rope.cords, Math.floor( rng() * 1000 ) );

@@ -130,7 +130,8 @@ export function addTurned( mesh: GrownMesh, body: Turned, foot: Readonly<Vec>, t
 			let r = wide * radius, h = past, over = 0;
 			if ( lobes ) r *= 1 - lobes.depth * wide * wide * ( 0.5 - 0.5 * Math.cos( lobes.count * a + phase[ 0 ] ) );
 			if ( wave ) h += wave.height * radius * wide * wide * ( Math.sin( wave.count * a + phase[ 1 ] ) + 0.5 * Math.sin( ( wave.count * 2 + 1 ) * a + phase[ 2 ] ) );
-			if ( lumps ) over += lumps.height * radius * noise3( ( wide * ca + own ) * lumps.across, on * length / radius * lumps.across, ( wide * sa ) * lumps.across );
+			// (the inner side of a wall goes the way its outer side does: the wall bends, and is as thick as ever)
+			if ( lumps ) over += ( off < 0 ? Math.max( - 1, 1 + 4 * off ) : 1 ) * lumps.height * radius * noise3( ( wide * ca + own ) * lumps.across, on * length / radius * lumps.across, ( wide * sa ) * lumps.across );
 			for ( const f of body.furrows ?? [] ) {
 
 				if ( s < f.from || s > f.to ) continue;

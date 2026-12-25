@@ -148,6 +148,28 @@ export function axisAt( axis: Axis, u: number ): { p: Vec; t: Vec; n: Vec } {
 
 }
 
+/** The same line, but nowhere bent tighter than a stem of that radius can be without folding into itself: where it would be, it is drawn out; elsewhere it stays as it is. */
+export function eased( points: readonly Vec[], radius: number | ( ( i: number ) => number ), least = 1.6 ): Vec[] {
+
+	const line = points.map( ( p ): Vec => [ ...p ] ), thick = typeof radius === 'number' ? () => radius : radius;
+	for ( let pass = 0, tight = 1; tight && pass < 600; pass ++ ) {
+
+		tight = 0;
+		for ( let i = 1; i < line.length - 1; i ++ ) {
+
+			const [ a, b, c ] = [ line[ i - 1 ], line[ i ], line[ i + 1 ] ], u: Vec = [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], v: Vec = [ c[ 0 ] - b[ 0 ], c[ 1 ] - b[ 1 ], c[ 2 ] - b[ 2 ] ];
+			const across = cross( u, v ), turn = Math.atan2( Math.hypot( ...across ), u[ 0 ] * v[ 0 ] + u[ 1 ] * v[ 1 ] + u[ 2 ] * v[ 2 ] );
+			if ( turn * least * thick( i ) <= ( Math.hypot( ...u ) + Math.hypot( ...v ) ) / 2 ) continue;
+			for ( let k = 0; k < 3; k ++ ) b[ k ] = 0.4 * b[ k ] + 0.3 * ( a[ k ] + c[ k ] );
+			tight ++;
+
+		}
+
+	}
+	return line;
+
+}
+
 /** The line through `points`, its face carried along it without turning. */
 export function axisThrough( points: Vec[], face: Readonly<Vec> ): Axis {
 
