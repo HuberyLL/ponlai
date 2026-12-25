@@ -152,8 +152,9 @@ export class Sites {
 				if ( up > 0.2 ) foot = Math.max( foot, smoothstep( 0.5, 1.7, up / ( d + 0.3 ) ) * Math.min( 1, up ) * ramp( holds, steep( X, Z, 0.15 ) ) );
 
 			}
+			// (the mean height round a place has no corners, so it is this that is evened out between the points)
 			out[ at ] = foot;
-			out[ at + 1 ] = round / all;
+			out[ at + 1 ] = y + round / all;
 
 		} );
 
@@ -174,7 +175,7 @@ export class Sites {
 		out.level = read[ 4 ];
 		this.wide.at( x, z, read );
 		out.foot = read[ 0 ];
-		out.low = read[ 1 ];
+		out.low = read[ 1 ] - out.y;
 		return out;
 
 	}

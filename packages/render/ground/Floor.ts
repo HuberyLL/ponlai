@@ -54,6 +54,8 @@ export interface FloorNumbers {
 	deep: number;
 	/** how high it is heaped at the foot of a wall or of a rock that stands on it, metres, and how far out */
 	foot: readonly [ number, number ];
+	/** the way the wind blows, radians from x: behind a rock it drops what it carries, and before it, it digs a trough */
+	wind: number;
 	/** the tongues waves have run up in: how broad they are, metres, and how wet the ground still is just above the line the
 	 * last ones reached and just below that of earlier, higher ones; above those it is dry */
 	tongues: { broad: number; damp: readonly [ number, number ] };
@@ -81,6 +83,8 @@ export interface FloorMesh extends RockMesh {
 }
 export const LIE_VALUES = 3;
 
+/** How many times as far as its numbers say anything is heaped at the foot of a rock. */
+const REACH = 4.5;
 /** How far loose ground stays below the face of bare rock, metres. */
 const UNDER_ROCK = 1.2;
 
@@ -184,6 +188,8 @@ export class Floor implements Under {
 			bank += part[ k ] * tread[ 1 ];
 
 		}
+		// (sand that waves run over is planed by them: whatever corner the land has at the water's edge, none is left in it)
+		if ( this.land.water !== undefined ) y += at.low * ( 1 - at.washed ) * ( 1 - smoothstep( 1, 3, Math.abs( at.over ) / ( this.numbers.drift[ 1 ].up * ( this.land.waves ?? WAVES ) ) ) ) * ( 1 - smoothstep( 0.25, 0.6, Math.abs( at.low ) ) );
 		if ( at.walked > 0 ) {
 
 			const side = Math.min( 1, at.walked / 0.4 );
@@ -191,11 +197,22 @@ export class Floor implements Under {
 
 		}
 		if ( at.foot > 0 ) y += foot[ 0 ] * at.foot * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
-		const near = Math.exp( - Math.max( 0, this.far( x, y, z ) ) / foot[ 1 ] );
-		if ( near > 0.01 ) y += 0.5 * foot[ 0 ] * ( near - 0.01 ) * ( 0.7 + 0.8 * noise3( x / foot[ 1 ] / 1.6 + s, 1.7, z / foot[ 1 ] / 1.6 ) );
+		if ( this.rocks.length > 0 ) y += this.bank( x, y, z );
 		// (it goes on level behind the face of a wall, and fills what the rock has lost at its foot)
 		const bare = this.sites.bare( at );
 		return bare > 0 ? Math.max( y - UNDER_ROCK * bare * Math.hypot( 1, at.steep ), y + at.level - at.y ) : y;
+
+	}
+
+	/** What is heaped at the foot of the rocks that stand on the land, metres: high and drawn out behind them, low before them
+	 * with a trough round it, and nowhere even, so that no rock meets the ground in a line. */
+	private bank( x: number, y: number, z: number ): number {
+
+		const { foot: [ high, out ], wind } = this.numbers, { s } = this, d = Math.max( 0, this.far( x, y, z ) );
+		if ( d > REACH * out ) return 0;
+		const e = 0.1, a = this.far( x + e, y, z ) - this.far( x - e, y, z ), b = this.far( x, y, z + e ) - this.far( x, y, z - e ), lee = smoothstep( - 0.4, 1, ( a * Math.cos( wind ) + b * Math.sin( wind ) ) / ( Math.hypot( a, b ) || 1 ) );
+		const way = d / out, tail = Math.exp( - way / ( 0.6 + 1.2 * lee ) ), uneven = 1 + 1.2 * noise3( x / out / 2.4 + s, 1.7, z / out / 2.4 );
+		return high * smoothstep( REACH, 0.6 * REACH, way ) * ( ( 0.45 + 1.1 * lee ) * tail * uneven - 0.4 * ( 1 - lee ) * Math.exp( - ( ( ( way - 0.75 ) / 0.45 ) ** 2 ) ) );
 
 	}
 
