@@ -1,31 +1,30 @@
-// What a kind of creature is made of: a set of numbers, from its bones to its coat, and a skin that was
-// pulled into its measures ( Skin.ts ). The code beside this file makes any kind of them; a new animal is
-// a new set, never new code.
-import { skeletonOf, type Bone, type Skeleton } from './Bones.ts';
-import type { CoatNumbers } from './Coat.ts';
-import type { Frame } from './Volume.ts';
-import { readBody, type Horn, type Skin } from './Skin.ts';
+// What a kind of creature is made of: a body that was pulled from a sculpted one ( Skin.ts ), and a set of
+// numbers for all that grows on it and moves it. The code beside this file makes any kind of them; a new
+// animal is a new set, never new code.
 import type { Act } from './Act.ts';
+import type { Skeleton } from './Bones.ts';
+import type { Lie, Tone } from './Coat.ts';
+import { layFur, type Fur } from './Fur.ts';
 import type { Gait } from './Gait.ts';
+import { painted, type Layer } from './Paint.ts';
+import { regionsOf, type Ground } from './Regions.ts';
+import { readBody, type Horn, type Skin, type Socket } from './Skin.ts';
 import type { Build } from './Stance.ts';
 import type { Trail } from './Trail.ts';
-import { add, euler, sub, turned, type Vec } from './Vec.ts';
+import type { Vec } from './Vec.ts';
+import type { Row } from './Whiskers.ts';
 
 export interface Kind {
 	name: string;
 	/** metres in one of its units: a small animal is given in millimetres */
 	unit: number;
-	bones: Bone[];
-	/** frames other than the body's that numbers are given in, as a head's: pitch in degrees, nose down positive */
-	frames?: Record<string, { at: Vec; pitch: number }>;
-	coat?: CoatNumbers;
-	eyes?: Eye[];
-	/** single stiff hairs, each a smooth line, of the left side or the middle */
-	whiskers?: { in?: string; bone: string; points: Vec[]; r: number }[];
-	/** the bare skin's colours where it shows: nose, lips, lids, pads */
-	hide?: { bare: Vec; under: Vec };
+	coat?: Coat;
+	eyes?: Look;
+	whiskers?: Row[];
+	/** its bare skin, by the parts of it that the body tells ( `skin`: all the others, and what shows between the hairs ) */
+	hide?: Record<string, Leather>;
 	/** which bones the motions move, the ways it goes, and what it trails */
-	build?: Build;
+	build: Build;
 	gaits?: Record<string, Gait>;
 	acts?: Record<string, Act>;
 	trails?: Trail[];
@@ -33,13 +32,10 @@ export interface Kind {
 	breath?: number;
 }
 
-export interface Eye {
-	bone: string;
-	in?: string;
-	at: Vec;
-	radius: number;
-	/** where it looks, resting */
-	look: Vec;
+export interface Coat { fur: Fur; tones: Record<string, Tone>; paint: Layer[] }
+
+/** What an eye looks like. */
+export interface Look {
 	/** the iris's colours at its edge and about the pupil, and its breadth to the ball's */
 	iris: Vec;
 	inner: Vec;
@@ -47,49 +43,44 @@ export interface Eye {
 	/** the pupil's half width and half height to the iris's: a slit, a circle or a bar */
 	pupil: [ number, number ];
 	white: Vec;
+	/** how strongly the iris's threads show, 1 as a rule */
+	threads?: number;
+}
+
+export interface Leather {
+	colour: Vec;
+	rough: number;
+	/** how high its grain stands ( a nose's pebbles ), and how wide one of them is */
+	grain?: [ number, number ];
+	/** how wet it is, 0 to 1 */
+	wet?: number;
 }
 
 export interface Body {
 	kind: Kind;
 	bones: Skeleton;
-	frames: Record<string, Frame>;
 	skin: Skin;
 	horn: Horn | null;
+	/** places on it by name, on the left side or in the middle */
+	marks: Record<string, Vec>;
+	eyes: Socket[];
+	/** what the numbers in `Skin.part` stand for */
+	parts: string[];
 	/** whose work the skin was pulled from */
 	credit: string[];
 }
 
-export const framesOf = ( kind: Kind ): Record<string, Frame> => Object.fromEntries( Object.entries( kind.frames ?? {} ).map( ( [ k, f ] ) => [ k, { at: f.at, turn: euler( f.pitch * Math.PI / 180 ) } ] ) );
-export const inBody = ( frames: Record<string, Frame>, name: string | undefined, v: Vec ): Vec => name ? add( frames[ name ].at, turned( frames[ name ].turn, v ) ) : v;
-
 /** The bare body of a kind, resting, in its own unit. `file`: its skin's. */
-export function bodyOf( kind: Kind, file: ArrayBuffer ): Body {
+export const bodyOf = ( kind: Kind, file: ArrayBuffer ): Body => ( { kind, ...readBody( file ) } );
 
-	const bones = skeletonOf( kind.bones );
-	return { kind, bones, frames: framesOf( kind ), ...readBody( file, bones ) };
+/** The body in the terms that all that grows on it is given in. */
+export function groundOf( { kind, bones, skin, marks, eyes, parts }: Body ): Ground {
 
-}
-
-/** The point of the skin nearest to a place on its left side, that `fits`. */
-export function nearestOn( { position: P }: Skin, at: Readonly<Vec>, limit: number, fits: ( i: number ) => boolean = () => true ) {
-
-	let least = limit ** 2, best = - 1;
-	for ( let i = 0; i < P.length / 3; i ++ ) {
-
-		if ( P[ i * 3 ] < - 1e-3 ) continue;
-		const d = ( P[ i * 3 ] - at[ 0 ] ) ** 2 + ( P[ i * 3 + 1 ] - at[ 1 ] ) ** 2 + ( P[ i * 3 + 2 ] - at[ 2 ] ) ** 2;
-		if ( d < least && fits( i ) ) { least = d; best = i; }
-
-	}
-	return best;
+	const tails = [ ...new Set( bones.names.map( ( n ) => n.replace( /\.[LR]$/, '' ) ).filter( ( n ) => n.startsWith( 'tail' ) ).map( ( n ) => n.replace( /\d+$/, '' ) ) ) ]
+		.map( ( stem ) => [ ...new Set( bones.names.map( ( n ) => n.replace( /\.[LR]$/, '' ) ) ) ].filter( ( n ) => n.replace( /\d+$/, '' ) === stem ) );
+	return { skin, parts, eyes, regions: regionsOf( skin, bones, kind.build, tails, marks, eyes[ 0 ]?.at ?? marks.nose ) };
 
 }
 
-/** The whiskers in the body's own frame, each rooted on the skin: a place is meant there, wherever this body has it. */
-export const whiskersOn = ( { kind, frames, skin }: Body ) => ( kind.whiskers ?? [] ).map( ( w ) => {
-
-	const points = w.points.map( ( p ) => inBody( frames, w.in, p ) ), i = nearestOn( skin, points[ 0 ], 8 ) * 3;
-	const off = i < 0 ? [ 0, 0, 0 ] as Vec : sub( [ skin.position[ i ], skin.position[ i + 1 ], skin.position[ i + 2 ] ], points[ 0 ] );
-	return { ...w, points: points.map( ( p ) => add( p, off ) ) };
-
-} );
+/** How a coat lies on the body and which tones it bears where. */
+export const coatOn = ( ground: Ground, { fur, tones, paint }: Coat ): Lie => layFur( ground, fur, painted( ground, tones, paint ) );

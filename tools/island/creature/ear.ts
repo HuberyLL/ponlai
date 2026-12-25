@@ -1,6 +1,6 @@
 // An ear: a sheet rolled into a cone, open on one side. The body's ear is pulled onto it, and what lies
 // on the ear ( its hair, its edges ) is placed on it by height and by how far round.
-import { add, cross, size, squareTo, sub, throughout, times, type Vec, unit } from './Vec.ts';
+import { add, cross, size, squareTo, sub, throughout, times, type Vec, unit } from '../../../packages/render/creature/Vec.ts';
 
 export interface EarSheet {
 	/** the middle of its foot and its tip */

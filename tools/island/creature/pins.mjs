@@ -4,14 +4,15 @@
 // Known are the cuts of the parts that the plan measures on the base itself ( cuts.mjs ), lines over the
 // skin that both have ( the back of the nose, the lips, the lids ), the ears, the paws; and of a skull, where
 // the skin has to lie, to which the nearest skin is drawn again and again.
-import { inBody } from '../../../packages/render/creature/Creature.ts';
-import { onEar } from '../../../packages/render/creature/Ear.ts';
-import { lidLines } from '../../../packages/render/creature/Lids.ts';
 import { add, cross, dot, size, squareTo, sub, throughout, unit } from '../../../packages/render/creature/Vec.ts';
 import { between, lineOf } from './cuts.mjs';
+import { onEar } from './ear.ts';
+import { lidLines } from './lids.ts';
 import { treeOf } from './near.mjs';
 import { cutAt } from './scan.mjs';
-import { edgesOf, placesOf, stretch } from './stretch.mjs';
+import { edgesOf } from './springs.mjs';
+import { placesOf, stretch } from './stretch.mjs';
+import { inBody } from './volume.ts';
 
 const onSkin = ( base, p, more ) => { const { t, of } = base.tree.nearest( ...p, more ); return { corners: [ base.I[ t * 3 ], base.I[ t * 3 + 1 ], base.I[ t * 3 + 2 ] ], of }; };
 

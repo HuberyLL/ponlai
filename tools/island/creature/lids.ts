@@ -1,6 +1,6 @@
 // An eye's lids: the two edges of its opening, on the ball that they arch over. The body's skin is pulled
 // onto them, and the short hair round the eye is laid by them.
-import { add, blend, type Vec, unit } from './Vec.ts';
+import { add, blend, type Vec, unit } from '../../../packages/render/creature/Vec.ts';
 
 export interface Lids {
 	/** the eyeball's middle and its radius, and how far from its middle the lids arch over it */

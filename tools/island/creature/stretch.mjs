@@ -4,23 +4,6 @@
 // scaled with it ( a thin plate over the surface, in the mixed form with the gradient as an unknown;
 // solved by conjugate gradients ).
 
-/** Each edge once, and how much it weighs: by the angles over against it, so that the mesh's own density does not show. */
-export function edgesOf( P, I ) {
-
-	const n = P.length / 3, at = new Map(), a = [], b = [], w = [];
-	for ( let t = 0; t < I.length; t += 3 ) for ( let k = 0; k < 3; k ++ ) {
-
-		const i = I[ t + k ], j = I[ t + ( k + 1 ) % 3 ], o = I[ t + ( k + 2 ) % 3 ] * 3, key = i < j ? i * n + j : j * n + i, p = i * 3, q = j * 3;
-		const ux = P[ p ] - P[ o ], uy = P[ p + 1 ] - P[ o + 1 ], uz = P[ p + 2 ] - P[ o + 2 ], vx = P[ q ] - P[ o ], vy = P[ q + 1 ] - P[ o + 1 ], vz = P[ q + 2 ] - P[ o + 2 ];
-		const cot = ( ux * vx + uy * vy + uz * vz ) / Math.max( 1e-9, Math.hypot( uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx ) );
-		if ( ! at.has( key ) ) { at.set( key, a.length ); a.push( Math.min( i, j ) ); b.push( Math.max( i, j ) ); w.push( 0 ); }
-		w[ at.get( key ) ] += cot / 2;
-
-	}
-	return { a: Uint32Array.from( a ), b: Uint32Array.from( b ), w: Float64Array.from( w, ( v ) => Math.min( 4, Math.max( 0.05, v ) ) ) };
-
-}
-
 /**
  * `skin`: its points `P`, triangles `I` and which points lie in the `middle` ( they stay there ).
  * `pins`: a place on the skin ( its triangle's `corners`, how much `of` each ), where it goes ( `to` ) and the

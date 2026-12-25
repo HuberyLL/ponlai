@@ -1,72 +1,14 @@
-// A creature's coat, hair by hair: how long it is, how it lies and which colours it bears at every
-// place of the body, and every hair grown from that.
+// Every hair of a coat, grown from what it is like at each place of the body ( Lie ).
 //
-// The kind gives a few dozen places ( Place ); between them everything passes over evenly. Hair grows on
-// three levels, as it hangs together on a real animal: guides, which follow the skin round the body
-// the way the coat flows; locks, which gather to the guides; hairs, which gather to the locks.
-import { nearestOn, type Body } from './Creature.ts';
+// Hair grows on three levels, as it hangs together on a real animal: guides, which follow the skin round
+// the body the way the coat flows; locks, which gather to the guides; hairs, which gather to the locks.
+import type { Sort } from './Fur.ts';
 import { noise3, mulberry32, type Rng } from '../util/noise.ts';
-import { HELD, spread, type Skin } from './Skin.ts';
-import { nearest, solidsOf, type Volume } from './Volume.ts';
-import { clamp, cross, mix, smooth, squareTo, sub, turned, unit, type Vec } from './Vec.ts';
-
-/** The coat at one place. What a place leaves out is taken from the places round it. */
-export interface Place {
-	at: Vec;
-	in?: string;
-	/** how far its say carries */
-	reach: number;
-	/** only on skin that follows these bones */
-	of?: string[];
-	/** only on skin that looks this way */
-	facing?: Vec;
-	length: number;
-	/** degrees the hair stands off the skin at its root, and at its tip */
-	lift: number;
-	lie?: number;
-	/** the way it flows, or along the bone */
-	flow: Vec | 'along';
-	/** the share of hairs of each tone */
-	tones: Record<string, number>;
-	/** how thick it grows, 1 closing over the skin */
-	thick?: number;
-	/** how firmly the hairs hold together in locks, 0 to 1: up to 0.3 they lean to one another, and from there on they close to wisps that part from the next */
-	lock?: number;
-	/** how far its own weight bends it */
-	droop?: number;
-	/** how much more, or less, a hair strays, bows and waves here than the coat's `stray`, `arc` and `wave` say: a face's little, a loose bib's much */
-	wild?: number;
-	/** how stout the hair is here, against the coat's `width`: a soft neck's is fine, and there is the more of it */
-	stout?: number;
-}
+import type { Skin } from './Skin.ts';
+import { clamp, cross, mix, squareTo, unit, type Vec } from './Vec.ts';
 
 /** A hair's colours, reflectance from root to tip: at even steps along it, at the shares of its length in `at`, or at the lengths before its tip in `ends`, for a band that is as long on a short hair as on a long one. `wool`: the colours of the under hair among it. */
 export type Tone = { along: Vec[]; at?: number[]; ends?: number[]; wool?: Vec[]; vary?: number };
-
-/** A marking: hair within these volumes bears another tone, or none grows. */
-export interface Mark { tones: Record<string, number>; on: Volume[]; soft: number; ragged?: number; grain?: number; of?: string[]; share?: number }
-
-export interface CoatNumbers {
-	places: Place[];
-	tones: Record<string, Tone>;
-	marks: Mark[];
-	/** where no hair grows */
-	bare: Volume[];
-	/** The long outer hairs. Only so much of each is seen as the ones over it leave: with a cover of ten, a tenth. `many`: no fewer than these to a square of skin, however long they are. */
-	outer: Growing & { many?: number };
-	/** the wool under them: a bed no eye sees through, `long` of the outer hair's length */
-	wool: Growing & { long: number };
-	/** how far the tip of a lock, and of a hair in it, strays from its neighbours' way, in shares of its length: a sleek coat's little, a winter coat's much */
-	stray: [ number, number ];
-	/** how far a long hair bows to one side on its way, in shares of its length: no two bow alike, so that they cross */
-	arc?: number;
-	/** how a hair waves: the length of a wave, and how far it swings */
-	wave?: [ number, number ];
-	/** The hairs that meet in one point: how far such tufts stand apart ( in shares of the hair's length, no less and no more than ), and how much of the way to their point the hairs go where `lock` is 1. */
-	tuft?: { apart: [ number, number, number ]; grip: number };
-	/** What a hair is made of, for the renderer: how much of its light meets the core. */
-	fibre?: { core: number };
-}
 
 export interface Growing {
 	/** a hair's width at no length, what each unit of length adds, and the most it grows to */
@@ -78,102 +20,24 @@ export interface Growing {
 /** The coat's numbers at every point of the skin. */
 export interface Lie {
 	length: Float32Array;
+	/** how far the hair stands off the skin at its root, and at its tip, radians */
 	lift: Float32Array;
 	lie: Float32Array;
+	/** how thick it grows, 1 closing over the skin */
 	thick: Float32Array;
+	/** how firmly the hairs hold together in locks, 0 to 1: up to 0.3 they lean to one another, and from there on they close to wisps that part from the next */
 	lock: Float32Array;
+	/** how far its own weight bends it */
 	droop: Float32Array;
+	/** how much more, or less, a hair strays, bows and waves here than its sort says: a face's little, a loose bib's much */
 	wild: Float32Array;
+	/** how stout the hair is here, against the sort's `width`: a soft neck's is fine, and there is the more of it */
 	stout: Float32Array;
+	/** the way it flows over the skin */
 	flow: Float32Array;
 	toneNames: string[];
 	/** points × tones */
 	tones: Float32Array;
-}
-
-const DEG = Math.PI / 180;
-
-export function lieOf( body: Body, coat: CoatNumbers ): Lie {
-
-	const { skin, bones, frames, kind } = body, P = skin.position, N = skin.normal, n = P.length / 3, toneNames = Object.keys( coat.tones ), T = toneNames.length;
-	const along = bones.names.map( ( _, i ) => unit( sub( bones.to[ i ], bones.from[ i ] ) ) );
-	// (how much a point follows the bones that something is meant for)
-	const bonesOf = ( of: string[] | undefined ) => of && bones.names.map( ( b ) => of.some( ( o ) => b === o || b.startsWith( o + '.' ) || ( o.endsWith( '*' ) && b.startsWith( o.slice( 0, - 1 ) ) ) ) );
-	const share = ( on: boolean[], i: number ) => { let b = 0; for ( let k = i * HELD; k < ( i + 1 ) * HELD; k ++ ) if ( on[ skin.bone[ k ] ] ) b += skin.held[ k ]; return b; };
-	const places = coat.places.map( ( p ) => {
-
-		const f = p.in ? frames[ p.in ] : null, way = ( v: Vec ) => f ? turned( f.turn, v ) : v;
-		return { ...p, at: f ? ( [ 0, 1, 2 ].map( ( i ) => f.at[ i ] + turned( f.turn, p.at )[ i ] ) as Vec ) : p.at, flow: p.flow === 'along' ? null : unit( way( p.flow ) ), facing: p.facing && unit( way( p.facing ) ), on: bonesOf( p.of ), tone: toneNames.map( ( t ) => p.tones[ t ] ?? 0 ) };
-
-	} );
-	// (a place is meant on the skin, wherever this body has it: it goes to the nearest point of its bones' skin that looks its way)
-	for ( const p of places ) {
-
-		const { on, facing: f } = p, i = nearestOn( skin, p.at, 2 * p.reach, ( q ) => ! skin.bare[ q ] && ! ( f && N[ q * 3 ] * f[ 0 ] + N[ q * 3 + 1 ] * f[ 1 ] + N[ q * 3 + 2 ] * f[ 2 ] < 0.3 ) && ! ( on && share( on, q ) < 0.5 ) );
-		if ( i >= 0 ) p.at = [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ];
-
-	}
-	for ( const p of coat.places ) for ( const t of Object.keys( p.tones ) ) if ( ! toneNames.includes( t ) ) throw new Error( `no tone '${ t }' in the coat of ${ kind.name }` );
-	const W = 11 + T;
-	let all: Float32Array = new Float32Array( n * W );
-	for ( let i = 0; i < n; i ++ ) {
-
-		const px = P[ i * 3 ], s = px < 0 ? - 1 : 1, x = Math.abs( px ), y = P[ i * 3 + 1 ], z = P[ i * 3 + 2 ], nx = N[ i * 3 ] * s, ny = N[ i * 3 + 1 ], nz = N[ i * 3 + 2 ], o = i * W;
-		let sum = 0;
-		for ( const p of places ) {
-
-			const d2 = ( ( x - p.at[ 0 ] ) ** 2 + ( y - p.at[ 1 ] ) ** 2 + ( z - p.at[ 2 ] ) ** 2 ) / ( p.reach * p.reach );
-			let w = Math.exp( - 0.5 * Math.min( d2, 60 ) ) + 1e-14 / ( 1 + d2 );
-			if ( p.facing ) w *= smooth( - 0.25, 0.35, nx * p.facing[ 0 ] + ny * p.facing[ 1 ] + nz * p.facing[ 2 ] ) + 1e-6;
-			if ( p.on ) w *= share( p.on, i ) ** 2 + 1e-6;
-			sum += w;
-			all[ o ] += w * p.length; all[ o + 1 ] += w * p.lift; all[ o + 2 ] += w * ( p.lie ?? p.lift * 0.4 ); all[ o + 3 ] += w * ( p.thick ?? 1 ); all[ o + 4 ] += w * ( p.lock ?? 0.6 ); all[ o + 5 ] += w * ( p.droop ?? 0 ); all[ o + 9 ] += w * ( p.wild ?? 1 ); all[ o + 10 ] += w * ( p.stout ?? 1 );
-			let f = p.flow;
-			if ( ! f ) {
-
-				const a: Vec = [ 0, 0, 0 ];
-				for ( let k = i * HELD; k < ( i + 1 ) * HELD; k ++ ) for ( let c = 0; c < 3; c ++ ) a[ c ] += skin.held[ k ] * along[ skin.bone[ k ] ][ c ];
-				f = unit( [ a[ 0 ] * s, a[ 1 ], a[ 2 ] ] );
-
-			}
-			all[ o + 6 ] += w * f[ 0 ] * s; all[ o + 7 ] += w * f[ 1 ]; all[ o + 8 ] += w * f[ 2 ];
-			for ( let t = 0; t < T; t ++ ) all[ o + 11 + t ] += w * p.tone[ t ];
-
-		}
-		for ( let k = 0; k < W; k ++ ) all[ o + k ] /= sum;
-
-	}
-	all = spread( skin, all, W, 6 );
-
-	// the markings, each over the ones before it, then what stays bare
-	for ( const mark of coat.marks ) {
-
-		const on = solidsOf( mark.on, frames ), tone = toneNames.map( ( t ) => mark.tones[ t ] ?? 0 ), grain = mark.grain ?? 8, ragged = mark.ragged ?? 0, only = bonesOf( mark.of );
-		for ( let i = 0; i < n; i ++ ) {
-
-			const x = P[ i * 3 ], y = P[ i * 3 + 1 ], z = P[ i * 3 + 2 ];
-			const d = nearest( on, Math.abs( x ), y, z ) + ragged * ( noise3( x / grain, y / grain, z / grain ) + 0.5 * noise3( 2.3 * x / grain, 2.3 * y / grain, 2.3 * z / grain ) );
-			let k = smooth( mark.soft, - mark.soft, d ) * ( mark.share ?? 1 );
-			if ( only && k > 0 ) k *= smooth( 0.3, 0.7, share( only, i ) );
-			if ( k > 0 ) for ( let t = 0; t < T; t ++ ) all[ i * W + 11 + t ] = mix( all[ i * W + 11 + t ], tone[ t ], k );
-
-		}
-
-	}
-	const bare = solidsOf( coat.bare, frames );
-	const out: Lie = { length: new Float32Array( n ), lift: new Float32Array( n ), lie: new Float32Array( n ), thick: new Float32Array( n ), lock: new Float32Array( n ), droop: new Float32Array( n ), wild: new Float32Array( n ), stout: new Float32Array( n ), flow: new Float32Array( n * 3 ), toneNames, tones: new Float32Array( n * T ) };
-	for ( let i = 0; i < n; i ++ ) {
-
-		const o = i * W, x = Math.abs( P[ i * 3 ] ), y = P[ i * 3 + 1 ], z = P[ i * 3 + 2 ];
-		const thick = skin.bare[ i ] ? 0 : all[ o + 3 ] * smooth( - 0.3, 0.5, nearest( bare, x, y, z ) );
-		out.length[ i ] = all[ o ]; out.lift[ i ] = all[ o + 1 ] * DEG; out.lie[ i ] = all[ o + 2 ] * DEG; out.thick[ i ] = thick; out.lock[ i ] = all[ o + 4 ]; out.droop[ i ] = all[ o + 5 ]; out.wild[ i ] = all[ o + 9 ]; out.stout[ i ] = all[ o + 10 ];
-		const f = squareTo( [ all[ o + 6 ], all[ o + 7 ], all[ o + 8 ] ], [ N[ i * 3 ], N[ i * 3 + 1 ], N[ i * 3 + 2 ] ] );
-		out.flow.set( f, i * 3 );
-		for ( let t = 0; t < T; t ++ ) out.tones[ i * T + t ] = all[ o + 11 + t ];
-
-	}
-	return out;
-
 }
 
 /** Lines standing on the skin, each of `K` points: root first. */
@@ -289,9 +153,9 @@ class Roots {
 }
 
 /** Every hair of the coat, in the resting body. */
-export function growCoat( body: Body, coat: CoatNumbers, lie: Lie, growth: Growth ): Hairs {
+export function growCoat( skin: Skin, coat: Sort, lie: Lie, growth: Growth ): Hairs {
 
-	const { skin } = body, P = skin.position, N = skin.normal, I = skin.index, n = P.length / 3, K = growth.steps ?? 8, rng = mulberry32( growth.seed ), T = lie.toneNames.length;
+	const P = skin.position, N = skin.normal, I = skin.index, n = P.length / 3, K = growth.steps ?? 8, rng = mulberry32( growth.seed ), T = lie.toneNames.length;
 	const at = ( field: Float32Array, t: number, u: number, v: number ) => field[ I[ t * 3 ] ] * u + field[ I[ t * 3 + 1 ] ] * v + field[ I[ t * 3 + 2 ] ] * ( 1 - u - v );
 	const vec = ( field: Float32Array, t: number, u: number, v: number, out: Vec ) => { const a = I[ t * 3 ] * 3, b = I[ t * 3 + 1 ] * 3, c = I[ t * 3 + 2 ] * 3, w = 1 - u - v; for ( let k = 0; k < 3; k ++ ) out[ k ] = field[ a + k ] * u + field[ b + k ] * v + field[ c + k ] * w; return out; };
 	const roomy = ( share: number, least: number, most: number ) => Float32Array.from( { length: n }, ( _, i ) => lie.thick[ i ] > 0.02 && lie.length[ i ] > 0.3 ? 1 / clamp( lie.length[ i ] * share, least, most ) ** 2 : 0 );

@@ -6,8 +6,9 @@
 // 119 to 124, radius 116 to 123, femur 132 to 135, tibia 143 to 145, heel to toes 99 to 105, neck 129 to
 // 145, shoulder joint to hip joint 335 to 360. The tape: round the chest 349 to 381 on seven bare forms;
 // weight 6.5 kg, round the neck 226 over its fur, skull 152, for 77 grown males ( Csányi and others 2023 ).
-import { EAR, EYE, LIDS, MOUTH } from '../../../../packages/island/creature/FoxHead.ts';
 import dog from '../bases/dog.mjs';
+import { lidLines } from '../lids.ts';
+import { EAR, EYE, LIDS, MOUTH, NOSE } from './fox-head.mjs';
 
 const scans = {
 	dog,
@@ -33,8 +34,45 @@ const back = [ [ - 245, 332 ], [ - 223, 345 ], [ - 190, 362 ], [ - 157, 374 ], [
 // two from the front, their eyes 49 apart as the orbits are.
 const photographs = [ `photographs by Peter Trimming ( 'Flo', CC BY 2.0; 'Frodo', CC BY-SA 2.0 )` ];
 
+const LID = lidLines( LIDS );
+
 export default {
 	name: 'fox', base: 'dog', scans, pictures, photographs,
+	// the middle's and the left side's: the joints are measured on two mounted skeletons, for a skull of 147
+	bones: [
+		{ name: 'pelvis', from: [ 0, 351, - 160 ], to: [ 0, 324, - 233 ] },
+		{ name: 'loin', parent: 'pelvis', from: [ 0, 351, - 160 ], to: [ 0, 357, - 60 ] },
+		{ name: 'back', parent: 'loin', from: [ 0, 357, - 60 ], to: [ 0, 347, 50 ] },
+		{ name: 'chest', parent: 'back', from: [ 0, 347, 50 ], to: [ 0, 326, 172 ] },
+		{ name: 'neck1', parent: 'chest', from: [ 0, 326, 172 ], to: [ 0, 352, 222 ] },
+		{ name: 'neck2', parent: 'neck1', from: [ 0, 352, 222 ], to: [ 0, 378, 263 ] },
+		{ name: 'head', parent: 'neck2', from: [ 0, 392, 285 ], to: [ 0, 340, 421 ] },
+		{ name: 'jaw', parent: 'head', from: [ 0, 371, 305 ], to: [ 0, 318, 398 ] },
+		{ name: 'ear', parent: 'head', from: [ 37, 397, 291.5 ], to: [ 68, 462, 321 ] },
+		{ name: 'eye', parent: 'head', from: [ 24.5, 377.2, 348.6 ], to: [ 26.6, 374.7, 357.3 ] },
+		...TAIL.slice( 0, - 1 ).map( ( from, i ) => ( { name: `tail${ i + 1 }`, parent: i ? `tail${ i }` : 'pelvis', from, to: TAIL[ i + 1 ] } ) ),
+		{ name: 'scapula', parent: 'chest', from: [ 24, 356, 124 ], to: [ 38, 290, 165 ] },
+		{ name: 'humerus', parent: 'scapula', from: [ 38, 290, 165 ], to: [ 36, 200, 88 ] },
+		{ name: 'radius', parent: 'humerus', from: [ 36, 200, 88 ], to: [ 32, 77, 95 ] },
+		{ name: 'hand', parent: 'radius', from: [ 32, 77, 95 ], to: [ 32, 20, 104 ] },
+		{ name: 'fingers', parent: 'hand', from: [ 32, 20, 104 ], to: [ 32, 7, 134 ] },
+		{ name: 'femur', parent: 'pelvis', from: [ 33, 325, - 185 ], to: [ 37, 218, - 108 ] },
+		{ name: 'tibia', parent: 'femur', from: [ 37, 218, - 108 ], to: [ 33, 104, - 198 ] },
+		{ name: 'foot', parent: 'tibia', from: [ 33, 104, - 198 ], to: [ 33, 20, - 188 ] },
+		{ name: 'toes', parent: 'foot', from: [ 33, 20, - 188 ], to: [ 33, 7, - 158 ] },
+	],
+	// ( between the eyes, with the palate level )
+	frames: { head: { at: [ 0, 376.8, 349.3 ], pitch: 15 } },
+	marks: { nose: [ 'head', 0, - 22, 81 ], chin: [ 'head', 0, - 45, 65 ], corner: [ 'head', ...MOUTH[ MOUTH.length - 1 ] ], tail: [ '', ...TAIL[ TAIL.length - 1 ] ], head: [ 'head', 0, 0, 0 ] },
+	look: [ 0.22, - 0.02, 0.97 ],
+	// its own bare skin, by its parts
+	bare: {
+		nose: [ { kind: 'patch', name: 'nose', in: 'head', from: [ 0, - 24, 62 ], line: NOSE } ],
+		nostril: [ { kind: 'ball', name: 'nostril', in: 'head', at: [ 6.4, - 25.6, 76 ], r: [ 2.1, 1.7, 3 ], turn: [ 0, 35, 0 ] } ],
+		lip: [ { kind: 'cord', name: 'lip', in: 'head', points: MOUTH, r: [ 0.7, 0.7, 0.6, 0.6, 0.6, 0.7, 0.8, 0.9, 0.9, 0.6 ] } ],
+		lid: [ { kind: 'cord', name: 'upper', in: 'head', points: LID.above, r: LID.above.map( () => 0.15 ) }, { kind: 'cord', name: 'lower', in: 'head', points: LID.below, r: LID.below.map( ( _, i ) => i === 0 ? 0.8 : 0.3 ) } ],
+		pad: [ { kind: 'ball', name: 'palm', at: [ 32, 2, 106 ], r: [ 10, 5, 8 ] }, { kind: 'ball', name: 'sole', at: [ 33, 2, - 186 ], r: [ 9, 5, 7.5 ] } ],
+	},
 	// the edges of the skin's triangles: everywhere, and where the eye looks
 	cell: 2.6,
 	fine: [
@@ -60,7 +98,7 @@ export default {
 		earInner: [ [ 0.4, 1 ], [ 28.5, 35.5, - 43 ], [ 32.5, 29, - 43.5 ], [ 38, 23.5, - 45.5 ], [ 46, 20, - 50 ] ],
 		earOuter: [ [ 0.4, - 1 ], [ 71, 21.5, - 62.5 ], [ 65, 17, - 58.5 ], [ 57, 16.5, - 54 ], [ 46, 20, - 50 ] ],
 		tragus: [ [ 46, 18, - 49 ], [ 47, 11, - 48 ], [ 47.5, 3, - 47 ], [ 47, - 6, - 46 ], [ 46, - 14, - 46 ] ],
-		// (as the ear's sheet goes on below its opening: FoxHead.ts)
+		// (as the ear's sheet goes on below its opening: fox-head.mjs)
 		earRoot: [ [ 70.5, 17.5, - 65 ], [ 66, 9.5, - 62 ], [ 60, 3, - 60 ], [ 55, - 2.5, - 59 ], [ 50.5, - 9, - 57 ], [ 46, - 18, - 53 ] ],
 		earBack: [ [ 0.3, - 0.5 ], [ 0.2, - 0.5 ], [ 0.1, - 0.5 ], [ 0, - 0.5 ] ],
 		brow: [ [ 9.5, 7.2, 16 ], [ 16.5, 12.2, 7 ], [ 23.6, 13, - 4 ], [ 28.6, 8.3, - 13 ] ],

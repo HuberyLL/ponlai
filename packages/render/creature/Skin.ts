@@ -4,7 +4,8 @@
 // It is not grown here. A sculpted animal is pulled into the creature's measures beforehand
 // ( tools/island/creature/pull.mjs ) and comes in a file of its own. A body is the same on both sides, so
 // the file holds the left half, and the right one is made of it when it is read.
-import type { Skeleton } from './Bones.ts';
+import { skeletonOf, type Bone, type Skeleton } from './Bones.ts';
+import type { Vec } from './Vec.ts';
 
 /** How many bones a point can follow. */
 export const HELD = 6;
@@ -16,8 +17,14 @@ export interface Skin {
 	/** the bones each point follows, `HELD` of them, and by how much: together 1 */
 	bone: Uint16Array;
 	held: Float32Array;
-	/** 1 where no hair can grow: inside the mouth, on the lids' edges */
-	bare: Uint8Array;
+	/** which part of the body's own bare skin each point belongs to ( `parts` names them, the first is none ), and how much: 1 where no hair can grow */
+	part: Uint8Array;
+	bare: Float32Array;
+	/** The body's own coordinates, by which all that grows on it is laid. `high`: from -1 along the middle of the belly to 1 along the middle of the back. `far`: how far the nose is, along the skin. `away`: the way there. `inner`: 1 in the hollow of an ear. */
+	high: Float32Array;
+	far: Float32Array;
+	away: Float32Array;
+	inner: Float32Array;
 	/** the points round each point: those of `i` from `start[ i ]` to `start[ i + 1 ]` */
 	start: Uint32Array;
 	round: Uint32Array;
@@ -26,21 +33,34 @@ export interface Skin {
 /** What stands in the skin and does not bend: claws. Each point goes with one bone. */
 export interface Horn { position: Float32Array; normal: Float32Array; index: Uint32Array; bone: Uint16Array }
 
-/** The left half of a body as its file holds it. `bones`: the names that `bone` counts by, sides and all; `credit`: whose work it was pulled from. */
-export interface HalfBody {
-	bones: string[];
+/** Where an eye sits, of the left side. */
+export interface Socket { at: Vec; radius: number; look: Vec }
+
+/** What a body's file tells besides its surfaces. */
+export interface BodyHeader {
+	/** the middle's and the left side's */
+	bones: Bone[];
+	/** places by name: the nose's tip, the chin, the corner of the mouth, … */
+	marks: Record<string, Vec>;
+	eyes: Socket[];
+	parts: string[];
+	/** whose work it was pulled from */
 	credit: string[];
-	skin: { position: Float32Array; index: Uint32Array; bone: Uint8Array; held: Float32Array; bare: Uint8Array };
+}
+
+/** The left half of a body as its file holds it: `skin.bone` counts by the skeleton's names, sides and all. */
+export interface HalfBody extends BodyHeader {
+	skin: { position: Float32Array; index: Uint32Array; bone: Uint8Array; held: Float32Array; part: Uint8Array; bare: Float32Array; high: Float32Array; far: Float32Array; away: Float32Array; inner: Float32Array };
 	horn?: { position: Float32Array; index: Uint32Array; bone: Uint8Array };
 }
 
 const ARRAYS = { Float32Array, Uint32Array, Uint8Array };
-interface Header { bones: string[]; credit: string[]; arrays: Record<string, { type: keyof typeof ARRAYS; at: number; count: number }> }
+interface Header extends BodyHeader { arrays: Record<string, { type: keyof typeof ARRAYS; at: number; count: number }> }
 
 /** A half body as one file: the length of a header, the header, and the arrays it tells of one after another. */
-export function writeBody( { bones, credit, skin, horn }: HalfBody ): Uint8Array {
+export function writeBody( { skin, horn, ...told }: HalfBody ): Uint8Array {
 
-	const header: Header = { bones, credit, arrays: {} }, parts: ArrayBufferView[] = [];
+	const header: Header = { ...told, arrays: {} }, parts: ArrayBufferView[] = [];
 	let at = 0;
 	for ( const [ of, group ] of Object.entries( { skin, horn } ) ) for ( const [ name, a ] of Object.entries( group ?? {} ) ) {
 
@@ -57,36 +77,27 @@ export function writeBody( { bones, credit, skin, horn }: HalfBody ): Uint8Array
 
 }
 
-/** The whole body in a file, on the bones of the kind it was pulled for. */
-export function readBody( file: ArrayBuffer, bones: Skeleton ): { skin: Skin; horn: Horn | null; credit: string[] } {
+/** The whole body in a file: both halves, on its bones. */
+export function readBody( file: ArrayBuffer ): Omit<BodyHeader, 'bones'> & { bones: Skeleton; skin: Skin; horn: Horn | null } {
 
-	const from = 4 + new DataView( file ).getUint32( 0, true ), header = JSON.parse( new TextDecoder().decode( new Uint8Array( file, 4, from - 4 ) ) ) as Header;
-	const array = <A>( name: string ) => { const a = header.arrays[ name ]; return new ARRAYS[ a.type ]( file, from + a.at, a.count ) as A; };
-	// (the left half's bones, and for the right one those over against them)
-	const place = ( name: string ) => { const i = bones.names.indexOf( name ); if ( i < 0 ) throw new Error( `the skin follows a bone '${ name }' that this skeleton has not: pull it anew` ); return i; };
-	const left = header.bones.map( place ), right = header.bones.map( ( name ) => place( name.replace( /\.[LR]$/, ( s ) => s === '.L' ? '.R' : '.L' ) ) );
-	const both = ( of: string ) => {
-
-		const P = array<Float32Array>( `${ of }.position` ), I = array<Uint32Array>( `${ of }.index` ), whole = wholeOf( P, I );
-		return { P: Float32Array.from( whole.P ), I: whole.I, n: P.length / 3, other: whole.other };
-
-	};
-	const s = both( 'skin' ), many = s.P.length / 3, B = array<Uint8Array>( 'skin.bone' ), H = array<Float32Array>( 'skin.held' ), bald = array<Uint8Array>( 'skin.bare' ), bone = new Uint16Array( many * HELD ), held = new Float32Array( many * HELD ), bare = new Uint8Array( many );
-	for ( let i = 0; i < many; i ++ ) {
-
-		const o = i < s.n ? i : s.other[ i - s.n ], side = i < s.n ? left : right;
-		bare[ i ] = bald[ o ];
-		for ( let k = 0; k < HELD; k ++ ) { bone[ i * HELD + k ] = side[ B[ o * HELD + k ] ]; held[ i * HELD + k ] = H[ o * HELD + k ]; }
-
-	}
+	const from = 4 + new DataView( file ).getUint32( 0, true ), { arrays, bones: half, ...told } = JSON.parse( new TextDecoder().decode( new Uint8Array( file, 4, from - 4 ) ) ) as Header, bones = skeletonOf( half );
+	const array = <A>( name: string ) => { const a = arrays[ name ]; return new ARRAYS[ a.type ]( file, from + a.at, a.count ) as A; };
+	// (for the right half the bones over against the left one's)
+	const right = bones.names.map( ( name ) => bones.names.indexOf( name.replace( /\.[LR]$/, ( s ) => s === '.L' ? '.R' : '.L' ) ) );
+	const both = ( of: string ) => { const P = array<Float32Array>( `${ of }.position` ), whole = wholeOf( P, array<Uint32Array>( `${ of }.index` ) ); return { P: Float32Array.from( whole.P ), I: whole.I, n: P.length / 3, other: whole.other }; };
+	const s = both( 'skin' ), many = s.P.length / 3, B = array<Uint8Array>( 'skin.bone' ), H = array<Float32Array>( 'skin.held' ), bone = new Uint16Array( many * HELD ), held = new Float32Array( many * HELD );
+	const twin = ( i: number ) => i < s.n ? i : s.other[ i - s.n ], of = ( name: string ) => { const a = array<Float32Array>( `skin.${ name }` ); return Float32Array.from( { length: many }, ( _, i ) => a[ twin( i ) ] ); };
+	for ( let i = 0; i < many; i ++ ) for ( let k = 0, o = twin( i ); k < HELD; k ++ ) { const b = B[ o * HELD + k ]; bone[ i * HELD + k ] = i < s.n ? b : right[ b ]; held[ i * HELD + k ] = H[ o * HELD + k ]; }
+	const way = array<Float32Array>( 'skin.away' ), away = Float32Array.from( { length: many * 3 }, ( _, k ) => { const i = Math.floor( k / 3 ), c = k % 3; return way[ twin( i ) * 3 + c ] * ( i >= s.n && c === 0 ? - 1 : 1 ); } );
 	let horn: Horn | null = null;
-	if ( header.arrays[ 'horn.position' ] ) {
+	if ( arrays[ 'horn.position' ] ) {
 
 		const h = both( 'horn' ), one = array<Uint8Array>( 'horn.bone' );
-		horn = { position: h.P, normal: normalsOf( h.P, h.I ), index: h.I, bone: Uint16Array.from( { length: h.P.length / 3 }, ( _, i ) => i < h.n ? left[ one[ i ] ] : right[ one[ h.other[ i - h.n ] ] ] ) };
+		horn = { position: h.P, normal: normalsOf( h.P, h.I ), index: h.I, bone: Uint16Array.from( { length: h.P.length / 3 }, ( _, i ) => i < h.n ? one[ i ] : right[ one[ h.other[ i - h.n ] ] ] ) };
 
 	}
-	return { skin: { position: s.P, normal: normalsOf( s.P, s.I ), index: s.I, bone, held, bare, ...roundEach( s.I, many ) }, horn, credit: header.credit };
+	const skin = { position: s.P, normal: normalsOf( s.P, s.I ), index: s.I, bone, held, part: Uint8Array.from( of( 'part' ) ), bare: of( 'bare' ), high: of( 'high' ), far: of( 'far' ), away, inner: of( 'inner' ), ...roundEach( s.I, many ) };
+	return { ...told, bones, skin, horn };
 
 }
 

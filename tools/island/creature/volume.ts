@@ -3,7 +3,7 @@
 // Each says how far a point lies outside it ( negative inside ), nearly as a true distance. The body is
 // the same on both sides, so every volume is given for the left side or the middle, and a point is asked
 // for at | x |. Sizes are in the kind's own unit.
-import { add, clamp, cross, dot, mix, size, squareTo, sub, throughout, turned, type Turn, type Vec, unit } from './Vec.ts';
+import { add, clamp, cross, dot, euler, mix, size, squareTo, sub, throughout, turned, type Turn, type Vec, unit } from '../../../packages/render/creature/Vec.ts';
 
 /** One section across a loft: where its middle is and how far it reaches round it. */
 export interface Section {
@@ -17,7 +17,7 @@ export interface Section {
 	fullBelow?: number;
 }
 
-/** `in`: the frame its numbers are given in ( Kind.frames ), the body's own if left out. */
+/** `in`: the frame its numbers are given in, the body's own if left out. */
 interface Piece { name: string; in?: string }
 /** Drawn through sections. `ends`: how far it rounds out beyond its first and its last one. */
 export interface Loft extends Piece { kind: 'loft'; sections: Section[]; ends?: [ number, number ] }
@@ -29,7 +29,12 @@ export interface Cord extends Piece { kind: 'cord'; points: Vec[]; r: number[] }
 export interface Patch extends Piece { kind: 'patch'; from: Vec; line: Vec[] }
 export type Volume = Loft | Ball | Cord | Patch;
 
+/** A frame other than the body's that numbers are given in, as a head's. */
 export interface Frame { at: Vec; turn: Turn }
+
+/** Of frames given with their pitch in degrees, nose down positive. */
+export const framesOf = ( given: Record<string, { at: Vec; pitch: number }> ): Record<string, Frame> => Object.fromEntries( Object.entries( given ).map( ( [ k, f ] ) => [ k, { at: f.at, turn: euler( f.pitch * Math.PI / 180 ) } ] ) );
+export const inBody = ( frames: Readonly<Record<string, Frame>>, name: string | undefined, v: Vec ): Vec => name ? add( frames[ name ].at, turned( frames[ name ].turn, v ) ) : v;
 
 /** A volume ready to be asked. All of it lies within `reach` of its `middle`. */
 export interface Solid { middle: Vec; reach: number; at: ( x: number, y: number, z: number ) => number }
@@ -184,7 +189,7 @@ function patch( { from, line }: Patch ): Solid {
 /** Every volume ready to be asked, in the body's own frame. */
 export const solidsOf = ( volumes: readonly Volume[], frames: Readonly<Record<string, Frame>> ): Solid[] => volumes.map( ( given ) => {
 
-	const f = given.in ? frames[ given.in ] : null, place = ( v: Vec ): Vec => f ? add( f.at, turned( f.turn, v ) ) : v;
+	const f = given.in ? frames[ given.in ] : null, place = ( v: Vec ) => inBody( frames, given.in, v );
 	if ( given.kind === 'loft' ) return loft( { ...given, sections: given.sections.map( ( s ) => ( { ...s, at: place( s.at ) } ) ) } );
 	if ( given.kind === 'cord' ) return cord( { ...given, points: given.points.map( place ) } );
 	if ( given.kind === 'patch' ) return patch( { ...given, from: place( given.from ), line: given.line.map( place ) } );

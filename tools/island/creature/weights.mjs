@@ -1,34 +1,7 @@
 // How much each point of a pulled skin follows each bone. The places it was pulled by know their bone; from
 // them it passes over the one skin to all the rest, and from bone to bone as softly as the body is thick
 // there. No point is asked which piece it belongs to: there are none.
-import { edgesOf } from './stretch.mjs';
-
-/** Solves ( D + the edges' springs ) x = r for one number a point ( conjugate gradients, eased by the diagonal ). */
-function solve( D, a, b, k, r0, x, close = 1e-6 ) {
-
-	const n = D.length, m = a.length, r = r0.slice(), p = new Float64Array( n ), q = new Float64Array( n ), ease = new Float64Array( n );
-	const times = ( u, out ) => { for ( let i = 0; i < n; i ++ ) out[ i ] = D[ i ] * u[ i ]; for ( let e = 0; e < m; e ++ ) { const f = k[ e ] * ( u[ a[ e ] ] - u[ b[ e ] ] ); out[ a[ e ] ] += f; out[ b[ e ] ] -= f; } };
-	for ( let i = 0; i < n; i ++ ) ease[ i ] = D[ i ];
-	for ( let e = 0; e < m; e ++ ) { ease[ a[ e ] ] += k[ e ]; ease[ b[ e ] ] += k[ e ]; }
-	times( x, q );
-	let now = 0, first = 0;
-	for ( let i = 0; i < n; i ++ ) { r[ i ] -= q[ i ]; p[ i ] = r[ i ] / ease[ i ]; now += r[ i ] * p[ i ]; first += r0[ i ] ** 2 / ease[ i ]; }
-	for ( let turn = 0; turn < 4000 && now > first * close * close && now > 1e-20; turn ++ ) {
-
-		times( p, q );
-		let pq = 0;
-		for ( let i = 0; i < n; i ++ ) pq += p[ i ] * q[ i ];
-		const step = now / pq;
-		let next = 0;
-		for ( let i = 0; i < n; i ++ ) { x[ i ] += step * p[ i ]; r[ i ] -= step * q[ i ]; next += r[ i ] * r[ i ] / ease[ i ]; }
-		const beta = next / now;
-		for ( let i = 0; i < n; i ++ ) p[ i ] = r[ i ] / ease[ i ] + beta * p[ i ];
-		now = next;
-
-	}
-	return x;
-
-}
+import { edgesOf, solve } from './springs.mjs';
 
 /**
  * `skin`: the left half of a pulled one, `middle` its points between the two. `pins`: the places it was pulled

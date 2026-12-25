@@ -23,8 +23,8 @@ export interface Trail {
 	both?: boolean;
 }
 
-/** Which way its root points and which way its tip, in the body's axes. */
-export interface Held { way: Vec; tip: Vec }
+/** Which way its root points and which way its tip, in the body's axes; `mid`: what it sweeps through between them, where that is not the shortest way. */
+export interface Held { way: Vec; tip: Vec; mid?: Vec }
 
 /** Turn at the root and bend over the rest: lifted, then to the left, in that order: root's lift, bend's lift, root's turn, bend's turn. Degrees. */
 export type Carried = [ number, number, number, number ];
@@ -45,8 +45,9 @@ function heldBy( trail: Trail, rest: Vec, n: number ): ( how: Carriage, t: numbe
 	const turns = ( h: Held | undefined ) => Array.from( { length: n }, ( _, k ): Turn => {
 
 		if ( ! h ) return [ ...STILL ];
-		const way = unit( h.way );
-		return after( slerp( STILL, turnBetween( way, unit( h.tip ) ), k / Math.max( 1, n - 1 ) ), slerp( STILL, turnBetween( rest, way ), done( k ) ) );
+		const way = unit( h.way ), tip = unit( h.tip ), t = k / Math.max( 1, n - 1 ), s = 1 - t;
+		const bend = h.mid ? turnBetween( way, unit( add( add( times( way, s * s ), unit( h.mid ), 2 * s * t ), tip, t * t ) ) ) : slerp( STILL, turnBetween( way, tip ), t );
+		return after( bend, slerp( STILL, turnBetween( rest, way ), done( k ) ) );
 
 	} );
 	const hung = turns( trail.hang ), spread = trail.fan ? turns( trail.fan ) : hung;
