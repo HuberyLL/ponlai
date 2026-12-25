@@ -4,14 +4,22 @@
 // It is plain code and loads in plain node, as the plants' entry point (plants.ts) does, and it is
 // apart from the headless one (data.ts) for the same reason: the world generator's pin must not
 // move while no building of these stands in the world.
-export { Build } from './building/Build.ts';
+export { type Block, growBlock } from './building/Block.ts';
+export { Build, type Structure } from './building/Build.ts';
 export { type Bundle, growBundle } from './building/Bundle.ts';
+export { type Cane, growCane, sheafOf } from './building/Cane.ts';
+export { type Cloth, hangCloth } from './building/Cloth.ts';
+export { type Coat, growCoat } from './building/Coat.ts';
+export { Heap } from './building/Heap.ts';
+export { type Nail, type Strap, growHook, growNail, growStrap } from './building/Iron.ts';
 export { type Lashing, type Standing, feel, marksIn, tieCrossing, tieHead } from './building/Lashing.ts';
 export { type Log, type Shaped, growLog, shapeLog } from './building/Log.ts';
 export { type Mat, weaveMat } from './building/Mat.ts';
 export { type MatWall, matWall } from './building/MatWall.ts';
 export type { PartMaterial } from './building/Material.ts';
+export { type Pane, growPane } from './building/Pane.ts';
 export { type LaidRope, layRope } from './building/Rope.ts';
 export { type Thatch, thatch } from './building/Thatch.ts';
 export { type Solid, groundOf, layLine } from './building/Tie.ts';
+export { type Timber, growTimber } from './building/Timber.ts';
 export type { Vec } from './vegetation/grown/Axis.ts';

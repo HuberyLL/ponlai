@@ -1,6 +1,6 @@
 // The sheets the building's parts are read from, beside those of the plants (vegetation/grown/Paint.ts):
-// the grain of weathered wood, the year rings of a cut end, a dry blade of grass, a strip for
-// weaving, the yarns of a rope.
+// the grain of weathered wood, the year rings of a cut end, the years of sawn or split wood, a dry blade
+// of grass, a strip for weaving, the yarns of a rope, the threads of a cloth.
 //
 // Each has the plants' four channels, 0 to 1: the relief, what lies darker (veins, cracks, seams),
 // the spots (an older or a younger place than the rest, 0.5 neither) and the cover. No sheet holds a
@@ -69,7 +69,41 @@ export interface FibrePaint {
 	size: number;
 }
 
-export type PartPaint = GrainPaint | RingPaint | StrawPaint | FibrePaint;
+/** Wood that was sawn, hewn or split: its years side by side across `u`, its fibres along `v`. What is made of it knows at each of its places how old the tree was when that wood grew (Timber.ts), so the sheet comes out as the cut meets the years: straight lines, flames, rings on an end. Its channels are the relief, how much of the late, hard wood of a year it is, the spots, and how deep a pit or a fine crack it lies in. */
+export interface YearsPaint {
+	kind: 'years';
+	/** how many years lie side by side on the tile */
+	years: number;
+	/** how much of a year is its late wood, and how far that stands out once the weather has eaten the soft wood beside it, 0 to 1 */
+	late: number;
+	proud: number;
+	/** fibres in one year, and how many times as long as broad they are drawn; 0 where another sheet draws them: along a flame a year is as broad as a hand, and its fibres would lie across it */
+	fibres: number;
+	long: number;
+	/** how much of the soft wood has fine cracks along it, and how unlike one streak is to the next, 0 to 1 */
+	cracks: number;
+	streaks: number;
+	/** rays across the years, for a cut end: how many along the tile (0 none), and how clear, 0 to 1 */
+	rays: number;
+	clear: number;
+	size: number;
+}
+
+/** A plain weave, each thread over one and under the next: the warp along `v`, the weft along `u`. */
+export interface WeavePaint {
+	kind: 'weave';
+	/** threads across the tile, and along it: even numbers, or the tile's borders do not meet */
+	warp: number;
+	weft: number;
+	/** how much of its room a thread fills, 0 to 1, and how unlike one is to the next in that and in its colour, 0 to 1 */
+	full: number;
+	uneven: number;
+	/** thick places where the yarn was spun badly: on what share of the threads */
+	slubs: number;
+	size: number;
+}
+
+export type PartPaint = GrainPaint | RingPaint | StrawPaint | FibrePaint | YearsPaint | WeavePaint;
 
 const clamp = ( x: number ) => Math.max( 0, Math.min( 1, x ) );
 
@@ -166,6 +200,39 @@ function paintRings( p: RingPaint, seed: number ): Painting {
 
 }
 
+function paintYears( p: YearsPaint, seed: number ): Painting {
+
+	// (good years and bad ones, a few in a row alike; and how much of each is late wood, and how hard)
+	const rng = mulberry32( seed * 31 + 7 ), edges = [ 0 ], years: Array<{ late: number; hard: number }> = [];
+	for ( let k = 0, w = 1; k < p.years; k ++ ) {
+
+		w = 0.55 * w + 0.45 * ( 0.45 + 1.1 * rng() );
+		edges.push( edges[ k ] + w );
+		years.push( { late: p.late * ( 0.6 + 0.8 * rng() ), hard: 0.45 + 0.75 * rng() } );
+
+	}
+	const last = edges[ p.years ], across = p.years * p.fibres, down = Math.max( 1, Math.round( across / p.long ) );
+	return painted( p.size, p.size, ( x, y, out ) => {
+
+		// (a year's line wavers a little on its way along the grain, its neighbours with it)
+		const own = x + 0.09 * tiledFbm( x * 6, y * 6, 6, 3, seed + 3 ) / p.years, X = ( own - Math.floor( own ) ) * last;
+		let k = 0;
+		while ( k < p.years - 1 && edges[ k + 1 ] < X ) k ++;
+		// (it hardens slowly through the summer and ends at once with the winter)
+		const f = clamp( ( X - edges[ k ] ) / ( edges[ k + 1 ] - edges[ k ] ) ), year = years[ k ], hard = Math.min( 1, smoothstep( 1 - year.late - 0.3, 1 - 0.25 * year.late, f ) * ( 1 - smoothstep( 0.96, 1, f ) ) * year.hard );
+		const fibre = across ? stretched( x, y, across, down, seed + 5 ) : 0, fine = across ? stretched( x, y, across * 3, down * 5, seed + 7 ) : 0, wide = stretched( x, y, Math.max( 3, Math.round( p.years / 2 ) ), 2, seed + 9 );
+		// (the soft wood wears into pits and comes away in short cracks along the hard)
+		const soft = 1 - Math.min( 1, hard * 1.4 ), pitted = across ? smoothstep( 0.12, 0.6, stretched( x, y, across * 2, down * 14, seed + 11 ) ) * soft : 0, open = smoothstep( 0.02, 0.35, tiledFbm( x * 11, y * 4, 1, 3, seed + 13 ) + p.cracks - 0.5 ), cut = open * soft * ( 1 - smoothstep( 0.02, 0.13, Math.abs( stretched( x, y, p.years * 2, 5, seed + 15 ) ) ) );
+		const ray = p.rays > 0 ? smoothstep( 0.1, 0.6, stretched( y, x, p.rays, Math.max( 2, Math.round( p.years / 3 ) ), seed + 17 ) ) * p.clear : 0;
+		out[ 0 ] = 0.46 + 0.5 * p.proud * ( hard - 0.3 ) + 0.1 * fibre + 0.09 * fine - 0.2 * pitted - 0.45 * cut + 0.08 * ray;
+		out[ 1 ] = hard;
+		out[ 2 ] = 0.5 + p.streaks * ( 0.7 * wide + 0.4 * fibre + 0.35 * fine ) + 0.25 * tiledFbm( x * 5, y * 2, 1, 4, seed + 23 ) + 0.14 * ray;
+		out[ 3 ] = Math.max( cut, 0.35 * pitted );
+
+	} );
+
+}
+
 function paintStraw( p: StrawPaint, seed: number ): Painting {
 
 	return painted( p.size, p.size, ( x, y, out ) => {
@@ -214,6 +281,42 @@ function paintFibre( p: FibrePaint, seed: number ): Painting {
 
 }
 
+function paintWeave( p: WeavePaint, seed: number ): Painting {
+
+	const yarns = ( count: number, s: number ) => Array.from( { length: count }, ( _, k ) => {
+
+		const rng = mulberry32( s + k * 7919 );
+		return { wide: p.full * ( 1 + p.uneven * ( 1.1 * rng() - 0.62 ) ), tone: rng() - 0.5, slub: rng() < p.slubs ? rng() : - 1, long: 0.02 + 0.06 * rng(), swell: 0.35 + 0.5 * rng() };
+
+	} ), warps = yarns( p.warp, seed * 131 + 7 ), wefts = yarns( p.weft, seed * 131 + 77777 );
+	/** One set of threads at a place: how high its thread stands there, its own tone, how near its middle. `a` lies across them, `b` along; `over`: +1 where the first thread goes over the first of the others. */
+	const at = ( own: typeof warps, others: number, a: number, b: number, over: number, s: number, out: number[] ) => {
+
+		const n = own.length, A = a * n, i = Math.floor( A ), k = ( i % n + n ) % n, yarn = own[ k ], off = b - yarn.slub, near = yarn.slub < 0 ? 0 : Math.exp( - ( ( ( off - Math.round( off ) ) / yarn.long ) ** 2 ) );
+		const wide = Math.min( 1.25, yarn.wide * ( 1 + yarn.swell * near ) * ( 1 + 0.16 * p.uneven * stretched( a, b, n, 9, s ) ) ), d = Math.abs( A - i - 0.5 ) * 2 / wide, wave = Math.cos( Math.PI * ( b * others - 0.5 ) ) * ( k % 2 ? - over : over );
+		out[ 0 ] = d < 1 ? 0.5 + 0.21 * wave + 0.29 * Math.sqrt( 1 - d * d ) * Math.min( 1.3, wide ) : 0;
+		out[ 1 ] = yarn.tone;
+		out[ 2 ] = d;
+		// (its fibres lie in a slow twist along it)
+		out[ 3 ] = stretched( a + 0.3 * d / n * ( A - i - 0.5 > 0 ? 1 : - 1 ), b + 0.7 * ( A - i ) / others, n * 5, others * 2, s + 3 );
+
+	}, w = [ 0, 0, 0, 0 ], f = [ 0, 0, 0, 0 ];
+	return painted( p.size, p.size, ( x, y, out ) => {
+
+		// (no thread lies quite straight, its neighbours with it)
+		const X = x + 0.45 * p.uneven * tiledFbm( x * 5, y * 5, 5, 3, seed + 3 ) / p.warp * 2, Y = y + 0.45 * p.uneven * tiledFbm( x * 5, y * 5, 5, 3, seed + 5 ) / p.weft * 2;
+		at( warps, p.weft, X, Y, 1, seed + 11, w );
+		at( wefts, p.warp, Y, X, - 1, seed + 13, f );
+		const top = w[ 0 ] > f[ 0 ] ? w : f, high = top[ 0 ];
+		out[ 0 ] = high + 0.05 * top[ 3 ];
+		out[ 1 ] = high === 0 ? 1 : 0.55 * smoothstep( 0.62, 1, top[ 2 ] ) + 0.35 * smoothstep( 0.55, 0.25, high );
+		out[ 2 ] = 0.5 + 0.55 * p.uneven * top[ 1 ] + 0.2 * top[ 3 ] + 0.18 * tiledFbm( x * 4, y * 4, 4, 4, seed + 23 );
+		out[ 3 ] = high === 0 ? 0 : 1;
+
+	} );
+
+}
+
 export function paintPart( p: PartPaint, seed: number ): Painting {
 
 	switch ( p.kind ) {
@@ -222,6 +325,8 @@ export function paintPart( p: PartPaint, seed: number ): Painting {
 		case 'rings': return paintRings( p, seed );
 		case 'straw': return paintStraw( p, seed );
 		case 'fibre': return paintFibre( p, seed );
+		case 'years': return paintYears( p, seed );
+		case 'weave': return paintWeave( p, seed );
 
 	}
 
