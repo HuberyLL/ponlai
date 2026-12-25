@@ -130,10 +130,10 @@ export const DRY_REEF: GroundNumbers = {
 	skin: {
 		beds: [ [ 0.46, 0.425, 0.335 ], [ 0.39, 0.355, 0.275 ], [ 0.52, 0.485, 0.39 ], [ 0.35, 0.3, 0.22 ] ],
 		band: 0.3, differ: 0.16, drift: [ 0.6, 0.22 ], mottle: [ [ 0.16, 0.16 ], [ 0.05, 0.2 ], [ 0.016, 0.18 ], [ 0.005, 0.14 ] ],
-		grime: { colour: [ 0.04, 0.038, 0.03 ], most: 0.9 }, edge: 0.25, top: 0.15,
+		grime: { colour: [ 0.04, 0.038, 0.03 ], most: 0.9, from: 0.4 }, edge: 0.25, top: 0.15,
 		coats: [
-			{ colour: [ [ 0.15, 0.143, 0.115 ], [ 0.05, 0.05, 0.042 ] ], share: 0, cover: 0.8, length: 0.11, gather: [ 0.8, 0.5 ], up: - 1.1, hollow: 1, roughness: 0.8 },
-			{ colour: [ [ 0.1, 0.097, 0.08 ], [ 0.045, 0.045, 0.038 ] ], share: 0.18, cover: 0.7, length: 0.045, gather: [ 0.4, 0.6 ], hollow: 0.7, roughness: 0.8 },
+			{ colour: [ [ 0.15, 0.143, 0.115 ], [ 0.05, 0.05, 0.042 ] ], share: 0, cover: 0.8, length: 0.11, gather: [ 0.8, 0.5 ], up: - 0.9, hollow: 0.6, roughness: 0.8 },
+			{ colour: [ [ 0.1, 0.097, 0.08 ], [ 0.045, 0.045, 0.038 ] ], share: 0.18, cover: 0.7, length: 0.045, gather: [ 0.4, 0.6 ], hollow: 0.5, roughness: 0.8 },
 			{ colour: [ [ 0.5, 0.465, 0.37 ], [ 0.56, 0.525, 0.425 ] ], share: 0.45, cover: 0.6, length: 0.13, up: 0.7, hollow: - 0.4, roughness: 0.9 },
 		],
 		roughness: [ 0.85, 0.4 ],

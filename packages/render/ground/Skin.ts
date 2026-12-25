@@ -48,8 +48,10 @@ export interface SkinNumbers {
 	mottle: readonly ( readonly [ number, number ] )[];
 	/** seeping iron: colour, how much of the rock, the length of its stains */
 	iron?: { colour: Rgb; share: number; length: number };
-	/** what settles in hollows, and how much of the rock's colour it hides at most */
-	grime: { colour: Rgb; most: number };
+	/** what settles in hollows, how much of the rock's colour it hides at most, and how hollow a place has to be for it to
+	 * settle there. What weather has taken from a face counts as hollow by its depth, so a rock that is clean on its open
+	 * faces, and dark only in its cracks and holes, asks for more ( 0.05 without it ) */
+	grime: { colour: Rgb; most: number; from?: number };
 	/** how much paler ridges and faces that look up are */
 	edge: number;
 	top: number;
@@ -138,8 +140,8 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 		}
 		if ( n.bare ) cover( n.bare.colour, n.bare.most * p.worn * ( 0.8 + 0.4 * drift ) );
 		// grime: thin over an even face, thick in a hollow
-		const low = Math.max( 0, h1 ) * 0.9 + Math.max( 0, h2 ) * 0.7 + Math.max( 0, h3 ) * 0.5;
-		cover( n.grime.colour, n.grime.most * Math.max( p.crack, smoothstep( 0.05, 0.75, low + 0.12 * drift ) ) );
+		const low = Math.max( 0, h1 ) * 0.9 + Math.max( 0, h2 ) * 0.7 + Math.max( 0, h3 ) * 0.5, from = n.grime.from ?? 0.05;
+		cover( n.grime.colour, n.grime.most * Math.max( p.crack, smoothstep( from, from + 0.7, low + 0.12 * drift ) ) );
 		for ( let k = 0; k < n.coats.length; k ++ ) {
 
 			const c = n.coats[ k ], w = 1 / c.length, v = w / ( c.streak ?? 1 ), o = s + k * 13.7;
