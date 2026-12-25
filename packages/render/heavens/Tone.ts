@@ -58,7 +58,7 @@ const CLEAR: Light = { ...PLAIN, mean: 1.25, ev: 2.92, wb: [ 0.892, 1.014, 1.126
 const BROKEN: Light = { ...PLAIN, mean: 1.08, ev: 3.02, wb: [ 0.61, 1, 1.24 ], cyan: 0.09, pale: 0.06, con: 1.09 };
 // The light under a closed sky differs little from place to place: a harder print ( dusk ) gives it back its lights and darks, the whites
 // nearly without colour, the dark lumps a grey blue.
-const CLOSED: Light = { ...PLAIN, most: 3.4, gives: 0.35, hard: 1.4, mean: 0.74, ev: 2.6, wb: [ 0.43, 0.932, 1.65 ], cyan: 0.14, deep: 0.02, pale: 0.11, con: 1.067, dusk: 1.3 };
+const CLOSED: Light = { ...PLAIN, most: 3.4, gives: 0.35, hard: 1.2, mean: 0.74, ev: 2.6, wb: [ 0.43, 0.932, 1.65 ], cyan: 0.14, deep: 0.02, pale: 0.11, con: 1.067, dusk: 1.3 };
 // a closed sky with a low sun, whose light comes in under it or colours its lumps
 const EVENING: Light = { ...CLOSED, mean: 0.96, ev: 2.99, wb: [ 0.62, 0.95, 1.5 ], cyan: 0.08, pale: 0.038, dusk: 1.05, gold: 0.35 };
 // broken clouds and a low sun

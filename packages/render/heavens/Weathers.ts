@@ -37,14 +37,14 @@ const NONE = - 2.8;
 const LOW: Weather = { banks: [ 0.14, 0.62, 0.97 ], heaps: [ 0.42, 0.5, 0.92 ], puffs: [ 0.45, 0.34, 0.9 ], tall: 0.12, base: 780, wet: 0, rough: 0.13, crisp: 0.16, ebb: 0, flat: 1, faint: 1, spread: 1, torn: 0.16, loose: 0 };
 /** The clouds above, where there are none. */
 const OFF: Weather = { ...LOW, banks: [ 0, 0.35, 0.85 ], heaps: [ 0, 0.4, 0.9 ], puffs: [ 0, 0.3, 0.9 ], base: 3400, faint: 0.16, flat: 0.45, spread: 2.2, torn: 0.25, tall: 0, rough: 0.2, crisp: 0 };
-/** Under a closed sky no sun warms the sea: what is heaped lies flat, thin and without an edge, and the layer above it is what one sees. */
-const CLOSED: Weather = { ...LOW, tall: 0, banks: [ 0.4, 0.3, 0.85 ], heaps: [ 0.3, 0.35, 0.85 ], puffs: [ 0.05, 0.3, 0.85 ], wet: 0.05, torn: 0.08, flat: 0.45, spread: 1.35, ebb: 0.2, rough: 0.07, crisp: 0, faint: 0.08, base: 720 };
+/** Under a closed sky no sun warms the sea: what is heaped lies lower, thin and with a soft edge, and the dark ragged layer is what one sees. */
+const CLOSED: Weather = { ...LOW, tall: 0.04, banks: [ 0.5, 0.3, 0.85 ], heaps: [ 0.42, 0.35, 0.85 ], puffs: [ 0.06, 0.3, 0.85 ], wet: 0.05, torn: 0.14, flat: 0.7, spread: 1.35, ebb: 0.2, rough: 0.12, crisp: 0.03, faint: 0.3, base: 720 };
 export const SKIES: Readonly<Record<SkyName, SkyKind>> = {
 	clear: { low: { ...LOW, tall: 0.03, puffs: [ 0.16, 0.45, 0.92 ], heaps: [ 0.12, 0.55, 0.95 ], banks: [ 0.03, 0.66, 0.98 ] }, over: OFF, dark: NONE, veil: NONE, ice: 0.5, haze: 0.026, thin: 0.9, drops: 0 },
 	fair: { low: { ...LOW, tall: 0.05, puffs: [ 0.2, 0.34, 0.9 ], heaps: [ 0.36, 0.5, 0.92 ], banks: [ 0.14, 0.62, 0.97 ] }, over: { ...OFF, banks: [ 0.3, 0.35, 0.85 ], heaps: [ 0.15, 0.4, 0.9 ] }, dark: NONE, veil: NONE, ice: 0.25, haze: 0.026, thin: 0.9, drops: 0 },
 	cloudy: { low: { ...LOW, tall: 0.08, banks: [ 0.7, 0.25, 0.75 ], heaps: [ 0.6, 0.3, 0.85 ], puffs: [ 0.25, 0.3, 0.85 ], wet: 0.08, spread: 1.35 }, over: { ...OFF, base: 3100, faint: 0.35, flat: 0.5, torn: 0.08, banks: [ 0.3, 0.35, 0.85 ], heaps: [ 0.12, 0.4, 0.9 ] }, dark: NONE, veil: NONE, ice: 0, haze: 0.028, thin: 1, drops: 0 },
-	overcast: { low: CLOSED, over: OFF, dark: - 0.62, veil: 0, ice: 0, haze: 0.031, thin: 1.2, drops: 0 },
-	rain: { low: { ...CLOSED, faint: 0.12, base: 700 }, over: OFF, dark: - 0.5, veil: 0.05, ice: 0, haze: 0.035, thin: 1.2, drops: 1 },
+	overcast: { low: CLOSED, over: OFF, dark: - 0.75, veil: 0, ice: 0, haze: 0.031, thin: 1.2, drops: 0 },
+	rain: { low: { ...CLOSED, base: 700 }, over: OFF, dark: - 0.62, veil: 0.05, ice: 0, haze: 0.035, thin: 1.2, drops: 1 },
 	storm: { low: { ...LOW, tall: 0, banks: [ 0.9, 0.2, 0.7 ], heaps: [ 0.7, 0.3, 0.8 ], puffs: [ 0.2, 0.3, 0.85 ], torn: 0.3, ebb: 0.6, base: 620, rough: 0.18, flat: 1, spread: 1.3 }, over: OFF, dark: - 0.1, veil: 0.3, ice: 0, haze: 0.04, thin: 1.5, drops: 2 },
 };
 
@@ -115,7 +115,7 @@ const LAYERS = {
 
 		if ( w.dark <= NONE + 0.05 ) return null;
 		const g = stormy( w ), day = step( - 1, 2, high ), base = 170 + 210 * g;
-		return { ...PLAIN, base, swing: 1.5 + 0.7 * g, patch: 8000 - 1000 * g, fine: g, faint: 0.3 * 7 ** g, long: 2, rough: 0.15, crisp: 0.06 * g, seed: 27, ebb: ( 0.3 + 0.9 * g ) * day, rim: 9000 - 1500 * g, torn: 0.2 + 0.1 * g, wide: 1.4, turn: - 8, steep: 8 - 2 * g, sharp: 1.5 + 3.5 * g, tall: 1.5 + 0.3 * g, foot: 600 - 300 * Math.min( w.drops, 1 ) };
+		return { ...PLAIN, base, swing: 1.3 + 0.9 * g, patch: 8000 - 1000 * g, fine: g, faint: 0.5 * 4.2 ** g, long: 2, rough: 0.15, crisp: 0.03 + 0.03 * g, seed: 27, ebb: ( 0.3 + 0.9 * g ) * day, rim: 9000 - 1500 * g, torn: 0.25 + 0.05 * g, wide: 1.4, turn: - 8, steep: 8 - 2 * g, sharp: 3 + 2 * g, tall: 1.5 + 0.3 * g, foot: 600 - 300 * Math.min( w.drops, 1 ) };
 
 	} },
 	veil: { page: { run: 'deck2', t: 3600 }, laid: ( w: SkyKind, high: number ): Laid | null => {
