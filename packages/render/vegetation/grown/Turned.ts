@@ -4,13 +4,15 @@
 // Half a section through it is carried round its line. The section starts at the foot, runs out
 // over the outside, and may turn over a rim and come back inside, so a cap and a cup have two faces
 // and a thickness. What is not the same all round is laid over that: furrows, lobes, a waved rim and
-// lumps. Layers may lie wrapped round it, a bud's scales and a shoot's sheaths, and other parts may
-// stand on its skin: a bulb's tentacles, a cup's stamens, a ball's flowers.
-import { type Rng, noise3 } from '../../util/noise.ts';
+// lumps, and what age brings, folds, stains and a torn rim (Skin.ts). Layers may lie wrapped round
+// it, a bud's scales and a shoot's sheaths, and other parts may stand on its skin: a bulb's
+// tentacles, a cup's stamens, a ball's flowers.
+import { type Rng, noise3, smoothstep } from '../../util/noise.ts';
 import { type Bend, type Vec, GOLDEN, along, axisAt, cross, gauss, growAxis, mix, squareTo, unit, vary } from './Axis.ts';
 import { type Bearing, type Blade, type Outline, addBlade, outline } from './Blade.ts';
 import { type GrownMesh, type Tone, gridNormals } from './GrownMesh.ts';
 import { type Part, addMember } from './Shoot.ts';
+import { type Folds, type Spots, type Torn, folded, spotted, tear } from './Skin.ts';
 
 /** Furrows that run out from the line: a cap's gills, a gourd's ribs. */
 export interface Furrows {
@@ -90,6 +92,10 @@ export interface Turned {
 	wave?: { count: number; height: number };
 	/** swellings all over it: how many across its radius, and how far they stand out, as a share of it */
 	lumps?: { across: number; height: number };
+	folds?: Folds[];
+	spots?: Spots;
+	/** the rim, the section's point `rim`, is torn. Its rows then stand evenly along the section, as many in all */
+	torn?: Torn;
 	/** how much older it is at the section's end than at its foot, and at its widest than on its line */
 	ages?: { end?: number; rim?: number };
 	/** how often the surface's sheet runs round it and along its section */
@@ -98,6 +104,9 @@ export interface Turned {
 	bears?: Borne[];
 	vary?: number;
 }
+
+/** how far in from a torn edge the wall thins, as a share of the radius at the widest */
+const EDGE = 0.045;
 
 /** The section's point at `s`, from 0 to its count less one: a smooth line through all of them. */
 export function sectionAt( section: Turned[ 'section' ], s: number ): [ number, number ] {
@@ -116,15 +125,18 @@ export function addTurned( mesh: GrownMesh, body: Turned, foot: Readonly<Vec>, t
 	const axis = growAxis( foot, toward, face, length, 16, { ...b, arc: ( b.arc ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.4, weight: ( b.weight ?? 0 ) * vary( rng, v ) }, rng, mesh.floor( length, 0.9 * radius, bearing.phase ) );
 	const tone: Tone = [ bearing.age, bearing.lightness * vary( rng, 0.35 * v ), bearing.warmth + gauss( rng ) * v * 0.5, rng() ], own = tone[ 3 ] * 90;
 	const { section, sides, wave, lobes, lumps } = body, spans = section.length - 1, rows = spans * body.rows, columns = sides, phase = [ rng() * 6.283, rng() * 6.283, rng() * 6.283 ];
-	const [ round, long ] = body.tiles ?? [ 1, 1 ], points: Vec[] = [], out: number[] = [];
-	/** the skin at a place of the section: its share of the widest radius, and its point at an angle */
-	const skin = ( s: number ): { wide: number; point: ( a: number ) => Vec } => {
+	const [ round, long ] = body.tiles ?? [ 1, 1 ], points: Vec[] = [], out: number[] = [], seed = Math.floor( tone[ 3 ] * 1e6 );
+	const folds = ( body.folds ?? [] ).map( ( f, k ) => ( { ...f, stands: folded( f, radius, seed + 101 * k ) } ) );
+	/** how much older the last point asked for is, for lying down between its folds */
+	let low = 0;
+	/** the skin at a place of the section: its share of the widest radius, and its point at an angle (`flat`: how much of its folds is gone there, 0 to 1) */
+	const skin = ( s: number ): { wide: number; point: ( a: number, flat?: number ) => Vec } => {
 
 		const [ on, wide ] = sectionAt( section, s ), before = sectionAt( section, Math.max( 0, s - 0.02 ) ), after = sectionAt( section, Math.min( spans, s + 0.02 ) );
 		// (outward in the section's own plane, for what is laid over it)
 		const da = ( after[ 0 ] - before[ 0 ] ) * length, dr = ( after[ 1 ] - before[ 1 ] ) * radius, l = Math.hypot( da, dr ) || 1, up = - dr / l, off = da / l;
 		const at = axisAt( axis, on ), side = cross( at.t, at.n ), past = on < 0 ? on * length : on > 1 ? ( on - 1 ) * length : 0;
-		return { wide, point: ( a ) => {
+		return { wide, point: ( a, flat = 0 ) => {
 
 			const ca = Math.cos( a ), sa = Math.sin( a );
 			let r = wide * radius, h = past, over = 0;
@@ -140,27 +152,88 @@ export function addTurned( mesh: GrownMesh, body: Turned, foot: Readonly<Vec>, t
 				over -= f.depth * radius * e * mix( q ** 4, 1 - Math.max( 0, 1 - ( 1 - q ) * ( 2 + 6 * thin ) ), thin );
 
 			}
+			low = 0;
+			for ( const f of folds ) {
+
+				if ( s <= f.from || s >= f.to ) continue;
+				const e = ( 1 - flat ) * smoothstep( f.from, f.from + 1.2, s ) * smoothstep( f.to, f.to - 1.8, s ), up = f.stands( a, wide * radius, on * length );
+				over += f.height * radius * e * up;
+				low += ( f.between ?? 0 ) * e * Math.max( 0, 1 - up );
+
+			}
 			r = Math.max( 0, r + over * off );
 			return along( along( along( at.p, at.n, r * ca ), side, r * sa ), at.t, h + over * up );
 
 		} };
 
 	};
+	const m = columns + 1, angle = ( j: number ) => ( j % columns ) / columns * 2 * Math.PI, turns = body.rim ?? spans;
+	const old = folds.length > 0 || body.spots || body.torn ? new Float32Array( ( rows + 1 ) * m ) : undefined;
+	/** the outside and the inside of a torn one: the section's place at a distance from the rim, metres, and how far each reaches */
+	const faces = body.torn ? [ - 1, 1 ].map( ( way ) => {
+
+		const last = way < 0 ? turns : spans - turns, far = [ 0 ], n = Math.ceil( last * 60 );
+		for ( let k = 1, q = sectionAt( section, turns ); k <= n; k ++ ) {
+
+			const p = sectionAt( section, turns + way * k / n * last );
+			far.push( far[ k - 1 ] + Math.hypot( ( p[ 0 ] - q[ 0 ] ) * length, ( p[ 1 ] - q[ 1 ] ) * radius ) );
+			q = p;
+
+		}
+		return { whole: far[ n ], place: ( e: number ) => {
+
+			let a = 0, b = n;
+			while ( b - a > 1 ) {
+
+				const half = ( a + b ) >> 1;
+				if ( far[ half ] <= e ) a = half;
+				else b = half;
+
+			}
+			return turns + way * ( a + Math.min( 1, ( e - far[ a ] ) / ( far[ b ] - far[ a ] || 1 ) ) ) / n * last;
+
+		} };
+
+	} ) : [];
+	// (a torn one's rows stand evenly along the section, and one of them on the rim)
+	const [ outer, inner ] = faces, rim = outer ? Math.round( rows * outer.whole / ( outer.whole + inner.whole ) ) : body.inside && body.rim ? Math.round( body.rim * body.rows ) : rows;
+	const torn = body.torn && tear( body.torn, radius, seed + 7 ), reach = torn ? Math.max( 0.3 * radius, 2.5 * torn.deepest ) : 0, cuts = torn ? Array.from( { length: columns }, ( _, j ) => torn.cut( angle( j ) ) ) : [], tip = axisAt( axis, 1 ).t;
 	for ( let i = 0; i <= rows; i ++ ) {
 
-		const { wide, point } = skin( i / body.rows );
+		const face = i <= rim ? outer : inner, e = face ? face.whole * ( i <= rim ? 1 - i / rim : ( i - rim ) / ( rows - rim ) ) : Infinity, { wide, point } = skin( face ? face.place( e ) : i / body.rows );
 		out.push( wide );
-		for ( let j = 0; j <= columns; j ++ ) points.push( point( ( j % columns ) / columns * 2 * Math.PI ) );
+		for ( let j = 0; j <= columns; j ++ ) {
+
+			const a = angle( j );
+			if ( ! torn || e >= reach ) points.push( point( a ) );
+			else {
+
+				// (both faces draw back from a tear, less and less to `reach` in from it; toward the edge the folds die away and the wall thins, and the edge runs in its middle)
+				const c = cuts[ j % columns ], from = c + e * ( reach - c ) / reach, near = Math.min( 1, e / ( EDGE * radius ) ), flat = 1 - smoothstep( 0, 1, near ), p = skin( face.place( from ) ).point( a, flat ), behind = low;
+				if ( near < 1 ) skin( ( i <= rim ? inner : outer ).place( from ) ).point( a, flat ).forEach( ( v, k ) => { p[ k ] = mix( p[ k ], v, 0.5 - 0.5 * Math.sqrt( near ) ); } );
+				low = behind;
+				points.push( along( p, tip, torn.lip( a, from ) ) );
+
+			}
+			if ( old ) old[ i * m + j ] = low + ( torn && e < reach ? ( body.torn!.age ?? 0 ) * Math.exp( - e / ( 0.018 * radius ) ) : 0 );
+
+		}
 
 	}
-	const normals = gridNormals( points, rows, columns, true ), m = columns + 1, rim = body.inside && body.rim ? Math.round( body.rim * body.rows ) : rows;
+	if ( body.spots ) {
+
+		const both = [ 0, 1 ].map( ( k ) => spotted( body.spots!, radius, seed + 41 * k + 13 ) );
+		for ( let i = 0; i <= rows; i ++ ) for ( let j = 0; j <= columns; j ++ ) old![ i * m + j ] += smoothstep( 0.14, 0.3, out[ i ] ) * both[ i <= rim ? 0 : 1 ]( out[ i ] * radius * Math.cos( angle( j ) ), out[ i ] * radius * Math.sin( angle( j ) ) );
+
+	}
+	const normals = gridNormals( points, rows, columns, true );
 	const lay = ( surface: string, first: number, last: number ) => {
 
 		const to = mesh.surface( surface ), start = to.count;
 		for ( let i = first; i <= last; i ++ ) for ( let j = 0; j <= columns; j ++ ) {
 
 			const k = i * m + j, u = i / rows;
-			to.vertex( points[ k ], normals[ k ], j / columns * round, u * long, [ Math.max( 0, Math.min( 1, tone[ 0 ] + ( body.ages?.end ?? 0 ) * u + ( body.ages?.rim ?? 0 ) * out[ i ] ** 3 ) ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], bearing.reach, 0.3 * out[ i ], bearing.phase );
+			to.vertex( points[ k ], normals[ k ], j / columns * round, u * long, [ Math.max( 0, Math.min( 1, tone[ 0 ] + ( body.ages?.end ?? 0 ) * u + ( body.ages?.rim ?? 0 ) * out[ i ] ** 3 + ( old ? old[ k ] : 0 ) ) ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], bearing.reach, 0.3 * out[ i ], bearing.phase );
 
 		}
 		to.grid( start, last - first, columns );

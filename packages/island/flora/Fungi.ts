@@ -73,23 +73,35 @@ export const CUP_FUNGUS: PlantNumbers = {
 	},
 };
 
-// ---- the great funnel (a chanterelle as wide as a table): apricot yellow, a cap turned up to a shallow funnel of 1 to 3 m on a stem that widens into it, ridges that run out to a thin waved rim, light through it
+// ---- the great funnel (a chanterelle as wide as a table): apricot yellow, a cap turned up to a shallow funnel of 1 to 3 m on a stem that widens into it, ridges that fork on their way out to a thin rim, waved and torn, light through it; its skin wrinkled, dull and stained with age
 const FUNNEL: Turned = {
 	kind: 'turned', surface: 'funnel', inside: 'gills', rim: 10, length: 1.12, radius: 1.16,
-	section: [ [ - 0.05, 0.135 ], [ 0.03, 0.105 ], [ 0.16, 0.078 ], [ 0.34, 0.08 ], [ 0.5, 0.125 ], [ 0.63, 0.25 ], [ 0.74, 0.46 ], [ 0.84, 0.7 ], [ 0.925, 0.9 ], [ 0.985, 0.99 ], [ 1.013, 0.988 ], [ 0.999, 0.9 ], [ 0.93, 0.7 ], [ 0.844, 0.46 ], [ 0.748, 0.22 ], [ 0.646, 0.07 ], [ 0.565, 0 ] ],
-	rows: 9, sides: 420, bend: { arc: 0.06, wander: 0.012 },
-	furrows: [ { count: 58, depth: 0.018, from: 10.4, to: 15.6, thin: 0.15 }, { count: 131, depth: 0.0055, from: 10.05, to: 13.6 }, { count: 58, depth: 0.005, from: 5, to: 9.9 }, { count: 23, depth: 0.007, from: 0, to: 6 } ],
-	wave: { count: 4, height: 0.055 }, lobes: { count: 9, depth: 0.05 }, lumps: { across: 2.2, height: 0.016 }, ages: { rim: - 0.2 }, tiles: [ 9, 3 ], vary: 0.2,
+	section: [ [ - 0.05, 0.135 ], [ 0.03, 0.105 ], [ 0.16, 0.078 ], [ 0.34, 0.08 ], [ 0.5, 0.125 ], [ 0.63, 0.25 ], [ 0.74, 0.46 ], [ 0.84, 0.7 ], [ 0.925, 0.9 ], [ 0.978, 0.985 ], [ 0.994, 1 ], [ 0.989, 0.98 ], [ 0.952, 0.9 ], [ 0.888, 0.7 ], [ 0.806, 0.46 ], [ 0.718, 0.22 ], [ 0.632, 0.07 ], [ 0.565, 0 ] ],
+	rows: 34, sides: 2400, bend: { arc: 0.06, wander: 0.012 },
+	// under it ridges that fork on their way out, with veins between them; on it broad folds, and wrinkles all over those
+	folds: [
+		{ apart: 0.0145, height: 0.0092, from: 0.4, to: 10.4, waver: 1.3, uneven: 0.6, veins: 0.42, between: 0.16 },
+		{ apart: 0.07, height: 0.008, from: 10.6, to: 16.4, waver: 0.7, uneven: 0.9 },
+		{ apart: 0.0105, height: 0.0024, from: 10.1, to: 16.6, waver: 1.6, uneven: 1, veins: 0.9, between: 0.1 },
+	],
+	wave: { count: 4, height: 0.055 }, lobes: { count: 9, depth: 0.05 }, lumps: { across: 2.2, height: 0.016 },
+	torn: { rough: 0.022, splits: { count: 64, depth: 0.24, wide: 0.036 }, bites: { count: 8, depth: 0.085, wide: 0.14 }, age: 0.45 }, spots: { size: 0.034, share: 0.5, age: 0.8 },
+	ages: { rim: - 0.2 }, tiles: [ 11, 4 ], vary: 0.2,
+};
+/** a young one: its folds are broader for its size, and its rim has only begun to tear */
+const YOUNG_FUNNEL: Turned = {
+	...FUNNEL, sides: 640, rows: 10, folds: FUNNEL.folds!.map( ( f ) => ( { ...f, apart: 2.4 * f.apart, height: 1.9 * f.height } ) ),
+	torn: { rough: 0.016, splits: { count: 22, depth: 0.2, wide: 0.05 }, bites: { count: 3, depth: 0.06, wide: 0.16 }, age: 0.3 }, spots: { size: 0.06, share: 0.3, age: 0.5 },
 };
 export const GREAT_FUNNEL: PlantNumbers = {
 	name: 'great-funnel', habit: 'clump', crowns: [ 1, 1 ], spread: 0, vary: 0.12,
 	rings: [
 		{ kind: 'ring', count: [ 1, 1 ], member: FUNNEL, rise: [ 1.48, 1.48 ], radius: [ 0, 0 ], size: [ 1, 1 ], age: [ 0.36, 0.44 ], vary: 0.12 },
-		{ kind: 'ring', count: [ 2, 4 ], member: { ...FUNNEL, sides: 200, rows: 5 }, rise: [ 1.35, 1.1 ], radius: [ 0.3, 0.75 ], size: [ 0.16, 0.36 ], age: [ 0.2, 0.34 ], vary: 0.4 },
+		{ kind: 'ring', count: [ 2, 4 ], member: YOUNG_FUNNEL, rise: [ 1.35, 1.1 ], radius: [ 0.3, 0.75 ], size: [ 0.16, 0.36 ], age: [ 0.2, 0.34 ], vary: 0.4 },
 	],
 	surfaces: {
-		funnel: { ...FLESH, ages: [ [ 0.54, 0.29, 0.05 ], [ 0.48, 0.235, 0.03 ], [ 0.41, 0.18, 0.02 ], [ 0.31, 0.125, 0.018 ], [ 0.18, 0.072, 0.017 ], [ 0.075, 0.036, 0.016 ] ], gloss: 0.55, shine: 0.35, paint: { fibres: 14, long: 5, rough: 0.55, pits: 0.25, size: 1024 }, relief: 0.0016, mottle: 0.35, flesh: { share: 0.42, deep: 0.01, tint: [ 1, 0.7, 0.26 ] } },
-		gills: { ...FLESH, ages: [ [ 0.47, 0.235, 0.04 ], [ 0.41, 0.18, 0.025 ], [ 0.34, 0.135, 0.018 ], [ 0.26, 0.095, 0.017 ], [ 0.2, 0.08, 0.023 ], [ 0.085, 0.042, 0.02 ] ], gloss: 0.5, shine: 0.35, paint: { fibres: 26, long: 7, rough: 0.45, pits: 0.15, size: 1024 }, relief: 0.0012, mottle: 0.35, flesh: { share: 0.42, deep: 0.01, tint: [ 1, 0.7, 0.26 ] } },
+		funnel: { ...FLESH, ages: [ [ 0.54, 0.29, 0.05 ], [ 0.48, 0.235, 0.03 ], [ 0.41, 0.18, 0.02 ], [ 0.31, 0.125, 0.018 ], [ 0.18, 0.072, 0.017 ], [ 0.075, 0.036, 0.016 ] ], gloss: 0.72, shine: 0.22, paint: { fibres: 84, long: 3, rough: 0.7, pits: 0.7, size: 1024 }, relief: 0.0022, mottle: 0.45, flesh: { share: 0.3, deep: 0.004, tint: [ 1, 0.7, 0.26 ] } },
+		gills: { ...FLESH, ages: [ [ 0.47, 0.235, 0.04 ], [ 0.41, 0.18, 0.025 ], [ 0.34, 0.135, 0.018 ], [ 0.26, 0.095, 0.017 ], [ 0.2, 0.08, 0.023 ], [ 0.085, 0.042, 0.02 ] ], gloss: 0.74, shine: 0.2, paint: { fibres: 84, long: 3, rough: 0.75, pits: 0.8, size: 1024 }, relief: 0.0022, mottle: 0.45, flesh: { share: 0.3, deep: 0.004, tint: [ 1, 0.7, 0.26 ] } },
 	},
 };
 
