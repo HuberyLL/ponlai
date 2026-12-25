@@ -125,11 +125,16 @@ only where the performer goes straight, or the body runs to and fro.
   longer the further it is. A spring is quickest at its start, and that is seen as a twitch.
 - What is asked of a hand (where it goes, how it is turned, how near it is to have come) passes likewise from
   what was asked of it before when the next capture asks another thing.
+- Keep the root's whole speed through the change: the captures' own and what the body makes up beside them, taken
+  together, and let the second change only as fast as a push would. Pass on the difference of the captures' speeds while
+  what is made up is worked out anew, and the same difference is put right twice: the whole body is shoved.
 - Lock a planted foot where it was put down and let it go when it is dragged.
 - Make up what an arrival is off by over all that the body still moves until then, never over time alone:
   a body that stands still is not to glide.
 - What both hands hold goes a way of its own between the ground and where it is carried, clear of the body by its
   own size, as a person moves a thing (the least jerk, the longer the further); the palms are asked to be on it.
+- Where two captures share a body (one's legs, another's arms), let the one hand over to the other along the captured
+  movement, from when the captured hands set out until they are there. A fixed time is too short for whoever does it slowly.
 - Fit last, in one solve over all joints (damped least squares) that starts from the captured pose and asks for
   all of it together: planted feet, palms on the load, hands at the face or the knee as far from it as the
   captured ones, no part in another, each passing the other on the side the captured one does.
@@ -153,6 +158,7 @@ performer. Read every joint every frame, and judge:
 | Jump | A joint's speed changing by several m/s in a frame | A change of capture beside the one place for it |
 | Sudden | A joint that quickens more than the captured one does about then | An offset taken in at once; what the fit changes not averaged |
 | Twitch | A part of the body turned harder than the captured one is about then (rad/s²), read in the world | A step that is not marked; a stretch that ends in the middle of a movement; a limb put right after the fit |
+| Shove | The root's speed, or its turning, changing harder than the captured one's does about then | The speed made up beside the capture worked out anew at a change |
 | To and fro | Changes of capture within a second | A cost that the present capture pays and the others do not |
 | Through | How deep a part of the skin is in another, in what is held or in the ground | Joint angles copied to other proportions; limbs bent one after another |
 | Wrist | How far a hand is bent and turned on its forearm | Markers lost in the take; the palm's turn put on the wrist alone |
@@ -167,7 +173,8 @@ performer. Read every joint every frame, and judge:
 
 Read them from the skin that is drawn, not from the fit's own idea of how thick a body is, which would hide a
 fault in that. Prove each with a planted fault: a figure drawn on its point, one whose inertia is dropped, one whose
-feet are left as captured, one given the bare joint angles.
+feet are left as captured, one given the bare joint angles. Read the root beside the limbs: when the whole body jumps, all its
+parts jump alike, and no measure of one against another shows it.
 
 Before a fault is mended, find the step that brings it in: read the same measure of the performer on his own bones,
 on the library's body, on the figure with the joint angles alone, after the fit and as drawn. The first that shows it
