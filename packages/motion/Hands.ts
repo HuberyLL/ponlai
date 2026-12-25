@@ -396,23 +396,28 @@ export class Hands {
 	}
 
 	/** `dt` seconds of its own time go by (null: it passes to another capture, and what that is off this by is gone otherwise).
-	 * `free`: the captured arms are to do as they do. */
-	bears( dt: number | null, free: boolean ): void {
+	 * `was`, `now`: how far its arms were to do as the captured ones do a step before, and are now (0: they hold what they hold, 1: they put it
+	 * down). */
+	bears( dt: number | null, was: number, now: number ): void {
 
-		const { carries, carriesRate } = this, to = this.load && this.held && ! free ? 1 : 0;
-		if ( dt === null ) carriesRate[ 0 ] = 0, carries[ 0 ] = to;
-		carries[ 0 ] -= to;
-		decay( carries, carriesRate, 0, CARRIES, dt ?? 0 );
-		carries[ 0 ] += to;
+		const { carries, carriesRate } = this, holds = this.load && this.held ? 1 : 0;
+		if ( dt === null ) carries[ 0 ] = carriesRate[ 0 ] = 0;
+		else {
+
+			carries[ 0 ] -= holds * ( 1 - was );
+			decay( carries, carriesRate, 0, CARRIES, dt );
+
+		}
+		carries[ 0 ] += holds * ( 1 - now );
 
 	}
 
-	/** The arms of a body that carries something, as those who carry so have them, over what a capture has them do: the pose is a
+	/** The arms of a body that carries something, as those who carry so have them, over what a capture has them do, by that `share`: the pose is a
 	 * body's joints' turns from their parents'. `bearing`: how it holds itself with what it has in both hands, or on the shoulder;
 	 * `lent`: its back too, over that of one whose hands are empty. */
-	bear( pose: Pose, { arms }: Library, bearing: Bearing | null, lent: boolean, leftHanded: boolean ): void {
+	bear( pose: Pose, share: number, { arms }: Library, bearing: Bearing | null, lent: boolean, leftHanded: boolean ): void {
 
-		const { load, leg } = this, share = Math.min( Math.max( this.carries[ 0 ], 0 ), 1 ), { turns } = pose;
+		const { load, leg } = this, { turns } = pose;
 		if ( ! load || share < 1e-3 ) return;
 		if ( ! this.single ) {
 

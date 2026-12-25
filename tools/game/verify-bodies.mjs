@@ -46,9 +46,9 @@
 // never sits down, one whose load is in its hands at once, one that lays it on its own foot, one
 // that lays it wherever it stands, one whose load stays in the air it was let go of in, one whose hands
 // do not come to the load, one whose palms stay as the capture has them, one that lifts a load from the
-// ground in the time the captured one took from a table, one that works with the load in its hands, one
-// with a hand turned over, one whose shin twitches, and one whose feet are late over ground that rises. Each
-// must fail the rule it breaks.
+// ground in the time the captured one took from a table, one that lays it down at the last moment, one that
+// works with the load in its hands, one with a hand turned over, one whose shin twitches, and one whose feet
+// are late over ground that rises. Each must fail the rule it breaks.
 //
 // Run it after a change to packages/motion/, to Drawn.ts, to the motion libraries
 // (tools/motion/README.md) or to how the simulation walks.
@@ -203,6 +203,17 @@ class Halting extends Performer {
 	}
 
 }
+/** its arms hold its load as it carries it until a third of a second before it lies there */
+class Belated extends Performer {
+
+	acts( at ) {
+
+		const { arrival, took } = this, does = super.acts( at );
+		return took || does === 0 || at >= arrival.at ? does : Math.max( ( at - arrival.at ) / 10 + 1, 0 );
+
+	}
+
+}
 const Hurrying = bodyWith( ( hands ) => Object.defineProperty( hands, 'pace', { get: () => 1, set() {} } ) );
 /** its feet in the air as high as the ground was a moment ago */
 const Late = bodyWith( ( hands, { feet } ) => feet.ask = nothing );
@@ -225,6 +236,7 @@ const FAULTS = [
 	[ 'its hands not coming to its load', { Body: Aloof }, /hands are off/ ],
 	[ 'its palms as the capture has them', { Body: Unturned }, /palms are turned from the load/ ],
 	[ 'its load up as soon as the capture\'s', { Body: Hurrying }, /load goes at/ ],
+	[ 'its load laid down at the last moment', { Body: Belated }, /load goes at/ ],
 	[ 'its load in its hands as it works', { Body: Clutching }, /with the log on the ground/ ],
 	[ 'a hand turned over', { Body: twisted( J.leftHand, 0, () => Math.PI / 2 ) }, /wrung/ ],
 	[ 'a shin that twitches', { Body: twisted( J.leftLowerLeg, 1, ( n ) => n % 300 < 3 ? 0.5 : 0 ) }, /jerks/ ],

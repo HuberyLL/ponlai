@@ -62,6 +62,8 @@ export interface Arrival {
 	spot: readonly [ number, number, number, number ];
 	/** where its legs then are (`legsOf`) */
 	legs: Floats;
+	/** when its hands, or the one that leads, set out for where they then are */
+	sets: number;
 	/** the last frame before it in which the body is on its feet: it goes there first */
 	stood: number;
 	/** whether it then stays as it is, on to `end` */
@@ -82,8 +84,9 @@ const PIECE = 1024;
 /** how slow (legs a second) a body is that stays as it is, and its hands where they are not at its sides;
  * the shortest stand (s) */
 const STILL = 0.08, IDLE = 0.35, STAND = 0.7;
-/** the height of the hips (legs) over which a body is on its feet */
-const STOOD = 0.92;
+/** the height of the hips (legs) over which a body is on its feet; and the share of their way that hands have before them until they set
+ * out for good */
+const STOOD = 0.92, SETS = 0.85;
 /** the mean pace (legs a second) from which a way of moving goes with travelling; and the share of a way's seconds that are slower than
  * what it mostly goes at, and than the quickest that is gone in it */
 const TRAVELS = 0.17, MOSTLY = 0.5, QUICKEST = 0.99;
@@ -364,19 +367,35 @@ export class Library {
 	private arrive( calm: Uint8Array, palms: Float32Array ): void {
 
 		const { runs, travels, rests, contact, stretches, fps } = this, H = 3, pose = newPose(), places = new Float32Array( COUNT * 3 ), turns = new Float32Array( COUNT * 4 );
-		const arrival = ( at: number, lead: number, end: number, stays: boolean, load = false, alone = false ): Arrival => {
+		// `one`: the right hand leads; `load`: they come to a load, or let go of one
+		const arrival = ( at: number, lead: number, end: number, stays: boolean, one: boolean, load = false ): Arrival => {
 
-			let stood = at;
+			let stood = at, sets = at - 1, most = 0;
 			while ( stood > lead && this.hips[ stood * 3 + 1 ] / PLACE < STOOD ) stood --;
+			// how far its hands have to go yet, squared
+			const far = ( f: number ) => {
+
+				let sum = 0;
+				for ( let k = 0; k < 3; k ++ ) {
+
+					const right = palms[ f * 6 + 3 + k ] - palms[ at * 6 + 3 + k ];
+					sum += ( one ? right : ( right + palms[ f * 6 + k ] - palms[ at * 6 + k ] ) / 2 ) ** 2;
+
+				}
+				return sum;
+
+			};
+			for ( let f = lead; f < at; f ++ ) most = Math.max( most, far( f ) );
+			while ( sets > lead && far( sets ) < most * SETS ** 2 ) sets --;
 			// the load lies between the palms, along them
-			const own = { lead, at, end, stood, still: stays };
+			const own = { lead, at, end, stood, sets, still: stays };
 			if ( ! load ) return { ...own, spot: [ 0, 0, 0, 0 ], legs: NOWHERE };
 			const p = palms.subarray( at * 6, at * 6 + 6 ), x = ( p[ 0 ] + p[ 3 ] ) / 2, z = ( p[ 2 ] + p[ 5 ] ) / 2;
 			this.pose( at, false, pose );
 			places.set( pose.hips );
 			chain( pose.turns, STANDARD, turns, places );
 			const legs = legsOf( places, new Float32Array( 18 ) );
-			if ( alone ) {
+			if ( one ) {
 
 				// (what the right hand touches is under its palm, and lies along its thumb)
 				turn( _v, 0, turns, J.rightHand * 4, [ 0, 0, 1 ], 0 );
@@ -397,12 +416,12 @@ export class Library {
 				const first = stretches[ this.stretch[ r.start ] ].start, left = Math.max( first, i ? own[ i - 1 ].end : 0 );
 				// (it is at rest from when it has settled: its shifting about before that is on the way there)
 				const at = rests[ w ] ? longest( calm, r ) : r;
-				enters.push( arrival( at.start, this.leads( at.start, left ), at.end, rests[ w ] ) );
+				enters.push( arrival( at.start, this.leads( at.start, left ), at.end, rests[ w ], this.handed[ w ] ) );
 				for ( let f = r.start + H; travels[ w ] && f < r.end - H; f ++ ) {
 
 					const start = f;
 					while ( f < r.end - H && calm[ f ] === 2 ) f ++;
-					if ( f - start >= STAND * fps ) stands.push( arrival( start, this.leads( start, Math.max( first, stands.length ? stands[ stands.length - 1 ].at + 1 : 0 ) ), f, true ) );
+					if ( f - start >= STAND * fps ) stands.push( arrival( start, this.leads( start, Math.max( first, stands.length ? stands[ stands.length - 1 ].at + 1 : 0 ) ), f, true, this.handed[ w ] ) );
 
 				}
 				// a load is taken up on the way to the first run that holds it, and let go of after
@@ -418,12 +437,12 @@ export class Library {
 				}
 				let f = r.start;
 				while ( f > first && contact[ f - 1 ] >> 2 ) f --;
-				if ( f > first && takes[ takes.length - 1 ]?.at !== f ) takes.push( arrival( f, this.leads( f, first, false ), r.end, false, true ) );
+				if ( f > first && takes[ takes.length - 1 ]?.at !== f ) takes.push( arrival( f, this.leads( f, first, false ), r.end, false, false, true ) );
 				const last = this.last( r.start ), lets = this.lets[ w ] as Arrival[];
 				for ( f = r.end; f <= last && contact[ f ] >> 2; ) f ++;
 				let end = f;
 				while ( end <= last && ! ( contact[ end ] >> 2 ) ) end ++;
-				if ( f <= last && lets[ lets.length - 1 ]?.at !== f ) lets.push( arrival( f, this.leads( f, first, true ), end, false, true ) );
+				if ( f <= last && lets[ lets.length - 1 ]?.at !== f ) lets.push( arrival( f, this.leads( f, first, true ), end, false, false, true ) );
 
 			} );
 			( this.enters as Arrival[][] ).push( enters );

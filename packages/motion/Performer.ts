@@ -42,7 +42,8 @@ import { from, mul, wrap } from './quat.ts';
 // What a body carries is no part of how the rest of it moves: it goes as whoever walks so, and holds its arms as those do
 // who carry so (`captured`). A load comes into its hands, and leaves them, by a captured taking up and putting down alone;
 // one hand comes to it and lets go of it by a captured going down with one hand, and carries it wherever its other hand is
-// enough (Library.ts `keeps`).
+// enough (Library.ts `keeps`). Its arms go over to how the captured ones lay theirs down over all the way that those go down,
+// from when they set out for it (`acts`).
 
 /** A place on the ground and the way faced there: x, z (m) and rad about the vertical, 0 along +z. */
 export interface Place { x: number; z: number; turn: number }
@@ -91,7 +92,7 @@ const GOLDEN = 0.6180339887498949;
 const WALKS = 1.6;
 /** by how much a body's steps are quicker than its capture's at most, and as much longer, for people go faster by both alike */
 const BRISK = 0.25;
-/** frames before the hands do something with what they hold from which the arms go as the capture's */
+/** frames before the hands do something with what they hold from which the arms go over to how the captured ones do it, where those set out later */
 const ACTS = 24;
 /** how far (legs) the place a body follows goes on ahead of it */
 const SLACK = 0.2;
@@ -396,9 +397,9 @@ export class Performer {
 		const { reaches } = this, now = reaches !== null && was < reaches.at && this.at >= reaches.at;
 		this.touched = now && this.hands.single;
 		if ( now && ! this.hands.single ) this.laden = this.took = library.contact[ reaches.at ] >> 2 > 0;
+		this.hands.bears( dt * rate, this.acts( was ), this.acts( this.at ) );
 		this.choose( dt, rate, intent, anew, ground );
 
-		this.hands.bears( dt * rate, this.acts );
 		this.captured( this.at, this.mirrored, this.pose );
 		this.own.turns.set( this.pose.turns );
 		this.own.hips.set( this.pose.hips );
@@ -414,7 +415,7 @@ export class Performer {
 
 		const { library, hands, body } = this;
 		library.sample( at, mirrored, out );
-		if ( hands.held ) hands.bear( out, library, this.laden ? library.bearings[ this.wayWith( hands.load! ) ] : null, this.lent, this.leftHanded );
+		if ( hands.held ) hands.bear( out, this.bears( at ), library, this.laden ? library.bearings[ this.wayWith( hands.load! ) ] : null, this.lent, this.leftHanded );
 		if ( body.bearing ) this.bear( body.bearing, out );
 		return out;
 
@@ -560,12 +561,23 @@ export class Performer {
 
 	}
 
-	// whether the arms that hold something do, or are about to do, as the captured ones do: they put it down, or bring it to the mouth,
-	// or both have just taken it up
-	private get acts(): boolean {
+	// How far the arms that hold something do as the captured ones at a moment of its capture (0 to 1): once those put it down, or
+	// bring it to the mouth, or both have just taken it up; and over all the way that theirs go to it more and more.
+	private acts( at: number ): number {
 
 		const { arrival, wish, library, took } = this;
-		return took || arrival !== null && ( wish.height !== null || ! library.travels[ wish.way ] && library.handed[ wish.way ] ) && wish.arrivals.includes( arrival ) && arrival.at - this.at < ACTS;
+		if ( took ) return 1;
+		if ( ! arrival || wish.height === null && ( library.travels[ wish.way ] || ! library.handed[ wish.way ] ) || ! wish.arrivals.includes( arrival ) ) return 0;
+		const from = Math.min( arrival.sets, arrival.at - ACTS );
+		return smooth( ( at - from ) / ( arrival.at - from ) );
+
+	}
+
+	// and how far they are as those who carry so have them
+	private bears( at: number ): number {
+
+		const { hands } = this;
+		return Math.min( Math.max( hands.carries[ 0 ] + ( hands.held ? this.acts( this.at ) - this.acts( at ) : 0 ), 0 ), 1 );
 
 	}
 
@@ -946,7 +958,7 @@ export class Performer {
 		this.arrival = found.arrival;
 		this.lent = this.laden && ! ( this.library.contact[ Math.floor( found.frame ) ] >> 2 );
 		this.took = false;
-		this.hands.bears( null, this.acts );
+		this.hands.bears( null, 0, this.acts( this.at ) );
 		this.motion( rate, is, isRates, _s1 );
 		if ( this.fresh ) this.inertia.reset();
 		else this.inertia.pass( was, wasRates, is, isRates, this.quicker );
@@ -1032,18 +1044,18 @@ export class Performer {
 		const { reaches, touched, whole, touches } = this, { leg } = body, C = Math.cos( place.turn ), S = Math.sin( place.turn ), { tilt } = feet;
 		const under = ( x: number, z: number ) => ( ground( place.x + ( x * C + z * S ) * leg, place.z + ( z * C - x * S ) * leg ) - feet.height ) / leg - z * tilt[ 0 ] - x * tilt[ 1 ];
 		const single = hands.single, until = single && ( reaches || touched ) ? touched ? Infinity : Math.max( reaches!.at - this.at, 0 ) : this.arrival && frame < this.arrival.at && library.contact[ frame ] >> 2 && ! ( library.contact[ this.arrival.at ] >> 2 ) ? this.arrival.at - this.at : Infinity;
-		const anew = this.meets( ground ), both = hands.load !== null && ! single, share = this.laden ? Math.min( Math.max( hands.carries[ 0 ], 0 ), 1 ) : 0, left = this.met && this.met === this.arrival && this.at < this.met.at ? this.met.at - this.at : Infinity;
+		const anew = this.meets( ground ), both = hands.load !== null && ! single, left = this.met && this.met === this.arrival && this.at < this.met.at ? this.met.at - this.at : Infinity;
 		if ( both ) {
 
 			const ago = Math.max( this.at - this.goes, library.stretches[ library.stretch[ frame ] ].start );
-			this.alone( own, this.at, this.now, share );
-			this.alone( this.captured( ago, mirrored, this.spare ), ago, this.ago, share );
+			this.alone( own, this.at, this.now, this.laden );
+			this.alone( this.captured( ago, mirrored, this.spare ), ago, this.ago, this.laden );
 
 		}
 		const later = ( frames: number ): Bodily => {
 
 			const at = Math.min( this.at + frames, library.last( frame ) );
-			this.alone( this.captured( at, mirrored, this.spare ), at, this.then, share );
+			this.alone( this.captured( at, mirrored, this.spare ), at, this.then, this.laden );
 			return this.then;
 
 		};
@@ -1136,12 +1148,12 @@ export class Performer {
 	private readonly ago = bodily();
 	private readonly then = bodily();
 
-	// the body by itself in a pose of a capture's, at a moment of it; `share`: how far it has its load where it carries it, and not where
-	// the captured one does, who takes it up or lays it down
-	private alone( { hips, turns }: Pose, at: number, out: Bodily, share = 0 ): void {
+	// the body by itself in a pose of a capture's, at a moment of it; `laden`: with its load where it carries it, as far as its arms do
+	// not yet, or no longer, do as the captured ones, who take it up or lay it down
+	private alone( { hips, turns }: Pose, at: number, out: Bodily, laden = false ): void {
 
 		const high = this.library.highAt( at );
-		out.high = high + ( 1 - high ) * share;
+		out.high = laden ? high + ( 1 - high ) * this.bears( at ) : high;
 		out.places.set( hips );
 		chain( turns, this.body.offsets, out.turns, out.places );
 

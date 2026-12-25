@@ -91,8 +91,9 @@ questions are answered apart, each in one place:
    lifting and setting down, of both hands or of one, and at no other time. Between the two the legs go as
    they do without it, by the captures of whoever walks so with empty hands, and the arms are held as those
    hold theirs who carry so: the one that carries something alone (`arms` in the library), or both, and the
-   back with them (`bearings`). A hand that has something to itself keeps it where the other is enough
-   (`keeps`: eating, sitting).
+   back with them (`bearings`). They go over to how the captured ones set theirs down over all the way that those go
+   down, from when they set out (`sets`): some take a second over it and some two. A hand that has something to itself
+   keeps it where the other is enough (`keeps`: eating, sitting).
 2. **How the thing is held** is the thing's own to say ([Load.ts](Load.ts)). It gives its size, its weight,
    its shape, whether it is open and where its handle is, if it has one; `holdOf` reads from these, against
    the body's size, whether it goes in the fingers, in the fist, hanging by its handle, on both palms, between
