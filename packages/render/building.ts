@@ -1,0 +1,17 @@
+// The render pipeline's building entry point: the parts a building is put together from, and the
+// structures those parts make.
+//
+// It is plain code and loads in plain node, as the plants' entry point (plants.ts) does, and it is
+// apart from the headless one (data.ts) for the same reason: the world generator's pin must not
+// move while no building of these stands in the world.
+export { Build } from './building/Build.ts';
+export { type Bundle, growBundle } from './building/Bundle.ts';
+export { type Lashing, type Standing, feel, marksIn, tieCrossing, tieHead } from './building/Lashing.ts';
+export { type Log, type Shaped, growLog, shapeLog } from './building/Log.ts';
+export { type Mat, weaveMat } from './building/Mat.ts';
+export { type MatWall, matWall } from './building/MatWall.ts';
+export type { PartMaterial } from './building/Material.ts';
+export { type LaidRope, layRope } from './building/Rope.ts';
+export { type Thatch, thatch } from './building/Thatch.ts';
+export { type Solid, groundOf, layLine } from './building/Tie.ts';
+export type { Vec } from './vegetation/grown/Axis.ts';

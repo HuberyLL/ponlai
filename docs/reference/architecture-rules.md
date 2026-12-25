@@ -309,17 +309,19 @@ that hold only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json
   [render/data.ts](../../packages/render/data.ts), [island/land.ts](../../packages/island/land.ts),
   [game/sim/index.ts](../../packages/game/sim/index.ts).
 
-The render pipeline has five more. Its setup entry point
+The render pipeline has seven more. Its setup entry point
 ([render/setup.ts](../../packages/render/setup.ts)) holds the settings and the quality tiers, which
 the app's first module installs before the render pipeline's other modules read them, and the
 look's types and neutral set, which the app picks from. Its weather entry point
 ([render/weather.ts](../../packages/render/weather.ts)) holds the weather's chain, which the game's
 rules run: headless too, but apart from render/data.ts, which the chunk worker loads, so a change
-to the chain leaves the world generator's pin alone. Its plants, ground and reef entry points
+to the chain leaves the world generator's pin alone. Its plants, ground, reef and building entry points
 ([render/plants.ts](../../packages/render/plants.ts),
 [render/ground.ts](../../packages/render/ground.ts),
-[render/reef.ts](../../packages/render/reef.ts)) hold what the numbers of a grown plant, of a grown
-ground and of a grown sea floor are made of, apart for the same reason. Its browser entry point
+[render/reef.ts](../../packages/render/reef.ts),
+[render/building.ts](../../packages/render/building.ts)) hold what the numbers of a grown plant, of a
+grown ground, of a grown sea floor and of a building's parts are made of, apart for the same reason. Its
+browser entry point
 ([render/browser.ts](../../packages/render/browser.ts), rule 13) holds the browser host. The game
 has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the loading
 screen, which the app shows before the game loads. Each entry point exports only the names another
