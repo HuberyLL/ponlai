@@ -1,11 +1,8 @@
 // The island's buildings: each age's materials, parts and plans, and small pieces of them to look at.
-import { Build, type Log, type Shaped, type Solid, type Standing, type Vec, feel, groundOf, growBundle, growLog, layLine, layRope, marksIn, matWall, shapeLog, thatch, tieCrossing, tieHead, weaveMat } from '../../render/building.ts';
+import { type Build, type Log, type Shaped, type Solid, type Standing, type Vec, feel, groundOf, growBundle, growLog, layLine, layRope, marksIn, matWall, shapeLog, thatch, tieCrossing, tieHead, weaveMat } from '../../render/building.ts';
+import { COMMON } from './Common.ts';
+import { COMMON_SAMPLES, type Sample } from './CommonSamples.ts';
 import { type Era, TRIBE } from './Tribe.ts';
-
-export const ERAS: Readonly<Record<string, Era>> = { tribe: TRIBE };
-
-/** Something small enough to judge by itself: a part, or a piece of a structure. */
-export type Sample = ( build: Build, era: Era, seed: number ) => void;
 
 const NEW = { age: 0, damp: 0 };
 /** two or three years after it was put up: what faces the sky has gone grey */
@@ -73,7 +70,7 @@ function roof( build: Build, era: Era, seed: number ): void {
 
 }
 
-export const SAMPLES: Readonly<Record<string, Sample>> = {
+const TRIBE_SAMPLES: Readonly<Record<string, Sample<Era>>> = {
 	log: ( build, era, seed ) => { const s = build.structure( NEW, seed ); s.place( build.stock.kind( 'log', [ era.log.length ], seed, ( mesh, own ) => growLog( mesh, era.log, own ) ), [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ] ); },
 	bundle: ( build, era, seed ) => { const s = build.structure( NEW, seed ); s.place( build.stock.kind( 'bundle', [], seed, ( mesh, own ) => growBundle( mesh, era.bundle, own ) ), [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ] ); },
 	rope: ( build, era, seed ) => { const s = build.structure( NEW, seed ); s.place( build.stock.kind( 'rope', [ 'coil' ], seed, ( mesh, own ) => layRope( mesh, era.rope, coil( 8, 0.105, era.rope.thick ), own ) ), [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ] ); },
@@ -82,3 +79,6 @@ export const SAMPLES: Readonly<Record<string, Sample>> = {
 	joint,
 	wall: ( build, era, seed ) => matWall( build.structure( USED, seed ), era.matWall, [ - 0.93, 0, 0 ], [ 0.93, 0, 0 ], 1.55 ),
 };
+
+/** Every table of numbers with the pieces that show what it makes. */
+export const TABLES = { common: { numbers: COMMON, samples: COMMON_SAMPLES }, tribe: { numbers: TRIBE, samples: TRIBE_SAMPLES } } as const;

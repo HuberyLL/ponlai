@@ -3,8 +3,11 @@
 // One folder a sample and seed: parts.bin with every array one after another, and parts.json: where
 // each array lies in it (`kinds`: each part once, `lines`: the list of what stands where, as Build in
 // packages/render/building/Build.ts lays it out), the materials and their painted sheets. The sheets
-// go to sheets/ as 16-bit PNGs. A sample is one of `SAMPLES` in packages/island/building.
-// A variant is the age's table with some numbers changed, for comparing several in one shot:
+// go to sheets/ as 16-bit PNGs: a painted one with its four channels (solid wood has two of them, its
+// years and its fibres, glass none), the finest grain of stone and
+// clay as its height (red: 0.5 is even, 0 and 1 the grain's `reach`, which stands with the material) and
+// its tone (green: 0.5 leaves the colour as it is). A sample is one of a table's in packages/island/building.
+// A variant is that table with some numbers changed, for comparing several in one shot:
 // { "wide": { "mat.wide": 0.03 } }. What is already written for the same numbers, seed and code is kept.
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync, writeSync } from 'node:fs';
@@ -12,9 +15,10 @@ import { join } from 'node:path';
 import zlib from 'node:zlib';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
-const { ERAS, SAMPLES } = await import( `${ root }island/building/index.ts` );
+const { TABLES } = await import( `${ root }island/building/index.ts` );
 const { Build } = await import( `${ root }render/building.ts` );
 const { paintPart } = await import( `${ root }render/building/Paint.ts` );
+const { growGrain } = await import( `${ root }render/ground/Grain.ts` );
 const { paintBlade, paintRind } = await import( `${ root }render/vegetation/grown/Paint.ts` );
 
 function png16( { width, height, data } ) {
@@ -47,8 +51,8 @@ function changed( numbers, changes ) {
 
 		const keys = path.split( '.' ), last = keys.pop();
 		let at = out;
-		for ( const k of keys ) if ( ( at = at[ k ] ) === undefined ) throw new Error( `no '${ path }' in the age's table` );
-		if ( ! ( last in at ) ) throw new Error( `no '${ path }' in the age's table` );
+		for ( const k of keys ) if ( ( at = at[ k ] ) === undefined ) throw new Error( `no '${ path }' in its table` );
+		if ( ! ( last in at ) ) throw new Error( `no '${ path }' in its table` );
 		at[ last ] = value;
 
 	}
@@ -82,10 +86,25 @@ function turnedIn( { position, normal, index } ) {
 const args = process.argv.slice( 2 ), out = args.shift(), at = args.indexOf( '--variants' ), variants = at < 0 ? {} : JSON.parse( readFileSync( args.splice( at, 2 )[ 1 ], 'utf8' ) );
 const sheets = join( out, 'sheets' ), hash = ( ...parts ) => createHash( 'sha1' ).update( parts.join( '\n' ) ).digest( 'hex' ).slice( 0, 12 ), read = ( f ) => readFileSync( f, 'utf8' );
 const folder = ( dir ) => readdirSync( dir ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( dir, f ) );
-const grown = join( root, 'render/vegetation/grown' ), built = join( root, 'render/building' );
+const grown = join( root, 'render/vegetation/grown' ), built = join( root, 'render/building' ), ground = join( root, 'render/ground' );
 // (what only its materials are made of changes no shape)
-const code = hash( ...[ ...folder( built ), ...folder( grown ), join( root, 'island/building/index.ts' ) ].filter( ( f ) => ! /(Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( read ) ), brush = hash( ...[ join( built, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ) ].map( read ) );
+const code = hash( ...[ ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ), ...[ 'index', 'CommonSamples' ].map( ( f ) => join( root, `island/building/${ f }.ts` ) ) ].filter( ( f ) => ! /(Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( read ) ), brush = hash( ...[ join( built, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
 mkdirSync( sheets, { recursive: true } );
+
+/** The most a grain can stand out or lie in, metres. */
+const reachOf = ( { rough, grains, pits, cracks } ) => 2.5 * rough.high + grains.reduce( ( s, g ) => s + 1.5 * g.high, 0 ) + pits.reduce( ( s, p ) => s + p.radius[ 1 ] * p.deep, 0 ) + ( cracks?.deep ?? 0 );
+function grained( numbers ) {
+
+	const { texels, height, tone } = growGrain( numbers, 7 ), reach = reachOf( numbers ), data = new Float32Array( 4 * texels * texels ).fill( 1 ), share = ( x ) => Math.max( 0, Math.min( 1, x ) );
+	for ( let i = 0; i < height.length; i ++ ) {
+
+		data[ 4 * i ] = share( 0.5 + 0.5 * height[ i ] / reach );
+		data[ 4 * i + 1 ] = share( 0.5 * tone[ i ] );
+
+	}
+	return { width: texels, height: texels, data };
+
+}
 
 function paint( paint, kind ) {
 
@@ -94,7 +113,7 @@ function paint( paint, kind ) {
 
 		// (whole or not at all: several exports may run at once)
 		const part = join( sheets, `${ file }.${ process.pid }` );
-		writeFileSync( part, png16( paint.kind ? paintPart( paint, 7 ) : kind === 'sheet' ? paintBlade( paint, 7 ) : paintRind( paint, 7 ) ) );
+		writeFileSync( part, png16( kind === 'mineral' ? grained( paint ) : paint.kind ? paintPart( paint, 7 ) : kind === 'sheet' ? paintBlade( paint, 7 ) : paintRind( paint, 7 ) ) );
 		renameSync( part, join( sheets, file ) );
 
 	}
@@ -104,11 +123,11 @@ function paint( paint, kind ) {
 
 for ( const want of new Set( args ) ) {
 
-	const [ key, seed = '1' ] = want.split( ':' ), [ name, variant ] = key.split( '~' ), sample = SAMPLES[ name ], t0 = performance.now();
-	if ( ! sample ) throw new Error( `no sample '${ name }' (${ Object.keys( SAMPLES ).join( ', ' ) })` );
+	const [ key, seed = '1' ] = want.split( ':' ), [ name, variant ] = key.split( '~' ), all = Object.values( TABLES ), table = all.find( ( t ) => name in t.samples ), t0 = performance.now();
+	if ( ! table ) throw new Error( `no sample '${ name }' (${ all.flatMap( ( t ) => Object.keys( t.samples ) ).join( ', ' ) })` );
 	if ( variant && ! variants[ variant ] ) throw new Error( `no variant ${ variant }` );
-	const era = variant ? changed( ERAS.tribe, variants[ variant ] ) : ERAS.tribe, { materials, ...form } = era, dir = join( out, `${ key }-${ seed }` ), about = join( dir, 'parts.json' ), stamp = hash( JSON.stringify( form ), code, seed );
-	const painted = Object.fromEntries( Object.entries( materials ).map( ( [ k, m ] ) => [ k, paint( m.paint, m.kind ) ] ) ), before = existsSync( about ) ? JSON.parse( read( about ) ) : null;
+	const numbers = variant ? changed( table.numbers, variants[ variant ] ) : table.numbers, { materials: made, ...form } = numbers, materials = Object.fromEntries( Object.entries( made ).map( ( [ k, m ] ) => [ k, m.grain ? { ...m, reach: reachOf( m.grain ) } : m ] ) ), dir = join( out, `${ key }-${ seed }` ), about = join( dir, 'parts.json' ), stamp = hash( JSON.stringify( form ), code, seed );
+	const painted = Object.fromEntries( Object.entries( materials ).map( ( [ k, m ] ) => [ k, m.kind === 'glass' ? null : m.kind === 'wood' ? [ paint( m.paint ), paint( m.fibre ) ] : paint( m.paint ?? m.grain, m.kind ) ] ) ), before = existsSync( about ) ? JSON.parse( read( about ) ) : null;
 	if ( before?.stamp === stamp ) {
 
 		writeFileSync( about, JSON.stringify( { ...before, materials, sheets: painted } ) );
@@ -116,7 +135,7 @@ for ( const want of new Set( args ) ) {
 
 	}
 	const build = new Build();
-	sample( build, era, Number( seed ) );
+	table.samples[ name ]( build, numbers, Number( seed ) );
 	mkdirSync( dir, { recursive: true } );
 	const file = openSync( join( dir, 'parts.bin' ), 'w' );
 	let end = 0;
