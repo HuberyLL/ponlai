@@ -1,6 +1,6 @@
 import { OUT, SOFT, type Fit } from './Fit.ts';
 import { smooth, type Ground } from './Feet.ts';
-import { outOf, overGround, reachOf, sideOf, type Load, type Lying } from './Load.ts';
+import { byUp, fromUp, outOf, overGround, reachOf, sideOf, type Load, type Lying } from './Load.ts';
 import { Passing } from './Inertia.ts';
 import { seenFrom, turn } from './quat.ts';
 import { PARTS, PERSON, gapFrom, middleOf, pastPart, placeOn, ringAt, ringReach, type Volume } from './Volume.ts';
@@ -19,7 +19,8 @@ import { PARTS, PERSON, gapFrom, middleOf, pastPart, placeOn, ringAt, ringReach,
 //   far from each other, a hand that lies on the body lies on it, on the captured side of it, and what is on the ground
 //   is on it;
 // - each part is on the side of the thing it holds, or that lies there, that the captured one is furthest out by, and an
-//   arm on the side its hand is at (`clear`). When that becomes another, the part goes round the thing to it, never through.
+//   arm on the side its hand is at (`clear`). When that becomes another, the part goes round the thing to it, never through;
+//   and round what lies on the ground over it, never under.
 //
 // The second is a matter of degree (`Near`): it comes on from further off than a touch, and what is asked for goes from
 // the place the pose has a part at to the one it is to have as it does. So the way there is the captured one's too, a
@@ -187,9 +188,12 @@ export class Touches {
 	// by part: which side of the thing it has to do with (`thing`) it is to be on, seen from that (`goal`), and on its way
 	// round it to that (`round`); and how many steps ago that was last asked for
 	private readonly goal = new Float64Array( PARTS.length * 3 );
+	private readonly since = new Float64Array( PARTS.length * 3 );
 	private readonly sides = PARTS.map( () => new Passing( 3 ) );
 	private readonly round = new Float64Array( PARTS.length * 3 );
 	private readonly asked = new Uint8Array( PARTS.length );
+	// and whether its way to that is told by how far it is turned from straight up, as it is where the thing lies on the ground
+	private readonly low = new Uint8Array( PARTS.length );
 	// by station of an arm: the way there from the middle of its palm, in the pose given
 	private readonly arms = new Float64Array( STATIONS.length * 3 );
 	private thing: Load | null = null;
@@ -537,8 +541,12 @@ export class Touches {
 			for ( let k = 0; k < 3; k ++ ) out[ k ] += ( spots[ arm ].on[ k ] + _c[ k ] - out[ k ] ) * own;
 
 		} );
-		const known = asked[ part ] < 2;
+		const known = asked[ part ] < 2, lies = under ? 1 : 0, told = ( way: Float64Array, to: ArrayLike<number> | null = null ) => under ? fromUp( way, under, to ) : way;
 		sideOf( load, leg, _a, _b, _c, under, known ? goal.subarray( o, o + 3 ) : null, STAYS );
+		goal.set( _c, o );
+		const { since } = this, another = ! known || _c[ 0 ] * since[ o ] + _c[ 1 ] * since[ o + 1 ] + _c[ 2 ] * since[ o + 2 ] < Math.cos( ANOTHER );
+		if ( another ) since.set( _c, o );
+		told( _c );
 		if ( ! known ) {
 
 			// (it comes to it on the side it is on)
@@ -556,15 +564,22 @@ export class Touches {
 			if ( out ) {
 
 				sideOf( load, leg, _a, _b, _d, under );
-				goes( _d );
+				goes( told( _d, _c ) );
 
 			} else side.set( _c );
 
-		} else goes( _c[ 0 ] * goal[ o ] + _c[ 1 ] * goal[ o + 1 ] + _c[ 2 ] * goal[ o + 2 ] < Math.cos( ANOTHER ) ? side.now : null );
-		goal.set( _c, o );
+		} else if ( this.low[ part ] !== lies ) {
+
+			_d.set( round.subarray( o, o + 3 ) );
+			goes( told( _d, _c ) );
+
+		} else goes( another ? side.now : null );
+		this.low[ part ] = lies;
 		asked[ part ] = 0;
-		const { now } = side, l = Math.hypot( now[ 0 ], now[ 1 ], now[ 2 ] );
-		for ( let k = 0; k < 3; k ++ ) round[ o + k ] = l > 0.1 ? now[ k ] / l : _c[ k ];
+		_d.set( side.now );
+		const l = under ? 1 : Math.hypot( _d[ 0 ], _d[ 1 ], _d[ 2 ] );
+		if ( under ) byUp( _d, under );
+		for ( let k = 0; k < 3; k ++ ) round[ o + k ] = l > 0.1 ? _d[ k ] / l : goal[ o + k ];
 
 	}
 

@@ -181,6 +181,34 @@ export function overGround( out: Float64Array, under: ArrayLike<number> ): numbe
 
 }
 
+/** A way out of a thing that lies on the ground, told by how far it is turned from straight up and to where (rad), in place: of the two
+ * ways round that end there, the nearer one to another told so (`to`). And back. All that lead out of it are within a quarter turn of
+ * that; so what passes from one to another, so told, goes over the thing, and never under it. */
+export function fromUp( way: Float64Array, under: ArrayLike<number>, to: ArrayLike<number> | null = null ): Float64Array {
+
+	const up = - level( way, under ), l = Math.hypot( way[ 0 ], way[ 1 ], way[ 2 ] ), far = Math.atan2( l, up ), on = to ? way[ 0 ] * to[ 0 ] + way[ 1 ] * to[ 1 ] + way[ 2 ] * to[ 2 ] : 0;
+	const by = l > 1e-9 ? ( on < ( far - Math.PI ) * l ? far - Math.PI * 2 : far ) / l : 1;
+	for ( let k = 0; k < 3; k ++ ) way[ k ] *= by;
+	return way;
+
+}
+export function byUp( way: Float64Array, under: ArrayLike<number> ): Float64Array {
+
+	level( way, under );
+	const l = Math.hypot( way[ 0 ], way[ 1 ], way[ 2 ] ), by = l > 1e-9 ? Math.sin( l ) / l : 1, up = Math.cos( l );
+	for ( let k = 0; k < 3; k ++ ) way[ k ] = way[ k ] * by - under[ k ] * up;
+	return way;
+
+}
+// what of a way leads into the ground is taken off it, and returned
+function level( way: Float64Array, under: ArrayLike<number> ): number {
+
+	const down = way[ 0 ] * under[ 0 ] + way[ 1 ] * under[ 1 ] + way[ 2 ] * under[ 2 ];
+	for ( let k = 0; k < 3; k ++ ) way[ k ] -= under[ k ] * down;
+	return down;
+
+}
+
 /** Which side of a thing a part of a body is on that goes from one point to another (from its middle, along its axes;
  * legs): the way by which all of it is furthest out of it, or least far in, into `out`. `under`: the way to the ground it lies on,
  * if it does. The one it was on (`now`) stays it for as long as none is further by `stays`. */
@@ -361,20 +389,23 @@ export function lieOn( ground: Ground, x: number, z: number, turn: number, long:
 
 }
 
-/** How far the ground under a thing that lies there, its length along `turn`, is from being level or a slope (m): there a corner of
- * it would stand off the ground, or in it. */
+/** How far the ground under a thing that lies there, its length along `turn`, and close about it (ABOUT), is from being level or a slope (m):
+ * there a corner of it would stand off the ground, or in it. */
 export function unevenUnder( { half }: Load, ground: Ground, x: number, z: number, turn: number ): number {
 
-	const c = Math.cos( turn ), s = Math.sin( turn ), middle = ground( x, z );
+	const c = Math.cos( turn ), s = Math.sin( turn ), middle = ground( x, z ), long = half[ 2 ] + ABOUT;
 	let most = 0;
-	for ( const side of [ half[ 0 ], - half[ 0 ] ] ) {
+	for ( const side of [ half[ 0 ] + ABOUT, - half[ 0 ] - ABOUT ] ) {
 
-		const dx = side * c + half[ 2 ] * s, dz = half[ 2 ] * c - side * s;
+		const dx = side * c + long * s, dz = long * c - side * s;
 		most = Math.max( most, Math.abs( middle - ( ground( x + dx, z + dz ) + ground( x - dx, z - dz ) ) / 2 ) );
 
 	}
 	return most;
 
 }
+
+/** how far off the place it was to lie at a thing may come to lie (m) */
+const ABOUT = 0.1;
 
 const _bar = newBar(), _v = new Float64Array( 3 ), _w = new Float64Array( 3 );

@@ -1008,21 +1008,22 @@ export class Performer {
 	// when the capture's feet that are in the air come down, and where that is from where the body now is
 	private falls(): void {
 
-		const { library, mirrored, lands } = this, frame = Math.floor( this.at ), to = Math.max( this.at, library.stretches[ library.stretch[ frame ] ].start + this.goes );
+		// (the step until now, or the first one its capture has)
+		const { library, mirrored, lands } = this, frame = Math.floor( this.at ), was = Math.max( this.at - this.goes, library.stretches[ library.stretch[ frame ] ].start ), to = was + this.goes;
 		for ( let i = 0; i < 2; i ++ ) {
 
 			const on = library.lands[ frame * 2 + ( mirrored ? 1 - i : i ) ];
 			lands[ i ] = null;
 			if ( ! on || on > FALLS * library.fps ) continue;
 			this.ball( this.at, frame + on, i );
-			lands[ i ] = { in: ( frame + on - this.at ) / this.quicker / library.fps, x: _p[ 0 ], z: _p[ 2 ], way: library.trodAt( frame + on, mirrored, i ) - library.trodAt( to - this.goes, mirrored, i ) };
+			lands[ i ] = { in: ( frame + on - this.at ) / this.quicker / library.fps, x: _p[ 0 ], z: _p[ 2 ], way: library.trodAt( frame + on, mirrored, i ) - library.trodAt( was, mirrored, i ) };
 
 		}
 		// and as far as they go in a step now
 		for ( let i = 0; i < 2; i ++ ) {
 
 			library.ballAt( to, mirrored, i, _e3 );
-			this.ball( to, to - this.goes, i );
+			this.ball( to, was, i );
 			for ( let k = 0; k < 3; k ++ ) this.went[ i * 3 + k ] = _e3[ k ] - _p[ k ];
 
 		}
