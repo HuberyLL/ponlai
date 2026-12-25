@@ -48,6 +48,10 @@ export interface Margin {
 	depth: number;
 	/** how unlike one cut is to the next: 0 all alike; 1 from none to a tear of twice the depth, the lobes drawn apart and together, and stretches of the margin that lie calm */
 	uneven?: number;
+	/** how slender teeth are: 1 straight-sided, 2 drawn out to a point */
+	keen?: number;
+	/** how far teeth curl up out of the blade, as a share of their length; down below 0 */
+	curl?: number;
 }
 
 export interface Blade {
@@ -78,11 +82,15 @@ export interface Blade {
 	lean?: number;
 	/** an ear at the foot, on the side toward its bearer's tip, as a share of the half width */
 	ear?: number;
-	/** how much older its tip and its margin are than its foot; the tip's age sets in at `from` (0), sooner on one blade than on another */
-	ages?: { tip?: number; edge?: number; from?: number };
+	/** how much older than its middle its tip, its margin, its very foot and the points of its margin's teeth are; the tip's age sets in at `from` (0), sooner on one blade than on another; `keen` is how narrow a line the margin's is: 2 a soft band, 8 a fine one */
+	ages?: { tip?: number; edge?: number; from?: number; foot?: number; teeth?: number; keen?: number };
 	stalk?: { length: number; radius: number; surface: string };
 	/** the midrib's own thickness under the blade, metres at the foot */
 	rib?: { radius: number; surface: string };
+	/** a fleshy blade: how thick it is at the midrib near the foot, metres; its under side bulges by that, and closes to the margin and the tip */
+	thick?: number;
+	/** a fleshy blade's under side, where it is not like its face: a bracket's pores */
+	under?: string;
 	/** how many paintings of the blade lie side by side on its surface's sheet */
 	tiles?: number;
 	/** how much one differs from the next: 0.2 for a tidy plant */
@@ -112,7 +120,7 @@ export function marginAt( m: Margin | undefined, t: number, cuts?: readonly numb
 
 	if ( ! m ) return 1;
 	const q = Math.max( 0, t + drawn ) * m.count, f = q - Math.floor( q );
-	const cut = m.kind === 'round' ? ( 1 - Math.sin( Math.PI * f ) ) ** 1.6 : 1 - ( f < 0.78 ? f / 0.78 : ( 1 - f ) / 0.22 );
+	const cut = m.kind === 'round' ? ( 1 - Math.sin( Math.PI * f ) ) ** 1.6 : 1 - ( f < 0.78 ? f / 0.78 : ( 1 - f ) / 0.22 ) ** ( m.keen ?? 1 );
 	// (the cuts close up at the foot and the tip, where a lobe has no room)
 	return 1 - Math.min( 0.92, m.depth * ( cuts?.[ Math.round( q ) ] ?? 1 ) ) * cut * Math.min( 1, t * 8, ( 1 - t ) * 6 );
 
@@ -143,7 +151,7 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		twist: ( b.twist ?? 0 ) * ( rng() < 0.5 ? - 1 : 1 ) * vary( rng, v ) + gauss( rng ) * v * 0.7,
 	};
 	const { rows, columns } = blade;
-	const axis: Axis = growAxis( from, dir, n, length, Math.min( rows, 14 ), bend, rng );
+	const axis: Axis = growAxis( from, dir, n, length, b.coil ? rows : Math.min( rows, 14 ), bend, rng );
 	const fold = ( blade.fold ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.15, cup = ( blade.cup ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.25;
 	const wave = blade.wave, waveOf = [ rng() * 6.283, rng() * 6.283, vary( rng, 0.4 ), vary( rng, 0.4 ) ];
 	const { margin } = blade, uneven = margin?.uneven ?? 0, cuts = uneven > 0 ? [ 0, 1 ].map( () => Array.from( { length: margin!.count + 2 }, () => 1 - uneven + 2 * uneven * rng() ** 1.6 ) ) : undefined;
@@ -151,9 +159,9 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 	const drift = tone[ 3 ] * 173, drawn = ( t: number, k: number ) => 0.055 * uneven * noise3( t * 4.5, drift, 7.3 * k ), ruffled = ( t: number, k: number ) => mix( 1, smooth( - 0.45, 0.25, noise3( t * 3.2, drift + 40, 7.3 * k ) ), 0.65 * uneven );
 	const { pucker, crumple, torn } = blade, swells = pucker && [ 0, 1 ].map( () => ( { from: rng(), by: Array.from( { length: pucker.count + 3 }, () => vary( rng, 0.5 ) ) } ) ), own = crumple ? rng() * 200 : 0;
 	const crease = ( x: number, y: number, z: number ) => 0.6 - 2.2 * Math.abs( noise3( x, y, z ) );
-	const points: Vec[] = [], uv: number[] = [], tones: Tone[] = [], tile = Math.floor( rng() * ( blade.tiles ?? 1 ) ), tiles = blade.tiles ?? 1;
+	const points: Vec[] = [], under: Vec[] = [], uv: number[] = [], tones: Tone[] = [], tile = Math.floor( rng() * ( blade.tiles ?? 1 ) ), tiles = blade.tiles ?? 1;
 	// (no two dry back alike: the blade's own number says how far)
-	const agedTip = ( blade.ages?.tip ?? 0 ) * mix( 1, 0.35 + 1.3 * tone[ 3 ], Math.min( 1, 3 * v ) ), agedEdge = blade.ages?.edge ?? 0, sooner = blade.ages?.from ? ( tone[ 3 ] * 7.31 % 1 - 0.62 ) * v * 0.9 : 0, agedFrom = blade.ages?.from ? Math.min( 0.96, blade.ages.from + sooner ) : 0;
+	const agedTip = ( blade.ages?.tip ?? 0 ) * mix( 1, 0.35 + 1.3 * tone[ 3 ], Math.min( 1, 3 * v ) ), agedEdge = blade.ages?.edge ?? 0, agedFoot = blade.ages?.foot ?? 0, agedTeeth = margin ? blade.ages?.teeth ?? 0 : 0, keen = blade.ages?.keen ?? 2, sooner = blade.ages?.from ? ( tone[ 3 ] * 7.31 % 1 - 0.62 ) * v * 0.9 : 0, agedFrom = blade.ages?.from ? Math.min( 0.96, blade.ages.from + sooner ) : 0;
 	const dried = ( t: number ) => crumple?.from ? smooth( crumple.from + sooner, crumple.from + sooner + 0.12, t ) : Math.min( 1, t * 5 );
 	const slits = [ 0, 1 ].map( ( k ) => {
 
@@ -162,7 +170,7 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		return Array.from( { length: Math.round( torn.count * 2 * by() ) }, () => ( { at: 0.08 + 0.88 * by(), deep: torn.depth * ( 1 - by() ** 2 * 0.8 ), wide: 0.004 + 0.012 * by() ** 2, hangs: ( by() - 0.6 ) * 0.5 } ) ).sort( ( a, b ) => a.at - b.at );
 
 	} );
-	const ripe = ( t: number, a: number ) => Math.min( 1, tone[ 0 ] + agedTip * Math.max( 0, ( t - agedFrom ) / ( 1 - agedFrom ) ) ** 2 + agedEdge * a * a );
+	const ripe = ( t: number, a: number, point = 0 ) => Math.max( 0, Math.min( 1, tone[ 0 ] + agedTip * Math.max( 0, ( t - agedFrom ) / ( 1 - agedFrom ) ) ** 2 + agedEdge * a ** keen + agedFoot * Math.max( 0, 1 - t / 0.3 ) ** 2 + agedTeeth * point * a ** 3 ) );
 	for ( let i = 0; i <= rows; i ++ ) {
 
 		// rows closer at the foot and the tip, where an outline turns; even ones where the margin's cuts need them
@@ -170,6 +178,8 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		// (a tip that dried on a green blade has shrunk)
 		const shrunk = ( 1 - 0.5 * smooth( 0.2, 0.55, ripe( t, 0 ) - tone[ 0 ] ) ) * ( crumple ? 1 - 0.55 * dried( t ) * smooth( - 0.1, 0.4, noise3( t * length / half / crumple.size * 0.3, 0.5, own ) ) : 1 );
 		const at = axisAt( axis, t ), side = cross( at.t, at.n ), w = half * shrunk * outline( blade.outline, t ), cut = [ 0, 1 ].map( ( k ) => mix( 1, marginAt( margin, t, cuts?.[ k ], drawn( t, k ) ), ruffled( t, k ) ) );
+		// (how near a tooth's point each side is here)
+		const sharp = cut.map( ( c, k ) => agedTeeth === 0 ? 0 : Math.max( 0, 1 - ( 1 - c ) / ( margin!.depth * 0.8 ) ) ** 2 * ruffled( t, k ) * Math.min( 1, t * 8, ( 1 - t ) * 6 ) );
 		const slit = slits.map( ( all ) => all.reduce( ( left, one ) => Math.min( left, 1 - one.deep * Math.max( 0, 1 - Math.abs( t - one.at ) / one.wide ) ), 1 ) ), hung = slits.map( ( all ) => all.reduce( ( h, one ) => t > one.at ? one.hangs : h, 0 ) );
 		for ( let j = 0; j <= columns; j ++ ) {
 
@@ -197,6 +207,7 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 
 			}
 
+			if ( margin?.curl ) up += margin.curl * Math.max( 0, h * a - w * ( 1 - margin.depth ) ) ** 2 / ( w * margin.depth + 1e-6 );
 			if ( hung[ k ] !== 0 ) up += h * a * hung[ k ];
 			let ahead = ( blade.lean ?? 0 ) * h * a ** 1.2 * ( 1 - t ** 4 ), aside = 0;
 			if ( crumple ) {
@@ -210,14 +221,23 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 
 			let p = along( at.p, side, across * sign + aside );
 			p = along( p, at.n, up );
-			points.push( along( p, at.t, ahead ) );
+			p = along( p, at.t, ahead );
+			points.push( p );
+			if ( blade.thick ) under.push( along( p, at.n, - blade.thick * size * Math.sqrt( Math.max( 0, 1 - a * a ) ) * mix( 1, 0.3, t ) * Math.min( 1, outline( blade.outline, t ) * 1.6 ) ) );
 			uv.push( ( tile + 0.5 + 0.49 * s * h / half / ( 1 + ( blade.ear ?? 0 ) ) ) / tiles, t );
-			tones.push( [ ripe( t, a ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ] );
+			tones.push( [ ripe( t, a, sharp[ k ] ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ] );
 
 		}
 
 	}
 	put( mesh.surface( blade.surface ), points, gridNormals( points, rows, columns ), uv, tones, rows, columns, bearing );
+	if ( blade.thick ) {
+
+		// (each row counted from the other margin, so that it faces down)
+		const other = under.map( ( _, i ) => i + columns - 2 * ( i % ( columns + 1 ) ) ), points = other.map( ( k ) => under[ k ] );
+		put( mesh.surface( blade.under ?? blade.surface ), points, gridNormals( points, rows, columns ), other.flatMap( ( k ) => [ uv[ 2 * k ], uv[ 2 * k + 1 ] ] ), other.map( ( k ) => tones[ k ] ), rows, columns, bearing );
+
+	}
 	if ( blade.rib ) {
 
 		// (under the sheet: the midrib of a real leaf stands out from its back)

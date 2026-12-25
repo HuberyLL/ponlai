@@ -9,6 +9,8 @@
 export type { Blade } from './vegetation/grown/Blade.ts';
 export type { PlantNumbers } from './vegetation/grown/Grown.ts';
 export type { Cluster, Ring } from './vegetation/grown/Ring.ts';
+export type { Roots } from './vegetation/grown/Roots.ts';
 export type { Shoot } from './vegetation/grown/Shoot.ts';
 export type { Rind, Sheet } from './vegetation/grown/Surface.ts';
+export type { Turned } from './vegetation/grown/Turned.ts';
 export type { Dress, Rope } from './vegetation/grown/Vine.ts';

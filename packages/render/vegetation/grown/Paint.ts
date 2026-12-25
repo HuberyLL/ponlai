@@ -18,8 +18,8 @@ import { type Outline, outline } from './Blade.ts';
 import { cells, stretched, tiledCells, tiledFbm } from './Tiled.ts';
 
 export interface BladePaint {
-	/** side veins off a midrib, fine lines along the whole blade, or a fern's side veins that fork */
-	veins: 'pinnate' | 'parallel' | 'forked';
+	/** side veins off a midrib, fine lines along the whole blade, a fern's side veins that fork, or lines that spread from the foot to the margin */
+	veins: 'pinnate' | 'parallel' | 'forked' | 'fan';
 	/** the blade the paint is for: its outline, and its length over its width */
 	outline: Outline;
 	aspect: number;
@@ -29,12 +29,21 @@ export interface BladePaint {
 	climb?: number;
 	/** how far they swing up at the margin, in the space between two of them */
 	swing?: number;
-	/** the meshes of the net along the blade's length */
+	/** the meshes of the net along the blade's length, and how strongly its threads show (0.5) */
 	net?: number;
+	threads?: number;
 	/** the midrib's width at the foot, as a share of the blade's */
 	midrib?: number;
 	/** how much the sheet swells between its veins, 0 to 1 */
 	quilt?: number;
+	/** stripes of an older and a younger colour along a parallel-veined blade: how strong, 0 to 1 */
+	streaks?: number;
+	/** bands of an older and a younger colour round the foot, as a bracket fungus grows: how many to the tip, and how strong */
+	zones?: { count: number; strength: number };
+	/** wavering lines of the two that run out from the midrib, as on a kelp's blade: how many across a half, and how strong */
+	swirls?: { across: number; strength: number };
+	/** a vein along the margin: its width as a share of the blade's */
+	hem?: number;
 	/** spots on a tile, and how often one is eaten through */
 	spots?: number;
 	holes?: number;
@@ -53,7 +62,7 @@ export function paintBlade( p: BladePaint, seed: number ): Painting {
 
 	const tiles = p.tiles ?? 1, height = p.size ?? 512, across = Math.max( 32, Math.min( height, Math.round( height / p.aspect * 1.6 / 16 ) * 16 ) ), width = across * tiles;
 	const data = new Float32Array( width * height * 4 ), halfLength = 0.5 / p.aspect, cell: [ number, number, number ] = [ 0, 0, 0 ];
-	const climb = p.climb ?? 0.7, swing = p.swing ?? 1, midrib = ( p.midrib ?? 0.04 ) * 2 * halfLength, net = p.net ?? 0, quilt = p.quilt ?? 0.5;
+	const climb = p.climb ?? 0.7, swing = p.swing ?? 1, midrib = ( p.midrib ?? 0.04 ) * 2 * halfLength, net = p.net ?? 0, threads = p.threads ?? 0.5, quilt = p.quilt ?? 0.5;
 	for ( let tile = 0; tile < tiles; tile ++ ) {
 
 		const rng = mulberry32( ( seed * 7919 + tile * 104729 ) >>> 0 ), ox = rng() * 100, oy = rng() * 100, shift = [ rng(), rng() ];
@@ -75,6 +84,14 @@ export function paintBlade( p: BladePaint, seed: number ): Painting {
 					swell = ( 1 - ( 2 * d - 1 ) ** 2 ) * 0.4;
 					dent = line( a, midrib * ( 1.05 - 0.8 * y ) );
 
+				} else if ( p.veins === 'fan' ) {
+
+					// (as they spread, another comes in between each two)
+					const q = Math.atan2( x, y + 0.08 ) / 3.1416 * p.pairs + warp * 0.3, r = Math.hypot( x, y ), one = Math.abs( q - Math.round( q ) ), two = Math.abs( 2 * q - Math.round( 2 * q ) );
+					const more = smoothstep( 0.3, 0.6, r );
+					vein = Math.max( line( one, 0.26 ) * 0.7, line( two, 0.3 ) * 0.45 * more );
+					swell = ( 1 - ( 2 * one - 1 ) ** 2 ) * 0.45 * ( 1 - 0.6 * more ) + ( 1 - ( 2 * two - 1 ) ** 2 ) * 0.3 * more;
+
 				} else {
 
 					// the side vein through this point leaves the midrib at `y0`
@@ -92,8 +109,10 @@ export function paintBlade( p: BladePaint, seed: number ): Painting {
 					let mesh = 0;
 					if ( net > 0 ) {
 
-						cells( x * net + warp * 0.9 + ox, y * net * 0.8 + warp * 0.7 + oy, tile + 1, cell );
-						mesh = line( cell[ 1 ] - cell[ 0 ], 0.13 ) * 0.5;
+						// (wide meshes waver less, or their threads would break, and their threads are no thicker than those of a closer net)
+						const loose = warp * Math.min( 1, net / 26 ) ** 1.5, thin = Math.min( 1, net / 26 ) ** 1.3;
+						cells( x * net + loose * 0.9 + ox, y * net * 0.8 + loose * 0.7 + oy, tile + 1, cell );
+						mesh = line( cell[ 1 ] - cell[ 0 ], ( 0.13 + 0.12 * Math.max( 0, threads - 0.5 ) ) * thin ) * threads;
 						const coarse = cell[ 2 ];
 						cells( x * net * 3.1 + ox, y * net * 3.1 + oy, tile + 57, cell );
 						mesh = Math.max( mesh, line( cell[ 1 ] - cell[ 0 ], 0.16 ) * 0.22 );
@@ -107,6 +126,23 @@ export function paintBlade( p: BladePaint, seed: number ): Painting {
 
 				}
 				let old = 0.32 * fbm2( x * 9 + oy, y * 9 + ox, 4 ) + 0.18 * fbm2( x * 45 + ox, y * 45 + oy, 3 );
+				// (a stripe keeps between two veins and runs out along them)
+				if ( p.streaks ) old += p.streaks * ( 1.5 * fbm2( x / halfLength * p.pairs * 0.42 + ox, y * 2.2 + oy, 3 ) + 0.7 * fbm2( x / halfLength * p.pairs * 1.3 + oy, y * 5 + ox, 2 ) );
+				if ( p.zones ) {
+
+					// (each as wide as its season was good, a low ridge at its edge)
+					const r = Math.hypot( x, y ) * p.zones.count + 0.5 * warp, band = fbm2( r + ox, 0.5 + 9 * tile, 2 );
+					old += 1.7 * p.zones.strength * band;
+					swell += 0.5 * p.zones.strength * fbm2( r + ox + 0.35, 0.5 + 9 * tile, 2 );
+
+				}
+				if ( p.swirls ) {
+
+					const q = p.swirls.across * ( a / halfLength - 0.55 * y ) + 2.4 * fbm2( x * 3.4 + ox, y * 5 + oy, 3 );
+					old += p.swirls.strength * Math.sin( 6.283 * q ) * ( 0.55 + 0.45 * fbm2( x * 7 + oy, y * 7 + ox, 2 ) );
+
+				}
+				if ( p.hem ) vein = Math.max( vein, line( Math.max( 0, h - a ), p.hem * 2 * halfLength ) );
 				for ( const s of spots ) {
 
 					const d = Math.hypot( x - s.x, y - s.y ) + 0.35 * s.r * fbm2( x * 60 + ox, y * 60 + oy, 2 );

@@ -10,6 +10,7 @@ import { fbm2, mulberry32, type Rng } from '../../util/noise.ts';
 import { type Vec, GOLDEN, along, axisThrough, gauss, mix, squareTo, turn, unit, vary } from './Axis.ts';
 import { GrownMesh } from './GrownMesh.ts';
 import type { Span } from './Ring.ts';
+import { type Roots, growRoots } from './Roots.ts';
 import { type Shoot, addShoot } from './Shoot.ts';
 import { type Cords, addStem, corded } from './Stem.ts';
 import { type Dress, dressStem } from './Vine.ts';
@@ -76,6 +77,8 @@ export interface Branched {
 	/** how many sprays over one it takes to shade it off */
 	shade: number;
 	dress?: Dress[];
+	/** what its foot stands on, over the ground */
+	roots?: Roots[];
 }
 
 interface Dome { c: Vec; r: number }
@@ -311,6 +314,14 @@ export function growTree( mesh: GrownMesh, plant: Branched, seed: number ): void
 	for ( let i = 0; i < n; i ++ ) kids[ i ] = kids[ i ].filter( ( k ) => alive[ k ] );
 	thicken();
 
+	( plant.roots ?? [] ).forEach( ( q, k ) => growRoots( mesh, q, ( h ) => {
+
+		// (its first stem, node by node up from the foot)
+		let i = 0;
+		while ( p[ i ][ 1 ] < h && kids[ i ].length > 0 ) i = kids[ i ].reduce( ( a, b ) => radius[ b ] > radius[ a ] ? b : a );
+		return { p: p[ i ], r: radius[ i ] };
+
+	}, ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 31, 0x27D4EB2F ) ) >>> 0 ) );
 	const wood = mesh.surface( plant.surface ), stack: Array<[ number, number ]> = [ [ 0, - 1 ] ], o = rng() * 100, limbs = plant.dress ?? [];
 	let limb = 0;
 	while ( stack.length > 0 ) {

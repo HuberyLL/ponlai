@@ -3,7 +3,9 @@ import { fbm2, mulberry32 } from '../../util/noise.ts';
 import { type Bend, UP, axisAt, gauss, growAxis, mix, unit, vary } from './Axis.ts';
 import type { GrownMesh } from './GrownMesh.ts';
 import { type Ring, type Span, addRing } from './Ring.ts';
+import { type Roots, growRoots } from './Roots.ts';
 import { addStem } from './Stem.ts';
+import { tiled, tiledCells } from './Tiled.ts';
 import { type Dress, dressStem } from './Vine.ts';
 
 export interface Trunk {
@@ -17,26 +19,58 @@ export interface Trunk {
 	/** how far it leans at the foot, radians */
 	lean?: number;
 	/** the scars its fallen leaves left: how far apart, metres, how deep, as a share of the radius, and how much older the stem
-	 * is in the band over each */
-	scars?: { every: number; depth: number; stain?: number };
+	 * is in the band over each; `uneven`: how unlike one is to the next in all three, 0 to 1 */
+	scars?: { every: number; depth: number; stain?: number; uneven?: number };
 	/** how it swells under the crown, as a share of the radius, and how far down that reaches, metres */
 	swell?: { by: number; over: number };
 	/** its swellings, as a share of the radius, and their size, metres */
 	lumps?: { height: number; over: number };
+	/** scales like cobbles, small ones packed round large ones: the size of either, metres, how much of the stem the large
+	 * ones take, 0 to 1, and how far they stand out, as a share of their size */
+	cobbles?: { small: number; large: number; share: number; depth: number };
 	/** the foot's flare, as a share of the radius, and how far up it reaches, metres */
 	flare?: { by: number; over: number };
 	/** its age at the foot and under the crown: 0 green, 1 dead wood */
 	age: Span;
 	dress?: Dress[];
+	/** what it stands on, over the ground */
+	roots?: Roots[];
 	/** the crown's rings, and how far from the foot each stands, as a share of the height (1 without) */
 	rings: Array<Ring & { at?: number }>;
+}
+
+const smooth = ( a: number, b: number, x: number ) => {
+
+	const t = Math.max( 0, Math.min( 1, ( x - a ) / ( b - a ) ) );
+	return t * t * ( 3 - 2 * t );
+
+};
+
+/** A stem's scales at an angle and a distance along it, metres: how far they stand out, metres, and how much older the stem is there. */
+function cobbled( { small, large, share, depth }: NonNullable<Trunk[ 'cobbles' ]>, radius: number, seed: number ): ( angle: number, s: number ) => [ number, number ] {
+
+	const round = 2 * Math.PI * radius, across = Math.max( 4, Math.round( round / large ) ), many = Math.max( 9, Math.round( round / small ) ), cell: number[] = [];
+	return ( angle, s ) => {
+
+		const t = angle / ( 2 * Math.PI ), waver = tiled( t * many, s / small, many, seed + 5 );
+		tiledCells( t * across, s / large * 0.92, across, 4096, seed, cell );
+		// a large one where its cell's number says so: an uneven round, a little wider than high, its edge steep and its face flat
+		const [ , , id, dx, dy ] = cell, wide = 0.27 + 0.2 * ( ( id * 7.13 ) % 1 ), d = Math.max( 0, Math.hypot( dx * ( 0.8 + 0.4 * ( ( id * 3.7 ) % 1 ) ), dy ) / wide + 0.12 * waver );
+		if ( id < share && d < 1 ) return [ large * depth * wide * 1.6 * ( 1 - d ** 3.2 ) ** 0.5, 0.3 * ( ( id * 13.7 ) % 1 - 0.5 ) + 0.5 * smooth( 0.86, 1, d ) ];
+		const beside = id < share ? smooth( 1, 1.16, d ) : 1;
+		tiledCells( t * many + 0.25 * waver, s / small + 0.2 * waver, many, 4096, seed + 1, cell );
+		const gap = cell[ 1 ] - cell[ 0 ], up = smooth( 0.04, 0.42, gap ) * beside;
+		return [ small * depth * ( up * ( 0.7 + 0.6 * cell[ 2 ] ) - 0.25 * ( 1 - beside ) ), 0.34 * ( cell[ 2 ] - 0.5 ) + 0.5 * ( 1 - smooth( 0.03, 0.26, gap * beside ) ) ];
+
+	};
+
 }
 
 export function growTrunk( mesh: GrownMesh, plant: Trunk, seed: number ): void {
 
 	const rng = mulberry32( seed ), height = mix( plant.height[ 0 ], plant.height[ 1 ], rng() ), o = rng() * 100, lean = ( plant.lean ?? 0 ) * gauss( rng ), a0 = rng() * 6.283;
 	const steps = Math.max( 24, Math.round( height * 40 ) ), axis = growAxis( [ 0, - 0.05, 0 ], unit( [ Math.sin( lean ) * Math.cos( a0 ), Math.cos( lean ), Math.sin( lean ) * Math.sin( a0 ) ] ), [ 1, 0, 0 ], height + 0.05, steps, plant.bend, rng );
-	const scale = vary( rng, 0.08 ), { lumps, flare, scars, swell } = plant;
+	const scale = vary( rng, 0.08 ), { lumps, flare, scars, swell } = plant, scales = plant.cobbles && cobbled( plant.cobbles, scale * mix( plant.radius[ 0 ], plant.radius[ 1 ], 0.4 ), seed );
 	const radius = ( u: number ) => {
 
 		const s = u * axis.length;
@@ -49,12 +83,14 @@ export function growTrunk( mesh: GrownMesh, plant: Trunk, seed: number ): void {
 
 	};
 	// a scar runs round the stem a little askew; the stem stands out over it and is cut in under it
-	const past = ( s: number, a: number ) => {
+	const wild = scars?.uneven ?? 0, ring = ( s: number, a: number ) => {
 
-		const q = ( s + 0.006 * Math.cos( a + o ) + 0.5 * scars!.every * fbm2( s * 0.9 + o, 3, 2 ) ) / scars!.every;
-		return q - Math.floor( q );
+		const skew = 1 + 2.5 * wild * Math.sin( Math.floor( s / scars!.every ) * 2.4 + o );
+		return ( s + 0.006 * skew * Math.cos( a + o ) + 0.004 * wild * fbm2( Math.cos( a ) * 2 + o, Math.sin( a ) * 2 + s * 9, 2 ) + ( 0.5 + 0.45 * wild ) * scars!.every * fbm2( s * ( 0.9 + 1.4 * wild ) + o, 3, 2 ) ) / scars!.every;
 
-	};
+	}, past = ( s: number, a: number ) => { const q = ring( s, a ); return q - Math.floor( q ); };
+	/** how strong the scar at `s` is, against the usual one */
+	const strong = ( s: number ) => 1 - wild * ( 0.5 + 0.5 * Math.sin( Math.floor( ring( s, 0 ) ) * 7.31 + o ) );
 	const shape = ( a: number, u: number ) => {
 
 		const s = u * axis.length;
@@ -62,9 +98,10 @@ export function growTrunk( mesh: GrownMesh, plant: Trunk, seed: number ): void {
 		if ( scars ) {
 
 			const f = past( s, a );
-			k += scars.depth * ( ( f < 0.035 ? f / 0.035 : 1 - ( f - 0.035 ) / 0.965 ) ** 2.2 - 0.3 );
+			k += scars.depth * strong( s ) * ( ( f < 0.035 ? f / 0.035 : 1 - ( f - 0.035 ) / 0.965 ) ** 2.2 - 0.3 );
 
 		}
+		if ( scales ) k += scales( a, s )[ 0 ] / Math.max( radius( u ), 0.02 );
 		if ( lumps ) k += lumps.height * 1.6 * fbm2( Math.cos( a ) * plant.radius[ 0 ] / lumps.over + o, s / lumps.over + Math.sin( a ) * plant.radius[ 0 ] / lumps.over, 3 );
 		return k;
 
@@ -73,13 +110,14 @@ export function growTrunk( mesh: GrownMesh, plant: Trunk, seed: number ): void {
 		tone: ( u ) => {
 
 			// (under the crown it is clothed in what its youngest leaves shed)
-			const s = u * axis.length, band = ( scars?.stain ? scars.stain * Math.exp( - past( s, o ) / 0.09 ) : 0 ) + ( swell ? 0.38 * Math.exp( - ( ( ( axis.length - s ) / swell.over ) ** 2 ) ) : 0 );
+			const s = u * axis.length, band = ( scars?.stain ? scars.stain * strong( s ) * Math.exp( - past( s, o ) / 0.09 ) : 0 ) + ( swell ? 0.38 * Math.exp( - ( ( ( axis.length - s ) / swell.over ) ** 2 ) ) : 0 );
 			return [ Math.max( 0, Math.min( 1, mix( plant.age[ 0 ], plant.age[ 1 ], u ) + 0.16 * fbm2( s * 4 + o, 11, 3 ) + band ) ), 1, 0, 0.5 ];
 
 		},
-		shape, tile: 0.18, rows: Math.round( axis.length * ( scars ? 260 : 60 ) ), reach: 0, phase: 0,
+		shape, stain: scales && ( ( a, u ) => scales( a, u * axis.length )[ 1 ] ), tile: 0.18, rows: Math.round( axis.length * ( plant.cobbles ? 7 / plant.cobbles.small : scars ? 260 : 60 ) ), reach: 0, phase: 0,
 	} );
 	( plant.dress ?? [] ).forEach( ( d, k ) => dressStem( mesh, axis, ( u, a ) => radius( u ) * shape( a, u ), d, 0, ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 5, 0x85EBCA6B ) ) >>> 0 ) );
+	( plant.roots ?? [] ).forEach( ( q, k ) => growRoots( mesh, q, ( h ) => ( { p: axisAt( axis, h / axis.length ).p, r: radius( h / axis.length ) } ), ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 31, 0x27D4EB2F ) ) >>> 0 ) );
 	plant.rings.forEach( ( ring, k ) => {
 
 		const at = axisAt( axis, ring.at ?? 1 );

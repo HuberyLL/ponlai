@@ -5,10 +5,9 @@
 // small leaves, perched rosettes, roots. A trunk is dressed the same way.
 import { fbm2, mulberry32, type Rng } from '../../util/noise.ts';
 import { type Axis, type Vec, along, axisAt, axisThrough, cross, dot, gauss, mix, squareTo, turn, unit } from './Axis.ts';
-import type { Bearing, Blade } from './Blade.ts';
+import type { Bearing } from './Blade.ts';
 import type { GrownMesh } from './GrownMesh.ts';
 import { type Member, type Span, addAny } from './Ring.ts';
-import type { Shoot } from './Shoot.ts';
 import { type Cords, addStem, corded } from './Stem.ts';
 
 export interface Dress {
@@ -34,8 +33,8 @@ export interface Dress {
 	aging?: number;
 	lightness?: Span;
 	warmth?: Span;
-	/** in stands of this many metres, over this share of the length */
-	stands?: { over: number; share: number };
+	/** in stands of this many metres, over this share of the length, and how much smaller that share is on what faces down: a moss that covers a log's back runs down its sides in tongues */
+	stands?: { over: number; share: number; down?: number };
 	/** the side of the stem they keep to, as an angle from its face, and how strictly, 0 to 1 */
 	side?: { toward: number; hold: number };
 }
@@ -45,11 +44,12 @@ const UP: Vec = [ 0, 1, 0 ];
 const SLOPE = Math.PI / 6;
 
 /** Whether its own weight bends any part of it. */
-function hangs( member: Member | Blade | Shoot ): boolean {
+function hangs( member: Member ): boolean {
 
 	if ( member.kind === 'cluster' ) return member.rings.some( hangs );
 	if ( member.kind === 'ring' ) return hangs( member.member );
-	return ( member.bend?.weight ?? 0 ) !== 0 || ( member.kind === 'shoot' && member.count > 0 && hangs( member.member ) );
+	if ( ( member.bend?.weight ?? 0 ) !== 0 ) return true;
+	return member.kind === 'shoot' && ( ( member.member !== undefined && member.count > 0 && hangs( member.member ) ) || ( typeof member.terminal === 'object' && hangs( member.terminal ) ) );
 
 }
 
@@ -91,8 +91,9 @@ export function dressStem( mesh: GrownMesh, axis: Axis, radius: ( u: number, ang
 		let a = own() * 6.283;
 		if ( dress.girth && own() > radius( u, a ) / widest ) continue;
 		if ( dress.side ) a = dress.side.toward + ( a - Math.PI ) * ( 1 - dress.side.hold );
-		if ( dress.stands && fbm2( u * axis.length / dress.stands.over + offset, a * 0.5, 2 ) * 0.9 + 0.5 + ( own() - 0.5 ) * 0.2 > dress.stands.share ) continue;
-		const at = axisAt( axis, u ), out = turn( at.n, at.t, a ), slant = mix( dress.slant[ 0 ], dress.slant[ 1 ], own() );
+		const at = axisAt( axis, u ), out = turn( at.n, at.t, a );
+		if ( dress.stands && fbm2( u * axis.length / dress.stands.over + offset, a * 0.5, 2 ) * 0.9 + 0.5 + ( own() - 0.5 ) * 0.2 > dress.stands.share - ( dress.stands.down ?? 0 ) * ( 0.5 - 0.5 * out[ 1 ] ) ) continue;
+		const slant = mix( dress.slant[ 0 ], dress.slant[ 1 ], own() );
 		if ( dress.top && own() < dress.top * ( 0.5 - 0.5 * out[ 1 ] ) ** 0.7 ) continue;
 		let dir = unit( along( [ out[ 0 ] * Math.cos( slant ), out[ 1 ] * Math.cos( slant ), out[ 2 ] * Math.cos( slant ) ], at.t, Math.sin( slant ) ) );
 		if ( dress.sky ) dir = unit( along( dir, [ 0, 1, 0 ], dress.sky ) );
@@ -128,6 +129,8 @@ export interface Rope {
 	/** old wood's cords, and the rows a metre that show them (26) */
 	cords?: Cords;
 	fine?: number;
+	/** a log: both its ends are broken off, and rotted out this deep, as a share of the radius */
+	log?: { hollow: number };
 	dress?: Dress[];
 }
 
@@ -154,7 +157,7 @@ export function addRope( mesh: GrownMesh, rope: Rope, line: Axis, reach: number,
 		addStem( mesh.surface( rope.surface ), axis, radius, rope.sides ?? ( r > 0.012 ? 14 : 8 ), {
 			tone: ( u ) => [ Math.max( 0, Math.min( 1, age + 0.25 * fbm2( u * line.length * 3 + o, 3, 2 ) ) ), light, 0.1 * fbm2( u * 9 + o, 5, 2 ), own ],
 			shape: ( a, u ) => ( 1 + knots * 0.6 * fbm2( Math.cos( a ) * 1.3 + u * line.length * 9 + o, Math.sin( a ) * 1.3 + 7, 2 ) ) * ( cords ? cords( a, u * line.length ) : 1 ),
-			tile: rope.tile ?? 0.06, rows: steps, reach, phase: own,
+			tile: rope.tile ?? 0.06, rows: steps, loose: rope.log !== undefined, hollow: rope.log?.hollow, reach, phase: own,
 		} );
 		return { axis, radius };
 
@@ -168,7 +171,7 @@ export interface Hanging {
 	habit: 'hanging';
 	/** the height it hangs from, metres */
 	height: number;
-	ropes: Array<{ count: Span; rope: Rope; /** how far from the middle they hang, metres */ spread: number; /** how much of the height they fall through */ fall: Span; /** how far they swing on the way, metres */ swing: number; /** how far aside the foot of the leaning ones stands, metres */ aside?: number; /** or the points it runs through (a root over the ground, a vine up a trunk) */ path?: Vec[] }>;
+	ropes: Array<{ count: Span; rope: Rope; /** how far from the middle they hang, metres */ spread: number; /** in a row of this length, metres: `spread` is how deep it is then */ along?: number; /** how many bunches that row is made of */ bunches?: number; /** how much of the height they fall through */ fall: Span; /** how far they swing on the way, metres */ swing: number; /** how far aside the foot of the leaning ones stands, metres */ aside?: number; /** or the points it runs through (a root over the ground, a vine up a trunk) */ path?: Vec[] }>;
 }
 
 /** A smooth line through points (Catmull-Rom), wavering by `swing`. */
@@ -203,7 +206,7 @@ export function growHanging( mesh: GrownMesh, plant: Hanging, seed: number ): vo
 				continue;
 
 			}
-			const a = rng() * 6.283, r = kind.spread * Math.sqrt( rng() ), x = r * Math.cos( a ), z = r * Math.sin( a ), fall = plant.height * mix( kind.fall[ 0 ], kind.fall[ 1 ], rng() ), o = rng() * 100, n = Math.max( 16, Math.round( fall * 10 ) );
+			const a = rng() * 6.283, r = kind.spread * Math.sqrt( rng() ), x = kind.along ? kind.along * ( kind.bunches ? ( Math.floor( rng() * kind.bunches ) + 0.5 + 0.24 * gauss( rng ) ) / kind.bunches - 0.5 : rng() - 0.5 ) : r * Math.cos( a ), z = r * Math.sin( a ), fall = plant.height * mix( kind.fall[ 0 ], kind.fall[ 1 ], rng() ), o = rng() * 100, n = Math.max( 16, Math.round( fall * 10 ) );
 			const lean = ( kind.aside ?? 0 ) * gauss( rng ), toward = rng() * 6.283, points: Vec[] = [];
 			for ( let j = 0; j <= n; j ++ ) {
 

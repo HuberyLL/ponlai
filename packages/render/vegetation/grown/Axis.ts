@@ -61,6 +61,8 @@ export interface Bend {
 	waves?: number;
 	/** its face's turn about the line; of a leaf or a shoot, to either side by chance */
 	twist?: number;
+	/** its end wound up over its face, as a fern's young frond: how many turns, each closer than the last, and where along it they set in */
+	coil?: { turns: number; from: number };
 }
 
 export interface Axis {
@@ -81,7 +83,9 @@ export function growAxis( foot: Readonly<Vec>, toward: Readonly<Vec>, face: Read
 
 	let t = unit( toward ), n = squareTo( face, t ), p: Vec = [ foot[ 0 ], foot[ 1 ], foot[ 2 ] ];
 	const axis: Axis = { p: [ p ], t: [ t ], n: [ n ], steps, length };
-	const { arc = 0, weight = 0, limp = 0, sweep = 0, wander = 0, waves = 1.5, twist = 0 } = bend;
+	const { arc = 0, weight = 0, limp = 0, sweep = 0, wander = 0, waves = 1.5, twist = 0, coil } = bend;
+	/** how far it is wound up at a place along it, radians */
+	const wound = ( u: number ) => coil && u > coil.from ? - 6.283 * coil.turns * Math.log( 1 - 0.92 * ( u - coil.from ) / ( 1 - coil.from ) ) / Math.log( 12.5 ) : 0;
 	const phase = rng() * 6.283, other = rng() * 6.283, ds = 1 / steps, stride = length / steps;
 	for ( let i = 0; i < steps; i ++ ) {
 
@@ -104,6 +108,13 @@ export function growAxis( foot: Readonly<Vec>, toward: Readonly<Vec>, face: Read
 				n = turn( n, u, a );
 
 			}
+
+		}
+		if ( coil ) {
+
+			const a = wound( ( i + 1 ) * ds ) - wound( i * ds );
+			t = turn( t, side, a );
+			n = turn( n, side, a );
 
 		}
 		if ( sweep !== 0 ) t = turn( t, n, sweep * share );

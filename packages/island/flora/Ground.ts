@@ -112,16 +112,16 @@ export const PALE_MOSS: PlantNumbers = {
 
 // ---- what falls: the canopy's leaves, creased as they dried, whole and broken, leaflets, twigs and crumbs, the oldest lowest
 const FALLEN_OUTLINE = { widest: 0.45, base: 0.62, tip: 0.95 }, NARROW = { widest: 0.4, base: 0.7, tip: 1.15 };
-const FALLEN: Blade = {
+export const FALLEN: Blade = {
 	kind: 'blade', surface: 'fallen', length: 0.072, width: 0.031, outline: FALLEN_OUTLINE, rows: 26, columns: 14,
 	bend: { arc: 0.12, limp: 0.3, twist: 0.1 }, fold: 0.1, cup: 0.2, wave: { count: 1.4, height: 0.05 }, crumple: { height: 0.14, size: 1 }, ages: { tip: 0.06, edge: 0.07 }, stalk: { length: 0.012, radius: 0.0009, surface: 'twig' }, tiles: 6, vary: 0.6,
 };
-const BROKEN: Blade = {
+export const BROKEN: Blade = {
 	kind: 'blade', surface: 'fallen', length: 0.027, width: 0.019, outline: { widest: 0.45, base: 0.3, tip: 0.35, foot: 0.45, end: 0.3 }, rows: 16, columns: 10, margin: { kind: 'teeth', count: 3, depth: 0.55, uneven: 1 },
 	bend: { arc: 0.15 }, fold: 0.06, cup: 0.2, crumple: { height: 0.14, size: 1 }, tiles: 6, vary: 0.8,
 };
-const TWIG: Shoot = {
-	kind: 'shoot', length: 0.16, radius: [ 0.0028, 0.0012 ], surface: 'twig', sides: 7, steps: 12, bend: { wander: 0.2, waves: 1.6 }, bare: 0.2, rank: 'alternate', count: 4, outline: { widest: 0.3, base: 0.4, tip: 0.6, foot: 0.5 }, angle: [ 0.8, 0.7 ], vary: 0.6, missing: 0.3,
+export const FALLEN_TWIG: Shoot = {
+	kind: 'shoot', loose: true, length: 0.16, radius: [ 0.0028, 0.0012 ], surface: 'twig', sides: 7, steps: 12, bend: { wander: 0.2, waves: 1.6 }, bare: 0.2, rank: 'alternate', count: 4, outline: { widest: 0.3, base: 0.4, tip: 0.6, foot: 0.5 }, angle: [ 0.8, 0.7 ], vary: 0.6, missing: 0.3,
 	member: { kind: 'shoot', length: 0.055, radius: [ 0.0014, 0.0007 ], surface: 'twig', sides: 5, steps: 6, bend: { wander: 0.25 }, bare: 1, rank: 'alternate', count: 0, outline: FALLEN_OUTLINE, angle: [ 0.8, 0.8 ], member: FALLEN },
 };
 const FALLEN_SHEET: Sheet = {
@@ -138,7 +138,7 @@ export const LITTER: PlantNumbers = {
 	kinds: [
 		{ density: 190, member: FALLEN, lies: true, slant: 0.05, size: [ 0.4, 1.2 ], age: [ 0.9, 1 ], aging: 0.6, lightness: [ 0.5, 1 ], warmth: [ - 0.6, 0.4 ] },
 		{ density: 15000, member: { ...BROKEN, length: 0.0075, width: 0.0046, rows: 7, columns: 4, margin: { kind: 'teeth', count: 2, depth: 0.6, uneven: 1 }, crumple: { height: 0.16, size: 1.2 }, vary: 0.95 }, lies: true, slant: 0.04, size: [ 0.35, 1.8 ], age: [ 0.9, 1 ], aging: 0.35, lightness: [ 0.25, 0.9 ], warmth: [ - 1, 1 ] },
-		{ density: 30, member: TWIG, lies: true, slant: 0.05, size: [ 0.3, 0.8 ], age: [ 0.6, 1 ], lightness: [ 0.6, 1.3 ] },
+		{ density: 30, member: FALLEN_TWIG, lies: true, slant: 0.05, size: [ 0.3, 0.8 ], age: [ 0.6, 1 ], lightness: [ 0.6, 1.3 ] },
 		{ density: 640, member: BROKEN, lies: true, slant: 0.05, size: [ 0.3, 1.2 ], age: [ 0.72, 1 ], aging: 0.75, lightness: [ 0.3, 1.1 ], warmth: [ - 1.4, 1.4 ] },
 		{ density: 340, member: { ...FALLEN, length: 0.066, width: 0.016, outline: NARROW }, lies: true, slant: 0.05, size: [ 0.45, 1.25 ], age: [ 0.72, 1 ], aging: 0.8, lightness: [ 0.3, 1.1 ], warmth: [ - 1.2, 1.2 ] },
 		{ density: 210, member: FALLEN, lies: true, slant: 0.05, size: [ 0.4, 1.35 ], age: [ 0.74, 1 ], aging: 0.7, lightness: [ 0.3, 1.05 ], warmth: [ - 1.2, 1.2 ] },

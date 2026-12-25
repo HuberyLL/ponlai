@@ -3,23 +3,31 @@
 // `u` runs round it (as many whole turns of the surface's tile as its girth holds) and `v` along it
 // in the same measure, so a bark keeps its size from the trunk to a limb. A `shape` changes the
 // radius round and along it: a groove, ring scars, the flutes of a foot. A line that ends thick has
-// broken off or been cut: its end is closed, a little hollow, older than the stem.
+// broken off: its end is closed, ragged at the edge, a little hollow and older than the stem.
 import { type Axis, type Vec, along, axisAt, cross, mix } from './Axis.ts';
 import { type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';
 import { tiled, tiledCells } from './Tiled.ts';
 
 /** an end thinner than this needs no closing, metres */
 const THICK_END = 0.0025;
+/** how far the splinters of a broken end stand out, as a share of its radius */
+const SPLINTERS = 0.7;
 
 export interface StemLook {
 	/** by the place along it, 0 to 1 */
 	tone: ( u: number ) => Readonly<Tone>;
 	/** the radius's factor at an angle (0 on its face) and a place along it */
 	shape?: ( angle: number, u: number ) => number;
+	/** how much older it is there than its tone says: the dirt in a gap, one scale against the next */
+	stain?: ( angle: number, u: number ) => number;
 	/** the side of the surface's square tile, metres (0.1) */
 	tile?: number;
 	/** rows along it (its line's steps) */
 	rows?: number;
+	/** broken off at its foot as well */
+	loose?: boolean;
+	/** how deep a broken end is rotted out, as a share of its radius */
+	hollow?: number;
 	/** metres from the plant's root to its foot */
 	reach: number;
 	phase: number;
@@ -78,30 +86,45 @@ export function addStem( out: SurfaceMesh, axis: Axis, radius: ( u: number ) => 
 		}
 
 	}
+	const ends = [ ...( radius( 1 ) >= THICK_END ? [ rows ] : [] ), ...( look.loose && radius( 0 ) >= THICK_END ? [ 0 ] : [] ) ];
+	for ( const i of ends ) {
+
+		const { t } = axisAt( axis, i / rows ), out = i === 0 ? - 1 : 1, seed = Math.floor( look.phase * 1e6 ) + i;
+		for ( let j = 0; j <= sides; j ++ ) {
+
+			const a = ( j % sides ) / sides, k = i * ( sides + 1 ) + j;
+			points[ k ] = along( points[ k ], t, out * SPLINTERS * radius( i / rows ) * Math.max( 0, 0.8 * tiled( a * 3, 0.5, 3, seed ) + 0.6 * Math.abs( tiled( a * 9, 0.5, 9, seed + 1 ) ) ) );
+
+		}
+
+	}
 	const normals = gridNormals( points, rows, sides, true );
 	for ( let i = 0; i <= rows; i ++ ) {
 
 		const u = i / rows, tone = look.tone( u );
 		for ( let j = 0; j <= sides; j ++ ) {
 
-			const k = i * ( sides + 1 ) + j;
-			out.vertex( points[ k ], normals[ k ], j / sides * turns, u * axis.length / tile, tone, look.reach + u * axis.length, 0, look.phase );
+			const k = i * ( sides + 1 ) + j, old = look.stain ? Math.max( 0, Math.min( 1, tone[ 0 ] + look.stain( ( j % sides ) / sides * 2 * Math.PI, u ) ) ) : tone[ 0 ];
+			out.vertex( points[ k ], normals[ k ], j / sides * turns, u * axis.length / tile, [ old, tone[ 1 ], tone[ 2 ], tone[ 3 ] ], look.reach + u * axis.length, 0, look.phase );
 
 		}
 
 	}
 	out.grid( first, rows, sides );
 
-	const end = radius( 1 );
-	if ( end < THICK_END ) return;
-	const cut = out.count, at = axisAt( axis, 1 ), tone = look.tone( 1 ), old: Tone = [ Math.min( 1, tone[ 0 ] + 0.35 ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ];
-	for ( const [ share, deep ] of [ [ 1, 0 ], [ 0.8, 0.12 ], [ 0, 0.3 ] ] ) for ( let j = 0; j <= sides; j ++ ) {
+	for ( const i of ends ) {
 
-		const rim = points[ rows * ( sides + 1 ) + j ], a = j / sides * 2 * Math.PI;
-		const p: Vec = [ mix( at.p[ 0 ], rim[ 0 ], share ), mix( at.p[ 1 ], rim[ 1 ], share ), mix( at.p[ 2 ], rim[ 2 ], share ) ];
-		out.vertex( along( p, at.t, - deep * end ), at.t, 0.5 + share * end * Math.cos( a ) / tile, 0.5 + share * end * Math.sin( a ) / tile, old, look.reach + axis.length, 0, look.phase );
+		const cut = out.count, u = i / rows, end = radius( u ), at = axisAt( axis, u ), tone = look.tone( u ), old: Tone = [ Math.min( 1, tone[ 0 ] + 0.35 ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], away: Vec = i === 0 ? [ - at.t[ 0 ], - at.t[ 1 ], - at.t[ 2 ] ] : at.t;
+		const rot = look.hollow ?? 0, rings: Array<[ number, number ]> = rot ? [ [ 1, 0 ], [ 0.9, 0.05 ], [ 0.78, 0.22 * rot ], [ 0.66, 0.6 * rot ], [ 0.52, rot ], [ 0, 1.1 * rot ] ] : [ [ 1, 0 ], [ 0.8, 0.12 ], [ 0, 0.3 ] ];
+		for ( const [ share, deep ] of i === 0 ? rings.reverse() : rings ) for ( let j = 0; j <= sides; j ++ ) {
+
+			const rim = points[ i * ( sides + 1 ) + j ], a = j / sides * 2 * Math.PI;
+			const p: Vec = [ mix( at.p[ 0 ], rim[ 0 ], share ), mix( at.p[ 1 ], rim[ 1 ], share ), mix( at.p[ 2 ], rim[ 2 ], share ) ];
+			out.vertex( along( p, away, - deep * end ), away, 0.5 + share * end * Math.cos( a ) / tile, 0.5 + share * end * Math.sin( a ) / tile, old, look.reach + u * axis.length, 0, look.phase );
+
+		}
+		out.grid( cut, rings.length - 1, sides );
 
 	}
-	out.grid( cut, 2, sides );
 
 }

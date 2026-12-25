@@ -5,7 +5,8 @@
 // lays it out), the surfaces, height, footprint and triangles. The surfaces' painted sheets go to
 // sheets/ as 16-bit PNGs.
 // A variant is a plant with some numbers changed, for comparing several in one shot:
-// { "<plant>": { "<variant>": { "rings.0.member.count": 140 } } }.
+// { "<plant>": { "<variant>": { "rings.0.member.count": 140 } } }. The path `detail` is a share of the
+// rows, columns, steps and sides everything in it is built of, for a plant that only stands behind.
 // What is already written for the same numbers, seed and code is kept; the rest is grown, `n` plants at
 // once, each in a process of its own.
 import { spawn } from 'node:child_process';
@@ -43,12 +44,27 @@ function png16( { width, height, data } ) {
 
 }
 
+/** Everything in `at` built of `share` of its rows, columns, steps and sides. */
+function coarsen( at, share ) {
+
+	if ( at === null || typeof at !== 'object' ) return;
+	for ( const [ k, least, even ] of [ [ 'rows', 3 ], [ 'columns', 2, true ], [ 'steps', 5 ], [ 'sides', 4 ] ] ) if ( typeof at[ k ] === 'number' ) at[ k ] = Math.min( at[ k ], Math.max( least, even ? 2 * Math.round( at[ k ] * share / 2 ) : Math.round( at[ k ] * share ) ) );
+	Object.values( at ).forEach( ( q ) => coarsen( q, share ) );
+
+}
+
 /** `numbers` with the values at the dotted paths replaced. */
 function changed( numbers, changes ) {
 
 	const out = structuredClone( numbers );
 	for ( const [ path, value ] of Object.entries( changes ) ) {
 
+		if ( path === 'detail' ) {
+
+			coarsen( out, value );
+			continue;
+
+		}
 		const keys = path.split( '.' ), last = keys.pop();
 		let at = out;
 		for ( const k of keys ) {

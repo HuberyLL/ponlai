@@ -3,6 +3,7 @@
 // Sizes and counts are the living plants' (Nephrolepis, Cyclosorus and Dryopteris, Cyathea); the
 // three share one way of building a frond (packages/render/vegetation/grown/Shoot.ts).
 import type { Blade, PlantNumbers, Rind, Ring, Sheet, Shoot } from '../../render/plants.ts';
+import { CUSHION_MOSS, MOSS_STEM } from './Ground.ts';
 
 const PINNA_OUTLINE = { widest: 0.24, base: 0.3, tip: 0.46, foot: 0.3 };
 
@@ -61,30 +62,40 @@ export const SHIELD_FERN: PlantNumbers = {
 	surfaces: { pinna: { ...PINNA, paint: { ...PINNA.paint, outline: SHIELD_OUTLINE, aspect: 5.6, pairs: 22, climb: 0.5 } }, rachis: RACHIS },
 };
 
-// ---- the tree fern: a slender stem of 2.5 to 4 m under fronds of 1.6 to 2.2 m, twice divided. Its side
+// ---- the tree fern: a stem of 2.5 to 4 m, a hand and a half thick, under some twenty fronds of 1.8 to 2.4 m, twice divided. Its side
 // fronds rise from the midrib, arch over and hang square to it, their leaflets folded down like a roof
 const PINNULE_OUTLINE = { widest: 0.42, base: 0.42, tip: 0.56, foot: 0.2 };
 const PINNULE: Blade = {
-	kind: 'blade', surface: 'pinnule', length: 0.052, width: 0.0144, outline: PINNULE_OUTLINE, rows: 26, columns: 6, margin: { kind: 'round', count: 9, depth: 0.12, uneven: 0.4 },
+	kind: 'blade', surface: 'pinnule', length: 0.047, width: 0.0136, outline: PINNULE_OUTLINE, rows: 14, columns: 4, margin: { kind: 'round', count: 7, depth: 0.12, uneven: 0.4 },
 	bend: { arc: 0.12, sweep: 0.24, weight: 0.08 }, fold: 0.18, cup: - 0.3, wave: { count: 1.5, height: 0.09 }, ages: { tip: 0.05, edge: 0.03 }, vary: 0.24,
 };
 /** the brown scales that clothe the young crown and the petioles' feet */
 const SCALE: Blade = { kind: 'blade', surface: 'scale', length: 0.032, width: 0.0028, outline: { widest: 0.25, base: 0.4, tip: 1.5, foot: 0.4 }, rows: 6, columns: 2, bend: { arc: 0.8, weight: 0.5, wander: 0.3 }, fold: 0.4, vary: 0.6 };
 const TREE_PINNA: Shoot = {
-	kind: 'shoot', length: 0.64, radius: [ 0.0034, 0.001 ], surface: 'costa', sides: 6, steps: 26, bend: { arc: 1.35, weight: 0.25, limp: - 0.6, wander: 0.07, twist: 0.3 },
-	bare: 0.02, rank: 'pairs', count: 35, crowd: 1.12, outline: { widest: 0.34, base: 0.36, tip: 0.6, foot: 0.84, end: 0.26 }, narrow: 0.75, angle: [ 1.34, 1.06 ], lift: - 0.45, tilt: 0.16, member: PINNULE, terminal: true, vary: 0.2, missing: 0.016, harm: 0.6, aged: - 0.06,
+	kind: 'shoot', length: 0.56, radius: [ 0.0034, 0.001 ], surface: 'costa', sides: 6, steps: 26, bend: { arc: 1.2, weight: 0.3, limp: - 0.5, wander: 0.07, twist: 0.3 },
+	bare: 0.02, rank: 'pairs', count: 36, crowd: 1.12, outline: { widest: 0.34, base: 0.36, tip: 0.6, foot: 0.84, end: 0.26 }, narrow: 0.75, angle: [ 1.34, 1.06 ], lift: - 0.45, tilt: 0.16, member: PINNULE, terminal: true, vary: 0.2, missing: 0.016, harm: 0.6, aged: - 0.06,
 };
 const TREE_FROND: Shoot = {
 	kind: 'shoot', length: 2.3, radius: [ 0.0105, 0.0009 ], surface: 'petiole', sides: 12, steps: 54, groove: 0.3, bend: { arc: 0.5, weight: 0.75, limp: 0.45, wander: 0.05, waves: 1.3 },
-	bare: 0.2, rank: 'pairs', count: 15, crowd: 1.28, outline: { widest: 0.38, base: 0.5, tip: 0.72, foot: 0.45, end: 0.14 }, narrow: 0.85, angle: [ 1.5, 1.0 ], lift: 0.45, member: TREE_PINNA, terminal: true, fur: { member: SCALE, count: 420, over: 0.17, angle: [ 0.25, 1.1 ] }, vary: 0.18, missing: 0.015, harm: 0.5, unrest: 0.13, aged: - 0.1, woody: 0.34,
+	bare: 0.17, rank: 'pairs', count: 22, crowd: 1.3, outline: { widest: 0.4, base: 0.5, tip: 0.72, foot: 0.5, end: 0.14 }, narrow: 0.85, angle: [ 1.5, 1.0 ], lift: 0.45, member: TREE_PINNA, terminal: true, fur: { member: SCALE, count: 420, over: 0.17, angle: [ 0.25, 1.1 ] }, vary: 0.18, missing: 0.015, harm: 0.5, unrest: 0.13, aged: - 0.1, woody: 0.34,
 };
 const PETIOLE: Rind = {
 	kind: 'rind', ages: [ [ 0.1, 0.13, 0.035 ], [ 0.1, 0.12, 0.035 ], [ 0.1, 0.1, 0.035 ], [ 0.09, 0.07, 0.033 ], [ 0.07, 0.045, 0.026 ], [ 0.045, 0.028, 0.018 ] ],
 	gloss: 0.42, paint: { fibres: 26, long: 18, rough: 0.25, size: 512 }, relief: 0.0004, mottle: 0.2,
 };
 const CAUDEX: Rind = {
-	kind: 'rind', ages: [ [ 0.15, 0.2, 0.035 ], [ 0.18, 0.195, 0.038 ], [ 0.19, 0.16, 0.05 ], [ 0.15, 0.1, 0.05 ], [ 0.1, 0.066, 0.038 ], [ 0.05, 0.034, 0.022 ] ],
-	gloss: 0.42, paint: { fibres: 40, long: 18, rough: 0.35, size: 1024 }, relief: 0.0005, mottle: 0.42,
+	kind: 'rind', ages: [ [ 0.1, 0.115, 0.02 ], [ 0.092, 0.1, 0.02 ], [ 0.082, 0.082, 0.021 ], [ 0.072, 0.06, 0.024 ], [ 0.045, 0.034, 0.02 ], [ 0.02, 0.015, 0.011 ] ],
+	gloss: 0.5, shine: 0.35, paint: { fibres: 34, long: 10, rough: 0.45, cracks: 0.35, fissures: 9, pits: 0.5, size: 1024 }, relief: 0.0014, mottle: 0.6, weather: { damp: 0.75, algae: 0.3, lichen: 0.3 },
+};
+/** the feet of the last years' fronds, broad and keeled, one over the next like a pineapple's rind */
+const ARMOUR_OUTLINE = { widest: 0.24, base: 0.3, tip: 0.72, foot: 0.72, end: 0.05 };
+const ARMOUR: Blade = {
+	kind: 'blade', surface: 'armour', length: 0.17, width: 0.105, outline: ARMOUR_OUTLINE, rows: 22, columns: 12,
+	bend: { arc: 0.75, limp: 1.2, twist: 0.06 }, fold: - 0.42, cup: - 0.75, wave: { count: 1.5, height: 0.05 }, margin: { kind: 'teeth', count: 5, depth: 0.12, uneven: 1 }, crumple: { height: 0.06, size: 0.5, from: 0.55 }, ages: { tip: 0.34, edge: 0.22, from: 0.35 }, tiles: 4, vary: 0.24,
+};
+const ARMOUR_SHEET: Sheet = {
+	...PINNA, ages: [ [ 0.1, 0.11, 0.026 ], [ 0.09, 0.09, 0.026 ], [ 0.08, 0.066, 0.025 ], [ 0.066, 0.045, 0.023 ], [ 0.045, 0.029, 0.018 ], [ 0.022, 0.015, 0.011 ] ],
+	share: 0.04, gloss: 0.55, shine: 0.3, matt: 0.8, pale: 1.1, paint: { veins: 'parallel', outline: ARMOUR_OUTLINE, aspect: 1.6, pairs: 15, midrib: 0.12, spots: 9, tiles: 4, size: 256 }, relief: 0.0012, mottle: 0.5, vein: [ 0.8, 0.78, 0.8 ],
 };
 /** what is left of the fallen fronds under the crown: the feet of their stalks, one over the next */
 const STUB: Shoot = {
@@ -98,21 +109,25 @@ const SCALES: Sheet = {
 const CROZIER: Shoot = {
 	kind: 'shoot', length: 0.8, radius: [ 0.015, 0.006 ], surface: 'petiole', sides: 12, steps: 120, bend: { arc: - 11.5, limp: 2.2, wander: 0.05 }, bare: 0, rank: 'pairs', count: 0, outline: PINNULE_OUTLINE, angle: [ 1, 1 ], member: PINNULE, fur: { member: SCALE, count: 1500, over: 1, angle: [ 0.2, 0.9 ] }, vary: 0.2,
 };
-const TREE_LIVE: Ring = { kind: 'ring', count: [ 8, 11 ], member: TREE_FROND, rise: [ 1.22, 0.16 ], open: 0.9, radius: [ 0.016, 0.052 ], drop: [ 0, 0.09 ], size: [ 0.8, 1.02 ], age: [ 0.32, 0.62 ], weight: [ 0.6, 1.3 ], lightness: [ 1.08, 0.95 ], warmth: [ 0.15, 0 ], vary: 0.2 };
+const TREE_LIVE: Ring = { kind: 'ring', count: [ 17, 22 ], member: TREE_FROND, rise: [ 1.3, 0.02 ], open: 0.9, radius: [ 0.02, 0.1 ], drop: [ 0, 0.16 ], size: [ 0.78, 1.08 ], age: [ 0.34, 0.66 ], weight: [ 0.6, 1.35 ], lightness: [ 1.05, 0.88 ], warmth: [ 0.15, - 0.1 ], vary: 0.24 };
 export const TREE_FERN: PlantNumbers = {
-	name: 'tree-fern', habit: 'trunk', height: [ 2.4, 3.6 ], radius: [ 0.07, 0.054 ], surface: 'caudex', sides: 44, bend: { wander: 0.05, waves: 0.8 }, lean: 0.07,
-	scars: { every: 0.23, depth: 0.09, stain: 0.42 }, swell: { by: 0.42, over: 0.26 }, lumps: { height: 0.03, over: 0.1 }, flare: { by: 0.4, over: 0.14 }, age: [ 0.3, 0.42 ],
-	dress: [ { member: SCALE, per: 9000, from: 0.88, slant: [ 0.25, 1.15 ], size: [ 0.6, 1.25 ], age: [ 0.15, 0.95 ] } ],
+	name: 'tree-fern', habit: 'trunk', height: [ 2.5, 3.9 ], radius: [ 0.125, 0.098 ], surface: 'caudex', sides: 64, bend: { wander: 0.15, waves: 0.9 }, lean: 0.12,
+	scars: { every: 0.2, depth: 0.075, stain: 0.62, uneven: 0.8 }, swell: { by: 0.3, over: 0.34 }, lumps: { height: 0.07, over: 0.14 }, flare: { by: 0.75, over: 0.22 }, age: [ 0.62, 0.4 ],
+	dress: [
+		{ member: SCALE, per: 9000, from: 0.9, slant: [ 0.25, 1.15 ], size: [ 0.6, 1.25 ], age: [ 0.15, 0.95 ] },
+		{ member: MOSS_STEM, repeat: 24, per: 2600, from: 0, to: 0.3, slant: [ - 0.3, 0.9 ], size: [ 0.8, 1.9 ], age: [ 0.3, 0.75 ], stands: { over: 0.16, share: 0.45 } },
+	],
 	rings: [
 		TREE_LIVE,
 		// the oldest still green, hanging beside the stem
-		{ ...TREE_LIVE, count: [ 1, 3 ], member: { ...TREE_FROND, bend: { arc: 0.5, weight: 2.1, limp: 0.1, wander: 0.06 } }, rise: [ - 0.1, - 0.7 ], radius: [ 0.05, 0.05 ], drop: [ 0.06, 0.12 ], size: [ 0.62, 0.8 ], age: [ 0.52, 0.68 ] },
-		{ kind: 'ring', count: [ 24, 32 ], member: STUB, rise: [ 1.2, 0.9 ], radius: [ 0.052, 0.056 ], drop: [ 0.05, 0.36 ], size: [ 0.7, 1.15 ], age: [ 0.62, 1 ], vary: 0.4 },
-		{ kind: 'ring', count: [ 1, 4 ], member: CROZIER, rise: [ 1.5, 1.2 ], radius: [ 0.004, 0.024 ], size: [ 0.45, 1.05 ], age: [ 0.1, 0.4 ], vary: 0.3 },
-		{ kind: 'ring', count: [ 0, 1 ], member: { ...TREE_FROND, missing: 0.45, bend: { arc: 0.3, weight: 2.6, limp: - 0.3, wander: 0.06 } }, rise: [ - 0.2, - 0.9 ], radius: [ 0.045, 0.045 ], drop: [ 0.1, 0.16 ], size: [ 0.75, 0.9 ], age: [ 0.86, 1 ], vary: 0.3 },
+		{ ...TREE_LIVE, count: [ 3, 5 ], member: { ...TREE_FROND, bend: { arc: 0.5, weight: 2.1, limp: 0.1, wander: 0.06 } }, rise: [ - 0.1, - 0.7 ], radius: [ 0.1, 0.1 ], drop: [ 0.12, 0.24 ], size: [ 0.62, 0.86 ], age: [ 0.56, 0.7 ] },
+		{ kind: 'ring', count: [ 74, 86 ], member: ARMOUR, rise: [ 1.5, 1.3 ], radius: [ 0.098, 0.106 ], drop: [ 0.1, 0.78 ], size: [ 0.86, 1.12 ], age: [ 0.3, 0.78 ], lightness: [ 1.25, 1.05 ], vary: 0.16 },
+		{ kind: 'ring', count: [ 9, 14 ], member: STUB, rise: [ 1.2, 0.8 ], radius: [ 0.09, 0.1 ], drop: [ 0.05, 0.3 ], size: [ 0.8, 1.25 ], age: [ 0.62, 1 ], vary: 0.4 },
+		{ kind: 'ring', count: [ 2, 5 ], member: CROZIER, rise: [ 1.5, 1.2 ], radius: [ 0.004, 0.03 ], size: [ 0.5, 1.15 ], age: [ 0.1, 0.4 ], vary: 0.3 },
+		{ kind: 'ring', count: [ 1, 3 ], member: { ...TREE_FROND, missing: 0.45, bend: { arc: 0.3, weight: 2.8, limp: - 0.3, wander: 0.06 } }, rise: [ - 0.3, - 1 ], radius: [ 0.1, 0.1 ], drop: [ 0.2, 0.34 ], size: [ 0.75, 0.95 ], age: [ 0.86, 1 ], vary: 0.3 },
 	],
 	surfaces: {
 		pinnule: { ...PINNA, ages: [ [ 0.15, 0.25, 0.045 ], [ 0.09, 0.18, 0.034 ], [ 0.045, 0.108, 0.028 ], [ 0.16, 0.15, 0.03 ], [ 0.2, 0.11, 0.045 ], [ 0.095, 0.055, 0.03 ] ], gloss: 0.3, shine: 0.4, relief: 0.0009, mottle: 0.34, vein: [ 1.5, 1.35, 1.3 ], paint: { ...PINNA.paint, outline: PINNULE_OUTLINE, aspect: 3.6, pairs: 9, quilt: 1 } },
-		rachis: RACHIS, costa: { ...RACHIS, ages: [ [ 0.3, 0.36, 0.17 ], [ 0.3, 0.34, 0.17 ], [ 0.28, 0.3, 0.16 ], [ 0.22, 0.17, 0.08 ], [ 0.14, 0.09, 0.045 ], [ 0.07, 0.042, 0.026 ] ], gloss: 0.35 }, petiole: PETIOLE, caudex: CAUDEX, scale: SCALES,
+		rachis: RACHIS, costa: { ...RACHIS, ages: [ [ 0.3, 0.36, 0.17 ], [ 0.3, 0.34, 0.17 ], [ 0.28, 0.3, 0.16 ], [ 0.22, 0.17, 0.08 ], [ 0.14, 0.09, 0.045 ], [ 0.07, 0.042, 0.026 ] ], gloss: 0.35 }, petiole: PETIOLE, caudex: CAUDEX, armour: ARMOUR_SHEET, scale: SCALES, moss: CUSHION_MOSS.surfaces.moss, 'moss-stem': CUSHION_MOSS.surfaces[ 'moss-stem' ],
 	},
 };

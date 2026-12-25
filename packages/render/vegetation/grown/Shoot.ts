@@ -1,4 +1,5 @@
-// A line that bears blades, or shoots that bear blades: a frond, a leafy twig, a vine's side shoot.
+// A line that bears blades, turned bodies, or shoots that bear them: a frond, a leafy twig, a vine's
+// side shoot, a flower's spike, a fungus's stem under its cap.
 //
 // A fern's frond is a shoot of blades in two ranks; a tree fern's is a shoot of such shoots. The
 // members' sizes follow an outline, as a leaf's half width does, so a frond has a leaf's shape for
@@ -7,7 +8,12 @@ import { mulberry32, type Rng } from '../../util/noise.ts';
 import { type Bend, type Vec, GOLDEN, UP, along, axisAt, cross, dot, gauss, growAxis, mix, squareTo, turn, unit, vary } from './Axis.ts';
 import { type Bearing, type Blade, type Outline, addBlade, outline } from './Blade.ts';
 import type { GrownMesh } from './GrownMesh.ts';
+import { type Member, addAny } from './Ring.ts';
 import { addStem } from './Stem.ts';
+import { type Turned, addTurned } from './Turned.ts';
+
+/** What a shoot and a ring bear. */
+export type Part = Blade | Shoot | Turned;
 
 export interface Shoot {
 	kind: 'shoot';
@@ -16,10 +22,14 @@ export interface Shoot {
 	/** its line's radius at the foot and at the tip, metres */
 	radius: readonly [ number, number ];
 	surface: string;
+	/** the side of its surface's square tile, metres (0.05) */
+	tile?: number;
 	sides: number;
 	steps: number;
 	/** the groove along its face, as a share of the radius */
 	groove?: number;
+	/** the rings its fallen leaves left round it, or a cane's joints: how far apart, metres, and how far it stands out over each, as a share of the radius */
+	joints?: { every: number; depth: number };
 	bend?: Bend;
 	/** the share of its length without members, from the foot */
 	bare: number;
@@ -43,9 +53,12 @@ export interface Shoot {
 	light?: number;
 	/** members in two ranks: how far their lines swing round to the way down where the line lies on a slope, and their faces to the sky, 0 to 1 */
 	hang?: number;
-	member: Blade | Shoot;
-	/** whether a member ends it */
-	terminal?: boolean;
+	/** none: a bare line */
+	member?: Part;
+	/** whether a member ends it, or what else does: a flower, a head of leaves */
+	terminal?: boolean | Member;
+	/** it lies loose: its foot has broken off too */
+	loose?: boolean;
 	/** scales, hairs or thorns on its own line: how many, over which share of its length from the foot, and how far they stand off it, radians */
 	fur?: { member: Blade; count: number; over: number; angle: readonly [ number, number ] };
 	/** how much one member's place, direction and size differ from the next's */
@@ -62,9 +75,10 @@ export interface Shoot {
 	woody?: number;
 }
 
-export function addMember( mesh: GrownMesh, member: Blade | Shoot, foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, bearing: Bearing, rng: Rng ): void {
+export function addMember( mesh: GrownMesh, member: Part, foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, bearing: Bearing, rng: Rng ): void {
 
 	if ( member.kind === 'blade' ) addBlade( mesh, member, foot, toward, face, bearing, rng );
+	else if ( member.kind === 'turned' ) addTurned( mesh, member, foot, toward, face, bearing, rng );
 	else addShoot( mesh, member, foot, toward, face, bearing, rng );
 
 }
@@ -84,11 +98,23 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 	// (a smaller shoot is thinner by less than it is shorter)
 	const [ r0, r1 ] = shoot.radius, thick = bearing.size ** 0.7, radius = ( u: number ) => thick * mix( r0, r1, u ** 0.75 );
 	const own = rng(), age = bearing.age, aged = shoot.aged ?? 0;
-	const groove = shoot.groove ?? 0;
+	const groove = shoot.groove ?? 0, { joints } = shoot;
+	/** how far past the last joint a place is, 0 to 1: they stand a little askew, and no two as far apart */
+	const past = ( u: number, a: number ) => {
+
+		const q = u * length / joints!.every + 0.04 * Math.cos( a + own * 40 ) + 0.22 * Math.sin( u * length / joints!.every * 1.9 + own * 90 );
+		return q - Math.floor( q );
+
+	};
 	addStem( mesh.surface( shoot.surface ), axis, radius, shoot.sides, {
-		tone: ( u ) => [ Math.max( 0, Math.min( 1, age + ( shoot.woody ?? 0 ) * ( 1 - u ) ** 2 ) ), bearing.lightness, bearing.warmth, own ],
-		shape: groove > 0 ? ( a ) => 1 - groove * Math.exp( - ( ( ( a > Math.PI ? a - 2 * Math.PI : a ) / 0.55 ) ** 2 ) ) : undefined,
-		tile: 0.05, reach: bearing.reach, phase: bearing.phase,
+		tone: ( u ) => [ Math.max( 0, Math.min( 1, age + ( shoot.woody ?? 0 ) * ( 1 - u ) ** 2 + ( joints ? 0.3 * Math.exp( - past( u, 0 ) / 0.07 ) : 0 ) ) ), bearing.lightness, bearing.warmth, own ],
+		shape: groove > 0 || joints ? ( a, u ) => {
+
+			const f = joints ? past( u, a ) : 0;
+			return 1 - groove * Math.exp( - ( ( ( a > Math.PI ? a - 2 * Math.PI : a ) / 0.55 ) ** 2 ) ) + ( joints ? joints.depth * ( ( f < 0.05 ? f / 0.05 : 1 - ( f - 0.05 ) / 0.95 ) ** 2.6 - 0.25 ) : 0 );
+
+		} : undefined,
+		tile: shoot.tile ?? 0.05, rows: joints ? Math.max( shoot.steps, Math.round( length / joints.every * 14 ) ) : undefined, loose: shoot.loose, reach: bearing.reach, phase: bearing.phase,
 	} );
 
 	const { fur } = shoot, wild = mulberry32( Math.floor( own * 4294967296 ) );
@@ -100,7 +126,7 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 
 	}
 
-	const crowd = shoot.crowd ?? 1, count = shoot.count === 0 ? 0 : Math.max( 2, Math.round( shoot.count * bearing.size ** 0.35 ) ), narrow = shoot.narrow ?? 1;
+	const crowd = shoot.crowd ?? 1, { member } = shoot, count = shoot.count === 0 || ! member ? 0 : Math.max( 2, Math.round( shoot.count * bearing.size ** 0.35 ) ), narrow = shoot.narrow ?? 1;
 	const spin = rng() * 6.283, unrest = shoot.unrest ?? 0, swing = Array.from( { length: 8 }, () => rng() * 6.283 );
 	const gaps = Array.from( { length: shoot.harm ? Math.floor( - Math.log( 1 - rng() * 0.999 ) * shoot.harm + rng() * 0.5 ) : 0 }, () => ( { at: rng(), half: 0.015 + 0.07 * rng() ** 2, side: rng() < 0.5 ? 0 : 1, left: rng() < 0.6 ? 0 : 0.25 + 0.5 * rng() } ) );
 	/** a slow wave along each rank */
@@ -145,7 +171,7 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 			// (the edge toward the tip up, whichever side it stands on)
 			if ( tilt !== 0 ) n = turn( n, dir, tilt * ( dot( cross( dir, n ), at.t ) < 0 ? 1 : - 1 ) );
 			if ( lost ) continue;
-			addMember( mesh, shoot.member, along( at.p, dir, radius( u ) * 0.6 ), dir, n, {
+			addMember( mesh, member!, along( at.p, dir, radius( u ) * 0.6 ), dir, n, {
 				age: Math.max( 0, Math.min( 1, age + aged * at01 + gauss( rng ) * v * 0.12 ) ),
 				lightness: bearing.lightness, warmth: bearing.warmth,
 				reach: bearing.reach + u * length, phase: bearing.phase, size: s * bearing.size, broad: s ** narrow * bearing.broad, ahead: at.t,
@@ -156,8 +182,8 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 	}
 	if ( shoot.terminal ) {
 
-		const at = axisAt( axis, 1 ), s = Math.max( 0.35, outline( shoot.outline, 0.97 ) );
-		addMember( mesh, shoot.member, at.p, at.t, at.n, { age: Math.max( 0, Math.min( 1, age + aged ) ), lightness: bearing.lightness, warmth: bearing.warmth, reach: bearing.reach + length, phase: bearing.phase, size: s * bearing.size, broad: s ** narrow * bearing.broad, ahead: at.t }, rng );
+		const at = axisAt( axis, 1 ), end = shoot.terminal === true ? member : shoot.terminal, s = end === member ? Math.max( 0.35, outline( shoot.outline, 0.97 ) ) : 1;
+		if ( end ) addAny( mesh, end, at.p, at.t, at.n, { age: Math.max( 0, Math.min( 1, age + aged ) ), lightness: bearing.lightness, warmth: bearing.warmth, reach: bearing.reach + length, phase: bearing.phase, size: s * bearing.size, broad: s ** narrow * bearing.broad, ahead: at.t }, rng );
 
 	}
 

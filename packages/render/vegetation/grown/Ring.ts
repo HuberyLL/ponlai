@@ -5,15 +5,15 @@
 // differs is their numbers. Each leaf stands a golden angle on from the one before it.
 import { mulberry32, type Rng } from '../../util/noise.ts';
 import { type Vec, GOLDEN, along, cross, gauss, mix, squareTo, unit, vary } from './Axis.ts';
-import type { Bearing, Blade } from './Blade.ts';
+import type { Bearing } from './Blade.ts';
 import type { GrownMesh } from './GrownMesh.ts';
-import { type Shoot, addMember } from './Shoot.ts';
+import { type Part, addMember } from './Shoot.ts';
 
 /** Rings that share one middle: a rosette with its dead leaves under it. */
 export interface Cluster { kind: 'cluster'; rings: Ring[] }
 
 /** What a patch, a vine or a trunk may bear. */
-export type Member = Blade | Shoot | Ring | Cluster;
+export type Member = Part | Ring | Cluster;
 
 /** From the least to the most, or from the youngest leaf to the oldest. */
 export type Span = readonly [ number, number ];
@@ -22,7 +22,9 @@ export interface Ring {
 	kind: 'ring';
 	/** the least and the most */
 	count: Span;
-	member: Blade | Shoot;
+	/** the same angle from one to the next, as a flower's petals stand, not a leaf's golden one */
+	even?: boolean;
+	member: Part;
 	/** the angle over the level it stands at, radians (below 0 it hangs) */
 	rise: Span;
 	/** how the rise passes from the youngest's to the oldest's: above 1, most stand like the young */
@@ -55,7 +57,7 @@ export function addRing( mesh: GrownMesh, ring: Ring, at: Readonly<Vec>, up: Rea
 		// (each leaf draws from a stream of its own: a ring with one more leaf keeps the others)
 		const own = mulberry32( ( seed ^ Math.imul( i + 1, 0x9E3779B1 ) ) >>> 0 );
 		const q = count > 1 ? i / ( count - 1 ) : 0.5, old = Math.max( 0, Math.min( 1, q + gauss( own ) * v * 0.3 ) );
-		const a = spin + i * GOLDEN + gauss( own ) * v * 0.9;
+		const a = spin + i * ( ring.even ? 2 * Math.PI / count : GOLDEN ) + gauss( own ) * v * 0.9;
 		if ( ring.gap && Math.cos( a - ring.gap.toward ) > Math.cos( Math.PI * ring.gap.share ) ) continue;
 		const out: Vec = unit( along( [ x[ 0 ] * Math.cos( a ), x[ 1 ] * Math.cos( a ), x[ 2 ] * Math.cos( a ) ], z, Math.sin( a ) ) );
 		const rise = mix( ring.rise[ 0 ], ring.rise[ 1 ], old ** ( ring.open ?? 1 ) ) + gauss( own ) * v * 0.35;

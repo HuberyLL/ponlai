@@ -2,14 +2,15 @@
 // same plant.
 //
 // The ways of growing (`habit`) are a clump from the ground, one stem with rings of leaves, a
-// branched tree, what hangs or climbs, and a patch of small things over the ground (a sward, herbs,
-// moss, fallen leaves). They are put together from the same parts: lines (Axis.ts), stems, blades,
+// branched tree, great roots, what hangs or climbs, and a patch of small things over the ground (a
+// sward, herbs, moss, fallen leaves). They are put together from the same parts: lines (Axis.ts), stems, blades,
 // shoots and rings.
 import { mulberry32 } from '../../util/noise.ts';
 import { GOLDEN, type Vec, gauss, mix, vary } from './Axis.ts';
 import { GrownMesh, PLACE } from './GrownMesh.ts';
 import { type Patch, growPatch } from './Patch.ts';
 import { type Ring, type Span, addRing } from './Ring.ts';
+import { type Rooted, growRoots } from './Roots.ts';
 import type { Surface } from './Surface.ts';
 import { type Branched, growTree } from './Tree.ts';
 import { type Trunk, growTrunk } from './Trunk.ts';
@@ -26,7 +27,7 @@ export interface Clump {
 	vary?: number;
 }
 
-export type PlantNumbers = { name: string; surfaces: Record<string, Surface> } & ( Clump | Trunk | Branched | Hanging | Patch );
+export type PlantNumbers = { name: string; surfaces: Record<string, Surface> } & ( Clump | Trunk | Branched | Rooted | Hanging | Patch );
 
 export interface GrownPlant {
 	name: string;
@@ -58,6 +59,7 @@ export function growPlant( numbers: PlantNumbers, seed: number ): GrownPlant {
 		case 'clump': growClump( mesh, numbers, seed ); break;
 		case 'trunk': growTrunk( mesh, numbers, seed ); break;
 		case 'branched': growTree( mesh, numbers, seed ); break;
+		case 'roots': numbers.roots.forEach( ( q, k ) => growRoots( mesh, q, ( h ) => ( { p: [ 0, h, 0 ], r: 0.05 } ), ( Math.imul( seed, 0x9E3779B1 ) ^ Math.imul( k + 1, 0xC2B2AE35 ) ) >>> 0 ) ); break;
 		case 'hanging': growHanging( mesh, numbers, seed ); break;
 		case 'patch': growPatch( mesh, numbers, seed ); break;
 

@@ -32,8 +32,8 @@ const SIDE: Shoot = {
 const SPRAY: Shoot = { ...PINNATE_SPRAY, length: 0.46, count: 5, member: SIDE };
 
 const LEAVES: Sheet = {
-	kind: 'sheet', ages: [ [ 0.17, 0.145, 0.042 ], [ 0.092, 0.122, 0.022 ], [ 0.045, 0.08, 0.016 ], [ 0.16, 0.14, 0.026 ], [ 0.24, 0.1, 0.04 ], [ 0.1, 0.06, 0.035 ] ],
-	through: [ 1.9, 1.85, 0.4 ], share: 0.48, gloss: 0.58, shine: 0.16, matt: 0.75, pale: 1.08,
+	kind: 'sheet', ages: [ [ 0.145, 0.15, 0.036 ], [ 0.082, 0.122, 0.022 ], [ 0.044, 0.081, 0.017 ], [ 0.145, 0.138, 0.026 ], [ 0.22, 0.1, 0.04 ], [ 0.1, 0.06, 0.035 ] ],
+	through: [ 1.4, 1.8, 0.4 ], share: 0.48, gloss: 0.58, shine: 0.16, matt: 0.75, pale: 1.08,
 	paint: { veins: 'pinnate', outline: OUTLINE, aspect: 3.0, pairs: 9, climb: 0.75, swing: 1, net: 30, midrib: 0.05, quilt: 0.7, spots: 2, tiles: 4, size: 256 }, relief: 0.0006, mottle: 0.16, vein: [ 1.3, 1.2, 1.15 ],
 };
 const TWIG: Rind = {
@@ -52,7 +52,7 @@ export const CANOPY_TREE = {
 	surface: 'bark', age: [ 0.8, 0.45 ], flare: { by: 0.9, over: 0.55, roots: 5 }, relief: { across: 11, depth: 0.012, run: 0.4, broken: 0.8, fine: 0.012 },
 	// (the moss keeps to the stems and the thick limbs: thin ones dry too fast)
 	dress: [ { member: MOSS_STEM, repeat: 24, per: 420, girth: 0.2, slant: [ - 0.4, 0.9 ], top: 0.8, size: [ 0.8, 2 ], age: [ 0.3, 0.7 ], stands: { over: 0.5, share: 0.42 } } ],
-	spray: { shoot: PINNATE_SPRAY, variants: 9, size: [ 0.45, 1.05 ], below: 0.04, share: 1, per: 1, out: 0.6, sky: 0.9, age: [ 0.2, 0.6 ] }, shade: 30,
+	spray: { shoot: PINNATE_SPRAY, variants: 9, size: [ 0.45, 1.05 ], below: 0.04, share: 1, per: 1, out: 0.6, sky: 0.9, age: [ 0.36, 0.64 ] }, shade: 30,
 	surfaces: { leaf: { ...LEAVES, gloss: 0.68, shine: 0.07, paint: { ...LEAVES.paint, outline: LEAFLET_OUTLINE, aspect: 3.85 } }, ...WOOD },
 } satisfies PlantNumbers;
 export const LAUREL_TREE: PlantNumbers = {
