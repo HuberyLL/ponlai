@@ -5,7 +5,7 @@
 //
 // The exposure follows the sky's brightness as a camera's does: under one kind of light the sky's mean
 // times the exposure is nearly one number ( mean ). What is brighter or darker than that is taken back by
-// FOLLOW of it, so a dark hour stays darker than a bright one. A lens opens no wider than `most`, so a
+// a share of it ( follow ), so a dark hour stays darker than a bright one. A lens opens no wider than `most`, so a
 // night without a cloud stays black.
 import { along, lens, step } from './Hours.ts';
 
@@ -40,7 +40,7 @@ export interface Grade {
  * `hard`: how many times harder the print is where there is light enough for it: a storm is as dark as it is to be already.
  * `grey`: the balance of the colours, on top of the other, where there is not: a storm is greyer than a grey day
  */
-interface Light extends Grade { mean: number; most: number; least: number; gives: number; hard: number; grey: Three }
+interface Light extends Grade { mean: number; follow: number; most: number; least: number; gives: number; hard: number; grey: Three }
 export interface Tone extends Light {
 	/** the share of the night in it; and in its exposure, which goes over to the great moon's light sooner */
 	night: number;
@@ -51,10 +51,9 @@ export interface Tone extends Light {
 	bare: number;
 }
 
-const FOLLOW = 0.75;
 /** The white of the finished picture, whatever the light. */
 export const WHITE = [ 0.965, 0.965, 0.962 ] as const;
-const PLAIN: Light = { mean: 1, most: 9, least: - 20, gives: 0, hard: 1, grey: [ 1, 1, 1 ], ev: 3, wb: [ 1, 1, 1 ], bloom: 0.05, cyan: 0, deep: 0, pale: 0, con: 1, dusk: 1, rods: [ 1, 1, 1 ], own: 0, from: 0.16, to: 1.55, keen: 0, gold: 0 };
+const PLAIN: Light = { mean: 1, follow: 0.75, most: 9, least: - 20, gives: 0, hard: 1, grey: [ 1, 1, 1 ], ev: 3, wb: [ 1, 1, 1 ], bloom: 0.05, cyan: 0, deep: 0, pale: 0, con: 1, dusk: 1, rods: [ 1, 1, 1 ], own: 0, from: 0.16, to: 1.55, keen: 0, gold: 0 };
 const CLEAR: Light = { ...PLAIN, mean: 1.25, ev: 2.92, wb: [ 0.892, 1.014, 1.126 ], deep: 0.107, con: 1.076 };
 const BROKEN: Light = { ...PLAIN, mean: 1.08, ev: 3.02, wb: [ 0.61, 1, 1.24 ], cyan: 0.09, pale: 0.06, con: 1.09 };
 // The light under a closed sky differs little from place to place: a harder print ( dusk ) gives it back its lights and darks, the whites
@@ -74,7 +73,7 @@ const DIM: Light = { ...CLOSED, most: 13.5, hard: 1, grey: PLAIN.grey, mean: 0.2
 // wider where the moon is behind it, and only under a closed one does it open further; what is dim is deep blue, what is bright has its own colour
 const NIGHT: Light = { ...PLAIN, mean: 0.06, most: 3.3, least: 2.52, ev: 2.52, rods: [ 0.128, 0.934, 4.22 ], own: 0.85, to: 1.1, keen: 22, pale: 0.045, con: 0.98, dusk: 1.18, bloom: 0.1 };
 // the same under a closed sky: no disc and no bright rim in it, so its even blue has to be brighter, and it is a calmer one. A storm is darker still, and the lens opens for it
-const SHUT: Light = { ...NIGHT, mean: 0.15, most: 8.4, rods: [ 0.32, 1, 2.5 ] };
+const SHUT: Light = { ...NIGHT, mean: 0.083, follow: 1, most: 10, rods: [ 0.32, 1, 2.5 ] };
 // how far a lens opens at most, by the sun's height: a little further than under the plain sky of that hour. Thick cloud with a strip of light under it stays dark, and the strip stays light
 const HOUR = [ [ - 5, 12 ], [ - 3.5, 8.2 ], [ - 2.4, 7.3 ], [ 0, 5.8 ], [ 1, 5.3 ], [ 3.5, 4.6 ], [ 7, 4.1 ], [ 9, 3.8 ], [ 17, 3.65 ] ] as const;
 // and under a closed one, through which so much less comes the lower the sun stands
@@ -108,9 +107,9 @@ export function tone( high: number, open: number ): Tone {
 
 }
 
-function set( { mean, most, least, gives, hard, grey, ...grade }: Light, bright: number ): Grade {
+function set( { mean, follow, most, least, gives, hard, grey, ...grade }: Light, bright: number ): Grade {
 
-	const has = Math.max( bright * 2 ** grade.ev, 1e-6 ), needs = grade.ev - FOLLOW * Math.log2( has / mean );
+	const has = Math.max( bright * 2 ** grade.ev, 1e-6 ), needs = grade.ev - follow * Math.log2( has / mean );
 	const ev = Math.max( needs > most ? most + ( needs - most ) * gives : needs, least ), light = step( 0.2, 0.36, bright * 2 ** ev );
 	const [ r, g, b ] = grade.wb.map( ( v, c ) => v * grey[ c ] ** ( 1 - light ) );
 	return { ...grade, ev, wb: [ r, g, b ], dusk: grade.dusk * ( 1 + ( hard - 1 ) * light ) };
