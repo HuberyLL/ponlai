@@ -358,11 +358,25 @@ export class Mass {
 
 	}
 
+	/** The place by which one of the largest blocks is judged: its middle; but of a column, taller than it is wide, that comes
+	 * out at the body's top, a place near its foot. The foot stays and the head breaks off into the smaller blocks, else a low
+	 * rock would lose half a column of its height, or all but one block that is left standing on the edge. */
+	private seat( block: number ): Float64Array {
+
+		const c = this.middle( block ), [ su, sv, sw ] = this.numbers.cuts[ 0 ].size, wide = Math.max( su, sv );
+		if ( ! ( su > 0 ) || sw <= wide ) return c;
+		const [ x, y, z ] = c, f = this.frames, e = 0.05 * wide, out = this.body( x, y, z ), gx = this.body( x + e, y, z ) - out, gy = this.body( x, y + e, z ) - out, gz = this.body( x, y, z + e ) - out;
+		if ( f[ 6 ] * gx + f[ 7 ] * gy + f[ 8 ] * gz < 0.6 * Math.hypot( gx, gy, gz ) ) return c;
+		const down = Math.max( 0, this.bounds[ block * 6 + 5 ] - this.bounds[ block * 6 + 4 ] - wide ) / 2;
+		return new Float64Array( [ x - f[ 6 ] * down, y - f[ 7 ] * down, z - f[ 8 ] * down ] );
+
+	}
+
 	private decide( block: number ): boolean {
 
 		const level = this.levels[ block ], cut = this.numbers.cuts[ level ];
 		if ( level === 0 && this.beds ) return false;
-		const c = this.middle( block ), over = this.stands( block, cut, c[ 0 ], c[ 1 ], c[ 2 ] );
+		const c = level === 0 ? this.seat( block ) : this.middle( block ), over = this.stands( block, cut, c[ 0 ], c[ 1 ], c[ 2 ] );
 		return over > 0 && ( level === 0 ? this.open( block, cut, c, cut.held ?? 8 ) : level === 1 ? this.free( block, cut, c, over ) : this.edge( block ) ) && ! ( cut.pressed && this.under( block ) );
 
 	}
@@ -411,7 +425,7 @@ export class Mass {
 		}
 		Object.assign( this.border, border );
 		if ( next === block || steps === 0 ) return false;
-		const d = this.middle( next );
+		const d = this.seat( next );
 		return this.stands( next, cut, d[ 0 ], d[ 1 ], d[ 2 ] ) > 0 && this.open( next, cut, d, steps - 1 );
 
 	}

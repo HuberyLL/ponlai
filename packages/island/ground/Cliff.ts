@@ -31,7 +31,7 @@ export const CLIFF: GroundNumbers = {
 			dip: 0.12, toward: 0.9, joints: [ 0.3, 1.95 ], plumb: true, warp: [ [ 42, 3.4, 2.8 ], [ 13, 0.5, 0.45 ], [ 4, 0.09, 0.09 ] ],
 			// great columns, some of them gone from top to foot: the gullies; then lesser ones, that notch the edges, and the blocks these break into
 			cuts: [
-				{ size: [ 7, 5.5, 22 ], uneven: 0.95, joined: 0.25, turn: 0, lean: 0.05, ragged: true, ends: true, proud: 0, loose: 0.7, wander: [ 0.9, 20 ], open: [ 0, 0.5 ] },
+				{ size: [ 7, 5.5, 22 ], uneven: 0.95, joined: 0.25, turn: 0, lean: 0.05, ragged: true, ends: true, proud: 0, loose: 0.7, wander: [ 0.9, 20 ], open: [ 0, 0.5 ], pressed: true },
 				{ size: [ 2.6, 2.2, 3.4 ], uneven: 0.95, joined: 0.3, turn: 0.12, lean: 0.06, ragged: true, ends: true, proud: 0.9, loose: 0.35, wander: [ 0.9, 10 ], open: [ 0.03, 0.07 ], pressed: true },
 				{ size: [ 0.95, 0.75, 0.9 ], uneven: 0.95, joined: 0.3, turn: 0.4, lean: 0.2, ragged: true, ends: true, proud: 0.34, loose: 0.05, wander: [ 0.22, 5 ], open: [ 0, 0.02 ], pressed: true },
 			],
