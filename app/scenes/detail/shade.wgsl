@@ -1,19 +1,7 @@
-// needs: format.wgsl
-// The detail page's light: one sun and a sky of 32 ways, each with its own picture of what stands before it. Plain on
+// needs: format.wgsl, wind.wgsl, ask.wgsl, spread.wgsl, scene.wgsl
+// The detail page's light: one sun and a sky of 32 ways, each with its own pictures of what stands before it (Lights.ts). Plain on
 // purpose: it is there to compare two ways to draw a thing, and both get the same.
 
-struct Scene {
-	toClip: mat4x4f,
-	eye: vec4f,            // w: the turn, a number of this picture's own
-	corner: vec4f,         // the line of sight through the picture's upper left corner, one pixel to the right, one down
-	right: vec4f,
-	down: vec4f,
-	sun: vec4f,            // w: how wide its picture's pixels are, metres
-	sunlight: vec4f,       // w: how high the ground lies
-	middle: vec4f,         // what the pictures from afar are taken round; w: how far they reach
-	size: vec4f,           // the picture's; which ones of the ways of the sky this turn asks, and how many turns there are
-}
-struct Way { to: vec4f, across: vec4f, up: vec4f, light: vec4f }
 struct Skin {
 	ages: array<vec4f, 6>, // w: what it is, how high its relief is, how far spots push its age, its picture's layer, how pale its back is, what part of the light it lets through
 	through: vec4f,
@@ -28,12 +16,13 @@ struct Skin {
 @group( 0 ) @binding( 5 ) var<storage, read> triangles: array<u32>;
 @group( 0 ) @binding( 6 ) var<storage, read_write> light: array<vec4f>;
 @group( 1 ) @binding( 0 ) var ids: texture_2d<u32>;
-@group( 1 ) @binding( 1 ) var sunMap: texture_depth_2d;
+@group( 1 ) @binding( 1 ) var sunMaps: texture_depth_2d_array;
 @group( 1 ) @binding( 2 ) var skyMaps: texture_depth_2d_array;
 @group( 1 ) @binding( 3 ) var sheets: texture_2d_array<f32>;
 @group( 1 ) @binding( 4 ) var weave: sampler;
 @group( 1 ) @binding( 5 ) var<uniform> skins: array<Skin, 128>;
 @group( 1 ) @binding( 6 ) var<uniform> ways: array<Way, 33>;      // the sky's, and the sun's last
+@group( 1 ) @binding( 7 ) var<uniform> squares: array<vec4f, 76>;      // two for each way of the sky, the sun's: where the middle lies across and up, half how wide, how wide a pixel; 0 for none
 
 const SHEET = 1u;
 const STEM = 2u;
@@ -58,20 +47,27 @@ fn skyLight( to: vec3f ) -> vec3f {
 
 }
 
-/** What a place gets of a light far away, by the picture taken from there. */
-fn reaches( place: vec3f, n: vec3f, k: u32, chance: vec2f ) -> f32 {
+/** What a place gets of a light far away, by the picture taken from there. `moved`: how far the surface that is seen may be from where it is, metres; the one that casts may be half a pixel of its picture off: nothing shades itself for either. */
+fn reaches( place: vec3f, n: vec3f, k: u32, chance: vec2f, moved: f32 ) -> f32 {
 
 	let w = ways[ k ];
-	let side = f32( select( textureDimensions( skyMaps ).x, textureDimensions( sunMap ).x, k == 32 ) );
-	let texel = 2 * scene.middle.w / side;
-	let near = place + n * texel * 0.7 - scene.middle.xyz;
-	let at = vec2f( dot( near, w.across.xyz ), - dot( near, w.up.xyz ) ) / scene.middle.w * 0.5 + 0.5;
-	if ( any( at < vec2f( 0 ) ) || any( at > vec2f( 1 ) ) ) { return 1; }
-	// (what lies behind all that stands there is not behind the picture's empty places)
-	let deep = max( 0.5 + ( dot( near, w.to.xyz ) + 1.5 * texel ) / ( 2 * scene.middle.w ), 0 );
-	let p = vec2i( clamp( at * side + chance - 0.5, vec2f( 0 ), vec2f( side - 1 ) ) );
-	if ( k == 32 ) { return select( 0.0, 1.0, textureLoad( sunMap, p, 0 ) <= deep ); }
-	return select( 0.0, 1.0, textureLoad( skyMaps, p, k, 0 ) <= deep );
+	let first = select( k * 2, 64, k == 32 );
+	for ( var i = first; i < select( first + 2, 76, k == 32 ); i ++ ) {
+
+		let square = squares[ i ];
+		if ( square.z == 0 ) { continue; }
+		let near = place + n * ( square.w * 1.2 + moved );
+		let at = ( vec2f( dot( near, w.across.xyz ), dot( near, w.up.xyz ) ) - square.xy ) / square.z;
+		if ( any( abs( at ) > vec2f( 0.995 ) ) ) { continue; }
+		// (what lies behind all that stands there is not behind the picture's empty places)
+		let deep = max( 0.5 + ( dot( near - scene.middle.xyz, w.to.xyz ) + 1.5 * square.w ) / ( 2 * scene.middle.w ), 0 );
+		let side = 2 * square.z / square.w;
+		let p = vec2i( clamp( ( vec2f( at.x, - at.y ) * 0.5 + 0.5 ) * side + chance - 0.5, vec2f( 0 ), vec2f( side - 1 ) ) );
+		if ( k == 32 ) { return select( 0.0, 1.0, textureLoad( sunMaps, p, i - 64, 0 ) <= deep ); }
+		return select( 0.0, 1.0, textureLoad( skyMaps, p, i, 0 ) <= deep );
+
+	}
+	return 1;
 
 }
 
@@ -116,7 +112,7 @@ fn painted( i: Asked, face: f32 ) -> Paint {
 
 			let u = select( 0u, 2u, k == 0 );
 			let v = select( 1u, 2u, k == 1 );
-			let q = vec2f( i.place[ u ], i.place[ v ] ) / s.rough.w;
+			let q = vec2f( i.rest[ u ], i.rest[ v ] ) / s.rough.w;
 			let x = vec2f( i.dx[ u ], i.dx[ v ] ) / s.rough.w;
 			let y = vec2f( i.dy[ u ], i.dy[ v ] ) / s.rough.w;
 			let here = textureSampleGrad( sheets, weave, q, layer, x, y ).xy;
@@ -199,7 +195,7 @@ fn ground( place: vec3f ) -> vec3f {
 			let l = ways[ which ];
 			// (what lies a hair above the surface on the light's side)
 			let off = select( - a.flat_, a.flat_, dot( a.flat_, l.to.xyz ) > 0 );
-			let open = reaches( a.place, off, which, chance.yx );
+			let open = reaches( select( a.rest, a.place, k == 2 ), off, which, chance.yx, 1.5 * far * length( scene.right.xyz ) );
 			if ( open == 0 ) { continue; }
 			var got: vec3f;
 			if ( p.sheet ) {
@@ -221,7 +217,7 @@ fn ground( place: vec3f ) -> vec3f {
 
 			let which = select( first * 2 + k, 32, k == 2 );
 			let l = ways[ which ];
-			if ( l.to.y > 0 ) { got += l.light.rgb * l.to.y * reaches( place, vec3f( 0, 1, 0 ), which, chance.yx ); }
+			if ( l.to.y > 0 ) { got += l.light.rgb * l.to.y * reaches( place, vec3f( 0, 1, 0 ), which, chance.yx, 1.5 * toGround * length( scene.right.xyz ) ); }
 
 		}
 		colour = mix( skyLight( vec3f( 0 ) ), c * got, exp( - toGround / 900 ) );

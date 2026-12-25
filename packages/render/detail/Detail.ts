@@ -3,15 +3,21 @@
 // Nothing is remembered from one frame to the next: the same things and the same view give the same picture.
 import type { Packed } from './Pack.ts';
 import { PLACE } from './Pack.ts';
-import { BUFFER, TEXTURE, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
+import asked from './asked.wgsl?raw';
 import draw from './draw.wgsl?raw';
 import farthest from './farthest.wgsl?raw';
 import format from './format.wgsl?raw';
 import rounds from './rounds.wgsl?raw';
+import still from './still.wgsl?raw';
 import walk from './walk.wgsl?raw';
 
 /** the deepest a tree of trees is walked */
 const ROUNDS = 20;
+
+/** How things move: a file in the place of still.wgsl, what it reads, and how far it takes anything from where it rests, metres. */
+export interface Motion { code: string; bindings: Bindings; strays: number }
+export const STILL: Motion = { code: still, bindings: {}, strays: 0 };
 
 /** What stands in the world: which thing, the three rows of its matrix. */
 export interface Standing { root: number; rows: ArrayLike<number> }
@@ -24,14 +30,19 @@ export interface Seen {
 	focal: number;
 	/** how far a surface may lie from the finest, pixels; 0 draws the finest */
 	limit: number;
+	/** a surface that lies no farther from the finest than this, metres, is fine enough wherever it is */
+	flat?: number;
 	near?: number;
 }
 
 /** What a picture shows, and through which matrix it was seen: what stands behind it is left out. */
-export interface Hiding { by: Depths; matrix: ArrayLike<number>; /** how wide and high a metre is at a metre's distance, of half the picture */ wide: readonly [ number, number ] }
+export interface Hiding { by: Depths; matrix: ArrayLike<number>; /** how wide and high a metre is, of half the picture, at a metre's distance if it was not taken from afar */ wide: readonly [ number, number ]; /** taken from afar: how much of its depth a metre is */ deep?: number }
 
 /** How many of each fit: nodes waiting in a round, blocks picked in one go, places, and what waits for the second go. */
 export interface Room { queue: number; picks: number; places: number; late?: number }
+
+/** Which parts of a picture are asked (asked.wgsl): a buffer with the depths, and where this picture's begin, how many a side there are, and how many pixels each is wide. */
+export interface Wanted { wanted: GpuBuffer; begins: number; tiles: number; pixels: number }
 
 /** The farthest depth of every 2 x 2 pixels of a picture, of every 4 x 4, and so on. */
 export class Depths {
@@ -39,10 +50,14 @@ export class Depths {
 	readonly texture: GpuTexture;
 	readonly width: number;
 	readonly height: number;
+	/** it is asked only in parts, and the rest is as good as hidden */
+	private readonly wanted?: Wanted;
 	private readonly views: GpuView[];
 	private readonly step: ComputeStep;
+	private readonly first: ComputeStep;
+	private readonly asks: GpuBuffer;
 
-	constructor( kit: Kit, width: number, height: number ) {
+	constructor( kit: Kit, width: number, height: number, wanted?: Wanted ) {
 
 		// (sides that are powers of two halve without a rest)
 		const w = 2 ** Math.ceil( Math.log2( Math.max( 2, width ) / 2 ) ), h = 2 ** Math.ceil( Math.log2( Math.max( 2, height ) / 2 ) ), levels = Math.log2( Math.max( w, h ) ) + 1;
@@ -51,13 +66,18 @@ export class Depths {
 		this.texture = kit.texture( 'farthest', 'r32float', [ w, h ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '2d', levels );
 		this.views = Array.from( { length: levels }, ( _, k ) => this.texture.createView( { baseMipLevel: k, mipLevelCount: 1 } ) );
 		this.step = kit.compute( 'farthest', farthest );
+		this.first = kit.compute( 'asked', asked );
+		this.wanted = wanted;
+		this.asks = kit.uniform( 'asks', Uint32Array.of( wanted?.begins ?? 0, wanted?.tiles ?? 0, wanted?.pixels ?? 1, 0 ) );
 
 	}
 
-	take( encoder: Encoder, depth: GpuTexture ): void {
+	/** From a depth picture, or one layer of several. */
+	take( encoder: Encoder, depth: GpuTexture | { texture: GpuTexture; view: GpuView } ): void {
 
 		const pass = encoder.beginComputePass( { label: 'farthest' } );
-		this.views.forEach( ( view, k ) => this.step.run( pass, { before: k === 0 ? depth : { texture: this.texture, view: this.views[ k - 1 ] }, after: { texture: this.texture, view } }, Math.ceil( this.texture.width / 2 ** k / 8 ), Math.ceil( this.texture.height / 2 ** k / 8 ) ) );
+		if ( this.wanted ) this.first.run( pass, { asks: this.asks, wanted: this.wanted.wanted, shown: depth, after: { texture: this.texture, view: this.views[ 0 ] } }, Math.ceil( this.texture.width / 8 ), Math.ceil( this.texture.height / 8 ) );
+		this.views.forEach( ( view, k ) => k === 0 && this.wanted ? undefined : this.step.run( pass, { before: k === 0 ? depth : { texture: this.texture, view: this.views[ k - 1 ] }, after: { texture: this.texture, view } }, Math.ceil( this.texture.width / 2 ** k / 8 ), Math.ceil( this.texture.height / 2 ** k / 8 ) ) );
 		pass.end();
 
 	}
@@ -123,10 +143,12 @@ export class Detail {
 	private readonly steps: Record<'begin' | 'resume' | 'round' | 'finish' | 'walk' | 'again', ComputeStep>;
 	private readonly drawn = new Map<string, RenderStep>();
 	private readonly nothing: GpuTexture;
+	private readonly motion: Motion;
 
-	constructor( kit: Kit, packed: Packed ) {
+	constructor( kit: Kit, packed: Packed, motion = STILL ) {
 
 		this.kit = kit;
+		this.motion = motion;
 		this.packed = packed;
 		this.nodes = kit.filled( 'nodes', new Uint8Array( packed.nodes ) );
 		this.blocks = kit.filled( 'blocks', new Uint8Array( packed.blocks ) );
@@ -169,6 +191,7 @@ export class Detail {
 		for ( let k = 0; k < 6; k ++ ) w.set( seen.planes ? Array.from( { length: 4 }, ( _, i ) => seen.planes![ k * 4 + i ] ) : [ 0, 0, 0, 1 ], k * 4 );
 		w.set( [ seen.eye[ 0 ], seen.eye[ 1 ], seen.eye[ 2 ], seen.focal, seen.limit, seen.near ?? 0.05 ], 24 );
 		new Uint32Array( data ).set( [ room.queue, room.picks, room.places, behind ? go : 0, go === 2 ? room.picks : 0, 2 * room.picks, room.late ], 30 );
+		w.set( [ this.motion.strays, seen.flat ?? 0, behind?.deep ?? 0 ], 37 );
 		if ( behind ) {
 
 			w.set( behind.matrix, 40 );
@@ -202,8 +225,8 @@ export class Detail {
 	draw( pass: RenderPass, of: Picks, look: GpuBuffer, ids: boolean, go: 1 | 2 = 1, bias = { depthBias: 0, depthBiasSlopeScale: 0 } ): void {
 
 		const key = JSON.stringify( [ ids, bias ] );
-		if ( ! this.drawn.has( key ) ) this.drawn.set( key, this.kit.render( 'draw blocks', format + draw, { fragment: ids ? 'fs' : null, targets: ids ? [ { format: 'r32uint' } ] : undefined, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', ...bias } } ) );
-		this.drawn.get( key )!.set( pass, { look, blocks: this.blocks, places: of.places, picks: of.picks, corners: this.corners, triangles: this.triangles, sheets: this.sheets } );
+		if ( ! this.drawn.has( key ) ) this.drawn.set( key, this.kit.render( 'draw blocks', format + this.motion.code + draw, { fragment: ids ? 'fs' : null, targets: ids ? [ { format: 'r32uint' } ] : undefined, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', ...bias } } ) );
+		this.drawn.get( key )!.set( pass, { look, blocks: this.blocks, places: of.places, picks: of.picks, corners: this.corners, triangles: this.triangles, sheets: this.sheets, ...this.motion.bindings } );
 		pass.drawIndirect( of.args[ go - 1 ], 16 );
 
 	}
@@ -213,7 +236,7 @@ export class Detail {
 /** The pictures `draw` draws into. */
 export function idTarget( kit: Kit, width: number, height: number ): { ids: GpuTexture; depth: GpuTexture; idView: GpuView; depthView: GpuView } {
 
-	const ids = kit.texture( 'ids', 'r32uint', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED ), depth = kit.texture( 'depth', 'depth32float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED );
+	const ids = kit.texture( 'ids', 'r32uint', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED | TEXTURE.COPY_SRC ), depth = kit.texture( 'depth', 'depth32float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 	return { ids, depth, idView: ids.createView(), depthView: depth.createView() };
 
 }

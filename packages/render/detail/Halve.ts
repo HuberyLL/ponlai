@@ -8,6 +8,7 @@ import { simplifier } from './Meshopt.ts';
 const S = CORNER.size;
 /** the attributes that steer it and move with it: the way it faces, uv, tones */
 const STEERS = CORNER.sway - CORNER.normal;
+const TURN = 16, TONE = 24, MOST = 0.45;
 
 export interface Halved extends Mesh {
 	/** how far the surface has moved, metres */
@@ -38,8 +39,8 @@ export function compact( { corners, index, material }: Mesh ): Halved {
 
 }
 
-/** `m` holds only corners it uses (`compact`). */
-export function halve( m: Mesh, locked: Uint8Array, target: number ): Halved {
+/** `m` holds only corners it uses (`compact`). `bare`: what its corners carry hardly counts, so the error is its shape's, to be held against a merge's (Merge.ts). */
+export function halve( m: Mesh, locked: Uint8Array, target: number, bare = false ): Halved {
 
 	const n = m.corners.length / S, places = new Float32Array( n * 3 ), attributes = new Float32Array( n * STEERS );
 	const lo = [ Infinity, Infinity, Infinity ], hi = [ - Infinity, - Infinity, - Infinity ];
@@ -51,10 +52,13 @@ export function halve( m: Mesh, locked: Uint8Array, target: number ): Halved {
 
 	}
 	for ( let i = 0; i < n; i ++ ) for ( let k = 0; k < STEERS; k ++ ) attributes[ i * STEERS + k ] = m.corners[ i * S + CORNER.normal + k ];
-	// A bump that changes the way a surface faces is seen when it is as wide as a pixel, however flat it is. So a turn by 1
-	// counts as a move by about the length of an edge; the simplifier takes weights against the size of what it is given.
+	// A bump or a stain is seen when it is as wide as a pixel, however flat it is and however faint. So what a corner carries
+	// counts by the length of an edge, a turn by 1 / TURN or a tone by 1 / TONE as much as a move by a whole one; and since
+	// what is narrower than a pixel is seen by its mean, that error is no larger than a share of the edge (Kapoulkine's
+	// meshoptimizer limits all errors so; here the shape's own, `bare`, is not, or loose leaves would leave too early).
+	// The simplifier takes weights against the size of what it is given.
 	const edge = Math.sqrt( areaOf( m ) / ( m.index.length / 3 ) * 2 ), size = Math.max( hi[ 0 ] - lo[ 0 ], hi[ 1 ] - lo[ 1 ], hi[ 2 ] - lo[ 2 ], 1e-9 ), w = edge / size;
-	const weights = [ w, w, w, w * 0.2, w * 0.2, w, w, w, w * 0.5 ];
+	const turn = w * ( bare ? 1 : TURN ), tone = w * ( bare ? 1 : TONE ), weights = [ turn, turn, turn, w * 0.2, w * 0.2, tone, tone, tone, tone / 2 ];
 	// (triangles of several materials: each is thinned by itself, the others' edges held)
 	const kinds = new Set( m.material ), index: number[] = [], material: number[] = [];
 	let error = 0;
@@ -81,7 +85,7 @@ export function halve( m: Mesh, locked: Uint8Array, target: number ): Halved {
 
 	}
 	const out = compact( { corners, index: Uint32Array.from( index ), material: Uint8Array.from( material ) } );
-	out.error = error;
+	out.error = bare ? error : Math.max( Math.min( error, edge * MOST ), halve( m, locked, target, true ).error );
 	return out;
 
 }

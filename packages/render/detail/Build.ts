@@ -407,7 +407,7 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 			return before === 0 ? 1 : hidden( corners, index, ( t ) => sheets[ material[ t ] ], ball, ball[ 3 ] * 1.05, cell ) / before;
 
 		};
-		interface Way { corners: Float32Array; index: Uint32Array; material: Uint8Array; error: number; spots: ( corner: number ) => number; hides: number; merged: boolean }
+		interface Way { corners: Float32Array; index: Uint32Array; material: Uint8Array; error: number; /** its shape's alone, for the choice */ shape: number; spots: ( corner: number ) => number; hides: number; merged: boolean }
 		const ways: Way[] = [];
 		const halved = halve( m, locked, target ), little = halved.index.length / 3 <= n * STUCK && halved.index.length > 0;
 		if ( little ) {
@@ -437,12 +437,12 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 				share = hides( corners, halved.index, halved.material );
 
 			}
-			ways.push( { corners, index: halved.index, material: halved.material, error: halved.error, spots: ( c ) => spots[ halved.was[ c ] ], hides: share, merged: false } );
+			ways.push( { corners, index: halved.index, material: halved.material, error: halved.error, shape: free ? halve( m, locked, target, true ).error : 0, spots: ( c ) => spots[ halved.was[ c ] ], hides: share, merged: false } );
 
 		}
 		// (stand-ins lie about as far from what they stand for as they are from one another)
 		const lossy = ways.length === 0 || Math.abs( ways[ 0 ].hides - 1 ) > 0.02;
-		if ( free ? lossy || ways[ 0 ].error > 0.2 * spacing : ! little && ! patient ) {
+		if ( free ? lossy || ways[ 0 ].shape > 0.2 * spacing : ! little && ! patient ) {
 
 			const j = merge( m, sheets, target, Math.imul( seed, 0x9E3779B1 ) ^ groups.length );
 			let share = hides( j.corners, j.index, j.material ), by = 1, corners = j.corners;
@@ -453,7 +453,7 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 				share = hides( corners, j.index, j.material );
 
 			}
-			ways.push( { corners, index: j.index, material: j.material, error: j.error, spots: () => - 1, hides: share, merged: true } );
+			ways.push( { corners, index: j.index, material: j.material, error: j.error, shape: j.error, spots: () => - 1, hides: share, merged: true } );
 
 		}
 		if ( ways.length === 0 ) {
@@ -463,7 +463,7 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 			return null;
 
 		}
-		const worth = ( w: Way ) => w.error * ( 1 + 20 * Math.max( 0, Math.abs( w.hides - 1 ) - 0.01 ) ), best = ways.reduce( ( a, b ) => worth( b ) < worth( a ) ? b : a );
+		const worth = ( w: Way ) => w.shape * ( 1 + 20 * Math.max( 0, Math.abs( w.hides - 1 ) - 0.01 ) ), best = ways.reduce( ( a, b ) => worth( b ) < worth( a ) ? b : a );
 		report[ best.merged ? 'merged' : 'halved' ] ++;
 		report.hides.push( best.hides );
 		// (never nothing: only the finest is that)

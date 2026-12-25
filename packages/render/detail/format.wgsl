@@ -42,3 +42,6 @@ const MOST_TRIANGLES = 128u;
 fn sizeOf( p: Place ) -> f32 { return length( vec3f( p.a.x, p.b.x, p.c.x ) ); }
 fn stands( p: Place, at: vec3f ) -> vec3f { let q = vec4f( at, 1 ); return vec3f( dot( p.a, q ), dot( p.b, q ), dot( p.c, q ) ); }
 fn turned( p: Place, way: vec3f ) -> vec3f { return vec3f( dot( p.a.xyz, way ), dot( p.b.xyz, way ), dot( p.c.xyz, way ) ); }
+
+/** A corner's sway where its part stands (Mesh.ts `CORNER.sway`), from the second and the last of its words. */
+fn swayOf( p: Place, zs: u32, last: u32 ) -> vec3f { return vec3f( unpack2x16float( last ).x * sizeOf( p ) + p.reach, f32( ( zs >> 16 ) & 255 ) / 255, f32( zs >> 24 ) / 255 ); }

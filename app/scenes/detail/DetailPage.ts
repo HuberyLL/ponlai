@@ -3,15 +3,17 @@
 // `scenes.html?scene=detail&place=<address>` reads built things from a small file server outside the repository and
 // waits; a tool then asks `window.__DETAIL__` for pictures, which go back to the same server as raw bytes.
 import { WebGPURenderer } from 'three/webgpu';
-import { BUFFER, Depths, Detail, Kit, Picks, TEXTURE, gpuDevice, idTarget, type Device, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Hiding, type Seen, type Standing } from '../../../packages/render/detail/index.ts';
+import { BUFFER, Depths, Detail, Kit, Picks, TEXTURE, gpuDevice, idTarget, type Device, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Motion, type Room, type Seen, type Standing } from '../../../packages/render/detail/index.ts';
 import type { Packed } from '../../../packages/render/detail/data.ts';
+import { Lights, type Lit, SUNLIGHT, SUNWARD, add, cross, dot, fromRows, unit, type Vec } from './Lights.ts';
 import ask from '../../../packages/render/detail/ask.wgsl?raw';
 import format from '../../../packages/render/detail/format.wgsl?raw';
 import spread from '../../../packages/render/detail/spread.wgsl?raw';
 import develop from './develop.wgsl?raw';
+import knows from './scene.wgsl?raw';
 import shade from './shade.wgsl?raw';
+import blowing from './wind.wgsl?raw';
 
-type Vec = [ number, number, number ];
 export interface Job {
 	thing: string;
 	/** the file it is kept as, `out/<name>` */
@@ -29,8 +31,14 @@ export interface Job {
 	/** the light itself, four floats a pixel, the fourth how much of the pixel is covered; instead of a picture */
 	raw?: boolean;
 	exposure?: number;
+	/** the wind: how hard it blows, 1 for a fresh breeze, and the second it is */
+	wind?: { strength: number; time: number };
+	/** as many of it on a side of a square, so far apart, metres, each turned by a quarter more than the last */
+	copies?: { side: number; apart: number };
 	/** what stands behind something else is drawn too */
 	through?: boolean;
+	/** counts how much of what is drawn is seen in the last turn */
+	tell?: boolean;
 	/** nothing is kept */
 	idle?: boolean;
 }
@@ -43,27 +51,29 @@ declare global {
 
 }
 
-const SKIES = 32;
 /** the most materials a thing has here (shade.wgsl) */
+/** how far the wind takes anything at strength 1 (wind.wgsl), metres */
+const STRAYS = 0.27;
 const SKINS = 128;
-const add = ( a: Vec, b: Vec, k = 1 ): Vec => [ a[ 0 ] + b[ 0 ] * k, a[ 1 ] + b[ 1 ] * k, a[ 2 ] + b[ 2 ] * k ];
-const dot = ( a: Vec, b: Vec ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
-const cross = ( a: Vec, b: Vec ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
-const unit = ( a: Vec ): Vec => add( [ 0, 0, 0 ], a, 1 / Math.hypot( ...a ) );
-/** Two ways across a way. */
-const frame = ( to: Vec ): [ across: Vec, up: Vec ] => {
-
-	const across = unit( cross( Math.abs( to[ 1 ] ) > 0.95 ? [ 0, 0, 1 ] : [ 0, 1, 0 ], to ) );
-	return [ across, cross( to, across ) ];
-
-};
-/** A matrix from its four rows, as WGSL wants it. */
-const fromRows = ( rows: number[][] ) => [ 0, 1, 2, 3 ].flatMap( ( c ) => rows.map( ( r ) => r[ c ] ) );
 
 // eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
 const now = () => performance.now();
 
-interface Side { view: Picks; lights: Picks; sun: GpuTexture; sky: GpuTexture; lit: string; /** what its last picture showed */ hiding: Hiding | null }
+/** A thing once, or many of it on a square; the first stands where it is, the others round it. And the ball round all. */
+function copiesOf( ball: readonly number[], copies = { side: 1, apart: 0 } ): { standing: Standing[]; ball: number[] } {
+
+	const { side, apart } = copies, middle = ( side - 1 ) >> 1, standing: Standing[] = [], shift = ( ( side - 1 ) / 2 - middle ) * apart;
+	for ( let i = 0; i < side * side; i ++ ) {
+
+		const x = i % side - middle, z = Math.floor( i / side ) - middle, turn = ( ( x + 2 * z ) % 4 + 4 ) % 4, c = [ 1, 0, - 1, 0 ][ turn ], s = [ 0, 1, 0, - 1 ][ turn ];
+		standing.push( { root: 0, rows: [ c, 0, s, x * apart, 0, 1, 0, 0, - s, 0, c, z * apart ] } );
+
+	}
+	return { standing, ball: side === 1 ? [ ...ball ] : [ shift, ball[ 1 ], shift, ball[ 3 ] + Math.hypot( ball[ 0 ], ball[ 2 ] ) + Math.SQRT1_2 * ( side - 1 ) * apart ] };
+
+}
+
+interface Side { view: Picks; lights: Picks; /** what its last picture showed */ hiding: Hiding | null }
 interface Shown { file: ThingFile; detail: Detail; sheets: GpuTexture; skins: GpuBuffer }
 
 export async function startDetail( address: string ): Promise<void> {
@@ -87,6 +97,7 @@ export async function startDetail( address: string ): Promise<void> {
 
 	};
 
+	const wind = kit.buffer( 'wind', 16, BUFFER.UNIFORM | BUFFER.COPY_DST ), motion: Motion = { code: blowing, bindings: { wind }, strays: 0 };
 	const things = new Map<string, Promise<Shown>>();
 	async function load( name: string ): Promise<Shown> {
 
@@ -112,36 +123,11 @@ export async function startDetail( address: string ): Promise<void> {
 			skins.set( [ s.gloss ?? 0.5, s.matt ?? s.gloss ?? 0.5, s.shine ?? 0.5, s.grain ?? 0 ], o + 32 );
 
 		} );
-		return { file, detail: new Detail( kit, packed ), sheets, skins: kit.uniform( 'skins', skins ) };
+		return { file, detail: new Detail( kit, packed, motion ), sheets, skins: kit.uniform( 'skins', skins ) };
 
 	}
 
-	// the lights: the sky's ways lie evenly all round, those from below bring what the ground turns back
-	const sunward = unit( [ - 0.62, 0.95, 0.55 ] ), sunlight: Vec = [ 9.2, 8.5, 7.2 ];
-	const skyOf = ( to: Vec ): Vec => {
-
-		const h = Math.max( 0, to[ 1 ] ) ** 0.45, a: Vec = [ 0.78, 0.86, 0.95 ], b: Vec = [ 0.2, 0.38, 0.75 ];
-		return a.map( ( v, k ) => v + ( b[ k ] - v ) * h ) as Vec;
-
-	};
-	const ways = Array.from( { length: SKIES }, ( _, i ) => {
-
-		// (one turn asks two, one from each half)
-		const j = ( i % 2 ) * SKIES / 2 + ( i >> 1 ), y = 1 - ( j + 0.5 ) * 2 / SKIES, r = Math.sqrt( 1 - y * y ), a = j * 2.399963, to: Vec = [ r * Math.cos( a ), y, r * Math.sin( a ) ];
-		const light = y > 0 ? skyOf( to ).map( ( v ) => v * 1.7 ) : [ 0.1, 0.09, 0.05 ].map( ( c, k ) => c * ( sunlight[ k ] * sunward[ 1 ] + 2.5 ) / Math.PI );
-		return { to, light: light.map( ( v ) => v * 4 * Math.PI / SKIES * ( SKIES / 2 ) ) as Vec };
-
-	} );
-	ways.push( { to: sunward, light: sunlight } );
-	const wayData = new Float32Array( ways.length * 16 );
-	ways.forEach( ( { to, light }, k ) => frame( to ).forEach( ( v, i ) => {
-
-		wayData.set( to, k * 16 );
-		wayData.set( v, k * 16 + 4 + i * 4 );
-		wayData.set( light, k * 16 + 12 );
-
-	} ) );
-	const wayBuffer = kit.uniform( 'ways', wayData ), weave = kit.sampler( 'weave', true, 'repeat', 'repeat', 8 );
+	const lights = new Lights( kit ), weave = kit.sampler( 'weave', true, 'repeat', 'repeat', 8 );
 
 	const looks = new Map<string, GpuBuffer>();
 	const look = ( name: string, matrix: number[], eye: number[], begins = 0 ): GpuBuffer => {
@@ -153,34 +139,22 @@ export async function startDetail( address: string ): Promise<void> {
 
 	};
 	const sides = new Map<string, Side>();
-	function sideOf( name: string, room: number, mapSide: number ): Side {
+	function sideOf( name: string, room: Room ): Side {
 
-		if ( ! sides.has( name ) ) sides.set( name, {
-			view: new Picks( kit, `${ name } view`, { queue: 2 * room, picks: room, places: 400000, late: 2 * room } ), lights: new Picks( kit, `${ name } lights`, { queue: 2 * room, picks: room, places: 400000 } ),
-			sun: kit.texture( 'sun map', 'depth32float', [ mapSide, mapSide ], TEXTURE.TARGET | TEXTURE.SAMPLED ), sky: kit.texture( 'sky maps', 'depth32float', [ 1024, 1024, SKIES ], TEXTURE.TARGET | TEXTURE.SAMPLED ), lit: '', hiding: null,
-		} );
+		if ( ! sides.has( name ) ) sides.set( name, { view: new Picks( kit, `${ name } view`, room ), lights: new Picks( kit, `${ name } lights`, room ), hiding: null } );
 		return sides.get( name )!;
 
 	}
 	let target: ReturnType<typeof idTarget> & { width: number; height: number; light: GpuBuffer; bytes: GpuBuffer; depths: Map<Side, Depths> } | null = null;
 	const scene = kit.buffer( 'scene', 208, BUFFER.UNIFORM | BUFFER.COPY_DST ), how = kit.buffer( 'how', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
-	const shading = kit.compute( 'shade', format + ask + spread + shade ), developing = kit.compute( 'develop', develop );
-
-	/** A thing from far away along `to`, all of it. */
-	const afar = ( name: string, to: Vec, [ x, y, z, r ]: number[] ): GpuBuffer => {
-
-		const [ across, up ] = frame( to ), m: Vec = [ x, y, z ];
-		return look( name, fromRows( [ [ ...across, - dot( across, m ) ], [ ...up, - dot( up, m ) ], [ ...to.map( ( v ) => v / 2 ), r / 2 - dot( to, m ) / 2 ].map( ( v, i ) => i < 3 ? v : v ), [ 0, 0, 0, r ] ] ), [ ...to, 0 ] );
-
-	};
+	const shading = kit.compute( 'shade', format + blowing + ask + spread + knows + shade ), developing = kit.compute( 'develop', develop );
 
 	async function shoot( job: Job ): Promise<Record<string, unknown>> {
 
 		const t0 = now(), { width, height } = job, turns = job.turns ?? 16;
 		if ( ! things.has( job.thing ) ) things.set( job.thing, load( job.thing ) );
 		const { file, detail, sheets, skins } = await things.get( job.thing )!;
-		// (a finer map for the sun where the thing is a whole place)
-		const vast = file.ball[ 3 ] > 40, side = sideOf( `${ job.limit === 0 ? `finest ${ job.thing }` : 'ours' }${ vast ? ' vast' : '' }`, Math.max( 40000, job.limit === 0 ? Math.ceil( file.finest / 60 ) : 400000 ), vast ? 8192 : 4096 );
+		const most = Math.max( 40000, job.limit === 0 ? Math.ceil( file.finest / 60 ) : 4000000 ), side = sideOf( job.limit === 0 ? `finest ${ job.thing }` : 'ours', { queue: 2 * most, picks: most, places: 1e6, late: 2 * most } );
 		if ( target?.width !== width || target.height !== height ) target = { ...idTarget( kit, width, height ), width, height, light: kit.buffer( 'light', width * height * 16 ), bytes: kit.buffer( 'bytes', width * height * 4 ), depths: new Map() };
 		const { ids, depth, idView, depthView, light, bytes, depths } = target;
 		if ( ! depths.has( side ) ) {
@@ -198,22 +172,18 @@ export async function startDetail( address: string ): Promise<void> {
 			return [ ...u, - dot( u, job.eye ) ];
 
 		} ).concat( [ 0, 0, 0, 1 ] );
-		const standing: Standing[] = [ { root: 0, rows: [ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 ] } ], seen: Seen = { planes, eye: job.eye, focal, limit: job.limit, near };
-		const lit = job.limit === 0 ? 'finest' : JSON.stringify( [ job.thing, job.eye, focal, job.limit ] ), relit = side.lit !== lit;
-		side.lit = lit;
-		if ( relit ) kit.submit( 'pick', ( encoder ) => detail.pick( encoder, side.lights, standing, { ...seen, planes: undefined } ) );
-		if ( relit ) for ( let k = 0; k <= SKIES; k ++ ) {
+		const { standing, ball } = copiesOf( file.ball, job.copies ), seen: Seen = { planes, eye: job.eye, focal, limit: job.limit, near };
+		const blows = job.wind ?? { strength: 0, time: 0 }, stands = `${ job.thing } ${ job.copies?.side } ${ job.copies?.apart }`;
+		const blow = ( { strength, time }: typeof blows ) => {
 
-			const way = afar( `way ${ k }`, ways[ k ].to, file.ball ), map: GpuView = k === SKIES ? side.sun.createView() : side.sky.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } );
-			kit.submit( 'light', ( encoder ) => {
+			motion.strays = STRAYS * strength;
+			device.queue.writeBuffer( wind, 0, Float32Array.of( 0.86, 0.51, strength, time ) );
 
-				const pass = encoder.beginRenderPass( { colorAttachments: [], depthStencilAttachment: { view: map, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
-				detail.draw( pass, side.lights, way, false );
-				pass.end();
-
-			} );
-
-		}
+		};
+		const lit: Lit = { detail, picks: side.lights, standing, ball, eye: job.eye, toward, view: [ ...job.eye, ...job.target, job.wide, width, height ].join( ' ' ), focal, limit: job.limit, scene, depth, through: job.through ?? false };
+		blow( { strength: 0, time: 0 } );
+		lights.takeSky( lit, stands );
+		blow( blows );
 		for ( let turn = 0; turn < turns; turn ++ ) {
 
 			// (evenly over the pixel: Roberts, The Unreasonable Effectiveness of Quasirandom Sequences, 2018)
@@ -225,7 +195,7 @@ export async function startDetail( address: string ): Promise<void> {
 			] );
 			const stepX = right.map( ( v ) => v * 2 * wide / width ) as Vec, stepY = up.map( ( v ) => - v * 2 * half / height ) as Vec;
 			const corner = add( add( add( add( toward, right, - wide ), up, half ), stepX, jx ), stepY, jy );
-			device.queue.writeBuffer( scene, 0, Float32Array.of( ...clip, ...job.eye, turn, ...corner, 0, ...stepX, 0, ...stepY, 0, ...sunward, 0, ...sunlight, file.level ?? 0, ...file.ball, width, height, turn, turns ) );
+			device.queue.writeBuffer( scene, 0, Float32Array.of( ...clip, ...job.eye, turn, ...corner, 0, ...stepX, near, ...stepY, 0, ...SUNWARD, 0, ...SUNLIGHT, file.level ?? 0, ...ball, width, height, turn, turns ) );
 			const shown: Hiding = { by, matrix: clip, wide: [ 1 / wide, 1 / half ] }, first = look( 'eye', clip, [ ...job.eye, 1 ] ), second = look( 'eye again', clip, [ ...job.eye, 1 ], side.view.room.picks );
 			const drawing = ( encoder: Encoder, go: 1 | 2 ) => {
 
@@ -250,8 +220,14 @@ export async function startDetail( address: string ): Promise<void> {
 
 				}
 				side.hiding = job.through ? null : shown;
+
+			} );
+			// (what the light needs is what the eye asks for, so the eye goes first)
+			if ( turn === 0 ) lights.take( lit, `${ stands } ${ blows.strength } ${ blows.strength && blows.time }` );
+			kit.submit( 'shade', ( encoder ) => {
+
 				const compute = encoder.beginComputePass( { label: 'shade' } );
-				shading.run( compute, { scene, blocks: detail.blocks, places: side.view.places, picks: side.view.picks, corners: detail.corners, triangles: detail.triangles, light, ids, sunMap: side.sun, skyMaps: side.sky, sheets, weave, skins, ways: wayBuffer }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+				shading.run( compute, { scene, blocks: detail.blocks, places: side.view.places, picks: side.view.picks, corners: detail.corners, triangles: detail.triangles, light, ids, sunMaps: lights.sunMaps, skyMaps: lights.skyMaps, sheets, weave, skins, wind, ways: lights.ways, squares: lights.squares }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 				compute.end();
 
 			} );
@@ -259,7 +235,8 @@ export async function startDetail( address: string ): Promise<void> {
 			if ( job.limit === 0 ) await device.queue.onSubmittedWorkDone();
 
 		}
-		const picked = await side.view.count(), litBy = await side.lights.count();
+		const picked = await side.view.count(), suns = await lights.count();
+		await side.lights.count();
 		let data: ArrayBuffer;
 		if ( job.raw ) {
 
@@ -274,6 +251,25 @@ export async function startDetail( address: string ): Promise<void> {
 			data = await kit.read( bytes );
 
 		}
+		let seenOf: Record<string, number> | undefined;
+		if ( job.tell ) {
+
+			const row = Math.ceil( width * 4 / 256 ) * 256, copy = kit.buffer( 'ids read', row * height );
+			kit.submit( 'ids', ( encoder ) => encoder.copyTextureToBuffer( { texture: ids }, { buffer: copy, bytesPerRow: row }, [ width, height, 1 ] ) );
+			const all = new Uint32Array( await kit.read( copy ) ).filter( ( id ) => id !== 0xffffffff ), once = new Set( all );
+			copy.destroy();
+			seenOf = { pixels: all.length, triangles: once.size };
+			// (by what they are: triangles drawn, those of blocks of which something is seen, those seen, those of the finest)
+			const shownPicks = new Set( Array.from( once, ( id ) => id >>> 7 ) ), room = side.view.room.picks, lists = new Uint32Array( await kit.read( side.view.picks ) ), many = await Promise.all( side.view.args.map( async ( b ) => new Uint32Array( await kit.read( b ) )[ 5 ] ) );
+			const blockU = new Uint32Array( detail.packed.blocks ), blockF = new Float32Array( detail.packed.blocks );
+			for ( const go of [ 0, 1 ] ) for ( let k = 0; k < many[ go ]; k ++ ) {
+
+				const at = go * room + k, o = lists[ at * 2 + 1 ] * 16, n = blockU[ o + 11 ] & 0xffff, name = file.materials[ detail.packed.triangles[ blockU[ o + 10 ] ] >>> 24 ].name;
+				[ n, shownPicks.has( at ) ? n : 0, blockF[ o + 8 ] === 0 ? n : 0 ].forEach( ( v, i ) => seenOf![ `${ name } ${ [ 'drawn', 'in seen blocks', 'finest' ][ i ] }` ] = ( seenOf![ `${ name } ${ [ 'drawn', 'in seen blocks', 'finest' ][ i ] }` ] ?? 0 ) + v );
+
+			}
+
+		}
 		if ( ! job.idle ) {
 
 			const answer = await fetch( `${ address }out/${ job.name }`, { method: 'PUT', body: data } );
@@ -281,7 +277,7 @@ export async function startDetail( address: string ): Promise<void> {
 
 		}
 		if ( errors.length > 0 ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
-		return { triangles: picked.triangles, blocks: picked.blocks, places: picked.places, lit: litBy.triangles, finest: file.finest, ms: Math.round( now() - t0 ) };
+		return { triangles: picked.triangles, blocks: picked.blocks, places: picked.places, seen: seenOf, sun: suns.sun, sky: suns.sky, finest: file.finest * standing.length, ms: Math.round( now() - t0 ) };
 
 	}
 	window.__DETAIL__ = { ready: true, errors, shoot };

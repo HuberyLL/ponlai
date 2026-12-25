@@ -21,6 +21,9 @@ struct Walk {
 	begins: u32,                 // where this go's picks begin
 	late: u32,                   // where the list begins of what waits for the second go, and how much it holds
 	lates: u32,
+	strays: f32,                 // how far anything may be from where it rests, metres
+	flat_: f32,                  // an error no larger than this, metres, is never too large: half a pixel of a picture taken from afar
+	deep: f32,                   // `farthest` was taken from afar, and a metre is this much of its depth; 0: from the eye's place
 	past: mat4x4f,               // what the picture `farthest` was seen through
 	wide: vec4f,                 // how wide and high that was, for one metre at one metre, and in pixels
 }
@@ -49,27 +52,38 @@ struct Counts {
 /** An error as the eye sees it, pixels, from the nearest place of the ball it holds for. */
 fn seen( p: Place, size: f32, ball: vec4f, error: f32 ) -> f32 {
 
-	return error * size * walk.eye.w / max( distance( stands( p, ball.xyz ), walk.eye.xyz ) - ball.w * size, walk.near );
+	if ( error * size <= walk.flat_ ) { return 0; }
+	return error * size * walk.eye.w / max( distance( stands( p, ball.xyz ), walk.eye.xyz ) - ball.w * size - walk.strays, walk.near );
 
 }
 
-fn inView( middle: vec3f, reach: f32 ) -> bool {
+fn inView( middle: vec3f, rests: f32 ) -> bool {
 
+	let reach = rests + walk.strays;
 	for ( var k = 0u; k < 6; k ++ ) { if ( dot( walk.planes[ k ], vec4f( middle, 1 ) ) < - reach ) { return false; } }
 	return true;
 
 }
 
 /** Whether all of a ball lies behind what `farthest` shows. */
-fn behind( middle: vec3f, reach: f32 ) -> bool {
+fn behind( middle: vec3f, rests: f32 ) -> bool {
 
+	let reach = rests + walk.strays;
 	let c = walk.past * vec4f( middle, 1 );
-	if ( c.w - reach <= walk.near ) { return false; }
 	let r = reach * walk.wide.xy;
 	let high = c.xy + r;
 	let low = c.xy - r;
-	let to = high / select( vec2f( c.w + reach ), vec2f( c.w - reach ), high > vec2f( 0 ) );
-	let at = low / select( vec2f( c.w + reach ), vec2f( c.w - reach ), low < vec2f( 0 ) );
+	var to = high;
+	var at = low;
+	var deep = c.z + reach * walk.deep;
+	if ( walk.deep == 0 ) {
+
+		if ( c.w - reach <= walk.near ) { return false; }
+		to /= select( vec2f( c.w + reach ), vec2f( c.w - reach ), high > vec2f( 0 ) );
+		at /= select( vec2f( c.w + reach ), vec2f( c.w - reach ), low < vec2f( 0 ) );
+		deep = walk.near / ( c.w - reach );
+
+	}
 	// (a pixel more all round: from turn to turn the picture shifts by a part of one)
 	let a = vec2f( at.x * 0.5 + 0.5, 0.5 - to.y * 0.5 ) * walk.wide.zw - 1;
 	let b = vec2f( to.x * 0.5 + 0.5, 0.5 - at.y * 0.5 ) * walk.wide.zw + 1;
@@ -80,7 +94,6 @@ fn behind( middle: vec3f, reach: f32 ) -> bool {
 	let texel = exp2( f32( level + 1 ) );
 	let first = clamp( vec2i( floor( a / texel ) ), vec2i( 0 ), most );
 	let last = clamp( vec2i( floor( b / texel ) ), vec2i( 0 ), most );
-	let deep = walk.near / ( c.w - reach );
 	for ( var y = first.y; y <= last.y; y ++ ) { for ( var x = first.x; x <= last.x; x ++ ) {
 
 		if ( textureLoad( farthest, vec2i( x, y ), level ).x < deep ) { return false; }
