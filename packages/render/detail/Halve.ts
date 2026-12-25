@@ -9,6 +9,8 @@ const S = CORNER.size;
 /** the attributes that steer it and move with it: the way it faces, uv, tones */
 const STEERS = CORNER.sway - CORNER.normal;
 const TURN = 16, TONE = 24, MOST = 0.45;
+/** The simplifier tells the root of the mean square of what it has moved; the farthest of an even spread is this much further, and a merge tells the farthest (Merge.ts). */
+const FARTHEST = Math.sqrt( 3 );
 
 export interface Halved extends Mesh {
 	/** how far the surface has moved, metres */
@@ -85,7 +87,7 @@ export function halve( m: Mesh, locked: Uint8Array, target: number, bare = false
 
 	}
 	const out = compact( { corners, index: Uint32Array.from( index ), material: Uint8Array.from( material ) } );
-	out.error = bare ? error : Math.max( Math.min( error, edge * MOST ), halve( m, locked, target, true ).error );
+	out.error = bare ? error * FARTHEST : Math.max( Math.min( error, edge * MOST ), halve( m, locked, target, true ).error );
 	return out;
 
 }

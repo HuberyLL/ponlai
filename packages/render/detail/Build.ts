@@ -183,6 +183,56 @@ function islandsOf( index: Uint32Array, spot: ( corner: number ) => number ): { 
 
 }
 
+const LIE = 7;
+
+/** How each piece lies: its middle, the way it is longest, and how wide it is across that against its length, 0 to 1. */
+function lies( corners: Float32Array, piece: Int32Array, count: number ): Float64Array {
+
+	const S = CORNER.size, out = new Float64Array( count * LIE ), c = new Float64Array( count * 6 ), many = new Int32Array( count );
+	piece.forEach( ( p, i ) => {
+
+		many[ p ] ++;
+		for ( let a = 0; a < 3; a ++ ) out[ p * LIE + a ] += corners[ i * S + a ];
+
+	} );
+	for ( let p = 0; p < count; p ++ ) for ( let a = 0; a < 3; a ++ ) out[ p * LIE + a ] /= Math.max( 1, many[ p ] );
+	piece.forEach( ( p, i ) => {
+
+		const x = corners[ i * S ] - out[ p * LIE ], y = corners[ i * S + 1 ] - out[ p * LIE + 1 ], z = corners[ i * S + 2 ] - out[ p * LIE + 2 ], o = p * 6;
+		c[ o ] += x * x;
+		c[ o + 1 ] += y * y;
+		c[ o + 2 ] += z * z;
+		c[ o + 3 ] += x * y;
+		c[ o + 4 ] += x * z;
+		c[ o + 5 ] += y * z;
+
+	} );
+	for ( let p = 0; p < count; p ++ ) {
+
+		const [ xx, yy, zz, xy, xz, yz ] = c.subarray( p * 6, p * 6 + 6 );
+		// (the matrix times itself turns any start to its longest way; the start is its largest column)
+		let [ x, y, z ] = xx >= yy && xx >= zz ? [ xx, xy, xz ] : yy >= zz ? [ xy, yy, yz ] : [ xz, yz, zz ], longest = 0;
+		for ( let turn = 0; turn < 12; turn ++ ) {
+
+			const l = Math.hypot( x, y, z ) || 1;
+			x /= l;
+			y /= l;
+			z /= l;
+			const a = xx * x + xy * y + xz * z, b = xy * x + yy * y + yz * z, d = xz * x + yz * y + zz * z;
+			longest = a * x + b * y + d * z;
+			if ( turn === 11 ) break;
+			[ x, y, z ] = [ a, b, d ];
+
+		}
+		const rest = Math.max( 0, xx + yy + zz - longest ), both = Math.max( 0, xx * yy + xx * zz + yy * zz - xy * xy - xz * xz - yz * yz - longest * rest );
+		const second = ( rest + Math.sqrt( Math.max( 0, rest * rest - 4 * both ) ) ) / 2;
+		out.set( [ x, y, z, longest > 0 ? Math.min( 1, Math.sqrt( second / longest ) ) : 1 ], p * LIE + 3 );
+
+	}
+	return out;
+
+}
+
 /** A ball round balls. */
 export function round( balls: readonly Ball[] ): Ball {
 
@@ -412,32 +462,42 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 		const halved = halve( m, locked, target ), little = halved.index.length / 3 <= n * STUCK && halved.index.length > 0;
 		if ( little ) {
 
-			// loose islands grow again by what their edges have lost
-			const { of, count } = islandsOf( halved.index, ( c ) => spots[ halved.was[ c ] ] ), middle = new Float64Array( count * 3 ), many = new Int32Array( count ), fast = new Uint8Array( count ), island = new Int32Array( halved.was.length );
+			// loose islands grow again by what their edges have lost: wider sooner than longer, or their tips would leave their places
+			const { of, count } = islandsOf( halved.index, ( c ) => spots[ halved.was[ c ] ] ), fast = new Uint8Array( count ), island = new Int32Array( halved.was.length );
 			halved.index.forEach( ( c, i ) => {
 
 				const k = of[ ( i / 3 ) | 0 ];
 				island[ c ] = k;
-				many[ k ] ++;
 				if ( locked[ halved.was[ c ] ] ) fast[ k ] = 1;
-				for ( let a = 0; a < 3; a ++ ) middle[ k * 3 + a ] += halved.corners[ c * S + a ];
 
 			} );
-			let share = hides( halved.corners, halved.index, halved.material ), by = 1, corners = halved.corners;
-			for ( let turn = 0; turn < 3 && Math.abs( share - 1 ) > 0.004 && fast.includes( 0 ) && count > 1; turn ++ ) {
+			let share = hides( halved.corners, halved.index, halved.material ), by = 1, corners = halved.corners, far = 0;
+			if ( Math.abs( share - 1 ) > 0.004 && fast.includes( 0 ) && count > 1 ) {
 
-				by = Math.min( 1.5, Math.max( 0.7, by * share ** - 0.55 ) );
-				corners = halved.corners.slice();
-				for ( let c = 0; c < island.length; c ++ ) if ( ! fast[ island[ c ] ] ) for ( let a = 0; a < 3; a ++ ) {
+				const lie = lies( halved.corners, island, count );
+				for ( let turn = 0; turn < 4 && Math.abs( share - 1 ) > 0.004; turn ++ ) {
 
-					const o = middle[ island[ c ] * 3 + a ] / many[ island[ c ] ];
-					corners[ c * S + a ] = o + ( corners[ c * S + a ] - o ) * by;
+					by = Math.min( 1.5, Math.max( 0.7, by * share ** - 0.8 ) );
+					corners = halved.corners.slice();
+					far = 0;
+					for ( let c = 0; c < island.length; c ++ ) if ( ! fast[ island[ c ] ] ) {
+
+						const o = c * S, l = island[ c ] * LIE, x = corners[ o ] - lie[ l ], y = corners[ o + 1 ] - lie[ l + 1 ], z = corners[ o + 2 ] - lie[ l + 2 ];
+						const along = ( x * lie[ l + 3 ] + y * lie[ l + 4 ] + z * lie[ l + 5 ] ) * ( 1 - lie[ l + 6 ] );
+						const dx = ( by - 1 ) * ( x - along * lie[ l + 3 ] ), dy = ( by - 1 ) * ( y - along * lie[ l + 4 ] ), dz = ( by - 1 ) * ( z - along * lie[ l + 5 ] );
+						corners[ o ] += dx;
+						corners[ o + 1 ] += dy;
+						corners[ o + 2 ] += dz;
+						far = Math.max( far, dx * dx + dy * dy + dz * dz );
+
+					}
+					share = hides( corners, halved.index, halved.material );
 
 				}
-				share = hides( corners, halved.index, halved.material );
+				far = Math.sqrt( far );
 
 			}
-			ways.push( { corners, index: halved.index, material: halved.material, error: halved.error, shape: free ? halve( m, locked, target, true ).error : 0, spots: ( c ) => spots[ halved.was[ c ] ], hides: share, merged: false } );
+			ways.push( { corners, index: halved.index, material: halved.material, error: Math.max( halved.error, far ), shape: free ? Math.max( halve( m, locked, target, true ).error, far ) : 0, spots: ( c ) => spots[ halved.was[ c ] ], hides: share, merged: false } );
 
 		}
 		// (stand-ins lie about as far from what they stand for as they are from one another)
@@ -453,7 +513,8 @@ export function build( name: string, mesh: Mesh, materials: readonly Material[],
 				share = hides( corners, j.index, j.material );
 
 			}
-			ways.push( { corners, index: j.index, material: j.material, error: j.error, shape: j.error, spots: () => - 1, hides: share, merged: true } );
+			const error = j.error * Math.max( 1, by );
+			ways.push( { corners, index: j.index, material: j.material, error, shape: error, spots: () => - 1, hides: share, merged: true } );
 
 		}
 		if ( ways.length === 0 ) {

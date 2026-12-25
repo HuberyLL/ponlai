@@ -1,12 +1,13 @@
 // Checks what the detail system builds (packages/render/detail/), on the CPU, with no GPU.
 //
-// It builds four small things, a bumpy closed ball, a crowd of loose leaves, a thing with the crowd standing in
-// it many times over and a flat plate with stains, and checks that
+// It builds five small things, a bumpy closed ball, a crowd of loose leaves, a thing with the crowd standing in
+// it many times over, a tuft of long blades and a flat plate with stains, and checks that
 // - no level is said to be finer than what it was made from, and a group's ball holds its members' (else a place would be
 //   drawn twice or not at all);
 // - the ball stays closed to the last bit where near and coarse levels meet, seen from close by;
 // - from near to far each thing hides as much as its finest, and takes ever fewer triangles;
 // - the finest is drawn whole when no error is allowed;
+// - long loose blades stay where they are: what is drawn of them lies within a pixel of the finest;
 // - stains on a flat plate, which has no shape to lose, are still there where they are many pixels wide;
 // - the same input gives the same bytes.
 // Which blocks a view takes is found by the rule of the shader (packages/render/detail/walk.wgsl), written again here.
@@ -175,6 +176,52 @@ for ( const { thing, closed, wide } of things ) {
 	console.log( `verify-detail: ${ thing.name }: ${ packed.roots[ 0 ].finest } triangles, from near to far ${ counts.join( ', ' ) }` );
 
 }
+/** Long narrow blades, bent and pointed at both ends, each a strip of its own: fewer corners make them narrower. */
+function blades( count, reach ) {
+
+	const rng = mulberry32( 11 ), corners = [], index = [], LONG = 12;
+	for ( let k = 0; k < count; k ++ ) {
+
+		const a = rng() * 6.283, m = [ 0, 1, 2 ].map( () => ( rng() - 0.5 ) * 2 * reach ), c = Math.cos( a ), s = Math.sin( a ), first = corners.length / S, tone = 0.4 + 0.2 * rng();
+		for ( let i = 0; i <= LONG; i ++ ) for ( const v of [ - 1, 1 ] ) {
+
+			const t = i / LONG, x = ( t - 0.5 ) * 0.2, w = v * 0.01 * Math.sin( Math.PI * ( 0.03 + 0.94 * t ) );
+			corners.push( m[ 0 ] + x * c - w * s, m[ 1 ] - 0.05 * t * t, m[ 2 ] + x * s + w * c, 0, 1, 0, t, v, tone, 0.5, 0.5, 0.5, 0, 0, 0 );
+
+		}
+		for ( let i = 0; i < LONG; i ++ ) index.push( first + 2 * i, first + 2 * i + 1, first + 2 * i + 3, first + 2 * i, first + 2 * i + 3, first + 2 * i + 2 );
+
+	}
+	return { corners: Float32Array.from( corners ), index: Uint32Array.from( index ), material: new Uint8Array( index.length / 3 ) };
+
+}
+
+/** How far a point is from the nearest of the blades' own points, laid out finely along each. */
+const tuft = blades( 500, 0.3 ), dense = new Map(), CELL = 0.01, slot = ( x, y, z ) => `${ Math.floor( x / CELL ) } ${ Math.floor( y / CELL ) } ${ Math.floor( z / CELL ) }`;
+for ( let t = 0; t < tuft.index.length; t += 3 ) for ( let u = 0; u <= 8; u ++ ) for ( let v = 0; u + v <= 8; v ++ ) {
+
+	const p = [ 0, 1, 2 ].map( ( a ) => ( tuft.corners[ tuft.index[ t ] * S + a ] * ( 8 - u - v ) + tuft.corners[ tuft.index[ t + 1 ] * S + a ] * u + tuft.corners[ tuft.index[ t + 2 ] * S + a ] * v ) / 8 ), key = slot( ...p );
+	if ( ! dense.has( key ) ) dense.set( key, [] );
+	dense.get( key ).push( p );
+
+}
+const strays = ( x, y, z ) => {
+
+	let least = CELL;
+	for ( const i of [ - 1, 0, 1 ] ) for ( const j of [ - 1, 0, 1 ] ) for ( const k of [ - 1, 0, 1 ] ) for ( const p of dense.get( slot( x + i * CELL, y + j * CELL, z + k * CELL ) ) ?? [] ) least = Math.min( least, Math.hypot( p[ 0 ] - x, p[ 1 ] - y, p[ 2 ] - z ) );
+	return least;
+
+};
+const grass = pack( [ build( 'blades', tuft, [ leaf ] ) ] ), astray = [ 0.7, 1.4, 2.8, 5.6 ].map( ( far ) => {
+
+	const { corners, index } = taken( grass, [ 0.48 * far, 0.36 * far, 0.8 * far ], FOCAL, 1 ), pixel = far / FOCAL, by = [];
+	for ( let c = 0; c < corners.length; c += S ) by.push( strays( corners[ c ], corners[ c + 1 ], corners[ c + 2 ] ) / pixel );
+	by.sort( ( a, b ) => a - b );
+	return { far, count: index.length / 3, most: by[ Math.floor( by.length * 0.99 ) ] };
+
+} );
+console.log( `verify-detail: blades: ${ tuft.index.length / 3 } triangles, ${ astray.map( ( a ) => `${ a.count } at most ${ a.most.toFixed( 2 ) } pixels astray` ).join( ', ' ) }` );
+for ( const a of astray ) assert.ok( a.most < 1, `blades: ${ a.far } m away some lie ${ a.most.toFixed( 2 ) } pixels off their places` );
 // (round stains 60 mm wide, seen where that is 20 pixels, and where it is 5)
 const stain = ( x, y ) => Math.hypot( ( ( x * 10 ) % 1 + 1 ) % 1 - 0.5, ( ( y * 10 ) % 1 + 1 ) % 1 - 0.5 ) < 0.3 ? 0.8 : 0.4, N = 160, plate = { corners: new Float32Array( ( N + 1 ) ** 2 * S ), index: new Uint32Array( N * N * 6 ), material: new Uint8Array( N * N * 2 ) };
 for ( let j = 0, q = 0; j <= N; j ++ ) for ( let i = 0; i <= N; i ++ ) {
