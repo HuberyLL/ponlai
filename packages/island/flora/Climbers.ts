@@ -78,7 +78,7 @@ const LONG: Blade = {
 };
 const CURLED: Shoot = { ...ROOTLET, length: 0.22, radius: [ 0.0016, 0.0005 ], steps: 30, bend: { arc: 0.8, weight: 1.1, limp: - 0.2, wander: 0.7, waves: 2.6 }, vary: 0.7 };
 export const LONG_STRAPS: PlantNumbers = {
-	name: 'long-straps', habit: 'clump', crowns: [ 1, 1 ], spread: 0, vary: 0.14,
+	name: 'long-straps', habit: 'clump', perched: true, crowns: [ 1, 1 ], spread: 0, vary: 0.14,
 	rings: [
 		{ kind: 'ring', count: [ 15, 21 ], member: LONG, rise: [ 1.15, - 0.5 ], open: 0.8, radius: [ 0.008, 0.03 ], drop: [ 0, 0.03 ], size: [ 0.5, 1.12 ], age: [ 0.24, 0.52 ], weight: [ 0.7, 1.1 ], vary: 0.36 },
 		{ kind: 'ring', count: [ 3, 6 ], member: { ...LONG, width: 0.036, fold: 0.7, cup: 0.9, crumple: { height: 0.18, size: 1.5 }, margin: { kind: 'teeth', count: 12, depth: 0.3, uneven: 1 }, torn: { count: 3, depth: 1 } }, rise: [ - 0.2, - 1.1 ], radius: [ 0.03, 0.04 ], drop: [ 0.02, 0.06 ], size: [ 0.5, 0.9 ], age: [ 0.84, 1 ], vary: 0.5 },
@@ -143,7 +143,7 @@ const COMBED: Blade = {
 };
 const BALL: Ring = { kind: 'ring', count: [ 760, 900 ], member: COMBED, rise: [ 1.5, - 0.5 ], open: 0.8, radius: [ 0.004, 0.11 ], drop: [ 0, 0.3 ], size: [ 0.75, 1.1 ], age: [ 0.2, 0.62 ], weight: [ 0.4, 1.3 ], lightness: [ 1.12, 0.82 ], warmth: [ 0.4, - 0.2 ], vary: 0.3 };
 export const BRUSH_BALL: PlantNumbers = {
-	name: 'brush-ball', habit: 'clump', crowns: [ 1, 1 ], spread: 0, vary: 0.12,
+	name: 'brush-ball', habit: 'clump', perched: true, crowns: [ 1, 1 ], spread: 0, vary: 0.12,
 	rings: [ BALL, { ...BALL, count: [ 150, 220 ], member: { ...COMBED, bend: { ...COMBED.bend, weight: 2.6, wander: 0.14, twist: 1 }, ages: undefined }, rise: [ - 0.4, - 1.3 ], radius: [ 0.05, 0.1 ], drop: [ 0.2, 0.34 ], size: [ 0.8, 1.15 ], age: [ 0.82, 1 ], weight: [ 1, 1.2 ] } ],
 	surfaces: {
 		comb: {

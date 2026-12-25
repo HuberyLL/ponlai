@@ -27,7 +27,12 @@ export interface Clump {
 	vary?: number;
 }
 
-export type PlantNumbers = { name: string; surfaces: Record<string, Surface> } & ( Clump | Trunk | Branched | Rooted | Hanging | Patch );
+export type PlantNumbers = {
+	name: string;
+	surfaces: Record<string, Surface>;
+	/** it sits on a trunk or a rock and hangs down past its foot. Without this it stands on the ground, and what reaches the ground lies on it */
+	perched?: boolean;
+} & ( Clump | Trunk | Branched | Rooted | Hanging | Patch );
 
 export interface GrownPlant {
 	name: string;
@@ -54,6 +59,8 @@ function growClump( mesh: GrownMesh, plant: Clump, seed: number ): void {
 export function growPlant( numbers: PlantNumbers, seed: number ): GrownPlant {
 
 	const mesh = new GrownMesh(), { placed } = mesh.repeats;
+	// (a bank or a cushion is no level ground)
+	if ( ! numbers.perched && ! ( numbers.habit === 'patch' && ( numbers.slope || numbers.mound ) ) ) mesh.ground = 0;
 	switch ( numbers.habit ) {
 
 		case 'clump': growClump( mesh, numbers, seed ); break;

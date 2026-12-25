@@ -63,7 +63,7 @@ const FLESH: Blade = {
 };
 const FLESHY: Ring = { kind: 'ring', count: [ 25, 34 ], member: FLESH, rise: [ 1.5, 0.12 ], open: 0.85, radius: [ 0.004, 0.036 ], drop: [ - 0.05, 0.01 ], size: [ 0.42, 1.06 ], age: [ 0.04, 0.34 ], weight: [ 0.3, 1.5 ], lightness: [ 1.12, 0.9 ], warmth: [ - 0.1, 0.4 ], vary: 0.14 };
 export const RED_TIP_ROSETTE: PlantNumbers = {
-	name: 'red-tip-rosette', habit: 'clump', crowns: [ 1, 1 ], spread: 0, vary: 0.12,
+	name: 'red-tip-rosette', habit: 'clump', perched: true, crowns: [ 1, 1 ], spread: 0, vary: 0.12,
 	rings: [
 		FLESHY,
 		{ ...FLESHY, count: [ 6, 10 ], member: { ...FLESH, thick: 0.004, width: 0.048, bend: { arc: 0.5, weight: 2, wander: 0.1, twist: 0.7 }, cup: 1.1, crumple: { height: 0.2, size: 0.9 } }, rise: [ 0, - 0.5 ], radius: [ 0.034, 0.042 ], drop: [ 0.01, 0.03 ], size: [ 0.7, 0.95 ], age: [ 0.86, 1 ], vary: 0.4 },
@@ -95,7 +95,7 @@ const DOME: Shoot = {
 	kind: 'shoot', length: 0.4, radius: [ 0.009, 0.005 ], surface: 'floret-stalk', sides: 8, steps: 16, bend: { arc: - 0.3, wander: 0.05 }, bare: 0.66, rank: 'spiral', count: 13, crowd: 1.1, outline: { widest: 0.2, base: 0.3, tip: 0.5, foot: 1, end: 0.72 }, angle: [ 1.15, 0.3 ], member: HEAD, terminal: true, vary: 0.2,
 };
 export const WALL_FLOWER: PlantNumbers = {
-	name: 'wall-flower', habit: 'clump', crowns: [ 1, 1 ], spread: 0, vary: 0.12,
+	name: 'wall-flower', habit: 'clump', perched: true, crowns: [ 1, 1 ], spread: 0, vary: 0.12,
 	rings: [
 		WAXYS,
 		{ ...WAXYS, count: [ 4, 8 ], member: { ...WAXY, width: 0.03, fold: 0.8, cup: 0.9, crumple: { height: 0.2, size: 1.4 }, bend: { arc: 0.3, weight: 2.4, wander: 0.1, twist: 1 }, torn: { count: 2, depth: 1 } }, rise: [ - 0.3, - 1.1 ], radius: [ 0.03, 0.036 ], drop: [ 0.01, 0.03 ], size: [ 0.7, 1 ], age: [ 0.84, 1 ], vary: 0.4 },

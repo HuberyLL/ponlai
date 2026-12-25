@@ -88,15 +88,16 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 	const v = shoot.vary ?? 0.15, length = shoot.length * bearing.size;
 	const dir0 = unit( toward ), n0 = squareTo( face, dir0 ), side0 = cross( dir0, n0 );
 	const lead = bearing.ahead && dot( side0, bearing.ahead ) < 0 ? - 1 : 1, b = shoot.bend ?? {};
+	// (a smaller shoot is thinner by less than it is shorter; a body at its end holds it off the ground)
+	const [ r0, r1 ] = shoot.radius, thick = bearing.size ** 0.7, end = shoot.terminal === true ? shoot.member : shoot.terminal, held = Math.max( thick * r0, end && end.kind === 'turned' ? 0.8 * end.radius * bearing.size : 0 );
 	const axis = growAxis( foot, dir0, n0, length, shoot.steps, {
 		...b,
 		arc: ( b.arc ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.25,
 		weight: ( b.weight ?? 0 ) * vary( rng, v ),
 		sweep: - lead * ( b.sweep ?? 0 ) + gauss( rng ) * v * 0.3,
 		twist: gauss( rng ) * ( ( b.twist ?? 0 ) + v * 0.6 ),
-	}, rng );
-	// (a smaller shoot is thinner by less than it is shorter)
-	const [ r0, r1 ] = shoot.radius, thick = bearing.size ** 0.7, radius = ( u: number ) => thick * mix( r0, r1, u ** 0.75 );
+	}, rng, mesh.floor( length, held, bearing.phase ) );
+	const radius = ( u: number ) => thick * mix( r0, r1, u ** 0.75 );
 	const own = rng(), age = bearing.age, aged = shoot.aged ?? 0;
 	const groove = shoot.groove ?? 0, { joints } = shoot;
 	/** how far past the last joint a place is, 0 to 1: they stand a little askew, and no two as far apart */
@@ -182,7 +183,7 @@ export function addShoot( mesh: GrownMesh, shoot: Shoot, foot: Readonly<Vec>, to
 	}
 	if ( shoot.terminal ) {
 
-		const at = axisAt( axis, 1 ), end = shoot.terminal === true ? member : shoot.terminal, s = end === member ? Math.max( 0.35, outline( shoot.outline, 0.97 ) ) : 1;
+		const at = axisAt( axis, 1 ), s = end === member ? Math.max( 0.35, outline( shoot.outline, 0.97 ) ) : 1;
 		if ( end ) addAny( mesh, end, at.p, at.t, at.n, { age: Math.max( 0, Math.min( 1, age + aged ) ), lightness: bearing.lightness, warmth: bearing.warmth, reach: bearing.reach + length, phase: bearing.phase, size: s * bearing.size, broad: s ** narrow * bearing.broad, ahead: at.t }, rng );
 
 	}

@@ -245,7 +245,7 @@ const CUT: Shoot = {
 	member: { kind: 'blade', surface: 'frond', length: 0.056, width: 0.0165, outline: { widest: 0.3, base: 0.3, tip: 0.7, foot: 0.8 }, rows: 26, columns: 8, bend: { arc: 0.45, sweep: 0.3, twist: 0.16 }, fold: 0.3, cup: - 0.45, wave: { count: 1.6, height: 0.12 }, margin: { kind: 'teeth', count: 5, depth: 0.42, uneven: 0.6 }, ages: { tip: 0.2, edge: 0.08 }, tiles: 4, vary: 0.22 },
 };
 export const SILVER_PERCH: PlantNumbers = {
-	name: 'silver-perch', habit: 'clump', crowns: [ 1, 2 ], spread: 0.16, vary: 0.12,
+	name: 'silver-perch', habit: 'clump', perched: true, crowns: [ 1, 2 ], spread: 0.16, vary: 0.12,
 	rings: [
 		{ kind: 'ring', count: [ 13, 19 ], member: CUT, rise: [ 1.52, 0.66 ], open: 0.85, radius: [ 0.004, 0.02 ], size: [ 0.5, 1.12 ], age: [ 0.1, 0.5 ], weight: [ 0.5, 1.3 ], lightness: [ 1.12, 0.92 ], warmth: [ - 0.5, 0.6 ], vary: 0.18 },
 		{ kind: 'ring', count: [ 2, 4 ], member: { ...CUT, missing: 0.2, member: { ...CUT.member as Blade, width: 0.007, fold: 0.8, bend: { weight: 1.2, twist: 1 }, crumple: { height: 0.3, size: 1.6 } } }, rise: [ 0, - 0.3 ], radius: [ 0.018, 0.024 ], size: [ 0.8, 1 ], age: [ 0.86, 1 ], vary: 0.4 },

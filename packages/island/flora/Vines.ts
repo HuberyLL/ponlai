@@ -37,7 +37,7 @@ export const PERCH_SURFACES = {
 	strap: STRAP_SHEET, rib: RIB,
 	ribbon: { ...STRAP_SHEET, paint: { veins: 'parallel', outline: { widest: 0.4, base: 0.5, tip: 0.9, foot: 0.5 }, aspect: 60, pairs: 7, midrib: 0.12, size: 512 }, relief: 0.0002 } as Sheet,
 };
-export const NEST_FERN: PlantNumbers = { name: 'nest-fern', habit: 'clump', rings: NEST.rings, crowns: [ 1, 1 ], spread: 0, vary: 0.12, surfaces: PERCH_SURFACES };
+export const NEST_FERN: PlantNumbers = { name: 'nest-fern', habit: 'clump', perched: true, rings: NEST.rings, crowns: [ 1, 1 ], spread: 0, vary: 0.12, surfaces: PERCH_SURFACES };
 
 // ---- the lianas
 export const VINE: Rind = {
@@ -67,7 +67,7 @@ const DRESS = [
 	{ member: TUFT, repeat: 5, per: 1.1, slant: [ - 0.4, 0.2 ], size: [ 0.6, 1.4 ], age: [ 0, 1 ] },
 	{ member: ROOTLET, repeat: 8, per: 9, slant: [ - 0.4, 1 ], size: [ 0.3, 1.6 ], age: [ 0.7, 1 ], stands: { over: 0.6, share: 0.5 } },
 ] satisfies Dress[];
-export const TASSEL_FERN: PlantNumbers = { name: 'tassel-fern', habit: 'clump', rings: [ TASSELS ], crowns: [ 1, 1 ], spread: 0, vary: 0.12, surfaces: { stalk: ROUND_LEAF.surfaces.stalk, ...PERCH_SURFACES } };
+export const TASSEL_FERN: PlantNumbers = { name: 'tassel-fern', habit: 'clump', perched: true, rings: [ TASSELS ], crowns: [ 1, 1 ], spread: 0, vary: 0.12, surfaces: { stalk: ROUND_LEAF.surfaces.stalk, ...PERCH_SURFACES } };
 // what perches on a liana is another kind: a dozen or two of stiff leaves with a crisped margin, a
 // short grey skirt under them, and out of it fronds of a metre that hang side by side (Nephrolepis
 // pendula)

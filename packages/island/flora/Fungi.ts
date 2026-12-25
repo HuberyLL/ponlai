@@ -37,7 +37,7 @@ const CAP: Turned = {
 };
 const TIER: Ring = { kind: 'ring', count: [ 6, 8 ], member: CAP, rise: [ 1.66, 1.4 ], radius: [ - 0.03, 0.045 ], drop: [ - 0.13, 0.14 ], size: [ 0.55, 1.05 ], age: [ 0.44, 0.66 ], gap: { share: 0.7, toward: - Math.PI / 2 }, vary: 0.5 };
 export const SHELF_FUNGUS: PlantNumbers = {
-	name: 'shelf-fungus', habit: 'clump', crowns: [ 1, 1 ], spread: 0, vary: 0.1,
+	name: 'shelf-fungus', habit: 'clump', perched: true, crowns: [ 1, 1 ], spread: 0, vary: 0.1,
 	rings: [ TIER, { ...TIER, count: [ 7, 11 ], member: { ...CAP, sides: 220, rows: 4 }, size: [ 0.16, 0.5 ], drop: [ - 0.2, 0.24 ], age: [ 0.3, 0.55 ], radius: [ 0, 0.05 ], gap: { share: 0.5, toward: - Math.PI / 2 }, vary: 0.7 } ],
 	surfaces: {
 		bracket: {
@@ -61,7 +61,7 @@ const CUP: Turned = {
 /** one that dried and split: flat, its rim torn */
 const OPEN_CUP: Turned = { ...CUP, length: 0.022, section: [ [ - 1.6, 0.13 ], [ 0, 0.3 ], [ 0.2, 0.5 ], [ 0.6, 0.84 ], [ 0.9, 0.98 ], [ 1.2, 1 ], [ 1.32, 0.95 ], [ 1.1, 0.88 ], [ 0.85, 0.76 ], [ 0.62, 0.56 ], [ 0.5, 0.3 ], [ 0.5, 0 ] ], wave: { count: 5, height: 0.14 }, lobes: { count: 5, depth: 0.2 } };
 export const CUP_FUNGUS: PlantNumbers = {
-	name: 'cup-fungus', habit: 'patch', radius: 0.21, edge: 0.5, differs: { age: 0.05, lightness: 0.08 },
+	name: 'cup-fungus', habit: 'patch', perched: true, radius: 0.21, edge: 0.5, differs: { age: 0.05, lightness: 0.08 },
 	kinds: [
 		{ density: 64, member: CUP, slant: 0.32, size: [ 0.75, 1.7 ], aging: 1.4, age: [ 0.3, 0.6 ], lightness: [ 0.85, 1.1 ] },
 		{ density: 34, member: OPEN_CUP, slant: 0.3, size: [ 0.6, 1.35 ], age: [ 0.45, 0.7 ], lightness: [ 0.8, 1.1 ] },

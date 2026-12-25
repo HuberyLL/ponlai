@@ -113,7 +113,7 @@ export function addTurned( mesh: GrownMesh, body: Turned, foot: Readonly<Vec>, t
 
 	const v = body.vary ?? 0.15, size = bearing.size * vary( rng, v * 0.5 ), radius = body.radius * bearing.broad * vary( rng, v * 0.5 ), length = body.length * size, b = body.bend ?? {};
 	if ( length < 1e-5 || radius < 1e-5 ) return;
-	const axis = growAxis( foot, toward, face, length, 16, { ...b, arc: ( b.arc ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.4, weight: ( b.weight ?? 0 ) * vary( rng, v ) }, rng );
+	const axis = growAxis( foot, toward, face, length, 16, { ...b, arc: ( b.arc ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.4, weight: ( b.weight ?? 0 ) * vary( rng, v ) }, rng, mesh.floor( length, 0.9 * radius, bearing.phase ) );
 	const tone: Tone = [ bearing.age, bearing.lightness * vary( rng, 0.35 * v ), bearing.warmth + gauss( rng ) * v * 0.5, rng() ], own = tone[ 3 ] * 90;
 	const { section, sides, wave, lobes, lumps } = body, spans = section.length - 1, rows = spans * body.rows, columns = sides, phase = [ rng() * 6.283, rng() * 6.283, rng() * 6.283 ];
 	const [ round, long ] = body.tiles ?? [ 1, 1 ], points: Vec[] = [], out: number[] = [];

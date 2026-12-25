@@ -63,7 +63,7 @@ export const HORNED_STALK: PlantNumbers = {
 const ARCH_OUTLINE = { widest: 0.4, base: 0.24, tip: 0.3, foot: 0.62, end: 0.42 };
 const ARCH: Blade = {
 	kind: 'blade', surface: 'arch', under: 'arch-lining', length: 9, width: 1.5, outline: ARCH_OUTLINE, rows: 170, columns: 48,
-	bend: { arc: 2.95, twist: 0.4, wander: 0.08, waves: 1.2 }, cup: - 1.35, wave: { count: 6.4, height: 0.11 }, crumple: { height: 0.02, size: 1.2 }, thick: 0.15, ages: { edge: 0.12, foot: 0.24, tip: 0.2, from: 0.75 }, tiles: 2, vary: 0.09,
+	bend: { arc: 2.95, twist: 0.4, wander: 0.08, waves: 1.2, roots: true }, cup: - 1.35, wave: { count: 6.4, height: 0.11 }, crumple: { height: 0.02, size: 1.2 }, thick: 0.15, ages: { edge: 0.12, foot: 0.24, tip: 0.2, from: 0.75 }, tiles: 2, vary: 0.09,
 };
 const JAR: Turned = {
 	kind: 'turned', surface: 'jar', length: 1.25, radius: 0.44, section: [ [ - 0.04, 0.3 ], [ 0.08, 0.52 ], [ 0.28, 0.88 ], [ 0.5, 1 ], [ 0.72, 0.9 ], [ 0.88, 0.62 ], [ 0.97, 0.5 ], [ 1.02, 0.54 ], [ 1.01, 0.47 ], [ 0.95, 0.42 ], [ 0.84, 0.54 ], [ 0.6, 0.8 ], [ 0.4, 0.7 ], [ 0.3, 0 ] ], rows: 7, sides: 160,

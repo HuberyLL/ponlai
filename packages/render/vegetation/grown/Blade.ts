@@ -146,6 +146,14 @@ export function marginAt( m: Margin | undefined, t: number, cuts?: readonly numb
 
 }
 
+/** Lays a sheet on the ground where a part of it would go under: that part is pressed flat within `soft` over it, the rest stays. */
+function lay( sheets: Vec[][], ground: number, soft: number ): void {
+
+	if ( sheets.every( ( points ) => points.every( ( p ) => p[ 1 ] >= ground - 0.02 * soft ) ) ) return;
+	for ( const points of sheets ) for ( const p of points ) if ( p[ 1 ] < ground + soft ) p[ 1 ] = ground + soft * ( 0.3 + 0.7 * Math.exp( ( ( p[ 1 ] - ground ) / soft - 1 ) / 0.7 ) );
+
+}
+
 /** One blade standing at `foot`, growing toward `toward`, its upper face toward `face`. */
 export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, bearing: Bearing, rng: Rng ): void {
 
@@ -156,7 +164,7 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 	const tone: Tone = [ bearing.age, bearing.lightness * vary( rng, 0.35 * v ), bearing.warmth + gauss( rng ) * v * 0.5, rng() ];
 	if ( blade.stalk ) {
 
-		const s = blade.stalk, axis = growAxis( from, dir, n, s.length * size, 4, { weight: 0.25, arc: gauss( rng ) * v * 0.5, wander: 0.06 }, rng );
+		const s = blade.stalk, axis = growAxis( from, dir, n, s.length * size, 4, { weight: 0.25, arc: gauss( rng ) * v * 0.5, wander: 0.06 }, rng, mesh.floor( length, s.radius, bearing.phase ) );
 		addStem( mesh.surface( s.surface ), axis, ( u ) => s.radius * size ** 0.5 * mix( 1.15, 0.8, u ), 5, { tone: ( u ) => [ mix( 0.55, 0.4, u ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], reach: bearing.reach, phase: bearing.phase } );
 		( { p: from, t: dir, n } = axisAt( axis, 1 ) );
 
@@ -171,7 +179,7 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		twist: ( b.twist ?? 0 ) * ( rng() < 0.5 ? - 1 : 1 ) * vary( rng, v ) + gauss( rng ) * v * 0.7,
 	};
 	const { rows, columns } = blade;
-	const axis: Axis = growAxis( from, dir, n, length, b.coil ? rows : Math.min( rows, 14 ), bend, rng );
+	const axis: Axis = growAxis( from, dir, n, length, b.coil ? rows : Math.min( rows, 14 ), bend, rng, mesh.floor( length, ( ( blade.thick ?? 0 ) + ( blade.rib?.radius ?? 0 ) ) * size, bearing.phase ) );
 	const fold = ( blade.fold ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.15, cup = ( blade.cup ?? 0 ) * vary( rng, v ) + gauss( rng ) * v * 0.25;
 	const wave = blade.wave, waveOf = [ rng() * 6.283, rng() * 6.283, vary( rng, 0.4 ), vary( rng, 0.4 ) ];
 	const { margin } = blade, uneven = margin?.uneven ?? 0, cuts = uneven > 0 ? [ 0, 1 ].map( () => Array.from( { length: margin!.count + 2 }, () => 1 - uneven + 2 * uneven * rng() ** 1.6 ) ) : undefined;
@@ -251,6 +259,7 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		}
 
 	}
+	if ( mesh.ground !== undefined && foot[ 1 ] >= mesh.ground && ! b.roots ) lay( [ points, under ], mesh.ground, Math.min( 0.03, 0.003 + 0.1 * half ) );
 	const normals = gridNormals( points, rows, columns );
 	put( mesh.surface( blade.surface ), points, normals, uv, tones, rows, columns, bearing );
 	if ( blade.thick ) {

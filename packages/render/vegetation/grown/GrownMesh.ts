@@ -107,6 +107,15 @@ export class GrownMesh {
 	readonly surfaces = new Map<string, SurfaceMesh>();
 	/** the parts too many to write out one by one: a tree's leafy twigs, the moss on a stem */
 	readonly repeats = new Repeats();
+	/** the height of the ground the plant stands on. None under what sits on a trunk or a rock, or a part grown by itself and put in its place later */
+	ground?: number;
+
+	/** The height a line of that length and thickness lies at where it comes down on the ground, metres; `own` (0 to 1) keeps those that lie across one another apart. */
+	floor( length: number, thick: number, own: number ): number | undefined {
+
+		return this.ground === undefined ? undefined : this.ground + thick + Math.min( 0.012, 0.003 + 0.012 * length ) * ( 0.5 + own );
+
+	}
 
 	surface( name: string ): SurfaceMesh {
 

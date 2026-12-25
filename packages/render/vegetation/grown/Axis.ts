@@ -63,6 +63,8 @@ export interface Bend {
 	twist?: number;
 	/** its end wound up over its face, as a fern's young frond: how many turns, each closer than the last, and where along it they set in */
 	coil?: { turns: number; from: number };
+	/** where it comes down it goes into the ground and roots again; without this it comes to lie on it */
+	roots?: boolean;
 }
 
 export interface Axis {
@@ -77,16 +79,50 @@ export interface Axis {
 }
 
 const DOWN: Readonly<Vec> = [ 0, - 1, 0 ];
+/** the radius of the bend with which a line comes to lie on what it touches, as a share of its length */
+const SETTLES = 0.25;
 
-/** The line from `foot` toward `toward` with its upper face toward `face`. */
-export function growAxis( foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, length: number, steps: number, bend: Bend, rng: Rng ): Axis {
+/** A direction and its face, `high` over what the line may not go under (1: the bend's radius over it); in one step it may come down by `most` of that radius. */
+function rested( t: Vec, n: Vec, high: number, most: number ): [ Vec, Vec ] {
+
+	const least = high > 0 ? - Math.min( high < 1 ? Math.sqrt( high * ( 2 - high ) ) : 1, high / most ) : Math.min( 0.5, - high / most );
+	if ( t[ 1 ] >= least ) return [ t, n ];
+	// (on the way it was going; what hung straight down goes the way its face looked, so that it lies on its back)
+	const way = unit( [ t[ 0 ] + 0.2 * n[ 0 ], 0, t[ 2 ] + 0.2 * n[ 2 ] ] ), level = Math.sqrt( 1 - least * least ), to: Vec = [ way[ 0 ] * level, least, way[ 2 ] * level ];
+	const about = cross( t, to ), s = Math.hypot( ...about ), face = s > 1e-6 ? turn( n, unit( about ), Math.atan2( s, dot( t, to ) ) ) : n;
+	// its face rolls round to the sky, or to the ground if it looked there
+	const sky = squareTo( UP, to ), k = 0.5 * ( 1 - Math.max( 0, Math.min( 1, high ) ) ), side = dot( face, sky ) < 0 ? - k : k;
+	return [ to, squareTo( along( [ face[ 0 ] * ( 1 - k ), face[ 1 ] * ( 1 - k ), face[ 2 ] * ( 1 - k ) ], sky, side ), to ) ];
+
+}
+
+/** The line from `foot` toward `toward` with its upper face toward `face`. Where it would go under the height `floor`, it comes to rest there and runs on over it. */
+export function growAxis( foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, length: number, steps: number, bend: Bend, rng: Rng, floor?: number ): Axis {
+
+	const swings: [ number, number ] = [ rng() * 6.283, rng() * 6.283 ], free = lineOf( foot, toward, face, length, steps, bend, swings );
+	if ( floor === undefined || bend.coil || bend.roots ) return free;
+	// (a line that stays over it is left as it grew)
+	const over = overIt( foot, floor );
+	return free.p.every( ( p ) => p[ 1 ] >= over( p[ 1 ] ) - 1e-6 ) ? free : lineOf( foot, toward, face, length, steps, bend, swings, floor );
+
+}
+
+/** The height a line's next point may not go under, asked from its foot on: `floor`, but its own foot as long as it has not risen over that. */
+function overIt( foot: Readonly<Vec>, floor: number ): ( y: number ) => number {
+
+	let clear = foot[ 1 ] >= floor;
+	return ( y ) => ( clear ||= y >= floor ) ? floor : foot[ 1 ];
+
+}
+
+function lineOf( foot: Readonly<Vec>, toward: Readonly<Vec>, face: Readonly<Vec>, length: number, steps: number, bend: Bend, [ phase, other ]: readonly [ number, number ], floor?: number ): Axis {
 
 	let t = unit( toward ), n = squareTo( face, t ), p: Vec = [ foot[ 0 ], foot[ 1 ], foot[ 2 ] ];
 	const axis: Axis = { p: [ p ], t: [ t ], n: [ n ], steps, length };
 	const { arc = 0, weight = 0, limp = 0, sweep = 0, wander = 0, waves = 1.5, twist = 0, coil } = bend;
 	/** how far it is wound up at a place along it, radians */
 	const wound = ( u: number ) => coil && u > coil.from ? - 6.283 * coil.turns * Math.log( 1 - 0.92 * ( u - coil.from ) / ( 1 - coil.from ) ) / Math.log( 12.5 ) : 0;
-	const phase = rng() * 6.283, other = rng() * 6.283, ds = 1 / steps, stride = length / steps;
+	const ds = 1 / steps, stride = length / steps, radius = Math.max( SETTLES * length, 1.5 * stride ), over = floor === undefined ? undefined : overIt( foot, floor );
 	for ( let i = 0; i < steps; i ++ ) {
 
 		// (the share of the bend within the step, exact: a bend that gathers at the foot has no value there)
@@ -128,6 +164,7 @@ export function growAxis( foot: Readonly<Vec>, toward: Readonly<Vec>, face: Read
 		if ( twist !== 0 ) n = turn( n, t, twist * ds );
 		t = unit( t );
 		n = squareTo( n, t );
+		if ( over ) [ t, n ] = rested( t, n, ( p[ 1 ] - over( p[ 1 ] ) ) / radius, stride / radius );
 		p = along( p, t, stride );
 		axis.p.push( p );
 		axis.t.push( t );
