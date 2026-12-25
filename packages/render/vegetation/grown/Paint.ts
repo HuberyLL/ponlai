@@ -185,6 +185,8 @@ export interface RindPaint {
 	pits?: number;
 	/** plates across the tile that crack apart and peel, and how much they stand out, 0 to 1 */
 	plates?: { across: number; peel: number };
+	/** bands across it, as its growth left them: how many along the tile, and how unlike one is to the next, 0 to 1 */
+	zones?: { count: number; strength: number };
 	size?: number;
 }
 
@@ -192,7 +194,7 @@ export interface RindPaint {
 export function paintRind( p: RindPaint, seed: number ): Painting {
 
 	const n = p.size ?? 512, data = new Float32Array( n * n * 4 ), rough = p.rough ?? 0.3, cracks = p.cracks ?? 0, pits = p.pits ?? 0, down = Math.max( 1, Math.round( p.fibres / p.long ) );
-	const across = p.plates?.across ?? 0, tall = Math.max( 1, Math.round( across * 0.42 ) ), peel = p.plates?.peel ?? 0, cell = [ 0, 0, 0, 0, 0 ];
+	const across = p.plates?.across ?? 0, tall = Math.max( 1, Math.round( across * 0.42 ) ), peel = p.plates?.peel ?? 0, { zones } = p, cell = [ 0, 0, 0, 0, 0 ];
 	const torn = Math.max( 2, p.fissures ?? Math.round( p.fibres * 0.45 ) ), run = Math.max( 1, Math.round( torn / 5 ) );
 	for ( let py = 0; py < n; py ++ ) for ( let px = 0; px < n; px ++ ) {
 
@@ -231,6 +233,15 @@ export function paintRind( p: RindPaint, seed: number ): Painting {
 			h += peel * ( 0.16 * ( cell[ 2 ] - 0.5 ) + 0.3 * ( off - 0.5 ) - 0.34 * shade );
 			dark = Math.max( dark, shade * Math.min( 1, peel * 1.2 ) );
 			old += peel * 0.5 * ( cell[ 2 ] - 0.5 );
+
+		}
+		if ( zones ) {
+
+			// each band has a width and a shade of its own, and steps down to the next; their edges run with the fibres
+			const at = y * zones.count + 0.45 * warp + 0.16 * bend + 0.05 * fine, band = Math.floor( at ), f = at - band, near = smoothstep( 0.78, 1, f );
+			const shade = ( k: number ) => tiledFbm( ( ( ( k % zones.count ) + zones.count ) % zones.count + 0.5 ) / zones.count * 7, 0.37 * 7, 7, 2, seed + 141 ) * 1.6;
+			old += zones.strength * ( shade( band ) * ( 1 - near ) + shade( band + 1 ) * near );
+			h += 0.22 * zones.strength * ( f - 0.5 ) * ( 1 - near );
 
 		}
 		const i = ( py * n + px ) * 4;

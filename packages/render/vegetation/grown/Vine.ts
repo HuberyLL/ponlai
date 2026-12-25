@@ -124,6 +124,12 @@ export interface Rope {
 	sides?: number;
 	/** knots and swellings, as a share of the radius */
 	knots?: number;
+	/** how far a strand runs from one swelling, and from going under one, to the next, against a rope's: thick roots run on for metres (1) */
+	runs?: number;
+	/** how far it strays from its line within a hand's breadth, metres */
+	stray?: number;
+	/** it ends in a growing point: over this length it thins to one, metres */
+	point?: number;
 	/** the side of its surface's tile, metres (0.06) */
 	tile?: number;
 	/** old wood's cords, and the rows a metre that show them (26) */
@@ -139,7 +145,7 @@ export function addRope( mesh: GrownMesh, rope: Rope, line: Axis, reach: number,
 
 	const rng = mulberry32( seed ), count = Math.round( mix( rope.strands[ 0 ], rope.strands[ 1 ], rng() ) ), steps = Math.max( 24, Math.round( line.length * ( rope.fine ?? 26 ) ) );
 	const each = Array.from( { length: count }, () => mix( rope.radius[ 0 ], rope.radius[ 1 ], rng() ) ), mean = each.reduce( ( a, b ) => a + b, 0 ) / count;
-	const whole = rng() * 100, about = count > 1 ? mean * rope.loose / Math.sin( Math.PI / Math.max( count, 2 ) ) * ( count === 2 ? 1 : 0.92 ) : 0;
+	const { runs = 1, stray = 0 } = rope, whole = rng() * 100, about = count > 1 ? mean * rope.loose / Math.sin( Math.PI / Math.max( count, 2 ) ) * ( count === 2 ? 1 : 0.92 ) : 0;
 	const strands = each.map( ( r, k ) => {
 
 		const phase = k / count * 6.283 + gauss( rng ) * 0.3, o = rng() * 100, points: Vec[] = [];
@@ -147,16 +153,17 @@ export function addRope( mesh: GrownMesh, rope: Rope, line: Axis, reach: number,
 
 			const u = i / steps, s = u * line.length, at = axisAt( line, u ), side = cross( at.t, at.n );
 			// (they part and grow together again: where the way between them closes, one strand lies in the next)
-			const a = phase + 6.283 * rope.turns * s + 1.6 * fbm2( s * 0.9 + o, k * 7.1, 2 ), d = about * Math.max( 0.35, 1 + rope.loose * ( 0.9 * fbm2( s * 1.1 + o, 40 + k * 3.3, 3 ) + 0.7 * fbm2( s * 0.8 + whole, 90, 2 ) ) );
-			points.push( along( along( at.p, at.n, d * Math.cos( a ) ), side, d * Math.sin( a ) ) );
+			const w = s / runs, a = phase + 6.283 * rope.turns * s + 1.6 * fbm2( w * 0.9 + o, k * 7.1, 2 ), d = about * Math.max( 0.35, 1 + rope.loose * ( 0.9 * fbm2( w * 1.1 + o, 40 + k * 3.3, 3 ) + 0.7 * fbm2( w * 0.8 + whole, 90, 2 ) ) );
+			points.push( along( along( at.p, at.n, d * Math.cos( a ) + ( stray && stray * fbm2( s * 7 + o, 131, 3 ) ) ), side, d * Math.sin( a ) + ( stray && stray * fbm2( s * 7 + o, 157, 3 ) ) ) );
 
 		}
 		const axis = axisThrough( points, line.n[ 0 ] ), age = mix( rope.age[ 0 ], rope.age[ 1 ], rng() ), own = rng(), knots = rope.knots ?? 0.12, light = 1 + 0.12 * gauss( rng );
-		const radius = ( u: number ) => r * ( 1 + knots * ( 1.5 * fbm2( u * line.length * 5 + o, 9, 3 ) + 0.5 * fbm2( u * line.length * 21 + o, 19, 2 ) ) ) * ( 1 - 0.15 * u );
+		const thins = ( u: number ) => rope.point ? Math.max( 0.12, Math.min( 1, ( 1 - u ) * line.length / rope.point ) ) ** 0.6 : 1;
+		const radius = ( u: number ) => r * ( 1 + knots * ( 1.5 * fbm2( u * line.length * 5 / runs + o, 9, 3 ) + 0.5 * fbm2( u * line.length * 21 / runs + o, 19, 2 ) ) ) * ( 1 - 0.15 * u ) * thins( u );
 		const cords = rope.cords && corded( rope.cords, Math.floor( rng() * 1000 ) );
 		addStem( mesh.surface( rope.surface ), axis, radius, rope.sides ?? ( r > 0.012 ? 14 : 8 ), {
 			tone: ( u ) => [ Math.max( 0, Math.min( 1, age + 0.25 * fbm2( u * line.length * 3 + o, 3, 2 ) ) ), light, 0.1 * fbm2( u * 9 + o, 5, 2 ), own ],
-			shape: ( a, u ) => ( 1 + knots * 0.6 * fbm2( Math.cos( a ) * 1.3 + u * line.length * 9 + o, Math.sin( a ) * 1.3 + 7, 2 ) ) * ( cords ? cords( a, u * line.length ) : 1 ),
+			shape: ( a, u ) => ( 1 + knots * 0.6 * fbm2( Math.cos( a ) * 1.3 + u * line.length * 9 / runs + o, Math.sin( a ) * 1.3 + 7, 2 ) ) * ( cords ? cords( a, u * line.length ) : 1 ),
 			tile: rope.tile ?? 0.06, rows: steps, loose: rope.log !== undefined, hollow: rope.log?.hollow, reach, phase: own,
 		} );
 		return { axis, radius };
@@ -202,7 +209,8 @@ export function growHanging( mesh: GrownMesh, plant: Hanging, seed: number ): vo
 
 			if ( kind.path ) {
 
-				addRope( mesh, kind.rope, axisThrough( through( kind.path, kind.swing, rng() * 100 ), [ 0, 1, 0.01 ] ), 0, Math.floor( rng() * 4294967296 ) );
+				const line = through( kind.path, kind.swing, rng() * 100 ), id = Math.floor( rng() * 4294967296 ), own = mulberry32( id ^ 0x5BD1E995 ), a = own() * 6.283, r = kind.spread * Math.sqrt( own() ), kept = Math.max( 3, Math.round( line.length * Math.min( 1, mix( kind.fall[ 0 ], kind.fall[ 1 ], own() ) ) ) );
+				addRope( mesh, kind.rope, axisThrough( line.slice( 0, kept ).map( ( p ): Vec => [ p[ 0 ] + r * Math.cos( a ), p[ 1 ], p[ 2 ] + r * Math.sin( a ) ] ), [ 0, 1, 0.01 ] ), 0, id );
 				continue;
 
 			}

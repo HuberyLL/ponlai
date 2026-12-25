@@ -13,13 +13,24 @@ export type Rgb = readonly [ number, number, number ];
 export type Ages = readonly [ Rgb, Rgb, Rgb, Rgb, Rgb, Rgb ];
 export const AGE_STOPS = [ 0, 0.25, 0.5, 0.75, 0.88, 1 ] as const;
 
-/** Light of its own, by night: of what colour and how strong, and where it comes from, each 0 to 1 — the whole surface, its veins, points scattered over it (so many a metre). */
+/** Light of its own, by night: a layer that any surface may have, whatever its shape and its look by day. What shines is the sum of what is named here. */
 export interface Glow {
-	colour: Rgb;
+	/** its colour, or one for each of the ages: a bud shines at its young foot and is dark at its tip */
+	colour: Rgb | Ages;
+	/** 1 shines as a white sheet does in full sun: what one sees by night lies about a hundredth and a thousandth of it */
 	strength: number;
+	/** how much of that each gives, 0 to 1: the whole surface */
 	all?: number;
+	/** its veins; below 0 they stand dark before the rest */
 	veins?: number;
-	points?: { per: number; share: number };
+	/** points scattered over it: how close, a metre, and on what share of the places for one; every other of them of another colour */
+	points?: { per: number; share: number; other?: Rgb };
+	/** rows of points along a stem: the rows across its surface's tile, the points along it, and the share of a row that has them */
+	strings?: { across: number; along: number; share: number };
+	/** how far the light lies inside it, 0 to 1: what is seen edge-on is darker by that */
+	inside?: number;
+	/** it shines here and there: in patches of so many metres, on this share of the ground */
+	patches?: { over: number; share: number };
 }
 
 export interface Sheet {
@@ -62,8 +73,10 @@ export interface Rind {
 	/** what wet years leave on old wood and stone, each from 0 none to 1 all over: dark damp, green algae in the hollows and on
 	 * what faces up, pale rounds of lichen */
 	weather?: { damp: number; algae: number; lichen: number };
-	/** soft flesh that light goes into and comes out of again beside: how much of it, 0 to 1, and how deep, metres */
-	flesh?: { share: number; deep: number };
+	/** soft flesh that light goes into and comes out of again beside: how much of it, 0 to 1, how deep, metres, and how deep the red, the green and the blue go against that: what comes through a thick part has this tint (1, 0.5, 0.3) */
+	flesh?: { share: number; deep: number; tint?: Rgb };
+	/** it is a drop of dew or of clear glue: its refractive index, 1.33 water; its colours are those of the light that has gone through it */
+	drop?: number;
 	/** as a sheet's */
 	film?: readonly [ number, number, number? ];
 	glow?: Glow;

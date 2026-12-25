@@ -2,8 +2,9 @@
 //
 // One folder a plant and seed: plant.bin with every array one after another, and plant.json: where
 // each array lies in it (`mesh`; `kinds` and `placed` for what repeats, as Repeats in GrownMesh.ts
-// lays it out), the surfaces, height, footprint and triangles. The surfaces' painted sheets go to
-// sheets/ as 16-bit PNGs.
+// lays it out), the surfaces, height, footprint and triangles; `shines`: what a small patch of each
+// surface that has a light of its own sends out on the mean, at each of the ages (Glow.ts). The
+// surfaces' painted sheets go to sheets/ as 16-bit PNGs.
 // A variant is a plant with some numbers changed, for comparing several in one shot:
 // { "<plant>": { "<variant>": { "rings.0.member.count": 140 } } }. The path `detail` is a share of the
 // rows, columns, steps and sides everything in it is built of, for a plant that only stands behind.
@@ -20,6 +21,7 @@ const { FLORA } = await import( `${ root }island/flora/index.ts` );
 const { growPlant } = await import( `${ root }render/vegetation/grown/Grown.ts` );
 const { PLACE } = await import( `${ root }render/vegetation/grown/GrownMesh.ts` );
 const { paintBlade, paintRind } = await import( `${ root }render/vegetation/grown/Paint.ts` );
+const { meanGlow } = await import( `${ root }render/vegetation/grown/Glow.ts` );
 const { float32Of } = await import( `${ root }render/util/Growing.ts` );
 
 function png16( { width, height, data } ) {
@@ -84,7 +86,8 @@ const args = process.argv.slice( 2 ), out = args.shift(), option = ( name ) => a
 const changes = option( '--variants' ), jobs = Number( option( '--jobs' ) ?? 1 ), variants = changes ? JSON.parse( readFileSync( changes, 'utf8' ) ) : {};
 const sheets = join( out, 'sheets' ), hash = ( ...parts ) => createHash( 'sha1' ).update( parts.join( '\n' ) ).digest( 'hex' ).slice( 0, 12 );
 const grown = join( root, 'render/vegetation/grown' ), files = readdirSync( grown ).filter( ( f ) => f.endsWith( '.ts' ) ).sort();
-const code = hash( ...files.filter( ( f ) => f !== 'Paint.ts' && f !== 'Surface.ts' ).map( ( f ) => readFileSync( join( grown, f ), 'utf8' ) ) ), brush = hash( ...[ 'Paint.ts', 'Tiled.ts' ].map( ( f ) => readFileSync( join( grown, f ), 'utf8' ) ) );
+// (what only its surfaces are made of changes no shape)
+const code = hash( ...files.filter( ( f ) => ! [ 'Paint.ts', 'Surface.ts', 'Glow.ts' ].includes( f ) ).map( ( f ) => readFileSync( join( grown, f ), 'utf8' ) ) ), brush = hash( ...[ 'Paint.ts', 'Tiled.ts' ].map( ( f ) => readFileSync( join( grown, f ), 'utf8' ) ) );
 mkdirSync( sheets, { recursive: true } );
 
 /** What a wanted plant takes: its numbers, its painted sheets, and whether what is written is still right. */
@@ -94,7 +97,7 @@ function known( want ) {
 	if ( ! base ) throw new Error( `no plant '${ name }' (${ Object.keys( FLORA ).join( ', ' ) })` );
 	const numbers = variant ? changed( base, variants[ name ]?.[ variant ] ?? ( () => { throw new Error( `no variant ${ key }` ); } )() ) : base;
 	const { surfaces, ...form } = numbers, dir = join( out, `${ key }-${ seed }` ), about = join( dir, 'plant.json' );
-	const painted = {};
+	const painted = {}, shines = {}, paint = ( s ) => s.kind === 'sheet' ? paintBlade( s.paint, 7 ) : paintRind( s.paint, 7 );
 	for ( const [ surface, s ] of Object.entries( surfaces ) ) {
 
 		const file = `${ s.kind }-${ hash( JSON.stringify( s.paint ), brush ) }.png`;
@@ -102,20 +105,21 @@ function known( want ) {
 
 			// (whole or not at all: several exports may run at once)
 			const part = join( sheets, `${ file }.${ process.pid }` );
-			writeFileSync( part, png16( s.kind === 'sheet' ? paintBlade( s.paint, 7 ) : paintRind( s.paint, 7 ) ) );
+			writeFileSync( part, png16( paint( s ) ) );
 			renameSync( part, join( sheets, file ) );
 
 		}
 		painted[ surface ] = file;
+		if ( s.glow ) shines[ surface ] = meanGlow( s, paint( s ) );
 
 	}
 	const stamp = hash( JSON.stringify( form ), code, seed ), before = existsSync( about ) ? JSON.parse( readFileSync( about, 'utf8' ) ) : null, bin = join( dir, 'plant.bin' );
-	return { want, name, seed, numbers, surfaces, painted, dir, about, stamp, before, stale: before?.stamp !== stamp, size: existsSync( bin ) ? statSync( bin ).size : 0 };
+	return { want, name, seed, numbers, surfaces, painted, shines, dir, about, stamp, before, stale: before?.stamp !== stamp, size: existsSync( bin ) ? statSync( bin ).size : 0 };
 
 }
 
 /** Grows one plant and writes it. */
-function write( { want, name, seed, numbers, surfaces, painted, dir, about, stamp } ) {
+function write( { want, name, seed, numbers, surfaces, painted, shines, dir, about, stamp } ) {
 
 	const t0 = performance.now(), plant = growPlant( numbers, Number( seed ) );
 	mkdirSync( dir, { recursive: true } );
@@ -136,13 +140,13 @@ function write( { want, name, seed, numbers, surfaces, painted, dir, about, stam
 	const file = openSync( join( dir, 'plant.bin' ), 'w' );
 	for ( const array of chunks ) writeSync( file, array );
 	closeSync( file );
-	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), stamp, height: plant.height, footprint: plant.footprint, triangles, mesh, kinds, placed, surfaces, sheets: painted } ) );
+	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), stamp, height: plant.height, footprint: plant.footprint, triangles, mesh, kinds, placed, surfaces, sheets: painted, shines } ) );
 	console.log( `${ want } ${ plant.height.toFixed( 2 ) } m high, ${ plant.footprint.toFixed( 2 ) } m round, ${ JSON.stringify( triangles ) }${ placed ? `, ${ placed[ 1 ] / PLACE } times one of ${ kinds.length } kinds (${ kinds.reduce( ( sum, k ) => sum + Object.values( count( k ) ).reduce( ( a, b ) => a + b, 0 ), 0 ) } triangles)` : '' }, ${ Math.round( performance.now() - t0 ) } ms` );
 
 }
 
 const all = [ ...new Set( args ) ].map( known ), stale = all.filter( ( q ) => q.stale ).sort( ( a, b ) => b.size - a.size );
-for ( const q of all ) if ( ! q.stale ) writeFileSync( q.about, JSON.stringify( { ...q.before, surfaces: q.surfaces, sheets: q.painted } ) );
+for ( const q of all ) if ( ! q.stale ) writeFileSync( q.about, JSON.stringify( { ...q.before, surfaces: q.surfaces, sheets: q.painted, shines: q.shines } ) );
 if ( jobs <= 1 || stale.length <= 1 ) stale.forEach( write );
 else {
 

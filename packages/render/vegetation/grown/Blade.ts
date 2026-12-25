@@ -14,10 +14,11 @@
 //
 // The bending of a leaf's sheet is that of its `leaf`: folded at the midrib, rolled to a true arc,
 // curled along its length, its margin waved. Between its side veins it may swell, and once dead it
-// shrinks and creases.
+// shrinks and creases. Other parts may stand on its upper side: a sundew's tentacles.
 import { mulberry32, type Rng, noise3 } from '../../util/noise.ts';
 import { type Axis, type Bend, type Vec, along, axisAt, cross, gauss, growAxis, mix, squareTo, unit, vary } from './Axis.ts';
 import { type GrownMesh, type SurfaceMesh, type Tone, gridNormals } from './GrownMesh.ts';
+import { type Part, addMember } from './Shoot.ts';
 import { addStem } from './Stem.ts';
 
 /** A leaf's outline, a frond's or a crown's: the half width along its length, 1 at the widest. */
@@ -52,6 +53,24 @@ export interface Margin {
 	keen?: number;
 	/** how far teeth curl up out of the blade, as a share of their length; down below 0 */
 	curl?: number;
+	/** the share of the length below which the margin is whole */
+	from?: number;
+}
+
+/** What stands on a blade's upper side, as many on one patch of it as on the next. */
+export interface Standing {
+	member: Part;
+	count: number;
+	/** the shares of the blade's length between which it stands */
+	from: number;
+	to: number;
+	/** how far it leans from the blade's upright away from the middle of that stretch, radians: in the middle, and at the margin */
+	lean: readonly [ number, number ];
+	/** its size there */
+	size?: readonly [ number, number ];
+	/** the share of them that stand in a row along the margin */
+	rim?: number;
+	vary?: number;
 }
 
 export interface Blade {
@@ -93,6 +112,7 @@ export interface Blade {
 	under?: string;
 	/** how many paintings of the blade lie side by side on its surface's sheet */
 	tiles?: number;
+	bears?: Standing[];
 	/** how much one differs from the next: 0.2 for a tidy plant */
 	vary?: number;
 }
@@ -122,7 +142,7 @@ export function marginAt( m: Margin | undefined, t: number, cuts?: readonly numb
 	const q = Math.max( 0, t + drawn ) * m.count, f = q - Math.floor( q );
 	const cut = m.kind === 'round' ? ( 1 - Math.sin( Math.PI * f ) ) ** 1.6 : 1 - ( f < 0.78 ? f / 0.78 : ( 1 - f ) / 0.22 ) ** ( m.keen ?? 1 );
 	// (the cuts close up at the foot and the tip, where a lobe has no room)
-	return 1 - Math.min( 0.92, m.depth * ( cuts?.[ Math.round( q ) ] ?? 1 ) ) * cut * Math.min( 1, t * 8, ( 1 - t ) * 6 );
+	return 1 - Math.min( 0.92, m.depth * ( cuts?.[ Math.round( q ) ] ?? 1 ) ) * cut * Math.min( 1, t * 8, ( 1 - t ) * 6 ) * ( m.from ? smooth( m.from, m.from + 0.22, t ) : 1 );
 
 }
 
@@ -159,7 +179,7 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 	const drift = tone[ 3 ] * 173, drawn = ( t: number, k: number ) => 0.055 * uneven * noise3( t * 4.5, drift, 7.3 * k ), ruffled = ( t: number, k: number ) => mix( 1, smooth( - 0.45, 0.25, noise3( t * 3.2, drift + 40, 7.3 * k ) ), 0.65 * uneven );
 	const { pucker, crumple, torn } = blade, swells = pucker && [ 0, 1 ].map( () => ( { from: rng(), by: Array.from( { length: pucker.count + 3 }, () => vary( rng, 0.5 ) ) } ) ), own = crumple ? rng() * 200 : 0;
 	const crease = ( x: number, y: number, z: number ) => 0.6 - 2.2 * Math.abs( noise3( x, y, z ) );
-	const points: Vec[] = [], under: Vec[] = [], uv: number[] = [], tones: Tone[] = [], tile = Math.floor( rng() * ( blade.tiles ?? 1 ) ), tiles = blade.tiles ?? 1;
+	const points: Vec[] = [], under: Vec[] = [], uv: number[] = [], tones: Tone[] = [], stations: { t: number; w: number }[] = [], tile = Math.floor( rng() * ( blade.tiles ?? 1 ) ), tiles = blade.tiles ?? 1;
 	// (no two dry back alike: the blade's own number says how far)
 	const agedTip = ( blade.ages?.tip ?? 0 ) * mix( 1, 0.35 + 1.3 * tone[ 3 ], Math.min( 1, 3 * v ) ), agedEdge = blade.ages?.edge ?? 0, agedFoot = blade.ages?.foot ?? 0, agedTeeth = margin ? blade.ages?.teeth ?? 0 : 0, keen = blade.ages?.keen ?? 2, sooner = blade.ages?.from ? ( tone[ 3 ] * 7.31 % 1 - 0.62 ) * v * 0.9 : 0, agedFrom = blade.ages?.from ? Math.min( 0.96, blade.ages.from + sooner ) : 0;
 	const dried = ( t: number ) => crumple?.from ? smooth( crumple.from + sooner, crumple.from + sooner + 0.12, t ) : Math.min( 1, t * 5 );
@@ -180,6 +200,7 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		const at = axisAt( axis, t ), side = cross( at.t, at.n ), w = half * shrunk * outline( blade.outline, t ), cut = [ 0, 1 ].map( ( k ) => mix( 1, marginAt( margin, t, cuts?.[ k ], drawn( t, k ) ), ruffled( t, k ) ) );
 		// (how near a tooth's point each side is here)
 		const sharp = cut.map( ( c, k ) => agedTeeth === 0 ? 0 : Math.max( 0, 1 - ( 1 - c ) / ( margin!.depth * 0.8 ) ) ** 2 * ruffled( t, k ) * Math.min( 1, t * 8, ( 1 - t ) * 6 ) );
+		stations.push( { t, w } );
 		const slit = slits.map( ( all ) => all.reduce( ( left, one ) => Math.min( left, 1 - one.deep * Math.max( 0, 1 - Math.abs( t - one.at ) / one.wide ) ), 1 ) ), hung = slits.map( ( all ) => all.reduce( ( h, one ) => t > one.at ? one.hangs : h, 0 ) );
 		for ( let j = 0; j <= columns; j ++ ) {
 
@@ -230,7 +251,8 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		}
 
 	}
-	put( mesh.surface( blade.surface ), points, gridNormals( points, rows, columns ), uv, tones, rows, columns, bearing );
+	const normals = gridNormals( points, rows, columns );
+	put( mesh.surface( blade.surface ), points, normals, uv, tones, rows, columns, bearing );
 	if ( blade.thick ) {
 
 		// (each row counted from the other margin, so that it faces down)
@@ -244,6 +266,50 @@ export function addBlade( mesh: GrownMesh, blade: Blade, foot: Readonly<Vec>, to
 		const { radius, surface } = blade.rib, r = radius * size;
 		const lower: Axis = { ...axis, p: axis.p.map( ( p, i ) => along( p, axis.n[ i ], - r * 0.55 * ( 1 - i / axis.steps ) ) ) };
 		addStem( mesh.surface( surface ), lower, ( u ) => r * ( 1 - u ) ** 0.8 + 1e-5, 5, { tone: ( u ) => [ ripe( u, 0 ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], reach: bearing.reach, phase: bearing.phase } );
+
+	}
+	( blade.bears ?? [] ).forEach( ( standing, k ) => addStanding( mesh, standing, { points, normals, tones, stations, columns, length }, bearing, size, mulberry32( ( Math.floor( tone[ 3 ] * 4294967295 ) ^ Math.imul( k + 1, 0x9E3779B1 ) ) >>> 0 ) ) );
+
+}
+
+/** A blade as it was laid out: its grid, and where along it each row lies and how wide it is there, metres. */
+interface Laid { points: Vec[]; normals: Vec[]; tones: Tone[]; stations: { t: number; w: number }[]; columns: number; length: number }
+
+function addStanding( mesh: GrownMesh, standing: Standing, laid: Laid, bearing: Bearing, scale: number, rng: Rng ): void {
+
+	const { points, normals, tones, stations, columns, length } = laid, { from, to, lean, size = [ 1, 1 ] } = standing, v = standing.vary ?? 0.2, m = columns + 1, middle = ( from + to ) / 2;
+	const inside = stations.map( ( { t }, i ) => ( { t, i } ) ).filter( ( { t } ) => t >= from && t <= to ).map( ( { i } ) => i );
+	if ( inside.length < 2 ) return;
+	/** the row, and how far past it, at a share of what `per` adds up to from row to row */
+	const spread = ( per: ( a: number, b: number ) => number ) => {
+
+		const sum = [ 0 ];
+		for ( let k = 1; k < inside.length; k ++ ) sum.push( sum[ k - 1 ] + per( inside[ k - 1 ], inside[ k ] ) );
+		return ( share: number ) => {
+
+			const want = share * sum[ sum.length - 1 ], k = Math.max( 1, sum.findIndex( ( x ) => x >= want ) );
+			return inside[ k - 1 ] + ( want - sum[ k - 1 ] ) / ( sum[ k ] - sum[ k - 1 ] || 1 );
+
+		};
+
+	};
+	const over = spread( ( a, b ) => ( stations[ a ].w + stations[ b ].w ) * ( stations[ b ].t - stations[ a ].t ) ), round = spread( ( a, b ) => Math.hypot( stations[ b ].w - stations[ a ].w, ( stations[ b ].t - stations[ a ].t ) * length ) );
+	const rim = Math.round( standing.count * ( standing.rim ?? 0 ) / 2 ) * 2, rest = standing.count - rim, start = rng();
+	for ( let i = 0; i < standing.count; i ++ ) {
+
+		// (in a row along both sides of the margin; the others a golden cut of the width on from the one before)
+		const row = i < rim, q = row ? ( Math.floor( i / 2 ) + 0.5 + ( rng() - 0.5 ) * v * 2 ) / ( rim / 2 ) : ( i - rim + 0.5 + ( rng() - 0.5 ) * v * 4 ) / rest;
+		const r = ( row ? round : over )( Math.max( 0, Math.min( 1, q ) ) ), across = row ? ( i % 2 ) * 2 - 1 : ( ( start + ( i - rim ) * 0.618034 + ( rng() - 0.5 ) * v * 0.3 ) % 1 + 1 ) % 1 * 1.88 - 0.94;
+		const a = Math.min( Math.floor( r ), stations.length - 2 ), f = r - a, c = ( across + 1 ) / 2 * columns, b = Math.min( Math.floor( c ), columns - 1 ), g = c - b;
+		const at = ( all: readonly ( readonly number[] )[] ): Vec => [ 0, 1, 2 ].map( ( k ) => mix( mix( all[ a * m + b ][ k ], all[ a * m + b + 1 ][ k ], g ), mix( all[ ( a + 1 ) * m + b ][ k ], all[ ( a + 1 ) * m + b + 1 ][ k ], g ), f ) ) as unknown as Vec;
+		const p = at( points ), up = unit( at( normals ) ), t = mix( stations[ a ].t, stations[ a + 1 ].t, f ), w = mix( stations[ a ].w, stations[ a + 1 ].w, f );
+		// (out from the middle of the stretch, in the blade's own plane)
+		const ahead = squareTo( along( points[ ( a + 1 ) * m + b ], points[ a * m + b ], - 1 ), up ), side = cross( ahead, up ), far = Math.min( 1, Math.hypot( across, 2 * ( t - middle ) / ( to - from ) ) );
+		const out = unit( along( [ side[ 0 ] * across * w, side[ 1 ] * across * w, side[ 2 ] * across * w ], ahead, ( t - middle ) * length ) );
+		const angle = mix( lean[ 0 ], lean[ 1 ], far ** 1.5 ) + gauss( rng ) * v * 0.5, dir = unit( along( [ up[ 0 ] * Math.cos( angle ), up[ 1 ] * Math.cos( angle ), up[ 2 ] * Math.cos( angle ) ], out, Math.sin( angle ) ) );
+		const tone = at( tones ), one = mix( size[ 0 ], size[ 1 ], far ** 1.5 ) * vary( rng, v * 0.6 ) * scale;
+		// (its face looks back over the blade)
+		addMember( mesh, standing.member, p, dir, squareTo( along( [ up[ 0 ] * 0.3, up[ 1 ] * 0.3, up[ 2 ] * 0.3 ], out, - 1 ), dir ), { age: tone[ 0 ], lightness: tone[ 1 ] * vary( rng, 0.3 * v ), warmth: tone[ 2 ], reach: bearing.reach, phase: rng(), size: one, broad: one }, rng );
 
 	}
 

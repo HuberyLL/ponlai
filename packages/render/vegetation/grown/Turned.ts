@@ -4,10 +4,11 @@
 // Half a section through it is carried round its line. The section starts at the foot, runs out
 // over the outside, and may turn over a rim and come back inside, so a cap and a cup have two faces
 // and a thickness. What is not the same all round is laid over that: furrows, lobes, a waved rim and
-// lumps. Other parts may stand on its skin: a bulb's tentacles, a cup's stamens, a ball's flowers.
+// lumps. Layers may lie wrapped round it, a bud's scales and a shoot's sheaths, and other parts may
+// stand on its skin: a bulb's tentacles, a cup's stamens, a ball's flowers.
 import { type Rng, noise3 } from '../../util/noise.ts';
 import { type Bend, type Vec, GOLDEN, along, axisAt, cross, gauss, growAxis, mix, squareTo, unit, vary } from './Axis.ts';
-import type { Bearing } from './Blade.ts';
+import { type Bearing, type Blade, type Outline, addBlade, outline } from './Blade.ts';
 import { type GrownMesh, type Tone, gridNormals } from './GrownMesh.ts';
 import { type Part, addMember } from './Shoot.ts';
 
@@ -40,6 +41,33 @@ export interface Borne {
 	vary?: number;
 }
 
+/** Leaves that lie wrapped round a body, close on its skin and each over the one before it: a bud's scales, a shoot's sheaths, a husk. Each comes out at the body's foot and ends in a tip on it. */
+export interface Sheaths {
+	surface: string;
+	count: number;
+	/** the section's points at which the tips of the innermost and the outermost lie */
+	tip: readonly [ number, number ];
+	/** how far one reaches round the body at its widest, to one side, radians: past half way round, its margins lie over each other */
+	wide: number;
+	outline: Outline;
+	/** from one to the next round it, radians (a half turn) */
+	turn?: number;
+	/** how far its tip runs to one side, radians: the margin climbs askew */
+	skew?: number;
+	/** how thick one is, and how far its tip stands off, metres */
+	thick: number;
+	off?: number;
+	rows: number;
+	columns: number;
+	/** how much older than the skin under it the innermost and the outermost are, and than its middle its tip and its margin; `keen` as a blade's */
+	age?: readonly [ number, number ];
+	ages?: { tip?: number; edge?: number; keen?: number };
+	tiles?: number;
+	/** the small leaf that one ends in, a bamboo's, and how far that leans out, radians */
+	leaf?: { member: Blade; lean: number };
+	vary?: number;
+}
+
 export interface Turned {
 	kind: 'turned';
 	surface: string;
@@ -66,6 +94,7 @@ export interface Turned {
 	ages?: { end?: number; rim?: number };
 	/** how often the surface's sheet runs round it and along its section */
 	tiles?: readonly [ number, number ];
+	sheaths?: Sheaths;
 	bears?: Borne[];
 	vary?: number;
 }
@@ -139,6 +168,55 @@ export function addTurned( mesh: GrownMesh, body: Turned, foot: Readonly<Vec>, t
 	lay( body.surface, 0, rim );
 	if ( rim < rows ) lay( body.inside!, rim, rows );
 
+	/** the way up and the way out of the skin at a place of the section and an angle */
+	const stands = ( s: number, a: number, here: { point: ( a: number ) => Vec } ): { on: Vec; away: Vec } => {
+
+		const on = unit( along( skin( Math.min( spans, s + 0.05 ) ).point( a ), skin( Math.max( 0, s - 0.05 ) ).point( a ), - 1 ) );
+		return { on, away: cross( squareTo( along( here.point( a + 0.05 ), here.point( a - 0.05 ), - 1 ), on ), on ) };
+
+	};
+	if ( body.sheaths ) {
+
+		const { sheaths } = body, v = sheaths.vary ?? 0.2, spin = rng() * 6.283, tiles = sheaths.tiles ?? 1, to = mesh.surface( sheaths.surface );
+		for ( let k = 0; k < sheaths.count; k ++ ) {
+
+			// (the inmost first: each is wrapped round those before it and ends lower)
+			const q = sheaths.count > 1 ? k / ( sheaths.count - 1 ) : 0, tip = Math.min( spans, mix( sheaths.tip[ 0 ], sheaths.tip[ 1 ], q ) * vary( rng, v * 0.3 ) ), wide = sheaths.wide * vary( rng, v * 0.4 );
+			const toward = spin + k * ( sheaths.turn ?? Math.PI ) + gauss( rng ) * v, skew = ( sheaths.skew ?? 0 ) * ( rng() < 0.5 ? - 1 : 1 ) * vary( rng, v ), tile = Math.floor( rng() * tiles ), one = rng(), age = tone[ 0 ] + mix( sheaths.age?.[ 0 ] ?? 0, sheaths.age?.[ 1 ] ?? 0, q ), aged = ( body.ages?.end ?? 0 ) * tip / spans, { tip: agedTip = 0, edge: agedEdge = 0, keen = 6 } = sheaths.ages ?? {};
+			const laid: Vec[] = [], start = to.count, m = sheaths.columns + 1, row: { t: number; h: number }[] = [];
+			for ( let i = 0; i <= sheaths.rows; i ++ ) {
+
+				const t = i / sheaths.rows, s = t * tip, h = outline( sheaths.outline, t ), here = skin( s );
+				row.push( { t, h } );
+				for ( let j = 0; j <= sheaths.columns; j ++ ) {
+
+					// (its margin and its tip come down on the one under it)
+					const c = j / sheaths.columns * 2 - 1, a = toward + skew * t * t + wide * h * c, close = 1 - 0.8 * Math.max( Math.abs( c ) ** 10, t ** 14 );
+					laid.push( along( here.point( a ), stands( s, a, here ).away, sheaths.thick * size * ( k + close ) + ( sheaths.off ?? 0 ) * size * t ** 4 ) );
+
+				}
+
+			}
+			const normals_ = gridNormals( laid, sheaths.rows, sheaths.columns );
+			for ( let i = 0; i <= sheaths.rows; i ++ ) for ( let j = 0; j <= sheaths.columns; j ++ ) {
+
+				const { t, h } = row[ i ], c = j / sheaths.columns * 2 - 1, at = i * m + j;
+				to.vertex( laid[ at ], normals_[ at ], ( tile + 0.5 + 0.49 * c * h ) / tiles, t, [ Math.max( 0, Math.min( 1, age + aged * t + agedTip * t * t + agedEdge * Math.max( Math.abs( c ), t ) ** keen ) ), tone[ 1 ], tone[ 2 ], one ], bearing.reach, 0, bearing.phase );
+
+			}
+			to.grid( start, sheaths.rows, sheaths.columns );
+			if ( sheaths.leaf ) {
+
+				const end = sheaths.rows * m + sheaths.columns / 2, up = unit( along( laid[ end ], laid[ end - m ], - 1 ) ), lean = sheaths.leaf.lean * vary( rng, v ), off = squareTo( normals_[ end ], up );
+				const dir = unit( along( [ up[ 0 ] * Math.cos( lean ), up[ 1 ] * Math.cos( lean ), up[ 2 ] * Math.cos( lean ) ], off, Math.sin( lean ) ) ), one = vary( rng, v ) * size;
+				addBlade( mesh, sheaths.leaf.member, along( laid[ end ], up, - 0.06 * sheaths.leaf.member.length * one ), dir, squareTo( [ - off[ 0 ], - off[ 1 ], - off[ 2 ] ], dir ), { age: Math.min( 1, age + aged ), lightness: tone[ 1 ], warmth: tone[ 2 ], reach: bearing.reach, phase: bearing.phase, size: one, broad: one }, rng );
+
+			}
+
+		}
+
+	}
+
 	for ( const borne of body.bears ?? [] ) {
 
 		// (the skin's area up to each of these steps along the section)
@@ -152,8 +230,8 @@ export function addTurned( mesh: GrownMesh, body: Turned, foot: Readonly<Vec>, t
 		for ( let i = 0; i < borne.count; i ++ ) {
 
 			const q = ( i + 0.5 + ( rng() - 0.5 ) * Math.min( 1, 2 * spread ) ) / borne.count, want = q * area[ steps ], k = Math.max( 1, area.findIndex( ( x ) => x >= want ) ), s = at( k - 1 + ( want - area[ k - 1 ] ) / ( area[ k ] - area[ k - 1 ] || 1 ) );
-			const free = spin + i * GOLDEN + gauss( rng ) * spread * 0.6, a = borne.side ? borne.side.toward + ( ( free / ( 2 * Math.PI ) ) % 1 - 0.5 ) * 2 * Math.PI * ( 1 - borne.side.hold ) : free, here = skin( s ), p = here.point( a ), on = unit( along( skin( Math.min( spans, s + 0.05 ) ).point( a ), skin( Math.max( 0, s - 0.05 ) ).point( a ), - 1 ) );
-			const round_ = squareTo( along( here.point( a + 0.05 ), here.point( a - 0.05 ), - 1 ), on ), away = cross( round_, on ), lean = mix( borne.angle[ 0 ], borne.angle[ 1 ], q ) + gauss( rng ) * spread * 0.5, m = mix( borne.size?.[ 0 ] ?? 1, borne.size?.[ 1 ] ?? 1, q ) * vary( rng, spread * 0.6 ) * bearing.size;
+			const free = spin + i * GOLDEN + gauss( rng ) * spread * 0.6, a = borne.side ? borne.side.toward + ( ( free / ( 2 * Math.PI ) ) % 1 - 0.5 ) * 2 * Math.PI * ( 1 - borne.side.hold ) : free, here = skin( s ), p = here.point( a ), { on, away } = stands( s, a, here );
+			const lean = mix( borne.angle[ 0 ], borne.angle[ 1 ], q ) + gauss( rng ) * spread * 0.5, m = mix( borne.size?.[ 0 ] ?? 1, borne.size?.[ 1 ] ?? 1, q ) * vary( rng, spread * 0.6 ) * bearing.size;
 			const dir = unit( along( [ away[ 0 ] * Math.cos( lean ), away[ 1 ] * Math.cos( lean ), away[ 2 ] * Math.cos( lean ) ], on, Math.sin( lean ) ) );
 			addMember( mesh, borne.member, along( p, away, - 0.02 * radius ), dir, squareTo( on, dir ), { age: Math.max( 0, Math.min( 1, borne.age ? mix( borne.age[ 0 ], borne.age[ 1 ], q ) + gauss( rng ) * spread * 0.12 : bearing.age ) ), lightness: bearing.lightness * vary( rng, 0.3 * spread ), warmth: bearing.warmth, reach: bearing.reach, phase: rng(), size: m, broad: m }, rng );
 
