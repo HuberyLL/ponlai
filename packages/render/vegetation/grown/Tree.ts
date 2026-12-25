@@ -123,8 +123,8 @@ function colonise( plant: Branched, rng: Rng ): Skeleton {
 			const [ x, y, z ] = p[ at ], out = Math.hypot( x, z ) / crown.radius, up = Math.max( 0, y - base ) / crown.depth;
 			if ( out * out + up * up > room || long > crown.radius * ( order === 0 ? 1.6 : reach / order ) ) break;
 			d = unit( [ d[ 0 ] + gauss( rng ) * plant.waver * 0.3, d[ 1 ] + gauss( rng ) * plant.waver * 0.3 + rise * step * ( 1 + 6 * Math.max( 0, 1 - y / base ) ), d[ 2 ] + gauss( rng ) * plant.waver * 0.3 ] );
-			// (a limb that comes near the ground runs on over it)
-			if ( y < 0.04 * plant.height && d[ 1 ] < 0.1 ) d = unit( [ d[ 0 ], 0.1, d[ 2 ] ] );
+			// (one that comes down to the ground, in the shade of all the others, grows no further and makes no dome: it bears no leaf, and dies)
+			if ( y < 0.04 * plant.height && d[ 1 ] < 0.1 ) return;
 			at = grow( at, d );
 			run += step;
 			long += step;
