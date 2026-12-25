@@ -4,6 +4,7 @@
 //
 // Usage:
 //   node tools/terrain/grey.mjs <recipe> <out.png> --eye=x,y,z --to=x,y,z [options]
+//   <recipe> is a name in packages/terrain/recipes/, or a .json file that holds one
 //
 // Options:
 //   --eye, --to X,Y,Z   where a camera is and what it looks at, metres; several of each make several
@@ -28,7 +29,7 @@
 // Exit codes: 0 the pictures are written; 1 a bad option.
 import '../kit/help.mjs';
 import '../kit/qos.mjs';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { parseArgs } from 'node:util';
@@ -44,13 +45,13 @@ import { render } from './render.mjs';
 
 const TILE = 32, WATER = [ 0.2, 0.33, 0.44 ];
 
-/** a level sheet, the sea: squares of 400 m near the middle and wider ones out to where the haze hides its edge */
-function level( y, n = 80, side = 400 ) {
+/** a level sheet, the sea: squares of 20 m under a camera and wider ones out to where the haze hides its edge */
+function level( [ x, , z ], y, n = 200, side = 20 ) {
 
-	const pos = [], nor = [], idx = [], at = ( i ) => ( i - n / 2 ) * side * ( 1 + ( ( i - n / 2 ) / 14 ) ** 2 );
+	const pos = [], nor = [], idx = [], at = ( i ) => ( i - n / 2 ) * side * ( 1 + ( ( i - n / 2 ) / 12 ) ** 2 );
 	for ( let j = 0; j <= n; j ++ ) for ( let i = 0; i <= n; i ++ ) {
 
-		pos.push( at( i ), y, at( j ) );
+		pos.push( x + at( i ), y, z + at( j ) );
 		nor.push( 0, 1, 0 );
 		const k = j * ( n + 1 ) + i;
 		if ( i < n && j < n ) idx.push( k, k + 1, k + n + 2, k, k + n + 2, k + n + 1 );
@@ -68,13 +69,14 @@ if ( isMainThread ) {
 	} } );
 	const nums = ( s ) => s.split( /[,x]/ ).map( Number ), step = Number( o.step ), far = Number( o.far ), [ W, H ] = nums( o.size ), smooth = Number( o.smooth ), fov = Number( o.fov );
 	const threads = Math.max( 1, availableParallelism() - 1 ), t0 = performance.now(), since = () => ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) + ' s';
-	if ( ! recipes[ name ] || ! out || ! o.eye || o.eye.length !== o.to?.length ) {
+	const from = name?.endsWith( '.json' ) ? JSON.parse( readFileSync( name, 'utf8' ) ) : recipes[ name ];
+	if ( ! from || ! out || ! o.eye || o.eye.length !== o.to?.length ) {
 
 		console.error( `grey: a recipe ( ${ Object.keys( recipes ).join( ', ' ) } ), a file and as many --eye as --to are needed` );
 		process.exit( 1 );
 
 	}
-	const recipe = { ...recipes[ name ], seed: Number( o.seed ?? recipes[ name ].seed ), laws: { ...recipes[ name ].laws, ...JSON.parse( o.law ) } };
+	const recipe = { ...from, seed: Number( o.seed ?? from.seed ), laws: { ...from.laws, ...JSON.parse( o.law ) } };
 	const views = o.eye.map( ( e, k ) => ( { eye: nums( e ), target: nums( o.to[ k ] ) } ) );
 
 	// the squares that some camera sees, the near ones in small steps
@@ -113,7 +115,7 @@ if ( isMainThread ) {
 
 	} ) ) );
 	const count = ( key ) => meshes.reduce( ( s, m ) => s + m[ key ].length, 0 ), casts = count( 'idx' );
-	if ( sea !== null ) meshes.push( level( sea ) );
+	if ( sea !== null ) for ( const { eye } of views ) meshes.push( level( eye, sea ) );
 	const floats = ( n ) => new Float32Array( new SharedArrayBuffer( n * 4 ) ), mesh = { pos: floats( count( 'pos' ) ), nor: floats( count( 'pos' ) ), idx: new Uint32Array( new SharedArrayBuffer( count( 'idx' ) * 4 ) ), casts };
 	let v = 0, i = 0;
 	for ( const m of meshes ) {
