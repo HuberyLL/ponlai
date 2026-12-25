@@ -8,10 +8,15 @@ import { FLESH, RIM, RING, glow } from './Glow.ts';
 import { DOWN, ROCK_SURFACES } from './Rock.ts';
 
 /** what grows over a coral once it has died: a brown-green down of algae, and a rosy crust under it */
-const DEAD: readonly [ readonly [ number, number, number ], readonly [ number, number, number ] ] = [ [ 0.13, 0.115, 0.062 ], [ 0.085, 0.09, 0.052 ] ];
+const DEAD = [ [ 0.13, 0.115, 0.062 ], [ 0.085, 0.09, 0.052 ] ] as const;
 
-export const skin = ( tip: readonly [ number, number, number ], young: readonly [ number, number, number ], grown: readonly [ number, number, number ], old: readonly [ number, number, number ], more: Partial<ReefSurface> = {} ): ReefSurface => ( {
-	ages: [ tip, young, grown, old, DEAD[ 0 ], DEAD[ 1 ] ], gloss: 0.55, shine: 0.35, flesh: { share: 0.35, deep: 0.004 }, grain: { over: 0.0016, high: 0.00035, dark: 0.35 }, mottle: { age: 0.06, over: 0.05 }, ...more,
+type Colour = readonly [ number, number, number ];
+
+/** a coral's colours, from its pale tips to its old parts; what is dead looks alike on all of them */
+const ramp = ( tip: Colour, young: Colour, grown: Colour, old: Colour ): ReefSurface[ 'ages' ] => [ tip, young, grown, old, ...DEAD ];
+
+export const skin = ( tip: Colour, young: Colour, grown: Colour, old: Colour, more: Partial<ReefSurface> = {} ): ReefSurface => ( {
+	ages: ramp( tip, young, grown, old ), gloss: 0.55, shine: 0.35, flesh: { share: 0.35, deep: 0.004 }, grain: { over: 0.0016, high: 0.00035, dark: 0.35 }, mottle: { age: 0.06, over: 0.05 }, ...more,
 } );
 
 /** what stands on its dead parts */
@@ -31,7 +36,7 @@ export const staghorn: CoralNumbers = {
 		dead,
 	],
 	tip: cup( 1.02, 1.1, { foot: 1, wall: 0.45, deep: 0.5, rim: 0.05, sides: 12, vary: 0.06 } ),
-	surfaces: { skin: skin( [ 0.72, 0.66, 0.5 ], [ 0.44, 0.32, 0.155 ], [ 0.3, 0.195, 0.078 ], [ 0.17, 0.115, 0.05 ], { glow: glow( 'cyan', 81 ) } ), down },
+	surfaces: { skin: skin( [ 0.72, 0.66, 0.5 ], [ 0.44, 0.32, 0.155 ], [ 0.3, 0.195, 0.078 ], [ 0.17, 0.115, 0.05 ], { forms: [ ramp( [ 0.62, 0.7, 0.44 ], [ 0.31, 0.385, 0.16 ], [ 0.19, 0.25, 0.09 ], [ 0.11, 0.145, 0.054 ] ), ramp( [ 0.44, 0.53, 0.84 ], [ 0.25, 0.3, 0.42 ], [ 0.17, 0.19, 0.235 ], [ 0.11, 0.115, 0.125 ] ) ], glow: glow( 'cyan', 81 ) } ), down },
 };
 
 /** Finger coral: blunt fingers side by side on one mound, each by itself, all as high as they can stand. */
@@ -41,7 +46,7 @@ export const fingers: CoralNumbers = {
 	radius: { tip: 0.0108, grown: 0.0126, over: 0.06 }, between: [ 0.08, 0.15 ], angle: [ 0.5, 0.8 ], orders: 1, rises: 1.7, parts: 0.7, wander: 0.24, room: 0.034, pale: 0.02, alive: 0.2,
 	lumps: [ { over: 0.026, high: 0.0012 }, { over: 0.008, high: 0.0005 } ],
 	dress: [ { cup: cup( 0.0011, 0.0011, { deep: 0.8, foot: 1.25, wall: 0.4 } ), kinds: 5, room: 0.0036, lean: 0.35, ages: [ 0, 0.72 ] }, dead ],
-	surfaces: { skin: skin( [ 0.6, 0.64, 0.3 ], [ 0.37, 0.41, 0.14 ], [ 0.25, 0.285, 0.088 ], [ 0.145, 0.165, 0.055 ], { flesh: { share: 0.5, deep: 0.007 }, glow: glow( 'green', 60 ) } ), down },
+	surfaces: { skin: skin( [ 0.6, 0.64, 0.3 ], [ 0.37, 0.41, 0.14 ], [ 0.25, 0.285, 0.088 ], [ 0.145, 0.165, 0.055 ], { forms: [ ramp( [ 0.72, 0.56, 0.31 ], [ 0.47, 0.31, 0.125 ], [ 0.32, 0.195, 0.072 ], [ 0.18, 0.11, 0.046 ] ), ramp( [ 0.6, 0.53, 0.68 ], [ 0.37, 0.3, 0.43 ], [ 0.25, 0.195, 0.29 ], [ 0.145, 0.11, 0.155 ] ) ], flesh: { share: 0.5, deep: 0.007 }, glow: glow( 'green', 60 ) } ), down },
 };
 
 /** Table coral: one wide sheet on a stalk, its upper side a lawn of short upright branchlets, its rim pale. */
@@ -51,7 +56,7 @@ export const table: CoralNumbers = {
 	lobes: [ { count: 3, depth: 0.2 }, { count: 7, depth: 0.13 }, { count: 17, depth: 0.05 } ], rise: [ 0.06, 0.16 ], curl: 1.6, wave: { count: 3, height: 0.035 },
 	stand: { up: [ 0.13, 0.22 ], out: 0.14, apart: 0.11 }, stalk: [ 0.07, 0.034 ], pale: 0.035, alive: 0.75, dead: { share: 0.16, over: 0.16 }, lumps: [ { over: 0.05, high: 0.004 } ], dress: [ dead ],
 	lawn: { kinds: 24, room: 0.0098, length: 0.021, radius: [ 0.0034, 0.0022 ], lean: 1.15, forked: 0.35, cup: cup( 0.0011, 0.0026, { lip: 0.5, foot: 0.95 } ), cups: [ 6, 5 ] },
-	surfaces: { skin: skin( [ 0.74, 0.69, 0.45 ], [ 0.5, 0.41, 0.19 ], [ 0.33, 0.255, 0.1 ], [ 0.18, 0.135, 0.06 ], { glow: glow( 'moon', 36, RIM, { place: true } ) } ), down },
+	surfaces: { skin: skin( [ 0.74, 0.69, 0.45 ], [ 0.5, 0.41, 0.19 ], [ 0.33, 0.255, 0.1 ], [ 0.18, 0.135, 0.06 ], { forms: [ ramp( [ 0.66, 0.74, 0.55 ], [ 0.35, 0.44, 0.25 ], [ 0.225, 0.295, 0.145 ], [ 0.13, 0.158, 0.08 ] ), ramp( [ 0.6, 0.71, 0.8 ], [ 0.34, 0.42, 0.48 ], [ 0.21, 0.26, 0.3 ], [ 0.125, 0.142, 0.155 ] ), ramp( [ 0.78, 0.63, 0.42 ], [ 0.5, 0.33, 0.155 ], [ 0.34, 0.205, 0.088 ], [ 0.18, 0.112, 0.052 ] ) ], glow: glow( 'moon', 36, RIM, { place: true } ) } ), down },
 };
 
 /** Elkhorn: broad flat palms that rise and part, their rims ending in blunt fingers. */
@@ -61,21 +66,21 @@ export const elkhorn: CoralNumbers = {
 	lobes: [ { count: 5, depth: 0.32 }, { count: 13, depth: 0.14 } ], rise: [ 0.02, 0.22 ], curl: 1.8, wave: { count: 2.4, height: 0.05 },
 	stand: { up: [ 0.08, 0.12 ], out: 0.09, apart: 0.04 }, palms: { tilt: [ 0.25, 1 ], cup: 0.25 }, stalk: [ 0.045, 0.03 ], pale: 0.022, alive: 0.62, dead: { share: 0.08, over: 0.12 },
 	dress: [ { cup: cup( 0.0012, 0.0026, { lip: 0.45, foot: 0.95 } ), kinds: 6, room: 0.0046, lean: 0.8, ages: [ 0, 0.72 ], size: [ 0.8, 1.05 ] }, dead ],
-	surfaces: { skin: skin( [ 0.7, 0.58, 0.33 ], [ 0.44, 0.295, 0.105 ], [ 0.32, 0.2, 0.066 ], [ 0.18, 0.115, 0.045 ], { glow: glow( 'teal', 66 ) } ), down },
+	surfaces: { skin: skin( [ 0.7, 0.58, 0.33 ], [ 0.44, 0.295, 0.105 ], [ 0.32, 0.2, 0.066 ], [ 0.18, 0.115, 0.045 ], { forms: [ ramp( [ 0.6, 0.67, 0.37 ], [ 0.32, 0.37, 0.135 ], [ 0.215, 0.255, 0.082 ], [ 0.125, 0.145, 0.05 ] ) ], glow: glow( 'teal', 66 ) } ), down },
 };
 
 /** Brain coral: one ball, its walls winding over it with deep dark valleys between. */
 export const brain: CoralNumbers = {
 	name: 'brain', form: 'ball', surface: 'skin', cell: 0.0036, radius: [ 0.2, 0.3 ], tall: [ 0.6, 0.78 ], sunk: 0.24, lumps: [ { over: 0.32, high: 0.035 }, { over: 0.13, high: 0.01 } ],
 	pattern: { kind: 'winding', wave: 0.037, high: 0.024, lean: - 0.34, swell: 0.0042, round: 0.0074, groove: 0.66, septa: { fin: { surface: 'skin', long: 0.0066, wide: 0.001, high: 0.0007, round: 0.0062 }, room: 0.0019 } }, worn: 0.1, ages: [ 0.16, 0.74 ], dress: [ dead ],
-	surfaces: { skin: skin( [ 0.56, 0.55, 0.33 ], [ 0.36, 0.33, 0.165 ], [ 0.21, 0.2, 0.1 ], [ 0.085, 0.098, 0.05 ], { flesh: { share: 0.55, deep: 0.006 }, glow: glow( 'green', 60, RING ) } ), down },
+	surfaces: { skin: skin( [ 0.56, 0.55, 0.33 ], [ 0.36, 0.33, 0.165 ], [ 0.21, 0.2, 0.1 ], [ 0.085, 0.098, 0.05 ], { forms: [ ramp( [ 0.6, 0.48, 0.32 ], [ 0.4, 0.275, 0.155 ], [ 0.25, 0.16, 0.09 ], [ 0.1, 0.078, 0.047 ] ) ], flesh: { share: 0.55, deep: 0.006 }, glow: glow( 'green', 60, RING ) } ), down },
 };
 
 /** Star coral: a ball packed with thick pale rings, each with a dark floor. */
 export const stars: CoralNumbers = {
 	name: 'stars', form: 'ball', surface: 'skin', cell: 0.0045, radius: [ 0.19, 0.28 ], tall: [ 0.72, 0.9 ], sunk: 0.28, lumps: [ { over: 0.36, high: 0.022 }, { over: 0.1, high: 0.004 } ],
 	pattern: { kind: 'rings', cup: cup( 0.0125, 0.0115, { foot: 0.93, wall: 0.6, deep: 0.42, sides: 28, septa: { count: 22, high: 0.3 }, rim: 0.2, hollow: 0.14, dark: 0.45, vary: 0.05 } ), kinds: 9, room: [ 0.015, 0.034 ], gap: 0.0009 }, worn: 0, ages: [ 0.42, 0.8 ], dress: [ dead ],
-	surfaces: { skin: skin( [ 0.5, 0.54, 0.5 ], [ 0.33, 0.37, 0.335 ], [ 0.19, 0.215, 0.185 ], [ 0.07, 0.08, 0.068 ], { flesh: { share: 0.4, deep: 0.004 }, mottle: { age: 0.12, over: 0.03 }, glow: glow( 'teal', 85, RING ) } ), down },
+	surfaces: { skin: skin( [ 0.5, 0.54, 0.5 ], [ 0.33, 0.37, 0.335 ], [ 0.19, 0.215, 0.185 ], [ 0.07, 0.08, 0.068 ], { forms: [ ramp( [ 0.56, 0.52, 0.31 ], [ 0.375, 0.325, 0.165 ], [ 0.225, 0.19, 0.092 ], [ 0.08, 0.07, 0.042 ] ) ], flesh: { share: 0.4, deep: 0.004 }, mottle: { age: 0.12, over: 0.03 }, glow: glow( 'teal', 85, RING ) } ), down },
 };
 
 /** Rose coral: thin sheets round one another, their rims pale and folded. */
@@ -83,7 +88,7 @@ export const rose: CoralNumbers = {
 	name: 'rose', form: 'sheets', surface: 'skin', layout: { kind: 'rose', sheets: [ 12, 15 ], sector: [ 2.5, 4.4 ], foot: 0.01, gap: 0.0072, reach: [ 0.1, 0.32 ], lean: [ 0.16, 1.22 ] }, cell: 0.004, thick: [ 0.0075, 0.0028 ], rim: 0.0034,
 	folds: [ { over: 0.27, high: 0.021, late: 1.6 }, { over: 0.1, high: 0.0105, late: 2.6 }, { over: 0.041, high: 0.0036, late: 4.5 } ], ragged: [ { over: 0.13, deep: 0.03 }, { over: 0.036, deep: 0.009 }, { over: 0.012, deep: 0.003 } ], pale: 0.011, alive: 0.29, ridges: 0.0034,
 	lumps: [ { over: 0.016, high: 0.0007 } ], dress: [ { cup: cup( 0.0013, 0.0011, { deep: 0.9, foot: 1.35, sides: 8 } ), kinds: 4, room: 0.0066, lean: 0, ages: [ 0.16, 0.72 ] }, dead ],
-	surfaces: { skin: skin( [ 0.68, 0.7, 0.68 ], [ 0.24, 0.215, 0.155 ], [ 0.135, 0.112, 0.072 ], [ 0.08, 0.066, 0.043 ], { lines: { high: 0.0005, dark: 0.16 }, mottle: { age: 0.12, over: 0.035 }, glow: glow( 'cyan', 76 ) } ), down },
+	surfaces: { skin: skin( [ 0.68, 0.7, 0.68 ], [ 0.24, 0.215, 0.155 ], [ 0.135, 0.112, 0.072 ], [ 0.08, 0.066, 0.043 ], { forms: [ ramp( [ 0.66, 0.74, 0.58 ], [ 0.2, 0.275, 0.135 ], [ 0.11, 0.158, 0.072 ], [ 0.066, 0.09, 0.045 ] ), ramp( [ 0.72, 0.67, 0.77 ], [ 0.25, 0.205, 0.28 ], [ 0.145, 0.115, 0.165 ], [ 0.085, 0.07, 0.096 ] ) ], lines: { high: 0.0005, dark: 0.16 }, mottle: { age: 0.12, over: 0.035 }, glow: glow( 'cyan', 76 ) } ), down },
 };
 
 /** Striped lips: short folds of thick flesh side by side, barred white and blue like a giant clam's mantle. */

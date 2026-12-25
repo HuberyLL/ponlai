@@ -9,9 +9,11 @@ type Ages = ReefGlow[ 'ages' ];
 
 const COLOURS = {
 	green: [ 0.012, 0.8, 0.43 ], teal: [ 0.01, 0.76, 0.74 ], cyan: [ 0.03, 0.62, 1 ], blue: [ 0.02, 0.23, 1 ],
-	moon: [ 0.14, 0.62, 1 ], gold: [ 1, 0.4, 0.09 ],
+	moon: [ 0.14, 0.62, 1 ], gold: [ 1, 0.34, 0.07 ],
 } as const;
 
+/** a point at the very tip */
+export const POINT: Ages = [ 1, 0.02, 0, 0, 0, 0 ];
 /** a hair's breadth of light along what has just grown */
 export const RIM: Ages = [ 1, 0.16, 0.015, 0, 0, 0 ];
 /** broader: the rings round a coral's cups, the bands of an arm */

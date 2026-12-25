@@ -4,15 +4,16 @@
 // All of them live in the sea; sizes are those of the living ones, metres. Colours are linear
 // reflectances in white light: the water takes the reds, so what is to be seen as red is very red.
 import type { Arms, CoralNumbers, Feather, ReefSurface, Small } from '../../render/reef.ts';
-import { FLESH, RIM, RING, glow } from './Glow.ts';
+import { FLESH, POINT, RIM, RING, glow } from './Glow.ts';
 import { cup, dead, down, skin } from './Hard.ts';
 import { DOWN, ROCK_SURFACES } from './Rock.ts';
 
 type Colour = readonly [ number, number, number ];
 
 /** flesh: light goes into it, it is smooth and wet; from its tips to its foot */
+const ramp = ( tip: Colour, young: Colour, grown: Colour, old: Colour ): ReefSurface[ 'ages' ] => [ tip, young, grown, old, [ old[ 0 ] * 0.6, old[ 1 ] * 0.6, old[ 2 ] * 0.6 ], [ old[ 0 ] * 0.35, old[ 1 ] * 0.35, old[ 2 ] * 0.35 ] ];
 const flesh = ( tip: Colour, young: Colour, grown: Colour, old: Colour, more: Partial<ReefSurface> = {} ): ReefSurface => ( {
-	ages: [ tip, young, grown, old, [ old[ 0 ] * 0.6, old[ 1 ] * 0.6, old[ 2 ] * 0.6 ], [ old[ 0 ] * 0.35, old[ 1 ] * 0.35, old[ 2 ] * 0.35 ] ], gloss: 0.35, shine: 0.55, flesh: { share: 0.7, deep: 0.004 }, mottle: { age: 0.08, over: 0.02 }, ...more,
+	ages: ramp( tip, young, grown, old ), gloss: 0.35, shine: 0.55, flesh: { share: 0.7, deep: 0.004 }, mottle: { age: 0.08, over: 0.02 }, ...more,
 } );
 
 /** An open polyp with its eight arms, the size of a grain of rice or less. */
@@ -27,7 +28,7 @@ const mound = ( radius: readonly [ number, number ], height: number, over = 0.05
 export const seafan: CoralNumbers = {
 	name: 'seafan', form: 'fan', surface: 'twig', sheets: [ 1, 2.4 ], height: [ 0.7, 1.25 ], spread: 1.05, ragged: 0.75, room: 0.005, levels: [ 12, 3.6, 1 ], steady: 0.9, outward: 0.55, wander: 0.9, trunk: 0.06, twig: 0.0008, thickens: 3.3, joined: 0.1, bowed: 0.12, wavy: 0.08, rough: { over: 0.004, share: 0.16 },
 	set: [ { small: polyp( 'fur', 0.0036 ), kinds: 8, room: 0.0025, upTo: 0.0042, size: [ 0.7, 1.25 ], lean: 0.35 } ],
-	surfaces: { twig: skin( [ 0.84, 0.72, 0.72 ], [ 0.66, 0.44, 0.45 ], [ 0.4, 0.17, 0.17 ], [ 0.2, 0.062, 0.058 ], { gloss: 0.6 } ), fur: flesh( [ 0.95, 0.91, 0.91 ], [ 0.9, 0.8, 0.8 ], [ 0.8, 0.62, 0.64 ], [ 0.5, 0.3, 0.32 ], { flesh: { share: 0.6, deep: 0.002 }, through: { share: 0.45, colour: [ 1.05, 0.98, 0.98 ] }, glow: glow( 'blue', 50 ) } ) },
+	surfaces: { twig: skin( [ 0.84, 0.72, 0.72 ], [ 0.66, 0.44, 0.45 ], [ 0.4, 0.17, 0.17 ], [ 0.2, 0.062, 0.058 ], { gloss: 0.6, forms: [ ramp( [ 0.64, 0.54, 0.82 ], [ 0.42, 0.29, 0.6 ], [ 0.23, 0.125, 0.37 ], [ 0.11, 0.06, 0.18 ] ), ramp( [ 0.86, 0.7, 0.31 ], [ 0.72, 0.47, 0.13 ], [ 0.5, 0.27, 0.055 ], [ 0.24, 0.12, 0.034 ] ) ] } ), fur: flesh( [ 0.95, 0.91, 0.91 ], [ 0.9, 0.8, 0.8 ], [ 0.8, 0.62, 0.64 ], [ 0.5, 0.3, 0.32 ], { forms: [ ramp( [ 0.93, 0.91, 0.96 ], [ 0.84, 0.8, 0.92 ], [ 0.68, 0.6, 0.83 ], [ 0.36, 0.29, 0.5 ] ), ramp( [ 0.95, 0.93, 0.82 ], [ 0.9, 0.84, 0.6 ], [ 0.8, 0.68, 0.36 ], [ 0.5, 0.38, 0.17 ] ) ], flesh: { share: 0.6, deep: 0.002 }, through: { share: 0.45, colour: [ 1.05, 0.98, 0.98 ] }, glow: glow( 'blue', 50 ) } ) },
 };
 
 /** Soft coral: a lacy bush of clear yellowish stems, their ends in a mist of pale blue polyps. */
@@ -35,16 +36,16 @@ export const softbush: CoralNumbers = {
 	name: 'softbush', form: 'bush', surface: 'stem', reach: [ 0.2, 0.3 ], height: [ 0.3, 0.46 ], ragged: 0.5, foot: { radius: 0.03, height: 0.012 }, stems: [ 3, 5 ], splay: 0.8, radius: { tip: 0.0009, grown: 0.0115, over: 0.42 },
 	between: [ 0.016, 0.036 ], angle: [ 0.7, 1.15 ], orders: 8, rises: 1.4, parts: 0.9, wander: 0.5, room: 0.0168, pale: 0.05, old: 0.62, rough: { over: 0.012, share: 0.12 },
 	set: [ { small: polyp( 'floret', 0.0045, { steps: 4 } ), kinds: 10, room: 0.004, upTo: 0.003, near: 0.052, size: [ 0.7, 1.25 ], lean: 0.5 } ],
-	surfaces: { stem: flesh( [ 0.8, 0.8, 0.7 ], [ 0.68, 0.62, 0.42 ], [ 0.5, 0.41, 0.2 ], [ 0.33, 0.25, 0.1 ], { flesh: { share: 0.85, deep: 0.007 } } ), floret: flesh( [ 0.86, 0.9, 0.92 ], [ 0.64, 0.74, 0.84 ], [ 0.42, 0.53, 0.68 ], [ 0.25, 0.32, 0.45 ], { flesh: { share: 0.8, deep: 0.002 }, glow: glow( 'cyan', 35 ) } ) },
+	surfaces: { stem: flesh( [ 0.8, 0.8, 0.7 ], [ 0.68, 0.62, 0.42 ], [ 0.5, 0.41, 0.2 ], [ 0.33, 0.25, 0.1 ], { flesh: { share: 0.85, deep: 0.007 } } ), floret: flesh( [ 0.86, 0.9, 0.92 ], [ 0.64, 0.74, 0.84 ], [ 0.42, 0.53, 0.68 ], [ 0.25, 0.32, 0.45 ], { forms: [ ramp( [ 0.9, 0.89, 0.74 ], [ 0.74, 0.69, 0.46 ], [ 0.56, 0.49, 0.27 ], [ 0.34, 0.28, 0.15 ] ), ramp( [ 0.92, 0.83, 0.82 ], [ 0.78, 0.57, 0.58 ], [ 0.6, 0.37, 0.41 ], [ 0.38, 0.22, 0.26 ] ) ], flesh: { share: 0.8, deep: 0.002 }, glow: glow( 'cyan', 35 ) } ) },
 };
 
 /** Red coral, the treasure of the old tales: a tree taller than a man, blood red and smooth, in one broad crown; white stars of polyps stand open all over it, and by night the ends of its twigs are lit. */
 export const redcoral: CoralNumbers = {
-	name: 'redcoral', form: 'thicket', surface: 'red', cell: 0.0052, blend: 0.01, reach: [ 1.2, 1.35 ], height: [ 2.15, 2.5 ], ragged: 0.5, deep: 0.45, foot: { radius: 0.15, height: 0.05 }, stems: [ 1, 1 ], splay: 0.2,
-	radius: { tip: 0.0055, grown: 0.1, over: 4 }, between: [ 0.1, 0.26 ], angle: [ 0.85, 1.3 ], orders: 11, rises: 0.6, parts: 0.8, wander: 0.8, room: 0.1, pale: 0.05, alive: 9, lumps: [ { over: 0.07, high: 0.004 }, { over: 0.018, high: 0.0009 } ],
+	name: 'redcoral', form: 'thicket', surface: 'red', cell: 0.0052, blend: 0.01, reach: [ 1.4, 1.55 ], height: [ 2.1, 2.35 ], ragged: 0.35, deep: 0.5, foot: { radius: 0.15, height: 0.05 }, stems: [ 1, 1 ], splay: 0.2,
+	radius: { tip: 0.0055, grown: 0.1, over: 4 }, between: [ 0.13, 0.32 ], angle: [ 0.7, 1.1 ], orders: 11, rises: 0.6, parts: 1.3, trunk: 0.6, wander: 0.6, room: 0.115, pale: 0.05, alive: 9, lumps: [ { over: 0.07, high: 0.004 }, { over: 0.018, high: 0.0009 } ],
 	dress: [ { small: polyp( 'star', 0.0062 ), kinds: 8, room: 0.0125, lean: 0.3, ages: [ 0, 0.8 ], size: [ 0.85, 1.1 ], vary: 0.25 } ],
 	surfaces: {
-		red: flesh( [ 0.95, 0.4, 0.3 ], [ 0.72, 0.07, 0.036 ], [ 0.58, 0.026, 0.017 ], [ 0.36, 0.015, 0.013 ], { flesh: { share: 0.3, deep: 0.004 }, grain: { over: 0.0018, high: 0.0002, dark: 0.25 }, glow: glow( 'gold', 420 ) } ),
+		red: flesh( [ 0.95, 0.4, 0.3 ], [ 0.72, 0.07, 0.036 ], [ 0.58, 0.026, 0.017 ], [ 0.36, 0.015, 0.013 ], { flesh: { share: 0.3, deep: 0.004 }, grain: { over: 0.0018, high: 0.0002, dark: 0.25 }, glow: glow( 'gold', 150, POINT ) } ),
 		star: flesh( [ 0.96, 0.92, 0.88 ], [ 0.92, 0.84, 0.79 ], [ 0.84, 0.68, 0.62 ], [ 0.6, 0.36, 0.32 ], { flesh: { share: 0.6, deep: 0.002 }, through: { share: 0.45, colour: [ 1.05, 0.98, 0.96 ] } } ),
 	},
 };
