@@ -8,7 +8,7 @@
 // files go to --out (default public/characters/motions). --report: also prints, for each way of
 // moving, how long the set shows it and in how many stretches.
 //
-// Runs in Node.js alone, up to about a minute a set; the sets can be built side by side, a process each.
+// Runs in Node.js alone, some minutes for the largest set; the sets can be built side by side, a process each.
 //
 // Exit codes: 0 built; 1 a stretch does not hold what the manifest says, or holds a pose or a jerk that is
 // no person's or a step that is not marked (sound.mjs), each named with its second in the take; 2 could not run.
@@ -16,9 +16,10 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { basename, dirname, join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { COUNT, J, MIRROR, PARENT, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
-import { palmsOf } from '../../packages/motion/Library.ts';
+import { Library, palmsOf } from '../../packages/motion/Library.ts';
 import { COLUMNS, PLACE, TURN, encode } from '../../packages/motion/Coding.ts';
 import { mul, normalize } from '../../packages/motion/quat.ts';
+import { leavings } from './leaving.mjs';
 import { LOW, STANCES, stances } from './stance.mjs';
 import { unmarked, unsound } from './sound.mjs';
 import { FPS } from './signal.mjs';
@@ -275,6 +276,27 @@ function touched( take, second ) {
 
 }
 
+/** how many times as quick as the right hand the left one goes in what it leads in */
+const LEADS = 1.5;
+
+/** Whether the left hand leads in what a stretch shows of the ways that one hand does: far quicker than the other; or what lies on a
+ * shoulder is on the left one, which the hands raised to it are nearer to. */
+function leftLed( { places }, ways, from ) {
+
+	let nearer = 0;
+	const goes = [ 0, 0 ], hands = [ J.leftHand, J.rightHand ], far = ( f, a, g, b ) => Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => places[ ( f * COUNT + a ) * 3 + k ] - places[ ( g * COUNT + b ) * 3 + k ] ) );
+	ways.forEach( ( w, i ) => {
+
+		const f = from + i;
+		if ( w === BETWEEN || ! manifest.handed.includes( WAYS[ w ] ) ) return;
+		if ( manifest.holds[ WAYS[ w ] ] !== 'shoulder' ) hands.forEach( ( h, k ) => goes[ k ] += far( f, h, Math.max( f - 1, 0 ), h ) );
+		else for ( const h of hands ) if ( places[ ( f * COUNT + h ) * 3 + 1 ] > places[ ( f * COUNT + J.leftUpperArm ) * 3 + 1 ] - STEADIES ) nearer += far( f, h, f, J.rightUpperArm ) - far( f, h, f, J.leftUpperArm );
+
+	} );
+	return nearer > 0 || goes[ 0 ] > goes[ 1 ] * LEADS;
+
+}
+
 /** A take's mirror image. */
 function mirrored( take ) {
 
@@ -404,11 +426,10 @@ async function build( name ) {
 		const lent = stretch.skeleton ?? set.skeleton, { source, cutoff, uneven, key } = how( stretch ), { on } = stretch;
 		if ( ! cache.has( key ) ) cache.set( key, readTake( await fetched( source, stretch.take ), { source, cutoff, uneven, skeleton: lent && await fetched( source, lent ), cuts: wanted.get( key ).map( ( { cut } ) => cut ) } ) );
 		const read = cache.get( key ), from = Math.round( stretch.cut[ 0 ] * FPS ), end = Math.min( Math.round( stretch.cut[ 1 ] * FPS ), read.count ), carried = on && carriedOn( read, from, end, on, `${ name } ${ stretch.take }` ), whole = carried ? carried.take : read, touch = stretch.touch && touched( whole, stretch.touch );
-		// (one hand leads in what it does alone: the right one)
-		const take = touch?.hand === 0 ? mirrored( whole ) : whole, to = carried ? take.count : end;
 		if ( carried && args.includes( '--report' ) ) console.log( `  ${ stretch.take } goes on by its last ${ carried.told }` );
-		const things = stretch.things && tracked( readThings( await fetched( source, stretch.take, 'things' ), await fetched( source, stretch.take, 'meta' ) ), take.count );
-		const way = waysOf( stretch, take, from, to, things );
+		const to = carried ? whole.count : end, things = stretch.things && tracked( readThings( await fetched( source, stretch.take, 'things' ), await fetched( source, stretch.take, 'meta' ) ), whole.count );
+		const way = waysOf( stretch, whole, from, to, things ), left = touch ? touch.hand === 0 : leftLed( whole, way, from ), take = left ? mirrored( whole ) : whole;
+		if ( left && args.includes( '--report' ) ) console.log( `  ${ stretch.take } ${ stretch.cut }: its left hand leads, so it is mirrored` );
 		if ( touch ) way.fill( WAYS.indexOf( stretch.as.touch ), touch.at - from, touch.until - from );
 		const grips = things ? things.subarray( from, to ) : gripsOf( take, way, from );
 		for ( const w of new Set( [ stretch.as ].flatMap( ( a ) => typeof a === 'string' ? [ a ] : Object.values( a ).flat() ) ) ) if ( w !== null && ! way.includes( WAYS.indexOf( w ) ) ) throw Object.assign( new Error( `${ name } ${ stretch.take } ${ stretch.cut }: shows no ${ w }` ), { exit: 1 } );
@@ -465,7 +486,9 @@ async function build( name ) {
 	if ( broken.length > 0 ) throw Object.assign( new Error( broken.join( '\n' ) ), { exit: 1 } );
 	const flat = new Int32Array( header.frames * COLUMNS );
 	columns.forEach( ( row, f ) => flat.set( row, f * COLUMNS ) );
-	const plain = encode( { header, columns: flat, ways: Uint8Array.from( ways ), contacts: Uint8Array.from( contacts ) } ), file = deflateRawSync( plain, { level: 9 } );
+	const raw = { header, columns: flat, ways: Uint8Array.from( ways ), contacts: Uint8Array.from( contacts ), leaving: new Uint8Array( header.frames ) };
+	raw.leaving = leavings( await Library.of( [ raw ] ) );
+	const file = deflateRawSync( encode( raw ), { level: 9 } );
 	mkdirSync( out, { recursive: true } );
 	writeFileSync( join( out, `${ name }.motion` ), file );
 	console.log( `${ name }: ${ ( header.frames / FPS ).toFixed( 0 ) } s in ${ header.stretches.length } stretches, ${ ( file.length / 1e6 ).toFixed( 2 ) } MB (${ ( file.length / header.frames ).toFixed( 0 ) } bytes a frame)` );

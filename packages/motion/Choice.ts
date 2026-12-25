@@ -1,4 +1,5 @@
 import { AHEAD, FEATURES, FROM, Library, TURNING, spotOf, type Arrival, type Run } from './Library.ts';
+import { LEAVING } from './Coding.ts';
 import type { Lay } from './Load.ts';
 import { wrap } from './quat.ts';
 
@@ -11,6 +12,12 @@ import { wrap } from './quat.ts';
 // nearest to that place (`toward`). So walking up, turning round and sitting down, or walking up,
 // bending down and taking something up, are one captured motion, found by where it ends. Both costs
 // are in the same unit, and a body takes whichever is less.
+//
+// The nearest moment may be one that is hard to leave: a runner who passes to one who brakes to turn round soon stands, though he
+// was to run on. So a moment is weighed by what follows from it too, as a state is by its value (Treuille, Lee and Popovic,
+// "Near-optimal Character Animation with Continuous Control", SIGGRAPH 2007; Lee et al., "Motion Fields for Interactive Character
+// Locomotion", SIGGRAPH Asia 2010): how far off its way a body gets by it for as long as it had best go by it, and what it costs to
+// pass from there to another (`later`). What that costs at each frame is in the library (tools/motion/leaving.mjs).
 //
 // Nothing is said here of any one motion; more captures make better answers.
 //
@@ -46,6 +53,8 @@ export interface Goal {
 /** what a second of leading up costs beside the pose's distance; and how much more where a body only gets up to go, which it then
  * lags behind by */
 const WAIT = 0.35, LAGS = 0.5;
+/** how many seconds sooner than it is to be there costs 1, and how many more for each second it still has */
+const EARLY = 0.3, EARLY_MORE = 0.07;
 /** what each second costs that what a body comes to goes on for less than others do (up to STAY s), if it
  * stays as it is there, and if it does something */
 const BRIEF = 0.15, SHORT = 1.2, STAY = 6;
@@ -69,11 +78,13 @@ const SMALL = 8, LARGE = 64;
 /** what it counts for where a body goes and which way it faces; how far off that passes for the same (legs, rad), and by how much
  * more for each leg it goes until then */
 const WAY = 0.5, FACE = 0.3, CLOSE = 0.1, MADE_UP = 0.18, HASTE = 0.2, TURNED = 0.2, TURNS = 0.15;
-/** How far along a body's way a capture is followed, to see how long it serves: every so many seconds, to so many times that */
+/** How far along a body's way a capture is followed, to see how long it had best go by that: every so many seconds, to so many times that */
 export const EACH = 1 / 3, ROAD = 12;
-/** what it costs that a capture serves no longer; the seconds after which that is nothing, and those for the one a body
- * follows, which waits for a good moment to leave it while it can */
-const ENDS = 2, LASTS = 4, SOON = 0.8;
+/** what each of those seconds costs in which it goes by that no more: about what a body on its way spends in one on passing from capture to
+ * capture; and for how many times EACH it goes on as far off its way as it is as it leaves one, before the next has it */
+const SOONER = 0.35, TRAILS = 2;
+/** a walk, at the quickest that is one (legs a second) */
+const WALKS = 1.6;
 /** what each second costs in which a body goes on after what it came to do is over, as the captured one did then */
 const PAST = 2;
 /** what a moment by which a body would not stir costs for each second in which it has hardly stirred though it is to go */
@@ -114,9 +125,6 @@ const stirs = ( row: Float32Array, o: number ): number => {
 
 };
 
-/** What it costs that a capture serves for so many seconds only: about what the change after it will cost, the sooner the more */
-const brief = ( seconds: number, lasts = LASTS ): number => ENDS * Math.max( 1 - seconds / lasts, 0 );
-
 /** what each part is off a frame's by, squared, how much of that is made up by the way to the next, and that way, squared */
 const _parts = new Float64Array( PARTS.length * 3 );
 
@@ -129,10 +137,12 @@ export class Choice {
 	private readonly other = new Float32Array( FEATURES );
 	// what being off by 1 counts for in a query, squared: of its way and of its facing in turn, for each time it is looked ahead
 	private readonly eased = new Float64Array( AHEAD.length * 5 );
-	/** the way a body is to go on from where it is (x, z in legs, the way it faces in rad), `EACH` seconds after another, and
-	 * what being off by 1 there counts for, squared, of the place and of the facing */
+	/** the way a body is to go on from where it is (x, z in legs, the way it faces in rad), `EACH` seconds after another */
 	readonly road = new Float64Array( ( ROAD + 1 ) * 3 );
-	private readonly roadEased = new Float64Array( ( ROAD + 1 ) * 5 );
+	/** and how many seconds it takes so until it is as good as where it is to stand (`Arrival.near`) */
+	due = 0;
+	// what being off by 1 counts for, squared, in how far it goes from each of those to the next, and in the way it faces there
+	private readonly roadEased = new Float64Array( ROAD * 5 );
 	// what the parts being off their place, and their speed, counts for, squared
 	private still = 1;
 	private moving = 1;
@@ -140,6 +150,11 @@ export class Choice {
 	private laden = false;
 	// what it costs not to stir
 	private stalled = 0;
+	// what going by a capture from each frame on costs beside the next second at the least, wherever a body is to go (`later`), and the
+	// least of that in each run of SMALL and of LARGE frames
+	private readonly after: Float32Array;
+	private readonly afterSmall: Float32Array;
+	private readonly afterLarge: Float32Array;
 	// the least that the frames of each run of LARGE cost, as they are and mirrored; and where the load of an arrival comes to lie
 	private readonly least: Float32Array;
 	private readonly spot = new Float64Array( 3 );
@@ -153,6 +168,14 @@ export class Choice {
 		const empty = ( size: number ) => new Float32Array( Math.ceil( frames / size ) * FEATURES * 2 ).map( ( _, i ) => i % 2 ? - Infinity : Infinity );
 		const small = this.small = empty( SMALL ), large = this.large = empty( LARGE ), row = FEATURES * 2;
 		this.least = new Float32Array( large.length / row * 2 );
+		const after = this.after = new Float32Array( frames ), afterSmall = this.afterSmall = new Float32Array( small.length / row ).fill( Infinity ), afterLarge = this.afterLarge = new Float32Array( large.length / row ).fill( Infinity );
+		for ( let f = 0; f < frames; f ++ ) {
+
+			const a = after[ f ] = soonest( library, f );
+			afterSmall[ Math.floor( f / SMALL ) ] = Math.min( afterSmall[ Math.floor( f / SMALL ) ], a );
+			afterLarge[ Math.floor( f / LARGE ) ] = Math.min( afterLarge[ Math.floor( f / LARGE ) ], a );
+
+		}
 		// (with the one after its last, for what is between the two)
 		for ( let f = 0; f < frames; f ++ ) for ( let b = f % SMALL === 0 && f > 0 && stretch[ f ] === stretch[ f - 1 ] ? f - 1 : f; b <= f; b ++ ) for ( let k = 0, from = f * FEATURES, to = Math.floor( b / SMALL ) * row; k < FEATURES; k ++, from ++, to += 2 ) {
 
@@ -171,20 +194,25 @@ export class Choice {
 
 	}
 
-	/** The way ahead is another (`road`). `swift`: how many times as fast as a walk the body goes: the faster, the more what its
-	 * parts are off by is lost in how they move. `laden`: whether it carries something in both hands. (It may go by any capture then; one that does not, only by
-	 * those whose hands are empty.) `stalled`: the seconds in which it has hardly stirred though it is to go. */
-	look( swift: number, laden: boolean, stalled: number ): void {
+	/** The way ahead is another (`road`). `pace`: how fast the body goes (legs a second): the faster than a walk, the more what its
+	 * parts are off by is lost in how they move. `laden`: whether it carries something in both hands. (It may go by any capture
+	 * then; one that does not, only by those whose hands are empty.) `stalled`: the seconds in which it has hardly stirred though it is
+	 * to go. */
+	look( pace: number, laden: boolean, stalled: number ): void {
 
-		const { road, roadEased } = this;
+		const { road, roadEased } = this, swift = Math.max( pace / WALKS, 1 );
 		this.laden = laden;
 		this.stalled = stalled * STALLS;
 		this.parts = laden ? LADEN : PARTS;
 		this.still = 1 / swift;
 		this.moving = 1 / swift ** 2;
-		for ( let i = 1; i <= ROAD; i ++ ) {
+		for ( let i = 0, o = 0; i < ROAD; i ++, o += 3 ) {
 
-			ease( road[ i * 3 ], road[ i * 3 + 1 ], roadEased, i * 5 );
+			// (the further it is until there, the less it matters which way it faces)
+			ease( road[ o + 3 ], road[ o + 4 ], roadEased, i * 5 );
+			const facing = roadEased[ i * 5 + 4 ];
+			ease( road[ o + 3 ] - road[ o ], road[ o + 4 ] - road[ o + 1 ], roadEased, i * 5 );
+			roadEased[ i * 5 + 4 ] = facing;
 
 		}
 
@@ -195,27 +223,32 @@ export class Choice {
 	onward( query: Float32Array, frame: number, mirrored: boolean, end: number ): number {
 
 		const q = this.seen( query, mirrored );
-		return this.distance( q, frame, Infinity ) + this.going( q, frame ) + brief( this.serves( frame, mirrored, end ), SOON );
+		return this.distance( q, frame, Infinity ) + this.going( q, frame ) + this.later( frame, mirrored, end );
 
 	}
 
-	// For how many seconds a capture goes the way a body is to go from one of its frames on, so nearly that the rest is made up
-	// unseen. `end`: the frame it is over at.
-	private serves( frame: number, mirrored: boolean, end: number ): number {
+	// What it costs beside the next second that a body goes by a capture from one of its frames on, for as long as it had best: how far
+	// that goes off its way until it leaves it and as it does, what it costs to leave it there (Library.ts `leaving`), and that it would go on
+	// by others for longer. `end`: the frame it is over at.
+	private later( frame: number, mirrored: boolean, end: number ): number {
 
-		const { library: { root, fps }, road, roadEased } = this, r = frame * 3, x0 = root[ r ], z0 = root[ r + 1 ], a0 = root[ r + 2 ], c = Math.cos( a0 ), s = Math.sin( a0 ), flip = mirrored ? - 1 : 1, each = Math.round( EACH * fps );
-		let was = 0;
-		for ( let i = 1; i <= ROAD; i ++ ) {
+		const { library: { root, fps, leaving }, library, road, roadEased } = this, r = frame * 3, x0 = root[ r ], z0 = root[ r + 1 ], a0 = root[ r + 2 ], c = Math.cos( a0 ), s = Math.sin( a0 ), flip = mirrored ? - 1 : 1;
+		const each = Math.round( EACH * fps ), half = each >> 1, last = library.last( frame ), until = Math.min( end - 1, last );
+		let least = Infinity, gone = 0, x = 0, z = 0;
+		for ( let i = 0, g = frame; i < ROAD && gone < least && ( g <= until || i === 0 ); i ++, g += each ) {
 
-			const g = ( frame + i * each ) * 3;
-			if ( g >= end * 3 ) return ( end - frame ) / fps;
-			const dx = root[ g ] - x0, dz = root[ g + 1 ] - z0, x = ( dx * c - dz * s ) * flip - road[ i * 3 ], z = dx * s + dz * c - road[ i * 3 + 1 ];
-			const is = Math.max( aside( x, z, roadEased, i * 5 ), 2 * ( 1 - Math.cos( ( root[ g + 2 ] - a0 ) * flip - road[ i * 3 + 2 ] ) ) * roadEased[ i * 5 + 4 ] );
-			if ( is > 1 ) return ( i - ( is - 1 ) / Math.max( is - was, 1e-6 ) ) * EACH;
-			was = Math.min( is, 1 );
+			// how much further off its way it gets until the next of those (as fast as it goes until the capture's end)
+			const h = Math.min( g + each, last ), o = i * 3, dx = root[ h * 3 ] - x0, dz = root[ h * 3 + 1 ] - z0, nx = ( dx * c - dz * s ) * flip, nz = dx * s + dz * c, share = each / Math.max( h - g, 1 );
+			const strays = WAY * offs( aside( ( nx - x ) * share - road[ o + 3 ] + road[ o ], ( nz - z ) * share - road[ o + 4 ] + road[ o + 1 ], roadEased, i * 5 ) ), soon = i < AHEAD.length;
+			least = Math.min( least, gone + strays * TRAILS + leaving[ g ] / LEAVING + SOONER * ( ROAD - i ) * EACH );
+			if ( g + half <= until ) least = Math.min( least, gone + strays * ( soon ? TRAILS : TRAILS + 0.5 ) + leaving[ g + half ] / LEAVING + SOONER * ( ROAD - i - 0.5 ) * EACH );
+			// (what it is off in the next second is told already: `going`)
+			if ( ! soon ) gone += strays + FACE * offs( 2 * ( 1 - Math.cos( ( root[ h * 3 + 2 ] - a0 ) * flip - road[ o + 5 ] ) ) * roadEased[ i * 5 + 4 ] );
+			x = nx;
+			z = nz;
 
 		}
-		return ROAD * EACH;
+		return least;
 
 	}
 
@@ -232,8 +265,11 @@ export class Choice {
 
 		const { library } = this, { fps } = library, there = frame >= arrival.at;
 		const goes = ( Math.min( longest, STAY * fps ) - ( arrival.end - ( arrival.still ? arrival.at : Math.max( frame, arrival.at ) ) ) ) / fps;
-		let cost = ( there ? 0 : ( arrival.at - frame ) / fps * WAIT ) + Math.max( goes, 0 ) * ( arrival.still ? BRIEF : SHORT ) + Math.max( frame - arrival.end, 0 ) / fps * PAST;
+		let cost = ( there ? 0 : ( arrival.at - frame ) / fps * WAIT ) + Math.max( goes, 0 ) * ( arrival.still ? BRIEF : ! goal && library.travels[ library.way[ arrival.at ] ] ? 0 : SHORT ) + Math.max( frame - arrival.end, 0 ) / fps * PAST;
 		if ( ! goal ) return cost + ( there ? 0 : ( arrival.at - frame ) / fps * LAGS );
+		// (who gets there sooner than it is to be there has hurried, and stands and waits)
+		const sooner = there ? 0 : this.due - Math.max( arrival.near - frame, 0 ) / fps;
+		if ( sooner > 0 ) cost += ( sooner / ( EARLY + EARLY_MORE * this.due ) ) ** 2;
 		if ( goal.height !== null ) cost += ( ( arrival.spot[ 3 ] - goal.height ) / HIGHER ) ** 2;
 		if ( cost >= most ) return cost;
 		const { root, moved } = library, a = frame * 3, b = Math.max( arrival.at, frame ) * 3, flip = mirrored ? - 1 : 1;
@@ -271,8 +307,8 @@ export class Choice {
 	// and else as it sets off.
 	private leading( q: Float32Array, arrival: Arrival, frame: number, mirrored: boolean ): number {
 
-		const { library: { travels, way } } = this;
-		return travels[ way[ frame ] ] ? this.going( q, frame ) + brief( this.serves( frame, mirrored, arrival.end ) ) : this.going( q, Math.max( frame, arrival.at ) );
+		const { library: { travels, way } } = this, on = travels[ way[ frame ] ], from = on ? frame : Math.max( frame, arrival.at );
+		return this.going( q, from ) + ( on || travels[ way[ arrival.at ] ] ? this.later( from, mirrored, arrival.end ) : 0 );
 
 	}
 
@@ -407,21 +443,20 @@ export class Choice {
 	along( query: Float32Array, way: number, sides: readonly boolean[], most: number, now: number, mirror: boolean ): Found | null {
 
 		if ( ! ( most > 0 ) ) return null;
-		const { laden, small, large, least, library: { contact, fps, runs } } = this;
+		const { laden, small, large, after, afterSmall, afterLarge, least, library: { contact, runs } } = this;
 		let frame = - 1, mirrored = false, best = most;
 		// (the frames of a run that are in one of LARGE)
 		const look = ( q: Float32Array, side: boolean, { start, end }: Run, b: number ) => {
 
-			for ( let s = Math.max( b * LARGE, Math.floor( start / SMALL ) * SMALL ), to = Math.min( ( b + 1 ) * LARGE, end - LEFT ); s < to; s += SMALL ) if ( this.within( q, small, s / SMALL, best ) < best ) for ( let f = Math.max( s, start ), stop = Math.min( s + SMALL, to ); f < stop; f ++ ) {
+			for ( let s = Math.max( b * LARGE, Math.floor( start / SMALL ) * SMALL ), to = Math.min( ( b + 1 ) * LARGE, end - LEFT ); s < to; s += SMALL ) if ( this.within( q, small, s / SMALL, best ) + afterSmall[ s / SMALL ] < best ) for ( let f = Math.max( s, start ), stop = Math.min( s + SMALL, to ); f < stop; f ++ ) {
 
 				if ( Math.abs( f - now ) < SAME || ! laden && contact[ f ] >> 2 ) continue;
-				const left = ( now > f && now < end && side === mirror ? now - f : end - f ) / fps;
-				let cost = brief( left ) + this.going( q, f );
-				if ( cost >= best ) continue;
-				cost += this.distance( q, f, best - cost );
-				if ( cost >= best ) continue;
+				let cost = this.going( q, f );
+				if ( cost + after[ f ] >= best ) continue;
+				cost += this.distance( q, f, best - cost - after[ f ] );
+				if ( cost + after[ f ] >= best ) continue;
 				const { part } = this;
-				cost += brief( Math.min( this.serves( f, side, end ), left ) ) - brief( left );
+				cost += this.later( f, side, now > f && now < end && side === mirror ? now : end );
 				if ( cost >= best ) continue;
 				best = cost;
 				frame = f + part;
@@ -436,7 +471,7 @@ export class Choice {
 			const q = this.seen( query, side );
 			for ( const run of runs[ way ] ) for ( let b = Math.floor( run.start / LARGE ); b * LARGE < run.end - LEFT; b ++ ) {
 
-				const far = least[ b * 2 + Number( side ) ] = this.within( q, large, b, most );
+				const far = least[ b * 2 + Number( side ) ] = this.within( q, large, b, most ) + afterLarge[ b ];
 				if ( far >= near ) continue;
 				near = far;
 				first = run;
@@ -492,6 +527,22 @@ export class Choice {
 		return found;
 
 	}
+
+}
+
+/** What going by a capture from a frame on costs at the least beside the next second, that goes just where a body is to: what it costs to leave
+ * it, whenever that is best. */
+function soonest( library: Library, frame: number ): number {
+
+	const { fps, leaving } = library, last = library.last( frame ), each = Math.round( EACH * fps ), half = each >> 1;
+	let least = Infinity;
+	for ( let i = 0, g = frame; i < ROAD && g <= last; i ++, g += each ) {
+
+		least = Math.min( least, leaving[ g ] / LEAVING + SOONER * ( ROAD - i ) * EACH );
+		if ( g + half <= last ) least = Math.min( least, leaving[ g + half ] / LEAVING + SOONER * ( ROAD - i - 0.5 ) * EACH );
+
+	}
+	return least;
 
 }
 

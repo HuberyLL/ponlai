@@ -434,6 +434,7 @@
 			"source": "robomocap",
 			"skeleton": "locomanipulation/LM21/session_007",
 			"stretches": [
+				{"source": "accad.man", "take": "Male1_C01_StandToRun", "skeleton": "Male1_C01_StandToRun", "cut": [0.05, 3.45], "cutoff": 10, "as": {"upright": "free", "run": "run"}},
 				{"source": "accad.woman", "take": "Female1_C02_RunToStand", "skeleton": "Female1_C02_RunToStand", "cut": [0.05, 4.9], "cutoff": 10, "as": {"upright": "free", "run": "run"}},
 				{"source": "accad.woman", "take": "Female1_C03_Run", "skeleton": "Female1_C03_Run", "cut": [0, 1.25], "on": 5, "cutoff": 10, "as": {"run": "run"}},
 				{"source": "accad.woman", "take": "Female1_C04_RunToWalk1", "skeleton": "Female1_C04_RunToWalk1", "cut": [0.05, 3.2], "cutoff": 10, "as": {"upright": "free", "run": "run"}},

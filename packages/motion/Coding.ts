@@ -11,7 +11,7 @@
 // 1/8192 rad.
 import { COUNT } from './Skeleton.ts';
 
-export const TURN = 16384, PLACE = 8192;
+export const TURN = 16384, PLACE = 8192, LEAVING = 64;
 /** each joint's turn, the hips' place from the root and the ground under it, the root's place and way,
  * the height of the ground there, and of the ground under each foot from that */
 export const COLUMNS = COUNT * 3 + 3 + 3 + 3;
@@ -47,16 +47,17 @@ export interface Header {
 	frames: number;
 }
 
-/** `columns`: whole numbers, frame by frame, COLUMNS to a frame. `ways`, `contacts`: a byte a frame:
- * the way of moving, and what the body has hold of (1 the left foot planted, 2 the right one, 4 a load in
- * the left hand, 8 one in the right). */
-export interface Raw { header: Header; columns: Int32Array; ways: Uint8Array; contacts: Uint8Array }
+/** `columns`: whole numbers, frame by frame, COLUMNS to a frame. `ways`, `contacts`, `leaving`: a byte a frame:
+ * the way of moving, what the body has hold of (1 the left foot planted, 2 the right one, 4 a load in
+ * the left hand, 8 one in the right), and what it costs to leave the capture there (Choice.ts `later`, in 1/64:
+ * 255 is that and more). */
+export interface Raw { header: Header; columns: Int32Array; ways: Uint8Array; contacts: Uint8Array; leaving: Uint8Array }
 
 const zigzag = ( v: number ) => v < 0 ? - 2 * v - 1 : 2 * v;
 const zagzig = ( v: number ) => v & 1 ? - ( v + 1 ) / 2 : v / 2;
 
 /** The file's bytes, before they are deflated. */
-export function encode( { header, columns, ways, contacts }: Raw ): Uint8Array {
+export function encode( { header, columns, ways, contacts, leaving }: Raw ): Uint8Array {
 
 	const out: number[][] = [];
 	for ( let c = 0; c < COLUMNS; c ++ ) {
@@ -86,13 +87,16 @@ export function encode( { header, columns, ways, contacts }: Raw ): Uint8Array {
 
 	}
 	const text = new TextEncoder().encode( JSON.stringify( header ) );
-	const size = out.reduce( ( n, b ) => n + b.length, 0 ), file = new Uint8Array( 4 + text.length + 2 * header.frames + size );
+	const size = out.reduce( ( n, b ) => n + b.length, 0 ), file = new Uint8Array( 4 + text.length + 3 * header.frames + size );
 	new DataView( file.buffer ).setUint32( 0, text.length, true );
 	file.set( text, 4 );
 	let at = 4 + text.length;
-	file.set( ways, at );
-	file.set( contacts, at += header.frames );
-	at += header.frames;
+	for ( const bytes of [ ways, contacts, leaving ] ) {
+
+		file.set( bytes, at );
+		at += header.frames;
+
+	}
 	for ( const b of out ) {
 
 		file.set( b, at );
@@ -127,7 +131,7 @@ export async function decode( file: Uint8Array ): Promise<Raw> {
 	const header = JSON.parse( new TextDecoder().decode( file.subarray( 4, 4 + size ) ) ) as Header;
 	const n = header.frames, columns = new Int32Array( n * COLUMNS );
 	let at = 4 + size;
-	const ways = file.slice( at, at += n ), contacts = file.slice( at, at += n );
+	const ways = file.slice( at, at += n ), contacts = file.slice( at, at += n ), leaving = file.slice( at, at += n );
 	let done = 0;
 	for ( let c = 0; c < COLUMNS; c ++ ) for ( const s of header.stretches ) {
 
@@ -158,6 +162,6 @@ export async function decode( file: Uint8Array ): Promise<Raw> {
 
 	}
 	if ( at !== file.length ) throw new Error( `a motion library ends ${ file.length - at } bytes from where its columns do` );
-	return { header, columns, ways, contacts };
+	return { header, columns, ways, contacts, leaving };
 
 }

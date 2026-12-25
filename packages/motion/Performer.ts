@@ -1,5 +1,5 @@
 import { COMING, EACH, MAKES_UP, ROAD, folded, type Choice, type Found, type Goal } from './Choice.ts';
-import { AHEAD, BETWEEN, FEATURES, FROM, Library, TURNING, legsOf, newPose, spotOf, type Arrival, type Pose } from './Library.ts';
+import { AHEAD, BETWEEN, FEATURES, FROM, Library, NEAR, TURNING, legsOf, newPose, spotOf, type Arrival, type Pose } from './Library.ts';
 import { Feet, smooth, type Ground } from './Feet.ts';
 import { Fit } from './Fit.ts';
 import type { Fingers } from './Fingers.ts';
@@ -90,8 +90,6 @@ export interface Figure {
 }
 
 const GOLDEN = 0.6180339887498949;
-/** a walk, at the quickest that is one (legs a second) */
-const WALKS = 1.6;
 /** by how much a body's steps are quicker than its capture's at most, and as much longer, for people go faster by both alike */
 const BRISK = 0.25;
 /** frames before the hands do something with what they hold from which the arms go over to how the captured ones do it, where those set out later */
@@ -109,7 +107,7 @@ const FINE = 0.35;
 const AWAY = 4, IMPATIENT = 3;
 /** and what it costs for each second it goes on in another way of moving than it is asked for: how long it waits for a moment
  * to leave that from */
-const LATE = 10;
+const LATE = 3;
 /** the most seconds that count of those in which it hardly stirs though it is to go: the share of its pace that is hardly, and the
  * least pace that is going (m/s) */
 const LONG = 3, HARDLY = 0.4, GOES = 0.35;
@@ -303,6 +301,14 @@ export class Performer {
 	private bearing( way: number ): boolean {
 
 		return this.laden && way !== BETWEEN && this.library.holds[ way ] !== null;
+
+	}
+
+	// whether it goes by one who shows a way of moving, or who carries something as it does, whatever way that is
+	private goesBy( way: number ): boolean {
+
+		const shows = this.library.way[ Math.floor( this.at ) ];
+		return shows === way || this.bearing( shows );
 
 	}
 
@@ -694,8 +700,8 @@ export class Performer {
 
 		const { place, body, query, library, choice } = this, { road } = choice;
 		const c = Math.cos( place.turn ), s = Math.sin( place.turn ), path = library.scale[ FROM.path ], face = library.scale[ FROM.facing ], rise = library.scale[ FROM.rise ] / body.leg;
-		const here = ground( place.x, place.z );
-		this.lead.foresee( EACH * this.brisk / rate, ROAD, this.going, ( { at }, i ) => {
+		const here = ground( place.x, place.z ), quicker = rate / this.brisk;
+		choice.due = quicker * this.lead.foresee( EACH / quicker, ROAD, NEAR * body.leg, this.going, ( { at }, i ) => {
 
 			const x = ( at[ 0 ] - place.x ) / body.leg, z = ( at[ 1 ] - place.z ) / body.leg, a = at[ 2 ] - place.turn, o = i * 3, q = ( i - 1 ) * 2;
 			road[ o ] = x * c - z * s;
@@ -709,14 +715,7 @@ export class Performer {
 			query[ FROM.rise + i - 1 ] = ( ground( at[ 0 ], at[ 1 ] ) - here ) * rise;
 
 		} );
-		choice.look( this.swift, this.laden, this.stalled );
-
-	}
-
-	// How many times as fast as a walk it goes.
-	private get swift(): number {
-
-		return Math.max( Math.hypot( this.gait[ 0 ], this.gait[ 1 ] ) / this.body.leg / WALKS, 1 );
+		choice.look( Math.hypot( this.gait[ 0 ], this.gait[ 1 ] ) / body.leg, this.laden, this.stalled );
 
 	}
 
@@ -861,7 +860,7 @@ export class Performer {
 		const { arrival } = this, over = ( a: Arrival ) => a.still ? a.end : arrival !== a || library.travels[ wish.way ] ? a.end - LAST : Math.min( a.end + AFTER, library.last( frame ) - LAST );
 		const serves = ( a: Arrival ) => frame >= a.lead && frame < over( a ) && ( frame < a.at || arrival === a || ! library.travels[ wish.way ] );
 		const here = arrival && arrivals.includes( arrival ) && serves( arrival ) ? arrival : arrivals.find( serves ) ?? null;
-		const start = wish.start ?? intent.to ?? place, shows = library.way[ frame ], shown = shows === by || this.bearing( shows ), run = shows === BETWEEN ? null : library.runs[ shows ].find( ( r ) => frame >= r.start && frame < r.end )!;
+		const start = wish.start ?? intent.to ?? place, shows = library.way[ frame ], shown = this.goesBy( by ), run = shows === BETWEEN ? null : library.runs[ shows ].find( ( r ) => frame >= r.start && frame < r.end )!;
 		intent.where( this.early + 1, _n );
 		const waits = wish.start !== null || Math.hypot( _n[ 0 ] - start.x, _n[ 1 ] - start.z ) < THERE * body.leg;
 		this.late = shown || here !== null && this.arrival === here ? 0 : this.late + dt;
@@ -880,7 +879,7 @@ export class Performer {
 			return;
 
 		}
-		const ending = ( ! here || this.arrival !== here ) && ! into && Math.min( this.lasts( frame ), shown ? run!.end - frame : Infinity ) < LAST;
+		const ending = ( ! here || this.arrival !== here ) && ! into && this.lasts( frame ) < LAST;
 		const { leaves } = this;
 		if ( leaves > 0 && ! anew && ! ending ? this.at < leaves : this.since < SEARCH && ! anew && ! ending ) return;
 		if ( ! anew && ending && this.since < SEARCH / 3 && this.arrival ) return;

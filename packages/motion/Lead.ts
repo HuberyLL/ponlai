@@ -25,7 +25,7 @@ export interface Going {
 }
 
 /** how many seconds of its way a body has in view: it goes to where that is to be then, and so cuts its corners as people do */
-const SEES = 0.5;
+const SEES = 0.75;
 /** seconds between two marks of its way, how many of them are kept, and how many are looked at */
 const MARK = 4 * STEP, KEPT = 64, MOST = 144, NEAR = Math.round( SEES / MARK ), BACK = 2 * NEAR;
 /** how people set off, whether to walk or to run: half way to their pace in so many seconds, gently at first */
@@ -46,6 +46,8 @@ const STROLL = 0.8, STROLLS = 0.5;
 const PASSES = 2;
 /** m/s from which a body faces the way it goes; how many seconds before it goes there; and what halves what it faces off that */
 const GOES = 0.35, BEFORE = 0.1, FACE = 0.33;
+/** as many seconds as it takes to where it is to stand if that is not in sight */
+const UNSEEN = 60;
 /** how many seconds from now it is looked at how a body will go (`soon`) */
 export const SOON = 1 / 3;
 
@@ -117,7 +119,7 @@ export class Lead {
 		this.wear( dt, going );
 		this.see( SEES + SOON, going );
 		this.go( now, 0, dt, going );
-		this.left = this.ends - this.at( this.along( now ), 2 );
+		this.left = this.rest( now );
 		soon.copy( now );
 		for ( let i = 0; i < 4; i ++ ) this.go( soon, i * SOON / 4, SOON / 4, going );
 
@@ -136,20 +138,25 @@ export class Lead {
 
 	}
 
-	/** How it will go on: `tell` is called with that for each of `n` times, `each` seconds after another. */
-	foresee( each: number, n: number, going: Going, tell: ( gait: Gait, i: number ) => void ): void {
+	/** How it will go on: `tell` is called with that for each of `n` times, `each` seconds after another. Returns the seconds it takes until it is
+	 * as near as `near` (m) to where it is to stand. */
+	foresee( each: number, n: number, near: number, going: Going, tell: ( gait: Gait, i: number ) => void ): number {
 
 		const { then, now } = this;
 		this.see( each * n + SEES, going );
 		then.copy( now );
-		let t = 0;
+		let t = 0, due = 0;
 		for ( let i = 1; i <= n; i ++ ) {
 
 			const steps = Math.ceil( ( i * each - t ) / ( i <= 3 ? STEP : MARK ) - 1e-6 ), step = ( i * each - t ) / steps;
 			for ( let k = 0; k < steps; k ++, t += step ) this.go( then, t, step, going );
 			tell( then, i );
+			// (from the last of those times on as fast as it goes then)
+			const left = this.rest( then ) - near;
+			if ( left > 0 ) due = t + left / Math.max( then.fast, 0.01 );
 
 		}
+		return Math.min( due, UNSEEN );
 
 	}
 
@@ -206,6 +213,13 @@ export class Lead {
 
 		const { sight, first, last } = this, m = Math.min( Math.max( mark - first, 0 ), last ), i = Math.min( Math.floor( m ), last - 1 ), a = sight[ i * 4 + k ], b = sight[ i * 4 + 4 + k ];
 		return a === b ? a : a + ( b - a ) * ( m - i );
+
+	}
+
+	// how far a place has to go until it is to stand
+	private rest( gait: Gait ): number {
+
+		return this.ends - this.at( this.along( gait ), 2 );
 
 	}
 

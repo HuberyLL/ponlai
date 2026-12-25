@@ -66,6 +66,8 @@ export interface Arrival {
 	sets: number;
 	/** the last frame before it in which the body is on its feet: it goes there first */
 	stood: number;
+	/** and the first from which on it is no more than a step (NEAR) from where that is */
+	near: number;
 	/** whether it then stays as it is, on to `end` */
 	still: boolean;
 }
@@ -84,6 +86,8 @@ const PIECE = 1024;
 /** how slow (legs a second) a body is that stays as it is, and its hands where they are not at its sides;
  * the shortest stand (s) */
 const STILL = 0.08, IDLE = 0.35, STAND = 0.7;
+/** how near to where it comes to stand it is as good as there (legs) */
+export const NEAR = 0.3;
 /** the height of the hips (legs) over which a body is on its feet; and the share of their way that hands have before them until they set
  * out for good */
 const STOOD = 0.92, SETS = 0.85;
@@ -153,6 +157,8 @@ export class Library {
 	 * under its left and its right foot, 4 and 8 a load in its left and its right hand */
 	readonly way: Uint8Array;
 	readonly contact: Uint8Array;
+	/** what it costs to leave the capture at each frame (Coding.ts `Raw`) */
+	readonly leaving: Uint8Array;
 	/** the frames from each to the nearest in which the left hand, and the right, holds a load */
 	readonly grip: Uint8Array;
 	/** how far up on the shoulder what it holds is, from 0 (before the body) to 1 */
@@ -215,6 +221,7 @@ export class Library {
 		const stretches: Stretch[] = [];
 		this.way = new Uint8Array( n );
 		this.contact = new Uint8Array( n );
+		this.leaving = new Uint8Array( n );
 		this.stretch = new Uint16Array( n );
 		this.root = new Float32Array( n * 3 );
 		this.ground = new Float32Array( n * 3 );
@@ -227,7 +234,7 @@ export class Library {
 		this.turns = new Int16Array( n * COUNT * 3 );
 		this.hips = new Int16Array( n * 3 );
 		let at = 0;
-		for ( const { header, columns, ways, contacts } of raws ) {
+		for ( const { header, columns, ways, contacts, leaving } of raws ) {
 
 			if ( header.fps !== this.fps || header.ways.join() !== this.ways.join() ) throw new Error( 'the motion libraries read together were not built together' );
 			for ( const s of header.stretches ) {
@@ -238,6 +245,7 @@ export class Library {
 			}
 			this.way.set( ways, at );
 			this.contact.set( contacts, at );
+			this.leaving.set( leaving, at );
 			for ( let f = 0; f < header.frames; f ++ ) for ( let k = 0; k < 3; k ++ ) {
 
 				this.root[ ( at + f ) * 3 + k ] = columns[ f * COLUMNS + COUNT * 3 + 3 + k ] / PLACE;
@@ -372,6 +380,8 @@ export class Library {
 
 			let stood = at, sets = at - 1, most = 0;
 			while ( stood > lead && this.hips[ stood * 3 + 1 ] / PLACE < STOOD ) stood --;
+			let near = stood;
+			while ( near > lead && this.gone( near - 1, stood ) < NEAR ) near --;
 			// how far its hands have to go yet, squared
 			const far = ( f: number ) => {
 
@@ -388,7 +398,7 @@ export class Library {
 			for ( let f = lead; f < at; f ++ ) most = Math.max( most, far( f ) );
 			while ( sets > lead && far( sets ) < most * SETS ** 2 ) sets --;
 			// the load lies between the palms, along them
-			const own = { lead, at, end, stood, sets, still: stays };
+			const own = { lead, at, end, stood, near, sets, still: stays };
 			if ( ! load ) return { ...own, spot: [ 0, 0, 0, 0 ], legs: NOWHERE };
 			const p = palms.subarray( at * 6, at * 6 + 6 ), x = ( p[ 0 ] + p[ 3 ] ) / 2, z = ( p[ 2 ] + p[ 5 ] ) / 2;
 			this.pose( at, false, pose );
