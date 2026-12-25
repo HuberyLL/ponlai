@@ -315,10 +315,11 @@ the app's first module installs before the render pipeline's other modules read 
 look's types and neutral set, which the app picks from. Its weather entry point
 ([render/weather.ts](../../packages/render/weather.ts)) holds the weather's chain, which the game's
 rules run: headless too, but apart from render/data.ts, which the chunk worker loads, so a change
-to the chain leaves the world generator's pin alone. Its plants and ground entry points
+to the chain leaves the world generator's pin alone. Its plants, ground and reef entry points
 ([render/plants.ts](../../packages/render/plants.ts),
-[render/ground.ts](../../packages/render/ground.ts)) hold what the numbers of a grown plant and of a
-grown ground are made of, apart for the same reason. Its browser entry point
+[render/ground.ts](../../packages/render/ground.ts),
+[render/reef.ts](../../packages/render/reef.ts)) hold what the numbers of a grown plant, of a grown
+ground and of a grown sea floor are made of, apart for the same reason. Its browser entry point
 ([render/browser.ts](../../packages/render/browser.ts), rule 13) holds the browser host. The game
 has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the loading
 screen, which the app shows before the game loads. Each entry point exports only the names another
