@@ -9,7 +9,7 @@ import { availableParallelism } from 'node:os';
 import { deserialize, serialize } from 'node:v8';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { growPart, growWorld, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
-import { processes } from '../../packages/terrain/processes/index.ts';
+import { makers } from '../../packages/terrain/makers.ts';
 
 const ROOT = new URL( '../../', import.meta.url ).pathname, CACHE = `${ ROOT }artifacts/terrain/cache`;
 
@@ -24,7 +24,7 @@ export const shared = ( a ) => {
 function keyOf( { seed, size, start, rock, laws, levels } ) {
 
 	const h = createHash( 'sha1' ).update( JSON.stringify( [ seed, size, start, rock, laws.sea, levels[ 0 ] ] ) );
-	for ( const d of [ 'kernel', 'processes' ] ) for ( const f of readdirSync( `${ ROOT }packages/terrain/${ d }` ).sort() ) h.update( readFileSync( `${ ROOT }packages/terrain/${ d }/${ f }` ) );
+	for ( const d of [ 'kernel', 'processes', 'rocks' ] ) for ( const f of readdirSync( `${ ROOT }packages/terrain/${ d }` ).sort() ) h.update( readFileSync( `${ ROOT }packages/terrain/${ d }/${ f }` ) );
 	return h.digest( 'hex' ).slice( 0, 12 );
 
 }
@@ -36,14 +36,14 @@ export function growFirst( recipe ) {
 	if ( existsSync( file ) ) kept = deserialize( readFileSync( file ) );
 	else {
 
-		const { chart, parts } = growWorld( recipe, processes );
+		const { chart, parts } = growWorld( recipe, makers );
 		kept = { chart, parts };
 		mkdirSync( CACHE, { recursive: true } );
 		writeFileSync( file, serialize( kept ) );
 
 	}
 	const chart = Object.fromEntries( Object.entries( kept.chart ).map( ( [ k, v ] ) => [ k, ArrayBuffer.isView( v ) ? shared( v ) : v ] ) );
-	return { recipe, makers: processes, set: settingOf( recipe ), chart, parts: shared( kept.parts ) };
+	return { recipe, makers, set: settingOf( recipe, makers ), chart, parts: shared( kept.parts ) };
 
 }
 
@@ -67,7 +67,7 @@ export async function growArea( recipe, area, { threads = Math.max( 1, available
 
 if ( ! isMainThread && workerData?.grow ) {
 
-	const { grow: recipe, chart, parts } = workerData, world = { recipe, makers: processes, set: settingOf( recipe ), chart, parts };
+	const { grow: recipe, chart, parts } = workerData, world = { recipe, makers, set: settingOf( recipe, makers ), chart, parts };
 	parentPort.on( 'message', ( id ) => parentPort.postMessage( growPart( world, id ) ) );
 	parentPort.postMessage( {} );
 

@@ -4,7 +4,7 @@ import type { Recipe } from '../kernel/types.ts';
 export const mountains: Recipe = {
 	seed: 7, size: 8192, start: - 40,
 	rock: {
-		wear: 1, stands: 4, rests: 0.8, clears: 0,
+		of: 'bedded', wear: 1, stands: 4, rests: 0.8, clears: 0,
 		beds: { thick: 14, differ: 0.5, tilt: [ 0.12, 0.2 ] },
 	},
 	laws: { down: [ 0, - 1, 0 ], fall: true, sea: 0 },

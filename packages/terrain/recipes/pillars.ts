@@ -4,7 +4,7 @@ import type { Recipe } from '../kernel/types.ts';
 export const pillars: Recipe = {
 	seed: 7, size: 8192, start: 0,
 	rock: {
-		wear: 0.08, stands: 320, rests: 0.7, clears: 0.75,
+		of: 'bedded', wear: 0.08, stands: 320, rests: 0.7, clears: 0.75,
 		beds: { thick: 3.6, differ: 0.5, tilt: [ 0.01, 0.015 ] },
 		cracks: { spacing: 9, across: [ [ 0.94, 0.342 ], [ - 0.2588, 0.9659 ] ], open: 0.3, pull: 700 },
 	},

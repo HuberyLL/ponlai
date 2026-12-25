@@ -7,8 +7,6 @@
 //
 // No name of a landform appears in this folder. If one is needed here, the design has failed.
 
-import type { RockNumbers } from './rock.ts';
-
 /** `width` is how closely one looks, in metres: what is smaller may be left out. y is up in the rock's own frame. */
 export type Field = ( x: number, y: number, z: number, width: number ) => number;
 
@@ -156,6 +154,9 @@ export interface Process {
 /** One line of a recipe: which process, and its numbers. */
 export interface Act { do: string; [ number: string ]: unknown }
 
+/** What the ground is made of: which kind of rock, and its numbers. */
+export interface Kind { of: string; [ number: string ]: unknown }
+
 export interface Era { years: number; steps: number; acts: Act[] }
 
 /** `cell` 0 is the last level: its processes answer at single places and are worked out only when asked. */
@@ -168,11 +169,14 @@ export interface Recipe {
 	size: number;
 	/** the height of the ground before anything happened, metres */
 	start: number;
-	rock: RockNumbers;
+	rock: Kind;
 	laws: Laws;
 	/** from the large and slow to the small and quick */
 	levels: Level[];
 }
 
-/** the processes a recipe may name */
-export type Makers = Record<string, ( numbers: never ) => Process>;
+/** What a recipe may name, told to the kernel from outside. */
+export interface Makers {
+	processes: Record<string, ( numbers: never ) => Process>;
+	rocks: Record<string, ( numbers: never, seed: number ) => Rock>;
+}

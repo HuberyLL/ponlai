@@ -6,7 +6,7 @@
 //   node tools/terrain/verify-terrain.mjs --digest <recipe>   one recipe's digest, worked out from nothing
 //
 // What it checks, each a failure when broken:
-// 1. The kernel names no landform and no process, and asks nothing about a kind of world.
+// 1. The kernel names no landform, no process and no kind of rock.
 // 2. Two areas that overlap agree to the last bit where they do, for every recipe, and a part is the
 //    same whichever parts were grown before it.
 // 3. `floating` is `pillars` with two events added and one law changed, and up to the first of those
@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { growGround, growPart, growWorld, partsFor } from '../../packages/terrain/kernel/evaluate.ts';
 import { solidAt } from '../../packages/terrain/kernel/ground.ts';
-import { processes } from '../../packages/terrain/processes/index.ts';
+import { makers } from '../../packages/terrain/makers.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { growArea, growFirst } from './grow.mjs';
 
@@ -48,7 +48,7 @@ const digest = ( ...arrays ) => arrays.reduce( ( h, a ) => h.update( new Uint8Ar
 if ( option === '--digest' ) {
 
 	// not from the first levels that are kept: another machine may have written those
-	const w = growWorld( recipes[ asked ], processes ), ids = [ ...new Set( w.parts ) ].filter( ( id ) => id >= 0 ).filter( ( _, k ) => k % 97 === 5 ).slice( 0, 6 );
+	const w = growWorld( recipes[ asked ], makers ), ids = [ ...new Set( w.parts ) ].filter( ( id ) => id >= 0 ).filter( ( _, k ) => k % 97 === 5 ).slice( 0, 6 );
 	console.log( `${ asked }: first level ${ digest( w.chart.rock, w.chart.flow, w.parts ) }, ${ ids.length } parts ${ digest( ...ids.flatMap( ( id ) => { const { chart } = growPart( w, id ); return [ chart.rock, chart.low, ...( chart.blocks ? [ chart.blocks.top, chart.blocks.foot ] : [] ) ]; } ) ) }` );
 	process.exit( 0 );
 
@@ -58,7 +58,7 @@ const digests = prove ? [] : Object.keys( recipes ).map( ( name ) => promisify( 
 // 1. names
 {
 
-	const LANDFORMS = 'mountain|hill|ridge|peak|valley|canyon|gorge|river|lake|island|isle|coast|beach|cliff|plateau|mesa|pillar|tower|cave|arch|dune|volcano|crater|glacier|float|fantasy|magic|real', NAMES = new RegExp( `(${ LANDFORMS }|${ Object.keys( processes ).filter( ( n ) => n !== 'break' ).join( '|' ) })`, 'i' );
+	const LANDFORMS = 'mountain|hill|ridge|peak|valley|canyon|gorge|river|lake|island|isle|coast|beach|cliff|plateau|mesa|pillar|tower|cave|arch|dune|volcano|crater|glacier|float|fantasy|magic|real', NAMES = new RegExp( `(${ LANDFORMS }|${ [ ...Object.keys( makers.processes ), ...Object.keys( makers.rocks ) ].filter( ( n ) => n !== 'break' ).join( '|' ) })`, 'i' );
 	const faults = [];
 	for ( const f of readdirSync( KERNEL ) ) {
 
@@ -68,7 +68,7 @@ const digests = prove ? [] : Object.keys( recipes ).map( ( name ) => promisify( 
 		for ( const line of code.split( '\n' ) ) { const m = line.match( NAMES ); if ( m ) faults.push( `${ f } says "${ m[ 0 ] }" in: ${ line.trim() }` ); }
 
 	}
-	expect( faults, 'the kernel names no landform and no process' );
+	expect( faults, 'the kernel names no landform, no process and no kind of rock' );
 
 }
 
@@ -117,8 +117,8 @@ for ( const [ name, recipe ] of Object.entries( recipes ) ) {
 	const of = ( id, w ) => { const p = growPart( w, id ); return digest( p.chart.rock, p.chart.low, p.chart.blocks.top, p.chart.blocks.foot ); };
 	// the fault: a process that remembers what it did for the part before
 	let seen = 0;
-	const makers = prove ? { ...processes, collapse: ( n ) => { const p = processes.collapse( n ); return { ...p, step: ( c, s, years, era ) => p.step( c, s, years * ( 1 + 0.01 * seen ++ ), era ) }; } } : processes;
-	const w = { ...world, makers }, forth = ids.map( ( id ) => of( id, w ) ), back = ids.slice().reverse().map( ( id ) => of( id, w ) ).reverse();
+	const { collapse } = makers.processes, forgetful = { ...makers, processes: { ...makers.processes, collapse: ( n ) => { const p = collapse( n ); return { ...p, step: ( c, s, years, era ) => p.step( c, s, years * ( 1 + 0.01 * seen ++ ), era ) }; } } };
+	const w = { ...world, makers: prove ? forgetful : makers }, forth = ids.map( ( id ) => of( id, w ) ), back = ids.slice().reverse().map( ( id ) => of( id, w ) ).reverse();
 	ids.forEach( ( id, k ) => { if ( forth[ k ] !== back[ k ] ) faults.push( `part ${ id }` ); } );
 	expect( faults, `${ ids.length } parts are the same grown forwards and backwards` );
 

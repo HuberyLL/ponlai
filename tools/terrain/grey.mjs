@@ -37,7 +37,7 @@ import { encodePng } from '../kit/png.mjs';
 import { cellAt } from '../../packages/terrain/kernel/chart.ts';
 import { closeUp, growGround, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { nearby, solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
-import { processes } from '../../packages/terrain/processes/index.ts';
+import { makers } from '../../packages/terrain/makers.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { growArea, shared } from './grow.mjs';
 import { meshTile } from './mesh.mjs';
@@ -161,7 +161,7 @@ if ( isMainThread ) {
 
 } else if ( workerData?.mesh ) {
 
-	const { mesh: recipe, ground, step } = workerData, g = { ...ground, set: settingOf( recipe ), close: closeUp( recipe.levels.at( - 1 ), processes ) };
+	const { mesh: recipe, ground, step } = workerData, g = { ...ground, set: settingOf( recipe, makers ), close: closeUp( recipe.levels.at( - 1 ), makers ) };
 	parentPort.on( 'message', ( [ x, z, v ] ) => {
 
 		// a coarser square reaches a step further, so that no gap shows where it meets a finer one
