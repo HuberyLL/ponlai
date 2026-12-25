@@ -102,8 +102,10 @@ export const filmed = ( wet: number ): number => smoothstep( 0.5, 0.95, wet );
 /** How far the waves a coat's patches come from spread its edge, when only their average is left. */
 const EVEN = 0.36;
 
-/** The length of the patches the earth on a rock breaks up into, metres. */
-const CRUMB = 0.07;
+/** The length of the crumbs in which what has an edge on a rock ends, metres, and how far those lie in and out of it. */
+const CRUMB = 0.07, CRUMBS = 0.75;
+/** How much of its colour is left on the rock beyond them, as a stain. */
+const STAIN = 0.35;
 
 /** How much deeper colours grow in what is soaked: the power by which each falls behind the strongest. */
 const DEEPER = 0.4;
@@ -111,7 +113,7 @@ const DEEPER = 0.4;
 /** `water` is the height of the water's surface, metres, and `waves` how far up from it they run. */
 export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES ): Skin {
 
-	const s = chance( seed, 131 ) * 100, count = n.beds.length;
+	const s = chance( seed, 131 ) * 100, count = n.beds.length, edged = n.moss !== undefined || n.coats.some( ( c ) => ( c.sharp ?? 1 ) > 1 );
 	return ( p, out ) => {
 
 		const { x, y, z, ny, cell } = p, [ h1, h2, h3 ] = p.hollow, over = y - water;
@@ -147,6 +149,7 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 		// grime: thin over an even face, thick in a hollow
 		const low = Math.max( 0, h1 ) * 0.9 + Math.max( 0, h2 ) * 0.7 + Math.max( 0, h3 ) * 0.5, from = n.grime.from ?? 0.05;
 		cover( n.grime.colour, n.grime.most * Math.max( p.crack, smoothstep( from, from + 0.7, low + 0.12 * drift ) ) );
+		const crumb = edged ? fbm( x / CRUMB + s, y / CRUMB, z / CRUMB - s, cell / CRUMB ) : 0;
 		for ( let k = 0; k < n.coats.length; k ++ ) {
 
 			const c = n.coats[ k ], w = 1 / c.length, v = w / ( c.streak ?? 1 ), o = s + k * 13.7;
@@ -158,7 +161,7 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 			const crowd = c.gather ? 1.5 * c.gather[ 1 ] * noise3( x / c.gather[ 0 ] - o, y / c.gather[ 0 ] + o, z / c.gather[ 0 ] ) : 0;
 			const e = 0.75 * m + crowd + ( c.share * 2 - 1 ) * 0.95 + ( c.up ?? 0 ) * ( ny - 0.4 ) + ( c.hollow ?? 0 ) * ( h1 * 0.6 + h2 * 0.8 );
 			// (where the points cannot show its patches, each takes what the patches cover on average)
-			const fade = 0.21 / ( c.sharp ?? 1 ) + EVEN * ( 1 - shows( c.length, cell ) ), thick = smoothstep( 0.09 - fade, 0.09 + fade, e ) * here;
+			const sharp = c.sharp ?? 1, fade = 0.21 / sharp + EVEN * ( 1 - shows( c.length, cell ) ), edge = smoothstep( 0.09 - fade, 0.09 + fade, e + ( 1 - 1 / sharp ) * CRUMBS * crumb ), thick = here * ( sharp > 1 ? Math.max( edge, STAIN * smoothstep( - 0.35, 0.25, e ) ) : edge );
 			if ( thick <= 0 ) continue;
 			const d = smoothstep( 0.05, 0.9, e ), k2 = c.cover * thick, [ p0, p1 ] = c.colour;
 			r += ( p0[ 0 ] + ( p1[ 0 ] - p0[ 0 ] ) * d - r ) * k2;
@@ -173,8 +176,9 @@ export function skinOf( n: SkinNumbers, seed: number, water = DRY, waves = WAVES
 
 			const q = n.moss, w = 1 / q.length, e = noise3( x * w + 2 * s, y * w, z * w - s ) + 0.35 * fbm( x * w * 4 - s, y * w * 4, z * w * 4, cell * w * 4 ) + ( q.share * 2 - 1 ) * 0.7 + q.up * ( ny - 0.5 ) + q.hollow * ( 0.5 * h2 + 0.5 * h3 ) - ( q.shun ?? 0 ) * p.worn;
 			moss = smoothstep( - 0.12, 0.3, e );
-			// (earth fills what is low close by, so its edge follows every hollow and is ragged; one that only faded would look painted)
-			const crumb = fbm( x / CRUMB + s, y / CRUMB, z / CRUMB - s, cell / CRUMB ), lies = 0.9 * smoothstep( 0.08, 0.18, e + 0.5 * h1 + 0.4 * crumb ), tone = 1 + 0.35 * crumb;
+			// (earth fills what is low close by, so its edge follows every hollow and ends in crumbs, with a stain beyond them; one
+			// that only faded would look painted, and so would a clean one)
+			const lies = Math.max( 0.9 * smoothstep( 0.06, 0.2, e + 0.5 * h1 + CRUMBS * crumb ), STAIN * smoothstep( - 0.4, 0.25, e ) ), tone = 1 + 0.35 * crumb;
 			cover( [ q.under[ 0 ] * tone, q.under[ 1 ] * tone, q.under[ 2 ] * tone ], lies );
 
 		}
