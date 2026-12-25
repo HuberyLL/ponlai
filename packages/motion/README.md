@@ -23,13 +23,17 @@ seen of it. A step has five stages, each in one place:
    [tools/motion/README.md](../../tools/motion/README.md) says how it is built.
 2. **The choice** ([Choice.ts](Choice.ts)). Motion matching, with one question asked in two ways: the
    moment nearest to how the body now is whose next second goes where its own is to, or the one that
-   leads to an arrival nearest to the place it is to be at, facing as asked. Whichever is nearer is
-   gone on from. What a body did a short while ago lies further off for it, the more so the more
+   leads to an arrival nearest to the place it is to be at, facing as asked, and no sooner than it is to
+   be there: who hurries ahead stands and waits. Whichever is nearer is gone on from. The nearest may be a
+   bad one to go by: a runner who passes to one who brakes to turn round soon stands, though he was to run
+   on. So a moment is weighed by what follows from it too, as far ahead as the way is seen: how far the
+   body gets off its way by it, and what it costs to pass from there to another, which the library has
+   for every frame. What a body did a short while ago lies further off for it, the more so the more
    lately it was, so at its work it goes through what the library has. What keeps a body where it is
-   lies further off too, the longer it has been to go. It leaves a capture where what its limbs are at
-   ends, if that is soon: an arm caught in the middle of a stroke would jerk. Walking up, turning,
-   stopping, sitting down, lying down and bending for a load are the same search, so there is no state
-   for any of them and no table of transitions.
+   lies further off too, the longer it has been to go, be that a long way or the last step to where it is
+   to begin. It leaves a capture where what its limbs are at ends, if that is soon: an arm caught in the
+   middle of a stroke would jerk. Walking up, turning, stopping, sitting down, lying down and bending for a
+   load are the same search, so there is no state for any of them and no table of transitions.
 3. **The lead** ([Lead.ts](Lead.ts)). Where a body is to be is a point that sets off, stops and turns
    corners at once, as nobody does. The body follows a place that goes that point's way as a person goes it:
    it gathers speed and loses it as people do, and cuts its corners. The choice looks for captures that go as
@@ -37,7 +41,8 @@ seen of it. A step has five stages, each in one place:
 4. **The inertia** ([Inertia.ts](Inertia.ts)). When the body goes on from another moment, what it
    differs by, in pose and in speed, dies away as a person moves from one place to another: with the least
    jerk there can be, and the longer the further it is. What differs is kept bone by bone: where it points,
-   and how it is turned about its own length. It is the only place where one motion passes into
+   told from the middle of all the ways its joint lets it, so that an arm goes round the body and never
+   through it; and how it is turned about its own length. It is the only place where one motion passes into
    another, so nothing else can make a pose jump.
 5. **The fit** ([Fit.ts](Fit.ts)). One solver gives the captured pose to the figure, with all that is to hold
    there asked of the whole body at once.
@@ -52,10 +57,12 @@ thing. Turning its joints as his were turned puts its hands in its thighs. So a 
 joint is turned, and what touches what. The second is asked of the figure in its own proportions:
 
 - its parts ([Touch.ts](Touch.ts)): none goes through another, and each passes another on the side the captured
-  one does; a hand at the face, on a knee or on the ground is at the same place of the figure's own. How thick
-  each part is comes from the figure's skin ([Volume.ts](Volume.ts));
+  one does, and what lies on the ground over it; a hand at the face, on a knee or on the ground is at the same place
+  of the figure's own. How thick each part is comes from the figure's skin ([Volume.ts](Volume.ts));
 - its feet ([Feet.ts](Feet.ts)): one that stands stays where it was put down, on the ground as it lies there, and
-  one in the air goes as the captured one does, making up what it is off that by in step with the way it still goes;
+  one in the air goes as the captured one does, making up what it is off that by in step with the way it still goes.
+  It goes over an edge, and over what lies low on its way, but is lifted no quicker than people lift a foot: it goes on
+  as it gets there. And it comes down beside what lies there;
 - its hands and what they hold ([Hands.ts](Hands.ts)), which is fitted along with the body.
 
 The solver finds the pose nearest to the captured one that does all of this, each joint giving way as easily as a
@@ -107,15 +114,19 @@ questions are answered apart, each in one place:
 What holds all three together ([Hands.ts](Hands.ts)):
 
 - While hands hold it, the thing is where they carry it, clear of the belly, the head, the legs and the feet
-  by its own size, and what is open stays upright. The palms are brought to it just before they take hold.
-  So neither is ever where the other is not, whatever the captured person held.
+  by its own size, and what is open stays upright. So neither is ever where the other is not, whatever the
+  captured person held.
+- Before they take hold the hands go to it along with the captured ones: of what they have further to go they have
+  done as much as those have of their own way (`near`). So a body stoops when the captured one does, and as far as its
+  own thing asks. A palm turns to it whichever way round an arm turns about its length.
 - While none do, it lies on the ground: where the game says, or where the body chooses, before it or beside its
-  work, wherever that is even (`unevenUnder`). A foot that would stand in it steps out of it. How a thing lies on a
-  slope is one rule (`lieOn`), which a game that draws its own heaps lays them by too, so nothing moves as it passes
-  from the hands to a heap.
+  work, wherever that is even, and close about it too (`unevenUnder`). A foot that would stand in it steps out of it.
+  How a thing lies on a slope is one rule (`lieOn`), which a game that draws its own heaps lays them by too, so nothing
+  moves as it passes from the hands to a heap.
 - What takes both hands goes a way of its own between the ground and where they carry it, as a person moves a thing,
   and the palms go with it: at its sides until there is room under it, then in under it. It is laid clear of the legs,
-  and let go of where it lies, not over it.
+  and let go of where it lies, not over it. On the shoulder one hand bears it and the other but steadies it, its palm on
+  the inner side; that one takes hold of it anew before the two bear it down.
 
 ## What holds the pace true
 
@@ -166,11 +177,12 @@ The same calls give the same motion: no clock and no random number is read.
 
 - `tools/motion/verify-moves.mjs` plays every way of moving and every thing carried on the game's own figures, and
   reads their skin for what no person's body does: a part through another, a foot that stands in the air, a hand
-  bent back, a start more sudden than the captured one. `--all --table` prints each motion's worst moment;
+  bent back, a start more sudden than the captured one; and their way for a body that nearly stops on it, hurries
+  or stoops before the captured one does. `--all --table` prints each motion's worst moment;
 - `tools/motion/verify-holds.mjs` has bodies of four kinds carry a general set of things, a nut to a crate, and reads
-  how each is held;
+  how each is held; and has them take a thing up from wherever they stand about it;
 - `tools/game/verify-bodies.mjs` plays the game's day and reads every joint every frame: where it is, how it is turned
-  and how quickly either changes.
+  and how quickly either changes; and whether the body keeps to its way, and its feet beside what lies there.
 
 `motions.html` shows any way of moving on an islander
 ([The motion preview](../../docs/reference/url-options.md#the-motion-preview)).

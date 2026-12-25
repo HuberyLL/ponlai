@@ -119,8 +119,15 @@ only where the performer goes straight, or the body runs to and fro.
 - Ask the search two things at once, and go on from the nearer: the moment whose next second goes where
   the body's own is to, and the one that leads to an arrival nearest to the place it is to be at, facing
   as asked. For the second, what the arrival would end off the place by is a cost beside the pose's.
+- An arrival is a matter of when, too: charge one that is there sooner than the body is to be. The cheapest
+  is else the shortest, so the quickest, and the body hurries ahead and waits.
 - An arrival for hands is where the load is, not where the feet are: the captured hands' spot, moved ahead
   by the load's own depth, so that it is never taken from or laid on the feet.
+- Weigh a moment by what follows from it, not by its next second alone: how far off its way the body gets by it, and
+  what it costs to leave it there for another. Find that for every frame as the library is built, by a search from
+  each, in two or three rounds. A runner else slips into the capture of one who brakes to turn round, and stands.
+- Leave no gap between a body that waits where it is to begin and one that is on its way there. One that is a step
+  off and driven by neither stands there for ever: have bodies take a thing up from all round it, and time them.
 - Pass by inertialization: the offset in pose and in speed at the change, dying away with the least jerk, the
   longer the further it is. A spring is quickest at its start, and that is seen as a twitch.
 - What is asked of a hand (where it goes, how it is turned, how near it is to have come) passes likewise from
@@ -128,7 +135,13 @@ only where the performer goes straight, or the body runs to and fro.
 - Keep the root's whole speed through the change: the captures' own and what the body makes up beside them, taken
   together, and let the second change only as fast as a push would. Pass on the difference of the captures' speeds while
   what is made up is worked out anew, and the same difference is put right twice: the whole body is shoved.
-- Lock a planted foot where it was put down and let it go when it is dragged.
+- Tell what differs at a change by each bone's turn from the middle of its joint's range, not by the shortest arc from the
+  one pose to the other: that leads a hand from before the body to behind it through the trunk.
+- What our hands have further to go than the captured ones goes along with those hands' own way to the touch. Laid over how
+  near the thing is instead, it has the body stoop while the captured one still walks up to it.
+- Lock a planted foot where it was put down and let it go when it is dragged. One in the air goes over a string pulled taut
+  over the ground's edges and what lies low on its way, no quicker than a person lifts a foot, and waits before an edge
+  until it is high enough.
 - Make up what an arrival is off by over all that the body still moves until then, never over time alone:
   a body that stands still is not to glide.
 - What both hands hold goes a way of its own between the ground and where it is carried, clear of the body by its
@@ -163,6 +176,9 @@ performer. Read every joint every frame, and judge:
 | Through | How deep a part of the skin is in another, in what is held or in the ground | Joint angles copied to other proportions; limbs bent one after another |
 | Wrist | How far a hand is bent and turned on its forearm | Markers lost in the take; the palm's turn put on the wrist alone |
 | Hover | A standing foot's sole over its ground | The floor of the take taken for level |
+| Halt | How much slower than it is sent on the body goes in the middle of its way | A moment chosen by its next second alone |
+| Hurry | How much quicker it goes, though it is not behind | An arrival judged by where it ends, not by when |
+| Stoop | How much further on its way down the head is than the captured one's | The further way of the hands laid over their distance from the thing |
 | Slip | The share of planted frames in which the toes move | A pull toward the place that is no share of the travel; a body asked for more than its captures reach |
 | Half steps | A moment played again less than a stride after | A wish the way's captures do not reach |
 | Behind | How far the body trails where it should be | The same; or a way down and up longer than the game allows for |

@@ -9,11 +9,12 @@ node tools/motion/build-library.mjs --report             # every set
 node tools/motion/build-library.mjs --set man --report   # one
 ```
 
-It runs in Node.js alone, about a minute for the largest set, and downloads the takes it lacks from
+It runs in Node.js alone, some minutes for the largest set, and downloads the takes it lacks from
 their publishers; where one refuses a script, it says where the file goes once it is downloaded by hand.
 The same manifest and code give the same files. The code is also the motion package's that fits a pose to a
-body (`packages/motion/Fit.ts`, `Touch.ts`, `Volume.ts`, `Limb.ts`): a change of what that does asks for a new
-build. The takes' terms and credits are in [CREDITS.md](../../CREDITS.md).
+body (`packages/motion/Fit.ts`, `Touch.ts`, `Volume.ts`, `Limb.ts`) and that weighs one moment against another
+(`Choice.ts`): a change of what either does asks for a new build. The takes' terms and credits are in
+[CREDITS.md](../../CREDITS.md).
 
 ## The sets
 
@@ -34,8 +35,8 @@ need one moves its stretches to the performer's own set.
   what for: the test of a new one is that two unlike jobs could use it.
 - `resting`: the ways a body stays in as long as asked, to and fro through the capture. In any other
   made on the spot it does something, and goes on to another stretch of it.
-- `handed`: the ways one hand leads in, mirrored for the left-handed alone; any other is mirrored
-  freely.
+- `handed`: the ways one hand, or one shoulder, leads in, mirrored for the left-handed alone; any other is mirrored
+  freely. The build finds which one led, and mirrors a stretch that the left one led in.
 - `holds`: the ways in which something is held, and by what: both `hands`, a `shoulder` (and the other hand,
   where the build finds it raised to that), one `hand` that goes down to it.
 - `keeps`: the ways in which one hand may keep what it holds.
@@ -97,6 +98,10 @@ from the one to the other in this order:
    ever stretches, and no straighter than one is in a body that moves (`packages/motion/Feet.ts` `REACHES`).
 
 What none of this mends is left out of the manifest.
+
+Last, the build writes what it costs to leave each frame (`leaving.mjs`): how far the best other moment is from it for a
+body that is to go on as it went. Somebody who brakes from a run to turn round is like nobody else until he walks. A body
+that weighs this does not get into such a moment by the way.
 
 ## Adding motion
 
