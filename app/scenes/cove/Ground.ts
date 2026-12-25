@@ -130,7 +130,7 @@ export class Ground implements Standing {
 	draw( pass: RenderPass, set: ( drawer: Drawer, given: Given ) => void, how: Seen, { E, A }: { E: Block; A: Block } ): void {
 
 		const { bed: { corner, cell, cells, heights, colours }, heaven, below, left } = this, [ vertex, fragment ] = { standing: [ 'standing', 'seen_there' ], twin: [ 'twin', 'mirrored_there' ], sunken: [ 'lying', 'seen_below' ] }[ how ];
-		set( this.kernels.drawer( 'ground.wgsl', { vertex, fragment, targets: [ { format: 'rgba16float' } ], depth: NEARER, primitive: { topology: 'triangle-strip' } } ), { E, ...( how === 'sunken' ? {} : { A } ), H: { corner, cell, cells }, heights, colours, sky: heaven.map, ...below, ...left } );
+		set( this.kernels.drawer( 'ground.wgsl', { vertex, fragment, targets: [ { format: 'rgba16float' } ], depth: NEARER, primitive: { topology: 'triangle-strip' } } ), { E, ...( how === 'sunken' ? {} : { A } ), H: { corner, cell, cells }, heights, colours, sky: heaven.map, bright: heaven.bright, ...below, ...left } );
 		pass.draw( 2 * cells[ 0 ], cells[ 1 ] - 1 );
 
 	}

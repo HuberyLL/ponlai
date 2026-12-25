@@ -9,6 +9,17 @@
 
 const STEPS = 64;
 
+// The inverse of how far away the twin at a place of that picture is; 0: there is none. Waves lift the water over ground that would stand out of a
+// still one: what is no higher than the spot where the ray starts ( z ) lies under the water there, and no way up meets it.
+fn twin_at( x: vec2f, size: vec2f, z: f32 ) -> f32 {
+
+	let far = textureLoad( mirrored_far, vec2i( clamp( x, vec2f( 0.0 ), size - 1.0 ) ), 0 ) / NEAR;
+	let d = ( x - 0.5 * size ) / E.at.w;
+	let tall = 2.0 * E.up.w - E.at.z - ( E.ahead.z + E.right.z * d.x - E.up.z * d.y ) / max( far, 1e-9 );
+	return select( 0.0, far, tall > z );
+
+}
+
 // p: where the ray starts, l: its way, going up. shake: 0 to 1, where in the first step it begins. Gives the light and 1, or nothing.
 fn mirrored_at( p: vec3f, l: vec3f, shake: f32 ) -> vec4f {
 
@@ -39,9 +50,8 @@ fn mirrored_at( p: vec3f, l: vec3f, shake: f32 ) -> vec4f {
 	for ( var i = 0; i < STEPS; i ++ ) {
 
 		let e = ( f32( i ) + shake ) * stride;
-		let thing = textureLoad( mirrored_far, vec2i( clamp( start + way * e, vec2f( 0.0 ), size - 1.0 ) ), 0 ) / NEAR;
 
-		if ( thing > 1.0 / here.z + fall * e ) {
+		if ( twin_at( start + way * e, size, p.z ) > 1.0 / here.z + fall * e ) {
 
 			// Between the last step and this one it went in: where?
 			var a = before;
@@ -49,8 +59,7 @@ fn mirrored_at( p: vec3f, l: vec3f, shake: f32 ) -> vec4f {
 			for ( var k = 0; k < 7; k ++ ) {
 
 				let m = 0.5 * ( a + c );
-				let there = textureLoad( mirrored_far, vec2i( clamp( start + way * m, vec2f( 0.0 ), size - 1.0 ) ), 0 ) / NEAR;
-				if ( there > 1.0 / here.z + fall * m ) { c = m; } else { a = m; }
+				if ( twin_at( start + way * m, size, p.z ) > 1.0 / here.z + fall * m ) { c = m; } else { a = m; }
 
 			}
 

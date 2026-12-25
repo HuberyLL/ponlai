@@ -89,11 +89,11 @@ fn unshaded( x: vec2f, deep: f32 ) -> f32 {
 
 }
 
-// How high the water stands there.
-fn stands( x: vec2f ) -> f32 {
+// How high the water stands there, and how steep its surface is at the most, from one cell of the net round there to the next.
+fn water_there( x: vec2f ) -> vec2f {
 
 	let p = ( x - W.corner ) / W.cell;
-	if ( W.absorb.w <= 0.0 || any( p < vec2f( 0.0 ) ) || any( p > W.cells ) ) { return W.toward.w; }
+	if ( W.absorb.w <= 0.0 || any( p < vec2f( 0.0 ) ) || any( p > W.cells ) ) { return vec2f( W.toward.w, 0.0 ); }
 	let i = vec2i( floor( p - 0.5 ) );
 	let f = p - 0.5 - floor( p - 0.5 );
 	let n = vec2i( W.cells ) - 1;
@@ -101,16 +101,24 @@ fn stands( x: vec2f ) -> f32 {
 	let b = textureLoad( net, clamp( i + vec2i( 1, 0 ), vec2i( 0 ), n ), 0 ).a;
 	let c = textureLoad( net, clamp( i + vec2i( 0, 1 ), vec2i( 0 ), n ), 0 ).a;
 	let d = textureLoad( net, clamp( i + 1, vec2i( 0 ), n ), 0 ).a;
-	return mix( mix( a, b, f.x ), mix( c, d, f.x ), f.y );
+	return vec2f( mix( mix( a, b, f.x ), mix( c, d, f.x ), f.y ), length( vec2f( max( abs( b - a ), abs( d - c ) ), max( abs( c - a ), abs( d - b ) ) ) ) / W.cell );
 
 }
 
-// The sun's light on level ground in the water, so much under its surface.
+fn stands( x: vec2f ) -> f32 { return water_there( x ).x; }
+
+// The sun's light on level ground in the water, so much under its surface, were that a still one's.
+fn from_sun( x: vec2f, deep: f32 ) -> vec3f {
+
+	return W.sunlight.rgb * W.toward.z * ( 1.0 - fresnel( W.toward.z, WATER ) ) * exp( - W.absorb.rgb * deep / sun_below().z ) * unshaded( x, deep );
+
+}
+
+// And as the waves throw it.
 fn from_net( x: vec2f, deep: f32 ) -> vec3f {
 
-	let s = length( W.toward.xy ) / WATER;
-	let way = deep / sqrt( 1.0 - s * s );
-	if ( W.absorb.w <= 0.0 ) { return W.sunlight.rgb * W.toward.z * ( 1.0 - fresnel( W.toward.z, WATER ) ) * exp( - W.absorb.rgb * way ) * unshaded( x, deep ); }
+	if ( W.absorb.w <= 0.0 ) { return from_sun( x, deep ); }
+	let way = deep / sun_below().z;
 	let narrow = length( vec2f( W.bent * way, W.blur * deep * sqrt( deep ) ) );
 	let kept = exp( - W.clouds * way );
 	return W.sunlight.rgb * unshaded( x, deep ) * ( kept * net_wide( x, narrow ) + ( 1.0 - kept ) * net_wide( x, length( vec2f( narrow, 0.2 * way ) ) ) );
@@ -134,15 +142,33 @@ fn sun_below() -> vec3f {
 
 }
 
-// What the eye out of the water gets of a thing of this colour in it, facing n; open: how much of the light round it reaches it. The net
-// was thrown on the ground, so that knows its slopes already ( sunny: how much a piece of it is larger than its shadow from above,
-// n.z ); on anything else a piece gets as much more than level ground as it turns to the sun ( dot( n, sun_below() ) / sun_below().z ).
-// The net is light in the water: coming out, it is spread by the square of water's index, as the other two are already.
-fn sunlit( p: vec3f, n: vec3f, colour: vec3f, sunny: f32, open: f32 ) -> vec3f {
+// The sun's light on a thing in the water that faces n: as much more than level ground gets as it turns to the sun.
+fn sun_on_thing( x: vec2f, n: vec3f, deep: f32 ) -> vec3f {
 
-	let deep = max( stands( p.xy ) - p.z, 0.0 );
-	let level = from_net( p.xy, deep ) * max( sunny, 0.0 ) / ( WATER * WATER );
-	let round = open * ( depths_at( deep, 0 ) * max( n.z, 0.1 ) + depths_at( deep, 2 ) * ( 0.5 + 0.5 * n.z ) );
-	return colour / PI * ( level + round ) / ( 1.0 - colour * depths_at( deep, 1 ) * open );
+	return max( dot( n, sun_below() ), 0.0 ) / sun_below().z * from_net( x, deep );
+
+}
+
+// The same on the ground. The net was thrown on that and knows its slopes: a piece of it is only larger than its shadow from above. But a steep face has
+// too few of the net's cells to tell what falls on it.
+fn sun_on_ground( x: vec2f, n: vec3f, deep: f32 ) -> vec3f {
+
+	let told = smoothstep( 0.15, 0.45, n.z );
+	var light = vec3f( 0.0 );
+	if ( told > 0.0 ) { light += told * n.z * from_net( x, deep ); }
+	if ( told < 1.0 ) { light += ( 1.0 - told ) * max( dot( n, sun_below() ), 0.0 ) / sun_below().z * from_sun( x, deep ); }
+	return light;
+
+}
+
+// What the eye out of the water gets of a thing of this colour so deep in it, facing n; sun: the sun's light on it; enters: how much of the light that an
+// open sky sends into the water gets in over it: what stands beside a pool takes some of the sky, and sends the sun's light down there where that shines
+// on it. The sun's is told as light in the water: coming out, it is spread by the square of water's index, as the other two are already.
+fn sunlit( deep: f32, n: vec3f, colour: vec3f, sun: vec3f, enters: vec3f ) -> vec3f {
+
+	// (the sky is seen through a window 48 degrees wide: an upright wall gets a fifth of what the ground does)
+	let above = 0.5 * ( n.z + sqrt( n.z * n.z + 0.16 * ( 1.0 - n.z * n.z ) ) );
+	let round = enters * ( depths_at( deep, 0 ) * above + depths_at( deep, 2 ) * ( 0.5 + 0.5 * n.z ) );
+	return colour / PI * ( sun / ( WATER * WATER ) + round ) / ( 1.0 - colour * depths_at( deep, 1 ) * min( enters, vec3f( 1.0 ) ) );
 
 }

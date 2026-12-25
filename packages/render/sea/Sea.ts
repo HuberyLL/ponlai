@@ -39,8 +39,8 @@ export interface Standing {
 	draw( pass: RenderPass, set: Set, how: Seen, given: { E: Block; A: Block } ): void;
 }
 
-/** How much of each part of the water's light is shown: what it mirrors, what comes through it, the sun's glints, its foam; and whether the drops and the mist in the air are there at all. */
-export interface Parts { mirrored?: number; through?: number; glints?: number; foam?: number; drops?: boolean; mist?: boolean }
+/** How much of each part of the water's light is shown: what it mirrors, what comes through it, the sun's glints, its foam; and whether its surface, the drops and the mist in the air are there at all. */
+export interface Parts { mirrored?: number; through?: number; glints?: number; foam?: number; surface?: boolean; drops?: boolean; mist?: boolean }
 
 export interface Taken {
 	view: View;
@@ -80,7 +80,7 @@ export class Sea {
 	constructor( private readonly kernels: Kernels ) {}
 
 	/** Takes a picture: the light of each pixel, row by row from the top, four numbers to each. */
-	async take( { view, heaven, water, waves, shares, sheet, foam: strewn = {}, standing = [], flying, depths, shade, level = 0, passes, facets, parts: { mirrored = 1, through = 1, glints = 1, foam = 1, drops = true, mist = true } = {} }: Taken ): Promise<Float32Array<ArrayBuffer>> {
+	async take( { view, heaven, water, waves, shares, sheet, foam: strewn = {}, standing = [], flying, depths, shade, level = 0, passes, facets, parts: { mirrored = 1, through = 1, glints = 1, foam = 1, surface: surfaced = true, drops = true, mist = true } = {} }: Taken ): Promise<Float32Array<ArrayBuffer>> {
 
 		const { kernels } = this, { width, height } = view, which = ( how: Seen ) => standing.filter( ( s ) => s.seen.includes( how ) ), round = which( 'twin' ), inside = which( 'sunken' ), pad = round.length > 0 ? Math.ceil( width / 2 ) : 0, A = heaven.air, deep = lightOf( water, heaven ), rippled = shares.some( ( s ) => s < 0 ), slopes = waves.steepness.reduce( ( sum, s, t ) => sum + s * shares[ t ] ** 2, 0 );
 		// (waves show a little of what lies beside the picture; a mirror all that stands round it)
@@ -103,7 +103,7 @@ export class Sea {
 				set( backdrop, { S: heaven.numbers, A, E, photo: heaven.photo, smooth_round: heaven.smooth } );
 				pass.draw( 3 );
 				which( 'standing' ).forEach( ( s ) => s.draw( pass, set, 'standing', { E, A } ) );
-				sheet.draw( pass, set, surface, {
+				if ( surfaced ) sheet.draw( pass, set, surface, {
 					E, A, S: waves.sea( shares ), ...given, L: { ...L, pass_now: turn },
 					lost: waves.lost, slope: waves.slope, sky: heaven.map, bright: heaven.bright, smooth_round: heaven.smooth, mirrored: twinLight, mirrored_far: twinDepth, sunken: sunkLight, sunken_far: sunkDepth, ...light,
 				} );

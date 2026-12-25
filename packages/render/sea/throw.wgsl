@@ -137,12 +137,13 @@ fn thrown( along: vec3f ) -> Thrown {
 	let steep = length( slope );
 	let wall = steep / ( 0.6 + steep );
 
-	// Water leaves in strands, some much faster than others, and the strands in sheaves. Each has finer ones on it, the fastest too:
-	// without these a splash has smooth round heads, like smoke.
-	let s = vec2f( noise3( along / P.strand, P.seed + 1u ).x, noise3( along / P.strand * 2.3, P.seed + 2u ).x );
-	let fine = vec2f( noise3( along / P.strand * 5.3, P.seed + 6u ).x, noise3( along / P.strand * 12.0, P.seed + 7u ).x );
-	let sheaf = noise3( along / P.strand * 0.22, P.seed + 3u ).x;
-	let apart = clamp( 0.45 + 0.4 * dot( s, vec2f( 1.0, 0.7 ) ) + 0.3 * sheaf, 0.0, 1.4 );
+	// Water leaves in strands, some much faster than others: the few fastest carry a small splash's height and most of its mist.
+	let q = along / P.strand;
+	let apart = clamp( 0.45 + 0.4 * noise2( q.xy + vec2f( 0.0, q.z ), P.seed + 1u ) + 0.28 * noise2( 2.3 * q.xy - vec2f( 1.8 * q.z, 0.0 ), P.seed + 2u ), 0.0, 1.3 );
+	// A great one's strands stand in sheaves, and each has finer ones on it, the fastest too: without these it has smooth round heads, like smoke.
+	let s = vec2f( noise3( q, P.seed + 1u ).x, noise3( q * 2.3, P.seed + 2u ).x );
+	let fine = vec2f( noise3( q * 5.3, P.seed + 6u ).x, noise3( q * 12.0, P.seed + 7u ).x );
+	let sheaf = noise3( q * 0.22, P.seed + 3u ).x;
 	// A wave that strikes a wall all along it is thrown up as one sheet. Where two flows in it meet they squeeze each other, and the
 	// sheet has a tooth there: a point, not a dome, for such a place is a line.
 	let teeth = clamp( 1.05 - 0.75 * dot( abs( s ), vec2f( 1.0, 0.7 ) ) + 0.25 * sheaf, 0.0, 1.4 );

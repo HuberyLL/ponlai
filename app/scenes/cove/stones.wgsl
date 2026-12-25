@@ -135,9 +135,11 @@ fn finish( @builtin( global_invocation_id ) id: vec3u ) {
 	let open = clamp( dot( q.rgb, LUMA ) / max( q.w, 1e-9 ), 0.0, 1.0 );
 	let p = stood( i );
 
-	if ( p.z < stands( p.xy ) ) {
+	let deep = stands( p.xy ) - p.z;
 
-		glow[ i ] = vec4f( sunlit( p, n, colour, dot( n, sun_below() ) / sun_below().z, open ), 1.0 );
+	if ( deep > 0.0 ) {
+
+		glow[ i ] = vec4f( sunlit( deep, n, colour, sun_on_thing( p.xy, n, deep ), vec3f( open ) ), 1.0 );
 		return;
 
 	}

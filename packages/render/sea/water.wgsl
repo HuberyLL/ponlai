@@ -176,17 +176,17 @@ fn met( p: vec3f, l: vec3f, inner: vec3f, u: vec3f ) -> vec3f {
 }
 
 // What comes up through a facet along the ray that it bends: what lies there, less what the water takes of it on the way, and the
-// water's own light, which it has from the sun and the sky: where along the way ( u: 0 to 1, a chance for each piece of that light )
-// the sun's rays come past the stones it is all there, elsewhere only the sky's share. cloud: how much sand hangs in it.
-fn under( p: vec3f, d: vec3f, u: f32, cloud: f32 ) -> vec3f {
+// water's own light, which it has from the sun and the sky: from somewhere along the way and round about ( u: three chances ), all of it where the
+// sun's rays come past the stones there, elsewhere less. cloud: how much sand hangs in it.
+fn under( p: vec3f, d: vec3f, u: vec3f, cloud: f32 ) -> vec3f {
 
 	var thing = Met( vec4f( 0.0 ), - 1.0 );
 	if ( ( L.stands & 2u ) > 0u ) { thing = sunken_at( p, d, max( p.z - L.fill.w, 0.05 ) / max( - d.z, 0.2 ) ); }
 
 	let far = select( 1e3, thing.far, thing.far >= 0.0 );
-	let q = p - log( 1.0 - u * ( 1.0 - exp( - L.fill.g * far ) ) ) / L.fill.g * d;
+	let q = p - log( 1.0 - u.x * ( 1.0 - exp( - L.fill.g * far ) ) ) / L.fill.g * d;
 	let deep = W.toward.w - q.z;
-	let own = mix( L.deep.rgb, R.sand.rgb, min( cloud, 1.0 ) ) * mix( unshaded( q.xy, deep ), open_at( q.xy, deep ).y, L.absorb.w );
+	let own = mix( L.deep.rgb, R.sand.rgb, min( cloud, 1.0 ) ) * strayed( q.xy, deep, L.absorb.rgb * ( 1.0 + R.sand.w * cloud ), L.absorb.w, u.yz );
 	let thick = far * ( 1.0 + R.sand.w * cloud );
 	return thing.light.rgb * exp( - L.absorb.rgb * thick ) + own * ( 1.0 - exp( - L.fill.rgb * thick ) );
 
@@ -287,7 +287,7 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 		let l = 2.0 * o * m - v;
 		let up = dot( l, n );
 		let d = refract( - v, m, 1.0 / WATER );
-		let inner = under( p.at, d, fract( u.y + 0.37 * u.x ), cloud );
+		let inner = under( p.at, d, fract( vec3f( u.y + 0.37 * u.x, u.z + 0.61 * u.x, u.x + 0.23 * u.y ) ), cloud );
 		if ( up > 0.0 ) { above += F * ( 1.0 + stood ) / ( 1.0 + stood + hidden( up, r ) ) * met( p.at, l, inner, fract( u.zxy + vec3f( 0.31, 0.57, 0.83 ) * f32( i + 1u ) + u.y ) ); }
 		below += ( 1.0 - F ) * ( 1.0 + stood ) / ( 1.0 + stood + hidden( - dot( d, n ), r ) ) * inner;
 

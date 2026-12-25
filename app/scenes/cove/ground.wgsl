@@ -30,6 +30,7 @@ struct Ground {
 @group( 0 ) @binding( 16 ) var<uniform> M: Veil;
 @group( 0 ) @binding( 17 ) var crossed: texture_3d<f32>;
 @group( 0 ) @binding( 18 ) var aside: texture_3d<f32>;
+@group( 0 ) @binding( 19 ) var bright: texture_2d<f32>;
 
 struct Spot { @builtin( position ) place: vec4f, @location( 0 ) at: vec3f, @location( 1 ) facing: vec3f };
 
@@ -76,22 +77,22 @@ fn twin( @builtin( vertex_index ) i: u32, @builtin( instance_index ) row: u32 ) 
 
 }
 
-// from: where it is seen from.
-fn shown( p: Spot, from_there: vec3f ) -> vec3f {
+// from_there: where it is seen from; through: and whether through the water's surface.
+fn shown( p: Spot, from_there: vec3f, through: bool ) -> vec3f {
 
 	let n = normalize( p.facing );
 	let u = ( p.at.xy - H.corner ) / ( vec2f( H.cells ) * H.cell );
 	let far = distance( p.at, from_there );
 	let light = open_at( p.at.xy, 0.0 );
 	let colour = textureSampleLevel( colours, smooth_round, u, 0.0 );
-	return washed( p.at, n, ( from_there - p.at ) / far, colour.rgb, colour.a, light.x, textureSampleLevel( around, smooth_round, u, 0.0 ).rgb, light.y, far / E.at.w );
+	return washed( p.at, n, ( from_there - p.at ) / far, colour.rgb, colour.a, light.x, textureSampleLevel( around, smooth_round, u, 0.0 ).rgb, light.y, far / E.at.w, through );
 
 }
 
 fn seen_through( p: Spot, from_there: vec3f ) -> vec4f {
 
 	let d = p.at - from_there;
-	return vec4f( through_air( A, shown( p, from_there ), normalize( d ), length( d ) ), 1.0 );
+	return vec4f( through_air( A, shown( p, from_there, false ), normalize( d ), length( d ) ), 1.0 );
 
 }
 
@@ -101,10 +102,13 @@ fn seen_there( p: Spot ) -> @location( 0 ) vec4f { return seen_through( p, E.at.
 @fragment
 fn mirrored_there( p: Spot ) -> @location( 0 ) vec4f {
 
-	if ( p.at.z < E.up.w ) { discard; }
-	return seen_through( p, vec3f( E.at.xy, 2.0 * E.up.w - E.at.z ) );
+	// From over a low shore its twin is seen from within only: a way up from the water passes over such ground and never meets it.
+	let from_there = vec3f( E.at.xy, 2.0 * E.up.w - E.at.z );
+	let face = cross( dpdx( p.at ), dpdy( p.at ) );
+	if ( p.at.z < E.up.w || dot( face * sign( face.z ), from_there - p.at ) <= 0.0 ) { discard; }
+	return seen_through( p, from_there );
 
 }
 
 @fragment
-fn seen_below( p: Spot ) -> @location( 0 ) vec4f { return vec4f( shown( p, E.at.xyz ), 1.0 ); }
+fn seen_below( p: Spot ) -> @location( 0 ) vec4f { return vec4f( shown( p, E.at.xyz, true ), 1.0 ); }
