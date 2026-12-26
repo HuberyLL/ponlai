@@ -17,7 +17,7 @@ const bowHouse = (): Skeleton => { const h = courtHouse( [ 3.6, 4.2, 3.6 ], { hi
 const whole = ( build: Build, list: HouseKit, seed: number, coarse: number, skeleton: Skeleton, age = 0.4 ): void => housed( build, { age, damp: 0.08, coarse }, seed, skeleton, list );
 
 export const WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof HOUSES>>> = {
-	tanghall: ( build, { old }, seed ) => whole( build, old, seed, 7, tangHall() ),
+	tanghall: ( build, { old }, seed ) => whole( build, old, seed, 10, tangHall() ),
 	bowhouse: ( build, { delta }, seed ) => whole( build, delta, seed, 5, bowHouse() ),
 	cornertower: ( build, { palace }, seed ) => whole( build, palace, seed, 7, cityGate( 27, 27, 9, { passages: [], hall: lifted( cornerTower() ) } ), 0.25 ),
 	bridgeofhalls: ( build, { hills }, seed ) => whole( build, hills, seed, 6, coveredBridge( [ 14, 14 ] ) ),
