@@ -42,7 +42,7 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 
 	}
 	textureStore( colours, at.xy, vec4f( sqrt( max( colour, vec3f( 0 ) ) ), p.rough ) );
-	textureStore( moves, at.xy, vec4f( movedAt( a.rest, a.sway, frame.eye.w ) - movedAt( a.rest, a.sway, frame.reach[ 0 ].w ), 0 ) );
+	textureStore( moves, at.xy, vec4f( movedAt( a.rest, a.sway, frame.eye.w ) - movedAt( a.rest, a.sway, frame.was.x ), 0 ) );
 	textureStore( facing, at.xy, vec4f( flat8( n ), 1, toldOf( through, agree ) ) );
 
 }

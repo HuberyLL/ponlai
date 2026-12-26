@@ -14,8 +14,9 @@ struct Frame {
 	lens: vec4f,            // near, pixels a metre is at a metre's distance, how many pictures there were before, the sea's level
 	world: vec4f,           // half the world's side, how hazy the air is, how much cloud there is, whether the last picture is worth anything
 	wind: vec4f,            // the way it blows over the ground, how hard, and how far the clouds have come
-	squares: array<mat4x4f, SQUARES>,       // from the world into each of the sun's squares
-	reach: array<vec4f, SQUARES>,           // how wide a square is, metres, how deep, and one over its texels; the first's fourth: the second it was in the last picture
+	squares: array<mat4x4f, SQUARES + 1>,       // from the world into each of the sun's squares, and into the one that is being drawn
+	reach: array<vec4f, SQUARES + 1>,           // how wide a square is, metres, how deep, one over its texels, and its layer
+	was: vec4f,             // the second it was in the last picture
 	shown: vec4f,           // the finished picture's width and height, and one over them: it may be larger than what is drawn ( `size` ), and is gathered from many of those
 }
 

@@ -26,7 +26,7 @@ fn sunPast( at: vec3f, first: u32 ) -> f32 {
 	for ( var k = first; k < SQUARES; k ++ ) {
 
 		let p = frame.squares[ k ] * vec4f( at, 1 );
-		if ( all( abs( p.xy ) < vec2f( 0.97 ) ) ) { return textureSampleCompareLevel( sunMaps, against, p.xy * vec2f( 0.5, -0.5 ) + 0.5, k, p.z ); }
+		if ( all( abs( p.xy ) < vec2f( 0.97 ) ) ) { return textureSampleCompareLevel( sunMaps, against, p.xy * vec2f( 0.5, -0.5 ) + 0.5, i32( frame.reach[ k ].w ), p.z ); }
 
 	}
 	return 1;
@@ -48,6 +48,7 @@ fn sunByLand( at: vec3f, n: vec3f, turn: f32 ) -> f32 {
 	if ( k == SQUARES ) { return 1; }
 	let reach = frame.reach[ k ];                // width, depth, one over its texels
 	let texel = reach.x * reach.z;
+	let layer = i32( reach.w );
 	let slope = clamp( dot( n, frame.sun.xyz ), 0.0, 1.0 );
 	let p = frame.squares[ k ] * vec4f( at + n * texel * ( 0.6 + 1.6 * ( 1 - slope ) ), 1 );
 	let uv = p.xy * vec2f( 0.5, -0.5 ) + 0.5;
@@ -59,7 +60,7 @@ fn sunByLand( at: vec3f, n: vec3f, turn: f32 ) -> f32 {
 	var count = 0.0;
 	for ( var i = 0.0; i < 8; i += 1 ) {
 
-		let d = textureLoad( sunMaps, vec2i( clamp( uv + spiral( i, 8, turn ) * search, vec2f( 0 ), vec2f( 0.9999 ) ) * texels ), k, 0 );
+		let d = textureLoad( sunMaps, vec2i( clamp( uv + spiral( i, 8, turn ) * search, vec2f( 0 ), vec2f( 0.9999 ) ) * texels ), layer, 0 );
 		if ( d > deep ) { sum += d; count += 1; }
 
 	}
@@ -67,7 +68,7 @@ fn sunByLand( at: vec3f, n: vec3f, turn: f32 ) -> f32 {
 	let off = ( sum / count - deep ) * reach.y;
 	let wide = clamp( frame.sun.w * off / reach.x, 0.9 * reach.z, 0.03 );
 	var lit = 0.0;
-	for ( var i = 0.0; i < 12; i += 1 ) { lit += textureSampleCompareLevel( sunMaps, against, uv + spiral( i, 12, turn ) * wide, k, deep ); }
+	for ( var i = 0.0; i < 12; i += 1 ) { lit += textureSampleCompareLevel( sunMaps, against, uv + spiral( i, 12, turn ) * wide, layer, deep ); }
 	return lit / 12;
 
 }

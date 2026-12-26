@@ -21,25 +21,20 @@ import { type Read, Tiles } from './land/Tiles.ts';
 import hollow from './light/hollow.wgsl?raw';
 import light from './light/light.wgsl?raw';
 import shadows from './light/shadows.wgsl?raw';
-import { add, cross, dot, fromRows, halton, type Matrix, planesOf, unit, type Vec, type View, viewFrom } from './maths.ts';
+import { halton, type Matrix, planesOf, unit, type Vec, viewFrom } from './maths.ts';
 import develop from './picture/develop.wgsl?raw';
 import frame from './picture/frame.wgsl?raw';
 import glare from './picture/glare.wgsl?raw';
 import meter from './picture/meter.wgsl?raw';
 import steady from './picture/steady.wgsl?raw';
 import { Far, STILL } from './things/Far.ts';
+import { SQUARES, Squares } from './light/Squares.ts';
 import { SUNS, type Things } from './things/Things.ts';
 import seas from './water/sea.wgsl?raw';
 import { type Tides, Water } from './water/Water.ts';
 import wet from './water/water.wgsl?raw';
 
-/** Half the width of each of the sun's squares, metres, and when it is drawn anew: in one picture of so many, the so-manieth.
- * One of them and no more in any picture, so that none takes longer than the others. In what passes between two of its
- * turns the wind moves nothing by as much as one of its texels, and the eye goes over a small part of it. */
-const SQUARES = [ { half: 11, every: 2, turn: 0 }, { half: 44, every: 4, turn: 1 }, { half: 180, every: 8, turn: 3 }, { half: 760, every: 16, turn: 7 }, { half: 4600, every: 16, turn: 15 } ], TEXELS = SUNS;
-/** how far over and under what a square shows something may stand that shades it, metres */
-const OVER = 2600;
-/** the first of them that also has the trees that are drawn from their pictures, and the first that has all trees so and nothing whole */
+/** the first of the sun's squares that also has the trees that are drawn from their pictures, and the first that has all trees so and nothing whole */
 const PICTURES = 1, FAR = 3;
 /** how far what is drawn may lie from the finest, pixels */
 const LIMIT = 1;
@@ -90,7 +85,7 @@ export class OpenWorld {
 	readonly lawn: Lawn;
 	private readonly water: Water;
 	private readonly surfaces: Surfaces;
-	private readonly squares: { matrix: Matrix; deep: number; sun: Vec }[] = [];
+	private readonly squares = new Squares( SUNS );
 	private targets: Targets | null = null;
 	private count = 0;
 	private last: { still: Matrix; shift: [ number, number ]; time: number } | null = null;
@@ -103,13 +98,13 @@ export class OpenWorld {
 		this.tiles = new Tiles( kit, list, cooked.size, read );
 		this.air = new Air( kit );
 		this.clouds = new Clouds( kit );
-		this.frame = kit.buffer( 'frame', 4 * ( 16 * 4 + 4 * 8 + 16 * SQUARES.length + 4 * SQUARES.length + 4 ), BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.frame = kit.buffer( 'frame', 4 * ( 16 * 4 + 4 * 8 + 20 * ( SQUARES.length + 1 ) + 8 ), BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.meter = kit.buffer( 'meter', 16 );
 		this.smoothly = kit.sampler( 'smoothly', true );
 		this.repeating = kit.sampler( 'repeating', true, 'repeat', 'repeat', 8 );
 		this.against = kit.device.createSampler( { label: 'against', compare: 'greater', magFilter: 'linear', minFilter: 'linear' } );
-		this.sunMaps = kit.texture( 'sun maps', 'depth32float', [ TEXELS, TEXELS, SQUARES.length ], TEXTURE.SAMPLED | TEXTURE.TARGET );
-		this.sunViews = SQUARES.map( ( _, k ) => this.sunMaps.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } ) );
+		this.sunMaps = kit.texture( 'sun maps', 'depth32float', [ SUNS, SUNS, SQUARES.length + 1 ], TEXTURE.SAMPLED | TEXTURE.TARGET );
+		this.sunViews = Array.from( { length: SQUARES.length + 1 }, ( _, k ) => this.sunMaps.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } ) );
 		this.fog = [ 0, 1, 2 ].map( ( k ) => kit.texture( `fog ${ k }`, 'rgba16float', [ 160, 90, 96 ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' ) );
 		( { maps: this.maps, heights: this.heights } = this.fromAbove( from ) );
 		this.things = things;
@@ -138,7 +133,7 @@ export class OpenWorld {
 		if ( this.targets?.width === width && this.targets.height === height && this.targets.shown.width === whole[ 0 ] && this.targets.shown.height === whole[ 1 ] ) return this.targets;
 		if ( this.targets ) for ( const t of Object.values( this.targets ).flat() ) if ( typeof t === 'object' ) ( t as GpuTexture ).destroy();
 		const { kit } = this, own = TEXTURE.SAMPLED | TEXTURE.STORAGE, texture = ( name: string, format: string, k = 1, usage: number = own, [ w, h ]: readonly [ number, number ] = [ width, height ] ): GpuTexture => kit.texture( name, format, [ Math.max( 1, Math.ceil( w / k ) ), Math.max( 1, Math.ceil( h / k ) ) ], usage );
-		const steps = [ 2, 4, 8, 16, 32, 64 ];
+		const steps = [ 2, 4, 8, 16, 32, 64, 128 ];
 		this.last = null;
 		this.targets = {
 			width, height, colours: texture( 'colours', 'rgba8unorm', 1, own | TEXTURE.TARGET ), facing: texture( 'facing', 'rgba16float', 1, own | TEXTURE.TARGET ), moves: texture( 'moves', 'rgba16float', 1, own | TEXTURE.TARGET ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
@@ -147,16 +142,6 @@ export class OpenWorld {
 			shown: texture( 'shown', 'rgba8unorm', 1, own | TEXTURE.COPY_SRC, whole ), less: steps.map( ( k ) => texture( `less ${ k }`, 'rgba16float', k, own, whole ) ), glares: steps.slice( 0, - 1 ).map( ( k ) => texture( `glare ${ k }`, 'rgba16float', k, own, whole ) ),
 		};
 		return this.targets;
-
-	}
-
-	/** The square that the sun looks at the world through: it moves by whole texels, so that edges of shadows stand still. */
-	private square( k: number, view: View, sun: Vec ): Matrix {
-
-		const { half } = SQUARES[ k ], whole = k === SQUARES.length - 1, ahead = whole ? [ 0, 0, 0 ] as Vec : add( view.eye, view.toward, half * 0.62 );
-		const right = unit( cross( [ 0, 0, 1 ], sun ) ), up = cross( sun, right ), texel = 2 * half / TEXELS, snap = ( v: Vec ): number => Math.round( dot( v, ahead ) / texel ) * texel, deep = 2 * ( half + OVER );
-		const row = ( v: Vec, at: number, size: number, more = 0 ): number[] => [ v[ 0 ] / size, v[ 1 ] / size, v[ 2 ] / size, - at / size + more ];
-		return fromRows( [ row( right, snap( right ), half ), row( up, snap( up ), half ), row( sun, dot( sun, ahead ), deep, 0.5 ), [ 0, 0, 0, 1 ] ] );
 
 	}
 
@@ -177,11 +162,10 @@ export class OpenWorld {
 		this.tiles.choose( look.eye, view.focal, 1.1, planesOf( still.clip ) );
 		this.things.gather( look.eye, view.focal );
 		this.things.blow( [ 0.86, 0.51 ], 1, look.time, look.eye, view.focal );
-		const drawn = SQUARES.map( ( _, k ) => k ).filter( ( k ) => ! last || ! this.squares[ k ] || n % SQUARES[ k ].every === SQUARES[ k ].turn );
-		for ( const k of drawn ) this.squares[ k ] = { matrix: this.square( k, view, sun ), deep: 2 * ( SQUARES[ k ].half + OVER ), sun };
+		const pieces = this.squares.turn( still, sun, n, ! last ), sunlit = [ ...this.squares.shown.map( ( square, k ) => ( { half: SQUARES[ k ].half, square } ) ), { half: SQUARES[ pieces[ 0 ].k ].half, square: pieces[ 0 ].square } ];
 		const numbers = [
 			...view.clip, ...view.back, ...still.clip, ...( last?.still ?? still.clip ), ...look.eye, look.time, ...sun, SUN_WIDE, 20, 19.4, 18.4, look.exposure, width, height, 1 / width, 1 / height, ...shift, ...( last?.shift ?? shift ),
-			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, look.haze, look.cloud, last ? 1 : 0, 0.86, 0.51, 1, look.mist, ...this.squares.flatMap( ( s ) => [ ...s.matrix ] ), ...this.squares.flatMap( ( s, k ) => [ 2 * SQUARES[ k ].half, s.deep, 1 / TEXELS, last?.time ?? look.time ] ), wide, high, 1 / wide, 1 / high,
+			view.near, view.focal, n, this.cooked.sea ?? - 1e4, this.cooked.size / 2, look.haze, look.cloud, last ? 1 : 0, 0.86, 0.51, 1, look.mist, ...sunlit.flatMap( ( s ) => [ ...s.square.matrix ] ), ...sunlit.flatMap( ( s ) => [ 2 * s.half, s.square.deep, 1 / SUNS, s.square.layer ] ), last?.time ?? look.time, 0, 0, 0, wide, high, 1 / wide, 1 / high,
 		];
 		kit.device.queue.writeBuffer( uniform, 0, Float32Array.from( numbers ) );
 		kit.device.queue.writeBuffer( this.meter, 4, Float32Array.of( last ? Math.min( 0.1, Math.max( 0, look.time - last.time ) ) : 1 ) );
@@ -192,17 +176,18 @@ export class OpenWorld {
 		const { things, far, lawn, water } = this, name = ( k: number ): string => `sun ${ k }`;
 		kit.submit( 'sun', ( encoder ) => {
 
-			for ( const k of drawn ) if ( k >= PICTURES ) far.find( encoder, name( k ), this.squares[ k ].matrix, still, k >= FAR );
-			for ( const k of drawn ) {
+			for ( const { k, slot, square, first } of pieces ) {
 
-				const pass = encoder.beginRenderPass( { label: 'ground', colorAttachments: [], depthStencilAttachment: { view: this.sunViews[ k ], depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
-				kit.render( 'ground, sun', frame + corner + shadow, { fragment: null, constants: { SQUARE: k }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', depthBias: - 1, depthBiasSlopeScale: - 1.5 } } ).set( pass, lies );
-				this.tiles.draw( pass, planesOf( this.squares[ k ].matrix ) );
-				if ( k >= PICTURES ) far.draw( pass, name( k ), uniform, smoothly, k, k >= FAR );
+				if ( ! first ) continue;
+				if ( k >= PICTURES ) far.find( encoder, name( slot ), square.matrix, still, k >= FAR );
+				const pass = encoder.beginRenderPass( { label: 'ground', colorAttachments: [], depthStencilAttachment: { view: this.sunViews[ square.layer ], depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
+				kit.render( 'ground, sun', frame + corner + shadow, { fragment: null, constants: { SQUARE: slot }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', depthBias: - 1, depthBiasSlopeScale: - 1.5 } } ).set( pass, lies );
+				this.tiles.draw( pass, planesOf( square.matrix ) );
+				if ( k >= PICTURES ) far.draw( pass, name( slot ), uniform, smoothly, slot, k >= FAR );
 				pass.end();
 
 			}
-			things.shade( encoder, drawn.filter( ( k ) => k < FAR ).map( ( k ) => ( { matrix: this.squares[ k ].matrix, texel: 2 * SQUARES[ k ].half / TEXELS, view: this.sunViews[ k ] } ) ), sun, still, this.fine );
+			things.shade( encoder, pieces.filter( ( { k } ) => k < FAR ).map( ( { k, square, planes } ) => ( { matrix: square.matrix, planes, texel: 2 * SQUARES[ k ].half / SUNS, view: this.sunViews[ square.layer ] } ) ), sun, still, this.fine );
 
 		} );
 		kit.submit( 'eye', ( encoder ) => {

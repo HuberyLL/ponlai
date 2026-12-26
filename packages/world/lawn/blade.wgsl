@@ -45,7 +45,7 @@ fn bentAt( b: Blade, t: f32, time: f32 ) -> array<vec3f, 3> {
 	o.clip = frame.toClip * vec4f( place + across * side * wide * 0.5, 1 );
 	o.faces = normalize( n * select( -1.0, 1.0, dot( n, to ) > 0 ) + across * side * 0.45 );
 	o.up = vec2f( t, side );
-	o.moves = place - bentAt( b, t, frame.reach[ 0 ].w )[ 0 ];
+	o.moves = place - bentAt( b, t, frame.was.x )[ 0 ];
 	o.tint = unpack4x8unorm( b.tint );
 	return o;
 

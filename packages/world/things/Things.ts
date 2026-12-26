@@ -28,7 +28,7 @@ const THINS = 1.3;
 const LEFT = 6e6;
 /** how many of a crowd are made ready in one picture, or one cell of it if that has more */
 const AT_ONCE = 1200;
-/** the sides of the sun's squares, texels ( World.ts ), and how much deeper than it lies a surface that slants is drawn there, that it does not shade itself */
+/** the sides of the sun's squares, texels ( light/Squares.ts ), and how much deeper than it lies a surface that slants is drawn there, that it does not shade itself */
 export const SUNS = 2048;
 const SLOPE = 1.5;
 /** how much room there is for what is picked for the eye, and for the sun's squares */
@@ -250,11 +250,11 @@ export class Things {
 	}
 
 	/** Draws what is near into the sun's squares, over the ground that is there already. */
-	shade( encoder: Encoder, squares: readonly { matrix: Matrix; texel: number; view: object }[], sun: Vec, view: View, limit: number ): void {
+	shade( encoder: Encoder, squares: readonly { matrix: Matrix; /** of what is to be drawn of it */ planes: Float32Array; texel: number; view: object }[], sun: Vec, view: View, limit: number ): void {
 
 		if ( ! this.near.count || ! squares.length ) return;
 		const { kit, detail, suns, sorts } = this, side = SUNS;
-		detail.pick( encoder, suns, this.near, squares.map( ( { matrix, texel } ) => ( { planes: planesOf( matrix ), eye: view.eye, focal: view.focal, limit: limit * this.shaded, flat: texel, near: view.near, sorts } ) ) );
+		detail.pick( encoder, suns, this.near, squares.map( ( { planes, texel } ) => ( { planes, eye: view.eye, focal: view.focal, limit: limit * this.shaded, flat: texel, near: view.near, sorts } ) ) );
 		const own = this.square ??= new Sorted( kit, 'square', side, side, false, LEFT );
 		squares.forEach( ( { matrix, view: target }, k ) => {
 

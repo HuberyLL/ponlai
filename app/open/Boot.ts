@@ -44,14 +44,25 @@ async function start(): Promise<void> {
 		console.error( event.error.message );
 
 	} );
-	const place = `artifacts/world/${ query.get( 'world' ) ?? 'coast' }/`, file = async ( name: string, headers: Record<string, string> = {}, at = place ): Promise<ArrayBuffer> => {
+	const place = `artifacts/world/${ query.get( 'world' ) ?? 'coast' }/`, file = async ( name: string, headers: Record<string, string> = {}, at = place, cache: RequestCache = 'default' ): Promise<ArrayBuffer> => {
 
-		const r = await fetch( at + name, { headers } );
+		const r = await fetch( at + name, { headers, cache } );
 		if ( ! r.ok ) throw new Error( `world: no ${ name } (${ r.status })` );
 		return r.arrayBuffer();
 
 	};
-	const some = ( name: string, from: number, bytes: number ): Promise<ArrayBuffer> => file( name, { Range: `bytes=${ from }-${ from + bytes - 1 }` } );
+	// ( a part of a file; one that comes back short is asked for once more, past what the browser has kept )
+	const some = async ( name: string, from: number, bytes: number ): Promise<ArrayBuffer> => {
+
+		for ( let k = 0; k < 3; k ++ ) {
+
+			const got = await file( name, { Range: `bytes=${ from }-${ from + bytes - 1 }` }, place, k === 0 ? 'default' : 'reload' );
+			if ( got.byteLength === bytes ) return got;
+
+		}
+		throw new Error( `world: ${ name } does not hold ${ bytes } bytes from ${ from } on` );
+
+	};
 	const [ told, list, heights, above, crowd, rivers ] = await Promise.all( [ file( 'world.json' ), file( 'tiles.list' ), some( 'maps.bin', 0, MAP * MAP * 4 ), file( 'above.bin' ), file( 'things.list' ), file( 'rivers.bin' ) ] );
 	const ground = 'artifacts/world/surfaces/', baked = JSON.parse( new TextDecoder().decode( await file( 'surfaces.json', {}, ground ) ) ) as Baked, surfaces = await surfacesOf( kit, baked, ( name ) => file( name, {}, ground ) );
 	const cooked = JSON.parse( new TextDecoder().decode( told ) ) as Cooked, stands = new Uint32Array( crowd );
@@ -204,7 +215,7 @@ async function start(): Promise<void> {
 		return { moving, still, told, leaps, where: await printed( map ) };
 
 	}
-	/** How long the graphics card works on each pass of a picture, milliseconds: the least of many, for others may use it meanwhile. */
+	/** How long the graphics card works on each pass of a picture, milliseconds: the middle one of many. */
 	async function time( job: Job ): Promise<Record<string, number>> {
 
 		const clock = new Clock( kit ), look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, frames = 64, over = 1.7 } = job, all: Record<string, number>[] = [];
@@ -218,16 +229,11 @@ async function start(): Promise<void> {
 			await tick();
 
 		}
-		// ( the sun's squares are not drawn in every picture: sixteen in a row are one round )
 		for ( let k = 0; k < frames; k ++ ) { look.time += 1 / 60; all.push( await clock.time( () => { world.draw( look, width, height, scale ); } ) ); }
 		const names = [ ...new Set( all.flatMap( ( a ) => Object.keys( a ) ) ) ], out: Record<string, number> = {};
-		for ( const name of names ) {
-
-			// of each kind of picture in the round the least, and their mean
-			const least = Array.from( { length: 16 }, ( _, r ) => Math.min( ...all.filter( ( _, k ) => k % 16 === r ).map( ( a ) => a[ name ] ?? 0 ) ) );
-			out[ name ] = + ( least.reduce( ( a, b ) => a + b ) / 16 ).toFixed( 3 );
-
-		}
+		// ( what is not in every picture counts as nothing in the others: of each the middle one )
+		for ( const name of names ) out[ name ] = + all.map( ( a ) => a[ name ] ?? 0 ).sort( ( a, b ) => a - b )[ Math.floor( frames / 2 ) ].toFixed( 3 );
+		out.together = names.filter( ( n ) => n !== 'whole' ).reduce( ( a, n ) => a + out[ n ], 0 );
 		return out;
 
 	}
