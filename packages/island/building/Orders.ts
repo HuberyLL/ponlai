@@ -7,11 +7,12 @@
 // gable or round a base without being drawn anew.
 import { type Carved, type Member, type Order, type Placed, type Point, type Post, type Stretch, type Structure, type Vec, alongRun, farOf, highOf, longOf, mouldingLine, swelling } from '../../render/building.ts';
 import { X, Y, carved, from, jog, leaned } from './Laying.ts';
+import { type Picture, roundDrum } from './Pictures.ts';
 
 export type Stone = Omit<Carved, 'form'>;
 type At = readonly [ number, number, number, number ];
 /** A column of an order: the stone of its shaft and that of its base and capital, whether its flutes are left out, of how many stones its shaft is if not as its order says. */
-export interface OrderKit { as: 'order'; of: Order; stone: Stone; shaft?: Stone; plain?: boolean; drums?: number; variants?: number }
+export interface OrderKit { as: 'order'; of: Order; stone: Stone; shaft?: Stone; plain?: boolean; drums?: number; variants?: number; /** what is cut round its drums, from the foot up and again: a picture drawn for a column one metre thick, so many times about; `null` leaves a drum bare */ pictures?: { of: ReadonlyArray<Picture | null>; times: number } }
 /** A moulding of an order: which of them, how long a stone is at most, drawn. */
 export interface OrderBand { as: 'order'; of: Order; part: 'architrave' | 'frieze' | 'cornice' | 'sima' | 'rake'; stone: Stone; long?: number; variants?: number }
 /** A moulding of its own along a wall, `members` measured out from the wall's face, in metres where it is laid as large as drawn; `deep`: how far it goes into the wall. */
@@ -139,7 +140,7 @@ export const baseOf = ( order: Order, square?: readonly [ number, number ] ): Pl
 } );
 
 /** Stands a column of an order: from the skeleton come its place, how thick and how high it is. */
-export function ordered( s: Structure, { foot, head, radius, wide, way = X, of: name = 'column', corner }: Post, { of: order, stone, shaft = stone, plain, drums = order.shaft.drums, variants = 2 }: OrderKit ): void {
+export function ordered( s: Structure, { foot, head, radius, wide, way = X, of: name = 'column', corner }: Post, { of: order, stone, shaft = stone, plain, drums = order.shaft.drums, variants = 2, pictures }: OrderKit ): void {
 
 	const size = 2 * radius, high = ( head[ 1 ] - foot[ 1 ] ) / size, low = order.base ? ( order.base.plinth?.[ 0 ] ?? 0 ) + highOf( order.base.round ) : 0, room = high - low - order.capital.high, square = wide && [ tidy( wide[ 0 ] / size ), tidy( wide[ 1 ] / size ) ] as const, { flutes } = order.shaft, soft = 0.004;
 	const own = ( part: string, of: Placed[], look: Stone, y: number, count = variants ) => s.place( carved( s, `${ name } ${ part }`, { ...look, form: { kind: 'joined', of, soft } }, count ), from( foot, Y, y * size ), way, Y, { size, older: jog( s, 0.1 ) } );
@@ -151,7 +152,8 @@ export function ordered( s: Structure, { foot, head, radius, wide, way = X, of: 
 		const t0 = k / drums, t1 = ( k + 1 ) / drums, long = tidy( each - 0.0025 ), at = from( foot, Y, ( low + k * each ) * size );
 		if ( square ) { s.place( carved( s, `${ name } drum`, { ...shaft, form: { kind: 'box', size: [ 2 * square[ 0 ], long, 2 * square[ 1 ] ] } }, 3 ), from( at, Y, each * size / 2 ), way, Y, { size, older: jog( s, 0.1 ) } ); continue; }
 		const line: Point[] = [ [ 0, 0 ], ...[ 0, 0.25, 0.5, 0.75, 1 ].map( ( t ): Point => [ tidy( long * t ), Math.round( 1e4 * swelling( order, t0 + ( t1 - t0 ) * t ) ) / 1e4 ] ), [ long, 0 ] ];
-		s.place( carved( s, `${ name } drum`, { ...shaft, form: { kind: 'turned', straight: true, line, ribs: plain ? undefined : flutes } }, 3 ), at, Y, [ way[ 2 ], 0, - way[ 0 ] ], { size, older: jog( s, 0.12 ) } );
+		const drawn = pictures?.of[ k % pictures.of.length ];
+		s.place( carved( s, `${ name } drum`, { ...shaft, form: { kind: 'turned', straight: true, line, ribs: plain ? undefined : flutes }, ...drawn && { carved: [ roundDrum( drawn, long, pictures!.times, 1 + k % 5 ) ] } }, drawn ? 1 : 3 ), at, Y, [ way[ 2 ], 0, - way[ 0 ] ], { size, older: jog( s, 0.12 ) } );
 
 	}
 	own( turned ? 'corner head' : 'head', capitalOf( order, square, turned ), stone, high - order.capital.high );

@@ -11,6 +11,7 @@
 import { noise3, smoothstep } from '../../util/noise.ts';
 import type { Vec } from '../../vegetation/grown/Axis.ts';
 import { headAt } from './Courses.ts';
+import { ringAt } from './Masses.ts';
 import { heightOf, tipOf } from './Roof.ts';
 import type { Bar, Skeleton } from './Skeleton.ts';
 
@@ -61,9 +62,9 @@ export class Aging {
 
 		this.decay = { crooked: 0, lean: [ 0, 0 ], worn: 0, fallen: 0, mended: 0, ...decay };
 		this.own = ( seed * 7.31 + 3.7 ) % 997;
-		const chance = ( k: number ) => { const v = noise3( this.own + 13.7 * k, 5.3, 2.9 ); return Math.sign( v || 1 ) * Math.min( 1, 0.35 + 1.6 * Math.abs( v ) ); }, { crooked } = this.decay, { walls, posts, roofs, bars, floors } = house;
+		const chance = ( k: number ) => { const v = noise3( this.own + 13.7 * k, 5.3, 2.9 ); return Math.sign( v || 1 ) * Math.min( 1, 0.35 + 1.6 * Math.abs( v ) ); }, { crooked } = this.decay, { walls, posts, roofs, bars, floors } = house, masses = house.grounds.filter( ( g ) => g.in !== undefined );
 		// ( of a thing without a wall, a post or a roof, a bridge let down on its chains, its beams and its deck say where it is )
-		const stands = [ ...walls.flatMap( ( w ) => [ w.from, w.to, ...w.about ? [ [ 2 * w.about.at[ 0 ] - w.from[ 0 ], 0, 2 * w.about.at[ 1 ] - w.from[ 2 ] ] ] : [] ] ), ...posts.map( ( p ) => p.foot ), ...roofs.flatMap( ( r ) => r.sides.map( ( s ) => s.at ) ) ], xs = stands.length ? stands : [ ...bars.flatMap( ( b ) => [ b.from, b.to ] ), ...floors.flatMap( ( f ) => f.corners.map( ( [ x, z ] ) => [ x, 0, z ] ) ) ], feet = [ ...walls.map( ( w ) => w.from[ 1 ] ), ...posts.map( ( p ) => p.foot[ 1 ] ) ];
+		const stands = [ ...walls.flatMap( ( w ) => [ w.from, w.to, ...w.about ? [ [ 2 * w.about.at[ 0 ] - w.from[ 0 ], 0, 2 * w.about.at[ 1 ] - w.from[ 2 ] ] ] : [] ] ), ...posts.map( ( p ) => p.foot ), ...roofs.flatMap( ( r ) => r.sides.map( ( s ) => s.at ) ), ...masses.flatMap( ( g ) => g.corners.map( ( [ x, z ] ) => [ x, g.foot, z ] ) ) ], xs = stands.length ? stands : [ ...bars.flatMap( ( b ) => [ b.from, b.to ] ), ...floors.flatMap( ( f ) => f.corners.map( ( [ x, z ] ) => [ x, 0, z ] ) ) ], feet = [ ...walls.map( ( w ) => w.from[ 1 ] ), ...posts.map( ( p ) => p.foot[ 1 ] ), ...masses.map( ( g ) => g.foot ) ];
 		const [ x0, x1, z0, z1 ] = [ Math.min( ...xs.map( ( p ) => p[ 0 ] ) ), Math.max( ...xs.map( ( p ) => p[ 0 ] ) ), Math.min( ...xs.map( ( p ) => p[ 2 ] ) ), Math.max( ...xs.map( ( p ) => p[ 2 ] ) ) ], room = 1.5, size = Math.max( x1 - x0, z1 - z0 );
 		this.base = feet.length ? Math.min( ...feet ) : 0;
 		this.middle = [ ( x0 + x1 ) / 2, ( z0 + z1 ) / 2 ];
@@ -76,6 +77,18 @@ export class Aging {
 		this.tops = new Float32Array( this.wide * ( Math.ceil( ( z1 - z0 + 2 * room ) / CELL ) + 1 ) ).fill( - 1e9 );
 		this.walls = new Uint8Array( this.tops.length );
 
+		// ---- how high every place of a body once was, along its sides and as far as they lean in
+		for ( const g of masses ) {
+
+			const ring = ringAt( g ), n = g.corners.length;
+			g.corners.forEach( ( a, i ) => {
+
+				const b = g.corners[ ( i + 1 ) % n ], [ c, d ] = [ ring[ i ], ring[ ( i + 1 ) % n ] ], long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), rows = Math.max( 1, Math.ceil( Math.hypot( c[ 0 ] - a[ 0 ], c[ 1 ] - a[ 1 ] ) / ( 2 * CELL ) ) ), steps = Math.max( 1, Math.ceil( long / ( 2 * CELL ) ) );
+				for ( let k = 0; k <= steps; k ++ ) for ( let j = 0; j <= rows; j ++ ) { const s = k / steps, t = j / rows, at = ( e: 0 | 1 ) => ( a[ e ] + ( b[ e ] - a[ e ] ) * s ) * ( 1 - t ) + ( c[ e ] + ( d[ e ] - c[ e ] ) * s ) * t; this.spread( at( 0 ), at( 1 ), 2.2 * CELL, g.foot + g.high * ( rows > 1 ? t : 1 ) ); }
+
+			} );
+
+		}
 		// ---- how high every place of a wall once was, and where its corners are
 		const ends = new Map<string, Array<readonly [ number, number ]>>();
 		for ( const w of walls ) {

@@ -9,8 +9,11 @@
 import { type Bar, type Bearing, type Build, type Carved, type Decay, type Ground, type Panel, type Placed, type Skeleton, type Structure, type Vec, type Wall, boundsOf } from '../../../render/building.ts';
 import { aged } from '../Aged.ts';
 import { X, Y, carved, from, jog } from '../Laying.ts';
-import { type BlockStair, type GroundKit, type LeaningKit, blockSteps, leaningWalls, massed } from '../Masses.ts';
+import { type Picture, alongBeam } from '../Pictures.ts';
+import { type BlockStair, type GroundKit, type LeaningKit, blockSteps, cored, leaningWalls, massed } from '../Masses.ts';
 import type { By } from '../europe/Building.ts';
+import { CORE } from '../europe/Masonries.ts';
+import { EUROPE_WOODS } from '../europe/Woods.ts';
 import { type DesertKit, erected } from '../desert/Building.ts';
 import type { Lay } from '../desert/Fields.ts';
 
@@ -18,7 +21,7 @@ type Look = Omit<Carved, 'form'>;
 /** Something long and round: `ribs`: a bundle, `bands`: ropes about it, so far apart; `tapers`: how much thinner its far end is, a share. */
 export interface Rod { as: 'rod'; look: Look; ribs?: { count: number; deep: number }; band?: { look: Look; apart: number; wide: number; proud: number }; tapers?: number; long?: number }
 /** A beam cut from one stone. */
-export interface Beam { as: 'beam'; look: Look; carved?: Carved[ 'carved' ] }
+export interface Beam { as: 'beam'; look: Look; picture?: Picture }
 /** What covers a panel with whole pieces, each as it is drawn so wide and high: one that fills the panel's width, or as many as go into it side by side and over one another. */
 export interface Relief { as: 'relief'; of: Carved; wide: number; high: number; fits: 'whole' | 'repeat'; proud?: number; variants?: number }
 export interface AncientKit extends Omit<DesertKit, 'walls' | 'flights' | 'bars' | 'panels'> {
@@ -34,10 +37,10 @@ const tidy = ( v: number, by = 0.001 ) => Math.round( v / by ) * by;
 /** The things of one sort by what is taken for them, in the order they come. */
 function sorted<T, K extends object>( all: readonly T[], kitOf: ( one: T ) => K | null ): Map<K, T[]> { const out = new Map<K, T[]>(); for ( const one of all ) { const kit = kitOf( one ); if ( ! kit ) continue; const has = out.get( kit ); if ( has ) has.push( one ); else out.set( kit, [ one ] ); } return out; }
 
-function laidOver( s: Structure, { from: a, to: b, high, wide, of = 'beam' }: Bar, { look, carved: cut }: Beam ): void {
+function laidOver( s: Structure, { from: a, to: b, high, wide, of = 'beam' }: Bar, { look, picture }: Beam ): void {
 
 	const d: Vec = [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], l = Math.hypot( ...d );
-	s.place( carved( s, of, { ...look, form: { kind: 'box', size: [ tidy( l - 0.006, 0.01 ), tidy( high ), tidy( wide ) ] }, carved: cut }, 2 ), from( a, d, 0.5 ), d, Y, { older: jog( s, 0.08 ) } );
+	s.place( carved( s, of, { ...look, form: { kind: 'box', size: [ tidy( l - 0.006, 0.01 ), tidy( high ), tidy( wide ) ] }, ...picture && { carved: [ alongBeam( picture, 'front' ), alongBeam( picture, 'back', 2 ) ] } }, 2 ), from( a, d, 0.5 ), d, Y, { older: jog( s, 0.08 ) } );
 
 }
 /** Lays something long and round from one place to another, in pieces no longer than `long`. */
@@ -56,8 +59,8 @@ function rodded( s: Structure, { from: a, to: b, high, wide, of = 'rod' }: Bar, 
 
 function relieved( s: Structure, { of, at, along, out, area }: Panel, { of: piece, wide, high, fits, proud = 0, variants = 2 }: Relief ): void {
 
-	const [ a0, a1, b0, b1 ] = boundsOf( area ), across = fits === 'whole' ? 1 : Math.max( 1, Math.round( ( a1 - a0 ) / wide ) ), size = ( a1 - a0 ) / across / wide, up = fits === 'whole' ? 1 : Math.max( 1, Math.round( ( b1 - b0 ) / high / size ) ), kind = carved( s, of, piece, variants );
-	for ( let i = 0; i < across; i ++ ) for ( let k = 0; k < up; k ++ ) s.place( kind, from( from( at, along, a0 + ( i + 0.5 ) * wide * size, Y, b0 + ( k + 0.5 ) * ( fits === 'whole' ? high * size : ( b1 - b0 ) / up ) ), out, proud ), along, Y, { size: tidy( size, 0.0005 ), older: jog( s, 0.08 ) } );
+	const [ a0, a1, b0, b1 ] = boundsOf( area ), upward: Vec = [ out[ 1 ] * along[ 2 ] - out[ 2 ] * along[ 1 ], out[ 2 ] * along[ 0 ] - out[ 0 ] * along[ 2 ], out[ 0 ] * along[ 1 ] - out[ 1 ] * along[ 0 ] ], across = fits === 'whole' ? 1 : Math.max( 1, Math.round( ( a1 - a0 ) / wide ) ), size = ( a1 - a0 ) / across / wide, up = fits === 'whole' ? 1 : Math.max( 1, Math.round( ( b1 - b0 ) / high / size ) ), kind = carved( s, of, piece, variants );
+	for ( let i = 0; i < across; i ++ ) for ( let k = 0; k < up; k ++ ) s.place( kind, from( from( at, along, a0 + ( i + 0.5 ) * wide * size, upward, b0 + ( k + 0.5 ) * ( fits === 'whole' ? high * size : ( b1 - b0 ) / up ) ), out, proud ), along, upward, { size: tidy( size, 0.0005 ), older: jog( s, 0.08 ) } );
 
 }
 
@@ -68,11 +71,18 @@ export function raised( build: Build, bearing: Bearing, seed: number, house: Ske
 	const old = decay && aged( house, decay, seed ), next = ( sort: 'grounds' | 'walls' | 'flights' | 'bars' | 'bands' ) => build.structure( old ? old.bearing( bearing, sort ) : bearing, ( seed + 8192 ) * 64 + k ++ ), { grounds, walls, flights, bars, panels } = kit;
 	const groundOf = ( g: Ground ) => named( grounds, g.of ), wallOf = ( w: Wall ) => { const one = named( walls, w.of, w.as ); return is( one, 'leaning' ) ? one as LeaningKit : null; }, flightOf = ( f: Skeleton[ 'flights' ][ number ] ) => { const one = named( flights, f.of ); return is( one, 'blocks' ) ? one as BlockStair : null; }, barOf = ( b: Bar ) => { const one = named( bars, b.of, b.as ); return is( one, 'rod', 'beam' ) ? one as Rod | Beam : null; };
 	const reliefOf = ( p: Panel ) => { const one = named( panels, p.of ); return is( one, 'relief' ) ? one as Relief : null; };
-	for ( const [ one, all ] of sorted( house.grounds, groundOf ) ) massed( next( 'grounds' ), all[ 0 ].of ?? 'ground', all, one, house.grounds );
+	for ( const [ one, all ] of sorted( house.grounds, groundOf ) ) {
+
+		massed( next( 'grounds' ), all[ 0 ].of ?? 'ground', all, one, house.grounds );
+		// (what fills a body stays where its face has fallen)
+		if ( decay?.fallen && one.as === 'mass' ) cored( build.structure( bearing, ( seed + 8192 ) * 64 + 40 + k ), all, one );
+
+	}
 	for ( const [ one, all ] of sorted( house.walls, wallOf ) ) leaningWalls( next( 'walls' ), all, one );
 	for ( const [ one, all ] of sorted( house.flights, flightOf ) ) { const s = next( 'flights' ); for ( const f of all ) blockSteps( s, f, one ); }
 	for ( const [ one, all ] of sorted( house.bars, barOf ) ) { const s = next( 'bars' ); for ( const b of all ) if ( one.as === 'beam' ) laidOver( s, b, one ); else rodded( s, b, one ); }
 	for ( const [ one, all ] of sorted( house.panels, reliefOf ) ) { const s = next( 'bands' ); for ( const p of all ) relieved( s, p, one ); }
+	old?.settled( build, bearing, ( seed + 8192 ) * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] }, CORE );
 	erected( build, bearing, seed, { ...house, grounds: [], walls: house.walls.filter( ( w ) => ! wallOf( w ) ), flights: house.flights.filter( ( f ) => ! flightOf( f ) ), bars: house.bars.filter( ( b ) => ! barOf( b ) ), panels: house.panels.filter( ( p ) => ! reliefOf( p ) ) }, kit as unknown as DesertKit, decay );
 
 }

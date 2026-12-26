@@ -24,6 +24,8 @@ export { type Mat, weaveMat } from './building/Mat.ts';
 export { type MatWall, matWall } from './building/MatWall.ts';
 export type { PartMaterial } from './building/Material.ts';
 export type { Rgb as Colour } from './ground/Skin.ts';
+export * as figures from './building/Figures.ts';
+export type { Figure } from './building/Figures.ts';
 export { arc, beads, cloud, curl, disc, flower, fret, leaf, lobedPetal, pathOf, peony, peonyLeaf, petal, ring, scroll, vine } from './building/Motifs.ts';
 export { type Pane, growPane } from './building/Pane.ts';
 export { type Corner, type Side, acrossOf, heightOf, levelOn, levelsOn, onSide, outOf, reachAt, risesOf, roofOver, rowOn, runsOf, saddled, seenAt, seenRuns, tipOf, upTo, valleysOf } from './building/plan/Roof.ts';
@@ -46,6 +48,7 @@ export { type Front as Facade, type Opening, after, gridded, parted } from './bu
 export { type Comb, cellsOf } from './building/plan/Combs.ts';
 export { type Honeycomb, type Tinge, growCell } from './building/Honeycomb.ts';
 export { type Inlay, type InlayPiece, type InlayTint, growInlay } from './building/Inlay.ts';
+export { type Palette, type Relieved, type Row as PictureRow, bent, faded, jointed, registered, signed } from './building/plan/Registers.ts';
 export { type FittedPlan, type Fixed, fitted, leftOf } from './building/plan/Fitted.ts';
 export { type MassFace, type Recess, buttressed, facesOfLeaning, facesOfMass, ringAt } from './building/plan/Masses.ts';
 export { type Panel, archArea, framing, oblongArea, spandrels } from './building/plan/Panels.ts';

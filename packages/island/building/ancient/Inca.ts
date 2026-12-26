@@ -8,11 +8,11 @@ import { type Bar, type Corner, type Ground, type Recess, type Skeleton, type Ve
 import { mass, oblong } from './Shapes.ts';
 
 /** `wide`, `deep`: outside at its foot; `high`: its walls; `thick`; `pitch`: degrees; `doors`: how many in its front, how wide at the foot and the head, how high; `niches`: how many along the back inside, the same of each and how high over the floor; `open`: the front has no wall but a pier in its middle. */
-export interface NichePlan { wide: number; deep: number; high: number; thick: number; pitch: number; doors: readonly [ count: number, foot: number, head: number, high: number ]; niches: readonly [ count: number, foot: number, head: number, high: number, sill: number ]; open?: boolean; roofed?: boolean }
-export function nicheHouse( { wide, deep, high, thick, pitch, doors: [ dn, df, dh, dt ], niches: [ nn, nf, nh, nt, ns ], open = false, roofed = true }: NichePlan ): Skeleton {
+export interface NichePlan { wide: number; deep: number; high: number; thick: number; pitch: number; doors: readonly [ count: number, foot: number, head: number, high: number ]; niches: readonly [ count: number, foot: number, head: number, high: number, sill: number ]; open?: boolean; roofed?: boolean; /** its roof falls to all four sides */ hips?: boolean }
+export function nicheHouse( { wide, deep, high, thick, pitch, doors: [ dn, df, dh, dt ], niches: [ nn, nf, nh, nt, ns ], open = false, roofed = true, hips = false }: NichePlan ): Skeleton {
 
 	const doors = open ? [ { as: 'bare', at: [ wide / 4 + thick / 4, 3 * wide / 4 - thick / 4 ], wide: wide / 2 - 1.5 * thick - 0.25, foot: 0, high: high - 0.45, rests: 0.3 } ] : [ { as: 'bare', at: Array.from( { length: dn }, ( _, k ) => ( k + 0.5 ) * wide / dn ), wide: df, foot: 0, high: dt, rests: 0.3 } ];
-	const house = carried( { on: box( wide, deep ), of: 'fitted', thick, storeys: [ { high, opens: [ doors ] } ], roof: { closing: { as: 'gables', over: 0.3 }, pitch, eave: 0.7, rafter: 0.14, cover: 0.45 }, gable: { of: 'fitted', opens: [ { as: 'bare', at: deep / 2, wide: 0.62, foot: 0.7, high: 0.95, rests: 0.2 } ] } } );
+	const house = carried( { on: box( wide, deep ), of: 'fitted', thick, storeys: [ { high, opens: [ doors ] } ], roof: { closing: hips ? { as: 'hips' } : { as: 'gables', over: 0.35 }, pitch, eave: 0.8, rafter: 0.14, cover: 0.58 }, gable: { of: 'fitted', opens: [ { as: 'bare', at: deep / 2, wide: 0.62, foot: 0.7, high: 0.95, rests: 0.2 } ] } } );
 	const narrower = house.walls.map( ( w ): Wall => {
 
 		const l = Math.hypot( w.to[ 0 ] - w.from[ 0 ], w.to[ 2 ] - w.from[ 2 ] ), recesses: Recess[] = [];

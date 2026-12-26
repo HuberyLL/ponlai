@@ -5,11 +5,13 @@ import type { Build, Skeleton, Vec } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { raised } from './Building.ts';
 import { columnHall, pylon, pyramid, terraces } from './Egypt.ts';
-import { ropeBridge, terraceVillage, zigzag } from './Inca.ts';
+import { type NichePlan, ropeBridge, terraceVillage, zigzag } from './Inca.ts';
 import { ANCIENT } from './Lists.ts';
 import { fourStairs, mosaicFront, panelPlatform, steepTemple } from './Maya.ts';
 import { blueGate, reedHouse, templeHill } from './Mesopotamia.ts';
 
+/** A house of one room on a terrace. */
+const COTTAGE: NichePlan = { wide: 11, deep: 6.4, high: 4, thick: 0.82, pitch: 60, doors: [ 2, 1.16, 0.94, 2.1 ], niches: [ 6, 0.52, 0.42, 0.76, 1.3 ] };
 export const ANCIENT_WHOLES = {
 	// ---- Egypt and Mesopotamia
 	// Luxor: the first gate of the temple, about 1250 BC. 65 m wide, 24 high; a needle of 25 m, seated figures of 14.
@@ -23,9 +25,9 @@ export const ANCIENT_WHOLES = {
 	// The same as it stands: its coat gone, a hundred courses of the blocks under it.
 	pyramid: { list: 'pyramid', plan: () => pyramid( { side: 230.3, hands: 5.5, cased: false, course: 1.2, seen: [ 0, 1 ] } ) },
 	// Ur: the temple hill of the moon, about 2050 BC. 64 by 46 m, three stages, three stairs of a hundred steps to one gate.
-	templehill: { list: 'brick', plan: () => templeHill( { stages: [ [ 62.5, 43, 11, 0 ], [ 36, 26, 5.7, 1 ], [ 20, 13, 3, 1 ] ], piers: { wide: 2.6, apart: 4.6, out: 0.42 }, lean: 0.12, stair: { wide: 3, run: 25, rise: 0.11 * 1.35 }, gate: 7.5, shrine: [ 11.5, 7.5, 5.5 ] } ) },
+	templehill: { list: 'brick', plan: () => templeHill( { stages: [ [ 62.5, 43, 11.5, 0 ], [ 36, 26, 4.6, 1 ], [ 20, 13, 2.4, 1 ] ], piers: { wide: 2.6, apart: 4.6, out: 0.42 }, lean: 0.12, stair: { wide: 3, run: 26, rise: 0.11 * 1.35 }, gate: 6.4, shrine: [ 9.5, 6.5, 4 ] } ) },
 	// Babylon: the gate of the goddess, about 575 BC, as its front was put up again: 26.4 m wide, 14.7 high, 4.4 deep.
-	bluegate: { list: 'glazed', plan: () => blueGate( { wide: 26.4, high: 12.4, deep: 3.6, tower: [ 6, 2.2, 1.6 ], arch: [ 4.5, 8.6 ], rows: [ 1.7, 1.95, 5 ], beast: [ 1.75, 1.2 ], street: { long: 16, high: 9, apart: 20, lion: [ 2.1, 1.25 ] } } ) },
+	bluegate: { list: 'glazed', plan: () => blueGate( { wide: 26.4, high: 12.4, deep: 3.6, tower: [ 6, 2.2, 1.6 ], arch: [ 4.5, 8.6 ], borders: [ 0.62, 0.26 ], rows: [ 1.7, 1.95, 5 ], beast: [ 1.75, 1.24 ], street: { long: 16, high: 9, apart: 20, lion: [ 2.07, 1.18 ] } } ) },
 	// The marshes of the lower Euphrates: a guest house, still built so. Eleven arches, 15 m long, 5 high.
 	reedhouse: { list: 'reed', plan: () => reedHouse( { arches: 11, bay: 1.5, wide: 5.2, high: 5, thick: [ 0.75, 0.42 ], posts: 6.4 } ) },
 	// ---- the Maya, their neighbours and the Inca
@@ -38,7 +40,7 @@ export const ANCIENT_WHOLES = {
 	// Teotihuacan: a platform on the great street, about 500. A slope and a framed panel over it, four times.
 	panelplatform: { list: 'plastered', plan: () => panelPlatform( { base: [ 26, 23 ], tiers: 4, slope: [ 0.74, 0.44 ], panel: [ 1.86, 0.24, 0.32, 0.22 ], out: 1.5, stair: { wide: 6.4, cheek: 0.95, out: 2.4, rise: 0.29 } } ) },
 	// Machu Picchu: houses with niches on their terraces, about 1450.
-	nichehouse: { list: 'mountain', plan: () => terraceVillage( { hill: { wide: 34, steps: 5, high: 2.7, deep: 9.4 }, houses: [ [ { wide: 10.4, deep: 6.6, high: 3.3, thick: 0.82, pitch: 56, doors: [ 1, 1.12, 0.92, 2.05 ], niches: [ 5, 0.5, 0.42, 0.72, 1.15 ], open: true }, - 8, 2 ], [ { wide: 11.6, deep: 6.4, high: 3.3, thick: 0.82, pitch: 56, doors: [ 2, 1.12, 0.92, 2.05 ], niches: [ 6, 0.5, 0.42, 0.72, 1.15 ] }, 6.4, 3 ] ] } ) },
+	nichehouse: { list: 'mountain', plan: () => terraceVillage( { hill: { wide: 36, steps: 5, high: 2.6, deep: 9 }, houses: [ [ { ...COTTAGE, wide: 10, open: true, hips: true, niches: [ 5, 0.52, 0.42, 0.76, 1.3 ] }, - 9.4, 2 ], [ { ...COTTAGE, wide: 11.6, niches: [ 6, 0.52, 0.42, 0.76, 1.3 ] }, 5.6, 3 ], [ { ...COTTAGE, wide: 10.4, high: 3.4, open: true, roofed: false, niches: [ 5, 0.52, 0.42, 0.76, 1.3 ] }, 9.6, 1 ] ] } ) },
 	// Sacsayhuaman: the three walls over Cuzco, about 1450. Up to 6 m high, their largest stone 8.5 m, twenty-two teeth; four of these.
 	zigzag: { list: 'giant', plan: () => zigzag( { teeth: [ 3, 15, 6.8 ], walls: [ [ 5.6, 0 ], [ 4.9, 9.4 ], [ 4.1, 8.4 ] ], lean: 0.12 } ) },
 	// Q'eswachaka: the bridge of grass that is braided anew each year. 28 m long, 1.2 wide.

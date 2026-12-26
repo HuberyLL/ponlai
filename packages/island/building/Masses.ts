@@ -4,14 +4,15 @@
 import { type Carved, type Flight, type Ground, type MassFace, type Spot, type Structure, type Vec, type Wall, facesOfLeaning, facesOfMass, insetRing, ringAt, seedOf } from '../../render/building.ts';
 import type { Fitted, Hewn, Quoin } from './Fitted.ts';
 import { Y, carved, jog } from './Laying.ts';
+import { type Pictured, picturedOn } from './Pictures.ts';
 import { type Lay, fieldLaid } from './desert/Fields.ts';
 import { type Flat, type Skin, skinned } from './Skins.ts';
 
 /** A face covered with repeats of flat pieces in a bed ( render/building/Inlay.ts ): bricks too many to lay one by one. */
 export interface Inlaid extends Lay { as: 'inlaid'; name: string }
-export type Cover = Skin | Inlaid;
+export type Cover = Skin | Inlaid | Pictured;
 /** What covers a body: its sides, its top, what is sunk into it: `backs` by their names, `cheeks` the sides of a hollow. `null`: nothing. `edge`: how far in from its edge the top's own cover begins, where the stones of the sides show their heads; how thick those are if not said. */
-export interface MassKit { as: 'mass'; face: Cover; top?: Cover | null; backs?: Readonly<Record<string, Cover | null>>; cheeks?: Cover | null; edge?: number }
+export interface MassKit { as: 'mass'; face: Cover; top?: Cover | null; backs?: Readonly<Record<string, Cover | null>>; cheeks?: Cover | null; edge?: number; /** what one sees where its face has fallen off, and how far behind the face that begins: asked for only of a ruin */ core?: { of: Cover; behind: number } }
 /** A body cut from one stone, with whatever is cut into its faces. `drawn`: how high it is as it is drawn, if that is not as high as it stands. */
 export interface WholeKit { as: 'whole'; stone: Omit<Carved, 'form'>; drawn?: number }
 /** What stands on a ground of its own, its front to the first side of that: a figure, an altar. As it is drawn it is so high. */
@@ -23,7 +24,7 @@ export interface LeaningKit { as: 'leaning'; lean: number; face: Cover; inside?:
 export interface BlockStair { as: 'blocks'; step: Cover; side?: Cover | null; slope?: Cover; /** how far a step goes in under the next, metres */ under?: number }
 
 const isStone = ( skin: Cover ): skin is Fitted | Hewn => skin.as === 'fitted' || skin.as === 'hewn';
-const covered = ( s: Structure, flat: Flat, skin: Cover ): void => { if ( skin.as === 'inlaid' ) fieldLaid( s, skin.name, skin, flat, flat.area, [ 0, 0 ] ); else skinned( s, flat, skin ); };
+const covered = ( s: Structure, flat: Flat, skin: Cover ): void => { if ( skin.as === 'inlaid' ) fieldLaid( s, skin.name, skin, flat, flat.area, [ 0, 0 ] ); else if ( skin.as === 'pictured' ) picturedOn( s, flat, skin ); else skinned( s, flat, skin ); };
 /** Lays one face, whatever it is of its body. */
 function laid( s: Structure, f: MassFace, kit: Pick<MassKit, 'face' | 'top' | 'backs' | 'cheeks' | 'edge'>, corner: ( k: 0 | 1 ) => Quoin | undefined ): void {
 
@@ -52,6 +53,13 @@ const near = ( p: readonly number[], q: readonly number[] ) => Math.hypot( p[ 0 
 const within = ( ring: ReadonlyArray<readonly [ number, number ]>, [ x, z ]: readonly [ number, number ] ) => { let is = false; ring.forEach( ( [ a, b ], i ) => { const [ c, d ] = ring[ ( i + 1 ) % ring.length ]; if ( b > z !== d > z && x < ( c - a ) * ( z - b ) / ( d - b ) + a ) is = ! is; } ); return is; };
 
 /** Lays masses that belong to one another: what stands on one of them ( `all`: whatever stands there ) is left out of its top. */
+/** The inside of bodies whose faces have come off in part: each a little smaller, laid as rough as it was filled. */
+export function cored( s: Structure, grounds: readonly Ground[], { core, top }: MassKit ): void {
+
+	if ( ! core ) return;
+	for ( const g of grounds ) if ( ! g.bare ) massed( s, 'core', [ { ...g, corners: insetRing( g.corners.map( ( [ x, z ] ) => [ x, - z ] as [ number, number ] ), core.behind ).map( ( [ x, z ] ) => [ x, - z ] as const ), high: g.high - 0.6 * core.behind, recesses: undefined } ], { as: 'mass', face: core.of, top: top ? core.of : null } );
+
+}
 export function massed( s: Structure, name: string, grounds: readonly Ground[], kit: GroundKit, all: readonly Ground[] = grounds ): void {
 
 	for ( const g of grounds ) {

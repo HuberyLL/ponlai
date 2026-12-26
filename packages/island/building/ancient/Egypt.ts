@@ -27,6 +27,8 @@ export function pylon( { wide, high, deep, gate: [ open, tall, walls ], masts, m
 	const door = ( x0: number, x1: number ) => mass( 'jamb', oblong( x0, x1, - 0.36 * deep, 0.36 * deep ), 0, tall, [ 0.03 * tall, 0, 0.03 * tall, 0 ] ), over = mass( 'lintel', oblong( - inner, inner, - 0.36 * deep + 0.03 * tall, 0.36 * deep - 0.03 * tall ), tall, walls - tall, [ 0.03 * ( walls - tall ), 0, 0.03 * ( walls - tall ), 0 ] );
 	grounds.push( door( - inner, - open / 2 ), door( open / 2, inner ), over );
 	bands.push( crowned( over, 'gate cornice', 0.1 * walls ) );
+	// (over the way through a disc with wings)
+	const panels: Panel[] = [ { of: 'winged', at: [ 0, tall + 0.42 * ( walls - tall ), 0.36 * deep - 0.03 * tall - 0.42 * 0.03 * ( walls - tall ) ], along: [ 1, 0, 0 ], out: [ 0, 0, 1 ], area: oblongArea( - 0.9 * inner, 0.9 * inner, - 0.19 * inner, 0.19 * inner ) } ];
 	if ( needle ) for ( const e of [ - 1, 1 ] ) {
 
 		const w = needle / 9.8, x = e * ( inner + 0.6 * w ), z = deep / 2 + 0.62 * needle, step = 0.09 * needle, tip = 0.115 * needle, shaft = mass( 'needle', about( w, w, x, z ), step, needle - tip, 0.15 * w ), top = ringAt( shaft );
@@ -34,7 +36,7 @@ export function pylon( { wide, high, deep, gate: [ open, tall, walls ], masts, m
 
 	}
 	if ( seated ) for ( const e of [ - 1, 1 ] ) { const w = 0.4 * seated, d = 0.66 * seated, x = e * ( inner + 0.32 * w ), z = deep / 2 + 0.62 * d, base = 0.09 * seated; grounds.push( mass( 'plinth', about( 1.12 * w, 1.1 * d, x, z ), 0, base ), mass( 'seated', about( w, d, x, z ), base, seated - base ) ); }
-	return bones( { grounds, bars, bands } );
+	return bones( { grounds, bars, bands, panels } );
 
 }
 

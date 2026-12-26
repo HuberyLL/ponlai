@@ -48,27 +48,48 @@ export function templeHill( { stages, piers, lean, stair: { wide, run, rise }, g
 }
 
 /** A gate between two towers, all of it under glazed brick. `wide`, `high`: the front; `tower`: how wide each is, how far it stands out; `arch`: how wide and how high the way through; `rows`: how high the lowest row of animals stands, how far apart two rows are and how many there are; `street`: how long a piece of the walls before it, how high, how far apart. */
-export interface GatePlan { wide: number; high: number; deep: number; tower: readonly [ wide: number, out: number, higher: number ]; arch: readonly [ wide: number, high: number ]; rows: readonly [ foot: number, apart: number, count: number ]; beast: readonly [ wide: number, high: number ]; street?: { long: number; high: number; apart: number; lion: readonly [ wide: number, high: number ] } }
-export function blueGate( { wide, high, deep, tower: [ broad, out, higher ], arch: [ open, tall ], rows: [ foot, by, count ], beast: [ bw, bh ], street }: GatePlan ): Skeleton {
+export interface GatePlan { wide: number; high: number; deep: number; tower: readonly [ wide: number, out: number, higher: number ]; arch: readonly [ wide: number, high: number ]; /** a border with flowers and a narrow one: how high each is */ borders: readonly [ flowers: number, strip: number ]; rows: readonly [ foot: number, apart: number, count: number ]; beast: readonly [ wide: number, high: number ]; street?: { long: number; high: number; apart: number; lion: readonly [ wide: number, high: number ] } }
+export function blueGate( { wide, high, deep, tower: [ broad, out, higher ], arch: [ open, tall ], borders: [ bh1, bh2 ], rows: [ foot, by, count ], beast: [ bw, bh ], street }: GatePlan ): Skeleton {
 
 	const walls: Wall[] = [], panels: Panel[] = [], inner = wide / 2 - broad, merlon = 1.05, box = ( x0: number, x1: number, z0: number, z1: number, h: number, of: string, thick = 1.6, holes: Wall[ 'holes' ] = [], sides = [ 0, 1, 2, 3 ] ) => { const c = oblong( x0 + thick / 2, x1 - thick / 2, z0 + thick / 2, z1 - thick / 2 ); for ( const i of sides ) { const [ a, b ] = c[ i ], [ u, v ] = c[ ( i + 1 ) % 4 ], l = Math.hypot( u - a, v - b ), o: Vec = [ - ( v - b ) / l, 0, ( u - a ) / l ]; walls.push( { as: 'wall', of, from: [ a, 0, b ], to: [ u, 0, v ], thick, head: [ [ 0, h ], [ l, h ] ], out: o, holes: i % 2 ? [] : holes } ); walls.push( { as: 'free', of: 'merlons', from: [ a + o[ 0 ] * 0.45, h, b + o[ 2 ] * 0.45 ], to: [ u + o[ 0 ] * 0.45, h, v + o[ 2 ] * 0.45 ], thick: 0.5, head: [ [ 0, merlon ], [ l, merlon ] ], out: o } ); } };
-	const beasts = ( x0: number, x1: number, z: number, n: number, of: ( row: number ) => string, k0 = 0 ) => { const each = ( x1 - x0 ) / n; for ( let r = 0; r < count; r ++ ) for ( let i = 0; i < n; i ++ ) { const x = x0 + ( i + 0.5 ) * each; panels.push( { of: of( r + k0 ), at: [ x, foot + r * by, z ], along: [ 1, 0, 0 ], out: [ 0, 0, 1 ], area: oblongArea( - bw / 2, bw / 2, 0, bh ) } ); } };
+	const rows = Array.from( { length: count }, ( _, r ) => foot + r * by ), beasts = ( x0: number, x1: number, z: number, n: number, of: ( row: number ) => string, ys: readonly number[] = rows ) => { const each = ( x1 - x0 ) / n; for ( const [ r, y ] of ys.entries() ) for ( let i = 0; i < n; i ++ ) { const x = x0 + ( i + 0.5 ) * each; panels.push( { of: of( r ), at: [ x, y, z ], along: [ 1, 0, 0 ], out: [ 0, 0, 1 ], area: oblongArea( - bw / 2, bw / 2, 0, bh ) } ); } };
 	const turns = ( r: number ) => r % 2 ? 'dragon' : 'bull';
+	/** a strip of a border on a face, from one place of it to another; it stands out by what it is thick */
+	const strip = ( of: string, a: Vec, b: Vec, h: number, out: Vec ) => { const d: Vec = [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], l = Math.hypot( ...d ); if ( l > 0.1 ) panels.push( { of, at: a, along: [ d[ 0 ] / l, d[ 1 ] / l, d[ 2 ] / l ], out, area: oblongArea( 0, l, - h / 2, h / 2 ) } ); };
+	/** the borders of a face that looks toward `out`: up its two edges, and with flowers under its crest */
+	const framed = ( a: Vec, along: Vec, l: number, h: number, out: Vec, sides: readonly [ boolean, boolean ] = [ true, true ] ) => {
+
+		const at = ( u: number, v: number ): Vec => [ a[ 0 ] + along[ 0 ] * u, a[ 1 ] + v, a[ 2 ] + along[ 2 ] * u ], top = h - 0.55 - bh1, e = 0.12 + bh2 / 2;
+		sides.forEach( ( is, k ) => { if ( is ) strip( 'strip', at( k ? l - e : e, 0.9 ), at( k ? l - e : e, top - bh1 / 2 ), bh2, out ); } );
+		strip( 'flowers', at( 0.004, top ), at( l - 0.004, top ), bh1, out );
+
+	};
 	for ( const e of [ - 1, 1 ] ) {
 
 		const [ x0, x1 ] = e < 0 ? [ - wide / 2, - inner ] : [ inner, wide / 2 ];
 		box( x0, x1, - deep, out, high + higher, 'glazed' );
+		framed( [ x0, 0, out ], [ 1, 0, 0 ], broad, high + higher, [ 0, 0, 1 ] );
+		framed( e < 0 ? [ x1, 0, out ] : [ x0, 0, 0 ], [ 0, 0, e < 0 ? - 1 : 1 ], out, high + higher, [ - e, 0, 0 ], e < 0 ? [ true, false ] : [ false, true ] );
 		beasts( x0 + 0.5, x1 - 0.5, out, Math.max( 1, Math.floor( broad / ( 1.25 * bw ) ) ), ( r ) => `${ turns( r ) } ${ e < 0 ? 'right' : 'left' }` );
 
 	}
-	box( - inner, inner, - deep, 0, high, 'glazed', 1.6, [ { at: inner - 0.8, wide: open, foot: 0, head: tall - open / 2, rise: open / 2, ring: 0.7, arch: 'arc' } ], [ 0, 2 ] );
-	const beside = inner - open / 2 - 0.7;
-	if ( beside > 1.05 * bw ) for ( const e of [ - 1, 1 ] ) beasts( e < 0 ? - inner : open / 2 + 0.7, e < 0 ? - open / 2 - 0.7 : inner, 0, 1, ( r ) => `${ turns( r ) } ${ e < 0 ? 'right' : 'left' }` );
+	// (its ends go in behind the towers)
+	box( - inner - 0.8, inner + 0.8, - deep, 0, high, 'glazed', 1.6, [ { at: inner, wide: open, foot: 0, head: tall - open / 2, rise: open / 2, arch: 'arc' } ], [ 0, 2 ] );
+	// (round the arch the flowers go in single stones, and where it springs they turn outward and run to the towers)
+	const R = open / 2 + 0.04 + bh1 / 2, spring = tall - open / 2, stones = Math.round( Math.PI * R / ( 1.5 * bh1 ) ), each = Math.PI * R / stones;
+	for ( let k = 0; k < stones; k ++ ) { const a = Math.PI * ( 1 - ( k + 0.5 ) / stones ), c = Math.cos( a ), s = Math.sin( a ); panels.push( { of: 'arch flowers', at: [ R * c, spring + R * s, 0 ], along: [ s, - c, 0 ], out: [ 0, 0, 1 ], area: oblongArea( - each / 2, each / 2, - bh1 / 2, bh1 / 2 ) } ); }
+	framed( [ - inner, 0, 0 ], [ 1, 0, 0 ], 2 * inner, high, [ 0, 0, 1 ], [ false, false ] );
+	for ( const e of [ - 1, 1 ] ) { const a: Vec = [ e < 0 ? - inner : open / 2 + 0.04, spring - bh1 / 2, 0 ], b: Vec = [ e < 0 ? - open / 2 - 0.04 : inner, spring - bh1 / 2, 0 ]; strip( 'flowers', a, b, bh1, [ 0, 0, 1 ] ); const x = e * ( open / 2 + 0.04 + bh2 / 2 ); strip( 'strip', [ x, 0.3, 0 ], [ x, spring - bh1, 0 ], bh2, [ 0, 0, 1 ] ); }
+	const beside = inner - open / 2 - bh2;
+	if ( beside > 1.05 * bw ) for ( const e of [ - 1, 1 ] ) beasts( e < 0 ? - inner : open / 2 + bh2, e < 0 ? - open / 2 - bh2 : inner, 0, 1, ( r ) => `${ turns( r ) } ${ e < 0 ? 'right' : 'left' }`, [ ...rows.filter( ( y ) => y + bh < spring - bh1 ), ...rows.map( ( y ) => y - foot + spring + 0.35 ).filter( ( y ) => y + bh < high - 0.8 - bh1 ) ] );
 	if ( street ) for ( const e of [ - 1, 1 ] ) {
 
 		const { long, high: h, apart: a, lion: [ lw, lh ] } = street, x = e * a / 2, thick = 1.6, z0 = out + 0.8, length = long;
 		walls.push( { as: 'wall', of: 'glazed', from: e < 0 ? [ x - thick / 2, 0, z0 + length ] : [ x + thick / 2, 0, z0 ], to: e < 0 ? [ x - thick / 2, 0, z0 ] : [ x + thick / 2, 0, z0 + length ], thick, head: [ [ 0, h ], [ length, h ] ], out: [ - e, 0, 0 ] }, { as: 'free', of: 'merlons', from: e < 0 ? [ x - 0.35, h, z0 + length ] : [ x + 0.35, h, z0 ], to: e < 0 ? [ x - 0.35, h, z0 ] : [ x + 0.35, h, z0 + length ], thick: 0.5, head: [ [ 0, merlon ], [ length, merlon ] ], out: [ - e, 0, 0 ] } );
-		const n = Math.floor( length / ( 1.25 * lw ) );
+		const n = Math.floor( length / ( 1.25 * lw ) ), run = ( of: string, y: number, high: number ) => strip( of, [ x, y, e < 0 ? z0 : z0 + length ], [ x, y, e < 0 ? z0 + length : z0 ], high, [ - e, 0, 0 ] );
+		run( 'flowers', 0.32 * h - 0.3 - bh1 / 2, bh1 );
+		run( 'flowers', 0.32 * h + lh + 0.45 + bh1 / 2, bh1 );
+		run( 'strip', h - 0.5, bh2 );
 		for ( let i = 0; i < n; i ++ ) panels.push( { of: e < 0 ? 'lion right' : 'lion left', at: [ x, 0.32 * h, z0 + ( i + 0.5 ) * length / n ], along: [ 0, 0, e ], out: [ - e, 0, 0 ], area: oblongArea( - lw / 2, lw / 2, 0, lh ) } );
 
 	}
@@ -80,7 +101,7 @@ export function blueGate( { wide, high, deep, tower: [ broad, out, higher ], arc
 export interface ReedPlan { arches: number; bay: number; wide: number; high: number; thick: readonly [ number, number ]; posts: number }
 export function reedHouse( { arches, bay, wide, high, thick: [ low, top ], posts }: ReedPlan ): Skeleton {
 
-	const bars: Bar[] = [], walls: Wall[] = [], long = ( arches - 1 ) * bay, pieces = 14;
+	const bars: Bar[] = [], walls: Wall[] = [], panels: Panel[] = [], long = ( arches - 1 ) * bay, pieces = 14;
 	/** a place on the arch's middle line, from one foot ( 0 ) over the crown to the other ( 1 ): the two bundles go up straight and lean over late */
 	const on = ( t: number, out = 0 ): readonly [ number, number ] => { const a = Math.PI * ( 1 - t ), n = 2.5, c = Math.cos( a ), s = Math.sin( a ), x = Math.sign( c ) * Math.abs( c ) ** ( 2 / n ), y = Math.abs( s ) ** ( 2 / n ); return [ ( wide / 2 + low / 2 + out ) * x, ( high + top / 2 + out ) * y ]; };
 	const thickAt = ( t: number ) => low + ( top - low ) * Math.sin( Math.PI * Math.min( 1, Math.max( 0, t ) ) ) ** 0.8;
@@ -94,10 +115,13 @@ export function reedHouse( { arches, bay, wide, high, thick: [ low, top ], posts
 
 		const z = e * ( long / 2 + 0.25 ), at = [ - 0.5, - 0.19, 0.19, 0.5 ].map( ( u ) => u * ( wide + 0.6 * low ) );
 		at.forEach( ( x, k ) => bars.push( { as: 'strut', of: 'reed post', from: [ x, - 0.2, z + e * 0.25 ], to: [ x, posts * ( k % 3 ? 1 : 0.86 ), z + e * 0.25 ], high: 0.95 * low, wide: 0.95 * low } ) );
-		const m = 28, curve = Array.from( { length: m + 1 }, ( _, k ): readonly [ number, number ] => { const x = ( k / m - 0.5 ) * wide; let y = 0; for ( let i = 0; i < 60; i ++ ) { const [ a, b ] = [ on( i / 60, - 0.2 ), on( ( i + 1 ) / 60, - 0.2 ) ]; if ( x >= a[ 0 ] && x <= b[ 0 ] ) y = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * ( x - a[ 0 ] ) / Math.max( 1e-6, b[ 0 ] - a[ 0 ] ); } return [ x + wide / 2, Math.max( 0.05, y ) ]; } ), a: Vec = [ - wide / 2, 0, z ], b: Vec = [ wide / 2, 0, z ], out: Vec = [ 0, 0, e ], door = { at: wide / 2, wide: 1.15, foot: 0, head: 2.05 };
-		walls.push( { as: 'gable', of: 'reed screen', from: e < 0 ? b : a, to: e < 0 ? a : b, thick: 0.09, head: curve, out, holes: [ door ] } );
+		const m = 28, curve = Array.from( { length: m + 1 }, ( _, k ): readonly [ number, number ] => { const x = ( k / m - 0.5 ) * wide; let y = 0; for ( let i = 0; i < 60; i ++ ) { const [ a, b ] = [ on( i / 60, - 0.2 ), on( ( i + 1 ) / 60, - 0.2 ) ]; if ( x >= a[ 0 ] && x <= b[ 0 ] ) y = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * ( x - a[ 0 ] ) / Math.max( 1e-6, b[ 0 ] - a[ 0 ] ); } return [ x + wide / 2, Math.max( 0.05, y ) ]; } ), a: Vec = [ - wide / 2, 0, z ], b: Vec = [ wide / 2, 0, z ], out: Vec = [ 0, 0, e ], door = { at: wide / 2, wide: 1.15, foot: 0, head: 2.05 }, open = 0.17 * wide, lights = [ - 1, 1 ].flatMap( ( q ) => [ [ 0.2, 1.35, 0.3 ], [ 1.7, 2.75, 0.3 ] ].map( ( [ foot, head, u ] ) => ( { at: wide / 2 + q * u * wide, wide: open, foot, head } ) ) ).concat( { at: wide / 2, wide: 0.17 * wide, foot: 2.35, head: 0.76 * high } );
+		// (between the bundles the screen is open and only a lattice of reeds closes it, thin bundles across it over and under)
+		for ( const o of lights ) panels.push( { of: 'reed lattice', at: [ o.at - wide / 2, o.foot, z + e * 0.02 ], along: [ e, 0, 0 ], out, area: oblongArea( - o.wide / 2, o.wide / 2, 0, o.head - o.foot ) } );
+		for ( const y of [ 1.52, 2.9 ] ) bars.push( { as: 'purlin', of: 'reed rib', from: [ - 0.44 * wide, y, z + e * 0.09 ], to: [ 0.44 * wide, y, z + e * 0.09 ], high: 0.13, wide: 0.13 } );
+		walls.push( { as: 'gable', of: 'reed screen', from: e < 0 ? b : a, to: e < 0 ? a : b, thick: 0.09, head: curve, out, holes: [ door, ...lights ] } );
 
 	}
-	return bones( { bars, walls, grounds } );
+	return bones( { bars, walls, grounds, panels } );
 
 }
