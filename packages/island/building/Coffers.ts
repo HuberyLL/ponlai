@@ -13,7 +13,7 @@ const tidy = ( v: number, by = 0.005 ) => Math.round( Math.round( v / by ) * by 
 
 export function coffered( s: Structure, vault: Vault, { stone, plain, across, rows, upto = 1, shape, rib, steps, deep, thick, gap = 0.003, variants = 2 }: CofferKit, seen: 'inside' | 'outside' = 'inside' ): void {
 
-	for ( const { patch, faces } of vaultOf( vault, { outside: seen === 'outside' } ).shells ) {
+	for ( const { patch, faces, away = false } of vaultOf( vault, { outside: seen === 'outside' } ).shells ) {
 
 		const at = ( i: number, v: number ) => patch( i / across, v ), broad = ( v: number ) => Math.hypot( ...less( at( 1, v ), at( 0, v ) ) ), climb = ( a: number, b: number ) => { let l = 0; for ( let k = 0; k < 8; k ++ ) l += Math.hypot( ...less( at( 0, a + ( b - a ) * ( k + 1 ) / 8 ), at( 0, a + ( b - a ) * k / 8 ) ) ); return l; }, all = climb( 0, 1 );
 		// ( each course is as high as it is broad, times what makes them end where they are to )
@@ -27,7 +27,7 @@ export function coffered( s: Structure, vault: Vault, { stone, plain, across, ro
 			const [ a, b, c, d ] = [ at( i, rings[ j - 1 ] ), at( i + 1, rings[ j - 1 ] ), at( i + 1, rings[ j ] ), at( i, rings[ j ] ) ], mid = [ 0, 1, 2 ].map( ( e ) => ( a[ e ] + b[ e ] + c[ e ] + d[ e ] ) / 4 ) as Vec, up = [ 0, 1, 2 ].map( ( e ) => ( c[ e ] + d[ e ] - a[ e ] - b[ e ] ) / 2 ) as Vec;
 			let x = unit( less( b, a ) );
 			const y = unit( up.map( ( v, e ) => v - dot( up, x ) * x[ e ] ) as Vec );
-			if ( dot( cross( x, y ), less( faces, mid ) ) < 0 ) x = [ - x[ 0 ], - x[ 1 ], - x[ 2 ] ];
+			if ( ( dot( cross( x, y ), less( faces, mid ) ) < 0 ) !== away ) x = [ - x[ 0 ], - x[ 1 ], - x[ 2 ] ];
 			const w0 = tidy( Math.hypot( ...less( b, a ) ) / 2 - gap ), w1 = tidy( Math.hypot( ...less( c, d ) ) / 2 - gap ), h = tidy( Math.hypot( ...up ) / 2 - gap ), sunk = j <= rows, outline: Point[] = [ [ - w0, - h ], [ w0, - h ], [ w1, h ], [ - w1, h ] ];
 			const small = Math.min( w0, w1, h ), of: Placed[] = [ { form: { kind: 'sawn', straight: true, thick, line: outline }, at: [ 0, 0, - thick / 2 ] } ];
 			if ( sunk ) for ( let k = 0; k < steps; k ++ ) { const by = small * ( rib + k * 0.13 ), [ p, q, r ] = [ w0 - by, w1 - by, h - by ].map( ( v ) => tidy( v ) ), cut = 0.42 * Math.min( p, q, r ), line: Point[] = shape === 'square' ? [ [ - p, - r ], [ p, - r ], [ q, r ], [ - q, r ] ] : [ [ - p + cut, - r ], [ p - cut, - r ], [ p, - r + cut ], [ q, r - cut ], [ q - cut, r ], [ - q + cut, r ], [ - q, r - cut ], [ - p, - r + cut ] ]; of.push( { form: { kind: 'sawn', straight: true, thick: 1, line }, at: [ 0, 0, 0.5 - ( k + 1 ) * deep ], less: true, soft: 0.004 } ); }
