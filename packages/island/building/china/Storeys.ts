@@ -5,9 +5,10 @@
 // ( married ). Nothing here is a kind of building of its own.
 import { type Build, type Corner, type Fill, type FramePlan, type Skeleton, frameOf, inBays, married, ringOf, stacked, together } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { HOUSES, type HouseKit, housed } from './Building.ts';
+import { type HouseKit, housed } from './Building.ts';
 import { greatHall, smallHouse, stepped, sweptQing } from './Frames.ts';
 import { all, palaceHall } from './Houses.ts';
+import { HOUSES } from './Lists.ts';
 
 const sum = ( of: readonly number[] ) => of.reduce( ( a, b ) => a + b, 0 ), BARE = { high: 0, out: 0 };
 /** The same frame somewhere else: moved, and turned a quarter as often as said. */
@@ -79,7 +80,7 @@ export function stilts( bays: readonly number[], deep: readonly number[], { unde
 	const base = { ...h, ...line, posts: { ...h.posts, lean: 0 }, beam: { high: 0.24, wide: 0.16 }, wall: { thick: 0.06, out: 0.03, sill: 0.8 } };
 	return stacked( [
 		{ ...base, posts: { ...base.posts, high: under }, seat: 0.24, steps: [], eave: { out: 0 }, closing: { as: 'floor', out, thick: 0.05, rail: 0.95 }, fills: open, floor: BARE },
-		{ ...base, steps: stepped( half / 2, [ 0.5, 0.62 ] ), eave: { out: out + 0.35 }, closing, sweep: { out: 0, up: 0, reach: 0 }, rafter: 0.06, cover: 0.09, fills: [ bays.map( ( _, i ): Fill => i % 2 ? 'boards' : 'window' ), all( deep.length, boards ), all( bays.length, boards ), all( deep.length, boards ) ], floor: BARE },
+		{ ...base, through: true, steps: stepped( half / 3, [ 0.5, 0.56, 0.64 ] ), eave: { out: out + 0.35 }, closing, sweep: { out: 0, up: 0, reach: 0 }, rafter: 0.06, cover: 0.09, fills: [ bays.map( ( _, i ): Fill => i % 2 ? 'boards' : 'window' ), all( deep.length, boards ), all( bays.length, boards ), all( deep.length, boards ) ], floor: BARE },
 	] );
 
 }
@@ -88,7 +89,7 @@ export function stilts( bays: readonly number[], deep: readonly number[], { unde
 export function crossed( front: number, { mouth = 0.055 }: { mouth?: number } = {} ): Skeleton {
 
 	const one = palaceHall( [ front - 2, front, front - 2 ], [ front ], { as: 'both', upto: 0.6, over: 0.15 }, { mouth, tiers: 5 } ), open = { ...one, fills: one.fills.map( ( line ) => all( line.length, 'open' ) ) }, two = moved( open, 0, 0, 1 );
-	return married( frameOf( { ...one, floor: { ...one.floor, steps: undefined } } ), frameOf( { ...two, floor: { ...two.floor, bare: true, steps: undefined } } ) );
+	return married( frameOf( { ...one, floor: { ...one.floor, steps: undefined } } ), frameOf( { ...two, floor: { ...two.floor, steps: undefined } } ) );
 
 }
 

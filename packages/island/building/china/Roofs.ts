@@ -15,7 +15,7 @@ import { WOODS, beamOf } from './Woods.ts';
 /** The wood of a roof and of the frame under it. */
 export interface RoofWood { round: Timber; square: Timber; board: Timber; strip: Timber; purlin: Timber; post: Timber }
 /** What stands on a line where two sides meet, layer over layer from the tops of the tiles: the masonry that fills it, flat courses with a rounder or a taller one between them, the round tiles on its crest; what the ends of a long one are shut with. */
-export interface RidgeKit { core: Carved; flat: Carved; bull: Carved; high: number; ends?: Carved }
+export interface RidgeKit { core: Carved; flat: Carved; bull: Carved; high: number; ends?: Carved; /** what sweeps up from the crest at either end, as large as it is drawn */ tails?: Carved }
 /** `ridge`: none where the rows run over the top, on tiles bent like a saddle. */
 export interface RoofKit { set: TileSet; wood: RoofWood; hip: RidgeKit; ridge?: RidgeKit; beasts?: { file: readonly Carved[]; horned: Carved; size: number }; finial?: { part: Carved; size: number } }
 
@@ -239,6 +239,7 @@ export function ridged( s: Structure, sides: readonly Side[], set: TileSet, D: n
 			{ unit: of( 'bed', set.fill ), long: row.long, over: at + 0.06 + kit.high - row.lifted, ...stop( mouth ), loose: close },
 		] );
 		if ( kit.ends ) for ( const [ p, q, is ] of [ [ a, b, free[ 0 ] ], [ b, a, free[ 1 ] ] ] as const ) if ( is ) { const way: Vec = [ ( q[ 0 ] - p[ 0 ] ) / long, 0, ( q[ 2 ] - p[ 2 ] ) / long ]; s.place( carved( s, 'ridge end', kit.ends, 1 ), from( from( p, way, back + 0.39 * size ), Y, at + 0.02 ), way, Y, { size } ); }
+		if ( kit.tails ) for ( const [ p, q, is ] of [ [ a, b, free[ 0 ] ], [ b, a, free[ 1 ] ] ] as const ) if ( is ) { const way: Vec = [ ( q[ 0 ] - p[ 0 ] ) / long, 0, ( q[ 2 ] - p[ 2 ] ) / long ]; s.place( carved( s, 'ridge tail', kit.tails, 1 ), from( p, Y, at + 0.05 + kit.high + 2 * row.radius ), way, Y ); }
 
 	}
 
@@ -432,7 +433,16 @@ const GREY_HIP: RidgeKit = {
 	flat: { ...BAKED, form: flat( 0.082, 0.02, 0.001 ) }, bull: { ...BAKED, form: flat( 0.058, 0.048, 0.014 ) }, high: 0.048,
 };
 const GREY_RIDGE: RidgeKit = { ...GREY_HIP, flat: { ...BAKED, form: flat( 0.09, 0.022, 0.001 ) }, bull: { ...BAKED, form: flat( 0.052, 0.13, 0 ) }, high: 0.13, ends: grey( TILES.beasts.eater ) };
-const inGlaze = ( n: Carved ): Carved => ( { ...n, ...TILES.glazes.yellow, marks: [], burnt: undefined, chips: n.chips, edge: n.edge, fine: n.fine } ), glazedRidge = ( { core, flat: f, bull, high }: RidgeKit, ends?: Carved ): RidgeKit => ( { core: { ...core, skin: TILES.yellow.fill.skin }, flat: inGlaze( f ), bull: inGlaze( bull ), high, ends } );
+/** A part of a roof as if it were made of something else, its form kept. */
+const inStuff = ( n: Carved, stuff: Omit<Carved, 'form' | 'marks'> ): Carved => ( { ...n, layers: undefined, burnt: undefined, ...stuff, marks: [], chips: n.chips, edge: n.edge, fine: n.fine } );
+/** The same roof in another glaze or another clay; `trim`: that of its ridges, its beasts and what closes its top, if they are not of the same. */
+export function reroofed( kit: RoofKit, stuff: Omit<Carved, 'form' | 'marks'>, trim = stuff ): RoofKit {
+
+	const { set, hip, ridge, beasts, finial } = kit, on = ( n: Carved ) => inStuff( n, stuff ), up = ( n: Carved ) => inStuff( n, trim ), line = ( r: RidgeKit ): RidgeKit => ( { ...r, flat: up( r.flat ), bull: up( r.bull ), ends: r.ends && up( r.ends ), tails: r.tails && up( r.tails ) } );
+	return { ...kit, set: { ...set, cover: on( set.cover ), under: on( set.under ), end: on( set.end ), drip: on( set.drip ), cap: on( set.cap ) }, hip: line( hip ), ridge: ridge && line( ridge ), beasts: beasts && { ...beasts, file: beasts.file.map( up ), horned: up( beasts.horned ) }, finial: finial && { ...finial, part: up( finial.part ) } };
+
+}
+const inGlaze = ( n: Carved ): Carved => inStuff( n, TILES.glazes.yellow ), glazedRidge = ( { core, flat: f, bull, high }: RidgeKit, ends?: Carved ): RidgeKit => ( { core: { ...core, skin: TILES.yellow.fill.skin }, flat: inGlaze( f ), bull: inGlaze( bull ), high, ends } );
 const { eave } = WOODS, WOOD: RoofWood = { round: eave.round, square: { ...eave.square, form: undefined }, board: eave.board, strip: eave.strip, purlin: eave.purlin, post: WOODS.column };
 export const ROOFS = {
 	materials: { ...WOODS.materials, ...TILES.materials },

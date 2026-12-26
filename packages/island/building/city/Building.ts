@@ -1,7 +1,7 @@
 // A building of the city: a skeleton and a list of what it is made of. Nothing here knows what kind of building
 // it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under that name
 // what is taken for it; a list can leave out what its building does not have.
-import { type Area, type Bar, type Bearing, type Build, type Front, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, boundsOf, facesOfWalls } from '../../../render/building.ts';
+import { type Area, type Bar, type Bearing, type Build, type Facade, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, boundsOf, facesOfWalls } from '../../../render/building.ts';
 import { type Fitting, type Look, type Member, drawn, drawnAlong, fitted, oblong, strip, tube } from '../Drawn.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { type FrontKit, fronted, planeOfFront } from '../Fronts.ts';
@@ -131,7 +131,7 @@ function barred( s: Structure, { from: a, to: b, high, wide, round: turned }: Ba
 }
 
 /** The inside of a box behind a front. */
-function roomed( s: Structure, front: Front, { deep, sides: [ past, right ], under = 0.8, over = 0.3, wall, floor, open }: ReturnType<typeof clearedFor> ): void {
+function roomed( s: Structure, front: Facade, { deep, sides: [ past, right ], under = 0.8, over = 0.3, wall, floor, open }: ReturnType<typeof clearedFor> ): void {
 
 	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ] + past + right, h = front.up[ front.up.length - 1 ] + under + over, back: Vec = [ - out[ 0 ], - out[ 1 ], - out[ 2 ] ], left: Vec = [ - along[ 0 ], - along[ 1 ], - along[ 2 ] ], down: Vec = [ - up[ 0 ], - up[ 1 ], - up[ 2 ] ], put = ( a: number, b: number, c: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + along[ e ] * a + up[ e ] * b - out[ e ] * c ) as Vec, over2 = ( l: number, t: number ): Area => ( { corners: [ [ 0, 0 ], [ l, 0 ], [ l, t ], [ 0, t ] ], holes: [] } );
 	skinned( s, { at: put( - past, - under, deep ), along, up, out, area: over2( w, h ) }, wall );
@@ -143,7 +143,7 @@ function roomed( s: Structure, front: Front, { deep, sides: [ past, right ], und
 }
 
 /** How much of the room behind a front is free: it gives way where it would stand before or close behind the opening of another. */
-function clearedFor( front: Front, others: readonly Front[], kit: RoomKit ): RoomKit & { sides: readonly [ number, number ] } {
+function clearedFor( front: Facade, others: readonly Facade[], kit: RoomKit ): RoomKit & { sides: readonly [ number, number ] } {
 
 	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ], h = front.up[ front.up.length - 1 ], free = 0.6, past = kit.past ?? 0.4, sides = [ past, past ];
 	let deep = kit.deep;

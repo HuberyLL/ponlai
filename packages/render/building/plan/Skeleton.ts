@@ -66,6 +66,8 @@ export interface FramePlan {
 	/** openings and walls go only so high over the floor: a second tie lies there, and between the two the frame is closed */
 	band?: number;
 	inside?: readonly Inside[];
+	/** no beams across it: in every line of posts from the front to the back one stands under each purlin and goes up to it, and thin ties run through them all */
+	through?: boolean;
 	/** what stands on the posts' heads under the outermost purlin: how high its upper side lies over them, how far out it is carried, how thick that purlin is, how many sets stand between two posts of each line */
 	brackets?: { high: number; reach: number; steps: number; purlin: number; between: readonly ( readonly number[] )[] };
 	seat: number;
@@ -209,7 +211,7 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 			while ( fills[ i ][ e + 1 ] === 'wall' ) e ++;
 			if ( gabled && short && k === 0 && e === bays[ i ].length - 1 ) {
 
-				const [ front, behind ] = i < n / 2 ? wall.gable ?? [ 0, 0 ] : [ ...wall.gable ?? [ 0, 0 ] ].reverse(), whole = long + front + behind, m = 2 * Math.ceil( whole / 0.3 ), up = ( p: number ) => eave + roofAt( Math.max( 0, i < n / 2 ? p - front : long - p + front ) ) - ground;
+				const [ front, behind ] = i < n / 2 ? wall.gable ?? [ 0, 0 ] : [ ...wall.gable ?? [ 0, 0 ] ].reverse(), whole = long + front + behind, m = 2 * Math.ceil( whole / 0.3 ), up = ( p: number ) => { const a = i < n / 2 ? p - front : long - p + front; return eave + roofAt( wall.past ? Math.max( 0, a ) : a ) - ground; };
 				out.walls.push( { as: wall.past ? 'parapet' : 'gable', from: at( - front, ground, middle ), to: at( long + behind, ground, middle ), thick: wall.thick, out: away, head: wall.past ? headPast( wall.past, whole, ( p ) => up( p ) + cover ) : Array.from( { length: m + 1 }, ( _, q ) => [ whole * q / m, up( whole * q / m ) ] as const ) } );
 
 			} else {
@@ -256,7 +258,8 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 	// ---- across a rectangle, over every line of posts, beams one over the other, each on short posts on the one below
 	if ( n === 4 && closing.as !== 'skirt' && closing.as !== 'lean' && sides.length ) {
 
-		const main = sides[ 0 ], [ wide, deep ] = [ sum( bays[ 0 ] ), sum( bays[ 1 ] ) ], inside = depths.filter( ( d ) => d >= - 1e-6 && d < main.top - 1e-6 );
+		// (it may stand anywhere and look anywhere: `put` is a place by how far it is from its middle)
+		const main = sides[ 0 ], [ wide, deep ] = [ sum( bays[ 0 ] ), sum( bays[ 1 ] ) ], [ [ x0, z0 ], [ x1, z1 ], [ x2, z2 ] ] = corners, right: Vec = [ ( x1 - x0 ) / wide, 0, ( z1 - z0 ) / wide ], ahead: Vec = [ ( x1 - x2 ) / deep, 0, ( z1 - z2 ) / deep ], put = ( x: number, y: number, z: number ): Vec => along( along( [ ( x0 + x2 ) / 2, y, ( z0 + z2 ) / 2 ], right, x ), ahead, z ), inside = depths.filter( ( d ) => d >= - 1e-6 && d < main.top - 1e-6 );
 		if ( brackets && ! inside.some( ( d ) => Math.abs( d ) < 1e-6 ) ) inside.unshift( 0 );
 		let x = - wide / 2;
 		[ 0, ...bays[ 0 ] ].forEach( ( b, k ) => {
@@ -264,15 +267,25 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 			x += b;
 			const ends = k === 0 || k === bays[ 0 ].length, room = gabled ? main.top : Math.min( main.top, wide / 2 - Math.abs( x ) + ( closing.as === 'both' ? main.top : 0 ) );
 			if ( ends && ! gabled ) return;
+			if ( plan.through ) {
+
+				const lines = [ ...inside.filter( ( d ) => d > 1e-6 ), main.top ].filter( ( d ) => d <= room + 1e-6 ), feet = lines.flatMap( ( d ) => ( d > main.top - 1e-6 ? [ 0 ] : [ 1, - 1 ] ).map( ( e ) => ( { d, at: put( x, ground, e * ( deep / 2 - d ) ) } ) ) );
+				// (one of the frame's own that stands there already ends under the tie: this one takes its place)
+				out.posts = out.posts.filter( ( p ) => p.corner || ! feet.some( ( { at } ) => Math.hypot( p.foot[ 0 ] - at[ 0 ], p.foot[ 2 ] - at[ 2 ] ) < 0.25 && Math.abs( p.foot[ 1 ] - ground ) < 0.05 ) );
+				for ( const { d, at } of feet ) out.posts.push( { foot: at, head: [ at[ 0 ], eave + height( d ) - purlin, at[ 2 ] ], radius: 0.9 * radius, corner: false } );
+				[ 0, ...lines ].forEach( ( d, q ) => { if ( d < main.top - 0.2 ) { const y = q ? eave + height( d ) - purlin - 0.7 * tie.high : level - 0.5 * tie.high, z = deep / 2 - d; out.bars.push( { as: 'tie', from: put( x, y, z ), to: put( x, y, - z ), high: 0.8 * tie.high, wide: 0.05 } ); } } );
+				return;
+
+			}
 			inside.forEach( ( d, q ) => {
 
 				if ( d > room - 0.3 ) return;
 				const y = eave + height( d ) - purlin - beam.high / 2, z = deep / 2 - d, next = inside[ q + 1 ] ?? main.top, up = eave + height( next ) - purlin - ( inside[ q + 1 ] === undefined ? 0 : beam.high ), scale = 1 - 0.12 * q;
-				out.bars.push( { as: 'beam', from: [ x, y, z + 0.1 ], to: [ x, y, - z - 0.1 ], high: beam.high * scale, wide: beam.wide * scale } );
-				if ( next <= room + 1e-6 ) for ( const e of inside[ q + 1 ] === undefined ? [ 0 ] : [ 1, - 1 ] ) out.bars.push( { as: 'strut', from: [ x, y + beam.high * scale / 2, e * ( deep / 2 - next ) ], to: [ x, up, e * ( deep / 2 - next ) ], high: 0.8 * beam.wide, wide: 0.8 * beam.wide } );
+				out.bars.push( { as: 'beam', from: put( x, y, z + 0.1 ), to: put( x, y, - z - 0.1 ), high: beam.high * scale, wide: beam.wide * scale } );
+				if ( next <= room + 1e-6 ) for ( const e of inside[ q + 1 ] === undefined ? [ 0 ] : [ 1, - 1 ] ) out.bars.push( { as: 'strut', from: put( x, y + beam.high * scale / 2, e * ( deep / 2 - next ) ), to: put( x, up, e * ( deep / 2 - next ) ), high: 0.8 * beam.wide, wide: 0.8 * beam.wide } );
 
 			} );
-			if ( inner && ! ends ) for ( const e of [ 1, - 1 ] ) { const z = e * ( deep / 2 - depths.find( ( d ) => d > 0.5 )! ); out.posts.push( { foot: [ x, ground, z ], head: [ x, eave + height( deep / 2 - Math.abs( z ) ) - purlin - beam.high, z ], radius: 1.08 * radius, corner: false } ); }
+			if ( inner && ! ends ) for ( const e of [ 1, - 1 ] ) { const z = e * ( deep / 2 - depths.find( ( d ) => d > 0.5 )! ); out.posts.push( { foot: put( x, ground, z ), head: put( x, eave + height( deep / 2 - Math.abs( z ) ) - purlin - beam.high, z ), radius: 1.08 * radius, corner: false } ); }
 
 		} );
 
@@ -343,6 +356,21 @@ export function closedAt( { floor, posts, brackets, seat, closing, rafter, cover
 	return closing.as === 'floor' ? eave + closing.thick : closing.as === 'skirt' ? eave + heightOf( riseOf( { ...plan, brackets } ) )( closing.upto ) + rafter + cover : eave;
 
 }
+/** Walls that stand over one another in one line are one, from the lower one's foot to the upper one's head. */
+function risen( below: Skeleton, above: Skeleton ): void {
+
+	const near = ( a: Vec, b: Vec ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 2 ] - b[ 2 ] ) < 0.02, carries = ( { as }: Wall ) => as === 'wall' || as === 'gable' || as === 'parapet';
+	above.walls = above.walls.map( ( w ) => {
+
+		const under = carries( w ) && below.walls.find( ( q ) => carries( q ) && q.thick === w.thick && near( q.from, w.from ) && near( q.to, w.to ) );
+		if ( ! under ) return w;
+		const by = w.from[ 1 ] - under.from[ 1 ];
+		below.walls.splice( below.walls.indexOf( under ), 1 );
+		return { ...w, from: under.from, to: under.to, head: w.head.map( ( [ s, h ] ) => [ s, h + by ] as const ), holes: [ ...under.holes ?? [], ...( w.holes ?? [] ).map( ( h ) => ( { ...h, foot: h.foot + by, head: h.head + by } ) ) ] };
+
+	} );
+
+}
 /** Frames one on the other, each on what closes the one below. `lie`: how thick the floor is that lies in one which has none of its own under it. */
 export function stacked( plans: readonly FramePlan[], from = 0, lie = 0.12 ): Skeleton {
 
@@ -352,6 +380,7 @@ export function stacked( plans: readonly FramePlan[], from = 0, lie = 0.12 ): Sk
 
 		const one = framed( plan, foot );
 		if ( k && plans[ k - 1 ].closing.as !== 'floor' ) one.floors.push( { as: 'floor', corners: [ ...plan.corners ], holes: [], top: foot + plan.floor.high, thick: lie, way: [ 1, 0, 0 ] } );
+		if ( k ) risen( all[ k - 1 ], one );
 		all.push( one );
 		foot += closedAt( plan );
 
@@ -359,10 +388,26 @@ export function stacked( plans: readonly FramePlan[], from = 0, lie = 0.12 ): Sk
 	return together( ...all );
 
 }
+/** What is left of a raised ground where another as high lies in it, both of them oblong and set the same way. */
+function leftOf( ground: Ground, by: Ground ): Ground[] {
+
+	const { corners: at } = ground, { corners: on } = by;
+	if ( at.length !== 4 || on.length !== 4 || Math.abs( ground.foot + ground.high - by.foot - by.high ) > 0.01 ) return [ ground ];
+	const [ [ x0, z0 ], [ x1, z1 ], [ x2, z2 ] ] = on, wide = Math.hypot( x1 - x0, z1 - z0 ), deep = Math.hypot( x1 - x2, z1 - z2 ), r = [ ( x1 - x0 ) / wide, ( z1 - z0 ) / wide ], f = [ ( x1 - x2 ) / deep, ( z1 - z2 ) / deep ], m = [ ( x0 + x2 ) / 2, ( z0 + z2 ) / 2 ];
+	const own = at.map( ( [ x, z ] ) => [ ( x - m[ 0 ] ) * r[ 0 ] + ( z - m[ 1 ] ) * r[ 1 ], ( x - m[ 0 ] ) * f[ 0 ] + ( z - m[ 1 ] ) * f[ 1 ] ] ), [ a0, a1, b0, b1 ] = [ Math.min( ...own.map( ( p ) => p[ 0 ] ) ), Math.max( ...own.map( ( p ) => p[ 0 ] ) ), Math.min( ...own.map( ( p ) => p[ 1 ] ) ), Math.max( ...own.map( ( p ) => p[ 1 ] ) ) ], u = wide / 2, v = deep / 2;
+	if ( a0 >= u - 0.01 || a1 <= - u + 0.01 || b0 >= v - 0.01 || b1 <= - v + 0.01 ) return [ ground ];
+	const pieces = [ [ a0, a1, v, b1 ], [ a0, a1, b0, - v ], [ a0, - u, Math.max( b0, - v ), Math.min( b1, v ) ], [ u, a1, Math.max( b0, - v ), Math.min( b1, v ) ] ].filter( ( [ a, b, c, d ] ) => b - a > 0.05 && d - c > 0.05 );
+	return pieces.map( ( [ a, b, c, d ] ) => ( { ...ground, corners: ( [ [ a, d ], [ b, d ], [ b, c ], [ a, c ] ] as const ).map( ( [ p, q ] ): Corner => [ m[ 0 ] + r[ 0 ] * p + f[ 0 ] * q, m[ 1 ] + r[ 1 ] * p + f[ 1 ] * q ] ) } ) );
+
+}
 /** Several houses whose roofs meet: where one lies over another only the higher is seen, and between the two there is a valley. Each of them has one roof that is meant, its last. */
 export function married( ...all: readonly Skeleton[] ): Skeleton {
 
 	const met = meeting( all.map( ( { roofs } ) => roofs[ roofs.length - 1 ].sides ) );
-	return together( ...all.map( ( s, i ) => ( { ...s, roofs: [ ...s.roofs.slice( 0, - 1 ), { ...s.roofs[ s.roofs.length - 1 ], sides: met[ i ] } ] } ) ) );
+	return together( ...all.map( ( s, i ) => ( {
+		...s, roofs: [ ...s.roofs.slice( 0, - 1 ), { ...s.roofs[ s.roofs.length - 1 ], sides: met[ i ] } ],
+		// (each stands on what the ones before it leave free)
+		grounds: all.slice( 0, i ).flatMap( ( q ) => q.grounds ).reduce( ( left, by ) => left.flatMap( ( g ) => leftOf( g, by ) ), s.grounds ),
+	} ) ) );
 
 }
