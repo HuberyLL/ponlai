@@ -175,6 +175,18 @@ export async function startGlade( address: string ): Promise<void> {
 
 	}
 
+	/** Numbers of half the length (flows.wgsl) as whole ones. */
+	function lengthened( halves: ArrayBuffer ): Float32Array {
+
+		return Float32Array.from( new Uint16Array( halves ), ( h ) => {
+
+			const size = h >> 10 & 31, part = ( h & 1023 ) / 1024;
+			return ( h >> 15 ? - 1 : 1 ) * ( size === 0 ? 2 ** - 14 * part : 2 ** ( size - 15 ) * ( 1 + part ) );
+
+		} );
+
+	}
+
 	/** Every second cell of a field each way. */
 	function halved( all: Float32Array, [ w, h ]: readonly [ number, number ] ): Float32Array<ArrayBuffer> {
 
@@ -319,7 +331,7 @@ export async function startGlade( address: string ): Promise<void> {
 
 			await keep( `${ name }-water`, new Float32Array( await kit.read( brook.water ) ) );
 			// (the tool cannot take the whole of these in one piece)
-			for ( const [ what, from ] of Object.entries( { foam: brook.foam.state, flow: brook.foam.flow, wet: brook.wet } ) ) await keep( `${ name }-${ what }`, halved( new Float32Array( await kit.read( from ) ), brook.foam.cells ) );
+			for ( const [ what, from ] of Object.entries( { foam: brook.foam.state, flow: brook.foam.flow, wet: brook.wet } ) ) await keep( `${ name }-${ what }`, halved( what === 'flow' ? lengthened( await kit.read( from ) ) : new Float32Array( await kit.read( from ) ), brook.foam.cells ) );
 
 		}
 		if ( fields && breath ) await keep( `${ name }-breath`, new Float32Array( await kit.read( breath.air[ 0 ] ) ) );

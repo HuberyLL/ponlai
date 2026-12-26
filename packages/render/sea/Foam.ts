@@ -116,8 +116,8 @@ export class Foam implements FoamField {
 		const room = ( label: string, bytes: number ) => kit.buffer( label, n * bytes );
 		this.state = room( 'foam', 16 );
 		this.spare = room( 'foam before', 16 );
-		this.flow = room( 'foam flow', 16 );
-		this.sides = room( 'foam sides', 8 );
+		this.flow = room( 'foam flow', 8 );
+		this.sides = room( 'foam sides', 4 );
 		this.layers = room( 'foam layers', 8 );
 		this.lively = lively ? new Lively( kernels, { corner, cells, cell, dt: lively } ) : null;
 		this.now = this.all_ = everywhere( kernels, cells );
@@ -290,23 +290,24 @@ export interface Breaking {
 	soon?: number;
 }
 
-/** How long one step of the open sea's foam is, s. */
+/** How long one step of the open sea's foam is, s; the fields farther off take two at once: their cells are so much larger that a crest crosses no more of them. */
 const STEP = 1 / 30;
 
-/** The whitecaps before a camera: three fields one behind the other, the nearest the finest, and what has broken on them in the last seconds. */
+/** The whitecaps before a camera: four fields one behind the other, the nearest the finest, and what has broken on them in the last seconds. */
 export class Whitecaps {
 
 	readonly fields: readonly Foam[];
 	readonly cover: Cover;
 	private time: number;
+	private steps = 0;
 
-	constructor( private readonly kernels: Kernels, private readonly waves: Waves, view: View, till: number, private readonly breaking: Breaking, { cells = 4096, sizes = [ 0.06, 0.18, 0.6 ], seconds = 14, look = {} as Partial<CoverLook> } = {} ) {
+	constructor( private readonly kernels: Kernels, private readonly waves: Waves, view: View, till: number, private readonly breaking: Breaking, { cells = 2048, sizes = [ 0.06, 0.15, 0.375, 0.94 ], seconds = 14, look = {} as Partial<CoverLook> } = {} ) {
 
 		const [ x, y ] = view.ground( view.width / 2, view.height ), { at } = view.camera, near = [ x - at[ 0 ], y - at[ 1 ] ], far = Math.hypot( near[ 0 ], near[ 1 ] );
-		this.fields = sizes.map( ( cell ) => {
+		this.fields = sizes.map( ( cell, k ) => {
 
 			const side = cells * cell, corner = [ 0, 1 ].map( ( k ) => at[ k ] + near[ k ] * ( 1 + side * 0.47 / far ) - side / 2 ) as [ number, number ];
-			return new Foam( kernels, { corner, cells: [ cells, cells ], cell, lively: STEP, yields: 0.08, burst: 0.3, rise: 1.5, smallest: 0.22, largest: 5, lean: 0.1, long: 2, way: waves.options.weather.way, weak: 1.5, grain: 0.25, spread: 0.35, sharp: 1, pace: 0.9, swept: 2, calm: 0.5, subs: 2 } );
+			return new Foam( kernels, { corner, cells: [ cells, cells ], cell, lively: k > 0 ? 2 * STEP : STEP, yields: 0.08, burst: 0.3, rise: 1.5, smallest: 0.22, largest: 5, lean: 0.1, long: 2, way: waves.options.weather.way, weak: 1.5, grain: 0.25, spread: 0.35, sharp: 1, pace: 0.9, swept: 2, calm: 0.5, subs: 2 } );
 
 		} );
 		this.cover = new Cover( kernels, this.fields, { white: 0.25, one: 0.9, heaped: 5, ...look } );
@@ -318,18 +319,20 @@ export class Whitecaps {
 	async go( till: number ): Promise<this> {
 
 		const { kernels, waves, fields, breaking: { limit, air = 0.8, stir = 0.25, shares, ragged = 0.03, soon = 0.06 } } = this, dt = STEP, main = kernels.kernel( 'whitecaps.wgsl' );
-		for ( let n = 1; this.time < till - 1e-6; n ++ ) {
+		while ( this.time < till - 1e-6 ) {
 
 			this.time += dt;
+			const n = ++ this.steps;
 			waves.at( this.time );
-			const work = kernels.work( 'whitecaps' );
-			for ( const f of fields ) {
+			const work = kernels.work( 'whitecaps' ), bent = waves.bent( work );
+			fields.forEach( ( f, k ) => {
 
-				const given = { S: waves.sea( shares ), P: { cells: f.cells, cell: f.cell, limit, corner: f.corner, air, stir, way: waves.options.weather.way, ragged, soon }, shape: waves.shape, slope: waves.slope };
+				if ( k > 0 && ( n + k ) % 2 > 0 ) return;
+				const given = { S: waves.sea( shares ), P: { cells: f.cells, cell: f.cell, limit, corner: f.corner, air, stir, way: waves.options.weather.way, ragged, soon }, bent, again: waves.again };
 				work.over( main, { ...given, flow: f.flow }, f.roused( work, ( stirs, size ) => work.run( kernels.kernel( 'whitecaps.wgsl', 'near' ), { ...given, stirs }, size[ 0 ] / 8, size[ 1 ] / 8 ) ) );
-				f.step( work, dt );
+				f.step( work, k > 0 ? 2 * dt : dt );
 
-			}
+			} );
 			work.go();
 			if ( n % 16 === 0 ) await kernels.kit.device.queue.onSubmittedWorkDone();
 

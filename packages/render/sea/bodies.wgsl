@@ -1,6 +1,7 @@
 // bodies.wgsl: what goes through the water, a boat, a swimmer, a whale's back: it presses the surface down under it and beats air into the water behind it and along its bow. All else follows from there:
 // the waves that spread behind it ( ripples.wgsl ), the foam that stays in its track ( foam.wgsl ).
 //!use common.wgsl
+//!use flows.wgsl
 
 const MOST = 8u;
 
@@ -27,7 +28,7 @@ struct Bodies {
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Bodies;
-@group( 0 ) @binding( 1 ) var<storage, read_write> flow: array<vec4f>;		// carry.wgsl's: velocity, air ( below nothing: no water is there ), stirring
+@group( 0 ) @binding( 1 ) var<storage, read_write> flow: array<vec2u>;		// carry.wgsl's: velocity, air ( below nothing: no water is there ), stirring
 @group( 0 ) @binding( 2 ) var<storage, read_write> heads: array<f32>;		// foam.wgsl's: how high the surface is held
 
 fn body( k: u32 ) -> Body {
@@ -56,7 +57,7 @@ fn churn( @builtin( global_invocation_id ) id: vec3u ) {
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let i = id.y * P.cells.x + id.x;
-	var f = flow[ i ];
+	var f = flow_of( flow[ i ] );
 	if ( f.z < 0.0 ) { return; }
 
 	let x = P.corner + ( vec2f( id.xy ) + 0.5 ) * P.cell;
@@ -82,7 +83,7 @@ fn churn( @builtin( global_invocation_id ) id: vec3u ) {
 
 	}
 
-	flow[ i ] = f;
+	flow[ i ] = as_flow( f );
 
 }
 

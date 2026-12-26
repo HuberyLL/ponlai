@@ -3,6 +3,7 @@
 // the ground is that the water has left.
 //!use common.wgsl
 //!use tiles.wgsl
+//!use flows.wgsl
 
 struct Carry {
 	cells: vec2u,			// the foam's field
@@ -37,7 +38,7 @@ struct Carry {
 @group( 0 ) @binding( 1 ) var<storage, read> water: array<vec4f>;		// level.wgsl's: the surface run on under dry ground, the depth, the velocity
 @group( 0 ) @binding( 2 ) var<storage, read> front: array<vec2f>;		// shore.wgsl's
 @group( 0 ) @binding( 3 ) var<storage, read> ground: array<f32>;		// the height under each cell of foam
-@group( 0 ) @binding( 4 ) var<storage, read_write> flow: array<vec4f>;
+@group( 0 ) @binding( 4 ) var<storage, read_write> flow: array<vec2u>;
 @group( 0 ) @binding( 5 ) var<storage, read_write> wet: array<vec2f>;	// shine, darkness; all of it shines at the start, or the first step takes the whole sea for the tip of a wash
 @group( 0 ) @binding( 6 ) var<storage, read_write> deep: array<vec2f>;	// the water's depth over that ground, 0 where it is bare; and the depth that the shore's cells hold there
 @group( 0 ) @binding( 7 ) var<storage, read> landed: array<u32>;		// spray.wgsl's or falls.wgsl's: drops in units of 1/256, and from the 24th bit on, where there are spats, how often the ground was splashed
@@ -83,7 +84,7 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 		// A film down steep ground wets it and carries no foam.
 		wet[ at ] = vec2f( 1.0 );
 		deep[ at ] = vec2f( 0.0 );
-		flow[ at ] = vec4f( 0.0, 0.0, - 1.0, 0.0 );
+		flow[ at ] = as_flow( vec4f( 0.0, 0.0, - 1.0, 0.0 ) );
 		return;
 
 	}
@@ -127,7 +128,7 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 		if ( wet[ at ].x < bare || ( P.spats > 0.0 && w.x < ground[ at ] - 0.02 ) ) {
 
 			deep[ at ] = vec2f( 0.0 );
-			flow[ at ] = vec4f( 0.0, 0.0, - 1.0, 0.0 );
+			flow[ at ] = as_flow( vec4f( 0.0, 0.0, - 1.0, 0.0 ) );
 			return;
 
 		}
@@ -192,6 +193,6 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 
 	}
 
-	flow[ at ] = vec4f( w.zw + off, min( max( P.air * max( force, tip ), beaten ), P.holds * h ), max( max( P.stir * pace * pace * force, own * own ), max( 0.5 * beaten, P.rubs * dot( w.zw, w.zw ) ) ) );
+	flow[ at ] = as_flow( vec4f( w.zw + off, min( max( P.air * max( force, tip ), beaten ), P.holds * h ), max( max( P.stir * pace * pace * force, own * own ), max( 0.5 * beaten, P.rubs * dot( w.zw, w.zw ) ) ) ) );
 
 }

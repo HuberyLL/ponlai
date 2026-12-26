@@ -7,6 +7,7 @@
 // make some spots weaker than others: a fourth value, the weakness, rides with the foam, and there it opens first.
 //!use common.wgsl
 //!use tiles.wgsl
+//!use flows.wgsl
 
 struct Foam {
 	cells: vec2u,
@@ -47,9 +48,9 @@ struct Foam {
 @group( 0 ) @binding( 1 ) var<storage, read> last: array<vec4f>;			// foam, air, stir, weakness
 @group( 0 ) @binding( 2 ) var<storage, read_write> next: array<vec4f>;
 @group( 0 ) @binding( 3 ) var<storage, read> boils: array<vec2f>;		// a tile for each band
-@group( 0 ) @binding( 4 ) var<storage, read> flow: array<vec4f>;			// the water's velocity, the air and the stir that what breaks here holds; air below 0 where the ground is bare
+@group( 0 ) @binding( 4 ) var<storage, read> flow: array<vec2u>;			// the water's velocity, the air and the stir that what breaks here holds; air below 0 where the ground is bare
 @group( 0 ) @binding( 5 ) var<storage, read> deep: array<vec2f>;		// the water's depth, 0 where the ground is bare, and the depth that the water's own cells hold there; or one value for all of it
-@group( 0 ) @binding( 6 ) var<storage, read_write> sides: array<vec2f>;	// how fast the layer crosses a cell's right and upper sides, beyond the water's own speed, m/s
+@group( 0 ) @binding( 6 ) var<storage, read_write> sides: array<u32>;	// how fast the layer crosses a cell's right and upper sides, beyond the water's own speed, m/s
 @group( 0 ) @binding( 7 ) var<storage, read> before: array<vec2f>;		// both a step ago
 @group( 0 ) @binding( 8 ) var<storage, read> ways: array<vec4f>;			// how far the water has come, twice ( grain.wgsl )
 @group( 0 ) @binding( 9 ) var<storage, read_write> heads: array<f32>;		// how high the whirls hold the surface, metres
@@ -74,7 +75,7 @@ fn at( q: vec2i ) -> vec4f {
 fn flow_at( q: vec2i ) -> vec4f {
 
 	let c = clamp( q, vec2i( 0 ), vec2i( P.cells ) - 1 );
-	return flow[ u32( c.y ) * P.cells.x + u32( c.x ) ];
+	return flow_of( flow[ u32( c.y ) * P.cells.x + u32( c.x ) ] );
 
 }
 
@@ -197,7 +198,7 @@ fn sweep( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id )
 	// (where no foam is nothing is to be moved)
 	if ( own.x + right.x + up.x <= 0.0 ) {
 
-		sides[ id.y * P.cells.x + id.x ] = vec2f( 0.0 );
+		sides[ id.y * P.cells.x + id.x ] = 0u;
 		return;
 
 	}
@@ -222,14 +223,14 @@ fn sweep( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id )
 
 	let wets = vec2<bool>( flow_at( q + vec2i( 1, 0 ) ).z >= 0.0, flow_at( q + vec2i( 0, 1 ) ).z >= 0.0 );
 	u = select( u * ( 1.0 - P.sheds ), u, wets & vec2<bool>( flow_at( q ).z >= 0.0 ) );
-	sides[ id.y * P.cells.x + id.x ] = u / f32( parts ) + vec2f( ahead_at( q, vec2i( 1, 0 ) ).x, ahead_at( q, vec2i( 0, 1 ) ).y );
+	sides[ id.y * P.cells.x + id.x ] = as_sides( u / f32( parts ) + vec2f( ahead_at( q, vec2i( 1, 0 ) ).x, ahead_at( q, vec2i( 0, 1 ) ).y ) );
 
 }
 
 fn side_at( q: vec2i ) -> vec2f {
 
 	if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( P.cells ) ) ) { return vec2f( 0.0 ); }
-	return sides[ u32( q.y ) * P.cells.x + u32( q.x ) ];
+	return sides_of( sides[ u32( q.y ) * P.cells.x + u32( q.x ) ] );
 
 }
 

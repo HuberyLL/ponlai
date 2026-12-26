@@ -1,6 +1,6 @@
 // The open sea: the waves of a weather, drawn once from the seed, and their sums at a moment as textures that any kernel or
 // picture reads (read.wgsl). The same seed and the same moment give the same sea, whatever came before.
-import { TEXTURE, type GpuBuffer, type GpuTexture } from '../light/Gpu.ts';
+import { TEXTURE, type GpuBuffer, type GpuSampler, type GpuTexture } from '../light/Gpu.ts';
 import { level, pyramid, type Block, type Kernels, type Work } from './Kernels.ts';
 import { TILE_CUTS, TILE_SIZES, TILE_TURNS, type Weather } from './weathers.ts';
 
@@ -27,6 +27,9 @@ export class Waves {
 	/** ( Dx, Dy, η, ∂Dx/∂y ) and ( ∂η/∂x, ∂η/∂y, ∂Dx/∂x, ∂Dy/∂y ), a layer for each tile, with their smaller copies (maps.wgsl) */
 	readonly shape: GpuTexture;
 	readonly slope: GpuTexture;
+	private readonly blended: Partial<Record<'bend' | 'lean', { map: GpuTexture, time: number }>> = {};
+	/** for `bent` and `tilts`: the tiles go on over and over */
+	readonly again: GpuSampler;
 	/** what each smaller copy of a tile leaves out of the slopes' variance */
 	readonly lost: GpuBuffer;
 	/** the variance of each tile's height and slopes */
@@ -50,6 +53,7 @@ export class Waves {
 		const maps = ( label: string ) => pyramid( kit, label, 'rgba32float', [ N, N, TILES ], TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, LEVELS );
 		this.shape = maps( 'sea shape' );
 		this.slope = maps( 'sea slope' );
+		this.again = kernels.kit.sampler( 'over and over', true, 'repeat', 'repeat' );
 		this.tiles = TILE_SIZES.map( ( size, index ) => ( {
 			size, turn: TILE_TURNS[ index ], longest: this.cuts[ index ], shortest: this.cuts[ index + 1 ], n: N, index, seed, depth: index < ( cut === undefined ? 1 : 2 ) ? depth : 0,
 			wind: weather.wind, age: weather.age, way: weather.way, ripple: weather.ripple, swell: weather.swell, gain: [ weather.gain, weather.narrow, 0, 0 ],
@@ -124,6 +128,29 @@ export class Waves {
 
 	}
 
+	/** How the waves of the moment fold the water (maps.wgsl): a texture as `shape` is, that can be read blended (blended.wgsl, with `again`). */
+	bent( work: Work ): GpuTexture {
+
+		return this.told( work, 'bend' );
+
+	}
+
+	/** Their slopes and that, in the same way, one behind the other. */
+	tilts( work: Work ): GpuTexture {
+
+		return this.told( work, 'lean', 2 );
+
+	}
+
+	private told( work: Work, what: 'bend' | 'lean', layers = 1 ): GpuTexture {
+
+		const { kernels, shape, slope, time } = this, kept = this.blended[ what ] ??= { map: pyramid( kernels.kit, `sea ${ what }`, 'rgba16float', [ N, N, layers * TILES ], TEXTURE.SAMPLED | TEXTURE.STORAGE, LEVELS ), time: NaN };
+		if ( kept.time !== time ) for ( let l = 0; l < LEVELS; l ++ ) work.run( kernels.kernel( 'maps.wgsl', what ), { shapes: level( shape, l ), slopes: level( slope, l ), bent: level( kept.map, l ) }, Math.max( N >> l, 8 ) / 8, Math.max( N >> l, 8 ) / 8, TILES );
+		kept.time = time;
+		return kept.map;
+
+	}
+
 	/** The numbers by which read.wgsl finds a place in the tiles. */
 	sea( shares: Shares = ALL ): Block {
 
@@ -134,7 +161,7 @@ export class Waves {
 
 	destroy(): void {
 
-		for ( const thing of [ this.shape, this.slope, this.lost, this.amplitude, this.sums ] ) thing.destroy();
+		for ( const thing of [ this.shape, this.slope, ...Object.values( this.blended ).map( ( kept ) => kept.map ), this.lost, this.amplitude, this.sums ] ) thing.destroy();
 
 	}
 

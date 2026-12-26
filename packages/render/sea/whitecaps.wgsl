@@ -3,7 +3,9 @@
 // Asia 2012 TB).
 // Written for foam.wgsl, on the still sea's coordinates, where the water of the open sea stays in its place.
 //!use read.wgsl
+//!use blended.wgsl
 //!use tiles.wgsl
+//!use flows.wgsl
 
 struct Break {
 	cells: vec2u,
@@ -19,9 +21,9 @@ struct Break {
 
 @group( 0 ) @binding( 0 ) var<uniform> S: Sea;
 @group( 0 ) @binding( 1 ) var<uniform> P: Break;
-@group( 0 ) @binding( 2 ) var shape: texture_2d_array<f32>;
-@group( 0 ) @binding( 3 ) var slope: texture_2d_array<f32>;
-@group( 0 ) @binding( 4 ) var<storage, read_write> flow: array<vec4f>;
+@group( 0 ) @binding( 2 ) var bent: texture_2d_array<f32>;		// maps.wgsl's
+@group( 0 ) @binding( 3 ) var again: sampler;
+@group( 0 ) @binding( 4 ) var<storage, read_write> flow: array<vec2u>;
 @group( 0 ) @binding( 5 ) var<storage, read_write> stirs: array<u32>;		// for each tile, whether anything breaks there ( lively.wgsl )
 
 const SPARE = 0.04;		// and by how much the shortest waves may bring a crest nearer to breaking than those that are looked at
@@ -35,10 +37,7 @@ fn area_at( x: vec2f, wide: f32 ) -> f32 {
 
 		let q = S.tile[ t ];
 		if ( q.z <= 0.0 ) { continue; }
-
-		let level = u32( clamp( log2( wide * S.n / q.x ) + 0.5, 0.0, S.levels - 1.0 ) );
-		let w = tile_at( shape, slope, t, turn( x, - q.y ) / q.x, level );
-		bend += q.z * vec3f( w.slope.zw, w.shape.w );
+		bend += q.z * tiled( bent, again, t, turn( x, - q.y ) / q.x, S.n, u32( clamp( log2( wide * S.n / q.x ) + 0.5, 0.0, S.levels - 1.0 ) ) ).xyz;
 
 	}
 
@@ -72,6 +71,6 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 	let along = turn( x, - P.way );
 	let finger = noise2( along * vec2f( 0.45, 3.1 ), 11u ) + 0.6 * noise2( along * vec2f( 1.3, 7.7 ), 12u );
 	let force = smoothstep( 0.0, 1.0, ( P.limit - area + P.ragged * finger ) / P.soon );
-	flow[ id.y * P.cells.x + id.x ] = vec4f( 0.0, 0.0, P.air * force, P.stir * force );
+	flow[ id.y * P.cells.x + id.x ] = as_flow( vec4f( 0.0, 0.0, P.air * force, P.stir * force ) );
 
 }

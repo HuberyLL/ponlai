@@ -6,6 +6,7 @@
 // Every one has a place in one list. A free place looks at one spot of the field a step, chosen by its number and the step's
 // alone, and is filled there as often as foam is made; so no order of work can change what is born.
 //!use common.wgsl
+//!use flows.wgsl
 
 struct Bubbles {
 	cells: vec2u,			// the foam's field
@@ -33,8 +34,8 @@ struct Bubble {
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Bubbles;
 @group( 0 ) @binding( 1 ) var<storage, read> foam: array<vec4f>;		// foam, air, stir, weakness
-@group( 0 ) @binding( 2 ) var<storage, read> flow: array<vec4f>;		// the water's velocity; the third below 0 where the ground is bare
-@group( 0 ) @binding( 3 ) var<storage, read> sides: array<vec2f>;		// the boils', on the cells' right and upper sides
+@group( 0 ) @binding( 2 ) var<storage, read> flow: array<vec2u>;		// the water's velocity; the third below 0 where the ground is bare
+@group( 0 ) @binding( 3 ) var<storage, read> sides: array<u32>;		// the boils', on the cells' right and upper sides
 @group( 0 ) @binding( 4 ) var<storage, read_write> bubbles: array<Bubble>;
 
 fn index( q: vec2i ) -> u32 {
@@ -49,10 +50,10 @@ fn moved( x: vec2f ) -> vec2f {
 	let p = ( x - P.corner ) / P.cell - 0.5;
 	let i = vec2i( floor( p ) );
 	let f = p - floor( p );
-	let u = mix( mix( flow[ index( i ) ].xy, flow[ index( i + vec2i( 1, 0 ) ) ].xy, f.x ), mix( flow[ index( i + vec2i( 0, 1 ) ) ].xy, flow[ index( i + vec2i( 1, 1 ) ) ].xy, f.x ), f.y );
+	let u = mix( mix( flow_of( flow[ index( i ) ] ).xy, flow_of( flow[ index( i + vec2i( 1, 0 ) ) ] ).xy, f.x ), mix( flow_of( flow[ index( i + vec2i( 0, 1 ) ) ] ).xy, flow_of( flow[ index( i + vec2i( 1, 1 ) ) ] ).xy, f.x ), f.y );
 	let k = vec2i( floor( p + 0.5 ) );
 	let g = p + 0.5 - floor( p + 0.5 );
-	return u + vec2f( mix( sides[ index( k - vec2i( 1, 0 ) ) ].x, sides[ index( k ) ].x, g.x ), mix( sides[ index( k - vec2i( 0, 1 ) ) ].y, sides[ index( k ) ].y, g.y ) );
+	return u + vec2f( mix( sides_of( sides[ index( k - vec2i( 1, 0 ) ) ] ).x, sides_of( sides[ index( k ) ] ).x, g.x ), mix( sides_of( sides[ index( k - vec2i( 0, 1 ) ) ] ).y, sides_of( sides[ index( k ) ] ).y, g.y ) );
 
 }
 
@@ -84,7 +85,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 		b.at += ( moved( b.at + 0.5 * P.dt * moved( b.at ) ) + pushed( b.at ) ) * P.dt + P.spread.x * sqrt( P.dt * max( - 2.0 * log( max( r.x, 1e-6 ) ), 0.0 ) ) * cis( TAU * r.y );
 		let q = vec2i( floor( ( b.at - P.corner ) / P.cell ) );
 		let gone = any( q < vec2i( 0 ) ) || any( q >= vec2i( P.cells ) );
-		b.left -= P.dt * select( 1.0, 4.0, flow[ index( q ) ].z < 0.0 );
+		b.left -= P.dt * select( 1.0, 4.0, flow_of( flow[ index( q ) ] ).z < 0.0 );
 		if ( gone ) { b.left = 0.0; }
 		bubbles[ i ] = b;
 		return;
