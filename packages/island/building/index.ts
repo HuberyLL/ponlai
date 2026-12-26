@@ -136,8 +136,23 @@ const TRIBE_SAMPLES: Readonly<Record<string, Sample<Era>>> = {
 	wall: ( build, era, seed ) => matWall( build.structure( USED, seed ), era.matWall, [ - 0.93, 0, 0 ], [ 0.93, 0, 0 ], 1.55 ),
 };
 
+/** The tables as they are, once it is sure that no piece's name stands in two of them: the tools ask for a piece by its name alone and would only ever find the first. */
+function apart<T extends Readonly<Record<string, { readonly samples: object }>>>( tables: T ): T {
+
+	const at = new Map<string, string>();
+	for ( const [ table, { samples } ] of Object.entries( tables ) ) for ( const name of Object.keys( samples ) ) {
+
+		const other = at.get( name );
+		if ( other !== undefined ) throw new Error( `the piece "${ name }" stands in ${ other } and in ${ table }: name one of them after its age` );
+		at.set( name, table );
+
+	}
+	return tables;
+
+}
+
 /** Every table of numbers with the pieces that show what it makes: one for each age, or for each trade of an age that has many. */
-export const TABLES = {
+export const TABLES = apart( {
 	common: { numbers: COMMON, samples: COMMON_SAMPLES },
 	tribe: { numbers: TRIBE, samples: TRIBE_SAMPLES },
 	chinaTiles: { numbers: TILES, samples: TILE_SAMPLES },
@@ -192,4 +207,4 @@ export const TABLES = {
 	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
 	ancientWholes: { numbers: ANCIENT, samples: ANCIENT_WHOLE_SAMPLES },
 	ancientParts: { numbers: ANCIENT, samples: ANCIENT_PART_SAMPLES },
-} as const;
+} as const );
