@@ -49,6 +49,8 @@ export interface Scrolls {
 	/** how much of each line is worn away, 0 to 1 */
 	worn?: number;
 	soft?: number;
+	/** one alone, about the place of the body that has this name */
+	at?: string;
 }
 
 /** The number at a point: those of the parts that it belongs to, each by its share. */
@@ -170,10 +172,13 @@ export function spotsOn( skin: Skin, share: Regions['share'], { apart, size, une
 
 }
 
-/** How much of each point lies on the line of a scroll: squared spirals side by side, each winding its own way, as on old bronzes. */
-export function scrollsOn( skin: Skin, share: Regions['share'], { apart, turns = 2.1, wide = 0.46, square = 5, worn = 0.2, soft = 0.12 }: Scrolls, seed: number ): Float32Array {
+/** The point of the skin that lies nearest to a place. */
+const closest = ( { position: P }: Skin, [ x, y, z ]: Vec ): number => { let best = 0, least = Infinity; for ( let i = 0; i < P.length / 3; i ++ ) { const d = ( P[ i * 3 ] - x ) ** 2 + ( P[ i * 3 + 1 ] - y ) ** 2 + ( P[ i * 3 + 2 ] - z ) ** 2; if ( d < least ) { least = d; best = i; } } return best; };
 
-	const P = skin.position, N = skin.normal, n = P.length / 3, gap = at( apart, share ), broad = at( wide, share ), places = scattered( skin, ( i ) => 0.94 * gap( i ), seed ), near = nearby( skin, places, places.map( ( i ) => 1.1 * gap( i ) ) ), rng = mulberry32( seed + 13 ), own = places.map( ( i ) => { const nn = vec( N, i ), f = squareTo( vec( skin.away, i ), nn ); return { nn, f, s: cross( nn, f ), r: 0.52 * gap( i ), way: rng() < 0.5 ? - 1 : 1, from: Math.floor( rng() * 4 ) / 4 }; } );
+/** How much of each point lies on the line of a scroll: squared spirals side by side, each winding its own way, as on old bronzes. */
+export function scrollsOn( skin: Skin, share: Regions['share'], { apart, turns = 2.1, wide = 0.46, square = 5, worn = 0.2, soft = 0.12, at: alone }: Scrolls, seed: number, marks: Record<string, Vec> = {} ): Float32Array {
+
+	const P = skin.position, N = skin.normal, n = P.length / 3, gap = at( apart, share ), broad = at( wide, share ), places = alone ? [ closest( skin, marks[ alone ] ) ] : scattered( skin, ( i ) => 0.94 * gap( i ), seed ), near = nearby( skin, places, places.map( ( i ) => 1.1 * gap( i ) ) ), rng = mulberry32( seed + 13 ), own = places.map( ( i ) => { const nn = vec( N, i ), f = squareTo( vec( skin.away, i ), nn ); return { nn, f, s: cross( nn, f ), r: 0.52 * gap( i ), way: rng() < 0.5 ? - 1 : 1, from: Math.floor( rng() * 4 ) / 4 }; } );
 	return Float32Array.from( { length: n }, ( _, i ) => {
 
 		const x = P[ i * 3 ], y = P[ i * 3 + 1 ], z = P[ i * 3 + 2 ], nn = vec( N, i );

@@ -43,14 +43,14 @@ const pads = LEGS.flatMap( ( { x, z } ) => [ { kind: 'ball', name: 'palm', at: [
 
 export default {
 	name: 'dijiang', base: 'base', frames: {},
-	scans: { base: { volumes, cell: 5, melt: 24, chains: [ { bones: TRUNK, path: SPINE } ], credit: 'moulded' } },
+	scans: { base: { volumes, cell: 5, melt: 24, loose: 3, chains: [ { bones: TRUNK, path: SPINE } ], credit: 'moulded' } },
 	bones: [
 		{ name: 'pelvis', from: SPINE[ 1 ], to: SPINE[ 0 ] }, ...TRUNK.slice( 1 ).map( ( name, k ) => ( { name, parent: TRUNK[ k ], from: SPINE[ k + 1 ], to: SPINE[ k + 2 ] } ) ),
 		...LEGS.flatMap( ( { names, joints, on } ) => chain( names, joints, on ) ),
 		...WINGS.flatMap( ( { tag, arm, on } ) => chain( [ 1, 2, 3 ].map( ( k ) => `wing${ tag }${ k }` ), arm, on ) ),
 		...fans.flatMap( quillsOf ),
 	],
-	marks: { nose: [ '', 0, 390, 248 ], head: [ '', 0, 268, 296 ], tail: [ '', 0, 236, - 322 ] },
+	marks: { nose: [ '', 0, 390, 248 ], face: [ '', 0, 306, 345 ], head: [ '', 0, 268, 296 ], tail: [ '', 0, 236, - 322 ] },
 	cell: 5, fine: [ ...LEGS.map( ( { x, z } ) => ( { at: [ x + 4, 16, z + 60 ], reach: 74, cell: 2 } ) ), ...WINGS.flatMap( ( { arm } ) => [ { at: arm[ 2 ], reach: 80, cell: 3 } ] ) ],
 	bare: { pad: pads }, soft: { pad: 2.4 },
 	horns: LEGS.map( ( { x, z, names } ) => ( { stuff: 'claw', bone: names[ 3 ], cell: 0.9, furrow: 0.02, beams: TOES.map( ( dx ) => { const at = z + 82 - 0.012 * dx * dx; return { path: [ [ x + 4 + dx, 21, at + 12 ], [ x + 4 + dx, 20, at + 24 ], [ x + 4 + dx, 13, at + 33 ], [ x + 4 + dx, 4, at + 36 ] ], r: [ 4.4, 4, 2.6, 0.4 ] }; } ) } ) ),

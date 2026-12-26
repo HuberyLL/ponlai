@@ -28,7 +28,7 @@ export function painted( ground: Ground, tones: Record<string, unknown>, layers:
 
 		const parts = ( tones: Record<string, number> ) => { const all = Object.values( tones ).reduce( ( a, b ) => a + b, 0 ); return names.map( ( t ) => ( tones[ t ] ?? 0 ) / all ); }, on = within( ground, layer.where, seed ), share = layer.share ?? 1, chance = 31 + Math.round( 7 * seed ), { stripes, scrolls, spots, inside } = layer;
 		const over = ( own: number[], much: ( i: number ) => number ) => { for ( let i = 0; i < n; i ++ ) if ( on[ i ] > 0 ) { const k = on[ i ] * much( i ); for ( let t = 0; t < T; t ++ ) shares[ i * T + t ] = mix( shares[ i * T + t ], own[ t ], k ); } };
-		const marks = stripes ? { on: stripesOn( ground.skin, ground.regions.share, stripes, chance ), hole: null } : scrolls ? { on: scrollsOn( ground.skin, ground.regions.share, scrolls, chance ), hole: null } : spots ? spotsOn( ground.skin, ground.regions.share, spots, chance ) : null;
+		const marks = stripes ? { on: stripesOn( ground.skin, ground.regions.share, stripes, chance ), hole: null } : scrolls ? { on: scrollsOn( ground.skin, ground.regions.share, scrolls, chance, ground.marks ), hole: null } : spots ? spotsOn( ground.skin, ground.regions.share, spots, chance ) : null;
 		if ( inside && marks?.hole ) { const { hole } = marks; over( parts( inside.tones ), ( i ) => hole[ i ] * inside.share ); }
 		over( parts( layer.tones ), marks ? ( i ) => marks.on[ i ] * share : () => share );
 
