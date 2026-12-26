@@ -5,7 +5,8 @@
 // brightness. Nothing of the sky that runs is loaded.
 import { DataUtils, WebGPURenderer } from 'three/webgpu';
 import standIns from './whole.wgsl?raw';
-import { BUFFER, Book, ClearSky, Clouds, Kit, PLAIN_AIR, Steady, TEXTURE, gpuDevice, shadersOf, viewOf, type Air, type BookFile, type Cloud, type Device, type GpuTexture, type SkyLamp, type Round, type Seen, type CloudSheet, type Shower } from '../../../packages/render/clouds/index.ts';
+import { Book, ClearSky, Clouds, PLAIN_AIR, Steady, shadersOf, viewOf, type Air, type BookFile, type Cloud, type SkyLamp, type Round, type CloudPicture, type CloudSheet, type Shower } from '../../../packages/render/clouds/index.ts';
+import { BUFFER, Kit, TEXTURE, gpuDevice, type Device, type GpuTexture } from '../../../packages/render/detail/index.ts';
 import { Beyond, Grading, HALO, RAINBOW, SHADERS, Skies, boltIn, dayAt, flares, nightAt, strokeAt, sunAt, type Day, type Heaven, type SkyName, type Stroke, type Turn } from '../../../packages/render/heavens/index.ts';
 
 type Three = [ number, number, number ];
@@ -230,7 +231,7 @@ export async function startSky( address: string ): Promise<void> {
 				await developed( picture, view, tone, last );
 				const { stroke } = scene, eye = viewOf( view.eye, view.way, view.up, view.fov, view.size ), all_round: Round = { eye: view.eye, round: true, size: [ 1536, 384 ] };
 				await clouds.strike( { bolt: stroke.bolt, light: stroke.light.map( ( v ) => v / tone.unit ) as Three }, 1024, false );
-				const lit = async ( v: typeof eye | Round, by: Seen, times: number ): Promise<Seen> => {
+				const lit = async ( v: typeof eye | Round, by: CloudPicture, times: number ): Promise<CloudPicture> => {
 
 					const struck = await clouds!.look( v, times, { struck: true } ), own = clouds!.develop( struck, v.size ), light = clouds!.add( by.light, own.light, 1 );
 					for ( const one of [ struck, own.light, own.far ] ) one.destroy();
@@ -286,7 +287,7 @@ export async function startSky( address: string ): Promise<void> {
 	};
 
 	/** The clear sky and what stands beyond it, the clouds before it, and the stand-ins for the sea and the land. */
-	const putTogether = async ( up: Clouds, front: Seen, round: Seen, { view, stand, tone: { unit }, rings, held }: CloudScene, heaven: Heaven | null, times: number, struck: { bolt: GpuTexture; much: number } | null = null ): Promise<Picture> => {
+	const putTogether = async ( up: Clouds, front: CloudPicture, round: CloudPicture, { view, stand, tone: { unit }, rings, held }: CloudScene, heaven: Heaven | null, times: number, struck: { bolt: GpuTexture; much: number } | null = null ): Promise<Picture> => {
 
 		const [ wide, high ] = view.size, seenBy = viewOf( view.eye, view.way, view.up, view.fov, view.size );
 		const out = kit.buffer( 'whole', wide * high * 16 ), alone = kit.buffer( 'whole, sky alone', LEVEL.size[ 0 ] * LEVEL.size[ 1 ] * 16 ), waves = await wavesOf( stand.waves );

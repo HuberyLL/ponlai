@@ -5,11 +5,11 @@ import type { Round, View } from './Lists.ts';
 import { shader } from './shaders.ts';
 
 /** The clouds' light with what is left of what stands behind; how far they are, km, how much they hide, and how many frames tell it. */
-export interface Seen { light: GpuTexture; far: GpuTexture }
+export interface CloudPicture { light: GpuTexture; far: GpuTexture }
 
 export class Steady {
 
-	private before: { seen: Seen; view: View | Round } | null = null;
+	private before: { seen: CloudPicture; view: View | Round } | null = null;
 	private readonly smooth: GpuSampler;
 
 	/** `most`: how many frames count. */
@@ -20,7 +20,7 @@ export class Steady {
 	}
 
 	/** Takes in what a frame saw, which it keeps. `moved`: m that the air went since the last one; `gain`: how much brighter the last one's light is in the units of this one. */
-	take( now: Seen, view: View | Round, moved: readonly [ number, number ], gain = 1 ): Seen {
+	take( now: CloudPicture, view: View | Round, moved: readonly [ number, number ], gain = 1 ): CloudPicture {
 
 		const { kit, smooth, before } = this, [ wide, high ] = view.size, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, seen = { light: kit.texture( 'clouds, steady', 'rgba16float', view.size, usage ), far: kit.texture( 'clouds, steady distances', 'rgba16float', view.size, usage ) };
 		const ways = ( v: View | Round ) => 'round' in v ? [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 ] : [ ...v.right, 0, ...v.up, 0, ...v.ahead, 0 ], last = before ?? { seen: now, view }, D = new Float32Array( 40 );
