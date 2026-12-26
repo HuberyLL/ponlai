@@ -17,7 +17,7 @@ export interface TownHouse {
 	out?: readonly number[];
 	flanks?: readonly [ left: number, right: number ];
 	pitch?: number;
-	/** its gable to the street, or its eave; how much of the gable's peak is a small hip, metres */
+	/** its gable to the street, or its eave; if the gable ends in a hip, how far in from the eaves this begins, metres */
 	toward?: boolean;
 	hip?: number;
 	/** how many windows stand side by side, where the door is, a share of its width, and a shop's open front beside it */
@@ -53,7 +53,7 @@ export function townhouse( { wide = 4.6, deep = 7.5, storeys = [ 2.7, 2.5, 2.4 ]
 		const front: Opens[] = k === 0 ? [ opens( 'housedoor', door * w, 1.05, 0, h - 0.62 ), ...shop ? [ opens( 'stall', door > 0.5 ? 0.36 * w : 0.66 * w, 0.42 * w, 0.85, h - 1.5 ) ] : at.filter( ( x ) => Math.abs( x - door * w ) > 0.55 + light / 2 + 0.2 ).map( ( x ) => opens( 'bars', x, Math.min( 0.85, light ), 1, h - 1.7 ) ) ] : balcony === k ? [ opens( 'housedoor', w / 2, 0.95, 0.02, h - 0.5 ), ...at.filter( ( x ) => Math.abs( x - w / 2 ) > 0.55 + light / 2 ).length ? [ opens( 'casement', at.filter( ( x ) => Math.abs( x - w / 2 ) > 0.55 + light / 2 ), light, 0.95, h - 1.45 ) ] : [] ] : at.length ? [ opens( 'casement', at, light, 0.95, h - 1.45 ) ] : [];
 		return { high: h, of: k ? 'upper' : 'foot', ...k ? { floor: 0.26, out: [ outs[ k ], flanks[ 1 ], 0, flanks[ 0 ] ] } : {}, opens: [ front, stair === k ? [ opens( 'housedoor', d - 1.3, 0.95, 0.02, h - 0.5 ) ] : [ opens( 'casement', side, 0.8, 0.95, h - 1.5 ) ], undefined, k ? [ opens( 'casement', side, 0.8, 0.95, h - 1.5 ) ] : undefined ] };
 
-	} ), roof: pitched( hip && toward ? { as: 'half', upto: hip, over: 0.25 } : { as: 'gables', over: 0.25 }, pitch, 0.32, { toward, purlins: [ 0.28 * ( toward ? W : D ) ], rafter: 0.12 } ), gable: { of: 'gable', out: toward && ! hip ? 0.12 : 0, opens: toward ? [ hoist ? opens( 'housedoor', W / 2, 0.9, 0.12, 1.35 ) : opens( 'casement', W / 2, 0.8, 0.45, 0.85 ), ...peak > 3.6 ? [ opens( 'bars', W / 2, 0.45, 0.58 * peak, 0.5 ) ] : [] ] : [ opens( 'casement', D / 2, 0.7, 0.5, 0.8 ) ] } } );
+	} ), roof: pitched( hip && toward ? { as: 'half', upto: hip, over: 0.25 } : { as: 'gables', over: 0.25 }, pitch, 0.32, { toward, purlins: [ 0.28 * ( toward ? W : D ) ], rafter: 0.12 } ), gable: { of: 'gable', out: toward && ! hip ? 0.12 : 0, opens: toward ? [ hoist ? opens( 'housedoor', W / 2, 0.9, 0.12, 1.35 ) : opens( 'casement', W / 2, 0.8, 0.45, 0.85 ), ...peak > 3.6 && ! hip ? [ opens( 'bars', W / 2, 0.45, 0.58 * peak, 0.5 ) ] : [] ] : [ opens( 'casement', D / 2, 0.7, 0.5, 0.8 ) ] } } );
 	const posts: Post[] = [], bars: Bar[] = [], floors: Skeleton[ 'floors' ] = [], flights: Skeleton[ 'flights' ] = [], rails: Skeleton[ 'rails' ] = [];
 
 	// ---- what holds it up
