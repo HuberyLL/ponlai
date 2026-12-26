@@ -122,13 +122,22 @@ const within = ( side: Side ): Side => ( { ...side, ends: [ inwards( side.ends[ 
 const NARROW = new WeakMap<TileSet, Map<number, TileSet>>();
 function narrowed( set: TileSet, share: number ): TileSet {
 
-	const k = Math.min( 1, Math.ceil( share * 14 ) / 14 );
+	const k = Math.min( 1, Math.max( 3, Math.ceil( share * 14 ) ) / 14 );
 	if ( k === 1 ) return set;
 	let all = NARROW.get( set );
 	if ( ! all ) NARROW.set( set, all = new Map() );
 	let out = all.get( k );
 	if ( out ) return out;
-	const across = ( f: Form ): Form => f.kind === 'turned' ? { ...f, line: f.line.map( ( [ x, r ] ): Point => [ x, r * k ] ) } : f.kind === 'run' ? { ...f, line: f.line.map( ( [ z, y ] ): Point => [ z * k, y * k ] ) } : f.kind === 'joined' ? { ...f, of: f.of.map( ( p ) => ( { ...p, form: across( p.form ), at: p.at && [ p.at[ 0 ], p.at[ 1 ] * k, p.at[ 2 ] * k ] } ) ) } : f, one = ( n: Carved ): Carved => ( { ...n, form: across( n.form ) } );
+	// (its wall stays as thick as it was; a very narrow one is a rod and no longer hollow)
+	const across = ( f: Form ): Form => {
+
+		if ( f.kind === 'joined' ) return { ...f, of: f.of.map( ( p ) => ( { ...p, form: across( p.form ), at: p.at && [ p.at[ 0 ], p.at[ 1 ] * k, p.at[ 2 ] * k ] } ) ) };
+		if ( f.kind === 'run' ) return { ...f, line: f.line.map( ( [ z, y ] ): Point => [ z * k, y * k ] ) };
+		if ( f.kind !== 'turned' ) return f;
+		const R = Math.max( ...f.line.map( ( [ , r ] ) => r ) ), long = Math.max( ...f.line.map( ( [ x ] ) => x ) );
+		return R * k < 0.035 ? { ...f, line: [ [ 0, R * k ], [ long, R * k ], [ long, 0 ], [ 0, 0 ] ] } : { ...f, line: f.line.map( ( [ x, r ] ): Point => [ x, R * k - ( R - r ) ] ) };
+
+	}, one = ( n: Carved ): Carved => ( { ...n, form: across( n.form ) } );
 	all.set( k, out = { ...set, cover: one( set.cover ), under: one( set.under ), fill: one( set.fill ) } );
 	return out;
 
@@ -144,7 +153,7 @@ export function lapsOf( s: Structure, set: TileSet ): { rows: Lap[]; lime: Lap }
 		{ unit: ( cut, k, share ) => k ? under( cut, share ) : drip( cut ), long: row.under, shown: row.shown, beside: 0.5, hangs: 0.05, over: 0, tilt: row.thick * 1.12 / row.shown, turned: true, loose: HOLLOW },
 		{ unit: ( cut, k, share ) => k ? cover( cut, share ) : end( cut ), long, shown: row.bare ?? long, hangs: 0.035, over: row.lifted + row.radius + 0.004, sinks: row.radius, tilt: row.bare && row.thick * 1.08 / row.bare, loose: ROUND },
 		// (the lime is laid by its middle)
-	], lime: { unit: ( _cut, _k, share ) => lime( null, share ), long: 0.02, shown: long, hangs: 0.035 - long / 2 - 0.004, over: 0, short: long / 2 - 0.02, loose: [ 0, 0.001, 0, 0, 0, 0.1 ] } };
+	], lime: { unit: ( _cut, _k, share ) => share < 0.5 ? - 1 : lime( null, share ), long: 0.02, shown: long, hangs: 0.035 - long / 2 - 0.004, over: 0, short: long / 2 - 0.02, loose: [ 0, 0.001, 0, 0, 0, 0.1 ] } };
 
 }
 
@@ -160,7 +169,7 @@ export function tiled( s: Structure, whole: Side, set: TileSet, D: number, seat?
 }
 
 /** How far from the middle of a valley the rows of tiles begin, seen from above. */
-const GUTTER = 0.13;
+const GUTTER = 0.165;
 /** Where a side dips under another roof: a beam under the valley, and in it a row of hollow tiles larger than those of the roof, which carries the water of both. */
 export function gutters( s: Structure, side: Side, set: TileSet, D: number, wood?: RoofWood ): void {
 

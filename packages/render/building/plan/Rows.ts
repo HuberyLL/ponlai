@@ -33,7 +33,7 @@ export function trackOf( line: readonly Vec[] ): Track {
 export type Loose = readonly [ on: number, beside: number, out: number, askew: number, rolled: number, older: number ];
 
 export interface Lap {
-	/** one of the pieces: whole, or cut so long; `k`: which one of its row, 0 at the eave; `share`: how much of its breadth is left where rows come together toward the top of a round roof, 1 on every other */
+	/** one of the pieces: whole, or cut so long; `k`: which one of its row, 0 at the eave; `share`: how much of its breadth is left where rows come together toward the top of a round roof, 1 on every other. Less than 0: nothing lies there */
 	unit: ( cut: number | null, k: number, share: number ) => number;
 	/** how long one is, and how much of it the next leaves bare */
 	long: number;
@@ -112,7 +112,8 @@ export function climbed( s: Structure, line: Track, aside: readonly Track[], lap
 		// (across, as the bed lies there: near a corner that sweeps up it winds)
 		const across = unit( squareTo( [ r[ 0 ] - l[ 0 ], r[ 1 ] - l[ 1 ], r[ 2 ] - l[ 2 ] ], way ) ), out = cross( across, way ), x = unit( along( along( way, out, - Math.tan( tilt ) ), across, jog( loose[ 3 ] ) ) );
 		const place = along( along( line.at( from + jog( loose[ 0 ] ) ), out, lap.over - sinks * ( 1 - part ) + jog( loose[ 2 ] ) ), across, own + jog( loose[ 1 ] ) ), y = along( out, across, jog( loose[ 4 ] ) );
-		s.place( lap.unit( cut, k, part ), place, lies ? along( across, way, jog( loose[ 3 ] ) ) : x, turned ? [ - y[ 0 ], - y[ 1 ], - y[ 2 ] ] : y, { older: jog( loose[ 5 ] ), step: lap.step, size: lap.size } );
+		const kind = lap.unit( cut, k, part );
+		if ( kind >= 0 ) s.place( kind, place, lies ? along( across, way, jog( loose[ 3 ] ) ) : x, turned ? [ - y[ 0 ], - y[ 1 ], - y[ 2 ] ] : y, { older: jog( loose[ 5 ] ), step: lap.step, size: lap.size } );
 
 	}
 
