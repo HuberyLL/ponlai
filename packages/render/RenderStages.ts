@@ -207,6 +207,10 @@ export interface RenderParts extends RenderHost {
 	 * the layer that owns the camera's controls (the island's: its orbit's target, none in free
 	 * flight); without one the screen centre's depth */
 	focusTarget?: () => THREE.Vector3 | undefined;
+	/** how wide the camera's lens is open (the diameter, m), from the same layer: with the camera's field
+	 * of view it makes the depth of field a real lens's, 0 leaves all of the picture sharp; without one
+	 * the graphics option's own (post/LensEffects.ts) */
+	lensOpening?: () => number | undefined;
 	localLights: LocalLights;
 	ambientGrade: AmbientGrade;
 	history: SceneHistory;

@@ -21,7 +21,7 @@ export interface PanelHooks {
 }
 
 const STYLE = `
-#camera-bar { position: fixed; left: 50%; bottom: 14px; translate: -50%; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; font: 13px/1.3 ui-sans-serif, system-ui, sans-serif; color: #f2f2ee; }
+#camera-bar { position: fixed; left: 50%; bottom: 14px; translate: -50%; width: max-content; max-width: 96vw; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; font: 13px/1.3 ui-sans-serif, system-ui, sans-serif; color: #f2f2ee; }
 #camera-bar .row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
 #camera-bar button { font: inherit; color: inherit; background: #10181bb0; border: 1px solid #fff3; border-radius: 6px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
 #camera-bar button:hover { background: #24343ac0; }
@@ -88,6 +88,7 @@ export class CameraPanel {
 		};
 		row( shot, 'fov', 'lens (degrees)', 10, 100, 1 );
 		row( shot, 'size', `size (${ shot.unit ?? 'heights' })`, 0, shot.unit === 'metres' ? 40 : 8, 0.05 );
+		row( shot, 'opening', 'lens open (m)', 0, 0.12, 0.005 );
 		row( shot, 'point', 'height on the subject', 0, 1.2, 0.01 );
 		row( shot, 'pitch', 'looks down', - 30, 85, 1 );
 		row( shot, 'yaw', 'turned from its facing', - 180, 180, 1 );

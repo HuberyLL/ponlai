@@ -91,6 +91,15 @@ export class Hand {
 
 	}
 
+	/** Ends what is still dying away of the hand's last motion; what it does now goes on. */
+	rest(): void {
+
+		this.yaw = this.pitch = this.pinched = this.wheelLeft = this.wheelPace = 0;
+		this.slid = { x: 0, y: 0 };
+		Object.assign( this.pace, this.held );
+
+	}
+
 	take( dt: number ): HandStep {
 
 		// the wheel's way, from rest to rest

@@ -32,7 +32,7 @@ const SMALL = 0.4;
 const smallLog = ( span: number ) => Math.log( span + SMALL );
 
 /** The numbers of a framing that are blended, in a row. */
-const rowOf = ( f: Readonly<Framing> ): number[] => [ f.anchor.x, f.anchor.y, f.anchor.z, f.yaw, f.pitch, f.roll, smallLog( f.span ), f.x, f.y, f.fov, f.focus ];
+const rowOf = ( f: Readonly<Framing> ): number[] => [ f.anchor.x, f.anchor.y, f.anchor.z, f.yaw, f.pitch, f.roll, smallLog( f.span ), f.x, f.y, f.fov, f.focus, f.opening ];
 
 /** What is left of the picture before, let go over `time` seconds. */
 interface Leftover { off: number[]; pace: number[]; at: number; time: number; rise: number }
@@ -183,6 +183,7 @@ export class Showing {
 		f.span = this.spanOf( subject, aspect );
 		if ( shot.beside ) faceBoth( f, this.besidePoint, shot.beside.x, shot.beside.y, aspect, ( shot.beside.pitch ?? [ - 30, 40 ] ).map( ( a ) => a * RAD ) as [ number, number ] );
 		f.focus = this.sharp( aspect );
+		f.opening = keyed( shot.keys, 'opening', age, shot.opening ?? 0 );
 
 		this.blend( dt );
 		return f;
@@ -276,7 +277,7 @@ export class Showing {
 			return;
 
 		}
-		const [ x, y, z, yaw, pitch, roll, size, fx, fy, fov, focus ] = left.off.map( ( v, i ) => letGo( v, left.pace[ i ], left.at, left.time ) ), s = left.at / left.time;
+		const [ x, y, z, yaw, pitch, roll, size, fx, fy, fov, focus, opening ] = left.off.map( ( v, i ) => letGo( v, left.pace[ i ], left.at, left.time ) ), s = left.at / left.time;
 		set( f.anchor, f.anchor.x + x, f.anchor.y + y, f.anchor.z + z );
 		f.yaw += yaw;
 		f.pitch = clamp( f.pitch + pitch, - 89 * RAD, 89 * RAD );
@@ -287,6 +288,7 @@ export class Showing {
 		f.y += fy;
 		f.fov += fov;
 		f.focus = Math.max( f.focus + focus, 0 );
+		f.opening = Math.max( f.opening + opening, 0 );
 
 	}
 

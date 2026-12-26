@@ -276,7 +276,7 @@ export function createFrameStages( render: RenderParts, host: FrameHost, shared:
 			// the temporal modes draw the storm's spray with the rain, in the overlay pass
 			const spray = stormSea.spray.mesh.visible;
 			const overlay = render.rain!.mesh.visible || ( TEMPORAL && spray ) || render.campfires.visible;
-			pipeline.render( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene: overlay ? rainScene : undefined, overlay, camera, water: render.water!, sun, keyDirection: shadowDirection, time: render.simTime, temporal: temporalFrame( render.paused ? 0 : dt ), settle: settleFrame( bakeDue ), haze: hazeFrame(), focusTarget: render.focusTarget?.() } );
+			pipeline.render( { scene, prepassScene, opaquePrepassScene, waterScene, rainScene: overlay ? rainScene : undefined, overlay, camera, water: render.water!, sun, keyDirection: shadowDirection, time: render.simTime, temporal: temporalFrame( render.paused ? 0 : dt ), settle: settleFrame( bakeDue ), haze: hazeFrame(), focusTarget: render.focusTarget?.(), lensOpening: render.lensOpening?.() } );
 
 		},
 

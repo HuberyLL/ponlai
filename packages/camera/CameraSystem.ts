@@ -37,6 +37,8 @@ export interface View {
 	fov: number;
 	/** the distance along the view of what is sharp (m), or null where the shot has no subject before it */
 	focus: number | null;
+	/** how wide the lens is open (the diameter, m); 0 and all of the picture is sharp */
+	opening: number;
 	/** the picture has nothing to do with the last frame's: histories start over */
 	cut: boolean;
 	/** the point it looks at, and which kinds of solids it sees through on the way there */
@@ -72,7 +74,7 @@ export class CameraSystem {
 
 	/** the frame's width over its height */
 	aspect = 16 / 9;
-	readonly view: View = { position: vec(), quaternion: { x: 0, y: 0, z: 0, w: 1 }, fov: 40, focus: null, cut: true, anchor: vec(), through: 0, yaw: 0 };
+	readonly view: View = { position: vec(), quaternion: { x: 0, y: 0, z: 0, w: 1 }, fov: 40, focus: null, opening: 0, cut: true, anchor: vec(), through: 0, yaw: 0 };
 
 	private readonly world: World;
 	private readonly hand: Hand | null;
@@ -127,6 +129,8 @@ export class CameraSystem {
 		const s = this.current;
 		if ( ! s || this.next ) return;
 		const from = sameFraming( s.picture );
+		// (a key let go a moment ago would take it off again)
+		this.hand?.rest();
 		s.home();
 		s.step( 0, null, this.aspect );
 		s.letGoOf( from, paceOf( from, from, 1 ), 0.8 );
@@ -424,6 +428,7 @@ export class CameraSystem {
 		const near = depthOf( f );
 		// (closer to the subject, all of the picture's depths come closer by as much)
 		view.focus = f.focus <= 1e-4 ? null : Math.max( 1 / f.focus - near * ( 1 - out.at ), 0.1 );
+		view.opening = f.opening;
 		Object.assign( view.anchor, f.anchor );
 		view.through = through( now ) | this.lingering | THIN;
 		view.yaw = f.yaw;

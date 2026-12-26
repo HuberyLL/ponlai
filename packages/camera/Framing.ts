@@ -33,11 +33,13 @@ export interface Framing {
 	fov: number;
 	/** what is sharp: one over its distance along the view (1 / m), 0 for the far distance */
 	focus: number;
+	/** how wide the lens is open (the diameter, m): the wider, the less is sharp; 0 and all of it is */
+	opening: number;
 }
 
 export interface Pose { position: Vec3; quaternion: Quat }
 
-export const framing = (): Framing => ( { anchor: vec(), yaw: 0, pitch: 0, roll: 0, span: 1, x: 0, y: 0, fov: 1, focus: 0 } );
+export const framing = (): Framing => ( { anchor: vec(), yaw: 0, pitch: 0, roll: 0, span: 1, x: 0, y: 0, fov: 1, focus: 0, opening: 0 } );
 
 export function copyFraming( out: Framing, a: Readonly<Framing> ): Framing {
 

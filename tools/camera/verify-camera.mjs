@@ -19,7 +19,7 @@
 //   second subject at its place; and in every shot of a talk each of the two looks to the side they
 //   look to in the others, with room before their face.
 // - hand: what the hand drags is in the very next frame, whole; ground held by the pointer stays
-//   under it.
+//   under it; and `home` brings the view back to its subject for good.
 // - rest: with nothing moving, the camera is the same to the last bit, frame after frame.
 // - rate: the same walk at 30, 60 and 144 frames a second goes the same way.
 // - changes: from any shot to any other, at any time, half-way through another change too, the picture
@@ -130,17 +130,31 @@ function hand() {
 	const u = [ q.x, q.y, q.z ], c1 = cross( u, local ), c2 = cross( u, c1.map( ( v, i ) => v + q.w * local[ i ] ) ), ray = local.map( ( v, i ) => v + 2 * c2[ i ] ), l = Math.hypot( ...ray );
 	let s = 0;
 	for ( let i = 0; i < 300; i ++ ) s += yard.distance( { x: position.x + ray[ 0 ] / l * s, y: position.y + ray[ 1 ] / l * s, z: position.z + ray[ 2 ] / l * s }, GROUND );
-	const taken = { x: position.x + ray[ 0 ] / l * s, y: position.y + ray[ 1 ] / l * s, z: position.z + ray[ 2 ] / l * s };
+	const spot = { x: position.x + ray[ 0 ] / l * s, y: position.y + ray[ 1 ] / l * s, z: position.z + ray[ 2 ] / l * s };
 	let slip = 0;
 	for ( let i = 1; i <= 60; i ++ ) {
 
 		const to = { x: 0.3 - 0.008 * i, y: - 0.4 + 0.004 * i };
 		g.moveHold( to );
 		wide.step( 1 / 60 );
-		const at = wide.place( taken );
+		const at = wide.place( spot );
 		slip = Math.max( slip, Math.hypot( at.x - to.x, at.y - to.y ) );
 
 	}
+	// home a moment after a key was let go: on the subject again, and with it as it walks off
+	const k = new Hand(), above = new CameraSystem( open, k ), walker = person( 0, 0 );
+	above.play( SHOTS.tactical, () => walker );
+	const pass = ( seconds, ahead = 0 ) => { for ( let i = 0; i < seconds * 60; i ++ ) { walker.x += ahead / 60; above.step( 1 / 60 ); } };
+	k.keys( { ahead: 1 } );
+	pass( 0.5 );
+	const taken = Math.hypot( above.view.anchor.x, above.view.anchor.z );
+	k.keys( { ahead: 0 } );
+	pass( 0.2 );
+	above.home();
+	pass( 3, 1.4 );
+	pass( 2 );
+	const off = Math.hypot( above.view.anchor.x - walker.x, above.view.anchor.z - walker.z );
+	say( 'hand', `keys take the view ${ taken.toFixed( 1 ) } m away, and home follows its subject again, ${ ( off * 100 ).toFixed( 1 ) } cm off`, taken > 1 && off < 0.02 );
 	say( 'hand', `ground held by the pointer stays within ${ ( slip * 540 ).toFixed( 2 ) } px of it (at 1080 rows)`, slip * 540 < 3 );
 
 }

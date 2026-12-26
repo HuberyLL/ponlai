@@ -13,7 +13,7 @@ export type Along = number | { far: number; near: number; bend?: number };
 
 /** The picture's numbers at a time of the shot. Between two keys a number moves smoothly, and rests at
  * its first and its last; a key leaves out what it does not set. */
-export interface Key { at: number; size?: number; yaw?: number; pitch?: number; roll?: number; x?: number; y?: number; fov?: number; focus?: number }
+export interface Key { at: number; size?: number; yaw?: number; pitch?: number; roll?: number; x?: number; y?: number; fov?: number; focus?: number; opening?: number }
 
 export interface Shot {
 	name: string;
@@ -47,6 +47,9 @@ export interface Shot {
 	beside?: { of: number; point: number; x: number; y: number; pitch?: readonly [ number, number ] };
 	/** what is sharp: 0 the subject, 1 the second one, or between */
 	focus?: number;
+	/** how wide the lens is open (the diameter, m): 0.05 blurs what lies behind a face away, 0 (the default)
+	 * leaves all of the picture sharp */
+	opening?: number;
 	keys?: readonly Key[];
 
 	// ---- how it moves

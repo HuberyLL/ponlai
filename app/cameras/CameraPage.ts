@@ -65,12 +65,16 @@ export async function startCameraPage( look: Look ): Promise<void> {
 
 	// ---- what is on
 
-	let base = 'tactical', shown = 'tactical', turn = 0, turnLeft = 0, leg = 0, travelled = 0;
+	// (`posed`: the two stand as a still put them)
+	let moving: ReturnType<CameraSystem[ 'show' ]> | null = null, posed = false, base = 'tactical', shown = 'tactical', turn = 0, turnLeft = 0, leg = 0, travelled = 0;
 	const them: Subject = () => player.pose, other: Subject = () => friend.pose, both = together( [ them, other ] ), way = travelling( WAY, () => travelled );
 	const subjectsOf = ( name: ShotName, on: 'both' | 'friend' | 'player' = 'player' ): Subject[] => name === 'travel' ? [ way ] : name === 'twoShot' ? [ both ] : on === 'friend' ? [ other, them ] : [ them, other ];
 
 	function play( name: string ): void {
 
+		if ( moving ) camera.end( moving );
+		moving = null;
+		posed = false;
 		base = shown = name;
 		if ( name === 'talk' ) {
 
@@ -101,9 +105,11 @@ export async function startCameraPage( look: Look ): Promise<void> {
 
 	function move( name: ShotName ): void {
 
+		posed = false;
 		travelled = 0;
 		shown = name;
-		camera.show( shots[ name ], subjectsOf( name, name === 'rackFocus' ? 'friend' : 'player' ), { seconds: LONG[ name ] } );
+		if ( moving ) camera.end( moving );
+		moving = camera.show( shots[ name ], subjectsOf( name, name === 'rackFocus' ? 'friend' : 'player' ), { seconds: LONG[ name ] } );
 		panel.show( name, 'a move of a film: it ends by itself' );
 
 	}
@@ -144,10 +150,11 @@ export async function startCameraPage( look: Look ): Promise<void> {
 		// stands before them to talk
 		const s = Math.sin( player.facing ), c = Math.cos( player.facing ), x = player.at.x + ( talking ? 0 : c * BESIDE - s * 0.4 ), z = player.at.z + ( talking ? 0 : - s * BESIDE - c * 0.4 );
 		const off = Math.hypot( friend.at.x - x, friend.at.z - z );
-		if ( talking ? off > TALKING + 0.1 : off > ( player.pace > 0.3 ? 0.4 : 1.8 ) || friend.goal ) friend.goal = { x, z, pace: Math.min( Math.max( player.pace, WALK ) + Math.max( off - 0.5, 0 ), RUN * 1.3 ), near: talking ? TALKING : 0.1 };
+		const leaves = talking ? off > TALKING + 0.1 : off > ( player.pace > 0.3 ? 0.4 : 1.8 ) || friend.goal;
+		if ( leaves && ! posed ) friend.goal = { x, z, pace: Math.min( Math.max( player.pace, WALK ) + Math.max( off - 0.5, 0 ), RUN * 1.3 ), near: talking ? TALKING : 0.1 };
 		friend.step( dt, { x: 0, z: 0 } );
 		if ( talking ) player.turnTo( angleTo( player.at, friend.at ), dt );
-		if ( talking && ! friend.goal ) friend.turnTo( angleTo( friend.at, player.at ), dt );
+		if ( ( talking || shown === 'rackFocus' ) && ! friend.goal ) friend.turnTo( angleTo( friend.at, player.at ), dt );
 		player.show( dt );
 		friend.show( dt );
 
@@ -207,6 +214,7 @@ export async function startCameraPage( look: Look ): Promise<void> {
 		friend.show( 0 );
 		travelled = 0;
 		const shot = name as ShotName, on = TALK.find( ( t ) => t.shot === shot )?.on ?? ( shot === 'rackFocus' ? 'friend' : 'player' );
+		posed = true;
 		base = shown = shot;
 		camera.play( { ...shots[ shot ], arrive: 'cut' }, ...subjectsOf( shot, on ) );
 		camera.aspect = eye.aspect;
@@ -236,6 +244,7 @@ export async function startCameraPage( look: Look ): Promise<void> {
 			eye.updateProjectionMatrix();
 			simTime = () => render.simTime;
 			render.focusTarget = () => sharp;
+			render.lensOpening = () => camera.view.opening;
 
 		},
 		afterLight: ( { render } ) => createMovingShadows( render, { low: LEVEL - 0.2, high: LEVEL + 14, top: LEVEL + 17 } ),
