@@ -1,8 +1,8 @@
 // Houses as skeletons: what a few numbers of each kind come to by the carpenters' rules ( Frames.ts ).
-import { type Fill, type FramePlan, type Skeleton, closedAt, frameOf, inBays, ringOf, together } from '../../../render/building.ts';
-import { greatHall, smallHouse, stepped, sweptQing } from './Frames.ts';
+import { type Fill, type FramePlan, inBays, ringOf } from '../../../render/building.ts';
+import { LAID, greatHall, smallHouse, stepped, sweptQing } from './Frames.ts';
 
-const all = ( n: number, fill: Fill ): Fill[] => Array.from( { length: n }, () => fill );
+export const all = ( n: number, fill: Fill ): Fill[] => Array.from( { length: n }, () => fill );
 const none = ( n: number ) => Array.from( { length: n }, () => 0 );
 
 /** A pavilion over a ring of `n` posts, its roof going up to a point: a seat with a rail on every side but the front. */
@@ -41,7 +41,7 @@ export const NANCHAN: FramePlan = {
 	brackets: { high: 95 * PART, reach: 47 * PART, purlin: 12 * PART, between: [ none( 3 ), none( 3 ), none( 3 ), none( 3 ) ] }, seat: 0,
 	// (a purlin over the wall between the first two of the survey: the line from the outermost to the second is straight)
 	steps: [ [ 47 * PART, 15.2 * PART ], [ 150 * PART, 48.6 * PART ], [ 150 * PART, 66.2 * PART ] ], purlin: 0.33, beam: { high: 0.44, wide: 0.3 },
-	eave: { out: 2.34, single: true }, closing: { as: 'both', upto: 2.27, over: 0.12 }, sweep: { out: 0.12, up: 0.22, reach: 150 * PART }, cover: 0.26,
+	eave: { out: 2.34, single: true }, closing: { as: 'both', upto: 2.27, over: 0.12 }, sweep: { out: 0.12, up: 0.22, reach: 150 * PART }, rafter: 0.13, cover: LAID,
 	floor: { high: 1.1, out: 1.75, steps: { count: 7, tread: 0.32, bays: [ 1 ] } },
 	fills: [ [ 'window', 'boards', 'window' ], all( 3, 'wall' ), all( 3, 'wall' ), all( 3, 'wall' ) ], wall: { thick: 0.9, out: 0.45, sill: 1.35, clear: true },
 };
@@ -56,30 +56,6 @@ export function palaceHall( sets: readonly number[], side: readonly number[], cl
 		closing, sweep: sweptQing( h, step ), floor: { high: h.ground, out: h.apron, steps: { count: Math.round( h.ground / 0.14 ), tread: 0.32, bays: front.map( ( _, i ) => i ).slice( 1, - 1 ) } },
 		fills: [ front.map( ( _, i ): Fill => i === 0 || i === n - 1 ? 'window' : 'leaves' ), all( deep.length, 'wall' ), all( n, 'wall' ), all( deep.length, 'wall' ) ], wall: { thick: 0.7, out: 0.38, sill: 1 },
 	};
-
-}
-
-/** A tower: storeys over one another, each a little narrower and lower, each under a skirt of a roof, the last under a point. */
-export function tower( n: number, side: number, storeys: number, { narrower = 0.93, lower = 0.96, high = 3.4 }: { narrower?: number; lower?: number; high?: number } = {} ): Skeleton {
-
-	const all: Skeleton[] = [], round = Math.tan( Math.PI / n );
-	let foot = 0, tall = high, wide = side;
-	for ( let k = 0; k < storeys; k ++ ) {
-
-		const mouth = tall / 62, h = greatHall( mouth, 3 ), next = wide * narrower, last = k === storeys - 1, deep = wide / 2 / round, inset = ( wide - next ) / 2 / round, step = last ? deep / 3 : inset + 0.2, first = h.brackets!.reach;
-		const plan: FramePlan = {
-			...h, corners: ringOf( n, wide ), bays: Array.from( { length: n }, () => [ wide ] ), posts: { high: tall, radius: h.posts.radius * 0.8, lean: 0 }, brackets: { ...h.brackets!, between: Array.from( { length: n }, () => [ 1 ] ) },
-			steps: [ [ first, 0.5 * first ], ...stepped( step, last ? [ 0.6, 0.8, 1.1 ] : [ 0.55 ] ) ], eave: { out: 0.36 * tall, flatter: { share: 1 / 3, slope: 0.32 } }, closing: last ? { as: 'hips' } : { as: 'skirt', upto: inset }, sweep: { out: 0.08, up: 0.3, reach: last ? step : inset + 0.15 }, cover: 0.2,
-			floor: k ? { high: 0.25, out: 0.55 } : { high: 1.2, out: 1.8, steps: { count: 8, tread: 0.3, bays: [ 0 ] } },
-			fills: Array.from( { length: n }, ( _, i ): Fill[] => [ i % 2 ? 'window' : 'leaves' ] ), wall: { thick: 0.4, out: 0.2, sill: 0.9 },
-		};
-		all.push( frameOf( plan, foot ) );
-		if ( ! last ) foot += closedAt( plan, plan.closing.as === 'skirt' ? plan.closing.upto : 0 ) + plan.cover;
-		tall *= lower;
-		wide = next;
-
-	}
-	return together( ...all );
 
 }
 

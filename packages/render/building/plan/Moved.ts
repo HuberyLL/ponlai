@@ -1,16 +1,18 @@
 // A skeleton put somewhere else: a stair into its room, a porch before its door, the next house of a row.
 import type { Vec } from '../../vegetation/grown/Axis.ts';
-import type { Corner } from './Roof.ts';
+import type { Corner, Side } from './Roof.ts';
 import type { Skeleton } from './Skeleton.ts';
 
 /** The same skeleton elsewhere: turned about the upright by so many radians, from x toward - z, and then moved. */
 export function moved( s: Skeleton, by: Readonly<Vec>, turn = 0 ): Skeleton {
 
 	const c = Math.cos( turn ), d = Math.sin( turn ), way = ( [ x, y, z ]: Readonly<Vec> ): Vec => [ x * c + z * d, y, z * c - x * d ], at = ( v: Readonly<Vec> ): Vec => { const [ x, y, z ] = way( v ); return [ x + by[ 0 ], y + by[ 1 ], z + by[ 2 ] ]; }, corner = ( [ x, z ]: Corner ): Corner => [ x * c + z * d + by[ 0 ], z * c - x * d + by[ 2 ] ], up = by[ 1 ];
+	// ( two roofs that meet know of each other )
+	const known = new Map<Side, Side>(), side = ( q: Side ): Side => { let out = known.get( q ); if ( ! out ) { known.set( q, out = { ...q, at: at( q.at ), along: way( q.along ) } ); if ( q.meets ) out.meets = q.meets.map( ( m ) => ( { ...m, side: side( m.side ) } ) ); } return out; };
 	return {
 		grounds: s.grounds.map( ( g ) => ( { ...g, corners: g.corners.map( corner ), foot: g.foot + up } ) ), steps: s.steps.map( ( q ) => ( { ...q, at: at( q.at ), out: way( q.out ) } ) ), posts: s.posts.map( ( p ) => ( { ...p, foot: at( p.foot ), head: at( p.head ), way: p.way && way( p.way ) } ) ), bars: s.bars.map( ( b ) => ( { ...b, from: at( b.from ), to: at( b.to ) } ) ),
 		brackets: s.brackets.map( ( b ) => ( { ...b, at: at( b.at ), out: b.out.map( way ) } ) ), bays: s.bays.map( ( b ) => ( { ...b, from: at( b.from ), to: at( b.to ), out: way( b.out ) } ) ), walls: s.walls.map( ( w ) => ( { ...w, from: at( w.from ), to: at( w.to ), out: way( w.out ) } ) ),
-		roofs: s.roofs.map( ( r ) => ( { ...r, sides: r.sides.map( ( q ) => ( { ...q, at: at( q.at ), along: way( q.along ) } ) ) } ) ), floors: s.floors.map( ( f ) => ( { ...f, corners: f.corners.map( corner ), holes: f.holes.map( ( h ) => h.map( corner ) ), top: f.top + up, way: way( f.way ) } ) ),
+		roofs: s.roofs.map( ( r ) => ( { ...r, sides: r.sides.map( side ) } ) ), floors: s.floors.map( ( f ) => ( { ...f, corners: f.corners.map( corner ), holes: f.holes.map( ( h ) => h.map( corner ) ), top: f.top + up, way: way( f.way ) } ) ),
 		flights: s.flights.map( ( f ) => ( { ...f, from: at( f.from ), to: at( f.to ) } ) ), rails: s.rails.map( ( r ) => ( { ...r, line: r.line.map( at ) } ) ), vaults: s.vaults.map( ( v ) => ( { ...v, corners: v.corners.map( corner ), spring: v.spring + up } ) ), fronts: s.fronts.map( ( f ) => ( { ...f, from: at( f.from ), to: at( f.to ), out: way( f.out ) } ) ),
 	};
 

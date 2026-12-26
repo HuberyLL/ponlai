@@ -1,10 +1,10 @@
 // A building of the city: a skeleton and a list of what it is made of. Nothing here knows what kind of building
 // it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under that name
 // what is taken for it; a list can leave out what its building does not have.
-import { type Area, type Bar, type Bearing, type Build, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, boundsOf, facesOfWalls } from '../../../render/building.ts';
+import { type Area, type Bar, type Bearing, type Build, type Front, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, boundsOf, facesOfWalls } from '../../../render/building.ts';
 import { type Fitting, type Look, type Member, drawn, drawnAlong, fitted, oblong, strip, tube } from '../Drawn.ts';
 import { type FloorKit, floored } from '../Floors.ts';
-import { type FrontKit, fronted } from '../Fronts.ts';
+import { type FrontKit, fronted, planeOfFront } from '../Fronts.ts';
 import { type CoatedTimber, Y, jog, timber } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { type RailKit, railed } from '../Rails.ts';
@@ -44,7 +44,10 @@ export interface CityKit {
 	flights?: By<StairKit>;
 	rails?: By<RailKit | { wall: WallKit; thick: number }>;
 	fronts?: By<FrontKit>;
+	/** a dim room behind each front, so that a pane has something to look into: how deep, how far its side walls stand past the front, how high it goes under and over it */
+	rooms?: By<RoomKit>;
 }
+export interface RoomKit { deep: number; past?: number; under?: number; over?: number; wall: Spread; floor: Spread }
 
 /** The part of an area between two heights. */
 export function between( { corners, holes }: Area, low: number, high: number ): Area | null {
@@ -124,6 +127,18 @@ function barred( s: Structure, { from: a, to: b, high, wide, round: turned }: Ba
 
 }
 
+/** The inside of a box behind a front. */
+function roomed( s: Structure, front: Front, { deep, past = 0.4, under = 0.8, over = 0.3, wall, floor }: RoomKit ): void {
+
+	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ] + 2 * past, h = front.up[ front.up.length - 1 ] + under + over, back: Vec = [ - out[ 0 ], - out[ 1 ], - out[ 2 ] ], left: Vec = [ - along[ 0 ], - along[ 1 ], - along[ 2 ] ], down: Vec = [ - up[ 0 ], - up[ 1 ], - up[ 2 ] ], put = ( a: number, b: number, c: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + along[ e ] * a + up[ e ] * b - out[ e ] * c ) as Vec, over2 = ( l: number, t: number ): Area => ( { corners: [ [ 0, 0 ], [ l, 0 ], [ l, t ], [ 0, t ] ], holes: [] } );
+	skinned( s, { at: put( - past, - under, deep ), along, up, out, area: over2( w, h ) }, wall );
+	skinned( s, { at: put( - past, - under, 0.12 ), along: back, up, out: along, area: over2( deep - 0.12, h ) }, wall );
+	skinned( s, { at: put( w - past, - under, deep ), along: out, up, out: left, area: over2( deep - 0.12, h ) }, wall );
+	skinned( s, { at: put( - past, - under, 0.12 ), along, up: back, out: up, area: over2( w, deep - 0.12 ) }, floor );
+	skinned( s, { at: put( - past, h - under, deep ), along, up: out, out: down, area: over2( w, deep - 0.12 ) }, wall );
+
+}
+
 /** Puts up a building. What a list has nothing for is left out. */
 export function built( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: CityKit ): void {
 
@@ -145,6 +160,12 @@ export function built( build: Build, bearing: Bearing, seed: number, house: Skel
 		walled( rails, r.line.slice( 1 ).flatMap( ( b, i ): Wall[] => { const a = r.line[ i ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), out: Vec = [ - ( b[ 2 ] - a[ 2 ] ) / l, 0, ( b[ 0 ] - a[ 0 ] ) / l ], off = ( p: Vec ): Vec => [ p[ 0 ] - out[ 0 ] * k.thick / 2, Math.min( a[ 1 ], b[ 1 ] ), p[ 2 ] - out[ 2 ] * k.thick / 2 ]; return l < 0.02 ? [] : [ { as: 'wall', from: off( a ), to: off( b ), thick: k.thick, out, head: [ [ 0, r.high + a[ 1 ] - Math.min( a[ 1 ], b[ 1 ] ) ], [ l, r.high + b[ 1 ] - Math.min( a[ 1 ], b[ 1 ] ) ] ] } ]; } ), k.wall );
 
 	}
-	for ( const f of house.fronts ) { const k = named( kit.fronts, f.of ); if ( k ) fronted( fronts, f, k ); }
+	for ( const f of house.fronts ) {
+
+		const k = named( kit.fronts, f.of ), room = named( kit.rooms, f.of );
+		if ( k ) fronted( fronts, f, k );
+		if ( room ) roomed( rest, f, room );
+
+	}
 
 }

@@ -12,6 +12,7 @@ import { PAINTINGS, PAINT_SAMPLES } from './china/Paints.ts';
 import { PAPERS, PAPER_SAMPLES } from './china/Papers.ts';
 import { ROOFS, ROOF_SAMPLES } from './china/Roofs.ts';
 import { STONES, STONE_SAMPLES } from './china/Stones.ts';
+import { STOREY_SAMPLES } from './china/Storeys.ts';
 import { TILES, TILE_SAMPLES } from './china/Tiles.ts';
 import { WALLS, WALL_SAMPLES } from './china/Walls.ts';
 import { WOODS, WOOD_SAMPLES } from './china/Woods.ts';
@@ -23,6 +24,7 @@ import { CITY_GLASS, CITY_GLASS_SAMPLES } from './city/Glass.ts';
 import { CITY_PLASTICS, CITY_PLASTIC_SAMPLES } from './city/Plastics.ts';
 import { CITY_BOARDS, CITY_BOARD_SAMPLES } from './city/Boards.ts';
 import { CITY_UNITS, CITY_UNIT_SAMPLES } from './city/Units.ts';
+import { CITY_FLOORS, CITY_FLOOR_SAMPLES } from './city/Floors.ts';
 import { CITY_STAIRS, CITY_STAIR_SAMPLES } from './city/Stairs.ts';
 import { COMMON } from './Common.ts';
 import { COMMON_SAMPLES } from './CommonSamples.ts';
@@ -128,6 +130,7 @@ export const TABLES = {
 	chinaMasonries: { numbers: MASONRIES, samples: MASONRY_SAMPLES },
 	chinaGables: { numbers: GABLES, samples: GABLE_SAMPLES },
 	chinaHouses: { numbers: HOUSES, samples: HOUSE_SAMPLES },
+	chinaStoreys: { numbers: HOUSES, samples: STOREY_SAMPLES },
 	chinaJoineries: { numbers: JOINERIES, samples: JOINERY_SAMPLES },
 	chinaRoofs: { numbers: ROOFS, samples: ROOF_SAMPLES },
 	chinaBamboos: { numbers: BAMBOOS, samples: BAMBOO_SAMPLES },
@@ -146,5 +149,6 @@ export const TABLES = {
 	cityPlastics: { numbers: CITY_PLASTICS, samples: CITY_PLASTIC_SAMPLES },
 	cityBoards: { numbers: CITY_BOARDS, samples: CITY_BOARD_SAMPLES },
 	cityUnits: { numbers: CITY_UNITS, samples: CITY_UNIT_SAMPLES },
+	cityFloors: { numbers: CITY_FLOORS, samples: CITY_FLOOR_SAMPLES },
 	cityStairs: { numbers: CITY_STAIRS, samples: CITY_STAIR_SAMPLES },
 } as const;

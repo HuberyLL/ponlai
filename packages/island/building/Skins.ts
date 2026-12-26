@@ -7,10 +7,10 @@
 // weatherboards, corrugated sheets, decks; each is a length of one section ( Drawn.ts ).
 //
 // A skin has a thickness, and its outer side lies in the face. What it is laid on begins behind it.
-import { type Area, type Block, type Run, type Structure, type ThinSheet, type Vec, type WallSide, boundsOf, crossingsAt, growSheet, oblongsOf, runsAt, setOut, touched, turnedTo, within } from '../../render/building.ts';
+import { type Area, type Block, type Carved, type Run, type Structure, type ThinSheet, type Vec, type WallSide, boundsOf, crossingsAt, growSheet, oblongsOf, runsAt, setOut, touched, turnedTo, within } from '../../render/building.ts';
 import { smoothstep } from '../../render/data.ts';
 import { type Member, type Strip, coarseOf, drawn, keyOf } from './Drawn.ts';
-import { type CoatedTimber, type Plane, block, jog, spot, timber, way } from './Laying.ts';
+import { type CoatedTimber, type Plane, block, carved, jog, spot, timber, way } from './Laying.ts';
 import { type Wear, bell, tinted, weathered } from './Wear.ts';
 
 /** From edge to edge. `cell`: metres between two of its points; `drips`: how dark the marks are that the rain draws from the two ends of a sill, `foot`: how dark what it splashes up. */
@@ -21,7 +21,9 @@ export interface Set { as: 'set'; name: string; block: Block; thick: number; bac
 export interface Lines { as: 'lines'; name: string; member?: Member; timber?: CoatedTimber; thick: number; shows: number; level?: boolean; most?: number; lap?: number; lean?: number; older?: number; variants?: number }
 /** Pieces whose faces have a rule of their own, by the name a trade gave it: what the mould left in concrete, stones washed bare, a cut rock's crystals. `more`: what the rule is told besides. */
 export interface Cast { as: 'cast'; name: string; rule: string; size: readonly [ number, number ]; thick: number; joint: readonly [ number, number ]; from?: 'side' | 'middle'; shift?: number; fits?: boolean; variants?: number; older?: number; more?: Readonly<Record<string, unknown>> }
-export type Skin = Spread | Set | Lines | Cast;
+/** Pebbles lying loose on what is under them, `apart` metres from one to the next. */
+export interface Strewn { as: 'strewn'; name: string; of: Carved; apart: number; size: readonly [ number, number ]; thick: number; under: Spread; variants?: number }
+export type Skin = Spread | Set | Lines | Cast | Strewn;
 /** Puts one such piece up, its middle at a place. `cut`: it is not of the size the others have. */
 export type Caster = ( s: Structure, skin: Cast, size: readonly [ number, number ], at: Vec, p: Plane, cut: boolean ) => void;
 const CASTERS = new Map<string, Caster>();
@@ -106,6 +108,19 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 
 			const l = tidy( a1 - a0, whole ? 1000 : 200 ), t = tidy( b1 - b0, whole ? 1000 : 200 );
 			if ( Math.min( l, t ) > 0.015 ) put( s, skin, [ l, t ], spot( p, ( a0 + a1 ) / 2, ( b0 + b1 ) / 2, jog( s, 0.0004 ) ), p, ! whole || Boolean( fits ) );
+
+		}
+		return;
+
+	}
+	if ( skin.as === 'strewn' ) {
+
+		const { of, apart, size, thick, under, variants = 9 } = skin, [ a0, a1, b0, b1 ] = boundsOf( face.area ), one = carved( s, skin.name, of, variants );
+		skinned( s, { ...face, at: spot( p, 0, 0, - thick ) }, under );
+		for ( let b = b0 + apart / 2; b < b1; b += apart ) for ( let a = a0 + apart / 2; a < a1; a += apart ) {
+
+			const u = a + jog( s, 0.6 * apart ), v = b + jog( s, 0.6 * apart ), k = size[ 0 ] + ( size[ 1 ] - size[ 0 ] ) * s.rng() ** 2;
+			if ( within( face.area, u, v ) > 0.3 * apart ) s.place( one, spot( p, u, v, - thick + 0.006 * k + 0.5 * thick * s.rng() ), [ jog( s, 1 ), jog( s, 0.35 ), jog( s, 1 ) ], [ jog( s, 0.4 ), 1, jog( s, 0.4 ) ], { size: k, older: jog( s, 0.2 ) } );
 
 		}
 		return;
