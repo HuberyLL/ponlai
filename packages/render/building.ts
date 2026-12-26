@@ -11,6 +11,7 @@ export { type Cane, growCane, sheafOf } from './building/Cane.ts';
 export { type Cloth, hangCloth } from './building/Cloth.ts';
 export { type Carved, growCarved } from './building/Carved.ts';
 export { type Coat, growCoat } from './building/Coat.ts';
+export { type Culm, type CulmCoat, type CulmPiece, growCulm } from './building/Culm.ts';
 export { type Paint, type Point, type Stroke, doubled, laid, ringed } from './building/Drawing.ts';
 export type { Carving, Form, Placed } from './building/Form.ts';
 export { Heap } from './building/Heap.ts';
