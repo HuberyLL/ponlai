@@ -12,7 +12,7 @@
 import type { Point } from '../Drawing.ts';
 import { type Vec, along, cross, UP } from '../../vegetation/grown/Axis.ts';
 import type { Banding, Corbelled } from './Carried.ts';
-import { type Stretch, longOf } from './Courses.ts';
+import { type Stretch } from './Courses.ts';
 import type { Corner } from './Roof.ts';
 import { type Post, type Skeleton, bones } from './Skeleton.ts';
 
@@ -24,7 +24,7 @@ export type Member = readonly [ as: MemberKind, high: number, out: number ];
 export const highOf = ( members: readonly Member[] ) => members.reduce( ( h, m ) => h + m[ 1 ], 0 );
 export const farOf = ( members: readonly Member[] ) => Math.max( ...members.map( ( m ) => m[ 2 ] ) );
 /** The line of a moulding from its foot up: how far out, how far up. `from`: how far out it begins; `steps`: how many pieces a curve is drawn in. */
-export function profileOf( members: readonly Member[], { from = members[ 0 ]?.[ 2 ] ?? 0, foot = 0, steps = 5 }: { from?: number; foot?: number; steps?: number } = {} ): Point[] {
+export function mouldingLine( members: readonly Member[], { from = members[ 0 ]?.[ 2 ] ?? 0, foot = 0, steps = 5 }: { from?: number; foot?: number; steps?: number } = {} ): Point[] {
 
 	const line: Point[] = [];
 	let x = from, y = foot;
@@ -107,7 +107,7 @@ const TUSCAN: Order = {
 	capital: { as: 'cushion', high: 0.48, round: [ [ 'torus', 0.05, 0.45 ], [ 'fillet', 0.13, 0.4 ], [ 'fillet', 0.03, 0.43 ], [ 'ovolo', 0.12, 0.54 ] ], slab: [ 0.15, 0.575 ] },
 	face: 0.4, architrave: [ [ 'fillet', 0.42, 0 ], [ 'fillet', 0.08, 0.05 ] ], frieze: { high: 0.55 }, cornice: [ [ 'reversa', 0.13, 0.13 ], [ 'fillet', 0.025, 0.16 ], [ 'fillet', 0.2, 0.48 ], [ 'fillet', 0.03, 0.51 ] ], sima: [ [ 'torus', 0.04, 0.53 ], [ 'ovolo', 0.15, 0.66 ], [ 'fillet', 0.02, 0.66 ] ], apart: 3.5,
 };
-/** The orders by their numbers: the two of the Greeks before the five that Rome handed on. */
+/** The orders by their numbers: the two old forms first, heavier than what was made of them, then the five that every later book gives. */
 export const ORDERS = {
 	/** the old temples of the west: heavy, close, wide capitals */
 	earlyDoric: { ...DORIC, name: 'earlyDoric', column: 4.3, shaft: { ...DORIC.shaft, top: 0.72, swell: 0.5, drums: 6, flutes: { count: 24, deep: 0.028, as: 'edge' } }, capital: { ...DORIC.capital, high: 0.5, round: [ [ 'fillet', 0.05, 0.36 ], [ 'slope', 0.015, 0.372 ], [ 'slope', 0.015, 0.384 ], [ 'slope', 0.05, 0.47 ], [ 'ovolo', 0.15, 0.6 ] ], slab: [ 0.22, 0.625 ] } },
@@ -220,5 +220,3 @@ export function raked( order: Order, from: Vec, to: Vec, size: number, slope: nu
 	return { bands: [ { of: nameOf( order, 'rake' ), on: [ run ], at: 0, size, rakes: true }, { of: nameOf( order, 'sima' ), on: [ run ], at: 0, size, rakes: true } ] };
 
 }
-/** Runs end to end as one, for a gutter or a plinth that has no joints over the columns. */
-export const inOne = ( runs: readonly Stretch[] ): Stretch => ( { ...runs[ 0 ], to: runs[ runs.length - 1 ].to, head: [ [ 0, runs[ 0 ].head[ 0 ][ 1 ] ], [ runs.reduce( ( s, r ) => s + longOf( r ), 0 ), runs[ 0 ].head[ 0 ][ 1 ] ] ] } );

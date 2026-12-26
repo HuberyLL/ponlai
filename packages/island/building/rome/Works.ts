@@ -32,13 +32,13 @@ export function arena( { half: [ a, b ], field, n, storeys, attic, arch, rows, s
 	all.push( bones( { walls: [ 0, 1 ].flatMap( ( k ) => ringWall( moveOut( line, () => 1.1 + 0.5 * k ), { foot: 0.35 * ( 1 - k ), high: 0.35, thick: 1.1, of: 'step' } ) ), floors: [ { as: 'floor', of: 'pavement', corners: moveOut( line, () => 0.6 ), holes: [ inner( 12 ) ], top: foot, thick: 0.3, way: [ 1, 0, 0 ] } ] } ) );
 	storeys.forEach( ( { order, high, pedestal }, k ) => {
 
-		all.push( fronted( closedLine( line ), { order, high, foot, pedestal, bay: 1000, thick: 2.2, of: 'arcade', sunk: 0.35, opens: { wide: arch.wide, high: k ? arch.high + pedestal : arch.low, foot: k ? pedestal : 0, ring: 0.75 } } ) );
+		all.push( fronted( closedLine( line ), { order, high, foot, pedestal, bay: 1000, thick: 2.2, of: 'arcade', sunk: 0.35, opens: { wide: arch.wide, high: k ? arch.high : arch.low, foot: k ? pedestal : 0, ring: 0.75 } } ) );
 		if ( ! shell ) all.push( fronted( closedLine( inner( deep ) ), { order, high, foot, bay: 1000, thick: 1.8, of: 'arcade', bare: true, opens: { wide: arch.wide * 0.85, high: arch.high, ring: 0.6 } } ) );
 		foot += high;
 		all.push( bones( { floors: [ { as: 'floor', of: 'gallery', corners: inner( 0.9 ), holes: [ inner( shell ? 4.4 : 2 * deep - 0.5 ) ], top: foot, thick: 0.8, way: [ 1, 0, 0 ] } ] } ) );
 
 	} );
-	const top = fronted( closedLine( line ), { ...attic, foot, bay: 1000, thick: 1.8, of: 'attic', flat: 0.22, sunk: 0.3, opens: { wide: 1.3, high: attic.pedestal + 4.2, foot: attic.pedestal + 2.2, rise: 0, ring: 0.5, every: [ true, false ] } } );
+	const top = fronted( closedLine( line ), { ...attic, foot, bay: 1000, thick: 1.8, of: 'attic', flat: 0.22, sunk: 0.3, opens: { wide: 1.6, high: 2, foot: attic.pedestal + 1.9, rise: 0, ring: 0.5, every: [ true, false ] } } );
 	// ( windows stand in every other bay; under the last cornice are the brackets that carried the masts of the awning )
 	const d = columnFor( attic.order, attic.high - attic.pedestal );
 	top.walls = top.walls.map( ( w, i ) => i % 2 ? { ...w, holes: [] } : w );
@@ -78,7 +78,7 @@ export function theatre( { orchestra, rows, rise, stage, wall, storeys, crown }:
 	storeys.forEach( ( { order, high: h, pedestal }, level ) => {
 
 		const d = columnFor( order, h - pedestal ), stand = ( x0: number, x1: number, z: number, n: number, more: Partial<Parameters<typeof fronted>[ 1 ]> ) => fronted( [ flat( [ x0, z ], [ x1, z ] ) ], { order, high: h, foot: y, pedestal, bay: ( x1 - x0 ) / n, thick: 1.4, of: 'stage front', d, ...more } );
-		const niche = ( wide: number, high: number, every?: readonly boolean[] ) => ( { wide, high: pedestal + high, foot: pedestal + 0.25, ring: 0.3, every } );
+		const niche = ( wide: number, high: number, every?: readonly boolean[] ) => ( { wide, high, foot: pedestal + 0.25, ring: 0.3, every } );
 		for ( const [ x0, x1 ] of [ [ - w / 2 + 0.6, - 0.38 * w ], [ - 0.22 * w, - 0.08 * w ], [ 0.08 * w, 0.22 * w ], [ 0.38 * w, w / 2 - 0.6 ] ] ) all.push( stand( x0, x1, zw - 0.5, 3, { sunk: - 0.35, opens: niche( 1.15, 0.52 * ( h - pedestal ), [ false, true, false ] ) } ) );
 		doors.forEach( ( x, k ) => {
 
@@ -119,7 +119,7 @@ export function aqueduct( tiers: readonly Tier[], { channel, ground = () => 0, w
 			for ( let k = 0; k <= n; k ++ ) {
 
 				// ( each course of its head a little further back, up to the face of the pier )
-				if ( k && k < n ) for ( let j = 0; j < 5; j ++ ) { const y = j ? waters.high + ( j - 1 ) * 0.5 : 0, q = 1 - 0.22 * j, w = piers / 2 * ( j ? q : 1 ), tip = thick / 2 + waters.out * q; walls.push( ...shifted( [ flat( [ c - w, thick / 2 - 0.3 ], [ c, tip ], 0.02, y ), flat( [ c, tip ], [ c + w, thick / 2 - 0.3 ], 0.02, y ) ], - 0.01, 0.8, - 1 ).map( ( r ) => walledAs( { ...r, head: head( j ? 0.5 : waters.high ) }, 'arches' ) ) ); }
+				if ( k && k < n ) for ( let j = 0; j < 5; j ++ ) { const y = j ? waters.high + ( j - 1 ) * 0.5 : 0, q = 1 - 0.22 * j, w = piers / 2, tip = thick / 2 + waters.out * q; walls.push( ...shifted( [ flat( [ c - w, thick / 2 - 0.1 ], [ c, tip ], 0.02, y ), flat( [ c, tip ], [ c + w, thick / 2 - 0.1 ], 0.02, y ) ], - 0.01, 0.8, - 1 ).map( ( r ) => walledAs( { ...r, head: head( j ? 0.5 : waters.high ) }, 'arches' ) ) ); }
 				c += piers + ( spans[ k ] ?? 0 );
 
 			}

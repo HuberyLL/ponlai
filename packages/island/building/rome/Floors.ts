@@ -41,7 +41,7 @@ const PLATES: FloorKit = { slab: { look: marble.cut }, cover: { as: 'set', name:
 const FIELD: FloorKit = { slab: { look: { ...marble.cut, skin: { ...marble.cut.skin, beds: [ [ 0.56, 0.51, 0.42 ], [ 0.52, 0.47, 0.385 ] ] } } } };
 
 /** The panels of a dome with an open eye: twenty-eight to a ring, five rings, plain over them; and those of a barrel, eight-sided. */
-const DOME: CofferKit = { as: 'coffers', stone: { ...ROME_WALLS.concrete, fine: 0.018 }, plain: { ...ROME_WALLS.concrete, fine: 0.02 }, across: 28, rows: 5, upto: 0.66, shape: 'square', rib: 0.2, steps: 4, deep: 0.16, thick: 1.1, variants: 2 }, BARREL: CofferKit = { ...DOME, across: 6, rows: 5, upto: 1, shape: 'octagon', rib: 0.12, steps: 3, deep: 0.2, thick: 1.1 };
+const DOME: CofferKit = { as: 'coffers', stone: { ...ROME_WALLS.concrete, fine: 0.018 }, plain: { ...ROME_WALLS.concrete, fine: 0.02 }, across: 28, rows: 5, upto: 0.66, shape: 'square', rib: 0.2, steps: 4, deep: 0.16, thick: 0.8, variants: 2 }, BARREL: CofferKit = { ...DOME, across: 6, rows: 5, upto: 1, shape: 'octagon', rib: 0.12, steps: 3, deep: 0.2, thick: 1.1 };
 
 /** Where two barrels go through one another: cast on boards, whose lines it keeps. */
 const GROIN: VaultKit = { stone: { ...ashlar, surface: ROME_WALLS.concrete.surface, skin: ROME_WALLS.concrete.skin, marks: [], size: [ 2.6, 0.45, 0.4 ], fine: 0.01 }, bed: { ...ROME_WALLS.bed, fine: 0.02 }, joint: 0.012, back: 0.008, long: [ 0.7, 1, 1.3 ], loose: [ 0.002, 0.004, 0.003 ] };

@@ -95,7 +95,7 @@ export function greatRotunda( { order = ORDERS.corinthian, d = 1.5, high = 14.15
 		// ( two columns before every niche, and their beam all the way round )
 		...[ 45, 90, 135, 180, 225, 270, 315 ].flatMap( ( a ) => [ - 1, 1 ].map( ( e ) => { const w = a * Math.PI / 180 + e * 1.7 / inside; return bones( { posts: [ { of: order.name, foot: [ inside * Math.sin( w ), foot, inside * Math.cos( w ) ], head: [ inside * Math.sin( w ), foot + 10.7, inside * Math.cos( w ) ], radius: 0.55, corner: false, way: [ Math.cos( w ), 0, - Math.sin( w ) ] } ] } ); } ) ),
 		bones( { vaults: [ { as: 'dome', of: 'coffered', corners: about( inside, 48 ), spring: inside + foot, rise: inside, thick: 1.4, open: Math.acos( eye / inside ) / ( Math.PI / 2 ) } ] } ),
-		...rings, bones( { vaults: [ { as: 'dome', of: 'dome cover', corners: about( inside - 3.1, 48 ), spring: drum + 4.6, rise: 2 * inside + foot + 1.3 - drum - 4.6, thick: 0.3, open: 1 - ( eye / ( inside - 3.1 ) ) ** 1 * 0.62, seen: 'outside' } ] } ),
+		...rings, bones( { vaults: [ { as: 'dome', of: 'dome cover', corners: about( inside - 2.8, 48 ), spring: drum + 4.6, rise: 2 * inside + foot + 1.3 - drum - 4.6, thick: 0.3, open: 1 - ( eye / ( inside - 2.8 ) ) ** 1 * 0.62, seen: 'outside' } ] } ),
 	);
 
 }

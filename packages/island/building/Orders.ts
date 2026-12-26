@@ -5,7 +5,7 @@
 // form drawn for a column one metre thick at its foot and laid as large as the skeleton says. So the same
 // capital serves a porch and a temple, and the mouldings of any order run along a wall, round a drum, up a
 // gable or round a base without being drawn anew.
-import { type Carved, type Member, type Order, type Placed, type Point, type Post, type Stretch, type Structure, type Vec, alongRun, farOf, highOf, longOf, profileOf, swelling } from '../../render/building.ts';
+import { type Carved, type Member, type Order, type Placed, type Point, type Post, type Stretch, type Structure, type Vec, alongRun, farOf, highOf, longOf, mouldingLine, swelling } from '../../render/building.ts';
 import { X, Y, carved, from, jog, leaned } from './Laying.ts';
 
 export type Stone = Omit<Carved, 'form'>;
@@ -117,13 +117,13 @@ export const capitalOf = ( order: Order, square?: readonly [ number, number ], c
 	if ( square ) {
 
 		// ( a flat post has the mouldings of the pad, however rich the round one's capital is: leaves lie flat on it )
-		const base = 0.5 * narrow, line = profileOf( as === 'leaves' ? [ [ 'torus', 0.05, 0.05 ], [ 'fillet', 0.7, 0 ], [ 'cavetto', 0.24, 0.14 ], [ 'fillet', 0.02, 0.15 ] ] : round.map( ( [ kind, h, o ] ): Member => [ kind, h, o - base ] ) ), cap: Placed[] = squared( [ ...line, [ line[ line.length - 1 ][ 0 ], top ] ], square );
+		const base = 0.5 * narrow, line = mouldingLine( as === 'leaves' ? [ [ 'torus', 0.05, 0.05 ], [ 'fillet', 0.7, 0 ], [ 'cavetto', 0.24, 0.14 ], [ 'fillet', 0.02, 0.15 ] ] : round.map( ( [ kind, h, o ] ): Member => [ kind, h, o - base ] ) ), cap: Placed[] = squared( [ ...line, [ line[ line.length - 1 ][ 0 ], top ] ], square );
 		const flat = as === 'leaves' ? [ - 1, 1 ].flatMap( ( q ) => [ [ - 0.72, 0.36, 0.05 ], [ 0, 0.36, 0.05 ], [ 0.72, 0.36, 0.05 ], [ - 0.36, 0.66, 0.05 ], [ 0.36, 0.66, 0.05 ] ].map( ( [ u, h, y ] ): Placed => ( { form: { kind: 'joined', of: acanthus( 0, y, h, 0.32 * square[ 0 ], 0.09 ), soft: 0.004 }, at: [ u * square[ 0 ], 0, q * square[ 1 ] ], turn: [ 0, - q * QUARTER, 0 ] } ) ) ) : [];
 		return [ ...cap, ...flat, slab( [ 2 * square[ 0 ] + 2 * ( half - base ), thick, 2 * square[ 1 ] + 2 * ( half - base ) ], [ 0, high - thick / 2, 0 ] ) ];
 
 	}
-	if ( as === 'cushion' ) return [ turnedUp( profileOf( round.slice( 0, 1 ) ), 0, flutes ), turnedUp( profileOf( round.slice( 1 ), { from: round[ 0 ][ 2 ], foot: round[ 0 ][ 1 ] - 0.002 } ) ), ...top - up > 0.004 ? [ turnedUp( [ [ round[ round.length - 1 ][ 2 ] - 0.02, up - 0.01 ], [ round[ round.length - 1 ][ 2 ] - 0.02, top + 0.01 ] ] ) ] : [], slab( [ 2 * half, thick, 2 * half ], [ 0, high - thick / 2, 0 ] ) ];
-	const bell = turnedUp( profileOf( round ) );
+	if ( as === 'cushion' ) return [ turnedUp( mouldingLine( round.slice( 0, 1 ) ), 0, flutes ), turnedUp( mouldingLine( round.slice( 1 ), { from: round[ 0 ][ 2 ], foot: round[ 0 ][ 1 ] - 0.002 } ) ), ...top - up > 0.004 ? [ turnedUp( [ [ round[ round.length - 1 ][ 2 ] - 0.02, up - 0.01 ], [ round[ round.length - 1 ][ 2 ] - 0.02, top + 0.01 ] ] ) ] : [], slab( [ 2 * half, thick, 2 * half ], [ 0, high - thick / 2, 0 ] ) ];
+	const bell = turnedUp( mouldingLine( round ) );
 	if ( as === 'leaves' ) return [ bell, ...leaves( high, thick, corners ?? false ), ...hollowSlab( top, thick, half ) ];
 	if ( corners || corner ) return [ bell, turnedUp( [ [ 0.46, up - 0.01 ], [ 0.46, top + 0.01 ] ] ), ...fourScrolls( top, 0.25, 0.86, 0.09 ), ...hollowSlab( top, thick, 1.2 * half ) ];
 	return [ bell, ...twoScrolls( up - 0.02, top ), slab( [ 2 * half, thick, 2 * half - 0.06 ], [ 0, high - thick / 2, 0 ] ) ];
@@ -133,8 +133,8 @@ export const capitalOf = ( order: Order, square?: readonly [ number, number ], c
 export const baseOf = ( order: Order, square?: readonly [ number, number ] ): Placed[] => once( order, `foot ${ square ?? '' }`, () => {
 
 	const { plinth, round } = order.base!, high = plinth?.[ 0 ] ?? 0, half = plinth?.[ 1 ] ?? 0;
-	if ( square ) return [ ...plinth ? [ slab( [ 2 * square[ 0 ] + 2 * half - 1, high, 2 * square[ 1 ] + 2 * half - 1 ], [ 0, high / 2, 0 ] ) ] : [], ...squared( profileOf( round.map( ( [ kind, h, o ] ): Member => [ kind, h, o - 0.5 ] ), { foot: high } ), square ) ];
-	return [ ...plinth ? [ slab( [ 2 * half, high, 2 * half ], [ 0, high / 2, 0 ] ) ] : [], turnedUp( profileOf( round, { foot: high } ) ) ];
+	if ( square ) return [ ...plinth ? [ slab( [ 2 * square[ 0 ] + 2 * half - 1, high, 2 * square[ 1 ] + 2 * half - 1 ], [ 0, high / 2, 0 ] ) ] : [], ...squared( mouldingLine( round.map( ( [ kind, h, o ] ): Member => [ kind, h, o - 0.5 ] ), { foot: high } ), square ) ];
+	return [ ...plinth ? [ slab( [ 2 * half, high, 2 * half ], [ 0, high / 2, 0 ] ) ] : [], turnedUp( mouldingLine( round, { foot: high } ) ) ];
 
 } );
 
@@ -162,9 +162,9 @@ export function ordered( s: Structure, { foot, head, radius, wide, way = X, of: 
 export function pedestalled( s: Structure, { foot, head, radius, wide = [ radius, radius ], way = X, of: name = 'pedestal' }: Post, { stone, base, cap, size = 1, variants = 2 }: PedestalKit ): void {
 
 	const high = ( head[ 1 ] - foot[ 1 ] ) / size, half = [ tidy( wide[ 0 ] / size ), tidy( wide[ 1 ] / size ) ] as const, low = highOf( base ), top = highOf( cap ), room = tidy( high - low - top - 0.004 ), put = ( part: string, of: Placed[], y: number ) => s.place( carved( s, `${ name } ${ part }`, { ...stone, form: { kind: 'joined', of, soft: 0.003 } }, variants ), from( foot, Y, y * size ), way, Y, { size, older: jog( s, 0.1 ) } );
-	if ( low ) put( 'base', squared( profileOf( base ), half ), 0 );
+	if ( low ) put( 'base', squared( mouldingLine( base ), half ), 0 );
 	put( 'die', [ slab( [ 2 * half[ 0 ], room, 2 * half[ 1 ] ], [ 0, room / 2, 0 ] ) ], low + 0.002 );
-	if ( top ) put( 'cap', squared( profileOf( cap, { from: 0 } ), half ), high - top );
+	if ( top ) put( 'cap', squared( mouldingLine( cap, { from: 0 } ), half ), high - top );
 
 }
 
@@ -172,7 +172,7 @@ export function pedestalled( s: Structure, { foot, head, radius, wide = [ radius
 function sectionOf( order: Order, part: OrderBand[ 'part' ], both: boolean ): Point[] {
 
 	const { face } = order, raking = part === 'rake', members: readonly Member[] = part === 'architrave' ? order.architrave : part === 'frieze' ? [ [ 'fillet', order.frieze.high, 0 ] ] : part === 'sima' ? order.sima : raking ? cornerOf( order ) : order.cornice;
-	const line = profileOf( members, { from: part === 'sima' ? members[ 0 ][ 2 ] : undefined, foot: raking ? - highOf( members ) : 0 } ).map( ( [ o, y ] ): Point => [ tidy( face + o ), tidy( y ) ] ), [ low, top ] = [ line[ 0 ][ 1 ], line[ line.length - 1 ][ 1 ] ];
+	const line = mouldingLine( members, { from: part === 'sima' ? members[ 0 ][ 2 ] : undefined, foot: raking ? - highOf( members ) : 0 } ).map( ( [ o, y ] ): Point => [ tidy( face + o ), tidy( y ) ] ), [ low, top ] = [ line[ 0 ][ 1 ], line[ line.length - 1 ][ 1 ] ];
 	if ( both && ( part === 'architrave' || part === 'frieze' ) ) return [ ...line, ...line.map( ( [ z, y ] ): Point => [ - z, y ] ).reverse() ];
 	// ( a cornice goes in under the roof; a gutter is no thicker than it must be )
 	const back = part === 'sima' ? face + farOf( order.cornice ) - 0.2 : raking ? 0 : - face;
@@ -189,7 +189,7 @@ export function entabled( s: Structure, name: string, kit: OrderBand | MouldBand
 	const { stone, long: most = 5, variants = 2 } = kit, order = kit.as === 'order' ? kit.of : null, part = kit.as === 'order' ? kit.part : null, owner = order ?? kit, half = kit.as === 'moulding' ? tidy( runs[ 0 ].thick / 2 / size ) : 0, key = `${ part } ${ inside } ${ half }`;
 	let all = WHOLE.get( owner );
 	if ( ! all ) WHOLE.set( owner, all = new Map() );
-	const line = all.get( key ) ?? ( kit.as === 'order' ? sectionOf( kit.of, kit.part, inside ) : [ ...profileOf( kit.members ).map( ( [ o, y ] ): Point => [ tidy( half + o ), tidy( y ) ] ), [ tidy( half - kit.deep ), tidy( highOf( kit.members ) ) ] as Point, [ tidy( half - kit.deep ), 0 ] as Point ] ), face = order?.face ?? half;
+	const line = all.get( key ) ?? ( kit.as === 'order' ? sectionOf( kit.of, kit.part, inside ) : [ ...mouldingLine( kit.members ).map( ( [ o, y ] ): Point => [ tidy( half + o ), tidy( y ) ] ), [ tidy( half - kit.deep ), tidy( highOf( kit.members ) ) ] as Point, [ tidy( half - kit.deep ), 0 ] as Point ] ), face = order?.face ?? half;
 	all.set( key, line );
 	const n = runs.length, far = Math.max( ...line.map( ( p ) => Math.abs( p[ 0 ] ) ) ), meets = ( a: Stretch, b: Stretch ) => Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 1 ] - b.from[ 1 ], a.to[ 2 ] - b.from[ 2 ] ) < 0.01, closed = n > 1 && meets( runs[ n - 1 ], runs[ 0 ] ), teeth = part === 'cornice' && order?.teeth || [];
 	/** the tangent of half the turn from one stretch to the next, more than 0 where the outside is further round */
