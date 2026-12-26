@@ -24,9 +24,11 @@ const SPECIES = {
 	// so heavy that it sinks: polished with rushes and wax
 	rosewood: wood( [ 0.34, 0.16, 0.07 ], [ 0.115, 0.032, 0.017 ], [ 0.17, 0.055, 0.028 ], [ 0.03, 0.01, 0.007 ], { late: 0.4, proud: 0.4, streaks: 0.9, fibres: 180, gloss: 0.3, shine: 0.5 } ),
 } as const;
-const MATERIALS: Record<string, PartMaterial> = { ...Object.fromEntries( Object.entries( SPECIES ).flatMap( ( [ name, [ side, end ] ] ) => [ [ name, kept( side ) ], [ `${ name }End`, end ] ] ) ), stone: COMMON.materials.stone, clay: COMMON.materials.clay };
+/** Wood with something soaked into it: an earth red that was brushed on long ago and has gone dull. */
+const STAINED = { washed: wood( [ 0.27, 0.128, 0.072 ], [ 0.17, 0.07, 0.04 ], [ 0.24, 0.112, 0.064 ], [ 0.055, 0.022, 0.013 ], { late: 0.16, streaks: 0.5 } ) } as const;
+const MATERIALS: Record<string, PartMaterial> = { ...Object.fromEntries( Object.entries( { ...SPECIES, ...STAINED } ).flatMap( ( [ name, [ side, end ] ] ) => [ [ name, kept( side ) ], [ `${ name }End`, end ] ] ) ), stone: COMMON.materials.stone, clay: COMMON.materials.clay };
 
-const of = ( name: keyof typeof SPECIES ) => ( { wood: name, end: `${ name }End` } );
+export const of = ( name: keyof typeof SPECIES | keyof typeof STAINED ) => ( { wood: name, end: `${ name }End` } );
 export const PIECE: Timber = { ...JOINER, ...of( 'fir' ) };
 /** A squared beam with the heart of its tree inside it: the thicker it is, the greater the tree. */
 export function beamOf( long: number, high: number, wide: number, n: Timber = PIECE ): Timber {

@@ -36,6 +36,8 @@ export interface Side {
 	sweep: Sweep;
 	/** how much higher the posts of a corner stand than the middle ones, and over how far from the corner that is lost again, metres */
 	lifted: { corner: number; over: number };
+	/** one row of rafters carries the eave, and not a second that reaches out over the first */
+	single?: boolean;
 }
 
 const RUNS = new WeakMap<Rise, ( d: number ) => number>();

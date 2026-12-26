@@ -42,6 +42,9 @@ export const carved = ( s: Structure, name: string, whole: Carved, variants: num
 export const block = ( s: Structure, name: string, whole: Block, variants: number ) => { const n = seenBy( s, whole ); return s.kind( name, [ ...n.size ], variants, ( mesh, own ) => growBlock( mesh, n, own ), n ); };
 /** Timber with a coat on it: its form and what is carved on it are the timber's, everything else is the coat's. A list of materials changes a whole house's wood by giving its timbers one. */
 export interface CoatedTimber extends Timber { coat?: Omit<Carved, 'form'> }
+/** What a list may do to its wood: lay a coat on it, or take another wood. */
+export type Finish = Omit<Carved, 'form'> | Pick<Timber, 'wood' | 'end'>;
+export const treated = <T extends Timber>( n: T, finish: Finish ): T => ( 'wood' in finish ? { ...n, ...finish } : coatedIn( n, finish ) );
 export const coatedIn = <T extends Timber>( n: T, coat: Omit<Carved, 'form'> ): T => ( { ...n, coat } );
 export const timber = ( s: Structure, name: string, one: CoatedTimber, variants: number, long = one.size[ 0 ] ) => {
 

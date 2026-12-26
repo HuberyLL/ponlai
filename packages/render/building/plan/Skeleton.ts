@@ -45,8 +45,8 @@ export interface FramePlan {
 	steps: ReadonlyArray<readonly [ number, number ]>;
 	purlin: number;
 	beam: { high: number; wide: number };
-	/** how far the eave hangs out over the posts' axes; how much of what is beyond the purlin lies flatter, and how steep that is */
-	eave: { out: number; flatter?: { share: number; slope: number } };
+	/** how far the eave hangs out over the posts' axes; how much of what is beyond the purlin lies flatter, and how steep that is; whether one row of rafters carries all of it */
+	eave: { out: number; flatter?: { share: number; slope: number }; single?: boolean };
 	closing: Closing;
 	sweep?: Sweep;
 	cover: number;
@@ -89,7 +89,7 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 	const { corners, bays, posts: { high, radius, lift = 0, lean = 0, inner = false }, tie, brackets, seat, purlin, beam, closing, sweep = { out: 0, up: 0, reach: 0 }, cover, floor, fills, wall } = plan;
 	const out: Skeleton = { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [] }, n = corners.length, ground = from + floor.high, level = ground + high, rise = riseOf( plan ), height = heightOf( rise ), eave = level + ( brackets?.high ?? seat );
 	const shortest = Math.min( ...bays.map( sum ) ), over = shortest / 2, liftAt = ( far: number ) => lift * Math.max( 0, 1 - far / over ) ** 2;
-	const sides = roofOver( corners, eave, rise, closing, sweep, { corner: lift, over } ), gabled = closing.as === 'gables';
+	const sides = roofOver( corners, eave, rise, closing, sweep, { corner: lift, over } ).map( ( side ): Side => ( { ...side, single: plan.eave.single } ) ), gabled = closing.as === 'gables';
 	const depths = rise.filter( ( [ d ] ) => d >= - ( brackets?.reach ?? 0 ) - 1e-6 ).map( ( [ d ] ) => d );
 	out.roofs.push( { sides, closing: closing.as, purlins: depths, thick: cover } );
 

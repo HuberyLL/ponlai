@@ -41,7 +41,7 @@ export const NANCHAN: FramePlan = {
 	brackets: { high: 95 * PART, reach: 47 * PART, purlin: 12 * PART, between: [ none( 3 ), none( 3 ), none( 3 ), none( 3 ) ] }, seat: 0,
 	// (a purlin over the wall between the first two of the survey: the line from the outermost to the second is straight)
 	steps: [ [ 47 * PART, 15.2 * PART ], [ 150 * PART, 48.6 * PART ], [ 150 * PART, 66.2 * PART ] ], purlin: 0.33, beam: { high: 0.44, wide: 0.3 },
-	eave: { out: 2.34 }, closing: { as: 'both', upto: 2.27, over: 0.12 }, sweep: { out: 0.12, up: 0.22, reach: 150 * PART }, cover: 0.26,
+	eave: { out: 2.34, single: true }, closing: { as: 'both', upto: 2.27, over: 0.12 }, sweep: { out: 0.12, up: 0.22, reach: 150 * PART }, cover: 0.26,
 	floor: { high: 1.1, out: 1.75, steps: { count: 7, tread: 0.32, bays: [ 1 ] } },
 	fills: [ [ 'window', 'boards', 'window' ], all( 3, 'wall' ), all( 3, 'wall' ), all( 3, 'wall' ) ], wall: { thick: 0.9, out: 0.45, sill: 1.35, clear: true },
 };

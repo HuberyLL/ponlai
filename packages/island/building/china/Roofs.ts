@@ -4,15 +4,15 @@
 // Where it lies the skeleton says ( packages/render/building/plan ); what it is made of, a `RoofKit`. Nothing
 // here knows a house.
 import { type Bar, type Carved, type Form, type Layer, type Loose, type Point, type Side, type Skeleton, type Structure, type Timber, type Vec, crossed, edgesOf, frameOf, lapped, levelOn, onSide, raftersOf, rowOn, strung, tipOf, trackOf } from '../../../render/building.ts';
-import { type CoatedTimber, type Sample, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
+import { type CoatedTimber, type Finish, type Sample, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
 import { FIRED } from '../Making.ts';
 import { NANCHAN, courtHouse, pavilion, turned } from './Houses.ts';
 import { TILES, type TileSet } from './Tiles.ts';
 import { WOODS, beamOf } from './Woods.ts';
 
 /** The timbers of a roof, each in the wood and the finish it is to have; their sizes come from the house. */
-/** The wood of a roof and of the frame under it; `bracket`: the coat of what stands between the two. */
-export interface RoofWood { round: Timber; square: Timber; board: Timber; strip: Timber; purlin: Timber; post: Timber; bracket?: Omit<Carved, 'form'> }
+/** The wood of a roof and of the frame under it; `bracket`: what is done to the wood that stands between the two. */
+export interface RoofWood { round: Timber; square: Timber; board: Timber; strip: Timber; purlin: Timber; post: Timber; bracket?: Finish }
 /** What stands on a line where two sides meet, layer over layer from the tops of the tiles: the masonry that fills it, flat courses with a rounder or a taller one between them, the round tiles on its crest; what the ends of a long one are shut with. */
 export interface RidgeKit { core: Carved; flat: Carved; bull: Carved; high: number; ends?: Carved }
 export interface RoofKit { set: TileSet; wood: RoofWood; hip: RidgeKit; ridge: RidgeKit; beasts?: { file: readonly Carved[]; horned: Carved; size: number }; finial?: { part: Carved; size: number } }
@@ -43,7 +43,7 @@ function poles( s: Structure, name: string, n: Timber, r: number, a: Vec, b: Vec
 const BOARD = 0.02, STRIP = 0.045, CLAY = 0.11;
 export function layersOf( side: Side, D: number ) {
 
-	const F = 0.92 * D, tip = tipOf( side ), over = D + BOARD, edge = over + F + BOARD + STRIP, within = over + CLAY;
+	const F = side.single ? 0 : 0.92 * D, tip = tipOf( side ), over = D + BOARD, edge = over + ( F && F + BOARD ) + STRIP, within = over + CLAY;
 	return { F, over, edge, bed: ( d: number ) => { const t = Math.max( 0, Math.min( 1, ( d - tip ) / 0.9 ) ); return edge + ( within - edge ) * t * t * ( 3 - 2 * t ); } };
 
 }
@@ -51,12 +51,12 @@ export function layersOf( side: Side, D: number ) {
 /** The timbers under one side: what one sees from below. */
 function timbered( s: Structure, side: Side, depths: readonly number[], D: number, wood: RoofWood ): void {
 
-	const tip = tipOf( side ), { F, over } = layersOf( side, D ), brk = tip + ( depths[ 0 ] - tip ) / 3, inner = depths.filter( ( d ) => d > depths[ 0 ] + 1e-6 && d < side.top + 1e-6 ), lines = [ brk, ...inner ], beam = D;
+	const tip = tipOf( side ), { F, over, edge } = layersOf( side, D ), brk = side.single ? tip + 0.04 : tip + ( depths[ 0 ] - tip ) / 3, inner = depths.filter( ( d ) => d > depths[ 0 ] + 1e-6 && d < side.top + 1e-6 ), lines = [ brk, ...inner ], beam = D;
 	const lift = ( p: Vec, by: number ): Vec => [ p[ 0 ], p[ 1 ] + by, p[ 2 ] ];
 	for ( const { foot, head, tip: end, step: k } of raftersOf( side, { lines, apart: 2 * D, beam } ) ) {
 
 		poles( s, 'rafter', wood.round, D / 2, lift( foot, D / 2 ), lift( head, D / 2 ), { by: 0.1, variants: 5 } );
-		if ( ! end || k ) continue;
+		if ( ! end || k || side.single ) continue;
 		// (the square one on it goes further out and lies flatter: behind, it is cut to a long wedge)
 		const at = lift( foot, over ), l = step( far( foot, end ), 0.03 ), bend = 0.16, back = F / Math.tan( bend );
 		s.place( timber( s, 'flying rafter', cutOut( wood.square, 'flying', [ l, F ], [ [ - back, F ], [ - back, F - 0.006 ], [ 0, 0 ], [ l, 0 ], [ l, F ] ], F ), 5 ), at, [ end[ 0 ] - foot[ 0 ], end[ 1 ] - foot[ 1 ], end[ 2 ] - foot[ 2 ] ], Y, { older: jog( s, 0.12 ) } );
@@ -64,23 +64,27 @@ function timbered( s: Structure, side: Side, depths: readonly number[], D: numbe
 	}
 	const board: Layer = { unit: ( l ) => timber( s, 'roof board', { ...wood.board, size: [ step( l, 0.05 ), BOARD, 0.158 ] }, 3 ), long: 0.75, stagger: true, over: 0, loose: [ 0.001, 0.001, 0.001, 0.002, 0.004, 0.2 ] };
 	crossed( s, side, { from: brk - 0.02, to: side.top - 0.02, every: 0.16, bed: D + BOARD / 2 }, board );
-	crossed( s, side, { from: tip + 0.02, to: brk + 0.16, every: 0.16, bed: over + F + BOARD / 2 }, board );
+	if ( ! side.single ) crossed( s, side, { from: tip + 0.02, to: brk + 0.16, every: 0.16, bed: over + F + BOARD / 2 }, board );
 	const along = ( d: number, off: number, layer: Partial<Layer> & Pick<Layer, 'unit'> ) => strung( s, levelOn( side, d, off, 0.08 ), Y, [ { long: 0.5, over: 0, loose: [ 0, 0.001, 0.0005, 0.001, 0.003, 0.15 ], ...layer } ] );
 	// the small strip on the round rafters' ends, the board that shuts the gaps between the square ones, the great strip on theirs
 	const strip = ( name: string, high: number, deep: number ) => ( l: number ) => timber( s, name, { ...wood.strip, size: [ step( l + 0.004, 0.02 ), high, deep ] }, 3 );
-	along( brk + 0.03, D + 0.013, { unit: strip( 'small strip', 0.026, 0.8 * D ) } );
-	along( brk + 0.05, over + F / 2, { unit: strip( 'stop', F, 0.018 ) } );
-	along( tip + 0.05, over + F + BOARD + STRIP / 2 - 0.002, { unit: strip( 'great strip', STRIP, 0.07 ) } );
+	if ( ! side.single ) {
+
+		along( brk + 0.03, D + 0.013, { unit: strip( 'small strip', 0.026, 0.8 * D ) } );
+		along( brk + 0.05, over + F / 2, { unit: strip( 'stop', F, 0.018 ) } );
+
+	}
+	along( tip + 0.05, edge - STRIP / 2 - 0.002, { unit: strip( 'great strip', STRIP, 0.07 ) } );
 
 }
 
 /** The two beams on a hip, one over the other, each with its end cut. */
 function cornered( s: Structure, side: Side, depths: readonly number[], D: number, wood: RoofWood ): void {
 
-	const tip = tipOf( side ), brk = tip + ( depths[ 0 ] - tip ) / 3, first = depths.find( ( d ) => d > depths[ 0 ] + 1e-6 )!, all = depths.filter( ( d ) => d > first + 1e-6 && d < side.top + 1e-6 );
+	const tip = tipOf( side ), brk = side.single ? tip : tip + ( depths[ 0 ] - tip ) / 3, first = depths.find( ( d ) => d > depths[ 0 ] + 1e-6 )!, all = depths.filter( ( d ) => d > first + 1e-6 && d < side.top + 1e-6 );
 	const at = ( d: number ) => { const line = edgesOf( { ...side, top: Math.max( tip + 0.01, d ) } ).hips[ 0 ]!; return line[ line.length - 1 ]; }, lay = ( name: string, a: Vec, b: Vec, line: ( l: number ) => Point[], thick: number ) => { const l = far( a, b ); s.place( timber( s, name, cutOut( wood.square, name, [ l ], line( l ), thick ), 2 ), a, [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], Y ); };
 	lay( 'hip beam', at( first ), at( brk ), ( l ) => { const e = l + 2 * D, t = 0.95 * D, h = - 2 * D; return [ [ - 0.3, t ], [ - 0.3, h ], [ e - 1.6 * D, h ], [ e - 1.2 * D, h + 0.35 * D ], [ e - 0.75 * D, h + 0.45 * D ], [ e - 0.55 * D, h + 0.95 * D ], [ e - 0.15 * D, h + 1.15 * D ], [ e, h + 1.7 * D ], [ e, t ] ]; }, 2 * D );
-	lay( 'upper hip beam', at( brk + 0.75 * ( first - brk ) ), at( tip ), ( l ) => { const e = l + 1.2 * D; return [ [ 0, 1.6 * D ], [ 0, 0.95 * D ], [ e - 1.1 * D, 0.95 * D ], [ e - 0.3 * D, 1.15 * D ], [ e, 1.5 * D ], [ e, 2.55 * D ], [ 0.4, 2.55 * D ] ]; }, 1.9 * D );
+	if ( ! side.single ) lay( 'upper hip beam', at( brk + 0.75 * ( first - brk ) ), at( tip ), ( l ) => { const e = l + 1.2 * D; return [ [ 0, 1.6 * D ], [ 0, 0.95 * D ], [ e - 1.1 * D, 0.95 * D ], [ e - 0.3 * D, 1.15 * D ], [ e, 1.5 * D ], [ e, 2.55 * D ], [ 0.4, 2.55 * D ] ]; }, 1.9 * D );
 	let below = first;
 	for ( const d of all ) { lay( 'inner hip beam', at( below ), at( d ), ( l ) => [ [ - 0.1, D ], [ - 0.1, - 1.2 * D ], [ l + 0.05, - 1.2 * D ], [ l + 0.05, D ] ], 2 * D ); below = d; }
 
@@ -256,7 +260,7 @@ export function roofed( s: Structure, skeleton: Skeleton, D: number, kit: RoofKi
 /** The posts, ties and beams that carry a roof, plain and square. `tie`: makes the ties, where these are not of plain wood. */
 export function framedIn( s: Structure, { posts, bars }: Skeleton, wood: RoofWood, tie?: ( long: number, high: number, wide: number ) => Carved ): void {
 
-	const beam: CoatedTimber = { ...wood.square, coat: ( wood.post as CoatedTimber ).coat };
+	const beam: CoatedTimber = { ...wood.square, wood: wood.post.wood, end: wood.post.end, coat: ( wood.post as CoatedTimber ).coat };
 	for ( const { foot, head, radius } of posts ) poles( s, 'post', wood.post, radius, foot, head, { up: Z, variants: 2 } );
 	for ( const { as, from: a, to: b, high, wide } of bars ) if ( as === 'tie' || as === 'beam' || as === 'strut' ) s.place( as === 'tie' && tie ? carved( s, as, tie( step( far( a, b ), 0.02 ), high, wide ), 1 ) : timber( s, as, beamOf( far( a, b ), high, wide, beam ), 2 ), between( a, b ), [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], as === 'strut' ? Z : Y );
 
