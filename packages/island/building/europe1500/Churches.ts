@@ -9,7 +9,7 @@ import { runsOn } from './Palaces.ts';
 
 const { corinthian, ionic } = ORDERS;
 /** One storey of a front: how wide and high it is, how thick a flat column of its order; where those stand, from the middle to the right ( the left is the same ); how wide its middle part is and how far that stands forward; what opens in it. */
-export interface FrontStorey { wide: number; high: number; order?: Order; d: number; pedestal?: number; at: readonly number[]; middle: number; forward: number; opens?: ReadonlyArray<{ as: string; at: number; wide: number; high: number; foot?: number; arch?: 'arc'; rise?: number }> }
+export interface FrontStorey { wide: number; high: number; order?: Order; /** no columns and no entablature, only a string at its head: a step between two storeys that have them */ plain?: boolean; d: number; pedestal?: number; at: readonly number[]; middle: number; forward: number; opens?: ReadonlyArray<{ as: string; at: number; wide: number; high: number; foot?: number; arch?: 'arc'; rise?: number }> }
 export interface ChurchFront { storeys: readonly FrontStorey[]; thick: number; /** the gable's rise for each metre */ slope: number; /** the scrolls beside the upper storey: how wide, how high */ scroll: readonly [ number, number ]; of?: string; shield?: number }
 
 /** The line of a front whose middle stands forward, its back `thick` behind. */
@@ -21,10 +21,11 @@ export function churchFront( { storeys, thick, slope, scroll, of = 'front', shie
 	let y = foot, last: FrontStorey | undefined;
 	for ( const st of storeys ) {
 
+		if ( st.plain ) { const on = stepped( st, z, thick ); all.push( carried( { on, of, thick: Math.min( thick / 2 - 0.05, 0.8 ), storeys: [ { high: st.high } ] }, y ), bones( { bands: [ { of: 'string', on: runsOn( on, y + st.high - 0.34 ), at: 0, size: 2.6 } ] } ) ); y += st.high; last = st; continue; }
 		const { wide, high, order = corinthian, d, pedestal = 0, at, opens = [] } = st, on = stepped( st, z, thick ), load = loadHigh( order, d ), column = high - load - pedestal, places = on.map( ( _, i ): number[] | null => { if ( ! [ 0, 2, 4 ].includes( i ) ) return null; const x0 = on[ i ][ 0 ], x1 = on[ i + 1 ][ 0 ]; return [ ...at.map( ( x ) => - x ), ...at ].filter( ( x ) => x > x0 && x < x1 ).map( ( x ) => x - x0 ).sort( ( p, q ) => p - q ); } );
 		const holes = on.map( ( _, i ) => { if ( ! [ 0, 2, 4 ].includes( i ) ) return undefined; const x0 = on[ i ][ 0 ], x1 = on[ i + 1 ][ 0 ]; return opens.flatMap( ( { at: x, ...o } ) => ( x ? [ - x, x ] : [ 0 ] ).filter( ( v ) => v > x0 && v < x1 ).map( ( v ) => ( { ...o, at: v - x0, ring: 0, rests: 0.2 } ) ) ); } );
 		all.push( carried( { on, of, thick: Math.min( thick / 2 - 0.05, 0.8 ), storeys: [ { high, opens: holes } ] }, y ), pilastered( on, places, order, { foot: y, high: column, d, pedestal, flat: 0.2 } ) );
-		if ( last ) for ( const e of [ - 1, 1 ] ) all.push( pieces( e < 0 ? 'left scroll' : 'right scroll', [ [ [ e * ( wide / 2 + scroll[ 0 ] / 2 - 0.05 ), y, z - thick / 2 ], [ 0, 0, 1 ] ] ] ), pieces( 'front urn', [ [ [ e * ( last.wide / 2 - 0.7 ), y, z - thick / 2 ], [ 0, 0, 1 ] ] ] ) );
+		if ( last ) for ( const e of [ - 1, 1 ] ) all.push( pieces( e < 0 ? 'left scroll' : 'right scroll', [ [ [ e * ( wide / 2 + scroll[ 0 ] / 2 - 0.05 ), y, z - thick / 2 ], [ 0, 0, 1 ] ] ] ), pieces( 'front urn', [ [ [ e * ( last.wide / 2 - 0.9 ), y, z - thick / 2 ], [ 0, 0, 1 ] ] ] ) );
 		y += high;
 		last = st;
 
@@ -58,9 +59,10 @@ export function lanternDome( { at, foot, sides, radius, drum: high, window, rise
 export function scrollChurch(): Skeleton {
 
 	const lower: FrontStorey = { wide: 33.5, high: 17.2, d: 1.2, pedestal: 2, at: [ 4.7, 6.5, 9.9, 11.6, 15, 16 ], middle: 15, forward: 0.8, opens: [ { as: 'great portal', at: 0, wide: 3.3, high: 7, foot: 0.75 }, { as: 'side portal', at: 13.3, wide: 1.9, high: 4.6, foot: 0.75 }, { as: 'niche', at: 8.2, wide: 1.5, high: 3.2, foot: 5.6, arch: 'arc', rise: 0.75 } ] };
-	const upper: FrontStorey = { wide: 19.6, high: 13.2, d: 0.98, pedestal: 1.3, at: [ 3.5, 4.9, 7.6, 9.1 ], middle: 11.6, forward: 0.5, opens: [ { as: 'great window', at: 0, wide: 2.3, high: 4, foot: 3.3, arch: 'arc', rise: 1.15 }, { as: 'niche', at: 6.25, wide: 1.4, high: 3, foot: 3.6, arch: 'arc', rise: 0.7 } ] };
-	const z = 34, nave = 20, long = 62, eaves = 25.5;
-	return together( churchFront( { storeys: [ lower, upper ], thick: 2, slope: 0.4, scroll: [ 6.6, 8.6 ], shield: 0.8 }, z ), stepsUp( [ 0, 0.75, z + 2.4 ], [ 0, 0, 1 ], { wide: 34, high: 0.75, count: 5, tread: 0.4 } ), bones( { floors: [ { as: 'floor', of: 'pavement', corners: box( 36, 3.4, [ 0, z + 0.7 ] ), holes: [], top: 0.75, thick: 0.75, way: [ 1, 0, 0 ] } ] } ), pieces( 'shield', [ [ [ 0, 12.5, z + 0.95 ], [ 0, 0, 1 ] ] ], 1.7 ), pieces( 'figure', [ - 8.2, 8.2 ].map( ( x ) => [ [ x, 5.7, z - 0.2 ], [ 0, 0, 1 ] ] as const ), 1.35 ),
+	const step: FrontStorey = { wide: 32.8, high: 2.1, plain: true, d: 1, at: [], middle: 14.6, forward: 0.5 };
+	const upper: FrontStorey = { wide: 19.6, high: 12.9, d: 0.98, pedestal: 0.9, at: [ 3.5, 4.9, 7.6, 9.1 ], middle: 11.6, forward: 0.5, opens: [ { as: 'great window', at: 0, wide: 2.3, high: 4, foot: 3.3, arch: 'arc', rise: 1.15 }, { as: 'niche', at: 6.25, wide: 1.4, high: 3, foot: 3.6, arch: 'arc', rise: 0.7 } ] };
+	const z = 34, nave = 20, long = 62, eaves = 27;
+	return together( churchFront( { storeys: [ lower, step, upper ], thick: 2, slope: 0.4, scroll: [ 6.4, 9.6 ], shield: 0.8 }, z ), stepsUp( [ 0, 0.75, z + 2.4 ], [ 0, 0, 1 ], { wide: 34, high: 0.75, count: 5, tread: 0.4 } ), bones( { floors: [ { as: 'floor', of: 'pavement', corners: box( 36, 3.4, [ 0, z + 0.7 ] ), holes: [], top: 0.75, thick: 0.75, way: [ 1, 0, 0 ] } ] } ), pieces( 'shield', [ [ [ 0, 12.3, z + 0.95 ], [ 0, 0, 1 ] ] ], 2 ), pieces( 'figure', [ - 8.2, 8.2 ].map( ( x ) => [ [ x, 5.7, z - 0.2 ], [ 0, 0, 1 ] ] as const ), 1.35 ),
 		carried( { on: box( 31, long - 12, [ 0, z - 2 - ( long - 12 ) / 2 ] ), of: 'plain', thick: 1, storeys: [ { high: 14.5 } ] } ), roofed( box( 31, long - 12, [ 0, z - 2 - ( long - 12 ) / 2 ] ), 14.5, { closing: { as: 'hips' }, pitch: 14, eave: 0.4, rafter: 0.2, cover: 0.12 } ),
 		carried( { on: box( nave, long, [ 0, z - 2 - long / 2 ] ), of: [ null, 'plain', 'plain', 'plain' ], thick: 1, storeys: [ { high: eaves, opens: [ [], [ 6, 15, 24 ].map( ( a ) => ( { as: 'plain window', at: a, wide: 2.4, high: 2.6, foot: 18.5, arch: 'arc' as const, rise: 1.2, ring: 0.3 } ) ), [], [ long - 6, long - 15, long - 24 ].map( ( a ) => ( { as: 'plain window', at: a, wide: 2.4, high: 2.6, foot: 18.5, arch: 'arc' as const, rise: 1.2, ring: 0.3 } ) ) ] } ], roof: { closing: { as: 'gables', over: 0 }, pitch: 20, eave: 0.6, rafter: 0.25, cover: 0.12, toward: true } } ),
 		lanternDome( { at: [ 0, z - 46 ], foot: eaves - 1, sides: 8, radius: 10, drum: 7.5, window: [ 2, 3.6 ], rise: 0.72, lantern: [ 1.7, 3.2 ], ribs: 8, of: 'plain', cover: 'dome', d: 0.7 } ) );
@@ -71,19 +73,26 @@ export function scrollChurch(): Skeleton {
 export function churchTower( [ x, z ]: Corner, { wide, storeys, bell }: { wide: number; storeys: readonly number[]; bell: number } ): Skeleton {
 
 	const all: Skeleton[] = [], on = box( wide, wide, [ x, z ] );
-	let y = 0;
+	let y = 0, n = 0;
 	storeys.forEach( ( high, k ) => {
 
-		const d = 0.95 - 0.08 * k, order = k % 2 ? corinthian : ionic, load = loadHigh( order, d, 0.8 ), at = [ 0.75, 2.05, wide - 2.05, wide - 0.75 ], w = k ? 2 : 1.6;
-		all.push( carried( { on, of: 'stucco', thick: 0.9, storeys: [ { high, opens: on.map( () => [ { as: k ? 'tower window' : 'niche', at: wide / 2, wide: w, high: ( high - load ) * 0.42, foot: ( high - load ) * 0.24, arch: 'arc' as const, rise: w / 2, ring: 0 } ] ) } ] }, y ), pilastered( on, on.map( () => at ), order, { foot: y, high: high - load, d, load: 0.8, flat: 0.2 } ) );
+		// ( a low one between two others has no columns )
+		if ( high < 5 ) { all.push( carried( { on, of: 'stucco', thick: 0.9, storeys: [ { high } ] }, y ), bones( { bands: [ { of: 'string', on: runsOn( on, y + high - 0.34 ), at: 0, size: 2.6 } ] } ) ); y += high; return; }
+		const d = 1.15 - 0.1 * n, order = n % 2 ? corinthian : ionic, load = loadHigh( order, d, 0.8 ), at = [ 0.85, 2.3, wide - 2.3, wide - 0.85 ], w = n ? 1.7 : 2, last = k === storeys.length - 1, foot = n ? 0.7 : ( high - load ) * 0.42;
+		all.push( carried( { on, of: 'stucco', thick: 0.9, storeys: [ { high, opens: on.map( () => [ { as: 'tower window', at: wide / 2, wide: w, high: n ? 3.4 : 2.6, foot, ...n ? { arch: 'arc' as const, rise: w / 2 } : {}, ring: 0 }, ...n ? [] : [ { as: 'side portal', at: wide / 2, wide: 1.5, high: 2.9, foot: 0, ring: 0 } ] ] ) } ] }, y ), pilastered( on, on.map( () => at ), order, { foot: y, high: high - load, d, load: 0.8, flat: 0.2 } ) );
+		// ( the last has a clock on each side and a bow over it, cut out of what climbs there )
+		if ( last ) for ( let i = 0; i < 4; i ++ ) { const s = sideOf( on, i ); all.push( pieces( 'clock', [ [ s.put( wide / 2, 0.08, y + 6.9 ), s.out ] ], 1.9 ), bones( raked( order, s.put( 0, 0, y + high ), s.put( wide, 0, y + high ), 0.6 * d, 0.34 ), ), bones( { walls: [ { as: 'gable', of: 'stucco', from: s.put( 0, - 0.35, y + high - 0.02 ), to: s.put( wide, - 0.35, y + high - 0.02 ), thick: 0.6, out: s.out, head: [ [ 0, 0.05 ], [ wide / 2, 0.17 * wide ], [ wide, 0.05 ] ] } ] } ) ); }
 		y += high;
+		n ++;
 
 	} );
 	// ---- the bells' storey
-	const cut = 0.28 * wide, h = wide / 2 - 0.35, eight: Corner[] = [ [ - h + cut, h ], [ h - cut, h ], [ h, h - cut ], [ h, - h + cut ], [ h - cut, - h ], [ - h + cut, - h ], [ - h, - h + cut ], [ - h, h - cut ] ].map( ( [ a, b ] ): Corner => [ x + a, z + b ] ), d = 0.62, load = loadHigh( corinthian, d ), long = 2 * ( h - cut );
-	all.push( carried( { on: eight, of: 'stucco', thick: 0.7, storeys: [ { high: bell, opens: eight.map( ( _, i ) => i % 2 ? [] : [ { as: 'bell opening', at: long / 2, wide: 1.9, high: bell * 0.45, foot: 1.3, arch: 'arc' as const, rise: 0.95, ring: 0 } ] ) } ] }, y ), pilastered( eight, eight.map( ( _, i ) => i % 2 ? null : [ 0.45, long - 0.45 ] ), corinthian, { foot: y, high: bell - load, d, flat: 0.2 } ), pieces( 'clock', eight.flatMap( ( _, i ) => { if ( i % 2 ) return []; const s = sideOf( eight, i ); return [ [ s.put( long / 2, 0.06, y + bell - load - 1.35 ), s.out ] as const ]; } ) ) );
+	const cut = 0.22 * wide, h = wide / 2 - 1.1, eight: Corner[] = [ [ - h + cut, h ], [ h - cut, h ], [ h, h - cut ], [ h, - h + cut ], [ h - cut, - h ], [ - h + cut, - h ], [ - h, - h + cut ], [ - h, h - cut ] ].map( ( [ a, b ] ): Corner => [ x + a, z + b ] ), d = 0.62, load = loadHigh( corinthian, d ), long = 2 * ( h - cut );
+	all.push( carried( { on: eight, of: 'stucco', thick: 0.7, storeys: [ { high: bell, opens: eight.map( ( _, i ) => i % 2 ? [] : [ { as: 'bell opening', at: long / 2, wide: 1.9, high: bell * 0.45, foot: 1.3, arch: 'arc' as const, rise: 0.95, ring: 0 } ] ) } ] }, y ), pilastered( eight, eight.map( ( _, i ) => i % 2 ? null : [ 0.45, long - 0.45 ] ), corinthian, { foot: y, high: bell - load, d, flat: 0.2 } ) );
 	// ( a scroll leans on each cut corner, seen from its side )
-	for ( let i = 1; i < 8; i += 2 ) { const s = sideOf( eight, i ), p = s.put( s.long / 2, 0, y ), o = s.out; all.push( bones( { corbels: [ { of: 'corner scroll', places: [ { at: [ p[ 0 ] + o[ 0 ] * 0.75, y, p[ 2 ] + o[ 2 ] * 0.75 ], along: o, out: [ - o[ 2 ], 0, o[ 0 ] ], further: 1 } ], size: 1 } ] } ) ); }
+	for ( let i = 1; i < 8; i += 2 ) { const s = sideOf( eight, i ), p = s.put( s.long / 2, 0, y ), o = s.out; all.push( bones( { corbels: [ { of: 'corner scroll', places: [ { at: [ p[ 0 ] + o[ 0 ] * 1.15, y, p[ 2 ] + o[ 2 ] * 1.15 ], along: o, out: [ - o[ 2 ], 0, o[ 0 ] ], further: 1 } ], size: 1 } ] } ) ); }
+	// ( and a smaller one before each side, on both edges of its opening )
+	for ( let i = 0; i < 8; i += 2 ) { const s = sideOf( eight, i ), o = s.out; for ( const e of [ - 1, 1 ] ) { const p = s.put( s.long / 2 + e * 1.55, 0.7, y ); all.push( bones( { corbels: [ { of: 'corner scroll', places: [ { at: [ p[ 0 ], y, p[ 2 ] ], along: o, out: [ - o[ 2 ], 0, o[ 0 ] ], further: 1 } ], size: 0.62 } ] } ) ); } }
 	y += bell;
 	const R = h * 0.98, line: Point[] = [ [ 0, R + 0.25 ], [ 0.25, R + 0.25 ], [ 0.3, R * 0.98 ], [ 1.1, R * 1.03 ], [ 2, R * 0.93 ], [ 2.9, R * 0.7 ], [ 3.6, R * 0.42 ], [ 4, 0.34 * R ] ], r = 0.3 * R;
 	all.push( bones( { vessels: [ { as: 'shell', of: 'dome', at: [ x, y, z ], axis: [ 0, 1, 0 ], line, course: 0.7, plate: 0.75, soft: 0.5 } ] } ), carried( { on: ringOf( 8, r, [ x, z ] ), of: 'dark lantern', thick: 0.12, storeys: [ { high: 2.1, opens: Array.from( { length: 8 }, () => [ { as: 'lantern light', at: 0.414 * r, wide: 0.5 * r, high: 1.2, foot: 0.3, arch: 'arc' as const, rise: 0.25 * r, ring: 0 } ] ) } ] }, y + 3.95 ), drum( { at: [ x, y + 6, z ], radius: 1.3 * r, long: 0.08, head: [ 'dished', 1.05 ], course: 0.5, plate: 0.6, of: 'dome' } ), pieces( 'ball and cross', [ [ [ x, y + 6 + 1.4 * r, z ], [ 0, 0, 1 ] ] ] ) );
@@ -93,13 +102,14 @@ export function churchTower( [ x, z ]: Corner, { wide, storeys, bell }: { wide: 
 /** The yellow kind of the north: the front between two towers that go up past it, a high dome behind. */
 export function towerChurch(): Skeleton {
 
-	const lower: FrontStorey = { wide: 25, high: 16.4, order: ionic, d: 1.25, pedestal: 1.6, at: [ 3.4, 5.2, 9.6, 11.6 ], middle: 13.4, forward: 0.9, opens: [ { as: 'great portal', at: 0, wide: 2.9, high: 5.8, foot: 0.6 }, { as: 'side portal', at: 7.4, wide: 1.7, high: 3.9, foot: 0.6 }, { as: 'niche', at: 7.4, wide: 1.6, high: 2.9, foot: 7.6, arch: 'arc', rise: 0.8 } ] };
-	const upper: FrontStorey = { wide: 18, high: 12.6, d: 1, pedestal: 1.1, at: [ 3.4, 5, 7.9 ], middle: 12.2, forward: 0.6, opens: [ { as: 'great window', at: 0, wide: 2.7, high: 5.2, foot: 2.2 }, { as: 'niche', at: 6.5, wide: 1.3, high: 2.7, foot: 3, arch: 'arc', rise: 0.65 } ] };
-	const z = 36, nave = 19, long = 68, eaves = 27, tower = 9.2;
-	return together( churchFront( { storeys: [ lower, upper ], thick: 2, slope: 0.42, scroll: [ 3.4, 6.2 ], shield: 1.5 }, z ), stepsUp( [ 0, 0.6, z + 2.6 ], [ 0, 0, 1 ], { wide: 22, high: 0.6, count: 4, tread: 0.4 } ), bones( { floors: [ { as: 'floor', of: 'pavement', corners: box( 23, 3.2, [ 0, z + 1 ] ), holes: [], top: 0.6, thick: 0.6, way: [ 1, 0, 0 ] } ] } ), pieces( 'figure', [ - 7.4, 7.4 ].map( ( x ) => [ [ x, 7.7, z - 0.25 ], [ 0, 0, 1 ] ] as const ), 1.25 ), pieces( 'figure', [ - 6.5, 6.5 ].map( ( x ) => [ [ x, 19.5, z - 0.25 ], [ 0, 0, 1 ] ] as const ), 1.1 ),
-		...[ - 1, 1 ].map( ( e ) => churchTower( [ e * ( 12.5 + tower / 2 ), z - tower / 2 - 0.4 ], { wide: tower, storeys: [ 16.4, 12.6, 11.6 ], bell: 10.2 } ) ),
+	const lower: FrontStorey = { wide: 33, high: 17.4, order: ionic, d: 1.3, pedestal: 2.6, at: [ 4.3, 6.1, 10.6, 12.2, 15.6 ], middle: 23.4, forward: 0.9, opens: [ { as: 'great portal', at: 0, wide: 3.4, high: 6.2, foot: 0.6 }, { as: 'side portal', at: 13.9, wide: 1.9, high: 4, foot: 0.6 }, { as: 'niche', at: 8.35, wide: 1.8, high: 3.2, foot: 6.6, arch: 'arc', rise: 0.9 }, { as: 'blind window', at: 13.9, wide: 2, high: 3, foot: 7 } ] };
+	const step: FrontStorey = { wide: 33, high: 3.1, plain: true, d: 1, at: [], middle: 23.4, forward: 0.8 };
+	const upper: FrontStorey = { wide: 25, high: 13.2, d: 1.05, pedestal: 0.5, at: [ 4.3, 6.1, 10.4, 11.9 ], middle: 13.4, forward: 0.6, opens: [ { as: 'great window', at: 0, wide: 3.3, high: 6.2, foot: 0.9 }, { as: 'niche', at: 8.3, wide: 1.6, high: 2.9, foot: 2.6, arch: 'arc', rise: 0.8 } ] };
+	const z = 36, nave = 22, long = 68, eaves = 31, tower = 10.6;
+	return together( churchFront( { storeys: [ lower, step, upper ], thick: 2, slope: 0.42, scroll: [ 3.6, 8.4 ], shield: 1.5 }, z ), stepsUp( [ 0, 0.6, z + 2.6 ], [ 0, 0, 1 ], { wide: 32, high: 0.6, count: 4, tread: 0.4 } ), bones( { floors: [ { as: 'floor', of: 'pavement', corners: box( 33, 3.2, [ 0, z + 1 ] ), holes: [], top: 0.6, thick: 0.6, way: [ 1, 0, 0 ] } ] } ), pieces( 'figure', [ - 8.35, 8.35 ].map( ( x ) => [ [ x, 6.7, z + 0.6 ], [ 0, 0, 1 ] ] as const ), 1.45 ), pieces( 'figure', [ - 8.3, 8.3 ].map( ( x ) => [ [ x, 23.2, z - 0.25 ], [ 0, 0, 1 ] ] as const ), 1.1 ),
+		...[ - 1, 1 ].map( ( e ) => churchTower( [ e * ( 16.5 + tower / 2 ), z - tower / 2 - 0.3 ], { wide: tower, storeys: [ 17.4, 3.1, 11.4, 11.4 ], bell: 9 } ) ),
 		carried( { on: box( nave, long, [ 0, z - 2 - long / 2 ] ), of: [ null, 'stucco', 'stucco', 'stucco' ], thick: 1, storeys: [ { high: eaves, opens: [ [], [ 14, 23, 32 ].map( ( a ) => ( { as: 'plain window', at: a, wide: 2.6, high: 3, foot: 19, arch: 'arc' as const, rise: 1.3, ring: 0 } ) ), [], [] ] } ], roof: { closing: { as: 'gables', over: 0 }, pitch: 32, eave: 0.6, rafter: 0.25, cover: 0.1, toward: true } } ),
-		carried( { on: box( 34, 30, [ 0, z - 46 ] ), of: 'stucco', thick: 1, storeys: [ { high: 15 } ], roof: { closing: { as: 'hips' }, pitch: 26, eave: 0.6, rafter: 0.25, cover: 0.1 } } ),
+		carried( { on: box( 40, 30, [ 0, z - 46 ] ), of: 'stucco', thick: 1, storeys: [ { high: 17 } ], roof: { closing: { as: 'hips' }, pitch: 26, eave: 0.6, rafter: 0.25, cover: 0.1 } } ),
 		lanternDome( { at: [ 0, z - 46 ], foot: eaves + 1, sides: 16, radius: 9.6, drum: 11, window: [ 1.7, 5 ], rise: 1.15, lantern: [ 2, 5 ], ribs: 16, d: 0.75 } ) );
 
 }

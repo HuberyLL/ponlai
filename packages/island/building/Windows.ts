@@ -15,7 +15,7 @@ import { type OpeningKit, opened as filledIn } from './europe/Openings.ts';
 
 type Opened = Skeleton[ 'openings' ][ number ];
 /** What stands in an opening: a frame with panes. `stile`: how broad and how deep what goes round it is, `bar`: the same of what parts the panes; `panes`: how many side by side and one over the other; `set`: how far behind the wall's face; `parts`: it is one piece, two leaves that meet in its middle, or two halves that slide past one another; `light`: over it a fixed light, a share of its height; `kicks`: so much of it from below is a panel, as in a shop's door; `fan`: bars like rays in its round head; `behind`: what one sees through it, so far behind; `drapes`: cloth to both sides, a share of its breadth each. */
-export interface Paned { as: 'paned'; look: Look; wear?: Wear; stile: readonly [ broad: number, deep: number ]; bar: readonly [ broad: number, deep: number ]; panes: readonly [ number, number ]; glass: Glazing; set: number; parts?: 'one' | 'leaves' | 'halves'; light?: number; kicks?: number; fan?: number; behind?: { at: number; of: Spread }; drapes?: { of: Spread; share: number } }
+export interface Paned { as: 'paned'; look: Look; wear?: Wear; stile: readonly [ broad: number, deep: number ]; bar: readonly [ broad: number, deep: number ]; panes: readonly [ number, number ]; glass: Glazing; set: number; parts?: 'one' | 'leaves' | 'halves'; light?: number; kicks?: number; fan?: number; behind?: { at: number; of: Spread; /** how far it goes past the opening, 0.5 */ past?: number }; drapes?: { of: Spread; share: number } }
 /** An opening with its dressing. `field`: what lies between its mouldings if that is not of the same; `fill`: what stands in it. */
 export interface Dressings { as: 'dressed'; of: Dressing; stone: Stone; field?: Stone; wear?: Wear; fill?: Paned | OpeningKit; /** nothing lies at its foot */ door?: boolean; /** it stands so far before the wall's face */ off?: number }
 
@@ -69,7 +69,7 @@ export function paned( s: Structure, { at, along, out, hole: { wide, foot, head,
 		if ( drapes ) for ( const e of [ - 1, 1 ] ) { const w = round( drapes.share * wide, 0.02 ), tall = round( crown - low, 0.02 ); skinned( s, { at: put( e < 0 ? - h : h - w, low, - D - 0.09 ), along, up: Y, out, area: { corners: [ [ 0, 0 ], [ w, 0 ], [ w, tall ], [ 0, tall ] ], holes: [] } }, drapes.of ); }
 
 	}
-	if ( behind ) { const past = 0.5, w = round( wide + 2 * past, 0.05 ), tall = round( crown + past, 0.05 ); skinned( s, { at: put( - w / 2, - 0.1, set - behind.at ), along, up: Y, out, area: { corners: [ [ 0, 0 ], [ w, 0 ], [ w, tall ], [ 0, tall ] ], holes: [] } }, behind.of ); }
+	if ( behind ) { const { past = 0.5 } = behind, w = round( wide + 2 * past, 0.05 ), tall = round( crown + past, 0.05 ); skinned( s, { at: put( - w / 2, - 0.1, set - behind.at ), along, up: Y, out, area: { corners: [ [ 0, 0 ], [ w, 0 ], [ w, tall ], [ 0, tall ] ], holes: [] } }, behind.of ); }
 
 }
 

@@ -17,15 +17,15 @@ export const EUROPE1500_WHOLES: Readonly<Record<string, { list: string; plan: ()
 	scrollchurch: { list: 'travertine', plan: () => scrollChurch() },
 	towerchurch: { list: 'yellow', plan: () => towerChurch() },
 	canalrow: { list: 'canal', plan: () => canalRow( [ { wide: 6.6, storeys: [ 3.9, 3.4, 3 ], gable: 'steps', of: 'house a' }, { wide: 5.9, storeys: [ 4.2, 3.5, 3.1 ], gable: 'neck', of: 'house b' }, { wide: 6.3, storeys: [ 4, 3.4, 3 ], gable: 'bell', of: 'house c' }, { wide: 7.6, storeys: [ 4.3, 3.7, 3.4, 2.7 ], gable: 'cornice', of: 'house d', bays: 3 }, { wide: 5.8, storeys: [ 4, 3.6, 3.1 ], gable: 'neck', of: 'house a' } ] ) },
-	countryhouse: { list: 'french', plan: () => countryHouse( { middle: 40, pavilion: 13.5, deep: 18, storeys: [ 1.6, 5.6, 4.4 ], roof: 9 } ) },
-	townrow: { list: 'georgian', plan: () => townRow( { n: 4, wide: 7.2, deep: 12, storeys: [ 3.6, 4, 3, 2.2 ] } ) },
+	countryhouse: { list: 'french', plan: () => countryHouse( { middle: 40, pavilion: 13.5, deep: 18, storeys: [ 2.4, 5.6, 4.4 ], roof: 9 } ) },
+	townrow: { list: 'georgian', plan: () => townRow( { n: 5, wide: 7.2, deep: 12, storeys: [ 3.6, 4, 3, 2.2 ], doors: 'blocks' } ) },
 	// ---- steam, iron and glass
 	boulevard: { list: 'boulevard', plan: () => boulevardBlock( { front: 24, side: 20, cut: 4, bays: [ 7, 6 ], storeys: [ 4.1, 2.8, 3.5, 3.3, 3.1, 2.9 ] } ) },
 	shoparcade: { list: 'arcade', plan: () => shoppingArcade( { wide: 8, bay: 3.6, bays: 14, storeys: [ 5.6, 4.8, 3.8 ] } ) },
 	bayterrace: { list: 'victorian', plan: () => bayTerrace( { n: 4, wide: 5.2, deep: 9, storeys: [ 3.3, 3.2 ] } ) },
 	trainshed: { list: 'station', plan: () => trainShed( { wide: 73.2, bay: 8.92, bays: 8, platforms: [ [ - 36.6, - 27 ], [ - 19.6, - 10.4 ], [ - 3, 4.6 ], [ 12, 20.6 ], [ 28, 36.6 ] ] } ) },
 	palmhouse: { list: 'greenhouse', plan: () => palmHouse( { long: 110.5, middle: [ 41.9, 30.5, 19.2 ], wing: [ 15.2, 9.6 ] } ) },
-	steammill: { list: 'mill', plan: () => cottonMill( { bays: [ 14, 6 ], bay: 3.35, storeys: [ 4.6, 4.2, 4.1, 4, 3.9 ], shed: { teeth: 9, tooth: 4.2, bays: 4 }, chimney: 52 } ) },
+	steammill: { list: 'mill', plan: () => cottonMill( { bays: [ 14, 6 ], bay: 3.35, storeys: [ 4.6, 4.2, 4.1, 4, 3.9 ], shed: { teeth: 6, tooth: 4.2, bays: 4 }, chimney: 52 } ) },
 	gasworks: { list: 'gasworks', plan: () => gasworks( { radius: 18.6, tiers: [ 8.6, 7.8, 7.2 ], columns: 16, bell: 9 } ) },
 };
 

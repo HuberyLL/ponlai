@@ -201,18 +201,18 @@ export function roundPath( on: readonly Corner[], radii: number | readonly numbe
 
 }
 /** Half a span carried along a way: a bent rib at each of its places, from its foot inward and up, and a skin between them. Where the way turns the ribs come together, so a hall ends round, a lower roof goes about a higher one, and a ring of them is a dome of glass. `line`: how far in, how high. */
-export function spanAlong( line: readonly Point[], way: readonly Turning[], foot: number, { chord, as = 'glass', apart, rails, of = 'rib' }: { chord: readonly [ number, number ]; as?: string; apart: number; /** a bar along it at every so many joints */ rails?: { every: number; size: readonly [ number, number ] }; of?: string } ): Skeleton {
+export function spanAlong( line: readonly Point[], way: readonly Turning[], foot: number, { chord, as = 'glass', apart, rails, between, of = 'rib' }: { chord: readonly [ number, number ]; /** only every so many are ribs, those between them no more than bars of this size */ between?: { every: number; chord: readonly [ number, number ] }; as?: string; apart: number; /** a bar along it at every so many joints */ rails?: { every: number; size: readonly [ number, number ] }; of?: string } ): Skeleton {
 
 	const out = bones(), put = ( { at, out: o }: Turning, [ x, y ]: Point, off = 0, up = 0 ): Vec => [ at[ 0 ] - o[ 0 ] * ( x - off ), foot + y + up, at[ 1 ] - o[ 1 ] * ( x - off ) ], m = line.length;
 	const normal = ( q: number ): Point => { const a = line[ Math.max( 0, q - 1 ) ], b = line[ Math.min( m - 1, q + 1 ) ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ); return [ - ( b[ 1 ] - a[ 1 ] ) / l, ( b[ 0 ] - a[ 0 ] ) / l ]; };
-	way.forEach( ( w, k ) => { for ( let q = 1; q < m; q ++ ) { const [ nx, ny ] = normal( q ); out.bars.push( { as: 'strut', of: `${ of } chord`, from: put( w, line[ q - 1 ] ), to: put( w, line[ q ] ), high: chord[ 0 ], wide: chord[ 1 ], off: [ - w.out[ 0 ] * nx, ny, - w.out[ 1 ] * nx ] } ); }
+	way.forEach( ( w, k ) => { const light = between && k % between.every && k < way.length - 1, [ high, wide ] = light ? between.chord : chord; for ( let q = 1; q < m; q ++ ) { const [ nx, ny ] = normal( q ); out.bars.push( { as: 'strut', of: `${ of } ${ light ? 'light chord' : 'chord' }`, from: put( w, line[ q - 1 ] ), to: put( w, line[ q ] ), high, wide, off: [ - w.out[ 0 ] * nx, ny, - w.out[ 1 ] * nx ] } ); }
 
 		const next = way[ k + 1 ];
 		if ( ! next ) return;
 		if ( rails ) for ( let q = 0; q < m; q += rails.every ) { const a = put( w, line[ q ] ), b = put( next, line[ q ] ); if ( Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ) > 0.12 ) out.bars.push( { as: 'purlin', of: 'purlin', from: a, to: b, high: rails.size[ 0 ], wide: rails.size[ 1 ] } ); }
 		for ( let q = 1; q < m; q ++ ) {
 
-			const lift = chord[ 0 ] / 2, lo = line[ q - 1 ], up = line[ q ], a = put( w, lo ), b = put( next, lo ), c = put( w, up ), d = put( next, up ), mid = ( p: Vec, r: Vec ): Vec => [ ( p[ 0 ] + r[ 0 ] ) / 2, p[ 1 ], ( p[ 2 ] + r[ 2 ] ) / 2 ], wide = ( Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ) + Math.hypot( d[ 0 ] - c[ 0 ], d[ 2 ] - c[ 2 ] ) ) / 2;
+			const lift = ( between?.chord ?? chord )[ 0 ] / 2, lo = line[ q - 1 ], up = line[ q ], a = put( w, lo ), b = put( next, lo ), c = put( w, up ), d = put( next, up ), mid = ( p: Vec, r: Vec ): Vec => [ ( p[ 0 ] + r[ 0 ] ) / 2, p[ 1 ], ( p[ 2 ] + r[ 2 ] ) / 2 ], wide = ( Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ) + Math.hypot( d[ 0 ] - c[ 0 ], d[ 2 ] - c[ 2 ] ) ) / 2;
 			if ( wide < 0.1 ) continue;
 			const p = mid( a, b ), r = mid( c, d ), u = unit( [ b[ 0 ] - a[ 0 ], 0, b[ 2 ] - a[ 2 ] ] ), v: Vec = [ r[ 0 ] - p[ 0 ], r[ 1 ] - p[ 1 ], r[ 2 ] - p[ 2 ] ], high = Math.hypot( ...v ), o = unit( cross( u, v ) ), off = ( e: number ): Vec => [ 0, 1, 2 ].map( ( i ) => p[ i ] + u[ i ] * e * wide / 2 + o[ i ] * lift ) as Vec;
 			out.fronts.push( gridded( off( - 1 ), off( 1 ), o, parted( wide, apart ), [ 0, high ], () => as, as ) );
