@@ -91,7 +91,7 @@ const LADDER: StairKit = { wood: { tread: oak( 0.045, 0.24 ), string: oak( 0.24,
 
 // ---- what is built without a saw
 /** Boards riven and never planed: standing side by side with a second row over their joints, or lying. */
-const rough = ( thick: number, broad: number, level = false ): Lines => { const b = boards( level ? 'rough weather board' : 'rough board', thick, broad, level ); return { ...b, timber: riven( wood, thick, broad ), older: 0.5, variants: 12 }; };
+const rough = ( thick: number, broad: number, level = false ): Lines => { const b = boards( level ? 'rough weather board' : 'rough board', thick, broad, level ); return { ...b, timber: riven( wood, thick, broad ), older: 0.68, variants: 12 }; };
 const ROUGH = clad( rough( 0.032, 0.24 ) ), HEADED: Partial<RoofKit> = { verge: riven( wood, 0.24, 0.05 ), heads: { of: DRAGON_HEAD, drawn: 1.24, high: 0.95 } }, DECKED: FloorKit = { joists: { timber: oak( 0.17, 0.15 ), apart: 0.7, drop: 0 }, cover: { ...rough( 0.05, 0.27 ), most: 3.2 }, trim: undefined };
 /** Straw that nobody was paid to lay: sticks cross over its ridge and keep the wind out of it. */
 const RIDDEN: RoofKit = { ...THATCHED, cover: { ...COVERS.straw, riders: { of: EUROPE_ROUGH.stake, long: 1, apart: 0.75 } } };

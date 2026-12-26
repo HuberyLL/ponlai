@@ -5,7 +5,7 @@
 // What becomes of a place is worked out from the skeleton ( packages/render/building/plan/Decay.ts ); here each
 // piece is asked what it is, since a tile goes long before the rafter it hung on and plaster before the post
 // beside it. A piece is looked at where it was first put, so what stands in a ruin is what stood in the house.
-import { Aging, type Asked, type Bearing, type Build, type Decay, type Fate, type PieceLine, type Skeleton, type Vec, acrossOf, growCarved, onSide, tipOf } from '../../render/building.ts';
+import { Aging, type Asked, type Bearing, type Build, type Decay, type Fate, type PieceLine, type Skeleton, type Vec, acrossOf, alongRun, growCarved, onSide, tipOf } from '../../render/building.ts';
 import { noise3 } from '../../render/data.ts';
 import { type CoatedTimber, Y, from, headOf, jog, seenBy, timber } from './Laying.ts';
 import { type Propped, propped } from './Propped.ts';
@@ -146,6 +146,7 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 
 }
 
+const ARCHES = /^(arch stone|voussoir)$/;
 /** Takes away what nothing bears any more. Says of a place in a wall whether the stones that are left about it still stand as high. */
 function unpropped( build: Build, house: Skeleton, aging: Aging, lost: Lost[], kept: readonly Kept[], openingAt: ( at: Vec ) => number ): ( at: Vec ) => boolean {
 
@@ -159,12 +160,37 @@ function unpropped( build: Build, house: Skeleton, aging: Aging, lost: Lost[], k
 	const stand = propped( [ ...hung.map( ( p ): Propped => ( { line: p.line, size: p.size, ...HANGS[ p.role ]!, lost: ! ( 'now' in p ) } ) ), ...holds ], ( [ x, y, z ], whole ) => { if ( y < aging.base + 0.6 ) return true; const of = tops[ whole ? 1 : 0 ]; for ( let i = - 1; i < 2; i ++ ) for ( let k = - 1; k < 2; k ++ ) { const t = of.get( cell( x + i / 3, z + k / 3 ) ); if ( t !== undefined && y < t + 0.3 ) return true; } return false; }, ( [ x, y, z ] ) => y > aging.base + 1 && aging.lost( x, z ) > 0.45 ), away = new Set<PieceLine>();
 	hung.forEach( ( p, k ) => { if ( 'now' in p && ! stand[ k ] ) { away.add( ( p as Kept ).now ); lost.push( { line: p.line, role: p.role, size: p.size } ); } } );
 	for ( const p of kept ) if ( ( p.role === 'light' || p.role === 'case' ) && stand[ hung.length + openingAt( p.line.at ) ] === false ) away.add( p.now );
-	// (nor does a stone stay where hardly another is left about it)
-	const close = new Map<string, number>(), block = ( v: Readonly<Vec>, i = 0, j = 0, k = 0 ) => `${ Math.round( 2.5 * v[ 0 ] ) + i } ${ Math.round( 2.5 * v[ 1 ] ) + j } ${ Math.round( 2.5 * v[ 2 ] ) + k }`, stones = kept.filter( ( p ) => p.role === 'stone' && ! away.has( p.now ) ), about = ( at: Vec ): number => { let n = 0; for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) n += close.get( block( at, i, j, k ) ) ?? 0; return n; };
-	for ( const { line: { at } } of stones ) { const k = block( at ); close.set( k, ( close.get( k ) ?? 0 ) + 1 ); }
-	for ( const { line: { at }, size, now } of stones ) if ( Math.max( ...size ) < 0.6 && at[ 1 ] > aging.base + 0.6 && about( at ) < 5 ) away.add( now );
+	// (nor does a stone stay with none beside it: what is one stone wide and many high falls over, from its edges inward)
+	const block = ( v: Readonly<Vec>, i = 0, j = 0, k = 0 ) => ( Math.round( 1.4 * v[ 0 ] ) + i + 2048 ) * 16777216 + ( Math.round( 2.5 * v[ 1 ] ) + j + 2048 ) * 4096 + Math.round( 1.4 * v[ 2 ] ) + k + 2048;
+	for ( let round = 0; round < 3; round ++ ) {
+
+		const close = new Map<number, Vec[]>(), stones = kept.filter( ( p ) => p.role === 'stone' && ! away.has( p.now ) );
+		for ( const { line: { at } } of stones ) { const k = block( at ), of = close.get( k ); if ( of ) of.push( at ); else close.set( k, [ at ] ); }
+		const beside = ( [ x, y, z ]: Vec ): number => { let n = 0; for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) for ( const q of close.get( block( [ x, y, z ], i, j, k ) ) ?? [] ) { const d = Math.hypot( q[ 0 ] - x, q[ 2 ] - z ); if ( d > 0.28 && d < 0.75 && Math.abs( q[ 1 ] - y ) < 0.32 ) n ++; } return n; };
+		for ( const { line: { at }, size, now } of stones ) if ( Math.max( ...size ) < 0.6 && at[ 1 ] > aging.base + 0.6 && beside( at ) < 3 ) away.add( now );
+
+	}
+	// (half an arch stands on the wall at its foot, whole arches on the walls at both: with none there its stones have come down)
+	const rings = house.walls.flatMap( ( w ) => ( w.holes ?? [] ).filter( ( h ) => h.arch || h.rise ).map( ( h ) => {
+
+		const { at, along: a } = alongRun( w, h.at ), middle = from( at, Y, h.head );
+		return { middle, a, half: h.wide / 2, thick: w.thick, round: h.wide / 2 + ( h.ring ?? 0.25 ) / 2, stands: [ - 1, 1 ].map( ( e ) => { const f = from( from( middle, a, e * ( h.wide / 2 + 0.3 ) ), Y, - 0.2 ); return kept.some( ( p ) => p.role === 'stone' && ! away.has( p.now ) && ! ARCHES.test( p.line.part ) && Math.hypot( ...p.line.at.map( ( v, k ) => v - f[ k ] ) ) < 0.25 + w.thick / 2 ); } ) };
+
+	} ) );
+	if ( rings.length ) for ( const p of kept ) if ( p.role === 'stone' && ARCHES.test( p.line.part ) ) {
+
+		// (the ring it belongs to: seen along the wall it lies as far from the middle as that is wide, and within the wall)
+		const { at } = p.line, seen = rings.map( ( { middle, a, round, thick } ) => { const x = at[ 0 ] - middle[ 0 ], z = at[ 2 ] - middle[ 2 ], u = x * a[ 0 ] + z * a[ 2 ]; return { u, far: Math.abs( x * a[ 2 ] - z * a[ 0 ] ) > thick / 2 + 0.1 ? Infinity : Math.abs( Math.hypot( u, at[ 1 ] - middle[ 1 ] ) - round ) }; } );
+		const k = seen.reduce( ( best, { far }, i ) => far < seen[ best ].far ? i : best, 0 ), { half, stands } = rings[ k ], e = seen[ k ].u / half, own = e < 0 ? 0 : 1;
+		if ( seen[ k ].far > half + 0.5 ) continue;
+		if ( ! stands[ own ] || ! stands[ 1 - own ] && Math.abs( e ) < 0.6 ) away.add( p.now );
+
+	}
+	// (and its lime goes with its stones)
+	const ringed = kept.filter( ( p ) => ARCHES.test( p.line.part ) && ! away.has( p.now ) );
+	for ( const p of kept ) if ( p.line.part === 'arch joints' && ! ringed.some( ( { line: { at } } ) => Math.hypot( ...at.map( ( v, k ) => v - p.line.at[ k ] ) ) < 0.15 + Math.max( ...p.size ) / 2 ) ) away.add( p.now );
 	// (and what stands goes on from piece to piece down to the ground: a heap of stones that has lost all below it has come down too)
-	const solid = kept.filter( ( { role, size, now } ) => ! away.has( now ) && ( role === 'stone' || role === 'frame' || role === 'post' || role === 'beam' || role === 'stem' || role === 'cover' && size[ 1 ] > 0.08 ) ), CELLS = 0.45, cellOf = ( v: Readonly<Vec>, i = 0, j = 0, k = 0 ) => ( Math.floor( v[ 0 ] / CELLS ) + i + 2048 ) * 16777216 + ( Math.floor( v[ 1 ] / CELLS ) + j + 2048 ) * 4096 + Math.floor( v[ 2 ] / CELLS ) + k + 2048, along = ( { line: { at, x }, size: [ l ] }: Kept ): Vec[] => { const n = Math.max( 1, Math.ceil( l / CELLS ) ), w = Math.hypot( ...x ) || 1; return Array.from( { length: n }, ( _, i ) => from( at, x, ( ( i + 0.5 ) / n - 0.5 ) * l / w ) ); };
+	const solid = kept.filter( ( { role, size, now } ) => ! away.has( now ) && ( role === 'stone' || role === 'frame' || role === 'post' || role === 'beam' || role === 'stem' || role === 'cover' && size[ 1 ] > 0.08 ) ), CELLS = 0.3, cellOf = ( v: Readonly<Vec>, i = 0, j = 0, k = 0 ) => ( Math.floor( v[ 0 ] / CELLS ) + i + 2048 ) * 16777216 + ( Math.floor( v[ 1 ] / CELLS ) + j + 2048 ) * 4096 + Math.floor( v[ 2 ] / CELLS ) + k + 2048, along = ( { line: { at, x }, size: [ l ] }: Kept ): Vec[] => { const n = Math.max( 1, Math.ceil( l / CELLS ) ), w = Math.hypot( ...x ) || 1; return Array.from( { length: n }, ( _, i ) => from( at, x, ( ( i + 0.5 ) / n - 0.5 ) * l / w ) ); };
 	const full = new Map<number, Vec>(), reached = new Set<number>(), open: Vec[] = [];
 	for ( const p of solid ) for ( const at of along( p ) ) { const k = cellOf( at ); if ( full.has( k ) ) continue; full.set( k, at ); if ( at[ 1 ] < aging.base + 0.8 ) { reached.add( k ); open.push( at ); } }
 	for ( let at = open.pop(); at; at = open.pop() ) for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) { const c = cellOf( at, i, j, k ), next = full.get( c ); if ( next && ! reached.has( c ) ) { reached.add( c ); open.push( next ); } }
@@ -173,7 +199,7 @@ function unpropped( build: Build, house: Skeleton, aging: Aging, lost: Lost[], k
 	build.lines.length = 0;
 	for ( const l of stay ) build.lines.push( l );
 	const left = new Map<string, number>();
-	for ( const p of stones ) if ( ! away.has( p.now ) ) raise( left, p );
+	for ( const p of kept ) if ( p.role === 'stone' && ! away.has( p.now ) ) raise( left, p );
 	return ( [ x, y, z ] ) => { let all = 0, high = 0; for ( let i = - 3; i < 4; i ++ ) for ( let k = - 3; k < 4; k ++ ) { const t = left.get( cell( x + i / 3, z + k / 3 ) ); if ( t === undefined ) continue; all ++; if ( t > y - 0.22 ) high ++; } return high > 0.45 * all; };
 
 }
@@ -193,7 +219,8 @@ function heaped( build: Build, bearing: Bearing, seed: number, house: Skeleton, 
 
 		const turn = w.about?.turn ?? 0, r = w.about ? Math.hypot( w.from[ 0 ] - w.about.at[ 0 ], w.from[ 2 ] - w.about.at[ 1 ] ) : 0, long = w.about ? Math.abs( turn ) * r : Math.hypot( w.to[ 0 ] - w.from[ 0 ], w.to[ 2 ] - w.from[ 2 ] ), rows = Math.round( ( w.thick - 0.4 ) / 0.2 ), high = Math.max( ...w.head.map( ( [ , h ] ) => h ) );
 		if ( rows < 1 || long < 0.3 ) continue;
-		for ( let s = 0.1; s < long; s += 0.2 ) for ( let k = 0; k < rows; k ++ ) {
+		const heaps = new Map<number, { x: number; z: number; low: number; high: number; along: number }>();
+		for ( let i = 0, s = 0.1; s < long; i ++, s += 0.2 ) for ( let k = 0; k < rows; k ++ ) {
 
 			const a = w.about ? turn * s / long : 0, u = w.about ? w.from[ 0 ] - w.about.at[ 0 ] : 0, v = w.about ? w.from[ 2 ] - w.about.at[ 1 ] : 0, mid: Vec = w.about ? [ w.about.at[ 0 ] + u * Math.cos( a ) - v * Math.sin( a ), 0, w.about.at[ 1 ] + u * Math.sin( a ) + v * Math.cos( a ) ] : [ w.from[ 0 ] + ( w.to[ 0 ] - w.from[ 0 ] ) * s / long, 0, w.from[ 2 ] + ( w.to[ 2 ] - w.from[ 2 ] ) * s / long ];
 			const out: Vec = w.about ? [ ( mid[ 0 ] - w.about.at[ 0 ] ) / r, 0, ( mid[ 2 ] - w.about.at[ 1 ] ) / r ] : [ ( w.to[ 2 ] - w.from[ 2 ] ) / long, 0, - ( w.to[ 0 ] - w.from[ 0 ] ) / long ], t = ( k + 0.5 ) / rows - 0.5, off = t * ( w.thick - 0.46 ) + jog( top, 0.04 ), x = mid[ 0 ] + out[ 0 ] * off, z = mid[ 2 ] + out[ 2 ] * off, whole = w.from[ 1 ] + high - 0.2, y = Math.min( whole, aging.standing( x, z ) );
@@ -202,7 +229,14 @@ function heaped( build: Build, bearing: Bearing, seed: number, house: Skeleton, 
 			// (from the lowest place beside it, where its end is open, up to over its faces)
 			const low = Math.max( w.from[ 1 ] + 0.05, Math.min( y, ...beside, ...[ - 0.5, 0.5 ].map( ( d ) => aging.standing( mid[ 0 ] + out[ 0 ] * d * w.thick, mid[ 2 ] + out[ 2 ] * d * w.thick ) ) ) - 0.3 ), crown = Math.min( y, beside.reduce( ( a, b ) => a + b, 0.2 ) / Math.max( 1, beside.length ) ), over = ( y < whole ? 0.75 : 0 ) * ( 1 - 1.7 * Math.abs( t ) ) * Math.max( 0.25, 0.6 + noise3( 1.3 * x, 0.7 * y, 1.3 * z ) );
 			if ( y < whole && ! held( [ x, low, z ] ) ) continue;
-			for ( let v = low; v < crown + over; v += 0.14 ) if ( ! w.holes?.some( ( h ) => Math.abs( s - h.at ) < h.wide / 2 + 0.1 && v > w.from[ 1 ] + h.foot - 0.1 && v < w.from[ 1 ] + headOf( h ) + 0.1 ) ) lump( [ x + jog( top, 0.05 ), v, z + jog( top, 0.05 ) ] );
+			heaps.set( i * 8 + k, { x, z, low, high: crown + over, along: s } );
+
+		}
+		// (rubble does not stand alone: a heap goes no more than a step or two over the higher of those next to it)
+		for ( const [ at, { x, z, low, high, along } ] of heaps ) {
+
+			const upTo = Math.min( high, Math.max( low, ...[ - 8, 8 ].map( ( d ) => heaps.get( at + d )?.high ?? - Infinity ) ) + 0.3 );
+			for ( let v = low; v < upTo; v += 0.14 ) if ( ! w.holes?.some( ( h ) => Math.abs( along - h.at ) < h.wide / 2 + 0.1 && v > w.from[ 1 ] + h.foot - 0.1 && v < w.from[ 1 ] + headOf( h ) + 0.1 ) ) lump( [ x + jog( top, 0.05 ), v, z + jog( top, 0.05 ) ] );
 
 		}
 

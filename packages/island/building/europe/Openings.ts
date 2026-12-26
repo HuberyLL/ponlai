@@ -6,10 +6,10 @@
 // face, how wide and how high it is, how its arch is struck. Everything here is told from that arch, so the same
 // kit fills a slit and a cathedral's window. Orders make it narrower, one behind the other; what fills it stands
 // in what they leave.
-import { type Arch, type Carved, type Point, type Skeleton, type Stroke, type Structure, type Timber, type Vec, arcsOf, halfAt, outlineOf, topOf } from '../../../render/building.ts';
+import { type Arch, type Block, type Carved, type Point, type Skeleton, type Stroke, type Structure, type Timber, type Vec, arcsOf, halfAt, outlineOf, topOf } from '../../../render/building.ts';
 import { type Moulding, type Stand, mouldedArch, mouldedRound } from '../Arches.ts';
 import { drawn, strip } from '../Drawn.ts';
-import { type CoatedTimber, Y, carved, from, jog, timber } from '../Laying.ts';
+import { type CoatedTimber, Y, block, carved, from, jog, timber } from '../Laying.ts';
 import { type Column, raised } from './Columns.ts';
 import { EUROPE_GLASS, LEAD, type Drawing, edged, growGlass, growPainting } from './Glass.ts';
 import { EUROPE_METALS } from './Metals.ts';
@@ -22,6 +22,8 @@ type Look = Omit<Carved, 'form'>;
 /** Lozenges of glass so broad and so high, one melt beside another. `picture`: painted panels, as many over one another as there is room for, the lozenges only in what is left. */
 export interface Glazing { breadth: number; height: number; melts: readonly string[]; bars: number; picture?: { of: Drawing; lead: Carved } }
 export interface OpeningKit {
+	/** a slab at its foot that stands out from the wall: what is sold lies on it */
+	counter?: { stone: Block; high: number; out: number };
 	/** how far behind the wall's face stands what fills it; if not said, a third of the wall */
 	set?: number;
 	/** rings of moulded stone, each so much narrower than the last and so far behind its face */
@@ -225,9 +227,10 @@ const panelOf = ( { arch, high }: Room ): Point[] => { const head = outlineOf( a
 
 export function opened( s: Structure, o: Opened, kit: OpeningKit ): void {
 
-	const { orders = [], shafts, hood, frame, mullion, glass, bars, door, grille, louvres, shutters, grate, back: blind, set = o.thick / 3 } = kit;
+	const { orders = [], shafts, counter, hood, frame, mullion, glass, bars, door, grille, louvres, shutters, grate, back: blind, set = o.thick / 3 } = kit;
 	let r = roomOf( o ), behind = 0;
 	if ( shutters ) shuttered( s, r, shutters );
+	if ( counter ) s.place( block( s, 'counter', { ...counter.stone, size: [ up( r.arch.wide + 0.3, 0.02 ), counter.high, counter.out + 0.06 ] }, 2 ), spotIn( r, 0, - counter.high / 2 + 0.004, counter.out / 2 - 0.03 ), r.stand.way, Y, { older: 0.1 } );
 	if ( hood ) mouldedArch( s, 'hood', hood, r.stand, r.flat ? [] : arcsOf( r.arch ), { out: o.hole.ring ?? 0.2 } );
 	for ( const [ k, { of, narrows, back: by } ] of orders.entries() ) {
 
@@ -303,6 +306,8 @@ export const OPENINGS = {
 	shuttered: { frame: { wood: OAKEN, broad: 0.09, deep: 0.12 }, set: 0.05, glass: GLASS, shutters: { board: BOARDS, ledge: LEDGE, as: 'aside' } },
 	/** where a craftsman sells what he makes: open, with a table before it */
 	stall: { frame: { wood: OAKEN, broad: 0.12, deep: 0.14 }, shutters: { board: BOARDS, ledge: LEDGE, as: 'stall' } },
+	/** the same in a wall of stone: an arch of two rings over a slab */
+	market: { orders: [ { of: flatRoll( 0.12, 0.16, 0.032 ), narrows: 0.11, back: 0.02 }, { of: flatRoll( 0.12, 0.16, 0.032 ), narrows: 0.11, back: 0.17 } ], counter: { stone: EUROPE_STONES.ashlar, high: 0.15, out: 0.24 } },
 	louvres: { set: 0.25, louvres: { board: { ...board, size: [ 1, 0.024, 0.2 ] }, apart: 0.17 } },
 	/** a bell's: louvres in the lights of a traceried window */
 	bellwindow: { set: 0.4, mullion: { look: MOULDED, broad: 0.13, deep: 0.2 }, louvres: { board: { ...board, size: [ 1, 0.024, 0.2 ] }, apart: 0.17 } },
