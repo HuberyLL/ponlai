@@ -109,6 +109,10 @@ export const USER_DATA = {
 		on: 'material', sets: 'GTAO.ts receiveScreenAO', reads: 'AmbientGrade.ts',
 		means: 'the material\'s ambient light takes the screen-space ambient occlusion',
 	},
+	screenAOCounted: {
+		on: 'material', sets: 'GTAO.ts receiveScreenAO', reads: 'AmbientGrade.ts',
+		means: 'how far (m) round a point the material\'s own occlusion counts already: the screen\'s counts only past that',
+	},
 	keyThrough: {
 		on: 'material', sets: 'a tree\'s leaf material (the bamboo\'s)', reads: 'SunShadow.ts, vegetation/LeafLight.ts',
 		means: 'a shaded leaf takes the key\'s light through the leaves over it',
