@@ -1,7 +1,7 @@
 // A building of the city: a skeleton and a list of what it is made of. Nothing here knows what kind of building
 // it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under that name
 // what is taken for it; a list can leave out what its building does not have.
-import { type Area, type Bar, type Bearing, type Build, type Facade, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, boundsOf, facesOfWalls, within } from '../../../render/building.ts';
+import { type Area, type Bar, type Bearing, type Build, type Facade, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, boundsOf, facesOfWalls, heaped, levelsOf, within } from '../../../render/building.ts';
 import { type Fitting, type Look, type Member, drawn, drawnAlong, fitted, oblong, strip, tube } from '../Drawn.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { type FrontKit, fronted, planeOfFront } from '../Fronts.ts';
@@ -12,6 +12,7 @@ import { type RailKit, railed } from '../Rails.ts';
 import { type Flat, type Skin, type Spread, skinned } from '../Skins.ts';
 import { type StairKit, made, stepped } from '../Stairs.ts';
 import { type Wear } from '../Wear.ts';
+import { type Fixture, fixedTo } from './Fixed.ts';
 
 /** What is said for each name: `other` for those that are not in it, `null` for a name that gets nothing. */
 export type By<T> = Readonly<Record<string, T | null>>;
@@ -48,6 +49,8 @@ export interface CityKit {
 	fronts?: By<FrontKit>;
 	/** a dim room behind each front, so that a pane has something to look into: how deep, how far its side walls stand past the front, how high it goes under and over it */
 	rooms?: By<RoomKit>;
+	/** what is hung on it, stood on it and led down it when it is done */
+	fixed?: readonly Fixture[];
 }
 /** `open`: without walls at its sides, where a front goes on round a corner */
 export interface RoomKit { deep: number; past?: number; under?: number; over?: number; wall: Spread; floor: Spread; open?: boolean }
@@ -60,25 +63,6 @@ export function between( { corners, holes }: Area, low: number, high: number ): 
 	return outer.length < 3 ? null : { corners: outer, holes: holes.map( kept ).filter( ( h ) => h.length > 2 && boundsOf( { corners: h } )[ 3 ] - boundsOf( { corners: h } )[ 2 ] > 1e-3 ) };
 
 }
-
-const near = ( a: Vec, b: Vec ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 2 ] - b[ 2 ] ) < 0.02;
-/** Walls that stand on one another as one, from the lowest one's foot. */
-function heaped( walls: readonly Wall[] ): Wall[] {
-
-	const out: Wall[] = [];
-	for ( const w of [ ...walls ].sort( ( a, b ) => a.from[ 1 ] - b.from[ 1 ] ) ) {
-
-		const level = ( { head }: Wall ) => head.every( ( [ , h ] ) => Math.abs( h - head[ 0 ][ 1 ] ) < 1e-3 ), k = w.about ? - 1 : out.findIndex( ( q ) => ! q.about && level( q ) && Math.abs( q.thick - w.thick ) < 1e-3 && near( q.from, w.from ) && near( q.to, w.to ) && Math.abs( q.from[ 1 ] + q.head[ 0 ][ 1 ] - w.from[ 1 ] ) < 0.03 );
-		if ( k < 0 ) { out.push( w ); continue; }
-		const q = out[ k ], by = w.from[ 1 ] - q.from[ 1 ];
-		out[ k ] = { ...q, head: w.head.map( ( [ a, h ] ) => [ a, h + by ] as const ), holes: [ ...q.holes ?? [], ...( w.holes ?? [] ).map( ( h ) => ( { ...h, foot: h.foot + by, head: h.head + by } ) ) ] };
-
-	}
-	return out;
-
-}
-/** Those that begin at one height together: only these can turn a corner into one another. */
-const levelsOf = ( walls: readonly Wall[] ): Wall[][] => { const by = new Map<number, Wall[]>(); for ( const w of walls ) { const k = Math.round( w.from[ 1 ] * 50 ); by.set( k, [ ...by.get( k ) ?? [], w ] ); } return [ ...by.values() ]; };
 
 function walled( s: Structure, walls: readonly Wall[], kit: WallKit ): void {
 
@@ -229,5 +213,6 @@ export function built( build: Build, bearing: Bearing, seed: number, house: Skel
 		if ( free ) roomed( rest, f, free );
 
 	}
+	if ( kit.fixed ) fixedTo( own( 6 ), house, kit.fixed );
 
 }

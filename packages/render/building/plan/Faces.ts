@@ -7,6 +7,7 @@
 import { type Vec } from '../../vegetation/grown/Axis.ts';
 import type { Area, Oblong } from './Areas.ts';
 import { type Hole, type Stretch, headAt, joined } from './Courses.ts';
+import type { Wall } from './Skeleton.ts';
 
 /** `at`: its lower left corner, seen from outside; along it, up it and out of it; `long`, `high`: the oblong it lies in; `area`: what it covers of that; `holes`: the openings in it that are oblong. `ends`: whether its left, right, foot and head go through to the edge ( 1 ), stop behind another face there ( - 1 ), or meet nothing ( 0 ). */
 export interface Face { as: 'front' | 'back' | 'end' | 'jamb' | 'head' | 'sill' | 'top'; at: Vec; along: Vec; up: Vec; out: Vec; long: number; high: number; area: Area; holes: Oblong[]; ends: readonly [ number, number, number, number ]; run: number }
@@ -66,3 +67,22 @@ export function facesOfWalls( walls: ReadonlyArray<Stretch & { out?: Vec }> ): F
 	return all;
 
 }
+
+const over = ( a: Vec, b: Vec ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 2 ] - b[ 2 ] ) < 0.02;
+/** Walls that stand on one another as one, from the lowest one's foot. */
+export function heaped( walls: readonly Wall[] ): Wall[] {
+
+	const out: Wall[] = [];
+	for ( const w of [ ...walls ].sort( ( a, b ) => a.from[ 1 ] - b.from[ 1 ] ) ) {
+
+		const level = ( { head }: Wall ) => head.every( ( [ , h ] ) => Math.abs( h - head[ 0 ][ 1 ] ) < 1e-3 ), k = w.about ? - 1 : out.findIndex( ( q ) => ! q.about && level( q ) && Math.abs( q.thick - w.thick ) < 1e-3 && over( q.from, w.from ) && over( q.to, w.to ) && Math.abs( q.from[ 1 ] + q.head[ 0 ][ 1 ] - w.from[ 1 ] ) < 0.03 );
+		if ( k < 0 ) { out.push( w ); continue; }
+		const q = out[ k ], by = w.from[ 1 ] - q.from[ 1 ];
+		out[ k ] = { ...q, head: w.head.map( ( [ a, h ] ) => [ a, h + by ] as const ), holes: [ ...q.holes ?? [], ...( w.holes ?? [] ).map( ( h ) => ( { ...h, foot: h.foot + by, head: h.head + by } ) ) ] };
+
+	}
+	return out;
+
+}
+/** Those that begin at one height together: only these can turn a corner into one another. */
+export const levelsOf = ( walls: readonly Wall[] ): Wall[][] => { const by = new Map<number, Wall[]>(); for ( const w of walls ) { const k = Math.round( w.from[ 1 ] * 50 ); by.set( k, [ ...by.get( k ) ?? [], w ] ); } return [ ...by.values() ]; };

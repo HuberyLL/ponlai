@@ -34,7 +34,7 @@ export { inEach, like, walledIn } from './building/plan/Boxes.ts';
 export { type Weathering, buttress, flying } from './building/plan/Buttress.ts';
 export { type Corbel, crenelled, lengthOf, machicolated, onOutline } from './building/plan/Corbels.ts';
 export { type Hole, type Outline, type Stretch, type WallFace, alongRun, battled, cornersOf, courseOf, endOf, facesOf, headAt, headsOf, joined, longOf, outlinesAt, roundRun, slabsOf } from './building/plan/Courses.ts';
-export { type Face as WallSide, facesOfWalls } from './building/plan/Faces.ts';
+export { type Face as WallSide, facesOfWalls, heaped, levelsOf } from './building/plan/Faces.ts';
 export { type Front as Facade, type Opening, after, gridded, parted } from './building/plan/Front.ts';
 export { moved } from './building/plan/Moved.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
