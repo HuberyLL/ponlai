@@ -6,7 +6,7 @@
 // two pieces ever stand in the same place. Which of the two it is, is said for each end ( `ends` ).
 import { type Vec } from '../../vegetation/grown/Axis.ts';
 import type { Area, Oblong } from './Areas.ts';
-import { type Hole, type Stretch, headAt, joined } from './Courses.ts';
+import { type Hole, type Stretch, alongRun, headAt, joined, longOf } from './Courses.ts';
 
 /** `at`: its lower left corner, seen from outside; along it, up it and out of it; `long`, `high`: the oblong it lies in; `area`: what it covers of that; `holes`: the openings in it that are oblong. `ends`: whether its left, right, foot and head go through to the edge ( 1 ), stop behind another face there ( - 1 ), or meet nothing ( 0 ). */
 export interface Face { as: 'front' | 'back' | 'end' | 'jamb' | 'head' | 'sill' | 'top'; at: Vec; along: Vec; up: Vec; out: Vec; long: number; high: number; area: Area; holes: Oblong[]; ends: readonly [ number, number, number, number ]; run: number }
@@ -14,11 +14,35 @@ export interface Face { as: 'front' | 'back' | 'end' | 'jamb' | 'head' | 'sill' 
 const plus = ( a: Vec, b: Vec, k: number, c: Vec = b, l = 0 ): Vec => [ a[ 0 ] + b[ 0 ] * k + c[ 0 ] * l, a[ 1 ] + b[ 1 ] * k + c[ 1 ] * l, a[ 2 ] + b[ 2 ] * k + c[ 2 ] * l ];
 const ringOf = ( [ a0, a1, b0, b1 ]: Oblong ) => [ [ a0, b0 ], [ a1, b0 ], [ a1, b1 ], [ a0, b1 ] ] as const;
 
-/** Every face of these walls. `out` of a wall, where it has one, says which of its two sides is the front; the left hand of its way otherwise. */
-export function facesOfWalls( walls: ReadonlyArray<Stretch & { out?: Vec }> ): Face[] {
+type Sided = Stretch & { out?: Vec };
+/** A wall in a curve as short straight ones, none of which ends within an opening. */
+function straightened<S extends Sided>( r: S ): Sided[] {
+
+	if ( ! r.about ) return [ r ];
+	const whole = longOf( r ), turn = Math.abs( r.about.turn ), R = whole / turn, full = turn > 6.28, round = ( s: number ) => ( full ? ( s % whole + whole ) % whole : s );
+	// how far along the curve an opening needs, so that it finds room on a straight piece; those that lie over one another share one
+	const asked = ( r.holes ?? [] ).map( ( h ) => { const half = R * Math.asin( Math.min( 0.95, ( h.wide / 2 + 0.03 ) / R ) ); return [ h.at - half, h.at + half ] as const; } ), across = asked.find( ( [ a, b ] ) => full && ( a < 0 || b > whole ) ), start = across ? round( across[ 1 ] + 0.001 ) : 0;
+	const rooms: Array<[ number, number ]> = [];
+	for ( const [ a, b ] of asked.map( ( [ a, b ] ) => [ round( a - start ), round( a - start ) + b - a ] as const ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] ) ) { const last = rooms[ rooms.length - 1 ]; if ( last && a < last[ 1 ] ) last[ 1 ] = Math.max( last[ 1 ], b ); else rooms.push( [ Math.max( 0, a ), Math.min( whole, b ) ] ); }
+	const outer = R + r.thick / 2, step = Math.min( 0.7, Math.max( 0.1, 0.4 * outer ) ) * R / outer, cuts = [ 0 ], to = ( s: number ) => { const from = cuts[ cuts.length - 1 ], n = Math.ceil( ( s - from ) / step - 1e-6 ); if ( s - from < 1e-4 ) return; for ( let k = 1; k <= n; k ++ ) cuts.push( from + ( s - from ) * k / n ); };
+	for ( const [ a, b ] of rooms ) { to( a ); if ( b > cuts[ cuts.length - 1 ] ) cuts.push( b ); }
+	to( whole );
+	const { at: middle } = r.about, away = ( p: Vec ): Vec => { const l = Math.hypot( p[ 0 ] - middle[ 0 ], p[ 2 ] - middle[ 1 ] ); return [ ( p[ 0 ] - middle[ 0 ] ) / l, 0, ( p[ 2 ] - middle[ 1 ] ) / l ]; }, mid = away( alongRun( r, whole / 2 ).at ), hollow = ! full && r.out !== undefined && r.out[ 0 ] * mid[ 0 ] + r.out[ 2 ] * mid[ 2 ] < 0;
+	return cuts.slice( 1 ).map( ( s1, k ): Sided => {
+
+		const s0 = cuts[ k ], from = alongRun( r, s0 + start ).at, end = alongRun( r, s1 + start ).at, long = Math.hypot( end[ 0 ] - from[ 0 ], end[ 2 ] - from[ 2 ] ), on = ( s: number ) => ( s - s0 ) * long / ( s1 - s0 ), o = away( alongRun( r, ( s0 + s1 ) / 2 + start ).at );
+		const head = [ [ 0, headAt( r.head, round( s0 + start ) ) ] as const, ...r.head.map( ( [ s, h ] ) => [ round( s - start ), h ] as const ).filter( ( [ s ] ) => s > s0 + 1e-4 && s < s1 - 1e-4 ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] ).map( ( [ s, h ] ) => [ on( s ), h ] as const ), [ long, headAt( r.head, full && s1 + start <= whole ? s1 + start : round( s1 + start ) ) ] as const ];
+		return { from, to: end, thick: r.thick, head, out: hollow ? [ - o[ 0 ], 0, - o[ 2 ] ] : o, holes: ( r.holes ?? [] ).map( ( h ) => ( { ...h, at: round( h.at - start ) } ) ).filter( ( h ) => h.at > s0 && h.at <= s1 ).map( ( h ) => ( { ...h, at: on( h.at ) } ) ) };
+
+	} );
+
+}
+
+/** Every face of these walls. `out` of a wall, where it has one, says which of its two sides is the front; the left hand of its way otherwise. A wall in a curve has the faces of short straight ones. */
+export function facesOfWalls( walls: readonly Sided[] ): Face[] {
 
 	const all: Face[] = [];
-	for ( const chain of joined( walls ) ) {
+	for ( const chain of joined( walls.flatMap( straightened ) ) ) {
 
 		const n = chain.length, flat = chain.map( ( r ) => { const l = Math.hypot( r.to[ 0 ] - r.from[ 0 ], r.to[ 2 ] - r.from[ 2 ] ), d: Vec = [ ( r.to[ 0 ] - r.from[ 0 ] ) / l, 0, ( r.to[ 2 ] - r.from[ 2 ] ) / l ]; return { l, d, left: [ d[ 2 ], 0, - d[ 0 ] ] as Vec }; } );
 		const closed = n > 2 && Math.hypot( chain[ n - 1 ].to[ 0 ] - chain[ 0 ].from[ 0 ], chain[ n - 1 ].to[ 2 ] - chain[ 0 ].from[ 2 ] ) < 0.75 * ( chain[ 0 ].thick + chain[ n - 1 ].thick );
@@ -38,6 +62,8 @@ export function facesOfWalls( walls: ReadonlyArray<Stretch & { out?: Vec }> ): F
 
 				// (seen from outside one walks with the wall's left face from its end to its beginning)
 				const out: Vec = [ left[ 0 ] * hand, 0, left[ 2 ] * hand ], [ start, end ] = [ before < 0 ? { more: 0, outer: true } : bend( i, before, hand ), next < 0 ? { more: 0, outer: true } : bend( i, next, hand ) ], s0 = - start.more, s1 = l + end.more, long = s1 - s0, back = hand > 0, along: Vec = back ? [ - d[ 0 ], 0, - d[ 2 ] ] : d, at = plus( plus( r.from, d, back ? s1 : s0 ), out, r.thick / 2 ), on = ( s: number ) => back ? s1 - s : s - s0;
+				// (the hollow side of a narrow curve comes to nothing)
+				if ( long < 1e-3 ) continue;
 				const holes = ( r.holes ?? [] ).filter( ( h ) => h.head > h.foot ).map( ( { at: m, wide, foot, head }: Hole ): Oblong => { const p = on( m - wide / 2 ), q = on( m + wide / 2 ); return [ Math.min( p, q ), Math.max( p, q ), foot, Math.min( head, high ) ]; } );
 				const line = level ? [ [ long, high ], [ 0, high ] ] as const : [ ...r.head ].map( ( [ s, h ] ) => [ Math.max( 0, Math.min( long, on( s ) ) ), h ] as const ).sort( ( p, q ) => q[ 0 ] - p[ 0 ] ), roof = level ? line : [ [ long, headAt( r.head, back ? s0 : s1 ) ] as const, ...line.filter( ( [ s ] ) => s > 1e-3 && s < long - 1e-3 ), [ 0, headAt( r.head, back ? s1 : s0 ) ] as const ];
 				// (at an outer corner the wall whose way ends there goes through)

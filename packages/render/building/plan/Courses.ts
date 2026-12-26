@@ -480,6 +480,8 @@ export function facesOf( chain: readonly Stretch[], low: number, high: number, i
 	for ( const ring of ringsAt( chain.map( ( r ) => ( { ...r, holes: undefined } ) ), low, inset ) ) for ( const e of ring ) {
 
 		// (a curved face is laid on in strips, none so broad that it could not be bent)
+		// (the hollow side of a pillar is nothing but its middle)
+		if ( e.bent && e.bent.r < 0.05 ) continue;
 		const [ { long: all, at } ] = waysOf( [ { ...e, smooth: false } ], chain ), parts = e.bent ? Math.max( 1, Math.ceil( all / Math.min( 2.6, 1.2 * e.bent.r ) ) ) : 1, long = all / parts, r = chain[ e.run ], line = flat( r );
 		for ( let k = 0; k < parts; k ++ ) {
 
