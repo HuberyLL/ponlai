@@ -2,8 +2,6 @@
 // What the ground gets straight from fires and lamps, or from what glows, on a flat map for each level, laid
 // behind those of the sun and the sky (floorlit.wgsl).
 
-struct Patch { corner: vec3f, cell: f32, soil: vec3f, layer: u32 }     // layer: where the map is laid
-
 @group( 0 ) @binding( 0 ) var<uniform> here: Patch;
 @group( 0 ) @binding( 1 ) var straight: texture_storage_2d_array<rgba16float, write>;
 
@@ -21,15 +19,17 @@ fn falling( i: u32, p: vec3f, n: vec3f ) -> vec3f {
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
+	if ( any( id.xy >= here.many ) ) { return; }
+	let kept = keptSpot( here.level, here.first + id.xy );
 	let across = clamp( u32( here.cell / 0.05 ), 2, 8 );
 	var light = vec3f( 0 );
 	for ( var s = 0u; s < across * across && lampsAlong().y > 0; s ++ ) {
 
-		let q = here.corner.xz + ( vec2f( id.xy ) + ( vec2f( f32( s % across ), f32( s / across ) ) + 0.5 ) / f32( across ) ) * here.cell;
+		let q = here.corner + ( vec2f( id.xy ) + ( vec2f( f32( s % across ), f32( s / across ) ) + 0.5 ) / f32( across ) ) * here.cell;
 		var p = vec3f( q.x, 0, q.y );
 		p.y = floorAt( p );
 		let n = floorNormal( p, 0.1 );
-		let begins = chances( vec3u( id.xy, here.layer ), s );
+		let begins = chances( vec3u( kept, here.layer ), s );
 		let list = lampsAt( p, begins.yz );
 		let many = min( list.y, LAMPS );
 		var parts: array<f32, LAMPS>;
@@ -54,11 +54,11 @@ fn falling( i: u32, p: vec3f, n: vec3f ) -> vec3f {
 			}
 			if ( parts[ k ] <= 0 ) { continue; }
 			let i = lampNth( list.x + k );
-			light += falling( i, p, n ) * ( whole / ( parts[ k ] * f32( WAYS ) ) * lampOpen( i, p, vec4f( n, WIDE ), false, chances( vec3u( id.xy, here.layer + 32 ), s * WAYS + j ).xy, chances( vec3u( id.xy, here.layer + 64 ), s * WAYS + j ) ) );
+			light += falling( i, p, n ) * ( whole / ( parts[ k ] * f32( WAYS ) ) * lampOpen( i, p, vec4f( n, WIDE ), false, chances( vec3u( kept, here.layer + 32 ), s * WAYS + j ).xy, chances( vec3u( kept, here.layer + 64 ), s * WAYS + j ) ) );
 
 		}
 
 	}
-	textureStore( straight, id.xy, here.layer, vec4f( light * here.soil / ( f32( across * across ) * PI ), 0 ) );
+	textureStore( straight, kept, here.layer, vec4f( light * here.soil / ( f32( across * across ) * PI ), 0 ) );
 
 }

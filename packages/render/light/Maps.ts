@@ -16,8 +16,9 @@ import still from './still.wgsl?raw';
 
 /** A half space: a sphere is out of it when a x + b y + c z + d < - radius. */
 export type Plane = readonly [ number, number, number, number ];
-/** The low things (ferns, grass, stones), the high ones (trees) and the ground. */
-export type Which = readonly ( 'low' | 'high' | 'ground' )[];
+/** The low things that sway (ferns, grass), those that no wind moves (stones), the high ones (trees) and the ground. */
+export type Which = readonly ( 'low' | 'firm' | 'high' | 'ground' )[];
+export const EVERYTHING: Which = [ 'low', 'firm', 'high', 'ground' ];
 
 /** How things move in the wind: a shader file with the functions of still.wgsl, and what it binds, in group 0 from 20 on. */
 export interface Sway { code: string; bindings: Bindings }
@@ -29,12 +30,12 @@ export interface Casters<List extends { instances: GpuBuffer } = { instances: Gp
 	readonly layout: readonly object[];
 	/** what things are made of (common.wgsl `Material`) */
 	readonly materials: GpuBuffer;
-	/** how it moves; by default it does not */
+	/** how it moves; by default it does not. The maps hold all of it as it rests */
 	readonly sway?: Sway;
 	/** the box all of it stands in */
 	readonly bounds: { lo: Vec; hi: Vec };
-	/** what reaches into all the half spaces; `thick`: of that the thick things alone (common.wgsl's kinds), or all but those */
-	list( label: string, planes: readonly Plane[], which: Which, thick?: boolean ): List;
+	/** what reaches into all the half spaces, and a little of what stands round it; the buffer stays the casters' own. `thick`: of that the thick things alone (common.wgsl's kinds), or all but those */
+	list( planes: readonly Plane[], which: Which, thick?: boolean ): List;
 	draw( pass: RenderPass, list: List ): void;
 }
 
@@ -65,13 +66,11 @@ export interface MapsOptions {
 	beyond?: readonly Level[];
 	/** how much nearer to the light than the places that ask a map it still tells one height from another, metres: what stands farther off counts as standing there. All of it by default */
 	over?: number;
-	/** drawn as things are now, not as they rest: all levels but those anew for every picture */
-	moving?: boolean;
 	/** so far may a map lag behind the camera, over how far it reaches */
 	slack?: number;
 }
 
-const FLOATS = 24, STRIDE = 256;
+const FLOATS = 24, STRIDE = 256, SLACK = 0.02;
 /** So little may a direction have turned for its texels to turn with it, radians. */
 const TURNED = 0.035;
 
@@ -100,7 +99,6 @@ export class Maps {
 	private readonly each: GpuBuffer;
 	private readonly step: RenderStep;
 	private readonly planes: Plane[][] = [];
-	private readonly sway: Sway;
 	/** in which direction and round which middle each map was drawn last, and which are to be drawn now */
 	private stands: { d: Vec; c: Vec }[] = [];
 	private due: number[] = [];
@@ -109,21 +107,20 @@ export class Maps {
 
 	constructor( private readonly kit: Kit, private readonly casters: Casters, readonly options: MapsOptions ) {
 
-		const { label, size, count, levels, beyond = [], moving = false } = options, kept = ( { reach, tall, deep = 0 }: Level, i: number ) => ( { reach, high: tall + deep, deep, i } );
+		const { label, size, count, levels, beyond = [] } = options, kept = ( { reach, tall, deep = 0 }: Level, i: number ) => ( { reach, high: tall + deep, deep, i } );
 		this.kept = [ ...levels.flatMap( ( level ) => Array.from( { length: count }, ( _, i ) => kept( level, i ) ) ), ...beyond.map( ( level ) => kept( level, 0 ) ) ];
 		this.layers = this.kept.length;
 		this.depth = kit.texture( label, 'depth16unorm', [ size, size, this.layers ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 		this.numbers = kit.buffer( `${ label } numbers`, this.layers * FLOATS * 4 );
 		this.each = kit.buffer( `${ label } numbers, one by one`, this.layers * STRIDE, BUFFER.UNIFORM | BUFFER.COPY_DST );
-		this.sway = moving ? casters.sway ?? STILL : STILL;
-		this.step = kit.render( label, common + this.sway.code + depth, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth16unorm', depthWriteEnabled: true, depthCompare: 'less' } } );
+		this.step = kit.render( label, common + depth, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth16unorm', depthWriteEnabled: true, depthCompare: 'less' } } );
 
 	}
 
 	/** Points the maps: `light` is what each direction brings to a card that faces it. All of them are to be drawn, or `most` at a time: those that lag farthest behind `middle` and their direction go there, the others stay as they are. `only`: one level's alone, the others are not to be asked. Hands back how many. */
 	aim( directions: readonly Vec[], light: readonly Vec[], middle: Vec, most = Infinity, only?: number ): number {
 
-		const { size, count, levels, moving = false, slack = 0.02, over = Infinity } = this.options, { lo, hi } = this.casters.bounds, { stands } = this;
+		const { size, count, levels, slack = SLACK, over = Infinity } = this.options, { lo, hi } = this.casters.bounds, { stands } = this;
 		const wanted = this.kept.flatMap( ( { reach, high, deep, i }, layer ) => {
 
 			if ( only !== undefined && Math.floor( layer / count ) !== only ) return [];
@@ -134,9 +131,7 @@ export class Maps {
 			return [ { layer, d, c, lags } ];
 
 		} );
-		const always = ( layer: number ) => most === Infinity || moving && layer < levels.length * count;
-		const behind = wanted.filter( ( { layer, lags } ) => lags > 1 && ! always( layer ) ).sort( ( a, b ) => b.lags - a.lags ).filter( ( { lags }, n ) => n < most || lags === Infinity );
-		const due = [ ...wanted.filter( ( { layer } ) => always( layer ) ), ...behind ];
+		const due = most === Infinity ? wanted : wanted.filter( ( { lags } ) => lags > 1 ).sort( ( a, b ) => b.lags - a.lags ).filter( ( { lags }, n ) => n < most || lags === Infinity );
 		for ( const { layer, d, c } of due ) stands[ layer ] = { d, c };
 		this.due = due.map( ( { layer } ) => layer ).sort( ( a, b ) => a - b );
 		const packed = new Float32Array( this.layers * FLOATS ), spread = new Float32Array( this.layers * STRIDE / 4 );
@@ -172,11 +167,11 @@ export class Maps {
 	/** Round which place a map stands. */
 	middle( layer: number ): Vec { return this.stands[ layer ].c; }
 
-	/** How far round a place all directions have a map that holds what stands there, however far some of them lag behind, metres. */
+	/** How far round a place all directions have a map that holds what stands there, metres: always as far, unless some of them lag farther behind than they may. */
 	holding( middle: Vec ): number {
 
-		const { count, levels } = this.options, last = ( levels.length - 1 ) * count, { reach } = levels.at( - 1 )!;
-		return 0.98 * Math.min( ...Array.from( { length: count }, ( _, i ) => reach - Math.hypot( this.stands[ last + i ].c[ 0 ] - middle[ 0 ], this.stands[ last + i ].c[ 2 ] - middle[ 2 ] ) ) );
+		const { count, levels, slack = SLACK } = this.options, last = ( levels.length - 1 ) * count, { reach } = levels.at( - 1 )!;
+		return 0.98 * Math.min( reach * ( 1 - 1.5 * slack ), ...Array.from( { length: count }, ( _, i ) => reach - Math.hypot( this.stands[ last + i ].c[ 0 ] - middle[ 0 ], this.stands[ last + i ].c[ 2 ] - middle[ 2 ] ) ) );
 
 	}
 
@@ -194,8 +189,7 @@ export class Maps {
 			const own = layer < this.options.levels.length * count ? Math.floor( layer / count ) : layer;
 			if ( ! together || own !== level || ! list ) {
 
-				list?.instances.destroy();
-				list = this.casters.list( label, together ? this.planes[ layer ].map( ( p ): Plane => [ p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ] + 0.4 ] ) : this.planes[ layer ], which );
+				list = this.casters.list( together ? this.planes[ layer ].map( ( p ): Plane => [ p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ] + 0.4 ] ) : this.planes[ layer ], which );
 				level = own;
 
 			}
@@ -203,14 +197,13 @@ export class Maps {
 			this.kit.submit( label, ( encoder ) => {
 
 				const pass = encoder.beginRenderPass( { label, colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } } );
-				this.step.set( pass, { map: { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 }, materials: this.casters.materials, ...this.sway.bindings } );
+				this.step.set( pass, { map: { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 }, materials: this.casters.materials } );
 				this.casters.draw( pass, drawn );
 				pass.end();
 
 			} );
 
 		}
-		list?.instances.destroy();
 		this.due = [];
 
 	}

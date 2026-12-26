@@ -6,6 +6,7 @@
 // from) and the cameras.
 import { BUFFER, CARPET, TEXTURE, copyAt, glossShare, glowingAs, type Bindings, type Glow, type GpuBuffer, type GpuTexture, type Kit, type Lamp, type Plane, type RenderPass, type Strewn, type Stuff, type Sway, type Vec, type Which } from '../../../packages/render/light/index.ts';
 import type { View, Wear } from '../../../packages/render/effects/index.ts';
+import { Copies } from './Copies.ts';
 import { danced, heightNow, type Draught, type Flame } from './Flames.ts';
 import { Weather, type Pools } from './Weather.ts';
 import wind from './wind.wgsl?raw';
@@ -35,6 +36,7 @@ export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMa
 /** Heights where lines along x and along z cross, the same lines both ways: `high` tells that of the i-th along x and the j-th along z. */
 interface Net { lines: number[]; high: ( i: number, j: number ) => number }
 
+/** What is to be drawn: runs of the rows in a buffer, which belongs to whoever made the list. */
 export interface DrawList { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[]; triangles: number }
 
 const ROW = 48;
@@ -44,9 +46,6 @@ const MOST = 2 ** 28;
 const LEAF = 1, HIGH = 2, METAL = 4, THICK = 8, GROUND = 16, SMALL = 32, FIRM = 64, GLOWS_ALL_OVER = 128, IN_A_CARPET = 65536;
 /** How many of the ground's heights the wind knows, each way (wind.wgsl); over a wide land so far apart, metres, and round another place once one has gone so far. */
 const ACROSS = 120, NEXT = 2, FURTHER = 24;
-
-/** The things of a group are looked through by squares of the land, so wide, metres. */
-const SQUARE = 12;
 
 /** The most materials flame.wgsl knows. */
 const FLAMES = 256;
@@ -123,9 +122,10 @@ export class Place implements Stuff<DrawList> {
 	/** the materials' numbers in order, read at a stride of 0: one number for a whole draw */
 	private readonly numbers: GpuBuffer;
 	private readonly kinds: readonly number[];
-	private readonly spheres: Float32Array[];
-	/** the things of each group in one square of the land after another, and round each square's a sphere */
-	private readonly squares: { order: Uint32Array; square: { first: number; count: number; sphere: readonly [ x: number, y: number, z: number, r: number ] }[] }[];
+	/** which copies of each group stand where; their rows lie in this order in one buffer, group by group */
+	private readonly copies: readonly Copies[];
+	private readonly firstRow: readonly number[];
+	private readonly rows: GpuBuffer;
 	private readonly at: Float32Array[];
 
 	private constructor( private readonly kit: Kit, readonly file: PlaceFile, readonly data: ArrayBuffer, sheets: ArrayBuffer | null, grains: ArrayBuffer | null, pools: ArrayBuffer | null, tips: ArrayBuffer | null, elsewhere: Readonly<Record<string, ArrayBuffer>> ) {
@@ -163,7 +163,7 @@ export class Place implements Stuff<DrawList> {
 		this.materials = kit.filled( 'place materials', this.colours( 'gloss' ) );
 		this.at = file.groups.map( ( g ) => new Float32Array( data, g.at[ 0 ], g.at[ 1 ] ) );
 		this.moving = Object.fromEntries( Object.entries( file.moving ?? {} ).map( ( [ name, parts ] ) => [ name, parts.map( ( { mesh, at } ) => ( { mesh, rows: new Float32Array( data, ...at ) } ) ) ] ) );
-		this.spheres = file.groups.map( ( g, i ) => {
+		this.copies = file.groups.map( ( g, i ) => {
 
 			const lo = [ Infinity, Infinity, Infinity ], hi = [ - Infinity, - Infinity, - Infinity ], m = this.at[ i ], out = new Float32Array( m.length / 3 );
 			for ( const k of g.meshes ) for ( let a = 0; a < 3; a ++ ) {
@@ -180,10 +180,14 @@ export class Place implements Stuff<DrawList> {
 				out[ n * 4 + 3 ] = r * Math.hypot( m[ o ], m[ o + 4 ], m[ o + 8 ] );
 
 			}
-			return out;
+			return new Copies( out );
 
 		} );
-		this.squares = this.spheres.map( inSquares );
+		let row = 0;
+		this.firstRow = this.at.map( ( m ) => ( row += m.length / 12 ) - m.length / 12 );
+		const packed = new Float32Array( row * 12 );
+		this.copies.forEach( ( { order }, i ) => order.forEach( ( n, k ) => packed.set( this.at[ i ].subarray( n * 12, n * 12 + 12 ), ( this.firstRow[ i ] + k ) * 12 ) ) );
+		this.rows = kit.filled( 'where things stand', packed, BUFFER.VERTEX | BUFFER.STORAGE );
 		const strewn: Float32Array[] = [], counted = new Set( file.groups.filter( ( g ) => g.sees !== 'eye' ).flatMap( ( g ) => g.meshes ) );
 		let total = 0;
 		for ( const m of file.meshes ) {
@@ -473,12 +477,12 @@ export class Place implements Stuff<DrawList> {
 	}
 
 	/** What stands inside all the half spaces, as the maps see it or the eye; flames, which stop no light, are left out. `thick`: the thick things alone, or all but those. */
-	list( label: string, planes: readonly Plane[], which: Which, thick?: boolean, sees: Sees = 'maps' ): DrawList {
+	list( planes: readonly Plane[], which: Which, thick?: boolean, sees: Sees = 'maps' ): DrawList {
 
-		return this.choose( label, planes, sees, ( mesh ) => {
+		return this.choose( planes, sees, ( mesh ) => {
 
 			const { big, name } = this.file.meshes[ mesh ];
-			return ! this.emits( mesh ) && which.includes( name === 'ground' ? 'ground' : big ? 'high' : 'low' );
+			return ! this.emits( mesh ) && which.includes( name === 'ground' ? 'ground' : big ? 'high' : ( this.kinds[ this.file.meshes[ mesh ].material ] & FIRM ) > 0 ? 'firm' : 'low' );
 
 		}, ( mesh ) => thick === undefined || thick === ( this.kinds[ this.file.meshes[ mesh ].material ] & THICK ) > 0 );
 
@@ -492,55 +496,30 @@ export class Place implements Stuff<DrawList> {
 
 		if ( this.played ) return null;
 
-		const list = this.choose( 'flames', [], 'eye', ( mesh ) => this.emits( mesh ) !== undefined && ( this.shining[ this.file.materials[ this.file.meshes[ mesh ].material ].name.startsWith( 'torch' ) ? 'torches' : 'fire' ] ?? 0 ) > 0 );
-		if ( list.draws.length > 0 ) return list;
-		list.instances.destroy();
-		return null;
+		const list = this.choose( [], 'eye', ( mesh ) => this.emits( mesh ) !== undefined && ( this.shining[ this.file.materials[ this.file.meshes[ mesh ].material ].name.startsWith( 'torch' ) ? 'torches' : 'fire' ] ?? 0 ) > 0 );
+		return list.draws.length > 0 ? list : null;
 
 	}
 
 	/** `wanted`: whether a group is, by its first mesh; `parts`: which of its meshes. */
-	private choose( label: string, planes: readonly Plane[], sees: Sees, wanted: ( mesh: number ) => boolean, parts: ( mesh: number ) => boolean = () => true ): DrawList {
+	private choose( planes: readonly Plane[], sees: Sees, wanted: ( mesh: number ) => boolean, parts: ( mesh: number ) => boolean = () => true ): DrawList {
 
-		const chosen: { group: number; rows: number[] }[] = [];
-		let total = 0;
+		const draws: DrawList[ 'draws' ] = [];
+		let triangles = 0;
 		this.file.groups.forEach( ( g, i ) => {
 
 			if ( ! this.stands( g, this.hour ) || ( g.sees ?? sees ) !== sees || ! wanted( g.meshes[ 0 ] ) || ! g.meshes.some( parts ) ) return;
-			const s = this.spheres[ i ], { order, square } = this.squares[ i ], rows: number[] = [];
-			for ( const { first, count, sphere: [ x, y, z, r ] } of square ) {
+			const runs: number[] = [];
+			this.copies[ i ].within( planes, runs );
+			for ( const mesh of g.meshes.filter( parts ) ) for ( let k = 0; k < runs.length; k += 2 ) {
 
-				// (how far each half space's edge is behind the middle of them all: past none by more than they are wide, all are in)
-				let least = Infinity;
-				for ( const p of planes ) least = Math.min( least, p[ 0 ] * x + p[ 1 ] * y + p[ 2 ] * z + p[ 3 ] );
-				if ( least < - r ) continue;
-				for ( let k = first; k < first + count; k ++ ) {
-
-					const n = order[ k ];
-					if ( least >= r || planes.every( ( p ) => p[ 0 ] * s[ n * 4 ] + p[ 1 ] * s[ n * 4 + 1 ] + p[ 2 ] * s[ n * 4 + 2 ] + p[ 3 ] >= - s[ n * 4 + 3 ] ) ) rows.push( n );
-
-				}
+				draws.push( { mesh, first: this.firstRow[ i ] + runs[ k ], count: runs[ k + 1 ] } );
+				triangles += runs[ k + 1 ] * this.file.meshes[ mesh ].index[ 1 ] / 3;
 
 			}
-			if ( rows.length > 0 ) chosen.push( { group: i, rows } );
-			total += rows.length;
 
 		} );
-		const packed = new Float32Array( Math.max( 1, total ) * 12 ), draws: DrawList[ 'draws' ] = [];
-		let first = 0, triangles = 0;
-		for ( const { group, rows } of chosen ) {
-
-			rows.forEach( ( n, k ) => packed.set( this.at[ group ].subarray( n * 12, n * 12 + 12 ), ( first + k ) * 12 ) );
-			for ( const mesh of this.file.groups[ group ].meshes.filter( parts ) ) {
-
-				draws.push( { mesh, first, count: rows.length } );
-				triangles += rows.length * this.file.meshes[ mesh ].index[ 1 ] / 3;
-
-			}
-			first += rows.length;
-
-		}
-		return { instances: this.kit.filled( label, packed, BUFFER.VERTEX | BUFFER.STORAGE ), draws, triangles };
+		return { instances: this.rows, draws, triangles };
 
 	}
 
@@ -561,12 +540,20 @@ export class Place implements Stuff<DrawList> {
 			return [ buffer, at - from, count * 4 ];
 
 		};
+		let last = - 1;
+		pass.setVertexBuffer( 2, list.instances );
 		for ( const { mesh, first, count } of list.draws ) {
 
 			const m = this.file.meshes[ mesh ];
+			if ( mesh === last ) {
+
+				pass.drawIndexed( m.index[ 1 ], count, 0, 0, first );
+				continue;
+
+			}
+			last = mesh;
 			pass.setVertexBuffer( 0, ...lies( m.position ) );
 			pass.setVertexBuffer( 1, ...lies( m.normal ) );
-			pass.setVertexBuffer( 2, list.instances, first * ROW, count * ROW );
 			pass.setVertexBuffer( 3, this.numbers, m.material * 4, 4 );
 			if ( seen ) {
 
@@ -584,7 +571,7 @@ export class Place implements Stuff<DrawList> {
 			}
 			const [ buffer, at, bytes ] = lies( m.index );
 			pass.setIndexBuffer( buffer, 'uint32', at, bytes );
-			pass.drawIndexed( m.index[ 1 ], count );
+			pass.drawIndexed( m.index[ 1 ], count, 0, 0, first );
 
 		}
 
@@ -607,37 +594,6 @@ function pictures( kit: Kit, label: string, format: 'rgba8unorm' | 'rg16float', 
 
 	}
 	return texture;
-
-}
-
-/** Puts things in order by the square of the land they stand in; four numbers for each, its middle and how far it reaches from there. */
-function inSquares( spheres: Float32Array ): { order: Uint32Array; square: { first: number; count: number; sphere: readonly [ number, number, number, number ] }[] } {
-
-	const held = new Map<string, number[]>();
-	for ( let n = 0; n < spheres.length / 4; n ++ ) {
-
-		const key = `${ Math.floor( spheres[ n * 4 ] / SQUARE ) } ${ Math.floor( spheres[ n * 4 + 2 ] / SQUARE ) }`, those = held.get( key );
-		if ( those ) those.push( n );
-		else held.set( key, [ n ] );
-
-	}
-	const order = new Uint32Array( spheres.length / 4 );
-	let first = 0;
-	const square = [ ...held.values() ].map( ( those ) => {
-
-		const lo = [ Infinity, Infinity, Infinity ], hi = [ - Infinity, - Infinity, - Infinity ], from = first;
-		for ( const n of those ) for ( let a = 0; a < 3; a ++ ) {
-
-			lo[ a ] = Math.min( lo[ a ], spheres[ n * 4 + a ] - spheres[ n * 4 + 3 ] );
-			hi[ a ] = Math.max( hi[ a ], spheres[ n * 4 + a ] + spheres[ n * 4 + 3 ] );
-
-		}
-		order.set( those, first );
-		first += those.length;
-		return { first: from, count: those.length, sphere: [ ( lo[ 0 ] + hi[ 0 ] ) / 2, ( lo[ 1 ] + hi[ 1 ] ) / 2, ( lo[ 2 ] + hi[ 2 ] ) / 2, Math.hypot( hi[ 0 ] - lo[ 0 ], hi[ 1 ] - lo[ 1 ], hi[ 2 ] - lo[ 2 ] ) / 2 ] as const };
-
-	} );
-	return { order, square };
 
 }
 

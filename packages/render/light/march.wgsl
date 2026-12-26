@@ -1,9 +1,7 @@
 // needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl
 // Every probe looks round: rays go out through the cells and gather what these send.
 
-struct March { level: u32, rays: u32, spread: f32 }
-
-@group( 0 ) @binding( 0 ) var<uniform> how: March;
+@group( 0 ) @binding( 0 ) var<uniform> part: Part;
 @group( 0 ) @binding( 1 ) var<storage, read> rays: array<vec4f>;       // two each: the direction, and what its piece of sky brings to a card that faces it
 @group( 0 ) @binding( 2 ) var<storage, read> skyPast: array<vec4f>;    // nine for each probe (skypast.wgsl)
 @group( 0 ) @binding( 3 ) var<uniform> fit: array<vec4f, 21>;          // 9 by 9: turns sums over half the sphere into the terms that fit it best
@@ -24,10 +22,10 @@ fn fitted( sums: ptr<function, array<vec4f, 9>>, k: u32 ) -> vec4f {
 }
 
 /** Keeps a probe's term, once more on the far side of its room where it is one of the store's edge (levels.wgsl). */
-fn keep( part: u32, term: u32, id: vec3u, v: vec4f ) {
+fn keep( what: u32, term: u32, id: vec3u, v: vec4f ) {
 
-	let own = keptProbe( how.level, id );
-	let at = probeTexel( how.level, part, term, id );
+	let own = keptProbe( part.level, id );
+	let at = probeTexel( part.level, what, term, id );
 	textureStore( probes, at, v );
 	let first = own == vec3u( 0 );
 	let edge = first | ( own == PROBES - 1 );
@@ -42,12 +40,17 @@ fn keep( part: u32, term: u32, id: vec3u, v: vec4f ) {
 
 }
 
-@compute @workgroup_size( 4, 4, 4 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+@compute @workgroup_size( 4, 4, 4 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
-	let own = volume.levels[ how.level ];
+	if ( any( at * 2 >= part.many ) ) { return; }
+	let id = part.first / 2 + at;
+	let many = arrayLength( &rays ) / 2;
+	// (a cell is half as wide as the gap between two rays that far off)
+	let spread = 0.5 * sqrt( 4 * PI / f32( many ) );
+	let own = volume.levels[ part.level ];
 	let p = own.xyz + ( vec3f( id ) + 0.5 ) * 2 * own.w;
-	let piece = 4 * PI / f32( how.rays );
-	let index = probeAt( how.level, id ) * 9;
+	let piece = 4 * PI / f32( many );
+	let index = probeAt( part.level, id ) * 9;
 	var lows: array<vec4f, 9>;
 	var highs: array<vec4f, 9>;
 	var below: array<vec4f, 9>;
@@ -56,10 +59,10 @@ fn keep( part: u32, term: u32, id: vec3u, v: vec4f ) {
 	var lost: array<vec4f, 9>;       // the sky low things hide
 	var blind = 0.0;
 	let buried = p.y < floorAt( p ) + 0.02;
-	for ( var r = 0u; r < how.rays && ! buried; r ++ ) {
+	for ( var r = 0u; r < many && ! buried; r ++ ) {
 
 		let d = rays[ r * 2 ].xyz;
-		let met = walk( p, d, how.level, how.spread );
+		let met = walk( p, d, part.level, spread );
 		blind += select( 0.0, 1.0, met.blind );
 		let past = vec4f( rays[ r * 2 + 1 ].rgb * met.clear, piece );
 		let terms = termsOf( d );
@@ -79,8 +82,8 @@ fn keep( part: u32, term: u32, id: vec3u, v: vec4f ) {
 		}
 
 	}
-	let sun = textureLoad( sunMist, mistAt( how.level, id ), 0 ).x;
-	let free = select( 0.0, 1.0, ! buried && blind < 0.25 * f32( how.rays ) );
+	let sun = textureLoad( sunMist, mistAt( part.level, id ), 0 ).x;
+	let free = select( 0.0, 1.0, ! buried && blind < 0.25 * f32( many ) );
 	var sky: array<vec4f, 9>;        // as the high things leave it; w: how much of it is seen
 	for ( var k = 0u; k < 9; k ++ ) { sky[ k ] = skyPast[ index + k ]; }
 	for ( var k = 0u; k < 9; k ++ ) {

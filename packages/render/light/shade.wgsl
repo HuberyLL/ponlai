@@ -92,7 +92,9 @@ fn groundFrom( p: vec3f, u: Under, d: vec3f ) -> vec3f {
 	}
 	let own = volume.levels[ level ];
 	if ( level == LEVELS - 1 ) { level += u32( clamp( ceil( log2( wide / own.w ) ), 0, f32( FLOORS - LEVELS ) ) ); }
-	return textureSampleLevel( floorGlow, blend, ( q - own.xz ) / ( own.w * vec2f( CELLS.xz ) ), level, 0 ).rgb;
+	// (it is kept by its place in the world: levels.wgsl)
+	let wide_ = vec2f( CELLS.xz );
+	return textureSampleLevel( floorGlow, blend, ( clamp( ( q - own.xz ) / own.w, vec2f( 0.5 ), wide_ - 0.5 ) + vec2f( volume.turns[ min( level, LEVELS - 1 ) ].xz ) ) / wide_, level, 0 ).rgb;
 
 }
 
@@ -221,14 +223,14 @@ fn glimpsed( p: vec3f, g: vec3f, tree: bool, h: vec3f, d: vec3f, shine: Gloss, r
 	if ( t.there ) {
 
 		var lit: Lit;
-		let place = select( t.place, t.rest.place, BEAM_RESTS );
-		let own = surface( select( t.flat_, t.rest.faces, BEAM_RESTS ), t.kind );
+		let own = surface( t.rest.faces, t.kind );
+		let by = stirred( t.rest.place, t.kind );
 		// (neighbours ask different parts of a great moon, and each pixel others in the next frame)
 		for ( var i = ( id.x + id.y * 2 + choice.turn ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
 
 			let toward = beamToward( i );
 			let c = dot( t.normal, toward );
-			let light = beamLight( i, place, own ) * f32( BEAM_TURNS );
+			let light = beamLight( i, t.rest.place, own, by ) * f32( BEAM_TURNS );
 			lit.front += light * max( c, 0 );
 			lit.back += light * max( - c, 0 );
 			if ( t.shine.sent > 0 ) { lit.gloss += light * ( glossToward( t.shine, toward, max( t.shine.alpha, beamWide() ) ) * t.shine.more ); }

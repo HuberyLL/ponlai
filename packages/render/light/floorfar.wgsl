@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl
 // The ground's light for what stands high over it: the widest level once more, each spot of it the
 // mean of a square of spots.
 
@@ -12,7 +12,7 @@ struct Wide { layer: u32, reach: u32 }     // which of the blended layers; how m
 
 	let r = i32( wide.reach );
 	var sum = vec4f( 0 );
-	for ( var y = - r; y <= r; y ++ ) { for ( var x = - r; x <= r; x ++ ) { sum += textureLoad( levelGlow, clamp( vec2i( id.xy ) + vec2i( x, y ), vec2i( 0 ), vec2i( CELLS.xz ) - 1 ), LEVELS - 1, 0 ); } }
-	textureStore( farGlow, id.xy, wide.layer, sum / f32( ( 2 * r + 1 ) * ( 2 * r + 1 ) ) );
+	for ( var y = - r; y <= r; y ++ ) { for ( var x = - r; x <= r; x ++ ) { sum += textureLoad( levelGlow, keptSpot( LEVELS - 1, vec2u( clamp( vec2i( id.xy ) + vec2i( x, y ), vec2i( 0 ), vec2i( CELLS.xz ) - 1 ) ) ), LEVELS - 1, 0 ); } }
+	textureStore( farGlow, keptSpot( LEVELS - 1, id.xy ), wide.layer, sum / f32( ( 2 * r + 1 ) * ( 2 * r + 1 ) ) );
 
 }

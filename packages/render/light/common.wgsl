@@ -93,7 +93,7 @@ struct Fall {
 	across: vec4f,    // half the picture as steps in the world; w: the height from which it is told where a beam lands
 	up: vec4f,        // w: how much higher the next sheet is
 	toward: vec4f,    // the middle of the sun; w: directions over its disc
-	light: vec4f,     // what all of it brings to a card that faces it, as in `Map`
+	light: vec4f,     // what all of it brings to a card that faces it, as in `Map`; w: the pictures' layer with its lowest sheets
 }
 
 /** So far up its beam from where that lands the first sheet is, metres. */

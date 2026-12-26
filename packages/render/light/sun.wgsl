@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, still.wgsl
 // The sun, or a moon as small: how much of it a place sees. Declares its bindings itself, in a group of
 // their own.
 //
@@ -16,6 +16,17 @@ struct Sun { directions: u32, lowLevels: u32, highLevels: u32, beyond: u32 }    
 @group( 2 ) @binding( 6 ) var<storage, read> highSuns: array<Map>;
 @group( 2 ) @binding( 7 ) var<storage, read> falls: array<Fall>;
 @group( 2 ) @binding( 8 ) var dapples: texture_2d_array<f32>;
+
+/** A place asks one in so many of the directions over the disc, from this one on: all of them, unless it says otherwise. */
+var<private> asksEach = 1u;
+var<private> asksFrom = 0u;
+/** Where many places share one answer, each asks a few. `turn`: any number, another for each. */
+fn sparing( turn: u32 ) {
+
+	asksEach = 4;
+	asksFrom = turn % asksEach;
+
+}
 
 /** A direction the high things block tells nothing of what stands nearer; so little it still counts,
  * that a place which none of these directions reach has an answer. */
@@ -39,58 +50,138 @@ fn sunBeyond( p: vec3f, g: vec4f ) -> f32 {
 fn lowestSheet( fall: Fall, level: u32, spot: vec2f ) -> f32 {
 
 	let size = f32( textureDimensions( dapples ).x );
-	return fall.across.w + textureSampleLevel( dapples, soft, landsAt( spot, level, size ), sunny.highLevels * 2, 0 ).r + LOWEST * fall.toward.y;
+	return fall.across.w + textureSampleLevel( dapples, soft, landsAt( spot, level, size ), ( sunny.highLevels + 1 ) * 2, 0 ).r + LOWEST * fall.toward.y;
 
 }
 
-/** What part of the disc a place sees, 0 to 1. `g`: its own surface (common.wgsl `surface`).
+/** The high things' map that tells a place of one of the disc's directions, from a level on: a map that lags behind the
+ * camera may not reach there, and the next level's does. The number of all of them where none does. */
+fn highMap( i: u32, from_: u32, p: vec3f ) -> u32 {
+
+	var k = from_ * sunny.directions + i;
+	for ( ; k < sunny.highLevels * sunny.directions; k += sunny.directions ) { if ( holds( mapped( highSuns[ k ], p ) ) ) { break; } }
+	return k;
+
+}
+
+/** The same of the low things' maps. */
+fn lowMap( i: u32, p: vec3f ) -> u32 {
+
+	var k = i;
+	for ( ; k < sunny.lowLevels * sunny.directions; k += sunny.directions ) { if ( holds( mapped( lowSuns[ k ], p ) ) ) { break; } }
+	return k;
+
+}
+
+/** The maps hold things as they rest. What the wind has brought between a place and the sun is found where it would rest: so
+ * far aside, across the light, from where the place itself does. `by`: how far the place has been moved; `q`: about
+ * where the other thing stands. */
+fn aside( by: vec3f, q: vec3f, kind: u32 ) -> vec3f {
+
+	let off = by - stirred( q, kind );
+	let toward = falls[ 0 ].toward.xyz;
+	return off - toward * dot( off, toward );
+
+}
+
+/** So many directions are asked how far off that stands. */
+const LOOKS = 4u;
+/** Where nothing is found, it is looked for so far up the light, metres: the edge of its shade may be about to come. */
+const GUESS = 0.3;
+
+/** How far up the light stands what hides the sun from a place, as a few directions see it: the low things, or the high ones, up to `most`. */
+fn standsOff( p: vec3f, g: vec4f, level: u32, high: bool, most: f32 ) -> f32 {
+
+	var far = 0.0;
+	var met = 0.0;
+	for ( var j = 0u; j < LOOKS; j ++ ) {
+
+		let i = ( j * 5 + 2 ) % sunny.directions;
+		var m: Map;
+		var at: vec3f;
+		var there: vec4f;
+		if ( high ) {
+
+			let k = highMap( i, level, p );
+			if ( k == sunny.highLevels * sunny.directions ) { continue; }
+			m = highSuns[ k ];
+			at = mapped( m, p );
+			there = textureGather( highSunMaps, taps, ( between( m, at ).i + 1 ) / m.toward.w, k );
+
+		} else {
+
+			let k = lowMap( i, p );
+			if ( k == sunny.lowLevels * sunny.directions ) { continue; }
+			m = lowSuns[ k ];
+			at = mapped( m, p );
+			there = textureGather( lowSunMaps, taps, ( between( m, at ).i + 1 ) / m.toward.w, k );
+
+		}
+		let off = ( at.z - there ) / length( m.d.xyz );
+		let counts = select( vec4f( 0 ), vec4f( 1 ), ( there < plane( m, at.z, g, between( m, at ).f ) ) & ( off < vec4f( most ) ) );
+		far += dot( off, counts );
+		met += dot( counts, vec4f( 1 ) );
+
+	}
+	return select( min( GUESS, most ), far / met, met > 0 );
+
+}
+
+/** So far up the light over the sheet a place reads stand the crowns it tells of, on the whole, metres. */
+const CROWNS_OVER = 4.0;
+
+/** What part of the disc a place sees, 0 to 1. `p`: where the place rests, `by`: how far the wind has moved it from there;
+ * `g`: its own surface as it rests (common.wgsl `surface`).
  *
  * What stands high and far over the place is read from the dapples, soft; what stands between the
  * place and their sheet is asked of the maps, one direction over the disc after another. Two sheets
  * are read and blended, so that no step shows where one takes over. */
-fn sunSeen( p: vec3f, g: vec4f ) -> f32 {
+fn sunSeen( p: vec3f, g: vec4f, by: vec3f ) -> f32 {
 
+	if ( sunny.directions == 0 ) { return 0; }
 	var level = 0u;
 	var spot = vec2f( 2 );
 	for ( ; level < sunny.highLevels; level ++ ) {
 
 		spot = vec2f( dot( falls[ level ].u, vec4f( p, 1 ) ), dot( falls[ level ].v, vec4f( p, 1 ) ) );
-		if ( all( abs( spot ) < vec2f( 0.98 ) ) && holds( mapped( highSuns[ level * sunny.directions ], p ) ) ) { break; }
+		if ( all( abs( spot ) < vec2f( 0.98 ) ) ) { break; }
 
 	}
-	if ( sunny.directions == 0 ) { return 0; }
 	if ( level == sunny.highLevels ) { return sunBeyond( p, g ); }
 	let fall = falls[ level ];
+	let toward = fall.toward.xyz;
 	// the sheets: the first at least two metres off along the light, and the one over it
 	let lowest = lowestSheet( fall, level, spot );
-	let steps = ( p.y + LOWEST * fall.toward.y - lowest ) / fall.up.w;
+	let steps = ( p.y + LOWEST * toward.y - lowest ) / fall.up.w;
 	let first = max( ceil( steps ), 0 );
 	let next = clamp( 1 - ( first - steps ), 0, 1 );
 	let heights = lowest + fall.up.w * vec2f( first, first + 1 );
 	let known = vec2f( first, first + 1 ) < vec2f( fall.middle.w );
+	var high = p;
+	var near = p;
+	if ( stirs() ) {
+
+		let up = ( heights.x - p.y ) / toward.y;
+		high += aside( by, p + toward * standsOff( p, g, level, true, up ), HIGH );
+		near += aside( by, p + toward * standsOff( p, g, level, false, 4 ), 0 );
+		let crowns = p + aside( by, p + toward * ( up + CROWNS_OVER ), HIGH );
+		spot = vec2f( dot( fall.u, vec4f( crowns, 1 ) ), dot( fall.v, vec4f( crowns, 1 ) ) );
+
+	}
 	var open = vec2f( 0 );       // how much of the disc is open over each sheet, as these directions see it
 	var lit = vec2f( 0 );        // and how much of that reaches the place
-	for ( var i = 0u; i < sunny.directions; i ++ ) {
+	for ( var i = asksFrom; i < sunny.directions; i += asksEach ) {
 
-		let k = level * sunny.directions + i;
+		let k = highMap( i, level, high );
+		if ( k == sunny.highLevels * sunny.directions ) { continue; }
 		let m = highSuns[ k ];
-		let at = mapped( m, p );
+		let at = mapped( m, high );
 		let b = between( m, at );
 		let there = textureGather( highSunMaps, taps, ( b.i + 1 ) / m.toward.w, k );
 		let free = there >= plane( m, at.z, g, b.f );
 		var low = 1.0;
-		for ( var l = 0u; l < sunny.lowLevels; l ++ ) {
-
-			let kk = l * sunny.directions + i;
-			let near = mapped( lowSuns[ kk ], p );
-			if ( holds( near ) ) {
-
-				low = seen( lowSunMaps, taps, lowSuns[ kk ], kk, near, g );
-				break;
-
-			}
-
-		}
+		let kk = lowMap( i, near );
+		if ( kk < sunny.lowLevels * sunny.directions ) { low = seen( lowSunMaps, taps, lowSuns[ kk ], kk, mapped( lowSuns[ kk ], near ), g ); }
 		for ( var j = 0u; j < 2; j ++ ) {
 
 			var over = vec4<bool>( true );
@@ -103,13 +194,14 @@ fn sunSeen( p: vec3f, g: vec4f ) -> f32 {
 		}
 
 	}
+	if ( open.x == 0 ) { return sunBeyond( p, g ); }
 	var fallen = vec2f( 1 );
 	for ( var j = 0u; j < 2; j ++ ) {
 
 		if ( known[ j ] ) {
 
 			let which = u32( first ) + j;
-			fallen[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, level * 2 + which / 4, 0 )[ which % 4 ];
+			fallen[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, u32( fall.light.w ) + which / 4, 0 )[ which % 4 ];
 
 		}
 
@@ -125,20 +217,27 @@ fn sunInAir( p: vec3f ) -> f32 {
 	for ( var level = 0u; level < sunny.highLevels; level ++ ) {
 
 		let fall = falls[ level ];
-		let spot = vec2f( dot( fall.u, vec4f( p, 1 ) ), dot( fall.v, vec4f( p, 1 ) ) );
-		if ( any( abs( spot ) >= vec2f( 0.98 ) ) || ! holds( mapped( highSuns[ level * sunny.directions ], p ) ) ) { continue; }
+		var spot = vec2f( dot( fall.u, vec4f( p, 1 ) ), dot( fall.v, vec4f( p, 1 ) ) );
+		if ( any( abs( spot ) >= vec2f( 0.98 ) ) ) { continue; }
 		let steps = ( p.y - lowestSheet( fall, level, spot ) ) / fall.up.w;
+		if ( stirs() ) {
+
+			let crowns = p + aside( vec3f( 0 ), p + fall.toward.xyz * ( 0.5 * fall.up.w / fall.toward.y + CROWNS_OVER ), HIGH );
+			spot = vec2f( dot( fall.u, vec4f( crowns, 1 ) ), dot( fall.v, vec4f( crowns, 1 ) ) );
+
+		}
 		var over = vec2f( 1 );
 		for ( var j = 0u; j < 2; j ++ ) {
 
 			let which = max( floor( steps ), 0 ) + f32( j );
-			if ( which < fall.middle.w ) { over[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, level * 2 + u32( which ) / 4, 0 )[ u32( which ) % 4 ]; continue; }
+			if ( which < fall.middle.w ) { over[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, u32( fall.light.w ) + u32( which ) / 4, 0 )[ u32( which ) % 4 ]; continue; }
 			// (over the highest sheet: a few of the maps' own directions)
 			over[ j ] = 0;
 			for ( var i = 0u; i < 4; i ++ ) {
 
-				let k = level * sunny.directions + ( i * 5 + 2 ) % sunny.directions;
-				over[ j ] += seen( highSunMaps, taps, highSuns[ k ], k, mapped( highSuns[ k ], p ), vec4f( highSuns[ k ].toward.xyz, WIDE ) ) / 4;
+				let k = highMap( ( i * 5 + 2 ) % sunny.directions, level, p );
+				if ( k == sunny.highLevels * sunny.directions ) { over[ j ] += 0.25; }
+				else { over[ j ] += seen( highSunMaps, taps, highSuns[ k ], k, mapped( highSuns[ k ], p ), vec4f( highSuns[ k ].toward.xyz, WIDE ) ) / 4; }
 
 			}
 
@@ -153,9 +252,6 @@ fn sunInAir( p: vec3f ) -> f32 {
 /** Of the parts, one in so many is enough for each frame of a pixel, each point in a cell and each spot on the ground: they take turns. */
 const BEAM_TURNS = 1u;
 
-/** Whether its maps hold things as they rest: a place is then asked where it rests, too. */
-const BEAM_RESTS = false;
-
 fn beamParts() -> u32 { return min( sunny.directions, 1 ); }
 
 /** Toward a part. */
@@ -164,8 +260,9 @@ fn beamToward( i: u32 ) -> vec3f { return falls[ 0 ].toward.xyz; }
 /** Half the angle a part is wide, radians: no reflection of it is narrower. */
 fn beamWide() -> f32 { return 0.0025; }
 
-/** What a part brings to a card that faces it, past all that stands in its way and through the mist. `g`: the place's own surface. */
-fn beamLight( i: u32, p: vec3f, g: vec4f ) -> vec3f { return falls[ 0 ].light.rgb * ( sunSeen( p, g ) * beamAt( p, falls[ 0 ].toward.xyz ) ); }
+/** What a part brings to a card that faces it, past all that stands in its way and through the mist. `p`: where the place
+ * rests, `by`: how far the wind has moved it from there (still.wgsl `stirred`), `g`: its own surface as it rests. */
+fn beamLight( i: u32, p: vec3f, g: vec4f, by: vec3f ) -> vec3f { return falls[ 0 ].light.rgb * ( sunSeen( p, g, by ) * beamAt( p, falls[ 0 ].toward.xyz ) ); }
 
 /** How much of all of it reaches a place in the air. `turn`: any number, another for each that asks. */
 fn beamReaching( p: vec3f, turn: u32 ) -> f32 { return sunInAir( p ) * beamAt( p, mist.toward ); }

@@ -17,7 +17,8 @@ import { Moonlight } from './Moonlight.ts';
 import { sharedOut, type Panorama } from './Sky.ts';
 import { Skylight } from './Skylight.ts';
 import { Sunlight, type Beam, type Beams } from './Sunlight.ts';
-import { ALL, Volume, type Mist, type Near, type Stuff } from './Volume.ts';
+import { ALL, PARTS_OF_A_LEVEL, Volume, type Mist, type Near, type Stuff } from './Volume.ts';
+import type { Box } from './Window.ts';
 import common from './common.wgsl?raw';
 import volumeCode from './volume.wgsl?raw';
 import levelsCode from './levels.wgsl?raw';
@@ -71,13 +72,21 @@ export interface Piece { name: string; run(): void }
 
 /** Directions over the sun's disc; over a great moon's; over the sky, as each place in the picture asks them, and as the
  * probes do, so many at a time; and texels across their maps. */
-const SUN = { directions: 16, size: 2048 }, MOON = { directions: 64, size: 1024 }, SKY = { directions: 64, size: 1024 }, PAST = { directions: 256, size: 1024, together: 16 };
+const SUN = { directions: 16, size: 2048 }, MOON = { directions: 64, size: 1024 }, SKY = { directions: 64, size: 1024 }, PAST = { directions: 256, size: 1024, together: 8 };
 /** How far round the middle each level of the maps goes with which the probes ask the sky, metres, how high over it, and which levels' probes ask it: all they stand among is in it. */
 const PASTS: readonly { reach: number; tall: number; serves: readonly number[] }[] = [ { reach: 20, tall: 12, serves: [ 0, 1 ] }, { reach: 116, tall: 26, serves: [ 2, 3, 4 ] }, { reach: 464, tall: 26, serves: [ 5, 6 ] }, { reach: 1856, tall: 26, serves: [ 7, 8 ] } ];
+/** Those directions of the sky, in the order the probes ask them: each time some that lie far apart. */
+const ASKED = ( ( all ) => all.map( ( _, i ) => all[ i % PAST.together * PAST.directions / PAST.together + Math.floor( i / PAST.together ) ] ) )( skyDirections( PAST.directions ) );
 /** So many of the sky's maps, or of a great moon's, go after the camera with each picture. */
-const MOST = 8;
-/** After so many passes light has gone round often enough: what another one adds is not seen. */
+const MOST = 3;
+/** So far may they lag behind it, over how far they reach: they are asked by where a place is, and one that lags tells the same. */
+const LAGS = 0.08;
+/** And so many of the sun's of either kind, while it goes on its way. */
+const EACH = 2;
+/** After so many rounds light has gone from thing to thing often enough: what another one adds is not seen. */
 const SETTLED = 8;
+/** The parts of all levels, and how many of them go on with each picture. */
+const PARTS = ALL.length * PARTS_OF_A_LEVEL, AT_ONCE = 1;
 /** How high trees stand, and how far round the middle the maps of them reach, metres: a branch's shadow is lost where a texel is as wide as the branch. */
 const TALL = 26, RINGS = [ 16, 32, 64 ];
 /** And how far the sun's and the moon's go beyond them, one direction each. */
@@ -126,10 +135,11 @@ export class Light {
 	private asks = PASTS.map( () => 0 );
 	private next = PASTS.map( () => 0 );
 	private asked = 0;
-	/** how many passes yet the light of all levels is to get, since what shines has changed; for how many pictures one level after another is to get some, since the camera has gone on; and which had its turn last */
+	/** how many parts of the volume yet are to go on, each in its turn, since something has changed; and which had its turn last */
 	private unsettled = 0;
-	private turns = 0;
 	private served = 0;
+	/** the sky's light as the probes ask it, and as they look along their rays; the same until the sky is another */
+	private told: { sky: Panorama; asked: { toward: Vec; sky: Vec }[]; rays: { toward: Vec; sky: Vec }[] } | null = null;
 	private shining: Shining = { sun: null, sky: { width: 4, height: 2, data: new Float32Array( 32 ) } };
 
 	constructor( private readonly kit: Kit, private readonly stuff: Stuff ) {
@@ -137,7 +147,7 @@ export class Light {
 		this.dark = { code: nobeam, bindings: { taps: kit.sampler( 'taps', false ) } };
 		const [ lowest, highest ] = stuff.floor, relief = this.relief = highest - lowest;
 		this.floor = new Floor( kit, stuff, lowest, highest );
-		this.skylight = new Skylight( kit, stuff, { ...SKY, near: levelsOf( [ 8, 22 ], [ 4, TALL ], relief ), wide: levelsOf( RINGS, TALL, relief ), over: OVER } );
+		this.skylight = new Skylight( kit, stuff, { ...SKY, near: levelsOf( [ 8, 22 ], [ 4, TALL ], relief ), wide: levelsOf( RINGS, TALL, relief ), over: OVER, slack: LAGS } );
 		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, levels: levelsOf( PASTS.map( ( p ) => p.reach ), PASTS.map( ( p ) => p.tall ), relief, true ), over: OVER, which: [ 'high', 'ground' ] } );
 		this.volume = new Volume( kit, stuff, this.floor );
 		this.sway = stuff.sway ?? STILL;
@@ -180,10 +190,10 @@ export class Light {
 		const { kit, beams } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, common + code.join( '\n' ) ), thing = this.sway.code + thingCode;
 		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, thing, shade );
 		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, thing, unlit );
-		if ( which === 'shafts' ) return make( 'shafts', volumeCode, levelsCode, mistCode, beams.code, skyCode, probesCode, shafts );
-		if ( which === 'airlit' ) return make( 'airlit', volumeCode, levelsCode, mistCode, beams.code, probesCode, speckCode, airlit );
-		if ( 'before' in which ) return make( 'casts', volumeCode, levelsCode, mistCode, beams.code, glossCode, thing, which.before.code, casts );
-		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, haloes ) : make( 'wisps', volumeCode, levelsCode, floorCode, mistCode, beams.code, probesCode, which.vapour.code, wisps );
+		if ( which === 'shafts' ) return make( 'shafts', volumeCode, levelsCode, mistCode, this.sway.code, beams.code, skyCode, probesCode, shafts );
+		if ( which === 'airlit' ) return make( 'airlit', volumeCode, levelsCode, mistCode, this.sway.code, beams.code, probesCode, speckCode, airlit );
+		if ( 'before' in which ) return make( 'casts', volumeCode, levelsCode, mistCode, glossCode, thing, beams.code, which.before.code, casts );
+		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, haloes ) : make( 'wisps', volumeCode, levelsCode, floorCode, mistCode, this.sway.code, beams.code, probesCode, which.vapour.code, wisps );
 		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, thing, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : which.which === 'celllamps' ? [ fitted, celllamps ] : [ evenly, haloes ] ) );
 
 	}
@@ -226,51 +236,49 @@ export class Light {
 			if ( seen?.face ) kit.device.queue.writeTexture( { texture: this.face }, seen.face.data, { bytesPerRow: seen.face.size * 8 }, [ seen.face.size, seen.face.size ] );
 
 		}
-		if ( ! alike( shining, this.shining ) ) this.unsettled = SETTLED;
+		if ( ! alike( shining, this.shining ) ) this.unsettled = SETTLED * PARTS;
 		const { relief } = this, far = { beyond: levelsOf( BEYOND, TALL, relief, true ), over: OVER };
-		if ( sun && great( sun ) ) this.moonlight ??= new Moonlight( kit, stuff, { ...MOON, ...far, levels: levelsOf( [ 6, ...RINGS ], [ 4, TALL, TALL, TALL ], relief ) } );
+		if ( sun && great( sun ) ) this.moonlight ??= new Moonlight( kit, stuff, { ...MOON, ...far, slack: LAGS, levels: levelsOf( [ 6, ...RINGS ], [ 4, TALL, TALL, TALL ], relief ) } );
 		else if ( sun ) this.sunlight ??= new Sunlight( kit, stuff, this.floor.bindings, { ...SUN, ...far, low: levelsOf( [ 6, 20, 45 ], [ 4, 6, 8 ], relief ), high: levelsOf( RINGS, TALL, relief ), blend: 0.012, crowns: CROWNS } );
 		this.shining = shining;
 
 	}
 
-	/** The levels whose light is to go on so many passes: all of them while what shines has just changed; else the one into which something has come and one more, each in its turn, until all have had enough; and none while nothing changes. */
-	private due( came: number | null, passes: number ): readonly number[] {
+	/** The parts whose light is to go on with this picture: a few, each in its turn, until all have had enough, and none while nothing changes. */
+	private due(): number[] {
 
 		// (what glows waxes and wanes all the time)
-		if ( this.glows.any ) this.unsettled = SETTLED;
-		if ( came !== null || this.asks.some( ( n ) => n > 0 ) ) this.turns = Math.ceil( ALL.length * SETTLED / Math.max( passes, 1 ) );
-		if ( this.unsettled > 0 ) {
-
-			this.unsettled -= passes;
-			return ALL;
-
-		}
-		if ( this.turns <= 0 ) return [];
-		this.turns --;
-		const own = this.served = ( this.served + 1 ) % ALL.length;
-		return came === null || came === own ? [ own ] : [ came, own ];
+		if ( this.glows.any ) this.unsettled = SETTLED * PARTS;
+		const many = Math.min( AT_ONCE, this.unsettled );
+		this.unsettled -= many;
+		return Array.from( { length: many }, () => this.served = ( this.served + 1 ) % PARTS );
 
 	}
 
-	/** All there is to do now, in order. `bounces`: how many times light goes on from thing to thing; 0: only
-	 * what comes straight from what shines. `afresh`: it starts in the dark; else it goes on from the light there
-	 * was, so that a picture that follows the last one needs a bounce or two, and none at all where nothing has
-	 * changed. `stirred`: how far the wind has moved the leaves since the last picture, metres. */
-	work( { bounces = 6, afresh = true, stirred = 0 }: { bounces?: number; afresh?: boolean; stirred?: number } = {} ): Piece[] {
+	/** The sky's light as the volume is told of it. */
+	private skies( sky: Panorama ): NonNullable<Light[ 'told' ]> {
+
+		if ( this.told?.sky.data === sky.data ) return this.told;
+		const up = this.skylight.toward, shares = sharedOut( sky, ASKED ), bright = sharedOut( sky, up );
+		// (as many rays down as up, each opposite one that goes up)
+		return this.told = { sky, asked: ASKED.map( ( toward, i ) => ( { toward, sky: shares[ i ] } ) ), rays: up.flatMap( ( d, i ): { toward: Vec; sky: Vec }[] => [ { toward: d, sky: bright[ i ] }, { toward: [ - d[ 0 ], - d[ 1 ], - d[ 2 ] ], sky: [ 0, 0, 0 ] } ] ) };
+
+	}
+
+	/** All there is to do now, in order. `afresh`: it starts in the dark, and light goes on from thing to thing `bounces` times;
+	 * 0: only what comes straight from what shines. Else it goes on from the light there was, a part at a time:
+	 * a picture that follows the last one costs the same whatever has changed, and nothing where nothing has. */
+	work( { bounces = 6, afresh = true }: { bounces?: number; afresh?: boolean } = {} ): Piece[] {
 
 		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, near, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this, most = moved ? Infinity : MOST;
-		// (without bounces the mist alone passes its own light on)
-		const passes = bounces > 0 ? bounces + ( afresh ? 1 : 0 ) : mist ? 6 : 0;
-		let which = ALL;
-		if ( afresh || moved ) this.unsettled = SETTLED;
+		let came: { level: number; box: Box } | null = null;
 		if ( moved ) for ( const maps of [ floor, moonlight, skylight, past ] ) maps?.forget();
 		if ( ! sun || great( sun ) ) sunlight?.forget();
 		piece( 'ground', () => floor.draw( middle ) );
 		if ( sun ) piece( 'sun', () => {
 
 			if ( great( sun ) ) moonlight!.aim( sun, middle, most );
-			else sunlight!.aim( sun, middle, afresh ? null : { stirred }, moved ? Infinity : 1 );
+			else sunlight!.aim( sun, middle, afresh, afresh || moved ? Infinity : EACH );
 			( great( sun ) ? moonlight! : sunlight! ).draw();
 
 		} );
@@ -281,11 +289,10 @@ export class Light {
 			volume.reached( skylight.holding( middle ) );
 
 		} );
-		// the probes ask the sky in more directions than the picture does, a few that lie far apart at a time
-		const all = skyDirections( PAST.directions ), turns = PAST.directions / PAST.together, asked = all.map( ( _, i ) => all[ i % PAST.together * turns + Math.floor( i / PAST.together ) ] );
+		// the probes ask the sky in more directions than the picture does, some at a time
 		const askPast = ( map: number, first: number ) => {
 
-			past.aim( asked.slice( first, first + PAST.together ), asked.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle, Infinity, map );
+			past.aim( ASKED.slice( first, first + PAST.together ), ASKED.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle, Infinity, map );
 			past.draw();
 			volume.askSky( past, map, first, PASTS[ map ].serves );
 
@@ -296,10 +303,9 @@ export class Light {
 
 				volume.stand( middle );
 				volume.fill();
-				which = this.due( null, passes );
 
 			} );
-			for ( let first = 0; first < asked.length; first += PAST.together ) PASTS.forEach( ( _, map ) => piece( 'sky past', () => askPast( map, first ) ) );
+			for ( let first = 0; first < ASKED.length; first += PAST.together ) PASTS.forEach( ( _, map ) => piece( 'sky past', () => askPast( map, first ) ) );
 			this.asks.fill( 0 );
 			this.next.fill( 0 );
 
@@ -307,9 +313,8 @@ export class Light {
 
 			piece( 'cells', () => {
 
-				const came = volume.follow( middle );
-				if ( came !== null ) this.asks[ PASTS.findIndex( ( p ) => p.serves.includes( came ) ) ] = asked.length / PAST.together;
-				which = this.due( came, passes );
+				came = volume.follow( middle );
+				if ( came !== null ) this.asks[ PASTS.findIndex( ( p ) => p.serves.includes( came!.level ) ) ] = ASKED.length / PAST.together;
 
 			} );
 			piece( 'sky past', () => {
@@ -319,8 +324,9 @@ export class Light {
 				if ( map === undefined ) return;
 				askPast( map, next[ map ] );
 				asks[ map ] --;
-				next[ map ] = ( next[ map ] + PAST.together ) % asked.length;
+				next[ map ] = ( next[ map ] + PAST.together ) % ASKED.length;
 				this.asked = map;
+				this.unsettled = Math.max( this.unsettled, 2 * PARTS );
 
 			} );
 
@@ -332,28 +338,34 @@ export class Light {
 			glows.wax();
 
 		} );
-		const shares = sharedOut( sky, asked );
 		piece( 'light', () => {
 
+			const { asked, rays } = this.skies( sky );
 			volume.lay( mist, sun );
-			volume.seeSky( asked, shares, which );
-
-		} );
-		const brightest = Math.max( ...( sun?.light ?? [ 0 ] ).map( ( c ) => c * Math.PI ), ...[ 0, 1, 2 ].map( ( c ) => shares.reduce( ( s, one ) => s + one[ c ], 0 ) ), lamps.brightest, glows.brightest );
-		// (as many rays down as up, each opposite one that goes up)
-		const up = skylight.toward, bright = sharedOut( sky, up ), rays = up.flatMap( ( d, i ): { toward: Vec; sky: Vec }[] => [ { toward: d, sky: bright[ i ] }, { toward: [ - d[ 0 ], - d[ 1 ], - d[ 2 ] ], sky: [ 0, 0, 0 ] } ] );
-		piece( 'light', () => {
-
+			volume.shine( { beams: this.beams, skies: skylight.bindings, near, asked, rays, brightest: Math.max( ...( sun?.light ?? [ 0 ] ).map( ( c ) => c * Math.PI ), ...[ 0, 1, 2 ].map( ( c ) => asked.reduce( ( s, one ) => s + one.sky[ c ], 0 ) ), lamps.brightest, glows.brightest ) } );
 			if ( afresh ) volume.darken();
-			if ( bounces > 0 || mist ) volume.light( this.beams, skylight.bindings, near, brightest, which );
 
 		} );
-		if ( afresh ) piece( 'passes', () => volume.pass( { rays, still: true } ) );
-		for ( let i = 0; i < passes; i ++ ) piece( 'passes', () => {
+		// (the widest cells first: the finer ones' rays end there)
+		const pass = ( i: number, how = {} ) => {
 
-			volume.pass( { rays, still: bounces === 0, which } );
-			// (what has just come in has got its first light from round it)
+			const level = ALL.length - 1 - i % ALL.length;
+			volume.pass( level, volume.part( level, Math.floor( i / ALL.length ) ), how );
+
+		};
+		if ( afresh || moved ) {
+
+			// (without bounces the mist alone passes its own light on)
+			const rounds = bounces > 0 ? bounces + 2 : 6;
+			for ( let k = 0; k < rounds; k ++ ) for ( let own = 0; own < ALL.length; own ++ ) piece( 'passes', () => { for ( let n = 0; n < PARTS_OF_A_LEVEL; n ++ ) pass( n * ALL.length + own, { alone: k === 0, still: bounces === 0 } ); } );
+			this.unsettled = 0;
+
+		} else piece( 'passes', () => {
+
+			// what has just come in gets its first light from round it
+			if ( came ) volume.pass( came.level, came.box );
 			volume.known();
+			for ( const i of this.due() ) pass( i );
 
 		} );
 		return pieces;
@@ -378,7 +390,7 @@ export class Light {
 		over?.();
 		if ( ! mist ) return;
 		this.turn( mist, turn );
-		run( 'shafts', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, eye, depth, sum, how: this.march } );
+		run( 'shafts', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, ...this.sway.bindings, eye, depth, sum, how: this.march } );
 		for ( const of of shines ) run( { of, which: 'haloes' }, { ...volume.bindings, ...volume.cells, ...of.bindings, eye, depth, sum, halo: this.halo } );
 
 	}
@@ -397,7 +409,7 @@ export class Light {
 		const { kit, beams, volume, near, shining: { mist } } = this, { eye, depth } = seen, all = { ...volume.bindings, ...volume.cells, ...vapour.bindings, eye, depth, sum: frame }, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const;
 		if ( ! mist ) return;
 		this.turn( mist, turn );
-		kit.computing( 'wisps', ( pass ) => this.step( { vapour } ).run( pass, { ...beams.bindings, ...all, how: this.march }, ...groups ) );
+		kit.computing( 'wisps', ( pass ) => this.step( { vapour } ).run( pass, { ...beams.bindings, ...this.sway.bindings, ...all, how: this.march }, ...groups ) );
 		if ( ! vapour.lamplit ) for ( const of of near.filter( ( n ) => n.any ) ) kit.computing( 'wisps by lamps', ( pass ) => this.step( { vapour, of } ).run( pass, { ...of.bindings, ...all, halo: this.halo }, ...groups ) );
 
 	}
@@ -427,7 +439,7 @@ export class Light {
 
 		const { kit, beams, volume, near } = this, bindings = { eye: seen.eye, specks: specks.all, airy: this.airy, ...volume.bindings }, groups = Math.ceil( specks.count / 64 );
 		kit.device.queue.writeBuffer( this.airy, 0, Uint32Array.of( turn, 0, 0, 0 ) );
-		kit.computing( 'airlit', ( pass ) => this.step( 'airlit' ).run( pass, { ...beams.bindings, ...bindings }, groups ) );
+		kit.computing( 'airlit', ( pass ) => this.step( 'airlit' ).run( pass, { ...beams.bindings, ...this.sway.bindings, ...bindings }, groups ) );
 		for ( const of of near.filter( ( n ) => n.any ) ) kit.computing( 'airlamps', ( pass ) => this.step( { of, which: 'airlamps' } ).run( pass, { ...volume.cells, ...of.bindings, ...bindings }, groups ) );
 
 	}

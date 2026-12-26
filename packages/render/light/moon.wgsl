@@ -13,7 +13,7 @@ struct Moon { directions: u32, levels: u32, wide: f32, beyond: u32 }     // wide
 @group( 2 ) @binding( 4 ) var<storage, read> moons: array<Map>;
 
 const BEAM_TURNS = 4u;
-const BEAM_RESTS = true;
+fn sparing( turn: u32 ) {}
 
 fn beamParts() -> u32 { return moony.directions; }
 fn beamToward( i: u32 ) -> vec3f { return moons[ i ].toward.xyz; }
@@ -41,7 +41,7 @@ fn moonSeen( i: u32, p: vec3f, g: vec4f ) -> f32 {
 
 }
 
-fn beamLight( i: u32, p: vec3f, g: vec4f ) -> vec3f { return moons[ i ].light.rgb * ( moonSeen( i, p, g ) * beamAt( p, moons[ i ].toward.xyz ) ); }
+fn beamLight( i: u32, p: vec3f, g: vec4f, by: vec3f ) -> vec3f { return moons[ i ].light.rgb * ( moonSeen( i, p, g ) * beamAt( p, moons[ i ].toward.xyz ) ); }
 
 /** In the air so many of its directions are asked at a time, each from another ring of the disc. */
 const RINGS = 4u;

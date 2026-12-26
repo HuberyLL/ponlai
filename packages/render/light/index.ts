@@ -15,6 +15,7 @@ export type { Glow } from './Glows.ts';
 export type { Lamp } from './Lamps.ts';
 export { Light, middleOf } from './Light.ts';
 export type { Face, Shining, Vapour } from './Light.ts';
+export { EVERYTHING } from './Maps.ts';
 export type { Casters, Plane, Sway, Which } from './Maps.ts';
 export { Rain } from './Rain.ts';
 export type { Panorama } from './Sky.ts';

@@ -95,8 +95,6 @@ declare global {
 
 }
 
-/** How fast a fresh breeze moves a crown's leaves, on the whole, metres a second (wind.wgsl). */
-const LEAVES = 0.1;
 /** How long a clip's picture is open, seconds: half the time until the next. What is quick, flames, is drawn smeared by it. */
 const SHUTTER = 1 / 48;
 
@@ -308,7 +306,7 @@ export async function startWood( address: string ): Promise<void> {
 			light.shine( over.lit( await ( hour ? clearing( hour, then!, clears, { light: only, mist: air } ) : shining( { sun: [ sun, way ], light: only, mist: air } ) ), time ) );
 			if ( follow ) place.stand( middle );
 			if ( follow ) light.follow( middle );
-			for ( const { name, run } of light.work( i === begin ? {} : { bounces, afresh: false, stirred: wind ? LEAVES * wind.strength * Math.abs( time - pictures[ i - 1 ].time ) : 0 } ) ) {
+			for ( const { name, run } of light.work( i === begin ? {} : { bounces, afresh: false } ) ) {
 
 				const t = now();
 				run();

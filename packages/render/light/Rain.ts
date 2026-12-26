@@ -23,7 +23,7 @@ export class Rain {
 
 		const options = { size, count: 1, levels: reaches.map( ( reach ) => ( { reach, tall } ) ) };
 		this.high = new Maps( kit, casters, { ...options, label: 'rain on high things', which: [ 'high' ] } );
-		this.low = new Maps( kit, casters, { ...options, label: 'rain on low things', which: [ 'low', 'ground' ] } );
+		this.low = new Maps( kit, casters, { ...options, label: 'rain on low things', which: [ 'low', 'firm', 'ground' ] } );
 		this.bindings = { highRains: this.high.depth, highRain: this.high.numbers, lowRains: this.low.depth, lowRain: this.low.numbers };
 
 	}

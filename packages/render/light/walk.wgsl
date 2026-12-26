@@ -124,7 +124,7 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 
 			out.hidden = 1 - high * low * out.clear;
 			let c = clamp( vec2i( floor( ( ( end - d * ( size * ( 1 - share ) ) ).xz - volume.levels[ level ].xz ) / size ) ), vec2i( 0 ), vec2i( CELLS.xz ) - 1 );
-			let light = textureLoad( floorGlow, c, level, 0 ).rgb;
+			let light = textureLoad( floorGlow, keptSpot( level, vec2u( c ) ), level, 0 ).rgb;
 			out.high += vec4f( light * ( out.clear * high ), 0 );
 			out.low += vec4f( light * ( out.clear * low ), 0 );
 			out.all += vec4f( light * ( out.clear * high * low ), 0 );

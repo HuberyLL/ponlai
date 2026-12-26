@@ -6,7 +6,7 @@
 // every picture (`burn`).
 import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderStep } from './Gpu.ts';
 import { along, type Vec } from './Directions.ts';
-import { STILL, type Casters, type Plane, type Sway } from './Maps.ts';
+import { EVERYTHING, STILL, type Casters, type Plane, type Sway } from './Maps.ts';
 import common from './common.wgsl?raw';
 import code from './lamps.wgsl?raw';
 import depth from './lampdepth.wgsl?raw';
@@ -203,7 +203,7 @@ export class Lamps {
 		if ( ! this.round.has( key ) ) {
 
 			const { middle, reach } = roundOf( this.lamps[ lamp ] );
-			this.round.set( key, this.casters.list( 'round a lamp', sidePlanes( middle, reach + SLACK, side % 6 ), [ 'low', 'high', 'ground' ], side >= 6 ) );
+			this.round.set( key, this.casters.list( sidePlanes( middle, reach + SLACK, side % 6 ), EVERYTHING, side >= 6 ) );
 
 		}
 		return this.round.get( key )!;
@@ -212,7 +212,7 @@ export class Lamps {
 
 	destroy(): void {
 
-		for ( const one of [ this.depth, this.numbers, this.each, ...[ ...this.round.values() ].map( ( l ) => l.instances ) ] ) one.destroy();
+		for ( const one of [ this.depth, this.numbers, this.each ] ) one.destroy();
 
 	}
 

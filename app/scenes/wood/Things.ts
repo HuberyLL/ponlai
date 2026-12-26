@@ -1,5 +1,5 @@
 // The wood seen by a camera: one drawing of everything into what each pixel shows, without light.
-import { TEXTURE, along, cross, unit, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type Plane, type RenderStep, type Vec } from '../../../packages/render/light/index.ts';
+import { EVERYTHING, TEXTURE, along, cross, unit, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type Plane, type RenderStep, type Vec } from '../../../packages/render/light/index.ts';
 import type { DrawList, Place, PlaceView } from './Place.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import mistCode from '../../../packages/render/light/mist.wgsl?raw';
@@ -72,8 +72,7 @@ export class Things {
 
 		}
 		this.kit.device.queue.writeBuffer( this.eye, 0, numbers );
-		this.seen?.instances.destroy();
-		this.seen = this.place.list( 'seen by the camera', planes, [ 'low', 'high', 'ground' ], undefined, 'eye' );
+		this.seen = this.place.list( planes, EVERYTHING, undefined, 'eye' );
 
 	}
 
@@ -115,7 +114,6 @@ export class Things {
 
 		} );
 		kit.computing( 'flames added', ( pass ) => kit.compute( 'flames added', addflames ).run( pass, { flames: picture, sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
-		list.instances.destroy();
 
 	}
 
@@ -124,7 +122,6 @@ export class Things {
 		this.flames?.destroy();
 		for ( const t of [ this.depth, ...this.shown ] ) t.destroy();
 		this.eye.destroy();
-		this.seen?.instances.destroy();
 
 	}
 

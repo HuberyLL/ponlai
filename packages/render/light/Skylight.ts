@@ -4,16 +4,18 @@
 import { DataUtils } from 'three/webgpu';
 import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from './Gpu.ts';
 import { skyDirections, type Vec } from './Directions.ts';
-import { Maps, type Casters, type Level } from './Maps.ts';
+import { EVERYTHING, Maps, type Casters, type Level } from './Maps.ts';
 import { halves, sharedOut, type Panorama } from './Sky.ts';
 
 /** `near`: the levels of the low things' maps, `wide`: of those of everything; `over`: what stands farther than this toward a direction from the places they serve counts as standing there, metres */
-export interface SkylightOptions { directions: number; size: number; near: readonly Level[]; wide: readonly Level[]; over: number }
+export interface SkylightOptions { directions: number; size: number; near: readonly Level[]; wide: readonly Level[]; over: number; /** so far may a map lag behind the camera (Maps.ts) */ slack: number }
 
 export class Skylight {
 
 	bindings: Bindings;
 	readonly toward: Vec[];
+	/** the sky its picture is of */
+	private shown: Float32Array | null = null;
 	/** how many levels the maps of the low things have */
 	readonly nearLevels: number;
 	private readonly near: Maps;
@@ -21,13 +23,13 @@ export class Skylight {
 	private readonly skies: GpuBuffer;
 	private picture: GpuTexture;
 
-	constructor( private readonly kit: Kit, casters: Casters, { directions, size, near, wide, over }: SkylightOptions ) {
+	constructor( private readonly kit: Kit, casters: Casters, { directions, size, near, wide, over, slack }: SkylightOptions ) {
 
 		this.nearLevels = near.length;
 		this.toward = skyDirections( directions );
 		// (the probes know what the ground hides of the sky, softly: drawn here too, it would take the lowest light twice)
-		this.near = new Maps( kit, casters, { label: 'sky, low things', size, count: directions, levels: near, over, which: [ 'low' ] } );
-		this.wide = new Maps( kit, casters, { label: 'sky, everything', size, count: directions, levels: wide, over, which: [ 'low', 'high', 'ground' ] } );
+		this.near = new Maps( kit, casters, { label: 'sky, low things', size, count: directions, levels: near, over, slack, which: [ 'low', 'firm' ] } );
+		this.wide = new Maps( kit, casters, { label: 'sky, everything', size, count: directions, levels: wide, over, slack, which: EVERYTHING } );
 		this.skies = kit.uniform( 'skies', new Uint32Array( [ directions, wide.length, 0, 0 ] ) );
 		this.picture = kit.texture( 'the sky', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		this.bindings = { nearMaps: this.near.depth, nears: this.near.numbers, skies: this.skies, wideMaps: this.wide.depth, wides: this.wide.numbers, skyTaps: kit.sampler( 'sky taps', false ), skyPicture: this.picture, skyBlend: kit.sampler( 'the sky, blended', true, 'repeat' ) };
@@ -39,6 +41,8 @@ export class Skylight {
 
 		const shares = sharedOut( sky, this.toward );
 		for ( const maps of [ this.near, this.wide ] ) maps.aim( this.toward, shares, middle, most );
+		if ( sky.data === this.shown ) return;
+		this.shown = sky.data;
 		const { kit } = this, sizes = halves( sky );
 		this.picture.destroy();
 		this.picture = kit.device.createTexture( { label: 'the sky', format: 'rgba16float', size: [ sky.width, sky.height ], mipLevelCount: sizes.length, usage: TEXTURE.SAMPLED | TEXTURE.COPY_DST } );

@@ -83,6 +83,8 @@ class Step {
 	private readonly declared: Declared[];
 	private layouts: object[] | null = null;
 	private pipeline: Pipeline | null = null;
+	/** the binding that is another part of its buffer for each of many runs */
+	private varies = '';
 
 	constructor( private readonly device: Device, readonly label: string, code: string, private readonly stages: number, private readonly build: ( layout: object ) => Pipeline ) {
 
@@ -90,9 +92,11 @@ class Step {
 
 	}
 
-	/** Sets the pipeline and the bindings; the pipeline is built on its first use, from what is bound. */
-	set( pass: ComputePass | RenderPass, bindings: Bindings ): void {
+	/** Sets the pipeline and the bindings; the pipeline is built on its first use, from what is bound. `varies`: a uniform of which each run is to have another part; hands back what sets that part, by where in the buffer it begins. */
+	set( pass: ComputePass | RenderPass, bindings: Bindings, varies = '' ): ( ( offset: number ) => void ) | null {
 
+		if ( ! this.pipeline ) this.varies = varies;
+		else if ( varies !== this.varies ) throw new Error( `light: '${ this.label }' was built for another use` );
 		const { device, label } = this, groups = Math.max( - 1, ...this.declared.map( ( d ) => d.group ) ) + 1;
 		const given = ( d: Declared ) => {
 
@@ -104,12 +108,20 @@ class Step {
 		if ( ! this.pipeline ) {
 
 			const filterable = device.features.has( 'float32-filterable' );
-			this.layouts = Array.from( { length: groups }, ( _, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: this.declared.filter( ( d ) => d.group === g ).map( ( d ) => layoutEntry( d, given( d ), this.stages, filterable ) ) } ) );
+			this.layouts = Array.from( { length: groups }, ( _, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: this.declared.filter( ( d ) => d.group === g ).map( ( d ) => ( { ...layoutEntry( d, given( d ), this.stages, filterable ), ...( d.name === varies ? { buffer: { type: 'uniform', hasDynamicOffset: true } } : {} ) } ) ) } ) );
 			this.pipeline = this.build( device.createPipelineLayout( { label, bindGroupLayouts: this.layouts } ) );
 
 		}
 		pass.setPipeline( this.pipeline );
-		for ( let g = 0; g < groups; g ++ ) pass.setBindGroup( g, device.createBindGroup( { label, layout: this.layouts![ g ], entries: this.declared.filter( ( d ) => d.group === g ).map( ( d ) => ( { binding: d.binding, resource: resourceOf( given( d ), d ) } ) ) } ) );
+		let set: ( ( offset: number ) => void ) | null = null;
+		for ( let g = 0; g < groups; g ++ ) {
+
+			const group = device.createBindGroup( { label, layout: this.layouts![ g ], entries: this.declared.filter( ( d ) => d.group === g ).map( ( d ) => ( { binding: d.binding, resource: resourceOf( given( d ), d ) } ) ) } );
+			if ( varies && this.declared.some( ( d ) => d.group === g && d.name === varies ) ) set = ( offset ) => pass.setBindGroup( g, group, [ offset ] );
+			else pass.setBindGroup( g, group );
+
+		}
+		return set;
 
 	}
 
@@ -130,6 +142,19 @@ export class ComputeStep extends Step {
 
 		this.set( pass, bindings );
 		pass.dispatchWorkgroups( x, y, z );
+
+	}
+
+	/** Runs it many times with the same bindings, but for the uniform `varies`, of which each run reads the part that begins at `offset`. */
+	runs( pass: ComputePass, bindings: Bindings, varies: string, all: readonly { offset: number; x: number; y: number }[] ): void {
+
+		const set = this.set( pass, bindings, varies );
+		for ( const { offset, x, y } of all ) {
+
+			set!( offset );
+			pass.dispatchWorkgroups( x, y );
+
+		}
 
 	}
 

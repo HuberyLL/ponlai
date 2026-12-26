@@ -1,6 +1,6 @@
 // The sun, or a moon as small: its maps, its dapples, and the bindings a shader asks them with (sun.wgsl).
 import type { Bindings, GpuBuffer, Kit } from './Gpu.ts';
-import { Dapples, type Since } from './Dapples.ts';
+import { Dapples } from './Dapples.ts';
 import { discDirections, type Vec } from './Directions.ts';
 import { Maps, type Casters, type Level } from './Maps.ts';
 import code from './sun.wgsl?raw';
@@ -41,10 +41,11 @@ export class Sunlight implements Beams {
 	constructor( private readonly kit: Kit, casters: Casters, ground: Bindings, private readonly options: SunlightOptions ) {
 
 		// (a map's texel is as wide as the gaps between the disc's directions at the height its things stand:
-		// fine for what grows on the ground, coarser for the crowns, or the edge of each direction shows)
+		// fine for what grows on the ground, coarser for the crowns, or the edge of each direction shows.
+		// The low ones hold only what sways, and as what sways low they are asked: a stone's shade stays where it is)
 		const { directions, size, low, high, beyond, over, blend, crowns } = options;
-		this.low = new Maps( kit, casters, { label: 'sun, low things', size, count: directions, levels: low, over, which: [ 'low', 'ground' ], moving: true } );
-		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, levels: high, beyond, over, which: [ 'high', 'ground' ], moving: true } );
+		this.low = new Maps( kit, casters, { label: 'sun, low things', size, count: directions, levels: low, over, which: [ 'low' ] } );
+		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, levels: high, beyond, over, which: [ 'high', 'firm', 'ground' ] } );
 		this.dapples = new Dapples( kit, this.high, ground, { size, step: 3, blend, crowns } );
 		this.sunny = kit.uniform( 'sunny', new Uint32Array( 4 ) );
 		this.fixed = { taps: kit.sampler( 'taps', false ), soft: kit.sampler( 'soft', true ), sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers };
@@ -53,14 +54,14 @@ export class Sunlight implements Beams {
 
 	get bindings(): Bindings { return { ...this.fixed, dapples: this.dapples.picture }; }
 
-	/** `since`: what went on since the last picture, null if none went before; `most`: so many of the maps farther out are drawn at a time. */
-	aim( { toward, light }: Beam, middle: Vec, since: Since | null, most: number ): void {
+	/** `afresh`: it does not go on from the last picture; `most`: so many of the maps of either kind go after the sun and the camera at a time (Maps.ts). */
+	aim( { toward, light }: Beam, middle: Vec, afresh: boolean, most: number ): void {
 
 		const { directions, low, high, beyond } = this.options, whole = light.map( ( c ) => c * Math.PI ) as unknown as Vec, each = whole.map( ( c ) => c / directions ) as unknown as Vec;
 		const rays = discDirections( toward, directions ), lights = rays.map( () => each );
 		this.kit.device.queue.writeBuffer( this.sunny, 0, new Uint32Array( [ directions, low.length, high.length, beyond.length ] ) );
 		for ( const maps of [ this.low, this.high ] ) maps.aim( rays, lights, middle, most );
-		this.dapples.aim( toward, whole, middle, since );
+		this.dapples.aim( toward, whole, middle, afresh );
 
 	}
 

@@ -11,6 +11,9 @@
 fn keptCell( level: u32, c: vec3u ) -> vec3u { return ( c + volume.turns[ level ].xyz ) & ( CELLS - 1 ); }
 fn keptProbe( level: u32, c: vec3u ) -> vec3u { return ( c + volume.turns[ level ].xyz / 2 ) & ( PROBES - 1 ); }
 
+/** A spot on the ground is kept as the cells over it are. */
+fn keptSpot( level: u32, c: vec2u ) -> vec2u { return ( c + volume.turns[ level ].xz ) & ( CELLS.xz - 1 ); }
+
 /** A cell's number in the buffers, and a probe's. */
 fn cellAt( level: u32, c: vec3u ) -> u32 { return level * CELLS.x * CELLS.y * CELLS.z + boxAt( keptCell( level, c ) ); }
 fn probeAt( level: u32, c: vec3u ) -> u32 {

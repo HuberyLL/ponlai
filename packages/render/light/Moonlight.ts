@@ -2,7 +2,7 @@
 // the bindings a shader asks them with (moon.wgsl).
 import type { Bindings, GpuBuffer, Kit } from './Gpu.ts';
 import { discDirections, type Vec } from './Directions.ts';
-import { Maps, type Casters, type Level } from './Maps.ts';
+import { EVERYTHING, Maps, type Casters, type Level } from './Maps.ts';
 import type { Beam, Beams } from './Sunlight.ts';
 import code from './moon.wgsl?raw';
 
@@ -16,6 +16,8 @@ export interface MoonlightOptions {
 	beyond: readonly Level[];
 	/** what stands farther than this toward the moon from the places its maps serve counts as standing there, metres */
 	over: number;
+	/** so far may a map lag behind the camera (Maps.ts) */
+	slack: number;
 }
 
 export class Moonlight implements Beams {
@@ -27,8 +29,8 @@ export class Moonlight implements Beams {
 
 	constructor( private readonly kit: Kit, casters: Casters, private readonly options: MoonlightOptions ) {
 
-		const { directions, size, levels, beyond, over } = options;
-		this.maps = new Maps( kit, casters, { label: 'moon, everything', size, count: directions, levels, beyond, over, which: [ 'low', 'high', 'ground' ] } );
+		const { directions, size, levels, beyond, over, slack } = options;
+		this.maps = new Maps( kit, casters, { label: 'moon, everything', size, count: directions, levels, beyond, over, slack, which: EVERYTHING } );
 		this.moony = kit.uniform( 'moony', new Uint32Array( 4 ) );
 		this.bindings = { taps: kit.sampler( 'taps', false ), moony: this.moony, moonMaps: this.maps.depth, moons: this.maps.numbers };
 

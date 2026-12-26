@@ -23,7 +23,7 @@ fn falling( i: u32, now: Swayed, leaf: bool ) -> f32 {
 	let leaf = ( m.kind & LEAF ) > 0;
 	let own = glowingAs( m.kind, p.copy );
 	let now = swayed( p.place, p.faces, m.kind );
-	let who = vec3u( p.index, one.firstPoint, one.firstRow );
+	let who = vec3u( p.index, one.firstPoint, 0 );
 	let begins = chances( who, 0 );
 	let list = lampsAt( now.place, begins.yz );
 	let many = min( list.y, LAMPS );
