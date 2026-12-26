@@ -87,7 +87,21 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 	let soaked = lies.soaked;
 	let over = at.y - frame.lens.w;
 
-	// ---- the loose ground, seen from above
+	// ---- the loose ground, seen from above, and from its side where a step in it stands steep: laid from above it would be
+	// drawn out into stripes there. ( The step is told by the triangle: the way it faces is smoothed over the edge of a step. )
+	let true_ = abs( cross( dx, dy ) );
+	let aside = true_.y < 0.55 * length( true_ );
+	let along = aside && true_.x > true_.z;
+	var laid = at.xz;
+	var lx = dx.xz;
+	var ly = dy.xz;
+	if ( aside ) {
+
+		laid = select( at.xy, at.zy, along );
+		lx = select( dx.xy, dx.zy, along );
+		ly = select( dy.xy, dy.zy, along );
+
+	}
 	var colour = vec3f( 0 );
 	var slope = vec2f( 0 );
 	var rough = 0.0;
@@ -110,7 +124,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 			if ( one == LAYERS ) { break; }
 			share[ one ] = 0;
 			which[ k ] = one;
-			got[ k ] = takeLayer( one, at.xz, dx.xz, dy.xz );
+			got[ k ] = takeLayer( one, laid, lx, ly );
 			// ( as high as it lies in metres, and lifted by how much of it there is )
 			stands[ k ] = ( got[ k ].high - layers[ one ].middle ) * min( layers[ one ].high, 0.12 ) + ( best - 1 ) * 0.16;
 			most = max( most, stands[ k ] );
@@ -126,7 +140,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 			var t = got[ k ];
 			if ( near > 0 ) {
 
-				let g = grainOf( which[ k ], at.xz, dx.xz, dy.xz );
+				let g = grainOf( which[ k ], laid, lx, ly );
 				let much = near * select( 1.0, 0.25, which[ k ] == TURF );
 				t.slope += g.xy * much;
 				t.colour *= mix( 1, g.z, much );
@@ -154,7 +168,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 		colour *= 1 + 0.14 * close + 0.1 * small;
 
 	}
-	var bump = vec3f( slope.x, 0, slope.y );
+	var bump = select( vec3f( slope.x, 0, slope.y ), select( vec3f( slope, 0 ), vec3f( 0, slope.y, slope.x ), along ), aside );
 
 	// ---- bare rock, seen from the side it shows
 	if ( bare > 0.005 ) {
