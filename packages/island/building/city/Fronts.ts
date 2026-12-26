@@ -11,7 +11,7 @@ import { box } from '../Making.ts';
 import { type Lines } from '../Skins.ts';
 import { type CityKit, type RoomKit, built } from './Building.ts';
 import { milled } from './Glass.ts';
-import { ALLOY, BRICKED, BRONZED, CASTS, CITY_SURFACES, CLOTHS, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PANES, PLASTER, PVC, RENDERS, RUBBER, SCREED, STONE_GREY, TILED, TILE_BED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, plateSkin } from './Looks.ts';
+import { ALLOY, BRICKED, BRONZED, CASTS, CITY_SURFACES, CLOTHS, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PANES, PLASTER, PVC, RENDERS, RUBBER, SCREED, STONE_GREY, TILED, TILE_BED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, planed, plateSkin } from './Looks.ts';
 
 // ---- what is small: handles, rails, blinds
 
@@ -28,7 +28,7 @@ export const ROOM: RoomKit = { deep: 3.2, past: 0.35, wall: { ...PLASTER, name: 
 
 // ---- the sashes and what a cell is, by the metal or the plastic of the frame
 
-interface Trade { look: Look; frame: number; deep: number; sash: number; glass: Sash[ 'glass' ]; handle?: Sash[ 'handle' ] }
+export interface Trade { look: Look; frame: number; deep: number; sash: number; glass: Sash[ 'glass' ]; handle?: Sash[ 'handle' ] }
 const sashOf = ( { look, sash, deep, glass, handle }: Trade, wide = sash ): Sash => ( { frame: frameBar( look, wide, Math.min( 0.045, 0.6 * deep ), 0, 0.018 ), glass, at: 0.02, handle } );
 /** What a folded panel, a set of blades and a rolling shutter are when nothing else is said. */
 const lacquered = ( look: Look ) => plateSkin( look, 'front panel', { wear: { rain: 0.2 } } );
@@ -40,21 +40,29 @@ export const rolling = ( look: Look, down: readonly number[] ): Filling => ( { a
 const leafSkin = ( look: Look ) => ( { ...plateSkin( look, 'leaf' ), cell: 0.02 } );
 /** A leaf without glass: flat, of steel or of board. */
 export const flush = ( look: Look, turned: readonly number[] = [ 0 ], leaves = 1 ): Filling => ( { as: 'door', leaves, turned, in: true, sash: { frame: flatBar( look, - 0.045, 0, 0, 0.02 ), panel: leafSkin( look ), at: 0.0005, handle: { of: lever, at: 'side', high: 1 } } } );
+/** Boards painted or oiled, upright side by side. */
+const BOARDED: Lines = { as: 'lines', name: 'front board', timber: planed( [ 1, 0.018, 0.12 ], [ 0.23, 0.13, 0.07 ], 0.04 ), thick: 0.018, shows: 0.122, most: 3 };
+/** Panels in colours of their own, whatever the frame's is. */
+const coloured: Record<string, Filling> = Object.fromEntries( ( [ [ 'panelwhite', 'white' ], [ 'panelred', 'red' ], [ 'panelblue', 'blue' ], [ 'panelblack', 'black' ], [ 'panelyellow', 'yellow' ] ] as const ).map( ( [ name, c ] ) => [ name, { as: 'panel', skin: lacquered( paint( COLOURS[ c ], 0.01 ) ), at: 0.02 } ] ) );
 const cellsOf = ( t: Trade, other: Look, open: readonly number[] = [ 0, 0, 0, 0.35, 0.8 ] ): Record<string, Filling> => ( {
 	slide: { as: 'slide', sash: { ...sashOf( t ), handle: { of: crescent, at: 'meeting' } }, count: 2, lap: t.sash, tracks: [ 0.012, 0.012 + 0.62 * t.deep ], open }, slide3: { as: 'slide', sash: sashOf( t ), count: 3, lap: t.sash, tracks: [ 0.012, 0.012 + 0.62 * t.deep, 0.012 ], open }, hung: { as: 'slide', sash: sashOf( t ), count: 2, lap: t.sash, tracks: [ 0.012 + 0.6 * t.deep, 0.012 ], open: [ 0, 0, 0.2 ], up: true },
 	casement: { as: 'sash', sash: sashOf( t ), hung: 'left', turned: [ 0, 0, 0, 0.5 ] }, casementright: { as: 'sash', sash: sashOf( t ), hung: 'right', turned: [ 0, 0, 0, 0.6 ] }, awning: { as: 'sash', sash: sashOf( t ), hung: 'head', turned: [ 0, 0, 0.35 ] }, tilt: { as: 'sash', sash: sashOf( t ), hung: 'foot', turned: [ 0, 0, 0.12 ], in: true },
 	fixed: { as: 'pane', glass: t.glass!, at: 0.022 }, glassdoor: { as: 'door', leaves: 1, sash: { ...sashOf( t, 0.085 ), foot: frameBar( t.look, 0.2, 0.045, 0, 0.018 ), handle: { of: pull, at: 'side', high: 1.05 } } }, glassdoors: { as: 'door', leaves: 2, sash: { ...sashOf( t, 0.085 ), foot: frameBar( t.look, 0.2, 0.045, 0, 0.018 ), handle: { of: pull, at: 'side', high: 1.05 } } }, balcony: { as: 'slide', sash: sashOf( t, 0.06 ), count: 2, lap: 0.06, tracks: [ 0.012, 0.012 + 0.62 * t.deep ], open: [ 0, 0.4, 0.8 ] },
-	door: flush( other ), doors: flush( other, [ 0 ], 2 ), panel: { as: 'panel', skin: lacquered( other ), at: 0.02 }, spandrel: { as: 'panel', skin: lacquered( other ), at: 0.02 }, louvre: blades( t.look ), shutter: rolling( ZINC, [ 1 ] ), blocks: { as: 'panel', skin: TILED.square, at: 0.01 }, open: { as: 'open' },
+	door: flush( other ), doors: flush( other, [ 0 ], 2 ), panel: { as: 'panel', skin: lacquered( other ), at: 0.02 }, spandrel: { as: 'panel', skin: lacquered( other ), at: 0.02 }, louvre: blades( t.look ), shutter: rolling( ZINC, [ 1 ] ), half: rolling( ZINC, [ 0.1, 0.45, 1, 1 ] ),
+	breast: { as: 'panel', skin: lacquered( other ), at: 0.02 }, boards: { as: 'panel', skin: BOARDED, at: 0.02 }, slit: { as: 'pane', glass: t.glass!, at: 0.18 }, screen: { as: 'pane', glass: { surface: 'clear', thick: 0.004, dust: 0.5 }, at: 0.01, bead: undefined }, light: { as: 'sash', sash: sashOf( t ), hung: 'head', turned: [ 0.1, 0.35, 0.55 ] }, doorslide: { as: 'door', leaves: 1, sash: { ...sashOf( t, 0.05 ), handle: undefined } }, gates: flush( other, [ 0 ], 2 ),
+	sign: { as: 'panel', skin: lacquered( other ), at: 0 }, fascia: { as: 'panel', skin: lacquered( other ), at: 0 }, gore: { as: 'panel', skin: { ...lacquered( other ), cell: 0.06 }, at: 0 }, porthole: { as: 'port', skin: lacquered( other ), at: 0.01, share: 0.92, glass: t.glass!, ring: flatBar( t.look, - 0.05, 0.03, - 0.02, 0.05, { rain: 0.3 }, 0.008 ) },
+	...coloured,
+	blocks: { as: 'panel', skin: TILED.square, at: 0.01 }, open: { as: 'open' },
 } );
 /** A frame all round and bars between, thin from the street and deep into the wall. */
-const windowOf = ( t: Trade, other: Look, more: Partial<FrontKit> = {} ): FrontKit => ( { rim: frameBar( t.look, t.frame, t.deep, 0, 0.022 ), upright: lineBar( t.look, t.frame, t.deep, 0, 0.022 ), level: lineBar( t.look, t.frame, t.deep, 0, 0.022 ), cells: { window: cellsOf( t, other ).slide, ...cellsOf( t, other ) }, other: cellsOf( t, other ).fixed, behind: BEHIND.flat, ...more } );
+export const windowOf = ( t: Trade, other: Look, more: Partial<FrontKit> = {} ): FrontKit => ( { rim: frameBar( t.look, t.frame, t.deep, 0, 0.022 ), upright: lineBar( t.look, t.frame, t.deep, 0, 0.022 ), level: lineBar( t.look, t.frame, t.deep, 0, 0.022 ), cells: { window: cellsOf( t, other ).slide, ...cellsOf( t, other ) }, other: cellsOf( t, other ).fixed, behind: BEHIND.flat, ...more } );
 
-const SILVER: Trade = { look: OLD_ALLOY, frame: 0.035, deep: 0.08, sash: 0.042, glass: PANES.clear }, WHITE: Trade = { look: PVC, frame: 0.055, deep: 0.07, sash: 0.065, glass: PANES.clear, handle: { of: lever, at: 'side' } }, STEEL: Trade = { look: paint( COLOURS.dark, 0.04 ), frame: 0.028, deep: 0.045, sash: 0.028, glass: PANES.bare, handle: { of: stay, at: 'foot' } }, BRONZE: Trade = { look: BRONZED, frame: 0.05, deep: 0.09, sash: 0.05, glass: PANES.coated }, GREEN: Trade = { look: paint( COLOURS.green, 0.12 ), frame: 0.03, deep: 0.045, sash: 0.03, glass: PANES.bare, handle: { of: stay, at: 'foot' } }, WOODEN: Trade = { look: paint( COLOURS.white, 0.03, 0.5 ), frame: 0.045, deep: 0.09, sash: 0.05, glass: PANES.bare };
+export const SILVER: Trade = { look: OLD_ALLOY, frame: 0.035, deep: 0.08, sash: 0.042, glass: PANES.clear }, WHITE: Trade = { look: PVC, frame: 0.055, deep: 0.07, sash: 0.065, glass: PANES.clear, handle: { of: lever, at: 'side' } }, STEEL: Trade = { look: paint( COLOURS.dark, 0.04 ), frame: 0.028, deep: 0.045, sash: 0.028, glass: PANES.bare, handle: { of: stay, at: 'foot' } }, BRONZE: Trade = { look: BRONZED, frame: 0.05, deep: 0.09, sash: 0.05, glass: PANES.coated }, GREEN: Trade = { look: paint( COLOURS.green, 0.12 ), frame: 0.03, deep: 0.045, sash: 0.03, glass: PANES.bare, handle: { of: stay, at: 'foot' } }, WOODEN: Trade = { look: paint( COLOURS.white, 0.03, 0.5 ), frame: 0.045, deep: 0.09, sash: 0.05, glass: PANES.bare };
 const flashing = folded( ALLOY, 0.02, 0.03, 0.05 ), ledge: Member = [ strip( STONE_GREY, [ [ - 0.12, 0 ], [ - 0.12, - 0.06 ], [ 0.05, - 0.06 ], [ 0.05, - 0.012 ], [ - 0.02, 0 ] ], { rain: 0.5, dust: 0.4 }, 0.004 ) ];
 /** Panes held from outside by a cap screwed down on them, the bearing bar behind. */
 const capped = ( look: Look, wide: number, proud: number, deep: number ): Member => [ strip( look, oblong( 0.004, proud, - wide / 2, wide / 2 ), { dust: 0.3, rain: 0.2 } ), strip( RUBBER, oblong( - 0.03, 0.005, - wide / 2 - 0.004, wide / 2 + 0.004 ) ), strip( ALLOY, oblong( - deep, - 0.03, - wide / 2, wide / 2 ) ) ];
 const shadowed = plateSkin( paint( [ 0.05, 0.055, 0.06 ] ), 'behind glass' );
-const curtain = ( look: Look, wide: number, proud: number, glass: Sash[ 'glass' ], more: Partial<FrontKit> = {} ): FrontKit => ( {
+export const curtain = ( look: Look, wide: number, proud: number, glass: Sash[ 'glass' ], more: Partial<FrontKit> = {} ): FrontKit => ( {
 	upright: capped( look, wide, proud, 0.15 ), level: capped( look, wide, 0.8 * proud, 0.12 ), most: 3.6, behind: BEHIND.office,
 	cells: { ...cellsOf( { ...BRONZE, look }, paint( COLOURS.dark ) ), window: { as: 'pane', glass: glass!, at: 0.004 }, spandrel: { as: 'panel', skin: shadowed, at: 0.06, bead: undefined }, awning: { as: 'sash', hung: 'head', turned: [ 0, 0, 0, 0.12 ], sash: { frame: frameBar( look, 0.05, 0.05, 0.012, 0.01 ), glass, at: 0.012 } } }, other: { as: 'pane', glass: glass!, at: 0.004 }, ...more,
 } );

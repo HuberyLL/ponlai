@@ -36,7 +36,8 @@ export const ZINC: Look = { ...bright( [ [ 0.36, 0.372, 0.38 ], [ 0.31, 0.322, 0
 export const PVC = plastic( about( [ 0.74, 0.74, 0.72 ], 0.02 ), 0.3 ), RUBBER = plastic( about( [ 0.018, 0.018, 0.019 ] ), 0.62 );
 /** Concrete out of a steel form, as a beam, a slab's edge or a stair has it: hardly a mark, darker where it stayed wet. */
 export const CAST_GREY: Look = { surface: 'concrete', skin: { beds: about( [ 0.33, 0.322, 0.3 ], 0.12 ), band: 40, differ: 0.08, drift: [ 0.4, 0.16 ], mottle: [ [ 0.09, 0.1 ], [ 0.02, 0.06 ], [ 0.004, 0.05 ] ], grime: { colour: [ 0.12, 0.112, 0.096 ], most: 0.5, from: 0.15 }, edge: 0.05, top: 0, coats: [ { colour: [ [ 0.2, 0.193, 0.178 ], [ 0.15, 0.145, 0.133 ] ], share: 0.35, cover: 0.4, length: 0.12, roughness: 0.93 }, { colour: [ [ 0.46, 0.45, 0.425 ], [ 0.52, 0.51, 0.485 ] ], share: 0.25, cover: 0.35, length: 0.09, roughness: 0.94 } ], roughness: [ 0.88, 0.3 ] } };
-const dyed = ( look: Look, c: Colour ): Look => ( { ...look, skin: { ...look.skin, beds: about( c, 0.1 ), coats: look.skin.coats.map( ( o, k ) => ( { ...o, colour: [ c.map( ( v ) => v * ( k ? 1.35 : 0.6 ) ), c.map( ( v ) => v * ( k ? 1.5 : 0.45 ) ) ] as unknown as readonly [ Colour, Colour ] } ) ) } } );
+/** The same stuff in another colour. */
+export const dyed = ( look: Look, c: Colour ): Look => ( { ...look, skin: { ...look.skin, beds: about( c, 0.1 ), coats: look.skin.coats.map( ( o, k ) => ( { ...o, colour: [ c.map( ( v ) => v * ( k ? 1.35 : 0.6 ) ), c.map( ( v ) => v * ( k ? 1.5 : 0.45 ) ) ] as unknown as readonly [ Colour, Colour ] } ) ) } } );
 export const CAST_WHITE = dyed( CAST_GREY, [ 0.6, 0.585, 0.545 ] ), CAST_DARK = dyed( CAST_GREY, [ 0.2, 0.195, 0.185 ] ), STONE_GREY = dyed( CAST_GREY, [ 0.42, 0.405, 0.375 ] ), REDDISH = dyed( CAST_GREY, [ 0.33, 0.12, 0.075 ] );
 
 // ---- what covers a face from edge to edge

@@ -1,6 +1,6 @@
 // How parts are laid beside, over and into one another, whatever the age: planes to lay them on, walls in
 // courses, floors, boards side by side.
-import { type Block, type Build, type Cane, type Carved, type Laid, type Point, type Structure, type ThinSheet, type Timber, type Vec, growBlock, growCane, growCarved, growLeaned, growSheet, growTimber } from '../../render/building.ts';
+import { type Block, type Build, type Cane, type Carved, type Laid, type Point, type Structure, type ThinSheet, type Timber, type Vec, growBlock, growCane, growCarved, growDrawn, growLeaned, growSheet, growTimber, oblongSection } from '../../render/building.ts';
 
 /** Something small enough to judge by itself, put up from one table of numbers: a part, or a piece of a structure. */
 export type Sample<Numbers> = ( build: Build, numbers: Numbers, seed: number ) => void;
@@ -20,7 +20,9 @@ export function seenBy<T extends { fine: number | readonly [ number, number ] }>
 	let all = COARSER.get( n );
 	if ( ! all ) COARSER.set( n, all = new Map() );
 	let out = all.get( k ) as T | undefined;
-	if ( ! out ) all.set( k, out = { ...n, fine: typeof n.fine === 'number' ? n.fine * k : n.fine.map( ( f ) => f * k ) } );
+	// ( a board has to be thicker than a cell, or its mesh finds nothing of it )
+	const { size } = n as { size?: Readonly<Vec> }, thin = size ? Math.min( size[ 1 ], size[ 2 ] ) : Infinity, across = ( f: number ) => f * k > 0.95 * thin ? Math.max( f, 0.5 * thin ) : f * k;
+	if ( ! out ) all.set( k, out = { ...n, fine: typeof n.fine === 'number' ? n.fine * k : n.fine.map( ( f, i ) => i ? across( f ) : f * k ) } );
 	return out;
 
 }
@@ -86,10 +88,18 @@ export function moulded( s: Structure, name: string, line: readonly Vec[], cours
 }
 
 /** One of `variants` of a carved part, of a block, of a sheet, or of a piece of timber `long` metres long. */
-export const carved = ( s: Structure, name: string, whole: Carved, variants: number ) => { const n = seenBy( s, whole ); return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n ); };
+/** Whether a piece of this size is too thin for cells so wide: from so far away it is a plain bar with its colours. */
+const tooThin = ( s: Structure, { fine }: { fine: number }, size: Readonly<Vec> ) => ( s.bearing.coarse ?? 1 ) > 1 && fine * ( s.bearing.coarse ?? 1 ) > 0.95 * Math.min( ...size );
+const plain = ( s: Structure, name: string, n: Pick<Carved, 'surface' | 'skin' | 'layers'>, [ l, high, thick ]: Readonly<Vec>, variants: number ) => {
+
+	const k = s.bearing.coarse ?? 1, look: ThinSheet = { face: {}, torn: {}, marks: [], fresh: { colour: [ 0.4, 0.4, 0.39 ], share: 0 }, thick: 0, waves: [], surface: n.surface, skin: n.skin, layers: n.layers, fine: Math.max( 0.02 * k, 0.25 * Math.max( high, thick ) ), along: Math.max( 0.03 * k, l / 40 ) };
+	return s.kind( `plain ${ name }`, [ l, high, thick, k ], variants, ( mesh, own ) => growDrawn( mesh, look, oblongSection( - thick / 2, thick / 2, - high / 2, high / 2 ), { from: [ - l / 2, 0, 0 ], to: [ l / 2, 0, 0 ], a: Z, b: Y }, own, Math.min( 0.001, 0.1 * Math.min( high, thick ) ) ), look );
+
+};
+export const carved = ( s: Structure, name: string, whole: Carved, variants: number ) => { const { form } = whole; if ( form.kind === 'box' && tooThin( s, whole, form.size ) ) return plain( s, name, whole, form.size, variants ); const n = seenBy( s, whole ); return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n ); };
 /** A carved part that climbs along its length by so much for each metre, what is upright in it staying so. */
 export const leaned = ( s: Structure, name: string, whole: Carved, climb: number, variants: number ) => { if ( Math.abs( climb ) < 1e-3 ) return carved( s, name, whole, variants ); const n = seenBy( s, whole ); return s.kind( name, [ climb ], variants, ( mesh, own ) => growLeaned( mesh, climb, ( level ) => growCarved( level, n, own ) ), n ); };
-export const block = ( s: Structure, name: string, whole: Block, variants: number ) => { const n = seenBy( s, whole ); return s.kind( name, [ ...n.size ], variants, ( mesh, own ) => growBlock( mesh, n, own ), n ); };
+export const block = ( s: Structure, name: string, whole: Block, variants: number ) => { if ( tooThin( s, whole, whole.size ) ) return plain( s, name, whole, whole.size, variants ); const n = seenBy( s, whole ); return s.kind( name, [ ...n.size ], variants, ( mesh, own ) => growBlock( mesh, n, own ), n ); };
 /** A block cut to an outline ( about its middle, along and up as the block lies ) and so thick across it: what is left of it beside an arch, or a stone of the arch itself. */
 export const cutBlock = ( s: Structure, name: string, { size: _size, differ: _differ, askew: _askew, bowed: _bowed, twisted: _twisted, sides: _sides, faces: _faces, holes: _holes, chips: { corners: _corners, corner: _corner, broken: _broken, ...chips }, edge, wears, ...face }: Block, line: readonly Point[], thick: number, variants: number ) => {
 

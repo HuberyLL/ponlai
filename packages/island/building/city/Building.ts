@@ -7,6 +7,7 @@ import { type FloorKit, floored } from '../Floors.ts';
 import { type FrontKit, fronted, planeOfFront } from '../Fronts.ts';
 import { type CoatedTimber, Y, jog, timber } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
+import { type PitchedKit, pitched } from '../Pitched.ts';
 import { type RailKit, railed } from '../Rails.ts';
 import { type Flat, type Skin, type Spread, skinned } from '../Skins.ts';
 import { type StairKit, made, stepped } from '../Stairs.ts';
@@ -42,6 +43,7 @@ export interface CityKit {
 	bars?: By<BearerKit>;
 	floors?: By<FloorKit>;
 	flights?: By<StairKit>;
+	roofs?: By<PitchedKit>;
 	rails?: By<RailKit | { wall: WallKit; thick: number }>;
 	fronts?: By<FrontKit>;
 	/** a dim room behind each front, so that a pane has something to look into: how deep, how far its side walls stand past the front, how high it goes under and over it */
@@ -170,6 +172,7 @@ export function built( build: Build, bearing: Bearing, seed: number, house: Skel
 	for ( const p of house.posts ) { const k = named( kit.posts, p.of ); if ( k ) posted( rest, p, k ); }
 	for ( const b of house.bars ) { const k = named( kit.bars, b.of, b.as ); if ( k ) barred( rest, b, k ); }
 	for ( const f of house.floors ) { const k = named( kit.floors, f.of, f.as ); if ( k ) floored( floors, f, k ); }
+	for ( const r of house.roofs ) { const k = named( kit.roofs, r.of ); if ( k ) pitched( rest, r, k ); }
 	for ( const f of house.flights ) { const k = named( kit.flights, f.of ); if ( k ) stepped( stairs, f, k ); }
 	for ( const r of house.rails ) {
 
