@@ -6,7 +6,9 @@ import { type Sort, aged } from '../Aged.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { type CoatedTimber, X, Y, carved, from, jog, timber } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
-import { type OrderBand, type OrderKit, type PieceKit, entabled, ordered, pieced } from '../Orders.ts';
+import { type CofferKit, coffered } from '../Coffers.ts';
+import { type MouldBand, type OrderBand, type OrderKit, type PedestalKit, type PieceKit, entabled, ordered, pedestalled, pieced } from '../Orders.ts';
+import { type CellKit, celled } from '../Paving.ts';
 import { type RailKit, railed } from '../Rails.ts';
 import { type StairKit, stepped } from '../Stairs.ts';
 import { type CopingKit, type CorbelKit, type Course, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from '../Stones.ts';
@@ -32,13 +34,13 @@ export interface EuropeKit {
 	copings?: By<CopingKit>;
 	openings?: By<OpeningKit>;
 	roofs?: By<RoofKit>;
-	posts?: By<CoatedTimber | Column | Finial | OrderKit>;
+	posts?: By<CoatedTimber | Column | Finial | OrderKit | PedestalKit>;
 	bars?: By<CoatedTimber>;
-	floors?: By<FloorKit>;
+	floors?: By<FloorKit | CellKit>;
 	flights?: By<StairKit>;
 	rails?: By<RailKit>;
-	vaults?: By<VaultKit & { seen?: 'inside' | 'outside' | 'both' }>;
-	bands?: By<Course | OrderBand>;
+	vaults?: By<( VaultKit | CofferKit ) & { seen?: 'inside' | 'outside' | 'both' }>;
+	bands?: By<Course | OrderBand | MouldBand>;
 	corbels?: By<CorbelKit | PieceKit>;
 	covers?: By<CoverKit>;
 	windings?: By<WinderKit>;
@@ -64,9 +66,10 @@ function wallsOf( s: Structure, walls: readonly Wall[], kit: Masonry | FrameKit 
 }
 
 /** A post of stone, or what stands for one. */
-function raised( s: Structure, post: Post, kit: Column | Finial | OrderKit ): void {
+function raised( s: Structure, post: Post, kit: Column | Finial | OrderKit | PedestalKit ): void {
 
 	if ( kit.as === 'order' ) { ordered( s, post, kit ); return; }
+	if ( kit.as === 'pedestal' ) { pedestalled( s, post, kit ); return; }
 	const { foot, head, radius, way = X } = post, high = head[ 1 ] - foot[ 1 ], name = post.of ?? 'post';
 	if ( kit.as === 'finial' ) { s.place( 'size' in kit.of ? timber( s, name, kit.of, 2 ) : carved( s, name, kit.of, 2 ), foot, way, Y, { size: high / kit.high, older: jog( s, 0.08 ) } ); return; }
 	const size = radius / kit.radius, [ low, top ] = kit.high.map( ( v ) => v * size ), room = high - low - top, n = Math.max( 1, Math.round( room / kit.drum ) ), each = room / n, R = Math.round( radius * 1000 ) / 1000, { sides } = kit;
@@ -76,7 +79,7 @@ function raised( s: Structure, post: Post, kit: Column | Finial | OrderKit ): vo
 	s.place( carved( s, `${ name } head`, kit.head, 2 ), from( foot, Y, high - top ), way, Y, { size, older: jog( s, 0.06 ) } );
 
 }
-const isStanding = ( k: object ): k is Column | Finial | OrderKit => 'as' in k;
+const isStanding = ( k: object ): k is Column | Finial | OrderKit | PedestalKit => 'as' in k;
 
 /** A gable that goes up past its roof as far as the outer faces of the walls it meets, for what is laid on its head: the wall itself ends where their middles meet. */
 function outToOut( w: Wall, walls: readonly Wall[] ): Wall {
@@ -103,10 +106,10 @@ export function housed( build: Build, bearing: Bearing, seed: number, whole: Ske
 	if ( house.slopes.length ) { const one = named( covers, 'slope' ); if ( one ) weathered( next( 'slopes' ), 'cover', one, house.slopes ); }
 	for ( const [ one, all ] of sorted( house.posts, ( p ) => named( posts, p.of ) ) ) { const s = next( 'posts' ); if ( isStanding( one ) ) for ( const p of all ) raised( s, p, one ); else posted( s, all, one ); }
 	for ( const [ one, all ] of sorted( house.bars, ( b ) => named( bars, b.of, b.as ) ) ) beamed( next( 'bars' ), all, one );
-	for ( const [ one, all ] of sorted( house.floors, ( f ) => named( floors, f.of, f.as ) ) ) { const s = next( 'floors' ); for ( const f of all ) floored( s, f, one ); }
+	for ( const [ one, all ] of sorted( house.floors, ( f ) => named( floors, f.of, f.as ) ) ) { const s = next( 'floors' ); for ( const f of all ) if ( 'as' in one ) celled( s, f, one ); else floored( s, f, one ); }
 	for ( const [ one, all ] of sorted( house.flights, ( f ) => named( flights, f.of ) ) ) { const s = next( 'flights' ); for ( const f of all ) stepped( s, f, one ); }
 	for ( const [ one, all ] of sorted( house.rails, ( r ) => named( rails, r.of, r.as ) ) ) { const s = next( 'rails' ); for ( const r of all ) railed( s, r, one ); }
-	for ( const [ one, all ] of sorted( house.vaults, ( v ) => named( vaults, v.of, v.as ) ) ) { const s = next( 'vaults' ), { seen = 'inside', ...stones } = one; for ( const v of all ) vaulted( s, v, stones, seen ); }
+	for ( const [ one, all ] of sorted( house.vaults, ( v ) => named( vaults, v.of, v.as ) ) ) { const s = next( 'vaults' ), { seen = 'inside', ...stones } = one; for ( const v of all ) if ( 'as' in stones ) coffered( s, v, stones, seen === 'outside' ? seen : 'inside' ); else vaulted( s, v, stones, seen ); }
 	for ( const [ one, all ] of sorted( house.windings, () => named( windings, 'winding' ) ) ) { const s = next( 'windings' ); for ( const w of all ) wound( s, 'winder', one, w ); }
 	for ( const [ one, all ] of sorted( house.roofs, ( r ) => named( roofs, r.of ) ) ) { const s = next( 'roofs' ); for ( const r of all ) covered( s, r, one ); }
 	old?.settled( build, bearing, seed * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] } );

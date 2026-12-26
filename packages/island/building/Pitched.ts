@@ -5,9 +5,9 @@
 // A side whose slope breaks is laid in as many faces. What stands along the edges, ridge, hip, verge, eave,
 // valley, is a member that is drawn along them.
 import { type Member, drawn, drawnAlong } from './Drawn.ts';
-import { type CoatedTimber, jog, timber } from './Laying.ts';
+import { type CoatedTimber, carved, jog, timber } from './Laying.ts';
 import { type Skin, skinned } from './Skins.ts';
-import { type Area, type Corner, type Roof, type Side, type Structure, type Vec, acrossOf, crossingsAt, levelsOn, onSide, outOf, reachAt, risesOf, seenRuns, tipOf, valleysOf } from '../../render/building.ts';
+import { type Area, type Carved, type Corner, type Roof, type Side, type Structure, type Vec, acrossOf, crossingsAt, levelsOn, onSide, outOf, reachAt, risesOf, seenRuns, tipOf, valleysOf } from '../../render/building.ts';
 
 export interface PitchedKit {
 	cover: Skin;
@@ -21,6 +21,8 @@ export interface PitchedKit {
 	verge?: Member;
 	eave?: Member;
 	gutter?: Member;
+	/** what stands at the eave before each line of the cover: a tile's upright end. It looks toward z, its 0 is where the line's edge meets the cover's outer side; `apart`: how much of a line shows ( Lines.shows ) */
+	heads?: { of: Carved; apart: number };
 	/** in the valleys, under the cover's edges */
 	valley?: Member;
 	/** the longest piece of any of these */
@@ -75,12 +77,18 @@ function facesOf( side: Side, thick: number ): Array<{ at: Vec; along: Vec; up: 
 
 export function pitched( s: Structure, { sides, thick, rafter }: Pick<Roof, 'sides' | 'thick' | 'rafter'>, kit: PitchedKit ): void {
 
-	const { cover, under, rafters, ridge, hip = ridge, verge, eave, gutter, valley, most = 3 } = kit, line = ( name: string, m: Member, a: readonly Vec[], closed = false ) => { const l = straightened( a ); if ( l.length > 1 ) drawnAlong( s, name, m, l, { closed, most } ); };
+	const { cover, under, rafters, ridge, hip = ridge, verge, eave, gutter, heads, valley, most = 3 } = kit, line = ( name: string, m: Member, a: readonly Vec[], closed = false ) => { const l = straightened( a ); if ( l.length > 1 ) drawnAlong( s, name, m, l, { closed, most } ); };
 	sides.forEach( ( side, i ) => {
 
 		for ( const f of facesOf( side, thick ) ) {
 
 			skinned( s, f, cover );
+			if ( heads && f.at[ 1 ] < onSide( side, 0, tipOf( side ), thick )[ 1 ] + 0.02 ) {
+
+				const foot = f.area.corners.filter( ( c ) => c[ 1 ] < 0.01 ).map( ( c ) => c[ 0 ] ), right = Math.max( ...f.area.corners.map( ( c ) => c[ 0 ] ) ), away = unit( [ f.out[ 0 ], 0, f.out[ 2 ] ] );
+				for ( let k = 0; right - k * heads.apart > Math.min( ...foot ) - 1e-6; k ++ ) { const a = right - k * heads.apart; if ( a < Math.max( ...foot ) + 1e-6 ) s.place( carved( s, 'tile end', heads.of, 3 ), [ 0, 1, 2 ].map( ( e ) => f.at[ e ] + f.along[ e ] * a + away[ e ] * 0.01 ) as Vec, side.along, [ 0, 1, 0 ], { older: jog( s, 0.12 ) } ); }
+
+			}
 			// ( from below the same outline is seen the other way round )
 			if ( under ) skinned( s, { at: [ 0, 1, 2 ].map( ( e ) => f.at[ e ] - f.out[ e ] * ( thick - rafter ) ) as Vec, along: f.along.map( ( v ) => - v ) as Vec, up: f.up, out: f.out.map( ( v ) => - v ) as Vec, area: { corners: f.area.corners.map( ( [ a, b ] ): Corner => [ - a, b ] ).reverse(), holes: [] } }, under );
 			if ( rafters ) {

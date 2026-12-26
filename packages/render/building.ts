@@ -36,6 +36,7 @@ export { type Weathering, buttress, flying } from './building/plan/Buttress.ts';
 export { type Head, type Opens, type Roofing, type Storey as CarriedStorey, box, carried, evenly, headed, moveOut } from './building/plan/Carried.ts';
 export { arcade, bridge, postedHall, roofed, sails, wheel } from './building/plan/Works.ts';
 export { type Pattern, type Stick, framedWall } from './building/plan/Framing.ts';
+export { type Fronted, and, columnFor, fronted, ringWall, seats, steppedUnder, stepsUp, walledAs } from './building/plan/Fronted.ts';
 export { type Ceiling, coffered } from './building/plan/Ceilings.ts';
 export { type Corbel, crenelled, lengthOf, machicolated, onOutline } from './building/plan/Corbels.ts';
 export { type Hole, type Outline, type Stretch, type WallFace, alongRun, battled, cornersOf, courseOf, endOf, facesOf, headAt, headsOf, joined, longOf, outlinesAt, roundRun, slabsOf } from './building/plan/Courses.ts';

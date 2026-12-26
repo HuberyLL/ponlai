@@ -14,6 +14,10 @@ type At = readonly [ number, number, number, number ];
 export interface OrderKit { as: 'order'; of: Order; stone: Stone; shaft?: Stone; plain?: boolean; drums?: number; variants?: number }
 /** A moulding of an order: which of them, how long a stone is at most, drawn. */
 export interface OrderBand { as: 'order'; of: Order; part: 'architrave' | 'frieze' | 'cornice' | 'sima' | 'rake'; stone: Stone; long?: number; variants?: number }
+/** A moulding of its own along a wall, `members` measured out from the wall's face, in metres where it is laid as large as drawn; `deep`: how far it goes into the wall. */
+export interface MouldBand { as: 'moulding'; members: readonly Member[]; deep: number; stone: Stone; long?: number; variants?: number }
+/** What stands under a column, or a square pillar, a block left for a figure: a die between mouldings, each measured out from the die's faces and laid `size` times as large as drawn. */
+export interface PedestalKit { as: 'pedestal'; stone: Stone; base: readonly Member[]; cap: readonly Member[]; size?: number; variants?: number }
 /** A piece laid at places along a wall as large as they say: a triglyph, a bracket, the end of a beam. */
 export interface PieceKit { as: 'piece'; of: Carved; variants?: number }
 
@@ -154,6 +158,16 @@ export function ordered( s: Structure, { foot, head, radius, wide, way = X, of: 
 
 }
 
+/** Stands a square block with mouldings at its foot and its head. */
+export function pedestalled( s: Structure, { foot, head, radius, wide = [ radius, radius ], way = X, of: name = 'pedestal' }: Post, { stone, base, cap, size = 1, variants = 2 }: PedestalKit ): void {
+
+	const high = ( head[ 1 ] - foot[ 1 ] ) / size, half = [ tidy( wide[ 0 ] / size ), tidy( wide[ 1 ] / size ) ] as const, low = highOf( base ), top = highOf( cap ), room = tidy( high - low - top - 0.004 ), put = ( part: string, of: Placed[], y: number ) => s.place( carved( s, `${ name } ${ part }`, { ...stone, form: { kind: 'joined', of, soft: 0.003 } }, variants ), from( foot, Y, y * size ), way, Y, { size, older: jog( s, 0.1 ) } );
+	if ( low ) put( 'base', squared( profileOf( base ), half ), 0 );
+	put( 'die', [ slab( [ 2 * half[ 0 ], room, 2 * half[ 1 ] ], [ 0, room / 2, 0 ] ) ], low + 0.002 );
+	if ( top ) put( 'cap', squared( profileOf( cap, { from: 0 } ), half ), high - top );
+
+}
+
 /** The section of a moulding, closed: how far out from the columns' axis and how far up. `both`: the same on its other side. */
 function sectionOf( order: Order, part: OrderBand[ 'part' ], both: boolean ): Point[] {
 
@@ -168,22 +182,23 @@ function sectionOf( order: Order, part: OrderBand[ 'part' ], both: boolean ): Po
 /** What of a cornice climbs a gable: its corona and what is over it. */
 function cornerOf( order: Order ): readonly Member[] { const far = farOf( order.cornice ), k = order.cornice.findIndex( ( m ) => m[ 0 ] === 'fillet' && m[ 2 ] > 0.7 * far ), [ , , last ] = order.cornice[ Math.max( 0, k - 1 ) ]; return [ [ 'reversa', 0.05, Math.min( last, 0.12 ) ], ...order.cornice.slice( k ) ]; }
 
-const WHOLE = new WeakMap<Order, Map<string, Point[]>>();
+const WHOLE = new WeakMap<object, Map<string, Point[]>>();
 /** Lays a moulding of an order over a chain of stretches, a stone to each, mitred where they turn: round a ring, along a line, about a drum. */
-export function entabled( s: Structure, name: string, { of: order, part, stone, long: most = 5, variants = 2 }: OrderBand, runs: readonly Stretch[], y: number, { size, inside = false, rakes = false, past = 0 }: { size: number; inside?: boolean; rakes?: boolean; past?: number } ): void {
+export function entabled( s: Structure, name: string, kit: OrderBand | MouldBand, runs: readonly Stretch[], y: number, { size, inside = false, rakes = false, past = 0 }: { size: number; inside?: boolean; rakes?: boolean; past?: number } ): void {
 
-	let all = WHOLE.get( order );
-	if ( ! all ) WHOLE.set( order, all = new Map() );
-	const key = `${ part } ${ inside }`, line = all.get( key ) ?? sectionOf( order, part, inside );
+	const { stone, long: most = 5, variants = 2 } = kit, order = kit.as === 'order' ? kit.of : null, part = kit.as === 'order' ? kit.part : null, owner = order ?? kit, half = kit.as === 'moulding' ? tidy( runs[ 0 ].thick / 2 / size ) : 0, key = `${ part } ${ inside } ${ half }`;
+	let all = WHOLE.get( owner );
+	if ( ! all ) WHOLE.set( owner, all = new Map() );
+	const line = all.get( key ) ?? ( kit.as === 'order' ? sectionOf( kit.of, kit.part, inside ) : [ ...profileOf( kit.members ).map( ( [ o, y ] ): Point => [ tidy( half + o ), tidy( y ) ] ), [ tidy( half - kit.deep ), tidy( highOf( kit.members ) ) ] as Point, [ tidy( half - kit.deep ), 0 ] as Point ] ), face = order?.face ?? half;
 	all.set( key, line );
-	const n = runs.length, far = Math.max( ...line.map( ( p ) => Math.abs( p[ 0 ] ) ) ), meets = ( a: Stretch, b: Stretch ) => Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 1 ] - b.from[ 1 ], a.to[ 2 ] - b.from[ 2 ] ) < 0.01, closed = n > 1 && meets( runs[ n - 1 ], runs[ 0 ] ), teeth = part === 'cornice' ? order.teeth ?? [] : [];
+	const n = runs.length, far = Math.max( ...line.map( ( p ) => Math.abs( p[ 0 ] ) ) ), meets = ( a: Stretch, b: Stretch ) => Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 1 ] - b.from[ 1 ], a.to[ 2 ] - b.from[ 2 ] ) < 0.01, closed = n > 1 && meets( runs[ n - 1 ], runs[ 0 ] ), teeth = part === 'cornice' && order?.teeth || [];
 	/** the tangent of half the turn from one stretch to the next, more than 0 where the outside is further round */
 	const turn = ( a: Stretch | undefined, b: Stretch | undefined ) => { if ( ! a || ! b || a.about || b.about || ! meets( a, b ) ) return 0; const p = alongRun( a, 0 ).along, q = alongRun( b, 0 ).along, t = - Math.tan( Math.atan2( p[ 0 ] * q[ 2 ] - p[ 2 ] * q[ 0 ], p[ 0 ] * q[ 0 ] + p[ 2 ] * q[ 2 ] ) / 2 ); return Math.abs( t ) < 0.002 ? 0 : tidy( t ); };
 	const joint = 0.003;
 	runs.forEach( ( run, i ) => {
 
 		const l = longOf( run ) / size, before = i || closed ? runs[ ( i + n - 1 ) % n ] : undefined, after = i < n - 1 || closed ? runs[ ( i + 1 ) % n ] : undefined;
-		if ( rakes ) { climbing( s, `${ name } rake`, stone, line, run, y, size, ( part === 'sima' ? order.face + farOf( order.cornice ) : Math.max( ...line.map( ( p ) => p[ 0 ] ) ) ), variants ); return; }
+		if ( rakes ) { climbing( s, `${ name } rake`, stone, line, run, y, size, ( part === 'sima' && order ? order.face + farOf( order.cornice ) : Math.max( ...line.map( ( p ) => p[ 0 ] ) ) ), variants ); return; }
 		const ends = [ before && meets( before, run ) ? turn( before, run ) : 0, after && meets( run, after ) ? turn( run, after ) : 0 ], open = [ ! before || ! meets( before, run ) ? past : 0, ! after || ! meets( run, after ) ? past : 0 ], whole = l + open[ 0 ] + open[ 1 ], m = Math.max( 1, Math.ceil( whole / most - 0.05 ) ), each = whole / m;
 		for ( let k = 0; k < m; k ++ ) {
 
@@ -192,7 +207,7 @@ export function entabled( s: Structure, name: string, { of: order, part, stone, 
 
 				const { at: [ x, z ], turn: round } = run.about, R = Math.hypot( run.from[ 0 ] - x, run.from[ 2 ] - z ) / size, arc = Math.round( ( Math.abs( round ) / m - joint / R ) * 1e4 ) / 1e4, { at } = alongRun( run, mid * size ), out: Vec = [ ( at[ 0 ] - x ) / R / size, 0, ( at[ 2 ] - z ) / R / size ], sign = round < 0 ? 1 : - 1;
 				const pieces: Placed[] = [ { form: { kind: 'turned', straight: true, line: line.map( ( [ o, h ] ): Point => [ h, tidy( R + sign * o ) ] ), arc } } ];
-				for ( const t of teeth ) { const r = R + sign * ( order.face + ( t.from + t.to ) / 2 ), c = Math.max( 1, Math.round( arc * R / t.every ) ); for ( let j = 0; j < c; j ++ ) { const f = ( ( j + 0.5 ) / c - 0.5 ) * arc; pieces.push( slab( [ t.high, t.to - t.from, t.wide ], [ t.foot + t.high / 2, r * Math.cos( f ), r * Math.sin( f ) ], [ f, 0, 0 ] ) ); } }
+				for ( const t of teeth ) { const r = R + sign * ( face + ( t.from + t.to ) / 2 ), c = Math.max( 1, Math.round( arc * R / t.every ) ); for ( let j = 0; j < c; j ++ ) { const f = ( ( j + 0.5 ) / c - 0.5 ) * arc; pieces.push( slab( [ t.high, t.to - t.from, t.wide ], [ t.foot + t.high / 2, r * Math.cos( f ), r * Math.sin( f ) ], [ f, 0, 0 ] ) ); } }
 				s.place( carved( s, `${ name } round`, { ...stone, form: { kind: 'joined', of: pieces } }, variants ), [ x, run.from[ 1 ] + y, z ], Y, out, { size, older } );
 				continue;
 
@@ -201,7 +216,7 @@ export function entabled( s: Structure, name: string, { of: order, part, stone, 
 			for ( const t of teeth ) {
 
 				// ( at a corner one stands on the slant of both sides; those that stand over the columns begin at an axis, or as far out as the corner's triglyph )
-				const z = order.face + ( t.from + t.to ) / 2, end = ( e: number ) => t.over ? e > 0 ? order.face - t.wide / 2 : 0 : e * ( order.face + t.to ) - ( e > 0 ? t.wide / 2 : 0 ), lo = - own / 2 - end( a ), hi = own / 2 + end( b ), [ u, v ] = [ t.over || a > 0 ? 0 : 0.5, b > 0 ? 0 : t.over ? 1 : 0.5 ], c = Math.max( 1, Math.round( ( hi - lo ) / t.every - u - v ) + 1 ), each = ( hi - lo ) / Math.max( 1, c - 1 + u + v );
+				const z = face + ( t.from + t.to ) / 2, end = ( e: number ) => t.over ? e > 0 ? face - t.wide / 2 : 0 : e * ( face + t.to ) - ( e > 0 ? t.wide / 2 : 0 ), lo = - own / 2 - end( a ), hi = own / 2 + end( b ), [ u, v ] = [ t.over || a > 0 ? 0 : 0.5, b > 0 ? 0 : t.over ? 1 : 0.5 ], c = Math.max( 1, Math.round( ( hi - lo ) / t.every - u - v ) + 1 ), each = ( hi - lo ) / Math.max( 1, c - 1 + u + v );
 				for ( let j = 0; j < c; j ++ ) pieces.push( slab( [ t.wide, t.high, t.to - t.from ], [ tidy( lo + ( u + j ) * each ), t.foot + t.high / 2, z ] ) );
 
 			}

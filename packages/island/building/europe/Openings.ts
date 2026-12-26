@@ -6,7 +6,7 @@
 // face, how wide and how high it is, how its arch is struck. Everything here is told from that arch, so the same
 // kit fills a slit and a cathedral's window. Orders make it narrower, one behind the other; what fills it stands
 // in what they leave.
-import { type Arch, type Carved, type Point, type Skeleton, type Stroke, type Structure, type Timber, type Vec, arcsOf, halfAt, outlineOf, topOf } from '../../../render/building.ts';
+import { type Arch, type Carved, type Placed, type Point, type Skeleton, type Stroke, type Structure, type Timber, type Vec, arcsOf, halfAt, outlineOf, topOf } from '../../../render/building.ts';
 import { type Moulding, type Stand, mouldedArch, mouldedRound } from '../Arches.ts';
 import { drawn, strip } from '../Drawn.ts';
 import { type CoatedTimber, Y, carved, from, jog, timber } from '../Laying.ts';
@@ -35,6 +35,8 @@ export interface OpeningKit {
 	/** square bars of oak on edge, so far apart */
 	bars?: { wood: CoatedTimber; thick: number; apart: number };
 	door?: { board: Timber; strap: Carved; ring: Carved; ledge: Timber; straps: number; leaves?: 1 | 2 };
+	/** leaves in fields, cast or joined: each a frame about sunk fields one over the other, `heights` their shares from the foot up, `across` how many side by side; `rail`: how broad the frame is between them, `sunk`: how far they lie behind it in how many steps; a boss on every crossing, a ring on each leaf. `over`: a grille of the same over them, a share of the height */
+	panels?: { look: Look; leaves: number; heights: readonly number[]; across?: number; rail: number; thick: number; sunk: number; steps?: number; boss?: Carved; ring?: Carved; over?: number };
 	/** `raised`: how far its feet hang over the threshold, a share of the opening */
 	grille?: { post: Timber; shoe: Carved; stud: Carved; apart: number; raised: number };
 	louvres?: { board: Timber; apart: number };
@@ -173,6 +175,37 @@ function boarded( s: Structure, r: Room, { board, strap, ring, ledge, straps, le
 
 }
 
+/** Leaves with sunk fields as high as the opening goes straight up; over them, if it is said, bars that let the light in. */
+function panelled( s: Structure, r: Room, { look, leaves, heights, across = 1, rail, thick, sunk, steps = 2, boss, ring, over = 0 }: NonNullable<OpeningKit[ 'panels' ]> ): void {
+
+	const { way } = r.stand, wide = r.arch.wide + 0.04, leaf = tidy( wide / leaves - 0.004 ), high = tidy( r.high * ( 1 - over ) - 0.01 ), all = heights.reduce( ( a, b ) => a + b, 0 ), room = high - ( heights.length + 1 ) * rail, w = ( leaf - ( across + 1 ) * rail ) / across, of: Placed[] = [ { form: { kind: 'box', size: [ leaf, high, thick ] }, at: [ 0, high / 2, - thick / 2 ] } ], crossings: number[] = [ rail / 2 ];
+	let y = rail;
+	for ( const share of heights ) {
+
+		const h = room * share / all;
+		for ( let i = 0; i < across; i ++ ) for ( let k = 0; k < steps; k ++ ) { const by = k * 0.035; of.push( { form: { kind: 'box', size: [ w - 2 * by, h - 2 * by, 2 * sunk * ( k + 1 ) / steps ] }, at: [ - leaf / 2 + rail + w / 2 + i * ( w + rail ), y + h / 2, 0 ], less: true, soft: 0.003 } ); }
+		y += h + rail;
+		crossings.push( y - rail / 2 );
+
+	}
+	for ( let k = 0; k < leaves; k ++ ) {
+
+		const x = - wide / 2 + ( k + 0.5 ) * wide / leaves, e = k < leaves / 2 ? 1 : - 1;
+		s.place( carved( s, 'door leaf', { ...look, form: { kind: 'joined', of, soft: 0.002 } }, 2 ), spotIn( r, x, 0.005 ), way, Y, { older: jog( s, 0.05 ) } );
+		if ( boss ) for ( const c of crossings ) for ( let i = 0; i <= across; i ++ ) { const u = - leaf / 2 + rail / 2 + i * ( w + rail ); s.place( carved( s, 'door boss', boss, 3 ), spotIn( r, x + u, c, 0.001 ), way, Y, { older: jog( s, 0.1 ) } ); }
+		if ( ring ) s.place( carved( s, 'door pull', ring, 1 ), spotIn( r, x + e * ( leaf / 2 - 0.6 * rail ), Math.min( 1.25, 0.45 * high ), 0.004 ), way, Y );
+
+	}
+	if ( over ) {
+
+		const foot = high + 0.02, room = r.high - foot, n = Math.max( 3, Math.round( wide / 0.3 ) ), m = Math.max( 2, Math.round( room / 0.3 ) ), bar = ( long: number ): Carved => ( { ...look, form: { kind: 'box', size: [ tidy( long ), 0.05, 0.05 ] } } );
+		for ( let i = 0; i <= n; i ++ ) s.place( carved( s, 'light post', bar( room ), 2 ), spotIn( r, ( i / n - 0.5 ) * ( wide - 0.05 ), foot + room / 2, - thick / 2 ), Y, way );
+		for ( let j = 0; j <= m; j ++ ) s.place( carved( s, 'light bar', bar( wide ), 2 ), spotIn( r, 0, foot + 0.025 + j / m * ( room - 0.05 ), - thick / 2 + 0.01 ), way, Y );
+
+	}
+
+}
+
 /** Boards side by side on two ledges: from a corner along them so far, and across them so far; what `out` points to is the side with the ledges. */
 function leafed( s: Structure, at: Vec, along: Vec, over: Vec, out: Vec, long: number, wide: number, { board, ledge }: { board: Timber; ledge: Timber } ): void {
 
@@ -216,7 +249,7 @@ const panelOf = ( { arch, high }: Room ): Point[] => { const head = outlineOf( a
 
 export function opened( s: Structure, o: Opened, kit: OpeningKit ): void {
 
-	const { orders = [], hood, frame, mullion, glass, bars, door, grille, louvres, shutters, grate, back: blind, set = o.thick / 3 } = kit;
+	const { orders = [], hood, frame, mullion, glass, bars, door, panels, grille, louvres, shutters, grate, back: blind, set = o.thick / 3 } = kit;
 	let r = roomOf( o ), behind = 0;
 	if ( shutters ) shuttered( s, r, shutters );
 	if ( hood ) mouldedArch( s, 'hood', hood, r.stand, r.flat ? [] : arcsOf( r.arch ), { out: o.hole.ring ?? 0.2 } );
@@ -234,6 +267,7 @@ export function opened( s: Structure, o: Opened, kit: OpeningKit ): void {
 	r = back( r, Math.max( set, behind + 0.06 ) );
 	const lights = o.lights ?? 1, slatted = ( q: Room ) => { if ( louvres ) for ( let y = 0.1; y < crownOf( q ) - 0.05; y += louvres.apart ) { const h = halfOf( q, y ); if ( h > 0.06 ) s.place( timber( s, 'louvre', { ...louvres.board, size: [ up( 2 * h + 0.03, 0.05 ), louvres.board.size[ 1 ], louvres.board.size[ 2 ] ] }, 3 ), spotIn( q, 0, y ), q.stand.way, from( from( [ 0, 0, 0 ], Y, 0.75 ), q.stand.out, 0.66 ), { older: jog( s, 0.12 ) } ); } }, glaze = ( light: Room ) => { if ( glass ) leaded( s, light, glass, glass.picture && pictured( s, light, glass.picture ) ); slatted( light ); };
 	if ( grille ) grilled( s, r, grille );
+	if ( panels ) panelled( s, r, panels );
 	if ( door ) boarded( s, grille ? back( r, 0.4 ) : r, door );
 	else if ( mullion ) {
 

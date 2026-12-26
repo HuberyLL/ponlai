@@ -43,7 +43,7 @@ export interface Storey {
 	/** how thick the floor it stands on is, none if not said; the way its joists run is over the shorter span */
 	floor?: number;
 	/** mouldings along it, so high over its foot */
-	bands?: ReadonlyArray<{ of: string; at: number; inside?: boolean }>;
+	bands?: ReadonlyArray<{ of: string; at: number; inside?: boolean; size?: number }>;
 	/** where the posts of a frame stand along a side: those that carry */
 	posts?: ReadonlyArray<readonly number[] | undefined>;
 }
@@ -185,7 +185,7 @@ export function carried( plan: Carried, from = 0 ): Skeleton {
 			now_.wall.holes = [ ...now_.wall.holes ?? [], ...holed( storey.opens?.[ i ] ?? [], { ...now_, wall: { ...now_.wall } }, foot - now_.from ) ];
 
 		} );
-		for ( const { of: name, at, inside } of storey.bands ?? [] ) out.bands.push( { of: name, on: now.filter( ( _, i ) => names[ i ] !== null ).map( ( c ) => ( { ...c.wall, head: [ [ 0, storey.high ], [ longOf( c.wall ), storey.high ] ], holes: open[ c.side ].wall.holes!.map( ( h ) => ( { ...h, foot: h.foot - foot + open[ c.side ].from, head: h.head - foot + open[ c.side ].from } ) ) } ) ), at, inside } );
+		for ( const { of: name, at, inside, size } of storey.bands ?? [] ) out.bands.push( { of: name, on: now.filter( ( _, i ) => names[ i ] !== null ).map( ( c ) => ( { ...c.wall, head: [ [ 0, storey.high ], [ longOf( c.wall ), storey.high ] ], holes: open[ c.side ].wall.holes!.map( ( h ) => ( { ...h, foot: h.foot - foot + open[ c.side ].from, head: h.head - foot + open[ c.side ].from } ) ) } ) ), at, inside, ...size ? { size } : {} } );
 		foot += storey.high;
 
 	} );

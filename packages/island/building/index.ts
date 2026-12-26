@@ -43,6 +43,10 @@ import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
+import { ROME_FLOORS, ROME_FLOOR_SAMPLES } from './rome/Floors.ts';
+import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
+import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
+import { ROME_WALLS, ROME_WALL_SAMPLES } from './rome/Walls.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -166,4 +170,8 @@ export const TABLES = {
 	cityFronts: { numbers: CITY_FRONTS, samples: CITY_FRONT_SAMPLES },
 	cityStairs: { numbers: CITY_STAIRS, samples: CITY_STAIR_SAMPLES },
 	cityBuildings: { numbers: CITY_BUILDINGS, samples: CITY_BUILDING_SAMPLES },
+	romeStones: { numbers: ROME_STONES, samples: ROME_STONE_SAMPLES },
+	romeWalls: { numbers: ROME_WALLS, samples: ROME_WALL_SAMPLES },
+	romeRoofs: { numbers: ROME_ROOFS, samples: ROME_ROOF_SAMPLES },
+	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
 } as const;
