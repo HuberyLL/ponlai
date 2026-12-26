@@ -43,7 +43,8 @@ The two halves meet in five places only:
 The code has four layers, lowest first. The first three are packages, each a folder under
 `packages/`; the fourth, the app layer, is `app/`. A file's folder is its layer. A layer imports
 only from itself and the layers below it (rule 10), and imports a package only through that
-package's entry points (rule 11).
+package's entry points (rule 11). A second package, the terrain generator, stands in the lowest
+layer beside the render pipeline.
 
 - **The render pipeline** (`packages/render/`) holds what any open-air scene needs, and nothing
   specific to this island. It owns the environment (the sky, the day cycle, the weather and the
@@ -54,6 +55,12 @@ package's entry points (rule 11).
   pipeline's stages and the caller's content, with the frame loop, the scene jump and the debug
   handles that tools use), its registries (rule 18), and the data formats a scene supplies. For a
   scene that supplies no data, it has neutral defaults in those formats.
+- **The terrain generator** (`packages/terrain/`) works out the land that a recipe leaves in an
+  area. A recipe is data: the rock, the laws (which way is down, whether what has no hold falls,
+  how high the sea stands) and what happened there, from the large and slow to the small and quick.
+  It is plain TypeScript without three.js, and it and the render pipeline do not import each other.
+  It is a trial: nothing uses it yet but its tools (`tools/terrain/`), and a test scene that shows
+  what they grew.
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land
@@ -183,6 +190,8 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/three/` | Every use of three.js internals beyond its public interface (rule 23). |
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |
 | `packages/render/util/` | Deterministic noise, and work split into small steps. |
+| `packages/terrain/` | The terrain generator's processes, rocks and recipes, and the list of them by name. |
+| `packages/terrain/kernel/` | What works out a recipe in an area. It names no landform, no process and no rock. |
 | `packages/island/` | The island's stages, entry points and its part of the quality tiers. |
 | `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), what stands on the land and the list of its resources, the world generated from the land in chunks, and its kinds. |
 | `packages/island/things/` | The things that stand on the island and the stone outcrops, a folder each, the arrangements of several things, and the lists that place and draw them in order. |
@@ -203,7 +212,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
+| `tools/render/`, `tools/terrain/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
 | `tools/characters/` | The islanders' clips, rebuilt from motion-capture takes in Blender, and their comparison with the takes. |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |
