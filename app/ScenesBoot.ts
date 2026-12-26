@@ -39,6 +39,6 @@ if ( query.get( 'scene' ) === 'detail' ) {
 } else {
 
 	const { startScenePage } = await import( './scenes/ScenePage.ts' );
-	await startScenePage( query.get( 'scene' ) ?? '', look );
+	await startScenePage( query.get( 'scene' ) ?? '', look, ( query.get( 'who' ) ?? '' ).split( ',' ).filter( Boolean ) );
 
 }
