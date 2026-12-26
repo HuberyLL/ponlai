@@ -1,6 +1,6 @@
 // The raised ground a house stands on: a face of masonry, long stones round its edge, paving inside them, and
 // steps between two sloping stones. It takes any ring of straight sides.
-import { type Block, type Carved, type Corner, type Skeleton, type Stretch, type Structure, type Vec, courseOf, widened } from '../../../render/building.ts';
+import { type Block, type Carved, type Corner, type Skeleton, type Stretch, type Structure, type Vec, courseOf, widened, within } from '../../../render/building.ts';
 import { X, Y, block, carved, from, jog, moulded } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { PART, STONES } from './Stones.ts';
@@ -10,7 +10,7 @@ export interface GroundKit { face: Masonry; cap: Block; paving: Block; step: Blo
 
 const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, PLINTH = 0.176;
 /** How far a place lies inside a ring. */
-const inside = ( corners: readonly Corner[], x: number, z: number ): number => Math.min( ...corners.map( ( [ a, b ], i ) => { const [ u, v ] = corners[ ( i + 1 ) % corners.length ], l = Math.hypot( u - a, v - b ); return ( ( x - a ) * ( v - b ) - ( z - b ) * ( u - a ) ) / l; } ) );
+const inside = ( corners: readonly Corner[], x: number, z: number ): number => within( { corners, holes: [] }, x, z );
 
 export function grounded( s: Structure, { grounds, steps }: Skeleton, { face, cap, paving, step, cheek, plinth }: GroundKit ): void {
 

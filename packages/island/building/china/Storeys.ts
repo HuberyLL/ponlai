@@ -22,8 +22,8 @@ export const deck = ( plan: FramePlan, { high = 0.7, out = 1.1, rail = 1 }: { hi
 	brackets: plan.brackets && { ...plan.brackets, high: plan.brackets.high - plan.brackets.purlin + 0.1, purlin: 0.1 }, closing: { as: 'floor', out, thick: 0.14, rail },
 } );
 
-/** A tower: storeys over one another, each a little narrower and lower, each under a skirt of a roof, the last under a point. `decks`: round every storey but the first one can walk outside. */
-export function tower( n: number, side: number, storeys: number, { narrower = 0.93, lower = 0.96, high = 3.4, decks = false }: { narrower?: number; lower?: number; high?: number; decks?: boolean } = {} ): Skeleton {
+/** A tower: storeys over one another, each a little narrower and lower, each under a skirt of a roof, the last under a point. `decks`: round every storey but the first one can walk outside; `around`: a gallery so wide goes round the first, under a skirt of its own; `spire`: how high what it ends in is. */
+export function tower( n: number, side: number, storeys: number, { narrower = 0.93, lower = 0.96, high = 3.4, decks = false, around = 0, spire = 0.5 * side }: { narrower?: number; lower?: number; high?: number; decks?: boolean; around?: number; spire?: number } = {} ): Skeleton {
 
 	const plans: FramePlan[] = [], round = Math.tan( Math.PI / n );
 	let tall = high, wide = side;
@@ -32,7 +32,7 @@ export function tower( n: number, side: number, storeys: number, { narrower = 0.
 		const h = greatHall( tall / 62, 3 ), next = wide * narrower, last = k === storeys - 1, deep = wide / 2 / round, inset = ( wide - next ) / 2 / round, step = last ? deep / 3 : inset + 0.2, first = h.brackets!.reach;
 		const plan: FramePlan = {
 			...h, corners: ringOf( n, wide ), bays: Array.from( { length: n }, () => [ wide ] ), posts: { high: tall, radius: h.posts.radius * 0.8, lean: 0 }, brackets: { ...h.brackets!, between: Array.from( { length: n }, () => [ 1 ] ) },
-			steps: [ [ first, 0.5 * first ], ...stepped( step, last ? [ 0.6, 0.8, 1.1 ] : [ 0.55 ] ) ], eave: { out: 0.36 * tall, flatter: { share: 1 / 3, slope: 0.32 } }, closing: last ? { as: 'hips' } : { as: 'skirt', upto: inset }, sweep: { out: 0.08, up: 0.3, reach: last ? step : inset + 0.15 },
+			steps: [ [ first, 0.5 * first ], ...stepped( step, last ? [ 0.6, 0.8, 1.1 ] : [ 0.55 ] ) ], eave: { out: 0.36 * tall, flatter: { share: 1 / 3, slope: 0.32 } }, closing: last ? { as: 'hips' } : { as: 'skirt', upto: inset }, crest: last && spire ? { as: 'spire', high: spire } : undefined, sweep: { out: 0.08, up: 0.3, reach: last ? step : inset + 0.15 },
 			floor: k ? BARE : { high: 1.2, out: 1.8, steps: { count: 8, tread: 0.3, bays: [ 0 ] } },
 			fills: Array.from( { length: n }, ( _, i ): Fill[] => [ i % 2 ? 'window' : 'leaves' ] ), wall: { thick: 0.4, out: 0.2, sill: 0.9 },
 		};
@@ -42,7 +42,11 @@ export function tower( n: number, side: number, storeys: number, { narrower = 0.
 		wide = next;
 
 	}
-	return stacked( plans );
+	if ( ! around ) return stacked( plans );
+	// (the posts of the first storey go up through the gallery's roof)
+	const [ first, ...rest ] = plans, h = greatHall( high / 62, 3 ), reach = h.brackets!.reach, edge = side + 2 * around * round, rise = h.brackets!.high + 0.6 * around + 0.9;
+	const skirt: FramePlan = { ...first, corners: ringOf( n, edge ), bays: Array.from( { length: n }, () => [ around * round, side, around * round ] ), brackets: { ...first.brackets!, between: Array.from( { length: n }, () => [ 0, 1, 0 ] ) }, steps: [ [ reach, 0.5 * reach ], [ around, 0.55 * around ] ], closing: { as: 'skirt', upto: around }, sweep: { out: 0.08, up: 0.3, reach: around }, fills: Array.from( { length: n }, () => all( 3, 'open' ) ), floor: { ...first.floor, steps: first.floor.steps && { ...first.floor.steps, bays: [ 1 ] } } };
+	return together( frameOf( skirt ), stacked( [ { ...first, posts: { ...first.posts, high: high + rise }, band: high, floor: { ...first.floor, steps: undefined, bare: true } }, ...rest ] ) );
 
 }
 
@@ -62,14 +66,26 @@ export function storeyed( sets: readonly number[], side: readonly number[], clos
 
 }
 
-/** A hall with two eaves: a gallery `around` it under a skirt, and the hall's own posts going up through that to its roof. `walled`: the walls stand in the outer ring, not in the hall's own. */
-export function twoEaves( sets: readonly number[], side: readonly number[], closing: FramePlan[ 'closing' ], { mouth = 0.08, tiers = 5, around = 2, walled = false }: { mouth?: number; tiers?: 3 | 5 | 7; around?: number; walled?: boolean } = {} ): Skeleton {
+/** Before which side of a hall, the front first and then to the right; how wide it is and how far it stands out, in sets of brackets; what its three open sides are filled with. */
+export interface Porch { side: 0 | 1 | 2 | 3; wide: number; out: number; fill?: Fill }
+/** A porch whose gable looks away from the hall: its line begins at its own front and goes on to under the hall's roof. */
+function porchOf( hall: FramePlan, { side, wide, out, fill = 'open' }: Porch, mouth: number, inward = 0.45 ): FramePlan {
+
+	const a = 11 * mouth, half = sum( hall.bays[ side ? side - 1 : 1 ] ) / 2, long = out * a + inward * 2 * half, porch = palaceHall( [ Math.round( long / a ) ], [ wide ], { as: 'both', upto: 0.5, over: 0.12 }, { mouth } ), far = half + out * a - long / 2;
+	const plan: FramePlan = { ...porch, ...inBays( [ long ], [ wide * a ] ), posts: hall.posts, fills: [ [ 'open' ], [ fill ], [ 'open' ], [ 'open' ] ], floor: { ...hall.floor, steps: undefined } };
+	return moved( plan, side === 1 ? far : side === 3 ? - far : 0, side === 0 ? far : side === 2 ? - far : 0, [ 3, 0, 1, 2 ][ side ] );
+
+}
+
+/** A hall with two eaves: a gallery `around` it under a skirt, and the hall's own posts going up through that to its roof. `walled`: the walls stand in the outer ring, not in the hall's own; `porches`: before which of its sides one stands, how wide and how far out, in sets. */
+export function twoEaves( sets: readonly number[], side: readonly number[], closing: FramePlan[ 'closing' ], { mouth = 0.08, tiers = 5, around = 2, walled = false, porches = [] }: { mouth?: number; tiers?: 3 | 5 | 7; around?: number; walled?: boolean; porches?: readonly Porch[] } = {} ): Skeleton {
 
 	const hall = palaceHall( sets, side, closing, { mouth, tiers } ), ring = around * 11 * mouth, high = hall.posts.high, out = inBays( wider( hall.bays[ 0 ], ring ), wider( hall.bays[ 1 ], ring ) ), first = hall.brackets!.reach, open = out.bays.map( ( line ) => all( line.length, 'open' ) );
 	const between = hall.brackets!.between.map( ( line ) => [ around - 1, ...line, around - 1 ] ), fills = [ hall.fills[ 0 ], hall.fills[ 1 ], hall.fills[ 2 ], hall.fills[ 3 ] ].map( ( line, i ): Fill[] => [ i ? 'wall' : 'window', ...line, i ? 'wall' : 'window' ] );
 	const skirt: FramePlan = { ...hall, ...out, brackets: { ...hall.brackets!, between }, steps: [ [ first, 0.5 * first ], [ ring, 0.55 * ring ] ], closing: { as: 'skirt', upto: ring }, sweep: sweptQing( greatHall( mouth, tiers ), ring ), fills: walled ? fills : open, floor: { ...hall.floor, steps: hall.floor.steps && { ...hall.floor.steps, bays: hall.floor.steps.bays.map( ( b ) => b + 1 ) } } };
 	const rise = hall.brackets!.high + 0.6 * ring + 1.2, inner: FramePlan = { ...hall, posts: { ...hall.posts, high: high + rise, lean: 0 }, band: high, floor: { ...hall.floor, steps: undefined, bare: true }, fills: walled ? hall.fills.map( ( line ) => all( line.length, 'open' ) ) : hall.fills };
-	return together( frameOf( skirt ), frameOf( inner ) );
+	if ( ! porches.length ) return together( frameOf( skirt ), frameOf( inner ) );
+	return together( married( frameOf( { ...skirt, floor: { ...skirt.floor, steps: undefined } } ), ...porches.map( ( one ) => frameOf( porchOf( skirt, one, mouth ) ) ) ), frameOf( inner ) );
 
 }
 
@@ -94,12 +110,33 @@ export function crossed( front: number, { mouth = 0.055 }: { mouth?: number } = 
 }
 
 /** A hall with a porch before it, whose gable looks to the front: its roof runs into the hall's. */
-export function porched( sets: readonly number[], side: readonly number[], { mouth = 0.07, wide = 0, out = 3.4 }: { mouth?: number; wide?: number; out?: number } = {} ): Skeleton {
+export function porched( sets: readonly number[], side: readonly number[], { mouth = 0.07, porches = [ { side: 0, wide: sets[ Math.floor( sets.length / 2 ) ], out: 4 } ] }: { mouth?: number; porches?: readonly Porch[] } = {} ): Skeleton {
 
-	const hall = palaceHall( sets, side, { as: 'both', upto: 0.6, over: 0.15 }, { mouth } ), middle = hall.bays[ 0 ][ Math.floor( sets.length / 2 ) ], across = wide || middle, deep = sum( hall.bays[ 1 ] ), front = deep / 2, k = Math.round( across / ( 11 * mouth ) ), long = out + 0.45 * deep;
-	// (its line begins at the front of the porch and goes on to under the hall's ridge)
-	const porch = palaceHall( [ Math.round( long / ( 11 * mouth ) ) ], [ k ], { as: 'both', upto: 0.5, over: 0.12 }, { mouth } ), size = inBays( [ long ], [ across ] ), plan = moved( { ...porch, ...size, fills: [ [ 'open' ], [ 'open' ], [ 'open' ], [ 'open' ] ], floor: { ...hall.floor, steps: undefined } }, 0, front + out - long / 2, 3 );
-	return married( frameOf( { ...hall, floor: { ...hall.floor, steps: undefined } } ), frameOf( plan ) );
+	const hall = palaceHall( sets, side, { as: 'both', upto: 0.6, over: 0.15 }, { mouth } );
+	return married( frameOf( { ...hall, floor: { ...hall.floor, steps: undefined } } ), ...porches.map( ( one ) => frameOf( porchOf( hall, one, mouth ) ) ) );
+
+}
+
+/** The outline of a square with an arm out of the middle of each side, so wide, each so far; its sides turn by turn: an arm's front, its side, what is seen of the square before the corner and after it, the next arm's side. */
+const crossOf = ( core: number, wide: number, outs: readonly number[] ): Corner[] => outs.flatMap( ( out, i ): Corner[] => {
+
+	const c = core / 2, a = wide / 2, turn = ( [ x, z ]: Corner ): Corner => { for ( let k = 0; k < i; k ++ ) [ x, z ] = [ z, - x ]; return [ x, z ]; };
+	return ( [ [ - a, c + out ], [ a, c + out ], [ a, c ], [ c, c ], [ c, a ] ] as const ).map( turn );
+
+} );
+/** The tower on the corner of a palace's wall: a square with an arm to every side, three eaves over one another. The lowest runs round all of it, at the second each arm has a gable of its own, and at the top two ridges cross. All of it in sets of brackets. */
+export function cornerTower( core = 13, wide = 9, outs: readonly [ number, number, number, number ] = [ 5, 2.5, 2.5, 5 ], { mouth = 0.055, inset = 1.2 }: { mouth?: number; inset?: number } = {} ): Skeleton {
+
+	const h = greatHall( mouth, 5 ), a = h.apart, r = inset * a, { high } = h.posts, rise = h.brackets!.high + 0.6 * r + 0.9, first = h.brackets!.reach, setsIn = ( line: readonly number[] ) => line.map( ( b ) => Math.max( 0, Math.round( b / a ) - 1 ) );
+	const corners = crossOf( core * a, wide * a, outs.map( ( o ) => o * a ) ), third = wide * a / 3, bays = corners.map( ( [ x, z ], i ) => { const [ u, v ] = corners[ ( i + 1 ) % corners.length ], l = Math.hypot( u - x, v - z ); return i % 5 ? [ l ] : [ third, third, third ]; } );
+	const skirt: FramePlan = {
+		...h, corners, bays, brackets: { ...h.brackets!, between: bays.map( setsIn ) }, steps: [ [ first, 0.5 * first ], [ r, 0.55 * r ] ], eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: { as: 'skirt', upto: r }, sweep: sweptQing( h, r ),
+		floor: { high: h.ground, out: h.apron }, fills: bays.map( ( _, i ): Fill[] => i % 5 ? [ i % 5 === 1 || i % 5 === 4 ? 'window' : 'wall' ] : [ 'window', 'leaves', 'window' ] ), wall: { thick: 0.5, out: 0.28, sill: 1 },
+	};
+	const upper = ( k: number, closing: FramePlan[ 'closing' ] ): FramePlan => { const plan = palaceHall( [ core - 2 * inset * k ], [ core - 2 * inset * k ], closing, { mouth } ); return { ...plan, posts: { ...h.posts, high: high + k * rise, lean: 0 }, band: high + ( k - 1 ) * rise, floor: { high: h.ground, out: 0, bare: true }, fills: [ [ 'open' ], [ 'open' ], [ 'open' ], [ 'open' ] ] }; };
+	const middle = { ...upper( 1, { as: 'skirt', upto: r } ), steps: skirt.steps, sweep: skirt.sweep }, arms = outs.map( ( out, i ) => porchOf( middle, { side: ( i % 4 ) as Porch[ 'side' ], wide: wide - 2 * inset, out }, mouth, 0.2 ) ).map( ( plan ): FramePlan => ( { ...plan, band: middle.band, floor: middle.floor } ) );
+	const top = upper( 2, { as: 'both', upto: 0.6, over: 0.15 } ), other = moved( top, 0, 0, 1 );
+	return together( frameOf( skirt ), married( frameOf( middle ), ...arms.map( ( plan ) => frameOf( plan ) ) ), married( frameOf( { ...top, crest: { as: 'knob', high: 1.6 * a } } ), frameOf( other ) ) );
 
 }
 

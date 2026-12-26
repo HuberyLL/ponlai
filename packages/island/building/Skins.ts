@@ -85,7 +85,7 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 
 			} );
 
-		} ), spot( p, a0 + long / 2, b0 + high / 2 ), p.along, p.up );
+		}, n ), spot( p, a0 + long / 2, b0 + high / 2 ), p.along, p.up );
 		return;
 
 	}

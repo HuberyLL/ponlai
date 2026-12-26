@@ -10,7 +10,7 @@ import { type StairKit, stepped as climbed } from '../Stairs.ts';
 import { type VaultKit, vaulted } from '../Vaults.ts';
 import { type WallKit, isClad, walled } from '../Walled.ts';
 import { type SetKit, crowned } from './Brackets.ts';
-import { type CapKit, capped, toothed } from './Caps.ts';
+import { type CapKit, type Coped, capped, toothed } from './Caps.ts';
 import { type Coping, gabled } from './Gables.ts';
 import { type GroundKit, based, grounded } from './Grounds.ts';
 import { type Joinery, filled } from './Joinery.ts';
@@ -32,7 +32,7 @@ export interface HouseKit {
 	joinery: Joinery;
 	ground: GroundKit;
 	/** what lies on the head of a wall that stands free or goes up past the roof; the teeth on a wall one shoots from */
-	cap: CapKit;
+	cap: CapKit | Coped;
 	teeth: { masonry: Masonry; cap: Carved };
 	/** by where it stands: round a terrace, or anywhere else */
 	rails: { terrace: RailingKit; other: RailingKit };
@@ -81,13 +81,15 @@ export function housed( build: Build, bearing: Bearing, seed: number, whole: Ske
 	for ( const rail of house.rails ) if ( rail.as === 'rail' ) railedOff( own( 11 ), rail, rail.of === 'terrace' ? rails.terrace : rails.other );
 	for ( const one of house.floors ) floored( own( 12 ), one, floor );
 	for ( const flight of house.flights ) climbed( own( 13 ), flight, stair );
-	for ( const one of house.vaults ) vaulted( own( 14 ), one, vault );
+	for ( const one of house.vaults ) vaulted( own( 14 ), one, vault, one.seen );
 	const low = own( 6 ), s = own( 7 );
 	house.bays.forEach( ( bay, k ) => {
 
 		filled( own( 16 + k ), bay, joinery, open[ k ] );
 		if ( bay.fill !== 'window' ) return;
-		const top = bay.sill - 0.56 * bay.post, cut = 0.8 * bay.post, l = Math.hypot( bay.to[ 0 ] - bay.from[ 0 ], bay.to[ 2 ] - bay.from[ 2 ] ), way = [ 0, 1, 2 ].map( ( i ) => ( bay.to[ i ] - bay.from[ i ] ) / l ) as [ number, number, number ];
+		const top = bay.sill - 0.56 * bay.post;
+		if ( top < 0.1 ) return;
+		const cut = 0.8 * bay.post, l = Math.hypot( bay.to[ 0 ] - bay.from[ 0 ], bay.to[ 2 ] - bay.from[ 2 ] ), way = [ 0, 1, 2 ].map( ( i ) => ( bay.to[ i ] - bay.from[ i ] ) / l ) as [ number, number, number ];
 		walled( low, [ { from: from( bay.from, way, cut ), to: from( bay.to, way, - cut ), thick: 1.5 * bay.post + 0.12, head: [ [ 0, top ], [ 9, top ] ] } ], below );
 
 	} );

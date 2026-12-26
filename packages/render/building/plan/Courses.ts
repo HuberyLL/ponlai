@@ -108,27 +108,30 @@ export function joined<S extends Stretch>( runs: readonly S[] ): S[][] {
 	const left = [ ...runs ], out: S[][] = [];
 	const turned = ( r: S ): S => { const l = longOf( r ); return { ...r, from: r.to, to: r.from, head: r.head.map( ( [ s, h ] ) => [ l - s, h ] as const ).reverse(), holes: r.holes?.map( ( h ) => ( { ...h, at: l - h.at, ...h.splay ? { splay: [ h.splay[ 1 ], h.splay[ 0 ] ] as const } : {} } ) ), ...r.about ? { about: { ...r.about, turn: - r.about.turn } } : {} }; };
 	const turns = ( a: Stretch, b: Stretch ) => { const p = alongRun( a, longOf( a ) ).along, q = alongRun( b, 0 ).along; return p[ 0 ] * q[ 2 ] - p[ 2 ] * q[ 0 ]; };
-	// (a curve that goes on into a straight line is one wall with it if their ends lie on one another; two that only touch are not)
-	const goesOn = ( a: Stretch, b: Stretch ) => ( a.about || b.about ) && Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] ) < 0.01 && Math.abs( turns( a, b ) ) < 0.05;
-	// (walls that stand on one another meet none of each other's)
-	const meets = ( a: Stretch, b: Stretch, within: number ) => Math.abs( a.to[ 1 ] - b.from[ 1 ] ) < 0.02 && ( goesOn( a, b ) || ! a.about && ! b.about && Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] ) < within * ( a.thick + b.thick ) && Math.abs( turns( a, b ) ) > 0.05 );
+	// (a curve that goes on into a straight line is one wall with it if their ends lie on one another; two that only touch are not,
+	// nor are the walls of two storeys: one stands over the other)
+	const beside = ( a: Stretch, b: Stretch ) => { const [ p, q ] = [ a, b ].map( ( r ) => r.from[ 1 ] + Math.max( ...r.head.map( ( [ , h ] ) => h ) ) ); return Math.min( p, q ) - Math.max( a.from[ 1 ], b.from[ 1 ] ) > 0.01; };
+	const gapOf = ( a: Stretch, b: Stretch ) => Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] );
+	const goesOn = ( a: Stretch, b: Stretch ) => ( a.about || b.about ) && gapOf( a, b ) < 0.01 && Math.abs( turns( a, b ) ) < 0.05;
+	const meets = ( a: Stretch, b: Stretch ) => beside( a, b ) && ( goesOn( a, b ) || ! a.about && ! b.about && gapOf( a, b ) < 0.75 * ( a.thick + b.thick ) && Math.abs( turns( a, b ) ) > 0.05 );
 	while ( left.length ) {
 
 		const chain = [ left.shift()! ];
-		for ( let found = true; found; ) {
+		for ( ;; ) {
 
-			found = false;
-			// (one whose end lies on this one's goes before one that is only near)
-			for ( const within of [ 0.02, 0.75 ] ) for ( let i = 0; i < left.length && ! found; i ++ ) for ( const r of [ left[ i ], turned( left[ i ] ) ] ) {
+			// (of several that would do the nearest goes on, and none where the ring is closed already)
+			const first = chain[ 0 ], last = chain[ chain.length - 1 ];
+			let near = chain.length > 2 && meets( last, first ) ? gapOf( last, first ) : Infinity, next: { i: number; r: S; ahead: boolean } | null = null;
+			left.forEach( ( one, i ) => { for ( const r of [ one, turned( one ) ] ) for ( const ahead of [ false, true ] ) {
 
-				if ( meets( chain[ chain.length - 1 ], r, within ) ) chain.push( r );
-				else if ( meets( r, chain[ 0 ], within ) ) chain.unshift( r );
-				else continue;
-				left.splice( i, 1 );
-				found = true;
-				break;
+				const [ a, b ] = ahead ? [ r, first ] : [ last, r ];
+				if ( meets( a, b ) && gapOf( a, b ) < near - 1e-4 ) [ near, next ] = [ gapOf( a, b ), { i, r, ahead } ];
 
-			}
+			} } );
+			if ( ! next ) break;
+			const { i, r, ahead } = next as { i: number; r: S; ahead: boolean };
+			if ( ahead ) chain.unshift( r ); else chain.push( r );
+			left.splice( i, 1 );
 
 		}
 		out.push( chain );
@@ -172,7 +175,7 @@ function ringsAt( chain: readonly Stretch[], y: number, inset: number, tall = 0 
 		const half = ( h: Hole ) => openAt( h, y ) || ( h.arch && tall && ( y > h.head ? openAt( h, y - tall ) : h.round && openAt( h, y + tall ) ) ? 1e-4 : 0 );
 		const cuts = ( r.holes ?? [] ).map( ( h ) => ( { h, a: h.at - half( h ), b: h.at + half( h ) } ) ).filter( ( { a, b } ) => b > a ).map( ( { h, a, b } ) => ( { h, a: a - inset, b: b + inset } ) ).sort( ( p, q ) => p.a - q.a ), out: Array<{ i: number; a: End | null; b: End | null }> = [];
 		let from: End | null = i > 0 || closed ? null : { s: inset, e: 1 };
-		for ( const { h, a, b } of cuts ) { out.push( { i, a: from, b: { s: a, hole: h, e: - 1 } } ); from = { s: b, hole: h, e: 1 }; }
+		for ( const { h, a, b } of cuts ) { out.push( { i, a: from, b: { s: a, hole: h, e: - 1 } } ); if ( ! from || b > from.s ) from = { s: b, hole: h, e: 1 }; }
 		out.push( { i, a: from, b: i < n - 1 || closed ? null : { s: longs[ i ] - inset, e: - 1 } } );
 		// (an opening may go beyond the end of a wall: half an arch that leans on another)
 		return out.filter( ( { a, b } ) => ! a || ! b || b.s > a.s );
@@ -437,8 +440,8 @@ export function cornersOf( chain: readonly Stretch[], y: number, high: number, a
 
 }
 
-/** Slabs of one breadth that cover every face of a wall between two heights, for what is not laid in courses: a coat of lime, the mortar behind the joints. The last of a side lies partly behind the one before it. `thick`: how far they go into the wall; `cut`: they are cut to a sloping head. */
-export function slabsOf( chain: readonly Stretch[], y: number, high: number, wide: number, inset = 0, edge = 0, thick = 0, cut = false ): Placed[] {
+/** Slabs of one breadth that cover every face of a wall between two heights, for what is not laid in courses: a coat of lime, the mortar behind the joints. The last of a side lies partly behind the one before it. They are cut to the head of the wall. `thick`: how far they go into it. */
+export function slabsOf( chain: readonly Stretch[], y: number, high: number, wide: number, inset = 0, edge = 0, thick = 0 ): Placed[] {
 
 	const out: Placed[] = [], foot = chain[ 0 ].from[ 1 ];
 	const skewed = thick > 0 && chain.some( ( r ) => r.about || r.holes?.some( ( h ) => h.splay ) );
@@ -453,11 +456,7 @@ export function slabsOf( chain: readonly Stretch[], y: number, high: number, wid
 		for ( let k = 0; k * broad < room - 0.01; k ++ ) {
 
 			const l = Math.min( broad, room ), m = at( edge + skew[ 0 ] + Math.min( k * broad, room - l ) + l / 2 ), { d } = m;
-			const { head } = chain[ m.edge.run ], start = edge + skew[ 0 ] + Math.min( k * broad, room - l ), [ s0, s1 ] = [ at( start ).on, at( start + l ).on ];
-			// (where the head jumps from one height to another it ends at the jump)
-			const jumps = head.some( ( q, i ) => i > 0 && Math.abs( q[ 0 ] - head[ i - 1 ][ 0 ] ) < 0.03 && Math.abs( q[ 1 ] - head[ i - 1 ][ 1 ] ) > 0.05 && q[ 0 ] > Math.min( s0, s1 ) + 0.01 && q[ 0 ] < Math.max( s0, s1 ) - 0.01 );
-			if ( ! cut && ! jumps && headAt( head, m.on ) < y + 0.5 * high ) continue;
-			const under = cut || jumps ? underHead( squareOf( l, high ), head, s0, s1, l, y + high / 2 ) : null;
+			const under = underHead( squareOf( l, high ), chain[ m.edge.run ].head, at( edge + skew[ 0 ] + Math.min( k * broad, room - l ) ).on, at( edge + skew[ 0 ] + Math.min( k * broad, room - l ) + l ).on, l, y + high / 2 );
 			const p = go( m.p, [ d[ 1 ], - d[ 0 ] ], - ( m.edge.bent ? 2 * sunk( m, l ) + 0.006 : 0 ) );
 			const one: Placed = { at: [ p[ 0 ], foot + y, p[ 1 ] ], along: [ d[ 0 ], 0, d[ 1 ] ], out: [ d[ 1 ], 0, - d[ 0 ] ], long: l, end: false, row: k };
 			if ( under ) for ( const face of under ) out.push( { ...one, face } );

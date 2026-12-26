@@ -7,7 +7,9 @@
 import { type Bar, type Carved, type Form, type Lap, type Layer, type Loose, type Point, type Side, type Skeleton, type Structure, type Timber, type Vec, climbed, crossed, frameOf, lapped, levelOn, levelsOn, onSide, outOf, raftersOf, reachAt, risesOf, rowOn, runsOf, seenAt, seenRuns, strung, tipOf, trackOf, valleysOf } from '../../../render/building.ts';
 import { type CoatedTimber, type Sample, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
 import { FIRED } from '../Making.ts';
+import { type RoofKit as Covering, covered } from '../europe/Coverings.ts';
 import { NANCHAN, courtHouse, pavilion, turned } from './Houses.ts';
+import { METALS } from './Metals.ts';
 import { TILES, type TileSet } from './Tiles.ts';
 import { WOODS, beamOf } from './Woods.ts';
 
@@ -17,7 +19,12 @@ export interface RoofWood { round: Timber; square: Timber; board: Timber; strip:
 /** What stands on a line where two sides meet, layer over layer from the tops of the tiles: the masonry that fills it, flat courses with a rounder or a taller one between them, the round tiles on its crest; what the ends of a long one are shut with. */
 export interface RidgeKit { core: Carved; flat: Carved; bull: Carved; high: number; ends?: Carved; /** what sweeps up from the crest at either end, as large as it is drawn */ tails?: Carved }
 /** `ridge`: none where the rows run over the top, on tiles bent like a saddle. */
-export interface RoofKit { set: TileSet; wood: RoofWood; hip: RidgeKit; ridge?: RidgeKit; beasts?: { file: readonly Carved[]; horned: Carved; size: number }; finial?: { part: Carved; size: number } }
+export interface RoofKit {
+	set: TileSet;
+	/** what lies on the boards where that is not tiles in rows: straw, slabs of stone, cleft boards, a sheet */
+	cover?: Omit<Covering, 'rafter'>;
+	 wood: RoofWood; hip: RidgeKit; ridge?: RidgeKit; beasts?: { file: readonly Carved[]; horned: Carved; size: number }; finial?: { part: Carved; size: number };
+}
 
 const MADE = new Map<string, Timber>();
 /** A timber of the kit brought to the form a place asks for; asked for twice, it is the same. */
@@ -373,6 +380,8 @@ export function wallUnder( { walls }: Skeleton, side: Side, which: 0 | 1 ): Skel
 
 }
 
+/** How high the knob is as it is drawn, metres. */
+const KNOB = 0.69;
 /** Whether a wall that goes up past the roof stands at one end of a side. */
 const shutIn = ( { walls }: Skeleton, side: Side, which: 0 | 1 ): boolean => {
 
@@ -386,8 +395,17 @@ const shutIn = ( { walls }: Skeleton, side: Side, which: 0 | 1 ): boolean => {
 /** A whole roof of one kind of side: its timbers, its tiles, its ridges. */
 export function roofed( s: Structure, skeleton: Skeleton, kit: RoofKit ): void {
 
-	const { set, wood, hip, ridge, beasts, finial } = kit;
-	for ( const { sides, closing, purlins: depths, rafter: D } of skeleton.roofs ) {
+	const { set, cover, wood, hip, ridge, beasts, finial } = kit;
+	for ( const roof of skeleton.roofs ) {
+
+		const { sides, closing, purlins: depths, rafter: D, crest } = roof;
+		if ( cover ) {
+
+			for ( const side of sides ) timbered( s, side, depths, D, wood );
+			covered( s, { ...roof, rafter: layersOf( sides[ 0 ], D ).edge - STRIP }, cover );
+			continue;
+
+		}
 
 		const topped = closing !== 'skirt' && closing !== 'lean' && closing !== 'cone', over = topped && ! ridge && closing !== 'hips';
 		for ( const side of sides ) {
@@ -398,16 +416,17 @@ export function roofed( s: Structure, skeleton: Skeleton, kit: RoofKit ): void {
 			// (between two walls the rows go right up to them)
 			tiled( s, shut.includes( true ) ? { ...side, ends: side.ends.map( ( e, k ) => shut[ k ] && 'over' in e ? { ...e, over: e.over + INSET } : e ) as unknown as Side[ 'ends' ] } : side, set, D, wood.strip, over && side.top > 0.8 * sides[ 0 ].top );
 			gutters( s, side, set, D, wood );
-			if ( runsOf( side, 0, 'hip' ) ) { cornered( s, side, depths, D, wood ); hipped( s, side, set, D, hip, beasts ); }
+			const [ first ] = side.ends;
+			if ( 'hip' in first && first.hip > 0 && runsOf( side, 0, 'hip' ) ) { cornered( s, side, depths, D, wood ); hipped( s, side, set, D, hip, beasts ); }
 			for ( const k of [ 0, 1 ] as const ) if ( runsOf( side, k, 'verge' ) && ! shut[ k ] ) verged( s, side, k, set, D, hip, under[ k ] ? null : wood.square, beasts && { part: beasts.horned, size: beasts.size } );
 			if ( closing === 'skirt' && ! side.round || closing === 'lean' ) against( s, side, set, D, hip );
 
 		}
 		if ( over ) rolled( s, sides[ 0 ], set, D );
 		else if ( topped ) ridged( s, sides.length > 2 ? [ sides[ 0 ], sides[ sides.length / 2 ] ] : sides, set, D, shutIn( skeleton, sides[ 0 ], 0 ) ? { ...ridge ?? hip, ends: undefined } : ridge ?? hip, runsOf( sides[ 0 ], 0, 'verge' ) && closing !== 'half' && ! shutIn( skeleton, sides[ 0 ], 0 ) ? INSET : 0 );
-		if ( ! finial || closing !== 'cone' && closing !== 'hips' ) continue;
-		const main = sides[ 0 ], at = ( a: number ) => onSide( main, a, main.top, layersOf( main, D ).bed ), wide = closing === 'cone' ? 0 : reachAt( main, 1, main.top );
-		if ( wide < 0.2 ) s.place( carved( s, 'finial', finial.part, 1 ), from( between( at( - wide ), at( wide ) ), Y, set.row.lifted + 2 * set.row.radius - 0.02 ), Y, Z, { size: finial.size * ( closing === 'cone' ? 1.7 : 1 ) } );
+		if ( ! crest && ( ! finial || closing !== 'cone' && closing !== 'hips' ) ) continue;
+		const main = sides[ 0 ], at = ( a: number ) => onSide( main, a, main.top, layersOf( main, D ).bed ), wide = closing === 'cone' || closing === 'both' ? 0 : reachAt( main, 1, main.top );
+		if ( wide < 0.2 ) s.place( carved( s, crest?.as ?? 'finial', crest?.as === 'spire' ? METALS.spire : ( finial?.part ?? TILES.finial ), 1 ), from( between( at( - wide ), at( wide ) ), Y, set.row.lifted + 2 * set.row.radius - 0.02 ), Y, Z, { size: crest ? crest.high / ( crest.as === 'spire' ? 1 : KNOB ) : finial!.size * ( closing === 'cone' ? 1.7 : 1 ) } );
 
 	}
 	const beyond = ( b: Bar ) => b.as === 'purlin' ? 0.12 : 0;
