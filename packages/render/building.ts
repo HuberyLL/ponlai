@@ -15,7 +15,7 @@ export { type Coat, growCoat } from './building/Coat.ts';
 export { type Culm, type CulmCoat, type CulmPiece, growCulm } from './building/Culm.ts';
 export { growDrawn, oblongSection } from './building/Drawn.ts';
 export { type Paint, type Point, type Stroke, doubled, laid, ringed } from './building/Drawing.ts';
-export type { Carving, Form, Placed } from './building/Form.ts';
+export { type Carving, type Form, type Placed, lieOf } from './building/Form.ts';
 export { Heap } from './building/Heap.ts';
 export { type Nail, type Strap, growHook, growNail, growStrap } from './building/Iron.ts';
 export { type Lashing, type Standing, evenLog, feel, marksIn, tieCrossing, tieHead } from './building/Lashing.ts';
