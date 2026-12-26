@@ -1,6 +1,6 @@
 // How parts are laid beside, over and into one another, whatever the age: planes to lay them on, walls in
 // courses, floors, boards side by side.
-import { type Block, type Build, type Cane, type Carved, type Laid, type Point, type Structure, type ThinSheet, type Timber, type Vec, growBlock, growCane, growCarved, growLeaned, growSheet, growTimber } from '../../render/building.ts';
+import { type Block, type Build, type Cane, type Carved, type Culm, type Laid, type Point, type Structure, type ThinSheet, type Timber, type Vec, growBlock, growCane, growCarved, growCulm, growLeaned, growSheet, growTimber } from '../../render/building.ts';
 
 /** Something small enough to judge by itself, put up from one table of numbers: a part, or a piece of a structure. */
 export type Sample<Numbers> = ( build: Build, numbers: Numbers, seed: number ) => void;
@@ -97,15 +97,16 @@ export const cutBlock = ( s: Structure, name: string, { size: _size, differ: _di
 	return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n );
 
 };
-/** Timber with a coat on it: its form and what is carved on it are the timber's, everything else is the coat's. A list of materials changes a whole house's wood by giving its timbers one. */
-export interface CoatedTimber extends Timber { coat?: Omit<Carved, 'form'> }
-/** What a list may do to its wood: lay a coat on it, or take another wood. */
-export type Finish = Omit<Carved, 'form'> | Pick<Timber, 'wood' | 'end'>;
-export const treated = <T extends Timber>( n: T, finish: Finish ): T => ( 'wood' in finish ? { ...n, ...finish } : coatedIn( n, finish ) );
+/** Timber with a coat on it: its form and what is carved on it are the timber's, everything else is the coat's. A list of materials changes a whole house's wood by giving its timbers one. `culm`: it is no timber at all but a cane as thick as the thinner way through it. */
+export interface CoatedTimber extends Timber { coat?: Omit<Carved, 'form'>; culm?: Culm }
+/** What a list may do to its wood: lay a coat on it, take another wood, or have it cut from stone, whose face stands here as a coat does; or use canes in its place. */
+export type Finish = Omit<Carved, 'form'> | Pick<Timber, 'wood' | 'end'> | { culm: Culm };
+export const treated = <T extends Timber>( n: T, finish: Finish ): T => ( 'wood' in finish || 'culm' in finish ? { ...n, ...finish } : coatedIn( n, finish ) );
 export const coatedIn = <T extends Timber>( n: T, coat: Omit<Carved, 'form'> ): T => ( { ...n, coat } );
 export const timber = ( s: Structure, name: string, one: CoatedTimber, variants: number, long = one.size[ 0 ] ) => {
 
-	const { coat } = one;
+	const { coat, culm, form } = one;
+	if ( culm ) { const at = form?.kind === 'turned' ? form.line.map( ( [ x ] ) => x ) : [ 0, long ], n = seenBy( s, culm ), piece = { long: Math.max( ...at ) - Math.min( ...at ), radius: form?.kind === 'turned' ? Math.max( ...form.line.map( ( [ , r ] ) => r ) ) : Math.min( one.size[ 1 ], one.size[ 2 ] ) / 2 }; return s.kind( name, [ piece.long, piece.radius ], variants, ( mesh, own ) => growCulm( mesh, n, piece, own ), n ); }
 	if ( coat ) return carved( s, name, { ...coat, form: one.form ?? { kind: 'box', size: [ long, one.size[ 1 ], one.size[ 2 ] ] }, carved: one.carved }, variants );
 	const n = seenBy( s, one ), whole: Timber = { ...n, size: [ long, n.size[ 1 ], n.size[ 2 ] ] };
 	return s.kind( name, whole.size, variants, ( mesh, own ) => growTimber( mesh, whole, own ), n );
@@ -114,10 +115,11 @@ export const timber = ( s: Structure, name: string, one: CoatedTimber, variants:
 /** A board whose ends are sawn aslant: `x0`, `x1` where they lie along its middle, from the end of its `long`; `k0`, `k1` how far on for each metre across it. */
 export const aslant = ( s: Structure, name: string, one: CoatedTimber, long: number, x0: number, x1: number, k0: number, k1: number ) => {
 
-	const { coat, size: [ , t, w ] } = one, size: Vec = [ long, t, w ], cut = [ long, x0, x1, k0, k1 ].map( ( v ) => Math.round( v * 1000 ) / 1000 );
+	const { coat, culm, size: [ , t, w ] } = one, size: Vec = [ long, t, w ], cut = [ long, x0, x1, k0, k1 ].map( ( v ) => Math.round( v * 1000 ) / 1000 );
 	return s.kind( `${ name } aslant`, [ t, w, ...cut ], 1, ( mesh, own ) => {
 
 		if ( coat ) growCarved( mesh, { ...coat, form: { kind: 'box', size } }, own );
+		else if ( culm ) growCulm( mesh, seenBy( s, culm ), { long, radius: Math.min( t, w ) / 2 }, own );
 		else growTimber( mesh, { ...seenBy( s, one ), size }, own );
 		// ( what lies beyond the cut is pushed back onto it )
 		for ( const { position, count } of mesh.surfaces.values() ) for ( let i = 0; i < count; i ++ ) { const x = position.get( 3 * i ) + long / 2, z = - position.get( 3 * i + 2 ); position.slice( 3 * i, 3 * i + 1 )[ 0 ] = Math.max( x0 + k0 * z, Math.min( x1 + k1 * z, x ) ) - long / 2; }
