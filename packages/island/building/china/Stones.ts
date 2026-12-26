@@ -72,18 +72,21 @@ const vase = ( x: number ): Placed[] => [
 	{ form: { kind: 'turned', line: [ [ 0, 0.034 ], [ 0, 0.034 ], [ 0.008, 0.042 ], [ 0.02, 0.05 ], [ 0.045, 0.053 ], [ 0.068, 0.043 ], [ 0.08, 0.031 ], [ 0.092, 0.036 ], [ 0.1, 0.036 ], [ 0.1, 0.036 ] ] }, at: [ x, 0.315, 0 ], turn: [ 0, 0, Math.PI / 2 ] },
 	{ form: { kind: 'sawn', thick: 0.075, line: [ [ - 0.03, 0 ], [ - 0.05, 0.012 ], [ - 0.085, 0.01 ], [ - 0.105, 0.028 ], [ - 0.098, 0.048 ], [ - 0.12, 0.06 ], [ - 0.13, 0.08 ], [ - 0.13, 0.09 ], [ - 0.13, 0.09 ], [ 0.13, 0.09 ], [ 0.13, 0.09 ], [ 0.13, 0.08 ], [ 0.12, 0.06 ], [ 0.098, 0.048 ], [ 0.105, 0.028 ], [ 0.085, 0.01 ], [ 0.05, 0.012 ], [ 0.03, 0 ] ] }, at: [ x, 0.405, 0 ], carved: ( [ 'front', 'back' ] as const ).map( ( on ) => ( { on, of: [ ...[ 1, - 1 ].flatMap( ( e ): Stroke[] => [ { line: scroll( e * 0.072, 0.044, 0.027, 0.007, e > 0 ? - 2.4 : - 0.74, e * 1.3 ), wide: 0.0045, high: 0.006 }, { line: [ [ e * 0.012, 0.012 ], [ e * 0.03, 0.03 ], [ e * 0.05, 0.03 ] ], wide: [ 0.004, 0.004, 0.003 ], high: 0.006 } ] ), ...laid( cloud( 0.2, 0.05, 0 ), { at: [ 0, 0.055 ], size: 0.06 } ) ] } ) ) },
 ];
-const PANEL_STONE: Carved = {
+const panelStone = ( long: number ): Carved => ( {
 	...MARBLE, form: { kind: 'joined', soft: 0.003, of: [
-		{ form: { kind: 'run', long: PANEL.long, straight: true, line: [ [ - 0.028, 0.485 ], [ 0.028, 0.485 ], [ 0.05, 0.503 ], [ 0.05, 0.543 ], [ 0.03, 0.56 ], [ - 0.03, 0.56 ], [ - 0.05, 0.543 ], [ - 0.05, 0.503 ] ] } },
-		...[ - 0.5 * PANEL.long + 0.02, 0, 0.5 * PANEL.long - 0.02 ].flatMap( vase ),
-		{ form: { kind: 'run', long: PANEL.long, line: [ [ - 0.05, 0.29 ], [ - 0.05, 0.29 ], [ 0.05, 0.29 ], [ 0.05, 0.29 ], [ 0.062, 0.297 ], [ 0.058, 0.31 ], [ 0.045, 0.318 ], [ 0.045, 0.318 ], [ - 0.045, 0.318 ], [ - 0.045, 0.318 ], [ - 0.058, 0.31 ], [ - 0.062, 0.297 ] ] } },
-		box( [ PANEL.long, 0.3, 0.1 ], [ 0, 0.15, 0 ], ( [ 'front', 'back' ] as const ).map( ( on ) => ( { on, of: [ - 0.25, 0.25 ].flatMap( ( x ) => laid( [ ...pool( 0.44, 0.21, 0.008 ), ...pool( 0.395, 0.165, - 0.005, 0.024 ) ], { at: [ x, 0 ] } ) ) } ) ) ),
+		{ form: { kind: 'run', long, straight: true, line: [ [ - 0.028, 0.485 ], [ 0.028, 0.485 ], [ 0.05, 0.503 ], [ 0.05, 0.543 ], [ 0.03, 0.56 ], [ - 0.03, 0.56 ], [ - 0.05, 0.543 ], [ - 0.05, 0.503 ] ] } },
+		...[ - 0.5 * long + 0.02, ...long > 0.75 ? [ 0 ] : [], 0.5 * long - 0.02 ].flatMap( vase ),
+		{ form: { kind: 'run', long, line: [ [ - 0.05, 0.29 ], [ - 0.05, 0.29 ], [ 0.05, 0.29 ], [ 0.05, 0.29 ], [ 0.062, 0.297 ], [ 0.058, 0.31 ], [ 0.045, 0.318 ], [ 0.045, 0.318 ], [ - 0.045, 0.318 ], [ - 0.045, 0.318 ], [ - 0.058, 0.31 ], [ - 0.062, 0.297 ] ] } },
+		box( [ long, 0.3, 0.1 ], [ 0, 0.15, 0 ], ( [ 'front', 'back' ] as const ).map( ( on ) => ( { on, of: ( long > 0.75 ? [ - 0.25 * long / 1.1, 0.25 * long / 1.1 ] : [ 0 ] ).flatMap( ( x ) => { const wide = long > 0.75 ? 0.5 * long - 0.11 : long - 0.16; return laid( [ ...pool( wide, 0.21, 0.008 ), ...pool( wide - 0.045, 0.165, - 0.005, 0.024 ) ], { at: [ x, 0 ] } ); } ) } ) ) ),
 	] },
-};
+} ), PANEL_STONE = panelStone( PANEL.long );
+const PANELS = new Map<number, Carved>( [ [ PANEL.long, PANEL_STONE ] ] );
+/** The same slab as long as the room between two posts wants it. */
+export function panelOf( long: number ): Carved { const l = Math.round( long * 50 ) / 50; let one = PANELS.get( l ); if ( ! one ) PANELS.set( l, one = panelStone( l ) ); return one; }
 const SILL: Carved = { ...MARBLE, chips: { per: 5, deep: [ 0.001, 0.014 ], long: [ 3, 8 ] }, marks: STROKED( 0.007, 0.0008 ), form: { kind: 'box', size: [ 1.32, 0.12, 0.27 ] } };
 
 /** The moulded plinth of a hall or a throne, in 51 parts of its height, as four stones laid on one another. */
-const PART = 0.0148;
+export const PART = 0.0148;
 const PLINTH = ( () => {
 
 	const at = ( z: number, y: number ): Point => [ z * PART, y * PART ], sharp = ( ...p: Point[] ): Point[] => p.flatMap( ( q ) => [ q, q ] ), long = 0.98, runs = ( line: Point[] ): Form => ( { kind: 'run', long, line } ), v = ( tall: number, high: number, up: number, every: number ): Carving => ( { on: 'front', every, of: laid( vine( every, tall, { high, wide: 0.0042, bloom: true } ), { at: [ 0, up ] } ) } );

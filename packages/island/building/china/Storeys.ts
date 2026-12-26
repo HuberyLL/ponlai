@@ -18,7 +18,7 @@ const wider = ( line: readonly number[], by: number ): number[] => [ by, ...line
 /** The deck a storey of a tower or a pavilion stands on: short posts under a crown of brackets, boards on them, a rail round. */
 export const deck = ( plan: FramePlan, { high = 0.7, out = 1.1, rail = 1 }: { high?: number; out?: number; rail?: number } = {} ): FramePlan => ( {
 	...plan, posts: { ...plan.posts, high, lift: 0, lean: 0 }, band: undefined, inside: undefined, floor: BARE, steps: [], fills: plan.bays.map( ( line ) => all( line.length, 'open' ) ),
-	brackets: plan.brackets && { ...plan.brackets, high: 0.75 * plan.brackets.high, purlin: 0.1 }, closing: { as: 'floor', out, thick: 0.14, rail },
+	brackets: plan.brackets && { ...plan.brackets, high: plan.brackets.high - plan.brackets.purlin + 0.1, purlin: 0.1 }, closing: { as: 'floor', out, thick: 0.14, rail },
 } );
 
 /** A tower: storeys over one another, each a little narrower and lower, each under a skirt of a roof, the last under a point. `decks`: round every storey but the first one can walk outside. */

@@ -38,7 +38,7 @@ const PART = 0.0165, parts = ( ...p: number[] ) => p.map( ( k ) => k * PART );
 export const NANCHAN: FramePlan = {
 	...inBays( parts( 200, 300, 200 ), parts( 200, 200, 200 ) ),
 	posts: { high: 3.9, radius: 0.192, lift: 0.033, lean: 0.01 }, tie: { high: 0.33, wide: 0.17 },
-	brackets: { high: 95 * PART, reach: 47 * PART, purlin: 12 * PART, between: [ none( 3 ), none( 3 ), none( 3 ), none( 3 ) ] }, seat: 0,
+	brackets: { high: 95 * PART, reach: 47 * PART, steps: 2, purlin: 12 * PART, between: [ none( 3 ), none( 3 ), none( 3 ), none( 3 ) ] }, seat: 0,
 	// (a purlin over the wall between the first two of the survey: the line from the outermost to the second is straight)
 	steps: [ [ 47 * PART, 15.2 * PART ], [ 150 * PART, 48.6 * PART ], [ 150 * PART, 66.2 * PART ] ], purlin: 0.33, beam: { high: 0.44, wide: 0.3 },
 	eave: { out: 2.34, single: true }, closing: { as: 'both', upto: 2.27, over: 0.12 }, sweep: { out: 0.12, up: 0.22, reach: 150 * PART }, rafter: 0.13, cover: LAID,

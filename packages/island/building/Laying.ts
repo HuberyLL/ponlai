@@ -1,6 +1,6 @@
 // How parts are laid beside, over and into one another, whatever the age: planes to lay them on, walls in
 // courses, floors, boards side by side.
-import { type Block, type Build, type Cane, type Carved, type Laid, type Point, type Structure, type ThinSheet, type Timber, type Vec, growBlock, growCane, growCarved, growSheet, growTimber } from '../../render/building.ts';
+import { type Block, type Build, type Cane, type Carved, type Laid, type Point, type Structure, type ThinSheet, type Timber, type Vec, growBlock, growCane, growCarved, growLeaned, growSheet, growTimber } from '../../render/building.ts';
 
 /** Something small enough to judge by itself, put up from one table of numbers: a part, or a piece of a structure. */
 export type Sample<Numbers> = ( build: Build, numbers: Numbers, seed: number ) => void;
@@ -13,7 +13,7 @@ export const from = ( a: Readonly<Vec>, b: Readonly<Vec>, k: number, c: Readonly
 
 const COARSER = new WeakMap<object, Map<number, object>>();
 /** The numbers of a part for a structure that is seen from further away: its mesh is laid in larger cells, everything else stays. */
-function seenBy<T extends { fine: number | readonly [ number, number ] }>( s: Structure, n: T ): T {
+export function seenBy<T extends { fine: number | readonly [ number, number ] }>( s: Structure, n: T ): T {
 
 	const k = s.bearing.coarse ?? 1;
 	if ( k === 1 ) return n;
@@ -37,9 +37,66 @@ export function cutTo( n: Carved, long: number ): Carved {
 
 }
 
+const MITRES = new WeakMap<Carved, Map<string, Carved>>();
+/** What of a moulded part lies between two places along it: cut square, or slantwise where what it runs along turns there. `start` and `end`: the tangent of half that turn, more than 0 where the part's face is outside. */
+export function mitred( n: Carved, a: number, b: number, start = 0, end = 0 ): Carved {
+
+	const key = [ a, b, start, end ].map( ( v ) => v.toFixed( 3 ) ).join( ' ' ), whole = n.form.kind === 'joined' ? n.form : { kind: 'joined' as const, of: [ { form: n.form, carved: n.carved } ] };
+	let all = MITRES.get( n );
+	if ( ! all ) MITRES.set( n, all = new Map() );
+	let out = all.get( key );
+	const off = ( at: number, e: 1 | - 1, slant: number ) => { const t = Math.atan( slant ); return { form: { kind: 'box' as const, size: [ 4, 4, 4 ] as Vec }, at: [ at + e * 2 * Math.cos( t ), 0, - 2 * Math.sin( t ) ] as Vec, turn: [ 0, e * t, 0 ] as Vec, less: true, soft: 0.001 }; };
+	if ( ! out ) all.set( key, out = { ...n, carved: n.form.kind === 'joined' ? n.carved : undefined, form: { ...whole, of: [ ...whole.of, off( a, - 1, start ), off( b, 1, end ) ] } } );
+	return out;
+
+}
+export interface Moulded { /** how long a part is as it is drawn */ long: number; /** how much larger than drawn they are laid */ size?: number; closed?: boolean; joint?: number; variants?: number; /** how far the furthest of them stands out of the line, or goes into the wall behind it */ reach?: number }
+/** Moulded parts end to end along a line, course over course from its foot up, each course with a mitre at every turn: a plinth, a cornice. The line is where their own face lies, walked with their front on the hand of its way × up. Gives how high they stand. */
+export function moulded( s: Structure, name: string, line: readonly Vec[], courses: ReadonlyArray<{ part: Carved; high: number }>, { long: drawn, size = 1, closed = false, joint = 0.0015, variants = 2, reach: far = 0.14 }: Moulded ): number {
+
+	const n = line.length, m = closed ? n : n - 1, long = drawn * size, reach = far * size, legs = Array.from( { length: m }, ( _, i ) => { const [ p, q ] = [ line[ i ], line[ ( i + 1 ) % n ] ], l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 2 ] - p[ 2 ] ); return { p, l, way: [ ( q[ 0 ] - p[ 0 ] ) / l, 0, ( q[ 2 ] - p[ 2 ] ) / l ] as Vec }; } );
+	const turn = ( a?: typeof legs[ 0 ], b?: typeof legs[ 0 ] ) => a && b ? - Math.tan( Math.atan2( a.way[ 0 ] * b.way[ 2 ] - a.way[ 2 ] * b.way[ 0 ], a.way[ 0 ] * b.way[ 0 ] + a.way[ 2 ] * b.way[ 2 ] ) / 2 ) : 0;
+	legs.forEach( ( { p, l, way }, i ) => {
+
+		// (a part beside a corner has to reach past it: less of its length is left for the side)
+		const start = turn( i || closed ? legs[ ( i + m - 1 ) % m ] : undefined, legs[ i ] ), end = turn( legs[ i ], i < m - 1 || closed ? legs[ ( i + 1 ) % m ] : undefined ), lost = [ start, end ].map( ( t ) => reach * Math.abs( t ) );
+		let most = [ long - lost[ 0 ] - lost[ 1 ] ];
+		while ( most.reduce( ( t, v ) => t + v, 0 ) < l - 0.004 ) most = most.length < 2 ? [ long - lost[ 0 ], long - lost[ 1 ] ] : [ most[ 0 ], long, ...most.slice( 1 ) ];
+		const share = l / most.reduce( ( t, v ) => t + v, 0 );
+		let y = 0, u = 0;
+		for ( const [ k, { part, high } ] of courses.entries() ) {
+
+			u = 0;
+			for ( const [ j, cap ] of most.entries() ) {
+
+				const each = cap * share, a = j ? 0 : start, b = j < most.length - 1 ? 0 : end, plain = ! a && ! b, whole = plain && Math.abs( each - long ) < 0.006, cut = ( v: number ) => Math.round( v / size * 1000 ) / 1000;
+				// (what of the part is taken: beside a corner enough is left beyond it for the slant)
+				const [ low, top ] = [ - long / 2 + ( a ? lost[ 0 ] : 0 ), long / 2 - ( b ? lost[ 1 ] : 0 ) - each ], lo = plain ? - each / 2 : a && b ? ( low + top ) / 2 : a ? low : top;
+				s.place( carved( s, `${ name } ${ k }`, whole ? part : mitred( part, cut( lo + ( j ? joint / 2 : 0 ) ), cut( lo + each - ( j < most.length - 1 ? joint / 2 : 0 ) ), a, b ), plain ? variants : 1 ), from( from( p, way, u - lo ), Y, y + 0.0003 * k ), way, Y, { size, older: jog( s, 0.12 ) } );
+				u += each;
+
+			}
+			y += high * size;
+
+		}
+
+	} );
+	return size * courses.reduce( ( t, c ) => t + c.high, 0 );
+
+}
+
 /** One of `variants` of a carved part, of a block, of a sheet, or of a piece of timber `long` metres long. */
 export const carved = ( s: Structure, name: string, whole: Carved, variants: number ) => { const n = seenBy( s, whole ); return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n ); };
+/** A carved part that climbs along its length by so much for each metre, what is upright in it staying so. */
+export const leaned = ( s: Structure, name: string, whole: Carved, climb: number, variants: number ) => { if ( Math.abs( climb ) < 1e-3 ) return carved( s, name, whole, variants ); const n = seenBy( s, whole ); return s.kind( name, [ climb ], variants, ( mesh, own ) => growLeaned( mesh, climb, ( level ) => growCarved( level, n, own ) ), n ); };
 export const block = ( s: Structure, name: string, whole: Block, variants: number ) => { const n = seenBy( s, whole ); return s.kind( name, [ ...n.size ], variants, ( mesh, own ) => growBlock( mesh, n, own ), n ); };
+/** A block cut to an outline ( about its middle, along and up as the block lies ) and so thick across it: what is left of it beside an arch, or a stone of the arch itself. */
+export const cutBlock = ( s: Structure, name: string, { size: _size, differ: _differ, askew: _askew, bowed: _bowed, twisted: _twisted, sides: _sides, faces: _faces, holes: _holes, chips: { corners: _corners, corner: _corner, broken: _broken, ...chips }, edge, wears, ...face }: Block, line: readonly Point[], thick: number, variants: number ) => {
+
+	const tidy = line.map( ( [ x, y ] ): Point => [ Math.round( 200 * x ) / 200, Math.round( 200 * y ) / 200 ] ), n = seenBy( s, { ...face, chips, edge: ( edge[ 0 ] + edge[ 1 ] ) / 2, wears: wears || 0.05, form: { kind: 'sawn', straight: true, line: tidy, thick } } as Carved );
+	return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n );
+
+};
 /** Timber with a coat on it: its form and what is carved on it are the timber's, everything else is the coat's. A list of materials changes a whole house's wood by giving its timbers one. */
 export interface CoatedTimber extends Timber { coat?: Omit<Carved, 'form'> }
 /** What a list may do to its wood: lay a coat on it, or take another wood. */

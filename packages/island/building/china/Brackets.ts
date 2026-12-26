@@ -6,8 +6,8 @@
 // The last step carries one arm across, the nose of a beam and the plate under the purlin. A set at a
 // corner sends its arms out to both sides and slantwise between them. The Song and the Qing differ in how
 // far a step goes, in whether every step has its arms across, and in which arms end in a beak.
-import { type Bearing, type Build, type Skeleton, type Timber, type Vec, frameOf } from '../../../render/building.ts';
-import { type Sample, Y, from, jog, timber } from '../Laying.ts';
+import { type Bearing, type Brackets, type Build, type Skeleton, type Timber, type Vec, frameOf } from '../../../render/building.ts';
+import { type Finish, type Sample, Y, from, jog, timber, treated } from '../Laying.ts';
 import { NANCHAN, palaceHall, turned } from './Houses.ts';
 import { type BracketParts, WOODS, beamOf, bracketsOf } from './Woods.ts';
 
@@ -87,19 +87,44 @@ export function bracketed( build: Build, bearing: Bearing, seed: number, { brack
 }
 
 /** The set of a Qing palace by the width of its mouth: a step of three mouths for every two tiers more, all but the first ending in a beak. */
-export function palaceSet( mouth: number, tiers: 3 | 5 | 7 ): SetPlan {
+export function palaceSet( mouth: number, steps: number ): SetPlan {
 
-	const reaches = [ 30, 60, 90 ].slice( 0, ( tiers - 1 ) / 2 );
-	return { part: mouth / 10, reaches, board: { high: 20, wide: 35 }, tier: 20, beaks: reaches.map( ( _, i ) => i ).slice( tiers > 3 ? 1 : 0 ), plate: 110.5 };
+	const reaches = [ 30, 60, 90, 120 ].slice( 0, steps );
+	return { part: mouth / 10, reaches, board: { high: 20, wide: 35 }, tier: 20, beaks: reaches.map( ( _, i ) => i ).slice( steps > 1 ? 1 : 0 ), plate: 110.5 };
+
+}
+/** The set of a hall of the Tang by the size of a part: arms alone, every other step with nothing across. */
+export const hallSet = ( part: number, steps: number ): SetPlan => ( { part, reaches: [ 27, 47, 74, 94 ].slice( 0, steps ), tier: 21, bare: steps > 1 ? [ 0, 2 ].filter( ( k ) => k < steps - 1 ) : [], plate: 104 } );
+/** How a house's sets are made, whatever their size, which follows from how far its skeleton says they reach; what is done to the wood of their arms and of their blocks. */
+export interface SetKit { style: 'palace' | 'hall'; arm?: Finish; block?: Finish }
+const setOf = ( style: SetKit[ 'style' ], { reach, steps }: Pick<Brackets, 'reach' | 'steps'> ): SetPlan => style === 'palace' ? palaceSet( reach / 3 / steps, steps ) : hallSet( reach / [ 27, 47, 74, 94 ][ steps - 1 ], steps );
+
+const PARTS = new WeakMap<SetKit, Map<number, BracketParts>>();
+/** The brackets of a whole skeleton, each storey's of its own size. */
+export function crowned( build: Build, bearing: Bearing, seed: number, skeleton: Skeleton, kit: SetKit ): void {
+
+	const groups = new Map<string, Brackets[]>(), key = ( b: Brackets ) => `${ b.reach.toFixed( 3 ) } ${ b.steps } ${ b.high.toFixed( 3 ) } ${ b.at[ 1 ].toFixed( 0 ) }`;
+	for ( const b of skeleton.brackets ) groups.set( key( b ), [ ...groups.get( key( b ) ) ?? [], b ] );
+	const nearest = ( at: Vec ) => { let best = '', far = Infinity; for ( const b of skeleton.brackets ) { const d = Math.hypot( b.at[ 0 ] - at[ 0 ], 3 * ( b.at[ 1 ] - at[ 1 ] ), b.at[ 2 ] - at[ 2 ] ); if ( d < far ) { far = d; best = key( b ); } } return best; }, friezes = skeleton.walls.filter( ( { as } ) => as === 'frieze' ).map( ( wall ) => ( { wall, of: nearest( wall.from ) } ) );
+	[ ...groups ].forEach( ( [ k, brackets ], i ) => {
+
+		const plan = setOf( kit.style, brackets[ 0 ] ), size = Math.round( plan.part * 1e5 ) / 1e5;
+		let known = PARTS.get( kit );
+		if ( ! known ) PARTS.set( kit, known = new Map() );
+		let parts = known.get( size );
+		if ( ! parts ) known.set( size, parts = bracketsOf( plan.part, ( n, as ) => { const finish = kit[ as ]; return finish ? treated( n, finish ) : n; } ) );
+		bracketed( build, bearing, seed + 101 * i, { ...skeleton, brackets, walls: friezes.filter( ( { of } ) => of === k ).map( ( { wall } ) => wall ) }, plan, parts );
+
+	} );
 
 }
 
 /** The set of the hall of 782: two arms out, the first with nothing across; and one of a Qing palace, three steps, two of them beaks. */
 export const SETS = {
 	materials: WOODS.materials,
-	nanchan: { part: 0.0165, reaches: [ 27, 47 ], tier: 21, bare: [ 0 ], plate: 104 } as SetPlan,
-	palace: palaceSet( 0.08, 5 ),
-	gate: palaceSet( 0.05, 3 ),
+	nanchan: hallSet( 0.0165, 2 ),
+	palace: palaceSet( 0.08, 2 ),
+	gate: palaceSet( 0.05, 1 ),
 };
 
 /** So much of a skeleton as stands near its right front corner. */

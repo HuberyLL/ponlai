@@ -176,8 +176,11 @@ export function acrossOf( side: Side, d: number ): Array<[ number, number ]> {
 /** The lines in which a side dips under another roof, each from its lower end to its upper one, as places ( a, d ). A line between two sides is given by the one of them that comes first. */
 export function valleysOf( side: Side, step = 0.06 ): Array<Array<[ number, number ]>> {
 
-	if ( ! side.meets ) return [];
-	const out: Array<Array<[ number, number ]>> = [], tip = tipOf( side ), wide = widest( side ), n = Math.ceil( ( wide[ 0 ] + wide[ 1 ] ) / step );
+	const out: Array<Array<[ number, number ]>> = [], tip = tipOf( side ), first = side.ends[ 0 ];
+	// (at an inner corner it belongs to the side that begins there)
+	if ( 'hip' in first && first.hip < 0 ) { const n = Math.max( 2, Math.ceil( ( side.top - tip ) / step ) ); out.push( Array.from( { length: n + 1 }, ( _, i ) => { const d = tip + ( side.top - tip ) * i / n; return [ - reachAt( side, 0, d ), d ]; } ) ); }
+	if ( ! side.meets ) return out;
+	const wide = widest( side ), n = Math.ceil( ( wide[ 0 ] + wide[ 1 ] ) / step );
 	let line: Array<[ number, number ]> = [];
 	const close = () => { if ( line.length > 2 ) out.push( line[ 0 ][ 1 ] <= line[ line.length - 1 ][ 1 ] ? line : line.reverse() ); line = []; };
 	for ( let i = 0; i <= n; i ++ ) {
@@ -198,6 +201,21 @@ export function widest( side: Side ): [ number, number ] {
 
 	const at = ( k: 0 | 1 ) => Math.max( reachAt( side, k, tipOf( side ) ), reachAt( side, k, side.top ) );
 	return [ at( 0 ), at( 1 ) ];
+
+}
+/** The two sides of a little roof along the head of a wall whose runs lie end to end, for each run: the one on the hand its line's way × up looks to, and the other. Their line is the wall's middle; they go `out` metres from it, and fall by `rise` in that. At a corner the one side has a hip and the other a valley. */
+export function saddled( runs: ReadonlyArray<{ from: Vec; to: Vec }>, { out, rise, closed = false, over = 0 }: { out: number; rise: number; closed?: boolean; /** how far it goes past the wall's own ends */ over?: number } ): Array<[ Side, Side ]> {
+
+	const n = runs.length, ways = runs.map( ( { from: a, to: b } ): Vec => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ); return [ ( b[ 0 ] - a[ 0 ] ) / l, 0, ( b[ 2 ] - a[ 2 ] ) / l ]; } );
+	/** the tangent of half the turn from one run to the next, more than 0 where the first side is outside */
+	const turn = ( i: number, k: number ) => { const p = ways[ i ], q = ways[ k ]; return - Math.tan( Math.atan2( p[ 0 ] * q[ 2 ] - p[ 2 ] * q[ 0 ], p[ 0 ] * q[ 0 ] + p[ 2 ] * q[ 2 ] ) / 2 ); };
+	return runs.map( ( { from: a, to: b }, i ) => {
+
+		const before = i || closed ? turn( ( i + n - 1 ) % n, i ) : null, after = i < n - 1 || closed ? turn( i, ( i + 1 ) % n ) : null, end = ( k: number | null, sign: number ): End => k === null ? { over } : Math.abs( k ) < 1e-6 ? { over: 0 } : { hip: sign * k };
+		const one = ( along: Vec, ends: readonly [ End, End ] ): Side => ( { at: [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2, ( a[ 2 ] + b[ 2 ] ) / 2 ], along, half: Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ) / 2, rise: [ [ - out, - rise ], [ - out / 2, - 0.54 * rise ], [ 0, 0 ] ], top: 0, ends, sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 } } );
+		return [ one( ways[ i ], [ end( before, 1 ), end( after, 1 ) ] ), one( [ - ways[ i ][ 0 ], 0, - ways[ i ][ 2 ] ], [ end( after, - 1 ), end( before, - 1 ) ] ) ];
+
+	} );
 
 }
 /** Roofs that cover some of the same ground, each told of the others. Of two sides in one plane the larger is seen. */
@@ -280,27 +298,27 @@ export function roofOver( corners: readonly Corner[], high: number, rise: Rise, 
 		return { at: [ ( x + u ) / 2, high, ( z + v ) / 2 ] as Vec, along: [ ( u - x ) / long, 0, ( v - z ) / long ] as Vec, half: long / 2 };
 
 	} );
-	// how far a side can go in before it meets another: half the way to the one opposite
-	const deepest = Math.min( ...lines.map( ( { at }, i ) => { const o = lines[ ( i + n / 2 ) % n ].at; return Math.hypot( o[ 0 ] - at[ 0 ], o[ 2 ] - at[ 2 ] ) / 2; } ) ), hip = Math.tan( Math.PI / n );
+	// how far a side can go in before it meets another: half the way to the one opposite; between two gables only the front and the back count
+	const halves = lines.map( ( { at }, i ) => { const o = lines[ ( i + n / 2 ) % n ].at; return Math.hypot( o[ 0 ] - at[ 0 ], o[ 2 ] - at[ 2 ] ) / 2; } ), deepest = Math.min( ...halves ), [ main ] = halves, hip = Math.tan( Math.PI / n );
 	if ( closing.as === 'cone' ) { const R = Math.hypot( corners[ 0 ][ 0 ] - corners[ n / 2 ][ 0 ], corners[ 0 ][ 1 ] - corners[ n / 2 ][ 1 ] ) / 2, o = cross( lines[ 0 ].along, UP ), middle = along( lines[ 0 ].at, o, - deepest ); return [ { ...lines[ 0 ], at: along( middle, o, R ), half: Math.PI * R, round: R, rise, top: R - 0.02, ends: [ { over: 0 }, { over: 0 } ], sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 } } ]; }
 	return lines.flatMap( ( line, i ): Side[] => {
 
-		const main = i === 0 || i === n / 2, one = ( top: number, end: End ): Side => ( { ...line, rise, top, ends: [ end, end ], sweep, lifted } );
+		const long = i === 0 || i === n / 2, one = ( top: number, end: End ): Side => ( { ...line, rise, top, ends: [ end, end ], sweep, lifted } );
 		switch ( closing.as ) {
 
 			case 'hips': return [ one( deepest, { hip } ) ];
 			case 'skirt': return [ one( closing.upto, { hip } ) ];
-			case 'lean': return i ? [] : [ one( 2 * deepest, { over: closing.over } ) ];
+			case 'lean': return i ? [] : [ one( 2 * main, { over: closing.over } ) ];
 			case 'half': {
 
-				if ( main ) return [ one( deepest, { over: closing.over, from: closing.upto } ) ];
+				if ( long ) return [ one( main, { over: closing.over, from: closing.upto } ) ];
 				// (the small side over a gable is one of its own: it begins at the gable's edge, as high as the long ones are there)
-				const { upto } = closing, h = heightOf( rise ), first = ( h( upto + 0.1 ) - h( upto ) ) / 0.1, up = Array.from( { length: 9 }, ( _, k ) => ( deepest - upto ) * k / 8 );
-				return [ { ...one( deepest - upto, { hip } ), at: along( along( line.at, UP, h( upto ) ), cross( line.along, UP ), closing.over ), half: deepest - upto, rise: [ [ - 0.12, - 0.12 * first ], ...up.map( ( d ) => [ d, h( upto + d ) - h( upto ) ] as const ) ], sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 } } ];
+				const { upto } = closing, h = heightOf( rise ), first = ( h( upto + 0.1 ) - h( upto ) ) / 0.1, up = Array.from( { length: 9 }, ( _, k ) => ( main - upto ) * k / 8 );
+				return [ { ...one( main - upto, { hip } ), at: along( along( line.at, UP, h( upto ) ), cross( line.along, UP ), closing.over ), half: main - upto, rise: [ [ - 0.12, - 0.12 * first ], ...up.map( ( d ) => [ d, h( upto + d ) - h( upto ) ] as const ) ], sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 } } ];
 
 			}
-			case 'gables': return main ? [ one( deepest, { over: closing.over } ) ] : [];
-			case 'both': return [ main ? one( deepest, { hip, upto: closing.upto, then: line.half - closing.upto + closing.over } ) : one( closing.upto, { hip } ) ];
+			case 'gables': return long ? [ one( main, { over: closing.over } ) ] : [];
+			case 'both': return [ long ? one( main, { hip, upto: closing.upto, then: line.half - closing.upto + closing.over } ) : one( closing.upto, { hip } ) ];
 
 		}
 
