@@ -70,7 +70,7 @@ export function finish( { P, I, middle, inside, rest, weights }, names, plan, li
 	for ( const e of ears ) { const k = names.indexOf( `${ e.name }.L` ), on = Float64Array.from( { length: n }, ( _, i ) => W[ i * wide + k ] ); hollowOf( { P: Q, I: skin.I, middle: skin.middle }, on, e.from, e.to ).forEach( ( v, i ) => { inner[ i ] = Math.max( inner[ i ], v ); } ); }
 	const shuts = rims && shutting( { P: Q, part }, { at, look, ball, above: rims[ 0 ], below: rims[ 1 ], meet: plan.eye.meet } );
 	const eyes = plan.eye ? [ { at, radius: ball, look: look.map( ( v, c ) => v - at[ c ] ), ...( shuts && { lids: shuts.lids } ) } ] : [];
-	return { bones, marks, eyes, parts, credit: [ plan.scans[ plan.base ].credit ], skin: withLinings( { position: Float32Array.from( Q ), index: skin.I, ...strongest( W, wide, HELD ), part, bare, ...own, inner, lid: shuts?.lid ?? new Float32Array( n ) }, linings.map( ( l ) => ( { ...l, part: parts.indexOf( l.part ) } ) ), wide ), ...stands };
+	return { bones, marks, eyes, parts, credit: plan.credit, skin: withLinings( { position: Float32Array.from( Q ), index: skin.I, ...strongest( W, wide, HELD ), part, bare, ...own, inner, lid: shuts?.lid ?? new Float32Array( n ) }, linings.map( ( l ) => ( { ...l, part: parts.indexOf( l.part ) } ) ), wide ), ...stands };
 
 }
 

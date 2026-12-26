@@ -4,7 +4,7 @@
 import { normalsOf, roundEach } from '../../../packages/render/creature/Skin.ts';
 import { skinOf } from './moulded.mjs';
 import { treeOf } from './near.mjs';
-import { readScan } from './scan.mjs';
+import { readMesh, readScan } from './scan.mjs';
 
 export function welded( { position: P, index: I } ) {
 
@@ -17,6 +17,18 @@ export function welded( { position: P, index: I } ) {
 
 	}
 	return { P: Float64Array.from( W ), I: Uint32Array.from( I, ( i ) => id[ i ] ) };
+
+}
+
+/** What hangs together with the most of the skin: an eyeball, a tongue or a tooth that lies loose in it goes. */
+export function largest( { P, I } ) {
+
+	const top = Int32Array.from( { length: P.length / 3 }, ( _, i ) => i ), root = ( i ) => { while ( top[ i ] !== i ) i = top[ i ] = top[ top[ i ] ]; return i; }, many = new Map();
+	for ( let t = 0; t < I.length; t += 3 ) { top[ root( I[ t + 1 ] ) ] = root( I[ t ] ); top[ root( I[ t + 2 ] ) ] = root( I[ t ] ); }
+	for ( let t = 0; t < I.length; t += 3 ) { const r = root( I[ t ] ); many.set( r, ( many.get( r ) ?? 0 ) + 1 ); }
+	const [ most ] = [ ...many ].sort( ( a, b ) => b[ 1 ] - a[ 1 ] )[ 0 ], id = new Map(), points = [], left = [];
+	for ( let t = 0; t < I.length; t += 3 ) if ( root( I[ t ] ) === most ) for ( let k = 0; k < 3; k ++ ) { const i = I[ t + k ]; if ( ! id.has( i ) ) { id.set( i, points.length / 3 ); points.push( P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ); } left.push( id.get( i ) ); }
+	return { P: Float64Array.from( points ), I: Uint32Array.from( left ) };
 
 }
 
@@ -94,11 +106,11 @@ function opened( { P, I }, { at, reach } ) {
 /**
  * `base`: its file, which part of it is the skin, `ridges` ( lines along its sharp edges, each through a few
  * places ), `inside`: a place in its mouth, with the ridges that close it off, `hole`, where a skin that is closed
- * over the eye is opened, and `sew`, where a gap in the middle is drawn together. One that has no file is moulded round its `volumes` ( moulded.mjs ). The skin is the left half.
+ * over the eye is opened, `sew`, where a gap in the middle is drawn together, and `one`, if loose pieces in it are to go. One that has no file is moulded round its `volumes` ( moulded.mjs ). The skin is the left half.
  */
 export function readBase( file, base ) {
 
-	const half = leftOf( welded( base.volumes ? skinOf( base.volumes, base ) : readScan( file, { nodes: base.nodes, scale: base.scale } ) ), base.near ?? 0.3 ), { P, I } = base.hole ? opened( half, base.hole ) : half, n = P.length / 3;
+	const { nodes, scale, turn, move } = base, all = welded( base.volumes ? skinOf( base.volumes, base ) : file.endsWith( '.mesh' ) ? readMesh( file, { scale, turn, move } ) : readScan( file, { nodes, scale } ) ), half = leftOf( base.one ? largest( all ) : all, base.near ?? 0.3 ), { P, I } = base.hole ? opened( half, base.hole ) : half, n = P.length / 3;
 	if ( base.sew ) { const { at, reach } = base.sew; for ( let k = 0; k < P.length; k += 3 ) if ( Math.hypot( P[ k ] - at[ 0 ], P[ k + 1 ] - at[ 1 ], P[ k + 2 ] - at[ 2 ] ) < reach ) P[ k ] = 0; }
 	const N = normalsOf( P, I ), { start, round } = roundEach( I, n ), tree = treeOf( P, I );
 	const middle = Uint8Array.from( { length: n }, ( _, i ) => Number( P[ i * 3 ] === 0 ) );

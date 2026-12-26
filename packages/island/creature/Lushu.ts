@@ -24,8 +24,8 @@ export const LUSHU: Kind = {
 		{ tones: { tiger: 0.85, bay: 0.15 }, where: { on: [ 'trunk', 'neck' ], high: [ 0.2, 1 ], soft: 0.3 } },
 		{ tones: { ivory: 0.6, cream: 0.4 }, where: { on: [ 'trunk', 'neck' ], high: [ - 1, - 0.62 ], soft: 0.16 } },
 		{ tones: { ivory: 0.7, cream: 0.3 }, where: { on: [ 'fore', 'hind' ], along: [ 0.62, 1 ], soft: 0.12 } },
-		{ tones: { peat: 0.8, black: 0.2 }, where: { on: [ 'trunk', 'neck' ], high: [ - 0.75, 1 ], along: [ 0.08, 1 ], soft: 0.1, stripes: { apart: 118, wide: 0.28, uneven: 0.7, swerve: [ 20, 3 ] } }, share: 0.94 },
-		{ tones: { peat: 0.8, black: 0.2 }, where: { on: [ 'fore', 'hind' ], along: [ 0.06, 0.82 ], soft: 0.08, stripes: { apart: 84, wide: 0.26, uneven: 0.7 } }, share: 0.92 },
+		{ tones: { peat: 0.8, black: 0.2 }, where: { on: [ 'trunk', 'neck' ], high: [ - 0.75, 1 ], along: [ 0.08, 1 ], soft: 0.1 }, stripes: { apart: 118, wide: 0.28, uneven: 0.7, swerve: [ 20, 3 ] }, share: 0.94 },
+		{ tones: { peat: 0.8, black: 0.2 }, where: { on: [ 'fore', 'hind' ], along: [ 0.06, 0.82 ], soft: 0.08 }, stripes: { apart: 84, wide: 0.26, uneven: 0.7 }, share: 0.92 },
 		// ( the head white, and the neck's front third; the white ends in the stripes )
 		{ tones: { snow: 0.7, ivory: 0.3 }, where: [ { on: 'head' }, { on: 'neck', along: [ 0, 0.34 ], soft: 0.14, ragged: 0.12, grain: 0.02 } ] },
 		{ tones: { smoke: 0.7, ash: 0.3 }, where: { on: 'head', along: [ 0, 0.34 ], soft: 0.16 }, share: 0.6 },

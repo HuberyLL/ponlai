@@ -7,6 +7,19 @@ export default {
 		lowerLip: [ [ 0, 298.1, 363.6 ], [ 4.2, 297.8, 363.8 ], [ 8.4, 298.9, 360 ], [ 10.2, 300, 356 ], [ 10.6, 304.3, 348 ], [ 12.6, 309, 340 ], [ 13.9, 311.6, 335.6 ], [ 17, 312.6, 332.5 ] ],
 	},
 	inside: { at: [ 0, 331, 325 ], within: [ 'upperLip', 'lowerLip' ] },
+	joints: {
+		tail: [ [ 0, 312, - 185 ], [ 0, 308, - 307 ], [ 0, 306, - 430 ] ], croup: [ 0, 335, - 115 ], loin: [ 0, 332, - 45 ], back: [ 0, 338, 55 ],
+		nape: [ [ 0, 315, 150 ], [ 0, 341, 203 ], [ 0, 362, 256 ] ],
+		nose: [ 0, 329, 386.4 ], jaw: [ 0, 338, 288 ], chin: [ 0, 295, 358 ], ear: [ 36, 392, 282 ], earTip: [ 46.2, 446.8, 296 ],
+		blade: [ 19, 361, 128 ], shoulder: [ 46, 262, 163 ], elbow: [ 40.5, 188, 126 ], wrist: [ 27.8, 58, 128 ], knuckle: [ 33.2, 14, 146 ], finger: [ 36, 7, 176 ],
+		hip: [ 34, 302, - 148 ], knee: [ 44.1, 192, - 120 ], hock: [ 41, 100, - 213 ], ball: [ 49.7, 14, - 205 ], toe: [ 53, 7, - 164 ],
+	},
+	neck: { withers: [ 0, 371, 140 ], breast: [ 0, 262, 185 ], poll: [ 0, 399, 264 ], throat: [ 0, 308, 290 ] },
+	places: {
+		eye: [ [ 14.6, 360, 325.1 ], [ 16.1, 363.6, 325.7 ], [ 21.3, 365.4, 324.5 ], [ 24.6, 364.6, 322.5 ], [ 25.7, 362.2, 321.1 ], [ 23.9, 358.5, 322.4 ], [ 19.4, 357, 324.1 ], [ 15.9, 357.9, 324.7 ] ],
+		nose: [ [ 0, 336.3, 380 ], [ 0, 329, 386.4 ], [ 0, 320.5, 380.3 ], [ 10.5, 330, 376 ] ], nostril: [ [ 2, 326.5, 384.3 ], [ 4.5, 328, 385.4 ], [ 9, 326, 380.5 ], [ 6, 322, 378.7 ] ],
+		ear: [ [ 29.5, 391, 288.3 ], [ 29.9, 427.9, 291.3 ], [ 46.2, 446.4, 297.2 ], [ 54.7, 421, 289.8 ], [ 48.1, 387.6, 277.9 ] ],
+	},
 	// the bones that its lines, ears and paws go with, where that is not the head ( none: the skin passes there from one to the next )
 	follows: { chin: 'jaw', tongue: 'jaw', lowerLip: 'jaw', ear: 'ear', earInner: null, earOuter: null, earRoot: null, earBack: null, tragus: null, fore: 'fingers', hind: 'toes' },
 	// lines over its skin that every animal pulled from it gives its own of, joint for joint

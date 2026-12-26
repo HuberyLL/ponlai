@@ -12,6 +12,9 @@ const placed = ( n ) => {
 
 };
 
+/** Pitch, yaw and roll in degrees as a matrix, row by row. */
+const turned = ( turn ) => { const [ p, y, r ] = turn.map( ( a ) => a * Math.PI / 180 ), sx = Math.sin( p ), cx = Math.cos( p ), sy = Math.sin( y ), cy = Math.cos( y ), sz = Math.sin( r ), cz = Math.cos( r ); return [ cy * cz + sy * sx * sz, - cy * sz + sy * sx * cz, sy * cx, cx * sz, cx * cz, - sx, - sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx ]; };
+
 /**
  * `turn`: pitch, yaw, roll in degrees, then `scale`, then `move`: the scan's numbers brought to x the
  * animal's left, y up, z ahead, in the kind's own unit. `nodes`: only the parts so named. `keep`: only
@@ -33,9 +36,7 @@ export function readScan( file, { nodes, turn = [ 0, 0, 0 ], scale = 1, move = [
 		return out;
 
 	};
-	const [ p, y, r ] = turn.map( ( a ) => a * Math.PI / 180 ), sx = Math.sin( p ), cx = Math.cos( p ), sy = Math.sin( y ), cy = Math.cos( y ), sz = Math.sin( r ), cz = Math.cos( r );
-	const R = [ cy * cz + sy * sx * sz, - cy * sz + sy * sx * cz, sy * cx, cx * sz, cx * cz, - sx, - sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx ];
-	const points = [], corners = [];
+	const R = turned( turn ), points = [], corners = [];
 	let count = 0;
 	const walk = ( i, M ) => {
 
@@ -65,6 +66,15 @@ export function readScan( file, { nodes, turn = [ 0, 0, 0 ], scale = 1, move = [
 	const index = [];
 	for ( const a of corners ) for ( let k = 0; k < a.length; k += 3 ) if ( inside( a[ k ] ) && inside( a[ k + 1 ] ) && inside( a[ k + 2 ] ) ) index.push( a[ k ], a[ k + 1 ], a[ k + 2 ] );
 	return { position, index: Uint32Array.from( index ), credit: J.asset.extras ?? {} };
+
+}
+
+/** A thinned scan ( thin.mjs ), brought to stand in the same way: two numbers, how many points and triangles it has, then those. */
+export function readMesh( file, { turn = [ 0, 0, 0 ], scale = 1, move = [ 0, 0, 0 ] } = {} ) {
+
+	const b = readFileSync( file ), n = b.readUInt32LE( 0 ), m = b.readUInt32LE( 4 ), from = b.byteOffset + 8, position = new Float32Array( b.buffer.slice( from, from + n * 12 ) ), R = turned( turn );
+	for ( let k = 0; k < position.length; k += 3 ) { const a = [ position[ k ], position[ k + 1 ], position[ k + 2 ] ]; for ( let c = 0; c < 3; c ++ ) position[ k + c ] = ( R[ c * 3 ] * a[ 0 ] + R[ c * 3 + 1 ] * a[ 1 ] + R[ c * 3 + 2 ] * a[ 2 ] ) * scale + move[ c ]; }
+	return { position, index: new Uint32Array( b.buffer.slice( from + n * 12, from + n * 12 + m * 12 ) ) };
 
 }
 

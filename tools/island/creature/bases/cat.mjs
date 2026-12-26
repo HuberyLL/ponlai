@@ -19,6 +19,14 @@ export default {
 	neck: { withers: [ 0, 465, 238 ], breast: [ 0, 343, 270 ], poll: [ 0, 540, 352 ], throat: [ 0, 411, 380 ] },
 	marks: { nose: [ '', 0, 443, 487 ], chin: [ '', 0, 410, 460 ], corner: [ '', 27, 422, 431 ], head: [ '', 0, 478, 460 ] },
 	eye: { at: [ 35.2, 474.9, 439 ], ball: 16.3 },
+	// places that every shape has that the shared skin is laid onto ( lay.mjs ): the lids' edge, from the inner corner over the top to the outer one and
+	// back below; the nose's upper edge, its tip, its foot, its side; the nostril's inner end, its roof, its outer end, its floor; the ear's rim: where it begins before, its
+	// front edge, the tip, the outer edge, the notch
+	places: {
+		eye: [ [ 20.6, 469, 451.2 ], [ 21.6, 477.8, 451.5 ], [ 39.1, 483.9, 456.6 ], [ 48.5, 482.8, 451.6 ], [ 50.4, 479.1, 448 ], [ 48.2, 471.6, 450.7 ], [ 39.1, 464.3, 453.1 ], [ 27.5, 463.5, 451.5 ] ],
+		nose: [ [ 0, 449, 482.5 ], [ 0, 441, 487 ], [ 0, 428, 481 ], [ 14.5, 441.5, 478 ] ], nostril: [ [ 4.6, 434.8, 487.7 ], [ 9, 437, 486.7 ], [ 13, 440.3, 480.3 ], [ 6.5, 433, 480.6 ] ],
+		ear: [ [ 56.6, 514.8, 401.3 ], [ 52.7, 566.1, 415.7 ], [ 86.2, 587, 420.4 ], [ 97.8, 551.8, 390.7 ], [ 86, 505.9, 386.5 ] ],
+	},
 	cell: 4,
 	fine: [ { at: [ 35, 476, 448 ], reach: 24, cell: 0.9 }, { at: [ 0, 443, 478 ], reach: 26, cell: 1 }, { at: [ 0, 464, 452 ], reach: 58, cell: 1.2 }, { at: [ 0, 452, 430 ], reach: 80, cell: 2 }, { at: [ 74, 540, 398 ], reach: 60, cell: 1.8 }, { at: [ 57, 14, 232 ], reach: 40, cell: 1.8 }, { at: [ 61, 14, - 244 ], reach: 40, cell: 1.8 } ],
 	bare: {

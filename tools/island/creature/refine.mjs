@@ -144,7 +144,9 @@ export function lidsOn( skin, { at, ball, lid, above, below, corner = 0.4, edge 
 	}
 	// from there to where nothing changes, seen from the eye's middle: which way each point lies runs over as evenly as on the
 	// base, and how far off it is as it was pulled, but over the ball, as a cloth does
-	const free = near.filter( ( [ , d ] ) => d >= edge && d < reach * 0.9 ), tie = new Map(), key = ( i, j ) => i < j ? i * n + j : j * n + i, isNear = new Set( near.map( ( [ i ] ) => i ) );
+	// ( where the base is drawn out about the eye the ball's nearness ends first: what has a neighbour beyond stays too, for all the others hang on it )
+	const isNear = new Set( near.map( ( [ i ] ) => i ) ), within = ( i ) => { for ( let k = start[ i ]; k < start[ i + 1 ]; k ++ ) if ( ! isNear.has( round[ k ] ) ) return false; return true; };
+	const free = near.filter( ( [ i, d ] ) => d >= edge && d < reach * 0.9 && within( i ) ), tie = new Map(), key = ( i, j ) => i < j ? i * n + j : j * n + i;
 	for ( let t = 0; t < I.length; t += 3 ) if ( isNear.has( I[ t ] ) ) for ( let k = 0; k < 3; k ++ ) { const i = I[ t + k ], j = I[ t + ( k + 1 ) % 3 ], o = home( I[ t + ( k + 2 ) % 3 ] ), u = minus( home( i ), o ), v = minus( home( j ), o ), cot = ( u[ 0 ] * v[ 0 ] + u[ 1 ] * v[ 1 ] + u[ 2 ] * v[ 2 ] ) / Math.max( 1e-9, Math.hypot( u[ 1 ] * v[ 2 ] - u[ 2 ] * v[ 1 ], u[ 2 ] * v[ 0 ] - u[ 0 ] * v[ 2 ], u[ 0 ] * v[ 1 ] - u[ 1 ] * v[ 0 ] ) ); tie.set( key( i, j ), ( tie.get( key( i, j ) ) ?? 0 ) + cot ); }
 	const ties = free.map( ( [ i ] ) => { const w = []; for ( let k = start[ i ]; k < start[ i + 1 ]; k ++ ) if ( isNear.has( round[ k ] ) ) w.push( [ round[ k ], Math.min( 8, Math.max( 0.05, tie.get( key( i, round[ k ] ) ) ?? 0 ) ) ] ); const sum = w.reduce( ( s, q ) => s + q[ 1 ], 0 ); return w.map( ( [ j, v ] ) => [ j, v / sum ] ); } );
 	const pulled = high.slice();
