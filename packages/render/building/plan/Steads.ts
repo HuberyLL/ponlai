@@ -129,17 +129,32 @@ const HEAVEN: ReadonlyArray<readonly [ Vec, number ]> = [ [ [ 0, 1, 0 ], 1 ], ..
 const ALL = HEAVEN.reduce( ( a, [ , w ] ) => a + w, 0 );
 
 /** The bodies of a skeleton in a grid. */
-export function shadeOf( house: Skeleton, base: number, aging?: Aging, more: readonly Bed[] = [] ): Shade {
+export function shadeOf( house: Skeleton, base: number, aging?: Aging, more: readonly Bed[] = [], beside: readonly Skeleton[] = [] ): Shade {
 
 	const low: Vec = [ 1e9, base, 1e9 ], high: Vec = [ - 1e9, base + 1, - 1e9 ], grow = ( [ x, y, z ]: Readonly<Vec> ) => { low[ 0 ] = Math.min( low[ 0 ], x ); high[ 0 ] = Math.max( high[ 0 ], x ); low[ 2 ] = Math.min( low[ 2 ], z ); high[ 2 ] = Math.max( high[ 2 ], z ); low[ 1 ] = Math.min( low[ 1 ], y ); high[ 1 ] = Math.max( high[ 1 ], y ); };
-	for ( const w of house.walls ) { const top = Math.max( ...w.head.map( ( h ) => h[ 1 ] ) ); grow( w.from ); grow( along( w.to, UPRIGHT, top ) ); if ( w.about ) { const r = Math.hypot( w.from[ 0 ] - w.about.at[ 0 ], w.from[ 2 ] - w.about.at[ 1 ] ); grow( [ w.about.at[ 0 ] - r, w.from[ 1 ], w.about.at[ 1 ] - r ] ); grow( [ w.about.at[ 0 ] + r, w.from[ 1 ], w.about.at[ 1 ] + r ] ); } }
-	for ( const f of house.floors ) for ( const [ x, z ] of f.corners ) grow( [ x, f.top, z ] );
-	for ( const g of house.grounds ) for ( const [ x, z ] of g.corners ) { grow( [ x, g.foot, z ] ); grow( [ x, g.foot + g.high, z ] ); }
-	for ( const p of house.posts ) { grow( p.foot ); grow( p.head ); }
 	for ( const b of more ) for ( const [ x, z ] of b.ring ) grow( [ x, b.foot + b.high, z ] );
-	for ( const r of house.roofs ) for ( const s of r.sides ) for ( const d of [ tipOf( s ), s.top ] ) for ( const a of [ - s.half, s.half ] ) grow( onSide( s, a, d ) );
+	for ( const one of [ house, ...beside ] ) {
+
+		for ( const w of one.walls ) { const top = Math.max( ...w.head.map( ( h ) => h[ 1 ] ) ); grow( w.from ); grow( along( w.to, UPRIGHT, top ) ); if ( w.about ) { const r = Math.hypot( w.from[ 0 ] - w.about.at[ 0 ], w.from[ 2 ] - w.about.at[ 1 ] ); grow( [ w.about.at[ 0 ] - r, w.from[ 1 ], w.about.at[ 1 ] - r ] ); grow( [ w.about.at[ 0 ] + r, w.from[ 1 ], w.about.at[ 1 ] + r ] ); } }
+		for ( const f of one.floors ) for ( const [ x, z ] of f.corners ) grow( [ x, f.top, z ] );
+		for ( const g of one.grounds ) for ( const [ x, z ] of g.corners ) { grow( [ x, g.foot, z ] ); grow( [ x, g.foot + g.high, z ] ); }
+		for ( const p of one.posts ) { grow( p.foot ); grow( p.head ); }
+		for ( const r of one.roofs ) for ( const s of r.sides ) for ( const d of [ tipOf( s ), s.top ] ) for ( const a of [ - s.half, s.half ] ) grow( onSide( s, a, d ) );
+
+	}
 	if ( low[ 0 ] > high[ 0 ] ) { grow( [ - 1, base, - 1 ] ); grow( [ 1, base, 1 ] ); }
 	const shade = new Shade( low, high, base ), stands = aging?.decay.fallen ? ( x: number, z: number ) => aging.standing( x, z ) : undefined, gone = ( x: number, z: number, from: number ) => aging?.decay.fallen ? aging.lost( x, z ) > from : false;
+	marked( shade, house, stands, gone );
+	for ( const one of beside ) marked( shade, one, undefined, () => false );
+	for ( const b of more ) if ( b.high > 0.3 ) shade.fill( b.ring, b.holes ?? [], b.foot, b.foot + b.high );
+	return shade;
+
+}
+/** What light goes through. */
+const clear = ( { of }: { of?: string } ): boolean => !! of && /\bglass\b/.test( of );
+/** Fills the grid with what one skeleton has. */
+function marked( shade: Shade, house: Skeleton, stands: ( ( x: number, z: number ) => number ) | undefined, gone: ( x: number, z: number, from: number ) => boolean ): void {
+
 	for ( const f of facesOfWalls( house.walls.filter( ( w ) => w.as !== 'frieze' ) ) ) if ( f.as === 'front' ) {
 
 		// ( a little into the wall from its face, and open where it is open )
@@ -147,13 +162,11 @@ export function shadeOf( house: Skeleton, base: number, aging?: Aging, more: rea
 		for ( let i = 0; i < n; i ++ ) for ( let k = 0; k < m; k ++ ) { const a = ( i + 0.5 ) * f.long / n, b = ( k + 0.5 ) * f.high / m; if ( within( f.area, a, b ) < - 0.1 ) continue; const p = along( along( along( f.at, f.along, a ), f.up, b ), f.out, - 0.08 ); if ( ! stands || p[ 1 ] < stands( p[ 0 ], p[ 2 ] ) ) shade.mark( p ); }
 
 	}
-	for ( const f of house.floors ) if ( ! gone( ...middle( f.corners ), 0.6 ) ) shade.fill( f.corners, f.holes, f.top - f.thick, f.top );
+	for ( const f of house.floors ) if ( ! clear( f ) && ! gone( ...middle( f.corners ), 0.6 ) ) shade.fill( f.corners, f.holes, f.top - f.thick, f.top );
 	for ( const g of house.grounds ) if ( ! g.in ) shade.fill( g.corners, [], g.foot, g.foot + g.high, stands );
 		else for ( let y = 0, n = Math.max( 1, Math.ceil( g.high / shade.cell ) ); y < n; y ++ ) { const by = ( typeof g.in === 'number' ? g.in : Math.max( ...g.in ) ) * ( y + 0.5 ) / n; shade.fill( inward( g.corners, by ), [], g.foot + g.high * y / n, g.foot + g.high * ( y + 1 ) / n, stands ); }
 	for ( const p of house.posts ) if ( p.radius > 0.12 ) for ( let s = 0, l = Math.hypot( ...along( p.head, p.foot, - 1 ) ); s < l; s += 0.8 * shade.cell ) shade.mark( along( p.foot, along( p.head, p.foot, - 1 ), s / l ) );
-	for ( const r of house.roofs ) for ( const s of r.sides ) for ( let d = tipOf( s ); d < s.top; d += 0.7 * shade.cell ) for ( const [ from, to ] of acrossOf( s, d ) ) for ( let a = from; a < to; a += 0.7 * shade.cell ) { const p = onSide( s, a, d, - 0.05 ); if ( ! gone( p[ 0 ], p[ 2 ], 0.42 ) ) shade.mark( p ); }
-	for ( const b of more ) if ( b.high > 0.3 ) shade.fill( b.ring, b.holes ?? [], b.foot, b.foot + b.high );
-	return shade;
+	for ( const r of house.roofs ) if ( ! clear( r ) ) for ( const s of r.sides ) for ( let d = tipOf( s ); d < s.top; d += 0.7 * shade.cell ) for ( const [ from, to ] of acrossOf( s, d ) ) for ( let a = from; a < to; a += 0.7 * shade.cell ) { const p = onSide( s, a, d, - 0.05 ); if ( ! gone( p[ 0 ], p[ 2 ], 0.42 ) ) shade.mark( p ); }
 
 }
 const middle = ( ring: readonly Corner[] ): [ number, number ] => [ ring.reduce( ( a, c ) => a + c[ 0 ], 0 ) / ring.length, ring.reduce( ( a, c ) => a + c[ 1 ], 0 ) / ring.length ];
@@ -174,25 +187,30 @@ export interface SteadPlan {
 	more?: readonly SteadFace[];
 	/** the way to the sun at noon */
 	noon?: Vec;
+	/** what stands there besides, and only takes the light */
+	beside?: readonly Skeleton[];
 	/** what of the building is asked at all */
 	only?: ( at: Readonly<Vec>, out: Readonly<Vec>, of: string | undefined ) => boolean;
 	/** only the beds and what is given besides */
 	bare?: boolean;
 	/** how long nobody has swept, 0 to 1: as much lies on what is level */
 	unswept?: number;
+	/** floors, roofs and bodies that are of earth themselves, by a word in their name: how deep it is */
+	earthy?: Readonly<Record<string, number>>;
 }
 export interface Steads { all: Stead[]; shade: Shade; noon: Vec }
 
 /** How a stead lies from its faces' ways: up the slope if there is one. */
 const uphill = ( out: Readonly<Vec>, way: Readonly<Vec> ): Vec => Math.abs( out[ 1 ] ) > 0.985 ? squareTo( way, out ) : squareTo( UPRIGHT, out );
 
-export function steadsOf( house: Skeleton, { step = 0.35, aging, base = 0, around = 1.4, earth = 0.5, beds = [], more = [], noon = [ 0.35, 0.72, 0.6 ], only, bare = false, unswept = 0 }: SteadPlan = {} ): Steads {
+export function steadsOf( house: Skeleton, { step = 0.35, aging, base = 0, around = 1.4, earth = 0.5, beds = [], more = [], noon = [ 0.35, 0.72, 0.6 ], beside = [], only, bare = false, unswept = 0, earthy = {} }: SteadPlan = {} ): Steads {
 
-	const shade = shadeOf( house, base, aging, beds ), all: Stead[] = [], south = unit( noon ), fallen = ( aging?.decay.fallen ?? 0 ) > 0;
+	const shade = shadeOf( house, base, aging, beds, beside ), all: Stead[] = [], south = unit( noon ), fallen = ( aging?.decay.fallen ?? 0 ) > 0;
 	const add = ( at: Vec, out: Vec, way: Vec, on: SteadOn, size: number, more: Partial<Stead> = {}, own = false ): void => {
 
 		if ( ! own && only && ! only( at, out, more.of ) ) return;
-		const p = aging && ! own ? aging.moved( at ) : at;
+		const p = aging && ! own ? aging.moved( at ) : at, words = more.of?.split( ' ' ), earthen = ! own && words && Object.keys( earthy ).find( ( k ) => words.includes( k ) );
+		if ( earthen ) more = { soil: earthy[ earthen ], meant: true, wet: 0.45, ...more };
 		all.push( { at: p, out, up: uphill( out, way ), on, size, soil: 0, sky: - 1, sun: 0, wet: 0, meant: false, gap: false, room: 12, near: [], ...more } );
 
 	};
@@ -285,7 +303,8 @@ export function steadsOf( house: Skeleton, { step = 0.35, aging, base = 0, aroun
 			if ( j === i || seen.has( j ) ) continue;
 			seen.add( j );
 			const q = all[ j ], d = Math.hypot( q.at[ 0 ] - s.at[ 0 ], q.at[ 1 ] - s.at[ 1 ], q.at[ 2 ] - s.at[ 2 ] );
-			if ( d < 1.1 * ( s.size + q.size ) && dot( s.out, q.out ) > - 0.3 ) s.near.push( j );
+			// ( from an eave to the wall under it is a longer way than from one to the next on either )
+			if ( d < 1.1 * ( s.size + q.size ) + ( s.on !== q.on ? 0.25 : 0 ) && dot( s.out, q.out ) > - 0.3 ) s.near.push( j );
 
 		}
 

@@ -126,14 +126,14 @@ export function crept( all: readonly Stead[], plan: CreepPlan ): { cover: Crept[
 }
 
 /** Roots from where a tree stands to where they come to earth, or from bank to bank: so many, each by the way that is cheapest for it, and those that run where one runs already grow into that one. `ends`: the steads they may end in. */
-export function rooted( all: readonly Stead[], plan: CreepPlan & { ends: readonly number[]; count: number; /** how much rather they run together than each by itself, 0 to 1 */ joins?: number } ): Strand[] {
+export function rooted( all: readonly Stead[], plan: CreepPlan & { ends: readonly number[]; count: number; /** how much rather they run together than each by itself, 0 to 1 */ joins?: number; /** how far from one another they end, metres */ apart?: number } ): Strand[] {
 
-	const { ends, count, joins = 0.5, roots, seed = 1 } = plan, load = new Float64Array( all.length ), paths: number[][] = [], goals = [ ...ends ].sort( ( a, b ) => lotAt( all[ a ].at, seed ) - lotAt( all[ b ].at, seed ) ), taken: Vec[] = [];
+	const { ends, count, joins = 0.5, apart = 0.5, roots, seed = 1 } = plan, load = new Float64Array( all.length ), paths: number[][] = [], goals = [ ...ends ].sort( ( a, b ) => lotAt( all[ a ].at, seed ) - lotAt( all[ b ].at, seed ) ), taken: Vec[] = [];
 	for ( let k = 0, g = 0; k < count && g < goals.length; g ++ ) {
 
 		const to = goals[ g ];
 		// ( no two come down in one place while there is room )
-		if ( g < 0.8 * goals.length && taken.some( ( p ) => Math.hypot( p[ 0 ] - all[ to ].at[ 0 ], p[ 1 ] - all[ to ].at[ 1 ], p[ 2 ] - all[ to ].at[ 2 ] ) < 0.5 ) ) continue;
+		if ( g < 0.8 * goals.length && taken.some( ( p ) => Math.hypot( p[ 0 ] - all[ to ].at[ 0 ], p[ 1 ] - all[ to ].at[ 1 ], p[ 2 ] - all[ to ].at[ 2 ] ) < apart ) ) continue;
 		const base = dearness( all, { ...plan, seed: seed + 0.37 * k } ), { back } = ways( all, roots, plan.far, ( i, j ) => base( i, j ) * ( load[ j ] > 0 ? 1 - 0.8 * joins : 1 ) );
 		if ( back[ to ] < 0 ) continue;
 		const path: number[] = [];

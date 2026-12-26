@@ -13,6 +13,8 @@ export const CHARACTERS: readonly Character[] = [
 	{ of: 'slender-tree', grows: 'tree', high: 6.2, broad: 1.6, sizes: [ 0.45, 1.3 ], soil: 0.5, sun: [ 0.15, 1 ], wet: [ 0.2, 0.9 ], tended: 0.6, share: 1.3, kinds: 'tree slim', apart: 1.25 },
 	{ of: 'tiered-pine', grows: 'tree', high: 11.4, broad: 5.1, sizes: [ 0.25, 0.6 ], soil: 0.6, sun: SUN, wet: DRY, tended: 0.7, share: 0.35, kinds: 'tree pine ever', apart: 1.1 },
 	{ of: 'sword-leaf-tree', grows: 'tree', high: 3.2, broad: 1.8, sizes: [ 0.5, 1.1 ], soil: 0.35, sun: SUN, wet: DRY, tended: 0.85, share: 0.4, kinds: 'tree palm', apart: 1.3 },
+	{ of: 'canopy-tree', grows: 'tree', high: 15, broad: 9, sizes: [ 0.5, 1.1 ], soil: 1.5, sun: [ 0.3, 1 ], wet: FRESH, tended: 0.2, share: 0.001, kinds: 'wood', apart: 1 },
+	{ of: 'laurel-tree', grows: 'tree', high: 15.4, broad: 9, sizes: [ 0.5, 1.1 ], soil: 1.5, sun: [ 0.3, 1 ], wet: FRESH, tended: 0.2, share: 0.001, kinds: 'wood', apart: 1 },
 	{ of: 'feather-palm', grows: 'tree', high: 3.4, broad: 2.6, sizes: [ 0.6, 1.2 ], soil: 0.5, sun: [ 0.1, 0.9 ], wet: FRESH, tended: 0.6, share: 0.6, kinds: 'palm', apart: 1.1 },
 	// ---- shrubs
 	{ of: 'cliff-shrub', grows: 'shrub', high: 2, broad: 2.3, sizes: [ 0.2, 0.9 ], soil: 0.09, sun: [ 0.2, 1 ], wet: [ 0.05, 0.8 ], tended: 0.35, share: 1, kinds: 'shrub wild', apart: 0.85, clings: true },
