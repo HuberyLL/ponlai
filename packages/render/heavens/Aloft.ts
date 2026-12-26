@@ -31,8 +31,9 @@ export const TIMES = 16, SOON = 800;
 const SPELL = 7200, OVER = 1500;
 /** g/m3: rows as dry as this are none. */
 const ABSENT = - 1;
-/** The higher the air, the faster it goes, and the more it turns off the wind below: so many times as fast, and degrees. */
-const WINDS = { rows: [ 1.6, 15 ], ice: [ 3, 30 ] } as const;
+/** The higher the air, the faster it goes, and the more it turns off the wind below, by so many degrees. */
+interface Aside { times: number; degrees: number }
+const WINDS: Readonly<Record<'rows' | 'ice', Aside>> = { rows: { times: 1.6, degrees: 15 }, ice: { times: 3, degrees: 30 } };
 const WISPS = [ 'veil4', 'veil4', 'veil3', 'veil2' ] as const;
 /** Towers rise in squares so far apart, m, and in spans so long, s; how long one stands; none comes nearer than `near`; those farther than `far` are told by coarser pages. */
 const TOWERS = { side: 60e3, span: 4500, long: 6600, near: 45e3, far: 85e3, reach: 190e3 };
@@ -41,7 +42,7 @@ const GROWS = 0.75;
 /** m/s that eddies rise in a layer, and in a tower. */
 const RISES = { layer: 0.35, tower: 1.5 };
 
-const turned = ( [ x, y ]: V2, degrees: number, times: number ): [ number, number ] => {
+const turned = ( [ x, y ]: V2, { times, degrees }: Aside ): [ number, number ] => {
 
 	const a = degrees * Math.PI / 180, c = Math.cos( a ) * times, s = Math.sin( a ) * times;
 	return [ c * x - s * y, s * x + c * y ];
@@ -56,7 +57,7 @@ export function layersAloft( { seed, high, wind, front }: AloftOptions, t: numbe
 	const out: Sheet[] = [], moves = front[ 0 ] !== 0 || front[ 1 ] !== 0, times = Array.from( { length: TIMES }, ( _, k ) => moves ? t + SOON * ( k - 2 ) : t ), common = { front: [ front[ 0 ], front[ 1 ] ] as [ number, number ], rise: still ? 0 : RISES.layer * t };
 	for ( let n = Math.floor( ( times[ 0 ] - OVER ) / SPELL ); n <= Math.floor( times[ TIMES - 1 ] / SPELL ); n ++ ) {
 
-		const u = hash( n, 17, seed ), v = hash( n, 18, seed ), damp = - 0.2 + 0.16 * v[ 0 ], drift = turned( wind, ...WINDS.rows );
+		const u = hash( n, 17, seed ), v = hash( n, 18, seed ), damp = - 0.2 + 0.16 * v[ 0 ], drift = turned( wind, WINDS.rows );
 		const soon = times.map( ( at ) => ABSENT + ( damp - ABSENT ) * within( at, n ) * step( 0, 0.15, high( at ).rows - u[ 0 ] ) );
 		if ( Math.max( ...soon ) > ABSENT + 0.1 ) out.push( {
 			...PLAIN, ...common, page: { run: v[ 1 ] < 0.5 ? 'rows3' : 'rows4', t: 1800 }, base: 3600 + 1200 * v[ 2 ], swing: 0.34, patch: 9000 + 4000 * u[ 1 ], long: 1.6, rough: 0.3, eddy: 320, torn: 0.14,
@@ -67,7 +68,7 @@ export function layersAloft( { seed, high, wind, front }: AloftOptions, t: numbe
 	const { ice } = high( t );
 	for ( let n = Math.floor( ( t - OVER ) / SPELL ); n <= Math.floor( t / SPELL ); n ++ ) {
 
-		const u = hash( n, 19, seed ), v = hash( n, 20, seed ), faint = ice * ( 0.6 + 0.8 * u[ 0 ] ) * within( t, n ), drift = turned( wind, ...WINDS.ice );
+		const u = hash( n, 19, seed ), v = hash( n, 20, seed ), faint = ice * ( 0.6 + 0.8 * u[ 0 ] ) * within( t, n ), drift = turned( wind, WINDS.ice );
 		if ( faint > 0.001 ) out.push( {
 			...PLAIN, ...common, page: { run: WISPS[ Math.floor( u[ 1 ] * WISPS.length ) ], t: 0 }, base: 7400 + 900 * v[ 0 ], piece: 11000, rough: 0.02, wide: 1 + 0.5 * v[ 1 ], turn: 2 * Math.PI * v[ 2 ], faint,
 			seed: 60 + ( n & 63 ) + 100 * seed, shift: [ drift[ 0 ] * t, drift[ 1 ] * t ], soon: times.map( () => 0 ),
