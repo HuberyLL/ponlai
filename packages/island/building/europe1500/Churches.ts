@@ -32,7 +32,7 @@ export function churchFront( { storeys, thick, slope, scroll, of = 'front', shie
 	}
 	// ---- the gable on it: a wall, what climbs it, a cross
 	const { wide, d, order = corinthian } = last!, rise = slope * wide / 2, zf = z;
-	all.push( bones( { walls: [ { as: 'gable', of, from: [ - wide / 2, y - 0.02, zf - thick / 2 ], to: [ wide / 2, y - 0.02, zf - thick / 2 ], thick: thick - 0.3, out: [ 0, 0, 1 ], head: [ [ 0, 0.05 ], [ wide / 2, rise + 0.05 ], [ wide, 0.05 ] ] } ] } ), bones( raked( order, [ - wide / 2, y, zf - 0.15 ], [ wide / 2, y, zf - 0.15 ], 0.9 * d, slope ) ), pieces( 'cross', [ [ [ 0, y + rise + 0.6 * d, zf - thick / 2 ], [ 0, 0, 1 ] ] ] ) );
+	all.push( bones( { walls: [ { as: 'gable', of, from: [ - wide / 2, y - 0.02, zf - thick / 2 ], to: [ wide / 2, y - 0.02, zf - thick / 2 ], thick: thick - 0.3, out: [ 0, 0, 1 ], head: [ [ 0, 0.05 ], [ 0.9, 0.05 + 0.9 * slope + 0.3 ], [ wide / 2, rise + 0.35 ], [ wide - 0.9, 0.05 + 0.9 * slope + 0.3 ], [ wide, 0.05 ] ] } ] } ), bones( raked( order, [ - wide / 2, y, zf - 0.15 ], [ wide / 2, y, zf - 0.15 ], 0.9 * d, slope ) ), pieces( 'cross', [ [ [ 0, y + rise + 0.6 * d, zf - thick / 2 ], [ 0, 0, 1 ] ] ] ) );
 	if ( shield ) all.push( pieces( 'great shield', [ [ [ 0, y + 0.42 * rise, zf - 0.05 ], [ 0, 0, 1 ] ] ], shield ) );
 
 	return together( ...all );
@@ -81,7 +81,7 @@ export function churchTower( [ x, z ]: Corner, { wide, storeys, bell }: { wide: 
 		const d = 1.15 - 0.1 * n, order = n % 2 ? corinthian : ionic, load = loadHigh( order, d, 0.8 ), at = [ 0.85, 2.3, wide - 2.3, wide - 0.85 ], w = n ? 1.7 : 2, last = k === storeys.length - 1, foot = n ? 0.7 : ( high - load ) * 0.42;
 		all.push( carried( { on, of: 'stucco', thick: 0.9, storeys: [ { high, opens: on.map( () => [ { as: 'tower window', at: wide / 2, wide: w, high: n ? 3.4 : 2.6, foot, ...n ? { arch: 'arc' as const, rise: w / 2 } : {}, ring: 0 }, ...n ? [] : [ { as: 'side portal', at: wide / 2, wide: 1.5, high: 2.9, foot: 0, ring: 0 } ] ] ) } ] }, y ), pilastered( on, on.map( () => at ), order, { foot: y, high: high - load, d, load: 0.8, flat: 0.2 } ) );
 		// ( the last has a clock on each side and a bow over it, cut out of what climbs there )
-		if ( last ) for ( let i = 0; i < 4; i ++ ) { const s = sideOf( on, i ); all.push( pieces( 'clock', [ [ s.put( wide / 2, 0.08, y + 6.9 ), s.out ] ], 1.9 ), bones( raked( order, s.put( 0, 0, y + high ), s.put( wide, 0, y + high ), 0.6 * d, 0.34 ), ), bones( { walls: [ { as: 'gable', of: 'stucco', from: s.put( 0, - 0.35, y + high - 0.02 ), to: s.put( wide, - 0.35, y + high - 0.02 ), thick: 0.6, out: s.out, head: [ [ 0, 0.05 ], [ wide / 2, 0.17 * wide ], [ wide, 0.05 ] ] } ] } ) ); }
+		if ( last ) for ( let i = 0; i < 4; i ++ ) { const s = sideOf( on, i ); all.push( pieces( 'clock', [ [ s.put( wide / 2, 0.08, y + 6.9 ), s.out ] ], 1.9 ), bones( raked( order, s.put( 0, 0, y + high ), s.put( wide, 0, y + high ), 0.6 * d, 0.34 ), ), bones( { walls: [ { as: 'gable', of: 'stucco', from: s.put( 0, - 0.35, y + high - 0.02 ), to: s.put( wide, - 0.35, y + high - 0.02 ), thick: 0.6, out: s.out, head: [ [ 0, 0.05 ], [ 0.6, 0.42 ], [ wide / 2, 0.17 * wide + 0.2 ], [ wide - 0.6, 0.42 ], [ wide, 0.05 ] ] } ] } ) ); }
 		y += high;
 		n ++;
 
@@ -91,8 +91,6 @@ export function churchTower( [ x, z ]: Corner, { wide, storeys, bell }: { wide: 
 	all.push( carried( { on: eight, of: 'stucco', thick: 0.7, storeys: [ { high: bell, opens: eight.map( ( _, i ) => i % 2 ? [] : [ { as: 'bell opening', at: long / 2, wide: 1.9, high: bell * 0.45, foot: 1.3, arch: 'arc' as const, rise: 0.95, ring: 0 } ] ) } ] }, y ), pilastered( eight, eight.map( ( _, i ) => i % 2 ? null : [ 0.45, long - 0.45 ] ), corinthian, { foot: y, high: bell - load, d, flat: 0.2 } ) );
 	// ( a scroll leans on each cut corner, seen from its side )
 	for ( let i = 1; i < 8; i += 2 ) { const s = sideOf( eight, i ), p = s.put( s.long / 2, 0, y ), o = s.out; all.push( bones( { corbels: [ { of: 'corner scroll', places: [ { at: [ p[ 0 ] + o[ 0 ] * 1.15, y, p[ 2 ] + o[ 2 ] * 1.15 ], along: o, out: [ - o[ 2 ], 0, o[ 0 ] ], further: 1 } ], size: 1 } ] } ) ); }
-	// ( and a smaller one before each side, on both edges of its opening )
-	for ( let i = 0; i < 8; i += 2 ) { const s = sideOf( eight, i ), o = s.out; for ( const e of [ - 1, 1 ] ) { const p = s.put( s.long / 2 + e * 1.55, 0.7, y ); all.push( bones( { corbels: [ { of: 'corner scroll', places: [ { at: [ p[ 0 ], y, p[ 2 ] ], along: o, out: [ - o[ 2 ], 0, o[ 0 ] ], further: 1 } ], size: 0.62 } ] } ) ); } }
 	y += bell;
 	const R = h * 0.98, line: Point[] = [ [ 0, R + 0.25 ], [ 0.25, R + 0.25 ], [ 0.3, R * 0.98 ], [ 1.1, R * 1.03 ], [ 2, R * 0.93 ], [ 2.9, R * 0.7 ], [ 3.6, R * 0.42 ], [ 4, 0.34 * R ] ], r = 0.3 * R;
 	all.push( bones( { vessels: [ { as: 'shell', of: 'dome', at: [ x, y, z ], axis: [ 0, 1, 0 ], line, course: 0.7, plate: 0.75, soft: 0.5 } ] } ), carried( { on: ringOf( 8, r, [ x, z ] ), of: 'dark lantern', thick: 0.12, storeys: [ { high: 2.1, opens: Array.from( { length: 8 }, () => [ { as: 'lantern light', at: 0.414 * r, wide: 0.5 * r, high: 1.2, foot: 0.3, arch: 'arc' as const, rise: 0.25 * r, ring: 0 } ] ) } ] }, y + 3.95 ), drum( { at: [ x, y + 6, z ], radius: 1.3 * r, long: 0.08, head: [ 'dished', 1.05 ], course: 0.5, plate: 0.6, of: 'dome' } ), pieces( 'ball and cross', [ [ [ x, y + 6 + 1.4 * r, z ], [ 0, 0, 1 ] ] ] ) );

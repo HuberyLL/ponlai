@@ -2,6 +2,7 @@
 // own and the name of a list. Where the numbers come from is told in the look's own notes.
 import type { Build, Skeleton, Vec } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
+import { DENSE_MATERIALS } from '../dense/Stuffs.ts';
 import { type Kit1500, raised } from './Building.ts';
 import { scrollChurch, towerChurch } from './Churches.ts';
 import { cottonMill, gasworks, palmHouse, shoppingArcade, trainShed } from './Halls.ts';
@@ -30,7 +31,7 @@ export const EUROPE1500_WHOLES: Readonly<Record<string, { list: string; plan: ()
 };
 
 /** The lists with the materials they name. */
-export const EUROPE1500_WORKS = { materials: MATERIALS_1500, lists: LISTS_1500 };
+export const EUROPE1500_WORKS = { materials: { ...MATERIALS_1500, ...DENSE_MATERIALS }, lists: LISTS_1500 };
 
 /** One of them; `near`: only what of it stands there, for a picture from close by. */
 function whole( build: Build, { lists }: typeof EUROPE1500_WORKS, seed: number, name: string, coarse: number, { age = 0.4, near, kit }: { age?: number; near?: ( at: Vec ) => boolean; kit?: Partial<Kit1500> } = {} ): void {

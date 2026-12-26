@@ -25,9 +25,11 @@ const inColours = ( { cut, block, bed }: Quarry, beds: readonly Colour[], more: 
 const { limestone, travertine } = ROME_STONES;
 export const QUARRIES_1500 = {
 	/** the brown sandstone of a town on a river in the south */
-	brown: inColours( limestone, [ [ 0.37, 0.285, 0.18 ], [ 0.33, 0.25, 0.155 ], [ 0.42, 0.33, 0.215 ], [ 0.3, 0.235, 0.155 ] ] ),
+	brown: inColours( limestone, [ [ 0.43, 0.325, 0.19 ], [ 0.385, 0.285, 0.165 ], [ 0.48, 0.37, 0.225 ], [ 0.34, 0.26, 0.165 ] ] ),
 	/** a pale one that a city saws its fronts from; the same whiter, for a country house */
 	pale: inColours( limestone, [ [ 0.6, 0.54, 0.43 ], [ 0.56, 0.5, 0.395 ], [ 0.64, 0.585, 0.475 ] ] ), white: inColours( limestone, [ [ 0.62, 0.57, 0.47 ], [ 0.57, 0.52, 0.42 ], [ 0.67, 0.625, 0.53 ], [ 0.54, 0.485, 0.385 ] ] ),
+	/** one as warm as a honeycomb */
+	honey: inColours( limestone, [ [ 0.6, 0.5, 0.35 ], [ 0.55, 0.45, 0.31 ], [ 0.65, 0.55, 0.4 ], [ 0.51, 0.42, 0.29 ] ] ),
 	travertine,
 	/** the red and the yellow sandstone of a northern canal and of a station */
 	buff: inColours( limestone, [ [ 0.46, 0.38, 0.27 ], [ 0.42, 0.345, 0.245 ], [ 0.5, 0.42, 0.31 ] ] ),
