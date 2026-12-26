@@ -5,7 +5,7 @@
 // Both are skins ( Skins.ts ), so a wall, a terrace, a pyramid, the back of a niche take either. What a corner
 // needs is told by the face: where two faces stand square to one another their stones go round it turn about, long
 // on the one side and short on the other, and the end of the one is seen in the other's face.
-import { type Area, type Block, type FittedPlan, type Fixed, type Point, type Spot, type Structure, type Vec, boundsOf, crossingsAt, fitted, growBent, growCarved, growBlock, growLeaned, insetRing, leftOf, seedOf } from '../../render/building.ts';
+import { type Area, type Block, type Colour, type FittedPlan, type Fixed, type Point, type Spot, type Structure, type Vec, boundsOf, crossingsAt, fitted, growBent, growCarved, growBlock, growLeaned, insetRing, leftOf, seedOf } from '../../render/building.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { type Plane, block, jog, seenBy, spot, way } from './Laying.ts';
 import type { Flat } from './Skins.ts';
@@ -18,10 +18,14 @@ export interface Fitted {
 	as: 'fitted';
 	name: string;
 	block: Block;
+	/** the colours of the rock where the stones came from more than one place in it: each has one of these for its own */
+	tones?: ReadonlyArray<readonly Colour[]>;
 	thick: number;
 	/** how wide the crack between two is, metres; and how far what is seen of a stone's edge is rounded: a hand's breadth on stones like cushions */
 	joint: number;
 	edge: number;
+	/** how far the middle of a stone's face stands out over its rim, a share of the shorter way across it: a cushion */
+	swells?: number;
 	/** how round the corners of an outline are, metres */
 	round?: number;
 	plan: FittedPlan;
@@ -76,15 +80,18 @@ function rounded( line: readonly Point[], r: number ): Point[] {
 	} );
 
 }
+/** How far from its middle a stone that swells may reach as it is drawn: the larger ones are drawn smaller. */
+const LARGEST = 0.5;
 /** The steepest an edge can be rounded in a part as it is drawn: a stone with a rounder one is drawn smaller and laid larger. */
 const ROUNDEST = 0.04;
 /** How much a stone's bed has to climb toward its face to lie level where that face leans: two faces show the same stone at a corner, and its joints have to go round it. */
 const levelIn = ( { out }: Pick<Flat, 'out'> ): number => { const flat = Math.hypot( out[ 0 ], out[ 2 ] ); return flat < 0.2 || Math.abs( out[ 1 ] ) < 1e-3 ? 0 : - tidy( out[ 1 ] / flat, 0.005 ); };
 /** A stone of an outline about its middle: its front toward z, bent with the wall where that runs in a curve, or its bed climbing toward the front. */
-export function shaped( s: Structure, name: string, stone: Block, line: readonly Point[], { thick, edge, bent = 0, climb = 0 }: { thick: number; edge: number; bent?: number; climb?: number } ): { kind: number; size: number } {
+export function shaped( s: Structure, name: string, stone: Block, line: readonly Point[], { thick, edge, bent = 0, climb = 0, swells = 0 }: { thick: number; edge: number; bent?: number; climb?: number; /** how far the middle of its face stands out, metres, and how far from its rim it is that far out */ swells?: number } ): { kind: number; size: number } {
 
-	const size = Math.max( 1, edge / ROUNDEST ), { size: _size, differ: _differ, askew: _askew, bowed: _bowed, twisted: _twisted, sides: _sides, faces: _faces, holes: _holes, bent: _bent, round: _round, ragged: _ragged, chips: { corners: _corners, corner: _corner, broken: _broken, ...chips }, edge: _edge, wears, ...face } = stone;
-	const n = seenBy( s, { ...face, chips, edge: edge / size, wears: wears || 0.05, form: { kind: 'sawn' as const, straight: true, thick: tidy( thick / size, 0.005 ), line: line.map( ( [ x, y ] ): Point => [ tidy( x / size, 0.002 ), tidy( y / size, 0.002 ) ] ) } } );
+	const reach = Math.max( ...line.map( ( p ) => Math.hypot( ...p ) ) ), size = Math.max( 1, edge / ROUNDEST, swells ? reach / LARGEST : 0 ), { size: _size, differ: _differ, askew: _askew, bowed: _bowed, twisted: _twisted, sides: _sides, faces: _faces, holes: _holes, bent: _bent, round: _round, ragged: _ragged, chips: { corners: _corners, corner: _corner, broken: _broken, ...chips }, edge: _edge, wears, ...face } = stone;
+	const own = line.map( ( [ x, y ] ): Point => [ tidy( x / size, 0.002 ), tidy( y / size, 0.002 ) ] ), narrow = Math.sqrt( Math.abs( own.reduce( ( t, p, i ) => { const q = own[ ( i + 1 ) % own.length ]; return t + ( p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ] ) / 2; }, 0 ) ) ), high = tidy( swells / size, 0.001 );
+	const n = seenBy( s, { ...face, chips, edge: edge / size, wears: wears || 0.05, form: { kind: 'sawn' as const, straight: true, thick: tidy( thick / size, 0.005 ), line: own }, ...high && { carved: [ { on: 'front' as const, step: Math.max( 0.004, narrow / 45 ), of: [ { line: own, straight: true, filled: true, high: 0.62 * high, over: 0.13 * narrow }, { line: own, straight: true, filled: true, high: 0.38 * high, over: 0.3 * narrow, on: true } ] } ] } } );
 	return { size, kind: s.kind( name, bent ? [ bent ] : climb ? [ climb, 1 ] : [], 1, ( mesh, own ) => bent ? growBent( mesh, bent / size, 'z', ( flat ) => growCarved( flat, n, own ) ) : climb ? growLeaned( mesh, climb, ( level ) => growCarved( level, n, own ), 'z' ) : growCarved( mesh, n, own ), n ) };
 
 }
@@ -108,11 +115,14 @@ function sidesOf( { corners }: Pick<Area, 'corners'> ): { left: readonly Spot[];
 
 }
 
-export function fittedOn( s: Structure, face: Flat, { name, block: n, thick, joint, edge, round = 0.03, plan, arms, lintel, proud = 0.006, older = 0.16 }: Fitted, planeAt: ( a: number, b: number ) => Plane = ( a ) => touching( face, a ) ): void {
+/** A face that runs out below in a bow, told along its own curve from its foot up: the plane that touches it so far along and so far up, and where it begins and ends so far up, from where it does at its foot. */
+export interface Bow { plane: ( along: number, up: number ) => Plane; ends: ( up: number ) => Side }
+export function fittedOn( s: Structure, face: Flat, { name, block: rock, tones, thick, joint, edge, round = 0.03, swells = 0, plan, arms, lintel, proud = 0.006, older = 0.16 }: Fitted, bow?: Bow ): void {
 
+	const toned = tones?.map( ( beds ): Block => ( { ...rock, skin: { ...rock.skin, beds: [ ...beds ] } } ) ), planeAt = bow?.plane ?? ( ( a: number ) => touching( face, a ) );
 	const { area, quoins = [], out } = face, [ a0, a1, b0, b1 ] = boundsOf( area ), high = b1 - b0, { left, right, head, level } = sidesOf( area ), l0 = left[ 0 ][ 0 ], long = right[ 0 ][ 0 ] - l0;
 	if ( long < 0.02 || high < 0.02 ) return;
-	const straight = Math.abs( left[ 1 ][ 0 ] - l0 ) < 1e-3 && Math.abs( right[ 1 ][ 0 ] - right[ 0 ][ 0 ] ) < 1e-3, ends = ( y: number ): Side => [ lineAt( left, y + b0 ) - l0, lineAt( right, y + b0 ) - l0 ], plain = ( x: number, y: number ) => { if ( straight ) return x; const [ p, q ] = ends( y ); return ( x - p ) / Math.max( 1e-6, q - p ) * long; }, fixed: Fixed[] = [], slope = 1 / Math.max( 0.05, Math.hypot( out[ 0 ], out[ 2 ] ) );
+	const straight = ! bow && Math.abs( left[ 1 ][ 0 ] - l0 ) < 1e-3 && Math.abs( right[ 1 ][ 0 ] - right[ 0 ][ 0 ] ) < 1e-3, ends = bow?.ends ?? ( ( y: number ): Side => [ lineAt( left, y + b0 ) - l0, lineAt( right, y + b0 ) - l0 ] ), plain = ( x: number, y: number ) => { if ( straight ) return x; const [ p, q ] = ends( y ); return ( x - p ) / Math.max( 1e-6, q - p ) * long; }, fixed: Fixed[] = [], slope = bow ? 1 : 1 / Math.max( 0.05, Math.hypot( out[ 0 ], out[ 2 ] ) );
 	for ( const hole of area.holes ) {
 
 		const low = Math.min( ...hole.map( ( p ) => p[ 1 ] ) ), top = Math.max( ...hole.map( ( p ) => p[ 1 ] ) ), at = ( y: number ): Side => { const x = hole.filter( ( p ) => Math.abs( p[ 1 ] - y ) < 1e-3 ).map( ( p ) => plain( p[ 0 ] - l0, y - b0 ) ); return [ Math.min( ...x ), Math.max( ...x ) ]; }, [ foot, over ] = [ at( low ), at( top ) ];
@@ -128,7 +138,7 @@ export function fittedOn( s: Structure, face: Flat, { name, block: n, thick, joi
 		if ( arm > 0.6 * long || fixed.some( ( f ) => f.foot < top && f.head > low && Math.min( ...f.low, ...f.high ) < x[ 1 ] + 0.1 && Math.max( ...f.low, ...f.high ) > x[ 0 ] - 0.1 ) ) continue;
 		const as = own ? `corner ${ e } ${ k }` : 'hole';
 		if ( own ) given.set( as, { behind } );
-		fixed.push( { as, foot: low, head: Math.min( high, top ), low: x, high: x } );
+		fixed.push( { as, loose: own, foot: low, head: Math.min( high, top ), low: x, high: x } );
 
 	} } );
 	const next = mulberry32( seedOf( [ name, ...[ long, high, a0, a1, b0, ...face.at ].map( ( v ) => Math.round( v * 100 ) ) ].join( ' ' ) ) + Math.floor( s.rng() * 1e6 ) );
@@ -136,7 +146,7 @@ export function fittedOn( s: Structure, face: Flat, { name, block: n, thick, joi
 
 		const own = as ? given.get( as ) : undefined, xs = line.map( ( p ) => p[ 0 ] ), ys = line.map( ( p ) => p[ 1 ] ), x = ( Math.min( ...xs ) + Math.max( ...xs ) ) / 2, y = ( Math.min( ...ys ) + Math.max( ...ys ) ) / 2, small = Math.min( Math.max( ...xs ) - Math.min( ...xs ), Math.max( ...ys ) - Math.min( ...ys ) );
 		if ( small < 1.6 * joint + 0.012 ) continue;
-		const ring = rounded( insetRing( line.map( ( [ u, v ] ): Point => [ u - x, v - y ] ), joint / 2 ), Math.min( round, 0.22 * small ) ), deep = own ? own.behind - joint : Math.max( 0.1, Math.min( thick, 0.2 + 0.8 * small ) ), climb = own && ! face.round ? levelIn( face ) : 0, { kind, size } = shaped( s, own ? `${ name } corner` : name, n, ring, { thick: deep, edge: Math.min( edge, 0.2 * small ), bent: face.round, climb } ), p = planeAt( x + l0, y + b0 );
+		const ring = rounded( insetRing( line.map( ( [ u, v ] ): Point => [ u - x, v - y ] ), joint / 2 ), Math.min( round, 0.22 * small ) ), n = toned ? toned[ Math.floor( s.rng() * toned.length ) ] : rock, deep = own ? own.behind - joint : Math.max( 0.1, Math.min( thick, 0.2 + 0.8 * small ) ), p = planeAt( x + l0, y + b0 ), climb = own && ! face.round ? levelIn( p ) : 0, { kind, size } = shaped( s, own ? `${ name } corner` : name, n, ring, { thick: deep, edge: Math.min( edge, 0.2 * small ), bent: face.round, climb, swells: swells * small } );
 		s.place( kind, spot( p, x + l0, y + b0 - climb * deep / 2, - deep / 2 + ( own ? 0 : jog( s, proud ) ) ), p.along, cross( p.out, p.along ), { size, older: jog( s, older ) } );
 
 	}

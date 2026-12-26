@@ -24,9 +24,11 @@ export interface FittedPlan {
 	heavier?: number;
 	/** how high the stones of a course are that is laid first and level with the ground; none if not said */
 	foot?: number;
+	/** how far the uppermost stones stand over the head of the face at most, a share of a stone's height: no one has cut them level */
+	ragged?: number;
 }
-/** What is there before the first stone: its foot and head, and where it begins and ends at each. `as`: a hole, or a stone of its own. */
-export interface Fixed { as: string; foot: number; head: number; low: readonly [ number, number ]; high: readonly [ number, number ] }
+/** What is there before the first stone: its foot and head, and where it begins and ends at each. `as`: a hole, or a stone of its own; `loose`: such a stone keeps only what lies on the edge of the face, its other sides are cut to its neighbours as any stone's are. */
+export interface Fixed { as: string; loose?: boolean; foot: number; head: number; low: readonly [ number, number ]; high: readonly [ number, number ] }
 /** The face that is to be filled, from 0 to `long` at its foot. `ends`: where it begins and ends so high up; `head`: an outline from left to right that cuts off what stands over it. */
 export interface FittedFace { long: number; high: number; ends?: ( y: number ) => readonly [ number, number ]; head?: readonly Spot[]; fixed?: readonly Fixed[] }
 /** A stone: its outline against the clock, in the face's metres; `as`: what it was given as. */
@@ -46,7 +48,7 @@ export function leftOf( ring: readonly Point[], a: Spot, b: Spot ): Point[] {
 const areaOf = ( ring: readonly Point[] ): number => ring.reduce( ( t, p, i ) => { const q = ring[ ( i + 1 ) % ring.length ]; return t + ( p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ] ) / 2; }, 0 );
 
 /** The stones of a face from the foot up. `next` gives numbers from 0 to 1: the same ones, the same wall. */
-export function fitted( { long, high, ends, head, fixed = [] }: FittedFace, { size: [ usualLong, usualHigh ], mixed, corners, heavier = 0, foot = 0 }: FittedPlan, next: () => number ): FittedStone[] {
+export function fitted( { long, high, ends, head, fixed = [] }: FittedFace, { size: [ usualLong, usualHigh ], mixed, corners, heavier = 0, foot = 0, ragged = 0 }: FittedPlan, next: () => number ): FittedStone[] {
 
 	const least = [ 0.34 * usualLong, 0.36 * usualHigh ] as const, step = 0.14 * usualHigh, stones: Array<{ ring: Point[]; as?: string }> = [];
 	/** a number about 1, further from it the more mixed they are */
@@ -90,7 +92,7 @@ export function fitted( { long, high, ends, head, fixed = [] }: FittedFace, { si
 		let top = Math.max( at.y + tall, highest + least[ 1 ] );
 		// (no crack so narrow that no stone would fill it: level with the neighbour, or a step from it)
 		for ( const s of line ) if ( ( Math.abs( s.x1 - x0 ) < EPS || Math.abs( s.x0 - x1 ) < EPS ) && Math.abs( top - s.y ) < step && s.y > highest + 0.6 * least[ 1 ] ) top = next() < 0.25 + 0.6 * corners ? s.y + ( top > s.y || s.y - step < highest + 0.5 * least[ 1 ] ? step : - step ) : s.y;
-		if ( high - top < least[ 1 ] ) top = high;
+		if ( high - top < least[ 1 ] ) top = high + ragged * Math.min( usualHigh, 0.7 * ( x1 - x0 ) ) * next() ** 1.5;
 		for ( const f of waiting ) if ( f.x1 > x0 + EPS && f.x0 < x1 - EPS && f.foot > at.y + EPS && top > f.foot - 0.8 * least[ 1 ] ) top = Math.min( top, f.foot );
 		if ( top < highest + EPS ) {
 
@@ -119,11 +121,18 @@ export function fitted( { long, high, ends, head, fixed = [] }: FittedFace, { si
 		let a = 1, b = 1;
 		if ( x < EPS || x > long - EPS ) a = 0;
 		if ( y < EPS || y > high - EPS ) b = 0;
-		for ( const f of fixed ) { const [ l, r ] = [ Math.min( f.low[ 0 ], f.high[ 0 ] ), Math.max( f.low[ 1 ], f.high[ 1 ] ) ]; if ( y > f.foot - EPS && y < f.head + EPS && x > l - EPS && x < r + EPS ) { if ( Math.abs( x - l ) < EPS || Math.abs( x - r ) < EPS ) a = 0; if ( Math.abs( y - f.foot ) < EPS || Math.abs( y - f.head ) < EPS ) b = 0; } }
+		for ( const f of fixed ) { if ( f.loose ) continue; const [ l, r ] = [ Math.min( f.low[ 0 ], f.high[ 0 ] ), Math.max( f.low[ 1 ], f.high[ 1 ] ) ]; if ( y > f.foot - EPS && y < f.head + EPS && x > l - EPS && x < r + EPS ) { if ( Math.abs( x - l ) < EPS || Math.abs( x - r ) < EPS ) a = 0; if ( Math.abs( y - f.foot ) < EPS || Math.abs( y - f.head ) < EPS ) b = 0; } }
 		return [ a, b ];
 
 	};
-	for ( const n of nodes.values() ) { const [ a, b ] = holds( n.at ), most = Math.min( 0.34 * n.near, 0.2 * usualHigh ) * corners, t = 2 * Math.PI * next(), r = most * Math.sqrt( 0.25 + 0.75 * next() ); n.to = [ n.at[ 0 ] + a * r * Math.cos( t ), n.at[ 1 ] + b * r * Math.sin( t ) ]; }
+	// (the beds as a whole wander up and down and the joints lean, all of them together, and nothing of that is left at an edge)
+	const shift = [ next(), next(), next(), next() ].map( ( v ) => 2 * Math.PI * v ), kept = fixed.filter( ( f ) => ! f.loose ).map( ( f ) => ( { x0: Math.min( f.low[ 0 ], f.high[ 0 ] ), x1: Math.max( f.low[ 1 ], f.high[ 1 ] ), y0: f.foot, y1: f.head } ) ), swayed = ( [ x, y ]: Point ): Point => {
+
+		const off = Math.min( x, long - x, y, high - y, ...kept.map( ( f ) => Math.max( f.x0 - x, x - f.x1, f.y0 - y, y - f.y1 ) ) ), much = 0.12 * usualHigh * corners * Math.max( 0, Math.min( 1, off / usualHigh ) ), u = 2 * Math.PI * x / usualLong, v = 2 * Math.PI * y / usualHigh;
+		return [ much * Math.sin( 0.36 * v + 0.13 * u + shift[ 0 ] ) + 0.5 * much * Math.sin( 0.19 * u + shift[ 1 ] ), much * Math.sin( 0.31 * u + 0.11 * v + shift[ 2 ] ) + 0.6 * much * Math.sin( 0.53 * u + shift[ 3 ] ) ];
+
+	};
+	for ( const n of nodes.values() ) { const [ a, b ] = holds( n.at ), most = Math.min( 0.3 * n.near, 0.3 * usualHigh ) * corners, t = 2 * Math.PI * next(), r = most * Math.sqrt( 0.45 + 0.55 * next() ), [ u, v ] = swayed( n.at ); n.to = [ n.at[ 0 ] + a * ( u + r * Math.cos( t ) ), n.at[ 1 ] + b * ( v + r * Math.sin( t ) ) ]; }
 	// (a long edge is not quite straight either, and both stones have the same one)
 	const middles = new Map<string, Point>(), bowed = ( p: Point, q: Point ): Point[] => {
 
@@ -131,7 +140,7 @@ export function fitted( { long, high, ends, head, fixed = [] }: FittedFace, { si
 		if ( corners < 0.05 || l < 0.45 * usualHigh || Math.abs( p[ 0 ] - q[ 0 ] ) < EPS && ! ( flat[ 0 ] || other[ 0 ] ) || Math.abs( p[ 1 ] - q[ 1 ] ) < EPS && ! ( flat[ 1 ] || other[ 1 ] ) ) return [];
 		const turned = key( p ) > key( q ), [ a, b ] = turned ? [ q, p ] : [ p, q ], k = `${ key( a ) } ${ key( b ) }`;
 		let m = middles.get( k );
-		if ( ! m ) { const [ u, v ] = [ nodes.get( key( a ) )!.to, nodes.get( key( b ) )!.to ], t = 0.35 + 0.3 * next(), off = ( next() - 0.5 ) * 0.09 * l * corners; middles.set( k, m = [ u[ 0 ] + ( v[ 0 ] - u[ 0 ] ) * t - ( v[ 1 ] - u[ 1 ] ) / l * off, u[ 1 ] + ( v[ 1 ] - u[ 1 ] ) * t + ( v[ 0 ] - u[ 0 ] ) / l * off ] ); }
+		if ( ! m ) { const [ u, v ] = [ nodes.get( key( a ) )!.to, nodes.get( key( b ) )!.to ], t = 0.35 + 0.3 * next(), off = ( next() - 0.5 ) * 0.12 * l * corners; middles.set( k, m = [ u[ 0 ] + ( v[ 0 ] - u[ 0 ] ) * t - ( v[ 1 ] - u[ 1 ] ) / l * off, u[ 1 ] + ( v[ 1 ] - u[ 1 ] ) * t + ( v[ 0 ] - u[ 0 ] ) / l * off ] ); }
 		return [ m ];
 
 	};
