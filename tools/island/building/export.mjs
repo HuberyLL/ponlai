@@ -291,7 +291,10 @@ for ( const want of new Set( args ) ) {
 	const reads = [ ...asked ].filter( ( k ) => k !== 'materials' ).sort(), used = new Set( stock.kinds.flatMap( ( k ) => Object.keys( k.surfaces ?? k.mesh.arrays() ) ) );
 	for ( const k of used ) if ( ! ( k in made ) ) throw new Error( `${ want } has a surface '${ k }' that its table's materials do not name` );
 	mkdirSync( dir, { recursive: true } );
-	const own = filed( join( dir, 'parts.bin' ) ), kinds = stock.kinds.map( ( k ) => {
+	// (a part that was grown and stands nowhere is left out)
+	const stands = [ ...new Set( build.lines.map( ( l ) => l.kind ) ) ].sort( ( a, b ) => a - b ), place = new Map( stands.map( ( k, i ) => [ k, i ] ) );
+	for ( const l of build.lines ) l.kind = place.get( l.kind );
+	const own = filed( join( dir, 'parts.bin' ) ), kinds = stands.map( ( i ) => stock.kinds[ i ] ).map( ( k ) => {
 
 		if ( k.file ) return { part: k.part, file: k.file, surfaces: k.surfaces };
 		judged( `${ want } ${ k.part }`, k.mesh );
