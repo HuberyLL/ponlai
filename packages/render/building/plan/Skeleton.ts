@@ -10,6 +10,7 @@
 // of any number of like sides, with posts along each. All it is told are metres; the rules by which an age
 // or a craft finds them stand with the island ( packages/island/building ).
 import { type Vec, along, cross, UP } from '../../vegetation/grown/Axis.ts';
+import { type Hole } from './Courses.ts';
 import { type Closing, type Corner, type Rise, type Side, type Sweep, heightOf, onSide, outOf, reachAt, roofOver } from './Roof.ts';
 
 /** What stands between two posts: a wall, leaves of a door, a window over a low wall, a door of boards, a seat with a rail, nothing. */
@@ -22,13 +23,23 @@ export interface Bar { as: 'tie' | 'beam' | 'strut' | 'purlin' | 'hip'; from: Ve
 export interface Brackets { on: 'post' | 'corner' | 'tie'; at: Vec; out: Vec[]; high: number; reach: number; purlin: number }
 /** The opening between two posts: from the one axis to the other at the floor, how high it is under the tie, the way out. */
 export interface Bay { fill: Exclude<Fill, 'wall'>; from: Vec; to: Vec; high: number; out: Vec; post: number; sill: number }
-/** A wall in one piece ( `pediment`: over a short side of a roof with both hips and gables; `frieze`: the thin one between two sets of brackets ), along the line of its middle, from its foot to its head: how high that is so far along. */
-export interface Wall { as: 'wall' | 'gable' | 'pediment' | 'frieze'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec }
+/** A wall in one piece, with what it leaves open besides the bays ( `pediment`: over a short side of a roof with both hips and gables; `frieze`: the thin one between two sets of brackets ), along the line of its middle, from its foot to its head: how high that is so far along. */
+export interface Wall { as: 'wall' | 'gable' | 'pediment' | 'frieze'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[] }
+/** A floor over a storey, a landing of a stair or a flat roof: its outline, what is left out of it for a stair or a court, how high its upper side lies, how thick all of it is, and the way the joists or the ribs under it run. */
+export interface Floor { as: 'floor' | 'landing' | 'roof'; corners: Corner[]; holes: Corner[][]; top: number; thick: number; way: Vec }
+/** A straight run of steps: from the middle of the lowest one's foot to the middle of the edge it comes up to, how wide it is, how many times one steps up. `open`: there is air under it. Several with landings between them are a stair. */
+export interface Flight { from: Vec; to: Vec; wide: number; count: number; open: boolean }
+/** What keeps one from falling, along a line and so high over it: something one sees through, a wall breast-high, or one with gaps to shoot from. */
+export interface Rail { as: 'rail' | 'parapet' | 'battlement'; line: Vec[]; high: number }
+/** A roof of masonry over a passage or a room: the room's outline, how high its curve begins, how much it rises from there, how thick it is. A barrel runs along the first side. */
+export interface Vault { as: 'barrel' | 'groin' | 'ribs' | 'dome'; corners: Corner[]; spring: number; rise: number; thick: number }
 /** The raised ground a house stands on, and the steps up to it: where they begin at its edge, how wide they are, how many. */
 export interface Ground { corners: Corner[]; foot: number; high: number }
 export interface Steps { at: Vec; out: Vec; wide: number; high: number; count: number; tread: number }
 export interface Roof { sides: Side[]; closing: Closing[ 'as' ]; /** how far in each purlin lies, the outermost first */ purlins: number[]; /** how thick what lies on the purlins is, metres */ thick: number }
-export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[] }
+export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[]; floors: Floor[]; flights: Flight[]; rails: Rail[]; vaults: Vault[] }
+/** A skeleton of some of these: whoever plans a house in another way than a frame's begins here. */
+export const bones = ( some: Partial<Skeleton> = {} ): Skeleton => ( { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [], floors: [], flights: [], rails: [], vaults: [], ...some } );
 
 export interface FramePlan {
 	/** the posts' axes at the corners, the front line first and then to the right, and how far apart the posts of each line stand from one another */
@@ -87,7 +98,7 @@ export function riseOf( { steps, eave: { out, flatter }, brackets }: Pick<FrameP
 export function framed( plan: FramePlan, from = 0 ): Skeleton {
 
 	const { corners, bays, posts: { high, radius, lift = 0, lean = 0, inner = false }, tie, brackets, seat, purlin, beam, closing, sweep = { out: 0, up: 0, reach: 0 }, cover, floor, fills, wall } = plan;
-	const out: Skeleton = { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [] }, n = corners.length, ground = from + floor.high, level = ground + high, rise = riseOf( plan ), height = heightOf( rise ), eave = level + ( brackets?.high ?? seat );
+	const out = bones(), n = corners.length, ground = from + floor.high, level = ground + high, rise = riseOf( plan ), height = heightOf( rise ), eave = level + ( brackets?.high ?? seat );
 	const shortest = Math.min( ...bays.map( sum ) ), over = shortest / 2, liftAt = ( far: number ) => lift * Math.max( 0, 1 - far / over ) ** 2;
 	const sides = roofOver( corners, eave, rise, closing, sweep, { corner: lift, over } ).map( ( side ): Side => ( { ...side, single: plan.eave.single } ) ), gabled = closing.as === 'gables';
 	const depths = rise.filter( ( [ d ] ) => d >= - ( brackets?.reach ?? 0 ) - 1e-6 ).map( ( [ d ] ) => d );
@@ -201,6 +212,12 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 }
 
 /** Several skeletons as one: the storeys of a tower, a house and its porch. */
-export const together = ( ...all: readonly Skeleton[] ): Skeleton => ( { grounds: all.flatMap( ( s ) => s.grounds ), steps: all.flatMap( ( s ) => s.steps ), posts: all.flatMap( ( s ) => s.posts ), bars: all.flatMap( ( s ) => s.bars ), brackets: all.flatMap( ( s ) => s.brackets ), bays: all.flatMap( ( s ) => s.bays ), walls: all.flatMap( ( s ) => s.walls ), roofs: all.flatMap( ( s ) => s.roofs ) } );
+export function together( ...all: readonly Skeleton[] ): Skeleton {
+
+	const out = bones();
+	for ( const s of all ) for ( const k of Object.keys( out ) as Array<keyof Skeleton> ) ( out[ k ] as unknown[] ).push( ...s[ k ] );
+	return out;
+
+}
 /** How high a skirt roof ends, over the ground its house stands on: there the storey above begins. */
 export const closedAt = ( plan: FramePlan, upto: number ): number => plan.floor.high + plan.posts.high + ( plan.brackets?.high ?? plan.seat ) + heightOf( riseOf( plan ) )( upto );

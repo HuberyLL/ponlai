@@ -28,7 +28,7 @@ export { type Corner, type Side, edgesOf, levelOn, onSide, outOf, rowOn, tipOf }
 export { type Hole, type Stretch, type WallFace, courseOf, facesOf, headAt, joined, slabsOf } from './building/plan/Courses.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
 export { type Layer, type Loose, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
-export { type Bar, type Bay, type Fill, type FramePlan, type Skeleton, closedAt, framed as frameOf, inBays, ring as ringOf, together } from './building/plan/Skeleton.ts';
+export { type Bar, type Bay, type Fill, type FramePlan, type Skeleton, bones, closedAt, framed as frameOf, inBays, ring as ringOf, together } from './building/plan/Skeleton.ts';
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './building/Pipe.ts';
 export { type LaidRope, layRope } from './building/Rope.ts';
 export { type Laid, type Sheet as ThinSheet, growSheet } from './building/Sheet.ts';
