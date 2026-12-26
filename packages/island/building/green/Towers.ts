@@ -95,7 +95,7 @@ export function layeredHotel( { long, deep, under, layer, banks, storeys, wings:
 // ---- an office that ends in a hillside ( Fukuoka, 1995 )
 
 export interface StepGarden { long: number; steps: number; high: number; go: number; top: number; path: number; much: number; wild: number }
-export function stepGarden( { long, steps, high, go, top, path, much, wild }: StepGarden = { long: 64, steps: 14, high: 4.1, go: 4.6, top: 16, path: 1.1, much: 1, wild: 0.45 } ): GreenPlace {
+export function stepGarden( { long, steps, high, go, top, path, much, wild }: StepGarden = { long: 64, steps: 14, high: 4.1, go: 4.6, top: 16, path: 0.8, much: 1, wild: 0.5 } ): GreenPlace {
 
 	const out: Skeleton[] = [], beds: Bed[] = [], deep = steps * go + top, back = - deep / 2;
 	for ( let k = 0; k < steps; k ++ ) {
@@ -107,14 +107,14 @@ export function stepGarden( { long, steps, high, go, top, path, much, wild }: St
 
 			const next = front - go;
 			// ( beds that swing in and out before the way, parted by the stairs that climb at both ends )
-			for ( let j = 0; j < 16; j ++ ) { const x0 = - long / 2 + narrow + 0.3 + ( long - 2 * narrow - 0.6 ) * j / 16, x1 = x0 + ( long - 2 * narrow - 0.6 ) / 16; if ( ( j === 1 || j === 14 ) && k % 2 === 0 ) continue; beds.push( bed( 'terrace bed white', x0, x1, next + path + 0.6 * lot( j, k ), front - 0.12, y + high, 0.85, { soil: 0.9, rim: j % 16 ? 0.02 : 0.1, kinds: lot( j, k, 9 ) < 0.3 ? 'slim shrub herb hangs cover' : 'broad shrub wild herb hangs cover', over: [ 0 ] } ) ); }
+			for ( let j = 0; j < 16; j ++ ) { const x0 = - long / 2 + narrow + 0.3 + ( long - 2 * narrow - 0.6 ) * j / 16, x1 = x0 + ( long - 2 * narrow - 0.6 ) / 16; if ( ( j === 1 || j === 14 ) && k % 2 === 0 ) continue; beds.push( bed( 'terrace bed white', x0, x1, next + path + 0.6 * lot( j, k ), front - 0.12, y + high, 0.85, { soil: 0.9, rim: j % 16 ? 0.02 : 0.1, kinds: lot( j, k, 9 ) < 0.3 ? 'slim shrub herb hangs cover' : 'broad shrub wild herb hangs cover', over: [ 0 ], ...lot( j, k, 12 ) < 0.45 ? { fringe: 0.5 } : {} } ) ); }
 
 		}
 
 	}
 	for ( let k = 0; k < steps - 1; k ++ ) { const front = deep / 2 - k * go, y = k * high, e = k % 2 ? 1 : - 1, x = e * ( long / 2 - 5.4 - 1.4 * Math.max( 0, k - 9 ) ); out.push( bones( { flights: [ { from: [ x, y, front + 0.9 ], to: [ x + e * 0.01, y + high, front - 0.6 - high * 0.5 ], wide: 1.5, count: 24, open: false, of: 'white stair' } ] } ) ); }
 	const y = steps * high, crown = blockOf( { corners: [ [ - long / 2 + 9, - deep / 2 + top - 1 ], [ long / 2 - 9, - deep / 2 + top - 1 ], [ long / 2 - 9, back + 1 ], [ - long / 2 + 9, back + 1 ] ], foot: y, thick: 0.3, ground: false, storeys: [ { high: 4, open: [ rowOf( long - 18, 4.2, 0.9, 0.1, 3.4, 'glass' ) ] } ], roof: { parapet: 0.8 } } );
-	return { parts: [ { by: 'white steps', house: together( ...out, crown ) } ], green: [ { much, wild, beds, adds: [], bare: true, step: 0.6, drift: 5 } ] };
+	return { parts: [ { by: 'white steps', house: together( ...out, crown ) } ], green: [ { much, wild, beds, adds: [], bare: true, step: 0.6, drift: 5, close: 1.45, likes: { 'little-fig': 2 } } ] };
 
 }
 
@@ -154,7 +154,7 @@ export function columnHill( { bay, across, deep, high, heights, bowl: [ br, bh ]
 export interface TreeTenants { storey: number; blocks: ReadonlyArray<{ wide: number; deep: number; storeys: number; at: number }>; much: number; wild: number }
 export function treeTenants( { storey, blocks, much, wild }: TreeTenants = { storey: 3.05, blocks: [ { wide: 9, deep: 12, storeys: 6, at: - 16 }, { wide: 10.5, deep: 12, storeys: 9, at: - 6.2 }, { wide: 11, deep: 12, storeys: 7, at: 4.6 }, { wide: 8.5, deep: 12, storeys: 4, at: 14.4 } ], much: 1, wild: 0.3 } ): GreenPlace {
 
-	const parts: GreenPart[] = [], beds: Bed[] = [], strands = [], sets = [], tones = [ 'coloured', 'white', 'yellow', 'blue', 'grey', 'coloured' ];
+	const parts: GreenPart[] = [], beds: Bed[] = [], strands = [], sets = [], tones = [ 'white', 'blue', 'white', 'yellow', 'coloured', 'white', 'grey', 'blue', 'white', 'yellow' ];
 	blocks.forEach( ( { wide, deep, storeys, at }, b ) => {
 
 		const corners = box( wide, deep, [ at, 0 ] ), all: Skeleton[] = [];
@@ -163,9 +163,14 @@ export function treeTenants( { storey, blocks, much, wild }: TreeTenants = { sto
 
 			// ( no window like the next, none quite in line: every tenant had a brush as long as his arm )
 			const high = storey + ( k ? 0 : 0.6 ), n = Math.max( 2, Math.round( wide / 2.7 ) ), row: Opening[] = Array.from( { length: n }, ( _, i ) => { const w = [ 0.8, 1.1, 1.5, 1.3 ][ Math.floor( 4 * lot( i, k, b ) ) ], h = [ 1.2, 1.6, 1.9, 2.1 ][ Math.floor( 4 * lot( i, k, b + 9 ) ) ], foot = k ? 0.75 + 0.35 * lot( i, k, b + 3 ) - ( h > 1.7 ? 0.35 : 0 ) : 0.1; return { at: ( i + 0.5 ) * wide / n + 0.5 * ( lot( i, k, b + 5 ) - 0.5 ), wide: w, foot, head: Math.min( high - 0.3, foot + ( k ? h : 2.6 ) ), across: w > 1.2 ? [ 1, 1 ] : [ 1 ], up: h > 1.7 ? [ 2, 1 ] : [ 1 ], as: k ? 'casement' : i % 2 ? 'door' : 'glass' }; } );
-			all.push( walledIn( corners, y, high, 0.45, { open: [ row, row.filter( ( o ) => o.at < deep - 1 ), undefined, row.filter( ( o ) => o.at < deep - 1 ) ], of: tones[ ( b + Math.floor( k / 2 ) ) % tones.length ] } ), bones( { floors: [ { as: k === storeys - 1 ? 'roof' : 'floor', corners: insetBy( corners, k === storeys - 1 ? 0.05 : 0.45 ), holes: [], top: y + high, thick: 0.3, way: [ 1, 0, 0 ] } ] } ) );
-			// ( a line of tiles that wanders between the flats )
-			strands.push( strand( 'band', curved( Array.from( { length: 7 }, ( _, i ): Vec => [ at - wide / 2 + wide * i / 6, y + high + 0.16 * ( lot( i, k, b + 20 ) - 0.5 ) * 2, deep / 2 + 0.02 ] ), 5 ), 0.055 ) );
+			// ( each flat has its own colour, and more than half of all is white: a field ends between two windows, never over the end of the one below )
+			const fields = [ 0 ]; for ( let i = 1; i < n; i ++ ) if ( lot( i, k, b + 40 ) < 0.5 ) fields.push( ( row[ i - 1 ].at + row[ i - 1 ].wide / 2 + row[ i ].at - row[ i ].wide / 2 ) / 2 ); fields.push( wide );
+			const split: Corner[] = [ ...fields.slice( 0, - 1 ).map( ( u ): Corner => [ at - wide / 2 + u, deep / 2 ] ), ...corners.slice( 1 ) ], m = fields.length - 1, hue = ( i: number ) => tones[ Math.floor( tones.length * lot( i, k, b + 50 ) ) ], sides = row.filter( ( o ) => o.at < deep - 1 );
+			all.push( walledIn( split, y, high, 0.45, { open: [ ...Array.from( { length: m }, ( _, i ) => row.filter( ( o ) => o.at > fields[ i ] && o.at < fields[ i + 1 ] ).map( ( o ) => ( { ...o, at: o.at - fields[ i ] } ) ) ), sides, undefined, sides ], of: split.map( ( _, i ) => hue( i ) ) } ), bones( { floors: [ { as: k === storeys - 1 ? 'roof' : 'floor', corners: insetBy( corners, k === storeys - 1 ? 0.05 : 0.45 ), holes: [], top: y + high, thick: 0.3, way: [ 1, 0, 0 ] } ] } ) );
+			// ( a line of tiles that wanders between the flats, up and down as well as along )
+			const wave = ( u: number ) => 0.17 * ( lot( Math.round( u ), k, b + 20 ) - 0.5 ) * 2;
+			strands.push( strand( 'band', curved( Array.from( { length: 7 }, ( _, i ): Vec => [ at - wide / 2 + wide * i / 6, y + high + wave( i ), deep / 2 + 0.02 ] ), 5 ), 0.055 ) );
+			for ( let i = 1; i < m; i ++ ) if ( fields[ i ] > 0 ) { const x = at - wide / 2 + fields[ i ]; strands.push( strand( 'band', curved( [ 0, 0.35, 0.7, 1 ].map( ( t, q ): Vec => [ x + ( q % 3 ? 0.12 * ( lot( i, k, b + 60 + q ) - 0.5 ) : 0 ), y + 0.05 + ( high - 0.1 ) * t, deep / 2 + 0.02 ] ), 4 ), 0.055 ) ); }
 			// ( a tree that rents a window )
 			const guest = row.findIndex( ( o ) => o.head - o.foot > 1.2 ); if ( k > 0 && k < storeys - 1 && lot( k, b, 31 ) < 0.42 && guest >= 0 ) { const o = row[ guest ], s = sideOf( corners, 0 ); beds.push( sided( s, o.at - o.wide / 2, o.at + o.wide / 2, - 0.3, 0.25, y + o.foot - 0.35, 0.33, { of: 'trough tiled', kinds: 'slim hangs', soil: 0.6, rim: 0.04 } ) ); }
 			y += high;
@@ -173,7 +178,7 @@ export function treeTenants( { storey, blocks, much, wild }: TreeTenants = { sto
 		}
 		all.push( walledIn( corners, y, 1.1, 0.25, { of: 'white parapet' } ) );
 		beds.push( bed( 'roof garden', at - wide / 2 + 0.3, at + wide / 2 - 0.3, - deep / 2 + 1.6, deep / 2 - 0.3, y, 0.85, { soil: 0.9, rim: 0.02, kinds: 'tree shrub herb hangs wild cover' } ) );
-		parts.push( { by: tones[ b % tones.length ] + ' flats', house: together( ...all ) } );
+		parts.push( { by: 'coloured flats', house: together( ...all ) } );
 
 	} );
 	// ---- two towers for the stairs, each with a gilded bulb
@@ -189,7 +194,7 @@ export function treeTenants( { storey, blocks, much, wild }: TreeTenants = { sto
 	for ( let i = 0; i < 6; i ++ ) { const x = - 19 + i * 7.3, dome = strand( i % 2 ? 'glazed blue' : 'glazed red', [ 0, 0.4, 0.7, 1.1, 1.7, 2.2, 2.6, 3 ].map( ( h ): Vec => [ x, h, 7.4 ] ), 0.3 ); dome.radius = [ 0.34, 0.3, 0.44, 0.44, 0.3, 0.26, 0.4, 0.42 ]; strands.push( dome ); }
 	sets.push( bones( { floors: [ { as: 'floor', corners: box( 60, 16, [ 0, 14 ] ), holes: [], top: 0, thick: 0.2, way: [ 1, 0, 0 ], of: 'paved' } ] } ) );
 	beds.push( bed( 'kerb bed', - 17, - 12, 8.6, 10.4, 0, 0.35, { soil: 1, kinds: 'tree shrub cover' } ), bed( 'kerb bed', - 1, 4.4, 8.8, 10.8, 0, 0.35, { soil: 1, kinds: 'tree herb cover' } ) );
-	return { parts: [ ...parts, { by: 'pale street', house: together( ...sets ) } ], strands, green: [ { on: parts.map( ( p ) => p.by ), much, wild, beds, adds: [], bare: true, step: 0.5 } ] };
+	return { parts: [ ...parts, { by: 'pale street', house: together( ...sets ) } ], strands, green: [ { on: [ 'coloured flats' ], much, wild, beds, adds: [], bare: true, step: 0.5 } ] };
 
 }
 

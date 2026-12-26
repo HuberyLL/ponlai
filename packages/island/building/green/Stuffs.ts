@@ -4,7 +4,8 @@
 import type { Colour, PartMaterial } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import type { Look } from '../Drawn.ts';
-import { type Mineral, plainSkin } from '../Making.ts';
+import type { CoatedTimber } from '../Laying.ts';
+import { JOINER, type Mineral, plainSkin } from '../Making.ts';
 import { BAMBOOS } from '../china/Bamboos.ts';
 import { CAST_DARK, CAST_GREY, CAST_WHITE, CITY_SURFACES, dyed } from '../city/Looks.ts';
 import { DENSE_MATERIALS } from '../dense/Stuffs.ts';
@@ -15,6 +16,7 @@ export const GREEN_SURFACES: Readonly<Record<string, PartMaterial>> = {
 	fibrecement: concrete, potclay: { ...clay, shine: 0.16, weathering: { ...clay.weathering, moss: 0.35 } }, sheetsteel: steel, cable: steel, sprayed: enamel,
 	/** bark that is still alive: smooth on a fig's roots, and with a green skin of algae where it is damp */
 	livingbark: { ...stone, shine: 0.22, weathering: { ...stone.weathering, moss: 0.7, lichen: { ...stone.weathering.lichen, share: 0.25 } } },
+	greyplank: CITY_SURFACES.larch, greyplankEnd: CITY_SURFACES.larchEnd,
 	feltcloth: { ...canvas, shine: 0.32 },
 	hose: plastic, stillwater: DENSE_MATERIALS.water, windowpane: clear as unknown as PartMaterial,
 	sunblade: { ...DENSE_MATERIALS.leafage as Mineral, shine: 0.5, finish: { shine: 0.55, grain: 0.1 }, through: { colour: [ 0.9, 0.62, 0.2 ], share: 0.22 } },
@@ -29,6 +31,8 @@ const looks = ( surface: string, c: Colour, k = 0.12, rough = 0.9, more: Partial
 const patch = ( a: Colour, b: Colour, share: number, length: number, cover = 0.6 ): Coats[ number ] => ( { colour: [ a, b ], share, cover, length, roughness: 0.92 } );
 const ALGAE = patch( [ 0.09, 0.12, 0.045 ], [ 0.05, 0.075, 0.028 ], 0.36, 0.16, 0.55 ), LICHEN = patch( [ 0.4, 0.42, 0.33 ], [ 0.3, 0.33, 0.25 ], 0.2, 0.05, 0.6 );
 
+/** A board of larch that the rain has turned to silver. */
+export const BOARD = ( high: number, thick: number ): CoatedTimber => ( { ...JOINER, wood: 'greyplank', end: 'greyplankEnd', size: [ 1, high, thick ], fine: [ 0.016, 0.006 ] } );
 /** Earth as a gardener leaves it, the chips of bark he strews on it, small burnt balls of clay on a roof, a turf from below. */
 export const SOIL = looks( 'soil', [ 0.052, 0.036, 0.024 ], 0.25, 0.96, { mottle: [ [ 0.05, 0.3 ], [ 0.012, 0.35 ] ] } ), CHIP = looks( 'soil', [ 0.15, 0.085, 0.048 ], 0.35, 0.92 ), SOD = looks( 'soil', [ 0.105, 0.072, 0.04 ], 0.22, 0.97, { mottle: [ [ 0.03, 0.3 ], [ 0.008, 0.35 ] ], coats: [ patch( [ 0.1, 0.115, 0.04 ], [ 0.14, 0.12, 0.055 ], 0.42, 0.07, 0.7 ) ] } );
 /** What lies under a lawn, seen between its blades. */
@@ -49,3 +53,5 @@ export const WATER: Look = { surface: 'stillwater', skin: { beds: [ [ 0.022, 0.0
 export const BLADE = looks( 'sunblade', [ 0.2, 0.15, 0.03 ], 0.08, 0.4 ), CELL = looks( 'suncell', [ 0.008, 0.028, 0.034 ], 0.2, 0.2 );
 export const GILT = looks( 'sheetsteel', [ 0.78, 0.49, 0.14 ], 0.06, 0.3 ), GLAZED = ( c: Colour ): Look => looks( 'sprayed', c, 0.14, 0.14 );
 export const SHINGLE = looks( 'livingbark', [ 0.3, 0.215, 0.12 ], 0.3, 0.86, { mottle: [ [ 0.03, 0.2 ] ], coats: [ patch( [ 0.3, 0.28, 0.24 ], [ 0.2, 0.185, 0.155 ], 0.55, 0.3, 0.7 ) ] } );
+/** A leaf of the sago palm, dried brown on the roof. */
+export const LEAF = looks( 'livingbark', [ 0.26, 0.185, 0.105 ], 0.28, 0.78, { mottle: [ [ 0.05, 0.2 ], [ 0.008, 0.12 ] ], coats: [ patch( [ 0.24, 0.215, 0.17 ], [ 0.14, 0.115, 0.08 ], 0.4, 0.4, 0.6 ) ] } );

@@ -10,17 +10,25 @@ export interface PartGreen extends Green { on?: readonly string[] }
 export interface Water { ring: readonly Corner[]; top: number; deep: number; falls?: { side: number; to: number } }
 /** What a climber or moss is trained over: panels, nets, the skin of a steel tree. */
 export interface Netted { face: SteadFace; of: string }
-/** A skin over members, as a net of places: rows of them, each as long as the next. `of`: what lies there, shingles, glass, wattle; `but`: the cells it leaves open. */
-export interface Spread { of: string; net: Vec[][]; thick?: number; but?: ( i: number, k: number ) => boolean }
+/** A skin over members, as a net of places: rows of them, each as long as the next. `of`: what lies there, shingles, glass, wattle; `but`: the cells it leaves open; `eyes`: round openings in it, or for glass where alone it is. */
+export interface Spread { of: string; net: Vec[][]; thick?: number; but?: ( i: number, k: number ) => boolean; eyes?: readonly Eye[] }
+/** A round opening: its middle and half its height and its breadth, counted in rows and in places of a row; `round`: the row comes back to its beginning. */
+export interface Eye { row: number; place: number; high: number; wide: number }
+/** How far within an eye a place of a net lies: 1 in its middle, 0 on its edge, less outside. */
+export const inEye = ( e: Eye, i: number, k: number, places: number, closed: boolean ): number => { let d = k - e.place; if ( closed ) d -= places * Math.round( d / places ); return 1 - Math.hypot( ( i - e.row ) / e.high, d / e.wide ); };
+/** A skin with round openings, and the panes that close them. */
+export const eyed = ( of: string, thick: number, net: Vec[][], eyes: readonly Eye[], glass = false ): Spread => { const n = net[ 0 ].length - 1; return { of, thick, net, eyes, but: ( i, k ) => glass !== eyes.some( ( e ) => inEye( e, i + 0.5, k + 0.5, n, true ) > 0 ) }; };
 export interface GreenPlace { parts: GreenPart[]; green?: PartGreen[]; strands?: Strand[]; skins?: Spread[]; waters?: Water[]; nets?: Netted[]; /** what was planted there one by one, with its name */ set?: PlantPut[]; seed?: number }
 
+/** The lots a part of a place draws, so that its ruin and what grows on it know the same stones to have gone. */
+export const agedBy = ( { seed = 1 }: Pick<GreenPlace, 'seed'>, k: number ): number => seed + 101 * k;
 /** All that grows in a place, one planting after another. */
 export function greeneryOf( { parts, green = [], set = [], seed = 1 }: GreenPlace ): Greenery {
 
 	const out: Greenery = { plants: [ ...set ], beds: [], wires: [], strands: [], steads: [] };
 	green.forEach( ( g, i ) => {
 
-		const own = parts.filter( ( p ) => ! g.on || g.on.includes( p.by ) ), k = parts.findIndex( ( p ) => p === own[ 0 ] ), old = own.length === 1 && own[ 0 ].decay ? new Aging( own[ 0 ].house, own[ 0 ].decay, parts[ k ] === own[ 0 ] ? seed : seed + k ) : undefined;
+		const own = parts.filter( ( p ) => ! g.on || g.on.includes( p.by ) ), k = parts.findIndex( ( p ) => p === own[ 0 ] ), old = own.length === 1 && own[ 0 ].decay ? new Aging( own[ 0 ].house, own[ 0 ].decay, agedBy( { seed }, k ) ) : undefined;
 		// ( what is not asked for plants still stands in the light of what is )
 		const mine = together( ...own.map( ( p ) => p.house ) ), rest = parts.filter( ( p ) => ! own.includes( p ) ).map( ( p ) => p.house ), one = greenOn( mine, { ...g, seed: ( g.seed ?? seed ) + 13 * i }, old, rest );
 		for ( const key of [ 'plants', 'beds', 'wires', 'strands', 'steads' ] as const ) for ( const v of one[ key ] ) ( out[ key ] as unknown[] ).push( v );
