@@ -17,6 +17,8 @@ export const FLOWING_MATERIALS: Readonly<Record<string, PartMaterial>> = {
 	fibreConcrete: { ...cement, shine: 0.2, grain: { ...cement.grain, rough: { length: 0.004, high: 0.00005, fall: 0.8 }, grains: [ { size: 0.0006, high: 0.00004, differ: 0.05, share: 0.6 } ], pits: [ { every: 0.018, radius: [ 0.0003, 0.0009 ], deep: 0.6, share: 0.2 } ], cracks: undefined, shade: 0.12, stain: 0.05 }, weathering: { grime: { colour: [ 0.18, 0.165, 0.135 ], open: 0.12, low: 0.5 }, lichen: NONE, soaked: [ 0.6, 0.58, 0.55 ], slick: 0.2, moss: 0.1 } },
 	// foil: tough, thin and slippery, and most of the light comes through it
 	foil: { ...plastic, shine: 0.45, finish: { shine: 0.45, grain: 0.05 }, grain: { ...plastic.grain, pits: [], shade: 0.02, stain: 0.01 }, through: { colour: [ 0.94, 0.96, 0.97 ], share: 0.55 } },
+	// three clear foils with air between: one sees through them, but each throws back some of the sky
+	clearFoil: { kind: 'glass', clear: [ 0.9, 0.93, 0.95 ], bends: 1.95, weathering: { dust: { colour: [ 0.6, 0.64, 0.68 ], open: 0.24, rim: 0.4 } } },
 	/** a strip in a joint; a lamp's sheet; foil with lamps behind it */
 	stripLight: shining( 9 ), sheetLight: shining( 3.2 ), foilLight: { ...shining( 1.5 ) },
 };

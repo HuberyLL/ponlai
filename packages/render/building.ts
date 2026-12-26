@@ -65,8 +65,8 @@ export { type Hold, type Led, type LedFace, type LedStrand, type LedTo, type Lea
 export { type Swelled, type Swelling, swollen } from './building/plan/Swell.ts';
 export { terraced, widened } from './building/plan/Terraces.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
-export { bow, cornered, mirrored, outlines, overBall, ribbon, ring as oval, turnedBody } from './building/plan/Curves.ts';
-export { type Lattice, ballOfCells, beyond, bracedNet, clippedNet, latticeOn } from './building/plan/Nets.ts';
+export { bow, cornered, hoop, mirrored, outlines, overBall, ribbon, ring as oval, turnedBody } from './building/plan/Curves.ts';
+export { type Lattice, ballOfCells, beyond, bracedNet, clippedNet, latticeOn, meeting } from './building/plan/Nets.ts';
 export { type Curved, type Meshing, type Parting, type Ribbing, type Rim, type Surface, type Track, type Trail, along as profileAlong, curveThrough, paced, parts, ribsOf, shellOf, surfaceOf, trackOn } from './building/plan/Surfaces.ts';
 export { type CellPane, growBentPane, growCellPane, growFoil } from './building/Cell.ts';
 export { growSwept } from './building/Swept.ts';

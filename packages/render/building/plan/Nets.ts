@@ -42,7 +42,34 @@ export function latticeOn( s: Surface, { as, long, tall, within = [ 0, 1, 0, 1 ]
 	} else if ( as === 'rhombs' ) for ( let j = - 1; j < nv; j ++ ) for ( let i = closed ? 0 : - 1; i < nu; i ++ ) { const o = ( j + 2 ) % 2 ? 0.5 : 0; cell( [ i + 0.5 + o, j ], [ i + 1 + o, j + 1 ], [ i + 0.5 + o, j + 2 ], [ i + o, j + 1 ] ); }
 	else for ( let j = - 1; j < nv; j ++ ) for ( let i = closed ? 0 : - 1; i < nu; i ++ ) { const o = ( j + 2 ) % 2 ? 0.5 : 0; cell( [ i + 0.5 + o, j - 1 / 6 ], [ i + 1 + o, j + 1 / 6 ], [ i + 1 + o, j + 5 / 6 ], [ i + 0.5 + o, j + 7 / 6 ], [ i + o, j + 5 / 6 ], [ i + o, j + 1 / 6 ] ); }
 	const kept = cells.filter( ( c ) => { const area = c.reduce( ( t, k, i ) => { const [ p, q ] = [ knots[ k ].at, knots[ c[ ( i + 1 ) % c.length ] ].at ], o = knots[ c[ 0 ] ].at, w = cross( less( p, o ), less( q, o ) ); return [ t[ 0 ] + w[ 0 ], t[ 1 ] + w[ 1 ], t[ 2 ] + w[ 2 ] ] as Vec; }, [ 0, 0, 0 ] as Vec ); if ( Math.hypot( ...area ) < 0.02 * long * tall ) return false; const on = c.map( ( k ) => knots[ k ].on! ), first = on[ 0 ][ 0 ], m = on.reduce( ( t, p ): Point => [ t[ 0 ] + ( p[ 0 ] - Math.round( p[ 0 ] - first ) ) / on.length, t[ 1 ] + p[ 1 ] / on.length ], [ 0, 0 ] as Point ); return fills || s.open( ...m ) <= 0; } ), net = { knots, bars: barsOf( kept ), cells: kept };
-	return fills ? clippedNet( net, [ ( k ) => s.open( ...k.on! ) ] ) : net;
+	return fills ? netInCuts( s, net ) : net;
+
+}
+
+/** What of a net on a surface lies in the surface's cuts: each cell is cut out along their lines, and bars go round it there too. */
+function netInCuts( s: Surface, net: Lattice ): Lattice {
+
+	const knots: Lattice[ 'knots' ] = [], known = new Map<string, number>(), cells: number[][] = [], turns = s.round ? [ - 1, 0, 1 ] : [ 0 ], areaOf = ( line: readonly Point[] ) => line.reduce( ( t, p, i ) => { const q = line[ ( i + 1 ) % line.length ]; return t + p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ]; }, 0 ), knot = ( on: Point ) => { const name = on.map( ( v ) => Math.round( v * 1e6 ) ).join(); let k = known.get( name ); if ( k === undefined ) known.set( name, k = knots.push( { at: s.at( ...on ), look: s.look( ...on ), on } ) - 1 ); return k; };
+	for ( const cell of net.cells ) {
+
+		// ( a cell goes round to the left; one over the seam of what is round is told on from its first corner )
+		const first = net.knots[ cell[ 0 ] ].on![ 0 ], sides = cell.map( ( k ): Point => { const [ u, v ] = net.knots[ k ].on!; return [ s.round ? u - Math.round( u - first ) : u, v ]; } ), way = Math.sign( areaOf( sides ) );
+		for ( const round of s.rounds ) for ( const turn of turns ) {
+
+			let line = ( areaOf( round ) < 0 ? [ ...round ].reverse() : [ ...round ] ).map( ( [ u, v ] ): Point => [ u + turn, v ] );
+			sides.forEach( ( p, i ) => {
+
+				const q = sides[ ( i + 1 ) % sides.length ], left = ( o: Point ) => way * ( ( q[ 0 ] - p[ 0 ] ) * ( o[ 1 ] - p[ 1 ] ) - ( q[ 1 ] - p[ 1 ] ) * ( o[ 0 ] - p[ 0 ] ) );
+				line = line.flatMap( ( a, k ) => { const b = line[ ( k + 1 ) % line.length ], x = left( a ), y = left( b ), here = x >= 0 ? [ a ] : []; return x * y < 0 ? [ ...here, [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * x / ( x - y ), a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * x / ( x - y ) ] as Point ] : here; } );
+
+			} );
+			const c = line.map( knot ).filter( ( k, i, all ) => k !== all[ ( i + 1 ) % all.length ] );
+			if ( c.length > 2 && areaOf( line ) > 0.01 * Math.abs( areaOf( sides ) ) ) cells.push( c );
+
+		}
+
+	}
+	return { knots, bars: barsOf( cells ), cells };
 
 }
 
@@ -69,6 +96,13 @@ export function ballOfCells( [ X, Y, Z ]: Readonly<Vec>, radius: number, count: 
 
 /** How far a place lies on the side a plane looks to, metres. */
 export const beyond = ( at: Readonly<Vec>, look: Readonly<Vec> ): ( k: Lattice[ 'knots' ][ 0 ] ) => number => { const n = unit( look ); return ( k ) => dot( less( k.at, at ), n ); };
+/** The circle in which two balls meet, if they do: its middle, the way from the first to the second, its radius. */
+export function meeting( [ x, y, z, r ]: readonly [ number, number, number, number ], [ a, b, c, q ]: readonly [ number, number, number, number ] ): { at: Vec; way: Vec; radius: number } | undefined {
+
+	const d: Vec = [ a - x, b - y, c - z ], l = Math.hypot( ...d ), t = ( l * l + r * r - q * q ) / 2 / l;
+	return l > 0 && l < r + q && Math.abs( t ) < r ? { at: [ x + d[ 0 ] / l * t, y + d[ 1 ] / l * t, z + d[ 2 ] / l * t ], way: unit( d ), radius: Math.sqrt( r * r - t * t ) } : undefined;
+
+}
 /** What is left of a net where every one of some fields is above 0 ( `beyond` a plane, within an outline ): a cell on the border is cut, and a bar closes it there. */
 export function clippedNet( net: Lattice, kept: ReadonlyArray<( k: Lattice[ 'knots' ][ 0 ] ) => number> ): Lattice {
 

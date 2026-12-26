@@ -99,3 +99,11 @@ export function mirrored( s: Curved, axis: 'x' | 'z' = 'x', at = 0 ): Curved {
 	};
 
 }
+
+/** A band bent to an arch that stands on `level`: the circle it lies on, and its section as places along the way the circle looks and out from it, metres. */
+export function hoop( { at, way, radius }: { at: Readonly<Vec>; way: Readonly<Vec>; radius: number }, section: readonly Point[], level: number, count = 25 ): Vec[][] {
+
+	const side = unit( [ way[ 2 ], 0, - way[ 0 ] ] ), up = cross( way, side ), from = Math.asin( Math.max( - 1, Math.min( 1, ( level - at[ 1 ] ) / radius / up[ 1 ] ) ) );
+	return section.map( ( [ along, out ] ) => Array.from( { length: count }, ( _, k ): Vec => { const w = from + ( Math.PI - 2 * from ) * k / ( count - 1 ), a = ( radius + out ) * Math.cos( w ), b = ( radius + out ) * Math.sin( w ); return [ at[ 0 ] + a * side[ 0 ] + b * up[ 0 ] + along * way[ 0 ], at[ 1 ] + b * up[ 1 ] + along * way[ 1 ], at[ 2 ] + a * side[ 2 ] + b * up[ 2 ] + along * way[ 2 ] ]; } ) );
+
+}

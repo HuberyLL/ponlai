@@ -1,7 +1,7 @@
 // White and flowing buildings that are all bones: a crown of sixteen ribs with glass hung between, a hall whose ribs go
 // on past its roof as wings, balls of cells grown into one another. Each is a skeleton with its numbers: where the drawn
 // curves run and what lies on them, never of what.
-import { type Curved, type Point, type Skeleton, type Vec, ballOfCells, beyond, bones, bracedNet, clippedNet, cornered, mirrored, oval, turnedBody } from '../../../render/building.ts';
+import { type Curved, type Point, type Skeleton, type Vec, ballOfCells, beyond, bones, bracedNet, clippedNet, cornered, hoop, meeting, mirrored, oval, turnedBody } from '../../../render/building.ts';
 import { disc, slab } from './Shapes.ts';
 
 
@@ -40,7 +40,9 @@ export function wings( { long = 107, wide = 35, spine = 29, tips = 49, count = 5
 		ribs: [ { of: 'rib', way: 'across', count, deep: [ 0.9, 0.95, 1, 1.05, 1.15, 1.2, 1, 0.7, 0.28 ], wide: [ 0.34, 0.3, 0.3, 0.26, 0.2 ], out: [ 0.45 ] } ], nets: [ { of: 'glass', net: { as: 'squares', long: 1.9, tall: 2.6, within: [ 0.02, 0.98, 0.12, 0.485 ] }, out: - 0.3 } ],
 		trails: [ { of: 'arch', line: Array.from( { length: 41 }, ( _, k ): Point => [ k / 40, 0.5 ] ) }, { of: 'base', line: Array.from( { length: 41 }, ( _, k ): Point => [ k / 40, 0.05 ] ) } ],
 	};
-	return bones( { surfaces: [ half, mirrored( half, 'z' ) ], floors: [ slab( 'plaza', oval( [ 0, 0, 0 ], L * 1.3, W * 2.2, 48 ).map( ( [ x, , z ] ): Point => [ x, z ] ), 0.02, 0.2 ) ] } );
+	// ( between the two arches lies the sky: a long lens of glass )
+	const lens: Curved = { of: 'lens', thick: 0.1, bare: true, lines: [ arch.map( ( [ x, y, z ] ): Vec => [ x, y + 0.2, z ] ), arch.map( ( [ x, y ] ): Vec => [ x, y + 0.7, 0 ] ), arch.map( ( [ x, y, z ] ): Vec => [ x, y + 0.2, - z ] ) ], nets: [ { of: 'glass', net: { as: 'squares', long: 1.9, tall: 1.4 } } ] };
+	return bones( { surfaces: [ half, mirrored( half, 'z' ), lens ], floors: [ slab( 'plaza', oval( [ 0, 0, 0 ], L * 1.3, W * 2.2, 48 ).map( ( [ x, , z ] ): Point => [ x, z ] ), 0.02, 0.2 ) ] } );
 
 }
 
@@ -76,11 +78,13 @@ export function bubbles( balls: ReadonlyArray<readonly [ x: number, y: number, z
 	balls.forEach( ( [ x, y, z, r, count ], k ) => {
 
 		// ( two balls meet in a circle, and that lies in a plane )
-		const planes = balls.flatMap( ( [ a, b, c, q ], i ) => { const d: Vec = [ a - x, b - y, c - z ], l = Math.hypot( ...d ); if ( i === k || l >= r + q ) return []; const t = ( l * l + r * r - q * q ) / 2 / l; return [ beyond( [ x + d[ 0 ] / l * t, y + d[ 1 ] / l * t, z + d[ 2 ] / l * t ], [ - d[ 0 ], - d[ 1 ], - d[ 2 ] ] ) ]; } ), net = clippedNet( ballOfCells( [ x, y, z ], r, count, 0.4 * k ), [ beyond( [ 0, 0.5, 0 ], [ 0, 1, 0 ] ), beyond( [ 0, 0, back ], [ 0, 0, 1 ] ), ...planes ] ), { under, braces } = bracedNet( net, deep );
+		const planes = balls.flatMap( ( [ a, b, c, q ], i ) => { const m = i === k ? undefined : meeting( [ x, y, z, r ], [ a, b, c, q ] ); return m ? [ beyond( m.at, [ - m.way[ 0 ], - m.way[ 1 ], - m.way[ 2 ] ] ) ] : []; } ), net = clippedNet( ballOfCells( [ x, y, z ], r, count, 0.4 * k ), [ beyond( [ 0, 0.5, 0 ], [ 0, 1, 0 ] ), beyond( [ 0, 0, back ], [ 0, 0, 1 ] ), ...planes ] ), { under, braces } = bracedNet( net, deep );
 		nets.push( { of: 'cells', ...net }, { of: 'under', ...under }, { of: 'braces', ...braces } );
 
 	} );
-	return bones( { nets, surfaces: [ { of: 'foot', thick: 0.3, lines: cornered( [ [ 0.4, - 0.3 ], [ 0.4, 0.55 ], [ - 0.9, 0.55 ] ] as Point[] ).map( ( [ o, y ] ) => shoreOf( balls, o, y, back ) ) } ] } );
+	// ( and over that circle goes an arch, from which both of them hang )
+	const arches = balls.slice( 1 ).flatMap( ( [ a, b, c, q ], i ): Curved[] => { const [ x, y, z, r ] = balls[ i ], m = meeting( [ x, y, z, r ], [ a, b, c, q ] ); return m ? [ { of: 'arch', thick: 0.1, lines: hoop( m, [ [ - 1.1, - 0.5 ], [ - 0.95, 0.5 ], [ - 0.45, 0.95 ], [ 0.45, 0.95 ], [ 0.95, 0.5 ], [ 1.1, - 0.5 ] ], 0.2 ) } ] : []; } );
+	return bones( { nets, surfaces: [ ...arches, { of: 'foot', thick: 0.3, lines: cornered( [ [ 0.4, - 0.3 ], [ 0.4, 0.55 ], [ - 0.9, 0.55 ] ] as Point[] ).map( ( [ o, y ] ) => shoreOf( balls, o, y, back ) ) } ] } );
 
 }
 /** Where balls stand in the ground, from left to right along their front, `out` metres before them. */

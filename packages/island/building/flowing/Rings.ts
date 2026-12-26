@@ -53,20 +53,27 @@ export function woundHall(): Skeleton {
 /** Towers like eggs, storey over storey, each with a smooth band round it; where two come near, a floor of the one flows into that of the other: a bridge. */
 export function flowingTowers( { storeys = 15, each = 4.2, towers = [ [ - 36, - 4, 31 ], [ 24, 12, 27 ], [ 6, - 48, 29 ], [ 66, - 34, 26 ] ] as ReadonlyArray<readonly [ number, number, number ]>, bridges = [ 2, 3, 7, 8, 9 ] } = {} ): Skeleton {
 
-	const surfaces: Curved[] = [], floors: Skeleton[ 'floors' ] = [];
+	const surfaces: Curved[] = [], floors: Skeleton[ 'floors' ] = [], area = [ - 90, 110, - 100, 60 ] as const, close = ( long: number ) => Math.max( 24, Math.round( long / 4.5 ) );
+	/** how far inside the edge of a floor a place lies; an egg is broadest a third of the way up, and its head comes in fast */
+	const inside = ( k: number ) => {
+
+		const t = k / storeys, r = Math.sqrt( Math.max( 0.02, 1 - ( Math.max( 0, t - 0.28 ) / 0.8 ) ** 2 - 0.16 * Math.max( 0, 0.28 - t ) ) ) * ( 1 + 0.02 * Math.sin( 5 * t ) ), near = bridges.includes( k ) ? 9 : k < 2 ? 5 : 1.6;
+		return ( x: number, z: number ) => { let s = 0; for ( const [ a, b, w ] of towers ) s += Math.exp( ( w * r - Math.hypot( ( x - a ) * 0.92, z - b ) ) / near ); return near * Math.log( s ); };
+
+	}, fields = Array.from( { length: storeys + 1 }, ( _, k ) => inside( k ) );
 	for ( let k = 0; k <= storeys; k ++ ) {
 
-		// ( an egg: broadest a third of the way up, and its head comes in fast )
-		const y = k * each, t = k / storeys, r = ( w: number ) => w * Math.sqrt( Math.max( 0.02, 1 - ( Math.max( 0, t - 0.28 ) / 0.8 ) ** 2 - 0.16 * Math.max( 0, 0.28 - t ) ) ) * ( 1 + 0.02 * Math.sin( 5 * t ) ), near = bridges.includes( k ) ? 9 : k < 2 ? 5 : 1.6;
-		const field = ( x: number, z: number ) => { let s = 0; for ( const [ a, b, w ] of towers ) { const d = Math.hypot( ( x - a ) * 0.92, z - b ) - r( w ); s += Math.exp( - d / near ); } return near * Math.log( s ); }, rings = outlines( field, [ - 90, 110, - 100, 60 ], 1.6, ( long ) => Math.max( 24, Math.round( long / 4.5 ) ) );
-		for ( const ring of rings ) {
+		const y = k * each, field = fields[ k ], next = fields[ k + 1 ];
+		for ( const ring of outlines( field, area, 1.6, close ) ) {
 
-			const path = ring.map( ( [ x, z ] ): Vec => [ x, y, z ] ), high = 1.55, n = ring.length;
-			surfaces.push( { of: 'band', lines: ribbon( path, [ [ - 1.6, - 0.32 ], [ - 0.5, - 0.36 ], [ 0.1, - 0.2 ], [ 0.42, 0.35 ], [ 0.3, high - 0.2 ], [ 0.02, high ], [ - 0.4, high - 0.12 ], [ - 1.6, high - 0.3 ] ], n, true ), round: true, thick: 0.1 } );
+			const n = ring.length;
+			// ( a white band as tall as a breast and a beam together, that leans out over the glass below )
+			if ( k ) surfaces.push( { of: 'band', lines: ribbon( ring.map( ( [ x, z ] ): Vec => [ x, y, z ] ), [ [ - 1.7, - 0.55 ], [ - 0.4, - 0.8 ], [ 0.3, - 0.74 ], [ 0.46, - 0.45 ], [ 0.34, 0.35 ], [ 0.12, 1.02 ], [ - 0.12, 1.12 ], [ - 0.4, 1.05 ], [ - 0.45, 0.02 ] ], n, true ), round: true, thick: 0.1 } );
 			floors.push( slab( k === storeys ? 'top' : 'floor', ring.map( ( [ x, z ], i ): Point => { const [ a, b ] = [ ring[ ( i + n - 1 ) % n ], ring[ ( i + 1 ) % n ] ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1; return [ x + ( b[ 1 ] - a[ 1 ] ) / l * 0.5, z - ( b[ 0 ] - a[ 0 ] ) / l * 0.5 ]; } ), y, 0.3 ) );
-			if ( k < storeys ) surfaces.push( { of: 'glass', lines: ribbon( path, [ [ - 1.7, high - 0.3 ], [ - 1.7, each - 0.3 ] ], n, true ), round: true, thick: 0.02, bare: true, nets: [ { of: 'glass', net: { as: 'squares', long: 1.5, tall: each } } ] } );
 
 		}
+		// ( the glass of a storey stands under the floor above, where that is the smaller of the two )
+		if ( next ) for ( const ring of outlines( ( x, z ) => Math.min( field( x, z ), next( x, z ) ) - 1.5, area, 1.6, close ) ) surfaces.push( { of: 'glass', lines: ribbon( ring.map( ( [ x, z ] ): Vec => [ x, y, z ] ), [ [ 0, 0 ], [ 0, each - 0.5 ] ], ring.length, true ), round: true, thick: 0.02, bare: true, nets: [ { of: 'glass', net: { as: 'squares', long: 1.5, tall: each } } ] } );
 
 	}
 	return bones( { surfaces, floors } );
@@ -87,13 +94,13 @@ export function turnedTower( { storeys = 56, each = 3.05, wide = 44, deep = 31, 
 
 }
 
-/** An arena as large as a hill, round as a tyre, under a skin of rhombs blown up with air. */
+/** An arena as large as a hill, round as a tyre, under a skin of cushions blown up with air: their joints run level round it one way, and climb it aslant the other. */
 export function arena( { long = 258, wide = 227, high = 50 } = {} ): Skeleton {
 
 	const side: ReadonlyArray<readonly [ number, number ]> = [ [ - 15, 4 ], [ - 8, 8 ], [ - 2.2, 15 ], [ 0, 22.5 ], [ - 1.6, 31 ], [ - 7, 39 ], [ - 16, 45.4 ], [ - 28, 49 ], [ - 42, high ], [ - 56, 49.2 ] ], lines = side.map( ( [ o, y ] ) => oval( [ 0, y, 0 ], long / 2 + o, wide / 2 + o, 40, { power: 2.35 } ) );
 	return bones( {
 		surfaces: [
-			{ of: 'foil', lines, round: true, thick: 0.4, bare: true, nets: [ { of: 'foil', net: { as: 'rhombs', long: 9.2, tall: 4.1 } } ], rims: [ 'first' ] },
+			{ of: 'foil', lines, round: true, thick: 0.4, bare: true, nets: [ { of: 'foil', net: { as: 'squares', long: 11.5, tall: 4.1, lean: 13 } } ], rims: [ 'first' ] },
 			{ of: 'behind', lines: side.slice( 0, 8 ).map( ( [ o, y ] ) => oval( [ 0, y, 0 ], long / 2 + o - 3, wide / 2 + o - 3, 40, { power: 2.35 } ) ), round: true, thick: 0.3 },
 			{ of: 'foot', lines: ( [ [ - 21, - 0.2 ], [ - 21, 4.2 ], [ - 21, 4.2 ], [ - 14, 4.4 ] ] as const ).map( ( [ o, y ] ) => oval( [ 0, y, 0 ], long / 2 + o, wide / 2 + o, 40, { power: 2.35 } ) ), round: true, thick: 0.2, nets: [ { of: 'gates', net: { as: 'squares', long: 3, tall: 4.2, within: [ 0, 1, 0, 0.38 ] } } ], bare: true },
 		],

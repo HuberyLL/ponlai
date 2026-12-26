@@ -8,10 +8,10 @@
 //
 // Few parts of a bent surface are alike, so nothing is gained by placing one again and again. Neighbours are grown
 // together, a few dozen panels or bars a part, about their own middle.
-import { type CellPane, type Curved, type Lattice, type Parting, type Point, type Rim, type Run, type Structure, type Surface, type ThinSheet, type Vec, growBentPane, growCellPane, growDrawn, growFoil, growSheet, growSwept, growTrimmed, latticeOn, oblongSection, parts, profileAlong, ribsOf, runsAt, seedOf, surfaceOf, touched, trackOn } from '../../render/building.ts';
+import { type Block, type CellPane, type Curved, type Lattice, type Parting, type Point, type Rim, type Run, type Structure, type Surface, type ThinSheet, type Vec, growBentPane, growCellPane, growDrawn, growFoil, growSheet, growSwept, growTrimmed, latticeOn, oblongSection, parts, profileAlong, ribsOf, runsAt, seedOf, shellOf, stonesOn, surfaceOf, touched, trackOn } from '../../render/building.ts';
 import { noise3, smoothstep } from '../../render/data.ts';
 import { type Fitting, type Look, coarseOf, fitted, keyOf, tube } from './Drawn.ts';
-import { X, Y } from './Laying.ts';
+import { type CoatedTimber, X, Y, block, cutBlock, from, jog, timber } from './Laying.ts';
 import { type Wear, dusted, shaded, threads, tinted, weathered } from './Wear.ts';
 
 /** One skin from edge to edge: lime, concrete, earth, felt. `fine`: metres between two of its points; `back`: how far it lies behind the surface's face; `marks`: how dark the water draws under every cut and every upper edge, 0 to 1. */
@@ -35,7 +35,9 @@ export interface NetKit { bar?: BarKit; knot?: Fitting; cell: Cell; /** other on
 export interface TrailKit { look: Look; line: readonly Point[]; round?: number; fine?: number; most?: number; joint?: number; wear?: Wear }
 /** What is said for each name: `other` for those that are not in it, `null` for a name that gets nothing. */
 export type Said<T> = Readonly<Record<string, T | null>>;
-export interface SurfaceKit { face?: Cover; panels?: Panelled; inside?: Cover; lining?: Panelled; rim?: Edge | null; cut?: Edge | null; ribs?: Said<RibKit>; nets?: Said<NetKit>; trails?: Said<TrailKit> }
+/** A skin of single pieces laid by hand in courses, that no cut goes through: stones with mortar behind their joints, or shingles and slates, each course over the last and only so much of it seen, `shown`, metres. */
+export type Pieced = { as: 'stones'; stone: Block; bed: Block; joint: number; /** how far the mortar lies behind the faces */ back: number; long?: readonly number[] } | { as: 'shingles'; one: CoatedTimber; shown: number; joint: number };
+export interface SurfaceKit { face?: Cover; panels?: Panelled; pieces?: Pieced; inside?: Cover; lining?: Panelled; rim?: Edge | null; cut?: Edge | null; ribs?: Said<RibKit>; nets?: Said<NetKit>; trails?: Said<TrailKit> }
 
 type Mesh = Parameters<typeof growSheet>[ 0 ];
 const picked = <T>( of: Said<T> | undefined, name = 'other' ): T | null | undefined => of && ( of[ name ] === undefined ? of.other : of[ name ] );
@@ -181,6 +183,34 @@ function panelled( s: Structure, c: Curved, name: string, kit: Panelled, inside:
 
 }
 
+/** Lays single pieces over it. */
+function pieced( s: Structure, f: Surface, name: string, kit: Pieced ): void {
+
+	const shell = shellOf( f ), flat = ( v: number, by = 0.01 ) => Math.max( by, Math.round( v / by ) * by );
+	if ( kit.as === 'stones' ) {
+
+		const { stone, bed, joint, back, long } = kit, [ usual, tall, deep ] = stone.size, next = long && ( () => long[ Math.floor( s.rng() * long.length ) ] );
+		for ( const [ n, into, sink, all ] of [ [ stone, deep, 0, stonesOn( shell, { long: usual, tall, joint, next } ) ], [ bed, 0.05, back, stonesOn( shell, { long: Math.min( 0.5, usual ), tall: Math.min( 0.3, tall ), joint: - 0.024 } ) ] ] as const ) for ( const { at, along, out, long: l, high, face, bows } of all ) {
+
+			// ( of a hollow the mortar follows the deepest place )
+			const mortar = n === bed, up = cross( out, along ), place = from( at, out, - into / 2 - sink + ( mortar ? Math.min( 0, bows ) : jog( s, 0.003 ) ) ), part = `${ name } ${ mortar ? 'mortar' : 'stone' }`;
+			s.place( face ? cutBlock( s, part, n, face.map( ( [ x, y ] ): Point => [ Math.round( x * 100 ) / 100, Math.round( y * 100 ) / 100 ] ), into, 1 ) : block( s, part, { ...n, size: [ flat( l ), flat( high ), into ] }, mortar ? 1 : 4 ), place, along, up, { older: jog( s, 0.18 ) } );
+
+		}
+		return;
+
+	}
+	const { one, shown, joint } = kit, [ long, thick, wide ] = one.size, part = timber( s, `${ name } shingle`, one, 24 );
+	for ( const { at, along, out, long: l } of stonesOn( shell, { long: wide, tall: shown, joint, next: () => 1 } ) ) {
+
+		// ( its thick end below, over the rows under it; where the course is shorter it is a narrower one )
+		const up = cross( out, along ), rise = - thick * 1.3 / shown / 2, way = unit( from( up, out, rise ) ), lies = 1.45 * thick + jog( s, 0.0015 );
+		s.place( part, from( from( at, up, ( long - shown ) / 2 + jog( s, 0.006 ) ), out, lies ), from( way, along, jog( s, 0.012 ) ), from( out, along, jog( s, 0.03 ) ), { older: jog( s, 0.2 ), size: Math.min( 1, Math.max( 0.6, l / wide ) ) } );
+
+	}
+
+}
+
 /** A section taken along lines of a surface, several lines to a part. `a`, `b`: the ways its two numbers go. */
 interface Along { long: number; closed: boolean; at: ( t: number ) => { at: Vec; a: Vec; b: Vec; size?: readonly [ number, number ] } }
 function swept( s: Structure, name: string, form: ReadonlyArray<number | string>, look: Look, section: readonly Point[], lines: readonly Along[], { fine = 0.06, round = 0.002, wear, open = false }: { fine?: number; round?: number; wear?: Wear; open?: boolean } ): void {
@@ -231,6 +261,7 @@ export function surfaced( s: Structure, c: Curved, kit: SurfaceKit ): void {
 
 		if ( kit.face ) covered( s, c, `${ name } face`, kit.face, false );
 		if ( kit.panels ) panelled( s, c, `${ name } panels`, kit.panels, false );
+		if ( kit.pieces ) pieced( s, f, name, kit.pieces );
 		if ( kit.inside ) covered( s, c, `${ name } inside`, kit.inside, true );
 		if ( kit.lining ) panelled( s, c, `${ name } lining`, kit.lining, true );
 		const rim = kit.rim === undefined ? kit.face && { look: kit.face.look, wear: kit.face.wear } : kit.rim, cut = kit.cut === undefined ? rim : kit.cut;
