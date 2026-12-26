@@ -48,7 +48,7 @@ export function shop( { wide, deep = 11, storeys = 1, head = 'square', of = 'fro
 /** A rail one ties a horse to, and a trough beside it. */
 export const hitch = ( x: number, z: number, long = 2.6 ): Skeleton => bones( { posts: [ - 1, 1 ].map( ( e ) => post( 'rough post', [ x + e * long / 2, - 0.3, z ], 1.42, 0.075 ) ), bars: [ beam( 'rough', [ x - long / 2 - 0.25, 1.02, z + 0.02 ], [ x + long / 2 + 0.25, 1.04, z + 0.02 ], 0.11, 0.11 ) ] } );
 /** One side of the street: `shops` from the left, a narrow gap between some of them, their walks joined up. */
-export function street( shops: ReadonlyArray<Shop & { gap?: number }> = [ { wide: 6.6, of: 'front bare', sign: 'ASSAY OFFICE', tall: 0.55, head: 'square' }, { wide: 8.6, storeys: 2, head: 'steps', of: 'front red', sign: 'LAZY ELK SALOON', tall: 0.78, porch: 'gallery', door: 'batwings' }, { wide: 5, head: 'arch', of: 'front white', sign: 'BARBER', tall: 0.5, gap: 0.9 }, { wide: 7.6, head: 'square', of: 'front ochre', sign: 'DRY GOODS & FEED', tall: 0.62 } ] ): Skeleton {
+export function street( shops: ReadonlyArray<Shop & { gap?: number }> = [ { wide: 6.6, of: 'front bare', sign: 'ASSAY OFFICE', tall: 0.55, head: 'square' }, { wide: 8.6, storeys: 2, head: 'steps', of: 'front red', sign: 'LAZY ELK SALOON', tall: 0.6, porch: 'gallery', door: 'batwings' }, { wide: 5, head: 'arch', of: 'front white', sign: 'BARBER', tall: 0.5, gap: 0.9 }, { wide: 7.6, head: 'square', of: 'front ochre', sign: 'DRY GOODS & FEED', tall: 0.62 } ] ): Skeleton {
 
 	const total = shops.reduce( ( t, s ) => t + s.wide + ( s.gap ?? 0.1 ), 0 );
 	let x = - total / 2;

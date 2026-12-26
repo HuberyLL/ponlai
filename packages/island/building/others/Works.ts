@@ -43,7 +43,7 @@ const samples = {
 	loghouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'izba', () => logHouse(), { coarse: 2.6 } ),
 	carvedwindow: ( build, numbers, seed ) => piece( build, numbers, seed, 'izba', () => logHouse( { deep: 3, porch: false, gate: false } ), { coarse: 2.4 } ),
 	// ---- a town of the west, about 1880
-	saloon: ( build, numbers, seed ) => piece( build, numbers, seed, 'frontier', () => shop( { wide: 8.6, storeys: 2, head: 'steps', of: 'front red', sign: 'LAZY ELK SALOON', tall: 0.78, porch: 'gallery', door: 'batwings' } ), { coarse: 3 } ),
+	saloon: ( build, numbers, seed ) => piece( build, numbers, seed, 'frontier', () => shop( { wide: 8.6, storeys: 2, head: 'steps', of: 'front red', sign: 'LAZY ELK SALOON', tall: 0.6, porch: 'gallery', door: 'batwings' } ), { coarse: 3 } ),
 	batwings: ( build, numbers, seed ) => piece( build, numbers, seed, 'frontier', () => shop( { wide: 6, deep: 5, head: 'arch', of: 'front ochre', sign: 'SALOON', tall: 0.56, door: 'batwings' } ), { coarse: 1.8 } ),
 	boardstreet: ( build, numbers, seed ) => piece( build, numbers, seed, 'frontier', () => street(), { coarse: 5 } ),
 	gambrelbarn: ( build, numbers, seed ) => piece( build, numbers, seed, 'ironroofed', () => barn(), { coarse: 3.4, age: 0.5 } ),
@@ -68,9 +68,9 @@ const samples = {
 	chevrons: ( build, numbers, seed ) => piece( build, numbers, seed, 'drystone', () => bones( { walls: [ length( 'drystone', 4.4, 0, 1.5, 1.1 ), length( 'chevron', 4.4, 1.5, 2.1, 1.04, 0.03 ), length( 'core', 4.4, 1.5, 2.1, 0.6, 0.25 ), length( 'drystone head', 4.4, 2.1, 2.5, 1.1 ) ] } ), { age: 0.7 } ),
 	// ---- Korea. The hall of the throne, Gyeongbokgung: five bays by five, 30 by 21 m, 22.5 m high without its terraces
 	tiledhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'hanok', () => tiledHouse(), { coarse: 3.6 } ),
-	netroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'choga', () => strawHouse( { bays: [ 2.5, 2.5 ] } ), { coarse: 3.4 } ),
+	netroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'choga', () => strawHouse( { bays: [ 2.5, 2.5 ] } ), { coarse: 3.9 } ),
 	strawhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'choga', () => farmYard(), { coarse: 3.6 } ),
-	thronehall: ( build, numbers, seed ) => piece( build, numbers, seed, 'throne', () => throneHall(), { coarse: 11, age: 0.2 } ),
-	walledlane: ( build, numbers, seed ) => piece( build, numbers, seed, 'hanok', () => villageLane(), { coarse: 4.4 } ),
+	thronehall: ( build, numbers, seed ) => piece( build, numbers, seed, 'throne', () => throneHall(), { coarse: 14, age: 0.2 } ),
+	walledlane: ( build, numbers, seed ) => piece( build, numbers, seed, 'hanok', () => villageLane(), { coarse: 5 } ),
 } as const satisfies Record<string, Sample<typeof OTHERS_WORKS>>;
 export const OTHERS_WORK_SAMPLES: Readonly<Record<keyof typeof samples, Sample<typeof OTHERS_WORKS>>> = samples;

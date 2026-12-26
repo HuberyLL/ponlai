@@ -5,7 +5,7 @@
 // last: tiles, slates of stone, shingles; squared stones that lie flush climb a spire in the same way. Hollow
 // tiles run in rows from the eave to the ridge. Straw hangs in tufts from every lath and is cut off along the
 // eave. What closes the edges is told apart: a ridge and hips, boards along a gable and an eave.
-import { type Block, type Bundle, type Cane, type Carved, type Form, type Log, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
+import { type Block, type Bundle, type Cane, type Carved, type Form, type Log, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, reachAt, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, from, jog, plain as bar, spot, timber, tooThin, way } from '../Laying.ts';
 import { sharp } from '../Making.ts';
@@ -190,6 +190,34 @@ function strewn( s: Structure, side: Side, of: Thatch, off: number, from = 0, si
 		}
 
 	}
+
+}
+/**
+ * How high over the rafters' bed the straw of a side ends, at any place ( a, d ) of it, for what lies on it. A tuft
+ * runs straight from its head on the laths down and out to its butts, and the highest of those that pass over a
+ * place is its surface: it swells where the roof grows steeper below, and thins out toward the ridge and the
+ * hips, where there are no more heads above.
+ */
+export function strawTop( side: Side, { of, ridge, band, high = 0.8 }: Straw, rafter: number ): ( a: number, d: number ) => number {
+
+	const { long: all, upAt } = slopeOf( side ), rise = heightOf( side.rise ), pitch = ( d: number, e = 0.01 ) => Math.atan( ( rise( d + e ) - rise( d - e ) ) / ( 2 * e ) ), second = rafter + high * of.thick / Math.cos( pitch( side.top - 0.05, 0.05 ) );
+	const over = ( { thick, tuft }: Thatch, bed: number, d: number, last: number ): number => {
+
+		const whole = tuft.length[ 1 ], lean = Math.asin( Math.min( 0.6, thick / whole ) ), n = 24;
+		let most = - Infinity;
+		// (how far out it reaches goes by its own pitch, not by the way down the roof, which may bend)
+		for ( let i = 0; i <= n; i ++ ) { const h = Math.min( last, d + whole * i / n ), p = pitch( h ); if ( h - d <= whole * Math.cos( p - lean ) ) most = Math.max( most, rise( h ) + bed + ( 0.02 + tuft.held[ 0 ] ) / Math.cos( p ) - ( h - d ) * Math.tan( p - lean ) ); }
+		return most - rise( d );
+
+	};
+	return ( a, d ) => {
+
+		// (the last head over this place: at the ridge, or where the hip comes to it)
+		let last = side.top;
+		if ( Math.abs( a ) > reachAt( side, a < 0 ? 0 : 1, last ) ) { let low = d; for ( let k = 0; k < 24; k ++ ) { const m = ( low + last ) / 2; if ( Math.abs( a ) > reachAt( side, a < 0 ? 0 : 1, m ) ) last = m; else low = m; } }
+		return Math.max( over( of, rafter, d, last ), upAt( d ) > all - band ? over( ridge, second, d, last ) : 0 );
+
+	};
 
 }
 /** Grass on a side, thicker where it is wet, bent down the slope by its own weight. */

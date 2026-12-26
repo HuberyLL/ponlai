@@ -74,7 +74,7 @@ export function shellHouse( { radius: R = 3.1, high = 8.8, at = [ 0, 0 ], door =
 
 	const [ x, z ] = at, vault: Vault = { of: 'mud shell', as: 'dome', corners: box( 2 * R, 2 * R, at ), spring: 0, rise: high, thick: 0.02, line: SHELL.map( ( [ r, y ] ): Point => [ r * R, y * high ] ), seen: 'outside' }, a = door * Math.PI / 180, turned = ( s: Skeleton ) => moved( s, [ x, 0, z ], a );
 	// (a porch of the same mud no deeper than the wall is thick: jambs, a round head, a lip all round; within it is dark)
-	return together( bones( { vaults: [ vault ], posts: [ tipped( [ x, high - 0.03, z ], 0.26, 'rim' ) ] } ), turned( bones( { posts: [ { of: 'keyhole', foot: [ 0, 0, R - 0.24 ], head: [ 0, 1.9, R - 0.24 ], radius: 0.06, corner: false, way: [ 1, 0, 0 ] } ] } ) ) );
+	return together( bones( { vaults: [ vault ], posts: [ tipped( [ x, high - 0.03, z ], 0.26, 'rim' ) ] } ), turned( bones( { posts: [ 'keyhole', 'keyhole dark' ].map( ( of ) => ( { of, foot: [ 0, 0, R - 0.24 ], head: [ 0, 1.9, R - 0.24 ], radius: 0.06, corner: false, way: [ 1, 0, 0 ] } ) ) } ) ) );
 
 }
 /** A family's shells round a yard, a low wall between them. */

@@ -11,6 +11,7 @@ import { type DesertKit, erected } from '../desert/Building.ts';
 import { isFar, keyed } from '../desert/Fields.ts';
 import { type HouseKit, housed } from '../china/Building.ts';
 import type { By } from '../europe/Building.ts';
+import { strawTop } from '../europe/Coverings.ts';
 import { type Braced, type Lace, type Sash, type Swinging, braced, laced, windowed } from './Windows.ts';
 import { type Net, type Rows, type Shaped, piped, rowsLaid, shapedLaid } from './Rows.ts';
 
@@ -113,14 +114,14 @@ function slanted( s: Structure, name: string, { block: one, rows, lean }: Slante
 }
 
 /** Ropes over a roof, up its slopes and along them. */
-function roofNetted( s: Structure, name: string, { look, thick, apart, off, top = off, aslant }: Net, { sides }: Roof ): void {
+function roofNetted( s: Structure, name: string, { look, thick, apart, off, top = off, aslant, upon }: Net, { sides, rafter }: Roof ): void {
 
 	sides.forEach( ( side, i ) => {
 
-		const lines: Vec[][] = [], tip = tipOf( side ), o = ( d: number ) => off + ( top - off ) * ( d - tip ) / ( side.top - tip ) + 0.4 * thick, half = side.half - ( side.round ? 0 : tip );
+		const lines: Vec[][] = [], tip = tipOf( side ), o = ( d: number ) => off + ( top - off ) * ( d - tip ) / ( side.top - tip ) + 0.4 * thick, half = side.half - ( side.round ? 0 : tip ), straw = upon && strawTop( side, upon, rafter ), over = ( a: number ) => straw ? ( d: number ) => straw( a, d ) + off + 0.4 * thick : o, m = 40;
 		if ( side.round ) return;
-		if ( aslant ) { const deep = side.top - tip; for ( const e of [ - 1, 1 ] ) for ( let a = - half - deep; a < half + deep; a += apart * 1.35 ) { const line: Vec[] = []; for ( let k = 0; k <= 24; k ++ ) { const d = tip + deep * k / 24, x = a + e * deep * k / 24, room = reachAt( side, x < 0 ? 0 : 1, d ) - 0.05, row = Math.abs( x ) < room ? rowOn( side, x, o, d - 1e-3, 0.1, d ) : []; if ( row.length ) line.push( row[ row.length - 1 ] ); } if ( line.length > 2 ) lines.push( line ); } }
-		else { for ( let a = - half + 0.4 * apart; a < half; a += apart ) { const line = rowOn( side, a, o, tip, 0.2 ); if ( line.length > 2 ) lines.push( line ); } for ( let d = tip + 0.35 * apart; d < side.top - 0.1; d += apart ) lines.push( ...levelsOn( side, d, o, 0.3 ).filter( ( l ) => l.length > 2 ) ); }
+		if ( aslant ) { const deep = side.top - tip; for ( const e of [ - 1, 1 ] ) for ( let a = - half - deep; a < half + deep; a += apart * 1.35 ) { const line: Vec[] = []; for ( let k = 0; k <= m; k ++ ) { const d = tip + deep * k / m, x = a + e * deep * k / m, room = reachAt( side, x < 0 ? 0 : 1, d ) - 0.05, row = Math.abs( x ) < room ? rowOn( side, x, over( x ), d - 1e-3, 0.1, d ) : []; if ( row.length ) line.push( row[ row.length - 1 ] ); } if ( line.length > 2 ) lines.push( line ); } }
+		else { for ( let a = - half + 0.4 * apart; a < half; a += apart ) { const line = rowOn( side, a, over( a ), tip, 0.2 ); if ( line.length > 2 ) lines.push( line ); } for ( let d = tip + 0.35 * apart; d < side.top - 0.1; d += apart ) lines.push( ...levelsOn( side, d, over( 0 ), 0.3 ).filter( ( l ) => l.length > 2 ) ); }
 		piped( s, `${ name } ${ i }`, look, lines, thick / 2 );
 
 	} );

@@ -6,12 +6,13 @@
 // what lies on an onion lies on the keel-shaped roof of a gable as well.
 import { type Bundle, type Point, type Structure, type ThinSheet, type Vault, type Vec, growBundle, growPipe, growSheet, vaultOf, wayOf } from '../../../render/building.ts';
 import { keyed } from '../desert/Fields.ts';
+import type { Straw } from '../europe/Coverings.ts';
 import { type CoatedTimber, X, Y, from, jog, seenBy, timber } from '../Laying.ts';
 
 /** Pieces in rows, each row on the head of the one below. `piece`: a shingle by its outline, its foot at 0 and x up, or a tuft; `shows`: how much of a row is seen; `wide`: how broad a piece is. */
 export interface Rows { as: 'rows'; piece: { as: 'shingle'; of: CoatedTimber; line: readonly Point[]; thick: number } | { as: 'tuft'; of: Bundle; thick: number }; long: number; wide: number; shows: number; variants?: number; loose?: number; net?: Net; /** the lowest rows, each a thick skirt whose cut edge stands out over the next: how many, how much of each is seen, how far it leans, radians */ skirt?: { rows: number; shows: number; lean: number } }
 /** Ropes over it both ways, aslant or not. */
-export interface Net { look: ThinSheet; thick: number; apart: number; off: number; /** and at the top, where what it lies on is thinner */ top?: number; aslant?: boolean; /** it begins so far up */ from?: number }
+export interface Net { look: ThinSheet; thick: number; apart: number; off: number; /** and at the top, where what it lies on is thinner */ top?: number; aslant?: boolean; /** it begins so far up */ from?: number; /** the straw of the roof it lies on: `off` is then over the straw and not over the rafters, less than 0 for a rope that presses into it */ upon?: Straw }
 /** What stands out of a coat. `ribs`: so many, that turn round it so often on their way up; `points`: a net of pyramids; `folds`: bands that go up and down; `spears`: long strokes of mud like a V on its head, a blunt finger at the top and two legs that run down past the next two rows, each row over the gaps of the last. */
 export interface Relief { as: 'ribs' | 'points' | 'folds' | 'spears'; /** round it */ count: number; /** on its way up: turns of a rib, rows of the others */ up: number; high: number; wide?: number }
 /** `looks`: by turns for the ribs, the points, the bands. */
