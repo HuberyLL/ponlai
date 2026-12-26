@@ -16,6 +16,7 @@ import { type Cladding, walled } from '../Walled.ts';
 import { type RoofKit, covered } from './Coverings.ts';
 import { type FrameKit, beamed, framedUp, posted } from './Frames.ts';
 import { type Chain, type Group, type Hauled, chained, grouped, hauled } from './Hung.ts';
+import { CORE } from './Masonries.ts';
 import { EUROPE_WOODS } from './Woods.ts';
 import { type OpeningKit, opened } from './Openings.ts';
 
@@ -131,6 +132,6 @@ export function housed( build: Build, bearing: Bearing, seed: number, whole: Swe
 	for ( const [ one, all ] of sorted( house.vaults, ( v ) => named( vaults, v.of, v.as ) ) ) { const s = next( 'vaults' ), { seen = 'inside', ...stones } = one; for ( const v of all ) vaulted( s, v, stones, seen ); }
 	for ( const [ one, all ] of sorted( house.windings, () => named( windings, 'winding' ) ) ) { const s = next( 'windings' ); for ( const w of all ) wound( s, 'winder', one, w ); }
 	for ( const [ one, all ] of sorted( house.roofs, ( r ) => named( roofs, r.of ) ) ) { const s = next( 'roofs' ); for ( const r of all ) covered( s, r, one ); }
-	old?.settled( build, bearing, seed * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] } );
+	old?.settled( build, bearing, seed * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] }, CORE );
 
 }

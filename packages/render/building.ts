@@ -18,7 +18,7 @@ export { type Paint, type Point, type Stroke, doubled, laid, ringed } from './bu
 export type { Carving, Form, Placed } from './building/Form.ts';
 export { Heap } from './building/Heap.ts';
 export { type Nail, type Strap, growHook, growNail, growStrap } from './building/Iron.ts';
-export { type Lashing, type Standing, feel, marksIn, tieCrossing, tieHead } from './building/Lashing.ts';
+export { type Lashing, type Standing, evenLog, feel, marksIn, tieCrossing, tieHead } from './building/Lashing.ts';
 export { type Log, type Shaped, growLog, shapeLog } from './building/Log.ts';
 export { type Mat, weaveMat } from './building/Mat.ts';
 export { type MatWall, matWall } from './building/MatWall.ts';

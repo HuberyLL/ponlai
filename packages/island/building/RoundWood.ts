@@ -4,14 +4,14 @@
 //
 // They follow the same lines as any other wall of a skeleton, open where it opens and end where its head is, so
 // a list may take them wherever it might have said brick.
-import { type Bar, type Block, type Bundle, type Cane, type Carved, type Coat, type Log, type Point, type Post, type Rail, type Structure, type Vec, type Wall, growBundle, growCoat, growLog, headAt, straightened } from '../../render/building.ts';
+import { type Bar, type Block, type Bundle, type Cane, type Carved, type Coat, type Lashing, type Log, type Point, type Post, type Rail, type Structure, type Vec, type Wall, evenLog, growBundle, growCoat, growLog, headAt, straightened, tieCrossing } from '../../render/building.ts';
 import { noise3 } from '../../render/data.ts';
-import { type Plane, Y, block, carved, from, jog, seenBy, woven } from './Laying.ts';
+import { type Plane, Y, block, carved, from, headOf, jog, seenBy, woven } from './Laying.ts';
 
 /** Logs that lie: how much of its thickness each is higher than the last, how far they go on past the corner; what is in the joints: a strip of clay or moss, and tufts that hang out of it. `up`: how a joint's strip stands, half its height and how far out of the wall's middle its face is, metres. */
 export interface Logged { as: 'logs'; log: Log; lies: number; past: number; joint?: { of: Omit<Carved, 'form'>; half: number; out: number }; tuft?: { of: Bundle; apart: number } }
 /** Trunks that stand: how far apart they are, a share of their thickness, how unlike in height, metres; the poles that hold them together behind. */
-export interface Paled { as: 'pales'; pale: Log; apart: number; differ: number; rail?: { of: Log; at: readonly number[] } }
+export interface Paled { as: 'pales'; pale: Log; apart: number; differ: number; rail?: { of: Log; at: readonly number[]; /** what binds every other trunk to it */ tied?: Lashing } }
 /** Rods woven round stakes between posts no further apart than `every`: how far the posts go on over the wall's head; what is laid on them, on both sides or in front alone, and how much of that has come off, 0 to 1. */
 export interface Hurdled { as: 'hurdles'; post: Log; every: number; over: number; woven: { of: Cane; apart: number; stake: number; rod: readonly [ number, number ] }; daub?: { of: Coat; within: Block; bare: number; both?: boolean } }
 export type RoundWall = Logged | Paled | Hurdled;
@@ -21,7 +21,6 @@ export interface PoleRail { as: 'poles'; stake: Log; pole: Log; every: number; p
 const step = ( v: number, by: number ) => Math.round( v / by ) * by, tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, near = ( a: Vec, b: Vec ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 2 ] - b[ 2 ] ) < 0.03, mean = ( log: Log ) => ( log.radius[ 0 ] + log.radius[ 1 ] ) / 2;
 const flatWalls = ( walls: readonly Wall[], most: number ): Wall[] => walls.flatMap( ( w ) => w.about ? straightened( w, most, most ).map( ( q ) => ( { ...w, ...q, about: undefined, posts: undefined } as Wall ) ) : [ w ] );
 const wayOf = ( { from: a, to: b }: Pick<Wall, 'from' | 'to'> ): { long: number; along: Vec } => { const long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ); return { long, along: [ ( b[ 0 ] - a[ 0 ] ) / long, 0, ( b[ 2 ] - a[ 2 ] ) / long ] }; };
-const headOf = ( { head, rise = 0 }: { head: number; rise?: number } ) => head + 0.75 * rise;
 
 /** A stem of the kind `n` from its foot at one place to its top at another, as thick as `r` says if it does. Its length is rounded and the rest shared between its ends. */
 export function stem( s: Structure, name: string, n: Log, a: Vec, b: Vec, { r, variants = 3, up = Y, older = jog( s, 0.12 ), round = 0.1, held = 0.5 }: { r?: number; variants?: number; up?: Vec; older?: number; round?: number; /** which of its ends is just where it was asked for: 0 its foot, 1 its top */ held?: number } = {} ): void {
@@ -96,6 +95,14 @@ function logged( s: Structure, all: readonly Wall[], { log, lies, past, joint, t
 
 }
 
+/** A rope round two stems where they cross: `at`, where they touch, the first along `along`, the second lying on the side `out` of it. */
+function tied( s: Structure, tie: Lashing, at: Vec, along: Vec, out: Vec, first: number, second: number ): void {
+
+	const [ R, r ] = [ first, second ].map( ( v ) => step( v, 0.02 ) ), rope = seenBy( s, tie.rope );
+	s.place( s.kind( 'lashing', [ R, r ], 4, ( mesh, own ) => tieCrossing( mesh, { ...tie, rope }, [ evenLog( [ - 0.4, - R, 0 ], [ 1, 0, 0 ], Y, 0.8, R ), evenLog( [ 0, r, - 0.4 ], [ 0, 0, 1 ], Y, 0.8, r ) ], R, r, [ 0, 0, 1 ], own ), rope ), at, along, out, { older: jog( s, 0.3 ) } );
+
+}
+
 function paled( s: Structure, all: readonly Wall[], { pale, apart, differ, rail }: Paled ): void {
 
 	const r = mean( pale ), sunk = 0.35;
@@ -113,6 +120,7 @@ function paled( s: Structure, all: readonly Wall[], { pale, apart, differ, rail 
 		if ( rail ) for ( const y of rail.at ) {
 
 			const o = - r - mean( rail.of ), gaps = ( w.holes ?? [] ).filter( ( h ) => y > h.foot - 0.1 && y < headOf( h ) + 0.1 ).map( ( h ) => [ h.at - h.wide / 2, h.at + h.wide / 2 ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] ), starts = [ - 0.1, ...gaps.map( ( g ) => g[ 1 ] ) ], ends = [ ...gaps.map( ( g ) => g[ 0 ] ), long + 0.1 ];
+			if ( rail.tied ) for ( let k = 0; k < count; k += 2 ) { const x = ( k + 0.5 ) * long / count; if ( ! gaps.some( ( [ a, b ] ) => x > a - r && x < b + r ) ) tied( s, rail.tied, at( x, y, - r ), along, w.out, mean( rail.of ), r ); }
 			starts.forEach( ( a, i ) => { for ( let x = a; x < ends[ i ] - 0.3; ) { const l = Math.min( 4.2 + jog( s, 0.6 ), ends[ i ] - x ); stem( s, 'pole', rail.of, at( x, y + jog( s, 0.03 ), o ), at( x + l, y + jog( s, 0.03 ), o ), { round: 0.2 } ); x += Math.max( 0.3, l - 0.25 ); } } );
 
 		}

@@ -5,9 +5,11 @@
 // What becomes of a place is worked out from the skeleton ( packages/render/building/plan/Decay.ts ); here each
 // piece is asked what it is, since a tile goes long before the rafter it hung on and plaster before the post
 // beside it. A piece is looked at where it was first put, so what stands in a ruin is what stood in the house.
-import { Aging, type Asked, type Bearing, type Build, type Decay, type Fate, type PieceLine, type Skeleton, type Vec, acrossOf, onSide, tipOf } from '../../render/building.ts';
-import { type CoatedTimber, Y, from, jog, timber } from './Laying.ts';
+import { Aging, type Asked, type Bearing, type Build, type Decay, type Fate, type PieceLine, type Skeleton, type Vec, acrossOf, growCarved, onSide, tipOf } from '../../render/building.ts';
+import { noise3 } from '../../render/data.ts';
+import { type CoatedTimber, Y, from, headOf, jog, seenBy, timber } from './Laying.ts';
 import { type Propped, propped } from './Propped.ts';
+import { type Rough, roughStone } from './Rubble.ts';
 
 /** The sorts of things in a skeleton, as a list of materials names them. */
 export type Sort = 'walls' | 'copings' | 'openings' | 'corbels' | 'bands' | 'slopes' | 'posts' | 'bars' | 'floors' | 'flights' | 'rails' | 'vaults' | 'windings' | 'roofs' | 'grounds';
@@ -70,8 +72,8 @@ export interface Aged {
 	aging: Aging;
 	/** what everything of one sort in it bears */
 	bearing( bearing: Bearing, sort: Sort ): Bearing;
-	/** what lies where it has fallen, and the boards over what is left open: asked for when everything else has been laid */
-	settled( build: Build, bearing: Bearing, seed: number, boards: CoatedTimber ): void;
+	/** what lies where it has fallen, the rough middle of its broken walls and the boards over what is left open: asked for when everything else has been laid */
+	settled( build: Build, bearing: Bearing, seed: number, boards: CoatedTimber, core: Rough ): void;
 }
 
 /** What time does to a house. */
@@ -132,9 +134,9 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 		return stays( line, role, size, last( along || off ? { ...now, at: from( now.at, now.x, - along, now.y, - off ) } : now ) );
 
 	};
-	return { aging, bearing: ( bearing, sort ) => ( { ...bearing, fate: fateOf( sort, bearing.fate ) } ), settled: ( build, bearing, own, boards ) => {
+	return { aging, bearing: ( bearing, sort ) => ( { ...bearing, fate: fateOf( sort, bearing.fate ) } ), settled: ( build, bearing, own, boards, core ) => {
 
-		if ( fallen && lost.length ) heaped( build, bearing, own, house, aging, lost, carried, unpropped( build, house, aging, lost, kept, openingAt ) );
+		if ( fallen && lost.length ) heaped( build, bearing, own, house, aging, lost, carried, unpropped( build, house, aging, lost, kept, openingAt ), core );
 		if ( mended ) boarded( build, bearing, own + 1, house, aging, gone, carried, boards );
 
 	} };
@@ -168,20 +170,30 @@ function unpropped( build: Build, house: Skeleton, aging: Aging, lost: Lost[], k
 }
 
 /** What has come down: the rough middle of a wall where it broke, what lies at its foot, and the timbers that fell between. */
-function heaped( build: Build, bearing: Bearing, seed: number, house: Skeleton, aging: Aging, lost: readonly Lost[], carried: ( line: PieceLine ) => PieceLine, held: ( at: Vec ) => boolean ): void {
+function heaped( build: Build, bearing: Bearing, seed: number, house: Skeleton, aging: Aging, lost: readonly Lost[], carried: ( line: PieceLine ) => PieceLine, held: ( at: Vec ) => boolean, core: Rough ): void {
 
-	const top = build.structure( { ...bearing, fate: ( line, part ) => { const now = carried( line ); return bearing.fate ? bearing.fate( now, part ) : now; } }, seed ), below = build.structure( bearing, seed + 7 ), rng = below.rng, stones = lost.filter( ( { role, size: [ l, h, w ], bound } ) => ! bound && role === 'stone' && l > 0.09 && l < 0.75 && h > 0.05 && w > 0.06 ), any = ( s: typeof top ) => stones[ Math.floor( s.rng() * stones.length ) ];
-	// ---- between its two faces a thick wall is filled with whatever stones were left over
-	if ( stones.length > 20 ) for ( const w of house.walls ) {
+	const top = build.structure( { ...bearing, fate: ( line, part ) => { const now = carried( line ); return bearing.fate ? bearing.fate( now, part ) : now; } }, seed ), below = build.structure( bearing, seed + 7 ), rng = below.rng, lumps = [ [ 0.34, 0.13 ], [ 0.28, 0.16 ], [ 0.24, 0.1 ], [ 0.3, 0.11 ], [ 0.2, 0.12 ], [ 0.26, 0.14 ] ].map( ( [ l, h ] ) => seenBy( top, { size: [ l, h, 0.21 ], fine: core.stone.fine, core } ) );
+	// ---- between its two faces a thick wall is rubble thrown into lime: it stands a little longer than they do, and shows where it broke
+	const lump = ( at: Vec ): void => {
 
-		const turn = w.about?.turn ?? 0, r = w.about ? Math.hypot( w.from[ 0 ] - w.about.at[ 0 ], w.from[ 2 ] - w.about.at[ 1 ] ) : 0, long = w.about ? Math.abs( turn ) * r : Math.hypot( w.to[ 0 ] - w.from[ 0 ], w.to[ 2 ] - w.from[ 2 ] ), rows = Math.round( ( w.thick - 0.32 ) / 0.24 ), high = Math.max( ...w.head.map( ( [ , h ] ) => h ) );
+		const of = lumps[ Math.floor( top.rng() * lumps.length ) ], l = of.size[ 0 ] / 2, h = of.size[ 1 ] / 2, tip = top.rng() * 6.3;
+		top.place( top.kind( 'core stone', of.size, 3, ( mesh, own ) => growCarved( mesh, { ...roughStone( core, [ [ - l, - h ], [ l, - 0.9 * h ], [ 0.92 * l, h ], [ - 0.95 * l, 0.94 * h ] ], of.size[ 2 ], own ), fine: of.fine }, own ), of ), at, [ Math.cos( tip ), jog( top, 0.3 ), Math.sin( tip ) ], [ jog( top, 0.35 ), 1, jog( top, 0.35 ) ], { older: 0.2 + jog( top, 0.25 ) } );
+
+	};
+	if ( lost.some( ( { role } ) => role === 'stone' ) ) for ( const w of house.walls ) {
+
+		const turn = w.about?.turn ?? 0, r = w.about ? Math.hypot( w.from[ 0 ] - w.about.at[ 0 ], w.from[ 2 ] - w.about.at[ 1 ] ) : 0, long = w.about ? Math.abs( turn ) * r : Math.hypot( w.to[ 0 ] - w.from[ 0 ], w.to[ 2 ] - w.from[ 2 ] ), rows = Math.round( ( w.thick - 0.4 ) / 0.2 ), high = Math.max( ...w.head.map( ( [ , h ] ) => h ) );
 		if ( rows < 1 || long < 0.3 ) continue;
-		for ( let s = 0.1; s < long; s += 0.21 ) for ( let k = 0; k < rows; k ++ ) {
+		for ( let s = 0.1; s < long; s += 0.2 ) for ( let k = 0; k < rows; k ++ ) {
 
 			const a = w.about ? turn * s / long : 0, u = w.about ? w.from[ 0 ] - w.about.at[ 0 ] : 0, v = w.about ? w.from[ 2 ] - w.about.at[ 1 ] : 0, mid: Vec = w.about ? [ w.about.at[ 0 ] + u * Math.cos( a ) - v * Math.sin( a ), 0, w.about.at[ 1 ] + u * Math.sin( a ) + v * Math.cos( a ) ] : [ w.from[ 0 ] + ( w.to[ 0 ] - w.from[ 0 ] ) * s / long, 0, w.from[ 2 ] + ( w.to[ 2 ] - w.from[ 2 ] ) * s / long ];
-			const out: Vec = w.about ? [ ( mid[ 0 ] - w.about.at[ 0 ] ) / r, 0, ( mid[ 2 ] - w.about.at[ 1 ] ) / r ] : [ ( w.to[ 2 ] - w.from[ 2 ] ) / long, 0, - ( w.to[ 0 ] - w.from[ 0 ] ) / long ], off = ( ( k + 0.5 ) / rows - 0.5 ) * ( w.thick - 0.3 ) + jog( top, 0.05 ), x = mid[ 0 ] + out[ 0 ] * off, z = mid[ 2 ] + out[ 2 ] * off, y = aging.standing( x, z ), one = any( top ), tip = top.rng() * 6.3;
-			if ( ! ( y < w.from[ 1 ] + high - 0.2 ) || y < w.from[ 1 ] + 0.05 || ! held( [ x, y, z ] ) ) continue;
-			top.place( one.line.kind, [ x, y - 0.06 - 0.09 * top.rng(), z ], [ Math.cos( tip ), jog( top, 0.45 ), Math.sin( tip ) ], [ jog( top, 0.5 ), 1, jog( top, 0.5 ) ], { older: 0.15 + jog( top, 0.2 ) } );
+			const out: Vec = w.about ? [ ( mid[ 0 ] - w.about.at[ 0 ] ) / r, 0, ( mid[ 2 ] - w.about.at[ 1 ] ) / r ] : [ ( w.to[ 2 ] - w.from[ 2 ] ) / long, 0, - ( w.to[ 0 ] - w.from[ 0 ] ) / long ], t = ( k + 0.5 ) / rows - 0.5, off = t * ( w.thick - 0.46 ) + jog( top, 0.04 ), x = mid[ 0 ] + out[ 0 ] * off, z = mid[ 2 ] + out[ 2 ] * off, whole = w.from[ 1 ] + high - 0.2, y = Math.min( whole, aging.standing( x, z ) );
+			const beside = [ - 0.55, - 0.3, 0.3, 0.55 ].filter( ( d ) => s + d > 0 && s + d < long ).map( ( d ) => Math.min( whole, aging.standing( x - out[ 2 ] * d, z + out[ 0 ] * d ) ) );
+			if ( Math.min( y, ...beside ) >= whole || y < w.from[ 1 ] + 0.05 ) continue;
+			// (from the lowest place beside it, where its end is open, up to over its faces)
+			const low = Math.max( w.from[ 1 ] + 0.05, Math.min( y, ...beside, ...[ - 0.5, 0.5 ].map( ( d ) => aging.standing( mid[ 0 ] + out[ 0 ] * d * w.thick, mid[ 2 ] + out[ 2 ] * d * w.thick ) ) ) - 0.3 ), crown = Math.min( y, beside.reduce( ( a, b ) => a + b, 0.2 ) / Math.max( 1, beside.length ) ), over = ( y < whole ? 0.75 : 0 ) * ( 1 - 1.7 * Math.abs( t ) ) * Math.max( 0.25, 0.6 + noise3( 1.3 * x, 0.7 * y, 1.3 * z ) );
+			if ( y < whole && ! held( [ x, low, z ] ) && ! held( [ x, y, z ] ) ) continue;
+			for ( let v = low; v < crown + over; v += 0.14 ) if ( ! w.holes?.some( ( h ) => Math.abs( s - h.at ) < h.wide / 2 + 0.1 && v > w.from[ 1 ] + h.foot - 0.1 && v < w.from[ 1 ] + headOf( h ) + 0.1 ) ) lump( [ x + jog( top, 0.05 ), v, z + jog( top, 0.05 ) ] );
 
 		}
 

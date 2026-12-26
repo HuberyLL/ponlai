@@ -5,11 +5,12 @@
 // last: tiles, slates of stone, shingles; squared stones that lie flush climb a spire in the same way. Hollow
 // tiles run in rows from the eave to the ridge. Straw hangs in tufts from every lath and is cut off along the
 // eave. What closes the edges is told apart: a ridge and hips, boards along a gable and an eave.
-import { type Block, type Bundle, type Cane, type Carved, type Form, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
+import { type Block, type Bundle, type Cane, type Carved, type Form, type Log, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, jog, spot, timber, way } from '../Laying.ts';
 import { sharp } from '../Making.ts';
 import { type PitchedKit, pitched } from '../Pitched.ts';
+import { stem } from '../RoundWood.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
 import { clipped } from './Stones.ts';
 
@@ -33,7 +34,7 @@ export interface Scales {
 }
 /** Hollow tiles in pairs, one on its back and one over two of them. */
 export interface Hollow { as: 'hollow'; nun: Omit<Carved, 'form'>; monk: Omit<Carved, 'form'>; fill: Omit<Carved, 'form'>; pair: { long: number; shown: number; apart: number; nun: { low: number; high: number; arc: number }; monk: { low: number; high: number }; thick: number; lifted: number } }
-export interface Straw { as: 'straw'; of: Thatch; ridge: Thatch; hazel: Cane; /** how far down the ridge's own band comes */ band: number }
+export interface Straw { as: 'straw'; of: Thatch; ridge: Thatch; hazel: Cane; /** how far down the ridge's own band comes */ band: number; /** pairs of sticks that cross over the ridge and weigh it down: how long, how far apart */ riders?: { of: Log; long: number; apart: number } }
 /** Sods cut from a meadow, laid like stones on their backs or their bellies, and what goes on growing on them: so many tufts to a metre each way, one wetter place greener than the next. */
 export interface Turf { as: 'turf'; sods: Scales; grass: Bundle; apart: number }
 /** What covers a crest: two wings to the roof's own pitch, or a round back; `leg`: how broad a wing is, or its radius. */
@@ -266,6 +267,21 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 				// (a roll of straw lies along the ridge under the band)
 				const lift = rafter + 0.55 * cover.of.thick / Math.cos( p ), tuft = cover.ridge.tuft;
 				strung( s, line.map( ( v ): Vec => [ v[ 0 ], v[ 1 ] + lift, v[ 2 ] ] ), Y, ( [ - 0.09, 0, 0.09 ] ).map( ( beside, k ) => ( { unit: () => s.kind( 'roll', [], 4, ( mesh, own ) => growBundle( mesh, { ...tuft, held: [ 0.13, 0.12 ], foot: [ 0.13, 0.12 ], tips: [ 0.14, 0.12 ], hangs: 0, bevel: 0, stalks: 700 }, own ), tuft ), long: 0.62, over: k === 1 ? 0.13 : 0, beside, centred: false, loose: [ 0.03, 0.01, 0.01, 0.02, 3, 0.1 ] } ) ) );
+				if ( ! cover.riders ) continue;
+				const { of, long, apart } = cover.riders, r = 0.03, on = rafter + ( 0.95 * cover.of.thick + 1.3 * cover.ridge.thick + r ) / Math.cos( p );
+				for ( let k = 1, next = 0.4 * apart; k < line.length; k ++ ) {
+
+					const a = line[ k - 1 ], d = less( line[ k ], a ), whole = Math.hypot( ...d ), w = unit( d );
+					for ( ; next < whole; next += apart ) for ( const e of [ - 1, 1 ] ) {
+
+						// (it lies on the straw of its own side and stands out over the other)
+						const t = next + 1.1 * e * r + jog( s, 0.04 ), up: Vec = [ - e * w[ 2 ] * Math.cos( p ), Math.sin( p ), e * w[ 0 ] * Math.cos( p ) ], top = [ 0, 1, 2 ].map( ( i ) => a[ i ] + w[ i ] * t + ( i === 1 ? on : 0 ) ) as Vec, out = 0.3 + jog( s, 0.07 );
+						stem( s, 'rider', of, [ 0, 1, 2 ].map( ( i ) => top[ i ] - up[ i ] * ( long - 0.3 ) ) as Vec, [ 0, 1, 2 ].map( ( i ) => top[ i ] + up[ i ] * out ) as Vec, { r, variants: 4, up: w } );
+
+					}
+					next -= whole;
+
+				}
 
 			} else if ( crest ) crested( s, 'ridge tile', crest, over, p );
 

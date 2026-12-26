@@ -2,8 +2,8 @@
 // houses of the north, what is built at the water's edge. None of them needs a mason.
 //
 // A list says what they are of ( logs, hazel and clay, boards ), these say only where a wall or a trunk stands.
-import { type Bar, type Corner, type Opens, type Post, type Roofing, type Skeleton, type Swelled, type Vec, bones, box, carried, evenly, moved, roofed, together } from '../../../render/building.ts';
-import { opens, pitched } from './Houses.ts';
+import { type Bar, type Corner, type Opens, type Post, type Roofing, type Skeleton, type Swelled, type Vec, bones, box, carried, evenly, married, moved, roofed, together } from '../../../render/building.ts';
+import { across, opens, pitched } from './Houses.ts';
 
 const DEG = Math.PI / 180;
 /** A trunk that stands, one that lies. */
@@ -63,16 +63,18 @@ export function barrack( { side = 4, high = 4.2, pitch = 42, rails = 3 }: { side
 
 // ---- the north
 
-/** A long house whose walls swell like the sides of a ship, props leaning against them, a door toward one end in either side, a hole for the smoke. `wide`: at its ends; `swells`: how much wider it is in the middle, a share. */
-export function longhouse( { long = 19, wide = 5, swells = 0.3, high = 1.75, pitch = 47, every = 2.1, doors = [ 0.2 ], thick = 0.24, eave = 0.45 }: { long?: number; wide?: number; swells?: number; high?: number; pitch?: number; every?: number; doors?: readonly number[]; thick?: number; eave?: number } = {} ): Swelled {
+/** A long house whose walls swell like the sides of a ship, props leaning against them, a door toward one end in either side, a hole for the smoke. `wide`: at its ends; `swells`: how much wider it is in the middle, a share. `porch`: how far a small gable stands out before the door, where the roof comes down too low to walk in under it. */
+export function longhouse( { long = 19, wide = 5, swells = 0.3, high = 1.75, pitch = 47, every = 2.1, doors = [ 0.2 ], thick = 0.24, eave = 0.45, porch = 0, props = true }: { long?: number; wide?: number; swells?: number; high?: number; pitch?: number; every?: number; doors?: readonly number[]; thick?: number; eave?: number; porch?: number; props?: boolean } = {} ): Swelled {
 
 	const half = long / 2, at = doors.map( ( t ) => t * long ), n = Math.round( long / every ), xs = evenly( n + 1, long, 0.5 ).filter( ( x ) => at.every( ( d ) => Math.abs( x - d ) > 0.85 ) ), rows = evenly( Math.round( long / 3.2 ), long, 1.9 );
-	const main = carried( { on: box( long, wide ), of: 'wall', thick, storeys: [ { high, opens: [ [ opens( 'housedoor', at, 1.05, 0, high - 0.12 ) ], undefined, [ opens( 'housedoor', long - at[ 0 ], 1.05, 0, high - 0.12 ) ] ] } ], roof: pitched( { as: 'gables', over: 0.4 }, pitch, eave, { cover: 0.16, rafter: 0.12, purlins: [ 0.5 * wide / 2 ], purlin: 0.17 } ), gable: { of: 'gable', opens: [ opens( 'bare', wide / 2, 0.5, 0.5 * wide * Math.tan( pitch * DEG ) - 1.35, 0.5 ) ] } } );
+	const main = carried( { on: box( long, wide ), of: 'wall', thick, storeys: [ { high, opens: [ [ opens( porch ? 'bare' : 'housedoor', at, 1.05, 0, high - 0.12 ) ], undefined, porch ? undefined : [ opens( 'housedoor', long - at[ 0 ], 1.05, 0, high - 0.12 ) ] ] } ], roof: pitched( { as: 'gables', over: 0.4 }, pitch, eave, { cover: 0.16, rafter: 0.12, purlins: [ 0.5 * wide / 2 ], purlin: 0.17 } ), gable: { of: 'gable', opens: [ opens( 'bare', wide / 2, 0.5, 0.5 * wide * Math.tan( pitch * DEG ) - 1.35, 0.5 ) ] } } );
 	const inner = 0.24 * wide, up = high + ( wide / 2 - inner ) * Math.tan( pitch * DEG ) - 0.2;
 	// (in the middle the roof is carried by two rows of posts, and the thrust on the walls by props without)
-	return { ...together( main, bones( {
+	// (its ridge runs back until the great roof has swallowed it)
+	const small = porch ? doors.map( ( t ) => across( [ t * long - half, wide / 2 + porch ], 0, 1.7, porch + Math.min( 0.48 * wide, ( 3.35 - high ) / Math.tan( pitch * DEG ) ), 1.95, { pitch: 52, eave: 0.2, rafter: 0.1, cover: 0.12 }, { front: [], storeys: [ { high: 1.95, opens: [ [ opens( 'housedoor', 0.85, 1, 0, 1.8 ) ] ] } ] } ) ) : [];
+	return { ...together( porch ? married( main, ...small ) : main, bones( {
 		posts: rows.flatMap( ( x ) => [ - 1, 1 ].map( ( e ) => upright( x - half, e * inner, 0, up - 0.02, 0.12 ) ) ),
-		bars: [ ...rows.map( ( x ): Bar => ( { ...laid( [ x - half, up - 0.4, - inner - 0.2 ], [ x - half, up - 0.4, inner + 0.2 ], 0.16 ) } ) ), ...xs.flatMap( ( x ) => [ - 1, 1 ].filter( ( e ) => e > 0 || at.every( ( d ) => Math.abs( long - x - d ) > 0.85 ) ).map( ( e ): Bar => ( { ...laid( [ x - half, - 0.15, e * ( wide / 2 + 0.75 ) ], [ x - half, high - 0.25, e * ( wide / 2 + 0.07 ) ], 0.15 ), as: 'strut' } ) ) ) ],
+		bars: [ ...rows.map( ( x ): Bar => ( { ...laid( [ x - half, up - 0.4, - inner - 0.2 ], [ x - half, up - 0.4, inner + 0.2 ], 0.16 ) } ) ), ...( props ? xs : [] ).flatMap( ( x ) => [ - 1, 1 ].filter( ( e ) => e > 0 || at.every( ( d ) => Math.abs( long - x - d ) > 0.85 ) ).map( ( e ): Bar => ( { ...laid( [ x - half, - 0.15, e * ( wide / 2 + 0.75 ) ], [ x - half, high - 0.25, e * ( wide / 2 + 0.07 ) ], 0.15 ), as: 'strut' } ) ) ) ],
 	} ) ), swells: { half, by: swells, from: high } };
 
 }

@@ -8,6 +8,8 @@ export type Sample<Numbers> = ( build: Build, numbers: Numbers, seed: number ) =
 export const X: Vec = [ 1, 0, 0 ], Y: Vec = [ 0, 1, 0 ], Z: Vec = [ 0, 0, 1 ];
 /** As far as `far` to either side, by chance. */
 export const jog = ( s: Structure, far: number ) => far * ( s.rng() - 0.5 ) * 2;
+/** How high above the foot of its wall an opening leaves the wall whole again. */
+export const headOf = ( { head, rise = 0 }: { head: number; rise?: number } ) => head + 0.75 * rise;
 /** `a` + `b` * k + `c` * l */
 export const from = ( a: Readonly<Vec>, b: Readonly<Vec>, k: number, c: Readonly<Vec> = X, l = 0 ): Vec => [ a[ 0 ] + b[ 0 ] * k + c[ 0 ] * l, a[ 1 ] + b[ 1 ] * k + c[ 1 ] * l, a[ 2 ] + b[ 2 ] * k + c[ 2 ] * l ];
 

@@ -22,9 +22,9 @@ const MATERIALS: Record<string, PartMaterial> = {
 
 // ---- stems
 /** Pine as it stands in a wall: hewn a little flatter on two sides, its bark in strips. */
-const WALL_LOG: Log = { ...log, length: 4, radius: [ 0.125, 0.105 ], crooked: 0.028, bends: 1.7, lies: 0.3, knots: { per: 1.6, radius: [ 0.012, 0.034 ], swell: 0.008, stub: 0.015 }, cracks: { count: 11, run: [ 0.2, 1.5 ], wide: [ 0.0006, 0.007 ], deep: 0.024 }, flats: { per: 9, run: [ 0.12, 0.5 ], deep: 0.006 }, skin: { share: 0.1, wide: 0.03, long: 0.6, thick: 0.002 }, ends: [ { reach: 0.012, bites: 22, broken: 0.08 }, { reach: 0.014, bites: 20, broken: 0.1 } ], age: 0.46, fine: [ 0.0014, 0.0032 ] };
+const WALL_LOG: Log = { ...log, length: 4, radius: [ 0.125, 0.105 ], crooked: 0.028, bends: 1.7, lies: 0.3, knots: { per: 1.6, radius: [ 0.012, 0.034 ], swell: 0.008, stub: 0.015 }, cracks: { count: 11, run: [ 0.2, 1.5 ], wide: [ 0.0006, 0.007 ], deep: 0.024 }, flats: { per: 9, run: [ 0.12, 0.5 ], deep: 0.006 }, skin: { share: 0.1, wide: 0.03, long: 0.6, thick: 0.002 }, ends: [ { reach: 0.012, bites: 22, broken: 0.08 }, { reach: 0.014, bites: 20, broken: 0.1 } ], age: 0.68, fine: [ 0.0014, 0.0032 ] };
 /** A trunk hewn to a point. */
-const PALE: Log = { ...WALL_LOG, length: 3, radius: [ 0.115, 0.095 ], crooked: 0.03, lies: 1, skin: { share: 0.34, wide: 0.05, long: 0.5, thick: 0.003 }, ends: [ { reach: 0.03, bites: 12, broken: 0.1 }, { reach: 0.002, bites: 3, broken: 0, point: { long: 0.34, sides: 5, tip: 0.12 } } ], age: 0.5 };
+const PALE: Log = { ...WALL_LOG, length: 3, radius: [ 0.115, 0.095 ], crooked: 0.03, lies: 1, skin: { share: 0.66, wide: 0.07, long: 0.9, thick: 0.005 }, ends: [ { reach: 0.03, bites: 12, broken: 0.1 }, { reach: 0.002, bites: 3, broken: 0, point: { long: 0.3, sides: 5, tip: 0.16 } } ], age: 0.84 };
 /** A post that is a young oak, crooked as it grew. */
 const TRUNK: Log = { ...WALL_LOG, length: 2.4, radius: [ 0.1, 0.085 ], crooked: 0.05, bends: 1.3, lies: 1, skin: { share: 0.26, wide: 0.03, long: 0.4, thick: 0.002 } };
 const CROOKED: Log = { ...TRUNK, radius: [ 0.075, 0.06 ], crooked: 0.075, bends: 1.5, knots: { per: 2.4, radius: [ 0.008, 0.022 ], swell: 0.008, stub: 0.02 }, fine: [ 0.0012, 0.003 ] };
@@ -34,20 +34,21 @@ const STAKE: Log = { ...POLE, length: 1.4, radius: [ 0.034, 0.027 ], crooked: 0.
 // ---- what is in the joints
 const CLAY = { ...EUROPE_WALLS.cob.wall, carved: undefined, layers: undefined, edge: 0.006, warped: { length: 0.12, high: 0.006 }, foot: undefined, fine: 0.004 }, { form: _form, ...MOSSY } = EUROPE_ROOFS.moss[ 0 ], CLAYED = ( ( { form: _drop, ...look } ) => look )( CLAY );
 /** A handful of moss as it was pressed in, its ends hanging out. */
-const MOSS_TUFT: Bundle = { ...TRIBE.bundle, blade: 'grass', stalk: 'grass', blades: 70, stalks: 0, length: [ 0.02, 0.06 ], width: [ 0.0012, 0.003 ], stalkRadius: [ 0.0006, 0.001 ], butts: 0.012, tie: 0.006, held: [ 0.022, 0.012 ], foot: [ 0.024, 0.014 ], tips: [ 0.04, 0.03 ], hangs: 0.02, loose: 0.5, stray: 0.3, bent: 0.4, broken: 0.2, worn: undefined, age: [ 0.15, 0.8 ], tipAge: 0.15, motley: 0.9, cord: undefined, rows: 4, columns: 2 };
-const LOGS: Logged = { as: 'logs', log: WALL_LOG, lies: 0.88, past: 0.24, joint: { of: { ...MOSSY, warped: { length: 0.05, high: 0.007 }, straw: { ...MOSSY.straw!, per: 60000, long: [ 0.004, 0.014 ], wide: [ 0.0006, 0.0016 ] }, fine: 0.003 }, half: 0.042, out: 0.062 }, tuft: { of: MOSS_TUFT, apart: 0.05 } };
+const MOSS_TUFT: Bundle = { ...TRIBE.bundle, blade: 'grass', stalk: 'grass', blades: 70, stalks: 0, length: [ 0.02, 0.06 ], width: [ 0.0012, 0.003 ], stalkRadius: [ 0.0006, 0.001 ], butts: 0.012, tie: 0.006, held: [ 0.022, 0.012 ], foot: [ 0.024, 0.014 ], tips: [ 0.04, 0.03 ], hangs: 0.02, loose: 0.5, stray: 0.3, bent: 0.4, broken: 0.2, worn: undefined, age: [ 0.45, 1 ], tipAge: 0.15, motley: 0.9, cord: undefined, rows: 4, columns: 2 };
+const LOGS: Logged = { as: 'logs', log: WALL_LOG, lies: 0.88, past: 0.24, joint: { of: { ...MOSSY, warped: { length: 0.05, high: 0.009 }, skin: { ...MOSSY.skin, beds: [ [ 0.062, 0.06, 0.024 ], [ 0.085, 0.074, 0.03 ], [ 0.048, 0.044, 0.02 ] ], drift: [ 0.12, 0.3 ] }, straw: { ...MOSSY.straw!, per: 60000, long: [ 0.004, 0.014 ], wide: [ 0.0006, 0.0016 ], colours: [ [ 0.085, 0.09, 0.03 ], [ 0.125, 0.112, 0.045 ], [ 0.055, 0.055, 0.022 ], [ 0.16, 0.125, 0.06 ], [ 0.07, 0.05, 0.028 ] ] }, fine: 0.003 }, half: 0.03, out: 0.05 }, tuft: { of: MOSS_TUFT, apart: 0.06 } };
 /** The same with clay struck over the joints. */
 const CLAYED_LOGS: Logged = { ...LOGS, joint: { of: CLAYED, half: 0.05, out: 0.07 }, tuft: undefined };
 
-const PALISADE: Paled = { as: 'pales', pale: PALE, apart: 1.02, differ: 0.12, rail: { of: { ...POLE, radius: [ 0.06, 0.048 ] }, at: [ 0.7, 2 ] } };
+const PALISADE: Paled = { as: 'pales', pale: PALE, apart: 1.02, differ: 0.12, rail: { of: { ...POLE, radius: [ 0.06, 0.048 ] }, at: [ 0.7, 2 ], tied: { ...TRIBE.lashing, rope: { ...TRIBE.rope, thick: 0.012, yarns: 9, fine: 0.004, fuzz: { ...TRIBE.rope.fuzz, per: 500 } }, turns: 2, round: 0, ends: 0.06 } } };
 
 const RODS = { of: { ...wattle.rod, surface: 'hazel' } as Cane, apart: 0.3, stake: 0.017, rod: [ 0.0085, 0.0125 ] as const };
-const DAUB: Coat = { ...wattle.daub, thick: 0.034, off: { ...wattle.daub.off, share: 0.04, piece: 0.12 }, fine: 0.0026 };
+/** (of the lime it was once washed with little is left) */
+const DAUB: Coat = { ...wattle.daub, thick: 0.034, off: { ...wattle.daub.off, share: 0.04, piece: 0.12 }, layers: wattle.daub.layers?.map( ( l ) => ( { ...l, off: { ...l.off, share: 0.74, length: 0.6 } } ) ), fine: 0.0026 };
 /** Clay on hazel between posts that nobody straightened. */
 const DAUBED_HURDLES: Hurdled = { as: 'hurdles', post: CROOKED, every: 1.3, over: 0, woven: RODS, daub: { of: DAUB, within: wattle.within as Block, bare: 0.12, both: true } };
 const BARE_HURDLES: Hurdled = { as: 'hurdles', post: STAKE, every: 1.9, over: 0.14, woven: { ...RODS, apart: 0.34, stake: 0.02, rod: [ 0.009, 0.0145 ] } };
-/** Poles that climb between pairs of stakes; three split rails from post to post. */
-const POLE_FENCE: PoleRail = { as: 'poles', stake: STAKE, pole: POLE, every: 1.05, poles: 8, climbs: 0.3, pairs: true }, SPLIT_FENCE: PoleRail = { as: 'poles', stake: { ...TRUNK, radius: [ 0.07, 0.055 ], length: 1.5 }, pole: { ...POLE, radius: [ 0.05, 0.036 ], skin: { ...POLE.skin, share: 0.2 }, flats: { per: 16, run: [ 0.2, 0.9 ], deep: 0.012 } }, every: 2.5, poles: 3, climbs: 0 };
+/** Poles that climb between pairs of stakes, grey from the weather; three split rails from post to post. */
+const POLE_FENCE: PoleRail = { as: 'poles', stake: STAKE, pole: { ...POLE, age: 0.8 }, every: 1.05, poles: 8, climbs: 0.3, pairs: true }, SPLIT_FENCE: PoleRail = { as: 'poles', stake: { ...TRUNK, radius: [ 0.07, 0.055 ], length: 1.5 }, pole: { ...POLE, radius: [ 0.05, 0.036 ], skin: { ...POLE.skin, share: 0.2 }, flats: { per: 16, run: [ 0.2, 0.9 ], deep: 0.012 } }, every: 2.5, poles: 3, climbs: 0 };
 
 // ---- turf
 const SOD: Scales = { as: 'scales', name: 'sod', piece: { stone: { ...wattle.within as Block, size: [ 0.3, 0.09, 0.45 ], fine: 0.004 } }, courses: [ [ 0.3, 0.45, 0.09, 0.3 ] ], breadths: [ 0.8, 1, 1.2 ], gap: 0.004, flush: true, variants: 6 };
