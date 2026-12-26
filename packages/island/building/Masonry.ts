@@ -3,7 +3,7 @@
 //
 // A wall is told where it runs and what it leaves open, and is given a list of what it is made of. The same
 // wall comes out as fitted brick over stone, as brick alone or as rubble, and any of them round any plan.
-import { type Block, type Hole, type Stretch, type Structure, type Timber, type Vec, courseOf, joined, slabsOf } from '../../render/building.ts';
+import { type Block, type Coat, type Hole, type Stretch, type Structure, type Timber, type Vec, type WallFace, courseOf, facesOf, growCoat, joined, slabsOf } from '../../render/building.ts';
 import { Y, block, from, jog, timber } from './Laying.ts';
 
 export interface Band {
@@ -22,6 +22,10 @@ export interface Band {
 	loose: readonly [ along: number, out: number, askew: number ];
 	variants?: number;
 	older?: number;
+	/** its blocks are cut as high as the courses that fill the band: stone, not brick */
+	fits?: boolean;
+	/** what is laid over the blocks, its face flush with the wall's */
+	coat?: Coat;
 }
 /** What a wall is made of. `lintel`: the beam over an opening with a straight head; `voussoir`: the block an arch is built of, its length from the inner to the outer edge of the ring; `sill`: what lies under a window, and how far it stands out. */
 export interface Masonry { bands: readonly Band[]; lintel: Timber; voussoir: Block; sill?: { block: Block; high: number; out: number } }
@@ -45,14 +49,14 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 
 		const top = Math.max( ...chain.flatMap( ( r ) => r.head.map( ( [ , h ] ) => h ) ) );
 		let y = 0, row = 0;
-		for ( const { upto = top, name, block: n, bed, joint, back, inset = 0, across, loose, variants = 14, older = 0.18 } of bands ) {
+		for ( const { upto = top, name, block: said, bed, joint, back, inset: behind = 0, across, loose, variants = 14, older = 0.18, coat, fits } of bands ) {
 
-			const [ long, high, deep ] = n.size, room = Math.min( upto, top ) - y;
-			if ( room < 0.5 * high ) continue;
+			const [ long, usual, deep ] = said.size, room = Math.min( upto, top ) - y, inset = behind + ( coat?.thick ?? 0 );
+			if ( room < 0.5 * usual ) continue;
 			// (whole courses fill a band: the joints under them give way a little)
-			let count = Math.max( 1, Math.round( room / ( high + joint ) ) );
-			if ( room / count - high < 0.5 * joint && count > 1 ) count --;
-			const pitch = room / count;
+			let count = Math.max( 1, Math.round( room / ( usual + joint ) ) );
+			if ( ! fits && room / count - usual < 0.5 * joint && count > 1 ) count --;
+			const pitch = room / count, high = fits ? tidy( pitch - joint ) : usual, n = fits ? { ...said, size: [ long, high, deep ] as Vec } : said;
 			for ( let k = 0; k < count; k ++, row ++ ) for ( const { at, along, out, long: l, end } of courseOf( chain, y + k * pitch + ( pitch - high ) / 2, row, { size: n.size, joint, across }, inset ) ) {
 
 				const cut = end ? long : Math.abs( l - long ) < 0.006 ? long : tidy( round( l, 0.01 ) ), whole = cut === long, one = block( s, whole ? name : `${ name } cut`, whole ? n : { ...n, size: [ cut, high, deep ] }, whole ? variants : 3 ), sign = s.rng() < 0.5 ? 1 : - 1, t = jog( s, loose[ 2 ] );
@@ -63,6 +67,7 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 			// (the mortar behind them is cut wherever an opening begins or ends)
 			const [ wide, tall, thick ] = bed.size, levels = levelsOf( chain, y, y + room, tall );
 			for ( let k = 1; k < levels.length; k ++ ) { const low = levels[ k - 1 ], each = levels[ k ] - low; for ( const { at, along, out, long: l, row: turn } of slabsOf( chain, low, each, wide, inset + back, 0.004 ) ) s.place( block( s, 'joints', { ...bed, size: [ tidy( Math.min( wide, Math.floor( l / 0.02 ) * 0.02 ) ), tidy( each ), thick ] }, 2 ), from( from( at, Y, each / 2 ), out, - thick / 2 - 0.0012 * ( turn % 2 ) ), along, Y ); }
+			if ( coat ) for ( const f of facesOf( chain, y, y + room, inset ) ) covered( s, coat, f );
 			y += room;
 
 		}
@@ -70,6 +75,17 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 		if ( sill ) for ( const r of chain ) for ( const h of r.holes ?? [] ) if ( h.foot > sill.high && ( h.ring || h.rise ) ) { const l = Math.hypot( r.to[ 0 ] - r.from[ 0 ], r.to[ 2 ] - r.from[ 2 ] ), d: Vec = [ ( r.to[ 0 ] - r.from[ 0 ] ) / l, 0, ( r.to[ 2 ] - r.from[ 2 ] ) / l ]; s.place( block( s, 'sill', { ...sill.block, size: [ tidy( round( h.wide + 0.15, 0.02 ) ), sill.high - 0.004, tidy( r.thick + 2 * sill.out ) ] }, 2 ), from( from( r.from, d, h.at ), Y, h.foot - sill.high / 2 ), d, Y ); }
 
 	}
+
+}
+
+/** Lays a coat on one face of a wall. */
+function covered( s: Structure, coat: Coat, { at, along, out, long, low, high, past }: WallFace ): void {
+
+	// (it is seen from as far as the blocks and has nothing on it as fine as their edges)
+	const n = { ...coat, fine: coat.fine * 1.4 * ( s.bearing.coarse ?? 1 ) }, wide = tidy( long ), tall = tidy( high - low ), told = Array.from( { length: 96 }, ( _, k ) => { const x = ( k % 12 - 5.5 ) / 12 * long, y = low + ( Math.floor( k / 12 ) + 0.5 ) / 8 * ( high - low ); return Math.round( Math.max( - 0.5, Math.min( 0.5, past( x, y ) ) ) * 200 ); } ).join( ' ' );
+	// (its z runs down; near the ground the splashing rain takes it sooner)
+	// (the wall's shape stands in the part's name: another shape is another part)
+	s.place( s.kind( 'coat', [ wide, tall, told ], 2, ( mesh, own ) => growCoat( mesh, n, wide, tall, own, ( _x, z ) => 0.4 * Math.max( 0, 1 - ( low + tall / 2 - z ) / 0.7 ), ( x, z ) => past( - x, low + tall / 2 - z ) ), n ), from( at, Y, tall / 2 ), [ - along[ 0 ], - along[ 1 ], - along[ 2 ] ], out );
 
 }
 
