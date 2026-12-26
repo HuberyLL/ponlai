@@ -28,7 +28,7 @@ import { settled, socket } from './rolled.mjs';
 import { readMesh } from './scan.mjs';
 
 /** The scan as a form: how far a place is outside its left half, which is its right one too. */
-function formOf( { position: P, index: I }, cell, inside, { plugs, leaves, loose, trace, floor } ) {
+export function formOf( { position: P, index: I }, cell, inside, { plugs, leaves, loose, trace, floor } ) {
 
 	const low = [ - 3 * cell, Infinity, Infinity ], high = [ - Infinity, - Infinity, - Infinity ], use = [];
 	for ( let t = 0; t < I.length; t += 3 ) {
@@ -89,7 +89,7 @@ function formOf( { position: P, index: I }, cell, inside, { plugs, leaves, loose
 
 	};
 	const middle = [ 0, ( low[ 1 ] + high[ 1 ] ) / 2, ( low[ 2 ] + high[ 2 ] ) / 2 ];
-	return { at, middle, reach: size( [ high[ 0 ], ( high[ 1 ] - low[ 1 ] ) / 2, ( high[ 2 ] - low[ 2 ] ) / 2 ] ), low, high };
+	return { at, middle, reach: size( [ high[ 0 ], ( high[ 1 ] - low[ 1 ] ) / 2, ( high[ 2 ] - low[ 2 ] ) / 2 ] ), low, high, field, N, cell };
 
 }
 
@@ -123,12 +123,13 @@ function through( form, bones, P, cell ) {
 }
 
 /** Claws on the toes: each a horn from `at` along `way`. */
-const clawsOf = ( claws, to, unitOf ) => claws.map( ( { bone, stuff = 'claw', path, r } ) => ( { stuff, bone, beams: [ { path: path.map( to ), r: r.map( ( v ) => v * unitOf ) } ], cell: Math.max( 0.5, 0.25 * r[ 0 ] * unitOf ), furrow: 0 } ) );
+const clawsOf = ( claws ) => claws.map( ( { bone, stuff = 'claw', path, r } ) => ( { stuff, bone, beams: [ { path, r } ], cell: Math.max( 0.5, 0.25 * r[ 0 ] ), furrow: 0 } ) );
 
-/** The base and what else pull.mjs asks of a body that is one scan. */
-export async function wholeOf( folder, { whole: name, eyes = {} } ) {
+/** A scan by its name: its form, its bones and all else that its base tells, in the body's unit. */
+export async function scanOf( folder, name ) {
 
-	const { default: { file, credit, turn, whole } } = await import( pathToFileURL( join( import.meta.dirname, 'bases', `${ name }.mjs` ) ).href ), { middle = 0, midline, ground, high, as, side = 'left', keep, without = [], plugs = [], leaves = [], loose = false, trace, floor, cell, fine = [], bones: chains, eye, bare = {}, claws = [], marks, sharp = 4, thick: soft = 0.035 } = whole;
+
+	const { default: { file, credit, turn, whole } } = await import( pathToFileURL( join( import.meta.dirname, 'bases', `${ name }.mjs` ) ).href ), { middle = 0, midline, ground, high, as, side = 'left', keep, without = [], plugs = [], leaves = [], loose = false, trace, floor, cell, fine = [], bones: chains, eye, bare = {}, claws = [], marks, sharp = 4, thick = 0.035 } = whole, bones = [];
 	const by = as / ( high - ground ), ahead = whole.ahead ?? 0, to = ( v ) => v.length < 3 ? [ 0, ( v[ 0 ] - ground ) * by, ( v[ 1 ] - ahead ) * by ] : [ Math.abs( v[ 0 ] - middle ) * by, ( v[ 1 ] - ground ) * by, ( v[ 2 ] - ahead ) * by ];
 	const mesh = readMesh( join( folder, file ), { turn } ), P0 = mesh.position, flip = side === 'left' ? 1 : - 1;
 	if ( midline ) { const at = throughout( midline.map( ( v ) => v[ 0 ] ), midline.map( ( v ) => v[ 1 ] ) ); for ( let i = 0; i < P0.length; i += 3 ) P0[ i ] -= at( Math.max( midline[ 0 ][ 0 ], Math.min( midline.at( - 1 )[ 0 ], P0[ i + 2 ] ) ) ); }
@@ -136,20 +137,6 @@ export async function wholeOf( folder, { whole: name, eyes = {} } ) {
 	if ( flip < 0 ) for ( let t = 0; t < mesh.index.length; t += 3 ) { const a = mesh.index[ t ]; mesh.index[ t ] = mesh.index[ t + 1 ]; mesh.index[ t + 1 ] = a; }
 	const box = keep?.map( ( v ) => [ ( v[ 0 ] - middle ) * by, ( v[ 1 ] - ground ) * by, ( v[ 2 ] - ahead ) * by ] ), holes = without.map( ( { at, r } ) => ( { at: to( at ), r: r * by } ) );
 	const form = formOf( mesh, cell, ( p ) => ( ! box || p.every( ( v, e ) => e === 0 ? Math.abs( v ) <= Math.max( Math.abs( box[ 0 ][ 0 ] ), Math.abs( box[ 1 ][ 0 ] ) ) : v >= box[ 0 ][ e ] && v <= box[ 1 ][ e ] ) ) && holes.every( ( h ) => size( sub( [ Math.abs( p[ 0 ] ), p[ 1 ], p[ 2 ] ], h.at ) ) > h.r ), { loose, trace: trace && to( trace ), floor: floor === undefined ? undefined : ( floor - ground ) * by, plugs: plugs.map( ( { at, r } ) => ( { at: to( at ), r: r * by } ) ), leaves: leaves.map( ( { at, r, thick } ) => ( { at: to( at ), r: r * by, thick } ) ) } );
-	const coarse = 2.2 * cell, half = leftOf( largest( welded( skinOf( [ { kind: 'made', name: 'body', solid: form } ], { cell: coarse, melt: 0, loose: 2 } ) ) ), 0.02 * coarse ), wantedAt = fine.map( ( { at, reach, cell: c } ) => ( { at: to( at ), reach: reach * by, cell: c } ) );
-	const wanted = ( x, y, z ) => wantedAt.reduce( ( least, f ) => Math.min( least, f.cell + 0.2 * Math.max( 0, Math.hypot( x - f.at[ 0 ], y - f.at[ 1 ], z - f.at[ 2 ] ) - f.reach ) ), 1.5 * coarse );
-	const set = settled( refine( { ...half, middle: Uint8Array.from( { length: half.P.length / 3 }, ( _, i ) => Number( half.P[ i * 3 ] === 0 ) ), fields: {} }, wanted ), form.at, 1.4 * cell );
-	const ball = eye && ( () => {
-
-		// ( which way the skin looks about the eye, taken over the eye's breadth; the socket lies on it )
-		const r = eye.r * by * ( eyes.size ?? 1 ), e = r * 0.8;
-		let at = to( eye.at );
-		const way = ( p ) => unit( [ 0, 1, 2 ].map( ( c ) => { const a = p.slice(), b = p.slice(); a[ c ] += e; b[ c ] -= e; return form.at( ...a ) - form.at( ...b ); } ) );
-		for ( let turnBy = 0; turnBy < 6; turnBy ++ ) at = add( at, way( at ), - form.at( ...at ) );
-		return socket( at, eye.out ? unit( eye.out ) : way( at ), [ 0, 0, - 1 ], r, { ...eye, ...eyes } );
-
-	} )();
-	const { P, I } = ball ? opened( set, { ...ball.hole, reach: Math.max( ball.hole.reach, 1.6 * cell ) } ) : set, base = known( { P, I } ), bones = [];
 	for ( const [ parent, names, places ] of chains ) {
 
 		const line = places.map( to ), all = [ 0 ];
@@ -158,12 +145,38 @@ export async function wholeOf( folder, { whole: name, eyes = {} } ) {
 		names.forEach( ( b, i ) => bones.push( { name: b, ...( i ? { parent: names[ i - 1 ] } : parent && { parent } ), from: at[ i ], to: at[ i + 1 ] } ) );
 
 	}
+	return {
+		form, bones, cell, high: as, sharp, thick, eye: eye && { ...eye, at: to( eye.at ), r: eye.r * by }, credit: [ credit ], many: mesh.index.length / 3,
+		fine: fine.map( ( { at, reach, cell: c } ) => ( { at: to( at ), reach: reach * by, cell: c } ) ), claws: claws.map( ( { path, r, ...c } ) => ( { ...c, path: path.map( to ), r: r.map( ( v ) => v * by ) } ) ),
+		bare: Object.fromEntries( Object.entries( bare ).map( ( [ part, balls ] ) => [ part, balls.map( ( { at, r } ) => ( { at: to( at ), r: [ r, r, r ].flat().slice( 0, 3 ).map( ( v ) => v * by ) } ) ) ] ) ), marks: Object.fromEntries( Object.entries( marks ).map( ( [ k, v ] ) => [ k, to( v ) ] ) ),
+	};
+
+}
+
+/** The base and what else pull.mjs asks of a body that is one form with its bones ( scanOf ). */
+export function bodyOf( { form, bones: told, cell, high, sharp, thick, eye, credit, many, fine, claws, bare, marks }, eyes = {} ) {
+
+	const bones = told.slice();
+	const coarse = 2.2 * cell, half = leftOf( largest( welded( skinOf( [ { kind: 'made', name: 'body', solid: form } ], { cell: coarse, melt: 0, loose: 2 } ) ) ), 0.02 * coarse );
+	const wanted = ( x, y, z ) => fine.reduce( ( least, f ) => Math.min( least, f.cell + 0.2 * Math.max( 0, Math.hypot( x - f.at[ 0 ], y - f.at[ 1 ], z - f.at[ 2 ] ) - f.reach ) ), 1.5 * coarse );
+	const set = settled( refine( { ...half, middle: Uint8Array.from( { length: half.P.length / 3 }, ( _, i ) => Number( half.P[ i * 3 ] === 0 ) ), fields: {} }, wanted ), form.at, 1.4 * cell );
+	const ball = eye && ( () => {
+
+		// ( which way the skin looks about the eye, taken over the eye's breadth; the socket lies on it )
+		const r = eye.r * ( eyes.size ?? 1 ), e = r * 0.8;
+		let { at } = eye;
+		const way = ( p ) => unit( [ 0, 1, 2 ].map( ( c ) => { const a = p.slice(), b = p.slice(); a[ c ] += e; b[ c ] -= e; return form.at( ...a ) - form.at( ...b ); } ) );
+		for ( let turnBy = 0; turnBy < 6; turnBy ++ ) at = add( at, way( at ), - form.at( ...at ) );
+		return socket( at, eye.out ? unit( eye.out ) : way( at ), [ 0, 0, - 1 ], r, { ...eye, ...eyes } );
+
+	} )();
+	const { P, I } = ball ? opened( set, { ...ball.hole, reach: Math.max( ball.hole.reach, 1.6 * cell ) } ) : set, base = known( { P, I } );
 	// ( what lies on the one side is numbered with it, but for what hangs in the middle )
-	const sided = bones.map( ( b ) => b.from[ 0 ] !== 0 || b.to[ 0 ] !== 0 ), far = through( form, bones, P, 1.6 * coarse ), each = new Map(), W = bones.map( () => new Float64Array( base.n ) ), unitSize = soft * as;
+	const sided = bones.map( ( b ) => b.from[ 0 ] !== 0 || b.to[ 0 ] !== 0 ), far = through( form, bones, P, 1.6 * coarse ), each = new Map(), W = bones.map( () => new Float64Array( base.n ) ), unitSize = thick * high;
 	for ( let i = 0; i < base.n; i ++ ) {
 
 		let sum = 0;
-		bones.forEach( ( _, b ) => { const d = far[ b ][ i ], w = Number.isFinite( d ) ? ( unitSize / ( unitSize + d ) ) ** ( 2 * sharp ) * ( sided[ b ] ? smooth( 0, 0.03 * as, P[ i * 3 ] ) : 1 ) : 0; W[ b ][ i ] = w; sum += w; } );
+		bones.forEach( ( _, b ) => { const d = far[ b ][ i ], w = Number.isFinite( d ) ? ( unitSize / ( unitSize + d ) ) ** ( 2 * sharp ) * ( sided[ b ] ? smooth( 0, 0.03 * high, P[ i * 3 ] ) : 1 ) : 0; W[ b ][ i ] = w; sum += w; } );
 		if ( sum > 0 ) for ( const w of W ) w[ i ] /= sum; else W[ 0 ][ i ] = 1;
 
 	}
@@ -172,13 +185,16 @@ export async function wholeOf( folder, { whole: name, eyes = {} } ) {
 	bones.forEach( ( b, k ) => each.set( sided[ k ] ? `${ b.name }.L` : b.name, W[ k ] ) );
 	if ( ball ) bones.push( { name: 'eye', parent: 'head', from: ball.eye.at, to: add( ball.eye.at, ball.eye.look ?? ball.look ) } );
 	return {
-		base, places: base.P.slice(), bones, each, chains: [], mouth: () => ( { linings: [], teeth: [] } ), claws: ( names ) => grownHorns( clawsOf( claws, to, by ), names ), credit: [ credit ], eye: ball,
+		base, places: base.P.slice(), bones, each, chains: [], mouth: () => ( { linings: [], teeth: [] } ), claws: ( names ) => grownHorns( clawsOf( claws ), names ), credit, eye: ball,
 		plan: {
 			bones, cell: 1e6, fine: [ { at: [ 0, 0, 0 ], reach: 0, cell: 1e6 } ], frames: { head: { at: [ 0, 0, 0 ], pitch: 0 } }, eye: ball?.eye, look: ball?.look, soft: Object.fromEntries( Object.keys( bare ).map( ( k ) => [ k, 1.5 * cell ] ) ),
-			bare: Object.fromEntries( Object.entries( bare ).map( ( [ part, balls ] ) => [ part, balls.map( ( { at, r } ) => ( { kind: 'ball', name: part, at: to( at ), r: [ r, r, r ].flat().slice( 0, 3 ).map( ( v ) => v * by ) } ) ) ] ) ),
-			marks: Object.fromEntries( Object.entries( marks ).map( ( [ k, v ] ) => [ k, [ '', ...to( v ) ] ] ) ),
+			bare: Object.fromEntries( Object.entries( bare ).map( ( [ part, balls ] ) => [ part, balls.map( ( { at, r } ) => ( { kind: 'ball', name: part, at, r } ) ) ] ) ),
+			marks: Object.fromEntries( Object.entries( marks ).map( ( [ k, v ] ) => [ k, [ '', ...v ] ] ) ),
 		},
-		say: `${ base.n } points, a scan of ${ mesh.index.length / 3 } triangles, ${ bones.length } bones`,
+		say: `${ base.n } points, a scan of ${ many } triangles, ${ bones.length } bones`,
 	};
 
 }
+
+/** The same of a body that is one scan. */
+export const wholeOf = async ( folder, { whole: name, eyes } ) => bodyOf( await scanOf( folder, name ), eyes );

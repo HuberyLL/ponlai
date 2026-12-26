@@ -154,6 +154,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How a sculpted or scanned animal, or a statue's head, becomes a shape that cards can name: laid under the skin that all beasts on four legs share | `tools/island/creature/lay.mjs`; one that turns its head or steps is made to stand square first, `tools/island/creature/straight.mjs` |
 | How a scanned snake, fish, turtle or bird becomes a map that cards can mix with others of its sort | `tools/island/creature/unroll.mjs`; put together again by `rolled.mjs` beside it |
 | How one scanned animal that is mixed with no other, a gorilla, a frog, a crab, gets its bones and stays itself | `tools/island/creature/whole.mjs` |
+| How a body is put together from any animals of the library, a head of one on the trunk of another or two of them half and half, by their bones alone | `tools/island/creature/spliced.mjs` |
 | A beast's hair, scales and feathers grown, and its bones as it walks, looks round or roars, as arrays for Blender | `tools/island/creature/export.mjs`, `tools/island/creature/move.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |

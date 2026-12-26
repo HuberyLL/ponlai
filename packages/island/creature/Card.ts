@@ -5,7 +5,7 @@
 import type { Coat, Kind, Leather, EyeLook, Row, Scales, Stuff, Trail, Vec } from '../../render/creatures.ts';
 import { look, roar, type Bears } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
-import type { Whole } from './Figure.ts';
+import type { Spliced, Whole } from './Figure.ts';
 import { gallop, hoofed, trot, walk } from './Gaits.ts';
 
 /** How high the top of the shoulder blade stands on every card. */
@@ -26,6 +26,7 @@ export interface Beam { path: Vec[]; r: number[]; flat?: number }
 export interface Frame {
 	/** it is one scan of its own and mixed with no other ( Figure.ts ); what is told of a mixed one does not count then */
 	whole?: Whole;
+	spliced?: Spliced;
 	/** of which animals, region by region */
 	mix?: { body: Shares } & Partial<Record<Region, Shares>>;
 	/** how much larger a region is than on them */

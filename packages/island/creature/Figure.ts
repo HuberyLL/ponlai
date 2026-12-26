@@ -10,6 +10,18 @@ export type Rolled = 'viper' | 'keelback' | 'carp' | 'goldfish' | 'bream' | 'sal
 export type Whole = 'gorilla' | 'chimp' | 'elephant' | 'panda' | 'treefrog' | 'monitor' | 'crocodile' | 'trex' | 'salamander' | 'crab' | 'beetle' | 'greatwhite';
 export type RolledShares = Partial<Record<Rolled, number>>;
 export type Stretch = 'head' | 'neck' | 'trunk' | 'tail';
+/** A body put together from any animals of the library, by their bones ( tools/island/creature/spliced.mjs, which tells what each of these is ). */
+export interface Spliced {
+	parts: Partial<Record<'head' | 'neck' | 'trunk' | 'tail' | 'fore' | 'hind' | 'ear', string | Record<string, number>>>;
+	grow?: Record<string, number>;
+	long?: Record<string, number>;
+	at?: { fore?: number; hind?: number };
+	line?: Record<string, number | [ number, number ]>;
+	size?: number;
+	cell?: number;
+	links?: number;
+	naked?: Record<string, string[]>;
+}
 /** Along the middle of a body: its snout, the eye, the corner of the mouth, where the head ends, where the neck does, the trunk's middle and end, the tail's tip; or so far from one of them to the next. */
 export type Knot = 'snout' | 'eye' | 'gape' | 'nape' | 'breast' | 'waist' | 'vent' | 'tip';
 export type On = Knot | [ Knot, number ];
@@ -17,6 +29,7 @@ export type On = Knot | [ Knot, number ];
 export interface Form {
 	/** it is one scan of its own and mixed with no other; what is told of a mixed one does not count then */
 	whole?: Whole;
+	spliced?: Spliced;
 	mix?: { body: RolledShares } & Partial<Record<Stretch, RolledShares>>;
 	/** how much thicker and how much longer a stretch is than on them */
 	grow?: Partial<Record<Stretch, number>>;
