@@ -47,7 +47,8 @@ export interface CityKit {
 	/** a dim room behind each front, so that a pane has something to look into: how deep, how far its side walls stand past the front, how high it goes under and over it */
 	rooms?: By<RoomKit>;
 }
-export interface RoomKit { deep: number; past?: number; under?: number; over?: number; wall: Spread; floor: Spread }
+/** `open`: without walls at its sides, where a front goes on round a corner */
+export interface RoomKit { deep: number; past?: number; under?: number; over?: number; wall: Spread; floor: Spread; open?: boolean }
 
 /** The part of an area between two heights. */
 export function between( { corners, holes }: Area, low: number, high: number ): Area | null {
@@ -128,12 +129,12 @@ function barred( s: Structure, { from: a, to: b, high, wide, round: turned }: Ba
 }
 
 /** The inside of a box behind a front. */
-function roomed( s: Structure, front: Front, { deep, past = 0.4, under = 0.8, over = 0.3, wall, floor }: RoomKit ): void {
+function roomed( s: Structure, front: Front, { deep, past = 0.4, under = 0.8, over = 0.3, wall, floor, open }: RoomKit ): void {
 
 	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ] + 2 * past, h = front.up[ front.up.length - 1 ] + under + over, back: Vec = [ - out[ 0 ], - out[ 1 ], - out[ 2 ] ], left: Vec = [ - along[ 0 ], - along[ 1 ], - along[ 2 ] ], down: Vec = [ - up[ 0 ], - up[ 1 ], - up[ 2 ] ], put = ( a: number, b: number, c: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + along[ e ] * a + up[ e ] * b - out[ e ] * c ) as Vec, over2 = ( l: number, t: number ): Area => ( { corners: [ [ 0, 0 ], [ l, 0 ], [ l, t ], [ 0, t ] ], holes: [] } );
 	skinned( s, { at: put( - past, - under, deep ), along, up, out, area: over2( w, h ) }, wall );
-	skinned( s, { at: put( - past, - under, 0.12 ), along: back, up, out: along, area: over2( deep - 0.12, h ) }, wall );
-	skinned( s, { at: put( w - past, - under, deep ), along: out, up, out: left, area: over2( deep - 0.12, h ) }, wall );
+	if ( ! open ) skinned( s, { at: put( - past, - under, 0.12 ), along: back, up, out: along, area: over2( deep - 0.12, h ) }, wall );
+	if ( ! open ) skinned( s, { at: put( w - past, - under, deep ), along: out, up, out: left, area: over2( deep - 0.12, h ) }, wall );
 	skinned( s, { at: put( - past, - under, 0.12 ), along, up: back, out: up, area: over2( w, deep - 0.12 ) }, floor );
 	skinned( s, { at: put( - past, h - under, deep ), along, up: out, out: down, area: over2( w, deep - 0.12 ) }, wall );
 

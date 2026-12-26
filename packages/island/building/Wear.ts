@@ -56,7 +56,8 @@ export function weathered( p: Place, { dust = 0, rain = 0, rust = 0, worn = 0 }:
 
 	if ( worn ) shaded( p, 1 + 0.22 * worn * uneven( p.x / 0.3 + own, p.y / 0.12, p.z / 0.12 ) );
 	if ( rain ) { const k = rain * 0.5 * threads( p.x + 0.7 * p.z, p.y, own, 0.014 ) * smoothstep( 0.6, 0.1, Math.abs( up ) ); tinted( p, [ 0.13, 0.12, 0.1 ], k, 0.85 ); p.gone = Math.max( p.gone, 0.6 * k ); }
-	if ( rust ) rusted( p, rust * clamped( 0.35 + 0.9 * noise3( p.x / 0.16 + own, p.y / 0.09, p.z / 0.09 ) ), own );
+	// ( it breaks out in few places, and there for good )
+	if ( rust ) rusted( p, smoothstep( 0.72 - 0.7 * rust, 1.05 - 0.6 * rust, 0.5 + 0.5 * uneven( p.x / 0.14 + own, p.y / 0.07, p.z / 0.07 ) ), own );
 	if ( dust ) dusted( p, dust, own, DUST, up );
 
 }
