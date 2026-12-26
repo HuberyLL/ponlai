@@ -17,6 +17,9 @@ export function pavilion( n: number, side: number, { high = 0.8, slopes = [ 0.5,
 
 }
 
+/** The same house looking another way, turned about its middle, radians. */
+export const turned = ( plan: FramePlan, angle: number ): FramePlan => ( { ...plan, corners: plan.corners.map( ( [ x, z ] ) => [ x * Math.cos( angle ) + z * Math.sin( angle ), z * Math.cos( angle ) - x * Math.sin( angle ) ] as const ) } );
+
 /** A house of a northern courtyard: its gables and its back of brick, the front all doors and windows. `steps`: the purlins of one slope. */
 export function courtHouse( bays: readonly number[], { high = 0.7, slopes = [ 0.5, 0.7 ], step = 4.5 }: { high?: number; slopes?: readonly number[]; step?: number } = {} ): FramePlan {
 
@@ -38,7 +41,7 @@ export const NANCHAN: FramePlan = {
 	brackets: { high: 95 * PART, reach: 47 * PART, purlin: 12 * PART, between: [ none( 3 ), none( 3 ), none( 3 ), none( 3 ) ] }, seat: 0,
 	// (a purlin over the wall between the first two of the survey: the line from the outermost to the second is straight)
 	steps: [ [ 47 * PART, 15.2 * PART ], [ 150 * PART, 48.6 * PART ], [ 150 * PART, 66.2 * PART ] ], purlin: 0.33, beam: { high: 0.44, wide: 0.3 },
-	eave: { out: 2.34 }, closing: { as: 'both', upto: 2.27, over: 0.12 }, sweep: { out: 0.12, up: 0.22, reach: 150 * PART }, cover: 0.32,
+	eave: { out: 2.34 }, closing: { as: 'both', upto: 2.27, over: 0.12 }, sweep: { out: 0.12, up: 0.22, reach: 150 * PART }, cover: 0.26,
 	floor: { high: 1.1, out: 1.75, steps: { count: 7, tread: 0.32, bays: [ 1 ] } },
 	fills: [ [ 'window', 'boards', 'window' ], all( 3, 'wall' ), all( 3, 'wall' ), all( 3, 'wall' ) ], wall: { thick: 0.9, out: 0.45, sill: 1.35, clear: true },
 };

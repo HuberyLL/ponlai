@@ -42,8 +42,8 @@ const COLUMN: Timber = {
 	edge: [ 0.0015, 0.005 ], checks: { per: 6, long: [ 0.3, 1.5 ], wide: [ 0.001, 0.0075 ], deep: [ 0.4, 0.95 ] }, fine: [ 0.0034, 0.0015 ],
 };
 
-/** The parts of a set of brackets, all of them so many of its `FEN`: a fifteenth of the height of an arm by the Song rules, a tenth of the width of the mouth by the Qing ones, metres. */
-export function bracketsOf( FEN: number ) {
+/** The parts of a set of brackets, all of them so many of its `FEN`: a fifteenth of the height of an arm by the Song rules, a tenth of the width of the mouth by the Qing ones, metres. `finish`: gives every one of them a coat, or anything else of its own. */
+export function bracketsOf( FEN: number, finish: ( n: Timber ) => Timber = ( n ) => n ) {
 
 	const fen = ( ...p: Array<readonly [ number, number ]> ): Point[] => p.map( ( [ x, y ] ): Point => [ x * FEN, y * FEN ] );
 	/** A bearing block: ears, waist and a foot hollowed in on all sides, a mouth cut through it one way or both. */
@@ -81,10 +81,10 @@ export function bracketsOf( FEN: number ) {
 	const nose = ( reach = 60, back = 60 ): Form => { const m = reach - 60; return { kind: 'sawn', thick: 10 * FEN, line: fen( [ - back, 0 ], [ - back, 0 ], [ - back, 21 ], [ - back, 21 ], [ m + 72, 21 ], [ m + 72, 21 ], [ m + 79, 15 ], [ m + 79, 15 ], [ m + 85, 12.5 ], [ m + 85, 12.5 ], [ m + 80, 0 ], [ m + 80, 0 ] ) }; };
 	// (what is twice as large is looked at from twice as far)
 	const larger = FEN > 0.01 ? { fine: PIECE.fine.map( ( f ) => f * FEN / 0.0078 ) as unknown as Timber[ 'fine' ] } : {}, known = new Map<string, Timber>();
-	const piece = ( form: Form ): Timber => ( { ...PIECE, form, edge: [ 0.0011, 0.004 ], checks: { per: 3, long: [ 0.04, 0.35 ], wide: [ 0.0006, 0.0028 ], deep: [ 0.1, 0.6 ] }, ...larger } );
+	const bare: Timber = finish( PIECE ), piece = ( form: Form ): Timber => ( { ...bare, form, edge: [ 0.0011, 0.004 ], checks: { per: 3, long: [ 0.04, 0.35 ], wide: [ 0.0006, 0.0028 ], deep: [ 0.1, 0.6 ] }, ...larger } );
 	const made = ( name: string, form: () => Form ): Timber => { let one = known.get( name ); if ( ! one ) known.set( name, one = piece( form() ) ); return one; };
 	return {
-		great: piece( bearing( 32, 32, 20, 2 ) ), small: piece( bearing( 16, 14, 10, 1 ) ), cross: piece( bearing( 18, 16, 10, 2 ) ), short: piece( arm( 62, 4, 4 ) ), long: piece( arm( 92, 4, 3 ) ), top: piece( arm( 72, 5, 4 ) ), first: piece( arm( 72, 4, 4, { high: 21 } ) ), second: piece( arm( 132, 4, 4, { high: 21 } ) ), beak: piece( beak() ), nose: piece( nose() ), wall: { ...PIECE, size: [ 1.15, 15 * FEN, 10 * FEN ] } as Timber, plate: { ...PIECE, size: [ 1.15, 22 * FEN, 10 * FEN ] } as Timber, lintel: { ...PIECE, size: [ 1.15, 0.16, 0.11 ] } as Timber, cap: { ...PIECE, size: [ 1.15, 0.05, 0.26 ] } as Timber,
+		great: piece( bearing( 32, 32, 20, 2 ) ), small: piece( bearing( 16, 14, 10, 1 ) ), cross: piece( bearing( 18, 16, 10, 2 ) ), short: piece( arm( 62, 4, 4 ) ), long: piece( arm( 92, 4, 3 ) ), top: piece( arm( 72, 5, 4 ) ), first: piece( arm( 72, 4, 4, { high: 21 } ) ), second: piece( arm( 132, 4, 4, { high: 21 } ) ), beak: piece( beak() ), nose: piece( nose() ), wall: { ...bare, size: [ 1.15, 15 * FEN, 10 * FEN ] } as Timber, plate: { ...bare, size: [ 1.15, 22 * FEN, 10 * FEN ] } as Timber, lintel: { ...PIECE, size: [ 1.15, 0.16, 0.11 ] } as Timber, cap: { ...PIECE, size: [ 1.15, 0.05, 0.26 ] } as Timber,
 		/** an arm that goes `out` to one side and `back` to the other; the other two so far */
 		armOf: ( out: number, back: number, high = 21 ) => made( `arm ${ out } ${ back } ${ high }`, () => arm( 2 * out, 4, 4, { high, back } ) ), beakOf: ( reach: number, back: number ) => made( `beak ${ reach } ${ back }`, () => beak( reach, back ) ), noseOf: ( reach: number, back: number ) => made( `nose ${ reach } ${ back }`, () => nose( reach, back ) ),
 	} as const;
@@ -205,10 +205,11 @@ export const lantern = ( w: number, h: number ): Line[] => {
 
 };
 /** Three rows of sticks crossed, cut so that a flower of six petals opens at every crossing: the windows of a palace. */
-function sixPetals( w: number, h: number, a: number ): Stroke[] {
+export function sixPetals( w: number, h: number, a: number ): Stroke[] {
 
 	const out: Stroke[] = [], petal: Stroke[] = [ { line: [ [ 0, 0 ], [ 0.13, 0.055 ], [ 0.26, 0.11 ], [ 0.38, 0.085 ], [ 0.5, 0.034 ], [ 0.5, - 0.034 ], [ 0.38, - 0.085 ], [ 0.26, - 0.11 ], [ 0.13, - 0.055 ] ], filled: true, high: 0.075, over: 0.09 }, { line: [ [ 0.1, 0 ], [ 0.46, 0 ] ], wide: 0.012, high: 0.03, cut: true, swell: 'crest' } ];
-	for ( let j = - 12; j <= 12; j ++ ) for ( let i = - 12; i <= 12; i ++ ) {
+	const up = Math.max( 12, Math.ceil( h / a / 0.86 ) + 1 ), far = Math.max( 12, Math.ceil( w / a ) + 1 );
+	for ( let j = - up; j <= up; j ++ ) for ( let i = - far; i <= far; i ++ ) {
 
 		const x = ( i + ( j % 2 ? 0.5 : 0 ) ) * a, y = j * a * Math.sqrt( 3 ) / 2;
 		if ( Math.abs( x ) > w + 0.3 * a || Math.abs( y ) > h + 0.3 * a ) continue;

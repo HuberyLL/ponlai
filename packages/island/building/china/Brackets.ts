@@ -8,7 +8,7 @@
 // far a step goes, in whether every step has its arms across, and in which arms end in a beak.
 import { type Bearing, type Build, type Skeleton, type Timber, type Vec, frameOf } from '../../../render/building.ts';
 import { type Sample, Y, from, jog, timber } from '../Laying.ts';
-import { NANCHAN, palaceHall } from './Houses.ts';
+import { NANCHAN, palaceHall, turned } from './Houses.ts';
 import { type BracketParts, WOODS, beamOf, bracketsOf } from './Woods.ts';
 
 export interface SetPlan {
@@ -99,6 +99,7 @@ export const SETS = {
 	materials: WOODS.materials,
 	nanchan: { part: 0.0165, reaches: [ 27, 47 ], tier: 21, bare: [ 0 ], plate: 104 } as SetPlan,
 	palace: palaceSet( 0.08, 5 ),
+	gate: palaceSet( 0.05, 3 ),
 };
 
 /** So much of a skeleton as stands near its right front corner. */
@@ -116,4 +117,6 @@ export const SET_SAMPLES: Readonly<Record<string, Sample<typeof SETS>>> = {
 	// a corner of each: three posts, the sets on them and what they are to carry
 	songbrackets: ( build, { nanchan }, seed ) => { const b: Bearing = { age: 0.75, damp: 0.05, coarse: 1.3 }, house = near( frameOf( NANCHAN, - 2.9 ), 1, 0 ); carried( build, b, seed + 1, house, 1.6 ); bracketed( build, b, seed, house, nanchan ); },
 	qingbrackets: ( build, { palace }, seed ) => { const b: Bearing = { age: 0.35, damp: 0.03, coarse: 1.5 }, house = near( frameOf( palaceHall( [ 3, 4, 3 ], [ 3, 3 ], { as: 'hips' } ), - 4.4 ), 1.6, - 0.1 ); carried( build, b, seed + 1, house, 1.6 ); bracketed( build, b, seed, house, palace ); },
+	// a gate's: smaller, one step less, the whole of it, looking elsewhere
+	setsturned: ( build, { gate }, seed ) => { const b: Bearing = { age: 0.55, damp: 0.05, coarse: 1.6 }, house = frameOf( turned( palaceHall( [ 4 ], [ 2 ], { as: 'hips' }, { mouth: 0.05, tiers: 3 } ), 0.5 ), - 2.6 ), whole = near( house, - 99, - 99 ); carried( build, b, seed + 1, whole, 1.2 ); bracketed( build, b, seed, whole, gate ); },
 };

@@ -4,14 +4,15 @@
 // Where it lies the skeleton says ( packages/render/building/plan ); what it is made of, a `RoofKit`. Nothing
 // here knows a house.
 import { type Bar, type Carved, type Form, type Layer, type Loose, type Point, type Side, type Skeleton, type Structure, type Timber, type Vec, crossed, edgesOf, frameOf, lapped, levelOn, onSide, raftersOf, rowOn, strung, tipOf, trackOf } from '../../../render/building.ts';
-import { type Sample, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
+import { type CoatedTimber, type Sample, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
 import { FIRED } from '../Making.ts';
-import { NANCHAN, courtHouse, pavilion } from './Houses.ts';
+import { NANCHAN, courtHouse, pavilion, turned } from './Houses.ts';
 import { TILES, type TileSet } from './Tiles.ts';
 import { WOODS, beamOf } from './Woods.ts';
 
 /** The timbers of a roof, each in the wood and the finish it is to have; their sizes come from the house. */
-export interface RoofWood { round: Timber; square: Timber; board: Timber; strip: Timber; purlin: Timber; post: Timber }
+/** The wood of a roof and of the frame under it; `bracket`: the coat of what stands between the two. */
+export interface RoofWood { round: Timber; square: Timber; board: Timber; strip: Timber; purlin: Timber; post: Timber; bracket?: Omit<Carved, 'form'> }
 /** What stands on a line where two sides meet, layer over layer from the tops of the tiles: the masonry that fills it, flat courses with a rounder or a taller one between them, the round tiles on its crest; what the ends of a long one are shut with. */
 export interface RidgeKit { core: Carved; flat: Carved; bull: Carved; high: number; ends?: Carved }
 export interface RoofKit { set: TileSet; wood: RoofWood; hip: RidgeKit; ridge: RidgeKit; beasts?: { file: readonly Carved[]; horned: Carved; size: number }; finial?: { part: Carved; size: number } }
@@ -252,11 +253,12 @@ export function roofed( s: Structure, skeleton: Skeleton, D: number, kit: RoofKi
 
 }
 
-/** The posts, ties and beams that carry a roof, plain and square. */
-export function framedIn( s: Structure, { posts, bars }: Skeleton, wood: RoofWood ): void {
+/** The posts, ties and beams that carry a roof, plain and square. `tie`: makes the ties, where these are not of plain wood. */
+export function framedIn( s: Structure, { posts, bars }: Skeleton, wood: RoofWood, tie?: ( long: number, high: number, wide: number ) => Carved ): void {
 
+	const beam: CoatedTimber = { ...wood.square, coat: ( wood.post as CoatedTimber ).coat };
 	for ( const { foot, head, radius } of posts ) poles( s, 'post', wood.post, radius, foot, head, { up: Z, variants: 2 } );
-	for ( const { as, from: a, to: b, high, wide } of bars ) if ( as === 'tie' || as === 'beam' || as === 'strut' ) s.place( timber( s, as, beamOf( far( a, b ), high, wide, wood.square ), 2 ), between( a, b ), [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], as === 'strut' ? Z : Y );
+	for ( const { as, from: a, to: b, high, wide } of bars ) if ( as === 'tie' || as === 'beam' || as === 'strut' ) s.place( as === 'tie' && tie ? carved( s, as, tie( step( far( a, b ), 0.02 ), high, wide ), 1 ) : timber( s, as, beamOf( far( a, b ), high, wide, beam ), 2 ), between( a, b ), [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], as === 'strut' ? Z : Y );
 
 }
 
@@ -269,19 +271,30 @@ const GREY_HIP: RidgeKit = {
 	flat: { ...BAKED, form: flat( 0.082, 0.02, 0.001 ) }, bull: { ...BAKED, form: flat( 0.058, 0.048, 0.014 ) }, high: 0.048,
 };
 const GREY_RIDGE: RidgeKit = { ...GREY_HIP, flat: { ...BAKED, form: flat( 0.09, 0.022, 0.001 ) }, bull: { ...BAKED, form: flat( 0.052, 0.13, 0 ) }, high: 0.13, ends: grey( TILES.beasts.eater ) };
-const { eave } = WOODS;
+const inGlaze = ( n: Carved ): Carved => ( { ...n, ...TILES.glazes.yellow, marks: [], burnt: undefined, chips: n.chips, edge: n.edge, fine: n.fine } ), glazedRidge = ( { core, flat: f, bull, high }: RidgeKit, ends?: Carved ): RidgeKit => ( { core: { ...core, skin: TILES.yellow.fill.skin }, flat: inGlaze( f ), bull: inGlaze( bull ), high, ends } );
+const { eave } = WOODS, WOOD: RoofWood = { round: eave.round, square: { ...eave.square, form: undefined }, board: eave.board, strip: eave.strip, purlin: eave.purlin, post: WOODS.column };
 export const ROOFS = {
 	materials: { ...WOODS.materials, ...TILES.materials },
 	grey: {
-		set: TILES.grey, wood: { round: eave.round, square: { ...eave.square, form: undefined }, board: eave.board, strip: eave.strip, purlin: eave.purlin, post: WOODS.column }, hip: GREY_HIP, ridge: GREY_RIDGE,
+		set: TILES.grey, wood: WOOD, hip: GREY_HIP, ridge: GREY_RIDGE,
 		beasts: { file: TILES.beasts.file.slice( 0, 4 ).map( grey ), horned: grey( TILES.beasts.horned ), size: 0.72 }, finial: { part: grey( TILES.finial ), size: 0.95 },
 	} as RoofKit,
+	yellow: { set: TILES.yellow, wood: WOOD, hip: glazedRidge( GREY_HIP ), ridge: glazedRidge( GREY_RIDGE, TILES.beasts.eater ), beasts: { file: TILES.beasts.file.slice( 0, 5 ), horned: TILES.beasts.horned, size: 0.72 }, finial: { part: TILES.finial, size: 1 } } as RoofKit,
+	small: { set: TILES.smallSet, wood: WOOD, hip: GREY_HIP, ridge: { ...GREY_RIDGE, bull: GREY_HIP.bull, high: GREY_HIP.high, ends: undefined } } as RoofKit,
 };
 
 export const ROOF_SAMPLES: Readonly<Record<string, Sample<typeof ROOFS>>> = {
 	// a house of three bays under a roof with gables, and a hall under one with hips and gables both
 	gableroof: ( build, { grey: kit }, seed ) => { const plan = courtHouse( [ 2.4, 2.6, 2.4 ] ), house = frameOf( { ...plan, closing: { as: 'gables', over: 0.6 } }, - 0.6 ), s = build.structure( { age: 0.55, damp: 0.08, coarse: 2.4 }, seed ); roofed( s, house, plan.posts.radius * 2 / 3, kit ); framedIn( s, house, kit.wood ); },
 	bothroof: ( build, { grey: kit }, seed ) => { const house = frameOf( NANCHAN, - 1.1 ), s = build.structure( { age: 0.6, damp: 0.08, coarse: 2.8 }, seed ); roofed( s, house, 0.13, kit ); framedIn( s, house, kit.wood ); },
+	// six sides, narrower, looking elsewhere, under small tiles
+	roofturned: ( build, { small: kit, grey: { finial } }, seed ) => {
+
+		const plan = turned( pavilion( 6, 1.7 ), 0.45 ), house = frameOf( plan, - 0.4 ), s = build.structure( { age: 0.65, damp: 0.14, coarse: 2.2 }, seed );
+		roofed( s, house, plan.posts.radius * 2 / 3, { ...kit, beasts: undefined, finial } );
+		framedIn( s, house, kit.wood );
+
+	},
 	// the whole roof of a small pavilion on its posts: four corners, from the eave to the point
 	pavilionroof: ( build, { grey: kit }, seed ) => {
 

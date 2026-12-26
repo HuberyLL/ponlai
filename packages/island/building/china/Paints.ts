@@ -73,6 +73,9 @@ function beam( long: number, tall: number, deep: number, front: ReturnType<typeo
 
 }
 
+/** A tie or a beam of any size with the whorls of the Qing on its front. */
+export const whorled = ( long: number, high: number, wide: number ): Carved => beam( long, high, wide, whorlBeam( long, high ), DYES.green, 0.09 );
+
 /** one colour all over a side */
 const all = ( dye: number ) => ( { line: [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ] as Array<[ number, number ]>, straight: true, filled: true, high: 0, paint: [ [ dye, 1 ] ] as const } );
 /** How high strokes stand, less or more, their drawing the same. */
