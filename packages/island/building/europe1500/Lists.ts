@@ -1,0 +1,188 @@
+// What buildings of Europe from 1500 to 1900 are made of: one list for each way of building. The stone ones take what
+// Rome's lists say of a quarry ( the orders, their mouldings, floors ) and add the walls, windows and roofs of this
+// age; the iron ones share one stock of rolled bars, glass and painted castings.
+//
+// A window here is a dressing and what stands in it ( ../Windows.ts ), both by name, so a list says "gabled, sashes of
+// six panes" and that fits whatever opening a skeleton cuts.
+import { DRESSINGS, type Dressing, ORDERS, type Placed, type Point } from '../../../render/building.ts';
+import { type Look, oblong, strip } from '../Drawn.ts';
+import type { FloorKit } from '../Floors.ts';
+import type { Filling, FrontKit } from '../Fronts.ts';
+import { TONES, bright, hoop } from '../Making.ts';
+import type { Masonry } from '../Masonry.ts';
+import { MOULDINGS, moulding, pedestal } from '../Mouldings.ts';
+import { type OrderKit, type PieceKit, type Stone, inOrder } from '../Orders.ts';
+import { cartouche, chimneyPot, figure, garland, greatScroll, hangingScroll, piece, shell, urn } from '../Ornament.ts';
+import type { PitchedKit } from '../Pitched.ts';
+import { BALUSTER, type Balustrade, CASTINGS, type CastRail } from '../Railings.ts';
+import type { IronKit, PlateKit } from '../Riveted.ts';
+import type { Lines, Skin } from '../Skins.ts';
+import type { Cladding } from '../Walled.ts';
+import type { Dressings, Paned } from '../Windows.ts';
+import { ROOFS, seamed, slates } from '../city/Covers.ts';
+import { BRICKED, CAST_GREY, COLOURS, CLOTHS, PANES, PLASTER, ZINC, dyed, flatBar, folded, paint, planed, plateSkin, spread } from '../city/Looks.ts';
+import type { By } from '../europe/Building.ts';
+import type { RoofKit } from '../europe/Coverings.ts';
+import { lettered } from '../others/Letters.ts';
+import { built } from '../rome/Lists.ts';
+import { ROME_ROOFS } from '../rome/Roofs.ts';
+import { ROME_STONES } from '../rome/Stones.ts';
+import type { Kit1500 } from './Building.ts';
+import { DUSK, HUES_1500, IRONS, OLD_PANE, QUARRIES_1500, RUSTICATED, plastered, poured, rusticated } from './Stones.ts';
+
+const { brown, pale, white, travertine, buff } = QUARRIES_1500;
+type Openings = NonNullable<Kit1500[ 'openings' ]>;
+
+// ---- what stands in an opening
+const WHITE = paint( [ 0.68, 0.67, 0.62 ], 0.03 ), OAKEN = paint( [ 0.115, 0.068, 0.036 ], 0 ), GREEN = paint( [ 0.045, 0.1, 0.07 ], 0.02 ), DARK = paint( [ 0.05, 0.045, 0.04 ], 0.02 );
+const room = { at: 0.34, of: DUSK }, LINEN = { of: spread( 'linen', CLOTHS.white, 0.004, { cell: 0.08 } ), share: 0.24 };
+const paned = ( look: Look, panes: Paned[ 'panes' ], more: Partial<Paned> = {} ): Paned => ( { as: 'paned', look, stile: [ 0.075, 0.06 ], bar: [ 0.028, 0.035 ], panes, glass: OLD_PANE, set: 0.24, parts: 'leaves', behind: room, ...more } );
+/** Sashes that slide, by how many panes the window has: a box round them and hardly any stile. */
+const sash = ( panes: Paned[ 'panes' ], look = WHITE, more: Partial<Paned> = {} ): Paned => paned( look, panes, { parts: 'halves', stile: [ 0.06, 0.05 ], bar: [ 0.022, 0.03 ], set: 0.12, ...more } );
+/** Leaves of a door in fields. */
+const leaves = ( look: Look, more: Partial<Paned> = {} ): Paned => paned( look, [ 2, 1 ], { stile: [ 0.12, 0.07 ], kicks: 0.999, ...more } );
+const dressing = ( of: Dressing, stone: Stone, fill?: Dressings[ 'fill' ], more: Partial<Dressings> = {} ): Dressings => ( { as: 'dressed', of, stone, fill, ...more } );
+
+// ---- roofs
+const SLATE = dyed( CAST_GREY, [ 0.085, 0.09, 0.105 ] ), WELSH = dyed( CAST_GREY, [ 0.105, 0.1, 0.115 ] ), under = ROOFS.slated.under;
+const skinned = ( kit: PitchedKit ): RoofKit => ( { cover: { as: 'skin', kit } } ), leadRoll = ( look: Look ) => [ strip( look, [ [ - 0.2, 0.004 ], [ - 0.05, 0.03 ], [ - 0.035, 0.07 ], [ 0, 0.09 ], [ 0.035, 0.07 ], [ 0.05, 0.03 ], [ 0.2, 0.004 ], [ 0, 0.02 ] ], { rain: 0.3 }, 0.004 ) ];
+const SLATED = skinned( { cover: slates( SLATE, 0.19, 0.24 ), under, ridge: leadRoll( IRONS.lead ), hip: leadRoll( IRONS.lead ) } ), WELSHED = skinned( { cover: slates( WELSH, 0.21, 0.27 ), under, ridge: ROOFS.slated.ridge } ), ZINCED = skinned( { cover: seamed( ZINC, 0.6 ), under, ridge: leadRoll( ZINC ), hip: leadRoll( ZINC ) } ), CLAY = skinned( ROME_ROOFS.plain ), LEADEN = skinned( { cover: seamed( IRONS.lead, 0.7 ), under, ridge: leadRoll( IRONS.lead ), hip: leadRoll( IRONS.lead ) } ), COPPERED = skinned( { cover: seamed( IRONS.verdigris, 0.55 ), under, ridge: leadRoll( IRONS.verdigris ), hip: leadRoll( IRONS.verdigris ) } );
+const domed = ( look: Look, more: Partial<PlateKit> = {} ): PlateKit => ( { look, wear: { rain: 0.35 }, thick: 0.004, lap: 0.03, fine: 0.08, ...more } );
+const VESSELS: By<PlateKit> = { other: domed( IRONS.tarred, { thick: 0.012, lap: 0.07, rivets: { head: 0.04, apart: 0.1, rows: 1 } } ), dome: domed( IRONS.lead ), 'slate dome': domed( SLATE, { thick: 0.012, lap: 0.05 } ), copper: domed( IRONS.verdigris ) };
+
+// ---- ornament and what stands about
+const gilt = poured( [ 0.72, 0.5, 0.15 ], 0, 0.012 ), black = poured( COLOURS.black );
+const up = ( line: Point[], at: Placed[ 'at' ] = [ 0, 0, 0 ] ): Placed => ( { form: { kind: 'turned', line }, at, turn: [ 0, 0, Math.PI / 2 ] } ), facing = ( line: Point[], at: Placed[ 'at' ] = [ 0, 0, 0 ] ): Placed => ( { form: { kind: 'turned', line }, at, turn: [ 0, - Math.PI / 2, 0 ] } ), bar = ( size: [ number, number, number ], at: [ number, number, number ], turn?: [ number, number, number ] ): Placed => ( { form: { kind: 'box', size }, at, turn } );
+/** A cross of iron, or a ball under one. */
+const CROSS = piece( black, [ bar( [ 0.12, 2.1, 0.1 ], [ 0, 1.05, 0 ] ), bar( [ 1.1, 0.12, 0.1 ], [ 0, 1.4, 0 ] ) ] ), BALLED = piece( gilt, [ up( [ [ - 0.2, 0 ], [ - 0.2, 0.12 ], [ 0.2, 0.06 ], [ 0.24, 0 ] ] ), { form: { kind: 'ball', size: [ 0.66, 0.66, 0.66 ] }, at: [ 0, 0.52, 0 ] }, bar( [ 0.08, 1.3, 0.08 ], [ 0, 1.45, 0 ] ), bar( [ 0.62, 0.08, 0.08 ], [ 0, 1.62, 0 ] ) ] ), FINIAL = piece( black, [ up( [ [ 0, 0 ], [ 0, 0.16 ], [ 0.12, 0.13 ], [ 0.2, 0.06 ], [ 0.42, 0.12 ], [ 0.56, 0.1 ], [ 0.66, 0.04 ], [ 1.3, 0.022 ], [ 1.34, 0 ] ] ) ] );
+/** The face of a clock, 1.3 wide: twelve marks, two hands, a ring. */
+const clockFace = ( ground: Stone, ink: Stone, rim: Stone ): Record<string, PieceKit> => { void ink; void rim; return { clock: piece( ground, [ facing( [ [ - 0.06, 0 ], [ - 0.06, 0.65 ], [ 0.05, 0.65 ], [ 0.05, 0.58 ], [ 0.0, 0.57 ], [ 0.0, 0 ] ] ), ...Array.from( { length: 12 }, ( _, k ): Placed => { const a = k * Math.PI / 6; return bar( [ 0.04, 0.12, 0.02 ], [ 0.48 * Math.sin( a ), 0.48 * Math.cos( a ), 0.012 ], [ 0, 0, - a ] ); } ), bar( [ 0.045, 0.32, 0.02 ], [ 0.1, 0.1, 0.025 ], [ 0, 0, - Math.PI / 4 ] ), bar( [ 0.03, 0.46, 0.02 ], [ - 0.04, 0.22, 0.035 ], [ 0, 0, 0.18 ] ) ], { soft: 0.001 } ) }; };
+/** A lamp for gas on its own post, its foot at 0: a fluted foot, a stem, a bar for the ladder, a lantern broader above than below. */
+const lantern = ( y: number, z = 0, k = 1 ): Placed[] => [ ...[ 0, 1, 2, 3 ].map( ( q ): Placed => { const a = q * Math.PI / 2 + Math.PI / 4; return { form: { kind: 'limb', line: [ [ 0.13 * k * Math.cos( a ), y, z + 0.13 * k * Math.sin( a ), 0.011 ], [ 0.21 * k * Math.cos( a ), y + 0.42 * k, z + 0.21 * k * Math.sin( a ), 0.011 ] ] } }; } ), bar( [ 0.2 * k, 0.03, 0.2 * k ], [ 0, y, z ] ), bar( [ 0.33 * k, 0.03, 0.33 * k ], [ 0, y + 0.43 * k, z ] ), { form: { kind: 'turned', line: [ [ 0, 0.22 * k ], [ 0.12 * k, 0.11 * k ], [ 0.14 * k, 0.05 * k ], [ 0.22 * k, 0.055 * k ], [ 0.28 * k, 0.015 ], [ 0.36 * k, 0 ] ] }, at: [ 0, y + 0.44 * k, z ], turn: [ 0, 0, Math.PI / 2 ] }, { form: { kind: 'ball', size: [ 0.12 * k, 0.2 * k, 0.12 * k ] }, at: [ 0, y + 0.2 * k, z ] } ];
+const LAMP = piece( poured( [ 0.03, 0.05, 0.045 ], 0.02, 0.008 ), [ up( [ [ 0, 0 ], [ 0, 0.2 ], [ 0.12, 0.2 ], [ 0.16, 0.13 ], [ 0.7, 0.1 ], [ 0.76, 0.13 ], [ 0.82, 0.075 ], [ 2.5, 0.048 ], [ 2.54, 0.075 ], [ 2.58, 0.048 ], [ 2.95, 0.04 ], [ 3, 0.085 ], [ 3.04, 0.03 ], [ 3.05, 0 ] ] ), bar( [ 0.62, 0.028, 0.028 ], [ 0, 2.62, 0 ] ), ...lantern( 3.05 ) ], { soft: 0.004 } ), WALL_LAMP = piece( poured( COLOURS.black, 0.02, 0.008 ), [ { form: { kind: 'limb', line: [ [ 0, 0, 0, 0.018 ], [ 0, 0.1, 0.16, 0.016 ], [ 0, 0.02, 0.36, 0.014 ], [ 0, - 0.06, 0.42, 0.012 ] ] } }, ...lantern( - 0.58, 0.42, 0.85 ) ], { soft: 0.004 } );
+/** What a stone's ornament is, whatever the stone. */
+const ornament = ( stone: Stone ): Record<string, PieceKit> => { const cut = { ...stone, fine: 0.02 }; return { shield: cartouche( cut, 1.7, 2.1 ), 'great shield': cartouche( cut, 3, 3.2 ), figure: figure( cut, 1.95 ), 'roof urn': urn( cut, 1.7 ), 'front urn': urn( cut, 2.6 ), garland: garland( { ...stone, fine: 0.012 }, 1.5 ), 'shell head': shell( { ...stone, fine: 0.012 }, 0.62 ), 'long balcony bracket': hangingScroll( stone, 0.26, 0.62, 0.68 ), 'balcony bracket': hangingScroll( stone, 0.2, 0.42, 0.5 ), 'left scroll': greatScroll( cut, 6.6, 8.6, 1.5, - 1 ), 'right scroll': greatScroll( cut, 6.6, 8.6, 1.5, 1 ), 'corner scroll': greatScroll( cut, 1.5, 4.2, 0.6, 1 ), cross: CROSS, 'ball and cross': BALLED, finial: FINIAL, 'gas lamp': LAMP, 'platform lamp': LAMP, 'wall lamp': WALL_LAMP, 'wall lantern': WALL_LAMP, 'chimney pot': chimneyPot( { ...stone, ...POT }, 0.6 ) }; };
+const POT: Partial<Stone> = { surface: 'clay', skin: { ...ROME_STONES.travertine.cut.skin, beds: [ [ 0.36, 0.17, 0.095 ], [ 0.31, 0.14, 0.08 ], [ 0.42, 0.21, 0.12 ] ] }, fine: 0.014 };
+const BALUSTERS = ( stone: Stone ): Balustrade => ( { as: 'balusters', stone: { ...stone, fine: 0.01 }, line: BALUSTER, apart: 0.36, sill: [ 0.14, 0.3 ], rail: [ 0.14, 0.32 ], pier: { wide: 0.42, every: 3.2 } } );
+const cast = ( panel: CastRail[ 'panel' ], more: Partial<CastRail> = {}, look: Look = IRONS.black ): CastRail => ( { as: 'cast', look, panel, rail: [ 0.035, 0.055 ], foot: 0.09, posts: { every: 2.2, thick: 0.03 }, ...more } );
+const RAILINGS = { area: cast( CASTINGS.spears, { posts: { every: 2, thick: 0.034, spear: true, head: 0.16 } } ), scrolls: cast( CASTINGS.scrolls ), loops: cast( CASTINGS.loops ), bars: cast( CASTINGS.bars ) };
+const slabbed = ( stone: Stone ): FloorKit => ( { slab: { look: stone } } );
+
+/** What every list of stone or plaster has: the orders of a quarry, its ornament, its floors. */
+const classical = ( quarry: typeof white, more: Partial<Kit1500>, own?: Stone ): Kit1500 => {
+
+	const stone = own ?? quarry.cut, kit = built( own ? { ...quarry, cut: own } : quarry, { plainColumns: true } );
+	return { ...kit, ...more, walls: { ...kit.walls, ...more.walls }, openings: { other: null, bare: null, ...more.openings }, posts: { ...kit.posts, ...more.posts }, bars: { ...kit.bars, ...IRON_BARS( IRONS.black ), ...more.bars } as Kit1500[ 'bars' ], floors: { ...kit.floors, 'stack top': slabbed( stone ), balcony: slabbed( stone ), 'long balcony': slabbed( stone ), 'window balcony': slabbed( stone ), coping: slabbed( stone ), 'step stone': slabbed( stone ), ...more.floors } as Kit1500[ 'floors' ], bands: { ...kit.bands, 'plain string': moulding( PLAIN_STRING, stone ), ...more.bands }, corbels: { ...kit.corbels, ...ornament( stone ), ...clockFace( stone, black, gilt ), ...more.corbels }, vessels: { ...VESSELS, ...more.vessels }, rails: { other: RAILINGS.bars, ...more.rails } } as Kit1500;
+
+};
+const PLAIN_STRING: typeof MOULDINGS[ 'string' ] = [ [ 'fillet', 0.15, 0.03 ] ] as unknown as typeof MOULDINGS[ 'string' ];
+
+// ---- iron
+const flat = ( look: Look ): IronKit => ( { as: 'flat', look, wear: { rust: 0.08, rain: 0.2 } } ), angle = ( look: Look ): IronKit => ( { as: 'angle', look, leaf: 0.14, wear: { rust: 0.1, rain: 0.2 } } ), girder = ( look: Look, rivets = true ): IronKit => ( { as: 'beam', look, leaf: 0.07, wear: { rust: 0.1, rain: 0.2 }, ...rivets ? { rivets: { head: 0.035, apart: 0.12, rows: 1 as const } } : {} } );
+/** The bars of a hall by what they do. */
+function IRON_BARS( look: Look ): Record<string, IronKit> { return { 'rib chord': girder( look ), 'rib tie': { as: 'rod', look }, 'rib web': angle( look ), 'rib web back': angle( look ), 'rib light chord': { as: 'tee', look, leaf: 0.12 }, purlin: girder( look, false ), 'ridge iron': { as: 'flat', look }, 'dome rib': flat( IRONS.lead ), 'girder chord': angle( look ), 'girder web': flat( look ), 'girder web back': flat( look ), 'screen girder': girder( look ), 'leg beam': girder( look ), 'leg brace': angle( look ), guide: { as: 'tee', look }, 'roller arm': girder( look, false ), 'rail iron': { as: 'beam', look: IRONS.rail, leaf: 0.2 } }; }
+/** A slender column of iron with the head of an order. */
+const pillar = ( look: Stone, order = ORDERS.tuscan ): OrderKit => ( { ...inOrder( order, look, { plain: true } ).posts[ order.name ], drums: 1 } as OrderKit );
+/** Glass between rolled bars, for a roof: the bars go up it, the panes lap. */
+const barred = ( look: Look, b = 0.032, d = 0.05 ): FrontKit => ( { rim: flatBar( look, - d, 0.012, 0, b / 2 ), upright: [ strip( look, [ [ - d, - 0.004 ], [ - 0.006, - 0.004 ], [ - 0.006, - b / 2 ], [ 0.006, - b / 2 ], [ 0.006, b / 2 ], [ - 0.006, b / 2 ], [ - 0.006, 0.004 ], [ - d, 0.004 ] ], undefined, 0.0008 ) ], level: flatBar( look, - 0.012, 0.004, - 0.012, 0.012 ), through: 'upright', most: 4, cells: {}, other: { as: 'pane', glass: { ...PANES.bare, surface: 'glass', dust: 0.7 }, at: 0.002 } } );
+const plate = ( look: Look, at = 0.012 ): Filling => ( { as: 'panel', skin: plateSkin( look, 'field', { cell: 0.06 } ), at, bead: flatBar( look, - 0.01, 0.012, 0, 0.03 ) } ), PANEL: Filling = plate( IRONS.black );
+const ROOFING = ( look: Look ): By<FrontKit> => { const glass = barred( look ), sheet: Skin = seamed( ZINC, 0.6, 0.02 ); return { other: glass, glass, sheet: { cells: {}, other: { as: 'panel', skin: sheet, at: 0 } }, slates: { cells: {}, other: { as: 'panel', skin: slates( SLATE, 0.2, 0.25 ), at: 0 } }, screen: { ...glass, rim: flatBar( look, - 0.1, 0.06, 0, 0.05 ), cells: {} }, upright: { ...glass, rim: flatBar( look, - 0.08, 0.05, 0, 0.05 ), upright: flatBar( look, - 0.05, 0.03, - 0.025, 0.025 ), level: flatBar( look, - 0.05, 0.03, - 0.03, 0.03 ), cells: { 'iron panel': plate( look ), 'glass door': { as: 'sash', sash: { frame: flatBar( look, - 0.04, 0, 0, 0.07 ), glass: { ...PANES.bare, surface: 'glass' }, bars: { member: flatBar( look, - 0.03, - 0.005, - 0.012, 0.012 ), across: 1, up: 3 } } } } } }; };
+/** The front of a shop: wood under many coats of paint, one great pane, a stall below, a light above. */
+const shopFront = ( look: Look, brass: Look = IRONS.bronze ): FrontKit => ( { rim: flatBar( look, - 0.09, 0.02, 0, 0.09 ), upright: flatBar( look, - 0.08, 0.015, - 0.04, 0.04 ), level: flatBar( look, - 0.09, 0.03, - 0.045, 0.045 ), cells: { stall: { as: 'panel', skin: plateSkin( look, 'stall', { cell: 0.06 } ), at: 0.03, bead: [ strip( look, [ [ - 0.03, 0 ], [ 0.012, 0 ], [ 0.012, 0.05 ], [ - 0.004, 0.08 ], [ - 0.03, 0.09 ] ], undefined, 0.003 ) ] }, door: { as: 'sash', sash: { frame: flatBar( look, - 0.05, 0, 0, 0.12 ), foot: flatBar( look, - 0.05, 0, 0, 0.62 ), glass: OLD_PANE, bead: flatBar( brass, - 0.012, 0.004, 0, 0.012 ) } }, etched: { as: 'pane', glass: { ...PANES.rolled, dust: 0.4 }, at: 0.03 } }, other: { as: 'pane', glass: { ...OLD_PANE, bow: 0.001 }, at: 0.03 }, behind: [ { as: 'cloth', share: 0.3, drawn: [ 0.35, 0.5 ], at: 0.4, look: CLOTHS.white, fold: 0.1, deep: 0.02 } ] } );
+
+// ---- walls
+const skin = ( front: Skin, back: Skin = PLASTER ): Cladding => ( { as: 'skins', front, back } );
+const GREY_BRICK = BRICKED.brown.bands[ 0 ], bricked = ( like: Masonry, lintel: Stone, beds?: ReadonlyArray<readonly [ number, number, number ]> ): Masonry => ( { ...like, bands: like.bands.map( ( b ) => beds ? { ...b, block: { ...b.block, skin: { ...b.block.skin, beds: [ ...beds ] } } } : b ), sill: { block: { ...like.sill!.block, skin: lintel.skin, surface: lintel.surface }, high: 0.09, out: 0.05 } } as Masonry );
+void GREY_BRICK;
+const STOCK = bricked( BRICKED.pale, white.cut, [ [ 0.27, 0.215, 0.145 ], [ 0.21, 0.165, 0.115 ], [ 0.33, 0.265, 0.18 ], [ 0.14, 0.115, 0.09 ] ] ), SMOKED = bricked( BRICKED.brown, white.cut, [ [ 0.15, 0.115, 0.082 ], [ 0.115, 0.088, 0.066 ], [ 0.19, 0.145, 0.1 ], [ 0.085, 0.07, 0.056 ] ] ), REDBRICK = bricked( BRICKED.red, buff.cut, [ [ 0.29, 0.105, 0.065 ], [ 0.24, 0.088, 0.056 ], [ 0.33, 0.13, 0.08 ], [ 0.19, 0.072, 0.05 ] ] ), DUTCH = ( beds: Array<[ number, number, number ]> ) => bricked( { ...BRICKED.brown, bands: [ { ...BRICKED.brown.bands[ 0 ], block: { ...BRICKED.brown.bands[ 0 ].block, size: [ 0.185, 0.042, 0.09 ] } } ] }, white.cut, beds );
+const CREAM = plastered( HUES_1500.white ), YELLOW = plastered( HUES_1500.yellow ), VILLA = plastered( HUES_1500.cream ), FAIR = plastered( [ 0.66, 0.64, 0.58 ] );
+
+const sign = ( text: string, ground: readonly [ number, number, number ], ink: readonly [ number, number, number ], high: number, long: number ): PieceKit => ( { as: 'piece', of: lettered( { ...poured( ground, 0.02 ) }, text, high, ground, ink, long ).of } );
+void sign;
+
+export const LISTS_1500: Readonly<Record<string, Kit1500>> = {
+	/** brown stone in three grades, from rough to smooth */
+	florentine: classical( brown, {
+		walls: { other: rusticated( brown, RUSTICATED.fine, 'smooth block' ), rough: rusticated( brown, RUSTICATED.rough, 'rough block' ), channelled: rusticated( brown, RUSTICATED.channelled, 'cushioned block' ), tracery: rusticated( brown, RUSTICATED.fine, 'smooth block' ) },
+		openings: { gate: leaves( OAKEN, { set: 0.7, kicks: undefined, panes: [ 4, 3 ], bar: [ 0.09, 0.03 ], light: undefined } ), 'kneeling window': dressing( DRESSINGS.templed, brown.cut, paned( DARK, [ 4, 6 ], { set: 0.16, parts: 'one', bar: [ 0.03, 0.03 ] } ) ), 'small window': dressing( DRESSINGS.band, brown.cut, paned( DARK, [ 3, 4 ], { set: 0.3, parts: 'one' } ) ), 'twin window': paned( OAKEN, [ 2, 2 ], { set: 0.55 } ) },
+		posts: { 'twin column': pillar( brown.cut, ORDERS.corinthian ) }, roofs: { other: CLAY },
+	} ),
+	/** plaster over brick, white stone for columns and steps, tiles */
+	villa: classical( { ...white, cut: { ...white.cut } }, {
+		walls: { stucco: skin( VILLA.wall ), 'dome step': skin( VILLA.wall ), other: skin( VILLA.wall ), tympanum: skin( VILLA.wall ) },
+		openings: { 'gabled window': dressing( DRESSINGS.gabled, white.cut, paned( OAKEN, [ 4, 5 ], { parts: 'leaves' } ) ), 'cellar window': dressing( DRESSINGS.band, white.cut, paned( OAKEN, [ 2, 2 ] ) ), 'attic window': dressing( DRESSINGS.band, white.cut, paned( OAKEN, [ 4, 2 ] ) ), 'tall door': dressing( DRESSINGS.level, white.cut, leaves( OAKEN ), { door: true } ) },
+		roofs: { other: CLAY, dome: CLAY }, floors: { ceiling: slabbed( VILLA.stone ) },
+	} ),
+	/** travertine before, plaster behind */
+	travertine: classical( travertine, {
+		walls: { front: rusticated( travertine, RUSTICATED.fine, 'smooth block' ), plain: skin( FAIR.wall ), stucco: skin( FAIR.wall ) },
+		openings: { 'great portal': dressing( DRESSINGS.templedbow, travertine.cut, leaves( OAKEN, { set: 0.4 } ), { door: true } ), 'side portal': dressing( DRESSINGS.templed, travertine.cut, leaves( OAKEN, { set: 0.4 } ), { door: true } ), 'great window': dressing( DRESSINGS.templed, travertine.cut, paned( DARK, [ 4, 7 ], { set: 0.4, parts: 'one' } ) ), niche: dressing( DRESSINGS.bowed, travertine.cut, undefined ), 'plain window': paned( DARK, [ 5, 5 ], { parts: 'one', set: 0.4 } ), 'drum window': paned( DARK, [ 4, 6 ], { parts: 'one', set: 0.35 } ), 'lantern light': paned( DARK, [ 2, 5 ], { parts: 'one', set: 0.12 } ) },
+		roofs: { other: CLAY },
+	} ),
+	/** a church yellow all over, its domes of dark copper */
+	yellow: classical( white, {
+		walls: { other: skin( YELLOW.wall ), front: skin( YELLOW.wall ), stucco: skin( YELLOW.wall ), tympanum: skin( YELLOW.wall ), 'dark lantern': skin( plateSkin( IRONS.darkcopper, 'lantern sheet' ) ) },
+		openings: { 'great portal': dressing( DRESSINGS.templedbow, YELLOW.stone, leaves( OAKEN, { set: 0.4 } ), { door: true } ), 'side portal': dressing( DRESSINGS.gabled, YELLOW.stone, leaves( OAKEN, { set: 0.4 } ), { door: true } ), 'great window': dressing( DRESSINGS.templedbow, YELLOW.stone, paned( DARK, [ 5, 9 ], { set: 0.4, parts: 'one' } ) ), niche: dressing( DRESSINGS.keyed, YELLOW.stone ), 'tower window': dressing( DRESSINGS.eared, YELLOW.stone, paned( DARK, [ 3, 5 ], { set: 0.35, parts: 'one' } ) ), 'bell opening': dressing( DRESSINGS.keyed, YELLOW.stone ), 'plain window': paned( DARK, [ 5, 6 ], { parts: 'one', set: 0.4 } ), 'drum window': dressing( DRESSINGS.keyed, YELLOW.stone, paned( DARK, [ 3, 7 ], { parts: 'one', set: 0.35 } ) ), 'lantern light': paned( DARK, [ 2, 5 ], { parts: 'one', set: 0.12 } ) },
+		roofs: { other: CLAY }, vessels: { dome: domed( IRONS.darkcopper ) }, bars: { 'dome rib': flat( IRONS.darkcopper ) }, corbels: { 'left scroll': greatScroll( { ...YELLOW.stone, fine: 0.02 }, 3.4, 6.2, 1.4, - 1 ), 'right scroll': greatScroll( { ...YELLOW.stone, fine: 0.02 }, 3.4, 6.2, 1.4, 1 ), clock: clockFace( poured( [ 0.05, 0.07, 0.12 ], 0 ), gilt, gilt ).clock },
+	}, YELLOW.stone ),
+	/** small dark bricks, white stone on their heads, white sashes */
+	canal: classical( white, {
+		walls: { other: DUTCH( [ [ 0.2, 0.085, 0.055 ], [ 0.165, 0.07, 0.048 ], [ 0.235, 0.105, 0.066 ] ] ), 'house b': DUTCH( [ [ 0.11, 0.06, 0.044 ], [ 0.09, 0.05, 0.038 ], [ 0.135, 0.075, 0.054 ] ] ), 'house c': DUTCH( [ [ 0.27, 0.15, 0.095 ], [ 0.23, 0.125, 0.08 ], [ 0.31, 0.18, 0.115 ] ] ), 'house d': skin( plastered( [ 0.62, 0.58, 0.48 ] ).wall ), plinth: rusticated( buff, RUSTICATED.fine, 'foot stone' ), quay: DUTCH( [ [ 0.17, 0.1, 0.075 ], [ 0.13, 0.08, 0.06 ], [ 0.2, 0.125, 0.09 ] ] ) },
+		openings: { 'canal window': sash( [ 3, 5 ], WHITE, { set: 0.06, stile: [ 0.09, 0.06 ] } ), 'tall canal window': sash( [ 3, 6 ], WHITE, { set: 0.06, stile: [ 0.09, 0.06 ] } ), 'shuttered window': sash( [ 3, 5 ], WHITE, { set: 0.06, stile: [ 0.09, 0.06 ] } ), 'attic sash': sash( [ 2, 4 ], WHITE, { set: 0.06, stile: [ 0.09, 0.06 ] } ), 'loft window': leaves( GREEN, { set: 0.08, stile: [ 0.08, 0.05 ] } ), 'cellar light': paned( WHITE, [ 3, 1 ], { set: 0.1, parts: 'one' } ), 'stoop door': dressing( DRESSINGS.level, white.cut, paned( GREEN, [ 2, 1 ], { parts: 'one', kicks: 0.7, stile: [ 0.12, 0.07 ], set: 0.14 } ), { door: true } ) },
+		roofs: { other: CLAY }, rails: { 'stoop rail': RAILINGS.bars }, bars: { hoist: planed( [ 1, 0.2, 0.16 ], [ 0.6, 0.58, 0.52 ] ), 'gable edge': flat( paint( [ 0.6, 0.57, 0.5 ], 0.02 ) ) },
+		corbels: { 'left claw': greatScroll( { ...white.cut, fine: 0.014 }, 1.44, 2.5, 0.3, - 1 ), 'right claw': greatScroll( { ...white.cut, fine: 0.014 }, 1.44, 2.5, 0.3, 1 ), 'neck gable': piece( { ...white.cut, fine: 0.014 }, [ { form: { kind: 'sawn', straight: true, thick: 0.42, line: [ [ - 1.42, 0 ], [ 1.42, 0 ], [ 1.42, 0.12 ], [ 0, 0.72 ], [ - 1.42, 0.12 ] ] } }, bar( [ 2.95, 0.12, 0.56 ], [ 0, 0.06, 0 ] ), ...[ - 1, 1 ].map( ( e ): Placed => bar( [ 1.62, 0.12, 0.56 ], [ e * 0.71, 0.46, 0 ], [ 0, 0, - e * 0.4 ] ) ) ] ), 'neck bow': shell( { ...white.cut, fine: 0.012 }, 1.9, 0.3 ), 'cornice scroll': hangingScroll( { ...white.cut, fine: 0.01 }, 0.2, 0.5, 0.42 ), hook: piece( black, [ { form: { kind: 'limb', line: [ [ 0, 0.05, 0, 0.018 ], [ 0, - 0.2, 0, 0.018 ], [ 0.07, - 0.3, 0, 0.016 ], [ 0, - 0.38, 0, 0.016 ], [ - 0.08, - 0.3, 0, 0.012 ] ] } } ] ), bollard: piece( { ...buff.cut, fine: 0.012 }, [ up( [ [ - 0.05, 0 ], [ - 0.05, 0.14 ], [ 0.7, 0.115 ], [ 0.78, 0.13 ], [ 0.86, 0.09 ], [ 0.9, 0 ] ] ) ] ) },
+	} ),
+	/** white stone, slate as blue as the sky before rain, lead on every ridge */
+	french: classical( white, {
+		walls: { other: rusticated( white, RUSTICATED.fine, 'smooth block' ), stone: rusticated( white, RUSTICATED.fine, 'smooth block' ), base: rusticated( white, RUSTICATED.channelled, 'cushioned block' ), stack: rusticated( white, RUSTICATED.fine, 'smooth block' ), dormer: rusticated( white, RUSTICATED.fine, 'smooth block' ) },
+		openings: { 'long window': dressing( DRESSINGS.framed, white.cut, paned( WHITE, [ 4, 6 ] ) ), 'upper window': dressing( DRESSINGS.keyed, white.cut, paned( WHITE, [ 4, 5 ] ) ), 'dormer window': dressing( DRESSINGS.band, white.cut, paned( WHITE, [ 4, 4 ] ) ), 'round door': dressing( DRESSINGS.keyed, white.cut, paned( WHITE, [ 4, 5 ], { kicks: 0.2 } ), { door: true } ), 'lantern light': paned( WHITE, [ 2, 4 ], { set: 0.1 } ) },
+		roofs: { other: SLATED, steep: SLATED, 'dormer roof': SLATED }, vessels: { 'slate dome': domed( SLATE, { thick: 0.012, lap: 0.05 } ) }, rails: { other: BALUSTERS( white.cut ) },
+	} ),
+	/** bricks grey with smoke, a white ground floor, black iron, white sashes */
+	georgian: classical( white, {
+		walls: { other: SMOKED, brick: SMOKED, ground: rusticated( { ...white, block: { ...white.block, surface: 'wash', skin: CREAM.stone.skin } }, RUSTICATED.grooved, 'banded plaster' ), kerb: rusticated( white, RUSTICATED.fine, 'kerb stone' ), 'lead dormer': skin( plateSkin( IRONS.lead, 'dormer sheet' ) ), 'lead dormer side': skin( plateSkin( IRONS.lead, 'dormer sheet' ) ) },
+		openings: { sash: sash( [ 3, 4 ] ), 'tall sash': sash( [ 3, 5 ] ), 'low sash': sash( [ 3, 2 ] ), 'fan door': dressing( DRESSINGS.band, CREAM.stone, paned( paint( [ 0.03, 0.05, 0.09 ], 0 ), [ 2, 1 ], { parts: 'one', kicks: 0.92, fan: 7, stile: [ 0.1, 0.07 ], bar: [ 0.02, 0.03 ], set: 0.2 } ), { door: true } ) },
+		posts: { 'door column': pillar( CREAM.stone, ORDERS.ionic ), 'rain pipe': pillar( poured( COLOURS.black ) ) }, bands: { 'door cornice': moulding( MOULDINGS.string, CREAM.stone ) }, roofs: { other: WELSHED }, rails: { 'area rail': RAILINGS.area, 'window balcony rail': RAILINGS.loops },
+	} ),
+	/** pale limestone sawn flat, black iron along it, zinc and slate above */
+	boulevard: classical( pale, {
+		walls: { other: rusticated( pale, RUSTICATED.fine, 'smooth block' ), fine: rusticated( pale, RUSTICATED.fine, 'smooth block' ), grooved: rusticated( pale, RUSTICATED.grooved, 'grooved block' ), party: STOCK, 'lead dormer': skin( plateSkin( ZINC, 'dormer sheet' ) ), 'lead dormer side': skin( plateSkin( ZINC, 'dormer sheet' ) ) },
+		openings: { 'noble window': dressing( DRESSINGS.bowed, pale.cut, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ), 'level window': dressing( DRESSINGS.level, pale.cut, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ), 'keyed window': dressing( DRESSINGS.keyed, pale.cut, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ), 'band window': dressing( DRESSINGS.framed, pale.cut, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ), 'mezzanine window': dressing( DRESSINGS.band, pale.cut, paned( WHITE, [ 2, 2 ], { drapes: LINEN } ) ), 'dormer window': dressing( DRESSINGS.dormer, poured( [ 0.42, 0.43, 0.43 ] ), paned( WHITE, [ 2, 3 ], { set: 0.1 } ) ), 'carriage door': dressing( DRESSINGS.keyed, pale.cut, leaves( paint( [ 0.035, 0.07, 0.06 ], 0 ), { set: 0.3 } ), { door: true } ) },
+		roofs: { other: SLATED, mansard: SLATED }, rails: { other: RAILINGS.scrolls, 'long balcony rail': RAILINGS.scrolls, 'window rail': RAILINGS.scrolls }, fronts: { other: shopFront( paint( [ 0.04, 0.07, 0.075 ], 0.01 ) ) }, vessels: { 'slate dome': domed( SLATE, { thick: 0.012, lap: 0.04 } ) },
+	} ),
+	/** plaster painted like stone, marble below, white iron and glass above */
+	arcade: classical( pale, {
+		walls: { other: skin( plastered( [ 0.66, 0.56, 0.42 ] ).wall ), fine: skin( plastered( [ 0.66, 0.56, 0.42 ] ).wall ), marbled: skin( plastered( [ 0.5, 0.42, 0.33 ] ).wall ) },
+		openings: { 'arcade window': dressing( DRESSINGS.keyed, plastered( [ 0.68, 0.6, 0.47 ] ).stone, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ), 'arcade upper window': dressing( DRESSINGS.eared, plastered( [ 0.68, 0.6, 0.47 ] ).stone, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ) },
+		bars: IRON_BARS( IRONS.white ), fronts: { ...ROOFING( IRONS.white ), shop: { ...shopFront( IRONS.bronze ), cells: { ...shopFront( IRONS.bronze ).cells, 'arch light': { as: 'pane', glass: OLD_PANE, at: 0.03, bead: flatBar( IRONS.bronze, - 0.012, 0.004, 0, 0.012 ) } } } }, roofs: { other: ZINCED }, posts: { 'marble flat': inOrder( ORDERS.ionic, { ...ROME_STONES.marble.cut, skin: { ...ROME_STONES.marble.cut.skin, beds: [ [ 0.33, 0.25, 0.2 ], [ 0.27, 0.2, 0.165 ], [ 0.4, 0.31, 0.25 ] ] } }, { plain: true } ).posts[ 'ionic flat' ] },
+	}, plastered( [ 0.68, 0.6, 0.47 ] ).stone ),
+	/** yellow brick gone grey, red arches, painted wood and stone round every window, slate */
+	victorian: classical( white, {
+		walls: { other: STOCK, brick: STOCK, stock: STOCK, 'garden wall': STOCK, fascia: skin( plateSkin( IRONS.green, 'fascia board' ) ) },
+		openings: { 'stone sash': dressing( DRESSINGS.keyed, CREAM.stone, sash( [ 2, 2 ] ) ), 'plain sash': sash( [ 2, 2 ] ), 'bay sash': dressing( DRESSINGS.band, CREAM.stone, sash( [ 1, 2 ] ) ), 'bay sash wide': dressing( DRESSINGS.band, CREAM.stone, sash( [ 2, 2 ] ) ), 'porch door': dressing( DRESSINGS.scrolled, CREAM.stone, paned( paint( [ 0.17, 0.03, 0.025 ], 0 ), [ 2, 1 ], { parts: 'one', kicks: 0.55, light: 0.16, stile: [ 0.11, 0.07 ], set: 0.2 } ), { door: true } ), 'hooded sash': dressing( DRESSINGS.gabled, CREAM.stone, sash( [ 2, 2 ] ) ) },
+		posts: { 'gate post': pedestal( white.cut ), 'shop pilaster': inOrder( ORDERS.tuscan, poured( [ 0.03, 0.085, 0.055 ], 0.02 ), { plain: true } ).posts[ 'tuscan flat' ] }, bands: { 'fascia cornice': moulding( MOULDINGS.string, poured( [ 0.03, 0.085, 0.055 ], 0.02 ) ) }, roofs: { other: WELSHED }, rails: { other: RAILINGS.loops, 'garden rail': RAILINGS.bars }, fronts: { other: shopFront( IRONS.green ) },
+		corbels: { 'eave bracket': hangingScroll( { ...CREAM.stone, fine: 0.012 }, 0.12, 0.26, 0.28 ), sign: sign( 'THE HERON', [ 0.03, 0.085, 0.055 ], [ 0.7, 0.5, 0.16 ], 0.62, 6.4 ), 'side sign': sign( 'ALES & STOUT', [ 0.03, 0.085, 0.055 ], [ 0.7, 0.5, 0.16 ], 0.62, 8 ) },
+	} ),
+	/** blue iron, red brick with pale strings, glass and boards over it all */
+	station: classical( buff, {
+		walls: { other: REDBRICK, 'station wall': REDBRICK }, bands: { 'pale string': moulding( PLAIN_STRING, buff.cut ) }, bars: { ...IRON_BARS( IRONS.blue ), sleeper: planed( [ 1, 0.13, 0.25 ], [ 0.09, 0.07, 0.055 ] ) }, fronts: ROOFING( IRONS.blue ), posts: { 'station pier': inOrder( ORDERS.tuscan, buff.cut, { plain: true } ).posts[ 'tuscan flat' ] }, floors: { ballast: slabbed( { ...ROME_STONES.travertine.cut, skin: { ...ROME_STONES.travertine.cut.skin, beds: [ [ 0.2, 0.18, 0.15 ], [ 0.17, 0.15, 0.13 ], [ 0.23, 0.21, 0.18 ] ] } } ) }, corbels: { 'station clock': clockFace( poured( [ 0.68, 0.66, 0.6 ], 0 ), black, gilt ).clock },
+	} ),
+	/** thin white bars and glass on a foot of stone */
+	greenhouse: classical( pale, { walls: { other: rusticated( pale, RUSTICATED.fine, 'smooth block' ) }, bars: { ...IRON_BARS( IRONS.white ), 'rib chord': { as: 'tee', look: IRONS.white, leaf: 0.2 }, purlin: { as: 'rod', look: IRONS.white } }, fronts: ROOFING( IRONS.white ), rails: { other: cast( CASTINGS.loops, {}, IRONS.white ) }, posts: { 'porch pilaster': inOrder( ORDERS.tuscan, poured( [ 0.66, 0.66, 0.62 ] ), { plain: true } ).posts[ 'tuscan flat' ] }, corbels: { finial: { ...FINIAL, of: { ...FINIAL.of, ...paint( [ 0.66, 0.66, 0.62 ] ) } } } } ),
+	/** red brick black at its top, iron windows, slate */
+	mill: classical( buff, {
+		walls: { other: REDBRICK, 'mill brick': REDBRICK, 'chimney brick': REDBRICK, 'chimney head': rusticated( buff, RUSTICATED.fine, 'head stone' ), louvre: skin( plateSkin( IRONS.brown, 'louvre board' ) ), 'tank brick': REDBRICK },
+		openings: { 'mill window': paned( IRONS.dark, [ 5, 6 ], { parts: 'one', stile: [ 0.05, 0.05 ], bar: [ 0.024, 0.03 ], set: 0.14 } ), 'engine window': paned( IRONS.dark, [ 5, 8 ], { parts: 'one', fan: 5, stile: [ 0.05, 0.05 ], bar: [ 0.024, 0.03 ], set: 0.16 } ), 'shed window': paned( IRONS.dark, [ 4, 4 ], { parts: 'one', stile: [ 0.05, 0.05 ], bar: [ 0.024, 0.03 ], set: 0.14 } ), 'gas window': paned( IRONS.dark, [ 5, 8 ], { parts: 'one', fan: 5, stile: [ 0.05, 0.05 ], bar: [ 0.024, 0.03 ], set: 0.16 } ) },
+		bands: { 'pale string': moulding( PLAIN_STRING, buff.cut ) }, roofs: { other: WELSHED, copper: COPPERED }, bars: { ...IRON_BARS( IRONS.dark ), 'saw coping': flat( IRONS.lead ) }, fronts: ROOFING( IRONS.dark ), corbels: { clock: clockFace( poured( [ 0.68, 0.66, 0.6 ], 0 ), black, gilt ).clock },
+		vessels: { copper: domed( IRONS.verdigris ), 'steam pipe': { look: IRONS.white, wear: { rain: 0.4 }, thick: 0.01, lap: 0, flange: { out: 0.07, thick: 0.03, bolts: 10 } } }, posts: { 'pipe stand': pillar( poured( COLOURS.black ) ) },
+	} ),
+	/** iron red under its paint, tarred plate, brick */
+	gasworks: classical( buff, {
+		walls: { other: REDBRICK, 'chimney head': rusticated( buff, RUSTICATED.fine, 'head stone' ), louvre: skin( plateSkin( IRONS.brown, 'louvre board' ) ), 'tank brick': rusticated( buff, RUSTICATED.fine, 'rim stone' ) },
+		openings: { 'gas window': paned( IRONS.dark, [ 5, 8 ], { parts: 'one', fan: 5, stile: [ 0.05, 0.05 ], bar: [ 0.024, 0.03 ], set: 0.16 } ) },
+		bands: { 'pale string': moulding( PLAIN_STRING, buff.cut ) }, roofs: { other: WELSHED }, bars: IRON_BARS( IRONS.red ),
+		posts: { 'tier 1 column': pillar( poured( [ 0.24, 0.05, 0.03 ], 0.05 ) ), 'tier 2 column': pillar( poured( [ 0.24, 0.05, 0.03 ], 0.05 ), ORDERS.doric ), 'tier 3 column': pillar( poured( [ 0.24, 0.05, 0.03 ], 0.05 ), ORDERS.corinthian ), 'tank leg': pillar( poured( [ 0.24, 0.05, 0.03 ], 0.05 ) ), 'pipe stand': pillar( poured( COLOURS.black ) ) },
+		vessels: { bell: { look: IRONS.tarred, wear: { rain: 0.5, rust: 0.2 }, thick: 0.014, lap: 0.08, rivets: { head: 0.045, apart: 0.11, rows: 1 } }, cooler: { look: IRONS.brown, wear: { rain: 0.4 }, thick: 0.014, lap: 0.08, rivets: { head: 0.045, apart: 0.1, rows: 1 } }, 'tar tank': { look: IRONS.rusty, wear: { rain: 0.5, rust: 0.4 }, thick: 0.014, lap: 0.08, rivets: { head: 0.045, apart: 0.1, rows: 2 } }, main: { look: IRONS.tarred, wear: { rain: 0.4 }, thick: 0.014, lap: 0, flange: { out: 0.09, thick: 0.035, bolts: 12 } } }, corbels: { 'girder knob': FINIAL },
+	} ),
+};
+void hoop; void bright; void TONES; void oblong; void folded; void LEADEN; void PANEL; void ( {} as Lines ); void ( {} as Openings );
