@@ -65,7 +65,10 @@ nothing of.
   (`tools/world/`): its ground cut into tiles of six sizes, what grows and lies on it, its rivers
   and how the swell reaches its coast. The page `world.html` (`app/open/`) walks and flies through
   it. It has a frame of its own on WebGPU, without three.js, and takes the detail system from the
-  render pipeline. A cooked world is never in git: `tools/world/` makes it into `artifacts/world/`.
+  render pipeline. It draws nothing further than a pixel from the finest while there is time, and
+  a little coarser where a picture would come late (`Ease.ts`), by what the graphics card tells of
+  the pictures before (`Told.ts`). A cooked world is never in git: `tools/world/` makes it into
+  `artifacts/world/`.
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land

@@ -3,7 +3,7 @@
 // Waves are sums of many, made anew for each picture on the graphics card ( waves.wgsl ). The sea's face is a net laid from the
 // eye, the rivers are bands along their beds. Both write down what they are like where they are seen, before the depth of what
 // lies under them; water.wgsl lights them from that once everything else has its light.
-import { BUFFER, TEXTURE, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type QuerySet } from '../../render/detail/index.ts';
+import { BUFFER, TEXTURE, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type QuerySet, type RenderStep } from '../../render/detail/index.ts';
 import { PIECE } from '../land/rivers.ts';
 import { MAP } from '../land/format.ts';
 import frame from '../picture/frame.wgsl?raw';
@@ -95,6 +95,8 @@ export class Water {
 			for ( const at of [ a, b ] ) { bands[ at + 4 ] = x / l; bands[ at + 5 ] = z / l; bands[ at + 6 ] = fast; }
 
 		}
+		// ( made now: a step made on the way stands in the way )
+		for ( const net of [ NET, ASKING ] ) for ( const vertex of [ 'sea', 'river' ] ) this.faces( vertex, net );
 		this.bands = kit.filled( 'river bands', Float32Array.from( bands.length ? bands : new Array<number>( 16 ).fill( 0 ) ) );
 
 	}
@@ -118,6 +120,12 @@ export class Water {
 
 	}
 
+	private faces( vertex: string, constants: typeof NET ): RenderStep {
+
+		return this.kit.render( vertex, frame + sea + surface, { vertex, constants, targets: [ { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+
+	}
+
 	/** Draws what is seen of it; `depth` holds everything else and gets the water before it. `asked`: is told how many pixels that is; `dry`: there has been none for a while. */
 	draw( encoder: Encoder, uniform: GpuBuffer, faces: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: boolean ): void {
 
@@ -126,7 +134,7 @@ export class Water {
 		for ( const vertex of [ 'sea', 'river' ] ) {
 
 			if ( vertex === 'sea' ? ! this.sea : ! this.pieces ) continue;
-			this.kit.render( vertex, frame + sea + surface, { vertex, constants: net, targets: [ { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { ...this.lies, frame: uniform, bands: this.bands, lace: this.lace } );
+			this.faces( vertex, net ).set( pass, { ...this.lies, frame: uniform, bands: this.bands, lace: this.lace } );
 			if ( vertex === 'sea' ) pass.draw( net.ACROSS * net.DOWN * 6 ); else pass.draw( 8 * 6, this.pieces );
 
 		}

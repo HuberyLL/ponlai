@@ -50,9 +50,42 @@ class Room {
 }
 
 /** A tile that is on the graphics card. */
-interface Held { slot: number; vertex: number; index: number; used: number; /** the tile's own bytes, for whoever asks how the ground lies */ data: Uint32Array; faces: Uint16Array; /** which of its quads lie over each part of it, once somebody has asked */ parts: Uint32Array[] | null }
+interface Held { slot: number; vertex: number; index: number; used: number; /** the tile's own bytes, for whoever asks how the ground lies */ data: Uint32Array; faces: Uint16Array; /** which of its quads lie over each part of it, once somebody has asked */ parts: Parts | null }
 /** into how many parts a tile's side is cut for that */
 const PARTS = 16;
+/** Which of a tile's quads lie over each part of it: those over part k stand in `list` from `begins[ k ]` on, up to where the next begins. */
+interface Parts { begins: Uint32Array; list: Uint32Array }
+
+/** ( Counted first and then written down: it is asked for in the middle of a walk, and may not take longer than the walk has. ) */
+function partsOf( data: Uint32Array, faces: Uint16Array, part: ( v: number ) => number ): Parts {
+
+	const boxes = new Uint8Array( faces.length ), begins = new Uint32Array( PARTS * PARTS + 1 );
+	for ( let q = 0; q < faces.length; q += 4 ) {
+
+		let x0 = 65535, x1 = 0, z0 = 65535, z1 = 0;
+		for ( let k = q; k < q + 4; k ++ ) {
+
+			const x = data[ faces[ k ] * 3 ] & 0xffff, z = data[ faces[ k ] * 3 + 1 ] & 0xffff;
+			if ( x < x0 ) x0 = x;
+			if ( x > x1 ) x1 = x;
+			if ( z < z0 ) z0 = z;
+			if ( z > z1 ) z1 = z;
+
+		}
+		boxes[ q ] = part( x0 );
+		boxes[ q + 1 ] = part( x1 );
+		boxes[ q + 2 ] = part( z0 );
+		boxes[ q + 3 ] = part( z1 );
+		for ( let j = boxes[ q + 2 ]; j <= boxes[ q + 3 ]; j ++ ) for ( let i = boxes[ q ]; i <= boxes[ q + 1 ]; i ++ ) begins[ j * PARTS + i + 1 ] ++;
+
+	}
+	for ( let k = 0; k < PARTS * PARTS; k ++ ) begins[ k + 1 ] += begins[ k ];
+	const next = begins.slice(), list = new Uint32Array( begins[ PARTS * PARTS ] );
+	for ( let q = 0; q < faces.length; q += 4 ) for ( let j = boxes[ q + 2 ]; j <= boxes[ q + 3 ]; j ++ ) for ( let i = boxes[ q ]; i <= boxes[ q + 1 ]; i ++ ) list[ next[ j * PARTS + i ] ++ ] = q;
+	return { begins, list };
+
+}
+
 export interface Ground { tile: Tile; x: number; z: number; side: number; held: Held | null; waiting: boolean; /** its finer ones were drawn last */ parted: boolean; under: Ground[] }
 
 /** how many corners, sides of triangles and tiles there is room for */
@@ -273,20 +306,7 @@ export class Tiles {
 		const { data, faces } = held!, step = side / ACROSS, px = ( x - x0 ) / step + BEFORE, pz = ( z - z0 ) / step + BEFORE;
 		let most: number | null = null;
 		const X = ( k: number ): number => data[ k * 3 ] & 0xffff, Y = ( k: number ): number => data[ k * 3 ] >>> 16, Z = ( k: number ): number => data[ k * 3 + 1 ] & 0xffff;
-		const part = ( v: number ): number => Math.min( PARTS - 1, Math.max( 0, Math.floor( ( v - BEFORE ) / ACROSS * PARTS ) ) );
-		if ( ! held!.parts ) {
-
-			const parts: number[][] = Array.from( { length: PARTS * PARTS }, () => [] );
-			for ( let q = 0; q < faces.length; q += 4 ) {
-
-				let x0 = Infinity, x1 = - Infinity, z0 = Infinity, z1 = - Infinity;
-				for ( let k = q; k < q + 4; k ++ ) { const a = X( faces[ k ] ), b = Z( faces[ k ] ); x0 = Math.min( x0, a ); x1 = Math.max( x1, a ); z0 = Math.min( z0, b ); z1 = Math.max( z1, b ); }
-				for ( let j = part( z0 ); j <= part( z1 ); j ++ ) for ( let i = part( x0 ); i <= part( x1 ); i ++ ) parts[ j * PARTS + i ].push( q );
-
-			}
-			held!.parts = parts.map( ( p ) => Uint32Array.from( p ) );
-
-		}
+		const part = ( v: number ): number => Math.min( PARTS - 1, Math.max( 0, Math.floor( ( v - BEFORE ) / ACROSS * PARTS ) ) ), { begins, list } = held!.parts ??= partsOf( data, faces, part ), k = part( pz ) * PARTS + part( px );
 		const look = ( a: number, b: number, c: number ): void => {
 
 			const ax = X( a ), az = Z( a ), bx = X( b ) - ax, bz = Z( b ) - az, cx = X( c ) - ax, cz = Z( c ) - az, d = bx * cz - bz * cx;
@@ -297,8 +317,9 @@ export class Tiles {
 			if ( y <= under && ( most === null || y > most ) ) most = y;
 
 		};
-		for ( const q of held!.parts[ part( pz ) * PARTS + part( px ) ] ) {
+		for ( let o = begins[ k ]; o < begins[ k + 1 ]; o ++ ) {
 
+			const q = list[ o ];
 			look( faces[ q ], faces[ q + 1 ], faces[ q + 2 ] );
 			look( faces[ q ], faces[ q + 2 ], faces[ q + 3 ] );
 

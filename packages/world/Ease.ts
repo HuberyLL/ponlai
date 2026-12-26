@@ -19,6 +19,13 @@ export class Ease {
 	/** how far what is drawn may lie from the finest, pixels */
 	fine: number;
 	private readonly finest: number;
+	/** whether no more is given up for time */
+	get coarsest(): boolean {
+
+		return this.fine >= COARSEST;
+
+	}
+
 	private readonly times: number[] = [];
 
 	constructor( finest: number ) {

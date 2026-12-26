@@ -248,7 +248,7 @@ async function start(): Promise<void> {
 	// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
 	// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
 	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) ), ease = new Ease( LIMIT );
-	world.told.heard = ( { time, full } ) => { ease.hear( time, beat.each, full ); world.fine = ease.fine; };
+	world.told.heard = ( { time, full } ) => { ease.hear( time, beat.wanted, full ); beat.hear( time, ease.coarsest ); world.fine = ease.fine; };
 	let ahead = 0, ready = false, most = 1, begun = 0;
 	const loop = ( ms: number ): void => {
 
