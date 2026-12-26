@@ -67,9 +67,8 @@ export function framedUp( s: Structure, wall: Wall, { pattern, wood, bent = wood
 		const xs = field.map( ( p ) => p[ 0 ] ), ys = field.map( ( p ) => p[ 1 ] ), x0 = Math.min( ...xs ), x1 = Math.max( ...xs ), y0 = Math.min( ...ys ), y1 = Math.max( ...ys ), w = step( x1 - x0, 0.01 ), h = step( y1 - y0, 0.01 ), cx = ( x0 + x1 ) / 2, cy = ( y0 + y1 ) / 2, whole = field.length === 4 && field.every( ( p ) => ( Math.abs( p[ 0 ] - x0 ) < 0.004 || Math.abs( p[ 0 ] - x1 ) < 0.004 ) && ( Math.abs( p[ 1 ] - y0 ) < 0.004 || Math.abs( p[ 1 ] - y1 ) < 0.004 ) );
 		const line = whole ? null : field.map( ( [ x, y ] ): Point => [ step( x - cx, 0.01 ), step( y - cy, 0.01 ) ] ), { coat, core, sunk } = fill, n = { ...coat, fine: coat.fine * ( s.bearing.coarse ?? 1 ) };
 		if ( w < 0.05 || h < 0.05 ) continue;
-		// (seen from outside the panel's x goes to the left)
-		const past = line && ( ( x: number, z: number ) => Math.max( ...line.map( ( p, i ) => { const q = line[ ( i + 1 ) % line.length ], m = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) || 1; return ( ( - x - p[ 0 ] ) * ( q[ 1 ] - p[ 1 ] ) - ( - z - p[ 1 ] ) * ( q[ 0 ] - p[ 0 ] ) ) / m; } ) ) );
-		s.place( s.kind( 'panel', [ w, h, ...line ? line.flat() : [] ], whole ? 3 : 1, ( mesh, own ) => growCoat( mesh, n, w, h, own, ( a, b ) => - 0.3 + 0.4 * Math.max( 0, b / h + Math.abs( a ) / w - 0.72 ), past ?? undefined ), n ), at( cx, cy, - sunk ), [ - along[ 0 ], 0, - along[ 2 ] ], out, { older: jog( s, 0.15 ) } );
+		// (a coat lies on what is behind it: its back is where it is put, x along the wall and z down. What cuts it off is said where it is grown: a grown part is known again by that text)
+		s.place( s.kind( 'panel', [ w, h, ...line ? line.flat() : [] ], whole ? 3 : 1, ( mesh, own ) => growCoat( mesh, n, w, h, own, ( a, b ) => - 0.3 + 0.4 * Math.max( 0, b / h + Math.abs( a ) / w - 0.72 ), line ? ( x, z ) => Math.max( ...line.map( ( p, k ) => { const q = line[ ( k + 1 ) % line.length ], m = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) || 1; return ( ( x - p[ 0 ] ) * ( q[ 1 ] - p[ 1 ] ) + ( z + p[ 1 ] ) * ( q[ 0 ] - p[ 0 ] ) ) / m; } ) ) : undefined ), n ), at( cx, cy, - sunk - coat.thick ), along, out, { older: jog( s, 0.15 ) } );
 		if ( whole ) s.place( block( s, 'within', { ...core, size: [ w + 0.02, h + 0.02, 0.05 ] }, 1 ), at( cx, cy, - sunk - coat.thick - 0.026 ), along, Y );
 
 	}

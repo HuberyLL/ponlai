@@ -6,7 +6,9 @@ import type { Sample } from '../Laying.ts';
 import { EUROPE_BRICKS } from './Bricks.ts';
 import { type EuropeKit, housed } from './Building.ts';
 import { EUROPE_GLASS } from './Glass.ts';
-import { BATTLED, across, arched, chimney, opens, pitched } from './Houses.ts';
+import { dovecote, postMill } from './Castles.ts';
+import { staveChurch } from './Churches.ts';
+import { BATTLED, across, arched, chimney, cruckHouse, gabledHouse, opens, pitched, walledYard, wealden, well } from './Houses.ts';
 import { EUROPE_LISTS } from './Lists.ts';
 import { EUROPE_METALS } from './Metals.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
@@ -57,6 +59,8 @@ const gallery = ( n: number, bay = 1.9 ): Skeleton => {
 	} ) );
 
 };
+/** A small house of one room and a loft: one skeleton that stands in several lists. */
+const smallHouse = (): Skeleton => together( carried( { on: box( 5.4, 4.4 ), of: 'wall', thick: 0.32, storeys: [ { high: 2.5, opens: [ [ opens( 'housedoor', 3.9, 1, 0, 1.95 ), opens( 'casement', 1.6, 1.1, 0.95, 1 ) ], [ opens( 'casement', 2.2, 1, 0.95, 1 ) ] ] } ], roof: pitched( { as: 'gables', over: 0.2 }, 50, 0.35, { purlins: [ 1.3 ] } ), gable: { of: 'gable', opens: [ opens( 'casement', 2.2, 0.8, 0.6, 0.8 ) ] } } ), chimney( [ - 1.4, 0 ], 4.2, 1.7 ) );
 const TILE_ROOF = pitched( { as: 'half', upto: 0.9, over: 0.22 }, 50, 0.32 );
 
 export const EUROPE_WORK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_WORKS>>> = {
@@ -91,4 +95,19 @@ export const EUROPE_WORK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_W
 	inngalleryturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'close', () => gallery( 3, 1.6 ), { turn: - 20 * RAD } ),
 	// (a niche in a stepped gable, blind)
 	steppedgable: ( build, numbers, seed ) => piece( build, numbers, seed, 'hansa', () => carried( { on: box( 3.6, 2.6 ), of: 'wall', thick: 0.42, storeys: [ { high: 1.2 } ], roof: pitched( { as: 'gables', over: 0 }, 55, 0.25, { toward: true, past: { as: 'steps', high: 0.55, steps: 3 } } ), gable: { of: 'wall', opens: [ arched( 'niche', evenly( 2, 3.6, 1.3 ), 0.62, 0.35, 0.8, 'pointed', 0.5, { ring: 0.14 } ) ] } } ) ),
+	// ---- whole buildings, as coarse as one sees them from across the road
+	wealdenhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'weald', () => wealden(), { coarse: 5 } ),
+	cruckcottage: ( build, numbers, seed ) => piece( build, numbers, seed, 'thatch', () => cruckHouse(), { coarse: 5 } ),
+	dovehouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => dovecote(), { coarse: 4.5 } ),
+	millonpost: ( build, numbers, seed ) => piece( build, numbers, seed, 'mill', () => postMill(), { coarse: 5 } ),
+	churchofstaves: ( build, numbers, seed ) => piece( build, numbers, seed, 'stave', () => staveChurch(), { coarse: 7 } ),
+	cornershop: ( build, numbers, seed ) => piece( build, numbers, seed, 'german', () => gabledHouse( { wide: 6.6, deep: 7, storeys: [ 2.9, 2.5 ], pitch: 56, stalls: true, windows: 3 } ), { coarse: 5 } ),
+	drawwell: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => well(), { coarse: 2.4 } ),
+	farmyard: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => walledYard( { wide: 8, deep: 5 } ), { coarse: 4 } ),
+	// ---- one house, four lists
+	houseofoak: ( build, numbers, seed ) => piece( build, numbers, seed, 'weald', smallHouse, { coarse: 4 } ),
+	houseofstone: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', smallHouse, { coarse: 4 } ),
+	houseofbrick: ( build, numbers, seed ) => piece( build, numbers, seed, 'hansa', smallHouse, { coarse: 4 } ),
+	houseoflime: ( build, numbers, seed ) => piece( build, numbers, seed, 'ochre', smallHouse, { coarse: 4 } ),
+	houseofflint: ( build, numbers, seed ) => piece( build, numbers, seed, 'norfolk', smallHouse, { coarse: 4 } ),
 };
