@@ -83,21 +83,21 @@ export interface Piece { name: string; run(): void }
 /** Directions over the sun's disc; over a great moon's; over the sky, as each place in the picture asks them, and as the
  * probes do, so many at a time; and texels across their maps.
  * `coarse`: so many texels may what is drawn into those lie from the finest there is: a probe takes many of them together. */
-const SUN = { directions: 16, size: 2048 }, MOON = { directions: 64, size: 1024 }, SKY = { directions: 64, size: 1024 }, PAST = { directions: 256, size: 1024, together: 8, coarse: 3 };
+const SUN = { directions: 16, size: 1024, fallen: 2048 }, MOON = { directions: 64, size: 512 }, SKY = { directions: 64, size: 512 }, PAST = { directions: 256, size: 1024, together: 8, coarse: 3 };
 /** How far round the middle each level of the maps goes with which the probes ask the sky, metres, how high over it, and which levels' probes ask it: all they stand among is in it. */
 const PASTS: readonly { reach: number; tall: number; serves: readonly number[] }[] = [ { reach: 20, tall: 12, serves: [ 0, 1 ] }, { reach: 116, tall: 26, serves: [ 2, 3, 4 ] }, { reach: 464, tall: 26, serves: [ 5, 6 ] }, { reach: 1856, tall: 26, serves: [ 7, 8 ] } ];
 /** Those directions of the sky, in the order the probes ask them: each time some that lie far apart. */
 const ASKED = ( ( all ) => all.map( ( _, i ) => all[ i % PAST.together * PAST.directions / PAST.together + Math.floor( i / PAST.together ) ] ) )( skyDirections( PAST.directions ) );
-/** So many of the sky's maps, or of a great moon's, go after the camera with each picture. */
+/** So many maps go after the camera, the sun and the moon with each picture, whichever lag farthest behind for what they may. */
 const MOST = 3;
-/** So far may they lag behind it, over how far they reach: they are asked by where a place is, and one that lags tells the same. */
-const LAGS = 0.08;
-/** And so many of the sun's of either kind, while it goes on its way. */
-const EACH = 2;
+/** So far may those of the sky and of a great moon lag behind the camera, over how far they reach: they are asked by where a place is, and one that lags tells the same. */
+const LAGS = 0.12;
 /** After so many rounds light has gone from thing to thing often enough: what another one adds is not seen. */
 const SETTLED = 8;
-/** The parts of all levels, and how many of them go on with each picture. */
-const PARTS = ALL.length * PARTS_OF_A_LEVEL, AT_ONCE = 1;
+/** Which level goes on with a picture, one part of it: the three finest, which lie before the eye, twice as often as the next three and four times as often as the widest, where light changes only as slowly as the sun goes. */
+const TURNS = [ 2, 1, 0, 5, 4, 3, 8, 2, 1, 0, 7, 6, 2, 1, 0, 5, 4, 3, 2, 1, 0 ];
+/** The parts of all levels. */
+const PARTS = ALL.length * PARTS_OF_A_LEVEL;
 /** How high trees stand, and how far round the middle the maps of them reach, metres: a branch's shadow is lost where a texel is as wide as the branch. */
 const TALL = 26, RINGS = [ 16, 32, 64 ];
 /** And how far the sun's and the moon's go beyond them, one direction each. */
@@ -150,9 +150,10 @@ export class Light {
 	private asks = PASTS.map( () => 0 );
 	private next = PASTS.map( () => 0 );
 	private asked = 0;
-	/** how many parts of the volume yet are to go on, each in its turn, since something has changed; and which had its turn last */
+	/** how many parts of the volume yet are to go on, each in its turn, since something has changed; which turn was the last; and how many parts of each level have had theirs */
 	private unsettled = 0;
-	private served = 0;
+	private turned = 0;
+	private readonly served = ALL.map( () => 0 );
 	/** the sky's light as the probes ask it, and as they look along their rays; the same until the sky is another */
 	private told: { sky: Panorama; asked: { toward: Vec; sky: Vec }[]; rays: { toward: Vec; sky: Vec }[] } | null = null;
 	private shining: Shining = { sun: null, sky: { width: 4, height: 2, data: new Float32Array( 32 ) } };
@@ -261,14 +262,16 @@ export class Light {
 
 	}
 
-	/** The parts whose light is to go on with this picture: a few, each in its turn, until all have had enough, and none while nothing changes. */
-	private due(): number[] {
+	/** The part of a level whose light is to go on with this picture: each has its turn until all have had enough, and none while nothing changes. */
+	private due(): { level: number; part: number } | null {
 
 		// (what glows waxes and wanes all the time)
 		if ( this.glows.any ) this.unsettled = SETTLED * PARTS;
-		const many = Math.min( AT_ONCE, this.unsettled );
-		this.unsettled -= many;
-		return Array.from( { length: many }, () => this.served = ( this.served + 1 ) % PARTS );
+		if ( this.unsettled === 0 ) return null;
+		this.unsettled --;
+		this.turned = ( this.turned + 1 ) % TURNS.length;
+		const level = TURNS[ this.turned ];
+		return { level, part: this.served[ level ] = ( this.served[ level ] + 1 ) % PARTS_OF_A_LEVEL };
 
 	}
 
@@ -287,21 +290,24 @@ export class Light {
 	 * a picture that follows the last one costs the same whatever has changed, and nothing where nothing has. */
 	work( { bounces = 6, afresh = true }: { bounces?: number; afresh?: boolean } = {} ): Piece[] {
 
-		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, near, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this, most = moved ? Infinity : MOST;
+		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, near, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this;
 		let came: { level: number; box: Box } | null = null;
 		if ( moved ) for ( const maps of [ floor, moonlight, skylight, past, lamps ] ) maps?.forget();
 		if ( ! sun || great( sun ) ) sunlight?.forget();
 		piece( 'ground', () => floor.draw( middle ) );
-		if ( sun ) piece( 'sun', () => {
+		const beam = ! sun ? null : great( sun ) ? moonlight! : sunlight!;
+		piece( 'maps', () => {
 
-			if ( great( sun ) ) moonlight!.aim( sun, middle, most );
-			else sunlight!.aim( sun, middle, afresh, afresh || moved ? Infinity : EACH );
-			( great( sun ) ? moonlight! : sunlight! ).draw();
+			const lags = [ ...( ! sun ? [] : great( sun ) ? moonlight!.want( sun, middle ) : sunlight!.want( sun, middle, afresh ) ), ...skylight.want( sky, middle ) ].sort( ( a, b ) => b - a );
+			const least = moved ? 0 : Math.max( lags[ MOST - 1 ], 1 );
+			// (a solve that starts anew has all of the sun's)
+			beam?.aim( afresh && beam === sunlight ? 0 : least );
+			skylight.aim( least );
 
 		} );
+		if ( beam ) piece( 'sun', () => beam.draw() );
 		piece( 'sky', () => {
 
-			skylight.aim( sky, middle, most );
 			skylight.draw();
 			volume.reached( skylight.holding( middle ) );
 
@@ -309,7 +315,8 @@ export class Light {
 		// the probes ask the sky in more directions than the picture does, some at a time
 		const askPast = ( map: number, first: number ) => {
 
-			past.aim( ASKED.slice( first, first + PAST.together ), ASKED.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle, Infinity, map );
+			past.want( ASKED.slice( first, first + PAST.together ), ASKED.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle, { only: map } );
+			past.aim();
 			past.draw();
 			volume.askSky( past, map, first, PASTS[ map ].serves );
 
@@ -363,18 +370,12 @@ export class Light {
 			if ( afresh ) volume.darken();
 
 		} );
-		// (the widest cells first: the finer ones' rays end there)
-		const pass = ( i: number, how = {} ) => {
-
-			const level = ALL.length - 1 - i % ALL.length;
-			volume.pass( level, volume.part( level, Math.floor( i / ALL.length ) ), how );
-
-		};
 		if ( afresh || moved ) {
 
 			// (without bounces the mist alone passes its own light on)
 			const rounds = bounces > 0 ? bounces + 2 : 6;
-			for ( let k = 0; k < rounds; k ++ ) for ( let own = 0; own < ALL.length; own ++ ) piece( 'passes', () => { for ( let n = 0; n < PARTS_OF_A_LEVEL; n ++ ) pass( n * ALL.length + own, { alone: k === 0, still: bounces === 0 } ); } );
+			// (the widest cells first: the finer ones' rays end there)
+			for ( let k = 0; k < rounds; k ++ ) for ( const level of [ ...ALL ].reverse() ) piece( 'passes', () => { for ( let n = 0; n < PARTS_OF_A_LEVEL; n ++ ) volume.pass( level, volume.part( level, n ), { alone: k === 0, still: bounces === 0 } ); } );
 			this.unsettled = 0;
 
 		} else piece( 'passes', () => {
@@ -382,7 +383,8 @@ export class Light {
 			// what has just come in gets its first light from round it
 			if ( came ) volume.pass( came.level, came.box );
 			volume.known();
-			for ( const i of this.due() ) pass( i );
+			const due = this.due();
+			if ( due ) volume.pass( due.level, volume.part( due.level, due.part ) );
 
 		} );
 		return pieces;

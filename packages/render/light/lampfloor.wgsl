@@ -23,7 +23,7 @@ fn falling( i: u32, p: vec3f, n: vec3f ) -> vec3f {
 
 	if ( any( id.xy >= here.many ) ) { return; }
 	let kept = keptSpot( here.level, here.first + id.xy );
-	let across = clamp( u32( here.cell / 0.05 ), 2, 8 );
+	let across = clamp( u32( here.cell / 0.1 ), 2, 4 );
 	var light = vec3f( 0 );
 	for ( var s = 0u; s < across * across && lampsAlong().y > 0; s ++ ) {
 

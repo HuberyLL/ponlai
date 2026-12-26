@@ -37,7 +37,8 @@ export class Floor {
 	draw( middle: Vec ): void {
 
 		const { kit, maps, lowest, highest } = this;
-		if ( maps.aim( [ [ 0, 1, 0 ] ], [ [ 0, 0, 0 ] ], middle, REACHES.length ) === 0 ) return;
+		maps.want( [ [ 0, 1, 0 ] ], [ [ 0, 0, 0 ] ], middle );
+		if ( maps.aim( 1 ) === 0 ) return;
 		maps.draw();
 		// (a map seen from straight above is some centimetres wider one way: Maps.ts)
 		const covers = REACHES.flatMap( ( reach, level ) => [ maps.middle( level )[ 0 ], maps.middle( level )[ 2 ], reach, reach + 0.05 ] );

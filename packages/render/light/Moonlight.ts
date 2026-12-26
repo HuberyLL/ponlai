@@ -6,6 +6,9 @@ import { EVERYTHING, Maps, type Casters, type Level } from './Maps.ts';
 import type { Beam, Beams } from './Sunlight.ts';
 import code from './moon.wgsl?raw';
 
+/** So far may a map's direction have turned from where it belongs, over how far apart they lie on the disc: the moon is wide, and so are the edges of its shadows. */
+const TURNS = 0.25;
+
 export interface MoonlightOptions {
 	/** directions over the disc */
 	directions: number;
@@ -36,17 +39,21 @@ export class Moonlight implements Beams {
 
 	}
 
-	/** `most`: so many of its maps go after the camera, and after a moon that goes on, at a time (Maps.ts). */
-	aim( { toward, light, half = 0 }: Beam, middle: Vec, most: number ): void {
+	/** Hands back how far each of its maps lags behind the camera and a moon that goes on (Maps.ts). */
+	want( { toward, light, half = 0 }: Beam, middle: Vec ): number[] {
 
 		const { directions, levels, beyond } = this.options, each = light.map( ( c ) => c * Math.PI / directions ) as unknown as Vec, numbers = new Uint32Array( [ directions, levels.length, 0, beyond.length ] );
-		new Float32Array( numbers.buffer )[ 2 ] = half / Math.sqrt( directions );
+		const gap = half / Math.sqrt( directions );
+		new Float32Array( numbers.buffer )[ 2 ] = gap;
 		this.kit.device.queue.writeBuffer( this.moony, 0, numbers );
 		// (the first of them serves alone far out: it is near enough the middle)
 		const rays = discDirections( toward, directions, half );
-		this.maps.aim( rays, rays.map( () => each ), middle, most );
+		return this.maps.want( rays, rays.map( () => each ), middle, { turns: gap * TURNS } );
 
 	}
+
+	/** Those that lag so far or farther are to be drawn. */
+	aim( least: number ): void { this.maps.aim( least ); }
 
 	draw(): void { this.maps.draw(); }
 

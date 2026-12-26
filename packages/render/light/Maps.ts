@@ -123,8 +123,10 @@ export class Maps {
 	private readonly each: GpuBuffer;
 	private readonly step: RenderStep;
 	private readonly planes: Plane[][] = [];
-	/** in which direction and round which middle each map was drawn last, and which are to be drawn now */
+	/** in which direction and round which middle each map was drawn last, where they are wanted, and which are to be drawn now */
 	private stands: { d: Vec; c: Vec }[] = [];
+	private wanted: { layer: number; d: Vec; c: Vec; lags: number }[] = [];
+	private light: readonly Vec[] = [];
 	private due: number[] = [];
 	/** as what each layer was drawn last (common.wgsl `Map`), and the layer that was drawn last of all */
 	private readonly shows: ( readonly number[] )[] = [];
@@ -150,31 +152,39 @@ export class Maps {
 
 	}
 
-	/** Points the maps: `light` is what each direction brings to a card that faces it. All of them are to be drawn, or `most` at a time: those that lag farthest behind `middle` and their direction go there, the others stay as they are. `only`: one level's alone, the others are not to be asked. Hands back how many. */
-	aim( directions: readonly Vec[], light: readonly Vec[], middle: Vec, most = Infinity, only?: number ): number {
+	/** Says where the maps are wanted: `light` is what each direction brings to a card that faces it. `only`: one level's alone, the others are not to be asked; `turns`: so far may a direction have turned, radians, where that is more than its texels tell. Hands back how far each lags behind that, over how far it may. */
+	want( directions: readonly Vec[], light: readonly Vec[], middle: Vec, { only, turns = 0 }: { only?: number; turns?: number } = {} ): number[] {
 
-		const { size, count, levels, slack = SLACK, over = Infinity, coarse = 1 } = this.options, { lo, hi } = this.casters.bounds, { stands } = this;
-		const wanted = this.kept.flatMap( ( { reach, high, deep, i }, layer ) => {
+		const { size, count, slack = SLACK } = this.options, { stands } = this;
+		this.light = light;
+		this.wanted = this.kept.flatMap( ( { reach, high, deep, i }, layer ) => {
 
 			if ( only !== undefined && Math.floor( layer / count ) !== only ) return [];
 			const d = directions[ i ], was = stands[ layer ], { u, v } = frameOf( d ), turned = was ? Math.hypot( ...d.map( ( a, k ) => a - was.d[ k ] ) ) : Infinity;
 			const c = onTexels( [ middle[ 0 ], middle[ 1 ] - deep + high / 2, middle[ 2 ] ], u, v, halfOf( d, reach, high ).map( ( h ) => 2 * h / size ), turned < TURNED ? was.c : undefined );
 			// (1: as far as it may, so that what stands high still throws its shade within a texel of its place)
-			const lags = was ? Math.max( Math.hypot( ...c.map( ( a, k ) => a - was.c[ k ] ) ) / ( slack * reach ), turned * high * size / ( 2 * reach ) ) : Infinity;
+			const lags = was ? Math.max( Math.hypot( ...c.map( ( a, k ) => a - was.c[ k ] ) ) / ( slack * reach ), turned / Math.max( 2 * reach / high / size, turns ) ) : Infinity;
 			return [ { layer, d, c, lags } ];
 
 		} );
-		const due = most === Infinity ? wanted : wanted.filter( ( { lags } ) => lags > 1 ).sort( ( a, b ) => b.lags - a.lags ).filter( ( { lags }, n ) => n < most || lags === Infinity );
+		return this.wanted.map( ( { lags } ) => lags );
+
+	}
+
+	/** Points those of the maps that lag so far or farther to where they are wanted: they are to be drawn, the others stay as they are. Hands back how many. */
+	aim( least = 0 ): number {
+
+		const { size, count, levels, over = Infinity, coarse = 1 } = this.options, { lo, hi } = this.casters.bounds, { stands, light, wanted } = this;
+		const due = wanted.filter( ( { lags } ) => lags >= least );
 		for ( const { layer, d, c } of due ) stands[ layer ] = { d, c };
 		this.due = due.map( ( { layer } ) => layer ).sort( ( a, b ) => a - b );
 		const { packed, spread } = this;
-		this.kept.forEach( ( { i }, layer ) => {
+		for ( const { layer } of wanted ) if ( this.told[ layer ] ) {
 
-			if ( ! this.told[ layer ] || only !== undefined && Math.floor( layer / count ) !== only ) return;
-			packed.set( light[ i ], layer * FLOATS + LIGHT );
-			spread.set( light[ i ], layer * STRIDE / 4 + LIGHT );
+			packed.set( light[ this.kept[ layer ].i ], layer * FLOATS + LIGHT );
+			spread.set( light[ this.kept[ layer ].i ], layer * STRIDE / 4 + LIGHT );
 
-		} );
+		}
 		for ( const { layer, d, c } of due ) {
 
 			const { reach, high, i } = this.kept[ layer ], { u, v } = frameOf( d ), half = halfOf( d, reach, high ), flat = Math.hypot( d[ 0 ], d[ 2 ] );
