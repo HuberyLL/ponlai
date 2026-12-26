@@ -1,6 +1,6 @@
 // Houses as skeletons: what a few numbers of each kind come to by the carpenters' rules ( Frames.ts ).
 import { type Fill, type FramePlan, type Skeleton, bones, coffered, frameOf, heightOf, inBays, moved as movedBy, onSide, ringOf, riseOf, together, widened } from '../../../render/building.ts';
-import { LAID, bent, greatHall, smallHouse, stepped, sweptQing } from './Frames.ts';
+import { type Hall as Sizes, LAID, bent, greatHall, oldHall, smallHouse, stepped, sweptQing } from './Frames.ts';
 
 export const all = ( n: number, fill: Fill ): Fill[] => Array.from( { length: n }, () => fill );
 const none = ( n: number ) => Array.from( { length: n }, () => 0 );
@@ -46,15 +46,18 @@ export const NANCHAN: FramePlan = {
 	fills: [ [ 'window', 'boards', 'window' ], all( 3, 'wall' ), all( 3, 'wall' ), all( 3, 'wall' ) ], wall: { thick: 0.9, out: 0.45, sill: 1.35, clear: true },
 };
 
-export interface Hall { mouth?: number; tiers?: 3 | 5 | 7; /** how high the roof is, a share of how deep it is from eave to eave: a fifth in the Tang, a quarter to a third in the Song; without it the slopes of the Qing */ rise?: number }
+/** What a hall's sizes hang on. In the Qing: the width of a bracket's `mouth`, and how many `tiers` of them there are. Before that: a `part` of a bracket's arm, and how many `steps` they go out. */
+export interface Hall { mouth?: number; tiers?: 3 | 5 | 7; part?: number; steps?: 1 | 2 | 3 | 4; /** how high the roof is, a share of how deep it is from eave to eave: a fifth in the Tang, a quarter to a third in the Song; without it the slopes of the Qing, or a quarter */ rise?: number }
+export const sizesOf = ( { mouth = 0.08, tiers = 5, part, steps = 2 }: Hall ): Sizes => part ? oldHall( part, steps ) : greatHall( mouth, tiers );
+/** How many sets stand between the posts of each line, its bays so many sets wide. */
+export const setsIn = ( { most }: Sizes, lines: ReadonlyArray<readonly number[]> ): number[][] => lines.map( ( line ) => line.map( ( k ) => Math.min( most, Math.max( 0, Math.round( k ) - 1 ) ) ) );
 /** A palace's hall: five bays under a roof of four slopes, or whatever `closing` says. The bays are so many sets of brackets wide. */
-export function palaceHall( sets: readonly number[], side: readonly number[], closing: FramePlan[ 'closing' ], { mouth = 0.08, tiers = 5, rise }: Hall = {} ): FramePlan {
+export function palaceHall( sets: readonly number[], side: readonly number[], closing: FramePlan[ 'closing' ], of: Hall = {} ): FramePlan {
 
-	const h = greatHall( mouth, tiers ), front = sets.map( ( k ) => k * h.apart ), deep = side.map( ( k ) => k * h.apart ), half = deep.reduce( ( a, b ) => a + b, 0 ) / 2, count = Math.max( 2, Math.round( half / ( 20 * mouth ) ) ), slopes = [ 0.5, 0.65, 0.75, 0.9, 1 ].slice( 0, count ), n = front.length, step = half / slopes.length, first = h.brackets!.reach;
-	const between = [ sets, side, sets, side ].map( ( line ) => line.map( ( k ) => k - 1 ) );
+	const h = sizesOf( of ), rise = of.rise ?? ( of.part ? 0.25 : undefined ), front = sets.map( ( k ) => k * h.apart ), deep = side.map( ( k ) => k * h.apart ), half = deep.reduce( ( a, b ) => a + b, 0 ) / 2, count = Math.max( 2, Math.round( half / h.run ) ), slopes = [ 0.5, 0.65, 0.75, 0.9, 1 ].slice( 0, count ), n = front.length, step = half / slopes.length, first = h.brackets!.reach;
 	return {
-		...h, ...inBays( front, deep ), brackets: { ...h.brackets!, between }, steps: rise ? bent( [ first, ...slopes.map( () => step ) ], rise ) : [ [ first, 0.5 * first ], ...stepped( step, slopes ) ], eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } },
-		closing, sweep: sweptQing( h, step ), floor: { high: h.ground, out: h.apron, steps: { count: Math.round( h.ground / 0.14 ), tread: 0.32, bays: front.map( ( _, i ) => i ).slice( 1, - 1 ) } },
+		...h, ...inBays( front, deep ), posts: { ...h.posts, lift: of.part && 2 * of.part * ( n - 1 ) }, brackets: { ...h.brackets!, between: setsIn( h, [ sets, side, sets, side ] ) }, steps: rise ? bent( [ first, ...slopes.map( () => step ) ], rise ) : [ [ first, 0.5 * first ], ...stepped( step, slopes ) ], eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } },
+		closing, sweep: { ...h.swept, reach: step }, floor: { high: h.ground, out: h.apron, steps: { count: Math.round( h.ground / 0.14 ), tread: 0.32, bays: front.map( ( _, i ) => i ).slice( 1, - 1 ) } },
 		fills: [ front.map( ( _, i ): Fill => i === 0 || i === n - 1 ? 'window' : 'leaves' ), all( deep.length, 'wall' ), all( n, 'wall' ), all( deep.length, 'wall' ) ], wall: { thick: 0.7, out: 0.38, sill: 1 },
 	};
 

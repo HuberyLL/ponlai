@@ -42,8 +42,8 @@ export interface Bay extends Named { fill: Exclude<Fill, 'wall'>; from: Vec; to:
 export interface Wall extends Named { as: 'wall' | 'gable' | 'pediment' | 'frieze' | 'parapet' | 'free'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[]; /** it runs in a curve ( Courses.ts ) */ about?: { at: readonly [ number, number ]; turn: number }; /** where along it posts stand that carry, if it is a frame */ posts?: readonly number[] }
 /** A floor over a storey, a landing of a stair or a flat roof: its outline, what is left out of it for a stair or a court, how high its upper side lies, how thick all of it is, and the way the joists or the ribs under it run. */
 export interface Floor extends Named { as: 'floor' | 'landing' | 'roof'; corners: Corner[]; holes: Corner[][]; top: number; thick: number; way: Vec; /** the ring of the walls it lies on, where it goes out over them */ over?: Corner[] }
-/** A straight run of steps: from the middle of the lowest one's foot to the middle of the edge it comes up to, how wide it is, how many times one steps up. `open`: there is air under it. Several with landings between them are a stair. `ramp`: it has no steps. */
-export interface Flight extends Named { from: Vec; to: Vec; wide: number; count: number; open: boolean; ramp?: boolean }
+/** A straight run of steps: from the middle of the lowest one's foot to the middle of the edge it comes up to, how wide it is, how many times one steps up. `open`: there is air under it. Several with landings between them are a stair. `ramp`: it has no steps. `turn`: a ramp that is one of a ring: the next goes on so much further to the right, and the ends of both are cut to meet. */
+export interface Flight extends Named { from: Vec; to: Vec; wide: number; count: number; open: boolean; ramp?: boolean; turn?: number }
 /** What keeps one from falling, along a line and so high over it: something one sees through, a wall breast-high, or one with gaps to shoot from. */
 export interface Rail extends Named { as: 'rail' | 'parapet' | 'battlement'; line: Vec[]; high: number }
 /** The raised ground a house stands on, and the steps up to it: where they begin at its edge, how wide they are, how many. */
@@ -412,9 +412,11 @@ function leftOf( ground: Ground, by: Ground ): Ground[] {
 /** Several houses whose roofs meet: where one lies over another only the higher is seen, and between the two there is a valley. Each of them has one roof that is meant, its last. */
 export function married( ...all: readonly Skeleton[] ): Skeleton {
 
-	const met = meeting( all.map( ( { roofs } ) => roofs[ roofs.length - 1 ].sides ) );
+	const met = meeting( all.map( ( { roofs } ) => roofs[ roofs.length - 1 ].sides ) ), one = ( p: Post, q: Post ) => Math.hypot( ...p.foot.map( ( v, k ) => v - q.foot[ k ] ) ) < 0.6 * p.radius;
 	return together( ...all.map( ( s, i ) => ( {
 		...s, roofs: [ ...s.roofs.slice( 0, - 1 ), { ...s.roofs[ s.roofs.length - 1 ], sides: met[ i ] } ],
+		// (a post both have stands once)
+		posts: s.posts.filter( ( p ) => ! all.slice( 0, i ).some( ( q ) => q.posts.some( ( o ) => one( p, o ) ) ) ),
 		// (each stands on what the ones before it leave free)
 		grounds: all.slice( 0, i ).flatMap( ( q ) => q.grounds ).reduce( ( left, by ) => left.flatMap( ( g ) => leftOf( g, by ) ), s.grounds ),
 	} ) ) );

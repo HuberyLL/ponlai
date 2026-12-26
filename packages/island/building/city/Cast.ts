@@ -1,10 +1,10 @@
 // What a city casts, washes and saws, at any size: the pieces of Concrete.ts, one rule each, said to the skins
 // ( Skins.ts ) by their names, so that a wall, a pillar, a stair's side or a shop's front can be covered with them.
-import { noise3 } from '../../../render/data.ts';
+import { noise3, smoothstep } from '../../../render/data.ts';
 import { coarseOf, keyOf } from '../Drawn.ts';
 import { Z, carved, jog } from '../Laying.ts';
 import { type Cast, type Caster, castBy } from '../Skins.ts';
-import { CITY_CONCRETE, type Granite, type Plate, type Relief, type Tint, boardMarked, fairFace, graniteSlab, groundFloor, marbleAt, plate, shade, tiesOf, washedPanel, waves } from './Concrete.ts';
+import { CITY_CONCRETE, type Granite, type Plate, type Relief, type Tint, boardMarked, fairFace, graniteSlab, groundFloor, marbleAt, plate, roadOf, shade, tiesOf, washedPanel, waves } from './Concrete.ts';
 
 type Rule = Partial<Plate> & { up: Relief; tint: Tint; hole?: Relief };
 const { fairface, cup, boarded, aggregate, terrazzo, granite, marble } = CITY_CONCRETE, tidy = ( v: number ) => Math.round( v * 1000 ) / 1000;
@@ -37,6 +37,13 @@ castBy( {
 	washed: cast( aggregate.sheet, 0.03, 0.003, ( n, [ w, h ], own ) => { const rule = washedPanel( { ...aggregate, high: h, border: n.more?.border as number | undefined ?? aggregate.border, colours: n.more?.colours as typeof aggregate.colours | undefined ?? aggregate.colours, matrix: n.more?.matrix as typeof aggregate.matrix | undefined ?? aggregate.matrix }, w, own ); return { up: rule.up, tint: rule.tint }; } ),
 	/** its chips go on from one piece into the next */
 	terrazzo: cast( terrazzo.sheet, 0.006, 0.0003, ( n, _size, own, at ) => groundFloor( { ...terrazzo.field, ...n.more as object }, [ at[ 0 ], - at[ 1 ] ], own ), true ),
+	/** a tile of pressed fibres, short tracks and holes in it, hung in a rail of white steel whose half lies along each of its edges */
+	ceiling: cast( { ...marble.sheet, surface: 'fibre' }, 0, 0, ( _n, [ w, h ], own ) => { const o = own % 877, rail = ( a: number, b: number ) => smoothstep( 0.0125, 0.0115, Math.min( w / 2 - Math.abs( a ), h / 2 - Math.abs( b ) ) ), hole = ( a: number, b: number ) => Math.max( smoothstep( 0.42, 0.62, noise3( a / 0.02, b / 0.006, o ) ), smoothstep( 0.55, 0.7, noise3( a / 0.004, b / 0.004, o + 3 ) ) ); return {
+		up: ( a, b ) => { const r = rail( a, b ); return ( 1 - r ) * ( - 0.007 - 0.0022 * hole( a, b ) ); },
+		tint: ( a, b, _out, t ) => { const r = rail( a, b ), k = 0.72 * ( 1 + 0.02 * noise3( a / 0.3, b / 0.3, o ) ) * ( 1 - 0.55 * hole( a, b ) * ( 1 - r ) ) * ( 1 - 0.35 * smoothstep( 0.02, 0.0125, Math.min( w / 2 - Math.abs( a ), h / 2 - Math.abs( b ) ) ) * ( 1 - r ) ); t[ 0 ] = k; t[ 1 ] = 0.985 * k; t[ 2 ] = 0.93 * k; t[ 3 ] = 0.95 - 0.6 * r; return 0; },
+	}; } ),
+	/** tar and stones in one from edge to edge: the pieces only part it for the mesh */
+	asphalt: cast( CITY_CONCRETE.asphalt.sheet, 0, 0, ( n, _size, own ) => roadOf( { ...CITY_CONCRETE.asphalt, ...n.more as object }, own ) ),
 	granite: cast( granite.sheet, 0.02, 0.001, ( n, [ w, h ], own ) => graniteSlab( ( n.more?.stone as Granite | undefined ) ?? granite.light, Boolean( n.more?.flamed ), w, h, [ 0, 0, 0, 0 ], own ) ),
 	marble: cast( marble.sheet, 0.02, 0.0006, ( _n, [ w, h ], own ) => ( { up: ( a, b ) => 0.0001 * noise3( a / 0.4, b / 0.4, own % 97 ), tint: ( a, b, _out, t ) => { marbleAt( marble, a + w, b + h, own % 877, t ); shade( t, 1 - 0.1 * Math.max( 0, 1 - Math.min( w / 2 - Math.abs( a ), h / 2 - Math.abs( b ) ) / 0.004 ) ); t[ 3 ] = 0.05 + 0.04 * Math.max( 0, waves( a / 0.5, b / 0.3, own % 97 ) ); return 0; } } ) ),
 } );

@@ -154,11 +154,11 @@ function narrowed( set: TileSet, share: number ): TileSet {
 export function lapsOf( s: Structure, set: TileSet ): { rows: Lap[]; lime: Lap } {
 
 	const { row } = set, { long } = row, HOLLOW: Loose = [ 0.003, 0.0022, 0.0008, 0.012, 0.012, 0.15 ], ROUND: Loose = [ 0.001, 0.0014, 0.0012, 0.008, 0.03, 0.15 ];
-	const one = ( name: string, of: ( set: TileSet ) => Carved, variants: number ) => ( cut: number | null, share = 1 ) => { const n = of( narrowed( set, share ) ); return cut === null ? carved( s, name, n, variants ) : carved( s, `${ name } cut`, cutTo( n, cut ), 1 ); };
+	const one = ( what: string, of: ( set: TileSet ) => Carved, variants: number ) => ( cut: number | null, share = 1, up = Infinity ) => { const edge = set.edge && up < set.edge.wide ? set.edge.set : undefined, name = edge ? `${ what } of the edge` : what, n = of( narrowed( edge ?? set, share ) ); return cut === null ? carved( s, name, n, variants ) : carved( s, `${ name } cut`, cutTo( n, cut ), 1 ); };
 	const under = one( 'hollow tile', ( n ) => n.under, 6 ), drip = one( 'drip tile', ( n ) => n.drip, 4 ), cover = one( 'round tile', ( n ) => n.cover, 6 ), end = one( 'end tile', ( n ) => n.end, 4 ), lime = one( 'bed', ( n ) => n.fill, 3 );
 	return { rows: [
-		{ unit: ( cut, k, share ) => k ? under( cut, share ) : drip( cut ), long: row.under, shown: row.shown, beside: 0.5, hangs: 0.05, over: 0, tilt: row.thick * 1.12 / row.shown, turned: true, loose: HOLLOW },
-		{ unit: ( cut, k, share ) => k ? cover( cut, share ) : end( cut ), long, shown: row.bare ?? long, hangs: 0.035, over: row.lifted + row.radius + 0.004, sinks: row.radius, tilt: row.bare && row.thick * 1.08 / row.bare, loose: ROUND },
+		{ unit: ( cut, k, share ) => k ? under( cut, share, k * row.shown ) : drip( cut, 1, 0 ), long: row.under, shown: row.shown, beside: 0.5, hangs: 0.05, over: 0, tilt: row.thick * 1.12 / row.shown, turned: true, loose: HOLLOW },
+		{ unit: ( cut, k, share ) => k ? cover( cut, share, k * ( row.bare ?? long ) ) : end( cut, 1, 0 ), long, shown: row.bare ?? long, hangs: 0.035, over: row.lifted + row.radius + 0.004, sinks: row.radius, tilt: row.bare && row.thick * 1.08 / row.bare, loose: ROUND },
 		// (the lime is laid by its middle)
 	], lime: { unit: ( _cut, _k, share ) => share < 0.5 ? - 1 : lime( null, share ), long: 0.02, shown: long, hangs: 0.035 - long / 2 - 0.004, over: 0, short: long / 2 - 0.02, loose: [ 0, 0.001, 0, 0, 0, 0.1 ] } };
 
@@ -479,6 +479,13 @@ export function reroofed( kit: RoofKit, stuff: Omit<Carved, 'form' | 'marks'>, t
 
 	const { set, hip, ridge, beasts, finial } = kit, on = ( n: Carved ) => inStuff( n, stuff ), up = ( n: Carved ) => inStuff( n, trim ), line = ( r: RidgeKit ): RidgeKit => ( { ...r, flat: up( r.flat ), bull: up( r.bull ), ends: r.ends && up( r.ends ), tails: r.tails && up( r.tails ) } );
 	return { ...kit, set: { ...set, cover: on( set.cover ), under: on( set.under ), end: on( set.end ), drip: on( set.drip ), cap: on( set.cap ) }, hip: line( hip ), ridge: ridge && line( ridge ), beasts: beasts && { ...beasts, file: beasts.file.map( up ), horned: up( beasts.horned ) }, finial: finial && { ...finial, part: up( finial.part ) } };
+
+}
+/** A roof whose eaves, hips and ridge are of another glaze than its field. */
+export function edged( kit: RoofKit, glaze: Omit<Carved, 'form' | 'marks'>, wide = 0.75 ): RoofKit {
+
+	const { set, hip, ridge, beasts, finial } = reroofed( kit, glaze );
+	return { ...kit, set: { ...kit.set, edge: { set, wide } }, hip, ridge, beasts, finial };
 
 }
 const inGlaze = ( n: Carved ): Carved => inStuff( n, TILES.glazes.yellow ), glazedRidge = ( { core, flat: f, bull, high }: RidgeKit, ends?: Carved ): RidgeKit => ( { core: { ...core, skin: TILES.yellow.fill.skin }, flat: inGlaze( f ), bull: inGlaze( bull ), high, ends } );

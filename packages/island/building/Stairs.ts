@@ -27,13 +27,14 @@ const MADE = new WeakMap<object, Map<string, Member>>();
 /** One member for each set of numbers, so that a part is known again. */
 export function made( of: object, key: string, build: () => Member ): Member { let all = MADE.get( of ); if ( ! all ) MADE.set( of, all = new Map() ); let m = all.get( key ); if ( ! m ) all.set( key, m = build() ); return m; }
 
-export function stepped( s: Structure, { from, to, wide, count, ramp }: Flight, { slab, tread, riser, grate, string, wood }: StairKit ): void {
+export function stepped( s: Structure, { from, to, wide, count, ramp, turn }: Flight, { slab, tread, riser, grate, string, wood }: StairKit ): void {
 
 	const run = Math.hypot( to[ 0 ] - from[ 0 ], to[ 2 ] - from[ 2 ] ), rise = ( to[ 1 ] - from[ 1 ] ) / count, deep = count > 1 ? run / ( count - 1 ) : 0.28;
 	if ( ramp && slab ) {
 
 		// ( a slab that leans, its ends upright )
 		const climb = to[ 1 ] - from[ 1 ], w = slab.thick * Math.hypot( run, climb ) / run, d: Vec = [ ( to[ 0 ] - from[ 0 ] ) / run, 0, ( to[ 2 ] - from[ 2 ] ) / run ], side: Vec = [ d[ 2 ], 0, - d[ 0 ] ], at = ( b: number ): Vec => [ from[ 0 ] + side[ 0 ] * b, from[ 1 ], from[ 2 ] + side[ 2 ] * b ];
+		if ( turn ) { const t = Math.tan( turn / 2 ), k = climb / run; drawn( s, 'ramp', made( slab, `ring ${ Math.round( wide * 1000 ) }`, () => [ strip( slab.look, oblong( - wide / 2, wide / 2, - slab.thick, 0 ), slab.wear, slab.round ?? 0.004, { fine: 0.05, along: 0.06, ...slab.more } ) ] ), from, to, [ - side[ 0 ], 0, - side[ 2 ] ], { variants: 3, cuts: [ [ t, k ], [ - t, k ] ] } ); return; }
 		drawn( s, 'ramp', made( slab, `ramp ${ Math.round( run * 1000 ) } ${ Math.round( climb * 1000 ) }`, () => [ strip( slab.look, [ [ 0, - w ], [ run, climb - w ], [ run, climb ], [ 0, 0 ] ], slab.wear, slab.round ?? 0.004, { fine: 0.05, along: 0.06, ...slab.more } ) ] ), at( - wide / 2 ), at( wide / 2 ), d, { variants: 1 } );
 		return;
 

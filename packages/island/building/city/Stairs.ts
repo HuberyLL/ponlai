@@ -41,6 +41,12 @@ export const RAILS = {
 	sheet: { ...tubes( GREY, 0.019, 1, [] ), lines: undefined, panel: { member: flatBar( GREY, - 0.052, - 0.049, 0.09, 0.88, { rust: 0.2, rain: 0.4 } ) } },
 	/** plain bars of iron on a landing hung before a house */
 	iron: { posts: { member: flatBar( BLACK, - 0.02, 0.02, - 0.005, 0.005, { rust: 0.3 } ), every: 0.9, sunk: 0.08, aside: - 0.02 }, top: flatBar( BLACK, - 0.04, 0, - 0.01, 0, { rust: 0.25, dust: 0.4 } ), lines: { member: flatBar( BLACK, - 0.024, - 0.016, - 0.02, 0.02, { rust: 0.3 } ), at: [ 0.45 ] }, bars: { member: pipe( BLACK, 0.006 ), apart: 0.13, from: 0, under: 0.01, aside: - 0.02 } },
+	// ---- round a yard and along a street
+	/** wire woven into diamonds between tubes; upright bars of iron as high as a man; sheets round a building site; a kerb, a length at a time */
+	woven: { posts: { member: pipe( ZINC, 0.024, 0, 0, { dust: 0.3 } ), every: 3, sunk: 0.05 }, top: pipe( ZINC, 0.016 ), lines: { member: pipe( ZINC, 0.0016 ), at: [ 0.06, 0.9 ] }, lattice: { member: pipe( ZINC, 0.0015 ), apart: 0.05, from: 0.05, under: 0.02 } },
+	railings: { posts: { member: flatBar( BLACK, - 0.025, 0.025, - 0.025, 0.025, { rust: 0.15 } ), every: 2.4, sunk: 0.05 }, lines: { member: flatBar( BLACK, - 0.006, 0.006, - 0.02, 0.02, { rust: 0.15 } ), at: [ 0.15, 1.5 ] }, bars: { member: pipe( BLACK, 0.009 ), apart: 0.12, from: 0.08, under: 0 } },
+	hoarding: { posts: { member: flatBar( ZINC, - 0.06, - 0.01, - 0.025, 0.025, { rust: 0.2 } ), every: 2, sunk: 0.05 }, lines: { member: memberAt( pipe( ZINC, 0.021 ), - 0.03 ), at: [ 0.4, 1.7 ] }, panel: { member: flatBar( paint( COLOURS.blue, 0.05 ), 0, 0.003, 0.03, 1.95, { rust: 0.15, rain: 0.4 } ) } },
+	kerb: { top: [ strip( STONE_GREY, [ [ 0, - 0.3 ], [ 0.15, - 0.3 ], [ 0.15, 0 ], [ 0.018, 0 ], [ 0, - 0.02 ] ], { dust: 0.5, rain: 0.2, worn: 0.3 }, 0.004 ) ], most: 1, joint: 0.006 },
 } as const satisfies Record<string, RailKit>;
 
 /** What a landing is made of, to go with each. */
