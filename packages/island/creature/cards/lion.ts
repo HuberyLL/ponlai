@@ -6,10 +6,10 @@ import { TONES } from '../Palette.ts';
 export const MALE_LION: Card = {
 	name: 'malelion', tall: 1.15,
 	body: {
-		// ( of the statue what it has of its own: the long nose, the broad muzzle, the brow; its mane is hair here )
-		parts: { body: { lioness: 0.85, tiger: 0.15 }, head: { lioness: 0.5, lion: 0.5 }, nose: { lion: 0.75, lioness: 0.25 }, muzzle: { lion: 0.6, lioness: 0.4 }, eye: { lioness: 0.7, lion: 0.3 }, skull: 'lioness', cheek: 'lioness', ear: 'lioness' },
-		grow: { head: 1.16, front: 1.08, ear: 0.7, fore: 1.04, eye: 1.2, nose: 1.04 },
-		feet: 'lioness', paws: 1.16, neck: 32, nose: 14, eyes: { long: 1.1, open: 0.8, slant: 8 },
+		// ( of the sculpted one what a male has of his own: the brow, the broad muzzle, the chin )
+		parts: { body: { lioness: 0.85, tiger: 0.15 }, head: { leo: 0.5, lioness: 0.5 }, brow: { leo: 0.6, lioness: 0.4 }, nose: { roarer: 0.6, leo: 0.2, lioness: 0.2 }, muzzle: { leo: 0.7, lioness: 0.3 }, eye: { leo: 0.5, lioness: 0.5 }, chin: { leo: 0.6, lioness: 0.4 }, skull: 'lioness', cheek: 'lioness', ear: 'lioness', tail: 'lioness' },
+		grow: { head: 1.16, front: 1.08, ear: 0.7, fore: 1.04, eye: 1.16, nose: 0.92, muzzle: 1.2, chin: 1.08 },
+		feet: 'lioness', paws: 1.16, neck: 32, nose: 14, eyes: { long: 1.16, open: 0.66, slant: 9 },
 		build: { girth: { chest: [ 1.06, 1.06 ], neck1: 1.08, neck2: 1.1, neck3: 1.1, radius: 1.08 } },
 	},
 	coat: { tones: TONES, fur: fur( CLOSE, 1, { long: { chin: 26 }, tufts: [ ...collar( 104, { hang: 0.55 } ), ...fringe( 96 ), ...tassel( 52, 0.86 ) ] } ), paint: [
@@ -24,7 +24,7 @@ export const MALE_LION: Card = {
 		...rims( { cream: 0.6, hay: 0.4 }, 1.7, 0.6 ), ...rims( { black: 1 }, 1.24, 0.95 ),
 		...ears( { peat: 0.7, fawn: 0.3 }, { hay: 0.6, cream: 0.4 } ),
 	] },
-	eyes: EYES.gold, whiskers: whiskers( 90, 0.05, 0.2 ), hide: HIDES.cat, horn: STUFFS,
+	eyes: EYES.gold, whiskers: whiskers( 90, 0.05, 0.2 ), hide: { ...HIDES.cat, nose: { colour: [ 0.05, 0.03, 0.026 ], rough: 0.6, grain: [ 0.8, 1.4 ], wet: 0.12 } }, horn: STUFFS,
 	walks: [ 10, 4 ], bears: { neck: 10, nose: 2 },
 	tail: { swing: [ 3, 1.8 ], damp: 0.65, weight: 0.3, hang: { way: [ 0, - 0.75, - 0.66 ], mid: [ 0, - 1, - 0.35 ], tip: [ 0, - 0.4, - 0.9 ] } },
 };

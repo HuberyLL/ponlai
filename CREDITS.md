@@ -170,7 +170,9 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   fieldworks, [Sketchfab](https://sketchfab.com/3d-models/ddc71660c8bf4194807da2e69868f08d);
   *Tiger head*, Pedro B. Goulart,
   [Sketchfab](https://sketchfab.com/3d-models/5b98e6b4e98e4a2bb27bed44887de723); *Fennec Fox*,
-  yanix, [Sketchfab](https://sketchfab.com/3d-models/32bdd73dbf4949c28e56fe350d036033).
+  yanix, [Sketchfab](https://sketchfab.com/3d-models/32bdd73dbf4949c28e56fe350d036033); *Meet
+  Leo!*, JackMGlauser,
+  [Sketchfab](https://sketchfab.com/3d-models/6cd6d09cc2d447cfa76b7329265a71bd).
   The birds, fishes, turtles, snakes and what else is told as a figure
   (`packages/island/creature/figures/`), and the gorilla, the chimpanzee, the elephant and the
   panda, are unrolled or taken whole from scans: *Black-footed Penguin*
