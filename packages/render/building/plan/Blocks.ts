@@ -286,7 +286,8 @@ export function pitchedOver( { corners, foot, pitch: pitched, eave = 0.4, over =
 	const [ a, b, c ] = corners, wide = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), deep = Math.hypot( c[ 0 ] - b[ 0 ], c[ 1 ] - b[ 1 ] ), [ pitch, back ] = typeof pitched === 'number' ? [ pitched, pitched ] : pitched, far = as === 'lean' ? deep : as === 'hips' ? Math.min( wide, deep ) / 2 : pitch === back ? deep / 2 : deep * back / ( pitch + back ), riseOf = ( p: number, d: number ) => [ [ - eave, - eave * p ], [ 0, 0 ], [ d, d * p ] ] as const, rise = riseOf( pitch, far ), out = bones();
 	const sides = roofOver( corners, foot, rise, as === 'hips' ? { as } : as === 'half' ? { as, upto: 0.55 * far, over } : { as, over }, { out: 0, up: 0, reach: 0 }, { corner: 0, over: 1 } ), n = purlins ? Math.max( 1, Math.ceil( far * Math.hypot( 1, pitch ) / purlins.apart - 1e-6 ) ) : 0, depths = Array.from( { length: n + ( n ? 1 : 0 ) }, ( _, k ) => far * k / n );
 	if ( pitch !== back ) { sides[ 0 ].top = far; Object.assign( sides[ 1 ], { rise: riseOf( back, deep - far ), top: deep - far } ); }
-	out.roofs.push( { sides, closing: as, purlins: depths, rafter, thick } );
+	// ( here the walls end at the rafters' upper edge, and only what lies on these is above: a roof counts its rafters into its thickness, and there are none in it )
+	out.roofs.push( { sides, closing: as, purlins: depths, rafter: 0, thick } );
 	if ( gable && as !== 'hips' ) {
 
 		const upTo = as === 'half' ? 0.55 * far : far, walls = walledIn( corners, foot, 1, gable, { none: [ 0, 2 ], of } );
