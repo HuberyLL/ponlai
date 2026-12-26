@@ -43,6 +43,7 @@ export { type Face as WallSide, facesOfWalls, heaped, levelsOf, straightened } f
 export { Aging, type Decay, shortened } from './building/plan/Decay.ts';
 export { type Front as Facade, type Opening, after, gridded, parted } from './building/plan/Front.ts';
 export { moved } from './building/plan/Moved.ts';
+export { type Capital, type Colonnade, type Member, type Order, type Teeth, ORDERS, colonnade, contracted, entablature, farOf, highOf, inOne, profileOf, raked, rotunda, sizesOf, swelling } from './building/plan/Orders.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
 export { type Bar, type Bay, type Brackets, type Fill, type Flight, type Floor, type FramePlan, type Post, type Rail, type Roof, type Skeleton, type Wall, bones, framed as frameOf, inBays, married, riseOf, rectangle, ring as ringOf, stacked, together } from './building/plan/Skeleton.ts';

@@ -21,8 +21,8 @@ export interface Turned {
 	hollow?: boolean;
 	/** it goes only so far round, radians, its middle toward y: a tile. Its marks then lie on it unrolled, `top` outside and `under` inside */
 	arc?: number;
-	/** its round is made of so many ribs with a groove between two of them, so deep, metres */
-	ribs?: { count: number; deep: number };
+	/** its round is made of so many ribs with a groove between two of them, so deep, metres; or it is fluted instead, so many hollows side by side that meet in an edge, or with a flat strip between two */
+	ribs?: { count: number; deep: number; as?: 'edge' | 'fillet' };
 }
 
 /** Cut to an outline in x and y, as thick across it as said. */
@@ -99,6 +99,13 @@ export interface Lying {
 interface Cut { on: Carving[ 'on' ]; drawn: Drawn; most: number; least: number; radius: number; every: number }
 
 const smin = ( a: number, b: number, k: number ) => - smax( - a, - b, k );
+/** How deep a fluted shaft is hollowed at an angle, 0 to 1; `turn`: that times half the number of its flutes. Those that meet in an edge are flat hollows, those with a strip between them half round. */
+function fluted( turn: number, as: 'edge' | 'fillet' ): number {
+
+	const far = Math.abs( turn / Math.PI - Math.round( turn / Math.PI ) ) * 2, w = as === 'edge' ? 1 - far : ( 1 - far ) / 0.78;
+	return as === 'edge' ? 1 - w * w : w < 1 ? Math.sqrt( 1 - w * w ) : 0;
+
+}
 
 /** The lattice a carving is read from: as large as what is drawn, or as one repeat of it. */
 function carve( c: Carving, radius: number, step: number ): Cut {
@@ -304,7 +311,8 @@ function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
 				far: ( x, y, z ) => {
 
 					let r = Math.hypot( y, z );
-					if ( ribs ) r += ribs.deep * ( 1 - Math.abs( Math.sin( ribs.count * Math.atan2( - y, z ) / 2 ) ) ) ** 1.6;
+					if ( ribs?.as ) r += ribs.deep * fluted( ribs.count * Math.atan2( - y, z ) / 2, ribs.as );
+					else if ( ribs ) r += ribs.deep * ( 1 - Math.abs( Math.sin( ribs.count * Math.atan2( - y, z ) / 2 ) ) ) ** 1.6;
 					const d = readFrom( out, out.outside, x, r );
 					// (the cut along its length runs through the middle)
 					return half ? smax( d, half <= Math.PI / 2 ? Math.abs( z ) * Math.cos( half ) - y * Math.sin( half ) : Math.min( r, ( Math.abs( Math.atan2( z, y ) ) - half ) * r ), k ) : d;

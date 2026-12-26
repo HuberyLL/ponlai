@@ -6,6 +6,7 @@ import { type Sort, aged } from '../Aged.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { type CoatedTimber, X, Y, carved, from, jog, timber } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
+import { type OrderBand, type OrderKit, type PieceKit, entabled, ordered, pieced } from '../Orders.ts';
 import { type RailKit, railed } from '../Rails.ts';
 import { type StairKit, stepped } from '../Stairs.ts';
 import { type CopingKit, type CorbelKit, type Course, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from '../Stones.ts';
@@ -31,14 +32,14 @@ export interface EuropeKit {
 	copings?: By<CopingKit>;
 	openings?: By<OpeningKit>;
 	roofs?: By<RoofKit>;
-	posts?: By<CoatedTimber | Column | Finial>;
+	posts?: By<CoatedTimber | Column | Finial | OrderKit>;
 	bars?: By<CoatedTimber>;
 	floors?: By<FloorKit>;
 	flights?: By<StairKit>;
 	rails?: By<RailKit>;
 	vaults?: By<VaultKit & { seen?: 'inside' | 'outside' | 'both' }>;
-	bands?: By<Course>;
-	corbels?: By<CorbelKit>;
+	bands?: By<Course | OrderBand>;
+	corbels?: By<CorbelKit | PieceKit>;
 	covers?: By<CoverKit>;
 	windings?: By<WinderKit>;
 }
@@ -63,8 +64,9 @@ function wallsOf( s: Structure, walls: readonly Wall[], kit: Masonry | FrameKit 
 }
 
 /** A post of stone, or what stands for one. */
-function raised( s: Structure, post: Post, kit: Column | Finial ): void {
+function raised( s: Structure, post: Post, kit: Column | Finial | OrderKit ): void {
 
+	if ( kit.as === 'order' ) { ordered( s, post, kit ); return; }
 	const { foot, head, radius, way = X } = post, high = head[ 1 ] - foot[ 1 ], name = post.of ?? 'post';
 	if ( kit.as === 'finial' ) { s.place( 'size' in kit.of ? timber( s, name, kit.of, 2 ) : carved( s, name, kit.of, 2 ), foot, way, Y, { size: high / kit.high, older: jog( s, 0.08 ) } ); return; }
 	const size = radius / kit.radius, [ low, top ] = kit.high.map( ( v ) => v * size ), room = high - low - top, n = Math.max( 1, Math.round( room / kit.drum ) ), each = room / n, R = Math.round( radius * 1000 ) / 1000, { sides } = kit;
@@ -74,7 +76,7 @@ function raised( s: Structure, post: Post, kit: Column | Finial ): void {
 	s.place( carved( s, `${ name } head`, kit.head, 2 ), from( foot, Y, high - top ), way, Y, { size, older: jog( s, 0.06 ) } );
 
 }
-const isStanding = ( k: object ): k is Column | Finial => 'as' in k;
+const isStanding = ( k: object ): k is Column | Finial | OrderKit => 'as' in k;
 
 /** A gable that goes up past its roof as far as the outer faces of the walls it meets, for what is laid on its head: the wall itself ends where their middles meet. */
 function outToOut( w: Wall, walls: readonly Wall[] ): Wall {
@@ -96,8 +98,8 @@ export function housed( build: Build, bearing: Bearing, seed: number, whole: Ske
 	for ( const [ one, all ] of sorted( house.walls, ( w ) => named( walls, w.of, w.as ) ) ) wallsOf( next( 'walls' ), all, one );
 	for ( const [ one, all ] of sorted( house.walls.filter( ( w ) => w.as === 'free' || w.as === 'parapet' ), ( w ) => named( copings, w.of, w.as ) ) ) coped( next( 'copings' ), 'coping', one, all.map( ( w ) => outToOut( w, house.walls ) ) );
 	for ( const [ one, all ] of sorted( house.openings, ( o ) => named( openings, o.of && `${ o.of } ${ o.as }`, o.as ) ) ) { const s = next( 'openings' ); for ( const o of all ) opened( s, o, one ); }
-	for ( const [ one, all ] of sorted( house.corbels, ( c ) => named( corbels, c.of ) ) ) { const s = next( 'corbels' ); for ( const c of all ) corbelled( s, c.of, one, c.places ); }
-	for ( const [ one, all ] of sorted( house.bands, ( b ) => named( bands, b.of ) ) ) { const s = next( 'bands' ); for ( const { of, on, at, inside } of all ) banded( s, of, one, on, at, { sides: inside ? [ - 1, 1, 0 ] : [ - 1, 0 ] } ); }
+	for ( const [ one, all ] of sorted( house.corbels, ( c ) => named( corbels, c.of ) ) ) { const s = next( 'corbels' ); for ( const c of all ) if ( 'as' in one ) pieced( s, c.of, one, c.places, c.size ); else corbelled( s, c.of, one, c.places ); }
+	for ( const [ one, all ] of sorted( house.bands, ( b ) => named( bands, b.of ) ) ) { const s = next( 'bands' ); for ( const { of, on, at, inside, size = 1, rakes, past } of all ) if ( 'as' in one ) entabled( s, of, one, on, at, { size, inside, rakes, past } ); else banded( s, of, one, on, at, { sides: inside ? [ - 1, 1, 0 ] : [ - 1, 0 ] } ); }
 	if ( house.slopes.length ) { const one = named( covers, 'slope' ); if ( one ) weathered( next( 'slopes' ), 'cover', one, house.slopes ); }
 	for ( const [ one, all ] of sorted( house.posts, ( p ) => named( posts, p.of ) ) ) { const s = next( 'posts' ); if ( isStanding( one ) ) for ( const p of all ) raised( s, p, one ); else posted( s, all, one ); }
 	for ( const [ one, all ] of sorted( house.bars, ( b ) => named( bars, b.of, b.as ) ) ) beamed( next( 'bars' ), all, one );
