@@ -11,8 +11,9 @@ fn rested( place: vec3f, faces: vec3f, kind: u32 ) -> Swayed {
 	let d = way / far;
 	if ( d.y >= - 1e-3 ) { return Swayed( place, faces ); }
 
-	// (the level is known where the ray meets the water, and that where the level is known; it changes slowly from place to place)
+	// (the level is known where the ray meets the water, and that where the level is known; it changes slowly from place to place. Under a stone none is known: then it is the first one on the way back)
 	var level = levelAt( place );
+	for ( var i = 1; i < 12 && level < NO_WATER + 1; i ++ ) { level = levelAt( place - d * ( 0.1 * f32( i ) ) ); }
 	var s = place;
 	for ( var i = 0; i < 3; i ++ ) {
 

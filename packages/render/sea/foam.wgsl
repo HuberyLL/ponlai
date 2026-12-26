@@ -35,6 +35,7 @@ struct Foam {
 	slip: f32,			// how much faster than a film the foam on it runs: the ground holds back the water that is near it
 	drags: f32,			// how much air a sheet of water holds, in its own depths, once it is stirred harder than its weight can keep it whole
 	since: f32,			// how long before the step's end this part of it is, s: what is here at the end was that much upstream
+	sheds: f32,			// 1: water that comes off bare ground is new and brings no foam, and none is thrown up there; 0: it holds what the water beside it holds, as the film does that runs back down a beach
 	band: array<vec4f, 4>,	// the boils by size, the largest first: the side of a tile, the size in its middle, its share of the strength, how much longer they are than broad
 };
 
@@ -196,6 +197,8 @@ fn sweep( @builtin( global_invocation_id ) id: vec3u ) {
 
 	}
 
+	let wets = vec2<bool>( flow_at( q + vec2i( 1, 0 ) ).z >= 0.0, flow_at( q + vec2i( 0, 1 ) ).z >= 0.0 );
+	u = select( u * ( 1.0 - P.sheds ), u, wets & vec2<bool>( flow_at( q ).z >= 0.0 ) );
 	sides[ id.y * P.cells.x + id.x ] = u / f32( parts ) + vec2f( ahead_at( q, vec2i( 1, 0 ) ).x, ahead_at( q, vec2i( 0, 1 ) ).y );
 
 }
@@ -270,7 +273,8 @@ fn curve( f: f32 ) -> vec4f {
 // The depth is that of the cells that moved the water: over the edges of a rock the true one jumps, and the flow knows nothing of it.
 // The air and the stirring are the water's own and never grow on the way. What lies on bare ground stays there: water that has bare
 // ground upstream holds what the last water on the way there holds. If each step fetched foam from the ground, it would fetch the
-// same again and again, and print it down a wet rock like the rungs of a ladder.
+// same again and again, and print it down a wet rock like the rungs of a ladder. Under a wall that water runs down for ever even that
+// is too much: the last cell would hand on its foam in every step and keep it, a spring of foam that nothing makes ( `sheds` ).
 @compute @workgroup_size( 8, 8 )
 fn drift( @builtin( global_invocation_id ) id: vec3u ) {
 
@@ -291,11 +295,12 @@ fn drift( @builtin( global_invocation_id ) id: vec3u ) {
 	let whole = - back * flow_near( vec2f( q ) - 0.5 * back * here, here );
 	let steps = strides( length( whole ) );
 	var p = vec2f( q );
+	var new_ = 0.0;		// how much of it has come off bare ground
 
 	for ( var k = 1u; k <= steps; k ++ ) {
 
 		let there = vec2f( q ) + whole * f32( k ) / f32( steps );
-		if ( before_at( vec2i( round( there ) ) ).x <= 0.0 ) { break; }
+		if ( before_at( vec2i( round( there ) ) ).x <= 0.0 ) { new_ = P.sheds; break; }
 		p = there;
 
 	}
@@ -343,6 +348,7 @@ fn drift( @builtin( global_invocation_id ) id: vec3u ) {
 	} else if ( wet > 0.001 ) {
 
 		s = plain / wet;
+		new_ = max( new_, P.sheds * ( 1.0 - wet ) );
 		stood /= wet;
 
 	} else {
@@ -355,7 +361,7 @@ fn drift( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let h = deep[ i ].y + FILM;
 	let layer = clamp( s.x / stood, share.x, share.y ) * h;
-	next[ i ] = vec4f( min( layer, max( s.x, P.most * P.full ) ), s.y * min( h / stood, 1.0 ), s.zw );
+	next[ i ] = vec4f( min( layer, max( s.x, P.most * P.full ) ) * ( 1.0 - new_ ), s.y * min( h / stood, 1.0 ), s.zw );
 
 }
 

@@ -134,7 +134,7 @@ struct Moment {
 	time: f32,
 	sharp: f32,			// how far a crest is pulled together: 1 is the motion of real particles
 	fields: u32,		// 4, or 5 with the water carried
-	slack: f32,
+	small: f32,			// 1, or in a model how much shorter all its lengths are
 };
 
 @group( 0 ) @binding( 2 ) var<uniform> M: Moment;
@@ -163,9 +163,9 @@ fn move_on( @builtin( global_invocation_id ) id: vec3u ) {
 	let at = place( id.xy );
 	let step = P.n * P.n * TILES;	// tiles lie next to each other, one whole set of them for each pair of fields
 
-	sums[ at ] = M.sharp * ( d.x * iH + d.y * vec2f( - iH.y, iH.x ) );
+	sums[ at ] = M.small * M.sharp * ( d.x * iH + d.y * vec2f( - iH.y, iH.x ) );
 	let twist = - M.sharp * v.x * d.y * H;
-	sums[ at + step ] = H + vec2f( - twist.y, twist.x );
+	sums[ at + step ] = M.small * H + vec2f( - twist.y, twist.x );
 	sums[ at + 2u * step ] = v.x * iH + v.y * vec2f( - iH.y, iH.x );
 	let sx = - M.sharp * v.x * d.x * H;
 	let sy = - M.sharp * v.y * d.y * H;
@@ -173,7 +173,7 @@ fn move_on( @builtin( global_invocation_id ) id: vec3u ) {
 
 	if ( M.fields > 4u ) {
 
-		let q = w / k * F;
+		let q = M.small * sqrt( M.small ) * w / k * F;
 		sums[ at + 4u * step ] = d.x * q + d.y * vec2f( - q.y, q.x );
 
 	}

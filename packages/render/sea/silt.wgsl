@@ -1,6 +1,7 @@
 // silt.wgsl: the sand that waves beat up from the bed. A front that breaks lifts it in puffs, fast shallow water keeps scouring;
 // the water carries it, turbulence spreads it, and it sinks the sooner the less water it hangs in. It clouds the water, which is
-// why the sea off a beach is never one even green. One number for each cell of the shore's water: 0 clear, 1 thick.
+// why the sea off a beach is never one even green. A river can bring such a cloud with it, the white dust of chalk: then it hangs in
+// all the water that stands high, comes down with what falls and spreads from there. One number for each cell of the shore's water: 0 clear, 1 thick.
 //!use common.wgsl
 
 struct Silt {
@@ -14,6 +15,8 @@ struct Silt {
 	sinks: f32,			// how fast the grains fall, m/s
 	spreads: f32,		// m²/s
 	puff: f32,			// the size of a puff, in metres
+	brings: f32,		// how thick it is in water that stands higher than `above` and in what falls down from there; 0: none comes so
+	above: f32,
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Silt;
@@ -21,8 +24,10 @@ struct Silt {
 @group( 0 ) @binding( 2 ) var<storage, read> front: array<vec2f>;		// shore.wgsl's: breaking or not, how fast the surface rises
 @group( 0 ) @binding( 3 ) var<storage, read> last: array<f32>;
 @group( 0 ) @binding( 4 ) var<storage, read_write> next: array<f32>;
+@group( 0 ) @binding( 7 ) var<storage, read> boil: array<vec2f>;		// how much of what fell comes up there now, metres (falls.wgsl)
 
 const MOVES = 1.8e-4;		// the rubbing speed, squared, that just moves fine sand, m²/s² (Shields)
+const COMES_UP = 2.5;		// how long what fell takes to come up again, s (falls.wgsl)
 
 fn index( q: vec2i ) -> u32 {
 
@@ -60,6 +65,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let rubs = max( 0.0032 * dot( w.zw, w.zw ) / pow( h, 0.3333 ) - MOVES, 0.0 );
 	let up = P.lifts * beats + P.scours * rubs / h;
 	c = ( c + P.dt * up * puffs * 1.5 ) / ( 1.0 + P.dt * ( up * puffs + P.sinks / h ) );
+	if ( P.brings > 0.0 ) { c = select( mix( c, P.brings, 1.0 - exp( - P.dt * boil[ i ].x / ( COMES_UP * h ) ) ), P.brings, w.x > P.above ); }
 	next[ i ] = clamp( c, 0.0, 1.5 );
 
 }

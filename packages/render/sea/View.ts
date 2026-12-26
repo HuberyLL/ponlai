@@ -103,14 +103,16 @@ export class View {
 		const { width: W, height: H, focus, way, camera: { at: [ east, north, high ] } } = this;
 		const xs = spaced( - margin * W, ( 1 + margin ) * W, 60 ), ys = spaced( - margin * H, ( 1 + margin ) * H, 60 );
 		const rim = [ ...xs.flatMap( ( x ) => [ this.ray( x, - margin * H ), this.ray( x, ( 1 + margin ) * H ) ] ), ...ys.flatMap( ( y ) => [ this.ray( - margin * W, y ), this.ray( ( 1 + margin ) * W, y ) ] ) ];
-		const closest = Math.min( ...rim.filter( ( d ) => d[ 2 ] < - 1e-4 ).map( ( d ) => Math.hypot( d[ 0 ], d[ 1 ] ) / - d[ 2 ] * high ) );
+		// (where the picture shows the eye's own foot, the rows begin there and go all round it)
+		const { ahead, right, up } = this, below = - ahead[ 2 ], foot = below > 0 && Math.abs( right[ 2 ] / below ) * focus < ( 0.5 + margin ) * W && Math.abs( up[ 2 ] / below ) * focus < ( 0.5 + margin ) * H;
+		const met = rim.filter( ( d ) => d[ 2 ] < - 1e-4 ).map( ( d ) => Math.hypot( d[ 0 ], d[ 1 ] ) / - d[ 2 ] * high ), closest = foot ? 0 : Math.min( ...met );
 		const sides = rim.map( ( d ) => {
 
 			const a = Math.atan2( d[ 1 ], d[ 0 ] ) - way;
 			return Math.atan2( Math.sin( a ), Math.cos( a ) );
 
-		} ), from = Math.max( ...sides ), to = Math.min( ...sides ), end = far ?? 1.25 * Math.sqrt( 2 * EARTH * high );
-		const rows = [ near ?? Math.max( closest * 0.9, 0.02 ) ];
+		} ), from = foot ? Math.PI : Math.max( ...sides ), to = foot ? - Math.PI : Math.min( ...sides ), end = Math.min( far ?? 1.25 * Math.sqrt( 2 * EARTH * high ), met.length === rim.length ? 1.1 * Math.max( ...met ) : Infinity );
+		const rows = [ near ?? ( foot ? 0.2 * high / focus : Math.max( closest * 0.9, 0.02 ) ) ];
 		while ( rows[ rows.length - 1 ] < end ) {
 
 			const x = rows[ rows.length - 1 ];

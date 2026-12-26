@@ -328,14 +328,24 @@ fn painting( i: Corner, front: bool, plane: vec3f, step: Steps ) -> Thing {
 	if ( much > 0 ) {
 
 		var takes = takesOf( m, what, i.tone.x );
-		let under = i.place.y < waterAt( i.place );
+		// (whether a face stands in the water, what stands before it tells: where a pool runs over its brink, the brink's outer face hangs in the air, though the pool stands higher.
+		// Such a face need not be upright: there is lower water a few steps out. Which way is out, the triangle tells: across a sharp edge the corners' normals do not)
+		let out_ = vec3f( flat_.x, 0, flat_.z );
+		var level = waterAt( i.place + out_ * 0.06 );
+		for ( var k = 1; k < 4 && i.place.y < level; k ++ ) {
+
+			let out = levelAt( i.place + out_ * ( 0.06 + 0.1 * f32( k ) ) );
+			if ( out > NO_WATER && out < level - 0.15 ) { level = out; }
+
+		}
+		let under = i.place.y < level;
 		if ( under ) { takes.holds = 0; }
 		paint = wetted( paint, n, much, takes );
 		if ( under ) {
 
 			// (water wets it on all sides: hardly anything mirrors between the two. Its face throws a little of the light back that comes down, and what stains it takes light both on the way down and on the way back)
 			paint.shine *= 0.1;
-			let murk = murkAt( waterAt( i.place ) - i.place.y );
+			let murk = murkAt( level - i.place.y );
 			paint.front *= murk;
 			paint.through *= murk;
 

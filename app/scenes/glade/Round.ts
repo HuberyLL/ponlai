@@ -3,12 +3,16 @@
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Light, type Mist, type Sway, type Vapour } from '../../../packages/render/light/index.ts';
 import { View, type Block, type Breath, type Given, type Heaven, type Kernels, type Work } from '../../../packages/render/sea/index.ts';
 import weather from '../wood/weather.wgsl?raw';
+import cloudy from '../wood/cloudy.wgsl?raw';
 import type { Place, PlaceView } from '../wood/Place.ts';
 import { Things } from '../wood/Things.ts';
 import bent from './bent.wgsl?raw';
 import breathed from './breathed.wgsl?raw';
 import { TO_SCREEN, TO_WIDE } from './colours.ts';
 import unbent from './unbent.wgsl?raw';
+
+/** How many cells the block of uneven air has a side. */
+const BLOCK = 64;
 
 /** One of the pictures: its things, their light, and how much wider it is than the eye's own on each side. */
 interface Part { things: Things; lit: GpuBuffer; pad: number }
@@ -28,12 +32,17 @@ export class Round {
 	/** what flies before the water's mirror, and nothing at all */
 	private readonly flying: GpuTexture;
 	private readonly none: GpuTexture;
-	/** the mist round the falls */
+	/** the air round the falls, and the mist in it */
+	private readonly breath: Breath | null;
 	private readonly vapour: Vapour | null = null;
 	private readonly breathed: GpuBuffer | null = null;
+	/** uneven air, a block that goes on without a seam */
+	private readonly cloud: GpuTexture | null = null;
 	private view: View | null = null;
 
-	constructor( private readonly kernels: Kernels, place: Place, private readonly width: number, private readonly height: number, { beside = Math.ceil( width / 6 ), edge = Math.ceil( width / 16 ), breath = null as Breath | null } = {} ) {
+	constructor( private readonly kernels: Kernels, place: Place, private readonly width: number, private readonly height: number, { beside = Math.ceil( width / 6 ), edge = Math.ceil( width / 16 ), breath = null }: { beside?: number; edge?: number; breath?: Breath | null } = {} ) {
+
+		this.breath = breath;
 
 		const { kit } = kernels, part = ( pad: number, how?: string ): Part => {
 
@@ -52,8 +61,10 @@ export class Round {
 		this.none = kit.texture( 'nothing flies', 'rgba16float', [ width + 2 * edge, height + 2 * edge ], TEXTURE.SAMPLED );
 		this.unbent = { code: weather + unbent, bindings: { weather: place.weather.bindings.weather, pools: place.weather.bindings.pools } };
 		if ( ! breath ) return;
-		this.breathed = kit.uniform( 'the mist by the falls', Float32Array.from( [ ...breath.corner, 0, ...breath.size, 0 ] ) );
-		this.vapour = { code: breathed, bindings: { breathed: this.breathed, breath: breath.mist, smoothly: kit.sampler( 'smoothly', true ) } };
+		const block = breath.kind.torn > 0 ? BLOCK : 4, cloud = this.cloud = kit.texture( 'uneven air', 'rgba8unorm', [ block, block, block ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
+		kit.computing( 'uneven air', ( pass ) => kit.compute( 'uneven air', cloudy ).run( pass, { out: cloud }, block / 4, block / 4, block / 4 ) );
+		this.breathed = kit.uniform( 'the mist by the falls', new Float32Array( 12 ) );
+		this.vapour = { code: breathed, bindings: { breathed: this.breathed, breath: breath.mist, moves: breath.moves, cloud, smoothly: kit.sampler( 'smoothly', true ), cloudy: kit.sampler( 'cloudy', true, 'repeat', 'repeat' ) } };
 
 	}
 
@@ -61,6 +72,15 @@ export class Round {
 	static eyeOf( { eye, target, fov }: PlaceView, width: number, height: number ): View {
 
 		return new View( { at: [ eye[ 0 ], - eye[ 2 ], eye[ 1 ] ], to: [ target[ 0 ], - target[ 2 ], target[ 1 ] ], fov: 2 * Math.atan( Math.tan( fov * Math.PI / 360 ) * width / height ) * 180 / Math.PI }, width, height );
+
+	}
+
+	/** Has the mist round the falls as the air has carried it by now. */
+	air(): void {
+
+		if ( ! this.breath || ! this.breathed ) return;
+		const { corner, size, time, kind: { torn, lump } } = this.breath;
+		this.kernels.kit.device.queue.writeBuffer( this.breathed, 0, Float32Array.from( [ ...corner, torn, ...size, lump, time, 0, 0, 0 ] ) );
 
 	}
 
@@ -135,6 +155,7 @@ export class Round {
 		}
 		for ( const picture of [ this.mirrored, this.sunken, this.flying, this.none ] ) picture.destroy();
 		this.breathed?.destroy();
+		this.cloud?.destroy();
 
 	}
 

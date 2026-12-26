@@ -40,12 +40,23 @@ struct Carry {
 @group( 0 ) @binding( 5 ) var<storage, read_write> wet: array<vec2f>;	// shine, darkness; all of it shines at the start, or the first step takes the whole sea for the tip of a wash
 @group( 0 ) @binding( 6 ) var<storage, read_write> deep: array<vec2f>;	// the water's depth over that ground, 0 where it is bare; and the depth that the shore's cells hold there
 @group( 0 ) @binding( 7 ) var<storage, read> landed: array<u32>;		// spray.wgsl's or falls.wgsl's: drops in units of 1/256, and from the 24th bit on, where there are spats, how often the ground was splashed
-@group( 0 ) @binding( 8 ) var<storage, read> boil: array<f32>;			// falls.wgsl's: how much comes up there
+@group( 0 ) @binding( 8 ) var<storage, read> boil: array<vec2f>;		// falls.wgsl's: how much comes up there, and the heap that it makes
 
 fn index( q: vec2i ) -> u32 {
 
 	let c = clamp( q, vec2i( 0 ), vec2i( P.from_cells ) - 1 );
 	return u32( c.y ) * P.from_cells.x + u32( c.x );
+
+}
+
+// How much higher that heap is on one side of a cell than on the other, two cells off. Dry ground has none, and what stands much higher or lower is another water: there it goes on as in the cell itself.
+fn leans( q: vec2i, e: vec2i ) -> f32 {
+
+	let own = index( q );
+	let sides = vec2u( index( q + e ), index( q - e ) );
+	let near = vec2<bool>( water[ sides.x ].y > 0.0 && abs( water[ sides.x ].x - water[ own ].x ) < 2.0 * P.from_cell, water[ sides.y ].y > 0.0 && abs( water[ sides.y ].x - water[ own ].x ) < 2.0 * P.from_cell );
+	if ( water[ own ].y <= 0.0 && ! all( near ) ) { return 0.0; }
+	return boil[ select( own, sides.x, near.x ) ].y - boil[ select( own, sides.y, near.y ) ].y;
 
 }
 
@@ -175,7 +186,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 		let n = vec2i( floor( p + 0.5 ) );
 		let e = vec2i( 2, 0 );
-		off = - P.spills / ( 4.0 * P.from_cell ) * vec2f( boil[ index( n + e.xy ) ] - boil[ index( n - e.xy ) ], boil[ index( n + e.yx ) ] - boil[ index( n - e.yx ) ] ) * smoothstep( 0.02, 0.12, h ) * ( 1.0 + 0.5 * lobe );
+		off = - P.spills / ( 4.0 * P.from_cell ) * vec2f( leans( n, e.xy ), leans( n, e.yx ) ) * smoothstep( 0.02, 0.12, h ) * ( 1.0 + 0.5 * lobe );
 
 	}
 

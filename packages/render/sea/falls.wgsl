@@ -28,7 +28,7 @@ struct Falls {
 	seed: u32,
 	pulses: f32,			// how much faster or slower a rope goes over from one moment to the next, m/s
 	fair: f32,
-	slack: u32,
+	far: f32,				// how long what has come up again runs on over the pool before it has mixed with the rest, s
 };
 
 struct Drop {				// as spray.wgsl has them
@@ -268,8 +268,34 @@ fn gather( @builtin( global_invocation_id ) id: vec3u, @builtin( local_invocatio
 @group( 0 ) @binding( 10 ) var<storage, read_write> landed: array<f32>;		// of late, in parcels
 @group( 0 ) @binding( 11 ) var<storage, read_write> told: array<u32>;		// the same as carry.wgsl reads it, in units of 1/256, and from the 24th bit on how often the ground there was splashed in this step
 @group( 0 ) @binding( 12 ) var<storage, read_write> struck: array<f32>;	// since the small waves last looked (ripples.wgsl)
-@group( 0 ) @binding( 17 ) var<storage, read> boil: array<f32>;			// what goes down under a fall comes up round it: how much of it is there, metres, before this step and after it
-@group( 0 ) @binding( 18 ) var<storage, read_write> boils: array<f32>;
+@group( 0 ) @binding( 17 ) var<storage, read> boil: array<vec2f>;			// what goes down under a fall comes up round it: how much of it is there, metres, and the heap that it makes there, before this step and after it
+@group( 0 ) @binding( 18 ) var<storage, read_write> boils: array<vec2f>;
+
+const COMES_UP = 2.5;		// how long what fell takes to come up again, s
+
+// One water, as far as its surface lies flatter than half upright: what runs down a wall ties no pool to the one below it.
+fn joined( i: u32, j: u32 ) -> bool { return min( next[ i ].x, next[ j ].x ) > 0.0 && abs( bed[ i ].x + next[ i ].x - bed[ j ].x - next[ j ].x ) < P.cell; }
+
+// What has come down drives the water under it apart, comes up again round about, and runs off from there over the pool on all sides, as if down the sides of a heap. On its way out it has ever more
+// room, so it goes ever slower, and nothing that floats on it gathers anywhere: a heap no wider than what comes up would sweep the foam into a ring and leave it there. Nothing passes through a wall.
+@compute @workgroup_size( 64 )
+fn well_up( @builtin( global_invocation_id ) id: vec3u ) {
+
+	let i = id.x + id.y * 64u * 65535u;
+	let n = P.cells.x * P.cells.y;
+	if ( i >= n ) { return; }
+
+	let x = i % P.cells.x;
+	let own = boil[ i ];
+	let beside = array<u32, 4>( select( i, i - 1u, x > 0u ), select( i, i + 1u, x + 1u < P.cells.x ), select( i, i - P.cells.x, i >= P.cells.x ), select( i, i + P.cells.x, i + P.cells.x < n ) );
+	var evened = vec2f( 0.0 );
+	for ( var k = 0u; k < 4u; k ++ ) { if ( joined( i, beside[ k ] ) ) { evened += 0.2 * ( boil[ beside[ k ] ] - own ); } }
+
+	let down = f32( atomicLoad( &hits[ i ] ) & 0xffffu ) * P.parcel / ( P.cell * P.cell );
+	let up = own.x * P.dt / COMES_UP;
+	boils[ i ] = own + evened + vec2f( down - up, up - own.y * P.dt / P.far );
+
+}
 
 // Gives what has come down to the water of the next step.
 @compute @workgroup_size( 64 )
@@ -287,10 +313,5 @@ fn give( @builtin( global_invocation_id ) id: vec3u ) {
 	landed[ i ] = landed[ i ] * exp( - P.dt / P.late ) + hit;
 	told[ i ] = min( u32( 256.0 * landed[ i ] ), 0xffffffu ) | ( min( 8u * ( both & 0xffffu ) + ( both >> 16u ), 255u ) << 24u );
 	struck[ i ] += hit;
-
-	let x = i % P.cells.x;
-	let own = boil[ i ];
-	let round = boil[ select( i, i - 1u, x > 0u ) ] + boil[ select( i, i + 1u, x + 1u < P.cells.x ) ] + boil[ select( i, i - P.cells.x, i >= P.cells.x ) ] + boil[ select( i, i + P.cells.x, i + P.cells.x < n ) ];
-	boils[ i ] = own + 0.2 * ( round - 4.0 * own ) - own * P.dt / 2.5 + hit * P.parcel / ( P.cell * P.cell );
 
 }

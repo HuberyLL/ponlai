@@ -108,7 +108,14 @@ fn run_on( @builtin( global_invocation_id ) id: vec3u ) {
 		}
 
 		// Under the ground beside the water, never above it.
-		if ( n > 0.0 ) { s = select( vec4f( min( sum / n, bed[ i ].x - 0.004 ), 0.0, flow / n ), vec4f( min( sum / n, bed[ i ].x - 0.004 ), s.yzw ), s.y < - 1.5 ); }
+		if ( n > 0.0 ) {
+
+			// (a pool meets flat ground so slowly that a few millimetres here shift its edge by a whole cell: where it stands lower than that ground, it keeps its level)
+			let over = sum / n - bed[ i ].x;
+			let level = min( sum / n, bed[ i ].x - 0.004 * select( 1.0, smoothstep( 0.0, 0.004, over ), P.films > 0.0 ) );
+			s = select( vec4f( level, 0.0, flow / n ), vec4f( level, s.yzw ), s.y < - 1.5 );
+
+		}
 
 	}
 

@@ -1,13 +1,14 @@
 // The bed that the glade's waters run over, and those waters as they are begun: what stands in the pool, where the brook wells up, where the stream leaves.
 import { BUFFER, type GpuBuffer } from '../../../packages/render/light/index.ts';
 import { Breakers, pour, Waves, type BreakersOptions, type Heights, type Kernels, type Vec, type WavesOptions } from '../../../packages/render/sea/index.ts';
+import { dusty } from './waters.ts';
 
 /**
  * What the lab tells of it (its glade.py): how high ground, rocks and stones stand over each cell, row by row from the south-west corner; and where a place has other waters than waters.ts says, where its pools
  * lie and its water comes from. `size`: the place is a model, so many times smaller than what it shows. Water that moves by its weight alone runs in a model as it does in the large, only √size times sooner,
- * so one set of numbers serves a brook and a river: all that differs is what one metre of water takes of the light, and that is told by the page. `level`: water stands in the ground up to so high, and fills every hollow that is lower.
+ * so one set of numbers serves a brook and a river: all that differs is what one metre of water takes of the light, and that is told by the page. `level`: water stands in the ground up to so high, and fills every hollow that is lower. `dust`: what runs in comes through chalk (waters.ts `dusty`).
  */
-interface BedFile { corner: [ number, number ]; cell: number; cells: [ number, number ]; low: number; tall: number; size?: number; level?: number; pools?: BrookKind[ 'pools' ]; springs?: BrookKind[ 'springs' ] }
+interface BedFile { corner: [ number, number ]; cell: number; cells: [ number, number ]; low: number; tall: number; size?: number; level?: number; dust?: boolean; pools?: BrookKind[ 'pools' ]; springs?: BrookKind[ 'springs' ] }
 
 export class Basin implements Heights {
 
@@ -22,7 +23,7 @@ export class Basin implements Heights {
 	/** what its waters do otherwise than waters.ts says */
 	readonly waters: Partial<BrookKind>;
 
-	private constructor( { kit }: Kernels, { corner, cell, cells, low, tall, size = 1, level, pools, springs }: BedFile, readonly data: Float32Array ) {
+	private constructor( { kit }: Kernels, { corner, cell, cells, low, tall, size = 1, level, dust, pools, springs }: BedFile, readonly data: Float32Array ) {
 
 		this.corner = corner;
 		this.cell = cell;
@@ -31,7 +32,7 @@ export class Basin implements Heights {
 		this.tall = tall;
 		this.size = size;
 		this.level = level;
-		this.waters = { ...( pools ? { pools } : {} ), ...( springs ? { springs } : {} ) };
+		this.waters = { ...( pools ? { pools } : {} ), ...( springs ? { springs } : {} ), ...( dust ? { silt: dusty( size ) } : {} ) };
 		this.heights = kit.buffer( 'the bed', data.byteLength, BUFFER.STORAGE | BUFFER.COPY_DST );
 		pour( kit, this.heights, data );
 
@@ -73,6 +74,7 @@ export interface BrookKind {
 	carry?: BreakersOptions[ 'carry' ];
 	ripples?: BreakersOptions[ 'ripples' ];
 	breath?: BreakersOptions[ 'breath' ];
+	silt?: BreakersOptions[ 'silt' ];
 }
 
 /** Which cells a pool covers from a place on when it stands so high; and whether it runs out, past the edge of all there is or into a place where water sinks away. */
@@ -97,7 +99,7 @@ function flooded( bed: Float32Array, [ w, h ]: readonly [ number, number ], from
 }
 
 /** The waters at their start. `level`: how high the ground's water stands, or else the first pool where it just does not run over. */
-export async function begin( kernels: Kernels, basin: Basin, { pools, springs, waves: how, cell: side, small, shore, foam, carry, ripples, breath }: BrookKind, running: boolean ): Promise<{ brook: Breakers; level: number }> {
+export async function begin( kernels: Kernels, basin: Basin, { pools, springs, waves: how, cell: side, small, shore, foam, carry, ripples, breath, silt }: BrookKind, running: boolean ): Promise<{ brook: Breakers; level: number }> {
 
 	const { corner, cell, cells, bed } = basin.coarser( Math.round( side / basin.cell ) ), n = bed.length, wells = new Float32Array( n ), place = ( [ x, y ]: readonly [ number, number ] ) => Math.floor( ( y - corner[ 1 ] ) / cell ) * cells[ 0 ] + Math.floor( ( x - corner[ 0 ] ) / cell );
 	for ( const { at, wide, flow } of springs ) {
@@ -125,7 +127,7 @@ export async function begin( kernels: Kernels, basin: Basin, { pools, springs, w
 	} ), level = basin.level ?? levels[ 0 ];
 	if ( basin.level !== undefined ) for ( let i = 0; i < n; i ++ ) still[ i ] = Math.max( still[ i ], level - bed[ i ] );
 	const waves = await Waves.draw( kernels, how ), brook = new Breakers( kernels, waves, {
-		shore: { corner, cells, cell, bed, feels: 0, soak: 0, still, ...( running ? { springs: wells } : {} ), ...shore }, foam: { corner: basin.corner, cells: basin.cells, cell: basin.cell, ...foam }, ground: basin.data, damp: level, ride: [ 0, 0 ], carry, ripples: { ...ripples, fine: Math.max( Math.round( small / basin.cell ), 1 ) }, breath,
+		shore: { corner, cells, cell, bed, feels: 0, soak: 0, still, ...( running ? { springs: wells } : {} ), ...shore }, foam: { corner: basin.corner, cells: basin.cells, cell: basin.cell, ...foam }, ground: basin.data, damp: level, ride: [ 0, 0 ], carry, ripples: { ...ripples, fine: Math.max( Math.round( small / basin.cell ), 1 ) }, breath, silt,
 	} );
 	return { brook, level };
 

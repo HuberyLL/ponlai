@@ -17,17 +17,24 @@ export interface BreathKind {
 	calms: number;
 	/** how often the air is pushed in a step until as much goes out of every cell as comes in */
 	pushes: number;
+	/** how far the whirls that are finer than its cells tear the mist, 0: not at all, 1: into rags with clear air between; and how large the block is that those are told in, metres */
+	torn: number;
+	lump: number;
 }
-const KIND: BreathKind = { cell: 0.08, round: 1.4, over: 0.5, drift: [ 0.05, - 0.12 ], drags: 0.8, veil: 2.5e-5, lasts: 3, calms: 4, pushes: 12 };
+const KIND: BreathKind = { cell: 0.08, round: 1.4, over: 0.5, drift: [ 0.05, - 0.12 ], drags: 0.8, veil: 2.5e-5, lasts: 3, calms: 4, pushes: 12, torn: 0, lump: 1 };
 
 export class Breath {
 
 	/** what part of a beam a metre of the air stops, by its mist, and by the drops that fall through it; and where that lies: its lowest corner and its size, metres */
 	readonly mist: GpuTexture;
+	/** how the air goes there, m/s; one cell of nothing where the mist is not torn */
+	readonly moves: GpuTexture;
 	readonly corner: Vec;
 	readonly size: Vec;
+	/** the seconds it has been moved */
+	time = 0;
 
-	private readonly kind: BreathKind;
+	readonly kind: BreathKind;
 	readonly cells: Vec;
 	/** the air in each cell: its velocity, m/s, and what part of a beam a metre of its mist stops, below nothing where ground or water is */
 	air: [ GpuBuffer, GpuBuffer ];
@@ -52,13 +59,14 @@ export class Breath {
 		this.swells = room( 'air to make room for', 4 );
 		this.crowds = room( 'how thick the water falls', 4 );
 		this.mist = kit.texture( 'mist by the falls', 'rgba16float', this.cells, TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
+		this.moves = kit.texture( 'how the air goes by the falls', 'rgba16float', this.kind.torn > 0 ? this.cells : [ 1, 1, 1 ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
 
 	}
 
 	/** Moves it on by a step. */
 	go( work: Work, dt: number, { bed, water, corner, cells, cell }: { bed: GpuBuffer; water: GpuBuffer; corner: readonly [ number, number ]; cells: readonly [ number, number ]; cell: number } ): void {
 
-		const { kernels, falls, sums, rock, swells, crowds, mist, kind: { round: _, over: __, pushes, ...kind } } = this, k = ( entry: string ) => kernels.kernel( 'breath.wgsl', entry ), groups = this.cells.map( ( n ) => n / 4 ) as unknown as Vec;
+		const { kernels, falls, sums, rock, swells, crowds, mist, moves, kind: { round: _, over: __, torn: ___, lump: ____, pushes, ...kind } } = this, k = ( entry: string ) => kernels.kernel( 'breath.wgsl', entry ), groups = this.cells.map( ( n ) => n / 4 ) as unknown as Vec;
 		const P: Block = { ...kind, cells: this.cells, corner: this.corner, dt, from_corner: corner, from_cells: cells, from_cell: cell, count: falls.drops.count, parcel: falls.kind.parcel, hides: falls.hides }, run = ( entry: string, given: Given ) => work.run( k( entry ), { P, ...given }, ...groups );
 		work.each( k( 'gather' ), { P, drops: falls.drops.list, sums }, falls.drops.count );
 		run( 'portion', { last: this.air[ 0 ], swells } );
@@ -70,8 +78,9 @@ export class Breath {
 			this.press.reverse();
 
 		}
-		run( 'settle', { next: this.air[ 1 ], rock, crowds, press: this.press[ 0 ], into: mist } );
+		run( 'settle', { next: this.air[ 1 ], rock, crowds, press: this.press[ 0 ], into: mist, moves } );
 		this.air.reverse();
+		this.time += dt;
 
 	}
 
@@ -80,7 +89,7 @@ export class Breath {
 
 	destroy(): void {
 
-		for ( const one of [ ...this.air, ...this.press, this.sums, this.rock, this.swells, this.crowds, this.mist ] ) one.destroy();
+		for ( const one of [ ...this.air, ...this.press, this.sums, this.rock, this.swells, this.crowds, this.mist, this.moves ] ) one.destroy();
 
 	}
 

@@ -21,7 +21,8 @@ struct Ripples {
 	step: u32,
 	seed: u32,
 	fine: u32,				// so many of the foam's cells lie along a side of one of these
-	slack: u32,
+	wears: f32,				// how much faster they die in water that is stirred: its whirls mix as far as this, metres
+	rubs: f32,				// how much the whirls that a stream's bed makes wear them out; 1: as in rivers
 	weights: array<vec4f, 13>,		// of the neighbours up to six cells off, a quarter of them row by row
 };
 
@@ -31,6 +32,7 @@ struct Ripples {
 @group( 0 ) @binding( 3 ) var<storage, read> struck: array<f32>;			// the parcels that came down on each of the water's cells since the last step
 @group( 0 ) @binding( 4 ) var<storage, read> last: array<vec2f>;			// how high they stand, how fast that grows
 @group( 0 ) @binding( 5 ) var<storage, read_write> next: array<vec2f>;
+@group( 0 ) @binding( 6 ) var<storage, read> foam: array<vec4f>;			// foam.wgsl's, the third number of which is how much the water is stirred, m²/s²
 
 fn index( q: vec2i ) -> u32 {
 
@@ -39,12 +41,15 @@ fn index( q: vec2i ) -> u32 {
 
 }
 
-fn depth_at( q: vec2i ) -> f32 {
+// The foam's cell in the middle of one of these.
+fn fine_at( q: vec2i ) -> u32 {
 
 	let c = vec2u( clamp( q, vec2i( 0 ), vec2i( P.cells ) - 1 ) ) * P.fine + P.fine / 2u;
-	return deep[ c.y * P.cells.x * P.fine + c.x ].x;
+	return c.y * P.cells.x * P.fine + c.x;
 
 }
+
+fn depth_at( q: vec2i ) -> f32 { return deep[ fine_at( q ) ].x; }
 
 fn below( q: vec2i ) -> u32 {
 
@@ -103,10 +108,16 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	}
 
-	// (they go slower where they feel the ground, and rub themselves out on it; tanh of a number beyond about 44 is none at all on some graphics cards)
+	// (they go slower where they feel the ground, and rub themselves out on it; where a fall or a breaking wave stirs the water, its whirls tear them up before they have gone far;
+	// tanh of a number beyond about 44 is none at all on some graphics cards)
+	let thick = P.thick + P.wears * sqrt( max( foam[ fine_at( q ) ].z, 0.0 ) );
 	let around = last[ index( q + vec2i( 1, 0 ) ) ].y + last[ index( q - vec2i( 1, 0 ) ) ].y + last[ index( q + vec2i( 0, 1 ) ) ].y + last[ index( q - vec2i( 0, 1 ) ) ].y;
-	var w = s.y - P.dt * tanh( min( 60.0 * h, 10.0 ) ) * pull + min( 2.0 * P.thick * P.dt / ( P.cell * P.cell ), 0.2 ) * ( around - 4.0 * last[ i ].y );
+	var w = s.y - P.dt * tanh( min( 60.0 * h, 10.0 ) ) * pull + min( 2.0 * thick * P.dt / ( P.cell * P.cell ), 0.2 ) * ( around - 4.0 * last[ i ].y );
 	w *= exp( - P.dt * 5.0 * ( 1.0 - smoothstep( 0.0, 0.03, h ) ) );
+	// A stream's bed fills it with whirls. Those no larger than a wave tear it up, the larger ones only carry it about: by how a river's whirls share out what the bed takes of its speed (a twentieth of it),
+	// a wave that stands in the stream has faded after three or four of its lengths.
+	let speed = length( flow );
+	if ( P.rubs > 0.0 && speed > 1e-3 ) { w *= exp( - P.dt * P.rubs * 0.154 * speed / pow( max( h, P.cell ), 1.0 / 3.0 ) * pow( min( 9.81 / ( speed * speed ), 1.6 / P.cell ), 2.0 / 3.0 ) ); }
 
 	// A parcel pushes a hollow in and a rim up round it.
 	let near = vec2i( floor( p + 0.5 ) );
@@ -124,6 +135,9 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	// Water that runs against a stone goes up there: waves as fast as the stream stand before it.
 	let edge = vec2f( stands( q + vec2i( 1, 0 ) ) - stands( q - vec2i( 1, 0 ) ), stands( q + vec2i( 0, 1 ) ) - stands( q - vec2i( 0, 1 ) ) ) / ( 2.0 * P.cell );
 	let up = - P.pushes * dot( flow, edge );
-	next[ i ] = clamp( vec2f( s.x + P.dt * ( w + up ), w ), vec2f( - 0.05, - 2.0 ), vec2f( 0.05, 2.0 ) );
+	// (one that stands higher than about half the water's depth breaks, and grows no further: no hollow reaches the ground)
+	let high = s.x + P.dt * ( w + up );
+	let left = exp( - 300.0 * P.dt * max( abs( high ) / h - 0.2, 0.0 ) );
+	next[ i ] = clamp( vec2f( high, w ) * left, vec2f( - 0.05, - 2.0 ), vec2f( 0.05, 2.0 ) );
 
 }

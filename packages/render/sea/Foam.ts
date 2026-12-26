@@ -10,7 +10,7 @@ const BANDS = 4, N = 512;
 /** How a field's foam behaves: the numbers of foam.wgsl that are not worked out from others. */
 export interface FoamLook {
 	boil: number; rise: number; calm: number; burst: number; thin: number; full: number; press: number; yields: number; most: number; way: number; grain: number; weak: number;
-	streak: number; skin: number; sharp: number; keep: number; swept: number; broad: number; filmy: number; slip: number; drags: number;
+	streak: number; skin: number; sharp: number; keep: number; swept: number; broad: number; filmy: number; slip: number; drags: number; sheds: number;
 }
 export interface BoilKind {
 	/** of the boils, as wave lengths, metres */
@@ -35,7 +35,7 @@ export interface FoamOptions extends Partial<FoamLook>, Partial<BoilKind> {
 	fades?: number;
 }
 
-const LOOK: FoamLook = { boil: 1, rise: 0.8, calm: 1.2, burst: 0.12, thin: 6, full: 0.02, press: 0.0008, yields: 1, most: 2.5, way: 0, grain: 0.06, weak: 0, streak: 3.5, skin: 5e-5, sharp: 0, keep: 1, swept: 0, broad: 1, filmy: 1, slip: 0, drags: 0 };
+const LOOK: FoamLook = { boil: 1, rise: 0.8, calm: 1.2, burst: 0.12, thin: 6, full: 0.02, press: 0.0008, yields: 1, most: 2.5, way: 0, grain: 0.06, weak: 0, streak: 3.5, skin: 5e-5, sharp: 0, keep: 1, swept: 0, broad: 1, filmy: 1, slip: 0, drags: 0, sheds: 0 };
 const BOILS: BoilKind = { largest: 6, smallest: 0.35, spread: 0.75, pace: 2.5, long: 1, lean: 0, seed: 5, subs: 1, rides: 0 };
 
 const pick = <T extends object>( of: T, given: Partial<T> ): T => Object.fromEntries( Object.entries( of ).map( ( [ k, v ] ) => [ k, given[ k as keyof T ] ?? v ] ) ) as T;

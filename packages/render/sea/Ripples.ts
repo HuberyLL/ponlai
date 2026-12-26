@@ -7,6 +7,8 @@ export interface RipplesKind {
 	hits: number;
 	pushes: number;
 	thick: number;
+	wears: number;
+	rubs: number;
 	drives: number;
 	/** seconds from one drop to the next that drips somewhere on all the place, water or not; 0: none does */
 	drips: number;
@@ -14,7 +16,7 @@ export interface RipplesKind {
 	/** so many of the foam's cells lie along a side of one of theirs */
 	fine: number;
 }
-const KIND: RipplesKind = { hits: 0.012, pushes: 0.01, thick: 1e-5, drives: 0.06, drips: 0, seed: 83, fine: 1 };
+const KIND: RipplesKind = { hits: 0.012, pushes: 0.01, thick: 1e-5, wears: 0, rubs: 0, drives: 0.06, drips: 0, seed: 83, fine: 1 };
 
 export interface Square { readonly corner: readonly [ number, number ]; readonly cells: readonly [ number, number ]; readonly cell: number }
 
@@ -70,12 +72,12 @@ export class Ripples implements Square {
 
 	}
 
-	/** `water`: height, depth and velocity (level.wgsl); `deep`: the depth over the ground in the foam's cells; `struck`: what came down since the last step. */
-	go( work: Work, dt: number, { water, deep, struck }: { water: GpuBuffer; deep: GpuBuffer; struck: GpuBuffer } ): void {
+	/** `water`: height, depth and velocity (level.wgsl); `deep`: the depth over the ground in the foam's cells; `struck`: what came down since the last step; `foam`: how much the water is stirred there (foam.wgsl). */
+	go( work: Work, dt: number, { water, deep, struck, foam }: { water: GpuBuffer; deep: GpuBuffer; struck: GpuBuffer; foam: GpuBuffer } ): void {
 
 		const { kernels, cells, numbers, drips } = this;
 		[ this.state, this.before ] = [ this.before, this.state ];
-		work.run( kernels.kernel( 'ripples.wgsl' ), { P: { ...numbers, dt, step: this.step ++, drip: drips > 0 ? Math.max( Math.round( drips / dt ), 1 ) : 0 }, water, deep, struck, last: this.before, next: this.state }, cells[ 0 ] / 8, cells[ 1 ] / 8 );
+		work.run( kernels.kernel( 'ripples.wgsl' ), { P: { ...numbers, dt, step: this.step ++, drip: drips > 0 ? Math.max( Math.round( drips / dt ), 1 ) : 0 }, water, deep, struck, foam, last: this.before, next: this.state }, cells[ 0 ] / 8, cells[ 1 ] / 8 );
 
 	}
 

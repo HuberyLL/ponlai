@@ -20,9 +20,10 @@ export interface FallsKind {
 	loose: number;
 	pulses: number;
 	late: number;
+	far: number;
 	seed: number;
 }
-const KIND: FallsKind = { high: 0.22, parcel: 4e-7, room: 1 << 20, size: 0.004, small: 0.0022, throws: 0.5, fair: 6.5, ropes: 0.042, roped: 0.85, loose: 0.12, pulses: 0.35, late: 0.12, seed: 71 };
+const KIND: FallsKind = { high: 0.22, parcel: 4e-7, room: 1 << 20, size: 0.004, small: 0.0022, throws: 0.5, fair: 6.5, ropes: 0.042, roped: 0.85, loose: 0.12, pulses: 0.35, late: 0.12, far: 12, seed: 71 };
 
 /**
  * The sides of cells over which water falls: where the ground goes down steeply, side after side, by more than `high` in all. The two numbers of each: its cell, and to which
@@ -143,7 +144,7 @@ export class Falls {
 		this.late = kit.buffer( 'water come down of late', n * 4 );
 		this.landed = kit.buffer( 'water come down, for the foam', n * 4 );
 		this.struck = kit.buffer( 'water come down, for the ripples', n * 4 );
-		this.boils = [ kit.buffer( 'water that comes up', n * 4 ), kit.buffer( 'water that comes up after', n * 4 ) ];
+		this.boils = [ kit.buffer( 'water that comes up', n * 8 ), kit.buffer( 'water that comes up after', n * 8 ) ];
 		this.wells = kit.filled( 'wells', wells, BUFFER.STORAGE );
 
 	}
@@ -157,7 +158,7 @@ export class Falls {
 		const { kernels, corner, cells, cell, count, brinks, owed, rows, drops, hits, late: landed, landed: told, struck, wells, kind: { high: _, ...kind } } = this, k = ( entry: string ) => kernels.kernel( 'falls.wgsl', entry );
 		const P: Block = { ...kind, cells, cell, dt, corner, step: this.step ++ }, given: Given = { P, brinks, last, next, bed, owed, rows, drops: drops.list, hits, wells, outer, landed, told, struck, boil: this.boils[ 0 ], boils: this.boils[ 1 ] };
 		work.run( k( 'tally' ), given, count / 64 ).run( k( 'chain' ), given, 1 ).run( k( 'leave' ), given, count / 64 ).each( k( 'fly' ), given, drops.count );
-		work.each( k( 'give' ), given, cells[ 0 ] * cells[ 1 ] );
+		work.each( k( 'well_up' ), given, cells[ 0 ] * cells[ 1 ] ).each( k( 'give' ), given, cells[ 0 ] * cells[ 1 ] );
 		this.boils.reverse();
 
 	}

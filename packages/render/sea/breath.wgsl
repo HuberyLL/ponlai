@@ -43,6 +43,7 @@ struct Drop {				// as falls.wgsl has them
 @group( 0 ) @binding( 9 ) var<storage, read> press: array<f32>;
 @group( 0 ) @binding( 10 ) var<storage, read_write> pressed: array<f32>;
 @group( 0 ) @binding( 11 ) var into: texture_storage_3d<rgba16float, write>;
+@group( 0 ) @binding( 13 ) var moves: texture_storage_3d<rgba16float, write>;	// how the air goes, m/s
 
 fn index( c: vec3i ) -> u32 { return ( u32( c.z ) * P.cells.y + u32( c.y ) ) * P.cells.x + u32( c.x ); }
 
@@ -254,5 +255,6 @@ fn settle( @builtin( global_invocation_id ) id: vec3u ) {
 
 	}
 	textureStore( into, id, vec4f( max( next[ i ].w, 0.0 ), crowds[ i ], 0.0, 0.0 ) );
+	textureStore( moves, id, vec4f( next[ i ].xyz, 0.0 ) );
 
 }

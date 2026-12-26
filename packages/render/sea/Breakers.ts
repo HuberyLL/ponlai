@@ -27,7 +27,7 @@ export interface SprayKind {
 	count: number; seed: number; least: number; throws: number; jet: number; back: number; drag: number; wind: readonly [ number, number ]; strand: number; large: number; small: number; settles: number;
 	loose: number; churns: number; alike: number; pace: number; fine: number; lumps: number; gathers: number; draws: number; frays: number; whole: number;
 }
-export interface SiltKind { lifts: number; scours: number; sinks: number; spreads: number; puff: number }
+export interface SiltKind { lifts: number; scours: number; sinks: number; spreads: number; puff: number; brings: number; above: number }
 
 export interface BreakersOptions {
 	shore: ShoreOptions;
@@ -51,7 +51,7 @@ export interface BreakersOptions {
 const CARRY: CarryKind = { air: 0.5, stir: 0.05, ragged: 0.35, dry: 0.0015, film: 9, damp: 300, uneven: 0.12, torn: 0.1, lip: 0.35, beats: 0, rubs: 0, spats: 0, holds: 1e9, gouts: 0, spills: 0 };
 const CRUMBS: CrumbKind = { count: 2e6, crowd: 4000, life: 7, small: 0.004, large: 0.025, wander: 0.004, seed: 17 };
 const SPRAY: SprayKind = { count: 1e6, seed: 9, least: 1.2, throws: 900, jet: 2.6, back: 0.5, drag: 2.3e-4, wind: [ 0, 0 ], strand: 0.55, large: 0.012, small: 0.0008, settles: 0.5, loose: 1, churns: 0, alike: 0, pace: 0.935, fine: 0.6, lumps: 1, gathers: 0, draws: 0.3, frays: 0, whole: 0 };
-const SILT: SiltKind = { lifts: 1.6, scours: 9, sinks: 0.02, spreads: 0.05, puff: 2.6 };
+const SILT: SiltKind = { lifts: 1.6, scours: 9, sinks: 0.02, spreads: 0.05, puff: 2.6, brings: 0, above: 1e9 };
 /** Two cells of water whose surfaces lie so far apart, metres, are not one water where some of it falls. */
 const APART = 0.15;
 /** The foam moves on once for so many steps of the water, the sand in it once for so many, and the air round what falls once for so many of the foam's. */
@@ -197,7 +197,7 @@ export class Breakers implements Coast {
 		if ( ripples ) {
 
 			const struck = shore.falls?.struck ?? quiet!;
-			ripples.go( work, dt, { water, deep: foam.deep, struck } );
+			ripples.go( work, dt, { water, deep: foam.deep, struck, foam: foam.state } );
 			if ( shore.falls ) work.clear( struck );
 
 		}
@@ -228,7 +228,7 @@ export class Breakers implements Coast {
 		if ( ! sand ) return;
 		if ( level ) shore.level( work, 0 );
 		const { cells, cell, corner, front, flat: water, time } = shore;
-		work.run( kernels.kernel( 'silt.wgsl' ), { P: { ...sand.numbers, cells, cell, corner, dt, time }, water, front, last: sand.last, next: sand.next }, cells[ 0 ] / 8, cells[ 1 ] / 8 );
+		work.run( kernels.kernel( 'silt.wgsl' ), { P: { ...sand.numbers, cells, cell, corner, dt, time }, water, front, last: sand.last, next: sand.next, boil: shore.falls?.boil ?? this.unmoved }, cells[ 0 ] / 8, cells[ 1 ] / 8 );
 		[ sand.last, sand.next ] = [ sand.next, sand.last ];
 
 	}
