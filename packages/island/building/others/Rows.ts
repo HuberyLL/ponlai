@@ -11,7 +11,7 @@ import { type CoatedTimber, X, Y, from, jog, seenBy, timber } from '../Laying.ts
 /** Pieces in rows, each row on the head of the one below. `piece`: a shingle by its outline, its foot at 0 and x up, or a tuft; `shows`: how much of a row is seen; `wide`: how broad a piece is. */
 export interface Rows { as: 'rows'; piece: { as: 'shingle'; of: CoatedTimber; line: readonly Point[]; thick: number } | { as: 'tuft'; of: Bundle; thick: number }; long: number; wide: number; shows: number; variants?: number; loose?: number; net?: Net }
 /** Ropes over it both ways, aslant or not. */
-export interface Net { look: ThinSheet; thick: number; apart: number; off: number; aslant?: boolean }
+export interface Net { look: ThinSheet; thick: number; apart: number; off: number; /** and at the top, where what it lies on is thinner */ top?: number; aslant?: boolean }
 /** What stands out of a coat. `ribs`: so many, that turn round it so often on their way up; `points`: a net of pyramids; `folds`: bands that go up and down; `chevrons`: ridges of mud like an arrow's head, in rows, each over the gap of the last. */
 export interface Relief { as: 'ribs' | 'points' | 'folds' | 'chevrons'; /** round it */ count: number; /** on its way up: turns of a rib, rows of the others */ up: number; high: number; wide?: number }
 /** `looks`: by turns for the ribs, the points, the bands. */

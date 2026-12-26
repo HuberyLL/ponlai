@@ -19,7 +19,7 @@ export interface Yurt { /** how far from its middle its wall stands, how high th
 /** The round tent of the steppe: a folding wall in a ring, a door in it, poles from its head up to a crown, felt over all, ropes round it. */
 export function yurt( { radius: R = 2.9, wall = 1.5, top = 2.42, crown = 0.66, poles = 66, bare }: Yurt = {} ): Skeleton {
 
-	const door = 0.86, gap = Math.asin( ( door / 2 + 0.05 ) / R ) / RAD, [ from, to ] = bare ? [ bare[ 1 ], bare[ 0 ] + 360 ] : [ 0, 360 ], step = 360 / poles, rise = ( r: number, off: number ) => { const t = ( R - r ) / ( R - crown ); return wall + off + ( top - wall ) * ( t + 0.13 * Math.sin( Math.PI * Math.min( 1, t ) ) ); };
+	const door = 0.86, gap = Math.asin( ( door / 2 - 0.03 ) / R ) / RAD, [ from, to ] = bare ? [ bare[ 1 ], bare[ 0 ] + 360 ] : [ 0, 360 ], step = 360 / poles, rise = ( r: number, off: number ) => { const t = ( R - r ) / ( R - crown ); return wall + off + ( top - wall ) * ( t + 0.13 * Math.sin( Math.PI * Math.min( 1, t ) ) ); };
 	const opens: Opens[] = [ { as: 'feltdoor', at: 0, wide: door, foot: 0.02, high: 1.36 } ], stands = Array.from( { length: poles }, ( _, k ) => ( k + 0.5 ) * step ), within = ( a: number ) => ! bare || ( a >= from && a <= to ) || ( a + 360 >= from && a + 360 <= to );
 	/** the angles at which a cover is held, from one to another */
 	const angles = ( a: number, b: number, by: number ) => { const n = Math.max( 1, Math.round( ( b - a ) / by ) ); return Array.from( { length: n + 1 }, ( _, k ) => a + ( b - a ) * k / n ); };
@@ -36,7 +36,7 @@ export function yurt( { radius: R = 2.9, wall = 1.5, top = 2.42, crown = 0.66, p
 			bars: stands.map( ( a ) => ( { ...pole( 'roof pole', round( R - 0.03, a, wall - 0.05 ), round( crown - 0.03, a, top - 0.01 ), 0.042 ), bow: 0.05 } ) ),
 			posts: [ { of: 'crown', foot: [ 0, top - 0.06, 0 ], head: [ 0, top + 0.24, 0 ], radius: 0.06, corner: false }, ...[ - 1, 1 ].map( ( e ) => upright( 'crown post', [ 0.42 * e, 0, 0 ], top, 0.075 ) ) ],
 			cloths: [ roof, ...walls.map( ( w, i ) => i ? w : { ...w, ropes: [ ring( wall - 0.12, 0.13, 'band', 0.022 ), ring( 0.62 * wall, 0.12, 'band', 0.022 ), ring( 0.24 * wall, 0.13, 'band', 0.022 ), ...over ] } ), trim, flap ],
-			floors: bare ? [ { as: 'floor', of: 'rug', corners: Array.from( { length: 24 }, ( _, k ) => { const [ x, , z ] = round( R - 0.12, 15 * k, 0 ); return [ x, z ] as const; } ).reverse(), holes: [], top: 0.03, thick: 0.03, way: [ 1, 0, 0 ] } ] : [],
+			floors: bare ? [ { as: 'floor', of: 'rug', corners: Array.from( { length: 24 }, ( _, k ) => { const [ x, , z ] = round( R - 0.12, 15 * k, 0 ); return [ x, z ] as const; } ), holes: [], top: 0.03, thick: 0.03, way: [ 1, 0, 0 ] } ] : [],
 		} ),
 	);
 
@@ -95,7 +95,7 @@ export function stall( { wide = 2.6, deep = 2, high = 2.1, ridge = 0.55 }: { wid
 export function hungCloths(): Skeleton {
 
 	const shade = awning( [ - 7.4, 2.9, - 1.2 ], [ - 4.4, 2.9, - 1.2 ], [ 0, - 0.75, 1.7 ], { skirt: 0.28 } ), square = sail( [ [ 0.6, 3.1, - 1.6 ], [ 4.2, 2.2, - 1.8 ], [ 4.4, 3.2, 1.7 ], [ 0.4, 2.3, 1.6 ] ], { of: 'shade', rim: 3.4, sags: 0.02 } ), poles: Array<readonly [ Vec, readonly [ number, number ] ]> = [ [ [ 0.6, 3.1, - 1.6 ], [ - 1, - 1 ] ], [ [ 4.2, 2.2, - 1.8 ], [ 1, - 1 ] ], [ [ 4.4, 3.2, 1.7 ], [ 1, 1 ] ], [ [ 0.4, 2.3, 1.6 ], [ - 1, 1 ] ] ], stays = poles.map( ( [ p, way ] ) => guy( p, way, 1.5 ) );
-	const lateen = sail( [ [ 6.2, 4.6, - 0.5 ], [ 9.4, 4.2, - 0.5 ], [ 9.2, 0.7, 0.3 ], [ 6.4, 0.7, 0.3 ] ], { of: 'sail', yard: true, blown: [ 0, 0.05, 0.42 ], rim: 4, ropes: [ { of: 'guy', from: [ 9.2, 0.7, 0.3 ], to: [ 9.7, 0.05, - 0.6 ], thick: 0.02 }, { of: 'guy', from: [ 6.4, 0.7, 0.3 ], to: [ 5.9, 0.05, - 0.6 ], thick: 0.02 } ] } ), flag = curtain( [ [ 11.02, 3.9, 0 ], [ 11.02, 2.9, 0 ] ], [ [ 13, 3.75, 0.25 ], [ 12.95, 2.75, 0.3 ] ], { of: 'banner', blown: [ 0, - 0.05, 0.1 ], folds: { apart: 0.75, deep: 0.07 }, rim: 0.4 } );
+	const lateen = sail( [ [ 6.2, 4.6, - 0.5 ], [ 9.4, 4.2, - 0.5 ], [ 9.2, 0.7, 0.3 ], [ 6.4, 0.7, 0.3 ] ], { of: 'sail', yard: true, blown: [ 0, 0.05, 0.42 ], rim: 9, ropes: [ { of: 'guy', from: [ 9.2, 0.7, 0.3 ], to: [ 9.7, 0.05, - 0.6 ], thick: 0.02 }, { of: 'guy', from: [ 6.4, 0.7, 0.3 ], to: [ 5.9, 0.05, - 0.6 ], thick: 0.02 } ] } ), flag = curtain( [ [ 11.02, 3.9, 0 ], [ 11.02, 2.9, 0 ] ], [ [ 13, 3.75, 0.25 ], [ 12.95, 2.75, 0.3 ] ], { of: 'banner', blown: [ 0, - 0.05, 0.1 ], folds: { apart: 0.75, deep: 0.07 }, rim: 0.4 } );
 	return together( stall(), bones( {
 		posts: [ ...poles.map( ( [ p ] ) => upright( 'tent post', [ p[ 0 ], 0, p[ 2 ] ], p[ 1 ] + 0.05, 0.08 ) ), upright( 'mast', [ 7.8, 0, - 0.62 ], 5.1, 0.15 ), upright( 'mast', [ 11, 0, 0 ], 4.1, 0.08 ) ],
 		bars: [ pole( 'spar', [ 6, 4.65, - 0.52 ], [ 9.6, 4.2, - 0.52 ], 0.1 ), ...[ 0, 1 ].map( ( k ) => pole( 'spar', [ k ? - 4.4 : - 7.4, 2.05, - 1.2 ], shade.heads[ k ], 0.045 ) ), pole( 'spar', shade.heads[ 0 ], shade.heads[ 1 ], 0.045 ), ...stays.map( ( l ) => l.peg ) ],
