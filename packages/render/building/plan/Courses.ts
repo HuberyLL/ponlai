@@ -110,17 +110,19 @@ export function joined<S extends Stretch>( runs: readonly S[] ): S[][] {
 	const turns = ( a: Stretch, b: Stretch ) => { const p = alongRun( a, longOf( a ) ).along, q = alongRun( b, 0 ).along; return p[ 0 ] * q[ 2 ] - p[ 2 ] * q[ 0 ]; };
 	// (a curve that goes on into a straight line is one wall with it if their ends lie on one another; two that only touch are not)
 	const goesOn = ( a: Stretch, b: Stretch ) => ( a.about || b.about ) && Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] ) < 0.01 && Math.abs( turns( a, b ) ) < 0.05;
-	const meets = ( a: Stretch, b: Stretch ) => goesOn( a, b ) || ! a.about && ! b.about && Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] ) < 0.75 * ( a.thick + b.thick ) && Math.abs( turns( a, b ) ) > 0.05;
+	// (walls that stand on one another meet none of each other's)
+	const meets = ( a: Stretch, b: Stretch, within: number ) => Math.abs( a.to[ 1 ] - b.from[ 1 ] ) < 0.02 && ( goesOn( a, b ) || ! a.about && ! b.about && Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] ) < within * ( a.thick + b.thick ) && Math.abs( turns( a, b ) ) > 0.05 );
 	while ( left.length ) {
 
 		const chain = [ left.shift()! ];
 		for ( let found = true; found; ) {
 
 			found = false;
-			for ( let i = 0; i < left.length && ! found; i ++ ) for ( const r of [ left[ i ], turned( left[ i ] ) ] ) {
+			// (one whose end lies on this one's goes before one that is only near)
+			for ( const within of [ 0.02, 0.75 ] ) for ( let i = 0; i < left.length && ! found; i ++ ) for ( const r of [ left[ i ], turned( left[ i ] ) ] ) {
 
-				if ( meets( chain[ chain.length - 1 ], r ) ) chain.push( r );
-				else if ( meets( r, chain[ 0 ] ) ) chain.unshift( r );
+				if ( meets( chain[ chain.length - 1 ], r, within ) ) chain.push( r );
+				else if ( meets( r, chain[ 0 ], within ) ) chain.unshift( r );
 				else continue;
 				left.splice( i, 1 );
 				found = true;
