@@ -52,6 +52,8 @@ export interface Roofing {
 	/** degrees; `flatter`: the eave's last so many metres lie less steep */
 	pitch: number;
 	flatter?: readonly [ far: number, pitch: number ];
+	/** so far in from the walls' faces it breaks, and goes on less steep: the steep part holds a storey of rooms */
+	broken?: readonly [ far: number, pitch: number ];
 	/** how far it hangs out over the walls' faces */
 	eave: number;
 	rafter: number;
@@ -99,9 +101,10 @@ const turnedRing = ( corners: readonly Corner[] ): Corner[] => [ ...corners.slic
 const tan = ( degrees: number ) => Math.tan( degrees * Math.PI / 180 );
 
 /** How a roof rises from the tip of its eave to `deep` metres in. */
-export function risen( { pitch, flatter, eave }: Pick<Roofing, 'pitch' | 'flatter' | 'eave'>, deep: number ): Rise {
+export function risen( { pitch, flatter, broken, eave }: Pick<Roofing, 'pitch' | 'flatter' | 'broken' | 'eave'>, deep: number ): Rise {
 
 	const t = tan( pitch );
+	if ( broken && broken[ 0 ] < deep ) return [ ...eave > 0.001 ? [ [ - eave, - eave * t ] as const ] : [], [ 0, 0 ], [ broken[ 0 ], broken[ 0 ] * t ], [ deep, broken[ 0 ] * t + ( deep - broken[ 0 ] ) * tan( broken[ 1 ] ) ] ];
 	if ( ! flatter ) return [ ...eave > 0.001 ? [ [ - eave, - eave * t ] as const ] : [], [ 0, 0 ], [ deep, deep * t ] ];
 	const [ far, less ] = flatter, bend = far - eave, low = bend * t - far * tan( less );
 	return [ [ - eave, low ], [ - eave + 0.5 * far, low + 0.5 * far * tan( less ) ], [ bend, bend * t ], [ bend + 0.3, ( bend + 0.3 ) * t ], [ deep, deep * t ] ];
