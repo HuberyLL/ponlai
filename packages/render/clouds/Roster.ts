@@ -76,6 +76,8 @@ const LATE = 150;
 /** A grown cloud's foot lies so high in its page, m. */
 export const FOOT = 690;
 const REACH = 140e3;
+/** From this share of the way to the end of its reach on, a roster's clouds thin out. */
+const ENDS = 0.88;
 /** Cells are looked at so many at a time, along each side. */
 const PATCH = 8;
 /** g/m3: less than this at its thickest every cloud is in the first moment of its life and in the last. */
@@ -181,7 +183,11 @@ export class Roster {
 					for ( const b of births ) {
 
 						const age = ( t - b.from ) / b.long, x = b.x + carried[ 0 ] * t, y = b.y + carried[ 1 ] * t;
-						if ( age > 0 && age < 1 && Math.hypot( x, y ) < reach ) out.push( this.grown( kind, b, age, x, y, still ) );
+						if ( age <= 0 || age >= 1 || Math.hypot( x, y ) >= reach ) continue;
+						// ( where they end they thin out, or one that rides off with the wind would be gone at once )
+						const up = this.grown( kind, b, age, x, y, still );
+						up.faint *= 1 - step( ENDS * reach, reach, Math.hypot( x, y ) );
+						out.push( up );
 
 					}
 

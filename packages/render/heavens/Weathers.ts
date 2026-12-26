@@ -200,7 +200,7 @@ export class Skies {
 			return { ...over, faint: over.faint * ( 1 - ( 0.85 - 0.45 * n ) * f ), torn: Math.max( over.torn, 0.3 * f ), loose: f };
 
 		} } );
-		this.rags = new Roster( { ...shared, seed: seed + 907, reach: 14e3, weather: ( t ) => ( { ...RAGS, puffs: [ RAGS.puffs[ 0 ] * this.kind( t ).rags, RAGS.puffs[ 1 ], RAGS.puffs[ 2 ] ] } ) } );
+		this.rags = new Roster( { ...shared, seed: seed + 907, reach: 15e3, weather: ( t ) => ( { ...RAGS, puffs: [ RAGS.puffs[ 0 ] * this.kind( t ).rags, RAGS.puffs[ 1 ], RAGS.puffs[ 2 ] ] } ) } );
 		this.aloft = { library, seed, wind, front, high: ( t ) => this.kind( t ) };
 
 	}
