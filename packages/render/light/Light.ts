@@ -5,12 +5,12 @@
 // to be done as named pieces in their order, to be run at once or spread over frames, and `shade` adds
 // the light of one picture to a sum. Whatever the weather and the hour, the pieces and their numbers
 // are the same: only what shines differs.
-import type { Bindings, ComputeStep, GpuBuffer, GpuTexture, Kit } from './Gpu.ts';
-import { TEXTURE } from './Gpu.ts';
+import type { Bindings, ComputeStep, GpuBuffer, GpuTexture, Kit } from '../detail/Gpu.ts';
+import { TEXTURE } from '../detail/Gpu.ts';
 import { DISC, cross, skyDirections, unit, type Vec } from './Directions.ts';
 import { glossTable } from './Gloss.ts';
 import { Floor } from './Floor.ts';
-import { Glows, type Glow } from './Glows.ts';
+import { Glows, type SmallLight } from './Glows.ts';
 import { Lamps, type Lamp } from './Lamps.ts';
 import { Maps, STILL, levelsOf, type Sway } from './Maps.ts';
 import { Moonlight } from './Moonlight.ts';
@@ -30,9 +30,16 @@ import skyCode from './sky.wgsl?raw';
 import glossCode from './gloss.wgsl?raw';
 import probesCode from './probes.wgsl?raw';
 import thingCode from './thing.wgsl?raw';
+import lentCode from './lent.wgsl?raw';
+import glances from './glances.wgsl?raw';
 import shade from './shade.wgsl?raw';
 import lamplit from './lamplit.wgsl?raw';
+import skylent from './skylent.wgsl?raw';
+import lamplent from './lamplent.wgsl?raw';
+import halolent from './halolent.wgsl?raw';
+import slices from './slices.wgsl?raw';
 import shafts from './shafts.wgsl?raw';
+import hazed from './hazed.wgsl?raw';
 import unlit from './unlit.wgsl?raw';
 import haloes from './haloes.wgsl?raw';
 import evenly from './evenly.wgsl?raw';
@@ -58,7 +65,7 @@ export interface Shining {
 	seen?: { sky?: number; face?: Face | null };
 	lamps?: readonly Lamp[];
 	/** plants, shining water; handed over anew only when something else glows */
-	glows?: readonly Glow[];
+	glows?: readonly SmallLight[];
 	mist?: Mist | null;
 }
 
@@ -68,11 +75,15 @@ export interface Seen { readonly width: number; readonly height: number; readonl
 /** Vapour that drifts, low mist or smoke: how thick it is where (vapour.wgsl says what is asked), and what that code is asked with. It may ask how high the ground is (floor.wgsl). */
 export interface Vapour { code: string; bindings: Bindings; /** its code says itself what fires and lamps send through it (`cells`) */ lamplit?: boolean }
 
+/** What is worked out on the way to a picture: what its pixels lend one another (lent.wgsl), and the cells of the mist before the eye (slices.wgsl). */
+interface Between { lent: GpuTexture; told: GpuTexture; shares: GpuTexture; columns: GpuTexture; /** a quarter as many as there are pixels */ halo: GpuTexture }
+
 export interface Piece { name: string; run(): void }
 
 /** Directions over the sun's disc; over a great moon's; over the sky, as each place in the picture asks them, and as the
- * probes do, so many at a time; and texels across their maps. */
-const SUN = { directions: 16, size: 2048 }, MOON = { directions: 64, size: 1024 }, SKY = { directions: 64, size: 1024 }, PAST = { directions: 256, size: 1024, together: 8 };
+ * probes do, so many at a time; and texels across their maps.
+ * `coarse`: so many texels may what is drawn into those lie from the finest there is: a probe takes many of them together. */
+const SUN = { directions: 16, size: 2048 }, MOON = { directions: 64, size: 1024 }, SKY = { directions: 64, size: 1024 }, PAST = { directions: 256, size: 1024, together: 8, coarse: 3 };
 /** How far round the middle each level of the maps goes with which the probes ask the sky, metres, how high over it, and which levels' probes ask it: all they stand among is in it. */
 const PASTS: readonly { reach: number; tall: number; serves: readonly number[] }[] = [ { reach: 20, tall: 12, serves: [ 0, 1 ] }, { reach: 116, tall: 26, serves: [ 2, 3, 4 ] }, { reach: 464, tall: 26, serves: [ 5, 6 ] }, { reach: 1856, tall: 26, serves: [ 7, 8 ] } ];
 /** Those directions of the sky, in the order the probes ask them: each time some that lie far apart. */
@@ -93,6 +104,8 @@ const TALL = 26, RINGS = [ 16, 32, 64 ];
 const BEYOND = [ 160, 480, 1440 ];
 /** What stands farther than this toward the light from the places a map serves counts as standing there, metres: more than the highest sheet of the dapples is up its beam (Dapples.ts), and so little that a map of a wide land still tells a leaf from the next. */
 const OVER = 45;
+/** How many pixels wide the cells are in which the mist before the eye is worked out (slices.wgsl), and how many lie one behind the other. */
+const CELL = 8, SLICES = 64;
 /** How high over the ground the crowns stand, on the whole. */
 const CROWNS = 9;
 /** Half the angle from which on a light is asked as a great moon is, not as the sun, radians. */
@@ -123,6 +136,8 @@ export class Light {
 	private readonly gloss: GpuBuffer;
 	private readonly choice: GpuBuffer;
 	private readonly march: GpuBuffer;
+	/** for pictures of each size */
+	private readonly between = new Map<string, Between>();
 	private readonly halo: GpuBuffer;
 	private readonly airy: GpuBuffer;
 	private readonly behind: GpuBuffer;
@@ -148,7 +163,7 @@ export class Light {
 		const [ lowest, highest ] = stuff.floor, relief = this.relief = highest - lowest;
 		this.floor = new Floor( kit, stuff, lowest, highest );
 		this.skylight = new Skylight( kit, stuff, { ...SKY, near: levelsOf( [ 8, 22 ], [ 4, TALL ], relief ), wide: levelsOf( RINGS, TALL, relief ), over: OVER, slack: LAGS } );
-		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, levels: levelsOf( PASTS.map( ( p ) => p.reach ), PASTS.map( ( p ) => p.tall ), relief, true ), over: OVER, which: [ 'high', 'ground' ] } );
+		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, levels: levelsOf( PASTS.map( ( p ) => p.reach ), PASTS.map( ( p ) => p.tall ), relief, true ), over: OVER, which: [ 'high', 'ground' ], coarse: PAST.coarse } );
 		this.volume = new Volume( kit, stuff, this.floor );
 		this.sway = stuff.sway ?? STILL;
 		this.lamps = new Lamps( kit, stuff, NONE );
@@ -156,7 +171,7 @@ export class Light {
 		this.gloss = kit.uniform( 'gloss table', glossTable() );
 		this.choice = kit.uniform( 'choice', new Uint32Array( 4 ) );
 		this.march = kit.uniform( 'march', new Uint32Array( 4 ) );
-		this.halo = kit.uniform( 'halo', new Float32Array( 72 ) );
+		this.halo = kit.uniform( 'halo', new Float32Array( 260 ) );
 		this.airy = kit.uniform( 'airy', new Uint32Array( 4 ) );
 		this.behind = kit.uniform( 'behind', new Float32Array( 12 ) );
 		this.smooth = kit.sampler( 'smooth', true );
@@ -185,16 +200,18 @@ export class Light {
 	private get near(): readonly Near[] { return [ this.lamps, this.glows ]; }
 
 	/** The steps of a picture, for whatever shines from far off or from near by (each is built once: Gpu.ts). */
-	private step( which: 'shade' | 'unlit' | 'shafts' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near } ): ComputeStep {
+	private step( which: 'glances' | 'shade' | 'unlit' | 'shafts' | 'hazed' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near } ): ComputeStep {
 
-		const { kit, beams } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, common + code.join( '\n' ) ), thing = this.sway.code + thingCode;
-		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, thing, shade );
-		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, thing, unlit );
-		if ( which === 'shafts' ) return make( 'shafts', volumeCode, levelsCode, mistCode, this.sway.code, beams.code, skyCode, probesCode, shafts );
+		const { kit, beams } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, ...code ] ), thing = [ this.sway.code, thingCode ];
+		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, ...thing, lentCode, shade );
+		if ( which === 'glances' ) return make( 'glances', volumeCode, mistCode, skyCode, glossCode, ...thing, lentCode, glances );
+		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, ...thing, unlit );
+		if ( which === 'shafts' ) return make( 'shafts', volumeCode, levelsCode, mistCode, this.sway.code, beams.code, skyCode, probesCode, slices, shafts );
+		if ( which === 'hazed' ) return make( 'hazed', volumeCode, mistCode, slices, hazed );
 		if ( which === 'airlit' ) return make( 'airlit', volumeCode, levelsCode, mistCode, this.sway.code, beams.code, probesCode, speckCode, airlit );
-		if ( 'before' in which ) return make( 'casts', volumeCode, levelsCode, mistCode, glossCode, thing, beams.code, which.before.code, casts );
-		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, haloes ) : make( 'wisps', volumeCode, levelsCode, floorCode, mistCode, this.sway.code, beams.code, probesCode, which.vapour.code, wisps );
-		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, thing, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : which.which === 'celllamps' ? [ fitted, celllamps ] : [ evenly, haloes ] ) );
+		if ( 'before' in which ) return make( 'casts', volumeCode, levelsCode, mistCode, glossCode, ...thing, beams.code, which.before.code, casts );
+		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, lentCode, haloes ) : make( 'wisps', volumeCode, levelsCode, floorCode, mistCode, this.sway.code, beams.code, probesCode, which.vapour.code, wisps );
+		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, ...thing, lentCode, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : which.which === 'celllamps' ? [ fitted, celllamps ] : [ lentCode, evenly, haloes ] ) );
 
 	}
 
@@ -272,7 +289,7 @@ export class Light {
 
 		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, near, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this, most = moved ? Infinity : MOST;
 		let came: { level: number; box: Box } | null = null;
-		if ( moved ) for ( const maps of [ floor, moonlight, skylight, past ] ) maps?.forget();
+		if ( moved ) for ( const maps of [ floor, moonlight, skylight, past, lamps ] ) maps?.forget();
 		if ( ! sun || great( sun ) ) sunlight?.forget();
 		piece( 'ground', () => floor.draw( middle ) );
 		if ( sun ) piece( 'sun', () => {
@@ -380,9 +397,17 @@ export class Light {
 		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { eye, depth, front, through, facing, kind, choice: this.choice, glossTable: this.gloss, sum, ...this.sway.bindings };
 		const run = ( which: Parameters<Light[ 'step' ]>[ 0 ], bindings: Bindings ) => kit.computing( typeof which === 'string' ? which : 'which' in which ? which.which : 'wisps', ( pass ) => this.step( which ).run( pass, bindings, ...groups ) );
 		queue.writeBuffer( this.choice, 0, new Uint32Array( [ first ? 1 : 0, skylight.nearLevels, glossOnly ? 1 : 0, turn ] ) );
-		run( 'shade', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, ...volume.cells, ...things } );
+		const { lent, told, shares } = this.kept( seen );
+		run( 'glances', { ...skylight.bindings, ...volume.bindings, ...things, lending: lent } );
+		run( 'shade', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, ...volume.cells, ...things, lent, told, shares } );
+		kit.computing( 'skylent', ( pass ) => kit.compute( 'skylent', [ common, lentCode, skylent ] ).run( pass, { eye, depth, facing, sum, told, shares }, ...groups ) );
 		const shines = near.filter( ( n ) => n.any );
-		for ( const of of shines ) run( { of, which: 'lamplit' }, { ...volume.bindings, ...volume.cells, ...of.bindings, ...things } );
+		for ( const of of shines ) {
+
+			run( { of, which: 'lamplit' }, { ...volume.bindings, ...volume.cells, ...of.bindings, ...things, told } );
+			kit.computing( 'lamplent', ( pass ) => kit.compute( 'lamplent', [ common, lentCode, lamplent ] ).run( pass, { eye, depth, facing, sum, told }, ...groups ) );
+
+		}
 		if ( glossOnly ) return;
 		const toward = sun?.toward ?? [ 0, 1, 0 ], right = unit( cross( toward, [ 0, 1, 1e-9 ] ) ), up = cross( right, toward ), across = behind?.face && sun?.half ? 1 / Math.tan( sun.half ) : 0;
 		queue.writeBuffer( this.behind, 0, Float32Array.from( [ ...toward, across, ...right, backdrop ? behind?.sky ?? 1 : 0, ...up, 0 ] ) );
@@ -390,8 +415,15 @@ export class Light {
 		over?.();
 		if ( ! mist ) return;
 		this.turn( mist, turn );
-		run( 'shafts', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, ...this.sway.bindings, eye, depth, sum, how: this.march } );
-		for ( const of of shines ) run( { of, which: 'haloes' }, { ...volume.bindings, ...volume.cells, ...of.bindings, eye, depth, sum, halo: this.halo } );
+		const { columns, halo: haloed } = this.kept( seen );
+		kit.computing( 'shafts', ( pass ) => this.step( 'shafts' ).run( pass, { ...beams.bindings, ...skylight.bindings, ...volume.bindings, ...this.sway.bindings, eye, how: this.march, columns }, Math.ceil( columns.width / 8 ), Math.ceil( columns.height / 8 ) ) );
+		run( 'hazed', { ...volume.bindings, eye, columns, depth, sum, smooth_: this.smooth } );
+		for ( const of of shines ) {
+
+			kit.computing( 'haloes', ( pass ) => this.step( { of, which: 'haloes' } ).run( pass, { ...volume.bindings, ...volume.cells, ...of.bindings, eye, depth, told: haloed, halo: this.halo }, ...quarter( seen ) ) );
+			this.halolent( seen, sum );
+
+		}
 
 	}
 
@@ -410,7 +442,29 @@ export class Light {
 		if ( ! mist ) return;
 		this.turn( mist, turn );
 		kit.computing( 'wisps', ( pass ) => this.step( { vapour } ).run( pass, { ...beams.bindings, ...this.sway.bindings, ...all, how: this.march }, ...groups ) );
-		if ( ! vapour.lamplit ) for ( const of of near.filter( ( n ) => n.any ) ) kit.computing( 'wisps by lamps', ( pass ) => this.step( { vapour, of } ).run( pass, { ...of.bindings, ...all, halo: this.halo }, ...groups ) );
+		if ( ! vapour.lamplit ) for ( const of of near.filter( ( n ) => n.any ) ) {
+
+			kit.computing( 'wisps by lamps', ( pass ) => this.step( { vapour, of } ).run( pass, { ...of.bindings, ...all, told: this.kept( seen ).halo, halo: this.halo }, ...quarter( seen ) ) );
+			this.halolent( seen, frame );
+
+		}
+
+	}
+
+	/** Adds the haloes that were just found to a picture. */
+	private halolent( seen: Seen, sum: GpuBuffer ): void {
+
+		const { kit } = this;
+		kit.computing( 'halolent', ( pass ) => kit.compute( 'halolent', [ common, lentCode, halolent ] ).run( pass, { depth: seen.depth, sum, told: this.kept( seen ).halo }, Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ) );
+
+	}
+
+	/** What is worked out on the way to a picture of this size. */
+	private kept( { width, height }: Seen ): Between {
+
+		const { kit } = this, size = `${ width } ${ height }`, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
+		if ( ! this.between.has( size ) ) this.between.set( size, { lent: kit.texture( 'what pixels see of the sky', 'r32uint', [ width, height ], usage ), told: kit.texture( 'the light that may be let through', 'rgba16float', [ width, height ], usage ), shares: kit.texture( 'how much of the sky is let through', 'r32uint', [ width, height ], usage ), halo: kit.texture( 'the haloes that may be let through', 'rgba16float', [ Math.ceil( width / 2 ), Math.ceil( height / 2 ) ], usage ), columns: kit.texture( 'the mist before the eye', 'rgba16float', [ Math.ceil( width / CELL ), Math.ceil( height / CELL ), SLICES ], usage, '3d' ) } );
+		return this.between.get( size )!;
 
 	}
 
@@ -446,12 +500,14 @@ export class Light {
 
 	destroy(): void {
 
-		for ( const one of [ this.floor, this.sunlight, this.moonlight, this.skylight, this.past, this.volume, this.lamps, this.glows, this.gloss, this.choice, this.march, this.halo, this.airy, this.behind, this.face ] ) one?.destroy();
+		for ( const one of [ this.floor, this.sunlight, this.moonlight, this.skylight, this.past, this.volume, this.lamps, this.glows, this.gloss, this.choice, this.march, this.halo, this.airy, this.behind, this.face, ...[ ...this.between.values() ].flatMap( ( { lent, told, shares, columns, halo } ) => [ lent, told, shares, columns, halo ] ) ] ) one?.destroy();
 
 	}
 
 }
 
+/** How many groups of eight by eight ask for one pixel in two by two. */
+const quarter = ( { width, height }: Seen ) => [ Math.ceil( width / 16 ), Math.ceil( height / 16 ) ] as const;
 const great = ( { half = DISC }: Beam ) => half > GREAT;
 const NONE: readonly never[] = [];
 
@@ -464,23 +520,25 @@ function alike( a: Shining, b: Shining ): boolean {
 }
 
 /** How much of a lamp's light the mist turns toward the eye along a ray that passes it, from all angles up to each
- * of 64 steps between a quarter turn before the lamp and one behind it (haloes.wgsl): the light that comes toward
- * the eye goes on, the light from behind the lamp has turned back. */
+ * of 64 steps between a quarter turn before the lamp and one behind it, and how much more in that step (haloes.wgsl): the
+ * light that comes toward the eye goes on, the light from behind the lamp has turned back. */
 function turned( ahead: number ): number[] {
 
-	const steps = 64, fine = 32, out = [ 0 ];
+	const steps = 64, fine = 32, out: number[] = [];
+	let all = 0;
 	for ( let i = 0; i < steps; i ++ ) {
 
 		let sum = 0;
 		for ( let k = 0; k < fine; k ++ ) {
 
-			const angle = ( ( i + ( k + 0.5 ) / fine ) / steps - 0.5 ) * Math.PI;
-			sum += ( 1 - ahead ** 2 ) / ( 4 * Math.PI * ( 1 + ahead ** 2 + 2 * ahead * Math.sin( angle ) ) ** 1.5 );
+			const half = ( i + ( k + 0.5 ) / fine ) / steps * 2 - 1, wide = 1 + half * half;
+			sum += ( 1 - ahead ** 2 ) / ( 4 * Math.PI * ( 1 + ahead ** 2 + 2 * ahead * 2 * half / wide ) ** 1.5 ) * 2 / wide * 2 / steps / fine;
 
 		}
-		out.push( out[ i ] + sum * Math.PI / steps / fine );
+		out.push( all, sum, 0, 0 );
+		all += sum;
 
 	}
-	return [ ...out, 0, 0, 0 ];
+	return out;
 
 }

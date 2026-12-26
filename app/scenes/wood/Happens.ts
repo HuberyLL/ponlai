@@ -1,7 +1,8 @@
 // What happens in the wood for the effects to show (packages/render/effects/): asked for by the name of its kind,
 // where and when. The wood lends its wind, its ground, the shapes of what flies about, the people and things that may hold
 // an energy, its fire and what glows in it.
-import { along, unit, type Glow, type GpuBuffer, type Kit, type Light, type Shining, type Vec } from '../../../packages/render/light/index.ts';
+import type { GpuBuffer, Kit } from '../../../packages/render/detail/index.ts';
+import { along, unit, type SmallLight, type Light, type Shining, type Vec } from '../../../packages/render/light/index.ts';
 import { Effects, KINDS, body, campfire, spores, type Copies, type Happening, type Kind } from '../../../packages/render/effects/index.ts';
 import type { Open } from './Airborne.ts';
 import type { Movers } from './Movers.ts';
@@ -16,9 +17,9 @@ export interface Asked { kind: string | Kind; at?: readonly number[]; when?: num
 const SPRINGS = 256, NEAR = 14;
 
 /** What glows round a place, the nearest first. */
-function springs( glows: readonly Glow[], [ x, , z ]: Vec ): readonly Glow[] {
+function springs( glows: readonly SmallLight[], [ x, , z ]: Vec ): readonly SmallLight[] {
 
-	const off = ( { at }: Glow ) => Math.hypot( at[ 0 ] - x, at[ 2 ] - z );
+	const off = ( { at }: SmallLight ) => Math.hypot( at[ 0 ] - x, at[ 2 ] - z );
 	return glows.filter( ( g ) => off( g ) < NEAR ).sort( ( a, b ) => off( a ) - off( b ) ).slice( 0, SPRINGS );
 
 }

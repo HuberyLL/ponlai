@@ -1,4 +1,4 @@
-// WebGPU as the detail system uses it: the few types it needs, and pipelines whose bindings are given by name.
+// WebGPU as the detail system and the light use it: the few types they need, and pipelines whose bindings are given by name.
 //
 // It runs on the renderer's own device (three/Backend.ts `gpuDevice`) with shaders in .wgsl
 // files. The project builds without @webgpu/types, so the members used are typed here.
@@ -79,9 +79,12 @@ function layoutEntry( d: Declared, resource: Resource, stages: number, filterabl
 
 class Step {
 
-	private readonly declared: Declared[];
+	/** what it binds, group by group */
+	private readonly groups: Declared[][];
 	private layouts: object[] | null = null;
 	private pipeline: Pipeline | null = null;
+	/** what was bound to each group last, and as what: most of it is the same from one picture to the next */
+	private readonly bound: { resources: readonly Resource[]; group: BindGroup }[] = [];
 	private readonly device: Device;
 	readonly label: string;
 	private readonly stages: number;
@@ -93,30 +96,37 @@ class Step {
 		this.label = label;
 		this.stages = stages;
 		this.build = build;
-		this.declared = declared( code );
+		const all = declared( code );
+		this.groups = Array.from( { length: Math.max( - 1, ...all.map( ( d ) => d.group ) ) + 1 }, ( _, g ) => all.filter( ( d ) => d.group === g ) );
 
 	}
 
 	/** Sets the pipeline and the bindings; the pipeline is built on its first use, from what is bound. */
 	set( pass: ComputePass | RenderPass, bindings: Bindings ): void {
 
-		const { device, label } = this, groups = Math.max( - 1, ...this.declared.map( ( d ) => d.group ) ) + 1;
+		const { device, label, groups, bound } = this;
 		const given = ( d: Declared ) => {
 
 			const r = bindings[ d.name ];
-			if ( ! r ) throw new Error( `detail: '${ label }' needs '${ d.name }'` );
+			if ( ! r ) throw new Error( `gpu: '${ label }' needs '${ d.name }'` );
 			return r;
 
 		};
 		if ( ! this.pipeline ) {
 
 			const filterable = device.features.has( 'float32-filterable' );
-			this.layouts = Array.from( { length: groups }, ( _, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: this.declared.filter( ( d ) => d.group === g ).map( ( d ) => layoutEntry( d, given( d ), this.stages, filterable ) ) } ) );
+			this.layouts = groups.map( ( own, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: own.map( ( d ) => layoutEntry( d, given( d ), this.stages, filterable ) ) } ) );
 			this.pipeline = this.build( device.createPipelineLayout( { label, bindGroupLayouts: this.layouts } ) );
 
 		}
 		pass.setPipeline( this.pipeline );
-		for ( let g = 0; g < groups; g ++ ) pass.setBindGroup( g, device.createBindGroup( { label, layout: this.layouts![ g ], entries: this.declared.filter( ( d ) => d.group === g ).map( ( d ) => ( { binding: d.binding, resource: resourceOf( given( d ), d ) } ) ) } ) );
+		groups.forEach( ( own, g ) => {
+
+			const resources = own.map( given ), had = bound[ g ];
+			if ( ! had || resources.some( ( r, k ) => r !== had.resources[ k ] ) ) bound[ g ] = { resources, group: device.createBindGroup( { label, layout: this.layouts![ g ], entries: own.map( ( d, k ) => ( { binding: d.binding, resource: resourceOf( resources[ k ], d ) } ) ) } ) };
+			pass.setBindGroup( g, bound[ g ].group );
+
+		} );
 
 	}
 
@@ -154,13 +164,19 @@ export class RenderStep extends Step {}
 
 export interface RenderState { vertex?: string; fragment?: string | null; buffers?: object[]; targets?: object[]; primitive?: object; depth?: object; constants?: Record<string, number> }
 
+/** A shader, or its parts one after another. */
+export type Code = string | readonly string[];
+const STEP = Symbol( 'step' );
+interface Shelf extends Map<string | typeof STEP, Shelf | Step> {}
+
 /** Makes buffers, textures and steps on one device. A shader asked for again in the same way is the same step: its pipeline is built once. */
 export class Kit {
 
 	readonly device: Device;
 	/** stands between what is encoded and the encoder, to time the passes; `what` is what was submitted */
 	watch: ( ( encoder: Encoder, what: string ) => Encoder ) | null = null;
-	private readonly steps = new Map<string, Step>();
+	/** by how they are made, then by each part of their code in turn: a part is found at once, being the same string each time */
+	private readonly steps: Shelf = new Map();
 
 	constructor( device: Device ) {
 
@@ -168,11 +184,18 @@ export class Kit {
 
 	}
 
-	private once<T extends Step>( how: unknown, code: string, make: () => T ): T {
+	private once<T extends Step>( how: string, code: Code, make: ( code: string ) => T ): T {
 
-		const key = JSON.stringify( how ) + code;
-		if ( ! this.steps.has( key ) ) this.steps.set( key, make() );
-		return this.steps.get( key ) as T;
+		const parts = typeof code === 'string' ? [ code ] : code;
+		let shelf = this.steps;
+		for ( const key of [ how, ...parts ] ) {
+
+			if ( ! shelf.has( key ) ) shelf.set( key, new Map() );
+			shelf = shelf.get( key ) as Shelf;
+
+		}
+		if ( ! shelf.has( STEP ) ) shelf.set( STEP, make( parts.join( '\n' ) ) );
+		return shelf.get( STEP ) as T;
 
 	}
 
@@ -213,17 +236,17 @@ export class Kit {
 
 	}
 
-	compute( label: string, code: string, entryPoint = 'main', constants: Record<string, number> = {} ): ComputeStep {
+	compute( label: string, code: Code, entryPoint = 'main', constants: Record<string, number> = {} ): ComputeStep {
 
 		const { device } = this;
-		return this.once( [ entryPoint, constants ], code, () => new ComputeStep( device, label, code, STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
+		return this.once( `${ label } ${ entryPoint } ${ JSON.stringify( constants ) }`, code, ( code ) => new ComputeStep( device, label, code, STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
 
 	}
 
-	render( label: string, code: string, state: RenderState ): RenderStep {
+	render( label: string, code: Code, state: RenderState ): RenderStep {
 
 		const { device } = this;
-		return this.once( state, code, () => new RenderStep( device, label, code, STAGE.vertex | STAGE.fragment, ( layout ) => {
+		return this.once( `${ label } ${ JSON.stringify( state ) }`, code, ( code ) => new RenderStep( device, label, code, STAGE.vertex | STAGE.fragment, ( layout ) => {
 
 			const module = device.createShaderModule( { label, code } );
 			return device.createRenderPipeline( {

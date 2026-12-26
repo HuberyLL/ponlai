@@ -1,6 +1,6 @@
 // Small things in the air, drawn over a frame (specks.wgsl): whoever fills their buffer says where each is
 // and what it is like (speck.wgsl), and the light then lights them (Light.ts `air`).
-import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from './Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import type { Seen } from './Light.ts';
 import common from './common.wgsl?raw';
 import mistCode from './mist.wgsl?raw';
@@ -33,7 +33,7 @@ export class Specks {
 
 		}
 		const picture = this.picture, over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
-		const step = kit.render( 'specks', [ common, mistCode, speck, specks ].join( '\n' ), { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: over, alpha: over } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
+		const step = kit.render( 'specks', [ common, mistCode, speck, specks ], { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: over, alpha: over } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
 		kit.submit( 'specks', ( encoder ) => {
 
 			const pass = encoder.beginRenderPass( { label: 'specks', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );

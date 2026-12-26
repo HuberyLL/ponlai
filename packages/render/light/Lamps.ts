@@ -3,13 +3,15 @@
 //
 // A wood's trees are far from most of its lamps, so what a side's maps draw is chosen once for a lamp, and
 // serves as long as it burns there. How bright it is and where in its flame the light lies may change with
-// every picture (`burn`).
-import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderStep } from './Gpu.ts';
+// every picture (`burn`). The maps are drawn once, of things at rest: a flame that wanders a hand's breadth is
+// asked for through the same ones, and what the wind moves is found where it rests (lamps.wgsl).
+import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderStep } from '../detail/Gpu.ts';
 import { along, type Vec } from './Directions.ts';
-import { EVERYTHING, STILL, type Casters, type Plane, type Sway } from './Maps.ts';
+import { EVERYTHING, STILL, type Casters, type Plane } from './Maps.ts';
 import common from './common.wgsl?raw';
 import code from './lamps.wgsl?raw';
 import depth from './lampdepth.wgsl?raw';
+import wiped from './wiped.wgsl?raw';
 
 export interface Lamp {
 	/** places strewn over all that shines, and what part of the light each stands for */
@@ -31,13 +33,13 @@ const PLACES = 128, EYES = 64, PAGE = 2048, NEAR = 0.002, REACH = 30, STRIDE = 2
 const PLACE = 12, EYE = 8;
 /** An eye's maps: six for what is thin, six for what is thick. */
 const SIDES = 12;
-/** So far may a flame's light wander while what stands round it stays chosen, metres. */
+/** So far may a flame's light wander while what stands round it stays chosen, metres; half as far while its maps serve. */
 const SLACK = 0.3;
 
 /** Six maps that lie one after another: how many texels across each is, and where the first lies among those of its size. */
 interface Six { size: number; layer: number; first: number }
-/** An eye, and where it keeps what it sees: the thin things, and the thick ones half as wide. */
-interface Eye { lamp: number; at: Vec; thin: Six; thick: Six }
+/** An eye, and where it keeps what it sees: the thin things, and the thick ones half as wide; `due`: they are to be drawn. */
+interface Eye { lamp: number; at: Vec; thin: Six; thick: Six; due: boolean }
 
 export class Lamps {
 
@@ -48,12 +50,13 @@ export class Lamps {
 	private readonly numbers: GpuBuffer;
 	private readonly each: GpuBuffer;
 	private readonly step: RenderStep;
-	private readonly sway: Sway;
+	private readonly wipe: RenderStep;
 	private readonly eyes: Eye[] = [];
 	/** which of its lamp's eyes sees for each place, lamp by lamp */
 	private readonly whose: number[][];
-	/** what stands on each side of each lamp */
+	/** what stands on each side of each lamp, and round where that was chosen */
 	private readonly round = new Map<string, { instances: GpuBuffer }>();
+	private readonly chosen: Vec[];
 
 	constructor( private readonly kit: Kit, private readonly casters: Casters, private lamps: readonly Lamp[] ) {
 
@@ -68,7 +71,7 @@ export class Lamps {
 		this.whose = lamps.map( ( lamp, i ) => {
 
 			const { size = 512 } = lamp, { eyes, whose } = eyesOf( lamp );
-			for ( const at of eyes ) this.eyes.push( { lamp: i, at, thin: six( size ), thick: six( size / 2 ) } );
+			for ( const at of eyes ) this.eyes.push( { lamp: i, at, thin: six( size ), thick: six( size / 2 ), due: true } );
 			return whose;
 
 		} );
@@ -85,8 +88,9 @@ export class Lamps {
 		this.numbers = kit.uniform( 'lamps', new Float32Array( 4 + PLACES * PLACE + EYES * EYE ) );
 		this.each = kit.uniform( 'lamps, side by side', new Float32Array( Math.max( 1, this.eyes.length ) * SIDES * STRIDE / 4 ) );
 		this.depth = kit.texture( 'lamps, what stands round them', 'depth32float', layers ? [ PAGE, PAGE, layers ] : [ 4, 4, 1 ], TEXTURE.TARGET | TEXTURE.SAMPLED );
-		this.sway = casters.sway ?? STILL;
-		this.step = kit.render( 'lamps', common + this.sway.code + depth, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		this.chosen = lamps.map( ( lamp ) => roundOf( lamp ).middle );
+		this.step = kit.render( 'lamps', common + STILL.code + depth, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		this.wipe = kit.render( 'lamps, wiped', wiped, { fragment: null, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'always' } } );
 		this.bindings = { lamps: this.numbers, lampMaps: this.depth };
 		this.write();
 
@@ -124,7 +128,17 @@ export class Lamps {
 		let i = 0;
 		lamps.forEach( ( lamp, l ) => {
 
-			for ( const at of centres( lamp, this.whose[ l ] ) ) this.eyes[ i ++ ].at = at;
+			// (from where it stands now, if it has gone further than its maps serve)
+			for ( const at of centres( lamp, this.whose[ l ] ) ) {
+
+				const eye = this.eyes[ i ++ ];
+				if ( apart( eye.at, at ) > SLACK / 2 ) Object.assign( eye, { at, due: true } );
+
+			}
+			const { middle } = roundOf( lamp );
+			if ( apart( middle, this.chosen[ l ] ) <= SLACK ) return;
+			this.chosen[ l ] = middle;
+			for ( let side = 0; side < SIDES; side ++ ) this.round.delete( `${ l } ${ side }` );
 
 		} );
 		this.write();
@@ -171,28 +185,49 @@ export class Lamps {
 
 	}
 
-	/** Draws what stands round every eye. */
+	/** What stands round them has changed: all is to be drawn anew. */
+	forget(): void {
+
+		this.round.clear();
+		for ( const eye of this.eyes ) eye.due = true;
+
+	}
+
+	/** Draws what stands round every eye that has not seen it yet. */
 	draw(): void {
 
+		if ( ! this.eyes.some( ( eye ) => eye.due ) ) return;
 		const tiles = this.eyes.flatMap( ( eye, i ) => Array.from( { length: SIDES }, ( _, side ) => {
 
 			const { size, layer, first } = side < 6 ? eye.thin : eye.thick, n = PAGE / size, k = first + side % 6;
 			return { eye, side, size, one: i * SIDES + side, layer: layer + Math.floor( k / n ** 2 ), x: k % n * size, y: Math.floor( k / n ) % n * size };
 
 		} ) );
-		for ( let layer = 0; layer < this.layers; layer ++ ) this.kit.submit( 'round a lamp', ( encoder ) => {
+		for ( let layer = 0; layer < this.layers; layer ++ ) {
 
-			const pass = encoder.beginRenderPass( { label: 'round a lamp', colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 } } );
-			for ( const { eye, side, size, one, x, y } of tiles.filter( ( t ) => t.layer === layer ) ) {
+			const all = tiles.filter( ( t ) => t.layer === layer ), due = all.filter( ( { eye } ) => eye.due ), some = due.length < all.length;
+			if ( due.length > 0 ) this.kit.submit( 'round a lamp', ( encoder ) => {
 
-				pass.setViewport( x, y, size, size, 0, 1 );
-				this.step.set( pass, { one: { buffer: this.each, offset: one * STRIDE, size: 32 }, materials: this.casters.materials, ...this.sway.bindings } );
-				this.casters.draw( pass, this.standing( eye.lamp, side ) );
+				const pass = encoder.beginRenderPass( { label: 'round a lamp', colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: some ? 'load' : 'clear', depthStoreOp: 'store', depthClearValue: 0 } } );
+				for ( const { eye, side, size, one, x, y } of due ) {
 
-			}
-			pass.end();
+					pass.setViewport( x, y, size, size, 0, 1 );
+					if ( some ) {
 
-		} );
+						this.wipe.set( pass, {} );
+						pass.draw( 3 );
+
+					}
+					this.step.set( pass, { one: { buffer: this.each, offset: one * STRIDE, size: 32 }, materials: this.casters.materials } );
+					this.casters.draw( pass, this.standing( eye.lamp, side ) );
+
+				}
+				pass.end();
+
+			} );
+
+		}
+		for ( const eye of this.eyes ) eye.due = false;
 
 	}
 
@@ -203,7 +238,7 @@ export class Lamps {
 		if ( ! this.round.has( key ) ) {
 
 			const { middle, reach } = roundOf( this.lamps[ lamp ] );
-			this.round.set( key, this.casters.list( sidePlanes( middle, reach + SLACK, side % 6 ), EVERYTHING, side >= 6 ) );
+			this.round.set( key, this.casters.list( sidePlanes( middle, reach + SLACK, side % 6 ), EVERYTHING, side >= 6 ? 'thick' : 'thin' ) );
 
 		}
 		return this.round.get( key )!;

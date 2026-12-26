@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, lamps.wgsl, evenly.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, lent.wgsl, lamps.wgsl, evenly.wgsl
 // The mist, or vapour that drifts, lit by fires and lamps, or by what glows: a halo round each, and dark
 // streaks behind what stands before it.
 //
@@ -6,35 +6,41 @@
 // along a pixel's ray lie as close as the light that comes from there: even steps of the angle at which the
 // lamp sees them (Kulla and Fajardo, Importance Sampling Techniques for Path Tracing in Participating Media,
 // 2012), weighed by how much of its light the mist turns by that angle. What is left to ask is what stands
-// between.
+// between: each asks a little of that, and those round it lend it the rest (halolent.wgsl).
+//
+// A halo has no fine lines of its own, so one pixel in two by two finds it, and the others take it from those that see as far.
 
-struct Halo { turn: u32, turning: array<vec4f, 17> }     // which frame of a picture it is; how much light goes to the eye from all angles up to one, in 64 steps
+/** `turn`: which frame of a picture it is; `turning`: how much light goes to the eye from all angles up to one, and how much more up to the next, in steps of the tangent of
+ * half the angle: from a quarter turn before the lamp to one behind it that goes from - 1 to 1, and takes no more than a root to find. */
+struct Halo { turn: u32, turning: array<vec4f, 64> }
 
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<uniform> halo: Halo;
 @group( 0 ) @binding( 2 ) var depth: texture_depth_2d;
-@group( 0 ) @binding( 3 ) var<storage, read_write> sum: array<vec4f>;
+@group( 0 ) @binding( 3 ) var told: texture_storage_2d<rgba16float, write>;     // one for two by two pixels: what comes to the eye, over what would, nothing standing between; w: how much that is
 
-const WAYS = 8u;
-const ANGLES = 64.0;
+/** What the wind moves counts as at rest here (lamps.wgsl). */
+fn blownAt( q: vec3f ) -> vec3f { return vec3f( 0 ); }
 
-fn stepOf( i: u32 ) -> f32 { return halo.turning[ i / 4 ][ i % 4 ]; }
+const WAYS = 2u;
+const STEPS = 64.0;
 
-/** All that comes from angles below this one. */
-fn turnedUpTo( angle: f32 ) -> f32 {
+/** All that comes from angles below this one; `half`: the tangent of half of it. */
+fn turnedUpTo( half: f32 ) -> f32 {
 
-	let q = clamp( ( angle / PI + 0.5 ) * ANGLES, 0, ANGLES - 0.001 );
-	return mix( stepOf( u32( q ) ), stepOf( u32( q ) + 1 ), fract( q ) );
+	let q = clamp( ( half * 0.5 + 0.5 ) * STEPS, 0, STEPS - 0.001 );
+	let step = halo.turning[ u32( q ) ];
+	return step.x + step.y * fract( q );
 
 }
 
-/** The angle up to which so much comes. */
+/** The angle up to which so much comes, by the tangent of half of it. */
 fn angleOf( much: f32 ) -> f32 {
 
 	var low = 0u;
-	for ( var half = u32( ANGLES ) / 2; half > 0; half /= 2 ) { if ( stepOf( low + half ) <= much ) { low += half; } }
-	let a = stepOf( low );
-	return ( ( f32( low ) + clamp( ( much - a ) / max( stepOf( low + 1 ) - a, 1e-9 ), 0, 1 ) ) / ANGLES - 0.5 ) * PI;
+	for ( var half = u32( STEPS ) / 2; half > 0; half /= 2 ) { if ( halo.turning[ low + half ].x <= much ) { low += half; } }
+	let step = halo.turning[ low ];
+	return ( f32( low ) + clamp( ( much - step.x ) / max( step.y, 1e-9 ), 0, 1 ) ) / STEPS * 2 - 1;
 
 }
 
@@ -46,19 +52,30 @@ fn passing( i: u32, d: vec3f, span: vec2f ) -> Passing {
 	let v = lampAt( i ) - eye.at.xyz;
 	let at = dot( v, d );
 	let near = max( length( v - d * at ), lampWide( i ) );
-	return Passing( at, near, turnedUpTo( atan( ( span.x - at ) / near ) ), turnedUpTo( atan( ( span.y - at ) / near ) ) );
+	let ends = span - at;
+	let half = ends / ( near + sqrt( near * near + ends * ends ) );
+	return Passing( at, near, turnedUpTo( half.x ), turnedUpTo( half.y ) );
 
 }
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
-	let size = textureDimensions( depth );
-	if ( any( id.xy >= size ) || mist.thick == 0 ) { return; }
-	let ray = rayOf( eye, id.xy );
+	if ( any( id.xy >= textureDimensions( told ) ) ) { return; }
+	let out = haloesOn( min( id.xy * 2 + 1, textureDimensions( depth ) - 1 ), id.xy );
+	textureStore( told, id.xy, out );
+
+}
+
+/** `at`: which of those that are asked it is. */
+fn haloesOn( pixel: vec2u, at: vec2u ) -> vec4f {
+
+	if ( mist.thick == 0 ) { return vec4f( 0 ); }
+	let ray = rayOf( eye, pixel );
 	let d = normalize( ray );
-	let begins = chances( vec3u( id.xy, 11 ), halo.turn );
-	let span = hangsFrom( eye, d, length( ray ) * eye.at.w / max( textureLoad( depth, id.xy, 0 ), 1e-9 ), begins.y );
-	if ( span.x >= span.y ) { return; }
+	let chance = chances( vec3u( at, 11 ), halo.turn );
+	let begins = evenIn( at, chance.x );
+	let span = hangsFrom( eye, d, length( ray ) * eye.at.w / max( textureLoad( depth, pixel, 0 ), 1e-9 ), chance.y );
+	if ( span.x >= span.y ) { return vec4f( 0 ); }
 	let list = lampsAlong();
 	let many = min( list.y, LAMPS );
 	var parts: array<f32, LAMPS>;
@@ -71,14 +88,14 @@ fn passing( i: u32, d: vec3f, span: vec2f ) -> Passing {
 		whole += parts[ k ];
 
 	}
-	if ( whole <= 0 ) { return; }
+	if ( whole <= 0 ) { return vec4f( 0 ); }
 	var light = vec3f( 0 );
 	var k = 0u;
 	var before = 0.0;
 	for ( var j = 0u; j < WAYS; j ++ ) {
 
-		let at = ( f32( j ) + begins.x ) / f32( WAYS ) * whole;
-		while ( k + 1 < many && before + parts[ k ] <= at ) {
+		let upTo = ( f32( j ) + begins ) / f32( WAYS ) * whole;
+		while ( k + 1 < many && before + parts[ k ] <= upTo ) {
 
 			before += parts[ k ];
 			k ++;
@@ -88,17 +105,18 @@ fn passing( i: u32, d: vec3f, span: vec2f ) -> Passing {
 		let i = lampNth( list.x + k );
 		let by = passing( i, d, span );
 		// (where in a lamp's part the step falls says where along the ray: one row of steps for both)
-		let t = clamp( by.at + by.near * tan( angleOf( mix( by.first, by.last, clamp( ( at - before ) / parts[ k ], 0, 1 ) ) ) ), span.x, span.y );
+		let half = angleOf( mix( by.first, by.last, clamp( ( upTo - before ) / parts[ k ], 0, 1 ) ) );
+		let t = clamp( by.at + by.near * 2 * half / max( 1 - half * half, 1e-6 ), span.x, span.y );
 		let p = eye.at.xyz + d * t;
 		let there = hangsAt( p, t, span );
 		if ( there <= 0 ) { continue; }
 		let v = p - lampAt( i );
 		let far = max( length( v ), 1e-3 );
-		let spot = chances( vec3u( id.xy, 12 ), halo.turn * WAYS + j );
-		let shake = chances( vec3u( id.xy, 13 ), halo.turn * WAYS + j );
-		light += lampSends( i ) * ( lampAlong( i, v / far ) / brightness( lampSends( i ) ) * leftAfter( far ) * there * lampOpen( i, p, vec4f( 0 ), false, spot.xy, shake ) );
+		let spot = chances( vec3u( at, 12 ), halo.turn * WAYS + j );
+		let shake = chances( vec3u( at, 13 ), halo.turn * WAYS + j );
+		light += lampSends( i ) * ( lampAlong( i, v / far ) / brightness( lampSends( i ) ) * leftAfter( far ) * there * lampOpen( i, p, vec3f( 0 ), vec4f( 0 ), false, spot.xy, shake ) );
 
 	}
-	sum[ id.y * size.x + id.x ] += vec4f( light * hangsWhite() * ( whole / f32( WAYS ) ), 0 );
+	return vec4f( light * hangsWhite() / f32( WAYS ), whole );
 
 }

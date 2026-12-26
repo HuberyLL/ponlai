@@ -4,7 +4,8 @@
 // repository and waits; a tool then asks `window.__WOOD__.shoot( job )` for pictures, which go back
 // to the same server as raw brightness. Nothing of the old lighting is loaded.
 import { WebGPURenderer } from 'three/webgpu';
-import { BUFFER, Clock, Kit, Light, gpuDevice, middleOf, sunward, type Device, type Face, type GpuBuffer, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
+import { BUFFER, Kit, gpuDevice, type Device, type GpuBuffer } from '../../../packages/render/detail/index.ts';
+import { Clock, Light, middleOf, sunward, type Face, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
 import { Airborne, type Drifting, type Open } from './Airborne.ts';
@@ -110,9 +111,9 @@ const now = () => performance.now();
 export async function startWood( address: string ): Promise<void> {
 
 	const status = document.getElementById( 'loading' )!, errors: string[] = [];
-	// (the cells of nine levels and the maps of a great moon are more than a device gives unasked: Volume.ts, Moonlight.ts)
-	const { maxBufferSize, maxStorageBufferBindingSize, maxTextureArrayLayers } = ( await ( navigator as unknown as { gpu: { requestAdapter(): Promise<{ limits: Record<string, number> }> } } ).gpu.requestAdapter() ).limits;
-	const renderer = new WebGPURenderer( { antialias: false, requiredLimits: { maxBufferSize, maxStorageBufferBindingSize, maxTextureArrayLayers } } );
+	// (the cells of nine levels, the maps of a great moon and all that a part's points are asked with are more than a device gives unasked: Volume.ts, Moonlight.ts, points.wgsl)
+	const { maxBufferSize, maxStorageBufferBindingSize, maxStorageBuffersPerShaderStage, maxTextureArrayLayers } = ( await ( navigator as unknown as { gpu: { requestAdapter(): Promise<{ limits: Record<string, number> }> } } ).gpu.requestAdapter() ).limits;
+	const renderer = new WebGPURenderer( { antialias: false, requiredLimits: { maxBufferSize, maxStorageBufferBindingSize, maxStorageBuffersPerShaderStage, maxTextureArrayLayers } } );
 	await renderer.init();
 	const device = gpuDevice<Device>( renderer ), kit = new Kit( device );
 	device.addEventListener( 'uncapturederror', ( event ) => errors.push( event.error.message ) );
@@ -299,7 +300,7 @@ export async function startWood( address: string ): Promise<void> {
 		place.paint( state );
 		for ( let i = begin; i <= last; i ++ ) {
 
-			if ( i === first ) kit.clock = clock;
+			if ( i === first && clock ) kit.watch = ( encoder ) => clock.watch( encoder );
 			const { sun = 0, way = 0, time, clears = 0, wet = weather.wet, thick = mist?.thick, moves, ...seen } = pictures[ i ], air = mist && { ...mist, thick: thick! }, middle = middleAt( i );
 			place.weather.set( { ...weather, wet, time }, middle );
 			place.blow( wind ? { ...wind, time } : null );
@@ -328,9 +329,9 @@ export async function startWood( address: string ): Promise<void> {
 				await send( `${ name }/${ String( i ).padStart( 4, '0' ) }.e5`, await kit.read( small ) );
 
 			} else await device.queue.onSubmittedWorkDone();
-			if ( kit.clock ) {
+			if ( clock && kit.watch ) {
 
-				const read = await kit.clock.read();
+				const read = await clock.read();
 				for ( const [ label, ms ] of Object.entries( read.ms ) ) counted( gpu, label, ms );
 				for ( const [ label, n ] of Object.entries( read.passes ) ) counted( passes, label, n );
 				if ( read.missed > 0 ) counted( passes, 'untimed', read.missed );
@@ -339,10 +340,12 @@ export async function startWood( address: string ): Promise<void> {
 			if ( errors.length > 0 ) throw new Error( errors[ 0 ] );
 
 		}
-		kit.clock = null;
+		kit.watch = null;
+		const eye = await things.count();
 		for ( const one of [ things, over, small, count ] ) one.destroy();
 		if ( follow ) held!.key = '';     // (it stands elsewhere now)
-		return { pictures: last - first + 1, ms: Math.round( now() - t0 ), ...( timed ? { script, gpu, passes } : {} ) };
+		const most = await place.fine?.check( timed );
+		return { pictures: last - first + 1, ms: Math.round( now() - t0 ), ...( timed ? { script, gpu, passes, most, eye } : {} ) };
 
 	}
 
@@ -356,9 +359,11 @@ export async function startWood( address: string ): Promise<void> {
 			place.weather.set( job.weather ?? {}, held?.middle ?? [ 0, 0, 0 ] );
 			place.blow( job.wind ?? null );
 			const took = light ? await shootLight( job, things, light ) : await shootThings( job, things );
+			const eye = await things.count();
 			things.destroy();
 			if ( errors.length > 0 ) throw new Error( errors[ 0 ] );
-			return { ...took, triangles: things.triangles, ms: Math.round( now() - t0 ) };
+			await place.fine?.check();
+			return { ...took, triangles: things.triangles + ( eye?.triangles ?? 0 ), ms: Math.round( now() - t0 ) };
 
 		},
 	};

@@ -7,7 +7,7 @@
 // thing. A part's cells take what comes straight from what shines and what the probes know, send it on,
 // and its probes look round anew. So a picture that follows the last one does as few parts as it has time for: the
 // others stay as they are, and nothing tells where one ends.
-import { TEXTURE, type Bindings, type ComputeStep, type GpuBuffer, type GpuTexture, type Kit } from './Gpu.ts';
+import { TEXTURE, type Bindings, type ComputeStep, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import { DISC, halfFit, type Vec } from './Directions.ts';
 import type { Floor } from './Floor.ts';
 import { STILL, type Casters, type Maps, type Plane, type Sway } from './Maps.ts';
@@ -48,7 +48,7 @@ const PROBES: Vec = [ 64, 32, 64 ];
 const CELL = 0.1;
 /** How many cells of a level lie before its middle, by how many at a time it follows the camera, and how far from its ends it is asked, so that the edge where it is goes with the camera and not by steps. */
 const UNDER: Vec = [ 64, 16, 64 ], STEP: Vec = [ 8, 4, 8 ], SPARE: Vec = [ 10, 5, 10 ];
-const LEVELS = 9, FLOORS = 12, PARTS = 6, TERMS = 9, STRIDE = 256, FIT = halfFit();
+const LEVELS = 9, FLOORS = 12, PARTS = 6, TERMS = 9, SET = 8, FIT = halfFit();
 /** All the levels, the finest first. */
 export const ALL: readonly number[] = Array.from( { length: LEVELS }, ( _, level ) => level );
 /** A level's parts, which go on one at a time: so many cells each way, and so many parts. */
@@ -166,7 +166,7 @@ export class Volume {
 		this.mistGlow = kit.texture( 'the light of the mist', 'rgba16float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * LEVELS ], usage, '3d' );
 		this.bindings = { volume: this.levels, mist: this.mist, probes: this.probes, blend: kit.sampler( 'probes blend', true, 'repeat', 'repeat' ) };
 		this.cells = { ...this.floor.bindings, stops: this.stops, faces: this.faces, glow: this.glow, floorGlow: this.floorGlow, mistGlow: this.mistGlow };
-		const step = ( label: string, ...code: string[] ) => kit.compute( label, common + volume_ + code.join( '\n' ) );
+		const step = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
 		this.steps = {
 			splat: step( 'splat', points, splat ), settle: step( 'settle', levels, settle ), skin: step( 'skin', points, skin ), skinned: step( 'skinned', levels, skinned ),
 			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', levels, glow ), floorglow: step( 'glow of the ground', levels, floorCode, probes, floorglow ), floorfar: step( 'glow of the ground, blended', levels, floorfar ), march: step( 'march', levels, floorCode, mistCode, walk, march ), skyopen: step( 'sky past things', levels, skyopen ), skypast: step( 'the sky probes see', levels, mistCode, skypast ), skytaken: step( 'the sky new probes see', levels, skytaken ),
@@ -248,21 +248,23 @@ export class Volume {
 		const { kit, stuff } = this;
 		const planes = [ 0, 1, 2 ].flatMap( ( a ): Plane[] => [ [ + ( a === 0 ), + ( a === 1 ), + ( a === 2 ), - at[ a ] ], [ - ( a === 0 ), - ( a === 1 ), - ( a === 2 ), end[ a ] ] ] );
 		const list = stuff.list( planes, [ 'low', 'firm', 'high' ] ), least = Math.max( 1, LEAST * Math.min( 1, SHARED / cell ) ), numbers = Float32Array.from( [ ...at, cell, this.brightest, 0, 0, 0 ] );
-		new Uint32Array( numbers.buffer )[ 5 ] = level;
 		// (any part of a thing's points is strewn evenly over it, too)
-		const sets = stuff.strewn( list ).map( ( s ) => ( { ...s, points: Math.min( s.points, Math.ceil( Math.max( least, s.points * Math.min( 1, ( s.finest / cell ) ** 2 ) ) ) ), all: s.points } ) );
-		const box = kit.uniform( 'box', numbers );
-		const packed = new Uint32Array( Math.max( 1, sets.length ) * STRIDE / 4 ), across = sets.map( ( s ) => Math.min( 65535, Math.ceil( s.points * s.rows / 256 ) ) );
-		sets.forEach( ( s, i ) => {
+		const strewn = stuff.strewn( list ), packed = new Uint32Array( Math.max( 1, strewn.length ) * SET );
+		let groups = 0;
+		strewn.forEach( ( { firstPoint, points: all, firstRow, rows, material, finest }, i ) => {
 
-			packed.set( [ s.firstPoint, s.points, s.firstRow, s.rows, s.material, across[ i ], s.all ], i * STRIDE / 4 );
+			const points = Math.min( all, Math.ceil( Math.max( least, all * Math.min( 1, ( finest / cell ) ** 2 ) ) ) );
+			packed.set( [ firstPoint, points, firstRow, rows, material, groups, all ], i * SET );
+			groups += Math.ceil( points * rows / 256 );
 
 		} );
-		const each = kit.uniform( 'sets', packed );
+		const across = Math.min( 65535, groups ), sets = kit.filled( 'sets', packed );
+		new Uint32Array( numbers.buffer ).set( [ level, strewn.length, across ], 5 );
+		const box = kit.uniform( 'box', numbers );
 		return {
 
-			run: ( step, bindings ) => kit.computing( step.label, ( pass ) => step.runs( pass, { ...bindings, box, one: { buffer: each, size: 28 }, points: stuff.points, rows: list.instances, materials: stuff.materials }, 'one', sets.map( ( s, i ) => ( { offset: i * STRIDE, x: across[ i ], y: Math.ceil( s.points * s.rows / 256 / across[ i ] ) } ) ) ) ),
-			done: () => { for ( const b of [ each, box ] ) b.destroy(); },
+			run: ( step, bindings ) => { if ( groups > 0 ) kit.computing( step.label, ( pass ) => step.run( pass, { ...bindings, box, sets, points: stuff.points, rows: list.instances, materials: stuff.materials }, across, Math.ceil( groups / across ) ) ); },
+			done: () => { for ( const b of [ sets, box ] ) b.destroy(); },
 
 		};
 
@@ -394,7 +396,7 @@ export class Volume {
 		const first = from.map( ( f, a ) => f - low[ a ] ), many = to.map( ( t, a ) => t - from[ a ] ), numbers = new Float32Array( 12 ), whole = new Uint32Array( numbers.buffer );
 		whole.set( [ level, 0, 0, 0, ...first, 0, ...many, 0 ] );
 		numbers[ 1 ] = this.brightest;
-		const part = kit.uniform( 'some cells', numbers ), lights = { ...this.bindings, ...beams.bindings, ...skies }, make = ( label: string, ...code: string[] ) => kit.compute( label, common + volume_ + code.join( '\n' ) );
+		const part = kit.uniform( 'some cells', numbers ), lights = { ...this.bindings, ...beams.bindings, ...skies }, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
 		const groups = ( each: number, up = true ): Vec => [ Math.ceil( many[ 0 ] / each ), up ? Math.ceil( many[ 1 ] / each ) : Math.ceil( many[ 2 ] / each ), up ? Math.ceil( many[ 2 ] / each ) : 1 ];
 		const run = ( label: string, step: ComputeStep, bindings: Bindings, size: Vec ) => kit.computing( label, ( pass ) => step.run( pass, { ...bindings, part }, ...size ) );
 		// (built once for each kind of beam: Gpu.ts)

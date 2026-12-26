@@ -76,23 +76,3 @@ export function sharedOut( sky: Panorama, directions: readonly Vec[] ): Vec[] {
 	return shares;
 
 }
-
-/** The picture and its halves, each half as wide and as high as the one before, down to a few texels. */
-export function halves( sky: Panorama ): Panorama[] {
-
-	const out = [ sky ];
-	for ( let last = sky; last.height > 4; ) {
-
-		const width = last.width / 2, height = last.height / 2, data = new Float32Array( width * height * 4 ), from = last.data, row = last.width * 4;
-		for ( let y = 0; y < height; y ++ ) for ( let x = 0; x < width; x ++ ) for ( let c = 0; c < 4; c ++ ) {
-
-			const o = y * 2 * row + x * 8 + c;
-			data[ ( y * width + x ) * 4 + c ] = ( from[ o ] + from[ o + 4 ] + from[ o + row ] + from[ o + row + 4 ] ) / 4;
-
-		}
-		out.push( last = { width, height, data } );
-
-	}
-	return out;
-
-}

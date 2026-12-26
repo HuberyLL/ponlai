@@ -3,7 +3,7 @@
 //
 // Which picture is shown follows from the second and the fire's own chance number alone. A smaller fire runs
 // faster, as one over the root of its size (Froude), so one set of pictures serves for a torch and for a pyre.
-import { TEXTURE, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../light/Gpu.ts';
+import { TEXTURE, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import type { Vec } from '../light/Directions.ts';
 import type { Vapour } from '../light/Light.ts';
 import { blackbodyTable, parseFire, type FireHeader } from '../fire/FireFormat.ts';

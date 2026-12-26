@@ -1,6 +1,6 @@
 // Draws the energies that shapes hold (Held.ts): the shaders find each bit of every thread anew for each frame
 // (threads.wgsl) and draw them as ribbons (ribbons.wgsl) into a picture that is laid over the frame.
-import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from '../light/Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import type { Vec } from '../light/Directions.ts';
 import type { Seen } from '../light/Light.ts';
 import { overBy } from './Course.ts';
@@ -95,7 +95,7 @@ export class Threads {
 		queue.writeBuffer( this.skeins, 0, skeins );
 		queue.writeBuffer( this.now, 0, Float32Array.of( time, ...drift ) );
 		const groups = this.count * THREADS * BITS / 64;
-		kit.computing( 'threads', ( pass ) => kit.compute( 'threads', [ common, shape, curled, volume, power, threads ].join( '\n' ) ).run( pass, { bits: this.bits!, powers: this.powers, skeins: this.skeins, now: this.now, forms: this.forms }, groups ) );
+		kit.computing( 'threads', ( pass ) => kit.compute( 'threads', [ common, shape, curled, volume, power, threads ] ).run( pass, { bits: this.bits!, powers: this.powers, skeins: this.skeins, now: this.now, forms: this.forms }, groups ) );
 
 	}
 
@@ -111,8 +111,8 @@ export class Threads {
 
 		}
 		const picture = this.picture, more = { srcFactor: 'one', dstFactor: 'one' };
-		const step = kit.render( 'threads', [ common, mistCode, volume, power, ribbons ].join( '\n' ), { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: more, alpha: more } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
-		const code = [ common, mistCode, volume, shape, window_ ].join( '\n' ), behind = this.open.length === 0 ? null : kit.render( 'an open ring', code, { primitive: { cullMode: 'none' }, targets: [ { format: 'rgba16float', blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
+		const step = kit.render( 'threads', [ common, mistCode, volume, power, ribbons ], { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: more, alpha: more } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
+		const code = [ common, mistCode, volume, shape, window_ ], behind = this.open.length === 0 ? null : kit.render( 'an open ring', code, { primitive: { cullMode: 'none' }, targets: [ { format: 'rgba16float', blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } } ], depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'greater' } } );
 		kit.submit( 'threads', ( encoder ) => {
 
 			const pass = encoder.beginRenderPass( { label: 'threads', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );

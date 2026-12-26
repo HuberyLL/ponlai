@@ -3,8 +3,6 @@
 // They are put in order along a line that fills the land (Morton's), so that neighbours lie together, and
 // over them stands a tree of boxes. What a view needs are then a few runs of the order, and the copies
 // themselves lie on the graphics card for good.
-import type { Plane } from '../../../packages/render/light/index.ts';
-
 /** So few copies are not told apart any more, nor those in a square so wide, metres. */
 const FEW = 12, NARROW = 1;
 /** Runs so close to each other are drawn as one. */
@@ -94,17 +92,18 @@ export class Copies {
 
 	}
 
-	/** Adds the runs of those that reach into all the half spaces, and a few round them, to a list: first, and how many. */
-	within( planes: readonly Plane[], out: number[] ): void {
+	/** Adds the runs of those that reach into all the half spaces, four numbers each, and a few round them, to a list: first, and how many. */
+	within( planes: Float64Array, out: number[] ): void {
 
-		const { boxes, runs } = this, all = runs.length / 3;
+		const { boxes, runs } = this, all = runs.length / 3, many = planes.length;
 		let i = 0, last = - 1;
 		while ( i < all ) {
 
 			const o = i * 6;
 			let inside = true, out_ = false;
-			for ( const [ a, b, c, d ] of planes ) {
+			for ( let p = 0; p < many; p += 4 ) {
 
+				const a = planes[ p ], b = planes[ p + 1 ], c = planes[ p + 2 ], d = planes[ p + 3 ];
 				const middle = ( a * ( boxes[ o ] + boxes[ o + 3 ] ) + b * ( boxes[ o + 1 ] + boxes[ o + 4 ] ) + c * ( boxes[ o + 2 ] + boxes[ o + 5 ] ) ) / 2 + d;
 				const wide = ( Math.abs( a ) * ( boxes[ o + 3 ] - boxes[ o ] ) + Math.abs( b ) * ( boxes[ o + 4 ] - boxes[ o + 1 ] ) + Math.abs( c ) * ( boxes[ o + 5 ] - boxes[ o + 2 ] ) ) / 2;
 				if ( middle < - wide ) { out_ = true; break; }

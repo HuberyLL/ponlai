@@ -1,6 +1,6 @@
 // The ground's heights round a place, as the light's shaders read them (floor.wgsl): fine near by, and coarser as
 // far as the coarsest of the light's cells go.
-import { TEXTURE, type Bindings, type ComputeStep, type GpuBuffer, type GpuTexture, type Kit } from './Gpu.ts';
+import { TEXTURE, type Bindings, type ComputeStep, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import type { Vec } from './Directions.ts';
 import { Maps, type Casters } from './Maps.ts';
 import common from './common.wgsl?raw';

@@ -1,7 +1,8 @@
 // What falls and splashes in the wood's air (rainfall.wgsl), and the mist that lies on its ground (lying.wgsl).
 // Where each drop is, its shader tells from its number and the second alone; the light then lights them all alike,
 // and they are laid over the frame. What an event lets go, a fire, a stone that falls, is told in numbers instead (Happens.ts).
-import { Specks, TEXTURE, along, unit, type GpuBuffer, type GpuTexture, type Kit, type Light, type Vapour } from '../../../packages/render/light/index.ts';
+import { TEXTURE, type GpuBuffer, type GpuTexture, type Kit } from '../../../packages/render/detail/index.ts';
+import { Specks, along, unit, type Light, type Vapour } from '../../../packages/render/light/index.ts';
 import type { Place, PlaceView } from './Place.ts';
 import type { Things } from './Things.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';

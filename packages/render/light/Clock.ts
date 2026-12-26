@@ -1,6 +1,7 @@
-// How long each kind of pass takes on the GPU, as the GPU tells it. A tool switches it on (`Kit.clock`);
-// else nothing is measured. Passes of one label are counted together.
-import type { Device, Encoder, GpuBuffer } from './Gpu.ts';
+// How long each kind of pass takes on the GPU, as the GPU tells it. A tool switches it on (`Kit.watch`);
+// else nothing is measured. Passes of one label are counted together. A pass is charged what it adds: the GPU begins one
+// while others still run (the corners of what is drawn long before its pixels), and that time is theirs.
+import type { Device, Encoder, GpuBuffer } from '../detail/Gpu.ts';
 
 /** How many passes are timed from one reading to the next: a set holds 4096 stamps, two to a pass. */
 const MOST = 2048;
@@ -26,7 +27,7 @@ export class Clock {
 	}
 
 	/** Has every pass of an encoder timed. */
-	watch( encoder: Encoder ): void {
+	watch( encoder: Encoder ): Encoder {
 
 		const compute = encoder.beginComputePass.bind( encoder ), render = encoder.beginRenderPass.bind( encoder );
 		const timed = ( d: { label?: string } ) => {
@@ -43,6 +44,7 @@ export class Clock {
 		};
 		encoder.beginComputePass = ( d = {} ) => compute( timed( d ) );
 		encoder.beginRenderPass = ( d ) => render( timed( d ) );
+		return encoder;
 
 	}
 
@@ -59,9 +61,12 @@ export class Clock {
 		device.queue.submit( [ encoder.finish() ] );
 		await copy.mapAsync( 1 );
 		const at = new BigUint64Array( copy.getMappedRange() );
+		let last = at[ 0 ];
 		labels.forEach( ( label, i ) => {
 
-			ms[ label ] = ( ms[ label ] ?? 0 ) + Number( at[ i * 2 + 1 ] - at[ i * 2 ] ) / 1e6;
+			const from = at[ i * 2 ] > last ? at[ i * 2 ] : last, to = at[ i * 2 + 1 ];
+			ms[ label ] = ( ms[ label ] ?? 0 ) + ( to > from ? Number( to - from ) / 1e6 : 0 );
+			if ( to > last ) last = to;
 			passes[ label ] = ( passes[ label ] ?? 0 ) + 1;
 
 		} );

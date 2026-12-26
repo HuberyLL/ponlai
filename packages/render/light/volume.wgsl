@@ -20,7 +20,6 @@ const HIGH_ = 2u;     // the light high things send; w: how much of the view the
 const BELOW = 3u;     // the light from below; w: how much of the ground is hidden
 const WHOLE = 4u;     // the light all things send from everywhere, without the sky; w of the first term: how much of the sun is seen there
 const ALL = 5u;       // and with it, for the mist; w: what part of the sky is seen, fitted to the upper half alone
-const PARTS = 6u;
 
 /** Where the levels stand (levels.wgsl), each a window that glides over a grid fixed in the world. */
 struct Volume {

@@ -10,14 +10,16 @@ struct Block { cells: Fitted, white: vec3f, ahead: f32 }
 @group( 0 ) @binding( 3 ) var cells: texture_3d<f32>;    // x: how thick each is
 @group( 0 ) @binding( 4 ) var out: texture_storage_3d<rgba16float, write>;
 
+/** What the wind moves counts as at rest here (lamps.wgsl). */
+fn blownAt( q: vec3f ) -> vec3f { return vec3f( 0 ); }
+
 /** How many ways to the lamps each cell follows in a frame. */
 const WAYS = 3u;
 
 fn sentOn( i: u32, p: vec3f, d: vec3f ) -> vec3f {
 
-	let to = lampFrom( i, p ) - p;
-	let far = max( length( to ), 1e-3 );
-	return lampLight( i, p, 0 ) * ( leftAfter( far ) * turnedBy( dot( d, to / far ), block.ahead ) );
+	let shed = lampSheds( i, p, vec3f( 0 ), 0 );
+	return shed.light * ( leftAfter( shed.far ) * turnedBy( dot( d, shed.toward ), block.ahead ) );
 
 }
 
@@ -57,7 +59,7 @@ fn sentOn( i: u32, p: vec3f, d: vec3f ) -> vec3f {
 			if ( parts[ k ] <= 0 ) { continue; }
 			let i = lampNth( list.x + k );
 			let spot = chances( id + 32, airy.x * WAYS + j );
-			light += sentOn( i, p, d ) * ( lampOpen( i, p, vec4f( 0 ), false, spot.xy, chances( id + 33, airy.x * WAYS + j ) ) / parts[ k ] );
+			light += sentOn( i, p, d ) * ( lampOpen( i, p, vec3f( 0 ), vec4f( 0 ), false, spot.xy, chances( id + 33, airy.x * WAYS + j ) ) / parts[ k ] );
 
 		}
 		light *= whole / f32( WAYS );

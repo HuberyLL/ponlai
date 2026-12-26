@@ -295,10 +295,17 @@ const FILM_SHINE = 0.3;       // water's: an index of 1.33
 
 @fragment fn fs( i: Corner, @builtin( front_facing ) front: bool ) -> Thing {
 
+	return painting( i, front, cross( dpdy( i.place ), dpdx( i.place ) ), Steps( mat2x3f( dpdx( i.place ), dpdy( i.place ) ), mat2x2f( dpdx( i.uv ), dpdy( i.uv ) ) ) );
+
+}
+
+/** What a pixel shows of a thing. `front`: it sees its face; `plane`: across its triangle, to either side; `step`: from this pixel to the next. */
+fn painting( i: Corner, front: bool, plane: vec3f, step: Steps ) -> Thing {
+
 	let m = materials[ i.material ];
 	// (a thin leaf is seen from both sides: it faces whoever looks at it)
 	let side = select( - 1.0, 1.0, front );
-	var flat_ = normalize( cross( dpdy( i.place ), dpdx( i.place ) ) );
+	var flat_ = normalize( plane );
 	flat_ *= select( - 1.0, 1.0, dot( flat_, eye.at.xyz - i.place ) > 0 );
 	if ( i.place.y < eye.ahead.w ) { discard; }
 	// (what wears away is thin and dark, or glows, along the edge of what is left)
@@ -311,7 +318,6 @@ const FILM_SHINE = 0.3;       // water's: an index of 1.33
 		edge = smoothstep( 0.06, 0.0, left );
 
 	}
-	let step = Steps( mat2x3f( dpdx( i.place ), dpdy( i.place ) ), mat2x2f( dpdx( i.uv ), dpdy( i.uv ) ) );
 	var paint = Paint( m.front, m.through, select( m.matt, m.gloss, front ), m.shine, m.waxy, normalize( i.normal ) * side, vec3f( 0 ) );
 	let what = u32( skins[ i.material ].ages[ 0 ].w );
 	if ( what == LEAFY || what == STEM ) { paint = painted( i.material, i, paint.normal, front, step ); }

@@ -15,6 +15,9 @@
 // the ground, among grass and moss, therefore has many maps, and each answers for the places round it as it sees.
 // What hangs in the air and is long has a few, and the ways to its places are followed as to a torch: else a third of
 // its light would go out at once when a stem comes before one of them.
+//
+// The maps are of things at rest. What the wind has brought before a lamp is looked for where it rests, as the sun's
+// maps are asked (sun.wgsl `aside`). Whoever asks says how far the wind moves what rests at a place, `blownAt`.
 
 /** `top`: how much of its light goes straight up or down, against what goes to a side; `light`: what it
  * brings to a card a metre off to the side, as in `Map`; `apart`: how far the next place of the same flame
@@ -56,18 +59,15 @@ fn lampAlong( i: u32, d: vec3f ) -> f32 {
 
 }
 
-/** Where on it its light comes from, as a place sees it: a flame is many places already. */
-fn lampFrom( i: u32, p: vec3f ) -> vec3f { return lampAt( i ); }
-fn lampAmid( i: u32, p: vec3f, n: vec3f, kind: u32 ) -> vec3f { return vec3f( 0 ); }     // (nothing stands among flames)
-
-/** What one of them brings to a card that faces it, nothing standing between. */
-fn lampLight( i: u32, p: vec3f, kind: u32 ) -> vec3f {
+/** What one of them brings to a thing there that faces `n`, nothing standing between; nothing stands among flames. */
+fn lampSheds( i: u32, p: vec3f, n: vec3f, kind: u32 ) -> Shed {
 
 	let own = lamps.all[ i ];
-	let v = p - own.at;
+	let to = own.at - p;
+	let metres = length( to );
 	// (within a flame it is as bright as the flame, however near the next place)
-	let far = max( length( v ), own.apart );
-	return own.light * ( lampAlong( i, v / far ) / ( far * far ) );
+	let far = max( metres, own.apart );
+	return Shed( to / max( metres, 1e-3 ), max( metres, 1e-3 ), own.light * ( lampAlong( i, to / far ) / ( far * far ) ), vec3f( 0 ), vec3f( 0 ) );
 
 }
 
@@ -110,7 +110,10 @@ fn standsBefore( own: LampEye, thick: bool, q: vec3f, v: vec3f, g: vec4f, shake:
 
 }
 
-/** Whether the way from a place to a lamp is open: 1 or 0. `g`: the place's own surface (common.wgsl `surface`), all nought in
+/** So near the place that asks, metres, things move as it does itself. */
+const AS_ONE = 0.3;
+
+/** Whether the way from a place to a lamp is open: 1 or 0. `by`: how far the wind has moved the place from where it rests; `g`: its own surface as it rests (common.wgsl `surface`), all nought in
  * the air; `amid`: whether it is one of many small things that fill the air round it, a tree's leaves (that is of use
  * to glows.wgsl alone); `spot`: chance, which spot of the lamp is asked; `shake`: chance too, which draws the maps' texels
  * soft and the stretches of a way as one.
@@ -118,12 +121,21 @@ fn standsBefore( own: LampEye, thick: bool, q: vec3f, v: vec3f, g: vec4f, shake:
  * What stands near a flame hides other things from a spot than from the eye, a hand off or, in what is long, an arm.
  * So where a flame hangs in the air, the map is read where the way itself runs, stretch by stretch; and
  * what it shows there is in the way if it stands as far from the eye as that stretch. */
-fn lampOpen( i: u32, p: vec3f, g: vec4f, amid: bool, spot: vec2f, shake: vec3f ) -> f32 {
+fn lampOpen( i: u32, p: vec3f, by: vec3f, g: vec4f, amid: bool, spot: vec2f, shake: vec3f ) -> f32 {
 
 	let place = lamps.all[ i ];
 	let own = lamps.eyes[ place.eye ];
 	let v = p - own.at;
-	if ( own.follows == 0 ) { return select( 0.0, 1.0, min( standsBefore( own, false, v, v, g, shake.xy ), standsBefore( own, true, v, v, g, shake.xy ) ) == ENDLESS ); }
+	if ( own.follows == 0 ) {
+
+		if ( standsBefore( own, true, v, v, g, shake.xy ) < ENDLESS ) { return 0; }
+		// (what is thin has moved: first how far off it stands, then where that rests)
+		let there = standsBefore( own, false, v, v - by, g, shake.xy );
+		let part = select( 0.5, min( there / max( length( v ), 1e-3 ), 1 ), there < ENDLESS );
+		let off = mix( by, blownAt( own.at + v * part ), min( length( v ) * ( 1 - part ) / AS_ONE, 1 ) );
+		return select( 0.0, 1.0, standsBefore( own, false, v * part - off, v - by, g, shake.xy ) == ENDLESS );
+
+	}
 	let ahead = normalize( place.at - p );
 	let u = normalize( cross( select( vec3f( 0, 1, 0 ), vec3f( 1, 0, 0 ), abs( ahead.y ) > 0.99 ), ahead ) );
 	let turn = spot.y * 2 * PI;
@@ -141,10 +153,12 @@ fn lampOpen( i: u32, p: vec3f, g: vec4f, amid: bool, spot: vec2f, shake: vec3f )
 		let q = v + way * mix( from_, to, shake.z );
 		let near = length( v + way * clamp( closest, from_, to ) );
 		let most = max( off, next );
+		let blown = mix( by, blownAt( own.at + q ), min( length( q - v ) / AS_ONE, 1 ) );
 		for ( var s = 0u; s < 2; s ++ ) {
 
 			// (what it shows is the side toward the lamp: the thing goes on behind it)
-			let shown = standsBefore( own, s == 1, q, v, g, shake.xy );
+			let thick = s == 1;
+			let shown = standsBefore( own, thick, select( q - blown, q, thick ), select( v - by, v, thick ), g, shake.xy );
 			if ( shown < most + 0.003 && shown > near - 0.25 * ( most - near ) ) { return 0; }
 
 		}

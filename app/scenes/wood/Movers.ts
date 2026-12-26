@@ -1,7 +1,8 @@
 // What of the place moves as it is told, picture by picture: a tree that falls. The light in the wood does not know
 // of it yet (its maps and its cells hold what stands still); what comes straight from the sun is kept off by it as
 // by the pieces that fly about (packages/render/effects/).
-import { BUFFER, type GpuBuffer, type Kit, type Vec } from '../../../packages/render/light/index.ts';
+import { BUFFER, type GpuBuffer, type Kit } from '../../../packages/render/detail/index.ts';
+import type { Vec } from '../../../packages/render/light/index.ts';
 import type { Beside } from '../../../packages/render/effects/index.ts';
 import type { Place } from './Place.ts';
 

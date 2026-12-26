@@ -1,6 +1,6 @@
 // A great light far off, a moon many degrees wide: maps of everything in many directions over its disc, and
 // the bindings a shader asks them with (moon.wgsl).
-import type { Bindings, GpuBuffer, Kit } from './Gpu.ts';
+import type { Bindings, GpuBuffer, Kit } from '../detail/Gpu.ts';
 import { discDirections, type Vec } from './Directions.ts';
 import { EVERYTHING, Maps, type Casters, type Level } from './Maps.ts';
 import type { Beam, Beams } from './Sunlight.ts';

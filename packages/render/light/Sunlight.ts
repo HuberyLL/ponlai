@@ -1,5 +1,5 @@
 // The sun, or a moon as small: its maps, its dapples, and the bindings a shader asks them with (sun.wgsl).
-import type { Bindings, GpuBuffer, Kit } from './Gpu.ts';
+import type { Bindings, GpuBuffer, Kit } from '../detail/Gpu.ts';
 import { Dapples } from './Dapples.ts';
 import { discDirections, type Vec } from './Directions.ts';
 import { Maps, type Casters, type Level } from './Maps.ts';

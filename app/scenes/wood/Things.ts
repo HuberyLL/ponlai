@@ -1,6 +1,8 @@
 // The wood seen by a camera: one drawing of everything into what each pixel shows, without light.
-import { EVERYTHING, TEXTURE, along, cross, unit, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type Plane, type RenderStep, type Vec } from '../../../packages/render/light/index.ts';
+import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderStep } from '../../../packages/render/detail/index.ts';
+import { EVERYTHING, along, cross, unit, type Plane, type Vec } from '../../../packages/render/light/index.ts';
 import type { DrawList, Place, PlaceView } from './Place.ts';
+import { Sight, type Look } from './Sight.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import mistCode from '../../../packages/render/light/mist.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
@@ -8,6 +10,9 @@ import rain from '../../../packages/render/light/rain.wgsl?raw';
 import weather from './weather.wgsl?raw';
 import worn from '../../../packages/render/effects/worn.wgsl?raw';
 import wood from './wood.wgsl?raw';
+import format from '../../../packages/render/detail/format.wgsl?raw';
+import finely from './finely.wgsl?raw';
+import sight from './sight.wgsl?raw';
 import flame from './flame.wgsl?raw';
 import addflames from './addflames.wgsl?raw';
 
@@ -27,6 +32,10 @@ export class Things {
 	private readonly step: RenderStep;
 	private readonly numbers = new Float32Array( 36 );
 	private seen: DrawList | null = null;
+	/** most of it, where the place is cut for the detail system and all heights are shown */
+	private sight: Sight | null = null;
+	private fine: Omit<Look, 'toClip'> | null = null;
+	private readonly painting: RenderStep;
 	/** the flames alone, before they are added; made when any burn */
 	private flames: GpuTexture | null = null;
 
@@ -40,11 +49,9 @@ export class Things {
 		this.kind = kit.texture( 'things kind', 'rgba8uint', size, usage );
 		this.glow = kit.texture( 'things glow', 'r32uint', size, usage );
 		this.eye = kit.uniform( 'eye', this.numbers );
-		this.step = kit.render( 'things', common + volume + place.sway.code + rain + weather + worn + wood, {
-			buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' },
-			targets: this.shown.map( ( t ) => ( { format: t.format } ) ),
-			depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },
-		} );
+		const code = [ common, volume, place.sway.code, rain, weather, worn, wood ], targets = this.shown.map( ( t ) => ( { format: t.format } ) );
+		this.step = kit.render( 'things', code, { buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' }, targets, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		this.painting = kit.render( 'things, pixel by pixel', [ ...code, format, finely, sight ], { vertex: 'whole', fragment: 'asked', targets, depth: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'always' } } );
 
 	}
 
@@ -72,26 +79,38 @@ export class Things {
 
 		}
 		this.kit.device.queue.writeBuffer( this.eye, 0, numbers );
-		this.seen = this.place.list( planes, EVERYTHING, undefined, 'eye' );
+		// (what is mirrored in water ends at its height, which the detail system does not know)
+		const { place: { fine } } = this;
+		this.fine = fine && above === BOTTOM ? { eye: e, planes, near: NEAR, high: t, wide: a } : null;
+		if ( fine && this.fine ) this.sight ??= new Sight( fine, this.place, width, height );
+		this.seen = this.place.list( planes, EVERYTHING, this.fine ? 'left' : undefined, 'eye' );
 
 	}
 
 	/** Draws the frame, its picture shifted by so many pixels; `more`: what else is there just now. */
 	draw( shiftX = 0, shiftY = 0, more: readonly Pick<DrawList, 'instances' | 'draws'>[] = [] ): void {
 
-		const { kit, numbers } = this;
+		const { kit, numbers, place, sight, fine } = this;
 		numbers.set( [ 2 * shiftX / this.width, 2 * shiftY / this.height, shiftX, shiftY ], 32 );
 		kit.device.queue.writeBuffer( this.eye, 0, numbers );
 		kit.submit( 'things', ( encoder ) => {
 
-			const clear = { r: 0, g: 0, b: 0, a: 0 };
+			const clear = { r: 0, g: 0, b: 0, a: 0 }, drawn = sight && fine;
+			if ( drawn ) sight.draw( encoder, this.depth, { ...fine, toClip: Array.from( { length: 16 }, ( _, k ) => numbers[ k ] + ( k % 4 < 2 ? numbers[ 32 + k % 4 ] * numbers[ k - k % 4 + 3 ] : 0 ) ) } );
 			const pass = encoder.beginRenderPass( {
 				label: 'things',
 				colorAttachments: this.shown.map( ( t ) => ( { view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: clear } ) ),
-				depthStencilAttachment: { view: this.depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0 },
+				depthStencilAttachment: { view: this.depth.createView(), depthLoadOp: drawn ? 'load' : 'clear', depthStoreOp: 'store', depthClearValue: 0 },
 			} );
-			this.step.set( pass, { eye: this.eye, materials: this.place.materials, ...this.place.paints, ...this.place.sway.bindings, ...this.place.weather.bindings } );
-			for ( const list of [ this.seen!, ...more ] ) this.place.draw( pass, list, true );
+			const bindings = { eye: this.eye, materials: place.materials, ...place.paints, ...place.sway.bindings, ...place.weather.bindings };
+			if ( drawn ) {
+
+				this.painting.set( pass, { ...bindings, ...sight.bindings, shown: place.shining4 } );
+				pass.draw( 3 );
+
+			}
+			this.step.set( pass, bindings );
+			for ( const list of [ this.seen!, ...more ] ) place.draw( pass, list, true );
 			pass.end();
 
 		} );
@@ -120,10 +139,14 @@ export class Things {
 	destroy(): void {
 
 		this.flames?.destroy();
+		this.sight?.destroy();
 		for ( const t of [ this.depth, ...this.shown ] ) t.destroy();
 		this.eye.destroy();
 
 	}
+
+	/** How much the detail system drew of the last picture; an error where it had no room for it. */
+	async count(): Promise<{ blocks: number; places: number; triangles: number } | undefined> { return this.sight?.count(); }
 
 	get triangles(): number {
 

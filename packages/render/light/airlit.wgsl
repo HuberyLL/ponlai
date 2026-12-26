@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, sun.wgsl, probes.wgsl, speck.wgsl
+// needs: common.wgsl, still.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, sun.wgsl, probes.wgsl, speck.wgsl
 // The sun and the sky on what is in the air and too small to have sides of its own: a drop, a mote, a tuft of
 // down. It turns light as the mist does, by the same sum, only each kind so far ahead as it is its way.
 // (Of a field without mist nothing is known: it needs some, however thin.)

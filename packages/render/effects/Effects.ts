@@ -5,7 +5,7 @@
 // grains and drops become specks, larger pieces copies of the scene's meshes, dust and smoke clouds. The light
 // lights them like all else. An energy that a shape holds runs over it in threads and veils (Held.ts, Threads.ts),
 // and lights what is round it.
-import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass } from '../light/Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass } from '../detail/Gpu.ts';
 import { cross, unit, type Vec } from '../light/Directions.ts';
 import type { Lamp } from '../light/Lamps.ts';
 import type { Light, Seen, Vapour } from '../light/Light.ts';

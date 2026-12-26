@@ -3,7 +3,8 @@
 // Eisenberg and Moses, From Flutter to Tumble, 1998), goes with the wind, lands, lies there and is lost in the litter.
 //
 // They are drawn with the wood's own things and lit with them; only no map of the light knows of them.
-import { BUFFER, cross, unit, type GpuBuffer, type Kit, type Vec } from '../../../packages/render/light/index.ts';
+import { BUFFER, type GpuBuffer, type Kit } from '../../../packages/render/detail/index.ts';
+import { cross, unit, type Vec } from '../../../packages/render/light/index.ts';
 import type { DrawList, Place, PlaceView } from './Place.ts';
 
 /** How many there are at the most; the room they fall in, which goes with the camera, metres; how high they begin; and how long each has from one fall to the next, seconds. */

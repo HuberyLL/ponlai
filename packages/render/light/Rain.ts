@@ -1,7 +1,7 @@
 // What the rain meets on its way down, as the shaders ask it (rain.wgsl): two maps along the way it falls,
 // of things as they rest. What lies open gets wet, what lies under a stone stays dry, drops end where
 // they land.
-import type { Bindings, Kit } from './Gpu.ts';
+import type { Bindings, Kit } from '../detail/Gpu.ts';
 import type { Vec } from './Directions.ts';
 import { Maps, type Casters } from './Maps.ts';
 

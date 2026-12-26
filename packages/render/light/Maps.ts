@@ -8,10 +8,11 @@
 // Each map has a middle of its own, and goes after the camera by whole texels: so what stays in it falls on the
 // same texels as before, and no shadow's edge crawls. A map that need not be drawn for every picture may lag
 // behind the others: whoever asks a place asks each map whether it reaches there.
-import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuTexture, type Kit, type RenderPass, type RenderStep } from '../detail/Gpu.ts';
 import { dot, frameOf, type Vec } from './Directions.ts';
 import common from './common.wgsl?raw';
 import depth from './depth.wgsl?raw';
+import rest from './restdepth.wgsl?raw';
 import still from './still.wgsl?raw';
 
 /** A half space: a sphere is out of it when a x + b y + c z + d < - radius. */
@@ -24,6 +25,21 @@ export const EVERYTHING: Which = [ 'low', 'firm', 'high', 'ground' ];
 export interface Sway { code: string; bindings: Bindings }
 export const STILL: Sway = { code: still, bindings: {} };
 
+/** One map as `Fine` is told of it: its half spaces, the way to the light, how far from where it is may a surface be drawn, metres, and its numbers u, v and d (common.wgsl `Map`), twelve;
+ * its layer, and some layer that still holds an older map with that one's numbers: of about the same things, seen from about there. Null where there is none. */
+export interface FineMap { planes: readonly Plane[]; toward: Vec; flat: number; numbers: readonly number[]; layer: number; past: { layer: number; numbers: readonly number[] } | null }
+
+/** Casters that a system of their own draws, for each map as fine as it can tell and no finer, and hardly any that others hide from the light (packages/render/detail/). A few
+ * maps go together: first what the older maps do not hide is found, and drawn; then what these themselves still show of the rest. */
+export interface Fine {
+	/** how many maps may go together */
+	readonly together: number;
+	begin( encoder: Encoder, depth: GpuTexture, maps: readonly FineMap[], which: Which ): void;
+	finish( encoder: Encoder ): void;
+	/** Draws what was found for the k-th of them; `code` says where its corners go (restdepth.wgsl), from its own bindings and `kinds`, what each of its materials is. */
+	draw( pass: RenderPass, k: number, go: 1 | 2, code: string, bindings: Bindings ): void;
+}
+
 /** What casts shade. */
 export interface Casters<List extends { instances: GpuBuffer } = { instances: GpuBuffer }> {
 	/** the vertex buffers: the place at location 0, the rows of its matrix at 2 to 4, the material's number at 5 */
@@ -34,8 +50,10 @@ export interface Casters<List extends { instances: GpuBuffer } = { instances: Gp
 	readonly sway?: Sway;
 	/** the box all of it stands in */
 	readonly bounds: { lo: Vec; hi: Vec };
-	/** what reaches into all the half spaces, and a little of what stands round it; the buffer stays the casters' own. `thick`: of that the thick things alone (common.wgsl's kinds), or all but those */
-	list( planes: readonly Plane[], which: Which, thick?: boolean ): List;
+	/** most of them, for the maps of things at rest */
+	readonly fine?: Fine | null;
+	/** what reaches into all the half spaces, and a little of what stands round it; the buffer stays the casters' own. `some`: of that the thick things alone (common.wgsl's kinds), all but those, or what `fine` does not draw */
+	list( planes: readonly Plane[], which: Which, some?: 'thick' | 'thin' | 'left' ): List;
 	draw( pass: RenderPass, list: List ): void;
 }
 
@@ -68,9 +86,13 @@ export interface MapsOptions {
 	over?: number;
 	/** so far may a map lag behind the camera, over how far it reaches */
 	slack?: number;
+	/** so far from where it is may a surface be drawn, over how wide a texel is */
+	coarse?: number;
 }
 
-const FLOATS = 24, STRIDE = 256, SLACK = 0.02;
+const FLOATS = 24, LIGHT = 16, STRIDE = 256, SLACK = 0.02;
+/** Where the corners go of what `fine` draws. */
+const FINELY = common + rest;
 /** So little may a direction have turned for its texels to turn with it, radians. */
 const TURNED = 0.035;
 
@@ -102,6 +124,13 @@ export class Maps {
 	/** in which direction and round which middle each map was drawn last, and which are to be drawn now */
 	private stands: { d: Vec; c: Vec }[] = [];
 	private due: number[] = [];
+	/** as what each layer was drawn last (common.wgsl `Map`), and the layer that was drawn last of all */
+	private readonly shows: ( readonly number[] )[] = [];
+	private latest = - 1;
+	private readonly told: ( readonly number[] )[] = [];
+	/** what the shaders are told of all of them, close together and one by one */
+	private readonly packed: Float32Array;
+	private readonly spread: Float32Array;
 	/** how far each layer reaches, how high a slab its receivers fill and how far that goes under the middle, and which direction it is drawn along: level by level, then those beyond */
 	private readonly kept: readonly { reach: number; high: number; deep: number; i: number }[];
 
@@ -111,6 +140,8 @@ export class Maps {
 		this.kept = [ ...levels.flatMap( ( level ) => Array.from( { length: count }, ( _, i ) => kept( level, i ) ) ), ...beyond.map( ( level ) => kept( level, 0 ) ) ];
 		this.layers = this.kept.length;
 		this.depth = kit.texture( label, 'depth16unorm', [ size, size, this.layers ], TEXTURE.TARGET | TEXTURE.SAMPLED );
+		this.packed = new Float32Array( this.layers * FLOATS );
+		this.spread = new Float32Array( this.layers * STRIDE / 4 );
 		this.numbers = kit.buffer( `${ label } numbers`, this.layers * FLOATS * 4 );
 		this.each = kit.buffer( `${ label } numbers, one by one`, this.layers * STRIDE, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.step = kit.render( label, common + depth, { fragment: null, buffers: [ ...casters.layout ], primitive: { cullMode: 'none' }, depth: { format: 'depth16unorm', depthWriteEnabled: true, depthCompare: 'less' } } );
@@ -134,11 +165,17 @@ export class Maps {
 		const due = most === Infinity ? wanted : wanted.filter( ( { lags } ) => lags > 1 ).sort( ( a, b ) => b.lags - a.lags ).filter( ( { lags }, n ) => n < most || lags === Infinity );
 		for ( const { layer, d, c } of due ) stands[ layer ] = { d, c };
 		this.due = due.map( ( { layer } ) => layer ).sort( ( a, b ) => a - b );
-		const packed = new Float32Array( this.layers * FLOATS ), spread = new Float32Array( this.layers * STRIDE / 4 );
-		this.kept.forEach( ( { reach, high, i }, layer ) => {
+		const { packed, spread } = this;
+		this.kept.forEach( ( { i }, layer ) => {
 
-			if ( ! stands[ layer ] ) return;
-			const { d, c } = stands[ layer ], { u, v } = frameOf( d ), half = halfOf( d, reach, high ), flat = Math.hypot( d[ 0 ], d[ 2 ] );
+			if ( ! this.told[ layer ] || only !== undefined && Math.floor( layer / count ) !== only ) return;
+			packed.set( light[ i ], layer * FLOATS + LIGHT );
+			spread.set( light[ i ], layer * STRIDE / 4 + LIGHT );
+
+		} );
+		for ( const { layer, d, c } of due ) {
+
+			const { reach, high, i } = this.kept[ layer ], { u, v } = frameOf( d ), half = halfOf( d, reach, high ), flat = Math.hypot( d[ 0 ], d[ 2 ] );
 			const along = [ lo, hi ].flatMap( ( a ) => [ lo, hi ].flatMap( ( b ) => [ lo, hi ].map( ( e ) => dot( d, [ a[ 0 ], b[ 1 ], e[ 2 ] ] ) ) ) );
 			const deepest = reach * flat + high / 2 * d[ 1 ], near = Math.min( Math.max( ...along ) + 0.1, dot( d, c ) + deepest + over ), far = Math.max( Math.min( ...along ), dot( d, c ) - deepest - 1 ), range = near - far;
 			// (two surfaces must differ by more than a rough one rises within a texel, or it shades itself. Leaves
@@ -153,11 +190,12 @@ export class Maps {
 				...light[ i ], 0,
 				2 * half[ 0 ] ** 2 / size / range, 2 * half[ 1 ] ** 2 / size / range, apart / range, ( rough - apart ) / range,
 			];
+			this.told[ layer ] = numbers;
 			packed.set( numbers, layer * FLOATS );
 			spread.set( numbers, layer * STRIDE / 4 );
 			this.planes[ layer ] = ( [ [ u, half[ 0 ] ], [ v, half[ 1 ] ] ] as const ).flatMap( ( [ axis, h ] ) => [ 1, - 1 ].map( ( s ): Plane => [ s * axis[ 0 ], s * axis[ 1 ], s * axis[ 2 ], h - s * dot( axis, c ) ] ) );
 
-		} );
+		}
 		this.kit.device.queue.writeBuffer( this.numbers, 0, packed );
 		this.kit.device.queue.writeBuffer( this.each, 0, spread );
 		return this.due.length;
@@ -181,30 +219,67 @@ export class Maps {
 	/** Draws the maps that are to be drawn. `together`: the directions lie so close that what one of a level sees serves them all. */
 	draw( together = false ): void {
 
-		const { count, which, label } = this.options;
-		let list: { instances: GpuBuffer } | null = null, level = - 1;
-		for ( const layer of this.due ) {
+		const { count } = this.options, { due, shows, casters: { fine } } = this;
+		if ( ! fine ) {
 
-			// (a single map of its own each, farther out)
-			const own = layer < this.options.levels.length * count ? Math.floor( layer / count ) : layer;
-			if ( ! together || own !== level || ! list ) {
+			let list: { instances: GpuBuffer } | null = null, level = - 1;
+			for ( const layer of due ) {
 
-				list = this.casters.list( together ? this.planes[ layer ].map( ( p ): Plane => [ p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ] + 0.4 ] ) : this.planes[ layer ], which );
-				level = own;
+				// (a single map of its own each, farther out)
+				const own = layer < this.options.levels.length * count ? Math.floor( layer / count ) : layer;
+				if ( ! together || own !== level || ! list ) {
+
+					list = this.casters.list( together ? this.planes[ layer ].map( ( p ): Plane => [ p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ] + 0.4 ] ) : this.planes[ layer ], this.options.which );
+					level = own;
+
+				}
+				this.kit.submit( this.options.label, ( encoder ) => this.pass( encoder, layer, 'clear', list ) );
 
 			}
-			const drawn = list;
-			this.kit.submit( label, ( encoder ) => {
 
-				const pass = encoder.beginRenderPass( { label, colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 } } );
-				this.step.set( pass, { map: { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 }, materials: this.casters.materials } );
-				this.casters.draw( pass, drawn );
-				pass.end();
+		} else {
 
-			} );
+			// (a layer without an older map goes by the last one drawn, so it waits for that; the first of all has nothing to go by)
+			const old = due.filter( ( layer ) => shows[ layer ] ), some: number[][] = due.filter( ( layer ) => ! shows[ layer ] ).map( ( layer ) => [ layer ] );
+			for ( let n = 0; n < old.length; n += fine.together ) some.push( old.slice( n, n + fine.together ) );
+			for ( const layers of some ) this.finely( fine, layers );
 
 		}
 		this.due = [];
+
+	}
+
+	/** Draws a few maps with what `fine` has, and the rest as ever. */
+	private finely( fine: Fine, layers: readonly number[] ): void {
+
+		const { which, label, size, coarse = 1 } = this.options, { shows, told, latest } = this;
+		const maps = layers.map( ( layer ): FineMap => ( { planes: this.planes[ layer ], toward: this.stands[ layer ].d, flat: coarse * 2 * this.kept[ layer ].reach / size, numbers: told[ layer ], layer, past: shows[ layer ] ? { layer, numbers: shows[ layer ] } : latest >= 0 ? { layer: latest, numbers: shows[ latest ] } : null } ) );
+		const lists = layers.map( ( layer ) => this.casters.list( this.planes[ layer ], which, 'left' ) );
+		this.kit.submit( label, ( encoder ) => {
+
+			fine.begin( encoder, this.depth, maps, which );
+			layers.forEach( ( layer, k ) => this.pass( encoder, layer, 'clear', lists[ k ], ( pass, bindings ) => fine.draw( pass, k, 1, FINELY, bindings ) ) );
+			fine.finish( encoder );
+			layers.forEach( ( layer, k ) => this.pass( encoder, layer, 'load', null, ( pass, bindings ) => fine.draw( pass, k, 2, FINELY, bindings ) ) );
+
+		} );
+		for ( const layer of layers ) shows[ layer ] = told[ layer ];
+		this.latest = layers.at( - 1 )!;
+
+	}
+
+	private pass( encoder: Encoder, layer: number, load: 'clear' | 'load', list: { instances: GpuBuffer } | null, more?: ( pass: RenderPass, bindings: Bindings ) => void ): void {
+
+		const map = { buffer: this.each, offset: layer * STRIDE, size: FLOATS * 4 };
+		const pass = encoder.beginRenderPass( { label: this.options.label, colorAttachments: [], depthStencilAttachment: { view: this.depth.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ), depthLoadOp: load, depthStoreOp: 'store', depthClearValue: 1 } } );
+		if ( list ) {
+
+			this.step.set( pass, { map, materials: this.casters.materials } );
+			this.casters.draw( pass, list );
+
+		}
+		more?.( pass, { map } );
+		pass.end();
 
 	}
 

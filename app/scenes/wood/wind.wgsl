@@ -129,7 +129,7 @@ fn rested( place: vec3f, faces: vec3f, kind: u32 ) -> Swayed {
 
 }
 
-fn stirs() -> bool { return wind.strength > 0; }
+fn swaying() -> bool { return wind.strength > 0; }
 fn stirred( rest: vec3f, kind: u32 ) -> vec3f { return swayAt( rest, vec3f( 0 ), kind & ( HIGH | FIRM ) ).by; }
 
 /** Plants wax and wane by themselves, slowly, each a little after its neighbour; light runs through water in waves. */

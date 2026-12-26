@@ -5,15 +5,17 @@
 @group( 0 ) @binding( 1 ) var<storage, read_write> specks: array<Speck>;
 @group( 0 ) @binding( 2 ) var<uniform> airy: vec4u;
 
+/** What the wind moves counts as at rest here (lamps.wgsl). */
+fn blownAt( q: vec3f ) -> vec3f { return vec3f( 0 ); }
+
 /** How many ways to the lamps each follows in a frame. */
 const WAYS = 2u;
 
 /** What one of them sends on to the eye, nothing standing between; `d`: along which it is seen. */
 fn sentOn( i: u32, p: vec3f, d: vec3f, ahead: f32 ) -> vec3f {
 
-	let to = lampFrom( i, p ) - p;
-	let far = max( length( to ), 1e-3 );
-	return lampLight( i, p, 0 ) * ( leftAfter( far ) * turnedBy( dot( d, to / far ), ahead ) );
+	let shed = lampSheds( i, p, vec3f( 0 ), 0 );
+	return shed.light * ( leftAfter( shed.far ) * turnedBy( dot( d, shed.toward ), ahead ) );
 
 }
 
@@ -51,7 +53,7 @@ fn sentOn( i: u32, p: vec3f, d: vec3f, ahead: f32 ) -> vec3f {
 		}
 		if ( parts[ k ] <= 0 ) { continue; }
 		let i = lampNth( list.x + k );
-		let open = lampOpen( i, p, vec4f( 0 ), false, chances( vec3u( s.turn, 32, 7 ), airy.x * WAYS + j ).xy, chances( vec3u( s.turn, 33, 7 ), airy.x * WAYS + j ) );
+		let open = lampOpen( i, p, vec3f( 0 ), vec4f( 0 ), false, chances( vec3u( s.turn, 32, 7 ), airy.x * WAYS + j ).xy, chances( vec3u( s.turn, 33, 7 ), airy.x * WAYS + j ) );
 		light += sentOn( i, p, d, s.ahead ) * ( open / parts[ k ] );
 
 	}

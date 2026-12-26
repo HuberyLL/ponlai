@@ -5,15 +5,17 @@
 @group( 0 ) @binding( 0 ) var<uniform> here: Patch;
 @group( 0 ) @binding( 1 ) var straight: texture_storage_2d_array<rgba16float, write>;
 
+/** What the wind moves counts as at rest here (lamps.wgsl). */
+fn blownAt( q: vec3f ) -> vec3f { return vec3f( 0 ); }
+
 /** How many ways to the lamps each spot follows. */
 const WAYS = 4u;
 
 /** What the ground gets of a lamp, nothing standing between. */
 fn falling( i: u32, p: vec3f, n: vec3f ) -> vec3f {
 
-	let to = lampFrom( i, p ) - p;
-	let far = length( to );
-	return lampAmid( i, p, n, GROUND ) + lampLight( i, p, GROUND ) * ( max( dot( n, to ) / max( far, 1e-3 ), 0 ) * leftAfter( far ) );
+	let shed = lampSheds( i, p, n, GROUND );
+	return shed.front + shed.light * ( max( dot( n, shed.toward ), 0 ) * leftAfter( shed.far ) );
 
 }
 
@@ -54,7 +56,7 @@ fn falling( i: u32, p: vec3f, n: vec3f ) -> vec3f {
 			}
 			if ( parts[ k ] <= 0 ) { continue; }
 			let i = lampNth( list.x + k );
-			light += falling( i, p, n ) * ( whole / ( parts[ k ] * f32( WAYS ) ) * lampOpen( i, p, vec4f( n, WIDE ), false, chances( vec3u( kept, here.layer + 32 ), s * WAYS + j ).xy, chances( vec3u( kept, here.layer + 64 ), s * WAYS + j ) ) );
+			light += falling( i, p, n ) * ( whole / ( parts[ k ] * f32( WAYS ) ) * lampOpen( i, p, vec3f( 0 ), vec4f( n, WIDE ), false, chances( vec3u( kept, here.layer + 32 ), s * WAYS + j ).xy, chances( vec3u( kept, here.layer + 64 ), s * WAYS + j ) ) );
 
 		}
 

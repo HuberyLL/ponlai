@@ -4,9 +4,11 @@
 // differs between the two pictures is the light. It holds the meshes, where each stands, one plain
 // colour for each material, points strewn evenly over every mesh (what the light's volume is made
 // from) and the cameras.
-import { BUFFER, CARPET, TEXTURE, copyAt, glossShare, glowingAs, type Bindings, type Glow, type GpuBuffer, type GpuTexture, type Kit, type Lamp, type Plane, type RenderPass, type Strewn, type Stuff, type Sway, type Vec, type Which } from '../../../packages/render/light/index.ts';
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../../packages/render/detail/index.ts';
+import { CARPET, copyAt, glossShare, glowingAs, type SmallLight, type Lamp, type Plane, type Strewn, type Stuff, type Sway, type Vec, type Which } from '../../../packages/render/light/index.ts';
 import type { View, Wear } from '../../../packages/render/effects/index.ts';
 import { Copies } from './Copies.ts';
+import { Fine } from './Fine.ts';
 import { danced, heightNow, type Draught, type Flame } from './Flames.ts';
 import { Weather, type Pools } from './Weather.ts';
 import wind from './wind.wgsl?raw';
@@ -19,7 +21,7 @@ type Pictures = { size: number; layers: number };
 /** `glow`: the light each of its corners gives of itself, three numbers each; `of`: whose light that is; `lights`: the same as a few small lights;
  * `seen`: what the eye sees of a plant's own light, with what its parts turn back of one another's */
 interface PlaceMesh { name: string; material: number; big: boolean; position: Slice; normal: Slice; index: Slice; points: Slice; /** so closely are these strewn that they serve cells of this size, metres (Volume.ts `Strewn`); a tenth by default */ finest?: number; box: number[]; area: number; glow?: Slice; seen?: Slice; /** a flame's own look, corner by corner, over what it sends */ burns?: Slice; of?: Glowing; lights?: PlaceGlow[]; /** two half floats and four bytes a corner, for its skin */ uv?: Slice; tone?: Slice }
-type PlaceGlow = Omit<Glow, 'kind' | 'copy' | 'parts'> & { parts?: PlaceGlow[] };
+type PlaceGlow = Omit<SmallLight, 'kind' | 'copy' | 'parts'> & { parts?: PlaceGlow[] };
 /** What glows as a carpet over the ground, all its many things together: its small lights as they lie. */
 interface PlaceCarpet { of: Glowing; lights: PlaceGlow[] }
 /** `only`: the hours it stands there, always by default; `but`: those at which it does not; `sees`: who sees it, if not both: the eye, or the maps and
@@ -37,6 +39,8 @@ export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMa
 interface Net { lines: number[]; high: ( i: number, j: number ) => number }
 
 /** What is to be drawn: runs of the rows in a buffer, which belongs to whoever made the list. */
+/** Groups that were chosen, by their numbers, and which of their meshes. */
+type Chosen = readonly { group: number; meshes: readonly number[] }[];
 export interface DrawList { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[]; triangles: number }
 
 const ROW = 48;
@@ -86,6 +90,8 @@ export class Place implements Stuff<DrawList> {
 	readonly bounds: { lo: Vec; hi: Vec };
 	private readonly geometry: { from: number; buffer: GpuBuffer }[];
 	readonly materials: GpuBuffer;
+	/** what stands there at every hour, as the detail system draws it for the maps */
+	fine: Fine | null = null;
 	/** the points strewn over the meshes, one mesh after another, without the ground's */
 	readonly points: GpuBuffer;
 	readonly sway: Sway;
@@ -110,13 +116,20 @@ export class Place implements Stuff<DrawList> {
 	private draught: Draught | null = null;
 	private readonly firstPoint: number[] = [];
 	private state: State = 'gloss';
+	private bare?: Vec;     // the ground's colour, as it is painted now
 	private hour: string | null = null;
 	/** how much of each light shines now; nothing: none */
 	private shining: Partial<Record<Glowing, number>> = {};
+	/** the ground's lowest and highest place */
+	readonly floor: [ number, number ];
+	/** what was found to stand there, by what was asked for */
+	private readonly chosen = new Map<string, Chosen>();
 	/** the small lights of all that glows now, and what that is */
-	private glowing: { of: string; glows: readonly Glow[] } = { of: '', glows: [] };
+	private glowing: { of: string; glows: readonly SmallLight[] } = { of: '', glows: [] };
 	/** what each material sends to the eye, over what its corners say */
 	private readonly shows: GpuBuffer;
+	/** the same with four numbers each (sight.wgsl) */
+	readonly shining4: GpuBuffer;
 	/** and corners that give none */
 	private readonly dark: GpuBuffer;
 	/** the materials' numbers in order, read at a stride of 0: one number for a whole draw */
@@ -205,9 +218,12 @@ export class Place implements Stuff<DrawList> {
 		const { square, heights } = this.heights( this.about );
 		this.air = kit.uniform( 'wind', Float32Array.from( [ 1, 0, 0, 0, ...square, 0, 0, 0, 0, 0, ...heights ] ) );
 		this.sway = { code: wind, bindings: { wind: this.air } };
+		const ground = file.meshes.filter( ( m ) => m.name === 'ground' ).map( ( m ) => m.box );
+		this.floor = [ Math.min( ...ground.map( ( b ) => b[ 1 ] ) ), Math.max( ...ground.map( ( b ) => b[ 4 ] ) ) ];
 		const side = ( pick: ( ...n: number[] ) => number, from: number ) => [ 0, 1, 2 ].map( ( a ) => pick( ...file.groups.map( ( g ) => g.box[ from + a ] ) ) ) as unknown as Vec;
 		this.bounds = { lo: side( Math.min, 0 ), hi: side( Math.max, 3 ) };
 		this.shows = kit.buffer( 'what materials show of their own light', file.materials.length * 12, BUFFER.VERTEX | BUFFER.COPY_DST );
+		this.shining4 = kit.uniform( 'what materials show, four by four', new Float32Array( 1024 ) );
 		this.dance = kit.uniform( 'dance', new Float32Array( 4 + FLAMES * 8 ) );
 		this.weather = new Weather( kit, this, file.pools, pools );
 		this.tips = { count: file.tips ?? 0, at: kit.filled( 'tips', tips ? new Float32Array( tips ) : new Float32Array( 4 ) ) };
@@ -219,7 +235,9 @@ export class Place implements Stuff<DrawList> {
 
 		const bytes = ( name: string ) => fetch( `${ address }place/${ name }.bin` ).then( ( r ) => r.arrayBuffer() );
 		const [ file, data ] = await Promise.all( [ fetch( `${ address }place/place.json` ).then( ( r ) => r.json() as Promise<PlaceFile> ), bytes( 'place' ) ] );
-		return new Place( kit, file, data, file.sheets ? await bytes( 'sheets' ) : null, file.grains ? await bytes( 'grains' ) : null, file.pools ? await bytes( 'pools' ) : null, file.tips ? await bytes( 'tips' ) : null, Object.fromEntries( await Promise.all( Object.keys( file.elsewhere ?? {} ).map( async ( name ) => [ name, await bytes( name ) ] as const ) ) ) );
+		const place = new Place( kit, file, data, file.sheets ? await bytes( 'sheets' ) : null, file.grains ? await bytes( 'grains' ) : null, file.pools ? await bytes( 'pools' ) : null, file.tips ? await bytes( 'tips' ) : null, Object.fromEntries( await Promise.all( Object.keys( file.elsewhere ?? {} ).map( async ( name ) => [ name, await bytes( name ) ] as const ) ) ) );
+		place.fine = await Fine.load( kit, address, place.kinds );
+		return place;
 
 	}
 
@@ -368,7 +386,7 @@ export class Place implements Stuff<DrawList> {
 	}
 
 	/** Lights what gives light of its own at that hour, those named; hands back the flames among them, and what glows. */
-	kindle( wanted: ( of: Glowing ) => boolean ): { lamps: readonly Lamp[]; glows: readonly Glow[] } {
+	kindle( wanted: ( of: Glowing ) => boolean ): { lamps: readonly Lamp[]; glows: readonly SmallLight[] } {
 
 		const { file: { fire, torches = [], glows, shown = {}, materials, meshes }, hour } = this, strong = ( of: Glowing ) => wanted( of ) ? ( hour === GLOWS ? glows?.[ of ] ?? 0 : of === 'fire' ? 1 : 0 ) : 0;
 		this.shining = { fire: hour ? strong( 'fire' ) : 0, torches: torches.length > 0 ? strong( 'torches' ) : 0, plants: strong( 'plants' ), water: strong( 'water' ) };
@@ -380,6 +398,7 @@ export class Place implements Stuff<DrawList> {
 
 		} );
 		this.kit.device.queue.writeBuffer( this.shows, 0, shows );
+		this.kit.device.queue.writeBuffer( this.shining4, 0, Float32Array.from( { length: materials.length * 4 }, ( _, i ) => i % 4 < 3 ? shows[ ( i >> 2 ) * 3 + i % 4 ] : 0 ) );
 		// (a fire burns among its logs, and each part of it looks out through other gaps; a torch's flame stands free on its pole, and its middle sees what all of it sees)
 		const { draught } = this, burning = ( name: string ) => this.standing( meshes.findIndex( ( m ) => m.name === name ) );
 		const lamp = ( { places, light, top }: PlaceFire, much: number, flame: Flame, eyes: number ): Lamp => ( {
@@ -412,9 +431,9 @@ export class Place implements Stuff<DrawList> {
 	}
 
 	/** The small lights of all that glows now, the same ones as long as that does not change. */
-	private glows(): readonly Glow[] {
+	private glows(): readonly SmallLight[] {
 
-		const { file, hour, shining } = this, of = `${ hour } ${ shining.plants } ${ shining.water }`, glows: Glow[] = [];
+		const { file, hour, shining } = this, of = `${ hour } ${ shining.plants } ${ shining.water }`, glows: SmallLight[] = [];
 		if ( of === this.glowing.of ) return this.glowing.glows;
 		file.groups.forEach( ( group, i ) => {
 
@@ -434,7 +453,7 @@ export class Place implements Stuff<DrawList> {
 	}
 
 	/** All that glows now. */
-	get shown(): readonly Glow[] { return this.glowing.glows; }
+	get shown(): readonly SmallLight[] { return this.glowing.glows; }
 
 	/** The fire's foot, its hot top now, how wide it is, and what its hottest bits send to the eye; null where none burns. */
 	embers(): { foot: Vec; at: Vec; wide: number; light: Vec } | null {
@@ -452,39 +471,41 @@ export class Place implements Stuff<DrawList> {
 
 	}
 
+	/** Whether its things wear their real skins, with the holes some leaves have. */
+	get real(): boolean { return this.state === 'real'; }
+
 	paint( state: State ): void {
 
 		this.state = state;
+		this.bare = undefined;
 		this.kit.device.queue.writeBuffer( this.materials, 0, this.colours( state ) );
 		this.kit.device.queue.writeBuffer( this.skins, 0, this.painted( state ) );
 
 	}
 
-	get floor(): [ number, number ] {
-
-		const boxes = this.file.meshes.filter( ( m ) => m.name === 'ground' ).map( ( m ) => m.box );
-		return [ Math.min( ...boxes.map( ( b ) => b[ 1 ] ) ), Math.max( ...boxes.map( ( b ) => b[ 4 ] ) ) ];
-
-	}
-
 	get soil(): Vec {
 
+		// (asked in every picture; it is another only when all is painted anew)
+		if ( this.bare ) return this.bare;
 		const i = this.file.materials.findIndex( ( m ) => m.name === 'soil' );
 		// (colour and gloss together, as common.wgsl `turnedBack`)
 		const m = this.colours( this.state ).subarray( i * 12, i * 12 + 12 );
-		return [ 0, 1, 2 ].map( ( c ) => m[ c ] + ( m[ 10 ] - m[ c ] ) * m[ 11 ] ) as unknown as Vec;
+		return this.bare = [ 0, 1, 2 ].map( ( c ) => m[ c ] + ( m[ 10 ] - m[ c ] ) * m[ 11 ] ) as unknown as Vec;
 
 	}
 
-	/** What stands inside all the half spaces, as the maps see it or the eye; flames, which stop no light, are left out. `thick`: the thick things alone, or all but those. */
-	list( planes: readonly Plane[], which: Which, thick?: boolean, sees: Sees = 'maps' ): DrawList {
+	/** What stands inside all the half spaces, as the maps see it or the eye; flames, which stop no light, are left out. `some`: the thick things alone, all but those, or what `fine` does not draw. */
+	list( planes: readonly Plane[], which: Which, some?: 'thick' | 'thin' | 'left', sees: Sees = 'maps' ): DrawList {
 
-		return this.choose( planes, sees, ( mesh ) => {
+		// (the same is asked in every picture: which groups those are is found once)
+		const key = `${ which.join() } ${ some } ${ sees } ${ this.hour }`, had = this.chosen.get( key ) ?? this.choose( sees, ( mesh, { only, but } ) => {
 
 			const { big, name } = this.file.meshes[ mesh ];
-			return ! this.emits( mesh ) && which.includes( name === 'ground' ? 'ground' : big ? 'high' : ( this.kinds[ this.file.meshes[ mesh ].material ] & FIRM ) > 0 ? 'firm' : 'low' );
+			return ! this.emits( mesh ) && ( some !== 'left' || only !== undefined || but !== undefined ) && which.includes( name === 'ground' ? 'ground' : big ? 'high' : ( this.kinds[ this.file.meshes[ mesh ].material ] & FIRM ) > 0 ? 'firm' : 'low' );
 
-		}, ( mesh ) => thick === undefined || thick === ( this.kinds[ this.file.meshes[ mesh ].material ] & THICK ) > 0 );
+		}, ( mesh ) => ( some !== 'thick' && some !== 'thin' ) || ( some === 'thick' ) === ( this.kinds[ this.file.meshes[ mesh ].material ] & THICK ) > 0 );
+		this.chosen.set( key, had );
+		return this.inside( had, planes );
 
 	}
 
@@ -496,29 +517,40 @@ export class Place implements Stuff<DrawList> {
 
 		if ( this.played ) return null;
 
-		const list = this.choose( [], 'eye', ( mesh ) => this.emits( mesh ) !== undefined && ( this.shining[ this.file.materials[ this.file.meshes[ mesh ].material ].name.startsWith( 'torch' ) ? 'torches' : 'fire' ] ?? 0 ) > 0 );
+		const list = this.inside( this.choose( 'eye', ( mesh ) => this.emits( mesh ) !== undefined && ( this.shining[ this.file.materials[ this.file.meshes[ mesh ].material ].name.startsWith( 'torch' ) ? 'torches' : 'fire' ] ?? 0 ) > 0 ), [] );
 		return list.draws.length > 0 ? list : null;
 
 	}
 
-	/** `wanted`: whether a group is, by its first mesh; `parts`: which of its meshes. */
-	private choose( planes: readonly Plane[], sees: Sees, wanted: ( mesh: number ) => boolean, parts: ( mesh: number ) => boolean = () => true ): DrawList {
+	/** Groups that stand there at this hour, and which of their meshes. `wanted`: whether a group is, by its first mesh; `parts`: which of its meshes. */
+	private choose( sees: Sees, wanted: ( mesh: number, group: PlaceGroup ) => boolean, parts: ( mesh: number ) => boolean = () => true ): Chosen {
 
-		const draws: DrawList[ 'draws' ] = [];
+		return this.file.groups.flatMap( ( g, group ) => {
+
+			const meshes = this.stands( g, this.hour ) && ( g.sees ?? sees ) === sees && wanted( g.meshes[ 0 ], g ) ? g.meshes.filter( parts ) : [];
+			return meshes.length > 0 ? [ { group, meshes } ] : [];
+
+		} );
+
+	}
+
+	/** Those of them that stand inside all the half spaces. */
+	private inside( chosen: Chosen, planes: readonly Plane[] ): DrawList {
+
+		const draws: DrawList[ 'draws' ] = [], flat = Float64Array.from( planes.flat() ), runs: number[] = [];
 		let triangles = 0;
-		this.file.groups.forEach( ( g, i ) => {
+		for ( const { group, meshes } of chosen ) {
 
-			if ( ! this.stands( g, this.hour ) || ( g.sees ?? sees ) !== sees || ! wanted( g.meshes[ 0 ] ) || ! g.meshes.some( parts ) ) return;
-			const runs: number[] = [];
-			this.copies[ i ].within( planes, runs );
-			for ( const mesh of g.meshes.filter( parts ) ) for ( let k = 0; k < runs.length; k += 2 ) {
+			runs.length = 0;
+			this.copies[ group ].within( flat, runs );
+			if ( runs.length > 0 ) for ( const mesh of meshes ) for ( let k = 0; k < runs.length; k += 2 ) {
 
-				draws.push( { mesh, first: this.firstRow[ i ] + runs[ k ], count: runs[ k + 1 ] } );
+				draws.push( { mesh, first: this.firstRow[ group ] + runs[ k ], count: runs[ k + 1 ] } );
 				triangles += runs[ k + 1 ] * this.file.meshes[ mesh ].index[ 1 ] / 3;
 
 			}
 
-		} );
+		}
 		return { instances: this.rows, draws, triangles };
 
 	}
@@ -600,7 +632,7 @@ function pictures( kit: Kit, label: string, format: 'rgba8unorm' | 'rg16float', 
 const HERE = Float32Array.of( 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 );
 
 /** A small light of a thing, where the thing stands by the three rows of `m`, so strong. */
-function stood( { at, wide, light, reach, sends: [ even, x, y, z, xy, yz, xz, yy, xxzz ], parts }: PlaceGlow, m: Float32Array, much: number, kind: number, copy = glowingAs( copyAt( m[ 3 ], m[ 11 ] ) ) ): Glow {
+function stood( { at, wide, light, reach, sends: [ even, x, y, z, xy, yz, xz, yy, xxzz ], parts }: PlaceGlow, m: Float32Array, much: number, kind: number, copy = glowingAs( copyAt( m[ 3 ], m[ 11 ] ) ) ): SmallLight {
 
 	const turned = ( v: readonly number[] ) => [ 0, 1, 2 ].map( ( a ) => m[ a * 4 ] * v[ 0 ] + m[ a * 4 + 1 ] * v[ 1 ] + m[ a * 4 + 2 ] * v[ 2 ] ), size = Math.hypot( m[ 0 ], m[ 4 ], m[ 8 ] );
 	// (the last five are one symmetric matrix; it is turned from both sides. The thing is larger by `size`, and its skin by the square of it)

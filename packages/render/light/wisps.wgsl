@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, sun.wgsl, probes.wgsl, vapour.wgsl
+// needs: common.wgsl, still.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, sun.wgsl, probes.wgsl, vapour.wgsl
 // Vapour that drifts, thick here and thin there, lit by the sun and the sky: low mist, smoke. It is laid
 // over a frame's things before the even mist is; the light of fires and lamps on it is added next
 // (haloes.wgsl). It shades itself where it is thick, but nothing else.

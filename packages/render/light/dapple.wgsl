@@ -12,7 +12,7 @@
 // through it to a place this far under it, which is where its readers stand on average (sun.wgsl).
 const UNDER = 5.0;     // metres along the light
 
-struct One { level: u32, first: u32, along: vec2i, spread: f32 }
+struct One { level: u32, first: u32, along: vec2i, spread: f32, row: u32 }     // row: the first of those that are drawn now
 
 @group( 0 ) @binding( 0 ) var<uniform> one: One;
 @group( 0 ) @binding( 1 ) var<storage, read> falls: array<Fall>;
@@ -23,8 +23,9 @@ struct One { level: u32, first: u32, along: vec2i, spread: f32 }
 @group( 0 ) @binding( 6 ) var lands: texture_2d<f32>;
 @group( 0 ) @binding( 7 ) var soft: sampler;
 
-@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) within: vec3u ) {
 
+	let id = within + vec3u( 0, one.row, 0 );
 	let fall = falls[ one.level ];
 	let size = vec2f( textureDimensions( drawn ) );
 	let q = ( vec2f( id.xy ) + 0.5 ) / size * 2 - 1;

@@ -158,6 +158,9 @@ fn mirrors( eta: f32, c: f32 ) -> f32 {
 
 }
 
+/** What a lamp brings to a thing, nothing standing between: which way it lies and how far, metres; what it brings from there to a card that faces it; and what falls on the thing's front and on its back from all round. */
+struct Shed { toward: vec3f, far: f32, light: vec3f, front: vec3f, back: vec3f }
+
 /** How bright a colour is. */
 fn brightness( c: vec3f ) -> f32 { return dot( c, vec3f( 0.2126, 0.7152, 0.0722 ) ); }
 

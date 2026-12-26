@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, floor.wgsl, sun.wgsl, sky.wgsl
+// needs: common.wgsl, still.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, floor.wgsl, sun.wgsl, sky.wgsl
 // What the ground gets straight from the sun and the sky, on a flat map for each level.
 
 @group( 0 ) @binding( 0 ) var<uniform> here: Patch;

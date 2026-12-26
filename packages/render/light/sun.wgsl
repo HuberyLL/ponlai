@@ -130,6 +130,9 @@ fn standsOff( p: vec3f, g: vec4f, level: u32, high: bool, most: f32 ) -> f32 {
 /** So far up the light over the sheet a place reads stand the crowns it tells of, on the whole, metres. */
 const CROWNS_OVER = 4.0;
 
+/** So little of the disc counts as none. */
+const DARK = 0.002;
+
 /** What part of the disc a place sees, 0 to 1. `p`: where the place rests, `by`: how far the wind has moved it from there;
  * `g`: its own surface as it rests (common.wgsl `surface`).
  *
@@ -157,15 +160,32 @@ fn sunSeen( p: vec3f, g: vec4f, by: vec3f ) -> f32 {
 	let next = clamp( 1 - ( first - steps ), 0, 1 );
 	let heights = lowest + fall.up.w * vec2f( first, first + 1 );
 	let known = vec2f( first, first + 1 ) < vec2f( fall.middle.w );
-	var high = p;
-	var near = p;
-	if ( stirs() ) {
+	let up = ( heights.x - p.y ) / toward.y;
+	if ( swaying() ) {
 
-		let up = ( heights.x - p.y ) / toward.y;
-		high += aside( by, p + toward * standsOff( p, g, level, true, up ), HIGH );
-		near += aside( by, p + toward * standsOff( p, g, level, false, 4 ), 0 );
 		let crowns = p + aside( by, p + toward * ( up + CROWNS_OVER ), HIGH );
 		spot = vec2f( dot( fall.u, vec4f( crowns, 1 ) ), dot( fall.v, vec4f( crowns, 1 ) ) );
+
+	}
+	var fallen = vec2f( 1 );
+	for ( var j = 0u; j < 2; j ++ ) {
+
+		if ( known[ j ] ) {
+
+			let which = u32( first ) + j;
+			fallen[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, u32( fall.light.w ) + which / 4, 0 )[ which % 4 ];
+
+		}
+
+	}
+	// (in the crowns' full shade there is nothing left to ask)
+	if ( mix( fallen.x, fallen.y, next ) < DARK ) { return 0; }
+	var high = p;
+	var near = p;
+	if ( swaying() ) {
+
+		high += aside( by, p + toward * standsOff( p, g, level, true, up ), HIGH );
+		near += aside( by, p + toward * standsOff( p, g, level, false, 4 ), 0 );
 
 	}
 	var open = vec2f( 0 );       // how much of the disc is open over each sheet, as these directions see it
@@ -195,17 +215,6 @@ fn sunSeen( p: vec3f, g: vec4f, by: vec3f ) -> f32 {
 
 	}
 	if ( open.x == 0 ) { return sunBeyond( p, g ); }
-	var fallen = vec2f( 1 );
-	for ( var j = 0u; j < 2; j ++ ) {
-
-		if ( known[ j ] ) {
-
-			let which = u32( first ) + j;
-			fallen[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, u32( fall.light.w ) + which / 4, 0 )[ which % 4 ];
-
-		}
-
-	}
 	return mix( fallen.x * lit.x / open.x, fallen.y * lit.y / open.y, next );
 
 }
@@ -220,7 +229,7 @@ fn sunInAir( p: vec3f ) -> f32 {
 		var spot = vec2f( dot( fall.u, vec4f( p, 1 ) ), dot( fall.v, vec4f( p, 1 ) ) );
 		if ( any( abs( spot ) >= vec2f( 0.98 ) ) ) { continue; }
 		let steps = ( p.y - lowestSheet( fall, level, spot ) ) / fall.up.w;
-		if ( stirs() ) {
+		if ( swaying() ) {
 
 			let crowns = p + aside( vec3f( 0 ), p + fall.toward.xyz * ( 0.5 * fall.up.w / fall.toward.y + CROWNS_OVER ), HIGH );
 			spot = vec2f( dot( fall.u, vec4f( crowns, 1 ) ), dot( fall.v, vec4f( crowns, 1 ) ) );

@@ -1,6 +1,7 @@
 // The water that stands in the hollows after rain (pools.wgsl): what it mirrors is drawn and lit like any
 // other picture, by the same light, half as large.
-import { BUFFER, type GpuBuffer, type Kit, type Light } from '../../../packages/render/light/index.ts';
+import { BUFFER, type GpuBuffer, type Kit } from '../../../packages/render/detail/index.ts';
+import type { Light } from '../../../packages/render/light/index.ts';
 import type { Place, PlaceView } from './Place.ts';
 import { Things } from './Things.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
@@ -51,7 +52,7 @@ export class Pools {
 	lay( seen: Things, frame: GpuBuffer, light: Light ): void {
 
 		const { kit, mirror, mirrored, levels, place } = this;
-		kit.computing( 'pools', ( pass ) => kit.compute( 'pools', [ common, mist, weather, pools ].join( '\n' ) ).run( pass, { eye: seen.eye, under: mirror.eye, levels, depth: seen.depth, frame, mirrored, ...light.mist, ...place.weather.bindings }, Math.ceil( this.width / 8 ), Math.ceil( this.tall / 8 ) ) );
+		kit.computing( 'pools', ( pass ) => kit.compute( 'pools', [ common, mist, weather, pools ] ).run( pass, { eye: seen.eye, under: mirror.eye, levels, depth: seen.depth, frame, mirrored, ...light.mist, ...place.weather.bindings }, Math.ceil( this.width / 8 ), Math.ceil( this.tall / 8 ) ) );
 
 	}
 

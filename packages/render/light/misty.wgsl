@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, sun.wgsl
+// needs: common.wgsl, still.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, sun.wgsl
 // How much of the sun or the moon the mist sees, a mean for each probe's room.
 
 @group( 0 ) @binding( 0 ) var<uniform> part: Part;

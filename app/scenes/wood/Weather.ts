@@ -1,6 +1,7 @@
 // The weather the wood stands in, as its shaders read it (weather.wgsl, rain.wgsl): how hard it rains and
 // which way the rain falls, how wet that has left things, and where water stands.
-import { Rain, TEXTURE, unit, type Bindings, type Casters, type GpuBuffer, type GpuTexture, type Kit, type Vec } from '../../../packages/render/light/index.ts';
+import { TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type Kit } from '../../../packages/render/detail/index.ts';
+import { Rain, unit, type Casters, type Vec } from '../../../packages/render/light/index.ts';
 
 /** `hard`: how hard it rains, 0 not at all, 1 a downpour; `ends`: from which second to which that dies out; `wet`: how wet it has left what lies open: up to 0.6 water soaks
  * in, then it stands on things as a film; `shelter`: how much less of that lies under a crown or a leaf; `falls`: which way and
