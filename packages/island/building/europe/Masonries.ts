@@ -13,6 +13,8 @@ const { ashlar, flint, joint, rubble } = EUROPE_STONES, { gothic } = EUROPE_BRIC
 
 /** The stones of a field wall, most of them pale, some brown or grey. */
 const FIELD: Rough = { stone: rubble.stone, colours: [ 0, 0, 0, 1, 1, 2, 2, 2, 3, 4 ].map( ( k ) => rubble.colours[ k ] ), knocked: [ 0.2, 0.26 ], round: 0.022, breaks: 2.4, leans: [ 0.12, 0.42 ] };
+/** What the middle of a thick wall is filled with: whatever broke off while the rest was squared. */
+export const CORE: Rough = { ...FIELD, knocked: [ 0.4, 0.42 ], round: 0.014, breaks: 3.4, leans: [ 0.2, 0.7 ] };
 /** Squared stone as deep as a wall needs it. */
 const SQUARE: Block = { ...ashlar, size: [ 0.46, 0.27, 0.2 ], fine: 0.0018 };
 const RUBBLE: Band = { name: 'field stone', block: { ...ashlar, size: [ 0.2, 0.12, 0.13 ] }, rough: FIELD, bed: rubble.bed, joint: 0.011, back: 0.013, loose: [ 0.006, 0.007, 0.03 ], variants: 26, older: 0.25, stones: { long: [ 0.6, 0.75, 0.95, 1.2, 1.55, 1.9 ], high: [ 0.13, 0.1, 0.155, 0.12, 0.09, 0.14, 0.11 ] }, corners: { block: { ...SQUARE, size: [ 0.44, 0.27, 0.24 ] }, short: 0.24 } };

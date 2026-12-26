@@ -18,7 +18,7 @@ export { type Paint, type Point, type Stroke, doubled, laid, ringed } from './bu
 export type { Carving, Form, Placed } from './building/Form.ts';
 export { Heap } from './building/Heap.ts';
 export { type Nail, type Strap, growHook, growNail, growStrap } from './building/Iron.ts';
-export { type Lashing, type Standing, feel, marksIn, tieCrossing, tieHead } from './building/Lashing.ts';
+export { type Lashing, type Standing, evenLog, feel, marksIn, tieCrossing, tieHead } from './building/Lashing.ts';
 export { type Log, type Shaped, growLog, shapeLog } from './building/Log.ts';
 export { type Mat, weaveMat } from './building/Mat.ts';
 export { type MatWall, matWall } from './building/MatWall.ts';
@@ -53,6 +53,7 @@ export { raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
 export { type Bar, type Bay, type Brackets, type Fill, type Flight, type Floor, type FramePlan, type Post, type Rail, type Roof, type Skeleton, type Wall, bones, framed as frameOf, inBays, married, riseOf, rectangle, ring as ringOf, stacked, together } from './building/plan/Skeleton.ts';
 export { stairs, woundRamp } from './building/plan/Stairs.ts';
+export { type Swelled, type Swelling, swollen } from './building/plan/Swell.ts';
 export { terraced, widened } from './building/plan/Terraces.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
 export { type FaceStone, type Vault, stonesOn, vaultOf } from './building/plan/Vaults.ts';
