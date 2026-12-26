@@ -35,7 +35,7 @@ struct Skin {
 @group( 0 ) @binding( 5 ) var<storage, read> rest: array<vec4f>;		// x, y, spacing, the height of the ground there ( far down where nobody knows it )
 @group( 0 ) @binding( 6 ) var<storage, read> foam: array<vec4f>;		// what drape.wgsl saw at the same points
 @group( 0 ) @binding( 7 ) var<storage, read> lost: array<f32>;
-@group( 0 ) @binding( 8 ) var<storage, read_write> out: array<vec4f>;	// two for each point: place, the slopes' variance left out; velocity, depth ( below nothing far from all water ), the share of the tiles that the picture reads itself
+@group( 0 ) @binding( 8 ) var<storage, read_write> out: array<vec4f>;	// two for each point: place, the slopes' variance left out; nothing twice, for the points carry the slopes too ( surface.wgsl ); depth ( below nothing far from all water ), the share of the tiles that the picture reads itself
 @group( 0 ) @binding( 9 ) var<storage, read> ripples: array<vec2f>;
 
 fn rippled( x: vec2f ) -> f32 {
@@ -154,6 +154,6 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let lump = 0.6 * domes( x, 33u ) + 0.42 * domes( x * 2.375 + vec2f( 0.0, 0.4 * P.time ), 34u ) + 0.2 * domes( x * 5.75 + vec2f( 0.7 * P.time, 0.0 ), 35u );
 	let up = P.thick * f.x * min( f.z, P.most ) + P.lumps * heap * lump;
 	out[ 2u * i ] = vec4f( r.xy + at.xy, at.z + up, left );
-	out[ 2u * i + 1u ] = vec4f( w.zw * near, select( depth, - 1.0, w.y * near < - 0.25 ), fine );
+	out[ 2u * i + 1u ] = vec4f( 0.0, 0.0, select( depth, - 1.0, w.y * near < - 0.25 ), fine );
 
 }

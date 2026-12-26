@@ -1,5 +1,6 @@
-// surface.wgsl: where the water is for each point of a grid laid over the still sea, one point to a pixel or closer. A wave
-// that the grid's spacing cannot carry is left out here and goes into the mirror's roughness instead.
+// surface.wgsl: where the open sea is for each point of a grid laid over the still one. The points tell only of its shape, as far as
+// they are close enough for that: which way the water looks each pixel reads for itself (water.wgsl), so there may be fewer of them than
+// pixels.
 //!use read.wgsl
 
 struct Grid { count: u32, first: u32, a: u32, b: u32 };
@@ -10,7 +11,7 @@ struct Grid { count: u32, first: u32, a: u32, b: u32 };
 @group( 0 ) @binding( 3 ) var slope: texture_2d_array<f32>;
 @group( 0 ) @binding( 4 ) var<storage, read> rest: array<vec4f>;			// x, y, spacing, slack
 @group( 0 ) @binding( 5 ) var<storage, read> lost: array<f32>;				// the slopes' variance left out, by tile and level
-@group( 0 ) @binding( 6 ) var<storage, read_write> out: array<vec4f>;		// position, variance left out; then slopes, area, the share of the tiles that the picture reads itself
+@group( 0 ) @binding( 6 ) var<storage, read_write> out: array<vec4f>;		// position, variance left out; then: the picture reads all of its slopes itself; how high the gusts let the short waves stand; its area; the share of the tiles that no point carries
 
 @compute @workgroup_size( 64 )
 fn main( @builtin( global_invocation_id ) id: vec3u ) {
@@ -54,6 +55,6 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let area = ( 1.0 + slp.z ) * ( 1.0 + slp.w ) - shp.w * shp.w;
 	out[ 2u * i ] = vec4f( r.xy + shp.xy, shp.z, left );
-	out[ 2u * i + 1u ] = vec4f( slp.xy, area, fine );
+	out[ 2u * i + 1u ] = vec4f( 1.0, gust, area, fine );
 
 }

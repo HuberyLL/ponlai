@@ -9,7 +9,7 @@ export interface Shot {
 	camera: Camera;
 	/** the open sea and its moment, seconds; or a shore that the lab has kept, with its own */
 	sea: { waves: WavesOptions; time: number } | { shore: string; look: SurfLook; flying?: FlyingLook };
-	/** the water's points: a fan before the eye, or for a steep look down a plain grid of so many metres */
+	/** the water's points: a fan before the eye, or for a steep look down a plain grid of so many metres. The open sea's tell only of its shape, about one to a pixel; near a shore they carry the ripples too */
 	grid: FanOptions | { step: number };
 	/** how much of each tile the grid carries; one below nothing is read for each pixel */
 	shares: Shares;
@@ -77,7 +77,7 @@ const TORCHES = [ [ - 9.5, 31, 1.7 ], [ - 6.2, 27, 1.9 ], [ - 4.4, 33, 1.6 ], [ 
 export const SHOTS: Readonly<Record<string, Shot>> = {
 	/** a sound that lies almost still, with the stacks that stand round it */
 	mirror: {
-		size: FILM, camera: north( 4.3, 1.94, 35 ), sea: { waves: { weather: WEATHERS.calm, seed: 5 }, time: 40 }, grid: { along: 3.5, across: 1.5, finest: 0.02, longest: 0.15, reach: 340 }, shares: ALL,
+		size: FILM, camera: north( 4.3, 1.94, 35 ), sea: { waves: { weather: WEATHERS.calm, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.02 }, shares: ALL,
 		sky: { name: 'clear', way: 30 }, air: { far: 30000, colour: [ 0.23, 0.51, 0.72 ], height: 0.39, edge: 0.02, hides: 1, veil: [ 1, [ 0.035, 0.16, 0.44 ] ] }, water: SOUND,
 		stones: { stack: [
 			rock( [ - 68, 300, 0 ], [ 1.6, 2, 3.57 ], 20, 1, 0.22, 27 ), rock( [ - 94, 316, 0 ], [ 2, 1.5, 3.91 ], 200, 1, 0.22, 27 ), rock( [ - 4, 312, - 2 ], [ 1.8, 2, 3.23 ], 90, 1, 0.22, 27 ), rock( [ 48, 305, 0 ], [ 2.3, 2.2, 3.74 ], 250, 1, 0.22, 27 ),
@@ -86,27 +86,27 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
 	},
 	/** the open sea from a cliff's height */
 	open: {
-		size: FILM, camera: north( 50, tip( 60, 184 ), 60 ), sea: { waves: { weather: WEATHERS.ocean, seed: 5 }, time: 40 }, grid: { along: 2.5, across: 1.4, finest: 0.01875 }, shares: ALL, whitecaps: { limit: 0.82, shares: [ 1, 1, 0.3, 0, 0 ] },
+		size: FILM, camera: north( 50, tip( 60, 184 ), 60 ), sea: { waves: { weather: WEATHERS.ocean, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.01875 }, shares: ALL, whitecaps: { limit: 0.82, shares: [ 1, 1, 0.3, 0, 0 ] },
 		sky: { name: 'clear', way: 48, height: 33, gain: 0.3 }, air: { far: 9000, colour: [ 0.182, 0.307, 0.502 ], height: 0.13, edge: 0.035, hides: 1, glow: [ 0.815, 1.286, 2.108 ], tight: 8, veil: [ 1, [ 0.153, 0.261, 0.437 ] ] }, water: { ...SEA, deep: [ 0.017, 0.042, 0.062 ] },
 	},
 	/** higher still, against the sun */
 	sunward: {
-		size: FILM, camera: north( 85, tip( 62, 125 ), 62, 7 ), sea: { waves: { weather: { ...WEATHERS.bright, ripple: 0.12, gain: 2 }, seed: 5 }, time: 40 }, grid: { along: 2.5, across: 1.5, finest: 0.03 }, shares: [ 1, 1, 1, - 1, - 1 ], whitecaps: { limit: 0.67, shares: [ 1, 1, 0.5, 0, 0 ] },
+		size: FILM, camera: north( 85, tip( 62, 125 ), 62, 7 ), sea: { waves: { weather: { ...WEATHERS.bright, ripple: 0.12, gain: 2 }, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.03 }, shares: [ 1, 1, 1, - 1, - 1 ], whitecaps: { limit: 0.67, shares: [ 1, 1, 0.5, 0, 0 ] },
 		sky: { name: 'clear', way: 86, height: 37, gain: 0.15 }, air: { far: 25000, colour: [ 0.3, 0.45, 0.75 ], height: 0.04, hides: 0.9, glow: [ 0.3, 0.25, 0.25 ], tight: 8, veil: [ 1, [ 0.09, 0.21, 0.5 ] ] }, water: { ...SEA, deep: [ 0.016, 0.03, 0.052 ] },
 	},
 	/** the open sea on a grey day: no glint anywhere, so that one looks into it */
 	overcast: {
-		size: FILM, camera: north( 17, 27, 55 ), sea: { waves: { weather: WEATHERS.grey, seed: 5 }, time: 40 }, grid: { along: 2.5, across: 1.4, finest: 0.012 }, shares: ALL,
+		size: FILM, camera: north( 17, 27, 55 ), sea: { waves: { weather: WEATHERS.grey, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.012 }, shares: ALL,
 		sky: { name: 'w-overcast', way: 100, gain: 0 }, air: { far: 9000, colour: [ 0.0436, 0.0425, 0.0471 ], glow: [ 0.0105, 0.008, 0.0041 ], tight: 2, height: 0.03, hides: 1 }, water: { ...SEA, deep: [ 0.009, 0.036, 0.04 ] },
 	},
 	/** a gale's sea from a low cliff's height, under rain */
 	gale: {
-		size: FILM, camera: north( 16, tip( 55, 250 ), 55 ), sea: { waves: { weather: WEATHERS.gale, seed: 5 }, time: 40 }, grid: { along: 2.5, across: 1.4, finest: 0.03 }, shares: ALL, whitecaps: { limit: 0.6, shares: [ 1, 1, 0.5, 0, 0 ] },
+		size: FILM, camera: north( 16, tip( 55, 250 ), 55 ), sea: { waves: { weather: WEATHERS.gale, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.03 }, shares: ALL, whitecaps: { limit: 0.6, shares: [ 1, 1, 0.5, 0, 0 ] },
 		sky: { name: 'w-rain', way: 100, gain: 0 }, air: { far: 2500, colour: [ 0.0916, 0.0866, 0.091 ], height: 0.05, hides: 1 }, water: GALE,
 	},
 	/** a lagoon as the sun goes down before one, stacks against the light */
 	sunset: {
-		size: FILM, camera: north( 3.2, tip( 45, 330 ), 45 ), sea: { waves: { weather: WEATHERS.evening, seed: 5 }, time: 40 }, grid: { along: 3.5, across: 1.5, finest: 0.015, longest: 0.15, reach: 340 }, shares: ALL,
+		size: FILM, camera: north( 3.2, tip( 45, 330 ), 45 ), sea: { waves: { weather: WEATHERS.evening, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.015 }, shares: ALL,
 		sky: { name: 'w-sunset', way: 93, height: 5 }, air: { far: 9000, colour: [ 0.0475, 0.0395, 0.0329 ], glow: [ 1.289, 0.708, 0.209 ], tight: 18, height: 0.03, hides: 1 }, water: SOUND,
 		stones: { stack: [
 			rock( [ - 98, 330, 0 ], [ 1.8, 1.7, 2.6 ], 20, 0.3, 0.3, 27 ), rock( [ - 58, 420, 0 ], [ 1.6, 1.5, 1.5 ], 200, 0.3, 0.3, 27 ), rock( [ 66, 350, - 2 ], [ 1.9, 2, 2.9 ], 90, 0.3, 0.3, 27 ), rock( [ 118, 330, 0 ], [ 2.3, 2.2, 3.4 ], 250, 0.3, 0.3, 27 ), rock( [ 40, 240, 0 ], [ 1, 0.8, 0.3 ], 40, 0.3, 0.3 ),
@@ -114,22 +114,22 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
 	},
 	/** the open sea under a great moon */
 	moonlit: {
-		size: SCREEN, camera: north( 14, - 4.6, 75 ), sea: { waves: { weather: WEATHERS.night, seed: 5 }, time: 40 }, grid: { along: 2.5, across: 1.4, finest: 0.012 }, shares: ALL,
+		size: SCREEN, camera: north( 14, - 4.6, 75 ), sea: { waves: { weather: WEATHERS.night, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.012 }, shares: ALL,
 		sky: { name: 'w-great-moon', way: 90 }, air: { far: 20000, colour: [ 0.0025, 0.0027, 0.0037 ], glow: [ 0.0239, 0.0199, 0.0185 ], tight: 2, height: 0.02, hides: 1 }, water: { ...SEA, deep: [ 0.012, 0.036, 0.058 ] },
 	},
 	/** a fresh wind on the open sea: its foam in streaks and old nets, small waves all over the backs of the large ones */
 	whitecaps: {
-		size: FILM, camera: north( 26, 27, 52, 8 ), sea: { waves: { weather: WEATHERS.fresh, seed: 5 }, time: 40 }, grid: { along: 2.5, across: 1.4, finest: 0.015 }, shares: [ 1, 1, 1, - 1, - 1 ], whitecaps: { limit: 0.66, shares: [ 1, 1, 0.5, 0, 0 ] },
+		size: FILM, camera: north( 26, 27, 52, 8 ), sea: { waves: { weather: WEATHERS.fresh, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.015 }, shares: [ 1, 1, 1, - 1, - 1 ], whitecaps: { limit: 0.66, shares: [ 1, 1, 0.5, 0, 0 ] },
 		sky: { name: 'clear', way: 124, height: 42, gain: 0.25 }, air: { far: 9000, colour: [ 0.182, 0.307, 0.502 ], height: 0.13, edge: 0.035, hides: 1 }, water: { ...SEA, deep: [ 0.014, 0.05, 0.095 ] },
 	},
 	/** a swell seen from the water, long and round, without foam */
 	swell: {
-		size: FILM, camera: north( 2.5, tip( 45, 150 ), 45 ), sea: { waves: { weather: WEATHERS.rolling, seed: 5 }, time: 40 }, grid: { along: 4, across: 1.5, finest: 0.006 }, shares: ALL,
+		size: FILM, camera: north( 2.5, tip( 45, 150 ), 45 ), sea: { waves: { weather: WEATHERS.rolling, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.006 }, shares: ALL,
 		sky: { name: 'w-cloudy-day', way: 230 }, air: CLOUDY, water: { ...SEA, deep: [ 0.014, 0.04, 0.062 ] },
 	},
 	/** the low sun ahead, from as near as a swimmer: white where it stands, the near waves black-green */
 	sunnear: {
-		size: FILM, camera: north( 1.3, tip( 50, 190 ), 50 ), sea: { waves: { weather: WEATHERS.night, seed: 8 }, time: 40 }, grid: { along: 4, across: 1.5, finest: 0.006 }, shares: ALL,
+		size: FILM, camera: north( 1.3, tip( 50, 190 ), 50 ), sea: { waves: { weather: WEATHERS.night, seed: 8 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.006 }, shares: ALL,
 		sky: { name: 'low', way: 84, height: 17 }, air: LOW, water: { ...SEA, deep: [ 0.009, 0.03, 0.034 ] },
 	},
 	/** two boats and a whale's back on the open sea, and what they leave in it */
@@ -144,23 +144,23 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
 	},
 	/** the open sea from straight above, the sun behind: single points of light in strings along the waves */
 	glints: {
-		size: FILM, camera: { at: [ 0, 0, 42 ], to: [ 0, 14, 0 ], fov: 50 }, sea: { waves: { weather: { ...WEATHERS.grey, ripple: 0.06, swell: [ 1.1, 5, 60 * D, 8 ] }, seed: 5 }, time: 40 }, grid: { step: 0.02 }, shares: [ 1, 1, 1, 1, - 1 ],
+		size: FILM, camera: { at: [ 0, 0, 42 ], to: [ 0, 14, 0 ], fov: 50 }, sea: { waves: { weather: { ...WEATHERS.grey, ripple: 0.06, swell: [ 1.1, 5, 60 * D, 8 ] }, seed: 5 }, time: 40 }, grid: { step: 0.03 }, shares: [ 1, 1, 1, 1, - 1 ],
 		sky: { name: 'clear', way: 160, height: 66, gain: 0.3 }, air: BARE, water: { ...SEA, deep: [ 0.003, 0.014, 0.024 ] },
 	},
 	/** clear water over pale sand, from a few metres up */
 	shallow: {
-		size: FILM, camera: north( 6.4, 50, 45 ), sea: { waves: { weather: WEATHERS.lagoon, seed: 5 }, time: 40 }, grid: { along: 2, across: 1.5, finest: 0.0075 }, shares: ALL, bed: { name: 'shallow', size: 1.6, blur: 0.007 },
+		size: FILM, camera: north( 6.4, 50, 45 ), sea: { waves: { weather: WEATHERS.lagoon, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.0075 }, shares: ALL, bed: { name: 'shallow', size: 1.6, blur: 0.007 },
 		sky: { name: 'noon', way: 320 }, air: BARE, water: REEF,
 	},
 	/** shallows at night whose ground shines: the light comes up through the ripples, the water itself is black */
 	glowing: {
-		size: FILM, camera: { at: [ 0, 20, 3.4 ], to: [ 0, 120, - 23.4 ], fov: 52 }, sea: { waves: { weather: { ...WEATHERS.evening, ripple: 0.09, gain: 1.4 }, seed: 5 }, time: 40 }, grid: { along: 2.5, across: 1.4, finest: 0.008 }, shares: ALL, bed: { name: 'bay', size: 2, blur: 0.1 }, vines: [ 0.27, 0.46, 4.5, 0.17 ],
+		size: FILM, camera: { at: [ 0, 20, 3.4 ], to: [ 0, 120, - 23.4 ], fov: 52 }, sea: { waves: { weather: { ...WEATHERS.evening, ripple: 0.09, gain: 1.4 }, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.008 }, shares: ALL, bed: { name: 'bay', size: 2, blur: 0.1 }, vines: [ 0.27, 0.46, 4.5, 0.17 ],
 		sky: { name: 'w-great-moon', way: 250 }, air: { far: 20000, colour: [ 0.0025, 0.0027, 0.0037 ], height: 0.02, hides: 1 }, water: { ...REEF, deep: [ 0.006, 0.03, 0.04 ] },
 		stones: { stack: [ rock( [ - 7, 44, - 1.5 ], [ 0.12, 0.12, 0.42 ], 20, 1, 0.3 ), rock( [ 6.5, 37, - 1.5 ], [ 0.13, 0.12, 0.42 ], 140, 1, 0.3 ), rock( [ 15, 53, - 1.5 ], [ 0.2, 0.2, 0.5 ], 60, 1, 0.3 ), rock( [ - 19, 60, - 1.5 ], [ 0.24, 0.2, 0.6 ], 250, 1, 0.3 ), rock( [ 1, 72, - 1.5 ], [ 0.25, 0.3, 0.6 ], 300, 1, 0.3 ) ], crag: [ rock( [ 0, 105, - 3 ], [ 6, 1, 0.7 ], 0, 1, 0.3 ) ] },
 	},
 	/** torches on a dark shore, and each one's broken line in the water */
 	fires: {
-		size: FILM, camera: north( 1.6, 4.6, 40 ), sea: { waves: { weather: { ...WEATHERS.evening, ripple: 0.07, gain: 1.2 }, seed: 5 }, time: 40 }, grid: { along: 3, across: 1.4, finest: 0.006 }, shares: ALL,
+		size: FILM, camera: north( 1.6, 4.6, 40 ), sea: { waves: { weather: { ...WEATHERS.evening, ripple: 0.07, gain: 1.2 }, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.006 }, shares: ALL,
 		sky: { name: 'w-great-moon', way: 250 }, air: { far: 20000, colour: [ 0.0025, 0.0027, 0.0037 ], height: 0.02, hides: 1 }, water: { ...REEF, deep: [ 0.006, 0.03, 0.04 ] },
 		stones: {
 			crag: [ rock( [ 6, 95, - 1 ], [ 4, 1, 0.16 ], 0, 1, 0.5 ) ],
@@ -169,12 +169,12 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
 	},
 	/** coral through the water, from no height: the ripples cut it into pieces and leave it its colours; farther off the sky lies over it */
 	coral: {
-		size: FILM, camera: north( 8, 34, 58 ), sea: { waves: { weather: { ...WEATHERS.inside, wind: 4, ripple: 0.14, gain: 1.1, patch: 12, gust: 0.5 }, seed: 5 }, time: 40 }, grid: { along: 2, across: 1.5, finest: 0.01 }, shares: ALL, bed: { name: 'coral', size: 2, blur: 0.02 },
+		size: FILM, camera: north( 8, 34, 58 ), sea: { waves: { weather: { ...WEATHERS.inside, wind: 4, ripple: 0.14, gain: 1.1, patch: 12, gust: 0.5 }, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.01 }, shares: ALL, bed: { name: 'coral', size: 2, blur: 0.02 },
 		sky: { name: 'clear', way: 215, height: 58 }, air: BARE, water: { ...REEF, absorb: [ 0.18, 0.075, 0.045 ], deep: [ 0.008, 0.055, 0.066 ] },
 	},
 	/** a lagoon from high up, the sun ahead: a shelf of sand, a deep basin, reef between */
 	lagoon: {
-		size: FILM, camera: north( 72, 22, 55 ), sea: { waves: { weather: { ...WEATHERS.inside, ripple: 0.06, gain: 1.2 }, seed: 5 }, time: 40 }, grid: { along: 2, across: 1.4, finest: 0.03 }, shares: [ 1, 1, 1, - 1, - 1 ], bed: { name: 'lagoon', size: 2, blur: 0.04 }, shaded: [ - 230, 40, 230, 460 ],
+		size: FILM, camera: north( 72, 22, 55 ), sea: { waves: { weather: { ...WEATHERS.inside, ripple: 0.06, gain: 1.2 }, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.03 }, shares: [ 1, 1, 1, - 1, - 1 ], bed: { name: 'lagoon', size: 2, blur: 0.04 }, shaded: [ - 230, 40, 230, 460 ],
 		sky: { name: 'noon', way: 80, height: 50 }, air: { far: 12000, ...OVER_REEF }, water: { ...REEF, deep: [ 0.03, 0.105, 0.125 ] },
 		stones: { stack: [
 			rock( [ - 43, 212, - 4 ], [ 0.75, 0.75, 1.15 ], 20, 1, 0.7, 27 ), rock( [ - 4, 252, - 4 ], [ 1.6, 1.4, 1.9 ], 200, 1, 0.7, 27 ), rock( [ 40, 246, - 8 ], [ 2, 1.8, 2.1 ], 90, 1, 0.7, 27 ), rock( [ 96, 240, - 9 ], [ 1.2, 0.9, 0.4 ], 250, 1.2, 0.7 ), rock( [ 122, 252, - 9 ], [ 1.6, 0.9, 0.36 ], 30, 1.2, 0.7 ),
@@ -184,22 +184,22 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
 	},
 	/** a calm lagoon from a swimmer's height above it, over three metres of water: the ripples dark, the water between them lit from below */
 	calm: {
-		size: FILM, camera: { at: [ - 90, 90, 2.4 ], to: [ - 90, 190, 2.4 - 100 * Math.tan( tip( 40, 190 ) * D ) ], fov: 40 }, sea: { waves: { weather: { ...WEATHERS.lagoon, ripple: 0.16, narrow: 0.8, gain: 1.1, gust: 0.6, patch: 9 }, seed: 5 }, time: 40 }, grid: { along: 3.5, across: 1.5, finest: 0.006 }, shares: ALL, bed: { name: 'lagoon', size: 2, blur: 0.04 },
+		size: FILM, camera: { at: [ - 90, 90, 2.4 ], to: [ - 90, 190, 2.4 - 100 * Math.tan( tip( 40, 190 ) * D ) ], fov: 40 }, sea: { waves: { weather: { ...WEATHERS.lagoon, ripple: 0.16, narrow: 0.8, gain: 1.1, gust: 0.6, patch: 9 }, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.006 }, shares: ALL, bed: { name: 'lagoon', size: 2, blur: 0.04 },
 		sky: { name: 'clear', way: 210 }, air: { far: 9000, colour: [ 0.5465, 0.7093, 0.8266 ], glow: [ 1.4732, 1.5308, 1.4402 ], tight: 3, height: 0.04, hides: 1 }, water: { ...REEF, deep: [ 0.016, 0.082, 0.118 ] },
 	},
 	/** the same from a flier's height, against the sun: points of light over sand and reef */
 	glitter: {
-		size: FILM, camera: { at: [ 74, 200, 17 ], to: [ 74, 234, - 3 ], fov: 45 }, sea: { waves: { weather: { ...WEATHERS.inside, ripple: 0.3, gain: 2 }, seed: 5 }, time: 40 }, grid: { along: 2.5, across: 1.5, finest: 0.012 }, shares: ALL, bed: { name: 'lagoon', size: 2, blur: 0.04 },
+		size: FILM, camera: { at: [ 74, 200, 17 ], to: [ 74, 234, - 3 ], fov: 45 }, sea: { waves: { weather: { ...WEATHERS.inside, ripple: 0.3, gain: 2 }, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.012 }, shares: ALL, bed: { name: 'lagoon', size: 2, blur: 0.04 },
 		sky: { name: 'noon', way: 86, height: 52 }, air: { far: 12000, ...OVER_REEF }, water: { ...REEF, deep: [ 0.03, 0.105, 0.125 ] },
 	},
 	/** the edge of a reef flat from straight above, from white sand to the deep */
 	flat: {
-		size: FILM, camera: { at: [ - 18, 176, 78 ], to: [ - 18, 184, 0 ], fov: 52 }, sea: { waves: { weather: { ...WEATHERS.inside, ripple: 0.2, gain: 1.2 }, seed: 5 }, time: 40 }, grid: { step: 0.035 }, shares: [ 1, 1, 1, 1, - 1 ], bed: { name: 'lagoon', size: 2, blur: 0.04 },
+		size: FILM, camera: { at: [ - 18, 176, 78 ], to: [ - 18, 184, 0 ], fov: 52 }, sea: { waves: { weather: { ...WEATHERS.inside, ripple: 0.2, gain: 1.2 }, seed: 5 }, time: 40 }, grid: { step: 0.0525 }, shares: [ 1, 1, 1, 1, - 1 ], bed: { name: 'lagoon', size: 2, blur: 0.04 },
 		sky: { name: 'noon', way: 60, height: 62 }, air: BARE, water: { ...REEF, deep: [ 0.03, 0.105, 0.125 ] },
 	},
 	/** from a sand bank under a foot of water out to a turquoise bowl with rocks in it */
 	bay: {
-		size: FILM, camera: north( 25, 21, 50 ), sea: { waves: { weather: { ...WEATHERS.bay, ripple: 0.06, gain: 0.8 }, seed: 5 }, time: 40 }, grid: { along: 2.5, across: 1.5, finest: 0.03 }, shares: [ 1, 1, 1, 1, - 1 ], bed: { name: 'bay', size: 2, blur: 0.1 }, shaded: [ - 80, 0, 80, 150 ],
+		size: FILM, camera: north( 25, 21, 50 ), sea: { waves: { weather: { ...WEATHERS.bay, ripple: 0.06, gain: 0.8 }, seed: 5 }, time: 40 }, grid: { along: 1.25, across: 0.75, finest: 0.03 }, shares: [ 1, 1, 1, 1, - 1 ], bed: { name: 'bay', size: 2, blur: 0.1 }, shaded: [ - 80, 0, 80, 150 ],
 		sky: { name: 'noon', way: 160 }, air: { far: 6000, ...OVER_REEF }, water: REEF,
 		stones: Object.fromEntries( [ 0, 1, 2 ].map( ( i ) => [ `boulder${ i }`, BAY_STONES.filter( ( _, k ) => k % 3 === i ).map( ( [ x, y, z, width, tall, turn ] ) => rock( [ x, y, z ], [ width, width * 0.8, tall ], turn, 0, 1.5 ) ) ] ) ),
 	},

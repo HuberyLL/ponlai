@@ -1,6 +1,7 @@
 // sunlit.wgsl: the light on things in the water: the sun's net (net.wgsl), the sky's (depths.wgsl) and the shade that stones over the water throw into it.
 // A shader that uses it binds the numbers as `W`, the pictures as `net`, `depths` and `shade`, a sampler as `smooth_round`, and what veiled.wgsl asks for.
 //!use common.wgsl
+//!use blended.wgsl
 //!use fresnel.wgsl
 //!use veiled.wgsl
 
@@ -29,34 +30,28 @@ fn net_wide( x: vec2f, wide: f32 ) -> vec3f {
 	let l = i32( level );
 	let a = net_spline( x, l );
 	let b = net_spline( x, min( l + 1, i32( W.levels ) - 1 ) );
-	return mix( net_even( x, 0 ), mix( a, b, fract( level ) ), smoothstep( 0.5, 1.0, soft ) );
+	let broad = mix( a, b, fract( level ) );
+	if ( soft >= 1.0 ) { return broad; }
+	return mix( net_even( x, 0 ), broad, smoothstep( 0.5, 1.0, soft ) );
 
 }
 
-fn net_cell( q: vec2i, level: i32 ) -> vec3f {
-
-	return textureLoad( net, clamp( q, vec2i( 0 ), vec2i( textureDimensions( net, level ) ) - 1 ), level ).rgb;
-
-}
-
+// (the texture unit weighs the numbers round the place; the pictures end at their edges, though the sampler goes round)
 fn net_even( x: vec2f, level: i32 ) -> vec3f {
 
-	let p = ( x - W.corner ) / ( W.cell * f32( 1 << u32( level ) ) ) - 0.5;
-	let i = vec2i( floor( p ) );
-	let f = p - floor( p );
-	return mix( mix( net_cell( i, level ), net_cell( i + vec2i( 1, 0 ), level ), f.x ), mix( net_cell( i + vec2i( 0, 1 ), level ), net_cell( i + 1, level ), f.x ), f.y );
+	let n = vec2f( textureDimensions( net, level ) );
+	return textureSampleLevel( net, smooth_round, clamp( ( x - W.corner ) / ( W.cell * f32( 1 << u32( level ) ) ), vec2f( 0.5 ), n - 0.5 ) / n, f32( level ) ).rgb;
 
 }
 
 fn net_spline( x: vec2f, level: i32 ) -> vec3f {
 
-	let p = ( x - W.corner ) / ( W.cell * f32( 1 << u32( level ) ) ) - 0.5;
-	let i = vec2i( floor( p ) );
-	let a = spline( p.x - floor( p.x ) );
-	let b = spline( p.y - floor( p.y ) );
-	var sum = vec3f( 0.0 );
-	for ( var v = 0; v < 4; v ++ ) { for ( var u = 0; u < 4; u ++ ) { sum += a[ u ] * b[ v ] * net_cell( i + vec2i( u - 1, v - 1 ), level ); } }
-	return sum;
+	let n = vec2f( textureDimensions( net, level ) );
+	let l = f32( level );
+	let b = blended( ( x - W.corner ) / ( W.cell * f32( 1 << u32( level ) ) ) - 0.5 );
+	let at = clamp( b.at, vec4f( 0.5 ), n.xxyy - 0.5 ) / n.xxyy;
+	return ( b.share.z * ( b.share.x * textureSampleLevel( net, smooth_round, at.xz, l ) + b.share.y * textureSampleLevel( net, smooth_round, at.yz, l ) )
+		+ b.share.w * ( b.share.x * textureSampleLevel( net, smooth_round, at.xw, l ) + b.share.y * textureSampleLevel( net, smooth_round, at.yw, l ) ) ).rgb;
 
 }
 

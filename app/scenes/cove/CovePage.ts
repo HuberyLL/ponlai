@@ -35,8 +35,8 @@ export interface Job {
 	each?: number;
 	/** tells how long each step kept the GPU, of all pictures but the first, if there are more ( Timing.ts ) */
 	timed?: boolean;
-	/** other numbers for the grid of the water than the shot's own, where that is a fan */
-	grid?: FanOptions;
+	/** other numbers for the grid of the water than the shot's own: a fan's, and a plain grid's */
+	grid?: FanOptions & { step?: number };
 }
 interface SkyFile { elevation: number; u: number; sun: Vec; sky: Vec; width: number; height: number }
 
@@ -104,7 +104,7 @@ export async function startCove( address: string ): Promise<void> {
 		const coast = 'shore' in shot.sea ? run || runs( shot.sea.shore ) ? await grow( kernels, address, shot.sea.shore, till ) : await Saved.load( kernels, address, shot.sea.shore ) : undefined, waves = 'waves' in shot.sea ? await Waves.draw( kernels, shot.sea.waves ) : coast!.waves, from = 'time' in shot.sea ? shot.sea.time : coast!.time;
 		if ( frames > 1 && coast instanceof Saved ) throw new Error( 'cove: a shore as it was kept does not move; let it `run`' );
 		const whitecaps = shot.whitecaps && new Whitecaps( kernels, waves, view, from, shot.whitecaps ), surf = coast && 'look' in shot.sea ? new Surf( kernels, coast, shot.sea.look ) : undefined;
-		const tall = 4 * Math.sqrt( waves.height.reduce( ( a, b ) => a + b ) ), bed = shot.bed && await bedOf( shot.bed.name ), sheet = new Sheet( kernels, 'step' in shot.grid ? view.lawn( shot.grid.step, { margin: 0.03 } ) : view.fan( { crest: tall, ...shot.grid, ...grid } ) ), over = bed && overOf( bed ), depths = new Depths( kernels, heaven, shot.water, deep, { ground: bed, ...shot.bed } );
+		const tall = 4 * Math.sqrt( waves.height.reduce( ( a, b ) => a + b ) ), bed = shot.bed && await bedOf( shot.bed.name ), sheet = new Sheet( kernels, 'step' in shot.grid ? view.lawn( grid?.step ?? shot.grid.step, { margin: 0.03 } ) : view.fan( { crest: tall, ...shot.grid, ...grid } ) ), over = bed && overOf( bed ), depths = new Depths( kernels, heaven, shot.water, deep, { ground: bed, ...shot.bed } );
 		const { stones } = shot, stood = stones && new Stones( kernels, 0, await Promise.all( Object.entries( stones ).map( async ( [ stone, copies ] ) => ( { stone: await stoneOf( stone ), copies } ) ) ) );
 		const flying = coast?.drops && 'shore' in shot.sea && shot.sea.flying ? new Flying( kernels, heaven, coast.drops, shot.sea.flying ) : undefined, mist = parts?.mist === false ? undefined : flying?.shading, lit = bed && new Relief( kernels, bed, heaven, shot.water, deep );
 		const shade = shot.shaded ? stood?.shade( heaven, shot.shaded ) : surf && lit?.shade, told: Record<string, unknown>[] = [], first = kernels.work( 'the light by depth' );

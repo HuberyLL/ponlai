@@ -1,9 +1,9 @@
 // water.wgsl: what the water's surface looks like: at each spot a share of the light is mirrored and the rest comes from below.
 //
-// Which spot a pixel sees spots.wgsl has found out. The grid carries the waves; the ripples too small for it are a roughness, the spread of their slopes. So a spot is many small
-// facets, and each of them mirrors another piece of the sky or of what stands round the water (mirrored.wgsl), and lets through what lies
-// under it. A few facets are drawn in each pass, those that the eye sees most of the likeliest. The sun is too small to be met so:
-// how many facets send it to the eye is worked out.
+// Which spot a pixel sees spots.wgsl has found out. Which way the water looks there the waves' own pictures tell; the ripples too
+// small for a pixel are a roughness, the spread of their slopes. So a spot is many small facets, and each of them mirrors another piece
+// of the sky or of what stands round the water (mirrored.wgsl), and lets through what lies under it. A few facets are drawn in each
+// pass, those that the eye sees most of the likeliest. The sun is too small to be met so: how many facets send it to the eye is worked out.
 //
 // Bubbles under the surface send light back before it gets down; foam lies on it and is as white as it is thick.
 //!use eye.wgsl
@@ -13,6 +13,8 @@
 //!use read.wgsl
 //!use mirrored.wgsl
 //!use sunken.wgsl
+//!use upright.wgsl
+//!use blended.wgsl
 //!use sunlit.wgsl
 //!use froth.wgsl
 //!use lit.wgsl
@@ -20,6 +22,7 @@
 
 // How much a ripple that leans away from the eye counts all the same.
 const LEAST = 1e-3;
+const EARTH = 6.371e6;
 
 struct Look {
 	toward: vec4f,			// towards the sun; how wide its disc is, half of it, as a slope
@@ -48,7 +51,7 @@ struct Look {
 @group( 0 ) @binding( 9 ) var smooth_round: sampler;
 @group( 0 ) @binding( 10 ) var mirrored: texture_2d<f32>;
 @group( 0 ) @binding( 11 ) var mirrored_near: texture_2d<f32>;
-@group( 0 ) @binding( 12 ) var slope: texture_2d_array<f32>;
+@group( 0 ) @binding( 12 ) var tilts: texture_2d_array<f32>;		// the waves' slopes, and how they fold the water ( maps.wgsl )
 @group( 0 ) @binding( 13 ) var<uniform> T: Froth;
 @group( 0 ) @binding( 14 ) var cover: texture_2d_array<f32>;
 @group( 0 ) @binding( 15 ) var bright: texture_2d<f32>;
@@ -71,6 +74,7 @@ struct Strewn {			// what lies on a shore's water in single pieces, and what han
 @group( 0 ) @binding( 25 ) var<uniform> M: Veil;
 @group( 0 ) @binding( 26 ) var crossed: texture_3d<f32>;
 @group( 0 ) @binding( 27 ) var aside: texture_3d<f32>;
+@group( 0 ) @binding( 28 ) var again: sampler;
 
 struct Spot {				// what spots.wgsl leaves of a pixel
 	at: vec3f,
@@ -79,7 +83,8 @@ struct Spot {				// what spots.wgsl leaves of a pixel
 	grid: vec3f,			// the way the grid's own face looks
 	face: vec3f,			// and the water
 	shoal: f32,				// how shallow it is
-	own: vec3f,				// the fourth root of the slopes' variance; the share of the tiles read here; the depth
+	own: vec3f,				// the fourth root of the slopes' variance that the grid leaves out; the share of the tiles that it carries nothing of; the depth
+	reads: vec2f,			// 1: all slopes are read here, for the grid is too wide for them; how high the gusts let the short waves stand
 };
 
 fn unfolded( n: u32 ) -> vec3f {
@@ -96,7 +101,7 @@ fn spot_at( place: vec2f ) -> Spot {
 	let two = textureLoad( spots, vec2i( place ), 1, 0 );
 	let far = bitcast<f32>( one.x );
 	let rough = unpack2x16unorm( two.y );
-	return Spot( E.at.xyz + far * way_out( E, place ), far, bitcast<vec2f>( one.yz ), unfolded( one.w ), unfolded( two.x ), rough.x, vec3f( rough.y, unpack2x16float( two.z ) ) );
+	return Spot( E.at.xyz + far * way_out( E, place ), far, bitcast<vec2f>( one.yz ), unfolded( one.w ), unfolded( two.x ), rough.x, vec3f( rough.y, unpack2x16float( two.z ) ), unpack2x16float( two.w ) );
 
 }
 
@@ -147,27 +152,6 @@ fn leaning( a: f32, u: f32 ) -> f32 {
 	}
 
 	return x;
-
-}
-
-// A facing that mirrors the eye's ray back up from the grid's own face `g`, not down into it: turned towards that face as far as need be.
-fn upright( n: vec3f, g: vec3f, v: vec3f ) -> vec3f {
-
-	let least = min( 0.9 * dot( g, v ), 0.01 );
-	if ( dot( 2.0 * dot( n, v ) * n - v, g ) >= least ) { return n; }
-
-	var lo = 0.0;
-	var hi = 1.0;
-
-	for ( var i = 0; i < 8; i ++ ) {
-
-		let k = 0.5 * ( lo + hi );
-		let m = normalize( mix( n, g, k ) );
-		if ( dot( 2.0 * dot( m, v ) * m - v, g ) >= least ) { hi = k; } else { lo = k; }
-
-	}
-
-	return normalize( mix( n, g, hi ) );
 
 }
 
@@ -228,21 +212,6 @@ fn under( p: vec3f, d: vec3f, u: vec3f, cloud: f32, own_depth: f32 ) -> vec3f {
 
 }
 
-// The slopes of a tile that the grid leaves to the picture, down to the finest one it has.
-fn slopes_at( t: u32, x: vec2f, level: u32 ) -> vec2f {
-
-	let q = S.tile[ t ];
-	let n = i32( S.n ) >> level;
-	let p = ( fract( turn( x, - q.y ) / q.x ) + 0.5 / S.n ) * f32( n ) - 0.5;
-	let i = vec2i( floor( p ) );
-	let a = spline( p.x - floor( p.x ) );
-	let b = spline( p.y - floor( p.y ) );
-	var sum = vec2f( 0.0 );
-	for ( var v = 0; v < 4; v ++ ) { for ( var u = 0; u < 4; u ++ ) { sum += a[ u ] * b[ v ] * textureLoad( slope, ( i + vec2i( u - 1, v - 1 ) + 4 * n ) % n, t, level ).xy; } }
-	return sum;
-
-}
-
 // The light on something of a surface at p ( of the still sea at x ) that looks along `face`, itself facing n.
 fn lit( p: vec3f, x: vec2f, n: vec3f, face: vec3f, open: vec2f ) -> vec3f {
 
@@ -269,35 +238,56 @@ fn fs( @builtin( position ) place: vec4f ) -> @location( 0 ) vec4f {
 	let far = p.far;
 	let wide = far / E.at.w;
 	let v = ( E.at.xyz - p.at ) / far;
-	let face = p.face;
+	var face = p.face;
 	var r = pow( p.own.x, 4.0 );
 	var n = upright( face, p.grid, v );
 	var shows = 1.0;
 
-	// (where it runs thin over an edge its own picture may show nothing at all in the water: there the wet ground is seen itself, not a depth that is not there)
-	if ( ( L.stands & 16u ) > 0u && sunken_there( p.at ).far < 0.0 && sunken_at( p.at, refract( - v, n, 1.0 / WATER ), 0.6, p.at.z ).far < 0.0 ) { discard; }
+	// What the grid does not tell of the slopes, each pass another spot of the pixel: on the open sea all of them, near a shore the ripples too fine for it.
+	// Seen at a slant, those that lean towards the eye show more of themselves and those that lean away less or nothing, so the passes count by how much of a ripple the eye sees.
+	let all = p.reads.x > 0.5;
 
-	// The ripples too fine for the grid, each pass another spot of the pixel. Seen at a slant, those that lean towards the eye show
-	// more of themselves and those that lean away less or nothing, so the passes count by how much of a ripple the eye sees.
-	if ( p.own.y > 0.0 ) {
+	if ( all || p.own.y > 0.0 ) {
 
+		// (a quarter of what the pixel covers of the still sea: at a slant that is far longer than wide, and were the waves read finer than that, too few of a picture's passes would meet the sun in them)
+		let across = 0.25 * wide;
+		let along = across / max( v.z, 1e-3 );
 		var tilt = vec2f( 0.0 );
-		var fine = 0.0;
+		var bend = vec3f( 0.0 );
+		var fine = select( 0.0, r, all );
+		var gone = select( r, 0.0, all );
 
-		for ( var t = 2u; t < TILES; t ++ ) {
+		for ( var t = select( 2u, 0u, all ); t < TILES; t ++ ) {
 
-			if ( S.tile[ t ].z >= 0.0 ) { continue; }
-			let level = u32( clamp( floor( log2( max( 0.25 * wide * S.n / S.tile[ t ].x, 1.0 ) ) ), 0.0, S.levels - 1.0 ) );
-			let gone = lost[ t * 16u + level ];
-			tilt += slopes_at( t, p.rest, level );
-			r += p.own.y * p.own.y * gone;
-			fine += p.own.y * p.own.y * ( lost[ t * 16u + 15u ] - gone );
+			let q = S.tile[ t ];
+			let carried = q.z > 0.0;
+			if ( q.z == 0.0 || ( carried && ! all ) ) { continue; }
+			let share = select( p.own.y, abs( q.z ) * fed( t, p.reads.y ), all );
+			let level = u32( clamp( floor( log2( max( select( across, along, carried ) * S.n / q.x, 1.0 ) ) ), 0.0, S.levels - 1.0 ) );
+			let u = turn( p.rest, - q.y ) / q.x;
+			let own = share * share * lost[ t * 16u + level ];
+			tilt += share * tiled( tilts, again, t, u, S.n, level ).xy;
+			if ( carried ) { bend += share * tiled( tilts, again, t + TILES, u, S.n, level ).xyz; }
+			gone += own;
+			fine += select( share * share * lost[ t * 16u + 15u ], 0.0, carried ) - own;
 
 		}
 
-		let m = normalize( n - vec3f( tilt * p.own.y * n.z, 0.0 ) );
+		var m = normalize( n - vec3f( tilt * n.z, 0.0 ) );
+
+		if ( all ) {
+
+			// (where the waves push the water together its slopes are steeper, and where it folds its underside is seen; and the earth falls away)
+			tilt -= ( p.rest - E.at.xy ) / EARTH;
+			m = normalize( vec3f( bend.z * tilt.yx - tilt * ( 1.0 + bend.yx ), ( 1.0 + bend.x ) * ( 1.0 + bend.y ) - bend.z * bend.z ) );
+			m *= select( 1.0, - 1.0, m.z < 0.0 );
+			face = m;
+
+		}
+
+		r = max( gone, L.sunlight.w );
 		let c = max( dot( n, v ), 1e-3 );
-		shows = max( dot( m, v ), 0.0 ) / ( c * max( dot( m, n ), 0.1 ) * ( 1.0 + hidden( c, fine ) ) );
+		shows = max( dot( m, v ), 0.0 ) / ( c * max( dot( m, n ), 0.1 ) * ( 1.0 + hidden( c, max( fine, 0.0 ) ) ) );
 
 		// (where all the ripples of a pixel lean away, by a stone that thin water runs down, it has the light of the face that they lie on: with no weight at all in any pass it would stay black)
 		if ( shows > LEAST ) { n = m; } else { shows = LEAST; }

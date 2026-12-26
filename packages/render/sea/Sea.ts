@@ -94,11 +94,14 @@ export class Surface {
 	private spots: GpuTexture | null = null;
 	private readonly look: Block;
 	private readonly given: Given;
+	private tilts: GpuTexture | null = null;
+	private readonly waves: Waves;
 	private readonly none: readonly GpuTexture[];
 
 	constructor( private readonly kernels: Kernels, { heaven, water, waves, shares, foam: strewn = {}, facets, parts: { mirrored = 1, through = 1, glints = 1, foam = 1 } = {}, stands, low }: Surfaced ) {
 
 		const rippled = shares.some( ( s ) => s < 0 ), slopes = waves.steepness.reduce( ( sum, s, t ) => sum + s * shares[ t ] ** 2, 0 ), nothing = this.none = [ 1, 2 ].map( ( layers ) => kernels.kit.texture( 'nothing', 'rgba16float', [ 1, 1, layers ], TEXTURE.SAMPLED ) );
+		this.waves = waves;
 		this.find = kernels.drawer( 'spots.wgsl', { targets: [ { format: SPOT }, { format: SPOT } ], depth: NEARER } );
 		this.light = kernels.drawer( 'water.wgsl', { vertex: 'whole', targets: [ { format: 'rgba16float' } ], depth: { ...NEARER, depthWriteEnabled: false, depthCompare: 'always' } } );
 		this.look = {
@@ -108,13 +111,13 @@ export class Surface {
 		};
 		this.given = {
 			A: heaven.air, S: waves.sea( shares ), T: { field: new Array( 16 ).fill( 0 ), n: [ 1, 1 ], fields: 0, levels: 1 }, cover: nothing[ 1 ], R: { rings: [ 0, 0, 0, 0 ], hung: [ 0, 0, 0, 0 ], sand: [ 0, 0, 0, 0 ] }, rings: nothing[ 0 ], silt: nothing[ 0 ], ...strewn,
-			lost: waves.lost, slope: waves.slope, sky: heaven.map, bright: heaven.bright, smooth_round: heaven.smooth,
+			lost: waves.lost, again: waves.again, sky: heaven.map, bright: heaven.bright, smooth_round: heaven.smooth,
 		};
 
 	}
 
-	/** Finds the spots of the water that are seen before what `depth` knows of already, as large as the picture. Then `draw`. */
-	spot( work: Work, sheet: Sheet, E: Block, depth: GpuTexture ): void {
+	/** Finds the spots of the water that are seen before what `depth` knows of already, as large as the picture. Then `draw`. `seen`: the camera and the picture of what lies in the water. */
+	spot( work: Work, sheet: Sheet, seen: Given, depth: GpuTexture ): void {
 
 		const { width, height } = depth, { look: { sunlight, stands } } = this;
 		if ( this.spots?.width !== width || this.spots.height !== height ) {
@@ -124,18 +127,19 @@ export class Surface {
 
 		}
 		const { spots } = this;
+		this.tilts = this.waves.tilts( work );
 		work.draw( {
 			colorAttachments: [ 0, 1 ].map( ( baseArrayLayer ) => ( { view: spots.createView( { dimension: '2d', baseArrayLayer, arrayLayerCount: 1 } ), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 0 ] } ) ),
 			depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' },
-		}, ( pass, set ) => sheet.draw( pass, set, this.find, { E, G: { least: ( sunlight as number[] )[ 3 ], overhangs: ( Number( stands ) & 16 ) > 0 ? 1 : 0 } } ), 'find the water' );
+		}, ( pass, set ) => sheet.draw( pass, set, this.find, { E: seen.E, sunken: seen.sunken, sunken_far: seen.sunken_far, G: { least: ( sunlight as number[] )[ 3 ], overhangs: ( Number( stands ) & 16 ) > 0 ? 1 : 0 } } ), 'find the water' );
 
 	}
 
 	/** Lights them. `seen`: the camera, the pictures of what stands round the water and of what lies in it, and the light in it (Depths.given). */
 	draw( pass: RenderPass, set: Set, turn: number, seen: Given ): void {
 
-		if ( ! this.spots ) throw new Error( 'sea: the water is lit where it has been found: first `spot`' );
-		set( this.light, { ...this.given, ...seen, spots: this.spots, L: { ...this.look, pass_now: turn } } );
+		if ( ! this.spots || ! this.tilts ) throw new Error( 'sea: the water is lit where it has been found: first `spot`' );
+		set( this.light, { ...this.given, ...seen, spots: this.spots, tilts: this.tilts, L: { ...this.look, pass_now: turn } } );
 		pass.draw( 3 );
 
 	}
@@ -180,13 +184,13 @@ export class Sea {
 				which( 'standing' ).forEach( ( s ) => s.draw( pass, set, 'standing', { E, A } ) );
 
 			} );
-			if ( surfaced ) surface.spot( work, sheet, E, picture.depth );
+			if ( surfaced ) surface.spot( work, sheet, { E, sunken: sunkLight, sunken_far: sunkDepth }, picture.depth );
 			work.draw( picture.more, ( pass, set ) => {
 
 				if ( surfaced ) surface.draw( pass, set, turn, { E, mirrored: twinLight, mirrored_near: near.map, sunken: sunkLight, sunken_far: sunkDepth, ...light } );
 				if ( drops ) flying?.draw( pass, set, { E, A, below: light, turn } );
 
-			} );
+			}, 'light the water' );
 			if ( mist ) flying?.veil( work, picture.light, picture.depth, { E, A, below: light, turn } );
 			picture.add( work );
 			work.go();
