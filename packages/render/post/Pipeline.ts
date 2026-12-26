@@ -16,7 +16,7 @@ import type { PhysicalBloom } from './PhysicalBloom.ts';
 import type { Metering } from './Metering.ts';
 import { cloudedShare } from '../sky/Weather.ts';
 import { FSR3, TEMPORAL } from './Antialiasing.ts';
-import { beginMotionFrame, METER_LIGHT } from './Motion.ts';
+import { beginMotionFrame, METER_LIGHT, type Heading } from './Motion.ts';
 import { preExposure } from './PreExposure.ts';
 import { jitter } from './Jitter.ts';
 import { MEADOW_SHADOWS, SS_SHADOW, contactShadowsOn, meadowDepthMap, meadowDepthMaterial, meadowGroundView, meadowShadows, meadowShadowsOn, meadowShadowMaterial, screenShadowView } from './MeadowShadows.ts';
@@ -241,6 +241,10 @@ export interface PipelineFrame {
 	focusTarget?: THREE.Vector3;
 	// how wide the lens is open (m); left out, the depth of field option's own aperture
 	lensOpening?: number;
+	// the share of a frame's time the shutter is open; left out, the motion blur option's own
+	shutter?: number;
+	// which way the camera looked a frame ago, where the last frame does not say it (Motion.ts)
+	turnedFrom?: Heading;
 }
 
 type F = THREE.Node<'float'>;
@@ -760,7 +764,7 @@ export class Pipeline {
 			// in this order: the rest picks the jitter; all from the camera unjittered
 			this.resolver?.beginFrame( camera, this.width, this.height, this.outputWidth, this.outputHeight, frame.time, frame.temporal );
 			jitter.prepare( camera, this.width, this.height, this.outputWidth / this.width, this.outputWidth );
-			beginMotionFrame( camera );
+			beginMotionFrame( camera, frame.turnedFrom );
 			// (FSR's plan after the cuts, from this frame's jitter)
 			this.fsr3?.prepareFrame( camera as THREE.PerspectiveCamera, this.width, this.height, this.outputWidth, this.outputHeight );
 
