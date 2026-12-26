@@ -7,6 +7,7 @@
 // upright as it stands in the wall, so that rain and soot find the sides they find there.
 import type { Block, Carved, Colour, Form, PartMaterial, Placed, Point, Stroke, Structure, Vec } from '../../../render/building.ts';
 import { arc, disc, laid, ringed } from '../../../render/building.ts';
+import { hash3i } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, standing, way } from '../Laying.ts';
 import { type Mineral, box, sharp } from '../Making.ts';
@@ -45,6 +46,8 @@ const LIMESTONE: Skin = {
 const INDOORS: Skin = { ...LIMESTONE, beds: [ [ 0.54, 0.475, 0.365 ], [ 0.5, 0.44, 0.34 ], [ 0.58, 0.515, 0.4 ], [ 0.52, 0.45, 0.33 ] ], grime: { colour: [ 0.17, 0.145, 0.11 ], most: 0.6, from: 0.12 }, coats: [ { colour: [ [ 0.36, 0.32, 0.25 ], [ 0.27, 0.24, 0.19 ] ], share: 0.3, cover: 0.4, length: 0.2, hollow: 0.4, roughness: 0.92 } ] };
 
 const PLAIN_FACE: Carved[ 'face' ] = { grain: { length: 0.045, high: 0.00055, fall: 0.85, least: 0.0015 }, pits: [ { every: 0.022, radius: [ 0.0008, 0.0036 ], deep: 0.6, share: 0.22, crowd: 0.1 } ] };
+/** the same high up in the rain, which has eaten into it */
+const EXPOSED: Carved[ 'face' ] = { grain: { length: 0.04, high: 0.0016, fall: 0.8, least: 0.002 }, pits: [ { every: 0.016, radius: [ 0.0008, 0.004 ], deep: 0.65, share: 0.32, crowd: 0.08 } ] };
 /** What was worked with the chisel and has stood for some hundred years: its edges gone round, small pieces lost. */
 const CUT = {
 	surface: 'limestone', edge: 0.0032, warped: { length: 0.16, high: 0.0009 }, wears: 0.09, chips: { per: 1.8, deep: [ 0.0008, 0.011 ], long: [ 3, 8 ] }, cracks: { size: 0.4, wide: 0.0008, deep: 0.003, share: 0.08 }, fine: 0.0016,
@@ -248,29 +251,75 @@ function jambs( s: Structure, name: string, n: Omit<Carved, 'form'>, section: re
 
 // ---- leaves
 
-/** A leaf of the carvers of 1200: a ribbed stalk that rises from the foot, stands off the bell and breaks over into three round lobes. It stands on 0, rises along y and comes forward along z; about 1 high. */
-function stiffLeaf( { over = 0.42, broad = 1 } = {} ): Placed[] {
+/** What the carvers of 1200 set on a bell: a broad stalk, hollow between two raised edges, rises from the foot, leaves the bell and ends in a bud. It stands on 0, rises along y and comes forward along z; about 1 high. */
+const stalk = ( over: number, broad = 1 ): Placed[] => [
+	...both( ( e ) => [ limb( [ [ e * 0.082 * broad, 0, 0, 0.03 ], [ e * 0.078 * broad, 0.32, 0.012, 0.032 ], [ e * 0.07 * broad, 0.58, 0.07, 0.036 ], [ e * 0.058 * broad, 0.78, 0.55 * over, 0.04 ], [ e * 0.04 * broad, 0.9, 0.95 * over, 0.04 ] ], { soft: 0.02 } ) ] ),
+	limb( [ [ 0, 0, - 0.03, 0.05 ], [ 0, 0.32, - 0.018, 0.052 ], [ 0, 0.58, 0.04, 0.054 ], [ 0, 0.78, 0.52 * over, 0.055 ], [ 0, 0.88, 0.9 * over, 0.06 ] ], { soft: 0.03 } ),
+];
+/** A place on a ball: so far down from its top and round from its front, radians, and so far out from its middle; with the radius of what is put there. */
+const upon = ( [ x, y, z ]: Vec, [ a, b, c ]: Vec, down: number, round: number, out: number, radius: number ): At => [ x + out * a * Math.sin( down ) * Math.sin( round ), y + out * b * Math.cos( down ), z + out * c * Math.sin( down ) * Math.cos( round ), radius ];
+/** No two buds side by side are alike. A leaf that has closed over like a shell: folds run down it from its top and part its rim into lobes. */
+function shell( over: number ): Placed[] {
 
-	// (five fingers fan out over the top and tuck in below: the rim is scalloped, the folds run together)
-	const finger = ( k: number ): Placed => { const a = 0.5 * k, far = Math.cos( a ), x = broad * Math.sin( 1.25 * a ); return limb( [ [ 0.03 * k * broad, 1.0, over - 0.06, 0.045 ], [ 0.13 * x, 1.0 - 0.02 * k * k, over + 0.09 * far, 0.056 ], [ 0.23 * x, 0.88 - 0.005 * k * k, over + 0.17 * far, 0.062 ], [ 0.235 * x, 0.74 + 0.028 * k * k, over + 0.15 * far, 0.058 ], [ 0.17 * x, 0.655 + 0.035 * k * k, over + 0.06 * far, 0.036 ] ], { soft: 0.01 } ); };
+	const at: Vec = [ 0, 0.82, over + 0.04 ], r: Vec = [ 0.17, 0.155, 0.155 ];
 	return [
-		// the stalk, broad and hollow between two raised edges, leaves the bell
-		...both( ( e ) => [ limb( [ [ e * 0.075 * broad, 0, 0.0, 0.04 ], [ e * 0.07 * broad, 0.35, 0.03, 0.042 ], [ e * 0.06 * broad, 0.64, 0.12, 0.05 ], [ e * 0.05 * broad, 0.86, 0.6 * over, 0.055 ], [ e * 0.035 * broad, 0.98, over, 0.05 ] ], { soft: 0.02 } ) ] ), limb( [ [ 0, 0, - 0.03, 0.05 ], [ 0, 0.4, 0.0, 0.05 ], [ 0, 0.64, 0.085, 0.055 ], [ 0, 0.9, 0.6 * over, 0.06 ] ], { soft: 0.02 } ),
-		// it rolls over into a bud
-		ball( [ 0, 0.85, over + 0.02 ], [ 0.39 * broad, 0.34, 0.32 ], { soft: 0.012 } ), ...[ - 1.7, - 0.85, 0, 0.85, 1.7 ].map( finger ),
+		...stalk( over ), ball( at, [ 0.34, 0.31, 0.31 ], { soft: 0.02 } ),
+		...[ - 1.24, - 0.62, 0, 0.62, 1.24 ].map( ( q, k ) => limb( [ upon( at, r, 1.2, q, 0.88, 0.038 ), upon( at, r, 1.75, q, 0.96, 0.05 ), upon( at, r, 2.2, q, 1.04, 0.05 ), upon( at, r, k % 2 ? 2.7 : 2.55, q, 0.96, 0.034 ) ], { soft: 0.012 } ) ),
+		...[ - 0.93, - 0.31, 0.31, 0.93 ].map( ( q ) => limb( [ upon( at, r, 0.2, q, 1.02, 0.008 ), upon( at, r, 0.7, q, 1.03, 0.018 ), upon( at, r, 1.3, q, 1.05, 0.026 ), upon( at, r, 1.9, q, 1.08, 0.032 ), upon( at, r, 2.5, q, 1.04, 0.034 ) ], { less: true, soft: 0.008 } ) ),
 	];
 
 }
-/** A crocket: the bud that climbs the edge of a gable or a spire. It stands off along z from 0, rises, and rolls over with its lobes hanging; it reaches about 1 out. */
-const CROCKET: readonly Placed[] = [
-	limb( [ [ 0, - 0.62, - 0.14, 0.12 ], [ 0, - 0.3, 0.04, 0.2 ], [ 0, 0.02, 0.24, 0.22 ], [ 0, 0.28, 0.46, 0.21 ], [ 0, 0.34, 0.68, 0.18 ], [ 0, 0.22, 0.84, 0.15 ], [ 0, 0.1, 0.84, 0.1 ] ], { soft: 0.05 } ),
-	...both( ( e ) => [
-		limb( [ [ e * 0.06, 0.12, 0.34, 0.15 ], [ e * 0.27, 0.27, 0.5, 0.17 ], [ e * 0.4, 0.18, 0.6, 0.15 ], [ e * 0.4, 0.05, 0.6, 0.09 ] ], { soft: 0.03 } ),
-		limb( [ [ e * 0.05, - 0.26, 0.08, 0.13 ], [ e * 0.24, - 0.14, 0.2, 0.15 ], [ e * 0.33, - 0.24, 0.28, 0.12 ], [ e * 0.31, - 0.34, 0.28, 0.07 ] ], { soft: 0.03 } ),
-		limb( [ [ e * 0.12, 0.14, 0.52, 0.03 ], [ e * 0.17, 0.4, 0.74, 0.035 ], [ e * 0.15, 0.14, 0.98, 0.028 ] ], { less: true, soft: 0.03 } ),
-	] ),
-	limb( [ [ 0, - 0.12, 0.45, 0.026 ], [ 0, 0.55, 0.6, 0.03 ], [ 0, 0.5, 0.86, 0.03 ], [ 0, 0.14, 1.01, 0.022 ] ], { less: true, soft: 0.03 } ),
-];
+/** Two leaves rolled inward like horns, a small one folded between them. */
+function horns( over: number ): Placed[] {
+
+	const at: Vec = [ 0, 0.82, over + 0.04 ], r: Vec = [ 0.165, 0.15, 0.15 ], R = 0.17, [ , y, z ] = at;
+	const rolled = ( e: number ) => limb( list( 14, ( k ): At => {
+
+		const t = k / 13, a = 1.75 + 8.4 * t, q = R * ( 0.64 - 0.54 * t ), u = 0.47 * R - q * Math.cos( a ), v = q * Math.sin( a ) - 0.02 * R;
+		return [ e * u, y + v, z + r[ 2 ] * Math.sqrt( Math.max( 0.05, 1 - ( u / r[ 0 ] ) ** 2 - ( v / r[ 1 ] ) ** 2 ) ) + R * ( 0.05 + 0.12 * t ), R * ( 0.19 - 0.07 * t ) ];
+
+	} ), { soft: 0.006 } );
+	return [
+		...stalk( over ), ball( at, [ 0.33, 0.3, 0.3 ], { soft: 0.02 } ), rolled( 1 ), rolled( - 1 ),
+		limb( [ [ 0, y + r[ 1 ], z + 0.2 * R, 0.2 * R ], [ 0, y + 0.7 * r[ 1 ], z + 0.72 * R, 0.26 * R ], [ 0, y + 0.2 * R, z + 0.93 * R, 0.13 * R ] ], { soft: 0.01 } ), limb( [ [ 0, y + 1.2 * r[ 1 ], z + 0.3 * R, 0.04 * R ], [ 0, y + 0.86 * r[ 1 ], z + 0.98 * R, 0.07 * R ], [ 0, y + 0.15 * R, z + 1.08 * R, 0.05 * R ] ], { less: true, soft: 0.01 } ),
+		...[ - 0.75, 0, 0.75 ].map( ( q ) => limb( [ upon( at, r, 1.75, q, 0.8, 0.2 * R ), upon( at, r, 2.25, q, 1, 0.27 * R ), upon( at, r, 2.7, q, 0.9, 0.2 * R ) ], { soft: 0.01 } ) ),
+	];
+
+}
+/** Four round lobes that look out, a hole drilled into each and one between them. */
+function trefoil( over: number ): Placed[] {
+
+	const y = 0.84, z = over + 0.02, R = 0.17, lobes: Point[] = [ [ 0, 0.6 ], [ - 0.6, - 0.2 ], [ 0.6, - 0.2 ], [ 0, - 0.72 ] ];
+	return [
+		...stalk( over, 0.9 ), ball( [ 0, y, z ], [ 1.7 * R, 1.6 * R, 1.3 * R ], { soft: 0.02 } ), ...lobes.map( ( [ a, b ] ) => ball( [ a * R, y + b * R, z + 0.36 * R ], [ 1.05 * R, R, 0.95 * R ], { soft: 0.012 } ) ),
+		...lobes.map( ( [ a, b ] ) => ball( [ 1.08 * a * R, y + 1.08 * b * R, z + 0.86 * R ], [ 0.42 * R, 0.4 * R, 0.6 * R ], { less: true, soft: 0.01 } ) ), ball( [ 0, y - 0.05 * R, z + 0.86 * R ], [ 0.3 * R, 0.3 * R, 0.8 * R ], { less: true, soft: 0.008 } ),
+	];
+
+}
+/** A crocket: the leaf that climbs the edge of a gable or a spire. A thick stalk grows out of the edge and a leaf of three lobes rolls over at its top, with two more to its sides and two that lie out on the slopes; a drill has parted them, a gouge hollowed them. It leaves the edge at y - 1, stands off along z and reaches about 1 out; `own` says how it differs from the next. */
+function crocket( own: number ): Placed[] {
+
+	const by = ( k: number, most: number ) => most * ( 2 * hash3i( own, k, 5 ) - 1 ), tip = by( 1, 0.06 ), out = 0.88 + by( 2, 0.08 ), x = by( 3, 0.06 );
+	const sides = ( [ 1, - 1 ] as const ).map( ( e ) => ( { e, a: 1 + by( 5 + e, 0.18 ), h: by( 8 + e, 0.08 ), l: 1 + by( 11 + e, 0.2 ) } ) );
+	return [
+		// (the stalk, and what holds it to the stone behind)
+		limb( [ [ 0, - 0.95, - 0.12, 0.14 ], [ 0, - 0.55, 0, 0.17 ], [ 0, - 0.2, 0.16, 0.19 ], [ x, 0.06, 0.36 * out, 0.21 ], [ x, 0.16 + tip, 0.54 * out, 0.22 ] ], { soft: 0.05 } ), limb( [ [ 0, - 0.7, - 0.02, 0.09 ], [ 0, - 0.34, 0.1, 0.1 ], [ 0, - 0.02, 0.26, 0.1 ] ], { soft: 0.07 }, 2.4 ),
+		...sides.flatMap( ( { e, a, h, l } ) => [
+			limb( [ [ x + e * 0.05, 0.2 + tip, 0.42 * out, 0.16 ], [ x + e * 0.14, 0.2 + tip + 0.3 * h, 0.66 * out, 0.18 ], [ x + e * 0.16, 0.06 + tip + 0.3 * h, 0.84 * out, 0.16 ], [ x + e * 0.13, tip - 0.11, 0.82 * out, 0.11 ], [ x + e * 0.1, tip - 0.14, 0.7 * out, 0.07 ] ], { soft: 0.03 } ),
+			limb( [ [ e * 0.1, 0, 0.38 * out, 0.17 ], [ e * 0.3 * a, 0.1 + h, 0.5 * out, 0.16 ], [ e * 0.45 * a, 0.08 + h, 0.56 * out, 0.13 ], [ e * 0.52 * a, h - 0.03, 0.56 * out, 0.085 ] ], { soft: 0.03 }, 0.85 ),
+			limb( [ [ e * 0.04, - 0.62, 0.02, 0.15 ], [ e * 0.22 * a, - 0.46 - 0.5 * h, 0.07, 0.16 ], [ e * 0.38 * l, - 0.36 - 0.5 * h, 0.09, 0.13 ], [ e * 0.48 * l, - 0.38 - 0.5 * h, 0.07, 0.08 ] ], { soft: 0.03 }, 0.8 ),
+		] ),
+		// (the middle lobe is narrow, a groove to each side of it)
+		limb( [ [ x, 0.3 + tip, 0.4 * out, 0.06 ], [ x, 0.31 + tip, 0.66 * out, 0.085 ], [ x, 0.12 + tip, 0.94 * out, 0.095 ], [ x, tip - 0.12, 0.93 * out, 0.075 ], [ x, tip - 0.24, 0.8 * out, 0.045 ] ], { soft: 0.02 } ),
+		...sides.flatMap( ( { e, a, h, l } ) => [
+			limb( [ [ x + e * 0.055, 0.42 + tip, 0.36 * out, 0.012 ], [ x + e * 0.075, 0.4 + tip, 0.62 * out, 0.028 ], [ x + e * 0.09, 0.22 + tip, 0.93 * out, 0.034 ], [ x + e * 0.085, tip - 0.04, 1.02 * out, 0.032 ], [ x + e * 0.07, tip - 0.24, 0.92 * out, 0.03 ] ], { less: true, soft: 0.02 } ),
+			ball( [ x + e * 0.3, - 0.08 + 0.5 * h, 0.7 * out ], [ 0.12, 0.17, 0.2 ], { less: true, soft: 0.02 } ), ball( [ e * 0.27 * a, - 0.18, 0.34 ], [ 0.2, 0.17, 0.32 ], { less: true, soft: 0.03 } ),
+			limb( [ [ e * 0.1, - 0.86, 0.04, 0.03 ], [ e * 0.1, - 0.5, 0.19, 0.045 ], [ e * 0.1, - 0.2, 0.37, 0.045 ], [ e * 0.1, - 0.04, 0.56 * out, 0.03 ] ], { less: true, soft: 0.025 } ),
+			limb( [ [ e * 0.36 * a, 0.3 + h, 0.56 * out, 0.012 ], [ e * 0.46 * a, 0.21 + h, 0.67 * out, 0.042 ], [ e * 0.58 * a, 0.02 + h, 0.66 * out, 0.035 ] ], { less: true, soft: 0.025 } ), limb( [ [ e * 0.16, - 0.52, 0.19, 0.03 ], [ e * 0.32 * l, - 0.38 - 0.5 * h, 0.24, 0.045 ], [ e * 0.5 * l, - 0.4 - 0.5 * h, 0.17, 0.035 ] ], { less: true, soft: 0.025 } ),
+		] ),
+	];
+
+}
 
 /** A leaf of the wood by the church, maple or oak, seen from its face: lobed, its veins cut in. It leaves ( 0, 0 ) along y and is about 1 long. */
 const WOOD_LEAF = ( high: number, oak = false ): Stroke[] => {
@@ -291,18 +340,24 @@ const SHAFTS = list( 8, ( k ) => ( { a: k * Math.PI / 4, far: k % 2 ? 0.176 : 0.
 const shaftAt = ( { a, far }: { a: number; far: number } ): Vec => [ far * Math.sin( a ), 0, far * Math.cos( a ) ];
 const PIER = ( () => {
 
-	const bell = 0.27, high = 0.375;
+	const bell = 0.27, high = 0.375, buds = [ shell( 0.25 ), horns( 0.25 ) ], low = trefoil( 0.29 );
 	const head: Placed[] = [
 		upright( [ ...sharp( [ 0, 0 ], [ 0, 0.15 ], [ 0.2, 0.155 ], [ bell, 0.2 ], [ high, 0.2 ], [ high, 0 ] ) ] ),
-		...SHAFTS.flatMap( ( q ): Placed[] => {
+		...SHAFTS.flatMap( ( q, i ): Placed[] => {
 
 			const { r, a } = q, at = shaftAt( q ), k = r / 0.064, big = r > 0.05, R = big ? 0.142 : 0.105;
+			const put = ( bud: readonly Placed[], turn: number, size: number ): Placed => {
+
+				const b = a + turn;
+				return group( sized( bud, size ), [ at[ 0 ] + ( r + 0.004 ) * Math.sin( b ), 0.03, at[ 2 ] + ( r + 0.004 ) * Math.cos( b ) ], [ 0, b, 0 ], { soft: 0.004 } );
+
+			};
 			return [
 				// the ring at its foot, the bell, the round abacus: a roll, a hollow under it, a lesser roll
 				upright( [ ...sharp( [ 0, 0 ], [ 0, r + 0.001 ] ), [ 0.003, r + 0.013 * k ], [ 0.014, r + 0.019 * k ], [ 0.025, r + 0.013 * k ], ...sharp( [ 0.029, r + 0.002 ] ), [ 0.08, r + 0.003 ], [ 0.15, r + 0.01 ], [ 0.21, r + 0.026 * k ], [ 0.25, r + 0.045 * k ], ...sharp( [ bell, r + 0.06 * k ], [ bell, 0 ] ) ], at ),
 				upright( [ ...sharp( [ bell - 0.004, 0 ], [ bell - 0.004, R - 0.024 ] ), [ bell + 0.004, R - 0.012 ], [ bell + 0.013, R - 0.012 ], ...sharp( [ bell + 0.022, R - 0.024 ] ), [ bell + 0.032, R - 0.028 ], [ bell + 0.045, R - 0.02 ], ...sharp( [ bell + 0.053, R - 0.006 ] ), [ bell + 0.06, R + 0.003 ], [ bell + 0.075, R + 0.008 ], [ bell + 0.09, R + 0.003 ], ...sharp( [ bell + 0.098, R - 0.008 ], [ high, R - 0.008 ], [ high, 0 ] ) ], at, { soft: 0.001 } ),
-				// leaves: those before the shaft, then between them others that reach higher
-				...( big ? [ [ - 0.98, 0.165, 1.05 ], [ 0, 0.168, 1.05 ], [ 0.98, 0.163, 1.05 ], [ - 1.45, 0.232, 0.95 ], [ - 0.49, 0.236, 0.98 ], [ 0.49, 0.233, 0.98 ], [ 1.45, 0.235, 0.95 ] ] : [ [ 0, 0.17, 1 ], [ - 0.5, 0.232, 0.8 ], [ 0.5, 0.236, 0.8 ] ] ).map( ( [ t, size, broad ], i ): Placed => { const b = a + t; return group( sized( stiffLeaf( { over: i > ( big ? 2 : 0 ) ? 0.34 : 0.32, broad } ), size ), [ at[ 0 ] + ( r + 0.006 ) * Math.sin( b ), 0.03, at[ 2 ] + ( r + 0.006 ) * Math.cos( b ) ], [ 0, b, 0 ], { soft: 0.004 } ); } ),
+				// before every shaft a bud, before the great ones one more to each side and small ones between, so that much of the bell stays bare
+				...( big ? [ put( buds[ i / 2 % 2 ], 0, 0.238 ), put( buds[ ( i / 2 + 1 ) % 2 ], 1.08, 0.23 ), put( buds[ ( i / 2 + 1 ) % 2 ], - 1.08, 0.232 ), put( low, 0.55, 0.168 ), put( low, - 0.55, 0.163 ) ] : [ put( buds[ ( i - 1 ) / 2 % 2 ], 0, 0.22 ) ] ),
 			];
 
 		} ),
@@ -361,21 +416,27 @@ const PINNACLE: Carved = ( () => {
 	const side = ( k: number ): Placed => group( [
 		{ form: { kind: 'sawn', straight: true, thick: 0.05, line: [ [ - 0.145, gable - 0.02 ], [ 0.145, gable - 0.02 ], [ 0.145, gable ], [ 0, gable + 0.29 ], [ - 0.145, gable ] ] }, at: [ 0, 0, h - 0.012 ], carved: [ { on: 'front', of: laid( clover, { at: [ 0, gable + 0.075 ], size: 1.05 } ) } ] },
 		// (a moulding climbs its two slopes; buds on that, a flower at the top)
-		...both( ( e ) => [ limb( [ [ e * 0.158, gable - 0.026, h + 0.013, 0.012 ], [ 0, gable + 0.29, h + 0.013, 0.012 ] ], { soft: 0.002 } ), limb( [ [ e * 0.163, gable - 0.018, h - 0.002, 0.016 ], [ 0, gable + 0.307, h - 0.002, 0.016 ] ], { soft: 0.002 } ), ...[ 0.24, 0.6 ].map( ( t ) => group( sized( CROCKET, 0.058 ), [ e * 0.163 * ( 1 - t ), gable - 0.018 + 0.325 * t, h ], [ 0, e * Math.PI / 2, 0 ], { soft: 0.004 } ) ) ] ),
-		limb( [ [ 0, gable + 0.29, h, 0.014 ], [ 0, gable + 0.345, h, 0.011 ] ], { soft: 0.004 } ), ...[ 0, 1, 2, 3 ].map( ( q ) => group( sized( CROCKET, 0.03 ), [ 0, gable + 0.342, h ], [ 0, q * Math.PI / 2, 0 ], { soft: 0.003 } ) ), ball( [ 0, gable + 0.366, h ], [ 0.024, 0.034, 0.024 ], { soft: 0.004 } ),
+		...both( ( e ) => [ limb( [ [ e * 0.158, gable - 0.026, h + 0.013, 0.012 ], [ 0, gable + 0.29, h + 0.013, 0.012 ] ], { soft: 0.002 } ), limb( [ [ e * 0.163, gable - 0.018, h - 0.002, 0.016 ], [ 0, gable + 0.307, h - 0.002, 0.016 ] ], { soft: 0.002 } ), ...[ 0.24, 0.6 ].map( ( t ) => group( sized( crocket( 90 + 7 * k + 3 * e + 10 * t ), 0.058 ), [ e * 0.163 * ( 1 - t ), gable - 0.018 + 0.325 * t, h ], [ 0, e * Math.PI / 2, 0 ], { soft: 0.004 } ) ) ] ),
+		limb( [ [ 0, gable + 0.29, h, 0.014 ], [ 0, gable + 0.345, h, 0.011 ] ], { soft: 0.004 } ), ...[ 0, 1, 2, 3 ].map( ( q ) => group( sized( crocket( 50 + q ), 0.03 ), [ 0, gable + 0.342, h ], [ 0, q * Math.PI / 2, 0 ], { soft: 0.003 } ) ), ball( [ 0, gable + 0.366, h ], [ 0.024, 0.034, 0.024 ], { soft: 0.004 } ),
 	], [ 0, 0, 0 ], [ 0, k * Math.PI / 2, 0 ], { soft: 0.001 } );
 	const lean = Math.atan2( corner - tip, top - spire ), slope = ( n: Vec, at: Vec ) => sliced( at, n, 1.6, 0.001 );
 	return {
-		...CUT, edge: 0.0024, fine: 0.0015, chips: { per: 1.6, deep: [ 0.0008, 0.011 ], long: [ 3, 8 ] }, form: { kind: 'joined', soft: 0.001, of: [
+		...CUT, face: EXPOSED, edge: 0.0024, fine: 0.0015, chips: { per: 1.6, deep: [ 0.0008, 0.011 ], long: [ 3, 8 ] }, form: { kind: 'joined', soft: 0.001, of: [
 			group( [ box( [ 2 * corner, top - spire + 0.1, 2 * corner ], [ 0, ( top + spire - 0.1 ) / 2, 0 ] ), ...( [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] as Point[] ).map( ( [ a, b ] ) => slope( [ a * Math.cos( lean ), Math.sin( lean ), b * Math.cos( lean ) ], [ a * corner, spire, b * corner ] ) ) ] ),
 			{ form: { kind: 'box', size: [ 2 * h, gable + 0.1, 2 * h ] }, at: [ 0, ( gable + 0.1 ) / 2, 0 ], carved: ( [ 'front', 'back', 'far', 'near' ] as const ).map( ( on ) => ( { on, of: laid( panel, { at: [ 0, - 0.02 ] } ) } ) ) },
 			box( [ 0.33, 0.05, 0.33 ], [ 0, 0.025, 0 ] ), box( [ 0.3, 0.03, 0.3 ], [ 0, 0.062, 0 ] ), ...list( 4, side ),
 			// the buds on the four edges of the spire, less and less toward the top
-			...list( 4, ( k ) => list( 6, ( i ): Placed => { const y = 0.71 + 0.092 * i, a = Math.PI / 4 + k * Math.PI / 2, d = Math.SQRT2 * half( y ) - 0.006; return group( sized( CROCKET, 0.1 - 0.0072 * i ), [ d * Math.sin( a ), y, d * Math.cos( a ) ], [ 0, a, 0 ], { soft: 0.004 } ); } ) ).flat(),
-			// the flower: a ring, four leaves that open, a bud
-			upright( [ ...sharp( [ top - 0.03, 0 ], [ top - 0.03, 0.022 ] ), [ top - 0.012, 0.03 ], [ top, 0.032 ], [ top + 0.012, 0.03 ], ...sharp( [ top + 0.025, 0.02 ] ), [ top + 0.06, 0.019 ], [ top + 0.1, 0.024 ], ...sharp( [ top + 0.12, 0 ] ) ] ),
-			...list( 4, ( k ) => group( sized( CROCKET, 0.092 ), [ 0, top + 0.082, 0 ], [ 0, Math.PI / 4 + k * Math.PI / 2, 0 ], { soft: 0.005 } ) ), ball( [ 0, top + 0.105, 0 ], [ 0.07, 0.07, 0.07 ], { soft: 0.012 } ), ball( [ 0, top + 0.146, 0 ], [ 0.046, 0.066, 0.046 ], { soft: 0.012 } ),
+			...list( 4, ( k ) => list( 8, ( i ): Placed => {
+
+				const y = 0.7 + 0.075 * i, a = Math.PI / 4 + k * Math.PI / 2, d = Math.SQRT2 * half( y ) - 0.006, own = 10 * k + i + 3;
+				return group( sized( crocket( own ), 0.108 - 0.0062 * i ), [ d * Math.sin( a ), y + 0.004 * ( hash3i( own, 12, 5 ) - 0.5 ), d * Math.cos( a ) ], [ 0, a + 0.2 * ( hash3i( own, 13, 5 ) - 0.5 ), 0 ], { soft: 0.004 } );
+
+			} ) ).flat(),
+			// the flower: a ring, four leaves that open upward, a bud
+			upright( [ ...sharp( [ top - 0.03, 0 ], [ top - 0.03, 0.022 ] ), [ top - 0.012, 0.03 ], [ top, 0.032 ], [ top + 0.012, 0.03 ], ...sharp( [ top + 0.025, 0.02 ] ), [ top + 0.05, 0.02 ], [ top + 0.09, 0.03 ], ...sharp( [ top + 0.12, 0 ] ) ] ),
+			...list( 4, ( k ) => group( sized( crocket( 71 + k ), 0.105 ), [ 0, top + 0.07, 0 ], [ - 0.6, Math.PI / 4 + k * Math.PI / 2, 0 ], { soft: 0.005 } ) ), ball( [ 0, top + 0.115, 0 ], [ 0.075, 0.09, 0.075 ], { soft: 0.012 } ), ball( [ 0, top + 0.165, 0 ], [ 0.06, 0.075, 0.06 ], { soft: 0.012 } ),
 		] },
+		skin: { ...LIMESTONE, coats: [ greyed( 0.5 ), { ...crust( 0.3 ), cover: 0.68, length: 0.06, streak: 1.8 }, speckled( 0.5 ), ...lichens( 0.4 ) ] },
 	};
 
 } )();
@@ -443,7 +504,7 @@ const BEAST: readonly Placed[] = ( () => {
 const STREAKED: Skin = { ...LIMESTONE, coats: [ greyed( 0.4 ), { colour: [ [ 0.115, 0.108, 0.095 ], [ 0.05, 0.047, 0.043 ] ], share: 0.42, cover: 0.72, length: 0.05, streak: 9, gather: [ 0.4, 0.4 ], roughness: 0.94 }, { colour: [ [ 0.5, 0.45, 0.35 ], [ 0.56, 0.5, 0.39 ] ], share: 0.2, cover: 0.5, length: 0.03, streak: 10, roughness: 0.92 } ] };
 const GARGOYLE: Carved = {
 	...CUT, edge: 0.0026, warped: { length: 0.09, high: 0.0022 }, chips: { per: 1.2, deep: [ 0.0008, 0.011 ], long: [ 3, 8 ] }, fine: 0.0015, form: { kind: 'joined', soft: 0.02, of: [ ...BEAST, box( [ 0.3, 0.215, 0.3 ], [ 0, - 0.005, - 0.13 ] ) ].map( ( p, k, all ) => k === all.length - 1 ? { ...p, soft: 0.004 } : p ) },
-	face: { grain: { length: 0.04, high: 0.0016, fall: 0.8, least: 0.002 }, pits: [ { every: 0.016, radius: [ 0.0008, 0.004 ], deep: 0.65, share: 0.32, crowd: 0.08 } ] },
+	face: EXPOSED,
 	skin: { ...LIMESTONE, coats: [ greyed( 0.4 ), { ...crust( 0.4 ), cover: 0.75, length: 0.07, streak: 1.8, up: - 0.75 }, speckled( 0.5 ), ...lichens( 0.45 ) ] },
 };
 

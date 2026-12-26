@@ -50,10 +50,10 @@ const SLURRY: Block = { ...mortar, size: [ 1, 1, 0.06 ], skin: { ...mortar.skin,
 
 /** The brick of a palace floor, so dense that it rings: two years in the making. */
 const GOLD_BRICK: Block = {
-	...FITTED, surface: 'oiled', size: [ 0.64, 0.64, 0.09 ], edge: [ 0.0002, 0.0011 ], chips: { per: 1.6, deep: [ 0.0006, 0.006 ], long: [ 3, 8 ], corners: 0.12, corner: [ 0.002, 0.012 ] }, face: { grain: { length: 0.22, high: 0.0007, fall: 0.8, least: 0.004 } }, cracks: { size: 0.4, wide: 0.0007, deep: 0.0012, share: 0.12 },
+	...FITTED, surface: 'oiled', size: [ 0.64, 0.64, 0.09 ], edge: [ 0.0001, 0.0005 ], chips: { per: 1.6, deep: [ 0.0006, 0.006 ], long: [ 3, 8 ], corners: 0.12, corner: [ 0.002, 0.012 ] }, face: { grain: { length: 0.22, high: 0.0007, fall: 0.8, least: 0.004 } }, cracks: { size: 0.4, wide: 0.0007, deep: 0.0012, share: 0.12 },
 	skin: { ...FITTED.skin, beds: [ [ 0.062, 0.062, 0.06 ], [ 0.05, 0.051, 0.051 ], [ 0.076, 0.074, 0.069 ] ], differ: 0.22, drift: [ 0.16, 0.14 ], coats: [], roughness: [ 0.9, 0.5 ] },
-	// (feet have had the oil off every rim: the rims are dull, and a joint is a dark line)
-	fresh: { colour: [ 0.075, 0.073, 0.068 ], share: 0.8 }, layers: [ { thick: 0.00005, off: { share: 0.001, flake: 0.003, length: 0.012, ragged: 0.6, rubbed: 1.5 }, skin: { beds: [ [ 0.05, 0.05, 0.048 ], [ 0.041, 0.042, 0.042 ], [ 0.06, 0.058, 0.054 ] ], band: 40, differ: 0.18, drift: [ 0.2, 0.16 ], mottle: [ [ 0.03, 0.06 ] ], grime: { colour: [ 0.12, 0.1, 0.075 ], most: 0.6, from: 0.1 }, edge: 0.02, top: 0, coats: [ { colour: [ [ 0.13, 0.12, 0.1 ], [ 0.1, 0.09, 0.075 ] ], share: 0.3, cover: 0.24, length: 0.24, roughness: 0.4 } ], roughness: [ 0.17, 0.06 ] } } ], fine: 0.0016,
+	// (rubbed and oiled until it shines all over; what is dull is the paste in the joints, and it covers the rims)
+	fresh: { colour: [ 0.075, 0.073, 0.068 ], share: 0.8 }, layers: [ { thick: 0.00005, off: { share: 0, flake: 0.003, length: 0.1 }, skin: { beds: [ [ 0.05, 0.05, 0.048 ], [ 0.041, 0.042, 0.042 ], [ 0.06, 0.058, 0.054 ] ], band: 40, differ: 0.18, drift: [ 0.2, 0.16 ], mottle: [ [ 0.03, 0.06 ] ], grime: { colour: [ 0.12, 0.1, 0.075 ], most: 0.6, from: 0.1 }, edge: 0.02, top: 0, coats: [ { colour: [ [ 0.13, 0.12, 0.1 ], [ 0.1, 0.09, 0.075 ] ], share: 0.3, cover: 0.24, length: 0.24, roughness: 0.4 } ], roughness: [ 0.17, 0.06 ] } } ], fine: 0.0016,
 };
 /** Their joints are filled with a paste of oil and lime, black with the oil and level with the floor. */
 const OIL_PASTE: Block = { ...mortar, size: [ 1, 1, 0.06 ], face: { grain: { length: 0.03, high: 0.0002, fall: 0.6, least: 0.002 } }, skin: { ...mortar.skin, beds: [ [ 0.042, 0.04, 0.036 ], [ 0.034, 0.033, 0.03 ] ], coats: [] } };

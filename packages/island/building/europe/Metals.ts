@@ -5,10 +5,11 @@
 // The smith had no screws and welded only in the fire: what crosses is riveted, what touches is held by a
 // band closed round it hot, and what lies on wood is nailed. A bell's lip is a thirteenth of its mouth
 // thick, and its height without the crown is five sixths of that mouth.
-import type { Carved, Carving, Form, PartMaterial, Placed, Point, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
-import { arc, disc, laid, pathOf, petal, scroll } from '../../../render/building.ts';
+import type { Block, Carved, Carving, Form, PartMaterial, Placed, Point, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
+import { arc, disc, growBlock, laid, pathOf, petal, scroll, touched } from '../../../render/building.ts';
+import { noise3, smoothstep } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';
-import { type Sample, X, Y, Z, bedded, boarded, carved, jog, laidInCourses, standing, timber } from '../Laying.ts';
+import { type Sample, X, Y, Z, boarded, carved, jog, laidInCourses, standing, timber } from '../Laying.ts';
 import { CAST, GREEN_BRONZE, JOINER, METAL, type Mineral, OAK, TARNISH, TONES, box, bright, forged, hoop, outward, sharp, wood } from '../Making.ts';
 import { sized } from '../china/Beasts.ts';
 
@@ -248,7 +249,7 @@ const CRESSET = ( () => {
 		plate: smithed( { kind: 'sawn', thick: 0.007, line: [ ...sharp( [ - 0.024, - 0.27 ] ), [ - 0.034, - 0.3 ], ...sharp( [ 0, - 0.34 ] ), [ 0.034, - 0.3 ], ...sharp( [ 0.024, - 0.27 ], [ 0.024, 0.06 ] ), [ 0.034, 0.09 ], ...sharp( [ 0, 0.13 ] ), [ - 0.034, 0.09 ], ...sharp( [ - 0.024, 0.06 ] ) ] }, { edge: 0.0016, fine: 0.0011 } ),
 		wood: oak( [ 0.3, 0.05, 0.055 ], { wood: 'char', end: 'charEnd', broad: { kind: 'split', long: 0.05, wide: 0.014, high: 0.0035 }, narrow: { kind: 'split', long: 0.05, wide: 0.012, high: 0.003 }, ends: { kind: 'hewn', long: 0.02, wide: 0.02, deep: 0.004, torn: 0.8 }, edge: [ 0.005, 0.016 ], bowed: 0.006, wound: 0.12, checks: { per: 16, long: [ 0.02, 0.12 ], wide: [ 0.001, 0.005 ], deep: [ 0.1, 0.4 ] }, fine: [ 0.0016, 0.0014 ] } ),
 		// the wall behind it, tooled lightly; the nearer a stone lies to the smoke the blacker it is
-		stones: [ [ 0.16, 0.45, 1 ], [ 0.45, 0.6, 0.62 ], [ 0.66, 0.85, 0.3 ] ].map( ( [ share, cover, pale ] ) => ( { ...dressed, size: [ 0.4, 0.2, 0.22 ] as Vec, marks: dressed.marks.map( ( m ) => m.kind === 'strokes' ? { ...m, deep: 0.0012, share: 0.5, sure: 0.45 } : m ), chips: { ...dressed.chips, per: 7, corners: 0.25 }, skin: { ...dressed.skin, differ: 0.07, beds: dressed.skin.beds.map( ( b ) => b.map( ( v, k ) => ( 0.6 * v + 0.4 * [ 0.45, 0.35, 0.22 ][ k ] ) * pale ) as unknown as Vec ), grime: { ...dressed.skin.grime, most: 0.5 }, coats: [ { colour: [ [ 0.06, 0.053, 0.048 ], [ 0.03, 0.028, 0.027 ] ], share, cover, length: 0.15, roughness: 0.94 }, { colour: [ [ 0.33 * pale, 0.25 * pale, 0.15 * pale ], [ 0.27 * pale, 0.2 * pale, 0.115 * pale ] ], share: 0.3, cover: 0.4, length: 0.08, roughness: 0.92 } ] } } as typeof dressed ) ),
+		stone: { ...dressed, size: [ 0.4, 0.2, 0.22 ], marks: dressed.marks.map( ( m ) => m.kind === 'strokes' ? { ...m, deep: 0.0012, share: 0.5, sure: 0.45 } : m ), chips: { ...dressed.chips, per: 7, corners: 0.25 }, skin: { ...dressed.skin, differ: 0.09, beds: dressed.skin.beds.map( ( b ) => b.map( ( v, k ) => 0.6 * v + 0.4 * [ 0.45, 0.35, 0.22 ][ k ] ) as unknown as Vec ), grime: { ...dressed.skin.grime, most: 0.5 }, coats: [ { colour: [ [ 0.06, 0.053, 0.048 ], [ 0.03, 0.028, 0.027 ] ], share: 0.12, cover: 0.4, length: 0.15, roughness: 0.94 }, { colour: [ [ 0.33, 0.25, 0.15 ], [ 0.27, 0.2, 0.115 ] ], share: 0.3, cover: 0.4, length: 0.08, roughness: 0.92 } ] } } as Block,
 	};
 
 } )();
@@ -479,9 +480,37 @@ export const EUROPE_METAL_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 	},
 	cresset: ( build, { cresset: c, nails, mortar: bed }, seed ) => {
 
-		const s = build.structure( { age: 0.55, damp: 0.04 }, seed ), p = standing(), wide = 1.72, high = 1.25, y = 0.46, z = 0.36, bond = { wide, high, joint: 0.009, loose: [ 0.002, 0.0015, 0.004 ] as const, variants: 6 }, smoked = ( a: number, b: number ) => { const far = Math.hypot( a / 0.75, Math.max( 0, 0.95 - b ) ); return far < 0.2 ? 2 : far < 0.42 ? 1 : 0; };
-		bedded( s, p, bed, wide, high, 0.007 );
-		c.stones.forEach( ( n, k ) => laidInCourses( s, p, `stone ${ k }`, n, bond, ( a, b ) => smoked( a, b ) !== k ) );
+		const s = build.structure( { age: 0.55, damp: 0.04 }, seed ), p = standing(), wide = 1.72, high = 1.25, y = 0.46, z = 0.36, black: Point[] = [];
+		/** the soot of its fires: a plume over the basket, broader and thinner the higher it has gone, that runs on from stone to stone */
+		const soot = ( x: number, h: number ) => {
+
+			const up = h - 0.66, off = ( x + 0.05 * noise3( h / 0.3, 4.1, seed ) ) / ( 0.14 + 0.42 * Math.max( 0, up ) );
+			return smoothstep( 0.16, 0.95, 1.25 * Math.exp( - off * off ) * smoothstep( - 0.34, 0.1, up ) + 0.24 * noise3( x / 0.11, h / 0.17, seed + 3 ) + 0.12 * noise3( x / 0.03, h / 0.04, seed + 5 ) );
+
+		};
+		const sooted = ( name: string, n: Block, [ a, h ]: Point, back: number ) => s.place( s.kind( name, [ a, h ], 1, ( mesh, own ) => {
+
+			growBlock( mesh, n, own );
+			touched( mesh, n.surface, ( q ) => {
+
+				const k = 0.96 * soot( a + q.x, h + q.y ) * ( 1 - 0.2 * q.low );
+				q.r += ( 0.021 - q.r ) * k;
+				q.g += ( 0.0185 - q.g ) * k;
+				q.b += ( 0.0165 - q.b ) * k;
+				q.rough += ( 0.95 - q.rough ) * k;
+
+			} );
+
+		} ), [ a, h, - back - n.size[ 2 ] / 2 ], X, Y );
+		sooted( 'bed', { ...bed, size: [ wide, high, bed.size[ 2 ] ] }, [ 0, high / 2 ], 0.007 );
+		laidInCourses( s, p, 'stone', c.stone, { wide, high, joint: 0.009, loose: [ 0.002, 0.0015, 0.004 ], variants: 6 }, ( a, h ) => {
+
+			const near = Math.abs( a ) < 0.62 && h > 0.4;
+			if ( near ) black.push( [ a, h ] );
+			return near;
+
+		} );
+		for ( const at of black ) sooted( 'smoked stone', c.stone, at, jog( s, 0.0015 ) );
 		s.place( carved( s, 'wall plate', c.plate, 1 ), [ 0, y, 0.0045 ], X, Y );
 		nailed( s, 'nail', nails.stud, [ [ 0, 0.075 ], [ 0, - 0.285 ], [ 0, - 0.13 ] ], [ 0, y, 0.01 ] );
 		s.place( carved( s, 'arm', c.arm, 1 ), [ 0, y, 0 ], Z, Y );

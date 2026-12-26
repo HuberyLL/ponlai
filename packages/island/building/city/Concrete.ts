@@ -141,10 +141,11 @@ export interface Plate {
 	rim: number;
 	round: number;
 }
-/** One plate, its middle at 0, its face toward y: up the wall or away over the floor is against z. */
+/** One plate, its middle at 0, its face toward y: up the wall or away over the floor is against z. Down its sides its rule of colour goes on as if they lay flat beside it: other stones are cut through there, and none is drawn out into a stripe. */
 export function plate( mesh: Mesh, n: ThinSheet, { wide, high, rim, round }: Plate, up: Relief, tint: Tint, seed: number, hole?: Relief ): void {
 
-	const nu = Math.round( wide / n.fine ), nv = Math.round( high / n.fine ), du = wide / nu, dv = high / nv, ku = Math.ceil( rim / du ), kv = Math.ceil( rim / dv ), quarter = round * Math.PI / 2;
+	// (what is folded back goes on behind for a little, where it is closed and nobody looks; but the wall of a hole is made by that closing, so there it stays deep)
+	const deep = rim > 0 ? rim + 0.018 : 0, nu = Math.round( wide / n.fine ), nv = Math.round( high / n.fine ), du = wide / nu, dv = high / nv, ku = Math.ceil( deep / du ), kv = Math.ceil( deep / dv ), quarter = round * Math.PI / 2;
 	const folded = ( s: number, half: number ): [ number, number ] => {
 
 		const over = rim > 0 ? Math.abs( s ) - half + round : 0, e = Math.sign( s );
@@ -152,13 +153,14 @@ export function plate( mesh: Mesh, n: ThinSheet, { wide, high, rim, round }: Pla
 		return over < quarter ? [ e * ( half - round + round * Math.sin( over / round ) ), round * ( 1 - Math.cos( over / round ) ) ] : [ e * half, round + over - quarter ];
 
 	};
-	growSheet( mesh, { ...n, along: du, fine: dv, back: 0.02 }, [ wide + 2 * ku * du, high + 2 * kv * dv ], ( u, v ) => {
+	growSheet( mesh, { ...n, along: du, fine: dv, back: hole ? 0.02 : 0.02 - ( deep - rim ) }, [ wide + 2 * ku * du, high + 2 * kv * dv ], ( u, v ) => {
 
 		const [ x, a ] = folded( u, wide / 2 ), [ z, b ] = folded( v, high / 2 );
 		return [ x, up( x, - z ) - Math.max( a, b ), z ];
 
 	}, seed, hole && ( ( u, v ) => hole( u, - v ) ) );
-	tinted( mesh.surface( n.surface ), tint );
+	const flat = ( s: number, half: number, out: number ) => deep > 0 && Math.abs( s ) > half - 1e-5 ? s + Math.sign( s ) * Math.max( 0, - out ) : s;
+	tinted( mesh.surface( n.surface ), ( x, y, out, t ) => tint( flat( x, wide / 2, out ), flat( y, high / 2, out ), out, t ) );
 
 }
 /** The kind of a plate, grown by `grow` from a number of its own. */
@@ -613,16 +615,52 @@ function graniteSlab( g: Granite, flamed: boolean, wide: number, high: number, s
 
 }
 
-/** White marble at a place of the block it was sawn from: clouds, a few long veins with thin ones between them, a little gold in them. */
+/** Where one of the seams of a rock lies at a place: its core, the grey that has soaked out of it, and how near it is, 0 to 1. */
+const SEAM = { core: 0, soft: 0, near: 0 };
+/** How far a seam strays from its line, metres: crinkled at every size, with corners in it, for that is how rock parts. */
+const strayed = ( u: number, v: number, own: number ): number => 0.085 * noise3( u / 0.5, v / 0.42, own ) + 0.034 * ( 1 - 2.4 * Math.abs( noise3( u / 0.2, v / 0.13, own + 2 ) ) ) + 0.012 * noise3( u / 0.05, v / 0.043, own + 5 ) + 0.0036 * ( 1 - 2.4 * Math.abs( noise3( u / 0.03, v / 0.017, own + 8 ) ) ) + 0.0014 * noise3( u / 0.006, v / 0.0055, own + 11 );
+/** Rock that was pressed parts along one way, one seam beside the next, and what filled them later is another stone. They run along `b`, about `apart` from one another; each starts and ends, swells and is pinched off. */
+function seams( a: number, b: number, apart: number, wide: number, long: number, own: number ): typeof SEAM {
+
+	SEAM.core = SEAM.soft = SEAM.near = 0;
+	const i = Math.floor( a / apart ), o = own % 97;
+	for ( let k = i - 1; k <= i + 1; k ++ ) {
+
+		const off = a - ( k + 0.12 + 0.76 * hash3i( k, 1, own ) ) * apart, w = wide * ( 0.3 + 1.7 * hash3i( k, 2, own ) ** 2 ), here = smoothstep( - 0.2, 0.3, noise3( b / long + 9.1 * k, 3.3 * k, o ) + 0.5 * hash3i( k, 3, own ) - 0.2 );
+		SEAM.core = Math.max( SEAM.core, here * Math.exp( - ( ( off / ( w * ( 0.4 + 1.3 * Math.max( 0, 0.5 + noise3( b / 0.05, 5.1 * k, o + 3 ) ) ) ) ) ** 2 ) ) );
+		// (it has soaked further to one side)
+		SEAM.soft = Math.max( SEAM.soft, here * Math.exp( off > 0 ? - off / ( 5 * w + 0.012 ) : off / ( 1.5 * w + 0.002 ) ) );
+		SEAM.near = Math.max( SEAM.near, here * Math.exp( - Math.abs( off ) / 0.05 ) );
+
+	}
+	return SEAM;
+
+}
+/** Seams that run at an angle to x, strayed `more` or less than usual. */
+const slanted = ( x: number, y: number, turn: number, more: number, apart: number, wide: number, long: number, own: number ): typeof SEAM => {
+
+	const u = Math.cos( turn ) * x - Math.sin( turn ) * y, v = Math.sin( turn ) * x + Math.cos( turn ) * y;
+	return seams( u + more * strayed( u, v, own % 877 ), v, apart, wide, long, own );
+
+};
+
+/** White marble at a place of the block it was sawn from: a few long grey seams, thin ones that leave them aslant, clouds drawn out the same way, a little gold beside some of them. */
 function marbleAt( n: typeof MARBLE, x: number, y: number, o: number, t: Float64Array ): void {
 
-	const wx = x + 0.11 * waves( x / 0.42, y / 0.42, o ) + 0.009 * waves( x / 0.07, y / 0.07, o + 2 ), wy = y + 0.11 * waves( x / 0.42, y / 0.42, o + 11 ) + 0.009 * waves( x / 0.07, y / 0.07, o + 5 ), a = 0.83 * wx - 0.56 * wy, b = 0.56 * wx + 0.83 * wy;
-	const vein = ( across: number, along: number, own: number, wide: number ) => { const v = noise3( a / across, b / along, o + own ), here = smoothstep( - 0.25, 0.3, noise3( a / ( 1.6 * across ), b / ( 0.6 * along ), o + own + 4 ) ); return here / ( 1 + ( v * across / wide ) ** 2 ); };
-	const great = Math.max( vein( 0.19, 0.8, 1.5, 0.0042 ), 0.7 * vein( 0.15, 0.6, 21.5, 0.0026 ) ), soft = Math.max( vein( 0.19, 0.8, 1.5, 0.024 ), 0.6 * vein( 0.15, 0.6, 21.5, 0.016 ) ), small = vein( 0.07, 0.26, 7.7, 0.0011 ), cloud = waves( a / 0.3, b / 0.6, o + 3 );
-	colour( t, n.ground, 1 + 0.025 * noise3( x / 0.002, y / 0.002, o ) + 0.02 * waves( x / 0.03, y / 0.03, o ) );
-	blend( t, n.cloud, 0.55 * smoothstep( - 0.1, 0.7, cloud ) + 0.6 * soft );
-	blend( t, n.gold, 0.42 * soft * smoothstep( 0, 0.45, noise3( a / 0.12, b / 0.2, o + 9 ) ) );
-	blend( t, n.vein, clamp( 0.85 * great * ( 0.75 + 0.5 * noise3( a / 0.02, b / 0.02, o ) ) + 0.5 * small ) );
+	const { core, soft, near } = slanted( x, y, 0.62, 1, 0.21, 0.0042, 0.55, o ), branch = slanted( x, y, 0.2, 0.8, 0.075, 0.0011, 0.16, o + 31 ).core * smoothstep( 0.12, 0.6, near ), third = slanted( x, y, 1.12, 0.8, 0.11, 0.0008, 0.14, o + 57 ).core * smoothstep( 0.05, 0.5, near );
+	const a = 0.814 * x - 0.581 * y, b = 0.581 * x + 0.814 * y, cloud = waves( ( a + strayed( a, b, o ) ) / 0.2, b / 0.65, o + 3 );
+	colour( t, n.ground, 1 + 0.02 * noise3( x / 0.002, y / 0.002, o ) + 0.02 * waves( x / 0.03, y / 0.03, o ) );
+	blend( t, n.cloud, clamp( 0.46 * smoothstep( - 0.2, 0.9, cloud ) + 0.12 * waves( a / 0.05, b / 0.2, o + 6 ) * smoothstep( - 0.3, 0.5, cloud ) + 0.62 * soft ) );
+	blend( t, n.gold, 0.45 * soft * smoothstep( 0, 0.5, noise3( a / 0.12, b / 0.25, o + 9 ) ) );
+	blend( t, n.vein, clamp( 0.8 * core * ( 0.8 + 0.5 * noise3( a / 0.004, b / 0.02, o ) ) + 0.6 * branch + 0.42 * third ) );
+
+}
+/** Black marble: broken many times over and healed with white. */
+function blackAt( n: typeof MARBLE, x: number, y: number, o: number, t: Float64Array ): void {
+
+	const { core, near } = slanted( x, y, 0.5, 0.9, 0.12, 0.0013, 0.2, o ), second = slanted( x, y, - 0.35, 1, 0.1, 0.0007, 0.12, o + 31 ).core * smoothstep( 0.04, 0.4, near ), third = slanted( x, y, 1.3, 1, 0.07, 0.0004, 0.09, o + 61 ).core;
+	colour( t, n.black, 1 + 0.35 * waves( x / 0.05, y / 0.05, o ) );
+	blend( t, n.white, clamp( 0.9 * core + 0.7 * second + 0.3 * third ) );
 
 }
 
@@ -848,7 +886,7 @@ export const CITY_CONCRETE_SAMPLES: Readonly<Record<string, Sample<typeof CITY_C
 	// four slabs opened like a book, a dark border round two sides
 	marblefloor: ( build, { marble: n }, seed ) => {
 
-		const s = build.structure( { age: 0.08, damp: 0 }, seed ), { side, band, joint: j } = n, o = seed * 13.7, x0 = - 0.72;
+		const s = build.structure( { age: 0.08, damp: 0 }, seed ), { side, band, joint: j } = n, o = 311 * seed, x0 = - 0.72;
 		const slab = ( name: string, wide: number, deep: number, x: number, y: number, at: ( a: number, b: number, t: Float64Array ) => void ) => s.place( plated( s, name, [ x, y ], 1, ( mesh, own ) => plate( mesh, n.sheet, { wide, high: deep, rim: 0.008, round: 0.0006 }, ( a, b ) => 0.0001 * noise3( a / 0.4, b / 0.4, own % 97 ), ( a, b, _out, t ) => {
 
 			at( a, b, t );
@@ -859,19 +897,12 @@ export const CITY_CONCRETE_SAMPLES: Readonly<Record<string, Sample<typeof CITY_C
 
 		}, own ) ), [ x, jog( s, 0.00015 ), - y ], [ 1, jog( s, 0.0005 ), 0 ], [ 0, 1, jog( s, 0.0005 ) ] );
 		for ( const i of [ 0, 1 ] ) for ( const k of [ 0, 1 ] ) slab( 'slab', side, side, x0 + band + j + side / 2 + i * ( side + j ), - 0.55 + side / 2 + k * ( side + j ), ( a, b, t ) => marbleAt( n, i ? side / 2 - a : side / 2 + a, k ? side / 2 - b : side / 2 + b, o, t ) );
-		const dark = ( a: number, b: number, t: Float64Array ) => {
-
-			const wx = a + 0.022 * waves( a / 0.16, b / 0.16, o ), wy = b + 0.022 * waves( a / 0.16, b / 0.16, o + 9 ), v = noise3( ( wx + wy ) / 0.13, ( wx - wy ) / 0.42, o + 2 ), w = noise3( ( wx - 0.6 * wy ) / 0.06, wy / 0.2, o + 6 );
-			colour( t, n.black, 1 + 0.3 * waves( a / 0.05, b / 0.05, o ) );
-			blend( t, n.white, clamp( 0.85 * smoothstep( - 0.1, 0.35, noise3( a / 0.16, b / 0.16, o + 4 ) ) / ( 1 + ( v * 0.13 / 0.0013 ) ** 2 ) + 0.4 * smoothstep( 0, 0.4, noise3( a / 0.1, b / 0.1, o + 5 ) ) / ( 1 + ( w * 0.06 / 0.0005 ) ** 2 ) ) );
-
-		};
 		// (the border, laid in two lengths each way)
 		const l = side - ( band + j ) / 2 + band + j / 2, far = - 0.55 + 2 * side + 1.5 * j + band / 2 + j / 2;
-		for ( const k of [ 0, 1 ] ) slab( 'border', band, side, x0 + band / 2, - 0.55 + side / 2 + k * ( side + j ), ( a, b, t ) => dark( a + 2, b + k * 3, t ) );
-		slab( 'border', l, band, x0 + l / 2, far, ( a, b, t ) => dark( a + 5, b, t ) );
-		slab( 'border', 2 * side + band + 2 * j - l - j, band, x0 + l + j + ( 2 * side + band + 2 * j - l - j ) / 2, far, ( a, b, t ) => dark( a + 8, b, t ) );
-		s.place( block( s, 'bed', { ...n.grout, size: [ 2 * side + band, 0.03, 2 * side + band ] }, 1 ), [ x0 + side + band / 2, - 0.0205, 0.55 - side - band / 2 ], X, Y );
+		for ( const k of [ 0, 1 ] ) slab( 'border', band, side, x0 + band / 2, - 0.55 + side / 2 + k * ( side + j ), ( a, b, t ) => blackAt( n, a + 2, b + k * 3, o, t ) );
+		slab( 'border', l, band, x0 + l / 2, far, ( a, b, t ) => blackAt( n, a + 5, b, o, t ) );
+		slab( 'border', 2 * side + band + 2 * j - l - j, band, x0 + l + j + ( 2 * side + band + 2 * j - l - j ) / 2, far, ( a, b, t ) => blackAt( n, a + 8, b, o, t ) );
+		s.place( block( s, 'bed', { ...n.grout, size: [ 2 * side + band - 0.03, 0.03, 2 * side + band - 0.03 ] }, 1 ), [ x0 + side + band / 2, - 0.0205, 0.55 - side - band / 2 ], X, Y );
 
 	},
 };

@@ -2,14 +2,14 @@
 // coloured sand, old paint that peels, a hung ceiling.
 //
 // Sizes: plywood 18 mm of nine plies, its screws 150 mm apart; oak blocks 280 by 70 mm in a herringbone;
-// deck boards 145 by 27 mm, 6 mm apart, two screws at every joist; fields of sprayed coat 480 by 340 mm with
+// deck boards 145 by 27 mm, 8 mm apart, two screws at every joist; fields of sprayed coat 480 by 340 mm with
 // joints of 14; mineral fibre tiles 594 square and 15 thick in white bars that show 24 mm.
-import type { Block, Carved, Coat, Colour, PartMaterial, Point, Stroke, Structure, ThinSheet, Timber, Vec } from '../../../render/building.ts';
+import type { Block, Carved, Coat, Colour, PartMaterial, Stroke, Structure, ThinSheet, Timber, Vec } from '../../../render/building.ts';
 import { disc, growCarved, growCoat, growSheet, ringed } from '../../../render/building.ts';
 import { noise3, smoothstep } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, timber, way } from '../Laying.ts';
-import { GREAT_STEM, JOINER, METAL, type Mineral, OAK, PLANED, TONES, type Wood, bright, enamelled, kept, plainSkin, sharp, wood } from '../Making.ts';
+import { GREAT_STEM, JOINER, METAL, type Mineral, OAK, TONES, type Wood, bright, enamelled, kept, plainSkin, sharp, wood } from '../Making.ts';
 import { type Run, type Soil, ranDown, soiled } from './Tiles.ts';
 
 const { mortar, lime } = COMMON, plaster = COMMON.materials.lime as Mineral, NONE = { ...plaster.weathering.lichen, share: 0 };
@@ -26,11 +26,11 @@ const FLOOR_OAK = oakOf( [ 0.35, 0.21, 0.1 ], [ 0.27, 0.15, 0.068 ] ), SMOKED_OA
 const VENEER = wood( [ 0.6, 0.43, 0.26 ], [ 0.56, 0.39, 0.23 ], [ 0.8, 0.71, 0.6 ], [ 0.2, 0.1, 0.05 ], { late: 0.3, proud: 0.4, streaks: 0.35, fibres: 120, gloss: 0.7, shine: 0.25 } ), LARCH = wood( [ 0.5, 0.34, 0.2 ], [ 0.42, 0.25, 0.13 ], [ 0.55, 0.4, 0.26 ], [ 0.15, 0.07, 0.035 ], { late: 0.4, streaks: 0.45 } );
 /** a ply that shows its end: brown with the glue it has drunk */
 const GLUED = wood( [ 0.29, 0.165, 0.085 ], [ 0.25, 0.14, 0.07 ], [ 0.8, 0.7, 0.6 ], [ 0.1, 0.05, 0.03 ], { streaks: 0.5, fibres: 150, gloss: 0.8, shine: 0.15 } )[ 0 ];
-/** Larch that lies open to the sun and is walked on: an even pale grey, in which the years hardly show. */
+/** Larch that lies open to the sun and is walked on: a pale grey, darker where the soft wood of a year has been washed out. */
 const silvered = ( w: Wood ): Wood => {
 
 	const k = kept( w );
-	return { ...k, relief: { years: [ 0.0001, 0.00045 ], fibres: 0.00018 }, colours: { ...k.colours, streaks: 0.3 }, weathering: { ...k.weathering, strips: 0.1, greyed: { soft: [ 0.2, 0.185, 0.158 ], hard: [ 0.3, 0.282, 0.245 ] }, browned: { soft: [ 0.25, 0.185, 0.125 ], hard: [ 0.33, 0.25, 0.17 ] }, moss: 0.25 } };
+	return { ...k, relief: { years: [ 0.0001, 0.00045 ], fibres: 0.00018 }, colours: { ...k.colours, streaks: 0.3 }, weathering: { ...k.weathering, strips: 0.1, greyed: { soft: [ 0.19, 0.176, 0.15 ], hard: [ 0.285, 0.265, 0.222 ] }, browned: { soft: [ 0.25, 0.185, 0.125 ], hard: [ 0.33, 0.25, 0.17 ] }, moss: 0.25 } };
 
 };
 const smooth = { ...plaster.grain, rough: { length: 0.004, high: 0.00004, fall: 0.8 }, grains: [ { size: 0.0008, high: 0.00003, differ: 0.08, share: 0.5 } ], pits: [], cracks: undefined, shade: 0.1, stain: 0.04 } as const satisfies Mineral[ 'grain' ];
@@ -111,16 +111,10 @@ const PARQUET = ( () => {
 
 const DECK = ( () => {
 
-	const wide = 0.145, thick = 0.027, grooves = 7, apart = 0.0176, line: Point[] = [ ...sharp( [ - wide / 2, - thick / 2 ] ), [ - wide / 2, thick / 2 - 0.003 ], [ - wide / 2 + 0.003, thick / 2 ] ];
-	for ( let k = 0; k < grooves; k ++ ) {
-
-		const z = ( k - ( grooves - 1 ) / 2 ) * apart;
-		line.push( [ z - 0.0021, thick / 2 ], [ z - 0.0014, thick / 2 - 0.0024 ], [ z + 0.0014, thick / 2 - 0.0024 ], [ z + 0.0021, thick / 2 ] );
-
-	}
-	line.push( [ wide / 2 - 0.003, thick / 2 ], [ wide / 2, thick / 2 - 0.003 ], ...sharp( [ wide / 2, - thick / 2 ] ) );
-	const board = ( long: number ): Timber => ( { ...JOINER, wood: 'larch', end: 'larchEnd', stem: { ...GREAT_STEM, radius: 0.24, year: 0.0026, strays: 0.02, knots: { per: 1.2, radius: [ 0.006, 0.013 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.12, 0.03 ], across: [ - 0.05, 0.05 ] }, broad: LEVEL, narrow: PLANED, form: { kind: 'run', straight: true, long, line }, size: [ long, thick, wide ], bowed: 0.0012, wound: 0.006, cupped: 0.0016, edge: [ 0.0006, 0.0006 ], checks: { per: 2.6, long: [ 0.04, 0.35 ], wide: [ 0.0005, 0.0022 ], deep: [ 0.06, 0.35 ] }, fine: [ 0.003, 0.001 ] } );
-	return { wide, thick, boards: [ board( 1.6 ), board( 1.014 ), board( 0.58 ) ], joist: { ...JOINER, wood: 'larch', end: 'larchEnd', size: [ 1.4, 0.06, 0.045 ], fine: [ 0.005, 0.0025 ] } as Timber, screw: screw( 0.0048, bright( TONES.steel, { gone: 0.16, rough: 0.42 } ) ) };
+	const wide = 0.145, thick = 0.027;
+	// (sawn beside the heart, so the years open into flames; the sun has silvered them and drawn cracks along the grain)
+	const board = ( long: number ): Timber => ( { ...JOINER, wood: 'larch', end: 'larchEnd', stem: { ...GREAT_STEM, radius: 0.2, year: 0.0029, knots: { per: 9, radius: [ 0.011, 0.03 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.1, - 0.035 ], across: [ - 0.045, 0.045 ] }, size: [ long, thick, wide ], bowed: 0.0012, wound: 0.006, cupped: 0.0016, edge: [ 0.0022, 0.0042 ], checks: { per: 14, long: [ 0.08, 0.75 ], wide: [ 0.0009, 0.0031 ], deep: [ 0.12, 0.6 ] }, fine: [ 0.003, 0.001 ] } );
+	return { wide, thick, boards: [ board( 1.6 ), board( 1.014 ), board( 0.58 ) ], joist: { ...JOINER, wood: 'larch', end: 'larchEnd', size: [ 1.4, 0.06, 0.045 ], fine: [ 0.005, 0.0025 ] } as Timber, screw: screw( 0.0048, bright( TONES.steel, { gone: 0.5, rough: 0.5 } ) ) };
 
 } )();
 
@@ -133,8 +127,8 @@ const SPRAYED = ( () => {
 	return {
 		field: {
 			...lime, surface: 'sand', thick: 0.0045, waves: { length: 0.16, high: 0.0007 }, off: { piece: 0.028, share: - 0.4, length: 0.2, ragged: 0.004 }, skim: { thick: 0.0001, back: 0.004, share: - 1 }, edge: 0.0011,
-			face: { dishes: [ { size: 0.0065, deep: - 0.0005, worn: 1 } ], grain: { length: 0.008, high: 0.0008, fall: 0.6, least: 0.0022 } }, torn: { grain: { length: 0.006, high: 0.0007, fall: 0.6, least: 0.002 } }, marks: [], cracks: undefined, grit: { every: 0.0042, size: 0.0022, colour: speck, share: 0.8 },
-			skin: { beds: [ [ 0.47, 0.37, 0.265 ], [ 0.45, 0.35, 0.245 ], [ 0.49, 0.395, 0.29 ] ], band: 40, differ: 0.03, drift: [ 0.3, 0.05 ], mottle: [ [ 0.0045, 0.12 ], [ 0.0028, 0.14 ] ], grime: { colour: [ 0.16, 0.125, 0.09 ], most: 0.45, from: 0.2 }, edge: 0.1, top: 0, coats: [], roughness: [ 0.82, 0.3 ] }, fresh: { colour: [ 0.36, 0.27, 0.18 ], share: 0.7 }, fine: 0.0011,
+			face: { dishes: [ { size: 0.0065, deep: - 0.0005, worn: 1 } ], grain: { length: 0.008, high: 0.0008, fall: 0.6, least: 0.0022 } }, torn: { grain: { length: 0.006, high: 0.0007, fall: 0.6, least: 0.002 } }, marks: [], cracks: undefined, grit: { every: 0.0048, size: 0.0027, colour: speck, share: 0.85 },
+			skin: { beds: [ [ 0.47, 0.37, 0.265 ], [ 0.45, 0.35, 0.245 ], [ 0.49, 0.395, 0.29 ] ], band: 40, differ: 0.05, drift: [ 0.3, 0.06 ], mottle: [ [ 0.0048, 0.2 ], [ 0.0028, 0.22 ] ], grime: { colour: [ 0.16, 0.125, 0.09 ], most: 0.45, from: 0.2 }, edge: 0.1, top: 0, coats: [], roughness: [ 0.82, 0.3 ] }, fresh: { colour: [ 0.36, 0.27, 0.18 ], share: 0.7 }, fine: 0.0011,
 		} as Coat,
 		// (the paint under it, which stays bare in the joints and where the coat has let go)
 		under: { ...mortar, surface: 'paint', size: [ 1, 1, 0.03 ], face: { grain: { length: 0.05, high: 0.0004, fall: 0.8, least: 0.003 } }, skin: plainSkin( [ [ 0.17, 0.13, 0.1 ], [ 0.15, 0.118, 0.09 ] ], { grime: { colour: [ 0.07, 0.06, 0.05 ], most: 0.5, from: 0.2 } } ), fine: 0.0024 } as Block,
@@ -323,7 +317,7 @@ export const CITY_BOARD_SAMPLES: Readonly<Record<string, Sample<typeof CITY_BOAR
 	},
 	decking: ( build, { deck }, seed ) => {
 
-		const s = build.structure( { age: 0.56, damp: 0.03 }, seed ), step = deck.wide + 0.006, p = lying( [ 0, 0.09, 0.6 ] ), joists = [ - 0.61, - 0.205, 0.2, 0.605 ];
+		const s = build.structure( { age: 0.56, damp: 0.03 }, seed ), step = deck.wide + 0.008, p = lying( [ 0, 0.09, 0.6 ] ), joists = [ - 0.61, - 0.205, 0.2, 0.605 ];
 		for ( const x of joists ) s.place( timber( s, 'joist', deck.joist, 4 ), [ x, 0.09 - deck.thick - 0.031, 0 ], [ 0, 0, 1 ], Y );
 		const screws = ( x: number, b: number ) => { for ( const e of [ - 1, 1 ] ) s.place( carved( s, 'screw', deck.screw, 1 ), spot( p, x + jog( s, 0.004 ), b + e * 0.044 + jog( s, 0.0008 ), 0.0002 - 0.0005 * s.rng() ), way( p, jog( s, 0.04 ), jog( s, 0.04 ), 1 ), way( p, Math.cos( 9 * s.rng() ), 1 ) ); };
 		for ( let k = 0; k < 8; k ++ ) {

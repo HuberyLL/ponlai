@@ -6,6 +6,7 @@
 // plastered wall are about 0.36 by 0.18 m, their joints in two lines of red.
 import type { Block, Cane, Carved, Coat, Colour, Paint, PartMaterial, Point, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
 import { arc, disc, growCane, growCoat, laid, ringed } from '../../../render/building.ts';
+import { noise3 } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, spot, standing, timber } from '../Laying.ts';
 import { type Mineral, OAK, WASH, washed } from '../Making.ts';
@@ -87,8 +88,8 @@ const RENDERS = [
 ] as const;
 const RENDER = {
 	coats: RENDERS,
-	// a hole made good with fresh lime and never washed ( in small pieces, or its rim would show each of them )
-	mend: { ...lime, thick: 0.0145, waves: { length: 0.27, high: 0.003 }, off: { piece: 0.006, share: 0, length: 0.3, ragged: 0.004 }, skim: { thick: 0.0004, back: 0.0015, share: 0 }, edge: 0.006, cracks: { size: 0.2, wide: 0.0009, deep: 0.002, share: 0.3, even: 0.07 }, marks: [ { kind: 'swept', on: [ 'top' ], wide: 0.09, long: 0.22, high: 0.0005, lines: { apart: 0.003, deep: 0.0003 } } ], skin: { ...lime.skin, beds: [ [ 0.6, 0.53, 0.425 ], [ 0.56, 0.49, 0.385 ], [ 0.64, 0.575, 0.47 ] ], drift: [ 0.12, 0.09 ] }, fine: 0.0014 } as Coat,
+	// a hole made good with lime and never washed; it lies a little lower than what is round it ( in small pieces, or its rim would show each of them )
+	mend: { ...lime, thick: 0.0125, waves: { length: 0.27, high: 0.003 }, off: { piece: 0.006, share: 0, length: 0.3, ragged: 0.004 }, skim: { thick: 0.0004, back: 0.0015, share: 0 }, edge: 0.006, cracks: { size: 0.2, wide: 0.0009, deep: 0.002, share: 0.3, even: 0.07 }, marks: [ { kind: 'swept', on: [ 'top' ], wide: 0.09, long: 0.22, high: 0.0005, lines: { apart: 0.003, deep: 0.0003 } } ], skin: { ...lime.skin, beds: [ [ 0.5, 0.435, 0.335 ], [ 0.47, 0.405, 0.31 ], [ 0.53, 0.465, 0.365 ] ], drift: [ 0.12, 0.12 ] }, fine: 0.0014 } as Coat,
 	stone: { ...rubble, edge: 0.013, chips: { per: 6, deep: [ 0.003, 0.014 ], long: [ 3, 7 ] }, skin: { ...rubble.skin, beds: [ [ 0.4, 0.365, 0.295 ], [ 0.33, 0.3, 0.245 ], [ 0.44, 0.39, 0.3 ], [ 0.36, 0.285, 0.195 ] ], differ: 0.2 }, fine: 0.003 } as Omit<Carved, 'form'>, mortar: { ...mortar, size: [ 1, 1, 0.09 ] } as Block,
 };
 
@@ -243,12 +244,18 @@ export const EUROPE_WALL_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	// seed 1 ochre, 2 pink, 3 white
 	limerender: ( build, { render: n }, seed ) => {
 
-		const s = build.structure( { age: 0.4, damp: 0.1 }, seed ), wide = 1.6, high = 1.2, p = standing(), mend: Vec = [ 0.3, 0.66, 0.003 ], [ a, b ] = [ 0.46, 0.4 ];
+		const s = build.structure( { age: 0.4, damp: 0.1 }, seed ), wide = 1.6, high = 1.2, p = standing(), mend: Vec = [ 0.3, 0.66, 0.001 ], [ a, b ] = [ 0.52, 0.42 ];
 		bedded( s, p, n.mortar, wide, high, 0.012 );
 		fieldWall( s, p, 'stone', n.stone, wide - 0.04, [ 0.15, 0.11, 0.17, 0.12, 0.14, 0.1, 0.16, 0.13, 0.11 ] );
-		const coat = n.coats[ ( seed - 1 ) % 3 ], round = ( x: number, z: number ) => Math.hypot( ( x - mend[ 0 ] ) / a, ( z - high / 2 + mend[ 1 ] ) / b );
-		s.place( s.kind( 'render', [ seed ], 1000, ( mesh, own ) => growCoat( mesh, coat, wide, high, own, ( x, z ) => Math.max( 1.1 * Math.max( 0, z / high - 0.34 ) - 0.13 + 0.25 * Math.max( 0, - x / wide ), round( x, z ) < 0.31 ? 9 : 0 ) ) ), [ 0, high / 2, 0 ], X, [ 0, 0, 1 ] );
-		s.place( s.kind( 'mend', [], 1000, ( mesh, own ) => growCoat( mesh, n.mend, a, b, own, ( x, z ) => Math.hypot( x / a, z / b ) + 0.035 * Math.sin( 3 * Math.atan2( z, x ) + 1 ) + 0.014 * Math.sin( 7 * Math.atan2( z, x ) ) > 0.46 ? 9 : - 9 ) ), mend, X, [ 0, 0, 1 ] );
+		const coat = n.coats[ ( seed - 1 ) % 3 ], round = ( x: number, z: number ) => {
+
+			const u = ( x - mend[ 0 ] ) / a, v = ( z - high / 2 + mend[ 1 ] ) / b, turn = Math.atan2( v, u );
+			return Math.hypot( u, v ) - 0.075 * Math.sin( 2 * turn + 0.6 ) - 0.055 * Math.sin( 3 * turn + 2 ) - 0.03 * Math.sin( 7 * turn );
+
+		};
+		s.place( s.kind( 'render', [ seed ], 1000, ( mesh, own ) => growCoat( mesh, coat, wide, high, own, ( x, z ) => Math.max( 1.1 * Math.max( 0, z / high - 0.34 ) - 0.13 + 0.25 * Math.max( 0, - x / wide ), round( x, z ) < 0.36 ? 9 : 0 ) ) ), [ 0, high / 2, 0 ], X, [ 0, 0, 1 ] );
+		// (smeared a finger wide over the rim of the hole, and no further)
+		s.place( s.kind( 'mend', [], 1000, ( mesh, own ) => growCoat( mesh, n.mend, 1.45 * a, 1.45 * b, own, ( x, z ) => round( x + mend[ 0 ], z + high / 2 - mend[ 1 ] ) + 0.03 * noise3( x / 0.05, z / 0.05, 6.1 ) > 0.4 ? 9 : - 9 ) ), mend, X, [ 0, 0, 1 ] );
 
 	},
 	pargeting: ( build, { parget: n }, seed ) => {
