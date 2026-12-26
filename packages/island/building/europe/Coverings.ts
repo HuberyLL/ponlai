@@ -144,9 +144,11 @@ function hollowed( s: Structure, side: Side, { nun, monk, fill, pair }: Hollow, 
 
 	const { long, shown, apart, thick, lifted } = pair, bent = ( { low, high }: { low: number; high: number }, l: number, arc: number ): Form => { const top = low + ( high - low ) * l / long; return { kind: 'turned', arc, straight: true, line: [ [ 0, low ], [ l, top ], [ l, top - thick ], [ 0, low - thick ] ] }; }, cut = ( l: number | null ) => l === null ? long : Math.max( 0.06, step( l, 0.04 ) );
 	const loose = [ 0.007, 0.004, 0.0015, 0.013, 0.025, 0.21 ] as const;
+	// (a shell so thin has holes where the cells of its mesh are wider than half of it, however far away the roof is seen from)
+	const fine = thick / 2.5 / ( s.bearing.coarse ?? 1 );
 	lapped( s, side, { apart, bed: off, gutter: 0.05, middle: 0.5, laps: [
-		{ unit: ( l ) => carved( s, 'nun', { ...nun, form: bent( pair.nun, cut( l ), pair.nun.arc ) }, l === null ? 7 : 2 ), long, shown, beside: 0.5, hangs: 0.06, over: pair.nun.high + 0.002, turned: true, loose },
-		{ unit: ( l ) => carved( s, 'monk', { ...monk, form: bent( pair.monk, cut( l ), Math.PI ) }, l === null ? 9 : 2 ), long, shown, hangs: 0.03, over: lifted, loose },
+		{ unit: ( l ) => carved( s, 'nun', { ...nun, fine: Math.min( nun.fine, fine ), form: bent( pair.nun, cut( l ), pair.nun.arc ) }, l === null ? 7 : 2 ), long, shown, beside: 0.5, hangs: 0.06, over: pair.nun.high + 0.002, turned: true, loose },
+		{ unit: ( l ) => carved( s, 'monk', { ...monk, fine: Math.min( monk.fine, fine ), form: bent( pair.monk, cut( l ), Math.PI ) }, l === null ? 9 : 2 ), long, shown, hangs: 0.03, over: lifted, loose },
 		{ unit: () => carved( s, 'fill', { ...fill, form: { kind: 'turned', arc: Math.PI, line: [ [ 0, 0.082 ], [ 0.05, 0.08 ], [ 0.05, 0.004 ], [ 0, 0.004 ] ] } }, 4 ), long: 0.05, shown: 1, hangs: 0.012, over: lifted, count: 1, loose: [ 0.003, 0.002, 0, 0, 0, 0.1 ] },
 	] } );
 

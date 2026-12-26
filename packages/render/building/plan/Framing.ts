@@ -68,7 +68,16 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 	const free = ( x: number, w: number ) => uprights.every( ( u ) => Math.abs( u.x - x ) > ( u.wide + w ) / 2 + 0.03 ), within = ( x: number, w: number ) => open.some( ( h ) => x + w / 2 > h.a + 0.01 && x - w / 2 < h.b - 0.01 );
 	// (a post that would stand in an opening is not there)
 	for ( let i = uprights.length - 1; i >= 0; i -- ) if ( within( uprights[ i ].x, uprights[ i ].wide ) && uprights[ i ].x > 0.01 && uprights[ i ].x < long - 0.01 ) uprights.splice( i, 1 );
-	for ( const h of open ) for ( const x of [ h.a - p.stud / 2, h.b + p.stud / 2 ] ) if ( x > 0 && x < long && free( x, p.stud ) && ! within( x, p.stud ) ) uprights.push( { x, wide: p.stud, as: 'stud' } );
+	for ( const h of open ) for ( const e of [ - 1, 1 ] ) {
+
+		const edge = e < 0 ? h.a : h.b, x = edge + e * p.stud / 2;
+		if ( x <= 0 || x >= long || within( x, p.stud ) ) continue;
+		if ( free( x, p.stud ) ) { uprights.push( { x, wide: p.stud, as: 'stud' } ); continue; }
+		// (where the next post stands too near for one, a narrower one fills what is left between)
+		const left = Math.min( ...uprights.filter( ( u ) => e * ( u.x - edge ) > 0 ).map( ( u ) => e * ( u.x - edge ) - u.wide / 2 ) );
+		if ( left > 0.012 && left < p.stud + 0.05 ) uprights.push( { x: edge + e * left / 2, wide: left, as: 'stud' } );
+
+	}
 	uprights.sort( ( a, b ) => a.x - b.x );
 	for ( let i = uprights.length - 1; i > 0; i -- ) {
 

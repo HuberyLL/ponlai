@@ -67,25 +67,25 @@ function within( r: Room, a: Point, b: Point ): Array<[ Point, Point ]> {
 }
 
 const CAME = [ strip( LEAD, [ [ - 0.0022, - 0.0033 ], [ 0.0022, - 0.0033 ], [ 0.003, 0 ], [ 0.0022, 0.0033 ], [ - 0.0022, 0.0033 ], [ - 0.003, 0 ] ], undefined, 0.001, { fine: 0.0016, along: 0.02 } ) ], BAR = [ strip( EUROPE_METALS.cresset.grate, [ [ - 0.007, - 0.007 ], [ 0.007, - 0.007 ], [ 0.007, 0.007 ], [ - 0.007, 0.007 ] ], undefined, 0.002, { fine: 0.003, along: 0.03 } ) ], GRATE = [ strip( EUROPE_METALS.cresset.grate, [ [ - 0.011, - 0.009 ], [ 0.011, - 0.009 ], [ 0.011, 0.009 ], [ - 0.011, 0.009 ] ], undefined, 0.002, { fine: 0.004, along: 0.04 } ) ];
-/** Glass in lead over what is left of an opening from a height on. Pieces and leads reach a little way into the bars and jambs that hold them. */
-function leaded( s: Structure, r: Room, { breadth: a, height: b, melts, bars, picture }: Glazing ): void {
+/** Painted glass, picture over picture from an opening's foot up. Gives how high they reach. */
+function pictured( s: Structure, r: Room, { of, lead }: NonNullable<Glazing[ 'picture' ]> ): number {
 
-	const { way, out } = r.stand, inward: Vec = [ - way[ 0 ], 0, - way[ 2 ] ], crown = crownOf( r ), coarse = s.bearing.coarse ?? 1;
-	let low = 0;
-	if ( picture ) {
+	const inward: Vec = [ - r.stand.way[ 0 ], 0, - r.stand.way[ 2 ] ], [ w, h ] = of.size, count = Math.max( 1, Math.round( r.arch.wide / w ) ), size = r.arch.wide / count / w, rows = Math.floor( ( r.high + 0.02 ) / ( h * size ) );
+	for ( let j = 0; j < rows; j ++ ) for ( let i = 0; i < count; i ++ ) {
 
-		const [ w, h ] = picture.of.size, count = Math.max( 1, Math.round( r.arch.wide / w ) ), size = r.arch.wide / count / w, rows = Math.floor( ( r.high + 0.02 ) / ( h * size ) );
-		for ( let j = 0; j < rows; j ++ ) for ( let i = 0; i < count; i ++ ) {
-
-			const at = spotIn( r, ( i + 0.5 - count / 2 ) * w * size, ( j + 0.5 ) * h * size );
-			s.place( s.kind( 'picture glass', [ coarse ], 1, ( mesh, own ) => growGlass( mesh, picture.of, own, 0.012, 0.8 ) ), at, inward, Y, { size } );
-			s.place( carved( s, 'picture leads', picture.lead, 1 ), at, inward, Y, { size } );
-			s.place( s.kind( 'picture painting', [], 1, ( mesh, own ) => growPainting( mesh, EUROPE_GLASS.paint, picture.of, own ) ), at, inward, Y, { size } );
-
-		}
-		low = rows * h * size;
+		const at = spotIn( r, ( i + 0.5 - count / 2 ) * w * size, ( j + 0.5 ) * h * size );
+		s.place( s.kind( 'picture glass', [ s.bearing.coarse ?? 1 ], 1, ( mesh, own ) => growGlass( mesh, of, own, 0.012, 0.8 ) ), at, inward, Y, { size } );
+		s.place( carved( s, 'picture leads', lead, 1 ), at, inward, Y, { size } );
+		s.place( s.kind( 'picture painting', [], 1, ( mesh, own ) => growPainting( mesh, EUROPE_GLASS.paint, of, own ) ), at, inward, Y, { size } );
 
 	}
+	return rows * h * size;
+
+}
+/** Glass in lead over what is left of an opening from the height `low` on. Pieces and leads reach a little way into the bars and jambs that hold them. */
+function leaded( s: Structure, r: Room, { breadth: a, height: b, melts, bars }: Omit<Glazing, 'picture'>, low = 0 ): void {
+
+	const { way, out } = r.stand, inward: Vec = [ - way[ 0 ], 0, - way[ 2 ] ], crown = crownOf( r ), coarse = s.bearing.coarse ?? 1;
 	const lozenge = ( glass: string ): Drawing => ( { size: [ a, b ], shapes: [ { line: edged( [ [ 0, - b / 2 ], [ a / 2, 0 ], [ 0, b / 2 ], [ - a / 2, 0 ] ] ), glass } ], cuts: [], paint: [] } ), nx = Math.ceil( r.arch.wide / a ) + 1;
 	for ( let j = Math.floor( 2 * low / b ); j * b / 2 < crown + b / 2; j ++ ) for ( let i = - nx; i <= nx; i ++ ) {
 
@@ -109,13 +109,14 @@ function leaded( s: Structure, r: Room, { breadth: a, height: b, melts, bars, pi
 
 }
 
-/** Mullions over the whole height, an arch on every light, and a ring in what is left under the opening's own arch; four lights and more are two windows under one arch. */
-function tracery( s: Structure, r: Room, lights: number, kit: NonNullable<OpeningKit[ 'mullion' ]>, glaze: ( light: Room ) => void, whole = true ): void {
+/** Mullions over the whole height, an arch on every light, and a ring in what is left under the opening's own arch; four lights and more are two windows under one arch. Gives the lights, and the rings over them. */
+function tracery( s: Structure, r: Room, lights: number, kit: NonNullable<OpeningKit[ 'mullion' ]>, whole = true ): { lights: Room[]; eyes: Room[] } {
 
 	const { look, broad, deep, arch: as = r.flat ? undefined : 'pointed', rise = 0.6, eye = 5 } = kit, w = r.arch.wide / lights, m = broad / 2, t = 0.3 * broad, section: Point[] = [ [ - deep / 2, 0 ], [ - deep / 2, 1.02 * m ], [ deep / 2, 1.02 * m ], [ deep / 2, m - t / 2 ], [ 0.18 * deep, 0 ] ], stone: Moulding = { stone: look, section, long: 0.7, variants: 3 };
 	const bar = ( x: number, foot: number, head: number ) => { const n = Math.max( 1, Math.round( ( head - foot ) / 0.8 ) ), l = ( head - foot ) / n; for ( let i = 0; i < n; i ++ ) s.place( carved( s, 'mullion', { ...look, form: { kind: 'run', straight: true, long: tidy( l - 0.003 ), line: [ [ - deep / 2, - t / 2 ], [ 0, - m ], [ deep / 2, - t / 2 ], [ deep / 2, t / 2 ], [ 0, m ], [ - deep / 2, t / 2 ] ].map( ( [ z, y ] ): Point => [ z, y ] ) } }, 3 ), spotIn( r, x, foot + ( i + 0.5 ) * l ), Y, r.stand.way, { older: jog( s, 0.1 ) } ); };
 	if ( whole ) { const frame: Moulding = { ...stone, section: section.map( ( [ z, y ] ): Point => [ z, y - m ] ) }; if ( r.flat ) { for ( const e of [ - 1, 1 ] ) bar( e * ( r.arch.wide / 2 - 0.2 * m ), 0, r.high ); } else mouldedRound( s, 'window frame', frame, r.stand, r.arch, r.high ); }
-	if ( lights < 2 ) { glaze( r ); return; }
+	if ( lights < 2 ) return { lights: [ r ], eyes: [] };
+	const all: { lights: Room[]; eyes: Room[] } = { lights: [], eyes: [] };
 	const pairs = lights > 3 && lights % 2 === 0 && as && ! r.flat, parts = pairs ? 2 : lights, pw = r.arch.wide / parts, own: Arch = { as: as ?? 'arc', wide: pw - broad, rise: as ? ( pairs ? Math.min( rise * pw, 0.62 * r.arch.rise ) : rise * w ) : 0 };
 	// (the lights' heads begin so low that their points stay under the opening's own arch)
 	const spring = as && ! r.flat ? r.high - ( pairs ? 0 : Math.max( 0, 0.25 * own.rise ) ) : as ? r.high - own.rise - m : r.high, rooms = Array.from( { length: parts }, ( _, i ): Room => { const x = ( i + 0.5 - parts / 2 ) * pw, tall = as && ! r.flat && ! pairs ? Math.min( 0.72 * Math.max( 0, crownOf( r ) - r.high ), Math.max( 0, 0.9 * ( halfRise( r, Math.abs( x ) + pw / 2 - broad ) ) ) ) - ( lights === 2 ? 0.3 * own.rise : 0 ) : 0, h = spring + ( lights === 3 && i === 1 ? Math.max( tall, 0.28 * r.arch.rise ) : Math.min( tall, 0 ) ); return { stand: { ...r.stand, at: from( spotIn( r, x, 0 ), Y, h ) }, arch: own, high: h, flat: ! as }; } );
@@ -123,7 +124,7 @@ function tracery( s: Structure, r: Room, lights: number, kit: NonNullable<Openin
 	for ( const light of rooms ) {
 
 		if ( as ) mouldedArch( s, 'light', stone, light.stand, arcsOf( light.arch ), {} );
-		if ( pairs ) tracery( s, light, lights / 2, kit, glaze, false );
+		if ( pairs ) { const own = tracery( s, light, lights / 2, kit, false ); all.lights.push( ...own.lights ); all.eyes.push( ...own.eyes ); } else all.lights.push( light );
 
 	}
 	if ( as && ! r.flat ) {
@@ -139,12 +140,12 @@ function tracery( s: Structure, r: Room, lights: number, kit: NonNullable<Openin
 			// (foils: round it as many small circles, open to its middle)
 			const n = q < 0.22 ? 4 : eye, f = q * Math.sin( Math.PI / n ) / ( 1 + Math.sin( Math.PI / n ) ) * 1.06, c = q - f, line = Array.from( { length: n }, ( _, k ) => Array.from( { length: 13 }, ( _u, j ): Point => { const a = 2 * Math.PI * k / n + Math.PI / 2, b = a + ( j / 12 - 0.5 ) * 1.15 * Math.PI; return [ c * Math.cos( a ) + f * Math.cos( b ), c * Math.sin( a ) + f * Math.sin( b ) ]; } ) ).flat(), stroke: Stroke = { line: [ ...line, line[ 0 ] ], wide: 0.22 * broad + 0.008, high: 0.02, swell: 'crest', straight: true };
 			s.place( carved( s, 'foils', { ...look, fine: 0.004, form: { kind: 'pierced', of: [ stroke ], thick: 0.5 * deep } }, 1 ), ring.stand.at, r.stand.way, Y );
-			glaze( { ...ring, stand: { ...ring.stand, at: from( ring.stand.at, Y, - q ) }, arch: { as: 'arc', wide: 2 * q, rise: q }, high: 0, flat: false, ...{ ring: q } } as Room );
+			all.eyes.push( { ...ring, stand: { ...ring.stand, at: from( ring.stand.at, Y, - q ) }, arch: { as: 'arc', wide: 2 * q, rise: q }, high: 0, flat: false } );
 
 		}
 
 	}
-	if ( ! pairs ) for ( const light of rooms ) glaze( light );
+	return all;
 
 }
 /** How high over its springing an opening's arch is at so far from its middle. */
@@ -231,10 +232,22 @@ export function opened( s: Structure, o: Opened, kit: OpeningKit ): void {
 
 	}
 	r = back( r, Math.max( set, behind + 0.06 ) );
-	const lights = o.lights ?? 1, slatted = ( q: Room ) => { if ( louvres ) for ( let y = 0.1; y < crownOf( q ) - 0.05; y += louvres.apart ) { const h = halfOf( q, y ); if ( h > 0.06 ) s.place( timber( s, 'louvre', { ...louvres.board, size: [ up( 2 * h + 0.03, 0.05 ), louvres.board.size[ 1 ], louvres.board.size[ 2 ] ] }, 3 ), spotIn( q, 0, y ), q.stand.way, from( from( [ 0, 0, 0 ], Y, 0.75 ), q.stand.out, 0.66 ), { older: jog( s, 0.12 ) } ); } }, glaze = ( light: Room ) => { if ( glass ) leaded( s, light, glass ); slatted( light ); };
+	const lights = o.lights ?? 1, slatted = ( q: Room ) => { if ( louvres ) for ( let y = 0.1; y < crownOf( q ) - 0.05; y += louvres.apart ) { const h = halfOf( q, y ); if ( h > 0.06 ) s.place( timber( s, 'louvre', { ...louvres.board, size: [ up( 2 * h + 0.03, 0.05 ), louvres.board.size[ 1 ], louvres.board.size[ 2 ] ] }, 3 ), spotIn( q, 0, y ), q.stand.way, from( from( [ 0, 0, 0 ], Y, 0.75 ), q.stand.out, 0.66 ), { older: jog( s, 0.12 ) } ); } }, glaze = ( light: Room ) => { if ( glass ) leaded( s, light, glass, glass.picture && pictured( s, light, glass.picture ) ); slatted( light ); };
 	if ( grille ) grilled( s, r, grille );
 	if ( door ) boarded( s, grille ? back( r, 0.4 ) : r, door );
-	else if ( mullion ) tracery( s, r, lights, mullion, glaze );
+	else if ( mullion ) {
+
+		const all = tracery( s, r, lights, mullion );
+		for ( const q of [ ...all.lights, ...all.eyes ] ) slatted( q );
+		if ( glass ) {
+
+			// (one sheet lies behind all the stone, so that no corner between the arches stays open; pictures stand in each light by itself, as high as the lowest head)
+			const { picture } = glass, top = Math.min( ...all.lights.map( ( q ) => q.high ) ), low = picture ? Math.max( ...all.lights.map( ( q ) => pictured( s, { ...q, stand: { ...q.stand, at: from( q.stand.at, Y, top - q.high ) }, high: top, flat: true }, picture ) ) ) : 0;
+			leaded( s, r, glass, low );
+
+		}
+
+	}
 	else glaze( r );
 	if ( bars ) { const n = Math.max( 1, Math.round( r.arch.wide / bars.apart ) - 1 ), t = bars.thick, d: Vec = [ r.stand.way[ 0 ] + r.stand.out[ 0 ], 0, r.stand.way[ 2 ] + r.stand.out[ 2 ] ]; for ( let k = 1; k <= n; k ++ ) { const x = ( k / ( n + 1 ) - 0.5 ) * r.arch.wide, l = up( r.high + ( r.flat ? 0 : halfRise( r, Math.abs( x ) ) ) + 0.03, 0.05 ); s.place( timber( s, 'window bar', { ...bars.wood, size: [ l, t, t ] }, 4 ), spotIn( r, x, l / 2 - 0.015 ), Y, d, { older: jog( s, 0.1 ) } ); } }
 	if ( grate ) {
