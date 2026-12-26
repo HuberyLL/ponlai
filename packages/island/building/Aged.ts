@@ -245,7 +245,7 @@ function heaped( build: Build, bearing: Bearing, seed: number, house: Skeleton, 
 	// ---- at the foot: each comes to rest on what lies there already
 	const step = 0.11, xs = lost.map( ( { line } ) => line.at[ 0 ] ), zs = lost.map( ( { line } ) => line.at[ 2 ] ), least = ( all: number[] ) => all.reduce( ( a, b ) => Math.min( a, b ), Infinity ) - 4, most = ( all: number[] ) => all.reduce( ( a, b ) => Math.max( a, b ), - Infinity ) + 4, x0 = least( xs ), z0 = least( zs ), wide = Math.ceil( ( most( xs ) - x0 ) / step ), lies = new Float32Array( wide * Math.ceil( ( most( zs ) - z0 ) / step ) ).fill( aging.base );
 	const cells = ( x: number, z: number, r: number, use: ( c: number ) => void ) => { for ( let j = Math.round( ( z - r - z0 ) / step ); j <= Math.round( ( z + r - z0 ) / step ); j ++ ) for ( let i = Math.round( ( x - r - x0 ) / step ); i <= Math.round( ( x + r - x0 ) / step ); i ++ ) if ( i >= 0 && i < wide && j >= 0 && ( i - ( x - x0 ) / step ) ** 2 + ( j - ( z - z0 ) / step ) ** 2 <= ( r / step + 0.5 ) ** 2 ) use( i + j * wide ); };
-	const under = ( x: number, z: number, r: number ): number => { let h = - Infinity; cells( x, z, r, ( c ) => { if ( lies[ c ] > h ) h = lies[ c ]; } ); return h; };
+	const under = ( x: number, z: number, r: number ): number => { let h = - Infinity; cells( x, z, r, ( c ) => { if ( lies[ c ] > h ) h = lies[ c ]; } ); return Math.max( h, aging.base ); };
 	const small = lost.filter( ( { role, size: [ l, h, w ], bound } ) => ! bound && ( role === 'stone' || role === 'cover' ) && l > 0.05 && l < 0.8 && h > 0.008 && w > 0.04 && h < 0.5 ), take = Math.min( 0.22, 2600 / Math.max( 1, small.length ) );
 	for ( const { line: { at, kind, age }, role, size: [ l, h, w ] } of small ) {
 
