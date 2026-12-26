@@ -6,6 +6,7 @@ import { type Member, strip } from '../Drawn.ts';
 import type { RailKit } from '../Rails.ts';
 import type { FrontKit } from '../Fronts.ts';
 import type { LedKit, StrandKit } from '../Led.ts';
+import { bright } from '../Making.ts';
 import type { Set, Skin } from '../Skins.ts';
 import type { By, CityKit, WallKit } from '../city/Building.ts';
 import { CLAD, ROOFS, cassettes, ribbed, waved } from '../city/Covers.ts';
@@ -44,7 +45,7 @@ function coated( coat: Skin, shops: Skin = BROWN, more: Partial<CityKit> = {}, w
 /** The colours that a yard of eighteen storeys was painted in, bay by bay. */
 const BAYS: readonly Colour[] = [ [ 0.6, 0.58, 0.53 ], [ 0.62, 0.42, 0.1 ], [ 0.42, 0.075, 0.05 ], [ 0.25, 0.4, 0.5 ], [ 0.6, 0.4, 0.31 ], [ 0.42, 0.43, 0.42 ], [ 0.6, 0.58, 0.52 ] ];
 const NARROW: readonly Colour[] = [ [ 0.3, 0.29, 0.26 ], [ 0.33, 0.13, 0.1 ], [ 0.18, 0.24, 0.24 ], [ 0.42, 0.33, 0.2 ] ];
-const STEEL = { look: FACTORY.steel, wear: { rust: 0.15, rain: 0.4, dust: 0.3 } } as const, DULL = paint( [ 0.42, 0.435, 0.45 ], 0, 0.3 ), STAINLESS = { ...cassettes( DULL, [ 1.2, 0.9 ] ), name: 'steel panel' };
+const STEEL = { look: FACTORY.steel, wear: { rust: 0.15, rain: 0.4, dust: 0.3 } } as const, DULL = paint( [ 0.42, 0.435, 0.45 ], 0, 0.3 ), STAINLESS = { ...cassettes( bright( [ [ 0.6, 0.6, 0.59 ], [ 0.57, 0.57, 0.565 ], [ 0.63, 0.63, 0.62 ] ], { gone: 0, rough: 0.34 } ), [ 1.2, 0.9 ] ), name: 'steel panel' };
 const crated = ( c: Colour ): CityKit => { const look = paint( c, 0.05 ), wall = faced( ribbed( look, 0.278, 0.036, 4, { rain: 0.5, dust: 0.3, rust: 0.2 } ), { reveal: plateSkin( look, 'crate reveal' ) } ); return { ...coated( RENDERS.grey ), walls: { other: wall }, posts: { other: { look } }, bars: { other: { look } }, floors: { box: { slab: { look }, cover: { ...ribbed( look, 0.278, 0.036, 4 ), name: 'crate roof' }, under: PLASTER }, other: LANDINGS.plate }, fronts: { shop: over( WINDOWS.sliding, {}, { sill: undefined } ), other: over( WINDOWS.sliding, {}, { sill: undefined } ) } }; };
 
 export const COATS: Readonly<Record<string, CityKit>> = {
