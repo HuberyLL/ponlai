@@ -11,6 +11,7 @@ import volume from '../../../packages/render/light/volume.wgsl?raw';
 import { Airborne, type Drifting, type Open } from './Airborne.ts';
 import { Day } from './Day.ts';
 import { Happens, type Asked } from './Happens.ts';
+import { Larger } from './Larger.ts';
 import { Movers, type Moved } from './Movers.ts';
 import { Leaffall } from './Leaffall.ts';
 import { Place, type Glowing, type PlaceView, type State, type Wind } from './Place.ts';
@@ -82,6 +83,8 @@ export interface Clip {
 	before?: number;
 	/** frames in each picture */
 	frames?: number;
+	/** each picture is drawn so many times smaller, each way, in one frame, and brought to its full size with what those before it have shown (Larger.ts); 1: only smoothed by them */
+	larger?: number;
 	/** how many times light goes on from thing to thing from one picture to the next */
 	bounces?: number;
 	/** hands back how long a picture takes too, on the whole: each piece of the light's work in the script, each kind of pass on the GPU, milliseconds */
@@ -251,7 +254,7 @@ export async function startWood( address: string ): Promise<void> {
 
 			},
 			move( moved?: readonly Moved[] ): void { if ( moved ) movers?.move( moved ); },
-			frame( light: Light, turn: number, shift: readonly [ x: number, y: number ], open: Open, { glossOnly = false, backdrop = true } = {} ): void {
+			frame( light: Light, turn: number, shift: readonly [ x: number, y: number ], open: Open, { glossOnly = false, backdrop = true, first = turn === 0 } = {} ): void {
 
 				place.weather.turned( turn );
 				pools?.draw( light, turn, shift );
@@ -266,7 +269,7 @@ export async function startWood( address: string ): Promise<void> {
 
 				} } );
 				if ( ! glossOnly ) things.addFlames( frame, light.mist );
-				kit.computing( 'gather', ( pass ) => kit.compute( 'gather', gather ).run( pass, { how: how[ turn === 0 ? 1 : 0 ], frame, sum }, ...rows( width * height ) ) );
+				kit.computing( 'gather', ( pass ) => kit.compute( 'gather', gather ).run( pass, { how: how[ first ? 1 : 0 ], frame, sum }, ...rows( width * height ) ) );
 
 			},
 			destroy(): void {
@@ -287,14 +290,14 @@ export async function startWood( address: string ): Promise<void> {
 
 	}
 
-	async function play( { name, view, follow = false, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, effects, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2, timed = false }: Clip ): Promise<Record<string, unknown>> {
+	async function play( { name, view, follow = false, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, effects, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, larger: times, bounces = 2, timed = false }: Clip ): Promise<Record<string, unknown>> {
 
-		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ] } ), things = new Things( kit, place, width, height ), shifts = shiftsOf( frames ), begin = Math.max( 0, first - before );
+		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ] } ), things = new Things( kit, place, Math.round( width / ( times ?? 1 ) ), Math.round( height / ( times ?? 1 ) ) ), larger = times ? await Larger.of( renderer, kit, place, things, width, height ) : null, shifts = shiftsOf( frames ), begin = Math.max( 0, first - before );
 		const middleAt = ( i: number ): Vec => follow ? pictures[ i ].round ?? middleFor( pictures[ i ] ) : held!.middle;
 		if ( follow ) light.stand( middleAt( begin ) );
 		place.weather.set( weather, middleAt( begin ) );
 		await lend( effects );
-		const over = overlays( things, adrift, effects, pictures[ 0 ].moves ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ frames, 0, 0, 0 ] ) );
+		const over = overlays( things, adrift, effects, pictures[ 0 ].moves ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ larger ? 1 : frames, 0, 0, 0 ] ) );
 		const clock = timed ? new Clock( device ) : null, script: Record<string, number> = {}, gpu: Record<string, number> = {}, passes: Record<string, number> = {}, shared = 1 / ( last - first + 1 ), counted = ( all: Record<string, number>, name: string, much: number ) => ( all[ name ] = ( all[ name ] ?? 0 ) + much * shared );
 		errors.length = 0;
 		place.paint( state );
@@ -314,18 +317,25 @@ export async function startWood( address: string ): Promise<void> {
 				if ( i >= first ) counted( script, name, now() - t );
 
 			}
-			if ( i >= first ) {
+			// (what those before the first have shown is asked for too, where a picture goes by them)
+			if ( i >= first || larger ) {
 
 				over.look( seen );
 				over.move( moves );
-				shifts.forEach( ( shift, turn ) => {
+				const step = i > begin ? time - pictures[ i - 1 ].time : 0;
+				( larger ? [ larger.begin( seen, time, step ) ] : shifts ).forEach( ( shift, turn ) => {
 
-					const open = openAt( time, turn, frames );
+					const open = openAt( time, turn, larger ? 1 : frames );
 					if ( wind ) place.flicker( { ...wind, time: open.from + open.long / 2 } );
-					over.frame( light, turn, shift, open );
+					over.frame( light, larger ? i - begin : turn, shift, open, { first: turn === 0 } );
 
 				} );
-				kit.computing( 'shrink', ( pass ) => kit.compute( 'shrink', common + volume + shrink ).run( pass, { frames: count, sum: over.sum, small }, Math.ceil( width * height / 64 ) ) );
+				await larger?.bring( over.sum );
+
+			}
+			if ( i >= first ) {
+
+				kit.computing( 'shrink', ( pass ) => kit.compute( 'shrink', common + volume + shrink ).run( pass, { frames: count, sum: larger?.sum ?? over.sum, small }, Math.ceil( width * height / 64 ) ) );
 				await send( `${ name }/${ String( i ).padStart( 4, '0' ) }.e5`, await kit.read( small ) );
 
 			} else await device.queue.onSubmittedWorkDone();
@@ -342,7 +352,7 @@ export async function startWood( address: string ): Promise<void> {
 		}
 		kit.watch = null;
 		const eye = await things.count();
-		for ( const one of [ things, over, small, count ] ) one.destroy();
+		for ( const one of [ things, over, small, count, larger ] ) one?.destroy();
 		if ( follow ) held!.key = '';     // (it stands elsewhere now)
 		const most = await place.fine?.check( timed );
 		return { pictures: last - first + 1, ms: Math.round( now() - t0 ), ...( timed ? { script, gpu, passes, most, eye } : {} ) };

@@ -21,6 +21,10 @@ const ACROSS = 120;
 
 struct Swayed { place: vec3f, faces: vec3f }
 
+/** So long ago is asked where things were, seconds: a picture brought to its full size goes by the last one (before.wgsl). */
+var<private> ago = 0.0;
+fn secondNow() -> f32 { return wind.time - ago; }
+
 fn groundAt( i: vec2i ) -> f32 {
 
 	let c = clamp( i, vec2i( 0 ), vec2i( ACROSS - 1 ) );
@@ -51,7 +55,7 @@ fn drummed( rest: vec3f ) -> vec4f {
 	for ( var w = 0u; w < 3; w ++ ) {
 
 		let every = 0.9 + 0.55 * f32( w );
-		let t = fract( dot( HITS[ w ], rest ) + wind.time / every ) * every;
+		let t = fract( dot( HITS[ w ], rest ) + secondNow() / every ) * every;
 		let left = exp( -5 * t );
 		out += left * vec4f( HITS[ w ] * ( every * ( 26 * cos( 26 * t ) - 5 * sin( 26 * t ) ) ), sin( 26 * t ) );
 
@@ -74,14 +78,14 @@ fn swayAt( rest: vec3f, faces: vec3f, kind: u32 ) -> Sway {
 	let high = ( kind & HIGH ) > 0;
 	// (a gust is a wide wave that runs with the wind)
 	let along = dot( rest.xz, wind.toward );
-	let gust = wind.strength * ( 0.65 + 0.35 * sin( 0.33 * along - 1.05 * wind.time ) );
+	let gust = wind.strength * ( 0.65 + 0.35 * sin( 0.33 * along - 1.05 * secondNow() ) );
 	let lean = select( 0.02 * min( over / 1.2, 1 ), 0.11 * pow( min( over / 13, 1 ), 1.5 ), high );
-	out.by = vec3f( wind.toward.x, 0, wind.toward.y ) * ( lean * gust * ( 0.4 + 0.6 * sin( 0.45 * along - 1.9 * wind.time ) ) );
+	out.by = vec3f( wind.toward.x, 0, wind.toward.y ) * ( lean * gust * ( 0.4 + 0.6 * sin( 0.45 * along - 1.9 * secondNow() ) ) );
 	let bend = gust * select( 0.008 * min( over / 0.8, 1 ), 0.016 * smoothstep( 2.5, 6.5, over ), high );
 	for ( var w = 0u; w < 3; w ++ ) {
 
 		let wave = BOUGHS[ w ];
-		let at = dot( wave.along, rest ) - wave.fast * wind.time + wave.begins;
+		let at = dot( wave.along, rest ) - wave.fast * secondNow() + wave.begins;
 		out.by += wave.moves * ( bend * sin( at ) );
 		out.turn += wave.along * ( bend * cos( at ) * dot( wave.moves, faces ) );
 
@@ -98,7 +102,7 @@ fn swayAt( rest: vec3f, faces: vec3f, kind: u32 ) -> Sway {
 	for ( var w = 0u; w < 3; w ++ ) {
 
 		let wave = LEAVES[ w ];
-		let at = dot( wave.along, rest ) - wave.fast * wind.time + wave.begins;
+		let at = dot( wave.along, rest ) - wave.fast * secondNow() + wave.begins;
 		out.by += wave.moves * ( flutter * sin( at ) );
 		out.turn += wave.along * ( flutter * cos( at ) * dot( wave.moves, faces ) );
 
@@ -140,6 +144,6 @@ fn waxing( rest: vec3f, kind: u32 ) -> f32 {
 	let along = dot( rest.xz, select( vec2f( 0.9, -0.7 ), vec2f( 3.1, 2.3 ), water ) );
 	let across = dot( rest.xz, select( vec2f( -0.5, 1.1 ), vec2f( -2.7, 3.7 ), water ) );
 	let fast = select( 0.9, 1.7, water );
-	return 1 + wind.waxes * ( 0.6 * sin( along - fast * wind.time ) + 0.4 * sin( across - 1.37 * fast * wind.time + 1.9 ) );
+	return 1 + wind.waxes * ( 0.6 * sin( along - fast * secondNow() ) + 0.4 * sin( across - 1.37 * fast * secondNow() + 1.9 ) );
 
 }

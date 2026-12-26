@@ -64,8 +64,8 @@ fn meets( way: vec3f, a: vec3f, e: vec3f, f: vec3f ) -> vec2f {
 	// (the edge of a pixel's middle may lie a hair outside)
 	let u = clamp( raw.x, 0, 1 );
 	let v = clamp( raw.y, 0, 1 - u );
-	let x = clamp( meets( rayOf( eye, pixel + vec2u( 1, 0 ) ), at[ 0 ], e, f ) - raw, vec2f( - 1e3 ), vec2f( 1e3 ) );
-	let y = clamp( meets( rayOf( eye, pixel + vec2u( 0, 1 ) ), at[ 0 ], e, f ) - raw, vec2f( - 1e3 ), vec2f( 1e3 ) );
+	let x = clamp( meets( rayOf( eye, pixel + vec2u( 1, 0 ) ), at[ 0 ], e, f ) - raw, vec2f( - 1e3 ), vec2f( 1e3 ) ) * eye.jitter.z;
+	let y = clamp( meets( rayOf( eye, pixel + vec2u( 0, 1 ) ), at[ 0 ], e, f ) - raw, vec2f( - 1e3 ), vec2f( 1e3 ) ) * eye.jitter.z;
 	let d = uv[ 1 ] - uv[ 0 ];
 	let g = uv[ 2 ] - uv[ 0 ];
 	let one = p.a.w != 0 || p.c.w != 0;

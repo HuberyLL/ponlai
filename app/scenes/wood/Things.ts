@@ -31,6 +31,8 @@ export class Things {
 	readonly eye: GpuBuffer;
 	private readonly step: RenderStep;
 	private readonly numbers = new Float32Array( 36 );
+	/** how wide a pixel of the picture that is shown is, over one of this: the skins are read as finely as that one can show */
+	fineness = 1;
 	private seen: DrawList | null = null;
 	/** most of it, where the place is cut for the detail system and all heights are shown */
 	private sight: Sight | null = null;
@@ -87,11 +89,14 @@ export class Things {
 
 	}
 
+	/** Where the camera brings a place in the picture, without the frame's shift, column by column. */
+	get toClip(): Float32Array { return this.numbers.slice( 0, 16 ); }
+
 	/** Draws the frame, its picture shifted by so many pixels; `more`: what else is there just now. */
 	draw( shiftX = 0, shiftY = 0, more: readonly Pick<DrawList, 'instances' | 'draws'>[] = [] ): void {
 
 		const { kit, numbers, place, sight, fine } = this;
-		numbers.set( [ 2 * shiftX / this.width, 2 * shiftY / this.height, shiftX, shiftY ], 32 );
+		numbers.set( [ 2 * shiftX / this.width, 2 * shiftY / this.height, this.fineness, 0 ], 32 );
 		kit.device.queue.writeBuffer( this.eye, 0, numbers );
 		kit.submit( 'things', ( encoder ) => {
 
