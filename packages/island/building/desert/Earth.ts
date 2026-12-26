@@ -3,7 +3,7 @@
 //
 // Earth asks for thick walls that grow thinner upward, small openings, flat roofs on palm trunks, and a coat put
 // on by hand every year, for which the beams that stand out of the wall are the scaffold.
-import { type Skeleton, type Vec, bones, box, carried, evenly, moved, together } from '../../../render/building.ts';
+import { type Corner, type Skeleton, type Vec, bones, box, carried, evenly, moved, terraced, together, widened } from '../../../render/building.ts';
 import { bayed, opens, paved, tipped } from './Planning.ts';
 
 /** Beams that stand out of a face in bundles of three: the face's left end and its way, where along it, how high. */
@@ -35,11 +35,11 @@ export function earthMosque( { long = 50, high = 9.6, tower = 16, terrace = 3, r
 }
 
 export interface EarthCastle { wide?: number; deep?: number; high?: number; tower?: { wide: number; high: number }; storeys?: number; door?: number }
-/** A house like a castle: walls of rammed earth round a small court, a tower on each corner that leans in as it rises, its upper part of small bricks set in patterns, a row of steps along its head. */
+/** A house like a castle: walls of rammed earth round a small court, a tower on each corner that leans in as it rises, its upper part of small bricks set in patterns, a horn of steps on each of its corners. */
 export function earthCastle( { wide = 13, deep = 12, high = 9.4, tower = { wide: 3.6, high: 13.2 }, door = 0.5 }: EarthCastle = {} ): Skeleton {
 
 	const t = tower.wide, top = tower.high, low = 0.62 * top, slits = ( w: number ) => [ { ...opens( 'niche', evenly( 3, w, 0.8 ), 0.34, 0.45, 1.9 ), ring: 0.1 }, { ...opens( 'niche', evenly( 4, w, 0.62 ), 0.22, 2.75, 0.62 ), ring: 0.08 }, { ...opens( 'bare', w / 2, 0.3, 3.7, 0.42 ), ring: 0.1 } ];
-	const corner = ( x: number, z: number ) => together( carried( { on: box( t, t, [ x, z ] ), of: 'tower', thick: 0.55, storeys: [ { high: low, opens: Array.from( { length: 4 }, () => [ opens( 'bare', t / 2, 0.24, 0.62 * low, 0.5 ) ] ) } ] } ), carried( { on: box( t - 0.4, t - 0.4, [ x, z ] ), of: 'worked', thick: 0.34, storeys: [ { high: top - low, opens: Array.from( { length: 4 }, () => slits( t - 0.4 ) ) } ], head: { of: 'steps', thick: 0.3, high: 0.75, sill: 0.12, merlon: 0.62, gap: 0.5 } }, low ), bones( { floors: [ { as: 'roof', of: 'earth', corners: box( t - 0.6, t - 0.6, [ x, z ] ), holes: [], top: top - 0.05, thick: 0.3, way: [ 1, 0, 0 ] } ] } ) );
+	const corner = ( x: number, z: number ) => together( carried( { on: box( t, t, [ x, z ] ), of: 'tower', thick: 0.55, storeys: [ { high: low, opens: Array.from( { length: 4 }, () => [ opens( 'bare', t / 2, 0.24, 0.62 * low, 0.5 ) ] ) } ] } ), carried( { on: box( t - 0.4, t - 0.4, [ x, z ] ), of: 'worked', thick: 0.34, storeys: [ { high: top - low, opens: Array.from( { length: 4 }, () => slits( t - 0.4 ) ) } ], head: { of: 'parapet', thick: 0.3, high: 0.4 } }, low ), bones( { posts: [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ a, b ] ) => tipped( [ x + a * ( t / 2 - 0.52 ), top + 0.32, z + b * ( t / 2 - 0.52 ) ], 0.36 * t - 0.1, 'horn' ) ) } ), bones( { floors: [ { as: 'roof', of: 'earth', corners: box( t - 0.6, t - 0.6, [ x, z ] ), holes: [], top: top - 0.05, thick: 0.3, way: [ 1, 0, 0 ] } ] } ) );
 	const w = wide - 2 * t + 0.4, x0 = t - 0.2, windows = [ { ...opens( 'grille', evenly( 2, wide, t + 1.1 ), 0.62, 0.62 * high, 0.95 ) } ];
 	return together(
 		carried( { on: box( wide, deep ), of: 'wall', thick: 0.75, storeys: [ { high, opens: [ [ opens( 'earthdoor', x0 + w * door, 1.35, 0, 2.25 ), ...windows, { ...opens( 'niche', evenly( 5, wide, t + 0.7 ), 0.3, high - 1.55, 0.75 ), ring: 0.1 } ], windows, windows, windows ] } ], head: { of: 'steps', thick: 0.3, high: 0.6, sill: 0.12, merlon: 0.55, gap: 0.55 } } ),
@@ -56,16 +56,35 @@ export function earthHouse( { wide = 7, deep = 6, high = 3.4, upper = 0.55, door
 		...upper ? [ carried( { on: box( u, deep * 0.8, [ ( u - wide ) / 2, - 0.1 * deep ] ), of: 'wall', thick: 0.45, storeys: [ { high: 2.6, opens: [ [ opens( 'bare', evenly( 2, u, 1 ), 0.42, 1.1, 0.6 ) ], [ opens( 'earthdoor', deep * 0.5, 0.85, 0, 1.7 ) ] ] } ], head: { of: 'parapet', thick: 0.3, high: 0.35 } }, high ), bones( { floors: [ { as: 'roof', of: 'earth', corners: box( u - 0.5, deep * 0.8 - 0.5, [ ( u - wide ) / 2, - 0.1 * deep ] ), holes: [], top: high + 2.58, thick: 0.3, way: [ 0, 0, 1 ] } ] } ) ] : [] );
 
 }
-/** A walled village on a slope: castles of earth one behind the other, each row a storey higher, plain houses between and before them, a wall with a gate along its foot. */
-export function earthVillage( { step = 3.6 }: { step?: number } = {} ): Skeleton {
+/** A walled village on a hill: the hill in steps held by walls of earth, each with a row of houses that looks out over the one below, castles of earth along its foot, a store for the grain with a wall of its own on the top. `tiers`: how many steps, how high and how deep each is. */
+export function earthVillage( { tiers = 6, step = 3.5, tread = 7.4 }: { tiers?: number; step?: number; tread?: number } = {} ): Skeleton {
 
-	const at = ( s: Skeleton, x: number, row: number, z = 0, turn = 0 ) => moved( s, [ x, row * step, - row * 13 + z ], turn ), H = ( w: number, d: number, h: number, u: number, door = 0.3 ) => earthHouse( { wide: w, deep: d, high: h, upper: u, door } );
-	const terraces = [ 1, 2, 3 ].map( ( r ) => together( carried( { on: box( 74 - 8 * r, 14, [ 0, - r * 13 ] ), of: 'terrace', thick: 1, storeys: [ { high: step + 0.3 } ] }, ( r - 1 ) * step ), paved( 73 - 8 * r, 13.4, [ 0, - r * 13 ], r * step, 'earth' ) ) );
+	const H = ( w: number, d: number, h: number, u: number, door = 0.3 ) => earthHouse( { wide: w, deep: d, high: h, upper: u, door } );
+	// (the top is no circle, nor are the steps below it)
+	const top = Array.from( { length: 14 }, ( _, k ): Corner => { const a = 2 * Math.PI * ( k - 6.5 ) / 14, r = 1 + 0.16 * Math.sin( 2 * a + 0.7 ) + 0.09 * Math.sin( 5 * a ); return [ 4 + 15 * r * Math.sin( a ), - tiers * tread - 7 + 8 * r * Math.cos( a ) ]; } );
+	const rings = terraced( top, Array.from( { length: tiers }, ( _, k ) => ( { high: step, out: k === tiers - 1 ? 0 : tread } ) ) ).grounds, ground = rings.map( ( { corners, foot, high }, k ) => together( carried( { on: corners, of: 'terrace', thick: 0.8, storeys: [ { high: high + 0.25 } ] }, foot ), bones( { floors: [ { as: 'floor', of: 'earth', corners: widened( corners, - 0.3 ), holes: k < tiers - 1 ? [ widened( rings[ k + 1 ].corners, - 0.6 ) ] : [], top: foot + high, thick: 0.2, way: [ 1, 0, 0 ] } ] } ) ) );
+	/** the houses of a step: along the part of its edge that looks to the front, their faces a little behind it */
+	const KINDS: ReadonlyArray<readonly [ wide: number, deep: number, high: number, upper: number, door: number ]> = [ [ 7.6, 6.2, 3.6, 0.55, 0.3 ], [ 6.2, 5.6, 3.3, 0, 0.62 ], [ 8.6, 6.4, 3.8, 0.45, 0.6 ], [ 5.8, 5.8, 3.4, 0.7, 0.3 ], [ 7, 6, 5.4, 0, 0.35 ], [ 9.2, 6.2, 3.5, 0.6, 0.55 ] ];
+	const houses = rings.slice( 0, - 1 ).flatMap( ( { corners, foot, high }, k ) => {
+
+		const edge = widened( corners, - 0.9 ), n = edge.length, out: Skeleton[] = [], way = edge.map( ( p, i ) => ( { p, q: edge[ ( i + 1 ) % n ] } ) ).filter( ( { p, q } ) => q[ 0 ] - p[ 0 ] > 0.55 * Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) );
+		let next = k * 2, from = 0.6 + 1.7 * ( k % 3 );
+		for ( const { p, q } of way ) {
+
+			const l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), d = [ ( q[ 0 ] - p[ 0 ] ) / l, ( q[ 1 ] - p[ 1 ] ) / l ];
+			// (every fifth one is left out: a lane, a yard)
+			for ( ;; next ++ ) { const [ w, deep, h, u, door ] = KINDS[ next % KINDS.length ]; if ( from + w > l + 1.2 ) { from = Math.max( 0.5, from - l + 0.8 ); break; } const s = from + w / 2, back = deep / 2 + 0.25 * ( next % 3 ); if ( next % 5 !== 3 ) out.push( moved( H( w, deep, h, u, door ), [ p[ 0 ] + d[ 0 ] * s + d[ 1 ] * back, foot + high, p[ 1 ] + d[ 1 ] * s - d[ 0 ] * back ], - Math.atan2( d[ 1 ], d[ 0 ] ) ) ); from += w + 0.3 + 0.5 * ( next % 2 ); }
+
+		}
+		return out;
+
+	} );
+	const front = Math.max( ...rings[ 0 ].corners.map( ( c ) => c[ 1 ] ) ), castle = ( x: number, z: number, turn: number, of: EarthCastle ) => moved( earthCastle( of ), [ x, 0, front + z ], turn );
 	return together(
-		at( earthCastle( { wide: 13, deep: 11.5 } ), - 9, 0, 0.5 ), at( earthCastle( { wide: 11.5, deep: 10, high: 8.4, tower: { wide: 3.2, high: 12 } } ), 12.5, 0, - 0.6, 0.1 ), at( H( 7.5, 6.5, 3.5, 0.5 ), - 23, 0, 1.4, - 0.12 ), at( H( 6.4, 6, 3.2, 0, 0.6 ), 1.6, 0, 1.8 ), at( H( 8, 6.6, 3.6, 0.6 ), 24.5, 0, 0.4, 0.2 ),
-		...terraces, at( H( 8, 7, 3.6, 0.6, 0.6 ), - 24, 1, 0.5, - 0.08 ), at( earthCastle( { wide: 12, deep: 10.5, high: 9, tower: { wide: 3.3, high: 12.6 } } ), 0.6, 1, - 0.2, - 0.05 ), at( H( 7, 7, 3.4, 0.7 ), - 13, 1, 1 ), at( H( 9, 7, 3.7, 0.45, 0.65 ), 15.5, 1, 0.5, 0.06 ), at( H( 6, 6, 3.3, 0 ), 25.5, 1, 1, 0.15 ),
-		at( earthCastle( { wide: 11, deep: 10, high: 8.6, tower: { wide: 3.1, high: 12.4 } } ), - 14, 2, 0, 0.06 ), at( H( 8, 7, 3.5, 0.5 ), - 1.5, 2, 1 ), at( H( 7, 6, 3.4, 0.7, 0.55 ), 8.6, 2, 0.6, - 0.1 ), at( earthCastle( { wide: 10.5, deep: 9.6, high: 8, tower: { wide: 3, high: 11.6 } } ), 20, 2, 0, 0.1 ), at( H( 8, 6, 3.5, 0.6 ), - 7, 3, 0.5 ), at( H( 7, 6, 3.4, 0.5 ), 6, 3, 0.5, 0.1 ),
-		...[ [ - 24, 14 ], [ 13, 36 ] ].map( ( [ x, w ] ) => carried( { on: box( w, 0.7, [ x, 9.5 ] ), of: 'terrace', thick: 0.34, storeys: [ { high: 3 } ] } ) ), paved( 110, 40, [ 0, 14 ], 0, 'earth' ),
+		...ground, ...houses,
+		castle( - 12.5, 5, 0.03, { wide: 13, deep: 11.5 } ), castle( 12.5, 4.2, 0.08, { wide: 11.5, deep: 10, high: 8.4, tower: { wide: 3.2, high: 12 } } ), castle( - 32, 2.5, - 0.16, { wide: 11, deep: 10, high: 8.6, tower: { wide: 3.1, high: 11.6 } } ), castle( 33, 1.5, 0.2, { wide: 12, deep: 10.5, high: 9, tower: { wide: 3.3, high: 12.6 } } ), moved( H( 6.4, 6, 3.4, 0, 0.6 ), [ 0.6, 0, front + 4 ] ), moved( H( 7.5, 6, 3.5, 0.5 ), [ - 22, 0, front + 5 ], - 0.08 ), moved( H( 8, 6.4, 3.6, 0.6 ), [ 22.6, 0, front + 4.6 ], 0.12 ),
+		moved( earthCastle( { wide: 9, deep: 8, high: 5.6, tower: { wide: 2.6, high: 8.2 } } ), [ 5, tiers * step, - tiers * tread - 8 ], 0.1 ),
+		...[ [ - 27, 22 ], [ 21, 40 ] ].map( ( [ x, w ] ) => carried( { on: box( w, 0.7, [ x, front + 15 ] ), of: 'terrace', thick: 0.34, storeys: [ { high: 2.6 } ] } ) ), paved( 190, 60, [ 0, front + 22 ], 0, 'earth' ),
 	);
 
 }

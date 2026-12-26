@@ -15,12 +15,12 @@ import { type MudKit, mudded, outlineIn } from './Mud.ts';
 
 /** The stones of an arch, as broad as `each`, with a joint; `turn`: which colour the next one has, by turns. */
 export interface Ring { surface: string; tints: readonly InlayTint[]; turn: readonly number[]; each: number; joint: number; proud?: number; bed: Inlay[ 'bed' ] }
-/** A wall whose faces are covered: with repeats of an inlay, or with one coat; `lining`: what is seen of its thickness in an opening; `faces`: which of its sides are seen, both where it stands free. */
-export interface Faced { as: 'faced'; of: Inlay | Spread; ring?: Ring; lining: ThinSheet; faces?: 'front' | 'back' | 'both' }
+/** A wall whose faces are covered: with repeats of an inlay, or with one coat; `lining`: what is seen of its thickness in an opening, the same two; `faces`: which of its sides are seen, both where it stands free. */
+export interface Faced { as: 'faced'; of: Inlay | Spread; ring?: Ring; lining: ThinSheet | Inlay; faces?: 'front' | 'back' | 'both' }
 /** A row of pieces along the head of a wall, each alike: steps, leaves. `wide`, `high`, as it is drawn; `gap`: between two, a share of its breadth. */
 export interface Crest { as: 'crest'; piece: Carved; wide: number; high: number; gap: number; sill?: Lay }
-/** A floor covered from above, from below, round its rim. */
-export interface Paving { as: 'paving'; over?: Lay; under?: Lay; rim?: Lay }
+/** A floor covered from above ( with one coat, or with pieces ), from below, round its rim. */
+export interface Paving { as: 'paving'; over?: Lay | Spread; under?: Lay; rim?: Lay }
 export interface VaultLay { as: 'lined'; of: Inlay; seen?: 'inside' | 'outside' | 'both' }
 export interface DesertKit extends Omit<EuropeKit, 'walls' | 'openings' | 'floors' | 'vaults'> {
 	walls: By<NonNullable<EuropeKit[ 'walls' ][ string ]> | Faced | MudKit | Crest>;
@@ -33,7 +33,9 @@ export interface DesertKit extends Omit<EuropeKit, 'walls' | 'openings' | 'floor
 }
 const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
 const isOwn = ( k: object | null, ...as: string[] ) => k !== null && 'as' in k && as.includes( k.as as string );
-const up = ( a: Vec, k: number ): Vec => [ a[ 0 ], a[ 1 ] + k, a[ 2 ] ], place = ( v: Vec ) => v.map( ( c ) => Math.round( c * 50 ) ).join( ' ' );
+const up = ( a: Vec, k: number ): Vec => [ a[ 0 ], a[ 1 ] + k, a[ 2 ] ], /** What is kept by the place where it stands: looked for among all within three centimetres, since the same place worked out in two ways is not the same number. */
+	placed = <T>( all: ReadonlyArray<readonly [ Vec, T ]>, p: Vec ): T | undefined => all.find( ( [ q ] ) => Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) < 0.03 )?.[ 1 ];
+const isInlay = ( v: object ): v is Inlay => 'pieces' in v;
 
 const RINGS = new Map<string, Inlay>();
 /** The ring of an arch as an inlay, its springing at 0: the same number of stones inside and outside, one in the middle. */
@@ -53,14 +55,22 @@ function ringIn( { surface, tints, turn, each, joint, bed }: Ring, { arch = 'arc
 }
 
 /** What is seen of a wall's thickness in an opening: a sheet round its outline, from the face to so deep. */
-function lined( s: Structure, look: ThinSheet, hole: Hole, frame: Frame, deep: number ): void {
+function lined( s: Structure, look: ThinSheet | Inlay, hole: Hole, frame: Frame, deep: number ): void {
 
 	const ring = outlineIn( hole, 0, 0.001 ), m = ring.length, run = [ 0 ];
 	for ( let i = 0; i < m; i ++ ) { const [ a, b ] = ring[ i ], [ p, q ] = ring[ ( i + 1 ) % m ]; run.push( run[ i ] + Math.hypot( p - a, q - b ) ); }
 	const all = run[ m ], on = ( t: number ): Spot => { let i = 0; while ( i < m - 1 && run[ i + 1 ] < t ) i ++; const k = Math.max( 0, Math.min( 1, ( t - run[ i ] ) / Math.max( 1e-9, run[ i + 1 ] - run[ i ] ) ) ), a = ring[ i ], b = ring[ ( i + 1 ) % m ]; return [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * k, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * k ]; }, fine = Math.min( 0.2, deep / 2 );
 	// (an arch that begins at the wall's foot has no sill: it stands on the ground, on columns, in the air)
-	const bare = hole.arch && hole.rise && hole.foot < 0.02 ? run[ 1 ] : 0, long = all - bare;
-	s.place( s.kind( 'reveal', [ deep, keyed( { ...hole, at: 0, ring: 0 } ) ], 1, ( mesh, seed ) => growSheet( mesh, { ...look, unshut: true, along: Math.min( 0.12, long / 24 ), fine, waves: [] }, [ long, deep ], ( u, v ) => { const [ x, y ] = on( bare + long / 2 - u ); return [ x, y, - ( v + deep / 2 ) ]; }, seed ), look ), from( frame.at, frame.along, hole.at ), frame.along, Y );
+	const bare = hole.arch && hole.rise && hole.foot < 0.02 ? run[ 1 ] : 0, long = all - bare, form = [ deep, keyed( { ...hole, at: 0, ring: 0 } ) ];
+	if ( isInlay( look ) ) {
+
+		// (repeats side by side round it, each piece bent with the outline; what they stand out they stand into the opening)
+		const [ W, H ] = look.size, nu = Math.max( 1, Math.round( long / W ) ), k = long / nu / W, nv = Math.ceil( deep / H / k ), flat = isFar( s ), laid = ( u: number, v: number, o: number ): Vec => { const t = Math.max( bare, Math.min( all, bare + u ) ), [ x, y ] = on( t ), a = on( Math.max( bare, t - 0.03 ) ), b = on( Math.min( all, t + 0.03 ) ), l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1; return [ x - ( b[ 1 ] - a[ 1 ] ) / l * o, y + ( b[ 0 ] - a[ 0 ] ) / l * o, - v ]; };
+		s.place( s.kind( 'tiled reveal', [ flat ? 1 : 0, ...form ], 1, ( mesh, seed ) => { for ( let i = 0; i < nu; i ++ ) for ( let j = 0; j < nv; j ++ ) growInlay( mesh, look, seed + i * nv + j, { flat, laid: ( u, v, o ) => laid( ( i + 0.5 ) * W * k + u * k, ( j + 0.5 ) * H * k + v * k, o ), within: ( _, v ) => deep / k - ( j + 0.5 ) * H - v } ); }, look ), from( frame.at, frame.along, hole.at ), frame.along, Y );
+		return;
+
+	}
+	s.place( s.kind( 'reveal', form, 1, ( mesh, seed ) => growSheet( mesh, { ...look, unshut: true, along: Math.min( 0.12, long / 24 ), fine, waves: [] }, [ long, deep ], ( u, v ) => { const [ x, y ] = on( bare + long / 2 - u ); return [ x, y, - ( v + deep / 2 ) ]; }, seed ), look ), from( frame.at, frame.along, hole.at ), frame.along, Y );
 
 }
 
@@ -68,7 +78,7 @@ function lined( s: Structure, look: ThinSheet, hole: Hole, frame: Frame, deep: n
 function facedIn( s: Structure, name: string, { of, ring, lining, faces }: Faced, given: readonly Wall[], blind: ( at: Vec ) => number | undefined ): void {
 
 	// (the arches of an arcade spring where its wall begins: a hole as high as nothing is none, so it is given a finger's breadth)
-	const isInlay = ( v: Inlay | Spread ): v is Inlay => 'pieces' in v, walls = given.map( ( w ): Wall => ( { ...w, holes: w.holes?.map( ( h ) => h.arch && h.rise && h.head - h.foot < 0.02 ? { ...h, head: h.foot + 0.02 } : h ) } ) ), rounds = walls.filter( ( w ) => w.about && Math.abs( w.about.turn ) > 6.28 ), others = walls.filter( ( w ) => ! rounds.includes( w ) ).flatMap( ( w ) => w.about ? straightened( w, 0.4, 1 ).map( ( q ): Wall => ( { ...w, ...q, about: undefined } ) ) : [ w ] );
+	const walls = given.map( ( w ): Wall => ( { ...w, holes: w.holes?.map( ( h ) => h.arch && h.rise && h.head - h.foot < 0.02 ? { ...h, head: h.foot + 0.02 } : h ) } ) ), rounds = walls.filter( ( w ) => w.about && Math.abs( w.about.turn ) > 6.28 ), others = walls.filter( ( w ) => ! rounds.includes( w ) ).flatMap( ( w ) => w.about ? straightened( w, 0.4, 1 ).map( ( q ): Wall => ( { ...w, ...q, about: undefined } ) ) : [ w ] );
 	/** the arches over the openings of a face, their stones and what is seen inside them; gives what is left out of the face */
 	const opened = ( hole: Hole, at: number, frame: Frame, deep: number, under: Vec, back = false ): Spot[] => {
 
@@ -89,12 +99,11 @@ function facedIn( s: Structure, name: string, { of, ring, lining, faces }: Faced
 
 	}
 	if ( ! others.length ) return;
-	const at = new Map<string, Hole>(), deep = new Map<string, number>();
-	for ( const w of others ) for ( const h of w.holes ?? [] ) { const p = place( up( alongRun( w, h.at ).at, h.foot ) ); at.set( p, h ); deep.set( p, w.thick ); }
+	const all = others.flatMap( ( w ) => ( w.holes ?? [] ).map( ( h ) => [ up( alongRun( w, h.at ).at, h.foot ), { h, t: w.thick } ] as const ) );
 	for ( const free of [ false, true ] ) for ( const face of facesOfWalls( others.filter( ( w ) => ( w.as !== 'wall' || faces === 'both' ) === free ) ) ) {
 
 		if ( [ 'jamb', 'head', 'sill' ].includes( face.as ) || ( ! free && ( face.as === 'top' || face.as === ( faces === 'back' ? 'front' : 'back' ) ) ) ) continue;
-		const frame: Frame = face, main = face.as === ( faces === 'back' ? 'back' : 'front' ), holes = face.holes.map( ( [ a0, a1, b0, b1 ] ) => { const mid = ( a0 + a1 ) / 2, base = from( from( face.at, face.along, mid, Y, b0 ), face.out, 0 ); for ( const [ key, h ] of at ) { const t = deep.get( key )!, p = place( from( base, face.out, - t / 2 ) ); if ( p === key ) return opened( { ...h, foot: b0, head: b0 + h.head - h.foot }, mid, frame, t, from( base, face.out, - t / 2 ), ! main ); } return [ [ a0, b0 ], [ a1, b0 ], [ a1, b1 ], [ a0, b1 ] ] as Spot[]; } ), area = { corners: face.area.corners, holes };
+		const frame: Frame = face, main = face.as === ( faces === 'back' ? 'back' : 'front' ), holes = face.holes.map( ( [ a0, a1, b0, b1 ] ) => { const mid = ( a0 + a1 ) / 2, base = from( from( face.at, face.along, mid, Y, b0 ), face.out, 0 ); for ( const [ p, { h, t } ] of all ) if ( Math.abs( a1 - a0 - h.wide ) < 0.05 ) { const here = from( base, face.out, - t / 2 ); if ( placed( [ [ p, true ] ], here ) ) return opened( { ...h, foot: b0, head: b0 + h.head - h.foot }, mid, frame, t, here, ! main ); } return [ [ a0, b0 ], [ a1, b0 ], [ a1, b1 ], [ a0, b1 ] ] as Spot[]; } ), area = { corners: face.area.corners, holes };
 		if ( isInlay( of ) ) fieldLaid( s, name, { of }, frame, area, [ 0, - ( ( face.at[ 1 ] % of.size[ 1 ] ) + of.size[ 1 ] ) % of.size[ 1 ] ] );
 		else skinned( s, { ...face, area }, of );
 
@@ -118,7 +127,7 @@ function crested( s: Structure, name: string, { piece, wide, high, gap, sill }: 
 /** Covers a floor from above, from below, round its rim. */
 function pavedIn( s: Structure, name: string, { over, under, rim }: Paving, { corners, holes, top, thick }: Floor ): void {
 
-	if ( over ) fieldLaid( s, name, over, { at: [ 0, top, 0 ], along: X, up: [ 0, 0, - 1 ], out: Y }, { corners: corners.map( ( [ x, z ] ): Spot => [ x, - z ] ), holes: holes.map( ( h ) => h.map( ( [ x, z ] ): Spot => [ x, - z ] ) ) } );
+	if ( over ) { const frame: Frame = { at: [ 0, top, 0 ], along: X, up: [ 0, 0, - 1 ], out: Y }, area = { corners: corners.map( ( [ x, z ] ): Spot => [ x, - z ] ), holes: holes.map( ( h ) => h.map( ( [ x, z ] ): Spot => [ x, - z ] ) ) }; if ( 'as' in over ) skinned( s, { ...frame, area }, over ); else fieldLaid( s, name, over, frame, area ); }
 	if ( under ) fieldLaid( s, `${ name } under`, under, { at: [ 0, top - thick, 0 ], along: X, up: [ 0, 0, 1 ], out: [ 0, - 1, 0 ] }, { corners, holes } );
 	if ( rim ) { const turn = Math.sign( corners.reduce( ( t, [ x, z ], i ) => { const [ u, w ] = corners[ ( i + 1 ) % corners.length ]; return t + x * w - u * z; }, 0 ) ); corners.forEach( ( [ x, z ], i ) => { const [ u, w ] = corners[ ( i + 1 ) % corners.length ], l = Math.hypot( u - x, w - z ), d: Vec = [ ( u - x ) / l, 0, ( w - z ) / l ], out: Vec = [ turn * d[ 2 ], 0, - turn * d[ 0 ] ], along: Vec = [ out[ 2 ], 0, - out[ 0 ] ], same = along[ 0 ] * d[ 0 ] + along[ 2 ] * d[ 2 ] > 0; fieldLaid( s, `${ name } rim`, rim, { at: [ same ? x : u, top - thick, same ? z : w ], along, up: Y, out }, { corners: [ [ 0, 0 ], [ l, 0 ], [ l, thick ], [ 0, thick ] ], holes: [] } ); } ); }
 
@@ -140,7 +149,7 @@ export function erected( build: Build, bearing: Bearing, seed: number, house: Sk
 	let k = 0;
 	const next = () => build.structure( bearing, ( seed + 4096 ) * 64 + k ++ ), { walls, openings, floors, vaults, combs, panels } = kit, wallOf = ( w: Wall ) => named( walls, w.of, w.as ), openingOf = ( o: Skeleton[ 'openings' ][ number ] ) => named( openings, o.of && `${ o.of } ${ o.as }`, o.as ), floorOf = ( f: Floor ) => named( floors, f.of, f.as ), vaultKit = ( v: Skeleton[ 'vaults' ][ number ] ) => named( vaults, v.of, v.as );
 	// (openings that do not go through, by the place where they stand: how deep they are)
-	const niches = new Map( house.openings.filter( ( o ) => o.as === 'niche' || isOwn( openingOf( o ), 'blind' ) || ( openingOf( o ) as { back?: object } | null )?.back ).map( ( o ) => { const one = openingOf( o ); return [ place( from( o.at, o.out, - o.thick / 2 ) ), isOwn( one, 'blind' ) ? ( one as Blind ).set + 0.03 : 0.45 ] as const; } ) ), deepAt = ( p: Vec ) => niches.get( place( p ) ), blind = ( p: Vec ) => deepAt( p ) !== undefined;
+	const niches = house.openings.filter( ( o ) => o.as === 'niche' || isOwn( openingOf( o ), 'blind' ) || ( openingOf( o ) as { back?: object } | null )?.back ).map( ( o ) => { const one = openingOf( o ); return [ from( o.at, o.out, - o.thick / 2 ), isOwn( one, 'blind' ) ? ( one as Blind ).set + 0.03 : 0.45 ] as const; } ), deepAt = ( p: Vec ) => placed( niches, p ), blind = ( p: Vec ) => deepAt( p ) !== undefined;
 	const groups = new Map<object, Wall[]>();
 	for ( const w of house.walls ) { const one = wallOf( w ); if ( isOwn( one, 'faced', 'mud', 'crest' ) ) { const has = groups.get( one! ); if ( has ) has.push( w ); else groups.set( one!, [ w ] ); } }
 	for ( const [ one, all ] of groups ) {

@@ -120,11 +120,11 @@ export function portal( { wide, high, thick, half, spring, rise, arch = 'tudor',
 
 }
 
-export interface Fronted { n: number; bay: number; /** each storey: how high, its arch's breadth, where it springs, its rise, what stands in it, how deep it is */ storeys: ReadonlyArray<{ high: number; wide: number; spring: number; rise: number; as: string; foot?: number }>; thick?: number; arch?: Arched; /** covered: the corners over each arch, the piers */ dressed?: boolean; of?: string; deep?: number }
+export interface Fronted { n: number; bay: number; /** each storey: how high, its arch's breadth, where it springs, its rise, what stands in it, how deep it is */ storeys: ReadonlyArray<{ high: number; wide: number; spring: number; rise: number; as: string; foot?: number }>; thick?: number; arch?: Arched; /** covered: the corners over each arch, the piers */ dressed?: boolean; of?: string; deep?: number; /** what opens in its two ends, from where the front is */ ends?: readonly Opens[]; /** it leans against another wall and has none of its own at the back */ leans?: boolean }
 /** A front of so many bays, an arch in each, in one storey or several, its left end at 0: the side of a court. */
-export function fronted( { n, bay, storeys, thick = 1.4, arch = 'tudor', dressed = true, of = 'court', deep = 5 }: Fronted ): Skeleton {
+export function fronted( { n, bay, storeys, thick = 1.4, arch = 'tudor', dressed = true, of = 'court', deep = 5, ends, leans = false }: Fronted ): Skeleton {
 
-	const long = n * bay, high = storeys.reduce( ( s, q ) => s + q.high, 0 ), out = carried( { on: box( long, deep, [ long / 2, - deep / 2 ] ), of: [ of, 'wall', 'wall', 'wall' ], thick: [ thick, 0.6, 0.6, 0.6 ], storeys: storeys.map( ( q ) => ( { high: q.high, opens: [ [ arched( q.as, bayed( n, long ), q.wide, q.foot ?? 0, q.spring - ( q.foot ?? 0 ), q.rise, arch ) ] ] } ) ) } ), panels: Panel[] = [];
+	const long = n * bay, high = storeys.reduce( ( s, q ) => s + q.high, 0 ), out = carried( { on: box( long, deep, [ long / 2, - deep / 2 ] ), of: [ of, 'wall', leans ? null : 'wall', 'wall' ], thick: [ thick, 0.6, 0.6, 0.6 ], storeys: storeys.map( ( q ) => ( { high: q.high, opens: [ [ arched( q.as, bayed( n, long ), q.wide, q.foot ?? 0, q.spring - ( q.foot ?? 0 ), q.rise, arch ) ], ends, undefined, ends ] } ) ) } ), panels: Panel[] = [];
 	let y = 0;
 	for ( const q of storeys ) {
 

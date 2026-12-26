@@ -6,9 +6,9 @@ import { type Arched, arched, basin, bayed, domed, field, fronted, opens, paved,
 /** An inn on the road: a blind wall with round towers and one gate, within a court with a deep niche in the middle of each side and rooms behind arches between them. `near`: only the side one does not look over is left out. */
 export function caravanInn( { bays = 4, bay = 3.9, high = 6.2, half = 2.5, tower = 3, open = false }: { bays?: number; bay?: number; high?: number; half?: number; tower?: number; open?: boolean } = {} ): Skeleton {
 
-	const mid = 2 * half + 1.8, court = 2 * bays * bay + mid, deep = 6.4, out = court + 2 * deep, wing = fronted( { n: bays, bay, deep, thick: 1.2, storeys: [ { high, wide: 2.9, spring: 2.6, rise: 1.75, as: 'cell', foot: 0.6 } ], dressed: false } ), iwan = portal( { wide: mid, high: high + 1.9, thick: 0.9, half, spring: 4, rise: 2.7, deep: 5, comb: null, inner: 0.6, opens: [ arched( 'door', half, 1.6, 0, 2, 1 ) ], square: 1 } );
+	const mid = 2 * half + 1.8, court = 2 * bays * bay + mid, deep = 6.4, out = court + 2 * deep, wing = fronted( { n: bays, bay, deep, thick: 1.8, leans: true, storeys: [ { high, wide: 2.9, spring: 2.6, rise: 1.75, as: 'cell', foot: 0.6 } ], dressed: false } ), iwan = portal( { wide: mid, high: high + 1.9, thick: 0.9, half, spring: 4, rise: 2.7, deep: 5, comb: null, inner: 0.6, opens: [ arched( 'door', half, 1.6, 0, 2, 1 ) ], square: 1 } );
 	const side = ( turn: number ): Skeleton => moved( together( moved( wing, [ mid / 2, 0, - court / 2 ] ), moved( wing, [ - mid / 2 - bays * bay, 0, - court / 2 ] ), moved( iwan, [ 0, 0, - court / 2 + 0.25 ] ), bones( { vaults: [ { of: 'bay', as: 'barrel', corners: [ [ half, - court / 2 - 0.6 ], [ half, - court / 2 - 5 ], [ - half, - court / 2 - 5 ], [ - half, - court / 2 - 0.6 ] ], spring: 4, rise: 2.7, thick: 0.25, arch: 'tudor' } ] } ) ), [ 0, 0, 0 ], turn );
-	const face = [ arched( 'niche', bayed( 5, out / 2 - 5.4, 3 ), 2.7, 0.7, 2.4, 1.7 ), arched( 'niche', bayed( 5, out / 2 - 5.4, out / 2 + 2.4 ), 2.7, 0.7, 2.4, 1.7 ) ], blind = [ arched( 'niche', bayed( 11, out - 6, 3 ), 2.7, 0.7, 2.4, 1.7 ) ];
+	const face = [ arched( 'bare', out / 2, 5.2, 0, 4.8, 2.7 ), arched( 'niche', bayed( 5, out / 2 - 5.4, 3 ), 2.7, 0.7, 2.4, 1.7 ), arched( 'niche', bayed( 5, out / 2 - 5.4, out / 2 + 2.4 ), 2.7, 0.7, 2.4, 1.7 ) ], blind = [ arched( 'niche', bayed( 11, out - 6, 3 ), 2.7, 0.7, 2.4, 1.7 ) ];
 	const bastion = ( x: number, z: number ) => together( carried( { on: { round: tower, at: [ x, z ] }, of: 'tower', thick: 0.8, storeys: [ { high: high + 0.7 } ], head: { of: 'parapet', thick: 0.4, high: 0.7 } } ), bones( { floors: [ { as: 'roof', of: 'roof', corners: ringed( 16, tower - 0.4, [ x, z ] ), holes: [], top: high + 0.68, thick: 0.25, way: [ 1, 0, 0 ] } ] } ) );
 	return together(
 		...( open ? [ 0, Math.PI / 2, - Math.PI / 2 ] : [ 0, Math.PI / 2, Math.PI, - Math.PI / 2 ] ).map( side ),
@@ -42,17 +42,18 @@ export function windTower( { wide = 3.6, deep = 2.6, foot = 0, high = 9, vents =
 
 }
 /** A house round a court: a great open room with an arch at one end and the wind tower behind it, rooms with tall doors along the sides, a pool, a wall to the street. */
-export function courtHouse( { wide = 9.6, deep = 14.5, wing = 5.2, high = 5.2, tower = {}, sides }: { wide?: number; deep?: number; wing?: number; high?: number; tower?: Parameters<typeof windTower>[ 0 ]; sides?: number } = {} ): Skeleton {
+export function courtHouse( { wide = 13, deep = 19, bays = 6, wing = 5.4, high = 5.4, tower = {}, sides }: { wide?: number; deep?: number; bays?: number; wing?: number; high?: number; tower?: Parameters<typeof windTower>[ 0 ]; sides?: number } = {} ): Skeleton {
 
-	const half = 2.35, back = portal( { wide: wide, high: high + 1.9, thick: 0.8, half, spring: 3.7, rise: 2.5, deep: 5.4, comb: { cells: 6, tiers: 4 }, inner: 0.6, square: 0.8, opens: [ arched( 'screen', half, 1.7, 2.2, 1.2, 0.95 ), opens( 'housedoor', [ 0.75, 2 * half - 0.75 ], 0.8, 0, 1.9 ) ], beside: [ arched( 'glazed', [ 1.15, wide - 1.15 ], 1.15, 0.45, 2, 0.75 ), arched( 'niche', [ 1.15, wide - 1.15 ], 1.15, 4, 1.4, 0.75 ) ] } );
-	const room = fronted( { n: 5, bay: deep / 5, deep: wing, thick: 0.7, dressed: false, storeys: [ { high, wide: 1.75, spring: 2.7, rise: 1.15, as: 'glazed', foot: 0.35 } ] } ), top = { of: 'parapet', thick: 0.35, high: 0.75 };
+	// (beside the great arch as many narrow ones as there is room for, in two rows: rooms below, blind ones above)
+	const half = 2.6, free = wide / 2 - half - 0.35, n = Math.max( 1, Math.round( free / 1.75 ) ), own = bayed( n, free ), beside = [ ...own, ...own.map( ( v ) => wide - v ) ], w = Math.min( 1.25, 0.68 * free / n ), back = portal( { wide, high: high + 2, thick: 1, half, spring: 3.9, rise: 2.6, deep: 5.4, comb: { cells: 6, tiers: 4 }, inner: 0.6, square: 0.8, opens: [ arched( 'screen', half, 1.8, 2.3, 1.2, 1 ), opens( 'housedoor', [ 0.8, 2 * half - 0.8 ], 0.85, 0, 1.95 ) ], beside: [ arched( 'glazed', beside, w, 0.45, 2.1, 0.62 * w ), arched( 'niche', beside, w, 4.05, 1.5, 0.62 * w ) ] } );
+	const room = fronted( { n: bays, bay: deep / bays, deep: wing, thick: 1.1, dressed: false, leans: true, storeys: [ { high, wide: 2.1, spring: 2.8, rise: 1.35, as: 'glazed', foot: 0.35 } ], ends: [ arched( 'niche', bayed( 2, wing ), 1.5, 0.4, 2.3, 0.95 ) ] } ), top = { of: 'parapet', thick: 0.35, high: 0.75 };
 	const outside = box( wide + 2 * wing, deep + 11.5, [ 0, - 1.2 ] );
 	return together(
 		moved( back, [ 0, 0, - deep / 2 ] ), moved( room, [ wide / 2, 0, - deep / 2 ], - Math.PI / 2 ), moved( room, [ - wide / 2, 0, deep / 2 ], Math.PI / 2 ),
 		moved( windTower( { wide: 4.2, deep: 3, foot: high + 0.8, high: 5.6, vents: 4.4, sides, ...tower } ), [ 0, 0, - deep / 2 - 7.8 ] ), carried( { on: box( 5, 3.4, [ 0, - deep / 2 - 7.8 ] ), of: 'shaft', thick: 0.5, storeys: [ { high: 0.95 } ] }, high ),
 		carried( { on: outside, of: [ null, 'wall', 'wall', 'wall' ], thick: 0.7, storeys: [ { high } ], head: { ...top, sides: [ 1, 2, 3 ] } } ), bones( { floors: [ { as: 'roof', of: 'earth', corners: box( wide + 2 * wing - 0.6, 5.6, [ 0, - deep / 2 - 5.2 + 0.4 ] ), holes: [], top: high - 0.02, thick: 0.3, way: [ 1, 0, 0 ] } ] } ),
 		...[ - 1, 1 ].map( ( e ) => domed( { at: [ e * ( wide / 2 + wing / 2 ), - deep / 2 - 4.6 ], foot: high - 0.05, radius: 2, drum: 0.3, high: 1.5, curve: 'loaf', of: 'cupola', tip: 0, thick: 0.4 } ) ),
-		paved( wide, deep, [ 0, 0 ], 0.03 ), basin( 3.2, 6.4, [ 0, 0.8 ] ), paved( wide + 26, 14, [ 0, deep / 2 + 6 ], 0, 'earth' ),
+		paved( wide, deep, [ 0, 0 ], 0.03 ), basin( 3.6, 8, [ 0, - 0.6 ] ), paved( wide + 26, 14, [ 0, deep / 2 + 6 ], 0, 'earth' ),
 	);
 
 }
