@@ -41,7 +41,11 @@ export interface Job {
 	tell?: boolean;
 	/** nothing is kept */
 	idle?: boolean;
+	/** how long the steps of a frame take, each measured over so many frames, once the picture is taken */
+	clock?: number;
 }
+/** What of a frame is done, for the clock: each holds those before it. */
+const STEPS = [ 'nothing', 'pick', 'draw', 'eye', 'sun', 'all' ];
 interface Surface { kind: string; ages?: Vec[]; through?: Vec; share?: number; gloss?: number; matt?: number; shine?: number; pale?: number; relief: number; mottle?: number; vein?: Vec; clear?: number; grain?: number; /** which of the pictures is its own; by default they lie as the materials do */ sheet?: number }
 interface ThingFile { name: string; node: number; ball: [ number, number, number, number ]; finest: number; height: number; /** how high the even ground round it lies */ level?: number; materials: { name: string; sheet: boolean; surface: Surface }[]; sheets: number; side: number }
 
@@ -184,8 +188,10 @@ export async function startDetail( address: string ): Promise<void> {
 		blow( { strength: 0, time: 0 } );
 		lights.takeSky( lit, stands );
 		blow( blows );
-		for ( let turn = 0; turn < turns; turn ++ ) {
+		/** One picture. `upTo` leaves out what comes after that step, `again` takes the sun's squares anew. */
+		const frame = ( turn: number, upTo = 'all', again = '' ) => {
 
+			const does = ( step: string ) => STEPS.indexOf( upTo ) >= STEPS.indexOf( step );
 			// (evenly over the pixel: Roberts, The Unreasonable Effectiveness of Quasirandom Sequences, 2018)
 			const jx = ( 0.5 + ( turn + 1 ) * 0.7548776662 ) % 1 - 0.5, jy = ( 0.5 + ( turn + 1 ) * 0.5698402910 ) % 1 - 0.5;
 			const clip = fromRows( [
@@ -205,13 +211,13 @@ export async function startDetail( address: string ): Promise<void> {
 				pass.end();
 
 			};
-			kit.submit( 'turn', ( encoder ) => {
+			if ( does( 'pick' ) ) kit.submit( 'turn', ( encoder ) => {
 
 				// (the first picture of all has nothing to go by: it takes everything in view at once)
 				if ( job.through ) detail.pick( encoder, side.view, standing, seen );
 				else detail.pick( encoder, side.view, standing, seen, 1, side.hiding ?? undefined );
-				drawing( encoder, 1 );
-				if ( ! job.through ) {
+				if ( does( 'draw' ) ) drawing( encoder, 1 );
+				if ( ! job.through && does( 'eye' ) ) {
 
 					by.take( encoder, depth );
 					detail.pick( encoder, side.view, standing, seen, 2, shown );
@@ -223,20 +229,37 @@ export async function startDetail( address: string ): Promise<void> {
 
 			} );
 			// (what the light needs is what the eye asks for, so the eye goes first)
-			if ( turn === 0 ) lights.take( lit, `${ stands } ${ blows.strength } ${ blows.strength && blows.time }` );
-			kit.submit( 'shade', ( encoder ) => {
+			if ( ( turn === 0 || again ) && does( 'sun' ) ) lights.take( lit, `${ stands } ${ blows.strength } ${ blows.strength && blows.time }${ again }` );
+			if ( does( 'all' ) ) kit.submit( 'shade', ( encoder ) => {
 
 				const compute = encoder.beginComputePass( { label: 'shade' } );
 				shading.run( compute, { scene, blocks: detail.blocks, places: side.view.places, picks: side.view.picks, corners: detail.corners, triangles: detail.triangles, light, ids, sunMaps: lights.sunMaps, skyMaps: lights.skyMaps, sheets, weave, skins, wind, ways: lights.ways, squares: lights.squares }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 				compute.end();
 
 			} );
+
+		};
+		for ( let turn = 0; turn < turns; turn ++ ) {
+
+			frame( turn );
 			// (the finest takes long: the machine's other pictures get their turn)
 			if ( job.limit === 0 ) await device.queue.onSubmittedWorkDone();
 
 		}
 		const picked = await side.view.count(), suns = await lights.count();
 		await side.lights.count();
+		const clock: Record<string, number[]> = {};
+		if ( job.clock ) for ( let round = 0; round < 6; round ++ ) for ( const upTo of round % 2 ? [ ...STEPS ].reverse() : STEPS ) {
+
+			// (one frame first, so that each begins with the pictures its own kind leaves)
+			frame( 0, 'eye' );
+			await device.queue.onSubmittedWorkDone();
+			const begun = now();
+			for ( let k = 0; k < job.clock; k ++ ) frame( 0, upTo, ` ${ round } ${ k }` );
+			await device.queue.onSubmittedWorkDone();
+			( clock[ upTo ] ??= [] ).push( ( now() - begun ) / job.clock );
+
+		}
 		let data: ArrayBuffer;
 		if ( job.raw ) {
 
@@ -277,7 +300,7 @@ export async function startDetail( address: string ): Promise<void> {
 
 		}
 		if ( errors.length > 0 ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
-		return { triangles: picked.triangles, blocks: picked.blocks, places: picked.places, seen: seenOf, sun: suns.sun, sky: suns.sky, finest: file.finest * standing.length, ms: Math.round( now() - t0 ) };
+		return { triangles: picked.triangles, blocks: picked.blocks, places: picked.places, seen: seenOf, sun: suns.sun, sky: suns.sky, finest: file.finest * standing.length, clock: job.clock ? clock : undefined, ms: Math.round( now() - t0 ) };
 
 	}
 	window.__DETAIL__ = { ready: true, errors, shoot };
