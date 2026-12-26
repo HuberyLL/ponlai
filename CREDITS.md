@@ -135,7 +135,17 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   taxidermy fox*, Jakob.Normand,
   [Sketchfab](https://sketchfab.com/3d-models/b961f8be18fd4765be1fccfe47ee2512). The other
   creatures: the bare bodies *Goat Model*, *Cat Model*, *Raven Model* and *Equine Model*, Lova Dahn,
-  Sketchfab, each changed to the build of its creature.
+  Sketchfab, each changed to the build of its creature. The beasts that are told on cards
+  (`packages/island/creature/cards/`) are mixed of those and of the shapes of: *Lioness*, Pedro B.
+  Goulart, [Sketchfab](https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677); *Bull*,
+  ETH Library, Collections,
+  [Sketchfab](https://sketchfab.com/3d-models/1a5e6e0b43414222b2721ed5e54d62bd); *Bear*, Pat
+  Crandley, [Sketchfab](https://sketchfab.com/3d-models/9501ebf9f3f54176a7d2863b6f912be7); *Pig*,
+  Noa Seller, [Sketchfab](https://sketchfab.com/3d-models/3abdf13ff0c341078526d4a4a79560f5); and of
+  the heads of *Stone Lion*, Game industry veteran,
+  [Sketchfab](https://sketchfab.com/3d-models/68e7b4db10214d12bf4ae6ec53bf1e4f), and *Tomb
+  Guardian*, laurashea,
+  [Sketchfab](https://sketchfab.com/3d-models/46a7591d54a443248d95a6fa394ac210).
 
 ## Fonts
 

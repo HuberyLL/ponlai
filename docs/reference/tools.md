@@ -149,6 +149,9 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
 | Whether the islanders' clips move without defects, read from their data alone: one- and two-frame spikes, jerks, a loop's seam, the joins `Pose.ts` plays, the ground, sliding and floating feet, arms and legs inside the body, a head held turned or tilted, knees and elbows past their range, shaking joints, and each clip's pacing; with a self-test that plants one fault of each kind | `tools/island/verify-motions.mjs` |
 | Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the shrub, the fern, the banana, the coconut palm, the monstera, elephant ear, heliconia and bird of paradise) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
+| How a beast's bare body comes out of its card or its table of measures | `tools/island/creature/pull.mjs` |
+| How a sculpted or scanned animal, or a statue's head, becomes a shape that cards can name: laid under the skin that all beasts on four legs share | `tools/island/creature/lay.mjs`; one that turns its head or steps is made to stand square first, `tools/island/creature/straight.mjs` |
+| A beast's hair, scales and feathers grown, and its bones as it walks, looks round or roars, as arrays for Blender | `tools/island/creature/export.mjs`, `tools/island/creature/move.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
 | What an islander's clip does frame by frame over a stretch of it (a pose that jumps for a frame, a head that swings back), as one contact sheet of stills | `tools/island/motion-sheet.mjs` |
