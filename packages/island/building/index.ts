@@ -3,7 +3,7 @@ import { type Build, type Log, type Shaped, type Solid, type Standing, type Vec,
 import { BAMBOOS, BAMBOO_SAMPLES } from './china/Bamboos.ts';
 import { SETS, SET_SAMPLES } from './china/Brackets.ts';
 import { BRICKS, BRICK_SAMPLES } from './china/Bricks.ts';
-import { HOUSES, HOUSE_SAMPLES } from './china/Building.ts';
+import { HOUSES, HOUSE_SAMPLES } from './china/Lists.ts';
 import { GABLES, GABLE_SAMPLES } from './china/Gables.ts';
 import { JOINERIES, JOINERY_SAMPLES } from './china/Joinery.ts';
 import { MASONRIES, MASONRY_SAMPLES } from './china/Masonries.ts';
@@ -25,6 +25,7 @@ import { CITY_PLASTICS, CITY_PLASTIC_SAMPLES } from './city/Plastics.ts';
 import { CITY_BOARDS, CITY_BOARD_SAMPLES } from './city/Boards.ts';
 import { CITY_UNITS, CITY_UNIT_SAMPLES } from './city/Units.ts';
 import { CITY_FLOORS, CITY_FLOOR_SAMPLES } from './city/Floors.ts';
+import { CITY_FRONTS, CITY_FRONT_SAMPLES } from './city/Fronts.ts';
 import { CITY_STAIRS, CITY_STAIR_SAMPLES } from './city/Stairs.ts';
 import { COMMON } from './Common.ts';
 import { COMMON_SAMPLES } from './CommonSamples.ts';
@@ -156,5 +157,6 @@ export const TABLES = {
 	cityBoards: { numbers: CITY_BOARDS, samples: CITY_BOARD_SAMPLES },
 	cityUnits: { numbers: CITY_UNITS, samples: CITY_UNIT_SAMPLES },
 	cityFloors: { numbers: CITY_FLOORS, samples: CITY_FLOOR_SAMPLES },
+	cityFronts: { numbers: CITY_FRONTS, samples: CITY_FRONT_SAMPLES },
 	cityStairs: { numbers: CITY_STAIRS, samples: CITY_STAIR_SAMPLES },
 } as const;

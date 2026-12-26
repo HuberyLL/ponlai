@@ -108,6 +108,27 @@ export function setOut( area: Area, { size: [ w, h ], joint: [ jw, jh ], from = 
 		for ( const at of parts ) if ( solid || within( area, ( at[ 0 ] + at[ 1 ] ) / 2, ( at[ 2 ] + at[ 3 ] ) / 2 ) > - 0.2 * Math.min( w, h ) ) out.push( { at, col, row, whole: Math.abs( at[ 1 ] - at[ 0 ] - pw + jw ) < e && Math.abs( at[ 3 ] - at[ 2 ] - ph + jh ) < e } );
 
 	}
-	return out;
+	return unsplintered( out, [ w, h ], [ jw, jh ] );
+
+}
+
+/** Nobody cuts a splinter: the piece beside it, or the one under or over it, is left that much larger. */
+function unsplintered( pieces: Piece[], [ w, h ]: Spot, [ jw, jh ]: Spot ): Piece[] {
+
+	const thin = [ Math.min( 0.18 * w, 0.045 ), Math.min( 0.18 * h, 0.045 ) ], e = 2e-3, near = ( a: number, b: number ) => Math.abs( a - b ) < e, gone = new Set<Piece>(), rows = new Map<number, Piece[]>();
+	for ( const p of pieces ) rows.set( p.row, [ ...rows.get( p.row ) ?? [], p ] );
+	for ( const p of pieces ) {
+
+		const { at: [ a0, a1, b0, b1 ], row } = p, k = a1 - a0 < thin[ 0 ] ? 0 : b1 - b0 < thin[ 1 ] ? 1 : null;
+		if ( k === null ) continue;
+		const beside = k ? [ ...rows.get( row - 1 ) ?? [], ...rows.get( row + 1 ) ?? [], ...rows.get( row )! ] : rows.get( row )!;
+		const other = beside.find( ( q ) => q !== p && ! gone.has( q ) && ( k ? near( q.at[ 0 ], a0 ) && near( q.at[ 1 ], a1 ) && ( near( q.at[ 3 ] + jh, b0 ) || near( b1 + jh, q.at[ 2 ] ) ) : near( q.at[ 2 ], b0 ) && near( q.at[ 3 ], b1 ) && ( near( q.at[ 1 ] + jw, a0 ) || near( a1 + jw, q.at[ 0 ] ) ) ) );
+		if ( ! other ) continue;
+		other.at = [ Math.min( a0, other.at[ 0 ] ), Math.max( a1, other.at[ 1 ] ), Math.min( b0, other.at[ 2 ] ), Math.max( b1, other.at[ 3 ] ) ];
+		other.whole = false;
+		gone.add( p );
+
+	}
+	return gone.size ? pieces.filter( ( p ) => ! gone.has( p ) ) : pieces;
 
 }

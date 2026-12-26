@@ -33,7 +33,7 @@ export const FLOORS = {
 	/** a slab as it came out of its form, its edge left to be seen */
 	slab: { slab: { look: CAST_GREY, wear: { rain: 0.5, dust: 0.4 } } },
 	felted: { slab: { look: CAST_GREY }, cover: FELTED, under: PLASTER }, slabbed: { slab: { look: CAST_GREY }, cover: SLABBED, under: PLASTER },
-	gravel: { slab: { look: CAST_GREY }, cover: { as: 'strewn', name: 'pebble', of: { ...PEBBLE, fine: 0.006 }, apart: 0.031, size: [ 1.1, 2.4 ], thick: 0.02, under: { ...SCREED, name: 'fines', look: { ...SCREED.look, skin: { ...SCREED.look.skin, beds: [ [ 0.2, 0.19, 0.165 ], [ 0.16, 0.15, 0.13 ], [ 0.24, 0.225, 0.2 ] ] } } } }, under: PLASTER },
+	gravel: { slab: { look: CAST_GREY }, cover: { as: 'strewn', name: 'pebble', of: { ...PEBBLE, fine: 0.003 }, apart: 0.024, size: [ 1.2, 2.6 ], thick: 0.03, under: { ...SCREED, name: 'fines', look: { ...SCREED.look, skin: { ...SCREED.look.skin, beds: [ [ 0.2, 0.19, 0.165 ], [ 0.16, 0.15, 0.13 ], [ 0.24, 0.225, 0.2 ] ] } } } }, under: PLASTER },
 	/** a flat roof without a parapet: a trim of folded metal round its edge */
 	trimmed: { slab: { look: CAST_GREY }, cover: FELTED, under: PLASTER, edge: folded( ALLOY, 0.12, 0.16, 0.012 ) },
 } as const satisfies Record<string, FloorKit>;

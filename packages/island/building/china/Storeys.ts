@@ -5,9 +5,10 @@
 // ( married ). Nothing here is a kind of building of its own.
 import { type Build, type Corner, type Fill, type FramePlan, type Skeleton, frameOf, inBays, married, ringOf, stacked, together } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { HOUSES, type HouseKit, housed } from './Building.ts';
+import { type HouseKit, housed } from './Building.ts';
 import { greatHall, smallHouse, stepped, sweptQing } from './Frames.ts';
 import { all, palaceHall } from './Houses.ts';
+import { HOUSES } from './Lists.ts';
 
 const sum = ( of: readonly number[] ) => of.reduce( ( a, b ) => a + b, 0 ), BARE = { high: 0, out: 0 };
 /** The same frame somewhere else: moved, and turned a quarter as often as said. */

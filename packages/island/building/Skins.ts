@@ -7,23 +7,25 @@
 // weatherboards, corrugated sheets, decks; each is a length of one section ( Drawn.ts ).
 //
 // A skin has a thickness, and its outer side lies in the face. What it is laid on begins behind it.
-import { type Area, type Block, type Carved, type Run, type Structure, type ThinSheet, type Vec, type WallSide, boundsOf, crossingsAt, growSheet, oblongsOf, runsAt, setOut, touched, turnedTo, within } from '../../render/building.ts';
+import { type Area, type Block, type Carved, type Point, type Run, type Structure, type ThinSheet, type Vec, type WallSide, boundsOf, crossingsAt, growSheet, lessBy, oblongsOf, runsAt, setOut, touched, turnedTo, within } from '../../render/building.ts';
 import { smoothstep } from '../../render/data.ts';
 import { type Member, type Strip, coarseOf, drawn, keyOf } from './Drawn.ts';
-import { type CoatedTimber, type Plane, block, carved, jog, spot, timber, way } from './Laying.ts';
+import { type CoatedTimber, type Plane, aslant, block, carved, jog, spot, timber, way } from './Laying.ts';
 import { type Wear, bell, tinted, weathered } from './Wear.ts';
 
 /** From edge to edge. `cell`: metres between two of its points; `drips`: how dark the marks are that the rain draws from the two ends of a sill, `foot`: how dark what it splashes up. */
 export interface Spread { as: 'spread'; name: string; look: ThinSheet; thick: number; cell: number; wear?: Wear; drips?: number; foot?: number }
 /** Pieces with joints. `size` of the block: along the face, up it, how thick. `back`: how far behind their faces the joint lies. */
 export interface Set { as: 'set'; name: string; block: Block; thick: number; back: number; joint: readonly [ number, number ]; from?: 'side' | 'middle'; shift?: number; fits?: boolean; variants?: number; loose?: readonly [ along: number, out: number, askew: number ]; older?: number; /** each stands on its end */ upright?: boolean }
-/** Lines side by side, along the face ( `level` ) or up it. `shows`: how much of one the next leaves bare; `most`: how long one is at most; `lap`: how far it goes over the end of the one before; `lean`: how far its lower edge stands out over the one below. */
-export interface Lines { as: 'lines'; name: string; member?: Member; timber?: CoatedTimber; thick: number; shows: number; level?: boolean; most?: number; lap?: number; lean?: number; older?: number; variants?: number }
+/** Lines side by side, along the face ( `level` ) or up it. `shows`: how much of one the next leaves bare; `most`: how long one is at most; `lap`: how far it goes over the end of the one before; `lean`: how far its lower edge stands out over the one below; `step`: how far the beginning of a length does, for pieces that lie on one another along the line; `bond`: every other line begins so much of a length further on. */
+export interface Lines { as: 'lines'; name: string; member?: Member; timber?: CoatedTimber; thick: number; shows: number; level?: boolean; most?: number; lap?: number; lean?: number; step?: number; bond?: number; older?: number; variants?: number }
 /** Pieces whose faces have a rule of their own, by the name a trade gave it: what the mould left in concrete, stones washed bare, a cut rock's crystals. `more`: what the rule is told besides. */
 export interface Cast { as: 'cast'; name: string; rule: string; size: readonly [ number, number ]; thick: number; joint: readonly [ number, number ]; from?: 'side' | 'middle'; shift?: number; fits?: boolean; variants?: number; older?: number; more?: Readonly<Record<string, unknown>> }
 /** Pebbles lying loose on what is under them, `apart` metres from one to the next. */
 export interface Strewn { as: 'strewn'; name: string; of: Carved; apart: number; size: readonly [ number, number ]; thick: number; under: Spread; variants?: number }
-export type Skin = Spread | Set | Lines | Cast | Strewn;
+/** A spread made in pieces with joints between: panels cast a storey high, sheets of board, a render that is parted. An opening lies within a piece, or takes a side of it. `size` along and up; `fits`: whole ones only. */
+export interface Panels { as: 'panels'; of: Spread; size: readonly [ number, number ]; joint: readonly [ number, number ]; thick: number; from?: 'side' | 'middle'; shift?: number; fits?: boolean }
+export type Skin = Spread | Set | Lines | Cast | Strewn | Panels;
 /** Puts one such piece up, its middle at a place. `cut`: it is not of the size the others have. */
 export type Caster = ( s: Structure, skin: Cast, size: readonly [ number, number ], at: Vec, p: Plane, cut: boolean ) => void;
 const CASTERS = new Map<string, Caster>();
@@ -60,7 +62,7 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 		// ( where it meets another face at a corner it goes under that one's edge )
 		const area = face.area, [ a0, a1, b0, b1 ] = boundsOf( area ), long = a1 - a0, high = b1 - b0, { look, cell, wear, drips = 0, foot = 0, thick } = skin;
 		if ( long < 0.006 || high < 0.006 ) return;
-		const plain = area.holes.length === 0 && area.corners.length === 4 && area.corners.every( ( [ a, b ] ) => ( a < a0 + 1e-3 || a > a1 - 1e-3 ) && ( b < b0 + 1e-3 || b > b1 - 1e-3 ) ), fine = Math.min( cell * coarse, 0.5 * Math.min( long, high ) ), n: ThinSheet = { ...look, fine, along: fine, back: thick, thick: 0 }, form = [ tidy( long ), tidy( high ), keyOf( skin ), coarse, plain ? '' : JSON.stringify( [ area.corners, ...area.holes ].map( ( ring ) => ring.map( ( q ) => [ tidy( q[ 0 ] - a0 ), tidy( q[ 1 ] - b0 ) ] ) ) ) ];
+		const plain = area.holes.length === 0 && area.corners.length === 4 && area.corners.every( ( [ a, b ] ) => ( a < a0 + 1e-3 || a > a1 - 1e-3 ) && ( b < b0 + 1e-3 || b > b1 - 1e-3 ) ), fine = Math.min( cell * coarse, 0.5 * Math.min( long, high ) ), n: ThinSheet = { ...look, fine, along: fine, back: thick, unshut: ! plain, thick: 0 }, form = [ tidy( long ), tidy( high ), keyOf( skin ), coarse, plain ? '' : JSON.stringify( [ area.corners, ...area.holes ].map( ( ring ) => ring.map( ( q ) => [ tidy( q[ 0 ] - a0 ), tidy( q[ 1 ] - b0 ) ] ) ) ) ];
 		const upright = Math.abs( face.out[ 1 ] ) < 0.5, runs: Run[] = drips && upright ? area.holes.flatMap( ( ring, k ): Run[] => { const [ p0, p1, q0 ] = boundsOf( { corners: ring } ); if ( q0 < b0 + 0.05 ) return []; return [ p0 + 0.03, p1 - 0.03, p0 + ( p1 - p0 ) * ( 0.25 + 0.5 * ( k * 0.618 % 1 ) ) ].map( ( a, j ) => ( { at: [ a, q0 ], long: ( j < 2 ? 0.35 : 0.2 ) * ( 0.7 + 0.6 * ( ( k * 3 + j ) * 0.618 % 1 ) ), wide: j < 2 ? 0.05 : 0.09, much: j < 2 ? 1 : 0.6 } ) ); } ) : [];
 		s.place( s.kind( skin.name, form, plain ? 3 : 1, ( mesh, own ) => {
 
@@ -100,6 +102,21 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 		return;
 
 	}
+	if ( skin.as === 'panels' ) {
+
+		const { of, size: [ w, h ], joint: [ jw, jh ], from = 'side', shift = 0, fits = false } = skin, [ a0, a1, b0, b1 ] = boundsOf( face.area ), pitch = ( all: number, one: number ) => fits ? all / Math.max( 1, Math.round( all / one ) ) : one, pw = pitch( a1 - a0, w ), ph = pitch( b1 - b0, h ), sa = from === 'middle' ? ( ( a1 - a0 ) % pw ) / 2 - pw : 0, square = oblongsOf( { corners: face.area.corners, holes: [] } );
+		for ( let row = 0, b = b0; b < b1 - 0.02; row ++, b += ph ) for ( let a = a0 + sa - ( shift * row % 1 ) * pw; a < a1 - 0.02; a += pw ) {
+
+			const box = [ Math.max( a0, a + jw / 2 * + ( a > a0 + 1e-3 ) ), Math.min( a1, a + pw - jw / 2 * + ( a + pw < a1 - 1e-3 ) ), Math.max( b0, b + jh / 2 * + ( b > b0 + 1e-3 ) ), Math.min( b1, b + ph - jh / 2 * + ( b + ph < b1 - 1e-3 ) ) ] as const;
+			if ( box[ 1 ] - box[ 0 ] < 0.02 ) continue;
+			// ( under a gable a piece is cut to its slope )
+			const own = ( square ?? [ null ] ).flatMap( ( o ): Area[] => { const c = o ? [ Math.max( box[ 0 ], o[ 0 ] ), Math.min( box[ 1 ], o[ 1 ] ), Math.max( box[ 2 ], o[ 2 ] ), Math.min( box[ 3 ], o[ 3 ] ) ] as const : box; if ( c[ 1 ] - c[ 0 ] < 0.02 || c[ 3 ] - c[ 2 ] < 0.02 ) return []; const met = face.area.holes.map( ( corners ) => boundsOf( { corners } ) ).filter( ( [ p, q, r, t ] ) => p < c[ 1 ] - 1e-3 && q > c[ 0 ] + 1e-3 && r < c[ 3 ] - 1e-3 && t > c[ 2 ] + 1e-3 ), inside = met.filter( ( [ p, q, r, t ] ) => p > c[ 0 ] + 0.02 && q < c[ 1 ] - 0.02 && r > c[ 2 ] + 0.02 && t < c[ 3 ] - 0.02 ), across = met.filter( ( m ) => ! inside.includes( m ) ), ring = ( [ p, q, r, t ]: readonly [ number, number, number, number ] ) => [ [ p, r ], [ q, r ], [ q, t ], [ p, t ] ] as const; return ( across.length ? lessBy( c, across ) : [ c ] ).map( ( part ): Area => ( { corners: o ? ring( part ) : clippedIn( face.area.corners, part ), holes: across.length ? [] : inside.map( ring ) } ) ); } );
+			for ( const area of own ) if ( area.corners.length > 2 ) skinned( s, { ...face, area }, of );
+
+		}
+		return;
+
+	}
 	if ( skin.as === 'cast' ) {
 
 		const { rule, size, thick, joint, from, shift, fits } = skin, put = CASTERS.get( rule );
@@ -126,22 +143,25 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 		return;
 
 	}
-	const { member, timber: wood, thick, shows, level = false, most = 1e9, lap = 0, lean = 0, older = 0.12, variants = 4 } = skin, area = stopped( face, thick ), turned = level ? area : turnedTo( area, [ 0, 1 ] );
+	const { member, timber: wood, thick, shows, level = false, most = 1e9, lap = 0, lean = 0, step = 0, bond, older = 0.12, variants = 4 } = skin, area = stopped( face, thick ), turned = level ? area : turnedTo( area, [ 0, 1 ] );
 	// ( up the face its second axis runs from right to left, as a member's section does )
 	const put = ( a: number, b: number, c: number ): Vec => level ? spot( p, a, b, c ) : spot( p, - b, a, c ), across = level ? p.up : way( p, - 1, 0 );
-	for ( const { b, low, high, from, to } of linesFrom( turned, shows ) ) {
+	for ( const { b, low, high, from, to, skew } of linesFrom( turned, shows ) ) {
 
-		const l = to - from, n = Math.max( 1, Math.ceil( ( l - lap ) / ( most - lap ) - 1e-6 ) ), each = ( l - lap ) / n, first = n > 1 && lap === 0 ? s.rng() * 0.8 * each : 0, whole = high - low > shows - 1e-4;
+		const l = to - from, n = Math.max( 1, Math.ceil( ( l - lap ) / ( most - lap ) - 1e-6 ) ), each = ( l - lap ) / n, first = bond ? ( Math.round( ( b - boundsOf( turned )[ 2 ] ) / shows ) % 2 ) * bond * each : n > 1 && lap === 0 ? s.rng() * 0.8 * each : 0, whole = high - low > shows - 1e-4;
 		for ( let k = 0; k < n + ( first ? 1 : 0 ); k ++ ) {
 
 			const u = Math.max( from, from + k * each - first ), v = Math.min( to, from + ( k + 1 ) * each - first + lap - ( lap || n === 1 ? 0 : 0.002 ) ), over = lap ? 0.0015 * ( k % 2 ) : 0;
 			if ( v - u < 0.02 ) continue;
-			if ( member ) drawn( s, skin.name, whole ? member : clippedTo( member, low, high ), put( u, b, over ), put( v, b, over ), p.out, { older, variants } );
+			// ( where the edge it ends at runs aslant, so does its end )
+			const cuts: [ Point, Point ] | undefined = skew && [ [ 0, u === from ? skew[ 0 ] : 0 ], [ 0, v === to ? skew[ 1 ] : 0 ] ];
+			if ( member ) drawn( s, skin.name, whole ? member : clippedTo( member, low, high ), put( u, b, over + step ), put( v, b, over ), p.out, { older, variants, cuts } );
 			else if ( wood ) {
 
 				// ( it reaches up behind the next one by what that covers of it )
 				const [ , t, broad ] = wood.size, top = Math.min( high + broad - shows, broad ), cut = tidy( top - low ), one = whole ? wood : { ...wood, size: [ 1, t, cut ] as Vec };
-				s.place( timber( s, whole ? skin.name : `${ skin.name } cut`, one, whole ? 24 : 2, tidy( v - u, 100 ) ), put( ( u + v ) / 2, b + ( low + top ) / 2, - thick + t / 2 + lean / 2 ), level ? p.along : p.up, [ 0, 1, 2 ].map( ( e ) => p.out[ e ] + ( lean / broad ) * across[ e ] ) as Vec, { older: jog( s, older ) } );
+				const [ k0, k1 ] = cuts ? [ cuts[ 0 ][ 1 ], cuts[ 1 ][ 1 ] ] : [ 0, 0 ], u0 = u + Math.min( 0, k0 * top ), v0 = v + Math.max( 0, k1 * top );
+				s.place( k0 || k1 ? aslant( s, skin.name, one, v0 - u0, u - u0 + k0 * top / 2, v - u0 + k1 * top / 2, k0, k1 ) : timber( s, whole ? skin.name : `${ skin.name } cut`, one, whole ? 24 : 2, tidy( v - u, 100 ) ), put( ( u0 + v0 ) / 2, b + ( low + top ) / 2, - thick + t / 2 + lean / 2 ), level ? p.along : p.up, [ 0, 1, 2 ].map( ( e ) => p.out[ e ] + ( lean / broad ) * across[ e ] ) as Vec, { older: jog( s, older ) } );
 
 			}
 
@@ -151,13 +171,33 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 
 }
 
-/** Lines from the foot of an area up, each `shows` further. Where the edge of an opening runs through the breadth of one, it is whole beside the opening, and what goes on over or under that is a strip of it: from `low` to `high` over its foot. */
-function linesFrom( area: Area, shows: number ): Array<{ b: number; low: number; high: number; from: number; to: number }> {
+/** What of an outline lies in an oblong. */
+function clippedIn( ring: Area[ 'corners' ], [ a0, a1, b0, b1 ]: readonly [ number, number, number, number ] ): Area[ 'corners' ] {
 
-	const [ , , foot, head ] = boundsOf( area ), out: Array<{ b: number; low: number; high: number; from: number; to: number }> = [], edges = area.holes.flat().map( ( q ) => q[ 1 ] );
+	const cut = ( line: Area[ 'corners' ], k: 0 | 1, at: number, side: 1 | - 1 ) => line.flatMap( ( p, i ) => { const q = line[ ( i + 1 ) % line.length ], a = side * ( p[ k ] - at ), b = side * ( q[ k ] - at ), t = a / ( a - b ), x = ( a < 0 ) !== ( b < 0 ) ? [ [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * t, p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * t ] as const ] : []; return a < 0 ? x : [ p, ...x ]; } );
+	return cut( cut( cut( cut( ring, 0, a0, 1 ), 0, a1, - 1 ), 1, b0, 1 ), 1, b1, - 1 );
+
+}
+
+/** Lines from the foot of an area up, each `shows` further. Where the edge of an opening runs through the breadth of one, it is whole beside the opening, and what goes on over or under that is a strip of it: from `low` to `high` over its foot. */
+function linesFrom( area: Area, shows: number ): Array<{ b: number; low: number; high: number; from: number; to: number; skew?: readonly [ number, number ] }> {
+
+	const [ , , foot, head ] = boundsOf( area ), out: ReturnType<typeof linesFrom> = [], edges = area.holes.flat().map( ( q ) => q[ 1 ] );
 	for ( let b = foot; b < head - 0.01; b += shows ) {
 
 		const top = Math.min( shows, head - b ), levels = [ 0, ...edges.map( ( e ) => e - b ).filter( ( e ) => e > 0.008 && e < top - 0.008 ).sort( ( p, q ) => p - q ), top ], bands = levels.slice( 1 ).map( ( high, k ) => ( { low: levels[ k ], high, spans: both( crossingsAt( area, b + levels[ k ] + 0.002 ), crossingsAt( area, b + high - 0.002 ) ) } ) );
+		if ( bands.length === 1 ) {
+
+			// ( an edge that runs aslant: so far on for each metre up )
+			const e = Math.min( 0.002, top / 4 ), p = crossingsAt( area, b + e ), q = crossingsAt( area, b + top - e ), slope = ( u: number, v: number ) => { const k = ( v - u ) / ( top - 2 * e ); return Math.abs( k ) < 1e-3 ? 0 : k; };
+			if ( p.length === q.length && p.every( ( [ f, t ], i ) => Math.max( Math.abs( q[ i ][ 0 ] - f ), Math.abs( q[ i ][ 1 ] - t ) ) < 4 * shows && Math.min( q[ i ][ 1 ], t ) - Math.max( q[ i ][ 0 ], f ) > 0.02 ) && p.some( ( [ f, t ], i ) => slope( f, q[ i ][ 0 ] ) || slope( t, q[ i ][ 1 ] ) ) ) {
+
+				p.forEach( ( [ f, t ], i ) => { const k = [ slope( f, q[ i ][ 0 ] ), slope( t, q[ i ][ 1 ] ) ] as const; out.push( { b, low: 0, high: top, from: f - k[ 0 ] * e, to: t - k[ 1 ] * e, skew: k } ); } );
+				continue;
+
+			}
+
+		}
 		const whole = bands.map( ( q ) => q.spans ).reduce( both );
 		for ( const [ from, to ] of whole ) out.push( { b, low: 0, high: top, from, to } );
 		if ( bands.length > 1 ) for ( const { low, high, spans } of bands ) for ( const [ from, to ] of spans ) {
