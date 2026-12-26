@@ -58,6 +58,8 @@ function slopeOf( side: Side ): { long: number; inAt: ( s: number ) => number; u
 	return { long: run[ n ], inAt: ( s ) => read( run, d, s ), upAt: ( v ) => read( d, run, v ) };
 
 }
+/** How far in a side changes its slope: a rafter ends there and another begins. */
+const bendsOf = ( { rise, top }: Side ): number[] => { const lean = rise.slice( 1 ).map( ( b, i ) => ( b[ 1 ] - rise[ i ][ 1 ] ) / ( b[ 0 ] - rise[ i ][ 0 ] ) ); return rise.slice( 1, - 1 ).filter( ( b, i ) => b[ 0 ] < top - 0.2 && Math.abs( Math.atan( lean[ i + 1 ] ) - Math.atan( lean[ i ] ) ) > 0.05 ).map( ( b ) => b[ 0 ] ); };
 /** The plane that touches a side at a place, `off` over the rafters' bed. */
 function planeOn( side: Side, a: number, d: number, off: number ): Plane {
 
@@ -196,7 +198,7 @@ function crested( s: Structure, name: string, { look, round = false, long, leg, 
 export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 
 	const { sides, rafter, thick } = roof, { cover, rafter: ribs, lath, crest, hip = crest, verge, eave } = kit;
-	if ( ribs ) for ( const side of sides ) for ( const { foot, head } of raftersOf( side, { lines: [ tipOf( side ) + 0.04, side.top ], apart: ribs.apart, beam: 0.05 } ) ) {
+	if ( ribs ) for ( const side of sides ) for ( const { foot, head } of raftersOf( side, { lines: [ tipOf( side ) + 0.04, ...bendsOf( side ), side.top ], apart: ribs.apart, beam: 0.05 } ) ) {
 
 		const l = Math.hypot( head[ 0 ] - foot[ 0 ], head[ 1 ] - foot[ 1 ], head[ 2 ] - foot[ 2 ] ), d = less( head, foot ), up = rafter * ( Math.hypot( d[ 0 ], d[ 2 ] ) / l ), high = tidy( Math.max( 0.05, up ) );
 		s.place( timber( s, 'rafter', { ...ribs.wood, size: [ 1, high, ribs.wide ] }, 5, step( l, 0.02 ) ), [ ( foot[ 0 ] + head[ 0 ] ) / 2, ( foot[ 1 ] + head[ 1 ] ) / 2 + rafter / 2, ( foot[ 2 ] + head[ 2 ] ) / 2 ], d, Y, { older: jog( s, 0.12 ) } );

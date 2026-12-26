@@ -225,6 +225,18 @@ export function carried( plan: Carried, from = 0 ): Skeleton {
 		}
 
 	}
+	if ( roof?.closing.as === 'both' && gable && ! round ) {
+
+		// (the small gables over the hips of the short sides)
+		const { closing: { upto }, toward, rafter } = roof as Roofing & { closing: { upto: number } }, over = heightOf( risen( roof, 100 ) ), t = gable.thick ?? 0.15, foot = top + over( upto ) + rafter;
+		for ( const i of toward ? [ 0, 2 ] : [ 1, 3 ] ) {
+
+			const [ a, b ] = [ ringed[ i ], ringed[ ( i + 1 ) % 4 ] ], long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), d: Vec = [ ( b[ 0 ] - a[ 0 ] ) / long, 0, ( b[ 1 ] - a[ 1 ] ) / long ], o = cross( d, UP ), l = long - 2 * upto, put = ( s: number ): Vec => [ a[ 0 ] + d[ 0 ] * s - o[ 0 ] * ( upto + t / 2 ), foot, a[ 1 ] + d[ 2 ] * s - o[ 2 ] * ( upto + t / 2 ) ];
+			if ( l > 0.4 ) out.walls.push( { as: 'gable', of: gable.of, from: put( upto ), to: put( upto + l ), thick: t, out: o, head: [ [ 0, 0 ], [ l / 2, over( long / 2 ) - over( upto ) ], [ l, 0 ] ] } );
+
+		}
+
+	}
 	if ( head ) {
 
 		const { sides: which } = head, chain = open.filter( ( c ) => c && ( ! which || which.includes( c.side ) ) ).map( ( c ): Stretch => ( { ...c.wall, holes: [], head: [ [ 0, c.to - c.from ], [ longOf( c.wall ), c.to - c.from ] ], from: [ c.wall.from[ 0 ], top, c.wall.from[ 2 ] ], to: [ c.wall.to[ 0 ], top, c.wall.to[ 2 ] ] } ) ), { walls, corbels, bands } = headed( chain, head );

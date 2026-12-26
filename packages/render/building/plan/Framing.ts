@@ -10,7 +10,7 @@ import type { Point } from '../Drawing.ts';
 import { type Hole, type Stretch, headAt } from './Courses.ts';
 
 /** `arch`: from a post up to the beam over it, hollow below; `down`: from a post to the beam under it, hollow above; `long`: a straight strut nearly as high as the storey, its foot away from the post; `man`: two long ones to a post from below, two short ones from it up; `cross`: two that cross between two uprights; `lozenge`: short ones round the middle of a field. */
-export type Brace = 'arch' | 'down' | 'long' | 'man' | 'cross' | 'lozenge';
+export type Brace = 'arch' | 'down' | 'long' | 'man' | 'cross' | 'lozenge' | 'net';
 export interface Pattern {
 	/** how broad each is as one sees it; a sill or a plate of 0 is not there */
 	sill: number;
@@ -43,6 +43,8 @@ export type Field = Point[];
 const clear = 0.004;
 /** What is left of a convex outline where a rule gives 0 or more. */
 const clipped = ( line: Field, keep: ( p: Point ) => number ): Field => line.flatMap( ( p, i ): Field => { const q = line[ ( i + 1 ) % line.length ], a = keep( p ), b = keep( q ), out: Field = a >= 0 ? [ p ] : []; if ( ( a >= 0 ) !== ( b >= 0 ) ) { const t = a / ( a - b ); out.push( [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * t, p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * t ] ); } return out; } );
+/** The part of a line that lies in a convex outline. */
+const chord = ( line: Field, p: Point, q: Point ): readonly [ Point, Point ] | null => { let [ t0, t1 ] = [ 0, 1 ]; line.forEach( ( [ x, y ], i ) => { const [ u, v ] = line[ ( i + 1 ) % line.length ], f = ( [ g, h ]: Point ) => ( u - x ) * ( h - y ) - ( v - y ) * ( g - x ), a = f( p ), b = f( q ); if ( a < 0 && b < 0 ) t1 = - 1; else if ( a < 0 ) t0 = Math.max( t0, a / ( a - b ) ); else if ( b < 0 ) t1 = Math.min( t1, a / ( a - b ) ); } ); const at = ( t: number ): Point => [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * t, p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * t ]; return t1 > t0 ? [ at( t0 ), at( t1 ) ] : null; };
 const large = ( line: Field ) => { let area = 0; line.forEach( ( [ x, y ], i ) => { const [ u, v ] = line[ ( i + 1 ) % line.length ]; area += x * v - u * y; } ); return line.length > 2 && area / 2 > 0.006; };
 
 /** One storey, or one gable: from its foot to a head that is level or falls to both sides. */
@@ -76,7 +78,7 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 	}
 	// ---- the rails, each drawn to the edge of an opening that is near
 	const room = ( level ? up : peak - p.post * 1.4 ) - low, edges = open.flatMap( ( h ) => [ h.foot - p.rail / 2, h.head + p.rail / 2 ] ).filter( ( y ) => y > low + 0.1 && y < low + room - 0.1 ), marks = gable && p.gable?.every ? Array.from( { length: Math.max( 0, Math.ceil( room / p.gable.every ) - 1 ) }, ( _, k ) => ( k + 1 ) * p.gable!.every! / room ) : p.rails;
-	const rails = marks.map( ( r ) => { const y = low + r * room, near = edges.filter( ( e ) => Math.abs( e - y ) < 0.4 ).sort( ( a, b ) => Math.abs( a - y ) - Math.abs( b - y ) )[ 0 ]; return near ?? y; } ).filter( ( y, k, all ) => all.every( ( o, j ) => j >= k || Math.abs( o - y ) > 0.25 ) ).sort( ( a, b ) => a - b );
+	const rails = marks.map( ( r ) => { const y = low + r * room, near = edges.filter( ( e ) => Math.abs( e - y ) < 0.24 ).sort( ( a, b ) => Math.abs( a - y ) - Math.abs( b - y ) )[ 0 ]; return near ?? y; } ).filter( ( y, k, all ) => all.every( ( o, j ) => j >= k || Math.abs( o - y ) > 0.25 ) ).sort( ( a, b ) => a - b );
 	const beams = uprights.map( ( u ) => ( { ...u, top: topAt( u.x ) } ) ), split = ( u: Upright, top: number ) => { const at = u.as === 'stud' && p.through === 'rails' ? rails.filter( ( y ) => y < top && ! edges.includes( y ) ) : []; let from = low; for ( const y of [ ...at, null ] ) { const to = y === null ? top : y - p.rail / 2; put( u.as, [ u.x, from ], [ u.x, to ], u.wide ); from = to + p.rail; } };
 	for ( const u of beams ) if ( u.top > low + 0.08 ) split( u, u.top );
 
@@ -134,6 +136,14 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 			fields.push( line );
 			const whole = line.length === 4 && Math.abs( line[ 2 ][ 1 ] - y1 ) < 0.02 && b - a > 0.3, w = p.brace;
 			const crossed = great.some( ( [ u, v, o, t ] ) => u < b - 0.05 && v > a + 0.05 && o < y1 - 0.05 && t > y0 + 0.05 );
+			if ( p.low === 'net' && ( ! k || p.all ) ) {
+
+				// (timbers that cross all over the field, whatever its shape)
+				const nx = Math.max( 1, Math.round( ( b - a ) / 0.5 ) ), ny = Math.max( 1, Math.round( ( y1 - y0 ) / 0.66 ) ), wide = ( b - a ) / nx;
+				for ( const e of [ 1, - 1 ] ) for ( let i = 1 - ny; i < nx; i ++ ) { const x = e > 0 ? a + i * wide : b - i * wide, cut = chord( line, [ x, y0 ], [ x + e * ny * wide, y1 ] ); if ( cut && Math.hypot( cut[ 1 ][ 0 ] - cut[ 0 ][ 0 ], cut[ 1 ][ 1 ] - cut[ 0 ][ 1 ] ) > 0.15 ) put( 'brace', cut[ 0 ], cut[ 1 ], 0.6 * w, 0.0001 ); }
+				continue;
+
+			}
 			if ( ! whole || crossed || ! p.low || k && ! p.all && ! ( gap && y1 < gap.foot ) || p.low !== 'cross' && p.low !== 'lozenge' || y1 - y0 > 1.6 ) continue;
 			if ( p.low === 'cross' ) for ( const [ s, e ] of [ [ a, b ], [ b, a ] ] ) put( 'brace', [ s, y0 ], [ e, y1 ], w, 0.0001 );
 			else { const cx = ( a + b ) / 2, cy = ( y0 + y1 ) / 2; for ( const [ s, t, e, f ] of [ [ a, cy, cx, y1 ], [ cx, y1, b, cy ], [ b, cy, cx, y0 ], [ cx, y0, a, cy ] ] ) put( 'brace', [ s, t ], [ e, f ], 0.8 * w ); }

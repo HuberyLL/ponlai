@@ -38,8 +38,8 @@ const PLAIN_ASHLAR: Masonry = { ...ashlar, bands: ashlar.bands.slice( 1 ) };
 /** Fields of clay under lime in a frame; or of bricks; `pattern`: whose way of framing it is. */
 const framing = ( pattern: FrameKit[ 'pattern' ], fill: FrameKit[ 'fill' ] = DAUBED ): FrameKit => ( { pattern, wood, bent, peg, fill } );
 const ENGLISH = framing( PATTERNS.hall ), PANELLED = framing( PATTERNS.panels ), CLOSE = framing( PATTERNS.close ), GERMAN = framing( PATTERNS.german );
-/** Crosses in every field, so that the whole wall is a net of timber. */
-const NETTED = framing( { ...PATTERNS.french, bays: 2.4, apart: 0.72, rails: [ 0.34, 0.68 ], braces: undefined, low: 'cross', all: true, gable: { apart: 0.72, every: 0.95, low: 'cross', all: true } } );
+/** Timbers that cross in every field, so that the whole wall is a net of them. */
+const NETTED = framing( { ...PATTERNS.french, bays: 1.9, apart: 2, rails: [ 0.36 ], braces: undefined, low: 'net', all: true, gable: { apart: 2, every: 1.5, low: 'net', all: true } } );
 const NOGGED = framing( PATTERNS.panels, { as: 'laid', masonry: { ...brick, bands: [ { ...brick.bands[ 0 ], block: EUROPE_BRICKS.small.brick as Block, joint: 0.011 } ] }, sunk: 0.008 } );
 /** Boards that stand side by side, or lie with the lower edge of each over the next. */
 const boards = ( name: string, thick: number, broad: number, level = false, finish: Partial<CoatedTimber> = {} ): Lines => ( { as: 'lines', name, timber: { ...oak( thick, broad ), ...finish }, thick, shows: level ? broad - 0.035 : broad, level, lean: level ? 0.8 * thick : 0, most: 3.4, older: 0.16, variants: 6 } );

@@ -453,8 +453,11 @@ export function slabsOf( chain: readonly Stretch[], y: number, high: number, wid
 		for ( let k = 0; k * broad < room - 0.01; k ++ ) {
 
 			const l = Math.min( broad, room ), m = at( edge + skew[ 0 ] + Math.min( k * broad, room - l ) + l / 2 ), { d } = m;
-			if ( ! cut && headAt( chain[ m.edge.run ].head, m.on ) < y + 0.5 * high ) continue;
-			const under = cut ? underHead( squareOf( l, high ), chain[ m.edge.run ].head, at( edge + skew[ 0 ] + Math.min( k * broad, room - l ) ).on, at( edge + skew[ 0 ] + Math.min( k * broad, room - l ) + l ).on, l, y + high / 2 ) : null;
+			const { head } = chain[ m.edge.run ], start = edge + skew[ 0 ] + Math.min( k * broad, room - l ), [ s0, s1 ] = [ at( start ).on, at( start + l ).on ];
+			// (where the head jumps from one height to another it ends at the jump)
+			const jumps = head.some( ( q, i ) => i > 0 && Math.abs( q[ 0 ] - head[ i - 1 ][ 0 ] ) < 0.03 && Math.abs( q[ 1 ] - head[ i - 1 ][ 1 ] ) > 0.05 && q[ 0 ] > Math.min( s0, s1 ) + 0.01 && q[ 0 ] < Math.max( s0, s1 ) - 0.01 );
+			if ( ! cut && ! jumps && headAt( head, m.on ) < y + 0.5 * high ) continue;
+			const under = cut || jumps ? underHead( squareOf( l, high ), head, s0, s1, l, y + high / 2 ) : null;
 			const p = go( m.p, [ d[ 1 ], - d[ 0 ] ], - ( m.edge.bent ? 2 * sunk( m, l ) + 0.006 : 0 ) );
 			const one: Placed = { at: [ p[ 0 ], foot + y, p[ 1 ] ], along: [ d[ 0 ], 0, d[ 1 ] ], out: [ d[ 1 ], 0, - d[ 0 ] ], long: l, end: false, row: k };
 			if ( under ) for ( const face of under ) out.push( { ...one, face } );
