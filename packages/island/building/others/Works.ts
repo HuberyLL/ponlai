@@ -70,7 +70,7 @@ const samples = {
 	tiledhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'hanok', () => tiledHouse(), { coarse: 3.6 } ),
 	netroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'choga', () => strawHouse( { bays: [ 2.5, 2.5 ] } ), { coarse: 3.4 } ),
 	strawhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'choga', () => farmYard(), { coarse: 3.6 } ),
-	thronehall: ( build, numbers, seed ) => piece( build, numbers, seed, 'throne', () => throneHall(), { coarse: 7, age: 0.2 } ),
+	thronehall: ( build, numbers, seed ) => piece( build, numbers, seed, 'throne', () => throneHall(), { coarse: 11, age: 0.2 } ),
 	walledlane: ( build, numbers, seed ) => piece( build, numbers, seed, 'hanok', () => villageLane(), { coarse: 4.4 } ),
 } as const satisfies Record<string, Sample<typeof OTHERS_WORKS>>;
 export const OTHERS_WORK_SAMPLES: Readonly<Record<keyof typeof samples, Sample<typeof OTHERS_WORKS>>> = samples;
