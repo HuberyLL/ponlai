@@ -15,6 +15,8 @@ import { CAPS } from '../china/Caps.ts';
 import { HOUSES, inWood, joined, limed, plainly, wooden } from '../china/Lists.ts';
 import { COATED, lacquered } from '../china/Paints.ts';
 import { ROOFS } from '../china/Roofs.ts';
+import type { TileSet } from '../china/Tiles.ts';
+import type { Rough } from '../Rubble.ts';
 import { WALLS } from '../china/Walls.ts';
 import { of } from '../china/Woods.ts';
 import { clapboards } from '../city/Covers.ts';
@@ -36,7 +38,7 @@ import { lettered } from './Letters.ts';
 import { HOUSE_PAINT } from './Paints.ts';
 import type { Rows, Shaped } from './Rows.ts';
 import type { Braced, Lace, Sash, Swinging } from './Windows.ts';
-import { ADOBE_WHITE, BLUE_CLOTH, BOARD, CANVAS, GOAT_HAIR, GRASS_ROPE, HAIR_ROPE, HEMP, HIDES, HUES, IRON_HOOP, IRON_SHEET, KOREAN_CLAY, LONG_ROPE, OCHRE_CLOTH, PALE_MUD, PEELED, RED_CLOTH, RED_EARTH, SAVANNA_MUD, SHINGLE_WOOD, SMOKED_HIDE, WHITE_COTTON, WHITE_FELT, WILLOW, domeSheet, laidOn, painted } from './Stuffs.ts';
+import { ADOBE_WHITE, BLUE_CLOTH, BOARD, CANVAS, GOAT_HAIR, GRASS_ROPE, HAIR_ROPE, HEMP, HIDES, HUES, IRON_HOOP, IRON_SHEET, KOREAN_CLAY, LONG_ROPE, OCHRE_CLOTH, PALE_MUD, PEELED, RED_CLOTH, RED_EARTH, SAVANNA_MUD, SHINGLE_WOOD, SMOKED_HIDE, STRAW_ROPE, TWINE, WHITE_COTTON, WHITE_FELT, WHITE_LIME, WILLOW, domeSheet, laidOn, painted } from './Stuffs.ts';
 
 const { straw } = DESERT_LISTS;
 const turned = ( line: Point[], at: Placed[ 'at' ] = [ 0, 0, 0 ] ): Placed => ( { form: { kind: 'turned', line }, at, turn: [ 0, 0, Math.PI / 2 ] } ), standing = ( ...of: Placed[] ): Form => ( { kind: 'joined', soft: 0.003, of } ), finial = ( look: Omit<Carved, 'form'>, high: number, ...of: Placed[] ): Finial => ( { as: 'finial', high, of: { ...look, form: standing( ...of ) } } );
@@ -62,7 +64,7 @@ const CROWN: Finial = ( () => {
 
 } )();
 const WOODEN_DOOR = { frame: { wood: { ...boards( 0.08, 0.09 ), coat: ORANGE }, broad: 0.09, deep: 0.1 }, set: 0.02, door: { ...OPENINGS.door.door, board: { ...boards( 0.03, 0.18 ), coat: ORANGE } as CoatedTimber, ledge: { ...boards( 0.03, 0.09 ), coat: VERMILION } as CoatedTimber, straps: 0 } } as OpeningKit;
-const TENT_WOOD: By<CoatedTimber> = { other: PEELED, 'roof pole': { ...PEELED, coat: VERMILION }, cap: PEELED };
+const TENT_WOOD: By<CoatedTimber> = { other: PEELED, pin: { ...PEELED, size: [ 1, 0.016, 0.016 ], edge: [ 0.003, 0.005 ], bowed: 0, fine: [ 0.005, 0.002 ] }, 'roof pole': { ...PEELED, coat: VERMILION }, cap: PEELED };
 const CLOTHS: By<ClothKit> = {
 	other: cloth( CANVAS ), 'felt roof': { looks: [ WHITE_FELT ], strip: { wide: 1.6, along: true, lap: 0.08 }, creased: 0 }, 'felt wall': { looks: [ WHITE_FELT ], strip: { wide: 2.4, along: false, lap: 0.1 }, creased: 0 }, frieze: { looks: [ RED_CLOTH ], creased: 0, scallop: { wide: 0.24, deep: 0.05 } }, 'crown flap': { looks: [ { ...WHITE_FELT, thick: 0.014 } ], creased: 0 },
 	hides: { looks: [ SMOKED_HIDE, HIDES[ 0 ], HIDES[ 1 ], HIDES[ 0 ], HIDES[ 1 ] ], strip: { wide: 1.25, along: true, lap: 0.03 }, creased: 0 }, flap: { looks: [ SMOKED_HIDE ], creased: 0.02 }, 'door flap': cloth( HIDES[ 1 ] ),
@@ -90,13 +92,14 @@ const KEYHOLE: Finial = ( () => {
 
 } )();
 const RIM: Finial = finial( solid( PALE_MUD, 0.012, 0.02 ), 0.26, turned( [ [ - 0.16, 0 ], [ - 0.16, 0.42 ], [ 0.02, 0.33 ], [ 0.18, 0.3 ], [ 0.24, 0.27 ], [ 0.23, 0.2 ], [ 0.05, 0.17 ], [ 0.05, 0 ] ] ) );
-const ARROWED: Shaped = { as: 'shaped', looks: [ PALE_MUD ], relief: { as: 'chevrons', count: 17, up: 11, high: 0.085, wide: 0.085 } };
-/** Tufts of long grass, pressed flat by a net of ropes. */
-const GRASSED: Rows = { as: 'rows', piece: { as: 'tuft', of: { ...TRIBE.thatch.tuft, blades: 150, stalks: 110, cut: undefined }, thick: 0.09 }, long: 1.05, wide: 0.1, shows: 0.16, variants: 6, net: { look: GRASS_ROPE, thick: 0.028, apart: 0.36, off: 0.13 } };
-const MAT_DOOR: Finial = { as: 'finial', high: 0.86, of: { ...STRAW, form: { kind: 'sawn', thick: 0.05, line: [ ...sharp( [ - 0.6, 0 ], [ 0.6, 0 ] ), ...Array.from( { length: 15 }, ( _, k ): Point => { const a = Math.PI * k / 14; return [ 0.62 * Math.cos( a ), 0.1 + 0.76 * Math.sin( a ) ]; } ) ] } } };
+const ARROWED: Shaped = { as: 'shaped', looks: [ PALE_MUD ], relief: { as: 'spears', count: 19, up: 9, high: 0.13, wide: 0.15 } };
+/** Tufts of long grass, pressed flat by a net of ropes; three thick skirts of it at the foot. */
+const GRASSED: Rows = { as: 'rows', piece: { as: 'tuft', of: { ...TRIBE.thatch.tuft, blades: 150, stalks: 110, cut: undefined }, thick: 0.09 }, long: 1.05, wide: 0.1, shows: 0.16, variants: 6, skirt: { rows: 3, shows: 0.26, lean: 0.2 }, net: { look: TWINE, thick: 0.02, apart: 0.24, off: 0.21, aslant: false, from: 0.85 } };
+/** What one sees of a room through its low door. */
+const DARK_EARTH = { ...SAVANNA_MUD, skin: { ...SAVANNA_MUD.skin, beds: [ [ 0.05, 0.043, 0.036 ] ] } } as typeof SAVANNA_MUD;
+const MAT_DOOR: Finial = { as: 'finial', high: 0.86, of: { ...solid( DARK_EARTH ), form: { kind: 'sawn', thick: 0.05, line: [ ...sharp( [ - 0.6, 0 ], [ 0.6, 0 ] ), ...Array.from( { length: 15 }, ( _, k ): Point => { const a = Math.PI * k / 14; return [ 0.62 * Math.cos( a ), 0.1 + 0.76 * Math.sin( a ) ]; } ) ] } } };
 /** Granite that splits into slabs of a hand's height, laid dry. */
 const { rubble } = EUROPE_MASONRIES, GRANITE: Block = { ...rubble.bands[ 0 ].corners!.block, size: [ 0.3, 0.125, 0.24 ], edge: [ 0.004, 0.012 ], surface: 'drystone', skin: { ...rubble.bands[ 0 ].corners!.block.skin, beds: [ [ 0.3, 0.275, 0.24 ], [ 0.25, 0.225, 0.195 ], [ 0.35, 0.32, 0.275 ], [ 0.27, 0.22, 0.17 ] ] } };
-const DARK_EARTH = { ...SAVANNA_MUD, skin: { ...SAVANNA_MUD.skin, beds: [ [ 0.05, 0.043, 0.036 ] ] } } as typeof SAVANNA_MUD;
 const DRY: Masonry = { ...rubble, bands: [ { name: 'dry stone', block: GRANITE, bed: { ...rubble.bands[ 0 ].bed, surface: 'drystone', skin: { ...rubble.bands[ 0 ].bed.skin, beds: [ [ 0.05, 0.043, 0.036 ] ] } } as Block, joint: 0.005, back: 0.035, loose: [ 0.003, 0.012, 0.02 ], variants: 26, older: 0.25, batter: 0.5, stones: { long: [ 0.6, 0.75, 0.9, 1.05, 1.25, 1.45 ], high: [ 0.115, 0.1, 0.135, 0.12, 0.105, 0.145 ] } } ] }, STRAIGHT: Masonry = { ...DRY, bands: [ { ...DRY.bands[ 0 ], batter: 0 } ] };
 const EARTHEN = { bars: { other: PEELED, toron: PEELED }, posts: { other: PEELED, knot: KNOT, footstone: FOOTSTONE, keyhole: KEYHOLE, rim: RIM, 'mat door': MAT_DOOR, palisade: { ...PEELED, wood: 'sawn' } }, roofs: { other: STRAW_HAT }, openings: { hatch: HATCH }, panels: HOUSE_PAINT } as const satisfies Partial<OthersKit>;
 
@@ -105,16 +108,27 @@ type Coats = Parameters<typeof lacquered>[ 0 ];
 const oiled = ( beds: Coats ): Finish => ( { ...COATED, layers: lacquered( beds, { gesso: 0, lacquer: 0.02, dull: 0.4, rough: 0.42 } ) } );
 /** The dark red of a palace's posts, the green of all that is over them. */
 const RUSSET = oiled( [ [ 0.115, 0.03, 0.018 ], [ 0.1, 0.026, 0.016 ], [ 0.13, 0.036, 0.021 ] ] ), VERDURE = oiled( [ [ 0.05, 0.13, 0.085 ], [ 0.043, 0.115, 0.076 ], [ 0.058, 0.145, 0.095 ] ] );
-/** Stones of the field in courses of mud, more of it than of them. */
-const LANE: Masonry = { ...rubble, bands: [ { ...rubble.bands[ 0 ], name: 'stone in mud', bed: { ...rubble.bands[ 0 ].bed, skin: { ...rubble.bands[ 0 ].bed.skin, beds: KOREAN_CLAY.skin.beds } } as Block, joint: 0.034, back: 0.012, corners: undefined, stones: { long: [ 1.1, 1.35, 1.6, 1.9 ], high: [ 0.12, 0.1, 0.14 ] } } ] };
+/** Stones out of a brook in courses of red mud, nearly as much of it as of them; the same closer together under a house. */
+const BROOK: Rough = { ...rubble.bands[ 0 ].rough!, colours: [ [ [ 0.2, 0.18, 0.155 ], [ 0.25, 0.225, 0.195 ] ], [ [ 0.15, 0.145, 0.135 ], [ 0.19, 0.18, 0.165 ] ], [ [ 0.28, 0.215, 0.15 ], [ 0.23, 0.17, 0.115 ] ], [ [ 0.31, 0.29, 0.255 ], [ 0.27, 0.25, 0.22 ] ] ], knocked: [ 0.26, 0.3 ], round: 0.03, breaks: 1 };
+const inMud = ( beds: Colour[], joint: number, more: Partial<Masonry[ 'bands' ][ number ]> = {} ): Masonry => { const [ band ] = rubble.bands, bed = band.bed as Block; return { ...rubble, bands: [ { ...band, name: 'stone in mud', rough: BROOK, bed: { ...bed, grit: undefined, skin: { ...bed.skin, beds } } as Block, joint, back: 0.012, corners: undefined, ...more } ] }; };
+const LANE = inMud( [ [ 0.33, 0.18, 0.085 ], [ 0.29, 0.155, 0.072 ], [ 0.37, 0.205, 0.1 ] ], 0.034, { stones: { long: [ 1, 1.25, 1.5, 1.8 ], high: [ 0.12, 0.1, 0.14 ] } } ), FOOT = inMud( [ [ 0.26, 0.21, 0.15 ], [ 0.22, 0.175, 0.125 ] ], 0.013, { name: 'stone of the foot', stones: { long: [ 0.8, 1.05, 1.35, 1.7 ], high: [ 0.19, 0.15, 0.22 ] } } );
+/** Grey tiles with a round plug of lime in the end of every row, which keeps the wind out of it: the white beads along an eave. It is a band over a joint, pushed one tile down, so all but the lowest are inside the tile below. */
+const PLUGGED: TileSet = ( () => {
+
+	const { grey: { set } } = ROOFS, { long, radius } = set.row, wide = 0.04, x = wide / 2 - long;
+	return { ...set, joint: { wide, of: { ...solid( WHITE_LIME, 0.006, 0.003 ), form: { kind: 'joined', soft: 0.002, of: [ { form: { kind: 'turned', line: [ [ x - 0.026, 0 ], [ x - 0.022, 0.026 ], [ x - 0.01, 0.045 ], [ x + 0.004, radius - 0.002 ], [ x + 0.016, radius - 0.004 ], [ x + 0.016, 0 ] ] }, at: [ 0, - radius, 0 ] } ] } } } };
+
+} )();
 const { house: PAPERED } = JAPAN.garden, KOREAN: HouseKit = ( () => {
 
-	const base = plainly( inWood( HOUSES.framed, of( 'pine' ) ) ), foot = { ...LANE, bands: [ LANE.bands[ 0 ] ] };
-	return { ...base, roof: { ...ROOFS.grey, beasts: undefined, ridge: { ...ROOFS.grey.ridge!, ends: undefined }, wood: wooden( ROOFS.grey.wood, of( 'pine' ) ) }, walls: { as: 'skins', front: limed( WALLS.white.skin ), thick: 0.08 }, below: { as: 'skins', front: limed( WALLS.white.skin ), thick: 0.08 }, joinery: { ...PAPERED.joinery, lattice: 'grid', leaf: 2.7 }, cap: CAPS.grey, ground: { ...base.ground, face: foot },
+	const base = plainly( inWood( HOUSES.framed, of( 'pine' ) ) ), foot = FOOT;
+	return { ...base, roof: { ...ROOFS.grey, set: PLUGGED, beasts: undefined, ridge: { ...ROOFS.grey.ridge!, ends: undefined }, wood: wooden( ROOFS.grey.wood, of( 'pine' ) ) }, walls: { as: 'skins', front: limed( WALLS.white.skin ), thick: 0.08 }, below: { as: 'skins', front: limed( WALLS.white.skin ), thick: 0.08 }, joinery: { ...PAPERED.joinery, paper: PAPERED.joinery.paper && { ...PAPERED.joinery.paper, surface: 'whitepaper' }, lattice: 'grid', leaf: 2.7 }, cap: CAPS.grey, ground: { ...base.ground, face: foot },
 		named: { ...base.named, lane: { walls: LANE }, chimney: { walls: LANE }, hearth: { walls: foot } } };
 
 } )();
-const COTTAGE: HouseKit = { ...KOREAN, roof: { ...KOREAN.roof, cover: { cover: COVERS.straw } }, walls: { as: 'skins', front: limed( KOREAN_CLAY.skin ), thick: 0.08 }, below: { as: 'skins', front: limed( KOREAN_CLAY.skin ), thick: 0.08 } };
+/** Rice straw, new every autumn, in one coat without a band at the ridge. */
+const RICE = ( () => { const { straw } = COVERS, gold = ( of: typeof straw.of ) => ( { ...of, tuft: { ...of.tuft, blade: 'newstrawLeaf', stalk: 'newstraw', broken: 0.05, stray: 0.014 }, uneven: 0.012 } ); return { ...straw, of: gold( straw.of ), ridge: gold( straw.ridge ), band: 0.42 }; } )();
+const COTTAGE: HouseKit = { ...KOREAN, roof: { ...KOREAN.roof, cover: { cover: RICE } }, walls: { as: 'skins', front: limed( KOREAN_CLAY.skin ), thick: 0.08 }, below: { as: 'skins', front: limed( KOREAN_CLAY.skin ), thick: 0.08 } };
 const PAINTED_HALL: HouseKit = ( () => {
 
 	const { palace } = HOUSES;
@@ -125,7 +139,7 @@ const PAINTED_HALL: HouseKit = ( () => {
 // ---- the American west
 const hue = ( name: keyof typeof HUES, gone = 0.1 ) => painted( HUES[ name ], gone ), lap = ( name: keyof typeof HUES, gone?: number, shows = 0.135 ): Cladding => ( { as: 'skins', front: { ...clapboards( hue( name, gone ), shows ), name: `${ name } clapboard` }, back: INNER } );
 const INNER: Lines = { as: 'lines', name: 'inner board', timber: boards( 0.02, 0.22 ), thick: 0.02, shows: 0.22, most: 3.4, older: 0.12, variants: 5 }, SHOW: Lines = { ...INNER, name: 'weathered board', level: true, lean: 0.014, shows: 0.15, timber: boards( 0.02, 0.185 ), variants: 8, older: 0.2 }, UPRIGHT: Lines = { ...INNER, name: 'barn board', timber: { ...boards( 0.024, 0.2 ), coat: hue( 'brick', 0.22 ) }, thick: 0.024, shows: 0.203, most: 4.2, variants: 8, older: 0.16 }, STAVE: Lines = { ...INNER, name: 'stave', timber: boards( 0.05, 0.13 ), thick: 0.05, shows: 0.132, most: 4, variants: 8, older: 0.2 };
-const trimmed = ( name: keyof typeof HUES, gone = 0.08 ): CoatedTimber => ( { ...BOARD, coat: hue( name, gone ) } ), TRIM = trimmed( 'white' ), DARK_TRIM = trimmed( 'dark' ), ZINC: Omit<Carved, 'form'> = { ...painted( HUES.dark ), ...bright( TONES.zinc, { gone: 0.24, flake: 0.02, length: 0.2, rubbed: 0.4 } ), fine: 0.012 }, IRON: CoatedTimber = { ...BOARD, coat: ZINC };
+const trimmed = ( name: keyof typeof HUES, gone = 0.08 ): CoatedTimber => ( { ...BOARD, coat: hue( name, gone ) } ), TRIM = trimmed( 'white' ), ZINC: Omit<Carved, 'form'> = { ...painted( HUES.dark ), ...bright( TONES.zinc, { gone: 0.24, flake: 0.02, length: 0.2, rubbed: 0.4 } ), fine: 0.012 }, IRON: CoatedTimber = { ...BOARD, coat: ZINC };
 const PANE = { surface: 'glass', thick: 0.003, dust: 0.7, bow: 0.0012 }, sash = ( panes: Sash[ 'panes' ], wood: CoatedTimber, more: Partial<Sash> = {} ): Sash => ( { as: 'sash', casing: { wood, broad: 0.11, thick: 0.024 }, sash: { wood, broad: 0.055, thin: 0.022, deep: 0.035 }, panes, glass: PANE, ...more } );
 /** Turned on a lathe: square where it is nailed at its foot and its head, between them a vase, rings, a long taper. */
 const TURNED: Finial = finial( hue( 'white', 0.14 ), 2.7, { form: { kind: 'box', size: [ 0.13, 0.62, 0.13 ] }, at: [ 0, 0.31, 0 ] }, { form: { kind: 'box', size: [ 0.13, 0.42, 0.13 ] }, at: [ 0, 2.49, 0 ] }, turned( [ [ 0.6, 0 ], [ 0.6, 0.05 ], [ 0.64, 0.062 ], [ 0.68, 0.05 ], [ 0.72, 0.038 ], [ 0.78, 0.056 ], [ 0.9, 0.062 ], [ 1.05, 0.05 ], [ 1.15, 0.038 ], [ 1.18, 0.056 ], [ 1.21, 0.038 ], [ 1.4, 0.05 ], [ 1.9, 0.044 ], [ 2.1, 0.036 ], [ 2.14, 0.056 ], [ 2.18, 0.036 ], [ 2.22, 0.056 ], [ 2.3, 0.05 ], [ 2.3, 0 ] ] ) );
@@ -133,12 +147,12 @@ const TURNED: Finial = finial( hue( 'white', 0.14 ), 2.7, { form: { kind: 'box',
 const FRET: Finial = { as: 'finial', high: 0.42, of: { ...hue( 'white', 0.14 ), form: { kind: 'sawn', thick: 0.028, line: [ - 1, 1 ].flatMap( ( e ) => { const half: Point[] = [ [ 0.02, 0 ], [ 0.075, 0.02 ], [ 0.1, 0.09 ], [ 0.08, 0.15 ], [ 0.12, 0.2 ], [ 0.19, 0.2 ], [ 0.22, 0.26 ], [ 0.2, 0.31 ], [ 0.26, 0.345 ], [ 0.38, 0.35 ], ...sharp( [ 0.42, 0.42 ] ) ]; return ( e > 0 ? half : [ ...half ].reverse() ).map( ( [ x, y ] ): Point => [ e * x, y ] ); } ), holes: [ - 1, 1 ].map( ( e ) => Array.from( { length: 9 }, ( _, k ): Point => { const a = 2 * Math.PI * k / 9; return [ e * 0.14 + 0.032 * Math.cos( a ), 0.29 + 0.032 * Math.sin( a ) ]; } ) ) } } };
 /** Under a moulding: seen from the side a scroll, along x out of the wall. */
 const SCROLL: Finial = { as: 'finial', high: 0.42, of: { ...hue( 'white' ), form: { kind: 'sawn', thick: 0.09, line: [ ...sharp( [ 0, 0 ] ), [ 0.05, 0.01 ], [ 0.075, 0.07 ], [ 0.06, 0.13 ], [ 0.09, 0.2 ], [ 0.15, 0.24 ], [ 0.21, 0.32 ], ...sharp( [ 0.22, 0.42 ], [ 0, 0.42 ] ) ] } } };
-const signs = Object.fromEntries( ( [ [ 'ASSAY OFFICE', 0.55, HUES.cream, HUES.dark, 4.8 ], [ 'LAZY ELK SALOON', 0.78, HUES.dark, HUES.gold, 7.2 ], [ 'BARBER', 0.5, HUES.white, HUES.brick, 2.7 ], [ 'DRY GOODS & FEED', 0.62, HUES.green, HUES.cream, 6.6 ] ] as const ).map( ( [ text, high, ground, ink, long ] ) => { const { of } = lettered( painted( ground, 0.05 ), text, high, ground[ 0 ], ink[ 0 ], long ); return [ `sign ${ text }`, { as: 'finial', of, high } satisfies Finial ]; } ) );
+const signs = Object.fromEntries( ( [ [ 'ASSAY OFFICE', 0.55, HUES.cream, HUES.dark, 4.8 ], [ 'LAZY ELK SALOON', 0.78, HUES.dark, HUES.gold, 7.2 ], [ 'BARBER', 0.5, HUES.white, HUES.brick, 2.7 ], [ 'SALOON', 0.56, HUES.white, HUES.brick, 2.9 ], [ 'DRY GOODS & FEED', 0.62, HUES.green, HUES.cream, 6.6 ] ] as const ).map( ( [ text, high, ground, ink, long ] ) => { const { of } = lettered( painted( ground, 0.05 ), text, high, ground[ 0 ], ink[ 0 ], long ); return [ `sign ${ text }`, { as: 'finial', of, high } satisfies Finial ]; } ) );
 /** The wheel of a wind pump: blades bent and set aslant between two rings, an arm to every third. */
 const WINDWHEEL: Finial = ( () => {
 
-	const n = 18, R = 1.25, blade = ( a: number ): Placed => ( { form: { kind: 'sawn', thick: 0.006, straight: true, line: [ [ - 0.085, 0.42 ], [ 0.085, 0.42 ], [ 0.19, R ], [ - 0.19, R ] ] }, at: [ 0, R, 0 ], turn: [ 0, 0.6, a ] } );
-	return finial( { ...ZINC, edge: 0.001, fine: 0.014 }, 2.5, ...Array.from( { length: n }, ( _, k ) => blade( 2 * Math.PI * k / n ) ), { form: hoop( 0.98, 0.014 ), at: [ 0, R, 0 ] }, { form: hoop( 0.46, 0.014 ), at: [ 0, R, 0 ] }, ...Array.from( { length: 6 }, ( _, k ): Placed => ( { form: { kind: 'box', size: [ 2 * 1.02, 0.03, 0.03 ] }, at: [ 0, R, - 0.05 ], turn: [ 0, 0, Math.PI * k / 6 ] } ) ), { form: { kind: 'turned', line: [ [ - 0.12, 0 ], [ - 0.12, 0.1 ], [ 0.12, 0.1 ], [ 0.12, 0 ] ] }, at: [ 0, R, - 0.05 ], turn: [ 0, Math.PI / 2, 0 ] } );
+	const n = 18, R = 1.25, blade = ( a: number ): Placed => ( { form: { kind: 'sawn', thick: 0.02, straight: true, line: [ [ - 0.085, 0.42 ], [ 0.085, 0.42 ], [ 0.19, R ], [ - 0.19, R ] ] }, at: [ 0, R, 0 ], turn: [ 0, 0.6, a ] } );
+	return finial( { ...ZINC, edge: 0.001, fine: 0.006 }, 2.5, ...Array.from( { length: n }, ( _, k ) => blade( 2 * Math.PI * k / n ) ), { form: hoop( 0.98, 0.014 ), at: [ 0, R, 0 ] }, { form: hoop( 0.46, 0.014 ), at: [ 0, R, 0 ] }, ...Array.from( { length: 6 }, ( _, k ): Placed => ( { form: { kind: 'box', size: [ 2 * 1.02, 0.03, 0.03 ] }, at: [ 0, R, - 0.05 ], turn: [ 0, 0, Math.PI * k / 6 ] } ) ), { form: { kind: 'turned', line: [ [ - 0.12, 0 ], [ - 0.12, 0.1 ], [ 0.12, 0.1 ], [ 0.12, 0 ] ] }, at: [ 0, R, - 0.05 ], turn: [ 0, Math.PI / 2, 0 ] } );
 
 } )(), VANE: Finial = { as: 'finial', high: 0.85, of: { ...ZINC, form: { kind: 'sawn', thick: 0.008, straight: true, line: [ [ 0, 0.3 ], [ 0.25, 0.42 ], [ 0.35, 0.08 ], [ 1.35, 0 ], [ 1.2, 0.42 ], [ 1.35, 0.85 ], [ 0.35, 0.78 ], [ 0.25, 0.48 ], [ 0, 0.55 ] ] } } };
 const SHINGLED: RoofKit = { cover: { ...COVERS.shingle, piece: { wood: SHINGLE_WOOD } } as RoofKit[ 'cover' ], rafter: { wood: boards( 0.12, 0.05 ), apart: 0.6, wide: 0.05 }, verge: trimmed( 'white', 0.14 ) }, POLE_ROOF: RoofKit = { ...SHINGLED, verge: undefined };
@@ -150,7 +164,7 @@ const { bell: BELL } = EUROPE_METALS, BRONZE: Finial = finial( { ...( BELL.body 
 const LIMED: MudKit = { ...SOFT, look: ADOBE_WHITE, swells: [ { long: 1.6, high: 0.02 }, { long: 0.45, high: 0.006 } ], lean: 0.02, round: 0.07, head: 0.14, sunk: 0.5 }, HOLLOW = EUROPE_LISTS.tuscan.roofs!.other!;
 /** The same where a wall's head is drawn as a line. */
 const WASHED: MudKit = { ...LIMED, drawn: true, head: 0.09, round: 0.05 };
-const batwings: Swinging = { as: 'swinging', casing: { wood: DARK_TRIM, broad: 0.13, thick: 0.026 }, wood: trimmed( 'green', 0.12 ), slat: trimmed( 'green', 0.12 ), foot: 0.5, high: 1.15, ajar: 0.24 };
+const batwings: Swinging = { as: 'swinging', casing: { wood: TRIM, broad: 0.13, thick: 0.026 }, wood: trimmed( 'cream', 0.14 ), slat: trimmed( 'cream', 0.14 ), foot: 0.5, high: 1.15, ajar: 0.24 };
 const sliding = ( shove: number, leaves: 1 | 2, cross: Braced[ 'cross' ] ): Braced => ( { as: 'braced', leaves, board: { ...boards( 0.024, 0.19 ), coat: hue( 'brick', 0.2 ) } as CoatedTimber, border: TRIM, broad: 0.16, cross, shove } );
 const STRAP: Carved = { ...EUROPE_METALS.hinge.strap, form: { kind: 'sawn', straight: true, thick: 0.005, line: [ [ 0, - 0.024 ], [ 0.8, - 0.018 ], [ 0.88, 0 ], [ 0.8, 0.018 ], [ 0, 0.024 ] ] } };
 const PLANK_DOOR = { frame: { wood: { ...boards( 0.08, 0.09 ) }, broad: 0.09, deep: 0.1 }, set: 0.03, door: { ...OPENINGS.door.door, strap: STRAP, board: boards( 0.03, 0.2 ), ledge: boards( 0.03, 0.1 ), straps: 2 } } as OpeningKit, ROOM_DOOR = { ...PLANK_DOOR, set: 0.3 } as OpeningKit;
@@ -211,7 +225,7 @@ export const OTHERS_LISTS = {
 	/** a gentleman's house: pine, white clay, paper, grey tiles */
 	hanok: kit( {}, { framed: KOREAN } ),
 	/** a farmer's: clay as it is dug, straw under a net of ropes */
-	choga: kit( {}, { framed: COTTAGE, nets: { other: null, straw: { look: GRASS_ROPE, thick: 0.03, apart: 0.42, off: 0.56, top: 0.44, aslant: true } } } ),
+	choga: kit( {}, { framed: COTTAGE, nets: { other: null, straw: { look: STRAW_ROPE, thick: 0.022, apart: 0.42, off: 0.54, top: 0.47, aslant: true } } } ),
 	/** a king's hall: dark red posts, green above them, granite */
 	throne: kit( {}, { framed: PAINTED_HALL } ),
 	/** felt, hides, goat's hair and canvas on poles */
@@ -222,6 +236,6 @@ export const OTHERS_LISTS = {
 	granary: kit( { other: smooth( 'ochre mud', PALE_MUD ), fieldstone: STRAIGHT, parapet: { ...SOFT, look: PALE_MUD } }, { ...EARTHEN, panels: { other: null } } ),
 	/** one shell of pale mud */
 	shell: kit( { other: { ...SOFT, look: PALE_MUD } }, { ...EARTHEN, vaults: { other: ARROWED } } ),
-	grass: kit( {}, { ...EARTHEN, vaults: { other: GRASSED, porch: { ...GRASSED, wide: 0.1, long: 0.7, piece: { ...GRASSED.piece, of: { ...TRIBE.thatch.tuft, blades: 120, stalks: 90, length: [ 0.66, 0.74 ], cut: undefined } } } as Rows } } ),
-	drystone: kit( { other: DRY, 'drystone head': STRAIGHT, core: { ...SOFT, look: DARK_EARTH }, chevron: { as: 'slanted', block: { ...GRANITE, size: [ 0.46, 0.1, 0.24 ] }, rows: 2, lean: 0.7 } }, { ...EARTHEN, copings: { other: null }, floors: { earth: { cover: laidOn( 'bare earth', { ...RED_EARTH, waves: [ { long: 3, wide: 2.2, high: 0.03 }, { long: 0.6, wide: 0.5, high: 0.008 } ] }, 0.02, 0.09 ) } } } ),
+	grass: kit( {}, { ...EARTHEN, vaults: { other: GRASSED, porch: { ...GRASSED, skirt: undefined, net: undefined, wide: 0.1, long: 0.7, piece: { ...GRASSED.piece, of: { ...TRIBE.thatch.tuft, blades: 120, stalks: 90, length: [ 0.66, 0.74 ], cut: undefined } } } as Rows } } ),
+	drystone: kit( { other: DRY, tower: { ...DRY, bands: [ { ...DRY.bands[ 0 ], batter: 1.1 } ] }, 'drystone head': STRAIGHT, core: { ...SOFT, look: DARK_EARTH }, chevron: { as: 'slanted', block: { ...GRANITE, size: [ 0.46, 0.1, 0.24 ] }, rows: 2, lean: 0.7 } }, { ...EARTHEN, copings: { other: null }, floors: { earth: { cover: laidOn( 'bare earth', { ...RED_EARTH, waves: [ { long: 3, wide: 2.2, high: 0.03 }, { long: 0.6, wide: 0.5, high: 0.008 } ] }, 0.02, 0.09 ) } } } ),
 } as const satisfies Readonly<Record<string, OthersKit>>;

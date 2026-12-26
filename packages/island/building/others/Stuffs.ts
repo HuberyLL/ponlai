@@ -9,11 +9,15 @@ import type { CoatedTimber } from '../Laying.ts';
 import { ADZED, GREAT_STEM, JOINER, METAL, type Mineral, SAWN, THIN, TONES, bright, enamelled, kept, plainSkin, wood } from '../Making.ts';
 import type { Spread } from '../Skins.ts';
 import { TRIBE } from '../Tribe.ts';
+import { PAPERS } from '../china/Papers.ts';
 
 const stone = COMMON.materials.stone as Mineral, earth = COMMON.materials.earth as Mineral, lime = COMMON.materials.lime as Mineral;
 const dry = ( m: Mineral, open = 0.06 ): Mineral => ( { ...m, weathering: { ...m.weathering, grime: { ...m.weathering.grime, open }, lichen: { ...m.weathering.lichen, share: 0.01 }, moss: 0.05 } } );
 /** Aspen and spruce out in the rain: silver, with a shine of satin; pine sawn thin. */
 const [ aspen, aspenEnd ] = wood( [ 0.5, 0.46, 0.38 ], [ 0.46, 0.41, 0.33 ], [ 0.4, 0.35, 0.28 ], [ 0.2, 0.16, 0.12 ], { late: 0.25, proud: 0.8, streaks: 0.35, fibres: 90, gloss: 0.5 } ), [ sawn, sawnEnd ] = wood( [ 0.42, 0.3, 0.18 ], [ 0.34, 0.215, 0.115 ], [ 0.27, 0.16, 0.08 ], [ 0.1, 0.055, 0.03 ], { late: 0.4, proud: 1, streaks: 0.5, fibres: 90 } );
+/** straw changed every autumn: gold still, pale where the sun got at it; paper with little of a year on it */
+const NEW_STRAW = { ages: 0.12, bleached: [ 0.46, 0.38, 0.245 ], bleach: 0.6, mould: { colour: [ 0.2, 0.15, 0.09 ], share: 0.12, long: 0.14, wide: 0.05 }, soaked: [ 0.6, 0.55, 0.48 ], slick: 0.25, moss: 0 } as const;
+const stalk = TRIBE.materials.stalk as Extract<PartMaterial, { kind: 'rind' }>, blade = TRIBE.materials.blade as Extract<PartMaterial, { kind: 'sheet' }>, paper = PAPERS.materials.paper as PartMaterial & { through?: unknown; weathering: Mineral[ 'weathering' ] };
 const silvered = { soft: [ 0.24, 0.235, 0.225 ], hard: [ 0.42, 0.415, 0.4 ] } as const;
 export const OTHERS_MATERIALS = {
 	/** woven stuff: light comes through it */
@@ -21,6 +25,7 @@ export const OTHERS_MATERIALS = {
 	felt: { ...dry( lime, 0.16 ), shine: 0.05 } as Mineral, hide: { ...dry( lime, 0.2 ), shine: 0.2, through: { colour: [ 1.1, 0.78, 0.42 ], share: 0.14 } } as Mineral,
 	clayearth: { ...dry( earth ), shine: 0.12, weathering: { ...dry( earth ).weathering, grime: { colour: [ 0.2, 0.13, 0.08 ], open: 0.05, low: 0.3 } } } as Mineral,
 	aspen: { ...aspen, weathering: { ...aspen.weathering, strips: 0.3, browned: silvered, greyed: silvered } } as PartMaterial, aspenEnd, sawn: { ...kept( sawn ), weathering: { ...kept( sawn ).weathering, greyed: { soft: [ 0.17, 0.15, 0.125 ], hard: [ 0.33, 0.3, 0.255 ] } } } as PartMaterial, sawnEnd,
+	newstraw: { ...stalk, weathering: NEW_STRAW }, newstrawLeaf: { ...blade, weathering: NEW_STRAW }, whitepaper: { ...paper, through: { colour: [ 0.96, 0.88, 0.74 ], share: 0.22 }, weathering: { ...paper.weathering, grime: { colour: [ 0.36, 0.26, 0.14 ], open: 0.05, low: 0.25 } } } as PartMaterial,
 	drystone: dry( stone, 0.16 ), ironsheet: METAL.steel as Mineral, paint: { ...METAL.enamel, finish: { shine: 0.35, grain: 0.35 } } as Mineral,
 } as const satisfies Record<string, PartMaterial>;
 
@@ -40,8 +45,8 @@ export const SMOKED_HIDE = woven( 'hide', [ [ 0.27, 0.17, 0.095 ], [ 0.22, 0.135
 
 // ---- rods and ropes, drawn as round sheets: a rope from near by is laid of its yarns
 const rod = ( surface: string, beds: Colour[], more: Partial<ThinSheet> = {} ): ThinSheet => ( { ...THIN, surface, waves: [], skin: plainSkin( beds, { differ: 0.09, drift: [ 0.3, 0.1 ], mottle: [ [ 0.05, 0.08 ], [ 0.012, 0.06 ] ], roughness: [ 0.8, 0.2 ] } ), fine: 0.006, along: 0.05, ...more } );
-/** peeled willow; the same painted red, as roof poles are; hemp; black hair; wet grass twisted */
-export const WILLOW = rod( 'clayearth', [ [ 0.34, 0.2, 0.105 ], [ 0.29, 0.165, 0.085 ], [ 0.39, 0.24, 0.13 ] ] ), HEMP = rod( 'clayearth', [ [ 0.42, 0.33, 0.21 ], [ 0.36, 0.28, 0.175 ], [ 0.48, 0.385, 0.25 ] ] ), HAIR_ROPE = rod( 'haircloth', [ [ 0.05, 0.04, 0.032 ], [ 0.13, 0.105, 0.08 ] ] ), GRASS_ROPE = rod( 'clayearth', [ [ 0.33, 0.25, 0.14 ], [ 0.28, 0.21, 0.12 ], [ 0.39, 0.3, 0.175 ] ] );
+/** peeled willow; the same painted red, as roof poles are; hemp; black hair; wet grass twisted; rice straw twisted; grass twisted and gone dark */
+export const WILLOW = rod( 'clayearth', [ [ 0.34, 0.2, 0.105 ], [ 0.29, 0.165, 0.085 ], [ 0.39, 0.24, 0.13 ] ] ), HEMP = rod( 'clayearth', [ [ 0.42, 0.33, 0.21 ], [ 0.36, 0.28, 0.175 ], [ 0.48, 0.385, 0.25 ] ] ), HAIR_ROPE = rod( 'haircloth', [ [ 0.05, 0.04, 0.032 ], [ 0.13, 0.105, 0.08 ] ] ), GRASS_ROPE = rod( 'clayearth', [ [ 0.33, 0.25, 0.14 ], [ 0.28, 0.21, 0.12 ], [ 0.39, 0.3, 0.175 ] ] ), STRAW_ROPE = rod( 'clayearth', [ [ 0.44, 0.36, 0.22 ], [ 0.38, 0.305, 0.18 ], [ 0.5, 0.415, 0.265 ] ] ), TWINE = rod( 'clayearth', [ [ 0.16, 0.11, 0.06 ], [ 0.13, 0.09, 0.05 ], [ 0.2, 0.14, 0.08 ] ] );
 /** A rope as thick as a thumb, of few yarns, for lines of many metres. */
 export const LONG_ROPE: LaidRope = { ...TRIBE.rope, thick: 0.016, yarns: 9, columns: 2, fine: 0.004, fuzz: { ...TRIBE.rope.fuzz, per: 260, length: [ 0.004, 0.02 ] } };
 export const PEELED: CoatedTimber = { ...JOINER, wood: 'sawn', end: 'sawnEnd', size: [ 1, 0.07, 0.07 ], broad: ADZED, narrow: ADZED, edge: [ 0.017, 0.022 ], bowed: 0.012, wound: 0.012, fine: [ 0.009, 0.006 ] };
@@ -58,7 +63,7 @@ export const laidOn = ( name: string, look: ThinSheet, thick = 0.02, cell = 0.02
 
 // ---- wood and iron
 /** cleft from an aspen's trunk with an axe, three steps at its foot */
-export const SHINGLE_WOOD: CoatedTimber = { ...JOINER, wood: 'aspen', end: 'aspenEnd', stem: { ...GREAT_STEM, radius: 0.2 }, broad: ADZED, narrow: ADZED, ends: SAWN, edge: [ 0.002, 0.005 ], bowed: 0.004, wound: 0.01, fine: [ 0.006, 0.004 ] };
+export const SHINGLE_WOOD: CoatedTimber = { ...JOINER, wood: 'aspen', end: 'aspenEnd', stem: { ...GREAT_STEM, radius: 0.2 }, broad: ADZED, narrow: ADZED, ends: SAWN, edge: [ 0.002, 0.005 ], bowed: 0.004, wound: 0.01, fine: [ 0.006, 0.0025 ] };
 export const BOARD: CoatedTimber = { ...JOINER, wood: 'sawn', end: 'sawnEnd', size: [ 1, 0.024, 0.2 ], broad: SAWN, narrow: SAWN, bowed: 0.002, wound: 0.004, edge: [ 0.0012, 0.004 ], fine: [ 0.006, 0.003 ] };
 /** Paint on boards, dull and gone in places down to the grey wood under it. */
 export const painted = ( colours: readonly Colour[], gone = 0.08 ): Omit<Carved, 'form'> => ( { face: {}, torn: {}, marks: [], fresh: { colour: [ 0.3, 0.26, 0.2 ], share: 0 }, edge: 0.002, wears: 0.03, fine: 0.004, ...enamelled( colours, { gone, flake: 0.02, length: 0.22, rubbed: 0.5, rough: 0.62, under: plainSkin( [ [ 0.24, 0.2, 0.155 ], [ 0.2, 0.165, 0.125 ] ] ) } ), surface: 'paint' } );

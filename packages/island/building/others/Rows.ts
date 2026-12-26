@@ -9,11 +9,11 @@ import { keyed } from '../desert/Fields.ts';
 import { type CoatedTimber, X, Y, from, jog, seenBy, timber } from '../Laying.ts';
 
 /** Pieces in rows, each row on the head of the one below. `piece`: a shingle by its outline, its foot at 0 and x up, or a tuft; `shows`: how much of a row is seen; `wide`: how broad a piece is. */
-export interface Rows { as: 'rows'; piece: { as: 'shingle'; of: CoatedTimber; line: readonly Point[]; thick: number } | { as: 'tuft'; of: Bundle; thick: number }; long: number; wide: number; shows: number; variants?: number; loose?: number; net?: Net }
+export interface Rows { as: 'rows'; piece: { as: 'shingle'; of: CoatedTimber; line: readonly Point[]; thick: number } | { as: 'tuft'; of: Bundle; thick: number }; long: number; wide: number; shows: number; variants?: number; loose?: number; net?: Net; /** the lowest rows, each a thick skirt whose cut edge stands out over the next: how many, how much of each is seen, how far it leans, radians */ skirt?: { rows: number; shows: number; lean: number } }
 /** Ropes over it both ways, aslant or not. */
-export interface Net { look: ThinSheet; thick: number; apart: number; off: number; /** and at the top, where what it lies on is thinner */ top?: number; aslant?: boolean }
-/** What stands out of a coat. `ribs`: so many, that turn round it so often on their way up; `points`: a net of pyramids; `folds`: bands that go up and down; `chevrons`: ridges of mud like an arrow's head, in rows, each over the gap of the last. */
-export interface Relief { as: 'ribs' | 'points' | 'folds' | 'chevrons'; /** round it */ count: number; /** on its way up: turns of a rib, rows of the others */ up: number; high: number; wide?: number }
+export interface Net { look: ThinSheet; thick: number; apart: number; off: number; /** and at the top, where what it lies on is thinner */ top?: number; aslant?: boolean; /** it begins so far up */ from?: number }
+/** What stands out of a coat. `ribs`: so many, that turn round it so often on their way up; `points`: a net of pyramids; `folds`: bands that go up and down; `spears`: long strokes of mud like a V on its head, a blunt finger at the top and two legs that run down past the next two rows, each row over the gaps of the last. */
+export interface Relief { as: 'ribs' | 'points' | 'folds' | 'spears'; /** round it */ count: number; /** on its way up: turns of a rib, rows of the others */ up: number; high: number; wide?: number }
 /** `looks`: by turns for the ribs, the points, the bands. */
 export interface Shaped { as: 'shaped'; looks: readonly ThinSheet[]; relief: Relief; net?: Net }
 
@@ -37,10 +37,12 @@ function facesOf( vault: Vault ): Over[] {
 }
 
 /** Rows of pieces over a vault, seen from outside. */
-export function rowsLaid( s: Structure, name: string, { piece, long, wide, shows, variants = 5, loose = 1, net }: Rows, vault: Vault ): void {
+export function rowsLaid( s: Structure, name: string, { piece, long, wide, shows: plain, variants = 5, loose = 1, net, skirt }: Rows, vault: Vault ): void {
 
-	const lean = Math.asin( Math.min( 0.6, 1.6 * piece.thick / long * Math.min( 2, long / shows ) / 2 ) );
-	for ( const face of facesOf( vault ) ) for ( let l = 0, k = 0; l < face.long - 0.1 * shows; l += shows, k ++ ) {
+	const flat = Math.asin( Math.min( 0.6, 1.6 * piece.thick / long * Math.min( 2, long / plain ) / 2 ) ), hangs = ( k: number ) => skirt && k < skirt.rows ? skirt.shows : plain;
+	for ( const face of facesOf( vault ) ) for ( let l = 0, k = 0; l < face.long - 0.1 * plain; l += hangs( k ), k ++ ) {
+
+		const shows = hangs( k ), lean = flat + ( skirt && k < skirt.rows ? skirt.lean : 0 );
 
 		// (the last ones at a point stand together there)
 		const v = face.share( l ), across = face.row( v ), n = Math.max( face.round ? 6 : 1, Math.round( across / wide ) ), size = Math.min( 1, across / n / wide );
@@ -74,13 +76,21 @@ export function shapedLaid( s: Structure, name: string, { looks, relief: { as, c
 			if ( as === 'ribs' ) { const p = count * u + up * count * t; return [ high * Math.sqrt( tri( p ) ), Math.floor( p ), tri( p ) / 2 * w ]; }
 			if ( as === 'folds' ) { const p = up * t + 0.42 * tri( count * u ); return [ high * Math.sqrt( tri( p ) ), Math.floor( p ), tri( p ) / 2 * long / up * 0.8 ]; }
 			if ( as === 'points' ) { const p = count * u + up * t, q = count * u - up * t, m = Math.min( tri( p ), tri( q ) ); return [ high * m, Math.floor( p ) + Math.floor( q ), m / 2 * Math.min( w, long / up ) ]; }
-			const k = Math.floor( t * up ), y = ( t * up - k ) * long / up, x = ( ( count * u + ( k % 2 ? 0.5 : 0 ) ) % 1 + 1 ) % 1 - 0.5, h = long / up, a = 0.34 * w, b = 0.94 * h, X0 = Math.abs( x * w ), d = Math.abs( X0 * b + y * a - a * b ) / Math.hypot( a, b ), e = Math.max( 0, Math.min( 1, 1.25 - d / wide ) );
-			return [ y < 0.04 * h && X0 > a ? 0 : high * e * e * ( 3 - 2 * e ) * Math.min( 1, ( 1 - Math.max( 0, t - 0.86 ) * 7 ) ), 0, 1 ];
+			// (of the rows whose legs come by here the highest stroke is seen)
+			const h = long / up, first = Math.floor( l / h );
+			let most = 0;
+			for ( let k = first; k < Math.min( up, first + 3 ); k ++ ) {
+
+				const down = ( ( k + 1 ) * h - l ) / ( 2.3 * h ), x = Math.abs( ( ( count * u + ( k % 2 ? 0.5 : 0 ) ) % 1 + 1 ) % 1 - 0.5 ) * w, a = 0.31 * w * down, e = Math.max( 0, 1 - Math.max( 0, Math.abs( x - a ) - 0.1 * wide ) / ( 0.62 * wide ) ), head = Math.min( 1, down * 2.3 * h / ( 0.5 * wide ) );
+				if ( down > 0 && down < 1 ) most = Math.max( most, e * e * ( 3 - 2 * e ) * Math.sqrt( head ) * ( 1 - 0.5 * down ) );
+
+			}
+			return [ high * most * Math.min( 1, Math.max( 0.25, ( 1.02 - t ) * 5 ) ), 0, 1 ];
 
 		};
 		looks.forEach( ( look, k ) => {
 
-			const n = seenBy( s, look ), fine = Math.min( n.fine, as === 'chevrons' ? 0.6 * wide : whole / count / 9 ), hole = looks.length > 1 ? ( u: number, v: number ) => { const [ , which, far ] = told( u / whole + 0.5, long / 2 - v ); return ( ( which % looks.length ) + looks.length ) % looks.length === k ? - far : far; } : undefined;
+			const n = seenBy( s, look ), fine = Math.min( n.fine, as === 'spears' ? 0.33 * wide : whole / count / 9 ), hole = looks.length > 1 ? ( u: number, v: number ) => { const [ , which, far ] = told( u / whole + 0.5, long / 2 - v ); return ( ( which % looks.length ) + looks.length ) % looks.length === k ? - far : far; } : undefined;
 			s.place( s.kind( `${ name } ${ f } ${ k }`, [ keyed( [ { ...vault, of: '' }, as, count, up, high ] ) ], 1, ( mesh, seed ) => growSheet( mesh, { ...n, unshut: true, fine, along: undefined }, [ whole, long ], ( a, b ) => { const u = a / whole + 0.5, l = long / 2 - b, v = share( l ), p = at( round ? u : u, v ), q = out( u, v ), h = told( u, l )[ 0 ] * Math.min( 1, 8 * ( 1 - l / long ) ); return [ p[ 0 ] + q[ 0 ] * h, p[ 1 ] + q[ 1 ] * h, p[ 2 ] + q[ 2 ] * h ]; }, seed, hole ), look ), [ 0, 0, 0 ], X, Y );
 
 		} );
@@ -91,13 +101,13 @@ export function shapedLaid( s: Structure, name: string, { looks, relief: { as, c
 }
 
 /** A net of ropes over a vault. */
-export function netted( s: Structure, name: string, { look, thick, apart, off, aslant = true }: Net, vault: Vault ): void {
+export function netted( s: Structure, name: string, { look, thick, apart, off, aslant = true, from: foot = 0 }: Net, vault: Vault ): void {
 
 	facesOf( vault ).forEach( ( { at, out, long, share, row }, f ) => {
 
 		const n = Math.max( 4, Math.round( row( 0 ) / apart ) ), lines: Vec[][] = [], on = ( u: number, l: number ): Vec => { const v = share( l ); return from( at( u, v ), out( u, v ), off + 0.4 * thick ); }, m = 26;
 		if ( aslant ) for ( const e of [ - 1, 1 ] ) for ( let i = 0; i < n; i ++ ) lines.push( Array.from( { length: m + 1 }, ( _, k ) => on( i / n + e * 0.32 * k / m, 0.97 * long * k / m ) ) );
-		else { for ( let i = 0; i < n; i ++ ) lines.push( Array.from( { length: m + 1 }, ( _, k ) => on( i / n, 0.97 * long * k / m ) ) ); for ( let l = apart / 2; l < 0.96 * long; l += apart ) lines.push( Array.from( { length: 49 }, ( _, k ) => on( k / 48, l ) ) ); }
+		else { for ( let i = 0; i < n; i ++ ) lines.push( Array.from( { length: m + 1 }, ( _, k ) => on( i / n, foot + ( 0.97 * long - foot ) * k / m ) ) ); for ( let l = foot || apart / 2; l < 0.96 * long; l += apart ) lines.push( Array.from( { length: 49 }, ( _, k ) => on( k / 48, l ) ) ); }
 		piped( s, `${ name } ${ f }`, look, lines, thick / 2 );
 
 	} );

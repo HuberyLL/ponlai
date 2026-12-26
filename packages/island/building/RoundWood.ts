@@ -57,7 +57,7 @@ function logged( s: Structure, all: readonly Wall[], { log, lies, past, joint, t
 	const walls = flatWalls( all, 2.4 ), low = lower( walls ), r = mean( log ), most = 7;
 	walls.forEach( ( w, i ) => {
 
-		const { long, along } = wayOf( w ), eaves = Math.min( ...walls.filter( ( q ) => q.as !== 'gable' && Math.abs( q.from[ 1 ] - w.from[ 1 ] ) < 0.05 ).flatMap( ( q ) => q.head.map( ( h ) => h[ 1 ] ) ) ), high = 2 * r * lies, each = eaves < Infinity ? eaves / Math.max( 1, Math.round( eaves / high ) ) : high, top = Math.max( ...w.head.map( ( h ) => h[ 1 ] ) );
+		const { long, along } = wayOf( w ), eaves = Math.min( ...walls.filter( ( q ) => q.as !== 'gable' && Math.abs( q.from[ 1 ] - w.from[ 1 ] ) < 0.05 ).flatMap( ( q ) => q.head.map( ( h ) => h[ 1 ] ) ) ), high = 2 * r * lies, each = eaves < Infinity && eaves > 0.5 * high ? eaves / Math.max( 1, Math.round( eaves / high ) ) : high, top = Math.max( ...w.head.map( ( h ) => h[ 1 ] ) );
 		const [ ends, begins ] = [ w.to, w.from ].map( ( p ) => walls.some( ( q, k ) => k !== i && low[ k ] !== low[ i ] && Math.abs( q.from[ 1 ] - w.from[ 1 ] ) < 0.05 && [ q.from, q.to ].some( ( v ) => near( v, p ) ) ) );
 		/** from where to where there is wall at a height, and which of these ends are corners */
 		const runs = ( y: number ): Array<[ number, number, boolean, boolean ]> => {

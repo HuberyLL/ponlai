@@ -14,13 +14,13 @@ const sum = ( of: readonly number[] ) => of.reduce( ( a, b ) => a + b, 0 );
 /** How high a room's floor lies over the stone it stands on. */
 const FLOOR = 0.46;
 
-/** A frame of posts a hand and a half thick; `slopes`: how steep its roof is from purlin to purlin. `straw`: it lies under a round heap of straw. */
-function hanok( front: readonly number[], side: readonly number[], fills: FramePlan[ 'fills' ], { high = 2.65, post = 0.23, ground = 0.55, slopes = [ 0.46, 0.8 ], out = 1.35, closing = { as: 'both', upto: 0.55, over: 0.35 }, up = 0.42, cover = 0.2, steps }: { high?: number; post?: number; ground?: number; slopes?: readonly number[]; out?: number; closing?: FramePlan[ 'closing' ]; up?: number; cover?: number; steps?: readonly number[] } = {} ): FramePlan {
+/** A frame of posts a hand and a half thick; `slopes`: how steep its roof is from purlin to purlin; `up` and `reach`: how high its corners rise and from how far in, in half depths of the house, so that the whole eave is one long curve and not a straight one with its ends bent up. `straw`: it lies under a round heap of straw. */
+function hanok( front: readonly number[], side: readonly number[], fills: FramePlan[ 'fills' ], { high = 2.65, post = 0.23, ground = 0.55, slopes = [ 0.46, 0.8 ], out = 1.35, closing = { as: 'both', upto: 0.55, over: 0.35 }, up = 0.42, reach = 2, cover = 0.2, steps }: { high?: number; post?: number; ground?: number; slopes?: readonly number[]; out?: number; closing?: FramePlan[ 'closing' ]; up?: number; reach?: number; cover?: number; steps?: readonly number[] } = {} ): FramePlan {
 
 	const half = sum( side ) / 2, run = half / slopes.length;
 	return {
 		...inBays( front, side ), posts: { high, radius: post / 2, lean: 0 }, tie: { high: 0.2, wide: 0.14 }, seat: 0.32, purlin: 0.2, beam: { high: 0.36, wide: 0.26 }, rafter: 0.11, cover,
-		steps: stepped( run, slopes ), eave: { out, flatter: { share: 1 / 3, slope: 0.3 }, single: true }, closing, sweep: { out: 0.4 * up, up, reach: half },
+		steps: stepped( run, slopes ), eave: { out, flatter: { share: 1 / 3, slope: 0.3 }, single: true }, closing, sweep: { out: 0.4 * up, up, reach: reach * half },
 		floor: { high: ground, out: 0.62 * out, steps: steps && { count: Math.max( 2, Math.round( ground / 0.18 ) ), tread: 0.32, bays: steps } }, fills, wall: { thick: 0.08, out: 0.03, sill: FLOOR + 0.36 },
 	};
 
@@ -54,7 +54,7 @@ const hearth = ( [ x, z ]: Corner, ground: number, wide = 1.5 ): Wall => ( { as:
 /** The house a gentleman receives his guests in: two rooms, an open hall with a floor of boards between them, a seat with a rail before one of the rooms. */
 export function tiledHouse(): Skeleton {
 
-	const front = [ 2.5, 2.6, 2.6, 2.5 ], side = [ 2.5, 1.35 ], ground = 0.85, plan = hanok( front, side, [ [ 'window', 'open', 'open', 'window' ], [ 'window', 'wall' ], [ 'wall', 'window', 'window', 'wall' ], [ 'wall', 'window' ] ], { high: 2.75, ground, out: 1.4, up: 0.5, steps: [ 1, 2 ] } );
+	const front = [ 2.5, 2.6, 2.6, 2.5 ], side = [ 2.5, 1.35 ], ground = 0.85, plan = hanok( front, side, [ [ 'window', 'open', 'open', 'window' ], [ 'window', 'wall' ], [ 'wall', 'window', 'window', 'wall' ], [ 'wall', 'window' ] ], { high: 2.6, ground, slopes: [ 0.56, 1 ], out: 1.6, up: 0.85, reach: 2.2, cover: 0.24, steps: [ 1, 2 ] } );
 	const x = - sum( front ) / 2, z = sum( side ) / 2;
 	return together( frameOf( plan ), bones( { bars: netOf( plan ), walls: [ hearth( [ x + 1.25, z + 0.1 ], ground ), hearth( [ - x - 1.25, z + 0.1 ], ground ) ] } ), boards( x + 2.5, x + 7.7, - z + 0.1, z + 0.1, ground ), boards( - x - 2.5 + 0.1, - x + 0.2, z + 0.02, z + 0.95, ground ), chimney( [ - x + 3.4, - z + 0.2 ], 2.3 ), chimney( [ x - 1.6, - z - 1 ], 2.1 ), bones( { rails: [ { as: 'rail', line: [ [ - x - 2.4, ground + FLOOR, z + 0.9 ], [ - x + 0.15, ground + FLOOR, z + 0.9 ] ], high: 0.42 } ] } ) );
 
@@ -63,11 +63,14 @@ export function tiledHouse(): Skeleton {
 /** A farmer's: a kitchen, the great room, a small one, a narrow seat of boards before them; all under one round heap of straw tied down with ropes. */
 export function strawHouse( { bays = [ 2.5, 2.7, 2.3 ], deep = 2.7 }: { bays?: readonly number[]; deep?: number } = {} ): Skeleton {
 
-	const ground = 0.32, porch = 0.85, plan = hanok( bays, [ porch, deep ], [ bays.map( ( _, i ): Fill => i ? 'open' : 'wall' ), [ 'open', 'wall' ], all( bays.length, 'wall' ), [ 'wall', 'wall' ] ], { high: 2.15, post: 0.17, ground, slopes: [ 0.62, 0.5 ], out: 0.75, closing: { as: 'hips' }, up: 0, cover: 0.3 } ), x = - sum( bays ) / 2, z = ( porch + deep ) / 2;
+	// (straw has no corners: its eaves go round them)
+	const ground = 0.32, porch = 0.85, plan: FramePlan = { ...hanok( bays, [ porch, deep ], [ bays.map( ( _, i ): Fill => i ? 'open' : 'wall' ), [ 'open', 'wall' ], all( bays.length, 'wall' ), [ 'wall', 'wall' ] ], { high: 2.15, post: 0.17, ground, slopes: [ 0.84, 0.5 ], out: 0.75, closing: { as: 'hips' }, up: 0, cover: 0.3 } ), sweep: { out: - 0.34, up: 0.04, reach: 1.5 } }, x = - sum( bays ) / 2, z = ( porch + deep ) / 2;
 	// (the front wall of the rooms stands behind the seat)
 	const inner = { ...plan, inside: [ { from: [ x + bays[ 0 ], z - porch ] as Corner, to: [ - x, z - porch ] as Corner, bays: bays.slice( 1 ), fills: all( bays.length - 1, 'window' ) } ] };
-	const house = frameOf( { ...inner, fills: [ [ 'boards', ...all( bays.length - 1, 'open' ) ], ...plan.fills.slice( 1 ) ] } );
-	return together( { ...house, roofs: house.roofs.map( ( r ) => ( { ...r, of: 'straw' } ) ) }, bones( { bars: netOf( { ...plan, fills: [ all( bays.length, 'open' ), ...plan.fills.slice( 1 ) ] } ) } ), boards( x + bays[ 0 ] + 0.1, - x + 0.1, z - porch + 0.05, z + 0.12, ground ), chimney( [ - x + 1.1, - z + 0.4 ], 1.5, 0.5 ) );
+	const house = frameOf( { ...inner, fills: [ [ 'wall', ...all( bays.length - 1, 'open' ) ], ...plan.fills.slice( 1 ) ] } );
+	// (stones in mud before the clay wherever rain is blown at it)
+	const e = 0.24, apron = ( from: Corner, to: Corner, high: number ): Wall => ( { ...freeWall( from, to, high, { of: 'lane', thick: 0.26, foot: ground } ), as: 'wall' } ), stones = [ apron( [ x - e, - z - e ], [ x - e, z + 0.1 ], 1.62 ), apron( [ - x + e, z - porch ], [ - x + e, - z - e ], 1.62 ), apron( [ - x + e, - z - e ], [ x - e, - z - e ], 1.62 ), apron( [ x - e, z + 0.22 ], [ x + bays[ 0 ] - 0.12, z + 0.22 ], 0.9 ) ];
+	return together( { ...house, roofs: house.roofs.map( ( r ) => ( { ...r, of: 'straw' } ) ) }, bones( { walls: stones, bars: netOf( { ...plan, fills: [ all( bays.length, 'open' ), ...plan.fills.slice( 1 ) ] } ) } ), boards( x + bays[ 0 ] + 0.1, - x + 0.1, z - porch + 0.05, z + 0.12, ground ), chimney( [ - x + 1.1, - z + 0.4 ], 1.5, 0.5 ) );
 
 }
 /** Two such houses at right angles in a yard behind a low wall. */

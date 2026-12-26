@@ -29,7 +29,7 @@ export function paintedHouse( { wide, deep, high, at = [ 0, 0 ], turn = 0, door,
 		y = to;
 
 	}
-	return moved( together( carried( { on: box( wide, deep ), of: 'house', thick: 0.36, storeys: [ { high, opens: [ holes ] } ], head: { of: 'parapet', thick: 0.26, high: 0.24 } } ), bones( { floors: [ roofFloor( box( wide - 0.5, deep - 0.5 ), high - 0.02 ) ], panels, bars: Array.from( { length: Math.max( 2, Math.round( wide / 0.75 ) ) }, ( _, k, n = Math.max( 2, Math.round( wide / 0.75 ) ) ) => ( { as: 'beam' as const, of: 'toron', from: [ - w + ( k + 0.5 ) * wide / n, high - 0.3, d - 0.3 ] as Vec, to: [ - w + ( k + 0.5 ) * wide / n, high - 0.31, d + 0.16 ] as Vec, high: 0.1, wide: 0.1 } ) ) } ) ), [ at[ 0 ], 0, at[ 1 ] ], turn );
+	return moved( together( carried( { on: box( wide, deep ), of: 'house', thick: 0.36, storeys: [ { high, opens: [ holes ] } ], head: { of: 'parapet', thick: 0.26, high: 0.24 } } ), bones( { floors: [ roofFloor( box( wide - 0.5, deep - 0.5 ), high - 0.02 ) ], panels, bars: Array.from( { length: Math.max( 2, Math.round( wide / 0.75 ) ) }, ( _, k, n = Math.max( 2, Math.round( wide / 0.75 ) ) ) => ( { as: 'beam' as const, of: 'toron', from: [ - w + ( k + 0.5 ) * wide / n, high - 0.07, d - 0.3 ] as Vec, to: [ - w + ( k + 0.5 ) * wide / n, high - 0.08, d + 0.17 ] as Vec, high: 0.1, wide: 0.1 } ) ) } ) ), [ at[ 0 ], 0, at[ 1 ] ], turn );
 
 }
 /** A round one under straw, or flat. */
@@ -56,7 +56,7 @@ export function paintedYard(): Skeleton {
 export function granary( { radius: R = 1.05, high = 2.8, foot = 0.42, square = false, legs = 6 }: { radius?: number; high?: number; foot?: number; square?: boolean; legs?: number } = {} ): Skeleton {
 
 	const pitch = 48, eave = 0.4, stones = square ? [ - 1, 0, 1 ].flatMap( ( a ) => [ - 1, 1 ].map( ( b ): Corner => [ a * ( R - 0.18 ), b * ( R - 0.18 ) ] ) ) : circle( R - 0.2, [ 0, 0 ], legs ), top = foot + 0.14 + high;
-	const hatch = [ { ...opens( 'hatch', square ? R : 0, 0.42, 0.62 * high, 0.46 ), ring: 0.1 } ], roof = { pitch: square ? 52 : pitch, eave, rafter: 0.05, cover: 0.16 };
+	const hatch = [ { ...opens( 'hatch', square ? R : 0, 0.42, 0.42 * high, 0.46 ), ring: 0.1 } ], roof = { pitch: square ? 52 : pitch, eave, rafter: 0.05, cover: 0.16 };
 	const pot = square ? carried( { on: box( 2 * R, 2 * R ), of: 'granary', thick: 0.2, storeys: [ { high, opens: [ hatch ] } ], roof: { ...roof, closing: { as: 'hips' } } }, foot + 0.14 ) : carried( { on: { round: R }, of: 'granary', thick: 0.2, storeys: [ { high, opens: [ hatch ] } ], roof: { ...roof, closing: { as: 'cone' } } }, foot + 0.14 );
 	return together( pot, bones( { posts: [ ...stones.map( ( p, k ) => post( 'footstone', on( p, 0 ), foot + 0.02 + 0.01 * Math.sin( 3 * k ), 0.36 ) ), tipped( [ 0, top + ( R + 0.02 ) * Math.tan( roof.pitch * Math.PI / 180 ) - 0.02, 0 ], 0.6, 'knot' ) ], floors: [ { as: 'landing', of: 'bed', corners: square ? box( 2 * R + 0.16, 2 * R + 0.16 ) : circle( R + 0.08 ), holes: [], top: foot + 0.15, thick: 0.14, way: [ 1, 0, 0 ] } ] } ) );
 
@@ -68,9 +68,9 @@ export const granaries = (): Skeleton => together(
 );
 
 /** The line of a shell that stands by itself: steep and thick below, drawn in to a hole one can shut with a lid. */
-const SHELL: readonly Point[] = [ [ 1, 0 ], [ 0.985, 0.1 ], [ 0.94, 0.25 ], [ 0.855, 0.42 ], [ 0.735, 0.59 ], [ 0.575, 0.75 ], [ 0.39, 0.88 ], [ 0.2, 0.965 ], [ 0.075, 1 ] ];
-/** A house that is one shell of mud, built up by hand without a mould; arrow-shaped ribs all over it lead the rain down and are the ladder by which it is mended. Its door is shaped like a keyhole. */
-export function shellHouse( { radius: R = 3.1, high = 7.6, at = [ 0, 0 ], door = 0 }: { radius?: number; high?: number; at?: Corner; door?: number } = {} ): Skeleton {
+const SHELL: readonly Point[] = [ [ 1, 0 ], [ 0.98, 0.1 ], [ 0.93, 0.25 ], [ 0.835, 0.42 ], [ 0.7, 0.59 ], [ 0.525, 0.75 ], [ 0.345, 0.88 ], [ 0.185, 0.965 ], [ 0.09, 1 ] ];
+/** A house that is one shell of mud, built up by hand without a mould; long strokes of it all over, each like a V on its head, lead the rain down and are the ladder by which it is mended. Its door is shaped like a keyhole. */
+export function shellHouse( { radius: R = 3.1, high = 8.8, at = [ 0, 0 ], door = 0 }: { radius?: number; high?: number; at?: Corner; door?: number } = {} ): Skeleton {
 
 	const [ x, z ] = at, vault: Vault = { of: 'mud shell', as: 'dome', corners: box( 2 * R, 2 * R, at ), spring: 0, rise: high, thick: 0.02, line: SHELL.map( ( [ r, y ] ): Point => [ r * R, y * high ] ), seen: 'outside' }, a = door * Math.PI / 180, turned = ( s: Skeleton ) => moved( s, [ x, 0, z ], a );
 	// (a porch of the same mud no deeper than the wall is thick: jambs, a round head, a lip all round; within it is dark)
@@ -78,13 +78,13 @@ export function shellHouse( { radius: R = 3.1, high = 7.6, at = [ 0, 0 ], door =
 
 }
 /** A family's shells round a yard, a low wall between them. */
-export const shellYard = (): Skeleton => together( shellHouse( { radius: 3, high: 7.4, at: [ 0, 0 ] } ), shellHouse( { radius: 2.7, high: 6.4, at: [ - 6.9, - 1.6 ], door: 35 } ), shellHouse( { radius: 2.9, high: 7, at: [ 7, - 1.9 ], door: - 35 } ), shellHouse( { radius: 1.9, high: 4.2, at: [ 3.7, - 6.6 ], door: - 20 } ), shellHouse( { radius: 2.4, high: 5.6, at: [ - 4, - 8 ], door: 20 } ), fence( [ [ - 4.4, - 0.6 ], [ - 3.6, - 0.2 ], [ - 2.9, 0.1 ] ], 1.5, 0.32, 'shellwall' ), fence( [ [ 2.9, 0.1 ], [ 3.6, - 0.3 ], [ 4.3, - 0.9 ] ], 1.5, 0.32, 'shellwall' ), fence( [ [ - 9.4, - 2.6 ], [ - 10.4, 0.4 ], [ - 9.8, 3 ] ], 1.2, 0.32, 'shellwall' ) );
+export const shellYard = (): Skeleton => together( shellHouse( { radius: 3, high: 8.7, at: [ 0, 0 ] } ), shellHouse( { radius: 2.7, high: 7.5, at: [ - 6.9, - 1.6 ], door: 35 } ), shellHouse( { radius: 2.9, high: 8.2, at: [ 7, - 1.9 ], door: - 35 } ), shellHouse( { radius: 1.9, high: 5, at: [ 3.7, - 6.6 ], door: - 20 } ), shellHouse( { radius: 2.4, high: 6.6, at: [ - 4, - 8 ], door: 20 } ), fence( [ [ - 4.4, - 0.6 ], [ - 3.6, - 0.2 ], [ - 2.9, 0.1 ] ], 1.5, 0.32, 'shellwall' ), fence( [ [ 2.9, 0.1 ], [ 3.6, - 0.3 ], [ 4.3, - 0.9 ] ], 1.5, 0.32, 'shellwall' ), fence( [ [ - 9.4, - 2.6 ], [ - 10.4, 0.4 ], [ - 9.8, 3 ] ], 1.2, 0.32, 'shellwall' ) );
 
 /** The house of grass: rods bent into a dome, thatched from the ground up, a net of ropes over it, a door one crawls through under an arch of its own; a fence of poles behind. */
 export function grassHouse( { radius: R = 3.2, high = 3.1 }: { radius?: number; high?: number } = {} ): Skeleton {
 
 	const line: Point[] = [ [ 1, 0 ], [ 0.985, 0.2 ], [ 0.93, 0.42 ], [ 0.81, 0.64 ], [ 0.62, 0.82 ], [ 0.37, 0.945 ], [ 0.15, 0.992 ], [ 0, 1 ] ].map( ( [ r, y ] ): Point => [ r * R, y * high ] ), arc = ( r: number, h: number, z: number ): Vault => ( { of: 'porch', as: 'barrel', corners: [ [ r, z - 1.25 ], [ r, z ], [ - r, z ], [ - r, z - 1.25 ] ], spring: 0, rise: h, thick: 0.02, seen: 'outside' } );
-	return bones( { vaults: [ { of: 'grass', as: 'dome', corners: box( 2 * R, 2 * R ), spring: 0, rise: high, thick: 0.02, line, seen: 'outside' }, arc( 0.72, 0.95, R + 0.35 ) ], posts: [ tipped( [ 0, high - 0.02, 0 ], 0.6, 'knot' ), { of: 'mat door', foot: [ 0, 0, R + 0.3 ], head: [ 0, 0.86, R + 0.3 ], radius: 0.06, corner: false, way: [ 1, 0, 0 ] } ] } );
+	return bones( { vaults: [ { of: 'grass', as: 'dome', corners: box( 2 * R, 2 * R ), spring: 0, rise: high, thick: 0.02, line, seen: 'outside' }, arc( 0.72, 0.95, R + 0.55 ) ], posts: [ tipped( [ 0, high - 0.02, 0 ], 0.6, 'knot' ), { of: 'mat door', foot: [ 0, 0, R + 0.44 ], head: [ 0, 0.86, R + 0.44 ], radius: 0.06, corner: false, way: [ 1, 0, 0 ] } ] } );
 
 }
 /** Three of them inside a ring of poles set close together. */
@@ -96,7 +96,7 @@ export function stoneRing( { radius: R = 36, high = 9.6, thick = 4.4, arc = 78, 
 	const bow = ( r: number, from: number, to: number, y0: number, y1: number, t: number, of: string ): Wall => { const a = ( v: number ) => ( 90 - v ) * Math.PI / 180, p = ( v: number ): Vec => [ r * Math.cos( a( v ) ), y0, - R + r * Math.sin( a( v ) ) ], l = r * Math.abs( to - from ) * Math.PI / 180; return { as: 'free', of, from: p( from ), to: p( to ), thick: t, head: [ [ 0, y1 - y0 ], [ l, y1 - y0 ] ], out: [ 0, 0, 1 ], about: { at: [ 0, - R ], turn: - ( to - from ) * Math.PI / 180 } }; };
 	const end = ( v: number, r: number, t: number, h: number, of: string ) => { const a = ( 90 - v ) * Math.PI / 180, at: Corner = [ r * Math.cos( a ), - R + r * Math.sin( a ) ]; return carried( { on: { round: t / 2, at }, of, thick: t / 2 - 0.05, storeys: [ { high: h } ] } ); }, half = arc / 2, gate = 1.9;
 	const outer: Skeleton[] = ( [ [ - half, - gate ], [ gate, half ] ] as const ).map( ( [ a, b ] ) => { const low = high - 0.98, y = high - 0.38; return together( bones( { walls: [ bow( R, a, b, 0, low, thick, 'drystone' ), bow( R, a, b, low, y, thick - 0.06, 'chevron' ), bow( R, a, b, low, y, thick - 0.5, 'core' ), bow( R, a, b, y, high, thick, 'drystone head' ) ] } ), end( a === gate ? a : b, R, thick, high - 0.15, 'drystone' ) ); } );
-	return together( ...outer, bones( { walls: [ bow( R - 8.6, - half + 4, 9, 0, 0.62 * high, 1.8, 'drystone' ) ] } ), end( 9, R - 8.6, 1.8, 0.62 * high, 'drystone' ), carried( { on: { round: tower.radius, at: [ 7.6, - 7.2 ] }, of: 'tower', thick: tower.radius - 0.15, storeys: [ { high: tower.high } ] } ), bones( { floors: [ { as: 'floor', of: 'earth', corners: circle( R + 6, [ 0, - R ], 60 ), holes: [], top: 0.004, thick: 0.1, way: [ 1, 0, 0 ] } ] } ) );
+	return together( ...outer, bones( { walls: [ bow( R - 8.6, - half + 4, 9, 0, 0.42 * high, 1.8, 'drystone' ) ] } ), end( 9, R - 8.6, 1.8, 0.42 * high, 'drystone' ), carried( { on: { round: tower.radius, at: [ 7.6, - 7.2 ] }, of: 'tower', thick: tower.radius - 0.15, storeys: [ { high: tower.high } ] } ), bones( { floors: [ { as: 'floor', of: 'earth', corners: circle( R + 6, [ 0, - R ], 60 ), holes: [], top: 0.004, thick: 0.1, way: [ 1, 0, 0 ] } ] } ) );
 
 }
 /** A field of a face for whoever wants one painted alone. */
