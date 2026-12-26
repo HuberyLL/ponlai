@@ -24,8 +24,8 @@ export interface Coat extends Face {
 	edge: number;
 }
 
-/** `wide` along x and `high` along z, metres. `bare`: how much sooner than elsewhere it has come off at a place, by itself 0: at the foot of a wall, round a door. */
-export function growCoat( mesh: GrownMesh, n: Coat, wide: number, high: number, seed: number, bare: ( x: number, z: number ) => number = () => 0 ): void {
+/** `wide` along x and `high` along z, metres. `bare`: how much sooner than elsewhere it has come off at a place, by itself 0: at the foot of a wall, round a door. `past`: how far a place lies past the end of the wall, metres, less than 0 on it: a coat ends clean at an opening and under a slope. */
+export function growCoat( mesh: GrownMesh, n: Coat, wide: number, high: number, seed: number, bare: ( x: number, z: number ) => number = () => 0, past?: ( x: number, z: number ) => number ): void {
 
 	const rng = mulberry32( seed ), own = rng() * 200, { thick, waves, off, skim, edge } = n, { piece } = off, across = Math.ceil( wide / piece ) + 4, down = Math.ceil( high / piece ) + 4, x0 = - wide / 2 - 2 * piece, z0 = - high / 2 - 2 * piece;
 	// the pieces: each round its own middle, there or gone as a whole
@@ -50,6 +50,7 @@ export function growCoat( mesh: GrownMesh, n: Coat, wide: number, high: number, 
 		}
 		const w = Math.max( 0.004, 3 * off.ragged ), k = i + j * nx, rags = off.ragged * ( noise3( x / w / 3 + own, z / w / 3, 1.1 ) + 0.55 * noise3( x / w, z / w + own, 5.3 ) );
 		lost[ k ] = ( kept - gone ) / 2 + rags;
+		if ( past ) lost[ k ] = Math.max( lost[ k ], past( x, z ) );
 		// (the thin coat goes in flakes a finger wide)
 		const flakes = 0.5 * ( noise3( x / 0.034 + own, z / 0.034, 4.7 ) + 0.6 * noise3( x / 0.013, z / 0.013 + own, 8.9 ) + 0.35 * noise3( x / 0.005 + own, z / 0.005, 2.9 ) );
 		worn[ k ] = smoothstep( - 0.03, 0.03, Math.max( lost[ k ] / skim.back + 0.35 + 1.3 * noise3( x / 0.13, z / 0.13 + own, 6.1 ), 1.4 * ( noise3( x / 0.21 + own, z / 0.21, 7.3 ) + skim.share - 0.75 ) ) + 0.6 * flakes );

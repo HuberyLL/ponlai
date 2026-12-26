@@ -173,3 +173,33 @@ export function slabsOf( chain: readonly Stretch[], y: number, high: number, wid
 	return out;
 
 }
+
+/** One face of a wall as a whole: the middle of its lower edge, how long and how high it is. `past`: how far a place on it, so far along from its middle and so high over the wall's foot, lies past the wall's head or in an opening, metres; less than 0 where the wall is. */
+export interface WallFace { at: Vec; along: Vec; out: Vec; long: number; low: number; high: number; past: ( x: number, y: number ) => number }
+
+/** All the faces of a wall between two heights, the sides of its openings too, for what is laid on in one piece. */
+export function facesOf( chain: readonly Stretch[], low: number, high: number, inset = 0 ): WallFace[] {
+
+	const foot = chain[ 0 ].from[ 1 ], out: WallFace[] = [];
+	for ( const ring of ringsAt( chain.map( ( r ) => ( { ...r, holes: undefined } ) ), low, inset ) ) for ( const { from: a, to: b, run } of ring ) {
+
+		const long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), d: P2 = [ ( b[ 0 ] - a[ 0 ] ) / long, ( b[ 1 ] - a[ 1 ] ) / long ], r = chain[ run ], line = flat( r ), m = go( a, d, long / 2 ), on = ( m[ 0 ] - r.from[ 0 ] ) * line.d[ 0 ] + ( m[ 1 ] - r.from[ 2 ] ) * line.d[ 1 ], turn = d[ 0 ] * line.d[ 0 ] + d[ 1 ] * line.d[ 1 ];
+		out.push( { at: [ m[ 0 ], foot + low, m[ 1 ] ], along: [ d[ 0 ], 0, d[ 1 ] ], out: [ d[ 1 ], 0, - d[ 0 ] ], long, low, high, past: ( x, y ) => {
+
+			const s = on + turn * x;
+			let far = y - headAt( r.head, s );
+			for ( const h of r.holes ?? [] ) far = Math.max( far, Math.min( openAt( h, Math.max( h.foot, Math.min( h.head + ( h.rise ?? 0 ) + ( h.ring ?? 0 ), y ) ) ) + inset - Math.abs( s - h.at ), y - h.foot, h.head + ( h.rise ?? 0 ) + ( h.ring ?? 0 ) - y ) );
+			return far;
+
+		} } );
+
+	}
+	for ( const r of chain ) for ( const h of r.holes ?? [] ) for ( const e of [ - 1, 1 ] ) {
+
+		const { d } = flat( r ), from = Math.max( low, h.foot ), to = Math.min( high, h.head ), at = go( [ r.from[ 0 ], r.from[ 2 ] ], d, h.at + e * ( h.wide / 2 + inset ) );
+		if ( to - from > 0.05 ) out.push( { at: [ at[ 0 ], foot + from, at[ 1 ] ], along: [ e * d[ 1 ], 0, - e * d[ 0 ] ], out: [ - e * d[ 0 ], 0, - e * d[ 1 ] ], long: r.thick - 2 * inset, low: from, high: to, past: () => - 1 } );
+
+	}
+	return out;
+
+}

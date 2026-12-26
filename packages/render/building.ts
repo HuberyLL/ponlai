@@ -25,7 +25,7 @@ export type { Rgb as Colour } from './ground/Skin.ts';
 export { arc, beads, cloud, curl, disc, flower, fret, leaf, lobedPetal, pathOf, peony, peonyLeaf, petal, ring, scroll, vine } from './building/Motifs.ts';
 export { type Pane, growPane } from './building/Pane.ts';
 export { type Closing, type Corner, type Edges, type Over, type Side, edgesOf, heightOf, levelOn, onSide, outOf, reachAt, rowOn, tipOf, upTo } from './building/plan/Roof.ts';
-export { type Course, type Hole, type Stretch, courseOf, headAt, joined, openAt, slabsOf } from './building/plan/Courses.ts';
+export { type Course, type Hole, type Stretch, type WallFace, courseOf, facesOf, headAt, joined, openAt, slabsOf } from './building/plan/Courses.ts';
 export { type Rafter, raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
 export { type Bar, type Bay, type Brackets, type Fill, type FramePlan, type Skeleton, type Wall, closedAt, framed as frameOf, inBays, ring as ringOf, riseOf, together } from './building/plan/Skeleton.ts';
