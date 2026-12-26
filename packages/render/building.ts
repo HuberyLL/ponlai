@@ -5,7 +5,7 @@
 // apart from the headless one (data.ts) for the same reason: the world generator's pin must not
 // move while no building of these stands in the world.
 export { type Block, growBlock } from './building/Block.ts';
-export { Build, type Structure } from './building/Build.ts';
+export { Build, Stock, type Structure } from './building/Build.ts';
 export { type Bundle, growBundle } from './building/Bundle.ts';
 export { type Cane, growCane, sheafOf } from './building/Cane.ts';
 export { type Cloth, hangCloth } from './building/Cloth.ts';

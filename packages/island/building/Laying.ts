@@ -11,37 +11,13 @@ export const jog = ( s: Structure, far: number ) => far * ( s.rng() - 0.5 ) * 2;
 /** `a` + `b` * k + `c` * l */
 export const from = ( a: Readonly<Vec>, b: Readonly<Vec>, k: number, c: Readonly<Vec> = X, l = 0 ): Vec => [ a[ 0 ] + b[ 0 ] * k + c[ 0 ] * l, a[ 1 ] + b[ 1 ] * k + c[ 1 ] * l, a[ 2 ] + b[ 2 ] * k + c[ 2 ] * l ];
 
-/** What each name of a structure's parts was first given. */
-const FIRST = new WeakMap<Structure, Map<string, object>>();
-/** Two different parts under one name would both come out as the first of them, and nobody would see why. */
-function told( s: Structure, name: string, n: object ): void {
-
-	let names = FIRST.get( s );
-	if ( ! names ) FIRST.set( s, names = new Map() );
-	const first = names.get( name );
-	if ( first === undefined ) names.set( name, n );
-	else if ( first !== n && JSON.stringify( first ) !== JSON.stringify( n ) ) throw new Error( `two different parts are called "${ name }"` );
-
-}
-
 /** One of `variants` of a carved part, of a block, of a sheet, or of a piece of timber `long` metres long. */
-export const carved = ( s: Structure, name: string, n: Carved, variants: number ) => {
-
-	told( s, name, n );
-	return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ) );
-
-};
-export const block = ( s: Structure, name: string, n: Block, variants: number ) => {
-
-	told( s, `${ name } ${ n.size.join( ' ' ) }`, n );
-	return s.kind( name, [ ...n.size ], variants, ( mesh, own ) => growBlock( mesh, n, own ) );
-
-};
+export const carved = ( s: Structure, name: string, n: Carved, variants: number ) => s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n );
+export const block = ( s: Structure, name: string, n: Block, variants: number ) => s.kind( name, [ ...n.size ], variants, ( mesh, own ) => growBlock( mesh, n, own ), n );
 export const timber = ( s: Structure, name: string, n: Timber, variants: number, long = n.size[ 0 ] ) => {
 
 	const whole: Timber = { ...n, size: [ long, n.size[ 1 ], n.size[ 2 ] ] };
-	told( s, `${ name } ${ whole.size.join( ' ' ) }`, whole );
-	return s.kind( name, whole.size, variants, ( mesh, own ) => growTimber( mesh, whole, own ) );
+	return s.kind( name, whole.size, variants, ( mesh, own ) => growTimber( mesh, whole, own ), n );
 
 };
 export const sheet = ( s: Structure, name: string, n: ThinSheet, variants: number, size: readonly [ number, number ], laid: Laid, hole?: ( u: number, v: number ) => number ) => s.kind( name, [ ...size ], variants, ( mesh, own ) => growSheet( mesh, n, size, laid, own, hole ) );

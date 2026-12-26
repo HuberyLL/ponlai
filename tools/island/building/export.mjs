@@ -9,7 +9,9 @@
 // its tone (green: 0.5 leaves the colour as it is). A sample is one of a table's in packages/island/building.
 // A variant is that table with some numbers changed, for comparing several in one shot:
 // { "wide": { "mat.wide": 0.03 } }. What is already written for the same seed, the same code and the same
-// of those numbers its growing asked for is kept.
+// of those numbers its growing asked for is kept. A part that says which numbers it grows from ( `of` in
+// Stock.kind, Build.ts ) lies in kinds/ by itself and serves every sample that asks for the same one, so
+// that a change to how parts are laid grows none of them again; its entry in `kinds` names its `file`.
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -17,7 +19,7 @@ import zlib from 'node:zlib';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
 const { TABLES } = await import( `${ root }island/building/index.ts` );
-const { Build } = await import( `${ root }render/building.ts` );
+const { Build, Stock } = await import( `${ root }render/building.ts` );
 const { paintPart } = await import( `${ root }render/building/Paint.ts` );
 const { growGrain } = await import( `${ root }render/ground/Grain.ts` );
 const { paintBlade, paintRind } = await import( `${ root }render/vegetation/grown/Paint.ts` );
@@ -88,9 +90,93 @@ const args = process.argv.slice( 2 ), out = args.shift(), at = args.indexOf( '--
 const sheets = join( out, 'sheets' ), hash = ( ...parts ) => createHash( 'sha1' ).update( parts.join( '\n' ) ).digest( 'hex' ).slice( 0, 12 ), read = ( f ) => readFileSync( f, 'utf8' );
 const folder = ( dir ) => readdirSync( dir ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( dir, f ) );
 const grown = join( root, 'render/vegetation/grown' ), built = join( root, 'render/building' ), ground = join( root, 'render/ground' );
-// (what only its materials are made of changes no shape)
-const engine = hash( ...[ ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ) ].filter( ( f ) => ! /(Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( read ) ), brush = hash( ...[ join( built, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
+// (what only its materials are made of changes no shape, nor does the list it stands in)
+const engine = hash( ...[ ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ) ].filter( ( f ) => ! /(Build|Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( read ) ), brush = hash( ...[ join( built, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
+const stored = join( out, 'kinds' );
 mkdirSync( sheets, { recursive: true } );
+mkdirSync( stored, { recursive: true } );
+
+/** Writes arrays into a file one after another; `lay` says where each came to lie. */
+function filed( path ) {
+
+	const file = openSync( path, 'w' );
+	let end = 0;
+	const lay = ( array ) => {
+
+		writeSync( file, array );
+		end += array.byteLength;
+		return [ end - array.byteLength, array.length ];
+
+	};
+	return { lay, surfaces: ( mesh ) => Object.fromEntries( Object.entries( mesh.arrays() ).map( ( [ surface, a ] ) => [ surface, Object.fromEntries( Object.entries( a ).filter( ( [ k ] ) => k !== 'sway' ).map( ( [ k, array ] ) => [ k, lay( array ) ] ) ) ] ) ), close: () => closeSync( file ) };
+
+}
+
+/** Says so where a part has faces that are wound the wrong way round. */
+function judged( of, mesh ) {
+
+	for ( const [ surface, a ] of Object.entries( mesh.arrays() ) ) {
+
+		const share = turnedIn( a );
+		if ( share > 0.005 ) console.warn( `${ of } ${ surface }: ${ ( 100 * share ).toFixed( 1 ) } % of its vertices have only triangles that face the other way, and will be black` );
+
+	}
+
+}
+
+/** The text a part's growing hangs on: the files that hold the functions it names, and every other of the render package these take something from. A way of growing that is new leaves what the others grew as it is. */
+const growers = new Map(), shapes = folder( built ).filter( ( f ) => ! basename( f ).startsWith( 'Build' ) );
+function growerOf( grow ) {
+
+	const text = String( grow ), names = [ ...new Set( text.match( /\b(?:grow|lay|weave|hang)[A-Z]\w*(?=\()/g ) ) ].sort(), key = names.join();
+	if ( ! growers.has( key ) ) {
+
+		const files = new Set( names.map( ( name ) => shapes.find( ( f ) => new RegExp( `^export function ${ name }\\(`, 'm' ).test( read( f ) ) ) ) );
+		if ( files.size === 0 || files.has( undefined ) ) throw new Error( `no file of ${ built } grows a part by '${ text }'` );
+		for ( const f of files ) for ( const [ , to ] of read( f ).matchAll( /^import (?!type )[^;]*from '(\.[^']+\.ts)'/gm ) ) files.add( join( dirname( f ), to ) );
+		growers.set( key, hash( ...[ ...files ].sort().map( read ) ) );
+
+	}
+	return hash( growers.get( key ), text );
+
+}
+
+/** A stock whose parts outlast the run. */
+class Store extends Stock {
+
+	grownNow = 0;
+
+	grown( name, grow, numbers ) {
+
+		if ( ! numbers ) return super.grown( name, grow );
+		const key = hash( growerOf( grow ), name, numbers ), about = join( stored, `${ key }.json` ), again = () => super.grown( name, grow );
+		if ( ! existsSync( about ) ) {
+
+			// (whole or not at all: several exports may run at once)
+			const { mesh } = again(), part = `${ key }.${ process.pid }`, to = filed( join( stored, `${ part }.bin` ) ), surfaces = to.surfaces( mesh );
+			to.close();
+			judged( name, mesh );
+			writeFileSync( join( stored, `${ part }.json` ), JSON.stringify( { name, surfaces } ) );
+			renameSync( join( stored, `${ part }.bin` ), join( stored, `${ key }.bin` ) );
+			renameSync( join( stored, `${ part }.json` ), about );
+			this.grownNow ++;
+
+		}
+		// (few ask for the mesh itself; it is grown anew for them, and a large building need not hold all its parts)
+		let one;
+		return { file: `kinds/${ key }.bin`, surfaces: JSON.parse( read( about ) ).surfaces, get mesh() {
+
+			return ( one ??= again() ).mesh;
+
+		}, get about() {
+
+			return ( one ??= again() ).about;
+
+		} };
+
+	}
+
+}
 
 /** The file a sample is laid in, and every other of this folder that one takes something from, near or far. */
 const tables = join( root, 'island/building' ), every = readdirSync( tables, { recursive: true } ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( tables, f ) );
@@ -158,33 +244,26 @@ for ( const want of new Set( args ) ) {
 		continue;
 
 	}
-	const build = new Build(), asked = new Set();
+	const stock = new Store(), build = new Build( stock ), asked = new Set();
 	table.samples[ name ]( build, new Proxy( numbers, { get: ( of, k ) => {
 
 		if ( typeof k === 'string' ) asked.add( k );
 		return of[ k ];
 
 	} } ), Number( seed ) );
-	const reads = [ ...asked ].filter( ( k ) => k !== 'materials' ).sort(), used = new Set( build.stock.kinds.flatMap( ( { mesh } ) => Object.keys( mesh.arrays() ) ) );
+	const reads = [ ...asked ].filter( ( k ) => k !== 'materials' ).sort(), used = new Set( stock.kinds.flatMap( ( k ) => Object.keys( k.surfaces ?? k.mesh.arrays() ) ) );
 	for ( const k of used ) if ( ! ( k in made ) ) throw new Error( `${ want } has a surface '${ k }' that its table's materials do not name` );
 	mkdirSync( dir, { recursive: true } );
-	const file = openSync( join( dir, 'parts.bin' ), 'w' );
-	let end = 0;
-	const lay = ( array ) => {
+	const own = filed( join( dir, 'parts.bin' ) ), kinds = stock.kinds.map( ( k ) => {
 
-		writeSync( file, array );
-		end += array.byteLength;
-		return [ end - array.byteLength, array.length ];
+		if ( k.file ) return { part: k.part, file: k.file, surfaces: k.surfaces };
+		judged( `${ want } ${ k.part }`, k.mesh );
+		return { part: k.part, surfaces: own.surfaces( k.mesh ) };
 
-	};
-	const worst = new Map();
-	for ( const { part, mesh } of build.stock.kinds ) for ( const [ surface, a ] of Object.entries( mesh.arrays() ) ) worst.set( `${ part } ${ surface }`, Math.max( worst.get( `${ part } ${ surface }` ) ?? 0, turnedIn( a ) ) );
-	for ( const [ of, share ] of worst ) if ( share > 0.005 ) console.warn( `${ want } ${ of }: ${ ( 100 * share ).toFixed( 1 ) } % of its vertices have only triangles that face the other way, and will be black` );
-	const kinds = build.stock.kinds.map( ( { part, mesh } ) => ( { part, surfaces: Object.fromEntries( Object.entries( mesh.arrays() ).map( ( [ surface, a ] ) => [ surface, Object.fromEntries( Object.entries( a ).filter( ( [ k ] ) => k !== 'sway' ).map( ( [ k, array ] ) => [ k, lay( array ) ] ) ) ] ) ) } ) );
-	const lines = lay( build.array() );
-	closeSync( file );
+	} ), lines = own.lay( build.array() );
+	own.close();
 	const triangles = kinds.reduce( ( sum, k ) => sum + Object.values( k.surfaces ).reduce( ( a, s ) => a + s.index[ 1 ] / 3, 0 ), 0 );
 	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), reads, stamp: stampOf( reads ), kinds, lines, materials, sheets: painted } ) );
-	console.log( `${ want } ${ build.lines.length } lines of ${ kinds.length } parts, ${ Math.round( triangles / 1000 ) }k triangles, ${ Math.round( performance.now() - t0 ) } ms` );
+	console.log( `${ want } ${ build.lines.length } lines of ${ kinds.length } parts, ${ stock.grownNow + kinds.filter( ( k ) => ! k.file ).length } of them grown now, ${ Math.round( triangles / 1000 ) }k triangles, ${ Math.round( performance.now() - t0 ) } ms` );
 
 }

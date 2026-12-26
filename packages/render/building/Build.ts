@@ -36,24 +36,41 @@ export const LINE = 15;
 /** Grows one part into a mesh. */
 export type Grow = ( mesh: GrownMesh, seed: number ) => unknown;
 
+/** `about`: what its growing found out about it and others may ask, such as where a log's skin lies */
+export interface Kept { mesh: GrownMesh; about: unknown }
+
 export class Stock {
 
-	/** `about`: what its growing found out about it and others may ask, such as where a log's skin lies */
-	readonly kinds: Array<{ part: string; mesh: GrownMesh; about: unknown }> = [];
+	readonly kinds: Array<{ part: string } & Kept> = [];
 	private readonly known = new Map<string, number>();
+	private readonly told = new WeakMap<object, string>();
 
-	/** The number of the `which`-th part of that form, grown the first time it is asked for. The seed it grows from is that of its name alone, so the same part comes out of every building. */
-	kind( part: string, form: ReadonlyArray<number | string>, which: number, grow: Grow ): number {
+	/**
+	 * The number of the `which`-th part of that form, grown the first time it is asked for. The seed it grows from is that of its name alone, so the same part comes out of every building.
+	 * `of`: the numbers it grows from, where these and its name are all that its growing knows. Two parts of one name and different numbers are then two parts, and one that was grown before may be kept.
+	 */
+	kind( part: string, form: ReadonlyArray<number | string>, which: number, grow: Grow, of?: object ): number {
 
-		const name = [ part, ...form.map( ( f ) => typeof f === 'number' ? Math.round( f * 1e4 ) / 1e4 : f ), which ].join( ' ' );
-		let k = this.known.get( name );
-		if ( k === undefined ) {
-
-			const mesh = new GrownMesh(), about = grow( mesh, seedOf( name ) );
-			this.known.set( name, k = this.kinds.push( { part, mesh, about } ) - 1 );
-
-		}
+		const name = [ part, ...form.map( ( f ) => typeof f === 'number' ? Math.round( f * 1e4 ) / 1e4 : f ), which ].join( ' ' ), numbers = of && this.numbersOf( of ), whole = numbers ? `${ name } ${ seedOf( numbers ) }` : name;
+		let k = this.known.get( whole );
+		if ( k === undefined ) this.known.set( whole, k = this.kinds.push( Object.assign( this.grown( name, grow, numbers ), { part } ) ) - 1 );
 		return k;
+
+	}
+
+	/** Grows it. A stock that keeps its parts from one run to the next looks here first ( tools/island/building/export.mjs ). */
+	protected grown( name: string, grow: Grow, _numbers?: string ): Kept {
+
+		const mesh = new GrownMesh();
+		return { mesh, about: grow( mesh, seedOf( name ) ) };
+
+	}
+
+	private numbersOf( of: object ): string {
+
+		let text = this.told.get( of );
+		if ( text === undefined ) this.told.set( of, text = JSON.stringify( of ) );
+		return text;
 
 	}
 
@@ -128,10 +145,10 @@ export class Structure {
 
 	}
 
-	/** One of `variants` of a form, each as likely as the next. */
-	kind( part: string, form: ReadonlyArray<number | string>, variants: number, grow: Grow ): number {
+	/** One of `variants` of a form, each as likely as the next. `of`: see Stock. */
+	kind( part: string, form: ReadonlyArray<number | string>, variants: number, grow: Grow, of?: object ): number {
 
-		return this.build.stock.kind( part, form, Math.floor( this.rng() * variants ), grow );
+		return this.build.stock.kind( part, form, Math.floor( this.rng() * variants ), grow, of );
 
 	}
 
