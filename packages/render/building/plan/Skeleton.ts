@@ -15,11 +15,14 @@
 // floor reaches out, or a jetty where the next frame does. Frames that stand in one another, the inner one
 // higher, are a hall with two eaves ( together ).
 import { type Vec, along, cross, UP } from '../../vegetation/grown/Axis.ts';
+import type { Weathering } from './Buttress.ts';
+import type { Banding, Corbelled, Opened } from './Carried.ts';
 import { type Hole } from './Courses.ts';
 import { type Front } from './Front.ts';
 import { type Ascent, terraced, widened } from './Terraces.ts';
 import { type Closing, type Corner, type Rise, type Side, type Sweep, heightOf, meeting, onSide, outOf, reachAt, roofOver } from './Roof.ts';
 import type { Vault } from './Vaults.ts';
+import type { Winding } from './Winding.ts';
 
 /** What stands between two posts: a wall, leaves of a door, a window over a low wall, a door of boards, a seat with a rail, nothing. */
 export type Fill = 'wall' | 'leaves' | 'window' | 'boards' | 'seat' | 'open';
@@ -29,15 +32,15 @@ interface Named { of?: string }
 /** `hangs`: nothing is under its foot. `wide`: a post that is not as broad as it is deep, half its size along `way` and across it; `radius` is then its larger half. */
 export interface Post extends Named { foot: Vec; head: Vec; radius: number; corner: boolean; hangs?: boolean; wide?: readonly [ number, number ]; way?: Vec }
 /** Something long that lies or leans: a tie between two posts, a beam across the house, a post that stands on a beam, a purlin, the rafter of a hip. */
-export interface Bar extends Named { as: 'tie' | 'beam' | 'strut' | 'purlin' | 'hip'; from: Vec; to: Vec; high: number; wide: number; round?: boolean }
+export interface Bar extends Named { as: 'tie' | 'beam' | 'strut' | 'purlin' | 'hip'; from: Vec; to: Vec; high: number; wide: number; round?: boolean; /** it is grown or cut in a curve: so far its middle lies off the straight line, upward, or away from `off` */ bow?: number; off?: Vec }
 /** A set of brackets on a post's head, on a corner's or on the tie between two: where its foot stands, the ways it reaches out, how high it is, how far it reaches in how many steps, and how thick the purlin on it is. */
 export interface Brackets { on: 'post' | 'corner' | 'tie'; at: Vec; out: Vec[]; high: number; reach: number; steps: number; purlin: number }
 /** The opening between two posts: from the one axis to the other at the floor, how high it is under the tie, the way out. */
 export interface Bay { fill: Exclude<Fill, 'wall'>; from: Vec; to: Vec; high: number; out: Vec; post: number; sill: number }
 /** A wall in one piece, with what it leaves open besides the bays ( `pediment`: over a short side of a roof with both hips and gables; `frieze`: the thin one between two sets of brackets; `parapet`: a gable that goes up past the roof and shuts it in; `free`: one that stands by itself, its head open to the rain ), along the line of its middle, from its foot to its head: how high that is so far along. */
-export interface Wall extends Named { as: 'wall' | 'gable' | 'pediment' | 'frieze' | 'parapet' | 'free'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[]; /** it runs in a curve ( Courses.ts ) */ about?: { at: readonly [ number, number ]; turn: number } }
+export interface Wall extends Named { as: 'wall' | 'gable' | 'pediment' | 'frieze' | 'parapet' | 'free'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[]; /** it runs in a curve ( Courses.ts ) */ about?: { at: readonly [ number, number ]; turn: number }; /** where along it posts stand that carry, if it is a frame */ posts?: readonly number[] }
 /** A floor over a storey, a landing of a stair or a flat roof: its outline, what is left out of it for a stair or a court, how high its upper side lies, how thick all of it is, and the way the joists or the ribs under it run. */
-export interface Floor extends Named { as: 'floor' | 'landing' | 'roof'; corners: Corner[]; holes: Corner[][]; top: number; thick: number; way: Vec }
+export interface Floor extends Named { as: 'floor' | 'landing' | 'roof'; corners: Corner[]; holes: Corner[][]; top: number; thick: number; way: Vec; /** the ring of the walls it lies on, where it goes out over them */ over?: Corner[] }
 /** A straight run of steps: from the middle of the lowest one's foot to the middle of the edge it comes up to, how wide it is, how many times one steps up. `open`: there is air under it. Several with landings between them are a stair. */
 export interface Flight extends Named { from: Vec; to: Vec; wide: number; count: number; open: boolean }
 /** What keeps one from falling, along a line and so high over it: something one sees through, a wall breast-high, or one with gaps to shoot from. */
@@ -45,10 +48,10 @@ export interface Rail extends Named { as: 'rail' | 'parapet' | 'battlement'; lin
 /** The raised ground a house stands on, and the steps up to it: where they begin at its edge, how wide they are, how many. */
 export interface Ground extends Named { corners: Corner[]; foot: number; high: number; /** its faces swell and draw in */ moulded?: boolean }
 export interface Steps { at: Vec; out: Vec; wide: number; high: number; count: number; tread: number }
-export interface Roof { sides: Side[]; closing: Closing[ 'as' ]; /** how far in each purlin lies, the outermost first */ purlins: number[]; /** how thick a rafter is, and all that lies on the purlins, metres */ rafter: number; thick: number }
-export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[]; floors: Floor[]; flights: Flight[]; rails: Rail[]; vaults: Vault[]; fronts: Front[] }
+export interface Roof extends Named { sides: Side[]; closing: Closing[ 'as' ]; /** how far in each purlin lies, the outermost first */ purlins: number[]; /** how thick a rafter is, and all that lies on the purlins, metres */ rafter: number; thick: number }
+export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[]; floors: Floor[]; flights: Flight[]; rails: Rail[]; vaults: Vault[]; fronts: Front[]; openings: Opened[]; windings: Winding[]; slopes: Weathering[]; corbels: Corbelled[]; bands: Banding[] }
 /** A skeleton of some of these: whoever plans a house in another way than a frame's begins here. */
-export const bones = ( some: Partial<Skeleton> = {} ): Skeleton => ( { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [], floors: [], flights: [], rails: [], vaults: [], fronts: [], ...some } );
+export const bones = ( some: Partial<Skeleton> = {} ): Skeleton => ( { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [], floors: [], flights: [], rails: [], vaults: [], fronts: [], openings: [], windings: [], slopes: [], corbels: [], bands: [], ...some } );
 
 /** A frame that is closed by a floor: how far it reaches out over the posts, how thick it is, how high the rail round it. */
 export interface Decked { as: 'floor'; out: number; thick: number; rail?: number }
@@ -115,7 +118,7 @@ export function riseOf( { steps, eave: { out, flatter }, brackets }: Pick<FrameP
 
 /** The head of a gable that goes up past the roof, from the front to the back: `line`: over the roof everywhere by the same; `steps`: level, in so many steps up to the middle; `bow`: a round one in the middle, `wide` of the whole, that swings down to low shoulders. */
 export type Past = { as: 'line'; high: number } | { as: 'steps'; high: number; steps: number } | { as: 'bow'; high: number; wide: number };
-function headPast( past: Past, whole: number, roof: ( p: number ) => number ): Array<readonly [ number, number ]> {
+export function headPast( past: Past, whole: number, roof: ( p: number ) => number ): Array<readonly [ number, number ]> {
 
 	const { high } = past, m = 2 * Math.ceil( whole / 0.2 );
 	if ( past.as === 'steps' ) {

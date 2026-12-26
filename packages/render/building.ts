@@ -31,6 +31,8 @@ export { type Arc, type Arch, type ArchShape, type Voussoir, arcsOf, outlineOf, 
 export { type Area, type Oblong, type Piece, type Setting, type Spot, boundsOf, crossingsAt, lessBy, linesOver, oblongsOf, setOut, turnedTo, within } from './building/plan/Areas.ts';
 export { inEach, like, walledIn } from './building/plan/Boxes.ts';
 export { type Braced, type Weathering, buttress, flying } from './building/plan/Buttress.ts';
+export { type Brace, type Field, type Pattern, type Stick, framedWall } from './building/plan/Framing.ts';
+export { type Banding, type Carried, type Corbelled, type Opened, type Opens, type Roofing, box, carried, evenly, headed, moveOut, roofing } from './building/plan/Carried.ts';
 export { type Corbel, corbelsAt, crenelled, lengthOf, machicolated, onOutline } from './building/plan/Corbels.ts';
 export { type Hole, type Outline, type Placed as Laying, type Stretch, type WallFace, alongRun, battled, cornersOf, courseOf, endOf, facesOf, headAt, headsOf, joined, longOf, outlinesAt, roundRun, shifted, slabsOf } from './building/plan/Courses.ts';
 export { type Face as WallSide, facesOfWalls } from './building/plan/Faces.ts';
@@ -41,6 +43,7 @@ export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, tra
 export { type Bar, type Bay, type Brackets, type Fill, type Flight, type Floor, type FramePlan, type Post, type Rail, type Roof, type Skeleton, type Wall, bones, closedAt, framed as frameOf, inBays, married, rectangle, ring as ringOf, stacked, together } from './building/plan/Skeleton.ts';
 export { type Climb, type StairPlan, climbOf, stairs } from './building/plan/Stairs.ts';
 export { type Ascent, type Tier, terraced, widened } from './building/plan/Terraces.ts';
+export { type TrussKind, type TrussPlan } from './building/plan/Trusses.ts';
 export { type Winder, type Winding, winding, windingTo } from './building/plan/Winding.ts';
 export { type FaceStone, type Patch, type Rib, type Shell, type Vault, curveOf, stonesOn, vaultOf } from './building/plan/Vaults.ts';
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './building/Pipe.ts';
