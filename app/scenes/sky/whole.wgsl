@@ -22,7 +22,10 @@ struct Stand {
 @group( 0 ) @binding( 30 ) var<uniform> S: Stand;
 @group( 0 ) @binding( 31 ) var front: texture_2d<f32>;		// the clouds of this picture: their light, and what is left of what stands behind
 @group( 0 ) @binding( 32 ) var front_far: texture_2d<f32>;	// km, how far they are; how much they hide
+@group( 0 ) @binding( 46 ) var front_kept: texture_2d<f32>;	// by colour, how much is left of the clear air's own light
+override LIVE: bool = false;								// whether these come from the live clouds: then they tell how far times how much; the slow ones know of no `kept`, and their light takes away what their shade does to the clear air's
 @group( 0 ) @binding( 33 ) var round_: texture_2d<f32>;		// the clouds of the whole sky, finest at the horizon
+@group( 0 ) @binding( 47 ) var round_kept: texture_2d<f32>;
 @group( 0 ) @binding( 34 ) var waves: texture_2d<f32>;		// slopes: the wide square, and in z w the fine one
 @group( 0 ) @binding( 35 ) var around: sampler;
 @group( 0 ) @binding( 36 ) var<storage, read_write> whole: array<vec4f>;	// the light; w: 1 where there is sky
@@ -136,13 +139,23 @@ fn mirrors( c: f32 ) -> f32 {
 
 fn behind( d: vec3f ) -> vec3f { return textureSampleLevel( world, smooth_, round_at( vec3f( d.xy, max( d.z, 0.0 ) ) ), 0.0 ).xyz; }
 
-fn clouds_all_round( d: vec3f ) -> vec4f { return textureSampleLevel( round_, smooth_, vec2f( atan2( d.y, d.x ) / TAU, sqrt( asin( clamp( d.z, 0.0, 1.0 ) ) / ( 0.5 * PI ) ) ), 0.0 ); }
+// The clouds one way; what is left of the light beyond the air, and of the clear air's own.
+struct Clouds { light: vec3f, left: f32, kept: vec3f };
+fn clouds_all_round( d: vec3f ) -> Clouds {
+
+	let uv = vec2f( atan2( d.y, d.x ) / TAU, sqrt( asin( clamp( d.z, 0.0, 1.0 ) ) / ( 0.5 * PI ) ) );
+	let c = textureSampleLevel( round_, smooth_, uv, 0.0 );
+	var kept = vec3f( c.w );
+	if ( LIVE ) { kept = textureSampleLevel( round_kept, smooth_, uv, 0.0 ).xyz; }
+	return Clouds( c.xyz, c.w, kept );
+
+}
 
 // What the whole sky shows one way, clouds and all.
 fn dome( d: vec3f ) -> vec3f {
 
 	let c = clouds_all_round( d );
-	return c.xyz + c.w * ( behind( d ) + textureSampleLevel( mirror, smooth_, dome_at( d ), 0.0 ).xyz );
+	return c.light + c.kept * behind( d ) + c.left * textureSampleLevel( mirror, smooth_, dome_at( d ), 0.0 ).xyz;
 
 }
 
@@ -163,9 +176,9 @@ fn stand_free() {
 
 	for ( var k = 0u; k < 64u; k ++ ) {
 
-		moon += clouds_all_round( over_round( S.moon.xyz, S.moon.w, k ) ).w / 64.0;
+		moon += clouds_all_round( over_round( S.moon.xyz, S.moon.w, k ) ).left / 64.0;
 		let d = over_round( V.sun.xyz, FACE, k );
-		if ( meets_sea( V.eye.xyz, d ) > 1e8 && meets_land( V.eye.xyz, d ) < 0.0 ) { sun += clouds_all_round( d ).w / 64.0 * vec4f( d, 1.0 ); }
+		if ( meets_sea( V.eye.xyz, d ) > 1e8 && meets_land( V.eye.xyz, d ) < 0.0 ) { sun += clouds_all_round( d ).left / 64.0 * vec4f( d, 1.0 ); }
 
 	}
 	seen_out[ 0 ] = moon;
@@ -180,7 +193,7 @@ fn stand_free() {
 		let u = ( f32( k ) + 0.5 ) / 1024.0;
 		let d = vec3f( sqrt( u ) * cis( f32( k ) * 2.399963 ), sqrt( 1.0 - u ) );
 		let c = clouds_all_round( d );
-		down += PI / 1024.0 * ( c.xyz + c.w * ( behind( d ) + textureSampleLevel( aglow, smooth_, dome_at( d ), 0.0 ).xyz ) );
+		down += PI / 1024.0 * ( c.light + c.kept * behind( d ) + c.left * textureSampleLevel( aglow, smooth_, dome_at( d ), 0.0 ).xyz );
 
 	}
 	seen_out[ 5 ] = down.x;
@@ -198,7 +211,7 @@ fn sky_alone( @builtin( global_invocation_id ) g: vec3u ) {
 	let d = way( vec2f( g.xy ) + 0.5 );
 	if ( d.z <= 0.0 ) { return; }
 	let c = clouds_all_round( d );
-	var l = held( d ) * ( c.xyz + c.w * behind( d ) ) + c.w * textureSampleLevel( mirror, smooth_, dome_at( d ), 0.0 ).xyz;
+	var l = held( d ) * ( c.light + c.kept * behind( d ) ) + c.left * textureSampleLevel( mirror, smooth_, dome_at( d ), 0.0 ).xyz;
 	if ( seen[ 1 ] > 0.0 ) { l += S.ring.z * sunlight( V.eye.z ) * seen[ 1 ] * astray( apart( d, normalize( vec3f( seen[ 2 ], seen[ 3 ], seen[ 4 ] ) ) ) ); }
 	whole[ g.y * S.size.x + g.x ] = vec4f( l, 1.0 );
 
@@ -333,7 +346,14 @@ fn put_together( @builtin( global_invocation_id ) g: vec3u ) {
 		let side = sides[ select( 0u, 1u, wet < 1e8 ) ];
 		let e = way( vec2f( side ) + within_ );
 		let clouds = textureLoad( front, side, 0 );
-		let there = textureLoad( front_far, side, 0 ).xy;
+		var there = textureLoad( front_far, side, 0 ).xy;
+		var kept = vec3f( clouds.w );
+		if ( LIVE ) {
+
+			there.x /= max( there.y, 1e-6 );
+			kept = textureLoad( front_kept, side, 0 ).xyz;
+
+		}
 		let far = select( 140000.0, there.x * 1000.0, there.y > 0.001 );
 		let dry = meets_land( o, d );
 		let stop = select( wet, min( dry, wet ), dry > 0.0 );
@@ -343,7 +363,7 @@ fn put_together( @builtin( global_invocation_id ) g: vec3u ) {
 		if ( dry < 0.0 ) { sum += vec4f( S.ring.w * textureLoad( bolt, g.xy, 0 ).xyz, 0.0 ); }
 		if ( stop > 1e8 ) {
 
-			var l = h * ( clouds.xyz + clouds.w * behind( e ) ) + clouds.w * textureLoad( heaven, g.xy, 0 ).xyz + rings( o, d, far, 1.0 - clouds.w, side );
+			var l = h * ( clouds.xyz + kept * behind( e ) ) + clouds.w * textureLoad( heaven, g.xy, 0 ).xyz + rings( o, d, far, 1.0 - clouds.w, side );
 			if ( apart( d, V.sun.xyz ) < FACE ) { l += clouds.w * SHINES * shines; }
 			sum += vec4f( l, 1.0 );
 			continue;
@@ -355,10 +375,11 @@ fn put_together( @builtin( global_invocation_id ) g: vec3u ) {
 		var l: vec3f;
 		var air: vec3f;
 		if ( stop < wet ) { l = h * land_light( p ); air = air_before( o, d, stop ); } else { l = sea_light( o, d, p, stop ); air = textureSampleLevel( air_light, smooth_, u, 0.0 ).xyz; }
-		l = h * air + textureSampleLevel( air_left, smooth_, u, 0.0 ).xyz * l;
+		l *= textureSampleLevel( air_left, smooth_, u, 0.0 ).xyz;
 
-		// land and clouds are ordered by which is nearer. What a look brings holds the shade in the air behind the land too, so it does not go before it
-		if ( stop < wet && far > stop ) { sum += vec4f( l, 0.0 ); } else { sum += vec4f( h * clouds.xyz + clouds.w * l, 0.0 ); }
+		// land and clouds are ordered by which is nearer. What hides little on the way to the sea is rain, which stands all along it: then the land is nearer than most of it.
+		// What a look brings holds the shade in the air behind the land too, so it does not go before it
+		if ( stop < wet && ( far > stop || clouds.w > 0.3 ) ) { sum += vec4f( h * air + l, 0.0 ); } else { sum += vec4f( h * ( clouds.xyz + select( kept, vec3f( clouds.w ), stop < wet ) * air ) + clouds.w * l, 0.0 ); }
 
 	}
 

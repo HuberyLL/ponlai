@@ -34,7 +34,7 @@ if ( query.get( 'scene' ) === 'detail' ) {
 
 	// (the new sky draws a frame of its own)
 	const { startSky } = await import( './scenes/sky/SkyPage.ts' );
-	await startSky( query.get( 'place' ) ?? '' );
+	await startSky( query.get( 'place' ) ?? '', query.has( 'live' ) ? new URLSearchParams( location.search ) : null );
 
 } else {
 

@@ -543,7 +543,12 @@ the island's or the game's.
     without the render pipeline that runs, so none of the options below or above apply to it. `place`
     is the address of the file server it reads the grown clouds from and sends its pictures back to;
     the grown clouds themselves are not in the repository. The page waits for a tool to ask for
-    pictures through `window.__SKY__.shoot( job )` (`app/scenes/sky/SkyPage.ts`).
+    pictures through `window.__SKY__.shoot( job )` (`app/scenes/sky/SkyPage.ts`). With `live` it
+    shows the sky as it goes on (`packages/render/heavens/LiveSky.ts`): a drag turns the camera, the
+    wheel brings things nearer, the space bar stops the time. `seed`, `hour`, `pace` (seconds of the
+    clouds' own in one of the scene's), `takes` (s that a weather takes to come over) and `weathers`,
+    each from which second on (`fair;12:storm`), say which sky; `wide` and `high` (px), `way`, `up`
+    and `fov` (degrees) how it is seen; `timed` tells how long the graphics card works at each pass.
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values.
 - The page mounts the same handles as the island's page, on the same pages: `window.__PONLAI__`
