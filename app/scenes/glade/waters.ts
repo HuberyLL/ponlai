@@ -32,9 +32,11 @@ export const BROOK: BrookKind = {
 	cell: 0.035, small: 0.0175,
 	// (its own short waves are the ripples: here the water moves by its weight alone, for by an upright stone a single layer's pressure makes currents out of nothing)
 	shore: { dt: 1 / 240, rough: 0.035, shallow: 1e9, sweeps: 0, steepest: 1.5, squeezed: 1, calms: 0.004, falls: {} },
-	foam: { yields: 0.05, rise: 1.2, smallest: 0.02, largest: 1.1, lean: 0.1, long: 1.4, streak: 4, pace: 0.5, subs: 3, weak: 1.5, burst: 2.2, thin: 5, grain: 0.03, spread: 0.35, full: 0.006, sharp: 1, keep: 0, swept: 2, calm: 1.6, boil: 0.7, press: 0.0002, skin: 2e-6, rides: 3, slip: 0.2 },
+	foam: { yields: 0.05, rise: 1.2, smallest: 0.02, largest: 1.1, lean: 0.1, long: 1.4, streak: 4, pace: 0.5, subs: 3, weak: 1.5, burst: 2.2, thin: 5, grain: 0.03, spread: 0.35, full: 0.006, sharp: 1, keep: 0, swept: 2, calm: 1.6, boil: 0.7, press: 0.0002, skin: 2e-6, rides: 3, slip: 0.2, sheds: 1 },
 	carry: { lip: 0.5, film: 20, damp: 600, air: 0.4, dry: 0.0008, ragged: 0.01, beats: 3e-6, spats: 0.08, holds: 0.5, gouts: 1, spills: 4 },
-	ripples: { drips: 0.3 },
+	// (what comes down sends out waves; left alone they stood in rings all over the stream and cut its bed to strips. The whirls of a stream wear them out within a few lengths, and stir its surface themselves,
+	// without any order)
+	ripples: { drips: 0.3, rubs: 1, heaves: 2 },
 	breath: { veil: 8e-5 },
 };
 
@@ -66,7 +68,7 @@ export const GREAT: Partial<Record<WaterName, Great>> = {
 	// Great falls into a lagoon: its water is salt, so foam lasts longer there; the bubbles go deep and keep coming up long after, far and wide, so that the foam lies on the water and is no heap of all
 	// the air that went down; and of drops, air and mist there is more. (These numbers hold for falls that have run for long: in their first seconds everything looks too little.)
 	chalk: {
-		kind: { shore: { falls: { parcel: 8e-7, size: 0.0057, far: 35 } }, foam: { rise: 0.6, burst: 1.2, slip: 0, sheds: 1 }, carry: { beats: 9e-6 }, ripples: LAPS },
+		kind: { shore: { falls: { parcel: 8e-7, size: 0.0057, far: 35 } }, foam: { rise: 0.6, burst: 1.2, slip: 0 }, carry: { beats: 9e-6 }, ripples: LAPS },
 		breeze: { wind: 4, age: 3, ripple: 0.1, gain: 0.45, gust: 0.35, patch: 30 },
 		look: { ...LOOK, cover: { ...LOOK.cover, bulk: 110 } },
 	},

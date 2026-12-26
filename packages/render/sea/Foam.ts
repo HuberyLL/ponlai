@@ -70,6 +70,8 @@ export class Foam implements FoamField {
 	readonly sides: GpuBuffer;
 	/** how far the water has come, twice (grain.wgsl) */
 	ways: GpuBuffer;
+	/** how high the whirls of the stirred water hold its surface, metres; made when it is first asked for */
+	private raised?: GpuBuffer;
 	/** how deep the water is, and was a step ago; one value for all the open sea */
 	deep: GpuBuffer;
 	before: GpuBuffer;
@@ -108,7 +110,7 @@ export class Foam implements FoamField {
 
 	private numbers( dt: number, time: number, since: number ): Block {
 
-		return { cells: this.cells, cell: this.cell, dt, corner: this.corner, time, since, ...this.look, band: this.band };
+		return { cells: this.cells, cell: this.cell, dt, corner: this.corner, time, since, ...this.look, rides: this.boils.rides || 1, band: this.band };
 
 	}
 
@@ -147,6 +149,16 @@ export class Foam implements FoamField {
 
 	}
 
+	/** How high the whirls hold the surface now; asked for once a step, after it. */
+	heads( work: Work ): GpuBuffer {
+
+		if ( ! this.boils.rides ) throw new Error( 'sea: only the whirls of water that carries its foam\'s grain along ( `rides` ) raise its surface' );
+		this.raised ??= this.kernels.kit.buffer( 'heads of the whirls', this.cells[ 0 ] * this.cells[ 1 ] * 4 );
+		work.run( this.kernels.kernel( 'foam.wgsl', 'heave' ), { P: this.numbers( 0, this.time, 0 ), last: this.state, boils: this.all, deep: this.deep, ways: this.ways, heads: this.raised }, this.cells[ 0 ] / 8, this.cells[ 1 ] / 8 );
+		return this.raised;
+
+	}
+
 	/** Lays foam that is there from the start. */
 	lay( state: Float32Array ): void {
 
@@ -156,7 +168,7 @@ export class Foam implements FoamField {
 
 	destroy(): void {
 
-		for ( const b of [ this.state, this.spare, this.flow, this.sides, this.ways, this.spareWays, this.all, this.deep, this.before, ...this.tiles.map( ( t ) => t.v ) ] ) b?.destroy();
+		for ( const b of [ this.state, this.spare, this.flow, this.sides, this.ways, this.spareWays, this.all, this.deep, this.before, this.raised, ...this.tiles.map( ( t ) => t.v ) ] ) b?.destroy();
 
 	}
 

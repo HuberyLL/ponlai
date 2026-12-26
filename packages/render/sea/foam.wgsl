@@ -36,6 +36,7 @@ struct Foam {
 	drags: f32,			// how much air a sheet of water holds, in its own depths, once it is stirred harder than its weight can keep it whole
 	since: f32,			// how long before the step's end this part of it is, s: what is here at the end was that much upstream
 	sheds: f32,			// 1: water that comes off bare ground is new and brings no foam, and none is thrown up there; 0: it holds what the water beside it holds, as the film does that runs back down a beach
+	rides: f32,			// how long a journey of the water is told of ( grain.wgsl ), s
 	band: array<vec4f, 4>,	// the boils by size, the largest first: the side of a tile, the size in its middle, its share of the strength, how much longer they are than broad
 };
 
@@ -47,6 +48,8 @@ struct Foam {
 @group( 0 ) @binding( 5 ) var<storage, read> deep: array<vec2f>;		// the water's depth, 0 where the ground is bare, and the depth that the water's own cells hold there; or one value for all of it
 @group( 0 ) @binding( 6 ) var<storage, read_write> sides: array<vec2f>;	// how fast the layer crosses a cell's right and upper sides, beyond the water's own speed, m/s
 @group( 0 ) @binding( 7 ) var<storage, read> before: array<vec2f>;		// both a step ago
+@group( 0 ) @binding( 8 ) var<storage, read> ways: array<vec4f>;			// how far the water has come, twice ( grain.wgsl )
+@group( 0 ) @binding( 9 ) var<storage, read_write> heads: array<f32>;		// how high the whirls hold the surface, metres
 
 const BOILS: u32 = 512u;
 const BANDS: u32 = 4u;
@@ -419,5 +422,40 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	let soon = mix( 1.0, 0.25 + P.weak * s.w * s.w * s.w, min( P.weak, 1.0 ) );
 	s.x = max( s.x - P.dt * P.burst * soon * P.full * ( f + P.thin * f / ( 1.0 + 30.0 * f * f ) ), 0.0 );
 	next[ id.y * P.cells.x + id.x ] = s;
+
+}
+
+// Whirls press the surface out of its level: it sinks over one that turns fast and stands up where water wells up between them, by the height that their speed is worth. They drift down with the water
+// that they turn in, so the pattern is looked up at the place it set out from, on each of the two journeys that are kept; and it changes on its way. ( ripples.wgsl lets the surface follow. )
+@compute @workgroup_size( 8, 8 )
+fn heave( @builtin( global_invocation_id ) id: vec3u ) {
+
+	if ( any( id.xy >= P.cells ) ) { return; }
+
+	let q = vec2i( id.xy );
+	let i = id.y * P.cells.x + id.x;
+	let h = depth_at( q );
+	let stir = at( q ).z;
+	heads[ i ] = 0.0;
+	if ( h <= 0.0 || stir <= 1e-5 ) { return; }
+
+	let x = P.corner + ( vec2f( q ) + 0.5 ) * P.cell;
+	let journeys = P.time / P.rides + vec2f( 0.0, 0.5 );
+	let much = 1.0 - abs( 2.0 * fract( journeys ) - 1.0 );
+	let w = much / length( much );
+	let start = array<vec2f, 2>( x - ways[ i ].xy + 3.7 * floor( journeys.x ), x - ways[ i ].zw + 3.7 * floor( journeys.y ) + 1.9 );
+	var v = vec2f( 0.0 );
+	var most = 0.0;
+
+	for ( var b = 0u; b < BANDS; b ++ ) {
+
+		let share = P.band[ b ].z * smoothstep( 0.5, 1.5, P.broad * 2.0 * h / P.band[ b ].y );
+		if ( share <= 0.0 ) { continue; }
+		v += share * ( w.x * tile_at( start[ 0 ] / P.band[ b ].x, b ) + w.y * tile_at( start[ 1 ] / P.band[ b ].x, b ) );
+		most += 2.0 * share * share;
+
+	}
+
+	heads[ i ] = 0.5 / 9.81 * P.boil * P.boil * stir * ( most - dot( v, v ) );
 
 }

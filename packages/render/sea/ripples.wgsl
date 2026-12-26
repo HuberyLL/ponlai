@@ -23,6 +23,9 @@ struct Ripples {
 	fine: u32,				// so many of the foam's cells lie along a side of one of these
 	wears: f32,				// how much faster they die in water that is stirred: its whirls mix as far as this, metres
 	rubs: f32,				// how much the whirls that a stream's bed makes wear them out; 1: as in rivers
+	heaves: f32,			// how far the surface follows the whirls of stirred water; 1: as their speed asks, 0: it feels none
+	most: f32,				// none stands higher, metres
+	hushed: f32,			// over so many metres from the edge of all this they die away: there is water beyond it that knows nothing of them; 0: there is none
 	weights: array<vec4f, 13>,		// of the neighbours up to six cells off, a quarter of them row by row
 };
 
@@ -33,6 +36,7 @@ struct Ripples {
 @group( 0 ) @binding( 4 ) var<storage, read> last: array<vec2f>;			// how high they stand, how fast that grows
 @group( 0 ) @binding( 5 ) var<storage, read_write> next: array<vec2f>;
 @group( 0 ) @binding( 6 ) var<storage, read> foam: array<vec4f>;			// foam.wgsl's, the third number of which is how much the water is stirred, m²/s²
+@group( 0 ) @binding( 7 ) var<storage, read> heads: array<f32>;			// how high its whirls hold the surface, in the foam's cells ( foam.wgsl )
 
 fn index( q: vec2i ) -> u32 {
 
@@ -62,6 +66,15 @@ fn below( q: vec2i ) -> u32 {
 fn between( f: f32 ) -> vec4f {
 
 	return vec4f( f * ( - 0.5 + f * ( 1.0 - 0.5 * f ) ), 1.0 + f * f * ( - 2.5 + 1.5 * f ), f * ( 0.5 + f * ( 2.0 - 1.5 * f ) ), f * f * ( - 0.5 + 0.5 * f ) );
+
+}
+
+// How far a spot is from where its own weight and the whirls under it would have it.
+fn off_at( q: vec2i ) -> f32 {
+
+	let own = last[ index( q ) ].x;
+	if ( P.heaves <= 0.0 ) { return own; }
+	return own - P.heaves * heads[ fine_at( q ) ];
 
 }
 
@@ -102,7 +115,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 		for ( var u = - 6; u <= 6; u ++ ) {
 
 			let k = u32( abs( v ) * 7 + abs( u ) );
-			pull += P.weights[ k / 4u ][ k % 4u ] * last[ index( q + vec2i( u, v ) ) ].x;
+			pull += P.weights[ k / 4u ][ k % 4u ] * off_at( q + vec2i( u, v ) );
 
 		}
 
@@ -138,6 +151,14 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	// (one that stands higher than about half the water's depth breaks, and grows no further: no hollow reaches the ground)
 	let high = s.x + P.dt * ( w + up );
 	let left = exp( - 300.0 * P.dt * max( abs( high ) / h - 0.2, 0.0 ) );
-	next[ i ] = clamp( vec2f( high, w ) * left, vec2f( - 0.05, - 2.0 ), vec2f( 0.05, 2.0 ) );
+	var after = clamp( vec2f( high, w ) * left, - P.most * vec2f( 1.0, 40.0 ), P.most * vec2f( 1.0, 40.0 ) );
+	if ( P.hushed > 0.0 ) {
+
+		let off = min( x - P.corner, P.corner + vec2f( P.cells ) * P.cell - x );
+		let near = 1.0 - clamp( min( off.x, off.y ) / P.hushed, 0.0, 1.0 );
+		after *= exp( - 5.0 * P.dt * near * near );
+
+	}
+	next[ i ] = after;
 
 }

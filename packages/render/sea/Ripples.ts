@@ -10,13 +10,16 @@ export interface RipplesKind {
 	wears: number;
 	rubs: number;
 	drives: number;
+	heaves: number;
+	most: number;
+	hushed: number;
 	/** seconds from one drop to the next that drips somewhere on all the place, water or not; 0: none does */
 	drips: number;
 	seed: number;
 	/** so many of the foam's cells lie along a side of one of theirs */
 	fine: number;
 }
-const KIND: RipplesKind = { hits: 0.012, pushes: 0.01, thick: 1e-5, wears: 0, rubs: 0, drives: 0.06, drips: 0, seed: 83, fine: 1 };
+const KIND: RipplesKind = { hits: 0.012, pushes: 0.01, thick: 1e-5, wears: 0, rubs: 0, drives: 0.06, heaves: 0, most: 0.05, hushed: 0, drips: 0, seed: 83, fine: 1 };
 
 export interface Square { readonly corner: readonly [ number, number ]; readonly cells: readonly [ number, number ]; readonly cell: number }
 
@@ -50,9 +53,13 @@ export class Ripples implements Square {
 	readonly corner: readonly [ number, number ];
 	readonly cells: readonly [ number, number ];
 	readonly cell: number;
+	/** whether the whirls of stirred water move them */
+	readonly heaves: boolean;
 	/** how high they stand in each cell, and how fast that grows */
 	state: GpuBuffer;
 	private before: GpuBuffer;
+	/** what the surface hears of whirls where it is to feel none */
+	private readonly calm: GpuBuffer;
 	private readonly numbers: Block;
 	private readonly drips: number;
 	private step = 0;
@@ -67,17 +74,19 @@ export class Ripples implements Square {
 		this.cell = cell;
 		this.state = room( 'ripples' );
 		this.before = room( 'ripples before' );
+		this.calm = kernels.kit.buffer( 'no whirls', 16 );
 		this.drips = drips;
+		this.heaves = numbers.heaves > 0;
 		this.numbers = { ...numbers, cells, cell, corner, from_cell: water.cell, from_corner: water.corner, from_cells: water.cells, weights: weights( cell ) };
 
 	}
 
-	/** `water`: height, depth and velocity (level.wgsl); `deep`: the depth over the ground in the foam's cells; `struck`: what came down since the last step; `foam`: how much the water is stirred there (foam.wgsl). */
-	go( work: Work, dt: number, { water, deep, struck, foam }: { water: GpuBuffer; deep: GpuBuffer; struck: GpuBuffer; foam: GpuBuffer } ): void {
+	/** `water`: height, depth and velocity (level.wgsl); `deep`: the depth over the ground in the foam's cells; `struck`: what came down since the last step; `foam`: how much the water is stirred there, `heads`: how high that holds the surface (foam.wgsl). */
+	go( work: Work, dt: number, { water, deep, struck, foam, heads }: { water: GpuBuffer; deep: GpuBuffer; struck: GpuBuffer; foam: GpuBuffer; heads?: GpuBuffer } ): void {
 
 		const { kernels, cells, numbers, drips } = this;
 		[ this.state, this.before ] = [ this.before, this.state ];
-		work.run( kernels.kernel( 'ripples.wgsl' ), { P: { ...numbers, dt, step: this.step ++, drip: drips > 0 ? Math.max( Math.round( drips / dt ), 1 ) : 0 }, water, deep, struck, foam, last: this.before, next: this.state }, cells[ 0 ] / 8, cells[ 1 ] / 8 );
+		work.run( kernels.kernel( 'ripples.wgsl' ), { P: { ...numbers, dt, step: this.step ++, drip: drips > 0 ? Math.max( Math.round( drips / dt ), 1 ) : 0 }, water, deep, struck, foam, heads: heads ?? this.calm, last: this.before, next: this.state }, cells[ 0 ] / 8, cells[ 1 ] / 8 );
 
 	}
 
@@ -85,6 +94,7 @@ export class Ripples implements Square {
 
 		this.state.destroy();
 		this.before.destroy();
+		this.calm.destroy();
 
 	}
 

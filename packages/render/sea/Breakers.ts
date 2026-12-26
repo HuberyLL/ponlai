@@ -27,6 +27,8 @@ export interface SprayKind {
 	count: number; seed: number; least: number; throws: number; jet: number; back: number; drag: number; wind: readonly [ number, number ]; strand: number; large: number; small: number; settles: number;
 	loose: number; churns: number; alike: number; pace: number; fine: number; lumps: number; gathers: number; draws: number; frays: number; whole: number;
 }
+/** What goes through the water (bodies.wgsl): where it is and where it heads, a unit long; half its length and width at the water; how deep it presses the water down, metres; how fast it drives it back, m/s; how much air its stern beats in, metres, how hard it stirs, m²/s², and how much of that its bow does. */
+export interface Body { at: readonly [ number, number ]; way: readonly [ number, number ]; long: number; wide: number; draft: number; jet: number; air: number; stir: number; bow: number; seed: number }
 export interface SiltKind { lifts: number; scours: number; sinks: number; spreads: number; puff: number; brings: number; above: number }
 
 export interface BreakersOptions {
@@ -46,12 +48,15 @@ export interface BreakersOptions {
 	ripples?: Partial<RipplesKind>;
 	/** the air round its falls, and the mist in it */
 	breath?: Partial<BreathKind>;
+	/** what goes through it at a moment, eight at most: it needs ripples that heave */
+	bodies?: ( time: number ) => readonly Body[];
 }
 
 const CARRY: CarryKind = { air: 0.5, stir: 0.05, ragged: 0.35, dry: 0.0015, film: 9, damp: 300, uneven: 0.12, torn: 0.1, lip: 0.35, beats: 0, rubs: 0, spats: 0, holds: 1e9, gouts: 0, spills: 0 };
 const CRUMBS: CrumbKind = { count: 2e6, crowd: 4000, life: 7, small: 0.004, large: 0.025, wander: 0.004, seed: 17 };
 const SPRAY: SprayKind = { count: 1e6, seed: 9, least: 1.2, throws: 900, jet: 2.6, back: 0.5, drag: 2.3e-4, wind: [ 0, 0 ], strand: 0.55, large: 0.012, small: 0.0008, settles: 0.5, loose: 1, churns: 0, alike: 0, pace: 0.935, fine: 0.6, lumps: 1, gathers: 0, draws: 0.3, frays: 0, whole: 0 };
 const SILT: SiltKind = { lifts: 1.6, scours: 9, sinks: 0.02, spreads: 0.05, puff: 2.6, brings: 0, above: 1e9 };
+const NOBODY: Body = { at: [ 0, 0 ], way: [ 1, 0 ], long: 1, wide: 1, draft: 0, jet: 0, air: 0, stir: 0, bow: 0, seed: 0 };
 /** Two cells of water whose surfaces lie so far apart, metres, are not one water where some of it falls. */
 const APART = 0.15;
 /** The foam moves on once for so many steps of the water, the sand in it once for so many, and the air round what falls once for so many of the foam's. */
@@ -70,6 +75,7 @@ export class Breakers implements Coast {
 	breath: Breath | null = null;
 
 	private readonly breathes: Partial<BreathKind> | null;
+	private readonly bodies: ( ( time: number ) => readonly Body[] ) | null;
 	private readonly shore: Shore;
 	private readonly carry: Block;
 	private readonly ground: GpuBuffer;
@@ -83,7 +89,7 @@ export class Breakers implements Coast {
 	private since = 0;
 	private steps = 0;
 
-	constructor( private readonly kernels: Kernels, readonly waves: Waves, { shore, foam, ground, damp, ride, carry, crumbs, spray, silt, ripples, breath }: BreakersOptions ) {
+	constructor( private readonly kernels: Kernels, readonly waves: Waves, { shore, foam, ground, damp, ride, carry, crumbs, spray, silt, ripples, breath, bodies }: BreakersOptions ) {
 
 		const { kit } = kernels, n = foam.cells[ 0 ] * foam.cells[ 1 ], m = shore.cells[ 0 ] * shore.cells[ 1 ];
 		if ( ground.length !== n ) throw new Error( `sea: ${ foam.cells } cells of foam need as many heights of ground, not ${ ground.length }` );
@@ -130,6 +136,8 @@ export class Breakers implements Coast {
 			if ( ! falls ) this.quiet = kit.buffer( 'nothing comes down', m * 4 );
 
 		}
+		if ( bodies && ! this.ripples?.heaves ) throw new Error( 'sea: what goes through the water makes its waves in ripples that heave' );
+		this.bodies = bodies ?? null;
 		this.breathes = falls && breath ? breath : null;
 		if ( silt ) this.sand = { numbers: { ...SILT, ...silt }, last: kit.buffer( 'sand in the water', m * 4 ), next: kit.buffer( 'sand in the water before', m * 4 ) };
 
@@ -191,13 +199,21 @@ export class Breakers implements Coast {
 		const { cells, cell, corner, front, bed, flat: water, time } = shore;
 		[ foam.deep, foam.before ] = [ foam.before, foam.deep ];
 		work.run( kernels.kernel( 'carry.wgsl' ), { P: { cells: foam.cells, cell: foam.cell, corner: foam.corner, from_cells: cells, from_cell: cell, from_corner: corner, time, dt, apart: shore.falls ? APART : 0, ...this.carry }, water, front, ground, flow: foam.flow, wet, deep: foam.deep, landed, boil: shore.falls?.boil ?? this.unmoved }, foam.cells[ 0 ] / 8, foam.cells[ 1 ] / 8 );
+		const bodies = this.bodies?.( time ), P: Block = { cells: foam.cells, cell: foam.cell, corner: foam.corner, time, count: bodies?.length ?? 0, body: Array.from( { length: 8 }, ( _, i ) => {
+
+			const { at, way, long, wide, draft, jet, air, stir, bow, seed } = bodies?.[ i ] ?? NOBODY;
+			return [ [ ...at, ...way ], [ long, wide, draft, jet ], [ air, stir, bow, seed ] ];
+
+		} ).flat() };
+		if ( bodies ) work.run( kernels.kernel( 'bodies.wgsl', 'churn' ), { P, flow: foam.flow }, foam.cells[ 0 ] / 8, foam.cells[ 1 ] / 8 );
 		// (nothing was there a step before the first)
 		if ( first ) work.copy( foam.deep, foam.before );
 		foam.step( work, dt, { drift: true } );
 		if ( ripples ) {
 
-			const struck = shore.falls?.struck ?? quiet!;
-			ripples.go( work, dt, { water, deep: foam.deep, struck, foam: foam.state } );
+			const struck = shore.falls?.struck ?? quiet!, heads = ripples.heaves ? foam.heads( work ) : undefined;
+			if ( bodies && heads ) work.run( kernels.kernel( 'bodies.wgsl', 'press' ), { P, heads }, foam.cells[ 0 ] / 8, foam.cells[ 1 ] / 8 );
+			ripples.go( work, dt, { water, deep: foam.deep, struck, foam: foam.state, heads } );
 			if ( shore.falls ) work.clear( struck );
 
 		}
