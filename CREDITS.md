@@ -67,7 +67,8 @@ the notice.
   `packages/render/post/fsr3/`.
 - [meshoptimizer](https://github.com/zeux/meshoptimizer), by Arseny Kapoulkine, bundled from three's
   `examples/jsm/libs/meshopt_simplifier.module.js`: © 2016-2026 Arseny Kapoulkine. Its notice
-  ships in the bundle through `packages/island/world/IslandSimplify.ts`.
+  ships in the bundle through `packages/island/world/IslandSimplify.ts`. The detail system
+  (`packages/render/detail/`) uses it too, with `meshopt_clusterizer.module.js` beside it.
 
 ## Assets
 

@@ -18,5 +18,15 @@ installSettings( query, chooseQuality( query ).tier );
 const debugPage = import.meta.env.DEV || query.has( 'debug' ) || query.has( 'profile' );
 const look = debugPage && query.get( 'renderLook' ) === 'ponlai' ? ISLAND_LOOK : NEUTRAL_LOOK;
 
-const { startScenePage } = await import( './scenes/ScenePage.ts' );
-await startScenePage( query.get( 'scene' ) ?? '', look );
+// (the detail system draws alone, without the render pipeline's lighting)
+if ( query.get( 'scene' ) === 'detail' ) {
+
+	const { startDetail } = await import( './scenes/detail/DetailPage.ts' );
+	await startDetail( query.get( 'place' ) ?? '' );
+
+} else {
+
+	const { startScenePage } = await import( './scenes/ScenePage.ts' );
+	await startScenePage( query.get( 'scene' ) ?? '', look );
+
+}

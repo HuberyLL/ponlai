@@ -8,6 +8,7 @@
 // (tools/repo/verify-entry-points.mjs).
 export type { Blade } from './vegetation/grown/Blade.ts';
 export type { PlantNumbers } from './vegetation/grown/Grown.ts';
+export type { GrownMesh } from './vegetation/grown/GrownMesh.ts';
 export type { Cluster, Ring } from './vegetation/grown/Ring.ts';
 export type { Roots } from './vegetation/grown/Roots.ts';
 export type { Shoot } from './vegetation/grown/Shoot.ts';

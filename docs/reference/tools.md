@@ -91,6 +91,7 @@ Contents:
 | What WGSL a TSL kernel, pass or material compiles to, its bindings, and whether it exceeds WebGPU's default limits, without a GPU | `tools/render/wgsl-build.mjs` |
 | Which pipelines a loaded page still creates in each step a player may take | `tools/render/verify-first-use.mjs` |
 | The frame graph's compiler and runtime, on the CPU | `tools/render/verify-framegraph.mjs` |
+| The detail system's builder: levels that fit, no gap, no thinning from afar | `tools/render/verify-detail.mjs` |
 | Whether three.js draws the frame graph's passes into their MRT layouts as the graph expects | `tools/render/verify-frame-graph-gpu.mjs` |
 | Whether your own definition registers at each of the render pipeline's extension points, and each definition's declared cost names a field of a layer's quality table | `tools/render/verify-extensions.mjs` |
 | Whether each system reads its own look tables and changes no other system's | `tools/render/verify-look-params.mjs` |
