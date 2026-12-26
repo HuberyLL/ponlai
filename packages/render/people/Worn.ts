@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { abs, attribute, clamp, cos, diffuseColor, dot, faceDirection, float, max, min, mix, normalGeometry, normalView, positionGeometry, pow, sin, smoothstep, step, texture, varying, vec3 } from 'three/tsl';
 import { useSpecular } from '../vegetation/Material.ts';
 import { PersonLighting } from './PeopleLighting.ts';
+import { keptOver, placeBy, type Bones, type Held } from './Bones.ts';
 import { cloudUniforms, heightOverBody, keyLocal, pastBody, pastHead, throughHair, type HairClouds } from './OwnShade.ts';
 import { gradients, lit, pushed, ramp } from './PeopleMaterial.ts';
 import { unfold, type PersonFile } from './PeopleFile.ts';
@@ -25,6 +26,9 @@ const CLOTH = 0, CORD = 1, JADE = 2, SHELL = 3, BONE = 4, WOOD = 5, FLESH = 6, P
 const WAVES = 3, BORDER = 5;
 /** how broad the weave's tile is (m): its threads times the way between two */
 const WEAVE = 64 * 0.00115;
+/** how far over the hips and legs what hangs stays at least, by the third of its numbers `open` (m): some of it lies a
+ * little under what LowerBody.ts holds of them, and 0 is for what does not hang */
+const LOW = 0.0255, LOWEST = - 0.0051;
 
 export function wornGeometry( person: PersonFile ): THREE.BufferGeometry | null {
 
@@ -32,7 +36,7 @@ export function wornGeometry( person: PersonFile ): THREE.BufferGeometry | null 
 	if ( worn === null ) return null;
 	const from = person.array( 'wornPosition', 'uint16' ), n = from.length / 3, normal = person.array( 'wornNormal', 'int16' );
 	const style = person.array( 'wornStyle', 'uint8' ), open = person.array( 'wornOpen', 'uint8' );
-	const horizon = person.array( 'wornHorizon', 'uint8' );
+	const horizon = person.array( 'wornHorizon', 'uint8' ), low = person.array( 'wornLow', 'uint8' );
 	const position = new Float32Array( n * 3 ), bytes = new Uint8Array( n * 20 ), facing = new Int16Array( n * 4 );
 	for ( let i = 0; i < n; i ++ ) {
 
@@ -50,6 +54,7 @@ export function wornGeometry( person: PersonFile ): THREE.BufferGeometry | null 
 		for ( let k = 0; k < 8; k ++ ) bytes[ b + 8 + k ] = horizon[ i * 8 + k ];
 		bytes[ b + 16 ] = open[ i * 2 ];
 		bytes[ b + 17 ] = open[ i * 2 + 1 ];
+		bytes[ b + 18 ] = low[ i ];
 
 	}
 	const g = new THREE.BufferGeometry(), rows = new THREE.InterleavedBuffer( bytes, 20 );
@@ -59,6 +64,9 @@ export function wornGeometry( person: PersonFile ): THREE.BufferGeometry | null 
 	[ 'dye', 'second', 'stands0', 'stands1', 'open' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( rows, 4, k * 4, true ) ) );
 	g.setAttribute( 'place', new THREE.InterleavedBufferAttribute( places, 3, 0 ) );
 	g.setAttribute( 'figure', new THREE.InterleavedBufferAttribute( places, 2, 3 ) );
+	g.setAttribute( 'holds', new THREE.BufferAttribute( person.array( 'wornHolds', 'uint32' ), 4 ) );
+	g.setAttribute( 'below', new THREE.BufferAttribute( person.array( 'wornSkin', 'uint16' ), 4 ) );
+	g.setAttribute( 'over', new THREE.BufferAttribute( person.array( 'wornOut', 'int16' ), 4, true ) );
 	g.setIndex( new THREE.BufferAttribute( person.array( 'wornIndex', n < 65536 ? 'uint16' : 'uint32' ), 1 ) );
 	return g;
 
@@ -92,7 +100,7 @@ class WornLighting extends PersonLighting {
 
 export interface WornTextures { weave: THREE.Texture; figures: THREE.DataArrayTexture; soft: THREE.Texture }
 
-export function wornMaterial( t: WornTextures, clouds: HairClouds ): THREE.MeshStandardNodeMaterial {
+export function wornMaterial( t: WornTextures, clouds: HairClouds, bones: Bones ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { metalness: 0, side: THREE.DoubleSide } );
 	material.name = 'people worn';
@@ -145,11 +153,16 @@ export function wornMaterial( t: WornTextures, clouds: HairClouds ): THREE.MeshS
 	useSpecular( material, float( 0.022 ).add( smooth.mul( 0.02 ) ).add( jade.mul( 0.014 ) ) as unknown as F );
 
 	// --- how the light reaches it: the side that looks at the eye, and what it lies against
-	const outside = step( 0, faceDirection ), l = keyLocal(), n = normalGeometry as unknown as V3;
+	const by = ( name: string ): Held => bones.heldBy( attribute<'uvec4'>( name, 'uvec4' ) as unknown as THREE.Node<'uvec4'> );
+	// (cloth that hangs goes with knots of its own, between which it would pass through a knee)
+	const over = of( 'over' ), held = keptOver( by( 'holds' ), by( 'below' ), over );
+	const key = keyLocal(), outside = step( 0, faceDirection ), l = held.back( key ), n = normalGeometry as unknown as V3, at = positionGeometry as unknown as V3;
+	placeBy( material, bones.offBody( held, over.xyz as unknown as V3, open.z.mul( LOW ).add( LOWEST ) as unknown as F, open.z.greaterThan( 0 ) as unknown as THREE.Node<'bool'> ), at, n );
 	// (light that comes through a thing from behind has to pass what stands there: the head, of which the
 	// hair's cloud knows; its own heights are those over the side it looks to)
 	const clear = jade.add( shell ).add( petal.mul( 0.5 ) ), behind = clamp( dot( l, n ).mul( - 5 ).add( 0.5 ), 0, 1 ).mul( clear );
-	const cloud = cloudUniforms(), at = positionGeometry as unknown as V3, past = min( heightOverBody( [ of( 'stands0' ), of( 'stands1' ) ], n, l ), pastHead( clouds, cloud, at, l ) );
+	const cloud = cloudUniforms(), head = bones.onHead();
+	const past = min( heightOverBody( [ of( 'stands0' ), of( 'stands1' ) ], n, l ), pastHead( clouds, cloud, head.place( held.at( at ) ), head.turn( key ) ) );
 	const height = varying( mix( past, float( 1 ), behind ), 'vOverBody' ) as unknown as F;
 	const curls = varying( throughHair( clouds, cloud, at, l, 0.012, clear ), 'vThroughHair' ) as unknown as F;
 	material.aoNode = mix( open.y, open.x, outside );

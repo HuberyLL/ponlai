@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { abs, atan, attribute, dot, exp, float, floor, mat3, max, min, mix, modelViewMatrix, normalGeometry, normalize, positionGeometry, pow, reflect, round, sign, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, atan, attribute, dot, exp, float, floor, mat3, max, min, mix, modelViewMatrix, normalGeometry, positionGeometry, pow, reflect, round, sign, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { SkinLighting } from './PeopleLighting.ts';
 import { cloudUniforms, heightOverBody, keyLocal, pastBody, pastHead, throughHair, type HairClouds } from './OwnShade.ts';
 import { gradients, lit, own, pushed, ramp, type PersonUniforms } from './PeopleMaterial.ts';
 import { OIL, PORE, paintSkin, years } from './Paint.ts';
+import { placeBy, type Bones } from './Bones.ts';
 import { unfold, type PersonFile, type SharedFile } from './PeopleFile.ts';
 
 // The skin: one material for everybody, over the mesh everybody shares.
@@ -48,8 +49,17 @@ export interface SkinTextures {
 	ink: THREE.DataArrayTexture;
 }
 
+/** Which bones the skin's vertices go with: everybody's, so all their geometries hold this one. */
+export function skinHolds( shared: SharedFile ): THREE.BufferAttribute {
+
+	const point = shared.array( 'point', 'uint16' ), from = shared.array( 'holds', 'uint16' ), holds = new Uint16Array( point.length * 4 );
+	point.forEach( ( i, c ) => holds.set( from.subarray( i * 4, i * 4 + 4 ), c * 4 ) );
+	return new THREE.BufferAttribute( holds, 4 );
+
+}
+
 /** What the drawn vertices of a skin hold, beside where they lie. */
-export function skinGeometry( shared: SharedFile, person: PersonFile ): THREE.BufferGeometry {
+export function skinGeometry( shared: SharedFile, person: PersonFile, holds: THREE.BufferAttribute ): THREE.BufferGeometry {
 
 	const { corners, masks: names, child } = shared.numbers, n = person.numbers, point = shared.array( 'point', 'uint16' );
 	const g = new THREE.BufferGeometry(), { box } = n;
@@ -107,6 +117,7 @@ export function skinGeometry( shared: SharedFile, person: PersonFile ): THREE.Bu
 	[ 'edges', 'flesh', 'kind', 'nail', 'mole', 'scar', 'stands0', 'stands1', 'stands2', 'stands3' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( byteRows, 4, k * 4, true ) ) );
 	g.setAttribute( 'spot', new THREE.InterleavedBufferAttribute( whereRows, 4, 0 ) );
 	g.setAttribute( 'ways', new THREE.InterleavedBufferAttribute( whereRows, 4, 4 ) );
+	g.setAttribute( 'holds', holds );
 	const index = shared.array( 'index', 'uint16' );
 	g.setIndex( new THREE.BufferAttribute( index, 1 ) );
 	// a child's body beneath its dress is never drawn
@@ -137,29 +148,33 @@ export function skinRows( person: PersonFile, folds: number, ink: number ): Pers
 const signed = ( v: V4 ): V4 => v.mul( 255 ).sub( 128 ).div( 127 ) as unknown as V4;
 
 /** The skin's material. */
-export function skinMaterial( t: SkinTextures, clouds: HairClouds ): THREE.MeshStandardNodeMaterial {
+export function skinMaterial( t: SkinTextures, clouds: HairClouds, bones: Bones ): THREE.MeshStandardNodeMaterial {
 
 	const material = new THREE.MeshStandardNodeMaterial( { metalness: 0 } );
 	material.name = 'people skin';
 	const row = { lips: own( 'lips' ), lid: own( 'lid' ), mouth: own( 'mouth' ), surface: own( 'surface' ), sheets: own( 'sheets' ) };
 	const of = ( name: string ): V4 => attribute<'vec4'>( name, 'vec4' ) as unknown as V4;
-	// how the key light reaches the points, then what they hand to the pixels, packed: WebGPU passes a
+	// where the bones have the points; how the key light reaches them, then what they hand to the pixels, packed: WebGPU passes a
 	// stage sixteen vectors, and the frame's own take six
-	const l = keyLocal(), n = normalGeometry as unknown as V3, stands = [ 'stands0', 'stands1', 'stands2', 'stands3' ].map( of );
-	const attributes = { skin: of( 'skin' ), flesh: of( 'flesh' ), scar: of( 'scar' ) }, cloud = cloudUniforms(), at = positionGeometry as unknown as V3;
-	const under = of( 'spot' ).y.lessThan( UNDER_JAW ) as unknown as THREE.Node<'bool'>;
-	const past = ( way: V3, places?: number ): F => min( heightOverBody( stands, n, way ), pastHead( clouds, cloud, at, way, under, places ) ) as unknown as F;
+	const held = bones.heldBy( attribute<'uvec4'>( 'holds', 'uvec4' ) as unknown as THREE.Node<'uvec4'> ), at = positionGeometry as unknown as V3;
+	const key = keyLocal(), l = held.back( key ), n = normalGeometry as unknown as V3, stands = [ 'stands0', 'stands1', 'stands2', 'stands3' ].map( of );
+	const attributes = { skin: of( 'skin' ), flesh: of( 'flesh' ), scar: of( 'scar' ) }, cloud = cloudUniforms();
+	// (what stands near a point goes with it, and is asked as the point stood; the head is asked where it is)
+	const under = of( 'spot' ).y.lessThan( UNDER_JAW ) as unknown as THREE.Node<'bool'>, head = bones.onHead(), there = head.place( held.at( at ) );
+	const past = ( stood: V3, way: V3, places?: number ): F =>
+		min( heightOverBody( stands, n, stood ), pastHead( clouds, cloud, there, head.turn( way ), under, places ) ) as unknown as F;
 	// (what lies on the skin itself is finer than the cloud's cells; the file counts it as black hair, and
 	// white hair hands most of the light on to the skin under it)
 	const lets = ( black: F ): F => mix( float( 1 ), black, own( 'mass' ).w ) as unknown as F;
 	const hair = throughHair( clouds, cloud, at, l, 0.012, 0 ).mul( lets( attributes.scar.w as unknown as F ) );
 	// (and what the skin mirrors: under a jaw the way from the eye, thrown back, ends at the neck)
-	const eyeward = normalize( modelViewMatrix.mul( vec4( positionGeometry, 1 ) ).xyz.negate().mul( mat3( modelViewMatrix ) ) ) as unknown as V3;
-	const mirrors = smoothstep( - 0.35, 0.05, past( reflect( eyeward.negate(), n ) as unknown as V3, 6 ) );
+	const eyeward = held.back( modelViewMatrix.mul( vec4( held.at( at ), 1 ) ).xyz.negate().mul( mat3( modelViewMatrix ) ) as unknown as V3 );
+	const thrown = reflect( eyeward.negate(), n ).toVar() as unknown as V3, mirrors = smoothstep( - 0.35, 0.05, past( thrown, held.turn( thrown ), 6 ) );
 	// (what is thin stands out to its own side of the body: light from the other side ends in the body)
 	const thin = attributes.flesh.x.mul( smoothstep( - 0.4, 0.05, l.x.mul( sign( positionGeometry.x ) ) ) ).mul( hair );
+	placeBy( material, held, at, n );
 	const pass = ( v: V4, name: string ): V4 => varying( v, name ) as unknown as V4;
-	const skin = pass( vec4( attributes.skin.rgb, past( l ) ), 'vSkin' );
+	const skin = pass( vec4( attributes.skin.rgb, past( l, key ) ), 'vSkin' );
 	const flesh = pass( vec4( thin, attributes.flesh.y, attributes.flesh.z.mul( lets( attributes.flesh.w as unknown as F ) ), hair ), 'vFlesh' );
 	const edges = of( 'edges' ), kind = of( 'kind' ), nail = signed( of( 'nail' ) ), mole = signed( of( 'mole' ) );
 	const scarred = pass( vec4( attributes.scar.xyz, mirrors ), 'vScar' ), scar = signed( scarred ), where = of( 'spot' );

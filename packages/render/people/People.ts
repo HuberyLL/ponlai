@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { MovingShadows } from '../lighting/MovingShadows.ts';
 import { HairClouds, type HairCloud } from './OwnShade.ts';
+import { Bones } from './Bones.ts';
 import { eyeballs, eyeMaterial, eyeRows, eyesGeometry } from './Eyes.ts';
 import { draws, hairGeometry, hairMaterial, hairRows } from './Hair.ts';
-import { skinGeometry, skinMaterial, skinRows } from './Skin.ts';
+import { skinGeometry, skinHolds, skinMaterial, skinRows } from './Skin.ts';
 import { wornGeometry, wornMaterial } from './Worn.ts';
 import type { PersonUniforms } from './PeopleMaterial.ts';
 import { PeopleFile, type PersonFile, type PersonNumbers, type SharedFile, type SharedNumbers, type Triple } from './PeopleFile.ts';
@@ -18,6 +19,9 @@ import { fetchAsset } from '../FetchAsset.ts';
 //
 // The lengths are metres in the person's own space: x to their left, y up from the ground they stand
 // on, z ahead.
+//
+// A person's group holds their bones, named as the VRM humanoid names them (Bones.ts). Whoever turns
+// those poses the person; the first of them, `hips`, stays within a pace of where the group stands.
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -82,6 +86,8 @@ export class People {
 	private readonly files: PersonFile[];
 	private readonly clouds: HairClouds;
 	private readonly eyes = eyeballs();
+	private readonly bones: Bones;
+	private readonly holds: THREE.BufferAttribute;
 	private readonly materials: Record<'skin' | 'eyes' | 'hair' | 'worn', THREE.MeshStandardNodeMaterial>;
 	private readonly folded: PersonFile[];
 	private readonly inked: PersonFile[];
@@ -94,6 +100,8 @@ export class People {
 		this.shared = shared;
 		this.files = files;
 		this.clouds = new HairClouds( files );
+		this.bones = new Bones( shared, files.length );
+		this.holds = skinHolds( shared );
 		this.folded = files.filter( ( f ) => f.has( 'folds' ) );
 		this.inked = files.filter( ( f ) => f.has( 'ink' ) );
 		const square = ( name: string ): THREE.DataTexture => {
@@ -117,10 +125,10 @@ export class People {
 		const each = Array.from( { length: many }, ( _, k ) => figured.subarray( k * high * wide, ( k + 1 ) * high * wide ) );
 		const figures = layers( each, wide, high, THREE.RedFormat, 'people figures', THREE.RepeatWrapping );
 		this.materials = {
-			skin: skinMaterial( { relief, soft, spots, folds, ink }, this.clouds ), eyes: eyeMaterial( soft, this.clouds ),
-			hair: hairMaterial( this.clouds ), worn: wornMaterial( { weave, figures, soft }, this.clouds ),
+			skin: skinMaterial( { relief, soft, spots, folds, ink }, this.clouds, this.bones ), eyes: eyeMaterial( soft, this.clouds, this.bones ),
+			hair: hairMaterial( this.clouds, this.bones ), worn: wornMaterial( { weave, figures, soft }, this.clouds, this.bones ),
 		};
-		this.owned.push( relief, soft, spots, weave, folds, ink, figures, this.clouds.texture, this.clouds.around, ...Object.values( this.materials ) );
+		this.owned.push( relief, soft, spots, weave, folds, ink, figures, this.clouds.texture, this.clouds.around, this.bones.sheets, ...Object.values( this.materials ) );
 
 	}
 
@@ -130,7 +138,10 @@ export class People {
 
 		const file = this.files[ index ], { name } = file.numbers, cloud: HairCloud = this.clouds.slots[ index ];
 		const rows = { ...skinRows( file, this.folded.indexOf( file ), this.inked.indexOf( file ) ), ...eyeRows( file, gaze ), ...hairRows( file ) };
-		const person: PersonUniforms = { cloud, rows }, group = new THREE.Group();
+		const group = new THREE.Group(), { row, onHead } = this.bones.add( group, file );
+		const person: PersonUniforms = { cloud, rows: { ...rows, bones: row } };
+		// (however they are posed: arms over the head, lying, a leap)
+		const reach = new THREE.Sphere( new THREE.Vector3( 0, file.numbers.height * 0.55, 0 ), file.numbers.height * 1.1 );
 		group.name = name;
 		const add = ( part: string, geometry: THREE.BufferGeometry, material: THREE.Material ): THREE.Mesh => {
 
@@ -148,11 +159,20 @@ export class People {
 		};
 		const worn = wornGeometry( file );
 		if ( file.numbers.child && worn === null ) throw new Error( `${ name }: a child without its dress` );
-		add( 'skin', skinGeometry( this.shared, file ), this.materials.skin );
+		add( 'skin', skinGeometry( this.shared, file, this.holds ), this.materials.skin );
 		add( 'eyes', eyesGeometry( this.eyes, file ), this.materials.eyes ).layers.disable( MovingShadows.LAYER );
-		draws( add( 'hair', hairGeometry( file ), this.materials.hair ), file, rows );
+		draws( add( 'hair', hairGeometry( file ), this.materials.hair ), file, person.rows, onHead );
 		if ( worn !== null ) add( 'worn', worn, this.materials.worn );
+		for ( const mesh of group.children ) if ( mesh instanceof THREE.Mesh ) mesh.geometry.boundingSphere = reach;
 		return group;
+
+	}
+
+	/** Lets time pass for what falls by its own weight: once before each frame in which people move. Without it
+	 * their clothes lie at rest. */
+	pass( seconds: number ): void {
+
+		this.bones.pass( seconds );
 
 	}
 

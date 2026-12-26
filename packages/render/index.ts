@@ -41,6 +41,7 @@ export { UnderwaterLightingModel, underwaterLight } from './lighting/Underwater.
 export type { UnderwaterLight, UnderwaterModelOptions } from './lighting/Underwater.ts';
 export { AMBIENT_SETTINGS } from './look/AmbientLook.ts';
 export { People, readPerson, readShared } from './people/People.ts';
+export { pose, posed, type Pose } from './people/Poses.ts';
 export type { PersonFile, SharedFile } from './people/PeopleFile.ts';
 export { heightBlend, hexReadScan } from './materials/HexTiling.ts';
 export type { HexScan } from './materials/HexTiling.ts';

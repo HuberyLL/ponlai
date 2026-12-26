@@ -551,8 +551,9 @@ the island's or the game's.
     and `fov` (degrees) how it is seen; `timed` tells how long the graphics card works at each pass.
   - `people`: detailed people in a row (`packages/render/people/`), from near enough to count the
     lashes to as far as the game's camera stands: skin, eyes, hair and what they wear, in every
-    light. `who=p01,p02` names others by their files. The files are not in git and in no asset
-    release yet; a person whose file is missing from `public/people/` is left out.
+    light. `who=p01,p02:sit` names others by their files, and a posture for one of them (`walk`,
+    `sit`, `squat`, `reach`: `packages/render/people/Poses.ts`). The files are not in git and in no
+    asset release yet; a person whose file is missing from `public/people/` is left out.
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values.
 - The page mounts the same handles as the island's page, on the same pages: `window.__PONLAI__`
