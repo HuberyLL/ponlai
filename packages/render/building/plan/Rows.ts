@@ -9,7 +9,7 @@
 // Neither knows what a piece is. It asks for one, so long, and puts it where it belongs.
 import { type Vec, along, cross, squareTo, unit } from '../../vegetation/grown/Axis.ts';
 import type { Structure } from '../Build.ts';
-import { type Over, type Side, levelOn, reachAt, rowOn, tipOf } from './Roof.ts';
+import { type Over, type Side, levelOn, levelsOn, onSide, reachAt, rowOn, spansOf, tipOf, widest } from './Roof.ts';
 
 /** A line of places that can be asked by its length: where it is so far along, and which way it goes from there to so much further. */
 export interface Track { long: number; at: ( s: number ) => Vec; way: ( s: number, on: number ) => Vec }
@@ -33,8 +33,8 @@ export function trackOf( line: readonly Vec[] ): Track {
 export type Loose = readonly [ on: number, beside: number, out: number, askew: number, rolled: number, older: number ];
 
 export interface Lap {
-	/** one of the pieces: whole, or cut so long; `k`: which one of its row, 0 at the eave */
-	unit: ( cut: number | null, k: number ) => number;
+	/** one of the pieces: whole, or cut so long; `k`: which one of its row, 0 at the eave; `share`: how much of its breadth is left where rows come together toward the top of a round roof, 1 on every other. Less than 0: nothing lies there */
+	unit: ( cut: number | null, k: number, share: number ) => number;
 	/** how long one is, and how much of it the next leaves bare */
 	long: number;
 	shown: number;
@@ -50,36 +50,70 @@ export interface Lap {
 	/** it lies along the eave, by its middle, and not up the row */
 	across?: boolean;
 	loose: Loose;
+	/** its size beside that of its kind; how much lower it lies where all of its breadth is gone, at the top of a round roof */
+	size?: number;
+	sinks?: number;
 	/** no more than so many to a row; no nearer to its end than this, metres */
 	count?: number;
 	short?: number;
 	step?: number;
 }
 
-/** Covers a side with rows about `apart` from one another, over a bed that lies `bed` over the rafters'. */
-export function lapped( s: Structure, side: Side, { apart, bed, laps, middle = 0 }: { apart: number; bed: Over; laps: readonly Lap[]; /** 0: a row's line lies on the side's middle, 0.5: beside it */ middle?: 0 | 0.5 } ): void {
+/** Where the rows of a side run: each of its stretches from so far in to so far in. One that comes out of a valley begins `gutter` beside it, whatever way the valley runs. */
+export function stretchesOf( side: Side, a: number, gutter: number ): Array<readonly [ number, number ]> {
 
-	const { rng } = s, jog = ( k: number ) => k * ( rng() - 0.5 ) * 2, tip = tipOf( side ), far = [ reachAt( side, 0, tip ), reachAt( side, 1, tip ) ], e = 0.02;
+	const tip = tipOf( side ), all = spansOf( side, a );
+	return all.map( ( [ from, to ], i ) => {
+
+		if ( from < tip + 0.01 ) return [ from, to ] as const;
+		const beside = [ - 0.05, 0.05 ].map( ( e ) => spansOf( side, a + e )[ i ]?.[ 0 ] ?? from ), lean = ( beside[ 1 ] - beside[ 0 ] ) / 0.1;
+		return [ from + gutter * Math.hypot( 1, Math.min( 4, Math.abs( lean ) ) ), to ] as const;
+
+	} );
+
+}
+
+/** Covers a side with rows about `apart` from one another, over a bed that lies `bed` over the rafters'. */
+export function lapped( s: Structure, side: Side, { apart: wanted, bed, laps, middle = 0, gutter = 0.1 }: { apart: number; bed: Over; laps: readonly Lap[]; /** 0: a row's line lies on the side's middle, 0.5: beside it */ middle?: 0 | 0.5; /** how far from the middle of a valley a row begins */ gutter?: number } ): void {
+
+	// (round a round roof they close)
+	const apart = side.round ? 2 * side.half / Math.round( 2 * side.half / wanted ) : wanted;
+	const { rng } = s, jog = ( k: number ) => k * ( rng() - 0.5 ) * 2, far = widest( side ), e = 0.02;
 	for ( const lap of laps ) {
 
-		const { beside = 0, shift = 0, turned = false, across: lies = false, tilt = 0, loose, count = Infinity, short = 0.03 } = lap;
+		const { beside = 0, shift = 0, loose } = lap;
 		for ( let i = Math.ceil( ( - far[ 0 ] ) / apart - beside - middle ); ( i + beside + middle ) * apart < far[ 1 ]; i ++ ) for ( const odd of shift ? [ 0, 1 ] : [ 0 ] ) {
 
-			const a = ( i + beside + middle + odd * shift ) * apart, line = trackOf( rowOn( side, a, bed ) ), aside = [ trackOf( rowOn( side, a - e, bed ) ), trackOf( rowOn( side, a + e, bed ) ) ], own = jog( loose[ 1 ] );
-			for ( let k = odd; k < count; k += shift ? 2 : 1 ) {
+			const a = ( i + beside + middle + odd * shift ) * apart, own = jog( loose[ 1 ] );
+			if ( side.round && a > side.half - 1e-6 ) continue;
+			for ( const [ begin, upper ] of stretchesOf( side, a, gutter ) ) {
 
-				// (what lies high over a slope lies further out than its foot: it goes on so much longer to end where the others do)
-				const from = k * lap.shown - lap.hangs, left = line.long - from + lap.over * line.way( line.long - 0.1, 0.1 )[ 1 ];
-				if ( left < short ) break;
-				const cut = left < lap.long ? left : null, on = Math.min( lap.long, Math.max( left, 0.02 ) ), way = line.way( from, on ), [ l, r ] = aside.map( ( t ) => t.at( Math.min( Math.max( 0, from + on / 2 ), t.long ) ) );
-				// (across, as the bed lies there: near a corner that sweeps up it winds)
-				const across = unit( squareTo( [ r[ 0 ] - l[ 0 ], r[ 1 ] - l[ 1 ], r[ 2 ] - l[ 2 ] ], way ) ), out = cross( across, way ), x = unit( along( along( way, out, - Math.tan( tilt ) ), across, jog( loose[ 3 ] ) ) );
-				const place = along( along( line.at( from + jog( loose[ 0 ] ) ), out, lap.over + jog( loose[ 2 ] ) ), across, own + jog( loose[ 1 ] ) ), y = along( out, across, jog( loose[ 4 ] ) );
-				s.place( lap.unit( cut, k ), place, lies ? along( across, way, jog( loose[ 3 ] ) ) : x, turned ? [ - y[ 0 ], - y[ 1 ], - y[ 2 ] ] : y, { older: jog( loose[ 5 ] ), step: lap.step } );
+				const line = trackOf( rowOn( side, a, bed, begin, 0.06, upper ) ), aside = [ - e, e ].map( ( by ) => trackOf( rowOn( side, a + by, bed, begin, 0.06, side.meets ? upper : undefined ) ) );
+				climbed( s, line, aside, lap, { first: odd, by: shift ? 2 : 1, own, share: side.round ? ( far ) => Math.max( 0.05, 1 - ( begin + far * ( upper - begin ) / line.long ) / side.round! ) : undefined } );
 
 			}
 
 		}
+
+	}
+
+}
+
+/** One row of a lap up a line; `aside`: two lines beside it, left and right, that say how the bed lies across it. */
+export function climbed( s: Structure, line: Track, aside: readonly Track[], lap: Lap, { first = 0, by = 1, own = 0, share }: { first?: number; by?: number; own?: number; share?: ( far: number ) => number } = {} ): void {
+
+	const { rng } = s, jog = ( k: number ) => k * ( rng() - 0.5 ) * 2, { turned = false, across: lies = false, tilt = 0, loose, count = Infinity, short = 0.03, sinks = 0 } = lap;
+	for ( let k = first; k < count; k += by ) {
+
+		// (what lies high over a slope lies further out than its foot: it goes on so much longer to end where the others do)
+		const from = k * lap.shown - lap.hangs, left = line.long - from + lap.over * line.way( line.long - 0.1, 0.1 )[ 1 ];
+		if ( left < short ) break;
+		const cut = left < lap.long ? left : null, on = Math.min( lap.long, Math.max( left, 0.02 ) ), way = line.way( from, on ), [ l, r ] = aside.map( ( t ) => t.at( Math.min( Math.max( 0, from + on / 2 ), t.long ) ) ), part = share?.( from + on / 2 ) ?? 1;
+		// (across, as the bed lies there: near a corner that sweeps up it winds)
+		const across = unit( squareTo( [ r[ 0 ] - l[ 0 ], r[ 1 ] - l[ 1 ], r[ 2 ] - l[ 2 ] ], way ) ), out = cross( across, way ), x = unit( along( along( way, out, - Math.tan( tilt ) ), across, jog( loose[ 3 ] ) ) );
+		const place = along( along( line.at( from + jog( loose[ 0 ] ) ), out, lap.over - sinks * ( 1 - part ) + jog( loose[ 2 ] ) ), across, own + jog( loose[ 1 ] ) ), y = along( out, across, jog( loose[ 4 ] ) );
+		const kind = lap.unit( cut, k, part );
+		if ( kind >= 0 ) s.place( kind, place, lies ? along( across, way, jog( loose[ 3 ] ) ) : x, turned ? [ - y[ 0 ], - y[ 1 ], - y[ 2 ] ] : y, { older: jog( loose[ 5 ] ), step: lap.step, size: lap.size } );
 
 	}
 
@@ -138,6 +172,14 @@ export function crossed( s: Structure, side: Side, { from, to, every, bed }: { f
 
 		const d = from + ( to - from ) * ( k + 0.5 ) / n;
 		if ( reachAt( side, 0, d ) + reachAt( side, 1, d ) < 0.06 ) continue;
+		if ( side.meets ) {
+
+			// (it goes on a little under what it meets)
+			const [ low, high ] = [ onSide( side, 0, d ), onSide( side, 0, d + 0.05 ) ], out = cross( side.along, unit( [ high[ 0 ] - low[ 0 ], high[ 1 ] - low[ 1 ], high[ 2 ] - low[ 2 ] ] ) );
+			for ( const piece of levelsOn( side, d, bed, 0.1 ) ) strung( s, piece, out, [ layer ] );
+			continue;
+
+		}
 		const line = levelOn( side, d, bed, 0.1 ), [ below, above ] = [ d - 0.05, d + 0.05 ].map( ( q ) => trackOf( levelOn( side, q, bed, 0.1 ) ) );
 		// (out of the bed: between the way across and the way in)
 		strung( s, line, ( u ) => { const t = trackOf( line ), p = below.at( u * below.long / t.long ), q = above.at( u * above.long / t.long ), w = t.way( Math.max( 0, u - 0.02 ), 0.04 ); return cross( w, unit( [ q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ], q[ 2 ] - p[ 2 ] ] ) ); }, [ layer ] );

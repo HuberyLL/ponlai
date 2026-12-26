@@ -19,11 +19,11 @@ export const GREY_COPING: Coping = { slab: { high: 0.3, thick: 0.06, out: 0.05 }
 
 const UNDER = 0.02, tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, dot = ( a: Vec, b: Vec ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ], minus = ( a: Vec, b: Vec ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ];
 
-/** Lays all the gables of a house that stand right under the edges of its roof, and what closes the roof over them. `D`: a rafter's thickness, as the roof has it. */
-export function gabled( s: Structure, skeleton: Skeleton, D: number, masonry: Masonry, coping: Coping ): void {
+/** Lays all the gables of a house that stand right under the edges of its roof, and what closes the roof over them. */
+export function gabled( s: Structure, skeleton: Skeleton, masonry: Masonry, coping: Coping ): void {
 
 	const { slab, steps, brick } = coping, [ , high ] = brick.size, joint = 0.0015, drop = UNDER + slab.high + steps.length * ( high + joint ), heads = new Map<Skeleton[ 'walls' ][ 0 ], Array<readonly [ number, number ]>>();
-	for ( const side of skeleton.roofs.flatMap( ( r ) => r.sides ) ) for ( const k of [ 0, 1 ] as const ) {
+	for ( const { side, D } of skeleton.roofs.flatMap( ( r ) => r.sides.map( ( side ) => ( { side, D: r.rafter } ) ) ) ) for ( const k of [ 0, 1 ] as const ) {
 
 		const wall = wallUnder( skeleton, side, k ), end = side.ends[ k ];
 		if ( ! wall || ! ( 'over' in end ) ) continue;
@@ -91,10 +91,10 @@ export const GABLE_SAMPLES: Readonly<Record<string, Sample<typeof GABLES>>> = {
 	// one bay of a courtyard's house: its roof between two gables of brick
 	brickgable: ( build: Build, { roof, wall, coping }, seed ) => {
 
-		const plan = courtHouse( [ 3 ] ), house = frameOf( plan, - 0.1 ), D = plan.posts.radius * 2 / 3, s = build.structure( { age: 0.5, damp: 0.08, coarse: 2.2 }, seed );
-		roofed( s, house, D, roof );
+		const plan = courtHouse( [ 3 ] ), house = frameOf( plan, - 0.1 ), s = build.structure( { age: 0.5, damp: 0.08, coarse: 2.2 }, seed );
+		roofed( s, house, roof );
 		framedIn( s, house, roof.wood );
-		gabled( s, house, D, wall, coping );
+		gabled( s, house, wall, coping );
 		masoned( s, house.walls.filter( ( { as } ) => as === 'wall' ), wall );
 
 	},
