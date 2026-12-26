@@ -7,7 +7,7 @@
 // eave. What closes the edges is told apart: a ridge and hips, boards along a gable and an eave.
 import { type Block, type Bundle, type Cane, type Carved, type Form, type Log, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
-import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, jog, spot, timber, way } from '../Laying.ts';
+import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, from, jog, spot, timber, way } from '../Laying.ts';
 import { sharp } from '../Making.ts';
 import { type PitchedKit, pitched } from '../Pitched.ts';
 import { stem } from '../RoundWood.ts';
@@ -120,6 +120,8 @@ function scaled( s: Structure, side: Side, kit: Scales, off: number, lath?: Timb
 		const [ long, broad, thick, shown ] = courses[ Math.min( courses.length - 1, Math.floor( Math.max( 0, b ) / all * courses.length ) ) ], l0 = Math.min( under ? 0.6 * long : long, all - b ), low = under ? high - thick - 0.001 : high, lean = flush ? 0 : low / Math.max( long * ( under ? 0.6 : 1 ), 0.05 ), seen = Math.min( shown, all - b ), d = inAt( Math.max( 0.001, b + seen / 2 ) ), share = side.round ? Math.max( 0.02, 1 - d / side.round ) : 1;
 		for ( const [ part, [ from, to ] ] of acrossOf( side, d ).entries() ) {
 
+			// (where a side runs out into a point nothing as broad as a hand finds room)
+			if ( ! flush && ! side.round && to - from < 0.08 ) continue;
 			let joints: number[];
 			if ( side.round ) { const n = Math.max( 5, Math.round( 2 * side.half * share / ( broad + gap ) ) ); joints = Array.from( { length: n + 1 }, ( _, i ) => - side.half + 2 * side.half * ( i + ( k % 2 ? 0.5 : 0 ) + ( breadths.length > 1 && i && i < n ? jog( s, 0.18 ) : 0 ) ) / n ); }
 			else joints = jointsOf( s, side, from, to, broad + gap, Boolean( k % 2 ) !== under, breadths );
@@ -290,6 +292,8 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 
 			// (seen along the hip, how steeply each side falls away from it)
 			const p = pitchAt( side, side.top ), m = sides.length, cos = Math.cos( p ) ** 2 + Math.sin( p ) ** 2 * Math.cos( 2 * Math.PI / m );
+			// (many hips that meet in one point end below it, under what closes it)
+			if ( m > 4 ) { const [ a, b ] = line.slice( - 2 ), d = less( a, b ), l = Math.hypot( ...d ); line[ line.length - 1 ] = from( b, d, Math.min( 0.9, 0.3 / l ) ); }
 			crested( s, 'hip tile', hip, line, Math.acos( Math.min( 1, cos ) ) / 2 );
 
 		}

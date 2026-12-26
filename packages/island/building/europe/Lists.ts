@@ -20,6 +20,7 @@ import type { Column, Finial } from './Columns.ts';
 import { COVERS, CRESTS, type RoofKit } from './Coverings.ts';
 import { EUROPE_BRICKS } from './Bricks.ts';
 import { DAUBED, EUROPE_FRAMES, type FrameKit, PATTERNS } from './Frames.ts';
+import { LEAD } from './Glass.ts';
 import { EUROPE_HUNG } from './Hung.ts';
 import { EUROPE_MASONRIES } from './Masonries.ts';
 import { EUROPE_METALS } from './Metals.ts';
@@ -81,6 +82,8 @@ const DRAGON_HEAD: CoatedTimber = ( () => {
 } )();
 const CROSS_OF_OAK: CoatedTimber = { ...oak( 0.12, 0.05, 1 ), form: { kind: 'sawn', thick: 0.05, line: sharp( [ - 0.06, 0 ], [ 0.06, 0 ], [ 0.045, 0.5 ], [ 0.24, 0.47 ], [ 0.24, 0.65 ], [ 0.045, 0.62 ], [ 0.07, 1 ], [ - 0.07, 1 ], [ - 0.045, 0.62 ], [ - 0.24, 0.65 ], [ - 0.24, 0.47 ], [ - 0.045, 0.5 ] ) } };
 const COLUMN: Column = { as: 'column', look: { ...cut, fine: 0.003 }, radius: 0.15, foot: base( 0.15 ), head: bell( 0.15 ), high: [ 0.21, 0.31 ], drum: 0.62 }, PIER: Column = { as: 'column', look: { ...cut, fine: 0.003 }, radius: 0.24, foot: pier.foot, head: pier.head, high: [ 0.24, pier.high ], drum: 0.4 };
+/** A hood of lead over the point of a spire, a ball and a spike on it. */
+const KNOB: Finial = { as: 'finial', high: 0.9, of: { ...LEAD, fine: 0.003, form: { kind: 'joined', of: [ { form: { kind: 'turned', line: [ ...sharp( [ - 0.02, 0 ], [ - 0.02, 0.235 ], [ 0.012, 0.225 ] ), [ 0.1, 0.2 ], [ 0.2, 0.125 ], [ 0.31, 0.06 ], [ 0.36, 0.05 ], ...sharp( [ 0.375, 0.062 ], [ 0.395, 0.062 ] ), [ 0.41, 0.045 ], [ 0.44, 0.075 ], [ 0.49, 0.095 ], [ 0.54, 0.075 ], [ 0.57, 0.035 ], [ 0.66, 0.024 ], ...sharp( [ 0.9, 0.006 ], [ 0.9, 0 ] ) ] }, turn: [ 0, 0, Math.PI / 2 ] } ] } } };
 const PINNACLED: Finial = { as: 'finial', of: EUROPE_STONES.pinnacle, high: 1.3 }, DRAGON: Finial = { as: 'finial', of: DRAGON_HEAD, high: 1.24 }, WOODEN_CROSS: Finial = { as: 'finial', of: CROSS_OF_OAK, high: 1 }, COCK: Finial = { as: 'finial', of: EUROPE_METALS.cock.body, high: 0.6 }, CROSS: Finial = { as: 'finial', high: 0.7, of: { ...cut, fine: 0.003, form: { kind: 'joined', soft: 0.004, of: [ { form: { kind: 'box', size: [ 0.1, 0.7, 0.09 ] }, at: [ 0, 0.35, 0 ] }, { form: { kind: 'box', size: [ 0.42, 0.1, 0.09 ] }, at: [ 0, 0.46, 0 ] } ] } } };
 
 // ---- floors, stairs, rails
@@ -91,7 +94,7 @@ const LADDER: StairKit = { wood: { tread: oak( 0.045, 0.24 ), string: oak( 0.24,
 
 // ---- what is built without a saw
 /** Boards riven and never planed: standing side by side with a second row over their joints, or lying. */
-const rough = ( thick: number, broad: number, level = false ): Lines => { const b = boards( level ? 'rough weather board' : 'rough board', thick, broad, level ); return { ...b, timber: riven( wood, thick, broad ), older: 0.68, variants: 12 }; };
+const rough = ( thick: number, broad: number, level = false ): Lines => { const b = boards( level ? 'rough weather board' : 'rough board', thick, broad, level ); return { ...b, timber: riven( wood, thick, broad ), older: 0.34, variants: 12 }; };
 const ROUGH = clad( rough( 0.032, 0.24 ) ), HEADED: Partial<RoofKit> = { verge: riven( wood, 0.24, 0.05 ), heads: { of: DRAGON_HEAD, drawn: 1.24, high: 0.95 } }, DECKED: FloorKit = { joists: { timber: oak( 0.17, 0.15 ), apart: 0.7, drop: 0 }, cover: { ...rough( 0.05, 0.27 ), most: 3.2 }, trim: undefined };
 /** Straw that nobody was paid to lay: sticks cross over its ridge and keep the wind out of it. */
 const RIDDEN: RoofKit = { ...THATCHED, cover: { ...COVERS.straw, riders: { of: EUROPE_ROUGH.stake, long: 1, apart: 0.75 } } };
@@ -106,7 +109,7 @@ const HEWN: NonNullable<OpeningKit[ 'door' ]> = { ...OPENINGS.door.door, board: 
 
 /** What is the same in every list. */
 const COMMON = {
-	openings: { ...OPENINGS, portal: { ...OPENINGS.portal, shafts: { of: COLUMN, radius: 0.058 } }, stockadegate: { set: 0.1, door: { ...HEWN, leaves: 2, straps: 3 } } } as Record<string, OpeningKit | null>, posts: { other: oak( 0.3, 0.3 ), column: COLUMN, colonnette: COLUMN, pier: PIER, pinnacle: PINNACLED, cock: COCK, cross: CROSS, trunk, crooked, pole, sign: signs.shield, jug: signs.jug, boot: signs.boot, fish: signs.fish, lantern, tackle } as EuropeKit[ 'posts' ], bars: { other: wood, trunk, crooked, pole, chain, rope } as EuropeKit[ 'bars' ], floors: { other: BOARDED, paved: FLAGGED, deck: DECKED }, flights: { other: LADDER }, rails: { other: RAILED, fence: splitFence, poles: poleFence } as EuropeKit[ 'rails' ],
+	openings: { ...OPENINGS, portal: { ...OPENINGS.portal, shafts: { of: COLUMN, radius: 0.058 } }, stockadegate: { set: 0.1, door: { ...HEWN, leaves: 2, straps: 3 } } } as Record<string, OpeningKit | null>, posts: { other: oak( 0.3, 0.3 ), column: COLUMN, colonnette: COLUMN, pier: PIER, pinnacle: PINNACLED, knob: KNOB, cock: COCK, cross: CROSS, trunk, crooked, pole, sign: signs.shield, jug: signs.jug, boot: signs.boot, fish: signs.fish, lantern, tackle } as EuropeKit[ 'posts' ], bars: { other: wood, trunk, crooked, pole, chain, rope } as EuropeKit[ 'bars' ], floors: { other: BOARDED, paved: FLAGGED, deck: DECKED }, flights: { other: LADDER }, rails: { other: RAILED, fence: splitFence, poles: poleFence } as EuropeKit[ 'rails' ],
 	vaults: { other: { ...EUROPE_VAULTINGS.stone }, ribs: EUROPE_VAULTINGS.ribbed }, bands: { string, plinth, cornice, other: string } as Record<string, Course>, corbels: { other: corbel }, covers: { other: cover }, windings: { other: winder }, copings: { other: coping } as Record<string, CopingKit | null>,
 } as const satisfies Partial<EuropeKit>;
 const list = ( walls: EuropeKit[ 'walls' ], roofs: EuropeKit[ 'roofs' ], more: Partial<EuropeKit> = {} ): EuropeKit => ( { ...COMMON, ...more, walls: { ...ROUND, ...walls }, copings: { ...UNCOPED, ...more.copings ?? COMMON.copings }, roofs } );

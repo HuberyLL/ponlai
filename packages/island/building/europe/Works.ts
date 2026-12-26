@@ -43,7 +43,7 @@ const walk = ( n: number, bay: number, deep = 2.6 ): Skeleton => {
 	return together( carried( { on: box( long + 0.5, 0.5 ), of: [ 'low', 'low', null, 'low' ], thick: 0.5, storeys: [ { high: low } ] } ), arcade( [ - long / 2, low, 0 ], [ long / 2, low, 0 ], { n, spring: spring - low, head: 3.9 - low, thick: 0.5, between: 0.42, post: 0.09, deep: 2, arch: 'pointed', rise: 0.62, posts: 'colonnette' } ), bones( {
 		vaults: Array.from( { length: n }, ( _, k ) => ( { as: 'groin' as const, corners: [ [ x( k ), - 0.25 ], [ x( k + 1 ), - 0.25 ], [ x( k + 1 ), - deep ], [ x( k ), - deep ] ] as Array<[ number, number ]>, spring, rise: 1.35, thick: 0.14, arch: 'pointed' as const } ) ),
 		walls: [ { as: 'wall', of: 'wall', from: [ - long / 2, 0, - deep - 0.25 ], to: [ long / 2, 0, - deep - 0.25 ], thick: 0.5, out: [ 0, 0, 1 ], head: [ [ 0, 3.9 ], [ long, 3.9 ] ] } ],
-		floors: [ { as: 'floor', of: 'paved', corners: [ [ - long / 2, 0.25 ], [ long / 2, 0.25 ], [ long / 2, - deep ], [ - long / 2, - deep ] ], holes: [], top: 0, thick: 0.12, way: [ 1, 0, 0 ] } ],
+		floors: [ { as: 'floor', of: 'paved', corners: [ [ - long / 2, - 0.1 ], [ long / 2, - 0.1 ], [ long / 2, - deep ], [ - long / 2, - deep ] ], holes: [], top: 0, thick: 0.12, way: [ 1, 0, 0 ] } ],
 	} ) );
 
 };
