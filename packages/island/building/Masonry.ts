@@ -3,7 +3,7 @@
 //
 // A wall is told where it runs and what it leaves open, and is given a list of what it is made of. The same
 // wall comes out as fitted brick over stone, as brick alone or as rubble, and any of them round any plan.
-import { type Block, type Coat, type Hole, type Point, type Stretch, type Structure, type Timber, type Vec, type WallFace, alongRun, cornersOf, courseOf, endOf, facesOf, growBent, growCarved, growCoat, joined, slabsOf, voussoirsOf } from '../../render/building.ts';
+import { type Block, type Coat, type Hole, type Point, type Stretch, type Structure, type Timber, type Vec, type WallFace, alongRun, cornersOf, courseOf, endOf, facesOf, growBent, growCarved, growCoat, headAt, joined, slabsOf, voussoirsOf } from '../../render/building.ts';
 import { Y, block, cutBlock, from, jog, seenBy, timber } from './Laying.ts';
 import { type Rough, roughStone } from './Rubble.ts';
 
@@ -94,7 +94,7 @@ function fitted( chain: readonly Stretch[], bands: Masonry[ 'bands' ], top: numb
 /** Lays walls. Those whose ends meet are laid as one that turns the corner. */
 export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel, lintels, voussoir, wedges, sill }: Masonry ): void {
 
-	for ( const said of joined( runs.map( ( r ) => ( { ...r, holes: r.holes?.flatMap( ( h ): Hole[] => sill && h.foot > sill.high && ! h.round ? [ h, { at: h.at, wide: h.wide + 0.16, foot: h.foot - sill.high, head: h.foot, ...h.splay ? { splay: h.splay } : {} } ] : [ h ] ) } ) ) ) ) {
+	for ( const said of joined( runs.map( ( r ) => ( { ...r, holes: r.holes?.flatMap( ( h ): Hole[] => sill && h.foot > sill.high && ! h.round && h.head < headAt( r.head, h.at ) ? [ h, { at: h.at, wide: h.wide + 0.16, foot: h.foot - sill.high, head: h.foot, ...h.splay ? { splay: h.splay } : {} } ] : [ h ] ) } ) ) ) ) {
 
 		const top = Math.max( ...said.flatMap( ( r ) => r.head.map( ( [ , h ] ) => h ) ) ), chain = fitted( said, bands, top );
 		let y = 0, row = 0;
@@ -154,7 +154,7 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 			}
 			// (the mortar behind them is cut wherever an opening begins or ends)
 			const [ wide, tall, thick ] = bed.size, levels = levelsOf( chain, y, y + room, batter ? Math.min( tall, 0.3 ) : tall );
-			for ( let k = 1; k < levels.length; k ++ ) { const low = levels[ k - 1 ], each = levels[ k ] - low; for ( const { at, along, out, long: l, row: turn } of slabsOf( chain, low, each, wide, inset( low + each / 2 ) + back, 0.004, thick ) ) s.place( block( s, 'joints', { ...bed, size: [ tidy( Math.min( wide, Math.floor( l / 0.02 ) * 0.02 ) ), tidy( each ), thick ] }, 2 ), from( from( at, Y, each / 2 ), out, - thick / 2 - 0.0012 * ( turn % 2 ) ), along, lean ? [ - lean * out[ 0 ], 1, - lean * out[ 2 ] ] : Y ); }
+			for ( let k = 1; k < levels.length; k ++ ) { const low = levels[ k - 1 ], each = levels[ k ] - low; for ( const { at, along, out, long: l, row: turn, face } of slabsOf( chain, low, each, wide, inset( low + each / 2 ) + back, 0.004, thick, stones !== undefined ) ) { const place = from( from( at, Y, each / 2 ), out, - thick / 2 - 0.0012 * ( turn % 2 ) ), up: Vec = lean ? [ - lean * out[ 0 ], 1, - lean * out[ 2 ] ] : Y; s.place( face ? cutBlock( s, 'joints', bed, face, thick, 1 ) : block( s, 'joints', { ...bed, size: [ tidy( Math.min( wide, Math.floor( l / 0.02 ) * 0.02 ) ), tidy( each ), thick ] }, 2 ), place, along, up ); } }
 			if ( coat ) for ( const f of facesOf( chain, y, y + room, inset( y + room / 2 ) ) ) covered( s, coat, f, lean );
 			y += room;
 
@@ -187,6 +187,8 @@ function ringed( s: Structure, r: Stretch, h: Hole, voussoir: Block, wedges: Mas
 		const put = ( kind: number, [ x, y ]: Point, way: Point, side: number, older: number ) => { const q = alongRun( r, middle + x ), d = q.along, left: Vec = [ d[ 2 ], 0, - d[ 0 ] ]; s.place( kind, from( from( q.at, Y, head + y ), left, side ), [ d[ 0 ] * way[ 0 ], way[ 1 ], d[ 2 ] * way[ 0 ] ], [ - d[ 0 ] * way[ 1 ], way[ 0 ], - d[ 2 ] * way[ 1 ] ], { older } ); };
 		const stones = voussoirsOf( arch, ring, tall, wedges?.joint ?? 0.004 ), all = both ? [ ...stones, ...stones.map( ( v ) => ( { ...v, at: [ v.at[ 0 ], - v.at[ 1 ] ] as Point, way: [ v.way[ 0 ], - v.way[ 1 ] ] as Point, line: v.line.map( ( [ x, y ] ): Point => [ x, - y ] ).reverse() } ) ) ] : stones;
 		const inside = ( [ x ]: Point ) => middle + x > - 0.02 && middle + x < ( both ? Infinity : r.about ? Infinity : Math.hypot( r.to[ 0 ] - r.from[ 0 ], r.to[ 2 ] - r.from[ 2 ] ) + 0.02 );
+		// (in a wall that runs in a curve all that is further out is longer: each stone is cut as its outer side asks)
+		const bend = r.about ? Math.sign( r.about.turn ) / Math.hypot( r.from[ 0 ] - r.about.at[ 0 ], r.from[ 2 ] - r.about.at[ 1 ] ) : 0, wider = ( { way: [ c, q ], line }: { way: Point; line: Point[] }, a: number, b: number ): Point[] => { const f = 1 + Math.max( a * bend, b * bend ); return bend ? line.map( ( [ x, y ] ): Point => { const u = f * ( c * x - q * y ), v = q * x + c * y; return [ c * u + q * v, c * v - q * u ]; } ) : line; };
 		all.forEach( ( v, k ) => {
 
 			if ( ! inside( v.at ) ) return;
@@ -195,7 +197,7 @@ function ringed( s: Structure, r: Stretch, h: Hole, voussoir: Block, wedges: Mas
 			let side = low;
 			for ( const part of parts ) {
 
-				const thick = part === 1 ? deep : tidy( part * room / n - ( wedges?.joint ?? 0 ) ), kind = wedges || ! v.whole ? cutBlock( s, 'arch stone', voussoir, v.line, thick, wedges?.variants ?? 3 ) : block( s, 'voussoir', { ...voussoir, size: [ ring, tall, thick ] }, 6 );
+				const thick = part === 1 ? deep : tidy( part * room / n - ( wedges?.joint ?? 0 ) ), kind = wedges || ! v.whole ? cutBlock( s, 'arch stone', voussoir, wider( v, side, side + part * room / n ), thick, wedges?.variants ?? 3 ) : block( s, 'voussoir', { ...voussoir, size: [ ring, tall, thick ] }, 6 );
 				put( kind, [ v.at[ 0 ] + jog( s, 0.001 ), v.at[ 1 ] + jog( s, 0.001 ) ], v.way, side + 0.5 * part * room / n + jog( s, 0.001 ), jog( s, 0.15 ) );
 				side += part * room / n;
 
@@ -204,7 +206,7 @@ function ringed( s: Structure, r: Stretch, h: Hole, voussoir: Block, wedges: Mas
 		} );
 		// (what shows between them, and between the ring and the courses cut to it)
 		const back = wedges ? 0.007 : 0.006, lime = voussoirsOf( { as, wide: arch.wide + 2 * back, rise: arch.rise && arch.rise + back }, ring + 0.015 - back, r.about ? 0.2 : 0.42, 0 );
-		for ( const v of both ? [ ...lime, ...lime.map( ( u ) => ( { ...u, at: [ u.at[ 0 ], - u.at[ 1 ] ] as Point, way: [ u.way[ 0 ], - u.way[ 1 ] ] as Point, line: u.line.map( ( [ x, y ] ): Point => [ x, - y ] ).reverse() } ) ) ] : lime ) if ( inside( v.at ) ) put( cutBlock( s, 'arch joints', { ...bed, edge: [ 0.002, 0.004 ] }, v.line, tidy( room - 2 * back ), 1 ), v.at, v.way, ( low + high ) / 2, 0 );
+		for ( const v of both ? [ ...lime, ...lime.map( ( u ) => ( { ...u, at: [ u.at[ 0 ], - u.at[ 1 ] ] as Point, way: [ u.way[ 0 ], - u.way[ 1 ] ] as Point, line: u.line.map( ( [ x, y ] ): Point => [ x, - y ] ).reverse() } ) ) ] : lime ) if ( inside( v.at ) ) for ( let k = 0, cuts = bend ? n : 1; k < cuts; k ++ ) { const a = low + ( k ? k * room / cuts : back ), b = low + ( k < cuts - 1 ? ( k + 1 ) * room / cuts : room - back ); put( cutBlock( s, 'arch joints', { ...bed, edge: [ 0.002, 0.004 ] }, wider( v, a, b ), tidy( b - a ), 1 ), v.at, v.way, ( a + b ) / 2, 0 ); }
 
 	}
 

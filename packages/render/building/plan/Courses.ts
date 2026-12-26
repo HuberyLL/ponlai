@@ -25,7 +25,7 @@ export interface Placed { at: Vec; along: Vec; out: Vec; long: number; end: bool
 type P2 = readonly [ number, number ];
 /** A curved side of a ring: its middle and radius, the angle where it begins and how far it turns, and how far along the run it begins and which way it goes. */
 interface Bent { at: P2; r: number; from: number; turn: number; s: number; way: 1 | - 1 }
-interface Edge { from: P2; to: P2; /** the run whose long side this is, or whose end, or the side of an opening in it */ run: number; /** whether the wall turns away there, so that both sides are seen */ turns: readonly [ boolean, boolean ]; bent?: Bent; /** the arch whose ring it runs against at each end */ arch: readonly [ Hole | null, Hole | null ]; /** it lies behind such a ring */ hidden: boolean; /** at its beginning the one before goes on into it */ smooth: boolean }
+interface Edge { from: P2; to: P2; /** the run whose long side this is, or whose end, or the side of an opening in it */ run: number; /** whether the wall turns away there, so that both sides are seen */ turns: readonly [ boolean, boolean ]; bent?: Bent; /** the arch whose ring it runs against at each end */ arch: readonly [ Hole | null, Hole | null ]; /** it lies behind such a ring */ hidden: boolean; /** at its beginning the one before goes on into it */ smooth: boolean; /** the face on the left of somebody who walks along the wall ( 1 ), on the right ( - 1 ), the end of the wall ( 0 ), the side of an opening */ side: 1 | - 1 | 0 | 'opening' }
 
 /** The height of a wall's head so far along it. */
 export function headAt( head: Stretch[ 'head' ], s: number ): number {
@@ -188,13 +188,13 @@ function ringsAt( chain: readonly Stretch[], y: number, inset: number, tall = 0 
 		const face = ( hand: 1 | - 1 ): Raw[] => c.map( ( { i, a, b } ): Raw => {
 
 			const from = a === null ? mitre( ( i + n - 1 ) % n, i, hand ) : on( i, atFace( a, hand ), hand ), to = b === null ? mitre( i, ( i + 1 ) % n, hand ) : on( i, atFace( b, hand ), hand ), arch = [ ringed( a ), ringed( b ) ] as const, { about } = chain[ i ];
-			if ( ! about ) return { run: i, from, to, arch, hidden: false };
+			if ( ! about ) return { run: i, from, to, arch, hidden: false, side: hand };
 			const { a: start, r, way } = bent( chain[ i ] ), s0 = a ? atFace( a, hand ) : 0, s1 = b ? atFace( b, hand ) : longs[ i ];
-			return { run: i, from, to, arch, hidden: false, bent: { at: about.at, r: r + hand * way * half( i ), from: start + way * s0 / r, turn: way * ( s1 - s0 ) / r, s: s0, way: 1 } };
+			return { run: i, from, to, arch, hidden: false, side: hand, bent: { at: about.at, r: r + hand * way * half( i ), from: start + way * s0 / r, turn: way * ( s1 - s0 ) / r, s: s0, way: 1 } };
 
 		} );
 		const back = face( - 1 ).reverse().map( ( e ): Raw => ( { ...e, from: e.to, to: e.from, arch: [ e.arch[ 1 ], e.arch[ 0 ] ], ...e.bent ? { bent: { ...e.bent, from: e.bent.from + e.bent.turn, turn: - e.bent.turn, s: e.bent.s + Math.abs( e.bent.turn ) * bent( chain[ e.run ] ).r, way: - 1 } } : {} } ) ), front = face( 1 ), last = front[ front.length - 1 ];
-		const none = [ null, null ] as const, rings: Raw[][] = whole ? [ front, back ] : [ [ ...front, { run: last.run, from: last.to, to: back[ 0 ].from, arch: none, hidden: last.arch[ 1 ] !== null }, ...back, { run: front[ 0 ].run, from: back[ back.length - 1 ].to, to: front[ 0 ].from, arch: none, hidden: front[ 0 ].arch[ 0 ] !== null } ] ];
+		const none = [ null, null ] as const, rings: Raw[][] = whole ? [ front, back ] : [ [ ...front, { run: last.run, from: last.to, to: back[ 0 ].from, arch: none, hidden: last.arch[ 1 ] !== null, side: c[ c.length - 1 ].b?.hole ? 'opening' : 0 }, ...back, { run: front[ 0 ].run, from: back[ back.length - 1 ].to, to: front[ 0 ].from, arch: none, hidden: front[ 0 ].arch[ 0 ] !== null, side: c[ 0 ].a?.hole ? 'opening' : 0 } ] ];
 		return rings.map( ( ring ) => ring.map( ( e, k ): Edge => {
 
 			const before = ring[ ( k + ring.length - 1 ) % ring.length ], after = ring[ ( k + 1 ) % ring.length ];
@@ -252,6 +252,33 @@ function besideOf( { edges }: Way, ring: readonly Edge[], chain: readonly Stretc
 }
 /** How far that way leans along a block that goes the way `d`, for each metre into the wall; 0 where it is square to it. */
 const leanOf = ( v: P2 | null, d: P2 ): number => { if ( ! v ) return 0; const along = v[ 0 ] * d[ 0 ] + v[ 1 ] * d[ 1 ], into = v[ 1 ] * d[ 0 ] - v[ 0 ] * d[ 1 ]; return into < 0.2 || Math.abs( along ) < 0.02 ? 0 : along / into; };
+
+/** One side of a wall's plan at a height, without the sides of its openings: where it begins and ends, walked with the outside on the left; how much it turns away at each end, the tangent of half that angle; its middle, radius and angles if it is curved. */
+export interface Outline { side: 1 | - 1 | 0; from: Vec; to: Vec; turns: readonly [ number, number ]; about?: { at: readonly [ number, number ]; radius: number; from: number; turn: number } }
+/** The outlines of a wall at a height: what runs along it there follows them. `inset`: how far they lie within its faces; less than 0 is outside. */
+export function outlinesAt( chain: readonly Stretch[], y: number, inset = 0 ): Outline[] {
+
+	const foot = chain[ 0 ].from[ 1 ] + y;
+	return ringsAt( chain, y, inset ).flatMap( ( ring ) => ring.flatMap( ( e, i ): Outline[] => {
+
+		if ( e.side === 'opening' || e.hidden || lengthOf( e ) < 0.01 ) return [];
+		const n = ring.length, tip = ( q: Edge, end: 0 | 1 ): P2 => { const [ w ] = waysOf( [ { ...q, smooth: false } ], chain ); return w.at( end * w.long ).d; };
+		// (beside an opening it ends square)
+		const turn = ( p: Edge, q: Edge ) => { if ( p.side === 'opening' || q.side === 'opening' || p.hidden || q.hidden || lengthOf( p ) < 0.01 || lengthOf( q ) < 0.01 ) return 0; const u = tip( p, 1 ), v = tip( q, 0 ); return Math.tan( Math.atan2( u[ 0 ] * v[ 1 ] - u[ 1 ] * v[ 0 ], u[ 0 ] * v[ 0 ] + u[ 1 ] * v[ 1 ] ) / 2 ); };
+		return [ { side: e.side, from: [ e.from[ 0 ], foot, e.from[ 1 ] ], to: [ e.to[ 0 ], foot, e.to[ 1 ] ], turns: [ turn( ring[ ( i + n - 1 ) % n ], e ), turn( e, ring[ ( i + 1 ) % n ] ) ], ...e.bent ? { about: { at: e.bent.at, radius: e.bent.r, from: e.bent.from, turn: e.bent.turn } } : {} } ];
+
+	} ) );
+
+}
+/** The same walls, each so much further out on one hand ( 1: the left of somebody who walks along them ) and of another thickness: what stands on what juts out of them. Their lengths, heads and openings are to be said anew. */
+export function shifted( chain: readonly Stretch[], out: number, thick: number, hand: 1 | - 1 = 1 ): Stretch[] {
+
+	const n = chain.length, closes = n > 1 && Math.hypot( chain[ n - 1 ].to[ 0 ] - chain[ 0 ].from[ 0 ], chain[ n - 1 ].to[ 2 ] - chain[ 0 ].from[ 2 ] ) < 0.02;
+	const off = ( r: Stretch ) => r.thick / 2 + out - thick / 2, moved = ( r: Stretch, p: Vec ): Vec => { const k = hand * off( r ); if ( r.about ) { const [ x, z ] = r.about.at, R = Math.hypot( p[ 0 ] - x, p[ 2 ] - z ), f = ( R + k * Math.sign( r.about.turn ) ) / R; return [ x + ( p[ 0 ] - x ) * f, p[ 1 ], z + ( p[ 2 ] - z ) * f ]; } const { d } = flat( r ); return [ p[ 0 ] + d[ 1 ] * k, p[ 1 ], p[ 2 ] - d[ 0 ] * k ]; };
+	const corner = ( a: Stretch, b: Stretch ): Vec | null => { if ( a.about || b.about ) return null; const p = moved( a, a.to ), q = moved( b, b.from ), { d: u } = flat( a ), { d: v } = flat( b ), by = u[ 0 ] * v[ 1 ] - u[ 1 ] * v[ 0 ]; if ( Math.abs( by ) < 0.01 ) return null; const t = ( ( q[ 0 ] - p[ 0 ] ) * v[ 1 ] - ( q[ 2 ] - p[ 2 ] ) * v[ 0 ] ) / by; return [ p[ 0 ] + u[ 0 ] * t, p[ 1 ], p[ 2 ] + u[ 1 ] * t ]; };
+	return chain.map( ( r, i ) => { const before = i ? chain[ i - 1 ] : closes ? chain[ n - 1 ] : null, after = i < n - 1 ? chain[ i + 1 ] : closes ? chain[ 0 ] : null; return { ...r, thick, from: ( before && corner( before, r ) ) ?? moved( r, r.from ), to: ( after && corner( r, after ) ) ?? moved( r, r.to ), holes: undefined }; } );
+
+}
 
 export interface Course {
 	/** a block: how long, how high, how deep into the wall; the joints between and under them */
@@ -315,8 +342,8 @@ export function courseOf( chain: readonly Stretch[], y: number, row: number, { s
 			let s0 = begin + p.s, s1 = s0 + p.l;
 			// (under a sloping head a block is cut where the slope takes it)
 			const at = ( s: number ) => { const q = spot( s ); return headAt( chain[ q.edge.run ].head, q.on ) - y - 0.4 * high; }, h0 = at( s0 ), h1 = at( s1 );
-			if ( h0 < 0 && h1 < 0 ) return;
-			if ( h0 < 0 || h1 < 0 ) {
+			if ( ! cut && h0 < 0 && h1 < 0 ) return;
+			if ( ! cut && ( h0 < 0 || h1 < 0 ) ) {
 
 				// (where the head jumps from one height to another it is cut at the jump)
 				let low = s0, far = s1;
@@ -329,7 +356,12 @@ export function courseOf( chain: readonly Stretch[], y: number, row: number, { s
 			const one: Placed = { at: [ c[ 0 ], foot + y, c[ 1 ] ], along: [ d[ 0 ], 0, d[ 1 ] ], out: outward, long: s1 - s0, end: p.end, row }, face = cutAt( [ k ? null : arch[ 0 ], k < pieces.length - 1 ? null : arch[ 1 ] ], m.edge, chain, y, high, s1 - s0, joint );
 			// (where the wall does not turn square the block that shows its end there is cut to the other side)
 			const near = k || taken || ! odd ? 0 : leanOf( beside[ 0 ], d ), far = k < pieces.length - 1 || taken || odd ? 0 : leanOf( beside[ 1 ], d ), h = ( s1 - s0 ) / 2;
-			if ( ! face ) out.push( near || far ? { ...one, plan: [ [ - h, 0 ], [ h, 0 ], [ h + far * deep, - deep ], [ - h + near * deep, - deep ] ] } : one ); else if ( face.length ) out.push( { ...one, face } );
+			if ( face && ! face.length ) return;
+			// (stone is cut to a sloping head)
+			const under = cut ? underHead( face ?? squareOf( s1 - s0, high ), chain[ m.edge.run ].head, spot( s0 ).on, spot( s1 ).on, s1 - s0, y + high / 2 ) : null;
+			if ( under ) for ( const piece of under ) out.push( { ...one, face: piece } );
+			else if ( face ) out.push( { ...one, face } );
+			else out.push( near || far ? { ...one, plan: [ [ - h, 0 ], [ h, 0 ], [ h + far * deep, - deep ], [ - h + near * deep, - deep ] ] } : one );
 
 		} );
 
@@ -337,6 +369,23 @@ export function courseOf( chain: readonly Stretch[], y: number, row: number, { s
 	return out;
 
 }
+
+/** What is left of an outline under the head of its wall: a piece for each straight part of that. `from`, `to`: how far along the wall its left and its right end are; `low`: how high its middle is. Nothing if all of it is. */
+function underHead( line: readonly Point[], head: Stretch[ 'head' ], from: number, to: number, long: number, low: number ): Point[][] | null {
+
+	const turn = ( to - from ) / long, mid = ( from + to ) / 2, clip = ( poly: readonly Point[], keep: ( p: Point ) => number ): Point[] => poly.flatMap( ( p, i ): Point[] => { const q = poly[ ( i + 1 ) % poly.length ], a = keep( p ), b = keep( q ), out: Point[] = a >= 0 ? [ p ] : []; if ( a >= 0 !== b >= 0 ) { const t = a / ( a - b ); out.push( [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * t, p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * t ] ); } return out; } );
+	const top = Math.max( ...line.map( ( p ) => p[ 1 ] ) ) + low;
+	if ( Math.abs( turn ) < 1e-3 ) { const h = headAt( head, mid ) - low; return h >= top - low - 0.001 ? null : [ clip( line, ( p ) => h - p[ 1 ] ) ].filter( big ); }
+	const a = Math.min( from, to ), b = Math.max( from, to ), parts: Array<readonly [ number, number, number, number ]> = [];
+	for ( let i = 0; i <= head.length; i ++ ) { const p = head[ i - 1 ] ?? [ - Infinity, head[ 0 ][ 1 ] ], q = head[ i ] ?? [ Infinity, head[ head.length - 1 ][ 1 ] ]; if ( q[ 0 ] > a + 1e-6 && p[ 0 ] < b - 1e-6 && q[ 0 ] > p[ 0 ] ) parts.push( [ p[ 0 ], p[ 1 ], q[ 0 ], q[ 1 ] ] ); }
+	const at = ( [ s0, h0, s1, h1 ]: typeof parts[ 0 ], s: number ) => Number.isFinite( s1 - s0 ) ? h0 + ( h1 - h0 ) * ( s - s0 ) / ( s1 - s0 ) : Number.isFinite( s0 ) ? h0 : h1;
+	if ( parts.every( ( p ) => Math.min( at( p, Math.max( a, p[ 0 ] ) ), at( p, Math.min( b, p[ 2 ] ) ) ) >= top - 0.001 ) ) return null;
+	return parts.map( ( p ) => { let poly: Point[] = [ ...line ]; if ( p[ 0 ] > a ) poly = clip( poly, ( q ) => mid + turn * q[ 0 ] - p[ 0 ] ); if ( p[ 2 ] < b ) poly = clip( poly, ( q ) => p[ 2 ] - mid - turn * q[ 0 ] ); return clip( poly, ( q ) => at( p, mid + turn * q[ 0 ] ) - low - q[ 1 ] ); } ).filter( big );
+
+}
+/** Whether an outline is more than a splinter. */
+const big = ( line: readonly Point[] ): boolean => { if ( line.length < 3 ) return false; let area = 0, x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity; line.forEach( ( [ x, y ], i ) => { const [ u, v ] = line[ ( i + 1 ) % line.length ]; area += x * v - u * y; x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); } ); return Math.abs( area ) / 2 > 0.0006 && x1 - x0 > 0.02 && y1 - y0 > 0.015; };
+const squareOf = ( long: number, high: number ): Point[] => [ [ - long / 2, - high / 2 ], [ long / 2, - high / 2 ], [ long / 2, high / 2 ], [ - long / 2, high / 2 ] ];
 
 /** What is left of a block of a course where the ring of an arch takes some of it: about its middle, along and up. */
 function cutAt( arch: readonly [ Hole | null, Hole | null ], edge: Edge, chain: readonly Stretch[], y: number, high: number, long: number, joint: number ): Point[] | undefined {
@@ -386,8 +435,8 @@ export function cornersOf( chain: readonly Stretch[], y: number, high: number, a
 
 }
 
-/** Slabs of one breadth that cover every face of a wall between two heights, for what is not laid in courses: a coat of lime, the mortar behind the joints. The last of a side lies partly behind the one before it. `thick`: how far they go into the wall. */
-export function slabsOf( chain: readonly Stretch[], y: number, high: number, wide: number, inset = 0, edge = 0, thick = 0 ): Placed[] {
+/** Slabs of one breadth that cover every face of a wall between two heights, for what is not laid in courses: a coat of lime, the mortar behind the joints. The last of a side lies partly behind the one before it. `thick`: how far they go into the wall; `cut`: they are cut to a sloping head. */
+export function slabsOf( chain: readonly Stretch[], y: number, high: number, wide: number, inset = 0, edge = 0, thick = 0, cut = false ): Placed[] {
 
 	const out: Placed[] = [], foot = chain[ 0 ].from[ 1 ];
 	const skewed = thick > 0 && chain.some( ( r ) => r.about || r.holes?.some( ( h ) => h.splay ) );
@@ -402,9 +451,12 @@ export function slabsOf( chain: readonly Stretch[], y: number, high: number, wid
 		for ( let k = 0; k * broad < room - 0.01; k ++ ) {
 
 			const l = Math.min( broad, room ), m = at( edge + skew[ 0 ] + Math.min( k * broad, room - l ) + l / 2 ), { d } = m;
-			if ( headAt( chain[ m.edge.run ].head, m.on ) < y + 0.5 * high ) continue;
+			if ( ! cut && headAt( chain[ m.edge.run ].head, m.on ) < y + 0.5 * high ) continue;
+			const under = cut ? underHead( squareOf( l, high ), chain[ m.edge.run ].head, at( edge + skew[ 0 ] + Math.min( k * broad, room - l ) ).on, at( edge + skew[ 0 ] + Math.min( k * broad, room - l ) + l ).on, l, y + high / 2 ) : null;
 			const p = go( m.p, [ d[ 1 ], - d[ 0 ] ], - ( m.edge.bent ? 2 * sunk( m, l ) + 0.006 : 0 ) );
-			out.push( { at: [ p[ 0 ], foot + y, p[ 1 ] ], along: [ d[ 0 ], 0, d[ 1 ] ], out: [ d[ 1 ], 0, - d[ 0 ] ], long: l, end: false, row: k } );
+			const one: Placed = { at: [ p[ 0 ], foot + y, p[ 1 ] ], along: [ d[ 0 ], 0, d[ 1 ] ], out: [ d[ 1 ], 0, - d[ 0 ] ], long: l, end: false, row: k };
+			if ( under ) for ( const face of under ) out.push( { ...one, face } );
+			else out.push( one );
 
 		}
 
