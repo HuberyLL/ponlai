@@ -86,7 +86,7 @@ export function boathouse( { long = 9, wide = 4.4, high = 1.7, pitch = 48, thick
 	const main = carried( { on: box( wide, long ), of: [ null, 'wall', 'wall', 'wall' ], thick, storeys: [ { high } ], roof: pitched( { as: 'gables', over: 0.5 }, pitch, 0.45, { toward: true, cover: 0.16, rafter: 0.12, purlins: [ 0.27 * wide ], purlin: 0.16 } ), gable: { of: 'gable' } } );
 	return together( { ...main, walls: main.walls.filter( ( w ) => w.as !== 'gable' || w.from[ 2 ] < 0 ) }, bones( {
 		posts: [ - 1, 1 ].map( ( e ) => upright( e * ( wide / 2 - 0.13 ), long / 2 - 0.13, - 0.4, high - 0.02, 0.13 ) ),
-		bars: [ ...rows.map( ( z ) => laid( [ - wide / 2 + 0.05, high + 0.35, z ], [ wide / 2 - 0.05, high + 0.35, z ], 0.17 ) ), ...rows.map( ( z ): Bar => ( { ...laid( [ 0, high + 0.4, z ], [ 0, peak - 0.2, z ], 0.15 ), as: 'strut' } ) ), ...Array.from( { length: Math.round( long / 1.1 ) + 3 }, ( _, k ) => laid( [ - 0.32 * wide, 0.03, - long / 2 + 0.7 + k * 1.1 ], [ 0.32 * wide, 0.03, - long / 2 + 0.7 + k * 1.1 ], 0.15 ) ) ],
+		bars: [ ...rows.map( ( z ) => laid( [ - wide / 2 + 0.1, high + 0.09, z ], [ wide / 2 - 0.1, high + 0.09, z ], 0.17 ) ), ...rows.map( ( z ): Bar => ( { ...laid( [ 0, high + 0.14, z ], [ 0, peak - 0.2, z ], 0.15 ), as: 'strut' } ) ), ...Array.from( { length: Math.round( long / 1.1 ) + 3 }, ( _, k ) => laid( [ - 0.32 * wide, 0.03, - long / 2 + 0.7 + k * 1.1 ], [ 0.32 * wide, 0.03, - long / 2 + 0.7 + k * 1.1 ], 0.15 ) ) ],
 	} ) );
 
 }
