@@ -46,8 +46,8 @@ export function columnHall( { long, middle: [ tall, big, wideApart ], side: [ lo
 	const row = ( of: string, x: number, high: number, thick: number, by: number ) => { const n = Math.floor( long / by ); for ( const z of apart( n, by ) ) put( of, x, z, high, thick ); for ( let k = 0; k <= n; k ++ ) { const a = ( k - n / 2 ) * by - ( k ? 0.5 : 0 ) * by, b = Math.min( a + by, n / 2 * by ); if ( b - a > 0.3 ) bars.push( { as: 'beam', of: 'architrave', from: [ x, high + beam / 2, a ], to: [ x, high + beam / 2, b - 0.01 ], high: beam, wide: 0.72 * thick } ); } };
 	for ( const e of [ - 1, 1 ] ) {
 
-		row( 'flower', e * nave / 2, tall, big, wideApart );
-		for ( let k = 0; k < rows; k ++ ) row( 'bud', e * ( nave / 2 + first + k * next ), low, small, near );
+		row( 'openFlower', e * nave / 2, tall, big, wideApart );
+		for ( let k = 0; k < rows; k ++ ) row( 'shutBud', e * ( nave / 2 + first + k * next ), low, small, near );
 		// (over the first low row stands a wall of piers with stone lattices between, up to the roof of the middle)
 		const x = e * ( nave / 2 + first ), foot = low + beam, high = tall + beam - foot, n = Math.floor( long / near ), length = n * near, out: Vec = [ e, 0, 0 ], holes = apart( n, near ).map( ( z ) => ( { at: z + length / 2, wide: near - 1.7, foot: 0.7, head: high - 0.7 } ) );
 		walls.push( { as: 'wall', of: 'clerestory', from: [ x, foot, - length / 2 ], to: [ x, foot, length / 2 ], thick: 1.15, head: [ [ 0, high ], [ length, high ] ], out, holes } );
@@ -63,8 +63,8 @@ export function columnHall( { long, middle: [ tall, big, wideApart ], side: [ lo
 }
 
 /** A temple in terraces, each with a hall of pillars across its front, and a ramp up the middle from one to the next. `wide`: all of it; `ramp`: how wide; `stages`: from the lowest up, how high each front is, how far behind the last one it stands, how many rows of pillars. */
-export interface TerracePlan { wide: number; ramp: number; stages: ReadonlyArray<{ high: number; back: number; rows: number; apart: number; pillar: number; figures?: boolean }>; cliff?: number }
-export function terraces( { wide, ramp, stages, cliff = 0 }: TerracePlan ): Skeleton {
+export interface TerracePlan { wide: number; ramp: number; stages: ReadonlyArray<{ high: number; back: number; rows: number; apart: number; pillar: number; figures?: boolean }> }
+export function terraces( { wide, ramp, stages }: TerracePlan ): Skeleton {
 
 	const grounds: Ground[] = [], posts: Post[] = [], bars: Bar[] = [], floors: Floor[] = [], bands: Skeleton[ 'bands' ] = [], flights: Skeleton[ 'flights' ] = [], deep = 6.2, back = stages.reduce( ( t, q ) => t + q.back, 0 ) + 34;
 	let y = 0, z = 0;
@@ -80,7 +80,7 @@ export function terraces( { wide, ramp, stages, cliff = 0 }: TerracePlan ): Skel
 			for ( let r = 0; r < rows; r ++ ) {
 
 				const zz = front - pillar / 2 - r * ( deep - 0.6 ) / rows;
-				for ( let i = 0; i < n; i ++ ) posts.push( { of: figures && r === 0 ? 'figure pillar' : r && k ? 'round pillar' : 'pillar', foot: [ start + i * by, y, zz ], head: [ start + i * by, y + high - slab - 0.6, zz ], radius: pillar / 2, corner: false } );
+				for ( let i = 0; i < n; i ++ ) posts.push( { of: figures && r === 0 ? 'figure pillar' : r && k ? 'manySided' : 'pillar', foot: [ start + i * by, y, zz ], head: [ start + i * by, y + high - slab - 0.6, zz ], radius: pillar / 2, corner: false } );
 				bars.push( { as: 'beam', of: 'architrave', from: [ x0, y + high - slab - 0.3, zz ], to: [ x0 + side, y + high - slab - 0.3, zz ], high: 0.6, wide: 0.9 * pillar } );
 
 			}
@@ -97,17 +97,9 @@ export function terraces( { wide, ramp, stages, cliff = 0 }: TerracePlan ): Skel
 		y += high;
 
 	} );
-	if ( cliff ) grounds.push( ...rockWall( 1.7 * wide, cliff, - back + 14 ) );
 	return bones( { grounds, posts, bars, floors, bands, flights } );
 
 }
-/** A wall of rock behind a building: buttresses of stone, one before the other, over a slope of rubble. */
-export function rockWall( wide: number, high: number, z: number, count = 9 ): Ground[] {
-
-	return Array.from( { length: count }, ( _, k ): Ground => { const t = ( k + 0.5 ) / count - 0.5, w = 1.5 * wide / count, own = Math.sin( 5.1 * k + 1 ), x = t * wide, front = z + 3.5 * own + 26 * Math.abs( t ) ** 1.6, deep = 26; return mass( 'rock', [ [ x - w * 0.5, front ], [ x - 0.12 * w, front + 5 + 2 * own ], [ x + 0.3 * w, front + 3.4 ], [ x + w * 0.5, front - 2 ], [ x + w * 0.5, front - deep ], [ x - w * 0.5, front - deep ] ], 0, high * ( 0.86 + 0.14 * Math.sin( 3.3 * k ) ), [ 0.14 * high, 0.12 * high, 0.13 * high, 0, 0, 0 ], { seen: [ 0, 1, 2 ] } ); } );
-
-}
-
 /** A pyramid on a square: `hands`: how many hands its side comes in for an ell of seven up. `cased`: its smooth coat still lies on it, else what is seen are the courses under that, so high each. */
 export interface PyramidPlan { side: number; hands: number; cased: boolean; course: number; seen?: readonly number[] }
 export function pyramid( { side, hands, cased, course, seen }: PyramidPlan ): Skeleton {

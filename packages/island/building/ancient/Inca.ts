@@ -47,13 +47,13 @@ export function zigzag( { teeth: [ count, by, out ], walls, lean }: ZigzagPlan )
 
 	const long = count * by, grounds: Ground[] = [];
 	let y = 0, z = 0;
-	walls.forEach( ( [ high, back ], k ) => {
+	walls.forEach( ( [ high, back ] ) => {
 
 		z -= back;
 		// (a long side and a short one by turns, and the corner between them that of a square)
-		const line: Corner[] = Array.from( { length: count }, ( _, i ): Corner[] => [ [ - long / 2 + i * by + ( k % 2 ) * 0.3 * by, z ], [ - long / 2 + ( i + 0.78 ) * by + ( k % 2 ) * 0.3 * by, z + out ] ] ).flat(), end = long / 2 + ( k % 2 ) * 0.3 * by;
+		const line: Corner[] = Array.from( { length: count }, ( _, i ): Corner[] => [ [ - long / 2 + i * by, z ], [ - long / 2 + ( i + 0.78 ) * by, z + out ] ] ).flat(), end = long / 2;
 		line.push( [ end, z ] );
-		grounds.push( { ...mass( 'giant wall', [ ...line, [ end, z - 14 ], [ - long / 2 + ( k % 2 ) * 0.3 * by, z - 14 ] ], y, high, [ ...line.slice( 1 ).map( () => lean * high ), 0, 0, 0 ] ), seen: line.slice( 1 ).map( ( _, i ) => i ) } );
+		grounds.push( { ...mass( 'giant wall', [ ...line, [ end, z - 14 ], [ - long / 2, z - 14 ] ], y, high, [ ...line.slice( 1 ).map( () => lean * high ), 0, 0, 0 ] ), seen: [ ...line.map( ( _, i ) => i ), line.length + 1 ] } );
 		y += high * 0.96;
 
 	} );

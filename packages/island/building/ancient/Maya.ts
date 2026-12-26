@@ -103,8 +103,8 @@ export function mosaicFront( { blocks, passage, deep, low, high, door: [ dw, dh 
 }
 
 /** A platform in tiers, each a slope with a framed upright panel on it. `base`: a side; `tiers`: how many, `slope`: how high and how far in, `panel`: how high, how far it stands out over the slope's head, how broad its frame is and how deep it is sunk; `out`: how far the next tier stands behind; `stair`. */
-export interface PanelPlan { base: readonly [ number, number ]; tiers: number; slope: readonly [ high: number, lean: number ]; panel: readonly [ high: number, out: number, frame: number, deep: number ]; out: number; stair: { wide: number; cheek: number; rise: number } }
-export function panelPlatform( { base: [ w, d ], tiers, slope: [ sh, lean ], panel: [ ph, proud, frame, deep ], out, stair: { wide, cheek, rise } }: PanelPlan ): Skeleton {
+export interface PanelPlan { base: readonly [ number, number ]; tiers: number; slope: readonly [ high: number, lean: number ]; panel: readonly [ high: number, out: number, frame: number, deep: number ]; out: number; stair: { wide: number; cheek: number; out: number; rise: number } }
+export function panelPlatform( { base: [ w, d ], tiers, slope: [ sh, lean ], panel: [ ph, proud, frame, deep ], out, stair: { wide, cheek, out: foot, rise } }: PanelPlan ): Skeleton {
 
 	const grounds: Ground[] = [], flights: Skeleton[ 'flights' ] = [], high = sh + ph, step = lean - proud + out;
 	for ( let k = 0; k < tiers; k ++ ) {
@@ -114,7 +114,7 @@ export function panelPlatform( { base: [ w, d ], tiers, slope: [ sh, lean ], pan
 
 	}
 	const top = tiers * high, front = d / 2 - ( tiers - 1 ) * step - ( lean - proud );
-	flights.push( ...ascent( [ 0, top, front ], [ 0, 1 ], d / 2 + 0.9 - front, wide, rise, cheek, 0.35 ) );
+	flights.push( ...ascent( [ 0, top, front ], [ 0, 1 ], d / 2 + foot - front, wide, rise, cheek, 0.35 ) );
 	// (each of its two slopes ends in a block set upright)
 	for ( const e of [ - 1, 1 ] ) grounds.push( mass( 'cheek head', oblong( e * ( wide + cheek ) / 2 - cheek / 2 - 0.06, e * ( wide + cheek ) / 2 + cheek / 2 + 0.06, front - 0.4, front + 0.75 ), top - 0.5, 1.15 ) );
 	return bones( { grounds, flights } );

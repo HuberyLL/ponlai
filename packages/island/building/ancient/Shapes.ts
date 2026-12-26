@@ -11,7 +11,7 @@ export const mass = ( of: string, corners: readonly Corner[], foot: number, high
 export function crowned( g: Ground, of: string, high: number, at = g.high ): Banding {
 
 	const ring = ringAt( g, at ), y = g.foot + at;
-	return { of, at: 0, on: ring.map( ( [ x, z ], i ) => { const [ u, v ] = ring[ ( i + 1 ) % ring.length ], l = Math.hypot( u - x, v - z ); return { from: [ x, y, z ] as Vec, to: [ u, y, v ] as Vec, thick: 0.1, head: [ [ 0, high ], [ l, high ] ] as const }; } ) };
+	return { of, at: 0, size: high, on: ring.map( ( [ x, z ], i ) => { const [ u, v ] = ring[ ( i + 1 ) % ring.length ]; return { from: [ x, y, z ] as Vec, to: [ u, y, v ] as Vec, thick: 0, head: [ [ 0, high ] ] as const }; } ) };
 
 }
 /** A round roll up each corner of a body. */

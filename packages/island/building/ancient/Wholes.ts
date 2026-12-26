@@ -15,9 +15,9 @@ export const ANCIENT_WHOLES = {
 	// Luxor: the first gate of the temple, about 1250 BC. 65 m wide, 24 high; a needle of 25 m, seated figures of 14.
 	pylon: { list: 'sandstone', plan: () => pylon( { wide: 65, high: 24, deep: 9, gate: [ 4.6, 11.5, 15.5 ], masts: 2, mast: 30, needle: 22.5, seated: 14 } ) },
 	// Karnak: a piece of the great hall, about 1290 BC. The twelve columns of the middle 20 m high and 3.5 thick, the others 12.8 and 2.8.
-	columnhall: { list: 'sandstone', plan: () => columnHall( { long: 34, middle: [ 20.2, 3.5, 7.9 ], side: [ 12.8, 2.8, 5.3 ], rows: 3, aisles: [ 9.8, 6.4, 5.4 ], beam: 1.9, roofed: 0.45 } ) },
+	columnhall: { list: 'sandstone', plan: () => columnHall( { long: 42, middle: [ 20.2, 3.5, 7.9 ], side: [ 12.8, 2.8, 5.3 ], rows: 4, aisles: [ 9.8, 6.4, 5.4 ], beam: 1.9, roofed: 0.45 } ) },
 	// Deir el-Bahari: the temple of the queen under the cliff, about 1470 BC. Three terraces, halls of square pillars, a ramp up the middle.
-	terraces: { list: 'limestone', plan: () => terraces( { wide: 92, ramp: 10, stages: [ { high: 5.4, back: 0, rows: 2, apart: 2.75, pillar: 0.95 }, { high: 6.6, back: 42, rows: 2, apart: 2.75, pillar: 0.95 }, { high: 6, back: 26, rows: 1, apart: 2.75, pillar: 1, figures: true } ], cliff: 92 } ) },
+	terraces: { list: 'limestone', plan: () => terraces( { wide: 92, ramp: 10, stages: [ { high: 5.4, back: 0, rows: 2, apart: 2.75, pillar: 0.95 }, { high: 6.6, back: 42, rows: 2, apart: 2.75, pillar: 0.95 }, { high: 6, back: 26, rows: 1, apart: 2.75, pillar: 1, figures: true } ] } ) },
 	// Giza: the great pyramid as it was built, about 2560 BC. A side of 230.3 m, five and a half hands across for an ell up: 146.6 m high.
 	casedpyramid: { list: 'pyramid', plan: () => pyramid( { side: 230.3, hands: 5.5, cased: true, course: 1.2, seen: [ 0, 1 ] } ) },
 	// The same as it stands: its coat gone, a hundred courses of the blocks under it.
@@ -36,13 +36,13 @@ export const ANCIENT_WHOLES = {
 	// Uxmal: the long house of the governors, about 900. Three parts, 97 m, a wall without ornament below and a mosaic above.
 	mosaicfront: { list: 'mosaic', plan: () => mosaicFront( { blocks: [ [ 17.5, 2 ], [ 54, 7 ], [ 17.5, 2 ] ], passage: 3.6, deep: 12, low: 3.5, high: 3.6, door: [ 1.9, 2.75 ], fret: 2.5, mask: 1.5, platform: [ 6, 9, 20 ] } ) },
 	// Teotihuacan: a platform on the great street, about 500. A slope and a framed panel over it, four times.
-	panelplatform: { list: 'plastered', plan: () => panelPlatform( { base: [ 26, 23 ], tiers: 4, slope: [ 0.95, 0.52 ], panel: [ 1.6, 0.24, 0.3, 0.22 ], out: 1.5, stair: { wide: 6.4, cheek: 0.95, rise: 0.29 } } ) },
+	panelplatform: { list: 'plastered', plan: () => panelPlatform( { base: [ 26, 23 ], tiers: 4, slope: [ 0.95, 0.52 ], panel: [ 1.6, 0.24, 0.3, 0.22 ], out: 1.5, stair: { wide: 6.4, cheek: 0.95, out: 2.4, rise: 0.29 } } ) },
 	// Machu Picchu: houses with niches on their terraces, about 1450.
 	nichehouse: { list: 'mountain', plan: () => terraceVillage( { hill: { wide: 34, steps: 5, high: 2.7, deep: 9.4 }, houses: [ [ { wide: 10.4, deep: 6.6, high: 3.3, thick: 0.82, pitch: 56, doors: [ 1, 1.12, 0.92, 2.05 ], niches: [ 5, 0.5, 0.42, 0.72, 1.15 ], open: true }, - 8, 2 ], [ { wide: 11.6, deep: 6.4, high: 3.3, thick: 0.82, pitch: 56, doors: [ 2, 1.12, 0.92, 2.05 ], niches: [ 6, 0.5, 0.42, 0.72, 1.15 ] }, 6.4, 3 ] ] } ) },
 	// Sacsayhuaman: the three walls over Cuzco, about 1450. Up to 6 m high, their largest stone 8.5 m, twenty-two teeth; four of these.
-	zigzag: { list: 'giant', plan: () => zigzag( { teeth: [ 4, 14, 6.4 ], walls: [ [ 5.6, 0 ], [ 4.9, 9.4 ], [ 4.1, 8.4 ] ], lean: 0.12 } ) },
+	zigzag: { list: 'giant', plan: () => zigzag( { teeth: [ 3, 15, 6.8 ], walls: [ [ 5.6, 0 ], [ 4.9, 9.4 ], [ 4.1, 8.4 ] ], lean: 0.12 } ) },
 	// Q'eswachaka: the bridge of grass that is braided anew each year. 28 m long, 1.2 wide.
-	ropebridge: { list: 'grass', plan: () => ropeBridge( { span: 28, sag: 2.4, wide: 1.2, cables: [ 4, 0.17 ], hands: [ 1.12, 0.1 ], head: [ 1.7, 4, 2.4 ], high: 16 } ) },
+	ropebridge: { list: 'grass', plan: () => ropeBridge( { span: 28, sag: 2.4, wide: 1.2, cables: [ 4, 0.17 ], hands: [ 1.12, 0.1 ], head: [ 1.7, 4, 2.4 ], high: 6 } ) },
 } as const satisfies Readonly<Record<string, { list: Exclude<keyof typeof ANCIENT, 'materials'>; plan: () => Skeleton }>>;
 
 /** One of them, or what of it stands where `near` says. */

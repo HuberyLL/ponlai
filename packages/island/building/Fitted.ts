@@ -5,7 +5,7 @@
 // Both are skins ( Skins.ts ), so a wall, a terrace, a pyramid, the back of a niche take either. What a corner
 // needs is told by the face: where two faces stand square to one another their stones go round it turn about, long
 // on the one side and short on the other, and the end of the one is seen in the other's face.
-import { type Area, type Block, type FittedPlan, type Fixed, type Point, type Spot, type Structure, type Vec, boundsOf, crossingsAt, fitted, growBent, growCarved, growBlock, insetRing, leftOf, seedOf } from '../../render/building.ts';
+import { type Area, type Block, type FittedPlan, type Fixed, type Point, type Spot, type Structure, type Vec, boundsOf, crossingsAt, fitted, growBent, growCarved, growBlock, growLeaned, insetRing, leftOf, seedOf } from '../../render/building.ts';
 import { mulberry32 } from '../../render/data.ts';
 import { type Plane, block, jog, seenBy, spot, way } from './Laying.ts';
 import type { Flat } from './Skins.ts';
@@ -78,12 +78,14 @@ function rounded( line: readonly Point[], r: number ): Point[] {
 }
 /** The steepest an edge can be rounded in a part as it is drawn: a stone with a rounder one is drawn smaller and laid larger. */
 const ROUNDEST = 0.04;
-/** A stone of an outline about its middle: its front toward z, bent with the wall where that runs in a curve. */
-export function shaped( s: Structure, name: string, stone: Block, line: readonly Point[], { thick, edge, bent = 0 }: { thick: number; edge: number; bent?: number } ): { kind: number; size: number } {
+/** How much a stone's bed has to climb toward its face to lie level where that face leans: two faces show the same stone at a corner, and its joints have to go round it. */
+const levelIn = ( { out }: Pick<Flat, 'out'> ): number => { const flat = Math.hypot( out[ 0 ], out[ 2 ] ); return flat < 0.2 || Math.abs( out[ 1 ] ) < 1e-3 ? 0 : - tidy( out[ 1 ] / flat, 0.005 ); };
+/** A stone of an outline about its middle: its front toward z, bent with the wall where that runs in a curve, or its bed climbing toward the front. */
+export function shaped( s: Structure, name: string, stone: Block, line: readonly Point[], { thick, edge, bent = 0, climb = 0 }: { thick: number; edge: number; bent?: number; climb?: number } ): { kind: number; size: number } {
 
 	const size = Math.max( 1, edge / ROUNDEST ), { size: _size, differ: _differ, askew: _askew, bowed: _bowed, twisted: _twisted, sides: _sides, faces: _faces, holes: _holes, bent: _bent, round: _round, ragged: _ragged, chips: { corners: _corners, corner: _corner, broken: _broken, ...chips }, edge: _edge, wears, ...face } = stone;
 	const n = seenBy( s, { ...face, chips, edge: edge / size, wears: wears || 0.05, form: { kind: 'sawn' as const, straight: true, thick: tidy( thick / size, 0.005 ), line: line.map( ( [ x, y ] ): Point => [ tidy( x / size, 0.002 ), tidy( y / size, 0.002 ) ] ) } } );
-	return { size, kind: s.kind( name, bent ? [ bent ] : [], 1, ( mesh, own ) => bent ? growBent( mesh, bent / size, 'z', ( flat ) => growCarved( flat, n, own ) ) : growCarved( mesh, n, own ), n ) };
+	return { size, kind: s.kind( name, bent ? [ bent ] : climb ? [ climb, 1 ] : [], 1, ( mesh, own ) => bent ? growBent( mesh, bent / size, 'z', ( flat ) => growCarved( flat, n, own ) ) : climb ? growLeaned( mesh, climb, ( level ) => growCarved( level, n, own ), 'z' ) : growCarved( mesh, n, own ), n ) };
 
 }
 
@@ -134,8 +136,8 @@ export function fittedOn( s: Structure, face: Flat, { name, block: n, thick, joi
 
 		const own = as ? given.get( as ) : undefined, xs = line.map( ( p ) => p[ 0 ] ), ys = line.map( ( p ) => p[ 1 ] ), x = ( Math.min( ...xs ) + Math.max( ...xs ) ) / 2, y = ( Math.min( ...ys ) + Math.max( ...ys ) ) / 2, small = Math.min( Math.max( ...xs ) - Math.min( ...xs ), Math.max( ...ys ) - Math.min( ...ys ) );
 		if ( small < 1.6 * joint + 0.012 ) continue;
-		const ring = rounded( insetRing( line.map( ( [ u, v ] ): Point => [ u - x, v - y ] ), joint / 2 ), Math.min( round, 0.22 * small ) ), deep = own ? own.behind - joint : Math.max( 0.1, Math.min( thick, 0.2 + 0.8 * small ) ), { kind, size } = shaped( s, own ? `${ name } corner` : name, n, ring, { thick: deep, edge: Math.min( edge, 0.2 * small ), bent: face.round } ), p = planeAt( x + l0, y + b0 );
-		s.place( kind, spot( p, x + l0, y + b0, - deep / 2 + ( own ? 0 : jog( s, proud ) ) ), p.along, cross( p.out, p.along ), { size, older: jog( s, older ) } );
+		const ring = rounded( insetRing( line.map( ( [ u, v ] ): Point => [ u - x, v - y ] ), joint / 2 ), Math.min( round, 0.22 * small ) ), deep = own ? own.behind - joint : Math.max( 0.1, Math.min( thick, 0.2 + 0.8 * small ) ), climb = own && ! face.round ? levelIn( face ) : 0, { kind, size } = shaped( s, own ? `${ name } corner` : name, n, ring, { thick: deep, edge: Math.min( edge, 0.2 * small ), bent: face.round, climb } ), p = planeAt( x + l0, y + b0 );
+		s.place( kind, spot( p, x + l0, y + b0 - climb * deep / 2, - deep / 2 + ( own ? 0 : jog( s, proud ) ) ), p.along, cross( p.out, p.along ), { size, older: jog( s, older ) } );
 
 	}
 
@@ -145,7 +147,7 @@ export function fittedOn( s: Structure, face: Flat, { name, block: n, thick, joi
 const heightOf = ( all: readonly number[], k: number ) => all[ seedOf( `course ${ k }` ) % all.length ];
 export function hewnOn( s: Structure, face: Flat, { name, block: n, thick, joint: [ between, bed ], courses, long, heavier = 0, loose = [ 0.002, 0.004 ], variants = 4, older = 0.16 }: Hewn ): void {
 
-	const { area, quoins = [], out } = face, [ , , b0, b1 ] = boundsOf( area ), high = b1 - b0, slope = 1 / Math.max( 0.05, Math.hypot( out[ 0 ], out[ 2 ] ) ), usual = courses.reduce( ( t, v ) => t + v, 0 ) / courses.length, lying = Math.abs( out[ 1 ] ) > 0.98 ? 1 : slope;
+	const { area, quoins = [], out } = face, [ , , b0, b1 ] = boundsOf( area ), high = b1 - b0, slope = 1 / Math.max( 0.05, Math.hypot( out[ 0 ], out[ 2 ] ) ), usual = courses.reduce( ( t, v ) => t + v, 0 ) / courses.length, lying = Math.abs( out[ 1 ] ) > 0.98 ? 1 : slope, climb = face.round ? 0 : levelIn( face );
 	if ( high < 0.02 ) return;
 	// (as many courses as come nearest to the height, all of them a little higher or lower than drawn)
 	const count = Math.max( 1, Math.round( high / lying / usual ) ), drawn = Array.from( { length: count }, ( _, k ) => heightOf( courses, k ) * ( 1 + heavier * ( 0.5 - ( k + 0.5 ) / count ) ) ), share = high / drawn.reduce( ( t, v ) => t + v, 0 ), edges = [ ...new Set( area.holes.flat().map( ( q ) => tidy( q[ 1 ], 1e-3 ) ) ) ];
@@ -154,7 +156,7 @@ export function hewnOn( s: Structure, face: Flat, { name, block: n, thick, joint
 
 		const h = drawn[ k ] * share, laid: number[] = [], cuts = [ y, ...edges.filter( ( e ) => e > y + 0.03 && e < y + h - 0.03 ).sort( ( p, q ) => p - q ), y + h ];
 		/** what one course, or a strip of it, covers: its ends at its foot and at its head */
-		const spans = ( low: number, top: number ) => { const e = Math.min( 0.004, ( top - low ) / 4 ), p = crossingsAt( area, low + e ), q = crossingsAt( area, top - e ), out: Array<{ from: Side; to: Side }> = []; for ( const [ a, b ] of p ) for ( const [ c, d ] of q ) if ( Math.min( b, d ) - Math.max( a, c ) > 0.03 || p.length === q.length && Math.abs( ( a + b ) / 2 - ( c + d ) / 2 ) < Math.max( b - a, d - c ) ) { const t = e / ( top - low - 2 * e ); out.push( { from: [ a - ( c - a ) * t, c + ( c - a ) * t ], to: [ b - ( d - b ) * t, d + ( d - b ) * t ] } ); } return out; };
+		const spans = ( low: number, top: number ) => { const e = Math.min( 0.004, ( top - low ) / 4 ), p = crossingsAt( area, low + e ), q = crossingsAt( area, top - e ), out: Array<{ from: Side; to: Side }> = []; for ( const [ i, [ a, b ] ] of p.entries() ) for ( const [ j, [ c, d ] ] of q.entries() ) if ( p.length === q.length ? i === j : Math.min( b, d ) - Math.max( a, c ) > 0.03 ) { const t = e / ( top - low - 2 * e ); out.push( { from: [ a - ( c - a ) * t, c + ( c - a ) * t ], to: [ b - ( d - b ) * t, d + ( d - b ) * t ] } ); } return out; };
 		// (where an opening ends within a course only the stones beside its edge are cut for it: a course is parted there)
 		for ( let c = 1; c < cuts.length; c ++ ) for ( const { from, to } of spans( cuts[ c - 1 ], cuts[ c ] ) ) {
 
@@ -177,8 +179,8 @@ export function hewnOn( s: Structure, face: Flat, { name, block: n, thick, joint
 
 					const x = u + w / 2, line: Point[] = [ [ ( cutL ? start[ 0 ] : u ) - x + between / 2, - here / 2 ], [ ( cutR ? end[ 0 ] : u + w ) - x - between / 2, - here / 2 ], [ ( cutR ? end[ 1 ] : u + w ) - x - between / 2, here / 2 ], [ ( cutL ? start[ 1 ] : u ) - x + between / 2, here / 2 ] ], ring = leftOf( leftOf( line.map( ( [ v, t ] ): Point => [ tidy( v, STEP ), t ] ), [ - 1e3, - here ], [ 1e3, - here ] ), [ 1e3, here ], [ - 1e3, here ] );
 					// (a point where the two edges have met before the course is through)
-					if ( line[ 2 ][ 0 ] - line[ 3 ][ 0 ] < 0.01 ) { const t = ( line[ 1 ][ 0 ] - line[ 0 ][ 0 ] ) / Math.max( 1e-6, ( line[ 1 ][ 0 ] - line[ 0 ][ 0 ] ) - ( line[ 2 ][ 0 ] - line[ 3 ][ 0 ] ) ); if ( t > 0.05 ) { const top: Point = [ line[ 0 ][ 0 ] + ( line[ 3 ][ 0 ] - line[ 0 ][ 0 ] ) * t, - here / 2 + here * t ], one = shaped( s, `${ name } cut`, n, [ line[ 0 ], line[ 1 ], top ], { thick, edge: ( n.edge[ 0 ] + n.edge[ 1 ] ) / 2, bent: face.round } ); s.place( one.kind, spot( p, x, low + tall / 2, - thick / 2 ), p.along, p.up, { ...older_, size: one.size } ); } }
-					else { const one = shaped( s, `${ name } cut`, n, ring, { thick, edge: ( n.edge[ 0 ] + n.edge[ 1 ] ) / 2, bent: face.round } ); s.place( one.kind, spot( p, x, low + tall / 2, - thick / 2 ), p.along, p.up, { ...older_, size: one.size } ); }
+					if ( line[ 2 ][ 0 ] - line[ 3 ][ 0 ] < 0.01 ) { const t = ( line[ 1 ][ 0 ] - line[ 0 ][ 0 ] ) / Math.max( 1e-6, ( line[ 1 ][ 0 ] - line[ 0 ][ 0 ] ) - ( line[ 2 ][ 0 ] - line[ 3 ][ 0 ] ) ); if ( t > 0.05 ) { const top: Point = [ line[ 0 ][ 0 ] + ( line[ 3 ][ 0 ] - line[ 0 ][ 0 ] ) * t, - here / 2 + here * t ], one = shaped( s, `${ name } cut`, n, [ line[ 0 ], line[ 1 ], top ], { thick, edge: ( n.edge[ 0 ] + n.edge[ 1 ] ) / 2, bent: face.round, climb } ); s.place( one.kind, spot( p, x, low + tall / 2 - climb * thick / 2, - thick / 2 ), p.along, p.up, { ...older_, size: one.size } ); } }
+					else { const one = shaped( s, `${ name } cut`, n, ring, { thick, edge: ( n.edge[ 0 ] + n.edge[ 1 ] ) / 2, bent: face.round, climb } ); s.place( one.kind, spot( p, x, low + tall / 2 - climb * thick / 2, - thick / 2 ), p.along, p.up, { ...older_, size: one.size } ); }
 
 				} else {
 

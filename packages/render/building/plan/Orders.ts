@@ -55,8 +55,8 @@ export function mouldingLine( members: readonly Member[], { from = members[ 0 ]?
 
 /** Small blocks in a row under a cornice: how broad one is and how far from one to the next, from which height over the cornice's foot to which, from how far out to how far. `over`: one stands over every column. */
 export interface Teeth { wide: number; every: number; foot: number; high: number; from: number; to: number; over?: boolean }
-/** `cushion`: a round pad under a square slab. `scrolls`: two scrolls before and behind, or, `corners`, one on every corner. `leaves`: rows of leaves about a bell, scrolls under the corners of a hollowed slab, small ones or, `corners`, large. `high`: all of it; `round`: the mouldings turned about the axis, from the shaft's head up; `slab`: the height and half the breadth of the slab on top. */
-export interface Capital { as: 'cushion' | 'scrolls' | 'leaves'; high: number; round: readonly Member[]; slab: readonly [ high: number, half: number ]; corners?: boolean }
+/** `cushion`: a round pad under a square slab. `scrolls`: two scrolls before and behind, or, `corners`, one on every corner. `leaves`: rows of leaves about a bell, scrolls under the corners of a hollowed slab, small ones or, `corners`, large. `high`: all of it; `round`: the mouldings turned about the axis, from the shaft's head up; `slab`: the height and half the breadth of the slab on top; `stalks`: the shaft's own go on up it. */
+export interface Capital { as: 'cushion' | 'scrolls' | 'leaves'; high: number; round: readonly Member[]; slab: readonly [ high: number, half: number ]; corners?: boolean; stalks?: boolean }
 /** Lengths are shares of the shaft's diameter at its foot. */
 export interface Order {
 	/** what its columns are called in a skeleton; its mouldings are called by that and `architrave`, `frieze`, `cornice`, `sima`, `rake`, its triglyphs `glyph` */
@@ -65,8 +65,8 @@ export interface Order {
 	column: number;
 	/** `plinth`: the square slab under it, how high and half how broad */
 	base?: { plinth?: readonly [ high: number, half: number ]; round: readonly Member[] };
-	/** `top`: how thick it is under the capital, a share of its foot; `swell`: 0 it narrows evenly, 1 it hardly narrows below and most above; `drums`: of how many stones it is laid; `flutes`: how many hollows, and how deep */
-	shaft: { top: number; swell: number; drums: number; flutes?: { count: number; deep: number; as: 'edge' | 'fillet' } };
+	/** `top`: how thick it is under the capital, a share of its foot; `swell`: 0 it narrows evenly, 1 it hardly narrows below and most above; `drums`: of how many stones it is laid; `flutes`: how many hollows, and how deep; without `as` they are stalks instead that stand out so far; `foot`: how much thinner it is where it leaves its base, a share, full again after a twelfth of its height */
+	shaft: { top: number; swell: number; drums: number; flutes?: { count: number; deep: number; as?: 'edge' | 'fillet' }; foot?: number };
 	capital: Capital;
 	/** how far the architrave's face lies out from the columns' axis; what follows is measured out from there */
 	face: number;
@@ -128,7 +128,7 @@ export function sizesOf( order: Order, d: number, { high = order.column * d, loa
 
 }
 /** Half as thick as a shaft is at a share of its height, as a share of its diameter at the foot. */
-export const swelling = ( { shaft: { top, swell } }: Order, t: number ): number => 0.5 * ( 1 - ( 1 - top ) * ( ( 1 - swell ) * t + swell * t ** 2.2 ) );
+export const swelling = ( { shaft: { top, swell, foot = 0 } }: Order, t: number ): number => 0.5 * ( 1 - ( 1 - top ) * ( ( 1 - swell ) * t + swell * t ** 2.2 ) ) * ( 1 - foot * Math.max( 0, 1 - 12 * t ) ** 2 );
 
 /** The bays of one side of an order with triglyphs: one stands at the very corner, so the last bay is that much narrower that all spaces between two are alike. `n`: how many bays. */
 export function contracted( order: Order, d: number, n: number, bay: number, load = 1 ): number[] {

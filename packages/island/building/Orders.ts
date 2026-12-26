@@ -25,7 +25,7 @@ const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, UPWARD: Vec = [ 0, 
 const limb = ( line: readonly At[], more: Partial<Placed> = {}, flat = 1 ): Placed => ( { form: { kind: 'limb', line, flat }, ...more } );
 const slab = ( size: Vec, at: Vec, turn?: Vec, soft?: number ): Placed => ( { form: { kind: 'box', size }, at, turn, soft } );
 /** A profile turned about the upright: how far out and how far up it goes. */
-const turnedUp = ( line: readonly Point[], y = 0, ribs?: { count: number; deep: number; as: 'edge' | 'fillet' } ): Placed => { const own = line.map( ( [ r, h ] ): Point => [ tidy( h ), tidy( r ) ] ); return { form: { kind: 'turned', straight: true, line: [ [ own[ 0 ][ 0 ], 0 ], ...own, [ own[ own.length - 1 ][ 0 ], 0 ] ], ribs }, at: [ 0, y, 0 ], turn: UPWARD }; };
+const turnedUp = ( line: readonly Point[], y = 0, ribs?: { count: number; deep: number; as?: 'edge' | 'fillet' } ): Placed => { const own = line.map( ( [ r, h ] ): Point => [ tidy( h ), tidy( r ) ] ); return { form: { kind: 'turned', straight: true, line: [ [ own[ 0 ][ 0 ], 0 ], ...own, [ own[ own.length - 1 ][ 0 ], 0 ] ], ribs }, at: [ 0, y, 0 ], turn: UPWARD }; };
 /** Takes away whatever lies beyond an upright plane through a place along x; `slant`: how much further out the piece goes there for each metre toward z. */
 const cutAt = ( x: number, e: 1 | - 1, slant: number, size = 8 ): Placed => { const w = Math.atan( slant ); return { form: { kind: 'box', size: [ size, size, size ] }, at: [ x + e * size / 2 * Math.cos( w ), 0, - size / 2 * Math.sin( w ) ], turn: [ 0, e * w, 0 ], less: true, soft: 0.001 }; };
 /** A profile run round a square, mitred at its corners: the foot or the head of a square post. `half`: half its breadth and half its depth, from which the profile is measured. */
@@ -122,7 +122,7 @@ export const capitalOf = ( order: Order, square?: readonly [ number, number ], c
 		return [ ...cap, ...flat, slab( [ 2 * square[ 0 ] + 2 * ( half - base ), thick, 2 * square[ 1 ] + 2 * ( half - base ) ], [ 0, high - thick / 2, 0 ] ) ];
 
 	}
-	if ( as === 'cushion' ) return [ turnedUp( mouldingLine( round.slice( 0, 1 ) ), 0, flutes ), turnedUp( mouldingLine( round.slice( 1 ), { from: round[ 0 ][ 2 ], foot: round[ 0 ][ 1 ] - 0.002 } ) ), ...top - up > 0.004 ? [ turnedUp( [ [ round[ round.length - 1 ][ 2 ] - 0.02, up - 0.01 ], [ round[ round.length - 1 ][ 2 ] - 0.02, top + 0.01 ] ] ) ] : [], slab( [ 2 * half, thick, 2 * half ], [ 0, high - thick / 2, 0 ] ) ];
+	if ( as === 'cushion' ) return [ turnedUp( mouldingLine( round.slice( 0, 1 ) ), 0, flutes ), turnedUp( mouldingLine( round.slice( 1 ), { from: round[ 0 ][ 2 ], foot: round[ 0 ][ 1 ] - 0.002 } ), 0, order.capital.stalks ? flutes : undefined ), ...top - up > 0.004 ? [ turnedUp( [ [ round[ round.length - 1 ][ 2 ] - 0.02, up - 0.01 ], [ round[ round.length - 1 ][ 2 ] - 0.02, top + 0.01 ] ] ) ] : [], slab( [ 2 * half, thick, 2 * half ], [ 0, high - thick / 2, 0 ] ) ];
 	const bell = turnedUp( mouldingLine( round ) );
 	if ( as === 'leaves' ) return [ bell, ...leaves( high, thick, corners ?? false ), ...hollowSlab( top, thick, half ) ];
 	if ( corners || corner ) return [ bell, turnedUp( [ [ 0.46, up - 0.01 ], [ 0.46, top + 0.01 ] ] ), ...fourScrolls( top, 0.25, 0.86, 0.09 ), ...hollowSlab( top, thick, 1.2 * half ) ];

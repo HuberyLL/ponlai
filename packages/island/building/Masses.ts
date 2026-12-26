@@ -28,7 +28,14 @@ const covered = ( s: Structure, flat: Flat, skin: Cover ): void => { if ( skin.a
 function laid( s: Structure, f: MassFace, kit: Pick<MassKit, 'face' | 'top' | 'backs' | 'cheeks' | 'edge'>, corner: ( k: 0 | 1 ) => Quoin | undefined ): void {
 
 	const flat: Flat = { at: f.at, along: f.along, up: f.up, out: f.out, area: f.area };
-	if ( f.as === 'side' ) { covered( s, { ...flat, quoins: [ corner( 0 ), corner( 1 ) ] }, kit.face ); return; }
+	if ( f.as === 'side' ) {
+
+		// (where two faces meet in an inward corner each goes on a little behind the other: rounded stones would leave a slit there)
+		const [ l, r ] = f.ends.map( ( e ) => e < 0 && isStone( kit.face ) ? Math.min( 0.2, 0.3 * kit.face.thick ) : 0 ), { corners } = f.area, on = corners.length === 4 && ( l || r ) ? corners.map( ( [ x, y ], i ): Spot => [ i % 3 ? x + r : x - l, y ] ) : corners;
+		covered( s, { ...flat, area: { corners: on, holes: f.area.holes }, quoins: [ corner( 0 ), corner( 1 ) ] }, kit.face );
+		return;
+
+	}
 	if ( f.as === 'top' ) {
 
 		const { top = null } = kit, by = kit.edge ?? ( isStone( kit.face ) ? kit.face.thick : 0 );
@@ -56,7 +63,7 @@ export function massed( s: Structure, name: string, grounds: readonly Ground[], 
 			if ( kit.as === 'standing' ) { s.place( carved( s, name, kit.of, kit.variants ?? 1 ), mid, along, Y, { size: high / kit.high, older: jog( s, 0.06 ) } ); continue; }
 			// (as one block, its sides cut to the lean each has)
 			const size = high / ( kit.drawn ?? high ), head = ringAt( g ), put = ( [ x, z ]: readonly [ number, number ] ) => { const u = x - mid[ 0 ], w = z - mid[ 2 ]; return [ ( u * along[ 0 ] + w * along[ 2 ] ) / size, ( w * along[ 0 ] - u * along[ 2 ] ) / size ] as const; }, low = corners.map( put ), up = head.map( put ), wide = Math.max( ...low.map( ( p ) => Math.abs( p[ 0 ] ) ) ) * 2, deep = Math.max( ...low.map( ( p ) => Math.abs( p[ 1 ] ) ) ) * 2, tall = high / size;
-			const cuts = low.map( ( p, i ) => { const q = low[ ( i + 1 ) % n ], r = up[ i ], w = up[ ( i + 1 ) % n ], m = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), o = [ - ( q[ 1 ] - p[ 1 ] ) / m, ( q[ 0 ] - p[ 0 ] ) / m ], by = ( p[ 0 ] - ( r[ 0 ] + w[ 0 ] ) / 2 ) * o[ 0 ] + ( p[ 1 ] - ( r[ 1 ] + w[ 1 ] ) / 2 ) * o[ 1 ], t = Math.atan2( by, tall ), big = 2 * Math.max( wide, deep, tall ), c = Math.cos( t ), d = Math.sin( t ), at = [ p[ 0 ] + o[ 0 ] * big / 2 * c, big / 2 * d, p[ 1 ] + o[ 1 ] * big / 2 * c ]; return { form: { kind: 'box' as const, size: [ big, big, big ] as Vec }, at: at as unknown as Vec, turn: [ - t, Math.atan2( o[ 0 ], o[ 1 ] ), 0 ] as Vec, less: true, soft: 0.01 }; } );
+			const cuts = low.map( ( p, i ) => { const q = low[ ( i + 1 ) % n ], r = up[ i ], w = up[ ( i + 1 ) % n ], m = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), o = [ - ( q[ 1 ] - p[ 1 ] ) / m, ( q[ 0 ] - p[ 0 ] ) / m ], by = ( p[ 0 ] - ( r[ 0 ] + w[ 0 ] ) / 2 ) * o[ 0 ] + ( p[ 1 ] - ( r[ 1 ] + w[ 1 ] ) / 2 ) * o[ 1 ], t = Math.atan2( by, tall ), big = 3 * Math.max( wide, deep, tall ), c = Math.cos( t ), d = Math.sin( t ), at = [ p[ 0 ] + o[ 0 ] * big / 2 * c, big / 2 * d, p[ 1 ] + o[ 1 ] * big / 2 * c ]; return { form: { kind: 'box' as const, size: [ big, big, big ] as Vec }, at: at as unknown as Vec, turn: [ - t, Math.atan2( o[ 0 ], o[ 1 ] ), 0 ] as Vec, less: true, soft: 0.01 }; } );
 			s.place( carved( s, name, { ...kit.stone, form: { kind: 'joined', of: [ { form: { kind: 'box', size: [ wide, tall, deep ] }, at: [ 0, tall / 2, 0 ] }, ...cuts ] } }, 1 ), mid, along, Y, { size, older: jog( s, 0.06 ) } );
 			continue;
 
