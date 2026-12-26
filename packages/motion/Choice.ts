@@ -267,8 +267,9 @@ export class Choice {
 		const goes = ( Math.min( longest, STAY * fps ) - ( arrival.end - ( arrival.still ? arrival.at : Math.max( frame, arrival.at ) ) ) ) / fps;
 		let cost = ( there ? 0 : ( arrival.at - frame ) / fps * WAIT ) + Math.max( goes, 0 ) * ( arrival.still ? BRIEF : ! goal && library.travels[ library.way[ arrival.at ] ] ? 0 : SHORT ) + Math.max( frame - arrival.end, 0 ) / fps * PAST;
 		if ( ! goal ) return cost + ( there ? 0 : ( arrival.at - frame ) / fps * LAGS );
-		// (who gets there sooner than it is to be there has hurried, and stands and waits)
-		const sooner = there ? 0 : this.due - Math.max( arrival.near - frame, 0 ) / fps;
+		// (who gets there sooner than it is to be there has hurried, and stands and waits; not who puts a thing down about where he
+		// is: for that no moment is too soon)
+		const sooner = there || goal.loose > 1 ? 0 : this.due - Math.max( arrival.near - frame, 0 ) / fps;
 		if ( sooner > 0 ) cost += ( sooner / ( EARLY + EARLY_MORE * this.due ) ) ** 2;
 		if ( goal.height !== null ) cost += ( ( arrival.spot[ 3 ] - goal.height ) / HIGHER ) ** 2;
 		if ( cost >= most ) return cost;

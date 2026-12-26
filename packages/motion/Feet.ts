@@ -125,10 +125,11 @@ export class Feet {
 	// what one that goes a way of its own is off its place by (world: x, z), and what each is off the capture's height (legs); how
 	// fast that changes, and the rate of that; and the seconds until it is gone
 	private readonly strays = [ 0, 1 ].map( () => ( { by: new Float64Array( 3 ), rate: new Float64Array( 3 ), push: new Float64Array( 3 ), left: 0 } ) );
-	// whether one in the air comes down with the capture's; where that was at the last step (world: x, z); and what it still goes on
-	// by from what it went as before it went with that (x, z: legs), how fast, the rate of that, and until when
+	// whether one in the air comes down with the capture's; where that was at the last step (world: x, z) and how fast it
+	// went (m/s); and what it still goes on by from what it went as before it went with that (x, z: legs), how fast, the rate of that, and until when
 	private readonly falling = [ false, false ];
 	private readonly last = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
+	private readonly lastGoes = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
 	private readonly halts = [ 0, 1 ].map( () => ( { by: new Float64Array( 2 ), rate: new Float64Array( 2 ), push: new Float64Array( 2 ), left: 0 } ) );
 	// and how far from the capture's place it is to come down, to be clear of what is there (world: x, z; m)
 	private readonly clear = [ new Float64Array( 2 ), new Float64Array( 2 ) ];
@@ -267,6 +268,8 @@ export class Feet {
 				_goes[ 0 ] = ( gx * C + gz * S ) * leg;
 				_goes[ 1 ] = ( gz * C - gx * S ) * leg;
 				_goes[ 2 ] = went[ w + 1 ];
+				// (how fast the foot goes beside the capture's is known of the last step alone: that one may stop within this)
+				const beside = ( k: number ) => atRate[ k ] - ( passed ? _goes[ k ] / dt : this.lastGoes[ i ][ k ] );
 				off[ 0 ] = at[ 0 ] - tx;
 				off[ 1 ] = at[ 1 ] - tz;
 				if ( this.planted[ i ] ) {
@@ -326,7 +329,7 @@ export class Feet {
 						halt.left = Math.min( HALTS, Math.max( land.in, dt * 2 ) );
 						for ( let k = 0; k < 2; k ++ ) {
 
-							halt.rate[ k ] = ( atRate[ k ] - ( _goes[ k ] + _e[ k ] * share ) / dt ) / leg;
+							halt.rate[ k ] = ( beside( k ) - _e[ k ] * share / dt ) / leg;
 							halt.by[ k ] = - halt.rate[ k ] * halt.left / 2;
 							halt.push[ k ] = by[ k ] = rate[ k ] = push[ k ] = 0;
 
@@ -359,7 +362,7 @@ export class Feet {
 					// (from as fast as it went)
 					for ( let k = air && ! land ? 0 : 2; k < ( passed ? 3 : 2 ); k ++ ) {
 
-						rate[ k ] = ( atRate[ k ] - _goes[ k ] / dt ) / ( k < 2 ? leg : 1 );
+						rate[ k ] = k < 2 ? beside( k ) / leg : atRate[ k ] - _goes[ k ] / dt;
 						push[ k ] = 0;
 
 					}
@@ -382,8 +385,11 @@ export class Feet {
 				off[ 2 ] = by[ 2 ];
 
 			}
-			this.last[ i ][ 0 ] = tx;
-			this.last[ i ][ 1 ] = tz;
+			const last = this.last[ i ], lastGoes = this.lastGoes[ i ];
+			lastGoes[ 0 ] = fresh ? 0 : ( passed ? _goes[ 0 ] : tx - last[ 0 ] ) / dt;
+			lastGoes[ 1 ] = fresh ? 0 : ( passed ? _goes[ 1 ] : tz - last[ 1 ] ) / dt;
+			last[ 0 ] = tx;
+			last[ 1 ] = tz;
 			// (as high as the capture's, and as it goes for its own way: whichever is more)
 			const lift = this.lift[ i ], lacks = high - target[ 1 ] - off[ 2 ] + down;
 			_more[ 0 ] = ( lacks + Math.hypot( lacks, high * BLENDS ) ) / 2;

@@ -273,6 +273,8 @@ export class Hands {
 	private readonly placed = new Passing( 6 );
 	// how far it is off the ground, from 0 (there is no room for a hand under it) to 1, and how far the palms are in under it
 	private clears = 0;
+	// how high its middle is where it is to lie, as it last was (legs)
+	private lands = 0;
 	private borne = 0;
 	// how far each hand reaches down from the middle of its palm, as it last was (legs)
 	private readonly hangs = new Float64Array( 2 );
@@ -1082,7 +1084,14 @@ export class Hands {
 
 			}
 
+		} else if ( this.lays && Math.abs( rest.mid[ 1 ] - this.lands ) > ELSEWHERE ) {
+
+			// (the ground where it is to lie is another at once, past the edge of a bed: it goes there from where it is)
+			laid.step( dt, _to, laid.now, null, time );
+			from = laid.now;
+
 		}
+		this.lands = rest.mid[ 1 ];
 		if ( ! from ) laid.step( dt * ( this.lays ? 1 : slow ), this.lays ? _to : NONE, null, null, this.lays ? time : null );
 		this.lifts = this.lays ? 0 : Math.min( this.lifts, 1 - smooth( laid.gone ) );
 		near[ 2 ] = this.lays ? smooth( laid.gone ) : this.lifts;
