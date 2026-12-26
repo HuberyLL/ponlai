@@ -14,7 +14,7 @@ const PACED = 0.25, STOPS = 1.2, OFF = 0.8, WALKED = 1, BEHIND = 0.15;
 const gone = ( list, a, b ) => [ list[ b ][ 0 ] - list[ a ][ 0 ], list[ b ][ 1 ] - list[ a ][ 1 ] ];
 
 /** By what share of the pace it is sent on at a body goes slower on its way, at the most, and when (s): from when it has set off until it is
- * to stop. `leg`: how long its legs are (m). */
+ * to stop, which it is where its way ends too: there it has a thing to take up, or a seat. `leg`: how long its legs are (m). */
 export function halts( ways, asked, step, leg ) {
 
 	const half = Math.round( PACED / step ), stops = Math.round( STOPS / step ), last = ways.length - 1;
@@ -22,7 +22,7 @@ export function halts( ways, asked, step, leg ) {
 	let worst = [ 0, 0 ];
 	for ( let i = 1, pace = 0, goes = false; i <= last; i ++ ) {
 
-		if ( ! sent[ i ] || ! sent[ Math.min( i + stops, last ) ] ) {
+		if ( ! sent[ i ] || ! sent[ i + stops ] ) {
 
 			pace = 0;
 			goes = false;

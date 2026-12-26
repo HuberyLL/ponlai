@@ -28,7 +28,9 @@
 //   one who brakes to turn round, nearly stands, and sets off anew;
 // - it goes down to what it takes up, and to lay it, along with the captured person: its head is never more than AHEAD further on its
 //   way there than his is on his own (`stoops`). A body that goes down sooner waits there, bent, until he does;
-// - nothing jumps or jerks, and no arm is wrung, as verify-holds.mjs has it (seen.mjs).
+// - nothing jumps: the speed of no joint changes in a frame by more than JUMP beside what the captured person's does about then, who
+//   may land from a leap or strike something (`jumps`);
+// - nothing jerks, and no arm is wrung, as verify-holds.mjs has it (seen.mjs).
 //
 // What it measures today is in its output; the limits stand about a half over that, and well under what a planted fault
 // reads. `--faults` plants those (FAULTS): a body that does not feel itself, with its hands empty and with a box in them, one
@@ -68,14 +70,14 @@ import { MotionPlay, SHOWN, STEP, shownBy, waysOf } from '../../app/motions/Moti
 import { THINGS, fits } from '../../app/motions/things.ts';
 import { Choice, Performer } from '../../packages/motion/index.ts';
 import { newPose } from '../../packages/motion/Library.ts';
-import { COUNT, J, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
+import { COUNT, J, JOINTS, MIRROR, STANDARD, chain } from '../../packages/motion/Skeleton.ts';
 import { from, mul, toVector, wrap } from '../../packages/motion/quat.ts';
 import { assert, assertions } from '../kit/assert-count.mjs';
 import { ROOT } from '../kit/root.mjs';
 import { Cut, Loose, Shoved, Through, after, bodyWith, nothing, twisted } from './faults.mjs';
 import { openFigures } from './figures.mjs';
 import { halts, hastes } from './going.mjs';
-import { Seen } from './seen.mjs';
+import { Seen, apart } from './seen.mjs';
 
 const FIGURES = { man: [ 'male', 30 ], woman: [ 'female', 30 ], boy: [ 'male', 8 ] };
 /** m, the shares of the poses, m; the same of the hands in what they hold; m */
@@ -93,9 +95,7 @@ const CHANGES = 4, ON_BY = 4;
 /** the share of the pace it is sent on at; legs */
 const HALTS = 0.6, HASTES = 0.6, AHEAD = 0.2;
 /** m/s in a frame, rad/s in a frame (of a grown body: a smaller one moves quicker); rad */
-const JUMP = 4, JERK = 20, WRUNG = 1.3, ROLLED = 1.9, BENT = 1.75, GROWN = 0.92;
-/** the ways in which a person comes down out of the air, or strikes; and how many times harder a foot or a hand of his stops then */
-const LEAPS = new Set( [ 'jump', 'bound', 'hop', 'skip', 'gallop', 'tumble', 'fall', 'punch', 'kick' ] ), LANDS = 1.5;
+const JUMP = 3, JERK = 20, WRUNG = 1.3, ROLLED = 1.9, BENT = 1.75, GROWN = 0.92;
 /** a foot is on the ground so near over it, and slips so fast; it hovers so high over it, and hardly goes anywhere (m, m/s; m,
  * m/s); and the shares of the steps for which the captured one stands */
 const ON = 0.01, SLIP = 0.3, HIGH = 0.03, STILL = 0.15, SLIPPING = 0.05, HOVERING = 0.05;
@@ -103,22 +103,23 @@ const ON = 0.01, SLIP = 0.3, HIGH = 0.03, STILL = 0.15, SLIPPING = 0.05, HOVERIN
 const EVERY = 4;
 
 // ---- the sudden starts
-const POINTS = { head: J.head, hips: J.hips, 'left hand': J.leftHand, 'right hand': J.rightHand, 'left foot': J.leftFoot, 'right foot': J.rightFoot }, KEYS = Object.keys( POINTS ), HIPS = KEYS.indexOf( 'hips' );
+const POINTS = { head: J.head, hips: J.hips, 'left hand': J.leftHand, 'right hand': J.rightHand, 'left foot': J.leftFoot, 'right foot': J.rightFoot }, KEYS = Object.keys( POINTS ), EVERY_JOINT = JOINTS.map( ( _, j ) => j ), HIPS = KEYS.indexOf( 'hips' );
 /** the steps a gain is read over, either way; those about it in which the captured one's own is looked for; how much more than
  * that, and than a share of its own speed, passes unseen */
 const HALF = 3, ABOUT = 12, MORE = 1.35, SHARE = 0.2;
 
-/** The captured person in the frames of a library: his own speeds (legs a second), by the names above, and how high his head is (legs). */
+/** The captured person in the frames of a library: his own speeds (legs a second), by the names above, how high his head is (legs), and by
+ * how much the speed of each joint changes in a frame (legs a second). */
 function himOf( library ) {
 
-	const known = new Map(), pose = newPose(), turns = new Float32Array( COUNT * 4 ), places = new Float32Array( COUNT * 3 );
-	const at = ( f ) => {
+	const known = new Map(), stopped = new Map(), pose = newPose(), turns = new Float32Array( COUNT * 4 ), places = new Float32Array( COUNT * 3 );
+	const at = ( f, joints = Object.values( POINTS ) ) => {
 
 		library.pose( f, false, pose );
 		places.set( pose.hips );
 		chain( pose.turns, STANDARD, turns, places );
 		const [ x, z, turn ] = library.root.subarray( f * 3, f * 3 + 3 ), c = Math.cos( turn ), s = Math.sin( turn );
-		return Object.values( POINTS ).map( ( j ) => [ x + places[ j * 3 ] * c + places[ j * 3 + 2 ] * s, places[ j * 3 + 1 ], z + places[ j * 3 + 2 ] * c - places[ j * 3 ] * s ] );
+		return joints.map( ( j ) => [ x + places[ j * 3 ] * c + places[ j * 3 + 2 ] * s, places[ j * 3 + 1 ], z + places[ j * 3 + 2 ] * c - places[ j * 3 ] * s ] );
 
 	};
 	const goes = ( f, mirrored ) => {
@@ -133,7 +134,20 @@ function himOf( library ) {
 		return mirrored ? own.map( ( _, i ) => own[ i < 2 ? i : i ^ 1 ] ) : own;
 
 	};
-	return { goes, high: ( f ) => at( f )[ 0 ][ 1 ] };
+	const stops = ( frame, mirrored ) => {
+
+		const { start, count } = library.stretches[ library.stretch[ frame ] ], f = Math.min( Math.max( frame, start + 1 ), start + count - 2 );
+		if ( ! stopped.has( f ) ) {
+
+			const [ a, b, c ] = [ f - 1, f, f + 1 ].map( ( g ) => at( g, EVERY_JOINT ) );
+			stopped.set( f, b.map( ( p, j ) => Math.hypot( ...p.map( ( x, k ) => a[ j ][ k ] - 2 * x + c[ j ][ k ] ) ) * library.fps ) );
+
+		}
+		const own = stopped.get( f );
+		return mirrored ? own.map( ( _, j ) => own[ MIRROR[ j ] ] ) : own;
+
+	};
+	return { goes, stops, high: ( f ) => at( f )[ 0 ][ 1 ] };
 
 }
 
@@ -263,6 +277,24 @@ function twitches( poses, theirs, pushes ) {
 
 }
 
+/** How much more the speed of a joint changes in a step than the captured person's does in a frame about then (m/s), at the most, whose and
+ * when. `gains`: that of each joint, step by step; `theirs`: as `twitches` has it. */
+function jumps( gains, theirs, him, leg ) {
+
+	let worst = [ 0, '', 0 ];
+	const his = theirs.map( ( [ frame, mirrored, quicker ] ) => him.stops( frame, mirrored ).map( ( by ) => by * quicker * leg ) );
+	gains.forEach( ( own, i ) => own?.forEach( ( by, j ) => {
+
+		if ( by <= worst[ 0 ] ) return;
+		let captured = 0;
+		for ( let k = Math.max( i - HIS, 0 ); k <= Math.min( i + HIS, his.length - 1 ); k ++ ) captured = Math.max( captured, his[ k ][ j ] );
+		if ( by - captured > worst[ 0 ] ) worst = [ by - captured, JOINTS[ j ], i * STEP ];
+
+	} ) );
+	return worst;
+
+}
+
 /** How much more suddenly a body goes (legs/s²) and turns (rad/s²) than the captured one does about then, at the most, and when. `ways`: where
  * it is and how it faces at each step (m, rad), `theirs`: as `twitches` has it. */
 function shoves( ways, theirs, { root, stretch, stretches, fps }, leg ) {
@@ -342,19 +374,21 @@ function look( figure, showing, Body = Performer ) {
 	if ( play.load && ! fits( play.load, leg ) ) return null;
 	if ( ! people.has( library ) ) people.set( library, himOf( library ) );
 	if ( ! pushed.has( library ) ) pushed.set( library, pushesOf( library ) );
-	const him = people.get( library ), goes = [], theirs = [], poses = [], shows = [], ways = [], asked = [], heads = [], has = [], own = [ 0, 0, 0 ], stands = [ false, false ], still = [ false, false ];
-	const r = { seconds: play.length, poses: 0, itself: 0, inThing: 0, deep: [ 0, '', 0 ], thing: [ 0, '', 0 ], sunk: [ 0, '', 0 ], sat: [ 0, '', 0 ], gripped: 0, grip: [ 0, '', 0 ], jump: [ 0, '', 0 ], jerk: [ 0, '', 0 ], wrung: [ 0, '', 0 ], rolled: [ 0, '', 0 ], bent: [ 0, '', 0 ], stands: 0, hovers: 0, on: 0, slips: 0, over: [ 0, '', 0 ], slip: [ 0, '', 0 ] };
+	const him = people.get( library ), goes = [], gains = [], theirs = [], poses = [], shows = [], ways = [], asked = [], heads = [], has = [], own = [ 0, 0, 0 ], stands = [ false, false ], still = [ false, false ];
+	const r = { seconds: play.length, poses: 0, itself: 0, inThing: 0, deep: [ 0, '', 0 ], thing: [ 0, '', 0 ], sunk: [ 0, '', 0 ], sat: [ 0, '', 0 ], gripped: 0, grip: [ 0, '', 0 ], jerk: [ 0, '', 0 ], wrung: [ 0, '', 0 ], rolled: [ 0, '', 0 ], bent: [ 0, '', 0 ], stands: 0, hovers: 0, on: 0, slips: 0, over: [ 0, '', 0 ], slip: [ 0, '', 0 ] };
 	const keep = ( rule, [ by, what ], t ) => {
 
 		if ( by > r[ rule ][ 0 ] ) r[ rule ] = [ by, what, t ];
 
 	};
+	let went = null;
 	for ( let n = 0; n < play.length / STEP; n ++ ) {
 
 		play.step();
 		const { shown } = performer, t = play.steps * STEP;
 		seen.read( shown );
-		keep( 'jump', seen.jump, t );
+		gains.push( seen.rate && went && EVERY_JOINT.map( ( j ) => apart( seen.rate, went, j * 3 ) ) );
+		went = seen.rate;
 		keep( 'jerk', [ seen.jerk[ 0 ] * leg / GROWN, seen.jerk[ 1 ] ], t );
 		for ( const rule of [ 'wrung', 'rolled', 'bent' ] ) keep( rule, [ seen[ rule ], '' ], t );
 		poses.push( facing( shown.turns, shown.place.turn ) );
@@ -414,7 +448,7 @@ function look( figure, showing, Body = Performer ) {
 	[ r.halts, r.hastes ] = [ halts, hastes ].map( ( off ) => off( ways, asked, STEP, leg ) );
 	// (an act takes a body where it goes, not where it is sent)
 	if ( library.through[ library.ways.indexOf( showing.way ) ] ) r.halts[ 0 ] = r.hastes[ 0 ] = 0;
-	if ( LEAPS.has( showing.way ) ) r.jump[ 0 ] /= LANDS;
+	r.jump = jumps( gains, shows, him, leg );
 	r.stoops = stoops( heads, has );
 	const all = twitches( poses, shows, pushed.get( library ) );
 	r.legs = all.filter( ( { part } ) => /thigh|shin/.test( part ) );
@@ -483,13 +517,13 @@ const early = ( frames ) => bodyWith( ( hands ) => {
 } );
 const FAULTS = [
 	[ 'not feeling itself', 'woman', 'swing', Unfeeling, /share of poses in itself/ ],
-	[ 'not feeling itself with a box', 'man', 'over', Unfeeling, /share of poses with a hand in what it holds/ ],
+	[ 'not feeling itself with a box', 'boy', 'over', Unfeeling, /share of poses with a hand in what it holds/ ],
 	[ 'not feeling what it holds', 'woman', 'bucket', Through, /share of poses in what it holds/ ],
 	[ 'lower than it stands', 'woman', 'free', higher( - 0.15 ), /in the ground/ ],
 	[ 'higher than it stands', 'man', 'free', higher( 0.05 ), /standing foot over/ ],
 	[ 'its feet as the capture has them', 'man', 'free', Loose, /standing foot slipping/ ],
 	[ 'passing from one moment to another at once', 'woman', 'over', Cut, /a sudden start/ ],
-	[ 'passing from one moment to another in a fifth of the time', 'man', 'tap', bodyWith( ( hands, { inertia } ) => {
+	[ 'passing from one moment to another in a fifth of the time', 'woman', 'saw', bodyWith( ( hands, { inertia } ) => {
 
 		const pass = inertia.pass.bind( inertia );
 		inertia.pass = ( was, wasRates, is, isRates, quick ) => pass( was, wasRates, is, isRates, quick * 5 );
@@ -497,7 +531,7 @@ const FAULTS = [
 	} ), /twitches of its arms/ ],
 	[ 'going at once as the one does whom it passes to', 'man', 'run', Shoved, /the whole of it shoved/ ],
 	[ 'turning at once as the one does whom it passes to', 'man', 'axe', Shoved, /the whole of it turned at once/ ],
-	[ 'leaving a moment for another by which it would not set off either', 'man', 'pull', bodyWith( ( hands, body ) => {
+	[ 'leaving a moment for another by which it would not set off either', 'man', 'push', bodyWith( ( hands, body ) => {
 
 		const look = body.look.bind( body );
 		body.look = ( ...a ) => {
