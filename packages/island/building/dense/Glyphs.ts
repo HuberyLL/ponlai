@@ -23,11 +23,11 @@ export const NAMES = [
 ] as const;
 /** The marks a letter stands for in a row: how many letters as wide as a Chinese one. */
 const lengthOf = ( name: string ) => [ ...name ].reduce( ( t, c ) => t + ( broad( c ) + 2.2 ) / 11.2, 0 );
-/** The name that fills a sign best, one of a few by its number; written from the top down, every letter takes a place of its own. */
+/** A name that fills a sign well, one of a dozen by its number; written from the top down, every letter takes a place of its own. */
 export function nameFor( which: number, wide: number, high: number, down: boolean ): string {
 
 	const room = ( down ? high / wide : wide / high ) * 0.92, off = ( n: string ) => Math.abs( Math.log( ( down ? [ ...n ].length : lengthOf( n ) ) / Math.max( 0.8, room ) ) );
-	const best = [ ...NAMES ].filter( ( n ) => ! down || ! n.includes( ' ' ) ).sort( ( a, b ) => off( a ) - off( b ) ).slice( 0, 7 );
+	const best = [ ...NAMES ].filter( ( n ) => ! down || ! n.includes( ' ' ) ).sort( ( a, b ) => off( a ) - off( b ) ).slice( 0, 12 );
 	return best[ Math.abs( which ) % best.length ];
 
 }

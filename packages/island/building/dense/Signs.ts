@@ -57,7 +57,7 @@ const cased = ( g: Grow, w: number, h: number, d: number, look: Look, frame: Loo
 /** One sign, the middle of its foot at 0, read from where z points, and from behind as well if it has two faces. */
 function growSign( mesh: Mesh, own: number, n: Pick<Sign, 'as' | 'faces' | 'down' | 'older' | 'text'>, [ w, h, d ]: Readonly<Vec>, coarse: number ): void {
 
-	const lot = mulberry32( own ), least = Math.min( w, h ), g = growing( mesh, own, Math.max( 0.012, 0.03 * coarse, Math.max( w, h ) / 70 ) ), name = nameFor( n.text, w, h, n.down ), room = 0.76, { strokes, cell } = written( name, [ w * ( n.down ? room : 0.86 ), h * ( n.down ? 0.9 : room ) ], n.down );
+	const lot = mulberry32( own ), least = Math.min( w, h ), g = growing( mesh, own, Math.max( 0.012, 0.03 * coarse, Math.max( w, h ) / 70 ) ), name = nameFor( n.text, w, h, n.down ), bent = n.as === 'tubes', room = bent ? 0.6 : 0.76, most = bent ? 0.74 : 0.88, { strokes, cell } = written( name, [ w * ( n.down ? room : most ), h * ( n.down ? most : room ) ], n.down );
 	const sides = n.faces === 2 ? [ 1, - 1 ] : [ 1 ], put = ( e: number ) => ( x: number, y: number, z: number ): Vec => [ e * x, h / 2 + y, e * z ], out = d / 2;
 	if ( n.as === 'box' ) {
 
@@ -140,9 +140,10 @@ export function shoneAlong( s: Structure, { line, high, picture, seed, older }: 
 
 		const g = growing( mesh, k, 0.05 * coarse ), way = wayOf( own.length > 2 ? bentAt( own, 0.4, 8 ) : [ own[ 0 ], own[ 0 ].map( ( v, e ) => ( v + own[ 1 ][ e ] ) / 2 ) as Vec, own[ 1 ] ], [ 0, - 1, 0 ] ), W = way.long, cell = Math.max( 0.016, Math.min( 0.03, H / 70 ) ) * Math.max( 1, 0.8 * coarse ), nu = Math.ceil( W / cell ), nv = Math.ceil( H / cell ), m = mesh.surface( 'screenlight' ), first = m.count, shows = PICTURES[ picture % PICTURES.length ]( W, H );
 		const outs = Array.from( { length: nu + 1 }, ( _, i ) => { const l = i / nu * W, a = way.at( Math.max( 0, l - 0.01 ) ).p, b = way.at( Math.min( W, l + 0.01 ) ).p, x = b[ 0 ] - a[ 0 ], z = b[ 2 ] - a[ 2 ], d = Math.hypot( x, z ) || 1; return { p: way.at( l ).p, out: [ - z / d, 0, x / d ] as Vec }; } );
+		const bellies = ( x: number, y: number ) => 0.012 * Math.sin( Math.PI * y / H ) * Math.sin( x / 0.9 + seed );
 		for ( let j = 0; j <= nv; j ++ ) for ( let i = 0; i <= nu; i ++ ) {
 
-			const { p, out } = outs[ i ], y = j / nv * H, x = i / nu * W, c = shows( x, y, 0.7 * cell ), belly = 0.012 * Math.sin( Math.PI * y / H ) * Math.sin( x / 0.9 + seed );
+			const { p, out } = outs[ i ], y = j / nv * H, x = i / nu * W, c = shows( x, y, 0.7 * cell ), belly = bellies( x, y );
 			m.vertex( [ p[ 0 ] + out[ 0 ] * belly, p[ 1 ] + y, p[ 2 ] + out[ 2 ] * belly ], out, 0.5, 0, [ Math.max( 0, c[ 0 ] ), Math.max( 0, c[ 1 ] ), Math.max( 0, c[ 2 ] ), 0.25 ], 0, 0, 0 );
 
 		}
@@ -150,7 +151,7 @@ export function shoneAlong( s: Structure, { line, high, picture, seed, older }: 
 		const step = Math.max( 1, Math.round( 0.25 / cell ) ), along = outs.filter( ( _, i ) => i % step === 0 || i === nu );
 		for ( const y of [ 0, H ] ) rod( g, ALLOY, along.map( ( { p, out } ) => [ p[ 0 ] - 0.012 * out[ 0 ], p[ 1 ] + y, p[ 2 ] - 0.012 * out[ 2 ] ] ), 0.013, { wear: { dust: 0.4, rain: 0.3 } } );
 		// its back is black
-		pane( g, RUBBER, [ W, H ], ( u, v ) => { const { p } = way.at( W / 2 - u ), i = Math.round( ( W / 2 - u ) / W * nu ), { out } = outs[ Math.max( 0, Math.min( nu, i ) ) ]; return [ p[ 0 ] - 0.006 * out[ 0 ], p[ 1 ] + v + H / 2, p[ 2 ] - 0.006 * out[ 2 ] ]; }, { fine: 0.3, along: 0.12 } );
+		pane( g, RUBBER, [ W, H ], ( u, v ) => { const { p } = way.at( W / 2 - u ), i = Math.round( ( W / 2 - u ) / W * nu ), { out } = outs[ Math.max( 0, Math.min( nu, i ) ) ], o = bellies( W / 2 - u, v + H / 2 ) - 0.01; return [ p[ 0 ] + o * out[ 0 ], p[ 1 ] + v + H / 2, p[ 2 ] + o * out[ 2 ] ]; }, { fine: 0.2, along: 0.12 } );
 
 	} ), at, X, Y, { older } );
 

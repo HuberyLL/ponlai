@@ -80,7 +80,8 @@ function held( s: Structure, { at, along, side, out, wide, strands }: Hold, { ra
 		// ( over the pipe and down to the rail at both its sides, one sheet of iron )
 		s.place( s.kind( 'strap', [ r, high, keyOf( strap ), coarseOf( s ) ], 2, ( mesh, own ) => {
 
-			const n = r > 0.03 ? 9 : 5, line: Vec[] = [ [ 0, - 1.7 * r, 0.012 - high ], [ 0, - r - thick, 0.012 - high ], ...Array.from( { length: n + 1 }, ( _, k ): Vec => { const a = Math.PI * ( 1 - k / n ); return [ 0, ( r + thick ) * Math.cos( a ), ( r + thick ) * Math.sin( a ) ]; } ), [ 0, r + thick, 0.012 - high ], [ 0, 1.7 * r, 0.012 - high ] ];
+			// ( so many corners that it does not cut into the pipe between two of them )
+			const n = Math.max( 5, Math.ceil( Math.PI / 2 / Math.acos( 1 - thick / 2 / ( r + thick ) ) ) ), line: Vec[] = [ [ 0, - 1.7 * r, 0.012 - high ], [ 0, - r - thick, 0.012 - high ], ...Array.from( { length: n + 1 }, ( _, k ): Vec => { const a = Math.PI * ( 1 - k / n ); return [ 0, ( r + thick ) * Math.cos( a ), ( r + thick ) * Math.sin( a ) ]; } ), [ 0, r + thick, 0.012 - high ], [ 0, 1.7 * r, 0.012 - high ] ];
 			const m = mesh.surface( look.surface ), c = look.skin.beds[ own % look.skin.beds.length ];
 			line.forEach( ( p, k ) => { const q = line[ Math.max( 0, k - 1 ) ], w = line[ Math.min( line.length - 1, k + 1 ) ], l = Math.hypot( w[ 1 ] - q[ 1 ], w[ 2 ] - q[ 2 ] ) || 1, normal: Vec = [ 0, - ( w[ 2 ] - q[ 2 ] ) / l, ( w[ 1 ] - q[ 1 ] ) / l ]; for ( const e of [ - 1, 1 ] ) m.vertex( [ e * broad / 2, p[ 1 ], p[ 2 ] ], normal, 0.5, 0, [ c[ 0 ], c[ 1 ], c[ 2 ], 0.5 ], 0, 0, 0 ); } );
 			m.grid( 0, line.length - 1, 1 );

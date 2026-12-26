@@ -379,7 +379,7 @@ export function foodStall( { much = 0.7, seed = 16, gap = 3.6 }: { much?: number
 	seated( own, [ 0.9, 0, z + 3.3 ], 3, seed );
 	for ( const a of [ - 0.75, 0, 0.75 ] ) stand( 'lantern', [ a, 1.62, z + 0.66 ], [ 0.3, 0.42, 0.3 ] );
 	stand( 'lamp', [ 0.1, 1.98, z + 0.1 ], [ 0.12, 0.16, 0.12 ] );
-	own.shown.push( { line: [ [ - w / 2 - 0.12, 2.2, z - 0.5 ], [ - w / 2 - 0.12, 2.2, z + 0.72 ], [ w / 2 + 0.12, 2.2, z + 0.72 ], [ w / 2 + 0.12, 2.2, z - 0.5 ] ], high: 0.4, picture: 4, seed, older: 0 } );
+	own.shown.push( { line: [ [ - w / 2 - 0.12, 2.34, z - 0.5 ], [ - w / 2 - 0.12, 2.34, z + 0.72 ], [ w / 2 + 0.12, 2.34, z + 0.72 ], [ w / 2 + 0.12, 2.34, z - 0.5 ] ], high: 0.44, picture: 4, seed, older: 0 } );
 	own.slung.push( { of: 'cable', from: [ w / 2 + 0.1, 2.3, z - 0.5 ], to: [ x + 0.02, 3.1, z - 0.9 ], sag: 0.12, radius: 0.008 } );
 	own.said.push( { what: 'sheet that shines', need: 0, at: [ 0, 2.2, z ], held: 4, fed: 'a wire from the house beside it' } );
 	const row = ( e: 1 | - 1, sizes: ReadonlyArray<readonly [ number, number ]>, seed2: number ) => shifted( rowOf( sizes, deep, seed2, plan, { sides: false }, 0 ), [ e * ( x + sum( sizes.map( ( s ) => s[ 0 ] ) ) / 2 ), 0, 0 ] );

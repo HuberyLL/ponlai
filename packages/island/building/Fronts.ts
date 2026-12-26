@@ -178,6 +178,8 @@ function hungBehind( s: Structure, p: Plane, [ w, h ]: readonly [ number, number
 
 		// ( drawn from the sides, half of it from each )
 		const { look, fold, deep } = b, n = seen( s, look ), one = Math.round( w * much / 2 * 50 ) / 50, high = Math.round( ( h + 0.04 ) * 100 ) / 100, folds = Math.max( 2, Math.round( one / fold ) );
+		// ( a gap a hand wide with a little cloth at each side has no room for either )
+		if ( one < 0.01 ) return;
 		for ( const e of [ 0, 1 ] ) s.place( s.kind( 'curtain', [ one, high, keyOf( look ), folds, deep, coarseOf( s ) ], 4, ( mesh, own ) => growSheet( mesh, { ...n, along: Math.min( n.along ?? n.fine, one / folds / 7 ), fine: 0.05 * coarseOf( s ) }, [ one, high ], ( u, v ) => { const t = u / one * folds * 2 * Math.PI + 1.6 * noise3( u / 0.2 + own % 50, v / 1.2, 1 ), g = 0.7 + 0.5 * noise3( u / 0.25, v / 0.9, own % 31 ); return [ u + 0.25 * deep * Math.sin( 2 * t ) * g, - v, deep * Math.sin( t ) * g ]; }, own ) ), spot( p, e ? w - one / 2 : one / 2, h / 2, - at ), p.along, p.up );
 
 	} else if ( b.as === 'roller' ) {
