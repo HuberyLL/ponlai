@@ -2,9 +2,7 @@
 // that weighs on narrow golden eyes, a pair of tusks, and a mane of clumps as broad as a hand, each with its end curled up,
 // as the stone ones have it. Its shoulder is 1.8 m high. Its numbers are the units of the cat it is made of
 // ( tools/island/creature/measures/lion.mjs ).
-import type { Kind, Look } from '../../render/creature/Creature.ts';
-import { CURLS } from '../../render/creature/Fur.ts';
-import type { Row } from '../../render/creature/Whiskers.ts';
+import { CURLS, type Kind, type EyeLook, type Row } from '../../render/creatures.ts';
 import { look, roar } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { FOX_HIDE } from './Fox.ts';
@@ -14,7 +12,7 @@ import { TONES } from './Palette.ts';
 const UNIT = 0.0045, TALL = 400;
 
 /** Old gold, a small round pupil. */
-const EYE: Look = { iris: [ 0.17, 0.092, 0.022 ], inner: [ 0.42, 0.27, 0.075 ], broad: 0.8, pupil: [ 0.32, 0.32 ], white: [ 0.07, 0.05, 0.04 ], threads: 1 };
+const EYE: EyeLook = { iris: [ 0.17, 0.092, 0.022 ], inner: [ 0.42, 0.27, 0.075 ], broad: 0.8, pupil: [ 0.32, 0.32 ], white: [ 0.07, 0.05, 0.04 ], threads: 1 };
 
 const WHISKERS: Row[] = [ 0, 1, 2, 3 ].map( ( row ): Row => ( { from: [ 0.22 + 0.03 * row, - 0.02 - 0.15 * row ], to: [ 0.52 + 0.02 * row, - 0.06 - 0.15 * row ], many: 5, long: [ 26, 62 ], r: 0.16, way: [ 0.75, 0.7, 0.05 - 0.14 * row ], sag: 0.2 } ) );
 

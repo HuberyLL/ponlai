@@ -2,9 +2,7 @@
 // of every thing under heaven. A white lion with a goat's horns and beard; its mane goes over from ivory into a breath
 // of gold at its ends. Its shoulder is 1.3 m high. Its numbers are the units of the cat it is made of
 // ( tools/island/creature/measures/baize.mjs ).
-import type { Kind } from '../../render/creature/Creature.ts';
-import { MANE, SLEEK } from '../../render/creature/Fur.ts';
-import type { Row } from '../../render/creature/Whiskers.ts';
+import { MANE, SLEEK, type Kind, type Row } from '../../render/creatures.ts';
 import { look, roar } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { FOX_HIDE } from './Fox.ts';

@@ -2,9 +2,7 @@
 // cloven hooves, a pale mane from between its antlers to the shoulders, a strip of it on down the back, a beard,
 // and a scaled tail longer than its body that ends in a tuft. Its shoulder is 1.3 m high. Its numbers are the
 // units of the goat it is made of ( tools/island/creature/measures/qilin.mjs ).
-import type { Kind, Look } from '../../render/creature/Creature.ts';
-import { MANE } from '../../render/creature/Fur.ts';
-import type { PlateShape, Scales } from '../../render/creature/Plates.ts';
+import { MANE, type Kind, type EyeLook, type PlateShape, type Scales } from '../../render/creatures.ts';
 import { FOX_HIDE } from './Fox.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { gallop, hoofed, trot } from './Gaits.ts';
@@ -47,7 +45,7 @@ const SCALES: Scales = {
 };
 
 /** The grey green of a still pool, gold round the pupil; an old, mild eye. */
-const EYE: Look = { iris: [ 0.085, 0.105, 0.06 ], inner: [ 0.26, 0.19, 0.07 ], broad: 0.82, pupil: [ 0.4, 0.36 ], white: [ 0.03, 0.022, 0.018 ], threads: 1 };
+const EYE: EyeLook = { iris: [ 0.085, 0.105, 0.06 ], inner: [ 0.26, 0.19, 0.07 ], broad: 0.82, pupil: [ 0.4, 0.36 ], white: [ 0.03, 0.022, 0.018 ], threads: 1 };
 
 export const QILIN: Kind = {
 	name: 'qilin',

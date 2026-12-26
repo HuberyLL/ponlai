@@ -1,8 +1,6 @@
 // What every bird is moved by, whichever sculpted body it was pulled from ( tools/island/creature/joints.mjs, `winged` ),
 // and what every bird does besides going somewhere.
-import type { Act, Hold } from '../../render/creature/Act.ts';
-import type { Flight } from '../../render/creature/Flight.ts';
-import type { Build } from '../../render/creature/Stance.ts';
+import type { Act, Build, Flight, Hold } from '../../render/creatures.ts';
 
 /** `out`: how far its folded wing stands off its flank, and `stack`: each long feather on the next, the kind's unit; `slope`: how far the folded wing slopes down to the rear, degrees. */
 export const bird = ( { out = 4, stack = 0.7, slope = 24 } = {} ): Build => ( {

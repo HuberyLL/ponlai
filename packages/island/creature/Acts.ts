@@ -1,7 +1,6 @@
 // What every beast on four legs does besides going somewhere, for any size of it: the lengths are given for a
 // fox, whose hips are 325 high, and grow with the hips' height; the angles are the same for all.
-import type { Act, Hold } from '../../render/creature/Act.ts';
-import type { Vec } from '../../render/creature/Vec.ts';
+import type { Act, Hold, Vec } from '../../render/creatures.ts';
 
 /** How a kind bears itself against a fox: its neck and its nose so many degrees lower; and how far its mouth stands open, degrees. */
 export interface Bears { neck?: number; nose?: number; jaw?: number }

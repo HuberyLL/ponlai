@@ -2,8 +2,7 @@
 // a song" ). A golden bay in dark stripes that leaves its head white, with a pale mane and a long vermilion tail. Its
 // withers are 1.4 m high. Its numbers are millimetres, the units of the horse it is made of
 // ( tools/island/creature/measures/lushu.mjs ).
-import type { Kind } from '../../render/creature/Creature.ts';
-import { MANE, SLEEK } from '../../render/creature/Fur.ts';
+import { MANE, SLEEK, type Kind } from '../../render/creatures.ts';
 import { look } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { FOX_HIDE } from './Fox.ts';

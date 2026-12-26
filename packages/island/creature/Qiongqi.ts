@@ -1,10 +1,7 @@
 // The qiongqi ( 穷奇, Shanhaijing: "its shape is like a tiger's, it has wings; it eats men from the head down" ). A tiger with
 // an eagle's wings behind its shoulders, barred as it is itself. Its shoulder is 1.1 m high. Its numbers are the units
 // of the cat it is made of ( tools/island/creature/measures/qiongqi.mjs ).
-import type { Kind } from '../../render/creature/Creature.ts';
-import { SLEEK } from '../../render/creature/Fur.ts';
-import type { Wing } from '../../render/creature/Stance.ts';
-import type { Row } from '../../render/creature/Whiskers.ts';
+import { SLEEK, type Kind, type Row, type Wing } from '../../render/creatures.ts';
 import { look, roar } from './Acts.ts';
 import { fly } from './Birds.ts';
 import { FOUR_LEGS } from './FourLegs.ts';

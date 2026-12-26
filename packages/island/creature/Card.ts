@@ -2,11 +2,7 @@
 // What all beasts on four legs have in common is told here once, and what many of them share has a name ( Coats.ts ), so a card holds only what
 // makes this one. Its numbers are those of the one skin that they all share ( tools/island/creature/shared.mjs ): on every one of them the top of the
 // shoulder blade stands 452 above the ground, and what is told of a place on the head lies on any head there.
-import type { Coat, Kind, Leather, Look, Stuff } from '../../render/creature/Creature.ts';
-import type { Scales } from '../../render/creature/Plates.ts';
-import type { Trail } from '../../render/creature/Trail.ts';
-import type { Vec } from '../../render/creature/Vec.ts';
-import type { Row } from '../../render/creature/Whiskers.ts';
+import type { Coat, Kind, Leather, EyeLook, Row, Scales, Stuff, Trail, Vec } from '../../render/creatures.ts';
 import { look, roar, type Bears } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { gallop, hoofed, trot, walk } from './Gaits.ts';
@@ -69,7 +65,7 @@ export interface Card {
 	scales?: Scales;
 	/** the colours of the skin that shows between its scales, where that is not as its hair is */
 	flesh?: Kind['flesh'];
-	eyes: Look;
+	eyes: EyeLook;
 	whiskers?: Row[];
 	hide: Record<string, Leather>;
 	horn: Record<string, Stuff>;

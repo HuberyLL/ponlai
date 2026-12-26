@@ -3,7 +3,7 @@ import { EYES, HIDES, STUFFS } from '../Coats.ts';
 import type { Card } from '../Card.ts';
 import { HORNS, TONES } from '../Palette.ts';
 import { QILIN } from '../Qilin.ts';
-import { MANE } from '../../../render/creature/Fur.ts';
+import { MANE } from '../../../render/creatures.ts';
 
 /** A length told in the first qilin's units, whose blade stands 694 high. */
 const OLD = 452 / 694, shorter = ( list: Record<string, number> ) => Object.fromEntries( Object.entries( list ).map( ( [ k, v ] ) => [ k, v * OLD ] ) );

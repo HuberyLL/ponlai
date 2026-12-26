@@ -2,9 +2,7 @@
 // fifteen metres of it, in scales like the inside of a shell with cinnabar flames down its flanks, a red mane along its whole
 // back and a long plume at its tail. It goes through the air as an eel does through water. Its numbers are the units of
 // the cat it was drawn out of ( tools/island/creature/measures/loong.mjs ).
-import type { Kind, Look } from '../../render/creature/Creature.ts';
-import { MANE } from '../../render/creature/Fur.ts';
-import type { PlateShape, Scales } from '../../render/creature/Plates.ts';
+import { MANE, type Kind, type EyeLook, type PlateShape, type Scales } from '../../render/creatures.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { FOX_HIDE } from './Fox.ts';
 import { HORNS, TONES } from './Palette.ts';
@@ -42,7 +40,7 @@ const SCALES: Scales = {
 };
 
 /** Old gold in a dark ring. */
-const EYE: Look = { iris: [ 0.3, 0.13, 0.015 ], inner: [ 0.62, 0.4, 0.07 ], broad: 0.84, pupil: [ 0.2, 0.62 ], white: [ 0.05, 0.03, 0.02 ], threads: 1.2 };
+const EYE: EyeLook = { iris: [ 0.3, 0.13, 0.015 ], inner: [ 0.62, 0.4, 0.07 ], broad: 0.84, pupil: [ 0.2, 0.62 ], white: [ 0.05, 0.03, 0.02 ], threads: 1.2 };
 
 export const LOONG: Kind = {
 	name: 'loong',

@@ -2,12 +2,7 @@
 // piece and without a face; it knows how to sing and dance" ). A round furry beast as long as a big cat, honey yellow
 // below and red along its back; where another has a face its fur hangs smooth from a whorl on its crown; six short legs, and two pairs of wings.
 // Its numbers are millimetres ( tools/island/creature/measures/dijiang.mjs ).
-import type { Act, Hold } from '../../render/creature/Act.ts';
-import type { Fan } from '../../render/creature/Feathers.ts';
-import type { Kind } from '../../render/creature/Creature.ts';
-import { PLUSH } from '../../render/creature/Fur.ts';
-import type { Gait, Tread } from '../../render/creature/Gait.ts';
-import type { Wing } from '../../render/creature/Stance.ts';
+import { PLUSH, type Act, type Fan, type Gait, type Hold, type Kind, type Tread, type Wing } from '../../render/creatures.ts';
 import { TONES } from './Palette.ts';
 import { coverts, feather } from './Quills.ts';
 

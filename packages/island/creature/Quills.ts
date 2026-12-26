@@ -1,6 +1,6 @@
 // The shapes of a bird's feathers, in shares of their own length, whichever bird they grow on. How one is drawn is the
-// bird's own ( Feathers.ts, `Drawn` ).
-import type { Covert, Drawn, Feather } from '../../render/creature/Feathers.ts';
+// bird's own ( Feathers.ts, `FeatherMark` ).
+import type { Covert, FeatherMark, Plume } from '../../render/creatures.ts';
 
 const SHAPES = {
 	/** a body's: broad and round, soft for its lower half */
@@ -23,10 +23,10 @@ const SHAPES = {
 	filament: { vane: [ [ 0, 0.004, 0.004 ], [ 0.5, 0.012, 0.012 ], [ 0.74, 0.018, 0.018 ], [ 0.9, 0.05, 0.05 ], [ 1, 0.004, 0.004 ] ], barbs: [ 34, 26 ], down: 0.02, split: 0, stray: 0.08, bend: 44, arch: 14, shaft: 0.012, pale: 0.35 },
 	/** what covers their roots */
 	covert: { vane: [ [ 0, 0.02, 0.02 ], [ 0.15, 0.09, 0.11 ], [ 0.5, 0.14, 0.17 ], [ 0.8, 0.125, 0.15 ], [ 0.94, 0.07, 0.08 ], [ 1, 0.008, 0.008 ] ], barbs: [ 50, 30 ], down: 0.2, split: 0.5, stray: 0.04, bend: 8, arch: 20, shaft: 0.01, pale: 0.3 },
-} as const satisfies Record<string, Omit<Feather, 'drawn' | 'vane'> & { vane: readonly ( readonly [ number, number, number ] )[] }>;
+} as const satisfies Record<string, Omit<Plume, 'drawn' | 'vane'> & { vane: readonly ( readonly [ number, number, number ] )[] }>;
 
 /** A feather of one of the shapes, drawn so; `but`: what it has otherwise. */
-export const feather = ( shape: keyof typeof SHAPES, drawn: Drawn[], but: Partial<Feather> = {} ): Feather => ( { ...structuredClone( SHAPES[ shape ] ) as unknown as Omit<Feather, 'drawn'>, drawn, ...but } );
+export const feather = ( shape: keyof typeof SHAPES, drawn: FeatherMark[], but: Partial<Plume> = {} ): Plume => ( { ...structuredClone( SHAPES[ shape ] ) as unknown as Omit<Plume, 'drawn'>, drawn, ...but } );
 
 export const ARM: [ string, string, string ] = [ 'wing1', 'wing2', 'wing3' ];
 

@@ -1,6 +1,6 @@
 // The colours that beasts' hair comes in, each from the root of a hair to its tip, with those of the wool
 // under it. Reflectance; read on photographs. `ends` are lengths before the tip in the kind's own unit.
-import type { Tone } from '../../render/creature/Coat.ts';
+import type { Tone } from '../../render/creatures.ts';
 
 /** The colours of scales, from the root, which the next row covers, to the tip's worn edge. */
 export const HORNS: Record<string, Tone> = {

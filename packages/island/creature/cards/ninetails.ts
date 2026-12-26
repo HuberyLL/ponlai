@@ -3,10 +3,8 @@
 import { DOWN, EYES, fur, HIDES, STUFFS, whiskers } from '../Coats.ts';
 import type { Card } from '../Card.ts';
 import { TAILS } from '../NineTailedFox.ts';
-import { SILK } from '../../../render/creature/Fur.ts';
+import { SILK, type Layer, type Trail } from '../../../render/creatures.ts';
 import { TONES } from '../Palette.ts';
-import type { Layer } from '../../../render/creature/Paint.ts';
-import type { Trail } from '../../../render/creature/Trail.ts';
 
 const LINKS = 8, [ middle, ...others ] = TAILS;
 /** How much stouter each link of a brush is than it grows out of the rump: thin where nine stand side by side, then swelling, and pointed; and the same for its own tail, which is no thread to begin with. */

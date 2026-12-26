@@ -2,7 +2,7 @@
 import { ears, EYES, fur, HIDES, mane, rims, SHORT, snout, STUFFS, tassel, whiskers } from '../Coats.ts';
 import type { Card } from '../Card.ts';
 import { TONES } from '../Palette.ts';
-import type { Layer } from '../../../render/creature/Paint.ts';
+import type { Layer } from '../../../render/creatures.ts';
 
 /** Black as wide as white: across the neck and the barrel, slanting back over the haunches, round the legs down to the hooves, fine on the face. */
 const STRIPES: Layer = { tones: { black: 0.8, umber: 0.2 }, stripes: { apart: { else: 54, neck: 44, fore: 32, hind: 38, tail: 26, head: 15, ear: 24 }, wide: { else: 0.5, head: 0.46, tail: 0.44 }, uneven: 0.3, swerve: [ 22, 4 ] }, where: [ { on: [ 'trunk', 'neck' ], high: [ - 0.9, 1 ], soft: 0.06 }, { on: [ 'fore', 'hind' ], along: [ 0, 0.95 ], soft: 0.04 }, { on: 'head', along: [ 0.3, 2 ], soft: 0.06 }, { on: 'tail', along: [ 0, 0.5 ] } ] };

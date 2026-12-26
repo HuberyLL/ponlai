@@ -1,10 +1,7 @@
 // What the beasts that have a card wear: how long the hair is all over them, manes and beards and tufts, markings, eyes, bare
 // skin, horn. Each has a name and a few numbers, so that a card says "a wolf's winter coat, a tiger's stripes" ( Card.ts ). Lengths
 // are the cards': the top of the shoulder blade stands 452 above the ground.
-import type { Leather, Look, Stuff } from '../../render/creature/Creature.ts';
-import { PLUSH, SLEEK, MANE, type Fur, type More, type Place, type Tuft } from '../../render/creature/Fur.ts';
-import type { Layer } from '../../render/creature/Paint.ts';
-import type { Row } from '../../render/creature/Whiskers.ts';
+import { MANE, PLUSH, SLEEK, type Fur, type Layer, type Leather, type EyeLook, type More, type Place, type Row, type Stuff, type HairTuft } from '../../render/creatures.ts';
 import { FOX_HIDE } from './Fox.ts';
 
 const each = ( places: Place[], more: More ): Partial<Record<Place, More>> => Object.fromEntries( places.map( ( p ) => [ p, more ] ) );
@@ -60,35 +57,35 @@ export function fur( of: Fur, by = 1, { long, but, tufts, ...own }: Partial<Fur>
 // --- hair of its own in strips and patches
 
 /** A forelock, and down the crest to the withers, falling to its own side; `up`: it stands instead, as a wild horse's does. */
-export const mane = ( long: number, { up = false, wide = 0.05 } = {} ): Tuft[] => [
+export const mane = ( long: number, { up = false, wide = 0.05 } = {} ): HairTuft[] => [
 	{ where: { on: 'head', along: [ 1.55, 2 ], high: [ 0.86, 1 ], soft: 0.05 }, long: 0.75 * long, ...up ? { but: { lift: 1.6, lock: 1.2 } } : { hang: 0.75, but: { lift: 0.7 } } },
 	{ where: { on: 'neck', high: [ 1 - wide, 1 ], soft: 0.025 }, long, ...up ? { but: { lift: 1.7, lock: 1.2, thick: 1.3 } } : { aside: 1.1, hang: 0.8, but: { lift: 0.6, thick: 1.3 } } },
 	{ where: { on: 'trunk', along: [ 0, 0.06 ], high: [ 0.95, 1 ], soft: 0.025 }, long: 0.6 * long, ...up ? { but: { lift: 1.5 } } : { aside: 1.1, hang: 0.8, but: { lift: 0.6 } } },
 ];
 
 /** All round the neck, from a line over the brow and behind the cheeks to the shoulders: a lion's. */
-export const collar = ( long: number, { hang = 0.4, lift = 1.05 } = {} ): Tuft[] => [
+export const collar = ( long: number, { hang = 0.4, lift = 1.05 } = {} ): HairTuft[] => [
 	{ where: { on: 'head', along: [ 1.2, 2 ], high: [ [ [ 1.2, 0.86 ], [ 1.4, 0.35 ], [ 1.62, - 0.6 ], [ 1.9, - 1 ] ], 1 ], soft: 0.09, ragged: 0.14, grain: 0.05 }, long: 0.68 * long, hang: 0.4 * hang, but: { lift: 1.1 * lift } },
 	{ where: [ { on: 'neck' }, { on: 'trunk', along: [ 0, 0.18 ], soft: 0.08 }, { on: 'fore', along: [ 0, 0.14 ], soft: 0.06 } ], long, hang, but: { lift } },
 ];
 
 /** Upright along the spine from the poll to the loins: a boar's when it is angry. */
-export const crest = ( long: number, to = 0.62 ): Tuft[] => [
+export const crest = ( long: number, to = 0.62 ): HairTuft[] => [
 	{ where: { on: 'head', along: [ 1.4, 2 ], high: [ 0.86, 1 ], soft: 0.06 }, long: 0.72 * long, but: { lift: 1.5, lock: 1.3 } },
 	{ where: { on: 'neck', high: [ 0.8, 1 ], soft: 0.08, ragged: 0.1 }, long, but: { lift: 1.45, lock: 1.3, wild: 1.2 } },
 	{ where: { on: 'trunk', along: [ 0, to ], high: [ 0.86, 1 ], soft: 0.07, ragged: 0.1 }, long: 0.9 * long, but: { lift: 1.35, lock: 1.3, wild: 1.2 } },
 ];
 
-export const beard = ( long: number, wide = 24 ): Tuft[] => [ { where: { on: 'head', of: 'jaw', near: [ 'chin', wide ], high: [ - 1, - 0.86 ], soft: 0.08 }, long, hang: 0.9, but: { lift: 0.9, wild: 0.7 } } ];
+export const beard = ( long: number, wide = 24 ): HairTuft[] => [ { where: { on: 'head', of: 'jaw', near: [ 'chin', wide ], high: [ - 1, - 0.86 ], soft: 0.08 }, long, hang: 0.9, but: { lift: 0.9, wild: 0.7 } } ];
 
 /** Hair that hangs along the underside of the neck and the breast: a goat's, a stag's in autumn. */
-export const fringe = ( long: number ): Tuft[] => [ { where: [ { on: 'neck', high: [ - 1, - 0.7 ], soft: 0.08 }, { on: 'trunk', along: [ 0, 0.14 ], high: [ - 1, - 0.8 ], soft: 0.06 } ], long, hang: 0.85, but: { lift: 0.6, wild: 0.8 } } ];
+export const fringe = ( long: number ): HairTuft[] => [ { where: [ { on: 'neck', high: [ - 1, - 0.7 ], soft: 0.08 }, { on: 'trunk', along: [ 0, 0.14 ], high: [ - 1, - 0.8 ], soft: 0.06 } ], long, hang: 0.85, but: { lift: 0.6, wild: 0.8 } } ];
 
 /** The end of a tail, from a share of its length on: a lion's, an ox's; from its root on a horse's. */
-export const tassel = ( long: number, from = 0.8 ): Tuft[] => [ { where: { on: 'tail', along: [ from, 1 ], soft: 0.06 }, long, hang: 0.8, but: { lift: 0.5, thick: 1.2 } } ];
+export const tassel = ( long: number, from = 0.8 ): HairTuft[] => [ { where: { on: 'tail', along: [ from, 1 ], soft: 0.06 }, long, hang: 0.8, but: { lift: 0.5, thick: 1.2 } } ];
 
 /** Longer hair over the hooves. */
-export const feathers = ( long: number ): Tuft[] => [ { where: { on: [ 'fore', 'hind' ], along: [ 0.78, 0.88 ], soft: 0.03 }, long, hang: 0.65, but: { lift: 0.6 } } ];
+export const feathers = ( long: number ): HairTuft[] => [ { where: { on: [ 'fore', 'hind' ], along: [ 0.78, 0.88 ], soft: 0.03 }, long, hang: 0.65, but: { lift: 0.6 } } ];
 
 // --- markings, each laid over what was there before
 
@@ -143,7 +140,7 @@ export const dapples = ( tones: Tones, { apart = 36, size = 0.4, share = 0.92 } 
 
 // --- eyes, bare skin and what is of horn
 
-export const EYES: Record<'wolf' | 'fox' | 'tiger' | 'leopard' | 'ice' | 'deer' | 'ox' | 'boar' | 'gold' | 'jade', Look> = {
+export const EYES: Record<'wolf' | 'fox' | 'tiger' | 'leopard' | 'ice' | 'deer' | 'ox' | 'boar' | 'gold' | 'jade', EyeLook> = {
 	wolf: { iris: [ 0.17, 0.095, 0.022 ], inner: [ 0.5, 0.33, 0.09 ], broad: 0.84, pupil: [ 0.4, 0.4 ], white: [ 0.03, 0.022, 0.018 ], threads: 1 },
 	fox: { iris: [ 0.05, 0.021, 0.008 ], inner: [ 0.24, 0.11, 0.028 ], broad: 0.88, pupil: [ 0.24, 0.66 ], white: [ 0.03, 0.022, 0.02 ], threads: 0.6 },
 	tiger: { iris: [ 0.24, 0.15, 0.02 ], inner: [ 0.5, 0.4, 0.09 ], broad: 0.9, pupil: [ 0.4, 0.4 ], white: [ 0.08, 0.055, 0.045 ], threads: 1.1 },

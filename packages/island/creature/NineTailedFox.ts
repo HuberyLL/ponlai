@@ -6,12 +6,7 @@
 // The tails stand on an arch round the end of the pelvis, one in the middle and four to each side. In the
 // resting body they lie half way between carried low and spread, so that neither stretches the skin far
 // ( tools/island/creature/measures/ninetails.mjs ).
-import type { Kind, Look } from '../../render/creature/Creature.ts';
-import { SILK } from '../../render/creature/Fur.ts';
-import type { Layer } from '../../render/creature/Paint.ts';
-import type { Trail } from '../../render/creature/Trail.ts';
-import { blend, unit, type Vec } from '../../render/creature/Vec.ts';
-import type { Row } from '../../render/creature/Whiskers.ts';
+import { SILK, blend, unit, type Kind, type Layer, type EyeLook, type Row, type Trail, type Vec } from '../../render/creatures.ts';
 import { FOX, FOX_HIDE } from './Fox.ts';
 import { gallop, trot, walk } from './Gaits.ts';
 
@@ -42,7 +37,7 @@ const trail = ( { name, hang, fan }: typeof TAILS[ number ], i: number ): Trail 
 } );
 
 /** Deep honey, darker to the rim, with a fox's upright pupil, wide open as in soft light, and no white to be seen. */
-const EYE: Look = { iris: [ 0.05, 0.021, 0.008 ], inner: [ 0.2, 0.09, 0.024 ], broad: 0.9, pupil: [ 0.36, 0.68 ], white: [ 0.03, 0.022, 0.02 ], threads: 0.5 };
+const EYE: EyeLook = { iris: [ 0.05, 0.021, 0.008 ], inner: [ 0.2, 0.09, 0.024 ], broad: 0.9, pupil: [ 0.36, 0.68 ], white: [ 0.03, 0.022, 0.02 ], threads: 0.5 };
 
 /** Round the eyes: a soft smoky shade on the lid, deepest over its outer half, that thins out past both corners, and the lids' own dark rims, no more. */
 const SHADED: Layer[] = [

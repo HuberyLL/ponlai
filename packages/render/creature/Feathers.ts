@@ -20,7 +20,7 @@ import { add, blend, clamp, cross, dot, mix, size, smooth, squareTo, sub, times,
 export interface Ink { colour: Vec; vary?: number; lustre?: number }
 
 /** One layer of a feather's drawing, over the whole of it if nothing else is said. */
-export interface Drawn {
+export interface FeatherMark {
 	ink: string;
 	/** from where to where along it, 0 at the root and 1 at the tip */
 	along?: [ number, number ];
@@ -35,7 +35,7 @@ export interface Drawn {
 }
 
 /** One sort of feather, in shares of its own length. */
-export interface Feather {
+export interface Plume {
 	/** its breadth before the shaft and behind it, at places along it */
 	vane: [ number, number, number ][];
 	/** how far the barbs turn off from the shaft's way, degrees: at the root, at the tip */
@@ -53,7 +53,7 @@ export interface Feather {
 	/** the shaft's breadth at its root, and how pale it is against the vane */
 	shaft: number;
 	pale?: number;
-	drawn: Drawn[];
+	drawn: FeatherMark[];
 }
 
 /** The small feathers of a body, in rows. */
@@ -114,7 +114,7 @@ export interface Train {
 
 export interface Plumage {
 	inks: Record<string, Ink>;
-	sorts: Record<string, Feather>;
+	sorts: Record<string, Plume>;
 	cloak: Cloak[];
 	fans?: Fan[];
 	trains?: Train[];
@@ -149,7 +149,7 @@ export interface Plumes {
 
 const RAD = Math.PI / 180, STEPS = 6, NECK = 0.05;
 
-const wideAt = ( vane: Feather['vane'], u: number, side: number ) => {
+const wideAt = ( vane: Plume['vane'], u: number, side: number ) => {
 
 	let i = 0;
 	while ( i < vane.length - 2 && vane[ i + 1 ][ 0 ] < u ) i ++;

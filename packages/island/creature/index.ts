@@ -1,5 +1,5 @@
 // The island's creatures, each a set of numbers for the code in render/creature/.
-import type { Kind } from '../../render/creature/Creature.ts';
+import type { Kind } from '../../render/creatures.ts';
 import { BAIZE } from './Baize.ts';
 import { kindOf } from './Card.ts';
 import { CARDS } from './cards/index.ts';

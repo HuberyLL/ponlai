@@ -2,7 +2,7 @@
 // name" ). A crow, black with a blue and violet lustre; its crown and its nape are set with white drops in rows, and a red brow is drawn
 // over its eye and on behind it. Its numbers are millimetres, those of the raven it is made of
 // ( tools/island/creature/measures/jingwei.mjs ).
-import type { Kind } from '../../render/creature/Creature.ts';
+import type { Kind } from '../../render/creatures.ts';
 import { bird, perch, spread } from './Birds.ts';
 import { ARM, coverts, feather } from './Quills.ts';
 

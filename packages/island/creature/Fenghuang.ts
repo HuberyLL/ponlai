@@ -3,8 +3,7 @@
 // barred with night blue, a scarlet breast, a green mantle, a golden rump; blue wings under crimson, and eight plumes, each
 // with an eye at its end. It stands 1.3 m high. Its numbers are the units of the raven it is made of
 // ( tools/island/creature/measures/fenghuang.mjs ).
-import type { Kind } from '../../render/creature/Creature.ts';
-import type { Trail } from '../../render/creature/Trail.ts';
+import type { Kind, Trail } from '../../render/creatures.ts';
 import { bird, fly, perch, spread, type Carries } from './Birds.ts';
 import { ARM, coverts, feather } from './Quills.ts';
 

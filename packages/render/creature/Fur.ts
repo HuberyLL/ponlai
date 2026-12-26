@@ -58,7 +58,7 @@ export interface Sort {
 }
 
 /** Hair of its own in a strip or a patch: a mane, a beard, the fringe of a belly, a tail's tuft. */
-export interface Tuft {
+export interface HairTuft {
 	where: Where | Where[];
 	long: number;
 	but?: More;
@@ -70,7 +70,7 @@ export interface Tuft {
 
 export interface Fur {
 	sort: Sort;
-	tufts?: Tuft[];
+	tufts?: HairTuft[];
 	/** nothing grows but the tufts: what stands between them is scaled, or bare */
 	only?: boolean;
 	/** the hair's length at each place; what is left out goes by its neighbours */

@@ -25,7 +25,7 @@ export interface Kind {
 	coat?: Coat;
 	scales?: Scales;
 	plumage?: Plumage;
-	eyes?: Look;
+	eyes?: EyeLook;
 	whiskers?: Row[];
 	/** its bare skin, by the parts of it that the body tells ( `skin`: all the others, and what shows between the hairs ) */
 	hide?: Record<string, Leather>;
@@ -50,7 +50,7 @@ export interface Kind {
 export interface Coat { fur: Fur; tones: Record<string, Tone>; paint: Layer[] }
 
 /** What an eye looks like. */
-export interface Look {
+export interface EyeLook {
 	/** the iris's colours at its edge and about the pupil, and its breadth to the ball's */
 	iris: Vec;
 	inner: Vec;

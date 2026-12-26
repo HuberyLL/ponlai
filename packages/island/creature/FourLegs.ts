@@ -1,6 +1,6 @@
 // What every beast on four legs is moved by, whichever sculpted body it was pulled from: they all have the
 // same bones ( tools/island/creature/joints.mjs ).
-import type { Build } from '../../render/creature/Stance.ts';
+import type { Build } from '../../render/creatures.ts';
 
 export const FOUR_LEGS: Build = {
 	trunk: [ 'pelvis', 'loin', 'back', 'chest' ], neck: [ 'neck1', 'neck2', 'neck3', 'neck4' ], head: 'head', jaw: 'jaw', ears: 'ear', eyes: 'eye',

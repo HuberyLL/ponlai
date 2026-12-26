@@ -2,7 +2,7 @@
 // paces follow from it by dynamic similarity ( Alexander & Jayes 1983 ), so a heavy animal steps
 // slowly and a light one fast. The angles are read off Muybridge's plates and films of walking foxes
 // and dogs. A kind may put its own number in place of any of these.
-import type { Gait, Tread } from '../../render/creature/Gait.ts';
+import type { Gait, Tread } from '../../render/creatures.ts';
 
 /** What a kind changes in a gait. */
 export type Own = Partial<Omit<Gait, 'fore' | 'hind'>> & { fore?: Partial<Tread>; hind?: Partial<Tread> };
