@@ -66,7 +66,7 @@ function lined( s: Structure, look: ThinSheet | Inlay, hole: Hole, frame: Frame,
 
 		// (repeats side by side round it, each piece bent with the outline; what they stand out they stand into the opening)
 		const [ W, H ] = look.size, nu = Math.max( 1, Math.round( long / W ) ), k = long / nu / W, nv = Math.ceil( deep / H / k ), flat = isFar( s ), laid = ( u: number, v: number, o: number ): Vec => { const t = Math.max( bare, Math.min( all, bare + u ) ), [ x, y ] = on( t ), a = on( Math.max( bare, t - 0.03 ) ), b = on( Math.min( all, t + 0.03 ) ), l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1; return [ x - ( b[ 1 ] - a[ 1 ] ) / l * o, y + ( b[ 0 ] - a[ 0 ] ) / l * o, - v ]; };
-		s.place( s.kind( 'tiled reveal', [ flat ? 1 : 0, ...form ], 1, ( mesh, seed ) => { for ( let i = 0; i < nu; i ++ ) for ( let j = 0; j < nv; j ++ ) growInlay( mesh, look, seed + i * nv + j, { flat, laid: ( u, v, o ) => laid( ( i + 0.5 ) * W * k + u * k, ( j + 0.5 ) * H * k + v * k, o ), within: ( _, v ) => deep / k - ( j + 0.5 ) * H - v } ); }, look ), from( frame.at, frame.along, hole.at ), frame.along, Y );
+		s.place( s.kind( 'tiled reveal', [ flat ? 1 : 0, ...form ], 1, ( mesh, seed ) => { for ( let i = 0; i < nu; i ++ ) for ( let j = 0; j < nv; j ++ ) growInlay( mesh, look, seed + i * nv + j, { flat, fine: 0.12, laid: ( u, v, o ) => laid( ( i + 0.5 ) * W * k + u * k, ( j + 0.5 ) * H * k + v * k, o ), within: ( _, v ) => Math.min( deep / k - ( j + 0.5 ) * H - v, ( j + 0.5 ) * H + v ) } ); }, look ), from( frame.at, frame.along, hole.at ), frame.along, Y );
 		return;
 
 	}

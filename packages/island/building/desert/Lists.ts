@@ -87,7 +87,7 @@ const blind = ( of: Inlay, set: number, door?: Blind[ 'door' ] ): Blind => ( { a
 const paving = ( of: Inlay | Spread, more: Partial<Paving> = {} ): Paving => ( { as: 'paving', over: 'as' in of ? of : { of }, ...more } );
 /** Ground trodden hard, a roof of earth: one coat, coarser than on a wall. */
 const trodden = ( name: string, look: Spread[ 'look' ] ): Spread => ( { ...spread( name, { ...look, waves: [ { long: 2.6, wide: 1.9, high: 0.02 }, { long: 0.7, wide: 0.5, high: 0.006 } ] } ), cell: 0.05 } ), MUD_FLOOR = trodden( 'trodden mud', STRAW_MUD ), RED_FLOOR = trodden( 'trodden red mud', RED_MUD ), GYPSUM_FLOOR = trodden( 'trodden gypsum', GYPSUM );
-const FLOORS: DesertKit[ 'floors' ] = { other: { ...EUROPE_LISTS.weald.floors!.other } as FloorKit, roof: paving( PAVINGS.brick ), earth: paving( MUD_FLOOR ), paved: paving( PAVINGS.stone ), water: paving( STILL ), counter: paving( PAVINGS.brick ), balcony: { as: 'paving', over: { of: PAVINGS.brick }, under: { of: TWELVE }, rim: { of: CHAIN, turned: true, across: true } }, ceiling: { as: 'paving', under: { of: boarded( { on: '4.8.8', angle: 67.5, wide: 1.1, band: 0.03 } ) } } };
+const FLOORS: DesertKit[ 'floors' ] = { other: { ...EUROPE_LISTS.weald.floors!.other } as FloorKit, roof: paving( PAVINGS.brick ), earth: paving( MUD_FLOOR ), paved: paving( PAVINGS.stone ), water: paving( STILL ), counter: paving( PAVINGS.brick ), lid: paving( PAVINGS.brick, { under: { of: BRICKWORK.buff } } ), balcony: { as: 'paving', over: { of: PAVINGS.brick }, under: { of: TWELVE }, rim: { of: CHAIN, turned: true, across: true } }, ceiling: { as: 'paving', under: { of: boarded( { on: '4.8.8', angle: 67.5, wide: 1.1, band: 0.03 } ) } } };
 
 /** What is the same in every list. */
 const COMMON = {
