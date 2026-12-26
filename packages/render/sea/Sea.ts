@@ -64,7 +64,7 @@ export interface Taken {
 	/** the still level */
 	level?: number;
 	passes: number;
-	/** facets of the water asked for each pixel in a pass */
+	/** facets of the water asked for each pixel in a pass: one does where many passes, or the frames of a game, are added up; two where a still pool mirrors much in few */
 	facets: number;
 	parts?: Parts;
 }

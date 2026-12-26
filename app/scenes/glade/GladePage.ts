@@ -221,7 +221,7 @@ export async function startGlade( address: string ): Promise<void> {
 
 	}
 
-	async function shoot( { name, view: which, width, height, sun = 'noon', mist: air = null, weather = {}, passes = 32, facets = 4, bounces = 6, parts = {}, runs: seconds = 0, still = false, water: what = still ? 'tea' : basin.size > 1 ? 'chalk' : 'fresh', brook: as = {}, breeze = {}, look = {}, fields = false, level: asked, frames = 1, each: between = 1 / 12, timed = false }: Job ): Promise<Record<string, unknown>> {
+	async function shoot( { name, view: which, width, height, sun = 'noon', mist: air = null, weather = {}, passes = 32, facets = 2, bounces = 6, parts = {}, runs: seconds = 0, still = false, water: what = still ? 'tea' : basin.size > 1 ? 'chalk' : 'fresh', brook: as = {}, breeze = {}, look = {}, fields = false, level: asked, frames = 1, each: between = 1 / 12, timed = false }: Job ): Promise<Record<string, unknown>> {
 
 		const { size: model } = basin, sooner = 1 / Math.sqrt( model ), runs = seconds * sooner, each = between * sooner, mist = air && { ...air, thick: air.thick * model, top: air.top / model, far: air.far / model };
 		const t0 = now(), took: Record<string, number> = {}, step = ( what: string ) => { took[ what ] = Math.round( now() - t0 ); }, at = typeof which === 'string' ? place.file.views[ which ] : which, own = model > 1 ? GREAT[ what ] : undefined, { brook, level: full } = await brookAfter( runs, still, { ...own?.breeze, ...breeze }, merged( own?.kind ?? {}, as ) ), level = asked ?? full, wet = parts.surface !== false, shares = model > 1 ? RUFFLED : RIPPLES;

@@ -93,7 +93,7 @@ export async function startCove( address: string ): Promise<void> {
 	/** Points for the water over a ground, one for each of its cells. */
 	const overOf = ( { corner, cell, cells: [ columns, rows ] }: Bed ) => new Sheet( kernels, lawn( [ corner[ 0 ] + cell / 2, corner[ 1 ] + cell / 2 ], columns, rows, cell, true ) );
 
-	async function shoot( { name, shot: which, scale = 1, passes = 64, facets = 4, parts, sun = 1, run = false, till, frames = 1, each = 1 / 12, timed = false, grid }: Job ): Promise<Record<string, unknown>> {
+	async function shoot( { name, shot: which, scale = 1, passes = 64, facets = 1, parts, sun = 1, run = false, till, frames = 1, each = 1 / 12, timed = false, grid }: Job ): Promise<Record<string, unknown>> {
 
 		const shot = SHOTS[ which ], t0 = now();
 		if ( ! shot ) throw new Error( `cove: there is no shot ${ which }; there are ${ Object.keys( SHOTS ).join( ', ' ) }` );
