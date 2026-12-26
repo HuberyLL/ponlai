@@ -32,8 +32,8 @@ const CASTERS = new Map<string, Caster>();
 /** A trade says here how pieces by its rule are grown ( city/Cast.ts ). */
 export const castBy = ( rules: Readonly<Record<string, Caster>> ): void => { for ( const [ name, put ] of Object.entries( rules ) ) CASTERS.set( name, put ); };
 
-/** A flat face with its own axes and what it covers. */
-export type Flat = Pick<WallSide, 'at' | 'along' | 'up' | 'out' | 'area'> & Partial<Pick<WallSide, 'ends' | 'holes'>>;
+/** A flat face with its own axes and what it covers. `bends`: another goes on from its foot and from its head and leans away from it: the tangent of half the angle, 0 where none does. */
+export type Flat = Pick<WallSide, 'at' | 'along' | 'up' | 'out' | 'area'> & Partial<Pick<WallSide, 'ends' | 'holes'>> & { bends?: readonly [ number, number ] };
 const tidy = ( v: number, by = 1000 ) => Math.round( v * by ) / by;
 export const planeOf = ( { at, along, up, out }: Flat ): Plane => ( { at, along, up, out } );
 
@@ -183,7 +183,9 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 			if ( v - u < Math.max( 0.02, wood ? 1.1 * coarse * [ wood.fine ].flat()[ 0 ] : 0 ) ) continue;
 			// ( where the edge it ends at runs aslant, so does its end )
 			const cuts: [ Point, Point ] | undefined = skew && [ [ 0, u === from ? skew[ 0 ] : 0 ], [ 0, v === to ? skew[ 1 ] : 0 ] ];
-			if ( member ) drawn( s, skin.name, whole ? member : clippedTo( member, low, high ), put( u, b, over + step ), put( v, b, over ), p.out, { older, variants, cuts } );
+			// ( and where the face bends over into another, half way to that one: what lies highest goes furthest )
+			const [ k0, k1 ] = face.bends && ! level ? [ u === from ? face.bends[ 0 ] : 0, v === to ? face.bends[ 1 ] : 0 ] : [ 0, 0 ], bent: typeof cuts = k0 || k1 ? [ [ - k0, cuts?.[ 0 ][ 1 ] ?? 0 ], [ k1, cuts?.[ 1 ][ 1 ] ?? 0 ] ] : cuts;
+			if ( member ) drawn( s, skin.name, whole ? member : clippedTo( member, low, high ), put( u - k0 * thick, b, over + step ), put( v + k1 * thick, b, over ), p.out, { older, variants, cuts: bent } );
 			else if ( wood ) {
 
 				// ( it reaches up behind the next one by what that covers of it )
