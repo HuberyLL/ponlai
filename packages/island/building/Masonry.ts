@@ -164,8 +164,14 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 			}
 			// (the mortar behind them is cut wherever an opening begins or ends)
 			const [ wide, tall, thick ] = bed.size, levels = levelsOf( chain, y, y + room, batter ? Math.min( tall, 0.3 ) : tall );
-			for ( let k = 1; k < levels.length; k ++ ) { const low = levels[ k - 1 ], each = levels[ k ] - low; for ( const { at, along, out, long: l, row: turn, face } of slabsOf( chain, low, each, wide, inset( low + each / 2 ) + back, 0.004, thick, stones !== undefined ) ) { const place = from( from( at, Y, each / 2 ), out, - thick / 2 - 0.0012 * ( turn % 2 ) ), up: Vec = lean ? [ - lean * out[ 0 ], 1, - lean * out[ 2 ] ] : Y; s.place( face ? cutBlock( s, 'joints', bed, face, thick, 1 ) : block( s, 'joints', { ...bed, size: [ tidy( Math.min( wide, Math.floor( l / 0.02 ) * 0.02 ) ), tidy( each ), thick ] }, 2 ), place, along, up ); } }
-			if ( coat ) for ( const f of facesOf( chain, y, y + room, inset( y + room / 2 ) ) ) covered( s, coat, f, lean );
+			for ( let k = 1; k < levels.length; k ++ ) { const low = levels[ k - 1 ], each = levels[ k ] - low; for ( const { at, along, out, long: l, row: turn, face } of slabsOf( chain, low, each, wide, inset( low + each / 2 ) + back, 0.004, thick ) ) { const place = from( from( at, Y, each / 2 ), out, - thick / 2 - 0.0012 * ( turn % 2 ) ), up: Vec = lean ? [ - lean * out[ 0 ], 1, - lean * out[ 2 ] ] : Y; s.place( face ? cutBlock( s, 'joints', bed, face, thick, 1 ) : block( s, 'joints', { ...bed, size: [ tidy( Math.min( wide, Math.floor( l / 0.02 ) * 0.02 ) ), tidy( each ), thick ] }, 2 ), place, along, up ); } }
+			if ( coat ) {
+
+				// (a wall that leans in is broader at its foot: there the coat is as long as it is, and cut to it further up)
+				const faces = facesOf( chain, y, y + room, inset( y + room / 2 ) ), feet = lean ? facesOf( chain, y, y + room, inset( y ) ) : faces;
+				faces.forEach( ( f, k ) => covered( s, coat, lean && feet.length === faces.length ? broadened( f, feet[ k ] ) : f, lean ) );
+
+			}
 			y += room;
 
 		}
@@ -219,6 +225,14 @@ function ringed( s: Structure, r: Stretch, h: Hole, voussoir: Block, wedges: Mas
 		for ( const v of both ? [ ...lime, ...lime.map( ( u ) => ( { ...u, at: [ u.at[ 0 ], - u.at[ 1 ] ] as Point, way: [ u.way[ 0 ], - u.way[ 1 ] ] as Point, line: u.line.map( ( [ x, y ] ): Point => [ x, - y ] ).reverse() } ) ) ] : lime ) if ( inside( v.at ) ) for ( let k = 0, cuts = bend ? n : 1; k < cuts; k ++ ) { const a = low + ( k ? k * room / cuts : back ), b = low + ( k < cuts - 1 ? ( k + 1 ) * room / cuts : room - back ); put( cutBlock( s, 'arch joints', { ...bed, edge: [ 0.002, 0.004 ] }, wider( v, a, b ), tidy( b - a ), 1 ), v.at, v.way, ( a + b ) / 2, 0 ); }
 
 	}
+
+}
+
+/** A face that leans, taken half way up, as long as it is at its `foot`. */
+function broadened( f: WallFace, foot: WallFace ): WallFace {
+
+	const by = [ 0, 1, 2 ].reduce( ( t, i ) => t + ( foot.at[ i ] - f.at[ i ] ) * f.along[ i ], 0 ), half = ( f.high - f.low ) / 2, a = ( by - foot.long / 2 + f.long / 2 ) / half, b = ( by + foot.long / 2 - f.long / 2 ) / half;
+	return { ...f, at: from( f.at, f.along, by ), long: foot.long, past: ( x, y ) => Math.max( f.past( x + by, y ), - foot.long / 2 - a * ( y - f.low ) - x, x - foot.long / 2 + b * ( y - f.low ) ) };
 
 }
 

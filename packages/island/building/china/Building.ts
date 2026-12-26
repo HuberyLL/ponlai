@@ -10,7 +10,7 @@ import { type StairKit, stepped as climbed } from '../Stairs.ts';
 import { type VaultKit, vaulted } from '../Vaults.ts';
 import { type WallKit, isClad, walled } from '../Walled.ts';
 import { type SetKit, crowned } from './Brackets.ts';
-import { type CapKit, capped, toothed } from './Caps.ts';
+import { type CapKit, type Coped, capped, toothed } from './Caps.ts';
 import { type Coping, gabled } from './Gables.ts';
 import { type GroundKit, based, grounded } from './Grounds.ts';
 import { type Joinery, filled } from './Joinery.ts';
@@ -32,7 +32,7 @@ export interface HouseKit {
 	joinery: Joinery;
 	ground: GroundKit;
 	/** what lies on the head of a wall that stands free or goes up past the roof; the teeth on a wall one shoots from */
-	cap: CapKit;
+	cap: CapKit | Coped;
 	teeth: { masonry: Masonry; cap: Carved };
 	/** by where it stands: round a terrace, or anywhere else */
 	rails: { terrace: RailingKit; other: RailingKit };

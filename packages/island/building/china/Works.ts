@@ -80,10 +80,10 @@ export function opened( wall: Wall, all: readonly Opened[] ): Pick<Skeleton, 'wa
 
 }
 
-/** A bridge whose road goes over it in one shallow curve, on so many arches. `flat`: how high each is, a share of half its width; `shoulders`: so many small arches stand on the great one's back on either side, so that high water goes through them. */
-export function roadBridge( spans: readonly number[], { wide = 6, flat = 0.4, over = 0.45, pier = 1.2, beyond = 5, low = 0.35, shoulders = 0, rail = 1.05 }: { wide?: number; flat?: number; over?: number; pier?: number; beyond?: number; low?: number; shoulders?: number; rail?: number } = {} ): Skeleton {
+/** A bridge whose road goes over it in one shallow curve, on so many arches. `flat`: how high each is, a share of half its width; `shoulders`: so many small arches stand on the great one's back on either side, so that high water goes through them; `low`: how high the road is at its ends, on the banks. */
+export function roadBridge( spans: readonly number[], { wide = 6, flat = 0.4, over = 0.45, pier = 1.2, beyond = 5, low: said, shoulders = 0, rail = 1.05 }: { wide?: number; flat?: number; over?: number; pier?: number; beyond?: number; low?: number; shoulders?: number; rail?: number } = {} ): Skeleton {
 
-	const THICK = 0.5, SPRING = 0.4, ring = 0.36 + 0.018 * Math.max( ...spans ), length = sum( spans ) + pier * ( spans.length - 1 ), half = length / 2 + beyond, out = bones(), arches: Array<{ x: number; wide: number; spring: number; rise: number; ring: number }> = [];
+	const THICK = 0.5, SPRING = 0.4, ring = 0.36 + 0.018 * Math.max( ...spans ), length = sum( spans ) + pier * ( spans.length - 1 ), half = length / 2 + beyond, low = said ?? ( spans.length > 1 ? 0.96 : 0.55 ) * ( SPRING + spans[ 0 ] / 2 * flat + ring + over ), out = bones(), arches: Array<{ x: number; wide: number; spring: number; rise: number; ring: number }> = [];
 	let x = - length / 2;
 	for ( const span of spans ) { arches.push( { x: x + span / 2, wide: span, spring: SPRING, rise: span / 2 * flat, ring } ); x += span + pier; }
 	const top = Math.max( ...arches.map( ( a ) => low + ( a.spring + a.rise + a.ring + over - low ) / ( 1 - ( a.x / half ) ** 2 ) ) ), R = ( half * half + ( top - low ) ** 2 ) / 2 / ( top - low ), road = ( u: number ) => top - R + Math.sqrt( Math.max( 0, R * R - u * u ) );

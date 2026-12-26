@@ -151,10 +151,12 @@ const joinedUp = ( all: readonly Ascent[] ): Ascent[] => [ ...all ].sort( ( a, b
 /** The skeleton of a frame. `from`: the height of the ground it stands on. */
 export function framed( plan: FramePlan, from = 0 ): Skeleton {
 
-	const { corners, bays, posts: { high, radius, lift = 0, lean = 0, inner = false, hang = 0 }, tie, brackets, seat, purlin, beam, band, closing, sweep = { out: 0, up: 0, reach: 0 }, rafter, floor, fills, wall } = plan, cover = rafter + plan.cover;
+	const { corners, bays, posts: { high, radius, lift = 0, lean = 0, inner = false, hang = 0 }, tie, brackets, seat, purlin, beam, band, sweep = { out: 0, up: 0, reach: 0 }, rafter, floor, fills, wall } = plan, cover = rafter + plan.cover;
+	// (between two walls that go up past it a roof ends at their inner faces)
+	const closing: FramePlan[ 'closing' ] = wall.past && plan.closing.as === 'gables' ? { as: 'gables', over: wall.out - wall.thick } : plan.closing;
 	const out = bones(), n = corners.length, ground = from + floor.high, level = ground + high, deck = closing.as === 'floor' ? closing : null, rise: Rise = deck ? [ [ 0, 0 ], [ 1, 0 ] ] : riseOf( plan ), height = heightOf( rise ), eave = level + ( brackets?.high ?? seat );
 	const shortest = Math.min( ...bays.map( sum ) ), over = shortest / 2, liftAt = ( far: number ) => lift * Math.max( 0, 1 - far / over ) ** 2;
-	const sides = closing.as === 'floor' ? [] : roofOver( corners, eave, rise, closing, sweep, { corner: lift, over } ).map( ( side ): Side => ( { ...side, single: plan.eave.single } ) ), gabled = closing.as === 'gables' || closing.as === 'half' || closing.as === 'lean', all = sum( bays[ 1 ] );
+	const sides = closing.as === 'floor' ? [] : roofOver( corners, eave, rise, closing, sweep, { corner: lift, over } ).map( ( side ): Side => ( { ...side, single: plan.eave.single } ) ), gabled = closing.as === 'gables' || closing.as === 'half' || closing.as === 'lean' || closing.as === 'floor' && wall.gable !== undefined, all = sum( bays[ 1 ] );
 	/** how high over the eave's purlin the roof lies on a side line, so far from the front; how high it is over a place on the back line */
 	const roofAt = ( a: number ) => closing.as === 'lean' ? height( a ) : height( Math.min( a, all - a, closing.as === 'half' ? closing.upto : Infinity ) ), raised = closing.as === 'lean' ? height( all ) : 0;
 	const depths = rise.filter( ( [ d ] ) => d >= - ( brackets?.reach ?? 0 ) - 1e-6 ).map( ( [ d ] ) => d );
@@ -211,7 +213,7 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 			while ( fills[ i ][ e + 1 ] === 'wall' ) e ++;
 			if ( gabled && short && k === 0 && e === bays[ i ].length - 1 ) {
 
-				const [ front, behind ] = i < n / 2 ? wall.gable ?? [ 0, 0 ] : [ ...wall.gable ?? [ 0, 0 ] ].reverse(), whole = long + front + behind, m = 2 * Math.ceil( whole / 0.3 ), up = ( p: number ) => { const a = i < n / 2 ? p - front : long - p + front; return eave + roofAt( wall.past ? Math.max( 0, a ) : a ) - ground; };
+				const [ front, behind ] = i < n / 2 ? wall.gable ?? [ 0, 0 ] : [ ...wall.gable ?? [ 0, 0 ] ].reverse(), whole = long + front + behind, m = 2 * Math.ceil( whole / 0.3 ), up = ( p: number ) => { const a = i < n / 2 ? p - front : long - p + front; return closing.as === 'floor' ? level - ground : eave + roofAt( wall.past ? Math.max( 0, a ) : a ) - ground; };
 				out.walls.push( { as: wall.past ? 'parapet' : 'gable', from: at( - front, ground, middle ), to: at( long + behind, ground, middle ), thick: wall.thick, out: away, head: wall.past ? headPast( wall.past, whole, ( p ) => up( p ) + cover ) : Array.from( { length: m + 1 }, ( _, q ) => [ whole * q / m, up( whole * q / m ) ] as const ) } );
 
 			} else {

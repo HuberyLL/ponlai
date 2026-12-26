@@ -31,7 +31,7 @@ export function tallHouse( bays: readonly number[], { storeys = 2, high = 0.85, 
 	return stacked( Array.from( { length: storeys }, ( _, k ): FramePlan => {
 
 		const last = k === storeys - 1, floor = k ? BARE : plan.floor, fills = k ? [ all( bays.length, 'window' ), ...plan.fills.slice( 1 ) ] : plan.fills;
-		return last ? { ...gabled, posts: { ...gabled.posts, high: plan.posts.high * ( k ? 0.86 : 1 ) }, floor, fills } : { ...gabled, wall: { ...gabled.wall, past: undefined, gable: gabled.wall.gable }, through: false, seat: 0.22, beam: { high: 0.22, wide: 0.14 }, steps: [], eave: { out: 0 }, closing: { as: 'floor', out: 0.02, thick: 0.05 }, floor, fills };
+		return last ? { ...gabled, posts: { ...gabled.posts, high: plan.posts.high * ( k ? 0.86 : 1 ) }, floor, fills } : { ...gabled, wall: { ...gabled.wall, past: undefined }, through: false, seat: 0.22, beam: { high: 0.22, wide: 0.14 }, steps: [], eave: { out: 0 }, closing: { as: 'floor', out: 0.02, thick: 0.05 }, floor, fills };
 
 	} ) );
 
@@ -71,7 +71,7 @@ export function plateauHouse( bays: readonly number[], deep: number, storeys: nu
 			if ( i === 2 && k === 0 ) continue;
 			holes.push( { at: a, wide: w, foot, head, ring: 0.16, rests: 0.12, fill: door ? 'boards' : 'window' } );
 			// ---- the border, and the small eave over it: a row of stubs with a board on them
-			const S = 0.17, more = 0.1, half = w / 2 + S + more, low = door ? 0 : foot - 0.16, tall = head + 0.2 - low, lean = 0.3 * ( 1 - ( foot + head ) / 2 / high ), put = ( s: number, y: number, o: number ): Vec => [ x + d[ 0 ] * s + away[ 0 ] * ( thick / 2 + o ), y, z + d[ 2 ] * s + away[ 2 ] * ( thick / 2 + o ) ];
+			const S = 0.17, more = 0.1, half = w / 2 + S + more, low = door ? 0 : foot - 0.16, tall = head + 0.2 - low, lean = 0.03 + 0.3 * ( 1 - low / high ), put = ( s: number, y: number, o: number ): Vec => [ x + d[ 0 ] * s + away[ 0 ] * ( thick / 2 + o ), y, z + d[ 2 ] * s + away[ 2 ] * ( thick / 2 + o ) ];
 			out.walls.push( { as: 'wall', of: 'border', from: put( a - half, low, lean ), to: put( a + half, low, lean ), thick: 0.06, head: [ [ 0, 0 ], [ more, tall ], [ 2 * half - more, tall ], [ 2 * half, 0 ] ], out: away, holes: [ { at: half, wide: w, foot: door ? 0 : foot - low, head: head - low } ] } );
 			const n = Math.max( 4, Math.round( ( w + 2 * S ) / 0.17 ) );
 			for ( let q = 0; q <= n; q ++ ) { const s = a - w / 2 - S + ( w + 2 * S ) * q / n; out.bars.push( { as: 'tie', from: put( s, head + 0.25, - 0.2 ), to: put( s, head + 0.25, 0.3 ), high: 0.08, wide: 0.07 } ); }
