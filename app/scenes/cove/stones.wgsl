@@ -14,6 +14,7 @@ struct Copy {
 	at: vec4f,			// where it stands; how far it is turned
 	scale: vec4f,		// how it is stretched; the still water's level
 	own: vec4f,			// how much moss it has, how bright it is, above which height woods grow on it; its points
+	lit: vec4f,			// the light that it gives off itself; from which height up
 };
 
 struct Ray {			// one direction, and how the picture along it lies: three rows that give a place's spot on it, and how near it is
@@ -147,7 +148,7 @@ fn finish( @builtin( global_invocation_id ) id: vec3u ) {
 	let whole = from_sky( n ) + from_sea( n );
 	let round = q.rgb * dot( whole, LUMA ) / max( q.w, 1e-9 );
 	let sun = T.sunlight.rgb * max( dot( n, T.toward.xyz ), 0.0 ) * sunny[ i ];
-	glow[ i ] = vec4f( colour * ( sun + round + ( 1.0 - open ) * colour * whole ) / PI, 1.0 );
+	glow[ i ] = vec4f( colour * ( sun + round + ( 1.0 - open ) * colour * whole ) / PI + select( vec3f( 0.0 ), C.lit.rgb, p.z > C.lit.w ), 1.0 );
 
 }
 

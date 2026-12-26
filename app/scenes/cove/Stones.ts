@@ -3,8 +3,8 @@
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../../packages/render/light/Gpu.ts';
 import { into, NEARER, pour, wide, type Block, type Drawer, type Given, type Heaven, type Kernels, type Seen, type Shade, type Standing, type Vec } from '../../../packages/render/sea/index.ts';
 
-/** A stone stood somewhere: turned (degrees) and stretched, with its own moss, brightness and the height above which woods grow on it. */
-export interface Copy { at: Vec; scale: Vec; turn: number; moss: number; light: number; wood?: number }
+/** A stone stood somewhere: turned (degrees) and stretched, with its own moss, brightness and the height above which woods grow on it; `lit`: it is a fire, of that light. */
+export interface Copy { at: Vec; scale: Vec; turn: number; moss: number; light: number; wood?: number; lit?: Vec }
 /** The numbers of its points one after another, as Stone.load finds them. */
 export interface StoneFile { points: number; faces: number }
 
@@ -59,7 +59,7 @@ export class Stones implements Standing {
 
 	constructor( private readonly kernels: Kernels, private readonly level: number, kinds: readonly { stone: Stone; copies: readonly Copy[] }[] ) {
 
-		this.all = kinds.flatMap( ( { stone, copies } ) => copies.map( ( { at, scale, turn, moss, light, wood = 1e9 } ) => {
+		this.all = kinds.flatMap( ( { stone, copies } ) => copies.map( ( { at, scale, turn, moss, light, wood = 1e9, lit = [ 0, 0, 0 ] } ) => {
 
 			const c = Math.cos( turn * D ), s = Math.sin( turn * D ), corners = Array.from( { length: 8 }, ( _, i ): Vec => {
 
@@ -67,7 +67,7 @@ export class Stones implements Standing {
 				return [ at[ 0 ] + c * x - s * y, at[ 1 ] + s * x + c * y, at[ 2 ] + z ];
 
 			} );
-			return { stone, corners, numbers: { at: [ ...at, turn * D ], scale: [ ...scale, level ], own: [ moss, light, wood, stone.count ] }, glow: kernels.kit.buffer( 'stone glow', stone.count * 16 ) };
+			return { stone, corners, numbers: { at: [ ...at, turn * D ], scale: [ ...scale, level ], own: [ moss, light, wood, stone.count ], lit: [ ...lit, - 1e9 ] }, glow: kernels.kit.buffer( 'stone glow', stone.count * 16 ) };
 
 		} ) );
 		this.low = Math.min( ...this.all.flatMap( ( { corners } ) => corners.map( ( c ) => c[ 2 ] ) ) );

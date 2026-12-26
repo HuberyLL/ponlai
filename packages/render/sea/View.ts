@@ -39,6 +39,8 @@ export interface FanOptions {
 	reach?: number;
 	near?: number;
 	far?: number;
+	/** how high the highest crests stand over the still water, metres: one close before a low eye covers what lies nearer than the still water that it sees */
+	crest?: number;
 	/** how much wider than the picture, as a share of it on each side */
 	margin?: number;
 }
@@ -98,7 +100,7 @@ export class View {
 	}
 
 	/** Rows of the still sea ever farther from the eye's foot. The points of a row stand no closer than the rows do, which is all that a wave can be drawn by. */
-	fan( { along = 2, across = 1.5, finest = 0.004, longest = 1e9, reach = 1e9, near, far, margin = 0.06 }: FanOptions = {} ): Grid {
+	fan( { along = 2, across = 1.5, finest = 0.004, longest = 1e9, reach = 1e9, near, far, crest = 0, margin = 0.06 }: FanOptions = {} ): Grid {
 
 		const { width: W, height: H, focus, way, camera: { at: [ east, north, high ] } } = this;
 		const xs = spaced( - margin * W, ( 1 + margin ) * W, 60 ), ys = spaced( - margin * H, ( 1 + margin ) * H, 60 );
@@ -112,7 +114,7 @@ export class View {
 			return Math.atan2( Math.sin( a ), Math.cos( a ) );
 
 		} ), from = foot ? Math.PI : Math.max( ...sides ), to = foot ? - Math.PI : Math.min( ...sides ), end = Math.min( far ?? 1.25 * Math.sqrt( 2 * EARTH * high ), met.length === rim.length ? 1.1 * Math.max( ...met ) : Infinity );
-		const rows = [ near ?? ( foot ? 0.2 * high / focus : Math.max( closest * 0.9, 0.02 ) ) ];
+		const rows = [ near ?? ( foot ? 0.2 * high / focus : Math.max( closest * Math.min( 0.9, 1 - 1.1 * crest / high ), 0.02 ) ) ];
 		while ( rows[ rows.length - 1 ] < end ) {
 
 			const x = rows[ rows.length - 1 ];

@@ -9,6 +9,7 @@ struct Ground {
 	cell: f32,
 	slack: f32,
 	cells: vec2u,
+	lit: vec4f,			// what grows on it and shines by itself at night: how bright; how much of the ground it covers; how large its patches are, and its single plants, metres
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> E: Eye;
@@ -77,6 +78,38 @@ fn twin( @builtin( vertex_index ) i: u32, @builtin( instance_index ) row: u32 ) 
 
 }
 
+// The light of what grows on it: small round plants, crowded in patches, each patch of a few kinds with their own colours.
+fn shining( x: vec2f, wide: f32 ) -> vec3f {
+
+	if ( H.lit.x <= 0.0 ) { return vec3f( 0.0 ); }
+
+	let patches = 0.5 + 0.7 * noise2( x / H.lit.z, 61u ) + 0.35 * noise2( x / H.lit.z * 2.7, 62u );
+	let grown = smoothstep( 1.0 - H.lit.y - 0.12, 1.0 - H.lit.y + 0.12, patches );
+	if ( grown <= 0.0 ) { return vec3f( 0.0 ); }
+
+	var light = vec3f( 0.0 );
+	let u = x / H.lit.w;
+	let c = floor( u );
+
+	for ( var k = 0u; k < 9u; k ++ ) {
+
+		let o = c + vec2f( f32( k % 3u ), f32( k / 3u ) ) - 1.0;
+		let h = unit3( vec3u( bitcast<vec2u>( vec2i( o ) ), 63u ) );
+		let g = unit3( vec3u( bitcast<vec2u>( vec2i( o ) ), 64u ) );
+		let far = distance( u, o + h.xy );
+		let size = 0.2 + 0.45 * h.z * h.z;
+		// (one smaller than a point of the picture gives it no more than its share)
+		let soft = max( 0.35 * size, wide / H.lit.w );
+		let kind = clamp( 0.5 + 0.9 * noise2( o * H.lit.w / H.lit.z * 1.7, 65u ) + 0.5 * ( g.x - 0.5 ), 0.0, 1.0 );
+		let colour = mix( mix( vec3f( 0.04, 0.2, 1.0 ), vec3f( 0.03, 0.7, 1.0 ), smoothstep( 0.1, 0.4, kind ) ), vec3f( 0.12, 1.0, 0.55 ), smoothstep( 0.68, 0.95, kind ) );
+		light += colour * g.y * g.y * ( 1.0 - smoothstep( size - soft, size + soft, far ) );
+
+	}
+
+	return H.lit.x * grown * light;
+
+}
+
 // from_there: where it is seen from; through: and whether through the water's surface.
 fn shown( p: Spot, from_there: vec3f, through: bool ) -> vec3f {
 
@@ -85,7 +118,7 @@ fn shown( p: Spot, from_there: vec3f, through: bool ) -> vec3f {
 	let far = distance( p.at, from_there );
 	let light = open_at( p.at.xy, 0.0 );
 	let colour = textureSampleLevel( colours, smooth_round, u, 0.0 );
-	return washed( p.at, n, ( from_there - p.at ) / far, colour.rgb, colour.a, light.x, textureSampleLevel( around, smooth_round, u, 0.0 ).rgb, light.y, far / E.at.w, through );
+	return shining( p.at.xy, far / E.at.w ) + washed( p.at, n, ( from_there - p.at ) / far, colour.rgb, colour.a, light.x, textureSampleLevel( around, smooth_round, u, 0.0 ).rgb, light.y, far / E.at.w, through );
 
 }
 

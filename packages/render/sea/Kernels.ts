@@ -6,6 +6,7 @@
 // struct declares them. So the shader alone says how its numbers lie, and one that is missing, or that it does not know, is an
 // error with its name in it.
 import { BUFFER, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderState, type RenderStep, type Resource } from '../light/Gpu.ts';
+import type { Timing } from './Timing.ts';
 
 export type Value = number | readonly number[] | Float32Array | readonly ( readonly number[] )[];
 /** A uniform block's numbers, by their names in its struct. */
@@ -187,7 +188,7 @@ const isBuffer = ( thing: Resource | Block ): boolean => 'getMappedRange' in thi
 
 export class Kernel {
 
-	constructor( readonly program: Program, readonly step: ComputeStep ) {}
+	constructor( readonly name: string, readonly program: Program, readonly step: ComputeStep ) {}
 
 }
 
@@ -213,8 +214,9 @@ export class Work {
 	run( kernel: Kernel, given: Given, x: number, y = 1, z = 1 ): this {
 
 		const bindings = kernel.program.bound( given, this.put );
-		this.pass ??= this.encoder.now.beginComputePass( { label: this.label } );
+		this.pass ??= this.encoder.now.beginComputePass( { label: this.label, ...this.kernels.timing?.of( kernel.name ) } );
 		kernel.step.run( this.pass, bindings, Math.ceil( x ), Math.ceil( y ), Math.ceil( z ) );
+		if ( this.kernels.timing ) this.shut();
 		return this;
 
 	}
@@ -232,7 +234,7 @@ export class Work {
 
 		// (the numbers go first: a full buffer of them would break the pass off)
 		this.shut();
-		const pass = this.encoder.now.beginRenderPass( { label: this.label, ...descriptor } );
+		const pass = this.encoder.now.beginRenderPass( { label: this.label, ...descriptor, ...this.kernels.timing?.of( this.label ) } );
 		paint( pass, ( drawer, given ) => drawer.step.set( pass, drawer.program.bound( given, this.put ) ) );
 		pass.end();
 		return this;
@@ -319,6 +321,8 @@ export class Kernels {
 	private from = 0;
 	private to = 0;
 	private held = 0;
+	/** set while the time of each step is asked for */
+	timing: Timing | null = null;
 
 	/** `more`: shaders of other folders that these may name. */
 	constructor( readonly kit: Kit, private readonly more: Readonly<Record<string, string>> = {} ) {
@@ -338,7 +342,7 @@ export class Kernels {
 	kernel( file: string, entry = 'main' ): Kernel {
 
 		const program = this.program( file, [ entry ] );
-		return new Kernel( program, this.kit.compute( `${ file }:${ entry }`, program.code, entry ) );
+		return new Kernel( `${ file }:${ entry }`, program, this.kit.compute( `${ file }:${ entry }`, program.code, entry ) );
 
 	}
 

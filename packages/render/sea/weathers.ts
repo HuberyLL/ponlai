@@ -37,4 +37,13 @@ export const WEATHERS = {
 	inside: { wind: 5, age: 2.8, way: - 113 * D, ripple: 0.6, narrow: 0.8, gain: 2, gust: 0.1, patch: 25, swell: [ 0.1, 2, - 113 * D, 10 ] },
 	bay: { wind: 4.4, age: 1.75, way: - 53 * D, ripple: 0.5, narrow: 1.2, gain: 0.42, gust: 0.25, patch: 12, swell: [ 0.088, 2.1, - 33 * D, 13 ] },
 	calm: { wind: 3.2, age: 2.1, way: 91 * D, ripple: 0.32, narrow: 3, gain: 1.6, gust: 0.5, patch: 14, swell: [ 0.42, 2.7, 88 * D, 10 ] },
+	/** a grey day with little wind */
+	grey: { wind: 6.5, age: 1.9, way: 128 * D, ripple: 0.22, narrow: 0.7, gain: 2, gust: 0.3, patch: 50, swell: [ 0.8, 5.5, 110 * D, 6 ] },
+	gale: { wind: 19, age: 1.9, way: 154 * D, ripple: 0.4, narrow: 1.1, gain: 2.2, gust: 0.25, patch: 90, swell: [ 5, 11, 160 * D, 8 ] },
+	/** a lagoon in the evening, once the wind has dropped */
+	evening: { wind: 2.8, age: 2.4, way: 74 * D, ripple: 0.25, narrow: 1.5, gain: 0.9, gust: 0.6, patch: 18, swell: [ 0.1, 2.3, 80 * D, 6 ] },
+	night: { wind: 5, age: 1.9, way: 60 * D, ripple: 0.3, narrow: 0.8, gain: 1, gust: 0.35, patch: 40, swell: [ 0.7, 5, 84 * D, 6 ] },
+	fresh: { wind: 11.5, age: 1.8, way: 128 * D, ripple: 0.08, narrow: 0.8, gain: 2, gust: 0.25, patch: 70, swell: [ 1.8, 7.5, 140 * D, 8 ] },
+	/** next to no wind, a swell from far away */
+	rolling: { wind: 5, age: 2, way: 84 * D, ripple: 0.3, narrow: 1.4, gain: 1.5, gust: 0.5, patch: 30, swell: [ 1, 5, 96 * D, 10 ] },
 } as const satisfies Record<string, Weather>;

@@ -110,6 +110,9 @@ export class Relief {
 
 }
 
+/** What shines on the ground at night: how bright, how much of the ground it covers, how large its patches and its single plants are, metres. */
+export type Vines = readonly [ bright: number, covers: number, patch: number, plant: number ];
+
 export class Ground implements Standing {
 
 	readonly seen: readonly Seen[] = [ 'standing', 'twin', 'sunken' ];
@@ -119,7 +122,7 @@ export class Ground implements Standing {
 	private readonly left: Given;
 
 	/** `below`: what lights things in the water (Depths.given). */
-	constructor( private readonly kernels: Kernels, private readonly bed: Bed, private readonly heaven: Heaven, private readonly below: Given, left?: Given ) {
+	constructor( private readonly kernels: Kernels, private readonly bed: Bed, private readonly heaven: Heaven, private readonly below: Given, left?: Given, private readonly lit: Vines = [ 0, 0, 1, 1 ] ) {
 
 		const nothing = ( layers: number ) => kernels.kit.texture( 'nothing', 'rgba16float', [ 1, 1, layers ], TEXTURE.SAMPLED );
 		this.low = bed.low;
@@ -130,7 +133,7 @@ export class Ground implements Standing {
 	draw( pass: RenderPass, set: ( drawer: Drawer, given: Given ) => void, how: Seen, { E, A }: { E: Block; A: Block } ): void {
 
 		const { bed: { corner, cell, cells, heights, colours }, heaven, below, left } = this, [ vertex, fragment ] = { standing: [ 'standing', 'seen_there' ], twin: [ 'twin', 'mirrored_there' ], sunken: [ 'lying', 'seen_below' ] }[ how ];
-		set( this.kernels.drawer( 'ground.wgsl', { vertex, fragment, targets: [ { format: 'rgba16float' } ], depth: NEARER, primitive: { topology: 'triangle-strip' } } ), { E, ...( how === 'sunken' ? {} : { A } ), H: { corner, cell, cells }, heights, colours, sky: heaven.map, bright: heaven.bright, ...below, ...left } );
+		set( this.kernels.drawer( 'ground.wgsl', { vertex, fragment, targets: [ { format: 'rgba16float' } ], depth: NEARER, primitive: { topology: 'triangle-strip' } } ), { E, ...( how === 'sunken' ? {} : { A } ), H: { corner, cell, cells, lit: this.lit }, heights, colours, sky: heaven.map, bright: heaven.bright, ...below, ...left } );
 		pass.draw( 2 * cells[ 0 ], cells[ 1 ] - 1 );
 
 	}

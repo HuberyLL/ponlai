@@ -4,7 +4,7 @@
 // `window.__GLADE__.shoot( job )` for pictures, which go back to it as raw light. Nothing of the old water is loaded.
 import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Kit, Light, TEXTURE, gpuDevice, roundView, sunward, type Device, type GpuBuffer, type GpuTexture, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
-import { Depths, Kernels, lawn, lightOf, places, Sheet, Surf, Surface, type Breakers, type Heaven, type Parts, type SurfLook, type Weather, type Work } from '../../../packages/render/sea/index.ts';
+import { Depths, Kernels, lawn, lightOf, places, Sheet, Surf, Surface, Timing, type Breakers, type Heaven, type Parts, type SurfLook, type Weather, type Work } from '../../../packages/render/sea/index.ts';
 import { Day } from '../wood/Day.ts';
 import { Place, type PlaceView } from '../wood/Place.ts';
 import type { Weathered } from '../wood/Weather.ts';
@@ -57,6 +57,8 @@ export interface Job {
 	/** so many pictures one after the other, name/000 and so on, and how many seconds lie between two */
 	frames?: number;
 	each?: number;
+	/** tells how long each step of the water kept the GPU, of all pictures but the first ( Timing.ts ) */
+	timed?: boolean;
 }
 /** A sky of the wood's lab: what the sun or the moon sends, how high it stands and which way; a great moon has a face, that wide, degrees, and the eye sees no more than a share of such a night's sky. */
 interface SkyFile { sunlight: Vec; sun: number; way: number; wide?: number; face?: string; sky_seen?: number }
@@ -207,7 +209,7 @@ export async function startGlade( address: string ): Promise<void> {
 
 	}
 
-	async function shoot( { name, view: which, width, height, sun = 'noon', mist: air = null, weather = {}, passes = 32, facets = 4, bounces = 6, parts = {}, runs: seconds = 0, still = false, water: what = still ? 'tea' : basin.size > 1 ? 'chalk' : 'fresh', brook: as = {}, breeze = {}, look = {}, fields = false, level: asked, frames = 1, each: between = 1 / 12 }: Job ): Promise<Record<string, unknown>> {
+	async function shoot( { name, view: which, width, height, sun = 'noon', mist: air = null, weather = {}, passes = 32, facets = 4, bounces = 6, parts = {}, runs: seconds = 0, still = false, water: what = still ? 'tea' : basin.size > 1 ? 'chalk' : 'fresh', brook: as = {}, breeze = {}, look = {}, fields = false, level: asked, frames = 1, each: between = 1 / 12, timed = false }: Job ): Promise<Record<string, unknown>> {
 
 		const { size: model } = basin, sooner = 1 / Math.sqrt( model ), runs = seconds * sooner, each = between * sooner, mist = air && { ...air, thick: air.thick * model, top: air.top / model, far: air.far / model };
 		const t0 = now(), took: Record<string, number> = {}, step = ( what: string ) => { took[ what ] = Math.round( now() - t0 ); }, at = typeof which === 'string' ? place.file.views[ which ] : which, own = model > 1 ? GREAT[ what ] : undefined, { brook, level: full } = await brookAfter( runs, still, { ...own?.breeze, ...breeze }, merged( own?.kind ?? {}, as ) ), level = asked ?? full, wet = parts.surface !== false, shares = model > 1 ? RUFFLED : RIPPLES;
@@ -249,6 +251,7 @@ export async function startGlade( address: string ): Promise<void> {
 		airy?.ask( light, shines, basin );
 		for ( let frame = 0; frame < frames; frame ++ ) {
 
+			if ( timed && frame === 1 ) kernels.timing = new Timing( device );
 			if ( frame > 0 ) {
 
 				await brook.go( each );
@@ -308,6 +311,9 @@ export async function startGlade( address: string ): Promise<void> {
 
 		}
 		step( 'frames' );
+		const times = await kernels.timing?.told();
+		kernels.timing?.destroy();
+		kernels.timing = null;
 		if ( fields ) {
 
 			await keep( `${ name }-water`, new Float32Array( await kit.read( brook.water ) ) );
@@ -325,7 +331,7 @@ export async function startGlade( address: string ): Promise<void> {
 
 		}
 		for ( const thing of [ heaven, round, surf, sheet, over, canopied, airy, depths, seen, flying, all ] ) thing?.destroy();
-		return { size: [ width, height ], level: full, points: sheet.points, falls: told, took, errors: errors.splice( 0 ) };
+		return { size: [ width, height ], level: full, points: sheet.points, falls: told, took, times, errors: errors.splice( 0 ) };
 
 	}
 
