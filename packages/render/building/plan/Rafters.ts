@@ -1,7 +1,7 @@
 // Where the rafters of a roof's side lie: side by side from one purlin to the next, and near a corner that
 // sweeps out like the ribs of a fan, their upper ends along the rafter of the hip.
 import type { Vec } from '../../vegetation/grown/Axis.ts';
-import { type Side, onSide, reachAt, tipOf, upTo } from './Roof.ts';
+import { type Side, onSide, reachAt, spansOf, tipOf, upTo } from './Roof.ts';
 
 export interface Rafter {
 	/** its two ends, on the bed the purlins make, and where the short one on its end goes out to */
@@ -16,6 +16,21 @@ export interface Rafter {
 export function raftersOf( side: Side, { lines, apart, beam }: { lines: readonly number[]; apart: number; beam: number } ): Rafter[] {
 
 	const out: Rafter[] = [], tip = tipOf( side ), [ foot, first ] = lines, at = ( a: number, d: number ) => onSide( side, a, d );
+	// (of one that runs under another roof what is seen is left, and a little more to end on)
+	const lay = ( a: number, from: number, to: number, step: number ): void => {
+
+		if ( ! side.meets ) { out.push( { foot: at( a, from ), head: at( a, to ), ...step ? {} : { tip: at( a, tip ) }, step } ); return; }
+		for ( const [ low, high ] of spansOf( side, a ) ) { const f = Math.max( from, low > tip + 0.01 ? low - 0.05 : from ), t = Math.min( to, high < side.top - 0.01 ? high + 0.05 : to ); if ( t - f > 0.12 ) out.push( { foot: at( a, f ), head: at( a, t ), ...! step && low < tip + 0.01 ? { tip: at( a, tip ) } : {}, step } ); }
+
+	};
+	if ( side.round ) {
+
+		// (they all make for the middle: every other one ends at each purlin where they come too close)
+		let n = 2 * Math.round( side.half / apart );
+		for ( let k = 0; k + 1 < lines.length; k ++ ) { while ( k && 2 * Math.PI * ( side.round - lines[ k ] ) / n < 0.6 * apart && n > 8 ) n /= 2; n = Math.max( 4, Math.round( n ) ); for ( let i = 0; i < n; i ++ ) lay( ( ( i + 0.5 ) / n * 2 - 1 ) * side.half, lines[ k ] - ( k ? 0.1 : 0 ), lines[ k + 1 ], k ); }
+		return out;
+
+	}
 	for ( const which of [ 0, 1 ] as const ) {
 
 		const sign = which ? 1 : - 1, end = side.ends[ which ], fans = 'hip' in end && side.sweep.reach > 0 && side.sweep.out > 0, still = fans ? reachAt( side, which, first ) - beam : Infinity;
@@ -25,7 +40,7 @@ export function raftersOf( side: Side, { lines, apart, beam }: { lines: readonly
 
 			const to = Math.min( first, upTo( side, sign * ( a + ( 'hip' in end ? beam : 0 ) ) ) );
 			last = a;
-			if ( to - foot > 0.12 ) out.push( { foot: at( sign * a, foot ), head: at( sign * a, to ), tip: at( sign * a, tip ), step: 0 } );
+			if ( to - foot > 0.12 ) lay( sign * a, foot, to, 0 );
 
 		}
 		if ( fans ) {
@@ -42,7 +57,7 @@ export function raftersOf( side: Side, { lines, apart, beam }: { lines: readonly
 		for ( let k = 1; k + 1 < lines.length; k ++ ) for ( let a = apart / 2 + ( k % 2 ? 0.3 * apart : 0 ); a < reachAt( side, which, lines[ k ] ); a += apart ) {
 
 			const to = Math.min( lines[ k + 1 ], upTo( side, sign * ( a + ( 'hip' in end ? beam : 0 ) ) ) );
-			if ( to - lines[ k ] > 0.12 ) out.push( { foot: at( sign * a, lines[ k ] - 0.1 ), head: at( sign * a, to ), step: k } );
+			if ( to - lines[ k ] > 0.12 ) lay( sign * a, lines[ k ] - 0.1, to, k );
 
 		}
 

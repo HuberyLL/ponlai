@@ -34,16 +34,16 @@ export interface HouseKit {
 	between: typeof COMMON.lime;
 }
 
-/** Puts up a house. `D`: a rafter's thickness; `open`: which bays' doors stand open, and how far their leaves are turned. */
+/** Puts up a house. `open`: which bays' doors stand open, and how far their leaves are turned. */
 export function housed( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: HouseKit, { open = [] }: { open?: ReadonlyArray<readonly number[]> } = {} ): void {
 
 	// (each kind of structure draws its own lots: with another roof every brick stays where it was)
-	const own = ( k: number ) => build.structure( bearing, seed * 64 + k ), { roof, ties, sets, walls, below = walls, coping, joinery, ground, between } = kit, D = house.roofs[ house.roofs.length - 1 ].thick - 0.13;
+	const own = ( k: number ) => build.structure( bearing, seed * 64 + k ), { roof, ties, sets, walls, below = walls, coping, joinery, ground, between } = kit;
 	grounded( own( 0 ), house, ground );
 	based( own( 1 ), house, ground.base );
 	framedIn( own( 2 ), house, roof.wood, ties === 'whorls' ? ( long, high, wide ) => whorled( long, high, wide ) : undefined );
-	roofed( own( 3 ), house, D, roof );
-	gabled( own( 4 ), house, D, walls, coping );
+	roofed( own( 3 ), house, roof );
+	gabled( own( 4 ), house, walls, coping );
 	masoned( own( 5 ), house.walls.filter( ( { as } ) => as === 'wall' ), walls );
 	const low = own( 6 ), s = own( 7 );
 	house.bays.forEach( ( bay, k ) => {
