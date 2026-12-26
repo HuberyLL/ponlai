@@ -10,13 +10,13 @@
 import { type Area, type Block, type Carved, type Point, type Run, type Structure, type ThinSheet, type Vec, type WallSide, boundsOf, crossingsAt, growSheet, lessBy, oblongsOf, runsAt, setOut, touched, turnedTo, within } from '../../render/building.ts';
 import { smoothstep } from '../../render/data.ts';
 import { type Member, type Strip, coarseOf, drawn, keyOf } from './Drawn.ts';
-import { type CoatedTimber, type Plane, aslant, block, carved, jog, spot, timber, way } from './Laying.ts';
+import { type CoatedTimber, type Plane, aslant, block, carved, cutBlock, jog, spot, timber, way } from './Laying.ts';
 import { type Wear, bell, tinted, weathered } from './Wear.ts';
 
 /** From edge to edge. `cell`: metres between two of its points; `drips`: how dark the marks are that the rain draws from the two ends of a sill, `foot`: how dark what it splashes up. */
 export interface Spread { as: 'spread'; name: string; look: ThinSheet; thick: number; cell: number; wear?: Wear; drips?: number; foot?: number }
 /** Pieces with joints. `size` of the block: along the face, up it, how thick. `back`: how far behind their faces the joint lies. */
-export interface Set { as: 'set'; name: string; block: Block; thick: number; back: number; joint: readonly [ number, number ]; from?: 'side' | 'middle'; shift?: number; fits?: boolean; variants?: number; loose?: readonly [ along: number, out: number, askew: number ]; older?: number; /** each stands on its end */ upright?: boolean }
+export interface Set { as: 'set'; name: string; block: Block; thick: number; back: number; joint: readonly [ number, number ]; from?: 'side' | 'middle'; shift?: number; fits?: boolean; variants?: number; loose?: readonly [ along: number, out: number, askew: number ]; older?: number; /** each stands on its end */ upright?: boolean; /** each stands on a corner; only squares */ askew?: boolean }
 /** Lines side by side, along the face ( `level` ) or up it. `shows`: how much of one the next leaves bare; `most`: how long one is at most; `lap`: how far it goes over the end of the one before; `lean`: how far its lower edge stands out over the one below; `step`: how far the beginning of a length does, for pieces that lie on one another along the line; `bond`: every other line begins so much of a length further on. */
 export interface Lines { as: 'lines'; name: string; member?: Member; timber?: CoatedTimber; thick: number; shows: number; level?: boolean; most?: number; lap?: number; lean?: number; step?: number; bond?: number; older?: number; variants?: number }
 /** Pieces whose faces have a rule of their own, by the name a trade gave it: what the mould left in concrete, stones washed bare, a cut rock's crystals. `more`: what the rule is told besides. */
@@ -91,7 +91,24 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 	}
 	if ( skin.as === 'set' ) {
 
-		const { block: n, joint, from, shift, fits, variants = 8, loose = [ 0.0006, 0.0004, 0.002 ], older = 0.12, upright = false } = skin, [ w, h, thick ] = n.size, area = stopped( face, thick + joint[ 0 ] );
+		const { block: n, joint, from, shift, fits, variants = 8, loose = [ 0.0006, 0.0004, 0.002 ], older = 0.12, upright = false, askew = false } = skin, [ w, h, thick ] = n.size, area = stopped( face, thick + joint[ 0 ] );
+		if ( askew ) {
+
+			// (from the middle out; what the edge takes of one is cut off it)
+			const [ a0, a1, b0, b1 ] = boundsOf( area ), step = ( w + joint[ 0 ] ) * Math.SQRT1_2, r = w * Math.SQRT1_2, [ u, v ] = [ ( a0 + a1 ) / 2, ( b0 + b1 ) / 2 ], across = Math.ceil( ( a1 - a0 ) / 2 / step ) + 1, up = Math.ceil( ( b1 - b0 ) / 2 / step ) + 1;
+			for ( let j = - up; j <= up; j ++ ) for ( let i = - across; i <= across; i ++ ) {
+
+				if ( ( i + j ) % 2 ) continue;
+				const x = u + i * step, y = v + j * step, ring = clippedIn( [ [ x - r, y ], [ x, y - r ], [ x + r, y ], [ x, y + r ] ], [ a0, a1, b0, b1 ] ), whole = x - r >= a0 && x + r <= a1 && y - r >= b0 && y + r <= b1;
+				if ( ring.length < 3 || Math.abs( ring.reduce( ( t, p, k ) => { const q = ring[ ( k + 1 ) % ring.length ]; return t + p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ]; }, 0 ) ) < 0.0008 || within( area, x, y ) < 0 && area.holes.length ) continue;
+				const at = spot( p, x, y, - thick / 2 + jog( s, loose[ 1 ] ) );
+				if ( whole ) s.place( block( s, skin.name, n, variants ), at, way( p, 1, 1 + jog( s, loose[ 2 ] ) ), way( p, - 1, 1 ), { older: jog( s, older ) } );
+				else s.place( cutBlock( s, `${ skin.name } cut`, n, ring.map( ( [ a, b ] ): Point => [ a - x, b - y ] ), thick, 2 ), at, p.along, p.up, { older: jog( s, older ) } );
+
+			}
+			return;
+
+		}
 		for ( const { at: [ a0, a1, b0, b1 ], whole } of setOut( area, { size: upright ? [ h, w ] : [ w, h ], joint, from, shift, fits } ) ) {
 
 			const l = tidy( a1 - a0, whole ? 1000 : 200 ), t = tidy( b1 - b0, whole ? 1000 : 200 ), one = whole && ! fits ? n : { ...n, size: ( upright ? [ t, l, thick ] : [ l, t, thick ] ) as Vec }, q = jog( s, loose[ 2 ] );

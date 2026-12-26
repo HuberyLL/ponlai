@@ -28,7 +28,7 @@ import { EUROPE_STONEWORK } from './Stonework.ts';
 import { EUROPE_VAULTINGS } from './Vaultings.ts';
 import { EUROPE_WALLS } from './Walls.ts';
 
-const { rubble, flint, ashlar, brick } = EUROPE_MASONRIES, { cut, squared, pier } = EUROPE_STONES, { string, plinth, cornice, corbel, cover, coping, winder } = EUROPE_STONEWORK, { wood, bent, peg } = EUROPE_FRAMES;
+const { rubble, flint, ashlar, brick } = EUROPE_MASONRIES, { cut, pier } = EUROPE_STONES, { string, plinth, cornice, corbel, cover, coping, winder } = EUROPE_STONEWORK, { wood, bent, peg } = EUROPE_FRAMES;
 type Stone = Omit<Carved, 'form'>;
 /** A piece of oak hewn to a size. */
 const oak = ( high: number, wide: number, long = 1 ): CoatedTimber => ( { ...wood, size: [ long, high, wide ] } );

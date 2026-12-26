@@ -3,9 +3,10 @@
 //
 // A pane of shell is 75 mm square and 1 mm thick, set in slim laths; the paper of a window is changed once a
 // year and mended where a finger went through it.
-import type { Carved, Colour, PartMaterial, Point, Stroke, ThinSheet, Timber, Vec } from '../../../render/building.ts';
+import type { Carved, Colour, PartMaterial, Point, Stroke, Structure, ThinSheet, Timber, Vec } from '../../../render/building.ts';
 import { growPane, growSheet, laid, vine } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
+import { coarseOf } from '../Drawn.ts';
 import { type Line, type Plane, type Sample, X, Y, Z, bedded, carved, framed, jog, sheet, spot, standing, timber, way } from '../Laying.ts';
 import { THIN, plainSkin } from '../Making.ts';
 import { METALS } from './Metals.ts';
@@ -45,7 +46,7 @@ const COLOURED: ReadonlyArray<readonly [ number, number, number, number, 'ruby' 
 } )();
 
 /** A lantern: silk drawn over ribs of split wood, a cap and a foot of gilt openwork, a tassel. `r` across, `h` half its height. */
-const LAMP = { r: 0.23, h: 0.155, ribs: 24 };
+const LAMP = { r: 0.23, h: 0.155, ribs: 24 }, /** how long the cord is that it hangs by */ CORD = 0.3;
 const swelling = ( t: number ) => LAMP.r * ( 0.42 + 0.58 * Math.cos( t * 1.25 ) ** 0.8 );
 /** yellow silk, twisted */
 const THREADS: Omit<Carved, 'form'> = { ...METALS.stud, surface: 'thread', layers: undefined, skin: plainSkin( [ [ 0.62, 0.33, 0.045 ], [ 0.56, 0.28, 0.035 ], [ 0.68, 0.39, 0.07 ] ], { roughness: [ 0.62, 0.2 ] } ), face: {}, fine: 0.0011, edge: 0.0006 };
@@ -98,6 +99,51 @@ const torn = ( at: Point, long: number, wide: number, turn: number ) => ( u: num
 
 };
 
+/** A lantern that hangs from a place: the silk, its ribs and braids, and a tassel of so many threads as one can tell apart from there. */
+export function hungLantern( s: Structure, [ x, top, z ]: Vec, { silk, cap, tassel, threads, fringe, braid, cord, rib }: typeof LANTERN = LANTERN ): void {
+
+	const { r, h, ribs } = LAMP, round = 2 * Math.PI * r, tall = 2.36 * h, y = top - h - CORD, full = 1 / coarseOf( s ), put = ( kind: number, at: Vec, ...how: [ x: Vec, y: Vec, more?: { older?: number } ] ) => s.place( kind, [ x + at[ 0 ], y + at[ 1 ], z + at[ 2 ] ], ...how );
+	// (between two ribs the silk is drawn in a little)
+	put( sheet( s, 'silk', { ...silk, along: 0.0045 }, 1, [ round, tall ], ( u, v ) => { const t = v / tall * 2, a = - u / r, b = Math.abs( Math.sin( ribs * a / 2 ) ), R = swelling( t ) * ( 1 - 0.02 * b ); return [ R * Math.sin( a ), - h * Math.sin( t * Math.PI / 2 ) * ( 1 + 0.02 * t * t ), R * Math.cos( a ) ]; } ), [ 0, 0, 0 ], X, Y );
+	for ( let k = 0; k < ribs; k ++ ) {
+
+		// (what shows of a rib through the silk is its line: short straight pieces along the curve)
+		const a = k / ribs * 2 * Math.PI;
+		for ( let i = 0; i < 6; i ++ ) {
+
+			const at = ( t: number ): Vec => [ ( swelling( t ) - 0.003 ) * Math.sin( a ), - h * Math.sin( t * Math.PI / 2 ), ( swelling( t ) - 0.003 ) * Math.cos( a ) ], A = at( i / 3 - 1 ), B = at( ( i + 1 ) / 3 - 1 ), l = Math.hypot( A[ 0 ] - B[ 0 ], A[ 1 ] - B[ 1 ], A[ 2 ] - B[ 2 ] );
+			put( timber( s, 'rib', rib, 2, Math.round( ( l + 0.004 ) * 200 ) / 200 ), [ ( A[ 0 ] + B[ 0 ] ) / 2, ( A[ 1 ] + B[ 1 ] ) / 2, ( A[ 2 ] + B[ 2 ] ) / 2 ], [ B[ 0 ] - A[ 0 ], B[ 1 ] - A[ 1 ], B[ 2 ] - A[ 2 ] ], [ Math.cos( a ), 0, - Math.sin( a ) ] );
+
+		}
+		if ( k % 4 === 0 ) for ( let i = 0; i < 12; i ++ ) {
+
+			const at = ( t: number ): Vec => [ ( swelling( t ) + 0.0009 ) * Math.sin( a ), - h * Math.sin( t * Math.PI / 2 ), ( swelling( t ) + 0.0009 ) * Math.cos( a ) ], A = at( i / 6 - 1 ), B = at( ( i + 1 ) / 6 - 1 ), l = Math.hypot( A[ 0 ] - B[ 0 ], A[ 1 ] - B[ 1 ], A[ 2 ] - B[ 2 ] ), long = Math.round( ( l + 0.002 ) * 500 ) / 500;
+			put( carved( s, `braid ${ long }`, { ...braid, form: { kind: 'box', size: [ long, 0.0012, 0.0055 ] } }, 1 ), [ ( A[ 0 ] + B[ 0 ] ) / 2, ( A[ 1 ] + B[ 1 ] ) / 2, ( A[ 2 ] + B[ 2 ] ) / 2 ], [ B[ 0 ] - A[ 0 ], B[ 1 ] - A[ 1 ], B[ 2 ] - A[ 2 ] ], [ Math.sin( a ), 0.3 * ( i / 6 - 1 ) * - 1, Math.cos( a ) ] );
+
+		}
+
+	}
+	put( carved( s, 'cap', cap, 1 ), [ 0, h - 0.004, 0 ], Y, Z );
+	put( carved( s, 'cap', cap, 1 ), [ 0, - h + 0.004, 0 ], [ 0, - 1, 0 ], Z );
+	put( carved( s, 'tassel', tassel, 1 ), [ 0, - h - 0.36, 0 ], Y, Z );
+	for ( let k = 0; k < 420 * full; k ++ ) {
+
+		const a = 2 * Math.PI * ( k + 0.8 * s.rng() ) / ( 420 * full ), one = Math.floor( fringe.length * s.rng() ), r = 0.0985 - 0.003 * s.rng();
+		put( carved( s, `fringe ${ one }`, fringe[ one ], 1 ), [ r * Math.sin( a ), - h - 0.112 + jog( s, 0.002 ), r * Math.cos( a ) ], [ jog( s, 0.03 ), 1, jog( s, 0.03 ) ], [ Math.cos( a ), 0, - Math.sin( a ) ], { older: jog( s, 0.15 ) } );
+
+	}
+	// (the more of them the farther out: a ring is as full as the next)
+	for ( let k = 0; k < 340 * full; k ++ ) {
+
+		const ring = Math.min( 4, Math.floor( 5 * Math.sqrt( s.rng() ) ) ), one = 3 * ring + Math.floor( 3 * s.rng() ), a = 2 * Math.PI * s.rng();
+		put( carved( s, `thread ${ one }`, threads[ one ], 1 ), [ 0, - h - 0.36 + jog( s, 0.003 ), 0 ], [ jog( s, 0.01 ), 1, jog( s, 0.01 ) ], [ Math.cos( a ), 0, Math.sin( a ) ], { older: jog( s, 0.1 ) } );
+
+	}
+	put( carved( s, 'cord', cord, 1 ), [ 0, h + 0.05, 0 ], Y, Z );
+
+
+}
+
 export const PAPER_SAMPLES: Readonly<Record<string, Sample<typeof PAPERS>>> = {
 	paperwindow: ( build, { stile, stick, paper }, seed ) => {
 
@@ -141,48 +187,7 @@ export const PAPER_SAMPLES: Readonly<Record<string, Sample<typeof PAPERS>>> = {
 		framed( s, p, w, w, [ ...lines.values() ], { stile, stick: { ...lath, size: [ 1, 0.013, 0.02 ] } }, 0.5 );
 
 	},
-	lantern: ( build, { lantern: { silk, cap, tassel, threads, fringe, braid, cord, rib } }, seed ) => {
-
-		const s = build.structure( { age: 0.25, damp: 0 }, seed ), y = 0.62, { r, h, ribs } = LAMP, round = 2 * Math.PI * r, tall = 2.36 * h;
-		// (between two ribs the silk is drawn in a little)
-		s.place( sheet( s, 'silk', { ...silk, along: 0.0045 }, 1, [ round, tall ], ( u, v ) => { const t = v / tall * 2, a = - u / r, b = Math.abs( Math.sin( ribs * a / 2 ) ), R = swelling( t ) * ( 1 - 0.02 * b ); return [ R * Math.sin( a ), - h * Math.sin( t * Math.PI / 2 ) * ( 1 + 0.02 * t * t ), R * Math.cos( a ) ]; } ), [ 0, y, 0 ], X, Y );
-		for ( let k = 0; k < ribs; k ++ ) {
-
-			// (what shows of a rib through the silk is its line: short straight pieces along the curve)
-			const a = k / ribs * 2 * Math.PI;
-			for ( let i = 0; i < 6; i ++ ) {
-
-				const at = ( t: number ): Vec => [ ( swelling( t ) - 0.003 ) * Math.sin( a ), y - h * Math.sin( t * Math.PI / 2 ), ( swelling( t ) - 0.003 ) * Math.cos( a ) ], A = at( i / 3 - 1 ), B = at( ( i + 1 ) / 3 - 1 ), l = Math.hypot( A[ 0 ] - B[ 0 ], A[ 1 ] - B[ 1 ], A[ 2 ] - B[ 2 ] );
-				s.place( timber( s, 'rib', rib, 2, Math.round( ( l + 0.004 ) * 200 ) / 200 ), [ ( A[ 0 ] + B[ 0 ] ) / 2, ( A[ 1 ] + B[ 1 ] ) / 2, ( A[ 2 ] + B[ 2 ] ) / 2 ], [ B[ 0 ] - A[ 0 ], B[ 1 ] - A[ 1 ], B[ 2 ] - A[ 2 ] ], [ Math.cos( a ), 0, - Math.sin( a ) ] );
-
-			}
-			if ( k % 4 === 0 ) for ( let i = 0; i < 12; i ++ ) {
-
-				const at = ( t: number ): Vec => [ ( swelling( t ) + 0.0009 ) * Math.sin( a ), y - h * Math.sin( t * Math.PI / 2 ), ( swelling( t ) + 0.0009 ) * Math.cos( a ) ], A = at( i / 6 - 1 ), B = at( ( i + 1 ) / 6 - 1 ), l = Math.hypot( A[ 0 ] - B[ 0 ], A[ 1 ] - B[ 1 ], A[ 2 ] - B[ 2 ] ), long = Math.round( ( l + 0.002 ) * 500 ) / 500;
-				s.place( carved( s, `braid ${ long }`, { ...braid, form: { kind: 'box', size: [ long, 0.0012, 0.0055 ] } }, 1 ), [ ( A[ 0 ] + B[ 0 ] ) / 2, ( A[ 1 ] + B[ 1 ] ) / 2, ( A[ 2 ] + B[ 2 ] ) / 2 ], [ B[ 0 ] - A[ 0 ], B[ 1 ] - A[ 1 ], B[ 2 ] - A[ 2 ] ], [ Math.sin( a ), 0.3 * ( i / 6 - 1 ) * - 1, Math.cos( a ) ] );
-
-			}
-
-		}
-		s.place( carved( s, 'cap', cap, 1 ), [ 0, y + h - 0.004, 0 ], Y, Z );
-		s.place( carved( s, 'cap', cap, 1 ), [ 0, y - h + 0.004, 0 ], [ 0, - 1, 0 ], Z );
-		s.place( carved( s, 'tassel', tassel, 1 ), [ 0, y - h - 0.36, 0 ], Y, Z );
-		for ( let k = 0; k < 420; k ++ ) {
-
-			const a = 2 * Math.PI * ( k + 0.8 * s.rng() ) / 420, one = Math.floor( fringe.length * s.rng() ), r = 0.0985 - 0.003 * s.rng();
-			s.place( carved( s, `fringe ${ one }`, fringe[ one ], 1 ), [ r * Math.sin( a ), y - h - 0.112 + jog( s, 0.002 ), r * Math.cos( a ) ], [ jog( s, 0.03 ), 1, jog( s, 0.03 ) ], [ Math.cos( a ), 0, - Math.sin( a ) ], { older: jog( s, 0.15 ) } );
-
-		}
-		// (the more of them the farther out: a ring is as full as the next)
-		for ( let k = 0; k < 340; k ++ ) {
-
-			const ring = Math.min( 4, Math.floor( 5 * Math.sqrt( s.rng() ) ) ), one = 3 * ring + Math.floor( 3 * s.rng() ), a = 2 * Math.PI * s.rng();
-			s.place( carved( s, `thread ${ one }`, threads[ one ], 1 ), [ 0, y - h - 0.36 + jog( s, 0.003 ), 0 ], [ jog( s, 0.01 ), 1, jog( s, 0.01 ) ], [ Math.cos( a ), 0, Math.sin( a ) ], { older: jog( s, 0.1 ) } );
-
-		}
-		s.place( carved( s, 'cord', cord, 1 ), [ 0, y + h + 0.05, 0 ], Y, Z );
-
-	},
+	lantern: ( build, { lantern }, seed ) => hungLantern( build.structure( { age: 0.25, damp: 0 }, seed ), [ 0, 0.62 + LAMP.h + CORD, 0 ], lantern ),
 	oyster: ( build, { oysters, mud }, seed ) => {
 
 		const s = build.structure( { age: 0.7, damp: 0.25 }, seed ), wide = 1.5, high = 1.0, course = 0.088;

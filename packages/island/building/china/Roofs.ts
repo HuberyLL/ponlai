@@ -370,13 +370,15 @@ function hippedOn( s: Structure, line: readonly Vec[], set: TileSet, kit: RidgeK
 
 }
 
+/** Whether a place lies beside the stretch from one point to another, and not only in the line of it: the gables of two halls that stand one behind the other are in one line. */
+const along = ( a: Vec, b: Vec, p: Vec ): boolean => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), u = ( ( p[ 0 ] - a[ 0 ] ) * ( b[ 0 ] - a[ 0 ] ) + ( p[ 2 ] - a[ 2 ] ) * ( b[ 2 ] - a[ 2 ] ) ) / l; return u > 0 && u < l; };
 /** The wall of masonry that closes a side at one end, if one stands right under the roof's edge there. */
 export function wallUnder( { walls }: Skeleton, side: Side, which: 0 | 1 ): Skeleton[ 'walls' ][ 0 ] | undefined {
 
 	const end = side.ends[ which ], sign = which ? 1 : - 1;
 	if ( ! ( 'over' in end ) ) return undefined;
-	const tip = onSide( side, sign * ( side.half + end.over ), 0 );
-	return walls.find( ( { as, from: a, out, thick } ) => as === 'gable' && sign * ( side.along[ 0 ] * out[ 0 ] + side.along[ 2 ] * out[ 2 ] ) > 0.9 && Math.abs( ( tip[ 0 ] - a[ 0 ] ) * out[ 0 ] + ( tip[ 2 ] - a[ 2 ] ) * out[ 2 ] - thick / 2 ) < 0.12 );
+	const tip = onSide( side, sign * ( side.half + end.over ), side.top / 2 );
+	return walls.find( ( { as, from: a, to: b, out, thick } ) => as === 'gable' && along( a, b, tip ) && sign * ( side.along[ 0 ] * out[ 0 ] + side.along[ 2 ] * out[ 2 ] ) > 0.9 && Math.abs( ( tip[ 0 ] - a[ 0 ] ) * out[ 0 ] + ( tip[ 2 ] - a[ 2 ] ) * out[ 2 ] - thick / 2 ) < 0.12 );
 
 }
 
@@ -388,7 +390,7 @@ const shutIn = ( { walls }: Skeleton, side: Side, which: 0 | 1 ): boolean => {
 	const end = side.ends[ which ], sign = which ? 1 : - 1;
 	if ( ! ( 'over' in end ) ) return false;
 	const tip = onSide( side, sign * ( side.half + end.over ), side.top / 2 );
-	return walls.some( ( { as, from: a, to: b, out, thick } ) => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), u = ( ( tip[ 0 ] - a[ 0 ] ) * ( b[ 0 ] - a[ 0 ] ) + ( tip[ 2 ] - a[ 2 ] ) * ( b[ 2 ] - a[ 2 ] ) ) / l; return as === 'parapet' && Math.abs( side.along[ 0 ] * out[ 0 ] + side.along[ 2 ] * out[ 2 ] ) > 0.9 && u > 0 && u < l && Math.abs( ( tip[ 0 ] - a[ 0 ] ) * out[ 0 ] + ( tip[ 2 ] - a[ 2 ] ) * out[ 2 ] ) < thick; } );
+	return walls.some( ( { as, from: a, to: b, out, thick } ) => as === 'parapet' && Math.abs( side.along[ 0 ] * out[ 0 ] + side.along[ 2 ] * out[ 2 ] ) > 0.9 && along( a, b, tip ) && Math.abs( ( tip[ 0 ] - a[ 0 ] ) * out[ 0 ] + ( tip[ 2 ] - a[ 2 ] ) * out[ 2 ] ) < thick );
 
 };
 
@@ -438,7 +440,15 @@ export function roofed( s: Structure, skeleton: Skeleton, kit: RoofKit ): void {
 export function framedIn( s: Structure, { posts, bars }: Skeleton, wood: RoofWood, tie?: ( long: number, high: number, wide: number ) => Carved ): void {
 
 	const beam: CoatedTimber = { ...wood.square, wood: wood.post.wood, end: wood.post.end, coat: ( wood.post as CoatedTimber ).coat };
-	for ( const { foot, head, radius } of posts ) poles( s, 'post', wood.post, radius, foot, head, { up: Z, variants: 2 } );
+	// (one that ends in the air is turned to a bud there, a little fuller than the post; a cane is only cut)
+	const { coat, culm, wood: grain, end } = wood.post as CoatedTimber, bud: CoatedTimber = { ...WOODS.hanging, wood: grain, end, coat }, BUD = { long: 0.2, radius: 0.091 };
+	for ( const { foot, head, radius, hangs } of posts ) {
+
+		const size = 1.35 * radius / BUD.radius, whole = ! hangs || Boolean( culm );
+		if ( ! whole ) s.place( timber( s, 'bud', bud, 2 ), foot, Y, Z, { size } );
+		poles( s, 'post', wood.post, radius, whole ? foot : [ foot[ 0 ], foot[ 1 ] + BUD.long * size, foot[ 2 ] ], head, { up: Z, variants: 2 } );
+
+	}
 	for ( const { as, from: a, to: b, high, wide } of bars ) if ( as === 'tie' || as === 'beam' || as === 'strut' ) s.place( as === 'tie' && tie ? carved( s, as, tie( step( far( a, b ), 0.02 ), high, wide ), 1 ) : timber( s, as, beamOf( far( a, b ), high, wide, beam ), 2 ), between( a, b ), [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], as === 'strut' ? Z : Y );
 
 }
@@ -452,6 +462,16 @@ const GREY_HIP: RidgeKit = {
 	flat: { ...BAKED, form: flat( 0.082, 0.02, 0.001 ) }, bull: { ...BAKED, form: flat( 0.058, 0.048, 0.014 ) }, high: 0.048,
 };
 const GREY_RIDGE: RidgeKit = { ...GREY_HIP, flat: { ...BAKED, form: flat( 0.09, 0.022, 0.001 ) }, bull: { ...BAKED, form: flat( 0.052, 0.13, 0 ) }, high: 0.13, ends: grey( TILES.beasts.eater ) };
+/** The end of a ridge as the Tang had it: no beast yet but the tail of one, its tip curled in over the ridge, fins along its back. */
+const OWL_TAIL: Carved = ( () => {
+
+	const back: Point[] = [ [ - 0.33, 0 ], [ - 0.385, 0.28 ], [ - 0.4, 0.58 ], [ - 0.37, 0.86 ], [ - 0.27, 1.08 ], [ - 0.1, 1.22 ], [ 0.1, 1.25 ], [ 0.27, 1.17 ] ], front: Point[] = [ [ 0.27, 1.17 ], [ 0.14, 1.1 ], [ 0.03, 0.98 ], [ - 0.03, 0.8 ], [ - 0.02, 0.62 ], [ 0.05, 0.48 ], [ 0.17, 0.39 ], [ 0.28, 0.37 ], [ 0.28, 0.37 ], [ 0.28, 0 ], [ 0.28, 0 ] ];
+	const inner = back.map( ( [ x, y ], k ): Point => { const [ p, q ] = [ back[ Math.max( 0, k - 1 ) ], back[ Math.min( back.length - 1, k + 1 ) ] ], l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), w = 0.125 * ( 1 - ( k / ( back.length - 1 ) ) ** 3 ); return [ x + w * ( q[ 1 ] - p[ 1 ] ) / l, y - w * ( q[ 0 ] - p[ 0 ] ) / l ]; } );
+	const on = ( line: readonly Point[], t: number ): Point => { const v = t * ( line.length - 1 ), i = Math.min( line.length - 2, Math.floor( v ) ), f = v - i; return [ line[ i ][ 0 ] + f * ( line[ i + 1 ][ 0 ] - line[ i ][ 0 ] ), line[ i ][ 1 ] + f * ( line[ i + 1 ][ 1 ] - line[ i ][ 1 ] ) ]; };
+	const strokes = [ { line: inner, wide: 0.02, high: 0.022 }, ...Array.from( { length: 17 }, ( _, k ) => ( { line: [ on( inner, 0.05 + 0.05 * k ), on( back, 0.09 + 0.05 * k ) ], wide: 0.009, high: 0.014 } ) ), { line: [ [ 0.26, 0.07 ], [ - 0.16, 0.07 ], [ - 0.2, 0.3 ], [ - 0.19, 0.6 ], [ - 0.13, 0.86 ], [ 0, 1.06 ] ] as Point[], wide: 0.012, high: 0.014 } ];
+	return { ...BAKED, chips: { per: 2, deep: [ 0.0006, 0.009 ], long: [ 3, 8 ] }, fine: 0.0024, edge: 0.012, form: { kind: 'sawn', thick: 0.19, line: [ back[ 0 ], ...back, ...front, back[ 0 ] ] }, carved: [ { on: 'front', of: strokes }, { on: 'back', of: strokes } ] };
+
+} )();
 /** A part of a roof as if it were made of something else, its form kept. */
 const inStuff = ( n: Carved, stuff: Omit<Carved, 'form' | 'marks'> ): Carved => ( { ...n, layers: undefined, burnt: undefined, ...stuff, marks: [], chips: n.chips, edge: n.edge, fine: n.fine } );
 /** The same roof in another glaze or another clay; `trim`: that of its ridges, its beasts and what closes its top, if they are not of the same. */
@@ -469,6 +489,8 @@ export const ROOFS = {
 		set: TILES.grey, wood: WOOD, hip: GREY_HIP, ridge: GREY_RIDGE,
 		beasts: { file: TILES.beasts.file.slice( 0, 4 ).map( grey ), horned: grey( TILES.beasts.horned ), size: 0.72 }, finial: { part: grey( TILES.finial ), size: 0.95 },
 	} as RoofKit,
+	/** of the Tang: a tail at both ends of the ridge, one beast on a hip */
+	old: { set: TILES.grey, wood: WOOD, hip: GREY_HIP, ridge: { ...GREY_RIDGE, ends: OWL_TAIL }, beasts: { file: [], horned: grey( TILES.beasts.horned ), size: 0.72 }, finial: { part: grey( TILES.finial ), size: 0.95 } } as RoofKit,
 	yellow: { set: TILES.yellow, wood: WOOD, hip: glazedRidge( GREY_HIP ), ridge: glazedRidge( GREY_RIDGE, TILES.beasts.eater ), beasts: { file: TILES.beasts.file.slice( 0, 5 ), horned: TILES.beasts.horned, size: 0.72 }, finial: { part: TILES.finial, size: 1 } } as RoofKit,
 	small: { set: TILES.smallSet, wood: WOOD, hip: GREY_HIP, ridge: { ...GREY_RIDGE, bull: GREY_HIP.bull, high: GREY_HIP.high, ends: undefined } } as RoofKit,
 };

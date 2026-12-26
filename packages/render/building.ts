@@ -35,6 +35,7 @@ export { type Weathering, buttress, flying } from './building/plan/Buttress.ts';
 export { type Head, type Opens, type Roofing, type Storey as CarriedStorey, box, carried, evenly, headed, moveOut } from './building/plan/Carried.ts';
 export { arcade, bridge, postedHall, roofed, sails, wheel } from './building/plan/Works.ts';
 export { type Pattern, type Stick, framedWall } from './building/plan/Framing.ts';
+export { type Ceiling, coffered } from './building/plan/Ceilings.ts';
 export { type Corbel, crenelled, lengthOf, machicolated, onOutline } from './building/plan/Corbels.ts';
 export { type Hole, type Outline, type Stretch, type WallFace, alongRun, battled, cornersOf, courseOf, endOf, facesOf, headAt, headsOf, joined, longOf, outlinesAt, roundRun, slabsOf } from './building/plan/Courses.ts';
 export { type Face as WallSide, facesOfWalls, straightened } from './building/plan/Faces.ts';
@@ -42,7 +43,7 @@ export { type Front as Facade, type Opening, after, gridded, parted } from './bu
 export { moved } from './building/plan/Moved.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
-export { type Bar, type Bay, type Brackets, type Fill, type Flight, type Floor, type FramePlan, type Post, type Rail, type Roof, type Skeleton, type Wall, bones, framed as frameOf, inBays, married, rectangle, ring as ringOf, stacked, together } from './building/plan/Skeleton.ts';
+export { type Bar, type Bay, type Brackets, type Fill, type Flight, type Floor, type FramePlan, type Post, type Rail, type Roof, type Skeleton, type Wall, bones, framed as frameOf, inBays, married, riseOf, rectangle, ring as ringOf, stacked, together } from './building/plan/Skeleton.ts';
 export { stairs } from './building/plan/Stairs.ts';
 export { terraced, widened } from './building/plan/Terraces.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';

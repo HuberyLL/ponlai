@@ -6,7 +6,7 @@ import { type Masonry, masoned } from '../Masonry.ts';
 import { PART, STONES } from './Stones.ts';
 
 /** What it is made of. `cap`: the stone along the edge, as long, high and deep as one is; `cheek`: what the sloping stones beside the steps are cut from. */
-export interface GroundKit { face: Masonry; cap: Block; paving: Block; step: Block; cheek: Omit<Carved, 'form'>; base: Carved; /** the four stones of a face that swells and draws in, drawn in so many parts of its height; they need no edge stones */ plinth: typeof STONES.plinth }
+export interface GroundKit { face: Masonry; cap: Block; paving: Block; step: Block; cheek: Omit<Carved, 'form'>; base: Carved; /** the four stones of a face that swells and draws in, drawn in so many parts of its height; they need no edge stones */ plinth: Readonly<{ long: number; foot: Carved; lower: Carved; waist: Carved; upper: Carved }> }
 
 const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, PLINTH = 0.176;
 /** How far a place lies inside a ring. */

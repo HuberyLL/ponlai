@@ -11,7 +11,7 @@ export interface Level { side: number; high: number }
 /** Storeys that grow smaller by the same share each. */
 export const evenLevels = ( side: number, high: number, count: number, { narrower = 0.88, lower = 0.88 }: { narrower?: number; lower?: number } = {} ): Level[] => Array.from( { length: count }, ( _, k ) => ( { side: side * narrower ** k, high: high * lower ** k } ) );
 /** One tall storey and so many low ones, drawn in slowly at first and then sooner, as a spindle is. */
-export const closeLevels = ( side: number, high: number, count: number, low = 0.5 ): Level[] => [ { side, high }, ...Array.from( { length: count }, ( _, k ) => ( { side: side * ( 1 - 0.5 * ( ( k + 1 ) / count ) ** 2.2 ), high: low } ) ) ];
+export const closeLevels = ( side: number, high: number, count: number, { low = 0.5, lower = 0, narrower = 0.5 }: { low?: number; lower?: number; narrower?: number } = {} ): Level[] => [ { side, high }, ...Array.from( { length: count }, ( _, k ) => ( { side: side * ( 1 - narrower * ( ( k + 1 ) / count ) ** 2.2 ), high: low * ( 1 - lower * k / count ) } ) ) ];
 
 const level = ( long: number, high: number ): Wall[ 'head' ] => [ [ 0, high ], [ long, high ] ];
 /** A ring of walls, their outer faces in it. */

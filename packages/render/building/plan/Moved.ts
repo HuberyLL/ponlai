@@ -18,6 +18,7 @@ export function moved( s: Skeleton, by: Readonly<Vec>, turn = 0 ): Skeleton {
 		flights: s.flights.map( ( f ) => ( { ...f, from: at( f.from ), to: at( f.to ) } ) ), rails: s.rails.map( ( r ) => ( { ...r, line: r.line.map( at ) } ) ), vaults: s.vaults.map( ( v ) => ( { ...v, corners: v.corners.map( corner ), spring: v.spring + up } ) ), fronts: s.fronts.map( ( f ) => ( { ...f, from: at( f.from ), to: at( f.to ), out: way( f.out ) } ) ),
 		openings: s.openings.map( ( o ) => ( { ...o, at: at( o.at ), along: way( o.along ), out: way( o.out ) } ) ), windings: s.windings.map( ( w ) => ( { ...w, at: at( w.at ), from: w.from - turn } ) ), slopes: s.slopes.map( ( q ) => ( { ...q, from: at( q.from ), to: at( q.to ) } ) ),
 		corbels: s.corbels.map( ( c ) => ( { ...c, places: c.places.map( ( p ) => ( { ...p, at: at( p.at ), along: way( p.along ), out: way( p.out ) } ) ) } ) ), bands: s.bands.map( ( b ) => ( { ...b, on: b.on.map( run ) } ) ),
+		ceilings: s.ceilings.map( ( c ) => ( { ...c, along: way( c.along ), back: way( c.back ), high: c.high + up, panes: c.panes.map( ( p ) => ( { ...p, middle: corner( p.middle ), ...p.well ? { well: { ...p.well, is: { ...p.well.is, at: corner( p.well.is.at ), top: p.well.is.top + up, tiers: p.well.is.tiers.map( ( t ) => ( { ...t, foot: t.foot + up } ) ) } } } : {} } ) ) } ) ),
 	};
 
 }

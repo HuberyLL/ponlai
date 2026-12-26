@@ -109,8 +109,9 @@ export function joined<S extends Stretch>( runs: readonly S[] ): S[][] {
 	const turned = ( r: S ): S => { const l = longOf( r ); return { ...r, from: r.to, to: r.from, head: r.head.map( ( [ s, h ] ) => [ l - s, h ] as const ).reverse(), holes: r.holes?.map( ( h ) => ( { ...h, at: l - h.at, ...h.splay ? { splay: [ h.splay[ 1 ], h.splay[ 0 ] ] as const } : {} } ) ), ...r.about ? { about: { ...r.about, turn: - r.about.turn } } : {} }; };
 	const turns = ( a: Stretch, b: Stretch ) => { const p = alongRun( a, longOf( a ) ).along, q = alongRun( b, 0 ).along; return p[ 0 ] * q[ 2 ] - p[ 2 ] * q[ 0 ]; };
 	// (a curve that goes on into a straight line is one wall with it if their ends lie on one another; two that only touch are not,
-	// nor are the walls of two storeys: one stands over the other)
-	const beside = ( a: Stretch, b: Stretch ) => { const [ p, q ] = [ a, b ].map( ( r ) => r.from[ 1 ] + Math.max( ...r.head.map( ( [ , h ] ) => h ) ) ); return Math.min( p, q ) - Math.max( a.from[ 1 ], b.from[ 1 ] ) > 0.01; };
+	// nor are two whose feet lie at different heights: one storey stands over the other, or a wall goes up a hill in steps,
+	// and the courses of a wall are counted from one foot)
+	const beside = ( a: Stretch, b: Stretch ) => Math.abs( a.from[ 1 ] - b.from[ 1 ] ) < 0.01;
 	const gapOf = ( a: Stretch, b: Stretch ) => Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] );
 	const goesOn = ( a: Stretch, b: Stretch ) => ( a.about || b.about ) && gapOf( a, b ) < 0.01 && Math.abs( turns( a, b ) ) < 0.05;
 	const meets = ( a: Stretch, b: Stretch ) => beside( a, b ) && ( goesOn( a, b ) || ! a.about && ! b.about && gapOf( a, b ) < 0.75 * ( a.thick + b.thick ) && Math.abs( turns( a, b ) ) > 0.05 );
@@ -157,7 +158,16 @@ function ringsAt( chain: readonly Stretch[], y: number, inset: number, tall = 0,
 		const groups: number[][] = [];
 		stands.forEach( ( is, i ) => { if ( is && i && stands[ i - 1 ] ) groups[ groups.length - 1 ].push( i ); else if ( is ) groups.push( [ i ] ); } );
 		if ( closed && groups.length > 1 && stands[ 0 ] && stands[ n - 1 ] ) groups[ 0 ].unshift( ...groups.pop()! );
-		const beyond = ( i: number, k: number ): number => k < 0 || k >= n ? closed ? beyond( i, ( k + n ) % n ) : 0 : chain[ i ].about || chain[ k ].about || Math.abs( lines[ i ].d[ 0 ] * lines[ k ].d[ 1 ] - lines[ i ].d[ 1 ] * lines[ k ].d[ 0 ] ) < 0.3 ? 0 : chain[ k ].thick / 2;
+		const beyond = ( i: number, k: number ): number => {
+
+			if ( k < 0 || k >= n ) return closed ? beyond( i, ( k + n ) % n ) : 0;
+			const u = lines[ i ].d, v = lines[ k ].d, over = u[ 0 ] * v[ 1 ] - u[ 1 ] * v[ 0 ];
+			if ( chain[ i ].about || chain[ k ].about || Math.abs( over ) < 0.3 ) return 0;
+			// (walls need not end on the middle of one another: from where this one is said to end to the far face of that one, on or back)
+			const last = k === ( i + 1 ) % n, end = last ? chain[ i ].to : chain[ i ].from, q = chain[ k ].from, t = ( ( q[ 0 ] - end[ 0 ] ) * v[ 1 ] - ( q[ 2 ] - end[ 2 ] ) * v[ 0 ] ) / over;
+			return ( last ? t : - t ) + chain[ k ].thick / 2;
+
+		};
 		return groups.flatMap( ( g ) => ringsAt( g.map( ( i ) => chain[ i ] ), y, inset, tall, [ g[ 0 ] || closed ? beyond( g[ 0 ], g[ 0 ] - 1 ) : past[ 0 ], g[ g.length - 1 ] < n - 1 || closed ? beyond( g[ g.length - 1 ], g[ g.length - 1 ] + 1 ) : past[ 1 ] ] ).map( ( ring ) => ring.map( ( e ) => ( { ...e, run: g[ e.run ] } ) ) ) );
 
 	}
@@ -346,7 +356,8 @@ export function courseOf( chain: readonly Stretch[], y: number, row: number, { s
 
 		} else {
 
-			// (every other course begins half a turn on)
+			// (every other course begins half a turn on; where the wall turns inward no block of the other side shifts it, and it begins with half a one)
+			const halved = odd && across === undefined && ! next && ! turns[ 0 ];
 			let from = 0, turn = across && odd ? Math.ceil( across / 2 ) : 0;
 			if ( across && centred && odd ) {
 
@@ -359,7 +370,7 @@ export function courseOf( chain: readonly Stretch[], y: number, row: number, { s
 				turn = across;
 
 			}
-			for ( let s = from, k = turn; s < room - 0.004; k ++ ) { const end = across !== undefined && k % ( across + 1 ) === across; long = Math.min( most, usual * ( next?.() ?? 1 ) ); const l = Math.min( end ? deep : long, room - s ); pieces.push( { s, l, end: end && l > 0.9 * deep } ); s += l + joint; }
+			for ( let s = from, k = turn; s < room - 0.004; k ++ ) { const end = across !== undefined && k % ( across + 1 ) === across; long = halved && ! k ? Math.min( most, ( usual - joint ) / 2 ) : Math.min( most, usual * ( next?.() ?? 1 ) ); const l = Math.min( end ? deep : long, room - s ); pieces.push( { s, l, end: end && l > 0.9 * deep } ); s += l + joint; }
 			long = Math.min( most, usual );
 			const last = pieces[ pieces.length - 1 ], one = pieces[ pieces.length - 2 ];
 			if ( one && last.l < 0.35 * long && ! last.end ) { const both = one.l + joint + last.l, l = ( both - joint ) / 2; if ( both <= long ) { one.l = both; one.end = false; pieces.pop(); } else { one.l = last.l = l; one.end = false; last.s = one.s + l + joint; } }
@@ -522,6 +533,8 @@ export function facesOf( chain: readonly Stretch[], low: number, high: number, i
 	const foot = chain[ 0 ].from[ 1 ], out: WallFace[] = [];
 	for ( const ring of ringsAt( chain.map( ( r ) => ( { ...r, holes: undefined } ) ), low, inset ) ) for ( const e of ring ) {
 
+		// (the end of a wall no thicker than its two coats is no face)
+		if ( lengthOf( e ) < 0.01 ) continue;
 		// (a curved face is laid on in strips, none so broad that it could not be bent)
 		// (the hollow side of a pillar is nothing but its middle)
 		if ( e.bent && e.bent.r < 0.05 ) continue;

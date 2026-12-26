@@ -66,6 +66,14 @@ const POST: Carved = {
 	] },
 };
 
+/** What is put over the head of a post that goes on past everything it holds, along x from where it sits: the drum of a rail's post, as great as that one needs; and the board of cloud that goes through it under that, one side of it, along x from the post's middle outward. */
+const HOOD: Carved = { ...MARBLE, form: { kind: 'joined', soft: 0.004, of: [ { ...( POST.form as Extract<Carved[ 'form' ], { kind: 'joined' }> ).of[ 1 ], at: [ - 0.82, 0, 0 ] } ] } };
+const CLOUD_BOARD: Carved = {
+	...MARBLE, fine: 0.003, form: { kind: 'sawn', thick: 0.15, line: [ [ 0, - 0.13 ], [ 0, - 0.13 ], [ 0.2, - 0.15 ], [ 0.34, - 0.09 ], [ 0.46, - 0.13 ], [ 0.6, - 0.1 ], [ 0.67, - 0.02 ], [ 0.82, - 0.03 ], [ 0.95, 0.05 ], [ 0.97, 0.15 ], [ 0.88, 0.2 ], [ 0.78, 0.16 ], [ 0.7, 0.22 ], [ 0.58, 0.23 ], [ 0.5, 0.17 ], [ 0.4, 0.21 ], [ 0.28, 0.18 ], [ 0.2, 0.12 ], [ 0, 0.13 ], [ 0, 0.13 ] ] },
+	// (what is carved on the back is written as one sees it from there)
+	carved: ( [ [ 'front', 1 ], [ 'back', - 1 ] ] as const ).map( ( [ on, e ] ) => ( { on, of: ( [ [ 0.86, 0.09, 0.2, 1 ], [ 0.6, 0.08, 0.26, - 1 ], [ 0.52, - 0.05, 0.22, 1 ], [ 0.33, 0.06, 0.28, 1 ], [ 0.18, - 0.03, 0.24, - 1 ] ] as const ).flatMap( ( [ x, y, size, f ] ) => laid( cloud( 0.17, 0.05, 0.35 ), { at: [ e * x, y ], size, flip: e * f < 0 } ) ) } ) ),
+};
+
 /** What stands between two posts: a rail on small vases with clouds under it, and a slab with two pools. */
 const PANEL = { long: 1.1, high: 0.56, thick: 0.13 };
 const vase = ( x: number ): Placed[] => [
@@ -225,7 +233,7 @@ const SPOUT: Carved = { ...MARBLE, chips: { per: 1.4, deep: [ 0.0008, 0.01 ], lo
 	skin: { ...WHITE, grime: { colour: [ 0.13, 0.115, 0.09 ], most: 0.75, from: 0.1 }, coats: [ WHITE.coats[ 1 ], { colour: [ [ 0.06, 0.06, 0.055 ], [ 0.035, 0.035, 0.032 ] ], share: 0.13, cover: 0.8, length: 0.007, sharp: 2.6, gather: [ 0.12, 0.7 ], up: 0.5, hollow: 0.9, roughness: 0.95 } ] },
 	 form: { kind: 'joined', soft: 0.008, of: sized( spout(), 0.36 ) } };
 
-export const STONES = { materials: MATERIALS, post: POST, panel: PANEL_STONE, sill: SILL, plinth: PLINTH, bases: BASES, flagstone: FLAGSTONE, earth: JOINT_EARTH, step: STEP, cheek: CHEEK, drum: DRUM, lion: GATE_LION, spout: SPOUT, lake: [ lakeStone( 1.35, 1 ), lakeStone( 0.62, 5 ) ], pebbles: PEBBLES, column: { ...MARBLE, surface: 'granite', form: { kind: 'box', size: [ 1, 1, 1 ] } } as Carved };
+export const STONES = { materials: MATERIALS, post: POST, hood: HOOD, cloudBoard: CLOUD_BOARD, panel: PANEL_STONE, sill: SILL, plinth: PLINTH, bases: BASES, flagstone: FLAGSTONE, earth: JOINT_EARTH, step: STEP, cheek: CHEEK, drum: DRUM, lion: GATE_LION, spout: SPOUT, lake: [ lakeStone( 1.35, 1 ), lakeStone( 0.62, 5 ) ], pebbles: PEBBLES, column: { ...MARBLE, surface: 'granite', form: { kind: 'box', size: [ 1, 1, 1 ] } } as Carved };
 
 export const STONE_SAMPLES: Readonly<Record<string, Sample<typeof STONES>>> = {
 	// two posts with their panel, on the sill that carries them

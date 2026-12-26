@@ -1,6 +1,6 @@
 // Houses as skeletons: what a few numbers of each kind come to by the carpenters' rules ( Frames.ts ).
-import { type Fill, type FramePlan, inBays, ringOf } from '../../../render/building.ts';
-import { LAID, greatHall, smallHouse, stepped, sweptQing } from './Frames.ts';
+import { type Fill, type FramePlan, type Skeleton, bones, coffered, frameOf, heightOf, inBays, moved as movedBy, onSide, ringOf, riseOf, together, widened } from '../../../render/building.ts';
+import { LAID, bent, greatHall, smallHouse, stepped, sweptQing } from './Frames.ts';
 
 export const all = ( n: number, fill: Fill ): Fill[] => Array.from( { length: n }, () => fill );
 const none = ( n: number ) => Array.from( { length: n }, () => 0 );
@@ -46,16 +46,33 @@ export const NANCHAN: FramePlan = {
 	fills: [ [ 'window', 'boards', 'window' ], all( 3, 'wall' ), all( 3, 'wall' ), all( 3, 'wall' ) ], wall: { thick: 0.9, out: 0.45, sill: 1.35, clear: true },
 };
 
+export interface Hall { mouth?: number; tiers?: 3 | 5 | 7; /** how high the roof is, a share of how deep it is from eave to eave: a fifth in the Tang, a quarter to a third in the Song; without it the slopes of the Qing */ rise?: number }
 /** A palace's hall: five bays under a roof of four slopes, or whatever `closing` says. The bays are so many sets of brackets wide. */
-export function palaceHall( sets: readonly number[], side: readonly number[], closing: FramePlan[ 'closing' ], { mouth = 0.08, tiers = 5 }: { mouth?: number; tiers?: 3 | 5 | 7 } = {} ): FramePlan {
+export function palaceHall( sets: readonly number[], side: readonly number[], closing: FramePlan[ 'closing' ], { mouth = 0.08, tiers = 5, rise }: Hall = {} ): FramePlan {
 
 	const h = greatHall( mouth, tiers ), front = sets.map( ( k ) => k * h.apart ), deep = side.map( ( k ) => k * h.apart ), half = deep.reduce( ( a, b ) => a + b, 0 ) / 2, count = Math.max( 2, Math.round( half / ( 20 * mouth ) ) ), slopes = [ 0.5, 0.65, 0.75, 0.9, 1 ].slice( 0, count ), n = front.length, step = half / slopes.length, first = h.brackets!.reach;
 	const between = [ sets, side, sets, side ].map( ( line ) => line.map( ( k ) => k - 1 ) );
 	return {
-		...h, ...inBays( front, deep ), brackets: { ...h.brackets!, between }, steps: [ [ first, 0.5 * first ], ...stepped( step, slopes ) ], eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } },
+		...h, ...inBays( front, deep ), brackets: { ...h.brackets!, between }, steps: rise ? bent( [ first, ...slopes.map( () => step ) ], rise ) : [ [ first, 0.5 * first ], ...stepped( step, slopes ) ], eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } },
 		closing, sweep: sweptQing( h, step ), floor: { high: h.ground, out: h.apron, steps: { count: Math.round( h.ground / 0.14 ), tread: 0.32, bays: front.map( ( _, i ) => i ).slice( 1, - 1 ) } },
 		fills: [ front.map( ( _, i ): Fill => i === 0 || i === n - 1 ? 'window' : 'leaves' ), all( deep.length, 'wall' ), all( n, 'wall' ), all( deep.length, 'wall' ) ], wall: { thick: 0.7, out: 0.38, sill: 1 },
 	};
+
+}
+
+/** A hall whose roof stops halfway up on a level ridge all round, and is flat within that. `upto`: how far in from the posts. */
+export function flatTopped( plan: FramePlan, upto: number, from = 0 ): Skeleton {
+
+	const { steps } = plan, first = steps[ 0 ], house = frameOf( { ...plan, steps: [ first, [ upto, 0.6 * upto ] ], closing: { as: 'skirt', upto }, crest: undefined }, from ), [ side ] = house.roofs[ 0 ].sides, top = onSide( side, 0, side.top )[ 1 ];
+	return together( house, bones( { floors: [ { as: 'roof', of: 'flat', corners: widened( plan.corners, - upto - 0.02 ), holes: [], top: top + 0.05, thick: 0.24, way: [ 0, 0, 1 ] } ] } ) );
+
+}
+
+/** A house without a ground of its own, its floor so high: for one that stands on a terrace, on a gate or on a city's wall. */
+export function lifted( house: Skeleton, high = 0 ): Skeleton {
+
+	const top = Math.max( 0, ...house.grounds.map( ( g ) => g.foot + g.high ) );
+	return movedBy( { ...house, grounds: [], steps: [] }, [ 0, high - top, 0 ] );
 
 }
 
@@ -67,5 +84,13 @@ export function gallery( bays: number, { bay = 3, deep = 2.6 }: { bay?: number; 
 		...h, ...inBays( front, [ deep ] ), steps: stepped( deep / 4, [ 0.5, 0.7 ] ), eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: { as: 'gables', over: 0.5 },
 		floor: { high: 0.3, out: h.apron, steps: { count: 2, tread: 0.32, bays: [ Math.floor( bays / 2 ) ] } }, fills: [ front.map( ( _, i ): Fill => i === Math.floor( bays / 2 ) ? 'open' : 'seat' ), [ 'open' ], all( bays, 'seat' ), [ 'open' ] ], wall: { thick: 0.3, out: 0.1 },
 	};
+
+}
+
+/** A hall with a ceiling under its lowest beams, and a well in it if `well` says over which bay. */
+export function ceiledHall( plan: FramePlan, more: Parameters<typeof coffered>[ 3 ] = {}, from = 0 ): Skeleton {
+
+	const { corners, bays, floor, posts, brackets, seat, purlin, beam } = plan, low = heightOf( riseOf( plan ) )( 0 ) - purlin - beam.high;
+	return together( frameOf( plan, from ), coffered( corners, [ bays[ 0 ], bays[ 1 ] ], from + floor.high + posts.high + ( brackets?.high ?? seat ) + low - 0.2, more ) );
 
 }
