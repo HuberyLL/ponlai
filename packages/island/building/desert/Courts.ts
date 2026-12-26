@@ -53,7 +53,7 @@ export function courtHouse( { wide = 13, deep = 19, bays = 6, wing = 5.4, high =
 		moved( windTower( { wide: 4.2, deep: 3, foot: high + 0.8, high: 5.6, vents: 4.4, sides, ...tower } ), [ 0, 0, - deep / 2 - 7.8 ] ), carried( { on: box( 5, 3.4, [ 0, - deep / 2 - 7.8 ] ), of: 'shaft', thick: 0.5, storeys: [ { high: 0.95 } ] }, high ),
 		carried( { on: outside, of: [ null, 'wall', 'wall', 'wall' ], thick: 0.7, storeys: [ { high } ], head: { ...top, sides: [ 1, 2, 3 ] } } ), bones( { floors: [ { as: 'roof', of: 'earth', corners: box( wide + 2 * wing - 0.6, 5.6, [ 0, - deep / 2 - 5.2 + 0.4 ] ), holes: [], top: high - 0.02, thick: 0.3, way: [ 1, 0, 0 ] } ] } ),
 		...[ - 1, 1 ].map( ( e ) => domed( { at: [ e * ( wide / 2 + wing / 2 ), - deep / 2 - 4.6 ], foot: high - 0.05, radius: 2, drum: 0.3, high: 1.5, curve: 'loaf', of: 'cupola', tip: 0, thick: 0.4 } ) ),
-		paved( wide, deep, [ 0, 0 ], 0.03 ), basin( 3.6, 8, [ 0, - 0.6 ] ), paved( wide + 26, 14, [ 0, deep / 2 + 6 ], 0, 'earth' ),
+		paved( wide, deep, [ 0, 0 ], 0.03 ), paved( 2 * half + 1.4, 6.4, [ 0, - deep / 2 - 3.1 ], 0.025 ), basin( 3.6, 8, [ 0, - 0.6 ] ), paved( wide + 26, 14, [ 0, deep / 2 + 6 ], 0, 'earth' ),
 	);
 
 }
