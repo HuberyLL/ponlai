@@ -232,7 +232,7 @@ function clippedTo( m: Member, low: number, high: number ): Member {
 	let all = CLIPPED.get( m );
 	if ( ! all ) CLIPPED.set( m, all = new Map() );
 	let out = all.get( key );
-	if ( ! out ) all.set( key, out = m.map( ( one ) => ( { ...one, line: halved( halved( one.line, low, 1 ), high, - 1 ) } ) ).filter( ( { line } ) => line.length > 2 ) );
+	if ( ! out ) all.set( key, out = m.map( ( one ) => ( { ...one, line: halved( halved( one.line, low, 1 ), high, - 1 ) } ) ).filter( ( { line } ) => line.length > 2 && Math.max( ...line.map( ( q ) => q[ 1 ] ) ) - Math.min( ...line.map( ( q ) => q[ 1 ] ) ) > 0.002 ) );
 	return out;
 
 }

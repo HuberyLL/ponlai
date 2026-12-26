@@ -10,7 +10,7 @@ import { type By, type CityKit, type RoomKit, type WallKit } from './Building.ts
 import { CLAD, DARK, ROOFS, cassettes, upright } from './Covers.ts';
 import { FLOORS } from './Floors.ts';
 import { ROOM, WINDOWS } from './Fronts.ts';
-import { ALLOY, BRICKED, BRONZED, CASTS, CAST_GREY, CAST_WHITE, CITY_SURFACES, COLOURS, GREY_FACE, PLASTER, RENDERS, SCREED, STONE_GREY, TILED, TILE_BED, ZINC, beam, coping, flatBar, folded, kept, neglected, paint, pipe, planed, plateSkin } from './Looks.ts';
+import { ALLOY, BRICKED, BRONZED, CASTS, CAST_GREY, CAST_WHITE, CITY_SURFACES, COLOURS, GREY_FACE, PLASTER, RENDERS, SCREED, STONE_GREY, TILED, TILE_BED, WHITE_FACE, ZINC, beam, coping, flatBar, folded, kept, neglected, paint, pipe, planed, plateSkin } from './Looks.ts';
 import { FLIGHTS, LANDINGS, RAILS } from './Stairs.ts';
 
 type Rails = NonNullable<CityKit[ 'rails' ]>;
@@ -21,7 +21,7 @@ const laid = ( masonry: typeof BRICKED[ keyof typeof BRICKED ], more: Partial<Wa
 const low = ( wall: WallKit, thick = 0.12 ) => ( { wall, thick } );
 const slab = ( cover?: Skin, under: Spread = PLASTER ): FloorKit => ( { slab: { look: CAST_GREY }, cover, under } );
 /** A slab whose edge is seen: a balcony, a canopy, a gallery. */
-const ledge = ( look = CAST_GREY, cover: Skin | undefined = undefined ): FloorKit => ( { slab: { look, wear: { rain: 0.5, dust: 0.4 } }, cover } );
+const ledge = ( look = CAST_GREY, cover: Skin = look === CAST_WHITE ? WHITE_FACE : look === CAST_GREY ? GREY_FACE : plateSkin( look, 'ledge face', { wear: { dust: 0.4 } } ) ): FloorKit => ( { slab: { look, wear: { rain: 0.5, dust: 0.4 } }, cover, under: look === CAST_WHITE ? WHITE_FACE : GREY_FACE } );
 const plated = ( look: Parameters<typeof plateSkin>[ 0 ], more = {} ) => plateSkin( look, 'plate face', { wear: { rain: 0.25, dust: 0.15 }, ...more } );
 const WHITE = paint( COLOURS.white, 0.01 ), DARKENED = paint( COLOURS.dark, 0.02 ), BLACK = paint( COLOURS.black, 0.02 ), IRON = paint( COLOURS.dark, 0.04 ), GREY = paint( COLOURS.grey, 0.02 );
 const over = ( kit: FrontKit, cells: FrontKit[ 'cells' ], more: Partial<FrontKit> = {} ): FrontKit => ( { ...kit, ...more, cells: { ...kit.cells, ...cells } } );
@@ -29,7 +29,9 @@ const over = ( kit: FrontKit, cells: FrontKit[ 'cells' ], more: Partial<FrontKit
 const board = ( ...c: Array<readonly [ number, number, number ]> ): FrontKit => ( { rim: flatBar( ALLOY, - 0.1, 0.004, 0, 0.025, { rain: 0.2 } ), upright: flatBar( ALLOY, - 0.03, 0.002, - 0.006, 0.006 ), cells: {}, other: { as: 'panel', skin: plateSkin( paint( c[ 0 ] as typeof COLOURS.white, 0.005, 0.32 ), 'sign face', { wear: { rain: 0.2 } } ), at: 0.004 } } );
 const steel = ( look: typeof GREY, h: number, b: number, wear = { rust: 0.12, rain: 0.2, dust: 0.2 } ) => ( { member: beam( look, h, b, 0.03 * h ** 0.5, 0.045 * h ** 0.5, wear ) } );
 const box = ( look: typeof GREY, a: number, b = a ) => ( { member: flatBar( look, - a / 2, a / 2, - b / 2, b / 2, { rain: 0.2, rust: 0.08 }, 0.004 ) } );
-const OFFICE: RoomKit = { ...ROOM, deep: 5, past: - 0.05, under: 0, over: 0, open: true }, ROOMS: By<RoomKit> = { other: ROOM };
+const OFFICE: RoomKit = { ...ROOM, deep: 5, past: - 0.05, under: 0, over: 0, open: true };
+/** Behind every window, and nothing behind a sign or a band for a name. */
+const ROOMS: By<RoomKit> = { other: ROOM, sign: null, fascia: null, canopy: null, tank: null };
 const rails = ( rail: RailKit, solid: ReturnType<typeof low>, more: Rails = {} ): Rails => ( { rail, parapet: solid, other: rail, ...more } );
 const CONCRETE: WallKit = { front: CASTS.fair, back: CASTS.fair, reveal: GREY_FACE, bed: GREY_FACE };
 const TRAY: Member = [ strip( ALLOY, oblong( - 0.02, 0.02, - 0.03, 0.03 ) ) ];
@@ -67,7 +69,7 @@ export const CITY_LISTS = {
 	/** white clapboards under shingles */
 	clapboard: { walls: { base: faced( GREY_FACE ), chimney: laid( BRICKED.red, { coping: coping( CAST_GREY, 0.12, 0.05, 0.02 ) } ), other: faced( CLAD.white ) }, roofs: { other: ROOFS.shingled }, floors: { other: FLOORS.oak }, flights: { other: FLIGHTS.cast }, fronts: { other: WINDOWS.wooden }, rooms: ROOMS },
 	/** Britain's brick, tiles on the roof, white plastic */
-	terracebrick: { walls: { chimney: laid( BRICKED.red, { coping: coping( CAST_GREY, 0.12, 0.06, 0.03 ) } ), garden: laid( BRICKED.brown, { coping: coping( STONE_GREY, 0.215, 0.05, 0.03 ) } ), other: laid( BRICKED.red ) }, roofs: { other: ROOFS.tiled }, floors: { ground: FLOORS.bare, floor: FLOORS.oak, canopy: { slab: { look: WHITE, wear: { rain: 0.3, dust: 0.3 } } } }, fronts: { other: over( WINDOWS.plastic, {}, { sill: { member: coping( STONE_GREY, 0.05, 0.07, 0.04 ) } } ) }, rooms: ROOMS },
+	terracebrick: { walls: { chimney: laid( BRICKED.red, { coping: coping( CAST_GREY, 0.12, 0.06, 0.03 ) } ), garden: laid( BRICKED.brown, { coping: coping( STONE_GREY, 0.215, 0.05, 0.03 ) } ), other: laid( BRICKED.red ) }, roofs: { other: ROOFS.tiled }, floors: { ground: FLOORS.bare, floor: FLOORS.oak, canopy: ledge( WHITE ) }, fronts: { other: over( WINDOWS.plastic, {}, { sill: { member: coping( STONE_GREY, 0.05, 0.07, 0.04 ) } } ) }, rooms: ROOMS },
 	// ---- halls and shops
 	/** corrugated sheet over blocks; ribbed sheet in blue */
 	zinc: { walls: { base: laid( BRICKED.blocks ), sheet: faced( CLAD.waved, { back: undefined } ), other: faced( CLAD.waved ) }, posts: { other: steel( GREY, 0.4, 0.18 ) }, bars: { rail: box( ZINC, 0.065, 0.18 ), purlin: box( ZINC, 0.065, 0.18 ), other: steel( GREY, 0.4, 0.18 ) }, roofs: { other: ROOFS.waved }, fronts: { other: WINDOWS.gates } },
@@ -82,11 +84,11 @@ export const CITY_LISTS = {
 	/** dark stone, steel posts, glass over the stair */
 	station: { walls: { other: { front: CASTS.granite, back: CASTS.granite, bed: GREY_FACE, reveal: CASTS.granite, coping: coping( STONE_GREY, 0.25, 0.05, 0.01 ) } }, posts: { pole: { member: pipe( DARKENED, 0.08 ) }, other: box( DARKENED, 0.08, 0.12 ) }, floors: { landing: LANDINGS.faced, other: LANDINGS.faced }, flights: { other: FLIGHTS.faced }, rails: { other: RAILS.tubes }, fronts: { canopy: WINDOWS.caps, sign: board( COLOURS.red ), side: over( WINDOWS.flush, {}, { behind: undefined } ), other: WINDOWS.caps } },
 	/** tiles to a hand's height, white paint, green doors, terrazzo */
-	schoolwhite: { walls: { other: faced( RENDERS.white, { bands: [ { upto: 1, skin: TILED.brown, out: 0.004 } ] } ), parapet: headed( faced( RENDERS.white ), coping( CAST_GREY, 0.15 ) ) }, posts: { other: { look: CAST_WHITE, wear: { rain: 0.25 }, round: 0.012 } }, floors: { ground: FLOORS.terrazzo, floor: FLOORS.terrazzo, landing: LANDINGS.faced, roof: FLOORS.slabbed, passage: { slab: { look: CAST_WHITE, wear: { rain: 0.4 } }, cover: TILED.floor, under: RENDERS.white } }, flights: { other: FLIGHTS.faced }, rails: rails( RAILS.bars, low( { front: RENDERS.white, back: RENDERS.white, coping: coping( STONE_GREY, 0.12, 0.05, 0.015 ) } ) ), fronts: { other: over( WINDOWS.sliding, { door: WINDOWS.green.cells.door, breast: { as: 'panel', skin: RENDERS.white, at: 0.02 } } ) }, rooms: { other: ROOM } },
+	schoolwhite: { walls: { other: faced( RENDERS.white, { bands: [ { upto: 1, skin: TILED.brown, out: 0.004 } ] } ), parapet: headed( faced( RENDERS.white ), coping( CAST_GREY, 0.15 ) ) }, posts: { other: { look: CAST_WHITE, wear: { rain: 0.25 }, round: 0.012 } }, floors: { ground: FLOORS.terrazzo, floor: FLOORS.terrazzo, landing: LANDINGS.faced, roof: FLOORS.slabbed, passage: { slab: { look: CAST_WHITE, wear: { rain: 0.4 } }, cover: TILED.floor, under: RENDERS.white } }, flights: { other: FLIGHTS.faced }, rails: rails( RAILS.bars, low( { front: RENDERS.white, back: RENDERS.white, coping: coping( STONE_GREY, 0.12, 0.05, 0.015 ) } ) ), fronts: { other: over( WINDOWS.sliding, { door: WINDOWS.green.cells.door, breast: { as: 'panel', skin: RENDERS.white, at: 0.02 } } ) }, rooms: ROOMS },
 	/** bars of aluminium and glass, nothing else */
 	glasshouse: { walls: { base: faced( GREY_FACE, { back: GREY_FACE } ), glassgable: {} }, posts: { other: box( ZINC, 0.06, 0.1 ) }, bars: { gutter: { member: flatBar( ALLOY, - 0.09, 0.09, - 0.04, 0.04, { dust: 0.4 } ) }, other: { member: TRAY } }, fronts: { other: over( WINDOWS.caps, { window: { as: 'pane', glass: { surface: 'clear', thick: 0.004, dust: 0.5, bow: 0.0008 }, at: 0.004 } }, { behind: undefined, upright: flatBar( ALLOY, - 0.03, 0.008, - 0.012, 0.012 ), level: flatBar( ALLOY, - 0.03, 0.008, - 0.012, 0.012 ), most: undefined } ) } },
 	/** ribbed steel in the colours of ships' lines */
-	freight: { walls: { box: faced( CLAD.box, { reveal: null } ), boxtwo: faced( CLAD.boxtwo, { reveal: null } ), other: faced( CLAD.box ) }, posts: { boxtwo: box( paint( [ 0.04, 0.13, 0.26 ], 0.05 ), 0.16 ), other: box( paint( [ 0.32, 0.075, 0.03 ], 0.05 ), 0.16 ) }, floors: { roof: { slab: { look: paint( [ 0.32, 0.075, 0.03 ], 0.08 ), wear: { rust: 0.3, dust: 0.4 } } }, floor: { slab: { look: IRON }, cover: FLOORS.oak.cover } }, flights: { other: FLIGHTS.plate }, rails: { other: RAILS.tubes }, fronts: { other: over( WINDOWS.shop, { gates: WINDOWS.gates.other } ) }, rooms: { other: { ...ROOM, past: 0, under: 0, over: 0 } } },
+	freight: { walls: { box: faced( CLAD.box, { reveal: null } ), boxtwo: faced( CLAD.boxtwo, { reveal: null } ), other: faced( CLAD.box ) }, posts: { boxtwo: box( paint( [ 0.04, 0.13, 0.26 ], 0.05 ), 0.16 ), other: box( paint( [ 0.32, 0.075, 0.03 ], 0.05 ), 0.16 ) }, floors: { roof: { slab: { look: IRON }, cover: CLAD.box }, floor: { slab: { look: IRON }, cover: FLOORS.oak.cover } }, flights: { other: FLIGHTS.plate }, rails: { other: RAILS.tubes }, fronts: { other: over( WINDOWS.shop, { gates: WINDOWS.gates.other } ) }, rooms: { other: { ...ROOM, past: 0, under: 0, over: 0 } } },
 } satisfies Record<string, CityKit>;
 /** Copper gone green, or paint of that colour, on a cornice. */
 function dyedGreen() { return paint( COLOURS.mint, 0.03 ); }

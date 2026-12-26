@@ -1,7 +1,7 @@
 // A building of the city: a skeleton and a list of what it is made of. Nothing here knows what kind of building
 // it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under that name
 // what is taken for it; a list can leave out what its building does not have.
-import { type Area, type Bar, type Bearing, type Build, type Facade, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, boundsOf, facesOfWalls } from '../../../render/building.ts';
+import { type Area, type Bar, type Bearing, type Build, type Facade, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, boundsOf, facesOfWalls, within } from '../../../render/building.ts';
 import { type Fitting, type Look, type Member, drawn, drawnAlong, fitted, oblong, strip, tube } from '../Drawn.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { type FrontKit, fronted, planeOfFront } from '../Fronts.ts';
@@ -13,9 +13,9 @@ import { type Flat, type Skin, type Spread, skinned } from '../Skins.ts';
 import { type StairKit, made, stepped } from '../Stairs.ts';
 import { type Wear } from '../Wear.ts';
 
-/** What is said for each name: `other` for those that are not in it. */
-export type By<T> = Readonly<Record<string, T>>;
-const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | undefined => { if ( ! of ) return undefined; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other; };
+/** What is said for each name: `other` for those that are not in it, `null` for a name that gets nothing. */
+export type By<T> = Readonly<Record<string, T | null>>;
+const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null | undefined => { if ( ! of ) return undefined; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other; };
 
 /** What a wall is covered with: in front, behind, round its openings. `masonry`: it is laid of blocks, and `front` is then only what is put over them, if anything. */
 export interface WallKit {
@@ -61,10 +61,30 @@ export function between( { corners, holes }: Area, low: number, high: number ): 
 
 }
 
+const near = ( a: Vec, b: Vec ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 2 ] - b[ 2 ] ) < 0.02;
+/** Walls that stand on one another as one, from the lowest one's foot. */
+function heaped( walls: readonly Wall[] ): Wall[] {
+
+	const out: Wall[] = [];
+	for ( const w of [ ...walls ].sort( ( a, b ) => a.from[ 1 ] - b.from[ 1 ] ) ) {
+
+		const level = ( { head }: Wall ) => head.every( ( [ , h ] ) => Math.abs( h - head[ 0 ][ 1 ] ) < 1e-3 ), k = w.about ? - 1 : out.findIndex( ( q ) => ! q.about && level( q ) && Math.abs( q.thick - w.thick ) < 1e-3 && near( q.from, w.from ) && near( q.to, w.to ) && Math.abs( q.from[ 1 ] + q.head[ 0 ][ 1 ] - w.from[ 1 ] ) < 0.03 );
+		if ( k < 0 ) { out.push( w ); continue; }
+		const q = out[ k ], by = w.from[ 1 ] - q.from[ 1 ];
+		out[ k ] = { ...q, head: w.head.map( ( [ a, h ] ) => [ a, h + by ] as const ), holes: [ ...q.holes ?? [], ...( w.holes ?? [] ).map( ( h ) => ( { ...h, foot: h.foot + by, head: h.head + by } ) ) ] };
+
+	}
+	return out;
+
+}
+/** Those that begin at one height together: only these can turn a corner into one another. */
+const levelsOf = ( walls: readonly Wall[] ): Wall[][] => { const by = new Map<number, Wall[]>(); for ( const w of walls ) { const k = Math.round( w.from[ 1 ] * 50 ); by.set( k, [ ...by.get( k ) ?? [], w ] ); } return [ ...by.values() ]; };
+
 function walled( s: Structure, walls: readonly Wall[], kit: WallKit ): void {
 
 	const { masonry, front, back, reveal = front, top = front, bed, bands = [], coping, lines = [] } = kit;
-	if ( masonry ) masoned( s, walls, masonry );
+	// ( bricks go up through all storeys, in one bond )
+	if ( masonry ) for ( const level of levelsOf( heaped( walls ) ) ) masoned( s, level, masonry );
 	const put = ( face: Flat, skin: Skin, out = 0 ) => {
 
 		const f = out ? { ...face, at: [ 0, 1, 2 ].map( ( e ) => face.at[ e ] + face.out[ e ] * out ) as Vec } : face;
@@ -131,7 +151,7 @@ function barred( s: Structure, { from: a, to: b, high, wide, round: turned }: Ba
 }
 
 /** The inside of a box behind a front. */
-function roomed( s: Structure, front: Facade, { deep, sides: [ past, right ], under = 0.8, over = 0.3, wall, floor, open }: ReturnType<typeof clearedFor> ): void {
+function roomed( s: Structure, front: Facade, { deep, sides: [ past, right ], under = 0.8, over = 0.3, wall, floor, open }: NonNullable<ReturnType<typeof clearedFor>> ): void {
 
 	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ] + past + right, h = front.up[ front.up.length - 1 ] + under + over, back: Vec = [ - out[ 0 ], - out[ 1 ], - out[ 2 ] ], left: Vec = [ - along[ 0 ], - along[ 1 ], - along[ 2 ] ], down: Vec = [ - up[ 0 ], - up[ 1 ], - up[ 2 ] ], put = ( a: number, b: number, c: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + along[ e ] * a + up[ e ] * b - out[ e ] * c ) as Vec, over2 = ( l: number, t: number ): Area => ( { corners: [ [ 0, 0 ], [ l, 0 ], [ l, t ], [ 0, t ] ], holes: [] } );
 	skinned( s, { at: put( - past, - under, deep ), along, up, out, area: over2( w, h ) }, wall );
@@ -142,22 +162,40 @@ function roomed( s: Structure, front: Facade, { deep, sides: [ past, right ], un
 
 }
 
-/** How much of the room behind a front is free: it gives way where it would stand before or close behind the opening of another. */
-function clearedFor( front: Facade, others: readonly Facade[], kit: RoomKit ): RoomKit & { sides: readonly [ number, number ] } {
+/** How much of the room behind a front is free: it ends at the first wall behind it and beside it, at the floors under and over it, and gives way where it would stand before or close behind the opening of another. `null` where nothing is left. */
+function clearedFor( front: Facade, { walls, floors, fronts }: Skeleton, kit: RoomKit ): RoomKit & { sides: readonly [ number, number ] } | null {
 
-	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ], h = front.up[ front.up.length - 1 ], free = 0.6, past = kit.past ?? 0.4, sides = [ past, past ];
-	let deep = kit.deep;
-	for ( const o of others ) {
+	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ], h = front.up[ front.up.length - 1 ], free = 0.6, past = kit.past ?? 0.4, sides = [ past, past ], put = ( a: number, b: number, c: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + along[ e ] * a + up[ e ] * b - out[ e ] * c ) as Vec;
+	if ( Math.abs( out[ 1 ] ) > 0.5 ) return null;
+	let { deep, under = 0.8, over = 0.3 } = kit;
+	/** how far it is from a place to the near face of the next wall, a level way */
+	const clear = ( [ x, y, z ]: Vec, [ dx, , dz ]: Vec, least: number ) => { let far = Infinity; for ( const { from: p, to: q, thick, head, holes = [] } of walls ) {
+
+		const [ ux, uz ] = [ q[ 0 ] - p[ 0 ], q[ 2 ] - p[ 2 ] ], den = dx * uz - dz * ux, l = Math.hypot( ux, uz );
+		if ( Math.abs( den ) < 0.2 * l || y < p[ 1 ] || y > p[ 1 ] + Math.max( ...head.map( ( v ) => v[ 1 ] ) ) ) continue;
+		const t = ( ( p[ 0 ] - x ) * uz - ( p[ 2 ] - z ) * ux ) / den, v = ( ( p[ 0 ] - x ) * dz - ( p[ 2 ] - z ) * dx ) / den * l;
+		if ( t < least || v < 0 || v > l || holes.some( ( o ) => Math.abs( v - o.at ) < o.wide / 2 && y - p[ 1 ] > o.foot && y - p[ 1 ] < o.head ) ) continue;
+		far = Math.min( far, t - thick / 2 * l / Math.abs( den ) );
+
+	} return far; };
+	const back: Vec = [ - out[ 0 ], 0, - out[ 2 ] ], left: Vec = [ - along[ 0 ], 0, - along[ 2 ] ];
+	for ( const a of [ 0.1, 0.5, 0.9 ] ) deep = Math.min( deep, clear( put( a * w, 0.6 * h, 0.1 ), back, 0.3 ) + 0.09 );
+	const into = Math.min( 0.6, 0.5 * deep );
+	sides[ 0 ] = Math.min( past, clear( put( w / 2, 0.6 * h, into ), left, 0.1 ) - w / 2 - 0.01 );
+	sides[ 1 ] = Math.min( past, clear( put( w / 2, 0.6 * h, into ), along, 0.1 ) - w / 2 - 0.01 );
+	const [ x, , z ] = put( w / 2, 0, into );
+	for ( const { corners, top, thick } of floors ) if ( within( { corners, holes: [] }, x, z ) > 0 ) { if ( top <= at[ 1 ] + 0.05 ) under = Math.min( under, at[ 1 ] - top - 0.012 ); else if ( top - thick >= at[ 1 ] + 0.6 * h ) over = Math.min( over, top - thick - at[ 1 ] - h - 0.012 ); }
+	for ( const o of fronts ) {
 
 		if ( o === front ) continue;
 		const q = planeOfFront( o ), ow = o.across[ o.across.length - 1 ], oh = o.up[ o.up.length - 1 ], box = [ [ 1e9, - 1e9 ], [ 1e9, - 1e9 ], [ 1e9, - 1e9 ] ];
 		for ( const u of [ 0, ow ] ) for ( const v of [ 0, oh ] ) for ( const d of [ - 0.1, free ] ) { const p = [ 0, 1, 2 ].map( ( e ) => q.at[ e ] + q.along[ e ] * u + q.up[ e ] * v - q.out[ e ] * d - at[ e ] ); [ along, up, out ].forEach( ( axis, k ) => { const t = ( p[ 0 ] * axis[ 0 ] + p[ 1 ] * axis[ 1 ] + p[ 2 ] * axis[ 2 ] ) * ( k === 2 ? - 1 : 1 ); box[ k ][ 0 ] = Math.min( box[ k ][ 0 ], t ); box[ k ][ 1 ] = Math.max( box[ k ][ 1 ], t ); } ); }
 		const [ [ a0, a1 ], [ b0, b1 ], [ c0, c1 ] ] = box;
 		if ( b1 < - 0.05 || b0 > h + 0.05 || c1 < 0.01 || c0 > deep || a1 < - sides[ 0 ] || a0 > w + sides[ 1 ] ) continue;
-		if ( a0 > w - 0.02 ) sides[ 1 ] = Math.max( 0, a0 - w - 0.01 ); else if ( a1 < 0.02 ) sides[ 0 ] = Math.max( 0, - a1 - 0.01 ); else if ( c0 > 0.35 ) deep = Math.min( deep, c0 - 0.01 );
+		if ( a0 > w - 0.02 ) sides[ 1 ] = Math.min( sides[ 1 ], Math.max( 0, a0 - w - 0.01 ) ); else if ( a1 < 0.02 ) sides[ 0 ] = Math.min( sides[ 0 ], Math.max( 0, - a1 - 0.01 ) ); else if ( c0 > 0.35 ) deep = Math.min( deep, c0 - 0.01 );
 
 	}
-	return { ...kit, deep, sides: [ sides[ 0 ], sides[ 1 ] ] };
+	return deep < 0.35 ? null : { ...kit, deep, under, over, sides: [ sides[ 0 ], sides[ 1 ] ] };
 
 }
 
@@ -187,7 +225,8 @@ export function built( build: Build, bearing: Bearing, seed: number, house: Skel
 
 		const k = named( kit.fronts, f.of ), room = named( kit.rooms, f.of );
 		if ( k ) fronted( fronts, f, k );
-		if ( room ) roomed( rest, f, room.open ? { ...room, sides: [ room.past ?? 0, room.past ?? 0 ] } : clearedFor( f, house.fronts, room ) );
+		const free = room && ( room.open ? { ...room, sides: [ room.past ?? 0, room.past ?? 0 ] as const } : clearedFor( f, house, room ) );
+		if ( free ) roomed( rest, f, free );
 
 	}
 
