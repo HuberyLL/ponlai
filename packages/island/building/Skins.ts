@@ -10,6 +10,7 @@
 import { type Area, type Block, type Carved, type Point, type Run, type Structure, type ThinSheet, type Vec, type WallSide, boundsOf, crossingsAt, growSheet, lessBy, oblongsOf, runsAt, setOut, touched, turnedTo, within } from '../../render/building.ts';
 import { smoothstep } from '../../render/data.ts';
 import { type Member, type Strip, coarseOf, drawn, keyOf } from './Drawn.ts';
+import { type Fitted, type Hewn, type Quoin, fittedOn, hewnOn } from './Fitted.ts';
 import { type CoatedTimber, type Plane, aslant, block, carved, cutBlock, jog, spot, timber, way } from './Laying.ts';
 import { type Wear, bell, tinted, weathered } from './Wear.ts';
 
@@ -25,7 +26,8 @@ export interface Cast { as: 'cast'; name: string; rule: string; size: readonly [
 export interface Strewn { as: 'strewn'; name: string; of: Carved; apart: number; size: readonly [ number, number ]; thick: number; under: Spread; variants?: number }
 /** A spread made in pieces with joints between: panels cast a storey high, sheets of board, a render that is parted. An opening lies within a piece, or takes a side of it. `size` along and up; `fits`: whole ones only; `between`: the joints stand midway between the openings, as where each piece was cast round a window of its own, and run along the head and the foot of the wall. */
 export interface Panels { as: 'panels'; of: Spread; size: readonly [ number, number ]; joint: readonly [ number, number ]; thick: number; from?: 'side' | 'middle'; shift?: number; fits?: boolean; between?: boolean }
-export type Skin = Spread | Set | Lines | Cast | Strewn | Panels;
+/** Stones of any shape cut to one another, squared ones in courses ( Fitted.ts ). */
+export type Skin = Spread | Set | Lines | Cast | Strewn | Panels | Fitted | Hewn;
 /** Puts one such piece up, its middle at a place. `cut`: it is not of the size the others have. */
 export type Caster = ( s: Structure, skin: Cast, size: readonly [ number, number ], at: Vec, p: Plane, cut: boolean ) => void;
 const CASTERS = new Map<string, Caster>();
@@ -33,7 +35,7 @@ const CASTERS = new Map<string, Caster>();
 export const castBy = ( rules: Readonly<Record<string, Caster>> ): void => { for ( const [ name, put ] of Object.entries( rules ) ) CASTERS.set( name, put ); };
 
 /** A flat face with its own axes and what it covers. `bends`: another goes on from its foot and from its head and leans away from it: the tangent of half the angle, 0 where none does. */
-export type Flat = Pick<WallSide, 'at' | 'along' | 'up' | 'out' | 'area'> & Partial<Pick<WallSide, 'ends' | 'holes'>> & { bends?: readonly [ number, number ] };
+export type Flat = Pick<WallSide, 'at' | 'along' | 'up' | 'out' | 'area'> & Partial<Pick<WallSide, 'ends' | 'holes'>> & { bends?: readonly [ number, number ]; /** what its stones share with those of the faces round its left and its right corner */ quoins?: readonly [ Quoin | undefined, Quoin | undefined ]; /** it runs in a curve along its foot: the radius, less than 0 if it is hollow, its places told along the curve from `at`. Only stones are laid on such a one */ round?: number };
 const tidy = ( v: number, by = 1000 ) => Math.round( v * by ) / by;
 export const planeOf = ( { at, along, up, out }: Flat ): Plane => ( { at, along, up, out } );
 
@@ -57,6 +59,8 @@ function linesThrough( edges: readonly number[], all: number, most: number ): nu
 export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 
 	const p = planeOf( face ), coarse = coarseOf( s );
+	if ( skin.as === 'fitted' ) { fittedOn( s, face, skin ); return; }
+	if ( skin.as === 'hewn' ) { hewnOn( s, face, skin ); return; }
 	if ( skin.as === 'spread' ) {
 
 		// ( where it meets another face at a corner it goes under that one's edge )

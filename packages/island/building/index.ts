@@ -44,6 +44,9 @@ import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
 import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
+import { ANCIENT } from './ancient/Lists.ts';
+import { ANCIENT_PART_SAMPLES } from './ancient/Parts.ts';
+import { ANCIENT_WHOLE_SAMPLES } from './ancient/Wholes.ts';
 import { ROME_FLOORS, ROME_FLOOR_SAMPLES } from './rome/Floors.ts';
 import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
 import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
@@ -187,4 +190,6 @@ export const TABLES = {
 	romeRoofs: { numbers: ROME_ROOFS, samples: ROME_ROOF_SAMPLES },
 	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
 	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
+	ancientWholes: { numbers: ANCIENT, samples: ANCIENT_WHOLE_SAMPLES },
+	ancientParts: { numbers: ANCIENT, samples: ANCIENT_PART_SAMPLES },
 } as const;

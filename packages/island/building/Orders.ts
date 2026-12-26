@@ -7,11 +7,12 @@
 // gable or round a base without being drawn anew.
 import { type Carved, type Member, type Order, type Placed, type Point, type Post, type Stretch, type Structure, type Vec, alongRun, farOf, highOf, longOf, mouldingLine, swelling } from '../../render/building.ts';
 import { X, Y, carved, from, jog, leaned } from './Laying.ts';
+import { type Picture, roundDrum } from './Pictures.ts';
 
 export type Stone = Omit<Carved, 'form'>;
 type At = readonly [ number, number, number, number ];
 /** A column of an order: the stone of its shaft and that of its base and capital, whether its flutes are left out, of how many stones its shaft is if not as its order says. */
-export interface OrderKit { as: 'order'; of: Order; stone: Stone; shaft?: Stone; plain?: boolean; drums?: number; variants?: number }
+export interface OrderKit { as: 'order'; of: Order; stone: Stone; shaft?: Stone; plain?: boolean; drums?: number; variants?: number; /** what is cut round its drums, from the foot up and again: a picture drawn for a column one metre thick, so many times about; `null` leaves a drum bare */ pictures?: { of: ReadonlyArray<Picture | null>; times: number } }
 /** A moulding of an order: which of them, how long a stone is at most, drawn. */
 export interface OrderBand { as: 'order'; of: Order; part: 'architrave' | 'frieze' | 'cornice' | 'sima' | 'rake'; stone: Stone; long?: number; variants?: number }
 /** A moulding of its own along a wall, `members` measured out from the wall's face, in metres where it is laid as large as drawn; `deep`: how far it goes into the wall. */
@@ -25,7 +26,7 @@ const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, UPWARD: Vec = [ 0, 
 const limb = ( line: readonly At[], more: Partial<Placed> = {}, flat = 1 ): Placed => ( { form: { kind: 'limb', line, flat }, ...more } );
 const slab = ( size: Vec, at: Vec, turn?: Vec, soft?: number ): Placed => ( { form: { kind: 'box', size }, at, turn, soft } );
 /** A profile turned about the upright: how far out and how far up it goes. */
-const turnedUp = ( line: readonly Point[], y = 0, ribs?: { count: number; deep: number; as: 'edge' | 'fillet' } ): Placed => { const own = line.map( ( [ r, h ] ): Point => [ tidy( h ), tidy( r ) ] ); return { form: { kind: 'turned', straight: true, line: [ [ own[ 0 ][ 0 ], 0 ], ...own, [ own[ own.length - 1 ][ 0 ], 0 ] ], ribs }, at: [ 0, y, 0 ], turn: UPWARD }; };
+const turnedUp = ( line: readonly Point[], y = 0, ribs?: { count: number; deep: number; as?: 'edge' | 'fillet' } ): Placed => { const own = line.map( ( [ r, h ] ): Point => [ tidy( h ), tidy( r ) ] ); return { form: { kind: 'turned', straight: true, line: [ [ own[ 0 ][ 0 ], 0 ], ...own, [ own[ own.length - 1 ][ 0 ], 0 ] ], ribs }, at: [ 0, y, 0 ], turn: UPWARD }; };
 /** Takes away whatever lies beyond an upright plane through a place along x; `slant`: how much further out the piece goes there for each metre toward z. */
 const cutAt = ( x: number, e: 1 | - 1, slant: number, size = 8 ): Placed => { const w = Math.atan( slant ); return { form: { kind: 'box', size: [ size, size, size ] }, at: [ x + e * size / 2 * Math.cos( w ), 0, - size / 2 * Math.sin( w ) ], turn: [ 0, e * w, 0 ], less: true, soft: 0.001 }; };
 /** A profile run round a square, mitred at its corners: the foot or the head of a square post. `half`: half its breadth and half its depth, from which the profile is measured. */
@@ -128,7 +129,7 @@ export const capitalOf = ( order: Order, square?: readonly [ number, number ], c
 		return [ ...cap, ...flat, slab( [ 2 * square[ 0 ] + 2 * ( half - base ), thick, 2 * square[ 1 ] + 2 * ( half - base ) ], [ 0, high - thick / 2, 0 ] ) ];
 
 	}
-	if ( as === 'cushion' ) return [ turnedUp( mouldingLine( round.slice( 0, 1 ) ), 0, flutes ), turnedUp( mouldingLine( round.slice( 1 ), { from: round[ 0 ][ 2 ], foot: round[ 0 ][ 1 ] - 0.002 } ) ), ...top - up > 0.004 ? [ turnedUp( [ [ round[ round.length - 1 ][ 2 ] - 0.02, up - 0.01 ], [ round[ round.length - 1 ][ 2 ] - 0.02, top + 0.01 ] ] ) ] : [], slab( [ 2 * half, thick, 2 * half ], [ 0, high - thick / 2, 0 ] ) ];
+	if ( as === 'cushion' ) return [ turnedUp( mouldingLine( round.slice( 0, 1 ) ), 0, flutes ), turnedUp( mouldingLine( round.slice( 1 ), { from: round[ 0 ][ 2 ], foot: round[ 0 ][ 1 ] - 0.002 } ), 0, order.capital.stalks === true ? flutes : order.capital.stalks || undefined ), ...top - up > 0.004 ? [ turnedUp( [ [ round[ round.length - 1 ][ 2 ] - 0.02, up - 0.01 ], [ round[ round.length - 1 ][ 2 ] - 0.02, top + 0.01 ] ] ) ] : [], slab( [ 2 * half, thick, 2 * half ], [ 0, high - thick / 2, 0 ] ) ];
 	const bell = turnedUp( mouldingLine( round ) );
 	if ( as === 'leaves' ) return [ bell, ...leaves( high, thick, corners ?? false ), ...hollowSlab( top, thick, half ) ];
 	if ( corners || corner ) return [ bell, turnedUp( [ [ 0.46, up - 0.01 ], [ 0.46, top + 0.01 ] ] ), ...fourScrolls( top, 0.25, 0.86, 0.09 ), ...hollowSlab( top, thick, 1.2 * half ) ];
@@ -145,7 +146,7 @@ export const baseOf = ( order: Order, square?: readonly [ number, number ] ): Pl
 } );
 
 /** Stands a column of an order: from the skeleton come its place, how thick and how high it is. */
-export function ordered( s: Structure, { foot, head, radius, wide, way = X, of: name = 'column', corner }: Post, { of: order, stone, shaft = stone, plain, drums = order.shaft.drums, variants = 2 }: OrderKit ): void {
+export function ordered( s: Structure, { foot, head, radius, wide, way = X, of: name = 'column', corner }: Post, { of: order, stone, shaft = stone, plain, drums = order.shaft.drums, variants = 2, pictures }: OrderKit ): void {
 
 	const size = 2 * radius, high = ( head[ 1 ] - foot[ 1 ] ) / size, low = order.base ? ( order.base.plinth?.[ 0 ] ?? 0 ) + highOf( order.base.round ) : 0, room = high - low - order.capital.high, square = wide && [ tidy( wide[ 0 ] / size ), tidy( wide[ 1 ] / size ) ] as const, { flutes } = order.shaft, soft = 0.004;
 	const own = ( part: string, of: Placed[], look: Stone, y: number, count = variants ) => s.place( carved( s, `${ name } ${ part }`, { ...look, form: { kind: 'joined', of, soft } }, count ), from( foot, Y, y * size ), way, Y, { size, older: jog( s, 0.1 ) } );
@@ -157,7 +158,9 @@ export function ordered( s: Structure, { foot, head, radius, wide, way = X, of: 
 		const t0 = k / drums, t1 = ( k + 1 ) / drums, long = tidy( each - 0.0025 ), at = from( foot, Y, ( low + k * each ) * size );
 		if ( square ) { s.place( carved( s, `${ name } drum`, { ...shaft, form: { kind: 'box', size: [ 2 * square[ 0 ], long, 2 * square[ 1 ] ] } }, 3 ), from( at, Y, each * size / 2 ), way, Y, { size, older: jog( s, 0.1 ) } ); continue; }
 		const line: Point[] = [ [ 0, 0 ], ...[ 0, 0.25, 0.5, 0.75, 1 ].map( ( t ): Point => [ tidy( long * t ), Math.round( 1e4 * swelling( order, t0 + ( t1 - t0 ) * t ) ) / 1e4 ] ), [ long, 0 ] ];
-		s.place( carved( s, `${ name } drum`, { ...shaft, form: { kind: 'turned', straight: true, line, ribs: plain ? undefined : flutes } }, 3 ), at, Y, [ way[ 2 ], 0, - way[ 0 ] ], { size, older: jog( s, 0.12 ) } );
+		const drawn = pictures?.of[ k % pictures.of.length ];
+		// (a picture is worked out fine enough to be read from however far the column is made to be seen)
+		s.place( carved( s, `${ name } drum`, { ...shaft, form: { kind: 'turned', straight: true, line, ribs: plain ? undefined : flutes }, ...drawn && { fine: Math.min( shaft.fine, 0.005 / ( s.bearing.coarse ?? 1 ) ), carved: [ roundDrum( drawn, long, pictures!.times, 1 + k % 5 ) ] } }, drawn ? 1 : 3 ), at, Y, [ way[ 2 ], 0, - way[ 0 ] ], { size, older: jog( s, 0.12 ) } );
 
 	}
 	own( turned ? 'corner head' : 'head', capitalOf( order, square, turned ), stone, high - order.capital.high );
