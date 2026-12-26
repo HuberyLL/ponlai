@@ -38,8 +38,8 @@ export interface Bay { fill: Exclude<Fill, 'wall'>; from: Vec; to: Vec; high: nu
 export interface Wall extends Named { as: 'wall' | 'gable' | 'pediment' | 'frieze' | 'parapet' | 'free'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[]; /** it runs in a curve ( Courses.ts ) */ about?: { at: readonly [ number, number ]; turn: number } }
 /** A floor over a storey, a landing of a stair or a flat roof: its outline, what is left out of it for a stair or a court, how high its upper side lies, how thick all of it is, and the way the joists or the ribs under it run. */
 export interface Floor extends Named { as: 'floor' | 'landing' | 'roof'; corners: Corner[]; holes: Corner[][]; top: number; thick: number; way: Vec }
-/** A straight run of steps: from the middle of the lowest one's foot to the middle of the edge it comes up to, how wide it is, how many times one steps up. `open`: there is air under it. Several with landings between them are a stair. */
-export interface Flight extends Named { from: Vec; to: Vec; wide: number; count: number; open: boolean }
+/** A straight run of steps: from the middle of the lowest one's foot to the middle of the edge it comes up to, how wide it is, how many times one steps up. `open`: there is air under it. Several with landings between them are a stair. `ramp`: it has no steps. */
+export interface Flight extends Named { from: Vec; to: Vec; wide: number; count: number; open: boolean; ramp?: boolean }
 /** What keeps one from falling, along a line and so high over it: something one sees through, a wall breast-high, or one with gaps to shoot from. */
 export interface Rail extends Named { as: 'rail' | 'parapet' | 'battlement'; line: Vec[]; high: number }
 /** The raised ground a house stands on, and the steps up to it: where they begin at its edge, how wide they are, how many. */
@@ -66,6 +66,8 @@ export interface FramePlan {
 	/** openings and walls go only so high over the floor: a second tie lies there, and between the two the frame is closed */
 	band?: number;
 	inside?: readonly Inside[];
+	/** no beams across it: in every line of posts from the front to the back one stands under each purlin and goes up to it, and thin ties run through them all */
+	through?: boolean;
 	/** what stands on the posts' heads under the outermost purlin: how high its upper side lies over them, how far out it is carried, how thick that purlin is, how many sets stand between two posts of each line */
 	brackets?: { high: number; reach: number; steps: number; purlin: number; between: readonly ( readonly number[] )[] };
 	seat: number;
@@ -256,7 +258,8 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 	// ---- across a rectangle, over every line of posts, beams one over the other, each on short posts on the one below
 	if ( n === 4 && closing.as !== 'skirt' && closing.as !== 'lean' && sides.length ) {
 
-		const main = sides[ 0 ], [ wide, deep ] = [ sum( bays[ 0 ] ), sum( bays[ 1 ] ) ], inside = depths.filter( ( d ) => d >= - 1e-6 && d < main.top - 1e-6 );
+		// (it may stand anywhere and look anywhere: `put` is a place by how far it is from its middle)
+		const main = sides[ 0 ], [ wide, deep ] = [ sum( bays[ 0 ] ), sum( bays[ 1 ] ) ], [ [ x0, z0 ], [ x1, z1 ], [ x2, z2 ] ] = corners, right: Vec = [ ( x1 - x0 ) / wide, 0, ( z1 - z0 ) / wide ], ahead: Vec = [ ( x1 - x2 ) / deep, 0, ( z1 - z2 ) / deep ], put = ( x: number, y: number, z: number ): Vec => along( along( [ ( x0 + x2 ) / 2, y, ( z0 + z2 ) / 2 ], right, x ), ahead, z ), inside = depths.filter( ( d ) => d >= - 1e-6 && d < main.top - 1e-6 );
 		if ( brackets && ! inside.some( ( d ) => Math.abs( d ) < 1e-6 ) ) inside.unshift( 0 );
 		let x = - wide / 2;
 		[ 0, ...bays[ 0 ] ].forEach( ( b, k ) => {
@@ -264,15 +267,25 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 			x += b;
 			const ends = k === 0 || k === bays[ 0 ].length, room = gabled ? main.top : Math.min( main.top, wide / 2 - Math.abs( x ) + ( closing.as === 'both' ? main.top : 0 ) );
 			if ( ends && ! gabled ) return;
+			if ( plan.through ) {
+
+				const lines = [ ...inside.filter( ( d ) => d > 1e-6 ), main.top ].filter( ( d ) => d <= room + 1e-6 ), feet = lines.flatMap( ( d ) => ( d > main.top - 1e-6 ? [ 0 ] : [ 1, - 1 ] ).map( ( e ) => ( { d, at: put( x, ground, e * ( deep / 2 - d ) ) } ) ) );
+				// (one of the frame's own that stands there already ends under the tie: this one takes its place)
+				out.posts = out.posts.filter( ( p ) => p.corner || ! feet.some( ( { at } ) => Math.hypot( p.foot[ 0 ] - at[ 0 ], p.foot[ 2 ] - at[ 2 ] ) < 0.25 && Math.abs( p.foot[ 1 ] - ground ) < 0.05 ) );
+				for ( const { d, at } of feet ) out.posts.push( { foot: at, head: [ at[ 0 ], eave + height( d ) - purlin, at[ 2 ] ], radius: 0.9 * radius, corner: false } );
+				[ 0, ...lines ].forEach( ( d, q ) => { if ( d < main.top - 0.2 ) { const y = q ? eave + height( d ) - purlin - 0.7 * tie.high : level - 0.5 * tie.high, z = deep / 2 - d; out.bars.push( { as: 'tie', from: put( x, y, z ), to: put( x, y, - z ), high: 0.8 * tie.high, wide: 0.05 } ); } } );
+				return;
+
+			}
 			inside.forEach( ( d, q ) => {
 
 				if ( d > room - 0.3 ) return;
 				const y = eave + height( d ) - purlin - beam.high / 2, z = deep / 2 - d, next = inside[ q + 1 ] ?? main.top, up = eave + height( next ) - purlin - ( inside[ q + 1 ] === undefined ? 0 : beam.high ), scale = 1 - 0.12 * q;
-				out.bars.push( { as: 'beam', from: [ x, y, z + 0.1 ], to: [ x, y, - z - 0.1 ], high: beam.high * scale, wide: beam.wide * scale } );
-				if ( next <= room + 1e-6 ) for ( const e of inside[ q + 1 ] === undefined ? [ 0 ] : [ 1, - 1 ] ) out.bars.push( { as: 'strut', from: [ x, y + beam.high * scale / 2, e * ( deep / 2 - next ) ], to: [ x, up, e * ( deep / 2 - next ) ], high: 0.8 * beam.wide, wide: 0.8 * beam.wide } );
+				out.bars.push( { as: 'beam', from: put( x, y, z + 0.1 ), to: put( x, y, - z - 0.1 ), high: beam.high * scale, wide: beam.wide * scale } );
+				if ( next <= room + 1e-6 ) for ( const e of inside[ q + 1 ] === undefined ? [ 0 ] : [ 1, - 1 ] ) out.bars.push( { as: 'strut', from: put( x, y + beam.high * scale / 2, e * ( deep / 2 - next ) ), to: put( x, up, e * ( deep / 2 - next ) ), high: 0.8 * beam.wide, wide: 0.8 * beam.wide } );
 
 			} );
-			if ( inner && ! ends ) for ( const e of [ 1, - 1 ] ) { const z = e * ( deep / 2 - depths.find( ( d ) => d > 0.5 )! ); out.posts.push( { foot: [ x, ground, z ], head: [ x, eave + height( deep / 2 - Math.abs( z ) ) - purlin - beam.high, z ], radius: 1.08 * radius, corner: false } ); }
+			if ( inner && ! ends ) for ( const e of [ 1, - 1 ] ) { const z = e * ( deep / 2 - depths.find( ( d ) => d > 0.5 )! ); out.posts.push( { foot: put( x, ground, z ), head: put( x, eave + height( deep / 2 - Math.abs( z ) ) - purlin - beam.high, z ), radius: 1.08 * radius, corner: false } ); }
 
 		} );
 
