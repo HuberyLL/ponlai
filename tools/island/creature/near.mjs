@@ -90,7 +90,7 @@ export function treeOf( P, I, use ) {
 }
 
 /** The point of a triangle nearest to x, y, z: how much of each corner, and the square of how far ( Ericson 2005, 5.1.5 ). */
-function onTriangle( P, A, B, C, x, y, z ) {
+export function onTriangle( P, A, B, C, x, y, z ) {
 
 	const ax = P[ A ], ay = P[ A + 1 ], az = P[ A + 2 ], ux = P[ B ] - ax, uy = P[ B + 1 ] - ay, uz = P[ B + 2 ] - az, vx = P[ C ] - ax, vy = P[ C + 1 ] - ay, vz = P[ C + 2 ] - az;
 	const px = x - ax, py = y - ay, pz = z - az, d1 = ux * px + uy * py + uz * pz, d2 = vx * px + vy * py + vz * pz;

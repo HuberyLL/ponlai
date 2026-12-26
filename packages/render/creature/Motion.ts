@@ -27,7 +27,7 @@ export function motionOf( kind: Kind, s: Skeleton, name: string, along?: Course 
 
 	const { build, gaits, flights, swims, acts } = kind, act = acts?.[ name ], way = act ? act.gait ?? '' : name, gait: Gait | undefined = gaits?.[ way ], flight = flights?.[ way ], swim = swims?.[ way ];
 	if ( ! act && ! gait && ! flight && ! swim ) throw new Error( `${ kind.name } has no motion '${ name }'` );
-	const line = swim && lineOf( swim ), seconds = act?.seconds ?? ( swim ? line!.all / swim.speed : 4 / ( gait?.pace ?? flight!.beats ) ), loop = act ? !! act.loop : true;
+	const line = swim && lineOf( swim ), seconds = act?.seconds ?? ( swim ? swim.speed ? line!.all / swim.speed : 5 : 4 / ( gait?.pace ?? flight!.beats ) ), loop = act ? !! act.loop : true;
 	// (whole breaths in a loop, or its end would not meet its beginning)
 	const breath = kind.breath && ( loop ? Math.max( 1, Math.round( kind.breath * seconds ) ) / seconds : kind.breath );
 	const tracks = act ? tracksOf( act ) : {}, breathe = ( t: number ) => breath ? 0.5 - 0.5 * Math.cos( TAU * ( t * breath + 0.12 * Math.sin( TAU * t * breath ) ) ) : 0, course = gait ? along ?? straight( gait ) : flight && ( along ?? { line: ( z: number ) => ( { x: 0, z, yaw: 0 } ), gone: ( t: number ) => t * flight.speed, strides: ( t: number ) => t * flight.beats } );

@@ -29,6 +29,8 @@ export interface PlateShape {
 export interface Scales {
 	tones: Record<string, Tone>;
 	paint: Layer[];
+	/** how far each one's colour is a blend of all the tones at its place, as a fish's are, and not one of them as a snake's, 0 to 1 */
+	blend?: number;
 	/** from one row to the next, at each place that a fur's length would be given at */
 	long: Partial<Record<Place, number>>;
 	/** how broad a place in the row is against that */
@@ -46,6 +48,8 @@ export interface Scales {
 	/** how thick the film is that gives them their lustre, on one and on another, in millionths of a millimetre: about 400 shines blue when seen aslant, 480 green */
 	film?: [ number, number ];
 	rough?: number;
+	/** how strongly the lines show in which each one has grown, 1 as a rule */
+	rings?: number;
 }
 
 /** All of them as one surface. Each plate goes with one place of the skin, as a hair does. */
@@ -65,6 +69,8 @@ export interface Plates {
 	tone: Uint8Array;
 	shade: Float32Array;
 	toneNames: string[];
+	/** plates × tones, where they are blended */
+	shares: Float32Array | null;
 }
 
 const KEYS = [ 'over', 'across', 'root', 'belly', 'point', 'arch', 'keel', 'thick', 'lift' ] as const;
@@ -117,10 +123,10 @@ const RINGS = [ 0.36, 0.68, 0.9, 1, 1 ];
 /** The plates that a body bears. */
 export function platesOn( ground: Ground, scales: Scales, seed = 1 ): Plates {
 
-	const { skin } = ground, { wild = 1 } = scales, P = skin.position, I = skin.index, n = P.length / 3, long = sizesAt( ground, scales.long ), on = within( ground, scales.where, seed ), wide = long.map( ( l, i ) => on[ i ] > 0.5 && skin.bare[ i ] < 0.5 ? l * scales.broad : 0 );
+	const { skin } = ground, { wild = 1, blend = 0 } = scales, P = skin.position, I = skin.index, n = P.length / 3, long = sizesAt( ground, scales.long ), on = within( ground, scales.where, seed ), wide = long.map( ( l, i ) => on[ i ] > 0.5 && skin.bare[ i ] < 0.5 ? l * scales.broad : 0 );
 	const flow = flowOf( ground, scales.sag ?? 0.4 ), rows = rowsOn( skin, flow, Float32Array.from( wide ), long, { seed } ), { names, shares } = painted( ground, scales.tones, scales.paint ), rng = mulberry32( seed + 7 );
 	const many = ( l: number ) => l < 8 ? 10 : l < 15 ? 14 : 20, spokes = Array.from( rows.long, many ), points = spokes.reduce( ( s, m ) => s + 1 + m * RINGS.length, 0 ), faces = spokes.reduce( ( s, m ) => s + m + 2 * m * ( RINGS.length - 1 ), 0 );
-	const out: Plates = { count: rows.count, position: new Float32Array( points * 3 ), index: new Uint32Array( faces * 3 ), plate: new Uint32Array( points ), along: new Float32Array( points ), rim: new Float32Array( points ), triangle: rows.triangle, corner: rows.corner, under: new Uint32Array( rows.count ), tone: new Uint8Array( rows.count ), shade: new Float32Array( rows.count ), toneNames: names };
+	const out: Plates = { count: rows.count, position: new Float32Array( points * 3 ), index: new Uint32Array( faces * 3 ), plate: new Uint32Array( points ), along: new Float32Array( points ), rim: new Float32Array( points ), triangle: rows.triangle, corner: rows.corner, under: new Uint32Array( rows.count ), tone: new Uint8Array( rows.count ), shade: new Float32Array( rows.count ), toneNames: names, shares: blend ? new Float32Array( rows.count * names.length ) : null };
 	let p = 0, f = 0;
 	for ( let q = 0; q < rows.count; q ++ ) {
 
@@ -158,6 +164,7 @@ export function platesOn( ground: Ground, scales: Scales, seed = 1 ): Plates {
 		for ( let k = 0; k < names.length; k ++ ) { left -= shares[ near * names.length + k ]; if ( left < 0 ) { tone = k; break; } }
 		out.under[ q ] = walked( skin, near, at, way, 0.85 * L );
 		out.tone[ q ] = tone;
+		if ( out.shares ) for ( let k = 0; k < names.length; k ++ ) out.shares[ q * names.length + k ] = mix( k === tone ? 1 : 0, shares[ near * names.length + k ], blend );
 		out.shade[ q ] = 0.7 * ( rng() + rng() + rng() - 1.5 ) + 0.8 * noise3( at[ 0 ] / 60 + 5, at[ 1 ] / 60, at[ 2 ] / 60 );
 
 	}

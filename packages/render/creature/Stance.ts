@@ -44,6 +44,8 @@ export interface Build {
 	ears?: string;
 	eyes?: string;
 	legs: Leg[];
+	/** what is stiff on its trunk: a turtle's shell */
+	shell?: string;
 	/** its wings, the foremost pair first, and the feathers of a bird's tail */
 	wings?: Wing[];
 	fan?: Fanned;

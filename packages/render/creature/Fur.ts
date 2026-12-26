@@ -14,6 +14,7 @@ const PLACES = {
 	arm: [ 'fore', 0.22, 0 ], elbow: [ 'fore', 0.46, 0 ], foreleg: [ 'fore', 0.66, 0 ], forefoot: [ 'fore', 0.95, 0 ],
 	thigh: [ 'hind', 0.12, 0 ], knee: [ 'hind', 0.36, 0 ], shank: [ 'hind', 0.6, 0 ], hindfoot: [ 'hind', 0.95, 0 ],
 	tailRoot: [ 'tail', 0, 0 ], tail: [ 'tail', 0.5, 0 ], tailTip: [ 'tail', 1, 0 ],
+	shell: [ 'shell', 0.5, 0 ],
 	wing: [ 'wing', 0.2, 1 ], wingTip: [ 'wing', 0.9, 1 ], wingUnder: [ 'wing', 0.4, - 1 ],
 	barbel: [ 'barbel', 0.1, 0 ], barbelTip: [ 'barbel', 1, 0 ],
 	earRoot: [ 'ear', 0.1, 0 ], ear: [ 'ear', 0.6, 0 ], earTip: [ 'ear', 1, 0 ],
@@ -23,7 +24,7 @@ const PLACES = {
 export type Place = keyof typeof PLACES;
 
 /** How far a place's say carries, along its part and in height. */
-const CARRY: Record<Part, [ number, number ]> = { head: [ 0.24, 0.42 ], ear: [ 0.22, 0.3 ], barbel: [ 0.4, 9 ], neck: [ 1, 0.4 ], trunk: [ 0.3, 0.45 ], fore: [ 0.12, 9 ], hind: [ 0.12, 9 ], tail: [ 0.22, 9 ], wing: [ 0.3, 0.5 ] };
+const CARRY: Record<Part, [ number, number ]> = { head: [ 0.24, 0.42 ], ear: [ 0.22, 0.3 ], barbel: [ 0.4, 9 ], neck: [ 1, 0.4 ], trunk: [ 0.3, 0.45 ], fore: [ 0.12, 9 ], hind: [ 0.12, 9 ], tail: [ 0.22, 9 ], wing: [ 0.3, 0.5 ], shell: [ 1, 9 ] };
 
 /** What a place's hair has more or less of than its sort's, by its length: factors. */
 export interface More { lift?: number; lock?: number; wild?: number; thick?: number; stout?: number; droop?: number; curl?: number }

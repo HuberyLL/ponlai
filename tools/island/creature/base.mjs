@@ -94,7 +94,7 @@ function ridge( { P, I, N, start, round, tree }, points ) {
 }
 
 /** A skin that is closed over the eye is opened there, for the lids to have a rim ( refine.mjs ): what lies nearer than `reach` to `at` goes. */
-function opened( { P, I }, { at, reach } ) {
+export function opened( { P, I }, { at, reach } ) {
 
 	const gone = ( i ) => Math.hypot( P[ i * 3 ] - at[ 0 ], P[ i * 3 + 1 ] - at[ 1 ], P[ i * 3 + 2 ] - at[ 2 ] ) < reach, id = new Map(), left = [], points = [], keep = ( i ) => { if ( ! id.has( i ) ) { id.set( i, points.length / 3 ); points.push( P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ); } return id.get( i ); };
 	for ( let t = 0; t < I.length; t += 3 ) { const c = [ I[ t ], I[ t + 1 ], I[ t + 2 ] ]; if ( ! c.some( gone ) ) left.push( ...c.map( keep ) ); }
@@ -110,9 +110,16 @@ function opened( { P, I }, { at, reach } ) {
  */
 export function readBase( file, base ) {
 
-	const { nodes, scale, turn, move } = base, all = welded( base.volumes ? skinOf( base.volumes, base ) : file.endsWith( '.mesh' ) ? readMesh( file, { scale, turn, move } ) : readScan( file, { nodes, scale } ) ), half = leftOf( base.one ? largest( all ) : all, base.near ?? 0.3 ), { P, I } = base.hole ? opened( half, base.hole ) : half, n = P.length / 3;
+	const { nodes, scale, turn, move } = base, all = welded( base.volumes ? skinOf( base.volumes, base ) : file.endsWith( '.mesh' ) ? readMesh( file, { scale, turn, move } ) : readScan( file, { nodes, scale } ) ), half = leftOf( base.one ? largest( all ) : all, base.near ?? 0.3 ), { P, I } = base.hole ? opened( half, base.hole ) : half;
 	if ( base.sew ) { const { at, reach } = base.sew; for ( let k = 0; k < P.length; k += 3 ) if ( Math.hypot( P[ k ] - at[ 0 ], P[ k + 1 ] - at[ 1 ], P[ k + 2 ] - at[ 2 ] ) < reach ) P[ k ] = 0; }
-	const N = normalsOf( P, I ), { start, round } = roundEach( I, n ), tree = treeOf( P, I );
+	return known( { P, I }, base );
+
+}
+
+/** What all that comes after asks of a left half: its normals, its neighbours, its middle, its lines, what lies in its mouth, its holes. */
+export function known( { P, I }, base = {} ) {
+
+	const n = P.length / 3, N = normalsOf( P, I ), { start, round } = roundEach( I, n ), tree = treeOf( P, I );
 	const middle = Uint8Array.from( { length: n }, ( _, i ) => Number( P[ i * 3 ] === 0 ) );
 	for ( let i = 0; i < n; i ++ ) if ( middle[ i ] ) { const l = Math.hypot( N[ i * 3 + 1 ], N[ i * 3 + 2 ] ) || 1; N[ i * 3 ] = 0; N[ i * 3 + 1 ] /= l; N[ i * 3 + 2 ] /= l; }
 	const skin = { P, I, n, N, middle, start, round, tree };

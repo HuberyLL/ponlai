@@ -121,15 +121,15 @@ function shutting( { P, part }, { at, look, ball, above, below, meet = 0.72 } ) 
 
 const volumeOf = ( [ a, b, c ] ) => a[ 0 ] * ( b[ 1 ] * c[ 2 ] - b[ 2 ] * c[ 1 ] ) - a[ 1 ] * ( b[ 0 ] * c[ 2 ] - b[ 2 ] * c[ 0 ] ) + a[ 2 ] * ( b[ 0 ] * c[ 1 ] - b[ 1 ] * c[ 0 ] );
 
-/** The skin with the linings of its mouth behind it: bare, and not told by the body's own coordinates. */
+/** The skin with the linings of its mouth behind it: bare, and not told by the body's own coordinates. A fin is one too, and says of itself how far out each point is ( `inner` ) and how near to a ray ( `high` ). */
 function withLinings( skin, linings, wide ) {
 
-	const all = [ skin, ...linings.map( ( { P, I, part, weights } ) => {
+	const all = [ skin, ...linings.map( ( { P, I, part, weights, inner, high } ) => {
 
 		const n = P.length / 3, away = new Float32Array( n * 3 );
 		for ( let i = 0; i < n; i ++ ) away[ i * 3 + 2 ] = - 1;
 		// ( what lies in the middle lies there to the last digit: the halves meet by it )
-		return { position: Float32Array.from( P, ( v, i ) => i % 3 === 0 && Math.abs( v ) < 1e-3 ? 0 : v ), index: Uint32Array.from( I ), ...strongest( weights, wide, HELD ), part: new Uint8Array( n ).fill( part ), bare: new Float32Array( n ).fill( 1 ), high: new Float32Array( n ), far: new Float32Array( n ), away, inner: new Float32Array( n ), lid: new Float32Array( n ) };
+		return { position: Float32Array.from( P, ( v, i ) => i % 3 === 0 && Math.abs( v ) < 1e-3 ? 0 : v ), index: Uint32Array.from( I ), ...strongest( weights, wide, HELD ), part: new Uint8Array( n ).fill( part ), bare: new Float32Array( n ).fill( 1 ), high: high ?? new Float32Array( n ), far: new Float32Array( n ), away, inner: inner ?? new Float32Array( n ), lid: new Float32Array( n ) };
 
 	} ) ], out = {};
 	for ( const key of Object.keys( skin ) ) { out[ key ] = new skin[ key ].constructor( all.reduce( ( s, a ) => s + a[ key ].length, 0 ) ); let at = 0, points = 0; for ( const a of all ) { out[ key ].set( key === 'index' ? a.index.map( ( i ) => i + points ) : a[ key ], at ); at += a[ key ].length; points += a.position.length / 3; } }

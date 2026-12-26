@@ -168,6 +168,27 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   Reference*, darkspeeds,
   [Sketchfab](https://sketchfab.com/3d-models/7a7b3f77ab8d4c8382523a2f4a754bdf); *Stag Head*,
   fieldworks, [Sketchfab](https://sketchfab.com/3d-models/ddc71660c8bf4194807da2e69868f08d).
+  The birds, fishes, turtles, snakes and what else is told as a figure
+  (`packages/island/creature/figures/`), and the gorilla, are unrolled or taken whole from scans:
+  *Black-footed Penguin*
+  ([Sketchfab](https://sketchfab.com/3d-models/b10454cd501d4d7187842f471de153b7)), *Tundra Swan*
+  ([Sketchfab](https://sketchfab.com/3d-models/648649dd1f6045b09e00153a06cf8826)), *Red-tailed
+  Hawk* ([Sketchfab](https://sketchfab.com/3d-models/a0154c1dde464e54a8017998c1afd4f3)), *Great
+  Horned Owl* ([Sketchfab](https://sketchfab.com/3d-models/6e64e602bc7447afacdf63669128f367)),
+  *Herring Gull* ([Sketchfab](https://sketchfab.com/3d-models/cb1b6006dbb64f5ba321abf27e0f97f9)),
+  *American Crow* ([Sketchfab](https://sketchfab.com/3d-models/56e3d41fcab24b6699abf536419b7c47)),
+  *Sage Grouse* ([Sketchfab](https://sketchfab.com/3d-models/de11e621287842619196e18ea0a155f8)),
+  all Innovation Studio, Carnegie Mellon University; *Cotorra argentina (Myiopsitta monachus)*
+  ([Sketchfab](https://sketchfab.com/3d-models/15c2c6510e7a482a98db8bfc0cbf5498)) and *humpbacked
+  whale (Megaptera novaeangliae)*
+  ([Sketchfab](https://sketchfab.com/3d-models/eba960f61c6949409f9986878ae1e7c6)), Museo [UV]
+  Historia Natural; *Snapping Turtle*, RISD Nature Lab,
+  [Sketchfab](https://sketchfab.com/3d-models/794f3bd346d04b1ea13ea33ed1a02e16); *Monitor Lizard*,
+  Julian Johnson-Mortimer,
+  [Sketchfab](https://sketchfab.com/3d-models/a5a85a3f48da456fb61c9a3f432943aa); *Free Gorilla*,
+  Filip, [Sketchfab](https://sketchfab.com/3d-models/ad28003205884841a028e80edb4089ef); and, in
+  the public domain (CC0 1.0), scans of ffish.asia / floraZia.com and *Golden eagle*, Virtual
+  Museums of Małopolska.
 
 ## Fonts
 

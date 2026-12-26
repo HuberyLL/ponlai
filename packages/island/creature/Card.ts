@@ -5,6 +5,7 @@
 import type { Coat, Kind, Leather, EyeLook, Row, Scales, Stuff, Trail, Vec } from '../../render/creatures.ts';
 import { look, roar, type Bears } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
+import type { Whole } from './Figure.ts';
 import { gallop, hoofed, trot, walk } from './Gaits.ts';
 
 /** How high the top of the shoulder blade stands on every card. */
@@ -23,8 +24,10 @@ export type Shares = Partial<Record<Shape, number>>;
 export interface Beam { path: Vec[]; r: number[]; flat?: number }
 
 export interface Frame {
+	/** it is one scan of its own and mixed with no other ( Figure.ts ); what is told of a mixed one does not count then */
+	whole?: Whole;
 	/** of which animals, region by region */
-	mix: { body: Shares } & Partial<Record<Region, Shares>>;
+	mix?: { body: Shares } & Partial<Record<Region, Shares>>;
 	/** how much larger a region is than on them */
 	grow?: Partial<Record<Region, number>>;
 	/** how steeply its neck rises as it stands at rest, degrees ( 40: most ), and how steeply its face points down, where that is not as with the animals it is of */
@@ -61,7 +64,7 @@ export interface Card {
 	/** how high its withers stand, in metres */
 	tall: number;
 	body: Frame;
-	coat: Coat;
+	coat?: Coat;
 	scales?: Scales;
 	/** the colours of the skin that shows between its scales, where that is not as its hair is */
 	flesh?: Kind['flesh'];
@@ -77,7 +80,7 @@ export interface Card {
 	walks?: [ number, number ];
 	bears?: Bears;
 	/** how its tail hangs and swings */
-	tail: Omit<Trail, 'bones'>;
+	tail?: Omit<Trail, 'bones'>;
 	trails?: Trail[];
 	lids?: number;
 	breath?: number;
@@ -94,7 +97,7 @@ export function kindOf( { name, tall, coat, scales, flesh, eyes, whiskers, hide,
 		name, unit, coat, scales, flesh, eyes, whiskers, hide, horn, build: FOUR_LEGS, lids, breath,
 		gaits: { walk: ( hooved ? hoofed.walk : walk )( hips, unit, { neck: low, nose: down } ), trot: trot( hips, unit ), gallop: gallop( hips, unit ) },
 		acts: { look: look( hips, stands ), roar: roar( hips, stands ) },
-		trails: [ { bones: TAIL, ...tail }, ...trails ],
+		trails: [ ...tail ? [ { bones: TAIL, ...tail } ] : [], ...trails ],
 	};
 
 }

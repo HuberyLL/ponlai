@@ -16,6 +16,7 @@ import { growCoat } from '../../../packages/render/creature/Coat.ts';
 import { bodyOf, coatOn, groundOf } from '../../../packages/render/creature/Creature.ts';
 import { painted } from '../../../packages/render/creature/Paint.ts';
 import { plumesOn } from '../../../packages/render/creature/Feathers.ts';
+import { shellOn } from '../../../packages/render/creature/Shell.ts';
 import { platesOn } from '../../../packages/render/creature/Plates.ts';
 import { whiskersOn } from '../../../packages/render/creature/Whiskers.ts';
 import { KINDS } from '../../../packages/island/creature/index.ts';
@@ -54,7 +55,14 @@ if ( kind.hide ) {
 	const of = parts.map( ( p ) => kind.hide[ p ] ?? kind.hide.skin ), base = kind.hide.skin, own = kind.flesh && painted( ground, kind.flesh.tones, kind.flesh.paint ), tones = own?.names.map( ( t ) => kind.flesh.tones[ t ] ), on = ( f ) => Float32Array.from( { length: n }, ( _, i ) => { const a = f( base ), b = f( of[ skin.part[ i ] ] ); return a + ( b - a ) * skin.bare[ i ]; } );
 	add( 'hide', Float32Array.from( { length: n * 3 }, ( _, k ) => { const i = Math.floor( k / 3 ), c = k % 3, a = own ? tones.reduce( ( s, t, q ) => s + own.shares[ i * tones.length + q ] * t[ c ], 0 ) : base.colour[ c ]; return a + ( of[ skin.part[ i ] ].colour[ c ] - a ) * skin.bare[ i ]; } ) );
 	add( 'bare', furred ? skin.bare : new Float32Array( n ).fill( 1 ) ); add( 'rough', on( ( h ) => h.rough ) ); add( 'wet', on( ( h ) => h.wet ?? 0 ) ); add( 'grain', on( ( h ) => h.grain?.[ 0 ] ?? 0 ) );
-	head.hide = { grain: ( kind.hide.nose?.grain?.[ 1 ] ?? 0.5 ) * u };
+	// ( a fin's colour goes from its root to its edge, darker or paler at its rays, and between them light comes through )
+	const fin = of.findIndex( ( h ) => h.thin !== undefined ), sheer = new Float32Array( n );
+	if ( fin >= 0 ) { const { colour, edge = colour, ray = 1, thin } = of[ fin ]; for ( let i = 0; i < n; i ++ ) if ( skin.part[ i ] === fin ) { const s = skin.inner[ i ], r = skin.high[ i ]; for ( let c = 0; c < 3; c ++ ) arrays.hide[ i * 3 + c ] = ( colour[ c ] + ( edge[ c ] - colour[ c ] ) * s ) * ( 1 + ( ray - 1 ) * r ); sheer[ i ] = thin * ( 1 - 0.75 * r * ( 1 - 0.5 * s ) ) * Math.min( 1, s / 0.15 ); } add( 'sheer', sheer ); }
+	// ( a beak's and a leg's goes from its root to its end )
+	of.forEach( ( { colour, edge, thin, turns: [ a, b ] = [ 0.3, 0.9 ] }, q ) => { if ( edge && thin === undefined ) for ( let i = 0; i < n; i ++ ) if ( skin.part[ i ] === q ) { const s = Math.max( 0, Math.min( 1, ( skin.inner[ i ] - a ) / ( b - a ) ) ), t = s * s * ( 3 - 2 * s ); for ( let c = 0; c < 3; c ++ ) arrays.hide[ i * 3 + c ] = colour[ c ] + ( edge[ c ] - colour[ c ] ) * t; } } );
+	const creased = of.find( ( h ) => h.creases )?.creases ?? base.creases;
+	if ( creased ) add( 'creased', on( ( h ) => h.creases?.[ 0 ] ?? 0 ) );
+	head.hide = { ...creased && { creases: creased[ 1 ] * u }, grain: ( ( kind.hide.nose ?? kind.hide.skin )?.grain?.[ 1 ] ?? 0.5 ) * u };
 
 }
 const coat = other ? ( await import( pathToFileURL( resolve( other ) ).href ) ).default( structuredClone( kind.coat ) ) : kind.coat;
@@ -73,10 +81,18 @@ if ( coat ) {
 }
 if ( kind.scales ) {
 
-	const p = platesOn( ground, kind.scales, seed ), { metal = 0, sheen = [ 1, 1, 1 ], rough = 0.4, film = [ 392, 436 ], tones } = kind.scales;
-	add( 'plate', scaled( p.position ) ); add( 'plateIndex', p.index ); add( 'plateOf', p.plate ); add( 'plateAlong', p.along ); add( 'plateRim', p.rim ); add( 'plateTriangle', p.triangle ); add( 'plateCorner', p.corner ); add( 'plateUnder', p.under ); add( 'plateTone', p.tone ); add( 'plateShade', p.shade );
-	head.scales = { count: p.count, metal, sheen, rough, film, tones: p.toneNames.map( ( t ) => ( { name: t, ...tones[ t ] } ) ) };
+	const p = platesOn( ground, kind.scales, seed ), { metal = 0, sheen = [ 1, 1, 1 ], rough = 0.4, rings = 1, film = [ 392, 436 ], tones } = kind.scales;
+	add( 'plate', scaled( p.position ) ); add( 'plateIndex', p.index ); add( 'plateOf', p.plate ); add( 'plateAlong', p.along ); add( 'plateRim', p.rim ); add( 'plateTriangle', p.triangle ); add( 'plateCorner', p.corner ); add( 'plateUnder', p.under ); add( 'plateTone', p.tone ); add( 'plateShade', p.shade ); if ( p.shares ) add( 'plateShares', p.shares );
+	head.scales = { count: p.count, metal, sheen, rough, rings, film, size: Math.max( ...Object.values( kind.scales.long ?? { all: 17 } ) ) * u, tones: p.toneNames.map( ( t ) => ( { name: t, ...tones[ t ] } ) ) };
 	say( `${ p.count } scales` );
+
+}
+if ( kind.shell ) {
+
+	const { seam, out: far, ray, under, plate } = shellOn( ground, kind.build.shell ), { broad = 1.6, under: floor = kind.shell, ...look } = kind.shell;
+	add( 'shellOn', ground.regions.share.shell ); add( 'shellSeam', scaled( seam ) ); add( 'shellOut', far ); add( 'shellRay', ray ); add( 'shellUnder', under ); add( 'shellPlate', plate );
+	head.shell = { ...look, under: floor, broad: broad * u, unit: u };
+	say( 'the shell drawn' );
 
 }
 if ( kind.plumage ) {

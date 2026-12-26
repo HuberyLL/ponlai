@@ -27,7 +27,9 @@ export interface Ball extends Piece { kind: 'ball'; at: Vec; r: Vec; turn?: Vec 
 export interface Cord extends Piece { kind: 'cord'; points: Vec[]; r: number[] }
 /** What is seen from a place inside the body within a line round it: an outline on the skin that no solid gives. A line that begins and ends in the body's middle goes on over the right side. */
 export interface Patch extends Piece { kind: 'patch'; from: Vec; line: Vec[] }
-export type Volume = Loft | Ball | Cord | Patch;
+/** A solid that something else has made: an unrolled body, laid out ( sleeve.ts ). */
+export interface Made { kind: 'made'; name: string; solid: Solid }
+export type Volume = Loft | Ball | Cord | Patch | Made;
 
 /** A frame other than the body's that numbers are given in, as a head's. */
 export interface Frame { at: Vec; turn: Turn }
@@ -189,6 +191,7 @@ function patch( { from, line }: Patch ): Solid {
 /** Every volume ready to be asked, in the body's own frame. */
 export const solidsOf = ( volumes: readonly Volume[], frames: Readonly<Record<string, Frame>> ): Solid[] => volumes.map( ( given ) => {
 
+	if ( given.kind === 'made' ) return given.solid;
 	const f = given.in ? frames[ given.in ] : null, place = ( v: Vec ) => inBody( frames, given.in, v );
 	if ( given.kind === 'loft' ) return loft( { ...given, sections: given.sections.map( ( s ) => ( { ...s, at: place( s.at ) } ) ) } );
 	if ( given.kind === 'cord' ) return cord( { ...given, points: given.points.map( place ) } );

@@ -8,13 +8,13 @@ import { blend, clamp, cross, dot, size, smooth, squareTo, sub, unit, type Vec }
 import { HELD, spread } from './Skin.ts';
 import { noise3 } from '../util/noise.ts';
 
-export const PARTS = [ 'head', 'ear', 'barbel', 'neck', 'trunk', 'fore', 'hind', 'tail', 'wing' ] as const;
+export const PARTS = [ 'head', 'ear', 'barbel', 'neck', 'trunk', 'fore', 'hind', 'tail', 'wing', 'shell' ] as const;
 export type Part = typeof PARTS[ number ];
 
 export interface Regions {
 	/** how much of each point is of a part: together 1 */
 	share: Record<Part, Float32Array>;
-	/** How far along it: on the head 0 at the nose, 1 at the eye, 2 at the skull's foot; on the neck and the trunk 0 before and 1 behind; on a limb, an ear, a wing and a tail 0 at its root and 1 at its end. */
+	/** How far along it: on the head 0 at the nose, 1 at the eye, 2 at the skull's foot; on the neck and the trunk 0 before and 1 behind; on a shell too; on a limb, an ear, a wing and a tail 0 at its root and 1 at its end. */
 	along: Record<Part, Float32Array>;
 	/** the body's length from the nose to the tail's root: noise and edges are measured by it */
 	long: number;
@@ -43,10 +43,11 @@ function runsOf( s: Skeleton, build: Build, chains: Chains, face: ( v: Vec ) => 
 	const [ hips, ...trunk ] = build.trunk;
 	chain( 'trunk', [ ...trunk.slice().reverse().map( ( name ) => ( { name, back: true } ) ), { name: hips } ], 1 );
 	chain( 'neck', build.neck.slice().reverse().map( ( name ) => ( { name, back: true } ) ), 1 );
+	if ( build.shell ) chain( 'shell', [ { name: build.shell } ], 1 );
 	for ( const [ of, all ] of Object.entries( chains ) as [ keyof Chains, string[][] ][] ) for ( const names of all ) for ( const side of [ 1, - 1 ] ) chain( of, names.map( ( name ) => ( { name } ) ), side );
 	for ( const side of [ 1, - 1 ] ) {
 
-		build.legs.forEach( ( l ) => chain( l.blade ? 'fore' : 'hind', [ l.blade, l.upper, l.lower, l.foot, l.toes ].filter( ( n ) => n !== undefined ).map( ( name ) => ( { name } ) ), side ) );
+		build.legs.forEach( ( l, k ) => chain( l.blade || k > 0 ? 'fore' : 'hind', [ l.blade, l.upper, l.lower, l.foot, l.toes ].filter( ( n ) => n !== undefined ).map( ( name ) => ( { name } ) ), side ) );
 		if ( build.ears ) chain( 'ear', [ { name: build.ears } ], side );
 		for ( const wing of build.wings ?? [] ) chain( 'wing', wing.arm.map( ( name ) => ( { name } ) ), side );
 
@@ -101,6 +102,8 @@ export interface Where {
 	beside?: [ string, number ];
 	/** no further than this from one of the body's marks: the chin, the nose, … */
 	near?: [ string, number ];
+	/** where the skin lies under what is round it, between so deep and so deep, in the kind's unit: seams, wrinkles, the lines between a shell's plates; below nought what stands out */
+	hollow?: [ number, number ];
 	/** no further than this from where one of its whiskers stands */
 	whisker?: number;
 	/** Along a line drawn beside an eye, as what an eye is lined with: its points by the eye's corners, -1 at the inner one and 1 at the outer one, and up from there, and how far to either side it reaches at each, all in halves of the opening's length. */
@@ -168,6 +171,19 @@ function fromLine( ground: Ground, line: [ number, number, number ][] ): Float32
 
 }
 
+const DEEP = new WeakMap<Skin, Float32Array>();
+
+/** How deep each point lies under the skin round it once that is evened out, in the kind's unit. */
+function hollowOf( skin: Skin ): Float32Array {
+
+	const known = DEEP.get( skin );
+	if ( known ) return known;
+	const even = spread( skin, Float32Array.from( skin.position ), 3, 14 ), { position: P, normal: N } = skin, out = Float32Array.from( { length: P.length / 3 }, ( _, i ) => ( even[ i * 3 ] - P[ i * 3 ] ) * N[ i * 3 ] + ( even[ i * 3 + 1 ] - P[ i * 3 + 1 ] ) * N[ i * 3 + 1 ] + ( even[ i * 3 + 2 ] - P[ i * 3 + 2 ] ) * N[ i * 3 + 2 ] );
+	DEEP.set( skin, out );
+	return out;
+
+}
+
 /** How much of each point lies in a stretch, or in any of some, 0 to 1. */
 export function within( ground: Ground, where: Where | Where[] | undefined, seed = 0 ): Float32Array {
 
@@ -175,7 +191,7 @@ export function within( ground: Ground, where: Where | Where[] | undefined, seed
 	const { skin, regions, parts, eyes } = ground, P = skin.position, n = P.length / 3, out = new Float32Array( n ).fill( 1 );
 	if ( ! where ) return out;
 	const on = where.on ? [ where.on ].flat() : [ ...PARTS ], soft = where.soft ?? 0.06, ragged = where.ragged ?? 0.05, grain = ( where.grain ?? 0.03 ) * regions.long;
-	const far = where.beside && ( where.beside[ 0 ] === 'eye' ? null : besideOf( skin, parts.indexOf( where.beside[ 0 ] ), where.beside[ 1 ] * 2 ) ), line = where.line && fromLine( ground, where.line ), held = where.of && [ 1, - 1 ].map( ( side ) => ground.bones.find( where.of!, side ) );
+	const far = where.beside && ( where.beside[ 0 ] === 'eye' ? null : besideOf( skin, parts.indexOf( where.beside[ 0 ] ), where.beside[ 1 ] * 2 ) ), line = where.line && fromLine( ground, where.line ), deep = where.hollow && hollowOf( skin ), held = where.of && [ 1, - 1 ].map( ( side ) => ground.bones.find( where.of!, side ) );
 	for ( let i = 0; i < n; i ++ ) {
 
 		const x = P[ i * 3 ] / grain + seed * 17.3, y = P[ i * 3 + 1 ] / grain, z = P[ i * 3 + 2 ] / grain, r = ragged ? ragged * ( noise3( x, y, z ) + 0.5 * noise3( 2.3 * x, 2.3 * y, 2.3 * z ) ) : 0;
@@ -188,6 +204,7 @@ export function within( ground: Ground, where: Where | Where[] | undefined, seed
 		}
 		if ( held ) { let w = 0; for ( let j = i * HELD; j < ( i + 1 ) * HELD; j ++ ) if ( held.includes( skin.bone[ j ] ) ) w += skin.held[ j ]; k *= smooth( 0.25, 0.75, w ); }
 		if ( where.inner !== undefined ) k *= Array.isArray( where.inner ) ? span( skin.inner[ i ], where.inner, soft, 0, 1 ) : where.inner ? skin.inner[ i ] : 1 - skin.inner[ i ];
+		if ( deep ) k *= smooth( where.hollow![ 0 ], where.hollow![ 1 ], deep[ i ] );
 		if ( where.beside ) {
 
 			const [ , reach ] = where.beside, d = far ? far[ i ] / reach : Math.min( ...eyes.flatMap( ( e ) => [ 1, - 1 ].map( ( s ) => Math.hypot( P[ i * 3 ] - s * e.at[ 0 ], P[ i * 3 + 1 ] - e.at[ 1 ], P[ i * 3 + 2 ] - e.at[ 2 ] ) / e.radius ) ) ) / reach;

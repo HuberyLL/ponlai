@@ -10,6 +10,7 @@ import type { Gait } from './Gait.ts';
 import { painted, type Layer } from './Paint.ts';
 import type { Plumage } from './Feathers.ts';
 import type { Scales } from './Plates.ts';
+import type { ShellLook } from './Shell.ts';
 import { regionsOf, type Ground } from './Regions.ts';
 import { readBody, type Horn, type Skin, type Socket } from './Skin.ts';
 import type { Build } from './Stance.ts';
@@ -24,6 +25,8 @@ export interface Kind {
 	unit: number;
 	coat?: Coat;
 	scales?: Scales;
+	/** the plates of its shell ( `build.shell` ) */
+	shell?: ShellLook;
 	plumage?: Plumage;
 	eyes?: EyeLook;
 	whiskers?: Row[];
@@ -69,6 +72,13 @@ export interface Leather {
 	grain?: [ number, number ];
 	/** how wet it is, 0 to 1 */
 	wet?: number;
+	/** the net of creases in a thick hide without hair: how deep, 1 a rhinoceros's, and how wide its meshes are */
+	creases?: [ number, number ];
+	/** of a fin, a beak or a leg: its colour at its edge or its end ( `turns`: from where to where along it one passes into the other ); of a fin `ray`: how much of its colour its rays have against the sheet between them, and how much light comes through that, 0 to 1 */
+	edge?: Vec;
+	turns?: [ number, number ];
+	ray?: number;
+	thin?: number;
 }
 
 /** What stands in a skin and does not bend, by its stuff: a claw's horn, an antler, a tusk. */

@@ -3,7 +3,7 @@
 import { solidsOf } from './volume.ts';
 
 /** How far a point is outside them all, the one passing into the next over a breadth `melt`. */
-function melted( solids, melts ) {
+export function melted( solids, melts ) {
 
 	return ( x, y, z ) => {
 
@@ -13,7 +13,7 @@ function melted( solids, melts ) {
 
 			const s = solids[ i ], k = melts[ i ], f = Math.hypot( ax - s.middle[ 0 ], y - s.middle[ 1 ], z - s.middle[ 2 ] ) - s.reach;
 			if ( f > d + k ) continue;
-			const e = s.at( ax, y, z ), h = Math.max( 0, k - Math.abs( d - e ) ) / k;
+			const e = s.at( ax, y, z ), h = k > 0 ? Math.max( 0, k - Math.abs( d - e ) ) / k : 0;
 			d = Math.min( d, e ) - h * h * h * k / 6;
 
 		}
@@ -25,10 +25,11 @@ function melted( solids, melts ) {
 
 /**
  * The skin round `volumes`, both halves, its points about `cell` apart. Each volume names the `bone` it is the flesh of and
- * may say how softly it passes into the others ( `melt`, else the list's ). The surface lies where the melted distance is
+ * may say how softly it passes into the others ( `melt`, else the list's ). `loose`: from how many boxes away the skin may
+ * still pass through one, for volumes whose distance is further from the true one. The surface lies where the melted distance is
  * nought: one point to every box of a grid that it passes through, moved onto it.
  */
-export function skinOf( volumes, { cell, melt } ) {
+export function skinOf( volumes, { cell, melt, loose = 1.25 } ) {
 
 	const solids = solidsOf( volumes, {} ), at = melted( solids, volumes.map( ( v ) => v.melt ?? melt ) ), B = 8, wide = B * cell;
 	const low = [ 0, 1, 2 ].map( ( c ) => Math.min( ...solids.map( ( s ) => ( c ? s.middle[ c ] : - Math.abs( s.middle[ 0 ] ) ) - s.reach ) ) - 2 * cell ), high = [ 0, 1, 2 ].map( ( c ) => Math.max( ...solids.map( ( s ) => Math.abs( c ? s.middle[ c ] : s.middle[ 0 ] ) * ( c ? Math.sign( s.middle[ c ] ) || 1 : 1 ) + s.reach ) ) + 2 * cell );
@@ -38,7 +39,7 @@ export function skinOf( volumes, { cell, melt } ) {
 	const f = ( i, j, k ) => { const q = key( i, j, k ); let v = value.get( q ); if ( v === undefined ) value.set( q, v = at( place( i, 0 ), place( j, 1 ), place( k, 2 ) ) ); return v; };
 	const P = [], I = [], point = new Map();
 	const boxes = [];
-	for ( let a = 0; a < many[ 0 ]; a ++ ) for ( let b = 0; b < many[ 1 ]; b ++ ) for ( let c = 0; c < many[ 2 ]; c ++ ) if ( Math.abs( at( from[ 0 ] + ( a + 0.5 ) * wide, from[ 1 ] + ( b + 0.5 ) * wide, from[ 2 ] + ( c + 0.5 ) * wide ) ) < wide * 1.25 ) boxes.push( [ a * B, b * B, c * B ] );
+	for ( let a = 0; a < many[ 0 ]; a ++ ) for ( let b = 0; b < many[ 1 ]; b ++ ) for ( let c = 0; c < many[ 2 ]; c ++ ) if ( Math.abs( at( from[ 0 ] + ( a + 0.5 ) * wide, from[ 1 ] + ( b + 0.5 ) * wide, from[ 2 ] + ( c + 0.5 ) * wide ) ) < wide * loose ) boxes.push( [ a * B, b * B, c * B ] );
 	const CORNERS = [ [ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], [ 1, 1, 0 ], [ 0, 0, 1 ], [ 1, 0, 1 ], [ 0, 1, 1 ], [ 1, 1, 1 ] ], EDGES = [ [ 0, 1 ], [ 2, 3 ], [ 4, 5 ], [ 6, 7 ], [ 0, 2 ], [ 1, 3 ], [ 4, 6 ], [ 5, 7 ], [ 0, 4 ], [ 1, 5 ], [ 2, 6 ], [ 3, 7 ] ];
 	const each = ( go ) => { for ( const [ a, b, c ] of boxes ) for ( let k = c; k < c + B; k ++ ) for ( let j = b; j < b + B; j ++ ) for ( let i = a; i < a + B; i ++ ) go( i, j, k ); };
 	each( ( i, j, k ) => {

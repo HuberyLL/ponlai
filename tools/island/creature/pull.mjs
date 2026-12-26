@@ -14,6 +14,11 @@
 // shapes that all share one skin ( mixed.mjs, which tells what a mix is; lay.mjs, which makes the library ), and its
 // `build` is a last touch.
 //
+// One whose card is a figure ( packages/island/creature/figures/ ), a snake, a fish, a bird, a turtle, has no four legs' skin to share: its body is
+// put together from unrolled animals ( rolled.mjs; unroll.mjs makes them ).
+//
+// One that is `whole` one scanned animal and mixed with no other, a gorilla, a frog, a crab, has that scan's own skin ( whole.mjs ).
+//
 // The base's one skin is moved as a whole: cut nowhere, and nothing is put on. Out comes <kind>.skin, the
 // left half of the body with its bones, its bare parts and its own coordinates
 // ( packages/render/creature/Skin.ts reads it ).
@@ -30,6 +35,7 @@ import { skeletonOf } from '../../../packages/render/creature/Bones.ts';
 import { writeBody } from '../../../packages/render/creature/Skin.ts';
 import { add, size, sub } from '../../../packages/render/creature/Vec.ts';
 import { CARDS } from '../../../packages/island/creature/cards/index.ts';
+import { FIGURES } from '../../../packages/island/creature/figures/index.ts';
 import { readBase } from './base.mjs';
 import { buildOf, rebuilt, rounded } from './build.mjs';
 import { cutsOf } from './cuts.mjs';
@@ -41,21 +47,23 @@ import { recut } from './lids.ts';
 import { mixedOf, planted } from './mixed.mjs';
 import { mouthOn } from './mouth.mjs';
 import { offSkin, pull } from './pins.mjs';
+import { rolledOf } from './rolled.mjs';
 import { shut } from './shut.mjs';
 import { rootOf } from './sprout.mjs';
 import { framesOf } from './volume.ts';
+import { wholeOf } from './whole.mjs';
 import { alongNeck, evenAlong, weightsOn } from './weights.mjs';
 
 const args = process.argv.slice( 2 ), option = ( name ) => { const i = args.indexOf( name ); if ( i < 0 ) throw new Error( `${ name } <folder> is missing; the manual is this file's header` ); return args.splice( i, 2 )[ 1 ]; };
-const folder = option( '--from' ), out = option( '--out' ), [ name ] = args, table = new URL( `./measures/${ name }.mjs`, import.meta.url ), card = CARDS.find( ( c ) => c.name === name );
-if ( ! card && ( ! name || ! existsSync( table ) ) ) throw new Error( `no card and no table for '${ name }'` );
-let plan = card ? ( ( { mix, grow, neck = 40, nose, feet, paws, teeth, eyes, ...own } ) => ( { name, cut: eyes, ...own, mix: { mix, grow, neck, nose, feet, paws, teeth } } ) )( card.body ) : ( await import( table ) ).default;
+const folder = option( '--from' ), out = option( '--out' ), [ name ] = args, table = new URL( `./measures/${ name }.mjs`, import.meta.url ), card = CARDS.find( ( c ) => c.name === name ), figure = FIGURES.find( ( f ) => f.name === name );
+if ( ! card && ! figure && ( ! name || ! existsSync( table ) ) ) throw new Error( `no card and no table for '${ name }'` );
+let plan = card && ! card.body.whole ? ( ( { mix, grow, neck = 40, nose, feet, paws, teeth, eyes, ...own } ) => ( { name, cut: eyes, ...own, mix: { mix, grow, neck, nose, feet, paws, teeth } } ) )( card.body ) : figure ?? card ? { name, ...( figure ?? card ).body } : ( await import( table ) ).default;
 let last = performance.now();
 const say = ( what ) => { const now = performance.now(); console.log( `${ ( ( now - last ) / 1000 ).toFixed( 1 ) } s  ${ what }` ); last = now; };
 
-const mixed = plan.mix && await mixedOf( folder, plan.mix );
-if ( mixed ) { plan = { ...mixed.plan, ...planted( plan, mixed ), eye: recut( mixed.plan.eye, plan.cut ?? {} ), bones: mixed.bones, bare: { ...mixed.plan.bare, ...plan.bare }, soft: { ...mixed.plan.soft, ...plan.soft }, fine: [ ...mixed.plan.fine, ...plan.fine ?? [] ] }; say( `mixed of ${ mixed.credit.length } animals: ${ mixed.base.n } points` ); }
-const from = mixed ? {} : plan.scans[ plan.base ], file = from.file && join( folder, from.file ), base = mixed?.base ?? readBase( file, from ), frames = framesOf( plan.frames ?? ( mixed && { head: { at: [ 0, 0, 0 ], pitch: 0 } } ) ?? {} ), { pins, chains, ...pulled } = mixed ? { places: mixed.places } : plan.parts ? pull( base, from, plan, cutsOf( plan, folder ), frames, say ) : { places: base.P.slice(), ...( from.volumes ? fleshOf( from.volumes, base, from.chains ) : pinsOn( base, plan.bones ) ) };
+const rolled = plan.whole ? await wholeOf( folder, plan ) : figure && rolledOf( folder, plan ), mixed = rolled ?? ( plan.mix && await mixedOf( folder, plan.mix ) );
+if ( rolled ) { plan = { ...rolled.plan, name, horns: plan.horns, build: plan.build }; say( `put together: ${ rolled.say }` ); } else if ( mixed ) { plan = { ...mixed.plan, ...planted( plan, mixed ), eye: recut( mixed.plan.eye, plan.cut ?? {} ), bones: mixed.bones, bare: { ...mixed.plan.bare, ...plan.bare }, soft: { ...mixed.plan.soft, ...plan.soft }, fine: [ ...mixed.plan.fine, ...plan.fine ?? [] ] }; say( `mixed of ${ mixed.credit.length } animals: ${ mixed.base.n } points` ); }
+const from = mixed ? {} : plan.scans[ plan.base ], file = from.file && join( folder, from.file ), base = mixed?.base ?? readBase( file, from ), frames = framesOf( plan.frames ?? ( mixed && { head: { at: [ 0, 0, 0 ], pitch: 0 } } ) ?? {} ), { pins, chains, ...pulled } = mixed ? { places: mixed.places, chains: mixed.chains } : plan.parts ? pull( base, from, plan, cutsOf( plan, folder ), frames, say ) : { places: base.P.slice(), ...( from.volumes ? fleshOf( from.volumes, base, from.chains ) : pinsOn( base, plan.bones ) ) };
 let { places } = pulled;
 if ( plan.parts ) for ( const [ part, o ] of Object.entries( offSkin( places, base.I, pins ) ) ) console.log( `${ o.most > 0.03 ? '*' : ' ' } ${ part.padEnd( 11 ) } half ${ ( o.half * 100 ).toFixed( 1 ).padStart( 4 ) }  nine tenths ${ ( o.most * 100 ).toFixed( 1 ).padStart( 4 ) }  worst ${ ( o.worst * 100 ).toFixed( 1 ).padStart( 4 ) } ( ${ o.far.toFixed( 1 ) } at ${ o.at.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) } )` );
 // limbs that the base has not: each begins on the pulled skin
