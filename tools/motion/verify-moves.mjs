@@ -529,9 +529,9 @@ const FAULTS = [
 		inertia.pass = ( was, wasRates, is, isRates, quick ) => pass( was, wasRates, is, isRates, quick * 5 );
 
 	} ), /twitches of its arms/ ],
-	[ 'going at once as the one does whom it passes to', 'man', 'run', Shoved, /the whole of it shoved/ ],
+	[ 'going at once as the one does whom it passes to', 'boy', 'merry', Shoved, /the whole of it shoved/ ],
 	[ 'turning at once as the one does whom it passes to', 'man', 'axe', Shoved, /the whole of it turned at once/ ],
-	[ 'leaving a moment for another by which it would not set off either', 'man', 'push', bodyWith( ( hands, body ) => {
+	[ 'leaving a moment for another by which it would not set off either', 'boy', 'push', bodyWith( ( hands, body ) => {
 
 		const look = body.look.bind( body );
 		body.look = ( ...a ) => {
