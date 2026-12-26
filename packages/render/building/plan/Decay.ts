@@ -61,8 +61,9 @@ export class Aging {
 
 		this.decay = { crooked: 0, lean: [ 0, 0 ], worn: 0, fallen: 0, mended: 0, ...decay };
 		this.own = ( seed * 7.31 + 3.7 ) % 997;
-		const chance = ( k: number ) => { const v = noise3( this.own + 13.7 * k, 5.3, 2.9 ); return Math.sign( v || 1 ) * Math.min( 1, 0.35 + 1.6 * Math.abs( v ) ); }, { crooked } = this.decay, { walls, posts, roofs } = house;
-		const xs = [ ...walls.flatMap( ( w ) => [ w.from, w.to, ...w.about ? [ [ 2 * w.about.at[ 0 ] - w.from[ 0 ], 0, 2 * w.about.at[ 1 ] - w.from[ 2 ] ] ] : [] ] ), ...posts.map( ( p ) => p.foot ), ...roofs.flatMap( ( r ) => r.sides.map( ( s ) => s.at ) ) ], feet = [ ...walls.map( ( w ) => w.from[ 1 ] ), ...posts.map( ( p ) => p.foot[ 1 ] ) ];
+		const chance = ( k: number ) => { const v = noise3( this.own + 13.7 * k, 5.3, 2.9 ); return Math.sign( v || 1 ) * Math.min( 1, 0.35 + 1.6 * Math.abs( v ) ); }, { crooked } = this.decay, { walls, posts, roofs, bars, floors } = house;
+		// ( of a thing without a wall, a post or a roof, a bridge let down on its chains, its beams and its deck say where it is )
+		const stands = [ ...walls.flatMap( ( w ) => [ w.from, w.to, ...w.about ? [ [ 2 * w.about.at[ 0 ] - w.from[ 0 ], 0, 2 * w.about.at[ 1 ] - w.from[ 2 ] ] ] : [] ] ), ...posts.map( ( p ) => p.foot ), ...roofs.flatMap( ( r ) => r.sides.map( ( s ) => s.at ) ) ], xs = stands.length ? stands : [ ...bars.flatMap( ( b ) => [ b.from, b.to ] ), ...floors.flatMap( ( f ) => f.corners.map( ( [ x, z ] ) => [ x, 0, z ] ) ) ], feet = [ ...walls.map( ( w ) => w.from[ 1 ] ), ...posts.map( ( p ) => p.foot[ 1 ] ) ];
 		const [ x0, x1, z0, z1 ] = [ Math.min( ...xs.map( ( p ) => p[ 0 ] ) ), Math.max( ...xs.map( ( p ) => p[ 0 ] ) ), Math.min( ...xs.map( ( p ) => p[ 2 ] ) ), Math.max( ...xs.map( ( p ) => p[ 2 ] ) ) ], room = 1.5, size = Math.max( x1 - x0, z1 - z0 );
 		this.base = feet.length ? Math.min( ...feet ) : 0;
 		this.middle = [ ( x0 + x1 ) / 2, ( z0 + z1 ) / 2 ];
