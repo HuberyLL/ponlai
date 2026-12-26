@@ -2,6 +2,7 @@
 // each cell of foam moves, how much air and stirring a breaking front holds, and where the finest ground stands dry. And how wet
 // the ground is that the water has left.
 //!use common.wgsl
+//!use tiles.wgsl
 
 struct Carry {
 	cells: vec2u,			// the foam's field
@@ -61,8 +62,9 @@ fn leans( q: vec2i, e: vec2i ) -> f32 {
 }
 
 @compute @workgroup_size( 8, 8 )
-fn main( @builtin( global_invocation_id ) id: vec3u ) {
+fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) own_place: vec3u ) {
 
+	let id = cell_of( group, own_place );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let at = id.y * P.cells.x + id.x;
@@ -118,7 +120,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	if ( h < P.dry ) {
 
 		// What the water left shines for a while, stays dark for longer.
-		wet[ at ] *= exp( - P.dt / vec2f( P.film, P.damp ) );
+		wet[ at ] *= exp( - P.dt * f32( id.z ) / vec2f( P.film, P.damp ) );
 		if ( P.spats > 0.0 ) { wet[ at ] += ( 1.0 - wet[ at ] ) * ( 1.0 - exp( - P.spats * vec2f( 0.5, 1.0 ) * f32( landed[ index( vec2i( floor( p + 0.5 ) ) ) ] >> 24u ) ) ); }
 
 		// (a splash makes ground shine too, but no water stands there)

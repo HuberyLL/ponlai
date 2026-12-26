@@ -6,6 +6,7 @@
 // struct declares them. So the shader alone says how its numbers lie, and one that is missing, or that it does not know, is an
 // error with its name in it.
 import { BUFFER, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderState, type RenderStep, type Resource } from '../light/Gpu.ts';
+import type { Tiles } from './Lively.ts';
 import type { Timing } from './Timing.ts';
 
 export type Value = number | readonly number[] | Float32Array | readonly ( readonly number[] )[];
@@ -16,6 +17,8 @@ export type Given = Readonly<Record<string, Resource | Block>>;
 /** The shaders of this folder, by file name. */
 const FILES = import.meta.glob<string>( './*.wgsl', { query: '?raw', import: 'default', eager: true } );
 
+/** A pass whose groups are counted by the GPU itself. */
+interface Told extends ComputePass { dispatchWorkgroupsIndirect( groups: GpuBuffer, at: number ): void }
 interface Field { at: number; kind: 'f' | 'u' | 'i'; count: number }
 /** `words`: every name in it that is not a member of something. */
 interface Item { text: string; name: string; what: 'function' | 'binding' | 'other'; words: Set<string> }
@@ -221,6 +224,18 @@ export class Work {
 
 	}
 
+	/** Runs a kernel over the tiles of a list ( tiles.wgsl ). */
+	over( kernel: Kernel, given: Given, { list, groups }: Tiles ): this {
+
+		const bindings = kernel.program.bound( { ...given, tiles: list }, this.put );
+		this.pass ??= this.encoder.now.beginComputePass( { label: this.label, ...this.kernels.timing?.of( kernel.name ) } );
+		kernel.step.set( this.pass, bindings );
+		( this.pass as Told ).dispatchWorkgroupsIndirect( groups, 0 );
+		if ( this.kernels.timing ) this.shut();
+		return this;
+
+	}
+
 	/** Runs a kernel of 64 to a group once for each of `count` things. */
 	each( kernel: Kernel, given: Given, count: number ): this {
 
@@ -229,12 +244,12 @@ export class Work {
 
 	}
 
-	/** Draws: the pass is open while `paint` runs. */
-	draw( descriptor: object, paint: ( pass: RenderPass, set: ( drawer: Drawer, given: Given ) => void ) => void ): this {
+	/** Draws: the pass is open while `paint` runs. `name`: what its time is kept under. */
+	draw( descriptor: object, paint: ( pass: RenderPass, set: ( drawer: Drawer, given: Given ) => void ) => void, name = this.label ): this {
 
 		// (the numbers go first: a full buffer of them would break the pass off)
 		this.shut();
-		const pass = this.encoder.now.beginRenderPass( { label: this.label, ...descriptor, ...this.kernels.timing?.of( this.label ) } );
+		const pass = this.encoder.now.beginRenderPass( { label: name, ...descriptor, ...this.kernels.timing?.of( name ) } );
 		paint( pass, ( drawer, given ) => drawer.step.set( pass, drawer.program.bound( given, this.put ) ) );
 		pass.end();
 		return this;

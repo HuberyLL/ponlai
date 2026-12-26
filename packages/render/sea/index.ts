@@ -5,6 +5,7 @@ export { type Breath, type BreathKind } from './Breath.ts';
 export { Cover, Foam, Whitecaps, type Breaking, type CoverLook, type FoamField, type FoamOptions } from './Foam.ts';
 export { Depths, type Dimming, type Heights, type NetKind, type Shade } from './Depths.ts';
 export { Flying, type FlyingLook, type MistLook } from './Flying.ts';
+export { everywhere, type Tiles } from './Lively.ts';
 export { Heaven, narrow, wide, type AirKind, type HeavenKind, type Photo } from './Heaven.ts';
 export { into, NEARER, places } from './Picture.ts';
 export { lightOf, Sea, Surface, type Parts, type Seen, type Standing, type WaterKind } from './Sea.ts';

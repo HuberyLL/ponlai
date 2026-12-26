@@ -3,6 +3,7 @@
 // on, and a fixed pattern is looked up at the place it set out from (cover.wgsl). Two such journeys are kept; each sets out anew
 // while the other is in its middle, and counts for nothing just then, so that no one sees it happen.
 //!use common.wgsl
+//!use tiles.wgsl
 
 struct Grain {
 	cells: vec2u,
@@ -27,8 +28,9 @@ fn index( q: vec2i ) -> u32 {
 }
 
 @compute @workgroup_size( 8, 8 )
-fn main( @builtin( global_invocation_id ) id: vec3u ) {
+fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) own_place: vec3u ) {
 
+	let id = cell_of( group, own_place );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
@@ -69,6 +71,10 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	g = select( last[ index( q ) ], g / max( wet, 1e-4 ), wet > 0.001 ) + vec4f( u, u ) * P.dt;
 
 	let at = fract( P.time / P.anew + vec2f( 0.0, 0.5 ) );
+
+	// (where nothing was to be done for a while the journeys were not told: as far as the water there would have come as it runs now)
+	if ( id.z > 1u ) { g = P.anew * vec4f( u * at.x, u * at.y ); }
+
 	if ( at.x < P.dt / P.anew ) { g = vec4f( 0.0, 0.0, g.zw ); }
 	if ( at.y < P.dt / P.anew ) { g = vec4f( g.xy, 0.0, 0.0 ); }
 	next[ index( q ) ] = g;

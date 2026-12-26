@@ -12,6 +12,7 @@
 // So are the lumps of water that tumbles in a brook: it stands higher by as much air as it holds, here more and there less, and what it holds runs in strands.
 //!use common.wgsl
 //!use domes.wgsl
+//!use tiles.wgsl
 
 struct Lay {
 	cells: vec2u,
@@ -98,9 +99,31 @@ fn lumps_at( y: vec2f, seed: u32 ) -> vec2f {
 
 }
 
-@compute @workgroup_size( 8, 8 )
-fn main( @builtin( global_invocation_id ) id: vec3u ) {
+// Whether any foam lies so near that a frayed edge of it may reach this far.
+fn near_by( q: vec2u ) -> bool {
 
+	let r = max( 0.9 * P.ragged / P.cell, 1.0 );
+	var sum = 0.0;
+
+	for ( var v = - 2; v <= 2; v ++ ) {
+
+		for ( var u = - 2; u <= 2; u ++ ) {
+
+			let p = clamp( vec2i( q ) + vec2i( round( r * vec2f( f32( u ), f32( v ) ) ) ), vec2i( 0 ), vec2i( P.cells ) - 1 );
+			sum += state[ u32( p.y ) * P.cells.x + u32( p.x ) ].x;
+
+		}
+
+	}
+
+	return sum > 0.0;
+
+}
+
+@compute @workgroup_size( 8, 8 )
+fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) own_place: vec3u ) {
+
+	let id = cell_of( group, own_place );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let s = state[ id.y * P.cells.x + id.x ];
@@ -109,7 +132,7 @@ fn main( @builtin( global_invocation_id ) id: vec3u ) {
 	var air = s.y;
 	var heap = 0.0;
 
-	if ( P.grainy > 0.0 ) {
+	if ( P.grainy > 0.0 && ( t + air > 0.0 || near_by( id.xy ) ) ) {
 
 		let x = P.corner + ( vec2f( id.xy ) + 0.5 ) * P.cell;
 		let way = ways[ id.y * P.cells.x + id.x ];

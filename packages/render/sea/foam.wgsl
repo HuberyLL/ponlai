@@ -6,6 +6,7 @@
 // a breadth; where it is thin it bursts first, so a thread keeps a clean edge and at last falls into dots. Bubbles of many sizes
 // make some spots weaker than others: a fourth value, the weakness, rides with the foam, and there it opens first.
 //!use common.wgsl
+//!use tiles.wgsl
 
 struct Foam {
 	cells: vec2u,
@@ -34,9 +35,11 @@ struct Foam {
 	filmy: f32,			// how much is left of the smallest boils' strength in water too shallow even for them
 	slip: f32,			// how much faster than a film the foam on it runs: the ground holds back the water that is near it
 	drags: f32,			// how much air a sheet of water holds, in its own depths, once it is stirred harder than its weight can keep it whole
-	since: f32,			// how long before the step's end this part of it is, s: what is here at the end was that much upstream
 	sheds: f32,			// 1: water that comes off bare ground is new and brings no foam, and none is thrown up there; 0: it holds what the water beside it holds, as the film does that runs back down a beach
 	rides: f32,			// how long a journey of the water is told of ( grain.wgsl ), s
+	from_: u32,			// where the layer lies before and after a part of a step: in the first or the second half of `layers`, or ( 2 ) in the state itself
+	into_: u32,
+	step: u32,			// this step's number, from 1 on
 	band: array<vec4f, 4>,	// the boils by size, the largest first: the side of a tile, the size in its middle, its share of the strength, how much longer they are than broad
 };
 
@@ -51,9 +54,14 @@ struct Foam {
 @group( 0 ) @binding( 8 ) var<storage, read> ways: array<vec4f>;			// how far the water has come, twice ( grain.wgsl )
 @group( 0 ) @binding( 9 ) var<storage, read_write> heads: array<f32>;		// how high the whirls hold the surface, metres
 
+@group( 0 ) @binding( 10 ) var<storage, read_write> layers: array<f32>;	// the layer alone, before and after a part of a step
+@group( 0 ) @binding( 11 ) var<storage, read_write> state: array<vec4f>;	// as `last`, for what changes the layer in its place
+@group( 0 ) @binding( 12 ) var<storage, read_write> alive: array<atomic<u32>>;	// the last step in which there was foam or air in each tile ( lively.wgsl )
+
 const BOILS: u32 = 512u;
 const BANDS: u32 = 4u;
 const THIN = vec2f( 0.08, 0.35 );
+const NOTHING = 1e-4;			// a layer thinner than this, in `full`, is none
 const FILM = 0.01;				// no film counts as thinner than this, m
 
 fn at( q: vec2i ) -> vec4f {
@@ -176,15 +184,27 @@ fn ahead_at( q: vec2i, d: vec2i ) -> vec2f {
 
 // The boils change slowly, so what they do on each side of a cell is worked out once for all parts of a step.
 @compute @workgroup_size( 8, 8 )
-fn sweep( @builtin( global_invocation_id ) id: vec3u ) {
+fn sweep( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) own_place: vec3u ) {
 
+	let id = cell_of( group, own_place );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
+	let own = at( q );
+	let right = at( q + vec2i( 1, 0 ) );
+	let up = at( q + vec2i( 0, 1 ) );
+
+	// (where no foam is nothing is to be moved)
+	if ( own.x + right.x + up.x <= 0.0 ) {
+
+		sides[ id.y * P.cells.x + id.x ] = vec2f( 0.0 );
+		return;
+
+	}
+
 	let x = P.corner + ( vec2f( q ) + 0.5 ) * P.cell;
 	let h = depth_at( q );
-	let stir = at( q ).z;
-	let stirred = P.boil * sqrt( max( 0.5 * ( vec2f( stir ) + vec2f( at( q + vec2i( 1, 0 ) ).z, at( q + vec2i( 0, 1 ) ).z ) ), vec2f( 0.0 ) ) );
+	let stirred = P.boil * sqrt( max( 0.5 * ( vec2f( own.z ) + vec2f( right.z, up.z ) ), vec2f( 0.0 ) ) );
 	var u = vec2f( 0.0 );
 
 	// Fast water passes several of the smallest boils in a step, and feels them all: were it moved by the last alone, what it carries
@@ -213,31 +233,58 @@ fn side_at( q: vec2i ) -> vec2f {
 
 }
 
-// How much of the layer the boils bring across the side between a cell and the next one along `d`, at the speed `u`.
-fn across( q: vec2i, d: vec2i, u: f32 ) -> f32 {
+fn layer_at( q: vec2i ) -> f32 {
 
-	let a = at( q );
-	let b = at( q + d );
+	if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( P.cells ) ) ) { return 0.0; }
+	let i = u32( q.y ) * P.cells.x + u32( q.x );
+	if ( P.from_ > 1u ) { return state[ i ].x; }
+	return layers[ P.from_ * P.cells.x * P.cells.y + i ];
+
+}
+
+// How much of the layer the boils bring across the side between a cell and the next one, at the speed `u`: `f`, that of the two cells before that side, and of the two behind it.
+fn across( f: vec4f, u: f32 ) -> f32 {
+
 	let c = u * P.dt / P.cell;
-	var f: f32;
-
-	if ( u > 0.0 ) {
-
-		f = a.x + 0.5 * ( 1.0 - c ) * limited( a.x - at( q - d ).x, b.x - a.x );
-
-	} else {
-
-		f = b.x - 0.5 * ( 1.0 + c ) * limited( at( q + 2 * d ).x - b.x, b.x - a.x );
-
-	}
+	let jump = f.z - f.y;
+	let brought = select( f.z - 0.5 * ( 1.0 + c ) * limited( f.w - f.z, jump ), f.y + 0.5 * ( 1.0 - c ) * limited( f.y - f.x, jump ), u > 0.0 );
 
 	// Pressed together, bubbles push back.
-	let over = max( 0.5 * ( a.x + b.x ) / P.full - 1.0, 0.0 );
-	let push = min( P.press * over, 0.2 * P.cell * P.cell / P.dt ) * ( b.x - a.x ) / P.cell;
+	let over = max( 0.5 * ( f.y + f.z ) / P.full - 1.0, 0.0 );
+	let push = min( P.press * over, 0.2 * P.cell * P.cell / P.dt ) * jump / P.cell;
 
 	// No cell can give more than it holds, whichever of its four sides asks.
 	let most = 0.24 * P.cell / P.dt;
-	return clamp( u * f - push, - most * b.x, most * a.x );
+	return clamp( u * brought - push, - most * f.z, most * f.y );
+
+}
+
+// The boils move the layer: one part of a step, for they cannot bring it farther than a quarter of a cell in one. Nothing but the layer changes so fast, so it goes through the parts by itself.
+@compute @workgroup_size( 8, 8 )
+fn nudge( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) own_place: vec3u ) {
+
+	let id = cell_of( group, own_place );
+	if ( any( id.xy >= P.cells ) ) { return; }
+
+	let q = vec2i( id.xy );
+	let r = vec2i( 1, 0 );
+	let t = vec2i( 0, 1 );
+	let own = layer_at( q );
+	let x = vec4f( layer_at( q - 2 * r ), layer_at( q - r ), layer_at( q + r ), layer_at( q + 2 * r ) );
+	let y = vec4f( layer_at( q - 2 * t ), layer_at( q - t ), layer_at( q + t ), layer_at( q + 2 * t ) );
+	var new_ = own;
+
+	if ( own + x.y + x.z + y.y + y.z > 0.0 ) {
+
+		let ahead = side_at( q );
+		let behind = vec2f( side_at( q - r ).x, side_at( q - t ).y );
+		let gone = across( vec4f( x.y, own, x.zw ), ahead.x ) - across( vec4f( x.xy, own, x.z ), behind.x ) + across( vec4f( y.y, own, y.zw ), ahead.y ) - across( vec4f( y.xy, own, y.z ), behind.y );
+		new_ = max( own - P.dt / P.cell * gone, 0.0 );
+
+	}
+
+	let i = id.y * P.cells.x + id.x;
+	if ( P.into_ > 1u ) { state[ i ].x = new_; } else { layers[ P.into_ * P.cells.x * P.cells.y + i ] = new_; }
 
 }
 
@@ -279,8 +326,9 @@ fn curve( f: f32 ) -> vec4f {
 // same again and again, and print it down a wet rock like the rungs of a ladder. Under a wall that water runs down for ever even that
 // is too much: the last cell would hand on its foam in every step and keep it, a spring of foam that nothing makes ( `sheds` ).
 @compute @workgroup_size( 8, 8 )
-fn drift( @builtin( global_invocation_id ) id: vec3u ) {
+fn drift( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) own_place: vec3u ) {
 
+	let id = cell_of( group, own_place );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
@@ -379,49 +427,76 @@ fn weakness( p: vec2f ) -> f32 {
 
 }
 
-@compute @workgroup_size( 8, 8 )
-fn main( @builtin( global_invocation_id ) id: vec3u ) {
+fn tile_of( q: vec2u ) -> u32 { return q.y / 8u * ( ( P.cells.x + 7u ) / 8u ) + q.x / 8u; }
 
+// What becomes of it in a step: air comes up and is foam, the stirring dies, the layer bursts.
+@compute @workgroup_size( 8, 8 )
+fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) own_place: vec3u ) {
+
+	let id = cell_of( group, own_place );
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let q = vec2i( id.xy );
+	let i = id.y * P.cells.x + id.x;
 	let w = flow_at( q );
 	var s = at( q );
-	let r = vec2i( 1, 0 );
-	let t = vec2i( 0, 1 );
-	let ahead = side_at( q );
-	let behind = vec2f( side_at( q - r ).x, side_at( q - t ).y );
-	s.x = max( s.x - P.dt / P.cell * ( across( q, r, ahead.x ) - across( q - r, r, behind.x ) + across( q, t, ahead.y ) - across( q - t, t, behind.y ) ), 0.0 );
 
-	if ( w.z < 0.0 ) {
+	// (most of the water has no foam and will get none; what weak spots it would have nobody sees)
+	if ( all( s.xyz <= vec3f( 0.0 ) ) && all( w.zw <= vec2f( 0.0 ) ) ) {
 
-		// Bare ground: the film is drunk, the bubbles in it burst, and the foam sinks and dries. Not at once: a thin film comes and goes.
-		next[ id.y * P.cells.x + id.x ] = s * exp( - P.dt / vec4f( 3.0, 0.1, 0.1, 1e9 ) );
+		next[ i ] = vec4f( 0.0, 0.0, 0.0, s.w );
 		return;
 
 	}
 
+	if ( w.z < 0.0 ) {
+
+		// Bare ground: the film is drunk, the bubbles in it burst, and the foam sinks and dries. Not at once: a thin film comes and goes.
+		s = told( s * exp( - P.dt / vec4f( 3.0, 0.1, 0.1, 1e9 ) ) );
+		next[ i ] = s;
+		if ( s.x + s.y > 0.0 ) { atomicStore( &alive[ tile_of( id.xy ) ], P.step ); }
+		return;
+
+	}
+
+	// (what breaks here goes on giving air all through the step, while that comes up)
+	let old = s.y;
 	s.y = max( s.y, w.z );
 	let fades = 1.0 + 0.5 * P.calm * sqrt( s.z ) * P.dt;
 	s.z = max( s.z / ( fades * fades ), w.w );
 	let h = depth_at( q );
 	s.y = max( s.y, P.drags * h * smoothstep( 0.05, 0.15, s.z / ( G * ( h + FILM ) ) ) );
-	let up = s.y * ( 1.0 - exp( - P.rise * P.dt ) );
-	s.y -= up;
+	let up = s.y * select( 1.0 - exp( - P.rise * P.dt ), P.rise * P.dt, s.y > old );
+	s.y -= min( up, s.y );
 	let made = P.yields * up;
 	s.x += made;
 
-	// New foam brings its own weak spots; those of old foam ride along and are slowly made anew.
-	let x = P.corner + ( vec2f( q ) + 0.5 ) * P.cell - w.xy * P.since;
-	let own = weakness( vec2f( q ) - 0.5 * ( ahead + behind ) * P.dt / P.cell );
-	let fresh = 0.5 + 0.42 * noise2( x / P.grain + 7.3 * P.time, 41u ) + 0.25 * noise2( x / P.grain * 2.1 - 5.1 * P.time, 42u );
-	s.w = mix( own, clamp( fresh, 0.0, 1.0 ), 1.0 - exp( - P.dt * 0.12 - 6.0 * made / P.full ) );
+	if ( s.x > 0.0 ) {
 
-	// A layer bursts from the top; where little of it is left, the films between the bubbles have drained.
-	let f = s.x / P.full;
-	let soon = mix( 1.0, 0.25 + P.weak * s.w * s.w * s.w, min( P.weak, 1.0 ) );
-	s.x = max( s.x - P.dt * P.burst * soon * P.full * ( f + P.thin * f / ( 1.0 + 30.0 * f * f ) ), 0.0 );
-	next[ id.y * P.cells.x + id.x ] = s;
+		// New foam brings its own weak spots; those of old foam ride along and are slowly made anew.
+		let x = P.corner + ( vec2f( q ) + 0.5 ) * P.cell;
+		let moved = side_at( q ) + vec2f( side_at( q - vec2i( 1, 0 ) ).x, side_at( q - vec2i( 0, 1 ) ).y );
+		let own = weakness( vec2f( q ) - 0.5 * moved * P.dt / P.cell );
+		let fresh = 0.5 + 0.42 * noise2( x / P.grain + 7.3 * P.time, 41u ) + 0.25 * noise2( x / P.grain * 2.1 - 5.1 * P.time, 42u );
+		s.w = mix( own, clamp( fresh, 0.0, 1.0 ), 1.0 - exp( - P.dt * 0.12 - 6.0 * made / P.full ) );
+
+		// A layer bursts from the top; where little of it is left, the films between the bubbles have drained.
+		let f = s.x / P.full;
+		let soon = mix( 1.0, 0.25 + P.weak * s.w * s.w * s.w, min( P.weak, 1.0 ) );
+		s.x *= exp( - P.dt * P.burst * soon * ( 1.0 + P.thin / ( 1.0 + 30.0 * f * f ) ) );
+
+	}
+
+	s = told( s );
+	next[ i ] = s;
+	if ( s.x + s.y > 0.0 ) { atomicStore( &alive[ tile_of( id.xy ) ], P.step ); }
+
+}
+
+// Too little to be seen is nothing: so the water that has none is known at once.
+fn told( s: vec4f ) -> vec4f {
+
+	return vec4f( select( vec3f( 0.0 ), s.xyz, s.xyz > vec3f( NOTHING * P.full, NOTHING * P.full, 1e-6 ) ), s.w );
 
 }
 

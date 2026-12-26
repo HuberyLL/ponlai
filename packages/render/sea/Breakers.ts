@@ -96,7 +96,8 @@ export class Breakers implements Coast {
 		this.shore = new Shore( kernels, waves, shore );
 		const { falls } = this.shore;
 		this.drops = falls?.drops;
-		this.foam = new Foam( kernels, foam );
+		// (small waves run over all of the water, and with falls it comes down where no front is)
+		this.foam = new Foam( kernels, { ...foam, lively: ripples || falls ? undefined : FOAM_STEPS * this.shore.dt } );
 		this.foam.deep.destroy();
 		this.foam.deep = kit.buffer( 'foam depth', n * 8 );
 		this.foam.before = kit.buffer( 'foam depth before', n * 8 );
@@ -198,7 +199,7 @@ export class Breakers implements Coast {
 		shore.step( work, FOAM_STEPS ).level( work, 6 );
 		const { cells, cell, corner, front, bed, flat: water, time } = shore;
 		[ foam.deep, foam.before ] = [ foam.before, foam.deep ];
-		work.run( kernels.kernel( 'carry.wgsl' ), { P: { cells: foam.cells, cell: foam.cell, corner: foam.corner, from_cells: cells, from_cell: cell, from_corner: corner, time, dt, apart: shore.falls ? APART : 0, ...this.carry }, water, front, ground, flow: foam.flow, wet, deep: foam.deep, landed, boil: shore.falls?.boil ?? this.unmoved }, foam.cells[ 0 ] / 8, foam.cells[ 1 ] / 8 );
+		work.over( kernels.kernel( 'carry.wgsl' ), { P: { cells: foam.cells, cell: foam.cell, corner: foam.corner, from_cells: cells, from_cell: cell, from_corner: corner, time, dt, apart: shore.falls ? APART : 0, ...this.carry }, water, front, ground, flow: foam.flow, wet, deep: foam.deep, landed, boil: shore.falls?.boil ?? this.unmoved }, foam.rouse( work, { water, front, landed, cells, cell, corner, runs: 2.2 * Number( this.carry.ragged ) } ) );
 		const bodies = this.bodies?.( time ), P: Block = { cells: foam.cells, cell: foam.cell, corner: foam.corner, time, count: bodies?.length ?? 0, body: Array.from( { length: 8 }, ( _, i ) => {
 
 			const { at, way, long, wide, draft, jet, air, stir, bow, seed } = bodies?.[ i ] ?? NOBODY;

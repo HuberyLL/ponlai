@@ -93,8 +93,8 @@ export class Surf {
 	lay( work: Work ): this {
 
 		const { kernels, coast: { foam, wet, bubbles, silt, cells }, look, rings, strewn, ringed } = this;
-		this.cover.lay( work );
-		work.run( kernels.kernel( 'wet.wgsl' ), { P: { cells: foam.cells }, wet, into: level( this.wet, 0, '2d' ) }, foam.cells[ 0 ] / 8, foam.cells[ 1 ] / 8 );
+		const [ changed ] = this.cover.lay( work );
+		work.over( kernels.kernel( 'wet.wgsl' ), { P: { cells: foam.cells }, wet, into: level( this.wet, 0, '2d' ) }, changed );
 		this.halve( work, this.wet, this.cover.levels );
 		if ( rings && strewn && bubbles && look.crumbs ) {
 

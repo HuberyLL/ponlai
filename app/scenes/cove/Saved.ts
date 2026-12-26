@@ -1,7 +1,7 @@
 // A shore at a moment that the lab has worked out and kept (its state.py): the very water of the pictures that Blender took, so that
 // what differs in ours can only come from how it is drawn.
 import { BUFFER, type GpuBuffer } from '../../../packages/render/light/Gpu.ts';
-import { pour, Waves, WEATHERS, type Coast, type FoamField, type Kernels } from '../../../packages/render/sea/index.ts';
+import { everywhere, pour, Waves, WEATHERS, type Coast, type FoamField, type Kernels, type Tiles } from '../../../packages/render/sea/index.ts';
 
 type Pair = [ number, number ];
 interface CoastFile {
@@ -34,7 +34,7 @@ export class Saved implements Coast {
 	/** the drops in the air (spray.wgsl) */
 	readonly drops?: { list: GpuBuffer; count: number };
 
-	private constructor( { time, foam_time, ride, shore, field, foam, rides, bubbles }: CoastFile, readonly waves: Waves, private readonly parts: ReadonlyMap<string, GpuBuffer>, private readonly none: GpuBuffer ) {
+	private constructor( { time, foam_time, ride, shore, field, foam, rides, bubbles }: CoastFile, readonly waves: Waves, private readonly parts: ReadonlyMap<string, GpuBuffer>, private readonly all: Tiles, private readonly none: GpuBuffer ) {
 
 		const part = ( name: string ) => {
 
@@ -48,7 +48,7 @@ export class Saved implements Coast {
 		( { corner: this.corner, cells: this.cells, cell: this.cell, sides: this.sides } = shore );
 		this.water = part( 'water' );
 		this.wet = part( 'wet' );
-		this.foam = { ...field, fades: 1, look: { full: foam.full }, boils: { rides }, time: foam_time, state: part( 'foam' ), ways: parts.get( 'ways' ) ?? none };
+		this.foam = { ...field, fades: 1, look: { full: foam.full }, boils: { rides }, time: foam_time, state: part( 'foam' ), ways: parts.get( 'ways' ) ?? none, steps: 0, changed: () => all };
 		this.silt = parts.get( 'silt' );
 		if ( bubbles && parts.has( 'bubbles' ) ) this.bubbles = { list: part( 'bubbles' ), count: bubbles.count, seed: bubbles.seed };
 		const drops = parts.get( 'drops' );
@@ -69,7 +69,7 @@ export class Saved implements Coast {
 
 		}
 		const { depth, cut, ...weather } = file.waves, waves = await Waves.draw( kernels, { weather: { ...WEATHERS.trade, ...weather }, seed: 5, depth, cut } );
-		return new Saved( file, waves, parts, kit.buffer( 'no ways', 16 ) );
+		return new Saved( file, waves, parts, everywhere( kernels, file.field.cells ), kit.buffer( 'no ways', 16 ) );
 
 	}
 
@@ -77,6 +77,8 @@ export class Saved implements Coast {
 
 		for ( const buffer of this.parts.values() ) buffer.destroy();
 		this.none.destroy();
+		this.all.list.destroy();
+		this.all.groups.destroy();
 
 	}
 

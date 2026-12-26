@@ -4,7 +4,7 @@
 // asks `window.__COVE__.shoot( job )` for pictures, which go back to the same server as raw light. Nothing of the old sea is loaded.
 import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Kit, type Device } from '../../../packages/render/light/Gpu.ts';
-import { ALL, Breakers, Depths, Flying, Heaven, Kernels, lawn, lightOf, narrow, pour, Sea, Sheet, Surf, Timing, View, Waves, Whitecaps, type Heights, type Parts, type Photo, type Vec } from '../../../packages/render/sea/index.ts';
+import { ALL, Breakers, Depths, Flying, Heaven, Kernels, lawn, lightOf, narrow, pour, Sea, Sheet, Surf, Timing, View, Waves, Whitecaps, type FanOptions, type Heights, type Parts, type Photo, type Vec } from '../../../packages/render/sea/index.ts';
 import { gpuDevice } from '../../../packages/render/three/Backend.ts';
 import { grow, runs } from './coasts.ts';
 import { Bed, Ground, Relief } from './Ground.ts';
@@ -33,8 +33,10 @@ export interface Job {
 	/** so many pictures, one every `each` seconds: `name`/000 and so on */
 	frames?: number;
 	each?: number;
-	/** tells how long each step kept the GPU, of all pictures but the first ( Timing.ts ) */
+	/** tells how long each step kept the GPU, of all pictures but the first, if there are more ( Timing.ts ) */
 	timed?: boolean;
+	/** other numbers for the grid of the water than the shot's own, where that is a fan */
+	grid?: FanOptions;
 }
 interface SkyFile { elevation: number; u: number; sun: Vec; sky: Vec; width: number; height: number }
 
@@ -91,7 +93,7 @@ export async function startCove( address: string ): Promise<void> {
 	/** Points for the water over a ground, one for each of its cells. */
 	const overOf = ( { corner, cell, cells: [ columns, rows ] }: Bed ) => new Sheet( kernels, lawn( [ corner[ 0 ] + cell / 2, corner[ 1 ] + cell / 2 ], columns, rows, cell, true ) );
 
-	async function shoot( { name, shot: which, scale = 1, passes = 64, facets = 4, parts, sun = 1, run = false, till, frames = 1, each = 1 / 12, timed = false }: Job ): Promise<Record<string, unknown>> {
+	async function shoot( { name, shot: which, scale = 1, passes = 64, facets = 4, parts, sun = 1, run = false, till, frames = 1, each = 1 / 12, timed = false, grid }: Job ): Promise<Record<string, unknown>> {
 
 		const shot = SHOTS[ which ], t0 = now();
 		if ( ! shot ) throw new Error( `cove: there is no shot ${ which }; there are ${ Object.keys( SHOTS ).join( ', ' ) }` );
@@ -102,7 +104,7 @@ export async function startCove( address: string ): Promise<void> {
 		const coast = 'shore' in shot.sea ? run || runs( shot.sea.shore ) ? await grow( kernels, address, shot.sea.shore, till ) : await Saved.load( kernels, address, shot.sea.shore ) : undefined, waves = 'waves' in shot.sea ? await Waves.draw( kernels, shot.sea.waves ) : coast!.waves, from = 'time' in shot.sea ? shot.sea.time : coast!.time;
 		if ( frames > 1 && coast instanceof Saved ) throw new Error( 'cove: a shore as it was kept does not move; let it `run`' );
 		const whitecaps = shot.whitecaps && new Whitecaps( kernels, waves, view, from, shot.whitecaps ), surf = coast && 'look' in shot.sea ? new Surf( kernels, coast, shot.sea.look ) : undefined;
-		const tall = 4 * Math.sqrt( waves.height.reduce( ( a, b ) => a + b ) ), bed = shot.bed && await bedOf( shot.bed.name ), sheet = new Sheet( kernels, 'step' in shot.grid ? view.lawn( shot.grid.step, { margin: 0.03 } ) : view.fan( { crest: tall, ...shot.grid } ) ), over = bed && overOf( bed ), depths = new Depths( kernels, heaven, shot.water, deep, { ground: bed, ...shot.bed } );
+		const tall = 4 * Math.sqrt( waves.height.reduce( ( a, b ) => a + b ) ), bed = shot.bed && await bedOf( shot.bed.name ), sheet = new Sheet( kernels, 'step' in shot.grid ? view.lawn( shot.grid.step, { margin: 0.03 } ) : view.fan( { crest: tall, ...shot.grid, ...grid } ) ), over = bed && overOf( bed ), depths = new Depths( kernels, heaven, shot.water, deep, { ground: bed, ...shot.bed } );
 		const { stones } = shot, stood = stones && new Stones( kernels, 0, await Promise.all( Object.entries( stones ).map( async ( [ stone, copies ] ) => ( { stone: await stoneOf( stone ), copies } ) ) ) );
 		const flying = coast?.drops && 'shore' in shot.sea && shot.sea.flying ? new Flying( kernels, heaven, coast.drops, shot.sea.flying ) : undefined, mist = parts?.mist === false ? undefined : flying?.shading, lit = bed && new Relief( kernels, bed, heaven, shot.water, deep );
 		const shade = shot.shaded ? stood?.shade( heaven, shot.shaded ) : surf && lit?.shade, told: Record<string, unknown>[] = [], first = kernels.work( 'the light by depth' );
@@ -115,7 +117,7 @@ export async function startCove( address: string ): Promise<void> {
 		for ( let frame = 0; frame < frames; frame ++ ) {
 
 			const time = from + frame * each;
-			if ( timed && frame === 1 ) kernels.timing = new Timing( device );
+			if ( timed && frame === Math.min( frames - 1, 1 ) ) kernels.timing = new Timing( device );
 			if ( frame > 0 && coast instanceof Breakers ) await coast.go( each );
 			if ( whitecaps ) await whitecaps.go( time );
 			waves.at( time );
