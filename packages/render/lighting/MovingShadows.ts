@@ -298,7 +298,8 @@ export class MovingShadows {
 			const t = ( y: number ) => ( y - _o.y ) / _ray.y;
 			const ts = t( low ), tp = t( high );
 			const ta = Math.max( Math.min( ts, tp ), 0 ), tb = Math.min( Math.max( ts, tp ), FAR );
-			if ( ! ( tb > ta ) ) continue;
+			// (over level ground, `low` and `high` one height, both are the same point)
+			if ( ! ( tb >= ta ) ) continue;
 			fitter.add( _p.copy( _o ).addScaledVector( _ray, ta ) );
 			fitter.add( _p.copy( _o ).addScaledVector( _ray, tb ) );
 			// the view's near edge: where its bottom rows reach the ground first
