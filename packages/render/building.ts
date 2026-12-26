@@ -32,6 +32,8 @@ export { type Area, type Spot, boundsOf, crossingsAt, lessBy, linesOver, oblongs
 export { type Storey, balconyOn, blockOf, curtained, gridOf, gridOutline, insetBy, loggiasOn, pitchedOver, portalsOf, sideOf, stepsTo } from './building/plan/Blocks.ts';
 export { inEach, like, walledIn } from './building/plan/Boxes.ts';
 export { type Weathering, buttress, flying } from './building/plan/Buttress.ts';
+export { type Head, type Opens, type Roofing, type Storey as CarriedStorey, box, carried, evenly, headed, moveOut } from './building/plan/Carried.ts';
+export { arcade, bridge, postedHall, roofed, sails, wheel } from './building/plan/Works.ts';
 export { type Pattern, type Stick, framedWall } from './building/plan/Framing.ts';
 export { type Corbel, crenelled, lengthOf, machicolated, onOutline } from './building/plan/Corbels.ts';
 export { type Hole, type Outline, type Stretch, type WallFace, alongRun, battled, cornersOf, courseOf, endOf, facesOf, headAt, headsOf, joined, longOf, outlinesAt, roundRun, slabsOf } from './building/plan/Courses.ts';

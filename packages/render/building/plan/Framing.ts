@@ -30,8 +30,10 @@ export interface Pattern {
 	braces?: { ends?: Brace; between?: ReadonlyArray<Brace | null> };
 	/** in the fields under the lowest rail, or under a window */
 	low?: Brace;
+	/** what stands in the lowest fields stands in every one */
+	all?: boolean;
 	/** the same above the wall's head, in a gable; if not said, as below */
-	gable?: Partial<Pick<Pattern, 'apart' | 'rails' | 'through' | 'braces' | 'low'>> & { every?: number };
+	gable?: Partial<Pick<Pattern, 'apart' | 'rails' | 'through' | 'braces' | 'low' | 'all'>> & { every?: number };
 }
 /** A piece of the frame, by the middle line of its face. `bow`: how far its middle lies off that, to the left of the way it goes. */
 export interface Stick { as: 'sill' | 'plate' | 'post' | 'stud' | 'rail' | 'brace' | 'rafter'; from: Point; to: Point; wide: number; bow?: number }
@@ -132,7 +134,7 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 			fields.push( line );
 			const whole = line.length === 4 && Math.abs( line[ 2 ][ 1 ] - y1 ) < 0.02 && b - a > 0.3, w = p.brace;
 			const crossed = great.some( ( [ u, v, o, t ] ) => u < b - 0.05 && v > a + 0.05 && o < y1 - 0.05 && t > y0 + 0.05 );
-			if ( ! whole || crossed || ! p.low || k && ! ( gap && y1 < gap.foot ) || p.low !== 'cross' && p.low !== 'lozenge' || y1 - y0 > 1.6 ) continue;
+			if ( ! whole || crossed || ! p.low || k && ! p.all && ! ( gap && y1 < gap.foot ) || p.low !== 'cross' && p.low !== 'lozenge' || y1 - y0 > 1.6 ) continue;
 			if ( p.low === 'cross' ) for ( const [ s, e ] of [ [ a, b ], [ b, a ] ] ) put( 'brace', [ s, y0 ], [ e, y1 ], w, 0.0001 );
 			else { const cx = ( a + b ) / 2, cy = ( y0 + y1 ) / 2; for ( const [ s, t, e, f ] of [ [ a, cy, cx, y1 ], [ cx, y1, b, cy ], [ b, cy, cx, y0 ], [ cx, y0, a, cy ] ] ) put( 'brace', [ s, t ], [ e, f ], 0.8 * w ); }
 
