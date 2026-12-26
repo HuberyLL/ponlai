@@ -111,6 +111,20 @@ export const timber = ( s: Structure, name: string, one: CoatedTimber, variants:
 	return s.kind( name, whole.size, variants, ( mesh, own ) => growTimber( mesh, whole, own ), n );
 
 };
+/** A board whose ends are sawn aslant: `x0`, `x1` where they lie along its middle, from the end of its `long`; `k0`, `k1` how far on for each metre across it. */
+export const aslant = ( s: Structure, name: string, one: CoatedTimber, long: number, x0: number, x1: number, k0: number, k1: number ) => {
+
+	const { coat, size: [ , t, w ] } = one, size: Vec = [ long, t, w ], cut = [ long, x0, x1, k0, k1 ].map( ( v ) => Math.round( v * 1000 ) / 1000 );
+	return s.kind( `${ name } aslant`, [ t, w, ...cut ], 1, ( mesh, own ) => {
+
+		if ( coat ) growCarved( mesh, { ...coat, form: { kind: 'box', size } }, own );
+		else growTimber( mesh, { ...seenBy( s, one ), size }, own );
+		// ( what lies beyond the cut is pushed back onto it )
+		for ( const { position, count } of mesh.surfaces.values() ) for ( let i = 0; i < count; i ++ ) { const x = position.get( 3 * i ) + long / 2, z = - position.get( 3 * i + 2 ); position.slice( 3 * i, 3 * i + 1 )[ 0 ] = Math.max( x0 + k0 * z, Math.min( x1 + k1 * z, x ) ) - long / 2; }
+
+	}, one );
+
+};
 export const sheet = ( s: Structure, name: string, n: ThinSheet, variants: number, size: readonly [ number, number ], laid: Laid, hole?: ( u: number, v: number ) => number ) => s.kind( name, [ ...size ], variants, ( mesh, own ) => growSheet( mesh, n, size, laid, own, hole ) );
 
 /** A plane to lay things on: a place of it, the way along it, the way up it and the way out of it. */

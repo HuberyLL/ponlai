@@ -19,6 +19,8 @@ export interface Sheet extends Face {
 	thick: number;
 	/** a face that lies on something, closed behind all the same: its border goes straight back so far, metres, and a plain back shuts it */
 	back?: number;
+	/** nothing shuts it behind its border: for a sheet with openings one looks through, or an outline that goes in at a corner */
+	unshut?: boolean;
 	/** how far it is bent, dented and wrinkled off its form: over what length along it and across it, and how high, metres */
 	waves: readonly { long: number; wide: number; high: number }[];
 	/** metres between two points of its mesh along it, where that may be more than across it ( `fine` ) */
@@ -130,7 +132,7 @@ export function growSheet( mesh: GrownMesh, n: Sheet, [ long, wide ]: readonly [
 			const a = where( p, 0 ), b = where( q, 0 ), c = where( q, n.back ), d = where( p, n.back ), ex = b[ 0 ] - a[ 0 ], ey = b[ 1 ] - a[ 1 ], ez = b[ 2 ] - a[ 2 ];
 			const x = ez * Y - ey * Z, y = ex * Z - ez * X, z = ey * X - ex * Y, e = Math.hypot( x, y, z ) || 1;
 			faces.push( add( ...a, x / e, y / e, z / e, p ), add( ...b, x / e, y / e, z / e, q ), add( ...c, x / e, y / e, z / e, q ), add( ...d, x / e, y / e, z / e, p ) );
-			faces.push( add( ...d, - X, - Y, - Z, p ), add( ...c, - X, - Y, - Z, q ), centre, centre );
+			if ( ! n.unshut ) faces.push( add( ...d, - X, - Y, - Z, p ), add( ...c, - X, - Y, - Z, q ), centre, centre );
 
 		}
 

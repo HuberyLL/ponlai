@@ -46,8 +46,8 @@ export const RAILS = {
 /** What a landing is made of, to go with each. */
 export const LANDINGS = {
 	cast: { slab: { look: CAST_GREY, wear: { worn: 0.5, dust: 0.4 } } }, faced: { slab: { look: CAST_GREY }, cover: TILED.floor, under: PLASTER }, red: { slab: { look: CAST_GREY }, cover: TILED.redfloor, under: PLASTER },
-	plate: { slab: { look: GREY, wear: { dust: 0.6, rust: 0.2 } }, edge: trough( GREY, 0.2, - 0.06, 0.008, { rust: 0.2 } ).map( ( n ) => ( { ...n, line: n.line.map( ( [ a, b ] ) => [ a + 0.008, b - 0.1 ] as const ) } ) ) },
-	grating: { joists: { member: flatBar( ZINC, - 0.002, 0.002, - 0.03, 0, { dust: 0.3 } ), apart: 0.034 }, edge: trough( ZINC, 0.2, - 0.06, 0.007 ).map( ( n ) => ( { ...n, line: n.line.map( ( [ a, b ] ) => [ a + 0.007, b - 0.1 ] as const ) } ) ) },
+	plate: { slab: { look: GREY, wear: { dust: 0.6, rust: 0.2 } }, edge: memberAt( trough( GREY, 0.2, 0.06, 0.008, { rust: 0.2 } ), 0.008, - 0.1, - 1 ) },
+	grating: { joists: { member: flatBar( ZINC, - 0.002, 0.002, - 0.03, 0, { dust: 0.3 } ), apart: 0.034 }, edge: memberAt( trough( ZINC, 0.2, 0.06, 0.007 ), 0.007, - 0.1, - 1 ) },
 	iron: { joists: { member: flatBar( BLACK, - 0.005, 0.005, - 0.02, 0, { rust: 0.3 } ), apart: 0.04 }, edge: flatBar( BLACK, - 0.01, 0, - 0.08, 0.02, { rust: 0.3, dust: 0.3 } ) },
 } as const satisfies Record<string, FloorKit>;
 
