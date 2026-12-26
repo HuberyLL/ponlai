@@ -23,9 +23,9 @@ import { RHINO } from './rhino.ts';
 import { SHISHI } from './shishi.ts';
 import { SNOW_LEOPARD } from './snowleopard.ts';
 import { TAOTIE } from './taotie.ts';
-import { ELEPHANT_TIGER, PANDA_TIGER } from './trials.ts';
+import { ELEPHANT_TIGER, HORNED_CROCODILE, PANDA_TIGER } from './trials.ts';
 import { WHITE_TIGER } from './tiger.ts';
 import { WOLF } from './wolf.ts';
 import { ZEBRA } from './zebra.ts';
 
-export const CARDS: readonly Card[] = [ WOLF, WHITE_TIGER, MALE_LION, SNOW_LEOPARD, CHEETAH, BROWN_BEAR, OTTER, RED_PANDA, NINE_TAILS, DEER, BOAR, ZEBRA, BUFFALO, TAOTIE, PIXIU, SHISHI, LIN, HORSE, GIRAFFE, RHINO, HIPPO, MOUSE, GORILLA, CHIMP, ELEPHANT, PANDA, ELEPHANT_TIGER, PANDA_TIGER ];
+export const CARDS: readonly Card[] = [ WOLF, WHITE_TIGER, MALE_LION, SNOW_LEOPARD, CHEETAH, BROWN_BEAR, OTTER, RED_PANDA, NINE_TAILS, DEER, BOAR, ZEBRA, BUFFALO, TAOTIE, PIXIU, SHISHI, LIN, HORSE, GIRAFFE, RHINO, HIPPO, MOUSE, GORILLA, CHIMP, ELEPHANT, PANDA, ELEPHANT_TIGER, PANDA_TIGER, HORNED_CROCODILE ];

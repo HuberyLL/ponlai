@@ -5,7 +5,7 @@ import { TONES } from '../Palette.ts';
 
 export const GORILLA: Card = {
 	name: 'gorilla', tall: 1.15, hips: 160,
-	body: { whole: 'gorilla' },
+	body: { parts: { body: 'gorilla' } },
 	coat: { tones: { ...TONES, silver: { along: [ [ 0.05, 0.048, 0.046 ], [ 0.12, 0.115, 0.11 ], [ 0.24, 0.23, 0.22 ], [ 0.34, 0.33, 0.31 ], [ 0.4, 0.385, 0.365 ] ], vary: 0.2 } }, fur: fur( CLOSE, 1.7, { sag: 0.7, long: { crown: 22, cheek: 22, jowl: 22, nape: 24, ruff: 24, back: 16, rump: 20, flank: 20, breast: 9, bib: 10, belly: 20, arm: 34, elbow: 40, foreleg: 44, forefoot: 14, thigh: 28, knee: 26, shank: 28, hindfoot: 12, ear: 3, earTip: 3, earRoot: 8 } } ), paint: [
 		{ tones: { black: 0.8, peat: 0.2 } },
 		{ tones: { silver: 1 }, where: { on: 'trunk', along: [ 0.3, 1 ], high: [ 0.1, 1 ], soft: 0.2, ragged: 0.12 }, share: 0.85 },

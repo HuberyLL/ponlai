@@ -7,7 +7,7 @@ export const TAOTIE: Card = {
 	name: 'taotie', tall: 1.3,
 	body: {
 		// ( the guardian's head, drawn larger; under it all shoulder )
-		mix: { body: { bull: 0.55, bear: 0.45 }, neck: { bear: 0.6, bull: 0.4 }, legs: { bear: 0.6, lioness: 0.4 }, head: { guardian: 1 }, ear: { cat: 0.5, bear: 0.5 }, tail: { cat: 1 } },
+		parts: { body: { bull: 0.55, bear: 0.45 }, neck: { bear: 0.6, bull: 0.4 }, legs: { bear: 0.6, lioness: 0.4 }, head: 'guardian', ear: { cat: 0.5, bear: 0.5 }, tail: 'cat' },
 		grow: { head: 1.34, front: 1.1, neck: 1.12, ear: 0.7, tail: 0.6, legs: 0.94, rump: 0.96 },
 		feet: 'lioness', paws: 1.3, neck: 20, nose: 6, teeth: true, eyes: { long: 1.05, open: 0.86, slant: 8 },
 		horns: [

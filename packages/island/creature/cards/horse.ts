@@ -6,7 +6,7 @@ import { TONES } from '../Palette.ts';
 export const HORSE: Card = {
 	name: 'horse', tall: 1.6, hooved: true,
 	body: {
-		mix: { body: { horse: 1 } },
+		parts: { body: 'horse' },
 		grow: { head: 0.94, ear: 0.9, legs: 1.04 }, neck: 56, nose: 42,
 		build: { girth: { neck1: [ 1, 1.04 ], neck2: [ 1, 1.05 ] } },
 	},

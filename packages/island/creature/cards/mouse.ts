@@ -5,7 +5,7 @@ import { TONES } from '../Palette.ts';
 
 export const MOUSE: Card = {
 	name: 'mouse', tall: 0.034,
-	body: { mix: { body: { mouse: 1 } }, grow: { ear: 1.05 }, neck: 24, teeth: false },
+	body: { parts: { body: 'mouse' }, grow: { ear: 1.05 }, neck: 24, teeth: false },
 	coat: { tones: TONES, fur: fur( CLOSE, 2.6, { long: { nose: 2, lip: 4, bridge: 6, face: 10, brow: 13, foreleg: 7, forefoot: 2.2, shank: 7, hindfoot: 2.2, tailRoot: 8, tail: 2.4, tailTip: 2.4, ear: 2, earTip: 1.8, earRoot: 12, innerRoot: 6, innerEar: 2, innerTip: 1.6 } } ), paint: [
 		{ tones: { grizzle: 0.4, dun: 0.4, umber: 0.2 } },
 		...under( { ash: 0.6, dun: 0.4 }, - 0.35 ), ...jaws( { ash: 0.6, dun: 0.4 }, { high: - 0.2, cheeks: - 0.3 } ),

@@ -1,19 +1,17 @@
 // Any animal of the library as its form and its lines, however its base tells it: what bodies are put together from ( spliced.mjs ).
 //
-// A base ( `bases/<name>.mjs` ) tells an animal in one of three ways, by what it was. A scan or a sculpture with its bones ( `whole`, whole.mjs ). A bare
-// skin of a beast on four legs with its joints ( `joints` ), or its head alone ( `only` ), which is given a neck to stand on. A long body that had to be cleaned
-// first, of fins, of legs, of what it lay on, and was drawn as a map along its line ( `sleeves`, unroll.mjs ). Here they all become the same:
+// A scan or a sculpture comes with its bones ( `whole`, whole.mjs ). Beasts on four legs share one skin, and as many of them as are asked for are mixed on it first
+// ( mixed.mjs ). A long body that had to be cleaned, of fins, of legs, of what it lay on, was drawn as a map along its line ( `sleeves`, unroll.mjs );
+// with `head: true` in its base its head is the scan itself, for a mouth that gapes is more than a map can tell. Here they all become the same:
 //   form   how far any place is outside it, everywhere, on a grid ( `at` ), with no hollow in it;
 //   lines  its spine from the nose to the tip of its tail, its legs, its ears, its trunk: drawn through its bones and set in the middle of the flesh by itself, with how thick it is along them ( `r` );
 //   part   the form of what hangs on each of its lines, by its name.
-// They all come at one size: a trunk is about 100 thick, or a head alone 180 long.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { add, blend, clamp, cross, dot, mix, size, smooth, squareTo, sub, times, turnBetween, turned, unit } from '../../../packages/render/creature/Vec.ts';
-import { shapeOf } from './mixed.mjs';
-import { readMesh, readScan } from './scan.mjs';
-import { sharedSkin } from './shared.mjs';
+import { mixedOf } from './mixed.mjs';
+import { readMesh } from './scan.mjs';
 import { COLUMNS, laid, leanOf, placeOn, readSleeve, ROUND, rowsOf, sleeve, SORTS, through } from './sleeve.ts';
 import { formOf, scanOf } from './whole.mjs';
 
@@ -32,42 +30,18 @@ function chained( bones, parent, names, line ) {
 }
 const NECK = [ 1, 2, 3, 4 ].map( ( k ) => `neck${ k }` ), TAIL = [ 1, 2, 3, 4, 5, 6, 7, 8 ].map( ( k ) => `tail${ k }` );
 
-/** How much of a line lies in the flesh. */
-const filled = ( form, places ) => { let n = 0, all = 0; for ( let i = 1; i < places.length; i ++ ) for ( let q = 0; q < 8; q ++ ) { all ++; if ( form.at( ...blend( places[ i - 1 ], places[ i ], q / 8 ) ) < 0 ) n ++; } return n / all; };
+/**
+ * Beasts on four legs, mixed on the one skin that they all share ( mixed.mjs ): one animal from then on. Its face is as clean as theirs, however many it is of, because
+ * there an eye lies on an eye and a lip on a lip; forms that are added know nothing of either.
+ */
+async function sharing( folder, recipe ) {
 
-/** A bare skin with its joints. */
-async function jointed( folder, name, base ) {
-
-	const by = base.only ? 180 / size( sub( base.joints.nose, base.joints.nape.at( - 1 ) ) ) : 452 / base.joints.blade[ 1 ], to = ( v ) => times( v, by ), j = Object.fromEntries( Object.entries( base.joints ).map( ( [ k, v ] ) => [ k, Array.isArray( v[ 0 ] ) ? v.map( to ) : to( v ) ] ) ), cell = base.only ? 2.2 : 2.8, bones = [], rim = base.places?.eye?.map( to );
-	const at = join( folder, base.file ), scale = ( base.scale ?? 1 ) * by, mesh = base.file.endsWith( '.mesh' ) ? readMesh( at, { scale, turn: base.turn, move: base.move && to( base.move ) } ) : readScan( at, { nodes: base.nodes, scale } );
-	const nape = j.nape.at( - 1 ), mean = rim && times( rim.reduce( ( a, b ) => add( a, b ), [ 0, 0, 0 ] ), 1 / rim.length ), wide = rim && Math.max( ...rim.map( ( p ) => size( sub( p, mean ) ) ) ), eye = rim ? { at: mean, r: 1.05 * wide, rim } : j.eye && { at: j.eye, r: base.eye.ball * by, out: unit( base.eye.out ) };
-	// ( the socket is closed before the air is let in, and an ear is no thinner than can be drawn )
-	const plugs = eye ? [ { at: [ eye.at[ 0 ] * 0.86, eye.at[ 1 ], eye.at[ 2 ] - 0.1 * eye.r ], r: 1.12 * eye.r } ] : [], leaves = j.ear ? [ { at: blend( j.ear, j.earTip, 0.5 ), r: 0.9 * size( sub( j.earTip, j.ear ) ), thick: 3 } ] : [];
-	let form;
-	if ( base.only ) {
-
-		// ( where it was cut it is closed, and goes on as a neck as thick as it was there )
-		const cuts = base.beyond.map( ( b ) => ( { at: to( b.at ), way: b.way } ) ), back = cuts.find( ( c ) => c.way[ 2 ] < - 0.5 )?.way ?? [ 0, - 0.35, - 0.94 ], way = unit( [ 0, Math.min( back[ 1 ], - 0.3 ), back[ 2 ] ] ), mid = blend( nape, j.nose, 0.5 ), away = ( base.away ?? [] ).map( ( a ) => ( { at: to( a.at ), r: a.reach * by } ) ), of = ( p ) => cuts.every( ( c ) => dot( sub( p, c.at ), c.way ) < 14 ) && size( sub( p, mid ) ) < 260 && away.every( ( a ) => size( sub( [ Math.abs( p[ 0 ] ), p[ 1 ], p[ 2 ] ], [ Math.abs( a.at[ 0 ] ), a.at[ 1 ], a.at[ 2 ] ] ) ) > a.r ), stubs = away.map( ( a ) => ( { at: add( [ Math.abs( a.at[ 0 ] ), a.at[ 1 ], a.at[ 2 ] ], unit( sub( mid, a.at ) ), 0.45 * a.r ), r: 0.86 * a.r } ) ), bare = formOf( mesh, cell, of, { plugs: [ ...plugs, ...stubs ], leaves, cuts } );
-		let r = 0, n = 0;
-		for ( let q = 0; q < 16; q ++ ) { const a = Math.PI * ( q + 0.5 ) / 8, up = unit( [ 0, - way[ 2 ], way[ 1 ] ] ), d = add( times( up, Math.cos( a ) ), [ 1, 0, 0 ], Math.sin( a ) ); let l = 0; while ( l < 160 && bare.at( ...add( nape, d, l ) ) < 0 ) l += 2; if ( l > 6 && l < 160 ) { r += l; n ++; } }
-		r = n ? 0.92 * r / n : 60;
-		// ( and it reaches forward into what there is of the head, a mask it may be )
-		const cut = cuts.find( ( c ) => c.way[ 2 ] < - 0.5 ), ahead = []; for ( let t = 0.1; cut && t < 0.7 && dot( sub( blend( nape, j.nose, t - 0.1 ), cut.at ), cut.way ) > - 0.4 * r; t += 0.1 ) ahead.push( { at: blend( nape, j.nose, t ), r: 0.86 * r } );
-		form = formOf( mesh, cell, of, { plugs: [ ...plugs, ...stubs ], leaves, cuts, balls: [ ...Array.from( { length: 12 }, ( _, i ) => ( { at: add( nape, way, i * 0.5 * r ), r } ) ), ...ahead ] } );
-		chained( bones, null, [ 'pelvis' ], [ add( nape, way, 9 * r ), add( nape, way, 10 * r ) ] ); chained( bones, 'pelvis', [ 'loin', 'back', 'chest' ], [ add( nape, way, 9 * r ), add( nape, way, 4 * r ) ] ); chained( bones, 'chest', NECK, [ add( nape, way, 4 * r ), nape ] );
-
-	} else {
-
-		form = formOf( mesh, cell, () => true, { plugs, leaves } );
-		// ( a skin that is open somewhere is a hollow one: then what was laid of it on the shared skin stands for it )
-		if ( filled( form, [ j.croup, j.loin, j.back, j.nape[ 0 ] ] ) < 0.8 ) { const S = sharedSkin( folder ), shape = shapeOf( folder, name ), n = S.n, P = new Float32Array( n * 6 ), I = new Uint32Array( S.I.length * 2 ); for ( let i = 0; i < n; i ++ ) for ( let c = 0; c < 3; c ++ ) { P[ i * 3 + c ] = shape.P[ i * 3 + c ]; P[ ( n + i ) * 3 + c ] = ( c ? 1 : - 1 ) * shape.P[ i * 3 + c ]; } for ( let t = 0; t < S.I.length; t += 3 ) { I.set( [ S.I[ t ], S.I[ t + 1 ], S.I[ t + 2 ] ], t ); I.set( [ n + S.I[ t ], n + S.I[ t + 2 ], n + S.I[ t + 1 ] ], S.I.length + t ); } form = formOf( { position: P, index: I }, cell, () => true, { plugs, leaves } ); form.laid = true; }
-		chained( bones, null, [ 'pelvis' ], [ j.croup, j.tail[ 0 ] ] ); chained( bones, 'pelvis', [ 'loin', 'back', 'chest' ], [ j.croup, j.loin, j.back, j.nape[ 0 ] ] ); chained( bones, 'chest', NECK, j.nape );
-		chained( bones, 'pelvis', TAIL, j.tail ); chained( bones, 'pelvis', LEGS.hind, [ j.hip, j.knee, j.hock, j.ball, j.toe ] ); chained( bones, 'chest', LEGS.fore, [ j.blade, j.shoulder, j.elbow, j.wrist, j.knuckle, j.finger ] );
-
-	}
-	chained( bones, 'neck4', [ 'head' ], [ nape, j.nose ] ); chained( bones, 'head', [ 'jaw' ], [ j.jaw, j.chin ] );
-	if ( j.ear ) chained( bones, 'head', [ 'ear' ], [ j.ear, j.earTip ] );
-	return { form, bones, cell, eye, only: base.only, credit: [ base.credit ], many: mesh.index.length / 3, bare: {}, marks: { nose: j.nose, chin: j.chin, corner: add( j.jaw, sub( j.chin, j.jaw ), 0.5 ), head: base.neck ? to( base.neck.poll ) : nape, tail: j.tail?.at( - 1 ) ?? nape } };
+	const m = await mixedOf( folder, recipe ), { base: { I, n }, places: Q, plan } = m, P = new Float32Array( n * 6 ), J = new Uint32Array( I.length * 2 ), bones = m.bones.filter( ( b ) => b.name !== 'eye' ), ear = bones.find( ( b ) => b.name === 'ear' ), marks = Object.fromEntries( Object.entries( plan.marks ).map( ( [ k, v ] ) => [ k, v.slice( 1 ) ] ) ), cell = 2.4;
+	for ( let i = 0; i < n; i ++ ) for ( let c = 0; c < 3; c ++ ) { P[ i * 3 + c ] = Q[ i * 3 + c ]; P[ ( n + i ) * 3 + c ] = ( c ? 1 : - 1 ) * Q[ i * 3 + c ]; }
+	for ( let t = 0; t < I.length; t += 3 ) { J.set( [ I[ t ], I[ t + 1 ], I[ t + 2 ] ], t ); J.set( [ n + I[ t ], n + I[ t + 2 ], n + I[ t + 1 ] ], I.length + t ); }
+	// ( the eye's opening is closed before the air is let in, and an ear is no thinner than can be drawn )
+	const { at, out, lid, edge } = plan.eye, half = edge.at( - 1 ).at, eye = { at: add( at, out, lid ), r: 1.05 * half }, form = formOf( { position: P, index: J }, cell, () => true, { plugs: [ { at, r: 0.98 * lid } ], leaves: [ { at: blend( ear.from, ear.to, 0.5 ), r: 0.9 * size( sub( ear.to, ear.from ) ), thick: 2.6 } ] } ), leather = plan.bare.nose[ 0 ], go = m.carry( m.nearby( leather.at ) );
+	return { form, bones, cell, eye, mixed: m, credit: m.credit, many: I.length / 3, bare: { nose: [ { at: go( leather.at ), r: leather.r.map( ( v ) => v * go.size ) } ] }, marks: { ...marks, tail: marks.tail ?? bones.findLast( ( b ) => b.name.startsWith( 'tail' ) ).to } };
 
 }
 
@@ -102,8 +76,23 @@ export function faced( { step, far }, { long = 1, full = 2.2, from = 0.5 } = {} 
 
 }
 
+/** The head of a scan as its form, laid where its map lies: `places`, where the map's line runs through the scan; `line`, where it runs now. */
+function headOf( { position: P, index }, { side, up = [ 0, 1, 0 ], ups = {}, eye }, places, line, at, by ) {
+
+	const { snout, nape } = Object.fromEntries( SORTS.body.knots.map( ( k, i ) => [ k, places[ i ] ] ) ), frame = ( a, b, u ) => { const t = unit( sub( a, b ) ), v = squareTo( u, t ); return [ cross( v, t ), v, t ]; };
+	const from = frame( snout, nape, ups.gape ?? up ), end = line.at[ at.nape ], tip = line.at[ at.snout ], to = frame( tip, end, [ 0, 1, 0 ] ), Q = new Float32Array( P.length ), flip = side === 'right' ? - 1 : 1;
+	const moved = ( p ) => { const v = sub( p, snout ); return from.reduce( ( o, f, c ) => add( o, to[ c ], by * dot( v, f ) * ( c ? 1 : flip ) ), tip ); };
+	for ( let i = 0; i < P.length; i += 3 ) { const q = moved( [ P[ i ], P[ i + 1 ], P[ i + 2 ] ] ); for ( let c = 0; c < 3; c ++ ) Q[ i + c ] = q[ c ]; }
+	// ( from a little behind the nape on, and what is about the line there )
+	const long = size( sub( tip, end ) ), way = to[ 2 ], along = ( p ) => dot( sub( p, end ), way ) / long, cell = long / 160;
+	const form = formOf( { position: Q, index }, cell, ( p ) => { const x = along( p ); return x > - 0.12 && x < 2 && size( sub( p, add( end, way, x * long ) ) ) < long; }, { cuts: [ { at: add( end, way, - 0.08 * long ), way: times( way, - 1 ) } ] } );
+	spread( form );
+	return { at: form.at, eye: { at: moved( eye.at ), r: by * eye.r }, share: ( x, y, z ) => smooth( 0.02, 0.3, along( [ Math.abs( x ), y, z ] ) ) };
+
+}
+
 /** A long body from its map, cleaned of all that is not it; with a turtle's shell and its legs, which are maps of their own. */
-async function mapped( folder, name, { face } ) {
+async function mapped( folder, name, { file, turn, sleeves, face, head } ) {
 
 	const read = ( n ) => { const file = join( folder, 'sleeves', `${ n }.sleeve` ); return existsSync( file ) ? readSleeve( readFileSync( file ) ) : null; }, map = read( name ), { at, first, last, all } = rowsOf( 'body' ), C = COLUMNS, mean = ( far, r ) => { let s = 0; for ( let c = 0; c < C; c ++ ) s += far[ r * C + c ]; return s / C; };
 	let most = 0; for ( let r = at.breast; r <= at.vent; r ++ ) most = Math.max( most, mean( map.far, r ) );
@@ -138,10 +127,12 @@ async function mapped( folder, name, { face } ) {
 		credit.push( m.credit );
 
 	}
-	// ( near its skin the map itself is asked: a small head has more to tell than a grid holds )
-	const form = { ...grid, at: ( x, y, z ) => { const d = grid.at( x, y, z ); return Math.abs( d ) < 2.5 * cell ? solid.at( x, y, z ) : d; } }, eye = map.eye && { at: on( map.eye.row, map.eye.column ), r: map.eye.r * by };
+	// ( near its skin the map itself is asked: a small head has more to tell than a grid holds. And a map tells a head as far out as it reaches on every side: a mouth that gapes and a jaw that
+	// stands out like a shelf are more than that, so such a head is taken from the scan as it is )
+	const scan = head && headOf( readMesh( join( folder, file ), { turn } ), sleeves[ name ], map.places, line, at, by );
+	const form = { ...grid, at: ( x, y, z ) => { const k = scan ? scan.share( x, y, z ) : 0, d = k < 1 ? grid.at( x, y, z ) : 0, e = k < 1 && Math.abs( d ) < 2.5 * cell ? solid.at( x, y, z ) : d; return k > 0 ? mix( e, scan.at( x, y, z ), k ) : e; } }, eye = scan ? scan.eye : map.eye && { at: on( map.eye.row, map.eye.column ), r: map.eye.r * by };
 	return {
-		form, bones, cell, eye, own, across: 100, shelled: Boolean( own.shell ), credit: [ ...new Set( credit ) ], many: 0, bare, spots: Object.fromEntries( Object.entries( at ).map( ( [ k, r ] ) => [ k, line.at[ r ] ] ) ),
+		form, bones, cell, eye, own, across: 100, gapes: Boolean( scan ), shelled: Boolean( own.shell ), credit: [ ...new Set( credit ) ], many: 0, bare, spots: Object.fromEntries( Object.entries( at ).map( ( [ k, r ] ) => [ k, line.at[ r ] ] ) ),
 		/** from its nose to where its head ends */
 		face: [ on( 0, 0 ), ...[ 0, 0.25, 0.5, 0.75, 1 ].map( ( t ) => line.at[ Math.round( mix( at.snout, at.nape, t ) ) ] ) ],
 		marks: { nose: on( 0, 0 ), chin: on( first * 0.6, ROUND ), corner: on( at.gape, 0.62 * ROUND ), head: line.at[ Math.round( mix( at.eye, at.nape, 0.3 ) ) ], tail: line.at[ last ] },
@@ -150,20 +141,39 @@ async function mapped( folder, name, { face } ) {
 }
 
 const known = new Map();
-/** Any animal of the library, however it was told, as its form and its bones. */
-export async function animalOf( folder, name ) {
+/** What a base of its own tells: an animal that shares its skin with no other. */
+async function baseOf( folder, name ) {
 
-	if ( known.has( name ) ) return known.get( name );
 	const file = join( import.meta.dirname, 'bases', `${ name }.mjs` );
 	if ( ! existsSync( file ) ) throw new Error( `the library has no '${ name }'` );
-	const { default: base } = await import( pathToFileURL( file ).href ), a = base.whole ? await scanOf( folder, name ) : base.sleeves ? await mapped( folder, name, base ) : await jointed( folder, name, base );
-	if ( a.form.laid ) a.laid = true;
+	const { default: base } = await import( pathToFileURL( file ).href );
+	return base.whole ? scanOf( folder, name ) : mapped( folder, name, base );
+
+}
+
+/** Whether an animal is one of those on four legs that share one skin. */
+export const onFour = ( folder, name ) => existsSync( join( folder, 'shapes', `${ name }.shape` ) );
+
+/** Any animal of the library, by its name; or several that share one skin, by what mixed.mjs asks for. */
+export async function animalOf( folder, what ) {
+
+	const key = JSON.stringify( what );
+	if ( known.has( key ) ) return known.get( key );
+	const recipe = typeof what === 'string' && onFour( folder, what ) ? { mix: await wholeRecipe( what ) } : what, a = typeof recipe === 'string' ? await baseOf( folder, recipe ) : await sharing( folder, recipe );
 	spread( a.form );
 	a.lines = linesOf( a );
 	a.knots = knotsOf( a );
 	a.part = { ...parted( { ...a, lines: Object.fromEntries( Object.entries( a.lines ).filter( ( [ n ] ) => ! a.own?.[ n ] ) ) } ), ...Object.fromEntries( Object.entries( a.own ?? {} ).map( ( [ n, solid ] ) => [ n, ( p ) => solid.at( ...p ) ] ) ) };
-	known.set( name, a );
+	known.set( key, a );
 	return a;
+
+}
+
+/** One of them as it is, or what it has not got of itself from another: a head has no body, and some tails and paws were not laid. */
+export async function wholeRecipe( name ) {
+
+	const { default: base } = await import( pathToFileURL( join( import.meta.dirname, 'bases', `${ name }.mjs` ) ).href );
+	return { body: { [ base.only ? 'lioness' : name ]: 1 }, ...base.only && { head: { [ name ]: 1 } }, ...base.tail === false && { tail: { cat: 1 } } };
 
 }
 

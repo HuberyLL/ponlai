@@ -4,6 +4,7 @@ const BOTH = [ 1, - 1 ];
 
 export default {
 	file: 'thin/snapper.mesh', credit: '"Snapping Turtle" by RISD Nature Lab, CC BY 4.0', turn: [ 0, - 40.6, 0 ],
+	head: true, // ( its mouth gapes: its head is the scan's own, animal.mjs )
 	sleeves: {
 		snapper: {
 			sort: 'body', side: 'left', thick: 74, plain: [ [ 'breast', 'vent' ] ],

@@ -6,7 +6,7 @@ import { TONES } from '../Palette.ts';
 export const BUFFALO: Card = {
 	name: 'buffalo', tall: 1.55, hooved: true,
 	body: {
-		mix: { body: { bull: 1 }, legs: { bull: 0.8, goat: 0.2 }, tail: { cat: 1 } },
+		parts: { body: 'bull', legs: { bull: 0.8, goat: 0.2 }, tail: 'cat' },
 		grow: { head: 1.06, ear: 1.12, tail: 0.62, legs: 0.96 },
 		feet: 'goat', paws: 1.15, neck: 12, nose: 36, eyes: { long: 1.05, open: 1.05 },
 		horns: [ { stuff: 'horn', bone: 'head', cell: 2.6, furrow: 0.1, many: 5, long: 3, beams: [

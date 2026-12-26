@@ -6,7 +6,7 @@ import { TONES } from '../Palette.ts';
 export const WHITE_TIGER: Card = {
 	name: 'baihu', tall: 1.08,
 	body: {
-		mix: { body: { tiger: 0.75, lioness: 0.25 }, head: { tiger: 1 }, ear: { lioness: 0.5, tiger: 0.5 } },
+		parts: { body: { tiger: 0.75, lioness: 0.25 }, head: 'tiger', ear: { lioness: 0.5, tiger: 0.5 } },
 		grow: { head: 1.1, front: 1.04, fore: 1.06, ear: 0.84, muzzle: 1.06, nose: 1.06, chin: 1.1, eye: 1.25 },
 		feet: 'lioness', paws: 1.14, neck: 26, eyes: { long: 1.12, open: 0.86, slant: 8 },
 		build: { girth: { chest: [ 1.04, 1.06 ], neck1: 1.1, neck2: 1.14, neck3: 1.16, neck4: 1.12, humerus: 1.1, radius: 1.14 } },

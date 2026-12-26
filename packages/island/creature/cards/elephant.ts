@@ -5,7 +5,7 @@ import { TONES } from '../Palette.ts';
 
 export const ELEPHANT: Card = {
 	name: 'elephant', tall: 3.1, hooved: true, hips: 350,
-	body: { whole: 'elephant' },
+	body: { parts: { body: 'elephant' } },
 	coat: { tones: TONES, fur: fur( SHORT, 1, { only: true, tufts: [ ...tassel( 34, 0.82 ) ] } ), paint: [ { tones: { peat: 0.6, black: 0.4 } } ] },
 	flesh: { tones: { grey: [ 0.115, 0.104, 0.096 ], dust: [ 0.21, 0.15, 0.11 ], dark: [ 0.055, 0.049, 0.046 ], rose: [ 0.3, 0.19, 0.16 ] }, paint: [
 		{ tones: { grey: 1 } }, { tones: { dust: 1 }, where: { high: [ 0.1, 1 ], soft: 0.5, ragged: 0.4, grain: 0.2 }, share: 0.55 }, { tones: { dark: 1 }, where: { on: [ 'trunk', 'fore', 'hind' ], high: [ - 1, - 0.4 ], soft: 0.3, ragged: 0.2 }, share: 0.5 }, { tones: { rose: 1 }, where: [ { on: 'ear', along: [ 0.75, 1 ], soft: 0.3, ragged: 0.3 }, { on: 'barbel', along: [ 0.1, 1 ], high: [ - 1, 0.2 ], soft: 0.5, ragged: 0.4 } ], share: 0.35 },

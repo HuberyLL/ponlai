@@ -7,7 +7,7 @@ export const DEER: Card = {
 	name: 'deer', tall: 0.98, hooved: true,
 	body: {
 		// ( its body lies between a goat's, a foal's and an okapi's )
-		mix: { body: { goat: 0.4, horse: 0.35, okapi: 0.25 }, head: { stag: 1 }, ear: { goat: 0.5, horse: 0.5 }, tail: { cat: 1 } },
+		parts: { body: { goat: 0.4, horse: 0.35, okapi: 0.25 }, head: 'stag', ear: { goat: 0.5, horse: 0.5 }, tail: 'cat' },
 		grow: { head: 0.94, ear: 1.4, tail: 0.32, legs: 1.05, belly: 0.96 },
 		feet: 'goat', neck: 58, nose: 30, eyes: { long: 1.05, open: 1.05 },
 		horns: [ { stuff: 'antler', bone: 'head', cell: 2.2, furrow: 0.1, many: 7, beams: [

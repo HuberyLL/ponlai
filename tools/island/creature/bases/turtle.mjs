@@ -5,12 +5,13 @@ const BOTH = [ 1, - 1 ];
 
 export default {
 	file: 'thin/turtle.mesh', credit: '"クサガメ Reeve\'s Pond Turtle" ( Mauremys reevesii ) by ffish.asia / floraZia.com, CC0 1.0', turn: [ 0, 90, 0 ],
+	head: true, // ( its mouth gapes: its head is the scan's own, animal.mjs )
 	sleeves: {
 		turtle: {
 			sort: 'body', side: 'left', thick: 1.72, plain: [ [ 'breast', 'vent' ] ], ups: { snout: [ 0.17, 0.98, 0 ], gape: [ 0.17, 0.98, 0 ], nape: [ 0.1, 0.99, 0 ], breast: [ 0, 1, 0 ] },
 			knots: { snout: [ 0.21, - 0.02, 6.36 ], eye: [ 0.2, 0, 6.2 ], gape: [ 0.19, 0.03, 5.9 ], nape: [ 0.15, 0.14, 4.95 ], breast: [ 0, 0.08, 3.4 ], waist: [ 0, 0.3, 0 ], vent: [ 0.05, - 0.1, - 3.9 ], tip: [ 0.3, - 0.68, - 4.95 ] },
 			reach: { snout: 0.45, eye: 0.55, gape: 0.66, nape: 0.75, breast: 0.75, waist: 0.8, vent: 0.45, tip: 0.2 },
-			eye: { at: [ 0.5, 0.14, 6.21 ], r: 0.125 },
+			eye: { at: [ 0.5, 0.14, 6.24 ], r: 0.12 },
 			without: [ { at: [ 0.51, 0.14, 6.21 ], r: 0.14, over: true }, { at: [ - 0.12, 0.24, 6.2 ], r: 0.17, over: true }, { at: [ 0.2, - 0.19, 6.13 ], r: [ 0.6, 0.12, 0.42 ], over: true }, { at: [ - 0.25, - 0.08, 6.05 ], r: [ 0.14, 0.14, 0.17 ], over: true }, { at: [ 0, 0.3, 0 ], r: 3.18, over: true }, { at: [ 0, 0.3, - 2.2 ], r: 1.9, over: true } ],
 		},
 		'turtle-shell': {

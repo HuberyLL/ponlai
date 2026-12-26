@@ -316,7 +316,7 @@ function byPiece( { position: P, index: I, along }, go, fits, set ) {
 	for ( let i = 0; i < n; i ++ ) { const r = root( i ); if ( ! pieces.has( r ) ) pieces.set( r, [] ); pieces.get( r ).push( i ); }
 	for ( const ids of pieces.values() ) {
 
-		const from = ids.map( ( i ) => at( P, i ) ), whole = alike( from, from.map( go ) ), held = ids.filter( ( i ) => along[ i ] < 0.25 ), root = times( held.reduce( ( s, i ) => add( s, whole( at( P, i ) ) ), [ 0, 0, 0 ] ), 1 / held.length ), back = set( root ), foot = add( root, back );
+		const from = ids.map( ( i ) => at( P, i ) ), whole = alike( from, ids.map( ( i ) => go( at( P, i ), i ) ) ), held = ids.filter( ( i ) => along[ i ] < 0.25 ), root = times( held.reduce( ( s, i ) => add( s, whole( at( P, i ) ) ), [ 0, 0, 0 ] ), 1 / held.length ), back = set( root ), foot = add( root, back );
 		let now = from.map( ( v ) => add( whole( v ), back ) );
 		for ( let k = 0; k < 14 && ! now.every( fits ); k ++ ) now = now.map( ( p ) => add( foot, sub( p, foot ), 0.88 ) );
 		ids.forEach( ( i, k ) => out.set( now[ k ], i * 3 ) );

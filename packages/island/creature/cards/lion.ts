@@ -7,7 +7,7 @@ export const MALE_LION: Card = {
 	name: 'malelion', tall: 1.15,
 	body: {
 		// ( of the statue what it has of its own: the long nose, the broad muzzle, the brow; its mane is hair here )
-		mix: { body: { lioness: 0.85, tiger: 0.15 }, head: { lioness: 0.5, lion: 0.5 }, nose: { lion: 0.75, lioness: 0.25 }, muzzle: { lion: 0.6, lioness: 0.4 }, eye: { lioness: 0.7, lion: 0.3 }, skull: { lioness: 1 }, cheek: { lioness: 1 }, ear: { lioness: 1 } },
+		parts: { body: { lioness: 0.85, tiger: 0.15 }, head: { lioness: 0.5, lion: 0.5 }, nose: { lion: 0.75, lioness: 0.25 }, muzzle: { lion: 0.6, lioness: 0.4 }, eye: { lioness: 0.7, lion: 0.3 }, skull: 'lioness', cheek: 'lioness', ear: 'lioness' },
 		grow: { head: 1.16, front: 1.08, ear: 0.7, fore: 1.04, eye: 1.2, nose: 1.04 },
 		feet: 'lioness', paws: 1.16, neck: 32, nose: 14, eyes: { long: 1.1, open: 0.8, slant: 8 },
 		build: { girth: { chest: [ 1.06, 1.06 ], neck1: 1.08, neck2: 1.1, neck3: 1.1, radius: 1.08 } },

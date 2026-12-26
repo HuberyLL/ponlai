@@ -10,7 +10,7 @@ const RAD = Math.PI / 180, LONG = 44, EACH = 8;
 
 /**
  * `fin`: as a card tells it ( packages/island/creature/Figure.ts ). `body`: its map, its `line`, `rowAt`, a place on it as a row;
- * `joints`: how its bones run ( rolled.mjs ). Gives a skin of its own: the left half of one in the middle, or the left one of a pair, with
+ * `joints`: how its bones run ( dress.mjs ). Gives a skin of its own: the left half of one in the middle, or the left one of a pair, with
  * the `bones` that are its own and what each of its points follows; `out`, how far from the root it is, and `ray`, how near to a ray, both 0 to 1.
  */
 export function finOf( name, fin, { map, line, rowAt }, joints ) {

@@ -5,7 +5,7 @@ import { TONES } from '../Palette.ts';
 
 export const RED_PANDA: Card = {
 	name: 'redpanda', tall: 0.34,
-	body: { mix: { body: { redpanda: 1 } }, grow: { ear: 0.86, tail: 0.92, eye: 1.05 }, feet: 'cat', paws: 1.5, neck: 26, eyes: { long: 1, open: 1.05 } },
+	body: { parts: { body: 'redpanda' }, grow: { ear: 0.86, tail: 0.92, eye: 1.05 }, feet: 'cat', paws: 1.5, neck: 26, eyes: { long: 1, open: 1.05 } },
 	coat: { tones: TONES, fur: fur( WINTER, 0.95, { long: { cheek: 38, jowl: 34, ear: 9, earTip: 12, forefoot: 13, hindfoot: 13, foreleg: 20, shank: 20, tail: 46, tailTip: 46 } } ), paint: [
 		{ tones: { rust: 0.75, bay: 0.25 } },
 		...under( { black: 0.8, umber: 0.2 }, - 0.35 ),

@@ -6,7 +6,7 @@ import { TONES } from '../Palette.ts';
 export const GIRAFFE: Card = {
 	name: 'giraffe', tall: 2.9, hooved: true,
 	body: {
-		mix: { body: { okapi: 1 }, ear: { goat: 0.5, horse: 0.5 }, tail: { cat: 1 } },
+		parts: { body: 'okapi', ear: { goat: 0.5, horse: 0.5 }, tail: 'cat' },
 		grow: { head: 0.7, ear: 1.05, legs: 1.3, rump: 0.84, belly: 0.86, tail: 0.6 }, feet: 'goat', neck: 66, nose: 24,
 		build: { long: { neck1: 2, neck2: 2.4, neck3: 2.5, neck4: 2.2 }, girth: { loin: [ 0.9, 0.86 ], back: [ 0.9, 0.9 ], neck1: [ 0.9, 0.84 ], neck2: [ 0.8, 0.7 ], neck3: [ 0.74, 0.64 ], neck4: [ 0.78, 0.68 ], radius: 0.88, hand: 0.84, tibia: 0.88, foot: 0.84 }, lean: { ear: [ 0, 0, - 16 ] } },
 		horns: [ { stuff: 'horn', bone: 'head', cell: 2, beams: [ { path: [ [ 16, 520, 372 ], [ 20, 548, 362 ], [ 22, 572, 354 ], [ 22.5, 580, 351 ] ], r: [ 8, 6.4, 7.4, 3 ] } ] } ],

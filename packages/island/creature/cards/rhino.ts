@@ -6,7 +6,7 @@ import { TONES } from '../Palette.ts';
 export const RHINO: Card = {
 	name: 'rhino', tall: 1.7, hooved: true,
 	body: {
-		mix: { body: { rhino: 1 }, tail: { cat: 1 } }, grow: { tail: 0.62 }, feet: 'pig', neck: 4, nose: 40,
+		parts: { body: 'rhino', tail: 'cat' }, grow: { tail: 0.62 }, feet: 'pig', neck: 4, nose: 40,
 		horns: [ { stuff: 'horn', bone: 'head', cell: 2.6, furrow: 0.06, many: 9, long: 5, beams: [
 			{ path: [ [ 0, 446, 446 ], [ 0, 478, 458 ], [ 0, 516, 462 ], [ 0, 556, 454 ], [ 0, 590, 436 ] ], r: [ 21, 15, 10.5, 6, 0.9 ] },
 			{ path: [ [ 0, 470, 414 ], [ 0, 492, 418 ], [ 0, 516, 416 ], [ 0, 532, 410 ] ], r: [ 16, 11, 6, 0.9 ] },

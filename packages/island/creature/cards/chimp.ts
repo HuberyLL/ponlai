@@ -5,7 +5,7 @@ import { TONES } from '../Palette.ts';
 
 export const CHIMP: Card = {
 	name: 'chimp', tall: 1.0, hips: 230,
-	body: { whole: 'chimp', build: { free: true, lean: { humerus: [ 0, 62, 0 ], radius: [ 0, 68, 0 ], hand: [ 0, 74, 0 ], fingers: [ 0, 74, 0 ] } } },
+	body: { parts: { body: 'chimp' }, build: { free: true, lean: { humerus: [ 0, 62, 0 ], radius: [ 0, 68, 0 ], hand: [ 0, 74, 0 ], fingers: [ 0, 74, 0 ] } } },
 	coat: { tones: TONES, fur: fur( CLOSE, 1.4, { sag: 0.7, long: { crown: 18, cheek: 26, jowl: 24, nape: 26, ruff: 26, bib: 14, back: 24, rump: 22, flank: 24, breast: 12, belly: 12, arm: 30, elbow: 34, foreleg: 32, forefoot: 10, thigh: 24, knee: 22, shank: 24, hindfoot: 8, ear: 2, earTip: 2, chin: 9, throat: 12 } } ), paint: [
 		{ tones: { black: 0.75, peat: 0.25 } }, { tones: { umber: 0.6, peat: 0.4 }, where: { on: 'trunk', high: [ 0.2, 1 ], soft: 0.3, ragged: 0.2 }, share: 0.3 }, { tones: { smoke: 1 }, where: { on: 'head', along: [ 0, 0.8 ], high: [ - 1, - 0.7 ], soft: 0.15 }, share: 0.6 },
 	] },

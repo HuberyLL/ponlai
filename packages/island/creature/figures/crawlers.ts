@@ -7,7 +7,7 @@ const WET = ( skin: Vec, lid: Vec, wet = 0.7 ): Record<string, Leather> => ( { s
 export const CRAWLERS: readonly Crawler[] = [
 	// The forest green tree frog ( Zhangixalus arboreus ): leaf green with a few dark specks, white beneath, its eye orange with a level slit.
 	{
-		name: 'tree-frog', thick: 0.032, body: { whole: 'treefrog' }, links: { trunk: [ 'pelvis', 'loin', 'chest' ], neck: 1 },
+		name: 'tree-frog', thick: 0.032, body: { parts: { body: 'treefrog' } }, links: { trunk: [ 'pelvis', 'loin', 'chest' ], neck: 1 },
 		flesh: { tones: { leaf: [ 0.055, 0.17, 0.028 ], moss: [ 0.03, 0.1, 0.02 ], lime: [ 0.16, 0.3, 0.06 ], cream: [ 0.62, 0.58, 0.42 ], brown: [ 0.07, 0.04, 0.02 ], rose: [ 0.42, 0.24, 0.13 ] }, paint: [
 			{ tones: { leaf: 1 } }, { tones: { moss: 1 }, where: { high: [ 0.3, 1 ], soft: 0.4, ragged: 0.35, grain: 0.12 }, share: 0.6 }, { tones: { lime: 1 }, where: { high: [ - 0.4, 0.2 ], soft: 0.3, ragged: 0.2 }, share: 0.6 }, { tones: { cream: 1 }, where: { on: [ 'trunk', 'neck', 'head' ], high: [ - 1, - 0.42 ], soft: 0.12, ragged: 0.03 } }, { tones: { rose: 1 }, where: { on: [ 'fore', 'hind' ], along: [ 0.76, 1 ], soft: 0.1 }, share: 0.8 },
 			{ tones: { brown: 1 }, where: { on: [ 'trunk', 'hind' ], high: [ 0.1, 1 ], soft: 0.1 }, spots: { apart: 40, size: 0.26, uneven: 0.9 } },
@@ -16,7 +16,7 @@ export const CRAWLERS: readonly Crawler[] = [
 	},
 	// A fire-bellied newt's colours on a salamander: black above, a flank of orange blotches, a flame along the underside.
 	{
-		name: 'salamander', thick: 0.026, body: { whole: 'salamander' }, links: { trunk: [ 'pelvis', 'loin', 'spine2', 'back', 'chest' ], neck: 2 },
+		name: 'salamander', thick: 0.026, body: { parts: { body: 'salamander' } }, links: { trunk: [ 'pelvis', 'loin', 'spine2', 'back', 'chest' ], neck: 2 },
 		flesh: { tones: { black: [ 0.018, 0.017, 0.019 ], brown: [ 0.07, 0.045, 0.03 ], flame: [ 0.6, 0.12, 0.012 ] }, paint: [
 			{ tones: { black: 1 } }, { tones: { brown: 1 }, where: { high: [ - 0.2, 0.5 ], soft: 0.3, ragged: 0.2 }, share: 0.5 }, { tones: { flame: 1 }, where: { high: [ - 1, - 0.5 ], soft: 0.08, ragged: 0.06 } },
 			{ tones: { flame: 1 }, where: { on: [ 'trunk', 'tail', 'neck', 'head' ], high: [ - 0.55, 0.6 ], soft: 0.1 }, spots: { apart: 70, size: 0.42, uneven: 0.7 } },
@@ -25,7 +25,7 @@ export const CRAWLERS: readonly Crawler[] = [
 	},
 	// A monitor lizard ( Varanus ): beaded all over, dark with rings of yellow beads.
 	{
-		name: 'monitor', thick: 0.17, body: { whole: 'monitor' }, links: { trunk: [ 'pelvis', 'loin', 'back', 'chest' ], neck: 3 }, jaw: true, stride: 200, pace: 0.8,
+		name: 'monitor', thick: 0.17, body: { parts: { body: 'monitor' } }, links: { trunk: [ 'pelvis', 'loin', 'back', 'chest' ], neck: 3 }, jaw: true, stride: 200, pace: 0.8,
 		scales: {
 			broad: 0.92, sag: 0, wild: 0.3, rough: 0.55, blend: 0,
 			shapes: [ [ 3, { over: 0.98, across: 0.96, root: 0.9, belly: 0.5, point: 0.05, arch: 0.34, keel: 0, thick: 0.12, lift: 0 } ], [ 12, { over: 1, across: 0.96, root: 0.86, belly: 0.5, point: 0.1, arch: 0.3, keel: 0.02, thick: 0.1, lift: 1 } ] ],
@@ -39,7 +39,7 @@ export const CRAWLERS: readonly Crawler[] = [
 	},
 	// The Nile crocodile ( Crocodylus niloticus ): olive and black above, its scutes its own, straw beneath, its mouth open.
 	{
-		name: 'crocodile', thick: 0.5, body: { whole: 'crocodile' }, links: { trunk: [ 'pelvis', 'loin', 'back', 'chest' ], neck: 2 }, jaw: true, stride: 160, pace: 0.7,
+		name: 'crocodile', thick: 0.5, body: { parts: { body: 'crocodile' } }, links: { trunk: [ 'pelvis', 'loin', 'back', 'chest' ], neck: 2 }, jaw: true, stride: 160, pace: 0.7,
 		flesh: { tones: { olive: [ 0.085, 0.078, 0.04 ], black: [ 0.024, 0.022, 0.016 ], straw: [ 0.36, 0.3, 0.17 ], mud: [ 0.15, 0.12, 0.075 ] }, paint: [
 			{ tones: { olive: 1 } }, { tones: { mud: 1 }, where: { high: [ - 0.4, 0.4 ], soft: 0.3, ragged: 0.3 }, share: 0.6 }, { tones: { black: 1 }, where: { on: [ 'trunk', 'neck', 'tail' ], high: [ - 0.35, 1 ], soft: 0.1 }, spots: { apart: 38, size: 0.66, uneven: 0.8, soft: 0.2 }, share: 0.75 }, { tones: { black: 1 }, where: { on: 'tail', high: [ - 0.6, 1 ], soft: 0.1 }, stripes: { apart: 84, wide: 0.36, uneven: 0.6, swerve: [ 8, 200 ] }, share: 0.7 },
 			{ tones: { straw: 1 }, where: { high: [ - 1, - 0.5 ], soft: 0.14, ragged: 0.08 } }, { tones: { black: 1 }, where: { on: 'head', high: [ - 0.4, 1 ], soft: 0.2 }, spots: { apart: 16, size: 0.4, uneven: 0.9 }, share: 0.55 },
@@ -49,7 +49,7 @@ export const CRAWLERS: readonly Crawler[] = [
 	},
 	// The tyrannosaur ( Tyrannosaurus rex ): umber with darker bars over its back, a paler throat and belly.
 	{
-		name: 'trex', thick: 2, body: { whole: 'trex' }, links: { trunk: [ 'pelvis', 'loin', 'back', 'chest' ], neck: 3 }, jaw: true, stride: 300, pace: 0.8,
+		name: 'trex', thick: 2, body: { parts: { body: 'trex' } }, links: { trunk: [ 'pelvis', 'loin', 'back', 'chest' ], neck: 3 }, jaw: true, stride: 300, pace: 0.8,
 		flesh: { tones: { umber: [ 0.12, 0.078, 0.046 ], dark: [ 0.04, 0.028, 0.02 ], clay: [ 0.24, 0.165, 0.1 ], straw: [ 0.38, 0.3, 0.2 ], rust: [ 0.2, 0.07, 0.03 ] }, paint: [
 			{ tones: { umber: 1 } }, { tones: { clay: 1 }, where: { high: [ - 0.5, 0.3 ], soft: 0.4, ragged: 0.3 }, share: 0.6 }, { tones: { dark: 1 }, where: { on: [ 'trunk', 'neck', 'tail', 'hind' ], high: [ - 0.35, 1 ], soft: 0.15, ragged: 0.1 }, stripes: { apart: 46, wide: 0.42, uneven: 0.7, swerve: [ 16, 90 ] }, share: 0.75 },
 			{ tones: { straw: 1 }, where: { high: [ - 1, - 0.55 ], soft: 0.2, ragged: 0.12 }, share: 0.8 }, { tones: { rust: 1 }, where: { on: 'head', high: [ 0.2, 1 ], soft: 0.25, ragged: 0.2 }, share: 0.6 },

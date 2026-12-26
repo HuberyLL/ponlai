@@ -18,14 +18,15 @@
 // knee does not go with it ( voxel binding, Dionne & de Lasa 2013 ).
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { add, blend, cross, mix, size, smooth, sub, throughout, times, unit } from '../../../packages/render/creature/Vec.ts';
+import { add, blend, cross, dot, mix, size, smooth, squareTo, sub, throughout, times, unit } from '../../../packages/render/creature/Vec.ts';
 import { known, largest, leftOf, opened, welded } from './base.mjs';
 import { grownHorns } from './horn.mjs';
 import { skinOf } from './moulded.mjs';
 import { onTriangle } from './near.mjs';
 import { refine } from './refine.mjs';
-import { settled, socket } from './rolled.mjs';
 import { readMesh } from './scan.mjs';
+
+const RAD = Math.PI / 180;
 
 /** The scan as a form: how far a place is outside its left half, which is its right one too. */
 export function formOf( { position: P, index: I }, cell, inside, { plugs = [], leaves = [], loose = false, trace, floor, cuts = [], balls: more = [] } ) {
@@ -156,6 +157,36 @@ export async function scanOf( folder, name ) {
 
 }
 
+/** An eye in the skin at a place that looks `out` and whose skin runs back along `behind`: an opening, round or longer than it is open, on a ball that lies `proud` of the skin by a share of its size. */
+export function socket( at, out, behind, r, { long = 1, open = 1, proud = 0.3, slant = 0 } ) {
+
+	const back = squareTo( behind, out ), above = squareTo( [ 0, 1, 0 ], out ), across = squareTo( add( back, above, Math.tan( slant * RAD ) ), out ), up = cross( across, out )[ 1 ] < 0 ? times( cross( across, out ), - 1 ) : cross( across, out ), middle = add( at, out, - r * ( 1 - proud ) ), a = 0.84 * r;
+	const edge = [ - 1, - 0.92, - 0.7, - 0.38, 0, 0.38, 0.7, 0.92, 1 ].map( ( x ) => { const h = a * open * Math.sqrt( Math.max( 0, 1 - x * x ) ); return { at: x * a * long, top: h, bottom: - h }; } );
+	return { eye: { at: middle, ball: r, lid: r * 1.045, out, across, up, edge }, look: times( out, 2 * r ), hole: { at, reach: 0.72 * a * Math.min( 1, open ) }, r };
+
+}
+
+/** Every point of the skin set on the form itself: along the way in which that grows, a little at a time. */
+export function settled( { P, I, middle }, at, cell ) {
+
+	const Q = Float64Array.from( P ), e = 0.12 * cell;
+	for ( let i = 0; i < Q.length; i += 3 ) {
+
+		// ( the way it grows is asked once, a point moves by less than that turns )
+		const mid = middle[ i / 3 ], d0 = at( Q[ i ], Q[ i + 1 ], Q[ i + 2 ] ), g = [ mid ? 0 : ( at( Q[ i ] + e, Q[ i + 1 ], Q[ i + 2 ] ) - d0 ) / e, ( at( Q[ i ], Q[ i + 1 ] + e, Q[ i + 2 ] ) - d0 ) / e, ( at( Q[ i ], Q[ i + 1 ], Q[ i + 2 ] + e ) - d0 ) / e ], l = Math.max( 0.25, g[ 0 ] ** 2 + g[ 1 ] ** 2 + g[ 2 ] ** 2 );
+		for ( let turn = 0, d = d0; turn < 3 && Math.abs( d ) > 0.01 * e; turn ++, d = at( Q[ i ], Q[ i + 1 ], Q[ i + 2 ] ) ) {
+
+			const by = Math.max( - cell, Math.min( cell, d / l ) );
+			for ( let c = 0; c < 3; c ++ ) Q[ i + c ] -= by * g[ c ];
+			if ( ! mid && Q[ i ] < 1e-3 ) Q[ i ] = 1e-3;
+
+		}
+
+	}
+	return { P: Q, I, middle };
+
+}
+
 /** Whether more than two edges of a half's rim meet in one of its points. */
 function pinched( { P, I } ) {
 
@@ -166,16 +197,47 @@ function pinched( { P, I } ) {
 
 }
 
+/** What of a skin lies in a mouth that gapes: what has the head's flesh both above it and below it. `jaws`: from the nose's tip to where the head ends. */
+function betweenJaws( form, { P, N, n, start, round }, [ tip, end ] ) {
+
+	const long = size( sub( tip, end ) ), way = times( sub( tip, end ), 1 / long ), step = long / 60;
+	/** how far it is from a place to flesh, straight up or down */
+	const met = ( p, by ) => { for ( let l = 0; l < 0.7 * long; l += step ) if ( form.at( p[ 0 ], p[ 1 ] + by * l, p[ 2 ] ) < 0 ) return l; return Infinity; };
+	let inside = Float32Array.from( { length: n }, ( _, i ) => {
+
+		const at = [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ], x = dot( sub( at, end ), way ) / long;
+		if ( x < 0 || x > 1.2 || size( sub( at, end ) ) > 1.4 * long ) return 0;
+		const p = add( at, [ N[ i * 3 ], N[ i * 3 + 1 ], N[ i * 3 + 2 ] ], step ), open = met( p, 1 ) + met( p, - 1 );
+		// ( a nostril and a wrinkle are narrower )
+		return Number( open < Infinity && open > 0.05 * long );
+
+	} );
+	for ( let turn = 0; turn < 4; turn ++ ) inside = inside.map( ( v, i ) => { let sum = v; for ( let k = start[ i ]; k < start[ i + 1 ]; k ++ ) sum += inside[ round[ k ] ]; return sum / ( 1 + start[ i + 1 ] - start[ i ] ); } );
+	// ( a fold of the cheek or of the neck is no mouth: only the largest piece is )
+	const piece = new Int32Array( n ).fill( - 1 ), many = [];
+	for ( let i = 0; i < n; i ++ ) if ( inside[ i ] > 0.5 && piece[ i ] < 0 ) {
+
+		const open = [ i ]; piece[ i ] = many.length; let count = 0;
+		while ( open.length ) { const j = open.pop(); count ++; for ( let k = start[ j ]; k < start[ j + 1 ]; k ++ ) { const q = round[ k ]; if ( inside[ q ] > 0.5 && piece[ q ] < 0 ) { piece[ q ] = many.length; open.push( q ); } } }
+		many.push( count );
+
+	}
+	const most = many.indexOf( Math.max( ...many ) );
+	return Uint8Array.from( piece, ( v ) => Number( v >= 0 && v === most ) );
+
+}
+
 /**
- * The base and what else pull.mjs asks of a body that is one form with its bones ( scanOf ). `near`: how fine it is at the eye. `follow`: how a place of the skin follows them, if not by how near it is to each through
- * the flesh; `others`: bones that its own skin does not follow; `skins`, `horns`: what is not its own skin ( dress.mjs ).
+ * The base and what else pull.mjs asks of a body that is one form with its bones ( scanOf ). `near`: how fine it is at the eye; `boxes`: how large the boxes are that the skin is first drawn on, in cells; `jaws`: from its nose's tip to where the head ends, of a head whose mouth gapes. `follow`: how a place of the skin follows them, if not by how near it is to each through
+ * the flesh; `others`: bones that its own skin does not follow; `skins`, `horns`: what is not its own skin ( dress.mjs );
+ * `pieces`: horn that is there already.
  */
-export function bodyOf( { form, bones: told, others = [], follow, cell, near = cell, high, sharp, thick, eye, credit, many, fine, claws, horns = [], skins = () => [], bare, marks }, eyes = {} ) {
+export function bodyOf( { form, bones: told, others = [], follow, cell, boxes = 2.2, jaws, near = cell, high, sharp, thick, eye, credit, many, fine, claws, horns = [], pieces = () => [], skins = () => [], bare, marks }, eyes = {} ) {
 
 	const bones = told.slice();
 	// ( where it touches itself in the middle there are not two ways round it: then it is drawn on boxes of a little other size )
-	let coarse = 2.2 * cell, half;
-	do { half = leftOf( largest( welded( skinOf( [ { kind: 'made', name: 'body', solid: form } ], { cell: coarse, melt: 0, loose: 2 } ) ) ), 0.02 * coarse ); coarse *= 0.97; } while ( pinched( half ) && coarse > 1.8 * cell );
+	let coarse = boxes * cell, half;
+	do { half = leftOf( largest( welded( skinOf( [ { kind: 'made', name: 'body', solid: form } ], { cell: coarse, melt: 0, loose: 2 } ) ) ), 0.02 * coarse ); coarse *= 0.97; } while ( pinched( half ) && coarse > 0.6 * boxes * cell );
 	const wanted = ( x, y, z ) => fine.reduce( ( least, f ) => Math.min( least, f.cell + 0.2 * Math.max( 0, Math.hypot( x - f.at[ 0 ], y - f.at[ 1 ], z - f.at[ 2 ] ) - f.reach ) ), 1.5 * coarse );
 	const set = settled( refine( { ...half, middle: Uint8Array.from( { length: half.P.length / 3 }, ( _, i ) => Number( half.P[ i * 3 ] === 0 ) ), fields: {} }, wanted ), form.at, 1.4 * cell );
 	const ball = eye && ( () => {
@@ -189,6 +251,7 @@ export function bodyOf( { form, bones: told, others = [], follow, cell, near = c
 
 	} )();
 	const { P, I } = ball ? opened( set, { ...ball.hole, reach: Math.max( ball.hole.reach, 1.6 * near ) } ) : set, base = known( { P, I } );
+	if ( jaws ) base.inside = betweenJaws( form, base, jaws );
 	// ( what lies on the one side is numbered with it, but for what hangs in the middle )
 	const each = new Map();
 	if ( follow ) for ( let i = 0; i < base.n; i ++ ) for ( const [ name, share ] of follow( [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ] ) ) { if ( ! each.has( name ) ) each.set( name, new Float64Array( base.n ) ); each.get( name )[ i ] += share; }
@@ -210,7 +273,7 @@ export function bodyOf( { form, bones: told, others = [], follow, cell, near = c
 	bones.push( ...others );
 	if ( ball ) bones.push( { name: 'eye', parent: 'head', from: ball.eye.at, to: add( ball.eye.at, ball.eye.look ?? ball.look ) } );
 	return {
-		base, places: base.P.slice(), bones, each, chains: [], mouth: ( names ) => ( { linings: skins( names ), teeth: [] } ), claws: ( names ) => grownHorns( [ ...clawsOf( claws ), ...horns ], names ), credit, eye: ball,
+		base, places: base.P.slice(), bones, each, chains: [], mouth: ( names ) => ( { linings: skins( names ), teeth: [] } ), claws: ( names ) => [ ...grownHorns( [ ...clawsOf( claws ), ...horns ], names ), ...pieces( names ) ], credit, eye: ball,
 		plan: {
 			bones, cell: 1e6, fine: [ { at: [ 0, 0, 0 ], reach: 0, cell: 1e6 } ], frames: { head: { at: [ 0, 0, 0 ], pitch: 0 } }, eye: ball?.eye, look: ball?.look, soft: Object.fromEntries( Object.keys( bare ).map( ( k ) => [ k, 1.5 * cell ] ) ),
 			bare: Object.fromEntries( Object.entries( bare ).map( ( [ part, balls ] ) => [ part, balls.map( ( { at, r } ) => ( { kind: 'ball', name: part, at, r } ) ) ] ) ),

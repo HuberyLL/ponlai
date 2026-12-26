@@ -8,7 +8,7 @@ export const SHISHI: Card = {
 	name: 'shishi', tall: 1.12,
 	body: {
 		// ( the stone one's brow and nose, a living one's jaw )
-		mix: { body: { lioness: 0.8, bear: 0.2 }, head: { lioness: 0.5, guardian: 0.5 }, brow: { stonelion: 0.6, guardian: 0.4 }, nose: { stonelion: 0.75, lioness: 0.25 }, muzzle: { stonelion: 0.45, guardian: 0.3, lioness: 0.25 }, eye: { stonelion: 0.35, lioness: 0.65 }, chin: { guardian: 0.6, lioness: 0.4 }, skull: { lioness: 1 }, ear: { lioness: 1 }, tail: { cat: 1 } },
+		parts: { body: { lioness: 0.8, bear: 0.2 }, head: { lioness: 0.5, guardian: 0.5 }, brow: { stonelion: 0.6, guardian: 0.4 }, nose: { stonelion: 0.75, lioness: 0.25 }, muzzle: { stonelion: 0.45, guardian: 0.3, lioness: 0.25 }, eye: { stonelion: 0.35, lioness: 0.65 }, chin: { guardian: 0.6, lioness: 0.4 }, skull: 'lioness', ear: 'lioness', tail: 'cat' },
 		grow: { head: 1.3, front: 1.1, ear: 0.6, legs: 0.94, nose: 1.1, muzzle: 1.12, eye: 1.25 },
 		feet: 'lioness', paws: 1.36, neck: 38, nose: 12, teeth: true, eyes: { long: 1.05, open: 1, slant: 10 },
 		horns: [ { stuff: 'tooth', bone: 'head', cell: 1, beams: [ { path: [ [ 14, 432, 456 ], [ 15.4, 422, 460 ], [ 16, 411, 459 ], [ 15, 402, 454 ] ], r: [ 4.4, 4.2, 3, 0.5 ] } ] } ],

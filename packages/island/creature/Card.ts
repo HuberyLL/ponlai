@@ -5,31 +5,15 @@
 import type { Coat, Kind, Leather, EyeLook, Row, Scales, Stuff, Trail, Vec } from '../../render/creatures.ts';
 import { look, roar, type Bears } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
-import type { Spliced, Whole } from './Figure.ts';
+import type { Shape, Spliced } from './Figure.ts';
 import { gallop, hoofed, trot, walk } from './Gaits.ts';
 
 /** How high the top of the shoulder blade stands on every card. */
 export const HIGH = 452;
 
-/** The animals of the library; and those of which it has the heads alone. */
-export type Shape = 'cat' | 'lioness' | 'tiger' | 'cheetah' | 'dog' | 'bear' | 'redpanda' | 'otter' | 'mouse' | 'horse' | 'goat' | 'okapi' | 'pig' | 'bull' | 'rhino' | 'hippo' | Head;
-export type Head = 'lion' | 'grizzly' | 'wolf' | 'stag' | 'guardian' | 'stonelion' | 'pixiu';
-
-/** Where on a body: each lies in a wider one that speaks for it where the card does not name it ( tools/island/creature/mixed.mjs ). */
-export type Region = 'body' | 'trunk' | 'front' | 'belly' | 'rump' | 'neck' | 'tail' | 'legs' | 'fore' | 'hind' | 'head' | 'ear' | 'nose' | 'muzzle' | 'chin' | 'eye' | 'brow' | 'cheek' | 'skull';
-
-/** How much of each animal: shares of their sum. One may be more than all of it against others below nought, which makes what tells it from them stronger than it ever was. */
-export type Shares = Partial<Record<Shape, number>>;
-
 export interface Beam { path: Vec[]; r: number[]; flat?: number }
 
-export interface Frame extends Omit<Spliced, 'grow'> {
-	/** it is one scan of its own and mixed with no other ( Figure.ts ); what is told of a mixed one does not count then */
-	whole?: Whole;
-	/** of which animals, region by region */
-	mix?: { body: Shares } & Partial<Record<Region, Shares>>;
-	/** how much larger a region, or a part, is than on them */
-	grow?: Partial<Record<Region, number>> | Spliced[ 'grow' ];
+export interface Frame extends Spliced {
 	/** how steeply its neck rises as it stands at rest, degrees ( 40: most ), and how steeply its face points down, where that is not as with the animals it is of */
 	neck?: number;
 	nose?: number;
@@ -44,7 +28,7 @@ export interface Frame extends Omit<Spliced, 'grow'> {
 	horns?: { stuff: string; bone: 'head' | 'jaw'; beams: Beam[]; cell: number; furrow?: number; many?: number; long?: number; burr?: number; at?: number; join?: number }[];
 	/** what grows out of its skin and bends: barbels, more tails ( sprout.mjs ) */
 	limbs?: { name: string; parent: string; from: Vec; way: Vec; rest: Vec; long: number; links: number; r: number[]; hole: number; step: number }[];
-	/** the last touch on the mixed body, bone by bone ( build.mjs ); `first`: what is drawn out so far that its skin has to be made fine after it */
+	/** the last touch on the finished body, bone by bone ( build.mjs ); `first`: what is drawn out so far that its skin has to be made fine after it */
 	build?: Build;
 	first?: Build;
 }

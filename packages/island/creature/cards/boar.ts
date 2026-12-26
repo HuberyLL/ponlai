@@ -7,7 +7,7 @@ export const BOAR: Card = {
 	name: 'boar', tall: 0.88, hooved: true,
 	body: {
 		// ( a pig drawn high in front and narrow behind, on a goat's drier legs )
-		mix: { body: { pig: 1 }, legs: { pig: 0.65, goat: 0.35 }, tail: { cat: 1 } },
+		parts: { body: 'pig', legs: { pig: 0.65, goat: 0.35 }, tail: 'cat' },
 		grow: { head: 1.2, front: 1.05, rump: 0.92, ear: 0.72, tail: 0.5, belly: 0.94 },
 		feet: 'pig', neck: 0, nose: 34, eyes: { long: 1, open: 1 },
 		horns: [

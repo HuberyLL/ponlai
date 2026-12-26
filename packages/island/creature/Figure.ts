@@ -4,21 +4,33 @@
 import type { EyeLook, Kind, Leather, Plumage, Scales, ShellLook, Stuff, Trail, Vec } from '../../render/creatures.ts';
 import { fly, perch, spread, type Carries } from './Birds.ts';
 
-/** The animals that are taken whole, as they were scanned, and mixed with no other here: with their bones told ( tools/island/creature/whole.mjs ). */
-export type Whole = 'gorilla' | 'chimp' | 'elephant' | 'panda' | 'treefrog' | 'monitor' | 'crocodile' | 'trex' | 'salamander' | 'crab' | 'beetle' | 'greatwhite';
+/** Beasts on four legs that share one skin, and those of which there are the heads alone: mixed with each other, any part of any of them, down to the nose ( tools/island/creature/mixed.mjs ). */
+export type Shape = 'cat' | 'lioness' | 'tiger' | 'cheetah' | 'dog' | 'bear' | 'redpanda' | 'otter' | 'mouse' | 'horse' | 'goat' | 'okapi' | 'pig' | 'bull' | 'rhino' | 'hippo' | Head;
+export type Head = 'lion' | 'grizzly' | 'wolf' | 'stag' | 'guardian' | 'stonelion' | 'pixiu';
+/** Those that were scanned with all they have ( whole.mjs ); one of them that nothing is mixed into keeps its own skin. */
+export type Scan = 'gorilla' | 'chimp' | 'elephant' | 'panda' | 'treefrog' | 'monitor' | 'crocodile' | 'trex' | 'salamander' | 'crab' | 'beetle' | 'greatwhite';
+/** Long bodies cleaned of what is made anew on them: snakes, turtles, fish, birds ( unroll.mjs ). */
+export type Long = 'bream' | 'carp' | 'catfish' | 'crow' | 'eagle' | 'eel' | 'goldfish' | 'grouse' | 'gull' | 'hawk' | 'keelback' | 'owl' | 'parakeet' | 'penguin' | 'puffer' | 'ray' | 'salmon' | 'shark' | 'snapper' | 'swan' | 'turtle' | 'viper' | 'whale';
+/** Any animal of the library: every one of them mixes with every other. */
+export type Animal = Shape | Scan | Long;
 export type Stretch = 'head' | 'neck' | 'trunk' | 'tail';
 export type Pair = 'fore' | 'hind';
 export type Part = Stretch | Pair | 'ear' | 'barbel' | 'shell';
 /** How many bones each stretch of a body has that bends along its spine alone. */
 export interface Links { trunk: number; neck: number; tail: number }
-/** An animal of the library, whatever it is, or shares of several. */
-export type Of = string | Record<string, number>;
+/** What a card can name of a beast on four legs besides: a part of its trunk or of its face. */
+export type Region = 'front' | 'belly' | 'rump' | 'nose' | 'muzzle' | 'chin' | 'eye' | 'brow' | 'cheek' | 'skull';
+/** An animal of the library, or shares of several. One may be more than all of it against others below nought, which makes what tells it from them stronger than it ever was. */
+export type Of = Animal | Partial<Record<Animal, number>>;
 
-/** A body put together from any animals of the library by their bones ( tools/island/creature/spliced.mjs ). A part that is not named is of the trunk's animal, or of the head's; it has the legs and the shell that are named. */
+/**
+ * A body made of any animals of the library. `body` speaks for every part that is not named, `legs` for both pairs; without a `body` it has the legs, the ears and the shell that are named.
+ * Beasts on four legs are mixed on the skin that they share; whatever else there is, is joined by its bones ( tools/island/creature/spliced.mjs ).
+ */
 export interface Spliced {
-	parts?: { trunk: Of } & Partial<Record<Part, Of>>;
+	parts: Partial<Record<'body' | 'legs' | Part, Of> & Record<Region, Shape | Partial<Record<Shape, number>>>>;
 	/** how much larger each part is than on them, and how much longer; of a leg or a shell `grow` may be a list, place by place along it, that makes it thicker alone; `legs`: all of them */
-	grow?: Partial<Record<Part | 'legs', number | number[]>>;
+	grow?: Partial<Record<Part | 'legs', number | number[]> & Record<Region, number>>;
 	long?: Partial<Record<Part, number>>;
 	/** how far along the trunk its legs stand, 0 at its front; a leg moved from there; and its foot moved from under it */
 	at?: Partial<Record<Pair, number>>;
@@ -46,8 +58,6 @@ export type Knot = 'snout' | 'eye' | 'gape' | 'nape' | 'breast' | 'waist' | 'ven
 export type On = Knot | [ Knot, number ];
 
 export interface Form extends Spliced {
-	/** it is one scan as it stands; what is told of its parts does not count then */
-	whole?: Whole;
 	/** its eyes against those of the animals its head is of: so many times as large, their opening as long and as high, how far the ball stands out of it, its outer corner so many degrees higher; `front`: they look ahead, so many of the head's radii to the side and above its middle */
 	eyes?: { size?: number; long?: number; open?: number; proud?: number; slant?: number; front?: [ number, number ] };
 	/** its fins by name; those of a pair have bones of that name, `1` and `2` */
@@ -195,6 +205,8 @@ export interface Fish extends Figure {
 	speed?: number;
 	beats?: number;
 	swings?: number;
+	/** its mouth opens */
+	jaw?: boolean;
 	/** its tail goes up and down */
 	whale?: boolean;
 	/** how much of the swing its head shares, and how long the wave is that runs down it, in lengths of its body: an eel bends all along */
@@ -202,13 +214,13 @@ export interface Fish extends Figure {
 }
 
 /** A fish, or a whale: it hangs in the water, or swims. */
-export function fishOf( { name, thick, body, scales, flesh, eyes, hide, horn, trails = [], breath = 0.6, speed = 120, beats = 0.9, swings = 70, whale = false, wave: own }: Fish ): Kind {
+export function fishOf( { name, thick, body, scales, flesh, eyes, hide, horn, trails = [], breath = 0.6, speed = 120, beats = 0.9, swings = 70, jaw = false, whale = false, wave: own }: Fish ): Kind {
 
 	const water = { high: 0, up: 0, bank: 0, ahead: 0, winding: 1000, aside: 0, rise: 0, nose: 0, legs: [], strokes: 0 }, wave = { head: 0.16, long: 1.05, ...own, upright: whale };
 	const pairs = Object.entries( body.fins ?? {} ).filter( ( [ , f ] ) => f.on && f.at !== undefined && f.at !== 0 && f.at !== 180 ).map( ( [ fin, { beat } ], k ): Trail => ( { bones: [ `${ fin }1`, `${ fin }2` ], both: true, swing: [ 1.4, 0.9 ], damp: 0.6, weight: 0.3, sway: { ...beat ?? { far: [ 16, 10 ], often: 0.7 }, from: 0.2 * k } } ) );
 	return {
 		name, unit: thick / 200, scales, flesh, eyes, hide, horn, trails: [ ...pairs, ...trails ], breath, blink: [ 0, 1 ],
-		build: { ...body.whole && { jaw: 'jaw' }, ...spineOf( linksOf( body, FISH_LINKS ) ), legs: [], swells: { head: [ 0.03, 0 ] } },
+		build: { ...jaw && { jaw: 'jaw' }, ...spineOf( linksOf( body, FISH_LINKS ) ), legs: [], swells: { head: [ 0.03, 0 ] } },
 		swims: {
 			look: { ...water, speed: 0, wave: { ...wave, beats: whale ? 0.2 : 0.4, far: swings } },
 			go: { ...water, speed, wave: { ...wave, beats, far: 1.5 * swings } },

@@ -189,10 +189,3 @@ export function sleeve( { sort, far }: Pick<Sleeve, 'sort' | 'far'>, { at, back,
 
 }
 
-/** How much of each region of a body a row belongs to: they pass into one another about the knots between them. */
-export function regionsAlong( sort: SortName, of: Record<string, [ string, string ]>, soft = 10 ): Record<string, Float32Array> {
-
-	const { at, all } = rowsOf( sort ), { knots } = SORTS[ sort ];
-	return Object.fromEntries( Object.entries( of ).map( ( [ name, [ a, b ] ] ) => [ name, Float32Array.from( { length: all }, ( _, r ) => ( a === knots[ 0 ] ? 1 : smooth( at[ a ] - soft, at[ a ] + soft, r ) ) * ( b === knots.at( - 1 ) ? 1 : 1 - smooth( at[ b ] - soft, at[ b ] + soft, r ) ) ) ] ) );
-
-}

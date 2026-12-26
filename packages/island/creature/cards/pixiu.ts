@@ -6,7 +6,7 @@ import { TONES } from '../Palette.ts';
 export const PIXIU: Card = {
 	name: 'pixiu', tall: 0.95,
 	body: {
-		mix: { body: { lioness: 0.7, bear: 0.3 }, head: { guardian: 0.4, pixiu: 0.3, lioness: 0.3 }, nose: { guardian: 0.8, stonelion: 0.2 }, brow: { guardian: 0.7, stonelion: 0.3 }, ear: { lioness: 1 }, tail: { cat: 1 } },
+		parts: { body: { lioness: 0.7, bear: 0.3 }, head: { guardian: 0.4, pixiu: 0.3, lioness: 0.3 }, nose: { guardian: 0.8, stonelion: 0.2 }, brow: { guardian: 0.7, stonelion: 0.3 }, ear: 'lioness', tail: 'cat' },
 		grow: { head: 1.28, front: 1.12, legs: 0.88, ear: 0.8, eye: 1.1, tail: 0.9 },
 		feet: 'lioness', paws: 1.34, neck: 44, nose: 8, teeth: true, eyes: { long: 1.08, open: 0.95, slant: 12 },
 		horns: [

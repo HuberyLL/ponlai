@@ -13,9 +13,9 @@ import { KINDS } from '../../../packages/island/creature/index.ts';
 
 const args = process.argv.slice( 2 ), option = ( name ) => args.includes( name ) ? args.splice( args.indexOf( name ), 2 )[ 1 ] : null;
 const near = Number( option( '--fps' ) ?? 30 ), asked = option( '--seconds' ), as = option( '--as' );
-const [ out, name, what ] = args, kind = KINDS[ name ];
-if ( ! kind ) throw new Error( `no kind '${ name }'; there are ${ Object.keys( KINDS ).join( ', ' ) }` );
-const pulled = readFileSync( join( out, 'bodies', `${ name }.skin` ) ), s = bodyOf( kind, pulled.buffer.slice( pulled.byteOffset, pulled.byteOffset + pulled.byteLength ) ).bones, u = kind.unit, motion = motionOf( kind, s, what ), seconds = Number( asked ?? motion.seconds ), frames = Math.max( 1, Math.round( seconds * near ) );
+const [ out, name, what ] = args;
+if ( ! KINDS[ name ] ) throw new Error( `no kind '${ name }'; there are ${ Object.keys( KINDS ).join( ', ' ) }` );
+const pulled = readFileSync( join( out, 'bodies', `${ name }.skin` ) ), { kind, bones: s } = bodyOf( KINDS[ name ], pulled.buffer.slice( pulled.byteOffset, pulled.byteOffset + pulled.byteLength ) ), u = kind.unit, motion = motionOf( kind, s, what ), seconds = Number( asked ?? motion.seconds ), frames = Math.max( 1, Math.round( seconds * near ) );
 // (a motion that goes round is cut into even frames: the last one passes into the first)
 const fps = motion.loop && ! asked ? frames / seconds : near;
 // (what it trails has come to its own swing before the first frame: a heavy tail takes a while)

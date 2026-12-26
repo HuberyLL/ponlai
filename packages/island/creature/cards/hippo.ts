@@ -5,7 +5,7 @@ import { TONES } from '../Palette.ts';
 
 export const HIPPO: Card = {
 	name: 'hippo', tall: 1.45,
-	body: { mix: { body: { hippo: 1 }, ear: { bear: 1 }, tail: { cat: 1 } }, grow: { ear: 0.6, tail: 0.4 }, feet: 'pig', paws: 1.42, neck: 4, nose: 24, teeth: false, build: { girth: { tail1: 0.9, tail2: 0.8, tail3: 0.8, tail4: 0.7, tail5: 0.7, tail6: 0.6, tail7: 0.6, tail8: 0.6 } } },
+	body: { parts: { body: 'hippo', ear: 'bear', tail: 'cat' }, grow: { ear: 0.6, tail: 0.4 }, feet: 'pig', paws: 1.42, neck: 4, nose: 24, teeth: false, build: { girth: { tail1: 0.9, tail2: 0.8, tail3: 0.8, tail4: 0.7, tail5: 0.7, tail6: 0.6, tail7: 0.6, tail8: 0.6 } } },
 	coat: { tones: TONES, fur: fur( SHORT, 1, { only: true, tufts: [ { where: { on: 'ear', inner: true }, long: 9 }, { where: { on: 'tail', along: [ 0.8, 1 ], soft: 0.06 }, long: 14 } ] } ), paint: [ { tones: { peat: 1 } } ] },
 	flesh: { tones: { violet: [ 0.105, 0.078, 0.078 ], rose: [ 0.33, 0.165, 0.14 ], dark: [ 0.05, 0.038, 0.038 ] }, paint: [
 		{ tones: { violet: 1 } }, { tones: { dark: 1 }, where: { high: [ 0.5, 1 ], soft: 0.3, ragged: 0.2 }, share: 0.5 },

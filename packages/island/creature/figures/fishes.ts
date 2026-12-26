@@ -6,7 +6,7 @@ import type { Fish, Form } from '../Figure.ts';
 const ROUND: PlateShape = { over: 1.8, across: 1.24, root: 0.55, belly: 0.5, point: 0.12, arch: 0.05, keel: 0, thick: 0.025, lift: 3.2 };
 
 /** The scales begin behind the gill's cover, whose edge is round. */
-const BEHIND_GILLS: Where[] = [ { on: [ 'trunk', 'tail' ], soft: 0.01 }, { on: 'neck', along: [ 0.42, 2 ], soft: 0.01 }, { on: 'neck', high: [ [ [ 0, 0.98 ], [ 0.2, 0.62 ], [ 0.42, - 0.05 ] ], 1 ], soft: 0.01 }, { on: 'neck', high: [ - 1, [ [ 0, - 0.98 ], [ 0.2, - 0.66 ], [ 0.42, - 0.05 ] ] ], soft: 0.01 } ];
+const BEHIND_GILLS: Where[] = [ { on: [ 'trunk', 'tail' ], soft: 0.01 }, { on: 'neck', along: [ 0.5, 2 ], soft: 0.01 }, { on: 'neck', high: [ [ [ 0, 0.98 ], [ 0.26, 0.62 ], [ 0.5, - 0.05 ] ], 1 ], soft: 0.01 }, { on: 'neck', high: [ - 1, [ [ 0, - 0.98 ], [ 0.26, - 0.66 ], [ 0.5, - 0.05 ] ] ], soft: 0.01 } ];
 
 const scales = ( long: number, of: Pick<Scales, 'tones' | 'paint'> & Partial<Scales> ): Scales => ( {
 	broad: 1.08, sag: 0, wild: 0.3, blend: 0.86, rough: 0.3, rings: 0.5, where: BEHIND_GILLS, shapes: [ [ 0.3 * long, ROUND ], [ long, ROUND ] ],
@@ -191,8 +191,8 @@ export const FISHES: readonly Fish[] = [
 	},
 	// The great white shark ( Carcharodon carcharias ): slate above, white beneath, the line between them sharp, its eye black.
 	{
-		name: 'great-white', thick: 1.1, speed: 160, beats: 0.6, swings: 46, wave: { head: 0.1, long: 1.3 },
-		body: { whole: 'greatwhite', links: { trunk: 5, neck: 1, tail: 6 } },
+		name: 'great-white', thick: 1.1, speed: 160, beats: 0.6, swings: 46, wave: { head: 0.1, long: 1.3 }, jaw: true,
+		body: { parts: { body: 'greatwhite' }, links: { trunk: 5, neck: 1, tail: 6 } },
 		flesh: { tones: { slate: [ 0.1, 0.112, 0.12 ], dark: [ 0.05, 0.058, 0.066 ], white: [ 0.6, 0.6, 0.57 ] }, paint: [ { tones: { slate: 1 } }, { tones: { dark: 1 }, where: { high: [ 0.4, 1 ], soft: 0.4, ragged: 0.1 }, share: 0.6 }, { tones: { white: 1 }, where: { high: [ - 1, - 0.2 ], soft: 0.025, ragged: 0.07, grain: 0.05 } }, { tones: { white: 1 }, where: { on: 'head', of: 'jaw', soft: 0.1 } } ] },
 		eyes: { iris: [ 0.012, 0.012, 0.014 ], inner: [ 0.02, 0.02, 0.024 ], broad: 1, pupil: [ 0.7, 0.7 ], white: [ 0.02, 0.02, 0.02 ] }, hide: { skin: { colour: [ 0.1, 0.11, 0.12 ], rough: 0.42, grain: [ 0.3, 0.6 ], wet: 0.4 }, lid: { colour: [ 0.03, 0.03, 0.034 ], rough: 0.4 }, mouth: { colour: [ 0.42, 0.14, 0.13 ], rough: 0.4, wet: 0.7 } },
 	},

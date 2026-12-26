@@ -5,7 +5,7 @@ import { TONES } from '../Palette.ts';
 
 export const OTTER: Card = {
 	name: 'otter', tall: 0.3,
-	body: { mix: { body: { otter: 1 } }, grow: { ear: 0.8, legs: 0.9 }, paws: 1.1, neck: 34, eyes: { long: 0.95, open: 0.95 } },
+	body: { parts: { body: 'otter' }, grow: { ear: 0.8, legs: 0.9 }, paws: 1.1, neck: 34, eyes: { long: 0.95, open: 0.95 } },
 	coat: { tones: TONES, fur: fur( CLOSE, 1.3, { long: { cheek: 14, jowl: 14, throat: 14, chin: 6, tail: 14, tailTip: 12, innerRoot: 10, innerEar: 8 } } ), paint: [
 		{ tones: { umber: 0.55, sable: 0.45 } },
 		...under( { dun: 0.5, tan: 0.5 }, - 0.4 ),

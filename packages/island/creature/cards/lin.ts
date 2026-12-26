@@ -11,7 +11,7 @@ const OLD = 452 / 694, shorter = ( list: Record<string, number> ) => Object.from
 export const LIN: Card = {
 	name: 'lin', tall: 1.3, hooved: true,
 	body: {
-		mix: { body: { horse: 0.55, goat: 0.45 }, head: { horse: 0.42, guardian: 0.58 }, muzzle: { guardian: 0.7, horse: 0.3 }, brow: { guardian: 0.85, horse: 0.15 }, eye: { guardian: 0.7, horse: 0.3 }, chin: { horse: 0.55, guardian: 0.45 }, ear: { goat: 1 }, tail: { cat: 1 } },
+		parts: { body: { horse: 0.55, goat: 0.45 }, head: { horse: 0.42, guardian: 0.58 }, muzzle: { guardian: 0.7, horse: 0.3 }, brow: { guardian: 0.85, horse: 0.15 }, eye: { guardian: 0.7, horse: 0.3 }, chin: { horse: 0.55, guardian: 0.45 }, ear: 'goat', tail: 'cat' },
 		grow: { head: 1.12, ear: 0.9, tail: 0.95, belly: 0.94, neck: 1.02 },
 		feet: 'goat', neck: 56, nose: 24, eyes: { long: 1.05, open: 0.95, slant: 9 },
 		horns: [ { stuff: 'antler', bone: 'head', cell: 2.2, furrow: 0.18, many: 7, long: 6, burr: 0.14, at: 0.08, beams: [

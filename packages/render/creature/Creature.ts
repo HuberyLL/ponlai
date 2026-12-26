@@ -105,8 +105,13 @@ export interface Body {
 	credit: string[];
 }
 
-/** The bare body of a kind, resting, in its own unit. `file`: its skin's. */
-export const bodyOf = ( kind: Kind, file: ArrayBuffer ): Body => ( { kind, ...readBody( file ) } );
+/** The bare body of a kind, resting, in its own unit. `file`: its skin's. Ears and a jaw that its skin has no bones for, a crocodile's head on a horse, are left out of its build. */
+export function bodyOf( kind: Kind, file: ArrayBuffer ): Body {
+
+	const body = readBody( file ), { ears, jaw, ...build } = kind.build, there = ( name?: string ) => name !== undefined && body.bones.names.some( ( n ) => n === name || n === `${ name }.L` );
+	return { kind: { ...kind, build: { ...build, ...( there( ears ) && { ears } ), ...( there( jaw ) && { jaw } ) } }, ...body };
+
+}
 
 /** The body in the terms that all that grows on it is given in. */
 export function groundOf( { kind, bones, skin, marks, eyes, parts }: Body ): Ground {

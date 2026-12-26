@@ -6,7 +6,7 @@ import { TONES } from '../Palette.ts';
 export const BROWN_BEAR: Card = {
 	name: 'brownbear', tall: 1.05,
 	body: {
-		mix: { body: { bear: 1 }, head: { grizzly: 0.85, bear: 0.15 }, chin: { grizzly: 0.4, lioness: 0.6 }, ear: { bear: 1 }, tail: { cat: 1 } },
+		parts: { body: 'bear', head: { grizzly: 0.85, bear: 0.15 }, chin: { grizzly: 0.4, lioness: 0.6 }, ear: 'bear', tail: 'cat' },
 		grow: { head: 1.06, ear: 0.8, tail: 0.24, eye: 0.9 },
 		feet: 'lioness', paws: 1.3, neck: 16, nose: 10, eyes: { long: 1, open: 0.95 },
 		build: { girth: { neck1: 1.06, neck2: 1.08 } },

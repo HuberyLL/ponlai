@@ -23,7 +23,7 @@ export const NINE_TAILS: Card = {
 	name: 'jiuwei', tall: 0.78,
 	body: {
 		// ( the dog's muzzle drawn finer, the cat's round brow and wide cheeks behind it )
-		mix: { body: { dog: 0.75, cat: 0.25 }, head: { dog: 0.66, cat: 0.34 }, muzzle: { dog: 0.9, cat: 0.1 }, eye: { cat: 0.75, dog: 0.25 }, ear: { dog: 1 }, tail: { cat: 1 } },
+		parts: { body: { dog: 0.75, cat: 0.25 }, head: { dog: 0.66, cat: 0.34 }, muzzle: { dog: 0.9, cat: 0.1 }, eye: { cat: 0.75, dog: 0.25 }, ear: 'dog', tail: 'cat' },
 		grow: { head: 0.94, ear: 1.4, legs: 1.06, muzzle: 0.9, nose: 0.84, eye: 1.16 },
 		neck: 54, nose: 16, eyes: { long: 1.16, open: 0.86, slant: 9 },
 		limbs: others.map( ( { name, rest, long }, i ) => { const a = [ 18, 36, 59, 88 ][ i ] * Math.PI / 180; return { name, parent: 'pelvis', from: [ 0, 404, - 236 ], way: [ Math.sin( a ), 0.75 * Math.cos( a ), - 0.8 ], rest, long, links: LINKS, r: [ 6.4, 6, 5.6, 5.2, 4.8, 4.3, 3.7, 3, 2.2 ], hole: 5.2, step: 4 }; } ),
