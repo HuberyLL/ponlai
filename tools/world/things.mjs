@@ -9,6 +9,7 @@ import '../kit/qos.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { TOPS } from '../../packages/world/things/format.ts';
 
 const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), load = ( file ) => import( `${ root }/${ file }` ), OUT = path.join( root, 'artifacts/world/things' ), SIDE = 512;
 const tree = ( name, seeds, least = 0.009 ) => seeds.map( ( seed ) => ( { name: `${ name }-${ seed }`, plant: name, seed, least } ) ), stone = ( kind, long, seeds, least = 0.0018 ) => seeds.map( ( seed ) => ( { name: `${ kind }-${ Math.round( long * 100 ) }-${ seed }`, stone: kind, long, seed, least } ) );
@@ -98,6 +99,31 @@ async function make( { name, plant: kind, stone: rock, long, seed, least } ) {
 
 }
 
+/** How high a stone is, seen from above ( packages/world/things/format.ts `TOPS` ), metres: the highest of what its triangles have over each square. */
+function topsOf( { blocks, corners, triangles }, [ x, , z, r ], side ) {
+
+	const tops = Array( side * side ).fill( null ), f = new Float32Array( blocks.buffer ), on = ( v ) => Math.min( side - 1, Math.max( 0, Math.floor( ( v / r + 1 ) / 2 * side ) ) );
+	for ( let b = 0; b < blocks.length; b += 16 ) {
+
+		const at = ( k ) => { const c = ( blocks[ b + 9 ] + k ) * 6, step = f[ b + 15 ]; return [ f[ b + 12 ] + ( corners[ c ] & 0xffff ) * step, f[ b + 13 ] + ( corners[ c ] >>> 16 ) * step, f[ b + 14 ] + ( corners[ c + 1 ] & 0xffff ) * step ]; };
+		for ( let t = 0; t < ( blocks[ b + 11 ] & 0xffff ); t ++ ) {
+
+			// ( a triangle of a coarse level is wider than a square: it is asked at places closer together than that )
+			const word = triangles[ blocks[ b + 10 ] + t ], [ A, B, C ] = [ word & 255, word >>> 8 & 255, word >>> 16 & 255 ].map( at ), n = Math.ceil( Math.max( Math.hypot( A[ 0 ] - B[ 0 ], A[ 2 ] - B[ 2 ] ), Math.hypot( A[ 0 ] - C[ 0 ], A[ 2 ] - C[ 2 ] ), 1e-9 ) / ( r / side ) );
+			for ( let i = 0; i <= n; i ++ ) for ( let j = 0; j <= n - i; j ++ ) {
+
+				const p = ( a ) => A[ a ] + ( B[ a ] - A[ a ] ) * i / n + ( C[ a ] - A[ a ] ) * j / n, o = on( p( 2 ) - z ) * side + on( p( 0 ) - x ), y = p( 1 );
+				if ( tops[ o ] === null || y > tops[ o ] ) tops[ o ] = + y.toFixed( 3 );
+
+			}
+
+		}
+
+	}
+	return tops;
+
+}
+
 /** All of them as one: every number that says where something lies is moved on by what stands before it. */
 function join( list ) {
 
@@ -114,11 +140,11 @@ function join( list ) {
 			return known.get( key );
 
 		} );
+		told.push( { name, kind: t.kind, height: t.height, node: t.node + at.nodes, ball: t.ball, finest: t.finest, tops: list.find( ( l ) => l.name === name ).stone && topsOf( got, t.ball, TOPS ) } );
 		for ( let k = 0; k < got.nodes.length; k += 8 ) got.nodes[ k + 5 ] += [ at.nodes, at.blocks, at.parts ][ got.nodes[ k + 6 ] >>> 24 ];
 		for ( let k = 0; k < got.blocks.length; k += 16 ) { got.blocks[ k + 9 ] += at.corners; got.blocks[ k + 10 ] += at.triangles; }
 		if ( got.parts.length > 16 || got.nodes.some( ( _, i ) => i % 8 === 6 && got.nodes[ i ] >>> 24 === 2 ) ) for ( let k = 0; k < got.parts.length; k += 16 ) got.parts[ k + 12 ] += at.nodes;
 		for ( let k = 0; k < got.triangles.length; k ++ ) got.triangles[ k ] = ( got.triangles[ k ] & 0xffffff ) | own[ got.triangles[ k ] >>> 24 ] << 24;
-		told.push( { name, kind: t.kind, height: t.height, node: t.node + at.nodes, ball: t.ball, finest: t.finest } );
 		for ( const k in EACH ) { all[ k ].push( Buffer.from( got[ k ].buffer ) ); at[ k ] += got[ k ].length / EACH[ k ]; }
 
 	}

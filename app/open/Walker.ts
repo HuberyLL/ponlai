@@ -6,6 +6,8 @@ type Way = 'walk' | 'fly' | 'above';
 const TALL = 1.7, NEAR = 0.5;
 /** from above: nearest and farthest, metres, and how far down it looks there, radians */
 const RAIL = { near: 8, far: 60, low: 0.26, steep: 0.87 };
+/** on foot one gets up what is no higher than this, metres, and what rises no more than so much for each metre */
+const STEP = 0.2, STEEP = 0.9;
 const SPEED: Record<Way, number> = { walk: 5, fly: 40, above: 18 };
 
 export class Walker {
@@ -75,18 +77,19 @@ export class Walker {
 		const c = Math.cos( this.turn ), s = Math.sin( this.turn ), l = this.way === 'fly' ? Math.cos( this.lift ) : 1;
 		const to: Vec = [ ( s * ahead * l + c * side ) * speed, ( this.way === 'fly' ? Math.sin( this.lift ) * ahead + up : 0 ) * speed, ( - c * ahead * l + s * side ) * speed ];
 		for ( let k = 0; k < 3; k ++ ) pace[ k ] += ( to[ k ] - pace[ k ] ) * ( 1 - Math.exp( - dt * 9 ) );
-		const { tiles, cooked } = this.world, sea = cooked.sea ?? - 1e4, half = cooked.size / 2 - 20, at = this.way === 'above' ? on : eye;
-		for ( let k = 0; k < 3; k ++ ) at[ k ] += pace[ k ] * dt;
+		const { tiles, things, cooked } = this.world, sea = cooked.sea ?? - 1e4, half = cooked.size / 2 - 20, at = this.way === 'above' ? on : eye;
+		const ground = ( x: number, z: number, from: number ): number => Math.max( sea, tiles.highAt( x, z, from ) ?? tiles.highAt( x, z ) ?? - 1e4 );
+		if ( this.way === 'walk' ) this.tread( pace[ 0 ] * dt, pace[ 2 ] * dt, ( x, z ) => Math.max( ground( x, z, eye[ 1 ] + 1 ), things.stoneAt( x, z, eye[ 1 ] + 1 ) ?? - 1e4 ) );
+		else for ( let k = 0; k < 3; k ++ ) at[ k ] += pace[ k ] * dt;
 		at[ 0 ] = Math.max( - half, Math.min( half, at[ 0 ] ) );
 		at[ 2 ] = Math.max( - half, Math.min( half, at[ 2 ] ) );
 		// ( on foot one goes round a trunk )
-		if ( this.way === 'walk' ) for ( const { at: tree, wide } of this.world.things.large ) {
+		if ( this.way === 'walk' ) for ( const { at: tree, wide } of things.trunks.near( eye[ 0 ], eye[ 2 ] ) ) {
 
 			const dx = eye[ 0 ] - tree[ 0 ], dz = eye[ 2 ] - tree[ 2 ], r = 0.3 + 0.045 * wide, far = dx * dx + dz * dz;
 			if ( far < r * r && far > 1e-6 && Math.abs( eye[ 1 ] - tree[ 1 ] ) < 6 ) { const k = r / Math.sqrt( far ); eye[ 0 ] = tree[ 0 ] + dx * k; eye[ 2 ] = tree[ 2 ] + dz * k; }
 
 		}
-		const ground = ( x: number, z: number, from: number ): number => Math.max( sea, tiles.highAt( x, z, from ) ?? tiles.highAt( x, z ) ?? - 1e4 );
 		if ( this.way === 'above' ) {
 
 			on[ 1 ] += ( ground( on[ 0 ], on[ 2 ], Infinity ) + 1.2 - on[ 1 ] ) * ( 1 - Math.exp( - dt * 6 ) );
@@ -101,7 +104,7 @@ export class Walker {
 		} else {
 
 			const y = ground( eye[ 0 ], eye[ 2 ], eye[ 1 ] + 1 );
-			if ( this.way === 'walk' ) eye[ 1 ] += ( y + TALL - eye[ 1 ] ) * ( 1 - Math.exp( - dt * 14 ) );
+			if ( this.way === 'walk' ) eye[ 1 ] += ( Math.max( y, things.stoneAt( eye[ 0 ], eye[ 2 ], eye[ 1 ] + 1 ) ?? y ) + TALL - eye[ 1 ] ) * ( 1 - Math.exp( - dt * 14 ) );
 			else eye[ 1 ] = Math.max( eye[ 1 ], y + NEAR );
 			look.lift = this.lift;
 			look.angle = 55;
@@ -111,6 +114,25 @@ export class Walker {
 		look.turn = this.turn;
 		look.hour = this.hour;
 		look.time = now;
+
+	}
+
+	/** One step on foot: over what is low, along what is too high or too steep. */
+	private tread( dx: number, dz: number, high: ( x: number, z: number ) => number ): void {
+
+		const { eye } = this, from = high( eye[ 0 ], eye[ 2 ] );
+		for ( const [ x, z ] of [ [ dx, dz ], [ dx, 0 ], [ 0, dz ] ] ) {
+
+			const far = Math.hypot( x, z );
+			if ( far < 1e-5 ) continue;
+			// ( asked a foot's length ahead )
+			const ahead = 1 + 0.3 / far;
+			if ( high( eye[ 0 ] + x * ahead, eye[ 2 ] + z * ahead ) - from > STEP + STEEP * ( far + 0.3 ) ) continue;
+			eye[ 0 ] += x;
+			eye[ 2 ] += z;
+			return;
+
+		}
 
 	}
 

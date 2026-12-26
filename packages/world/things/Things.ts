@@ -11,11 +11,11 @@ import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import { Sizes } from '../Sizes.ts';
 import type { Read } from '../land/Tiles.ts';
 import frame from '../picture/frame.wgsl?raw';
-import { CELL, ENTRY, LEAST, MOST, ONE } from './format.ts';
+import { CELL, ENTRY, LEAST, MOST, ONE, TOPS } from './format.ts';
 import settle from './settle.wgsl?raw';
 
 /** What the tool that built them tells ( tools/world/things.mjs ). */
-export interface Built { side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
+export interface Built { side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number; /** a stone's top ( format.ts `TOPS` ) */ tops?: (number | null)[] }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
 
 /** how far a large thing is drawn whole: until it is so many pixels wide, as many as the picture has that then stands for it ( Far.ts ); the least and the most of that, metres; and from which part of it on the picture comes in */
 export const PICTURED = 104, NEAREST = 34, FARTHEST = 300, BEGINS = 0.78;
@@ -23,6 +23,8 @@ export const PICTURED = 104, NEAREST = 34, FARTHEST = 300, BEGINS = 0.78;
 const SMALLEST = 7, FETCHED = [ 0, 280, 130 ];
 /** how many times as coarse as for the eye a thing may be that throws a shadow */
 const SHADED = 1;
+/** no stone and no trunk reaches farther from its middle than this, metres */
+const WIDE = 5;
 /** nearer to the eye than this leaves thin out, metres: one walks through a bush as through a gap in it */
 const THINS = 1.3;
 /** how many triangles of a picture may be left for the card once they are looked at ( raster.wgsl ) */
@@ -40,8 +42,37 @@ export interface Stands { thing: number; at: Vec; size: number; turn: number; /*
 /** What a picture is drawn into; `own` is null where the card cannot keep what is drawn on the way. */
 interface Target { ids: GpuTexture; depths: Depths; own: Sorted | null }
 /** What stands in one cell, as the detail system takes it, each at its full size. */
-interface Lot { count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; wides: Float32Array; widest: number }
+interface Lot { /** which of them are stones, and what each is */ stones: { at: number; thing: number }[]; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; wides: Float32Array; widest: number }
 interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean }
+
+/** What lies in which cell, for whoever asks what may reach to a place. */
+class Lying<T> {
+
+	private readonly half: number;
+	private readonly all = new Map<number, T[]>();
+
+	constructor( size: number ) {
+
+		this.half = size / 2;
+
+	}
+
+	put( i: number, j: number, one: T ): void {
+
+		const k = i * 65536 + j, here = this.all.get( k );
+		if ( here ) here.push( one ); else this.all.set( k, [ one ] );
+
+	}
+
+	near( x: number, z: number ): T[] {
+
+		const cell = ( v: number ): number => Math.floor( ( v + this.half ) / CELL ), found: T[] = [];
+		for ( let i = cell( x - WIDE ); i <= cell( x + WIDE ); i ++ ) for ( let j = cell( z - WIDE ); j <= cell( z + WIDE ); j ++ ) found.push( ...this.all.get( i * 65536 + j ) ?? [] );
+		return found;
+
+	}
+
+}
 
 const turnOf = ( word: number ): number => ( word >>> 8 & 255 ) / 256 * 2 * Math.PI;
 const sizeOf = ( word: number ): number => LEAST + ( word >>> 16 & 255 ) / 255 * ( MOST - LEAST );
@@ -57,6 +88,9 @@ export class Things {
 	readonly wind: GpuBuffer;
 	/** all of the large ones, from the start */
 	readonly large: Stands[] = [];
+	/** the same by where they stand, and the cells of the others */
+	readonly trunks: Lying<Stands>;
+	private readonly byCell: Lying<Cell>;
 	private readonly kit: Kit;
 	private readonly read: Read;
 	private readonly half: number;
@@ -87,6 +121,8 @@ export class Things {
 		this.built = built;
 		this.read = read;
 		this.half = size / 2;
+		this.trunks = new Lying( size );
+		this.byCell = new Lying( size );
 		this.wind = kit.buffer( 'wind', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.motion = { code: WGSL.wind, bindings: { wind: this.wind }, strays: 0 };
 		this.detail = new Detail( kit, { ...packed, roots: built.things.map( ( t ) => ( { ...t } ) ), materials: built.materials.map( ( m ) => ( { ...m } ) ) }, this.motion );
@@ -106,12 +142,20 @@ export class Things {
 		this.skins = kit.uniform( 'skins', skins );
 		this.eyes = new Picks( kit, 'eye', EYE );
 		this.suns = new Picks( kit, 'suns', SUN );
-		for ( let k = 0; k < list.length; k += ENTRY ) this.cells[ list[ k + 2 ] ].push( { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], held: null, asked: false } );
+		for ( let k = 0; k < list.length; k += ENTRY ) {
+
+			const cell: Cell = { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], held: null, asked: false };
+			this.cells[ list[ k + 2 ] ].push( cell );
+			this.byCell.put( cell.i, cell.j, cell );
+
+		}
 		const u = new Uint32Array( large ), f = new Float32Array( large ), by = new Map<string, number[]>();
 		for ( let o = 0; o < u.length; o += ONE ) {
 
-			const key = `${ Math.floor( ( f[ o ] + this.half ) / CELL ) } ${ Math.floor( ( f[ o + 2 ] + this.half ) / CELL ) }`, thing = u[ o + 3 ] & 255, large_ = sizeOf( u[ o + 3 ] );
-			this.large.push( { thing, at: [ f[ o ], f[ o + 1 ], f[ o + 2 ] ], size: large_, turn: turnOf( u[ o + 3 ] ), wide: built.things[ thing ].ball[ 3 ] * large_ * 2 } );
+			const i = Math.floor( ( f[ o ] + this.half ) / CELL ), j = Math.floor( ( f[ o + 2 ] + this.half ) / CELL ), key = `${ i } ${ j }`, thing = u[ o + 3 ] & 255, large_ = sizeOf( u[ o + 3 ] );
+			const stands: Stands = { thing, at: [ f[ o ], f[ o + 1 ], f[ o + 2 ] ], size: large_, turn: turnOf( u[ o + 3 ] ), wide: built.things[ thing ].ball[ 3 ] * large_ * 2 };
+			this.large.push( stands );
+			this.trunks.put( i, j, stands );
 			if ( ! by.has( key ) ) by.set( key, [] );
 			by.get( key )!.push( o );
 
@@ -124,6 +168,7 @@ export class Things {
 	private lotOf( f: Float32Array, u: Uint32Array, at: readonly number[] ): Lot {
 
 		const places = new Float32Array( at.length * PLACE ), words = new Uint32Array( places.buffer ), wides = new Float32Array( at.length );
+		const stones: Lot[ 'stones' ] = [];
 		let widest = 0;
 		at.forEach( ( o, k ) => {
 
@@ -143,9 +188,28 @@ export class Things {
 			places[ p + 14 ] = 1;
 			wides[ k ] = this.built.things[ thing ].ball[ 3 ] * size * 2;
 			widest = Math.max( widest, wides[ k ] );
+			if ( this.built.things[ thing ].tops ) stones.push( { at: p, thing } );
 
 		} );
-		return { count: at.length, places, words, wides, widest };
+		return { stones, count: at.length, places, words, wides, widest };
+
+	}
+
+	/** How high the top of the highest stone is that lies here, metres, but for those that lie higher than `under`; null where none does. */
+	stoneAt( x: number, z: number, under = Infinity ): number | null {
+
+		let top: number | null = null;
+		for ( const { held } of this.byCell.near( x, z ) ) if ( held ) for ( const { at, thing } of held.stones ) {
+
+			const p = held.places, dx = x - p[ at + 3 ], dz = z - p[ at + 11 ];
+			if ( Math.abs( dx ) > WIDE || Math.abs( dz ) > WIDE || p[ at + 7 ] > under ) continue;
+			// ( straight up from here to the plane the stone lies on, and from there to its top )
+			const size = Math.hypot( p[ at + 1 ], p[ at + 5 ], p[ at + 9 ] ), up = p[ at + 5 ] / size, dy = - ( p[ at + 1 ] * dx + p[ at + 9 ] * dz ) / p[ at + 5 ], own = ( k: number ): number => ( p[ at + k ] * dx + p[ at + 4 + k ] * dy + p[ at + 8 + k ] * dz ) / size ** 2;
+			const { ball, tops } = this.built.things[ thing ], on = ( v: number ): number => Math.floor( ( v / ball[ 3 ] + 1 ) / 2 * TOPS ), u = on( own( 0 ) - ball[ 0 ] ), v = on( own( 2 ) - ball[ 2 ] ), high = u < 0 || v < 0 || u >= TOPS || v >= TOPS ? null : tops![ v * TOPS + u ];
+			if ( high !== null ) top = Math.max( top ?? - Infinity, p[ at + 7 ] + dy + high * size / up );
+
+		}
+		return top;
 
 	}
 

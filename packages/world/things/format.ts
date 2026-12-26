@@ -10,5 +10,7 @@ export const CROWDS = 3;
 export const ONE = 5;
 /** how large, as a byte: from the least to the most */
 export const LEAST = 0.4, MOST = 1.8;
+/** A stone's top as one steps on it: how high it is over each square of a grid of so many each way, over the ball it lies in, from its middle; null where there is none of it. */
+export const TOPS = 24;
 /** One cell of a crowd in the list: i, j, the crowd, where it begins and how many there are. */
 export const ENTRY = 5;
