@@ -7,7 +7,7 @@ import { memorial } from './Gates.ts';
 import { all, courtHouse, lifted, palaceHall } from './Houses.ts';
 import { HOUSES } from './Lists.ts';
 import { cornerTower, crossed, roundHall, stilts } from './Storeys.ts';
-import { cityGate, coveredBridge } from './Works.ts';
+import { caves, cityGate, coveredBridge } from './Works.ts';
 import { deepHouse } from './Yards.ts';
 
 /** A hall of seven bays as the Tang built them: board doors between two windows. */
@@ -27,5 +27,6 @@ export const WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof HOUSES>>> = {
 	streetarch: ( build, { palace }, seed ) => whole( build, palace, seed, 4.5, memorial( [ 4, 5.4, 4 ], { high: 7.6, tiers: 7, mouth: 0.055 } ), 0.3 ),
 	stonearch: ( build, { stone }, seed ) => whole( build, stone, seed, 3.5, memorial( [ 3, 4.2, 3 ], { high: 6, through: true } ) ),
 	eightsides: ( build, { green }, seed ) => whole( build, green, seed, 4.5, roundHall( 8, 3.6, 2, { mouth: 0.05, step: 0.3, drum: 0.5, slopes: [ 0.5, 0.7, 1 ], fill: 'seat', ground: 0.6 } ), 0.3 ),
+	cliffhouse: ( build, { loess }, seed ) => whole( build, loess, seed, 4.5, caves( 3 ) ),
 	stage: ( build, { green }, seed ) => whole( build, green, seed, 4.5, together( bones( terraced( rectangle( 10.6, 10.6 ), [ { high: 1.6, out: 0 } ] ) ), lifted( crossed( 6, { open: true } ), 1.6 ) ), 0.35 ),
 };
