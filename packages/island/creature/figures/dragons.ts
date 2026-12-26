@@ -2,7 +2,7 @@
 // the azure one of the east, a black one, the yellow one of the middle.
 import { MANE, type Coat, type EyeLook, type Fur, type Kind, type Leather, type PlateShape, type Scales, type Stuff, type Tone, type Trail, type Vec } from '../../../render/creatures.ts';
 import { STUFFS } from '../Coats.ts';
-import type { Beam, Form, Soarer } from '../Figure.ts';
+import type { Beam, Form, Snake, Soarer } from '../Figure.ts';
 import { HORNS, TONES } from '../Palette.ts';
 
 const BARBEL = 14;
@@ -110,3 +110,46 @@ export const DRAGONS: readonly Soarer[] = [
 		eyes: { ...AMBER, iris: [ 0.09, 0.32, 0.1 ], inner: [ 0.4, 0.62, 0.2 ] }, antler: { tones: [ [ 0.12, 0.09, 0.06 ], [ 0.2, 0.155, 0.1 ], [ 0.32, 0.26, 0.17 ], [ 0.56, 0.49, 0.36 ] ], furrow: 0.4, rough: [ 0.55, 0.3 ] },
 	} ),
 ];
+
+/**
+ * The flood dragon ( 蛟 ): what a serpent becomes on its way to being a dragon. It has the head already, but no horns yet, only the buds of them, no legs and no mane, and it cannot leave the ground: it lies rolled up by the
+ * water it came out of. Black and moss like the bed of a river, the white collar round its neck that the old books tell of, and all along its back a fin like an eel's.
+ */
+export const FLOOD_DRAGON: Snake = {
+	name: 'jiaolong', thick: 0.44, rears: [ 34, 70, 88, 90, 74, 30 ], ring: 330,
+	body: {
+		parts: { head: 'dragon', trunk: 'viper' }, long: { trunk: 1.1, neck: 2.1, tail: 1.8 }, grow: { head: 1.5 }, line: { neck: [ 20, 34 ], trunk: [ - 4, 6 ], tail: [ 4, 16 ] }, lies: true, cell: 4, melt: 0.9,
+		eyes: { size: 1.12, long: 1.4, open: 0.44, proud: 0.26, slant: 18 },
+		fins: {
+			crest: { on: [ [ 'nape', 0.06 ], [ 'vent', 0.96 ] ], at: 0, many: 130, thick: 3, spine: 1, cut: 0.34, curl: 10, sunk: 0.16, rays: [ [ 0, 40, 60 ], [ 0.05, 120, 46 ], [ 0.12, 150, 42 ], [ 0.24, 104, 50 ], [ 0.4, 80, 54 ], [ 0.8, 76, 56 ], [ 0.94, 96, 60 ], [ 1, 40, 70 ] ] },
+			keel: { on: [ [ 'vent', 0.4 ], [ 'vent', 0.96 ] ], at: 180, many: 18, thick: 3, spine: 1, cut: 0.2, sunk: 0.16, rays: [ [ 0, 12, 60 ], [ 0.6, 58, 58 ], [ 0.88, 84, 60 ], [ 1, 34, 70 ] ] },
+		},
+		horns: [ { of: 'dragon', stuff: 'antler', bone: 'head', cell: 0.2, furrow: 0.2, many: 6, long: 4, burr: 0.1, at: 0.1, beams: [ { path: [ [ 3.3, 3, - 8 ], [ 3.8, 5.2, - 9.6 ], [ 4.3, 6.8, - 11.4 ], [ 4.6, 7.6, - 13 ] ], r: [ 1.4, 1.2, 0.86, 0.2 ] } ] }, SPIKES ], limbs: [ { ...WHISKER, long: 38 } ],
+	},
+	scales: {
+		...SCALES, broad: 1.04, wild: 0.8, rough: 0.56, metal: 0, film: undefined, where: [ { on: [ 'neck', 'trunk', 'tail' ], soft: 0.01, ragged: 0 }, { on: 'head', along: [ 1.42, 2 ], soft: 0.14, ragged: 0.14, grain: 0.004 } ],
+		tones: {
+			...HORNS,
+			silt: { along: [ [ 0.004, 0.004, 0.003 ], [ 0.008, 0.009, 0.006 ], [ 0.014, 0.017, 0.011 ], [ 0.024, 0.027, 0.017 ], [ 0.08, 0.082, 0.05 ] ], vary: 0.3, lustre: 0 },
+			moss: { along: [ [ 0.007, 0.01, 0.005 ], [ 0.017, 0.026, 0.011 ], [ 0.033, 0.05, 0.019 ], [ 0.055, 0.077, 0.03 ], [ 0.15, 0.175, 0.085 ] ], vary: 0.3, lustre: 0 },
+			clay: { along: [ [ 0.03, 0.024, 0.014 ], [ 0.075, 0.062, 0.036 ], [ 0.15, 0.125, 0.076 ], [ 0.21, 0.18, 0.115 ], [ 0.32, 0.28, 0.19 ] ], vary: 0.2, lustre: 0 },
+			collar: { along: [ [ 0.12, 0.12, 0.095 ], [ 0.3, 0.3, 0.245 ], [ 0.47, 0.47, 0.39 ], [ 0.55, 0.55, 0.465 ], [ 0.62, 0.62, 0.54 ] ], vary: 0.1, lustre: 0.2 },
+		},
+		paint: [
+			{ tones: { silt: 1 } },
+			{ tones: { moss: 1 }, where: { high: [ - 0.5, 0.45 ], soft: 0.3, ragged: 0.3, grain: 0.012 }, share: 0.9 },
+			{ tones: { clay: 1 }, where: { on: [ 'neck', 'trunk', 'tail' ], high: [ - 0.4, 0.8 ], soft: 0.05 }, spots: { apart: 250, size: 0.84, open: 0.8, uneven: 0.3, broken: 0.1 }, share: 0.75 },
+			{ tones: { clay: 0.7, shell: 0.3 }, where: { high: [ - 1, - 0.52 ], soft: 0.08, ragged: 0.04 } },
+			{ tones: { collar: 1 }, where: { on: 'neck', along: [ 0.4, 0.53 ], soft: 0.03, ragged: 0.05, grain: 0.03 } },
+		],
+	},
+	flesh: bareFace( { skin: [ 0.03, 0.036, 0.022 ], pale: [ 0.24, 0.22, 0.15 ], dark: [ 0.01, 0.011, 0.008 ], edge: [ 0.12, 0.13, 0.065 ] } ),
+	eyes: { iris: [ 0.1, 0.2, 0.05 ], inner: [ 0.5, 0.56, 0.14 ], broad: 0.96, pupil: [ 0.12, 0.86 ], white: [ 0.03, 0.035, 0.02 ], threads: 1.4 },
+	hide: {
+		skin: { colour: [ 0.03, 0.036, 0.022 ], rough: 0.36, grain: [ 0.8, 1.5 ], creases: [ 0.7, 5 ], wet: 0.5 }, lid: { colour: [ 0.01, 0.011, 0.008 ], rough: 0.4, wet: 0.5 },
+		fin: { colour: [ 0.014, 0.016, 0.011 ], edge: [ 0.19, 0.045, 0.016 ], ray: 0.35, thin: 0.7, rough: 0.4, wet: 0.35 }, mouth: { colour: [ 0.2, 0.034, 0.03 ], rough: 0.36, wet: 0.8 },
+	},
+	horn: { antler: DARK_ANTLER, spike: DARK_ANTLER, tooth: STUFFS.tooth },
+	// ( they hang, for here is no wind to carry them )
+	trails: [ { ...WAVING, weight: 0.8, hang: { way: [ 0.8, 0.5, 0.1 ], mid: [ 0.55, - 0.5, - 0.55 ], tip: [ - 0.2, - 1, 0.3 ] } } ],
+};

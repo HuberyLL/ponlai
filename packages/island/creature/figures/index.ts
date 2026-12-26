@@ -3,11 +3,13 @@ import type { Kind } from '../../../render/creatures.ts';
 import { BIRD_LINKS, birdOf, crawlerOf, FISH_LINKS, fishOf, leggedOf, SNAKE_LINKS, snakeOf, SOARER_LINKS, soarerOf, TURTLE_LINKS, turtleOf, type Figure, type Form } from '../Figure.ts';
 import { BIRDS } from './birds.ts';
 import { CRAWLERS } from './crawlers.ts';
-import { DRAGONS } from './dragons.ts';
+import { DRAGONS, FLOOD_DRAGON } from './dragons.ts';
 import { FISHES } from './fishes.ts';
 import { LEGGED } from './legged.ts';
-import { SNAKES } from './snakes.ts';
+import { SNAKES as OTHERS } from './snakes.ts';
 import { TURTLES } from './turtles.ts';
+
+const SNAKES = [ ...OTHERS, FLOOD_DRAGON ];
 
 /** A card with the bones that all of its sort have, where it does not say how many it has. */
 const linked = ( links: Form['links'] ) => <F extends Figure>( f: F ): F => ( { ...f, body: { links, ...f.body } } );
