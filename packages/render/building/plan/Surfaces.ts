@@ -31,10 +31,41 @@ export interface Curved {
 	ring?: boolean;
 	/** how it comes to its first and its last curve, and to where the curves begin and end */
 	ends?: { first?: End; last?: End; left?: End; right?: End };
-	/** metres, inward from its face */
-	thick: number;
+	/** metres, inward from its face: the same all over, or so much from the first curve to the last */
+	thick: number | readonly number[];
 	cuts?: readonly Cut[];
+	/** those of its edges that stand free and are seen: the first and the last curve, and where the curves begin and end */
+	rims?: readonly Rim[];
+	/** what lies on it or under it: rows of ribs, nets of bars, lines drawn on it */
+	ribs?: readonly Ribbing[];
+	nets?: readonly Meshing[];
+	trails?: readonly Trail[];
+	/** it is thought of only: ribs, nets and lines lie on it, but nothing covers it */
+	bare?: boolean;
 }
+export type Rim = 'first' | 'last' | 'left' | 'right';
+/** Ribs side by side, each going `across` from curve to curve or `along` as these do. Lists of numbers run evenly from its beginning to its end, or over the row, and change smoothly between. */
+export interface Ribbing {
+	of?: string;
+	way: 'across' | 'along';
+	/** how many, or how far apart at the most, metres; at both ends of the row there is one, unless it closes on itself */
+	count?: number;
+	apart?: number;
+	/** where the row begins and ends, and where each rib does, in shares */
+	row?: readonly [ number, number ];
+	run?: readonly [ number, number ];
+	/** how far it goes from its outer edge inward and how broad it is, metres, along its way */
+	deep: readonly number[];
+	wide: readonly number[];
+	/** how far before the face its outer edge lies, metres, along its way */
+	out?: readonly number[];
+	/** how many times as deep and as far out one is as the next, over the row: no two alike */
+	grows?: readonly number[];
+}
+/** A net of bars over a part of it, and in its cells whatever its list says. */
+export interface Meshing { of?: string; net: Netting; /** how far before the face the bars' outer edge lies, metres */ out?: number }
+/** A line drawn on it in shares, for whatever goes along one: a strip of light, a gutter, a rail, a stair. */
+export interface Trail { of?: string; line: readonly Point[]; closed?: boolean; sharp?: boolean; out?: number }
 
 /** A surface that answers. */
 export interface Surface {
@@ -49,6 +80,8 @@ export interface Surface {
 	bend( u: number, v: number ): Point;
 	/** how far a place lies within a cut, metres, less than 0 outside all of them */
 	open( u: number, v: number ): number;
+	/** how thick it is there, metres */
+	thick( u: number, v: number ): number;
 	/** how long its curves are and how far it is across, metres, in the middle */
 	long: number;
 	wide: number;
@@ -134,6 +167,15 @@ export function curveThrough( places: readonly Vec[], round = false ): ( t: numb
 
 }
 
+/** A number out of a list that runs evenly from 0 to 1, smoothly between. */
+export function along( list: readonly number[], t: number ): number {
+
+	if ( list.length < 2 ) return list[ 0 ] ?? 0;
+	const x = Math.max( 0, Math.min( 1, t ) ) * ( list.length - 1 ), i = Math.min( list.length - 2, Math.floor( x ) ), s = x - i, [ p, a, b, q ] = [ i - 1, i, i + 1, i + 2 ].map( ( k ) => list[ Math.max( 0, Math.min( list.length - 1, k ) ) ] ), [ A, B, C, D ] = between( s );
+	return A * a + B * ( b - p ) / 2 + C * b + D * ( q - a ) / 2;
+
+}
+
 /** Makes a drawn surface answer. */
 export function surfaceOf( of: Curved ): Surface {
 
@@ -216,7 +258,7 @@ export function surfaceOf( of: Curved ): Surface {
 		return most;
 
 	};
-	return { of, at, look, ways, bend, open, long, wide, round, ring };
+	return { of, at, look, ways, bend, open, thick: ( _u, v ) => typeof of.thick === 'number' ? of.thick : along( of.thick, v ), long, wide, round, ring };
 
 }
 
@@ -364,5 +406,27 @@ export function trackOn( s: Surface, line: readonly Point[], { closed = false, s
 
 }
 
+/** Where the ribs of a row lie: each a line on the surface in shares, how far over the row it stands from 0 to 1, and from where to where along its way it is: it stops where a cut is. */
+export function ribsOf( s: Surface, { way, count, apart = 1, row: [ r0, r1 ] = [ 0, 1 ], run: [ a, b ] = [ 0, 1 ] }: Ribbing ): Array<{ line: Point[]; over: number; from: number; to: number }> {
+
+	const on = ( r: number, t: number ): Point => way === 'across' ? [ r, t ] : [ t, r ], closed = r1 - r0 > 0.9999 && ( way === 'across' ? s.round : s.ring ), row = [ 0.15, 0.5, 0.85 ].map( ( t ) => paced( ( k ) => s.at( ...on( r0 + ( r1 - r0 ) * k, a + ( b - a ) * t ) ), 96 ) ).reduce( ( p, q ) => q.all > p.all ? q : p ), n = count ?? Math.max( 1, Math.round( row.all / apart ) ) + ( closed ? 0 : 1 ), out: ReturnType<typeof ribsOf> = [];
+	for ( let k = 0; k < n; k ++ ) {
+
+		const over = closed ? k / n : n > 1 ? k / ( n - 1 ) : 0.5, r = r0 + ( r1 - r0 ) * ( n > 1 || closed ? row.at( over * row.all ) : 0.5 ), STEPS = 96, free = Array.from( { length: STEPS + 1 }, ( _, i ) => s.of.cuts?.length ? s.open( ...on( r, a + ( b - a ) * i / STEPS ) ) <= 0 : true );
+		for ( let i = 0; i <= STEPS; ) {
+
+			if ( ! free[ i ] ) { i ++; continue; }
+			let j = i;
+			while ( j < STEPS && free[ j + 1 ] ) j ++;
+			if ( j > i ) { const [ from, to ] = [ i / STEPS, j / STEPS ], m = Math.max( 2, Math.ceil( ( j - i ) / 4 ) ); out.push( { line: Array.from( { length: m + 1 }, ( _, q ) => on( r, a + ( b - a ) * ( from + ( to - from ) * q / m ) ) ), over, from, to } ); }
+			i = j + 1;
+
+		}
+
+	}
+	return out;
+
+}
+
 /** Its face as one of a vault's, for whatever is laid on those: courses of stone, tiles, straw. It must nowhere turn its back on the way its middle looks. */
-export const shellOf = ( s: Surface, inside = false ): Shell => { const p = s.at( 0.5, 0.5 ), w = s.look( 0.5, 0.5 ), e = - 1e3; return { patch: ( u, v ) => s.at( u, v, inside ? - s.of.thick : 0 ), round: s.round, faces: [ p[ 0 ] + e * w[ 0 ], p[ 1 ] + e * w[ 1 ], p[ 2 ] + e * w[ 2 ] ], away: ! inside }; };
+export const shellOf = ( s: Surface, inside = false ): Shell => { const p = s.at( 0.5, 0.5 ), w = s.look( 0.5, 0.5 ), e = - 1e3; return { patch: ( u, v ) => s.at( u, v, inside ? - s.thick( u, v ) : 0 ), round: s.round, faces: [ p[ 0 ] + e * w[ 0 ], p[ 1 ] + e * w[ 1 ], p[ 2 ] + e * w[ 2 ] ], away: ! inside }; };
