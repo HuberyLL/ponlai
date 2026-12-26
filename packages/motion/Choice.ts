@@ -90,9 +90,9 @@ const PAST = 2;
 /** what a moment by which a body would not stir costs for each second in which it has hardly stirred though it is to go */
 const STALLS = 4;
 
-/** the parts of a body two moments are compared by: where each is among the features, how it goes, and where its elbow is; and those
+/** the parts of a body two moments are compared by: where each is among the features, how it goes, and where its elbow, or what is before the eyes, is; and those
  * of one that carries something in both hands: its arms are held as that is carried, whatever the captured ones do */
-const PARTS: readonly ( readonly [ number, number, number ] )[] = [ [ FROM.feet, FROM.feetSpeed, - 1 ], [ FROM.feet + 3, FROM.feetSpeed + 3, - 1 ], [ FROM.head, FROM.hipsSpeed, - 1 ], [ FROM.hands, FROM.handsSpeed, FROM.elbows ], [ FROM.hands + 3, FROM.handsSpeed + 3, FROM.elbows + 3 ] ];
+const PARTS: readonly ( readonly [ number, number, number ] )[] = [ [ FROM.feet, FROM.feetSpeed, - 1 ], [ FROM.feet + 3, FROM.feetSpeed + 3, - 1 ], [ FROM.head, FROM.hipsSpeed, FROM.gaze ], [ FROM.hands, FROM.handsSpeed, FROM.elbows ], [ FROM.hands + 3, FROM.handsSpeed + 3, FROM.elbows + 3 ] ];
 const LADEN = PARTS.slice( 0, 3 );
 /** What being off by the root of `d` costs: next to nothing while it is not seen, and from there on about as much as it is; and for
  * where a body goes and which way it faces less and less the further off it is */

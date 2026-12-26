@@ -1229,8 +1229,8 @@ const bodily = (): Bodily => ( { turns: new Float64Array( COUNT * 4 ), places: n
 const within = ( v: number, most: number ) => Math.min( Math.max( v, - most ), most );
 
 /** where in a query the parts of a body are, and how fast they go: from, whether that is their speed, which of them (Inertia.ts
- * `parts`: the hips, the head, the hands, the feet), how many numbers */
-const SHOWS: readonly ( readonly [ number, boolean, number, number ] )[] = [ [ FROM.feet, false, 12, 6 ], [ FROM.hands, false, 6, 6 ], [ FROM.head, false, 3, 3 ], [ FROM.elbows, false, 18, 6 ], [ FROM.feetSpeed, true, 12, 6 ], [ FROM.handsSpeed, true, 6, 6 ], [ FROM.hipsSpeed, true, 0, 3 ] ];
-const _way = new Float32Array( 24 ), _wayRate = new Float32Array( 24 );
+ * `parts`: the hips, the head, the hands, the feet, the elbows, what is before the eyes), how many numbers */
+const SHOWS: readonly ( readonly [ number, boolean, number, number ] )[] = [ [ FROM.feet, false, 12, 6 ], [ FROM.hands, false, 6, 6 ], [ FROM.head, false, 3, 3 ], [ FROM.elbows, false, 18, 6 ], [ FROM.gaze, false, 24, 3 ], [ FROM.feetSpeed, true, 12, 6 ], [ FROM.handsSpeed, true, 6, 6 ], [ FROM.hipsSpeed, true, 0, 3 ] ];
+const _way = new Float32Array( 27 ), _wayRate = new Float32Array( 27 );
 const _bar = newBar(), _s = new Float64Array( 3 ), _r0 = new Float64Array( 3 ), _r1 = new Float64Array( 3 );
 const _p = new Float64Array( 3 ), _n = new Float64Array( 2 ), _d = new Float64Array( 3 ), _e3 = new Float64Array( 3 ), _x = new Float64Array( 4 ), _own = new Float32Array( FEATURES ), _all = new Float64Array( COUNT * 4 ), _legs = new Float64Array( 18 );

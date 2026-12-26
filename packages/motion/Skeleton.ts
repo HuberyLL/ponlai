@@ -50,3 +50,14 @@ export function chain( local: ArrayLike<number>, offsets: ArrayLike<number>, tur
 	}
 
 }
+
+/** how far before the head (legs) what is before its eyes is */
+const BEFORE = [ 0, 0, 0.35 ];
+
+/** Where what is right before a body's eyes is, by its joints' turns and places: it tells which way the body looks. */
+export function gazeOf( turns: ArrayLike<number>, places: ArrayLike<number>, out: Floats, o: number ): void {
+
+	turn( out, o, turns, J.head * 4, BEFORE, 0 );
+	for ( let k = 0; k < 3; k ++ ) out[ o + k ] += places[ J.head * 3 + k ];
+
+}

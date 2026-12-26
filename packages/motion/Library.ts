@@ -1,6 +1,6 @@
 import { COLUMNS, PLACE, TURN, decode, giveWay, type Raw, type Stretch } from './Coding.ts';
 import { mul, normalize, turn, type Floats } from './quat.ts';
-import { chain, COUNT, J, MIRROR, STANDARD } from './Skeleton.ts';
+import { chain, COUNT, gazeOf, J, MIRROR, STANDARD } from './Skeleton.ts';
 import type { Lay } from './Load.ts';
 
 // The library of motion as a body moves by it: every frame's pose, its way of moving, and what a
@@ -22,8 +22,9 @@ import type { Lay } from './Load.ts';
 // standing in one place, and the ground's rise, which tells a climb from a walk: where the root goes
 // over the next second, which way it then faces and how high it then is, where the feet, the hands, the
 // elbows and the head are, and how the feet, the hands and the hips move. (With the hands where they
-// are to be an arm may still be another: it is the elbow that is then seen to jerk.) Each group has a
-// unit: how far off is as bad as another group's.
+// are to be an arm may still be another: it is the elbow that is then seen to jerk. With the head where it is to be a body
+// may still look over its shoulder: so what is before its eyes is looked at too.) Each group has a unit: how far off is as bad as
+// another group's.
 
 /** The seconds ahead a way is looked along. */
 export const AHEAD: readonly number[] = [ 1 / 3, 2 / 3, 1 ];
@@ -31,7 +32,7 @@ export const AHEAD: readonly number[] = [ 1 / 3, 2 / 3, 1 ];
  * faces is weighed by itself (Choice.ts `going`) */
 const GROUPS = [
 	[ 'path', AHEAD.length * 2, 1 ], [ 'facing', AHEAD.length * 2, 1 ],
-	[ 'feet', 6, 0.12 ], [ 'hands', 6, 0.22 ], [ 'head', 3, 0.1 ], [ 'elbows', 6, 0.22 ],
+	[ 'feet', 6, 0.12 ], [ 'hands', 6, 0.22 ], [ 'head', 3, 0.1 ], [ 'elbows', 6, 0.22 ], [ 'gaze', 3, 0.25 ],
 	[ 'feetSpeed', 6, 1 ], [ 'handsSpeed', 6, 2 ], [ 'hipsSpeed', 3, 0.5 ],
 	[ 'rise', AHEAD.length, 0.35 ],
 ] as const;
@@ -680,7 +681,7 @@ export class Library {
 		const n = this.frames, out = this.features;
 		const pose = newPose(), turns = new Float32Array( COUNT * 4 ), places = new Float32Array( COUNT * 3 );
 		const tips = [ J.leftFoot, J.rightFoot, J.leftHand, J.rightHand, J.head, J.leftLowerArm, J.rightLowerArm, J.hips ], [ head, hips ] = [ J.head, J.hips ].map( ( j ) => tips.indexOf( j ) );
-		const seen = new Float32Array( n * tips.length * 3 ), W = tips.length * 3, palms = new Float32Array( n * 6 );
+		const eyes = new Float32Array( n * 3 ), seen = new Float32Array( n * tips.length * 3 ), W = tips.length * 3, palms = new Float32Array( n * 6 );
 		for ( let f = 0; f < n; f ++ ) {
 
 			if ( f % PIECE === 0 ) await giveWay();
@@ -705,6 +706,7 @@ export class Library {
 				this.trod[ f * 2 + i ] = this.trod[ f * 2 - 2 + i ] + Math.hypot( x, z );
 
 			}
+			gazeOf( turns, places, eyes, f * 3 );
 			palmsOf( turns, places, palms, f * 6 );
 
 		}
@@ -735,6 +737,7 @@ export class Library {
 
 			} );
 			for ( let k = 0; k < hips * 3; k ++ ) out[ o + FROM.feet + k ] = seen[ f * W + k ];
+			for ( let k = 0; k < 3; k ++ ) out[ o + FROM.gaze + k ] = eyes[ r + k ];
 			// speeds as the ground sees them: the root's own is part of each
 			const g0 = Math.max( f - 1, s.start ), g1 = Math.min( f + 1, last ), per = this.fps / Math.max( g1 - g0, 1 );
 			const vx = ( this.root[ g1 * 3 ] - this.root[ g0 * 3 ] ) * per, vz = ( this.root[ g1 * 3 + 1 ] - this.root[ g0 * 3 + 1 ] ) * per, va = ( this.root[ g1 * 3 + 2 ] - this.root[ g0 * 3 + 2 ] ) * per;
@@ -781,7 +784,7 @@ export class Library {
 		}
 		for ( const pair of [ FROM.feet, FROM.hands, FROM.elbows, FROM.feetSpeed, FROM.handsSpeed ] ) for ( let k = 0; k < 6; k ++ ) to[ pair + k ] = from[ o + pair + ( k + 3 ) % 6 ] * ( k % 3 === 0 ? - 1 : 1 );
 		for ( let k = 0; k < AHEAD.length; k ++ ) to[ FROM.rise + k ] = from[ o + FROM.rise + k ];
-		for ( const one of [ FROM.head, FROM.hipsSpeed ] ) for ( let k = 0; k < 3; k ++ ) to[ one + k ] = from[ o + one + k ] * ( k === 0 ? - 1 : 1 );
+		for ( const one of [ FROM.head, FROM.gaze, FROM.hipsSpeed ] ) for ( let k = 0; k < 3; k ++ ) to[ one + k ] = from[ o + one + k ] * ( k === 0 ? - 1 : 1 );
 
 	}
 

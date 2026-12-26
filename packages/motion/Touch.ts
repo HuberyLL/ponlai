@@ -98,7 +98,8 @@ const PAIRS: readonly Pair[] = [ LEFT, RIGHT ].flatMap( ( own, hand ) => {
 	pairs( own + THIGH, [ 3, 4, 5 ], [ other + THIGH ], true );
 	pairs( own + THIGH, [ 2, 3, 4, 5 ], [ other + SHIN, other + FOOT ], true );
 	pairs( own + SHIN, [ 1, 3, 5 ], [ PELVIS, WAIST, CHEST ] );
-	pairs( own + SHIN, [ 1, 3, 5 ], [ other + THIGH, other + SHIN, other + FOOT ], true );
+	// (crossed, they are as thin as one of these is from the next: between two of them it would be seen by neither)
+	pairs( own + SHIN, [ 1, 2, 3, 4, 5 ], [ other + THIGH, other + SHIN, other + FOOT ], true );
 	pairs( own + FOOT, [ 1, 4 ], [ PELVIS ] );
 	pairs( own + FOOT, [ 1, 4 ], [ other + THIGH, other + SHIN, other + FOOT ], true );
 	return out;

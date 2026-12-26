@@ -1,4 +1,4 @@
-import { COUNT, J, JOINTS, STANDARD, chain } from './Skeleton.ts';
+import { COUNT, J, JOINTS, STANDARD, chain, gazeOf } from './Skeleton.ts';
 import type { Pose } from './Library.ts';
 import { between, from, fromVector, mul, toVector, turn, wrap, type Floats } from './quat.ts';
 
@@ -30,8 +30,8 @@ export const PUSH = 6;
 const SOON = 0.15, HALTS = 0.15;
 /** the hardest push on the way of the least jerk from rest to rest, where that is 1 long and takes 1 s */
 export const HARDEST = 10 / Math.sqrt( 3 );
-/** the parts of a body whose way tells how far a pose is from another; and the seconds over which their speed is read */
-const ENDS = [ J.hips, J.head, J.leftHand, J.rightHand, J.leftFoot, J.rightFoot, J.leftLowerArm, J.rightLowerArm ].map( ( j ) => j * 3 ), H = 1 / 60;
+/** the parts of a body whose way tells how far a pose is from another, what is before its eyes the last; and the seconds over which their speed is read */
+const ENDS = [ J.hips, J.head, J.leftHand, J.rightHand, J.leftFoot, J.rightFoot, J.leftLowerArm, J.rightLowerArm, COUNT ].map( ( j ) => j * 3 ), H = 1 / 60;
 /** how hard what a change adds turns a bone at the most (rad a second a second) */
 const TURNS = 30;
 
@@ -422,7 +422,7 @@ export class Inertia {
 
 const newPose = (): Pose => ( { turns: new Float32Array( COUNT * 4 ), hips: new Float32Array( 3 ) } );
 const _pose = newPose(), _now = newPose(), _next = newPose(), _off = new Float64Array( ALL ), _turns = new Float32Array( COUNT * 4 ), _p = new Float64Array( COUNT * 4 ), _q = new Float64Array( COUNT * 4 ), _u = new Float64Array( 3 ), _w = new Float64Array( 3 );
-const _nowAt = new Float32Array( COUNT * 3 ), _nextAt = new Float32Array( COUNT * 3 ), _isAt = new Float32Array( COUNT * 3 ), _onAt = new Float32Array( COUNT * 3 );
+const _nowAt = new Float32Array( COUNT * 3 + 3 ), _nextAt = new Float32Array( COUNT * 3 + 3 ), _isAt = new Float32Array( COUNT * 3 + 3 ), _onAt = new Float32Array( COUNT * 3 + 3 );
 
 function copy( from: Pose, to: Pose ): void {
 
@@ -431,11 +431,12 @@ function copy( from: Pose, to: Pose ): void {
 
 }
 
-// where the parts of a body are in a pose
+// where the parts of a body are in a pose, and what is before its eyes
 function places( { turns, hips }: Pose, out: Float32Array ): void {
 
 	out.set( hips );
 	chain( turns, STANDARD, _turns, out );
+	gazeOf( _turns, out, out, COUNT * 3 );
 
 }
 
