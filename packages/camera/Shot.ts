@@ -5,15 +5,15 @@
 // kind of view is a new shot (shots.ts holds the ready ones).
 //
 // Angles are in degrees, lengths in metres, times in seconds, places in the frame from -1 to 1.
-import { clamp } from './Vec.ts';
+import { clamp, type Vec3 } from './Vec.ts';
 
 /** A number of the picture: the same at every zoom, or one for the farthest and one for the nearest,
  * going from one to the other evenly on the log of the size; `bend` over 1 keeps the farthest longer. */
 export type Along = number | { far: number; near: number; bend?: number };
 
 /** The picture's numbers at a time of the shot. Between two keys a number moves smoothly, and rests at
- * its first and its last; a key leaves out what it does not set. */
-export interface Key { at: number; size?: number; yaw?: number; pitch?: number; roll?: number; x?: number; y?: number; fov?: number; focus?: number; opening?: number }
+ * its first and its last unless the shot is `steady`; a key leaves out what it does not set. */
+export interface Key { at: number; point?: number; size?: number; yaw?: number; pitch?: number; roll?: number; x?: number; y?: number; fov?: number; focus?: number; opening?: number }
 
 export interface Shot {
 	name: string;
@@ -40,6 +40,9 @@ export interface Shot {
 	/** where the subject stands in the frame */
 	x?: Along;
 	y?: Along;
+	/** how far toward the side its back is on the subject stands, seen from the side, so that the frame has
+	 * room where it looks or goes; seen from the front or from behind it makes no difference */
+	room?: number;
 	/** the vertical field of view */
 	fov: Along;
 	/** a second subject, nearer than the first, that has a place in the frame too: the way the view looks
@@ -51,8 +54,19 @@ export interface Shot {
 	 * leaves all of the picture sharp */
 	opening?: number;
 	keys?: readonly Key[];
+	/** the keys' moves are under way as the shot begins and as it ends, for a cut in the middle of a move;
+	 * without it they start from rest and come to rest */
+	steady?: boolean;
 
 	// ---- how it moves
+	/** The camera stands instead of going with its subject: where the picture puts it as the shot begins,
+	 * set up for the subject `of` (the one looked at by default), a mark on the ground for one. Its keys
+	 * still move it. With `turns` it turns after its subject, which keeps its place in the frame but not
+	 * its size; without, the subject goes through the picture. */
+	stands?: { of?: number; turns?: boolean };
+	/** The camera goes a way that was worked out before the shot (land/Flight.ts), whatever its subject does, and
+	 * stays at its end. The picture is then the flight's: none of the numbers above counts. */
+	way?: { at( time: number ): { position: Vec3; yaw: number; pitch: number; roll: number; fov: number } };
 	/** how softly it follows the subject over the ground, up and down, and in its turns (s; without the
 	 * last it does not turn with the subject) */
 	follow?: { along?: number; rise?: number; turn?: number };
@@ -71,8 +85,9 @@ export interface Shot {
 	/** what it does where something stands in the way: which kinds of solids it sees through (the page
 	 * opens them), and whether it comes closer for the others or first looks from higher up */
 	blocked?: { through?: number; by?: 'closer' | 'higher' };
-	/** how it takes over from the shot before: at once, or in so many seconds */
-	arrive?: 'cut' | number;
+	/** how it takes over from the shot before: at once, in so many seconds, or by a whip: the camera is
+	 * thrown round from one to the other in so many seconds, and what lies between is a blur */
+	arrive?: 'cut' | number | { whip: number };
 	/** a hand-held camera's unrest: how far the picture wanders (a share of the frame's height) */
 	sway?: number;
 }
@@ -95,10 +110,11 @@ export function valueAt( v: Along | undefined, near: number, none = 0 ): number 
 
 /**
  * A number at a time, from its keys, or `none` where no key sets it: a cubic through them whose pace at a
- * key is that of the way between its neighbours, and nothing at the ends or where the number turns back,
- * so it never passes a key's value (F. N. Fritsch and J. Butland's slopes).
+ * key is that of the way between its neighbours, and nothing where the number turns back, so it never
+ * passes a key's value (F. N. Fritsch and J. Butland's slopes). At the ends it rests, or goes on at the
+ * pace of the way there where the move is `steady`.
  */
-export function keyed( keys: readonly Key[] | undefined, name: Exclude<keyof Key, 'at'>, time: number, none: number ): number {
+export function keyed( keys: readonly Key[] | undefined, name: Exclude<keyof Key, 'at'>, time: number, none: number, steady = false ): number {
 
 	const set = keys?.filter( ( k ) => k[ name ] !== undefined );
 	if ( ! set?.length ) return none;
@@ -110,7 +126,7 @@ export function keyed( keys: readonly Key[] | undefined, name: Exclude<keyof Key
 	const slope = ( j: number ) => ( v( j + 1 ) - v( j ) ) / ( set[ j + 1 ].at - set[ j ].at );
 	const pace = ( j: number ) => {
 
-		if ( j === 0 || j === n - 1 ) return 0;
+		if ( j === 0 || j === n - 1 ) return steady ? slope( j === 0 ? 0 : n - 2 ) : 0;
 		const a = slope( j - 1 ), b = slope( j );
 		if ( a * b <= 0 ) return 0;
 		const h = set[ j ].at - set[ j - 1 ].at, k = set[ j + 1 ].at - set[ j ].at, w = ( h + 2 * k ) / ( 3 * ( h + k ) );

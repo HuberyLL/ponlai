@@ -245,6 +245,9 @@ export async function startCameraPage( look: Look ): Promise<void> {
 			simTime = () => render.simTime;
 			render.focusTarget = () => sharp;
 			render.lensOpening = () => camera.view.opening;
+			// (a film's shutter is open half of a frame's time; a view one plays in stays sharp)
+			render.shutter = () => shown !== base && base !== 'talk' ? 0.5 : 0;
+			render.turnedFrom = () => camera.view.was ?? undefined;
 
 		},
 		afterLight: ( { render } ) => createMovingShadows( render, { low: LEVEL - 0.2, high: LEVEL + 14, top: LEVEL + 17 } ),

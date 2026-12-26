@@ -130,7 +130,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 
 | Question | Tool |
 | --- | --- |
-| Whether the camera shows what its shots ask for, moves evenly at every frame rate, passes from any view to any other without a jump, and stays out of walls with its subject in sight | `tools/camera/verify-camera.mjs` |
+| Whether the camera shows what its shots ask for, moves evenly at every frame rate, passes from any view to any other without a jump, stays out of walls with its subject in sight, cuts a scene without a jar, and finds its way over any land when it films one | `tools/camera/verify-camera.mjs` |
 
 ## Island: the island's tools (`tools/island/`)
 

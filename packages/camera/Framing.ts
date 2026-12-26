@@ -79,10 +79,19 @@ function quaternionOf( { yaw, pitch, roll }: Readonly<Framing>, out: Quat ): Qua
 
 }
 
+const _axes = axes();
+
+/** The framing of a camera that is given by itself: built on the point a metre before it. */
+export function flown( out: Framing, { position, yaw, pitch, roll, fov }: { position: Readonly<Vec3>; yaw: number; pitch: number; roll: number; fov: number } ): Framing {
+
+	const { ahead } = axesOf( { yaw, pitch, roll }, _axes );
+	set( out.anchor, position.x + ahead.x, position.y + ahead.y, position.z + ahead.z );
+	return Object.assign( out, { yaw, pitch, roll, fov, span: 2 * Math.tan( fov / 2 ), x: 0, y: 0, focus: 0, opening: 0 } );
+
+}
+
 /** How far in front of the camera the anchor is, along the view (m). */
 export const depthOf = ( f: Readonly<Framing> ): number => f.span / ( 2 * Math.tan( f.fov / 2 ) );
-
-const _axes = axes();
 
 /** The camera that takes the picture. `aspect` is the frame's width over its height. */
 export function poseOf( f: Readonly<Framing>, aspect: number, out: Pose ): Pose {
@@ -113,6 +122,23 @@ export function rayOf( x: number, y: number, f: Readonly<Framing>, aspect: numbe
 
 	const { right, up, ahead } = axesOf( f, _axes ), t = Math.tan( f.fov / 2 ), r = x * t * aspect, u = y * t, l = Math.sqrt( 1 + r * r + u * u );
 	return set( out, ( ahead.x + right.x * r + up.x * u ) / l, ( ahead.y + right.y * r + up.y * u ) / l, ( ahead.z + right.z * r + up.z * u ) / l );
+
+}
+
+/** Turns a framing's camera, which stays at `position`, so that the anchor stands where in the frame the
+ * framing says; its size follows from how far off it is. */
+export function turnTo( f: Framing, position: Readonly<Vec3>, aspect: number ): void {
+
+	const dx = f.anchor.x - position.x, dy = f.anchor.y - position.y, dz = f.anchor.z - position.z, far = Math.hypot( dx, dy, dz );
+	if ( far < 1e-3 ) return;
+	// the anchor's way as the camera sees it, the lean taken out: to the right, up and ahead
+	const t = Math.tan( f.fov / 2 ), px = f.x * aspect * t, py = f.y * t, sr = Math.sin( f.roll ), cr = Math.cos( f.roll ), l = Math.hypot( px, py, 1 );
+	const r = ( px * cr - py * sr ) / l, u = ( px * sr + py * cr ) / l, h = 1 / l;
+	// ( u cos p - h sin p is its rise once the view is pitched by p )
+	const lift = Math.atan2( h, u ), off = Math.acos( clamp( dy / far / Math.hypot( u, h ), - 1, 1 ) ), p0 = wrap( off - lift ), p1 = wrap( - off - lift );
+	f.pitch = clamp( Math.abs( p0 ) < Math.abs( p1 ) ? p0 : p1, - 89.5 * Math.PI / 180, 89.5 * Math.PI / 180 );
+	f.yaw = Math.atan2( - dx, - dz ) + Math.atan2( r, h * Math.cos( f.pitch ) + u * Math.sin( f.pitch ) );
+	f.span = 2 * far * h * t;
 
 }
 

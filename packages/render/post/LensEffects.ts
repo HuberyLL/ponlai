@@ -46,7 +46,9 @@ type U = THREE.Node<'uint'>;
 //   et al. ("A Reconstruction Filter for Plausible Motion Blur", I3D 2012) without its tiles, along
 //   the pixel's own motion over the shutter, each sample weighted by which of the two is in front
 //   and whether its motion covers the centre. Without the tiles a moving object's blur stays inside
-//   its silhouette; the camera's own motion, which moves every pixel, blurs as in full. The
+//   its silhouette; the camera's own motion, which moves every pixel, blurs as in full. A camera
+//   that says how long its shutter is open (`PipelineFrame.shutter`) gets that shutter's blur, up to
+//   LENS.thrown, long enough for one that is thrown round, and no pass at all where it is 0. The
 //   samples' offsets are shifted per pixel by the blue-noise tile, so few samples show grain rather
 //   than copies.
 // - Film grain and chromatic aberration are in the display pass's material (PipelineDisplay.ts):
@@ -74,6 +76,8 @@ export const LENS = {
 	// the shutter (the share of the frame's motion blurred: 0.5 is a 180 degree shutter), the longest
 	// blur as a share of the image's height, and the samples
 	motionBlur: [ null, { shutter: 0.25, maxBlur: 0.02, samples: 8 }, { shutter: 0.5, maxBlur: 0.04, samples: 16 } ],
+	// the longest blur of a camera that says how long its shutter is open, and the samples
+	thrown: { maxBlur: 0.3, samples: 48 },
 	// the grain's peak-to-peak amplitude in display values at mid grey
 	filmGrain: [ 0, 0.025, 0.05, 0.09 ],
 	// the red's and blue's shift at the frame's corner, as a share of the output's height
@@ -135,6 +139,7 @@ export class LensEffects {
 	private settings: QualityProfile[ 'effects' ] | null = null;
 	/** what the frame's camera says of its lens (m), if it does */
 	private opening: number | undefined;
+	private shutter: number | undefined;
 	// the texture nodes of the display's image and of the motion blur's input (the depth of field's
 	// image or the sharp one), their values set each frame
 	private readonly shownNodes: THREE.TextureNode[] = [];
@@ -144,7 +149,7 @@ export class LensEffects {
 	private quads: { focus: THREE.QuadMesh; motion: THREE.QuadMesh | null } | null = null;
 
 	get focusOn(): boolean { return ( this.settings?.depthOfField ?? 0 ) > 0 && this.opening !== 0; }
-	get motionOn(): boolean { return TEMPORAL && ( this.settings?.motionBlur ?? 0 ) > 0; }
+	get motionOn(): boolean { return TEMPORAL && ( this.settings?.motionBlur ?? 0 ) > 0 && this.shutter !== 0; }
 
 	/** Sets the effects' levels, on a running page too. */
 	set( effects: QualityProfile[ 'effects' ] ): void {
@@ -386,6 +391,7 @@ export class LensEffects {
 		const dof = s ? LENS.depthOfField[ s.depthOfField ] : null;
 		const blur = s ? LENS.motionBlur[ s.motionBlur ] : null;
 		this.opening = frame.lensOpening;
+		this.shutter = frame.shutter;
 		// (0, the centre's depth, without a target or with it behind the camera)
 		u.focus.value = frame.focusTarget ? Math.max( - this.view.copy( frame.focusTarget ).applyMatrix4( camera.matrixWorldInverse ).z, 0 ) : 0;
 		if ( dof ) {
@@ -398,9 +404,10 @@ export class LensEffects {
 		}
 		if ( blur ) {
 
-			u.shutter.value = blur.shutter;
-			u.maxBlur.value = blur.maxBlur;
-			u.blurSamples.value = blur.samples;
+			const { maxBlur, samples } = this.shutter === undefined ? blur : LENS.thrown;
+			u.shutter.value = this.shutter ?? blur.shutter;
+			u.maxBlur.value = maxBlur;
+			u.blurSamples.value = samples;
 
 		}
 		u.grain.value = s ? LENS.filmGrain[ s.filmGrain ] : 0;
