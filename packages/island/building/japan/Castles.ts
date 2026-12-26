@@ -28,7 +28,7 @@ export function gabledOn( house: Skeleton, which: number, gables: readonly Skele
 }
 
 /** A gable on a storey's skirt: before which side, how far from its middle, bays; how wide, bays, and how high; how far out of the wall it stands, a share of the eave. */
-export interface OnSkirt extends Omit<GableOn, 'wide' | 'long' | 'rise'> { side: 0 | 1 | 2 | 3; at?: number; wide: number; rise: number; stands?: number }
+export interface OnSkirt extends Omit<GableOn, 'wide' | 'long' | 'rise' | 'shuts'> { side: 0 | 1 | 2 | 3; at?: number; wide: number; rise: number; stands?: number }
 /** A storey of a keep: how many bays it is wide and deep, how high its walls are, what stands on the roof over it. `skirt` false: only a floor lies on it. */
 export interface Tiered { wide: number; deep: number; high: number; skirt?: boolean; gables?: readonly OnSkirt[]; /** no window in it */ blind?: boolean }
 
@@ -70,7 +70,7 @@ export function keep( storeys: readonly Tiered[], { ken = KEN.capital, pitch = 5
 		house = gabledOn( house, roof, gables.map( ( { side, at = 0, wide: broad, stands = 0.55, ...more } ) => {
 
 			const z = ( side % 2 ? wide : deep ) * ken / 2 + stands * far, y = eaves[ k ] + roofAt( plan, - stands * far ) + 0.05, a = at * ken, put: Vec = [ [ a, y, z ], [ z, y, - a ], [ - a, y, - z ], [ - z, y, a ] ][ side ] as Vec;
-			return gable( put, side, { ...more, wide: broad * ken, long: ( storeys[ k + 1 ] ? Math.max( ( side % 2 ? wide - storeys[ k + 1 ].wide : deep - storeys[ k + 1 ].deep ) * ken / 2, 0 ) + 0.6 : 0.5 * ( side % 2 ? wide : deep ) * ken ) + stands * far } );
+			return gable( put, side, { ...more, shuts: true, wide: broad * ken, long: ( storeys[ k + 1 ] ? Math.max( ( side % 2 ? wide - storeys[ k + 1 ].wide : deep - storeys[ k + 1 ].deep ) * ken / 2, 0 ) + 0.6 : 0.5 * ( side % 2 ? wide : deep ) * ken ) + stands * far } );
 
 		} ) );
 

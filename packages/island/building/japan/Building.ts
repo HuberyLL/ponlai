@@ -22,8 +22,10 @@ export interface JapanKit {
 	/** what a great bent timber, a log over a ridge and a plank of a bridge are cut from, and the bark that lies on a lintel */
 	timber: CoatedTimber;
 	bark: CoatedTimber;
-	/** a flat stone as the river left it, to step on: how long the longest is as it is drawn */
-	stone: { of: Carved; long: number };
+	/** a flat stone as the river left it, to step on, drawn with its upper side to the viewer; how long and how thick it is as it is drawn */
+	stone: { of: Carved; long: number; thick: number };
+	/** what a wall is plastered with round a round window, and the split canes across it */
+	round: { wall: Omit<Carved, 'form'>; cane: CoatedTimber };
 	/** the bars before a hole in a wall that is no window, how thick and how far apart, if it has any */
 	bars?: { of: CoatedTimber; wide: number; apart: number };
 	/** what hangs under the top of a gable, over how wide a gable it is as large as drawn */
@@ -102,13 +104,26 @@ function pendants( s: Structure, { roofs }: Skeleton, { of, wide }: NonNullable<
 
 }
 
-const RAMPART = 'rampart', ROAD = 'road', STONE = 'stone';
+/** Round windows: the square hole in the wall is filled up to a circle, and canes lie across that. */
+function roundels( s: Structure, bays: Skeleton[ 'bays' ], { wall, cane }: JapanKit[ 'round' ] ): void {
+
+	for ( const { from: a, to: b, high, out } of bays ) {
+
+		const wide = tidy( far( a, b ), 0.02 ), way = less( b, a ), at = from( middle( a, b ), Y, high / 2 ), half = wide / 2;
+		s.place( carved( s, 'wall round a window', { ...wall, form: { kind: 'joined', of: [ { form: { kind: 'box', size: [ wide, tidy( high, 0.02 ), 0.076 ] } }, { less: true, form: round( 0.12, half - 0.012 ), turn: [ 0, Math.PI / 2, 0 ] } ] } }, 1 ), at, way, Y );
+		for ( let i = 1; i < 6; i ++ ) for ( const up of [ false, true ] ) s.place( timber( s, 'cane', beamOf( wide - 0.03, 0.013, 0.013, cane ), 4 ), from( from( at, up ? way : Y, ( i / 6 - 0.5 ) * ( up ? 1 : high ) ), out, up ? 0.007 : - 0.007 ), up ? Y : way, out, { older: jog( s, 0.2 ) } );
+
+	}
+
+}
+
+const RAMPART = 'rampart', ROAD = 'road', STONE = 'stone', ROUND = 'round';
 /** Puts up a Japanese house. `open`: as in ../china/Building.ts. */
 export function raised( build: Build, bearing: Bearing, seed: number, whole: Skeleton, kit: JapanKit, more: { open?: ReadonlyArray<readonly number[]> } = {} ): void {
 
-	const own = ( b: Bar ) => b.round && b.as !== 'purlin' || Boolean( b.bow ) || b.of === 'bark' || b.of === 'cap' || b.of === 'name', { house, square, plastered = false, rampart, timber: wood, bars, pendant, stone } = kit;
+	const own = ( b: Bar ) => b.round && b.as !== 'purlin' || Boolean( b.bow ) || b.of === 'bark' || b.of === 'cap' || b.of === 'name', { house, square, plastered = false, rampart, timber: wood, bars, pendant, stone, round: window } = kit;
 	housed( build, bearing, seed, {
-		...whole, posts: square ? squared( whole ).posts : whole.posts, bars: whole.bars.filter( ( b ) => ! own( b ) ), grounds: whole.grounds.filter( ( g ) => g.of !== RAMPART && g.of !== STONE ), flights: whole.flights.filter( ( f ) => f.of !== ROAD ),
+		...whole, posts: square ? squared( whole ).posts : whole.posts, bars: whole.bars.filter( ( b ) => ! own( b ) ), bays: whole.bays.filter( ( b ) => b.of !== ROUND ), grounds: whole.grounds.filter( ( g ) => g.of !== RAMPART && g.of !== STONE ), flights: whole.flights.filter( ( f ) => f.of !== ROAD ),
 		walls: plastered ? whole.walls.map( ( w ) => w.as === 'pediment' ? { ...w, as: 'wall' as const, of: 'gable' } : w ) : whole.walls,
 	}, house, more );
 	const at = ( k: number ) => build.structure( bearing, seed * 64 + 7000 + k );
@@ -118,10 +133,11 @@ export function raised( build: Build, bearing: Bearing, seed: number, whole: Ske
 	for ( const { of, corners, foot, high } of whole.grounds ) if ( of === STONE ) {
 
 		// (it lies as high out of the ground as it is told, and as wide)
-		const [ a, b, c ] = corners, size = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / stone.long, tall = ( stone.of.form as Extract<Form, { kind: 'ball' }> ).size[ 1 ] * size;
-		s.place( carved( s, 'stepping stone', stone.of, 4 ), [ ( a[ 0 ] + c[ 0 ] ) / 2, foot + high - tall / 2, ( a[ 1 ] + c[ 1 ] ) / 2 ], [ 1, 0, jog( s, 0.3 ) ], Y, { size, older: jog( s, 0.2 ) } );
+		const [ a, b, c ] = corners, size = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / stone.long, tall = stone.thick * size, t = jog( s, 0.5 ), at: Vec = [ ( a[ 0 ] + c[ 0 ] ) / 2, foot + high - tall / 2, ( a[ 1 ] + c[ 1 ] ) / 2 ];
+		s.place( carved( s, 'stepping stone', stone.of, 4 ), at, [ Math.cos( t ), 0, Math.sin( t ) ], [ Math.sin( t ), 0, - Math.cos( t ) ], { size, older: jog( s, 0.2 ) } );
 
 	}
+	roundels( s, whole.bays.filter( ( b ) => b.of === ROUND ), window );
 	for ( const b of whole.bars ) if ( own( b ) ) lies( s, b, kit );
 	planked( at( 2 ), { ...whole, flights: whole.flights.filter( ( f ) => f.of === ROAD ) }, wood );
 	if ( bars ) barred( at( 3 ), whole, bars );

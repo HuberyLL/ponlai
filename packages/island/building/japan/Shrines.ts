@@ -71,7 +71,7 @@ export interface Raised {
 	walk?: number; logs?: number; fork?: number;
 }
 /** The oldest kind of sanctuary: a storehouse on posts that stand in the ground, walls of planks, a straight roof of thick straw. A post by itself outside each gable carries the ridge, the boards of the gable go on past it and cross, and logs lie over it. */
-export function raisedShrine( front: readonly number[], side: readonly number[], { floor = 2.4, high = 2.6, post = 0.5, pitch = 10, eave = 1.9, over = 1.7, laid = 0.55, walk = 1.25, logs = 10, fork = 2.1 }: Raised = {} ): Skeleton {
+export function raisedShrine( front: readonly number[], side: readonly number[], { floor = 2.4, high = 2.6, post = 0.5, pitch = 10, eave = 1.9, over = 1.7, laid = 0.55, walk = 1.25, logs = 10, fork = 2.7 }: Raised = {} ): Skeleton {
 
 	const half = sum( side ) / 2, wide = sum( front ), mid = ( front.length - 1 ) / 2, D = post, plan: FramePlan = {
 		...inBays( front, side ), posts: { high, radius: D / 2 }, tie: { high: 0.8 * D, wide: 0.5 * D }, seat: 0.5 * D, purlin: 0.6 * D, beam: { high: 0.8 * D, wide: 0.6 * D }, rafter: 0.14, cover: laid, steps: pitched( half, pitch, 0, 1.4 ),
@@ -90,10 +90,10 @@ export function raisedShrine( front: readonly number[], side: readonly number[],
 	for ( const e of [ - 1, 1 ] ) own.rails.push( { as: 'rail', line: [ [ e * ( stair + 0.06 ), 0.1, z + run - 0.1 ], [ e * ( stair + 0.06 ), floor, z - 0.12 ] ], high: 0.95 } );
 	// ---- the boards of either gable cross over the ridge and go on
 	const l = Math.hypot( 1, pitch / 10 ), dy = pitch / 10 / l, dz = 1 / l;
-	for ( const e of [ - 1, 1 ] ) for ( const f of [ - 1, 1 ] ) own.bars.push( { as: 'strut', of: 'fork', from: [ e * ( out - 0.02 + 0.05 * f ), top - 0.25 - ( half + eave ) * pitch / 10, f * ( half + eave ) ], to: [ e * ( out - 0.02 + 0.05 * f ), top - 0.25 + dy * fork, - f * dz * fork ], high: 0.42, wide: 0.11 } );
+	for ( const e of [ - 1, 1 ] ) for ( const f of [ - 1, 1 ] ) own.bars.push( { as: 'strut', of: 'fork', from: [ e * ( out - 0.02 + 0.05 * f ), top - 0.25 - ( half + eave ) * pitch / 10, f * ( half + eave ) ], to: [ e * ( out - 0.02 + 0.05 * f ), top - 0.25 + dy * fork, - f * dz * fork ], high: 0.34, wide: 0.1 } );
 	// ---- a cover of planks on the ridge, and the logs across it
 	own.bars.push( { as: 'beam', of: 'ridge', from: [ - out + 0.2, top + 0.02, 0 ], to: [ out - 0.2, top + 0.02, 0 ], high: 0.3, wide: 0.72 } );
-	for ( let i = 0; i < logs; i ++ ) { const x = ( out - 0.75 ) * ( 2 * i / Math.max( 1, logs - 1 ) - 1 ); own.bars.push( { as: 'beam', of: 'ridge', from: [ x, top + 0.36, - 0.85 ], to: [ x, top + 0.36, 0.85 ], high: 0.36, wide: 0.36, round: true } ); }
+	for ( let i = 0; i < logs; i ++ ) { const x = ( out - 0.75 ) * ( 2 * i / Math.max( 1, logs - 1 ) - 1 ); own.bars.push( { as: 'beam', of: 'ridge', from: [ x, top + 0.33, - 0.72 ], to: [ x, top + 0.33, 0.72 ], high: 0.32, wide: 0.32, round: true } ); }
 	return together( house, own );
 
 }
@@ -134,14 +134,15 @@ export function wingedHall( { part = 0.0195, sets = [ 1.24, 1.74, 1.24 ], side =
 
 }
 
-/** The tower of a temple's bell: a frame of posts that nobody sees behind a skirt of boards, which flares to the ground, a walk with a rail, and on it a small hall under a roof with gables. `front`, `side`: the bays above; `high`: how high the walk lies; `flare`: how much further out the skirt stands at the ground. */
-export function bellTower( front: readonly number[], side: readonly number[], { high = 4.1, over = 2.3, flare = 1.15, part = 0.0105, rise = 0.28, sill = 0.5 }: { high?: number; over?: number; flare?: number; part?: number; rise?: number; sill?: number } = {} ): Skeleton {
+/** The tower of a temple's bell: a frame of posts behind a skirt of boards that flares to the ground, white walls over the skirt, a walk with a rail, and on it a small hall under a roof with gables. `front`, `side`: the bays above; `high`: how high the walk lies; `flare`: how much further out the skirt stands at the ground, `skirted`: how far up it goes, a share of what is under the walk. */
+export function bellTower( front: readonly number[], side: readonly number[], { high = 5.3, over = 1.95, flare = 1.05, skirted = 0.66, part = 0.0112, rise = 0.36, sill = 0.8 }: { high?: number; over?: number; flare?: number; skirted?: number; part?: number; rise?: number; sill?: number } = {} ): Skeleton {
 
-	const h = sizesOf( { part, steps: 1 } ), hall = palaceHall( front.map( ( b ) => b / h.apart ), side.map( ( b ) => b / h.apart ), { as: 'both', upto: 0.75, over: 0.25 }, { part, steps: 1, rise } ), { corners } = hall;
+	const h = sizesOf( { part, steps: 1 } ), hall = palaceHall( front.map( ( b ) => b / h.apart ), side.map( ( b ) => b / h.apart ), { as: 'both', upto: 0.55, over: 0.3 }, { part, steps: 1, rise } ), { corners } = hall;
 	const top: FramePlan = { ...hall, posts: { ...hall.posts, high: over, lift: 0.03 }, floor: { high: 0, out: 0 }, fills: [ filled( front.length, 'window' ), filled( side.length, 'window' ), filled( front.length, 'window' ), filled( side.length, 'window' ) ], wall: { thick: 0.1, out: 0.05, sill: 0.35 } };
 	const base: FramePlan = { ...hall, posts: { high: high - 0.8, radius: 0.16 }, brackets: undefined, seat: 0.2, steps: [], eave: { out: 0 }, closing: { as: 'floor', out: 0.85, thick: 0.12, rail: 0.75 }, floor: { high: 0, out: 0 }, fills: hall.fills.map( ( l ) => filled( l.length, 'open' ) ) };
-	const tall = high - 0.9 - sill, skirt = roofOver( widened( corners, 0.16 ), sill + tall, [ [ - flare, - tall ], [ - 0.62 * flare, - 0.72 * tall ], [ - 0.3 * flare, - 0.42 * tall ], [ - 0.1 * flare, - 0.16 * tall ], [ 0.03, 0 ] ], { as: 'skirt', upto: 0.03 }, { out: 0, up: 0, reach: 0 }, { corner: 0, over: 1 } );
-	return together( stacked( [ base, top ] ), bones( { grounds: [ { corners: widened( corners, flare + 0.5 ), foot: 0, high: sill } ], roofs: [ { of: 'skirt', sides: skirt, closing: 'skirt', purlins: [], rafter: 0.04, thick: 0.06 } ] } ) );
+	const whole = high - 0.35 - sill, tall = skirted * whole, skirt = roofOver( widened( corners, 0.16 ), sill + tall, [ [ - flare, - tall ], [ - 0.62 * flare, - 0.72 * tall ], [ - 0.3 * flare, - 0.42 * tall ], [ - 0.1 * flare, - 0.16 * tall ], [ 0.03, 0 ] ], { as: 'skirt', upto: 0.03 }, { out: 0, up: 0, reach: 0 }, { corner: 0, over: 1 } );
+	const ring = widened( corners, 0.02 ), white = ring.map( ( [ x, z ], i ) => { const [ u, v ] = ring[ ( i + 1 ) % ring.length ], long = Math.hypot( u - x, v - z ), up = sill + tall - 0.1, h = whole - tall + 0.1; return { as: 'wall' as const, from: [ x, up, z ] as Vec, to: [ u, up, v ] as Vec, thick: 0.1, head: [ [ 0, h ], [ long, h ] ] as const, out: [ - ( v - z ) / long, 0, ( u - x ) / long ] as Vec }; } );
+	return together( stacked( [ base, top ] ), bones( { walls: white, grounds: [ { corners: widened( corners, flare + 0.5 ), foot: 0, high: sill } ], roofs: [ { of: 'skirt', sides: skirt, closing: 'skirt', purlins: [], rafter: 0.04, thick: 0.06 } ] } ) );
 
 }
 
@@ -154,12 +155,12 @@ const steeperEnds = ( roof: Roof, k: number ): Roof => ( { ...roof, sides: roof.
 } ) } );
 
 /** A great hall under two eaves: walls in the outer ring, the hall's own posts going up through the lower roof so far that a band of brackets is seen over it, a curved gable over the door where the lower eave gives way. Counted in sets of brackets. `lifts`: how high what is seen of the upper wall is; `ends`: how far in the short slopes of the roof go for each metre of the long ones: the less, the steeper they are and the longer the ridge; `door`: how wide the curved gable is, how high. */
-export function greatHall( sets: readonly number[], side: readonly number[], { part = 0.034, steps = 4, rise = 0.38, around = 1.6, lifts = 6, ends = 0.76, door = [ 13, 3.4 ] }: { part?: number; steps?: 1 | 2 | 3 | 4; rise?: number; around?: number; lifts?: number; ends?: number; door?: readonly [ number, number ] } = {} ): Skeleton {
+export function greatHall( sets: readonly number[], side: readonly number[], { part = 0.034, steps = 4, rise = 0.38, around = 1.6, lifts = 4.6, ends = 0.76, door = [ 16, 4.8 ] }: { part?: number; steps?: 1 | 2 | 3 | 4; rise?: number; around?: number; lifts?: number; ends?: number; door?: readonly [ number, number ] } = {} ): Skeleton {
 
 	const closing = { as: 'hips' } as const, of = { part, steps, rise }, h = sizesOf( of ), hall = palaceHall( sets, side, closing, of ), ring = around * h.apart, wider = ( line: readonly number[] ) => [ ring, ...line, ring ], out = inBays( wider( hall.bays[ 0 ] ), wider( hall.bays[ 1 ] ) ), first = h.brackets!.reach, { high } = hall.posts, mid = ( sets.length + 1 ) / 2;
 	const skirt: FramePlan = { ...hall, ...out, brackets: { ...h.brackets!, between: out.bays.map( ( line ) => line.map( () => 1 ) ) }, steps: [ [ first, 0.5 * first ], [ ring, 0.55 * ring ] ], closing: { as: 'skirt', upto: ring }, sweep: { ...h.swept, reach: ring }, floor: { ...hall.floor, high: 1.5, steps: { count: 10, tread: 0.34, bays: [ mid - 1, mid, mid + 1 ] } }, fills: out.bays.map( ( line, i ) => line.map( ( _, k ) => ! i && Math.abs( k - mid ) < 1.1 ? 'boards' : ! i && k > 0 && k < line.length - 1 ? 'window' : 'wall' ) ), wall: { ...hall.wall, sill: 2.4 } };
 	const up = h.brackets!.high + 0.6 * ring + lifts, inner: FramePlan = { ...hall, posts: { ...hall.posts, high: high + up, lean: 0 }, band: high, floor: { high: 1.5, out: 0, bare: true }, fills: hall.fills.map( ( line ) => filled( line.length, 'open' ) ) };
-	const z = sum( out.bays[ 1 ] ) / 2, [ wide, tall ] = door, eave = 1.5 + high + h.brackets!.high, over = gable( [ 0, eave - 0.2 * h.out, z + 0.86 * h.out ], 0, { wide, long: ring + 0.86 * h.out, rise: tall, curved: true, over: 0.6, laid: 0.3 } );
+	const z = sum( out.bays[ 1 ] ) / 2, [ wide, tall ] = door, eave = 1.5 + high + h.brackets!.high, over = gable( [ 0, eave - 0.2 * h.out, z + 0.86 * h.out ], 0, { wide, long: ring + 0.86 * h.out, rise: tall, curved: true, over: 0.6, laid: 0.3, shuts: true } );
 	const top = frameOf( inner );
 	return together( gabledOn( frameOf( skirt ), 0, door[ 0 ] ? [ over ] : [] ), { ...top, roofs: top.roofs.map( ( r ) => steeperEnds( r, ends ) ) } );
 

@@ -32,7 +32,7 @@ export function townhouse( { low = 2.95, up = 1.75, deep = 5, pitch = 4.5, front
 
 	const half = KEN.capital / 2, line = bays( front.length, half ), side = bays( deep, KEN.capital ), wide = sum( line ), z = sum( side ) / 2, loft = up < 2.2, shut = [ filled( side.length, 'wall' ), filled( front.length, 'wall' ), filled( side.length, 'wall' ) ];
 	const below = { ...home( line, side, { high: low, floor: 0.12, closing: { as: 'floor', out: 0, thick: 0.1 }, fills: [ front, ...shut ], post: 0.12 } ) }, above = home( line, side, { high: up, floor: 0, pitch, eave: 0.95, plain: loft, closing: { as: 'gables', over: 0.12 }, fills: [ filled( front.length, loft ? 'wall' : 'window' ), ...shut ] } );
-	const { house, floors } = piled( [ { ...below, wall: { ...below.wall, sill: 0.45 } }, { ...above, wall: { ...above.wall, sill: 0.4 } } ] ), y = floors[ 1 ];
+	const { house, floors } = piled( [ { ...below, wall: { ...below.wall, sill: 0.45 } }, { ...above, wall: { ...above.wall, sill: 0.4, ...loft && { thick: 0.14, out: 0.1 } } } ] ), y = floors[ 1 ];
 	const seen = loft ? pierced( house, ( wall, long ): Opened[] => wall.out[ 2 ] > 0.5 && wall.as === 'wall' && wall.from[ 1 ] > 1 ? [ { at: long * 0.5, wide: 0.62 * long, foot: 0.5, head: 1.15, fill: 'window' } ] : [] ) : house;
 	return together( { ...seen, bays: seen.bays.map( ( b ) => loft && b.from[ 1 ] > 1 ? { ...b, of: 'bars' } : b.fill === 'window' && b.from[ 1 ] < 1 ? { ...b, of: 'street' } : b ) }, pent( [ - wide / 2, z ], [ wide / 2, z ], y - 0.18 ), bones( rail ? { rails: [ railAt( [ [ - wide / 2, z + 0.22 ], [ wide / 2, z + 0.22 ] ], y + 0.05, 0.75 ) ] } : {} ) );
 
@@ -53,9 +53,10 @@ export function steepHouse( front: readonly number[], side: readonly number[], {
 	const n = front.length, plan = home( front, side, { high, floor: 0.45, pitch, eave: 0.75, laid, post: 0.2, wall: 0.06, plain: true, closing: { as: 'gables', over }, fills: [ front.map( ( _, i ): Fill => i === Math.floor( n * 0.6 ) ? 'boards' : i % 3 === 1 ? 'wall' : 'leaves' ), filled( side.length, 'wall' ), front.map( ( _, i ): Fill => i % 3 ? 'wall' : 'leaves' ), filled( side.length, 'wall' ) ] } ), house = frameOf( { ...plan, band: DOOR + 0.12 } ), deep = sum( side ), rise = deep / 2 * pitch / 10, foot = 0.45 + high + 0.2, lofts: number[] = [];
 	for ( let y = foot; y < foot + rise - 1.7; y += loft ) lofts.push( y );
 	// (each loft has a row of windows in either gable, as many as there is room for between the rafters)
-	const lit = pierced( house, ( wall, long ): Opened[] => wall.as !== 'gable' ? [] : [ ...lofts.flatMap( ( y ): Opened[] => { const half = ( foot + rise - y - 1.45 ) / ( pitch / 10 ) - 0.35, count = Math.max( 0, 2 * Math.floor( ( half + 0.5 ) / 1.9 ) + ( half > 0.4 ? 1 : 0 ) ); return Array.from( { length: count }, ( _, i ): Opened => ( { at: long / 2 + ( i - ( count - 1 ) / 2 ) * 1.45, wide: 0.9, foot: y - 0.45 + 0.45, head: y - 0.45 + 1.35, fill: 'window' } ) ); } ), ...[ 0.18, 0.4, 0.62, 0.84 ].map( ( t ): Opened => ( { at: long * t, wide: 1.5, foot: 0.3, head: 0.3 + 1.6, fill: 'window' } ) ) ] );
-	const x = sum( front ) / 2, z = deep / 2, eaves = [ 1, - 1 ].map( ( e ) => pent( [ e * x, e * z ], [ e * x, - e * z ], 3.05, { out: 1.25, pitch: 4, laid: 0.2, of: 'pent' } ) );
-	return together( { ...lit, bays: lit.bays.map( ( b ) => Math.abs( b.out[ 0 ] ) > 0.5 ? { ...b, of: 'gable' } : b ), floors: [ ...lit.floors, ...lofts.map( ( y ) => { const w = deep - 2 * Math.max( 0, ( y - foot ) / ( pitch / 10 ) ) - 0.7; return { as: 'floor' as const, corners: rectangle( 2 * x - 0.3, w ), holes: [], top: y, thick: 0.08, way: [ 1, 0, 0 ] as Vec }; } ) ] }, ...eaves );
+	const lit = pierced( house, ( wall, long ): Opened[] => wall.as !== 'gable' ? [] : [ ...lofts.flatMap( ( y ): Opened[] => { const half = ( foot + rise - y - 1.45 ) / ( pitch / 10 ) - 0.35, count = Math.max( 0, Math.floor( ( 2 * half + 0.35 ) / 1.6 ) ); return Array.from( { length: count }, ( _, i ): Opened => ( { at: long / 2 + ( i - ( count - 1 ) / 2 ) * 1.6, wide: 1.2, foot: y - 0.1, head: y + 0.98, fill: 'window' } ) ); } ), ...[ 0.18, 0.4, 0.62, 0.84 ].map( ( t ): Opened => ( { at: long * t, wide: 1.5, foot: 0.3, head: 0.3 + 1.6, fill: 'window' } ) ) ] );
+	// (logs through the straw just under the ridge hold down what lies on it)
+	const x = sum( front ) / 2, z = deep / 2, crown = foot + rise + 0.35, logs = Math.round( 2 * x / 1.9 ), held = Array.from( { length: logs }, ( _, i ) => ( i + 0.5 ) * 2 * x / logs - x ).map( ( u ) => ( { as: 'beam' as const, of: 'ridge', from: [ u, crown, - 0.62 ] as Vec, to: [ u, crown, 0.62 ] as Vec, high: 0.13, wide: 0.13, round: true } ) ), eaves = [ 1, - 1 ].map( ( e ) => pent( [ e * x, e * z ], [ e * x, - e * z ], 3.05, { out: 1.25, pitch: 4, laid: 0.2, of: 'pent' } ) );
+	return together( { ...lit, bays: lit.bays.map( ( b ) => Math.abs( b.out[ 0 ] ) > 0.5 ? { ...b, of: 'gable' } : b ), floors: [ ...lit.floors, ...lofts.map( ( y ) => { const w = deep - 2 * Math.max( 0, ( y - foot ) / ( pitch / 10 ) ) - 0.7; return { as: 'floor' as const, corners: rectangle( 2 * x - 0.3, w ), holes: [], top: y, thick: 0.08, way: [ 1, 0, 0 ] as Vec }; } ) ] }, bones( { bars: held } ), ...eaves );
 
 }
 
@@ -65,7 +66,7 @@ export function teaHut( { front = [ 1, 1.2, 1.55, 1.5 ], deep = 4.5, high = 1.95
 	const wide = sum( front ), floor = 0.12, z = deep / 2, x = - wide / 2, inner = x + front[ 0 ] + front[ 1 ], T = 0.07, shut = filled( 3, 'wall' );
 	const plan = home( bays( 3, deep / 3 ), front, { high, floor, pitch, eave: 0.8, laid: 0.07, post: 0.1, plain: true, wall: T, closing: { as: 'both', upto: 0.5, over: 0.3 }, fills: [ shut, [ 'wall', 'open', 'wall', 'wall' ], shut, filled( 4, 'wall' ) ] } ), room = moved( frameOf( plan ), [ 0, 0, 0 ], - Math.PI / 2 );
 	// ---- the front: a round window, slats before paper in the wide one, a small lattice in the last; one more round the corner to the right
-	const seen: ReadonlyArray<Opened> = [ { at: x + 0.5 * front[ 0 ], wide: 0.62, foot: 1.01, head: 1.32, rise: 0.31, round: true, fill: 'window' }, { at: inner + 0.5 * front[ 2 ], wide: 0.92 * front[ 2 ], foot: 1.02, head: 1.78, fill: 'window' }, { at: - x - 0.55 * front[ 3 ], wide: 0.66, foot: 1.1, head: 1.74, fill: 'window' } ];
+	const seen: ReadonlyArray<Opened> = [ { at: x + 0.5 * front[ 0 ], wide: 0.62, foot: 1.01, head: 1.63, fill: 'window' }, { at: inner + 0.5 * front[ 2 ], wide: 0.92 * front[ 2 ], foot: 1.02, head: 1.78, fill: 'window' }, { at: - x - 0.55 * front[ 3 ], wide: 0.66, foot: 1.1, head: 1.74, fill: 'window' } ];
 	const lit = pierced( room, ( wall, long ): Opened[] => {
 
 		const { as, from: [ a ], to: [ b ], out } = wall;
@@ -81,7 +82,8 @@ export function teaHut( { front = [ 1, 1.2, 1.55, 1.5 ], deep = 4.5, high = 1.95
 	];
 	// ---- a board along the foot of the front, a stone to step on before the way in
 	const foot: Skeleton[ 'bars' ] = [ { as: 'beam', from: [ inner + 0.05, floor + 0.16, z + 0.045 ], to: [ - x - 0.05, floor + 0.16, z + 0.045 ], high: 0.3, wide: 0.025 } ], step = ( u: number, w: number, a: number, l: number, h: number ) => ( { of: 'stone', corners: [ [ u - w / 2, a + l ], [ u + w / 2, a + l ], [ u + w / 2, a ], [ u - w / 2, a ] ] as Corner[], foot: 0, high: h } );
-	return together( { ...lit, bays: lit.bays.map( ( b ) => b.fill === 'window' && b.out[ 2 ] > 0.5 && Math.abs( ( b.from[ 0 ] + b.to[ 0 ] ) / 2 - inner - front[ 2 ] / 2 ) < 0.3 ? { ...b, of: 'street' } : b ) }, ...own.map( ( o ) => bones( o ) ), bones( { bars: foot, grounds: [ step( inner - front[ 1 ] / 2, 0.8, z - back + 0.12, 0.45, 0.3 ), step( inner - 0.35, 1.1, z + 0.5, 0.7, 0.1 ), step( inner - 0.9, 0.8, z + 1.35, 0.6, 0.06 ), step( inner - 0.1, 0.75, z + 2.05, 0.6, 0.05 ) ] } ) );
+	const named = [ 'round', 'street' ];
+	return together( { ...lit, bays: lit.bays.map( ( b ) => { const at = ( b.from[ 0 ] + b.to[ 0 ] ) / 2, k = b.fill === 'window' && b.out[ 2 ] > 0.5 ? seen.findIndex( ( o ) => Math.abs( o.at - at ) < 0.1 ) : - 1; return named[ k ] ? { ...b, of: named[ k ] } : b; } ) }, ...own.map( ( o ) => bones( o ) ), bones( { bars: foot, grounds: [ step( inner - front[ 1 ] / 2, 0.8, z - back + 0.12, 0.45, 0.3 ), step( inner - 0.35, 1.1, z + 0.5, 0.7, 0.1 ), step( inner - 0.9, 0.8, z + 1.35, 0.6, 0.06 ), step( inner - 0.1, 0.75, z + 2.05, 0.6, 0.05 ) ] } ) );
 
 }
 
@@ -92,14 +94,16 @@ export function gardenHouse( blocks: readonly Block[], { ken = KEN.capital, floo
 	const one = ( { at: [ x, z ], front, side, across = false }: Block ): Skeleton => {
 
 		const [ n, m ] = across ? [ side, front ] : [ front, side ], paper = ( k: number ): Fill[] => filled( k, 'leaves' ), end = ( k: number ): Fill[] => Array.from( { length: k }, ( _, i ) => i === 0 ? 'leaves' : 'wall' );
-		const plan = home( bays( n, ken ), bays( m, ken ), { floor, high, pitch, hollow: 0.08, eave, laid: 0.09, post: 0.13, closing: { as: 'both', upto: 1.05, over: 0.3 }, fills: across ? [ paper( n ), paper( m ), [ ...end( n ) ].reverse(), paper( m ) ] : [ paper( n ), end( m ), filled( n, 'wall' ), [ ...end( m ) ].reverse() ] } );
+		const plan = home( bays( n, ken ), bays( m, ken ), { floor, high, pitch, hollow: - 0.12, eave, laid: 0.09, post: 0.13, closing: { as: 'both', upto: 1.05, over: 0.3 }, fills: across ? [ paper( n ), paper( m ), [ ...end( n ) ].reverse(), paper( m ) ] : [ paper( n ), end( m ), filled( n, 'wall' ), [ ...end( m ) ].reverse() ] } );
 		return moved( onPosts( frameOf( plan ) ), [ x, 0, z ], across ? - Math.PI / 2 : 0 );
 
 	};
 	const house = married( ...blocks.map( one ) );
 	// ---- the walk before each, on short posts
 	const walks = blocks.map( ( { at: [ x, z ], front, side } ) => { const w = front * ken / 2, d = side * ken / 2, y = floor - 0.06; return bones( { floors: [ { as: 'floor', of: 'walk', corners: [ [ x - w - 0.1, z + d + walk ], [ x + w + 0.1, z + d + walk ], [ x + w + 0.1, z + d + 0.1 ], [ x - w - 0.1, z + d + 0.1 ] ], holes: [], top: y, thick: 0.07, way: [ 1, 0, 0 ] } ], posts: Array.from( { length: front + 1 }, ( _, i ) => ( { foot: [ x - w + i * ken, 0, z + d + walk - 0.12 ] as Vec, head: [ x - w + i * ken, y - 0.07, z + d + walk - 0.12 ] as Vec, radius: 0.055, corner: false } ) ) } ); } );
-	return together( house, ...walks );
+	// ---- what is seen under the floor: a low white wall, a little behind the posts
+	const low = blocks.map( ( { at: [ x, z ], front, side } ) => { const [ a, b, c, d ] = rectangle( front * ken - 0.36, side * ken - 0.36 ).map( ( [ u, v ] ): Vec => [ x + u, 0, z + v ] ), wall = ( from: Vec, to: Vec, out: Vec ) => ( { as: 'wall' as const, from, to, thick: 0.08, head: [ [ 0, floor - 0.16 ], [ Math.hypot( to[ 0 ] - from[ 0 ], to[ 2 ] - from[ 2 ] ), floor - 0.16 ] ] as const, out } ); return bones( { walls: [ wall( a, b, [ 0, 0, 1 ] ), wall( b, c, [ 1, 0, 0 ] ), wall( c, d, [ 0, 0, - 1 ] ), wall( d, a, [ - 1, 0, 0 ] ) ] } ); } );
+	return together( house, ...walks, ...low );
 
 }
 

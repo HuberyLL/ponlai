@@ -135,4 +135,6 @@ const laidUp = ( stone: Rough ): RampartKit => ( {
 	stone, long: [ 0.4, 0.5, 0.6, 0.6, 0.75, 0.95 ], high: [ 0.36, 0.42, 0.48, 0.54 ], arms: [ 1.35, 0.7 ], corner: { ...stone, knocked: [ 0.012, 0.03 ], round: 0.018, breaks: 0.5, leans: [ 0.04, 0.14 ] },
 	bed: { ...COMMON.mortar, skin: EARTH }, top: { ...COMMON.mortar, skin: { ...EARTH, beds: [ [ 0.3, 0.26, 0.2 ], [ 0.25, 0.215, 0.165 ] ] } },
 } );
-export const JAPAN_STONES = { materials: { ...STONES.materials, ...COMMON.materials }, rampart: laidUp( FITTED ), pier: laidUp( WASHED ), lantern: LANTERN } as const;
+/** One to step on: flat, no side of it straight. */
+const FLAT = { long: 0.8, thick: 0.26, of: { ...HEWN, chips: undefined, edge: 0.03, fine: 0.006, skin: { ...HEWN.skin, beds: FITTED.colours[ 0 ] }, form: { kind: 'sawn', thick: 0.26, line: [ [ 0.4, 0.02 ], [ 0.33, 0.2 ], [ 0.14, 0.29 ], [ - 0.1, 0.27 ], [ - 0.31, 0.21 ], [ - 0.4, 0.03 ], [ - 0.35, - 0.17 ], [ - 0.16, - 0.28 ], [ 0.08, - 0.25 ], [ 0.29, - 0.2 ] ] } } as Carved };
+export const JAPAN_STONES = { materials: { ...STONES.materials, ...COMMON.materials }, rampart: laidUp( FITTED ), pier: laidUp( WASHED ), flat: FLAT, lantern: LANTERN } as const;

@@ -112,7 +112,9 @@ const round = ( clay: Clay, lime: Carved[ 'skin' ] ): TileSet => ( {
 	cover: inClay( cover, clay ), under: inClay( under, clay ), drip: inClay( drip, clay ), cap: inClay( cap, clay ), fill: { ...fill, skin: lime }, row,
 	end: { ...inClay( end, clay ), form: { ...joint, of: [ joint.of[ 0 ], { ...joint.of[ 1 ], carved: [ { on: 'near', of: laid( DISC, { size: R } ) } ] } ] } },
 } );
-const TEMPLE = round( SMOKED, TILES.grey.fill.skin ), CASTLE: TileSet = { ...round( SMOKED, LIMED ), joint: { ...LIME, edge: 0.003, chips: undefined, fine: 0.0016, form: { kind: 'joined', of: [ { form: { kind: 'turned', arc: Math.PI, straight: false, line: [ [ 0, row.radius - 0.004 ], [ 0, row.radius + 0.002 ], [ 0.018, row.radius + 0.011 ], [ 0.052, row.radius + 0.011 ], [ 0.07, row.radius + 0.002 ], [ 0.07, row.radius - 0.004 ] ] }, at: [ 0, - row.radius, 0 ] } ] } } };
+/** How wide the lime over a joint of a castle's roof is: a third of what is seen of a tile, so that the whole roof is white from afar. */
+const BAND = 0.11;
+const TEMPLE = round( SMOKED, TILES.grey.fill.skin ), CASTLE: TileSet = { ...round( SMOKED, LIMED ), joint: { wide: BAND, of: { ...LIME, edge: 0.003, chips: undefined, fine: 0.0016, form: { kind: 'joined', of: [ { form: { kind: 'turned', arc: Math.PI, straight: false, line: [ [ 0, row.radius - 0.004 ], [ 0, row.radius + 0.002 ], [ 0.018, row.radius + 0.011 ], [ BAND - 0.018, row.radius + 0.011 ], [ BAND, row.radius + 0.002 ], [ BAND, row.radius - 0.004 ] ] }, at: [ 0, - row.radius, 0 ] } ] } } } };
 const PAN: TileSet = { ...TEMPLE, pan: { tile: { ...SMOKED, marks: [], fine: 0.0013, form: { kind: 'joined', of: [ waved( 0.29 ) ] } }, eave: { ...SMOKED, marks: [], fine: 0.001, form: faced( 0.29 ) } }, row: { long: 0.29, radius: 0.055, under: 0.29, shown: 0.225, thick: THICK, apart: 0.265, lifted: 0.014, hollow: 0.2 } };
 
 const { core } = ROOFS.grey.hip, flat = ( half: number, look = BAKED ): Carved => ( { ...look, form: courses( half, 1 ) } ), built = ( half: number, n: number, look = BAKED ): Carved => ( { ...look, form: courses( half, n ) } );

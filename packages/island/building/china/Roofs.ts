@@ -162,7 +162,7 @@ export function lapsOf( s: Structure, set: TileSet ): { rows: Lap[]; lime: Lap }
 		{ unit: ( cut, k, share ) => k ? under( cut, share, k * row.shown ) : drip( cut, 1, 0 ), long: row.under, shown: row.shown, beside: 0.5, hangs: 0.05, over: 0, tilt: row.thick * 1.12 / row.shown, turned: true, loose: HOLLOW },
 		{ unit: ( cut, k, share ) => k ? cover( cut, share, k * ( row.bare ?? long ) ) : end( cut, 1, 0 ), long, shown: row.bare ?? long, hangs: 0.035, over: row.lifted + row.radius + 0.004, sinks: row.radius, tilt: row.bare && row.thick * 1.08 / row.bare, loose: ROUND },
 		// (and a band of lime over every joint of the round ones, where the rain would drive in)
-		...set.joint ? [ { unit: ( cut: number | null, _k: number, share: number ) => cut !== null || share < 0.5 ? - 1 : carved( s, 'joint band', set.joint!, 4 ), long: 0.07, shown: row.bare ?? long, hangs: 0.035 - ( row.bare ?? long ) + 0.035, over: row.lifted + row.radius + 0.004, sinks: row.radius, loose: ROUND } ] : [],
+		...set.joint ? [ { unit: ( cut: number | null, _k: number, share: number ) => cut !== null || share < 0.5 ? - 1 : carved( s, 'joint band', set.joint!.of, 4 ), long: set.joint.wide, shown: row.bare ?? long, hangs: 0.035 - ( row.bare ?? long ) + set.joint.wide / 2, over: row.lifted + row.radius + 0.004, sinks: row.radius, loose: ROUND } ] : [],
 		// (the lime is laid by its middle)
 	], lime: { unit: ( _cut, _k, share ) => share < 0.5 ? - 1 : lime( null, share ), long: 0.02, shown: long, hangs: 0.035 - long / 2 - 0.004, over: 0, short: long / 2 - 0.02, loose: [ 0, 0.001, 0, 0, 0, 0.1 ] } };
 

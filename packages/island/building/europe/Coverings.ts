@@ -86,7 +86,7 @@ function put( s: Structure, { name, piece, variants = 12, split }: Pick<Scales, 
 	const count = whole ? variants : 2, mid = ( by: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + x[ e ] * l / 2 + y[ e ] * by ) as Vec;
 	if ( 'tile' in piece ) s.place( carved( s, name, { ...piece.tile, form: flatForm( l, w, thick, piece.camber ) }, count ), at, x, y, { older } );
 	else if ( 'stone' in piece ) s.place( block( s, name, { ...piece.stone, size: [ l, thick, w ] }, count ), mid( thick / 2 ), x, y, { older } );
-	else s.place( timber( s, name, { ...piece.wood, size: [ l, thick, w ], ...split && { fine: [ piece.wood.fine[ 0 ], Math.min( piece.wood.fine[ 1 ], thick / 2.4 / ( s.bearing.coarse ?? 1 ) ) ] as const } }, count ), mid( thick / 2 ), x, y, { older } );
+	else s.place( timber( s, name, { ...piece.wood, size: [ l, thick, w ], ...split && { fine: [ Math.min( piece.wood.fine[ 0 ], l / 3 / ( s.bearing.coarse ?? 1 ) ), Math.min( piece.wood.fine[ 1 ], thick / 3 / ( s.bearing.coarse ?? 1 ) ) ] as const } }, count ), mid( thick / 2 ), x, y, { older } );
 
 }
 
