@@ -1,6 +1,6 @@
 // Dragons ( 龙 ): a sculpted Chinese dragon's head with bared teeth, a viper's trunk drawn out, a monitor's legs and feet, a stag's antlers, whiskers, a mane along the whole back. One body, three coats:
 // the azure one of the east, a black one, the yellow one of the middle.
-import { MANE, type Coat, type EyeLook, type Fur, type Kind, type Leather, type PlateShape, type Scales, type Stuff, type Tone, type Vec } from '../../../render/creatures.ts';
+import { MANE, type Coat, type EyeLook, type Fur, type Kind, type Leather, type PlateShape, type Scales, type Stuff, type Tone, type Trail, type Vec } from '../../../render/creatures.ts';
 import { STUFFS } from '../Coats.ts';
 import type { Beam, Form, Soarer } from '../Figure.ts';
 import { HORNS, TONES } from '../Palette.ts';
@@ -9,26 +9,27 @@ const BARBEL = 14;
 /** A spike from its root along a way, bent back to its tip. */
 const spike = ( [ x, y, z ]: Vec, [ a, b, c ]: Vec, r: number, back = 0.3 ): Beam => ( { path: [ - 0.2, 0.3, 0.7, 1 ].map( ( t ): Vec => [ x + a * t, y + b * t, z + c * t - back * Math.hypot( a, b, c ) * t * t ] ), r: [ r, 0.85 * r, 0.45 * r, 0.06 * r ] } );
 
+/** What stands and hangs on the sculpted head, told on it: a stag's antlers, spikes behind the jaw, a whisker to each side. Any beast with that head may wear them. */
+export const ANTLERS: NonNullable<Form['horns']>[ number ] = { of: 'dragon', stuff: 'antler', bone: 'head', cell: 0.24, furrow: 0.16, many: 7, long: 5, burr: 0.14, at: 0.1, beams: [
+	{ path: [ [ 3.3, 3.2, - 8.2 ], [ 4, 6, - 10 ], [ 5.6, 9.5, - 14 ], [ 7.4, 12.5, - 19.5 ], [ 8.8, 17, - 24 ], [ 8.6, 22, - 26.5 ] ], r: [ 1.2, 1.1, 0.95, 0.76, 0.52, 0.08 ] },
+	{ path: [ [ 3.9, 5.4, - 9.6 ], [ 3.7, 8, - 7.6 ], [ 4, 10.6, - 6.4 ], [ 4.4, 12.6, - 6.8 ] ], r: [ 0.74, 0.58, 0.38, 0.07 ] },
+	{ path: [ [ 5.7, 9.6, - 14.1 ], [ 6.4, 13, - 13.2 ], [ 6.8, 16.4, - 13.4 ], [ 6.4, 19, - 14.6 ] ], r: [ 0.7, 0.58, 0.4, 0.07 ] },
+	{ path: [ [ 7.5, 12.7, - 19.8 ], [ 9.8, 14.6, - 19 ], [ 11.6, 17.6, - 19.6 ], [ 12, 20.4, - 21 ] ], r: [ 0.62, 0.5, 0.34, 0.06 ] },
+	{ path: [ [ 8.5, 15.8, - 23 ], [ 10.4, 17, - 26 ], [ 11.8, 19.4, - 28.4 ] ], r: [ 0.5, 0.36, 0.06 ] },
+] };
+export const SPIKES: NonNullable<Form['horns']>[ number ] = { of: 'dragon', stuff: 'spike', bone: 'head', cell: 0.16, furrow: 0.2, beams: [ spike( [ 4.4, - 0.6, 3.4 ], [ 0.9, 1.5, - 1 ], 0.42 ), spike( [ 4.7, - 0.3, 1.6 ], [ 1, 1.3, - 1.2 ], 0.36 ), spike( [ 7.2, - 4.6, - 1.6 ], [ 2, 0.3, - 1.6 ], 0.5 ), spike( [ 7.6, - 6.4, - 3.4 ], [ 2, - 0.3, - 2 ], 0.46 ) ] };
+export const WHISKER: NonNullable<Form['limbs']>[ number ] = { of: 'dragon', name: 'barbel', parent: 'head', from: [ 4.3, - 8.5, 11.7 ], way: [ 1, 0.1, 0 ], rest: [ 0.62, 0.2, - 0.76 ], long: 46, links: BARBEL, r: [ 0.4, 0.35, 0.32, 0.3, 0.28, 0.26, 0.24, 0.22, 0.2, 0.18, 0.16, 0.13, 0.1, 0.07, 0.03 ], hole: 0.42, step: 0.3 };
+
 /** What all of them are made of; the horns and the whiskers are told on the sculpted head. */
 const BODY: Form = {
 	parts: { head: 'dragon', trunk: 'viper', fore: 'monitor', hind: 'monitor' }, long: { trunk: 1.1, neck: 1.15, tail: 2 }, grow: { head: 1.55, legs: 1.8 }, at: { fore: 0.08, hind: 0.86 },
 	line: { neck: [ 20, 34 ], trunk: [ - 4, 6 ], tail: [ 4, 16 ] }, cell: 4, melt: 0.9, eyes: { size: 1.12, long: 1.4, open: 0.48, proud: 0.26, slant: 17 },
 	fins: { crest: { on: [ [ 'nape', 0.75 ], [ 'vent', 0.8 ] ], at: 0, many: 58, thick: 5, spine: 1, cut: 0.62, curl: 14, sunk: 0.16, rays: [ [ 0, 30, 58 ], [ 0.12, 78, 50 ], [ 0.5, 88, 52 ], [ 0.85, 64, 56 ], [ 1, 20, 64 ] ] } },
-	horns: [
-		{ of: 'dragon', stuff: 'antler', bone: 'head', cell: 0.24, furrow: 0.16, many: 7, long: 5, burr: 0.14, at: 0.1, beams: [
-			{ path: [ [ 3.3, 3.2, - 8.2 ], [ 4, 6, - 10 ], [ 5.6, 9.5, - 14 ], [ 7.4, 12.5, - 19.5 ], [ 8.8, 17, - 24 ], [ 8.6, 22, - 26.5 ] ], r: [ 1.2, 1.1, 0.95, 0.76, 0.52, 0.08 ] },
-			{ path: [ [ 3.9, 5.4, - 9.6 ], [ 3.7, 8, - 7.6 ], [ 4, 10.6, - 6.4 ], [ 4.4, 12.6, - 6.8 ] ], r: [ 0.74, 0.58, 0.38, 0.07 ] },
-			{ path: [ [ 5.7, 9.6, - 14.1 ], [ 6.4, 13, - 13.2 ], [ 6.8, 16.4, - 13.4 ], [ 6.4, 19, - 14.6 ] ], r: [ 0.7, 0.58, 0.4, 0.07 ] },
-			{ path: [ [ 7.5, 12.7, - 19.8 ], [ 9.8, 14.6, - 19 ], [ 11.6, 17.6, - 19.6 ], [ 12, 20.4, - 21 ] ], r: [ 0.62, 0.5, 0.34, 0.06 ] },
-			{ path: [ [ 8.5, 15.8, - 23 ], [ 10.4, 17, - 26 ], [ 11.8, 19.4, - 28.4 ] ], r: [ 0.5, 0.36, 0.06 ] },
-		] },
-		{ of: 'dragon', stuff: 'spike', bone: 'head', cell: 0.16, furrow: 0.2, beams: [ spike( [ 4.4, - 0.6, 3.4 ], [ 0.9, 1.5, - 1 ], 0.42 ), spike( [ 4.7, - 0.3, 1.6 ], [ 1, 1.3, - 1.2 ], 0.36 ), spike( [ 7.2, - 4.6, - 1.6 ], [ 2, 0.3, - 1.6 ], 0.5 ), spike( [ 7.6, - 6.4, - 3.4 ], [ 2, - 0.3, - 2 ], 0.46 ) ] },
-	],
-	limbs: [ { of: 'dragon', name: 'barbel', parent: 'head', from: [ 4.3, - 8.5, 11.7 ], way: [ 1, 0.1, 0 ], rest: [ 0.62, 0.2, - 0.76 ], long: 46, links: BARBEL, r: [ 0.4, 0.35, 0.32, 0.3, 0.28, 0.26, 0.24, 0.22, 0.2, 0.18, 0.16, 0.13, 0.1, 0.07, 0.03 ], hole: 0.42, step: 0.3 } ],
+	horns: [ ANTLERS, SPIKES ], limbs: [ WHISKER ],
 };
 
-const PLATE: PlateShape = { over: 1.2, across: 1.05, root: 0.72, belly: 0.5, point: 0.25, arch: 0.07, keel: 0.03, thick: 0.05, lift: 3 };
-const SCALE: PlateShape = { over: 1.6, across: 1.12, root: 0.6, belly: 0.46, point: 0.6, arch: 0.05, keel: 0.09, thick: 0.05, lift: 6 };
+export const PLATE: PlateShape = { over: 1.2, across: 1.05, root: 0.72, belly: 0.5, point: 0.25, arch: 0.07, keel: 0.03, thick: 0.05, lift: 3 };
+export const SCALE: PlateShape = { over: 1.6, across: 1.12, root: 0.6, belly: 0.46, point: 0.6, arch: 0.05, keel: 0.09, thick: 0.05, lift: 6 };
 const SCALES: Omit<Scales, 'paint' | 'tones'> = {
 	broad: 0.92, sag: 0.04, wild: 1.1, rough: 0.42, metal: 0.1, film: [ 470, 500 ],
 	shapes: [ [ 5, PLATE ], [ 12, SCALE ], [ 22, { ...SCALE, over: 1.8, across: 1.18, point: 0.42 } ] ],
@@ -50,29 +51,33 @@ const FUR: Fur = {
 	],
 };
 
+/** Its face is bare: leather cracked as dry clay is, worn to the colour of the edges on all that stands out, dark in the hollows about the eyes and along the lips. */
+export const bareFace = ( tones: { skin: Vec; pale: Vec; dark: Vec; edge: Vec } ): NonNullable<Kind[ 'flesh' ]> => ( { tones, paint: [
+		{ tones: { skin: 1 } }, { tones: { pale: 1 }, where: { high: [ - 1, - 0.4 ], soft: 0.2 }, share: 0.75 },
+		{ tones: { edge: 1 }, where: { on: 'head', high: [ 0.62, 1 ], soft: 0.2, ragged: 0.3, grain: 0.008 }, share: 0.8 }, { tones: { edge: 1 }, where: { on: 'head', along: [ 0, 0.22 ], soft: 0.14, ragged: 0.15, grain: 0.008 }, share: 0.7 }, { tones: { edge: 0.6, pale: 0.4 }, where: { on: 'head', along: [ 1.1, 2 ], high: [ - 0.5, 0.3 ], soft: 0.2, ragged: 0.4, grain: 0.01 }, share: 0.6 },
+		{ tones: { dark: 1 }, where: { beside: [ 'eye', 1.6 ], soft: 0.35, ragged: 0.2, grain: 0.006 } }, { tones: { dark: 1 }, where: { beside: [ 'lip', 8 ], soft: 0.3, ragged: 0.2, grain: 0.006 }, share: 0.8 }, { tones: { pale: 1 }, where: { on: 'barbel' }, share: 0.6 },
+	] } );
+/** The whiskers as they hang in the air. */
+export const WAVING: Trail = { bones: Array.from( { length: BARBEL }, ( _, i ) => `barbel${ i + 1 }` ), both: true, swing: [ 2.6, 1.1 ], damp: 0.55, weight: 0.5, hang: { way: [ 0.7, 0.2, - 0.6 ], mid: [ 0.4, 0.05, - 1 ], tip: [ 0.1, 0.2, - 1 ] }, sway: { far: [ 9, 9 ], often: 0.4, from: 0 } };
+
 /** One of them by its colours: of its scales, its mane, the bare skin about its mouth and its eyes, its antlers. */
 interface Look { plates: Record<string, Tone>; scales: Scales['paint']; mane: Coat['paint']; tones?: Record<string, Tone>; skin: Vec; pale: Vec; dark: Vec; edge: Vec; eyes: EyeLook; antler: Stuff }
 const dragon = ( name: string, { plates, scales, mane, tones, skin, pale, dark, edge, eyes, antler }: Look ): Soarer => {
 
-	// ( its face is bare: leather cracked as dry clay is, worn to the colour of the edges on all that stands out, dark in the hollows about the eyes and along the lips )
-	const flesh: Kind[ 'flesh' ] = { tones: { skin, pale, dark, edge }, paint: [
-		{ tones: { skin: 1 } }, { tones: { pale: 1 }, where: { high: [ - 1, - 0.4 ], soft: 0.2 }, share: 0.75 },
-		{ tones: { edge: 1 }, where: { on: 'head', high: [ 0.62, 1 ], soft: 0.2, ragged: 0.3, grain: 0.008 }, share: 0.8 }, { tones: { edge: 1 }, where: { on: 'head', along: [ 0, 0.22 ], soft: 0.14, ragged: 0.15, grain: 0.008 }, share: 0.7 }, { tones: { edge: 0.6, pale: 0.4 }, where: { on: 'head', along: [ 1.1, 2 ], high: [ - 0.5, 0.3 ], soft: 0.2, ragged: 0.4, grain: 0.01 }, share: 0.6 },
-		{ tones: { dark: 1 }, where: { beside: [ 'eye', 1.6 ], soft: 0.35, ragged: 0.2, grain: 0.006 } }, { tones: { dark: 1 }, where: { beside: [ 'lip', 8 ], soft: 0.3, ragged: 0.2, grain: 0.006 }, share: 0.8 }, { tones: { pale: 1 }, where: { on: 'barbel' }, share: 0.6 },
-	] };
+	const flesh = bareFace( { skin, pale, dark, edge } );
 	const wet = ( colour: Vec, rough: number, w: number ): Leather => ( { colour, rough, wet: w } );
 	return {
 		name, thick: 0.64, body: BODY, scales: { ...SCALES, tones: { ...HORNS, ...plates }, paint: scales }, coat: { tones: { ...TONES, ...tones }, paint: mane, fur: FUR }, flesh, eyes,
 		hide: { skin: { colour: skin, rough: 0.4, grain: [ 0.8, 1.5 ], creases: [ 0.7, 5 ], wet: 0.15 }, lid: wet( dark, 0.45, 0.3 ), fin: { colour: edge, rough: 0.42, wet: 0.1 }, mouth: wet( [ 0.2, 0.034, 0.03 ], 0.36, 0.8 ) },
 		nose: 16,
 		horn: { antler, spike: antler, tooth: STUFFS.tooth, claw: { tones: [ [ 0.05, 0.036, 0.028 ], [ 0.024, 0.018, 0.015 ], [ 0.016, 0.012, 0.011 ] ], rough: [ 0.34, 0.2 ] } },
-		trails: [ { bones: Array.from( { length: BARBEL }, ( _, i ) => `barbel${ i + 1 }` ), both: true, swing: [ 2.6, 1.1 ], damp: 0.55, weight: 0.5, hang: { way: [ 0.7, 0.2, - 0.6 ], mid: [ 0.4, 0.05, - 1 ], tip: [ 0.1, 0.2, - 1 ] }, sway: { far: [ 9, 9 ], often: 0.4, from: 0 } } ],
+		trails: [ WAVING ],
 	};
 
 };
 
-const AMBER: EyeLook = { iris: [ 0.62, 0.24, 0.015 ], inner: [ 0.86, 0.56, 0.08 ], broad: 0.96, pupil: [ 0.13, 0.84 ], white: [ 0.1, 0.05, 0.02 ], threads: 1.4 };
-const DARK_ANTLER: Stuff = { tones: [ [ 0.06, 0.045, 0.032 ], [ 0.1, 0.075, 0.05 ], [ 0.17, 0.13, 0.085 ], [ 0.42, 0.35, 0.24 ] ], furrow: 0.4, rough: [ 0.55, 0.3 ] };
+export const AMBER: EyeLook = { iris: [ 0.62, 0.24, 0.015 ], inner: [ 0.86, 0.56, 0.08 ], broad: 0.96, pupil: [ 0.13, 0.84 ], white: [ 0.1, 0.05, 0.02 ], threads: 1.4 };
+export const DARK_ANTLER: Stuff = { tones: [ [ 0.06, 0.045, 0.032 ], [ 0.1, 0.075, 0.05 ], [ 0.17, 0.13, 0.085 ], [ 0.42, 0.35, 0.24 ] ], furrow: 0.4, rough: [ 0.55, 0.3 ] };
 
 export const DRAGONS: readonly Soarer[] = [
 	// The azure dragon of the east ( 青龙 ): malachite and azurite, worn to bronze along the back, a belly like celadon, a mane of old gold.

@@ -21,7 +21,7 @@ export interface Frame extends Spliced {
 	/** whether it shows a cat's teeth, which it does unless it stands on hooves */
 	teeth?: boolean;
 	/** how its eyes are cut against those of the animals it is of: so many times as long and as wide open, their outer corners so many degrees higher ( lids.ts ) */
-	eyes?: { long?: number; open?: number; slant?: number };
+	eyes?: { long?: number; open?: number; slant?: number; /** of a body joined by its bones alone: how large the ball is and how far it stands out */ size?: number; proud?: number };
 	/** the last touch on the finished body, bone by bone ( build.mjs ); `first`: what is drawn out so far that its skin has to be made fine after it */
 	build?: Build;
 	first?: Build;

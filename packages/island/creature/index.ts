@@ -10,7 +10,6 @@ import { FOX } from './Fox.ts';
 import { JINGWEI } from './Jingwei.ts';
 import { LION } from './Lion.ts';
 import { LUSHU } from './Lushu.ts';
-import { QILIN } from './Qilin.ts';
 import { QIONGQI } from './Qiongqi.ts';
 
-export const KINDS: Readonly<Record<string, Kind>> = { fox: FOX, qilin: QILIN, lion: LION, jingwei: JINGWEI, fenghuang: FENGHUANG, dijiang: DIJIANG, baize: BAIZE, qiongqi: QIONGQI, lushu: LUSHU, ...Object.fromEntries( [ ...CARDS.map( kindOf ), ...FIGURE_KINDS ].map( ( k ) => [ k.name, k ] ) ) };
+export const KINDS: Readonly<Record<string, Kind>> = { fox: FOX, lion: LION, jingwei: JINGWEI, fenghuang: FENGHUANG, dijiang: DIJIANG, baize: BAIZE, qiongqi: QIONGQI, lushu: LUSHU, ...Object.fromEntries( [ ...CARDS.map( kindOf ), ...FIGURE_KINDS ].map( ( k ) => [ k.name, k ] ) ) };
