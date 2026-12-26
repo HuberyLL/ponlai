@@ -29,7 +29,7 @@ export function cobbled( s: Structure, line: readonly Point[], { wide, gutter = 
 	}, half = wide / 2, low = gutter / 2, height = ( far: number ) => level + Math.max( 0, far - low ) * fall;
 	const xs = line.map( ( p ) => p[ 0 ] ), zs = line.map( ( p ) => p[ 1 ] ), x0 = Math.min( ...xs ) - half, z0 = Math.min( ...zs ) - half, nx = Math.ceil( ( Math.max( ...xs ) + half - x0 ) / APART ), row = APART * 0.87, nz = Math.ceil( ( Math.max( ...zs ) + half - z0 ) / row );
 	// (rows of places, each somewhere near where it would stand if they were even)
-	const at = Array.from( { length: nz + 1 }, ( _, j ) => Array.from( { length: nx + 1 }, ( _u, i ): Point => [ x0 + ( i + ( j % 2 ) / 2 ) * APART + jog( s, 0.34 * APART ), z0 + j * row + jog( s, 0.34 * row ) ] ) );
+	const at = Array.from( { length: nz + 1 }, ( _, j ) => Array.from( { length: nx + 1 }, ( _u, i ): Point => [ x0 + ( i + ( j % 2 ) / 2 ) * APART + jog( s, 0.46 * APART ), z0 + j * row + jog( s, 0.46 * row ) ] ) );
 	for ( let j = 0; j <= nz; j ++ ) for ( let i = 0; i <= nx; i ++ ) {
 
 		const p = at[ j ][ i ], where = near( p[ 0 ], p[ 1 ] );
@@ -45,8 +45,8 @@ export function cobbled( s: Structure, line: readonly Point[], { wide, gutter = 
 		const c = middle( room ), rim = rounded( room, 0.02 ), [ xx, yy, xy ] = rim.reduce( ( t, [ a, b ] ) => [ t[ 0 ] + ( a - c[ 0 ] ) ** 2, t[ 1 ] + ( b - c[ 1 ] ) ** 2, t[ 2 ] + ( a - c[ 0 ] ) * ( b - c[ 1 ] ) ], [ 0, 0, 0 ] ).map( ( t ) => t / rim.length ), turn = 0.5 * Math.atan2( 2 * xy, xx - yy ), root = Math.hypot( ( xx - yy ) / 2, xy ), long = 2 * Math.sqrt( 2 * ( ( xx + yy ) / 2 + root ) ), broad = 2 * Math.sqrt( 2 * Math.max( 1e-9, ( xx + yy ) / 2 - root ) );
 		// (a sliver has its middle anywhere)
 		if ( broad < 0.03 || Math.hypot( c[ 0 ] - p[ 0 ], c[ 1 ] - p[ 1 ] ) > 0.1 ) continue;
-		const shape = broad / long > 0.84 ? 0 : broad / long > 0.67 ? 1 : 2, tone = [ 0, 0, 0, 1, 1, 2, 2, 3 ][ Math.floor( 8 * s.rng() ) ], size = 1.16 * Math.sqrt( long * broad / ( BROAD[ shape ][ 0 ] * BROAD[ shape ][ 1 ] ) );
-		s.place( carved( s, `cobble ${ tone } ${ shape }`, cobbles[ tone ][ shape ], 5 ), [ c[ 0 ], height( Math.min( half, near( c[ 0 ], c[ 1 ] )?.far ?? where.far ) ) + 0.008 - 0.06 * size + jog( s, 0.005 ), c[ 1 ] ], [ Math.cos( turn ), jog( s, 0.1 ), Math.sin( turn ) ], [ jog( s, 0.1 ), 1, jog( s, 0.1 ) ], { size, older: jog( s, 0.25 ) } );
+		const shape = broad / long > 0.84 ? 0 : broad / long > 0.67 ? 1 : 2, tone = [ 0, 0, 0, 1, 1, 2, 2, 3 ][ Math.floor( 8 * s.rng() ) ], size = 1.1 * Math.sqrt( long * broad / ( BROAD[ shape ][ 0 ] * BROAD[ shape ][ 1 ] ) );
+		s.place( carved( s, `cobble ${ tone } ${ shape }`, cobbles[ tone ][ shape ], 5 ), [ c[ 0 ], height( Math.min( half, near( c[ 0 ], c[ 1 ] )?.far ?? where.far ) ) + 0.008 - 0.06 * size + jog( s, 0.008 ), c[ 1 ] ], [ Math.cos( turn ), jog( s, 0.1 ), Math.sin( turn ) ], [ jog( s, 0.1 ), 1, jog( s, 0.1 ) ], { size, older: jog( s, 0.25 ) } );
 
 	}
 	// ---- what they stand in, in small squares that follow the fall; and the gutter
@@ -59,7 +59,7 @@ export function cobbled( s: Structure, line: readonly Point[], { wide, gutter = 
 			const t = from + ( k + 0.5 ) * each, d = low + ( q + 0.5 ) * broad, p = spot( t, e * d, 0 ), own = near( p[ 0 ], p[ 2 ] ), inside = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].every( ( [ a, b ] ) => { const c = spot( t + 0.48 * a * each, e * ( d + 0.48 * b * broad ), 0 ), far = near( c[ 0 ], c[ 2 ] )?.far ?? 0; return far < half + 0.02 && far > low - 0.02; } );
 			// (at a turn those of the other leg go on, and none lies outside the street or under the gutter)
 			if ( ! own || own.far < d - 0.1 || ! inside ) continue;
-			p[ 1 ] = height( own.far ) - 0.02 - deep / 2;
+			p[ 1 ] = height( own.far ) - 0.013 - deep / 2;
 			s.place( block( s, 'street bed', { ...ground, size: [ Math.round( 1e3 * each ) / 1e3 + 0.003, deep, Math.round( 1e3 * broad ) / 1e3 + 0.003 ] }, 3 ), p, along, [ - e * fall * leg.side[ 0 ], 1, - e * fall * leg.side[ 1 ] ] );
 
 		}

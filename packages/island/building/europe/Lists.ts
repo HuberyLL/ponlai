@@ -58,9 +58,9 @@ const TILED: RoofKit = { cover: COVERS.plain, rafter, crest: CRESTS.clay, verge:
 /** Sheets of lead side by side, each folded over the next on a roll of wood. */
 const LEADED: RoofKit = { rafter, cover: { as: 'skin', kit: { cover: { as: 'lines', name: 'lead', thick: 0.028, shows: 0.62, most: 2.3, older: 0.12, variants: 4, member: [ strip( EUROPE_ROOFS.lead.sheet, [ [ - 0.026, 0 ], [ - 0.024, 0.02 ], [ - 0.01, 0.034 ], [ 0, 0.038 ], [ 0.01, 0.034 ], [ 0.024, 0.02 ], [ 0.028, 0.006 ], [ 0.05, 0.001 ], [ 0.6, 0.001 ], [ 0.6, - 0.002 ], [ - 0.026, - 0.002 ] ].map( ( [ x, y ] ): Point => [ y - 0.028, x ] ), undefined, 0.001, { fine: 0.006, along: 0.05 } ) ] } } } };
 /** Squared stones flush with one another: a spire. */
-const SPIRED: RoofKit = { cover: { as: 'scales', name: 'spire stone', piece: { stone: { ...squared, size: [ 0.4, 0.3, 0.12 ], fine: 0.0024 } as unknown as Block }, courses: [ [ 0.3, 0.52, 0.11, 0.3 ] ], breadths: [ 0.75, 0.9, 1, 1.15 ], gap: 0.005, flush: true, variants: 4 }, hip: { look: cut, round: true, long: 0.6, leg: 0.07, thick: 0.05 } };
+const SPIRED: RoofKit = { cover: { as: 'scales', name: 'spire stone', piece: { stone: { ...EUROPE_STONES.ashlar, size: [ 0.4, 0.3, 0.12 ], fine: 0.0024 } }, courses: [ [ 0.3, 0.52, 0.11, 0.3 ] ], breadths: [ 0.75, 0.9, 1, 1.15 ], gap: 0.005, flush: true, variants: 4 }, hip: { look: cut, round: true, long: 0.6, leg: 0.07, thick: 0.05 } };
 /** Stones set in a road. */
-const PAVED: RoofKit = { cover: { ...SPIRED.cover, name: 'road stone', courses: [ [ 0.24, 0.3, 0.1, 0.24 ] ] } as RoofKit[ 'cover' ] };
+const PAVED: RoofKit = { cover: { ...SPIRED.cover, name: 'road stone', piece: { stone: { ...EUROPE_STONES.flag, size: [ 0.4, 0.3, 0.12 ], fine: 0.0024 } }, courses: [ [ 0.24, 0.3, 0.1, 0.24 ] ] } as RoofKit[ 'cover' ] };
 
 // ---- what stands free
 /** The foot and the capital of a round column 0.15 thick to its middle. */
