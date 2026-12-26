@@ -65,8 +65,9 @@ export function growCoat( mesh: GrownMesh, n: Coat, wide: number, high: number, 
 	};
 	const slab: Body = ( x, y, z ) => Math.max( y - read( face, x, z ), - y, Math.abs( x ) - wide / 2, Math.abs( z ) - high / 2 );
 	const most = thick + 1.4 * waves.high + 0.003;
+	// (however coarse its face is laid, through its thickness the net has two steps, or it finds nothing there)
 	growSolid( mesh, n, {
-		half: [ wide / 2, thick, high / 2 ], stands: high / 2, net: netOf( ( x, y, z ) => smax( slab( x, y, z ), read( lost, x, z ), edge ), [ - wide / 2, - 0.002, - high / 2 ], [ wide / 2, most, high / 2 ], n.fine ),
+		half: [ wide / 2, thick, high / 2 ], stands: high / 2, net: netOf( ( x, y, z ) => smax( slab( x, y, z ), read( lost, x, z ), edge ), [ - wide / 2, - 0.002, - high / 2 ], [ wide / 2, most, high / 2 ], [ n.fine, Math.min( n.fine, 0.6 * thick ), n.fine ] ),
 		at: ( x, y, z, look, to ) => {
 
 			to[ 0 ] = x;

@@ -9,7 +9,7 @@ import { type Lines, type Set } from '../Skins.ts';
 import { CITY_BOARDS } from './Boards.ts';
 import { type CityKit, built } from './Building.ts';
 import { PAVER, PEBBLE } from './Concrete.ts';
-import { ALLOY, CASTS, CAST_GREY, CITY_SURFACES, COLOURS, GREY_FACE, PALE_FACE, PLASTER, RENDERS, SCREED, STONE_GREY, TILED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, planed, PANES } from './Looks.ts';
+import { ALLOY, CASTS, CAST_GREY, CITY_SURFACES, COLOURS, GREY_FACE, PALE_FACE, PLASTER, RENDERS, SCREED, STONE_GREY, TILED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, planed, plateSkin, PANES } from './Looks.ts';
 import { CITY_PLASTICS } from './Plastics.ts';
 import { FLIGHTS, RAILS } from './Stairs.ts';
 
@@ -20,6 +20,8 @@ export const FELTED: Lines = { as: 'lines', name: 'felt', thick: 0.006, shows, l
 export const UPSTAND: Member = [ strip( FELT, [ [ 0.006, 0 ], [ 0.006, 0.26 ], [ 0, 0.26 ], [ 0, 0 ] ], { rain: 0.3 }, 0.002, { fine: 0.02, along: 0.04 } ), strip( FELT, [ [ 0.05, 0 ], [ 0.006, 0.045 ], [ 0.004, 0 ] ], { dust: 0.4 }, 0.003 ), strip( ALLOY, [ [ 0.009, 0.215 ], [ 0.009, 0.25 ], [ 0.0055, 0.252 ], [ 0.0055, 0.213 ] ], { dust: 0.3 } ) ];
 /** Slabs of concrete half a metre square, laid dry; and a deck of larch. */
 export const SLABBED: Set = { as: 'set', name: 'roof slab', block: { ...PAVER, size: [ 0.5, 0.5, 0.05 ], fine: 0.006 }, thick: 0.052, back: 0.02, joint: [ 0.005, 0.005 ], from: 'middle', loose: [ 0.001, 0.0012, 0.003 ], variants: 12, older: 0.2 }, DECKED: Lines = { as: 'lines', name: 'deck board', timber: { ...CITY_BOARDS.deck.boards[ 0 ], fine: [ 0.012, 0.004 ] }, thick: 0.03, shows: 0.153, most: 3.6, older: 0.15 }, PLANKED: Lines = { as: 'lines', name: 'floor board', timber: { ...CITY_BOARDS.parquet.oak, size: [ 1, 0.018, 0.14 ], fine: [ 0.012, 0.004 ] }, thick: 0.02, shows: 0.1405, most: 1.8, older: 0.12 };
+/** Small stones of concrete laid dry, their joints swept with sand. */
+export const PAVED: Set = { as: 'set', name: 'paver', block: { ...PAVER, size: [ 0.1975, 0.0975, 0.06 ], fine: 0.004 }, thick: 0.062, back: 0.03, joint: [ 0.003, 0.003 ], shift: 0.5, from: 'side', loose: [ 0.0006, 0.0011, 0.004 ], variants: 14, older: 0.2 };
 /** Steel folded into ribs that carries a poured floor, or a roof with felt on it. */
 const RIBBED: Member = [ strip( ZINC, [ [ 0, 0 ], [ 0, 0.07 ], [ - 0.055, 0.09 ], [ - 0.055, 0.13 ], [ 0, 0.15 ], [ 0, 0.151 ], [ - 0.0562, 0.131 ], [ - 0.0562, 0.089 ], [ - 0.0012, 0.069 ], [ - 0.0012, 0 ] ], { dust: 0.2 }, 0.0006, { fine: 0.01, along: 0.08 } ) ];
 const METAL = paint( COLOURS.grey );
@@ -34,6 +36,11 @@ export const FLOORS = {
 	slab: { slab: { look: CAST_GREY, wear: { rain: 0.5, dust: 0.4 } } },
 	felted: { slab: { look: CAST_GREY }, cover: FELTED, under: PLASTER }, slabbed: { slab: { look: CAST_GREY }, cover: SLABBED, under: PLASTER },
 	gravel: { slab: { look: CAST_GREY }, cover: { as: 'strewn', name: 'pebble', of: { ...PEBBLE, fine: 0.003 }, apart: 0.024, size: [ 1.2, 2.6 ], thick: 0.03, under: { ...SCREED, name: 'fines', look: { ...SCREED.look, skin: { ...SCREED.look.skin, beds: [ [ 0.2, 0.19, 0.165 ], [ 0.16, 0.15, 0.13 ], [ 0.24, 0.225, 0.2 ] ] } } } }, under: PLASTER },
+	/** a road, and what is painted on one; slabs and small stones of concrete on a bed of sand; bars of iron over a drain */
+	road: { slab: { look: CAST_GREY }, cover: CASTS.asphalt }, painted: { cover: plateSkin( paint( [ 0.6, 0.59, 0.56 ], 0.25, 0.7 ), 'road paint', { wear: { dust: 0.5, worn: 0.4 } } ) }, pavement: { slab: { look: CAST_GREY }, cover: SLABBED }, paved: { slab: { look: CAST_GREY }, cover: PAVED },
+	drain: { joists: { member: flatBar( paint( [ 0.05, 0.045, 0.04 ], 0.3 ), - 0.007, 0.007, - 0.04, 0, { rust: 0.4, dust: 0.4 } ), apart: 0.036 }, edge: flatBar( paint( [ 0.05, 0.045, 0.04 ], 0.3 ), - 0.03, 0, - 0.05, 0, { rust: 0.4, dust: 0.4 } ) },
+	/** hung under a slab */
+	ceiling: { under: CASTS.ceiling },
 	/** a flat roof without a parapet: a trim of folded metal round its edge */
 	trimmed: { slab: { look: CAST_GREY }, cover: FELTED, under: PLASTER, edge: folded( ALLOY, 0.12, 0.16, 0.012 ) },
 } as const satisfies Record<string, FloorKit>;

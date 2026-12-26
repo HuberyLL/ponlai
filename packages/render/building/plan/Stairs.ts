@@ -164,3 +164,32 @@ export function stairs( plan: StairPlan ): Skeleton {
 	return out;
 
 }
+
+export interface RampPlan {
+	/** the upright line it winds about, and how high it begins */
+	at?: Corner;
+	foot?: number;
+	/** how far its middle is from that line, how wide it is */
+	radius: number;
+	wide: number;
+	/** how much higher it is after each turn, how many turns, where it begins ( from x toward z, radians ), and whether it goes that way or the other */
+	rise: number;
+	turns: number;
+	from?: number;
+	hand?: 1 | - 1;
+	/** in so many straight pieces a turn */
+	pieces?: number;
+	/** what goes along its edges: what each is called, how high its upper edge is, and whether the inner edge has it too */
+	edges?: ReadonlyArray<{ of?: string; high: number; inner?: boolean }>;
+	of?: string;
+}
+/** A way up without steps that winds about an upright line, for cars or for those on foot. Each piece lies level across, so the next begins a finger's breadth off it at the edges: the more pieces the less. */
+export function woundRamp( { at = [ 0, 0 ], foot = 0, radius, wide, rise, turns, from = 0, hand = 1, pieces = 40, edges = [ { high: 1 } ], of = 'ramp' }: RampPlan ): Skeleton {
+
+	const n = Math.max( 1, Math.round( turns * pieces ) ), turn = hand * 2 * Math.PI * turns / n, on = ( r: number, k: number ): Vec => [ at[ 0 ] + r * Math.cos( from + k * turn ), foot + rise * turns * k / n, at[ 1 ] + r * Math.sin( from + k * turn ) ], line = ( r: number ) => Array.from( { length: n + 1 }, ( _, k ) => on( r, k ) );
+	return bones( {
+		flights: Array.from( { length: n }, ( _, k ) => ( { from: on( radius, k ), to: on( radius, k + 1 ), wide, count: 1, open: true, ramp: true, turn, of } ) ),
+		rails: edges.flatMap( ( { of: name, high, inner } ) => [ radius + wide / 2, ...( inner ? [ radius - wide / 2 ] : [] ) ].map( ( r ) => ( { as: 'rail' as const, line: line( r ), high, of: name } ) ) ),
+	} );
+
+}

@@ -36,15 +36,18 @@ export const ZINC: Look = { ...bright( [ [ 0.36, 0.372, 0.38 ], [ 0.31, 0.322, 0
 export const PVC = plastic( about( [ 0.74, 0.74, 0.72 ], 0.02 ), 0.3 ), RUBBER = plastic( about( [ 0.018, 0.018, 0.019 ] ), 0.62 );
 /** Concrete out of a steel form, as a beam, a slab's edge or a stair has it: hardly a mark, darker where it stayed wet. */
 export const CAST_GREY: Look = { surface: 'concrete', skin: { beds: about( [ 0.33, 0.322, 0.3 ], 0.12 ), band: 40, differ: 0.08, drift: [ 0.4, 0.16 ], mottle: [ [ 0.09, 0.1 ], [ 0.02, 0.06 ], [ 0.004, 0.05 ] ], grime: { colour: [ 0.12, 0.112, 0.096 ], most: 0.5, from: 0.15 }, edge: 0.05, top: 0, coats: [ { colour: [ [ 0.2, 0.193, 0.178 ], [ 0.15, 0.145, 0.133 ] ], share: 0.35, cover: 0.4, length: 0.12, roughness: 0.93 }, { colour: [ [ 0.46, 0.45, 0.425 ], [ 0.52, 0.51, 0.485 ] ], share: 0.25, cover: 0.35, length: 0.09, roughness: 0.94 } ], roughness: [ 0.88, 0.3 ] } };
-const dyed = ( look: Look, c: Colour ): Look => ( { ...look, skin: { ...look.skin, beds: about( c, 0.1 ), coats: look.skin.coats.map( ( o, k ) => ( { ...o, colour: [ c.map( ( v ) => v * ( k ? 1.35 : 0.6 ) ), c.map( ( v ) => v * ( k ? 1.5 : 0.45 ) ) ] as unknown as readonly [ Colour, Colour ] } ) ) } } );
+/** The same stuff in another colour. */
+export const dyed = ( look: Look, c: Colour ): Look => ( { ...look, skin: { ...look.skin, beds: about( c, 0.1 ), coats: look.skin.coats.map( ( o, k ) => ( { ...o, colour: [ c.map( ( v ) => v * ( k ? 1.35 : 0.6 ) ), c.map( ( v ) => v * ( k ? 1.5 : 0.45 ) ) ] as unknown as readonly [ Colour, Colour ] } ) ) } } );
 export const CAST_WHITE = dyed( CAST_GREY, [ 0.6, 0.585, 0.545 ] ), CAST_DARK = dyed( CAST_GREY, [ 0.2, 0.195, 0.185 ] ), STONE_GREY = dyed( CAST_GREY, [ 0.42, 0.405, 0.375 ] ), REDDISH = dyed( CAST_GREY, [ 0.33, 0.12, 0.075 ] );
 
 // ---- what covers a face from edge to edge
 
 const LEVEL = { waves: [ { long: 0.7, wide: 0.6, high: 0.0012 }, { long: 0.12, wide: 0.12, high: 0.0003 } ] };
 export const spread = ( name: string, look: ThinSheet, thick: number, more: Partial<Spread> = {} ): Spread => ( { as: 'spread', name, look: { ...look, ...LEVEL }, thick, cell: 0.012, ...more } );
+/** Render of a colour. */
+export const renderOf = ( c: Colour ): Spread => spread( 'render', rendered( about( c, 0.03 ) ), 0.015, { wear: { rain: 0.35 }, drips: 0.6, foot: 0.35 } );
 /** Render, or masonry paint on concrete: with the years the rain draws dirt down it. */
-export const RENDERS = ( ( of: Record<string, Colour> ) => Object.fromEntries( Object.entries( of ).map( ( [ k, c ] ) => [ k, spread( 'render', rendered( about( c, 0.03 ) ), 0.015, { wear: { rain: 0.35 }, drips: 0.6, foot: 0.35 } ) ] ) ) as Record<keyof typeof COLOURS, Spread> )( COLOURS );
+export const RENDERS = ( ( of: Record<string, Colour> ) => Object.fromEntries( Object.entries( of ).map( ( [ k, c ] ) => [ k, renderOf( c ) ] ) ) as Record<keyof typeof COLOURS, Spread> )( COLOURS );
 const washedOver = ( s: Spread, wear: Wear, drips: number, foot: number ): Spread => ( { ...s, wear, drips, foot } );
 /** the same wall kept clean, and left alone for thirty years */
 export const kept = ( s: Spread ): Spread => washedOver( s, { rain: 0.08 }, 0.15, 0.06 ), neglected = ( s: Spread ): Spread => washedOver( s, { rain: 0.8 }, 1, 0.7 );
@@ -74,6 +77,10 @@ export const CASTS = {
 	fair: cast( 'formed panel', 'fairface', [ 1.8, 0.9 ], 0, 0.02, { from: 'side', variants: 6, more: { ties: [ 3, 2 ], fine: 0.0026 } } ), smooth: cast( 'formed panel', 'fairface', [ 1.2, 2.4 ], 0, 0.02, { variants: 5, more: { fine: 0.003 } } ), boards: cast( 'boarded face', 'boarded', [ 2.4, 1.2 ], 0, 0.02, { variants: 6, more: { boards: 0.12, fine: 0.0022 } } ), upright: cast( 'boarded face', 'boarded', [ 1.2, 2.4 ], 0, 0.02, { variants: 6, more: { boards: 0.12, upright: true, fine: 0.0022 } } ),
 	/** pebbles washed bare */
 	pebbles: cast( 'washed panel', 'washed', [ 2.8, 2.7 ], 0.018, 0.12, { fits: true, variants: 5, more: { fine: 0.0024 } } ),
+	/** the tiles of a hung ceiling with their rails */
+	ceiling: cast( 'ceiling tile', 'ceiling', [ 0.6, 0.6 ], 0, 0.02, { from: 'middle', variants: 5, more: { fine: 0.0026 } } ),
+	/** a road's wearing course */
+	asphalt: cast( 'asphalt', 'asphalt', [ 1.8, 1.8 ], 0, 0.04, { from: 'side', variants: 5, more: { fine: 0.0022 } } ),
 	/** stone sawn thin and hung: rough and pale, polished and dark */
 	granite: cast( 'stone slab', 'granite', [ 0.9, 0.6 ], 0.008, 0.03, { fits: true, variants: 7, more: { flamed: true, fine: 0.0022 } } ), dark: cast( 'stone slab', 'granite', [ 0.9, 0.6 ], 0.004, 0.03, { fits: true, variants: 7, more: { stone: CITY_CONCRETE.granite.dark, fine: 0.0022 } } ), marble: cast( 'marble slab', 'marble', [ 0.9, 0.6 ], 0.003, 0.02, { fits: true, variants: 7, more: { fine: 0.0024 } } ), terrazzo: cast( 'terrazzo', 'terrazzo', [ 1, 1 ], 0.003, 0.02, { fits: true, more: { fine: 0.002 } } ),
 } as const satisfies Record<string, Cast>;
