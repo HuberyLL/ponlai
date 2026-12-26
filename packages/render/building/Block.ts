@@ -222,7 +222,14 @@ export function growBlock( mesh: GrownMesh, n: Block, seed: number ): void {
 		return Math.max( rounded( a, b, c ), lost( a, b, c ) );
 
 	};
-	const room = 0.004 + 2 * ( Math.abs( bow ) + Math.abs( bowed ) ) + Math.abs( twist ) * Math.max( half[ 1 ], half[ 2 ] ), far = bent ? bent.radius * ( 1 + bent.narrows / 2 ) : 0, wide = bent ? ( far + half[ 1 ] ) * Math.sin( Math.min( Math.PI / 2, half[ 2 ] / bent.radius ) ) : half[ 2 ], down = bent ? Math.min( - half[ 1 ], ( far - half[ 1 ] ) * Math.cos( Math.min( Math.PI, half[ 2 ] / bent.radius ) ) - far ) : - half[ 1 ];
+	// (how far a corner goes beyond the block it was cut to be, its faces being out of square: what is much is given more room)
+	const beyond = n.faces || n.sides ? 0 : Math.max( ...planes.map( ( p ) => {
+
+		const w = [ p.x, p.y, p.z ].map( Math.abs ), a = w.indexOf( Math.max( ...w ) );
+		return ( p.far + w.reduce( ( sum, v, k ) => k === a ? sum : sum + v * half[ k ], 0 ) ) / w[ a ] - half[ a ];
+
+	} ) );
+	const room = 0.004 + 2 * ( Math.abs( bow ) + Math.abs( bowed ) ) + Math.abs( twist ) * Math.max( half[ 1 ], half[ 2 ] ) + ( beyond > 0.0025 ? beyond : 0 ), far = bent ? bent.radius * ( 1 + bent.narrows / 2 ) : 0, wide = bent ? ( far + half[ 1 ] ) * Math.sin( Math.min( Math.PI / 2, half[ 2 ] / bent.radius ) ) : half[ 2 ], down = bent ? Math.min( - half[ 1 ], ( far - half[ 1 ] ) * Math.cos( Math.min( Math.PI, half[ 2 ] / bent.radius ) ) - far ) : - half[ 1 ];
 	growSolid( mesh, n, {
 		half, net: netOf( body, [ - half[ 0 ] - room, down - room, - wide - room ], [ half[ 0 ] + room, half[ 1 ] + room, wide + room ], n.fine ),
 		at: ( x, y, z, look, to ) => {

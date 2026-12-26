@@ -5,7 +5,7 @@
 // A post is 170 to 240 mm square, a stud 150 to 200 broad; a peg is an inch thick and its hole in the tenon
 // is bored 3 mm nearer the shoulder, so that it draws the joint shut. A panel of linenfold is about 0.41 by
 // 0.33 m, a door's planks 25 to 32 mm thick, a floor's 200 to 320 broad.
-import type { Block, Carved, Coat, Form, Paint, PartMaterial, Placed, Point, Rgb, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
+import type { Block, Carved, Coat, Colour, Form, Paint, PartMaterial, Placed, Point, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
 import { arc, disc, growCoat, growNail, laid, ringed } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, block, carved, jog, timber } from '../Laying.ts';
@@ -71,8 +71,8 @@ const moved = ( line: Point[], x: number, y: number ): Point[] => line.map( ( p 
 const of = { wood: 'oak', end: 'oakEnd' } as const;
 /** A piece of a frame, squared with the axe out of a tree not much thicker than itself, so that here and there a corner is the tree's own round. */
 const HEWN: Timber = {
-	...COMMON.beam, ...of, stem: { ...GREAT_STEM, radius: 0.17, year: 0.0021, strays: 0.02, knots: { per: 1.6, radius: [ 0.006, 0.02 ], slope: [ 0.15, 0.5 ] } }, size: [ 1, 0.15, 0.18 ], differ: [ 0, 0, 0.02 ], heart: { up: [ - 0.03, 0 ], across: [ - 0.025, 0.025 ] }, broad: { kind: 'hewn', long: 0.075, wide: 0.1, deep: 0.0014, torn: 0.2 }, narrow: { ...ADZED, deep: 0.0012 },
-	askew: 0.004, bowed: 0.004, wound: 0.012, edge: [ 0.002, 0.011 ], wears: 0.16, checks: { per: 3.4, long: [ 0.15, 1.1 ], wide: [ 0.001, 0.0075 ], deep: [ 0.25, 0.9 ] }, fine: [ 0.003, 0.0014 ],
+	...COMMON.beam, ...of, stem: { ...GREAT_STEM, radius: 0.17, year: 0.0014, strays: 0.011, knots: { per: 1.6, radius: [ 0.006, 0.02 ], slope: [ 0.15, 0.5 ] } }, size: [ 1, 0.15, 0.18 ], differ: [ 0, 0, 0.02 ], heart: { up: [ - 0.03, 0 ], across: [ - 0.025, 0.025 ] }, broad: { kind: 'hewn', long: 0.075, wide: 0.1, deep: 0.0014, torn: 0.2 }, narrow: { ...ADZED, deep: 0.0012 },
+	askew: 0.004, bowed: 0.004, wound: 0.012, edge: [ 0.002, 0.011 ], wears: 0.16, checks: { per: 9, long: [ 0.12, 1.1 ], wide: [ 0.0007, 0.006 ], deep: [ 0.2, 0.85 ] }, fine: [ 0.003, 0.0014 ],
 };
 /** a piece as a joiner planes it, for panels and screens */
 const PIECE: Timber = { ...JOINER, ...of, stem: { ...GREAT_STEM, year: 0.0019, knots: { per: 0.4, radius: [ 0.004, 0.011 ], slope: [ 0.15, 0.5 ] } }, checks: { per: 1.6, long: [ 0.05, 0.35 ], wide: [ 0.0004, 0.0018 ], deep: [ 0.1, 0.5 ] } };
@@ -88,6 +88,11 @@ export const DAUB: Coat = {
 		{ colour: [ [ 0.58, 0.5, 0.38 ], [ 0.5, 0.42, 0.3 ] ], share: 0.26, cover: 0.45, length: 0.2, streak: 1.6, roughness: 0.94 }, { colour: [ [ 0.42, 0.37, 0.29 ], [ 0.33, 0.29, 0.225 ] ], share: 0.22, cover: 0.45, length: 0.05, streak: 7, gather: [ 0.3, 0.7 ], roughness: 0.94 },
 	] } } ],
 };
+
+/** Iron that hands and weather have kept black, the rust only where water stands on it. */
+const BLACK: NonNullable<Carved[ 'skin' ]> = { beds: [ [ 0.052, 0.042, 0.036 ], [ 0.04, 0.034, 0.031 ], [ 0.07, 0.052, 0.041 ] ], band: 40, differ: 0.1, drift: [ 0.1, 0.12 ], mottle: [ [ 0.012, 0.16 ], [ 0.003, 0.18 ] ], grime: { colour: [ 0.03, 0.019, 0.013 ], most: 0.6, from: 0.14 }, edge: 0.12, top: 0, coats: [ { colour: [ [ 0.15, 0.066, 0.03 ], [ 0.11, 0.051, 0.027 ] ], share: 0.3, cover: 0.6, length: 0.018, roughness: 0.95 } ], roughness: [ 0.7, 0.3 ] };
+/** the grey stone that a house's timbers stand on */
+const FOOT: Block = { ...dressed, skin: { ...dressed.skin, beds: [ [ 0.37, 0.33, 0.26 ], [ 0.33, 0.29, 0.225 ], [ 0.41, 0.37, 0.295 ] ] } };
 
 // ---- the frame of a house
 
@@ -106,14 +111,14 @@ const FRAME = {
 	brace: { ...HEWN, form: { kind: 'sawn', line: BRACE_AT.line, thick: 0.12 }, carved: [ { on: 'front', of: [ - 0.33, - 0.315, - 0.3, - 0.285 ].map( ( x ): Stroke => ( { line: [ [ x, 0.055 ], [ x + 0.005, 0.1 ] ], ...cutLine } ) ) } ], stem: { ...HEWN.stem, strays: 0.07 }, narrow: HEWN.broad, edge: [ 0.004, 0.009 ] } as Timber,
 	brace_at: BRACE_AT,
 	peg: PEG, panel: DAUB, within: { ...mortar, surface: 'earth', skin: { ...mudBrick.skin }, size: [ 1, 1, 0.05 ] } as Block,
-	foot: { ...dressed, size: [ 0.42, 0.13, 0.22 ], differ: 0.05, edge: [ 0.004, 0.014 ] } as Block,
+	foot: { ...FOOT, size: [ 0.42, 0.13, 0.22 ], differ: 0.05, edge: [ 0.004, 0.014 ] } as Block,
 };
 
 // ---- its joints
 
 const JOINT = ( () => {
 
-	const fresh: Timber = { ...HEWN, stem: { ...HEWN.stem, radius: 0.3, knots: { per: 0.8, radius: [ 0.005, 0.014 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.05, 0.05 ], across: [ 0.02, 0.1 ] }, broad: { ...ADZED, deep: 0.0007 }, narrow: { ...ADZED, deep: 0.0007 }, bowed: 0, wound: 0, edge: [ 0.0014, 0.005 ], checks: { per: 2, long: [ 0.06, 0.4 ], wide: [ 0.0006, 0.0032 ], deep: [ 0.1, 0.5 ] }, fine: [ 0.0022, 0.0013 ] };
+	const fresh: Timber = { ...HEWN, stem: { ...HEWN.stem, radius: 0.3, knots: { per: 0.8, radius: [ 0.005, 0.014 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.05, 0.05 ], across: [ 0.02, 0.1 ] }, broad: { ...ADZED, deep: 0.0012 }, narrow: { ...ADZED, deep: 0.0012 }, bowed: 0, wound: 0, edge: [ 0.0014, 0.006 ], checks: { per: 3, long: [ 0.06, 0.4 ], wide: [ 0.0006, 0.0032 ], deep: [ 0.1, 0.5 ] }, fine: [ 0.0022, 0.0013 ] };
 	const bore = ( from: Vec, to: Vec ): Placed => ( { less: true, form: { kind: 'limb', line: [ [ ...from, 0.0128 ], [ ...to, 0.0128 ] ] } } );
 	const h = 0.075, reach = 0.24, butt = 0.03, slope = Math.atan2( h - butt, reach ) * 0.5;
 	// (one half of the scarf: a long splay between two square ends that stand a little under it)
@@ -196,8 +201,8 @@ const CORNER = ( () => {
 	}
 	const beam = ( long: number ): Timber => ( { ...HEWN, form: { kind: 'run', long, line: [ ...sharp( [ - 0.09, 0.1 ], [ - 0.09, - 0.1 ], [ 0.045, - 0.1 ] ), [ 0.05, - 0.085 ], [ 0.066, - 0.078 ], [ 0.066, - 0.078 ], [ 0.078, - 0.07 ], [ 0.082, - 0.056 ], [ 0.074, - 0.042 ], [ 0.066, - 0.038 ], [ 0.066, - 0.038 ], ...sharp( [ 0.09, - 0.03 ], [ 0.09, 0.1 ] ) ] }, carved: [ { on: 'front', every: 0.2, of: [ { line: [ [ - 1, - 0.018 ], [ 1, - 0.018 ], [ 1, 0.088 ], [ - 1, 0.088 ] ], straight: true, filled: true, high: 0.014, over: 0.006, cut: true, swell: 'flat' }, ...laid( trail( 0.2, 0.05, { high: 0.012, wide: 0.0042 } ), { at: [ 0, 0.035 ] } ) ] } ], fine: [ 0.0022, 0.0014 ], bowed: 0, wound: 0, edge: [ 0.003, 0.008 ] } );
 	return {
-		post: { ...HEWN, form, stem: { ...HEWN.stem, radius: 0.5, year: 0.0026 }, heart: { up: [ - 0.02, 0.02 ], across: [ - 0.14, - 0.1 ] }, broad: { ...ADZED, deep: 0.0004 }, narrow: { ...ADZED, deep: 0.0004 }, bowed: 0, wound: 0, edge: [ 0.0022, 0.005 ], checks: { per: 3, long: [ 0.2, 0.9 ], wide: [ 0.001, 0.0055 ], deep: [ 0.2, 0.7 ] }, fine: [ 0.002, 0.0015 ] } as Timber,
-		beam: beam( 0.78 ), pad: { ...dressed, size: [ 0.5, 0.16, 0.5 ], edge: [ 0.004, 0.014 ] } as Block, high: top,
+		post: { ...HEWN, form, stem: { ...HEWN.stem, radius: 0.95, year: 0.0015 }, heart: { up: [ - 0.02, 0.02 ], across: [ - 0.14, - 0.1 ] }, broad: { ...ADZED, deep: 0.0004 }, narrow: { ...ADZED, deep: 0.0004 }, bowed: 0, wound: 0, edge: [ 0.0022, 0.005 ], checks: { per: 7, long: [ 0.2, 0.9 ], wide: [ 0.001, 0.0055 ], deep: [ 0.2, 0.7 ] }, fine: [ 0.002, 0.0015 ] } as Timber,
+		beam: beam( 0.78 ), diagonal: { ...HEWN, size: [ 0.8, 0.2, 0.18 ] } as Timber, pad: { ...FOOT, size: [ 0.5, 0.16, 0.5 ], edge: [ 0.004, 0.014 ] } as Block, high: top,
 	};
 
 } )();
@@ -206,26 +211,26 @@ const CORNER = ( () => {
 
 const DOOR = ( () => {
 
-	const high = 1.82, thick = 0.03, breadths = [ 0.262, 0.2, 0.248, 0.21 ], wide = breadths.reduce( ( a, b ) => a + b, 0 ) + 0.002 * 3;
+	const high = 1.95, thick = 0.03, breadths = [ 0.262, 0.2, 0.248, 0.21 ], wide = breadths.reduce( ( a, b ) => a + b, 0 ) + 0.002 * 3;
 	const board = ( w: number, own: number ): Timber => {
 
 		const at = ( k: number ) => { const v = Math.sin( ( k + 1 ) * 78.233 + own * 37.7 ) * 43758.5453; return v - Math.floor( v ); };
 		// (the splash of the rain has eaten the soft wood at its foot, and a boot or two the edge)
 		const eaten = Array.from( { length: 15 }, ( _, k ): Stroke => { const y = ( at( 3 * k ) - 0.5 ) * w, l = 0.03 + 0.17 * at( 3 * k + 1 ) ** 2; return { line: [ [ - high / 2 - 0.01, y ], [ - high / 2 + 0.5 * l, y + 0.002 ], [ - high / 2 + l, y + 0.004 * ( at( 3 * k + 2 ) - 0.5 ) ] ], wide: [ 0.0042, 0.0026, 0.0007 ], high: 0.0016 + 0.0034 * at( 3 * k + 2 ), cut: true, swell: 'crest' }; } );
-		return { ...HEWN, form: { kind: 'run', long: high, straight: true, line: [ [ - w / 2, - thick / 2 ], [ w / 2, - thick / 2 ], [ w / 2, thick / 2 - 0.006 ], [ w / 2 - 0.007, thick / 2 ], [ - w / 2 + 0.007, thick / 2 ], [ - w / 2, thick / 2 - 0.006 ] ] }, carved: [ { on: 'top', of: [ ...eaten, disc( - high / 2, ( at( 90 ) - 0.5 ) * w, 0.024, { high: 0.012, cut: true, swell: 'round' } ) ] } ], stem: { ...GREAT_STEM, radius: 0.34, year: 0.0022, knots: { per: 1, radius: [ 0.006, 0.017 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.12, - 0.05 ], across: [ - 0.09, 0.09 ] }, broad: { ...ADZED, long: 0.08, wide: 0.07, deep: 0.0007 }, narrow: PLANED, bowed: 0.001, wound: 0.002, edge: [ 0.0014, 0.004 ], checks: { per: 1.7, long: [ 0.1, 0.8 ], wide: [ 0.0007, 0.0036 ], deep: [ 0.1, 0.5 ] }, fine: [ 0.0028, 0.0013 ] };
+		return { ...HEWN, form: { kind: 'run', long: high, straight: true, line: [ [ - w / 2, - thick / 2 ], [ w / 2, - thick / 2 ], [ w / 2, thick / 2 - 0.006 ], [ w / 2 - 0.007, thick / 2 ], [ - w / 2 + 0.007, thick / 2 ], [ - w / 2, thick / 2 - 0.006 ] ] }, carved: [ { on: 'top', of: eaten } ], stem: { ...GREAT_STEM, radius: 0.34, year: 0.0017, knots: { per: 1, radius: [ 0.006, 0.017 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.12, - 0.05 ], across: [ - 0.09, 0.09 ] }, broad: { ...ADZED, long: 0.08, wide: 0.07, deep: 0.0007 }, narrow: PLANED, bowed: 0.001, wound: 0.002, edge: [ 0.0014, 0.004 ], checks: { per: 5, long: [ 0.1, 0.9 ], wide: [ 0.0006, 0.0036 ], deep: [ 0.1, 0.5 ] }, fine: [ 0.0028, 0.0013 ] };
 
 	};
-	const jamb: Timber = { ...HEWN, form: { kind: 'run', long: 1.96, straight: true, line: [ [ - 0.08, - 0.07 ], [ 0.08, - 0.07 ], [ 0.08, 0.035 ], [ 0.045, 0.07 ], [ - 0.08, 0.07 ] ] }, bowed: 0.002, wound: 0.002, edge: [ 0.0025, 0.008 ] }, half = wide / 2 - 0.03, arch: Point[] = Array.from( { length: 13 }, ( _, k ): Point => { const t = k / 6 - 1; return [ half * t, - 0.14 + 0.115 * ( 1 - Math.abs( t ) ** 2.6 ) ]; } );
+	const jamb: Timber = { ...HEWN, form: { kind: 'run', long: 1.96, straight: true, line: [ [ - 0.08, - 0.06 ], [ 0.08, - 0.06 ], [ 0.08, 0.025 ], [ 0.045, 0.06 ], [ - 0.08, 0.06 ] ] }, bowed: 0.002, wound: 0.002, edge: [ 0.0025, 0.008 ] }, half = wide / 2 - 0.03, arch: Point[] = Array.from( { length: 13 }, ( _, k ): Point => { const t = k / 6 - 1; return [ half * t, - 0.14 + 0.115 * ( 1 - Math.abs( t ) ** 2.6 ) ]; } );
 	return {
 		high, thick, wide, breadths, boards: breadths.map( board ), jamb, ledge: { ...HEWN, size: [ wide - 0.05, 0.034, 0.13 ], stem: { ...GREAT_STEM, radius: 0.3 }, edge: [ 0.002, 0.007 ], bowed: 0.001, wound: 0.002 } as Timber,
 		// a flat arch is cut out of the head's lower side, its edge splayed
-		head: { ...HEWN, form: { kind: 'sawn', thick: 0.14, line: [ ...sharp( [ - wide / 2 - 0.13, - 0.14 ] ), arch[ 0 ], ...arch, arch[ 12 ], ...sharp( [ wide / 2 + 0.13, - 0.14 ], [ wide / 2 + 0.13, 0.12 ], [ - wide / 2 - 0.13, 0.12 ] ) ] }, carved: [ { on: 'front', of: [ { line: arch, wide: 0.034, high: 0.034, cut: true, swell: 'crest' } ] } ], narrow: { ...ADZED, deep: 0.0008 }, bowed: 0, wound: 0, edge: [ 0.0025, 0.008 ], fine: [ 0.0024, 0.0014 ] } as Timber,
-		sill: { ...dressed, size: [ wide + 0.3, 0.13, 0.4 ], edge: [ 0.005, 0.016 ] } as Block,
+		head: { ...HEWN, form: { kind: 'sawn', thick: 0.12, line: [ ...sharp( [ - wide / 2 - 0.13, - 0.14 ] ), arch[ 0 ], ...arch, arch[ 12 ], ...sharp( [ wide / 2 + 0.13, - 0.14 ], [ wide / 2 + 0.13, 0.12 ], [ - wide / 2 - 0.13, 0.12 ] ) ] }, carved: [ { on: 'front', of: [ { line: arch, wide: 0.034, high: 0.034, cut: true, swell: 'crest' } ] } ], narrow: { ...ADZED, deep: 0.0008 }, bowed: 0, wound: 0, edge: [ 0.0025, 0.008 ], fine: [ 0.0024, 0.0014 ] } as Timber,
+		sill: { ...FOOT, size: [ wide + 0.3, 0.13, 0.4 ], edge: [ 0.005, 0.016 ] } as Block,
 		// four blows make a nail's head a low pyramid
-		nail: { ...nail, long: 0.05, thick: [ 0.007, 0.004 ], head: { wide: 0.024, high: 0.0085, blows: 4 }, fine: 0.0005 } as typeof nail,
-		clench: forged( { kind: 'limb', line: [ [ 0, - 0.006, 0, 0.0032 ], [ 0.002, 0.003, 0, 0.0032 ], [ 0.012, 0.0036, 0.001, 0.003 ], [ 0.034, 0.002, 0.003, 0.0014 ] ] } ),
-		strap: forged( { kind: 'joined', soft: 0.001, of: [ { form: { kind: 'sawn', straight: true, thick: 0.0055, line: [ [ - 0.36, - 0.026 ], [ 0.31, - 0.014 ], [ 0.31, 0.014 ], [ - 0.36, 0.026 ] ] } }, ...[ 1, - 1 ].map( ( e ): Placed => ( { form: { kind: 'limb', flat: 0.5, line: [ [ 0.3, 0, 0, 0.0065 ], [ 0.335, e * 0.012, 0, 0.0065 ], [ 0.36, e * 0.036, 0, 0.0062 ], [ 0.35, e * 0.058, 0, 0.0058 ], [ 0.328, e * 0.054, 0, 0.0052 ], [ 0.326, e * 0.04, 0, 0.005 ] ] }, soft: 0.004 } ) ), { form: { kind: 'limb', flat: 0.5, line: [ [ 0.31, 0, 0, 0.007 ], [ 0.36, 0, 0, 0.009 ], [ 0.385, 0, 0, 0.002 ] ] }, soft: 0.003 }, { form: { kind: 'limb', line: [ [ - 0.366, - 0.034, 0.004, 0.0115 ], [ - 0.366, 0.034, 0.004, 0.0115 ] ] } } ] } ),
-		ring: forged( { kind: 'joined', of: [ outward( [ [ - 0.001, 0.044 ], [ 0.003, 0.044 ], [ 0.005, 0.036 ], [ 0.007, 0.022 ], [ 0.016, 0.014 ], [ 0.02, 0 ] ] ), { form: hoop( 0.05, 0.0062 ), at: [ 0, - 0.044, 0.021 ], turn: [ 0.1, 0, 0 ] } ] } ),
+		nail: { ...nail, skin: BLACK, long: 0.05, thick: [ 0.007, 0.004 ], head: { wide: 0.024, high: 0.0085, blows: 4 }, fine: 0.0005 } as typeof nail,
+		clench: { ...forged( { kind: 'limb', line: [ [ 0, - 0.006, 0, 0.0032 ], [ 0.002, 0.003, 0, 0.0032 ], [ 0.012, 0.0036, 0.001, 0.003 ], [ 0.034, 0.002, 0.003, 0.0014 ] ] } ), skin: BLACK },
+		strap: { ...forged( { kind: 'joined', soft: 0.001, of: [ { form: { kind: 'sawn', straight: true, thick: 0.0055, line: [ [ - 0.36, - 0.026 ], [ 0.31, - 0.014 ], [ 0.31, 0.014 ], [ - 0.36, 0.026 ] ] } }, ...[ 1, - 1 ].map( ( e ): Placed => ( { form: { kind: 'limb', flat: 0.5, line: [ [ 0.3, 0, 0, 0.0065 ], [ 0.335, e * 0.012, 0, 0.0065 ], [ 0.36, e * 0.036, 0, 0.0062 ], [ 0.35, e * 0.058, 0, 0.0058 ], [ 0.328, e * 0.054, 0, 0.0052 ], [ 0.326, e * 0.04, 0, 0.005 ] ] }, soft: 0.004 } ) ), { form: { kind: 'limb', flat: 0.5, line: [ [ 0.31, 0, 0, 0.007 ], [ 0.36, 0, 0, 0.009 ], [ 0.385, 0, 0, 0.002 ] ] }, soft: 0.003 }, { form: { kind: 'limb', line: [ [ - 0.366, - 0.034, 0.004, 0.0115 ], [ - 0.366, 0.034, 0.004, 0.0115 ] ] } } ] } ), skin: BLACK },
+		ring: { ...forged( { kind: 'joined', of: [ outward( [ [ - 0.001, 0.044 ], [ 0.003, 0.044 ], [ 0.005, 0.036 ], [ 0.007, 0.022 ], [ 0.016, 0.014 ], [ 0.02, 0 ] ] ), { form: hoop( 0.05, 0.0062 ), at: [ 0, - 0.044, 0.021 ], turn: [ 0.1, 0, 0 ] } ] } ), skin: BLACK },
 	};
 
 } )();
@@ -236,24 +241,26 @@ const FOLD = { wide: 0.252, high: 0.44, stile: 0.078, rail: 0.092 };
 /** A cloth folded back on itself again and again, seen from its edge: each fold stands a step over the last, a roll along its sides, and shows its hem in a double curve at both ends. x runs up the panel. */
 function linen( w: number, h: number ): Stroke[] {
 
-	const out: Stroke[] = [], folds: ReadonlyArray<readonly [ half: number, reach: number, bend: number, high: number ]> = [ [ 0.44, 0.43, - 0.016, 0.004 ], [ 0.31, 0.45, 0.0155, 0.0075 ], [ 0.18, 0.428, - 0.012, 0.011 ], [ 0.075, 0.45, 0.0065, 0.0145 ] ];
+	const out: Stroke[] = [], roll = 0.0082, folds: ReadonlyArray<readonly [ half: number, reach: number, bend: number, high: number ]> = [ [ 0.455, 0.432, - 0.017, 0.0045 ], [ 0.285, 0.45, 0.016, 0.0095 ], [ 0.112, 0.44, 0.021, 0.0145 ] ];
 	folds.forEach( ( [ share, reach, bend, high ], k ) => {
 
-		const b = share * w, l = reach * h, end = ( e: 1 | - 1, inward = 0 ): Point[] => [ - 1, - 0.72, - 0.4, - 0.14, 0, 0.14, 0.4, 0.72, 1 ].map( ( t ): Point => [ e * ( l - inward + bend * ( Math.cos( Math.PI * Math.min( 1, Math.abs( t ) * 1.05 ) ) + 0.35 * Math.exp( - ( ( t / 0.24 ) ** 2 ) ) ) ), t * ( b - 0.6 * inward ) ] ), up = end( 1 ), down = end( - 1 ).reverse();
-		out.push( { line: [ up[ 0 ], ...up, up[ 8 ], down[ 0 ], ...down, down[ 8 ] ], filled: true, high, over: 0.0024, swell: 'round', lift: 0.25 } );
+		const b = share * w, l = reach * h, last = k === folds.length - 1, end = ( e: 1 | - 1 ): Point[] => [ - 1, - 0.8, - 0.55, - 0.28, 0, 0.28, 0.55, 0.8, 1 ].map( ( t ): Point => [ e * ( l + bend * Math.cos( Math.PI * t ) ), t * b ] ), up = end( 1 ), down = end( - 1 ).reverse();
+		out.push( { line: [ up[ 0 ], ...up, up[ 8 ], down[ 0 ], ...down, down[ 8 ] ], filled: true, high, over: 0.003, swell: 'round', lift: 0.3 } );
+		if ( last ) {
+
+			// the innermost fold is one round with a quirk down its middle
+			out.push( { line: [ [ - l - 0.004, 0 ], [ l + 0.004, 0 ] ], wide: 0.6 * b, high: 0.0045, on: true, swell: 'round' }, { line: [ [ - l - 0.004, 0 ], [ l + 0.004, 0 ] ], wide: 0.0022, high: 0.0035, cut: true, swell: 'crest' } );
+			return;
+
+		}
+		const inner = folds[ k + 1 ][ 0 ] * w, hollow = ( b - 2 * roll + inner ) / 2;
 		for ( const e of [ 1, - 1 ] as const ) {
 
-			// the roll at its side with a groove beside it, and its hem pricked along the end
-			out.push( { line: [ [ - l + 0.014, e * ( b - 0.0045 ) ], [ l - 0.014, e * ( b - 0.0045 ) ] ], wide: 0.0042, high: 0.0024, on: true }, { line: [ [ - l + 0.012, e * ( b - 0.0118 ) ], [ l - 0.012, e * ( b - 0.0118 ) ] ], wide: 0.0034, high: 0.0024, cut: true, swell: 'round' } );
-			if ( k < 3 ) {
-
-				// (between two folds the cloth sinks)
-				const inner = folds[ k + 1 ][ 0 ] * w, y = ( inner + b - 0.012 ) / 2;
-				out.push( { line: [ [ - l + 0.02, e * y ], [ l - 0.02, e * y ] ], wide: ( b - 0.014 - inner ) / 2, high: 0.0034, cut: true, swell: 'round' } );
-				const hem = end( e, 0.0075 ), next = folds[ k + 1 ][ 0 ] / share;
-				for ( const s of [ 1, - 1 ] ) for ( const t of [ next + 0.09, ( next + 1 ) / 2, 0.93 ] ) { const j = ( s * t + 1 ) / 2 * 8, i = Math.min( 7, Math.floor( j ) ), f = j - i; out.push( disc( hem[ i ][ 0 ] + ( hem[ i + 1 ][ 0 ] - hem[ i ][ 0 ] ) * f, hem[ i ][ 1 ] + ( hem[ i + 1 ][ 1 ] - hem[ i ][ 1 ] ) * f, 0.0019, { high: 0.0022, cut: true } ) ); }
-
-			}
+			// the cloth turns over in a roll at its side, and sinks between that and the next fold
+			out.push( { line: [ [ - l + bend + roll, e * ( b - roll ) ], [ l - bend - roll, e * ( b - roll ) ] ], wide: roll, high: 0.0042, on: true, swell: 'round' }, { line: [ [ - l + 0.012, e * hollow ], [ - l + 0.05, e * hollow ], [ l - 0.05, e * hollow ], [ l - 0.012, e * hollow ] ], wide: [ 0.15, 1, 1, 0.15 ].map( ( f ) => f * ( ( b - 2 * roll - inner ) / 2 + 0.002 ) ), high: 0.0036, cut: true, swell: 'round' } );
+			// its hem, pricked in threes along the end
+			const next = inner / b;
+			for ( const s of [ 1, - 1 ] ) for ( const t of [ 0.25, 0.5, 0.75 ].map( ( f ) => next + f * ( 1 - next ) ) ) out.push( disc( e * ( l - 0.0085 + bend * Math.cos( Math.PI * t ) ), s * t * b, 0.0017, { high: 0.0026, cut: true } ) );
 
 		}
 
@@ -291,7 +298,7 @@ const FLOOR = ( () => {
 		] } ], stem: { ...GREAT_STEM, radius: 0.3, year: 0.0021, strays: 0.02, knots: { per: 1.4, radius: [ 0.007, 0.022 ], slope: [ 0.15, 0.5 ] } }, heart: { up: [ - 0.05, 0.05 ], across: [ - 0.12, - 0.05 ] }, narrow: { ...ADZED, long: 0.07, wide: 0.06, deep: 0.0005 }, broad: PLANED, bowed: 0.0015, wound: 0.004, edge: [ 0.003, 0.006 ], checks: { per: 1.8, long: [ 0.1, 0.7 ], wide: [ 0.0006, 0.0034 ], deep: [ 0.1, 0.45 ] }, fine: [ 0.0028, 0.0014 ] };
 
 	} );
-	return { boards, breadths: [ 0.236, 0.293, 0.221, 0.318, 0.226 ], joist: { ...HEWN, size: [ 1.36, 0.15, 0.2 ], stem: { ...HEWN.stem, radius: 0.15 }, heart: { up: [ - 0.02, 0.02 ], across: [ - 0.02, 0.02 ] }, ends: SAWN } as Timber, nail: { ...nail, long: 0.03, head: { wide: 0.0145, high: 0.0024, blows: 4 }, fine: 0.0004 } as typeof nail };
+	return { boards, breadths: [ 0.236, 0.293, 0.221, 0.318, 0.226 ], joist: { ...HEWN, size: [ 1.36, 0.15, 0.2 ], stem: { ...HEWN.stem, radius: 0.15 }, heart: { up: [ - 0.02, 0.02 ], across: [ - 0.02, 0.02 ] }, ends: SAWN } as Timber, nail: { ...nail, skin: BLACK, long: 0.03, head: { wide: 0.0145, high: 0.0024, blows: 4 }, fine: 0.0004 } as typeof nail };
 
 } )();
 
@@ -306,7 +313,7 @@ const SCREEN = ( () => {
 		// slim lights in the corners, a wheel over two small arches, a great arch round all that
 		...[ 1, - 1 ].flatMap( ( e ): Stroke[] => [ ...lancet( e * 0.195, 0.34, 0.04, 0.074, 0.013 ), ...lancet( e * 0.1165, 0.365, 0.0385, 0.058, 0.012 ), bar( [ [ e * 0.155, 0.25 ], [ e * 0.155, head ] ], 0.0056, 0.005 ), bar( [ [ e * 0.078, 0.33 ], [ e * 0.078, head ] ], 0.0056, 0.005 ), bar( [ [ e * 0.112, 0.166 ], [ e * 0.106, 0.215 ], [ e * 0.12, 0.262 ], [ e * 0.15, 0.285 ] ], 0.0058, 0.004, false ), bar( [ [ e * 0.106, 0.215 ], [ e * 0.085, 0.27 ], [ e * 0.045, 0.31 ], [ 0, 0.345 ] ], 0.0054, 0.003, false ) ] ),
 		bar( moved( foiled( 0.066, 4, 0.026, Math.PI / 4 ), 0, 0.232 ), 0.0062, 0.001 ), bar( moved( arc( 0, 0, 0.07, 0, 2 * Math.PI, 40 ), 0, 0.232 ), 0.0074, 0.005 ), ...lancet( - w / 2, 0.012, w / 2, 0.165, 0.028 ), ...lancet( w / 2, 0.012, w / 2, 0.165, 0.028 ),
-		bar( [ [ 0, 0.02 ], [ 0, - 0.03 ] ], 0.0088, 0.005 ), bar( moved( pointed( w, 0.39 ), 0, 0.012 ), 0.0115, 0.009 ), bar( [ [ - w, - 0.03 ], [ - w, head - 0.004 ], [ w, head - 0.004 ], [ w, - 0.03 ] ], 0.012, 0.009 ),
+		bar( [ [ 0, 0.02 ], [ 0, - 0.03 ] ], 0.0088, 0.005 ), bar( moved( pointed( w, 0.39 ), 0, 0.012 ), 0.0115, 0.009 ), bar( [ [ - w, 0 ], [ - w, head - 0.004 ], [ w, head - 0.004 ], [ w, 0 ] ], 0.012, 0.009 ),
 	];
 	const fine: Timber = { ...PIECE, stem: { ...PIECE.stem, knots: { ...PIECE.stem.knots, per: 0 } }, edge: [ 0.0016, 0.003 ], checks: { per: 1, long: [ 0.04, 0.2 ], wide: [ 0.0003, 0.0011 ], deep: [ 0.1, 0.4 ] }, bowed: 0, wound: 0 };
 	/** An upright with a fillet in front, a hollow to either side of it and a roll behind that, the same at its back. */
@@ -315,12 +322,12 @@ const SCREEN = ( () => {
 	const low = 0.42, rail = ( b: number, long: number ): Timber => ( { ...fine, form: { kind: 'run', long, line: [ ...sharp( [ - 0.05, - b / 2 ], [ 0.03, - b / 2 ] ), [ 0.034, - b / 2 + 0.012 ], [ 0.046, - b / 2 + 0.02 ], [ 0.046, - b / 2 + 0.02 ], [ 0.055, - b / 2 + 0.024 ], [ 0.058, - b / 2 + 0.034 ], [ 0.053, - b / 2 + 0.043 ], [ 0.046, - b / 2 + 0.046 ], [ 0.046, - b / 2 + 0.046 ], [ 0.05, - b / 2 + 0.05 ], [ 0.05, - b / 2 + 0.05 ], ...sharp( [ 0.03, b / 2 ], [ - 0.05, b / 2 ] ) ] }, edge: [ 0.0009, 0.002 ], fine: [ 0.0026, 0.0011 ] } );
 	return {
 		w, post, head, low, tracery: { ...fine, form: { kind: 'pierced', thick: 0.02, of: tracery }, fine: [ 0.0013, 0.001 ] } as Timber,
-		mullion: mullion( 1.62, post / 2, 0.048 ), slim: mullion( 0.56, 0.0125, 0.03 ), rail: rail( 0.085, 2 * ( 2 * w + post ) + post ),
-		// the closed part below: the same small arches cut into a board
-		board: { ...fine, form: { kind: 'box', size: [ 2 * w + 0.012, low, 0.024 ] }, carved: [ { on: 'front', of: [
+		mullion: mullion( 1.665, post / 2, 0.048 ), slim: mullion( 0.63, 0.0125, 0.026 ), rail: rail( 0.085, 2 * ( 2 * w + post ) + post ),
+		// the closed part below: the same small arches cut into a board whose grain stands
+		board: { ...fine, form: { kind: 'box', size: [ low, 2 * w + 0.012, 0.024 ] }, carved: [ { on: 'front', of: laid( [
 			{ line: [ [ - w + 0.012, - low / 2 + 0.02 ], [ w - 0.012, - low / 2 + 0.02 ], [ w - 0.012, low / 2 - 0.015 ], [ - w + 0.012, low / 2 - 0.015 ] ], straight: true, filled: true, high: 0.008, over: 0.004, cut: true, swell: 'flat' }, ...[ - 1.5, - 0.5, 0.5, 1.5 ].flatMap( ( k ) => lancet( k * w / 2.13, 0.055, w / 4.26, 0.085, 0.013 ).map( ( s ): Stroke => ( { ...s, high: 0.0075 } ) ) ),
 			...[ - 2, - 1, 0, 1, 2 ].map( ( k ): Stroke => ( { line: [ [ k * w / 2.13, - low / 2 + 0.02 ], [ k * w / 2.13, 0.06 ] ], wide: 0.0058, high: 0.0075 } ) ), ...[ - 1.5, - 0.5, 0.5, 1.5 ].flatMap( ( k ): Stroke[] => [ { line: moved( foiled( 0.022, 4, 0.008, Math.PI / 4 ), k * w / 2.13, 0.168 ), straight: true, wide: 0.0032, high: 0.006 } ] ),
-		] } ], fine: [ 0.0015, 0.001 ] } as Timber,
+		], { turn: - Math.PI / 2 } ) } ], fine: [ 0.0015, 0.001 ] } as Timber,
 		// the beam along its head, a trail of vine between two beads
 		beam: { ...fine, form: { kind: 'box', size: [ 2 * ( 2 * w + post ) + post + 0.05, 0.13, 0.12 ] }, carved: [ { on: 'front', every: 0.17, of: [ { line: [ [ - 1, - 0.04 ], [ 1, - 0.04 ], [ 1, 0.04 ], [ - 1, 0.04 ] ], straight: true, filled: true, high: 0.015, over: 0.004, cut: true, swell: 'flat' }, ...laid( trail( 0.17, 0.038, { high: 0.009, wide: 0.0032 } ), {} ), ...[ 1, - 1 ].flatMap( ( e ): Stroke[] => [ { line: [ [ - 1, e * 0.0445 ], [ 1, e * 0.0445 ] ], wide: 0.0045, high: 0.004 }, { line: [ [ - 1, e * 0.052 ], [ 1, e * 0.052 ] ], wide: 0.003, high: 0.004, cut: true } ] ) ] } ], fine: [ 0.0014, 0.0011 ] } as Timber,
 	};
@@ -331,7 +338,7 @@ const SCREEN = ( () => {
 
 /** the colours of a ceiling by number: earths, verdigris, lamp black, chalk */
 const DYES = { red: 0, ochre: 1, green: 2, black: 3, white: 4, pink: 5, blue: 6 } as const;
-const PAINTS: Paint[] = ( [ [ 0.3, 0.062, 0.034 ], [ 0.52, 0.29, 0.075 ], [ 0.12, 0.2, 0.125 ], [ 0.028, 0.025, 0.023 ], [ 0.66, 0.6, 0.48 ], [ 0.5, 0.225, 0.14 ], [ 0.1, 0.135, 0.2 ] ] as Rgb[] ).map( ( colour ) => ( { colour } ) );
+const PAINTS: Paint[] = ( [ [ 0.2, 0.06, 0.038 ], [ 0.34, 0.205, 0.075 ], [ 0.105, 0.14, 0.09 ], [ 0.03, 0.026, 0.023 ], [ 0.46, 0.39, 0.285 ], [ 0.33, 0.175, 0.115 ], [ 0.095, 0.115, 0.14 ] ] as Colour[] ).map( ( colour ) => ( { colour } ) );
 const flat = { high: 0, filled: true } as const, fill = ( line: Point[], dye: Dye, straight = true ): Stroke => ( { line, straight, paint: [ [ dye, 1 ] ], ...flat } ), stripe = ( y: number, wide: number, dye: Dye ): Stroke => ( { line: [ [ - 2, y ], [ 2, y ] ], straight: true, wide, high: 0, paint: [ [ dye, 1 ] ] } );
 /** A shield with a black rim, 1 high: what is on it by number. */
 const shield = ( kind: number, a: Dye, b: Dye ): Stroke[] => {
@@ -351,8 +358,8 @@ export function rinceau( long: number, tall: number, dyes: { stem: Dye; leaf: Dy
 }
 /** What the painters' ground and colours have become in some hundred years of smoke: `gone` the share of the colours that is off. */
 const faded = ( gone: number ): NonNullable<Carved[ 'layers' ]> => [
-	{ thick: 0.00035, levels: 0.3, off: { share: 0.6 * gone, flake: 0.012, length: 0.2, ragged: 0.9, rubbed: 0.5 }, skin: { beds: [ [ 0.46, 0.39, 0.29 ], [ 0.4, 0.33, 0.24 ] ], band: 40, differ: 0.05, drift: [ 0.12, 0.14 ], mottle: [ [ 0.02, 0.08 ], [ 0.005, 0.08 ] ], grime: { colour: [ 0.08, 0.06, 0.04 ], most: 0.6, from: 0.12 }, edge: 0.06, top: 0, coats: [], roughness: [ 0.93, 0.3 ] } },
-	{ thick: 0.00012, off: { share: gone, flake: 0.006, length: 0.14, ragged: 0.95, rubbed: 0.7 }, skin: { beds: [ [ 0.5, 0.5, 0.5 ] ], band: 40, differ: 0, drift: [ 0.16, 0.18 ], mottle: [ [ 0.03, 0.09 ], [ 0.006, 0.08 ] ], grime: { colour: [ 0.06, 0.045, 0.032 ], most: 0.55, from: 0.1 }, edge: 0.06, top: 0, coats: [ { colour: [ [ 0.2, 0.145, 0.095 ], [ 0.13, 0.092, 0.06 ] ], share: 0.42, cover: 0.42, length: 0.13, roughness: 0.92 }, { colour: [ [ 0.42, 0.35, 0.26 ], [ 0.36, 0.29, 0.21 ] ], share: 0.3, cover: 0.3, length: 0.05, roughness: 0.94 } ], roughness: [ 0.92, 0.3 ] } },
+	{ thick: 0.00035, levels: 0.3, off: { share: 0.8 * gone, flake: 0.012, length: 0.2, ragged: 0.9, rubbed: 0.5 }, skin: { beds: [ [ 0.3, 0.235, 0.16 ], [ 0.25, 0.19, 0.125 ] ], band: 40, differ: 0.05, drift: [ 0.12, 0.14 ], mottle: [ [ 0.02, 0.08 ], [ 0.005, 0.08 ] ], grime: { colour: [ 0.08, 0.06, 0.04 ], most: 0.6, from: 0.12 }, edge: 0.06, top: 0, coats: [], roughness: [ 0.93, 0.3 ] } },
+	{ thick: 0.00012, off: { share: gone, flake: 0.006, length: 0.14, ragged: 0.95, rubbed: 0.7 }, skin: { beds: [ [ 0.5, 0.5, 0.5 ] ], band: 40, differ: 0, drift: [ 0.16, 0.18 ], mottle: [ [ 0.03, 0.09 ], [ 0.006, 0.08 ] ], grime: { colour: [ 0.06, 0.045, 0.032 ], most: 0.55, from: 0.1 }, edge: 0.06, top: 0, coats: [ { colour: [ [ 0.2, 0.145, 0.095 ], [ 0.13, 0.092, 0.06 ] ], share: 0.5, cover: 0.55, length: 0.13, roughness: 0.92 }, { colour: [ [ 0.42, 0.35, 0.26 ], [ 0.36, 0.29, 0.21 ] ], share: 0.3, cover: 0.3, length: 0.05, roughness: 0.94 } ], roughness: [ 0.92, 0.3 ] } },
 ];
 const PAINTED = ( () => {
 
@@ -364,7 +371,7 @@ const PAINTED = ( () => {
 	const long = 1.62, high = 0.25, deep = 0.24, h = high / 2, wave = 0.3;
 	const front: Stroke[] = [ ...[ - 1, 0, 1 ].flatMap( ( k ) => laid( rinceau( wave, 0.076, { stem: white, leaf: white, other: ochre, line: black } ), { at: [ k * 0.54 + 0.12, 0 ] } ) ), ...[ - 1.5, - 0.5, 0.5, 1.5 ].flatMap( ( k, i ): Stroke[] => { const x = k * 0.54 + 0.12; return [ disc( x, 0, 0.088, { ...flat, paint: [ [ black, 0.004 ], [ white, 0.008 ], [ [ green, blue, green, blue ][ i ], 1 ] ] } ), ...laid( shield( i % 3, [ white, ochre, ochre, white ][ i ], [ red, black, red, red ][ i ] ), { at: [ x, 0.004 ], size: 0.118 } ) ]; } ), ...[ 1, - 1 ].flatMap( ( e ) => [ stripe( e * ( h - 0.009 ), 0.0095, ochre ), stripe( e * ( h - 0.0205 ), 0.0024, black ), stripe( e * ( h - 0.026 ), 0.003, white ) ] ) ];
 	const under: Stroke[] = [ ...Array.from( { length: 15 }, ( _, k ) => ( k - 7 ) * 0.115 ).flatMap( ( x ): Stroke[] => [ { line: [ [ x - 0.05, - 0.085 ], [ x, 0 ], [ x - 0.05, 0.085 ] ], straight: true, wide: 0.0135, high: 0, paint: [ [ black, 0.0028 ], [ white, 1 ] ] }, { line: [ [ x + 0.008, - 0.085 ], [ x + 0.058, 0 ], [ x + 0.008, 0.085 ] ], straight: true, wide: 0.0135, high: 0, paint: [ [ black, 0.0028 ], [ red, 1 ] ] } ] ), ...[ 1, - 1 ].flatMap( ( e ) => [ fill( [ [ - 2, e * 0.085 ], [ 2, e * 0.085 ], [ 2, e * 0.13 ], [ - 2, e * 0.13 ] ], red ), stripe( e * 0.085, 0.003, black ) ] ) ];
-	const J = { wide: 0.115, high: 0.13, long: 0.62 }, waves: Stroke[] = [ { line: Array.from( { length: 17 }, ( _, k ): Point => [ ( k / 16 - 0.5 ) * 0.16, 0.018 * Math.sin( ( k / 16 - 0.5 ) * 2 * Math.PI ) ] ), wide: 0.0032, high: 0, paint: [ [ black, 1 ] ] }, ...[ 1, - 1 ].map( ( e ) => disc( - e * 0.04, e * 0.006, 0.0125, { ...flat, paint: [ [ black, 0.0022 ], [ red, 1 ] ] } ) ) ], flowers: Stroke[] = laid( [ ...ringed( [ { line: [ [ 0.16, 0 ], [ 0.4, 0.26 ], [ 0.8, 0.28 ], [ 1, 0 ], [ 0.8, - 0.28 ], [ 0.4, - 0.26 ] ], paint: [ [ black, 0.06 ], [ white, 1 ] ], ...flat } ], 6 ), disc( 0, 0, 0.2, { ...flat, paint: [ [ black, 0.05 ], [ ochre, 1 ] ] } ) ], { size: 0.036 } );
+	const J = { wide: 0.115, high: 0.13, long: 0.92 }, waves: Stroke[] = [ { line: Array.from( { length: 17 }, ( _, k ): Point => [ ( k / 16 - 0.5 ) * 0.16, 0.018 * Math.sin( ( k / 16 - 0.5 ) * 2 * Math.PI ) ] ), wide: 0.0032, high: 0, paint: [ [ black, 1 ] ] }, ...[ 1, - 1 ].map( ( e ) => disc( - e * 0.04, e * 0.006, 0.0125, { ...flat, paint: [ [ black, 0.0022 ], [ red, 1 ] ] } ) ) ], flowers: Stroke[] = laid( [ ...ringed( [ { line: [ [ 0.16, 0 ], [ 0.4, 0.26 ], [ 0.8, 0.28 ], [ 1, 0 ], [ 0.8, - 0.28 ], [ 0.4, - 0.26 ] ], paint: [ [ black, 0.06 ], [ white, 1 ] ], ...flat } ], 6 ), disc( 0, 0, 0.2, { ...flat, paint: [ [ black, 0.05 ], [ ochre, 1 ] ] } ) ], { size: 0.036 } );
 	const joist = ( side: Dye, below: Dye ): Carved => ( { ...bare, form: { kind: 'box', size: [ J.long, J.high, J.wide ] }, layers: faded( 0.28 ), carved: [ ...( [ 'front', 'back' ] as const ).map( ( on ) => ( { on, every: 0.16, paints: PAINTS, ground: side, of: [ ...waves, ...[ 1, - 1 ].flatMap( ( e ) => [ stripe( e * ( J.high / 2 - 0.012 ), 0.0125, e > 0 ? red : below ), stripe( e * ( J.high / 2 - 0.027 ), 0.0022, black ) ] ) ] } ) ), { on: 'under', every: 0.12, paints: PAINTS, ground: below, of: [ ...flowers, ...[ 1, - 1 ].map( ( e ) => stripe( e * 0.045, 0.0026, white ) ) ] } ] } );
 	return {
 		long, high, deep, joists: J, beam: { ...bare, form: { kind: 'box', size: [ long, high, deep ] }, carved: [ { on: 'front', paints: PAINTS, ground: red, of: front }, { on: 'under', paints: PAINTS, ground: ochre, of: under } ] } as Carved,
@@ -384,8 +391,8 @@ export const EUROPE_WOOD_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	// two bays of a wall on its stones: sill, posts, rails, a brace, and what fills them
 	timberframe: ( build, { frame: { beam, brace, brace_at, peg, panel, within, foot } }, seed ) => {
 
-		const s = build.structure( { age: 0.66, damp: 0.1 }, seed ), deep = 0.15, y0 = 0.13, sill = y0 + 0.22, top = 1.52, middle: Vec = [ 0.93, 1.095, 0 ];
-		const put = ( name: string, x: number, y: number, long: number, wide: number, upright: boolean, back = 0, older = 0 ) => s.place( timber( s, name, { ...beam, size: [ long, deep, wide ] }, 1000 ), [ x, y, - deep / 2 - back ], upright ? [ jog( s, 0.006 ), 1, 0 ] : [ 1, jog( s, 0.004 ), 0 ], Z, { older: older + jog( s, 0.08 ) } ), pin = ( x: number, y: number ) => s.place( timber( s, 'peg', peg, 7 ), [ x, y, - 0.018 + 0.012 * s.rng() ], [ jog( s, 0.04 ), jog( s, 0.04 ), 1 ], [ Math.cos( 6 * s.rng() ), 1, 0 ], { older: jog( s, 0.12 ) } );
+		const s = build.structure( { age: 0.74, damp: 0.08 }, seed ), deep = 0.15, y0 = 0.13, sill = y0 + 0.22, top = 1.52, middle: Vec = [ 0.93, 1.095, 0 ];
+		const put = ( name: string, x: number, y: number, long: number, wide: number, upright: boolean, back = 0, older = 0 ) => s.place( timber( s, name, { ...beam, size: [ long, deep, wide ] }, 1000 ), [ x, y, - deep / 2 - back ], upright ? [ jog( s, 0.006 ), 1, 0 ] : [ 1, jog( s, 0.004 ), 0 ], Z, { older: older + jog( s, 0.08 ) } ), pin = ( x: number, y: number ) => s.place( timber( s, 'peg', peg, 7 ), [ x, y, - 0.0225 + 0.01 * s.rng() ], [ jog( s, 0.04 ), jog( s, 0.04 ), 1 ], [ Math.cos( 6 * s.rng() ), 1, 0 ], { older: jog( s, 0.12 ) } );
 		for ( let k = 0; k < 5; k ++ ) s.place( block( s, 'foot stone', foot, 5 ), [ ( k - 2 ) * 0.43 + jog( s, 0.01 ), y0 / 2, - 0.085 + jog( s, 0.006 ) ], [ s.rng() < 0.5 ? 1 : - 1, 0, jog( s, 0.02 ) ], Y, { older: jog( s, 0.15 ) } );
 		put( 'sill', 0, ( y0 + sill ) / 2, 1.86, sill - y0, false, - 0.004, 0.1 );
 		put( 'top rail', 0, top + 0.1, 1.86, 0.2, false );
@@ -414,7 +421,7 @@ export const EUROPE_WOOD_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	// behind, a tenon half out of its mortise with the pegs that draw it home; before it the two halves of a scarf
 	oakjoint: ( build, { joint: { post, rail, scarf, peg, key, block: trestle } }, seed ) => {
 
-		const s = build.structure( { age: 0.16, damp: 0 }, seed ), x0 = - 0.42, z = - 0.16, face = x0 + 0.085, out = 0.085;
+		const s = build.structure( { age: 0.27, damp: 0 }, seed ), x0 = - 0.42, z = - 0.16, face = x0 + 0.085, out = 0.085;
 		s.place( timber( s, 'post', post, 1 ), [ x0, 0, z ], Y, X );
 		s.place( timber( s, 'rail', rail, 1 ), [ face + out, 0.42, z ], X, Y );
 		s.place( timber( s, 'trestle', trestle, 1 ), [ face + out + 0.37, 0.166, z ], Y, Z, { older: 0.3 } );
@@ -429,11 +436,13 @@ export const EUROPE_WOOD_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 
 	},
 	// the corner of a house whose upper storey stands out over the street
-	carvedpost: ( build, { corner: { post, beam, pad, high } }, seed ) => {
+	carvedpost: ( build, { corner: { post, beam, diagonal, pad, high } }, seed ) => {
 
 		const s = build.structure( { age: 0.55, damp: 0.06 }, seed ), foot = 0.14, r = Math.SQRT1_2, top = foot + high + 0.1, tip = 0.46;
 		s.place( block( s, 'pad', pad, 1 ), [ 0, foot - 0.08, 0 ], [ 1, 0, 1 ], Y );
 		s.place( timber( s, 'post', post, 1 ), [ 0, foot, 0 ], Y, [ - 1, 0, 0 ] );
+		// (a beam over the bracket carries the corner of the floor)
+		s.place( timber( s, 'diagonal', diagonal, 1 ), [ 0, top - 0.002, tip - 0.5 ], Z, Y );
 		// (their outer faces meet over the bracket's end: one runs through, the other butts on it)
 		s.place( timber( s, 'beam', beam, 2 ), [ - 0.3 * r, top, tip + 0.05 - 0.48 * r ], [ r, 0, r ], Y );
 		s.place( timber( s, 'beam', beam, 2 ), [ 0.48 * r, top + 0.001, tip + 0.05 - 0.66 * r ], [ r, 0, - r ], Y );
@@ -441,10 +450,10 @@ export const EUROPE_WOOD_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	},
 	oakdoor: ( build, { door: n }, seed ) => {
 
-		const s = build.structure( { age: 0.5, damp: 0.06 }, seed ), foot = 0.07, y = foot + 0.012 + n.high / 2, back = - 0.052, face = back + n.thick / 2;
-		s.place( block( s, 'sill', n.sill, 1 ), [ 0, foot - 0.065, - 0.03 ], X, Y );
-		for ( const e of [ 1, - 1 ] ) s.place( timber( s, 'jamb', n.jamb, 2 ), [ e * ( n.wide / 2 + 0.05 ), foot + 0.98, - 0.045 ], [ 0, - e, 0 ], Z );
-		s.place( timber( s, 'head', n.head, 1 ), [ 0, foot + 1.96 - 0.01, - 0.042 ], X, Y );
+		const s = build.structure( { age: 0.5, damp: 0.06 }, seed ), foot = 0.07, y = foot + 0.012 + n.high / 2, back = - 0.114, face = back + n.thick / 2;
+		s.place( block( s, 'sill', n.sill, 1 ), [ 0, foot - 0.065, - 0.06 ], X, Y );
+		for ( const e of [ 1, - 1 ] ) s.place( timber( s, 'jamb', n.jamb, 2 ), [ e * ( n.wide / 2 + 0.05 ), foot + 0.98, - 0.036 ], [ 0, - e, 0 ], Z );
+		s.place( timber( s, 'head', n.head, 1 ), [ 0, foot + 1.96 - 0.01, - 0.036 ], X, Y );
 		let x = - n.wide / 2;
 		const middles = n.boards.map( ( board, k ) => {
 
@@ -453,7 +462,7 @@ export const EUROPE_WOOD_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 			x += w + 0.002;
 			return at;
 
-		} ), rows = [ - 0.7, - 0.27, 0.2, 0.62 ];
+		} ), rows = [ - 0.77, - 0.34, 0.12, 0.55 ];
 		// (a ledge behind every row of nails, and each nail's point beaten flat on it)
 		for ( const row of rows ) {
 
@@ -467,18 +476,18 @@ export const EUROPE_WOOD_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 			} } );
 
 		}
-		for ( const row of [ - 0.49, 0.42 ] ) {
+		for ( const row of [ - 0.56, 0.35 ] ) {
 
 			s.place( carved( s, 'strap', n.strap, 2 ), [ - n.wide / 2 + 0.385, y + row, face + 0.0032 ], [ 1, jog( s, 0.006 ), 0 ], Y );
 			for ( const d of [ 0.07, 0.2, 0.34, 0.48, 0.62 ] ) driven( s, n.nail, [ - n.wide / 2 + d, y + row + jog( s, 0.002 ), face + 0.0062 ] );
 
 		}
-		s.place( carved( s, 'ring', n.ring, 1 ), [ middles[ 3 ] + 0.02, y - 0.03, face + 0.001 ], X, Y );
+		s.place( carved( s, 'ring', n.ring, 1 ), [ middles[ 3 ] + 0.02, y - 0.1, face + 0.001 ], X, Y );
 
 	},
 	linenfold: ( build, { fold: n }, seed ) => {
 
-		const s = build.structure( { age: 0.3, damp: 0 }, seed ), foot = 0.06, cell = n.wide + n.stile, high = 2 * n.high + 3 * n.rail, down: Vec = [ - 1, 0, 0 ], sides = ( 3 * n.wide + 3 * n.stile ) / 2;
+		const s = build.structure( { age: 0.3, damp: 0 }, seed ), foot = 0.004, cell = n.wide + n.stile, high = 2 * n.high + 3 * n.rail, down: Vec = [ - 1, 0, 0 ], sides = ( 3 * n.wide + 3 * n.stile ) / 2;
 		for ( const e of [ 1, - 1 ] ) s.place( timber( s, 'stile', n.upright, 3 ), [ e * sides, foot + high / 2, 0 ], Y, Z, { older: jog( s, 0.05 ) } );
 		for ( let j = 0; j < 3; j ++ ) {
 
@@ -499,7 +508,7 @@ export const EUROPE_WOOD_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	// its near edge open, so that the joists show
 	oakfloor: ( build, { floor: { boards, breadths, joist, nail: pin } }, seed ) => {
 
-		const s = build.structure( { age: 0.36, damp: 0.02 }, seed ), y = 0.15, at = [ - 0.62, - 0.21, 0.2, 0.6 ], front = 0.62;
+		const s = build.structure( { age: 0.22, damp: 0 }, seed ), y = 0.15, at = [ - 0.62, - 0.21, 0.2, 0.6 ], front = 0.62;
 		at.forEach( ( x ) => s.place( timber( s, 'joist', joist, 4 ), [ x + jog( s, 0.01 ), y / 2, front - 0.02 - 0.68 + jog( s, 0.006 ) ], [ jog( s, 0.01 ), 0, 1 ], Y, { older: jog( s, 0.12 ) } ) );
 		let z = front;
 		boards.forEach( ( board, k ) => {
@@ -514,15 +523,15 @@ export const EUROPE_WOOD_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	},
 	woodscreen: ( build, { screen: n }, seed ) => {
 
-		const s = build.structure( { age: 0.34, damp: 0 }, seed ), cell = 2 * n.w + n.post, foot = 0.09, rail = foot + n.low + 0.0425, sill = rail + 0.0425, spring = 1.66 - n.head, y = 0.04;
-		for ( const k of [ - 1, 0, 1 ] ) s.place( timber( s, 'mullion', n.mullion, 3 ), [ k * cell, y + 0.81, 0 ], Y, [ - 1, 0, 0 ], { older: jog( s, 0.05 ) } );
+		const s = build.structure( { age: 0.34, damp: 0 }, seed ), cell = 2 * n.w + n.post, foot = 0.09, rail = foot + n.low + 0.0425, sill = rail + 0.0425, spring = 1.66 - n.head, y = 0.004;
+		for ( const k of [ - 1, 0, 1 ] ) s.place( timber( s, 'mullion', n.mullion, 3 ), [ k * cell, y + 0.8325, 0 ], Y, [ - 1, 0, 0 ], { older: jog( s, 0.05 ) } );
 		s.place( timber( s, 'low rail', n.rail, 2 ), [ 0, y + foot - 0.0425, 0 ], X, Y );
 		s.place( timber( s, 'rail', n.rail, 2 ), [ 0, y + rail, 0.002 ], X, Y );
 		for ( const e of [ - 0.5, 0.5 ] ) {
 
-			s.place( timber( s, 'board', n.board, 2 ), [ e * cell, y + foot + n.low / 2, - 0.012 ], X, Y );
+			s.place( timber( s, 'board', n.board, 2 ), [ e * cell, y + foot + n.low / 2, - 0.012 ], Y, [ - 1, 0, 0 ] );
 			s.place( timber( s, 'tracery', n.tracery, 2 ), [ e * cell, y + spring - 0.004, 0 ], X, Y );
-			s.place( timber( s, 'slim mullion', n.slim, 2 ), [ e * cell, y + ( sill + spring ) / 2 - 0.01, 0 ], Y, [ - 1, 0, 0 ] );
+			s.place( timber( s, 'slim mullion', n.slim, 2 ), [ e * cell, y + ( sill + spring ) / 2 - 0.018, 0 ], Y, [ - 1, 0, 0 ] );
 
 		}
 		s.place( timber( s, 'beam', n.beam, 1 ), [ 0, y + 1.62 + 0.065 + 0.034, 0 ], X, Y );
@@ -534,7 +543,7 @@ export const EUROPE_WOOD_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 		const s = build.structure( { age: 0.4, damp: 0 }, seed ), y = 1.2, { joists: J } = n;
 		s.place( carved( s, 'beam', n.beam, 1 ), [ 0, y, 0 ], X, Y );
 		for ( let k = 0; k < 6; k ++ ) for ( const e of [ - 1, 1 ] ) s.place( carved( s, `joist ${ k % 2 }`, n.joist[ k % 2 ], 3 ), [ ( k - 2.5 ) * 0.285 + jog( s, 0.006 ), y + n.high / 2 + J.high / 2 - 0.02 + jog( s, 0.002 ), e * ( J.long / 2 + 0.02 ) ], Z, Y, { older: jog( s, 0.08 ) } );
-		for ( let k = 0; k < 6; k ++ ) s.place( timber( s, 'board', n.board, 6 ), [ 0, y + n.high / 2 + J.high - 0.008 + jog( s, 0.001 ), ( k - 2.5 ) * 0.223 ], X, Y, { older: jog( s, 0.1 ) } );
+		for ( let k = 0; k < 8; k ++ ) s.place( timber( s, 'board', n.board, 6 ), [ 0, y + n.high / 2 + J.high - 0.008 + jog( s, 0.001 ), ( k - 3.5 ) * 0.2185 ], X, Y, { older: jog( s, 0.1 ) } );
 
 	},
 };

@@ -14,7 +14,7 @@ import { sized } from '../china/Beasts.ts';
 
 const { dressed, mortar, nail } = COMMON, plainIron = COMMON.materials.iron as Mineral, [ CHAR, CHAR_END ] = wood( [ 0.03, 0.027, 0.025 ], [ 0.022, 0.02, 0.019 ], [ 0.05, 0.046, 0.043 ], [ 0.015, 0.014, 0.013 ], { streaks: 0.3, gloss: 0.8 } ), BURNT = { soft: [ 0.02, 0.018, 0.017 ], hard: [ 0.05, 0.047, 0.045 ] } as const;
 const MATERIALS: Record<string, PartMaterial> = {
-	oak: OAK[ 0 ], oakEnd: OAK[ 1 ], stone: COMMON.materials.stone, lime: COMMON.materials.lime, bronze: METAL.bronze, gilt: METAL.gilt, steel: METAL.steel,
+	oak: { ...OAK[ 0 ], weathering: { ...OAK[ 0 ].weathering, strips: 0.12 } }, oakEnd: OAK[ 1 ], stone: COMMON.materials.stone, lime: COMMON.materials.lime, bronze: METAL.bronze, gilt: METAL.gilt, steel: METAL.steel,
 	// iron that is oiled or blackened every few years: hardly any of its rust is red
 	iron: { ...plainIron, weathering: { ...plainIron.weathering, grime: { colour: [ 0.085, 0.048, 0.03 ], open: 0.3, low: 0.7 } } },
 	char: { ...CHAR, weathering: { ...CHAR.weathering, browned: BURNT, greyed: { soft: [ 0.06, 0.057, 0.054 ], hard: [ 0.16, 0.155, 0.15 ] } } }, charEnd: { ...CHAR_END, weathering: { ...CHAR_END.weathering, browned: BURNT, greyed: BURNT } },
@@ -22,13 +22,17 @@ const MATERIALS: Record<string, PartMaterial> = {
 };
 
 /** Oak out of doors: its boards cut toward the heart. */
-const oak = ( size: Vec, more: Partial<Timber> = {} ): Timber => ( { ...JOINER, wood: 'oak', end: 'oakEnd', size, wears: 0.14, edge: [ 0.0014, 0.0055 ], ...more } );
+const oak = ( size: Vec, more: Partial<Timber> = {} ): Timber => ( { ...JOINER, wood: 'oak', end: 'oakEnd', size, stem: { ...JOINER.stem, year: 0.0017 }, wears: 0.14, edge: [ 0.0014, 0.0055 ], ...more } );
 const BOARD = oak( [ 0.9, 0.034, 0.24 ], { heart: { up: [ - 0.16, - 0.06 ], across: [ - 0.07, 0.07 ] }, checks: { per: 3, long: [ 0.06, 0.5 ], wide: [ 0.0005, 0.0022 ], deep: [ 0.1, 0.5 ] } } );
+/** how far behind a door's face the middle of its boards lies */
+const BACK = - 0.0178;
 
 /** Black iron with brown rust in its hollows. */
 const smithed = ( form: Form, more: Partial<Carved> = {} ): Carved => forged( form, { skin: { ...nail.skin, beds: [ [ 0.04, 0.036, 0.034 ], [ 0.054, 0.046, 0.041 ], [ 0.032, 0.03, 0.03 ] ], coats: [ { colour: [ [ 0.105, 0.054, 0.032 ], [ 0.075, 0.042, 0.028 ] ], share: 0.42, cover: 0.65, length: 0.03, roughness: 0.9 }, { colour: [ [ 0.2, 0.098, 0.045 ], [ 0.15, 0.07, 0.034 ] ], share: 0.13, cover: 0.6, length: 0.008, sharp: 2, roughness: 0.95 } ], roughness: [ 0.56, 0.4 ] }, ...more } );
 /** A nail's head beaten to four slopes, so broad. */
-const rose = ( wide: number, high = 0.42 * wide ): Carved => { const r = wide / 2, line: Point[] = [ [ - r, - r ], [ r, - 0.94 * r ], [ 0.96 * r, r ], [ - 0.95 * r, 0.97 * r ] ]; return smithed( { kind: 'sawn', straight: true, line, thick: 0.35 * high }, { edge: 0.0009, fine: 0.0007, carved: [ { on: 'front', of: [ { line, straight: true, filled: true, high: 0.8 * high, over: 0.86 * r, swell: 'crest' } ] } ] } ); };
+const rose = ( wide: number, high = 0.33 * wide ): Carved => { const r = wide / 2, line: Point[] = [ [ - r, - r ], [ r, - 0.94 * r ], [ 0.96 * r, r ], [ - 0.95 * r, 0.97 * r ] ]; return smithed( { kind: 'sawn', straight: true, line, thick: 0.35 * high }, { edge: 0.0015, fine: 0.0007, warped: { length: 0.012, high: 0.0005 }, carved: [ { on: 'front', of: [ { line, straight: true, filled: true, high: 0.8 * high, over: 0.86 * r, swell: 'crest' } ] } ] } ); };
+/** A nail's round head, a little flat where the hammer has met it. */
+const domed = ( wide: number ): Carved => { const r = wide / 2; return smithed( { kind: 'turned', line: [ [ 0, 0 ], ...sharp( [ 0, 0.94 * r ] ), [ 0.12 * r, r ], [ 0.34 * r, 0.9 * r ], [ 0.56 * r, 0.6 * r ], [ 0.66 * r, 0.25 * r ], [ 0.67 * r, 0 ] ], ribs: { count: 7, deep: 0.05 * r } }, { edge: 0.0008, fine: 0.0006, warped: { length: 0.01, high: 0.0007 } } ); };
 
 // ---- the hinge
 
@@ -61,7 +65,7 @@ const HINGE = ( () => {
 				...( k === 1 ? laid( FLOWER, { at: [ cx, cy ], size: 0.3 * r } ) : leafAt( end, way + 0.5, 0.52 * r, 5 ) ),
 				{ line, wide: line.map( ( _, i ) => ( 0.0092 - 0.0008 * k ) * ( 1 - 0.52 * i / line.length ) ), ...bar },
 			] );
-			for ( const a of [ - 0.7, 1.35, 3.3 ] ) nails.push( [ cx + r * Math.cos( a ), e * ( cy + r * Math.sin( a ) ) ] );
+			for ( const i of [ 3, 10, 17 ] ) nails.push( [ wound[ i ][ 0 ], e * wound[ i ][ 1 ] ] );
 
 		} );
 		// the two horns at its root
@@ -138,7 +142,7 @@ const LION: readonly Placed[] = ( () => {
 /** Bronze on a door: brown as old wood, black in its hollows, worn bright where hands come. */
 const BROWN_BRONZE: Pick<Carved, 'surface' | 'skin' | 'layers'> = {
 	surface: 'bronze', skin: { ...TARNISH, beds: [ [ 0.062, 0.05, 0.034 ], [ 0.05, 0.046, 0.034 ], [ 0.08, 0.06, 0.038 ] ], coats: [ { colour: [ [ 0.075, 0.105, 0.075 ], [ 0.1, 0.14, 0.1 ] ], share: 0.3, cover: 0.45, length: 0.03, hollow: 0.5, roughness: 0.9 } ], roughness: [ 0.42, 0.4 ] },
-	layers: [ { ...GREEN_BRONZE.layers![ 0 ], off: { share: 0.6, flake: 0.012, length: 0.1, ragged: 0.4, rubbed: - 0.8 }, skin: { ...GREEN_BRONZE.layers![ 0 ].skin, beds: [ [ 0.3, 0.2, 0.1 ], [ 0.24, 0.155, 0.08 ], [ 0.36, 0.25, 0.13 ] ], roughness: [ 0.36, 0.3 ] } } ],
+	layers: [ { ...GREEN_BRONZE.layers![ 0 ], off: { share: 0.74, flake: 0.012, length: 0.1, ragged: 0.4, rubbed: - 0.8 }, skin: { ...GREEN_BRONZE.layers![ 0 ].skin, beds: [ [ 0.3, 0.2, 0.1 ], [ 0.24, 0.155, 0.08 ], [ 0.36, 0.25, 0.13 ] ], roughness: [ 0.36, 0.3 ] } } ],
 };
 /** A plate cut like the window of a church: eight lights round a boss, red leather under it. */
 const ROSE_PLATE = ( () => {
@@ -162,6 +166,8 @@ const RING = {
 
 /** The hole a key goes in by: round above, a slot under it. */
 const keyhole = ( r: number, slot: number, deep: number ): Point[] => { const a = Math.asin( 0.8 * slot / r ); return [ ...arc( 0, 0, r, - Math.PI / 2 + a, 1.5 * Math.PI - a, 14 ), ...sharp( [ - 0.8 * slot, - r * Math.cos( a ) ], [ - 1.15 * slot, - deep ], [ 1.15 * slot, - deep ], [ 0.8 * slot, - r * Math.cos( a ) ] ) ]; };
+/** iron rubbed by hands and by the key: grey, not silver */
+const WORN: readonly Vec[] = [ [ 0.24, 0.225, 0.205 ], [ 0.19, 0.178, 0.163 ], [ 0.29, 0.275, 0.255 ] ];
 const LOCK = ( () => {
 
 	// (four sharp corners, its sides drawn in between them)
@@ -176,7 +182,7 @@ const LOCK = ( () => {
 	return {
 		at, nails,
 		plate: smithed( { kind: 'sawn', line, thick: 0.0028, holes: [ moved( hole ) ] }, { fine: 0.0006, edge: 0.0006, carved: [ { on: 'front', of: [ { line: frame( 0.955, 0.94 ), ...cut }, { line: frame( 0.935, 0.912 ), ...cut }, ...vines ] } ] } ),
-		shield: smithed( { kind: 'sawn', line: shield, thick: 0.0024, holes: [ hole ] }, { ...bright( TONES.steel, { gone: 0.5, flake: 0.006, length: 0.03, rubbed: - 0.5, rough: 0.42, under: nail.skin } ), fine: 0.0005, edge: 0.0006, carved: [ { on: 'front', of: [ { line: [ ...shield, shield[ 0 ] ].map( ( [ x, y ] ): Point => [ 0.86 * x, 0.88 * y - 0.0006 ] ), ...cut } ] } ] } ),
+		shield: smithed( { kind: 'sawn', line: shield, thick: 0.0024, holes: [ hole ] }, { ...bright( WORN, { gone: 0.62, flake: 0.004, length: 0.03, rubbed: - 0.6, rough: 0.5, under: nail.skin } ), fine: 0.0005, edge: 0.0006, carved: [ { on: 'front', of: [ { line: [ ...shield, shield[ 0 ] ].map( ( [ x, y ] ): Point => [ 0.86 * x, 0.88 * y - 0.0006 ] ), ...cut } ] } ] } ),
 		// what one sees through the hole: nothing
 		dark: smithed( box( [ 0.024, 0.05, 0.002 ], [ 0, 0, 0 ] ).form, { skin: { ...nail.skin, beds: [ [ 0.004, 0.004, 0.004 ] ], coats: [] } } ),
 		// the leaf that falls before the hole, turned aside
@@ -186,7 +192,7 @@ const LOCK = ( () => {
 			{ form: { kind: 'limb', flat: 0.8, line: [ [ 0, - 0.042, 0, 0.0042 ], [ 0.016, - 0.034, 0, 0.004 ], [ 0.0265, - 0.018, 0, 0.0038 ], [ 0.02, - 0.002, 0, 0.0038 ], [ 0.006, 0.0015, 0, 0.0038 ], [ 0, - 0.003, 0, 0.004 ], [ - 0.006, 0.0015, 0, 0.0038 ], [ - 0.02, - 0.002, 0, 0.0038 ], [ - 0.0265, - 0.018, 0, 0.0038 ], [ - 0.016, - 0.034, 0, 0.004 ], [ 0, - 0.042, 0, 0.0042 ] ] } },
 			{ form: { kind: 'turned', line: [ [ 0, 0 ], [ 0, 0.0068 ], [ 0.003, 0.0085 ], [ 0.006, 0.0062 ], [ 0.009, 0.0078 ], [ 0.012, 0.0062 ], [ 0.02, 0.0056 ], [ 0.125, 0.0056 ], [ 0.128, 0.0045 ], [ 0.129, 0 ] ] }, at: [ 0, - 0.041, 0 ], turn: [ 0, 0, - Math.PI / 2 ] },
 			{ form: { kind: 'sawn', straight: true, thick: 0.0062, line: [ [ 0, - 0.125 ], [ 0.033, - 0.124 ], [ 0.034, - 0.139 ], [ 0.024, - 0.139 ], [ 0.024, - 0.1425 ], [ 0.034, - 0.1425 ], [ 0.033, - 0.16 ], [ 0, - 0.16 ] ], holes: [ [ [ 0.0145, - 0.131 ], [ 0.0185, - 0.131 ], [ 0.0185, - 0.1365 ], [ 0.0145, - 0.1365 ] ], [ [ 0.013, - 0.148 ], [ 0.026, - 0.148 ], [ 0.026, - 0.1515 ], [ 0.013, - 0.1515 ] ] ] } },
-		] } ), ...bright( TONES.steel, { gone: 0.42, flake: 0.005, length: 0.03, rubbed: - 0.5, rough: 0.4, under: { ...nail.skin, roughness: [ 0.6, 0.4 ] } } ), fine: 0.0005, edge: 0.0007 } as Carved,
+		] } ), ...bright( WORN, { gone: 0.62, flake: 0.004, length: 0.03, rubbed: - 0.6, rough: 0.48, under: { ...nail.skin, roughness: [ 0.6, 0.4 ] } } ), fine: 0.0005, edge: 0.0007 } as Carved,
 		hook: smithed( { kind: 'limb', line: [ [ 0, - 0.004, - 0.02, 0.0034 ], [ 0, 0, 0.012, 0.0034 ], [ 0, 0.002, 0.02, 0.0034 ], [ 0, 0.011, 0.025, 0.003 ] ] } ),
 	};
 
@@ -199,7 +205,8 @@ const GRILLE = ( () => {
 
 	const bay = 0.27, wide = 0.03, cell = 0.292, r = 0.0545, up = cell / 2 - r - 0.0036, x = ( bay - wide ) / 4, mouth = ( n: number ) => {
 
-		const wind = ( e: number ) => scroll( x, e * up, r, 0.013 + 0.0015 * n, Math.PI, - e * ( 1.62 + 0.06 * n ), 30 ), top = wind( 1 ), low = wind( - 1 ), end = [ top[ top.length - 1 ], low[ low.length - 1 ] ];
+		// (it keeps its full width as far as it touches its neighbours, half round, and winds in from there)
+		const wind = ( e: number ): Point[] => [ ...arc( x, e * up, r, Math.PI, e > 0 ? 0 : 2 * Math.PI, 12 ), ...scroll( x, e * up, r, 0.013 + 0.0015 * n, 0, - e * ( 1.12 + 0.06 * n ), 20 ).slice( 1 ) ], top = wind( 1 ), low = wind( - 1 ), end = [ top[ top.length - 1 ], low[ low.length - 1 ] ];
 		const of: Stroke[] = [ { line: [ ...[ ...top ].reverse(), [ x - r, 0.55 * up ], [ x - r + 0.0008, 0 ], [ x - r, - 0.55 * up ], ...low ], wide: 0.0036, high: 0.0006, swell: 'flat' }, ...end.map( ( p ) => disc( p[ 0 ], p[ 1 ], 0.0078, { high: 0.0028 } ) ), { line: [ [ x - r, 0 ], [ x - 0.02, 0.0015 * n ], [ x + 0.002, 0 ] ], wide: [ 0.004, 0.0032, 0.0032 ], high: 0.0005, swell: 'flat' }, ...leafAt( [ x - 0.004, 0 ], 0, 0.052 ) ];
 		return smithed( { kind: 'pierced', thick: 0.0145, of }, { edge: 0.0014, fine: 0.001 } );
 
@@ -240,8 +247,8 @@ const CRESSET = ( () => {
 		brace: ( () => { const low = scroll( 0.047, - 0.232, 0.034, 0.011, Math.PI, 1.35 ), high = scroll( 0.262, - 0.052, 0.034, 0.011, Math.PI / 2, - 1.35 ); return smithed( { kind: 'pierced', thick: 0.017, of: [ { line: [ ...[ ...low ].reverse(), [ 0.022, - 0.168 ], [ 0.072, - 0.085 ], [ 0.155, - 0.031 ], ...high ], wide: 0.0048, high: 0.0005, swell: 'flat' }, ...[ low, high ].map( ( l ) => disc( ...l[ l.length - 1 ], 0.0095, { high: 0.003 } ) ) ] }, { edge: 0.0016, fine: 0.001 } ); } )(),
 		plate: smithed( { kind: 'sawn', thick: 0.007, line: [ ...sharp( [ - 0.024, - 0.27 ] ), [ - 0.034, - 0.3 ], ...sharp( [ 0, - 0.34 ] ), [ 0.034, - 0.3 ], ...sharp( [ 0.024, - 0.27 ], [ 0.024, 0.06 ] ), [ 0.034, 0.09 ], ...sharp( [ 0, 0.13 ] ), [ - 0.034, 0.09 ], ...sharp( [ - 0.024, 0.06 ] ) ] }, { edge: 0.0016, fine: 0.0011 } ),
 		wood: oak( [ 0.3, 0.05, 0.055 ], { wood: 'char', end: 'charEnd', broad: { kind: 'split', long: 0.05, wide: 0.014, high: 0.0035 }, narrow: { kind: 'split', long: 0.05, wide: 0.012, high: 0.003 }, ends: { kind: 'hewn', long: 0.02, wide: 0.02, deep: 0.004, torn: 0.8 }, edge: [ 0.005, 0.016 ], bowed: 0.006, wound: 0.12, checks: { per: 16, long: [ 0.02, 0.12 ], wide: [ 0.001, 0.005 ], deep: [ 0.1, 0.4 ] }, fine: [ 0.0016, 0.0014 ] } ),
-		sooty: { ...dressed, size: [ 0.4, 0.2, 0.22 ] as Vec, skin: { ...dressed.skin, beds: [ [ 0.15, 0.125, 0.095 ], [ 0.12, 0.1, 0.08 ], [ 0.19, 0.155, 0.112 ] ] as Vec[], coats: [ { colour: [ [ 0.035, 0.032, 0.03 ], [ 0.02, 0.019, 0.019 ] ], share: 0.6, cover: 0.8, length: 0.13, roughness: 0.94 } ] } } as typeof dressed,
-		stone: { ...dressed, size: [ 0.4, 0.2, 0.22 ] as Vec } as typeof dressed,
+		// the wall behind it, tooled lightly; the nearer a stone lies to the smoke the blacker it is
+		stones: [ [ 0.16, 0.45, 1 ], [ 0.45, 0.6, 0.62 ], [ 0.66, 0.85, 0.3 ] ].map( ( [ share, cover, pale ] ) => ( { ...dressed, size: [ 0.4, 0.2, 0.22 ] as Vec, marks: dressed.marks.map( ( m ) => m.kind === 'strokes' ? { ...m, deep: 0.0012, share: 0.5, sure: 0.45 } : m ), chips: { ...dressed.chips, per: 7, corners: 0.25 }, skin: { ...dressed.skin, differ: 0.07, beds: dressed.skin.beds.map( ( b ) => b.map( ( v, k ) => ( 0.6 * v + 0.4 * [ 0.45, 0.35, 0.22 ][ k ] ) * pale ) as unknown as Vec ), grime: { ...dressed.skin.grime, most: 0.5 }, coats: [ { colour: [ [ 0.06, 0.053, 0.048 ], [ 0.03, 0.028, 0.027 ] ], share, cover, length: 0.15, roughness: 0.94 }, { colour: [ [ 0.33 * pale, 0.25 * pale, 0.15 * pale ], [ 0.27 * pale, 0.2 * pale, 0.115 * pale ] ], share: 0.3, cover: 0.4, length: 0.08, roughness: 0.92 } ] } } as typeof dressed ) ),
 	};
 
 } )();
@@ -306,8 +313,8 @@ const BELL = ( () => {
 		body: { ...CAST, fine: 0.0014, edge: 0.0016, warped: { length: 0.3, high: 0.0012 }, surface: 'bronze', form: { kind: 'joined', soft: 0.006, of: [
 			{ form: { kind: 'turned', hollow: true, line: [ ...sharp( [ 0, R ] ), [ 0.02, R - 0.0005 ], [ 0.05, 0.362 ], [ 0.09, 0.328 ], [ 0.15, 0.288 ], [ 0.23, 0.252 ], [ 0.33, 0.225 ], [ 0.45, 0.207 ], [ 0.55, 0.196 ], [ 0.6, 0.188 ], [ 0.622, 0.172 ], [ 0.634, 0.14 ], [ 0.64, 0.08 ], ...sharp( [ 0.641, 0 ], [ 0.62, 0 ] ), [ 0.612, 0.12 ], [ 0.59, 0.16 ], [ 0.54, 0.174 ], [ 0.33, 0.203 ], [ 0.2, 0.236 ], [ 0.13, 0.264 ], [ 0.08, 0.292 ], [ 0.035, 0.322 ], [ 0.012, 0.346 ] ] }, carved: bands },
 			...loops, { form: { kind: 'limb', line: [ [ 0.62, 0, 0, 0.03 ], [ 0.7, 0, 0, 0.024 ], [ 0.765, 0, 0, 0.026 ] ] } },
-		] }, skin: { ...TARNISH, beds: [ [ 0.07, 0.078, 0.056 ], [ 0.052, 0.054, 0.042 ], [ 0.095, 0.108, 0.078 ] ], drift: [ 0.16, 0.2 ], coats: [ { colour: [ [ 0.15, 0.22, 0.165 ], [ 0.115, 0.17, 0.13 ] ], share: 0.36, cover: 0.55, length: 0.05, streak: 6, gather: [ 0.3, 0.6 ], roughness: 0.92 }, { colour: [ [ 0.085, 0.058, 0.034 ], [ 0.06, 0.042, 0.028 ] ], share: 0.4, cover: 0.6, length: 0.09, streak: 3, roughness: 0.7 } ], roughness: [ 0.62, 0.4 ] },
-		layers: [ { ...GREEN_BRONZE.layers![ 0 ], off: { share: 0.66, flake: 0.02, length: 0.16, ragged: 0.5, rubbed: - 0.6 }, skin: { ...GREEN_BRONZE.layers![ 0 ].skin, beds: [ [ 0.15, 0.1, 0.055 ], [ 0.115, 0.08, 0.047 ], [ 0.19, 0.13, 0.07 ] ], roughness: [ 0.48, 0.3 ] } } ] } as Carved,
+		] }, skin: { ...TARNISH, beds: [ [ 0.074, 0.08, 0.068 ], [ 0.055, 0.052, 0.043 ], [ 0.1, 0.112, 0.097 ] ], drift: [ 0.16, 0.24 ], mottle: [ [ 0.02, 0.16 ], [ 0.004, 0.24 ] ], coats: [ { colour: [ [ 0.15, 0.2, 0.175 ], [ 0.115, 0.155, 0.138 ] ], share: 0.3, cover: 0.45, length: 0.05, streak: 6, gather: [ 0.3, 0.6 ], roughness: 0.92 }, { colour: [ [ 0.085, 0.058, 0.034 ], [ 0.06, 0.042, 0.028 ] ], share: 0.45, cover: 0.55, length: 0.07, streak: 3, roughness: 0.7 }, { colour: [ [ 0.05, 0.036, 0.025 ], [ 0.04, 0.034, 0.026 ] ], share: 0.3, cover: 0.55, length: 0.012, streak: 0.3, roughness: 0.75 } ], roughness: [ 0.62, 0.4 ] },
+		layers: [ { ...GREEN_BRONZE.layers![ 0 ], off: { share: 0.84, flake: 0.012, length: 0.12, ragged: 0.6, rubbed: - 0.7 }, skin: { ...GREEN_BRONZE.layers![ 0 ].skin, beds: [ [ 0.1, 0.07, 0.041 ], [ 0.08, 0.058, 0.036 ], [ 0.125, 0.088, 0.05 ] ], roughness: [ 0.58, 0.3 ] } } ] } as Carved,
 		clapper: smithed( { kind: 'joined', soft: 0.004, of: [ { form: { kind: 'limb', line: [ [ 0.52, 0, 0, 0.012 ], [ 0.3, 0, 0, 0.014 ], [ 0.1, 0, 0, 0.019 ] ] } }, ball( [ 0.055, 0, 0 ], [ 0.12, 0.105, 0.105 ] ), limb( [ [ 0.02, 0, 0, 0.022 ], [ - 0.06, 0, 0, 0.016 ], [ - 0.075, 0, 0, 0.02 ] ] ) ] }, { fine: 0.0014 } ),
 		stock: oak( [ 1.02, 0.22, 0.2 ], { edge: [ 0.004, 0.014 ], checks: { per: 5, long: [ 0.1, 0.7 ], wide: [ 0.0008, 0.004 ], deep: [ 0.2, 0.7 ] }, fine: [ 0.003, 0.0014 ] } ), post: oak( [ 1.12, 0.17, 0.17 ], { edge: [ 0.003, 0.012 ], fine: [ 0.003, 0.0015 ] } ),
 		// a rod bent through a loop of the crown and riveted over a plate on the wood
@@ -354,29 +361,38 @@ const COCK = ( () => {
 		// the spindle, a gilt ball on it, the lead it stands in
 		rod: smithed( { kind: 'turned', line: [ ...sharp( [ 0, 0 ], [ 0, 0.0155 ], [ 0.6, 0.0135 ] ), [ 0.62, 0.006 ], [ 0.625, 0 ] ] }, { fine: 0.0013 } ),
 		orb: { ...CAST, ...weathered, fine: 0.0012, form: { kind: 'turned', line: [ [ - 0.085, 0 ], ...sharp( [ - 0.085, 0.024 ] ), [ - 0.07, 0.0255 ], [ - 0.064, 0.034 ], [ - 0.052, 0.052 ], [ - 0.028, 0.069 ], [ - 0.003, 0.0745 ], ...sharp( [ - 0.003, 0.078 ], [ 0.003, 0.078 ] ), [ 0.003, 0.0745 ], [ 0.028, 0.069 ], [ 0.052, 0.052 ], [ 0.064, 0.034 ], [ 0.07, 0.0255 ], ...sharp( [ 0.085, 0.022 ], [ 0.085, 0 ] ) ] } } as Carved,
-		cap: { ...CAST, ...bright( TONES.lead, { gone: 0.1, rough: 0.6, under: { ...TARNISH, beds: [ [ 0.33, 0.34, 0.345 ], [ 0.27, 0.28, 0.29 ] ], coats: [] } } ), fine: 0.0015, warped: { length: 0.06, high: 0.0015 }, form: { kind: 'turned', line: [ ...sharp( [ 0, 0 ], [ 0, 0.15 ] ), [ 0.006, 0.152 ], [ 0.03, 0.105 ], [ 0.07, 0.062 ], [ 0.12, 0.035 ], ...sharp( [ 0.16, 0.026 ], [ 0.162, 0 ] ) ] } } as Carved,
+		cap: { ...CAST, ...bright( TONES.lead, { gone: 0.45, flake: 0.02, rough: 0.78, under: { ...TARNISH, beds: [ [ 0.25, 0.257, 0.26 ], [ 0.21, 0.217, 0.224 ] ], coats: [] } } ), fine: 0.0015, warped: { length: 0.06, high: 0.0015 }, form: { kind: 'turned', line: [ ...sharp( [ 0, 0 ], [ 0, 0.15 ] ), [ 0.006, 0.152 ], [ 0.03, 0.105 ], [ 0.07, 0.062 ], [ 0.12, 0.035 ], ...sharp( [ 0.16, 0.026 ], [ 0.162, 0 ] ) ] } } as Carved,
 	};
 
 } )();
 
-export const EUROPE_METALS = { materials: MATERIALS, board: BOARD, jamb: oak( [ 0.92, 0.09, 0.16 ], { edge: [ 0.003, 0.01 ] } ), nails: { small: rose( 0.0135 ), middle: rose( 0.019 ), great: rose( 0.05, 0.02 ), stud: rose( 0.03, 0.0125 ) }, hinge: HINGE, pintle: PINTLE, ring: RING, lock: LOCK, grille: GRILLE, port: PORT, cresset: CRESSET, bell: BELL, cock: COCK, mortar: { ...mortar, size: [ 1, 1, 0.16 ] } as typeof mortar };
+export const EUROPE_METALS = { materials: MATERIALS, board: BOARD, jamb: oak( [ 0.92, 0.09, 0.16 ], { edge: [ 0.003, 0.01 ] } ), nails: { small: domed( 0.0135 ), middle: domed( 0.0195 ), round: domed( 0.025 ), great: { ...rose( 0.048, 0.016 ), edge: 0.002 }, stud: { ...rose( 0.029, 0.01 ), edge: 0.0014 } }, hinge: HINGE, pintle: PINTLE, ring: RING, lock: LOCK, grille: GRILLE, port: PORT, cresset: CRESSET, bell: BELL, cock: COCK, mortar: { ...mortar, size: [ 1, 1, 0.16 ] } as typeof mortar };
 
 /** Nails driven in: heads at places of a plane that looks toward z, no two turned alike. */
 function nailed( s: Structure, name: string, n: Carved, at: readonly Point[], [ x, y, z ]: Vec, turn = 0.5 ): void {
 
-	for ( const [ u, v ] of at ) s.place( carved( s, name, n, 5 ), [ x + u + jog( s, 0.0008 ), y + v + jog( s, 0.0008 ), z ], [ 1, jog( s, turn ), jog( s, 0.05 ) ], [ - jog( s, 0.02 ), 1, jog( s, 0.05 ) ], { older: jog( s, 0.15 ) } );
+	for ( const [ u, v ] of at ) {
+
+		const at: Vec = [ x + u + jog( s, 0.0008 ), y + v + jog( s, 0.0008 ), z ], older = jog( s, 0.15 );
+		// (a round head was turned about x, a square one lies in x and y)
+		if ( n.form.kind === 'turned' ) s.place( carved( s, name, n, 5 ), [ at[ 0 ], at[ 1 ], z - 0.002 ], [ jog( s, 0.08 ), jog( s, 0.08 ), 1 ], [ jog( s, 1 ), 1, 0 ], { older } );
+		else s.place( carved( s, name, n, 5 ), at, [ 1, jog( s, turn ), jog( s, 0.05 ) ], [ - jog( s, 0.02 ), 1, jog( s, 0.05 ) ], { older } );
+
+	}
 
 }
 
 export const EUROPE_METAL_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_METALS>>> = {
 	scrollhinge: ( build, { board, jamb, nails, hinge, pintle }, seed ) => {
 
-		const s = build.structure( { age: 0.42, damp: 0.04 }, seed ), high = 0.86, y = 0.44, x = - 0.52;
-		boarded( s, standing( [ 0.055, 0, 0 ] ), 'board', board, { wide: 1.13, long: high, breadth: [ 0.25, 0.31 ], gap: 0.0025, loose: 0.0012, older: 0.08 } );
+		const s = build.structure( { age: 0.64, damp: 0.04 }, seed ), high = 0.86, y = 0.44, x = - 0.52;
+		boarded( s, standing( [ 0.055, 0, BACK ] ), 'board', board, { wide: 1.13, long: high, breadth: [ 0.25, 0.31 ], gap: 0.0025, loose: 0.0012, older: 0.08 } );
 		s.place( timber( s, 'jamb', jamb, 1 ), [ x - 0.07, high / 2, 0.012 ], Y, Z );
 		s.place( carved( s, 'hinge', hinge.strap, 1 ), [ x + 0.012, y, 0.0036 ], X, Y );
 		s.place( carved( s, 'eye', pintle.eye, 1 ), [ x - 0.012, y, 0.0075 ], X, Y );
 		s.place( carved( s, 'pin', pintle.pin, 1 ), [ x - 0.012, y, 0.0075 ], X, Y );
+		// (rows of nails that hold the boards to the bars behind them)
+		for ( const v of [ 0.07, 0.795 ] ) nailed( s, 'round nail', nails.round, Array.from( { length: 9 }, ( _, k ): Point => [ - 0.42 + 0.118 * k + jog( s, 0.006 ), v + jog( s, 0.003 ) ] ), [ 0, 0, 0.001 ] );
 		nailed( s, 'nail', nails.middle, hinge.nails.filter( ( [ , v ] ) => v === 0 ), [ x + 0.012, y, 0.009 ] );
 		nailed( s, 'small nail', nails.small, hinge.nails.filter( ( [ , v ] ) => v !== 0 ), [ x + 0.012, y, 0.0085 ] );
 
@@ -384,7 +400,7 @@ export const EUROPE_METAL_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 	ringhandle: ( build, { board, nails, ring }, seed ) => {
 
 		const s = build.structure( { age: 0.4, damp: 0.03 }, seed ), at: Vec = [ - 0.19, 0.41, 0.002 ], p: Vec = [ 0.225, 0.36, 0.0036 ];
-		boarded( s, standing( [ 0, 0, 0 ] ), 'board', { ...board, size: [ 0.72, 0.034, 0.24 ] }, { wide: 0.92, long: 0.72, breadth: [ 0.26, 0.32 ], gap: 0.0025, loose: 0.001, older: 0.08 } );
+		boarded( s, standing( [ 0, 0, BACK ] ), 'board', { ...board, size: [ 0.72, 0.034, 0.24 ] }, { wide: 0.92, long: 0.72, breadth: [ 0.26, 0.32 ], gap: 0.0025, loose: 0.001, older: 0.08 } );
 		s.place( carved( s, 'lion', ring.lion, 1 ), at, X, Y );
 		// (it hangs in the open jaws and rests on the door)
 		s.place( carved( s, 'held ring', ring.held, 1 ), [ at[ 0 ], at[ 1 ] - 0.0637 - 0.098 * 0.9, 0.118 - 0.098 * 0.43 ], X, [ 0, 0.9, 0.43 ] );
@@ -398,7 +414,7 @@ export const EUROPE_METAL_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 	lockplate: ( build, { board, nails, lock }, seed ) => {
 
 		const s = build.structure( { age: 0.42, damp: 0.03 }, seed ), at: Vec = [ - 0.075, 0.24, 0.002 ], [ u, v ] = lock.at, key: Vec = [ 0.165, 0.315, 0.0115 ];
-		boarded( s, standing( [ 0.01, 0, 0 ] ), 'board', { ...board, size: [ 0.47, 0.034, 0.24 ], fine: [ 0.002, 0.0009 ] }, { wide: 0.62, long: 0.47, breadth: [ 0.27, 0.32 ], gap: 0.0022, loose: 0.0008, older: 0.08 } );
+		boarded( s, standing( [ 0.01, 0, BACK ] ), 'board', { ...board, size: [ 0.47, 0.034, 0.24 ], fine: [ 0.002, 0.0009 ] }, { wide: 0.62, long: 0.47, breadth: [ 0.27, 0.32 ], gap: 0.0022, loose: 0.0008, older: 0.08 } );
 		s.place( carved( s, 'dark', lock.dark, 1 ), [ at[ 0 ] + u, at[ 1 ] + v - 0.01, - 0.0002 ], X, Y );
 		s.place( carved( s, 'lock plate', lock.plate, 1 ), at, X, Y );
 		s.place( carved( s, 'scutcheon', lock.shield, 1 ), [ at[ 0 ] + u, at[ 1 ] + v, 0.0044 ], X, Y );
@@ -463,10 +479,9 @@ export const EUROPE_METAL_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 	},
 	cresset: ( build, { cresset: c, nails, mortar: bed }, seed ) => {
 
-		const s = build.structure( { age: 0.55, damp: 0.04 }, seed ), p = standing(), wide = 1.3, high = 1.25, y = 0.46, z = 0.36, bond = { wide, high, joint: 0.009, loose: [ 0.002, 0.0015, 0.004 ] as const, variants: 8 }, black = ( a: number, b: number ) => b > 0.62 && Math.abs( a ) < 0.12 + 0.26 * ( b - 0.6 );
+		const s = build.structure( { age: 0.55, damp: 0.04 }, seed ), p = standing(), wide = 1.72, high = 1.25, y = 0.46, z = 0.36, bond = { wide, high, joint: 0.009, loose: [ 0.002, 0.0015, 0.004 ] as const, variants: 6 }, smoked = ( a: number, b: number ) => { const far = Math.hypot( a / 0.75, Math.max( 0, 0.95 - b ) ); return far < 0.2 ? 2 : far < 0.42 ? 1 : 0; };
 		bedded( s, p, bed, wide, high, 0.007 );
-		laidInCourses( s, p, 'stone', c.stone, bond, black );
-		laidInCourses( s, p, 'sooty stone', c.sooty, bond, ( a, b ) => ! black( a, b ) );
+		c.stones.forEach( ( n, k ) => laidInCourses( s, p, `stone ${ k }`, n, bond, ( a, b ) => smoked( a, b ) !== k ) );
 		s.place( carved( s, 'wall plate', c.plate, 1 ), [ 0, y, 0.0045 ], X, Y );
 		nailed( s, 'nail', nails.stud, [ [ 0, 0.075 ], [ 0, - 0.285 ], [ 0, - 0.13 ] ], [ 0, y, 0.01 ] );
 		s.place( carved( s, 'arm', c.arm, 1 ), [ 0, y, 0 ], Z, Y );
@@ -477,7 +492,7 @@ export const EUROPE_METAL_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 		c.bands.forEach( ( b, i ) => {
 
 			s.place( carved( s, `band ${ i }`, b.form, 1 ), [ at[ 0 ], at[ 1 ] + 0.012 + b.y, at[ 2 ] ], Y, Z );
-			for ( let k = 0; k < c.ribs; k ++ ) { const a = turn + k / c.ribs * 2 * Math.PI, r = b.r + 0.0022; s.place( carved( s, 'small nail', nails.small, 5 ), [ at[ 0 ] + r * Math.cos( a ), at[ 1 ] + 0.012 + b.y, at[ 2 ] + r * Math.sin( a ) ], [ - Math.sin( a ), jog( s, 0.3 ), Math.cos( a ) ], Y, { size: 0.85 } ); }
+			for ( let k = 0; k < c.ribs; k ++ ) { const a = turn + k / c.ribs * 2 * Math.PI, r = b.r - 0.0002; s.place( carved( s, 'small nail', nails.small, 5 ), [ at[ 0 ] + r * Math.cos( a ), at[ 1 ] + 0.012 + b.y, at[ 2 ] + r * Math.sin( a ) ], [ Math.cos( a ), 0, Math.sin( a ) ], [ jog( s, 1 ), 1, 0 ], { size: 0.85 } ); }
 
 		} );
 		for ( let k = - 2; k <= 2; k ++ ) s.place( carved( s, 'grate', c.grate, 3 ), [ at[ 0 ] + k * 0.034, at[ 1 ] + 0.04, at[ 2 ] ], Z, Y, { size: Math.sqrt( 1 - ( k * 0.034 / 0.105 ) ** 2 ) } );

@@ -3,7 +3,7 @@
 //
 // Sizes are those of the Qing rules and of measured walls: `large` 480 by 240 by 128 mm, the rubbed facing
 // brick 288 by 144 by 64, the "gold" brick of the hall 640 square and 96 thick.
-import type { Block, Carved, Form, PartMaterial, Rgb, Stroke, Vec } from '../../../render/building.ts';
+import type { Block, Carved, Colour, Form, PartMaterial, Stroke, Vec } from '../../../render/building.ts';
 import { beads, disc, fret, growCoat, laid, ring } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, bedded, block, carved, jog, laidInCourses, lying, spot, standing, way } from '../Laying.ts';
@@ -53,7 +53,7 @@ const GOLD_BRICK: Block = {
 	...FITTED, surface: 'oiled', size: [ 0.64, 0.64, 0.09 ], edge: [ 0.0002, 0.0011 ], chips: { per: 1.6, deep: [ 0.0006, 0.006 ], long: [ 3, 8 ], corners: 0.12, corner: [ 0.002, 0.012 ] }, face: { grain: { length: 0.22, high: 0.0007, fall: 0.8, least: 0.004 } }, cracks: { size: 0.4, wide: 0.0007, deep: 0.0012, share: 0.12 },
 	skin: { ...FITTED.skin, beds: [ [ 0.062, 0.062, 0.06 ], [ 0.05, 0.051, 0.051 ], [ 0.076, 0.074, 0.069 ] ], differ: 0.22, drift: [ 0.16, 0.14 ], coats: [], roughness: [ 0.9, 0.5 ] },
 	// (feet have had the oil off every rim: the rims are dull, and a joint is a dark line)
-	fresh: { colour: [ 0.075, 0.073, 0.068 ], share: 0.8 }, layers: [ { thick: 0.00005, off: { share: 0.004, flake: 0.003, length: 0.3, ragged: 0.6, rubbed: 1.5 }, skin: { beds: [ [ 0.05, 0.05, 0.048 ], [ 0.041, 0.042, 0.042 ], [ 0.06, 0.058, 0.054 ] ], band: 40, differ: 0.18, drift: [ 0.2, 0.16 ], mottle: [ [ 0.03, 0.06 ] ], grime: { colour: [ 0.12, 0.1, 0.075 ], most: 0.6, from: 0.1 }, edge: 0.02, top: 0, coats: [ { colour: [ [ 0.13, 0.12, 0.1 ], [ 0.1, 0.09, 0.075 ] ], share: 0.3, cover: 0.24, length: 0.24, roughness: 0.4 } ], roughness: [ 0.17, 0.06 ] } } ], fine: 0.0016,
+	fresh: { colour: [ 0.075, 0.073, 0.068 ], share: 0.8 }, layers: [ { thick: 0.00005, off: { share: 0.001, flake: 0.003, length: 0.012, ragged: 0.6, rubbed: 1.5 }, skin: { beds: [ [ 0.05, 0.05, 0.048 ], [ 0.041, 0.042, 0.042 ], [ 0.06, 0.058, 0.054 ] ], band: 40, differ: 0.18, drift: [ 0.2, 0.16 ], mottle: [ [ 0.03, 0.06 ] ], grime: { colour: [ 0.12, 0.1, 0.075 ], most: 0.6, from: 0.1 }, edge: 0.02, top: 0, coats: [ { colour: [ [ 0.13, 0.12, 0.1 ], [ 0.1, 0.09, 0.075 ] ], share: 0.3, cover: 0.24, length: 0.24, roughness: 0.4 } ], roughness: [ 0.17, 0.06 ] } } ], fine: 0.0016,
 };
 /** Their joints are filled with a paste of oil and lime, black with the oil and level with the floor. */
 const OIL_PASTE: Block = { ...mortar, size: [ 1, 1, 0.06 ], face: { grain: { length: 0.03, high: 0.0002, fall: 0.6, least: 0.002 } }, skin: { ...mortar.skin, beds: [ [ 0.042, 0.04, 0.036 ], [ 0.034, 0.033, 0.03 ] ], coats: [] } };
@@ -61,7 +61,7 @@ const OIL_PASTE: Block = { ...mortar, size: [ 1, 1, 0.06 ], face: { grain: { len
 /** Bricks of the yard: rough, trodden hollow, and moss between them. */
 const YARD: Block = { ...greyBrick, size: [ 0.27, 0.058, 0.13 ], edge: [ 0.002, 0.009 ], chips: { ...greyBrick.chips, per: 14, corners: 0.6, corner: [ 0.003, 0.02 ], broken: 0 }, skin: { ...CITY.skin, beds: greyBrick.skin.beds }, fine: 0.0013 };
 
-const PRESSED = { ...greyTile, marks: [], burnt: { colour: [ 0.1, 0.1, 0.098 ] as Rgb, share: 0.3, shaded: 0.2 }, edge: 0.002, wears: 0.06, warped: { length: 0.16, high: 0.0012 }, chips: { per: 5, deep: [ 0.0006, 0.009 ], long: [ 3, 9 ] }, cracks: { size: 0.12, wide: 0.001, deep: 0.0024, share: 0.2 }, fine: 0.0011 } as const satisfies Omit<Carved, 'form'>;
+const PRESSED = { ...greyTile, marks: [], burnt: { colour: [ 0.1, 0.1, 0.098 ] as Colour, share: 0.3, shaded: 0.2 }, edge: 0.002, wears: 0.06, warped: { length: 0.16, high: 0.0012 }, chips: { per: 5, deep: [ 0.0006, 0.009 ], long: [ 3, 9 ] }, cracks: { size: 0.12, wide: 0.001, deep: 0.0024, share: 0.2 }, fine: 0.0011 } as const satisfies Omit<Carved, 'form'>;
 /** A paving brick of the Tang, trodden for a thousand years. */
 const LOTUS: Carved = { ...PRESSED, form: { kind: 'box', size: [ 0.3, 0.3, 0.056 ] }, carved: [ { on: 'front', of: laid( LOTUS_FLOOR, { size: 0.15 } ) } ], skin: { ...greyTile.skin, beds: [ [ 0.25, 0.235, 0.205 ], [ 0.205, 0.196, 0.178 ], [ 0.3, 0.28, 0.24 ] ], grime: { colour: [ 0.13, 0.105, 0.075 ], most: 0.8, from: 0.05 } } };
 
@@ -100,7 +100,7 @@ const RAFTER: Carved = { ...CARVED_PANEL, chips: { per: 6, deep: [ 0.0005, 0.007
 const FRET_BRICK: Carved = { ...CARVED_PANEL, form: { kind: 'box', size: [ 0.286, 0.062, 0.12 ] }, chips: { per: 4, deep: [ 0.0005, 0.005 ], long: [ 3, 8 ] }, carved: [ { on: 'front', every: 0.0572, of: fret( 0.0511, 0.0032, 0.004 ) } ] };
 
 /** The wall of dragons: a relief cut into tiles while it was soft, each tile glazed in its own colours. */
-const GLAZED_WALL = { across: 4, up: 3, wide: 1.44, high: 0.84, paints: [ { colour: [ 0.016, 0.16, 0.19 ] }, { colour: [ 0.54, 0.25, 0.022 ] }, { colour: [ 0.014, 0.036, 0.19 ] }, { colour: [ 0.6, 0.56, 0.42 ] }, { colour: [ 0.026, 0.155, 0.058 ] }, { colour: [ 0.075, 0.018, 0.045 ] } ] as Array<{ colour: Rgb }> };
+const GLAZED_WALL = { across: 4, up: 3, wide: 1.44, high: 0.84, paints: [ { colour: [ 0.016, 0.16, 0.19 ] }, { colour: [ 0.54, 0.25, 0.022 ] }, { colour: [ 0.014, 0.036, 0.19 ] }, { colour: [ 0.6, 0.56, 0.42 ] }, { colour: [ 0.026, 0.155, 0.058 ] }, { colour: [ 0.075, 0.018, 0.045 ] } ] as Array<{ colour: Colour }> };
 const glazedTile = ( i: number, j: number ): Carved => {
 
 	const { across, up, wide, high, paints } = GLAZED_WALL, w = wide / across, h = high / up;

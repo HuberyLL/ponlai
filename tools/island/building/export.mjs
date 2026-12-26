@@ -12,7 +12,7 @@
 // of those numbers its growing asked for is kept.
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync, writeSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import zlib from 'node:zlib';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
@@ -92,12 +92,24 @@ const grown = join( root, 'render/vegetation/grown' ), built = join( root, 'rend
 const engine = hash( ...[ ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ) ].filter( ( f ) => ! /(Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( read ) ), brush = hash( ...[ join( built, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
 mkdirSync( sheets, { recursive: true } );
 
-/** The text a sample's laying hangs on, in the files its table names: its own piece of them and every other that one names, so that work on one sample leaves the others as they were grown. */
-function layingOf( { from }, name ) {
+/** The file a sample is laid in, and every other of this folder that one takes something from, near or far. */
+const tables = join( root, 'island/building' ), every = readdirSync( tables, { recursive: true } ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( tables, f ) );
+function filesOf( name ) {
 
-	const pieces = from.flatMap( ( f ) => read( join( root, `island/building/${ f }.ts` ) ).split( /\n(?=(?:export )?(?:const|function|interface|type|class) |\t\w+: \( build)/ ) ).map( ( text ) => ( { text, is: /^(?:export )?(?:const|function|interface|type|class) (\w+)|^\t(\w+): \( build/.exec( text )?.slice( 1 ).find( Boolean ) } ) ).filter( ( { is } ) => is );
+	const lays = every.find( ( f ) => read( f ).includes( `\n\t${ name }: ( build` ) ) ?? every.find( ( f ) => read( f ).includes( `\nfunction ${ name }( build` ) );
+	if ( ! lays ) throw new Error( `no file of ${ tables } lays '${ name }'` );
+	// (the list of all the tables takes something from everywhere, and what is laid in it nothing from there)
+	const files = new Set( [ lays ] );
+	for ( const f of files ) if ( basename( f ) !== 'index.ts' ) for ( const [ , to ] of read( f ).matchAll( /from '(\.[^']+\.ts)'/g ) ) if ( every.includes( join( dirname( f ), to ) ) ) files.add( join( dirname( f ), to ) );
+	return [ ...files ];
+
+}
+
+/** The text a sample's laying hangs on: its own piece of those files and every other that one names, so that work on one sample leaves the others as they were grown. */
+function layingOf( name ) {
+
+	const pieces = filesOf( name ).flatMap( ( f ) => read( f ).split( /\n(?=(?:export )?(?:const|function|interface|type|class) |\t\w+: \( build)/ ) ).map( ( text ) => ( { text, is: /^(?:export )?(?:const|function|interface|type|class) (\w+)|^\t(\w+): \( build/.exec( text )?.slice( 1 ).find( Boolean ) } ) ).filter( ( { is } ) => is );
 	const taken = new Set( pieces.filter( ( { is } ) => is === name ) );
-	if ( taken.size === 0 ) throw new Error( `none of ${ from.join( ', ' ) } lays '${ name }'` );
 	for ( const { text } of taken ) for ( const other of pieces ) if ( ! /_SAMPLES$/.test( other.is ) && new RegExp( `\\b${ other.is }\\b` ).test( text ) ) taken.add( other );
 	return [ ...taken ].map( ( { text } ) => text ).join( '\n' );
 
@@ -138,7 +150,7 @@ for ( const want of new Set( args ) ) {
 	const [ key, seed = '1' ] = want.split( ':' ), [ name, variant ] = key.split( '~' ), all = Object.values( TABLES ), table = all.find( ( t ) => name in t.samples ), t0 = performance.now();
 	if ( ! table ) throw new Error( `no sample '${ name }' (${ all.flatMap( ( t ) => Object.keys( t.samples ) ).join( ', ' ) })` );
 	if ( variant && ! variants[ variant ] ) throw new Error( `no variant ${ variant }` );
-	const numbers = variant ? changed( table.numbers, variants[ variant ] ) : table.numbers, made = numbers.materials, code = hash( engine, layingOf( table, name ) ), stampOf = ( reads ) => hash( JSON.stringify( reads.map( ( k ) => numbers[ k ] ) ), code, seed ), materials = Object.fromEntries( Object.entries( made ).map( ( [ k, m ] ) => [ k, m.grain ? { ...m, reach: reachOf( m.grain ) } : m ] ) ), dir = join( out, `${ key }-${ seed }` ), about = join( dir, 'parts.json' );
+	const numbers = variant ? changed( table.numbers, variants[ variant ] ) : table.numbers, made = numbers.materials, code = hash( engine, layingOf( name ) ), stampOf = ( reads ) => hash( JSON.stringify( reads.map( ( k ) => numbers[ k ] ) ), code, seed ), materials = Object.fromEntries( Object.entries( made ).map( ( [ k, m ] ) => [ k, m.grain ? { ...m, reach: reachOf( m.grain ) } : m ] ) ), dir = join( out, `${ key }-${ seed }` ), about = join( dir, 'parts.json' );
 	const painted = Object.fromEntries( Object.entries( materials ).map( ( [ k, m ] ) => [ k, m.kind === 'glass' ? null : m.kind === 'wood' ? [ paint( m.paint ), paint( m.fibre ) ] : paint( m.paint ?? m.grain, m.kind ) ] ) ), before = existsSync( about ) ? JSON.parse( read( about ) ) : null;
 	if ( before?.reads && before.stamp === stampOf( before.reads ) ) {
 

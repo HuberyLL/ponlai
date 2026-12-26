@@ -3,7 +3,7 @@
 //
 // Courses of rammed earth are 60 to 120 mm high and the rammer's prints 40 to 60 mm broad, as dug up at the
 // city walls of Chang'an.
-import type { Block, Cane, Carved, Coat, PartMaterial, Rgb } from '../../../render/building.ts';
+import type { Block, Cane, Carved, Coat, Colour, PartMaterial } from '../../../render/building.ts';
 import { disc, growCoat } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, bedded, block, carved, jog, laidInCourses, lying, spot, standing, timber, woven } from '../Laying.ts';
@@ -24,7 +24,7 @@ const MATERIALS: Record<string, PartMaterial> = {
 	rod: { ...bark, gloss: 0.72, shine: 0.3, ages: [ [ 0.42, 0.31, 0.19 ], [ 0.31, 0.215, 0.13 ], [ 0.215, 0.15, 0.1 ], [ 0.15, 0.108, 0.076 ], [ 0.095, 0.07, 0.052 ], [ 0.03, 0.022, 0.018 ] ] },
 };
 
-const LOESS: readonly Rgb[] = [ [ 0.42, 0.31, 0.2 ], [ 0.36, 0.262, 0.165 ], [ 0.465, 0.355, 0.238 ], [ 0.38, 0.272, 0.168 ] ];
+const LOESS: readonly Colour[] = [ [ 0.42, 0.31, 0.2 ], [ 0.36, 0.262, 0.165 ], [ 0.465, 0.355, 0.238 ], [ 0.38, 0.272, 0.168 ] ];
 /** One course of a rammed wall: beaten hard and smooth at its top, loose and crumbling at its foot, with the pebbles that were in the ground. */
 const COURSE: Carved = {
 	...mudBrick, straw: undefined, form: { kind: 'box', size: [ 1.62, 0.1, 0.2 ] }, edge: 0.0025, wears: 0.09, warped: { length: 0.16, high: 0.0032 }, chips: { per: 9, deep: [ 0.004, 0.022 ], long: [ 2.4, 7 ] },

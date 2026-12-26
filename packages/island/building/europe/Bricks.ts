@@ -13,31 +13,35 @@ const { brick, mortar } = COMMON, clay = COMMON.materials.clay as Mineral;
 
 const MATERIALS: Record<string, PartMaterial> = {
 	// brick high on a wall: little grows on it
-	clay: { ...clay, weathering: { ...clay.weathering, lichen: { ...clay.weathering.lichen, share: 0.12 } } },
+	clay: { ...clay, weathering: { ...clay.weathering, lichen: { ...clay.weathering.lichen, share: 0.02 } } },
 	lime: COMMON.materials.lime, glaze: { ...GLAZE, finish: { shine: 0.7, grain: 0.08 } },
 	// a glaze that feet have walked dull
-	trodden: { ...GLAZE, finish: { shine: 0.55, grain: 0.22 }, weathering: { ...GLAZE.weathering, grime: { colour: [ 0.1, 0.08, 0.055 ], open: 0.1, low: 0.6 }, lichen: { ...GLAZE.weathering.lichen, share: 0 } } },
+	trodden: { ...GLAZE, finish: { shine: 0.42, grain: 0.2 }, weathering: { ...GLAZE.weathering, grime: { colour: [ 0.1, 0.08, 0.055 ], open: 0.1, low: 0.6 }, lichen: { ...GLAZE.weathering.lichen, share: 0 } } },
 	oak: kept( OAK[ 0 ] ), oakEnd: kept( OAK[ 1 ] ),
 };
 
 /** The brick of a northern church, 285 by 140 by 95 mm: clay thrown into a sanded box by hand and struck off, from orange to violet by its place in the kiln. */
 const GOTHIC: Block = {
 	...brick, size: [ 0.285, 0.095, 0.138 ], differ: 0.011, askew: 0.007, bowed: 0.0016, twisted: 0.008, edge: [ 0.0016, 0.0062 ], ragged: { size: 0.006, high: 0.0009 },
-	chips: { per: 6, deep: [ 0.0008, 0.009 ], long: [ 3, 9 ], corners: 0.16, corner: [ 0.002, 0.014 ], broken: 0 }, cracks: { size: 0.09, wide: 0.0011, deep: 0.003, share: 0.22 },
-	face: { grain: { length: 0.06, high: 0.0011, fall: 0.6, least: 0.0014 }, pits: [ { every: 0.016, radius: [ 0.0006, 0.0028 ], deep: 0.7, share: 0.2, crowd: 0.06 } ] },
-	marks: [ { kind: 'folds', on: [ 'sides', 'ends' ], apart: 0.024, long: 0.09, deep: 0.0009, share: 0.26 } ], grit: { every: 0.0017, size: 0.0009, colour: [ 0.42, 0.25, 0.17 ], share: 0.3 },
+	chips: { per: 4, deep: [ 0.0006, 0.0058 ], long: [ 3, 9 ], corners: 0.12, corner: [ 0.002, 0.009 ], broken: 0 }, cracks: { size: 0.09, wide: 0.0011, deep: 0.003, share: 0.22 },
+	face: { grain: { length: 0.06, high: 0.0012, fall: 0.65, least: 0.0014 }, pits: [ { every: 0.016, radius: [ 0.0007, 0.0042 ], deep: 0.8, share: 0.34, crowd: 0.06 } ] },
+	marks: [ { kind: 'folds', on: [ 'sides', 'ends' ], apart: 0.02, long: 0.07, deep: 0.0013, share: 0.42 } ], grit: { every: 0.0017, size: 0.0009, colour: [ 0.42, 0.25, 0.17 ], share: 0.3 },
 	skin: {
-		...brick.skin, beds: [ [ 0.4, 0.125, 0.06 ], [ 0.35, 0.1, 0.052 ], [ 0.44, 0.165, 0.085 ], [ 0.29, 0.085, 0.052 ], [ 0.38, 0.14, 0.085 ], [ 0.42, 0.13, 0.055 ] ], differ: 0.14, drift: [ 0.07, 0.12 ],
+		...brick.skin, beds: [ [ 0.295, 0.092, 0.05 ], [ 0.262, 0.082, 0.047 ], [ 0.32, 0.114, 0.062 ], [ 0.21, 0.07, 0.047 ], [ 0.285, 0.105, 0.064 ], [ 0.305, 0.098, 0.05 ] ], differ: 0.1, drift: [ 0.07, 0.12 ],
 		grime: { colour: [ 0.08, 0.045, 0.034 ], most: 0.7, from: 0.2 }, edge: 0.14,
-		coats: [ { colour: [ [ 0.5, 0.38, 0.3 ], [ 0.6, 0.52, 0.43 ] ], share: 0.12, cover: 0.45, length: 0.06, sharp: 1.6, gather: [ 0.3, 0.8 ], roughness: 0.95 }, { colour: [ [ 0.13, 0.07, 0.055 ], [ 0.09, 0.055, 0.045 ] ], share: 0.22, cover: 0.45, length: 0.08, gather: [ 0.3, 0.6 ], roughness: 0.92 } ],
+		coats: [
+			{ colour: [ [ 0.5, 0.38, 0.3 ], [ 0.6, 0.52, 0.43 ] ], share: 0.08, cover: 0.3, length: 0.06, gather: [ 0.3, 0.8 ], roughness: 0.95 }, { colour: [ [ 0.13, 0.07, 0.055 ], [ 0.09, 0.055, 0.045 ] ], share: 0.34, cover: 0.42, length: 0.08, gather: [ 0.3, 0.6 ], roughness: 0.92 },
+			// (soot smeared over it, and crumbs of yellow marl that were in the clay)
+			{ colour: [ [ 0.16, 0.135, 0.12 ], [ 0.095, 0.085, 0.08 ] ], share: 0.42, cover: 0.45, length: 0.035, hollow: 0.5, gather: [ 0.2, 0.6 ], roughness: 0.93 }, { colour: [ [ 0.5, 0.37, 0.19 ], [ 0.6, 0.5, 0.31 ] ], share: 0.11, cover: 0.75, length: 0.0065, sharp: 2.4, gather: [ 0.05, 0.6 ], roughness: 0.94 },
+		],
 	},
-	burnt: { colour: [ 0.14, 0.05, 0.045 ], share: 0.26, shaded: 0.3 }, fresh: { colour: [ 0.42, 0.14, 0.065 ], share: 0.7 }, fine: 0.0012,
+	burnt: { colour: [ 0.14, 0.05, 0.045 ], share: 0.16, shaded: 0 }, fresh: { colour: [ 0.38, 0.12, 0.058 ], share: 0.7 }, fine: 0.0012,
 };
 const HEADER: Block = { ...GOTHIC, size: [ 0.138, 0.095, 0.2 ] };
 /** black with iron and manganese, green or brown where it ran thin over an edge */
-const BLACK = glazed( [ [ 0.0145, 0.0125, 0.0095 ], [ 0.021, 0.019, 0.011 ], [ 0.012, 0.0125, 0.0105 ], [ 0.026, 0.018, 0.0105 ] ], [ 0.7, 0.7, 0.7 ], [ 3.4, 2.6, 1.6 ], 0.1 );
+const BLACK = glazed( [ [ 0.0145, 0.0125, 0.0095 ], [ 0.021, 0.019, 0.011 ], [ 0.012, 0.0125, 0.0105 ], [ 0.026, 0.018, 0.0105 ] ], [ 0.7, 0.7, 0.7 ], [ 3.4, 2.6, 1.6 ], 0.05 );
 const DIPPED = { surface: BLACK.surface, layers: BLACK.layers, skin: GOTHIC.skin, burnt: undefined, cracks: undefined, grit: undefined, marks: [], face: { grain: { length: 0.05, high: 0.0009, fall: 0.8, least: 0.002 }, pits: [ { every: 0.013, radius: [ 0.0004, 0.0014 ], deep: 0.6, share: 0.2, crowd: 0.05 } ] } } as const;
-const GOTHIC_BED: Block = { ...mortar, size: [ 1, 1, 0.1 ], skin: { ...mortar.skin, beds: [ [ 0.52, 0.46, 0.36 ], [ 0.46, 0.4, 0.31 ], [ 0.57, 0.51, 0.41 ] ], grime: { ...mortar.skin.grime, most: 0.5 } }, face: { grain: { length: 0.04, high: 0.0026, fall: 0.75, least: 0.002 }, pits: [ { every: 0.013, radius: [ 0.0007, 0.0026 ], deep: 0.7, share: 0.3, crowd: 0.05 } ] } };
+const GOTHIC_BED: Block = { ...mortar, size: [ 1, 1, 0.1 ], skin: { ...mortar.skin, beds: [ [ 0.38, 0.345, 0.285 ], [ 0.33, 0.3, 0.245 ], [ 0.43, 0.39, 0.325 ] ], grime: { ...mortar.skin.grime, most: 0.5 } }, face: { grain: { length: 0.04, high: 0.0026, fall: 0.75, least: 0.002 }, pits: [ { every: 0.013, radius: [ 0.0007, 0.0026 ], deep: 0.7, share: 0.3, crowd: 0.05 } ] } };
 /** A course that steps out: a hollow under a round, pressed in a box of that shape. */
 const ROLL: Carved = {
 	...GOTHIC, edge: 0.0028, warped: { length: 0.12, high: 0.0014 }, chips: { per: 3.5, deep: [ 0.0008, 0.008 ], long: [ 3, 9 ] },
@@ -46,10 +50,10 @@ const ROLL: Carved = {
 
 /** The brick between timbers, thin and long: four of its thicknesses with their joints make its length, so that it lies in a herringbone. */
 const SMALL: Block = {
-	...GOTHIC, size: [ 0.224, 0.047, 0.108 ], differ: 0.012, edge: [ 0.0012, 0.005 ], chips: { ...GOTHIC.chips, per: 9, corners: 0.2 },
-	skin: { ...GOTHIC.skin, beds: [ [ 0.36, 0.125, 0.066 ], [ 0.42, 0.175, 0.095 ], [ 0.3, 0.1, 0.06 ], [ 0.4, 0.15, 0.075 ], [ 0.45, 0.22, 0.13 ] ] },
+	...GOTHIC, size: [ 0.224, 0.047, 0.108 ], differ: 0.012, bowed: 0.001, twisted: 0.005, edge: [ 0.0012, 0.004 ], ragged: { size: 0.006, high: 0.0006 }, chips: { ...GOTHIC.chips, per: 5, deep: [ 0.0005, 0.0036 ], corner: [ 0.002, 0.006 ] },
+	skin: { ...GOTHIC.skin, beds: [ [ 0.33, 0.112, 0.06 ], [ 0.37, 0.145, 0.08 ], [ 0.27, 0.09, 0.055 ], [ 0.35, 0.125, 0.066 ], [ 0.38, 0.17, 0.1 ] ] },
 };
-const NOGGING_BED: Block = { ...GOTHIC_BED, skin: { ...GOTHIC_BED.skin, beds: [ [ 0.45, 0.375, 0.265 ], [ 0.4, 0.325, 0.225 ], [ 0.5, 0.42, 0.31 ] ] } };
+const NOGGING_BED: Block = { ...GOTHIC_BED, skin: { ...GOTHIC_BED.skin, beds: [ [ 0.38, 0.325, 0.24 ], [ 0.33, 0.28, 0.2 ], [ 0.42, 0.36, 0.275 ] ] } };
 const POST: Timber = { ...JOINER, wood: 'oak', end: 'oakEnd', stem: { ...GREAT_STEM, radius: 0.24, strays: 0.02, bends: 1.1 }, size: [ 1, 0.15, 0.14 ], heart: { up: [ - 0.05, 0.05 ], across: [ - 0.05, 0.05 ] }, broad: ADZED, narrow: ADZED, bowed: 0.003, wound: 0.008, edge: [ 0.0018, 0.0075 ], checks: { per: 3, long: [ 0.12, 0.8 ], wide: [ 0.0008, 0.0045 ], deep: [ 0.2, 0.8 ] }, fine: [ 0.0028, 0.0013 ] };
 const PEG: Timber = { ...POST, size: [ 0.06, 0.024, 0.024 ], form: { kind: 'turned', straight: true, line: [ [ - 0.03, 0.0115 ], [ - 0.03, 0.0115 ], [ 0.027, 0.0112 ], [ 0.03, 0.0095 ] ] }, broad: { kind: 'split', long: 0.05, wide: 0.004, high: 0.0004 }, checks: { ...POST.checks, per: 0 }, fine: [ 0.0014, 0.0009 ] };
 
@@ -107,8 +111,8 @@ const floorTile = ( of: readonly Stroke[], gone: number ): Carved => {
 	const glaze = glazed( [ [ 0.2, 0.056, 0.022 ], [ 0.235, 0.074, 0.028 ], [ 0.165, 0.046, 0.02 ], [ 0.21, 0.066, 0.022 ] ], [ 0.75, 0.7, 0.65 ], [ 1.15, 1.2, 1.25 ], gone ), layer = glaze.layers![ 0 ], drawing: Carving = { on: 'top', of: laid( [ FIELD, ...of ], { size: TILE_SIDE / 2 } ), paints: TILE_PAINTS, ground: 0 };
 	return {
 		...glaze, surface: 'trodden', marks: [], form: { kind: 'box', size: [ TILE_SIDE, 0.022, TILE_SIDE ] }, carved: [ drawing ], edge: 0.0016, wears: 0.05, warped: { length: 0.05, high: 0.0008 }, chips: { per: 5, deep: [ 0.0005, 0.0055 ], long: [ 3, 8 ] }, cracks: { size: 0.1, wide: 0.0007, deep: 0.0015, share: 0.1 },
-		face: { grain: { length: 0.06, high: 0.0009, fall: 0.7, least: 0.0014 }, pits: [ { every: 0.012, radius: [ 0.0004, 0.0014 ], deep: 0.6, share: 0.2, crowd: 0.05 } ] },
-		skin: { ...GOTHIC.skin, beds: [ [ 0.32, 0.115, 0.06 ], [ 0.28, 0.1, 0.055 ], [ 0.36, 0.14, 0.075 ] ], coats: [], grime: { colour: [ 0.1, 0.07, 0.048 ], most: 0.7, from: 0.1 } }, fresh: { colour: [ 0.36, 0.13, 0.065 ], share: 0.4 },
+		face: { grain: { length: 0.06, high: 0.0005, fall: 0.8, least: 0.0014 }, pits: [ { every: 0.012, radius: [ 0.0004, 0.0014 ], deep: 0.6, share: 0.2, crowd: 0.05 } ] },
+		skin: { ...GOTHIC.skin, beds: [ [ 0.27, 0.088, 0.045 ], [ 0.24, 0.078, 0.042 ], [ 0.3, 0.105, 0.055 ] ], coats: [], grime: { colour: [ 0.1, 0.07, 0.048 ], most: 0.7, from: 0.1 } }, fresh: { colour: [ 0.3, 0.1, 0.05 ], share: 0.4 },
 		layers: [ { ...layer, thick: 0.0002, cracks: { size: 0.014, wide: 0.0002, share: 0.12 }, off: { share: gone, flake: 0.005, length: 0.07, ragged: 0.9, rubbed: 0.9 }, skin: { ...layer.skin, differ: 0.2, drift: [ 0.05, 0.16 ], mottle: [ [ 0.014, 0.1 ], [ 0.004, 0.09 ] ], coats: [ { colour: [ [ 0.2, 0.13, 0.08 ], [ 0.26, 0.18, 0.115 ] ], share: 0.3 + 0.8 * gone, cover: 0.34, length: 0.035, gather: [ 0.2, 0.6 ], roughness: 0.72 } ], roughness: [ 0.2, 0.08 ] } } ],
 		fine: 0.0009,
 	};
@@ -169,7 +173,7 @@ function herringbone( s: Parameters<typeof jog>[ 0 ], p: Plane, n: Block, wide: 
 
 		}
 		const line = left.map( ( [ x1, y1 ] ): Point => [ Math.round( 1e4 * ( ( x1 - a ) * C + ( y1 - b ) * S ) ) / 1e4, Math.round( 1e4 * ( ( y1 - b ) * C - ( x1 - a ) * S ) ) / 1e4 ] ), { size: _size, chips, edge, ...rest } = n;
-		s.place( s.kind( 'cut brick', line.flat(), 2, ( mesh, own ) => growCarved( mesh, { ...rest, chips: { per: 1.6 * chips.per, deep: chips.deep, long: chips.long }, edge: 0.6 * edge[ 1 ], form: { kind: 'sawn', straight: true, line, thick: deep } }, own ) ), at, along, up, older );
+		s.place( s.kind( 'cut brick', line.flat(), 6, ( mesh, own ) => growCarved( mesh, { ...rest, chips: { per: chips.per, deep: chips.deep, long: chips.long }, edge: 0.6 * edge[ 1 ], form: { kind: 'sawn', straight: true, line, thick: deep } }, own ) ), at, along, up, older );
 
 	};
 	for ( let i = - reach; i <= reach; i ++ ) for ( let k = - 4; k <= 4; k ++ ) {
@@ -187,16 +191,16 @@ export const EUROPE_BRICK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 	// two stretchers and a header by turns, each header over the joint of the two stretchers below
 	gothicbrick: ( build, { gothic }, seed ) => {
 
-		const s = build.structure( { age: 0.42, damp: 0.06 }, seed ), p = standing(), { stretcher, header } = gothic, [ long, tall, deep ] = stretcher.size, short = header.size[ 0 ], joint = 0.0135, wide = 1.62, rows = 10, step = tall + joint, period = 2 * long + short + 3 * joint, shaped = 7;
-		bedded( s, p, gothic.bed, wide, rows * step, 0.0045 );
+		const s = build.structure( { age: 0.42, damp: 0.06 }, seed ), p = standing(), { stretcher, header } = gothic, [ long, tall, deep ] = stretcher.size, short = header.size[ 0 ], joint = 0.0135, wide = 1.44, rows = 10, step = tall + joint, period = 2 * long + short + 3 * joint, shaped = 7;
+		bedded( s, p, gothic.bed, wide, rows * step, 0.0062 );
 		for ( let row = 0; row < rows; row ++ ) {
 
 			const b = joint / 2 + row * step;
 			if ( row === shaped ) {
 
-				for ( let i = 0; i < 6; i ++ ) {
+				for ( let i = 0; i < 5; i ++ ) {
 
-					const a = ( i - 2.5 ) * ( long + joint );
+					const a = ( i - 2 ) * ( long + joint );
 					if ( Math.abs( a ) < wide / 2 ) s.place( i % 2 ? carved( s, 'roll', gothic.roll, 4 ) : carved( s, 'glazed roll', gothic.glazedRoll, 4 ), spot( p, a + jog( s, 0.0015 ), b, jog( s, 0.0015 ) ), way( p, 1, jog( s, 0.005 ), jog( s, 0.005 ) ), Y, { older: jog( s, 0.15 ) } );
 
 				}
@@ -204,7 +208,7 @@ export const EUROPE_BRICK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 
 			}
 			const start = - 1.5 * period + ( row % 2 ? period / 2 : 0 ) + 0.1;
-			for ( let k = 0; k < 4; k ++ ) for ( const [ offset, l ] of [ [ 0, long ], [ long + joint, long ], [ 2 * ( long + joint ), short ] ] ) {
+			for ( let k = - 1; k < 4; k ++ ) for ( const [ offset, l ] of [ [ 0, long ], [ long + joint, long ], [ 2 * ( long + joint ), short ] ] ) {
 
 				const a = start + k * period + offset + l / 2, sign = s.rng() < 0.5 ? 1 : - 1;
 				if ( Math.abs( a ) > wide / 2 ) continue;
@@ -222,7 +226,7 @@ export const EUROPE_BRICK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 		for ( const e of [ - 1, 1 ] ) {
 
 			const p: Plane = { ...standing(), at: [ e * side / 2, foot + rail, - 0.008 ] };
-			bedded( s, p, { ...bed, size: [ 1, 1, 0.08 ] }, wide + 0.02, high + 0.02, 0.0045 );
+			bedded( s, p, { ...bed, size: [ 1, 1, 0.08 ] }, wide + 0.02, high + 0.02, 0.0052 );
 			herringbone( s, p, n, wide, high, 0.012 );
 
 		}
@@ -242,7 +246,7 @@ export const EUROPE_BRICK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 	inlaidtiles: ( build, { floor, floorBed }, seed ) => {
 
 		const s = build.structure( { age: 0.35, damp: 0.02 }, seed ), across = 7, up = 6, step = TILE_SIDE + 0.0032, p = lying( [ 0, 0, up * step / 2 ] ), quarter: Array<readonly [ number, number ]> = [ [ 1, 0 ], [ 0, 1 ], [ - 1, 0 ], [ 0, - 1 ] ], strip = [ 'lily', 'lion', 'rose' ] as const;
-		bedded( s, p, floorBed, across * step, up * step, 0.0025 );
+		bedded( s, p, floorBed, across * step, up * step, 0.0046 );
 		for ( let i = 0; i < across; i ++ ) for ( let j = 0; j < up; j ++ ) {
 
 			// (a round's quarter is turned so that its corner meets the other three)

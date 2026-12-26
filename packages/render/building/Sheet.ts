@@ -17,6 +17,8 @@ import { type Face, growSolid } from './Solid.ts';
 export interface Sheet extends Face {
 	/** metres; 0 for paper and cloth */
 	thick: number;
+	/** a face that lies on something, closed behind all the same: its border goes straight back so far, metres, and a plain back shuts it */
+	back?: number;
 	/** how far it is bent, dented and wrinkled off its form: over what length along it and across it, and how high, metres */
 	waves: readonly { long: number; wide: number; high: number }[];
 	/** metres between two points of its mesh along it, where that may be more than across it ( `fine` ) */
@@ -92,6 +94,45 @@ export function growSheet( mesh: GrownMesh, n: Sheet, [ long, wide ]: readonly [
 		if ( sides === 1 ) continue;
 		faces.push( point( a, 1 ), point( b, 1 ), point( c, 1 ), point( d, 1 ) );
 		for ( const [ p, q, x, y ] of [ [ a, b, 0, - 1 ], [ b, c, 1, 0 ], [ c, d, 0, 1 ], [ d, a, - 1, 0 ] ] ) if ( ! there( i + x, j + y ) ) faces.push( point( p, 0 ), point( q, 0 ), point( q, 1 ), point( p, 1 ) );
+
+	}
+	if ( n.back && sides === 1 ) {
+
+		// (the way the whole sheet looks, its border, and the middle of that)
+		const way = [ 0, 0, 0 ], rim: Array<readonly [ number, number ]> = [], middle = [ 0, 0, 0 ];
+		for ( let p = 0; p < look.length; p ++ ) way[ p % 3 ] += look[ p ];
+		const l = Math.hypot( ...way ) || 1, [ X, Y, Z ] = way.map( ( v ) => v / l );
+		for ( let j = 0; j < nv; j ++ ) for ( let i = 0; i < nu; i ++ ) {
+
+			if ( ! there( i, j ) ) continue;
+			const a = i + j * m, b = a + 1, c = b + m, d = a + m;
+			for ( const [ p, q, x, y ] of [ [ a, b, 0, - 1 ], [ b, c, 1, 0 ], [ c, d, 0, 1 ], [ d, a, - 1, 0 ] ] ) if ( ! there( i + x, j + y ) ) rim.push( [ p, q ] );
+
+		}
+		const add = ( x: number, y: number, z: number, nx: number, ny: number, nz: number, p: number ): number => {
+
+			points.push( x, y, z );
+			normals.push( nx, ny, nz );
+			places.push( at[ 2 * p ], at[ 2 * p + 1 ], - 1 );
+			return points.length / 3 - 1;
+
+		}, where = ( p: number, back: number ) => {
+
+			const h = off( at[ 2 * p ], at[ 2 * p + 1 ] ) + n.thick / 2;
+			return [ lies[ 3 * p ] + h * look[ 3 * p ] - back * X, lies[ 3 * p + 1 ] + h * look[ 3 * p + 1 ] - back * Y, lies[ 3 * p + 2 ] + h * look[ 3 * p + 2 ] - back * Z ] as const;
+
+		};
+		for ( const [ p ] of rim ) where( p, n.back ).forEach( ( v, k ) => ( middle[ k ] += v / rim.length ) );
+		const centre = add( middle[ 0 ], middle[ 1 ], middle[ 2 ], - X, - Y, - Z, rim[ 0 ][ 0 ] );
+		for ( const [ p, q ] of rim ) {
+
+			// (square to the edge and to the way the sheet looks, outward)
+			const a = where( p, 0 ), b = where( q, 0 ), c = where( q, n.back ), d = where( p, n.back ), ex = b[ 0 ] - a[ 0 ], ey = b[ 1 ] - a[ 1 ], ez = b[ 2 ] - a[ 2 ];
+			const x = ez * Y - ey * Z, y = ex * Z - ez * X, z = ey * X - ex * Y, e = Math.hypot( x, y, z ) || 1;
+			faces.push( add( ...a, x / e, y / e, z / e, p ), add( ...b, x / e, y / e, z / e, q ), add( ...c, x / e, y / e, z / e, q ), add( ...d, x / e, y / e, z / e, p ) );
+			faces.push( add( ...d, - X, - Y, - Z, p ), add( ...c, - X, - Y, - Z, q ), centre, centre );
+
+		}
 
 	}
 	const net: Net = { points: Float64Array.from( points ), normals: Float64Array.from( normals ), faces: Uint32Array.from( faces ) };

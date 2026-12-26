@@ -200,7 +200,23 @@ function smoothed( line: Limb[ 'line' ] ): Limb[ 'line' ] {
 
 }
 
-const boxOf = ( line: readonly Point[] ): [ Point, Point ] => [ [ Math.min( ...line.map( ( p ) => p[ 0 ] ) ), Math.min( ...line.map( ( p ) => p[ 1 ] ) ) ], [ Math.max( ...line.map( ( p ) => p[ 0 ] ) ), Math.max( ...line.map( ( p ) => p[ 1 ] ) ) ] ];
+/** The box round an outline: round its points, and where the curve through them swings out beyond that, round the curve. */
+function boxOf( line: readonly Point[], { low, step, nx, ny, outside }: Drawn ): [ Point, Point ] {
+
+	const box = [ Infinity, Infinity, - Infinity, - Infinity ], curve = [ Infinity, Infinity, - Infinity, - Infinity ], take = ( to: number[], x: number, y: number ) => {
+
+		to[ 0 ] = Math.min( to[ 0 ], x );
+		to[ 1 ] = Math.min( to[ 1 ], y );
+		to[ 2 ] = Math.max( to[ 2 ], x );
+		to[ 3 ] = Math.max( to[ 3 ], y );
+
+	};
+	for ( const [ x, y ] of line ) take( box, x, y );
+	for ( let p = 0; p < nx * ny; p ++ ) if ( outside[ p ] < 0 ) take( curve, low[ 0 ] + p % nx * step, low[ 1 ] + Math.floor( p / nx ) * step );
+	const [ a, b, c, d ] = box.map( ( v, k ) => Math.abs( curve[ k ] ) < Infinity && ( k < 2 ? v - curve[ k ] : curve[ k ] - v ) > 0.0025 ? curve[ k ] : v );
+	return [ [ a, b ], [ c, d ] ];
+
+}
 
 /** A form with nothing on it. `edge`: how far an edge between two of its faces is rounded, metres. */
 function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
@@ -236,8 +252,9 @@ function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
 			const { flat = 1 } = n, line = smoothed( n.line ), low: Vec = [ Infinity, Infinity, Infinity ], high: Vec = [ - Infinity, - Infinity, - Infinity ];
 			for ( const p of line ) for ( let a = 0; a < 3; a ++ ) {
 
-				low[ a ] = Math.min( low[ a ], p[ a ] - p[ 3 ] );
-				high[ a ] = Math.max( high[ a ], p[ a ] + p[ 3 ] );
+				const r = p[ 3 ] * ( a === 2 ? Math.max( 1, flat ) : 1 );
+				low[ a ] = Math.min( low[ a ], p[ a ] - r );
+				high[ a ] = Math.max( high[ a ], p[ a ] + r );
 
 			}
 			return { low, high, at: plainAt, far: ( x, y, z ) => {
@@ -256,7 +273,7 @@ function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
 		}
 		case 'sawn': {
 
-			const out = outlineOf( n.line, step, n.straight ), holes = ( n.holes ?? [] ).map( ( h ) => outlineOf( h, step, n.straight ) ), half = n.thick / 2, [ l, h ] = boxOf( n.line );
+			const out = outlineOf( n.line, step, n.straight ), holes = ( n.holes ?? [] ).map( ( h ) => outlineOf( h, step, n.straight ) ), half = n.thick / 2, [ l, h ] = boxOf( n.line, out );
 			return { low: [ l[ 0 ], l[ 1 ], - half ], high: [ h[ 0 ], h[ 1 ], half ], at: plainAt, far: ( x, y, z ) => {
 
 				let d = readFrom( out, out.outside, x, y );
@@ -274,13 +291,13 @@ function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
 		}
 		case 'run': {
 
-			const out = outlineOf( n.line, step, n.straight ), half = n.long / 2, [ l, h ] = boxOf( n.line );
+			const out = outlineOf( n.line, step, n.straight ), half = n.long / 2, [ l, h ] = boxOf( n.line, out );
 			return { low: [ - half, l[ 1 ], l[ 0 ] ], high: [ half, h[ 1 ], h[ 0 ] ], at: plainAt, far: ( x, y, z ) => smax( readFrom( out, out.outside, z, y ), Math.abs( x ) - half, k ) };
 
 		}
 		case 'turned': {
 
-			const shut = n.arc !== undefined || n.hollow, line = shut ? n.line : [ ...n.line, ...[ ...n.line ].reverse().map( ( [ x, r ] ): Point => [ x, - r ] ) ], out = outlineOf( line, step, n.straight ), [ l, h ] = boxOf( n.line ), R = h[ 1 ], { ribs, arc } = n;
+			const shut = n.arc !== undefined || n.hollow, line = shut ? n.line : [ ...n.line, ...[ ...n.line ].reverse().map( ( [ x, r ] ): Point => [ x, - r ] ) ], out = outlineOf( line, step, n.straight ), [ l, h ] = boxOf( n.line, out ), R = h[ 1 ], { ribs, arc } = n;
 			const mid = arc === undefined ? R : ( l[ 1 ] + R ) / 2, half = arc === undefined ? 0 : arc / 2, wide = half && half < Math.PI / 2 ? R * Math.sin( half ) : R, down = half ? Math.min( R, l[ 1 ] ) * Math.cos( Math.min( Math.PI, half ) ) : - R;
 			return {
 				low: [ l[ 0 ], half ? down : - R, - wide ], high: [ h[ 0 ], R, wide ], round: arc === undefined ? R : undefined,

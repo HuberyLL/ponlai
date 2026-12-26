@@ -5,7 +5,7 @@
 // Sizes are those measured on churches and castles of 1150 to 1450: courses of 200 to 350, joints of 5 to 10,
 // voussoirs 300 high in two orders, mullions near 100 broad, risers of 180. Whatever is modelled stands
 // upright as it stands in the wall, so that rain and soot find the sides they find there.
-import type { Block, Carved, Form, PartMaterial, Placed, Point, Rgb, Stroke, Structure, Vec } from '../../../render/building.ts';
+import type { Block, Carved, Colour, Form, PartMaterial, Placed, Point, Stroke, Structure, Vec } from '../../../render/building.ts';
 import { arc, disc, laid, ringed } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, standing, way } from '../Laying.ts';
@@ -29,23 +29,25 @@ const MATERIALS: Record<string, PartMaterial> = {
 // ---- how the stones look
 
 /** what soot, rain and time have left: a black crust where no rain comes, a grey wash that runs down, lichens on what looks up */
-const crust = ( share: number ): Coats[ number ] => ( { colour: [ [ 0.135, 0.125, 0.108 ], [ 0.06, 0.056, 0.05 ] ], share, cover: 0.78, length: 0.16, streak: 2.2, gather: [ 0.5, 0.6 ], up: - 0.5, hollow: 0.85, roughness: 0.94 } );
+const crust = ( share: number ): Coats[ number ] => ( { colour: [ [ 0.135, 0.125, 0.108 ], [ 0.06, 0.056, 0.05 ] ], share, cover: 0.6, length: 0.12, streak: 3.4, gather: [ 0.6, 0.6 ], up: - 0.5, hollow: 0.85, roughness: 0.94 } );
 const greyed = ( share: number ): Coats[ number ] => ( { colour: [ [ 0.3, 0.28, 0.235 ], [ 0.2, 0.19, 0.165 ] ], share, cover: 0.42, length: 0.22, streak: 3, gather: [ 0.7, 0.5 ], roughness: 0.93 } );
+/** black specks of algae where the grain holds the wet */
+const speckled = ( share: number ): Coats[ number ] => ( { colour: [ [ 0.2, 0.185, 0.155 ], [ 0.12, 0.112, 0.095 ] ], share, cover: 0.4, length: 0.011, sharp: 1.8, gather: [ 0.16, 0.9 ], hollow: 0.3, roughness: 0.95 } );
 const lichens = ( share: number ): Coats => [
 	{ colour: [ [ 0.52, 0.5, 0.42 ], [ 0.6, 0.585, 0.5 ] ], share, cover: 0.62, length: 0.022, sharp: 2.4, gather: [ 0.2, 0.9 ], up: 0.55, hollow: - 0.3, roughness: 0.96 },
 	{ colour: [ [ 0.44, 0.33, 0.12 ], [ 0.5, 0.36, 0.1 ] ], share: 0.55 * share, cover: 0.6, length: 0.016, sharp: 2.6, gather: [ 0.25, 0.9 ], up: 0.7, roughness: 0.96 },
 ];
 const LIMESTONE: Skin = {
-	beds: [ [ 0.5, 0.435, 0.325 ], [ 0.455, 0.4, 0.305 ], [ 0.545, 0.475, 0.36 ], [ 0.47, 0.395, 0.28 ], [ 0.43, 0.39, 0.31 ] ], band: 0.32, differ: 0.09, drift: [ 0.2, 0.09 ], mottle: [ [ 0.05, 0.05 ], [ 0.012, 0.05 ], [ 0.004, 0.05 ] ],
-	iron: { colour: [ 0.42, 0.29, 0.15 ], share: 0.16, length: 0.16 }, grime: { colour: [ 0.1, 0.088, 0.068 ], most: 0.7, from: 0.12 }, edge: 0.13, top: 0.05, coats: [ greyed( 0.32 ), crust( 0.22 ), ...lichens( 0.12 ) ], roughness: [ 0.88, 0.35 ],
+	beds: [ [ 0.5, 0.435, 0.325 ], [ 0.43, 0.385, 0.305 ], [ 0.55, 0.485, 0.375 ], [ 0.47, 0.375, 0.25 ], [ 0.4, 0.37, 0.31 ] ], band: 0.32, differ: 0.15, drift: [ 0.2, 0.09 ], mottle: [ [ 0.05, 0.05 ], [ 0.012, 0.05 ], [ 0.004, 0.05 ] ],
+	iron: { colour: [ 0.42, 0.29, 0.15 ], share: 0.16, length: 0.16 }, grime: { colour: [ 0.1, 0.088, 0.068 ], most: 0.7, from: 0.12 }, edge: 0.13, top: 0.05, coats: [ greyed( 0.32 ), crust( 0.13 ), speckled( 0.3 ), ...lichens( 0.12 ) ], roughness: [ 0.88, 0.35 ],
 };
 /** the same under a roof: dust in the hollows and candle smoke, no rain and no lichen */
 const INDOORS: Skin = { ...LIMESTONE, beds: [ [ 0.54, 0.475, 0.365 ], [ 0.5, 0.44, 0.34 ], [ 0.58, 0.515, 0.4 ], [ 0.52, 0.45, 0.33 ] ], grime: { colour: [ 0.17, 0.145, 0.11 ], most: 0.6, from: 0.12 }, coats: [ { colour: [ [ 0.36, 0.32, 0.25 ], [ 0.27, 0.24, 0.19 ] ], share: 0.3, cover: 0.4, length: 0.2, hollow: 0.4, roughness: 0.92 } ] };
 
-const PLAIN_FACE: Carved[ 'face' ] = { grain: { length: 0.06, high: 0.0009, fall: 0.75, least: 0.002 }, pits: [ { every: 0.022, radius: [ 0.0008, 0.0036 ], deep: 0.6, share: 0.22, crowd: 0.1 } ] };
+const PLAIN_FACE: Carved[ 'face' ] = { grain: { length: 0.045, high: 0.00055, fall: 0.85, least: 0.0015 }, pits: [ { every: 0.022, radius: [ 0.0008, 0.0036 ], deep: 0.6, share: 0.22, crowd: 0.1 } ] };
 /** What was worked with the chisel and has stood for some hundred years: its edges gone round, small pieces lost. */
 const CUT = {
-	surface: 'limestone', edge: 0.0032, warped: { length: 0.12, high: 0.0014 }, wears: 0.09, chips: { per: 1.8, deep: [ 0.0008, 0.011 ], long: [ 3, 8 ] }, cracks: { size: 0.4, wide: 0.0008, deep: 0.003, share: 0.08 }, fine: 0.0016,
+	surface: 'limestone', edge: 0.0032, warped: { length: 0.16, high: 0.0009 }, wears: 0.09, chips: { per: 1.8, deep: [ 0.0008, 0.011 ], long: [ 3, 8 ] }, cracks: { size: 0.4, wide: 0.0008, deep: 0.003, share: 0.08 }, fine: 0.0016,
 	face: PLAIN_FACE, torn: { grain: { length: 0.012, high: 0.0009, fall: 0.6, least: 0.002 } }, marks: [], skin: LIMESTONE, fresh: { colour: [ 0.6, 0.53, 0.41 ], share: 0.45 },
 } as const satisfies Omit<Carved, 'form'>;
 /** the rows of the axe: slanting strokes side by side, all one way over a stone */
@@ -184,7 +186,7 @@ function walled( s: Structure, p: Plane, name: string, { ashlar, squared }: { as
 		last = ends.slice( 1, - 1 );
 		for ( let i = 0; i + 1 < ends.length; i ++ ) {
 
-			const x0 = ends[ i ] + joint / 2, x1 = ends[ i + 1 ] - joint / 2, l = Math.round( ( x1 - x0 ) * 1e4 ) / 1e4, x = ( x0 + x1 ) / 2, h = tall - joint, up = y + tall / 2, angle = 0.62 + 0.36 * s.rng(), own = skin?.( x, up ), marks = AXED( angle );
+			const x0 = ends[ i ] + joint / 2, x1 = ends[ i + 1 ] - joint / 2, l = Math.round( ( x1 - x0 ) * 1e4 ) / 1e4, x = ( x0 + x1 ) / 2, h = tall - joint, up = y + tall / 2, angle = 0.62 + 0.36 * s.rng(), own = skin?.( x, up ), marks = AXED( angle, 0.00025 + 0.0006 * s.rng() );
 			const grid = list( 9, ( a ) => list( 9, ( b ): boolean => cut?.( x0 + l * a / 8, y + tall * b / 8 ) ?? false ) ).flat(), mark = marked[ `${ row } ${ i }` ];
 			if ( grid.every( ( g ) => g ) ) continue;
 			const place = spot( p, x, up, - deep / 2 + jog( s, 0.0016 ) ), along = way( p, 1, jog( s, 0.002 ), jog( s, 0.003 ) ), high = way( p, jog( s, 0.002 ), 1, jog( s, 0.003 ) ), older = { older: jog( s, 0.18 ) };
@@ -240,7 +242,7 @@ function arched( s: Structure, name: string, n: Omit<Carved, 'form'>, section: r
 function jambs( s: Structure, name: string, n: Omit<Carved, 'form'>, section: readonly Point[], { half, out, foot, z = 0 }: { half: number; out: number; foot: number; z?: number } ): void {
 
 	// ( laid along x with y outward: on the right side that way is down, on the left up )
-	for ( const e of [ - 1, 1 ] ) s.place( carved( s, `${ name } jamb`, { ...n, form: { kind: 'run', long: foot - 0.003, line: section.map( ( [ a, b ] ): Point => [ - e * a, b ] ) } }, 1 ), [ e * ( half + out ), foot / 2, z ], [ 0, 1, 0 ], [ e, 0, 0 ], { older: jog( s, 0.1 ) } );
+	for ( const e of [ - 1, 1 ] ) s.place( carved( s, `${ name } jamb ${ e }`, { ...n, form: { kind: 'run', long: foot - 0.003, line: e > 0 ? section.map( ( [ a, b ] ): Point => [ - a, b ] ).reverse() : section } }, 1 ), [ e * ( half + out ), foot / 2, z ], [ 0, 1, 0 ], [ e, 0, 0 ], { older: jog( s, 0.1 ) } );
 
 }
 
@@ -249,27 +251,25 @@ function jambs( s: Structure, name: string, n: Omit<Carved, 'form'>, section: re
 /** A leaf of the carvers of 1200: a ribbed stalk that rises from the foot, stands off the bell and breaks over into three round lobes. It stands on 0, rises along y and comes forward along z; about 1 high. */
 function stiffLeaf( { over = 0.42, broad = 1 } = {} ): Placed[] {
 
-	// (a lobe is a hollow blade with a raised rim and a rib down its middle)
-	const half: Point[] = [ [ 0.05, 0 ], [ 0.085, 0.07 ], [ 0.135, 0.17 ], [ 0.14, 0.26 ], [ 0.095, 0.34 ] ], blade: Point[] = [ ...half, [ 0, 0.375 ], ...[ ...half ].reverse().map( ( [ x, y ] ): Point => [ - x, y ] ) ];
-	const lobe = ( spin: number, size: number, tilt: number ): Placed => ( { form: { kind: 'sawn', thick: 0.034, line: blade.map( ( [ x, y ] ): Point => [ x * size * broad, y * size ] ) }, turn: [ tilt, 0, spin ], soft: 0.025, carved: [ { on: 'front', of: laid( [ { line: blade, filled: true, high: 0.042, over: 0.12, swell: 'dish' }, { line: [ [ 0, - 0.02 ], [ 0, 0.16 ], [ 0, 0.31 ] ], wide: [ 0.034, 0.028, 0.01 ], high: 0.03, on: true } ], { size } ) } ] } );
+	// (five fingers fan out over the top and tuck in below: the rim is scalloped, the folds run together)
+	const finger = ( k: number ): Placed => { const a = 0.5 * k, far = Math.cos( a ), x = broad * Math.sin( 1.25 * a ); return limb( [ [ 0.03 * k * broad, 1.0, over - 0.06, 0.045 ], [ 0.13 * x, 1.0 - 0.02 * k * k, over + 0.09 * far, 0.056 ], [ 0.23 * x, 0.88 - 0.005 * k * k, over + 0.17 * far, 0.062 ], [ 0.235 * x, 0.74 + 0.028 * k * k, over + 0.15 * far, 0.058 ], [ 0.17 * x, 0.655 + 0.035 * k * k, over + 0.06 * far, 0.036 ] ], { soft: 0.01 } ); };
 	return [
-		// the stalk, a rib to each side of a groove
-		...both( ( e ) => [ limb( [ [ e * 0.05 * broad, 0, 0.02, 0.04 ], [ e * 0.045 * broad, 0.35, 0.045, 0.04 ], [ e * 0.045 * broad, 0.66, 0.12, 0.042 ], [ e * 0.045 * broad, 0.86, 0.5 * over, 0.045 ], [ e * 0.03 * broad, 0.93, 0.95 * over, 0.04 ] ], { soft: 0.012 } ) ] ),
-		// the head breaks over: one blade hangs forward, two spread to the sides
-		group( [ lobe( 0, 1.12, 0.3 ), lobe( 1.15, 1, - 0.05 ), lobe( - 1.15, 1, - 0.05 ), ball( [ 0, 0.02, - 0.01 ], [ 0.17 * broad, 0.17, 0.1 ], { soft: 0.02 } ) ], [ 0, 0.93, over - 0.02 ], [ 2.62, 0, 0 ], { flip: true, soft: 0.02 }, 0.012 ),
+		// the stalk, broad and hollow between two raised edges, leaves the bell
+		...both( ( e ) => [ limb( [ [ e * 0.075 * broad, 0, 0.0, 0.04 ], [ e * 0.07 * broad, 0.35, 0.03, 0.042 ], [ e * 0.06 * broad, 0.64, 0.12, 0.05 ], [ e * 0.05 * broad, 0.86, 0.6 * over, 0.055 ], [ e * 0.035 * broad, 0.98, over, 0.05 ] ], { soft: 0.02 } ) ] ), limb( [ [ 0, 0, - 0.03, 0.05 ], [ 0, 0.4, 0.0, 0.05 ], [ 0, 0.64, 0.085, 0.055 ], [ 0, 0.9, 0.6 * over, 0.06 ] ], { soft: 0.02 } ),
+		// it rolls over into a bud
+		ball( [ 0, 0.85, over + 0.02 ], [ 0.39 * broad, 0.34, 0.32 ], { soft: 0.012 } ), ...[ - 1.7, - 0.85, 0, 0.85, 1.7 ].map( finger ),
 	];
 
 }
 /** A crocket: the bud that climbs the edge of a gable or a spire. It stands off along z from 0, rises, and rolls over with its lobes hanging; it reaches about 1 out. */
 const CROCKET: readonly Placed[] = [
-	limb( [ [ 0, - 0.42, - 0.12, 0.13 ], [ 0, - 0.18, 0.16, 0.13 ], [ 0, 0.16, 0.38, 0.13 ], [ 0, 0.4, 0.56, 0.14 ] ], { soft: 0.08 } ),
-	ball( [ 0, 0.42, 0.62 ], [ 0.58, 0.36, 0.56 ], { soft: 0.06 } ),
-	ball( [ 0, 0.2, 0.86 ], [ 0.34, 0.46, 0.28 ], { soft: 0.04, turn: [ 0.35, 0, 0 ], carved: [ { on: 'front', of: [ { line: [ [ 0, 0.2 ], [ 0, - 0.16 ] ], wide: [ 0.05, 0.03 ], high: 0.05, cut: true, swell: 'crest' } ] } ] } ),
+	limb( [ [ 0, - 0.62, - 0.14, 0.12 ], [ 0, - 0.3, 0.04, 0.2 ], [ 0, 0.02, 0.24, 0.22 ], [ 0, 0.28, 0.46, 0.21 ], [ 0, 0.34, 0.68, 0.18 ], [ 0, 0.22, 0.84, 0.15 ], [ 0, 0.1, 0.84, 0.1 ] ], { soft: 0.05 } ),
 	...both( ( e ) => [
-		ball( [ e * 0.3, 0.27, 0.66 ], [ 0.3, 0.44, 0.36 ], { soft: 0.04, turn: [ 0, e * 0.7, e * 0.35 ], carved: [ { on: 'front', of: [ { line: [ [ 0, 0.18 ], [ 0, - 0.14 ] ], wide: [ 0.045, 0.025 ], high: 0.045, cut: true, swell: 'crest' } ] } ] } ),
-		ball( [ e * 0.24, 0.3, 0.36 ], [ 0.26, 0.34, 0.3 ], { soft: 0.05, turn: [ 0, e * 1.1, e * 0.4 ] } ),
+		limb( [ [ e * 0.06, 0.12, 0.34, 0.15 ], [ e * 0.27, 0.27, 0.5, 0.17 ], [ e * 0.4, 0.18, 0.6, 0.15 ], [ e * 0.4, 0.05, 0.6, 0.09 ] ], { soft: 0.03 } ),
+		limb( [ [ e * 0.05, - 0.26, 0.08, 0.13 ], [ e * 0.24, - 0.14, 0.2, 0.15 ], [ e * 0.33, - 0.24, 0.28, 0.12 ], [ e * 0.31, - 0.34, 0.28, 0.07 ] ], { soft: 0.03 } ),
+		limb( [ [ e * 0.12, 0.14, 0.52, 0.03 ], [ e * 0.17, 0.4, 0.74, 0.035 ], [ e * 0.15, 0.14, 0.98, 0.028 ] ], { less: true, soft: 0.03 } ),
 	] ),
-	limb( [ [ 0, 0.6, 0.86, 0.045 ], [ 0, 0.64, 0.6, 0.05 ], [ 0, 0.5, 0.36, 0.045 ] ], { less: true, soft: 0.05 } ),
+	limb( [ [ 0, - 0.12, 0.45, 0.026 ], [ 0, 0.55, 0.6, 0.03 ], [ 0, 0.5, 0.86, 0.03 ], [ 0, 0.14, 1.01, 0.022 ] ], { less: true, soft: 0.03 } ),
 ];
 
 /** A leaf of the wood by the church, maple or oak, seen from its face: lobed, its veins cut in. It leaves ( 0, 0 ) along y and is about 1 long. */
@@ -302,7 +302,7 @@ const PIER = ( () => {
 				upright( [ ...sharp( [ 0, 0 ], [ 0, r + 0.001 ] ), [ 0.003, r + 0.013 * k ], [ 0.014, r + 0.019 * k ], [ 0.025, r + 0.013 * k ], ...sharp( [ 0.029, r + 0.002 ] ), [ 0.08, r + 0.003 ], [ 0.15, r + 0.01 ], [ 0.21, r + 0.026 * k ], [ 0.25, r + 0.045 * k ], ...sharp( [ bell, r + 0.06 * k ], [ bell, 0 ] ) ], at ),
 				upright( [ ...sharp( [ bell - 0.004, 0 ], [ bell - 0.004, R - 0.024 ] ), [ bell + 0.004, R - 0.012 ], [ bell + 0.013, R - 0.012 ], ...sharp( [ bell + 0.022, R - 0.024 ] ), [ bell + 0.032, R - 0.028 ], [ bell + 0.045, R - 0.02 ], ...sharp( [ bell + 0.053, R - 0.006 ] ), [ bell + 0.06, R + 0.003 ], [ bell + 0.075, R + 0.008 ], [ bell + 0.09, R + 0.003 ], ...sharp( [ bell + 0.098, R - 0.008 ], [ high, R - 0.008 ], [ high, 0 ] ) ], at, { soft: 0.001 } ),
 				// leaves: those before the shaft, then between them others that reach higher
-				...( big ? [ [ - 0.98, 0.165, 1.05 ], [ 0, 0.168, 1.05 ], [ 0.98, 0.163, 1.05 ], [ - 1.45, 0.232, 0.95 ], [ - 0.49, 0.236, 0.98 ], [ 0.49, 0.233, 0.98 ], [ 1.45, 0.235, 0.95 ] ] : [ [ 0, 0.17, 1 ], [ - 0.5, 0.232, 0.8 ], [ 0.5, 0.236, 0.8 ] ] ).map( ( [ t, size, broad ], i ): Placed => { const b = a + t; return group( sized( stiffLeaf( { over: i > ( big ? 2 : 0 ) ? 0.34 : 0.32, broad } ), size ), [ at[ 0 ] + ( r - 0.003 ) * Math.sin( b ), 0.03, at[ 2 ] + ( r - 0.003 ) * Math.cos( b ) ], [ 0, b, 0 ], { soft: 0.004 } ); } ),
+				...( big ? [ [ - 0.98, 0.165, 1.05 ], [ 0, 0.168, 1.05 ], [ 0.98, 0.163, 1.05 ], [ - 1.45, 0.232, 0.95 ], [ - 0.49, 0.236, 0.98 ], [ 0.49, 0.233, 0.98 ], [ 1.45, 0.235, 0.95 ] ] : [ [ 0, 0.17, 1 ], [ - 0.5, 0.232, 0.8 ], [ 0.5, 0.236, 0.8 ] ] ).map( ( [ t, size, broad ], i ): Placed => { const b = a + t; return group( sized( stiffLeaf( { over: i > ( big ? 2 : 0 ) ? 0.34 : 0.32, broad } ), size ), [ at[ 0 ] + ( r + 0.006 ) * Math.sin( b ), 0.03, at[ 2 ] + ( r + 0.006 ) * Math.cos( b ) ], [ 0, b, 0 ], { soft: 0.004 } ); } ),
 			];
 
 		} ),
@@ -317,7 +317,7 @@ const PIER = ( () => {
 	];
 	const n = { ...CUT, skin: INDOORS, warped: { length: 0.12, high: 0.0009 }, edge: 0.0018, chips: { per: 1.1, deep: [ 0.0006, 0.007 ], long: [ 3, 8 ] } } as const;
 	return {
-		high, foot: { ...n, chips: { per: 3, deep: [ 0.0008, 0.012 ], long: [ 3, 8 ] }, form: { kind: 'joined', of: foot } }, drums: [ 0.29, 0.21 ].map( ( long ) => ( { ...n, form: { kind: 'joined', soft: 0.0006, of: round( long ) } } ) ), head: { ...n, fine: 0.0014, form: { kind: 'joined', soft: 0.0008, of: head } },
+		high, foot: { ...n, chips: { per: 3, deep: [ 0.0008, 0.012 ], long: [ 3, 8 ] }, form: { kind: 'joined', of: foot } }, drums: [ 0.29, 0.21 ].map( ( long ) => ( { ...n, form: { kind: 'joined', soft: 0.0006, of: round( long ) } } ) ), head: { ...n, edge: 0.0018, fine: 0.0014, form: { kind: 'joined', soft: 0.0008, of: head } },
 	} as { high: number; foot: Carved; drums: Carved[]; head: Carved };
 
 } )();
@@ -361,7 +361,7 @@ const PINNACLE: Carved = ( () => {
 	const side = ( k: number ): Placed => group( [
 		{ form: { kind: 'sawn', straight: true, thick: 0.05, line: [ [ - 0.145, gable - 0.02 ], [ 0.145, gable - 0.02 ], [ 0.145, gable ], [ 0, gable + 0.29 ], [ - 0.145, gable ] ] }, at: [ 0, 0, h - 0.012 ], carved: [ { on: 'front', of: laid( clover, { at: [ 0, gable + 0.075 ], size: 1.05 } ) } ] },
 		// (a moulding climbs its two slopes; buds on that, a flower at the top)
-		...both( ( e ) => [ limb( [ [ e * 0.158, gable - 0.026, h + 0.013, 0.012 ], [ 0, gable + 0.29, h + 0.013, 0.012 ] ], { soft: 0.002 } ), limb( [ [ e * 0.163, gable - 0.018, h - 0.002, 0.016 ], [ 0, gable + 0.307, h - 0.002, 0.016 ] ], { soft: 0.002 } ), ...[ 0.24, 0.6 ].map( ( t ) => group( sized( CROCKET, 0.052 ), [ e * 0.163 * ( 1 - t ), gable - 0.018 + 0.325 * t, h ], [ 0, e * Math.PI / 2, 0 ], { soft: 0.004 } ) ) ] ),
+		...both( ( e ) => [ limb( [ [ e * 0.158, gable - 0.026, h + 0.013, 0.012 ], [ 0, gable + 0.29, h + 0.013, 0.012 ] ], { soft: 0.002 } ), limb( [ [ e * 0.163, gable - 0.018, h - 0.002, 0.016 ], [ 0, gable + 0.307, h - 0.002, 0.016 ] ], { soft: 0.002 } ), ...[ 0.24, 0.6 ].map( ( t ) => group( sized( CROCKET, 0.058 ), [ e * 0.163 * ( 1 - t ), gable - 0.018 + 0.325 * t, h ], [ 0, e * Math.PI / 2, 0 ], { soft: 0.004 } ) ) ] ),
 		limb( [ [ 0, gable + 0.29, h, 0.014 ], [ 0, gable + 0.345, h, 0.011 ] ], { soft: 0.004 } ), ...[ 0, 1, 2, 3 ].map( ( q ) => group( sized( CROCKET, 0.03 ), [ 0, gable + 0.342, h ], [ 0, q * Math.PI / 2, 0 ], { soft: 0.003 } ) ), ball( [ 0, gable + 0.366, h ], [ 0.024, 0.034, 0.024 ], { soft: 0.004 } ),
 	], [ 0, 0, 0 ], [ 0, k * Math.PI / 2, 0 ], { soft: 0.001 } );
 	const lean = Math.atan2( corner - tip, top - spire ), slope = ( n: Vec, at: Vec ) => sliced( at, n, 1.6, 0.001 );
@@ -371,10 +371,10 @@ const PINNACLE: Carved = ( () => {
 			{ form: { kind: 'box', size: [ 2 * h, gable + 0.1, 2 * h ] }, at: [ 0, ( gable + 0.1 ) / 2, 0 ], carved: ( [ 'front', 'back', 'far', 'near' ] as const ).map( ( on ) => ( { on, of: laid( panel, { at: [ 0, - 0.02 ] } ) } ) ) },
 			box( [ 0.33, 0.05, 0.33 ], [ 0, 0.025, 0 ] ), box( [ 0.3, 0.03, 0.3 ], [ 0, 0.062, 0 ] ), ...list( 4, side ),
 			// the buds on the four edges of the spire, less and less toward the top
-			...list( 4, ( k ) => list( 6, ( i ): Placed => { const y = 0.71 + 0.092 * i, a = Math.PI / 4 + k * Math.PI / 2, d = Math.SQRT2 * half( y ) - 0.006; return group( sized( CROCKET, 0.094 - 0.0072 * i ), [ d * Math.sin( a ), y, d * Math.cos( a ) ], [ 0, a, 0 ], { soft: 0.004 } ); } ) ).flat(),
+			...list( 4, ( k ) => list( 6, ( i ): Placed => { const y = 0.71 + 0.092 * i, a = Math.PI / 4 + k * Math.PI / 2, d = Math.SQRT2 * half( y ) - 0.006; return group( sized( CROCKET, 0.1 - 0.0072 * i ), [ d * Math.sin( a ), y, d * Math.cos( a ) ], [ 0, a, 0 ], { soft: 0.004 } ); } ) ).flat(),
 			// the flower: a ring, four leaves that open, a bud
 			upright( [ ...sharp( [ top - 0.03, 0 ], [ top - 0.03, 0.022 ] ), [ top - 0.012, 0.03 ], [ top, 0.032 ], [ top + 0.012, 0.03 ], ...sharp( [ top + 0.025, 0.02 ] ), [ top + 0.06, 0.019 ], [ top + 0.1, 0.024 ], ...sharp( [ top + 0.12, 0 ] ) ] ),
-			...list( 4, ( k ) => group( sized( CROCKET, 0.072 ), [ 0, top + 0.075, 0 ], [ 0, Math.PI / 4 + k * Math.PI / 2, 0 ], { soft: 0.005 } ) ), ball( [ 0, top + 0.135, 0 ], [ 0.05, 0.075, 0.05 ], { soft: 0.008 } ),
+			...list( 4, ( k ) => group( sized( CROCKET, 0.092 ), [ 0, top + 0.082, 0 ], [ 0, Math.PI / 4 + k * Math.PI / 2, 0 ], { soft: 0.005 } ) ), ball( [ 0, top + 0.105, 0 ], [ 0.07, 0.07, 0.07 ], { soft: 0.012 } ), ball( [ 0, top + 0.146, 0 ], [ 0.046, 0.066, 0.046 ], { soft: 0.012 } ),
 		] },
 	};
 
@@ -440,23 +440,23 @@ const BEAST: readonly Placed[] = ( () => {
 
 } )();
 /** the same stone where water has run over it for some hundred years: black all down, pale where it runs most */
-const STREAKED: Skin = { ...LIMESTONE, coats: [ greyed( 0.4 ), { colour: [ [ 0.115, 0.108, 0.095 ], [ 0.05, 0.047, 0.043 ] ], share: 0.62, cover: 0.82, length: 0.07, streak: 7, gather: [ 0.5, 0.35 ], roughness: 0.94 }, { colour: [ [ 0.5, 0.45, 0.35 ], [ 0.56, 0.5, 0.39 ] ], share: 0.2, cover: 0.5, length: 0.03, streak: 10, roughness: 0.92 } ] };
+const STREAKED: Skin = { ...LIMESTONE, coats: [ greyed( 0.4 ), { colour: [ [ 0.115, 0.108, 0.095 ], [ 0.05, 0.047, 0.043 ] ], share: 0.42, cover: 0.72, length: 0.05, streak: 9, gather: [ 0.4, 0.4 ], roughness: 0.94 }, { colour: [ [ 0.5, 0.45, 0.35 ], [ 0.56, 0.5, 0.39 ] ], share: 0.2, cover: 0.5, length: 0.03, streak: 10, roughness: 0.92 } ] };
 const GARGOYLE: Carved = {
 	...CUT, edge: 0.0026, warped: { length: 0.09, high: 0.0022 }, chips: { per: 1.2, deep: [ 0.0008, 0.011 ], long: [ 3, 8 ] }, fine: 0.0015, form: { kind: 'joined', soft: 0.02, of: [ ...BEAST, box( [ 0.3, 0.215, 0.3 ], [ 0, - 0.005, - 0.13 ] ) ].map( ( p, k, all ) => k === all.length - 1 ? { ...p, soft: 0.004 } : p ) },
 	face: { grain: { length: 0.04, high: 0.0016, fall: 0.8, least: 0.002 }, pits: [ { every: 0.016, radius: [ 0.0008, 0.004 ], deep: 0.65, share: 0.32, crowd: 0.08 } ] },
-	skin: { ...LIMESTONE, coats: [ greyed( 0.4 ), { ...crust( 0.42 ), length: 0.1, streak: 1.6, up: - 0.75 }, ...lichens( 0.3 ) ] },
+	skin: { ...LIMESTONE, coats: [ greyed( 0.4 ), { ...crust( 0.4 ), cover: 0.75, length: 0.07, streak: 1.8, up: - 0.75 }, speckled( 0.5 ), ...lichens( 0.45 ) ] },
 };
 
 // ---- walls of stones as they come
 
 /** the colours of one field's stones: grey limestone, buff, and one that has iron in it */
-const FIELD: Rgb[][] = [ [ [ 0.4, 0.375, 0.315 ], [ 0.35, 0.33, 0.285 ], [ 0.45, 0.42, 0.35 ] ], [ [ 0.47, 0.4, 0.285 ], [ 0.41, 0.345, 0.24 ], [ 0.51, 0.445, 0.33 ] ], [ [ 0.36, 0.25, 0.145 ], [ 0.31, 0.21, 0.125 ], [ 0.41, 0.3, 0.18 ] ], [ [ 0.3, 0.285, 0.26 ], [ 0.26, 0.25, 0.23 ], [ 0.35, 0.33, 0.29 ] ] ];
+const FIELD: Colour[][] = [ [ [ 0.56, 0.525, 0.44 ], [ 0.5, 0.465, 0.385 ], [ 0.6, 0.57, 0.49 ] ], [ [ 0.4, 0.375, 0.315 ], [ 0.35, 0.33, 0.285 ], [ 0.45, 0.42, 0.35 ] ], [ [ 0.47, 0.4, 0.285 ], [ 0.41, 0.345, 0.24 ], [ 0.51, 0.445, 0.33 ] ], [ [ 0.38, 0.235, 0.12 ], [ 0.29, 0.165, 0.085 ], [ 0.45, 0.32, 0.19 ] ], [ [ 0.3, 0.285, 0.26 ], [ 0.26, 0.25, 0.23 ], [ 0.35, 0.33, 0.29 ] ] ];
 const RUBBLE: Omit<Carved, 'form'> = {
-	...CUT, surface: 'stone', edge: 0.007, warped: { length: 0.06, high: 0.0055 }, chips: { per: 2.4, deep: [ 0.0015, 0.013 ], long: [ 3, 7 ] }, cracks: { size: 0.11, wide: 0.0012, deep: 0.004, share: 0.22 }, fine: 0.0019,
-	face: { sheets: [ { length: 0.12, piece: 0.05, high: 0.0034, share: 0.42, worn: 0.8, lean: 0.14, ragged: 0.7 } ], dishes: [ { size: 0.05, deep: 0.0022, worn: 0.8 } ], grain: { length: 0.05, high: 0.0016, fall: 0.8, least: 0.002 }, pits: [ { every: 0.024, radius: [ 0.001, 0.0045 ], deep: 0.6, share: 0.22, crowd: 0.1 } ] },
-	skin: { ...LIMESTONE, differ: 0.12, edge: 0.16, coats: [ greyed( 0.3 ), { ...crust( 0.16 ), length: 0.1, up: 0 }, ...lichens( 0.24 ) ] },
+	...CUT, surface: 'stone', edge: 0.013, warped: { length: 0.055, high: 0.0085 }, chips: { per: 1.4, deep: [ 0.0015, 0.011 ], long: [ 3, 7 ] }, cracks: { size: 0.11, wide: 0.0009, deep: 0.003, share: 0.05 }, fine: 0.0018,
+	face: { sheets: [ { length: 0.12, piece: 0.045, high: 0.0016, share: 0.1, worn: 1, lean: 0.1, ragged: 0.35 } ], dishes: [ { size: 0.032, deep: 0.0034, worn: 0.9 } ], grain: { length: 0.03, high: 0.0017, fall: 0.85, least: 0.002 }, pits: [ { every: 0.015, radius: [ 0.001, 0.0042 ], deep: 0.7, share: 0.3, crowd: 0.08 } ] },
+	skin: { ...LIMESTONE, differ: 0.14, edge: 0.12, mottle: [ [ 0.035, 0.12 ], [ 0.01, 0.08 ], [ 0.004, 0.06 ] ], iron: { colour: [ 0.4, 0.24, 0.11 ], share: 0.28, length: 0.05 }, coats: [ greyed( 0.24 ), speckled( 0.25 ), ...lichens( 0.2 ) ] },
 };
-const RUBBLE_BED: Block = { ...BED, face: { ...BED.face, grain: { length: 0.055, high: 0.0062, fall: 0.75, least: 0.002 } }, grit: { every: 0.006, size: 0.0044, colour: [ 0.33, 0.28, 0.21 ], share: 0.5 } };
+const RUBBLE_BED: Block = { ...BED, face: { ...BED.face, grain: { length: 0.05, high: 0.0052, fall: 0.8, least: 0.002 } }, grit: { every: 0.0062, size: 0.0046, colour: [ 0.4, 0.34, 0.27 ], share: 0.6 }, skin: { ...BED.skin, beds: [ [ 0.33, 0.28, 0.215 ], [ 0.28, 0.24, 0.185 ], [ 0.38, 0.325, 0.25 ] ] } };
 
 /** Split flint: a face of black glass with a shallow scoop or two where the hammer struck it off, chalk at its rim. */
 const FLINT: Omit<Carved, 'form' | 'carved'> = {
@@ -466,15 +466,15 @@ const FLINT: Omit<Carved, 'form' | 'carved'> = {
 	// ( the rind and the glass are painted on one coat a hair thick: gold says no more here than where the finish of glass lies )
 	layers: [ { thick: 0.00002, off: { share: 0, flake: 0.01, length: 0.1 }, skin: { beds: [ [ 0.6, 0.57, 0.5 ], [ 0.56, 0.53, 0.46 ] ], band: 40, differ: 0.12, drift: [ 0.05, 0.16 ], mottle: [ [ 0.02, 0.18 ], [ 0.006, 0.12 ] ], grime: { colour: [ 0.32, 0.29, 0.23 ], most: 0.35, from: 0.25 }, edge: 0.04, top: 0, coats: [], roughness: [ 0.8, 0.3 ] } } ],
 };
-const FLINTS: Rgb[] = [ [ 0.02, 0.0205, 0.022 ], [ 0.035, 0.035, 0.036 ], [ 0.06, 0.06, 0.061 ], [ 0.1, 0.1, 0.1 ], [ 0.052, 0.042, 0.034 ], [ 0.17, 0.17, 0.168 ] ];
+const FLINTS: Colour[] = [ [ 0.022, 0.023, 0.026 ], [ 0.045, 0.048, 0.055 ], [ 0.085, 0.092, 0.106 ], [ 0.15, 0.16, 0.176 ], [ 0.06, 0.05, 0.042 ], [ 0.27, 0.28, 0.29 ], [ 0.46, 0.45, 0.42 ] ];
 
 // ---- floors
 
 const FLAG: Block = {
-	...dressed, surface: 'trodden', size: [ 0.7, 0.07, 0.45 ], differ: 0, askew: 0.003, bowed: - 0.003, twisted: 0.005, edge: [ 0.002, 0.008 ], wears: 0.09, ragged: { size: 0.011, high: 0.0013 }, chips: { per: 5, deep: [ 0.001, 0.012 ], long: [ 3, 8 ], corners: 0.4, corner: [ 0.005, 0.035 ] },
-	face: { dishes: [ { size: 0.26, deep: 0.0024, worn: 0.8 } ], sheets: [ { length: 0.2, piece: 0.08, high: 0.0009, share: 0.25, worn: 1, ragged: 1 } ], grain: { length: 0.12, high: 0.0009, fall: 0.8, least: 0.002 }, pits: [ { every: 0.026, radius: [ 0.0008, 0.004 ], deep: 0.5, share: 0.22, crowd: 0.12 } ] },
+	...dressed, surface: 'trodden', size: [ 0.7, 0.07, 0.45 ], differ: 0, askew: 0.003, bowed: - 0.003, twisted: 0.005, edge: [ 0.005, 0.016 ], wears: 0.12, ragged: { size: 0.055, high: 0.0017 }, chips: { per: 5, deep: [ 0.001, 0.012 ], long: [ 3, 8 ], corners: 0.4, corner: [ 0.005, 0.035 ] },
+	face: { dishes: [ { size: 0.24, deep: 0.004, worn: 0.8 }, { size: 0.06, deep: 0.0005, worn: 1 } ], sheets: [ { length: 0.2, piece: 0.08, high: 0.0012, share: 0.3, worn: 1, ragged: 1 } ], grain: { length: 0.09, high: 0.0008, fall: 0.8, least: 0.002 }, pits: [ { every: 0.026, radius: [ 0.0008, 0.004 ], deep: 0.5, share: 0.22, crowd: 0.12 } ] },
 	marks: [], cracks: { size: 0.5, wide: 0.0012, deep: 0.004, share: 0.18 }, fine: 0.0021, fresh: { colour: [ 0.42, 0.385, 0.32 ], share: 0.4 },
-	skin: { ...INDOORS, beds: [ [ 0.36, 0.325, 0.26 ], [ 0.31, 0.285, 0.235 ], [ 0.41, 0.37, 0.295 ], [ 0.3, 0.26, 0.2 ], [ 0.26, 0.25, 0.225 ] ], band: 0.4, differ: 0.16, drift: [ 0.22, 0.1 ], grime: { colour: [ 0.09, 0.078, 0.06 ], most: 0.7, from: 0.1 }, coats: [ { colour: [ [ 0.2, 0.18, 0.145 ], [ 0.14, 0.125, 0.1 ] ], share: 0.34, cover: 0.45, length: 0.2, hollow: 0.5, roughness: 0.8 } ], roughness: [ 0.52, 0.28 ] },
+	skin: { ...INDOORS, beds: [ [ 0.29, 0.255, 0.195 ], [ 0.23, 0.21, 0.17 ], [ 0.34, 0.295, 0.22 ], [ 0.26, 0.205, 0.14 ], [ 0.19, 0.185, 0.17 ] ], band: 0.4, differ: 0.2, mottle: [ [ 0.06, 0.12 ], [ 0.015, 0.08 ], [ 0.004, 0.06 ] ], drift: [ 0.22, 0.1 ], grime: { colour: [ 0.09, 0.078, 0.06 ], most: 0.7, from: 0.1 }, coats: [ { colour: [ [ 0.2, 0.18, 0.145 ], [ 0.14, 0.125, 0.1 ] ], share: 0.42, cover: 0.55, length: 0.09, hollow: 0.7, roughness: 0.85 } ], roughness: [ 0.48, 0.3 ] },
 };
 const DIRT: Block = { ...mortar, surface: 'lime', face: { grain: { length: 0.04, high: 0.003, fall: 0.8, least: 0.002 } }, fine: 0.003, skin: { ...mortar.skin, beds: [ [ 0.17, 0.145, 0.11 ], [ 0.13, 0.112, 0.086 ], [ 0.22, 0.19, 0.145 ] ] } };
 const GROUND: Block = { ...mortar, surface: 'earth', face: { grain: { length: 0.03, high: 0.006, fall: 0.8, least: 0.002 } }, grit: { every: 0.007, size: 0.005, colour: [ 0.26, 0.225, 0.17 ], share: 0.5 }, fine: 0.003, skin: { ...mortar.skin, beds: [ [ 0.135, 0.108, 0.076 ], [ 0.1, 0.082, 0.06 ], [ 0.175, 0.142, 0.1 ] ] } };
@@ -489,21 +489,23 @@ const CROSS: Stroke[] = ( () => {
 const GRAVE = { long: 1.42, wide: 0.62 };
 
 /** A river's stones by their kinds: grey lime, dark slate, brown sandstone, pale quartz. */
-const COBBLE = ( beds: Rgb[], [ a, b ]: Point ): Carved => ( {
-	...CUT, surface: 'trodden', edge: 0.001, warped: { length: 0.055, high: 0.0062 }, chips: undefined, cracks: { size: 0.09, wide: 0.0008, deep: 0.002, share: 0.12 }, fine: 0.0017, form: { kind: 'ball', size: [ a, 0.12, b ] },
+const COBBLE = ( beds: Colour[], [ a, b ]: Point, k: number ): Carved => ( {
+	...CUT, surface: 'trodden', edge: 0.001, warped: { length: 0.05, high: 0.0085 }, chips: undefined, cracks: { size: 0.09, wide: 0.0008, deep: 0.002, share: 0.12 }, fine: 0.0017,
+	// (three lumps grown into one, and the top trodden flat)
+	form: { kind: 'joined', soft: 0.022, of: [ ball( [ 0, 0, 0 ], [ 0.94 * a, 0.12, 0.94 * b ] ), ball( [ 0.17 * a, - 0.004, k * 0.13 * b ], [ 0.7 * a, 0.114, 0.78 * b ] ), ball( [ - 0.17 * a, - 0.006, - k * 0.1 * b ], [ 0.72 * a, 0.112, 0.8 * b ] ), sliced( [ 0, 0.053, 0 ], [ k * 0.09, 1, 0.07 ], 0.4, 0.016 ) ] },
 	face: { dishes: [ { size: 0.03, deep: 0.0008, worn: 1 } ], grain: { length: 0.04, high: 0.0008, fall: 0.8, least: 0.002 }, pits: [ { every: 0.014, radius: [ 0.0006, 0.0022 ], deep: 0.5, share: 0.22, crowd: 0.05 } ] },
 	skin: { ...FLAG.skin, beds, band: 0.045, differ: 0.18, drift: [ 0.07, 0.1 ], mottle: [ [ 0.012, 0.06 ], [ 0.003, 0.08 ] ], iron: undefined, grime: { colour: [ 0.11, 0.09, 0.066 ], most: 0.45, from: 0.3 }, edge: 0.02, coats: [ { colour: [ [ 0.17, 0.145, 0.11 ], [ 0.12, 0.1, 0.075 ] ], share: 0.3, cover: 0.45, length: 0.04, up: - 0.9, roughness: 0.9 } ], roughness: [ 0.56, 0.25 ] },
 } );
-const RIVER: Rgb[][] = [ [ [ 0.3, 0.285, 0.25 ], [ 0.25, 0.24, 0.215 ], [ 0.34, 0.32, 0.28 ] ], [ [ 0.13, 0.135, 0.14 ], [ 0.1, 0.105, 0.11 ], [ 0.17, 0.17, 0.17 ] ], [ [ 0.27, 0.205, 0.14 ], [ 0.23, 0.165, 0.11 ], [ 0.31, 0.24, 0.17 ] ], [ [ 0.43, 0.4, 0.34 ], [ 0.38, 0.35, 0.3 ], [ 0.47, 0.44, 0.38 ] ] ];
+const RIVER: Colour[][] = [ [ [ 0.27, 0.25, 0.21 ], [ 0.22, 0.205, 0.175 ], [ 0.31, 0.285, 0.24 ] ], [ [ 0.17, 0.168, 0.16 ], [ 0.13, 0.13, 0.126 ], [ 0.21, 0.205, 0.192 ] ], [ [ 0.27, 0.205, 0.14 ], [ 0.23, 0.165, 0.11 ], [ 0.31, 0.24, 0.17 ] ], [ [ 0.38, 0.345, 0.28 ], [ 0.33, 0.3, 0.245 ], [ 0.42, 0.385, 0.315 ] ] ];
 const BROAD: Point[] = [ [ 0.1, 0.092 ], [ 0.105, 0.078 ], [ 0.112, 0.066 ] ];
 
 /** A step of a stair, 1.24 broad: a slab with a hollow trodden into it, deepest at its front edge. `at` where across, `deep` how deep. */
 const RISE = 0.175, TREAD = 0.29, FLIGHT = 1.24;
 const step = ( at: number, deep: number ): Carved => ( {
-	...CUT, surface: 'trodden', skin: { ...FLAG.skin, beds: [ [ 0.44, 0.39, 0.3 ], [ 0.39, 0.345, 0.265 ], [ 0.48, 0.43, 0.335 ] ], differ: 0.08 }, edge: 0.005, fine: 0.0019, chips: { per: 3, deep: [ 0.001, 0.012 ], long: [ 3, 8 ] }, marks: [ { kind: 'strokes', on: [ 'sides' ], way: 1.0, apart: 0.0062, long: 0.055, deep: 0.0011, sure: 0.5, share: 0.6 } ],
+	...CUT, surface: 'trodden', skin: { ...FLAG.skin, beds: [ [ 0.38, 0.335, 0.255 ], [ 0.33, 0.295, 0.23 ], [ 0.3, 0.275, 0.22 ] ], differ: 0.14, grime: { colour: [ 0.1, 0.086, 0.066 ], most: 0.8, from: 0.06 }, coats: [ { colour: [ [ 0.27, 0.24, 0.19 ], [ 0.2, 0.18, 0.145 ] ], share: 0.45, cover: 0.5, length: 0.24, hollow: 0.9, roughness: 0.85 }, speckled( 0.3 ) ] }, edge: 0.007, fine: 0.0019, chips: { per: 3, deep: [ 0.001, 0.012 ], long: [ 3, 8 ] }, marks: [ { kind: 'strokes', on: [ 'sides' ], way: 1.0, apart: 0.0062, long: 0.055, deep: 0.0011, sure: 0.5, share: 0.6 } ],
 	form: { kind: 'joined', of: [ box( [ FLIGHT, RISE - 0.004, TREAD + 0.06 ], [ 0, 0, 0 ] ),
-		// (the ball of the foot comes down on the edge: it is rounded off there, and dished behind)
-		ball( [ at, RISE / 2 + 0.42 - deep, TREAD / 2 + 0.05 ], [ 1.25, 0.84, 0.74 ], { less: true, soft: 0.02 } ), ball( [ at + 0.17, RISE / 2 + 0.2 - 0.55 * deep, TREAD / 2 + 0.03 ], [ 0.42, 0.4, 0.44 ], { less: true, soft: 0.025 } ), ball( [ at - 0.19, RISE / 2 + 0.2 - 0.5 * deep, TREAD / 2 + 0.02 ], [ 0.4, 0.4, 0.42 ], { less: true, soft: 0.025 } ),
+		// (the ball of the foot comes down on the edge: it is rounded off there, and dished behind; wide, and with no border)
+		ball( [ at, RISE / 2 + 0.42 - deep, TREAD / 2 + 0.05 ], [ 1.9, 0.84, 0.86 ], { less: true, soft: 0.055 } ), ball( [ at + 0.2, RISE / 2 + 0.3 - 0.8 * deep, TREAD / 2 + 0.03 ], [ 0.9, 0.6, 0.62 ], { less: true, soft: 0.05 } ), ball( [ at - 0.21, RISE / 2 + 0.3 - 0.85 * deep, TREAD / 2 + 0.02 ], [ 0.86, 0.6, 0.6 ], { less: true, soft: 0.05 } ),
 	] },
 } );
 
@@ -516,26 +518,47 @@ const COPING: Point[] = [ ...sharp( [ - 0.17, 0 ], [ 0.03, 0 ], [ 0.03, 0.012 ] 
 export const EUROPE_STONES = {
 	materials: MATERIALS, ashlar: ASHLAR, squared: SQUARED, cut: CUT as Omit<Carved, 'form'>, indoors: { ...CUT, skin: INDOORS } as Omit<Carved, 'form'>, streaked: STREAKED, bed: BED, joint: JOINT,
 	rubble: { stone: RUBBLE, colours: FIELD, bed: RUBBLE_BED }, flint: { stone: FLINT, colours: FLINTS }, portal: { half: 0.4, foot: 0.2, orders: [ { out: 0, z: - 0.1, line: order( 0.14, 0.2, 0, 0.034 ) }, { out: 0.142, z: 0, line: order( 0.15, 0.2, 0, 0.036 ) } ], hood: HOOD( 0.075, 0.075 ) },
-	pier: PIER, tracery: TRACERY, pinnacle: PINNACLE, vault: { rib: { ...CUT, skin: INDOORS, edge: 0.002, form: { kind: 'turned', line: RIB_LINE, arc: 0.142 } } as Carved, boss: BOSS, web: { ...ASHLAR, skin: INDOORS, marks: AXED( 0.7, 0.0006 ), fine: 0.002 } as Block },
-	steps: [ step( - 0.04, 0.052 ), step( 0.03, 0.046 ), step( - 0.02, 0.058 ), step( 0.0, 0.04 ) ], flag: FLAG, dirt: DIRT, grave: { ...CUT, ...FLAG, chips: { per: 3, deep: [ 0.001, 0.012 ], long: [ 3, 8 ] }, edge: 0.004, warped: { length: 0.3, high: 0.0016 }, fine: 0.0018, form: { kind: 'box', size: [ GRAVE.wide, 0.07, GRAVE.long ] }, carved: [ { on: 'top', of: laid( CROSS, { at: [ 0, 0.08 ], size: 1.02 } ) } ] } as unknown as Carved,
-	ground: GROUND, cobbles: RIVER.map( ( beds ) => BROAD.map( ( broad ) => COBBLE( beds, broad ) ) ), gargoyle: GARGOYLE, cornice: { ...CUT, form: { kind: 'run', long: 0.6, line: CORNICE } } as Carved, coping: { ...CUT, form: { kind: 'run', long: 0.6, line: COPING }, skin: { ...LIMESTONE, coats: [ greyed( 0.3 ), crust( 0.2 ), ...lichens( 0.4 ) ] } } as Carved,
+	pier: PIER, tracery: TRACERY, pinnacle: PINNACLE, vault: { rib: { ...CUT, skin: { ...INDOORS, beds: [ [ 0.52, 0.48, 0.4 ], [ 0.47, 0.435, 0.365 ], [ 0.56, 0.52, 0.44 ] ] }, edge: 0.002, form: { kind: 'turned', line: RIB_LINE, arc: 0.1446 } } as Carved, boss: BOSS, web: { ...ASHLAR, chips: { per: 2, deep: [ 0.0008, 0.006 ], long: [ 3, 8 ], corners: 0.05, corner: [ 0.003, 0.008 ] }, skin: { ...INDOORS, beds: [ [ 0.6, 0.575, 0.505 ], [ 0.54, 0.515, 0.45 ], [ 0.65, 0.625, 0.56 ], [ 0.56, 0.51, 0.42 ] ], differ: 0.16 }, marks: AXED( 0.7, 0.0006 ), fine: 0.002 } as Block },
+	steps: [ step( - 0.07, 0.03 ), step( 0.05, 0.034 ), step( - 0.03, 0.04 ), step( 0.06, 0.026 ) ], flag: FLAG, dirt: DIRT, grave: { ...CUT, ...FLAG, chips: { per: 3, deep: [ 0.001, 0.012 ], long: [ 3, 8 ] }, edge: 0.004, warped: { length: 0.3, high: 0.0016 }, fine: 0.0018, form: { kind: 'box', size: [ GRAVE.wide, 0.07, GRAVE.long ] }, carved: [ { on: 'top', of: laid( CROSS, { at: [ 0, 0.08 ], size: 1.02 } ) } ] } as unknown as Carved,
+	ground: GROUND, cobbles: RIVER.map( ( beds, i ) => BROAD.map( ( broad, j ) => COBBLE( beds, broad, ( i + j ) % 2 ? 1 : - 1 ) ) ), gargoyle: GARGOYLE, cornice: { ...CUT, form: { kind: 'run', long: 0.6, line: CORNICE } } as Carved, coping: { ...CUT, form: { kind: 'run', long: 0.6, line: COPING }, skin: { ...LIMESTONE, coats: [ greyed( 0.3 ), crust( 0.2 ), ...lichens( 0.4 ) ] } } as Carved,
 };
 type Numbers = typeof EUROPE_STONES;
 
 /** What a mason cuts on a stone so that he is paid for it. */
 const signed = ( lines: readonly ( readonly Point[] )[], at: Point, size: number, turn = 0 ): Stroke[] => laid( lines.map( ( line ): Stroke => ( { line, straight: true, wide: 0.042, high: 0.05, cut: true, swell: 'crest' } ) ), { at, size, turn } );
 const MARKS_OF_MASONS = {
-	star: [ [ [ - 0.5, - 0.35 ], [ 0.5, - 0.35 ], [ 0, 0.55 ], [ - 0.5, - 0.35 ] ], [ [ - 0.5, 0.25 ], [ 0.5, 0.25 ], [ 0, - 0.65 ], [ - 0.5, 0.25 ] ] ], arrow: [ [ [ 0, - 0.6 ], [ 0, 0.6 ] ], [ [ - 0.35, 0.2 ], [ 0, 0.6 ], [ 0.35, 0.2 ] ], [ [ - 0.3, - 0.6 ], [ 0.3, - 0.25 ] ] ],
+	glass: [ [ [ - 0.42, 0.55 ], [ 0.42, 0.55 ], [ - 0.42, - 0.55 ], [ 0.42, - 0.55 ], [ - 0.42, 0.55 ] ], [ [ 0, 0 ], [ 0.55, 0 ] ] ], arrow: [ [ [ 0, - 0.6 ], [ 0, 0.6 ] ], [ [ - 0.35, 0.2 ], [ 0, 0.6 ], [ 0.35, 0.2 ] ], [ [ - 0.3, - 0.6 ], [ 0.3, - 0.25 ] ] ],
 } as const satisfies Record<string, readonly ( readonly Point[] )[]>;
+
+/** A flint nobody split, or only knocked a corner off: a white nodule. */
+function noduleOf( { stone: n }: Numbers[ 'flint' ], line: readonly Point[], rng: () => number ): Carved {
+
+	const xs = line.map( ( p ) => p[ 0 ] ), ys = line.map( ( p ) => p[ 1 ] ), w = Math.max( ...xs ) - Math.min( ...xs ), h = Math.max( ...ys ) - Math.min( ...ys ), k = rng() < 0.5 ? 1 : - 1;
+	return { ...n, warped: { length: 0.024, high: 0.0036 }, chips: { per: 5, deep: [ 0.0008, 0.006 ], long: [ 3, 7 ] }, form: { kind: 'joined', soft: 0.004, of: [ ball( [ 0, 0, 0 ], [ 1.0 * w, 1.02 * h, 0.05 ] ), ball( [ k * 0.24 * w, - 0.12 * h, 0.003 ], [ 0.56 * w, 0.8 * h, 0.05 ] ) ] } };
+
+}
 
 /** One split flint for an outline: its seed says how it was struck and what is left of its rind. */
 function flintOf( { stone: n, colours }: Numbers[ 'flint' ], line: readonly Point[], rng: () => number, thick = 0.05, rind = 1 ): Carved {
 
 	const xs = line.map( ( p ) => p[ 0 ] ), ys = line.map( ( p ) => p[ 1 ] ), w = Math.max( ...xs ) - Math.min( ...xs ), h = Math.max( ...ys ) - Math.min( ...ys ), size = Math.max( w, h ), near = ( k: number ) => k * ( rng() - 0.5 );
-	const scoops = list( 1 + Math.floor( 2.4 * rng() ), (): Placed => { const r = size * ( 0.9 + 1.4 * rng() ), deep = 0.0015 + 0.0045 * rng(); return ball( [ near( 0.9 * w ), near( 0.9 * h ), thick / 2 + r - deep ], [ 2 * r, 2 * r, 2 * r ], { less: true, soft: 0.0006 } ); } ), facet = rng() < 0.6 ? [ sliced( [ near( 0.3 * w ) + 0.42 * w * Math.sign( rng() - 0.5 ), near( 0.7 * h ), thick / 2 - 0.004 ], [ near( 0.5 ), near( 0.5 ), 1 ], 0.6, 0.0006 ) ] : [];
-	const at: Point = [ near( 0.014 * rind ), near( 0.014 * rind ) ], left = 0.0005 + 0.0035 * rng() * rind, colour = Math.floor( rng() ** 1.5 * colours.length ), other = Math.min( colours.length - 1, colour + 1 + Math.floor( 2 * rng() ) );
-	const cloud = list( 2, (): Stroke => ( { line: rounded( list( 6, ( k ): Point => { const a = k / 6 * 6.283, r = size * ( 0.1 + 0.2 * rng() ); return [ r * Math.cos( a ), r * Math.sin( a ) ]; } ), 0.02 ).map( ( [ x, y ] ): Point => [ x + at[ 0 ] * 9, y - at[ 1 ] * 9 ] ), filled: true, straight: true, high: 0, paint: [ [ other, 1 ] ] } ) );
-	return { ...n, form: { kind: 'joined', of: [ { form: { kind: 'sawn', straight: true, line, thick } }, ...scoops, ...facet ] }, carved: [ { on: 'front', ground: colours.length, paints: [ ...colours.map( ( c ) => ( { colour: c, gold: true } ) ), { colour: [ 0.6, 0.57, 0.5 ] } ], of: [ { line, straight: true, filled: true, wide: - left, high: 0, paint: [ [ colour, 1 ] ] }, ...rng() < 0.45 ? cloud.slice( 0, 1 ) : [] ].map( ( q, k ) => k === 0 ? { ...q, line: q.line.map( ( [ x, y ] ): Point => [ x + at[ 0 ], y + at[ 1 ] ] ) } : q ) as Stroke[] } ] };
+	const scoops = list( 1 + Math.floor( ( 1.2 + 2.6 * rind ) * rng() ), (): Placed => { const r = size * ( 0.42 + 0.9 * rng() ), deep = 0.0014 + ( 0.0024 + 0.005 * rind ) * rng(); return ball( [ near( 0.9 * w ), near( 0.9 * h ), thick / 2 + r - deep ], [ 2 * r, 2 * r, 2 * r ], { less: true, soft: 0.0006 } ); } );
+	// (a second blow took a side of it off: the face falls away toward its rim there)
+	const facets = list( Math.floor( 0.5 + 2 * rng() * rind ), (): Placed => { const a = 6.283 * rng(), lean = 0.12 + 0.2 * rng(), x = Math.cos( a ), y = Math.sin( a ); return sliced( [ 0.24 * w * x, 0.24 * h * y, thick / 2 ], [ Math.sin( lean ) * x, Math.sin( lean ) * y, Math.cos( lean ) ], 0.6, 0.0006 ); } );
+	// (the rind is thick on one side and all but gone on another)
+	const left = ( 0.0003 + 0.0065 * rng() ** 2.2 ) * ( 0.35 + 0.65 * rind ), p = 6.283 * rng(), q = 6.283 * rng(), colour = Math.floor( rng() ** 1.3 * colours.length ), other = Math.min( colours.length - 1, colour + 1 + Math.floor( 2 * rng() ) );
+	const within = line.map( ( [ x, y ] ): Point => { const a = Math.atan2( y, x ), k = 1 - left * Math.max( 0, 0.1 + 1.7 * Math.sin( a + p ) + 0.7 * Math.sin( 3 * a + q ) + 0.45 * Math.sin( 7 * a + p ) ) / Math.hypot( x, y ); return [ x * k, y * k ]; } );
+	const c: Point = [ near( 0.6 * w ), near( 0.6 * h ) ], cloud: Stroke = { line: list( 14, ( k ): Point => { const a = k / 14 * 6.283, r = size * ( 0.16 + 0.05 * Math.sin( 2 * a + p ) + 0.035 * Math.sin( 5 * a + q ) ); return [ c[ 0 ] + r * Math.cos( a ), c[ 1 ] + 0.7 * r * Math.sin( a ) ]; } ), filled: true, high: 0, over: 0.03, paint: [ [ other, 1 ] ] };
+	return { ...n, form: { kind: 'joined', of: [ { form: { kind: 'sawn', straight: true, line, thick } }, ...scoops, ...facets ] }, carved: [ { on: 'front', ground: colours.length, paints: [ ...colours.map( ( k ) => ( { colour: k, gold: true } ) ), { colour: [ 0.6, 0.57, 0.5 ] } ], of: [ { line: within, straight: true, filled: true, high: 0, over: 0.03, paint: [ [ colour, 1 ] ] }, ...rng() < 0.35 ? [ cloud ] : [] ] } ] };
+
+}
+
+/** A wall of squared stone round a pointed opening whose ring reaches `ring` outside its clear breadth, with the lime in its joints cut out like it. */
+function pierced( s: Structure, numbers: Numbers, { half, ring, foot, wide, courses }: { half: number; ring: number; foot: number; wide: number; courses: readonly number[] } ): void {
+
+	const { cut, joint } = numbers, high = courses.reduce( ( a, b ) => a + b, 0 );
+	walled( s, standing(), 'wall', numbers, { wide, courses, cut: inArch( half, ring, foot ), less: opening( half, ring, foot ) } );
+	s.place( carved( s, 'joints', { ...cut, surface: joint.surface, skin: joint.skin, face: joint.face, fine: 0.0028, chips: undefined, cracks: undefined, form: { kind: 'joined', of: [ box( [ wide - 0.004, high - 0.004, 0.06 ], [ 0, high / 2, 0 ] ), group( [ opening( half, ring - 0.02, foot ) ], [ 0, 0, 0 ], [ 0, 0, 0 ], { less: true } ) ] } }, 1 ), [ 0, 0, - 0.036 ], X, Y );
 
 }
 
@@ -543,33 +566,33 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	// brought to courses only here and there; what gaps the big ones leave are pinned with small ones
 	rubblewall: ( build, { rubble }, seed ) => {
 
-		const s = build.structure( { age: 0.55, damp: 0.08 }, seed ), p = standing(), wide = 1.4, tall = [ 0.15, 0.19, 0.12, 0.21, 0.1, 0.17, 0.14 ], high = tall.reduce( ( a, b ) => a + b, 0 );
-		bedded( s, p, rubble.bed, wide, high, 0.007 );
-		const waves = list( tall.length + 1, () => [ s.rng() * 9, s.rng() * 9 ] ), line = ( row: number, x: number ) => row === 0 || row === tall.length ? 0 : 0.014 * Math.sin( 4.1 * x + waves[ row ][ 0 ] ) + 0.009 * Math.sin( 9.7 * x + waves[ row ][ 1 ] );
+		const s = build.structure( { age: 0.55, damp: 0.08 }, seed ), p = standing(), wide = 1.4, tall = [ 0.12, 0.145, 0.085, 0.15, 0.1, 0.13, 0.08, 0.14, 0.095 ], high = tall.reduce( ( a, b ) => a + b, 0 );
+		bedded( s, p, rubble.bed, wide, high, 0.014 );
+		const waves = list( tall.length + 1, () => [ s.rng() * 9, s.rng() * 9 ] ), line = ( row: number, x: number ) => row === 0 || row === tall.length ? 0 : 0.013 * Math.sin( 4.1 * x + waves[ row ][ 0 ] ) + 0.008 * Math.sin( 11 * x + waves[ row ][ 1 ] );
 		let count = 0;
 		const lay = ( corners: Point[], r: number ): void => {
 
 			// (its corners knocked off, each by itself)
-			const [ cx, cy ] = middle( corners ), cut = corners.map( ( [ x, y ] ): Point => { const t = 1 - 0.13 * s.rng(), u = 1 - 0.13 * s.rng(); return [ cx + ( x - cx ) * t, cy + ( y - cy ) * u ]; } ), outline = rounded( cut, r ), at = middle( outline ), own = about( outline, at ), thick = 0.09, w = Math.max( ...own.map( ( q ) => q[ 0 ] ) ), h = Math.max( ...own.map( ( q ) => q[ 1 ] ) );
-			const facets = list( Math.floor( 3.2 * s.rng() ), (): Placed => { const a = s.rng() * 6.283, lean = 0.1 + 0.32 * s.rng(); return sliced( [ 0.75 * w * Math.cos( a ), 0.75 * h * Math.sin( a ), thick / 2 - 0.003 - 0.006 * s.rng() ], [ Math.sin( lean ) * Math.cos( a ), Math.sin( lean ) * Math.sin( a ), Math.cos( lean ) ], 0.8, 0.003 ); } );
-			const kind = [ 0, 0, 0, 1, 1, 1, 2, 3 ][ Math.floor( 8 * s.rng() ) ], n: Carved = { ...rubble.stone, skin: { ...rubble.stone.skin, beds: rubble.colours[ kind ] }, form: { kind: 'joined', of: [ { form: { kind: 'sawn', straight: true, thick, line: own } }, ...facets ] } };
-			s.place( carved( s, `stone ${ count ++ }`, n, 1 ), spot( p, at[ 0 ], at[ 1 ], - thick / 2 + 0.003 + jog( s, 0.006 ) ), way( p, 1, 0, jog( s, 0.03 ) ), way( p, 0, 1, jog( s, 0.03 ) ), { older: jog( s, 0.2 ) } );
+			const [ cx, cy ] = middle( corners ), cut = corners.map( ( [ x, y ] ): Point => { const t = 1 - 0.2 * s.rng() ** 1.5, u = 1 - 0.26 * s.rng() ** 1.5; return [ cx + ( x - cx ) * t, cy + ( y - cy ) * u ]; } ), outline = rounded( cut, r ), at = middle( outline ), own = about( outline, at ), thick = 0.09, w = Math.max( ...own.map( ( q ) => q[ 0 ] ) ), h = Math.max( ...own.map( ( q ) => q[ 1 ] ) );
+			const facets = list( Math.floor( 1 + 2.6 * s.rng() ), (): Placed => { const a = s.rng() * 6.283, lean = 0.15 + 0.35 * s.rng(); return sliced( [ 0.75 * w * Math.cos( a ), 0.75 * h * Math.sin( a ), thick / 2 - 0.003 - 0.006 * s.rng() ], [ Math.sin( lean ) * Math.cos( a ), Math.sin( lean ) * Math.sin( a ), Math.cos( lean ) ], 0.8, 0.003 ); } );
+			const kind = [ 0, 0, 0, 1, 1, 2, 2, 2, 3, 4 ][ Math.floor( 10 * s.rng() ) ], n: Carved = { ...rubble.stone, skin: { ...rubble.stone.skin, beds: rubble.colours[ kind ] }, form: { kind: 'joined', of: [ { form: { kind: 'sawn', straight: true, thick, line: own } }, ...facets ] } };
+			s.place( carved( s, `stone ${ count ++ }`, n, 1 ), spot( p, at[ 0 ], at[ 1 ], - thick / 2 + 0.002 + jog( s, 0.007 ) ), way( p, 1, 0, jog( s, 0.03 ) ), way( p, 0, 1, jog( s, 0.03 ) ), { older: jog( s, 0.2 ) } );
 
 		};
 		let y = 0;
 		tall.forEach( ( h, row ) => {
 
-			const lower = ( x: number ) => y + line( row, x ) + 0.007, upper = ( x: number ) => y + h + line( row + 1, x ) - 0.007;
+			const lower = ( x: number ) => y + line( row, x ) + 0.0045, upper = ( x: number ) => y + h + line( row + 1, x ) - 0.0045;
 			for ( let x = - wide / 2 + 0.004; x < wide / 2 - 0.05; ) {
 
-				let w = h * ( 0.9 + 1.5 * s.rng() ), lean0 = jog( s, 0.1 * h ), lean1 = jog( s, 0.1 * h );
+				let w = h * ( 0.85 + 1.5 * s.rng() ** 1.3 ), lean0 = jog( s, 0.1 * h ), lean1 = jog( s, 0.1 * h );
 				if ( x < - wide / 2 + 0.01 ) lean0 = 0;
 				if ( x + w > wide / 2 - 0.09 ) { w = wide / 2 - 0.004 - x; lean1 = 0; }
 				const a = x, b = x + w, quad = ( from: number, to: number ): Point[] => { const Y = ( q: number, t: number ) => lower( q ) + ( upper( q ) - lower( q ) ) * t, m = ( a + b ) / 2; return [ [ a - lean0 * ( 1 - 2 * from ), Y( a, from ) ], [ m, Y( m, from ) - 0.004 * s.rng() ], [ b - lean1 * ( 1 - 2 * from ), Y( b, from ) ], [ b - lean1 * ( 1 - 2 * to ), Y( b, to ) ], [ m, Y( m, to ) + 0.004 * s.rng() ], [ a - lean0 * ( 1 - 2 * to ), Y( a, to ) ] ]; };
-				if ( h > 0.16 && s.rng() < 0.3 ) { const t = 0.4 + 0.25 * s.rng(); lay( quad( 0, t - 0.04 ), 0.022 ); lay( quad( t + 0.04, 1 ), 0.022 ); } else lay( quad( 0, 1 ), 0.028 );
-				x = b + 0.013 + 0.01 * s.rng();
+				if ( h > 0.115 && s.rng() < 0.3 ) { const t = 0.4 + 0.25 * s.rng(); lay( quad( 0, t - 0.04 ), 0.016 ); lay( quad( t + 0.04, 1 ), 0.016 ); } else lay( quad( 0, 1 ), 0.26 * h );
+				x = b + 0.009 + 0.009 * s.rng();
 				// (a gap stuffed with pins, one on another)
-				if ( s.rng() < 0.42 && x < wide / 2 - 0.2 ) {
+				if ( s.rng() < 0.3 && x < wide / 2 - 0.2 ) {
 
 					const g = 0.035 + 0.03 * s.rng();
 					for ( let q = lower( x ) + 0.004; q < upper( x ) - 0.02; ) { const t = Math.min( 0.03 + 0.04 * s.rng(), upper( x ) - q ); lay( [ [ x + lean1, q ], [ x + g + lean1 * 0.5, q + 0.004 * s.rng() ], [ x + g, q + t ], [ x + 0.004, q + t - 0.003 ] ], 0.012 ); q += t + 0.011; }
@@ -587,21 +610,22 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 
 		const s = build.structure( { age: 0.5, damp: 0.06 }, seed ), p = standing(), wide = 1.5, courses = [ 0.25, 0.29, 0.24, 0.27 ];
 		bedded( s, p, numbers.joint, wide, courses.reduce( ( a, b ) => a + b, 0 ) - 0.003, 0.0055 );
-		walled( s, p, 'ashlar', numbers, { wide, courses, marked: { '1 1': signed( MARKS_OF_MASONS.star, [ - 0.05, 0.01 ], 0.085, 0.1 ), '2 2': signed( MARKS_OF_MASONS.arrow, [ 0.04, 0.0 ], 0.08, - 0.15 ) } } );
+		walled( s, p, 'ashlar', numbers, { wide, courses, marked: { '1 1': signed( MARKS_OF_MASONS.glass, [ - 0.05, 0.01 ], 0.085, 0.1 ), '2 2': signed( MARKS_OF_MASONS.arrow, [ 0.04, 0.0 ], 0.08, - 0.15 ) } } );
 
 	},
 	// flints above, a band of stone, and under it panels of flint squared to the stone that frames them
 	flintwall: ( build, { flint, bed, cut, ashlar, joint }, seed ) => {
 
+		const limed: Block = { ...bed, skin: { ...bed.skin, beds: [ [ 0.4, 0.365, 0.3 ], [ 0.35, 0.32, 0.262 ], [ 0.45, 0.41, 0.34 ] ] } };
 		const s = build.structure( { age: 0.4, damp: 0.06 }, seed ), wide = 1.4, foot = 0.075, tall = 0.44, band = 0.1, field = 0.42, base = foot + tall, start = base + band, panels = 4, each = wide / panels, half = 0.128;
-		bedded( s, standing( [ 0, start, 0 ] ), bed, wide, field, 0.009 );
-		bedded( s, standing(), joint, wide, start, 0.012 );
+		bedded( s, standing( [ 0, start, 0 ] ), limed, wide, field, 0.0055 );
+		bedded( s, standing(), { ...joint, skin: limed.skin }, wide, start, 0.0085 );
 		// ( the frames: each a stone with a cusped light cut through it )
 		const light: Point[] = [ [ - half, - 0.19 ], [ - half, 0.05 ], ...arc( - 0.062, 0.062, 0.066, 3.0, 1.25, 7 ), ...arc( 0, 0.115, 0.07, 2.75, 1.75, 5 ), [ 0, 0.2 ] ], hole = [ ...light, ...[ ...light ].reverse().map( ( [ x, y ] ): Point => [ - x, y ] ) ], y0 = foot + tall / 2;
 		for ( let i = 0; i < panels; i ++ ) {
 
 			const x = ( i + 0.5 ) * each - wide / 2;
-			s.place( carved( s, 'frame', { ...cut, edge: 0.0018, form: { kind: 'sawn', straight: true, thick: 0.07, line: [ [ - each / 2 + 0.0015, - tall / 2 + 0.002 ], [ each / 2 - 0.0015, - tall / 2 + 0.002 ], [ each / 2 - 0.0015, tall / 2 - 0.002 ], [ - each / 2 + 0.0015, tall / 2 - 0.002 ] ], holes: [ hole ] } }, 4 ), [ x, y0, - 0.035 + jog( s, 0.0008 ) ], X, Y, { older: jog( s, 0.12 ) } );
+			s.place( carved( s, 'frame', { ...cut, edge: 0.0018, chips: { ...cut.chips!, deep: [ 0.0006, 0.004 ] }, cracks: undefined, form: { kind: 'sawn', straight: true, thick: 0.07, line: [ [ - each / 2 + 0.0015, - tall / 2 + 0.002 ], [ each / 2 - 0.0015, - tall / 2 + 0.002 ], [ each / 2 - 0.0015, tall / 2 - 0.002 ], [ - each / 2 + 0.0015, tall / 2 - 0.002 ] ], holes: [ hole ] } }, 4 ), [ x, y0, - 0.035 + jog( s, 0.0008 ) ], X, Y, { older: jog( s, 0.12 ) } );
 			// (squared flints in rows, no two rows of one height; those at the head run under the stone)
 			for ( let y = y0 - 0.19, row = 0; y < y0 + 0.2; row ++ ) {
 
@@ -630,22 +654,23 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 
 		}
 		// (split, not squared: each with its own outline, the mortar round it)
-		const at = strewn( s.rng, wide, field, 0.086, 1 );
+		// (they lie on their long sides, so the cells are laid out in a field drawn up and pressed down again)
+		const flat = 1.5, at = strewn( s.rng, wide, field * flat, 0.054, 0 );
 		at.forEach( ( _, i ) => {
 
-			let line = cellOf( at, i, 0.22, 0.013 + 0.006 * s.rng() ).map( ( [ x, y ] ): Point => [ x, y ] );
-			for ( const [ n, far ] of [ [ [ 1, 0 ], wide / 2 - 0.003 ], [ [ - 1, 0 ], wide / 2 - 0.003 ], [ [ 0, - 1 ], - 0.006 ], [ [ 0, 1 ], field - 0.004 ] ] as Array<[ Point, number ]> ) if ( line.length > 2 ) line = clipped( line, n, far );
+			let line = cellOf( at, i, 0.2, 0.0045 + 0.0045 * s.rng() ).map( ( [ x, y ] ): Point => [ x, y ] );
+			for ( const [ n, far ] of [ [ [ 1, 0 ], wide / 2 - 0.003 ], [ [ - 1, 0 ], wide / 2 - 0.003 ], [ [ 0, - 1 ], - 0.006 ], [ [ 0, 1 ], field * flat - 0.004 ] ] as Array<[ Point, number ]> ) if ( line.length > 2 ) line = clipped( line, n, far );
 			if ( line.length < 3 ) return;
-			const outline = rounded( line, 0.013 + 0.012 * s.rng() ), c = middle( outline ), own = about( outline, c );
-			if ( Math.max( ...own.map( ( o ) => o[ 0 ] ) ) < 0.012 || Math.max( ...own.map( ( o ) => o[ 1 ] ) ) < 0.012 ) return;
-			s.place( carved( s, `flint ${ i }`, flintOf( flint, own, s.rng ), 1 ), [ c[ 0 ], start + c[ 1 ], - 0.0225 + jog( s, 0.003 ) ], [ 1, 0, jog( s, 0.06 ) ], [ 0, 1, jog( s, 0.06 ) ], { older: jog( s, 0.1 ) } );
+			const outline = rounded( line.map( ( [ x, y ] ): Point => { const k = 0.24 * s.rng() ** 1.6; return [ x + ( at[ i ][ 0 ] - x ) * k, ( y + ( at[ i ][ 1 ] - y ) * k ) / flat ]; } ), 0.003 + 0.01 * s.rng() ), c = middle( outline ), own = about( outline, c );
+			if ( Math.max( ...own.map( ( o ) => o[ 0 ] ) ) < 0.01 || Math.max( ...own.map( ( o ) => o[ 1 ] ) ) < 0.008 ) return;
+			s.place( carved( s, `flint ${ i }`, s.rng() < 0.27 ? noduleOf( flint, own, s.rng ) : flintOf( flint, own, s.rng ), 1 ), [ c[ 0 ], start + c[ 1 ], - 0.0225 + jog( s, 0.003 ) ], [ 1, 0, jog( s, 0.06 ) ], [ 0, 1, jog( s, 0.06 ) ], { older: jog( s, 0.1 ) } );
 
 		} );
 
 	},
 	archstones: ( build, numbers, seed ) => {
 
-		const { portal: { half, foot, orders, hood }, cut, joint } = numbers, s = build.structure( { age: 0.55, damp: 0.08 }, seed ), wide = 1.62, courses = [ 0.2, 0.24, 0.26, 0.23, 0.25, 0.17 ], high = courses.reduce( ( a, b ) => a + b, 0 );
+		const { portal: { half, foot, orders, hood }, cut } = numbers, s = build.structure( { age: 0.55, damp: 0.08 }, seed ), wide = 1.62, courses = [ 0.2, 0.24, 0.26, 0.23, 0.25, 0.17 ];
 		orders.forEach( ( { out, z, line }, k ) => {
 
 			arched( s, `order ${ k }`, cut, line, { half, out, foot, count: 5 + k, z } );
@@ -654,15 +679,12 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 		} );
 		const clear = 0.142 + 0.15;
 		arched( s, 'hood', cut, hood, { half, out: clear + 0.001, foot, count: 4 } );
-		const ring = clear + 0.004, less = opening( half, ring, foot ), inside = inArch( half, ring, foot );
-		walled( s, standing(), 'wall', numbers, { wide, courses, cut: inside, less } );
-		// (what lies in the joints, cut out like the wall)
-		s.place( carved( s, 'joints', { ...cut, surface: joint.surface, skin: joint.skin, face: joint.face, fine: 0.0028, chips: undefined, cracks: undefined, form: { kind: 'joined', of: [ box( [ wide - 0.004, high - 0.004, 0.06 ], [ 0, high / 2, 0 ] ), group( [ opening( half, ring - 0.02, foot ) ], [ 0, 0, 0 ], [ 0, 0, 0 ], { less: true } ) ] } }, 1 ), [ 0, 0, - 0.036 ], X, Y );
+		pierced( s, numbers, { half, ring: clear + 0.004, foot, wide, courses } );
 
 	},
 	capital: ( build, { pier }, seed ) => {
 
-		const s = build.structure( { age: 0.2, damp: 0.02 }, seed ), turn = 0.16, x: Vec = [ Math.cos( turn ), 0, Math.sin( turn ) ];
+		const s = build.structure( { age: 0.4, damp: 0.04 }, seed ), turn = 0.16, x: Vec = [ Math.cos( turn ), 0, Math.sin( turn ) ];
 		let y = 0;
 		for ( const [ name, part, high ] of [ [ 'foot', pier.foot, 0.24 ], [ 'drum', pier.drums[ 0 ], 0.29 ], [ 'upper drum', pier.drums[ 1 ], 0.21 ], [ 'head', pier.head, pier.high ] ] as Array<[ string, Carved, number ]> ) { s.place( carved( s, name, part, 1 ), [ jog( s, 0.0006 ), y, jog( s, 0.0006 ) ], x, Y, { older: jog( s, 0.08 ) } ); y += high + 0.003; }
 
@@ -672,10 +694,11 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 		const { tracery: { half, sill, stone: head }, cut } = numbers, s = build.structure( { age: 0.55, damp: 0.08 }, seed ), foot = - sill + 0.09, frame: Point[] = [ ...sharp( [ - 0.24, 0.13 ], [ - 0.24, 0 ], [ - 0.075, 0 ] ), [ - 0.07, 0.02 ], [ - 0.052, 0.045 ], [ - 0.028, 0.062 ], ...sharp( [ - 0.008, 0.068 ], [ 0, 0.075 ], [ 0, 0.13 ] ) ];
 		s.place( carved( s, 'tracery', head, 1 ), [ 0, foot, - 0.13 ], X, Y );
 		// (it stands in an arch of its own stones; the great curve is struck like the tracery's outer line)
-		const inner = half - 0.012, extra = 0;
-		arched( s, 'frame', cut, frame, { half: inner, out: extra, foot, count: 6 } );
-		jambs( s, 'frame', cut, frame, { half: inner, out: extra, foot, z: 0 } );
-		s.place( carved( s, 'sill', { ...cut, form: { kind: 'run', long: 1.42, line: [ ...sharp( [ - 0.26, 0 ], [ 0.05, 0 ], [ 0.05, 0.03 ], [ - 0.1, 0.09 ], [ - 0.26, 0.09 ] ) ] } }, 1 ), [ 0, 0, 0 ], X, Y );
+		const inner = half - 0.012;
+		arched( s, 'frame', cut, frame, { half: inner, out: 0, foot, count: 6 } );
+		jambs( s, 'frame', cut, frame, { half: inner, out: 0, foot } );
+		s.place( carved( s, 'sill', { ...cut, form: { kind: 'run', long: 1.384, line: [ ...sharp( [ - 0.26, 0 ], [ 0.05, 0 ], [ 0.05, 0.03 ], [ - 0.1, 0.09 ], [ - 0.26, 0.09 ] ) ] } }, 1 ), [ 0, 0, 0 ], X, Y );
+		pierced( s, numbers, { half: inner, ring: 0.134, foot, wide: 1.74, courses: [ 0.24, 0.27, 0.25, 0.28, 0.24, 0.26, 0.22 ] } );
 
 	},
 	pinnacle: ( build, { pinnacle, cut }, seed ) => {
@@ -690,10 +713,12 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 
 		const s = build.structure( { age: 0.2, damp: 0.02 }, seed ), H = 1, each = 0.146;
 		s.place( carved( s, 'boss', boss, 1 ), [ 0, H, 0 ], X, Y );
+		// (what fills the joints of the ribs: a slice of the same section, a hand's breadth thick, a little smaller)
+		const lime: Carved = { ...rib, surface: joint.surface, skin: joint.skin, face: joint.face, chips: undefined, cracks: undefined, edge: 0.001, fine: 0.0022, form: { kind: 'turned', arc: 0.03, line: ( rib.form as Extract<Form, { kind: 'turned' }> ).line.map( ( [ x, y ] ): Point => [ 0.92 * x, RIB + 0.105 + 0.94 * ( y - RIB - 0.105 ) ] ) } };
 		for ( let q = 0; q < 4; q ++ ) {
 
 			const a = Math.PI / 4 + q * Math.PI / 2, d: Vec = [ Math.cos( a ), 0, Math.sin( a ) ], across: Vec = [ - d[ 2 ], 0, d[ 0 ] ];
-			for ( let k = 0; k < 3; k ++ ) { const t = 0.24 / RIB + ( k + 0.5 ) * each; s.place( carved( s, 'rib', rib, 5 ), [ 0, H - RIB, 0 ], across, [ Math.sin( t ) * d[ 0 ], Math.cos( t ), Math.sin( t ) * d[ 2 ] ], { older: jog( s, 0.1 ) } ); }
+			for ( let k = 0; k < 3; k ++ ) { const t = 0.108 + ( k + 0.5 ) * each, b = 0.108 + k * each; s.place( carved( s, 'rib joint', lime, 2 ), [ 0, H - RIB, 0 ], across, [ Math.sin( b ) * d[ 0 ], Math.cos( b ), Math.sin( b ) * d[ 2 ] ] ); s.place( carved( s, 'rib', rib, 5 ), [ 0, H - RIB, 0 ], across, [ Math.sin( t ) * d[ 0 ], Math.cos( t ), Math.sin( t ) * d[ 2 ] ], { older: jog( s, 0.1 ) } ); }
 
 		}
 		for ( let q = 0; q < 4; q ++ ) {
@@ -717,13 +742,13 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 
 		const { steps, joint } = numbers, s = build.structure( { age: 0.45, damp: 0.08 }, seed ), z0 = 0.62;
 		steps.forEach( ( part, k ) => s.place( carved( s, `step ${ k }`, part, 1 ), [ jog( s, 0.004 ), ( k + 0.5 ) * RISE, z0 - k * TREAD - ( TREAD + 0.06 ) / 2 ], X, [ 0, 1, jog( s, 0.004 ) ], { older: jog( s, 0.1 ) } ) );
-		// a wall of squared stone on either side
-		for ( const e of [ - 1, 1 ] ) {
+		// a wall of squared stone on the right
+		for ( const e of [ 1 ] ) {
 
-			const p: Plane = { at: [ e * ( FLIGHT / 2 + 0.003 ), 0, 0.05 ], along: [ 0, 0, e ], up: Y, out: [ - e, 0, 0 ] }, courses = e > 0 ? [ 0.24, 0.27, 0.25, 0.22 ] : [ 0.24, 0.16 ];
+			const p: Plane = { at: [ e * ( FLIGHT / 2 + 0.003 ), 0, 0.05 ], along: [ 0, 0, e ], up: Y, out: [ - e, 0, 0 ] }, courses = [ 0.24, 0.27, 0.25, 0.22 ];
 			const wide = 1.24;
-			bedded( s, p, joint, wide, courses.reduce( ( a, b ) => a + b, 0 ) - 0.004, 0.006 );
-			walled( s, p, `side ${ e }`, numbers, { wide, courses, deep: 0.14 } );
+			bedded( s, p, joint, wide - 0.012, courses.reduce( ( a, b ) => a + b, 0 ) - 0.008, 0.006 );
+			walled( s, p, 'side', numbers, { wide, courses, deep: 0.2 } );
 
 		}
 
@@ -731,22 +756,22 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	flagfloor: ( build, { flag, dirt, grave }, seed ) => {
 
 		const s = build.structure( { age: 0.3, damp: 0.04 }, seed ), p = lying( [ 0, 0, 0.95 ] ), wide = 2.6, deep = 2.3, x0 = - 0.1, [ , thick ] = flag.size, slab = { left: x0 - GRAVE.wide / 2 - 0.006, right: x0 + GRAVE.wide / 2 + 0.006, near: 0.36, far: 0.36 + GRAVE.long + 0.012 };
-		bedded( s, p, dirt, wide, deep, 0.007 );
+		bedded( s, p, dirt, wide - 0.02, deep - 0.02, 0.0105 );
 		s.place( carved( s, 'grave', grave, 1 ), spot( p, x0, ( slab.near + slab.far ) / 2, - thick / 2 + 0.001 ), [ 1, 0, 0.004 ], [ 0.002, 1, - 0.002 ] );
 		const row = ( from: number, to: number, b: number, h: number ): void => {
 
 			for ( let a = from; a < to - 0.02; ) {
 
-				let l = 0.48 + 0.42 * s.rng();
-				if ( to - a - l < 0.28 ) l = to - a;
-				s.place( block( s, 'flag', { ...flag, size: [ Math.round( 1e3 * ( l - 0.005 ) ) / 1e3, thick, Math.round( 1e3 * ( h - 0.005 ) ) / 1e3 ] }, 1000 ), spot( p, a + l / 2, b + h / 2, - thick / 2 + jog( s, 0.002 ) ), way( p, 1, jog( s, 0.002 ), jog( s, 0.0025 ) ), way( p, 0, jog( s, 0.004 ), 1 ), { older: jog( s, 0.2 ) } );
+				let l = 0.36 + 0.36 * s.rng();
+				if ( to - a - l < 0.24 ) l = to - a;
+				s.place( block( s, 'flag', { ...flag, size: [ Math.round( 1e3 * ( l - 0.008 ) ) / 1e3, thick, Math.round( 1e3 * ( h - 0.008 ) ) / 1e3 ] }, 1000 ), spot( p, a + l / 2, b + h / 2, - thick / 2 + jog( s, 0.0035 ) ), way( p, 1, jog( s, 0.003 ), jog( s, 0.005 ) ), way( p, 0, jog( s, 0.004 ), 1 ), { older: jog( s, 0.2 ) } );
 				a += l;
 
 			}
 
 		};
 		row( - wide / 2, wide / 2, 0, slab.near );
-		for ( const [ from, to, rows ] of [ [ - wide / 2, slab.left, [ 0.42, 0.55, 0.462 ] ], [ slab.right, wide / 2, [ 0.5, 0.4, 0.532 ] ] ] as Array<[ number, number, number[] ]> ) { let b = slab.near; for ( const h of rows ) { row( from, to, b, h ); b += h; } }
+		for ( const [ from, to, rows ] of [ [ - wide / 2, slab.left, [ 0.36, 0.31, 0.42, 0.342 ] ], [ slab.right, wide / 2, [ 0.41, 0.35, 0.3, 0.372 ] ] ] as Array<[ number, number, number[] ]> ) { let b = slab.near; for ( const h of rows ) { row( from, to, b, h ); b += h; } }
 		row( - wide / 2, wide / 2, slab.far, deep - slab.far );
 
 	},
@@ -757,13 +782,13 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 		for ( const e of [ - 1, 1 ] ) {
 
 			const from = middleOf + e * gutter * 0.9, to = e * wide / 2, l = Math.abs( to - from ), up: Vec = [ - e * fall, 1, 0 ];
-			s.place( block( s, 'ground', { ...ground, size: [ Math.round( 1e3 * l ) / 1e3 + 0.02, 0.07, deep ] }, 1 ), [ ( from + to ) / 2, height( ( from + to ) / 2 ) - 0.022 - 0.035, 0 ], [ 1, e * fall, 0 ], up );
-			for ( let z = - deep / 2 - 0.1 * s.rng(); z < deep / 2; ) { const t = 0.2 + 0.03 * Math.round( 5 * s.rng() ), m = z + t / 2; s.place( block( s, 'gutter stone', { ...flag, edge: [ 0.005, 0.016 ], sides: undefined, size: [ t - 0.012, 0.07, gutter - 0.01 ], skin: cobbles[ 0 ][ 0 ].skin, chips: { ...flag.chips, per: 9 } }, 12 ), [ middleOf + e * gutter / 2, - 0.038 + jog( s, 0.003 ), m ], [ jog( s, 0.02 ), 0, 1 ], [ - e * 0.12, 1, jog( s, 0.012 ) ], { older: jog( s, 0.2 ) } ); z += t; }
+			s.place( block( s, 'ground', { ...ground, size: [ Math.round( 1e3 * l ) / 1e3 + 0.02, 0.07, deep ] }, 1 ), [ ( from + to ) / 2, height( ( from + to ) / 2 ) - 0.017 - 0.035, 0 ], [ 1, e * fall, 0 ], up );
+			for ( let z = - deep / 2 - 0.1 * s.rng(); z < deep / 2; ) { const t = 0.2 + 0.03 * Math.round( 5 * s.rng() ), m = z + t / 2; s.place( block( s, 'gutter stone', { ...flag, edge: [ 0.005, 0.016 ], sides: undefined, size: [ t - 0.012, 0.07, gutter - 0.01 ], skin: { ...cobbles[ 0 ][ 0 ].skin, differ: 0.25 }, ragged: { size: 0.06, high: 0.0024 }, chips: { ...flag.chips, per: 9 } }, 12 ), [ middleOf + e * gutter / 2, - 0.043 + jog( s, 0.003 ), m ], [ jog( s, 0.03 ), jog( s, 0.015 ), 1 ], [ - e * 0.1, 1, jog( s, 0.012 ) ], { older: jog( s, 0.2 ) } ); z += t; }
 
 		}
-		s.place( block( s, 'gutter bed', { ...ground, size: [ 2 * gutter + 0.02, 0.05, deep ] }, 1 ), [ middleOf, - 0.05, 0 ], X, Y );
+		s.place( block( s, 'gutter bed', { ...ground, size: [ 2 * gutter + 0.02, 0.05, deep ] }, 1 ), [ middleOf, - 0.057, 0 ], X, Y );
 		// (each stone set on end where its neighbours leave it room, its broad side along that room)
-		const at = strewn( s.rng, wide, deep, 0.083, 2 );
+		const at = strewn( s.rng, wide, deep, 0.076, 0 );
 		at.forEach( ( q, i ) => {
 
 			const x = q[ 0 ];
@@ -773,8 +798,8 @@ export const EUROPE_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 			// (how the room is spread about its middle says how long and how broad it is, and which way it lies)
 			const c = middle( line ), rim = rounded( line, 0.02 ), [ xx, yy, xy ] = rim.reduce( ( t, [ a, b ] ) => [ t[ 0 ] + ( a - c[ 0 ] ) ** 2, t[ 1 ] + ( b - c[ 1 ] ) ** 2, t[ 2 ] + ( a - c[ 0 ] ) * ( b - c[ 1 ] ) ], [ 0, 0, 0 ] ).map( ( t ) => t / rim.length ), turn = 0.5 * Math.atan2( 2 * xy, xx - yy ), root = Math.hypot( ( xx - yy ) / 2, xy ), long = 2 * Math.sqrt( 2 * ( ( xx + yy ) / 2 + root ) ), broad = 2 * Math.sqrt( 2 * Math.max( 1e-9, ( xx + yy ) / 2 - root ) );
 			if ( broad < 0.03 ) return;
-			const shape = broad / long > 0.84 ? 0 : broad / long > 0.67 ? 1 : 2, tone = [ 0, 0, 0, 1, 1, 2, 2, 3 ][ Math.floor( 8 * s.rng() ) ], size = 1.03 * Math.sqrt( long * broad / ( BROAD[ shape ][ 0 ] * BROAD[ shape ][ 1 ] ) );
-			s.place( carved( s, `cobble ${ tone } ${ shape }`, cobbles[ tone ][ shape ], 5 ), [ c[ 0 ], height( c[ 0 ] ) + 0.004 - 0.06 * size + jog( s, 0.005 ), z0 - c[ 1 ] ], [ Math.cos( turn ), jog( s, 0.1 ), - Math.sin( turn ) ], [ jog( s, 0.1 ), 1, jog( s, 0.1 ) ], { size, older: jog( s, 0.25 ) } );
+			const shape = broad / long > 0.84 ? 0 : broad / long > 0.67 ? 1 : 2, tone = [ 0, 0, 0, 1, 1, 2, 2, 3 ][ Math.floor( 8 * s.rng() ) ], size = 1.16 * Math.sqrt( long * broad / ( BROAD[ shape ][ 0 ] * BROAD[ shape ][ 1 ] ) );
+			s.place( carved( s, `cobble ${ tone } ${ shape }`, cobbles[ tone ][ shape ], 5 ), [ c[ 0 ], height( c[ 0 ] ) + 0.008 - 0.06 * size + jog( s, 0.005 ), z0 - c[ 1 ] ], [ Math.cos( turn ), jog( s, 0.1 ), - Math.sin( turn ) ], [ jog( s, 0.1 ), 1, jog( s, 0.1 ) ], { size, older: jog( s, 0.25 ) } );
 
 		} );
 

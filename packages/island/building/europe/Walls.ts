@@ -4,10 +4,10 @@
 // Rods in a wall are 15 to 25 mm thick, the staves they are woven round 300 mm apart, and the daub covers them
 // by an inch; a lift of cob is no higher than 0.6 m, on a foot of stone; the stones that a painter draws on a
 // plastered wall are about 0.36 by 0.18 m, their joints in two lines of red.
-import type { Block, Cane, Carved, Coat, Paint, PartMaterial, Point, Rgb, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
+import type { Block, Cane, Carved, Coat, Colour, Paint, PartMaterial, Point, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
 import { arc, disc, growCane, growCoat, laid, ringed } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
-import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, laidInCourses, spot, standing, timber } from '../Laying.ts';
+import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, spot, standing, timber } from '../Laying.ts';
 import { type Mineral, OAK, WASH, washed } from '../Making.ts';
 import { DAUB, EUROPE_WOODS, rinceau, trail } from './Woods.ts';
 
@@ -23,6 +23,26 @@ const MATERIALS: Record<string, PartMaterial> = {
 };
 
 const chance = ( k: number, own = 0 ): number => { const v = Math.sin( ( k + 1 ) * 127.1 + own * 311.7 ) * 43758.5453; return v - Math.floor( v ); };
+/** Stones as they came from the field, the flattest side of each outward, in rows that are only half level. `name`: the wall's own, for every stone is a part by itself. */
+function fieldWall( s: Structure, p: Plane, name: string, stone: Omit<Carved, 'form'>, wide: number, rows: readonly number[] ): void {
+
+	let b = 0, count = 0;
+	for ( const high of rows ) {
+
+		for ( let a = - wide / 2; a < wide / 2 - 0.03; ) {
+
+			const left = wide / 2 - a, long = left < 0.2 ? left : Math.min( left - 0.07, high * ( 0.9 + 1.5 * s.rng() ) ), w = long / 2 - 0.007, h = high / 2 - 0.007, thick = 0.13;
+			// (eight points about it, none where a square would have it)
+			const line = ( [ [ - 1, - 0.55 ], [ - 0.6, - 1 ], [ 0.6, - 1 ], [ 1, - 0.55 ], [ 1, 0.55 ], [ 0.6, 1 ], [ - 0.6, 1 ], [ - 1, 0.55 ] ] as const ).map( ( [ x, y ] ): Point => [ x * w * ( 1 - 0.16 * s.rng() ), y * h * ( 1 - 0.18 * s.rng() ) ] );
+			s.place( carved( s, `${ name } ${ count ++ }`, { ...stone, form: { kind: 'sawn', thick, line } }, 1 ), spot( p, a + long / 2, b + high / 2 + jog( s, 0.004 ), - thick / 2 + jog( s, 0.007 ) ), [ p.along[ 0 ] + jog( s, 0.05 ) * p.out[ 0 ], jog( s, 0.05 ), p.along[ 2 ] + jog( s, 0.05 ) * p.out[ 2 ] ], p.up, { older: jog( s, 0.25 ) } );
+			a += long;
+
+		}
+		b += high;
+
+	}
+
+}
 const post = ( wide: number, deep: number ): Timber => ( { ...EUROPE_WOODS.frame.beam, size: [ 1, deep, wide ] } );
 
 // ---- daub on hazel
@@ -54,22 +74,22 @@ function wattle( s: Structure, p: Plane, { rod, stave }: Pick<typeof WATTLE, 'ro
 // ---- lime on rubble
 
 /** Lime laid on by hand over a wall of rubble, so that the wall swells under it, and washed with an earth. */
-const rendered = ( colours: readonly Rgb[], under: readonly Rgb[], tones: Parameters<typeof washed>[ 2 ] ): Coat => {
+const rendered = ( colours: readonly Colour[], under: readonly Colour[], tones: Parameters<typeof washed>[ 2 ] ): Coat => {
 
 	const w = washed( colours, under, tones );
-	return { ...w, thick: 0.014, waves: { length: 0.27, high: 0.0085 }, off: { piece: 0.055, share: 0.04, length: 0.4, ragged: 0.005 }, marks: [ { kind: 'swept', on: [ 'top' ], wide: 0.13, long: 0.42, high: 0.0007, lines: { apart: 0.0036, deep: 0.0006 } } ], cracks: { size: 0.36, wide: 0.0011, deep: 0.003, share: 0.28, even: 0.08 }, face: { ...w.face, grain: { length: 0.07, high: 0.0019, fall: 0.75, least: 0.002 } }, fine: 0.0014 };
+	return { ...w, layers: w.layers!.map( ( l ) => ( { ...l, off: { ...l.off, flake: 0.016, length: 0.75, ragged: 0.6, rubbed: 0.12 } } ) ), thick: 0.014, waves: { length: 0.3, high: 0.0085 }, off: { piece: 0.03, share: 0.03, length: 0.4, ragged: 0.006 }, skim: { thick: 0.0008, back: 0.008, share: 0.16 }, edge: 0.006, marks: [ { kind: 'swept', on: [ 'top' ], wide: 0.13, long: 0.42, high: 0.0003, lines: { apart: 0.0036, deep: 0.00025 } } ], cracks: { size: 0.36, wide: 0.0011, deep: 0.003, share: 0.28, even: 0.08 }, face: { ...w.face, grain: { length: 0.08, high: 0.0011, fall: 0.75, least: 0.002 } }, fine: 0.0014 };
 
 };
 const RENDERS = [
-	rendered( [ [ 0.6, 0.355, 0.13 ], [ 0.56, 0.32, 0.112 ], [ 0.64, 0.4, 0.165 ] ], [ [ 0.62, 0.5, 0.35 ], [ 0.56, 0.44, 0.3 ] ], { pale: [ [ 0.66, 0.46, 0.235 ], [ 0.7, 0.54, 0.33 ] ], dark: [ [ 0.42, 0.25, 0.105 ], [ 0.27, 0.18, 0.095 ] ], gone: 0.17 } ),
-	rendered( [ [ 0.6, 0.31, 0.215 ], [ 0.56, 0.275, 0.185 ], [ 0.64, 0.36, 0.26 ] ], [ [ 0.62, 0.5, 0.38 ], [ 0.56, 0.44, 0.32 ] ], { pale: [ [ 0.66, 0.43, 0.33 ], [ 0.7, 0.51, 0.42 ] ], dark: [ [ 0.42, 0.215, 0.15 ], [ 0.27, 0.16, 0.12 ] ], gone: 0.17 } ),
-	rendered( [ [ 0.74, 0.7, 0.61 ], [ 0.7, 0.655, 0.56 ], [ 0.77, 0.735, 0.655 ] ], [ [ 0.6, 0.51, 0.39 ], [ 0.54, 0.45, 0.34 ] ], { pale: [ [ 0.78, 0.755, 0.69 ], [ 0.8, 0.78, 0.73 ] ], dark: [ [ 0.5, 0.45, 0.36 ], [ 0.33, 0.3, 0.24 ] ], gone: 0.12 } ),
+	rendered( [ [ 0.52, 0.355, 0.175 ], [ 0.48, 0.32, 0.15 ], [ 0.56, 0.4, 0.215 ] ], [ [ 0.62, 0.5, 0.35 ], [ 0.56, 0.44, 0.3 ] ], { pale: [ [ 0.6, 0.46, 0.28 ], [ 0.64, 0.525, 0.36 ] ], dark: [ [ 0.36, 0.245, 0.125 ], [ 0.24, 0.175, 0.105 ] ], gone: 0.03 } ),
+	rendered( [ [ 0.53, 0.335, 0.25 ], [ 0.49, 0.3, 0.22 ], [ 0.57, 0.38, 0.295 ] ], [ [ 0.62, 0.5, 0.38 ], [ 0.56, 0.44, 0.32 ] ], { pale: [ [ 0.6, 0.435, 0.345 ], [ 0.64, 0.505, 0.42 ] ], dark: [ [ 0.37, 0.225, 0.165 ], [ 0.24, 0.165, 0.13 ] ], gone: 0.03 } ),
+	rendered( [ [ 0.74, 0.7, 0.61 ], [ 0.7, 0.655, 0.56 ], [ 0.77, 0.735, 0.655 ] ], [ [ 0.6, 0.51, 0.39 ], [ 0.54, 0.45, 0.34 ] ], { pale: [ [ 0.78, 0.755, 0.69 ], [ 0.8, 0.78, 0.73 ] ], dark: [ [ 0.5, 0.45, 0.36 ], [ 0.33, 0.3, 0.24 ] ], gone: 0.03 } ),
 ] as const;
 const RENDER = {
 	coats: RENDERS,
-	// a hole made good with fresh lime and never washed
-	mend: { ...lime, thick: 0.0155, waves: { length: 0.27, high: 0.003 }, off: { piece: 0.035, share: 0, length: 0.3, ragged: 0.006 }, skim: { thick: 0.0004, back: 0.01, share: 0 }, edge: 0.004, cracks: { size: 0.2, wide: 0.0009, deep: 0.002, share: 0.3, even: 0.07 }, marks: [ { kind: 'swept', on: [ 'top' ], wide: 0.09, long: 0.22, high: 0.0009, lines: { apart: 0.003, deep: 0.0006 } } ], skin: { ...lime.skin, beds: [ [ 0.6, 0.53, 0.425 ], [ 0.56, 0.49, 0.385 ], [ 0.64, 0.575, 0.47 ] ], drift: [ 0.12, 0.09 ] }, fine: 0.0014 } as Coat,
-	stone: { ...rubble, size: [ 0.27, 0.105, 0.17 ], differ: 0.12, askew: 0.05, faces: { count: 5, uneven: 0.16 }, edge: [ 0.004, 0.016 ], fine: 0.0022 } as Block, mortar: { ...mortar, size: [ 1, 1, 0.09 ] } as Block,
+	// a hole made good with fresh lime and never washed ( in small pieces, or its rim would show each of them )
+	mend: { ...lime, thick: 0.0145, waves: { length: 0.27, high: 0.003 }, off: { piece: 0.006, share: 0, length: 0.3, ragged: 0.004 }, skim: { thick: 0.0004, back: 0.0015, share: 0 }, edge: 0.006, cracks: { size: 0.2, wide: 0.0009, deep: 0.002, share: 0.3, even: 0.07 }, marks: [ { kind: 'swept', on: [ 'top' ], wide: 0.09, long: 0.22, high: 0.0005, lines: { apart: 0.003, deep: 0.0003 } } ], skin: { ...lime.skin, beds: [ [ 0.6, 0.53, 0.425 ], [ 0.56, 0.49, 0.385 ], [ 0.64, 0.575, 0.47 ] ], drift: [ 0.12, 0.09 ] }, fine: 0.0014 } as Coat,
+	stone: { ...rubble, edge: 0.013, chips: { per: 6, deep: [ 0.003, 0.014 ], long: [ 3, 7 ] }, skin: { ...rubble.skin, beds: [ [ 0.4, 0.365, 0.295 ], [ 0.33, 0.3, 0.245 ], [ 0.44, 0.39, 0.3 ], [ 0.36, 0.285, 0.195 ] ], differ: 0.2 }, fine: 0.003 } as Omit<Carved, 'form'>, mortar: { ...mortar, size: [ 1, 1, 0.09 ] } as Block,
 };
 
 // ---- patterns in plaster
@@ -128,21 +148,21 @@ const PARGET = ( () => {
 
 const COB = ( () => {
 
-	const long = 2.0, deep = 0.52, high = 1.02, R = 0.2, x0 = - long / 2, x1 = long / 2;
+	const long = 2.0, deep = 0.52, high = 1.02, R = 0.245, x0 = - long / 2, x1 = long / 2;
 	// (seen from above: its section stands along z and y of the part, that grows upward)
 	const near = arc( - R, - x1 + R, R, 0, - Math.PI / 2, 7 ), far = arc( - deep + R, - x1 + R, R, - Math.PI / 2, - Math.PI, 7 );
 	// (a point given twice where the round begins and ends, or the long straight would swing out over it)
 	const plan: Point[] = [ [ - deep, - x0 ], [ - deep, - x0 ], [ 0, - x0 ], [ 0, - x0 ], near[ 0 ], ...near, near[ near.length - 1 ], far[ 0 ], ...far, far[ far.length - 1 ] ];
 	const wander = ( up: number, own: number ): Point[] => Array.from( { length: 21 }, ( _, k ): Point => { const y = ( k / 20 - 0.5 ) * 2.4; return [ up + 0.018 * Math.sin( 2.3 * y + own ) + 0.009 * Math.sin( 6.1 * y + 2 * own ), y ]; } );
-	const joints = [ - 0.13, 0.27 ].map( ( up, k ): Stroke => ( { line: wander( up, 1 + 2.6 * k ), wide: Array.from( { length: 21 }, ( _, i ) => 0.012 + 0.018 * chance( i, k ) ), high: 0.011, cut: true, swell: 'round' } ) );
-	const foot: Block = { ...rubble, size: [ 0.24, 0.115, 0.2 ], differ: 0.17, askew: 0.05, faces: { count: 5, uneven: 0.17 }, edge: [ 0.005, 0.02 ], fine: 0.002 };
+	const joints = [ - 0.13, 0.27 ].map( ( up, k ): Stroke => ( { line: wander( up, 1 + 2.6 * k ), wide: Array.from( { length: 21 }, ( _, i ) => 0.014 + 0.022 * chance( i, k ) ), high: 0.02, over: 0.02, cut: true, swell: 'crest' } ) );
+	const foot = { ...rubble, edge: 0.013, chips: { per: 6, deep: [ 0.003, 0.014 ], long: [ 3, 7 ] }, skin: { ...rubble.skin, beds: [ [ 0.4, 0.365, 0.295 ], [ 0.33, 0.3, 0.245 ], [ 0.44, 0.39, 0.3 ], [ 0.36, 0.285, 0.195 ] ], differ: 0.2 }, fine: 0.0022 } as Omit<Carved, 'form'>;
 	return {
 		long, deep, high, foot, mortar: { ...mortar, skin: { ...mortar.skin, beds: [ [ 0.5, 0.42, 0.31 ], [ 0.45, 0.37, 0.265 ], [ 0.55, 0.475, 0.36 ] ] } } as Block, plate: { ...post( 0.3, 0.11 ), size: [ long + 0.1, 0.11, 0.3 ] } as Timber,
 		wall: {
-			...mudBrick, form: { kind: 'run', long: high, line: plan }, carved: [ { on: 'front', of: joints }, { on: 'under', of: joints.map( ( s ): Stroke => ( { ...s, line: s.line.map( ( [ up, y ] ): Point => [ up + 0.01, y + 0.4 ] ) } ) ) } ], edge: 0.05, wears: 0.3, warped: { length: 0.36, high: 0.017 }, chips: { per: 0, deep: [ 0, 0 ], long: [ 0, 0 ] },
-			face: { grain: { length: 0.16, high: 0.0058, fall: 0.72, least: 0.003 }, dishes: [ { size: 0.07, deep: 0.004, worn: 1, patch: 0.4 } ], pits: [ { every: 0.03, radius: [ 0.0012, 0.006 ], deep: 0.6, share: 0.24, crowd: 0.12 } ] }, marks: [ { kind: 'strokes', on: [ 'sides' ], way: 1.3, apart: 0.06, long: 0.16, deep: 0.003, sure: 0.2, share: 0.4 } ],
+			...mudBrick, form: { kind: 'run', long: high, line: plan }, carved: [ { on: 'front', of: joints }, { on: 'under', of: joints.map( ( s ): Stroke => ( { ...s, line: s.line.map( ( [ up, y ] ): Point => [ up + 0.01, y + 0.4 ] ) } ) ) } ], edge: 0.05, wears: 0.3, warped: { length: 0.4, high: 0.024 }, chips: { per: 0, deep: [ 0, 0 ], long: [ 0, 0 ] },
+			face: { grain: { length: 0.16, high: 0.0058, fall: 0.72, least: 0.003 }, dishes: [ { size: 0.07, deep: 0.004, worn: 1, patch: 0.4 } ], pits: [ { every: 0.03, radius: [ 0.0012, 0.006 ], deep: 0.6, share: 0.24, crowd: 0.12 } ] }, marks: [ { kind: 'strokes', on: [ 'sides' ], way: 1.3, apart: 0.06, long: 0.16, deep: 0.003, sure: 0.2, share: 0.15 } ],
 			cracks: { size: 0.34, wide: 0.0034, deep: 0.01, share: 0.3, even: 0.08 }, grit: { every: 0.024, size: 0.014, colour: [ 0.34, 0.29, 0.23 ], share: 0.24 }, straw: { per: 5200, long: [ 0.02, 0.09 ], wide: [ 0.0012, 0.004 ], colours: mudBrick.straw!.colours },
-			skin: { ...mudBrick.skin, beds: [ [ 0.37, 0.2, 0.115 ], [ 0.32, 0.165, 0.092 ], [ 0.42, 0.24, 0.145 ] ], drift: [ 0.2, 0.14 ] }, fresh: { colour: [ 0.34, 0.18, 0.1 ], share: 0.4 }, foot: { more: 0.34, high: 0.32 }, fine: 0.0026,
+			skin: { ...mudBrick.skin, beds: [ [ 0.33, 0.205, 0.13 ], [ 0.285, 0.17, 0.105 ], [ 0.375, 0.24, 0.158 ] ], drift: [ 0.2, 0.14 ] }, fresh: { colour: [ 0.29, 0.17, 0.103 ], share: 0.4 }, foot: { more: 0.34, high: 0.32 }, fine: 0.0026,
 			layers: [ { thick: 0.0022, levels: 0.5, cracks: { size: 0.17, wide: 0.0009, share: 0.24, even: 0.08 }, off: { share: 0.15, flake: 0.034, length: 0.42, ragged: 0.9, rubbed: 0.4 }, skin: { ...lime.skin, beds: [ [ 0.74, 0.69, 0.59 ], [ 0.7, 0.645, 0.545 ], [ 0.77, 0.73, 0.64 ] ], drift: [ 0.2, 0.08 ], coats: [ { colour: [ [ 0.6, 0.48, 0.36 ], [ 0.52, 0.375, 0.26 ] ], share: 0.32, cover: 0.45, length: 0.2, roughness: 0.94 } ] } } ],
 		} as Carved,
 	};
@@ -153,7 +173,7 @@ const COB = ( () => {
 
 /** Its colours by number: red and yellow earth, a red so thin that it is pink, black of charcoal, a little green, the lime. */
 const DYES = { red: 0, ochre: 1, pink: 2, black: 3, green: 4, lime: 5 } as const;
-const PAINTS: Paint[] = ( [ [ 0.36, 0.09, 0.047 ], [ 0.56, 0.33, 0.105 ], [ 0.6, 0.35, 0.24 ], [ 0.12, 0.1, 0.085 ], [ 0.25, 0.32, 0.2 ], [ 0.71, 0.645, 0.525 ] ] as Rgb[] ).map( ( colour ) => ( { colour } ) );
+const PAINTS: Paint[] = ( [ [ 0.34, 0.125, 0.078 ], [ 0.5, 0.33, 0.145 ], [ 0.56, 0.375, 0.275 ], [ 0.12, 0.1, 0.085 ], [ 0.25, 0.32, 0.2 ], [ 0.71, 0.645, 0.525 ] ] as Colour[] ).map( ( colour ) => ( { colour } ) );
 const PAINTING = ( () => {
 
 	const wide = 1.5, high = 1.14, W = 0.365, H = 0.183, border = { from: 0.2, to: 0.43 }, out: Stroke[] = [], { red, ochre, pink, black, green } = DYES;
@@ -162,7 +182,7 @@ const PAINTING = ( () => {
 	const flower = ( own: number ): Stroke[] => [
 		// a stalk with two leaves out of the joint below, a rose of five petals on it
 		brush( [ [ 0.004, - 0.083 ], [ - 0.004, - 0.055 ], [ 0.003, - 0.028 ], [ 0, 0 ] ], 0.0017, red, own ), ...[ 1, - 1 ].map( ( e ): Stroke => ( { line: [ [ 0, - 0.06 ], [ 0, - 0.06 ], [ e * 0.014, - 0.052 ], [ e * 0.03, - 0.035 ], [ e * 0.03, - 0.035 ], [ e * 0.012, - 0.04 ] ], filled: true, high: 0, paint: [ [ green, 1 ] ] } ) ),
-		...laid( [ ...ringed( [ { line: [ [ 0.2, 0 ], [ 0.42, 0.3 ], [ 0.82, 0.32 ], [ 1, 0.08 ], [ 0.92, 0 ], [ 1, - 0.08 ], [ 0.82, - 0.32 ], [ 0.42, - 0.3 ] ], filled: true, high: 0, paint: [ [ red, 0.085 ], [ pink, 1 ] ] } ], 5, Math.PI / 2 + 0.2 * ( chance( own, 4 ) - 0.5 ) ), disc( 0, 0, 0.2, { high: 0, paint: [ [ red, 0.07 ], [ ochre, 1 ] ] } ) ], { at: [ 0, 0.018 ], size: 0.036 } ),
+		...laid( [ ...ringed( [ { line: [ [ 0.2, 0 ], [ 0.42, 0.3 ], [ 0.82, 0.32 ], [ 1, 0.08 ], [ 0.92, 0 ], [ 1, - 0.08 ], [ 0.82, - 0.32 ], [ 0.42, - 0.3 ] ], filled: true, high: 0, paint: [ [ red, 0.085 ], [ pink, 1 ] ] } ], 5, Math.PI / 2 + 0.2 * ( chance( own, 4 ) - 0.5 ) ), disc( 0, 0, 0.2, { high: 0, paint: [ [ red, 0.07 ], [ ochre, 1 ] ] } ) ], { at: [ 0.008 * ( chance( own, 6 ) - 0.5 ), 0.018 ], size: 0.032 + 0.007 * chance( own, 5 ) } ),
 	];
 	const masonry = ( y0: number, y1: number, first: number ) => {
 
@@ -190,10 +210,10 @@ const PAINTING = ( () => {
 	const pecks = Array.from( { length: 44 }, ( _, k ): Stroke | null => { const x = 0.12 + 0.62 * chance( k, 71 ), y = - 0.54 + 0.62 * chance( k, 72 ), r = 0.0028 + 0.0036 * chance( k, 73 ); return ( x - 0.45 ) ** 2 + ( y + 0.26 ) ** 2 > 0.075 * ( 0.6 + 0.6 * chance( k, 74 ) ) ? null : { line: arc( x, y, r, 0, 5.5, 7 ).map( ( [ a, b ], i ): Point => [ x + ( a - x ) * ( 0.8 + 0.6 * chance( i, k ) ), y + 1.3 * ( b - y ) ] ), filled: true, high: 0.0032 + 0.002 * chance( k, 75 ), over: r, cut: true, swell: 'round', paint: [ [ DYES.lime, 1 ] ] }; } ).filter( ( p ) => p !== null );
 	return {
 		surface: 'fresco', form: { kind: 'box', size: [ wide, high, 0.05 ] }, carved: [ { on: 'front', of: [ ...out, ...pecks ], paints: PAINTS, ground: DYES.lime } ], edge: 0.006, wears: 0.25, warped: { length: 0.42, high: 0.006 },
-		face: { grain: { length: 0.09, high: 0.0017, fall: 0.8, least: 0.002 }, pits: [ { every: 0.026, radius: [ 0.0006, 0.0024 ], deep: 0.5, share: 0.22, crowd: 0.09 } ] }, torn: lime.torn, marks: [ { kind: 'swept', on: [ 'sides' ], wide: 0.12, long: 0.36, high: 0.0006, lines: { apart: 0.0034, deep: 0.0004 } } ], cracks: { size: 0.32, wide: 0.0012, deep: 0.0028, share: 0.4, even: 0.09 },
+		face: { grain: { length: 0.09, high: 0.0017, fall: 0.8, least: 0.002 }, pits: [ { every: 0.026, radius: [ 0.0006, 0.0024 ], deep: 0.5, share: 0.22, crowd: 0.09 } ] }, torn: lime.torn, marks: [ { kind: 'swept', on: [ 'sides' ], wide: 0.12, long: 0.36, high: 0.0003, lines: { apart: 0.0034, deep: 0.0002 } } ], cracks: { size: 0.32, wide: 0.0012, deep: 0.0028, share: 0.4, even: 0.09 },
 		skin: { ...lime.skin, beds: [ [ 0.56, 0.475, 0.345 ], [ 0.51, 0.425, 0.3 ], [ 0.6, 0.52, 0.39 ] ], drift: [ 0.14, 0.12 ], coats: [ { colour: [ [ 0.46, 0.38, 0.27 ], [ 0.4, 0.33, 0.235 ] ], share: 0.3, cover: 0.45, length: 0.12, roughness: 0.94 } ] }, fresh: { colour: [ 0.56, 0.48, 0.36 ], share: 0.8 },
 		// the lime that was painted while wet, and what has gone of it; old washes over it, not all scraped off
-		layers: [ { thick: 0.0011, levels: 0.2, off: { share: 0.32, flake: 0.02, length: 0.3, ragged: 0.95, rubbed: 0.3 }, skin: {
+		layers: [ { thick: 0.0011, levels: 0.2, off: { share: 0.25, flake: 0.02, length: 0.42, ragged: 0.6, rubbed: 0.15 }, skin: { ...lime.skin, beds: [ [ 0.7, 0.635, 0.52 ], [ 0.66, 0.595, 0.48 ] ], drift: [ 0.12, 0.08 ], coats: [] } }, { thick: 0.00012, off: { share: 0.34, flake: 0.0045, length: 0.18, ragged: 0.95, rubbed: 0.4 }, skin: {
 			beds: [ [ 0.71, 0.645, 0.525 ] ], band: 40, differ: 0, drift: [ 0.2, 0.1 ], mottle: [ [ 0.05, 0.05 ], [ 0.009, 0.05 ] ], grime: { colour: [ 0.36, 0.29, 0.2 ], most: 0.4, from: 0.16 }, edge: 0.05, top: 0, roughness: [ 0.93, 0.3 ],
 			coats: [ { colour: [ [ 0.68, 0.61, 0.49 ], [ 0.74, 0.69, 0.59 ] ], share: 0.42, cover: 0.78, length: 0.05, sharp: 1.4, gather: [ 0.24, 0.9 ], roughness: 0.94 }, { colour: [ [ 0.52, 0.44, 0.32 ], [ 0.44, 0.37, 0.265 ] ], share: 0.32, cover: 0.4, length: 0.16, roughness: 0.94 }, { colour: [ [ 0.5, 0.45, 0.32 ], [ 0.4, 0.37, 0.26 ] ], share: 0.18, cover: 0.4, length: 0.06, streak: 5, gather: [ 0.3, 0.7 ], roughness: 0.94 } ],
 		} } ], fine: 0.0012,
@@ -217,7 +237,7 @@ export const EUROPE_WALL_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 		for ( const e of [ - 1, 1 ] ) stood( s, 'post', n.post, high, [ e * ( wide / 2 + 0.09 ), foot + high / 2, - 0.079 ], true );
 		s.place( block( s, 'within', { ...n.within, size: [ wide, high, 0.05 ] }, 1 ), [ 0, foot + high / 2, z - 0.046 ], X, Y );
 		wattle( s, { ...standing(), at: [ 0, foot, z ] }, n, wide, high, 4 );
-		s.place( s.kind( 'daub', [], 1000, ( mesh, own ) => growCoat( mesh, n.daub, wide - 0.006, high - 0.006, own, ( a, b ) => 1.7 * ( 0.55 * a / wide + b / high ) - 0.28 + 0.24 * Math.sin( 7 * a ) ) ), [ 0, foot + high / 2, z + 0.013 ], X, [ 0, 0, 1 ] );
+		s.place( s.kind( 'daub', [], 1000, ( mesh, own ) => growCoat( mesh, n.daub, wide - 0.006, high - 0.006, own, ( a, b ) => 1.7 * ( 0.6 * a / wide + b / high ) - 0.03 + 0.24 * Math.sin( 7 * a ) ) ), [ 0, foot + high / 2, z + 0.013 ], X, [ 0, 0, 1 ] );
 
 	},
 	// seed 1 ochre, 2 pink, 3 white
@@ -225,10 +245,10 @@ export const EUROPE_WALL_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 
 		const s = build.structure( { age: 0.4, damp: 0.1 }, seed ), wide = 1.6, high = 1.2, p = standing(), mend: Vec = [ 0.3, 0.66, 0.003 ], [ a, b ] = [ 0.46, 0.4 ];
 		bedded( s, p, n.mortar, wide, high, 0.012 );
-		laidInCourses( s, p, 'stone', n.stone, { wide, high, joint: 0.018, loose: [ 0.012, 0.005, 0.03 ], variants: 14 } );
+		fieldWall( s, p, 'stone', n.stone, wide - 0.04, [ 0.15, 0.11, 0.17, 0.12, 0.14, 0.1, 0.16, 0.13, 0.11 ] );
 		const coat = n.coats[ ( seed - 1 ) % 3 ], round = ( x: number, z: number ) => Math.hypot( ( x - mend[ 0 ] ) / a, ( z - high / 2 + mend[ 1 ] ) / b );
-		s.place( s.kind( 'render', [ seed ], 1000, ( mesh, own ) => growCoat( mesh, coat, wide, high, own, ( x, z ) => Math.max( 0.85 * Math.max( 0, z / high - 0.28 ) - 0.12 + 0.25 * Math.max( 0, - x / wide ), round( x, z ) < 0.38 ? 9 : 0 ) ) ), [ 0, high / 2, 0 ], X, [ 0, 0, 1 ] );
-		s.place( s.kind( 'mend', [], 1000, ( mesh, own ) => growCoat( mesh, n.mend, a, b, own, ( x, z ) => Math.hypot( x / a, z / b ) + 0.06 * Math.sin( 5 * Math.atan2( z, x ) + 1 ) + 0.05 * Math.sin( 9 * Math.atan2( z, x ) ) > 0.46 ? 9 : - 9 ) ), mend, X, [ 0, 0, 1 ] );
+		s.place( s.kind( 'render', [ seed ], 1000, ( mesh, own ) => growCoat( mesh, coat, wide, high, own, ( x, z ) => Math.max( 1.1 * Math.max( 0, z / high - 0.34 ) - 0.13 + 0.25 * Math.max( 0, - x / wide ), round( x, z ) < 0.31 ? 9 : 0 ) ) ), [ 0, high / 2, 0 ], X, [ 0, 0, 1 ] );
+		s.place( s.kind( 'mend', [], 1000, ( mesh, own ) => growCoat( mesh, n.mend, a, b, own, ( x, z ) => Math.hypot( x / a, z / b ) + 0.035 * Math.sin( 3 * Math.atan2( z, x ) + 1 ) + 0.014 * Math.sin( 7 * Math.atan2( z, x ) ) > 0.46 ? 9 : - 9 ) ), mend, X, [ 0, 0, 1 ] );
 
 	},
 	pargeting: ( build, { parget: n }, seed ) => {
@@ -245,9 +265,9 @@ export const EUROPE_WALL_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 
 		const s = build.structure( { age: 0.5, damp: 0.12 }, seed ), foot = 0.36, x1 = n.long / 2 - 0.3, out = 0.022, mid = x1 - n.long / 2;
 		const front = standing( [ mid, 0, out ] ), end: Plane = { at: [ x1 + out, 0, - n.deep / 2 - 0.1 + out ], along: [ 0, 0, - 1 ], up: Y, out: X };
-		s.place( block( s, 'bed', { ...n.mortar, size: [ n.long, foot, n.deep ] }, 1 ), [ mid - 0.006, foot / 2, - n.deep / 2 + 0.002 ], X, Y );
-		laidInCourses( s, front, 'foot stone', n.foot, { wide: n.long + 2 * out, high: foot, joint: 0.016, loose: [ 0.01, 0.007, 0.03 ], variants: 14 } );
-		laidInCourses( s, end, 'foot stone', n.foot, { wide: n.deep - 0.2, high: foot, joint: 0.016, loose: [ 0.004, 0.007, 0.03 ], variants: 14 } );
+		s.place( block( s, 'bed', { ...n.mortar, size: [ n.long, foot, n.deep ] }, 1 ), [ mid + 0.008, foot / 2, - n.deep / 2 + 0.008 ], X, Y );
+		fieldWall( s, front, 'front stone', n.foot, n.long + 2 * out, [ 0.13, 0.1, 0.12 ] );
+		fieldWall( s, end, 'end stone', n.foot, n.deep - 0.24, [ 0.11, 0.13, 0.11 ] );
 		s.place( carved( s, 'cob', n.wall, 1 ), [ mid, foot + n.high / 2 - 0.012, 0 ], Y, [ - 1, 0, 0 ] );
 		s.place( timber( s, 'plate', n.plate, 1 ), [ mid + 0.02, foot + n.high + 0.03, - n.deep / 2 ], X, Y );
 

@@ -119,6 +119,8 @@ export function netOf( body: Body, low: Readonly<Vec>, high: Readonly<Vec>, cell
 		}
 
 	}
+	// (whoever asks for a part so thin is told so here, and not by an empty list somewhere further on)
+	if ( faces.length === 0 ) throw new Error( `the net found no face: the part is thinner than two steps of its mesh, ${ steps.join( ' by ' ) } m ( fine )` );
 	return { points: Float64Array.from( points ), normals: Float64Array.from( normals ), faces: Uint32Array.from( faces ) };
 
 }

@@ -5,23 +5,23 @@
 // along every rim that shows; where three meet there is a lump of solder. A lead is a strip with a groove
 // on both sides, 5 to 6 mm broad, and no two pieces of glass lie in it at quite the same tilt: that is
 // what one sees first in an old window.
-import type { Block, Carved, PartMaterial, Point, Rgb, Sheet, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
+import type { Block, Carved, Colour, PartMaterial, Point, Stroke, Structure, ThinSheet, Timber, Vec } from '../../../render/building.ts';
 import { arc, disc, growPane, growSheet, pathOf } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Line, type Plane, type Sample, X, Y, block, carved, framed, jog, sheet, spot, standing, timber, way } from '../Laying.ts';
-import { JOINER, METAL, type Mineral, OAK, THIN, TONES, bright, plainSkin } from '../Making.ts';
+import { JOINER, METAL, type Mineral, OAK, THIN, bright, plainSkin } from '../Making.ts';
 import { EUROPE_METALS } from './Metals.ts';
 
 type Mesh = Parameters<typeof growPane>[ 0 ];
 const { dressed, mortar } = COMMON, lime = COMMON.materials.lime as Mineral, clear = COMMON.materials.glass as Extract<PartMaterial, { kind: 'glass' }>, NONE = { ...lime.weathering.lichen, share: 0 };
 /** Glass coloured in the pot. The rain of centuries has eaten its outer face, so that a haze of its own colour stands in it when light comes through. */
-const pot = ( stained: Rgb, haze: Rgb, open = 0.5, rim = 0.8 ): PartMaterial => ( { ...clear, stained, weathering: { dust: { colour: haze, open, rim } } } );
+const pot = ( stained: Colour, haze: Colour, open = 0.5, rim = 0.8 ): PartMaterial => ( { ...clear, stained, weathering: { dust: { colour: haze, open, rim } } } );
 const thin = { ...lime, shine: 0.3, grain: { ...lime.grain, rough: { length: 0.004, high: 0.00004, fall: 0.8 }, grains: [ { size: 0.0007, high: 0.00003, differ: 0.12, share: 0.5 } ], pits: [], shade: 0.12, stain: 0.05 } } as const satisfies Mineral;
 const MATERIALS: Record<string, PartMaterial> = {
 	stone: COMMON.materials.stone, lime, oak: OAK[ 0 ], oakEnd: OAK[ 1 ], iron: EUROPE_METALS.materials.iron, steel: METAL.steel,
 	// potash glass: green from the iron in the sand, one melt more yellow than the next
 	quarryA: pot( [ 0.73, 0.83, 0.68 ], [ 0.5, 0.54, 0.42 ], 0.16, 0.6 ), quarryB: pot( [ 0.79, 0.86, 0.75 ], [ 0.52, 0.55, 0.45 ], 0.14, 0.6 ), quarryC: pot( [ 0.75, 0.8, 0.58 ], [ 0.5, 0.52, 0.36 ], 0.2, 0.6 ),
-	ruby: pot( [ 0.52, 0.012, 0.01 ], [ 0.62, 0.03, 0.018 ] ), rose: pot( [ 0.66, 0.035, 0.02 ], [ 0.7, 0.06, 0.03 ] ), blue: pot( [ 0.022, 0.085, 0.5 ], [ 0.045, 0.13, 0.6 ] ), sky: pot( [ 0.05, 0.17, 0.62 ], [ 0.08, 0.22, 0.68 ] ), green: pot( [ 0.05, 0.3, 0.09 ], [ 0.08, 0.36, 0.13 ] ), olive: pot( [ 0.2, 0.42, 0.07 ], [ 0.25, 0.46, 0.1 ] ),
+	ruby: pot( [ 0.52, 0.012, 0.01 ], [ 0.62, 0.03, 0.018 ] ), rose: pot( [ 0.66, 0.035, 0.02 ], [ 0.7, 0.06, 0.03 ] ), blue: pot( [ 0.04, 0.13, 0.5 ], [ 0.08, 0.2, 0.6 ] ), night: pot( [ 0.02, 0.07, 0.36 ], [ 0.05, 0.12, 0.45 ] ), sky: pot( [ 0.09, 0.25, 0.6 ], [ 0.14, 0.32, 0.66 ] ), green: pot( [ 0.05, 0.26, 0.1 ], [ 0.08, 0.32, 0.14 ] ), olive: pot( [ 0.17, 0.33, 0.08 ], [ 0.22, 0.38, 0.12 ] ),
 	gold: pot( [ 0.8, 0.44, 0.035 ], [ 0.8, 0.48, 0.07 ] ), murrey: pot( [ 0.3, 0.05, 0.15 ], [ 0.36, 0.08, 0.2 ] ), brown: pot( [ 0.4, 0.17, 0.05 ], [ 0.45, 0.2, 0.07 ] ), flesh: pot( [ 0.75, 0.53, 0.36 ], [ 0.76, 0.56, 0.4 ] ), white: pot( [ 0.72, 0.77, 0.62 ], [ 0.72, 0.74, 0.6 ] ),
 	// iron scale and powdered glass burnt on
 	paint: { ...thin, shine: 0.2 },
@@ -78,7 +78,7 @@ function seenIn( { size: [ wide, high ], shapes }: Drawing ): ( x: number, y: nu
 }
 
 /** The leads of a window as one net of strokes: along each rim where it shows, a frame round all, solder where they meet. */
-function leadsOf( d: Drawing, half = 0.0028 ): Stroke[] {
+function leadsOf( d: Drawing, half = 0.0031 ): Stroke[] {
 
 	const seen = seenIn( d ), [ wide, high ] = d.size, out: Stroke[] = [], look = { high: 0.0009, swell: 'round', straight: true } as const;
 	const run = ( line: readonly Point[], w: number, shows: ( x: number, y: number ) => boolean ) => {
@@ -107,7 +107,7 @@ function leadsOf( d: Drawing, half = 0.0028 ): Stroke[] {
 }
 
 /** Every piece of a window's glass, each in its own plane: what is seen of a shape, on a lattice whose steps the leads hide. It lies in x and y, its face toward z. */
-function growGlass( mesh: Mesh, d: Drawing, seed: number, tilts = 0.014 ): void {
+function growGlass( mesh: Mesh, d: Drawing, seed: number, tilts = 0.026, uneven = 2 ): void {
 
 	const seen = seenIn( d ), [ wide, high ] = d.size, cell = 0.002, nx = Math.ceil( wide / cell ), ny = Math.ceil( high / cell ), label = new Int32Array( nx * ny ), thick = 0.003, own = ( k: number, n: number ) => { const v = Math.sin( ( k + 1 ) * 12.9898 + n * 78.233 + seed % 1000 ) * 43758.5453; return v - Math.floor( v ); };
 	for ( let j = 0; j < ny; j ++ ) for ( let i = 0; i < nx; i ++ ) label[ i + j * nx ] = seen( ( i + 0.5 ) * cell - wide / 2, ( j + 0.5 ) * cell - high / 2 );
@@ -118,7 +118,8 @@ function growGlass( mesh: Mesh, d: Drawing, seed: number, tilts = 0.014 ): void 
 		const out = mesh.surface( glass ), xs = line.map( ( p ) => p[ 0 ] ), ys = line.map( ( p ) => p[ 1 ] ), mx = ( Math.min( ...xs ) + Math.max( ...xs ) ) / 2, my = ( Math.min( ...ys ) + Math.max( ...ys ) ) / 2, reach = Math.max( Math.max( ...xs ) - mx, Math.max( ...ys ) - my );
 		// (its tilt: a large piece less, or it would leave its lead; and its waves, long one way)
 		const most = tilts * Math.min( 1, 0.07 / reach ), a = most * ( 2 * own( k, 1 ) - 1 ), b = most * ( 2 * own( k, 2 ) - 1 ), turn = 6.28 * own( k, 3 ), c = Math.cos( turn ), s = Math.sin( turn );
-		const slope = ( x: number, y: number, side: number ): Point => { const u = x * c + y * s, v = y * c - x * s, p = 6.28 * own( k, 4 + side ), g = 0.0085 * Math.sin( 95 * u + 14 * v + p ) + 0.005 * Math.sin( 210 * u - 35 * v + 2 * p ) + 0.002 * Math.sin( 520 * u + 3 * p + 60 * v ), h = 0.004 * Math.sin( 60 * v + p ); return [ a + g * c - h * s, b + g * s + h * c ]; };
+		// (it is thicker at one side than at the other, which shifts what is seen through it)
+		const wedge = ( side: number, n: number ) => 0.014 * uneven * ( 2 * own( k, 9 + 2 * side + n ) - 1 ), slope = ( x: number, y: number, side: number ): Point => { const u = x * c + y * s, v = y * c - x * s, p = 6.28 * own( k, 4 + side ), g = 0.0085 * Math.sin( 95 * u + 14 * v + p ) + 0.005 * Math.sin( 210 * u - 35 * v + 2 * p ) + 0.002 * Math.sin( 520 * u + 3 * p + 60 * v ), h = 0.004 * Math.sin( 60 * v + p ); return [ a + wedge( side, 0 ) + uneven * ( g * c - h * s ), b + wedge( side, 1 ) + uneven * ( g * s + h * c ) ]; };
 		known.clear();
 		const corner = ( i: number, j: number, side: 0 | 1 ): number => {
 
@@ -151,7 +152,7 @@ function growGlass( mesh: Mesh, d: Drawing, seed: number, tilts = 0.014 ): void 
 }
 
 /** Lines of the brush on the glass, thin at both ends unless they are even: strips a hair before its face. */
-function growPainting( mesh: Mesh, sheetOf: Sheet, d: Drawing, seed: number ): void {
+function growPainting( mesh: Mesh, sheetOf: ThinSheet, d: Drawing, seed: number ): void {
 
 	const seen = seenIn( d );
 	d.paint.forEach( ( { of, line, wide, even }, k ) => {
@@ -174,11 +175,11 @@ function growPainting( mesh: Mesh, sheetOf: Sheet, d: Drawing, seed: number ): v
 }
 
 const LEAD: Omit<Carved, 'form'> = {
-	...bright( TONES.lead, { gone: 0.32, flake: 0.006, length: 0.05, rough: 0.6, under: plainSkin( [ [ 0.36, 0.365, 0.36 ], [ 0.29, 0.295, 0.3 ], [ 0.42, 0.42, 0.41 ] ], { grime: { colour: [ 0.06, 0.055, 0.045 ], most: 0.7, from: 0.12 } } ) } ),
+	...bright( [ [ 0.125, 0.13, 0.138 ], [ 0.1, 0.105, 0.113 ], [ 0.16, 0.165, 0.173 ] ], { gone: 0.14, flake: 0.005, length: 0.05, rough: 0.7, under: plainSkin( [ [ 0.19, 0.192, 0.19 ], [ 0.155, 0.158, 0.16 ], [ 0.23, 0.23, 0.224 ] ], { grime: { colour: [ 0.06, 0.055, 0.045 ], most: 0.7, from: 0.12 } } ) } ),
 	face: { grain: { length: 0.02, high: 0.0002, fall: 0.8, least: 0.001 } }, torn: {}, marks: [], fresh: { colour: [ 0.3, 0.3, 0.31 ], share: 0 }, edge: 0.0007, wears: 0.05, warped: { length: 0.06, high: 0.0007 }, fine: 0.00095,
 };
 const leaded = ( d: Drawing, half?: number ): Carved => ( { ...LEAD, form: { kind: 'pierced', of: leadsOf( d, half ), thick: 0.0044 } } );
-const PAINT: Sheet = { ...THIN, surface: 'paint', waves: [], skin: plainSkin( [ [ 0.022, 0.016, 0.012 ], [ 0.03, 0.021, 0.015 ] ], { grime: { colour: [ 0.02, 0.015, 0.012 ], most: 0.3, from: 0.2 } } ), fine: 0.0009, along: 0.0022 };
+const PAINT: ThinSheet = { ...THIN, surface: 'paint', waves: [], skin: plainSkin( [ [ 0.022, 0.016, 0.012 ], [ 0.03, 0.021, 0.015 ] ], { grime: { colour: [ 0.02, 0.015, 0.012 ], most: 0.3, from: 0.2 } } ), fine: 0.0009, along: 0.0022 };
 
 /** Quarries: lozenges as broad and as high as said, one melt beside another. */
 const QUARRIES: Drawing = ( () => {
@@ -200,7 +201,8 @@ const SAINT: Drawing = ( () => {
 	const wide = 0.56, high = 0.76, W = wide / 2, H = high / 2, shapes: Shape[] = [], cuts: Array<{ of: number; line: Point[] }> = [], paint: Array<{ of: number; line: Point[]; wide: number; even?: boolean }> = [];
 	// (what is painted belongs to one piece and ends at its lead)
 	let of = 0;
-	const add = ( line: readonly Point[], glass: string, more: Partial<Shape> = {} ) => shapes.push( { line, glass, ...more } ) - 1, brush = ( w: number, ...line: Point[] ) => paint.push( { of, line, wide: w } ), pearl = ( x: number, y: number, r: number ) => paint.push( { of, line: arc( x, y, r, 0, 2 * Math.PI, 12 ), wide: 0.0007, even: true } );
+	const add = ( line: readonly Point[], glass: string, more: Partial<Shape> = {} ) => shapes.push( { line, glass, ...more } ) - 1, // (no line of a brush runs quite where its neighbour does; those of the face were drawn with care)
+		brush = ( w: number, ...line: Point[] ) => paint.push( { of, line: line.map( ( [ x, y ], i ): Point => { const q = 7 * paint.length + 3 * i, far = Math.abs( x ) < 0.03 && y > 0.035 && y < 0.13 ? 0 : Math.min( 0.0016, w ); return [ x + far * Math.sin( q ), y + far * Math.sin( 1.7 * q + 1 ) ]; } ), wide: w * ( 1 + 0.22 * Math.sin( 5 * paint.length ) ) } ), pearl = ( x: number, y: number, r: number ) => paint.push( { of, line: arc( x, y, r, 0, 2 * Math.PI, 12 ), wide: 0.0007, even: true } );
 	// the mosaic
 	const outer = 0.013, band = 0.052, inner = 0.012, all = outer + band + inner;
 	add( oblong( - W, - H, W, H ), 'white' );
@@ -210,7 +212,7 @@ const SAINT: Drawing = ( () => {
 		if ( ( i + j ) % 2 ) continue;
 		const x = i * p, y = j * p, r = p - 1.41 * inset;
 		if ( Math.abs( x ) > W - 0.05 || Math.abs( y ) > H - 0.05 || Math.hypot( x, y ) < 0.15 ) continue;
-		of = add( edged( [ [ x, y - r ], [ x + r, y ], [ x, y + r ], [ x - r, y ] ] ), ( i + 2 * j ) % 3 ? 'blue' : 'sky', { within: mosaic } );
+		of = add( edged( [ [ x, y - r ], [ x + r, y ], [ x, y + r ], [ x - r, y ] ] ), [ 'blue', 'night', 'sky', 'blue', 'night' ][ Math.abs( i * 3 + j * 7 + i * j ) % 5 ], { within: mosaic } );
 		// (a trellis with a ring in its middle)
 		pearl( x, y, 0.0085 );
 		for ( const e of [ - 1, 1 ] ) for ( const f of [ - 1, 1 ] ) brush( 0.0007, [ x + e * 0.0065, y + f * 0.0065 ], [ x + e * 0.5 * r * 0.9, y + f * 0.5 * r * 0.9 ] );
@@ -229,7 +231,7 @@ const SAINT: Drawing = ( () => {
 	for ( const e of [ - 1, 1 ] ) {
 
 		const mid = outer + band / 2, up = ( H - mid - band / 2 ) * 2 / 9, across = ( W - mid - band / 2 ) * 2 / 6;
-		for ( let k = 0; k < 9; k ++ ) { const y = - H + mid + band / 2 + ( k + 0.5 ) * up, x = e * ( W - mid ); add( oblong( x - band / 2, y - up / 2, x + band / 2, y + up / 2 ), k % 2 ? 'blue' : 'ruby' ); leaf( x, y, 0, [ 'olive', 'white', 'gold' ][ ( k + ( e > 0 ? 1 : 0 ) ) % 3 ] ); }
+		for ( let k = 0; k < 9; k ++ ) { const y = - H + mid + band / 2 + ( k + 0.5 ) * up, x = e * ( W - mid ); add( oblong( x - band / 2, y - up / 2, x + band / 2, y + up / 2 ), k % 2 ? 'night' : k % 4 ? 'ruby' : 'rose' ); leaf( x, y, 0, [ 'olive', 'white', 'gold' ][ ( k + ( e > 0 ? 1 : 0 ) ) % 3 ] ); }
 		for ( let k = 0; k < 6; k ++ ) { const x = - W + mid + band / 2 + ( k + 0.5 ) * across, y = e * ( H - mid ); add( oblong( x - across / 2, y - band / 2, x + across / 2, y + band / 2 ), k % 2 ? 'ruby' : 'blue' ); leaf( x, y, e > 0 ? Math.PI / 2 : - Math.PI / 2, [ 'gold', 'olive', 'white' ][ k % 3 ] ); }
 		for ( const f of [ - 1, 1 ] ) { const x = e * ( W - mid ), y = f * ( H - mid ); add( oblong( x - band / 2, y - band / 2, x + band / 2, y + band / 2 ), 'green' ); of = add( circle( x, y, 0.016 ), 'gold' ); pearl( x, y, 0.005 ); for ( let k = 0; k < 6; k ++ ) brush( 0.0008, [ x + 0.0065 * Math.cos( k * 1.047 ), y + 0.0065 * Math.sin( k * 1.047 ) ], [ x + 0.0125 * Math.cos( k * 1.047 ), y + 0.0125 * Math.sin( k * 1.047 ) ] ); }
 
@@ -247,6 +249,7 @@ const SAINT: Drawing = ( () => {
 	const halo = add( circle( 0, 0.077, 0.055 ), 'gold', on );
 	const mantle = add( rounded( mirror( [ [ 0.02, 0.026 ], [ 0.055, 0.014 ], [ 0.092, - 0.012 ], [ 0.114, - 0.06 ], [ 0.127, - 0.12 ], [ 0.14, - 0.2 ], [ 0.14, - 0.2 ] ] ) ), 'murrey', on );
 	const robe = add( rounded( [ [ - 0.024, 0.027 ], [ - 0.024, 0.027 ], [ 0.024, 0.027 ], [ 0.024, 0.027 ], [ 0.043, - 0.02 ], [ 0.05, - 0.085 ], [ 0.062, - 0.2 ], [ 0.062, - 0.2 ], [ - 0.028, - 0.2 ], [ - 0.028, - 0.2 ], [ - 0.034, - 0.09 ], [ - 0.038, - 0.02 ] ] ), 'olive', on );
+	cuts.push( { of: robe, line: [ [ - 0.06, - 0.105 ], [ 0.08, - 0.113 ] ] }, { of: mantle, line: [ [ 0.04, - 0.045 ], [ 0.13, - 0.03 ] ] }, { of: mantle, line: [ [ - 0.02, - 0.135 ], [ - 0.14, - 0.13 ] ] } );
 	const collar = add( rounded( [ [ - 0.026, 0.03 ], [ - 0.026, 0.03 ], [ 0.026, 0.03 ], [ 0.026, 0.03 ], [ 0.021, 0.012 ], [ 0, 0.003 ], [ - 0.021, 0.012 ] ] ), 'gold', on );
 	// (sleeve and hand raised to bless; the other hand under the book)
 	const sleeve = add( rounded( [ [ - 0.112, - 0.075 ], [ - 0.085, - 0.062 ], [ - 0.052, - 0.07 ], [ - 0.052, - 0.07 ], [ - 0.046, - 0.098 ], [ - 0.046, - 0.098 ], [ - 0.075, - 0.118 ], [ - 0.115, - 0.125 ] ] ), 'sky', on );
@@ -283,7 +286,10 @@ const SAINT: Drawing = ( () => {
 	// folds: they hang from the shoulders and gather at the arms
 	of = mantle;
 	for ( const e of [ - 1, 1 ] ) for ( let k = 0; k < 5; k ++ ) brush( 0.0015 - 0.0001 * k, [ e * ( 0.041 + 0.011 * k ), 0.007 - 0.0055 * k ], [ e * ( 0.058 + 0.011 * k ), - 0.05 - 0.004 * k ], [ e * ( 0.07 + 0.0115 * k ), - 0.105 ], [ e * ( 0.073 + 0.013 * k ), - 0.168 ] );
+	// (a finer line beside each, for the shade)
+	for ( const e of [ - 1, 1 ] ) for ( let k = 0; k < 5; k ++ ) for ( const [ d, long ] of [ [ 0.0032, 0.75 ], [ 0.0058, 0.5 ] ] ) brush( 0.0006, [ e * ( 0.045 + 0.011 * k + d ), - 0.012 - 0.0055 * k ], [ e * ( 0.058 + 0.011 * k + d ), - 0.05 - 0.004 * k ], [ e * ( 0.067 + 0.0115 * k + d ), - 0.05 - 0.07 * long ] );
 	of = robe;
+	for ( let k = 0; k < 6; k ++ ) for ( const [ d, long ] of [ [ 0.003, 0.8 ], [ 0.0052, 0.5 ] ] ) brush( 0.0006, [ - 0.0235 + 0.0098 * k + d, - 0.025 ], [ - 0.023 + 0.0105 * k + d, - 0.07 ], [ - 0.0205 + 0.012 * k + d, - 0.07 - 0.08 * long ] );
 	for ( let k = 0; k < 6; k ++ ) brush( 0.0013, [ - 0.024 + 0.0095 * k, - 0.004 - 0.004 * Math.abs( k - 2.5 ) ], [ - 0.023 + 0.0105 * k, - 0.07 ], [ - 0.019 + 0.0125 * k, - 0.165 ] );
 	of = sleeve;
 	for ( let k = 0; k < 3; k ++ ) brush( 0.0011, [ - 0.056 - 0.002 * k, - 0.076 - 0.0065 * k ], [ - 0.08, - 0.073 - 0.011 * k ], [ - 0.105, - 0.083 - 0.013 * k ] );
@@ -323,7 +329,7 @@ function growRoundel( mesh: Mesh, surface: string, r: number, seed: number ): vo
 	const high = ( x: number, y: number, side: number ): number => {
 
 		const u = x - ox, v = y - oy, q = Math.hypot( u, v ), a = Math.atan2( v, u ), wave = 0.00011 * Math.sin( 6.28 * q / apart + phase + 0.35 * Math.sin( a + phase ) + 2 * side ) + 0.00005 * Math.sin( 6.28 * q / ( 0.43 * apart ) + 2 * phase ) + 0.0002 * Math.sin( 60 * u + phase ) * Math.sin( 45 * v );
-		const knob = Math.exp( - ( ( q / scar ) ** 4 ) ) * ( 1 + 0.22 * Math.sin( 3 * a + phase ) + 0.16 * Math.sin( 900 * u ) * Math.sin( 700 * v + phase ) ), thick = 0.0013 + 0.0011 * Math.exp( - ( ( q / 0.022 ) ** 2 ) );
+		const knob = Math.exp( - ( ( q / scar ) ** 4 ) ) * ( 1 + 0.22 * Math.sin( 3 * a + phase ) + 0.07 * Math.sin( 520 * u ) * Math.sin( 430 * v + phase ) ), thick = 0.0013 + 0.0011 * Math.exp( - ( ( q / 0.022 ) ** 2 ) );
 		const rim = 0.0011 * Math.exp( - ( ( ( Math.hypot( x, y ) - r + 0.0045 ) / 0.0016 ) ** 2 ) );
 		return thick + wave + rim + knob * ( side ? 0.12 : 1 ) * tall;
 
@@ -348,16 +354,16 @@ function growRoundel( mesh: Mesh, surface: string, r: number, seed: number ): vo
 }
 
 /** Stone round an opening: two jambs of three stones, a sill and a head. */
-const JAMB = { stone: { ...dressed, size: [ 0.17, 0.25, 0.2 ] as Vec, chips: { ...dressed.chips, per: 7, corners: 0.2 } } as Block, joint: { ...mortar, size: [ 0.16, 1, 0.18 ] as Vec } as Block };
+const JAMB = { stone: { ...dressed, size: [ 0.17, 0.25, 0.2 ] as Vec, marks: dressed.marks.map( ( m ) => m.kind === 'strokes' ? { ...m, deep: 0.0012, share: 0.5, sure: 0.45 } : m ), chips: { ...dressed.chips, per: 7, corners: 0.2 } } as Block, joint: { ...mortar, size: [ 0.16, 1, 0.18 ] as Vec } as Block };
 /** The frame and the laths of a window that has no glass. */
 const stile: Timber = { ...JOINER, wood: 'oak', end: 'oakEnd', size: [ 1, 0.055, 0.05 ], edge: [ 0.0012, 0.005 ] }, lath: Timber = { ...stile, size: [ 1, 0.017, 0.013 ], edge: [ 0.0007, 0.0026 ], fine: [ 0.0024, 0.0009 ], broad: { kind: 'split', long: 0.12, wide: 0.007, high: 0.0004 } };
-const HIDE: Sheet = {
+const HIDE: ThinSheet = {
 	...THIN, surface: 'parchment', waves: [ { long: 0.14, wide: 0.1, high: 0.0016 }, { long: 0.03, wide: 0.04, high: 0.00035 } ], fine: 0.0028,
-	skin: plainSkin( [ [ 0.7, 0.56, 0.35 ], [ 0.66, 0.51, 0.3 ], [ 0.74, 0.61, 0.4 ] ], { drift: [ 0.16, 0.16 ], mottle: [ [ 0.03, 0.09 ], [ 0.006, 0.06 ] ], roughness: [ 0.55, 0.2 ], coats: [ { colour: [ [ 0.5, 0.33, 0.15 ], [ 0.42, 0.27, 0.12 ] ], share: 0.3, cover: 0.45, length: 0.09, roughness: 0.55 }, { colour: [ [ 0.8, 0.71, 0.52 ], [ 0.82, 0.74, 0.57 ] ], share: 0.3, cover: 0.45, length: 0.05, roughness: 0.55 }, { colour: [ [ 0.36, 0.22, 0.1 ], [ 0.3, 0.18, 0.08 ] ], share: 0.12, cover: 0.4, length: 0.006, gather: [ 0.1, 0.8 ], roughness: 0.6 } ] } ),
+	skin: plainSkin( [ [ 0.7, 0.56, 0.35 ], [ 0.66, 0.51, 0.3 ], [ 0.74, 0.61, 0.4 ] ], { drift: [ 0.13, 0.34 ], mottle: [ [ 0.04, 0.2 ], [ 0.01, 0.12 ], [ 0.004, 0.08 ] ], roughness: [ 0.55, 0.2 ], coats: [ { colour: [ [ 0.5, 0.33, 0.15 ], [ 0.42, 0.27, 0.12 ] ], share: 0.36, cover: 0.45, length: 0.075, roughness: 0.55 }, { colour: [ [ 0.8, 0.71, 0.52 ], [ 0.82, 0.74, 0.57 ] ], share: 0.3, cover: 0.45, length: 0.05, roughness: 0.55 }, { colour: [ [ 0.36, 0.22, 0.1 ], [ 0.3, 0.18, 0.08 ] ], share: 0.14, cover: 0.45, length: 0.007, gather: [ 0.09, 0.8 ], roughness: 0.6 } ] } ),
 };
-const OILED: Sheet = {
+const OILED: ThinSheet = {
 	...HIDE, surface: 'linen', waves: [ { long: 0.2, wide: 0.12, high: 0.0014 }, { long: 0.05, wide: 0.04, high: 0.0004 } ], marks: [ { kind: 'cloth', on: [ 'top' ], apart: 0.0016, high: 0.00016 } ], fine: 0.0016,
-	skin: plainSkin( [ [ 0.6, 0.48, 0.3 ], [ 0.56, 0.44, 0.27 ], [ 0.64, 0.52, 0.34 ] ], { roughness: [ 0.6, 0.2 ], coats: [ { colour: [ [ 0.44, 0.31, 0.15 ], [ 0.38, 0.26, 0.12 ] ], share: 0.32, cover: 0.45, length: 0.12, streak: 1.8, roughness: 0.55 }, { colour: [ [ 0.7, 0.61, 0.44 ], [ 0.72, 0.64, 0.48 ] ], share: 0.3, cover: 0.4, length: 0.07, roughness: 0.65 } ] } ),
+	skin: plainSkin( [ [ 0.6, 0.48, 0.3 ], [ 0.56, 0.44, 0.27 ], [ 0.64, 0.52, 0.34 ] ], { drift: [ 0.15, 0.26 ], mottle: [ [ 0.05, 0.14 ], [ 0.004, 0.08 ] ], roughness: [ 0.6, 0.2 ], coats: [ { colour: [ [ 0.4, 0.27, 0.12 ], [ 0.34, 0.22, 0.1 ] ], share: 0.36, cover: 0.42, length: 0.12, streak: 1.8, roughness: 0.55 }, { colour: [ [ 0.7, 0.61, 0.44 ], [ 0.72, 0.64, 0.48 ] ], share: 0.3, cover: 0.4, length: 0.07, roughness: 0.65 } ] } ),
 };
 const twisted = ( points: number ): Array<readonly [ number, number, number, number ]> => Array.from( { length: points }, ( _, k ) => { const a = k / ( points - 1 ) * 2 * Math.PI * 1.15 - 0.95; return [ 0.0085 * Math.cos( a ), 0.0085 * Math.sin( a ), 0.0016 * ( k / points - 0.5 ) * 4, 0.0014 ] as const; } );
 
@@ -385,10 +391,10 @@ function walled( s: Structure, { stone, joint }: typeof JAMB, wide: number, high
 
 }
 /** A window's glass, leads and painting in a wall at a depth `z`, its painted face toward the room behind. */
-function glazed( s: Structure, name: string, d: Drawing, lead: Carved, y: number, z: number, paint?: Sheet, tilts?: number ): void {
+function glazed( s: Structure, name: string, d: Drawing, lead: Carved, y: number, z: number, paint?: ThinSheet, tilts?: number, uneven?: number ): void {
 
 	const back: Vec = [ - 1, 0, 0 ], at: Vec = [ 0, y, z ];
-	s.place( s.kind( `${ name } glass`, [], 1, ( mesh, own ) => growGlass( mesh, d, own, tilts ) ), at, back, Y );
+	s.place( s.kind( `${ name } glass`, [], 1, ( mesh, own ) => growGlass( mesh, d, own, tilts, uneven ) ), at, back, Y );
 	s.place( carved( s, `${ name } leads`, lead, 1 ), at, back, Y );
 	if ( paint ) s.place( s.kind( `${ name } painting`, [], 1, ( mesh, own ) => growPainting( mesh, paint, d, own ) ), at, back, Y );
 
@@ -418,7 +424,7 @@ export const EUROPE_GLASS_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 
 		const s = build.structure( { age: 0.5, damp: 0.03 }, seed ), [ wide, high ] = saint.size, foot = 0.17, y = foot + high / 2, z = - 0.1;
 		walled( s, jamb, wide - 0.012, high - 0.012, foot );
-		glazed( s, 'saint', saint, saintLead, y, z, paint, 0.008 );
+		glazed( s, 'saint', saint, saintLead, y, z, paint, 0.012, 0.8 );
 		// (the bars stand outside here, where they do not cross the picture's face)
 		barred( s, { bar, tie }, [ y - 0.205, y + 0.205 ], [ - 0.17, 0, 0.17 ], z + 0.0098 );
 
@@ -451,15 +457,18 @@ export const EUROPE_GLASS_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_
 			}
 			framed( s, p, w, h, lines, { stile: post, stick: strip }, 0.2 );
 			// the skin is nailed on wet and dries tight: it draws to each nail
-			const W = w + 0.02, H = h + 0.02, drawn = ( u: number, v: number ) => { const a = Math.max( 0, H - Math.abs( u ) ), b = Math.max( 0, W - Math.abs( v ) ), pull = ( d: number, along: number, n: number ) => 0.0022 * Math.exp( - d / 0.035 ) * Math.cos( along * n ) * Math.min( 1, d / 0.012 ); return 0.0055 * Math.min( 1, a / 0.13 ) * Math.min( 1, b / 0.13 ) + pull( a, v, 2 * Math.PI / 0.044 ) + pull( b, u, 2 * Math.PI / 0.044 ); };
+			const W = w + 0.02, H = h + 0.02, drawn = ( u: number, v: number ) => { const a = Math.max( 0, H - Math.abs( u ) ), b = Math.max( 0, W - Math.abs( v ) ), pull = ( d: number, along: number, n: number ) => 0.0022 * Math.exp( - d / ( 0.032 + 0.016 * Math.sin( 23 * along + e ) ) ) * Math.cos( along * n + 0.9 * Math.sin( 17 * along + 2 * e ) ) * ( 0.65 + 0.45 * Math.sin( 41 * along ) ) * Math.min( 1, d / 0.012 ); return 0.0055 * Math.min( 1, a / 0.13 ) * Math.min( 1, b / 0.13 ) + pull( a, v, 2 * Math.PI / 0.044 ) + pull( b, u, 2 * Math.PI / 0.044 ); };
 			s.place( sheet( s, e < 0 ? 'skin' : 'cloth', e < 0 ? hide : oiled, 1, [ 2 * H, 2 * W ], ( u, v ) => [ u, drawn( u, v ), v ] ), spot( p, 0, 0, 0.0016 ), way( p, 0, 1 ), way( p, 0, 0, 1 ) );
+			// (one hide is too short for a window: two are joined, and where they lie double less light comes through)
+			const seam = e < 0 ? 0.07 : - 0.12;
+			s.place( sheet( s, 'seam', { ...( e < 0 ? hide : oiled ), waves: [] }, 2, [ 2 * W, 0.012 ], ( u, v ) => [ u, drawn( seam - v, u ) + 0.002, v + 0.0012 * Math.sin( 31 * u ) + 0.0006 * Math.sin( 97 * u ) ] ), spot( p, 0, seam, 0.0016 ), way( p, 1, 0 ), way( p, 0, 0, 1 ) );
 			// (thin strips of wood over its border, and the nails through them)
 			const edge = { ...strip, size: [ 1, 0.007, 0.019 ] as Vec }, x = w + 0.0115, y = h + 0.0115;
 			for ( const f of [ - 1, 1 ] ) {
 
 				s.place( timber( s, 'strip', edge, 4, 2 * y + 0.019 ), spot( p, f * x, 0, 0.0054 ), way( p, jog( s, 0.002 ), 1 ), way( p, 0, 0, 1 ), { older: jog( s, 0.1 ) } );
 				s.place( timber( s, 'strip', edge, 4, 2 * x - 0.02 ), spot( p, 0, f * y, 0.0054 ), way( p, 1, jog( s, 0.002 ) ), way( p, 0, 0, 1 ), { older: jog( s, 0.1 ) } );
-				const put = ( a: number, b: number ) => s.place( carved( s, 'tack', nail, 5 ), spot( p, a + jog( s, 0.002 ), b + jog( s, 0.002 ), 0.0092 ), way( p, 1, jog( s, 0.6 ) ), way( p, 0, 1 ), { size: 0.72, older: jog( s, 0.2 ) } );
+				const put = ( a: number, b: number ) => s.place( carved( s, 'tack', nail, 5 ), spot( p, a + jog( s, 0.002 ), b + jog( s, 0.002 ), 0.0078 ), way( p, jog( s, 0.08 ), jog( s, 0.08 ), 1 ), way( p, jog( s, 1 ), 1 ), { size: 0.72, older: jog( s, 0.2 ) } );
 				for ( let k = - 3; k <= 3; k ++ ) put( f * x, k * 0.1 );
 				for ( let k = - 1.5; k <= 1.5; k ++ ) put( k * 0.11, f * y );
 

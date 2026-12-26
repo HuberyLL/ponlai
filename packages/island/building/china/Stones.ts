@@ -4,7 +4,7 @@
 // Sizes are those of the Qing and Song rules: a post two elevenths of its height square, its head four; a
 // moulded plinth of 51 parts, 10, 8, 7, 10, 7 and 9 of them to its courses; a base twice its column's
 // breadth.
-import type { Block, Carved, Carving, Form, PartMaterial, Placed, Point, Rgb, Stroke, Vec } from '../../../render/building.ts';
+import type { Block, Carved, Carving, Colour, Form, PartMaterial, Placed, Point, Stroke, Vec } from '../../../render/building.ts';
 import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, petal, ring, scroll, vine } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, way } from '../Laying.ts';
@@ -204,7 +204,7 @@ function lakeStone( tall: number, own: number ): Carved {
 }
 
 /** Pebbles sorted by their colour, set on end in lime between tiles on edge. */
-const pebble = ( beds: Rgb[] ): Carved => ( { ...MARBLE, surface: 'stone', edge: 0.001, warped: { length: 0.024, high: 0.0024 }, wears: 0.02, chips: undefined, cracks: undefined, marks: [], face: { grain: { length: 0.012, high: 0.0002, fall: 0.8, least: 0.001 }, pits: [ { every: 0.008, radius: [ 0.0003, 0.0011 ], deep: 0.5, share: 0.2, crowd: 0.02 } ] }, form: { kind: 'ball', size: [ 0.035, 0.036, 0.018 ] }, skin: { ...BLUE, beds, band: 0.03, differ: 0.34, drift: [ 0.03, 0.1 ], mottle: [ [ 0.005, 0.08 ], [ 0.0018, 0.07 ] ], iron: undefined, coats: [], grime: { colour: [ 0.2, 0.17, 0.125 ], most: 0.3, from: 0.4 }, edge: 0, roughness: [ 0.55, 0.12 ] }, fine: 0.0011 } );
+const pebble = ( beds: Colour[] ): Carved => ( { ...MARBLE, surface: 'stone', edge: 0.001, warped: { length: 0.024, high: 0.0024 }, wears: 0.02, chips: undefined, cracks: undefined, marks: [], face: { grain: { length: 0.012, high: 0.0002, fall: 0.8, least: 0.001 }, pits: [ { every: 0.008, radius: [ 0.0003, 0.0011 ], deep: 0.5, share: 0.2, crowd: 0.02 } ] }, form: { kind: 'ball', size: [ 0.035, 0.036, 0.018 ] }, skin: { ...BLUE, beds, band: 0.03, differ: 0.34, drift: [ 0.03, 0.1 ], mottle: [ [ 0.005, 0.08 ], [ 0.0018, 0.07 ] ], iron: undefined, coats: [], grime: { colour: [ 0.2, 0.17, 0.125 ], most: 0.3, from: 0.4 }, edge: 0, roughness: [ 0.55, 0.12 ] }, fine: 0.0011 } );
 const PEBBLES = {
 	pale: pebble( [ [ 0.56, 0.52, 0.44 ], [ 0.62, 0.59, 0.52 ], [ 0.5, 0.44, 0.35 ] ] ), dark: pebble( [ [ 0.085, 0.088, 0.09 ], [ 0.12, 0.12, 0.118 ], [ 0.06, 0.062, 0.065 ] ] ), red: pebble( [ [ 0.34, 0.17, 0.115 ], [ 0.29, 0.135, 0.09 ], [ 0.4, 0.24, 0.165 ] ] ),
 	bed: { ...mortar, skin: { ...mortar.skin, beds: [ [ 0.37, 0.335, 0.27 ], [ 0.31, 0.28, 0.225 ] ] } } as Block, edge: { ...greyTile, bent: undefined, size: [ 0.17, 0.012, 0.06 ], chips: { ...greyTile.chips, broken: 0 }, fine: 0.001 } as Block,

@@ -1,6 +1,6 @@
 // What the trades of several ages make in the same way: woods by their colours, the look of iron, bronze, steel
 // and paint on them, glazes, washes of lime, thin sheets; and a few helpers for drawing a form.
-import type { Carved, Coat, Form, Block, PartMaterial, Placed, Point, Rgb, Sheet, Structure, Timber, Vec } from '../../render/building.ts';
+import type { Block, Carved, Coat, Colour, Form, PartMaterial, Placed, Point, Structure, ThinSheet, Timber, Vec } from '../../render/building.ts';
 import { growCoat } from '../../render/building.ts';
 import { COMMON } from './Common.ts';
 import { X, bedded, laidInCourses, standing } from './Laying.ts';
@@ -16,9 +16,9 @@ export const sharp = ( ...p: Point[] ): Point[] => p.flatMap( ( q ) => [ q, q ] 
 export const box = ( size: Vec, at: Vec, less = false, turn?: Vec ): Placed => ( { form: { kind: 'box', size }, at, less, turn } );
 
 /** A wood by its colours: the sapwood, the heart, the dark late wood of a year, a knot; and how many lines a year shows. */
-export const wood = ( sap: Rgb, heart: Rgb, hard: Rgb, knot: Rgb, { late = 0.36, proud = 1, streaks = 0.45, fibres = 110, gloss = 0.62, shine = 0.32 } = {} ): [ Wood, Wood ] => {
+export const wood = ( sap: Colour, heart: Colour, hard: Colour, knot: Colour, { late = 0.36, proud = 1, streaks = 0.45, fibres = 110, gloss = 0.62, shine = 0.32 } = {} ): [ Wood, Wood ] => {
 
-	const dim = ( c: Rgb, k: number ): Rgb => [ c[ 0 ] * k, c[ 1 ] * k * 0.94, c[ 2 ] * k * 0.88 ], colours = { ...pine.colours, sap, heart, hard, knot, streaks };
+	const dim = ( c: Colour, k: number ): Colour => [ c[ 0 ] * k, c[ 1 ] * k * 0.94, c[ 2 ] * k * 0.88 ], colours = { ...pine.colours, sap, heart, hard, knot, streaks };
 	return [ { ...pine, gloss, shine, colours, paint: { ...pine.paint, late, proud } as Wood[ 'paint' ], fibre: { ...pine.fibre, fibres } as Wood[ 'fibre' ] }, { ...pineEnd, colours: { ...pineEnd.colours, sap: dim( sap, 0.75 ), heart: dim( heart, 0.72 ), hard, knot, streaks } } ];
 
 };
@@ -83,20 +83,20 @@ export const forged = ( form: Form, more: Partial<Carved> = {} ): Carved => ( { 
 export const RUST: Skin = { beds: [ [ 0.2, 0.08, 0.031 ], [ 0.145, 0.056, 0.025 ], [ 0.26, 0.115, 0.046 ] ], band: 40, differ: 0.08, drift: [ 0.1, 0.12 ], mottle: [ [ 0.012, 0.16 ], [ 0.003, 0.18 ] ], grime: { colour: [ 0.04, 0.02, 0.012 ], most: 0.6, from: 0.14 }, edge: 0.1, top: 0, coats: [ { colour: [ [ 0.36, 0.16, 0.055 ], [ 0.42, 0.21, 0.08 ] ], share: 0.35, cover: 0.7, length: 0.02, roughness: 0.96 }, { colour: [ [ 0.075, 0.04, 0.026 ], [ 0.055, 0.034, 0.025 ] ], share: 0.35, cover: 0.7, length: 0.03, roughness: 0.9 } ], roughness: [ 0.92, 0.3 ] };
 /** How much of a metal's face or of the paint on it is gone, in what flakes, over what length these gather, whether it goes first from what stands out ( above 0 ) or stays there, how rough it is, and what is under it. */
 interface Kept { gone?: number; flake?: number; length?: number; rubbed?: number; rough?: number; under?: Skin; thick?: number; stains?: Skin[ 'coats' ] }
-const faced = ( surface: string, beds: readonly Rgb[], { gone = 0.05, flake = 0.008, length = 0.09, rubbed = 0, rough = 0.36, under = RUST, thick = 0.00002, stains = [] }: Kept ): Look => {
+const faced = ( surface: string, beds: readonly Colour[], { gone = 0.05, flake = 0.008, length = 0.09, rubbed = 0, rough = 0.36, under = RUST, thick = 0.00002, stains = [] }: Kept ): Look => {
 
-	const [ r, g, b ] = beds[ 0 ], dull: Rgb = [ 0.72 * r, 0.72 * g, 0.72 * b ];
+	const [ r, g, b ] = beds[ 0 ], dull: Colour = [ 0.72 * r, 0.72 * g, 0.72 * b ];
 	return { surface, skin: under, layers: [ { thick, off: { share: gone, flake, length, ragged: 0.8, rubbed }, skin: { beds, band: 40, differ: 0.04, drift: [ 0.14, 0.06 ], mottle: [ [ 0.02, 0.04 ], [ 0.004, 0.035 ] ], grime: { colour: [ 0.085, 0.07, 0.055 ], most: 0.45, from: 0.14 }, edge: 0.03, top: 0, coats: [ { colour: [ dull, beds[ 0 ] ], share: 0.35, cover: 0.45, length: 0.06, roughness: Math.min( 0.95, rough + 0.14 ) }, ...stains ], roughness: [ rough, 0.25 ] } } ] };
 
 };
 /** A metal in its own colour; paint on a metal. */
-export const bright = ( beds: readonly Rgb[], kept: Kept = {} ): Look => faced( 'steel', beds, kept );
-export const enamelled = ( beds: readonly Rgb[], kept: Kept = {} ): Look => faced( 'enamel', beds, { flake: 0.012, length: 0.12, rubbed: 0.3, thick: 0.00012, ...kept } );
+export const bright = ( beds: readonly Colour[], kept: Kept = {} ): Look => faced( 'steel', beds, kept );
+export const enamelled = ( beds: readonly Colour[], kept: Kept = {} ): Look => faced( 'enamel', beds, { flake: 0.012, length: 0.12, rubbed: 0.3, thick: 0.00012, ...kept } );
 /** metals by their colours */
 export const TONES = {
 	steel: [ [ 0.5, 0.49, 0.47 ], [ 0.46, 0.45, 0.435 ], [ 0.54, 0.53, 0.51 ] ], zinc: [ [ 0.44, 0.455, 0.465 ], [ 0.38, 0.395, 0.41 ], [ 0.5, 0.515, 0.525 ] ], aluminium: [ [ 0.62, 0.625, 0.63 ], [ 0.58, 0.585, 0.59 ], [ 0.66, 0.665, 0.67 ] ],
 	lead: [ [ 0.2, 0.21, 0.225 ], [ 0.165, 0.175, 0.19 ], [ 0.25, 0.26, 0.275 ] ], tin: [ [ 0.55, 0.54, 0.52 ], [ 0.5, 0.49, 0.47 ], [ 0.6, 0.59, 0.57 ] ], copper: [ [ 0.62, 0.3, 0.18 ], [ 0.55, 0.26, 0.155 ], [ 0.68, 0.35, 0.22 ] ],
-} as const satisfies Record<string, readonly Rgb[]>;
+} as const satisfies Record<string, readonly Colour[]>;
 
 // ---- fired clay
 
@@ -111,7 +111,7 @@ export const GLAZE: Mineral = {
 const BUFF = { ...greyTile.skin, beds: [ [ 0.5, 0.35, 0.25 ], [ 0.42, 0.28, 0.19 ], [ 0.56, 0.42, 0.31 ] ], grime: { colour: [ 0.09, 0.075, 0.055 ], most: 0.6, from: 0.2 } } as const satisfies Carved[ 'skin' ];
 
 /** A lead glaze: the colour the metal in it gives, thin where it ran off an edge, dark where it stood, come off in small flakes. */
-export const glazed = ( beds: Rgb[], low: Rgb, high: Rgb, gone = 0.12 ): Omit<Carved, 'form' | 'marks'> => ( {
+export const glazed = ( beds: Colour[], low: Colour, high: Colour, gone = 0.12 ): Omit<Carved, 'form' | 'marks'> => ( {
 	...FIRED, surface: 'glaze', burnt: undefined, cracks: undefined, fresh: { colour: [ 0.52, 0.36, 0.25 ], share: 0.7 }, skin: BUFF,
 	layers: [ {
 		thick: 0.0004, ran: { low, high }, cracks: { size: 0.012, wide: 0.00022, share: 0.2 }, off: { share: gone, flake: 0.0055, length: 0.08, ragged: 0.8, rubbed: 0.7 },
@@ -125,7 +125,7 @@ export const glazed = ( beds: Rgb[], low: Rgb, high: Rgb, gone = 0.12 ): Omit<Ca
 /** Lime with earth of a colour in it: the dirt on it is thin and grey. */
 export const WASH: Mineral = { ...plaster, shine: 0.16, weathering: { ...plaster.weathering, grime: { colour: [ 0.16, 0.12, 0.09 ], open: 0.05, low: 0.4 }, lichen: { ...plaster.weathering.lichen, share: 0 }, moss: 0.5 } };
 /** A wash of lime and coloured earth over a wall of smooth plaster, brushed on again every few years: `colours` the last wash, `under` what is left of the ones before. */
-export const washed = ( colours: readonly Rgb[], under: readonly Rgb[], { pale, dark, gone }: { pale: readonly [ Rgb, Rgb ]; dark: readonly [ Rgb, Rgb ]; gone: number } ): Coat => ( {
+export const washed = ( colours: readonly Colour[], under: readonly Colour[], { pale, dark, gone }: { pale: readonly [ Colour, Colour ]; dark: readonly [ Colour, Colour ]; gone: number } ): Coat => ( {
 	...lime, surface: 'wash', thick: 0.013, waves: { length: 0.34, high: 0.0035 }, off: { piece: 0.05, share: 0.03, length: 0.35, ragged: 0.003 }, skim: { thick: 0.0008, back: 0.02, share: 0 }, cracks: { size: 0.3, wide: 0.0008, deep: 0.002, share: 0.2 },
 	face: { grain: { length: 0.06, high: 0.0011, fall: 0.8, least: 0.002 }, pits: [ { every: 0.022, radius: [ 0.0007, 0.0024 ], deep: 0.5, share: 0.3, crowd: 0.09 } ] }, marks: [ { kind: 'swept', on: [ 'top' ], wide: 0.1, long: 0.4, high: 0.0003, lines: { apart: 0.0024, deep: 0.0004 } } ],
 	skin: { ...lime.skin, beds: under, differ: 0.04, coats: [ { colour: [ [ 0.7, 0.64, 0.55 ], [ 0.76, 0.72, 0.64 ] ], share: 0.3, cover: 0.7, length: 0.06, sharp: 2, roughness: 0.94 } ] }, fresh: { colour: [ 0.5, 0.42, 0.33 ], share: 1 },
@@ -147,6 +147,6 @@ export function coatedWall( s: Structure, n: { brick: Block; mortar: Block }, co
 // ---- what is as thin as cloth or paper
 
 /** A skin with little on it. */
-export const plainSkin = ( beds: Rgb[], more: Partial<Skin> = {} ): Skin => ( { beds, band: 40, differ: 0.04, drift: [ 0.2, 0.06 ], mottle: [ [ 0.04, 0.03 ], [ 0.006, 0.03 ] ], grime: { colour: [ 0.45, 0.36, 0.22 ], most: 0.35, from: 0.2 }, edge: 0.02, top: 0, coats: [], roughness: [ 0.86, 0.2 ], ...more } );
+export const plainSkin = ( beds: Colour[], more: Partial<Skin> = {} ): Skin => ( { beds, band: 40, differ: 0.04, drift: [ 0.2, 0.06 ], mottle: [ [ 0.04, 0.03 ], [ 0.006, 0.03 ] ], grime: { colour: [ 0.45, 0.36, 0.22 ], most: 0.35, from: 0.2 }, edge: 0.02, top: 0, coats: [], roughness: [ 0.86, 0.2 ], ...more } );
 /** What a thin sheet has when it has nothing. */
-export const THIN: Omit<Sheet, 'surface' | 'skin' | 'waves'> = { thick: 0, face: {}, torn: {}, marks: [], fresh: { colour: [ 0.8, 0.76, 0.66 ], share: 0 }, fine: 0.0035 };
+export const THIN: Omit<ThinSheet, 'surface' | 'skin' | 'waves'> = { thick: 0, face: {}, torn: {}, marks: [], fresh: { colour: [ 0.8, 0.76, 0.66 ], share: 0 }, fine: 0.0035 };

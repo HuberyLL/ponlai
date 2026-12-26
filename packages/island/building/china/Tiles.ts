@@ -4,7 +4,7 @@
 // Sizes are those of the Qing rules (a foot of 320 mm): grey tiles of the second number, glazed ones of
 // the seventh grade. Every tile lies along x, its lower end at 0 and its upper toward x, its round
 // side toward y and the top of that at 0.
-import type { Block, Build, Carved, Carving, Form, PartMaterial, Point, Rgb, Stroke, Vec } from '../../../render/building.ts';
+import type { Block, Build, Carved, Carving, Colour, Form, PartMaterial, Point, Stroke, Vec } from '../../../render/building.ts';
 import { cloud, flower, laid, lobedPetal, peony, peonyLeaf, vine } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, block, carved, from, jog } from '../Laying.ts';
@@ -104,7 +104,7 @@ function small(): { end: Carved; drip: Carved } {
 }
 
 /** A ridge of the north-west: blocks with mouldings above and below and peonies in relief between them, each flower and leaf in its own glaze. */
-const GREENS: Rgb = [ 0.026, 0.15, 0.058 ], GOLDS: Rgb = [ 0.55, 0.27, 0.03 ], PALE: Rgb = [ 0.62, 0.57, 0.42 ], BLUES: Rgb = [ 0.013, 0.13, 0.2 ];
+const GREENS: Colour = [ 0.026, 0.15, 0.058 ], GOLDS: Colour = [ 0.55, 0.27, 0.03 ], PALE: Colour = [ 0.62, 0.57, 0.42 ], BLUES: Colour = [ 0.013, 0.13, 0.2 ];
 const inColour = ( strokes: readonly Stroke[], colour: number ): Stroke[] => strokes.map( ( k ) => ( { ...k, paint: [ [ colour, 1 ] ] } ) );
 const PEONIES: Stroke[] = [
 	...inColour( vine( 0.4, 0.062, { high: 0.012, wide: 0.0048 } ), 0 ),
@@ -127,7 +127,7 @@ const FINIAL: Carved = {
 
 /** The file of beasts, each on the piece of round tile it was made with; the horned one behind them; what swallows the ridge's end. */
 // (two hundred years on a roof: the glaze gone to amber, soot and dust lying in every fold)
-const OLD_YELLOW = GLAZES.yellow.layers!.map( ( l ) => ( { ...l, ran: { low: [ 0.4, 0.23, 0.14 ] as Rgb, high: [ 1.15, 1.25, 1.5 ] as Rgb }, skin: { ...l.skin, beds: [ [ 0.44, 0.172, 0.012 ], [ 0.5, 0.225, 0.02 ], [ 0.36, 0.128, 0.009 ] ] as Rgb[], grime: { colour: [ 0.05, 0.034, 0.02 ] as Rgb, most: 0.88, from: 0.07 }, coats: [ { colour: [ [ 0.24, 0.17, 0.095 ], [ 0.13, 0.092, 0.055 ] ] as [ Rgb, Rgb ], share: 0.34, cover: 0.5, length: 0.06, hollow: 1, roughness: 0.72 } ] } } ) );
+const OLD_YELLOW = GLAZES.yellow.layers!.map( ( l ) => ( { ...l, ran: { low: [ 0.4, 0.23, 0.14 ] as Colour, high: [ 1.15, 1.25, 1.5 ] as Colour }, skin: { ...l.skin, beds: [ [ 0.44, 0.172, 0.012 ], [ 0.5, 0.225, 0.02 ], [ 0.36, 0.128, 0.009 ] ] as Colour[], grime: { colour: [ 0.05, 0.034, 0.02 ] as Colour, most: 0.88, from: 0.07 }, coats: [ { colour: [ [ 0.24, 0.17, 0.095 ], [ 0.13, 0.092, 0.055 ] ] as [ Colour, Colour ], share: 0.34, cover: 0.5, length: 0.06, hollow: 1, roughness: 0.72 } ] } } ) );
 const MODELLED = { ...GLAZES.yellow, layers: OLD_YELLOW, marks: [], chips: { per: 1.2, deep: [ 0.0004, 0.004 ], long: [ 3, 8 ] }, edge: 0.0022, fine: 0.0013 } as const satisfies Omit<Carved, 'form'>;
 const TALL = 0.27, BEASTS = {
 	file: ( [ 'rider', 'dragon', 'phoenix', 'lion', 'horse' ] as const ).map( ( name ): Carved => ( { ...MODELLED, form: { kind: 'joined', soft: 0.004, of: sized( RIDGE_BEASTS[ name ], name === 'rider' ? 1.1 * TALL : TALL ) } } ) ),

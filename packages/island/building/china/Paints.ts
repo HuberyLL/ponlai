@@ -3,7 +3,7 @@
 //
 // The coat under the lacquer is put on in five layers with hemp between them, 8 to 12 mm in all; new wood
 // is first scarred with an axe so that it holds.
-import type { Carved, PartMaterial, Rgb } from '../../../render/building.ts';
+import type { Carved, Colour, PartMaterial } from '../../../render/building.ts';
 import { cloud, laid, vine } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, carved } from '../Laying.ts';
@@ -27,19 +27,19 @@ const MATERIALS: Record<string, PartMaterial> = {
 	paint: { ...clay, shine: 0.16, grain: FINE, finish: { shine: 0.5, grain: 0.3, metal: true }, weathering: { grime: { colour: [ 0.1, 0.08, 0.06 ], open: 0.16, low: 0.45 }, lichen: NONE, soaked: [ 0.6, 0.58, 0.56 ], slick: 0.12, moss: 0 } },
 };
 
-const GOLD: Rgb = [ 0.93, 0.6, 0.215 ];
-export const VERMILION: readonly Rgb[] = [ [ 0.215, 0.0165, 0.0105 ], [ 0.19, 0.0145, 0.0095 ], [ 0.24, 0.02, 0.012 ] ];
+const GOLD: Colour = [ 0.93, 0.6, 0.215 ];
+export const VERMILION: readonly Colour[] = [ [ 0.215, 0.0165, 0.0105 ], [ 0.19, 0.0145, 0.0095 ], [ 0.24, 0.02, 0.012 ] ];
 /** the colours of the drawings ( Painting.ts ) */
-const PAINTS: Array<{ colour: Rgb; gold?: boolean }> = [];
-( [ [ 'blue', [ 0.022, 0.068, 0.25 ] ], [ 'green', [ 0.028, 0.185, 0.098 ] ], [ 'paleBlue', [ 0.2, 0.35, 0.56 ] ], [ 'paleGreen', [ 0.25, 0.49, 0.33 ] ], [ 'white', [ 0.76, 0.74, 0.66 ] ], [ 'ink', [ 0.014, 0.014, 0.016 ] ], [ 'gold', GOLD ], [ 'red', [ 0.42, 0.045, 0.024 ] ], [ 'paleRed', [ 0.62, 0.24, 0.155 ] ], [ 'ochre', [ 0.58, 0.31, 0.06 ] ], [ 'deepGreen', [ 0.01, 0.075, 0.042 ] ], [ 'deepBlue', [ 0.009, 0.024, 0.115 ] ] ] as Array<[ keyof typeof DYES, Rgb ]> ).forEach( ( [ name, colour ] ) => { PAINTS[ DYES[ name ] ] = name === 'gold' ? { colour, gold: true } : { colour }; } );
+const PAINTS: Array<{ colour: Colour; gold?: boolean }> = [];
+( [ [ 'blue', [ 0.022, 0.068, 0.25 ] ], [ 'green', [ 0.028, 0.185, 0.098 ] ], [ 'paleBlue', [ 0.2, 0.35, 0.56 ] ], [ 'paleGreen', [ 0.25, 0.49, 0.33 ] ], [ 'white', [ 0.76, 0.74, 0.66 ] ], [ 'ink', [ 0.014, 0.014, 0.016 ] ], [ 'gold', GOLD ], [ 'red', [ 0.42, 0.045, 0.024 ] ], [ 'paleRed', [ 0.62, 0.24, 0.155 ] ], [ 'ochre', [ 0.58, 0.31, 0.06 ] ], [ 'deepGreen', [ 0.01, 0.075, 0.042 ] ], [ 'deepBlue', [ 0.009, 0.024, 0.115 ] ] ] as Array<[ keyof typeof DYES, Colour ]> ).forEach( ( [ name, colour ] ) => { PAINTS[ DYES[ name ] ] = name === 'gold' ? { colour, gold: true } : { colour }; } );
 
 const GESSO: Skin = { beds: [ [ 0.34, 0.305, 0.255 ], [ 0.29, 0.255, 0.21 ], [ 0.39, 0.355, 0.3 ] ], band: 40, differ: 0.08, drift: [ 0.1, 0.14 ], mottle: [ [ 0.02, 0.08 ], [ 0.005, 0.1 ] ], grime: { colour: [ 0.1, 0.082, 0.062 ], most: 0.7, from: 0.12 }, edge: 0.1, top: 0, coats: [ { colour: [ [ 0.3, 0.14, 0.1 ], [ 0.26, 0.1, 0.07 ] ], share: 0.3, cover: 0.5, length: 0.08, roughness: 0.92 } ], roughness: [ 0.92, 0.3 ] };
 
 interface Old { gesso: number; lacquer: number; dull: number; rough: number }
 /** Gesso and lacquer over it: how much of each has gone, and what is left of the gloss. */
-export const lacquered = ( beds: readonly Rgb[], { gesso, lacquer, dull, rough }: Old ): Layer[] => {
+export const lacquered = ( beds: readonly Colour[], { gesso, lacquer, dull, rough }: Old ): Layer[] => {
 
-	const [ r, g, b ] = beds[ 0 ], chalk = ( k: number ): Rgb => [ r + ( 0.62 - r ) * k, g + ( 0.42 - g ) * k, b + ( 0.35 - b ) * k ];
+	const [ r, g, b ] = beds[ 0 ], chalk = ( k: number ): Colour => [ r + ( 0.62 - r ) * k, g + ( 0.42 - g ) * k, b + ( 0.35 - b ) * k ];
 	return [
 		{ thick: 0.0062, levels: 0.97, skin: GESSO, cracks: { size: 0.17, wide: 0.0024, share: 0.45 * dull, even: 0.09 }, off: { share: gesso, flake: 0.085, length: 0.42, ragged: 0.4, rubbed: 0.1 } },
 		{ thick: 0.0007, off: { share: lacquer, flake: 0.021, length: 0.32, ragged: 0.8, rubbed: 0.3 }, skin: {

@@ -4,7 +4,7 @@
 // What hangs in courses is laid by its lower end: that rests on the course below, and so each piece lies
 // flatter than the roof by as much as it is thick. Every such piece lies along x, its lower end at 0, up
 // the roof toward x, the side the rain falls on toward y.
-import type { Block, Build, Cane, Carved, Form, PartMaterial, Placed, Point, Sheet, Stroke, Structure, Thatch, Timber, Vec } from '../../../render/building.ts';
+import type { Block, Build, Cane, Carved, Form, PartMaterial, Placed, Point, Stroke, Structure, Thatch, ThinSheet, Timber, Vec } from '../../../render/building.ts';
 import { growCane, growSheet, thatch } from '../../../render/building.ts';
 import { noise3, smoothstep } from '../../../render/data.ts';
 import { COMMON } from '../Common.ts';
@@ -15,17 +15,17 @@ import { TRIBE } from '../Tribe.ts';
 const { brick, cane, mortar, shingle, slab } = COMMON, clay = COMMON.materials.clay as Mineral, stone = COMMON.materials.stone as Mineral, earth = COMMON.materials.earth as Mineral, rind = COMMON.materials.cane as Extract<PartMaterial, { kind: 'rind' }>;
 const straw = TRIBE.materials.stalk as Extract<PartMaterial, { kind: 'rind' }>, leaf = TRIBE.materials.blade as Extract<PartMaterial, { kind: 'sheet' }>;
 
-/** straw a few years on the roof: brown where the rain gets, gold where it does not */
-const OLD_STRAW = { ages: 0.34, bleached: [ 0.3, 0.255, 0.19 ], bleach: 0.5, mould: { colour: [ 0.12, 0.095, 0.062 ], share: 0.22, long: 0.14, wide: 0.05 }, soaked: [ 0.45, 0.4, 0.36 ], slick: 0.25, moss: 0.35 } as const;
+/** straw a few years on the roof: grey-brown where rain and sun get at it, gold where they do not */
+const OLD_STRAW = { ages: 0.34, bleached: [ 0.225, 0.194, 0.155 ], bleach: 0.8, mould: { colour: [ 0.1, 0.082, 0.058 ], share: 0.34, long: 0.14, wide: 0.05 }, soaked: [ 0.45, 0.4, 0.36 ], slick: 0.25, moss: 0.35 } as const;
 const silver = ( w: Wood ): Wood => ( { ...w, relief: { years: [ 0.0002, 0.0013 ], fibres: 0.0003 }, weathering: { ...w.weathering, strips: 0.45, greyed: { soft: [ 0.17, 0.162, 0.145 ], hard: [ 0.37, 0.355, 0.325 ] }, moss: 0.6 } } );
 const MATERIALS: Record<string, PartMaterial> = {
 	// clay on a roof: lichen on what faces the sky, moss where it stays wet
-	tile: { ...clay, weathering: { ...clay.weathering, lichen: { colours: [ [ 0.36, 0.37, 0.3 ], [ 0.46, 0.4, 0.2 ] ], share: 0.34 }, moss: 1 } },
+	tile: { ...clay, weathering: { ...clay.weathering, lichen: { colours: [ [ 0.36, 0.37, 0.3 ], [ 0.46, 0.4, 0.2 ] ], share: 0.13 }, moss: 1 } },
 	lime: COMMON.materials.lime,
-	stone: { ...stone, weathering: { ...stone.weathering, lichen: { colours: [ [ 0.46, 0.46, 0.4 ], [ 0.44, 0.34, 0.12 ] ], share: 0.5 }, moss: 1 } },
+	stone: { ...stone, weathering: { ...stone.weathering, lichen: { colours: [ [ 0.46, 0.46, 0.4 ], [ 0.4, 0.33, 0.15 ] ], share: 0.36 }, moss: 1 } },
 	glaze: GLAZE,
 	moss: { ...earth, shine: 0.05, weathering: { ...earth.weathering, grime: { colour: [ 0.03, 0.035, 0.012 ], open: 0.05, low: 0.6 }, lichen: { ...earth.weathering.lichen, share: 0 }, moss: 0 } },
-	lead: { ...METAL.steel, shine: 0.42, finish: undefined, weathering: { ...METAL.steel.weathering, grime: { colour: [ 0.1, 0.1, 0.098 ], open: 0.08, low: 0.5 }, moss: 0.25 } },
+	lead: { ...METAL.steel, shine: 0.4, finish: undefined, weathering: { ...METAL.steel.weathering, grime: { colour: [ 0.1, 0.1, 0.098 ], open: 0.08, low: 0.5 }, moss: 0.25 } },
 	oak: silver( OAK[ 0 ] ), oakEnd: silver( OAK[ 1 ] ),
 	straw: { ...straw, weathering: OLD_STRAW }, strawLeaf: { ...leaf, weathering: OLD_STRAW },
 	hazel: { ...rind, ages: [ [ 0.5, 0.37, 0.22 ], [ 0.42, 0.29, 0.165 ], [ 0.3, 0.19, 0.11 ], [ 0.19, 0.115, 0.07 ], [ 0.1, 0.065, 0.045 ], [ 0.03, 0.022, 0.018 ] ], weathering: { ...rind.weathering, bleached: [ 0.3, 0.27, 0.225 ], bleach: 0.45 } },
@@ -35,10 +35,10 @@ const MATERIALS: Record<string, PartMaterial> = {
 // ---- clay
 
 const TILE_SKIN = {
-	...brick.skin, beds: [ [ 0.42, 0.15, 0.066 ], [ 0.36, 0.115, 0.055 ], [ 0.46, 0.2, 0.095 ], [ 0.29, 0.095, 0.055 ], [ 0.2, 0.085, 0.056 ], [ 0.39, 0.16, 0.085 ], [ 0.33, 0.13, 0.075 ] ], differ: 0.2, drift: [ 0.08, 0.16 ], grime: { colour: [ 0.07, 0.05, 0.038 ], most: 0.7, from: 0.14 }, edge: 0.14,
+	...brick.skin, beds: [ [ 0.29, 0.1, 0.046 ], [ 0.235, 0.078, 0.04 ], [ 0.33, 0.14, 0.066 ], [ 0.185, 0.07, 0.044 ], [ 0.14, 0.068, 0.049 ], [ 0.26, 0.105, 0.058 ], [ 0.21, 0.086, 0.052 ] ], differ: 0.15, drift: [ 0.08, 0.16 ], grime: { colour: [ 0.07, 0.05, 0.038 ], most: 0.7, from: 0.14 }, edge: 0.14,
 	coats: [
-		{ colour: [ [ 0.16, 0.115, 0.09 ], [ 0.085, 0.07, 0.06 ] ], share: 0.36, cover: 0.62, length: 0.07, gather: [ 0.2, 0.6 ], roughness: 0.93 },
-		{ colour: [ [ 0.34, 0.3, 0.22 ], [ 0.42, 0.39, 0.31 ] ], share: 0.16, cover: 0.6, length: 0.02, sharp: 2.4, gather: [ 0.12, 0.8 ], roughness: 0.95 },
+		{ colour: [ [ 0.16, 0.115, 0.09 ], [ 0.085, 0.07, 0.06 ] ], share: 0.55, cover: 0.62, length: 0.07, gather: [ 0.2, 0.6 ], roughness: 0.93 },
+		{ colour: [ [ 0.34, 0.3, 0.22 ], [ 0.42, 0.39, 0.31 ] ], share: 0.13, cover: 0.55, length: 0.035, sharp: 2.4, gather: [ 0.12, 0.8 ], roughness: 0.95 },
 	],
 } as const satisfies Carved[ 'skin' ];
 const FLAT = { long: 0.267, wide: 0.163, thick: 0.0125, camber: 0.003 };
@@ -52,25 +52,29 @@ const flatTile = ( long: number ): Form => {
 const PLAIN: Carved = {
 	...FIRED, surface: 'tile', form: flatTile( FLAT.long ), edge: 0.0022, warped: { length: 0.11, high: 0.0021 }, chips: { per: 7, deep: [ 0.0006, 0.0075 ], long: [ 3, 9 ] }, cracks: { size: 0.08, wide: 0.0009, deep: 0.002, share: 0.16 },
 	face: { grain: { length: 0.05, high: 0.001, fall: 0.65, least: 0.0014 }, pits: [ { every: 0.015, radius: [ 0.0005, 0.002 ], deep: 0.7, share: 0.22, crowd: 0.06 } ] }, grit: { every: 0.0018, size: 0.0009, colour: [ 0.42, 0.27, 0.18 ], share: 0.3 },
-	marks: [ { kind: 'drawn', on: [ 'top' ], apart: 0.0036, long: 0.12, high: 0.00035, grit: { per: 20, long: 0.08, deep: 0.0007 } } ], skin: TILE_SKIN, burnt: { colour: [ 0.085, 0.05, 0.045 ], share: 0.26, shaded: 0.35 }, fresh: { colour: [ 0.44, 0.165, 0.075 ], share: 0.7 }, fine: 0.0013,
+	marks: [ { kind: 'drawn', on: [ 'top' ], apart: 0.0036, long: 0.12, high: 0.00035, grit: { per: 20, long: 0.08, deep: 0.0007 } } ], skin: TILE_SKIN, burnt: { colour: [ 0.085, 0.05, 0.045 ], share: 0.2, shaded: 0 }, fresh: { colour: [ 0.36, 0.13, 0.06 ], share: 0.7 }, fine: 0.0013,
 };
 
 /** Monk and nun: the hollow one lies on its back and narrows down the roof, the round one covers two of them and narrows upward, so that each goes into the next. */
 const PAIR = { long: 0.4, shown: 0.295, apart: 0.262, nun: { low: 0.108, high: 0.1245, arc: 2.1 }, monk: { low: 0.096, high: 0.079 }, thick: 0.0125, lifted: 0.036 };
 const BENT: Omit<Carved, 'form'> = {
 	...PLAIN, edge: 0.003, warped: { length: 0.16, high: 0.0036 }, chips: { per: 5, deep: [ 0.0008, 0.011 ], long: [ 3, 9 ] }, marks: [ { kind: 'drawn', on: [ 'top', 'under' ], apart: 0.0042, long: 0.18, high: 0.00045, grit: { per: 18, long: 0.11, deep: 0.0008 } } ],
-	skin: { ...TILE_SKIN, beds: [ [ 0.5, 0.24, 0.13 ], [ 0.44, 0.17, 0.082 ], [ 0.54, 0.33, 0.21 ], [ 0.38, 0.15, 0.085 ], [ 0.5, 0.27, 0.17 ], [ 0.42, 0.19, 0.1 ] ], coats: [ ...TILE_SKIN.coats, { colour: [ [ 0.52, 0.44, 0.35 ], [ 0.6, 0.54, 0.45 ] ], share: 0.14, cover: 0.5, length: 0.06, sharp: 2, gather: [ 0.25, 0.7 ], roughness: 0.95 } ] },
-	burnt: { colour: [ 0.12, 0.065, 0.05 ], share: 0.2, shaded: 0.35 }, fine: 0.0016,
+	skin: { ...TILE_SKIN, beds: [ [ 0.37, 0.15, 0.078 ], [ 0.33, 0.115, 0.057 ], [ 0.4, 0.2, 0.115 ], [ 0.28, 0.105, 0.06 ], [ 0.36, 0.165, 0.095 ], [ 0.3, 0.125, 0.068 ] ], coats: [ ...TILE_SKIN.coats, { colour: [ [ 0.52, 0.44, 0.35 ], [ 0.6, 0.54, 0.45 ] ], share: 0.07, cover: 0.4, length: 0.06, gather: [ 0.25, 0.7 ], roughness: 0.95 } ] },
+	burnt: { colour: [ 0.12, 0.065, 0.05 ], share: 0.14, shaded: 0 }, fine: 0.0016,
 };
 const bent = ( low: number, high: number, arc: number ): Form => ( { kind: 'turned', arc, straight: true, line: [ [ 0, low ], [ PAIR.long, high ], [ PAIR.long, high - PAIR.thick ], [ 0, low - PAIR.thick ] ] } );
+/** The knob near a round tile's upper end, which the one above it rests against. */
+const KNOB: Form = { kind: 'limb', line: [ [ PAIR.shown - 0.03, 0.074, 0, 0.0125 ], [ PAIR.shown - 0.033, 0.094, 0, 0.0135 ], [ PAIR.shown - 0.035, 0.106, 0, 0.0115 ] ] };
+/** What greens the hollow ones, where the water runs and the leaves lie. */
+const GREENED = { colour: [ [ 0.15, 0.17, 0.05 ], [ 0.1, 0.12, 0.045 ] ], share: 0.6, cover: 0.62, length: 0.06, gather: [ 0.14, 0.7 ], roughness: 0.95 } as const;
 const POINTING: Omit<Carved, 'form'> = {
 	surface: 'lime', edge: 0.003, wears: 0.06, warped: { length: 0.035, high: 0.0032 }, chips: { per: 7, deep: [ 0.001, 0.006 ], long: [ 3, 8 ] }, marks: [], face: { grain: { length: 0.03, high: 0.0022, fall: 0.65, least: 0.002 }, pits: [ { every: 0.012, radius: [ 0.0007, 0.0028 ], deep: 0.8, share: 0.3, crowd: 0.05 } ] }, torn: { grain: { length: 0.01, high: 0.0008, fall: 0.6, least: 0.002 } }, cracks: { size: 0.05, wide: 0.0012, deep: 0.004, share: 0.35 },
-	skin: { ...mortar.skin, beds: [ [ 0.46, 0.4, 0.31 ], [ 0.4, 0.34, 0.255 ], [ 0.51, 0.45, 0.36 ] ], coats: [ { colour: [ [ 0.2, 0.175, 0.13 ], [ 0.14, 0.125, 0.095 ] ], share: 0.34, cover: 0.55, length: 0.05, roughness: 0.94 } ] }, fresh: { colour: [ 0.5, 0.44, 0.35 ], share: 0.5 }, fine: 0.0017,
+	skin: { ...mortar.skin, beds: [ [ 0.33, 0.295, 0.235 ], [ 0.285, 0.25, 0.195 ], [ 0.37, 0.335, 0.27 ] ], coats: [ { colour: [ [ 0.2, 0.175, 0.13 ], [ 0.14, 0.125, 0.095 ] ], share: 0.34, cover: 0.55, length: 0.05, roughness: 0.94 } ] }, fresh: { colour: [ 0.38, 0.34, 0.27 ], share: 0.5 }, fine: 0.0017,
 };
 const MONKS = {
-	nun: { ...BENT, form: bent( PAIR.nun.low, PAIR.nun.high, PAIR.nun.arc ) } as Carved, monk: { ...BENT, form: bent( PAIR.monk.low, PAIR.monk.high, Math.PI ) } as Carved,
+	nun: { ...BENT, skin: { ...BENT.skin, coats: [ ...BENT.skin.coats, GREENED ] }, form: bent( PAIR.nun.low, PAIR.nun.high, PAIR.nun.arc ) } as Carved, monk: { ...BENT, form: { kind: 'joined', soft: 0.006, of: [ { form: bent( PAIR.monk.low, PAIR.monk.high, Math.PI ) }, { form: KNOB } ] } } as Carved,
 	// what the round one is bedded in, and what is struck round its lower end
-	fill: { ...POINTING, form: { kind: 'run', straight: true, long: PAIR.shown, line: [ [ - 0.0965, - 0.016 ], [ - 0.0925, 0.014 ], [ - 0.07, 0.045 ], [ 0, 0.062 ], [ 0.07, 0.045 ], [ 0.0925, 0.014 ], [ 0.0965, - 0.016 ], [ 0.055, - 0.036 ], [ - 0.055, - 0.036 ] ] } } as Carved,
+	fill: { ...POINTING, form: { kind: 'run', straight: true, long: PAIR.shown, line: [ [ - 0.091, - 0.018 ], [ - 0.085, 0.01 ], [ - 0.06, 0.04 ], [ 0, 0.06 ], [ 0.06, 0.04 ], [ 0.085, 0.01 ], [ 0.091, - 0.018 ], [ 0.055, - 0.036 ], [ - 0.055, - 0.036 ] ] } } as Carved,
 	collar: { ...POINTING, warped: { length: 0.03, high: 0.0022 }, form: { kind: 'turned', arc: 3.0, straight: true, line: [ [ - 0.017, 0.081 ], [ - 0.004, 0.092 ], [ 0.004, 0.0925 ], [ 0.004, 0.079 ], [ - 0.017, 0.0775 ] ] } } as Carved,
 };
 
@@ -89,7 +93,7 @@ const MOSS = [ cushion( [ [ - 0.014, 0, 0.02, 0.006 ], [ 0.001, 0.002, 0.024, 0.
 const RIVEN: Block = {
 	...slab, sides: undefined, size: [ 0.4, 0.018, 0.28 ], differ: 0.025, askew: 0.02, edge: [ 0.0014, 0.0065 ], ragged: { size: 0.013, high: 0.0022 }, chips: { per: 20, deep: [ 0.0012, 0.0095 ], long: [ 3, 8 ], corners: 0.6, corner: [ 0.004, 0.02 ] },
 	face: { sheets: [ { length: 0.22, piece: 0.09, high: 0.0015, share: 0.4, worn: 0.8, ragged: 1.1 }, { length: 0.09, piece: 0.035, high: 0.0007, share: 0.4, worn: 0.7, ragged: 1.2 } ], grain: { length: 0.1, high: 0.0014, fall: 0.9, least: 0.002 } }, cracks: { size: 0.22, wide: 0.0009, deep: 0.002, share: 0.05 }, fine: 0.0019,
-	skin: { ...slab.skin, beds: [ [ 0.29, 0.262, 0.21 ], [ 0.23, 0.214, 0.182 ], [ 0.35, 0.31, 0.24 ], [ 0.26, 0.23, 0.175 ], [ 0.2, 0.19, 0.17 ] ], differ: 0.2, coats: [ { colour: [ [ 0.15, 0.135, 0.105 ], [ 0.1, 0.095, 0.078 ] ], share: 0.36, cover: 0.5, length: 0.09, gather: [ 0.25, 0.5 ], roughness: 0.92 }, { colour: [ [ 0.42, 0.41, 0.36 ], [ 0.5, 0.49, 0.44 ] ], share: 0.2, cover: 0.65, length: 0.025, sharp: 2.6, gather: [ 0.16, 0.8 ], roughness: 0.95 } ] },
+	skin: { ...slab.skin, beds: [ [ 0.225, 0.2, 0.155 ], [ 0.18, 0.166, 0.138 ], [ 0.265, 0.23, 0.17 ], [ 0.205, 0.178, 0.13 ], [ 0.155, 0.146, 0.128 ] ], differ: 0.2, coats: [ { colour: [ [ 0.15, 0.135, 0.105 ], [ 0.1, 0.095, 0.078 ] ], share: 0.36, cover: 0.5, length: 0.09, gather: [ 0.25, 0.5 ], roughness: 0.92 }, { colour: [ [ 0.42, 0.41, 0.36 ], [ 0.5, 0.49, 0.44 ] ], share: 0.2, cover: 0.65, length: 0.025, sharp: 2.6, gather: [ 0.16, 0.8 ], roughness: 0.95 } ] },
 };
 /** the courses of a stone roof from the eave up: how long a slate is, how broad most are, how thick */
 const SLATES = [ [ 0.42, 0.3, 0.021 ], [ 0.42, 0.29, 0.02 ], [ 0.38, 0.27, 0.019 ], [ 0.35, 0.25, 0.018 ], [ 0.32, 0.225, 0.017 ], [ 0.29, 0.2, 0.0155 ], [ 0.26, 0.18, 0.0145 ], [ 0.235, 0.165, 0.0135 ], [ 0.21, 0.15, 0.0125 ], [ 0.19, 0.135, 0.0115 ], [ 0.175, 0.125, 0.011 ] ] as const;
@@ -106,8 +110,8 @@ const LATH: Timber = { ...JOINER, wood: 'oak', end: 'oakEnd', stem: GREAT_STEM, 
 const { thatch: grass } = TRIBE;
 /** Wheat reed, combed and laid butts down: thick, dense, dressed level with a flat bat, cut along the eave with a knife as long as an arm. */
 const STRAW: Thatch = {
-	...grass, laths: 0.15, apart: 0.07, thick: 0.29, reach: 0.15, sag: 0.006, uneven: 0.014, strays: 0.01, askew: 0.02, aged: 0.1, variants: 4,
-	tuft: { ...grass.tuft, blade: 'strawLeaf', stalk: 'straw', blades: 50, stalks: 250, length: [ 1.0, 1.1 ], width: [ 0.0025, 0.006 ], stalkRadius: [ 0.0012, 0.0021 ], held: [ 0.046, 0.014 ], foot: [ 0.046, 0.014 ], tips: [ 0.052, 0.018 ], hangs: 0.006, loose: 0.16, stray: 0.006, bent: 0.02, broken: 0.02, seen: 0.5, bevel: 0.14, locks: undefined, age: [ 0.1, 0.46 ], tipAge: 0.06, motley: 0.45, rows: 12 },
+	...grass, laths: 0.14, apart: 0.06, thick: 0.29, reach: 0.15, sag: 0.003, uneven: 0.005, strays: 0.003, askew: 0.01, aged: 0.05, variants: 4,
+	tuft: { ...grass.tuft, blade: 'strawLeaf', stalk: 'straw', blades: 45, stalks: 430, length: [ 1.0, 1.1 ], width: [ 0.0025, 0.006 ], stalkRadius: [ 0.0011, 0.0019 ], held: [ 0.046, 0.014 ], foot: [ 0.046, 0.014 ], tips: [ 0.048, 0.016 ], hangs: 0.004, loose: 0.1, stray: 0.008, bent: 0.03, broken: 0.02, seen: 0.5, bevel: 0.14, locks: undefined, age: [ 0.3, 0.72 ], tipAge: 0.1, motley: 0.45, rows: 12 },
 };
 /** The ridge's own thick band over it, its lower edge cut straight. */
 const RIDGE_STRAW: Thatch = { ...STRAW, thick: 0.13, laths: 0.14, reach: 0.12 };
@@ -115,21 +119,21 @@ const HAZEL: Cane = { ...cane, surface: 'hazel', joints: { every: [ 0.09, 0.22 ]
 
 // ---- lead
 
-const LEAD: Sheet = {
+const LEAD: ThinSheet = {
 	surface: 'lead', thick: 0.004, waves: [ { long: 0.2, wide: 0.24, high: 0.0022 }, { long: 0.055, wide: 0.22, high: 0.0007 }, { long: 0.03, wide: 0.03, high: 0.0003 } ], marks: [], torn: {}, fresh: { colour: [ 0.4, 0.41, 0.42 ], share: 0 },
 	face: { dishes: [ { size: 0.028, deep: 0.00035, worn: 1 } ], grain: { length: 0.02, high: 0.00035, fall: 0.7, least: 0.003 } },
-	skin: { beds: [ [ 0.245, 0.255, 0.27 ], [ 0.21, 0.22, 0.236 ], [ 0.285, 0.294, 0.305 ] ], band: 40, differ: 0.08, drift: [ 0.16, 0.12 ], mottle: [ [ 0.03, 0.06 ], [ 0.009, 0.05 ] ], grime: { colour: [ 0.09, 0.092, 0.094 ], most: 0.55, from: 0.12 }, edge: 0.2, top: 0, coats: [ { colour: [ [ 0.38, 0.39, 0.395 ], [ 0.46, 0.465, 0.465 ] ], share: 0.3, cover: 0.45, length: 0.07, gather: [ 0.3, 0.5 ], roughness: 0.75 }, { colour: [ [ 0.15, 0.155, 0.165 ], [ 0.11, 0.115, 0.125 ] ], share: 0.28, cover: 0.5, length: 0.09, gather: [ 0.3, 0.6 ], roughness: 0.55 } ], roughness: [ 0.6, 0.3 ] }, fine: 0.003,
+	skin: { beds: [ [ 0.122, 0.13, 0.143 ], [ 0.104, 0.111, 0.124 ], [ 0.142, 0.15, 0.161 ] ], band: 40, differ: 0.08, drift: [ 0.16, 0.12 ], mottle: [ [ 0.03, 0.06 ], [ 0.009, 0.05 ] ], grime: { colour: [ 0.09, 0.092, 0.094 ], most: 0.55, from: 0.12 }, edge: 0.2, top: 0, coats: [ { colour: [ [ 0.19, 0.2, 0.208 ], [ 0.24, 0.248, 0.253 ] ], share: 0.3, cover: 0.4, length: 0.07, gather: [ 0.3, 0.5 ], roughness: 0.75 }, { colour: [ [ 0.15, 0.155, 0.165 ], [ 0.085, 0.09, 0.1 ] ], share: 0.28, cover: 0.5, length: 0.09, gather: [ 0.3, 0.6 ], roughness: 0.55 } ], roughness: [ 0.6, 0.3 ] }, fine: 0.003,
 };
 /** how broad a bay is from roll to roll, how long a sheet shows, how high a drip is, and the runs of white and dark the rain draws down it */
-const BAYS = { wide: 0.56, long: 0.78, drip: 0.05, pitch: 0.24, white: [ 0.56, 0.57, 0.56 ] as Vec, dark: [ 0.095, 0.098, 0.105 ] as Vec };
+const BAYS = { wide: 0.56, long: 0.78, drip: 0.05, pitch: 0.24, white: [ 0.4, 0.41, 0.41 ] as Vec, dark: [ 0.075, 0.079, 0.087 ] as Vec };
 
 // ---- the ridge
 
 /** Olive from copper and iron, brown where it is thin; the crest is cut from a slab and slashed with a knife so that it does not burst in the kiln. */
-const OLIVE = glazed( [ [ 0.07, 0.088, 0.018 ], [ 0.098, 0.112, 0.024 ], [ 0.05, 0.068, 0.017 ], [ 0.105, 0.088, 0.02 ] ], [ 0.6, 0.65, 0.6 ], [ 2.3, 1.45, 1.4 ], 0.17 );
+const OLIVE = glazed( [ [ 0.07, 0.088, 0.018 ], [ 0.098, 0.112, 0.024 ], [ 0.05, 0.068, 0.017 ], [ 0.105, 0.088, 0.02 ] ], [ 0.6, 0.65, 0.6 ], [ 2.3, 1.45, 1.4 ], 0.07 );
 const CREST: Stroke[] = [ - 0.105, - 0.035, 0.035, 0.105 ].flatMap( ( x ): Stroke[] => [ - 0.011, 0.011 ].map( ( e ): Stroke => ( { line: [ [ x + 1.35 * e, 0.008 ], [ x + 0.35 * e, 0.037 ] ], wide: [ 0.0016, 0.0009 ], high: 0.0032, cut: true, swell: 'crest' } ) ) );
 const RIDGE: Carved = {
-	...OLIVE, marks: [], edge: 0.0022, warped: { length: 0.1, high: 0.0022 }, chips: { per: 3, deep: [ 0.0006, 0.008 ], long: [ 3, 8 ] }, fresh: { colour: [ 0.42, 0.17, 0.085 ], share: 0.7 }, skin: { ...TILE_SKIN, beds: [ [ 0.38, 0.165, 0.085 ], [ 0.34, 0.14, 0.075 ], [ 0.42, 0.2, 0.11 ] ], coats: [] }, fine: 0.0013,
+	...OLIVE, marks: [], edge: 0.0022, warped: { length: 0.1, high: 0.0022 }, chips: { per: 3, deep: [ 0.0006, 0.008 ], long: [ 3, 8 ] }, fresh: { colour: [ 0.42, 0.17, 0.085 ], share: 0.7 }, skin: { ...TILE_SKIN, beds: [ [ 0.27, 0.11, 0.058 ], [ 0.24, 0.095, 0.052 ], [ 0.3, 0.135, 0.075 ] ], coats: [] }, fine: 0.0013,
 	form: { kind: 'joined', soft: 0.005, of: [
 		{ form: { kind: 'run', long: 0.31, line: [ [ - 0.1, - 0.118 ], [ - 0.1, - 0.118 ], [ - 0.014, - 0.0165 ], [ 0, - 0.0085 ], [ 0.014, - 0.0165 ], [ 0.1, - 0.118 ], [ 0.1, - 0.118 ], [ 0.0901, - 0.1264 ], [ 0.0901, - 0.1264 ], [ 0.008, - 0.0295 ], [ 0, - 0.0245 ], [ - 0.008, - 0.0295 ], [ - 0.0901, - 0.1264 ], [ - 0.0901, - 0.1264 ] ] } },
 		{ form: { kind: 'sawn', thick: 0.0135, line: [ ...sharp( [ - 0.143, - 0.018 ] ), ...[ - 0.105, - 0.035, 0.035, 0.105 ].flatMap( ( x ): Point[] => [ [ x - 0.034, 0.004 ], [ x - 0.034, 0.004 ], [ x - 0.016, 0.026 ], [ x - 0.006, 0.052 ], [ x, 0.0575 ], [ x + 0.006, 0.052 ], [ x + 0.016, 0.026 ], [ x + 0.034, 0.004 ], [ x + 0.034, 0.004 ] ] ), ...sharp( [ 0.143, - 0.018 ] ) ] }, carved: [ { on: 'front', of: CREST }, { on: 'back', of: CREST } ] },
@@ -138,7 +142,7 @@ const RIDGE: Carved = {
 /** the lime between two of them, and the bed under their edges */
 const RIDGE_LIME = {
 	joint: { ...POINTING, form: { kind: 'run', long: 0.021, line: [ [ - 0.1, - 0.118 ], [ - 0.1, - 0.118 ], [ - 0.014, - 0.014 ], [ 0, - 0.006 ], [ 0.014, - 0.014 ], [ 0.1, - 0.118 ], [ 0.1, - 0.118 ], [ 0.088, - 0.128 ], [ 0.088, - 0.128 ], [ 0, - 0.027 ], [ - 0.088, - 0.128 ], [ - 0.088, - 0.128 ] ] }, warped: { length: 0.02, high: 0.0014 } } as Carved,
-	bed: { ...POINTING, form: { kind: 'run', long: 0.4, straight: true, line: [ [ - 0.024, - 0.016 ], [ - 0.016, 0.01 ], [ 0.03, 0.013 ], [ 0.045, - 0.016 ] ] } } as Carved,
+	bed: { ...POINTING, form: { kind: 'run', long: 0.4, straight: true, line: [ [ - 0.045, - 0.014 ], [ - 0.045, 0.006 ], [ - 0.01, 0.0075 ], [ 0.004, 0.0065 ], [ 0.012, - 0.004 ], [ 0.014, - 0.015 ] ] } } as Carved,
 };
 
 export const EUROPE_ROOFS = {
@@ -205,13 +209,20 @@ function topOf( build: Build, of: Structure, p: Plane, wide: number, high: numbe
 		}
 
 	}
-	const tops = Array.from( { length: nx * ny }, ( _, c ) => {
+	let tops = Array.from( { length: nx * ny }, ( _, c ) => {
 
 		let h = bins - 1, seen = 0;
 		while ( h > 0 && ( seen += counts[ c * bins + h ] ) < 90 ) h --;
 		return h * bin;
 
 	} );
+	// (a rod is stiffer than the straw: it bridges the small hollows)
+	for ( let pass = 0; pass < 6; pass ++ ) {
+
+		const last = tops, near = ( i: number, j: number ) => last[ Math.max( 0, Math.min( nx - 1, i ) ) + Math.max( 0, Math.min( ny - 1, j ) ) * nx ];
+		tops = last.map( ( h, c ) => { const i = c % nx, j = Math.floor( c / nx ); return 0.5 * h + 0.125 * ( near( i - 1, j ) + near( i + 1, j ) + near( i, j - 1 ) + near( i, j + 1 ) ); } );
+
+	}
 	const read = ( i: number, j: number ) => tops[ Math.max( 0, Math.min( nx - 1, i ) ) + Math.max( 0, Math.min( ny - 1, j ) ) * nx ];
 	return ( a, b ) => {
 
@@ -241,7 +252,7 @@ function along( line: readonly Point[] ): { long: number; at: ( t: number ) => P
 }
 
 /** A sheet of lead dressed over the end of a drip and over the rolls at its sides; returns what was grown. */
-function sheetOver( mesh: Parameters<typeof growCane>[ 0 ], n: Sheet, size: readonly [ number, number ], bend: ReturnType<typeof along>, section: ReturnType<typeof along>, seed: number ): ReturnType<typeof mesh.surface> {
+function sheetOver( mesh: Parameters<typeof growCane>[ 0 ], n: ThinSheet, size: readonly [ number, number ], bend: ReturnType<typeof along>, section: ReturnType<typeof along>, seed: number ): ReturnType<typeof mesh.surface> {
 
 	const e = 0.002;
 	growSheet( mesh, n, size, ( u, v ) => {
@@ -259,7 +270,7 @@ export const EUROPE_ROOF_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_R
 	plaintiles: ( build, { plain, moss }, seed ) => {
 
 		const s = build.structure( { age: 0.55, damp: 0.16 }, seed ), p = sloping( 0.84, [ 0, 0.34, 0.1 ] );
-		mossed( s, p, moss, plainCourses( s, p, plain, 1.3, 10 ), 0.62 );
+		mossed( s, p, moss, plainCourses( s, p, plain, 1.3, 11, { last: true } ), 0.75 );
 
 	},
 	monktiles: ( build, { monks, moss, plain }, seed ) => {
@@ -295,9 +306,9 @@ export const EUROPE_ROOF_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_R
 			for ( const under of k ? [ false ] : [ true, false ] ) {
 
 				const l = under ? 0.26 : long, low = under ? - thick - 0.003 : h, tilt = under ? 0.04 : lean;
-				for ( let a = - wide / 2 - 0.5 * broad * s.rng() - ( under ? 0.09 : 0 ); a < wide / 2 - 0.02; ) {
+				for ( let a = - wide / 2 - 0.5 * broad * s.rng() - ( under ? 0.09 : 0 ); a < wide / 2 - 0.07; ) {
 
-					const w = Math.round( broad * [ 0.62, 0.8, 0.95, 1.12, 1.3 ][ Math.floor( 5 * s.rng() ) ] * 200 ) / 200, x = way( p, jog( s, 0.012 ), Math.cos( tilt ), - Math.sin( tilt ) + jog( s, 0.006 ) ), b = b0 + jog( s, 0.006 );
+					const w = Math.round( Math.min( broad, wide / 2 + 0.06 - a ) * [ 0.62, 0.8, 0.95, 1.12, 1.3 ][ Math.floor( 5 * s.rng() ) ] * 200 ) / 200, x = way( p, jog( s, 0.012 ), Math.cos( tilt ), - Math.sin( tilt ) + jog( s, 0.006 ) ), b = b0 + jog( s, 0.006 );
 					if ( a + w > - wide / 2 + 0.04 ) {
 
 						const foot = spot( p, a + w / 2, b, low + thick / 2 + 0.0012 * s.rng() );
@@ -325,7 +336,7 @@ export const EUROPE_ROOF_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_R
 		const s = build.structure( { age: 0.93, damp: 0.1 }, seed ), p = sloping( 0.95, [ 0, 0.3, 0.12 ] ), [ long, thick ] = cleft.size, gauge = 0.132, tilt = 0.1, wide = 1.3, mid = tilt + 0.25 * thick / long;
 		for ( let row = - 2; row < 8; row ++ ) {
 
-			const under = row < 0, b0 = Math.max( 0, row ) * gauge, l = under ? 0.41 - 0.13 * ( - row ) : long, low = under ? row * 0.0128 : 0;
+			const under = row < 0, b0 = Math.max( 0, row ) * gauge, l = under ? 0.41 - 0.13 * ( - row ) : row === 7 ? 0.28 : long, low = under ? row * 0.0128 : 0;
 			for ( let a = - wide / 2 - 0.09 * s.rng(); a < wide / 2 - 0.02; ) {
 
 				const w = [ 0.082, 0.094, 0.104, 0.114, 0.126 ][ Math.floor( 5 * s.rng() ) ], t = ( under ? 0.7 : 1 ) * mid + jog( s, 0.007 ), x = way( p, jog( s, 0.009 ), Math.cos( t ), - Math.sin( t ) ), foot = spot( p, a + w / 2, b0 + jog( s, 0.007 ), low + thick / 2 + 0.0016 * s.rng() );
@@ -333,7 +344,7 @@ export const EUROPE_ROOF_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_R
 				a += w + 0.003 + 0.004 * s.rng();
 
 			}
-			if ( ! under ) s.place( timber( s, 'lath', { ...plain.lath, size: [ wide, 0.024, 0.05 ] }, 4 ), spot( p, 0, b0 + long - 0.05, - tilt * ( long - 0.05 ) - 0.016 ), way( p, 1, 0 ), p.out );
+			if ( ! under ) s.place( timber( s, 'lath', { ...plain.lath, size: [ wide, 0.024, 0.05 ] }, 4 ), spot( p, 0, b0 + l - 0.05, - tilt * ( l - 0.05 ) - 0.016 ), way( p, 1, 0 ), p.out );
 
 		}
 
@@ -351,7 +362,7 @@ export const EUROPE_ROOF_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_R
 		/** A rod pressed into the straw from one place to another. */
 		const rod = ( a0: number, b0: number, a1: number, b1: number, r: number, lifted = 0 ) => {
 
-			const n = Math.max( 4, Math.round( Math.hypot( a1 - a0, b1 - b0 ) / 0.05 ) ), own = count ++, points = Array.from( { length: n + 1 }, ( _, k ): Vec => { const t = k / n, a = a0 + ( a1 - a0 ) * t, b = b0 + ( b1 - b0 ) * t + 0.004 * noise3( 5 * a, own * 3.1, 2.2 ); return [ a, top( a, b ) + 0.25 * r + lifted + 0.002 * noise3( 9 * a, own, 5.1 ), - b ]; } );
+			const n = Math.max( 4, Math.round( Math.hypot( a1 - a0, b1 - b0 ) / 0.05 ) ), own = count ++, points = Array.from( { length: n + 1 }, ( _, k ): Vec => { const t = k / n, a = a0 + ( a1 - a0 ) * t, b = b0 + ( b1 - b0 ) * t + 0.004 * noise3( 5 * a, own * 3.1, 2.2 ); return [ a, top( a, b ) + 0.6 * r + lifted + 0.002 * noise3( 9 * a, own, 5.1 ), - b ]; } );
 			s.place( s.kind( 'ligger', [ own ], 1, ( mesh, seeded ) => growCane( mesh, of.hazel, points, r, seeded ) ), q.at, q.along, q.out, { older: jog( s, 0.15 ) } );
 
 		};
@@ -401,7 +412,7 @@ export const EUROPE_ROOF_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_R
 
 						// (what the rain has washed down: white below the drip and the rolls' feet, dark along the middle)
 						const x = position.get( 3 * v ), d = - position.get( 3 * v + 2 ), h = position.get( 3 * v + 1 ), beside = Math.exp( - Math.max( 0, wide / 2 - Math.abs( x ) - 0.035 ) / 0.05 ), below = smoothstep( 0.1, 0.95, d / long ), run = noise3( x / 0.013 + o, d / 0.42, 1.3 ) + 0.55 * noise3( x / 0.0052, d / 0.2 + o, 7.9 ) + 0.4 * noise3( x / 0.06 + o, d / 0.3, 3.7 );
-						const white = 0.62 * smoothstep( 0.28, 0.95, run + 0.42 * beside + 0.38 * below - 0.12 ), dark = 0.55 * smoothstep( 0.3, 1, - run + 0.35 * noise3( x / 0.12, d / 0.5, o ) ) * ( 1 - 0.6 * beside ) + ( h < - 0.012 ? 0.25 : 0 ), t = tone.slice( 4 * v, 4 * v + 4 );
+						const white = 0.26 * smoothstep( 0.28, 0.95, run + 0.42 * beside + 0.38 * below - 0.12 ), dark = 0.3 * smoothstep( 0.3, 1, - run + 0.35 * noise3( x / 0.12, d / 0.5, o ) ) * ( 1 - 0.6 * beside ) + ( h < - 0.012 ? 0.25 : 0 ), t = tone.slice( 4 * v, 4 * v + 4 );
 						for ( let c = 0; c < 3; c ++ ) {
 
 							t[ c ] += ( bays.dark[ c ] - t[ c ] ) * dark;
@@ -425,11 +436,11 @@ export const EUROPE_ROOF_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_R
 	// the top of a tiled roof
 	cresttiles: ( build, { ridge, plain, moss }, seed ) => {
 
-		const s = build.structure( { age: 0.45, damp: 0.12 }, seed ), pitch = 0.87, high = 0.72, slope = 0.62, wide = 1.3, front = sloping( pitch, [ 0, high - slope * Math.sin( pitch ), slope * Math.cos( pitch ) ] ), back: Plane = { at: [ 0, front.at[ 1 ], - front.at[ 2 ] ], along: [ - 1, 0, 0 ], up: [ 0, front.up[ 1 ], - front.up[ 2 ] ], out: [ 0, front.out[ 1 ], - front.out[ 2 ] ] };
+		const s = build.structure( { age: 0.45, damp: 0.12 }, seed ), pitch = 0.87, high = 0.72, slope = 0.675, wide = 1.3, front = sloping( pitch, [ 0, high - slope * Math.sin( pitch ), slope * Math.cos( pitch ) ] ), back: Plane = { at: [ 0, front.at[ 1 ], - front.at[ 2 ] ], along: [ - 1, 0, 0 ], up: [ 0, front.up[ 1 ], - front.up[ 2 ] ], out: [ 0, front.out[ 1 ], - front.out[ 2 ] ] };
 		mossed( s, front, moss, plainCourses( s, front, plain, wide, 6, { last: true } ), 0.4 );
 		plainCourses( s, back, plain, wide, 6, { last: true } );
 		// (the ridge's sides lie on the uppermost tiles, a finger of lime between)
-		const top = high + 0.05 / Math.cos( pitch ), step = 0.322, edge = slope - 0.138;
+		const top = high + 0.048, step = 0.322, edge = slope - 0.118;
 		for ( let i = 0; i < 4; i ++ ) {
 
 			const x = ( i - 1.5 ) * step;
@@ -437,7 +448,7 @@ export const EUROPE_ROOF_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_R
 			if ( i ) s.place( carved( s, 'joint', ridge.lime.joint, 3 ), [ x - step / 2, top - 0.0005, 0 ], X, Y );
 
 		}
-		for ( const p of [ front, back ] ) for ( let i = 0; i < 4; i ++ ) s.place( carved( s, 'ridge bed', ridge.lime.bed, 4 ), spot( p, ( i - 1.5 ) * step, edge, 0.0245 ), way( p, 1, jog( s, 0.006 ) ), p.out );
+		for ( const p of [ front, back ] ) for ( let i = 0; i < 4; i ++ ) s.place( carved( s, 'ridge bed', ridge.lime.bed, 4 ), spot( p, ( i - 1.5 ) * step, edge, 0.012 ), way( p, 1, jog( s, 0.006 ) ), p.out );
 
 	},
 };

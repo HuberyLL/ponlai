@@ -111,7 +111,7 @@ export function draw( strokes: readonly Stroke[], low: Point, high: Point, step:
 	const off = new Float32Array( all ), half = new Float32Array( all ), seen = new Int32Array( all ).fill( - 1 );
 	strokes.forEach( ( stroke, s ) => {
 
-		const line = lineOf( stroke, step ), { filled, swell = 'round', cut, lift = 0, on, round, paint: bands } = stroke, broad = line.reduce( ( w, q ) => Math.max( w, q[ 2 ] ), 0 ), deep = filled ? Math.max( stroke.over ?? 0, bands ? bands.slice( 0, - 1 ).reduce( ( w, b ) => w + b[ 1 ], 0 ) : 0, 2 * step ) : 0, margin = Math.max( round?.wide ?? 0, 2 * step );
+		const line = lineOf( stroke, step ), { filled, swell = 'round', cut, lift = 0, on, round, paint: bands } = stroke, broad = line.reduce( ( w, q ) => Math.max( w, q[ 2 ] ), 0 ), deep = filled ? Math.max( stroke.over ?? 0, bands ? bands.slice( 0, - 1 ).reduce( ( w, b ) => w + b[ 1 ], 0 ) : 0, 2 * step - Math.min( 0, typeof stroke.wide === 'number' ? stroke.wide : 0 ) ) : 0, margin = Math.max( round?.wide ?? 0, 2 * step );
 		let x0 = nx, x1 = - 1, y0 = ny, y1 = - 1;
 		const reach = ( filled ? deep : broad ) + margin;
 		for ( let i = 0; i + 1 < line.length; i ++ ) {

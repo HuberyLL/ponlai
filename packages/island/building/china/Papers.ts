@@ -3,7 +3,7 @@
 //
 // A pane of shell is 75 mm square and 1 mm thick, set in slim laths; the paper of a window is changed once a
 // year and mended where a finger went through it.
-import type { Carved, PartMaterial, Point, Rgb, Sheet, Stroke, Timber, Vec } from '../../../render/building.ts';
+import type { Carved, Colour, PartMaterial, Point, Stroke, ThinSheet, Timber, Vec } from '../../../render/building.ts';
 import { growPane, growSheet, laid, vine } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Line, type Plane, type Sample, X, Y, Z, bedded, carved, framed, jog, sheet, spot, standing, timber, way } from '../Laying.ts';
@@ -14,7 +14,7 @@ import { WOODS, stepped } from './Woods.ts';
 type Mineral = Extract<PartMaterial, { kind: 'mineral' }>;
 const { mortar, pane } = COMMON, lime = COMMON.materials.lime as Mineral, glass = COMMON.materials.glass as Extract<PartMaterial, { kind: 'glass' }>, NONE = { ...lime.weathering.lichen, share: 0 };
 const thin = { ...lime, shine: 0.25, grain: { ...lime.grain, rough: { length: 0.004, high: 0.00004, fall: 0.8 }, grains: [ { size: 0.0007, high: 0.00003, differ: 0.12, share: 0.5 } ], pits: [], shade: 0.12, stain: 0.05 } } as const satisfies Mineral;
-const stained = ( colour: Rgb ): PartMaterial => ( { ...glass, stained: colour } );
+const stained = ( colour: Colour ): PartMaterial => ( { ...glass, stained: colour } );
 
 const MATERIALS: Record<string, PartMaterial> = {
 	...Object.fromEntries( [ 'pine', 'pineEnd', 'fir', 'firEnd' ].map( ( k ) => [ k, WOODS.materials[ k ] ] ) ), gilt: METALS.materials.gilt, lime,
@@ -29,8 +29,8 @@ const MATERIALS: Record<string, PartMaterial> = {
 };
 
 /** Mulberry paper pasted on the frame wet, so that it has dried as tight as a drum; long fibres in it, a stain where the rain came in. */
-const PAPER: Sheet = { ...THIN, surface: 'paper', waves: [ { long: 0.16, wide: 0.12, high: 0.0011 }, { long: 0.035, wide: 0.05, high: 0.0004 } ], marks: [ { kind: 'drawn', on: [ 'top' ], apart: 0.0026, long: 0.05, high: 0.00005, grit: { per: 0, long: 0, deep: 0 } } ], skin: plainSkin( [ [ 0.8, 0.745, 0.61 ], [ 0.77, 0.71, 0.565 ], [ 0.825, 0.775, 0.655 ] ], { coats: [ { colour: [ [ 0.6, 0.47, 0.28 ], [ 0.68, 0.56, 0.38 ] ], share: 0.22, cover: 0.5, length: 0.12, roughness: 0.9 }, { colour: [ [ 0.86, 0.82, 0.71 ], [ 0.88, 0.85, 0.76 ] ], share: 0.3, cover: 0.4, length: 0.012, streak: 0.25, roughness: 0.86 } ] } ) };
-const SHELL: Sheet = { ...THIN, surface: 'pearl', thick: 0.0009, waves: [ { long: 0.05, wide: 0.05, high: 0.0022 }, { long: 0.012, wide: 0.014, high: 0.0004 } ], skin: plainSkin( [ [ 0.6, 0.555, 0.47 ], [ 0.5, 0.485, 0.45 ], [ 0.66, 0.61, 0.54 ], [ 0.52, 0.53, 0.52 ] ], { differ: 0.2, drift: [ 0.03, 0.14 ], mottle: [ [ 0.009, 0.1 ], [ 0.0025, 0.06 ] ], coats: [ { colour: [ [ 0.4, 0.33, 0.21 ], [ 0.47, 0.4, 0.27 ] ], share: 0.32, cover: 0.45, length: 0.022, roughness: 0.4 }, { colour: [ [ 0.76, 0.73, 0.66 ], [ 0.8, 0.77, 0.72 ] ], share: 0.3, cover: 0.5, length: 0.018, sharp: 1.4, roughness: 0.16 } ], roughness: [ 0.2, 0.12 ] } ), fine: 0.0016 };
+const PAPER: ThinSheet = { ...THIN, surface: 'paper', waves: [ { long: 0.16, wide: 0.12, high: 0.0011 }, { long: 0.035, wide: 0.05, high: 0.0004 } ], marks: [ { kind: 'drawn', on: [ 'top' ], apart: 0.0026, long: 0.05, high: 0.00005, grit: { per: 0, long: 0, deep: 0 } } ], skin: plainSkin( [ [ 0.8, 0.745, 0.61 ], [ 0.77, 0.71, 0.565 ], [ 0.825, 0.775, 0.655 ] ], { coats: [ { colour: [ [ 0.6, 0.47, 0.28 ], [ 0.68, 0.56, 0.38 ] ], share: 0.22, cover: 0.5, length: 0.12, roughness: 0.9 }, { colour: [ [ 0.86, 0.82, 0.71 ], [ 0.88, 0.85, 0.76 ] ], share: 0.3, cover: 0.4, length: 0.012, streak: 0.25, roughness: 0.86 } ] } ) };
+const SHELL: ThinSheet = { ...THIN, surface: 'pearl', thick: 0.0009, waves: [ { long: 0.05, wide: 0.05, high: 0.0022 }, { long: 0.012, wide: 0.014, high: 0.0004 } ], skin: plainSkin( [ [ 0.6, 0.555, 0.47 ], [ 0.5, 0.485, 0.45 ], [ 0.66, 0.61, 0.54 ], [ 0.52, 0.53, 0.52 ] ], { differ: 0.2, drift: [ 0.03, 0.14 ], mottle: [ [ 0.009, 0.1 ], [ 0.0025, 0.06 ] ], coats: [ { colour: [ [ 0.4, 0.33, 0.21 ], [ 0.47, 0.4, 0.27 ] ], share: 0.32, cover: 0.45, length: 0.022, roughness: 0.4 }, { colour: [ [ 0.76, 0.73, 0.66 ], [ 0.8, 0.77, 0.72 ] ], share: 0.3, cover: 0.5, length: 0.018, sharp: 1.4, roughness: 0.16 } ], roughness: [ 0.2, 0.12 ] } ), fine: 0.0016 };
 
 /** Windows of the south with panes of every colour: rectangles by their edges, each with its glass. */
 const COLOURED: ReadonlyArray<readonly [ number, number, number, number, 'ruby' | 'amber' | 'leaf' | 'sea' | 'violet' | 'clear' ]> = ( () => {
@@ -50,7 +50,7 @@ const swelling = ( t: number ) => LAMP.r * ( 0.42 + 0.58 * Math.cos( t * 1.25 ) 
 /** yellow silk, twisted */
 const THREADS: Omit<Carved, 'form'> = { ...METALS.stud, surface: 'thread', layers: undefined, skin: plainSkin( [ [ 0.62, 0.33, 0.045 ], [ 0.56, 0.28, 0.035 ], [ 0.68, 0.39, 0.07 ] ], { roughness: [ 0.62, 0.2 ] } ), face: {}, fine: 0.0011, edge: 0.0006 };
 const LANTERN = {
-	silk: { ...THIN, surface: 'silk', waves: [ { long: 0.09, wide: 0.05, high: 0.0006 } ], marks: [ { kind: 'cloth', on: [ 'top' ], apart: 0.0014, high: 0.00006 } ], skin: plainSkin( [ [ 0.4, 0.013, 0.009 ], [ 0.36, 0.011, 0.008 ], [ 0.44, 0.018, 0.011 ] ], { grime: { colour: [ 0.2, 0.02, 0.015 ], most: 0.5, from: 0.15 }, coats: [ { colour: [ [ 0.47, 0.045, 0.026 ], [ 0.45, 0.07, 0.042 ] ], share: 0.3, cover: 0.5, length: 0.12, roughness: 0.7 } ], roughness: [ 0.6, 0.2 ] } ), fine: 0.003 } as Sheet,
+	silk: { ...THIN, surface: 'silk', waves: [ { long: 0.09, wide: 0.05, high: 0.0006 } ], marks: [ { kind: 'cloth', on: [ 'top' ], apart: 0.0014, high: 0.00006 } ], skin: plainSkin( [ [ 0.4, 0.013, 0.009 ], [ 0.36, 0.011, 0.008 ], [ 0.44, 0.018, 0.011 ] ], { grime: { colour: [ 0.2, 0.02, 0.015 ], most: 0.5, from: 0.15 }, coats: [ { colour: [ [ 0.47, 0.045, 0.026 ], [ 0.45, 0.07, 0.042 ] ], share: 0.3, cover: 0.5, length: 0.12, roughness: 0.7 } ], roughness: [ 0.6, 0.2 ] } ), fine: 0.003 } as ThinSheet,
 	cap: { ...METALS.stud, fine: 0.0011, form: { kind: 'turned', hollow: true, line: [ [ 0, 0.1 ], [ 0, 0.1 ], [ 0.012, 0.106 ], [ 0.012, 0.106 ], [ 0.018, 0.1 ], [ 0.045, 0.098 ], [ 0.05, 0.106 ], [ 0.058, 0.107 ], [ 0.058, 0.107 ], [ 0.058, 0.098 ], [ 0.058, 0.098 ], [ 0.05, 0.092 ], [ 0.012, 0.092 ], [ 0.0, 0.092 ], [ 0, 0.092 ] ] }, carved: [ { on: 'round', times: 8, of: laid( vine( 0.0785, 0.021, { high: 0.0024, wide: 0.0013, bloom: true } ), { at: [ 0, 0.0315 ] } ) } ] } as Carved,
 	// (a knob, a cord bound round; the threads hang one by one)
 	tassel: { ...THREADS, form: { kind: 'joined', soft: 0.001, of: [ { form: { kind: 'turned', line: [ [ 0.15, 0 ], [ 0.15, 0.0135 ], [ 0.166, 0.0135 ], [ 0.176, 0.012 ], [ 0.182, 0 ] ], ribs: { count: 30, deep: 0.0012 } } }, { form: { kind: 'turned', line: [ [ 0.172, 0 ], [ 0.172, 0.0135 ], [ 0.182, 0.0145 ], [ 0.19, 0.0125 ], [ 0.196, 0.0135 ], [ 0.21, 0.0155 ], [ 0.225, 0.011 ], [ 0.231, 0 ] ] } }, { form: { kind: 'limb', line: [ [ 0.225, 0, 0, 0.0028 ], [ 0.27, 0.0015, 0, 0.0028 ], [ 0.32, 0, 0, 0.0028 ] ] } } ] } } as Carved,
