@@ -5,15 +5,15 @@
 // Where it lies the skeleton says ( packages/render/building/plan ); what it is made of, a `RoofKit`. Nothing
 // here knows a house.
 import { type Bar, type Carved, type Form, type Lap, type Layer, type Loose, type Point, type Side, type Skeleton, type Structure, type Timber, type Vec, climbed, crossed, frameOf, lapped, levelOn, levelsOn, onSide, outOf, raftersOf, reachAt, risesOf, rowOn, runsOf, seenAt, seenRuns, strung, tipOf, trackOf, valleysOf } from '../../../render/building.ts';
-import { type CoatedTimber, type Finish, type Sample, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
+import { type CoatedTimber, type Sample, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
 import { FIRED } from '../Making.ts';
 import { NANCHAN, courtHouse, pavilion, turned } from './Houses.ts';
 import { TILES, type TileSet } from './Tiles.ts';
 import { WOODS, beamOf } from './Woods.ts';
 
 /** The timbers of a roof, each in the wood and the finish it is to have; their sizes come from the house. */
-/** The wood of a roof and of the frame under it; `bracket`: what is done to the wood that stands between the two. */
-export interface RoofWood { round: Timber; square: Timber; board: Timber; strip: Timber; purlin: Timber; post: Timber; bracket?: Finish }
+/** The wood of a roof and of the frame under it. */
+export interface RoofWood { round: Timber; square: Timber; board: Timber; strip: Timber; purlin: Timber; post: Timber }
 /** What stands on a line where two sides meet, layer over layer from the tops of the tiles: the masonry that fills it, flat courses with a rounder or a taller one between them, the round tiles on its crest; what the ends of a long one are shut with. */
 export interface RidgeKit { core: Carved; flat: Carved; bull: Carved; high: number; ends?: Carved }
 /** `ridge`: none where the rows run over the top, on tiles bent like a saddle. */

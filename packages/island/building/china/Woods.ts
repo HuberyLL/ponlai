@@ -24,8 +24,13 @@ const SPECIES = {
 	// so heavy that it sinks: polished with rushes and wax
 	rosewood: wood( [ 0.34, 0.16, 0.07 ], [ 0.115, 0.032, 0.017 ], [ 0.17, 0.055, 0.028 ], [ 0.03, 0.01, 0.007 ], { late: 0.4, proud: 0.4, streaks: 0.9, fibres: 180, gloss: 0.3, shine: 0.5 } ),
 } as const;
-/** Wood with something soaked into it: an earth red that was brushed on long ago and has gone dull. */
-const STAINED = { washed: wood( [ 0.27, 0.128, 0.072 ], [ 0.17, 0.07, 0.04 ], [ 0.24, 0.112, 0.064 ], [ 0.055, 0.022, 0.013 ], { late: 0.16, streaks: 0.5 } ) } as const;
+/** Wood with a colour brushed on thin, long ago, so that it has gone dull: an earth red; the red, green and blue of a palace. */
+const STAINED = {
+	red: wood( [ 0.34, 0.05, 0.028 ], [ 0.26, 0.034, 0.02 ], [ 0.3, 0.043, 0.025 ], [ 0.09, 0.02, 0.013 ], { late: 0.1, streaks: 0.3 } ),
+	green: wood( [ 0.05, 0.17, 0.11 ], [ 0.034, 0.125, 0.08 ], [ 0.045, 0.15, 0.098 ], [ 0.02, 0.045, 0.03 ], { late: 0.1, streaks: 0.4 } ),
+	blue: wood( [ 0.045, 0.105, 0.24 ], [ 0.032, 0.075, 0.18 ], [ 0.04, 0.09, 0.21 ], [ 0.017, 0.03, 0.06 ], { late: 0.1, streaks: 0.4 } ),
+	washed: wood( [ 0.27, 0.128, 0.072 ], [ 0.17, 0.07, 0.04 ], [ 0.24, 0.112, 0.064 ], [ 0.055, 0.022, 0.013 ], { late: 0.16, streaks: 0.5 } ),
+} as const;
 const MATERIALS: Record<string, PartMaterial> = { ...Object.fromEntries( Object.entries( { ...SPECIES, ...STAINED } ).flatMap( ( [ name, [ side, end ] ] ) => [ [ name, kept( side ) ], [ `${ name }End`, end ] ] ) ), stone: COMMON.materials.stone, clay: COMMON.materials.clay };
 
 export const of = ( name: keyof typeof SPECIES | keyof typeof STAINED ) => ( { wood: name, end: `${ name }End` } );
@@ -45,7 +50,7 @@ const COLUMN: Timber = {
 };
 
 /** The parts of a set of brackets, all of them so many of its `FEN`: a fifteenth of the height of an arm by the Song rules, a tenth of the width of the mouth by the Qing ones, metres. `finish`: gives every one of them a coat, or anything else of its own. */
-export function bracketsOf( FEN: number, finish: ( n: Timber ) => Timber = ( n ) => n ) {
+export function bracketsOf( FEN: number, finish: ( n: Timber, as: 'arm' | 'block' ) => Timber = ( n ) => n ) {
 
 	const fen = ( ...p: Array<readonly [ number, number ]> ): Point[] => p.map( ( [ x, y ] ): Point => [ x * FEN, y * FEN ] );
 	/** A bearing block: ears, waist and a foot hollowed in on all sides, a mouth cut through it one way or both. */
@@ -83,10 +88,10 @@ export function bracketsOf( FEN: number, finish: ( n: Timber ) => Timber = ( n )
 	const nose = ( reach = 60, back = 60 ): Form => { const m = reach - 60; return { kind: 'sawn', thick: 10 * FEN, line: fen( [ - back, 0 ], [ - back, 0 ], [ - back, 21 ], [ - back, 21 ], [ m + 72, 21 ], [ m + 72, 21 ], [ m + 79, 15 ], [ m + 79, 15 ], [ m + 85, 12.5 ], [ m + 85, 12.5 ], [ m + 80, 0 ], [ m + 80, 0 ] ) }; };
 	// (what is twice as large is looked at from twice as far)
 	const larger = FEN > 0.01 ? { fine: PIECE.fine.map( ( f ) => f * FEN / 0.0078 ) as unknown as Timber[ 'fine' ] } : {}, known = new Map<string, Timber>();
-	const bare: Timber = finish( PIECE ), piece = ( form: Form ): Timber => ( { ...bare, form, edge: [ 0.0011, 0.004 ], checks: { per: 3, long: [ 0.04, 0.35 ], wide: [ 0.0006, 0.0028 ], deep: [ 0.1, 0.6 ] }, ...larger } );
+	const bare: Timber = finish( PIECE, 'arm' ), blocky: Timber = finish( PIECE, 'block' ), piece = ( form: Form, of = bare ): Timber => ( { ...of, form, edge: [ 0.0011, 0.004 ], checks: { per: 3, long: [ 0.04, 0.35 ], wide: [ 0.0006, 0.0028 ], deep: [ 0.1, 0.6 ] }, ...larger } );
 	const made = ( name: string, form: () => Form ): Timber => { let one = known.get( name ); if ( ! one ) known.set( name, one = piece( form() ) ); return one; };
 	return {
-		great: piece( bearing( 32, 32, 20, 2 ) ), small: piece( bearing( 16, 14, 10, 1 ) ), cross: piece( bearing( 18, 16, 10, 2 ) ), short: piece( arm( 62, 4, 4 ) ), long: piece( arm( 92, 4, 3 ) ), top: piece( arm( 72, 5, 4 ) ), first: piece( arm( 72, 4, 4, { high: 21 } ) ), second: piece( arm( 132, 4, 4, { high: 21 } ) ), beak: piece( beak() ), nose: piece( nose() ), wall: { ...bare, size: [ 1.15, 15 * FEN, 10 * FEN ] } as Timber, plate: { ...bare, size: [ 1.15, 22 * FEN, 10 * FEN ] } as Timber, lintel: { ...PIECE, size: [ 1.15, 0.16, 0.11 ] } as Timber, cap: { ...PIECE, size: [ 1.15, 0.05, 0.26 ] } as Timber,
+		great: piece( bearing( 32, 32, 20, 2 ), blocky ), small: piece( bearing( 16, 14, 10, 1 ), blocky ), cross: piece( bearing( 18, 16, 10, 2 ), blocky ), short: piece( arm( 62, 4, 4 ) ), long: piece( arm( 92, 4, 3 ) ), top: piece( arm( 72, 5, 4 ) ), first: piece( arm( 72, 4, 4, { high: 21 } ) ), second: piece( arm( 132, 4, 4, { high: 21 } ) ), beak: piece( beak() ), nose: piece( nose() ), wall: { ...bare, size: [ 1.15, 15 * FEN, 10 * FEN ] } as Timber, plate: { ...bare, size: [ 1.15, 22 * FEN, 10 * FEN ] } as Timber, lintel: { ...PIECE, size: [ 1.15, 0.16, 0.11 ] } as Timber, cap: { ...PIECE, size: [ 1.15, 0.05, 0.26 ] } as Timber,
 		/** an arm that goes `out` to one side and `back` to the other; the other two so far */
 		armOf: ( out: number, back: number, high = 21 ) => made( `arm ${ out } ${ back } ${ high }`, () => arm( 2 * out, 4, 4, { high, back } ) ), beakOf: ( reach: number, back: number ) => made( `beak ${ reach } ${ back }`, () => beak( reach, back ) ), noseOf: ( reach: number, back: number ) => made( `nose ${ reach } ${ back }`, () => nose( reach, back ) ),
 	} as const;

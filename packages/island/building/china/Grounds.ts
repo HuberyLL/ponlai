@@ -1,35 +1,34 @@
 // The raised ground a house stands on: a face of masonry, long stones round its edge, paving inside them, and
 // steps between two sloping stones. It takes any ring of straight sides.
-import { type Block, type Carved, type Corner, type Skeleton, type Stretch, type Structure, type Vec, courseOf } from '../../../render/building.ts';
-import { X, Y, block, carved, from, jog } from '../Laying.ts';
+import { type Block, type Carved, type Corner, type Skeleton, type Stretch, type Structure, type Vec, courseOf, widened } from '../../../render/building.ts';
+import { X, Y, block, carved, from, jog, moulded } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
-import { STONES } from './Stones.ts';
+import { PART, STONES } from './Stones.ts';
 
 /** What it is made of. `cap`: the stone along the edge, as long, high and deep as one is; `cheek`: what the sloping stones beside the steps are cut from. */
-export interface GroundKit { face: Masonry; cap: Block; paving: Block; step: Block; cheek: Omit<Carved, 'form'>; base: Carved }
+export interface GroundKit { face: Masonry; cap: Block; paving: Block; step: Block; cheek: Omit<Carved, 'form'>; base: Carved; /** the four stones of a face that swells and draws in, drawn in so many parts of its height; they need no edge stones */ plinth: typeof STONES.plinth }
 
 const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, PLINTH = 0.176;
-/** A ring of corners, its sides moved in by so much. */
-function within( corners: readonly Corner[], by: number ): Corner[] {
-
-	const n = corners.length, inward = corners.map( ( [ x, z ], i ) => { const [ u, v ] = corners[ ( i + 1 ) % n ], l = Math.hypot( u - x, v - z ); return [ ( v - z ) / l, - ( u - x ) / l ] as const; } );
-	return corners.map( ( [ x, z ], i ): Corner => { const [ a, b ] = inward[ ( i + n - 1 ) % n ], [ c, d ] = inward[ i ], k = by / ( 1 + a * c + b * d ); return [ x + ( a + c ) * k, z + ( b + d ) * k ]; } );
-
-}
 /** How far a place lies inside a ring. */
 const inside = ( corners: readonly Corner[], x: number, z: number ): number => Math.min( ...corners.map( ( [ a, b ], i ) => { const [ u, v ] = corners[ ( i + 1 ) % corners.length ], l = Math.hypot( u - a, v - b ); return ( ( x - a ) * ( v - b ) - ( z - b ) * ( u - a ) ) / l; } ) );
 
-export function grounded( s: Structure, { grounds, steps }: Skeleton, { face, cap, paving, step, cheek }: GroundKit ): void {
+export function grounded( s: Structure, { grounds, steps }: Skeleton, { face, cap, paving, step, cheek, plinth }: GroundKit ): void {
 
 	const [ , thick, deep ] = cap.size;
-	for ( const { corners, foot, high } of grounds ) {
+	for ( const { corners, foot, high, moulded: swells } of grounds ) {
 
-		const ring = ( by: number, wide: number, y: number, tall: number ): Stretch[] => { const at = within( corners, by + wide / 2 ); return at.map( ( [ x, z ], i ): Stretch => { const [ u, v ] = at[ ( i + 1 ) % at.length ]; return { from: [ x, y, z ], to: [ u, y, v ], thick: wide, head: [ [ 0, tall ], [ 99, tall ] ] }; } ) };
-		if ( high - thick > 0.04 ) masoned( s, ring( 0.025, 0.3, foot, high - thick ), face );
+		const ring = ( by: number, wide: number, y: number, tall: number ): Stretch[] => { const at = widened( corners, - by - wide / 2 ); return at.map( ( [ x, z ], i ): Stretch => { const [ u, v ] = at[ ( i + 1 ) % at.length ]; return { from: [ x, y, z ], to: [ u, y, v ], thick: wide, head: [ [ 0, tall ], [ 99, tall ] ] }; } ) };
+		if ( swells ) {
+
+			// (the furthest of its parts lies in the edge; it is walked with the outside to the right)
+			const size = high / ( 51 * PART ), line = widened( corners, - 8.5 * PART * size ).map( ( [ x, z ] ): Vec => [ x, foot, z ] ), { foot: lowest, lower, waist, upper, long } = plinth;
+			moulded( s, 'plinth', line, [ { part: lowest, high: 10 * PART }, { part: lower, high: 15 * PART }, { part: waist, high: 10 * PART }, { part: upper, high: 16 * PART } ], { long, size, closed: true } );
+
+		} else if ( high - thick > 0.04 ) masoned( s, ring( 0.025, 0.3, foot, high - thick ), face );
 		// (only the stones that look outward: the course goes round the inner side of its ring too)
 		for ( const { at, along, out, long, end } of courseOf( ring( 0, 2 * deep, foot + high - thick, thick ), 0, 0, { size: cap.size, joint: 0.003 } ) ) {
 
-			if ( inside( corners, at[ 0 ], at[ 2 ] ) > 0.5 * deep ) continue;
+			if ( swells || inside( corners, at[ 0 ], at[ 2 ] ) > 0.5 * deep ) continue;
 			const l = tidy( Math.round( ( end ? deep : long ) * 50 ) / 50 );
 			s.place( block( s, 'edge stone', { ...cap, size: [ l, thick, deep ] }, 3 ), from( from( at, Y, thick / 2 + jog( s, 0.001 ) ), out, - deep / 2 + jog( s, 0.0015 ) ), [ along[ 0 ], jog( s, 0.0012 ), along[ 2 ] ], Y, { older: jog( s, 0.15 ) } );
 
@@ -39,7 +38,7 @@ export function grounded( s: Structure, { grounds, steps }: Skeleton, { face, ca
 		for ( let j = 0; j <= up; j ++ ) for ( let i = 0; i <= across; i ++ ) {
 
 			const x = x0 + ( i - ( j % 2 ) / 2 ) * ( long + 0.003 ), z = z0 + ( j + 0.5 ) * ( broad + 0.003 ), at = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ e, f ] ) => inside( corners, x + e * long / 2, z + f * broad / 2 ) );
-			if ( Math.min( ...at ) < 0.012 || Math.max( ...at ) < deep - 0.01 ) continue;
+			if ( Math.min( ...at ) < 0.012 || Math.max( ...at ) < ( swells ? 0.2 : deep - 0.01 ) ) continue;
 			s.place( block( s, 'paving', paving, 12 ), [ x, foot + high - 0.004 - tall / 2 + jog( s, 0.0008 ), z ], [ s.rng() < 0.5 ? 1 : - 1, jog( s, 0.0015 ), jog( s, 0.002 ) ], Y, { older: jog( s, 0.2 ) } );
 
 		}

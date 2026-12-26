@@ -85,12 +85,13 @@ export function capped( s: Structure, walls: readonly Stretch[], kit: CapKit ): 
 
 }
 
-/** The teeth on a city's wall, or on a gate's: walls with gaps along the skeleton's lines, a sloping brick on the head of each. */
+/** The teeth on a city's wall, or on a gate's: walls with gaps along the skeleton's lines, or without, a sloping brick on the head of each. */
 export function toothed( s: Structure, rails: readonly Rail[], masonry: Masonry, cap: Carved, { thick = 0.42, merlon = 1.25, gap = 0.52, sill = 0.72 }: { thick?: number; merlon?: number; gap?: number; sill?: number } = {} ): void {
 
-	for ( const { as, line, high } of rails ) if ( as === 'battlement' ) {
+	for ( const { as, line, high } of rails ) if ( as === 'battlement' || as === 'parapet' ) {
 
-		const walls = battled( line, { high, thick, merlon, gap, sill, slit: { wide: 0.2, foot: 0.25, high: 0.28 } } );
+		// (a low wall without gaps goes where nobody shoots)
+		const walls = as === 'battlement' ? battled( line, { high, thick, merlon, gap, sill, slit: { wide: 0.2, foot: 0.25, high: 0.28 } } ) : line.slice( 1 ).map( ( to, i ): Stretch => ( { from: line[ i ], to, thick, head: [ [ 0, high ], [ 99, high ] ] } ) );
 		masoned( s, walls, masonry );
 		for ( const wall of walls ) for ( const head of headsOf( wall ) ) strung( s, head, Y, [ { unit: () => carved( s, 'tooth cap', cap, 6 ), long: 0.2, over: 0, loose: [ 0.001, 0.003, 0.001, 0.006, 0.004, 0.2 ] } ] );
 

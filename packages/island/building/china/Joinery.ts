@@ -15,7 +15,7 @@ import { PAPERS } from './Papers.ts';
 import { PIECE, WOODS, beamOf, cracked, lantern, sixPetals, stepped, tortoise } from './Woods.ts';
 
 /** How the sticks of a lattice of any size run. */
-const LATTICES = {
+export const LATTICES = {
 	steps: ( w: number, h: number ): Line[] => stepped( w, h, Math.max( 1, Math.min( 4, Math.floor( ( Math.min( w, h ) - 0.02 ) / 0.055 ) ) ), 0.055 ),
 	ice: ( w: number, h: number, rng: () => number ): Line[] => cracked( w, h, rng, 0.0105 ),
 	tortoise: ( w: number, h: number ): Line[] => tortoise( w, h, 0.062 ),
@@ -23,6 +23,7 @@ const LATTICES = {
 	bars: ( w: number, h: number ): Line[] => { const n = Math.max( 2, Math.round( 2 * w / 0.075 ) ); return Array.from( { length: n - 1 }, ( _, k ): Line => { const x = - w + 2 * w * ( k + 1 ) / n; return [ [ x, - h ], [ x, h ] ]; } ); },
 	grid: ( w: number, h: number ): Line[] => { const lines = ( far: number ) => { const n = Math.max( 2, Math.round( 2 * far / 0.085 ) ); return Array.from( { length: n - 1 }, ( _, k ) => - far + 2 * far * ( k + 1 ) / n ); }; return [ ...lines( w ).map( ( x ): Line => [ [ x, - h ], [ x, h ] ] ), ...lines( h ).map( ( y ): Line => [ [ - w, y ], [ w, y ] ] ) ]; },
 } as const;
+export type Lattice = keyof typeof LATTICES;
 export interface Joinery {
 	/** the timber of the frame and of the leaves, bare or painted, and the lattice's sticks */
 	frame: Timber;

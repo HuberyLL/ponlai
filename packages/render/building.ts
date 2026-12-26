@@ -4,7 +4,7 @@
 // It is plain code and loads in plain node, as the plants' entry point (plants.ts) does, and it is
 // apart from the headless one (data.ts) for the same reason: the world generator's pin must not
 // move while no building of these stands in the world.
-export { growBent } from './building/Bend.ts';
+export { growBent, growLeaned } from './building/Bend.ts';
 export { type Block, growBlock } from './building/Block.ts';
 export { type Bearing, Build, type Structure, seedOf } from './building/Build.ts';
 export { type Bundle, growBundle } from './building/Bundle.ts';
@@ -36,7 +36,8 @@ export { type Cell, type Front, type Opening, after, gridded, parted, pierced } 
 export { moved } from './building/plan/Moved.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
-export { type Bar, type Bay, type Fill, type Flight, type Floor, type FramePlan, type Post, type Rail, type Skeleton, type Wall, bones, closedAt, framed as frameOf, inBays, married, rectangle, ring as ringOf, stacked, together } from './building/plan/Skeleton.ts';
+export { type Bar, type Bay, type Brackets, type Fill, type Flight, type Floor, type FramePlan, type Post, type Rail, type Roof, type Skeleton, type Wall, bones, closedAt, framed as frameOf, inBays, married, rectangle, ring as ringOf, stacked, together } from './building/plan/Skeleton.ts';
+export { type Ascent, type Tier, terraced, widened } from './building/plan/Terraces.ts';
 export { type Climb, type StairPlan, climbOf, stairs } from './building/plan/Stairs.ts';
 export { type FaceStone, type Patch, type Rib, type Shell, type Vault, curveOf, stonesOn, vaultOf } from './building/plan/Vaults.ts';
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './building/Pipe.ts';
