@@ -4,7 +4,7 @@
 //
 // A temple stands along x, its entrance toward + x, and is seen from the south ( + z ). Everything else has its
 // front toward + z.
-import { type Corner, type Pile, type Point, type Skeleton, type SteppedPlan, type StoreyLayer, type StoreyPiece, bones, carried, fourfold, moved, pileHigh, piled, steppedRing, tapered, together } from '../../../render/building.ts';
+import { type Corner, type Opens, type Pile, type Point, type Skeleton, type SteppedPlan, type StoreyLayer, type StoreyPiece, bones, carried, fourfold, moved, pileHigh, piled, steppedRing, tapered, together } from '../../../render/building.ts';
 import { about, crowned, flight, mass, oblong } from '../ancient/Shapes.ts';
 import { arched, basin, domed, paved, portal, slender } from '../desert/Planning.ts';
 import { SPIRE_CURVE } from './Copies.ts';
@@ -28,9 +28,10 @@ export function northTemple( { platform, shrine, halls, porch }: NorthTemple ): 
 	out.push( ...spireOf( [ x, 0 ], y, h, tower ) );
 	// smaller ones against it, one behind and over the other, and the smallest at the corners
 	const clad = ( across: number, by: number, up: number, size: number, turned = false ) => out.push( bones( { corbels: [ fourfold( size > 1.45 ? 'half spire' : 'spirelet', [ across, by ], y + up, size, { at: [ x, 0 ], turned } ) ] } ) );
-	for ( const [ by, up, size ] of [ [ 1.04, - 0.2, 0.42 ], [ 0.88, 0.6, 0.5 ], [ 0.68, 1.6, 0.58 ], [ 0.48, 3, 0.66 ] ] ) clad( 0, by * half, up, size * h );
-	for ( const [ across, by, up, size ] of [ [ 0.44, 0.92, 0, 0.22 ], [ 0.62, 0.98, - 0.1, 0.16 ], [ 0.4, 0.78, 2.4, 0.24 ], [ 0.56, 0.74, 2.2, 0.2 ], [ 0.36, 0.64, 5, 0.22 ] ] ) clad( across * half, by * half, up, size * h );
-	for ( const [ by, up, size ] of [ [ 0.92, 0, 0.3 ], [ 0.79, 2, 0.34 ], [ 0.67, 4.3, 0.34 ], [ 0.57, 7, 0.3 ] ] ) clad( by * half, by * half, up, size * h, true );
+	// ( each stands half and more inside the next: only its face and its shoulders come out, and all of them lean to one top )
+	for ( const [ by, up, size ] of [ [ 0.9, - 0.1, 0.37 ], [ 0.74, 0.02, 0.51 ], [ 0.56, 0.06, 0.63 ], [ 0.37, 0.12, 0.74 ] ] ) clad( 0, by * half, up * tower, size * h );
+	for ( const [ across, by, up, size ] of [ [ 0.4, 0.84, 0, 0.22 ], [ 0.6, 0.86, - 0.004, 0.17 ], [ 0.36, 0.7, 0.1, 0.24 ], [ 0.53, 0.68, 0.085, 0.2 ], [ 0.32, 0.56, 0.21, 0.23 ], [ 0.27, 0.45, 0.34, 0.2 ] ] ) clad( across * half, by * half, up * tower, size * h );
+	for ( const [ by, up, size ] of [ [ 0.79, 0, 0.31 ], [ 0.69, 0.09, 0.35 ], [ 0.6, 0.2, 0.36 ], [ 0.5, 0.33, 0.33 ] ] ) clad( by * half, by * half, up * tower, size * h, true );
 	// what stands before the tower's front: a gable of its own with a horseshoe on it
 	out.push( bones( { corbels: [ put( 'tower gable', [ [ x + 0.86 * half, y + 2.6, 0 ] ], 1, 1 ) ] } ) );
 	const balconies: Array<readonly [ x: number, z: number, side: number, wide: number ]> = [ [ x, half + 1.1, 0, 0.8 * half ], [ x, - half - 1.1, 2, 0.8 * half ], [ x - half - 1.1, 0, 3, 0.8 * half ] ];
@@ -122,13 +123,13 @@ export interface Mound { dome: { radius: number; high: number }; terrace: { radi
 /** A mound of cut stone with a walk round it, a rail of posts and lens-shaped bars, four gates. */
 export function mound( { dome, terrace, rail, gate }: Mound ): Skeleton {
 
-	const R = dome.radius, H = dome.high, y = terrace.high, line: Point[] = [ [ y - 0.4, R ], [ y + 0.12 * H, 1.005 * R ], [ y + 0.28 * H, 0.985 * R ], [ y + 0.44 * H, 0.93 * R ], [ y + 0.6 * H, 0.835 * R ], [ y + 0.74 * H, 0.71 * R ], [ y + 0.86 * H, 0.55 * R ], [ y + 0.94 * H, 0.4 * R ], [ y + H, 0.2 * R ] ], bay = 1.16 * rail.high / 3.2, top = y + H - 0.15, gap = 2.15 * gate.high / 10;
+	const R = dome.radius, H = dome.high, y = terrace.high, line: Point[] = [ [ y - 0.4, R ], ...Array.from( { length: 13 }, ( _, k ): Point => { const t = ( k + 1 ) / 13; return [ y + t * H, R * Math.sqrt( 1 - ( 0.965 * t ) ** 2 ) ]; } ) ], bay = 1.16 * rail.high / 3.2, top = y + H - 0.15, gap = 2.15 * gate.high / 10;
 	const railed = ( radius: number, foot: number, size: number, open = 0 ) => { const n = Math.round( 2 * Math.PI * radius / ( bay * size ) ), away = ( a: number ) => { const q = ( ( a + Math.PI / 4 ) % ( Math.PI / 2 ) ) - Math.PI / 4; return Math.abs( q ) * radius < open; }, ring = ngon( 96, radius ), coping = ring.map( ( p, i ) => [ p, ring[ ( i + 1 ) % 96 ] ] as const ).filter( ( [ a, b ] ) => ! away( ( Math.atan2( a[ 0 ] + b[ 0 ], a[ 1 ] + b[ 1 ] ) + 2 * Math.PI ) % ( 2 * Math.PI ) ) ); return bones( { corbels: [ round( 'rail bay', n, radius, foot, size * rail.high / 3.2, { skip: open ? away : undefined } ) ], bands: [ { of: 'coping', at: 0, size: 0.55 * size * rail.high / 3.2, on: coping.map( ( [ a, b ] ) => ( { from: [ a[ 0 ], foot + 2.72 * size * rail.high / 3.2, a[ 1 ] ], to: [ b[ 0 ], foot + 2.72 * size * rail.high / 3.2, b[ 1 ] ], thick: 0, head: [ [ 0, 1 ] ] } ) ) } ] } ); };
 	const stairs = [ - 1, 1 ].map( ( e ) => ( { of: 'stair', from: [ e * 10.5, 0, terrace.radius + 1.05 ] as const, to: [ e * 1.6, y, terrace.radius + 1.05 ] as const, wide: 2, count: Math.round( y / 0.22 ), open: false } ) );
 	return together(
-		bones( { grounds: [ mass( 'terrace', ngon( 48, terrace.radius ), 0, y, 0.7 ), mass( 'terrace', oblong( - 1.8, 1.8, terrace.radius - 1.4, terrace.radius + 2.1 ), 0, y ), mass( 'box', about( 4.6, 4.6 ), top - 0.5, 1.5 ) ], flights: stairs.map( ( f ) => ( { ...f, from: [ ...f.from ], to: [ ...f.to ] } ) ), corbels: [ put( 'umbrellas', [ [ 0, top + 0.9, 0 ] ], 0, 1 ) ] } ),
+		bones( { grounds: [ mass( 'terrace', ngon( 48, terrace.radius ), 0, y, 0.7 ), mass( 'terrace', oblong( - 1.8, 1.8, terrace.radius - 1.4, terrace.radius + 2.1 ), 0, y ), mass( 'box', about( 5.4, 5.4 ), top - 0.5, 1.6 ) ], flights: stairs.map( ( f ) => ( { ...f, from: [ ...f.from ], to: [ ...f.to ] } ) ), corbels: [ put( 'umbrellas', [ [ 0, top + 1, 0 ] ], 0, 1.3 ) ] } ),
 		domeRings( 'dome', line, 64, 0.72 ), railed( rail.radius, 0, 1, gap ), railed( terrace.radius - 0.5, y, 0.36, 2 ),
-		...[ 0, 1, 2, 3 ].map( ( k ): Skeleton => { const half = 2.75, foot = top - 0.1, side = [ [ - half, half ], [ half, half ], [ half, - half ], [ - half, - half ] ] as const, [ a, b ] = [ side[ k ], side[ ( k + 1 ) % 4 ] ]; return bones( { bands: [ along( 'coping', [ a, b ], foot + 1.16, 0.24 ) ], corbels: [ put( 'rail bay', spread( 6, 0.08, 0.92 ).map( ( t ) => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, foot, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t ] as const ), k, 0.43 ) ] } ); } ),
+		...[ 0, 1, 2, 3 ].map( ( k ): Skeleton => { const half = 3.3, foot = top - 0.1, side = [ [ - half, half ], [ half, half ], [ half, - half ], [ - half, - half ] ] as const, [ a, b ] = [ side[ k ], side[ ( k + 1 ) % 4 ] ]; return bones( { bands: [ along( 'coping', [ a, b ], foot + 1.35, 0.28 ) ], corbels: [ put( 'rail bay', spread( 11, 0.05, 0.95 ).map( ( t ) => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, foot, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t ] as const ), k, 0.5 ) ] } ); } ),
 		...[ 0, 1, 2, 3 ].map( ( k ) => moved( railGate( gate.high, gap ), [ [ 0, 0, 1 ], [ 1, 0, 0 ], [ 0, 0, - 1 ], [ - 1, 0, 0 ] ][ k ].map( ( v ) => v * ( rail.radius + gate.out ) ) as [ number, number, number ], k * Math.PI / 2 ) ),
 		...[ 0, 1, 2, 3 ].map( ( k ) => moved( bones( { corbels: [ ...[ - 1, 1 ].map( ( e ) => put( 'rail bay', spread( 3, 0.2, gate.out - 0.6 ).map( ( z ) => [ e * ( gap + 0.4 ), 0, - z ] as const ), 1, rail.high / 3.2 ) ) ], bands: [ - 1, 1 ].map( ( e ) => along( 'coping', [ [ e * ( gap + 0.4 ), 0 ], [ e * ( gap + 0.4 ), - gate.out ] ], 2.72 * rail.high / 3.2, 0.55 * rail.high / 3.2 ) ) } ), [ [ 0, 0, 1 ], [ 1, 0, 0 ], [ 0, 0, - 1 ], [ - 1, 0, 0 ] ][ k ].map( ( v ) => v * ( rail.radius + gate.out ) ) as [ number, number, number ], k * Math.PI / 2 ) ),
 	);
@@ -147,16 +148,16 @@ function railGate( high: number, half: number ): Skeleton {
 }
 
 // ---- the tomb
-export interface Tomb { plinth: readonly [ side: number, high: number ]; body: { side: number; cut: number; high: number }; portal: { wide: number; high: number; half: number; spring: number; rise: number }; dome: { radius: number; drum: number; high: number; tip: number }; small: { out: number; radius: number }; tower: { high: number; radius: number }; pool?: readonly [ wide: number, long: number, away: number ] }
+export interface Tomb { plinth: readonly [ side: number, high: number ]; body: { side: number; cut: number; high: number }; portal: { wide: number; high: number; half: number; spring: number; rise: number; deep: number }; dome: { radius: number; drum: number; high: number; tip: number }; small: { out: number; radius: number }; tower: { high: number; radius: number }; pool?: readonly [ wide: number, long: number, away: number ] }
 /** A tomb of white marble: a square with its corners cut off, a great niche in each side and two storeys of small ones beside them, a dome that swells, four small ones, four slender towers at the corners of its plinth. */
 export function tomb( { plinth: [ P, ph ], body: { side, cut, high }, portal: gate, dome, small, tower, pool }: Tomb ): Skeleton {
 
 	const h = side / 2, c = h - cut, on: Corner[] = [ [ - c, h ], [ c, h ], [ h, c ], [ h, - c ], [ c, - h ], [ - c, - h ], [ - h, - c ], [ - h, c ] ], long = 2 * c, wing = ( long - gate.wide ) / 2, slant = cut * Math.SQRT2, w = 0.56 * wing, storey = high / 2 - 0.5, niche = ( at: readonly number[], y: number, wide: number ) => arched( 'alcove', at, wide, y, storey - 1.2 - 0.62 * wide, 0.62 * wide, 'tudor', { ring: 0.3 } ), row = ( at: readonly number[], wide: number ) => [ niche( at, 0.5, wide ), niche( at, storey + 1, wide ) ], front = row( [ wing / 2, long - wing / 2 ], w ), corner = row( [ slant / 2 ], Math.min( w, 0.56 * slant ) );
-	const face = portal( { wide: gate.wide, high: gate.high, thick: 1.2, half: gate.half, spring: gate.spring, rise: gate.rise, deep: 5.4, comb: null, square: 0.5, bands: [ [ 'plain band', 0.6 ], [ 'script band', 1.5 ], [ 'plain band', 0.4 ] ], dado: 1.7, opens: [ arched( 'alcove', gate.half, 5, 0.1, 5.4, 3.1 ), arched( 'screen', gate.half, 4.4, 11.2, 3.4, 2.6 ) ], sides: [ arched( 'alcove', 2.2, 2.2, 0.1, 5.2, 1.4 ) ], inner: 0.8, crown: null } ), top = ph + high, p = P / 2 - 3;
+	const face = portal( { wide: gate.wide, high: gate.high, thick: 1.2, half: gate.half, spring: gate.spring, rise: gate.rise, deep: gate.deep, comb: { cells: 6, tiers: 3 }, square: 0.5, bands: [ [ 'plain band', 0.6 ], [ 'script band', 1.5 ], [ 'plain band', 0.4 ] ], dado: 1.7, opens: [ arched( 'bare', gate.half, 4.6, 0.1, 5.2, 2.6 ), arched( 'screen', gate.half, 4, 10.6, 3.4, 2.4 ) ], sides: [ arched( 'alcove', gate.deep / 2 - 0.4, 2.8, 0.1, 5.2, 1.6 ), arched( 'alcove', gate.deep / 2 - 0.4, 2.8, 9.8, 3.6, 1.6 ) ], inner: 0.8, crown: null } ), top = ph + high, p = P / 2 - 0.6, mouth: Opens = { as: 'bare', at: long / 2, wide: 2 * gate.half + 0.6, foot: 0, high: high - 0.4 }, d = h + 0.9, throat = ( k: number ) => ( [ [ - 1, d - gate.deep - 0.9 ], [ 1, d - gate.deep - 0.9 ], [ 1, 0.98 * h - 0.3 ], [ - 1, 0.98 * h - 0.3 ] ] as const ).map( ( [ e, z ] ): Corner => { const u = e * ( gate.half + 0.3 ), c_ = Math.round( Math.cos( k * Math.PI / 2 ) ), s_ = Math.round( Math.sin( k * Math.PI / 2 ) ); return [ u * c_ + z * s_, z * c_ - u * s_ ]; } );
 	const chattri = ( x: number, z: number, y: number, r: number ) => together( bones( { corbels: [ put( 'kiosk', [ [ x, y, z ] ], 0, r ) ] } ), domed( { at: [ x, z ], foot: y + 1.86 * r, radius: 0.94 * r, drum: 0.16 * r, high: 1.2 * r, of: 'small dome', tip: 0.75 * r, thick: 0.3 } ) );
 	return together(
-		bones( { grounds: [ mass( 'plinth', about( P, P ), 0, ph ) ], bands: [ crowned( mass( 'plinth', about( P, P ), 0, ph ), 'slab', 0.5, ph - 0.5 ) ] } ), moved( carried( { on, of: 'marble wall', thick: 2, storeys: [ { high, opens: [ front, corner, front, corner, front, corner, front, corner ] } ] } ), [ 0, ph, 0 ] ), bones( { bands: [ along( 'slab', on, top - 0.1, 0.5, true ), along( 'slab', on, ph + high / 2 + 0.1, 0.35, true ) ], floors: [ { as: 'roof', of: 'roof', corners: on.map( ( q ) => [ 0.98 * q[ 0 ], 0.98 * q[ 1 ] ] as const ), holes: [], top: top - 0.1, thick: 0.3, way: [ 1, 0, 0 ] } ] } ),
-		...[ 0, 1, 2, 3 ].map( ( k ) => { const a = k * Math.PI / 2, x = Math.sin( a ), z = Math.cos( a ), d = h + 0.9; return together( moved( face, [ x * d, ph, z * d ], a ), moved( bones( { corbels: [ put( 'pinnacle', [ - 1, 1 ].map( ( e ) => [ e * ( gate.wide / 2 + 0.05 ), 0, 0 ] as const ), 0, ( gate.high + 2.6 ) / 10 ), put( 'small pinnacle', [ - 1, 1 ].map( ( e ) => [ e * c, 0, - 0.9 ] as const ), 0, ( high + 2.2 ) / 10 ) ] } ), [ x * d, ph, z * d ], a ) ); } ),
+		bones( { grounds: [ mass( 'plinth', about( P, P ), 0, ph ) ], bands: [ crowned( mass( 'plinth', about( P, P ), 0, ph ), 'slab', 0.5, ph - 0.5 ) ] } ), moved( carried( { on, of: 'marble wall', thick: 3.4, storeys: [ { high, opens: [ 0, 1, 2, 3 ].flatMap( () => [ [ ...front, mouth ], corner ] ) } ] } ), [ 0, ph, 0 ] ), bones( { bands: [ along( 'slab', on, top - 0.1, 0.5, true ), along( 'slab', on, ph + high / 2 + 0.1, 0.35, true ) ], floors: [ { as: 'roof', of: 'roof', corners: on.map( ( q ) => [ 0.98 * q[ 0 ], 0.98 * q[ 1 ] ] as const ), holes: [ 0, 1, 2, 3 ].map( throat ), top: top - 0.1, thick: 0.3, way: [ 1, 0, 0 ] } ] } ),
+		...[ 0, 1, 2, 3 ].map( ( k ) => { const a = k * Math.PI / 2, x = Math.sin( a ), z = Math.cos( a ); return together( moved( face, [ x * d, ph, z * d ], a ), moved( bones( { grounds: [ mass( 'plinth', oblong( - gate.wide / 2, gate.wide / 2, - gate.deep - 1.8, - gate.deep - 0.8 ), high - 0.2, gate.high - high + 0.2 ), mass( 'shade', oblong( - 4, 4, - gate.deep - 4, - gate.deep - 2.4 ), 0, 16 ) ] } ), [ x * d, ph, z * d ], a ), moved( bones( { corbels: [ put( 'pinnacle', [ - 1, 1 ].map( ( e ) => [ e * ( gate.wide / 2 + 0.05 ), 0, 0 ] as const ), 0, ( gate.high + 2.6 ) / 10 ), put( 'small pinnacle', [ - 1, 1 ].map( ( e ) => [ e * c, 0, - 0.9 ] as const ), 0, ( high + 2.2 ) / 10 ) ] } ), [ x * d, ph, z * d ], a ) ); } ),
 		domed( { at: [ 0, 0 ], foot: top - 0.1, radius: dome.radius, drum: dome.drum, high: dome.high, of: 'great dome', tip: dome.tip, belts: [ [ 'flower band', 0.76, 0.98 ] ], thick: 1 } ), ...[ [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ], [ - 1, 1 ] ].map( ( [ x, z ] ) => chattri( x * small.out, z * small.out, top, small.radius ) ),
 		...[ [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ], [ - 1, 1 ] ].map( ( [ x, z ] ) => { const at: Corner = [ x * p, z * p ], r = tower.radius, H = tower.high - ph - 5.5; return together( bones( { grounds: [ mass( 'plinth', ngon( 8, 1.55 * r, at ), 0, ph + 0.9 ) ] } ), slender( { at, foot: ph + 0.9, tip: 0, stages: [ [ r, 0.37 ], [ 0.9 * r, 0.33 ], [ 0.8 * r, 0.3 ] ].map( ( [ q, t ] ) => ( { radius: q, high: t * H, of: 'marble shaft', balcony: { out: 0.85, high: 1.1, rail: 0.9, cells: 14, tiers: 2 } } ) ), cap: { as: 'none', high: 0 } } ), chattri( at[ 0 ], at[ 1 ], ph + 1 + H, 0.88 * r ) ); } ),
 		...pool ? [ basin( pool[ 0 ], pool[ 1 ], [ 0, P / 2 + pool[ 2 ] + pool[ 1 ] / 2 ] ), paved( P + 10, pool[ 2 ] + pool[ 1 ] + 10, [ 0, P / 2 + ( pool[ 2 ] + pool[ 1 ] ) / 2 ], 0.02 ) ] : [],
@@ -165,33 +166,27 @@ export function tomb( { plinth: [ P, ph ], body: { side, cut, high }, portal: ga
 }
 
 // ---- the front of windows
-export interface WindowFront { bay: number; /** from below: how many bays, how high */ rows: ReadonlyArray<readonly [ bays: number, high: number ]>; deep: number; wing: readonly [ long: number, high: number ] }
-/** A front that is nothing but windows: rows of bays that stand out, each with three pierced screens and a small round roof, fewer in every row. */
-export function windowFront( { bay, rows, deep, wing: [ wl, wh ] }: WindowFront ): Skeleton {
+export interface WindowFront { /** how broad each bay is, how many beside one another */ bay: number; bays: number; /** how high each storey is, from below; the head of the front is round, and this many storeys stay as broad as it is */ rows: readonly number[]; full: number; deep: number; wing: readonly [ long: number, high: number ] }
+/** A front that is nothing but windows: storeys of bays that stand out, each with three pierced screens and a small round roof. Its head is one round line: where that passes through a storey the bays are lower, and each has a roof of its own. */
+export function windowFront( { bay, bays, rows, full, deep, wing: [ wl, wh ] }: WindowFront ): Skeleton {
 
-	const grounds: Skeleton[ 'grounds' ] = [], corbels: Skeleton[ 'corbels' ] = [], bands: Skeleton[ 'bands' ] = [];
+	const grounds: Skeleton[ 'grounds' ] = [], corbels: Skeleton[ 'corbels' ] = [], bands: Skeleton[ 'bands' ] = [], base = rows.slice( 0, full ).reduce( ( t, r ) => t + r, 0 ), all = rows.reduce( ( t, r ) => t + r, 0 ), half = ( bays / 2 + 0.3 ) * bay;
+	const line = ( x: number ) => base + ( all - base ) * Math.sqrt( 1 - ( x / half ) ** 2 ), at = Array.from( { length: bays }, ( _, i ) => ( i - ( bays - 1 ) / 2 ) * bay );
 	let y = 0;
-	rows.forEach( ( [ n, high ], k ) => {
+	rows.forEach( ( high, k ) => {
 
-		const wide = n * bay, back = - 0.28 * k, own = mass( 'rose wall', oblong( - wide / 2, wide / 2, - deep, back ), y, high ), at = Array.from( { length: n }, ( _, i ) => ( i - ( n - 1 ) / 2 ) * bay );
-		grounds.push( own );
-		if ( ! k ) {
-
-			corbels.push( put( 'rose arch', at.filter( ( _, i ) => i % 2 === 1 ).map( ( x ) => [ x, y, back ] as const ), 0, high / 3.4 ), put( 'rose arch lines', at.filter( ( _, i ) => i % 2 === 1 ).map( ( x ) => [ x, y, back ] as const ), 0, high / 3.4 ), put( 'bay foot', at.filter( ( _, i ) => i % 2 === 0 ).map( ( x ) => [ x, y, back ] as const ), 0, high / 3.4 ), put( 'bay foot lines', at.filter( ( _, i ) => i % 2 === 0 ).map( ( x ) => [ x, y, back ] as const ), 0, high / 3.4 ) );
-
-		} else {
-
-			const great = at.filter( ( _, i ) => i % 2 === 0 ), small = at.filter( ( _, i ) => i % 2 === 1 );
-			for ( const part of [ 'bay', 'bay lines', 'bay screens' ] ) corbels.push( put( part, great.map( ( x ) => [ x, y, back ] as const ), 0, high / 3 ), put( `small ${ part }`, small.map( ( x ) => [ x, y, back ] as const ), 0, high / 3 ) );
-
-		}
-		bands.push( along( 'white line', [ [ - wide / 2, back ], [ wide / 2, back ] ], y + high - 0.2, 0.2 ) );
-		const next = rows[ k + 1 ]?.[ 0 ] ?? 0, ends = at.filter( ( x ) => Math.abs( x ) > next * bay / 2 );
-		corbels.push( put( 'gold tip', ends.map( ( x ) => [ x, y + high + 0.29 * bay, back - 0.3 ] as const ), 0, 0.8 ), put( 'round crest', ends.map( ( x ) => [ x, y + high, back - 0.3 ] as const ), 0, 0.96 * bay ) );
+		const foot = y, back = - 0.28 * k, share = ( x: number ) => k < full ? 1 : Math.min( 1, ( line( x ) - foot ) / high ), here = at.map( ( x, i ) => ( { x, i, s: share( x ) } ) ).filter( ( b ) => b.s > 0.52 ), whole = here.filter( ( b ) => b.s === 1 );
+		if ( whole.length ) { const e = whole[ whole.length - 1 ].x + bay / 2; grounds.push( mass( 'rose wall', oblong( - e, e, - deep, back ), foot, high ) ); bands.push( along( 'white line', [ [ - e, back ], [ e, back ] ], foot + high - 0.2, 0.2 ) ); }
+		for ( const { x, s } of here ) if ( s < 1 ) { grounds.push( mass( 'rose wall', oblong( x - bay / 2, x + bay / 2, - deep, back ), foot, s * high ) ); bands.push( along( 'white line', [ [ x - bay / 2, back ], [ x + bay / 2, back ] ], foot + s * high - 0.18, 0.18 ) ); }
+		const lay = ( parts: readonly string[], of: typeof here, high1: number ) => { for ( const { x, s } of of ) for ( const part of parts ) corbels.push( put( part, [ [ x, foot, back ] ], 0, s * high / high1 ) ); }, odd = here.filter( ( b ) => b.i % 2 === 1 ), even = here.filter( ( b ) => b.i % 2 === 0 );
+		if ( ! k ) { lay( [ 'rose arch', 'rose arch lines' ], odd, 3.4 ); lay( [ 'bay foot', 'bay foot lines' ], even, 3.4 ); } else { lay( [ 'bay', 'bay lines', 'bay screens' ], even, 3 ); lay( [ 'small bay', 'small bay lines', 'small bay screens' ], odd, 3 ); }
+		// ( whatever has nothing over it has a round roof )
+		const next = rows[ k + 1 ], open = here.filter( ( { x, s } ) => next === undefined || s < 1 || k + 1 >= full && ( line( x ) - foot - high ) / next <= 0.52 );
+		if ( open.length ) corbels.push( ...open.flatMap( ( { x, s } ) => [ put( 'gold tip', [ [ x, foot + s * high + 0.29 * bay, back - 0.3 ] ], 0, 0.8 ), put( 'round crest', [ [ x, foot + s * high, back - 0.3 ] ], 0, 0.96 * bay ) ] ) );
 		y += high;
 
 	} );
-	const low = rows[ 0 ][ 0 ] * bay / 2;
+	const low = bays * bay / 2;
 	for ( const e of [ - 1, 1 ] ) { const [ a, b ] = e < 0 ? [ - low - wl, - low ] : [ low, low + wl ]; grounds.push( mass( 'rose wall', oblong( a, b, - deep, - 0.9 ), 0, wh ) ); bands.push( along( 'white line', [ [ a, - 0.9 ], [ b, - 0.9 ] ], wh - 0.2, 0.3 ), along( 'white line', [ [ a, - 0.9 ], [ b, - 0.9 ] ], 0.5 * wh, 0.25 ) ); corbels.push( ...[ 0.1, 0.56 ].flatMap( ( t ) => [ 'rose window', 'rose window lines', 'rose window screens' ].map( ( of ) => put( of, spread( Math.round( wl / 2.4 ), a + 1.4, b - 1.4 ).map( ( x ) => [ x, t * wh, - 0.9 ] as const ), 0, 1 ) ) ) ); }
 	return bones( { grounds, corbels, bands } );
 
@@ -213,7 +208,7 @@ export function stepWell( { rim, floor, terraces: n, high: h, flight: w, gallery
 
 	}
 	// the walk round the rim with its roof on pillars, on the three sides
-	const arcade = ( line: readonly Corner[], side: number ) => { const [ a, b ] = line, l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), m = Math.round( l / 2.3 ); corbels.push( put( 'well pillar', spread( m + 1, 0, 1 ).map( ( t ) => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, top, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t ] as const ), side, gallery / 3 ) ); bands.push( along( 'well eave', line, top + gallery, 0.7 ) ); }, g = rim + 1.2, G = far - 0.4, roof = ( c: Corner[] ) => grounds.push( mass( 'well roof', c, top + gallery, 0.9 ), mass( 'well roof', c, top + gallery + 0.9, 0.25 ) );
+	const arcade = ( line: readonly Corner[], side: number ) => { const [ a, b ] = line, l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), m = Math.round( l / 2.3 ); corbels.push( put( 'well pillar', spread( m + 1, 0, 1 ).map( ( t ) => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, top, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t ] as const ), side, gallery / 3 ) ); bands.push( along( 'well eave', line, top + gallery, 0.7 ) ); }, g = rim + 1.2, G = far - 0.4, roof = ( c: Corner[] ) => grounds.push( mass( 'well roof', c, top + gallery, 1.15 ) );
 	arcade( [ [ - g, - g ], [ g, - g ] ], 0 ); arcade( [ [ - g, g ], [ - g, - g ] ], 1 ); arcade( [ [ g, - g ], [ g, g ] ], 3 );
 	roof( oblong( - G, G, - G, - g + 0.3 ) ); roof( oblong( - G, - g + 0.3, - g + 0.3, G ) ); roof( oblong( g - 0.3, G, - g + 0.3, G ) );
 	grounds.push( mass( 'well back', oblong( - G, G, - G - 0.5, - G ), top, gallery ), mass( 'well back', oblong( - G - 0.5, - G, - G, G ), top, gallery ), mass( 'well back', oblong( G, G + 0.5, - G, G ), top, gallery ) );
