@@ -6,9 +6,9 @@ import { TONES } from '../Palette.ts';
 export const DEER: Card = {
 	name: 'deer', tall: 0.98, hooved: true,
 	body: {
-		// ( between a goat and a foal, with a finer muzzle and a larger eye than either )
-		mix: { body: { goat: 0.55, horse: 0.45 }, head: { goat: 0.6, horse: 0.25, dog: 0.15 }, muzzle: { goat: 0.5, horse: 0.25, dog: 0.25 }, ear: { goat: 0.5, horse: 0.5 }, tail: { cat: 1 } },
-		grow: { head: 0.94, ear: 1.5, eye: 1.2, tail: 0.32, legs: 1.05, belly: 0.96 },
+		// ( its body lies between a goat's, a foal's and an okapi's )
+		mix: { body: { goat: 0.4, horse: 0.35, okapi: 0.25 }, head: { stag: 1 }, ear: { goat: 0.5, horse: 0.5 }, tail: { cat: 1 } },
+		grow: { head: 0.94, ear: 1.4, tail: 0.32, legs: 1.05, belly: 0.96 },
 		feet: 'goat', neck: 58, nose: 30, eyes: { long: 1.05, open: 1.05 },
 		horns: [ { stuff: 'antler', bone: 'head', cell: 2.2, furrow: 0.1, many: 7, beams: [
 			{ path: [ [ 17, 514, 392 ], [ 22, 540, 380 ], [ 40, 598, 346 ], [ 66, 664, 324 ], [ 88, 728, 328 ], [ 94, 786, 348 ] ], r: [ 8.6, 8.4, 7.4, 6.6, 5, 0.9 ] },

@@ -40,7 +40,7 @@ export function alike( from, to, w = from.map( () => 1 ) ) {
 
 /**
  * What brings each of the places `from` to its fellow of `to`, and bends what lies between them as little as can be: a thin plate through space
- * ( Duchon 1977; in space its kernel is the distance itself ). `firm`: how far it may miss them for being smoother.
+ * ( Duchon 1977; in space its kernel is the distance itself ). `firm`: how far it may miss them for being smoother, one for all or one for each.
  */
 export function bent( from, to, firm = 1e-3 ) {
 
@@ -48,7 +48,7 @@ export function bent( from, to, firm = 1e-3 ) {
 	for ( let i = 0; i < n; i ++ ) {
 
 		for ( let j = 0; j < i; j ++ ) A[ i ][ j ] = A[ j ][ i ] = - Math.hypot( ...sub( at[ i ], at[ j ] ) );
-		A[ i ][ i ] = firm;
+		A[ i ][ i ] = firm[ i ] ?? firm;
 		for ( let c = 0; c < 4; c ++ ) A[ i ][ n + c ] = A[ n + c ][ i ] = c < 3 ? at[ i ][ c ] : 1;
 		for ( let c = 0; c < 3; c ++ ) A[ i ][ m + c ] = to[ i ][ c ];
 

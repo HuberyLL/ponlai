@@ -14,8 +14,9 @@ import { gallop, hoofed, trot, walk } from './Gaits.ts';
 /** How high the top of the shoulder blade stands on every card. */
 export const HIGH = 452;
 
-/** The animals of the library; of the ones named last, which are carved or modelled, the heads alone. */
-export type Shape = 'cat' | 'lioness' | 'dog' | 'bear' | 'horse' | 'goat' | 'pig' | 'bull' | 'guardian' | 'stonelion';
+/** The animals of the library; and those of which it has the heads alone. */
+export type Shape = 'cat' | 'lioness' | 'tiger' | 'cheetah' | 'dog' | 'bear' | 'redpanda' | 'otter' | 'mouse' | 'horse' | 'goat' | 'okapi' | 'pig' | 'bull' | 'rhino' | 'hippo' | Head;
+export type Head = 'lion' | 'grizzly' | 'wolf' | 'stag' | 'guardian' | 'stonelion' | 'pixiu';
 
 /** Where on a body: each lies in a wider one that speaks for it where the card does not name it ( tools/island/creature/mixed.mjs ). */
 export type Region = 'body' | 'trunk' | 'front' | 'belly' | 'rump' | 'neck' | 'tail' | 'legs' | 'fore' | 'hind' | 'head' | 'ear' | 'nose' | 'muzzle' | 'chin' | 'eye' | 'brow' | 'cheek' | 'skull';

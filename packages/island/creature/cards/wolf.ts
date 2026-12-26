@@ -6,10 +6,10 @@ import { TONES } from '../Palette.ts';
 export const WOLF: Card = {
 	name: 'wolf', tall: 0.85,
 	body: {
-		// ( a dog's body with a bigger head, a stronger chin, a narrower chest, longer legs and smaller ears )
-		mix: { body: { dog: 1 }, muzzle: { dog: 0.72, lioness: 0.28 }, nose: { dog: 0.85, lioness: 0.15 }, chin: { dog: 0.5, lioness: 0.5 } },
-		grow: { ear: 0.78, head: 1.17, muzzle: 1.1, nose: 1.08, chin: 1.08, legs: 1.05 },
-		paws: 1.12, eyes: { long: 1.24, open: 0.8, slant: 13 },
+		// ( a dog's body with a bigger head, a narrower chest and longer legs )
+		mix: { body: { dog: 1 }, head: { wolf: 0.8, dog: 0.2 }, nose: { dog: 0.6, wolf: 0.4 } },
+		grow: { ear: 0.8, head: 1.1, legs: 1.05 },
+		paws: 1.12, eyes: { long: 1.1, open: 0.86, slant: 6 },
 		build: { girth: { chest: [ 0.94, 1.02 ], neck1: 1.08, neck2: 1.08, neck3: 1.08 } },
 	},
 	coat: { tones: TONES, fur: fur( WINTER ), paint: [

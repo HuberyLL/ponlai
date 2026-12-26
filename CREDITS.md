@@ -141,11 +141,33 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   ETH Library, Collections,
   [Sketchfab](https://sketchfab.com/3d-models/1a5e6e0b43414222b2721ed5e54d62bd); *Bear*, Pat
   Crandley, [Sketchfab](https://sketchfab.com/3d-models/9501ebf9f3f54176a7d2863b6f912be7); *Pig*,
-  Noa Seller, [Sketchfab](https://sketchfab.com/3d-models/3abdf13ff0c341078526d4a4a79560f5); and of
-  the heads of *Stone Lion*, Game industry veteran,
-  [Sketchfab](https://sketchfab.com/3d-models/68e7b4db10214d12bf4ae6ec53bf1e4f), and *Tomb
-  Guardian*, laurashea,
-  [Sketchfab](https://sketchfab.com/3d-models/46a7591d54a443248d95a6fa394ac210).
+  Noa Seller, [Sketchfab](https://sketchfab.com/3d-models/3abdf13ff0c341078526d4a4a79560f5); *White
+  Tiger (RIGGED ANIMATED)*, MotionStreamStudios (CGJAY1111),
+  [Sketchfab](https://sketchfab.com/3d-models/9dd099d283e54f99b7cbd40b531b1a29); *Cheetah*,
+  Tomations, [Sketchfab](https://sketchfab.com/3d-models/9f64d0251982404c88d4592f8c31e660); *River
+  Otter*, Parker (riptide.xo),
+  [Sketchfab](https://sketchfab.com/3d-models/e951d1c795e54f9b968ddd25cbc7a7a8); *Red Panda -
+  Scultping Practice*, EonSculpts,
+  [Sketchfab](https://sketchfab.com/3d-models/d2565ea5914e411dbfe2141f3fb3ecb8); *House Mouse*,
+  Jean-Christophe Sekinger,
+  [Sketchfab](https://sketchfab.com/3d-models/b2737ba987794081bfb9cebc6aa6b55e); *Okapi (Okapia
+  johnstoni)*, Museo [UV] Historia Natural,
+  [Sketchfab](https://sketchfab.com/3d-models/26a3c4a9bfdf4c8ca915d61a7f5a941e); *Animated 3D Grey
+  Rhino Running Loop*, LasquetiSpice,
+  [Sketchfab](https://sketchfab.com/3d-models/2345603eec5e4e54a293c39833684525); *Hippo
+  (downloadable, revised)*, Андрей (andrey.),
+  [Sketchfab](https://sketchfab.com/3d-models/f3b84051e0824892ad5d551aa7040cdb); and of the heads of
+  *Stone Lion*, Game industry veteran,
+  [Sketchfab](https://sketchfab.com/3d-models/68e7b4db10214d12bf4ae6ec53bf1e4f); *Tomb Guardian*,
+  laurashea, [Sketchfab](https://sketchfab.com/3d-models/46a7591d54a443248d95a6fa394ac210);
+  *Mausoleum Pi Xiu Sculpture*, CGTOMY,
+  [Sketchfab](https://sketchfab.com/3d-models/08b88437e45e4df893dc1ea3ca70792e); *Seated Lion*,
+  Rigsters, [Sketchfab](https://sketchfab.com/3d-models/e7e957b26c4b480ab2daf47fe93beede); *Strong
+  Bear*, Pedro B. Goulart,
+  [Sketchfab](https://sketchfab.com/3d-models/1d1bb459a39a428282ce4cb46bdc3ed5); *Wolf Bust Art
+  Reference*, darkspeeds,
+  [Sketchfab](https://sketchfab.com/3d-models/7a7b3f77ab8d4c8382523a2f4a754bdf); *Stag Head*,
+  fieldworks, [Sketchfab](https://sketchfab.com/3d-models/ddc71660c8bf4194807da2e69868f08d).
 
 ## Fonts
 
