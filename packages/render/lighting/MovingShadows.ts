@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, Loop, array, uniform, vec2, vec3, vec4, float, floor, min } from 'three/tsl';
+import { Fn, Loop, array, uniform, vec2, vec3, vec4, float, floor, max, min } from 'three/tsl';
 import { solarVolumeVisibility } from './SolarShadow.ts';
 import { compileLatentInto } from '../post/graph/Compile.ts';
 import type { FrameGraph } from '../post/graph/FrameGraph.ts';
@@ -78,6 +78,8 @@ const FAR = 220;
 const LOWEST = 0.05;
 // the depth bias, in the map's texels (each texel's depth is a sample of a slope across it)
 const BIAS_TEXELS = 1.5;
+// how far the filter reaches, in texels
+const BLUR_TEXELS = 4;
 
 // the camera's view, in normalized device coordinates: its corners, its edges' middles, its centre
 const VIEW = [ - 1, 0, 1 ].flatMap( ( x ) => [ - 1, 0, 1 ].map( ( y ) => new THREE.Vector2( x, y ) ) );
@@ -106,6 +108,9 @@ export class MovingShadows {
 	private clearDue = false;
 	// sun shadow coordinates -> this map's coordinates (read by the debug handles' tools)
 	readonly toLocal = uniform( new THREE.Matrix4() );
+	// the map's depth units to a metre along the light, and how far its filter blurs a shadow's edge (m)
+	private readonly perMetre = uniform( 0 );
+	private readonly blur = uniform( 0 );
 	private readonly material = new THREE.MeshBasicNodeMaterial();
 	private readonly casters = new THREE.Scene();
 	private readonly sunToTexture = new THREE.Matrix4();
@@ -175,11 +180,13 @@ export class MovingShadows {
 
 		const shadow = sun.shadow as unknown as { filterNode: Filter };
 		const sunFilter = shadow.filterNode;
-		shadow.filterNode = Fn( ( input: FilterInput ) => {
+		shadow.filterNode = Fn( ( input: FilterInput, builder: THREE.NodeBuilder ) => {
 
 			// TSL hands a Fn its arguments behind a proxy; pass the sun's filter a plain object
 			const own = { depthTexture: input.depthTexture, shadowCoord: input.shadowCoord };
-			return sunFilter( own ).mul( this.visibility( input.shadowCoord ) );
+			// (a receiver too fine for this map's texels to shade by itself stands this far, in metres, nearer the light)
+			const apart = ( builder.material as THREE.Material | null )?.userData.movingShadowApart as F | undefined;
+			return sunFilter( own ).mul( this.visibility( input.shadowCoord, apart ) );
 
 		} ) as unknown as Filter;
 
@@ -188,9 +195,11 @@ export class MovingShadows {
 	/** This map's visibility at a coordinate of the sun's map (three's shadow coordinate, bias
 	 * included): what `install` multiplies into the sun's filter, for a receiver that reads the sun's
 	 * map apart from that filter (the sea's surface, ocean/Water.ts). */
-	visibility( shadowCoord: V3 ): F {
+	visibility( shadowCoord: V3, apart?: F ): F {
 
-		const local = this.toLocal.mul( vec4( shadowCoord, 1 ) ).xyz;
+		const onSurface = this.toLocal.mul( vec4( shadowCoord, 1 ) ).xyz;
+		// (no nearer than the filter reaches, where the receiver's own slope would shade it)
+		const local = apart ? vec3( onSurface.xy, onSurface.z.sub( max( apart, this.blur ).mul( this.perMetre ) ) ) : onSurface;
 		// (a receiver past the map's far end, under `low`, compares at it; with the map off, it holds
 		// the far plane and every receiver is lit: a branch or a select round the taps changed the
 		// sun's filter's result by a level in places)
@@ -313,6 +322,8 @@ export class MovingShadows {
 		fitter.place( this.camera, L, { least: LEAST, most: MOST, texels: this.size, slope: Math.max( L.y, LOWEST ), top: this.top, depth: this.top - low } );
 		const c = this.camera;
 		this.bias = - BIAS_TEXELS * fitter.texel / ( c.far - c.near );
+		this.perMetre.value = 1 / ( c.far - c.near );
+		this.blur.value = BLUR_TEXELS * fitter.texel;
 
 	}
 

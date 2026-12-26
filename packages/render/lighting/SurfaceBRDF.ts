@@ -80,6 +80,10 @@ export const fresnel90 = /*@__PURE__*/ Fn( ( [ f0 ]: [ V3 ] ) => {
 export const keyGlint = {
 	radius: uniform( SUN_GLINT_DISC ),
 	spread: uniform( 0 ),
+	/** How much of the key is a beam. What a closed deck passes on of it (look/SkyLook.ts `keyThroughCloud`)
+	 * comes from all round the sun: hair, whose lobes are narrower than that, takes it as it takes the
+	 * sky's light (people/PeopleLighting.ts). */
+	beam: uniform( 1 ),
 };
 
 /** All in one space; tanR the tangent of the disk's angular radius. */
