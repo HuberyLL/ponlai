@@ -28,7 +28,7 @@ export { arc, beads, cloud, curl, disc, flower, fret, leaf, lobedPetal, pathOf, 
 export { type Pane, growPane } from './building/Pane.ts';
 export { type Corner, type Side, acrossOf, heightOf, levelOn, levelsOn, onSide, outOf, reachAt, risesOf, roofOver, rowOn, runsOf, saddled, seenAt, seenRuns, tipOf, upTo, valleysOf } from './building/plan/Roof.ts';
 export { type Arc, type Arch, arcsOf, halfAt, outlineOf, topOf, voussoirsOf } from './building/plan/Arches.ts';
-export { type Area, type Spot, boundsOf, crossingsAt, lessBy, linesOver, oblongsOf, setOut, turnedTo, within } from './building/plan/Areas.ts';
+export { type Area, type Oblong, type Spot, boundsOf, crossingsAt, lessBy, linesOver, oblongsOf, setOut, turnedTo, within } from './building/plan/Areas.ts';
 export { type FrontBay, type Storey, balconyOn, blockOf, curtained, gridOf, gridOutline, inRow, insetBy, loggiasOn, pitchedOver, portalsOf, roundedAt, rowWide, sideOf, stepsTo } from './building/plan/Blocks.ts';
 export { poles, scaffold, street } from './building/plan/Streets.ts';
 export { inEach, like, walledIn } from './building/plan/Boxes.ts';
@@ -52,6 +52,7 @@ export { raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
 export { type Bar, type Bay, type Brackets, type Fill, type Flight, type Floor, type FramePlan, type Post, type Rail, type Roof, type Skeleton, type Wall, bones, framed as frameOf, inBays, married, riseOf, rectangle, ring as ringOf, stacked, together } from './building/plan/Skeleton.ts';
 export { stairs, woundRamp } from './building/plan/Stairs.ts';
+export { type Hold, type Led, type LedFace, type LedStrand, type LedTo, type LeadPlan, type Strand, Leads } from './building/plan/Leads.ts';
 export { type Swelled, type Swelling, swollen } from './building/plan/Swell.ts';
 export { terraced, widened } from './building/plan/Terraces.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
