@@ -106,14 +106,28 @@ function aged( p: Parameters<Parameters<typeof touched>[ 2 ]>[ 0 ], o: Readonly<
 
 }
 
+/** Evenly spaced rows over a way of `long` metres, but one on every fold and one close by on either side of it, so that a fold stays sharp however far apart they are: how many there are, a whole number of times `by`, and at which share of the way so many of them are gone. */
+function rowsOver( long: number, fine: number, folds: readonly number[], by: number ): { count: number; at: ( row: number ) => number } {
+
+	const e = Math.min( 0.012, fine / 3 ), stops = [ 0 ];
+	for ( const f of [ ...new Set( folds ) ] ) for ( const m of [ f * long - e, f * long, f * long + e ] ) if ( m > stops[ stops.length - 1 ] + e / 2 && m < long - e / 2 ) stops.push( m );
+	stops.push( long );
+	const between = stops.slice( 1 ).map( ( m, i ) => m - stops[ i ] ), rows = between.map( ( l ) => Math.max( 1, Math.round( l / fine ) ) );
+	while ( rows.reduce( ( a, b ) => a + b, 0 ) % by || rows.reduce( ( a, b ) => a + b, 0 ) < 2 * by ) { let k = 0; between.forEach( ( l, i ) => { if ( l / rows[ i ] > between[ k ] / rows[ k ] ) k = i; } ); rows[ k ] ++; }
+	const gone = [ 0 ];
+	rows.forEach( ( n, i ) => gone.push( gone[ i ] + n ) );
+	return { count: gone[ rows.length ], at: ( row ) => { let i = 0; while ( i < rows.length - 1 && row > gone[ i + 1 ] ) i ++; return ( stops[ i ] + between[ i ] * ( row - gone[ i ] ) / rows[ i ] ) / long; } };
+
+}
+
 /** One of its two sides in one skin. */
 function covered( s: Structure, c: Curved, name: string, { look, fine: usual, back = 0, wear, marks = 0, more }: Cover, inside: boolean ): void {
 
-	const { surface: f, print } = answering( c ), coarse = coarseOf( s ), fine = Math.min( usual * coarse, f.long / 8, f.wide / 4 ), cells = f.long * f.wide / fine / fine, ku = Math.max( 1, Math.ceil( cells / 250000 * ( f.long > f.wide ? 1 : 0.5 ) ) ), kv = Math.max( 1, Math.ceil( cells / 250000 / ku ) ), o = middle( [ 0, 0.25, 0.5, 0.75, 1 ].flatMap( ( u ) => [ 0, 0.5, 1 ].map( ( v ) => f.at( u, v ) ) ) ), n = thin( look, fine, more ), level = levelOf( f ), runs = marks ? runsUnder( f, level, inside ? - 1 : 1 ) : [], open = c.cuts?.length ? f.open : null;
+	const { surface: f, print } = answering( c ), coarse = coarseOf( s ), fine = Math.min( usual * coarse, f.long / 8, f.wide / 4 ), cells = f.long * f.wide / fine / fine, ku = Math.max( 1, Math.ceil( cells / 250000 * ( f.long > f.wide ? 1 : 0.5 ) ) ), kv = Math.max( 1, Math.ceil( cells / 250000 / ku ) ), o = middle( [ 0, 0.25, 0.5, 0.75, 1 ].flatMap( ( u ) => [ 0, 0.5, 1 ].map( ( v ) => f.at( u, v ) ) ) ), level = levelOf( f ), runs = marks ? runsUnder( f, level, inside ? - 1 : 1 ) : [], open = c.cuts?.length ? f.open : null, us = rowsOver( f.long, fine, f.folds.along, ku ), vs = rowsOver( f.wide, fine, f.folds.across, kv ), n = thin( look, f.wide / vs.count, { along: f.long / us.count, ...more } );
 	for ( let i = 0; i < ku; i ++ ) for ( let j = 0; j < kv; j ++ ) {
 
 		// ( the under side is walked the other way, so that it looks down )
-		const long = f.long / ku, wide = f.wide / kv, on = ( x: number, z: number ): Point => { const a = ( i + 0.5 + ( inside ? - 1 : 1 ) * x / long ) / ku; return [ a, ( j + 0.5 - z / wide ) / kv ]; }, at = ( x: number, z: number ) => { const [ u, v ] = on( x, z ); return minus( f.at( u, v, inside ? back - f.thick( u, v ) : - back ), o ); };
+		const long = f.long / ku, wide = f.wide / kv, on = ( x: number, z: number ): Point => { return [ us.at( ( i + 0.5 + ( inside ? - 1 : 1 ) * x / long ) / ku * us.count ), vs.at( ( j + 0.5 - z / wide ) / kv * vs.count ) ]; }, at = ( x: number, z: number ) => { const [ u, v ] = on( x, z ); return minus( f.at( u, v, inside ? back - f.thick( u, v ) : - back ), o ); };
 		s.place( s.kind( name, [ print, keyOf( look ), i, j, ku, kv, fine, + inside, back, marks, keyOf( wear ?? {} ) ], 1, ( mesh, _own ) => {
 
 			growSheet( mesh, n, [ long, wide ], at, print, open ? ( x, z ) => open( ...on( x, z ) ) : undefined );
@@ -139,6 +153,8 @@ function panelled( s: Structure, c: Curved, name: string, kit: Panelled, inside:
 			// ( two more rows run close along each side, where the edge is rounded )
 			const eased = ( t: number, n: number, l: number ) => { if ( ! bevel ) return t; const m = n, i = t * m, e = bevel / l, side = ( j: number ) => j <= 0 ? 0 : j >= 2 ? e + ( j - 2 ) * ( 0.5 - e ) / ( m / 2 - 2 ) : j * e * ( j < 1 ? 0.3 : 0.3 + 0.7 * ( j - 1 ) ); return m < 6 ? t : i <= m / 2 ? side( i ) : 1 - side( m - i ); }, mx = bevel ? Math.max( 8, nx + 4 ) : nx, my = bevel ? Math.max( 8, ny + 4 ) : ny;
 			const on = ( x: number, z: number ): readonly [ number, number ] => [ eased( Math.max( 0, Math.min( 1, x / q.long + 0.5 ) ), mx, q.long ), eased( Math.max( 0, Math.min( 1, 0.5 - z / q.tall ) ), my, q.tall ) ];
+			// ( of one that lies in a cut but for a sliver nothing is left )
+			if ( open ) { const held = Array.from( { length: ( mx + 1 ) * ( my + 1 ) }, ( _, i ) => { const [ a, b ] = on( ( i % ( mx + 1 ) / mx - 0.5 ) * q.long, ( Math.floor( i / ( mx + 1 ) ) / my - 0.5 ) * q.tall ); return open( ...q.to( a, b ) ) <= 0; } ); if ( ! held.some( ( _, i ) => i % ( mx + 1 ) < mx && i < ( mx + 1 ) * my && held[ i ] && held[ i + 1 ] && held[ i + mx + 1 ] && held[ i + mx + 2 ] ) ) return; }
 			growSheet( mesh, { ...EVEN, ...look, fine: q.tall / my, along: q.long / mx, back: thick, unshut: true }, [ q.long, q.tall ], ( x, z ) => {
 
 				const [ a, b ] = on( inside ? - x : x, z ), near = Math.min( a * q.long, ( 1 - a ) * q.long, b * q.tall, ( 1 - b ) * q.tall ), drop = bevel && near < bevel ? bevel - Math.sqrt( Math.max( 0, bevel * bevel - ( bevel - near ) ** 2 ) ) : 0;

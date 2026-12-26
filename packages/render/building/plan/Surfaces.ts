@@ -90,6 +90,8 @@ export interface Surface {
 	wide: number;
 	round: boolean;
 	ring: boolean;
+	/** where it is folded, in shares: corners that run across the curves, and creases that run along them */
+	folds: { along: readonly number[]; across: readonly number[] };
 }
 
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], far = ( a: Readonly<Vec>, b: Readonly<Vec> ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ), whole = ( v: number ) => v - Math.floor( v );
@@ -261,7 +263,8 @@ export function surfaceOf( of: Curved ): Surface {
 		return most;
 
 	};
-	return { of, at, look, ways, bend, open, thick: ( _u, v ) => typeof of.thick === 'number' ? of.thick : along( of.thick, v ), long, wide, round, ring };
+	const folded = ( knots: readonly number[] ) => knots.flatMap( ( k, i ) => i > 1 && i < knots.length - 1 && k - knots[ i - 1 ] < 1e-9 && k > 1e-6 && k < knots[ knots.length - 1 ] - 1e-6 ? [ k / knots[ knots.length - 1 ] ] : [] );
+	return { of, folds: { along: folded( us ), across: folded( vs ) }, at, look, ways, bend, open, thick: ( _u, v ) => typeof of.thick === 'number' ? of.thick : along( of.thick, v ), long, wide, round, ring };
 
 }
 

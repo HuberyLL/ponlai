@@ -2,49 +2,50 @@
 // climbs, floors with bands round them that flow from one tower to the next, a tower that turns, an arena under foil.
 // Each is a skeleton with its numbers: where the drawn curves run and what lies on them, never of what.
 import { type Curved, type Point, type Skeleton, type Vec, bones, cornered, curveThrough, outlines, oval, ribbon, turnedBody } from '../../../render/building.ts';
+import { disc, slab, upright } from './Shapes.ts';
 
-/** A round floor or anything level, as a skeleton takes its corners: the front first and then to the right. */
-export const disc = ( r: number, n = 48, [ x, z ]: Point = [ 0, 0 ] ): Point[] => Array.from( { length: n }, ( _, k ): Point => { const a = k / n * 2 * Math.PI; return [ x + r * Math.sin( a ), z + r * Math.cos( a ) ]; } );
-const slab = ( of: string, corners: Point[], top: number, thick: number, holes: Point[][] = [] ) => ( { as: 'floor' as const, of, corners, holes, top, thick, way: [ 1, 0, 0 ] as Vec } );
 
 /** A saucer on a stem: 16 m high and 50 m across, one stem 9 m thick, a band of glass all round that leans out, and a ramp that winds up to it. */
 export function saucer( { across = 50, high = 16, stem = 4.4 } = {} ): Skeleton {
 
-	const R = across / 2, H = high, low: Point[] = [ [ stem, - 0.4 ], [ stem, 1.6 ], [ stem + 0.25, 2.9 ], [ stem + 1.7, 3.9 ], [ 0.42 * R, 4.45 ], [ 0.6 * R, 5.1 ], [ 0.7 * R, 6 ] ], glass: Point[] = [ [ 0.7 * R, 6.05 ], [ 0.79 * R, 7.9 ], [ 0.88 * R, 9.75 ] ], up: Point[] = [ [ 0.885 * R, 9.8 ], [ 0.94 * R, 11.7 ], [ 0.985 * R, 13.7 ], [ R, 15.1 ], [ 0.993 * R, H - 0.35 ], [ 0.97 * R, H - 0.3 ], [ 0.92 * R, H - 0.75 ], [ 0.6 * R, H + 0.2 ], [ 0.3 * R, H + 0.7 ], [ 0.02, H + 0.85 ] ];
-	// ( the ramp leaves the square, turns back over itself and comes in level with the floor )
-	const way: Vec[] = [ [ - 74, 0.05, 44 ], [ - 60, 1, 41 ], [ - 45, 2.1, 38.5 ], [ - 30, 3.1, 37.5 ], [ - 17.5, 4, 36 ], [ - 10.5, 4.5, 31.5 ], [ - 13, 4.9, 26.8 ], [ - 22, 5.35, 25 ], [ - 32, 5.75, 23 ], [ - 38.5, 6.05, 17 ], [ - 37, 6.2, 9.5 ], [ - 29, 6.2, 6 ], [ - 17, 6.2, 4.2 ] ], wide = 2.6, belly: Point[] = [ [ - wide - 0.12, 0.02 ], [ - wide - 0.12, 0.02 ], [ - wide - 0.12, - 0.16 ], [ - wide - 0.12, - 0.16 ], [ - 0.62 * wide, - 0.62 ], [ 0, - 0.74 ], [ 0.62 * wide, - 0.62 ], [ wide + 0.12, - 0.16 ], [ wide + 0.12, - 0.16 ], [ wide + 0.12, 0.02 ] ], line = curveThrough( way ), rail = ( s: number, of: string ): Curved => ( { of, lines: ribbon( way, [ [ s * wide, 0.05 ], [ s * wide, 1 ] ], 80 ), thick: 0.02, bare: true, nets: [ { of: 'rail panel', net: { as: 'squares', long: 1.5, tall: 1 } } ], trails: [ { of: 'hand rail', line: Array.from( { length: 41 }, ( _, k ): Point => [ k / 40, 1 ] ), out: 0 } ] } );
+	const R = across / 2, H = high, low: Point[] = [ [ stem, - 0.4 ], [ stem, 1.2 ], [ stem + 0.35, 2.3 ], [ stem + 1.7, 3.15 ], [ 0.4 * R, 3.8 ], [ 0.54 * R, 4.75 ], [ 0.64 * R, 6 ], [ 0.69 * R, 7.35 ] ], glass: Point[] = [ [ 0.69 * R, 7.4 ], [ 0.8 * R, 9.75 ], [ 0.905 * R, 12.1 ] ], up: Point[] = [ [ 0.91 * R, 12.15 ], [ 0.95 * R, 13.9 ], [ R, H - 0.08 ], [ R, H - 0.08 ], [ 0.994 * R, H ], [ 0.994 * R, H ], [ 0.9 * R, H - 0.2 ], [ 0.6 * R, H + 0.3 ], [ 0.3 * R, H + 0.7 ], [ 0.02, H + 0.85 ] ];
+	// ( the ramp leaves the square, turns back, climbs in a high loop and comes down into the band of glass )
+	const way: Vec[] = [ [ - 62, 0.05, 72 ], [ - 47, 1.4, 65.5 ], [ - 31, 3, 57.5 ], [ - 16, 4.4, 49.5 ], [ - 6, 5.1, 43 ], [ - 2.9, 5.4, 36 ], [ - 7, 6, 30.8 ], [ - 14, 7.5, 29 ], [ - 22, 9.4, 30.5 ], [ - 29.3, 11, 28 ], [ - 28.5, 11.6, 21.5 ], [ - 21.5, 11.3, 18.8 ], [ - 14.5, 10.2, 17.6 ], [ - 9, 8.8, 14.8 ] ], wide = 2.6, belly: Point[] = [ [ - wide - 0.12, 0.02 ], [ - wide - 0.12, 0.02 ], [ - wide - 0.12, - 0.16 ], [ - wide - 0.12, - 0.16 ], [ - 0.62 * wide, - 0.62 ], [ 0, - 0.74 ], [ 0.62 * wide, - 0.62 ], [ wide + 0.12, - 0.16 ], [ wide + 0.12, - 0.16 ], [ wide + 0.12, 0.02 ] ], line = curveThrough( way ), rail = ( s: number, of: string ): Curved => ( { of, lines: ribbon( way, [ [ s * wide, 0.05 ], [ s * wide, 1 ] ], 80 ), thick: 0.02, bare: true, nets: [ { of: 'rail panel', net: { as: 'squares', long: 2.4, tall: 1 } } ], trails: [ { of: 'hand rail', line: Array.from( { length: 41 }, ( _, k ): Point => [ k / 40, 1 ] ), out: 0 } ] } );
 	return bones( {
 		surfaces: [
 			{ of: 'shell', lines: turnedBody( low, { n: 24 } ), round: true, ends: { first: 'upright' }, thick: 0.4 },
 			{ of: 'shell', lines: turnedBody( up, { n: 24 } ), round: true, ends: { last: 'level' }, thick: 0.4 },
-			{ of: 'window', lines: turnedBody( glass, { n: 24 } ), round: true, thick: 0.1, bare: true, nets: [ { of: 'window', net: { as: 'squares', long: 2.05, tall: 1.35 }, out: 0 } ] },
+			{ of: 'window', lines: turnedBody( glass, { n: 24 } ), round: true, thick: 0.1, bare: true, nets: [ { of: 'window', net: { as: 'squares', long: 2.05, tall: 1.8 }, out: 0 } ] },
 			{ of: 'ramp', lines: ribbon( way, belly, 80 ), thick: 0.3 }, { of: 'way', lines: ribbon( way, [ [ wide, 0.04 ], [ - wide, 0.04 ] ], 80 ), thick: 0.1 }, rail( 1, 'rail' ), rail( - 1, 'rail' ),
 		],
-		floors: [ slab( 'floor', disc( 0.7 * R - 0.3 ), 6.05, 0.3 ), slab( 'ceiling', disc( 0.86 * R ), 10.2, 0.25 ), slab( 'pool', disc( 11.5 ), 0.06, 0.05 ) ],
-		posts: [ { of: 'pier', foot: [ line( 0.36 )[ 0 ], 0, line( 0.36 )[ 2 ] ], head: [ line( 0.36 )[ 0 ], line( 0.36 )[ 1 ] - 0.5, line( 0.36 )[ 2 ] ], radius: 0.6, wide: [ 0.35, 0.6 ], corner: false }, { of: 'column', foot: [ line( 0.76 )[ 0 ], 0, line( 0.76 )[ 2 ] ], head: [ line( 0.76 )[ 0 ], line( 0.76 )[ 1 ] - 0.5, line( 0.76 )[ 2 ] ], radius: 0.95, corner: false } ],
+		floors: [ slab( 'floor', disc( 0.69 * R - 0.3 ), 7.4, 0.3 ), slab( 'ceiling', disc( 0.88 * R ), 12.4, 0.25 ), slab( 'pool', disc( 11.5 ), 0.06, 0.05 ) ],
+		posts: [ { of: 'pier', foot: [ line( 0.51 )[ 0 ], 0, line( 0.51 )[ 2 ] ], head: [ line( 0.51 )[ 0 ], line( 0.51 )[ 1 ] - 0.5, line( 0.51 )[ 2 ] ], radius: 0.6, wide: [ 0.35, 0.6 ], corner: false }, { of: 'column', foot: [ line( 0.72 )[ 0 ], 0, line( 0.72 )[ 2 ] ], head: [ line( 0.72 )[ 0 ], line( 0.72 )[ 1 ] - 0.5, line( 0.72 )[ 2 ] ], radius: 0.95, corner: false } ],
 	} );
 
 }
 
-/** A round hall round which one band winds four times, wider with every turn, on a long low band that joins it to a smaller round house. */
+/** A round hall round which one band winds four times, wider with every turn, on a long low band that joins it to a smaller round house. Inside a ramp goes round an open court under a dome of glass. */
 export function woundHall(): Skeleton {
 
-	const [ X, Z ] = [ 15, - 4 ], turns = 4, base = 9.2, each = 4.55, spiral = ( t: number, more = 0 ): Vec => { const a = 2 * Math.PI * turns * t - 2.6, r = 14.6 + 4.6 * t + more, h = base + each * turns * t; return [ X + r * Math.sin( a ), h, Z + r * Math.cos( a ) ]; }, path = Array.from( { length: 97 }, ( _, k ) => spiral( k / 96 ) ), band: Point[] = [ [ - 0.6, 0 ], [ - 0.6, 0 ], [ - 0.02, 0 ], [ - 0.02, 0 ], [ 0.62, 3.5 ], [ 0.62, 3.5 ], [ 0.35, 3.5 ], [ 0.35, 3.5 ], [ 0.2, 2.2 ], [ 0.2, 2.2 ] ];
+	const [ X, Z ] = [ 15, - 4 ], turns = 4, base = 8.6, each = 4.35, top = base + each * turns, spiral = ( t: number, r: number ): Vec => { const a = 2 * Math.PI * turns * t - 2.6; return [ X + r * Math.sin( a ), base + each * turns * t, Z + r * Math.cos( a ) ]; }, side = ( t: number ) => 14.6 + 4 * t, wound = ( r: ( t: number ) => number, up = 0, n = 97 ) => Array.from( { length: n }, ( _, k ): Vec => { const p = spiral( k / ( n - 1 ), r( k / ( n - 1 ) ) ); return [ p[ 0 ], p[ 1 ] + up, p[ 2 ] ]; } );
+	const round = ( of: string, at: Point, line: readonly Point[], more: Partial<Curved> = {} ): Curved => ( { of, round: true, thick: 0.3, lines: turnedBody( line, { at: [ at[ 0 ], 0, at[ 1 ] ], n: 24 } ), ...more } ), house: Point = [ - 21, 2 ], glass = ( of: string, tall: number, long = 1.5 ) => ( { bare: true, thick: 0.05, nets: [ { of, net: { as: 'squares' as const, long, tall } } ] } );
 	// ( the long band: along the street, round the hall on the right and round the smaller house on the left )
-	const low: Vec[] = [ [ - 33, 0, - 20 ], [ - 34, 0, - 6 ], [ - 33.5, 0, 6 ], [ - 30, 0, 13.4 ], [ - 22, 0, 16.2 ], [ - 14, 0, 14.6 ], [ - 4, 0, 14.2 ], [ 6, 0, 16.4 ], [ 15, 0, 18 ], [ 26, 0, 15.6 ], [ 33.5, 0, 8.6 ], [ 36, 0, - 4 ], [ 35.4, 0, - 20 ] ], wall = ( y: number, tall: number, out = 0 ): Point[] => cornered( [ [ out - 0.7, y ], [ out, y ], [ out + 0.14, y + tall ], [ out - 0.16, y + tall ], [ out - 0.2, y + tall - 1 ] ] as Point[] );
-	const small = ( r: number, y: number, tall: number, of = 'band' ): Curved => ( { of, lines: turnedBody( cornered( [ [ r - 1, y ], [ r, y ], [ r + 0.25, y + tall ], [ r - 0.05, y + tall ], [ r - 0.1, y + tall - 0.6 ] ] as Point[] ), { at: [ - 21, 0, 2 ], n: 24 } ), round: true, thick: 0.3 } );
+	const low: Vec[] = [ [ - 33, 0, - 20 ], [ - 34, 0, - 6 ], [ - 33.5, 0, 6 ], [ - 30, 0, 13.4 ], [ - 22, 0, 16.2 ], [ - 14, 0, 14.6 ], [ - 4, 0, 14.2 ], [ 6, 0, 16.4 ], [ 15, 0, 18 ], [ 26, 0, 15.6 ], [ 33.5, 0, 8.6 ], [ 36, 0, - 4 ], [ 35.4, 0, - 20 ] ];
+	// ( a terrace with four corners, one of them pointing up the street )
+	const prow = cornered( [ [ 1.5, 14.2 ], [ 13.8, 1 ], [ 2.5, - 13.6 ], [ - 15.4, 3.4 ] ] as Point[] ), terrace = cornered( [ [ 0.8, 10.6 ], [ 1, 10.6 ], [ 1.03, 13 ], [ 1.005, 13 ], [ 0.985, 11.6 ] ] as Point[] ).map( ( [ k, y ] ) => prow.map( ( [ x, z ] ): Vec => [ house[ 0 ] + k * x, y, house[ 1 ] + k * z ] ) );
 	return bones( {
 		surfaces: [
-			{ of: 'band', lines: ribbon( path, band, 193 ), thick: 0.3 },
-			{ of: 'band', lines: ribbon( low, wall( 3.5, 4.4 ), 97 ), thick: 0.3 },
-			{ of: 'slot', lines: ribbon( Array.from( { length: 97 }, ( _, k ) => { const p = spiral( k / 96, 0.05 ); return [ p[ 0 ], p[ 1 ] + 3.5, p[ 2 ] ] as Vec; } ), [ [ 0.1, - 0.1 ], [ 0.32, 1.1 ] ], 193 ), thick: 0.05, bare: true, nets: [ { of: 'slot', net: { as: 'squares', long: 1.5, tall: 1.2 } } ] },
-			{ of: 'slot', lines: ribbon( low, [ [ - 2.4, 0 ], [ - 2.4, 3.5 ] ], 97 ), thick: 0.05, bare: true, nets: [ { of: 'street', net: { as: 'squares', long: 2.4, tall: 3.5 } } ] },
-			small( 10.6, 7.9, 1.4 ), small( 10.9, 11.4, 1.5 ), small( 9.4, 15.2, 2.2 ), { of: 'slot', lines: turnedBody( [ [ 9.6, 8.6 ], [ 9.6, 15.4 ] ], { at: [ - 21, 0, 2 ], n: 24 } ), round: true, thick: 0.05, bare: true, nets: [ { of: 'slot', net: { as: 'squares', long: 1.5, tall: 1.7 } } ] },
-			// ( within the band stands the drum the ramp goes round )
-			{ of: 'drum', lines: turnedBody( [ [ 13.6, 7.8 ], [ 18.2, base + each * turns ] ], { at: [ X, 0, Z ], n: 24 } ), round: true, thick: 0.3 },
+			{ of: 'band', lines: ribbon( wound( side ), cornered( [ [ - 1.6, 0 ], [ 0, 0 ], [ 0.45, 3.3 ], [ 0.15, 3.3 ], [ 0.05, 2.4 ] ] as Point[] ), 193 ), thick: 0.3 }, round( 'band', [ X, Z ], cornered( [ [ 17.4, top - 0.2 ], [ 18.75, top - 0.2 ], [ 19.2, top + 3.2 ], [ 18.8, top + 3.2 ], [ 18.7, top + 2 ] ] as Point[] ) ),
+			{ of: 'slot', lines: ribbon( wound( ( t ) => side( t ) - 0.4, 3 ), [ [ 0, 0 ], [ 0.1, 1.6 ] ], 193 ), ...glass( 'slot', 1.6 ) },
+			{ of: 'band', lines: ribbon( low, cornered( [ [ - 2.6, 3.9 ], [ 0, 3.9 ], [ 0.14, 8.6 ], [ - 0.2, 8.6 ], [ - 0.25, 7.6 ] ] as Point[] ), 97 ), thick: 0.3 },
+			{ of: 'slot', lines: ribbon( low, [ [ - 2.6, 0 ], [ - 2.6, 3.9 ] ], 97 ), ...glass( 'street', 3.9, 2.4 ) }, { of: 'drum', lines: ribbon( low.slice( 0, 6 ), [ [ - 2.2, - 0.1 ], [ - 2.2, 4 ] ], 48 ), thick: 0.3 }, { of: 'drum', lines: ribbon( low.slice( 9 ), [ [ - 2.2, - 0.1 ], [ - 2.2, 4 ] ], 32 ), thick: 0.3 },
+			round( 'slot', house, [ [ 9, 8 ], [ 9, 11.4 ] ], glass( 'slot', 1.7 ) ), { of: 'band', round: true, thick: 0.3, lines: terrace }, round( 'slot', house, [ [ 8.4, 11 ], [ 8.4, 15.4 ] ], glass( 'slot', 1.8 ) ), round( 'brim', house, cornered( [ [ 8.6, 15.2 ], [ 11, 15.5 ], [ 11.1, 16 ], [ 8, 16.3 ], [ 0.02, 16.5 ] ] as Point[] ) ),
+			// ( inside: a ramp whose edge toward the court is a parapet, and the wall it goes along )
+			{ of: 'ramp', lines: ribbon( wound( () => 8.4, - 0.9, 97 ), cornered( [ [ 7.6, 0.05 ], [ 0.12, 0.05 ], [ 0.05, 1 ], [ - 0.12, 0.95 ], [ 0, - 0.35 ], [ 0.6, - 0.55 ], [ 7.6, - 0.45 ] ] as Point[] ), 193 ), thick: 0.05 }, round( 'drum', [ X, Z ], [ [ 13.3, 0 ], [ 13.5, base - 0.4 ], [ 17.5, top + 2 ] ] ),
+			round( 'dome', [ X, Z ], [ [ 8.6, top + 2.3 ], [ 6.8, top + 4 ], [ 3.8, top + 5.2 ], [ 0.05, top + 5.6 ] ], { ...glass( 'dome', 1.9, 1.9 ), ribs: [ { of: 'spoke', way: 'across', count: 12, deep: [ 0.7, 0.6, 0.4 ], wide: [ 0.3, 0.2 ] } ] } ),
+			upright( 'behind', [ - 30, - 21 ], [ 6, - 21 ], 0, [ [ 0, 41 ], [ 1, 41 ] ] ), upright( 'behind', [ - 30, - 33 ], [ - 30, - 21 ], 0, [ [ 0, 41 ], [ 1, 41 ] ] ), upright( 'behind', [ 6, - 21 ], [ 6, - 33 ], 0, [ [ 0, 41 ], [ 1, 41 ] ] ),
 		],
-		floors: [ slab( 'roof', [ [ - 33, - 20 ], [ - 33, 6 ], [ - 29, 13 ], [ - 22, 15 ], [ 6, 14.6 ], [ 15, 16.6 ], [ 26, 14 ], [ 33, 8 ], [ 35, - 20 ] ], 7.1, 0.4 ), slab( 'roof', disc( 18.4, 48, [ X, Z ] ), base + each * turns + 2.2, 0.4 ), slab( 'roof', disc( 9.6, 32, [ - 21, 2 ] ), 16.6, 0.4 ), slab( 'floor', [ [ - 32, - 20 ], [ - 32, 6 ], [ - 29, 11 ], [ - 22, 13 ], [ 26, 12 ], [ 33, - 20 ] ], 0.12, 0.2 ) ],
-		walls: [ [ [ - 6, 0, - 21.5 ], [ 36, 0, - 21.5 ], [ 0, 0, 1 ] ], [ [ 36, 0, - 21.5 ], [ 36, 0, - 31 ], [ 1, 0, 0 ] ], [ [ - 6, 0, - 31 ], [ - 6, 0, - 21.5 ], [ - 1, 0, 0 ] ] ].map( ( [ from, to, out ] ) => ( { as: 'wall' as const, of: 'behind', from: from as Vec, to: to as Vec, out: out as Vec, thick: 0.4, head: [ [ 0, 41 ], [ Math.hypot( to[ 0 ] - from[ 0 ], to[ 2 ] - from[ 2 ] ), 41 ] ] as const } ) ),
+		floors: [ slab( 'roof', [ [ - 33, - 20 ], [ - 33, 6 ], [ - 29, 13 ], [ - 22, 15 ], [ - 14, 13.6 ], [ - 4, 13.2 ], [ 6, 14.6 ], [ 15, 16.6 ], [ 26, 14 ], [ 33, 8 ], [ 35, - 20 ] ], 7.8, 0.4, [ disc( 13.9, 32, [ X, Z ] ).reverse() ] ), slab( 'roof', disc( 18.6, 48, [ X, Z ] ), top + 2.2, 0.4, [ disc( 8.5, 32, [ X, Z ] ).reverse() ] ), slab( 'roof', prow.filter( ( _, k ) => k % 2 === 0 ).map( ( [ x, z ] ): Point => [ house[ 0 ] + 0.98 * x, house[ 1 ] + 0.98 * z ] ), 11.9, 0.4 ), slab( 'court', disc( 13.2, 32, [ X, Z ] ), 0.14, 0.2 ), slab( 'floor', [ [ - 32, - 20 ], [ - 32, 6 ], [ - 29, 11 ], [ - 22, 13 ], [ 26, 12 ], [ 33, - 20 ] ], 0.12, 0.2 ) ],
 	} );
 
 }

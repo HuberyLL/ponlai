@@ -1,21 +1,10 @@
 // White and flowing buildings under shells: sails cut from one ball, a sheet that rises out of the ground as a wave and
 // goes back into it, a drop of concrete with two holes, a flower of marble. Each is a skeleton with its numbers: where
 // the drawn curves run and what lies on them, never of what.
-import { type Curved, type Lattice, type Point, type Skeleton, type Vec, bones, bow, clippedNet, cornered, curveThrough, latticeOn, mirrored, outlines, overBall, surfaceOf, within } from '../../../render/building.ts';
+import { type Curved, type Point, type Skeleton, type Vec, bones, bow, cornered, mirrored, outlines, overBall, surfaceOf, turnedBody } from '../../../render/building.ts';
+import { disc, slab, under, upright } from './Shapes.ts';
 
 const less = ( a: Vec, b: Vec ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], dot = ( a: Vec, b: Vec ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ], cross = ( a: Vec, b: Vec ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
-const slab = ( of: string, corners: Point[], top: number, thick: number, holes: Point[][] = [] ) => ( { as: 'floor' as const, of, corners, holes, top, thick, way: [ 1, 0, 0 ] as Vec } );
-/** A straight wall whose head goes up and down: its places by the share of its length and their height. */
-const upright = ( of: string, [ ax, az ]: Point, [ bx, bz ]: Point, foot: number, head: readonly Point[] ): Curved => { const row = ( y: ( h: number ) => number ) => cornered( head.map( ( [ t, h ] ): Vec => [ ax + ( bx - ax ) * t, y( h ), az + ( bz - az ) * t ] ) ); return { of, thick: 0.6, lines: [ row( () => foot ), row( ( h ) => h ) ] }; };
-
-/** An upright pane under a line: a flat net in the plane where z is `z`, cut to what the line and the ground shut in. The line goes from left to right over it. */
-export function under( line: readonly Vec[], z: number, [ long, tall ]: Point, of: string, foot = 0 ): Skeleton[ 'nets' ][ 0 ] {
-
-	const smooth = curveThrough( line ), ring = [ ...Array.from( { length: 80 }, ( _, k ): Point => { const p = smooth( k / 79 ); return [ p[ 0 ], p[ 1 ] ]; } ) ], x = ring.map( ( p ) => p[ 0 ] ), y = ring.map( ( p ) => p[ 1 ] ), box = [ Math.min( ...x ), Math.max( ...x ), foot, Math.max( ...y ) ], flat = surfaceOf( { lines: [ 0, 1 ].map( ( j ) => [ 0, 1 ].map( ( i ): Vec => [ box[ i ], box[ 2 + j ], z ] ) ), thick: 0.1 } ), area = { corners: [ ...ring, [ x[ x.length - 1 ], foot ], [ x[ 0 ], foot ] ] as Point[], holes: [] };
-	return { of, ...clippedNet( latticeOn( flat, { as: 'squares', long, tall } ), [ ( p ) => within( area, p[ 0 ], p[ 1 ] ) + 1e-4 ] ) as Lattice };
-
-}
-
 /** The middle of the ball of radius `R` that three places lie on, on the side of them away from `out`. */
 export function ballThrough( a: Vec, b: Vec, c: Vec, R: number, out: Vec ): Vec {
 
@@ -77,10 +66,10 @@ export function wave(): Skeleton {
 		of: 'sheet', thick: 1.6, rims: [ 'first' ], ends: { left: 'upright', right: 'upright' }, lines: [
 			edge,
 			at( - 9, [ [ - 60, - 0.3 ], [ - 63.5, 12 ], [ - 60.5, 23 ], [ - 52, 28.5 ], [ - 41.5, 26.5 ], [ - 31, 19 ], [ - 21, 11, 2 ], [ - 9, 7.4, 3 ], [ 4, 7.8, 3 ], [ 15.5, 12.5, 2 ], [ 27, 24 ], [ 38, 37.5 ], [ 48.5, 47.5 ], [ 57.5, 50 ], [ 64.5, 42 ], [ 67, 22 ], [ 65, - 0.3 ] ] ),
-			at( - 24, [ [ - 61, - 0.3 ], [ - 64, 15 ], [ - 61, 28.5 ], [ - 53, 35.5 ], [ - 42.5, 35 ], [ - 31, 28.5 ], [ - 19.5, 21.5 ], [ - 8, 17.8 ], [ 4, 18 ], [ 16, 22 ], [ 28, 31 ], [ 39.5, 40.5 ], [ 50, 47.5 ], [ 59, 48 ], [ 66, 39.5 ], [ 68.5, 21 ], [ 67, - 0.3 ] ] ),
-			at( - 46, [ [ - 60, - 0.3 ], [ - 62, 21 ], [ - 58.5, 44 ], [ - 51.5, 59 ], [ - 43, 61 ], [ - 33, 48 ], [ - 21, 35 ], [ - 9, 28 ], [ 4, 26 ], [ 16, 27.5 ], [ 28, 32.5 ], [ 39.5, 38 ], [ 50, 41.5 ], [ 59.5, 40 ], [ 67, 31.5 ], [ 70, 16.5 ], [ 69, - 0.3 ] ] ),
-			at( - 64, [ [ - 56, - 0.3 ], [ - 57.5, 26 ], [ - 54, 54 ], [ - 48, 72 ], [ - 41, 72 ], [ - 33, 53 ], [ - 22, 37 ], [ - 10, 28.5 ], [ 3, 25 ], [ 15, 25 ], [ 27, 27 ], [ 38.5, 29.5 ], [ 49, 31 ], [ 59, 29 ], [ 66.5, 22.5 ], [ 70, 11.5 ], [ 70, - 0.3 ] ] ),
-			at( - 86, [ [ - 49, - 0.3 ], [ - 49, 14 ], [ - 45.5, 30 ], [ - 40, 40 ], [ - 33.5, 40 ], [ - 26.5, 30.5 ], [ - 17.5, 22 ], [ - 7.5, 17.4 ], [ 3.5, 15.4 ], [ 14.5, 15 ], [ 25, 15.8 ], [ 35.5, 16.8 ], [ 45.5, 17.4 ], [ 54.5, 16 ], [ 61.5, 12.2 ], [ 65.5, 6 ], [ 66, - 0.3 ] ] ),
+			at( - 24, [ [ - 61, - 0.3 ], [ - 64, 15 ], [ - 61, 28.5 ], [ - 53, 35.5 ], [ - 42.5, 35 ], [ - 31, 28.5 ], [ - 19.5, 19 ], [ - 8, 13.6 ], [ 4, 13.4 ], [ 16, 18 ], [ 28, 29 ], [ 39.5, 40.5 ], [ 50, 47.5 ], [ 59, 48 ], [ 66, 39.5 ], [ 68.5, 21 ], [ 67, - 0.3 ] ] ),
+			at( - 46, [ [ - 60, - 0.3 ], [ - 62.5, 16 ], [ - 59.5, 32 ], [ - 50, 45.5 ], [ - 38, 51 ], [ - 28, 38 ], [ - 18, 25.5 ], [ - 7, 18.4 ], [ 4, 16.8 ], [ 16, 19.5 ], [ 28, 27.5 ], [ 39.5, 38 ], [ 50, 41.5 ], [ 59.5, 40 ], [ 67, 31.5 ], [ 70, 16.5 ], [ 69, - 0.3 ] ] ),
+			at( - 64, [ [ - 57, - 0.3 ], [ - 58.5, 17 ], [ - 54, 36 ], [ - 44, 54 ], [ - 34.5, 60 ], [ - 26.5, 43 ], [ - 17.5, 27.5 ], [ - 8, 19 ], [ 3, 16.4 ], [ 15, 17.2 ], [ 27, 21.5 ], [ 38.5, 27 ], [ 49, 31 ], [ 59, 29 ], [ 66.5, 22.5 ], [ 70, 11.5 ], [ 70, - 0.3 ] ] ),
+			at( - 86, [ [ - 49, - 0.3 ], [ - 49, 14 ], [ - 45.5, 26 ], [ - 40, 34 ], [ - 33.5, 34.5 ], [ - 26.5, 26 ], [ - 17.5, 18 ], [ - 7.5, 13.4 ], [ 3.5, 11.8 ], [ 14.5, 12.4 ], [ 25, 15.8 ], [ 35.5, 16.8 ], [ 45.5, 17.4 ], [ 54.5, 16 ], [ 61.5, 12.2 ], [ 65.5, 6 ], [ 66, - 0.3 ] ] ),
 			at( - 112, [ [ - 34, - 0.3 ], [ - 33.5, 0.4 ], [ - 31, 1.6 ], [ - 27, 2.4 ], [ - 22.5, 2.4 ], [ - 17, 1.8 ], [ - 10, 1.4 ], [ - 2, 1.2 ], [ 6, 1.1 ], [ 14.5, 1.1 ], [ 22.5, 1.1 ], [ 30.5, 1.1 ], [ 38, 1.1 ], [ 44.5, 1 ], [ 50, 0.7 ], [ 53.5, 0.3 ], [ 55, - 0.3 ] ] ),
 		],
 	};
@@ -89,8 +78,8 @@ export function wave(): Skeleton {
 	const inner = ( from: number, to: number, by: number ) => edge.slice( from, to + 1 ).map( ( [ x, y ] ): Vec => [ x + ( x < ( edge[ from ][ 0 ] + edge[ to ][ 0 ] ) / 2 ? 1 : - 1 ) * 0.3 * by, Math.max( 0, y - by ), 0 ] );
 	return bones( {
 		surfaces: [ sheet, fold( 2 ), fold( 1 ), fold( 0 ) ],
-		nets: [ under( inner( 0, 6, 0.6 ), - 3.2, [ 2.6, 5.2 ], 'front' ), under( inner( 9, 16, 0.6 ), - 3.2, [ 2.6, 5.2 ], 'front' ) ],
-		floors: [ slab( 'floor', [ [ - 60, - 3.4 ], [ 63, - 3.4 ], [ 64, - 60 ], [ - 56, - 60 ] ], 0.05, 0.2 ), ...[ 12, 21, 30 ].map( ( y ) => slab( 'level', [ [ 24, - 16 ], [ 63, - 16 ], [ 63, - 50 ], [ 24, - 50 ] ], y, 0.6 ) ) ],
+		nets: [ under( inner( 0, 6, 0.6 ), - 3.2, [ 2.6, 5.2 ], 'front' ), under( inner( 9, 16, 0.6 ), - 3.2, [ 2.6, 5.2 ], 'front' ), ...[ 0, 1, 2 ].map( ( k ) => under( fold( k ).lines[ 0 ].map( ( [ x, y ] ): Vec => [ x, y - 0.3, 0 ] ), - 13.5 - 13 * k, [ 2.4, 4 ], 'front' ) ) ],
+		floors: [ slab( 'floor', [ [ - 60, - 3.4 ], [ 63, - 3.4 ], [ 64, - 60 ], [ - 56, - 60 ] ], 0.05, 0.2 ), ...[ [ 10, 33 ], [ 17, 39 ], [ 24, 44 ] ].map( ( [ y, x ] ) => slab( 'level', [ [ x, - 16 ], [ 62, - 16 ], [ 62, - 40 ], [ x + 3, - 40 ] ], y, 0.6 ) ) ],
 	} );
 
 }
@@ -107,20 +96,25 @@ export function drop( { long = 60, wide = 40, high = 4.4 } = {} ): Skeleton {
 /** A round place in shares. */
 const holeAt = ( u: number, v: number, du: number, dv: number, n = 10 ): Point[] => Array.from( { length: n }, ( _, k ): Point => { const a = - k / n * 2 * Math.PI; return [ u + du * Math.cos( a ), v + dv * Math.sin( a ) ]; } );
 
-/** A flower of three rings of nine leaves, marble on thin shells: those of the way in open outward, the next two close to a bud over the hall. Pools lie between the outermost. */
-export function flower( { sides = 9 } = {} ): Skeleton {
+/** A flower of three rings of nine leaves, marble on thin shells: the inner two rings close to a bud over the hall, and between the feet of the outer ones hoods open outward over the doors. It stands on a round terrace among pools. */
+export function flower( { sides = 9, up = 2.4 } = {} ): Skeleton {
 
-	type Leaf = { of: string; turn: number; thick: number; at: ReadonlyArray<readonly [ out: number, y: number, half: number, sag: number ]> };
-	const leaf = ( { of, turn, thick, at }: Leaf ): Curved => ( { of, thick, rims: [ 'left', 'right' ], lines: at.map( ( [ out, y, half, sag ] ) => [ - 1, - 0.72, - 0.36, 0, 0.36, 0.72, 1 ].map( ( t ): Vec => { const x = half * t, r = out - sag * t * t; return [ x * Math.cos( turn ) + r * Math.sin( turn ), y, r * Math.cos( turn ) - x * Math.sin( turn ) ]; } ) ) } );
-	const each = ( make: ( turn: number ) => Curved[], off = 0 ) => Array.from( { length: sides }, ( _, k ) => make( ( k + off ) / sides * 2 * Math.PI ) ).flat(), up = 2.4;
+	const turned = ( turn: number, [ x, y, r ]: Readonly<Vec> ): Vec => [ x * Math.cos( turn ) + r * Math.sin( turn ), y, r * Math.cos( turn ) - x * Math.sin( turn ) ], each = <T>( make: ( turn: number ) => T, off = 0 ): T[] => Array.from( { length: sides }, ( _, k ) => make( ( k + off ) / sides * 2 * Math.PI ) );
+	// ( so far out, so high, half as wide as it is there and how far its two edges lie back )
+	const leaf = ( turn: number, at: ReadonlyArray<readonly [ out: number, y: number, half: number, sag: number ]> ): Curved => ( { of: 'leaf', thick: 0.28, rims: [ 'left', 'right' ], lines: at.map( ( [ out, y, half, sag ] ) => [ - 1, - 0.7, - 0.35, 0, 0.35, 0.7, 1 ].map( ( t ) => turned( turn, [ half * t, up + y, out - sag * Math.abs( t ) ** 1.7 ] ) ) ) } );
+	// ( a hood: from its free edge, which has a point, back and down to the arch over the doors )
+	const arch = ( half: number, high: number, foot: number, out: number, sharp: number ): Vec[] => [ [ - 1, 0 ], [ - 0.8, 0.36 ], [ - 0.5, 0.7 ], [ - 0.22, 0.9 ], [ 0, 1 ], [ 0, 1 ], [ 0.22, 0.9 ], [ 0.5, 0.7 ], [ 0.8, 0.36 ], [ 1, 0 ] ].map( ( [ t, h ] ): Vec => { const k = h + ( 1 - sharp ) * 0.9 * h * ( 1 - h ); return [ half * t, up + high * k, foot + ( out - foot ) * h ** 1.3 ]; } );
+	const hood = ( turn: number ): Curved => ( { of: 'hood', thick: [ 0.12, 0.3, 0.4 ], rims: [ 'first' ], lines: [ arch( 8.2, 8.4, 30.4, 37.4, 1 ), arch( 8, 7, 29, 33, 0.75 ), arch( 7.6, 5.7, 27.6, 29, 0.4 ), arch( 7, 4.7, 26, 25.6, 0 ) ].map( ( l ) => l.map( ( p ) => turned( turn, p ) ) ) } );
+	const doors = under( arch( 6.9, 4.6, 0, 0, 0 ), 26.2, [ 1.15, 2.4 ], 'doors', up ), curb = ( r: number, line: readonly Point[] ): Curved => ( { of: 'terrace', round: true, thick: 0.2, lines: turnedBody( cornered( line.map( ( [ d, y ] ): Point => [ r + d, y ] ).reverse() ), { n: 48 } ) } );
 	return bones( {
 		surfaces: [
-			...each( ( turn ) => [ leaf( { of: 'leaf', turn, thick: 0.3, at: [ [ 18.6, up, 6.9, 3.6 ], [ 20, up + 6, 7.1, 3.8 ], [ 20, up + 12, 6.7, 3.6 ], [ 18.2, up + 18.5, 5.6, 2.8 ], [ 14.8, up + 25, 3.8, 1.6 ], [ 11.2, up + 30, 1.9, 0.5 ], [ 8.4, up + 33.6, 0.06, 0 ] ] } ) ] ),
-			...each( ( turn ) => [ leaf( { of: 'leaf', turn, thick: 0.3, at: [ [ 24.5, up, 7.5, 3.2 ], [ 27, up + 4.6, 7.9, 3.6 ], [ 27.8, up + 9, 7.2, 3.2 ], [ 27, up + 13.8, 5.6, 2.2 ], [ 25.2, up + 18, 3.3, 0.9 ], [ 23.2, up + 21.8, 0.06, 0 ] ] } ) ], 0.5 ),
-			...each( ( turn ) => [ leaf( { of: 'leaf', turn, thick: 0.3, at: [ [ 26.4, up + 0.2, 9, 0.4 ], [ 27.6, up + 3.4, 8.9, - 0.6 ], [ 30.2, up + 5.8, 7.6, - 1.2 ], [ 33.2, up + 7.2, 4.8, - 0.9 ], [ 35.6, up + 7.8, 0.06, 0 ] ] } ) ] ),
-			...each( ( turn ) => { const c = Math.cos( turn ), s = Math.sin( turn ); return [ { of: 'steps', thick: 0.2, lines: ( [ [ 27, up ], [ 33, up ], [ 33, up ], [ 40, 0.05 ] ] as const ).map( ( [ r, y ] ) => [ - 1, 0, 1 ].map( ( t ): Vec => { const x = 5.2 * t * r / 33; return [ x * c + r * s, y, r * c - x * s ]; } ) ).reverse() } as Curved ]; } ),
+			...each( ( turn ) => leaf( turn, [ [ 23.4, 0, 4, 1.4 ], [ 23.8, 4, 6.6, 2 ], [ 22.6, 9, 7.6, 2.6 ], [ 19.8, 15.5, 6.8, 2.2 ], [ 16.2, 22, 5, 1.5 ], [ 12, 27.6, 3, 0.7 ], [ 7.9, 31.8, 1.2, 0.2 ], [ 4.8, 34.3, 0.05, 0 ] ] ), 0.5 ),
+			...each( ( turn ) => leaf( turn, [ [ 30.6, 0, 2.5, 0.5 ], [ 30.8, 2.2, 5.1, 1.2 ], [ 30.3, 5, 7.7, 2.2 ], [ 28.8, 9.3, 8, 2.8 ], [ 26.3, 13.6, 6.4, 2 ], [ 23.2, 17.6, 4, 1 ], [ 20.2, 20.6, 1.8, 0.25 ], [ 17.9, 22.5, 0.05, 0 ] ] ), 0.5 ), ...each( hood ),
+			curb( 42, [ [ - 0.35, up ], [ - 0.35, up + 0.55 ], [ 0.1, up + 0.55 ], [ 0.1, up - 0.75 ], [ - 0.6, up - 0.75 ] ] ),
+			...each( ( turn ): Curved => ( { of: 'steps', thick: 0.2, lines: ( [ [ 52, 0.05 ], [ 43, up + 0.02 ], [ 43, up + 0.02 ], [ 41, up + 0.02 ] ] as const ).map( ( [ r, y ] ) => [ - 1, 0, 1 ].map( ( t ) => turned( turn, [ 2.6 * t, y, r ] ) ) ) } ) ),
 		],
-		floors: [ slab( 'podium', Array.from( { length: 72 }, ( _, k ): Point => { const a = k / 72 * 2 * Math.PI, r = 33; return [ r * Math.sin( a ), r * Math.cos( a ) ]; } ), up, 2.4 ), ...Array.from( { length: sides }, ( _, k ) => { const m = ( k + 0.5 ) / sides * 2 * Math.PI; return slab( 'pool', Array.from( { length: 28 }, ( __, i ): Point => { const a = i / 28 * 2 * Math.PI, x = 14.5 * Math.sin( a ) * ( 1 - 0.18 * Math.cos( a ) ), r = 45 + 13 * Math.cos( a ); return [ x * Math.cos( m ) + r * Math.sin( m ), r * Math.cos( m ) - x * Math.sin( m ) ]; } ), 0.1, 0.1 ); } ) ],
+		nets: each( ( turn ) => ( { ...doors, knots: doors.knots.map( ( k ) => ( { ...k, at: turned( turn, k.at ), look: turned( turn, k.look ) } ) ) } ) ),
+		floors: [ slab( 'podium', disc( 41.8, 72 ), up, 0.5 ), slab( 'base', disc( 36, 72 ), up - 0.5, 1.9 ), ...each( ( m ) => slab( 'pool', Array.from( { length: 28 }, ( __, i ): Point => { const a = i / 28 * 2 * Math.PI, p = turned( m, [ 13 * Math.sin( a ) * ( 1 - 0.18 * Math.cos( a ) ), 0, 51 + 11 * Math.cos( a ) ] ); return [ p[ 0 ], p[ 2 ] ]; } ), 0.1, 0.1 ), 0.5 ) ],
 	} );
 
 }
