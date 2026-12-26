@@ -27,6 +27,34 @@ export function headAt( head: Stretch[ 'head' ], s: number ): number {
 
 }
 
+/** The head of a wall as lines, one for each piece between two jumps, from its one end to the other. */
+export function headsOf( { from: a, to: b, head }: Stretch ): Vec[][] {
+
+	const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), out: Vec[][] = [ [] ];
+	head.forEach( ( [ s, h ], i ) => { if ( i && s - head[ i - 1 ][ 0 ] < 1e-6 ) out.push( [] ); out[ out.length - 1 ].push( [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * Math.min( 1, s / l ), a[ 1 ] + h, a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * Math.min( 1, s / l ) ] ); } );
+	return out.filter( ( line ) => line.length > 1 );
+
+}
+/** A low wall with gaps to look and shoot through, along a line: `merlon` and `gap` as wide as said, or nearly; `sill`: how high the wall is in a gap; `slit`: the hole in the middle of each merlon. The line begins and ends with half a merlon, so that two that meet make a whole one round the corner. */
+export function battled( line: readonly Vec[], { high, thick, merlon, gap, sill, slit }: { high: number; thick: number; merlon: number; gap: number; sill: number; slit?: { wide: number; foot: number; high: number } } ): Stretch[] {
+
+	return line.slice( 1 ).map( ( to, i ): Stretch => {
+
+		const from = line[ i ], l = Math.hypot( to[ 0 ] - from[ 0 ], to[ 2 ] - from[ 2 ] ), n = Math.max( 1, Math.round( l / ( merlon + gap ) ) ), each = l / n, half = each * gap / ( merlon + gap ) / 2, head: Array<readonly [ number, number ]> = [ [ 0, high ] ], holes: Hole[] = [];
+		for ( let k = 0; k < n; k ++ ) {
+
+			const m = ( k + 0.5 ) * each;
+			head.push( [ m - half, high ], [ m - half, sill ], [ m + half, sill ], [ m + half, high ] );
+			if ( slit && k ) holes.push( { at: k * each, wide: slit.wide, foot: slit.foot, head: slit.foot + slit.high } );
+
+		}
+		head.push( [ l, high ] );
+		return { from: [ ...from ], to: [ ...to ], thick, head, holes };
+
+	} );
+
+}
+
 /** Half as wide as an opening is at a height, what closes it over included; 0 where the wall is whole. */
 export function openAt( { wide, foot, head, rise = 0, ring = 0, rests = 0 }: Hole, y: number ): number {
 
@@ -140,8 +168,14 @@ export function courseOf( chain: readonly Stretch[], y: number, row: number, { s
 			// (under a sloping head a block is cut where the slope takes it)
 			const at = ( s: number ) => { const q = go( a, d, s ); return headAt( r.head, ( q[ 0 ] - r.from[ 0 ] ) * line.d[ 0 ] + ( q[ 1 ] - r.from[ 2 ] ) * line.d[ 1 ] ) - y - 0.4 * high; }, h0 = at( s0 ), h1 = at( s1 );
 			if ( h0 < 0 && h1 < 0 ) continue;
-			if ( h0 < 0 ) s0 += ( s1 - s0 ) * h0 / ( h0 - h1 );
-			if ( h1 < 0 ) s1 -= ( s1 - s0 ) * h1 / ( h1 - h0 );
+			if ( h0 < 0 || h1 < 0 ) {
+
+				// (where the head jumps from one height to another it is cut at the jump)
+				let low = s0, far = s1;
+				for ( let i = 0; i < 14; i ++ ) { const m = ( low + far ) / 2; if ( at( m ) < 0 === h0 < 0 ) low = m; else far = m; }
+				if ( h0 < 0 ) s0 = low; else s1 = low;
+
+			}
 			if ( s1 - s0 < 0.03 ) continue;
 			const m = go( a, d, ( s0 + s1 ) / 2 );
 			out.push( { at: [ m[ 0 ], foot + y, m[ 1 ] ], along, out: outward, long: s1 - s0, end: p.end, row } );

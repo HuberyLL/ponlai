@@ -29,8 +29,8 @@ export interface Bar { as: 'tie' | 'beam' | 'strut' | 'purlin' | 'hip'; from: Ve
 export interface Brackets { on: 'post' | 'corner' | 'tie'; at: Vec; out: Vec[]; high: number; reach: number; purlin: number }
 /** The opening between two posts: from the one axis to the other at the floor, how high it is under the tie, the way out. */
 export interface Bay { fill: Exclude<Fill, 'wall'>; from: Vec; to: Vec; high: number; out: Vec; post: number; sill: number }
-/** A wall in one piece, with what it leaves open besides the bays ( `pediment`: over a short side of a roof with both hips and gables; `frieze`: the thin one between two sets of brackets ), along the line of its middle, from its foot to its head: how high that is so far along. */
-export interface Wall { as: 'wall' | 'gable' | 'pediment' | 'frieze'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[] }
+/** A wall in one piece, with what it leaves open besides the bays ( `pediment`: over a short side of a roof with both hips and gables; `frieze`: the thin one between two sets of brackets; `parapet`: a gable that goes up past the roof and shuts it in ), along the line of its middle, from its foot to its head: how high that is so far along. */
+export interface Wall { as: 'wall' | 'gable' | 'pediment' | 'frieze' | 'parapet'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[] }
 /** A floor over a storey, a landing of a stair or a flat roof: its outline, what is left out of it for a stair or a court, how high its upper side lies, how thick all of it is, and the way the joists or the ribs under it run. */
 export interface Floor { as: 'floor' | 'landing' | 'roof'; corners: Corner[]; holes: Corner[][]; top: number; thick: number; way: Vec }
 /** A straight run of steps: from the middle of the lowest one's foot to the middle of the edge it comes up to, how wide it is, how many times one steps up. `open`: there is air under it. Several with landings between them are a stair. */
@@ -82,7 +82,7 @@ export interface FramePlan {
 	/** what fills each bay of each line */
 	fills: readonly ( readonly Fill[] )[];
 	/** how thick the walls are, how far the outer face lies out of the posts' axes; how high the low wall under a window is; how far a gable's wall goes out in front and behind, under the eaves; whether a corner's post is left to be seen where the other line has no wall */
-	wall: { thick: number; out: number; sill?: number; gable?: readonly [ number, number ]; clear?: boolean };
+	wall: { thick: number; out: number; sill?: number; gable?: readonly [ number, number ]; clear?: boolean; past?: Past };
 }
 
 export const rectangle = ( wide: number, deep: number ): Corner[] => [ [ - wide / 2, deep / 2 ], [ wide / 2, deep / 2 ], [ wide / 2, - deep / 2 ], [ - wide / 2, - deep / 2 ] ];
@@ -107,6 +107,30 @@ export function riseOf( { steps, eave: { out, flatter }, brackets }: Pick<FrameP
 	rise.push( [ d, h ] );
 	for ( const [ far, up ] of steps ) rise.push( [ d += far, h += up ] );
 	return rise;
+
+}
+
+/** The head of a gable that goes up past the roof, from the front to the back: `line`: over the roof everywhere by the same; `steps`: level, in so many steps up to the middle; `bow`: a round one in the middle, `wide` of the whole, that swings down to low shoulders. */
+export type Past = { as: 'line'; high: number } | { as: 'steps'; high: number; steps: number } | { as: 'bow'; high: number; wide: number };
+function headPast( past: Past, whole: number, roof: ( p: number ) => number ): Array<readonly [ number, number ]> {
+
+	const { high } = past, m = 2 * Math.ceil( whole / 0.2 );
+	if ( past.as === 'steps' ) {
+
+		// (each step covers the highest place of the roof under it)
+		const n = 2 * past.steps - 1, each = whole / n;
+		return Array.from( { length: n }, ( _, k ) => { const [ a, b ] = [ k * each, ( k + 1 ) * each ], h = Math.max( roof( a ), roof( b ), roof( ( a + b ) / 2 ) ) + high; return [ [ a, h ], [ b, h ] ] as const; } ).flat();
+
+	}
+	return Array.from( { length: m + 1 }, ( _, q ) => {
+
+		const p = whole * q / m, x = Math.abs( p - whole / 2 ), over = roof( p ) + high;
+		if ( past.as === 'line' ) return [ p, over ] as const;
+		// (a half round on the middle, and a hollow curve from its foot to the shoulders)
+		const R = past.wide * whole / 2, foot = roof( whole / 2 ) + high, up = x < R ? foot + 0.62 * Math.sqrt( R * R - x * x ) : 0, away = Math.min( 1, Math.max( 0, x - 0.86 * R ) / ( whole / 2 - 0.86 * R ) ), shoulder = roof( 0 ) + 1.4 * high;
+		return [ p, Math.max( up, shoulder + ( foot + 0.3 * R - shoulder ) * ( 1 - away ) ** 2.6, over ) ] as const;
+
+	} );
 
 }
 
@@ -165,8 +189,8 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 			while ( fills[ i ][ e + 1 ] === 'wall' ) e ++;
 			if ( gabled && short && k === 0 && e === bays[ i ].length - 1 ) {
 
-				const [ front, behind ] = i < n / 2 ? wall.gable ?? [ 0, 0 ] : [ ...wall.gable ?? [ 0, 0 ] ].reverse(), whole = long + front + behind, m = 2 * Math.ceil( whole / 0.3 );
-				out.walls.push( { as: 'gable', from: at( - front, ground, middle ), to: at( long + behind, ground, middle ), thick: wall.thick, out: away, head: Array.from( { length: m + 1 }, ( _, q ) => { const p = whole * q / m, a = p - front; return [ p, eave + roofAt( Math.max( 0, i < n / 2 ? a : long - a ) ) - ground ] as const; } ) } );
+				const [ front, behind ] = i < n / 2 ? wall.gable ?? [ 0, 0 ] : [ ...wall.gable ?? [ 0, 0 ] ].reverse(), whole = long + front + behind, m = 2 * Math.ceil( whole / 0.3 ), up = ( p: number ) => eave + roofAt( Math.max( 0, i < n / 2 ? p - front : long - p + front ) ) - ground;
+				out.walls.push( { as: wall.past ? 'parapet' : 'gable', from: at( - front, ground, middle ), to: at( long + behind, ground, middle ), thick: wall.thick, out: away, head: wall.past ? headPast( wall.past, whole, ( p ) => up( p ) + cover ) : Array.from( { length: m + 1 }, ( _, q ) => [ whole * q / m, up( whole * q / m ) ] as const ) } );
 
 			} else {
 
@@ -188,7 +212,7 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 
 		if ( d > side.top + 1e-6 || Math.abs( d - side.top ) < 1e-6 && i >= sides.length / 2 && closing.as !== 'skirt' && closing.as !== 'lean' && closing.as !== 'half' ) return;
 		// (over a gable of masonry that stands as far out as the roof a purlin ends inside the wall)
-		const still: Side = { ...side, sweep: { ...sweep, out: 0, up: 0 } }, short = closing.as === 'gables' && fills[ 1 ][ 0 ] === 'wall' && closing.over <= wall.out + 0.1 ? wall.thick / 2 : 0, reach = ( k: 0 | 1 ) => Math.max( 0, reachAt( still, k, d ) - short ), thick = brackets && d === depths[ 0 ] ? brackets.purlin : purlin;
+		const still: Side = { ...side, sweep: { ...sweep, out: 0, up: 0 } }, short = wall.past ? - 0.1 : closing.as === 'gables' && fills[ 1 ][ 0 ] === 'wall' && closing.over <= wall.out + 0.1 ? wall.thick / 2 : 0, reach = ( k: 0 | 1 ) => Math.max( 0, reachAt( still, k, d ) - short ), thick = brackets && d === depths[ 0 ] ? brackets.purlin : purlin;
 		if ( reach( 0 ) + reach( 1 ) > 0.1 ) out.bars.push( { as: 'purlin', from: onSide( still, - reach( 0 ), d, - thick / 2 ), to: onSide( still, reach( 1 ), d, - thick / 2 ), high: thick, wide: thick, round: true } );
 
 	} ) );
