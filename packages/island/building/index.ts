@@ -47,6 +47,7 @@ import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
 import { JAPAN } from './japan/Lists.ts';
 import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
 import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
+import { EUROPE_FOLK_SAMPLES } from './europe/Folk.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -161,6 +162,7 @@ export const TABLES = {
 	europeGlass: { numbers: EUROPE_GLASS, samples: EUROPE_GLASS_SAMPLES },
 	europeWorks: { numbers: EUROPE_WORKS, samples: EUROPE_WORK_SAMPLES },
 	desertWorks: { numbers: DESERT_WORKS, samples: DESERT_WORK_SAMPLES },
+	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
 	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES },
