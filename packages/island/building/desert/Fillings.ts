@@ -1,11 +1,10 @@
 // What stands in an opening here and nowhere else: a screen cut through with stars, a half round of coloured glass
 // in plaster, a lattice of turned sticks, the closed balcony of lattice that hangs before a window, the rope of
 // tile round a portal's arch.
-import { type Area, type Carved, type Inlay, type Point, type Skeleton, type StarPlan, type Stroke, type Structure, type Vec, growCarved, growInlay, starsOf } from '../../../render/building.ts';
-import { type Moulding, mouldedRound } from '../Arches.ts';
+import { type Area, type Carved, type Inlay, type Point, type Skeleton, type StarPlan, type Stroke, type Structure, type Vec, growCarved, growInlay, outlineOf, starsOf } from '../../../render/building.ts';
 import { type OpeningKit, opened } from '../europe/Openings.ts';
 import { type CoatedTimber, Y, carved, from, jog, seenBy, timber } from '../Laying.ts';
-import { type Lay, clearAt, fieldLaid, keyed } from './Fields.ts';
+import { type Lay, clearAt, fieldLaid, isFar, keyed } from './Fields.ts';
 import { outlineIn } from './Mud.ts';
 
 /** Cut through with a pattern of stars: its look, the pattern, how broad its ribs are, how thick it is, how far behind the wall's face it stands, the rim; `behind`: what is seen through it, dark or coloured. */
@@ -15,7 +14,8 @@ export interface Lattice { stick: Omit<Carved, 'form'>; apart: number; thick: nu
 export interface Latticed { as: 'latticed'; lattice: Lattice; frame: CoatedTimber; set: number; out: number }
 /** A balcony closed on all sides, hung before a window: how far it stands out, a panel below, lattice over it with small openings, a crown with a row of teeth, brackets under it. */
 export interface Oriel { as: 'oriel'; lattice: Lattice; frame: CoatedTimber; board: CoatedTimber; crown: CoatedTimber; bracket: CoatedTimber; out: number; low: number }
-export interface Rope { as: 'rope'; of: Moulding; out?: number }
+/** A rope of glazed clay round an arch: one turn of its strand, a spindle that lies askew across it; how far one is from the next, how far askew, how far the rope's middle is from the opening's edge and from the wall. */
+export interface Rope { as: 'rope'; strand: Carved; every: number; askew: number; off: number; out: number }
 /** An arch before a wall and not through it: what that wall is covered with, how far behind the face; `door`: one in it, its breadth and height. */
 export interface Blind { as: 'blind'; of: Lay; set: number; door?: { wide: number; high: number; rise: number; kit: OpeningKit } }
 export type Filling = Screen | Latticed | Oriel | Rope | Blind;
@@ -40,6 +40,14 @@ const panelOf = ( n: Lattice ): Carved => {
 /** Lattice in an oblong of a plane: whole panels, a little larger or smaller so that they fill it. */
 function lattice( s: Structure, n: Lattice, middle: Vec, way: Vec, wide: number, high: number ): void {
 
+	if ( isFar( s ) ) {
+
+		// (from far off flat bars, half of it open as it is near by: the turned sticks would be thinner than what is told of them)
+		const w = 0.42 * n.apart, bars = ( l: number ) => Math.max( 1, Math.round( l / n.apart ) ), [ W, H ] = [ wide, high ], own = { surface: n.stick.surface, size: [ W, H ] as const, tints: [ { colours: n.stick.skin.beds, rough: 0.7 } ], bed: { surface: n.stick.surface, colour: [ 0, 0, 0 ] as const, deep: 0 }, joint: 0, edge: [ 0, 0 ] as const, leans: 0, differ: 0.3, pieces: [] };
+		s.place( s.kind( 'lattice far', [ W, H, n.apart ], 1, ( mesh, seed ) => growInlay( mesh, { ...own, pieces: [ ...Array.from( { length: bars( W ) }, ( _, k ) => { const x = ( ( k + 0.5 ) / bars( W ) - 0.5 ) * W; return { line: [ [ x - w / 2, - H / 2 ], [ x + w / 2, - H / 2 ], [ x + w / 2, H / 2 ], [ x - w / 2, H / 2 ] ] as Point[], tint: 0 }; } ), ...Array.from( { length: bars( H ) }, ( _, k ) => { const y = ( ( k + 0.5 ) / bars( H ) - 0.5 ) * H; return { line: [ [ - W / 2, y - w / 2 ], [ W / 2, y - w / 2 ], [ W / 2, y + w / 2 ], [ - W / 2, y + w / 2 ] ] as Point[], tint: 0 }; } ) ] }, seed, { flat: true, open: true } ), own ), middle, way, Y, { older: jog( s, 0.05 ) } );
+		return;
+
+	}
 	const each = n.every * n.apart, nx = Math.max( 1, Math.round( wide / each ) ), k = wide / nx / each, ny = Math.max( 1, Math.round( high / each / k ) ), one = panelOf( n );
 	for ( let i = 0; i < nx; i ++ ) for ( let j = 0; j < ny; j ++ ) s.place( carved( s, 'lattice', one, 2 ), from( from( middle, way, ( i - ( nx - 1 ) / 2 ) * wide / nx ), Y, ( j - ( ny - 1 ) / 2 ) * high / ny ), way, Y, { size: k, older: jog( s, 0.05 ) } );
 
@@ -72,7 +80,22 @@ function strokesOf( { plan, rib, rim, thick }: Screen, o: Opening[ 'hole' ] ): S
 export function fillingIn( s: Structure, o: Opening, kit: Filling ): void {
 
 	const { hole, along, out } = o, high = hole.head - hole.foot, middle = o.at;
-	if ( kit.as === 'rope' ) { mouldedRound( s, 'rope', kit.of, { at: from( middle, Y, high ), way: along, out }, { as: hole.arch ?? 'arc', wide: hole.wide, rise: hole.rise ?? hole.wide / 2 }, high, { out: kit.out ?? 0 } ); return; }
+	if ( kit.as === 'rope' ) {
+
+		const { strand, every, askew, off } = kit, arc = outlineOf( { as: hole.arch ?? 'arc', wide: hole.wide, rise: hole.rise ?? hole.wide / 2 }, off, 0.05 ).map( ( [ x, y ] ): Point => [ x, y + high ] ), right: Point[] = [ [ hole.wide / 2 + off, 0 ], ...arc ], line = [ ...right, ...right.slice( 0, - 1 ).reverse().map( ( [ x, y ] ): Point => [ - x, y ] ) ], run = [ 0 ], one = isFar( s ) ? { ...strand, fine: 0.03 / ( s.bearing.coarse ?? 1 ) } : strand;
+		for ( let i = 1; i < line.length; i ++ ) run.push( run[ i - 1 ] + Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) );
+		const n = Math.max( 3, Math.round( run[ run.length - 1 ] / every ) );
+		for ( let k = 0, i = 1; k < n; k ++ ) {
+
+			const l = ( k + 0.5 ) * run[ run.length - 1 ] / n;
+			while ( i < line.length - 1 && run[ i ] < l ) i ++;
+			const [ a, b ] = [ line[ i - 1 ], line[ i ] ], d = Math.max( 1e-9, run[ i ] - run[ i - 1 ] ), t = ( l - run[ i - 1 ] ) / d, way = Math.atan2( b[ 1 ] - a[ 1 ], b[ 0 ] - a[ 0 ] ) + askew;
+			s.place( carved( s, 'rope', one, 3 ), from( from( middle, along, a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, Y, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t ), out, kit.out ), [ along[ 0 ] * Math.cos( way ), Math.sin( way ), along[ 2 ] * Math.cos( way ) ], out, { older: jog( s, 0.06 ) } );
+
+		}
+		return;
+
+	}
 	if ( kit.as === 'blind' ) {
 
 		const { of, set, door } = kit, own = { ...hole, at: 0, foot: 0, head: high }, at = from( middle, out, - set ), low = { at: 0, wide: door?.wide ?? 0, foot: 0, head: door?.high ?? 0, rise: door?.rise ?? 0, arch: 'tudor' as const }, area: Area = { corners: outlineIn( own, 0.03, 0.001 ), holes: door ? [ outlineIn( low, 0, 0.001 ).map( ( [ x, y ] ) => [ x, Math.max( - 0.02, y ) ] as const ) ] : [] };

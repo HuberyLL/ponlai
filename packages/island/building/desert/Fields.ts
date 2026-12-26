@@ -25,18 +25,19 @@ function passes( [ x0, y0 ]: Spot, [ x1, y1 ]: Spot, [ a0, a1, b0, b1 ]: readonl
 	return true;
 
 }
-/** How far the pieces of a repeat reach over its own edge. */
-const OVER = new WeakMap<Inlay, number>();
-const overOf = ( n: Inlay ) => { let v = OVER.get( n ); if ( v === undefined ) OVER.set( n, v = Math.max( 0, ...n.pieces.flatMap( ( p ) => p.line.map( ( [ x, y ] ) => Math.max( Math.abs( x ) - n.size[ 0 ] / 2, Math.abs( y ) - n.size[ 1 ] / 2 ) ) ) ) ); return v; };
+/** How far the pieces of a repeat reach over its own edge: to the left, to the right, down and up. */
+type Over = readonly [ number, number, number, number ];
+const OVER = new WeakMap<Inlay, Over>();
+const overOf = ( n: Inlay ): Over => { let v = OVER.get( n ); if ( ! v ) { const most = ( k: 0 | 1, side: number ) => Math.max( 0, ...n.pieces.flatMap( ( p ) => p.line.map( ( q ) => side * q[ k ] - n.size[ k ] / 2 ) ) ); OVER.set( n, v = [ most( 0, - 1 ), most( 0, 1 ), most( 1, - 1 ), most( 1, 1 ) ] ); } return v; };
 /** How far within a field a place lies, less than 0 outside it or in a hole. A hole may reach past the field's edge ( a door through a dado and the field over it ), so each is asked by itself. */
 const deepIn = ( { corners, holes }: Area, x: number, y: number ): number => Math.min( within( { corners, holes: [] }, x, y ), ...holes.map( ( h ) => - within( { corners: h, holes: [] }, x, y ) ) );
 /** Which repeats of a grid, its first one's corner at `from`, lie in an area, and which are cut by its edge. */
 function repeatsIn( n: Inlay, area: Area, [ x0, y0 ]: Point ): { whole: Point[]; cut: Point[] } {
 
-	const [ W, H ] = n.size, o = overOf( n ) + 1e-4, [ a0, a1, b0, b1 ] = boundsOf( area ), rings = [ area.corners, ...area.holes ], whole: Point[] = [], cut: Point[] = [];
-	for ( let j = Math.floor( ( b0 - o - y0 ) / H + 1e-4 ); y0 + j * H - o < b1 - 2e-4; j ++ ) for ( let i = Math.floor( ( a0 - o - x0 ) / W + 1e-4 ); x0 + i * W - o < a1 - 2e-4; i ++ ) {
+	const [ W, H ] = n.size, [ left, right, down, up ] = overOf( n ).map( ( v ) => v + 1e-4 ), [ a0, a1, b0, b1 ] = boundsOf( area ), rings = [ area.corners, ...area.holes ], whole: Point[] = [], cut: Point[] = [];
+	for ( let j = Math.floor( ( b0 - up - y0 ) / H + 1e-4 ); y0 + j * H - down < b1 - 2e-4; j ++ ) for ( let i = Math.floor( ( a0 - right - x0 ) / W + 1e-4 ); x0 + i * W - left < a1 - 2e-4; i ++ ) {
 
-		const x = x0 + ( i + 0.5 ) * W, y = y0 + ( j + 0.5 ) * H, box = [ x - W / 2 - o + 2e-4, x + W / 2 + o - 2e-4, y - H / 2 - o + 2e-4, y + H / 2 + o - 2e-4 ] as const;
+		const x = x0 + ( i + 0.5 ) * W, y = y0 + ( j + 0.5 ) * H, box = [ x - W / 2 - left + 2e-4, x + W / 2 + right - 2e-4, y - H / 2 - down + 2e-4, y + H / 2 + up - 2e-4 ] as const;
 		if ( rings.some( ( r ) => r.some( ( p, k ) => passes( p, r[ ( k + 1 ) % r.length ], box ) ) ) ) cut.push( [ x, y ] );
 		else if ( deepIn( area, x, y ) > 0 ) whole.push( [ x, y ] );
 
@@ -57,22 +58,25 @@ export function fieldLaid( s: Structure, name: string, { of: n, across, turned, 
 	const middle = ( l: number, of: number ) => { const k = Math.max( 1, Math.ceil( l / of - 0.02 ) ); return ( l - k * of ) / 2; }, at: Point = phase ? [ phase[ 0 ] / size, phase[ 1 ] / size ] : [ across ? 0 : middle( wide / size, W ), middle( high / size, H ) ];
 	const { whole: all, cut } = repeatsIn( n, own, at ), flat = isFar( s ), base = from( from( from( frame.at, along, a0, up, b0 ), out, proud ), X, 0 );
 	for ( const [ x, y ] of all ) s.place( s.kind( name, [ flat ? 1 : 0 ], variants, ( mesh, seed ) => growInlay( mesh, n, seed, { flat } ), n ), from( base, along, x * size, up, y * size ), along, up, { size, older: jog( s, 0.06 ) } );
-	if ( cut.length ) s.place( s.kind( `${ name } cut`, [ flat ? 1 : 0, keyed( [ own, at ] ) ], 1, ( mesh, seed ) => cut.forEach( ( [ x, y ], k ) => growInlay( mesh, n, seed + k, { flat, laid: ( u, v, z ) => [ u + x, v + y, z ], within: ( u, v ) => deepIn( own, u + x, v + y ) } ) ), n ), base, along, up, { size } );
+	if ( cut.length ) s.place( s.kind( `${ name } cut`, [ flat ? 1 : 0, keyed( [ own, at ] ) ], 1, ( mesh, seed ) => cut.forEach( ( [ x, y ], k ) => growInlay( mesh, n, seed + k, { flat, fine: 0.25, laid: ( u, v, z ) => [ u + x, v + y, z ], within: ( u, v ) => deepIn( own, u + x, v + y ) } ) ), n ), base, along, up, { size } );
 
 }
+
+/** How long a piece may be on what is bent so: its middle lies less than three millimetres off. */
+const followed = ( radius: number ): number => Math.max( 0.06, Math.min( 0.5, Math.sqrt( 0.024 * radius ) ) );
 
 /** Covers what goes round: a tower's shaft, a drum. The area lies on it unrolled, 0 being its front and to the right so many metres of its round. */
 export function roundLaid( s: Structure, name: string, { of: n, proud = 0 }: Lay, [ x, z ]: readonly [ number, number ], radius: number, foot: number, area: Area, phase = 0 ): void {
 
-	const R = radius + proud, W = n.size[ 0 ], count = Math.max( 3, Math.round( 2 * Math.PI * R / W ) ), k = 2 * Math.PI * R / count / W, one: Inlay = { ...n }, flat = isFar( s ), own: Area = { corners: area.corners.map( ( [ a, b ] ): Spot => [ a / k, b / k ] ), holes: area.holes.map( ( h ) => h.map( ( [ a, b ] ): Spot => [ a / k, b / k ] ) ) }, { whole, cut } = repeatsIn( one, own, [ - count * W / 2, phase / k ] );
+	const R = radius + proud, W = n.size[ 0 ], count = Math.max( 3, Math.round( 2 * Math.PI * R / W ) ), k = 2 * Math.PI * R / count / W, one: Inlay = { ...n }, flat = isFar( s ), fine = followed( R ), own: Area = { corners: area.corners.map( ( [ a, b ] ): Spot => [ a / k, b / k ] ), holes: area.holes.map( ( h ) => h.map( ( [ a, b ] ): Spot => [ a / k, b / k ] ) ) }, { whole, cut } = repeatsIn( one, own, [ - count * W / 2, phase / k ] );
 	const bent = ( a: number, b: number, out: number, turn = 0 ): Vec => { const t = a * k / R - turn; return [ ( R + out ) * Math.sin( t ), b * k, ( R + out ) * Math.cos( t ) ]; }, facing = ( t: number ): Vec => [ Math.cos( t ), 0, - Math.sin( t ) ];
-	for ( const [ a, b ] of whole ) s.place( s.kind( name, [ flat ? 1 : 0, R, count ], 2, ( mesh, seed ) => growInlay( mesh, n, seed, { flat, laid: ( u, v, o ) => bent( u, v, o ) } ), n ), [ x, foot + b * k, z ], facing( a * k / R ), Y, { older: jog( s, 0.06 ) } );
+	for ( const [ a, b ] of whole ) s.place( s.kind( name, [ flat ? 1 : 0, R, count ], 2, ( mesh, seed ) => growInlay( mesh, n, seed, { flat, fine, laid: ( u, v, o ) => bent( u, v, o ) } ), n ), [ x, foot + b * k, z ], facing( a * k / R ), Y, { older: jog( s, 0.06 ) } );
 	// (the ends of the unrolled area meet at the back: nothing is cut there)
 	const [ , , b0, b1 ] = boundsOf( own ), open = own.holes.length > 0, inside = ( u: number, v: number ) => open ? Math.min( v - b0, b1 - v, ...own.holes.map( ( h ) => - within( { corners: h, holes: [] }, u, v ) ) ) : Math.min( v - b0, b1 - v );
 	// (nor is a row laid that the field only touches)
-	const half = n.size[ 1 ] / 2 + overOf( n ) - 1e-3;
-	if ( ! open ) for ( const b of [ ...new Set( cut.map( ( c ) => c[ 1 ] ) ) ].filter( ( v ) => b0 - v < half && b1 - v > - half ) ) { const kind = ( ) => s.kind( `${ name } cut`, [ flat ? 1 : 0, R, count, b0 - b, b1 - b ], 1, ( mesh, seed ) => growInlay( mesh, n, seed, { flat, laid: ( u, v, o ) => bent( u, v, o ), within: ( _, v ) => inside( 0, v + b ) } ), n ); for ( let i = 0; i < count; i ++ ) s.place( kind(), [ x, foot + b * k, z ], facing( 2 * Math.PI * ( i + 0.5 ) / count - Math.PI ), Y ); }
-	else if ( cut.length ) s.place( s.kind( `${ name } cut`, [ flat ? 1 : 0, R, count, keyed( own ) ], 1, ( mesh, seed ) => cut.forEach( ( [ a, b ], i ) => growInlay( mesh, n, seed + i, { flat, laid: ( u, v, o ) => bent( u + a, v + b, o ), within: ( u, v ) => inside( u + a, v + b ) } ) ), n ), [ x, foot, z ], X, Y );
+	const [ , , down, up ] = overOf( n ).map( ( v ) => v + n.size[ 1 ] / 2 - 1e-3 );
+	if ( ! open ) for ( const b of [ ...new Set( cut.map( ( c ) => c[ 1 ] ) ) ].filter( ( v ) => b0 - v < up && b1 - v > - down ) ) { const kind = ( ) => s.kind( `${ name } cut`, [ flat ? 1 : 0, R, count, b0 - b, b1 - b ], 1, ( mesh, seed ) => growInlay( mesh, n, seed, { flat, fine, laid: ( u, v, o ) => bent( u, v, o ), within: ( _, v ) => inside( 0, v + b ) } ), n ); for ( let i = 0; i < count; i ++ ) s.place( kind(), [ x, foot + b * k, z ], facing( 2 * Math.PI * ( i + 0.5 ) / count - Math.PI ), Y ); }
+	else if ( cut.length ) s.place( s.kind( `${ name } cut`, [ flat ? 1 : 0, R, count, keyed( own ) ], 1, ( mesh, seed ) => cut.forEach( ( [ a, b ], i ) => growInlay( mesh, n, seed + i, { flat, fine: Math.min( fine, 0.15 ), laid: ( u, v, o ) => bent( u + a, v + b, o ), within: ( u, v ) => inside( u + a, v + b ) } ) ), n ), [ x, foot, z ], X, Y );
 
 }
 
@@ -100,7 +104,7 @@ export function domeLaid( s: Structure, name: string, skin: DomeSkin, vault: Vau
 		// (so high that a last row goes to the end; near the crown they would become as small as nothing)
 		const least = ribs ? 0.05 * long : 0.03 * long, last = l + Math.max( h, least ) * 1.35 > end, tall = last ? end - l : Math.max( h, least ), l0 = l, m = count;
 		const laid = ( u: number, v: number, o: number ): Vec => { const t = share( l0 + tall * ( v / H + 0.5 ) ), a = sign * u / W / m, p = patch( ( a + 2 ) % 1, t ), q = normal( ( a + 2 ) % 1, t ); return [ 0, 1, 2 ].map( ( i ) => p[ i ] + q[ i ] * ( o + proud ) ) as Vec; };
-		const kind = () => s.kind( name, [ flat ? 1 : 0, row, m, l0, tall, radius( 0 ), long, inside ? 1 : 0, keyed( [ vault.line ?? vault.arch ?? '', ribs ?? 0 ] ) ], row && m > 40 ? 1 : 2, ( mesh, seed ) => growInlay( mesh, n, seed, { flat, laid } ), n );
+		const kind = () => s.kind( name, [ flat ? 1 : 0, row, m, l0, tall, radius( 0 ), long, inside ? 1 : 0, keyed( [ vault.line ?? vault.arch ?? '', ribs ?? 0 ] ) ], row && m > 40 ? 1 : 2, ( mesh, seed ) => growInlay( mesh, n, seed, { flat, fine: followed( radius( 0 ) ), laid } ), n );
 		for ( let i = 0; i < m; i ++ ) { const a = 2 * Math.PI * i / m; s.place( kind(), at, [ Math.cos( a ), 0, Math.sin( a ) ], Y ); }
 		l += tall;
 
@@ -117,7 +121,7 @@ export function vaultLaid( s: Structure, name: string, { of: n, proud = 0 }: Lay
 		const normal = ( u: number, v: number ): Vec => { const a = Math.min( 1 - 2 * e, Math.max( 0, u ) ), b = Math.min( 0.97, Math.max( 0, v ) ), p = patch( a, b ), q = patch( a + e, b ), r = patch( a, b + e ), m = cross( [ q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ], q[ 2 ] - p[ 2 ] ], [ r[ 0 ] - p[ 0 ], r[ 1 ] - p[ 1 ], r[ 2 ] - p[ 2 ] ] ), l = Math.hypot( ...m ) || 1, g = m[ 0 ] * ( faces[ 0 ] - p[ 0 ] ) + m[ 1 ] * ( faces[ 1 ] - p[ 1 ] ) + m[ 2 ] * ( faces[ 2 ] - p[ 2 ] ) < 0 ? - 1 : 1; return m.map( ( w ) => g * w / l ) as Vec; };
 		// (told from left to right as one sees it: the patch may run the other way)
 		const p = patch( 0.5, 0.3 ), q = patch( 0.5 + e, 0.3 ), r = patch( 0.5, 0.3 + e ), m = cross( [ q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ], q[ 2 ] - p[ 2 ] ], [ r[ 0 ] - p[ 0 ], r[ 1 ] - p[ 1 ], r[ 2 ] - p[ 2 ] ] ), o = normal( 0.5, 0.3 ), hand = m[ 0 ] * o[ 0 ] + m[ 1 ] * o[ 1 ] + m[ 2 ] * o[ 2 ] > 0 ? 1 : - 1;
-		s.place( s.kind( name, [ flat ? 1 : 0, keyed( [ own.corners, own.rise, own.as, own.arch ?? '', k ] ) ], 1, ( mesh, seed ) => { for ( let j = 0; j < nv; j ++ ) for ( let i = 0; i < nu; i ++ ) growInlay( mesh, n, seed + 31 * j + i, { flat, laid: ( x, y, z ) => { const u = 0.5 + hand * ( ( i + 0.5 + x / n.size[ 0 ] ) / nu - 0.5 ), v = ( j + 0.5 + y / n.size[ 1 ] ) / nv, a = patch( Math.max( 0, Math.min( 1, u ) ), Math.max( 0, Math.min( 1, v ) ) ), b = normal( u, v ); return [ 0, 1, 2 ].map( ( d ) => a[ d ] + b[ d ] * ( z + proud ) ) as Vec; } } ); }, n ), [ c[ 0 ], vault.spring, c[ 1 ] ], X, Y );
+		s.place( s.kind( name, [ flat ? 1 : 0, keyed( [ own.corners, own.rise, own.as, own.arch ?? '', k ] ) ], 1, ( mesh, seed ) => { for ( let j = 0; j < nv; j ++ ) for ( let i = 0; i < nu; i ++ ) growInlay( mesh, n, seed + 31 * j + i, { flat, fine: 0.25, laid: ( x, y, z ) => { const u = 0.5 + hand * ( ( i + 0.5 + x / n.size[ 0 ] ) / nu - 0.5 ), v = ( j + 0.5 + y / n.size[ 1 ] ) / nv, a = patch( Math.max( 0, Math.min( 1, u ) ), Math.max( 0, Math.min( 1, v ) ) ), b = normal( u, v ); return [ 0, 1, 2 ].map( ( d ) => a[ d ] + b[ d ] * ( z + proud ) ) as Vec; } } ); }, n ), [ c[ 0 ], vault.spring, c[ 1 ] ], X, Y );
 
 	} );
 

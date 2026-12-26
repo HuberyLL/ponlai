@@ -38,7 +38,7 @@ export function marketStreet( { n = 6, bay = 5, wide = 4.8, spring = 3.4, rise =
 export function windTower( { wide = 3.6, deep = 2.6, foot = 0, high = 9, vents = 4.2, blade = 0.62, sides }: { wide?: number; deep?: number; foot?: number; high?: number; vents?: number; blade?: number; sides?: number } = {} ): Skeleton {
 
 	const on = sides ? ringed( sides, wide / 2 ) : box( wide, deep ), long = ( i: number ) => { const a = on[ i ], b = on[ ( i + 1 ) % on.length ]; return Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ); }, slots = on.map( ( _, i ) => { const l = long( i ), n = Math.max( 2, Math.round( l / blade ) ); return [ { ...opens( 'slot', bayed( n, l - 0.3, 0.15 ), ( l - 0.3 ) / n - 0.17, 0.35, vents - 0.75 ), ring: 0.1 } ]; } );
-	return carried( { on, of: 'shaft', thick: 0.42, storeys: [ { high, bands: [ { of: 'string', at: high - 0.5 } ] }, { high: vents, of: 'vents', thick: 0.3, opens: slots }, { high: 0.45, of: 'crown', out: 0.1, thick: 0.42 } ], head: undefined }, foot );
+	return carried( { on, of: 'shaft', thick: 0.42, storeys: [ { high, bands: [ { of: 'string', at: high - 0.5 } ] }, { high: vents, of: 'vents', thick: 0.3, opens: slots, bands: [ { of: 'string', at: vents - 0.12 } ] }, { high: 0.45, of: 'crown', out: 0.1, thick: 0.42 } ], head: undefined }, foot );
 
 }
 /** A house round a court: a great open room with an arch at one end and the wind tower behind it, rooms with tall doors along the sides, a pool, a wall to the street. */
