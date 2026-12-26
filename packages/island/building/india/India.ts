@@ -4,10 +4,11 @@
 //
 // A temple stands along x, its entrance toward + x, and is seen from the south ( + z ). Everything else has its
 // front toward + z.
-import { type Corner, type Pile, type Skeleton, type SteppedPlan, type StoreyPiece, bones, fourfold, pileHigh, piled, tapered, together } from '../../../render/building.ts';
-import { about, mass } from '../ancient/Shapes.ts';
+import { type Corner, type Pile, type Point, type Skeleton, type SteppedPlan, type StoreyLayer, type StoreyPiece, bones, carried, fourfold, moved, pileHigh, piled, steppedRing, tapered, together } from '../../../render/building.ts';
+import { about, crowned, flight, mass, oblong } from '../ancient/Shapes.ts';
+import { arched, basin, domed, paved, portal, slender } from '../desert/Planning.ts';
 import { SPIRE_CURVE } from './Copies.ts';
-import { coursed, put, spread } from './Shapes.ts';
+import { along, coursed, domeRings, ngon, put, round, spread } from './Shapes.ts';
 
 // ---- the north
 /** The foot of a temple and its wall: a stack of mouldings with rows of beasts between them, then three rows of figures. */
@@ -81,4 +82,160 @@ function balconied( [ x, z ]: Corner, side: number, wide: number, y: number ): S
 	);
 
 }
-export type { StoreyPiece };
+
+// ---- the south
+/** The foot and the two storeys of a wall under a southern tower: a high plinth, pillars that stand half out of the wall, a figure in a niche between them, a cornice like a wave. */
+const southWall = ( plinth: number, storeys: readonly number[] ): { high: number; layers: StoreyLayer[] } => coursed( [ [ 'mass', 'plinth', plinth, { beside: true, set: - 0.35 } ], [ 'band', 'slab', 0.2 * plinth, { set: - 0.75 } ], [ 'band', 'lotus', 0.16 * plinth, { set: - 0.6 } ], [ 'band', 'roll', 0.22 * plinth, { set: - 0.5 } ], [ 'band', 'groove', 0.08 * plinth, { set: - 0.35 } ], [ 'band', 'lion row', 0.2 * plinth, { set: - 0.32 } ], [ 'band', 'slab', 0.14 * plinth, { set: - 0.45 } ], ...storeys.flatMap( ( h ) => [ [ 'mass', 'wall', h, { beside: true } ], [ 'band', 'pilasters', 0.74 * h, { set: - 0.02 } ], [ 'band', 'wave', 0.26 * h ] ] as const ) ] );
+export interface SouthTower { half: number; plinth: number; storeys: readonly number[]; tower: { count: number; high: number; curve: readonly Point[] }; head: number; /** the halls before it: how far from the middle, half as long and half as wide, how high */ halls: ReadonlyArray<{ x: number; half: Corner; plinth: number; storeys: readonly number[] }> }
+/** What stands on each storey of a southern tower: a small dome at the corners, long roofs in the middle of the sides, niches between. */
+const shrines = ( { size, mid, last, wide = 1.55 }: { size: number; mid: number; last: number; wide?: number } ): StoreyPiece[] => [ { of: 'corner shrine', step: 0, at: 0.6, set: 0.62 * size, wide: 40, size: 1.12 * size }, { of: 'niche shrine', step: 1, at: 0.6, set: 0.24 * size, wide: wide * size, size: 1.12 * size, storeys: [ 0, last ] }, { of: 'long shrine', step: mid, at: 0.6, set: 0.36 * size, size } ];
+/** A tower of the south over a shrine, the entrance toward + x. */
+export function southTower( { half, plinth, storeys, tower: { count, high, curve }, head, halls }: SouthTower ): Skeleton {
+
+	const plan: SteppedPlan = { half: [ half, half ], steps: [ [ 0.74, 0.5 ], [ 0.3, 1.1 ] ] }, foot = southWall( plinth, storeys ), upper: SteppedPlan = { half: [ 0.95 * half, 0.95 * half ], steps: [ [ 0.76, 0.35 ], [ 0.26, 0.85 ] ] }, { widths, high: each } = tapered( count, high, curve ), S = 0.44 * each, pile: Pile = { plan: upper, foot: foot.high, widths, high: each, layers: coursed( [ [ 'mass', 'storey', 0.42 * each, { set: 0.75, beside: true } ], [ 'band', 'pilasters', 0.42 * each, { set: 0.72 } ], [ 'mass', 'storey', 0.18 * each, { set: 0.2, beside: true } ], [ 'band', 'wave', 0.18 * each, { set: 0.25 } ], [ 'mass', 'storey', 0.4 * each, { set: 1 } ] ] ).layers, pieces: shrines( { size: S, mid: 2, last: count - 1 } ) };
+	// ( every corner has one shrine: the edges at a corner are two, one of each side )
+	const body = piled( pile ), corners = body.corbels.filter( ( c ) => c.of === 'corner shrine' );
+	corners.forEach( ( c, k ) => { const w = widths[ k ], d = ( 0.95 * half - 0.62 * S ) * w; c.places = ( [ [ - 1, 1 ], [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ] ] as const ).map( ( [ x, z ] ) => ( { ...c.places[ 0 ], at: [ x * d, c.places[ 0 ].at[ 1 ], z * d ] } ) ); } );
+	const top = foot.high + pileHigh( pile ), last = widths[ count - 1 ] * 0.95 * half;
+	return together(
+		piled( { plan, foot: 0, widths: [ 1 ], ...foot, pieces: niches( plinth, storeys, foot.high ) } ), body, bones( { corbels: [ put( 'south head', [ [ 0, top - 0.3, 0 ] ], 0, head ), fourfold( 'resting bull', [ 0.86 * last, 0.86 * last ], top - 0.2, 0.42 * head, { turned: true } ) ] } ),
+		...halls.map( ( { x, half: h, plinth: p, storeys: all } ) => { const wall = southWall( p, all ); return together( piled( { plan: { half: h, steps: [ [ 0.7, 0.4 ] ] }, at: [ x, 0 ], foot: 0, widths: [ 1 ], ...wall, pieces: niches( p, all, wall.high ) } ), piled( { plan: { half: [ h[ 0 ] - 0.4, h[ 1 ] - 0.4 ], steps: [ [ 0.7, 0.4 ] ] }, at: [ x, 0 ], foot: wall.high, widths: [ 1 ], high: 1.3, layers: [ { as: 'mass', of: 'storey', high: 1, set: 0.6 } ], pieces: [ { of: 'long shrine', step: 0, at: 0, set: 0.2, wide: 2.6, size: 0.8 }, { of: 'long shrine', step: 1, at: 0, set: 0.2, wide: 2.6, size: 0.8 } ] } ) ); } ),
+	);
+
+}
+/** Niches with a figure in each, on every storey of such a wall. */
+const niches = ( plinth: number, storeys: readonly number[], all: number ): StoreyPiece[] => { let y = plinth; return storeys.flatMap( ( h ): StoreyPiece[] => { const at = y / all; y += h; return [ { of: 'niche', step: 1, at, set: 0.02, wide: 3.2, size: 0.72 * h / 2.6 }, { of: 'niche', step: 2, at, set: 0.02, size: 0.78 * h / 2.6 }, { of: 'niche', step: 0, at, set: 0.02, wide: 3.4, size: 0.66 * h / 2.6 } ]; } ); };
+
+export interface GateTower { half: Corner; plinth: number; storeys: readonly number[]; tower: { count: number; high: number; curve: readonly Point[] }; door: readonly [ wide: number, high: number ]; head: number }
+/** A gate of the south: a base of stone with a passage, and over it storey on storey crowded with painted figures under a long round roof. */
+export function gateTower( { half: [ hx, hz ], plinth, storeys, tower: { count, high, curve }, door: [ dw, dh ], head }: GateTower ): Skeleton {
+
+	const deep = 6, plan: SteppedPlan = { half: [ hx, hz ], steps: [ [ 0.66, 0.6 ], [ 0.32, 1.2 ], [ dw / 2 / hx, - deep, [ 0, 2 ] ] ] }, foot = southWall( plinth, storeys ), front = hz + 1.2, upper: SteppedPlan = { half: [ 0.95 * hx, 0.92 * hz ], steps: [ [ 0.74, 0.45 ], [ 0.2, 1 ] ] }, { widths, high: each } = tapered( count, high, curve ), S = 0.4 * each;
+	const pile: Pile = { plan: upper, foot: foot.high, widths, high: each, layers: coursed( [ [ 'mass', 'painted wall', 0.52 * each, { set: 0.9, beside: true } ], [ 'band', 'crowd', 0.44 * each, { set: 0.86 } ], [ 'band', 'painted line', 0.08 * each, { set: 0.6 } ], [ 'mass', 'painted wall', 0.14 * each, { set: 0.35, beside: true } ], [ 'band', 'painted wave', 0.14 * each, { set: 0.35 } ], [ 'mass', 'painted wall', 0.34 * each, { set: 1.1, beside: true } ], [ 'band', 'low crowd', 0.3 * each, { set: 0.5 } ] ] ).layers, pieces: [ { of: 'painted niche', step: 2, at: 0, set: 0.75, size: 0.62 * each / 1.2 }, { of: 'painted guard', step: 1, at: 0, set: 0.5, wide: 3.6, size: 0.62 * each }, { of: 'painted shrine', step: 1, at: 0.66, set: 0.7, wide: 3.1, size: S }, { of: 'painted roof', step: 2, at: 0.66, set: 0.85, size: 0.92 * S }, { of: 'painted shrine', step: 0, at: 0.66, set: 0.7, wide: 2.8, size: S } ] };
+	const top = foot.high + pileHigh( pile ), over = ( e: number, y: number, high: number, out: number, wide = dw / 2 + 0.05 ) => mass( 'jamb', oblong( - wide, wide, Math.min( e * ( hz - deep ), e * ( front + out ) ), Math.max( e * ( hz - deep ), e * ( front + out ) ) ), y, high );
+	return together( piled( { plan, foot: 0, widths: [ 1 ], ...foot, pieces: niches( plinth, storeys, foot.high ).map( ( p ) => p.step === 2 ? { ...p, sides: [ 1, 3 ] } : p ) } ), piled( pile ), bones( { grounds: [ mass( 'dark', oblong( - dw / 2, dw / 2, deep - hz - 0.1, hz - deep + 0.1 ), 0, dh ), ...[ 1, - 1 ].flatMap( ( e ) => [ over( e, dh, foot.high - dh, 0.02 ), over( e, dh, 0.8, 0.5, dw / 2 + 0.9 ), ...[ - 1, 1 ].map( ( d ) => mass( 'jamb', about( 0.7, 0.9, d * ( dw / 2 + 0.35 ), e * ( front + 0.2 ) ), 0, dh ) ) ] ) ], corbels: [ put( 'gate head', [ [ 0, top - 0.2, 0 ] ], 0, head ) ] } ) );
+
+}
+
+// ---- the mound
+export interface Mound { dome: { radius: number; high: number }; terrace: { radius: number; high: number }; rail: { radius: number; high: number }; gate: { out: number; high: number } }
+/** A mound of cut stone with a walk round it, a rail of posts and lens-shaped bars, four gates. */
+export function mound( { dome, terrace, rail, gate }: Mound ): Skeleton {
+
+	const R = dome.radius, H = dome.high, y = terrace.high, line: Point[] = [ [ y - 0.4, R ], [ y + 0.12 * H, 1.005 * R ], [ y + 0.28 * H, 0.985 * R ], [ y + 0.44 * H, 0.93 * R ], [ y + 0.6 * H, 0.835 * R ], [ y + 0.74 * H, 0.71 * R ], [ y + 0.86 * H, 0.55 * R ], [ y + 0.94 * H, 0.4 * R ], [ y + H, 0.2 * R ] ], bay = 1.16 * rail.high / 3.2, top = y + H - 0.15, gap = 2.15 * gate.high / 10;
+	const railed = ( radius: number, foot: number, size: number, open = 0 ) => { const n = Math.round( 2 * Math.PI * radius / ( bay * size ) ), away = ( a: number ) => { const q = ( ( a + Math.PI / 4 ) % ( Math.PI / 2 ) ) - Math.PI / 4; return Math.abs( q ) * radius < open; }, ring = ngon( 96, radius ), coping = ring.map( ( p, i ) => [ p, ring[ ( i + 1 ) % 96 ] ] as const ).filter( ( [ a, b ] ) => ! away( ( Math.atan2( a[ 0 ] + b[ 0 ], a[ 1 ] + b[ 1 ] ) + 2 * Math.PI ) % ( 2 * Math.PI ) ) ); return bones( { corbels: [ round( 'rail bay', n, radius, foot, size * rail.high / 3.2, { skip: open ? away : undefined } ) ], bands: [ { of: 'coping', at: 0, size: 0.55 * size * rail.high / 3.2, on: coping.map( ( [ a, b ] ) => ( { from: [ a[ 0 ], foot + 2.72 * size * rail.high / 3.2, a[ 1 ] ], to: [ b[ 0 ], foot + 2.72 * size * rail.high / 3.2, b[ 1 ] ], thick: 0, head: [ [ 0, 1 ] ] } ) ) } ] } ); };
+	const stairs = [ - 1, 1 ].map( ( e ) => ( { of: 'stair', from: [ e * 10.5, 0, terrace.radius + 1.05 ] as const, to: [ e * 1.6, y, terrace.radius + 1.05 ] as const, wide: 2, count: Math.round( y / 0.22 ), open: false } ) );
+	return together(
+		bones( { grounds: [ mass( 'terrace', ngon( 48, terrace.radius ), 0, y, 0.7 ), mass( 'terrace', oblong( - 1.8, 1.8, terrace.radius - 1.4, terrace.radius + 2.1 ), 0, y ), mass( 'box', about( 4.6, 4.6 ), top - 0.5, 1.5 ) ], flights: stairs.map( ( f ) => ( { ...f, from: [ ...f.from ], to: [ ...f.to ] } ) ), corbels: [ put( 'umbrellas', [ [ 0, top + 0.9, 0 ] ], 0, 1 ) ] } ),
+		domeRings( 'dome', line, 64, 0.72 ), railed( rail.radius, 0, 1, gap ), railed( terrace.radius - 0.5, y, 0.36, 2 ),
+		...[ 0, 1, 2, 3 ].map( ( k ): Skeleton => { const half = 2.75, foot = top - 0.1, side = [ [ - half, half ], [ half, half ], [ half, - half ], [ - half, - half ] ] as const, [ a, b ] = [ side[ k ], side[ ( k + 1 ) % 4 ] ]; return bones( { bands: [ along( 'coping', [ a, b ], foot + 1.16, 0.24 ) ], corbels: [ put( 'rail bay', spread( 6, 0.08, 0.92 ).map( ( t ) => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, foot, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t ] as const ), k, 0.43 ) ] } ); } ),
+		...[ 0, 1, 2, 3 ].map( ( k ) => moved( railGate( gate.high, gap ), [ [ 0, 0, 1 ], [ 1, 0, 0 ], [ 0, 0, - 1 ], [ - 1, 0, 0 ] ][ k ].map( ( v ) => v * ( rail.radius + gate.out ) ) as [ number, number, number ], k * Math.PI / 2 ) ),
+		...[ 0, 1, 2, 3 ].map( ( k ) => moved( bones( { corbels: [ ...[ - 1, 1 ].map( ( e ) => put( 'rail bay', spread( 3, 0.2, gate.out - 0.6 ).map( ( z ) => [ e * ( gap + 0.4 ), 0, - z ] as const ), 1, rail.high / 3.2 ) ) ], bands: [ - 1, 1 ].map( ( e ) => along( 'coping', [ [ e * ( gap + 0.4 ), 0 ], [ e * ( gap + 0.4 ), - gate.out ] ], 2.72 * rail.high / 3.2, 0.55 * rail.high / 3.2 ) ) } ), [ [ 0, 0, 1 ], [ 1, 0, 0 ], [ 0, 0, - 1 ], [ - 1, 0, 0 ] ][ k ].map( ( v ) => v * ( rail.radius + gate.out ) ) as [ number, number, number ], k * Math.PI / 2 ) ),
+	);
+
+}
+/** A gate before such a rail: two square pillars with elephants on them, three beams that bow and end in coils, people on every face. */
+function railGate( high: number, half: number ): Skeleton {
+
+	const u = high / 10, p = 0.42 * u, foot = 4.3 * u, beams = [ 5.75, 7.05, 8.3 ].map( ( y ) => y * u ), wide = half + 1.05 * u, faces = ( z: number ) => ( z > 0 ? 0 : 2 );
+	return bones( {
+		grounds: [ - 1, 1 ].map( ( e ) => mass( 'gate pillar', about( 2 * p, 2 * p, e * half ), 0, foot ) ),
+		corbels: [ put( 'gate elephants', [ - 1, 1 ].map( ( e ) => [ e * half, foot, 0 ] as const ), 0, u ), put( 'gate beam', beams.map( ( y ) => [ 0, y, 0 ] as const ), 0, wide / 3.2 ), ...beams.slice( 0, 2 ).map( ( y ) => put( 'gate post', spread( 5, - half, half ).map( ( x ) => [ x, y + 0.66 * u, 0 ] as const ), 0, 0.64 * u ) ), put( 'gate woman', [ [ half + p + 0.12 * u, foot + 0.05 * u, 0.12 ] ], 0, 1.4 * u ), put( 'gate woman', [ [ - half - p - 0.12 * u, foot + 0.05 * u, - 0.12 ] ], 2, 1.4 * u ), put( 'gate wheel', [ [ 0, beams[ 2 ] + 0.68 * u, 0 ] ], 0, u ), put( 'gate shield', [ - 1, 1 ].map( ( e ) => [ e * half, beams[ 2 ] + 0.68 * u, 0 ] as const ), 0, u ), ...[ - 1, 1 ].flatMap( ( s ) => beams.slice( 0, 2 ).map( ( y ) => put( 'gate rider', [ - 0.5, 0.5 ].map( ( x ) => [ x * half, y + 0.68 * u, s * 0.02 ] as const ), faces( s ), 0.6 * u ) ) ) ],
+		bands: [ 1, - 1 ].flatMap( ( s ) => [ ...[ - 1, 1 ].flatMap( ( e ) => [ 0.7, 1.55, 2.4, 3.25 ].flatMap( ( y ) => [ along( 'gate folk', s > 0 ? [ [ e * half - p, p ], [ e * half + p, p ] ] : [ [ e * half + p, - p ], [ e * half - p, - p ] ], y * u, 0.72 * u ), along( 'gate line', s > 0 ? [ [ e * half - p, p ], [ e * half + p, p ] ] : [ [ e * half + p, - p ], [ e * half - p, - p ] ], ( y - 0.1 ) * u, 0.09 * u ) ] ) ), ...beams.map( ( y ) => along( 'gate folk', s > 0 ? [ [ - wide * 0.7, 0.24 * u ], [ wide * 0.7, 0.24 * u ] ] : [ [ wide * 0.7, - 0.24 * u ], [ - wide * 0.7, - 0.24 * u ] ], y + 0.1 * u, 0.46 * u ) ) ] ),
+	} );
+
+}
+
+// ---- the tomb
+export interface Tomb { plinth: readonly [ side: number, high: number ]; body: { side: number; cut: number; high: number }; portal: { wide: number; high: number; half: number; spring: number; rise: number }; dome: { radius: number; drum: number; high: number; tip: number }; small: { out: number; radius: number }; tower: { high: number; radius: number }; pool?: readonly [ wide: number, long: number, away: number ] }
+/** A tomb of white marble: a square with its corners cut off, a great niche in each side and two storeys of small ones beside them, a dome that swells, four small ones, four slender towers at the corners of its plinth. */
+export function tomb( { plinth: [ P, ph ], body: { side, cut, high }, portal: gate, dome, small, tower, pool }: Tomb ): Skeleton {
+
+	const h = side / 2, c = h - cut, on: Corner[] = [ [ - c, h ], [ c, h ], [ h, c ], [ h, - c ], [ c, - h ], [ - c, - h ], [ - h, - c ], [ - h, c ] ], long = 2 * c, wing = ( long - gate.wide ) / 2, slant = cut * Math.SQRT2, w = 0.56 * wing, storey = high / 2 - 0.5, niche = ( at: readonly number[], y: number, wide: number ) => arched( 'alcove', at, wide, y, storey - 1.2 - 0.62 * wide, 0.62 * wide, 'tudor', { ring: 0.3 } ), row = ( at: readonly number[], wide: number ) => [ niche( at, 0.5, wide ), niche( at, storey + 1, wide ) ], front = row( [ wing / 2, long - wing / 2 ], w ), corner = row( [ slant / 2 ], Math.min( w, 0.56 * slant ) );
+	const face = portal( { wide: gate.wide, high: gate.high, thick: 1.2, half: gate.half, spring: gate.spring, rise: gate.rise, deep: 5.4, comb: null, square: 0.5, bands: [ [ 'plain band', 0.6 ], [ 'script band', 1.5 ], [ 'plain band', 0.4 ] ], dado: 1.7, opens: [ arched( 'alcove', gate.half, 5, 0.1, 5.4, 3.1 ), arched( 'screen', gate.half, 4.4, 11.2, 3.4, 2.6 ) ], sides: [ arched( 'alcove', 2.2, 2.2, 0.1, 5.2, 1.4 ) ], inner: 0.8, crown: null } ), top = ph + high, p = P / 2 - 3;
+	const chattri = ( x: number, z: number, y: number, r: number ) => together( bones( { corbels: [ put( 'kiosk', [ [ x, y, z ] ], 0, r ) ] } ), domed( { at: [ x, z ], foot: y + 1.86 * r, radius: 0.94 * r, drum: 0.16 * r, high: 1.2 * r, of: 'small dome', tip: 0.75 * r, thick: 0.3 } ) );
+	return together(
+		bones( { grounds: [ mass( 'plinth', about( P, P ), 0, ph ) ], bands: [ crowned( mass( 'plinth', about( P, P ), 0, ph ), 'slab', 0.5, ph - 0.5 ) ] } ), moved( carried( { on, of: 'marble wall', thick: 2, storeys: [ { high, opens: [ front, corner, front, corner, front, corner, front, corner ] } ] } ), [ 0, ph, 0 ] ), bones( { bands: [ along( 'slab', on, top - 0.1, 0.5, true ), along( 'slab', on, ph + high / 2 + 0.1, 0.35, true ) ], floors: [ { as: 'roof', of: 'roof', corners: on.map( ( q ) => [ 0.98 * q[ 0 ], 0.98 * q[ 1 ] ] as const ), holes: [], top: top - 0.1, thick: 0.3, way: [ 1, 0, 0 ] } ] } ),
+		...[ 0, 1, 2, 3 ].map( ( k ) => { const a = k * Math.PI / 2, x = Math.sin( a ), z = Math.cos( a ), d = h + 0.9; return together( moved( face, [ x * d, ph, z * d ], a ), moved( bones( { corbels: [ put( 'pinnacle', [ - 1, 1 ].map( ( e ) => [ e * ( gate.wide / 2 + 0.05 ), 0, 0 ] as const ), 0, ( gate.high + 2.6 ) / 10 ), put( 'small pinnacle', [ - 1, 1 ].map( ( e ) => [ e * c, 0, - 0.9 ] as const ), 0, ( high + 2.2 ) / 10 ) ] } ), [ x * d, ph, z * d ], a ) ); } ),
+		domed( { at: [ 0, 0 ], foot: top - 0.1, radius: dome.radius, drum: dome.drum, high: dome.high, of: 'great dome', tip: dome.tip, belts: [ [ 'flower band', 0.76, 0.98 ] ], thick: 1 } ), ...[ [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ], [ - 1, 1 ] ].map( ( [ x, z ] ) => chattri( x * small.out, z * small.out, top, small.radius ) ),
+		...[ [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ], [ - 1, 1 ] ].map( ( [ x, z ] ) => { const at: Corner = [ x * p, z * p ], r = tower.radius, H = tower.high - ph - 5.5; return together( bones( { grounds: [ mass( 'plinth', ngon( 8, 1.55 * r, at ), 0, ph + 0.9 ) ] } ), slender( { at, foot: ph + 0.9, tip: 0, stages: [ [ r, 0.37 ], [ 0.9 * r, 0.33 ], [ 0.8 * r, 0.3 ] ].map( ( [ q, t ] ) => ( { radius: q, high: t * H, of: 'marble shaft', balcony: { out: 0.85, high: 1.1, rail: 0.9, cells: 14, tiers: 2 } } ) ), cap: { as: 'none', high: 0 } } ), chattri( at[ 0 ], at[ 1 ], ph + 1 + H, 0.88 * r ) ); } ),
+		...pool ? [ basin( pool[ 0 ], pool[ 1 ], [ 0, P / 2 + pool[ 2 ] + pool[ 1 ] / 2 ] ), paved( P + 10, pool[ 2 ] + pool[ 1 ] + 10, [ 0, P / 2 + ( pool[ 2 ] + pool[ 1 ] ) / 2 ], 0.02 ) ] : [],
+	);
+
+}
+
+// ---- the front of windows
+export interface WindowFront { bay: number; /** from below: how many bays, how high */ rows: ReadonlyArray<readonly [ bays: number, high: number ]>; deep: number; wing: readonly [ long: number, high: number ] }
+/** A front that is nothing but windows: rows of bays that stand out, each with three pierced screens and a small round roof, fewer in every row. */
+export function windowFront( { bay, rows, deep, wing: [ wl, wh ] }: WindowFront ): Skeleton {
+
+	const grounds: Skeleton[ 'grounds' ] = [], corbels: Skeleton[ 'corbels' ] = [], bands: Skeleton[ 'bands' ] = [];
+	let y = 0;
+	rows.forEach( ( [ n, high ], k ) => {
+
+		const wide = n * bay, back = - 0.28 * k, own = mass( 'rose wall', oblong( - wide / 2, wide / 2, - deep, back ), y, high ), at = Array.from( { length: n }, ( _, i ) => ( i - ( n - 1 ) / 2 ) * bay );
+		grounds.push( own );
+		if ( ! k ) {
+
+			corbels.push( put( 'rose arch', at.filter( ( _, i ) => i % 2 === 1 ).map( ( x ) => [ x, y, back ] as const ), 0, high / 3.4 ), put( 'rose arch lines', at.filter( ( _, i ) => i % 2 === 1 ).map( ( x ) => [ x, y, back ] as const ), 0, high / 3.4 ), put( 'bay foot', at.filter( ( _, i ) => i % 2 === 0 ).map( ( x ) => [ x, y, back ] as const ), 0, high / 3.4 ), put( 'bay foot lines', at.filter( ( _, i ) => i % 2 === 0 ).map( ( x ) => [ x, y, back ] as const ), 0, high / 3.4 ) );
+
+		} else {
+
+			const great = at.filter( ( _, i ) => i % 2 === 0 ), small = at.filter( ( _, i ) => i % 2 === 1 );
+			for ( const part of [ 'bay', 'bay lines', 'bay screens' ] ) corbels.push( put( part, great.map( ( x ) => [ x, y, back ] as const ), 0, high / 3 ), put( `small ${ part }`, small.map( ( x ) => [ x, y, back ] as const ), 0, high / 3 ) );
+
+		}
+		bands.push( along( 'white line', [ [ - wide / 2, back ], [ wide / 2, back ] ], y + high - 0.2, 0.2 ) );
+		const next = rows[ k + 1 ]?.[ 0 ] ?? 0, ends = at.filter( ( x ) => Math.abs( x ) > next * bay / 2 );
+		corbels.push( put( 'gold tip', ends.map( ( x ) => [ x, y + high + 0.29 * bay, back - 0.3 ] as const ), 0, 0.8 ), put( 'round crest', ends.map( ( x ) => [ x, y + high, back - 0.3 ] as const ), 0, 0.96 * bay ) );
+		y += high;
+
+	} );
+	const low = rows[ 0 ][ 0 ] * bay / 2;
+	for ( const e of [ - 1, 1 ] ) { const [ a, b ] = e < 0 ? [ - low - wl, - low ] : [ low, low + wl ]; grounds.push( mass( 'rose wall', oblong( a, b, - deep, - 0.9 ), 0, wh ) ); bands.push( along( 'white line', [ [ a, - 0.9 ], [ b, - 0.9 ] ], wh - 0.2, 0.3 ), along( 'white line', [ [ a, - 0.9 ], [ b, - 0.9 ] ], 0.5 * wh, 0.25 ) ); corbels.push( ...[ 0.1, 0.56 ].flatMap( ( t ) => [ 'rose window', 'rose window lines', 'rose window screens' ].map( ( of ) => put( of, spread( Math.round( wl / 2.4 ), a + 1.4, b - 1.4 ).map( ( x ) => [ x, t * wh, - 0.9 ] as const ), 0, 1 ) ) ) ); }
+	return bones( { grounds, corbels, bands } );
+
+}
+
+// ---- the well
+export interface StepWell { /** half the well's breadth at its rim, at its floor, how many terraces, how high each */ rim: number; floor: number; terraces: number; high: number; /** how far apart the flights stand */ flight: number; gallery: number }
+/** A well as wide as a square: on three sides terrace under terrace, hundreds of small stairs in pairs down each; on the fourth rooms with balconies over one another. Its floor is at 0. */
+export function stepWell( { rim, floor, terraces: n, high: h, flight: w, gallery }: StepWell ): Skeleton {
+
+	const grounds: Skeleton[ 'grounds' ] = [], corbels: Skeleton[ 'corbels' ] = [], bands: Skeleton[ 'bands' ] = [], far = rim + 6, at = ( k: number ) => floor + ( rim - floor ) * k / n, top = n * h;
+	for ( let k = 0; k < n; k ++ ) {
+
+		const r = at( k ), y = k * h, count = Math.floor( 2 * r / w );
+		// ( each terrace goes back under the next ones; only the side toward the well is seen )
+		grounds.push( { ...mass( 'well wall', oblong( - far, - r, - far, far ), y, h ), seen: [ 1 ] }, { ...mass( 'well wall', oblong( r, far, - far, far ), y, h ), seen: [ 3 ] }, { ...mass( 'well wall', oblong( - r, r, - far, - r ), y, h ), seen: [ 0 ] } );
+		const row = ( side: number ) => put( 'well stairs', Array.from( { length: count }, ( _, i ) => { const u = ( i - ( count - 1 ) / 2 ) * w; return side === 0 ? [ u, y, - r ] as const : side === 1 ? [ - r, y, - u ] as const : [ r, y, u ] as const; } ), side, h / 1.5 );
+		corbels.push( row( 0 ), row( 1 ), row( 3 ) );
+
+	}
+	// the walk round the rim with its roof on pillars, on the three sides
+	const arcade = ( line: readonly Corner[], side: number ) => { const [ a, b ] = line, l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), m = Math.round( l / 2.3 ); corbels.push( put( 'well pillar', spread( m + 1, 0, 1 ).map( ( t ) => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, top, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t ] as const ), side, gallery / 3 ) ); bands.push( along( 'well eave', line, top + gallery, 0.7 ) ); }, g = rim + 1.2, G = far - 0.4, roof = ( c: Corner[] ) => grounds.push( mass( 'well roof', c, top + gallery, 0.9 ), mass( 'well roof', c, top + gallery + 0.9, 0.25 ) );
+	arcade( [ [ - g, - g ], [ g, - g ] ], 0 ); arcade( [ [ - g, g ], [ - g, - g ] ], 1 ); arcade( [ [ g, - g ], [ g, g ] ], 3 );
+	roof( oblong( - G, G, - G, - g + 0.3 ) ); roof( oblong( - G, - g + 0.3, - g + 0.3, G ) ); roof( oblong( g - 0.3, G, - g + 0.3, G ) );
+	grounds.push( mass( 'well back', oblong( - G, G, - G - 0.5, - G ), top, gallery ), mass( 'well back', oblong( - G - 0.5, - G, - G, G ), top, gallery ), mass( 'well back', oblong( G, G + 0.5, - G, G ), top, gallery ) );
+	// the fourth side: storeys of rooms behind pillars, two towers with balconies, the water before them
+	const x = 0.6 * rim, tiers = [ [ 0, 0.3, floor + 0.2 ], [ 0.3, 0.52, floor + 3 ], [ 0.52, 0.76, floor + 5.5 ], [ 0.76, 1.12, floor + 7.5 ] ];
+	for ( const [ a, b, z ] of tiers ) { const y0 = a * top, H = ( b - a ) * top; grounds.push( mass( 'well room', oblong( - x, x, z, far ), y0, 0.3 * H ), mass( 'shade', oblong( - x + 0.6, x - 0.6, z + 1.6, far ), y0 + 0.3 * H, 0.52 * H ), mass( 'well room', oblong( - x, x, z, far ), y0 + 0.82 * H, 0.18 * H ), ...[ - 1, 1 ].map( ( e ) => mass( 'well room', about( 3.4, 3, e * ( x - 1.5 ), z + 0.4 ), y0, H ) ) ); corbels.push( put( 'well arch', spread( Math.round( 1.4 * x / 2 ), - x + 4, x - 4 ).map( ( u ) => [ u, y0 + 0.3 * H, z + 0.3 ] as const ), 2, 0.52 * H / 2.6 ), put( 'well oriel', [ - 1, 1 ].map( ( e ) => [ e * ( x - 1.5 ), y0 + 0.28 * H, z - 1.1 ] as const ), 2, 0.6 * H / 3 ) ); bands.push( along( 'well eave', [ [ x, z ], [ - x, z ] ], y0 + 0.82 * H, 0.6 ) ); }
+	for ( const e of [ - 1, 1 ] ) for ( let k = 0; k < n; k ++ ) grounds.push( { ...mass( 'well wall', e < 0 ? oblong( - far, - x, at( k ), far ) : oblong( x, far, at( k ), far ), k * h, h ), seen: [ 2 ] } );
+	return together( bones( { grounds, corbels, bands } ), paved( 2 * floor, 2 * floor, [ 0, 0 ], 0.3, 'green water' ) );
+
+}
+
+// ---- the hall of pillars
+export interface PillarHall { /** how many pillars each way, how far apart */ columns: number; apart: number; pillar: number; plinth: number; /** the bays taken out of each corner, one step after another */ steps: number }
+/** An open hall on a carved plinth: pillars of which each is a bundle, or a beast that rears before one; an eave that bends like a wave; a parapet of brick with small shrines. */
+export function pillarHall( { columns: n, apart: a, pillar, plinth, steps }: PillarHall ): Skeleton {
+
+	const h = n * a / 2, own = h - steps * a, plan: SteppedPlan = { half: [ own, own ], steps: Array.from( { length: steps }, ( _, k ) => [ ( own - ( k + 1 ) * a ) / own, ( k + 1 ) * a ] as const ) }, floor = plinth, ring = steppedRing( plan ), inside = ( x: number, z: number ) => { let is = false; ring.forEach( ( [ p, q ], i ) => { const [ u, v ] = ring[ ( i + 1 ) % ring.length ]; if ( q > z !== v > z && x < ( u - p ) * ( z - q ) / ( v - q ) + p ) is = ! is; } ); return is; };
+	const spots = Array.from( { length: n * n }, ( _, i ): Corner => [ ( i % n - ( n - 1 ) / 2 ) * a, ( Math.floor( i / n ) - ( n - 1 ) / 2 ) * a ] ).filter( ( [ x, z ] ) => inside( x, z ) ), edge = spots.map( ( [ x, z ] ): number | null => ! inside( x, z + a ) ? 0 : ! inside( x + a, z ) ? 1 : ! inside( x, z - a ) ? 2 : ! inside( x - a, z ) ? 3 : null ), head = floor + pillar;
+	return together(
+		piled( { plan, foot: 0, widths: [ 1 ], ...coursed( [ [ 'mass', 'plinth', plinth, { beside: true, set: - 0.3 } ], [ 'band', 'slab', 0.2 * plinth, { set: - 0.7 } ], [ 'band', 'horse row', 0.3 * plinth, { set: - 0.32 } ], [ 'band', 'roll', 0.16 * plinth, { set: - 0.35 } ], [ 'band', 'elephant row', 0.22 * plinth, { set: - 0.3 } ], [ 'band', 'slab', 0.12 * plinth, { set: - 0.4 } ] ] ) } ),
+		bones( { corbels: [ ...[ 0, 1, 2, 3 ].flatMap( ( side ) => { const mine = spots.filter( ( _, i ) => edge[ i ] === side ).map( ( [ x, z ] ) => [ x, floor, z ] as const ); return [ put( 'beast pillar', mine.filter( ( _, i ) => i % 2 === 0 ), side, pillar / 3.6 ), put( 'bundle pillar', mine.filter( ( _, i ) => i % 2 === 1 ), side, pillar / 3.6 ) ]; } ), put( 'plain pillar', spots.filter( ( _, i ) => edge[ i ] === null ).map( ( [ x, z ] ) => [ x, floor, z ] as const ), 0, pillar / 3.6 ) ].filter( ( c ) => c.places.length ), flights: [ flight( 'stair', [ 0, floor, h + 0.3 ], [ 0, 1 ], 1.4 * plinth, 0, 0.9 * a, 0.2 ) ], grounds: [ mass( 'cheek', about( 0.8, 2.6, - 0.5 * a - 0.45, h + 1.6 ), 0, 0.9 * plinth ), mass( 'cheek', about( 0.8, 2.6, 0.5 * a + 0.45, h + 1.6 ), 0, 0.9 * plinth ) ] } ),
+		piled( { plan, foot: head, widths: [ 1 ], ...coursed( [ [ 'mass', 'beam', 0.6, { set: 0.35 } ], [ 'mass', 'beam', 0.9, { beside: true, set: 0.35 } ], [ 'band', 'wave eave', 1.05, { set: 0.3 } ], [ 'mass', 'brick', 0.95, { set: 0.7, beside: true } ], [ 'band', 'brick shrines', 1.5, { set: 0.85 } ] ] ) } ),
+	);
+
+}

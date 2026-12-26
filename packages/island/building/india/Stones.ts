@@ -6,8 +6,11 @@
 import type { Block, Carved, Colour, PartMaterial } from '../../../render/building.ts';
 import { ANCIENT_MATERIALS, GRANITE, SANDSTONE, type Quarry } from '../ancient/Stones.ts';
 import { CAST, LEAF_GOLD, METAL } from '../Making.ts';
+import { TRIBE } from '../Tribe.ts';
 
-export const INDIA_MATERIALS: Record<string, PartMaterial> = { ...METAL, ...ANCIENT_MATERIALS };
+/** the hair of the sugar palm: black, brown where the sun has been at it for years */
+const PALM: PartMaterial = { ...TRIBE.materials.blade, ages: [ [ 0.05, 0.044, 0.038 ], [ 0.04, 0.035, 0.03 ], [ 0.032, 0.028, 0.025 ], [ 0.06, 0.048, 0.036 ], [ 0.026, 0.023, 0.021 ], [ 0.015, 0.013, 0.012 ] ], weathering: { ages: 0.2, bleached: [ 0.13, 0.12, 0.105 ], bleach: 0.35, mould: { colour: [ 0.06, 0.07, 0.04 ], share: 0.2, long: 0.12, wide: 0.05 }, soaked: [ 0.45, 0.42, 0.4 ], slick: 0.25, moss: 0.6 } } as PartMaterial;
+export const INDIA_MATERIALS: Record<string, PartMaterial> = { ...METAL, ...ANCIENT_MATERIALS, 'palm hair': PALM };
 type Look = Omit<Carved, 'form'>;
 /** A stone in other colours. `coats`: what has grown or run over it: a colour from one to another, which share of the face it takes, how well it covers, metres long. */
 const stoned = ( { cut, block }: Quarry, beds: readonly Colour[], coats: ReadonlyArray<readonly [ from: Colour, to: Colour, share: number, cover: number, length: number, streak?: number ]> = [], more: Partial<Block> = {} ): Quarry => {

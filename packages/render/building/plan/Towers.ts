@@ -18,20 +18,20 @@ import { ringAt } from './Masses.ts';
 import type { Corner } from './Roof.ts';
 import { type Ground, type Skeleton, bones } from './Skeleton.ts';
 
-/** `half`: from the middle to its corners' sides, metres. `steps`: from so far along the half side on, measured from its middle, the side stands so much further out than at its corner, the outermost step first. */
-export interface SteppedPlan { half: readonly [ x: number, z: number ]; steps?: ReadonlyArray<readonly [ along: number, out: number ]> }
+/** `half`: from the middle to its corners' sides, metres. `steps`: from so far along the half side on, measured from its middle, the side stands so much further out than at its corner, the outermost step first; on these sides only, if said. A step far inward is a passage. */
+export interface SteppedPlan { half: readonly [ x: number, z: number ]; steps?: ReadonlyArray<readonly [ along: number, out: number, sides?: readonly number[] ]> }
 
 /** One edge of such a plan. `step`: 0 at the corners, then inward; `back`: it only joins two steps. */
 export interface SteppedEdge { from: Corner; to: Corner; side: 0 | 1 | 2 | 3; step: number; back: boolean }
 
 /** The plan's edges, the front side first and from left to right, then the right one and so on. */
-export function steppedEdges( { half: [ hx, hz ], steps = [] }: SteppedPlan, size = 1, [ x, z ]: Corner = [ 0, 0 ] ): SteppedEdge[] {
+export function steppedEdges( { half: [ hx, hz ], steps: all = [] }: SteppedPlan, size = 1, [ x, z ]: Corner = [ 0, 0 ] ): SteppedEdge[] {
 
 	const out: SteppedEdge[] = [];
 	for ( let side = 0; side < 4; side ++ ) {
 
 		// ( a side as one stands before it: along to the right, out toward oneself )
-		const [ l, d ] = side % 2 ? [ hz, hx ] : [ hx, hz ], a = - side * Math.PI / 2, c = Math.round( Math.cos( a ) ), s = Math.round( Math.sin( a ) ), put = ( u: number, o: number ): Corner => { const X = u * size, Z = ( d + o ) * size; return [ x + X * c - Z * s, z + X * s + Z * c ]; };
+		const [ l, d ] = side % 2 ? [ hz, hx ] : [ hx, hz ], steps = all.filter( ( [ ,, on ] ) => ! on || on.includes( side ) ), a = - side * Math.PI / 2, c = Math.round( Math.cos( a ) ), s = Math.round( Math.sin( a ) ), put = ( u: number, o: number ): Corner => { const X = u * size, Z = ( d + o ) * size; return [ x + X * c - Z * s, z + X * s + Z * c ]; };
 		const line: Array<[ u: number, o: number, step: number, back: boolean ]> = [ [ - l, 0, 0, false ] ];
 		steps.forEach( ( [ at, by ], k ) => { line.push( [ - at * l, k ? steps[ k - 1 ][ 1 ] : 0, k + 1, true ], [ - at * l, by, k + 1, false ] ); } );
 		for ( let k = steps.length - 1; k >= 0; k -- ) line.push( [ steps[ k ][ 0 ] * l, steps[ k ][ 1 ], k + 1, true ], [ steps[ k ][ 0 ] * l, k ? steps[ k - 1 ][ 1 ] : 0, k, false ] );
