@@ -5,7 +5,7 @@
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<storage, read> specks: array<Speck>;
 
-struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) at: vec2f, @location( 1 ) @interpolate( flat ) sends: vec4f, @location( 2 ) @interpolate( flat ) shape: vec3f }
+struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) at: vec2f, @location( 1 ) @interpolate( flat ) sends: vec4f, @location( 2 ) @interpolate( flat ) shape: vec4f }
 
 /** The lens: half how wide it is open, and what it is set on, metres. */
 const OPEN = 0.004;
@@ -45,8 +45,9 @@ const EDGE = 0.9;
 	let span = spanSeen( eye, normalize( way ), length( way ) );
 	out.clip = vec4f( ( place / half + eye.jitter.xy ) * end.w, end.zw );
 	out.at = at;
-	out.sends = vec4f( s.light * exp( - mist.thick * ( span.y - span.x ) ), s.cover * share );
-	out.shape = vec3f( long, inner, fades );
+	out.sends = vec4f( s.light * exp( - mist.thick * ( span.y - span.x ) ), min( s.cover * share, 1 ) );
+	// (what only shines and turns no light back hides nothing: where such things lie over one another they are brighter)
+	out.shape = vec4f( long, inner, fades, select( 1.0, 0.0, s.white <= 0 ) );
 	return out;
 
 }
@@ -55,6 +56,6 @@ const EDGE = 0.9;
 
 	let off = length( vec2f( max( max( - i.at.x, i.at.x - i.shape.x ), 0 ), i.at.y ) );
 	let shown = 1 - smoothstep( 0.0, 1.0, ( off - i.shape.y ) / i.shape.z );
-	return vec4f( i.sends.rgb, 1 ) * ( i.sends.a * shown );
+	return vec4f( i.sends.rgb, i.shape.w ) * ( i.sends.a * shown );
 
 }

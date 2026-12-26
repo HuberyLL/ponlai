@@ -9,6 +9,8 @@ import common from '../../../packages/render/light/common.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
 import { Airborne, type Drifting, type Open } from './Airborne.ts';
 import { Day } from './Day.ts';
+import { Happens, type Asked } from './Happens.ts';
+import { Movers, type Moved } from './Movers.ts';
 import { Leaffall } from './Leaffall.ts';
 import { Place, type Glowing, type PlaceView, type State, type Wind } from './Place.ts';
 import { Pools } from './Pools.ts';
@@ -36,6 +38,10 @@ export interface Job {
 	weather?: Weathered;
 	/** what drifts in the air; when that is, the wind says */
 	adrift?: Drifting;
+	/** what happens there (Happens.ts) */
+	effects?: Asked[];
+	/** what moves there, and where it is (Movers.ts) */
+	moves?: Moved[];
 	/** frames in the still */
 	frames?: number;
 	/** how many times light goes on from thing to thing; 0: only what comes straight from what shines */
@@ -62,10 +68,11 @@ export interface Clip {
 	/** the weather, but for the second and what a picture says itself */
 	weather?: Weathered;
 	adrift?: Drifting;
+	effects?: Asked[];
 	/** some of the lights, as in `Job` */
 	light?: string;
 	/** the second it is, and the height of the sun and its way, degrees; how far the sky has cleared, 0 to 1; how wet things are, and how thick the mist is, by then */
-	pictures: ( PlaceView & { time: number; sun?: number; way?: number; clears?: number; wet?: number; thick?: number } )[];
+	pictures: ( PlaceView & { time: number; sun?: number; way?: number; clears?: number; wet?: number; thick?: number; moves?: Moved[] } )[];
 	/** the first and the last to be drawn; `before`: how many before them only bring the light there */
 	first?: number;
 	last?: number;
@@ -163,6 +170,14 @@ export async function startWood( address: string ): Promise<void> {
 
 	}
 
+	/** Fetches the fire that is played back, where one is asked for; else the wood's own flame burns. */
+	async function lend( effects: readonly Asked[] = [] ): Promise<void> {
+
+		place.played = effects.some( ( { kind } ) => kind === 'campfire' ) ? await ( fires ??= fetch( `${ address }fires/campfire.bin` ).then( ( r ) => r.arrayBuffer() ) ) : null;
+
+	}
+	let fires: Promise<ArrayBuffer> | null = null;
+
 	let held: { key: string; light: Light; middle: Vec } | null = null;
 
 	/** The light round a view; what stands there and where it is seen from decide whether the last one still serves. */
@@ -196,10 +211,12 @@ export async function startWood( address: string ): Promise<void> {
 
 		const { state = 'gloss', frames = 16, bounces, glossOnly = false, backdrop = false } = job, took: Record<string, number> = {};
 		place.paint( state );
-		light.shine( await shining( job ) );
+		await lend( job.effects );
+		const over = overlays( things, job.adrift, job.effects, job.moves ), time = job.wind?.time ?? job.weather?.time ?? 0;
+		light.shine( over.lit( await shining( job ), time ) );
 		for ( const { name, run } of light.work( { bounces } ) ) took[ name ] = ( took[ name ] ?? 0 ) + await waited( run );
-		const over = overlays( things, job.adrift ), time = job.wind?.time ?? job.weather?.time ?? 0;
 		over.look( place.file.views[ job.view ] );
+		over.move( job.moves );
 		took.frames = 0;
 		for ( let f = 0; f < frames; f ++ ) took.frames += await waited( () => over.frame( light, f, shiftsOf( frames )[ f ], openAt( time, f, frames ), { glossOnly, backdrop } ) );
 		await keep( job, over.sum, frames );
@@ -209,30 +226,36 @@ export async function startWood( address: string ): Promise<void> {
 	}
 
 	/** Adds up a picture's frames: its things lit, and what lies over them. */
-	function overlays( things: Things, adrift?: Drifting ) {
+	function overlays( things: Things, adrift?: Drifting, effects?: readonly Asked[], moves?: readonly Moved[] ) {
 
 		const { width, height } = things, texels = ( label: string ) => kit.buffer( label, width * height * 16, BUFFER.STORAGE | BUFFER.COPY_SRC ), sum = texels( 'sum' ), frame = texels( 'frame' );
-		const pools = place.weather.flooded ? new Pools( kit, place, width, height ) : null, airborne = new Airborne( kit, place, adrift ), leaves = adrift?.leaves ? new Leaffall( kit, place, adrift.leaves ) : undefined, how = [ 0, 1 ].map( ( first ) => kit.uniform( 'how', Uint32Array.of( first, 0, 0, 0 ) ) );
+		const pools = place.weather.flooded ? new Pools( kit, place, width, height ) : null, airborne = new Airborne( kit, place, adrift ), leaves = adrift?.leaves ? new Leaffall( kit, place, adrift.leaves ) : undefined, happens = effects?.length ? new Happens( kit, place, effects ) : undefined, movers = moves?.length ? new Movers( kit, place, moves.map( ( { what } ) => what ) ) : undefined, how = [ 0, 1 ].map( ( first ) => kit.uniform( 'how', Uint32Array.of( first, 0, 0, 0 ) ) );
 		return {
 			sum,
+			/** what shines by a second, the light of what happens with it */
+			lit: ( shining: Shining, time: number ): Shining => happens?.lit( shining, time ) ?? shining,
 			look( view: PlaceView ): void {
 
 				things.look( view );
 				pools?.look( view );
 				airborne.look( view );
 				leaves?.look( view );
+				happens?.look( view );
 
 			},
+			move( moved?: readonly Moved[] ): void { if ( moved ) movers?.move( moved ); },
 			frame( light: Light, turn: number, shift: readonly [ x: number, y: number ], open: Open, { glossOnly = false, backdrop = true } = {} ): void {
 
 				place.weather.turned( turn );
 				pools?.draw( light, turn, shift );
-				things.draw( ...shift, leaves?.at( open.from + open.long / 2 ) );
+				const fallen = leaves?.at( open.from + open.long / 2 ), pieces = happens?.find( light, things, open, movers );
+				things.draw( ...shift, [ fallen, pieces, movers?.now?.copies ].filter( ( list ) => list !== undefined ) );
 				airborne.fly( things, light, turn, open );
 				light.shade( things, frame, { turn, glossOnly, backdrop, over: () => {
 
 					pools?.lay( things, frame, light );
 					airborne.lay( things, frame, light, turn );
+					happens?.lay( light, things, frame, turn );
 
 				} } );
 				if ( ! glossOnly ) things.addFlames( frame, light.mist );
@@ -241,7 +264,7 @@ export async function startWood( address: string ): Promise<void> {
 			},
 			destroy(): void {
 
-				for ( const one of [ sum, frame, pools, airborne, leaves, ...how ] ) one?.destroy();
+				for ( const one of [ sum, frame, pools, airborne, leaves, happens, movers, ...how ] ) one?.destroy();
 
 			},
 		};
@@ -257,24 +280,26 @@ export async function startWood( address: string ): Promise<void> {
 
 	}
 
-	async function play( { name, view, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2 }: Clip ): Promise<Record<string, unknown>> {
+	async function play( { name, view, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, effects, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2 }: Clip ): Promise<Record<string, unknown>> {
 
 		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ] } ), things = new Things( kit, place, width, height ), shifts = shiftsOf( frames ), { middle } = held!;
 		place.weather.set( weather, middle );
-		const over = overlays( things, adrift ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ frames, 0, 0, 0 ] ) );
+		await lend( effects );
+		const over = overlays( things, adrift, effects, pictures[ 0 ].moves ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ frames, 0, 0, 0 ] ) );
 		errors.length = 0;
 		place.paint( state );
 		const begin = Math.max( 0, first - before );
 		for ( let i = begin; i <= last; i ++ ) {
 
-			const { sun = 0, way = 0, time, clears = 0, wet = weather.wet, thick = mist?.thick, ...seen } = pictures[ i ], air = mist && { ...mist, thick: thick! };
+			const { sun = 0, way = 0, time, clears = 0, wet = weather.wet, thick = mist?.thick, moves, ...seen } = pictures[ i ], air = mist && { ...mist, thick: thick! };
 			place.weather.set( { ...weather, wet, time }, middle );
 			place.blow( wind ? { ...wind, time } : null );
-			light.shine( await ( hour ? clearing( hour, then!, clears, { light: only, mist: air } ) : shining( { sun: [ sun, way ], light: only, mist: air } ) ) );
+			light.shine( over.lit( await ( hour ? clearing( hour, then!, clears, { light: only, mist: air } ) : shining( { sun: [ sun, way ], light: only, mist: air } ) ), time ) );
 			for ( const { run } of light.work( i === begin ? {} : { bounces, afresh: false, stirred: wind ? LEAVES * wind.strength * Math.abs( time - pictures[ i - 1 ].time ) : 0 } ) ) run();
 			if ( i >= first ) {
 
 				over.look( seen );
+				over.move( moves );
 				shifts.forEach( ( shift, turn ) => {
 
 					const open = openAt( time, turn, frames );

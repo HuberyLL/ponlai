@@ -58,3 +58,9 @@ fn vapourAt( p: vec3f ) -> f32 {
 	return smoke.thick * there * ( smoke.wide * smoke.wide ) / ( wide * wide ) * smoothstep( -0.1, 0.35, up ) * ( 1 - smoothstep( 0.5 * HIGH_UP, HIGH_UP, up ) );
 
 }
+
+// (too thin to shade itself)
+fn vapourBefore( p: vec3f ) -> vec2f { return vec2f( 0 ); }
+fn vapourWhite() -> vec3f { return vec3f( 1 ); }
+fn vapourAhead() -> f32 { return -1; }
+fn vapourShines( p: vec3f ) -> vec3f { return vec3f( 0 ); }

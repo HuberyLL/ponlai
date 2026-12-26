@@ -326,7 +326,9 @@ system has two of its own while it stands beside the pipeline and nothing of the
 [render/detail/index.ts](../../packages/render/detail/index.ts) for a page, and, headless,
 [render/detail/data.ts](../../packages/render/detail/data.ts) for what builds things ahead. Its light
 entry point ([render/light/index.ts](../../packages/render/light/index.ts)) holds the new light, which
-stands on its own beside the running pipeline and is loaded by the page it is built on alone. The game
+stands on its own beside the running pipeline and is loaded by the page it is built on alone; its
+effects entry point ([render/effects/index.ts](../../packages/render/effects/index.ts)) holds the
+effects, which that light lights, on the same page alone. The game
 has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the loading
 screen, which the app shows before the game loads. Each entry point exports only the names another
 package takes, and each name comes from one entry point.

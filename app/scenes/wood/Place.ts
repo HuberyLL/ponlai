@@ -29,7 +29,7 @@ interface PlaceFire { places: [ ...at: Vec, share: number ][]; light: Vec; top: 
 /** What gives light of its own. */
 export type Glowing = 'fire' | 'torches' | 'plants' | 'water';
 export interface PlaceView { eye: Vec; target: Vec; fov: number }
-export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures; /** where water stands after rain: pools.bin beside it */ pools?: Pools; /** how many leaves near the cameras let drops fall from their tips: where these rest is in tips.bin, with their kinds */ tips?: number; /** single leaves that fall (Leaffall.ts): the meshes of their shapes */ falling?: number[] }
+export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** meshes for what flies about, a metre across, by the name of their shape (packages/render/effects/) */ shapes?: Record<string, number[]>; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures; /** where water stands after rain: pools.bin beside it */ pools?: Pools; /** how many leaves near the cameras let drops fall from their tips: where these rest is in tips.bin, with their kinds */ tips?: number; /** single leaves that fall (Leaffall.ts): the meshes of their shapes */ falling?: number[]; /** what moves when it is told to (Movers.ts), part by part: a mesh, and where its copies lie in it */ moving?: Record<string, { mesh: number; at: Slice }[]> }
 
 export interface DrawList { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[]; triangles: number }
 
@@ -74,6 +74,8 @@ export type State = 'grey' | 'colour' | 'gloss' | 'real';
 export class Place implements Stuff<DrawList> {
 
 	readonly layout = LAYOUT;
+	/** What moves when it is told to, part by part. */
+	readonly moving: Readonly<Record<string, readonly { mesh: number; rows: Float32Array }[]>>;
 	readonly seenLayout = SEEN;
 	readonly bounds: { lo: Vec; hi: Vec };
 	private readonly geometry: { from: number; buffer: GpuBuffer }[];
@@ -135,6 +137,7 @@ export class Place implements Stuff<DrawList> {
 		};
 		this.materials = kit.filled( 'place materials', this.colours( 'gloss' ) );
 		this.at = file.groups.map( ( g ) => new Float32Array( data, g.at[ 0 ], g.at[ 1 ] ) );
+		this.moving = Object.fromEntries( Object.entries( file.moving ?? {} ).map( ( [ name, parts ] ) => [ name, parts.map( ( { mesh, at } ) => ( { mesh, rows: new Float32Array( data, ...at ) } ) ) ] ) );
 		this.spheres = file.groups.map( ( g, i ) => {
 
 			const lo = [ Infinity, Infinity, Infinity ], hi = [ - Infinity, - Infinity, - Infinity ], m = this.at[ i ], out = new Float32Array( m.length / 3 );
@@ -367,13 +370,13 @@ export class Place implements Stuff<DrawList> {
 	/** All that glows now. */
 	get shown(): readonly Glow[] { return this.glowing.glows; }
 
-	/** The fire's hot top now, how wide it is, and what its hottest bits send to the eye; null where none burns. */
-	embers(): { at: Vec; wide: number; light: Vec } | null {
+	/** The fire's foot, its hot top now, how wide it is, and what its hottest bits send to the eye; null where none burns. */
+	embers(): { foot: Vec; at: Vec; wide: number; light: Vec } | null {
 
 		const { file: { fire, meshes, materials, shown = {} }, shining: { fire: much = 0 }, draught } = this;
 		if ( ! fire || much === 0 ) return null;
 		const mesh = meshes.findIndex( ( m ) => m.name === 'fire/flame' ), flame = this.standing( mesh )[ 0 ], { foot, high, broad } = flame, top: Vec = [ foot[ 0 ], foot[ 1 ] + 0.6 * high, foot[ 2 ] ];
-		return { at: draught ? danced( flame, top, draught ) : top, wide: broad, light: materials[ meshes[ mesh ].material ].emit!.map( ( c ) => c * much * ( shown.fire ?? 1 ) * EMBERS ) as unknown as Vec };
+		return { foot, at: draught ? danced( flame, top, draught ) : top, wide: broad, light: materials[ meshes[ mesh ].material ].emit!.map( ( c ) => c * much * ( shown.fire ?? 1 ) * EMBERS ) as unknown as Vec };
 
 	}
 
@@ -419,8 +422,13 @@ export class Place implements Stuff<DrawList> {
 
 	}
 
+	/** The file of the fire that is played back (packages/render/effects/Played.ts): when it is there, its flame is drawn and the wood's own is not. */
+	played: ArrayBuffer | null = null;
+
 	/** The flames that burn. */
 	flames(): DrawList | null {
+
+		if ( this.played ) return null;
 
 		const list = this.choose( 'flames', [], 'eye', ( mesh ) => this.emits( mesh ) !== undefined && ( this.shining[ this.file.materials[ this.file.meshes[ mesh ].material ].name.startsWith( 'torch' ) ? 'torches' : 'fire' ] ?? 0 ) > 0 );
 		if ( list.draws.length > 0 ) return list;
@@ -482,7 +490,7 @@ export class Place implements Stuff<DrawList> {
 	}
 
 	/** `seen`: by the eye, with what each thing gives of its own light (`seenLayout`). */
-	draw( pass: RenderPass, list: DrawList, seen = false ): void {
+	draw( pass: RenderPass, list: Pick<DrawList, 'instances' | 'draws'>, seen = false ): void {
 
 		const lies = ( [ at, count ]: Slice ): [ GpuBuffer, number, number ] => {
 

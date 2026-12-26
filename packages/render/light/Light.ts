@@ -39,6 +39,9 @@ import wisps from './wisps.wgsl?raw';
 import speckCode from './speck.wgsl?raw';
 import airlit from './airlit.wgsl?raw';
 import airlamps from './airlamps.wgsl?raw';
+import casts from './casts.wgsl?raw';
+import celllamps from './celllamps.wgsl?raw';
+import fitted from './fitted.wgsl?raw';
 import type { Specks } from './Specks.ts';
 
 /** The face of a moon as the eye sees it: a square picture round its middle, up is up, four half floats a texel. The light it sends is its beam's. */
@@ -70,7 +73,7 @@ export interface Round {
 export interface Seen { readonly width: number; readonly height: number; readonly eye: GpuBuffer; readonly depth: GpuTexture; readonly front: GpuTexture; readonly through: GpuTexture; readonly facing: GpuTexture; readonly kind: GpuTexture; readonly glow: GpuTexture }
 
 /** Vapour that drifts, low mist or smoke: how thick it is where (vapour.wgsl says what is asked), and what that code is asked with. It may ask how high the ground is (floor.wgsl). */
-export interface Vapour { code: string; bindings: Bindings }
+export interface Vapour { code: string; bindings: Bindings; /** its code says itself what fires and lamps send through it (`cells`) */ lamplit?: boolean }
 
 export interface Piece { name: string; run(): void }
 
@@ -152,19 +155,26 @@ export class Light {
 	/** The mist, for what the scene draws itself (mist.wgsl). */
 	get mist(): Bindings { return this.volume.bindings; }
 
+	/** Where the sun or the moon stands; straight up when there is none. */
+	get toward(): Vec { return this.shining.sun?.toward ?? [ 0, 1, 0 ]; }
+
+	/** How high the ground is, for what lands on it (floor.wgsl). */
+	get ground(): Bindings { return this.volume.ground; }
+
 	/** What shines from near by, flames and what glows. */
 	private get near(): readonly Near[] { return [ this.lamps, this.glows ]; }
 
 	/** The steps of a picture, for whatever shines from far off or from near by (each is built once: Gpu.ts). */
-	private step( which: 'shade' | 'unlit' | 'shafts' | 'airlit' | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' } | { vapour: Vapour; of?: Near } ): ComputeStep {
+	private step( which: 'shade' | 'unlit' | 'shafts' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near } ): ComputeStep {
 
 		const { kit, beams } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, common + code.join( '\n' ) ), thing = this.sway.code + thingCode;
 		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, thing, shade );
 		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, thing, unlit );
 		if ( which === 'shafts' ) return make( 'shafts', volumeCode, levelsCode, mistCode, beams.code, skyCode, probesCode, shafts );
 		if ( which === 'airlit' ) return make( 'airlit', volumeCode, levelsCode, mistCode, beams.code, probesCode, speckCode, airlit );
+		if ( 'before' in which ) return make( 'casts', volumeCode, levelsCode, mistCode, beams.code, glossCode, thing, which.before.code, casts );
 		if ( 'vapour' in which ) return which.of ? make( 'wisps by lamps', volumeCode, levelsCode, floorCode, mistCode, which.of.code, which.vapour.code, wispy, haloes ) : make( 'wisps', volumeCode, levelsCode, floorCode, mistCode, beams.code, probesCode, which.vapour.code, wisps );
-		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, thing, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : [ evenly, haloes ] ) );
+		return make( which.which, volumeCode, levelsCode, floorCode, mistCode, which.of.code, ...( which.which === 'lamplit' ? [ glossCode, thing, lamplit ] : which.which === 'airlamps' ? [ speckCode, airlamps ] : which.which === 'celllamps' ? [ fitted, celllamps ] : [ evenly, haloes ] ) );
 
 	}
 
@@ -299,6 +309,14 @@ export class Light {
 
 	}
 
+	/** Takes the sun's light from what lies behind things that none of its maps knows (`before` says what they leave: open.wgsl), in a frame that has just been shaded. */
+	casts( before: Vapour, { width, height, eye, depth, front, through, facing, kind }: Seen, frame: GpuBuffer ): void {
+
+		const { kit, beams, volume } = this;
+		if ( this.shining.sun ) kit.computing( 'casts', ( pass ) => this.step( { before } ).run( pass, { ...beams.bindings, ...volume.bindings, eye, depth, front, through, facing, kind, choice: this.choice, glossTable: this.gloss, sum: frame, ...this.sway.bindings, ...before.bindings }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+
+	}
+
 	/** Lays vapour that drifts over a frame's lit things. */
 	wisps( vapour: Vapour, seen: Seen, frame: GpuBuffer, turn: number ): void {
 
@@ -306,7 +324,7 @@ export class Light {
 		if ( ! mist ) return;
 		this.turn( mist, turn );
 		kit.computing( 'wisps', ( pass ) => this.step( { vapour } ).run( pass, { ...beams.bindings, ...all, how: this.march }, ...groups ) );
-		for ( const of of near.filter( ( n ) => n.any ) ) kit.computing( 'wisps by lamps', ( pass ) => this.step( { vapour, of } ).run( pass, { ...of.bindings, ...all, halo: this.halo }, ...groups ) );
+		if ( ! vapour.lamplit ) for ( const of of near.filter( ( n ) => n.any ) ) kit.computing( 'wisps by lamps', ( pass ) => this.step( { vapour, of } ).run( pass, { ...of.bindings, ...all, halo: this.halo }, ...groups ) );
 
 	}
 
@@ -317,6 +335,16 @@ export class Light {
 		new Uint32Array( turning.buffer )[ 0 ] = turn;
 		queue.writeBuffer( this.halo, 0, turning );
 		queue.writeBuffer( this.march, 0, new Uint32Array( [ turn, 0, 0, 0 ] ) );
+
+	}
+
+	/** What fires and lamps, and then what glows, send on to the eye from each cell of a block of something thick in the air (celllamps.wgsl): one picture of it for each. Hands back which of the two shine: the other picture is as it was. */
+	cells( block: Bindings[ string ], cells: GpuTexture, out: readonly [ lamps: GpuTexture, glows: GpuTexture ], seen: Pick<Seen, 'eye'>, turn: number ): boolean[] {
+
+		const { kit, volume, near } = this, groups = [ cells.width, cells.height, cells.depthOrArrayLayers ].map( ( n ) => Math.ceil( n / 4 ) ) as [ number, number, number ];
+		kit.device.queue.writeBuffer( this.airy, 0, Uint32Array.of( turn, 0, 0, 0 ) );
+		near.forEach( ( of, i ) => { if ( of.any ) kit.computing( 'celllamps', ( pass ) => this.step( { of, which: 'celllamps' } ).run( pass, { ...volume.bindings, ...volume.cells, ...of.bindings, eye: seen.eye, block, airy: this.airy, cells, out: out[ i ] }, ...groups ) ); } );
+		return near.map( ( of ) => of.any );
 
 	}
 

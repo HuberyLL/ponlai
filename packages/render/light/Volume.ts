@@ -94,6 +94,8 @@ export class Volume {
 	readonly bindings: Bindings;
 	/** and those it walks through the cells with (walk.wgsl) */
 	readonly cells: Bindings;
+	/** how high the ground is (floor.wgsl) */
+	readonly ground: Bindings;
 	private readonly corners: { at: Vec; cell: number }[] = [];
 	private brightest = 1;
 	private readonly stops: GpuTexture;
@@ -138,6 +140,7 @@ export class Volume {
 		this.sunMist = kit.texture( 'the sun the mist sees', 'r32float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * LEVELS ], usage, '3d' );
 		this.mistGlow = kit.texture( 'the light of the mist', 'rgba16float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * LEVELS ], usage, '3d' );
 		this.bindings = { volume: this.levels, mist: this.mist, probes: this.probes, blend: kit.sampler( 'probes blend', true ) };
+		this.ground = this.floor.bindings;
 		this.cells = { ...this.floor.bindings, stops: this.stops, faces: this.faces, glow: this.glow, floorGlow: this.floorGlow, mistGlow: this.mistGlow };
 		const step = ( label: string, ...code: string[] ) => kit.compute( label, common + volume + code.join( '\n' ) );
 		this.steps = {

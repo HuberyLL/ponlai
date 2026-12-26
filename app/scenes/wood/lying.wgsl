@@ -56,3 +56,9 @@ fn vapourAt( p: vec3f ) -> f32 {
 	return lying.thick * ( 0.03 + 0.1 * there + 0.9 * wisps ) * exp( - pow( max( over, 0 ) / high, 1.5 ) ) * ( 1 - smoothstep( 0.7 * TALL, TALL, over ) );
 
 }
+
+// (too thin to shade itself)
+fn vapourBefore( p: vec3f ) -> vec2f { return vec2f( 0 ); }
+fn vapourWhite() -> vec3f { return vec3f( 1 ); }
+fn vapourAhead() -> f32 { return -1; }
+fn vapourShines( p: vec3f ) -> vec3f { return vec3f( 0 ); }

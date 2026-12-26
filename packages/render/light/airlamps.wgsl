@@ -55,6 +55,6 @@ fn sentOn( i: u32, p: vec3f, d: vec3f, ahead: f32 ) -> vec3f {
 		light += sentOn( i, p, d, s.ahead ) * ( open / parts[ k ] );
 
 	}
-	specks[ id.x ].light = s.light + light * ( whole / f32( WAYS ) * s.white );
+	specks[ id.x ].light = s.light + light * turnsBack( s ) * ( whole / f32( WAYS ) );
 
 }

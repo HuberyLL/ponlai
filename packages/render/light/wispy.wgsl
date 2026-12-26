@@ -26,3 +26,5 @@ fn hangsAt( p: vec3f, t: f32, span: vec2f ) -> f32 {
 	return vapourAt( p ) * exp( - mix( lies[ i ], lies[ i + 1 ], fract( q ) ) - mist.thick * max( t - mistFrom, 0 ) );
 
 }
+
+fn hangsWhite() -> vec3f { return vapourWhite(); }

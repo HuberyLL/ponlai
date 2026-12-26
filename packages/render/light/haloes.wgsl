@@ -99,6 +99,6 @@ fn passing( i: u32, d: vec3f, span: vec2f ) -> Passing {
 		light += lampSends( i ) * ( lampAlong( i, v / far ) / brightness( lampSends( i ) ) * leftAfter( far ) * there * lampOpen( i, p, vec4f( 0 ), false, spot.xy, shake ) );
 
 	}
-	sum[ id.y * size.x + id.x ] += vec4f( light * ( whole / f32( WAYS ) ), 0 );
+	sum[ id.y * size.x + id.x ] += vec4f( light * hangsWhite() * ( whole / f32( WAYS ) ), 0 );
 
 }

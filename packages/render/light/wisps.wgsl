@@ -1,7 +1,7 @@
 // needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, sun.wgsl, probes.wgsl, vapour.wgsl
 // Vapour that drifts, thick here and thin there, lit by the sun and the sky: low mist, smoke. It is laid
 // over a frame's things before the even mist is; the light of fires and lamps on it is added next
-// (haloes.wgsl). It lights nothing itself and casts no shade: it is too thin for that.
+// (haloes.wgsl). It shades itself where it is thick, but nothing else.
 struct March { frame: u32 }
 
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
@@ -51,7 +51,11 @@ const ASKED = 4u;
 		}
 		let q = along * f32( ASKED - 1 );
 		let k = min( u32( q ), ASKED - 2 );
-		let glowing = mix( even[ k ], even[ k + 1 ], q - f32( k ) ) + mist.light * beamTurned( p, d, turn + i * 7 );
+		let deep = vapourBefore( p );
+		var beam = mist.light;
+		if ( vapourAhead() < 0 ) { beam *= beamTurned( p, d, turn + i * 7 ); }
+		else { beam *= beamReaching( p, turn + i * 7 ) * passedOn( deep.x, dot( d, mist.toward ) ); }
+		let glowing = ( mix( even[ k ], even[ k + 1 ], q - f32( k ) ) * ( 0.25 * exp( - 0.12 * deep.y ) + 0.75 * exp( - 0.6 * deep.y ) ) + beam ) * vapourWhite() + vapourShines( p );
 		let next = clear * exp( - thick * long * ( to - from_ ) );
 		light += glowing * ( ( clear - next ) * exp( - mist.thick * max( t - begins, 0 ) ) );
 		clear = next;
@@ -59,6 +63,28 @@ const ASKED = 4u;
 	}
 	let k = id.y * size.x + id.x;
 	sum[ k ] = vec4f( sum[ k ].rgb * clear + light, sum[ k ].w );
+
+}
+
+/** How much of the sun's light goes on toward the eye from a place that lies so deep in it. What has been turned aside before is not lost: it comes
+ * on from more and more sides and is swallowed less (after Wrenninge, Kulla and Lundqvist, Oz: The Great and Volumetric, 2013). */
+fn passedOn( deep: f32, c: f32 ) -> f32 {
+
+	let ahead = vapourAhead();
+	let straight = exp( - deep );
+	var sum = straight * turnedBy( c, ahead );
+	var part = 1.0;
+	var less = 1.0;
+	var g = ahead;
+	for ( var i = 0; i < 3; i ++ ) {
+
+		part *= 0.6;
+		less *= 0.3;
+		g *= 0.5;
+		sum += part * ( exp( - less * deep ) - straight ) * turnedBy( c, g );
+
+	}
+	return sum;
 
 }
 

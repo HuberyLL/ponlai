@@ -24,6 +24,6 @@ fn airlight( p: vec3f, d: vec3f, ahead: f32, turn: u32 ) -> vec3f {
 	let s = specks[ id.x ];
 	if ( s.cover <= 0 || s.white <= 0 ) { return; }
 	let p = mix( s.from_, s.to, 0.5 );
-	specks[ id.x ].light = s.light + airlight( p, normalize( p - eye.at.xyz ), s.ahead, s.turn + airy.x * 7 ) * s.white;
+	specks[ id.x ].light = s.light + airlight( p, normalize( p - eye.at.xyz ), s.ahead, s.turn + airy.x * 7 ) * turnsBack( s );
 
 }
