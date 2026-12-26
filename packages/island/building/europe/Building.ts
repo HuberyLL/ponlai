@@ -74,13 +74,25 @@ function raised( s: Structure, post: Post, kit: Column | Finial ): void {
 }
 const isStanding = ( k: object ): k is Column | Finial => 'as' in k;
 
+/** A gable that goes up past its roof as far as the outer faces of the walls it meets, for what is laid on its head: the wall itself ends where their middles meet. */
+function outToOut( w: Wall, walls: readonly Wall[] ): Wall {
+
+	if ( w.as !== 'parapet' || w.about ) return w;
+	const l = Math.hypot( w.to[ 0 ] - w.from[ 0 ], w.to[ 2 ] - w.from[ 2 ] ), d: Vec = [ ( w.to[ 0 ] - w.from[ 0 ] ) / l, 0, ( w.to[ 2 ] - w.from[ 2 ] ) / l ];
+	const [ a, b ] = [ w.from, w.to ].map( ( p ) => { const q = walls.find( ( o ) => o !== w && o.as !== 'parapet' && [ o.from, o.to ].some( ( v ) => Math.hypot( v[ 0 ] - p[ 0 ], v[ 2 ] - p[ 2 ] ) < 0.02 ) && Math.abs( ( o.to[ 0 ] - o.from[ 0 ] ) * d[ 2 ] - ( o.to[ 2 ] - o.from[ 2 ] ) * d[ 0 ] ) > 0.1 ); return q ? q.thick / 2 : 0; } );
+	if ( ! a && ! b ) return w;
+	const head = w.head.map( ( [ s, h ] ): readonly [ number, number ] => [ s + a, h ] ), n = head.length, level = ( i: number, j: number ) => Math.abs( head[ i ][ 1 ] - head[ j ][ 1 ] ) < 1e-4;
+	return { ...w, from: from( w.from, d, - a ), to: from( w.to, d, b ), head: [ ...a ? [ [ 0, head[ 0 ][ 1 ] ] as const ] : [], ...head.slice( a && level( 0, 1 ) ? 1 : 0, b && level( n - 1, n - 2 ) ? n - 1 : n ), ...b ? [ [ l + a + b, head[ n - 1 ][ 1 ] ] as const ] : [] ], holes: w.holes?.map( ( h ) => ( { ...h, at: h.at + a } ) ) };
+
+}
+
 /** Lays a building. Each sort of thing is a structure of its own, and a building's `seed` leaves it room for 64 of them. */
 export function housed( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: EuropeKit ): void {
 
 	let k = 0;
 	const next = () => build.structure( bearing, seed * 64 + k ++ ), { walls, copings, openings, roofs, posts, bars, floors, flights, rails, vaults, bands, corbels, covers, windings } = kit;
 	for ( const [ one, all ] of sorted( house.walls, ( w ) => named( walls, w.of, w.as ) ) ) wallsOf( next(), all, one );
-	for ( const [ one, all ] of sorted( house.walls.filter( ( w ) => w.as === 'free' || w.as === 'parapet' ), ( w ) => named( copings, w.of, w.as ) ) ) coped( next(), 'coping', one, all );
+	for ( const [ one, all ] of sorted( house.walls.filter( ( w ) => w.as === 'free' || w.as === 'parapet' ), ( w ) => named( copings, w.of, w.as ) ) ) coped( next(), 'coping', one, all.map( ( w ) => outToOut( w, house.walls ) ) );
 	for ( const [ one, all ] of sorted( house.openings, ( o ) => named( openings, o.of && `${ o.of } ${ o.as }`, o.as ) ) ) { const s = next(); for ( const o of all ) opened( s, o, one ); }
 	for ( const [ one, all ] of sorted( house.corbels, ( c ) => named( corbels, c.of ) ) ) { const s = next(); for ( const c of all ) corbelled( s, c.of, one, c.places ); }
 	for ( const [ one, all ] of sorted( house.bands, ( b ) => named( bands, b.of ) ) ) { const s = next(); for ( const { of, on, at, inside } of all ) banded( s, of, one, on, at, { sides: inside ? [ - 1, 1, 0 ] : [ - 1, 0 ] } ); }

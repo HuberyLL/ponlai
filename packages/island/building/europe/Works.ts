@@ -8,11 +8,12 @@ import { type EuropeKit, housed } from './Building.ts';
 import { EUROPE_GLASS } from './Glass.ts';
 import { dovecote, postMill } from './Castles.ts';
 import { staveChurch } from './Churches.ts';
-import { BATTLED, across, arched, chimney, cruckHouse, gabledHouse, opens, pitched, walledYard, wealden, well } from './Houses.ts';
+import { BATTLED, across, arched, chimney, cruckHouse, gabledHouse, opens, pitched, smithy, walledYard, wealden, well } from './Houses.ts';
 import { EUROPE_LISTS } from './Lists.ts';
 import { EUROPE_METALS } from './Metals.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
 import { EUROPE_STONES } from './Stones.ts';
+import { cobbled } from './Streets.ts';
 import { EUROPE_WALLS } from './Walls.ts';
 import { EUROPE_WOODS } from './Woods.ts';
 
@@ -85,7 +86,7 @@ export const EUROPE_WORK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_W
 	churchwindowturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => walled( 4.6, 3.6, 0.7, [ arched( 'traceried', 1.4, 1.2, 0.8, 1.1, 'pointed', 1, { lights: 2, ring: 0.28 } ), arched( 'lancet', 3.4, 0.6, 0.9, 1.2, 'pointed', 0.55, { ring: 0.26, sunk: 0.2 } ) ] ), { turn: 22 * RAD } ),
 	churchportal: ( build, numbers, seed ) => piece( build, numbers, seed, 'minster', () => walled( 3.6, 3.8, 0.9, [ arched( 'portal', 1.8, 2, 0, 1.75, 'pointed', 1.4, { ring: 0.34 } ) ] ) ),
 	castlegate: ( build, numbers, seed ) => piece( build, numbers, seed, 'castle', () => walled( 4.6, 4.6, 1, [ arched( 'gate', 2.3, 2.5, 0, 2.1, 'pointed', 1.5, { ring: 0.42 } ) ], { head: { ...BATTLED, high: 1.5, sill: 0.8, merlon: 1.1, gap: 0.6 } } ) ),
-	townhousewindow: ( build, numbers, seed ) => piece( build, numbers, seed, 'hansa', () => walled( 3.4, 3.6, 0.5, [ arched( 'archwindow', 1.7, 1.7, 0.8, 1.2, 'arc', 0.6, { ring: 0.28 } ) ] ) ),
+	townhousewindow: ( build, numbers, seed ) => piece( build, numbers, seed, 'hansa', () => walled( 3.4, 3.6, 0.5, [ arched( 'archwindow', 1.7, 1.7, 0.8, 1.2, 'arc', 0.6, { ring: 0.28, lights: 3 } ) ] ) ),
 	shopfront: ( build, numbers, seed ) => piece( build, numbers, seed, 'german', () => carried( { on: box( 3.8, 0.24 ), of: [ 'wall', null, null, null ], thick: 0.22, storeys: [ { high: 2.7, opens: [ [ opens( 'stall', 1.25, 1.7, 0.8, 1.35 ), opens( 'housedoor', 3.05, 0.95, 0, 1.95 ) ] ] }, { high: 2.1, floor: 0.26, out: [ 0.3, 0, 0, 0 ], of: [ 'upper', null, null, null ], opens: [ [ opens( 'shuttered', [ 1.05, 2.85 ], 0.8, 0.75, 1 ) ] ] } ] } ) ),
 	// ---- walks, bridges, galleries
 	cloisterwalk: ( build, numbers, seed ) => piece( build, numbers, seed, 'abbey', () => walk( 2, 1.9 ) ),
@@ -95,6 +96,8 @@ export const EUROPE_WORK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_W
 	inngalleryturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'close', () => gallery( 3, 1.6 ), { turn: - 20 * RAD } ),
 	// (a niche in a stepped gable, blind)
 	steppedgable: ( build, numbers, seed ) => piece( build, numbers, seed, 'hansa', () => carried( { on: box( 3.6, 2.6 ), of: 'wall', thick: 0.42, storeys: [ { high: 1.2 } ], roof: pitched( { as: 'gables', over: 0 }, 55, 0.25, { toward: true, past: { as: 'steps', high: 0.55, steps: 3 } } ), gable: { of: 'wall', opens: [ arched( 'niche', evenly( 2, 3.6, 1.3 ), 0.62, 0.35, 0.8, 'pointed', 0.5, { ring: 0.14 } ) ] } } ) ),
+	cobbledstreet: ( build, _numbers, seed ) => cobbled( build.structure( { age: 0.4, damp: 0.25, coarse: 1.8 }, seed ), [ [ - 0.4, 3.2 ], [ 0.1, 0.2 ], [ - 1.6, - 3 ] ], { wide: 2.6 } ),
+	cobbledstreetturned: ( build, _numbers, seed ) => cobbled( build.structure( { age: 0.6, damp: 0.4, coarse: 1.8 }, seed + 6 ), [ [ - 3.4, 0.9 ], [ - 0.9, - 0.4 ], [ 1.2, - 0.1 ], [ 3.2, - 1.2 ] ], { wide: 1.9, gutter: 0.26 } ),
 	// ---- whole buildings, as coarse as one sees them from across the road
 	wealdenhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'weald', () => wealden(), { coarse: 5 } ),
 	cruckcottage: ( build, numbers, seed ) => piece( build, numbers, seed, 'thatch', () => cruckHouse(), { coarse: 5 } ),
@@ -102,6 +105,7 @@ export const EUROPE_WORK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_W
 	millonpost: ( build, numbers, seed ) => piece( build, numbers, seed, 'mill', () => postMill(), { coarse: 5 } ),
 	churchofstaves: ( build, numbers, seed ) => piece( build, numbers, seed, 'stave', () => staveChurch(), { coarse: 7 } ),
 	cornershop: ( build, numbers, seed ) => piece( build, numbers, seed, 'german', () => gabledHouse( { wide: 6.6, deep: 7, storeys: [ 2.9, 2.5 ], pitch: 56, stalls: true, windows: 3 } ), { coarse: 5 } ),
+	openforge: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => smithy(), { coarse: 5 } ),
 	drawwell: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => well(), { coarse: 2.4 } ),
 	farmyard: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => walledYard( { wide: 8, deep: 5 } ), { coarse: 4 } ),
 	// ---- one house, four lists

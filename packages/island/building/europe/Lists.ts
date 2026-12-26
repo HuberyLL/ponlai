@@ -107,7 +107,7 @@ export const EUROPE_LISTS = {
 	close: list( { other: CLOSE, chimney: brick }, { other: TILED } ),
 	nogged: list( { other: NOGGED, chimney: brick }, { other: TILED } ),
 	/** the great bricks of the north */
-	hansa: list( { other: brick }, { other: TILED, spirelet: { cover: COVERS.shingle } }, { copings: { other: null } } ),
+	hansa: list( { other: brick }, { other: TILED, spirelet: { cover: COVERS.shingle } }, { copings: { other: EUROPE_STONEWORK.brickCoping } } ),
 	/** squared stone below, field stone above, hollow tiles */
 	tuscan: list( { other: rubble, foot: PLAIN_ASHLAR, upper: PLAIN_ASHLAR, tower: rubble }, { other: HOLLOW } ),
 	ochre: list( { other: limed( rubble, OCHRE ), foot: PLAIN_ASHLAR, tower: rubble }, { other: HOLLOW } ),

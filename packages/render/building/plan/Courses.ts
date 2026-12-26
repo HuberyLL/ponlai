@@ -302,6 +302,8 @@ export interface Course {
 	joint: number;
 	/** after so many laid along the wall one lies across it; none if not said */
 	across?: number;
+	/** what lies across a course comes over the middle between those of the course under it, as bricklayers do it: every other course begins with three quarters of a brick. Otherwise it begins in the middle of the pattern, and some joints stand over one another */
+	centred?: boolean;
 	/** how long the next block is, a share of the usual: a wall of stones of no one length */
 	next?: () => number;
 	/** where a wall turns by another than a right angle its blocks are cut to that; those of a curved wall and beside a splayed opening always are */
@@ -319,7 +321,7 @@ function armsOn( side: number, [ begins, ends ]: readonly boolean[], { long, sho
 }
 
 /** One course round a whole wall, `y` over its foot. */
-export function courseOf( chain: readonly Stretch[], y: number, row: number, { size: [ long, high, deep ], joint, across, next, corners, cut }: Course, inset = 0 ): Placed[] {
+export function courseOf( chain: readonly Stretch[], y: number, row: number, { size: [ long, high, deep ], joint, across, centred, next, corners, cut }: Course, inset = 0 ): Placed[] {
 
 	const out: Placed[] = [], odd = row % 2 === 1, foot = chain[ 0 ].from[ 1 ], usual = long, skewed = ! corners && ( cut || chain.some( ( r ) => r.about || r.holes?.some( ( h ) => h.splay ) ) );
 	for ( const ring of ringsAt( chain, y + high / 2, inset, high / 2 ) ) for ( const one of waysOf( ring, chain ) ) {
@@ -345,17 +347,31 @@ export function courseOf( chain: readonly Stretch[], y: number, row: number, { s
 		} else {
 
 			// (every other course begins half a turn on)
-			for ( let s = 0, k = across && odd ? Math.ceil( across / 2 ) : 0; s < room - 0.004; k ++ ) { const end = across !== undefined && k % ( across + 1 ) === across; long = Math.min( most, usual * ( next?.() ?? 1 ) ); const l = Math.min( end ? deep : long, room - s ); pieces.push( { s, l, end: end && l > 0.9 * deep } ); s += l + joint; }
+			let from = 0, turn = across && odd ? Math.ceil( across / 2 ) : 0;
+			if ( across && centred && odd ) {
+
+				// (the course under this one has a brick across at its corner, or would have one before its beginning)
+				const lap = across * ( long + joint ) + deep + joint, one = long + joint;
+				let left = ( turns[ 0 ] ? 0 : - deep - joint / 2 ) + lap / 2 - begin - joint;
+				if ( left < 0.6 * long ) left += lap;
+				const whole = Math.floor( ( left + joint ) / one ), rest = left - whole * one, first = rest > 0.6 * long ? [ rest ] : rest < 0.02 ? [] : [ 0.75 * long, rest + one - joint - 0.75 * long ];
+				for ( const l of [ ...first, ...Array.from( { length: whole - ( first.length === 2 ? 1 : 0 ) }, () => long ) ] ) if ( from < room - 0.004 ) { pieces.push( { s: from, l: Math.min( l, room - from ), end: false } ); from += l + joint; }
+				turn = across;
+
+			}
+			for ( let s = from, k = turn; s < room - 0.004; k ++ ) { const end = across !== undefined && k % ( across + 1 ) === across; long = Math.min( most, usual * ( next?.() ?? 1 ) ); const l = Math.min( end ? deep : long, room - s ); pieces.push( { s, l, end: end && l > 0.9 * deep } ); s += l + joint; }
 			long = Math.min( most, usual );
 			const last = pieces[ pieces.length - 1 ], one = pieces[ pieces.length - 2 ];
-			if ( one && last.l < 0.35 * long && ! last.end ) { const both = one.l + joint + last.l, l = ( both - joint ) / 2; if ( both <= long ) { one.l = both; pieces.pop(); } else { one.l = last.l = l; one.end = false; last.s = one.s + l + joint; } }
+			if ( one && last.l < 0.35 * long && ! last.end ) { const both = one.l + joint + last.l, l = ( both - joint ) / 2; if ( both <= long ) { one.l = both; one.end = false; pieces.pop(); } else { one.l = last.l = l; one.end = false; last.s = one.s + l + joint; } }
 			// (what is less than a joint is no gap: the last one goes on to the corner)
 			if ( room - last.s - last.l > 0.004 ) last.l = room - last.s;
 
 		}
+		let early: number | null = null;
 		pieces.forEach( ( p, k ) => {
 
-			let s0 = begin + p.s, s1 = s0 + p.l;
+			let s0 = early ?? begin + p.s, s1 = begin + p.s + p.l;
+			early = null;
 			// (under a sloping head a block is cut where the slope takes it)
 			const at = ( s: number ) => { const q = spot( s ); return headAt( chain[ q.edge.run ].head, q.on ) - y - 0.4 * high; }, h0 = at( s0 ), h1 = at( s1 );
 			if ( ! cut && h0 < 0 && h1 < 0 ) return;
@@ -365,11 +381,19 @@ export function courseOf( chain: readonly Stretch[], y: number, row: number, { s
 				let low = s0, far = s1;
 				for ( let i = 0; i < 14; i ++ ) { const m = ( low + far ) / 2; if ( at( m ) < 0 === h0 < 0 ) low = m; else far = m; }
 				if ( h0 < 0 ) s0 = low; else s1 = low;
+				// (a splinter that is left there goes to the block beside it)
+				if ( s1 - s0 < 0.03 && k > 0 && k < pieces.length - 1 && Math.abs( at( low - 0.002 ) - at( low + 0.002 ) ) > 0.5 * high ) {
+
+					const before = out[ out.length - 1 ];
+					if ( h0 < 0 ) early = s0; else if ( before && before.row === row && ! before.face ) { const more = s1 - s0 + joint; before.long += more; before.at = [ before.at[ 0 ] + before.along[ 0 ] * more / 2, before.at[ 1 ], before.at[ 2 ] + before.along[ 2 ] * more / 2 ]; before.end = false; }
+					return;
+
+				}
 
 			}
 			if ( s1 - s0 < 0.03 && ! ( k === 0 && arch[ 0 ] || k === pieces.length - 1 && arch[ 1 ] ) ) return;
 			const m = spot( ( s0 + s1 ) / 2 ), d = m.d, outward: Vec = [ d[ 1 ], 0, - d[ 0 ] ], c = go( m.p, [ outward[ 0 ], outward[ 2 ] ], - sunk( m, s1 - s0 ) );
-			const one: Placed = { at: [ c[ 0 ], foot + y, c[ 1 ] ], along: [ d[ 0 ], 0, d[ 1 ] ], out: outward, long: s1 - s0, end: p.end, row }, face = cutAt( [ k ? null : arch[ 0 ], k < pieces.length - 1 ? null : arch[ 1 ] ], m.edge, chain, y, high, s1 - s0, joint );
+			const one: Placed = { at: [ c[ 0 ], foot + y, c[ 1 ] ], along: [ d[ 0 ], 0, d[ 1 ] ], out: outward, long: s1 - s0, end: p.end && s1 - s0 > 0.9 * deep, row }, face = cutAt( [ k ? null : arch[ 0 ], k < pieces.length - 1 ? null : arch[ 1 ] ], m.edge, chain, y, high, s1 - s0, joint );
 			// (where the wall does not turn square the block that shows its end there is cut to the other side)
 			const near = k || taken || ! odd ? 0 : leanOf( beside[ 0 ], d ), far = k < pieces.length - 1 || taken || odd ? 0 : leanOf( beside[ 1 ], d ), h = ( s1 - s0 ) / 2;
 			if ( face && ! face.length ) return;
@@ -380,6 +404,15 @@ export function courseOf( chain: readonly Stretch[], y: number, row: number, { s
 			else out.push( near || far ? { ...one, plan: [ [ - h, 0 ], [ h, 0 ], [ h + far * deep, - deep ], [ - h + near * deep, - deep ] ] } : one );
 
 		} );
+
+	}
+	// (where the head goes up in a step the blocks of the two faces show their ends there, and one across the wall fills what is between those)
+	if ( ! cut ) for ( const run of chain ) for ( let i = 1; i < run.head.length && ! run.about; i ++ ) {
+
+		const [ s0, h0 ] = run.head[ i - 1 ], [ s1, h1 ] = run.head[ i ], wide = run.thick - 2 * ( deep + joint + inset ), mid = y + 0.4 * high, e = h1 > h0 ? - 1 : 1;
+		if ( s1 - s0 > 1e-4 || Math.abs( h1 - h0 ) < 0.5 * high || Math.min( h0, h1 ) >= mid || Math.max( h0, h1 ) < mid || wide < 0.03 ) continue;
+		const { at, along } = alongRun( run, s0 ), u: Vec = [ e * along[ 0 ], 0, e * along[ 2 ] ];
+		out.push( { at: [ at[ 0 ] - u[ 0 ] * inset, foot + y, at[ 2 ] - u[ 2 ] * inset ], along: [ - u[ 2 ], 0, u[ 0 ] ], out: u, long: wide, end: false, row } );
 
 	}
 	return out;

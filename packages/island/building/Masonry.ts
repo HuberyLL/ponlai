@@ -20,6 +20,8 @@ export interface Band {
 	inset?: number;
 	/** after so many blocks along the wall one lies across it, if the wall is as thick as a block is long */
 	across?: number;
+	/** and then over the middle between those of the course under it ( `Course` ) */
+	centred?: boolean;
 	/** its bricks lie aslant, a corner out: a row of teeth as long as `block` says from one to the next */
 	teeth?: boolean;
 	loose: readonly [ along: number, out: number, askew: number ];
@@ -100,7 +102,7 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 
 		const top = Math.max( ...said.flatMap( ( r ) => r.head.map( ( [ , h ] ) => h ) ) ), chain = fitted( said, bands, top );
 		let y = 0, row = 0;
-		for ( const { upto = top, name, block: brick, bed, joint, back, inset: behind = 0, across, teeth, loose, variants = 14, older = 0.18, coat, fits, stones, rough, corners, batter = 0 } of bands ) {
+		for ( const { upto = top, name, block: brick, bed, joint, back, inset: behind = 0, across, centred, teeth, loose, variants = 14, older = 0.18, coat, fits, stones, rough, corners, batter = 0 } of bands ) {
 
 			const [ long, usual, deep ] = brick.size, room = Math.min( upto, top ) - y, bonds = Math.min( ...chain.map( ( r ) => r.thick ) ) > 0.9 * long ? across : undefined, flush = behind + ( coat?.thick ?? 0 ), from0 = y;
 			if ( room < 0.5 * usual ) continue;
@@ -126,7 +128,7 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 			for ( const { y: v, pitch } of beds ) {
 
 				const high = fits || stones ? tidy( pitch - joint ) : usual, n = fits || stones ? { ...brick, size: [ long, high, deep ] as Vec } : brick, mid = v + pitch / 2, arms = turned.find( ( t ) => mid < t.y + t.pitch )?.arms;
-				for ( const { at, along, out, long: l, end, face, plan } of courseOf( chain, v + ( pitch - high ) / 2, row ++, { size: n.size, joint, across: bonds, next: lots, corners: arms, cut: stones !== undefined }, inset( mid ) ) ) {
+				for ( const { at, along, out, long: l, end, face, plan } of courseOf( chain, v + ( pitch - high ) / 2, row ++, { size: n.size, joint, across: bonds, centred, next: lots, corners: arms, cut: stones !== undefined }, inset( mid ) ) ) {
 
 					const cut = end ? long : Math.abs( l - long ) < 0.006 ? long : tidy( round( l, 0.01 ) ), whole = cut === long;
 					if ( face ) {
@@ -163,8 +165,10 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 
 			}
 			// (the mortar behind them is cut wherever an opening begins or ends)
+			// (and where the head goes up in a step it stays behind the blocks there too)
+			const behindSteps = chain.map( ( r ) => ( { ...r, head: r.head.map( ( [ s, h ], i, all ): readonly [ number, number ] => { const [ p, q ] = [ all[ i - 1 ], all[ i + 1 ] ], way = p && s - p[ 0 ] < 1e-4 ? Math.sign( h - p[ 1 ] ) : q && q[ 0 ] - s < 1e-4 ? Math.sign( q[ 1 ] - h ) : 0; return [ s + way * ( back + 0.004 ), h ]; } ) } ) );
 			const [ wide, tall, thick ] = bed.size, levels = levelsOf( chain, y, y + room, batter ? Math.min( tall, 0.3 ) : tall );
-			for ( let k = 1; k < levels.length; k ++ ) { const low = levels[ k - 1 ], each = levels[ k ] - low; for ( const { at, along, out, long: l, row: turn, face } of slabsOf( chain, low, each, wide, inset( low + each / 2 ) + back, 0.004, thick ) ) { const place = from( from( at, Y, each / 2 ), out, - thick / 2 - 0.0012 * ( turn % 2 ) ), up: Vec = lean ? [ - lean * out[ 0 ], 1, - lean * out[ 2 ] ] : Y; s.place( face ? cutBlock( s, 'joints', bed, face, thick, 1 ) : block( s, 'joints', { ...bed, size: [ tidy( Math.min( wide, Math.floor( l / 0.02 ) * 0.02 ) ), tidy( each ), thick ] }, 2 ), place, along, up ); } }
+			for ( let k = 1; k < levels.length; k ++ ) { const low = levels[ k - 1 ], each = levels[ k ] - low; for ( const { at, along, out, long: l, row: turn, face } of slabsOf( behindSteps, low, each, wide, inset( low + each / 2 ) + back, 0.004, thick ) ) { const place = from( from( at, Y, each / 2 ), out, - thick / 2 - 0.0012 * ( turn % 2 ) ), up: Vec = lean ? [ - lean * out[ 0 ], 1, - lean * out[ 2 ] ] : Y; s.place( face ? cutBlock( s, 'joints', bed, face, thick, 1 ) : block( s, 'joints', { ...bed, size: [ tidy( Math.min( wide, Math.floor( l / 0.02 ) * 0.02 ) ), tidy( each ), thick ] }, 2 ), place, along, up ); } }
 			if ( coat ) {
 
 				// (a wall that leans in is broader at its foot: there the coat is as long as it is, and cut to it further up)

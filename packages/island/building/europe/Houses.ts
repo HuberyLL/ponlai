@@ -153,6 +153,18 @@ export function well( { radius = 0.62, high = 0.85, roof = 2.45, pitch = 48 }: {
 
 }
 
+/** A smithy: walls on three sides, the front open between posts so that a horse can stand under the roof, the forge of stone before its flue. */
+export function smithy( { wide = 6.6, deep = 4.8, high = 2.6, bays = 3, pitch = 48 }: { wide?: number; deep?: number; high?: number; bays?: number; pitch?: number } = {} ): Skeleton {
+
+	const z = deep / 2 - 0.12, places = Array.from( { length: bays + 1 }, ( _, k ) => ( k / bays - 0.5 ) * ( wide - 0.3 ) ), forge = 0.22 * wide;
+	return together( carried( { on: box( wide, deep ), of: [ null, 'wall', 'wall', 'wall' ], thick: 0.42, storeys: [ { high, opens: [ undefined, undefined, [ opens( 'casement', 0.74 * wide, 1, 0.95, 0.9 ) ] ] } ], roof: pitched( { as: 'gables', over: 0.25 }, pitch, 0.35, { purlins: [ 0.27 * deep ] } ), gable: { of: 'gable' } } ), bones( {
+		posts: places.slice( 1, - 1 ).map( ( x ) => ( { of: 'post', foot: [ x, 0, z ] as Vec, head: [ x, high - 0.26, z ] as Vec, radius: 0.11, corner: false } ) ),
+		bars: [ { as: 'beam', of: 'plate', from: [ - wide / 2 + 0.05, high - 0.13, z ], to: [ wide / 2 - 0.05, high - 0.13, z ], high: 0.26, wide: 0.22 } ],
+		walls: [ { as: 'free', of: 'chimney', from: [ forge - 0.75, 0, - deep / 2 + 0.95 ], to: [ forge + 0.75, 0, - deep / 2 + 0.95 ], thick: 0.95, head: [ [ 0, 0.8 ], [ 1.5, 0.8 ] ], out: [ 0, 0, 1 ], holes: [] } ],
+	} ), chimney( [ forge, - deep / 2 - 0.25 ], 0, high + deep / 2 * Math.tan( pitch * DEG ) + 0.8, [ 1.1, 0.7 ] ) );
+
+}
+
 /** A yard behind its wall, and the gate one drives a cart through, under a roof of its own. */
 export function walledYard( { wide = 11, deep = 8, high = 2, thick = 0.4, gate = 2.6 }: { wide?: number; deep?: number; high?: number; thick?: number; gate?: number } = {} ): Skeleton {
 
