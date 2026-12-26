@@ -7,6 +7,7 @@
 // beside it. A piece is looked at where it was first put, so what stands in a ruin is what stood in the house.
 import { Aging, type Asked, type Bearing, type Build, type Decay, type Fate, type PieceLine, type Skeleton, type Vec, acrossOf, alongRun, growCarved, onSide, tipOf } from '../../render/building.ts';
 import { noise3 } from '../../render/data.ts';
+import { columned } from './Columned.ts';
 import { type CoatedTimber, Y, from, headOf, jog, seenBy, timber } from './Laying.ts';
 import { type Propped, propped } from './Propped.ts';
 import { type Rough, roughStone } from './Rubble.ts';
@@ -79,7 +80,7 @@ export interface Aged {
 /** What time does to a house. */
 export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 
-	const aging = new Aging( house, decay, seed ), { crooked, lean, worn, fallen, mended } = aging.decay, bent = crooked > 0 || lean[ 0 ] !== 0 || lean[ 1 ] !== 0, lost: Lost[] = [], kept: Kept[] = [], ribs: Vec[] = [], lights = house.openings.map( ( o ) => aging.chance( o.at, 3 ) );
+	const aging = new Aging( house, decay, seed ), { crooked, lean, worn, fallen, mended } = aging.decay, bent = crooked > 0 || lean[ 0 ] !== 0 || lean[ 1 ] !== 0, lost: Lost[] = [], kept: Kept[] = [], ribs: Vec[] = [], lights = house.openings.map( ( o ) => aging.chance( o.at, 3 ) ), columns = columned( house, aging );
 	const carried = ( line: PieceLine ): PieceLine => ( bent ? { ...line, ...aging.carried( line.at, line.x, line.y ) } : line );
 	/** whether what stood over a place is gone, and with it all that it bore */
 	const openingAt = ( p: Vec ): number => { let best = - 1, least = Infinity; house.openings.forEach( ( { at, hole }, k ) => { const mid = ( hole.head - hole.foot ) / 2, d = Math.hypot( at[ 0 ] - p[ 0 ], at[ 2 ] - p[ 2 ] ) + Math.max( 0, Math.abs( p[ 1 ] - at[ 1 ] - mid ) - mid ); if ( d < least ) { least = d; best = k; } } ); return best; };
@@ -130,7 +131,8 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 		const last = ( now: PieceLine ): PieceLine | null => ( then ? then( now, part ) : now );
 		const role = roleOf( sort, part ), size = fallen || role === 'cover' || role === 'stem' ? sizeOf( part ) : [ 0, 0, 0 ] as Vec, [ l, h, w ] = size, footed = fromFoot( part ), along = footed ? l / 2 : 0, off = turnedOff( part ), line = along || off ? { ...first, at: from( first.at, first.x, along, first.y, off ) } : first, z = Math.sqrt( Math.max( 0, 1 - line.x[ 1 ] ** 2 - line.y[ 1 ] ** 2 ) );
 		if ( role === 'rafter' && mended ) ribs.push( line.at );
-		if ( gone( role, line, ( Math.abs( line.x[ 1 ] ) * l + Math.abs( line.y[ 1 ] ) * h + z * w ) / 2, l ) ) { if ( fallen ) lost.push( { line, role, size, footed, bound: off > 0 } ); return null; }
+		const half = ( Math.abs( line.x[ 1 ] ) * l + Math.abs( line.y[ 1 ] ) * h + z * w ) / 2;
+		if ( columns?.gone( sort, line, half ) ?? gone( role, line, half, l ) ) { if ( fallen ) lost.push( { line, role, size, footed, bound: off > 0 } ); return null; }
 		// (a tile whose peg has rotted slides down and hangs askew)
 		if ( role === 'cover' && l > 0.1 ) { const c = aging.chance( line.at, 5 ); if ( c < 0.05 * worn ) { const t = 0.5 * ( aging.chance( line.at, 6 ) - 0.5 ), far = 0.02 + 1.4 * c, across: Vec = [ line.y[ 1 ] * line.x[ 2 ] - line.y[ 2 ] * line.x[ 1 ], line.y[ 2 ] * line.x[ 0 ] - line.y[ 0 ] * line.x[ 2 ], line.y[ 0 ] * line.x[ 1 ] - line.y[ 1 ] * line.x[ 0 ] ]; return stays( line, role, size, last( carried( { ...line, at: from( from( line.at, line.x, - far ), line.y, 0.006 ), x: from( line.x, across, t ).map( ( v ) => v / Math.hypot( 1, t ) ) as Vec } ) ) ); } }
 		const now = carried( line );
@@ -139,7 +141,14 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 	};
 	return { aging, bearing: ( bearing, sort ) => ( { ...bearing, fate: fateOf( sort, bearing.fate ) } ), settled: ( build, bearing, own, boards, core ) => {
 
-		if ( fallen && lost.length ) heaped( build, bearing, own, house, aging, lost, carried, unpropped( build, house, aging, lost, kept, openingAt ), core );
+		if ( fallen && lost.length ) {
+
+			// ( the stones of columns are too large to lie in a heap: they lie where they fell )
+			const held = unpropped( build, house, aging, lost, kept, openingAt );
+			heaped( build, bearing, own, house, aging, columns ? lost.filter( ( { line } ) => Math.abs( Math.hypot( ...line.x ) - 1 ) < 1e-6 ) : lost, carried, held, core );
+			columns?.toppled( build.structure( bearing, own + 5 ), lost );
+
+		}
 		if ( mended ) boarded( build, bearing, own + 1, house, aging, ribs, gone, carried, boards );
 
 	} };
