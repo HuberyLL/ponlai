@@ -26,7 +26,7 @@ export const coated = ( c: Colour, rough = 0.34 ): Look => ( { surface: 'coated2
 export const WHITE_METAL = coated( [ 0.76, 0.765, 0.76 ] ), WARM_WHITE = coated( [ 0.76, 0.745, 0.71 ] ), GREY_METAL = coated( [ 0.3, 0.31, 0.32 ] ), DARK_METAL = coated( [ 0.05, 0.053, 0.058 ], 0.4 );
 /** Concrete with glass fibres: never one white, a little cloudy as the mould let it dry. */
 export const fibred = ( c: Colour ): Look => ( { surface: 'fibreConcrete', skin: plainSkin( near( c, 0.03 ), { differ: 0.03, drift: [ 0.7, 0.05 ], mottle: [ [ 0.12, 0.035 ], [ 0.01, 0.02 ] ], grime: { colour: [ 0.32, 0.29, 0.235 ], most: 0.3, from: 0.2 }, roughness: [ 0.74, 0.14 ] } ) } );
-export const FIBRE_WHITE = fibred( [ 0.71, 0.695, 0.655 ] ), FIBRE_GREY = fibred( [ 0.42, 0.415, 0.395 ] ), FIBRE_SAND = fibred( [ 0.55, 0.47, 0.35 ] );
+export const FIBRE_WHITE = fibred( [ 0.71, 0.695, 0.655 ] ), FIBRE_GREY = fibred( [ 0.42, 0.415, 0.395 ] ), FIBRE_SAND = fibred( [ 0.55, 0.47, 0.35 ] ), FIBRE_ROSE = fibred( [ 0.44, 0.325, 0.255 ] );
 /** Masonry paint on concrete that was poured against boards or steel, a few coats over one another. */
 export const PAINTED: Look = { surface: 'render', skin: plainSkin( near( [ 0.71, 0.7, 0.665 ], 0.02 ), { differ: 0.03, drift: [ 0.9, 0.05 ], mottle: [ [ 0.2, 0.04 ], [ 0.02, 0.02 ] ], grime: { colour: [ 0.3, 0.27, 0.215 ], most: 0.35, from: 0.2 }, roughness: [ 0.66, 0.16 ] } ) };
 /** Concrete left as it was poured, pale: rubbed smooth by hand, and with the marks of the form. */

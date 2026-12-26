@@ -20,7 +20,7 @@ export interface Cover { look: Look; fine: number; back?: number; wear?: Wear; m
 export interface Panelled extends Parting { look: Look; out?: number; thick: number; fine: number; round?: number; askew?: number; differ?: number; wear?: Wear; marks?: number }
 /** What closes the edge between the two sides. With no `line` it goes round from the one to the other, standing out by `roll`; else that is its section, closed: the first number goes out from the edge, the second the way the surface looks, 0 in its face. */
 export interface Edge { look: Look; roll?: number; line?: readonly Point[]; round?: number; fine?: number; wear?: Wear }
-export interface RibKit { look: Look; as?: 'oblong' | 'round'; round?: number; fine?: number; wear?: Wear; /** no piece is longer, metres, and the joint between two */ most?: number; joint?: number }
+export interface RibKit { look: Look; as?: 'oblong' | 'round'; /** or a section of its own, closed: the first number 0 at its outer edge and - 1 at its inner one, the second from - 0.5 to 0.5 */ line?: readonly Point[]; round?: number; fine?: number; wear?: Wear; /** no piece is longer, metres, and the joint between two */ most?: number; joint?: number }
 export interface BarKit { look: Look; high: number; wide: number; as?: 'oblong' | 'round'; round?: number; wear?: Wear; /** it follows the surface between two knots instead of going straight */ bent?: boolean }
 /** What a cell holds. `at`: how far before the net's outer edge, less than 0 behind it; `gap`: how far in from the bars' middle its rim lies. */
 export type Cell =
@@ -227,7 +227,7 @@ export function surfaced( s: Structure, c: Curved, kit: SurfaceKit ): void {
 
 		const k = picked( kit.ribs, row.of );
 		if ( ! k ) continue;
-		const { deep, wide, out = [ 0 ], grows = [ 1 ] } = row, d0 = Math.max( ...deep ), w0 = Math.max( ...wide ), section = k.as === 'round' ? tube( 0.5, - 0.5, 0, 16 ).map( ( [ a, b ] ): Point => [ a * d0, b * w0 ] ) : oblongSection( - d0, 0, - w0 / 2, w0 / 2 ), lines = ribsOf( f, row ).flatMap( ( r ): Along[] => {
+		const { deep, wide, out = [ 0 ], grows = [ 1 ] } = row, d0 = Math.max( ...deep ), w0 = Math.max( ...wide ), section = k.line ? k.line.map( ( [ a, b ] ): Point => [ a * d0, b * w0 ] ) : k.as === 'round' ? tube( 0.5, - 0.5, 0, 16 ).map( ( [ a, b ] ): Point => [ a * d0, b * w0 ] ) : oblongSection( - d0, 0, - w0 / 2, w0 / 2 ), lines = ribsOf( f, row ).flatMap( ( r ): Along[] => {
 
 			const track = trackOn( f, r.line ), much = profileAlong( grows, r.over ), pieces = k.most ? Math.max( 1, Math.round( track.long / k.most ) ) : 1, gap = ( k.joint ?? 0 ) / track.long;
 			return Array.from( { length: pieces }, ( _, i ): Along => { const a = i / pieces + ( i ? gap / 2 : 0 ), b = ( i + 1 ) / pieces - ( i < pieces - 1 ? gap / 2 : 0 ); return { long: track.long * ( b - a ), closed: false, at: ( t ) => { const w = a + ( b - a ) * t, along = r.from + ( r.to - r.from ) * w, q = track.at( w, much * profileAlong( out, along ) ); return { at: q.at, a: q.look, b: q.left, size: [ much * profileAlong( deep, along ) / d0, profileAlong( wide, along ) / w0 ] }; } }; } );

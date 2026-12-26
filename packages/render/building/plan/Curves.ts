@@ -1,11 +1,12 @@
 // The ways a surface's curves are drawn ( Surfaces.ts ): turned about an upright, stretched and twisted as it goes up,
-// bowed between two places, laid on a ball, and the same mirrored.
+// bowed between two places, laid on a ball, a section taken along a path, the outline of what flows into one another,
+// and any of these mirrored.
 //
 // Every one of them gives a row of curves and nothing else. A thing that is drawn otherwise still is drawn: its
 // curves can be written down by hand beside these.
 import { type Vec, cross, dot, unit } from '../../vegetation/grown/Axis.ts';
 import type { Point } from '../Drawing.ts';
-import type { Curved, End, Rim } from './Surfaces.ts';
+import { type Curved, type End, type Rim, curveThrough } from './Surfaces.ts';
 
 /** A level ring, half as long as `rx` and `rz` say, `n` places, begun in front ( toward z ) and going to the right as one sees it from outside. `turn`: how far it is turned, radians, to the right; `power`: 2 an oval, more and it comes nearer to an oblong. `arc`: only from one angle to another, both ends then being given. */
 export function ring( [ x, y, z ]: Readonly<Vec>, rx: number, rz: number, n = 16, { turn = 0, power = 2, arc }: { turn?: number; power?: number; arc?: readonly [ number, number ] } = {} ): Vec[] {
@@ -43,6 +44,44 @@ export function overBall( at: Readonly<Vec>, first: readonly Vec[], last: readon
 		return [ at[ 0 ] + r * ( p * u[ 0 ] + q * v[ 0 ] ), at[ 1 ] + r * ( p * u[ 1 ] + q * v[ 1 ] ), at[ 2 ] + r * ( p * u[ 2 ] + q * v[ 2 ] ) ];
 
 	} ) );
+
+}
+
+/** Every place twice: a line of corners. */
+export const cornered = <T>( line: readonly T[] ): T[] => line.flatMap( ( p ) => [ p, p ] );
+/** A section taken along a path, whatever way that bends: a ramp with its parapets, a parapet, the deck of a bridge. A place of the section lies so far to the right of the way it goes and so high over it; drawn upward it looks to that side. `n`: at how many places of the path. */
+export function ribbon( path: readonly Vec[], section: readonly Point[] | ( ( t: number ) => readonly Point[] ), n = 24, closed = false ): Vec[][] {
+
+	const line = curveThrough( path, closed ), e = 0.002, frames = Array.from( { length: n }, ( _, k ) => { const t = closed ? k / n : k / ( n - 1 ), a = line( closed ? t - e : Math.max( 0, t - e ) ), b = line( closed ? t + e : Math.min( 1, t + e ) ), l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ) || 1; return { at: line( t ), out: [ - ( b[ 2 ] - a[ 2 ] ) / l, ( b[ 0 ] - a[ 0 ] ) / l ] as const, of: typeof section === 'function' ? section( t ) : section }; } );
+	return frames[ 0 ].of.map( ( _, j ) => frames.map( ( { at: [ x, y, z ], out: [ ox, oz ], of } ): Vec => [ x + ox * of[ j ][ 0 ], y + of[ j ][ 1 ], z + oz * of[ j ][ 0 ] ] ) );
+
+}
+
+/** The lines round where a field is above 0, each with its inside to its left as one looks down on it, so that seen from outside it goes to the right: the edge of a floor that several round ones flow into. `step`: how fine it is looked at, metres; `n`: how many places each is given with. */
+export function outlines( field: ( x: number, z: number ) => number, [ x0, x1, z0, z1 ]: readonly [ number, number, number, number ], step: number, n: number | ( ( long: number ) => number ) ): Point[][] {
+
+	const nx = Math.ceil( ( x1 - x0 ) / step ), nz = Math.ceil( ( z1 - z0 ) / step ), of = Array.from( { length: ( nx + 1 ) * ( nz + 1 ) }, ( _, k ) => field( x0 + ( k % ( nx + 1 ) ) * step, z0 + Math.floor( k / ( nx + 1 ) ) * step ) ), next = new Map<string, string>(), spot = new Map<string, Point>();
+	// ( each side of a square of the grid that the line goes through has one place, known by the two corners it lies between )
+	const side = ( a: number, b: number ): string => { const [ p, q ] = a < b ? [ a, b ] : [ b, a ], name = `${ p } ${ q }`; if ( ! spot.has( name ) ) { const t = of[ p ] / ( of[ p ] - of[ q ] ), at = ( k: number ): Point => [ x0 + ( k % ( nx + 1 ) ) * step, z0 + Math.floor( k / ( nx + 1 ) ) * step ], [ px, pz ] = at( p ), [ qx, qz ] = at( q ); spot.set( name, [ px + ( qx - px ) * t, pz + ( qz - pz ) * t ] ); } return name; };
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const a = j * ( nx + 1 ) + i, four = [ a, a + 1, a + nx + 2, a + nx + 1 ], ins: string[] = [], outs: string[] = [];
+		four.forEach( ( p, k ) => { const q = four[ ( k + 1 ) % 4 ]; if ( of[ p ] > 0 && of[ q ] <= 0 ) outs.push( side( p, q ) ); if ( of[ p ] <= 0 && of[ q ] > 0 ) ins.push( side( p, q ) ); } );
+		ins.forEach( ( f, k ) => next.set( outs[ outs.length > 1 ? 1 - k : k ], f ) );
+
+	}
+	const all: Point[][] = [];
+	while ( next.size ) {
+
+		const loop: Vec[] = [];
+		for ( let k: string | undefined = next.keys().next().value; k !== undefined; ) { const p = spot.get( k )!, to: string | undefined = next.get( k ); next.delete( k ); loop.push( [ p[ 0 ], 0, p[ 1 ] ] ); k = to !== undefined && next.has( to ) ? to : undefined; }
+		if ( loop.length < 8 ) continue;
+		// ( the stairs of the grid are gone once it is told by fewer places, each the middle of its neighbours )
+		const calm = loop.map( ( _, k ) => { const w = [ - 2, - 1, 0, 1, 2 ].map( ( d ) => loop[ ( k + d + loop.length ) % loop.length ] ); return [ w.reduce( ( t, p ) => t + p[ 0 ], 0 ) / 5, 0, w.reduce( ( t, p ) => t + p[ 2 ], 0 ) / 5 ] as Vec; } ), line = curveThrough( calm, true ), long = calm.reduce( ( t, p, k ) => t + Math.hypot( p[ 0 ] - calm[ ( k + 1 ) % calm.length ][ 0 ], p[ 2 ] - calm[ ( k + 1 ) % calm.length ][ 2 ] ), 0 ), m = typeof n === 'number' ? n : n( long );
+		all.push( Array.from( { length: m }, ( _, k ): Point => { const p = line( k / m ); return [ p[ 0 ], p[ 2 ] ]; } ) );
+
+	}
+	return all;
 
 }
 

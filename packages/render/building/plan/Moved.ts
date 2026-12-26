@@ -23,6 +23,7 @@ export function moved( s: Skeleton, by: Readonly<Vec>, turn = 0 ): Skeleton {
 		cloths: s.cloths.map( ( c ) => ( { ...c, held: c.held.map( ( h ) => ( { ...h, at: at( h.at ), ...h.to ? { to: { ...h.to, at: at( h.to.at ) } } : {} } ) ), ...c.blown ? { blown: way( c.blown ) } : {}, ...c.ropes ? { ropes: c.ropes.map( ( r ) => ( { ...r, from: at( r.from ), to: at( r.to ), ...r.by ? { by: r.by.map( at ) } : {} } ) ) } : {} } ) ),
 		// ( an edge that comes square to an axis no longer does when it has been turned )
 		surfaces: s.surfaces.map( ( c ) => ( { ...c, lines: c.lines.map( ( l ) => l.map( at ) ), ...c.ends && turn ? { ends: Object.fromEntries( Object.entries( c.ends ).filter( ( [ , e ] ) => e === 'level' || e === 'upright' ) ) } : {} } ) ),
+		nets: s.nets.map( ( n ) => ( { ...n, knots: n.knots.map( ( k ) => ( { ...k, at: at( k.at ), look: way( k.look ) } ) ) } ) ),
 	};
 
 }

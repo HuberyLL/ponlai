@@ -62,6 +62,9 @@ export interface Ribbing {
 	/** how many times as deep and as far out one is as the next, over the row: no two alike */
 	grows?: readonly number[];
 }
+/** How the cells of a net are shaped, and how large one is, along and across, metres. `triangles` and `rhombs` stand on their points where that is said by `stand`. */
+export interface Netting { as: 'squares' | 'triangles' | 'rhombs' | 'six'; long: number; tall: number; within?: readonly [ number, number, number, number ]; /** how many cells further along the net has gone at the last curve */ lean?: number }
+
 /** A net of bars over a part of it, and in its cells whatever its list says. */
 export interface Meshing { of?: string; net: Netting; /** how far before the face the bars' outer edge lies, metres */ out?: number }
 /** A line drawn on it in shares, for whatever goes along one: a strip of light, a gutter, a rail, a stair. */
@@ -326,65 +329,6 @@ export function parts( s: Surface, { long, tall, joint, shift = 0, apart = false
 
 	}
 	return out;
-
-}
-
-/** A net of bars over a surface, or over anything: where they meet, which of these a bar joins, and which stand round each cell, to the left as one sees it from outside. */
-export interface Lattice { knots: Array<{ at: Vec; look: Vec; on?: Point }>; bars: Array<readonly [ number, number ]>; cells: number[][] }
-/** How the cells of a net are shaped, and how large one is, along and across, metres. `triangles` and `rhombs` stand on their points where that is said by `stand`. */
-export interface Netting { as: 'squares' | 'triangles' | 'rhombs' | 'six'; long: number; tall: number; within?: readonly [ number, number, number, number ]; /** how many cells further along the net has gone at the last curve */ lean?: number }
-
-/** Puts bars round cells: each once. */
-export const barsOf = ( cells: readonly ( readonly number[] )[] ): Array<readonly [ number, number ]> => { const seen = new Map<string, readonly [ number, number ]>(); for ( const c of cells ) c.forEach( ( a, i ) => { const b = c[ ( i + 1 ) % c.length ]; if ( a !== b ) seen.set( a < b ? `${ a } ${ b }` : `${ b } ${ a }`, a < b ? [ a, b ] : [ b, a ] ); } ); return [ ...seen.values() ]; };
-
-/** A net over a surface. The knots stand evenly in shares, so its lines run as the surface does; cells whose middle lies in a cut are left out. */
-export function latticeOn( s: Surface, { as, long, tall, within = [ 0, 1, 0, 1 ], lean = 0 }: Netting ): Lattice {
-
-	const [ u0, u1, v0, v1 ] = within, closed = s.round && u0 === 0 && u1 === 1, broad = Math.max( ...[ 0, 0.25, 0.5, 0.75, 1 ].map( ( k ) => paced( ( t ) => s.at( u0 + ( u1 - u0 ) * t, v0 + ( v1 - v0 ) * k ) ).all ) ), ups = [ 0.1, 0.35, 0.65, 0.9 ].map( ( t ) => paced( ( k ) => s.at( u0 + ( u1 - u0 ) * t, v0 + ( v1 - v0 ) * k ) ) ), up = ups.reduce( ( a, b ) => b.all > a.all ? b : a ), nu = Math.max( closed ? 3 : 1, Math.round( broad / long ) ), nv = Math.max( 1, Math.round( up.all / tall ) );
-	const knots: Lattice[ 'knots' ] = [], known = new Map<string, number>(), cells: number[][] = [];
-	/** a knot so many cells along and so many up, halves too */
-	const knot = ( a: number, b: number ): number => {
-
-		const n = closed ? ( a % nu + nu ) % nu : Math.max( 0, Math.min( nu, a ) ), h = Math.max( 0, Math.min( nv, b ) ), name = `${ Math.round( 12 * n ) } ${ Math.round( 12 * h ) }`;
-		let k = known.get( name );
-		if ( k === undefined ) { const v = v0 + ( v1 - v0 ) * up.at( h / nv * up.all ), u = u0 + ( u1 - u0 ) * ( closed ? ( a + lean * h / nv ) / nu : Math.max( 0, Math.min( 1, ( n + lean * h / nv ) / nu ) ) ); known.set( name, k = knots.push( { at: s.at( u, v ), look: s.look( u, v ), on: [ u, v ] } ) - 1 ); }
-		return k;
-
-	};
-	const cell = ( ...round: Array<readonly [ number, number ]> ) => { const c = round.map( ( [ a, b ] ) => knot( a, b ) ).filter( ( k, i, all ) => k !== all[ ( i + 1 ) % all.length ] ); if ( c.length > 2 ) cells.push( c ); };
-	if ( as === 'squares' ) for ( let j = 0; j < nv; j ++ ) for ( let i = 0; i < nu; i ++ ) cell( [ i, j ], [ i + 1, j ], [ i + 1, j + 1 ], [ i, j + 1 ] );
-	else if ( as === 'triangles' ) for ( let j = 0; j < nv; j ++ ) for ( let i = closed ? 0 : - 1; i < nu; i ++ ) {
-
-		// ( every other row stands half a cell on; at a free side the last one is cut upright )
-		const o = j % 2 ? 0.5 : 0, p = 0.5 - o;
-		if ( i + o + 1 > 0 && ( closed || i + o < nu ) ) cell( [ i + o, j ], [ i + o + 1, j ], [ i + ( o ? 1 : 0.5 ), j + 1 ] );
-		if ( i + p + 1 > 0 && ( closed || i + p < nu ) ) cell( [ i + ( p ? 1 : 0.5 ), j ], [ i + p + 1, j + 1 ], [ i + p, j + 1 ] );
-
-	} else if ( as === 'rhombs' ) for ( let j = - 1; j < nv; j ++ ) for ( let i = closed ? 0 : - 1; i < nu; i ++ ) { const o = ( j + 2 ) % 2 ? 0.5 : 0; cell( [ i + 0.5 + o, j ], [ i + 1 + o, j + 1 ], [ i + 0.5 + o, j + 2 ], [ i + o, j + 1 ] ); }
-	else for ( let j = - 1; j < nv; j ++ ) for ( let i = closed ? 0 : - 1; i < nu; i ++ ) { const o = ( j + 2 ) % 2 ? 0.5 : 0; cell( [ i + 0.5 + o, j - 1 / 6 ], [ i + 1 + o, j + 1 / 6 ], [ i + 1 + o, j + 5 / 6 ], [ i + 0.5 + o, j + 7 / 6 ], [ i + o, j + 5 / 6 ], [ i + o, j + 1 / 6 ] ); }
-	const kept = cells.filter( ( c ) => { const area = c.reduce( ( t, k, i ) => { const [ p, q ] = [ knots[ k ].at, knots[ c[ ( i + 1 ) % c.length ] ].at ], o = knots[ c[ 0 ] ].at, w = cross( less( p, o ), less( q, o ) ); return [ t[ 0 ] + w[ 0 ], t[ 1 ] + w[ 1 ], t[ 2 ] + w[ 2 ] ] as Vec; }, [ 0, 0, 0 ] as Vec ); if ( Math.hypot( ...area ) < 0.02 * long * tall ) return false; const on = c.map( ( k ) => knots[ k ].on! ), first = on[ 0 ][ 0 ], m = on.reduce( ( t, p ): Point => [ t[ 0 ] + ( p[ 0 ] - Math.round( p[ 0 ] - first ) ) / on.length, t[ 1 ] + p[ 1 ] / on.length ], [ 0, 0 ] as Point ); return s.open( ...m ) <= 0; } );
-	return { knots, bars: barsOf( kept ), cells: kept };
-
-}
-
-/** A net of six-sided cells over a ball, with twelve of five sides that nobody notices: each triangle of a body of twenty is parted `count` times. `top`: how it is turned, so many radians, about the upright. */
-export function ballOfCells( [ X, Y, Z ]: Readonly<Vec>, radius: number, count: number, top = 0 ): Lattice {
-
-	const g = ( 1 + Math.sqrt( 5 ) ) / 2, raw: Vec[] = [ [ - 1, g, 0 ], [ 1, g, 0 ], [ - 1, - g, 0 ], [ 1, - g, 0 ], [ 0, - 1, g ], [ 0, 1, g ], [ 0, - 1, - g ], [ 0, 1, - g ], [ g, 0, - 1 ], [ g, 0, 1 ], [ - g, 0, - 1 ], [ - g, 0, 1 ] ], faces = [ [ 0, 11, 5 ], [ 0, 5, 1 ], [ 0, 1, 7 ], [ 0, 7, 10 ], [ 0, 10, 11 ], [ 1, 5, 9 ], [ 5, 11, 4 ], [ 11, 10, 2 ], [ 10, 7, 6 ], [ 7, 1, 8 ], [ 3, 9, 4 ], [ 3, 4, 2 ], [ 3, 2, 6 ], [ 3, 6, 8 ], [ 3, 8, 9 ], [ 4, 9, 5 ], [ 2, 4, 11 ], [ 6, 2, 10 ], [ 8, 6, 7 ], [ 9, 8, 1 ] ];
-	// ( one of its triangles lies level on top: the crown is then a ring of cells as round as they come )
-	const up = unit( [ 0, 1, 2 ].map( ( e ) => faces[ 0 ].reduce( ( t, k ) => t + raw[ k ][ e ], 0 ) ) as Vec ), side = unit( cross( up, [ 0, 0, 1 ] ) ), front = cross( side, up ), c = Math.cos( top ), s = Math.sin( top ), turned = ( p: Vec ): Vec => { const x = dot( p, side ), y = dot( p, up ), z = dot( p, front ); return unit( [ c * x + s * z, y, c * z - s * x ] ); }, points: Vec[] = [], known = new Map<string, number>(), three: number[][] = [];
-	const point = ( p: Vec ) => { const q = unit( p ), name = q.map( ( v ) => Math.round( v * 1e5 ) ).join(); let k = known.get( name ); if ( k === undefined ) known.set( name, k = points.push( q ) - 1 ); return k; };
-	for ( const f of faces ) {
-
-		const [ a, b, d ] = f.map( ( k ) => turned( raw[ k ] ) ), on = ( i: number, j: number ) => point( [ 0, 1, 2 ].map( ( e ) => a[ e ] * ( count - i - j ) + b[ e ] * i + d[ e ] * j ) as Vec );
-		for ( let i = 0; i < count; i ++ ) for ( let j = 0; j < count - i; j ++ ) { three.push( [ on( i, j ), on( i + 1, j ), on( i, j + 1 ) ] ); if ( i + j < count - 1 ) three.push( [ on( i + 1, j ), on( i + 1, j + 1 ), on( i, j + 1 ) ] ); }
-
-	}
-	// ( the middles of the triangles round each point are the corners of its cell )
-	const knots = three.map( ( t ) => { const look = unit( [ 0, 1, 2 ].map( ( e ) => t.reduce( ( v, k ) => v + points[ k ][ e ], 0 ) ) as Vec ); return { at: [ X + radius * look[ 0 ], Y + radius * look[ 1 ], Z + radius * look[ 2 ] ] as Vec, look }; } ), round = points.map( (): number[] => [] );
-	three.forEach( ( t, k ) => t.forEach( ( p ) => round[ p ].push( k ) ) );
-	const cells = round.map( ( list, p ) => { const n = points[ p ], a = unit( cross( Math.abs( n[ 1 ] ) < 0.9 ? [ 0, 1, 0 ] : [ 1, 0, 0 ], n ) ), b = cross( n, a ), way = ( k: number ) => Math.atan2( dot( knots[ k ].look, b ), dot( knots[ k ].look, a ) ); return [ ...list ].sort( ( q, r ) => way( q ) - way( r ) ); } );
-	return { knots, bars: barsOf( cells ), cells };
 
 }
 
