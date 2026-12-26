@@ -798,6 +798,11 @@ sharp (`tier.effects.depthOfField=0` turns it off). For a still:
 - `look` gives the scene's walker one of the game's looks by its number: a man's hair and beard, a
   woman's hair and a skin (`packages/island/characters/looks.ts` `bareLook`). The game's islanders
   take the looks in turn.
+- `people` (debug pages) sets detailed people down in the scene, for judging them on the land and
+  from the game's camera: `people=6,-4,20,p05;8,-3,-15,p08`. Each is where they stand (x and z),
+  their heading in degrees and their name, that of their file in `public/people/`
+  (`packages/island/characters/People.ts`). They stand still, and the game's own islanders are not
+  changed.
 - `dress` dresses the scene's walker, which wears nothing by default, for comparison: `shorts`
   (the feather shorts), `hat` (the bamboo hat in place of the hair), `shorts-hat` (both) or
   `feather` (the Hanming look's feather top, shorts, hat and sandals).
@@ -991,6 +996,7 @@ the two equal).
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |
 | `body` | text | M30 | island | the scene's walker's sex and age |
+| `people` | text | none | island | detailed people set down in the scene: `x,z,heading,who` each, joined by `;` (debug pages only) |
 | `look` | text | 0 | island | the scene's walker's look, by its number among the game's (hair, beard, skin) (debug pages only) |
 | `dress` | `feather`, `shorts`, `shorts-hat`, `hat` | none | island | the scene's walker in other dress, for comparison: the feather top and shorts under the hat, the fitted feather shorts, the hat (debug pages only) |
 | `minds` | `live`, `standin` | live, the stand-in in the test mode or an automated browser | game | whether the islanders think with the real body and brain (the models, asked by the development server) or the stand-in of plain rules |
