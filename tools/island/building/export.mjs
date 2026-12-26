@@ -21,7 +21,7 @@ import zlib from 'node:zlib';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
 const { TABLES } = await import( `${ root }island/building/index.ts` );
-const { Build, Stock } = await import( `${ root }render/building.ts` );
+const { Build, Stock } = await import( `${ root }render/building/Build.ts` );
 const { paintPart } = await import( `${ root }render/building/Paint.ts` );
 const { growGrain } = await import( `${ root }render/ground/Grain.ts` );
 const { paintBlade, paintRind } = await import( `${ root }render/vegetation/grown/Paint.ts` );
