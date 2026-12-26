@@ -8,6 +8,7 @@ import asked from './asked.wgsl?raw';
 import draw from './draw.wgsl?raw';
 import farthest from './farthest.wgsl?raw';
 import format from './format.wgsl?raw';
+import plain from './plain.wgsl?raw';
 import rounds from './rounds.wgsl?raw';
 import still from './still.wgsl?raw';
 import walk from './walk.wgsl?raw';
@@ -15,9 +16,12 @@ import walk from './walk.wgsl?raw';
 /** walk.wgsl: how many views are walked at once at most, the numbers of one, and those before them */
 const VIEWS = 16, VIEW = 56, WALK = 8;
 
-/** How things move: a file in the place of still.wgsl, what it reads, and how far it takes anything from where it rests, metres. */
-export interface Motion { code: string; bindings: Bindings; strays: number }
+/** How things move: a file in the place of still.wgsl, what it reads, and how far it takes anything from where it rests, metres; `draws`: one in the place of plain.wgsl, which reads the same, or nothing where `code` says that too. */
+export interface Motion { code: string; bindings: Bindings; strays: number; draws?: string }
 export const STILL: Motion = { code: still, bindings: {}, strays: 0 };
+
+/** How a picture is drawn, where not as usual: into another kind of depth picture, or with corners that go otherwise than what they are picked for (a picture of things at rest). */
+export interface How { depth?: { format?: string; depthCompare?: string; depthBias?: number; depthBiasSlopeScale?: number }; motion?: Omit<Motion, 'strays'> }
 
 /** What stands in the world: which thing, the three rows of its matrix. */
 export interface Standing { root: number; rows: ArrayLike<number> }
@@ -57,6 +61,9 @@ export class Depths {
 	private readonly levels: number;
 	private readonly step: ComputeStep;
 	private readonly first: ComputeStep;
+	/** of a depth picture as it is, and of one where the farther has the larger depth: apart from `step`, for a step is bound to one kind of picture */
+	private readonly straight: ComputeStep;
+	private readonly turned: ComputeStep;
 	private readonly asks: GpuBuffer;
 	private readonly kit: Kit;
 
@@ -71,22 +78,25 @@ export class Depths {
 		this.texture = kit.texture( 'farthest', 'r32float', [ w, h, layers ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '2d', this.levels );
 		this.step = kit.compute( 'farthest', farthest );
 		this.first = kit.compute( 'asked', asked );
+		this.straight = kit.compute( 'farthest, of depths', farthest, 'main', { TURNED: 0 } );
+		this.turned = kit.compute( 'farthest, turned', farthest, 'main', { TURNED: 1 } );
 		this.wanted = wanted;
 		this.asks = kit.buffer( 'asks', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
 
 	}
 
-	/** From a depth picture, or from `count` of the layers of one, from the layer `from` on. One such run of layers in each submission. */
-	take( encoder: Encoder, depth: GpuTexture, from = 0, count = this.texture.depthOrArrayLayers ): void {
+	/** From a depth picture, or from `count` of the layers of one, from the layer `from` on; into the same layers, or from the layer `into` on. `turned`: the farther
+	 * has the larger depth there, and is told as 1 less it. With parts that are asked, one such run of layers in each submission. */
+	take( encoder: Encoder, depth: GpuTexture, from = 0, count = this.texture.depthOrArrayLayers, { into = from, turned = false } = {} ): void {
 
-		const pass = encoder.beginComputePass( { label: 'farthest' } ), { texture, wanted } = this, some = { dimension: '2d-array', baseArrayLayer: from, arrayLayerCount: count };
-		const views = Array.from( { length: this.levels }, ( _, k ) => texture.createView( { ...some, baseMipLevel: k, mipLevelCount: 1 } ) ), shown = { texture: depth, view: depth.createView( { ...some, aspect: 'depth-only' } ) };
+		const pass = encoder.beginComputePass( { label: 'farthest' } ), { texture, wanted } = this, some = ( first: number ) => ( { dimension: '2d-array', baseArrayLayer: first, arrayLayerCount: count } );
+		const views = Array.from( { length: this.levels }, ( _, k ) => texture.createView( { ...some( into ), baseMipLevel: k, mipLevelCount: 1 } ) ), shown = { texture: depth, view: depth.createView( { ...some( from ), aspect: 'depth-only' } ) };
 		if ( wanted ) this.kit.device.queue.writeBuffer( this.asks, 0, Uint32Array.of( from, wanted.tiles, wanted.pixels, 0 ) );
 		views.forEach( ( view, k ) => {
 
 			const x = Math.ceil( texture.width / 2 ** k / 8 ), y = Math.ceil( texture.height / 2 ** k / 8 ), after = { texture, view };
 			if ( k === 0 && wanted ) this.first.run( pass, { asks: this.asks, wanted: wanted.wanted, shown, after }, x, y, count );
-			else this.step.run( pass, { before: k === 0 ? shown : { texture, view: views[ k - 1 ] }, after }, x, y, count );
+			else ( k > 0 ? this.step : turned ? this.turned : this.straight ).run( pass, { before: k === 0 ? shown : { texture, view: views[ k - 1 ] }, after }, x, y, count );
 
 		} );
 		pass.end();
@@ -208,8 +218,9 @@ export class Detail {
 	}
 
 	/** Finds the blocks that each of `views` needs of what stands there. `go` 1 leaves out what a view's `behind` hides, and 2, once
-	 * that is drawn and `behind` taken anew, finds which of those can be seen after all; 0 asks nothing of what stands before what. */
-	pick( encoder: Encoder, to: Picks, things: readonly Standing[], views: readonly Seen[], go: 0 | 1 | 2 = 0 ): void {
+	 * that is drawn and `behind` taken anew, finds which of those can be seen after all; 0 asks nothing of what stands before what.
+	 * `strays`: how far things are from where they rest in these views, metres. */
+	pick( encoder: Encoder, to: Picks, things: readonly Standing[], views: readonly Seen[], go: 0 | 1 | 2 = 0, strays = this.motion.strays ): void {
 
 		const { queue } = this.kit.device, { room } = to, uniform = to.uniforms[ go === 2 ? 1 : 0 ], args = to.args[ go === 2 ? 1 : 0 ], each = Math.floor( room.picks / views.length );
 		if ( views.length > VIEWS ) throw new RangeError( `detail: ${ views.length } views at once, ${ VIEWS } at most` );
@@ -240,7 +251,7 @@ export class Detail {
 		}
 		const data = new ArrayBuffer( ( WALK + views.length * VIEW ) * 4 ), w = new Float32Array( data ), u = new Uint32Array( data );
 		u.set( [ room.queue, each, room.places, room.late, 2 * room.picks, go === 2 ? room.picks : 0, hiding ? go : 0 ] );
-		w[ 7 ] = this.motion.strays;
+		w[ 7 ] = strays;
 		views.forEach( ( { planes, eye, focal, limit, near = 0.05, flat = 0, behind }, v ) => {
 
 			const o = WALK + v * VIEW;
@@ -279,13 +290,13 @@ export class Detail {
 	}
 
 	/** Draws what one go picked for one of the views: `look` holds the matrix, where the eye is and where its picks begin (draw.wgsl, `Picks.begins`). The nearer has the larger depth. Without `ids` only the depth is drawn. */
-	draw( pass: RenderPass, of: Picks, look: GpuBuffer, ids: boolean, go: 1 | 2 = 1, view = 0, bias = { depthBias: 0, depthBiasSlopeScale: 0 } ): void {
+	draw( pass: RenderPass, of: Picks, look: GpuBuffer | { buffer: GpuBuffer; offset: number; size: number }, ids: boolean, go: 1 | 2 = 1, view = 0, { depth, motion = this.motion }: How = {} ): void {
 
-		const bindings = { look, blocks: this.blocks, places: of.places, picks: of.picks, corners: this.corners, triangles: this.triangles, sheets: this.sheets, ...this.motion.bindings };
+		const bindings = { look, blocks: this.blocks, places: of.places, picks: of.picks, corners: this.corners, triangles: this.triangles, sheets: this.sheets, ...motion.bindings };
 		for ( const FULL of [ 0, 1 ] ) {
 
-			const key = JSON.stringify( [ ids, bias, FULL ] );
-			if ( ! this.drawn.has( key ) ) this.drawn.set( key, this.kit.render( 'draw blocks', format + this.motion.code + draw, { constants: { FULL }, fragment: ids ? 'fs' : null, targets: ids ? [ { format: 'r32uint' } ] : undefined, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', ...bias } } ) );
+			const moves = motion.code + ( motion.draws ?? plain ), key = JSON.stringify( [ ids, depth, FULL ] ) + moves;
+			if ( ! this.drawn.has( key ) ) this.drawn.set( key, this.kit.render( 'draw blocks', format + moves + draw, { constants: { FULL }, fragment: ids ? 'fs' : null, targets: ids ? [ { format: 'r32uint' } ] : undefined, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', ...depth } } ) );
 			this.drawn.get( key )!.set( pass, bindings );
 			pass.drawIndirect( of.args[ go - 1 ], 16 + 32 * view + 16 * FULL );
 

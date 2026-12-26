@@ -1,0 +1,388 @@
+// needs: common.wgsl, volume.wgsl, levels.wgsl, floor.wgsl, mist.wgsl, walk.wgsl, sun.wgsl, sky.wgsl, gloss.wgsl, probes.wgsl, still.wgsl, thing.wgsl, lent.wgsl
+// The light of one picture: what each pixel's thing receives on its front and on its back from the sun
+// or the moon, from the sky and from everything round it (fires and lamps: lamplit.wgsl; what is seen of the
+// sky and of what glows: unlit.wgsl).
+//
+// How the small things close by stand before the sky is asked leaf by leaf, of 64 directions, and each pixel asks eight
+// of them (glances.wgsl). So it is worked out twice what a pixel sends to the eye: as if nothing stood close by, and as if
+// all of the sky were hidden by what does. Both are smooth and cost little. How much of the way it is from the one to
+// the other is told by the directions, each counted by how much its light would do for this very pixel, and that
+// the pixels round it find out together (skylent.wgsl).
+
+@group( 0 ) @binding( 7 ) var lent: texture_2d<u32>;                 // whether each pixel sees the sky, in one direction in eight (lent.wgsl)
+@group( 0 ) @binding( 9 ) var<storage, read_write> sum: array<vec4f>;
+@group( 0 ) @binding( 10 ) var told: texture_storage_2d<rgba16float, write>;       // what the open sky adds to what a pixel sends
+@group( 0 ) @binding( 11 ) var shares: texture_storage_2d<r32uint, write>;         // how much of that its directions find (lent.wgsl `sharesAs`)
+
+/** The narrowest reflection the sky's directions can tell of; and one so narrow that a single ray of it in each frame
+ * shows more. Water makes such reflections. */
+const NARROWEST = 0.3;
+const KEEN = 0.05;
+/** So much of what changes over once and over twice round the sphere is left in the mean over such a reflection. */
+const ONCE = 0.88;
+const TWICE = 0.69;
+
+/** What the upper half of the sphere gives a surface for each of nine terms fitted to that half alone (volume.wgsl): its
+ * integral over the directions that go up, by the cosine. `n`: the way it faces. All but the second to fourth are exact. */
+fn fromAbove( n: vec3f ) -> array<f32, 9> {
+
+	let y = n.y;
+	let y2 = y * y;
+	let slant = 0.488603 * ( 1.0472 + y * ( 0.70455 + y2 * ( 0.37423 * y2 - 0.13436 ) ) );
+	let cross_ = 1.092548 * 0.392699 * ( 1 + y );
+	let level = 0.19635 - 0.392699 * y - 0.589049 * y2;
+	let turn = 0.392699 * ( n.x * n.x - n.z * n.z );
+	return array<f32, 9>( 0.282095 * 1.570796 * ( 1 + y ), 0.488603 * ( 0.66777 + y * ( 1.0472 + y * ( 0.31658 + 0.06078 * y2 ) ) ), slant * n.z, slant * n.x, cross_ * n.x, cross_ * n.z, 0.315392 * ( level - 1.5 * turn ), 1.092548 * 0.392699 * n.x * n.z, 0.546274 * ( level + 0.5 * turn ) );
+
+}
+
+/** What the probes know, as it falls on a thing's front, on its back and into its reflection. `past`: what lies behind the things that are asked leaf by
+ * leaf; `things`: what those send, and how much of the view they take; `under`: what comes from below, in the same way. */
+struct Fields {
+	past: array<vec3f, 3>,
+	things: array<vec4f, 3>,
+	under: array<vec4f, 3>,
+	each: array<vec4f, 2>,       // how bright `past` is in each of the pixel's own directions
+	hidden: array<vec4f, 2>,     // and how much of the view `things` take there
+	mist: vec4f,
+	at: vec3f,                   // where the probes stand that tell it
+}
+
+/** The probes at a place, blended into the next level near the edge of one. `terms`: what each of the nine terms does for the front, for the back and for the
+ * reflection; `up`, `down`: those of the reflection, above and below; `own`: those of the pixel's eight directions. */
+fn fieldsAt( p: vec3f, off: vec3f, tree: bool, front: ptr<function, array<f32, 9>>, back: ptr<function, array<f32, 9>>, up: ptr<function, array<f32, 9>>, down: ptr<function, array<f32, 9>>, own: ptr<function, array<vec4f, 18>> ) -> Fields {
+
+	var out: Fields;
+	let first = min( levelOf( p ), LEVELS - 1 );
+	let near = select( clamp( inside( first, p ) / 8, 0, 1 ), 1, first == LEVELS - 1 );
+	let size = vec3f( textureDimensions( probes ) );
+	for ( var i = 0u; i < 2; i ++ ) {
+
+		let share = select( near, 1 - near, i == 1 );
+		if ( share == 0 ) { continue; }
+		let level = first + i;
+		let cell = volume.levels[ level ].w;
+		var at = p + off * cell;
+		// (not from under the ground: the probes there know nothing)
+		at.y = max( at.y, floorAt( at ) + cell );
+		out.at += standing( level, at ) * share;
+		let w = share / max( freeAt( level, at ), 0.02 );
+		if ( mist.thick > 0 ) { out.mist += vec4f( firstAt( level, ALL, at ).rgb * 0.282095, firstAt( level, WHOLE, at ).w ) * w; }
+		let q = among( level, at );
+		for ( var k = 0u; k < 9; k ++ ) {
+
+			let high = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( HIGH_, level, k ) ) ) / size, 0 ) * w;
+			let past = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( SKY, level, k ) ) ) / size, 0 ).rgb * w + high.rgb;
+			var things = high;
+			if ( ! tree ) { things = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( LOW, level, k ) ) ) / size, 0 ) * w; }
+			let under = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( BELOW, level, k ) ) ) / size, 0 ) * w;
+			out.past[ 0 ] += past * ( *front )[ k ];
+			out.past[ 1 ] += past * ( *back )[ k ];
+			out.past[ 2 ] += past * ( *up )[ k ];
+			out.things[ 0 ] += things * ( *front )[ k ];
+			out.things[ 1 ] += things * ( *back )[ k ];
+			out.things[ 2 ] += things * ( *up )[ k ];
+			out.under[ 0 ] += under * ( *back )[ k ];
+			out.under[ 1 ] += under * ( *front )[ k ];
+			out.under[ 2 ] += under * ( *down )[ k ];
+			let bright = brightness( past );
+			out.each[ 0 ] += bright * ( *own )[ 2 * k ];
+			out.each[ 1 ] += bright * ( *own )[ 2 * k + 1 ];
+			out.hidden[ 0 ] += things.w * ( *own )[ 2 * k ];
+			out.hidden[ 1 ] += things.w * ( *own )[ 2 * k + 1 ];
+
+		}
+
+	}
+	return out;
+
+}
+
+/** The ground under a place, as the plane it is there. */
+struct Under { over: f32, faces: vec3f }
+
+fn underAt( p: vec3f ) -> Under {
+
+	let over = max( p.y - floorAt( p ), 0 );
+	return Under( over, floorNormal( p, clamp( over, 0.2, 8 ) ) );
+
+}
+
+/** What the ground sends to a place from where a direction meets it that goes down: a mean over so many
+ * radians. */
+fn groundFrom( p: vec3f, u: Under, d: vec3f, blur: f32 ) -> vec3f {
+
+	let t = u.over * u.faces.y / max( - dot( d, u.faces ), 0.02 );
+	let q = p.xz + d.xz * t;
+	let wide = blur * t;
+	var level = 0u;
+	for ( ; level < LEVELS - 1; level ++ ) {
+
+		let own = volume.levels[ level ];
+		let at = ( q - own.xz ) / own.w;
+		if ( own.w >= wide && all( at > volume.begins[ level ].xz + 1 ) && all( at < volume.ends[ level ].xz - 1 ) ) { break; }
+
+	}
+	let own = volume.levels[ level ];
+	if ( level == LEVELS - 1 ) { level += u32( clamp( ceil( log2( wide / own.w ) ), 0, f32( FLOORS - LEVELS ) ) ); }
+	// (it is kept by its place in the world: levels.wgsl)
+	let wide_ = vec2f( CELLS.xz );
+	return textureSampleLevel( floorGlow, blend, ( clamp( ( q - own.xz ) / own.w, vec2f( 0.5 ), wide_ - 0.5 ) + vec2f( volume.turns[ min( level, LEVELS - 1 ) ].xz ) ) / wide_, level, 0 ).rgb;
+
+}
+
+/** The ground as it is seen from a place itself is asked in so few directions, evenly spread, and each stands for so many radians round it. */
+const DOWNWARD = array<vec3f, 8>( vec3f( 0.583, 0.8125, 0 ), vec3f( - 0.2915, 0.8125, 0.5049 ), vec3f( - 0.2915, 0.8125, - 0.5049 ), vec3f( 0.7685, 0.3125, 0.5583 ), vec3f( - 0.2935, 0.3125, 0.9034 ), vec3f( - 0.9499, 0.3125, 0 ), vec3f( - 0.2935, 0.3125, - 0.9034 ), vec3f( 0.7685, 0.3125, - 0.5583 ) );
+const DOWN_WIDE = 0.5;
+
+/** The cosine, no less than 0, as a mean over what such a direction stands for. */
+fn onto( c: f32 ) -> f32 { return select( 0.5 * pow( max( c + DOWN_WIDE, 0 ), 2 ) / ( 2 * DOWN_WIDE ) , c, c > DOWN_WIDE ); }
+
+/** What a thing gets from everywhere: `round`: whatever stands close by; `shut`: from the things close by, were all of the sky behind them;
+ * `open`: from what lies behind them, were none there. `found`, `all`: how much of that light the pixel's own directions find, and how much they would. */
+struct Round { round: Lit, shut: Lit, open: Lit, found: f32, all: f32 }
+
+/** The sky and the light of other things. `d`: the way its reflection goes.
+ *
+ * Upward, each direction is asked of the sky's maps, by the pixels in turns (lent.wgsl). A tree's leaf or twig sees the sky or another part
+ * of the tree. Anything else, its trunk too, sees past the low things what the probes know of the crowns
+ * and the sky behind them: crowns are far from it, and a few hard directions through them would print
+ * their leaves on it.
+ * Where something low is in the way it sends what the probes know of the low things there.
+ *
+ * Downward the probes know the light too, but as it is where they stand, a step away. Under a stone that
+ * is the lit ground beside it and not the shade right there. So the ground as it is seen from the place
+ * itself takes the place of the ground as it is seen from there.
+ *
+ * A reflection is as blurred here as the directions are wide, and has the strength the gloss has; of a very narrow one only what
+ * is close by is told here (`glimpsed`). */
+fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
+
+	let p = t.rest.place;
+	let n = t.normal;
+	let shine = t.shine;
+	let tree = isTree( t.kind );
+	let share = shareOf( pixel, choice.turn );
+	let bits = textureLoad( lent, pixel, 0 ).x;
+	var out: Round;
+
+	// what each term does for the front, the back, the reflection and each direction
+	var front = fromAbove( n );
+	var back = fromAbove( - n );
+	let above = normalize( vec3f( d.x, max( d.y, 0.05 ), d.z ) );
+	let below = normalize( vec3f( - d.x, max( - d.y, 0.05 ), - d.z ) );
+	var up = termsOf( above );
+	var down = termsOf( below );
+	var x: array<vec4f, 2>;
+	var y: array<vec4f, 2>;
+	var z: array<vec4f, 2>;
+	for ( var j = 0u; j < 8; j ++ ) {
+
+		let toward = wides[ askedBy( share, j ) ].toward.xyz;
+		x[ j >> 2 ][ j & 3 ] = toward.x;
+		y[ j >> 2 ][ j & 3 ] = toward.y;
+		z[ j >> 2 ][ j & 3 ] = toward.z;
+
+	}
+	var own: array<vec4f, 18>;
+	for ( var h = 0u; h < 2; h ++ ) {
+
+		let a = x[ h ];
+		let b = y[ h ];
+		let c = z[ h ];
+		own[ h ] = vec4f( 0.282095 );
+		own[ 2 + h ] = 0.488603 * b;
+		own[ 4 + h ] = 0.488603 * c;
+		own[ 6 + h ] = 0.488603 * a;
+		own[ 8 + h ] = 1.092548 * a * b;
+		own[ 10 + h ] = 1.092548 * b * c;
+		own[ 12 + h ] = 0.315392 * ( 3 * c * c - 1 );
+		own[ 14 + h ] = 1.092548 * a * c;
+		own[ 16 + h ] = 0.546274 * ( a * a - b * b );
+
+	}
+	if ( ! keen ) {
+
+		for ( var k = 1u; k < 9; k ++ ) {
+
+			let left = select( TWICE, ONCE, k < 4 );
+			up[ k ] *= left;
+			down[ k ] *= left;
+
+		}
+
+	}
+	var fields = fieldsAt( p, select( t.rest.faces, vec3f( 0 ), ( t.kind & LEAF ) > 0 ), tree, &front, &back, &up, &down, &own );
+
+	// how much of the reflection goes up; a very narrow one goes one way or the other
+	let rises = select( smoothstep( - 0.5, 0.5, d.y ), 0, keen );
+	let into = vec3f( front[ 0 ], back[ 0 ], 0.282095 ) / 0.282095;
+
+	// from below
+	let ground = underAt( p );
+	let theirs = underAt( fields.at );
+	var beside = array<vec3f, 3>();
+	for ( var j = 0u; j < 8; j ++ ) {
+
+		let look = DOWNWARD[ j ];
+		let c = dot( n, look );
+		let more = ( groundFrom( p, ground, - look, DOWN_WIDE ) - groundFrom( fields.at, theirs, - look, DOWN_WIDE ) ) * ( 2 * PI / 8 );
+		beside[ 0 ] += more * onto( - c );
+		beside[ 1 ] += more * onto( c );
+
+	}
+	if ( shine.sent > 0 && ! keen ) { beside[ 2 ] = groundFrom( p, ground, - below, NARROWEST ) - groundFrom( fields.at, theirs, - below, NARROWEST ); }
+	out.round.front = max( fields.under[ 0 ].rgb + clamp( 1 - fields.under[ 0 ].w / max( into.y, 1e-3 ), 0, 1 ) * beside[ 0 ], vec3f( 0 ) );
+	out.round.back = max( fields.under[ 1 ].rgb + clamp( 1 - fields.under[ 1 ].w / max( into.x, 1e-3 ), 0, 1 ) * beside[ 1 ], vec3f( 0 ) );
+	out.round.gloss = max( fields.under[ 2 ].rgb + clamp( 1 - fields.under[ 2 ].w, 0, 1 ) * beside[ 2 ], vec3f( 0 ) ) * ( shine.sent * ( 1 - rises ) );
+	if ( keen ) { out.round.gloss = vec3f( 0 ); }
+
+	// from what is close by, and from behind it
+	out.shut = Lit( hiding( fields.things[ 0 ], into.x ), hiding( fields.things[ 1 ], into.y ), hiding( fields.things[ 2 ], 1 ) * ( shine.sent * rises ) );
+	if ( tree ) {
+
+		// (the sky itself, direction by direction, through what mist there is before it)
+		var sunk = vec2f( 0 );
+		for ( var i = 0u; i < skies.directions; i ++ ) {
+
+			let toward = wides[ i ].toward.xyz;
+			let clear = leftAfter( wayFrom( p, toward ) );
+			let c = dot( n, toward );
+			let light = wides[ i ].light.rgb * clear;
+			out.open.front += light * max( c, 0 );
+			out.open.back += light * max( - c, 0 );
+			sunk += ( 1 - clear ) * vec2f( max( c, 0 ), max( - c, 0 ) );
+
+		}
+		sunk *= 2 * PI / f32( skies.directions );
+		out.round.front += mistSending( fields.mist.rgb, fields.mist.w, normalize( n + vec3f( 0, 1.001, 0 ) ) ) * sunk.x;
+		out.round.back += mistSending( fields.mist.rgb, fields.mist.w, normalize( vec3f( 0, 1.001, 0 ) - n ) ) * sunk.y;
+		if ( rises > 0 && shine.sent > 0 ) {
+
+			let clear = leftAfter( wayFrom( p, above ) );
+			out.open.gloss = skyToward( above, 2 * max( shine.alpha, NARROWEST ) ) * ( clear * shine.sent * rises );
+			out.round.gloss += mistSending( fields.mist.rgb, fields.mist.w, above ) * ( ( 1 - clear ) * shine.sent * rises );
+
+		}
+
+	} else { out.open = Lit( max( fields.past[ 0 ], vec3f( 0 ) ), max( fields.past[ 1 ], vec3f( 0 ) ), max( fields.past[ 2 ], vec3f( 0 ) ) * ( shine.sent * rises ) ); }
+
+	// what the pixel's own directions find of it. A direction counts by how much its light does for what the eye gets
+	let does = vec3f( brightness( t.front ) * ( 1 - shine.taken ) / PI, brightness( t.through ) / PI, brightness( t.waxy ) );
+	for ( var j = 0u; j < 8; j ++ ) {
+
+		let i = askedBy( share, j );
+		let toward = wides[ i ].toward.xyz;
+		let v = ( bits >> ( j * 4 ) ) & 15;
+		// (far off, where no map holds the low things, the probes tell how much they hide)
+		let open = select( f32( v ) / 14, 1 - clamp( fields.hidden[ j >> 2 ][ j & 3 ], 0, 1 ), v == 15 );
+		let light = select( max( fields.each[ j >> 2 ][ j & 3 ], 0 ) * ( 2 * PI / f32( skies.directions ) ), brightness( wides[ i ].light.rgb ) * leftAfter( wayFrom( p, toward ) ), tree );
+		let c = dot( n, toward );
+		var much = does.x * max( c, 0 ) + does.y * max( - c, 0 );
+		if ( keen ) { much += does.z * glimpseShare( dot( d, toward ), shine ); }
+		else if ( shine.sent > 0 ) { much += does.z * glossToward( shine, toward, max( shine.alpha, NARROWEST ) ) * shine.more; }
+		out.all += much * light;
+		out.found += much * light * open;
+
+	}
+	return out;
+
+}
+
+/** What things that take a part of the view (w) send to one who sees nothing else; `into`: how much light one gets of what is 1 all over. */
+fn hiding( things: vec4f, into: f32 ) -> vec3f { return max( things.rgb, vec3f( 0 ) ) * ( into / max( things.w, 0.2 * max( into, 1e-3 ) ) ); }
+
+/** How much a direction tells of what a very narrow reflection sees close by; `c`: the cosine between them. The nearest ones tell it. */
+fn glimpseShare( c: f32, shine: Gloss ) -> f32 { return exp( 40 * ( c - 1 ) ) * shine.taken * ( 40 / ( 2 * PI ) ); }
+
+/** What a smooth surface shows: one ray through the cells, as wide as the reflection is blurred, and the sky behind. */
+fn mirrored( p: vec3f, g: vec3f, shine: Gloss ) -> vec3f {
+
+	let d = reflect( - shine.v, shine.n );
+	let level = min( levelOf( p ), LEVELS - 1 );
+	let met = walk( p + g * volume.levels[ level ].w, d, level, max( 2 * shine.alpha, 0.02 ) );
+	return met.all.rgb + select( vec3f( 0 ), skyToward( d, 2 * shine.alpha ), skies.directions > 0 ) * ( met.clear * ( 1 - met.all.w ) );
+
+}
+
+/** What a wet or polished surface shows: in each frame one ray, `d`, from one of its tiny mirrors, which faces `h`. The cells
+ * tell what it meets, and what of the small things close by is in its way is known leaf by leaf (`around`, of which this tells the gloss). */
+fn glimpsed( p: vec3f, g: vec3f, tree: bool, h: vec3f, d: vec3f, shine: Gloss, round: ptr<function, Round> ) {
+
+	let level = min( levelOf( p ), LEVELS - 1 );
+	let met = walk( p + g * volume.levels[ level ].w, d, level, max( 2 * shine.alpha, 0.02 ) );
+	let much = mirrors( shine.eta, max( dot( shine.v, h ), 0 ) ) * leaves( shine.alpha, max( dot( shine.n, d ), 0.01 ) ) * shine.more;
+	if ( d.y > 0 && skies.directions > 0 ) {
+
+		let high = select( met.high, vec4f( 0 ), tree );
+		( *round ).open.gloss = ( met.mist + high.rgb + skyToward( d, 2 * shine.alpha ) * ( met.clear * ( 1 - high.w ) ) ) * much;
+		( *round ).shut.gloss *= much;
+
+	} else {
+
+		( *round ).round.gloss = met.all.rgb * much;
+		( *round ).open.gloss = vec3f( 0 );
+		( *round ).shut.gloss = vec3f( 0 );
+
+	}
+
+}
+
+@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
+
+	let size = textureDimensions( depth );
+	if ( any( id.xy >= size ) ) { return; }
+	let index = id.y * size.x + id.x;
+	var out = vec4f( 0 );
+	var more = vec3f( 0 );
+	var share = 0u;
+	let t = thingAt( id.xy );
+	if ( t.there ) {
+
+		var lit: Lit;
+		let own = surface( t.rest.faces, t.kind );
+		let by = stirred( t.rest.place, t.kind );
+		// (neighbours ask different parts of a great moon, and each pixel others in the next frame)
+		for ( var i = ( id.x + id.y * 2 + choice.turn ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
+
+			let toward = beamToward( i );
+			let c = dot( t.normal, toward );
+			if ( c <= 0 && ! any( t.through > vec3f( 0 ) ) ) { continue; }
+			let light = beamLight( i, t.rest.place, own, by ) * f32( BEAM_TURNS );
+			lit.front += light * max( c, 0 );
+			lit.back += light * max( - c, 0 );
+			if ( t.shine.sent > 0 ) { lit.gloss += light * ( glossToward( t.shine, toward, max( t.shine.alpha, beamWide() ) ) * t.shine.more ); }
+
+		}
+		if ( ( t.kind & METAL ) > 0 && t.shine.sent > 0 ) { lit.gloss += mirrored( t.place, t.flat_, t.shine ); }
+		else {
+
+			let keen = t.shine.sent > 0 && t.shine.alpha < KEEN;
+			var h = t.normal;
+			if ( keen ) { h = tinyMirror( t.shine, chances( vec3u( id.xy, 21 ), choice.turn ).xy ); }
+			var d = reflect( - t.shine.v, h );
+			// (its relief is drawn, not there: a ray that would run into the thing itself runs along it)
+			if ( keen ) { d = normalize( d + t.flat_ * max( 0.03 - dot( d, t.flat_ ), 0 ) ); }
+			if ( skies.directions > 0 ) {
+
+				var round = around( id.xy, t, d, keen );
+				if ( keen ) { glimpsed( t.place, t.flat_, isTree( t.kind ), h, d, t.shine, &round ); }
+				let shut = sent( t, round.shut );
+				more = sent( t, round.open ) - shut;
+				lit = Lit( lit.front + round.round.front, lit.back + round.round.back, lit.gloss + round.round.gloss );
+				out = vec4f( shut, 0 );
+				share = sharesAs( vec2f( round.found, round.all ) / max( brightness( max( more + shut, vec3f( 0 ) ) ), 1e-9 ), isTree( t.kind ) );
+
+			}
+
+		}
+		out = vec4f( out.rgb + sent( t, lit ), 1 );
+
+	}
+	let left = leftOnTheWay( id.xy );
+	out = vec4f( out.rgb * left, out.w );
+	textureStore( told, id.xy, vec4f( more * left, 0 ) );
+	textureStore( shares, id.xy, vec4u( share, 0, 0, 0 ) );
+	sum[ index ] = select( sum[ index ], vec4f( 0 ), choice.first == 1 ) + out;
+
+}

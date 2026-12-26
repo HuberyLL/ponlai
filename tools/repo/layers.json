@@ -3,7 +3,8 @@
 		"render": { "main": "packages/render/index.ts", "headless": "packages/render/data.ts", "setup": "packages/render/setup.ts",
 			"weather": "packages/render/weather.ts", "plants": "packages/render/plants.ts", "ground": "packages/render/ground.ts",
 			"reef": "packages/render/reef.ts", "browser": "packages/render/browser.ts", "detail": "packages/render/detail/index.ts",
-			"details": "packages/render/detail/data.ts" },
+			"details": "packages/render/detail/data.ts", "light": "packages/render/light/index.ts",
+			"effects": "packages/render/effects/index.ts" },
 		"camera": { "main": "packages/camera/index.ts", "headless": "packages/camera/index.ts", "browser": "packages/camera/browser.ts" },
 		"island": { "main": "packages/island/index.ts", "headless": "packages/island/land.ts" },
 		"game": { "main": "packages/game/index.ts", "headless": "packages/game/sim/index.ts", "front": "packages/game/front.ts" }

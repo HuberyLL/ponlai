@@ -1,0 +1,456 @@
+// The light between things (volume.wgsl): what stands in the cells round the camera, how bright each
+// of their sides is, and what the probes among them see.
+//
+// The order of a solve (Light.ts keeps it): `stand`, `fill` and `askSky` (which directions of the sky are
+// seen past the crowns) when something else stands there; then `lay` (the mist), `shine` (what shines) and
+// `pass`, part by part of each level, over all of it as many times as light is to go on from thing to
+// thing. A part's cells take what comes straight from what shines and what the probes know, send it on,
+// and its probes look round anew. So a picture that follows the last one does as few parts as it has time for: the
+// others stay as they are, and nothing tells where one ends.
+import { TEXTURE, type Bindings, type ComputeStep, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import { DISC, halfFit, type Vec } from './Directions.ts';
+import type { Floor } from './Floor.ts';
+import { STILL, type Casters, type Maps, type Plane, type Sway } from './Maps.ts';
+import type { Beam, Beams } from './Sunlight.ts';
+import { Window, type Box } from './Window.ts';
+import common from './common.wgsl?raw';
+import volume_ from './volume.wgsl?raw';
+import levels from './levels.wgsl?raw';
+import floorCode from './floor.wgsl?raw';
+import walk from './walk.wgsl?raw';
+import sky from './sky.wgsl?raw';
+import probes from './probes.wgsl?raw';
+import points from './points.wgsl?raw';
+import send from './send.wgsl?raw';
+import splat from './splat.wgsl?raw';
+import settle from './settle.wgsl?raw';
+import skin from './skin.wgsl?raw';
+import skinned from './skinned.wgsl?raw';
+import straight from './straight.wgsl?raw';
+import bounced from './bounced.wgsl?raw';
+import floorlit from './floorlit.wgsl?raw';
+import lampthings from './lampthings.wgsl?raw';
+import lampfloor from './lampfloor.wgsl?raw';
+import glow from './glow.wgsl?raw';
+import floorglow from './floorglow.wgsl?raw';
+import floorfar from './floorfar.wgsl?raw';
+import march from './march.wgsl?raw';
+import mistCode from './mist.wgsl?raw';
+import misty from './misty.wgsl?raw';
+import fog from './fog.wgsl?raw';
+import skyopen from './skyopen.wgsl?raw';
+import skypast from './skypast.wgsl?raw';
+import skytaken from './skytaken.wgsl?raw';
+
+export const CELLS: Vec = [ 128, 64, 128 ];
+const PROBES: Vec = [ 64, 32, 64 ];
+/** How wide the finest cells are, metres. Each level's are twice as wide as those of the one within it, and all levels are always there, so that nothing changes when the camera draws near or goes away. */
+const CELL = 0.1;
+/** How many cells of a level lie before its middle, by how many at a time it follows the camera, and how far from its ends it is asked, so that the edge where it is goes with the camera and not by steps. */
+const UNDER: Vec = [ 64, 16, 64 ], STEP: Vec = [ 8, 4, 8 ], SPARE: Vec = [ 10, 5, 10 ];
+const LEVELS = 9, FLOORS = 12, PARTS = 6, TERMS = 9, SET = 8, FIT = halfFit();
+/** All the levels, the finest first. */
+export const ALL: readonly number[] = Array.from( { length: LEVELS }, ( _, level ) => level );
+/** A level's parts, which go on one at a time: so many cells each way, and so many parts. */
+const PART: Vec = [ 64, 64, 32 ];
+export const PARTS_OF_A_LEVEL = CELLS.reduce( ( n, c, a ) => n * c / PART[ a ], 1 );
+/** Numbers to a cell: what is counted of it at a time (splat, skin, send), and its light and its faces packed (volume.wgsl). */
+const COUNTS = 27, LIGHT_WORDS = 7, FACE_WORDS = 3;
+/** Directions of the sky a probe keeps in one number (skyopen.wgsl). */
+const OPEN_EACH = 8, OPEN = 32;
+/** How wide the gaps in a crown are that light comes through, metres. */
+const GAP = 0.1;
+/** The fewest points that stand for a small thing, as long as few of its like share a cell; and the size of the cells from which on they grow fewer, metres. */
+const LEAST = 8, SHARED = 0.4;
+
+/** Points of one thing, for so many copies of it standing one after another in the list's buffer; `finest`: they are strewn closely enough for cells of this size, metres. */
+export interface Strewn { firstPoint: number; points: number; firstRow: number; rows: number; material: number; finest: number }
+
+/** What a volume is filled with: things that cast shade, with points strewn evenly over them. */
+export interface Stuff<List extends { instances: GpuBuffer } = { instances: GpuBuffer }> extends Casters<List> {
+	/** eight numbers each (points.wgsl `Strewn`), in such an order that any part of a thing's is strewn evenly over it too */
+	readonly points: GpuBuffer;
+	/** the colour of the ground, which has no points: it is a map of heights (Floor.ts) */
+	readonly soil: Vec;
+	/** the heights of its lowest and its highest spot */
+	readonly floor: readonly [ lo: number, hi: number ];
+	strewn( list: List ): Strewn[];
+}
+
+/** What shines from near by, flames (Lamps.ts) or what glows (Glows.ts): `code` answers the questions of lamps.wgsl. */
+export interface Near { readonly any: boolean; readonly code: string; readonly bindings: Bindings }
+
+/** An even haze from the ground up to a height (mist.wgsl). */
+export interface Mist {
+	/** how much of a beam a metre scatters */
+	thick: number;
+	/** the height it reaches */
+	top: number;
+	/** how much it scatters forward: 0 evenly, near 1 hardly aside */
+	ahead: number;
+	/** how far it reaches from the middle of the world, each way along x and z, metres */
+	far: number;
+}
+
+/** What shines on it. */
+export interface Lit {
+	/** what the sun and the sky are asked with */
+	beams: Beams;
+	skies: Bindings;
+	/** what shines from near by, two of them */
+	near: readonly Near[];
+	/** the most any of all brings to a card that faces it */
+	brightest: number;
+	/** the directions of the sky in the order they were asked (`askSky`), and what each one's piece brings to a card that faces it */
+	asked: readonly { toward: Vec; sky: Vec }[];
+	/** those the probes look along, and the same of their pieces */
+	rays: readonly { toward: Vec; sky: Vec }[];
+}
+
+export class Volume {
+
+	readonly probes: GpuTexture;
+	readonly levels: GpuBuffer;
+	/** the bindings a shader reads the probes with (probes.wgsl) */
+	readonly bindings: Bindings;
+	/** and those it walks through the cells with (walk.wgsl) */
+	readonly cells: Bindings;
+	/** where each level stands over the grid of its cells */
+	private readonly windows = Array.from( { length: LEVELS }, ( _, level ) => new Window( CELL * 2 ** level, CELLS, UNDER, STEP ) );
+	private middle: Vec = [ 0, 0, 0 ];
+	/** how far round the middle the sky's maps hold everything, metres: what lies farther out asks the probes for the sky's light */
+	private mapped = 0;
+	/** the level into which something has just come */
+	private coming: Window | null = null;
+	private brightest = 1;
+	private lit: Lit | null = null;
+	/** the directions of `lit`, as the shaders read them, eight numbers each */
+	private pieces: GpuBuffer | null = null;
+	private rays: GpuBuffer | null = null;
+	private readonly stops: GpuTexture;
+	private readonly faces: GpuBuffer;
+	private readonly scratch: GpuBuffer;
+	private readonly glow: GpuBuffer;
+	private readonly skyOpen: GpuBuffer;
+	private readonly skyPast: GpuBuffer;
+	private readonly sway: Sway;
+	private readonly floorStraight: GpuTexture;
+	private readonly floorGlow: GpuTexture;
+	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'bounced' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skyopen' | 'skypast' | 'skytaken' | 'fog', ComputeStep>;
+	private readonly fit: GpuBuffer;
+	private readonly mist: GpuBuffer;
+	private readonly sunMist: GpuTexture;
+	private readonly mistGlow: GpuTexture;
+	private misty = false;
+	private readonly taps;
+
+	constructor( private readonly kit: Kit, private readonly stuff: Stuff, private readonly floor: Floor ) {
+
+		const cells = CELLS[ 0 ] * CELLS[ 1 ] * CELLS[ 2 ], count = PROBES[ 0 ] * PROBES[ 1 ] * PROBES[ 2 ], usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
+		const flat = ( label: string, layers: number ) => kit.texture( label, 'rgba16float', [ CELLS[ 0 ], CELLS[ 2 ], layers ], usage | TEXTURE.COPY_DST );
+		this.stops = kit.texture( 'cells, what they stop', 'rgba16float', [ CELLS[ 0 ] * 2, CELLS[ 1 ], CELLS[ 2 ] * LEVELS ], usage, '3d' );
+		this.probes = kit.texture( 'probes', 'rgba16float', [ ( PROBES[ 0 ] + 2 ) * PARTS, ( PROBES[ 1 ] + 2 ) * LEVELS, ( PROBES[ 2 ] + 2 ) * TERMS ], usage, '3d' );
+		this.levels = kit.uniform( 'volume', new Float32Array( LEVELS * 16 + 4 ) );
+		this.faces = kit.buffer( 'cells, the way they face', cells * LEVELS * FACE_WORDS * 4 );
+		this.scratch = kit.buffer( 'cells being counted', cells * COUNTS * 4 );
+		this.glow = kit.buffer( 'cells, their light', cells * LEVELS * LIGHT_WORDS * 4 );
+		this.skyOpen = kit.buffer( 'probes, the directions they see', count * LEVELS * OPEN * 4 );
+		this.skyPast = kit.buffer( 'probes, the sky they see', count * LEVELS * TERMS * 16 );
+		this.sway = stuff.sway ?? STILL;
+		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 3 );
+		this.floorGlow = flat( 'the ground, its light', FLOORS );
+		this.fit = kit.uniform( 'half fit', new Float32Array( 84 ).map( ( _, i, all ) => i < 81 ? FIT[ i ] : all[ i ] ) );
+		this.taps = kit.sampler( 'probe taps', false );
+		this.mist = kit.uniform( 'mist', new Float32Array( 12 ) );
+		this.sunMist = kit.texture( 'the sun the mist sees', 'r32float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * LEVELS ], usage, '3d' );
+		this.mistGlow = kit.texture( 'the light of the mist', 'rgba16float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * LEVELS ], usage, '3d' );
+		this.bindings = { volume: this.levels, mist: this.mist, probes: this.probes, blend: kit.sampler( 'probes blend', true, 'repeat', 'repeat' ) };
+		this.cells = { ...this.floor.bindings, stops: this.stops, faces: this.faces, glow: this.glow, floorGlow: this.floorGlow, mistGlow: this.mistGlow };
+		const step = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
+		this.steps = {
+			splat: step( 'splat', points, splat ), settle: step( 'settle', levels, settle ), skin: step( 'skin', points, skin ), skinned: step( 'skinned', levels, skinned ),
+			bounced: step( 'light from things', points, send, levels, probes, bounced ), glow: step( 'glow', levels, glow ), floorglow: step( 'glow of the ground', levels, floorCode, probes, floorglow ), floorfar: step( 'glow of the ground, blended', levels, floorfar ), march: step( 'march', levels, floorCode, mistCode, walk, march ), skyopen: step( 'sky past things', levels, skyopen ), skypast: step( 'the sky probes see', levels, mistCode, skypast ), skytaken: step( 'the sky new probes see', levels, skytaken ),
+			fog: step( 'the light of the mist', levels, fog ),
+		};
+
+	}
+
+	/** Stands the levels round a place on the ground, with nothing in them. */
+	stand( middle: Vec ): void {
+
+		for ( const one of this.windows ) one.empty();
+		this.goTo( middle );
+
+	}
+
+	/** Goes on after the camera: gives up the cells that it leaves behind and fills a slab of those that lie ahead, where most are missing. Hands back the level into which something came, and which of its cells: it is asked once `known` is said. */
+	follow( middle: Vec ): { level: number; box: Box } | null {
+
+		this.goTo( middle );
+		// (the coarsest first: it lights everything, if only roughly)
+		const level = this.windows.map( ( one, i ) => ( { i, lacks: one.lacks } ) ).sort( ( a, b ) => b.lacks - a.lacks || b.i - a.i )[ 0 ].i, one = this.windows[ level ], box = one.next();
+		if ( ! box ) return null;
+		this.coming = one;
+		this.fillIn( level, box );
+		const first = box.from.map( ( f, a ) => ( f - one.low[ a ] ) / 2 ), many = box.to.map( ( t, a ) => ( t - box.from[ a ] ) / 2 );
+		this.level( 'the sky new probes see', this.steps.skytaken, 'taken', new Uint32Array( [ level, 0, 0, 0, ...first, 0, ...many, 0 ] ), { volume: this.levels, skyOpen: this.skyOpen }, many.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec );
+		return { level, box };
+
+	}
+
+	/** Says how far round the middle the sky's maps hold everything. */
+	reached( mapped: number ): void {
+
+		this.mapped = mapped;
+		this.tell();
+
+	}
+
+	/** What came in last has its light by now: it is asked from here on. */
+	known(): void {
+
+		if ( ! this.coming ) return;
+		this.coming.take();
+		this.coming = null;
+		this.tell();
+
+	}
+
+	private goTo( middle: Vec ): void {
+
+		this.middle = middle;
+		for ( const one of this.windows ) one.stand( middle );
+		this.tell();
+
+	}
+
+	/** Tells the shaders where the levels stand, and where they are to be asked (levels.wgsl). */
+	private tell(): void {
+
+		const { middle, mapped } = this, numbers = new Float32Array( LEVELS * 16 + 4 ), whole = new Uint32Array( numbers.buffer );
+		this.windows.forEach( ( { low, held, cell }, level ) => {
+
+			numbers.set( [ ...low.map( ( v ) => v * cell ), cell ], level * 4 );
+			whole.set( low.map( ( v, a ) => ( v % CELLS[ a ] + CELLS[ a ] ) % CELLS[ a ] ), ( LEVELS + level ) * 4 );
+			const first = middle.map( ( m, a ) => m / cell - UNDER[ a ] );
+			numbers.set( held.from.map( ( v, a ) => Math.max( v, first[ a ] + SPARE[ a ] ) - low[ a ] ), ( LEVELS * 2 + level ) * 4 );
+			numbers.set( held.to.map( ( v, a ) => Math.min( v, first[ a ] + CELLS[ a ] - SPARE[ a ] ) - low[ a ] ), ( LEVELS * 3 + level ) * 4 );
+
+		} );
+		numbers.set( [ middle[ 0 ], middle[ 2 ], mapped, 0 ], LEVELS * 16 );
+		this.kit.device.queue.writeBuffer( this.levels, 0, numbers );
+
+	}
+
+	/** The points that lie in a level or in another box, whose cells are counted from `at` (points.wgsl), for steps to run over them. A cell twice as wide as those they are strewn for has four times as much surface in it, and one point in four tells as much of it. */
+	private gather( level: number, { at, end, cell }: { at: Vec; end: Vec; cell: number } ): { run( step: ComputeStep, bindings: Bindings ): void; done(): void } {
+
+		const { kit, stuff } = this;
+		const planes = [ 0, 1, 2 ].flatMap( ( a ): Plane[] => [ [ + ( a === 0 ), + ( a === 1 ), + ( a === 2 ), - at[ a ] ], [ - ( a === 0 ), - ( a === 1 ), - ( a === 2 ), end[ a ] ] ] );
+		const list = stuff.list( planes, [ 'low', 'firm', 'high' ] ), least = Math.max( 1, LEAST * Math.min( 1, SHARED / cell ) ), numbers = Float32Array.from( [ ...at, cell, this.brightest, 0, 0, 0 ] );
+		// (any part of a thing's points is strewn evenly over it, too)
+		const strewn = stuff.strewn( list ), packed = new Uint32Array( Math.max( 1, strewn.length ) * SET );
+		let groups = 0;
+		strewn.forEach( ( { firstPoint, points: all, firstRow, rows, material, finest }, i ) => {
+
+			const points = Math.min( all, Math.ceil( Math.max( least, all * Math.min( 1, ( finest / cell ) ** 2 ) ) ) );
+			packed.set( [ firstPoint, points, firstRow, rows, material, groups, all ], i * SET );
+			groups += Math.ceil( points * rows / 256 );
+
+		} );
+		const across = Math.min( 65535, groups ), sets = kit.filled( 'sets', packed );
+		new Uint32Array( numbers.buffer ).set( [ level, strewn.length, across ], 5 );
+		const box = kit.uniform( 'box', numbers );
+		return {
+
+			run: ( step, bindings ) => { if ( groups > 0 ) kit.computing( step.label, ( pass ) => step.run( pass, { ...bindings, box, sets, points: stuff.points, rows: list.instances, materials: stuff.materials }, across, Math.ceil( groups / across ) ) ); },
+			done: () => { for ( const b of [ sets, box ] ) b.destroy(); },
+
+		};
+
+	}
+
+	/** Runs one step over them. */
+	private strew( level: number, step: ComputeStep, bindings: Bindings, box: { at: Vec; end: Vec; cell: number } ): void {
+
+		const those = this.gather( level, box );
+		those.run( step, bindings );
+		those.done();
+
+	}
+
+	/** Empties what is counted in; `deep`: how many cells deep the box is. */
+	private clear( deep = CELLS[ 2 ] ): void {
+
+		this.kit.submit( 'clear', ( encoder ) => encoder.clearBuffer( this.scratch, 0, CELLS[ 0 ] * CELLS[ 1 ] * deep * COUNTS * 4 ) );
+
+	}
+
+	/** Runs a step over a level, `what` of its numbers bound by the name `name`; `size`: cells or probes across, four to a group. */
+	private level( label: string, step: ComputeStep, name: string, what: ArrayBufferView, bindings: Bindings, [ x, y, z ]: Vec ): void {
+
+		const own = this.kit.uniform( label, what );
+		this.kit.computing( label, ( pass ) => step.run( pass, { ...bindings, [ name ]: own }, x, y, z ) );
+		own.destroy();
+
+	}
+
+	/** Puts all that stands there into the cells, anew. */
+	fill(): void {
+
+		this.windows.forEach( ( one, level ) => {
+
+			one.empty();
+			for ( let box = one.next( true ); box; box = one.next( true ) ) {
+
+				this.fillIn( level, box );
+				one.take();
+
+			}
+
+		} );
+		this.tell();
+
+	}
+
+	/** Puts what stands in some of a level's cells into them; what they held is forgotten. */
+	private fillIn( level: number, { from, to }: Box ): void {
+
+		const { steps, stuff, scratch, levels: volume } = this, { low, cell } = this.windows[ level ], many = to.map( ( t, a ) => t - from[ a ] ), first = from.map( ( f, a ) => f - low[ a ] );
+		// (so fine that the gaps between leaves are seen, as far as eight to a cell go)
+		const ratio = Math.min( 8, Math.max( 2, 2 ** Math.round( Math.log2( cell / GAP ) ) ) ), tile = CELLS.map( ( c ) => c / ratio ), [ X, Y, Z ] = many.map( ( m, a ) => Math.ceil( m / tile[ a ] ) );
+		for ( let part = 0; part < X * Y * Z; part ++ ) {
+
+			const o = [ part % X, Math.floor( part / X ) % Y, Math.floor( part / X / Y ) ].map( ( n, a ) => n * tile[ a ] ), size = many.map( ( m, a ) => Math.min( tile[ a ], m - o[ a ] ) );
+			const at = from.map( ( f, a ) => ( f + o[ a ] ) * cell ) as unknown as Vec, end = at.map( ( v, a ) => v + size[ a ] * cell ) as unknown as Vec;
+			this.clear();
+			if ( at[ 1 ] <= stuff.bounds.hi[ 1 ] && end[ 1 ] >= stuff.floor[ 0 ] - cell ) this.strew( level, steps.splat, { cover: scratch }, { at, end, cell: cell / ratio } );
+			this.level( 'settle', steps.settle, 'which', new Uint32Array( [ level, ratio, 0, 0, ...o.map( ( v, a ) => v + first[ a ] ), 0 ] ), { volume, cover: scratch, stops: this.stops }, size.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec );
+
+		}
+		this.clear();
+		this.strew( level, steps.skin, { sums: scratch }, { at: from.map( ( v ) => v * cell ) as unknown as Vec, end: to.map( ( v ) => v * cell ) as unknown as Vec, cell } );
+		this.level( 'skinned', steps.skinned, 'which', new Uint32Array( [ level, 0, 0, 0, ...first, 0 ] ), { volume, sums: scratch, faces: this.faces }, many.map( ( v ) => Math.ceil( v / 4 ) ) as unknown as Vec );
+
+	}
+
+	/** Lays the mist, or takes it away; `sun`: what shines through it. */
+	lay( mist: Mist | null, sun: Beam | null ): void {
+
+		this.misty = mist !== null;
+		this.kit.device.queue.writeBuffer( this.mist, 0, Float32Array.from( [ ...( sun?.toward ?? [ 0, 1, 0 ] ), mist?.thick ?? 0, ...( sun?.light ?? [ 0, 0, 0 ] ).map( ( c ) => c * Math.PI ), mist?.top ?? 0, mist?.ahead ?? 0, mist?.far ?? 0, ( mist?.ahead ?? 0 ) * ( 1 + Math.cos( sun?.half ?? DISC ) ) / 2, 0 ] ) );
+
+	}
+
+	/** Says what shines from now on. */
+	shine( lit: Lit ): void {
+
+		const { kit } = this, was = this.lit, told = ( label: string, of: Lit[ 'rays' ] ) => kit.filled( label, Float32Array.from( of.flatMap( ( { toward, sky } ) => [ ...toward, 0, ...sky, 0 ] ) ) );
+		this.lit = lit;
+		this.brightest = lit.brightest;
+		if ( lit.asked !== was?.asked ) {
+
+			this.pieces?.destroy();
+			this.pieces = told( 'pieces of the sky', lit.asked );
+
+		}
+		if ( lit.rays !== was?.rays ) {
+
+			this.rays?.destroy();
+			this.rays = told( 'rays', lit.rays );
+
+		}
+
+	}
+
+	/** The probes of some levels ask one level of some directions' maps of the high things whether they see the sky there; `first`: how many directions have been asked before. */
+	askSky( maps: Maps, map: number, first: number, which: readonly number[] ): void {
+
+		const { count } = maps.options;
+		if ( count % OPEN_EACH > 0 || first + count > OPEN * OPEN_EACH ) throw new Error( `light: ${ count } directions of the sky after ${ first }` );
+		for ( const level of which ) this.level( 'sky past things', this.steps.skyopen, 'ask', new Uint32Array( [ level, count, map, first ] ), { volume: this.levels, taps: this.taps, highMaps: maps.depth, highs: maps.numbers, skyOpen: this.skyOpen }, PROBES.map( ( c ) => c / 4 ) as unknown as Vec );
+
+	}
+
+	/** Things send nothing any more: a new solve starts. */
+	darken(): void {
+
+		const { kit } = this;
+		kit.submit( 'darken', ( encoder ) => encoder.clearBuffer( this.glow ) );
+		kit.device.queue.writeTexture( { texture: this.floorGlow }, new Uint8Array( CELLS[ 0 ] * CELLS[ 2 ] * FLOORS * 8 ), { bytesPerRow: CELLS[ 0 ] * 8, rowsPerImage: CELLS[ 2 ] }, [ CELLS[ 0 ], CELLS[ 2 ], FLOORS ] );
+
+	}
+
+	/** Which cells of a level its i-th part has, by their numbers in the world. */
+	part( level: number, i: number ): Box {
+
+		const { low } = this.windows[ level ], [ x, y ] = CELLS.map( ( c, a ) => c / PART[ a ] ), at = [ i % x, Math.floor( i / x ) % y, Math.floor( i / x / y ) ];
+		return { from: low.map( ( l, a ) => l + at[ a ] * PART[ a ] ) as unknown as Vec, to: low.map( ( l, a ) => l + ( at[ a ] + 1 ) * PART[ a ] ) as unknown as Vec };
+
+	}
+
+	/** Light goes one step on in some of a level's cells. `alone`: nothing is asked of what other things send, a solve starts; `still`: these things send nothing at all. */
+	pass( level: number, { from, to }: Box, { alone = false, still = false }: { alone?: boolean; still?: boolean } = {} ): void {
+
+		const { kit, steps, stuff, floor, floorStraight, floorGlow, scratch, levels: volume } = this, { beams, skies, near } = this.lit!, { low, cell } = this.windows[ level ];
+		const first = from.map( ( f, a ) => f - low[ a ] ), many = to.map( ( t, a ) => t - from[ a ] ), numbers = new Float32Array( 12 ), whole = new Uint32Array( numbers.buffer );
+		whole.set( [ level, 0, 0, 0, ...first, 0, ...many, 0 ] );
+		numbers[ 1 ] = this.brightest;
+		const part = kit.uniform( 'some cells', numbers ), lights = { ...this.bindings, ...beams.bindings, ...skies }, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
+		const groups = ( each: number, up = true ): Vec => [ Math.ceil( many[ 0 ] / each ), up ? Math.ceil( many[ 1 ] / each ) : Math.ceil( many[ 2 ] / each ), up ? Math.ceil( many[ 2 ] / each ) : 1 ];
+		const run = ( label: string, step: ComputeStep, bindings: Bindings, size: Vec ) => kit.computing( label, ( pass ) => step.run( pass, { ...bindings, part }, ...size ) );
+		// (built once for each kind of beam: Gpu.ts)
+		if ( this.misty ) run( 'the sun the mist sees', make( 'the sun the mist sees', levels, mistCode, STILL.code, beams.code, misty ), { ...lights, sunMist: this.sunMist }, groups( 8 ) );
+		this.clear( many[ 2 ] );
+		if ( ! still ) {
+
+			const box = { at: from.map( ( v ) => v * cell ) as unknown as Vec, end: to.map( ( v ) => v * cell ) as unknown as Vec, cell }, given = this.gather( level, box );
+			given.run( make( 'light straight on things', points, send, levels, mistCode, STILL.code, beams.code, sky, straight ), { ...lights, sums: scratch } );
+			for ( const { any, code, bindings } of near ) if ( any ) given.run( make( 'light from near by on things', levels, floorCode, points, send, this.sway.code, mistCode, code, lampthings ), { ...this.bindings, ...this.cells, ...bindings, ...this.sway.bindings, sums: scratch } );
+			if ( ! alone ) given.run( steps.bounced, { ...this.bindings, sums: scratch } );
+			given.done();
+
+		}
+		run( 'glow', steps.glow, { volume, sums: scratch, glow: this.glow }, groups( 4 ) );
+		// (a slab that comes in from above or below brings no ground that was not there)
+		if ( many[ 0 ] * many[ 2 ] < CELLS[ 0 ] * CELLS[ 2 ] ) {
+
+			const patch = ( layer: number ): GpuBuffer => {
+
+				const said = Float32Array.from( [ from[ 0 ] * cell, from[ 2 ] * cell, cell, 0, ...stuff.soil, 0, 0, 0, 0, 0 ] );
+				new Uint32Array( said.buffer ).set( [ layer ], 3 );
+				new Uint32Array( said.buffer ).set( [ level, first[ 0 ], first[ 2 ], many[ 0 ], many[ 2 ] ], 7 );
+				return kit.uniform( 'some ground', said );
+
+			}, ground = ( label: string, step: ComputeStep, layer: number, bindings: Bindings ) => {
+
+				const here = patch( layer );
+				kit.computing( label, ( pass ) => step.run( pass, { ...bindings, here }, ...groups( 8, false ) ) );
+				here.destroy();
+
+			};
+			ground( 'light straight on the ground', make( 'light straight on the ground', levels, mistCode, floorCode, STILL.code, beams.code, sky, floorlit ), level, { ...floor.bindings, ...lights, straight: floorStraight } );
+			near.forEach( ( { code, bindings }, i ) => ground( 'light from near by on the ground', make( 'light from near by on the ground', levels, floorCode, mistCode, code, lampfloor ), LEVELS * ( i + 1 ) + level, { ...this.bindings, ...this.cells, ...bindings, straight: floorStraight } ) );
+			if ( ! still ) ground( 'glow of the ground', steps.floorglow, level, { ...this.bindings, ...floor.bindings, straight: floorStraight, floorGlow } );
+			if ( level === LEVELS - 1 && ! still ) {
+
+				const layers = ( at: number, count: number ) => ( { texture: floorGlow, view: floorGlow.createView( { dimension: '2d-array', baseArrayLayer: at, arrayLayerCount: count } ) } );
+				for ( let i = 0; i < FLOORS - LEVELS; i ++ ) this.level( 'glow of the ground, blended', steps.floorfar, 'wide', new Uint32Array( [ i, 2 ** i, 0, 0 ] ), { volume, levelGlow: layers( 0, LEVELS ), farGlow: layers( LEVELS, FLOORS - LEVELS ) }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] );
+
+			}
+
+		}
+		run( 'the sky probes see', steps.skypast, { volume, mist: this.mist, pieces: this.pieces!, skyOpen: this.skyOpen, skyPast: this.skyPast }, groups( 8 ) );
+		if ( this.misty ) run( 'the light of the mist', steps.fog, { volume, probes: this.probes, sunMist: this.sunMist, mistGlow: this.mistGlow }, groups( 8 ) );
+		run( 'march', steps.march, { ...this.cells, volume, mist: this.mist, rays: this.rays!, skyPast: this.skyPast, probes: this.probes, sunMist: this.sunMist, fit: this.fit }, groups( 8 ) );
+		part.destroy();
+
+	}
+
+	destroy(): void {
+
+		for ( const one of [ this.probes, this.levels, this.stops, this.faces, this.scratch, this.glow, this.skyOpen, this.skyPast, this.fit, this.mist, this.sunMist, this.mistGlow, this.floorStraight, this.floorGlow, this.pieces, this.rays ] ) one?.destroy();
+
+	}
+
+}
