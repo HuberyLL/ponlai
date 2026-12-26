@@ -58,8 +58,9 @@ export function columned( { posts, walls }: Skeleton, aging: Aging ): Columned |
 
 	};
 
-	// ( of two that stand over one another the lower )
-	const platform = ( x: number, z: number, top: number ): boolean => { const far = pillars.map( ( p ) => apart( p, { x, z } ) ), next = Math.min( ...far ) + 0.5; return pillars.every( ( p, k ) => far[ k ] > next || top < p.foot + 0.06 ); };
+	// ( those of an upper storey stand on walls, which outlast nothing; of two that stand over one another the lower )
+	const first = pillars.filter( ( p ) => ! posts.some( ( q ) => NAMES.has( q.of ?? '' ) && q.head[ 1 ] < p.foot + 0.1 && Math.hypot( q.foot[ 0 ] - p.x, q.foot[ 2 ] - p.z ) < 2 * p.r ) );
+	const platform = ( x: number, z: number, top: number ): boolean => { if ( ! first.length ) return false; const far = first.map( ( p ) => apart( p, { x, z } ) ), next = Math.min( ...far ) + 0.5; return first.every( ( p, k ) => far[ k ] > next || top < p.foot + 0.06 ); };
 	return {
 		platform,
 		gone( sort, { at: [ x, y, z ] }, half ) {
