@@ -15,29 +15,33 @@
 // floor reaches out, or a jetty where the next frame does. Frames that stand in one another, the inner one
 // higher, are a hall with two eaves ( together ).
 import { type Vec, along, cross, UP } from '../../vegetation/grown/Axis.ts';
+import type { Weathering } from './Buttress.ts';
+import type { Banding, Corbelled, Opened } from './Carried.ts';
+import type { Ceiling } from './Ceilings.ts';
 import { type Hole } from './Courses.ts';
 import { type Front } from './Front.ts';
 import { type Ascent, terraced, widened } from './Terraces.ts';
 import { type Closing, type Corner, type Rise, type Side, type Sweep, heightOf, meeting, onSide, outOf, reachAt, roofOver } from './Roof.ts';
 import type { Vault } from './Vaults.ts';
+import type { Winding } from './Winding.ts';
 
-/** What stands between two posts: a wall, leaves of a door, a window over a low wall, a door of boards, a seat with a rail, nothing. */
-export type Fill = 'wall' | 'leaves' | 'window' | 'boards' | 'seat' | 'open';
+/** What stands between two posts: a wall, leaves of a door, a window over a low wall, a door of boards, a seat with a rail, a lattice with a round way through it, nothing. */
+export type Fill = 'wall' | 'leaves' | 'window' | 'boards' | 'seat' | 'moon' | 'open';
 
 /** What anything in a skeleton may be called besides, so that a list of materials can tell two of one sort apart: the wall to the street and the one to the yard, a shop's front and the windows over it. It says where something is, never what it is made of. */
-interface Named { of?: string }
-/** `hangs`: nothing is under its foot. `wide`: a post that is not as broad as it is deep, half its size along `way` and across it; `radius` is then its larger half. */
-export interface Post extends Named { foot: Vec; head: Vec; radius: number; corner: boolean; hangs?: boolean; wide?: readonly [ number, number ]; way?: Vec }
+export interface Named { of?: string }
+/** `hangs`: nothing is under its foot; `free`: nothing lies on its head, it goes on past what it holds. `wide`: a post that is not as broad as it is deep, half its size along `way` and across it; `radius` is then its larger half. */
+export interface Post extends Named { foot: Vec; head: Vec; radius: number; corner: boolean; hangs?: boolean; free?: boolean; wide?: readonly [ number, number ]; way?: Vec }
 /** Something long that lies or leans: a tie between two posts, a beam across the house, a post that stands on a beam, a purlin, the rafter of a hip. */
-export interface Bar extends Named { as: 'tie' | 'beam' | 'strut' | 'purlin' | 'hip'; from: Vec; to: Vec; high: number; wide: number; round?: boolean }
-/** A set of brackets on a post's head, on a corner's or on the tie between two: where its foot stands, the ways it reaches out, how high it is, how far it reaches in how many steps, and how thick the purlin on it is. */
-export interface Brackets { on: 'post' | 'corner' | 'tie'; at: Vec; out: Vec[]; high: number; reach: number; steps: number; purlin: number }
+export interface Bar extends Named { as: 'tie' | 'beam' | 'strut' | 'purlin' | 'hip'; from: Vec; to: Vec; high: number; wide: number; round?: boolean; /** it is grown or cut in a curve: so far its middle lies off the straight line, upward, or away from `off` */ bow?: number; off?: Vec }
+/** A set of brackets on a post's head, on a corner's or on the tie between two: where its foot stands, the ways it reaches out, how high it is, how far it reaches in how many steps, and how thick the purlin on it is. `against`: a wall or a board is behind it, and nothing reaches out there. */
+export interface Brackets { on: 'post' | 'corner' | 'tie'; at: Vec; out: Vec[]; high: number; reach: number; steps: number; purlin: number; against?: boolean }
 /** The opening between two posts: from the one axis to the other at the floor, how high it is under the tie, the way out. */
-export interface Bay { fill: Exclude<Fill, 'wall'>; from: Vec; to: Vec; high: number; out: Vec; post: number; sill: number }
+export interface Bay extends Named { fill: Exclude<Fill, 'wall'>; from: Vec; to: Vec; high: number; out: Vec; post: number; sill: number }
 /** A wall in one piece, with what it leaves open besides the bays ( `pediment`: over a short side of a roof with both hips and gables; `frieze`: the thin one between two sets of brackets; `parapet`: a gable that goes up past the roof and shuts it in; `free`: one that stands by itself, its head open to the rain ), along the line of its middle, from its foot to its head: how high that is so far along. */
-export interface Wall extends Named { as: 'wall' | 'gable' | 'pediment' | 'frieze' | 'parapet' | 'free'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[]; /** it runs in a curve ( Courses.ts ) */ about?: { at: readonly [ number, number ]; turn: number } }
+export interface Wall extends Named { as: 'wall' | 'gable' | 'pediment' | 'frieze' | 'parapet' | 'free'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[]; /** it runs in a curve ( Courses.ts ) */ about?: { at: readonly [ number, number ]; turn: number }; /** where along it posts stand that carry, if it is a frame */ posts?: readonly number[] }
 /** A floor over a storey, a landing of a stair or a flat roof: its outline, what is left out of it for a stair or a court, how high its upper side lies, how thick all of it is, and the way the joists or the ribs under it run. */
-export interface Floor extends Named { as: 'floor' | 'landing' | 'roof'; corners: Corner[]; holes: Corner[][]; top: number; thick: number; way: Vec }
+export interface Floor extends Named { as: 'floor' | 'landing' | 'roof'; corners: Corner[]; holes: Corner[][]; top: number; thick: number; way: Vec; /** the ring of the walls it lies on, where it goes out over them */ over?: Corner[] }
 /** A straight run of steps: from the middle of the lowest one's foot to the middle of the edge it comes up to, how wide it is, how many times one steps up. `open`: there is air under it. Several with landings between them are a stair. `ramp`: it has no steps. */
 export interface Flight extends Named { from: Vec; to: Vec; wide: number; count: number; open: boolean; ramp?: boolean }
 /** What keeps one from falling, along a line and so high over it: something one sees through, a wall breast-high, or one with gaps to shoot from. */
@@ -45,10 +49,12 @@ export interface Rail extends Named { as: 'rail' | 'parapet' | 'battlement'; lin
 /** The raised ground a house stands on, and the steps up to it: where they begin at its edge, how wide they are, how many. */
 export interface Ground extends Named { corners: Corner[]; foot: number; high: number; /** its faces swell and draw in */ moulded?: boolean }
 export interface Steps { at: Vec; out: Vec; wide: number; high: number; count: number; tread: number }
-export interface Roof extends Named { sides: Side[]; closing: Closing[ 'as' ]; /** how far in each purlin lies, the outermost first */ purlins: number[]; /** how thick a rafter is, and all that lies on the purlins, metres */ rafter: number; thick: number }
-export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[]; floors: Floor[]; flights: Flight[]; rails: Rail[]; vaults: Vault[]; fronts: Front[] }
+/** What stands on the point of a roof, or on the middle of its ridge, where that is more than its list gives every point: a knob, the spire of a tower. */
+export interface Crest { as: 'knob' | 'spire'; high: number }
+export interface Roof extends Named { sides: Side[]; closing: Closing[ 'as' ]; crest?: Crest; /** how far in each purlin lies, the outermost first */ purlins: number[]; /** how thick a rafter is, and all that lies on the purlins, metres */ rafter: number; thick: number }
+export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[]; floors: Floor[]; flights: Flight[]; rails: Rail[]; vaults: Vault[]; fronts: Front[]; openings: Opened[]; windings: Winding[]; slopes: Weathering[]; corbels: Corbelled[]; bands: Banding[]; ceilings: Ceiling[] }
 /** A skeleton of some of these: whoever plans a house in another way than a frame's begins here. */
-export const bones = ( some: Partial<Skeleton> = {} ): Skeleton => ( { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [], floors: [], flights: [], rails: [], vaults: [], fronts: [], ...some } );
+export const bones = ( some: Partial<Skeleton> = {} ): Skeleton => ( { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [], floors: [], flights: [], rails: [], vaults: [], fronts: [], openings: [], windings: [], slopes: [], corbels: [], bands: [], ceilings: [], ...some } );
 
 /** A frame that is closed by a floor: how far it reaches out over the posts, how thick it is, how high the rail round it. */
 export interface Decked { as: 'floor'; out: number; thick: number; rail?: number }
@@ -78,6 +84,7 @@ export interface FramePlan {
 	/** how far the eave hangs out over the posts' axes; how much of what is beyond the purlin lies flatter, and how steep that is; whether one row of rafters carries all of it */
 	eave: { out: number; flatter?: { share: number; slope: number }; single?: boolean };
 	closing: Closing | Decked;
+	crest?: Crest;
 	sweep?: Sweep;
 	/** how thick a rafter is, and what lies on it: boards, clay, the tiles' bed */
 	rafter: number;
@@ -117,7 +124,7 @@ export function riseOf( { steps, eave: { out, flatter }, brackets }: Pick<FrameP
 
 /** The head of a gable that goes up past the roof, from the front to the back: `line`: over the roof everywhere by the same; `steps`: level, in so many steps up to the middle; `bow`: a round one in the middle, `wide` of the whole, that swings down to low shoulders. */
 export type Past = { as: 'line'; high: number } | { as: 'steps'; high: number; steps: number } | { as: 'bow'; high: number; wide: number };
-function headPast( past: Past, whole: number, roof: ( p: number ) => number ): Array<readonly [ number, number ]> {
+export function headPast( past: Past, whole: number, roof: ( p: number ) => number ): Array<readonly [ number, number ]> {
 
 	const { high } = past, m = 2 * Math.ceil( whole / 0.2 );
 	if ( past.as === 'steps' ) {
@@ -151,14 +158,16 @@ const joinedUp = ( all: readonly Ascent[] ): Ascent[] => [ ...all ].sort( ( a, b
 /** The skeleton of a frame. `from`: the height of the ground it stands on. */
 export function framed( plan: FramePlan, from = 0 ): Skeleton {
 
-	const { corners, bays, posts: { high, radius, lift = 0, lean = 0, inner = false, hang = 0 }, tie, brackets, seat, purlin, beam, band, closing, sweep = { out: 0, up: 0, reach: 0 }, rafter, floor, fills, wall } = plan, cover = rafter + plan.cover;
+	const { corners, bays, posts: { high, radius, lift = 0, lean = 0, inner = false, hang = 0 }, tie, brackets, seat, purlin, beam, band, sweep = { out: 0, up: 0, reach: 0 }, rafter, floor, fills, wall } = plan, cover = rafter + plan.cover;
+	// (between two walls that go up past it a roof ends at their inner faces)
+	const closing: FramePlan[ 'closing' ] = wall.past && plan.closing.as === 'gables' ? { as: 'gables', over: wall.out - wall.thick } : plan.closing;
 	const out = bones(), n = corners.length, ground = from + floor.high, level = ground + high, deck = closing.as === 'floor' ? closing : null, rise: Rise = deck ? [ [ 0, 0 ], [ 1, 0 ] ] : riseOf( plan ), height = heightOf( rise ), eave = level + ( brackets?.high ?? seat );
 	const shortest = Math.min( ...bays.map( sum ) ), over = shortest / 2, liftAt = ( far: number ) => lift * Math.max( 0, 1 - far / over ) ** 2;
-	const sides = closing.as === 'floor' ? [] : roofOver( corners, eave, rise, closing, sweep, { corner: lift, over } ).map( ( side ): Side => ( { ...side, single: plan.eave.single } ) ), gabled = closing.as === 'gables' || closing.as === 'half' || closing.as === 'lean', all = sum( bays[ 1 ] );
+	const sides = closing.as === 'floor' ? [] : roofOver( corners, eave, rise, closing, sweep, { corner: lift, over } ).map( ( side ): Side => ( { ...side, single: plan.eave.single } ) ), gabled = closing.as === 'gables' || closing.as === 'half' || closing.as === 'lean' || closing.as === 'floor' && wall.gable !== undefined, all = sum( bays[ 1 ] );
 	/** how high over the eave's purlin the roof lies on a side line, so far from the front; how high it is over a place on the back line */
 	const roofAt = ( a: number ) => closing.as === 'lean' ? height( a ) : height( Math.min( a, all - a, closing.as === 'half' ? closing.upto : Infinity ) ), raised = closing.as === 'lean' ? height( all ) : 0;
 	const depths = rise.filter( ( [ d ] ) => d >= - ( brackets?.reach ?? 0 ) - 1e-6 ).map( ( [ d ] ) => d );
-	if ( closing.as !== 'floor' ) out.roofs.push( { sides, closing: closing.as, purlins: depths, rafter, thick: cover } );
+	if ( closing.as !== 'floor' ) out.roofs.push( { sides, closing: closing.as, purlins: depths, rafter, thick: cover, crest: plan.crest } );
 
 	// ---- the ground, a little wider than the posts, and the steps to it
 	const wider = ( by: number ): Corner[] => widened( corners, by );
@@ -211,7 +220,7 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 			while ( fills[ i ][ e + 1 ] === 'wall' ) e ++;
 			if ( gabled && short && k === 0 && e === bays[ i ].length - 1 ) {
 
-				const [ front, behind ] = i < n / 2 ? wall.gable ?? [ 0, 0 ] : [ ...wall.gable ?? [ 0, 0 ] ].reverse(), whole = long + front + behind, m = 2 * Math.ceil( whole / 0.3 ), up = ( p: number ) => { const a = i < n / 2 ? p - front : long - p + front; return eave + roofAt( wall.past ? Math.max( 0, a ) : a ) - ground; };
+				const [ front, behind ] = i < n / 2 ? wall.gable ?? [ 0, 0 ] : [ ...wall.gable ?? [ 0, 0 ] ].reverse(), whole = long + front + behind, m = 2 * Math.ceil( whole / 0.3 ), up = ( p: number ) => { const a = i < n / 2 ? p - front : long - p + front; return closing.as === 'floor' ? level - ground : eave + roofAt( wall.past ? Math.max( 0, a ) : a ) - ground; };
 				out.walls.push( { as: wall.past ? 'parapet' : 'gable', from: at( - front, ground, middle ), to: at( long + behind, ground, middle ), thick: wall.thick, out: away, head: wall.past ? headPast( wall.past, whole, ( p ) => up( p ) + cover ) : Array.from( { length: m + 1 }, ( _, q ) => [ whole * q / m, up( whole * q / m ) ] as const ) } );
 
 			} else {

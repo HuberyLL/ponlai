@@ -1,16 +1,16 @@
 // The raised ground a house stands on: a face of masonry, long stones round its edge, paving inside them, and
 // steps between two sloping stones. It takes any ring of straight sides.
-import { type Block, type Carved, type Corner, type Skeleton, type Stretch, type Structure, type Vec, courseOf, widened } from '../../../render/building.ts';
+import { type Block, type Carved, type Corner, type Skeleton, type Stretch, type Structure, type Vec, courseOf, widened, within } from '../../../render/building.ts';
 import { X, Y, block, carved, from, jog, moulded } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { PART, STONES } from './Stones.ts';
 
 /** What it is made of. `cap`: the stone along the edge, as long, high and deep as one is; `cheek`: what the sloping stones beside the steps are cut from. */
-export interface GroundKit { face: Masonry; cap: Block; paving: Block; step: Block; cheek: Omit<Carved, 'form'>; base: Carved; /** the four stones of a face that swells and draws in, drawn in so many parts of its height; they need no edge stones */ plinth: typeof STONES.plinth }
+export interface GroundKit { face: Masonry; cap: Block; paving: Block; step: Block; cheek: Omit<Carved, 'form'>; base: Carved; /** the four stones of a face that swells and draws in, drawn in so many parts of its height; they need no edge stones */ plinth: Readonly<{ long: number; foot: Carved; lower: Carved; waist: Carved; upper: Carved }> }
 
 const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, PLINTH = 0.176;
 /** How far a place lies inside a ring. */
-const inside = ( corners: readonly Corner[], x: number, z: number ): number => Math.min( ...corners.map( ( [ a, b ], i ) => { const [ u, v ] = corners[ ( i + 1 ) % corners.length ], l = Math.hypot( u - a, v - b ); return ( ( x - a ) * ( v - b ) - ( z - b ) * ( u - a ) ) / l; } ) );
+const inside = ( corners: readonly Corner[], x: number, z: number ): number => within( { corners, holes: [] }, x, z );
 
 export function grounded( s: Structure, { grounds, steps }: Skeleton, { face, cap, paving, step, cheek, plinth }: GroundKit ): void {
 

@@ -31,6 +31,9 @@ export function yardWall( corners: readonly Corner[], high: number, { gaps = [],
 
 }
 
+/** A round way through a garden's wall. `at`: how far along the wall. */
+export const moonGate = ( at: number, wide = 2, foot = 0.06 ): NonNullable<Wall[ 'holes' ]>[ number ] => ( { at, wide, foot, head: foot + wide / 2, rise: wide / 2, ring: 0.12, arch: 'arc', round: true } );
+
 /** The gate of a great house: one bay or more between two gables of brick, open to the street, the doors on the line of the ridge. `behind`: what fills the back. */
 export function broadGate( bays: readonly number[], deep: number, { high = 0.95, doors = 0.5, ground = 0.6 }: { high?: number; doors?: number; ground?: number } = {} ): FramePlan {
 
@@ -78,13 +81,14 @@ export function memorial( bays: readonly number[], { high = 5.6, falls = 1.15, m
 	for ( let i = 0; i <= n; i ++ ) {
 
 		const own = Math.max( tops[ i - 1 ] ?? 0, tops[ i ] ?? 0 ), side = 5.4 * radius, q = side / 2;
-		out.posts.push( { foot: [ x, 0, 0 ], head: [ x, own + ( through ? 1.5 : 0 ), 0 ], radius, corner: false } );
+		out.posts.push( { foot: [ x, 0, 0 ], head: [ x, own + ( through ? 1.5 : 0 ), 0 ], radius, corner: false, free: through } );
 		// (stones hold it on both sides)
 		Object.entries( terraced( [ [ x - q, q ], [ x + q, q ], [ x + q, - q ], [ x - q, - q ] ], [ { high: 0.2 * high, out: 0 } ], { moulded: true } ) ).forEach( ( [ k, v ] ) => ( out[ k as 'grounds' ] ).push( ...v as Skeleton[ 'grounds' ] ) );
 		if ( i === n ) break;
 		const w = bays[ i ], top = tops[ i ], tie = 1.7 * radius, board = 0.62, ends = ( y: number ) => ( { from: [ x, y, 0 ] as Vec, to: [ x + w, y, 0 ] as Vec } );
 		out.bars.push( { as: 'tie', ...ends( top - tie / 2 ), high: tie, wide: 1.4 * radius }, { as: 'tie', ...ends( top - 1.5 * tie - board ), high: tie, wide: 1.3 * radius } );
 		out.walls.push( { as: 'frieze', of: 'board', ...ends( top - tie - board ), thick: 0.06, out: [ 0, 0, 1 ], head: level( w, board ) } );
+		out.bays.push( { fill: 'open', of: 'way', from: [ x, 0, 0 ], to: [ x + w, 0, 0 ], high: top - 2 * tie - board, out: [ 0, 0, 1 ], post: radius, sill: 0 } );
 		if ( ! through ) parts.push( crest( w + ( n > 1 ? 0 : 0.3 ), x + w / 2, top, mouth, tiers, Math.max( 2, Math.round( w / ( 11 * mouth ) ) - 1 ) ) );
 		x += w;
 
@@ -98,7 +102,9 @@ export function screenWall( wide: number, high: number, { thick = 0.5, foot = 0.
 
 	const k = Math.SQRT1_2 * wings, line: Corner[] = [ ...wings ? [ [ - wide / 2 - k, k ] as Corner ] : [], [ - wide / 2, 0 ], [ wide / 2, 0 ], ...wings ? [ [ wide / 2 + k, k ] as Corner ] : [] ], h = thick / 2 + 0.1, t = h * Math.tan( Math.PI / 8 );
 	const round: Corner[] = wings ? [ [ - wide / 2 - k + h * Math.SQRT1_2, k + h * Math.SQRT1_2 ], [ - wide / 2 + t, h ], [ wide / 2 - t, h ], [ wide / 2 + k - h * Math.SQRT1_2, k + h * Math.SQRT1_2 ], [ wide / 2 + k + h * Math.SQRT1_2, k - h * Math.SQRT1_2 ], [ wide / 2 + t, - h ], [ - wide / 2 - t, - h ], [ - wide / 2 - k - h * Math.SQRT1_2, k - h * Math.SQRT1_2 ] ] : rectangle( wide + 0.2, thick + 0.2 );
-	return together( bones( { walls: line.slice( 1 ).map( ( to, i ) => freeWall( line[ i ], to, high - foot, { thick, foot, of: 'screen' } ) ) } ), bones( terraced( round, [ { high: foot, out: 0 } ], { moulded: true } ) ) );
+	// (a field on both its faces, a hand's breadth over the foot and under the eave)
+	const edge = 0.32, field = freeWall( [ - wide / 2 + edge, 0 ], [ wide / 2 - edge, 0 ], high - foot - 0.42, { thick: thick + 0.05, foot: foot + 0.12, of: 'field' } );
+	return together( bones( { walls: [ ...line.slice( 1 ).map( ( to, i ) => freeWall( line[ i ], to, high - foot, { thick, foot, of: 'screen' } ) ), { ...field, as: 'wall' } ] } ), bones( terraced( round, [ { high: foot, out: 0 } ], { moulded: true } ) ) );
 
 }
 

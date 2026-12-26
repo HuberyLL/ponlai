@@ -32,9 +32,9 @@ export function bracketed( build: Build, bearing: Bearing, seed: number, { brack
 
 	const s = build.structure( bearing, seed ), { part: P, reaches, tier, bare = [], beaks = [], plate, board } = plan, last = reaches.length - 1, topmost = 12 + tier * ( last + 1 ) + 21, lies = board?.high ?? 0;
 	const put = ( name: string, one: Timber, at: Vec, along: Vec, variants = 3 ) => s.place( timber( s, name, one, variants ), at, along, Y, { older: jog( s, 0.1 ) } );
-	for ( const { on, at, out, high, purlin } of brackets ) {
+	for ( const { on, at, out, high, purlin, against } of brackets ) {
 
-		const y = ( k: number ): Vec => [ at[ 0 ], at[ 1 ] + ( lies + k ) * P, at[ 2 ] ], corner = on === 'corner' && out.length > 1, ways: Array<{ way: Vec; k: number; slant: boolean }> = out.map( ( w ) => ( { way: flat( w ), k: 1, slant: false } ) );
+		const y = ( k: number ): Vec => [ at[ 0 ], at[ 1 ] + ( lies + k ) * P, at[ 2 ] ], corner = on === 'corner' && out.length > 1, single = corner || against, ways: Array<{ way: Vec; k: number; slant: boolean }> = out.map( ( w ) => ( { way: flat( w ), k: 1, slant: false } ) );
 		if ( corner ) { const both = flat( [ out[ 0 ][ 0 ] + out[ 1 ][ 0 ], 0, out[ 0 ][ 2 ] + out[ 1 ][ 2 ] ] ); ways.push( { way: both, k: 1 / ( both[ 0 ] * out[ 0 ][ 0 ] + both[ 2 ] * out[ 0 ][ 2 ] ), slant: true } ); }
 		/** an arm across, so far out, its blocks on it; `crossed`: another arm goes through its middle */
 		const across = ( way: Vec, far: number, level: number, kind: 'short' | 'long' | 'top', middle: boolean ) => {
@@ -47,17 +47,17 @@ export function bracketed( build: Build, bearing: Bearing, seed: number, { brack
 		};
 		put( 'great block', parts.great, y( 0 ), ways[ 0 ].way );
 		// (over a corner post the two boards go through one another and stand out)
-		if ( corner && board ) for ( const [ k, { way } ] of ways.slice( 0, 2 ).entries() ) put( 'end of the board', beamOf( 2.5 * board.wide * P, lies * P - 0.002 * ( k + 1 ), board.wide * P + 0.002 ), from( at, Y, lies * P / 2 ), way, 2 );
+		if ( corner && board && ! against ) for ( const [ k, { way } ] of ways.slice( 0, 2 ).entries() ) put( 'end of the board', beamOf( 2.5 * board.wide * P, lies * P - 0.002 * ( k + 1 ), board.wide * P + 0.002 ), from( at, Y, lies * P / 2 ), way, 2 );
 		for ( const { way, k, slant } of ways ) {
 
 			reaches.forEach( ( reach, i ) => {
 
 				const far = Math.round( reach * k ), mouth = from( y( 12 + tier * i ), way, 0 ), tip = beaks.includes( i );
-				put( tip ? 'beak' : 'out arm', tip ? parts.beakOf( far, far + 10 ) : parts.armOf( far + 6, slant || corner ? 30 : far + 6 ), mouth, way );
+				put( tip ? 'beak' : 'out arm', tip ? parts.beakOf( far, far + 10 ) : parts.armOf( far + 6, against ? 8 : slant || corner ? 30 : far + 6 ), mouth, way );
 				put( 'cross block', parts.cross, from( y( 27 + tier * i ), way, far * P ), way );
-				if ( ! corner ) put( 'cross block', parts.cross, from( y( 27 + tier * i ), way, - far * P ), way );
+				if ( ! single ) put( 'cross block', parts.cross, from( y( 27 + tier * i ), way, - far * P ), way );
 				if ( slant || bare.includes( i ) ) return;
-				for ( const e of corner ? [ 1 ] : [ 1, - 1 ] ) {
+				for ( const e of single ? [ 1 ] : [ 1, - 1 ] ) {
 
 					if ( i === last ) across( way, e * reach, i + 1, 'top', true );
 					else { across( way, e * reach, i + 1, 'short', false ); across( way, e * reach, i + 2, 'long', false ); }
@@ -65,7 +65,7 @@ export function bracketed( build: Build, bearing: Bearing, seed: number, { brack
 				}
 
 			} );
-			put( 'nose', parts.noseOf( Math.round( reaches[ last ] * k ), corner ? 40 : reaches[ last ] ), y( 12 + tier * ( last + 1 ) ), way );
+			put( 'nose', parts.noseOf( Math.round( reaches[ last ] * k ), against ? 8 : corner ? 40 : reaches[ last ] ), y( 12 + tier * ( last + 1 ) ), way );
 
 		}
 		if ( ! corner ) { across( ways[ 0 ].way, 0, 0, 'short', false ); across( ways[ 0 ].way, 0, 1, 'long', false ); }

@@ -14,7 +14,7 @@ export function widened( corners: readonly Corner[], by: number ): Corner[] {
 
 /** One of the steps of a terrace: how high it is and how far its edge lies out of the next one's, the topmost's out of the outline. */
 export interface Tier { high: number; out: number }
-/** A stair up a side: where its middle lies along that side of the outline, from the side's first corner; how wide it is, how high and how deep a step is. */
+/** A stair up a side: where its middle lies along that side of the outline, from the side's first corner; how wide it is, how high and how deep a step is. Up a round terrace it may be wider than the side. */
 export interface Ascent { side: number; at: number; wide: number; rise?: number; tread?: number }
 
 /** `tiers`: from the lowest up; `rail`: how high it is; `moulded`: its faces swell and draw in as those of a throne; `inset`: how far the rail stands in from the edge, `beside`: how far out of the stair's side. */
@@ -30,17 +30,27 @@ export function terraced( corners: readonly Corner[], tiers: readonly Tier[], { 
 
 			const [ x, z ] = corners[ side ], [ u, v ] = corners[ ( side + 1 ) % n ], l = Math.hypot( u - x, v - z ), d: Vec = [ ( u - x ) / l, 0, ( v - z ) / l ], away: Vec = [ - d[ 2 ], 0, d[ 0 ] ], count = Math.max( 1, Math.round( high / rise ) ), run = count * tread - 0.06;
 			const place = ( a: number, o: number, y: number ): Vec => [ x + d[ 0 ] * a + away[ 0 ] * o, y, z + d[ 2 ] * a + away[ 2 ] * o ], half = wide / 2 + beside;
-			out.steps.push( { at: place( at, far, top ), out: away, wide, high, count, tread } );
-			return { side, at, ends: [ - 1, 1 ].map( ( e ) => [ place( at + e * half, far - inset, top ), place( at + e * half, far + run - inset, foot ) ] ) };
+			// (the sides turn away beside a stair that is wider than one of them: it goes in as far as its corners need)
+			const past = [ - 1, 1 ].map( ( e ) => {
 
-		} ).sort( ( p, q ) => p.side - q.side || p.at - q.at );
+				const along = ( [ a, b ]: Corner ) => ( a - x ) * d[ 0 ] + ( b - z ) * d[ 2 ], to = at + e * half;
+				let i = side;
+				for ( let j = 0; j < n / 4 && e * ( along( edge[ ( i + ( e > 0 ? 1 : 0 ) + n ) % n ] ) - to ) < 0; j ++ ) i += e;
+				const p = edge[ ( i + n ) % n ], q = edge[ ( i + 1 + n ) % n ], f = ( to - along( p ) ) / ( along( q ) - along( p ) );
+				return { side: i, at: [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * f, top, p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * f ] as Vec };
+
+			} ), back = Math.max( 0, ...past.map( ( p ) => far - inset - ( p.at[ 0 ] - x ) * away[ 0 ] - ( p.at[ 2 ] - z ) * away[ 2 ] ) );
+			out.steps.push( { at: place( at, far - back, top ), out: away, wide, high, count, tread } );
+			return { from: past[ 0 ].side, to: past[ 1 ].side, at, ends: past.map( ( p, i ) => [ p.at, place( at + ( i ? half : - half ), far - back + run - inset, foot ) ] ) };
+
+		} ).sort( ( p, q ) => p.from - q.from || p.at - q.at );
 		if ( rail ) {
 
 			const round = edge.map( ( [ x, z ] ): Vec => [ x, top, z ] );
 			if ( ! gaps.length ) out.rails.push( { as: 'rail', of: 'terrace', line: [ ...round, round[ 0 ] ], high: rail } );
 			gaps.forEach( ( gap, i ) => {
 
-				const next = gaps[ ( i + 1 ) % gaps.length ], turns = next.side - gap.side + ( i === gaps.length - 1 ? n : 0 ), line = Array.from( { length: turns }, ( _, j ) => round[ ( gap.side + 1 + j ) % n ] );
+				const next = gaps[ ( i + 1 ) % gaps.length ], turns = next.from - gap.to + ( i === gaps.length - 1 ? n : 0 ), line = Array.from( { length: turns }, ( _, j ) => round[ ( gap.to + 1 + j + n ) % n ] );
 				out.rails.push( { as: 'rail', of: 'terrace', line: [ gap.ends[ 1 ][ 1 ], gap.ends[ 1 ][ 0 ], ...line, next.ends[ 0 ][ 0 ], next.ends[ 0 ][ 1 ] ], high: rail } );
 
 			} );

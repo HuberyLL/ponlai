@@ -24,11 +24,12 @@ const SPECIES = {
 	// so heavy that it sinks: polished with rushes and wax
 	rosewood: wood( [ 0.34, 0.16, 0.07 ], [ 0.115, 0.032, 0.017 ], [ 0.17, 0.055, 0.028 ], [ 0.03, 0.01, 0.007 ], { late: 0.4, proud: 0.4, streaks: 0.9, fibres: 180, gloss: 0.3, shine: 0.5 } ),
 } as const;
-/** Wood with a colour brushed on thin, long ago, so that it has gone dull: an earth red; the red, green and blue of a palace. */
+/** Wood with a colour brushed on thin, long ago, so that it has gone dull: an earth red; the red, green and blue of a palace, and the gold leaf of what hangs over a throne. */
 const STAINED = {
 	red: wood( [ 0.34, 0.05, 0.028 ], [ 0.26, 0.034, 0.02 ], [ 0.3, 0.043, 0.025 ], [ 0.09, 0.02, 0.013 ], { late: 0.1, streaks: 0.3 } ),
 	green: wood( [ 0.05, 0.17, 0.11 ], [ 0.034, 0.125, 0.08 ], [ 0.045, 0.15, 0.098 ], [ 0.02, 0.045, 0.03 ], { late: 0.1, streaks: 0.4 } ),
 	blue: wood( [ 0.045, 0.105, 0.24 ], [ 0.032, 0.075, 0.18 ], [ 0.04, 0.09, 0.21 ], [ 0.017, 0.03, 0.06 ], { late: 0.1, streaks: 0.4 } ),
+	gilt: wood( [ 0.6, 0.315, 0.085 ], [ 0.48, 0.235, 0.058 ], [ 0.55, 0.28, 0.072 ], [ 0.16, 0.075, 0.03 ], { late: 0.05, streaks: 0.25, gloss: 0.36, shine: 0.55 } ),
 	washed: wood( [ 0.27, 0.128, 0.072 ], [ 0.17, 0.07, 0.04 ], [ 0.24, 0.112, 0.064 ], [ 0.055, 0.022, 0.013 ], { late: 0.16, streaks: 0.5 } ),
 } as const;
 const MATERIALS: Record<string, PartMaterial> = { ...Object.fromEntries( Object.entries( { ...SPECIES, ...STAINED } ).flatMap( ( [ name, [ side, end ] ] ) => [ [ name, kept( side ) ], [ `${ name }End`, end ] ] ) ), stone: COMMON.materials.stone, clay: COMMON.materials.clay };

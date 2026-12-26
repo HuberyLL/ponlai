@@ -15,6 +15,9 @@ import { TILES } from './Tiles.ts';
 /** `steps`: how far each course under the tiles stands out of the wall, the lowest first; `out`: how far the tiles go beyond the last; `pitch`: how much they rise in a metre; `ends`: what the ridge of a free end rises into. */
 export interface CapKit { set: RoofKit[ 'set' ]; ridge: RidgeKit; brick: typeof BRICKS.fitted; courses: Masonry; steps: readonly number[]; out: number; pitch: number; ends?: Carved }
 
+/** A wall's head without a roof of its own: flat courses, the lowest first, each so far out of the wall. */
+export interface Coped { courses: ReadonlyArray<{ of: Masonry; high: number; out: number }> }
+
 const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, level = ( line: readonly Vec[] ) => line.every( ( p ) => Math.abs( p[ 1 ] - line[ 0 ][ 1 ] ) < 1e-4 );
 const CORES = new Map<string, Carved>();
 /** What the tiles of a cap lie on, along the wall. */
@@ -27,8 +30,29 @@ function coreOf( kit: CapKit, half: number, high: number ): Carved {
 
 }
 
+/** Level heads at one height whose walls meet, as one that turns. */
+function chainsOf( flat: readonly Stretch[] ): Stretch[][] {
+
+	const same = new Map<string, Stretch[]>();
+	for ( const f of flat ) { const key = f.from[ 1 ].toFixed( 3 ); same.set( key, [ ...same.get( key ) ?? [], f ] ); }
+	return [ ...same.values() ].flatMap( ( runs ) => joined( runs ) );
+
+}
+
 /** Caps walls: `walls` with the heads they have. */
-export function capped( s: Structure, walls: readonly Stretch[], kit: CapKit ): void {
+export function capped( s: Structure, walls: readonly Stretch[], kit: CapKit | Coped ): void {
+
+	if ( ! ( 'set' in kit ) ) {
+
+		for ( const chain of chainsOf( walls.flatMap( ( wall ) => headsOf( wall ).filter( level ).map( ( line ): Stretch => ( { from: line[ 0 ], to: line[ line.length - 1 ], thick: wall.thick, head: [ [ 0, 0.1 ], [ 99, 0.1 ] ] } ) ) ) ) ) {
+
+			let y = 0;
+			for ( const { of, high, out } of kit.courses ) { masoned( s, chain.map( ( r ) => ( { ...r, from: from( r.from, Y, y ), to: from( r.to, Y, y ), thick: r.thick + 2 * out, head: [ [ 0, high ], [ 99, high ] ] as const } ) ), of ); y += high; }
+
+		}
+		return;
+
+	}
 
 	const { brick, steps } = kit, high = brick.size[ 1 ], pitch = high + 0.0015, last = steps.at( - 1 ) ?? 0, tall = steps.length * pitch, flat: Stretch[] = [];
 	for ( const wall of walls ) for ( const line of headsOf( wall ) ) {
@@ -58,9 +82,7 @@ export function capped( s: Structure, walls: readonly Stretch[], kit: CapKit ): 
 
 	}
 	// ---- level ones, those that meet as one that turns
-	const same = new Map<string, Stretch[]>();
-	for ( const f of flat ) { const key = f.from[ 1 ].toFixed( 3 ); same.set( key, [ ...same.get( key ) ?? [], f ] ); }
-	for ( const chain of [ ...same.values() ].flatMap( ( runs ) => joined( runs ) ) ) {
+	for ( const chain of chainsOf( flat ) ) {
 
 		const n = chain.length, [ a, b ] = [ chain[ 0 ], chain[ n - 1 ] ], closed = n > 2 && Math.hypot( b.to[ 0 ] - a.from[ 0 ], b.to[ 2 ] - a.from[ 2 ] ) < 1.5 * a.thick, half = Math.max( ...chain.map( ( r ) => r.thick ) ) / 2 + last, rise = half * kit.pitch, up = ( v: Vec, by: number ): Vec => [ v[ 0 ], v[ 1 ] + by, v[ 2 ] ];
 		steps.forEach( ( o, k ) => masoned( s, chain.map( ( r ) => ( { ...r, from: up( r.from, k * pitch ), to: up( r.to, k * pitch ), thick: r.thick + 2 * o, head: [ [ 0, pitch ], [ 99, pitch ] ] as const } ) ), kit.courses ) );

@@ -15,6 +15,7 @@ import { STONES, STONE_SAMPLES } from './china/Stones.ts';
 import { STOREY_SAMPLES } from './china/Storeys.ts';
 import { TILES, TILE_SAMPLES } from './china/Tiles.ts';
 import { WALLS, WALL_SAMPLES } from './china/Walls.ts';
+import { WHOLE_SAMPLES } from './china/Wholes.ts';
 import { WOODS, WOOD_SAMPLES } from './china/Woods.ts';
 import { CITY_CONCRETE, CITY_CONCRETE_SAMPLES } from './city/Concrete.ts';
 import { CITY_TILES, CITY_TILE_SAMPLES } from './city/Tiles.ts';
@@ -137,6 +138,7 @@ export const TABLES = {
 	chinaGables: { numbers: GABLES, samples: GABLE_SAMPLES },
 	chinaHouses: { numbers: HOUSES, samples: HOUSE_SAMPLES },
 	chinaStoreys: { numbers: HOUSES, samples: STOREY_SAMPLES },
+	chinaWholes: { numbers: HOUSES, samples: WHOLE_SAMPLES },
 	chinaJoineries: { numbers: JOINERIES, samples: JOINERY_SAMPLES },
 	chinaRoofs: { numbers: ROOFS, samples: ROOF_SAMPLES },
 	chinaBamboos: { numbers: BAMBOOS, samples: BAMBOO_SAMPLES },
