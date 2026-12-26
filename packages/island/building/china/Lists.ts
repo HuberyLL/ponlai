@@ -27,7 +27,7 @@ import { JOINERIES, type Joinery } from './Joinery.ts';
 import { MASONRIES } from './Masonries.ts';
 import { COATED, PAINTINGS, VERMILION, lacquered } from './Paints.ts';
 import { MARBLE_RAIL, type WoodRail } from './Railings.ts';
-import { ROOFS, type RidgeKit, type RoofWood, reroofed } from './Roofs.ts';
+import { ROOFS, type RidgeKit, type RoofWood, edged, reroofed } from './Roofs.ts';
 import { STONES } from './Stones.ts';
 import { TILES } from './Tiles.ts';
 import { WALLS } from './Walls.ts';
@@ -113,6 +113,10 @@ const FIRST = {
 		...WALLED, ...carpentered( of( 'washed' ) ), cap: CAPS.small, roof: { ...ROOFS.small, wood: wooden( ROOFS.small.wood, BROWN ) }, sets: { style: 'palace', arm: of( 'washed' ), block: of( 'washed' ) }, walls: { ...courtyard, bands: [ { ...brick, upto: 0.45, inset: 0 }, washed( brick, WALLS.white ) ] }, below: { ...plain, bands: [ washed( brick, WALLS.white ) ] }, coping: GREY_COPING, joinery: { ...joined( JOINERIES.plain, BROWN ), lattice: 'ice', hanging: 'grid' }, ground: STONE_GROUND, between: COMMON.lime, trim: { drum: STONES.drum },
 	} as HouseKit,
 };
+/** A brick of the loess, burnt until it is buff: what a tower or a cliff's face is built of where the earth is yellow. */
+const buff = ( b: Block ): Block => ( { ...b, skin: { ...b.skin, beds: [ [ 0.4, 0.29, 0.17 ], [ 0.34, 0.24, 0.135 ], [ 0.46, 0.345, 0.21 ], [ 0.3, 0.205, 0.12 ], [ 0.41, 0.275, 0.15 ] ] } } );
+const loess = ( m: Masonry ): Masonry => ( { ...m, voussoir: m.voussoir && buff( m.voussoir ), bands: m.bands.map( ( b ) => ( { ...b, name: `buff ${ b.name }`, block: buff( b.block ) } ) ) } );
+const ofLoess = ( { walls, ...rest }: Partial<HouseKit> ): Partial<HouseKit> => ( { ...rest, walls: loess( walls as Masonry ) } );
 /** What is carved of a palace's marble, cut from the stone of the place instead. */
 const quarried = ( one: Carved ): Carved => ( { ...one, ...HEWN } ), { form: _cheek, ...HEWN } = STONES.cheek;
 /** A house of a village: no gilt nails and no drums at its doors, and its posts stand on the stone of the place. */
@@ -144,10 +148,14 @@ const CLEFT = { ...COVERS.shingle, name: 'cleft board', courses: [ [ 1.3, 0.2, 0
 const PLATED: Masonry = { ...plain, sill: { ...plain.sill!, block: { ...STONES.step, size: [ 1, 0.07, 0.3 ] } }, lintel: GRANITE, bands: [ { ...FIELD_BAND, name: 'flat stone', block: { ...STONES.step, size: [ 0.36, 0.07, 0.24 ], differ: 0.08 }, rough: undefined, stones: undefined, joint: 0.006, back: 0.012, loose: [ 0.01, 0.003, 0.02 ], variants: 16, older: 0.3, upto: undefined } ] };
 export const HOUSES = {
 	...FIRST,
+	/** a hall of the Liao or the Song: grey tile, its eaves and its ridges glazed green */
+	liao: { ...FIRST.old, roof: { ...edged( ROOFS.old, green ), wood: FIRST.old.roof.wood } } as HouseKit,
+	/** a tower or a dwelling of buff brick, where the earth is yellow */
+	loess: { ...FIRST.north, below: loess( plain ), named: { ...NAMED, base: ofLoess( NAMED.base as Partial<HouseKit> ), face: ofLoess( NAMED.face as Partial<HouseKit> ), pagoda: ofLoess( NAMED.pagoda as Partial<HouseKit> ), eave: ofLoess( NAMED.eave as Partial<HouseKit> ), teeth: ofLoess( NAMED.teeth as Partial<HouseKit> ) } } as HouseKit,
 	/** a round temple to the sky: glazed blue, its trimmings gold */
 	heaven: { ...palace, roof: { ...reroofed( ROOFS.yellow, blue ), wood: palace.roof.wood, finial: ROOFS.yellow.finial } } as HouseKit,
 	/** a gate of a palace: what it stands on is washed as red as its walls */
-	imperial: { ...palace, named: { ...palace.named, base: { walls: { ...CITY, bands: [ washed( CITY.bands[ 0 ], WALLS.red ) ] }, floor: { cover: PAVED } } } } as HouseKit,
+	imperial: { ...palace, named: { ...palace.named, base: { walls: { ...CITY, bands: [ washed( CITY.bands[ 0 ], WALLS.red ) ] }, floor: { cover: PAVED } }, edge: { walls: { ...plain, bands: [ washed( brick, WALLS.red ) ] } } } } as HouseKit,
 	/** a temple or a garden of the court: green glaze */
 	green: { ...palace, roof: { ...reroofed( ROOFS.grey, green ), wood: palace.roof.wood } } as HouseKit,
 	/** a house of the hills: posts and boards left bare, small tiles */
@@ -155,7 +163,7 @@ export const HOUSES = {
 	/** a house of posts with lime between them, each post and each tie to be seen */
 	framed: plainly( { ...south, walls: { as: 'skins', front: limed( WALLS.white.skin ), thick: 0.06 } } as HouseKit ),
 	/** a house of the coast: red brick on granite, red tiles, the ridge a swallow's tail */
-	coast: plainly( { ...south, roof: { ...reroofed( { ...ROOFS.grey, ridge: SOUTH_RIDGE, beasts: undefined }, TERRACOTTA ), wood: south.roof.wood }, walls: MINNAN, below: MINNAN, ground: { ...STONE_GROUND, face: { ...courtyard, bands: [ { ...footing, block: GRANITE, upto: undefined } ] } } } as HouseKit, true ),
+	coast: plainly( { ...south, roof: { ...reroofed( { ...ROOFS.grey, ridge: SOUTH_RIDGE, beasts: undefined }, TERRACOTTA ), wood: south.roof.wood }, walls: MINNAN, below: MINNAN, joinery: { ...south.joinery, lattice: 'bars', hanging: undefined, fixed: true }, ground: { ...STONE_GROUND, face: { ...courtyard, bands: [ { ...footing, block: GRANITE, upto: undefined } ] } } } as HouseKit, true ),
 	/** a house of the river's mouth in the far south: grey brick rubbed smooth on granite, gables like the ears of a wok */
 	delta: plainly( { ...south, roof: { ...south.roof, ridge: SOUTH_RIDGE }, walls: { ...courtyard, bands: [ { ...footing, block: GRANITE, upto: 0.9 }, { ...fitted, upto: undefined, inset: 0 } ] }, below: { ...courtyard, bands: [ { ...fitted, upto: undefined } ] } } as HouseKit, true ),
 	/** a pavilion, an arch, a hall of stone */

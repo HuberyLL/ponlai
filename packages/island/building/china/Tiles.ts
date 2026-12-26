@@ -33,7 +33,8 @@ const DRAWN = greyTile.marks;
 /** what is pressed or carved has lost less: it was looked after, and a broken one was changed */
 const SPARING = { per: 3.5, deep: [ 0.0004, 0.005 ], long: [ 3, 8 ] } as const;
 
-export interface TileSet { cover: Carved; under: Carved; end: Carved; drip: Carved; cap: Carved; fill: Carved; row: { long: number; radius: number; /** how long a hollow one is */ under: number; shown: number; /** how much of a covering one is seen, where they lap instead of meeting end to end */ bare?: number; thick: number; apart: number; lifted: number; hollow: number } }
+/** `edge`: tiles of another glaze along the eave, so far up from it. */
+export interface TileSet { edge?: { set: TileSet; wide: number }; cover: Carved; under: Carved; end: Carved; drip: Carved; cap: Carved; fill: Carved; row: { long: number; radius: number; /** how long a hollow one is */ under: number; shown: number; /** how much of a covering one is seen, where they lap instead of meeting end to end */ bare?: number; thick: number; apart: number; lifted: number; hollow: number } }
 
 /** All the tiles of one roof. `of`: what they are made of; the drawings are those of the round end and of the tongue. */
 function tiles( of: Omit<Carved, 'form' | 'marks'>, { long, r, t, underLong, wide, high, drop, apart, shown, lifted }: { long: number; r: number; t: number; underLong: number; wide: number; high: number; drop: number; apart: number; shown: number; lifted: number }, end: readonly Stroke[], tongue: readonly Stroke[], fill: { skin: Carved[ 'skin' ] } ): TileSet {
