@@ -102,16 +102,33 @@ export function onSide( side: Side, a: number, d: number, off = 0 ): Vec {
 
 /** A side's edges, each as a line of places from its foot up, or along it: the eave, what closes it above, and at either end the hip and the verge, where it has one. */
 export interface Edges { eave: Vec[]; top: Vec[]; hips: [ Vec[] | null, Vec[] | null ]; verges: [ Vec[] | null, Vec[] | null ] }
-export function edgesOf( side: Side, off = 0, step = 0.15 ): Edges {
+/** How far over the rafters' bed something lies: everywhere the same, or by how far in it is. */
+export type Over = number | ( ( d: number ) => number );
+const overAt = ( off: Over, d: number ) => typeof off === 'number' ? off : off( d );
+const dotted = ( from: number, to: number, step: number, at: ( v: number ) => Vec ): Vec[] => {
 
-	const tip = tipOf( side ), { top } = side, line = ( from: number, to: number, at: ( v: number ) => Vec ): Vec[] => {
+	const n = Math.max( 2, Math.ceil( Math.abs( to - from ) / step ) );
+	return Array.from( { length: n + 1 }, ( _, i ) => at( from + ( to - from ) * i / n ) );
 
-		const n = Math.max( 2, Math.ceil( Math.abs( to - from ) / step ) );
-		return Array.from( { length: n + 1 }, ( _, i ) => at( from + ( to - from ) * i / n ) );
+};
+/** The line right across a side so far in, from its one end to the other. */
+export const levelOn = ( side: Side, d: number, off: Over = 0, step = 0.15 ): Vec[] => dotted( - reachAt( side, 0, d ), reachAt( side, 1, d ), step, ( a ) => onSide( side, a, d, overAt( off, d ) ) );
+/** The line up a side at the same place along it, from the eave to where the side ends there. */
+export const rowOn = ( side: Side, a: number, off: Over = 0, from = tipOf( side ), step = 0.06 ): Vec[] => dotted( from, Math.max( from + 1e-4, upTo( side, a ) ), step, ( d ) => onSide( side, a, d, overAt( off, d ) ) );
+/** How far in a side goes at a place along it, before its hip, or up to its top. */
+export function upTo( side: Side, a: number ): number {
 
-	};
-	const level = ( d: number ) => line( - reachAt( side, 0, d ), reachAt( side, 1, d ), ( a ) => onSide( side, a, d, off ) );
-	const up = ( which: 0 | 1, from: number, to: number ) => line( from, to, ( d ) => onSide( side, ( which ? 1 : - 1 ) * reachAt( side, which, d ), d, off ) );
+	const which = a < 0 ? 0 : 1, end = side.ends[ which ], far = Math.abs( a );
+	if ( 'over' in end || far <= reachAt( side, which, side.top ) || end.upto !== undefined && far <= end.then! ) return side.top;
+	let low = tipOf( side ), high = Math.min( side.top, end.upto ?? side.top );
+	for ( let i = 0; i < 24; i ++ ) { const d = ( low + high ) / 2; if ( far <= reachAt( side, which, d ) ) low = d; else high = d; }
+	return low;
+
+}
+export function edgesOf( side: Side, off: Over = 0, step = 0.15 ): Edges {
+
+	const tip = tipOf( side ), { top } = side, level = ( d: number ) => levelOn( side, d, off, step );
+	const up = ( which: 0 | 1, from: number, to: number ) => dotted( from, to, step, ( d ) => onSide( side, ( which ? 1 : - 1 ) * reachAt( side, which, d ), d, overAt( off, d ) ) );
 	const both = <T>( f: ( which: 0 | 1 ) => T ): [ T, T ] => [ f( 0 ), f( 1 ) ];
 	return {
 		eave: level( tip ), top: level( top ),

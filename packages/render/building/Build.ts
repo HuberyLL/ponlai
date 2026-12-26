@@ -95,6 +95,8 @@ export interface Bearing {
 	storey?: number;
 	/** the step of the work the structure begins with */
 	step?: number;
+	/** how many times as wide as by itself the cells of a part's mesh may be here: a whole roof is not looked at from where one tile is */
+	coarse?: number;
 }
 
 /** One structure while it is put up: it takes parts from the stock and writes its lines. */

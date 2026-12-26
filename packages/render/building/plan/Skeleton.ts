@@ -18,8 +18,8 @@ export type Fill = 'wall' | 'leaves' | 'window' | 'boards' | 'seat' | 'open';
 export interface Post { foot: Vec; head: Vec; radius: number; corner: boolean }
 /** Something long that lies or leans: a tie between two posts, a beam across the house, a post that stands on a beam, a purlin, the rafter of a hip. */
 export interface Bar { as: 'tie' | 'beam' | 'strut' | 'purlin' | 'hip'; from: Vec; to: Vec; high: number; wide: number; round?: boolean }
-/** A set of brackets on a post's head, on a corner's or on the tie between two: where its foot stands, the ways it reaches out, how high it is and how far it reaches. */
-export interface Brackets { on: 'post' | 'corner' | 'tie'; at: Vec; out: Vec[]; high: number; reach: number }
+/** A set of brackets on a post's head, on a corner's or on the tie between two: where its foot stands, the ways it reaches out, how high it is, how far it reaches and how thick the purlin on it is. */
+export interface Brackets { on: 'post' | 'corner' | 'tie'; at: Vec; out: Vec[]; high: number; reach: number; purlin: number }
 /** The opening between two posts: from the one axis to the other at the floor, how high it is under the tie, the way out. */
 export interface Bay { fill: Exclude<Fill, 'wall'>; from: Vec; to: Vec; high: number; out: Vec; post: number; sill: number }
 /** A wall in one piece ( `pediment`: over a short side of a roof with both hips and gables; `frieze`: the thin one between two sets of brackets ), along the line of its middle, from its foot to its head: how high that is so far along. */
@@ -27,7 +27,7 @@ export interface Wall { as: 'wall' | 'gable' | 'pediment' | 'frieze'; from: Vec;
 /** The raised ground a house stands on, and the steps up to it: where they begin at its edge, how wide they are, how many. */
 export interface Ground { corners: Corner[]; foot: number; high: number }
 export interface Steps { at: Vec; out: Vec; wide: number; high: number; count: number; tread: number }
-export interface Roof { sides: Side[]; closing: Closing[ 'as' ]; /** how thick what lies on the purlins is, metres */ thick: number }
+export interface Roof { sides: Side[]; closing: Closing[ 'as' ]; /** how far in each purlin lies, the outermost first */ purlins: number[]; /** how thick what lies on the purlins is, metres */ thick: number }
 export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[] }
 
 export interface FramePlan {
@@ -38,8 +38,8 @@ export interface FramePlan {
 	posts: { high: number; radius: number; lift?: number; lean?: number; inner?: boolean };
 	/** the tie that joins the posts' heads */
 	tie: { high: number; wide: number };
-	/** what stands on the posts' heads under the outermost purlin: how high its upper side lies over them, how far out it is carried, how many sets stand between two posts of each line */
-	brackets?: { high: number; reach: number; between: readonly ( readonly number[] )[] };
+	/** what stands on the posts' heads under the outermost purlin: how high its upper side lies over them, how far out it is carried, how thick that purlin is, how many sets stand between two posts of each line */
+	brackets?: { high: number; reach: number; purlin: number; between: readonly ( readonly number[] )[] };
 	seat: number;
 	/** from the outermost purlin inward: how far to the next, and how much higher that is */
 	steps: ReadonlyArray<readonly [ number, number ]>;
@@ -90,7 +90,8 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 	const out: Skeleton = { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [] }, n = corners.length, ground = from + floor.high, level = ground + high, rise = riseOf( plan ), height = heightOf( rise ), eave = level + ( brackets?.high ?? seat );
 	const shortest = Math.min( ...bays.map( sum ) ), over = shortest / 2, liftAt = ( far: number ) => lift * Math.max( 0, 1 - far / over ) ** 2;
 	const sides = roofOver( corners, eave, rise, closing, sweep, { corner: lift, over } ), gabled = closing.as === 'gables';
-	out.roofs.push( { sides, closing: closing.as, thick: cover } );
+	const depths = rise.filter( ( [ d ] ) => d >= - ( brackets?.reach ?? 0 ) - 1e-6 ).map( ( [ d ] ) => d );
+	out.roofs.push( { sides, closing: closing.as, purlins: depths, thick: cover } );
 
 	// ---- the ground, a little wider than the posts, and the steps to it
 	const wider = ( by: number ): Corner[] => { const k = by * Math.tan( Math.PI / n ); return corners.map( ( [ x, z ], i ): Corner => { const [ u, v ] = corners[ ( i + 1 ) % n ], l = Math.hypot( u - x, v - z ), a = ( u - x ) / l, b = ( v - z ) / l; return [ x - b * by - a * k, z + a * by - b * k ]; } ); };
@@ -112,10 +113,10 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 			if ( fill !== 'wall' ) out.bays.push( { fill, from: at( a, ground ), to: at( b, ground ), high: top - tie.high - ground, out: away, post: radius, sill: wall.sill ?? 0.9 } );
 			if ( i === 0 && floor.steps?.bays.includes( k ) || floor.steps?.also && i === n / 2 && floor.steps.bays.includes( k ) ) out.steps.push( { at: at( ( a + b ) / 2, ground, floor.out ), out: away, wide: ( b - a ) * 0.92, high: floor.high, count: floor.steps!.count, tread: floor.steps!.tread } );
 			if ( ! brackets ) return;
-			out.brackets.push( { on: k ? 'post' : 'corner', at: head, out: k ? [ away ] : [ away, back ], high: brackets.high, reach: brackets.reach } );
+			out.brackets.push( { on: k ? 'post' : 'corner', at: head, out: k ? [ away ] : [ away, back ], high: brackets.high, reach: brackets.reach, purlin: brackets.purlin } );
 			const m = brackets.between[ i ][ k ], up = brackets.high - purlin, [ p, q ] = [ headOf( k ), headOf( k + 1 ) ];
 			out.walls.push( { as: 'frieze', from: at( a, top ), to: at( b, top ), thick: 0.06, out: away, head: [ [ 0, p - top + up ], [ b - a, q - top + up ] ] } );
-			for ( let j = 1; j <= m; j ++ ) out.brackets.push( { on: 'tie', at: at( a + ( b - a ) * j / ( m + 1 ), p + ( q - p ) * j / ( m + 1 ) ), out: [ away ], high: brackets.high, reach: brackets.reach } );
+			for ( let j = 1; j <= m; j ++ ) out.brackets.push( { on: 'tie', at: at( a + ( b - a ) * j / ( m + 1 ), p + ( q - p ) * j / ( m + 1 ) ), out: [ away ], high: brackets.high, reach: brackets.reach, purlin: brackets.purlin } );
 
 		} );
 
@@ -146,13 +147,12 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 	} );
 
 	// ---- the purlins, each as far as its side goes there
-	const depths = rise.filter( ( [ d ] ) => d >= - ( brackets?.reach ?? 0 ) - 1e-6 ).map( ( [ d ] ) => d );
 	sides.forEach( ( side, i ) => depths.forEach( ( d ) => {
 
 		if ( d > side.top + 1e-6 || Math.abs( d - side.top ) < 1e-6 && i >= sides.length / 2 && closing.as !== 'skirt' ) return;
 		// (over a gable of masonry that stands as far out as the roof a purlin ends inside the wall)
-		const still: Side = { ...side, sweep: { ...sweep, out: 0, up: 0 } }, short = closing.as === 'gables' && fills[ 1 ][ 0 ] === 'wall' && closing.over <= wall.out + 1e-6 ? wall.thick / 2 : 0, reach = ( k: 0 | 1 ) => Math.max( 0, reachAt( still, k, d ) - short );
-		if ( reach( 0 ) + reach( 1 ) > 0.1 ) out.bars.push( { as: 'purlin', from: onSide( still, - reach( 0 ), d, - purlin / 2 ), to: onSide( still, reach( 1 ), d, - purlin / 2 ), high: purlin, wide: purlin, round: true } );
+		const still: Side = { ...side, sweep: { ...sweep, out: 0, up: 0 } }, short = closing.as === 'gables' && fills[ 1 ][ 0 ] === 'wall' && closing.over <= wall.out + 0.1 ? wall.thick / 2 : 0, reach = ( k: 0 | 1 ) => Math.max( 0, reachAt( still, k, d ) - short ), thick = brackets && d === depths[ 0 ] ? brackets.purlin : purlin;
+		if ( reach( 0 ) + reach( 1 ) > 0.1 ) out.bars.push( { as: 'purlin', from: onSide( still, - reach( 0 ), d, - thick / 2 ), to: onSide( still, reach( 1 ), d, - thick / 2 ), high: thick, wide: thick, round: true } );
 
 	} ) );
 	// ---- where two sides meet, the rafter that carries both
