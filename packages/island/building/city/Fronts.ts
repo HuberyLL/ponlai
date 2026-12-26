@@ -101,5 +101,5 @@ export const CITY_FRONT_SAMPLES: Readonly<Record<string, Sample<typeof CITY_FRON
 		built( build, { age: 0.3, damp: 0.04, coarse: 2 }, seed, bones( { floors: [ floor( 0.6 ), floor( 4.2 ), floor( 7.2 ) ], fronts: [ gridded( [ - 3, 0, 0 ], [ 3, 0, 0 ], [ 0, 0, 1 ], parted( 6, 1.5 ), up, as ), gridded( [ 3, 0, 0 ], [ 3, 0, - 3 ], [ 1, 0, 0 ], parted( 3, 1.5 ), up, as ) ] } ), tower );
 
 	},
-	shopfront: ( build, { shop }, seed ) => built( build, { age: 0.3, damp: 0.05, coarse: 1.8 }, seed, together( walledIn( [ [ - 2.6, 0 ], [ 2.6, 0 ], [ 2.6, - 1 ], [ - 2.6, - 1 ] ], 0, 3.6, 0.3, { none: [ 2 ], open: [ [ { at: 1.8, wide: 2.9, foot: 0.02, head: 3, across: [ 1.5, 1 ], up: [ 0.35, 1.85, 0.6 ], as: [ [ 'panel', 'glassdoor' ], [ 'window', '^' ], [ 'window', 'window' ] ], back: 0.1 }, { at: 4.3, wide: 1.4, foot: 0.02, head: 3, as: 'halfshut', back: 0.08 } ] ] } ) ), shop ),
+	cityshop: ( build, { shop }, seed ) => built( build, { age: 0.3, damp: 0.05, coarse: 1.8 }, seed, together( walledIn( [ [ - 2.6, 0 ], [ 2.6, 0 ], [ 2.6, - 1 ], [ - 2.6, - 1 ] ], 0, 3.6, 0.3, { none: [ 2 ], open: [ [ { at: 1.8, wide: 2.9, foot: 0.02, head: 3, across: [ 1.5, 1 ], up: [ 0.35, 1.85, 0.6 ], as: [ [ 'panel', 'glassdoor' ], [ 'window', '^' ], [ 'window', 'window' ] ], back: 0.1 }, { at: 4.3, wide: 1.4, foot: 0.02, head: 3, as: 'halfshut', back: 0.08 } ] ] } ) ), shop ),
 };

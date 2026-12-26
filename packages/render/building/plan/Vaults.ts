@@ -22,7 +22,7 @@ export interface FaceStone extends Placed { high: number; bows: number }
 export interface Rib { as: 'side' | 'diagonal'; at: Vec; way: Vec; arcs: Arc[]; both: boolean }
 
 /** A roof of masonry over a passage or a room: the room's outline ( x, z ), how high its curve begins, how much it rises from there, how thick it is. A barrel runs along the first side; a dome stands on the largest circle in the outline; `cloister` has a face over each side, that lie on one another at the corners: a spire is one with a `straight` curve. `arch`: how the curve is struck, one circle if not said. `crown`: how much the arches over the sides rise, as much as the middle if not said. `open`: how much of its way up it goes, a share: what is left is a round opening. `cells`: only the faces over these sides. */
-export interface Vault { of?: string; as: 'barrel' | 'groin' | 'ribs' | 'dome' | 'cloister'; corners: ReadonlyArray<readonly [ number, number ]>; spring: number; rise: number; thick: number; arch?: ArchShape | 'straight'; crown?: number; open?: number; cells?: readonly number[]; /** from where one sees it, from under it if not said */ seen?: 'inside' | 'outside' | 'both' }
+export interface Vault { of?: string; as: 'barrel' | 'groin' | 'ribs' | 'dome' | 'cloister'; corners: ReadonlyArray<readonly [ number, number ]>; spring: number; rise: number; thick: number; arch?: ArchShape | 'straight'; crown?: number; open?: number; cells?: readonly number[]; /** from where one sees it, from under it if not said */ seen?: 'inside' | 'outside' | 'both'; /** a dome's own curve instead of an arch's, from its foot to its crown: how far from the middle and how high, metres; drawn through these places */ line?: readonly Point[]; /** its outside is made of so many ribs that stand out so far, metres, less toward the crown */ ribs?: { count: number; deep: number } }
 
 const mix = ( a: Readonly<Vec>, b: Readonly<Vec>, t: number ): Vec => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t, a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t ];
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], long = ( a: Readonly<Vec> ) => Math.hypot( a[ 0 ], a[ 1 ], a[ 2 ] );
@@ -44,8 +44,28 @@ export function curveOf( as: ArchShape | 'straight', half: number, rise: number,
 
 }
 
+/** A curve through places of its own, by its length; `out` metres outside it. */
+function lineOf( line: readonly Point[], out: number ): ( t: number ) => Point {
+
+	const n = line.length, at = ( i: number ) => line[ Math.max( 0, Math.min( n - 1, i ) ) ], fine: Point[] = [], run = [ 0 ];
+	for ( let i = 0; i < n - 1; i ++ ) for ( let k = 0; k < 16; k ++ ) { const [ a, b, c, d ] = [ at( i - 1 ), at( i ), at( i + 1 ), at( i + 2 ) ], t = k / 16, on = ( e: 0 | 1 ) => 0.5 * ( 2 * b[ e ] + ( c[ e ] - a[ e ] ) * t + ( 2 * a[ e ] - 5 * b[ e ] + 4 * c[ e ] - d[ e ] ) * t * t + ( 3 * b[ e ] - a[ e ] - 3 * c[ e ] + d[ e ] ) * t ** 3 ); fine.push( [ Math.max( 0, on( 0 ) ), on( 1 ) ] ); }
+	fine.push( line[ n - 1 ] );
+	for ( let i = 1; i < fine.length; i ++ ) run.push( run[ i - 1 ] + Math.hypot( fine[ i ][ 0 ] - fine[ i - 1 ][ 0 ], fine[ i ][ 1 ] - fine[ i - 1 ][ 1 ] ) );
+	const all = run[ run.length - 1 ];
+	return ( t ) => {
+
+		const s = Math.max( 0, Math.min( 1, t ) ) * all;
+		let i = 1;
+		while ( i < fine.length - 1 && run[ i ] < s ) i ++;
+		const a = fine[ i - 1 ], b = fine[ i ], l = Math.max( 1e-9, run[ i ] - run[ i - 1 ] ), k = ( s - run[ i - 1 ] ) / l;
+		return [ Math.max( 0, a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * k + out * ( b[ 1 ] - a[ 1 ] ) / l ), a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * k - out * ( b[ 0 ] - a[ 0 ] ) / l ];
+
+	};
+
+}
+
 /** The faces of a vault as one sees them from below, and its ribs. `lift`: how far behind a rib's own line the faces lie: they rest on its back. `outside`: the faces as they are seen from above instead, for a dome or a spire with nothing over it. */
-export function vaultOf( { as, corners, spring, rise, thick, arch = 'arc', crown = rise, open = 1, cells }: Vault, { lift = 0, outside = false }: { lift?: number; outside?: boolean } = {} ): { shells: Shell[]; ribs: Rib[]; top: Vec } {
+export function vaultOf( { as, corners, spring, rise, thick, arch = 'arc', crown = rise, open = 1, cells, line, ribs: ribbing }: Vault, { lift = 0, outside = false }: { lift?: number; outside?: boolean } = {} ): { shells: Shell[]; ribs: Rib[]; top: Vec } {
 
 	const n = corners.length, c: Point = [ corners.reduce( ( s, p ) => s + p[ 0 ], 0 ) / n, corners.reduce( ( s, p ) => s + p[ 1 ], 0 ) / n ], out = outside ? thick : lift, within: Vec = [ c[ 0 ], spring + 0.2 * rise, c[ 1 ] ], shells: Shell[] = [], ribs: Rib[] = [], up = ( k: number ) => cells?.includes( k ) ?? true;
 	const side = ( i: number ) => { const a = corners[ i ], b = corners[ ( i + 1 ) % n ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ); return { a, b, l, d: [ ( b[ 0 ] - a[ 0 ] ) / l, ( b[ 1 ] - a[ 1 ] ) / l ] as Point, m: [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ] as Point }; };
@@ -54,8 +74,8 @@ export function vaultOf( { as, corners, spring, rise, thick, arch = 'arc', crown
 	const seen = ( patch: Patch, round?: boolean ): Shell => ( { patch: ( u, v ) => patch( u, v * open ), round, faces: within, away: outside } );
 	if ( as === 'dome' ) {
 
-		const R = Math.min( ...corners.map( ( _, i ) => near( i ) ) ), curve = curveOf( arch, R, rise, out );
-		shells.push( seen( ( u, v ) => { const [ x, y ] = curve( v ), a = 2 * Math.PI * u; return [ c[ 0 ] + x * Math.cos( a ), spring + y, c[ 1 ] + x * Math.sin( a ) ]; }, true ) );
+		const R = Math.min( ...corners.map( ( _, i ) => near( i ) ) ), curve = line ? lineOf( line, out ) : curveOf( arch, R, rise, out );
+		shells.push( seen( ( u, v ) => { const [ r, y ] = curve( v ), a = 2 * Math.PI * u, x = ribbing && outside ? r + ribbing.deep * Math.min( 1, r / R ) * ( 2 * Math.sqrt( Math.abs( Math.sin( Math.PI * u * ribbing.count ) ) ) - 1 ) / 2 : r; return [ c[ 0 ] + x * Math.cos( a ), spring + y, c[ 1 ] + x * Math.sin( a ) ]; }, true ) );
 
 	} else if ( as === 'cloister' ) {
 

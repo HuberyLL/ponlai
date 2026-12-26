@@ -112,15 +112,15 @@ export function sails( at: Vec, out: Vec, { long, wide, from = 1.6, every = 0.42
 
 }
 
-/** A wheel in a mill race, its axle along `along`: two rims, spokes from the axle to both, and boards between them that the water strikes. */
-export function wheel( at: Vec, along: Vec, { radius, wide, n = 24, spokes = 8 }: { radius: number; wide: number; n?: number; spokes?: number } ): Skeleton {
+/** A wheel in a mill race, its axle along `along`: two rims, spokes from the axle to both, and boards between them that the water strikes; or, `treads`, that lie along the rims for whoever walks inside. */
+export function wheel( at: Vec, along: Vec, { radius, wide, n = 24, spokes = 8, treads = false }: { radius: number; wide: number; n?: number; spokes?: number; treads?: boolean } ): Skeleton {
 
 	const side = cross( UP, along ), bars: Bar[] = [ piece( 'axle', moved( at, along, - wide / 2 - 0.9 ), moved( at, along, wide / 2 + 0.6 ), 0.44, 0.44 ) ], P = ( r: number, a: number, o: number ) => moved( moved( moved( at, side, r * Math.cos( a ) ), UP, r * Math.sin( a ) ), along, o ), way = ( a: number ): Vec => moved( moved( [ 0, 0, 0 ], side, Math.cos( a ) ), UP, Math.sin( a ) );
 	for ( let k = 0; k < n; k ++ ) {
 
 		const a = 2 * Math.PI * k / n, b = 2 * Math.PI * ( k + 1 ) / n;
 		for ( const e of [ - 1, 1 ] ) bars.push( piece( 'rim', P( radius - 0.16, a, e * wide / 2 ), P( radius - 0.16, b, e * wide / 2 ), 0.2, 0.09, way( ( a + b ) / 2 ) ) );
-		bars.push( piece( 'paddle', P( radius - 0.05, a, - wide / 2 ), P( radius - 0.05, a, wide / 2 ), 0.42, 0.035, way( a ) ) );
+		bars.push( treads ? piece( 'tread', P( radius - 0.05, ( a + b ) / 2, - wide / 2 ), P( radius - 0.05, ( a + b ) / 2, wide / 2 ), 0.035, 1.9 * ( radius - 0.05 ) * Math.sin( Math.PI / n ), way( ( a + b ) / 2 ) ) : piece( 'paddle', P( radius - 0.05, a, - wide / 2 ), P( radius - 0.05, a, wide / 2 ), 0.42, 0.035, way( a ) ) );
 
 	}
 	for ( let k = 0; k < spokes; k ++ ) { const a = 2 * Math.PI * ( k + 0.5 ) / spokes; for ( const e of [ - 1, 1 ] ) bars.push( piece( 'spoke', P( 0.15, a, e * ( wide / 2 - 0.1 ) ), P( radius - 0.2, a, e * ( wide / 2 - 0.1 ) ), 0.14, 0.1, along ) ); }

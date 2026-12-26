@@ -5,11 +5,12 @@
 // last: tiles, slates of stone, shingles; squared stones that lie flush climb a spire in the same way. Hollow
 // tiles run in rows from the eave to the ridge. Straw hangs in tufts from every lath and is cut off along the
 // eave. What closes the edges is told apart: a ridge and hips, boards along a gable and an eave.
-import { type Block, type Cane, type Carved, type Form, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
+import { type Block, type Bundle, type Cane, type Carved, type Form, type Log, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
-import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, jog, spot, timber, way } from '../Laying.ts';
+import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, from, jog, plain as bar, spot, timber, tooThin, way } from '../Laying.ts';
 import { sharp } from '../Making.ts';
 import { type PitchedKit, pitched } from '../Pitched.ts';
+import { stem } from '../RoundWood.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
 import { clipped } from './Stones.ts';
 
@@ -30,14 +31,18 @@ export interface Scales {
 	hangs?: number;
 	variants?: number;
 	loose?: number;
+	/** split so thin that the steps of its mesh must stay under its own thickness, from however far the roof is seen */
+	split?: boolean;
 }
 /** Hollow tiles in pairs, one on its back and one over two of them. */
 export interface Hollow { as: 'hollow'; nun: Omit<Carved, 'form'>; monk: Omit<Carved, 'form'>; fill: Omit<Carved, 'form'>; pair: { long: number; shown: number; apart: number; nun: { low: number; high: number; arc: number }; monk: { low: number; high: number }; thick: number; lifted: number } }
-export interface Straw { as: 'straw'; of: Thatch; ridge: Thatch; hazel: Cane; /** how far down the ridge's own band comes */ band: number }
+export interface Straw { as: 'straw'; of: Thatch; ridge: Thatch; hazel: Cane; /** how far down the ridge's own band comes */ band: number; /** how high over the rafters it lies, a share of the straw's thickness: less where the tufts are long, since the straw thins out within a tuft's length of the ridge */ high?: number; /** pairs of sticks that cross over the ridge and weigh it down: how long, how far apart */ riders?: { of: Log; long: number; apart: number } }
+/** Sods cut from a meadow, laid like stones on their backs or their bellies, and what goes on growing on them: so many tufts to a metre each way, one wetter place greener than the next. */
+export interface Turf { as: 'turf'; sods: Scales; grass: Bundle; apart: number }
 /** What covers a crest: two wings to the roof's own pitch, or a round back; `leg`: how broad a wing is, or its radius. */
 export interface Crest { look: Omit<Carved, 'form'>; round?: boolean; long: number; leg: number; thick: number; /** the lime it is bedded in */ bed?: Omit<Carved, 'form'> }
 export interface RoofKit {
-	cover: Scales | Hollow | Straw | { as: 'skin'; kit: PitchedKit };
+	cover: Scales | Hollow | Straw | Turf | { as: 'skin'; kit: PitchedKit };
 	rafter?: { wood: CoatedTimber; apart: number; wide: number };
 	/** a lath under every course: where one looks up at the roof from within */
 	lath?: Timber;
@@ -45,6 +50,8 @@ export interface RoofKit {
 	hip?: Crest;
 	/** a board along a gable's edge, along the eave: how high and how thick */
 	verge?: CoatedTimber;
+	/** what the boards of a gable end in where they cross over the ridge, how high it is as it is drawn, and how high here */
+	heads?: { of: CoatedTimber; drawn: number; high: number };
 	eave?: CoatedTimber;
 }
 
@@ -79,12 +86,12 @@ const flatForm = ( long: number, wide: number, t: number, camber: number ): Form
 
 };
 /** Puts a piece with the middle of its lower end's under side at a place of a plane, `x` up the roof. */
-function put( s: Structure, { name, piece, variants = 12 }: Pick<Scales, 'name' | 'piece' | 'variants'>, [ l, thick, w ]: Vec, whole: boolean, at: Vec, x: Vec, y: Vec, older: number ): void {
+function put( s: Structure, { name, piece, variants = 12, split }: Pick<Scales, 'name' | 'piece' | 'variants' | 'split'>, [ l, thick, w ]: Vec, whole: boolean, at: Vec, x: Vec, y: Vec, older: number ): void {
 
 	const count = whole ? variants : 2, mid = ( by: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + x[ e ] * l / 2 + y[ e ] * by ) as Vec;
-	if ( 'tile' in piece ) s.place( carved( s, name, { ...piece.tile, form: flatForm( l, w, thick, piece.camber ) }, count ), at, x, y, { older } );
+	if ( 'tile' in piece ) { if ( tooThin( s, piece.tile, [ l, thick, w ] ) ) s.place( bar( s, name, piece.tile, [ l, thick, w ], count ), mid( thick / 2 ), x, y, { older } ); else s.place( carved( s, name, { ...piece.tile, form: flatForm( l, w, thick, piece.camber ) }, count, thick ), at, x, y, { older } ); }
 	else if ( 'stone' in piece ) s.place( block( s, name, { ...piece.stone, size: [ l, thick, w ] }, count ), mid( thick / 2 ), x, y, { older } );
-	else s.place( timber( s, name, { ...piece.wood, size: [ l, thick, w ] }, count ), mid( thick / 2 ), x, y, { older } );
+	else s.place( timber( s, name, { ...piece.wood, size: [ l, thick, w ], ...split && { fine: [ Math.min( piece.wood.fine[ 0 ], l / 3 / ( s.bearing.coarse ?? 1 ) ), Math.min( piece.wood.fine[ 1 ], thick / 3 / ( s.bearing.coarse ?? 1 ) ) ] as const } }, count ), mid( thick / 2 ), x, y, { older } );
 
 }
 
@@ -115,6 +122,8 @@ function scaled( s: Structure, side: Side, kit: Scales, off: number, lath?: Timb
 		const [ long, broad, thick, shown ] = courses[ Math.min( courses.length - 1, Math.floor( Math.max( 0, b ) / all * courses.length ) ) ], l0 = Math.min( under ? 0.6 * long : long, all - b ), low = under ? high - thick - 0.001 : high, lean = flush ? 0 : low / Math.max( long * ( under ? 0.6 : 1 ), 0.05 ), seen = Math.min( shown, all - b ), d = inAt( Math.max( 0.001, b + seen / 2 ) ), share = side.round ? Math.max( 0.02, 1 - d / side.round ) : 1;
 		for ( const [ part, [ from, to ] ] of acrossOf( side, d ).entries() ) {
 
+			// (where a side runs out into a point nothing as broad as a hand finds room)
+			if ( ! flush && ! side.round && to - from < 0.08 ) continue;
 			let joints: number[];
 			if ( side.round ) { const n = Math.max( 5, Math.round( 2 * side.half * share / ( broad + gap ) ) ); joints = Array.from( { length: n + 1 }, ( _, i ) => - side.half + 2 * side.half * ( i + ( k % 2 ? 0.5 : 0 ) + ( breadths.length > 1 && i && i < n ? jog( s, 0.18 ) : 0 ) ) / n ); }
 			else joints = jointsOf( s, side, from, to, broad + gap, Boolean( k % 2 ) !== under, breadths );
@@ -183,9 +192,23 @@ function strewn( s: Structure, side: Side, of: Thatch, off: number, from = 0, si
 	}
 
 }
+/** Grass on a side, thicker where it is wet, bent down the slope by its own weight. */
+function grown( s: Structure, side: Side, { grass, apart }: Turf, off: number ): void {
+
+	const { long, inAt } = slopeOf( side ), own = s.rng() * 100;
+	for ( let b = - 0.02; b < long; b += apart ) for ( const [ a0, a1 ] of acrossOf( side, inAt( Math.max( 0, b ) ) ) ) for ( let a = a0 + apart * s.rng(); a < a1; a += apart * ( 0.5 + s.rng() ) ) {
+
+		const wet = 0.5 + 0.7 * noise3( a * 0.7, b * 0.9, own ), p = planeOn( side, a, inAt( Math.max( 0.01, Math.min( long - 0.01, b + jog( s, 0.5 * apart ) ) ) ), off );
+		if ( s.rng() > 0.55 + 0.6 * wet ) continue;
+		s.place( s.kind( 'tuft', [], 10, ( mesh, seed ) => growBundle( mesh, grass, seed ), grass ), spot( p, 0, 0, - 0.015 ), way( p, jog( s, 0.5 ), - 0.35 + jog( s, 0.45 ), 1 ), way( p, jog( s, 0.6 ), 1 ), { size: 0.6 + 0.7 * Math.max( 0, wet ) * ( 0.6 + 0.6 * s.rng() ), older: 0.35 * ( 0.5 - wet ) + jog( s, 0.18 ) } );
+
+	}
+
+}
 /** A rod of hazel along a line. */
 function rodded( s: Structure, hazel: Cane, line: readonly Vec[], r: number ): void {
 
+	if ( Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => line[ line.length - 1 ][ k ] - line[ 0 ][ k ] ) ) < 0.15 ) return;
 	strung( s, line, Y, [ { unit: ( long ) => { const l = step( long, 0.1 ); return s.kind( 'ligger', [ l, r ], 5, ( mesh, own ) => growCane( mesh, hazel, Array.from( { length: Math.max( 4, Math.round( l / 0.06 ) ) + 1 }, ( _, k, all = Math.max( 4, Math.round( l / 0.06 ) ) ): Vec => [ ( k / all - 0.5 ) * ( l + 0.06 ), 0.004 * noise3( k * 0.4, own % 91, 2.2 ), 0.006 * noise3( k * 0.3, own % 83, 7.1 ) ] ), r, own ), hazel ); }, long: 1.6, over: 0, loose: [ 0.01, 0.006, 0.002, 0.006, 1, 0.15 ] } ] );
 
 }
@@ -223,10 +246,11 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 	for ( const side of sides ) {
 
 		if ( cover.as === 'scales' ) scaled( s, side, cover, cover.flush ? thick - cover.courses[ 0 ][ 2 ] - 0.02 : rafter, lath );
+		if ( cover.as === 'turf' ) { scaled( s, side, cover.sods, thick - cover.sods.courses[ 0 ][ 2 ] - 0.02 ); grown( s, side, cover, thick ); }
 		if ( cover.as === 'hollow' ) hollowed( s, side, cover, rafter + 0.02 );
 		if ( cover.as === 'straw' ) {
 
-			const { long: all, inAt } = slopeOf( side ), second = rafter + 0.8 * cover.of.thick / Math.cos( pitchAt( side, side.top ) );
+			const { long: all, inAt } = slopeOf( side ), second = rafter + ( cover.high ?? 0.8 ) * cover.of.thick / Math.cos( pitchAt( side, side.top ) );
 			strewn( s, side, cover.of, rafter );
 			// (the ridge's own band lies over it, and rods hold it down)
 			strewn( s, side, cover.ridge, second, Math.max( 0.05, all - cover.band ), 0.05 );
@@ -245,8 +269,23 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 			if ( cover.as === 'straw' ) {
 
 				// (a roll of straw lies along the ridge under the band)
-				const lift = rafter + 0.55 * cover.of.thick / Math.cos( p ), tuft = cover.ridge.tuft;
+				const lift = rafter + ( cover.high === undefined ? 0.55 : 0.7 * cover.high ) * cover.of.thick / Math.cos( p ), tuft = cover.ridge.tuft;
 				strung( s, line.map( ( v ): Vec => [ v[ 0 ], v[ 1 ] + lift, v[ 2 ] ] ), Y, ( [ - 0.09, 0, 0.09 ] ).map( ( beside, k ) => ( { unit: () => s.kind( 'roll', [], 4, ( mesh, own ) => growBundle( mesh, { ...tuft, held: [ 0.13, 0.12 ], foot: [ 0.13, 0.12 ], tips: [ 0.14, 0.12 ], hangs: 0, bevel: 0, stalks: 700 }, own ), tuft ), long: 0.62, over: k === 1 ? 0.13 : 0, beside, centred: false, loose: [ 0.03, 0.01, 0.01, 0.02, 3, 0.1 ] } ) ) );
+				if ( ! cover.riders ) continue;
+				const { of, long, apart } = cover.riders, r = 0.03, on = rafter + ( 0.95 * cover.of.thick + 1.3 * cover.ridge.thick + r ) / Math.cos( p );
+				for ( let k = 1, next = 0.4 * apart; k < line.length; k ++ ) {
+
+					const a = line[ k - 1 ], d = less( line[ k ], a ), whole = Math.hypot( ...d ), w = unit( d );
+					for ( ; next < whole; next += apart ) for ( const e of [ - 1, 1 ] ) {
+
+						// (it lies on the straw of its own side and stands out over the other)
+						const t = next + 1.1 * e * r + jog( s, 0.04 ), up: Vec = [ - e * w[ 2 ] * Math.cos( p ), Math.sin( p ), e * w[ 0 ] * Math.cos( p ) ], top = [ 0, 1, 2 ].map( ( i ) => a[ i ] + w[ i ] * t + ( i === 1 ? on : 0 ) ) as Vec, out = 0.3 + jog( s, 0.07 );
+						stem( s, 'rider', of, [ 0, 1, 2 ].map( ( i ) => top[ i ] - up[ i ] * ( long - 0.3 ) ) as Vec, [ 0, 1, 2 ].map( ( i ) => top[ i ] + up[ i ] * out ) as Vec, { r, variants: 4, up: w } );
+
+					}
+					next -= whole;
+
+				}
 
 			} else if ( crest ) crested( s, 'ridge tile', crest, over, p );
 
@@ -255,10 +294,19 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 
 			// (seen along the hip, how steeply each side falls away from it)
 			const p = pitchAt( side, side.top ), m = sides.length, cos = Math.cos( p ) ** 2 + Math.sin( p ) ** 2 * Math.cos( 2 * Math.PI / m );
+			// (many hips that meet in one point end below it, under what closes it)
+			if ( m > 4 ) { const [ a, b ] = line.slice( - 2 ), d = less( a, b ), l = Math.hypot( ...d ); line[ line.length - 1 ] = from( b, d, Math.min( 0.9, 0.3 / l ) ); }
 			crested( s, 'hip tile', hip, line, Math.acos( Math.min( 1, cos ) ) / 2 );
 
 		}
 		if ( verge && cover.as !== 'straw' ) for ( const which of [ 0, 1 ] as const ) if ( reaches( side.ends[ which ] ) ) for ( const line of risesOf( side, which, 'verge', rafter - verge.size[ 1 ] / 2 + 0.03 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'barge board', verge, 3, step( l, 0.02 ) ), long: 3.4, over: 0, beside: ( which ? 1 : - 1 ) * ( - verge.size[ 2 ] / 2 ), loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
+		if ( verge && kit.heads && ! side.round ) for ( const which of [ 0, 1 ] as const ) if ( reaches( side.ends[ which ] ) ) for ( const line of risesOf( side, which, 'verge', rafter ) ) {
+
+			// (one before the other, each past the ridge by the breadth of a board and its own head)
+			const { of, drawn, high } = kit.heads, end = line[ line.length - 1 ], u = unit( less( end, line[ line.length - 2 ] ) ), flat = Math.hypot( u[ 0 ], u[ 2 ] ) || 1, on: Vec = [ u[ 0 ] / flat * u[ 1 ], - flat, u[ 2 ] / flat * u[ 1 ] ], e = ( which ? 1 : - 1 ) * ( 0.02 + ( i < sides.length / 2 ? 0 : verge.size[ 2 ] + 0.004 ) );
+			s.place( timber( s, 'barge head', of, 2 ), [ 0, 1, 2 ].map( ( k ) => end[ k ] - 0.1 * u[ k ] + e * side.along[ k ] ) as Vec, on, u, { size: high / drawn } );
+
+		}
 		if ( eave ) for ( const line of levelsOn( side, tipOf( side ) + 0.02, rafter - eave.size[ 1 ] / 2 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'eave board', eave, 3, step( l, 0.02 ) ), long: 3, over: 0, loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
 
 	} );

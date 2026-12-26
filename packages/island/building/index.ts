@@ -42,12 +42,17 @@ import { EUROPE_WALLS, EUROPE_WALL_SAMPLES } from './europe/Walls.ts';
 import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
+import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
 import { ROME_FLOORS, ROME_FLOOR_SAMPLES } from './rome/Floors.ts';
 import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
 import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
 import { ROME_WALLS, ROME_WALL_SAMPLES } from './rome/Walls.ts';
 import { ROME_WHOLE_SAMPLES, ROME_WORKS } from './rome/Wholes.ts';
+import { JAPAN } from './japan/Lists.ts';
+import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
+import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
+import { EUROPE_FOLK_SAMPLES } from './europe/Folk.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -145,6 +150,8 @@ export const TABLES = {
 	chinaHouses: { numbers: HOUSES, samples: HOUSE_SAMPLES },
 	chinaStoreys: { numbers: HOUSES, samples: STOREY_SAMPLES },
 	chinaWholes: { numbers: HOUSES, samples: WHOLE_SAMPLES },
+	japanWholes: { numbers: JAPAN, samples: JAPAN_WHOLE_SAMPLES },
+	japanParts: { numbers: JAPAN, samples: JAPAN_PART_SAMPLES },
 	chinaJoineries: { numbers: JOINERIES, samples: JOINERY_SAMPLES },
 	chinaRoofs: { numbers: ROOFS, samples: ROOF_SAMPLES },
 	chinaBamboos: { numbers: BAMBOOS, samples: BAMBOO_SAMPLES },
@@ -159,6 +166,8 @@ export const TABLES = {
 	europeMasonries: { numbers: EUROPE_MASONRIES, samples: EUROPE_MASONRY_SAMPLES },
 	europeGlass: { numbers: EUROPE_GLASS, samples: EUROPE_GLASS_SAMPLES },
 	europeWorks: { numbers: EUROPE_WORKS, samples: EUROPE_WORK_SAMPLES },
+	desertWorks: { numbers: DESERT_WORKS, samples: DESERT_WORK_SAMPLES },
+	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
 	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES },

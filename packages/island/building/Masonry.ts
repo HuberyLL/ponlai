@@ -41,7 +41,7 @@ export interface Band {
 	coat?: Coat;
 }
 /** What a wall is made of. `lintel`: the beam over an opening with a straight head, of wood or stone, and how thick one of several side by side is at most; `voussoir`: the block an arch is built of, its length from the inner to the outer edge of the ring; `wedges`: these are cut to the ring, with joints so wide and each so deep into the wall, and are no bricks on edge; `sill`: what lies under a window, and how far it stands out. */
-export interface Masonry { bands: readonly Band[]; lintel: Timber | Block; lintels?: number; voussoir: Block; wedges?: { joint: number; deep: number; variants?: number }; sill?: { block: Block; high: number; out: number } }
+export interface Masonry { bands: readonly Band[]; lintel: Timber | Block; lintels?: number; voussoir: Block; wedges?: { joint: number; deep: number; variants?: number; /** every other stone of the ring is of this */ other?: Block }; sill?: { block: Block; high: number; out: number } }
 
 const round = ( v: number, by: number ) => Math.round( v / by ) * by, tidy = ( v: number ) => Math.round( v * 1000 ) / 1000;
 
@@ -217,7 +217,7 @@ function ringed( s: Structure, r: Stretch, h: Hole, voussoir: Block, wedges: Mas
 			let side = low;
 			for ( const part of parts ) {
 
-				const thick = part === 1 ? deep : tidy( part * room / n - ( wedges?.joint ?? 0 ) ), kind = wedges || ! v.whole ? cutBlock( s, 'arch stone', voussoir, wider( v, side, side + part * room / n ), thick, wedges?.variants ?? 3 ) : block( s, 'voussoir', { ...voussoir, size: [ ring, tall, thick ] }, 6 );
+				const thick = part === 1 ? deep : tidy( part * room / n - ( wedges?.joint ?? 0 ) ), kind = wedges || ! v.whole ? cutBlock( s, wedges?.other && k % 2 ? 'arch stone other' : 'arch stone', wedges?.other && k % 2 ? wedges.other : voussoir, wider( v, side, side + part * room / n ), thick, wedges?.variants ?? 3 ) : block( s, 'voussoir', { ...voussoir, size: [ ring, tall, thick ] }, 6 );
 				put( kind, [ v.at[ 0 ] + jog( s, 0.001 ), v.at[ 1 ] + jog( s, 0.001 ) ], v.way, side + 0.5 * part * room / n + jog( s, 0.001 ), jog( s, 0.15 ) );
 				side += part * room / n;
 

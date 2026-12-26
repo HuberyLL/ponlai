@@ -6,7 +6,7 @@ import { type Masonry, masoned } from '../Masonry.ts';
 import { PART, STONES } from './Stones.ts';
 
 /** What it is made of. `cap`: the stone along the edge, as long, high and deep as one is; `cheek`: what the sloping stones beside the steps are cut from. */
-export interface GroundKit { face: Masonry; cap: Block; paving: Block; step: Block; cheek: Omit<Carved, 'form'>; base: Carved; /** the four stones of a face that swells and draws in, drawn in so many parts of its height; they need no edge stones */ plinth: Readonly<{ long: number; foot: Carved; lower: Carved; waist: Carved; upper: Carved }> }
+export interface GroundKit { face: Masonry; cap: Block; paving: Block; step: Block; cheek: Omit<Carved, 'form'>; base: Carved; /** where there is no raised ground: only the lowest posts have a stone, or none has, since they stand in the earth or on a wall; every post if not said */ stones?: 'lowest' | 'none'; /** the four stones of a face that swells and draws in, drawn in so many parts of its height; they need no edge stones */ plinth: Readonly<{ long: number; foot: Carved; lower: Carved; waist: Carved; upper: Carved }> }
 
 const tidy = ( v: number ) => Math.round( v * 1000 ) / 1000, PLINTH = 0.176;
 /** How far a place lies inside a ring. */
@@ -63,9 +63,9 @@ export function grounded( s: Structure, { grounds, steps }: Skeleton, { face, ca
 }
 
 /** A stone under each post, as wide as the post wants it; gives how high it stands. */
-export function based( s: Structure, { posts, grounds }: Skeleton, base: Carved ): void {
+export function based( s: Structure, { posts, grounds }: Skeleton, base: Carved, stones?: GroundKit[ 'stones' ] ): void {
 
-	const floor = Math.max( ...grounds.map( ( g ) => g.foot + g.high ), - 1e3 );
+	const raised = Math.max( ...grounds.map( ( g ) => g.foot + g.high ), - 1e3 ), floor = raised < - 99 && stones ? stones === 'none' ? 1e3 : Math.min( ...posts.map( ( p ) => p.foot[ 1 ] ) ) : raised;
 	for ( const { foot, radius } of posts ) if ( Math.abs( foot[ 1 ] - floor ) < 0.05 || floor < - 99 ) { const size = 1.04 * radius / PLINTH; s.place( carved( s, 'base', base, 2 ), [ foot[ 0 ], foot[ 1 ] - 0.004, foot[ 2 ] ], X, Y, { size } ); }
 
 }
