@@ -5,7 +5,7 @@
 //
 // Writes artifacts/world/<recipe>/: world.json, tiles.bin with tiles.list ( packages/world/land/format.ts ),
 // maps.bin ( what is told of every 4 m of it ) and rivers.bin. Needs no graphics card.
-import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
+import { closeSync, createWriteStream, mkdirSync, openSync, writeFileSync, writeSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { linearAt } from '../../packages/terrain/kernel/chart.ts';
@@ -15,7 +15,7 @@ import { layered } from '../../packages/terrain/kernel/maths.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import { streamsIn } from '../../packages/terrain/processes/water.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
-import { ACROSS, BEFORE, cellOf, HEM, MAP, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
+import { ACROSS, BEFORE, bytesOf, cellOf, HEM, MAP, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
 import { bedAt, piecesOf, riversNear } from '../../packages/world/land/rivers.ts';
 import { growArea, share } from '../terrain/grow.mjs';
 import { meshTile } from '../terrain/mesh.mjs';
@@ -26,6 +26,8 @@ const JOB = 4;
 const FAR = [ 0, 0.24, 0.07 ];
 /** below the sea by more than this the ground is not cut finer than 4, 2, 1 m, metres */
 const DEEP = [ 60, 25, 9 ];
+/** over how many of its steps a tile passes into a coarser one beside it */
+const BLEND = 8;
 /** how far a river's bed shapes the ground beside it, metres */
 const REACH = 30;
 
@@ -97,14 +99,23 @@ if ( ! isMainThread && workerData?.cook ) {
 		return { g, bed, near, river };
 
 	};
-	const cutAt = ( { g, bed, near, river } ) => ( level, i, j ) => {
+	/** How fine the ground is asked for at a place by a tile of a level: where the tiles beside it are of the next level only, `gone[ level ]`, it passes into what those show, so that no wall stands between them. */
+	const finenessAt = ( gone, level, x, z ) => {
+
+		const v = cellOf( level );
+		let near = 1;
+		for ( const [ a, b ] of gone?.[ level ] ?? [] ) { const s = sideOf( level ); near = Math.min( near, Math.hypot( Math.max( a - x, 0, x - a - s ), Math.max( b - z, 0, z - b - s ) ) / ( BLEND * v ) ); }
+		return near < 1 ? v + ( finenessAt( gone, level + 1, x, z ) - v ) * ( 1 - near * near * ( 3 - 2 * near ) ) : v;
+
+	};
+	const cutAt = ( { g, bed, near, river } ) => ( level, i, j, gone = null ) => {
 
 		const side = sideOf( level ), v = cellOf( level ), x0 = i * side - half, z0 = j * side - half, own = nearby( g, x0 - 2 * v, z0 - 2 * v, x0 + side + 2 * v, z0 + side + 2 * v );
-		let lastX = NaN, lastZ = NaN, floor = Infinity;
+		let lastX = NaN, lastZ = NaN, floor = Infinity, fine = v;
 		const solid = ( x, y, z, width ) => {
 
-			if ( x !== lastX || z !== lastZ ) { floor = bed( x, z ); lastX = x; lastZ = z; }
-			const d = solidAt( own, x, y, z, width );
+			if ( x !== lastX || z !== lastZ ) { floor = bed( x, z ); lastX = x; lastZ = z; if ( gone ) fine = finenessAt( gone, level, x, z ); }
+			const d = solidAt( own, x, y, z, width / v * fine );
 			return floor < Infinity ? Math.max( d, ( y - floor ) * 0.8 ) : d;
 
 		};
@@ -115,7 +126,7 @@ if ( ! isMainThread && workerData?.cook ) {
 			if ( near.far < near.half + reach + 4 ) out[ 0 ] = Math.min( out[ 0 ], near.level - 0.24 * near.half - 3 - reach );
 
 		};
-		const mesh = meshTile( solid, span, x0, z0, STEPS, v );
+		const mesh = meshTile( solid, span, x0, z0, STEPS, v, 1 );
 		if ( ! mesh.idx.length ) return null;
 		const { chart: c, set } = own;
 		const tell = ( x, y, z, up ) => {
@@ -142,9 +153,16 @@ if ( ! isMainThread && workerData?.cook ) {
 		return tile;
 
 	};
-	parentPort.on( 'message', ( { level, i, j } ) => {
+	parentPort.on( 'message', ( { level, i, j, again } ) => {
 
 		const side = sideOf( level ), x0 = i * side - half, z0 = j * side - half, ground = groundOf( x0, z0, x0 + side, z0 + side ), cut = cutAt( ground ), out = [];
+		if ( again ) {
+
+			for ( const t of again ) out.push( { ...cut( t.level, t.i, t.j, t.gone ), error: t.error } );
+			parentPort.postMessage( { tiles: out, map: null }, [ ...out.flatMap( ( t ) => [ t.data.buffer, t.faces.buffer ] ) ] );
+			return;
+
+		}
 		const down = ( l, a, b ) => {
 
 			const tile = cut( l, a, b );
@@ -207,26 +225,70 @@ if ( isMainThread ) {
 	const shared = { cook: recipe, chart: world.chart, parts: world.parts, grown: share( parts ), pieces: share( pieces ) }, tiles = [], file = createWriteStream( `${ out }tiles.bin` );
 	const maps = { height: new Float32Array( MAP * MAP ).fill( - 80 ), flow: new Float32Array( MAP * MAP ), loose: new Float32Array( MAP * MAP ) };
 	let where = 0;
-	await Promise.all( Array.from( { length: threads }, () => new Promise( ( done, fail ) => {
+	/** Gives the workers all of a list, and what each sends back to `take`. */
+	const work = ( list, take ) => Promise.all( Array.from( { length: Math.min( threads, list.length ) }, () => new Promise( ( done, fail ) => {
 
 		const w = new Worker( new URL( import.meta.url ), { workerData: shared } );
 		w.on( 'error', fail );
-		w.on( 'message', ( { tiles: got = [], map } ) => {
+		w.on( 'message', ( got ) => {
 
-			for ( const { data, faces, ...t } of got ) {
-
-				t.at = where;
-				tiles.push( t );
-				for ( const a of [ data, faces ] ) { file.write( Buffer.from( a.buffer, 0, a.byteLength ) ); where += a.byteLength; }
-
-			}
-			if ( map ) for ( const key of Object.keys( maps ) ) for ( let j = 0; j < map.n; j ++ ) maps[ key ].set( map[ key ].subarray( j * map.n, ( j + 1 ) * map.n ), ( map.j + j ) * MAP + map.i );
-			if ( queue.length ) w.postMessage( queue.shift() ); else w.terminate().then( done );
+			if ( got.tiles ) take( got );
+			if ( list.length ) w.postMessage( list.shift() ); else w.terminate().then( done );
 
 		} );
 
 	} ) ) );
+	await work( queue, ( { tiles: got, map } ) => {
+
+		for ( const { data, faces, ...t } of got ) {
+
+			t.at = where;
+			tiles.push( t );
+			for ( const a of [ data, faces ] ) { file.write( Buffer.from( a.buffer, 0, a.byteLength ) ); where += a.byteLength; }
+
+		}
+		if ( map ) for ( const key of Object.keys( maps ) ) for ( let j = 0; j < map.n; j ++ ) maps[ key ].set( map[ key ].subarray( j * map.n, ( j + 1 ) * map.n ), ( map.j + j ) * MAP + map.i );
+
+	} );
 	await new Promise( ( done ) => file.end( done ) );
+	console.log( at(), `${ tiles.length } tiles cut` );
+	// what has a coarser one beside it is cut once more, now that it is known where those are
+	const there = new Map( tiles.map( ( t ) => [ `${ t.level } ${ t.i } ${ t.j }`, t ] ) ), jobs = new Map();
+	const goneBeside = ( level, i, j ) => {
+
+		const n = recipe.size / sideOf( level ), list = [];
+		for ( let b = j - 1; b <= j + 1; b ++ ) for ( let a = i - 1; a <= i + 1; a ++ ) if ( a >= 0 && b >= 0 && a < n && b < n && ! there.has( `${ level } ${ a } ${ b }` ) ) list.push( [ a * sideOf( level ) - half, b * sideOf( level ) - half ] );
+		return list;
+
+	};
+	for ( const { level, i, j, error } of tiles ) if ( level < JOB && goneBeside( level, i, j ).length ) {
+
+		const gone = [], up = JOB - level, key = `${ i >> up } ${ j >> up }`;
+		for ( let l = level; l < JOB; l ++ ) gone[ l ] = goneBeside( l, i >> l - level, j >> l - level );
+		if ( ! jobs.has( key ) ) jobs.set( key, { level: JOB, i: i >> up, j: j >> up, again: [] } );
+		jobs.get( key ).again.push( { level, i, j, error, gone } );
+
+	}
+	const over = openSync( `${ out }tiles.bin`, 'r+' );
+	let anew = 0;
+	await work( [ ...jobs.values() ], ( { tiles: got } ) => {
+
+		for ( const { data, faces, ...t } of got ) {
+
+			const was = there.get( `${ t.level } ${ t.i } ${ t.j }` ), bytes = data.byteLength + faces.byteLength;
+			// ( in the place of the first one where it has room there )
+			t.at = bytes <= bytesOf( was ) ? was.at : where;
+			if ( t.at === where ) where += bytes;
+			writeSync( over, Buffer.from( data.buffer, 0, data.byteLength ), 0, data.byteLength, t.at );
+			writeSync( over, Buffer.from( faces.buffer, 0, faces.byteLength ), 0, faces.byteLength, t.at + data.byteLength );
+			Object.assign( was, t );
+			anew ++;
+
+		}
+
+	} );
+	closeSync( over );
+	console.log( at(), `${ anew } beside coarser ones cut once more` );
 	tiles.sort( ( a, b ) => b.level - a.level || a.j - b.j || a.i - b.i );
 	// ( the widest tiles were worked out by themselves )
 	for ( const t of tiles ) if ( t.level === TOP ) for ( const u of tiles ) if ( u.level === JOB && u.i >> 1 === t.i && u.j >> 1 === t.j ) t.error = Math.max( t.error, u.error * 1.05 );

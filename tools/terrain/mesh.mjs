@@ -3,7 +3,9 @@
 // `meshTile( solid, span, x0, z0, n, v )` covers n x n steps of v metres from ( x0, z0 ). The same place
 // gives the same vertex in every tile, so tiles meet without a gap. Along each upright line the
 // distance itself says how far the next look can be, which leaves most of the rock unasked.
-export function meshTile( solid, span, x0, z0, n, v ) {
+// A tile ends half a step before the square does, since a vertex lies in the middle of its cell: beside a tile of
+// smaller steps that leaves a slit. `over` 1 takes the first row of the next tile along, and the slit is covered.
+export function meshTile( solid, span, x0, z0, n, v, over = 0 ) {
 
 	const m = n + 3, range = new Float64Array( 2 );
 	let lo = Infinity, hi = - Infinity;
@@ -61,7 +63,7 @@ export function meshTile( solid, span, x0, z0, n, v ) {
 		if ( flip ) idx.push( a, c, b, a, e, c ); else idx.push( a, b, c, a, c, e );
 
 	};
-	for ( let j = 1; j <= n; j ++ ) for ( let i = 1; i <= n; i ++ ) for ( let k = 1, o = ( j * m + i ) * h + 1; k < h - 1; k ++, o ++ ) {
+	for ( let j = 1; j <= n + over; j ++ ) for ( let i = 1; i <= n + over; i ++ ) for ( let k = 1, o = ( j * m + i ) * h + 1; k < h - 1; k ++, o ++ ) {
 
 		const a = d[ o ] < 0;
 		if ( a !== d[ o + 1 ] < 0 ) quad( at[ o - sx - sz ], at[ o - sz ], at[ o ], at[ o - sx ], a );
