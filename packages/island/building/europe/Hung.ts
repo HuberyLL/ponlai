@@ -2,7 +2,7 @@
 // a crane on its rope. A thing of several parts stands where a skeleton names it, as one.
 import { type Bar, type Carved, type Form, type LaidRope, type Placed, type Point, type Structure, type Vec, layRope } from '../../../render/building.ts';
 import { type CoatedTimber, X, Y, carved, from, jog, timber } from '../Laying.ts';
-import { sharp } from '../Making.ts';
+import { plainSkin, sharp } from '../Making.ts';
 import { TRIBE } from '../Tribe.ts';
 import { EUROPE_FRAMES } from './Frames.ts';
 import { EUROPE_METALS } from './Metals.ts';
@@ -58,7 +58,7 @@ const CHAIN: Chain = { as: 'chain', link: iron( oval( 0.13, 0.075, 0.0095 ) ), e
 const LANTERN: Group = ( () => {
 
 	const long = 0.42, y = - 0.12, h = 0.26, r = 0.085, at = [ - 1, 1 ];
-	const cage = iron( { kind: 'joined', soft: 0.001, of: [ ...at.flatMap( ( a ) => at.map( ( b ): Placed => ( { form: { kind: 'box', size: [ 0.012, h, 0.012 ] }, at: [ a * r, 0, b * r ] } ) ) ), ...[ - h / 2, h / 2 ].flatMap( ( v ) => [ { form: { kind: 'box', size: [ 2 * r + 0.03, 0.012, 2 * r + 0.03 ] }, at: [ 0, v, 0 ] } as Placed ] ), { form: { kind: 'turned', line: [ [ 0, 1.35 * r ], [ 0.004, 1.35 * r ], [ 0.05, 0.75 * r ], [ 0.085, 0.3 * r ], [ 0.11, 0.24 * r ], [ 0.115, 0 ] ] }, at: [ 0, h / 2, 0 ], turn: [ 0, 0, Math.PI / 2 ] }, rod( curl( 0, h / 2 + 0.135, 0.026, - Math.PI / 2, 1 ), 0.004 ) ] } ), pane = { ...EUROPE_METALS.ring.boss, carved: undefined, surface: 'parchment', skin: { beds: [ [ 0.62, 0.47, 0.27 ], [ 0.55, 0.4, 0.21 ] ], band: 40, differ: 0.1, drift: [ 0.05, 0.12 ], mottle: [ [ 0.02, 0.1 ] ], edge: 0.1, top: 0, coats: [], roughness: [ 0.5, 0.2 ] } as unknown as Carved[ 'skin' ], form: { kind: 'box', size: [ 2 * r - 0.01, h - 0.014, 0.004 ] }, edge: 0.0005, fine: 0.004 } as Carved;
+	const cage = iron( { kind: 'joined', soft: 0.001, of: [ ...at.flatMap( ( a ) => at.map( ( b ): Placed => ( { form: { kind: 'box', size: [ 0.012, h, 0.012 ] }, at: [ a * r, 0, b * r ] } ) ) ), ...[ - h / 2, h / 2 ].flatMap( ( v ) => [ { form: { kind: 'box', size: [ 2 * r + 0.03, 0.012, 2 * r + 0.03 ] }, at: [ 0, v, 0 ] } as Placed ] ), { form: { kind: 'turned', line: [ [ 0, 1.35 * r ], [ 0.004, 1.35 * r ], [ 0.05, 0.75 * r ], [ 0.085, 0.3 * r ], [ 0.11, 0.24 * r ], [ 0.115, 0 ] ] }, at: [ 0, h / 2, 0 ], turn: [ 0, 0, Math.PI / 2 ] }, rod( curl( 0, h / 2 + 0.135, 0.026, - Math.PI / 2, 1 ), 0.004 ) ] } ), pane = { ...EUROPE_METALS.ring.boss, carved: undefined, surface: 'parchment', skin: plainSkin( [ [ 0.62, 0.47, 0.27 ], [ 0.55, 0.4, 0.21 ] ], { differ: 0.1, drift: [ 0.05, 0.12 ], mottle: [ [ 0.02, 0.1 ] ], roughness: [ 0.5, 0.2 ] } ), form: { kind: 'box', size: [ 2 * r - 0.01, h - 0.014, 0.004 ] }, edge: 0.0005, fine: 0.004 } as Carved;
 	return { as: 'group', high: 1, of: [ { name: 'lantern arm', of: arm( long ), at: [ 0, 0, 0 ] }, { name: 'lantern', of: cage, at: [ long - 0.02, y, 0 ] }, ...[ 0, 1, 2, 3 ].map( ( k ) => { const a = k * Math.PI / 2; return { name: 'horn pane', of: pane, at: [ long - 0.02 + Math.sin( a ) * r, y, Math.cos( a ) * r ] as Vec, x: [ Math.cos( a ), 0, - Math.sin( a ) ] as Vec }; } ) ] };
 
 } )();

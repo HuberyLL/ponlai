@@ -167,7 +167,7 @@ export function poled( s: Structure, { line, high }: Pick<Rail, 'line' | 'high'>
 	for ( let i = 1; i < line.length; i ++ ) {
 
 		const [ a, b ] = [ line[ i - 1 ], line[ i ] ], long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), n = Math.max( 1, Math.round( long / every ) ), d: Vec = [ ( b[ 0 ] - a[ 0 ] ) / long, ( b[ 1 ] - a[ 1 ] ) / long, ( b[ 2 ] - a[ 2 ] ) / long ], side: Vec = [ - d[ 2 ], 0, d[ 0 ] ], at = ( x: number, y: number, o = 0 ): Vec => from( from( a, d, x ), Y, y, side, o );
-		for ( let k = 0; k <= n; k ++ ) if ( k < n || i === line.length - 1 ) for ( const e of pairs ? [ - 1, 1 ] : [ 1 ] ) stem( s, 'stake', stake, at( k * long / n, - 0.3, e * apart ), at( k * long / n + jog( s, 0.05 ), high * ( 1.04 + 0.16 * s.rng() ), e * apart + jog( s, 0.04 ) ), { variants: 5, up: [ s.rng() - 0.5, 0, s.rng() - 0.5 ], round: 0.1 } );
+		for ( let k = 0; k <= n; k ++ ) if ( k < n || i === line.length - 1 ) for ( const e of pairs ? [ - 1, 1 ] : [ 1 ] ) stem( s, 'stake', stake, at( k * long / n, - 0.3, e * apart ), at( k * long / n + jog( s, 0.05 ), high * ( pairs ? 1.12 + 0.2 * s.rng() : 1.04 + 0.16 * s.rng() ), e * apart + jog( s, 0.04 ) ), { variants: 5, up: [ s.rng() - 0.5, 0, s.rng() - 0.5 ], round: 0.1 } );
 		const each = high / poles;
 		if ( climbs > 0.02 ) {
 

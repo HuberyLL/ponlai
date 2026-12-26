@@ -47,7 +47,7 @@ const DAUB: Coat = { ...wattle.daub, thick: 0.034, off: { ...wattle.daub.off, sh
 const DAUBED_HURDLES: Hurdled = { as: 'hurdles', post: CROOKED, every: 1.3, over: 0, woven: RODS, daub: { of: DAUB, within: wattle.within as Block, bare: 0.12, both: true } };
 const BARE_HURDLES: Hurdled = { as: 'hurdles', post: STAKE, every: 1.9, over: 0.14, woven: { ...RODS, apart: 0.34, stake: 0.02, rod: [ 0.009, 0.0145 ] } };
 /** Poles that climb between pairs of stakes; three split rails from post to post. */
-const POLE_FENCE: PoleRail = { as: 'poles', stake: STAKE, pole: POLE, every: 1.05, poles: 5, climbs: 0.32, pairs: true }, SPLIT_FENCE: PoleRail = { as: 'poles', stake: { ...TRUNK, radius: [ 0.07, 0.055 ], length: 1.5 }, pole: { ...POLE, radius: [ 0.05, 0.036 ], skin: { ...POLE.skin, share: 0.2 }, flats: { per: 16, run: [ 0.2, 0.9 ], deep: 0.012 } }, every: 2.5, poles: 3, climbs: 0 };
+const POLE_FENCE: PoleRail = { as: 'poles', stake: STAKE, pole: POLE, every: 1.05, poles: 8, climbs: 0.3, pairs: true }, SPLIT_FENCE: PoleRail = { as: 'poles', stake: { ...TRUNK, radius: [ 0.07, 0.055 ], length: 1.5 }, pole: { ...POLE, radius: [ 0.05, 0.036 ], skin: { ...POLE.skin, share: 0.2 }, flats: { per: 16, run: [ 0.2, 0.9 ], deep: 0.012 } }, every: 2.5, poles: 3, climbs: 0 };
 
 // ---- turf
 const SOD: Scales = { as: 'scales', name: 'sod', piece: { stone: { ...wattle.within as Block, size: [ 0.3, 0.09, 0.45 ], fine: 0.004 } }, courses: [ [ 0.3, 0.45, 0.09, 0.3 ] ], breadths: [ 0.8, 1, 1.2 ], gap: 0.004, flush: true, variants: 6 };
