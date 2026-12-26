@@ -50,14 +50,14 @@ export function woundHall(): Skeleton {
 
 }
 
-/** Towers like eggs, storey over storey, each with a smooth band round it; where two come near, a floor of the one flows into that of the other: a bridge. */
-export function flowingTowers( { storeys = 15, each = 4.2, towers = [ [ - 36, - 4, 31 ], [ 24, 12, 27 ], [ 6, - 48, 29 ], [ 66, - 34, 26 ] ] as ReadonlyArray<readonly [ number, number, number ]>, bridges = [ 2, 3, 7, 8, 9 ] } = {} ): Skeleton {
+/** Towers like eggs, storey over storey, each with a smooth band round it; where two come near, a floor of the one flows into that of the other, up to the floor `joined`. */
+export function flowingTowers( { storeys = 15, each = 4.2, towers = [ [ - 46, - 4, 31 ], [ 30, 10, 29 ], [ - 6, - 66, 28 ], [ 82, - 40, 26 ] ] as ReadonlyArray<readonly [ number, number, number ]>, joined = 4 } = {} ): Skeleton {
 
-	const surfaces: Curved[] = [], floors: Skeleton[ 'floors' ] = [], area = [ - 90, 110, - 100, 60 ] as const, close = ( long: number ) => Math.max( 24, Math.round( long / 4.5 ) );
+	const surfaces: Curved[] = [], floors: Skeleton[ 'floors' ] = [], area = [ - 105, 135, - 115, 65 ] as const, close = ( long: number ) => Math.max( 24, Math.round( long / 4.5 ) );
 	/** how far inside the edge of a floor a place lies; an egg is broadest a third of the way up, and its head comes in fast */
 	const inside = ( k: number ) => {
 
-		const t = k / storeys, r = Math.sqrt( Math.max( 0.02, 1 - ( Math.max( 0, t - 0.28 ) / 0.8 ) ** 2 - 0.16 * Math.max( 0, 0.28 - t ) ) ) * ( 1 + 0.02 * Math.sin( 5 * t ) ), near = bridges.includes( k ) ? 9 : k < 2 ? 5 : 1.6;
+		const t = k / storeys, r = Math.sqrt( Math.max( 0.02, 1 - ( Math.max( 0, t - 0.28 ) / 0.765 ) ** 2 - 0.16 * Math.max( 0, 0.28 - t ) ) ) * ( 1 + 0.02 * Math.sin( 5 * t ) ), near = k <= joined ? 14.5 - 0.5 * k : k === joined + 1 ? 6 : 1.6;
 		return ( x: number, z: number ) => { let s = 0; for ( const [ a, b, w ] of towers ) s += Math.exp( ( w * r - Math.hypot( ( x - a ) * 0.92, z - b ) ) / near ); return near * Math.log( s ); };
 
 	}, fields = Array.from( { length: storeys + 1 }, ( _, k ) => inside( k ) );
@@ -68,12 +68,14 @@ export function flowingTowers( { storeys = 15, each = 4.2, towers = [ [ - 36, - 
 
 			const n = ring.length;
 			// ( a white band as tall as a breast and a beam together, that leans out over the glass below )
-			if ( k ) surfaces.push( { of: 'band', lines: ribbon( ring.map( ( [ x, z ] ): Vec => [ x, y, z ] ), [ [ - 1.7, - 0.55 ], [ - 0.4, - 0.8 ], [ 0.3, - 0.74 ], [ 0.46, - 0.45 ], [ 0.34, 0.35 ], [ 0.12, 1.02 ], [ - 0.12, 1.12 ], [ - 0.4, 1.05 ], [ - 0.45, 0.02 ] ], n, true ), round: true, thick: 0.1 } );
+			if ( k ) surfaces.push( { of: 'band', lines: ribbon( ring.map( ( [ x, z ] ): Vec => [ x, y, z ] ), [ [ - 1.7, - 0.6 ], [ - 0.4, - 0.95 ], [ 0.3, - 0.9 ], [ 0.5, - 0.6 ], [ 0.4, 0.35 ], [ 0.16, 1.1 ], [ - 0.1, 1.2 ], [ - 0.4, 1.12 ], [ - 0.45, 0.02 ] ], n, true ), round: true, thick: 0.1 } );
 			floors.push( slab( k === storeys ? 'top' : 'floor', ring.map( ( [ x, z ], i ): Point => { const [ a, b ] = [ ring[ ( i + n - 1 ) % n ], ring[ ( i + 1 ) % n ] ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1; return [ x + ( b[ 1 ] - a[ 1 ] ) / l * 0.5, z - ( b[ 0 ] - a[ 0 ] ) / l * 0.5 ]; } ), y, 0.3 ) );
 
 		}
 		// ( the glass of a storey stands under the floor above, where that is the smaller of the two )
 		if ( next ) for ( const ring of outlines( ( x, z ) => Math.min( field( x, z ), next( x, z ) ) - 1.5, area, 1.6, close ) ) surfaces.push( { of: 'glass', lines: ribbon( ring.map( ( [ x, z ] ): Vec => [ x, y, z ] ), [ [ 0, 0 ], [ 0, each - 0.5 ] ], ring.length, true ), round: true, thick: 0.02, bare: true, nets: [ { of: 'glass', net: { as: 'squares', long: 1.5, tall: each } } ] } );
+		// ( and over the last one is a cap of glass )
+		else for ( const ring of outlines( ( x, z ) => field( x, z ) - 1, area, 1.6, close ) ) { const [ a, b ] = ring.reduce( ( [ u, w ], [ x, z ] ) => [ u + x / ring.length, w + z / ring.length ], [ 0, 0 ] ); surfaces.push( { of: 'cap', lines: [ [ 1, 0.4 ], [ 0.94, 1.7 ], [ 0.7, 2.9 ], [ 0.38, 3.6 ], [ 0.02, 3.8 ] ].map( ( [ k, up ] ) => ring.map( ( [ x, z ] ): Vec => [ a + k * ( x - a ), y + up, b + k * ( z - b ) ] ) ), round: true, thick: 0.02, bare: true, nets: [ { of: 'cap', net: { as: 'triangles', long: 2.2, tall: 2 } } ] } ); }
 
 	}
 	return bones( { surfaces, floors } );
