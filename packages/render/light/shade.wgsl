@@ -49,8 +49,8 @@ struct Fields {
 }
 
 /** The probes at a place, blended into the next level near the edge of one. `terms`: what each of the nine terms does for the front, for the back and for the
- * reflection; `up`, `down`: those of the reflection, above and below; `own`: those of the pixel's eight directions. */
-fn fieldsAt( p: vec3f, off: vec3f, tree: bool, front: ptr<function, array<f32, 9>>, back: ptr<function, array<f32, 9>>, up: ptr<function, array<f32, 9>>, down: ptr<function, array<f32, 9>>, own: ptr<function, array<vec4f, 18>> ) -> Fields {
+ * reflection; `up`, `down`: those of the reflection, above and below; `own`: those of the pixel's eight directions. `off`: the way out, for a place on a face; `walled`: that face is a wall of the ground's. */
+fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, front: ptr<function, array<f32, 9>>, back: ptr<function, array<f32, 9>>, up: ptr<function, array<f32, 9>>, down: ptr<function, array<f32, 9>>, own: ptr<function, array<vec4f, 18>> ) -> Fields {
 
 	var out: Fields;
 	let first = min( levelOf( p ), LEVELS - 1 );
@@ -63,6 +63,8 @@ fn fieldsAt( p: vec3f, off: vec3f, tree: bool, front: ptr<function, array<f32, 9
 		let level = first + i;
 		let cell = volume.levels[ level ].w;
 		var at = p + off * cell;
+		// (in a fold of a wall, or where rock hangs before it, what lies before the wall begins some steps further out)
+		for ( var k = 0; k < 3 && walled && ( floorAt( at ) > at.y || freeAt( level, at ) < 0.1 ); k ++ ) { at += off * cell; }
 		// (not from under the ground: the probes there know nothing)
 		at.y = max( at.y, floorAt( at ) + cell );
 		out.at += standing( level, at ) * share;
@@ -105,6 +107,15 @@ fn underAt( p: vec3f ) -> Under {
 
 	let over = max( p.y - floorAt( p ), 0 );
 	return Under( over, floorNormal( p, clamp( over, 0.2, 8 ) ) );
+
+}
+
+/** How much the map of the ground's heights can tell a place of the ground that lies before it. A wall of the ground is one step in
+ * that map: a place on it, or in one of its folds, would find the step itself and nothing of what lies at its foot. `faces`: the way the surface there lies. */
+fn toldAt( p: vec3f, faces: vec3f, kind: u32 ) -> f32 {
+
+	let level = min( floorNormal( p, 0.08 ).y, select( 1.0, faces.y, ( kind & GROUND ) > 0 ) );
+	return smoothstep( 0.35, 0.55, level ) * ( 1 - smoothstep( 0.02, 0.08, floorAt( p ) - p.y ) );
 
 }
 
@@ -152,7 +163,8 @@ struct Round { round: Lit, shut: Lit, open: Lit, found: f32, all: f32 }
  *
  * Downward the probes know the light too, but as it is where they stand, a step away. Under a stone that
  * is the lit ground beside it and not the shade right there. So the ground as it is seen from the place
- * itself takes the place of the ground as it is seen from there.
+ * itself takes the place of the ground as it is seen from there; but not on a wall, which only the probes see from outside.
+ * The two are told in different ways, so no more is taken away than the probes have.
  *
  * A reflection is as blurred here as the directions are wide, and has the strength the gloss has; of a very narrow one only what
  * is close by is told here (`glimpsed`). */
@@ -212,7 +224,8 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 		}
 
 	}
-	var fields = fieldsAt( p, select( t.rest.faces, vec3f( 0 ), ( t.kind & LEAF ) > 0 ), tree, &front, &back, &up, &down, &own );
+	let tells = toldAt( p, t.rest.faces, t.kind );
+	var fields = fieldsAt( p, select( t.rest.faces, vec3f( 0 ), ( t.kind & LEAF ) > 0 ), tells < 0.5, tree, &front, &back, &up, &down, &own );
 
 	// how much of the reflection goes up; a very narrow one goes one way or the other
 	let rises = select( smoothstep( - 0.5, 0.5, d.y ), 0, keen );
@@ -221,20 +234,27 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 	// from below
 	let ground = underAt( p );
 	let theirs = underAt( fields.at );
-	var beside = array<vec3f, 3>();
+	var here = array<vec3f, 3>();
+	var there = array<vec3f, 3>();
 	for ( var j = 0u; j < 8; j ++ ) {
 
 		let look = DOWNWARD[ j ];
 		let c = dot( n, look );
-		let more = ( groundFrom( p, ground, - look, DOWN_WIDE ) - groundFrom( fields.at, theirs, - look, DOWN_WIDE ) ) * ( 2 * PI / 8 );
-		beside[ 0 ] += more * onto( - c );
-		beside[ 1 ] += more * onto( c );
+		let own_ = groundFrom( p, ground, - look, DOWN_WIDE ) * ( 2 * PI / 8 );
+		let its = groundFrom( fields.at, theirs, - look, DOWN_WIDE ) * ( 2 * PI / 8 );
+		here[ 0 ] += own_ * onto( - c );
+		here[ 1 ] += own_ * onto( c );
+		there[ 0 ] += its * onto( - c );
+		there[ 1 ] += its * onto( c );
 
 	}
-	if ( shine.sent > 0 && ! keen ) { beside[ 2 ] = groundFrom( p, ground, - below, NARROWEST ) - groundFrom( fields.at, theirs, - below, NARROWEST ); }
-	out.round.front = max( fields.under[ 0 ].rgb + clamp( 1 - fields.under[ 0 ].w / max( into.y, 1e-3 ), 0, 1 ) * beside[ 0 ], vec3f( 0 ) );
-	out.round.back = max( fields.under[ 1 ].rgb + clamp( 1 - fields.under[ 1 ].w / max( into.x, 1e-3 ), 0, 1 ) * beside[ 1 ], vec3f( 0 ) );
-	out.round.gloss = max( fields.under[ 2 ].rgb + clamp( 1 - fields.under[ 2 ].w, 0, 1 ) * beside[ 2 ], vec3f( 0 ) ) * ( shine.sent * ( 1 - rises ) );
+	if ( shine.sent > 0 && ! keen ) {
+
+		here[ 2 ] = groundFrom( p, ground, - below, NARROWEST );
+		there[ 2 ] = groundFrom( fields.at, theirs, - below, NARROWEST );
+
+	}
+	out.round = Lit( rising( fields.under[ 0 ], into.y, here[ 0 ], there[ 0 ], tells ), rising( fields.under[ 1 ], into.x, here[ 1 ], there[ 1 ], tells ), rising( fields.under[ 2 ], 1, here[ 2 ], there[ 2 ], tells ) * ( shine.sent * ( 1 - rises ) ) );
 	if ( keen ) { out.round.gloss = vec3f( 0 ); }
 
 	// from what is close by, and from behind it
@@ -286,6 +306,14 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 
 	}
 	return out;
+
+}
+
+/** What comes from below, where nothing but the ground does so: as the probes know it, with the ground as they see it (`there`) taken out and as it is seen from the place itself (`here`) put in; `into`: as for `hiding`. */
+fn rising( under: vec4f, into: f32, here: vec3f, there: vec3f, tells: f32 ) -> vec3f {
+
+	let bare = clamp( 1 - under.w / max( into, 1e-3 ), 0, 1 ) * tells;
+	return max( under.rgb - bare * there, vec3f( 0 ) ) + bare * here;
 
 }
 
