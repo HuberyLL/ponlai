@@ -36,6 +36,8 @@ fn takeLayer( layer: u32, at: vec2f, dx: vec2f, dy: vec2f ) -> Taken {
 	let uv = at / l.wide;
 	let du = dx / l.wide;
 	let dv = dy / l.wide;
+	// ( where a pixel is as wide as a quarter of the square, one look at it is all of it )
+	if ( max( dot( du, du ), dot( dv, dv ) ) > 0.0625 ) { return takeOne( layer, uv, du, dv, 0 ); }
 	// ( the three pieces that meet here )
 	let k = uv * 1.6;
 	let skew = vec2f( k.x - k.y * 0.57735027, k.y * 1.15470054 );

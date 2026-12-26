@@ -1,18 +1,20 @@
 // The page of the open world: `world.html?world=<name>` loads a cooked world and lets one walk and fly through it.
 //
 // It stands apart from the island's page: its own device, its own frame. A tool asks `window.__WORLD__` for pictures.
-import { Kit, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
+import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight } from '../../packages/world/index.ts';
 import show from '../../packages/world/picture/show.wgsl?raw';
+import { Clock } from '../scenes/detail/Clock.ts';
+import { Beat } from './Beat.ts';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** how large it is drawn, as a part of that */ scale?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number }
 
 declare global {
 
-	interface Window { __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[]; leaps: number[]; where: string }>; world: OpenWorld; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
+	interface Window { __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[]; leaps: number[]; where: string }>; world: OpenWorld; time( job: Job ): Promise<Record<string, number>>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
@@ -28,7 +30,7 @@ async function start(): Promise<void> {
 	if ( ! gpu || ! adapter ) throw new Error( 'This page needs WebGPU.' );
 	const want = ( name: string, most: number ): number => Math.min( adapter.limits[ name ], most );
 	const device = await adapter.requestDevice( {
-		requiredFeatures: [ 'float32-filterable', 'timestamp-query', 'indirect-first-instance' ].filter( ( f ) => adapter.features.has( f ) ),
+		requiredFeatures: [ 'float32-filterable', 'timestamp-query', 'indirect-first-instance', RASTER ].filter( ( f ) => adapter.features.has( f ) ),
 		requiredLimits: { maxBufferSize: want( 'maxBufferSize', 2 ** 32 ), maxStorageBufferBindingSize: want( 'maxStorageBufferBindingSize', 2 ** 32 - 4 ), maxStorageBuffersPerShaderStage: want( 'maxStorageBuffersPerShaderStage', 16 ), maxColorAttachmentBytesPerSample: want( 'maxColorAttachmentBytesPerSample', 64 ) },
 	} ), kit = new Kit( device ), errors: string[] = [];
 	// ( a tool may look at what the world has made, by its name )
@@ -106,13 +108,13 @@ async function start(): Promise<void> {
 
 	async function shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }> {
 
-		const { width, height, frames = 48, x, z, over = 1.7 } = job, look: Sight = { ...DEFAULTS, ...job, eye: [ x, job.y ?? 0, z ] }, ground = (): number => ( world.tiles.highAt( x, z ) ?? 0 ) + over;
+		const { width, height, scale = 1, frames = 48, x, z, over = 1.7 } = job, look: Sight = { ...DEFAULTS, ...job, eye: [ x, job.y ?? 0, z ] }, ground = (): number => ( world.tiles.highAt( x, z ) ?? 0 ) + over;
 		world.jump();
 		// (first all of the ground there, then the pictures that make one)
 		for ( let quiet = 0; quiet < 3; ) {
 
 			look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, ground() - over ) + over;
-			const focal = height / 2 / Math.tan( look.angle * Math.PI / 360 );
+			const focal = height * scale / 2 / Math.tan( look.angle * Math.PI / 360 );
 			world.tiles.choose( look.eye, focal, 1.1 );
 			world.things.gather( look.eye, focal );
 			quiet = world.tiles.missing || world.things.missing ? 0 : quiet + 1;
@@ -135,7 +137,7 @@ async function start(): Promise<void> {
 
 			}
 			const t = now();
-			quads = world.draw( look, width, height ).quads;
+			quads = world.draw( look, width, height, scale ).quads;
 			took.push( now() - t );
 			waits = Math.max( waits, world.tiles.missing + world.things.missing );
 			if ( k % 8 === 7 ) await device.queue.onSubmittedWorkDone();
@@ -143,7 +145,7 @@ async function start(): Promise<void> {
 		}
 		took.sort( ( a, b ) => a - b );
 		const png = await printed( world.shown ), t0 = now();
-		for ( let k = 0; k < 16; k ++ ) { look.time += 1 / 60; world.draw( look, width, height ); }
+		for ( let k = 0; k < 16; k ++ ) { look.time += 1 / 60; world.draw( look, width, height, scale ); }
 		await device.queue.onSubmittedWorkDone();
 		ms = ( now() - t0 ) / 16;
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
@@ -153,7 +155,7 @@ async function start(): Promise<void> {
 	/** Pictures taken on the way from one view to another, and each of them once more after the eye has stood there: what differs is what comes, goes or trembles. */
 	async function film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[]; leaps: number[]; where: string }> {
 
-		const { width, height, frames = 60, keep = 6, to = {} } = job, moving: string[] = [], still: string[] = [], told: object[] = [];
+		const { width, height, scale = 1, frames = 60, keep = 6, to = {} } = job, moving: string[] = [], still: string[] = [], told: object[] = [];
 		const at = ( t: number ): Sight => {
 
 			const mid = ( a: number, b: number | undefined ): number => a + ( ( b ?? a ) - a ) * t, x = mid( job.x, to.x ), z = mid( job.z, to.z ), over = mid( job.over ?? 1.7, to.over );
@@ -163,7 +165,7 @@ async function start(): Promise<void> {
 		};
 		const settle = async ( t: number, clock: number ): Promise<void> => {
 
-			for ( let quiet = 0; quiet < 40; ) { world.draw( { ...at( t ), time: clock }, width, height ); quiet = world.tiles.missing || world.things.missing ? 0 : quiet + 1; await tick(); }
+			for ( let quiet = 0; quiet < 40; ) { world.draw( { ...at( t ), time: clock }, width, height, scale ); quiet = world.tiles.missing || world.things.missing ? 0 : quiet + 1; await tick(); }
 
 		};
 		// what leaps from one picture to the next, though it lies where it lay ( steady.wgsl's fourth number, a half of 16 bits ): how much of each picture, and where in all
@@ -189,7 +191,7 @@ async function start(): Promise<void> {
 		await settle( 0, 0 );
 		for ( let k = 1; k <= frames; k ++ ) {
 
-			world.draw( { ...at( k / frames ), time: k / 60 }, width, height );
+			world.draw( { ...at( k / frames ), time: k / 60 }, width, height, scale );
 			await tick();
 			await leapt();
 			if ( k % keep === 0 ) { moving.push( await printed( world.shown ) ); told.push( { ...await world.things.tell(), missing: world.tiles.missing + world.things.missing } ); }
@@ -202,20 +204,49 @@ async function start(): Promise<void> {
 		return { moving, still, told, leaps, where: await printed( map ) };
 
 	}
-	window.__WORLD__ = { ready: true, errors, shoot, film, peek, world };
+	/** How long the graphics card works on each pass of a picture, milliseconds: the least of many, for others may use it meanwhile. */
+	async function time( job: Job ): Promise<Record<string, number>> {
+
+		const clock = new Clock( kit ), look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, frames = 64, over = 1.7 } = job, all: Record<string, number>[] = [];
+		world.jump();
+		for ( let quiet = 0; quiet < 40; ) {
+
+			look.eye[ 1 ] = job.y ?? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( job.x, job.z ) ?? 0 ) + over;
+			look.time += 1 / 60;
+			world.draw( look, width, height, scale );
+			quiet = world.tiles.missing || world.things.missing ? 0 : quiet + 1;
+			await tick();
+
+		}
+		// ( the sun's squares are not drawn in every picture: sixteen in a row are one round )
+		for ( let k = 0; k < frames; k ++ ) { look.time += 1 / 60; all.push( await clock.time( () => { world.draw( look, width, height, scale ); } ) ); }
+		const names = [ ...new Set( all.flatMap( ( a ) => Object.keys( a ) ) ) ], out: Record<string, number> = {};
+		for ( const name of names ) {
+
+			// of each kind of picture in the round the least, and their mean
+			const least = Array.from( { length: 16 }, ( _, r ) => Math.min( ...all.filter( ( _, k ) => k % 16 === r ).map( ( a ) => a[ name ] ?? 0 ) ) );
+			out[ name ] = + ( least.reduce( ( a, b ) => a + b ) / 16 ).toFixed( 3 );
+
+		}
+		return out;
+
+	}
+	window.__WORLD__ = { ready: true, errors, shoot, film, time, peek, world };
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
 	// ( no more than two pictures are ever on their way: a script that runs ahead of the graphics card is held up by it in the middle of one )
+	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) );
 	let ahead = 0, ready = false, most = 1;
 	const loop = ( ms: number ): void => {
 
 		requestAnimationFrame( loop );
-		if ( ahead >= 2 ) return;
-		const scale = Math.min( devicePixelRatio, Number( query.get( 'scale' ) ?? 1.25 ) ), width = Math.round( innerWidth * scale ), height = Math.round( innerHeight * scale );
+		if ( ! beat.due( ms ) || ahead >= 2 ) return;
+		// ( the finished picture has the screen's own pixels; `scale` asks for so many drawn to each of the page's )
+		const width = Math.round( innerWidth * devicePixelRatio ), height = Math.round( innerHeight * devicePixelRatio ), scale = Math.min( 1, Number( query.get( 'scale' ) ?? 1.25 ) / devicePixelRatio );
 		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; }
 		walker.step( ms / 1000, look );
-		world.draw( look, width, height );
+		world.draw( look, width, height, scale );
 		present();
 		ahead ++;
 		void device.queue.onSubmittedWorkDone().then( () => ahead -- );

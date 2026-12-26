@@ -19,7 +19,7 @@ struct View {
 	past: mat4x4f,               // what the picture `farthest` was seen through
 	wide: vec4f,                 // how wide and high that was, for one metre at one metre, and in pixels
 	layer: u32,                  // of `farthest`
-	spare: u32,
+	sorts: u32,                  // 1: blocks go through raster.wgsl, but for those right before the eye
 }
 /** Several views are walked at once: a round of one takes as long as a round of all. */
 const VIEWS = 16;
@@ -138,11 +138,19 @@ fn hides( v: u32, place: u32, what: u32, middle: vec3f, reach: f32 ) -> bool {
 
 }
 
-fn picked( v: u32, place: u32, k: u32 ) {
+/** Whether it is so near that a corner may lie behind the eye: such a block is all the card's. */
+fn close( v: u32, middle: vec3f, rests: f32 ) -> bool {
 
-	// (a view's list is filled from both ends: those with few triangles from the front, the others from the back)
+	let view = &walk.views[ v ];
+	return view.flat_ == 0 && distance( middle, view.eye.xyz ) - rests - walk.strays < 4 * view.near;
+
+}
+
+fn picked( v: u32, place: u32, k: u32, middle: vec3f, rests: f32 ) {
+
+	// (a view's list is filled from both ends: those with few triangles from the front, the others from the back; or those for raster.wgsl, and the card's)
 	let triangles = blocks[ k ].count & 0xffff;
-	let full = select( 0u, 1u, triangles > FEW_TRIANGLES );
+	let full = select( 0u, 1u, select( triangles > FEW_TRIANGLES, close( v, middle, rests ), walk.views[ v ].sorts == 1 ) );
 	let at = atomicAdd( &counts.picks[ v ][ full ], 1 );
 	if ( at + atomicLoad( &counts.picks[ v ][ 1 - full ] ) < walk.picks ) {
 
@@ -162,10 +170,64 @@ fn picked( v: u32, place: u32, k: u32 ) {
 	let k = item.block & NUMBER;
 	let v = ( item.block & ~ A_BLOCK ) >> VIEW_AT;
 	let p = places[ item.place ];
-	if ( ! behind( v, stands( p, blocks[ k ].tight.xyz ), blocks[ k ].tight.w * sizeOf( p ) ) ) { picked( v, item.place, k ); }
+	let middle = stands( p, blocks[ k ].tight.xyz );
+	let rests = blocks[ k ].tight.w * sizeOf( p );
+	if ( ! behind( v, middle, rests ) ) { picked( v, item.place, k, middle, rests ); }
 
 }
 
+/** Whether a node has to be gone into: what it was made into is too coarse, and it can be seen. */
+fn opens( v: u32, place: u32, p: Place, size: f32, what: u32, n: Node ) -> bool {
+
+	let middle = stands( p, n.ball.xyz );
+	return seen( v, p, size, n.ball, n.error ) > walk.views[ v ].limit && inView( v, middle, n.hold * size ) && ! hides( v, place, what, middle, n.hold * size );
+
+}
+
+/** What lies under a node that holds no other nodes: its blocks are picked, its parts put in their places and asked next. */
+fn takes( v: u32, place: u32, p: Place, size: f32, mine: u32, n: Node ) {
+
+	let count = n.count & 0xffffff;
+	if ( n.count >> 24 == BLOCKS ) {
+
+		for ( var k = n.first; k < n.first + count; k ++ ) {
+
+			let b = blocks[ k ];
+			if ( seen( v, p, size, b.ball, b.error ) > walk.views[ v ].limit ) { continue; }
+			let at = stands( p, b.tight.xyz );
+			if ( inView( v, at, b.tight.w * size ) && ! hides( v, place, A_BLOCK | mine | k, at, b.tight.w * size ) ) { picked( v, place, k, at, b.tight.w * size ); }
+
+		}
+
+		return;
+
+	}
+	for ( var k = n.first; k < n.first + count; k ++ ) {
+
+		let q = parts[ k ];
+		let at = atomicAdd( &counts.places, 1 );
+		if ( at >= walk.places ) { atomicOr( &counts.full, 4 ); continue; }
+		var o: Place;
+		let shift = vec3f( q.a.w, q.b.w, q.c.w );
+		let x = vec3f( q.a.x, q.b.x, q.c.x );
+		let y = vec3f( q.a.y, q.b.y, q.c.y );
+		let z = vec3f( q.a.z, q.b.z, q.c.z );
+		o.a = vec4f( dot( p.a.xyz, x ), dot( p.a.xyz, y ), dot( p.a.xyz, z ), dot( p.a, vec4f( shift, 1 ) ) );
+		o.b = vec4f( dot( p.b.xyz, x ), dot( p.b.xyz, y ), dot( p.b.xyz, z ), dot( p.b, vec4f( shift, 1 ) ) );
+		o.c = vec4f( dot( p.c.xyz, x ), dot( p.c.xyz, y ), dot( p.c.xyz, z ), dot( p.c, vec4f( shift, 1 ) ) );
+		o.node = q.node;
+		o.reach = p.reach + q.reach * size;
+		o.light = p.light * q.light;
+		o.thing = p.thing;
+		places[ at ] = o;
+		waits( at, mine | q.node );
+
+	}
+
+
+}
+
+/** Two levels a round: a round costs much even when little waits. */
 @compute @workgroup_size( 64 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	if ( id.x >= min( counts.waiting, walk.queue ) ) { return; }
@@ -175,49 +237,14 @@ fn picked( v: u32, place: u32, k: u32 ) {
 	let mine = item.what & ~ NUMBER;
 	let n = nodes[ item.what & NUMBER ];
 	let size = sizeOf( p );
-	let middle = stands( p, n.ball.xyz );
-	if ( seen( v, p, size, n.ball, n.error ) <= walk.views[ v ].limit || ! inView( v, middle, n.hold * size ) || hides( v, item.place, item.what, middle, n.hold * size ) ) { return; }
-	let count = n.count & 0xffffff;
-	switch n.count >> 24 {
+	if ( ! opens( v, item.place, p, size, item.what, n ) ) { return; }
+	if ( n.count >> 24 != NODES ) { takes( v, item.place, p, size, mine, n ); return; }
+	for ( var c = n.first; c < n.first + ( n.count & 0xffffff ); c ++ ) {
 
-		case NODES: { for ( var k = 0u; k < count; k ++ ) { waits( item.place, mine | ( n.first + k ) ); } }
-		case BLOCKS: {
-
-			for ( var k = n.first; k < n.first + count; k ++ ) {
-
-				let b = blocks[ k ];
-				if ( seen( v, p, size, b.ball, b.error ) > walk.views[ v ].limit ) { continue; }
-				let at = stands( p, b.tight.xyz );
-				if ( inView( v, at, b.tight.w * size ) && ! hides( v, item.place, A_BLOCK | mine | k, at, b.tight.w * size ) ) { picked( v, item.place, k ); }
-
-			}
-
-		}
-		default: {
-
-			for ( var k = n.first; k < n.first + count; k ++ ) {
-
-				let q = parts[ k ];
-				let at = atomicAdd( &counts.places, 1 );
-				if ( at >= walk.places ) { atomicOr( &counts.full, 4 ); continue; }
-				var o: Place;
-				let shift = vec3f( q.a.w, q.b.w, q.c.w );
-				let x = vec3f( q.a.x, q.b.x, q.c.x );
-				let y = vec3f( q.a.y, q.b.y, q.c.y );
-				let z = vec3f( q.a.z, q.b.z, q.c.z );
-				o.a = vec4f( dot( p.a.xyz, x ), dot( p.a.xyz, y ), dot( p.a.xyz, z ), dot( p.a, vec4f( shift, 1 ) ) );
-				o.b = vec4f( dot( p.b.xyz, x ), dot( p.b.xyz, y ), dot( p.b.xyz, z ), dot( p.b, vec4f( shift, 1 ) ) );
-				o.c = vec4f( dot( p.c.xyz, x ), dot( p.c.xyz, y ), dot( p.c.xyz, z ), dot( p.c, vec4f( shift, 1 ) ) );
-				o.node = q.node;
-				o.reach = p.reach + q.reach * size;
-				o.light = p.light * q.light;
-				o.thing = p.thing;
-				places[ at ] = o;
-				waits( at, mine | q.node );
-
-			}
-
-		}
+		let m = nodes[ c ];
+		if ( ! opens( v, item.place, p, size, mine | c, m ) ) { continue; }
+		if ( m.count >> 24 != NODES ) { takes( v, item.place, p, size, mine, m ); continue; }
+		for ( var k = 0u; k < ( m.count & 0xffffff ); k ++ ) { waits( item.place, mine | ( m.first + k ) ); }
 
 	}
 

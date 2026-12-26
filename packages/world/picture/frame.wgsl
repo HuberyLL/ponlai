@@ -16,6 +16,7 @@ struct Frame {
 	wind: vec4f,            // the way it blows over the ground, how hard, and how far the clouds have come
 	squares: array<mat4x4f, SQUARES>,       // from the world into each of the sun's squares
 	reach: array<vec4f, SQUARES>,           // how wide a square is, metres, how deep, and one over its texels; the first's fourth: the second it was in the last picture
+	shown: vec4f,           // the finished picture's width and height, and one over them: it may be larger than what is drawn ( `size` ), and is gathered from many of those
 }
 
 fn placeOf( f: ptr<uniform, Frame>, uv: vec2f, depth: f32 ) -> vec3f {

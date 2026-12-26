@@ -6,17 +6,19 @@
 // answered is printed. { "name": "trees", "peek": "far colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
 // With "keep": n it is a film: the eye goes on to the job's "to" in "frames" pictures, every n-th is kept as <name>/m<k>.png, and as
 // s<k>.png once more after standing there. "js" is run in the page before a job, to turn a part off.
-// It starts its own server and takes the GPU lock.
+// "clock": true tells how long the graphics card takes for each pass, by its own clock.
+// It starts its own server and takes the GPU lock. --browser=<path> runs another browser than the kit's, in a profile of its own.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
-import { launchCapture, reservePage } from '../kit/capture-browser.mjs';
+import { chromium } from 'playwright';
+import { LAUNCH_ARGS, launchCapture, reservePage } from '../kit/capture-browser.mjs';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( '=' ) ) );
 if ( given.help !== undefined || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 11 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 13 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
@@ -29,8 +31,10 @@ try {
 	const url = `${ server.resolvedUrls.local[ 0 ] }world.html?tool&world=${ given.world ?? 'coast' }`;
 	await reservePage( { url } );
 	await acquireGpuLock( 'open world', { shared: true, timeout: 7200 } );
-	browser = await launchCapture( { viewport: { width: 640, height: 360 }, url } );
-	const { page } = browser;
+	// ( the place among the open pages is held all the same )
+	browser = given.browser ? await chromium.launchPersistentContext( path.join( root, 'artifacts/world/browser' ), { headless: true, executablePath: given.browser, args: LAUNCH_ARGS, viewport: { width: 640, height: 360 } } ) : await launchCapture( { viewport: { width: 640, height: 360 }, url } );
+	const page = browser.page ?? browser.pages()[ 0 ];
+	console.log( await page.evaluate( () => navigator.userAgent.replace( /.*(Chrome\S+).*/, '$1' ) ) );
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' ) console.log( `[${ m.type() }]`, m.text().slice( 0, 1500 ) ); } );
 	page.on( 'pageerror', ( e ) => console.log( '[page]', e.stack ?? e.message ) );
 	await page.goto( url, { waitUntil: 'domcontentloaded' } );
@@ -38,6 +42,13 @@ try {
 	for ( const job of jobs ) {
 
 		if ( job.js ) await page.evaluate( job.js );
+		if ( job.clock ) {
+
+			const told = Object.entries( await page.evaluate( ( j ) => window.__WORLD__.time( j ), job ) ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] );
+			console.log( job.name, told.map( ( [ k, v ] ) => `${ k } ${ v.toFixed( 2 ) }` ).join( '; ' ) );
+			continue;
+
+		}
 		if ( job.keep ) {
 
 			const t0 = Date.now(), { moving, still, told, leaps, where } = await page.evaluate( ( j ) => window.__WORLD__.film( j ), job ), to = path.join( out, job.name );

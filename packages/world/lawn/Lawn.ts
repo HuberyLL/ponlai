@@ -41,8 +41,8 @@ export class Lawn {
 	private readonly known = [ '', '' ];
 	private readonly bare: Record<string, GpuBuffer | GpuTexture | GpuSampler>;
 
-	/** `bare`: what sharesAt reads: `maps` and `smoothly`; `green`: the turf's own colour. */
-	constructor( kit: Kit, green: readonly number[], bare: { maps: GpuTexture; smoothly: GpuSampler } ) {
+	/** `bare`: what sharesAt reads; `green`: the turf's own colour. */
+	constructor( kit: Kit, green: readonly number[], bare: Record<string, GpuTexture | GpuSampler> ) {
 
 		this.kit = kit;
 		this.bare = bare;
@@ -69,7 +69,7 @@ export class Lawn {
 			this.known[ k ] = there;
 			this.kit.device.queue.writeBuffer( this.lays[ k ], 0, Float32Array.of( ...middle, half, HIGH ) );
 			const view = ( t: GpuTexture ): object => t.createView( { dimension: '2d', baseArrayLayer: k, arrayLayerCount: 1 } );
-			const pass = encoder.beginRenderPass( { colorAttachments: [ { view: view( this.highs ), clearValue: [ - 1e4, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: view( this.lies ), clearValue: [ 0, 0.5, 0.5, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } } );
+			const pass = encoder.beginRenderPass( { label: 'lay', colorAttachments: [ { view: view( this.highs ), clearValue: [ - 1e4, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' }, { view: view( this.lies ), clearValue: [ 0, 0.5, 0.5, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'discard' } } );
 			this.kit.render( 'lay', frame + corner + shares + lay, { targets: [ { format: 'r32float' }, { format: 'rgba8unorm' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { ...ground, ...this.bare, lay: this.lays[ k ] } );
 			tiles.draw( pass, Float32Array.of( 1, 0, 0, half - middle[ 0 ], - 1, 0, 0, half + middle[ 0 ], 0, 0, 1, half - middle[ 1 ], 0, 0, - 1, half + middle[ 1 ] ) );
 			pass.end();

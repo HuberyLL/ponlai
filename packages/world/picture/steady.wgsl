@@ -1,6 +1,7 @@
 // needs: frame.wgsl
 // Many pictures, each shifted by a part of a pixel, gathered into a steady one ( Karis 2014 ): what was seen of a place before
-// is found where that place was then, and kept as far as it still fits what lies round it now.
+// is found where that place was then, and kept as far as it still fits what lies round it now. What is gathered may have more
+// pixels than each picture: as each looks at other places between them, they are filled one after the other.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 2 ) var lit: texture_2d<f32>;
@@ -18,7 +19,7 @@ fn fromY( c: vec3f ) -> vec3f { return vec3f( c.x + c.y - c.z, c.x + c.z, c.x - 
 /** sharper than between four ( Catmull and Rom, in five looks ) */
 fn sharply( uv: vec2f ) -> vec3f {
 
-	let p = uv * frame.size.xy;
+	let p = uv * frame.shown.xy;
 	let q = floor( p - 0.5 ) + 0.5;
 	let f = p - q;
 	let a = f * ( -0.5 + f * ( 1 - 0.5 * f ) );
@@ -26,9 +27,9 @@ fn sharply( uv: vec2f ) -> vec3f {
 	let c = f * ( 0.5 + f * ( 2 - 1.5 * f ) );
 	let d = f * f * ( -0.5 + 0.5 * f );
 	let m = b + c;
-	let u0 = ( q - 1 ) * frame.size.zw;
-	let u1 = ( q + c / m ) * frame.size.zw;
-	let u3 = ( q + 2 ) * frame.size.zw;
+	let u0 = ( q - 1 ) * frame.shown.zw;
+	let u1 = ( q + c / m ) * frame.shown.zw;
+	let u3 = ( q + 2 ) * frame.shown.zw;
 	let s = textureSampleLevel( last, smoothly, u1, 0 ) * m.x * m.y + textureSampleLevel( last, smoothly, vec2f( u1.x, u0.y ), 0 ) * m.x * a.y + textureSampleLevel( last, smoothly, vec2f( u0.x, u1.y ), 0 ) * a.x * m.y
 		+ textureSampleLevel( last, smoothly, vec2f( u3.x, u1.y ), 0 ) * d.x * m.y + textureSampleLevel( last, smoothly, vec2f( u1.x, u3.y ), 0 ) * m.x * d.y;
 	return max( vec3f( 0 ), s.rgb / ( m.x * m.y + m.x * a.y + a.x * m.y + d.x * m.y + m.x * d.y ) );
@@ -38,23 +39,30 @@ fn sharply( uv: vec2f ) -> vec3f {
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let at = vec2i( id.xy );
+	if ( any( at >= vec2i( frame.shown.xy ) ) ) { return; }
+	let uv = ( vec2f( at ) + 0.5 ) * frame.shown.zw;
+	// where it lies among the pixels that were drawn, and how many of its own go into one of those
+	let drawn = uv * frame.size.xy;
+	let base = vec2i( floor( drawn ) );
+	let ratio = frame.shown.x * frame.size.z;
 	let most = vec2i( frame.size.xy ) - 1;
-	if ( any( at > most ) ) { return; }
 	var mean = vec3f( 0 );
 	var spread = vec3f( 0 );
 	var here = vec3f( 0 );
 	var weight = 0.0;
 	var near = 0.0;
-	var spot = at;
+	var spot = min( base, most );
+	var close = 0.0;
 	for ( var j = -1; j <= 1; j ++ ) { for ( var i = -1; i <= 1; i ++ ) {
 
-		let q = clamp( at + vec2i( i, j ), vec2i( 0 ), most );
+		let q = clamp( base + vec2i( i, j ), vec2i( 0 ), most );
 		let c = toY( soft( max( vec3f( 0 ), textureLoad( lit, q, 0 ).rgb ) ) );
 		mean += c;
 		spread += c * c;
 		// ( how much of it the pixel's middle has, from where this picture looked: Blackman and Harris' window )
-		let o = vec2f( f32( i ), f32( j ) ) - frame.shift.xy * frame.size.xy * vec2f( 1, -1 );
-		let w = exp( -2.29 * dot( o, o ) );
+		let o = vec2f( base + vec2i( i, j ) ) + 0.5 - frame.shift.xy * frame.size.xy * vec2f( 1, -1 ) - drawn;
+		let w = exp( -2.29 * dot( o, o ) * ratio );
+		close = max( close, exp( -2.29 * dot( o, o ) * ratio * ratio ) );
 		here += c * w;
 		weight += w;
 		let d = textureLoad( depths, q, 0 );
@@ -64,7 +72,6 @@ fn sharply( uv: vec2f ) -> vec3f {
 	here /= weight;
 	mean /= 9;
 	spread = sqrt( max( vec3f( 0 ), spread / 9 - mean * mean ) );
-	let uv = ( vec2f( at ) + 0.5 ) * frame.size.zw;
 	// where it was in the last picture: by the nearest that is beside it, so that edges go along with what they are edges of
 	let there = ( vec2f( spot ) + 0.5 ) * frame.size.zw;
 	var p = vec4f( frame.eye.xyz + wayOf( &frame, there ) * 60000, 1 );
@@ -84,8 +91,9 @@ fn sharply( uv: vec2f ) -> vec3f {
 		leapt = max( 0.0, abs( off.x ) - spread.x );
 		let over = max( abs( off.x ) / most.x, max( abs( off.y ) / most.y, abs( off.z ) / most.z ) );
 		if ( over > 1 ) { had = mean + off / over; }
-		let moved = length( ( old - uv ) * frame.size.xy );
-		share = mix( 0.06, 0.14, clamp( moved / 8, 0.0, 1.0 ) );
+		let moved = length( ( old - uv ) * frame.shown.xy );
+		// ( where this picture has looked at no place near by, it says little )
+		share = mix( 0.06, 0.14, clamp( moved / 8, 0.0, 1.0 ) ) * select( 1.0, 0.2 + 0.8 * close, ratio > 1.01 );
 
 	}
 	textureStore( steady, at, vec4f( hard( fromY( mix( had, here, share ) ) ), leapt ) );

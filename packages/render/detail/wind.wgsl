@@ -8,6 +8,7 @@ struct Wind {
 	toward: vec2f,      // where it blows to, along x and z
 	strength: f32,      // 1: a fresh breeze; 0: still air
 	time: f32,          // seconds
+	eye: vec4f,         // where it is seen from, and how many pixels a metre is, a metre away: what stirs by less than a quarter of one is left still; 0: nothing is
 }
 @group( 0 ) @binding( 20 ) var<uniform> wind: Wind;
 
@@ -31,11 +32,18 @@ fn movedAt( rest: vec3f, sway: vec3f, time: f32 ) -> vec3f {
 	if ( wind.strength == 0 || sway.x == 0 ) { return rest; }
 	let along = dot( rest.xz, wind.toward );
 	let gust = wind.strength * ( 0.65 + 0.35 * sin( 0.33 * along - 1.05 * time ) );
-	let lean = 0.16 * pow( min( sway.x / 13, 1 ), 1.5 ) + 0.02 * min( sway.x, 1 );
+	let tall = min( sway.x / 13, 1 );
+	let lean = 0.16 * tall * sqrt( tall ) + 0.02 * min( sway.x, 1 );
 	var out = rest + vec3f( wind.toward.x, 0, wind.toward.y ) * ( lean * gust * ( 0.4 + 0.6 * sin( 0.45 * along - 1.9 * time ) ) );
-	let bend = gust * ( 0.024 * smoothstep( 2.5, 9.0, sway.x ) + 0.01 * min( sway.x, 1 ) );
+	// ( by the place alone and little by little, so that corners at one place stay together )
+	let seen = select( 1e6, wind.eye.w / max( distance( rest, wind.eye.xyz ), 0.01 ), wind.eye.w > 0 );
+	let near = smoothstep( 0.25, 0.5, 0.034 * wind.strength * seen );
+	if ( near == 0 ) { return out; }
+	let bend = near * gust * ( 0.024 * smoothstep( 2.5, 9.0, sway.x ) + 0.01 * min( sway.x, 1 ) );
 	for ( var w = 0u; w < 3; w ++ ) { out += BOUGHS[ w ].moves * ( bend * sin( dot( BOUGHS[ w ].along, rest ) - BOUGHS[ w ].fast * time + BOUGHS[ w ].begins ) ); }
-	let flutter = gust * 0.005 * sway.y * min( sway.x / 0.25, 1 );
+	let close = smoothstep( 0.25, 0.5, 0.005 * wind.strength * seen );
+	if ( close == 0 ) { return out; }
+	let flutter = close * gust * 0.005 * sway.y * min( sway.x / 0.25, 1 );
 	for ( var w = 0u; w < 3; w ++ ) { out += LEAVES[ w ].moves * ( flutter * sin( dot( LEAVES[ w ].along, rest ) - LEAVES[ w ].fast * time + LEAVES[ w ].begins ) ); }
 	return out;
 

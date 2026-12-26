@@ -95,7 +95,7 @@ export async function startDetail( address: string ): Promise<void> {
 
 	};
 
-	const wind = kit.buffer( 'wind', 16, BUFFER.UNIFORM | BUFFER.COPY_DST ), motion: Motion = { code: blowing, bindings: { wind }, strays: 0 };
+	const wind = kit.buffer( 'wind', 32, BUFFER.UNIFORM | BUFFER.COPY_DST ), motion: Motion = { code: blowing, bindings: { wind }, strays: 0 };
 	const things = new Map<string, Promise<Shown>>();
 	async function load( name: string ): Promise<Shown> {
 

@@ -4,7 +4,7 @@
 // tree is put together from those taken from nearest to where the eye is, each pixel from one of them, so that it goes over from
 // one to the next as one walks past ( Brucks, Octahedral Impostors, 2018 ). Which of all of them are in sight is found on
 // the graphics card. The sun's widest squares are drawn from the same pictures.
-import { BUFFER, Picks, TEXTURE, WGSL, idTarget, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../../render/detail/index.ts';
+import { BUFFER, Picks, TEXTURE, WGSL, idTarget, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Hiding, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { cross, dot, fromRows, type Matrix, planesOf, unit, type Vec, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import far from './far.wgsl?raw';
@@ -39,6 +39,7 @@ export class Far {
 	private readonly faces: GpuTexture;
 	private readonly count: number;
 	private readonly crowds = new Map<string, Crowd>();
+	private readonly nothing: GpuTexture;
 
 	constructor( kit: Kit, things: Things ) {
 
@@ -49,6 +50,7 @@ export class Far {
 		// ( a lot of its own for each, so that no two beside each other are of one green )
 		things.large.forEach( ( s, k ) => numbers.set( [ ...s.at, s.size, kinds.indexOf( s.thing ), s.turn, s.wide, ( k * 0.6180339887 ) % 1 ], k * 8 ) );
 		kinds.forEach( ( k, sheet ) => { const [ x, y, z, r ] = things.built.things[ k ].ball; balls.set( [ y, r + Math.hypot( x, z ), 0, 0 ], sheet * 4 ); } );
+		this.nothing = kit.texture( 'nothing far', 'r32float', [ 1, 1 ], TEXTURE.SAMPLED );
 		this.trees = kit.filled( 'trees', numbers );
 		this.balls = kit.uniform( 'balls', balls );
 		const side = WAYS * SIDE, usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
@@ -107,16 +109,16 @@ export class Far {
 	private crowd( name: string ): Crowd {
 
 		const { kit } = this;
-		if ( ! this.crowds.has( name ) ) this.crowds.set( name, { sift: kit.buffer( `sift ${ name }`, 128, BUFFER.UNIFORM | BUFFER.COPY_DST ), seen: kit.buffer( `seen ${ name }`, Math.max( 4, this.count * 4 ) ), args: kit.buffer( `far args ${ name }`, 16, BUFFER.STORAGE | BUFFER.INDIRECT | BUFFER.COPY_SRC ) } );
+		if ( ! this.crowds.has( name ) ) this.crowds.set( name, { sift: kit.buffer( `sift ${ name }`, 224, BUFFER.UNIFORM | BUFFER.COPY_DST ), seen: kit.buffer( `seen ${ name }`, Math.max( 4, this.count * 4 ) ), args: kit.buffer( `far args ${ name }`, 16, BUFFER.STORAGE | BUFFER.INDIRECT | BUFFER.COPY_SRC ) } );
 		return this.crowds.get( name )!;
 
 	}
 
-	/** Finds those in sight of a matrix; `whole`: also those that are drawn whole for the eye. */
-	find( encoder: Encoder, name: string, matrix: Matrix, view: View, whole: boolean ): void {
+	/** Finds those in sight of a matrix; `whole`: also those that are drawn whole for the eye; `hiding`: the last picture, behind which none is seen. */
+	find( encoder: Encoder, name: string, matrix: Matrix, view: View, whole: boolean, hiding: Hiding | null = null ): void {
 
-		const c = this.crowd( name ), { kit, trees, balls } = this, all = { sift: c.sift, trees, balls, seen: c.seen, args: c.args };
-		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, view.focal / PICTURED, view.focal, LEAST, this.count, whole ? 1 : 0 ) );
+		const c = this.crowd( name ), { kit, trees, balls } = this, all = { sift: c.sift, trees, balls, seen: c.seen, args: c.args, farthest: hiding?.by.texture ?? this.nothing };
+		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, view.focal / PICTURED, view.focal, LEAST, this.count, whole ? 1 : 0, ...( hiding ? [ ...Array.from( hiding.matrix ), ...hiding.wide, hiding.by.width, hiding.by.height, view.near, 1, 0, 0 ] : new Array<number>( 24 ).fill( 0 ) ) ) );
 		const pass = encoder.beginComputePass( { label: 'sift' } );
 		kit.compute( 'sift clear', sift, 'clear' ).run( pass, all, 1 );
 		kit.compute( 'sift', sift, 'main', { NEAREST, FARTHEST, BEGINS } ).run( pass, all, Math.ceil( this.count / 64 ) );

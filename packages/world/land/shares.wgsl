@@ -5,6 +5,8 @@ const LAYERS = 11u;
 const SAND = 0u; const WET = 1u; const PEBBLES = 2u; const GRAVEL = 3u; const SOIL = 4u; const WOOD = 5u; const TURF = 6u; const SCREE = 7u; const CLIFF = 8u; const LIME = 9u; const SEABED = 10u;
 @group( 0 ) @binding( 9 ) var maps: texture_2d<f32>;            // open to the sky, wood, wet, level
 @group( 0 ) @binding( 11 ) var smoothly: sampler;
+@group( 0 ) @binding( 13 ) var lottery: texture_2d<f32>;         // a square of lots, over and over
+@group( 0 ) @binding( 14 ) var rolling: sampler;
 
 fn lots( p: vec2i ) -> vec3f {
 
@@ -16,13 +18,12 @@ fn lots( p: vec2i ) -> vec3f {
 	return vec3f( f32( h >> 8 ), f32( g >> 8 ), f32( k >> 8 ) ) / 16777216.0;
 
 }
+/** a number between 0 and 1 for each place of a grid, and smoothly between them */
 fn mess( p: vec2f ) -> f32 {
 
 	let i = floor( p );
 	let f = p - i;
-	let u = f * f * ( 3 - 2 * f );
-	let q = vec2i( i );
-	return mix( mix( lots( q ).x, lots( q + vec2i( 1, 0 ) ).x, u.x ), mix( lots( q + vec2i( 0, 1 ) ).x, lots( q + 1 ).x, u.x ), u.y );
+	return textureSampleLevel( lottery, rolling, ( i + f * f * ( 3 - 2 * f ) + 0.5 ) / vec2f( textureDimensions( lottery ) ), 0 ).x;
 
 }
 /** wandering between -1 and 1, over a few sizes from `long` down */

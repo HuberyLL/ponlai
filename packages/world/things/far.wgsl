@@ -70,7 +70,7 @@ fn met( i: Out ) -> Met {
 	let across = acrossOf( w );
 	let up = cross( w, across );
 	let fall = min( dot( d, w ), -0.2 );
-	let pixel = select( frame.reach[ max( SQUARE, 0 ) ].x * frame.reach[ max( SQUARE, 0 ) ].z, distance( i.at, frame.eye.xyz ) / frame.lens.y, SQUARE < 0 );
+	let pixel = select( frame.reach[ max( SQUARE, 0 ) ].x * frame.reach[ max( SQUARE, 0 ) ].z, distance( i.at, frame.eye.xyz ) / frame.lens.y * frame.size.x * frame.shown.z, SQUARE < 0 );
 	let level = clamp( log2( pixel * SIDE / ( 2 * r ) ), 0.0, LEVELS - 1 );
 	// where the look goes through the picture; then where it goes through what stands out of it there
 	var out = 0.0;

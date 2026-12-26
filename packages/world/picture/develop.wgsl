@@ -31,9 +31,9 @@ fn film( light: vec3f ) -> vec3f {
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let at = vec2i( id.xy );
-	let most = vec2i( frame.size.xy ) - 1;
+	let most = vec2i( frame.shown.xy ) - 1;
 	if ( any( at > most ) ) { return; }
-	let uv = ( vec2f( at ) + 0.5 ) * frame.size.zw;
+	let uv = ( vec2f( at ) + 0.5 ) * frame.shown.zw;
 	let c = textureLoad( steady, at, 0 ).rgb;
 	// ( what the gathering has made soft is made sharp again, within what lies round it )
 	let a = textureLoad( steady, clamp( at + vec2i( 1, 0 ), vec2i( 0 ), most ), 0 ).rgb;

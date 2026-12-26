@@ -5,7 +5,7 @@
 // some pixels wide, and near the end of that it shrinks into the ground instead of vanishing. The large ones go on without
 // end: from some way off pictures of them stand there ( Far.ts ), and on the way out a tree loses one leaf after the other
 // while its picture gains one pixel after the other, so that no tree is ever seen to change.
-import { BUFFER, Depths, Detail, Picks, PLACE, SKIN, skinOf, SKINS, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
+import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import type { Read } from '../land/Tiles.ts';
@@ -21,11 +21,16 @@ export const PICTURED = 104, NEAREST = 34, FARTHEST = 300, BEGINS = 0.78;
 /** any other is drawn until it is so many pixels wide, and no farther than its crowd is fetched, metres */
 const SMALLEST = 7, FETCHED = [ 0, 280, 130 ];
 /** how many times as coarse as for the eye a thing may be that throws a shadow */
-const SHADED = 2.5;
+const SHADED = 1;
 /** nearer to the eye than this leaves thin out, metres: one walks through a bush as through a gap in it */
 const THINS = 1.3;
+/** how many triangles of a picture may be left for the card once they are looked at ( raster.wgsl ) */
+const LEFT = 6e6;
 /** how many of a crowd are made ready in one picture, or one cell of it if that has more */
 const AT_ONCE = 1200;
+/** the sides of the sun's squares, texels ( World.ts ), and how much deeper than it lies a surface that slants is drawn there, that it does not shade itself */
+export const SUNS = 2048;
+const SLOPE = 1.5;
 /** how much room there is for what is picked for the eye, and for the sun's squares */
 const EYE = { queue: 3e6, picks: 6e5, places: 1.6e6, late: 6e5 }, SUN = { queue: 3e6, picks: 6e5, places: 1.6e6 };
 
@@ -40,6 +45,8 @@ const sizeOf = ( word: number ): number => LEAST + ( word >>> 16 & 255 ) / 255 *
 
 export class Things {
 
+	/** how many times as coarse as for the eye a thing may be that throws a shadow */
+	shaded = SHADED;
 	readonly detail: Detail;
 	readonly built: Built;
 	readonly sheets: GpuTexture;
@@ -57,8 +64,12 @@ export class Things {
 	private readonly suns: Picks;
 	readonly weave: GpuSampler;
 	private readonly looks = new Map<string, GpuBuffer>();
-	private target: { ids: GpuTexture; depths: Depths; width: number; height: number } | null = null;
-	private hiding: Hiding | null = null;
+	private target: { ids: GpuTexture; depths: Depths; width: number; height: number; /** null where the card cannot keep what is drawn on the way */ own: Sorted | null } | null = null;
+	private square: Sorted | null = null;
+	/** whether triangles are looked at before the card has them */
+	sorts = true;
+	/** the last picture, for whoever asks what it hides */
+	hiding: Hiding | null = null;
 	/** what is near enough to be drawn whole, and where the eye was when that was found */
 	private near: Crowd = { count: 0, places: new Float32Array( PLACE * 4096 ) };
 	private words = new Uint32Array( this.near.places.buffer );
@@ -71,7 +82,7 @@ export class Things {
 		this.built = built;
 		this.read = read;
 		this.half = size / 2;
-		this.wind = kit.buffer( 'wind', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.wind = kit.buffer( 'wind', 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.motion = { code: WGSL.wind, bindings: { wind: this.wind }, strays: 0 };
 		this.detail = new Detail( kit, { ...packed, roots: built.things.map( ( t ) => ( { ...t } ) ), materials: built.materials.map( ( m ) => ( { ...m } ) ) }, this.motion );
 		this.weave = kit.sampler( 'weave', true, 'repeat', 'repeat', 8 );
@@ -218,20 +229,22 @@ export class Things {
 
 	}
 
-	blow( toward: readonly [ number, number ], strength: number, time: number ): void {
+	/** The wind of a moment, seen from a place ( wind.wgsl ). */
+	blow( toward: readonly [ number, number ], strength: number, time: number, eye: Readonly<Vec> = [ 0, 0, 0 ], focal = 0 ): void {
 
 		this.motion.strays = STRAYS * strength;
-		this.kit.device.queue.writeBuffer( this.wind, 0, Float32Array.of( ...toward, strength, time ) );
+		this.kit.device.queue.writeBuffer( this.wind, 0, Float32Array.of( ...toward, strength, time, ...eye, focal ) );
 
 	}
 
-	private look( name: string, matrix: Matrix, eye: readonly number[], begins: readonly number[], thins = 0 ): GpuBuffer {
+	private look( name: string, matrix: Matrix, eye: readonly number[], begins: readonly number[], width: number, height: number, thins = 0 ): GpuBuffer {
 
 		const { device } = this.kit, buffer = this.looks.get( name ) ?? this.kit.buffer( name, 96, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.looks.set( name, buffer );
 		device.queue.writeBuffer( buffer, 0, Float32Array.of( ...matrix, ...eye ) );
-		device.queue.writeBuffer( buffer, 80, Uint32Array.of( ...begins, 0, 0 ) );
+		device.queue.writeBuffer( buffer, 80, Uint32Array.of( ...begins ) );
 		device.queue.writeBuffer( buffer, 88, Float32Array.of( thins ) );
+		device.queue.writeBuffer( buffer, 92, Uint32Array.of( width + height * 65536 ) );
 		return buffer;
 
 	}
@@ -240,11 +253,23 @@ export class Things {
 	shade( encoder: Encoder, squares: readonly { matrix: Matrix; texel: number; view: object }[], sun: Vec, view: View, limit: number ): void {
 
 		if ( ! this.near.count || ! squares.length ) return;
-		this.detail.pick( encoder, this.suns, this.near, squares.map( ( { matrix, texel } ) => ( { planes: planesOf( matrix ), eye: view.eye, focal: view.focal, limit: limit * SHADED, flat: texel, near: view.near } ) ) );
+		const { kit, detail, suns, sorts } = this, side = SUNS;
+		detail.pick( encoder, suns, this.near, squares.map( ( { matrix, texel } ) => ( { planes: planesOf( matrix ), eye: view.eye, focal: view.focal, limit: limit * this.shaded, flat: texel, near: view.near, sorts } ) ) );
+		const own = this.square ??= new Sorted( kit, 'square', side, side, false, LEFT );
 		squares.forEach( ( { matrix, view: target }, k ) => {
 
-			const pass = encoder.beginRenderPass( { colorAttachments: [], depthStencilAttachment: { view: target, depthLoadOp: 'load', depthStoreOp: 'store' } } );
-			this.detail.draw( pass, this.suns, this.look( `sun look ${ k }`, matrix, [ ...sun, 0 ], this.suns.begins( 1, k, squares.length ) ), false, 1, k, { depthBias: - 1, depthBiasSlopeScale: - 1.5 } );
+			const look = this.look( `sun look ${ k }`, matrix, [ ...sun, 0 ], suns.begins( 1, k, squares.length ), side, side );
+			if ( sorts ) {
+
+				own.clear( encoder, true );
+				const by = encoder.beginComputePass( { label: 'sort' } );
+				detail.sort( by, suns, look, own, 1, k, SLOPE );
+				by.end();
+
+			}
+			const pass = encoder.beginRenderPass( { label: 'things', colorAttachments: [], depthStencilAttachment: { view: target, depthLoadOp: 'load', depthStoreOp: 'store' } } );
+			detail.draw( pass, suns, look, false, 1, k, { depthBias: - 1, depthBiasSlopeScale: - SLOPE }, sorts );
+			if ( sorts ) detail.drawSorted( pass, suns, look, own, { depthBias: - 1, depthBiasSlopeScale: - SLOPE } );
 			pass.end();
 
 		} );
@@ -259,17 +284,28 @@ export class Things {
 
 			this.target?.ids.destroy();
 			this.target?.depths.texture.destroy();
+			this.target?.own?.destroy();
 			const { ids, depth: own } = idTarget( kit, width, height );
 			own.destroy();
-			this.target = { ids, depths: new Depths( kit, width, height ), width, height };
+			this.target = { ids, depths: new Depths( kit, width, height ), width, height, own: kit.device.features.has( RASTER ) ? new Sorted( kit, 'eye', width, height, true, LEFT ) : null };
 			this.hiding = null;
 
 		}
-		const { ids, depths } = this.target, things = this.near, seen = { planes: planesOf( view.clip ), eye: view.eye, focal: view.focal, limit, near: view.near }, wide = [ 1 / view.wide, 1 / view.half ] as const;
+		const { ids, depths } = this.target, own = this.sorts ? this.target.own : null, things = this.near, seen = { planes: planesOf( view.clip ), eye: view.eye, focal: view.focal, limit, near: view.near, sorts: own !== null }, wide = [ 1 / view.wide, 1 / view.half ] as const;
 		const drawing = ( go: 1 | 2 ): void => {
 
-			const pass = encoder.beginRenderPass( { colorAttachments: [ { view: ids.createView(), clearValue: [ 0xffffffff, 0, 0, 0 ], loadOp: go === 1 ? 'clear' : 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
-			if ( things.count ) detail.draw( pass, this.eyes, this.look( `eye look ${ go }`, view.clip, [ ...view.eye, 1 ], this.eyes.begins( go ), THINS ), true, go );
+			const look = this.look( `eye look ${ go }`, view.clip, [ ...view.eye, 1 ], this.eyes.begins( go ), width, height, THINS );
+			if ( own && things.count ) {
+
+				own.clear( encoder, go === 1 );
+				const by = encoder.beginComputePass( { label: 'sort' } );
+				detail.sort( by, this.eyes, look, own, go );
+				by.end();
+
+			}
+			const pass = encoder.beginRenderPass( { label: 'things', colorAttachments: [ { view: ids.createView(), clearValue: [ 0xffffffff, 0, 0, 0 ], loadOp: go === 1 ? 'clear' : 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
+			if ( things.count ) detail.draw( pass, this.eyes, look, true, go, 0, undefined, own !== null );
+			if ( own && things.count ) detail.drawSorted( pass, this.eyes, look, own );
 			pass.end();
 
 		};

@@ -13,7 +13,9 @@ struct Out { @builtin( position ) @invariant clip: vec4f, @location( 0 ) at: vec
 struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f }
 @fragment fn fs( i: Out ) -> Kept {
 
-	let s = groundAt( i.at, normalize( i.faces ), i.what, dpdx( i.at ), dpdy( i.at ), distance( i.at, frame.eye.xyz ) );
+	// ( as fine as the finished picture shows it )
+	let sharp = frame.size.x * frame.shown.z;
+	let s = groundAt( i.at, normalize( i.faces ), i.what, dpdx( i.at ) * sharp, dpdy( i.at ) * sharp, distance( i.at, frame.eye.xyz ) );
 	return Kept( vec4f( sqrt( s.colour ), s.rough ), vec4f( flat8( s.faces ), s.open, toldOf( s.through, 1 ) ) );
 
 }

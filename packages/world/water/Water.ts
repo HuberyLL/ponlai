@@ -119,7 +119,7 @@ export class Water {
 	/** Draws what is seen of it; `depth` holds everything else and gets the water before it. */
 	draw( encoder: Encoder, uniform: GpuBuffer, faces: GpuTexture, depth: GpuTexture ): void {
 
-		const pass = encoder.beginRenderPass( { colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
+		const pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
 		for ( const vertex of [ 'sea', 'river' ] ) {
 
 			if ( vertex === 'sea' ? ! this.sea : ! this.pieces ) continue;
