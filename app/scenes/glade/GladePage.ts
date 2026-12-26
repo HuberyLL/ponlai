@@ -231,8 +231,12 @@ export async function startGlade( address: string ): Promise<void> {
 		const shines = await shining( sun, mist ), heaven: Heaven = heavenOf( kernels, shines ), moonlit = !! shines.seen?.face, kind = inModel( WATERS[ what ], model ), deep = lightOf( kind, heaven );
 		heaven.bake( deep );
 		light.shine( shines );
-		for ( const { run } of light.work( { bounces } ) ) run();
-		await device.queue.onSubmittedWorkDone();
+		for ( const { run } of light.work( { bounces } ) ) {
+
+			run();
+			await device.queue.onSubmittedWorkDone();
+
+		}
 		step( 'light' );
 
 		const round = new Round( kernels, place, width, height, { breath: wet ? brook.breath : null } ), view = round.look( at, level ), surf = new Surf( kernels, brook, { ...( own?.look ?? LOOK ), ...look } ), { corner, cell, cells } = basin,
