@@ -37,7 +37,7 @@ export function vaulted( s: Structure, vault: Vault, { stone, bed, joint, back, 
 		s.place( block( s, name, { ...n, size: [ tidy( l, by ), tidy( high, by ), into ] }, variants ), place, x, z, { older } );
 
 	};
-	// (the mortar behind a dome is in pieces that are all but flat, and lies where these touch it)
+	// (the pieces of mortar go under one another, or where a face is twisted light would come through; behind a dome they are in pieces that are all but flat, and lies where these touch it)
 	const broad = vault.as === 'dome' ? Math.min( 0.5, Math.sqrt( 0.04 * Math.max( ...vault.corners.map( ( p ) => Math.hypot( p[ 0 ] - vault.corners[ 0 ][ 0 ], p[ 1 ] - vault.corners[ 0 ][ 1 ] ) ) ) ) ) : 0.5;
 	for ( const outside of seen === 'both' ? [ false, true ] : [ seen === 'outside' ] ) {
 
@@ -45,7 +45,7 @@ export function vaulted( s: Structure, vault: Vault, { stone, bed, joint, back, 
 		for ( const shell of shells ) {
 
 			for ( const one of stonesOn( shell, { long: usual, tall, joint, next } ) ) lay( one, 'vault stone', stone, thick, 0, 0.01, 4, 1 );
-			for ( const one of stonesOn( shell, { long: broad, tall: Math.min( 0.3, 1.6 * tall ), joint: 0 } ) ) lay( one, 'vault mortar', bed, 0.04, back - Math.min( 0, one.bows ), 0.02, 1, 0 );
+			for ( const one of stonesOn( shell, { long: broad, tall: Math.min( 0.3, 1.6 * tall ), joint: - 0.024 } ) ) lay( one, 'vault mortar', bed, 0.04, back - Math.min( 0, one.bows ), 0.02, 1, 0 );
 
 		}
 		if ( outside || ! ribbed ) continue;
