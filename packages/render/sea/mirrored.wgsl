@@ -1,27 +1,25 @@
 // mirrored.wgsl: what stands round the water, as one ripple of it mirrors it.
 //
 // A still pool shows everything beside it upside down, just as if its twin stood under the water: so the twins are drawn once, by the
-// same camera, with a wider edge (`mirrored`: their light; `mirrored_far`: how far they are, as eye.wgsl's `clip` has it). A ripple sends the ray
+// same camera, with a wider edge (`mirrored`: their light; `mirrored_near`: how near they are, by nearest.wgsl). A ripple sends the ray
 // another way. Its own twin runs down under the water from the same spot, and is followed across that picture until it meets
-// something. On still water that is the very pixel; on a rippled one the picture breaks up and is drawn out, as it is on a lake.
+// something: over what it cannot meet it goes in one step, however large that is. On still water that is the very pixel; on a rippled one the picture breaks up and is drawn out, as it is on a lake.
 // A shader that uses it binds the two pictures and the camera as `E`.
 //!use eye.wgsl
 
-const STEPS = 64;
+const STEPS = 72;			// squares looked at, at the most
+const THICK = 1.12;			// farther behind the front of a thing, in its own distance, it has passed it by, and shows itself again beyond
 
-// The inverse of how far away the twin at a place of that picture is; 0: there is none. Waves lift the water over ground that would stand out of a
-// still one: what is no higher than the spot where the ray starts ( z ) lies under the water there, and no way up meets it.
-fn twin_at( x: vec2f, size: vec2f, z: f32 ) -> f32 {
+// Waves lift the water over ground that would stand out of a still one: what is no higher than the spot where the ray starts ( z ) lies under the water there, and no way up meets it.
+fn stands_over( z: f32, x: vec2f, near: f32, size: vec2f ) -> bool {
 
-	let far = textureLoad( mirrored_far, vec2i( clamp( x, vec2f( 0.0 ), size - 1.0 ) ), 0 ) / NEAR;
 	let d = ( x - 0.5 * size ) / E.at.w;
-	let tall = 2.0 * E.up.w - E.at.z - ( E.ahead.z + E.right.z * d.x - E.up.z * d.y ) / max( far, 1e-9 );
-	return select( 0.0, far, tall > z );
+	return 2.0 * E.up.w - E.at.z - ( E.ahead.z + E.right.z * d.x - E.up.z * d.y ) * NEAR / near > z;
 
 }
 
-// p: where the ray starts, l: its way, going up. shake: 0 to 1, where in the first step it begins. Gives the light and 1, or nothing.
-fn mirrored_at( p: vec3f, l: vec3f, shake: f32 ) -> vec4f {
+// p: where the ray starts, l: its way, going up. Gives the light and 1, or nothing.
+fn mirrored_at( p: vec3f, l: vec3f ) -> vec4f {
 
 	let size = vec2f( textureDimensions( mirrored ) );
 	let q = vec3f( p.xy, 2.0 * E.up.w - p.z ) - E.at.xyz;
@@ -37,41 +35,44 @@ fn mirrored_at( p: vec3f, l: vec3f, shake: f32 ) -> vec4f {
 	if ( quick < 1e-6 ) { return vec4f( 0.0 ); }
 
 	let way = speed / quick;
-	let fall = - along.z / ( quick * here.z );			// of the inverse distance, for each pixel
+	let near = NEAR / here.z;
+	let fall = - NEAR * along.z / ( quick * here.z );			// of the inverse distance, for each pixel
 	let room = select( ( vec2f( 0.0 ) - start ) / way, ( size - start ) / way, way > vec2f( 0.0 ) );
 	var end = min( select( 1e9, room.x, abs( way.x ) > 1e-6 ), select( 1e9, room.y, abs( way.y ) > 1e-6 ) );
-	if ( fall < 0.0 ) { end = min( end, - 1.0 / ( here.z * fall ) ); }		// its vanishing point
-	else if ( fall > 0.0 ) { end = min( end, ( 1.0 / NEAR - 1.0 / here.z ) / fall ); }
-	if ( end <= 0.0 ) { return vec4f( 0.0 ); }
+	if ( fall < 0.0 ) { end = min( end, - near / fall ); }		// its vanishing point
+	else if ( fall > 0.0 ) { end = min( end, ( 1.0 - near ) / fall ); }
 
-	let stride = end / f32( STEPS );
-	var before = 0.0;
+	let top = textureNumLevels( mirrored_near ) - 1u;
+	let on = select( vec2f( 0.0 ), vec2f( 1.0 ), way > vec2f( 0.0 ) );
+	var e = 0.0;
+	var level = 2u;
 
-	for ( var i = 0; i < STEPS; i ++ ) {
+	for ( var i = 0; i < STEPS && e < end; i ++ ) {
 
-		let e = ( f32( i ) + shake ) * stride;
+		// How near is it where it comes into this square and where it leaves it, and how near are the things there?
+		let side = f32( 1u << level );
+		let x = start + way * ( e + 0.01 );
+		let cell = floor( x / side );
+		let out = select( vec2f( 1e9 ), ( ( cell + on ) * side - x ) / way, abs( way ) > vec2f( 1e-6 ) );
+		let next = e + max( min( out.x, out.y ), 0.0 ) + 0.02;
+		let ends = near + fall * vec2f( e, min( next, end ) );
+		let things = textureLoad( mirrored_near, vec2i( cell ), level ).xy;
 
-		if ( twin_at( start + way * e, size, p.z ) > 1.0 / here.z + fall * e ) {
+		if ( things.x <= min( ends.x, ends.y ) || things.y >= THICK * max( ends.x, ends.y ) ) {
 
-			// Between the last step and this one it went in: where?
-			var a = before;
-			var c = e;
-			for ( var k = 0; k < 7; k ++ ) {
+			e = next;
+			level = min( level + 1u, top );
 
-				let m = 0.5 * ( a + c );
-				if ( twin_at( start + way * m, size, p.z ) > 1.0 / here.z + fall * m ) { c = m; } else { a = m; }
+		} else if ( level > 0u ) {
 
-			}
+			level --;
 
-			// (far behind the front of a thing it has passed it by, and shows itself again beyond)
-			let x = vec2i( clamp( start + way * c, vec2f( 0.0 ), size - 1.0 ) );
-			let face = NEAR / textureLoad( mirrored_far, x, 0 );
-			let ray = 1.0 / max( 1.0 / here.z + fall * c, 1e-6 );
-			if ( ray - face < 0.12 * face ) { return textureLoad( mirrored, x, 0 ); }
+		} else {
+
+			if ( stands_over( p.z, x, things.x, size ) ) { return textureLoad( mirrored, vec2i( cell ), 0 ); }
+			e = next;
 
 		}
-
-		before = e;
 
 	}
 

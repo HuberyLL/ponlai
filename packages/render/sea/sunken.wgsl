@@ -47,7 +47,7 @@ fn clip_sunken( E: Eye, p: vec3f, pad: f32 ) -> vec4f {
 
 struct Met { light: vec4f, far: f32 };			// far: how much water lies between; below 0: the ray meets nothing
 
-const SUNKEN_STEPS = 20;
+const SUNKEN_STEPS = 16;
 
 // How far behind what the picture shows a place is; below 0: nothing stands before it.
 fn behind( p: vec3f, size: vec2f, level: f32 ) -> f32 {
@@ -73,29 +73,50 @@ fn sunken_there( p: vec3f ) -> Met {
 }
 
 // p: where the ray goes in, d: its way, going down; most: how far it is followed; level: that of the still water there.
+// What the picture shows behind a place tells how far the ray may go on: about so far, were the ground flat. So it is there in a few steps; none is longer than a
+// fifth of the way, for a stone may stand beside it.
 fn sunken_at( p: vec3f, d: vec3f, most: f32, level: f32 ) -> Met {
 
 	let size = vec2f( textureDimensions( sunken ) );
+	let close = 0.002 * most;
 	var a = 0.0;
+	var c = 0.0;
+	var room = - behind( p, size, level );
+	var met_ = room <= 0.0;
 
-	for ( var i = 1; i <= SUNKEN_STEPS; i ++ ) {
+	for ( var i = 0; i < SUNKEN_STEPS && ! met_; i ++ ) {
 
-		var c = most * f32( i ) / f32( SUNKEN_STEPS );
-		if ( behind( p + d * c, size, level ) <= 0.0 ) { a = c; continue; }
+		if ( a >= most ) { return Met( vec4f( 0.0 ), - 1.0 ); }
+		c = min( a + clamp( 0.9 * room, close, 0.2 * most ), most );
+		let over = behind( p + d * c, size, level );
 
-		// Between the last step and this one it went in: where?
-		for ( var k = 0; k < 9; k ++ ) {
+		if ( over > 0.0 ) {
 
-			let m = 0.5 * ( a + c );
-			if ( behind( p + d * m, size, level ) > 0.0 ) { c = m; } else { a = m; }
+			// Between the last step and this one it went in: where? On ground that runs on evenly the two tell it; at the edge of a stone only halving does.
+			var e = c;
+			var high = over;
+			for ( var k = 0; k < 5 && e - a > close; k ++ ) {
+
+				let m = mix( a, e, select( 0.5, clamp( room / ( room + high ), 0.05, 0.95 ), ( k & 1 ) == 0 ) );
+				let o = behind( p + d * m, size, level );
+				if ( o > 0.0 ) { e = m; high = o; } else { a = m; room = - o; }
+
+			}
+			c = e;
+			met_ = true;
+
+		} else {
+
+			a = c;
+			room = - over;
+			met_ = room < close;
 
 		}
 
-		let x = seen( E, window( E, p + d * c, level ) ).xy + 0.5 * ( size - vec2f( E.ahead.w, E.right.w ) );
-		return Met( textureLoad( sunken, vec2i( clamp( x, vec2f( 0.0 ), size - 1.0 ) ), 0 ), c );
-
 	}
 
-	return Met( vec4f( 0.0 ), - 1.0 );
+	if ( ! met_ ) { return Met( vec4f( 0.0 ), - 1.0 ); }
+	let x = seen( E, window( E, p + d * c, level ) ).xy + 0.5 * ( size - vec2f( E.ahead.w, E.right.w ) );
+	return Met( textureLoad( sunken, vec2i( clamp( x, vec2f( 0.0 ), size - 1.0 ) ), 0 ), c );
 
 }

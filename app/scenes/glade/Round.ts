@@ -1,7 +1,7 @@
 // What an eye by a pool in the wood sees, but the water itself: what stands round it, the same mirrored, which is what the water shows of it, and what lies
 // in the water, bent. All three are the wood's own things under its own light.
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Light, type Mist, type Sway, type Vapour } from '../../../packages/render/light/index.ts';
-import { View, type Block, type Breath, type Given, type Heaven, type Kernels, type Work } from '../../../packages/render/sea/index.ts';
+import { Nearest, View, type Block, type Breath, type Given, type Heaven, type Kernels, type Work } from '../../../packages/render/sea/index.ts';
 import weather from '../wood/weather.wgsl?raw';
 import cloudy from '../wood/cloudy.wgsl?raw';
 import type { Place, PlaceView } from '../wood/Place.ts';
@@ -24,6 +24,7 @@ export class Round {
 	readonly depth: GpuTexture;
 	/** what mirrored.wgsl and sunken.wgsl look things up in */
 	readonly mirrored: GpuTexture;
+	private readonly near: Nearest;
 	readonly sunken: GpuTexture;
 	private readonly standing: Part;
 	readonly twin: Part;
@@ -56,6 +57,7 @@ export class Round {
 		this.frame = this.standing.lit;
 		this.depth = this.standing.things.depth;
 		this.mirrored = room( 'mirrored', this.twin );
+		this.near = new Nearest( kernels, this.mirrored.width, this.mirrored.height );
 		this.sunken = room( 'sunken', this.inside );
 		this.flying = kit.texture( 'flying, mirrored', 'rgba16float', [ width + 2 * beside, height + 2 * beside ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 		this.none = kit.texture( 'nothing flies', 'rgba16float', [ width + 2 * edge, height + 2 * edge ], TEXTURE.SAMPLED );
@@ -120,6 +122,9 @@ export class Round {
 
 		}
 		take( twin, this.mirrored, this.flying );
+		const near = kernels.work( 'how near what is mirrored stands' );
+		this.near.take( near, twin.things.depth );
+		near.go();
 		light.shade( inside.things, inside.lit, { turn, backdrop: false, beam: false, sway: this.unbent, over: () => {
 
 			const { things: { width, height, depth: far, front, facing } } = inside, P: Block = { to_wide: TO_WIDE, to_screen: TO_SCREEN, open: [ ...heaven.sky, 0 ], size: [ width, height ], pad: [ inside.pad, inside.pad ], thick: mist?.thick ?? 0 };
@@ -139,7 +144,7 @@ export class Round {
 	/** The pictures by the names that water.wgsl has for them. */
 	get seen(): Given {
 
-		return { mirrored: this.mirrored, mirrored_far: this.twin.things.depth, sunken: this.sunken, sunken_far: this.inside.things.depth };
+		return { mirrored: this.mirrored, mirrored_near: this.near.map, sunken: this.sunken, sunken_far: this.inside.things.depth };
 
 	}
 
@@ -153,7 +158,7 @@ export class Round {
 			lit.destroy();
 
 		}
-		for ( const picture of [ this.mirrored, this.sunken, this.flying, this.none ] ) picture.destroy();
+		for ( const picture of [ this.mirrored, this.sunken, this.flying, this.none, this.near ] ) picture.destroy();
 		this.breathed?.destroy();
 		this.cloud?.destroy();
 

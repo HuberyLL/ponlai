@@ -289,9 +289,10 @@ export async function startGlade( address: string ): Promise<void> {
 				const water = () => {
 
 					const work = kernels.work( 'a frame of the water' );
+					if ( wet ) surface.spot( work, sheet, E, round.depth );
 					work.draw( { colorAttachments: [ { view: seen.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, - 1 ] } ], depthStencilAttachment: { view: round.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } }, ( pass, set ) => {
 
-						if ( wet ) surface.draw( pass, set, sheet, turn, { E, ...round.seen, ...given } );
+						if ( wet ) surface.draw( pass, set, turn, { E, ...round.seen, ...given } );
 
 					} );
 					fly( work, flying, round.depth, false );

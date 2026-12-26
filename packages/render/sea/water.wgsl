@@ -1,6 +1,6 @@
 // water.wgsl: what the water's surface looks like: at each spot a share of the light is mirrored and the rest comes from below.
 //
-// The grid carries the waves; the ripples too small for it are a roughness, the spread of their slopes. So a spot is many small
+// Which spot a pixel sees spots.wgsl has found out. The grid carries the waves; the ripples too small for it are a roughness, the spread of their slopes. So a spot is many small
 // facets, and each of them mirrors another piece of the sky or of what stands round the water (mirrored.wgsl), and lets through what lies
 // under it. A few facets are drawn in each pass, those that the eye sees most of the likeliest. The sun is too small to be met so:
 // how many facets send it to the eye is worked out.
@@ -42,14 +42,12 @@ struct Look {
 @group( 0 ) @binding( 1 ) var<uniform> A: Air;
 @group( 0 ) @binding( 2 ) var<uniform> L: Look;
 @group( 0 ) @binding( 3 ) var<uniform> S: Sea;
-@group( 0 ) @binding( 4 ) var<storage, read> water: array<vec4f>;
-@group( 0 ) @binding( 5 ) var<storage, read> facing: array<vec4f>;
-@group( 0 ) @binding( 6 ) var<storage, read> rest: array<vec4f>;
+@group( 0 ) @binding( 4 ) var spots: texture_2d_array<u32>;
 @group( 0 ) @binding( 7 ) var<storage, read> lost: array<f32>;
 @group( 0 ) @binding( 8 ) var sky: texture_2d<f32>;
 @group( 0 ) @binding( 9 ) var smooth_round: sampler;
 @group( 0 ) @binding( 10 ) var mirrored: texture_2d<f32>;
-@group( 0 ) @binding( 11 ) var mirrored_far: texture_depth_2d;
+@group( 0 ) @binding( 11 ) var mirrored_near: texture_2d<f32>;
 @group( 0 ) @binding( 12 ) var slope: texture_2d_array<f32>;
 @group( 0 ) @binding( 13 ) var<uniform> T: Froth;
 @group( 0 ) @binding( 14 ) var cover: texture_2d_array<f32>;
@@ -74,30 +72,36 @@ struct Strewn {			// what lies on a shore's water in single pieces, and what han
 @group( 0 ) @binding( 26 ) var crossed: texture_3d<f32>;
 @group( 0 ) @binding( 27 ) var aside: texture_3d<f32>;
 
-struct Spot {
-	@builtin( position ) place: vec4f,
-	@location( 0 ) at: vec3f,
-	@location( 1 ) rest: vec2f,
-	@location( 2 ) facing: vec4f,		// the way it looks; how shallow the water is
-	@location( 3 ) own: vec3f,			// the fourth root of the slopes' variance; the share of the tiles read here; the depth, below nothing where no water is near
+struct Spot {				// what spots.wgsl leaves of a pixel
+	at: vec3f,
+	far: f32,				// 0: no water is seen there
+	rest: vec2f,
+	grid: vec3f,			// the way the grid's own face looks
+	face: vec3f,			// and the water
+	shoal: f32,				// how shallow it is
+	own: vec3f,				// the fourth root of the slopes' variance; the share of the tiles read here; the depth
 };
 
-@vertex
-fn vs( @builtin( vertex_index ) i: u32 ) -> Spot {
+fn unfolded( n: u32 ) -> vec3f {
 
-	let w = water[ 2u * i ];
-	let r = rest[ i ];
-	let f = facing[ i ];
-	var place = clip( E, w.xyz, 0.0 );
-
-	// A film on a rough rock is thinner than the rock's edges are sharp: between the points of the grid they would stand out of it in rows of
-	// specks, and bare rock would show water in its dents. So on a steep face the water that lies on the rock counts as nearer to the eye by as
-	// much as the points stand apart, and that which has run dry as farther; everywhere else the two meet where their heights say.
-	let film = smoothstep( 0.2, 0.5, length( f.xy ) / max( f.z, 1e-3 ) ) * smoothstep( 0.37, 0.72, f.w );
-	place.z *= place.w / ( place.w - film * r.z * ( 2.0 * smoothstep( - 0.0005, 0.0005, w.z - r.w ) - 1.0 ) );
-	return Spot( place, w.xyz, r.xy, f, vec3f( pow( max( w.w, L.sunlight.w ), 0.25 ), water[ 2u * i + 1u ].wz ) );
+	let p = unpack2x16snorm( n );
+	let z = 1.0 - abs( p.x ) - abs( p.y );
+	return normalize( vec3f( select( p, ( 1.0 - abs( p.yx ) ) * select( vec2f( - 1.0 ), vec2f( 1.0 ), p >= vec2f( 0.0 ) ), z < 0.0 ), z ) );
 
 }
+
+fn spot_at( place: vec2f ) -> Spot {
+
+	let one = textureLoad( spots, vec2i( place ), 0, 0 );
+	let two = textureLoad( spots, vec2i( place ), 1, 0 );
+	let far = bitcast<f32>( one.x );
+	let rough = unpack2x16unorm( two.y );
+	return Spot( E.at.xyz + far * way_out( E, place ), far, bitcast<vec2f>( one.yz ), unfolded( one.w ), unfolded( two.x ), rough.x, vec3f( rough.y, unpack2x16float( two.z ) ) );
+
+}
+
+@vertex
+fn whole( @builtin( vertex_index ) i: u32 ) -> @builtin( position ) vec4f { return vec4f( f32( i & 1u ) * 4.0 - 1.0, f32( i >> 1u ) * 4.0 - 1.0, 0.0, 1.0 ); }
 
 fn normal_share( x: f32 ) -> f32 {
 
@@ -116,19 +120,33 @@ fn normal_at( x: f32 ) -> f32 { return 0.3989422804014327 * exp( - 0.5 * x * x )
 fn leaning( a: f32, u: f32 ) -> f32 {
 
 	let least = - min( a, 6.0 );
-	let none = a * normal_share( least ) - normal_at( least );
+	let low = normal_share( least );
+	let none = a * low - normal_at( least );
 	let want = none + u * ( a * normal_share( 6.0 ) - normal_at( 6.0 ) - none );
-	var lo = least;
-	var hi = 6.0;
 
-	for ( var i = 0; i < 16; i ++ ) {
+	// Seen along the face the leans are Rayleigh's, seen from right above the normal ones ( its inverse by Abramowitz and Stegun's 26.2.22 ): from between the two Newton's way is short.
+	let far = sqrt( - 2.0 * log( max( 1.0 - u, 1e-7 ) ) );
+	var x = sqrt( a * a + far * far );
 
-		let m = 0.5 * ( lo + hi );
-		if ( a * normal_share( m ) - normal_at( m ) < want ) { lo = m; } else { hi = m; }
+	if ( a >= 0.0 ) {
+
+		let s = clamp( low + u * ( 1.0 - low ), 1e-6, 1.0 - 1e-6 );
+		let t = sqrt( - 2.0 * log( min( s, 1.0 - s ) ) );
+		let z = t - ( 2.30753 + 0.27061 * t ) / ( 1.0 + t * ( 0.99229 + 0.04481 * t ) );
+		x = mix( far, select( z, - z, s < 0.5 ), a / ( a + 0.8 ) );
 
 	}
 
-	return 0.5 * ( lo + hi );
+	x = clamp( x, least, 6.0 );
+
+	for ( var i = 0; i < 3; i ++ ) {
+
+		let g = normal_at( x );
+		x = clamp( x - clamp( ( a * normal_share( x ) - g - want ) / max( ( a + x ) * g, 1e-5 ), - 0.4, 0.4 ), least, 6.0 );
+
+	}
+
+	return x;
 
 }
 
@@ -154,11 +172,11 @@ fn upright( n: vec3f, g: vec3f, v: vec3f ) -> vec3f {
 }
 
 // What stands along a way that goes up, or the sky.
-fn beyond( p: vec3f, l: vec3f, shake: f32 ) -> vec3f {
+fn beyond( p: vec3f, l: vec3f ) -> vec3f {
 
 	if ( ( L.stands & 1u ) > 0u ) {
 
-		let thing = mirrored_at( p, l, shake );
+		let thing = mirrored_at( p, l );
 		if ( thing.a > 0.0 ) { return thing.rgb; }
 		if ( ( L.stands & 4u ) > 0u ) { return mirrored_beyond( p, l ); }
 
@@ -174,7 +192,7 @@ fn beyond( p: vec3f, l: vec3f, shake: f32 ) -> vec3f {
 fn met( p: vec3f, l: vec3f, inner: vec3f, u: vec3f ) -> vec3f {
 
 	let shut = hidden( max( l.z, 1e-4 ), L.slopes );
-	if ( l.z > 0.0 && u.x * ( 1.0 + shut ) >= shut ) { return beyond( p, l, u.y ); }
+	if ( l.z > 0.0 && u.x * ( 1.0 + shut ) >= shut ) { return beyond( p, l ); }
 
 	let flat = max( length( l.xy ), 1e-6 );
 	let h = - l.xy / flat;
@@ -184,7 +202,7 @@ fn met( p: vec3f, l: vec3f, inner: vec3f, u: vec3f ) -> vec3f {
 	let m = normalize( vec3f( spread * ( lean * h + side * vec2f( - h.y, h.x ) ), 1.0 ) );
 	let o = max( - dot( l, m ), 1e-4 );
 	let away = l + 2.0 * o * m;
-	return mix( inner, beyond( p, vec3f( away.xy, abs( away.z ) ), u.y ), fresnel( o, WATER ) );
+	return mix( inner, beyond( p, vec3f( away.xy, abs( away.z ) ) ), fresnel( o, WATER ) );
 
 }
 
@@ -243,18 +261,17 @@ fn laid( picture: texture_2d<f32>, where_: vec4f, x: vec2f, wide: f32 ) -> vec4f
 }
 
 @fragment
-fn fs( p: Spot ) -> @location( 0 ) vec4f {
+fn fs( @builtin( position ) place: vec4f ) -> @location( 0 ) vec4f {
 
-	let far = distance( p.at, E.at.xyz );
+	let p = spot_at( place.xy );
+	if ( p.far <= 0.0 ) { discard; }
+
+	let far = p.far;
 	let wide = far / E.at.w;
 	let v = ( E.at.xyz - p.at ) / far;
-	var g = normalize( cross( dpdx( p.at ), dpdy( p.at ) ) );
-	g *= select( 1.0, - 1.0, dot( g, v ) < 0.0 );
-	// (the grid goes on where there is no water: under the ground, but where that hangs over it hangs down before the rock)
-	if ( p.own.z < 0.0 || ( ( L.stands & 16u ) > 0u && abs( g.z ) < 0.15 ) ) { discard; }
-	let face = normalize( p.facing.xyz );
+	let face = p.face;
 	var r = pow( p.own.x, 4.0 );
-	var n = upright( face, g, v );
+	var n = upright( face, p.grid, v );
 	var shows = 1.0;
 
 	// (where it runs thin over an edge its own picture may show nothing at all in the water: there the wet ground is seen itself, not a depth that is not there)
@@ -295,7 +312,7 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 	let spread = sqrt( 0.5 * r );
 	let high = c / max( spread * length( away ), 1e-9 );
 	let stood = hidden( c, r );
-	let shake = unit3( vec3u( vec2u( p.place.xy ), 7u ) );
+	let shake = unit3( vec3u( vec2u( place.xy ), 7u ) );
 	let open = open_at( p.rest, 0.0 );		// (as it is on the water's surface)
 	let cloud = laid( silt, R.hung, p.rest, 0.0 ).x;
 	var above = vec3f( 0.0 );
@@ -321,7 +338,7 @@ fn fs( p: Spot ) -> @location( 0 ) vec4f {
 	below /= f32( L.facets );
 	var foam = froth_at( p.rest, 0.5 * wide ) * vec4f( L.parts.ww, 1.0, 1.0 );
 	let crumbs = laid( rings, R.rings, p.rest, 0.5 * wide );
-	let shoal = p.facing.w;
+	let shoal = p.shoal;
 	if ( foam.y > 0.0 ) { below = mix( below, ( 1.0 - fresnel( c, WATER ) ) * mix( L.milk.rgb, L.over.rgb, shoal ) * lit( p.at, p.rest, vec3f( 0.0, 0.0, 1.0 ), face, open ), foam.y ); }
 	var light = L.parts.x * above + L.parts.y * below;
 

@@ -7,6 +7,7 @@ export { Depths, type Dimming, type Heights, type NetKind, type Shade } from './
 export { Flying, type FlyingLook, type MistLook } from './Flying.ts';
 export { everywhere, type Tiles } from './Lively.ts';
 export { Heaven, narrow, wide, type AirKind, type HeavenKind, type Photo } from './Heaven.ts';
+export { Nearest } from './Nearest.ts';
 export { into, NEARER, places } from './Picture.ts';
 export { lightOf, Sea, Surface, type Parts, type Seen, type Standing, type WaterKind } from './Sea.ts';
 export { Sheet } from './Sheet.ts';

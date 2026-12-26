@@ -26,6 +26,13 @@ export class Picture {
 
 	}
 
+	/** The same, to draw more over what is there. */
+	get more(): object {
+
+		return { colorAttachments: [ { view: this.light.createView(), loadOp: 'load', storeOp: 'store' } ], depthStencilAttachment: { view: this.depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } };
+
+	}
+
 	/** Takes the pass that was drawn last. */
 	add( work: Work ): void {
 
