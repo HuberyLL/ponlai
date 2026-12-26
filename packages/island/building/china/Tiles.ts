@@ -5,11 +5,11 @@
 // the seventh grade. Every tile lies along x, its lower end at 0 and its upper toward x, its round
 // side toward y and the top of that at 0.
 import type { Block, Build, Carved, Carving, Form, PartMaterial, Point, Rgb, Stroke, Vec } from '../../../render/building.ts';
-import { flower, laid, lobedPetal, peony, peonyLeaf, vine } from '../../../render/building.ts';
+import { cloud, flower, laid, lobedPetal, peony, peonyLeaf, vine } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, block, carved, from, jog } from '../Laying.ts';
 import { FIRED, GLAZE, glazed } from '../Making.ts';
-import { RIDGE_BEASTS, dragonHead, ridgeEater, sized } from './Beasts.ts';
+import { RIDGE_BEASTS, hornedBeast, ridgeEater, sized } from './Beasts.ts';
 import { ENDS, TONGUES, bordered, fanLine, tongueLine } from './Patterns.ts';
 
 const { greyTile } = COMMON;
@@ -126,11 +126,13 @@ const FINIAL: Carved = {
 };
 
 /** The file of beasts, each on the piece of round tile it was made with; the horned one behind them; what swallows the ridge's end. */
-const MODELLED = { ...GLAZES.yellow, marks: [], chips: { per: 1.2, deep: [ 0.0004, 0.004 ], long: [ 3, 8 ] }, edge: 0.0022, fine: 0.0013 } as const satisfies Omit<Carved, 'form'>;
+// (two hundred years on a roof: the glaze gone to amber, soot and dust lying in every fold)
+const OLD_YELLOW = GLAZES.yellow.layers!.map( ( l ) => ( { ...l, ran: { low: [ 0.4, 0.23, 0.14 ] as Rgb, high: [ 1.15, 1.25, 1.5 ] as Rgb }, skin: { ...l.skin, beds: [ [ 0.44, 0.172, 0.012 ], [ 0.5, 0.225, 0.02 ], [ 0.36, 0.128, 0.009 ] ] as Rgb[], grime: { colour: [ 0.05, 0.034, 0.02 ] as Rgb, most: 0.88, from: 0.07 }, coats: [ { colour: [ [ 0.24, 0.17, 0.095 ], [ 0.13, 0.092, 0.055 ] ] as [ Rgb, Rgb ], share: 0.34, cover: 0.5, length: 0.06, hollow: 1, roughness: 0.72 } ] } } ) );
+const MODELLED = { ...GLAZES.yellow, layers: OLD_YELLOW, marks: [], chips: { per: 1.2, deep: [ 0.0004, 0.004 ], long: [ 3, 8 ] }, edge: 0.0022, fine: 0.0013 } as const satisfies Omit<Carved, 'form'>;
 const TALL = 0.27, BEASTS = {
 	file: ( [ 'rider', 'dragon', 'phoenix', 'lion', 'horse' ] as const ).map( ( name ): Carved => ( { ...MODELLED, form: { kind: 'joined', soft: 0.004, of: sized( RIDGE_BEASTS[ name ], name === 'rider' ? 1.1 * TALL : TALL ) } } ) ),
-	horned: { ...MODELLED, form: { kind: 'joined', soft: 0.006, of: [ ...sized( dragonHead( { mane: 5 } ), 0.36, [ 0, 0.2, 0.04 ] ), { form: { kind: 'limb', line: [ [ 0, 0.0, - 0.13, 0.075 ], [ 0, 0.09, - 0.1, 0.085 ], [ 0, 0.2, 0.0, 0.08 ] ] }, soft: 0.03 }, { form: { kind: 'box', size: [ 0.17, 0.07, 0.3 ] }, at: [ 0, 0.02, - 0.08 ] } ] } } as Carved,
-	eater: { ...MODELLED, fine: 0.0019, form: { kind: 'joined', soft: 0.01, of: sized( ridgeEater(), 0.78 ) } } as Carved,
+	horned: { ...MODELLED, form: { kind: 'joined', soft: 0.005, of: [ ...sized( hornedBeast(), 0.44, [ 0, 0.05, 0 ] ), { form: { kind: 'box', size: [ 0.27, 0.075, 0.14 ] }, at: [ 0, 0.03, 0 ], carved: ( [ 'front', 'back' ] as const ).map( ( on ) => ( { on, of: [ - 0.062, 0.062 ].flatMap( ( x ) => laid( cloud( 0.007, 0.0045 ), { at: [ x, - 0.004 ], size: 0.8 } ) ) } ) ) } ] } } as Carved,
+	eater: { ...MODELLED, fine: 0.0021, edge: 0.004, form: { kind: 'joined', soft: 0.01, of: ridgeEater() } } as Carved,
 };
 
 export const TILES = { beasts: BEASTS, materials: MATERIALS, grey: GREY, yellow: YELLOW, glazes: GLAZES, found: FOUND, small: greyTile, smallEnds: small(), ridge: RIDGE, finial: FINIAL };
@@ -246,20 +248,16 @@ export const TILE_SAMPLES: Readonly<Record<string, Sample<typeof TILES>>> = {
 		for ( let i = 0; i < 5; i ++ ) s.place( carved( s, 'ridge strip', ridge.strip, 3 ), from( base, D, far - 0.22 - i * 0.402, O, 0.003 ), D, O, { older: jog( s, 0.1 ) } );
 		for ( let i = 0; i < 5; i ++ ) s.place( carved( s, 'ridge foot', { ...ridge.strip, form: { kind: 'box', size: [ 0.4, 0.09, 0.13 ] } }, 3 ), from( base, D, far - 0.26 - i * 0.402, O, - 0.044 ), D, O );
 		beasts.file.forEach( ( part, k ) => s.place( carved( s, `beast ${ k }`, part, 1 ), from( base, D, far - 0.1 - k * 0.205, O, 0.034 + row.radius - 0.008 ), [ jog( s, 0.03 ), 0, - 1 ], O ) );
-		s.place( carved( s, 'horned', beasts.horned, 1 ), from( base, D, far - 1.26, O, 0.034 + row.radius - 0.012 ), [ 0, 0, - 1 ], O );
+		s.place( carved( s, 'horned', beasts.horned, 1 ), from( base, D, far - 1.27, O, 0.034 + row.radius - 0.012 ), D, O );
 
 	},
 	ridgeend: ( build, { beasts, ridge, yellow }, seed ) => {
 
 		const s = build.structure( { age: 0.35, damp: 0.04 }, seed ), { row } = yellow, foot = 0.2;
-		s.place( carved( s, 'eater', beasts.eater, 1 ), [ - 0.36, foot, 0 ], X, Y );
-		for ( let i = 0; i < 3; i ++ ) {
-
-			s.place( carved( s, 'ridge strip', ridge.strip, 3 ), [ - 0.42 + i * 0.402, foot - 0.032, 0 ], X, Y );
-			s.place( carved( s, 'ridge block', ridge.block, 3 ), [ 0.13 + i * 0.402, foot, 0 ], X, Y );
-
-		}
-		for ( let i = 0; i < 4; i ++ ) s.place( carved( s, 'round tile', yellow.cover, 6 ), [ - 0.1 + i * row.long, foot + 0.23 + row.radius - 0.004, 0 ], X, Y );
+		s.place( carved( s, 'eater', beasts.eater, 1 ), [ - 0.47, foot, 0 ], X, Y );
+		for ( let i = 0; i < 5; i ++ ) s.place( carved( s, 'ridge strip', ridge.strip, 3 ), [ - 0.66 + i * 0.402, foot - 0.032, 0 ], X, Y );
+		for ( let i = 0; i < 3; i ++ ) s.place( carved( s, 'ridge block', ridge.block, 3 ), [ 0.13 + i * 0.402, foot, 0 ], X, Y );
+		for ( let i = 0; i < 4; i ++ ) s.place( carved( s, 'round tile', yellow.cover, 6 ), [ - 0.02 + i * row.long, foot + 0.23 + row.radius - 0.004, 0 ], X, Y );
 
 	},
 };

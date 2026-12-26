@@ -5,7 +5,7 @@
 // moulded plinth of 51 parts, 10, 8, 7, 10, 7 and 9 of them to its courses; a base twice its column's
 // breadth.
 import type { Block, Carved, Carving, Form, PartMaterial, Placed, Point, Rgb, Stroke, Vec } from '../../../render/building.ts';
-import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, ring, ringed, scroll, vine } from '../../../render/building.ts';
+import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, petal, ring, scroll, vine } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, bedded, block, carved, jog, lying, spot, way } from '../Laying.ts';
 import { LION, crouching, sized, spout } from './Beasts.ts';
@@ -16,12 +16,12 @@ const stone = COMMON.materials.stone as Extract<PartMaterial, { kind: 'mineral' 
 
 const MATERIALS: Record<string, PartMaterial> = {
 	stone, clay: COMMON.materials.clay, lime: COMMON.materials.lime, earth: COMMON.materials.earth,
-	// marble as coarse as sugar where the rain has been at it
-	marble: { ...stone, shine: 0.45, grain: { ...stone.grain, rough: { length: 0.008, high: 0.00026, fall: 0.75 }, grains: [ { size: 0.0011, high: 0.00016, differ: 0.12, share: 0.9 }, { size: 0.0028, high: 0.00014, differ: 0.09, share: 0.3 } ], pits: [ { every: 0.007, radius: [ 0.0003, 0.0013 ], deep: 0.7, share: 0.22 } ], shade: 0.24, stain: 0.08 }, weathering: { grime: { colour: [ 0.17, 0.155, 0.125 ], open: 0.12, low: 0.7 }, lichen: { colours: [ [ 0.3, 0.32, 0.25 ], [ 0.42, 0.4, 0.3 ] ], share: 0.12 }, soaked: [ 0.62, 0.6, 0.57 ], slick: 0.3, moss: 0.6 } },
+	// marble, dull and a little like sugar where the rain has been at it
+	marble: { ...stone, shine: 0.45, grain: { ...stone.grain, rough: { length: 0.006, high: 0.00012, fall: 0.75 }, grains: [ { size: 0.0008, high: 0.00007, differ: 0.07, share: 0.9 }, { size: 0.0021, high: 0.00006, differ: 0.045, share: 0.3 } ], pits: [ { every: 0.009, radius: [ 0.0003, 0.0011 ], deep: 0.7, share: 0.16 } ], shade: 0.16, stain: 0.08 }, weathering: { grime: { colour: [ 0.17, 0.155, 0.125 ], open: 0.12, low: 0.7 }, lichen: { colours: [ [ 0.3, 0.32, 0.25 ], [ 0.42, 0.4, 0.3 ] ], share: 0.12 }, soaked: [ 0.62, 0.6, 0.57 ], slick: 0.3, moss: 0.6 } },
 	// black and white and rust grains side by side
 	granite: { ...stone, shine: 0.45, grain: { ...stone.grain, side: 0.16, rough: { length: 0.008, high: 0.0004, fall: 0.8 }, grains: [ { size: 0.0024, high: 0.0003, differ: 0.62, share: 0.85 }, { size: 0.0042, high: 0.0003, differ: 0.4, share: 0.4 }, { size: 0.0012, high: 0.00015, differ: 0.5, share: 0.5 } ], pits: [ { every: 0.007, radius: [ 0.0003, 0.0015 ], deep: 0.7, share: 0.25 } ] } },
 	// a dense blue-grey limestone, rubbed on the heights by hands and sleeves
-	bluestone: { ...stone, shine: 0.5, grain: { ...stone.grain, rough: { length: 0.006, high: 0.00014, fall: 0.7 }, grains: [ { size: 0.0008, high: 0.00008, differ: 0.12, share: 0.7 } ], pits: [ { every: 0.009, radius: [ 0.0002, 0.0009 ], deep: 0.7, share: 0.2 } ], shade: 0.3, stain: 0.12 }, finish: { shine: 0.3, grain: 0.5 } },
+	bluestone: { ...stone, shine: 0.5, weathering: { ...stone.weathering, lichen: { ...stone.weathering.lichen, share: 0.22 * stone.weathering.lichen.share } }, grain: { ...stone.grain, rough: { length: 0.006, high: 0.00014, fall: 0.7 }, grains: [ { size: 0.0008, high: 0.00008, differ: 0.12, share: 0.7 } ], pits: [ { every: 0.009, radius: [ 0.0002, 0.0009 ], deep: 0.7, share: 0.2 } ], shade: 0.3, stain: 0.12 }, finish: { shine: 0.3, grain: 0.5 } },
 };
 
 type Marks = Block[ 'marks' ];
@@ -29,7 +29,7 @@ type Marks = Block[ 'marks' ];
 const STROKED = ( apart: number, deep: number, on: Marks[ number ][ 'on' ] = [ 'top', 'under', 'sides', 'ends' ], way = 1.5 ): Marks => [ { kind: 'strokes', on, way, apart, long: 0.07, deep, sure: 0.55, share: 0.7 } ];
 
 const WHITE: Carved[ 'skin' ] = {
-	beds: [ [ 0.68, 0.66, 0.605 ], [ 0.62, 0.605, 0.56 ], [ 0.72, 0.705, 0.655 ], [ 0.57, 0.565, 0.53 ] ], band: 0.22, differ: 0.07, drift: [ 0.2, 0.1 ], mottle: [ [ 0.04, 0.06 ], [ 0.012, 0.05 ] ], iron: { colour: [ 0.55, 0.42, 0.26 ], share: 0.18, length: 0.16 },
+	beds: [ [ 0.59, 0.55, 0.455 ], [ 0.53, 0.495, 0.415 ], [ 0.63, 0.595, 0.505 ], [ 0.465, 0.44, 0.38 ] ], band: 0.22, differ: 0.07, drift: [ 0.2, 0.1 ], mottle: [ [ 0.04, 0.06 ], [ 0.012, 0.05 ] ], iron: { colour: [ 0.55, 0.42, 0.26 ], share: 0.18, length: 0.16 },
 	grime: { colour: [ 0.2, 0.185, 0.15 ], most: 0.72, from: 0.1 }, edge: 0.1, top: 0.05,
 	// (soot and algae lie where the rain does not wash, and run down from every ledge)
 	coats: [
@@ -40,7 +40,7 @@ const WHITE: Carved[ 'skin' ] = {
 };
 const MARBLE = {
 	surface: 'marble', edge: 0.0028, warped: { length: 0.16, high: 0.0012 }, wears: 0.09, chips: { per: 2.2, deep: [ 0.0008, 0.011 ], long: [ 3, 8 ] }, cracks: { size: 0.4, wide: 0.0008, deep: 0.003, share: 0.1 }, fine: 0.0016,
-	face: { grain: { length: 0.03, high: 0.0007, fall: 0.7, least: 0.002 }, pits: [ { every: 0.02, radius: [ 0.0008, 0.0035 ], deep: 0.6, share: 0.2, crowd: 0.1 } ] }, torn: { grain: { length: 0.01, high: 0.0008, fall: 0.6, least: 0.002 } }, marks: [], skin: WHITE, fresh: { colour: [ 0.74, 0.73, 0.69 ], share: 0.6 },
+	face: { grain: { length: 0.03, high: 0.0007, fall: 0.7, least: 0.002 }, pits: [ { every: 0.02, radius: [ 0.0008, 0.0035 ], deep: 0.6, share: 0.2, crowd: 0.1 } ] }, torn: { grain: { length: 0.01, high: 0.0008, fall: 0.6, least: 0.002 } }, marks: [], skin: WHITE, fresh: { colour: [ 0.64, 0.62, 0.565 ], share: 0.6 },
 } as const satisfies Omit<Carved, 'form'>;
 
 /** A field sunk into a face, its corners drawn in: what the masons call a pool. */
@@ -98,10 +98,17 @@ const PLINTH = ( () => {
 
 } )();
 
+/** A petal of the lotus under a column, hanging with its tip on the ground: broad and full, a rim round it, two swellings side by side, and the tip turned up. */
+const BROAD_PETAL: Stroke[] = [
+	{ line: petal( 0.092, 0.003, 0.08, 0.72, 0.72 ), filled: true, high: 0.0155, over: 0.03, swell: 'round', lift: 0.42 },
+	{ line: petal( 0.092, 0.013, 0.066, 0.62, 0.7 ), filled: true, high: 0.0035, over: 0.004, swell: 'flat', cut: true },
+	...[ 1, - 1 ].map( ( e ): Stroke => ( { line: [ [ e * 0.006, 0.088 ], [ e * 0.007, 0.05 ], [ e * 0.012, 0.028 ], [ e * 0.034, 0.03 ], [ e * 0.052, 0.048 ], [ e * 0.052, 0.07 ], [ e * 0.045, 0.09 ] ], filled: true, high: 0.0085, over: 0.02, swell: 'round', on: true } ) ),
+	{ line: [ [ - 0.022, 0.013 ], [ 0, 0.004 ], [ 0.022, 0.013 ] ], wide: [ 0.001, 0.0055, 0.001 ], high: 0.006, on: true },
+];
 /** What a column of 300 mm stands on: the plain swelling of the Qing, the lotus of the Tang and Song, the drum of the south. */
 const BASES: Carved[] = [
 	{ ...MARBLE, marks: STROKED( 0.006, 0.0005 ), form: { kind: 'joined', of: [ { form: { kind: 'turned', line: [ [ 0, 0.27 ], [ 0, 0.27 ], [ 0.01, 0.262 ], [ 0.03, 0.225 ], [ 0.055, 0.196 ], [ 0.08, 0.182 ], [ 0.093, 0.181 ], [ 0.098, 0.176 ], [ 0.098, 0.176 ], [ 0.098, 0 ] ] }, turn: [ 0, 0, Math.PI / 2 ] }, box( [ 0.6, 0.09, 0.6 ], [ 0, - 0.043, 0 ] ) ] } },
-	{ ...MARBLE, form: { kind: 'joined', soft: 0.002, of: [ { form: { kind: 'turned', line: [ [ 0, 0.285 ], [ 0, 0.285 ], [ 0.02, 0.283 ], [ 0.05, 0.262 ], [ 0.075, 0.222 ], [ 0.088, 0.196 ], [ 0.088, 0.196 ], [ 0.098, 0.204 ], [ 0.112, 0.2 ], [ 0.118, 0.19 ], [ 0.118, 0.19 ], [ 0.118, 0 ] ] }, turn: [ 0, 0, Math.PI / 2 ] }, box( [ 0.6, 0.09, 0.6 ], [ 0, - 0.043, 0 ] ) ] }, carved: [ { on: 'top', of: ringed( [ ...laid( lobedPetal( 0.2, 0.284, 0.044, 0.008 ), { turn: Math.PI / 10 } ), ...lobedPetal( 0.196, 0.286, 0.056, 0.016 ) ], 10 ) } ] },
+	{ ...MARBLE, form: { kind: 'joined', soft: 0.002, of: [ { form: { kind: 'turned', line: [ [ 0, 0.285 ], [ 0, 0.285 ], [ 0.02, 0.283 ], [ 0.05, 0.262 ], [ 0.075, 0.222 ], [ 0.088, 0.196 ], [ 0.088, 0.196 ], [ 0.098, 0.204 ], [ 0.112, 0.2 ], [ 0.118, 0.19 ], [ 0.118, 0.19 ], [ 0.118, 0 ] ] }, turn: [ 0, 0, Math.PI / 2 ], carved: [ { on: 'round', times: 10, of: [ ...laid( BROAD_PETAL, { at: [ 0.0895, 0 ] } ), ...BROAD_PETAL ] } ] }, box( [ 0.6, 0.09, 0.6 ], [ 0, - 0.043, 0 ] ) ] } },
 	{ ...MARBLE, marks: [], form: { kind: 'joined', of: [ { form: { kind: 'turned', line: [ [ 0, 0.196 ], [ 0, 0.196 ], [ 0.03, 0.216 ], [ 0.07, 0.234 ], [ 0.12, 0.241 ], [ 0.17, 0.234 ], [ 0.21, 0.216 ], [ 0.24, 0.196 ], [ 0.24, 0.196 ], [ 0.24, 0 ] ] }, turn: [ 0, 0, Math.PI / 2 ], carved: [ { on: 'round', times: 26, of: [ disc( 0, 0.028, 0.0115, { high: 0.009 } ), disc( 0, 0.212, 0.0115, { high: 0.009 } ) ] }, { on: 'round', times: 8, of: [ ...[ 0.047, 0.193 ].map( ( x ): Stroke => ( { line: [ [ - 0.2, x ], [ 0.2, x ] ], wide: 0.0035, high: 0.005, swell: 'flat' } ) ), ...laid( vine( 2 * Math.PI * 0.241 / 8, 0.054, { high: 0.009, wide: 0.005, bloom: true } ), { at: [ 0, 0.12 ] } ) ] } ] }, box( [ 0.56, 0.09, 0.56 ], [ 0, - 0.043, 0 ] ) ] } },
 ];
 
@@ -119,12 +126,12 @@ const JOINT_EARTH: Block = { ...mortar, surface: 'earth', size: [ 1, 1, 0.09 ], 
 
 /** Long stones of granite, faced with the axe in close rows, hollow where people tread. */
 const GRANITE: Block[ 'skin' ] = {
-	...dressed.skin, beds: [ [ 0.46, 0.43, 0.38 ], [ 0.41, 0.385, 0.345 ], [ 0.5, 0.465, 0.41 ], [ 0.47, 0.41, 0.33 ] ], band: 40, differ: 0.09, drift: [ 0.3, 0.1 ], mottle: [ [ 0.006, 0.1 ], [ 0.0024, 0.16 ] ], iron: { colour: [ 0.46, 0.31, 0.18 ], share: 0.3, length: 0.2 }, edge: 0.12,
-	coats: [ { colour: [ [ 0.17, 0.155, 0.13 ], [ 0.11, 0.1, 0.085 ] ], share: 0.3, cover: 0.5, length: 0.12, streak: 0.3, gather: [ 0.35, 0.6 ], hollow: 0.4, roughness: 0.92 }, { colour: [ [ 0.33, 0.28, 0.2 ], [ 0.26, 0.215, 0.15 ] ], share: 0.25, cover: 0.4, length: 0.1, roughness: 0.92 } ],
+	...dressed.skin, beds: [ [ 0.335, 0.3, 0.24 ], [ 0.285, 0.26, 0.215 ], [ 0.38, 0.34, 0.275 ], [ 0.33, 0.27, 0.195 ] ], band: 40, differ: 0.13, drift: [ 0.3, 0.1 ], mottle: [ [ 0.006, 0.1 ], [ 0.0024, 0.16 ] ], iron: { colour: [ 0.4, 0.26, 0.145 ], share: 0.34, length: 0.2 }, edge: 0.16, top: 0.12,
+	coats: [ { colour: [ [ 0.15, 0.13, 0.1 ], [ 0.095, 0.085, 0.068 ] ], share: 0.5, cover: 0.55, length: 0.05, streak: 3, sharp: 0.8, gather: [ 0.35, 0.6 ], up: - 0.8, hollow: 0.4, roughness: 0.92 }, { colour: [ [ 0.33, 0.28, 0.2 ], [ 0.26, 0.215, 0.15 ] ], share: 0.25, cover: 0.4, length: 0.1, roughness: 0.92 } ],
 };
 const STEP: Block = {
 	...dressed, surface: 'granite', size: [ 0.8, 0.128, 0.4 ], differ: 0, askew: 0.002, bowed: 0.002, edge: [ 0.003, 0.012 ], wears: 0.06, chips: { per: 7, deep: [ 0.0015, 0.016 ], long: [ 3, 8 ], corners: 0.4, corner: [ 0.005, 0.03 ] }, face: { dishes: [ { size: 0.34, deep: 0.003, worn: 0.5 } ], grain: { length: 0.09, high: 0.0012, fall: 0.8, least: 0.002 }, pits: [ { every: 0.02, radius: [ 0.001, 0.004 ], deep: 0.6, share: 0.2, crowd: 0.1 } ] },
-	marks: STROKED( 0.0062, 0.0013 ), cracks: undefined, skin: GRANITE, fresh: { colour: [ 0.52, 0.49, 0.44 ], share: 0.6 }, fine: 0.0018,
+	marks: STROKED( 0.0062, 0.0013 ), cracks: undefined, skin: GRANITE, fresh: { colour: [ 0.43, 0.4, 0.34 ], share: 0.6 }, fine: 0.0018,
 };
 /** the sloping stone beside them, its foot let into the ground */
 const RISE = 0.128, TREAD = 0.32;
@@ -133,7 +140,7 @@ const CHEEK: Carved = { ...MARBLE, surface: 'granite', skin: GRANITE, fresh: STE
 /** The stone a door turns on, its outer end carved: a drum on a rolled leaf on a plinth with a cloth over it, a small lion asleep on the top. */
 const DARK: Carved[ 'skin' ] = {
 	...BLUE, beds: [ [ 0.075, 0.078, 0.08 ], [ 0.06, 0.063, 0.066 ], [ 0.095, 0.097, 0.097 ] ], differ: 0.03, drift: [ 0.14, 0.12 ], iron: undefined, grime: { colour: [ 0.3, 0.29, 0.265 ], most: 0.85, from: 0.04 }, edge: 0.05,
-	coats: [ { colour: [ [ 0.36, 0.35, 0.32 ], [ 0.27, 0.26, 0.235 ] ], share: 0.42, cover: 0.62, length: 0.03, hollow: 0.95, roughness: 0.92 } ], roughness: [ 0.38, 0.2 ],
+	coats: [ { colour: [ [ 0.36, 0.35, 0.32 ], [ 0.27, 0.26, 0.235 ] ], share: 0.3, cover: 0.5, length: 0.05, hollow: 1.3, roughness: 0.92 } ], roughness: [ 0.38, 0.2 ],
 };
 const TURN: Vec = [ 0, - Math.PI / 2, 0 ];
 const DRUM = ( () => {
@@ -210,7 +217,10 @@ const GATE_LION: Carved = {
 		{ form: { kind: 'box', size: [ 0.54, 0.05, 0.68 ] }, at: [ 0, 0.29, - 0.02 ], soft: 0.001 }, { form: { kind: 'box', size: [ 0.5, 0.2, 0.64 ] }, at: [ 0, 0.17, - 0.02 ], soft: 0.001, carved: [ { on: 'front', of: [ ...pool( 0.4, 0.13, 0.008, 0.016 ), ...[ - 0.09, 0.09 ].flatMap( ( x ) => laid( vine( 0.18, 0.05, { high: 0.009, wide: 0.005, bloom: true } ), { at: [ x, 0 ] } ) ) ] }, ...( [ 'far', 'near' ] as const ).map( ( on ): Carving => ( { on, of: [ ...pool( 0.54, 0.13, 0.008, 0.016 ), ...[ - 0.16, 0, 0.16 ].flatMap( ( x ) => laid( vine( 0.16, 0.05, { high: 0.009, wide: 0.005, bloom: true } ), { at: [ x, 0 ] } ) ) ] } ) ) ] }, { form: { kind: 'box', size: [ 0.56, 0.08, 0.7 ] }, at: [ 0, 0.04, - 0.02 ], soft: 0.001 },
 	] },
 };
-const SPOUT: Carved = { ...MARBLE, chips: { per: 1.4, deep: [ 0.0008, 0.01 ], long: [ 3, 8 ] }, fine: 0.0017, form: { kind: 'joined', soft: 0.008, of: sized( spout(), 0.36 ) } };
+const SPOUT: Carved = { ...MARBLE, chips: { per: 1.4, deep: [ 0.0008, 0.01 ], long: [ 3, 8 ] }, fine: 0.0016,
+	// (lichen as black as ink sits in specks wherever water stands, and runs together in the hollows)
+	skin: { ...WHITE, grime: { colour: [ 0.13, 0.115, 0.09 ], most: 0.75, from: 0.1 }, coats: [ WHITE.coats[ 1 ], { colour: [ [ 0.06, 0.06, 0.055 ], [ 0.035, 0.035, 0.032 ] ], share: 0.13, cover: 0.8, length: 0.007, sharp: 2.6, gather: [ 0.12, 0.7 ], up: 0.5, hollow: 0.9, roughness: 0.95 } ] },
+	 form: { kind: 'joined', soft: 0.008, of: sized( spout(), 0.36 ) } };
 
 export const STONES = { materials: MATERIALS, post: POST, panel: PANEL_STONE, sill: SILL, plinth: PLINTH, bases: BASES, flagstone: FLAGSTONE, earth: JOINT_EARTH, step: STEP, cheek: CHEEK, drum: DRUM, lion: GATE_LION, spout: SPOUT, lake: [ lakeStone( 1.35, 1 ), lakeStone( 0.62, 5 ) ], pebbles: PEBBLES, column: { ...MARBLE, surface: 'granite', form: { kind: 'box', size: [ 1, 1, 1 ] } } as Carved };
 

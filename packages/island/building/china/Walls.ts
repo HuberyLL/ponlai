@@ -41,8 +41,8 @@ const BEATEN: Carved = { ...COURSE, carved: [ { on: 'top', of: Array.from( { len
 const DAUB: Coat = {
 	...lime, surface: 'earth', thick: 0.03, waves: { length: 0.17, high: 0.011 }, off: { piece: 0.075, share: 0.2, length: 0.34, ragged: 0.006 }, skim: { thick: 0.0005, back: 0.01, share: 0 }, edge: 0.0035,
 	face: { grain: { length: 0.07, high: 0.0017, fall: 0.7, least: 0.002 }, pits: [ { every: 0.018, radius: [ 0.0009, 0.004 ], deep: 0.7, share: 0.3, crowd: 0.09 } ] }, torn: mudBrick.torn, marks: [ { kind: 'swept', on: [ 'top' ], wide: 0.08, long: 0.24, high: 0.0016, lines: { apart: 0.007, deep: 0.0009 } } ],
-	cracks: { size: 0.15, wide: 0.0019, deep: 0.005, share: 0.36, even: 0.08 }, straw: { per: 5200, long: [ 0.012, 0.07 ], wide: [ 0.0011, 0.0036 ], colours: mudBrick.straw!.colours }, skin: { ...mudBrick.skin, beds: [ [ 0.4, 0.275, 0.17 ], [ 0.35, 0.235, 0.145 ], [ 0.45, 0.32, 0.205 ] ] }, fresh: { colour: [ 0.34, 0.225, 0.135 ], share: 0.4 }, fine: 0.0015,
-	layers: [ { thick: 0.0016, levels: 0.45, off: { share: 0.27, flake: 0.03, length: 0.34, ragged: 0.8, rubbed: 0.3 }, skin: { ...lime.skin, coats: [ { colour: [ [ 0.56, 0.47, 0.35 ], [ 0.47, 0.38, 0.27 ] ], share: 0.3, cover: 0.55, length: 0.16, roughness: 0.94 } ] } } ],
+	cracks: { size: 0.15, wide: 0.0019, deep: 0.005, share: 0.36, even: 0.08 }, straw: { per: 9500, long: [ 0.008, 0.05 ], wide: [ 0.0012, 0.0038 ], colours: [ [ 0.62, 0.5, 0.3 ], [ 0.7, 0.59, 0.38 ], [ 0.52, 0.4, 0.22 ] ] }, skin: { ...mudBrick.skin, beds: [ [ 0.4, 0.275, 0.17 ], [ 0.35, 0.235, 0.145 ], [ 0.45, 0.32, 0.205 ] ] }, fresh: { colour: [ 0.34, 0.225, 0.135 ], share: 0.4 }, fine: 0.0015,
+	layers: [ { thick: 0.0016, levels: 0.45, off: { share: 0.36, flake: 0.03, length: 0.3, ragged: 0.7, rubbed: 0.3 }, skin: { ...lime.skin, coats: [ { colour: [ [ 0.56, 0.47, 0.35 ], [ 0.47, 0.38, 0.27 ] ], share: 0.3, cover: 0.55, length: 0.16, roughness: 0.94 } ] } } ],
 };
 const ROD: Cane = { ...COMMON.cane, surface: 'rod', oval: 0.06, skin: { share: 0.85, long: 0.2, wide: 0.012, thick: 0.0004 }, wood: [ 0.05, 0.25 ], bark: [ 0.4, 0.85 ] };
 
