@@ -118,7 +118,8 @@ if ( ! isMainThread ) {
 		const o = j * MAP + i, x = i * metres, z = j * metres, steep = Math.hypot( high( i + 1, j ) - high( i - 1, j ), high( i, j + 1 ) - high( i, j - 1 ) ) / ( 2 * metres ), over = height[ o ] - sea;
 		const wet = Math.min( 1, Math.max( 0, Math.log2( Math.max( 1, flow[ o ] / 900 / ( 0.03 + steep ) ) ) / 14 ) );
 		// woods come in stretches with open land between; they like the damp and the slopes, and keep from the sea and from the heights
-		const wood = ramp( mess( x / 520, z / 520 ) * 0.46 + mess( x / 210 + 31.7, z / 210 ) * 0.34 + mess( x / 74 + 7.9, z / 74 ) * 0.2 + 0.22 * ( wet - 0.4 ) + 0.12 * ramp( steep, 0.12, 0.45 ), 0.44, 0.58 ) * ramp( over, 3.2, 7 ) * ramp( steep, 1.3, 0.85 ) * ramp( over, 480, 300 );
+		// ( and in them are glades, where an old tree has fallen: the sun comes in there )
+		const glade = ramp( mess( x / 31 + 3.3, z / 31 + 8.1 ) * 0.75 + mess( x / 12, z / 12 + 5.7 ) * 0.25, 0.27, 0.4 ), wood = ( 0.2 + 0.8 * glade ) * ramp( mess( x / 520, z / 520 ) * 0.46 + mess( x / 210 + 31.7, z / 210 ) * 0.34 + mess( x / 74 + 7.9, z / 74 ) * 0.2 + 0.22 * ( wet - 0.4 ) + 0.12 * ramp( steep, 0.12, 0.45 ), 0.44, 0.58 ) * ramp( over, 3.2, 7 ) * ramp( steep, 1.3, 0.85 ) * ramp( over, 480, 300 );
 		map.set( [ byte( open[ Math.min( H - 1, j >> 1 ) * H + Math.min( H - 1, i >> 1 ) ] ), byte( wood ), byte( wet ), byte( 1 / ( 1 + steep ) ) ], o * 4 );
 
 	}

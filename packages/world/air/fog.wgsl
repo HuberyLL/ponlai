@@ -9,6 +9,8 @@
 @group( 0 ) @binding( 4 ) var<storage, read> around: array<vec4f, 10>;
 @group( 0 ) @binding( 5 ) var cells: texture_storage_3d<rgba16float, write>;
 @group( 0 ) @binding( 6 ) var many: texture_2d<f32>;
+@group( 0 ) @binding( 7 ) var maps: texture_2d<f32>;                   // the world from above: how open to the sky, how deep in the wood
+@group( 0 ) @binding( 8 ) var grounds: texture_2d<f32>;                // and how high the ground lies
 const REACH = 12000.0;
 const FINE = 12.0;
 fn farOf( w: f32 ) -> f32 { return FINE * ( exp2( w * log2( 1 + REACH / FINE ) ) - 1 ); }
@@ -29,7 +31,10 @@ fn mistAt( p: vec3f ) -> f32 { return frame.wind.w * exp( -max( 0.0, p.y - frame
 	let r = GROUND + max( 0.0, p.y / 1000 );
 	let sunny = frame.sunlight.rgb * textureSampleLevel( through, smoothly, throughAt( r, frame.sun.y ), 0 ).rgb * smoothstep( -0.01, 0.01, frame.sun.y ) * sunThere( p, 1 );
 	let mist = mistAt( p );
-	let sky = around[ 0 ].rgb * 0.282095 * 1.6;
+	// ( under the crowns the air sees little of the sky )
+	let uv = p.xz / ( 2 * frame.world.x ) + 0.5;
+	let crowns = textureSampleLevel( maps, smoothly, uv, 0 ).g * smoothstep( 14.0, 6.0, p.y - textureSampleLevel( grounds, smoothly, uv, 0 ).r );
+	let sky = around[ 0 ].rgb * 0.282095 * 1.6 * ( 1 - 0.75 * crowns );
 	let sent = sunny * ( ( a.scatter * phaseAir( c ) + a.dust * phaseDust( c ) ) / 1000 + mist * phaseDust( c ) ) + sky * ( ( a.scatter + a.dust ) / 1000 + mist );
 	var now = vec4f( sent, mist );
 	if ( frame.world.w > 0 ) {

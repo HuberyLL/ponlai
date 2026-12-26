@@ -37,8 +37,8 @@ import wet from './water/water.wgsl?raw';
 const SQUARES = [ { half: 11, every: 1 }, { half: 44, every: 1 }, { half: 180, every: 2 }, { half: 760, every: 4 }, { half: 4600, every: 16 } ], TEXELS = 2048;
 /** how far over and under what a square shows something may stand that shades it, metres */
 const OVER = 2600;
-/** from this square on the trees are drawn into them from their pictures */
-const FAR = 3;
+/** the first of them that also has the trees that are drawn from their pictures, and the first that has all trees so and nothing whole */
+const PICTURES = 2, FAR = 3;
 /** how far what is drawn may lie from the finest, pixels */
 const LIMIT = 2;
 /** half the sun's width, as a slope */
@@ -180,13 +180,13 @@ export class OpenWorld {
 		const { things, far, lawn, water } = this, name = ( k: number ): string => `sun ${ k }`;
 		kit.submit( 'sun', ( encoder ) => {
 
-			for ( const k of drawn ) if ( k >= FAR ) far.find( encoder, name( k ), this.squares[ k ].matrix, still, true );
+			for ( const k of drawn ) if ( k >= PICTURES ) far.find( encoder, name( k ), this.squares[ k ].matrix, still, k >= FAR );
 			for ( const k of drawn ) {
 
 				const pass = encoder.beginRenderPass( { colorAttachments: [], depthStencilAttachment: { view: this.sunViews[ k ], depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
 				kit.render( 'ground, sun', frame + corner + shadow, { fragment: null, constants: { SQUARE: k }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', depthBias: - 1, depthBiasSlopeScale: - 1.5 } } ).set( pass, lies );
 				this.tiles.draw( pass, planesOf( this.squares[ k ].matrix ) );
-				if ( k >= FAR ) far.draw( pass, name( k ), uniform, smoothly, k );
+				if ( k >= PICTURES ) far.draw( pass, name( k ), uniform, smoothly, k );
 				pass.end();
 
 			}
@@ -221,7 +221,7 @@ export class OpenWorld {
 			const [ was, now ] = n % 2 ? [ 1, 0 ] : [ 0, 1 ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const;
 			const heavens = { frame: uniform, smoothly, around: air.around, through: air.through, sky: air.sky, depths: t.front };
 			clouds.cover( pass, heavens );
-			run( 'fog fill', frame + airy + overcast + shadows + fog, { through: air.through, last: this.fog[ was ], around: clouds.around, cells: this.fog[ now ], many: air.through }, 40, 23, 24, 'fill' );
+			run( 'fog fill', frame + airy + overcast + shadows + fog, { through: air.through, last: this.fog[ was ], around: clouds.around, cells: this.fog[ now ], many: air.through, maps: this.maps, grounds: water.lies.grounds }, 40, 23, 24, 'fill' );
 			run( 'fog gather', frame + airy + overcast + shadows + fog, { through: air.through, last: this.fog[ now ], around: clouds.around, cells: this.fog[ 2 ], many: air.through }, 20, 12, 1, 'gather' );
 			run( 'hollow', frame + hollow, { depths: t.depth, facing: t.facing, last: t.hollows[ was ], hollows: t.hollows[ now ] }, ...half );
 			const seen = clouds.view( pass, heavens );

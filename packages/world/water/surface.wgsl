@@ -27,8 +27,7 @@ struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @locati
 	let horizon = select( select( -2.0, 2.0, mid.y < 0 ), h.y / h.w, h.w > 0 );
 	let top = min( horizon - 0.0004, 1.25 );
 	let y = mix( -1.35, top, f32( p.y ) / f32( DOWN ) );
-	let q = frame.fromClip * vec4f( x, y, 1, 1 );
-	let way = normalize( q.xyz / q.w - frame.eye.xyz );
+	let way = normalize( ( frame.fromClip * vec4f( x, y, 0, 1 ) ).xyz );
 	let far = min( over / max( -way.y, 1e-5 ), 60000.0 );
 	let rest = frame.eye.xz + way.xz * far;
 	let wide = far * 2.7 / f32( ACROSS ) + far * far / over * 2.2 / f32( DOWN ) * 0.25;
@@ -40,8 +39,16 @@ struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @locati
 	let s = surfAt( rest, deep );
 	var at = vec3f( rest.x + m.x, level + m.y, rest.y + m.z );
 	at.y += s.high * near;
-	// the sheet that has run up the sand lies on it
-	if ( deep < 0.6 && near > 0 ) { let film = level + s.ran * near; at.y = max( at.y, min( film, ground + 0.05 ) ); at.x = mix( rest.x, at.x, clamp( deep / 0.6, 0.0, 1.0 ) ); at.z = mix( rest.y, at.z, clamp( deep / 0.6, 0.0, 1.0 ) ); }
+	// the sheet that has run up the sand lies on it, thinner and thinner
+	if ( deep < 0.8 && near > 0 ) {
+
+		let film = level + s.ran * near - select( ground, softly( rest, ground ), far < 200 );
+		at.y = max( at.y, ground + clamp( film * 0.6, -0.2, 0.06 ) );
+		let k = clamp( deep / 0.8, 0.0, 1.0 );
+		at.x = mix( rest.x, at.x, k );
+		at.z = mix( rest.y, at.z, k );
+
+	}
 	o.at = at;
 	o.rest = rest;
 	o.flow = vec4f( 0, 0, 0, -1 );
@@ -103,6 +110,13 @@ fn laced( at: vec2f, dx: vec2f, dy: vec2f, much: f32 ) -> f32 {
 	var rough = 0.0;
 	var foam = 0.0;
 	let v = normalize( frame.eye.xyz - i.at );
+	// ( where the water ends, and how fast it gets deeper there: a metre from its lip is a metre on flat sand and on steep )
+	var ground = groundUnder( i.rest );
+	if ( i.flow.w < 0 && i.deep < 1.2 ) { ground = softly( i.rest, ground ); }
+	let gx = dpdx( ground );
+	let gy = dpdy( ground );
+	let turned = dx.x * dy.y - dx.y * dy.x;
+	let leans = max( 0.012, length( vec2f( gx * dy.y - gy * dx.y, gy * dx.x - gx * dy.x ) ) / max( abs( turned ), 1e-12 ) );
 	if ( i.flow.w < 0 ) {
 
 		let left = leftOf( i.deep );
@@ -122,16 +136,16 @@ fn laced( at: vec2f, dx: vec2f, dy: vec2f, much: f32 ) -> f32 {
 
 			let surf = surfAt( i.rest, i.deep );
 			let e = 0.4;
-			let ground = groundUnder( i.rest );
 			let hx = surfAt( i.rest + vec2f( e, 0 ), i.deep ).high - surf.high;
 			let hz = surfAt( i.rest + vec2f( 0, e ), i.deep ).high - surf.high;
 			s += vec2f( hx, hz ) / e * smoothstep( 0.0, 0.5, i.deep );
 			foam = max( foam, surf.broken );
-			// foam at the lip of what runs up, and lines of it that were left behind
-			let film = i.at.y - ground;
-			let reach = frame.lens.w + surf.ran - ground;
-			foam = max( foam, smoothstep( 0.9, 0.0, i.deep ) * 0.85 * smoothstep( 0.16, 0.02, abs( reach - 0.03 ) ) );
-			foam = max( foam, smoothstep( 0.7, 0.1, i.deep ) * 0.42 * smoothstep( 0.0, 0.05, film ) );
+			// foam at the lip of what runs up, and a net of it that is left behind, which breaks up until the next one comes
+			let film = frame.lens.w + surf.ran - ground;
+			if ( film < 0 && i.deep < 1.2 ) { discard; }
+			let patchy = soft2( i.rest / 2.7 ) * 0.6 + soft2( i.rest / 9 + 31 ) * 0.7;
+			foam = max( foam, smoothstep( 0.9, 0.0, i.deep ) * ( ( 0.26 + 0.4 * patchy ) * smoothstep( 1.2 + patchy, 0.1, film / leans ) + 0.4 * smoothstep( 0.4, 0.05, film / leans ) ) );
+			foam = max( foam, smoothstep( 2.6, 0.3, i.deep ) * surf.left * patchy * 0.75 * smoothstep( 0.0, 0.05, film ) );
 
 		}
 		let away = distance( i.at, frame.eye.xyz );

@@ -5,10 +5,12 @@
 // is, how bright the sky is each way. All lengths here are kilometres.
 const GROUND = 6360.0;
 const EDGE = 6460.0;
-const BLUE = vec3f( 5.802, 13.558, 33.1 ) * 1e-3;         // what clean air scatters, a km at the ground
+// ( both at 615, 540 and 450 nm, where a screen's own three colours lie: with the usual 680 nm for red, where ozone takes in
+// almost nothing, the sky after sunset is purple )
+const BLUE = vec3f( 7.4, 14.6, 29.5 ) * 1e-3;         // what clean air scatters, a km at the ground
 const DUST = 3.996e-3;                                    // what haze scatters, and what it takes in
 const DUST_TAKES = 0.44e-3;
-const OZONE = vec3f( 0.650, 1.881, 0.085 ) * 1e-3;
+const OZONE = vec3f( 2.5, 1.75, 0.2 ) * 1e-3;
 const G = 0.8;
 
 struct Air { scatter: vec3f, dust: f32, takes: vec3f }
@@ -68,10 +70,11 @@ fn throughFrom( uv: vec2f ) -> vec2f {
 // the table of the sky as it is seen from the eye: around from the sun, and up with more room at the horizon
 fn skyAt( way: vec3f, sun: vec3f, r: f32 ) -> vec2f {
 
-	let level = -acos( clamp( sqrt( max( 0.0, ( r - GROUND ) * ( r + GROUND ) ) ) / r, 0.0, 1.0 ) );      // the horizon lies so far under the eye's level
+	let level = -asin( clamp( sqrt( max( 0.0, ( r - GROUND ) * ( r + GROUND ) ) ) / r, 0.0, 1.0 ) );      // the horizon lies so far under the eye's level
 	let up = asin( clamp( way.y, -1.0, 1.0 ) ) - level;
 	let part = select( 1.5707963 + level, 1.5707963 - level, up > 0 );
-	let v = 0.5 + 0.5 * sign( up ) * sqrt( clamp( abs( up ) / part, 0.0, 1.0 ) );
+	// ( the row next to the horizon blends with none beyond it )
+	let v = 0.5 + 0.5 * sign( up ) * max( sqrt( clamp( abs( up ) / part, 0.0, 1.0 ) ), 1.0 / 160 );
 	let a = normalize( way.xz + vec2f( 1e-6, 0 ) );
 	let b = normalize( sun.xz + vec2f( 1e-6, 0 ) );
 	let turn = acos( clamp( dot( a, b ), -1.0, 1.0 ) ) / 3.14159265;
@@ -80,7 +83,7 @@ fn skyAt( way: vec3f, sun: vec3f, r: f32 ) -> vec2f {
 }
 fn skyFrom( uv: vec2f, sun: vec3f, r: f32 ) -> vec3f {
 
-	let level = -acos( clamp( sqrt( max( 0.0, ( r - GROUND ) * ( r + GROUND ) ) ) / r, 0.0, 1.0 ) );
+	let level = -asin( clamp( sqrt( max( 0.0, ( r - GROUND ) * ( r + GROUND ) ) ) / r, 0.0, 1.0 ) );
 	let c = 2 * uv.y - 1;
 	let up = level + sign( c ) * c * c * select( 1.5707963 + level, 1.5707963 - level, c > 0 );
 	let turn = uv.x * uv.x * 3.14159265;

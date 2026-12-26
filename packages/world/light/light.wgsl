@@ -104,12 +104,12 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 
 	// what little of it is open: hollows of the surface, what stands near, what the land hides; light goes on between bright walls ( Jimenez 2016 )
 	// ( under the trees the crowns keep most of the sky )
-	let crowns = map.g * smoothstep( 10.0, 3.0, p.y - textureSampleLevel( grounds, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 ).r );
-	let open = min( more.z, hollow.r ) * mix( 1.0, map.r, 0.85 ) * ( 1 - 0.55 * crowns );
+	let crowns = map.g * smoothstep( 13.0, 2.0, p.y - textureSampleLevel( grounds, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 ).r );
+	let open = min( more.z, hollow.r ) * mix( 1.0, map.r, 0.85 ) * ( 1 - 0.68 * crowns );
 	let much = max( vec3f( open ), ( ( open * ( 2.0404 * colour - 0.3324 ) + ( -4.7951 * colour + 0.6417 ) ) * open + ( 2.7552 * colour + 0.6903 ) ) * open );
 	// the ground beside it, lit by the sun and the sky, lights what does not look up
 	let ground = vec3f( 0.13, 0.12, 0.075 );
-	let below = ground * ( around[ 9 ].rgb * max( 0.0, sun.y ) * mix( 0.35, 1.0, shade ) * 0.75 + skyLight( vec3f( 0, 1, 0 ) ) * map.r );
+	let below = ground * ( around[ 9 ].rgb * max( 0.0, sun.y ) * mix( 0.35 - 0.3 * crowns, 1.0, shade ) * 0.75 + skyLight( vec3f( 0, 1, 0 ) ) * map.r * ( 1 - 0.68 * crowns ) );
 	let around_ = mix( ( skyLight( vec3f( 0, 1, 0 ) ) + skyLight( vec3f( 0, -1, 0 ) ) ) * 0.5, skyLight( n ), agree );
 	let given = left * around_ * much + below * ( 0.5 - 0.5 * n.y ) * mix( 0.4, 1.0, hollow.r );
 	var c = colour * ( given + sunny * nl ) / PI * ( 1 - 0.04 );

@@ -32,8 +32,16 @@ fn groundUnder( at: vec2f ) -> f32 {
 
 }
 
-/** The swell at the coast: how high it stands, how much of it is broken, and how high the last one has run up. */
-struct Surf { high: f32, broken: f32, ran: f32, front: f32 }
+/** The same without the edges that the ground is made of, so that the water's end is one line and not many straight ones. */
+fn softly( at: vec2f, own: f32 ) -> f32 {
+
+	const E = 0.75;
+	return ( own * 2 + groundUnder( at + vec2f( E, 0.3 ) ) + groundUnder( at + vec2f( -0.3, E ) ) + groundUnder( at + vec2f( -E, -0.3 ) ) + groundUnder( at + vec2f( 0.3, -E ) ) ) / 6;
+
+}
+
+/** The swell at the coast: how high it stands, how much of it is broken, how high the last one has run up, and how much of its foam is left. */
+struct Surf { high: f32, broken: f32, ran: f32, left: f32 }
 fn surfAt( at: vec2f, deep: f32 ) -> Surf {
 
 	let uv = at / ( 2 * frame.world.x ) + 0.5;
@@ -57,9 +65,9 @@ fn surfAt( at: vec2f, deep: f32 ) -> Surf {
 	let front = smoothstep( 0.0, mix( 0.12, 0.05, broke ), q );
 	let back = exp( -max( q - 0.1, 0.0 ) * mix( 9.0, 6.0, broke ) );
 	o.high = high * ( front * back - 0.16 );
-	o.front = front * back;
 	// what has broken trails its foam behind it
 	o.broken = broke * ( front * exp( -max( q - 0.06, 0.0 ) * 3.4 ) ) * smoothstep( 0.05, 0.2, size );
+	o.left = smoothstep( 0.05, 0.3, size ) * smoothstep( 0.0, 0.08, q ) * exp( -q * 3.4 );
 	// up the beach like a ball thrown up a slope, and down again; the last one may still be running down when the next comes
 	for ( var k = 0.0; k < 2; k += 1 ) {
 

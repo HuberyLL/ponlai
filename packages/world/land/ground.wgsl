@@ -118,7 +118,8 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 		var sum = 0.0;
 		for ( var k = 0u; k < many; k ++ ) {
 
-			let w = max( stands[ k ] - most + 0.022, 0.0 );
+			// ( sand passes into the sand of the sea's floor without an edge )
+			let w = max( stands[ k ] - most + select( 0.022, 0.2, over < 0.3 ), 0.0 );
 			if ( w <= 0 ) { continue; }
 			var t = got[ k ];
 			if ( near > 0 ) {
@@ -145,6 +146,9 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 		through /= sum;
 		top = most;
 		colour *= mix( vec3f( 1 ), greenOf( lies.broad, close, seen.z ), through * 2 );
+		// ( moss on the floor of a damp wood, where nothing has fallen lately )
+		let moss = lies.share[ WOOD ] * smoothstep( -0.1, 0.75, 0.6 * lies.broad + 0.5 * close + 0.4 * small + 1.2 * ( seen.z - 0.3 ) ) * smoothstep( -0.01, 0.02, top );
+		colour = mix( colour * mix( vec3f( 1 ), vec3f( 0.84, 0.95, 1.05 ), lies.share[ WOOD ] ), vec3f( 0.042, 0.062, 0.016 ), 0.7 * moss );
 		colour *= 1 + 0.14 * close + 0.1 * small;
 
 	}
@@ -157,8 +161,10 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 		let layer = select( LIME, CLIFF, hard > 0.5 );
 		let l = layers[ layer ];
 		var w = abs( n );
-		w = max( w - 0.3, vec3f( 0 ) );
-		w.y *= 0.6;
+		// ( one side is nearly always all there is: two laid through each other are a blur )
+		w = max( w - 0.25, vec3f( 0 ) );
+		w.y *= 0.8;
+		w = w * w * w;
 		w /= w.x + w.y + w.z;
 		var rc = vec3f( 0 );
 		var rs = vec3f( 0 );
@@ -186,12 +192,23 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 			if ( near > 0 ) { let g = grainOf( layer, at.xz, dx.xz, dy.xz ); rs += near * w.y * vec3f( g.x, 0, g.y ); rc *= mix( 1, g.z, near * w.y ); }
 
 		}
+		// ( a wall is no heap of small stones: the same rock five times as large gives it its ledges and its hollows )
+		const LARGE = 5.3;
+		let side = select( vec2f( at.x, at.y ), vec2f( at.z, at.y ), w.x > w.z );
+		let sx = select( vec2f( dx.x, dx.y ), vec2f( dx.z, dx.y ), w.x > w.z );
+		let sy = select( vec2f( dy.x, dy.y ), vec2f( dy.z, dy.y ), w.x > w.z );
+		let ledge = takeLayer( layer, side / LARGE + 0.37, sx / LARGE, sy / LARGE );
+		let wall = 1 - w.y;
+		rc *= mix( 1.0, clamp( 0.45 + 1.15 * ledge.high, 0.45, 1.4 ), wall );
+		rs = rs * mix( 1.0, 0.8, wall ) + wall * 0.75 * select( vec3f( ledge.slope, 0 ), vec3f( 0, ledge.slope.y, ledge.slope.x ), w.x > w.z );
+		ro *= mix( 1.0, 0.55 + 0.45 * ledge.open, wall );
 		// each bed has a colour of its own; rain has drawn dark streaks down it, and what is level on it is green
 		let bedded = mix( vec3f( 0.86, 0.84, 0.82 ), vec3f( 1.16, 1.08, 0.96 ), what.y ) * mix( 0.9, 1.12, what.x );
 		let streaks = wander( vec2f( ( at.x + at.z ) * 0.9, at.y * 0.07 ), 3.0 );
 		rc *= bedded * ( 1 - 0.32 * smoothstep( 0.1, 0.7, streaks + 0.25 * close ) );
-		let mossy = smoothstep( 0.35, 0.75, n.y + 0.3 * ( rh - 0.4 ) + 0.25 * close + 0.35 * ( seen.z - 0.3 ) );
-		rc = mix( rc, vec3f( 0.075, 0.095, 0.028 ) * ( 0.7 + 0.6 * rh ), mossy * 0.75 );
+		// ( green holds in the gaps and on what is level, in patches, and leaves the open faces grey )
+		let mossy = smoothstep( 0.48, 0.95, n.y + 0.75 * ( 0.42 - rh ) + 0.3 * close + 0.22 * small + 0.35 * ( seen.z - 0.3 ) );
+		rc = mix( rc, vec3f( 0.062, 0.078, 0.022 ) * ( 0.7 + 0.6 * rh ), mossy * 0.8 );
 		// ( where it dips under the loose ground it does so by its height )
 		let k = clamp( ( bare * 1.5 - 0.25 ) + ( rh - 0.5 ) * 0.9 * ( 1 - bare ) - top * 2, 0.0, 1.0 );
 		let e = smoothstep( 0.35, 0.65, k );
@@ -204,7 +221,7 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 	}
 
 	// what is wet is darker and shines
-	let wet = clamp( max( soaked * step( -1.0, over ), smoothstep( 0.62, 0.95, what.w ) ), 0.0, 1.0 );
+	let wet = clamp( max( soaked * smoothstep( -2.4, -0.2, over ), smoothstep( 0.62, 0.95, what.w ) ), 0.0, 1.0 );
 	colour *= mix( vec3f( 1 ), vec3f( 0.52, 0.5, 0.48 ), wet * ( 1 - 0.7 * through ) );
 	rough = mix( rough, max( 0.22, rough * 0.45 ), wet );
 	let faces = normalize( n - ( bump - n * dot( n, bump ) ) );

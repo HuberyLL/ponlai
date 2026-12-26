@@ -26,7 +26,9 @@ struct Args { corners: u32, many: atomic<u32>, first: u32, base: u32 }
 	let uv = ( xz - select( sown.middle.zw, sown.middle.xy, k == 0 ) ) / ( 2 * sown.half[ k ] ) + 0.5;
 	if ( any( abs( uv - 0.5 ) > vec2f( 0.49 ) ) ) { return; }
 	let l = textureSampleLevel( lies, smoothly, uv, k, 0 );
-	if ( l.x < b.x * 0.9 + 0.06 ) { return; }
+	// ( towards its edge it stands in single tufts and not as one mown patch )
+	let lone = lots( vec2i( floor( xz / 0.34 ) ) + 77 ).x;
+	if ( l.x < mix( b.x, lone, 0.6 ) * 0.9 + 0.06 ) { return; }
 	let y = textureSampleLevel( highs, smoothly, uv, k, 0 ).x;
 	let at = vec3f( xz.x, y, xz.y );
 	for ( var p = 0; p < 5; p ++ ) { if ( dot( sown.planes[ p ], vec4f( at + vec3f( 0, 0.2, 0 ), 1 ) ) < -0.5 ) { return; } }
@@ -34,7 +36,7 @@ struct Args { corners: u32, many: atomic<u32>, first: u32, base: u32 }
 	let tuft = lots( vec2i( floor( xz / 0.21 + 0.35 * ( a.yz - 0.5 ) ) ) );
 	let patches = wander( xz + 40, 7.0 );
 	let meadow = smoothstep( -0.15, 0.6, wander( xz - 70, 46.0 ) + 0.3 * patches );
-	let tall = ( 0.15 + 0.07 * patches + 0.07 * tuft.x + meadow * ( 0.2 + 0.16 * tuft.x * tuft.y ) ) * ( 1 - 0.45 * l.w ) * mix( 0.55, 1.15, b.y ) * smoothstep( 0.0, 0.45, l.x );
+	let tall = ( 0.15 + 0.07 * patches + 0.07 * tuft.x + meadow * ( 0.2 + 0.16 * tuft.x * tuft.y ) ) * ( 1 - 0.45 * l.w ) * mix( 0.55, 1.15, b.y ) * mix( 0.35, 1.0, smoothstep( 0.05, 0.75, l.x + 0.25 * ( tuft.z - 0.5 ) ) );
 	let i = atomicAdd( &args.many, 1 );
 	if ( i >= u32( ring.most ) ) { atomicSub( &args.many, 1 ); return; }
 	var o: Blade;

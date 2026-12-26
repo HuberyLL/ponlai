@@ -102,11 +102,12 @@ export class Things {
 	/** how many cells are still on their way */
 	get missing(): number {
 
-		return this.busy + this.waits;
+		return this.busy + this.waits + this.arrived.length;
 
 	}
 
 	private waits = 0;
+	private readonly arrived: { cell: Cell; bytes: ArrayBuffer }[] = [];
 
 	/** Finds what stands near enough to be drawn whole, and fetches what it does not know yet. */
 	gather( eye: Vec, focal: number ): void {
@@ -129,6 +130,13 @@ export class Things {
 		const N = Math.ceil( FARTHEST / CELL ), ci = Math.floor( ( eye[ 0 ] + half ) / CELL ), cj = Math.floor( ( eye[ 2 ] + half ) / CELL );
 		for ( let j = cj - N; j <= cj + N; j ++ ) for ( let i = ci - N; i <= ci + N; i ++ ) { const some = this.byPlace.get( `${ i } ${ j }` ); if ( some ) take( some, false ); }
 		this.waits = 0;
+		// ( two cells in one picture and no more, that none takes longer than the others )
+		for ( const { cell, bytes } of this.arrived.splice( 0, 2 ) ) {
+
+			const f = new Float32Array( bytes ), u = new Uint32Array( bytes );
+			cell.held = Array.from( { length: cell.count }, ( _, k ) => standsOf( this.built, f, u, k * ONE ) );
+
+		}
 		for ( const [ crowd, far ] of [ [ 1, 180 ], [ 2, 80 ] ] as const ) for ( const cell of this.cells[ crowd ] ) {
 
 			const x = cell.i * CELL - half, z = cell.j * CELL - half, d = Math.hypot( Math.max( x - eye[ 0 ], 0, eye[ 0 ] - x - CELL ), Math.max( z - eye[ 2 ], 0, eye[ 2 ] - z - CELL ) );
@@ -138,12 +146,7 @@ export class Things {
 			if ( this.busy >= 12 ) { this.waits ++; continue; }
 			cell.asked = true;
 			this.busy ++;
-			void this.read( cell.first * ONE * 4, cell.count * ONE * 4 ).then( ( bytes ) => {
-
-				const f = new Float32Array( bytes ), u = new Uint32Array( bytes );
-				cell.held = Array.from( { length: cell.count }, ( _, k ) => standsOf( this.built, f, u, k * ONE ) );
-
-			} ).finally( () => this.busy -- );
+			void this.read( cell.first * ONE * 4, cell.count * ONE * 4 ).then( ( bytes ) => { this.arrived.push( { cell, bytes } ); }, () => { cell.asked = false; } ).finally( () => this.busy -- );
 
 		}
 		this.near = near;

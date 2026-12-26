@@ -12,7 +12,7 @@ export interface Job extends Partial<Sight> { name?: string; x: number; z: numbe
 
 declare global {
 
-	interface Window { __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[] }>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string }> } }
+	interface Window { __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[] }>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
@@ -89,8 +89,20 @@ async function start(): Promise<void> {
 		return btoa( s );
 
 	}
-	/** One layer of a texture that the world has made, by its name. */
-	const peek = async ( name: string, layer = 0, level = 0 ): Promise<{ png: string }> => ( { png: await printed( made.get( name )!, layer, level, true ) } );
+	/** One layer of a texture that the world has made, by its name: of four bytes a texel as a picture, of one number a texel shown from its least to its most. */
+	async function peek( name: string, layer = 0, level = 0 ): Promise<{ png: string; low?: number; high?: number }> {
+
+		const texture = made.get( name )!;
+		if ( texture.format.startsWith( 'rgba8' ) ) return { png: await printed( texture, layer, level, true ) };
+		if ( ! /32float$/.test( texture.format ) ) throw new Error( `world: '${ name }' is ${ texture.format }, which this does not show` );
+		const width = texture.width >> level, height = texture.height >> level, row = Math.ceil( width * 4 / 256 ) * 256, buffer = kit.buffer( 'peek', row * height ), shown = kit.texture( 'peeked', 'rgba8unorm', [ width, height ], TEXTURE.COPY_DST );
+		kit.submit( 'copy', ( encoder ) => encoder.copyTextureToBuffer( { texture, origin: [ 0, 0, layer ], mipLevel: level }, { buffer, bytesPerRow: row }, [ width, height, 1 ] ) );
+		const all = new Float32Array( await kit.read( buffer ) ), of = Float32Array.from( { length: width * height }, ( _, k ) => all[ Math.floor( k / width ) * row / 4 + k % width ] ), low = of.reduce( ( a, b ) => Math.min( a, b ) ), high = of.reduce( ( a, b ) => Math.max( a, b ) );
+		kit.device.queue.writeTexture( { texture: shown }, Uint8Array.from( { length: width * height * 4 }, ( _, k ) => k % 4 === 3 ? 255 : 255 * ( of[ k >> 2 ] - low ) / ( high - low || 1 ) ), { bytesPerRow: width * 4 }, [ width, height, 1 ] );
+		buffer.destroy();
+		return { png: await printed( shown ), low, high };
+
+	}
 
 	async function shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[] }> {
 
@@ -107,38 +119,54 @@ async function start(): Promise<void> {
 			await tick();
 
 		}
-		let quads = 0, ms = 0;
+		// eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
+		const now = (): number => performance.now();
+		let quads = 0, ms = 0, waits = 0;
+		const took: number[] = [];
 		for ( let k = 0; k < frames; k ++ ) {
 
 			look.time += 1 / 60;
+			if ( job.speed ) {
+
+				look.eye[ 0 ] += Math.sin( look.turn ) * job.speed / 60;
+				look.eye[ 2 ] -= Math.cos( look.turn ) * job.speed / 60;
+				if ( job.y === undefined ) look.eye[ 1 ] += ( Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( look.eye[ 0 ], look.eye[ 2 ] ) ?? 0 ) + over - look.eye[ 1 ] ) * 0.2;
+				await tick();
+
+			}
+			const t = now();
 			quads = world.draw( look, width, height ).quads;
+			took.push( now() - t );
+			waits = Math.max( waits, world.tiles.missing + world.things.missing );
 			if ( k % 8 === 7 ) await device.queue.onSubmittedWorkDone();
 
 		}
-		// eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
-		const now = (): number => performance.now();
-		await device.queue.onSubmittedWorkDone();
-		const t0 = now();
+		took.sort( ( a, b ) => a - b );
+		const png = await printed( world.shown ), t0 = now();
 		for ( let k = 0; k < 16; k ++ ) { look.time += 1 / 60; world.draw( look, width, height ); }
 		await device.queue.onSubmittedWorkDone();
 		ms = ( now() - t0 ) / 16;
-		const png = await printed( world.shown );
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
-		return { png, quads, ms, things: await world.things.tell(), blades: await world.lawn.tell() };
+		return { png, quads, ms, ...( job.speed ? { script: [ 0.5, 0.95, 1 ].map( ( q ) => + took[ Math.ceil( q * took.length ) - 1 ].toFixed( 2 ) ), waits } : {} ), things: await world.things.tell(), blades: await world.lawn.tell() };
 
 	}
 	window.__WORLD__ = { ready: true, errors, shoot, peek };
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
+	// ( no more than two pictures are ever on their way: a script that runs ahead of the graphics card is held up by it in the middle of one )
+	let ahead = 0;
 	const loop = ( ms: number ): void => {
 
 		requestAnimationFrame( loop );
+		if ( ahead >= 2 ) return;
 		const scale = Math.min( devicePixelRatio, Number( query.get( 'scale' ) ?? 1.25 ) ), width = Math.round( innerWidth * scale ), height = Math.round( innerHeight * scale );
 		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; }
 		walker.step( ms / 1000, look );
 		world.draw( look, width, height );
 		present();
+		ahead ++;
+		void device.queue.onSubmittedWorkDone().then( () => ahead -- );
 		says.textContent = walker.says( look, world.tiles.missing );
 
 	};

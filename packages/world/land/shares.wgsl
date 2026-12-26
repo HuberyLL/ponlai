@@ -52,9 +52,9 @@ fn sharesAt( at: vec3f, n: vec3f, what: vec4f ) -> Shares {
 	let bare = clamp( smoothstep( 0.8, 0.64, n.y + 0.05 * ruffled ) + smoothstep( 0.4, 0.15, what.z + 0.2 * ruffled ) * smoothstep( 0.93, 0.84, n.y ) * 0.9, 0.0, 1.0 );
 	let shore = smoothstep( 3.4, 2.1, over + 0.9 * broad + 0.4 * ruffled );
 	let soaked = smoothstep( 0.55, 0.15, over + 0.12 * ruffled );
-	let bed = smoothstep( 0.55, 0.85, what.w + 0.12 * ruffled ) * ( 1 - shore );
+	let bed = smoothstep( 0.5, 0.88, what.w + 0.26 * ruffled ) * ( 1 - shore );
 	let sunk = smoothstep( -0.6, -1.6, over + 0.3 * ruffled );
-	let wood = smoothstep( 0.35, 0.65, seen.y + 0.12 * ruffled );
+	let wood = smoothstep( 0.3, 0.72, seen.y + 0.34 * ruffled );
 	let steep = smoothstep( 0.9, 0.8, n.y + 0.04 * ruffled );
 	let worn = smoothstep( 0.25, 0.75, 0.55 * close + 0.45 * small - 0.1 + 0.4 * steep );
 

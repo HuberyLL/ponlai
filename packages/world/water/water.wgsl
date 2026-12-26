@@ -148,12 +148,13 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	// ---- foam, thick where it is much
 	if ( foam > 0 ) {
 
-		let white = 0.72 * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
+		// ( thin foam is only half white: the water shows through its bubbles )
+		let white = mix( 0.42, 0.8, foam ) * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
 		c = mix( c, white, foam * 0.92 );
 
 	}
 	// ( no hard edge where the water ends )
-	if ( ground > 0 ) { c = mix( textureLoad( lit, at.xy, 0 ).rgb, c, smoothstep( 0.0, 0.035, max( 0.0, p.y - placeOf( &frame, uv, max( depth, 1e-9 ) ).y ) + foam * 0.03 ) ); }
+	if ( ground > 0 ) { c = mix( textureLoad( lit, at.xy, 0 ).rgb, c, smoothstep( 0.0, 0.03, max( 0.0, p.y - placeOf( &frame, uv, max( depth, 1e-9 ) ).y ) ) ); }
 
 	let air = textureSampleLevel( fog, smoothly, vec3f( uv, slice( far ) ), 0 );
 	c = c * cleared( frame.eye.xyz, way, far ) * air.a + air.rgb;

@@ -50,13 +50,17 @@ class Room {
 }
 
 /** A tile that is on the graphics card. */
-interface Held { slot: number; vertex: number; index: number; used: number; /** the tile's own bytes, for whoever asks how the ground lies */ data: Uint32Array; faces: Uint16Array }
+interface Held { slot: number; vertex: number; index: number; used: number; /** the tile's own bytes, for whoever asks how the ground lies */ data: Uint32Array; faces: Uint16Array; /** which of its quads lie over each part of it, once somebody has asked */ parts: Uint32Array[] | null }
+/** into how many parts a tile's side is cut for that */
+const PARTS = 16;
 export interface Ground { tile: Tile; x: number; z: number; side: number; held: Held | null; waiting: boolean; under: Ground[] }
 
 /** how many corners, sides of triangles and tiles there is room for */
 const CORNERS = 9e6, SIDES = 5.4e7, SLOTS = 2048;
 /** how many tiles are fetched at once */
 const HANDS = 16;
+/** how many quads are put in their place in one picture, or one tile if that has more */
+const AT_ONCE = 8000;
 
 export class Tiles {
 
@@ -71,6 +75,8 @@ export class Tiles {
 	private readonly sides = new Room( SIDES );
 	private readonly spare = Array.from( { length: SLOTS }, ( _, k ) => SLOTS - 1 - k );
 	private readonly there = new Set<Ground>();
+	/** what has been read and is not in its place yet */
+	private readonly arrived: { ground: Ground; bytes: ArrayBuffer }[] = [];
 	private wanted: { ground: Ground; need: number }[] = [];
 	private busy = 0;
 	private frame = 0;
@@ -110,6 +116,15 @@ export class Tiles {
 	choose( eye: Readonly<Vec>, focal: number, limit: number ): void {
 
 		this.frame ++;
+		// ( so much and no more in one picture, that none takes longer than the others )
+		for ( let quads = 0; this.arrived.length && quads < AT_ONCE; ) {
+
+			const { ground, bytes } = this.arrived.shift()!;
+			quads += ground.tile.quads;
+			this.hold( ground, bytes );
+			ground.waiting = false;
+
+		}
 		this.shown = [];
 		this.wanted = [];
 		const visit = ( g: Ground ): void => {
@@ -149,7 +164,7 @@ export class Tiles {
 	/** how many tiles are still on their way */
 	get missing(): number {
 
-		return this.wanted.length + this.busy;
+		return this.wanted.length + this.busy + this.arrived.length;
 
 	}
 
@@ -166,9 +181,8 @@ export class Tiles {
 			const { ground } = this.wanted.shift()!, { tile } = ground;
 			ground.waiting = true;
 			this.busy ++;
-			void this.read( tile.at, bytesOf( tile ) ).then( ( bytes ) => this.hold( ground, bytes ) ).finally( () => {
+			void this.read( tile.at, bytesOf( tile ) ).then( ( bytes ) => { this.arrived.push( { ground, bytes } ); }, () => { ground.waiting = false; } ).finally( () => {
 
-				ground.waiting = false;
 				this.busy --;
 				this.fetch();
 
@@ -200,14 +214,17 @@ export class Tiles {
 		const { queue } = this.kit.device, data = new Uint32Array( bytes, 0, tile.vertices * VERTEX ), faces = new Uint16Array( bytes, tile.vertices * VERTEX * 4, tile.quads * 4 ), list = new Uint16Array( sides ), slot = this.spare.pop()!;
 		for ( let q = 0; q < tile.quads; q ++ ) {
 
-			const a = faces[ q * 4 ], b = faces[ q * 4 + 1 ], c = faces[ q * 4 + 2 ], d = faces[ q * 4 + 3 ];
-			list.set( [ a, b, c, a, c, d ], q * 6 );
+			const o = q * 6;
+			list[ o ] = list[ o + 3 ] = faces[ q * 4 ];
+			list[ o + 1 ] = faces[ q * 4 + 1 ];
+			list[ o + 2 ] = list[ o + 4 ] = faces[ q * 4 + 2 ];
+			list[ o + 5 ] = faces[ q * 4 + 3 ];
 
 		}
 		queue.writeBuffer( this.vertices, vertex * VERTEX * 4, data );
 		queue.writeBuffer( this.indices, index * 2, list );
 		queue.writeBuffer( this.slots, slot * 16, Float32Array.of( ground.x, tile.base, ground.z, ground.side ) );
-		ground.held = { slot, vertex, index, used: this.frame, data, faces };
+		ground.held = { slot, vertex, index, used: this.frame, data, faces, parts: null };
 		this.there.add( ground );
 
 	}
@@ -248,6 +265,20 @@ export class Tiles {
 		const { data, faces } = held!, step = side / ACROSS, px = ( x - x0 ) / step + BEFORE, pz = ( z - z0 ) / step + BEFORE;
 		let most: number | null = null;
 		const X = ( k: number ): number => data[ k * 3 ] & 0xffff, Y = ( k: number ): number => data[ k * 3 ] >>> 16, Z = ( k: number ): number => data[ k * 3 + 1 ] & 0xffff;
+		const part = ( v: number ): number => Math.min( PARTS - 1, Math.max( 0, Math.floor( ( v - BEFORE ) / ACROSS * PARTS ) ) );
+		if ( ! held!.parts ) {
+
+			const parts: number[][] = Array.from( { length: PARTS * PARTS }, () => [] );
+			for ( let q = 0; q < faces.length; q += 4 ) {
+
+				let x0 = Infinity, x1 = - Infinity, z0 = Infinity, z1 = - Infinity;
+				for ( let k = q; k < q + 4; k ++ ) { const a = X( faces[ k ] ), b = Z( faces[ k ] ); x0 = Math.min( x0, a ); x1 = Math.max( x1, a ); z0 = Math.min( z0, b ); z1 = Math.max( z1, b ); }
+				for ( let j = part( z0 ); j <= part( z1 ); j ++ ) for ( let i = part( x0 ); i <= part( x1 ); i ++ ) parts[ j * PARTS + i ].push( q );
+
+			}
+			held!.parts = parts.map( ( p ) => Uint32Array.from( p ) );
+
+		}
 		const look = ( a: number, b: number, c: number ): void => {
 
 			const ax = X( a ), az = Z( a ), bx = X( b ) - ax, bz = Z( b ) - az, cx = X( c ) - ax, cz = Z( c ) - az, d = bx * cz - bz * cx;
@@ -258,7 +289,7 @@ export class Tiles {
 			if ( y <= under && ( most === null || y > most ) ) most = y;
 
 		};
-		for ( let q = 0; q < faces.length; q += 4 ) {
+		for ( const q of held!.parts[ part( pz ) * PARTS + part( px ) ] ) {
 
 			look( faces[ q ], faces[ q + 1 ], faces[ q + 2 ] );
 			look( faces[ q ], faces[ q + 2 ], faces[ q + 3 ] );

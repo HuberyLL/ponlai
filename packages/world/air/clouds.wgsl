@@ -93,6 +93,8 @@ fn along( eye: vec3f, way: vec3f, turn: f32, steps: f32 ) -> vec4f {
 			var glow = 0.0;
 			var a = 1.0;
 			for ( var i = 0; i < 4; i ++ ) { glow += a * exp( -deep * a ) * mix( phase( mu, 0.8 * a ), phase( mu, -0.25 * a ), 0.35 ) * mix( 1.0, 0.75, a ); a *= 0.5; }
+			// ( and what has turned too often to be followed seeps through even a thick one: a cloud's foot is grey, not dark )
+			glow += 0.075 / ( 1 + 0.11 * deep );
 			let up = clamp( ( h - LOW ) / TALL, 0.0, 1.0 );
 			let give = lit * glow * 1.55 + above * mix( 0.35, 1.0, sqrt( up ) ) * 0.9 + below * ( 1 - up ) * 0.5;
 			let takes = d * THICK;
