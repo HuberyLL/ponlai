@@ -32,7 +32,7 @@ export const JAPAN_WHOLES = {
 	// Ise: the main sanctuary of the inner shrine. Three bays by two, ten logs on the ridge, the ends of the fork cut level.
 	raised: { list: 'plain', plan: () => raisedShrine( [ 3.6, 4, 3.6 ], [ 2.72, 2.72 ] ) },
 	// Itsukushima: the great gate in the sea, 1875. 10.9 m from post to post, 16.6 m high, each post held by two more.
-	torii: { list: 'vermilion', plan: () => torii( 10.9, 16.6, { post: 0.25, tie: 0.34, held: 0.5, covered: true, far: 0.61, past: 0.3 } ) },
+	torii: { list: 'vermilion', plan: () => torii( 10.9, 16.6, { post: 0.15, tie: 0.3, tied: 0.8, lift: 0.045, held: 0.56, named: true, covered: true, far: 0.61, past: 0.37 } ) },
 	// A street of the old capital: three merchants' houses, 3, 2.5 and 4 bays wide.
 	street: { list: 'town', plan: () => row( [ { up: 1.75 }, { front: [ 'window', 'window', 'leaves', 'window', 'window' ], up: 2.35, rail: true, deep: 5 }, { front: [ 'window', 'window', 'window', 'leaves', 'leaves', 'window', 'window', 'window' ], up: 1.9, deep: 6 } ] ) },
 	// Shirakawa: the house of the Wada, about 1800. 22.3 by 12.8 m, a roof of 60 degrees.
@@ -42,7 +42,7 @@ export const JAPAN_WHOLES = {
 	// Katsura: the three blocks along the pond, 1615 to 1662, each a step behind the last.
 	garden: { list: 'garden', plan: () => gardenHouse( [ { at: [ 8.4, 0 ], front: 4, side: 5, across: true }, { at: [ 0, - 3.6 ], front: 5, side: 4 }, { at: [ - 9.6, - 7.2 ], front: 5, side: 4 } ] ) },
 	// Dogo: the bath-house, 1894. Three storeys, a curved gable over the door, the drum's turret on the ridge.
-	inn: { list: 'inn', plan: () => inn( 7, 5 ) },
+	inn: { list: 'inn', plan: () => inn( 7, 5, { wing: 3.4 } ) },
 	// Horyu-ji: the bell tower of the east temple, about 1250. Three bays by two over a skirt of boards.
 	bell: { list: 'temple', plan: () => bellTower( [ 1.6, 1.75, 1.6 ], [ 1.7, 1.7 ] ) },
 	// Kintai: five fields over 193.3 m, three of them arches of 35.1 m.
@@ -61,13 +61,13 @@ function whole( build: Build, numbers: typeof JAPAN, seed: number, name: keyof t
 export const JAPAN_WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof JAPAN>>> = {
 	whitekeep: ( build, numbers, seed ) => whole( build, numbers, seed, 'keep', 7, { age: 0.25 } ),
 	keeptop: ( build, numbers, seed ) => whole( build, numbers, seed, 'keep', 5, { age: 0.25, near: ( [ x, y, z ] ) => y > 25.5 && z > - 1.5 && x > - 9 } ),
-	castlegate: ( build, numbers, seed ) => whole( build, numbers, seed, 'gatesquare', 5.5, { near: ( [ x, , z ] ) => x > - 9 && x < 15 && z > - 6 } ),
+	gateyard: ( build, numbers, seed ) => whole( build, numbers, seed, 'gatesquare', 5.5, { near: ( [ x, , z ] ) => x > - 9 && x < 15 && z > - 6 } ),
 	templepagoda: ( build, numbers, seed ) => whole( build, numbers, seed, 'pagoda', 6.5 ),
 	templehall: ( build, numbers, seed ) => whole( build, numbers, seed, 'greathall', 9 ),
 	wingedhall: ( build, numbers, seed ) => whole( build, numbers, seed, 'winged', 7, { age: 0.3 } ),
-	raisedshrine: ( build, numbers, seed ) => whole( build, numbers, seed, 'raised', 4.5 ),
-	shrinegate: ( build, numbers, seed ) => whole( build, numbers, seed, 'torii', 5, { age: 0.5 } ),
-	slatstreet: ( build, numbers, seed ) => whole( build, numbers, seed, 'street', 4.5 ),
+	raisedshrine: ( build, numbers, seed ) => whole( build, numbers, seed, 'raised', 5.8 ),
+	shrinegate: ( build, numbers, seed ) => whole( build, numbers, seed, 'torii', 11, { age: 0.5 } ),
+	slatstreet: ( build, numbers, seed ) => whole( build, numbers, seed, 'street', 5.4 ),
 	steepfarm: ( build, numbers, seed ) => whole( build, numbers, seed, 'steep', 6 ),
 	farmcorner: ( build, numbers, seed ) => whole( build, numbers, seed, 'steep', 4, { near: ( [ x, y, z ] ) => x > 4.6 && z > 0.5 && y < 8.5 } ),
 	teahut: ( build, numbers, seed ) => whole( build, numbers, seed, 'teahut', 3.2 ),

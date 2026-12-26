@@ -16,9 +16,9 @@ const roofOf = ( build: Build, numbers: typeof JAPAN, seed: number, list: Exclud
 
 export const JAPAN_PART_SAMPLES: Readonly<Record<string, Sample<typeof JAPAN>>> = {
 	panroof: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'town' ),
-	limeroof: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'castle', 6, 0.2 ),
-	shingleroof: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'tea', 5, 0.1, [ 1.6, 1.7 ], 1.8 ),
-	deepstraw: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'village', 12, 0.7, [ 1.4, 2 ], 1.8 ),
+	limeroof: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'castle', 5, 0.2, [ 2.4, 1.9 ] ),
+	splitroof: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'tea', 5, 0.1, [ 1.6, 1.7 ], 1.8 ),
+	deepstraw: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'village', 12, 0.57, [ 1.5, 3 ], 1.8 ),
 	/** the corner of a castle's foot with the end of a wall on it */
 	drystone: ( build, numbers, seed ) => raised( build, { age: 0.45, damp: 0.12, coarse: 3 }, seed, { ...rampart( rectangle( 5, 3.4 ), 3.2, { out: 1.1 } ), walls: [ shotWall( [ - 2.4, 1.35 ], [ 2.4, 1.35 ], 3.2, { every: 1.1 } ) ] }, numbers.castle ),
 	/** a sliding door of paper, slats toward the street, bars of plaster, side by side */

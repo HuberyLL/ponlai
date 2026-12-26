@@ -22,6 +22,8 @@ export interface JapanKit {
 	/** what a great bent timber, a log over a ridge and a plank of a bridge are cut from, and the bark that lies on a lintel */
 	timber: CoatedTimber;
 	bark: CoatedTimber;
+	/** a flat stone as the river left it, to step on: how long the longest is as it is drawn */
+	stone: { of: Carved; long: number };
 	/** the bars before a hole in a wall that is no window, how thick and how far apart, if it has any */
 	bars?: { of: CoatedTimber; wide: number; apart: number };
 	/** what hangs under the top of a gable, over how wide a gable it is as large as drawn */
@@ -38,10 +40,12 @@ function lies( s: Structure, { from: a, to: b, high, wide, bow = 0, round: log, 
 	if ( log ) { put( 'log', wood, round( long, high / 2 ) ); return; }
 	/** How far off its line it lies, so far along it. */
 	const lift = ( x: number ) => bow * ( 1 - ( 2 * x / long ) ** 2 ), edge = ( y: number, n = 14, reach = long ): Point[] => Array.from( { length: n + 1 }, ( _, i ): Point => { const x = reach * ( i / n - 0.5 ); return [ x, lift( x ) + y ]; } );
-	const sawn = ( low: number, top: number, thick: number, reach = long ): Form => { const under = edge( low, 14, reach ), over = edge( top, 14, reach ).reverse(); return { kind: 'sawn', straight: true, thick, line: [ ...under, ...over ] }; };
+	// (a bent one's ends are cut aslant, its upper edge the longer)
+	const sawn = ( low: number, top: number, thick: number, reach = long ): Form => { const under = edge( low, 14, reach - ( bow && of !== 'bark' ? 0.8 * high : 0 ) ), over = edge( top, 14, reach ).reverse(); return { kind: 'sawn', straight: true, thick, line: [ ...under, ...over ] }; };
+	if ( of === 'name' ) { put( 'name board', bark, { kind: 'box', size: [ long, high, wide ] } ); return; }
 	if ( of !== 'bark' ) { put( `bent ${ of ?? 'beam' }`, wood, bow ? sawn( - high / 2, high / 2, wide ) : { kind: 'box', size: [ long, high, wide ] } ); return; }
 	const n = Math.max( 2, Math.round( high / 0.045 ) );
-	for ( let i = 0; i < n; i ++ ) put( 'layer of bark', bark, sawn( - high / 2 + i * high / n, - high / 2 + ( i + 1 ) * high / n - 0.004, wide * ( 1 - 0.05 * i / n ) + 0.02 * ( i % 2 ), long - 0.05 * i ) );
+	for ( let i = 0; i < n; i ++ ) put( 'layer of bark', bark, sawn( - high / 2 + i * high / n, - high / 2 + ( i + 1 ) * high / n - 0.004, wide * ( 0.94 + 0.06 * i / n ) + 0.02 * ( i % 2 ), long - 0.05 * ( n - 1 - i ) ) );
 
 }
 
@@ -98,19 +102,26 @@ function pendants( s: Structure, { roofs }: Skeleton, { of, wide }: NonNullable<
 
 }
 
-const RAMPART = 'rampart', ROAD = 'road';
+const RAMPART = 'rampart', ROAD = 'road', STONE = 'stone';
 /** Puts up a Japanese house. `open`: as in ../china/Building.ts. */
 export function raised( build: Build, bearing: Bearing, seed: number, whole: Skeleton, kit: JapanKit, more: { open?: ReadonlyArray<readonly number[]> } = {} ): void {
 
-	const own = ( b: Bar ) => b.round && b.as !== 'purlin' || Boolean( b.bow ) || b.of === 'bark' || b.of === 'cap', { house, square, plastered = false, rampart, timber: wood, bars, pendant } = kit;
+	const own = ( b: Bar ) => b.round && b.as !== 'purlin' || Boolean( b.bow ) || b.of === 'bark' || b.of === 'cap' || b.of === 'name', { house, square, plastered = false, rampart, timber: wood, bars, pendant, stone } = kit;
 	housed( build, bearing, seed, {
-		...whole, posts: square ? squared( whole ).posts : whole.posts, bars: whole.bars.filter( ( b ) => ! own( b ) ), grounds: whole.grounds.filter( ( g ) => g.of !== RAMPART ), flights: whole.flights.filter( ( f ) => f.of !== ROAD ),
+		...whole, posts: square ? squared( whole ).posts : whole.posts, bars: whole.bars.filter( ( b ) => ! own( b ) ), grounds: whole.grounds.filter( ( g ) => g.of !== RAMPART && g.of !== STONE ), flights: whole.flights.filter( ( f ) => f.of !== ROAD ),
 		walls: plastered ? whole.walls.map( ( w ) => w.as === 'pediment' ? { ...w, as: 'wall' as const, of: 'gable' } : w ) : whole.walls,
 	}, house, more );
 	const at = ( k: number ) => build.structure( bearing, seed * 64 + 7000 + k );
 	const stones = whole.grounds.filter( ( g ) => g.of === RAMPART );
 	if ( stones.length ) ramparts( at( 0 ), stones, rampart );
 	const s = at( 1 );
+	for ( const { of, corners, foot, high } of whole.grounds ) if ( of === STONE ) {
+
+		// (it lies as high out of the ground as it is told, and as wide)
+		const [ a, b, c ] = corners, size = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / stone.long, tall = ( stone.of.form as Extract<Form, { kind: 'ball' }> ).size[ 1 ] * size;
+		s.place( carved( s, 'stepping stone', stone.of, 4 ), [ ( a[ 0 ] + c[ 0 ] ) / 2, foot + high - tall / 2, ( a[ 1 ] + c[ 1 ] ) / 2 ], [ 1, 0, jog( s, 0.3 ) ], Y, { size, older: jog( s, 0.2 ) } );
+
+	}
 	for ( const b of whole.bars ) if ( own( b ) ) lies( s, b, kit );
 	planked( at( 2 ), { ...whole, flights: whole.flights.filter( ( f ) => f.of === ROAD ) }, wood );
 	if ( bars ) barred( at( 3 ), whole, bars );

@@ -18,8 +18,8 @@ export interface RampartKit {
 	/** what is seen in the open joints, how far behind the stones' faces it lies; what lies on top round whatever stands there */
 	bed: Block;
 	top: Block;
-	/** a stone of a corner: how long it is along the one side and along the other */
-	corner: Block;
+	/** a stone of a corner, hewn truer than the others: how long it is along the one side and along the other */
+	corner: Rough;
 	arms: readonly [ number, number ];
 }
 
@@ -38,7 +38,8 @@ function feetOf( grounds: readonly Ground[] ): Ground[][] {
 export function ramparts( s: Structure, grounds: readonly Ground[], { stone, long, high, bed, top, corner, arms }: RampartKit ): void {
 
 	const pick = ( of: readonly number[] ) => of[ Math.floor( s.rng() * of.length ) ];
-	const rude = ( w: number, h: number, deep: number, count: number ) => { const of = seenBy( s, { fine: stone.stone.fine, deep, stone } ), line: Point[] = [ [ - w / 2, - h / 2 ], [ w / 2, - h / 2 ], [ w / 2, h / 2 ], [ - w / 2, h / 2 ] ]; return s.kind( 'rampart stone', [ w, h ], count, ( mesh, own ) => growCarved( mesh, { ...roughStone( stone, line, deep, own ), fine: of.fine }, own ), of ); };
+	// (`a`, `b`: how far its left and its right end draw in from its foot to its head)
+	const rude = ( name: string, stone: Rough, w: number, h: number, deep: number, count: number, a = 0, b = 0 ) => { const of = seenBy( s, { fine: stone.stone.fine, deep, stone } ), line: Point[] = [ [ - w / 2 - a / 2, - h / 2 ], [ w / 2 + b / 2, - h / 2 ], [ w / 2 - b / 2, h / 2 ], [ - w / 2 + a / 2, h / 2 ] ]; return s.kind( name, [ w, h, a, b ], count, ( mesh, own ) => growCarved( mesh, { ...roughStone( stone, line, deep, own ), fine: of.fine }, own ), of ); };
 	for ( const rings of feetOf( grounds ) ) {
 
 		const n = rings[ 0 ].corners.length, foot = rings[ 0 ].foot, head = rings.at( - 1 )!.foot + rings.at( - 1 )!.high, mid = rings.map( ( r ) => r.foot + r.high / 2 );
@@ -63,13 +64,15 @@ export function ramparts( s: Structure, grounds: readonly Ground[], { stone, lon
 			for ( let i = 0; i < n; i ++ ) {
 
 				const a = ring[ i ], b = ring[ ( i + 1 ) % n ], along = way[ i ], o = outOf( i ), m = leans[ i ], up = unit( [ - o[ 0 ] * m, 1, - o[ 2 ] * m ] ), out = unit( [ o[ 0 ], m, o[ 2 ] ] ), l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), base: Vec = [ a[ 0 ], y + h / 2, a[ 1 ] ], next = ( i + 1 ) % n, lies = l > 2 * size[ 0 ] + 0.3 && square[ i ];
-				if ( lies ) {
+				// (at a corner the faces of two sides meet. The long stone of this course goes to the very edge, and the short one of the other side stops a finger's breadth before it, against the long one's end)
+				if ( lies ) for ( const e of [ 0, 1 ] ) {
 
-					const [ p, q ] = k % 2 ? [ size[ 1 ], size[ 0 ] ] : size, back = leans[ ( i + n - 1 ) % n ], tilt = unit( [ - o[ 0 ] * m + along[ 0 ] * back, 1, - o[ 2 ] * m + along[ 2 ] * back ] );
-					s.place( block( s, 'corner stone', { ...corner, size: [ p, h - 0.012, q ] }, 3 ), from( from( base, along, p / 2 + 0.004 ), o, - q / 2 - 0.004 ), along, tilt, { older: jog( s, 0.2 ) } );
+					const far = ( k + e ) % 2 === 0, p = far ? size[ 0 ] : size[ 1 ] - 0.012, x = far ? p / 2 : p / 2 + 0.012, slant = round( h * leans[ e ? next : ( i + n - 1 ) % n ], 0.01 );
+					if ( e && ! square[ next ] ) continue;
+					s.place( rude( e ? 'corner stone of the right' : 'corner stone', corner, p, h, 0.34, 3, e ? 0 : slant, e ? slant : 0 ), from( from( base, along, e ? l - x : x ), out, - 0.17 + jog( s, 0.004 ) ), along, up, { older: jog( s, 0.2 ) } );
 
 				}
-				const begin = lies ? k % 2 ? size[ 1 ] : size[ 0 ] : 0, end = l - ( square[ next ] && l > 2 * size[ 0 ] + 0.3 ? k % 2 ? size[ 0 ] : size[ 1 ] : 0 );
+				const begin = lies ? k % 2 ? size[ 1 ] : size[ 0 ] : 0, end = l - ( lies && square[ next ] ? k % 2 ? size[ 0 ] : size[ 1 ] : 0 );
 				for ( let x = begin; x < end - 0.03; ) {
 
 					let w = pick( long );
@@ -81,15 +84,16 @@ export function ramparts( s: Structure, grounds: readonly Ground[], { stone, lon
 					for ( const t of parts ) {
 
 						const deep = 0.34, tall = round( h * t, 0.02 );
-						s.place( rude( round( w - 0.008, 0.05 ), tall, deep, 4 ), from( from( from( base, along, x + w / 2 ), up, v + h * t / 2 ), out, - deep / 2 + jog( s, 0.016 ) ), [ along[ 0 ] + jog( s, 0.03 ) * up[ 0 ], along[ 1 ] + jog( s, 0.035 ), along[ 2 ] + jog( s, 0.03 ) * up[ 2 ] ], up, { older: jog( s, 0.3 ) } );
+						s.place( rude( 'rampart stone', stone, round( w - 0.008, 0.05 ), tall, deep, 4 ), from( from( from( base, along, x + w / 2 ), up, v + h * t / 2 ), out, - deep / 2 + jog( s, 0.016 ) ), [ along[ 0 ] + jog( s, 0.03 ) * up[ 0 ], along[ 1 ] + jog( s, 0.035 ), along[ 2 ] + jog( s, 0.03 ) * up[ 2 ] ], up, { older: jog( s, 0.3 ) } );
 						v += h * t;
 
 					}
 					x += w;
 
 				}
-				const pieces = Math.max( 1, Math.round( l / 1.8 ) ), piece = Math.ceil( l / pieces * 20 ) / 20;
-				for ( let j = 0; j < pieces; j ++ ) s.place( block( s, 'rampart bed', { ...bed, size: [ piece, round( h + 0.04, 0.02 ), 0.16 ] }, 1 ), from( from( base, along, ( j + 0.5 ) * l / pieces ), out, - 0.08 - 0.075 ), along, up );
+				// (it stops short of a corner, where the other side's stones are: it stands upright and they lean)
+				const inset = lies ? 0.32 : 0, run = l - 2 * inset, pieces = Math.max( 1, Math.round( run / 1.8 ) ), piece = Math.ceil( run / pieces * 20 ) / 20;
+				for ( let j = 0; j < pieces; j ++ ) s.place( block( s, 'rampart bed', { ...bed, size: [ piece, round( h + 0.04, 0.02 ), 0.16 ] }, 1 ), from( from( base, along, inset + ( j + 0.5 ) * run / pieces ), out, - 0.08 - 0.075 ), along, up );
 
 			}
 			y += h;
@@ -121,12 +125,14 @@ const LANTERN: Carved = ( () => {
 
 } )();
 
-const EARTH: Block[ 'skin' ] = { ...COMMON.mortar.skin, beds: [ [ 0.1, 0.092, 0.08 ], [ 0.075, 0.07, 0.062 ] ] };
-export const JAPAN_STONES = {
-	materials: { ...STONES.materials, ...COMMON.materials },
-	rampart: {
-		stone: { stone: { ...HEWN, chips: { per: 5, deep: [ 0.003, 0.02 ], long: [ 3, 8 ] }, fine: 0.004 }, colours: [ [ [ 0.3, 0.285, 0.26 ], [ 0.37, 0.35, 0.315 ] ], [ [ 0.24, 0.23, 0.215 ], [ 0.29, 0.28, 0.26 ] ], [ [ 0.36, 0.315, 0.25 ], [ 0.3, 0.26, 0.205 ] ], [ [ 0.2, 0.195, 0.19 ], [ 0.25, 0.245, 0.24 ] ], [ [ 0.3, 0.285, 0.26 ], [ 0.37, 0.35, 0.315 ] ] ], knocked: [ 0.1, 0.14 ], round: 0.04, breaks: 1.6, leans: [ 0.06, 0.24 ] },
-		long: [ 0.4, 0.5, 0.6, 0.6, 0.75, 0.95 ], high: [ 0.36, 0.42, 0.48, 0.54 ], arms: [ 1.35, 0.7 ], corner: STONES.step, bed: { ...COMMON.mortar, skin: EARTH }, top: { ...COMMON.mortar, skin: { ...EARTH, beds: [ [ 0.3, 0.26, 0.2 ], [ 0.25, 0.215, 0.165 ] ] } },
-	} as RampartKit,
-	lantern: LANTERN,
-} as const;
+const EARTH: Block[ 'skin' ] = { ...COMMON.mortar.skin, beds: [ [ 0.05, 0.046, 0.04 ], [ 0.036, 0.034, 0.03 ] ] };
+/** Stones as the mountain gave them, knocked to fit: grey, a few brown with iron. */
+const FITTED: Rough = { stone: { ...HEWN, chips: { per: 5, deep: [ 0.003, 0.02 ], long: [ 3, 8 ] }, fine: 0.004 }, colours: [ [ [ 0.215, 0.205, 0.188 ], [ 0.27, 0.255, 0.23 ] ], [ [ 0.165, 0.16, 0.15 ], [ 0.205, 0.2, 0.186 ] ], [ [ 0.25, 0.22, 0.175 ], [ 0.205, 0.178, 0.14 ] ], [ [ 0.135, 0.132, 0.13 ], [ 0.175, 0.172, 0.168 ] ], [ [ 0.215, 0.205, 0.188 ], [ 0.27, 0.255, 0.23 ] ] ], knocked: [ 0.075, 0.11 ], round: 0.035, breaks: 1.6, leans: [ 0.06, 0.24 ] };
+/** The same, washed pale by a river. */
+const WASHED: Rough = { ...FITTED, colours: [ [ [ 0.4, 0.37, 0.32 ], [ 0.47, 0.44, 0.385 ] ], [ [ 0.34, 0.325, 0.3 ], [ 0.41, 0.395, 0.365 ] ], [ [ 0.44, 0.385, 0.3 ], [ 0.38, 0.33, 0.255 ] ], [ [ 0.27, 0.26, 0.245 ], [ 0.33, 0.32, 0.3 ] ] ] };
+/** What is laid up of such stones, without mortar: larger ones on the corners, whose edges are hewn true. */
+const laidUp = ( stone: Rough ): RampartKit => ( {
+	stone, long: [ 0.4, 0.5, 0.6, 0.6, 0.75, 0.95 ], high: [ 0.36, 0.42, 0.48, 0.54 ], arms: [ 1.35, 0.7 ], corner: { ...stone, knocked: [ 0.012, 0.03 ], round: 0.018, breaks: 0.5, leans: [ 0.04, 0.14 ] },
+	bed: { ...COMMON.mortar, skin: EARTH }, top: { ...COMMON.mortar, skin: { ...EARTH, beds: [ [ 0.3, 0.26, 0.2 ], [ 0.25, 0.215, 0.165 ] ] } },
+} );
+export const JAPAN_STONES = { materials: { ...STONES.materials, ...COMMON.materials }, rampart: laidUp( FITTED ), pier: laidUp( WASHED ), lantern: LANTERN } as const;

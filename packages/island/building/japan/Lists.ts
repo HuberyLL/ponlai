@@ -7,6 +7,7 @@ import { type Carved, type PartMaterial, type Point } from '../../../render/buil
 import { type CoatedTimber, treated } from '../Laying.ts';
 import { ADZED, kept, wood } from '../Making.ts';
 import { type RoofKit as Covering } from '../europe/Coverings.ts';
+import { EUROPE_ROOFS } from '../europe/Roofs.ts';
 import { type HouseKit } from '../china/Building.ts';
 import { CAPS } from '../china/Caps.ts';
 import { type Joinery } from '../china/Joinery.ts';
@@ -33,23 +34,40 @@ const WOOD = {
 	Shingle: wood( [ 0.235, 0.2, 0.165 ], [ 0.18, 0.15, 0.12 ], [ 0.25, 0.215, 0.175 ], [ 0.08, 0.06, 0.05 ], { late: 0.4, proud: 1.2, streaks: 0.7 } ),
 };
 type Kind = keyof typeof WOOD;
-const MATERIALS: Record<string, PartMaterial> = Object.fromEntries( Object.entries( WOOD ).flatMap( ( [ name, [ side, end ] ] ) => [ [ `japan${ name }`, kept( side ) ], [ `japan${ name }End`, end ] ] ) );
+type Aged = { soft: readonly [ number, number, number ]; hard: readonly [ number, number, number ] };
+/** What each comes to: dry under an eave, and out in the rain. Soot, coal and cinnabar stay what they are, only duller. */
+const AGED: Partial<Record<Kind, readonly [ dry: Aged, rained: Aged ]>> = {
+	Fresh: [ { soft: [ 0.36, 0.235, 0.13 ], hard: [ 0.43, 0.29, 0.165 ] }, { soft: [ 0.29, 0.25, 0.2 ], hard: [ 0.4, 0.35, 0.285 ] } ],
+	Old: [ { soft: [ 0.095, 0.06, 0.039 ], hard: [ 0.15, 0.098, 0.063 ] }, { soft: [ 0.105, 0.088, 0.073 ], hard: [ 0.2, 0.17, 0.14 ] } ],
+	Smoked: [ { soft: [ 0.05, 0.031, 0.022 ], hard: [ 0.084, 0.053, 0.037 ] }, { soft: [ 0.07, 0.056, 0.047 ], hard: [ 0.13, 0.107, 0.09 ] } ],
+	Charred: [ { soft: [ 0.017, 0.0165, 0.017 ], hard: [ 0.031, 0.03, 0.03 ] }, { soft: [ 0.028, 0.027, 0.027 ], hard: [ 0.055, 0.053, 0.052 ] } ],
+	Vermilion: [ { soft: [ 0.38, 0.06, 0.021 ], hard: [ 0.43, 0.075, 0.027 ] }, { soft: [ 0.36, 0.085, 0.045 ], hard: [ 0.42, 0.115, 0.066 ] } ],
+	Bark: [ { soft: [ 0.085, 0.056, 0.039 ], hard: [ 0.135, 0.093, 0.066 ] }, { soft: [ 0.092, 0.079, 0.066 ], hard: [ 0.165, 0.145, 0.122 ] } ],
+};
+const grownOld = ( name: Kind, side: Parameters<typeof kept>[ 0 ] ): PartMaterial => { const n = kept( side ), aged = AGED[ name ]; return aged ? { ...n, weathering: { ...n.weathering, browned: aged[ 0 ], greyed: aged[ 1 ] } } : n; };
+// (straw that has lain in the rain for ten winters: grey, a little brown where it is torn)
+const DRY = ( name: 'straw' | 'strawLeaf' ): PartMaterial => { const n = EUROPE_ROOFS.materials[ name ] as Extract<PartMaterial, { kind: 'rind' }>; return { ...n, weathering: { ...n.weathering, bleached: [ 0.245, 0.23, 0.2 ], bleach: 1.25, ages: 0.12 } } as PartMaterial; };
+const MATERIALS: Record<string, PartMaterial> = Object.fromEntries( Object.entries( WOOD ).flatMap( ( [ name, [ side, end ] ] ) => [ [ `japan${ name }`, grownOld( name as Kind, side ) ], [ `japan${ name }End`, end ] ] ) );
+/** Taken out of the red lacquer it was drawn in, and cut from another wood. */
+const cutFrom = <T extends CoatedTimber>( { coat: _coat, ...n }: T, name: Kind ): T => treated( n as T, of( name ) );
 const of = ( name: Kind ) => ( { wood: `japan${ name }`, end: `japan${ name }End` } ), piece = ( name: Kind, high = 0.1, wide = 0.1 ): CoatedTimber => ( { ...PIECE, ...of( name ), size: [ 1, high, wide ] } );
 const timbers = ( main: Kind, small: Kind = main ): RoofWood => { const { round, square, board, strip, purlin, post } = ROOFS.grey.wood; return { squared: true, round: treated( round, of( small ) ), square: treated( square, of( small ) ), board: treated( board, of( small ) ), strip: treated( strip, of( small ) ), purlin: treated( purlin, of( main ) ), post: treated( post, of( main ) ) }; };
 /** Lime over the rafters, the boards on them and the strips along the eave; the posts stay bare. */
 const limedOver = ( n: RoofWood ): RoofWood => { const on = <T extends CoatedTimber>( t: T ): T => treated( t, JAPAN_ROOFS.lime ); return { ...n, round: on( n.round ), square: on( n.square ), board: on( n.board ), strip: on( n.strip ), purlin: on( n.purlin ) }; };
 
 // ---- what closes an opening: paper on a wide lattice, slats toward the street, thick bars of plaster
-const { paper } = HOUSES.north.joinery, joinery = ( frame: Kind, stick: Kind = frame ): Joinery => { const { bench, plank, stile } = HOUSES.hills.joinery, on = ( t: CoatedTimber, k = frame ) => treated( t, of( k ) ); return { frame: on( piece( frame ) ), stile: on( stile, stick ), stick: { ...on( HOUSES.hills.joinery.stick, stick ), size: [ 1, 0.011, 0.02 ] }, lattice: 'panes', leaf: 1.95, pane: 1.3, skirt: 0.22, paper, most: 1.9, plank: on( plank ), bench: { seat: on( bench.seat ), rail: on( bench.rail ), rib: on( bench.rib ) } }; };
+const { paper } = HOUSES.north.joinery, joinery = ( frame: Kind, stick: Kind = frame ): Joinery => { const { bench, plank, stile } = HOUSES.hills.joinery, on = ( t: CoatedTimber, k = frame ) => cutFrom( t, k ); return { frame: on( piece( frame ) ), stile: on( stile, stick ), stick: { ...on( HOUSES.hills.joinery.stick, stick ), size: [ 1, 0.011, 0.02 ] }, lattice: 'panes', leaf: 1.95, pane: 1.3, skirt: 0.22, paper, most: 1.9, plank: on( plank ), bench: { seat: on( bench.seat ), rail: on( bench.rail ), rib: on( bench.rib ) } }; };
 const slatted = ( n: Joinery, name: Kind ): Joinery => ( { ...n, frame: treated( n.frame, of( name ) ), stile: treated( n.stile, of( name ) ), stick: { ...treated( n.stick, of( name ) ), size: [ 1, 0.024, 0.034 ] }, lattice: 'slats', fixed: true, paper: undefined } );
 const LIMED = ( n: Joinery ): Joinery => { const on = ( t: CoatedTimber ) => treated( t, JAPAN_ROOFS.lime ); return { ...n, frame: on( n.frame ), stile: on( n.stile ), stick: { ...on( n.stick ), size: [ 1, 0.042, 0.05 ] }, lattice: 'bars', fixed: true, paper: undefined }; };
 
 // ---- walls: white lime; clay with chopped straw in it, brown or the ochre of a townhouse; planks laid level or upright
-const clay = ( beds: ReadonlyArray<readonly [ number, number, number ]> ) => limed( { ...WALLS.white.skin, beds, mottle: [ [ 0.02, 0.07 ], [ 0.005, 0.09 ] ] } as typeof WALLS.white.skin ), WHITE = limed( WALLS.white.skin ), BROWN = clay( [ [ 0.3, 0.215, 0.13 ], [ 0.26, 0.182, 0.108 ], [ 0.34, 0.25, 0.155 ] ] ), OCHRE = clay( [ [ 0.42, 0.31, 0.17 ], [ 0.375, 0.27, 0.145 ], [ 0.46, 0.35, 0.2 ] ] );
+const clay = ( beds: ReadonlyArray<readonly [ number, number, number ]> ) => limed( { ...WALLS.white.skin, beds, mottle: [ [ 0.02, 0.07 ], [ 0.005, 0.09 ] ] } as typeof WALLS.white.skin ), WHITE = limed( { ...WALLS.white.skin, coats: [ { colour: [ [ 0.6, 0.58, 0.52 ], [ 0.5, 0.485, 0.44 ] ], share: 0.2, cover: 0.35, length: 0.6, streak: 3, roughness: 0.94 }, { colour: [ [ 0.3, 0.3, 0.27 ], [ 0.2, 0.2, 0.18 ] ], share: 0.14, cover: 0.5, length: 0.07, streak: 7, sharp: 1.3, gather: [ 0.3, 0.6 ], from: [ 0.5, 1.08 ], roughness: 0.95 } ] } as typeof WALLS.white.skin ), BROWN = clay( [ [ 0.3, 0.215, 0.13 ], [ 0.26, 0.182, 0.108 ], [ 0.34, 0.25, 0.155 ] ] ), OCHRE = clay( [ [ 0.42, 0.31, 0.17 ], [ 0.375, 0.27, 0.145 ], [ 0.46, 0.35, 0.2 ] ] );
 const wall = ( front: ReturnType<typeof limed> | ReturnType<typeof boards>, back = front ) => ( { as: 'skins' as const, front, back } ), planks = ( name: Kind, level = false ) => boards( piece( name ), level );
 
 // ---- the ground: posts on flat stones as the river left them
 const PEBBLE: Carved = { ...( ( { form: _form, ...look } ) => look )( STONES.cheek ), chips: undefined, fine: 0.006, form: { kind: 'ball', size: [ 0.62, 0.24, 0.56 ] } };
+/** A broad one, to step on. */
+const FLAT: Carved = { ...PEBBLE, form: { kind: 'ball', size: [ 0.8, 0.3, 0.6 ] } };
 /** What hangs in the point of a gable: a leaf with its lobes turned in, a boss of six sides on it. */
 const PENDANT: Carved = ( () => {
 
@@ -77,11 +95,11 @@ const plain = ( main: Kind, small: Kind, more: Partial<HouseKit> ): HouseKit => 
 };
 const ALOFT = { ...framed.ground, stones: 'none' } as HouseKit[ 'ground' ];
 const crest = { look: ( ( { form: _form, ...look } ) => look )( JAPAN_ROOFS.house.set.cover ), long: 0.3, leg: 0.11, thick: 0.016 };
-const stock = ( name: Kind ): Pick<JapanKit, 'rampart' | 'timber' | 'bark'> => ( { rampart: JAPAN_STONES.rampart, timber: { ...piece( name ), broad: { ...ADZED, deep: 0.0006 } }, bark: piece( 'Bark' ) } );
+const stock = ( name: Kind ): Pick<JapanKit, 'rampart' | 'timber' | 'bark' | 'stone'> => ( { rampart: JAPAN_STONES.rampart, timber: { ...piece( name ), broad: { ...ADZED, deep: 0.0006 } }, bark: piece( 'Bark' ), stone: { of: FLAT, long: 0.8 } } );
 const temple = ( name: Kind ): HouseKit => { const base = plain( name, name, {} ); return { ...base, roof: { ...JAPAN_ROOFS.temple, wood: { ...timbers( name ), squared: undefined } }, sets: { ...old.sets, arm: of( name ), block: of( name ) }, walls: white, below: wall( planks( name ) ), ground: old.ground, between: old.between, trim: { bells: true }, joinery: { ...joinery( name ), lattice: 'grid', paper: undefined, skirt: 0.3 } }; };
 
 export const JAPAN = {
-	materials: { ...HOUSES.materials, ...JAPAN_ROOFS.materials, ...JAPAN_STONES.materials, ...MATERIALS },
+	materials: { ...HOUSES.materials, ...JAPAN_ROOFS.materials, ...JAPAN_STONES.materials, ...MATERIALS, japanStraw: DRY( 'straw' ), japanStrawLeaf: DRY( 'strawLeaf' ) },
 	/** a castle: white lime from the foot to the ridge, over the eaves too, on dry stone; gates of bare timber */
 	castle: { house: plain( 'Old', 'Old', { roof: { ...JAPAN_ROOFS.castle, wood: limedOver( timbers( 'Old' ) ) }, ground: ALOFT } ), square: true, plastered: true, ...stock( 'Old' ), bars: { of: treated( piece( 'Old' ), JAPAN_ROOFS.lime ), wide: 0.085, apart: 0.17 }, pendant: { of: PENDANT, wide: 5 } } as JapanKit,
 	/** a temple: cypress gone brown, brackets with lime between them, round tiles */
@@ -101,5 +119,5 @@ export const JAPAN = {
 	/** an inn or a bath of many storeys: dark wood, lime, paper, tiles in one piece under a high ridge */
 	inn: { house: plain( 'Smoked', 'Fresh', { roof: { ...LANE, ridge: JAPAN_ROOFS.temple.ridge, wood: timbers( 'Smoked' ) } } ), square: true, ...stock( 'Smoked' ), pendant: { of: PENDANT, wide: 6 } } as JapanKit,
 	/** a bridge or anything else of bare great timbers on piers of dry stone */
-	bridge: { house: plain( 'Grey', 'Grey', {} ), square: false, ...stock( 'Grey' ) } as JapanKit,
+	bridge: { house: plain( 'Old', 'Old', {} ), square: false, ...stock( 'Old' ), rampart: JAPAN_STONES.pier } as JapanKit,
 };

@@ -17,7 +17,7 @@ import { WOODS, beamOf } from './Woods.ts';
 /** The wood of a roof and of the frame under it. */
 export interface RoofWood { /** the rafters are square timbers, not poles */ squared?: boolean; round: Timber; square: Timber; board: Timber; strip: Timber; purlin: Timber; post: Timber }
 /** What stands on a line where two sides meet, layer over layer from the tops of the tiles: the masonry that fills it, flat courses with a rounder or a taller one between them, the round tiles on its crest; what the ends of a long one are shut with. */
-export interface RidgeKit { core: Carved; flat: Carved; bull: Carved; high: number; ends?: Carved; /** what sweeps up from the crest at either end, as large as it is drawn */ tails?: Carved }
+export interface RidgeKit { core: Carved; flat: Carved; bull: Carved; high: number; ends?: Carved; /** how far in from its end the ridge's courses begin, a share of the end's own size: without it so far as a beast's jaws close over them */ swallowed?: number; /** what sweeps up from the crest at either end, as large as it is drawn */ tails?: Carved }
 /** `ridge`: none where the rows run over the top, on tiles bent like a saddle. */
 export interface RoofKit {
 	set: TileSet;
@@ -161,6 +161,8 @@ export function lapsOf( s: Structure, set: TileSet ): { rows: Lap[]; lime: Lap }
 	return { rows: [
 		{ unit: ( cut, k, share ) => k ? under( cut, share, k * row.shown ) : drip( cut, 1, 0 ), long: row.under, shown: row.shown, beside: 0.5, hangs: 0.05, over: 0, tilt: row.thick * 1.12 / row.shown, turned: true, loose: HOLLOW },
 		{ unit: ( cut, k, share ) => k ? cover( cut, share, k * ( row.bare ?? long ) ) : end( cut, 1, 0 ), long, shown: row.bare ?? long, hangs: 0.035, over: row.lifted + row.radius + 0.004, sinks: row.radius, tilt: row.bare && row.thick * 1.08 / row.bare, loose: ROUND },
+		// (and a band of lime over every joint of the round ones, where the rain would drive in)
+		...set.joint ? [ { unit: ( cut: number | null, _k: number, share: number ) => cut !== null || share < 0.5 ? - 1 : carved( s, 'joint band', set.joint!, 4 ), long: 0.07, shown: row.bare ?? long, hangs: 0.035 - ( row.bare ?? long ) + 0.035, over: row.lifted + row.radius + 0.004, sinks: row.radius, loose: ROUND } ] : [],
 		// (the lime is laid by its middle)
 	], lime: { unit: ( _cut, _k, share ) => share < 0.5 ? - 1 : lime( null, share ), long: 0.02, shown: long, hangs: 0.035 - long / 2 - 0.004, over: 0, short: long / 2 - 0.02, loose: [ 0, 0.001, 0, 0, 0, 0.1 ] } };
 
@@ -227,7 +229,7 @@ export function ridged( s: Structure, sides: readonly Side[], set: TileSet, D: n
 	const { row } = set, at = footOf( set ), { bed } = layersOf( sides[ 0 ], D ), [ low, high ] = [ - reachAt( sides[ 0 ], 0, sides[ 0 ].top ), reachAt( sides[ 0 ], 1, sides[ 0 ].top ) ], n = Math.floor( ( high - low ) / 2 / row.apart );
 	const of = ( name: string, part: Carved, variants = 3 ) => () => carved( s, name, part, variants ), close: Loose = [ 0.001, 0.0012, 0.0008, 0.002, 0.005, 0.12 ], PIECE = 0.3;
 	// (what swallows the ridge is as large as the ridge is high: its jaws close over the tiles)
-	const size = ( 0.04 + kit.high + row.radius ) / 0.364, back = Math.max( 0, inset - 0.12 ), mouth = kit.ends ? back + 0.67 * size : back;
+	const size = ( 0.04 + kit.high + row.radius ) / 0.364, back = Math.max( 0, inset - 0.12 ), mouth = kit.ends ? back + ( kit.swallowed ?? 0.67 ) * size : back;
 	if ( high - low < 0.4 ) return;
 	for ( const side of sides ) for ( let i = - n; i <= n; i ++ ) {
 

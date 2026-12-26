@@ -1,12 +1,12 @@
 // What stands in a shrine or a temple: the gate of two posts, the sanctuary on its posts under a roof of straw with
 // forked ends, the hall with wings, the bell's tower with its flaring skirt.
 //
-// Halls and towers with brackets are those of ../china ( twoEaves, tower ) with a part of their own; what is here
+// Halls and towers with brackets are those of ../china ( palaceHall, tower ) with a part of their own; what is here
 // has no brackets, or is put together in a way only Japan has.
 import { type Bar, type Corner, type FramePlan, type Roof, type Skeleton, type Vec, bones, frameOf, inBays, married, moved, rectangle, roofOver, stacked, together, widened } from '../../../render/building.ts';
 import { railAt } from '../china/Gates.ts';
 import { palaceHall, sizesOf } from '../china/Houses.ts';
-import { tower, twoEaves } from '../china/Storeys.ts';
+import { tower } from '../china/Storeys.ts';
 import { gabledOn } from './Castles.ts';
 import { bays, filled, pitched } from './Frames.ts';
 import { gable } from './Gables.ts';
@@ -22,15 +22,19 @@ export interface Torii {
 	lift?: number;
 	/** the lintel is one log, or a beam on a beam */
 	log?: boolean;
+	/** how high the tie is, a share of what the beams go by */
+	tied?: number;
 	/** each post is held by two smaller ones, before and behind it, so high, a share of its height */
 	held?: number;
+	/** a board with the shrine's name before the strut in the middle */
+	named?: boolean;
 	/** a roof of bark lies on it */
 	covered?: boolean;
 }
 /** The gate of a shrine: two posts, a lintel, a tie under it. `span`: from post to post, their axes; `high`: to the top of the lintel's middle. */
-export function torii( span: number, high: number, { post = 0.12, beams = Math.min( post, 0.12 ), lean = 0.025, tie = 0.24, past = 0.16, far = 0.36, lift = 0.035, log = false, held = 0, covered = false }: Torii = {} ): Skeleton {
+export function torii( span: number, high: number, { post = 0.12, beams = Math.min( post, 0.12 ), lean = 0.025, tie = 0.24, past = 0.16, far = 0.36, lift = 0.035, log = false, tied = 0.52, held = 0, named = false, covered = false }: Torii = {} ): Skeleton {
 
-	const D = post * span, B = beams * span, out = bones(), beam = log ? 0.95 * B : 0.72 * B, cap = log ? 0 : 0.55 * B, roof = covered ? 0.6 * B : 0, head = high - roof - cap - beam, long = span * ( 1 + 2 * far ), rise = lift * long;
+	const D = post * span, B = beams * span, out = bones(), beam = log ? 0.95 * B : 0.72 * B, cap = log ? 0 : 0.55 * B, roof = covered ? 0.4 * B : 0, head = high - roof - cap - beam, long = span * ( 1 + 2 * far ), rise = lift * long;
 	for ( const e of [ - 1, 1 ] ) {
 
 		const at = ( y: number ): number => e * ( span / 2 + lean * high * ( 1 - y / head ) );
@@ -38,18 +42,21 @@ export function torii( span: number, high: number, { post = 0.12, beams = Math.m
 		out.posts.push( { of: 'torii', foot: [ at( 0 ), 0, 0 ], head: [ at( head ), head + rise * ( span / long ) ** 2, 0 ], radius: D / 2, corner: true } );
 		if ( held ) for ( const f of [ - 1, 1 ] ) {
 
-			const h = held * high, z = f * ( D / 2 + 1.05 * B ), x = at( 0.3 * high );
-			out.posts.push( { of: 'torii', foot: [ x, 0, z * 1.08 ], head: [ x, h, z ], radius: 0.26 * B, wide: [ 0.26 * B, 0.26 * B ], corner: false, free: true } );
+			const h = held * high, z = f * ( D / 2 + 1.3 * B ), x = at( 0.3 * high );
+			out.posts.push( { of: 'torii', foot: [ x, 0, z * 1.08 ], head: [ x, h, z ], radius: 0.36 * B, wide: [ 0.36 * B, 0.36 * B ], corner: false, free: true } );
 			// (a tie low and one near its head hold the three together, and a small roof lies on the head)
-			for ( const y of f > 0 ? [ 0.38 * h, 0.85 * h ] : [] ) out.bars.push( { as: 'tie', of: 'torii', from: [ x, y, - z - 0.6 * B ], to: [ x, y, z + 0.6 * B ], high: 0.3 * B, wide: 0.16 * B } );
-			out.bars.push( { as: 'tie', of: 'cap', from: [ x, h + 0.07 * B, z - 0.45 * B ], to: [ x, h + 0.07 * B, z + 0.45 * B ], high: 0.14 * B, wide: 0.9 * B } );
+			for ( const y of f > 0 ? [ 0.38 * h, 0.85 * h ] : [] ) out.bars.push( { as: 'tie', of: 'torii', from: [ x, y, - z - 0.75 * B ], to: [ x, y, z + 0.75 * B ], high: 0.42 * B, wide: 0.2 * B } );
+			out.bars.push( { as: 'tie', of: 'cap', from: [ x, h + 0.09 * B, z - 0.5 * B ], to: [ x, h + 0.09 * B, z + 0.5 * B ], high: 0.18 * B, wide: B }, { as: 'tie', of: 'cap', from: [ x, h + 0.24 * B, z - 0.7 * B ], to: [ x, h + 0.24 * B, z + 0.7 * B ], high: 0.12 * B, wide: 1.4 * B } );
 
 		}
 
 	}
 	const y = high * ( 1 - tie ) - 0.2 * B, reach = span / 2 + past * span, lay = ( up: number, tall: number, broad: number, half: number, of = 'torii' ): Bar => ( { as: 'beam', of, from: [ - half, head + up + tall / 2 + rise * ( half / ( long / 2 ) ) ** 2, 0 ], to: [ half, head + up + tall / 2 + rise * ( half / ( long / 2 ) ) ** 2, 0 ], high: tall, wide: broad, bow: lift ? - rise * ( half / ( long / 2 ) ) ** 2 : undefined, round: log } );
-	out.bars.push( { as: 'tie', of: 'torii', from: [ - reach, y, 0 ], to: [ reach, y, 0 ], high: 0.52 * B, wide: 0.24 * B }, lay( 0, beam, log ? beam : 0.62 * B, 0.46 * long ) );
-	if ( ! log ) out.bars.push( lay( beam, cap, 0.84 * B, long / 2 ), { as: 'strut', of: 'torii', from: [ 0, y + 0.26 * B, 0 ], to: [ 0, head, 0 ], high: 0.3 * B, wide: 0.22 * B } );
+	out.bars.push( { as: 'tie', of: 'torii', from: [ - reach, y, 0 ], to: [ reach, y, 0 ], high: tied * B, wide: 0.24 * B }, lay( 0, beam, log ? beam : 0.62 * B, 0.46 * long ) );
+	if ( ! log ) out.bars.push( lay( beam, cap, 0.84 * B, long / 2 ), { as: 'strut', of: 'torii', from: [ 0, y + tied / 2 * B, 0 ], to: [ 0, head, 0 ], high: 0.3 * B, wide: 0.22 * B } );
+	// (a ring round the head of each post, under the lintel)
+	if ( covered ) for ( const e of [ - 1, 1 ] ) { const top = head + rise * ( span / long ) ** 2; out.posts.push( { of: 'torii', foot: [ e * span / 2, top - 0.26 * B, 0 ], head: [ e * span / 2, top - 0.01, 0 ], radius: 0.64 * D, corner: false, free: true } ); }
+	if ( named ) out.bars.push( { as: 'tie', of: 'name', from: [ 0, y - 0.1 * B, 0.52 * B ], to: [ 0, head + 0.35 * beam, 0.62 * B ], high: 0.1 * B, wide: 0.95 * B } );
 	if ( covered ) for ( const [ k, w ] of [ [ 0, 1.3 ], [ 1, 0.7 ] ] as const ) out.bars.push( lay( beam + cap + k * roof / 2, roof / 2, w * B, long / 2 + 0.12 * B * ( 1 - k ), 'bark' ) );
 	return out;
 
@@ -91,10 +98,21 @@ export function raisedShrine( front: readonly number[], side: readonly number[],
 
 }
 
-/** A hall with wings, of a garden's temple: the hall in the middle with an eave all round, its middle bay higher, from either side of it a walk of two storeys that turns to the front and has a small tower on its corner, a walk behind. Counted in sets of brackets. `walk`: how wide a walk's bays are, how many of them to the corner and from it to the front. */
-export function wingedHall( { part = 0.0148, sets = [ 1, 1.35, 1 ], side = [ 1.25, 1.25 ], around = 0.95, bay = 2.62, to = 4, on = 2, deep = 3.94, under = 3.1, over = 1.55 }: { part?: number; sets?: readonly number[]; side?: readonly number[]; around?: number; bay?: number; to?: number; on?: number; deep?: number; under?: number; over?: number } = {} ): Skeleton {
+export interface Winged {
+	/** what the hall's timbers go by; its bays, in sets of brackets; how high its posts are, and its roof beside its depth */
+	part?: number; sets?: readonly number[]; side?: readonly number[]; high?: number; rise?: number;
+	/** the low eave round it: how wide what is under it is, how high its posts are */
+	around?: number; low?: number;
+	/** the walks: how wide their bays are, how many of them to the corner and from it to the front, how deep they are, how high the posts are below and above; what their timbers go by */
+	bay?: number; to?: number; on?: number; deep?: number; under?: number; over?: number; small?: number;
+}
+/** A hall with wings, of a garden's temple: the hall in the middle, high under one far roof, a low narrow eave round its foot, from either side of it a walk of two storeys that turns to the front and has a small tower on its corner, a walk behind. */
+export function wingedHall( { part = 0.0195, sets = [ 1.24, 1.74, 1.24 ], side = [ 1.62, 1.62 ], high: tall = 6, rise = 0.33, around = 1.97, low = 3, bay = 2.62, to = 4, on = 2, deep = 3.94, under = 2.75, over = 1.25, small: least = 0.0112 }: Winged = {} ): Skeleton {
 
-	const hall = twoEaves( sets, side, { as: 'both', upto: 1.4, over: 0.4 }, { part, steps: 3, rise: 0.27, around, walled: false } ), high = 0.95, small = sizesOf( { part: 0.78 * part, steps: 1 } ), centre = sum( sets ) * sizesOf( { part } ).apart / 2 + around * sizesOf( { part } ).apart;
+	const h = sizesOf( { part, steps: 3 } ), small = sizesOf( { part: least, steps: 1 } ), ground = 0.95, high = ground, main = palaceHall( sets, side, { as: 'both', upto: 1.7, over: 0.45 }, { part, steps: 3, rise } ), out = inBays( [ around, ...main.bays[ 0 ], around ], [ around, ...main.bays[ 1 ], around ] ), first = small.brackets!.reach;
+	const skirt: FramePlan = { ...main, ...small, ...out, posts: { high: low, radius: 0.16 }, brackets: { ...small.brackets!, between: out.bays.map( ( line ) => line.map( () => 0 ) ) }, steps: [ [ first, 0.45 * first ], [ around, 0.5 * around ] ], eave: { out: 0.85 * small.out }, closing: { as: 'skirt', upto: around }, sweep: { ...small.swept, reach: around }, floor: { high: ground, out: 1.5, steps: { count: 6, tread: 0.32, bays: [ 2 ] } }, fills: out.bays.map( ( line ) => filled( line.length, 'open' ) ), wall: { thick: 0.1, out: 0.05 } };
+	const inner: FramePlan = { ...main, posts: { ...main.posts, high: tall, lean: 0 }, band: low + 0.2, floor: { high: ground, out: 0, bare: true }, fills: [ filled( sets.length, 'boards' ), filled( side.length, 'wall' ), filled( sets.length, 'wall' ), filled( side.length, 'wall' ) ], wall: { thick: 0.12, out: 0.06 } };
+	const hall = together( frameOf( skirt ), frameOf( inner ) ), centre = sum( sets ) * h.apart / 2 + around;
 	// ---- a walk: open posts below, a low storey with a rail over them, a roof with gables
 	const walk = ( n: number, closing: FramePlan[ 'closing' ] ): Skeleton => {
 
@@ -107,7 +125,7 @@ export function wingedHall( { part = 0.0148, sets = [ 1, 1.35, 1 ], side = [ 1.2
 
 		const along_ = moved( walk( to + 1, { as: 'gables', over: 0.5 } ), [ e * ( x - deep / 2 + bay / 2 + 0.1 ), 0, z ] ), ahead = moved( walk( on + 1, { as: 'gables', over: 0.5 } ), [ e * corner, 0, z + ( on + 1 ) * bay / 2 - deep / 2 + 0.2 ], Math.PI / 2 );
 		// (a square of posts goes up through the roofs of both, under a point of its own)
-		const top = under + over + 2.2, tower: FramePlan = { ...small, ...inBays( [ deep * 0.78 ], [ deep * 0.78 ] ), posts: { high: 1.35, radius: 0.13 }, brackets: { ...small.brackets!, between: [ [ 0 ], [ 0 ], [ 0 ], [ 0 ] ] }, steps: [ [ small.brackets!.reach, 0.45 * small.brackets!.reach ], ...pitched( deep * 0.39, 8, 0.25, 0.5 ) ], eave: { out: small.out * 0.95 }, closing: { as: 'hips' }, sweep: { out: 0.06, up: 0.22, reach: 0.8 }, crest: { as: 'knob', high: 0.9 }, floor: { high: 0, out: 0 }, fills: filled( 4, 'wall' ).map( ( f ) => [ f ] ), wall: { thick: 0.08, out: 0.04 }, cover: 0.13 };
+		const top = under + over + 1.85, tower: FramePlan = { ...small, ...inBays( [ deep * 0.78 ], [ deep * 0.78 ] ), posts: { high: 1.35, radius: 0.13 }, brackets: { ...small.brackets!, between: [ [ 0 ], [ 0 ], [ 0 ], [ 0 ] ] }, steps: [ [ small.brackets!.reach, 0.45 * small.brackets!.reach ], ...pitched( deep * 0.39, 8, 0.25, 0.5 ) ], eave: { out: small.out * 0.95 }, closing: { as: 'hips' }, sweep: { out: 0.06, up: 0.22, reach: 0.8 }, crest: { as: 'knob', high: 0.9 }, floor: { high: 0, out: 0 }, fills: filled( 4, 'wall' ).map( ( f ) => [ f ] ), wall: { thick: 0.08, out: 0.04 }, cover: 0.13 };
 		return together( married( along_, ahead ), moved( frameOf( tower ), [ e * corner, top, z ] ) );
 
 	};

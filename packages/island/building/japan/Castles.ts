@@ -52,7 +52,7 @@ export function barred( house: Skeleton, floors: ReadonlyArray<{ at: number; hig
 }
 
 /** A keep, or a turret: storeys of white walls one on the other, each under its skirt with the gables it is told, the last under a roof with a gable to either side. It stands on nothing yet. */
-export function keep( storeys: readonly Tiered[], { ken = KEN.capital, pitch = 5, eave = 1.75, sweep = 0.35, laid = 0.2, top = { as: 'both', upto: 1.3, over: 0.45 }, windows = {} }: { ken?: number; pitch?: number; eave?: number; sweep?: number; laid?: number; top?: Home[ 'closing' ]; windows?: Parameters<typeof barred>[ 2 ] } = {} ): Skeleton {
+export function keep( storeys: readonly Tiered[], { ken = KEN.capital, pitch = 5.4, eave = 2.05, sweep = 0.55, laid = 0.24, top = { as: 'both', upto: 1.3, over: 0.45 }, windows = {} }: { ken?: number; pitch?: number; eave?: number; sweep?: number; laid?: number; top?: Home[ 'closing' ]; windows?: Parameters<typeof barred>[ 2 ] } = {} ): Skeleton {
 
 	const plans = storeys.map( ( { wide, deep, high, skirt = true }, k ) => {
 
@@ -90,9 +90,9 @@ export function shotWall( a: Corner, b: Corner, foot = 0, { high = 1.95, thick =
 
 }
 /** The outer gate: two thick square posts with doors between them under a roof of its own, and behind each a smaller post under a small roof that runs back, so that the leaves are covered when they stand open. */
-export function outerGate( wide = 3.4, high = 3.7 ): Skeleton {
+export function outerGate( wide = 4.3, high = 4.2 ): Skeleton {
 
-	const front = frameOf( home( [ wide ], [ 0.9 ], { plain: true, post: 0.42, high, floor: 0, pitch: 5, eave: 0.95, laid: 0.18, closing: { as: 'gables', over: 0.95 }, fills: [ [ 'boards' ], [ 'open' ], [ 'open' ], [ 'open' ] ] } ) ), z = - 1.6;
+	const front = frameOf( home( [ wide ], [ 0.9 ], { plain: true, post: 0.52, high, floor: 0, pitch: 5, eave: 1.05, laid: 0.18, closing: { as: 'gables', over: 0.95 }, fills: [ [ 'boards' ], [ 'open' ], [ 'open' ], [ 'open' ] ] } ) ), z = - 1.6;
 	const wings = [ - 1, 1 ].map( ( e ) => moved( frameOf( home( [ 2.1 ], [ 0.42 ], { plain: true, post: 0.26, high: high - 1, floor: 0, pitch: 5, eave: 0.55, laid: 0.16, closing: { as: 'gables', over: 0.2 }, fills: [ [ 'open' ], [ 'open' ], [ 'open' ], [ 'open' ] ] } ) ), [ e * wide / 2, 0, z ], Math.PI / 2 ) );
 	const gate = together( front, ...wings );
 	return { ...gate, roofs: gate.roofs.map( ( r ) => ( { ...r, of: 'gable' } ) ) };
@@ -111,7 +111,7 @@ export function gateSquare( { low = 1.5, base = 4.6, long = 11, deep = 3, way = 
 	const through = home( [ way * 0.27, way * 0.46, way * 0.27 ], [ D / 2, D / 2 ], { plain: true, post: 0.55, high: base - 0.42, floor: 0, closing: { as: 'floor', out: 0, thick: 0.12 }, fills: [ [ 'boards', 'boards', 'boards' ], [ 'open', 'open' ], [ 'open', 'open', 'open' ], [ 'open', 'open' ] ] } );
 	parts.push( moved( frameOf( { ...through, seat: 0.3, beam: { high: 0.42, wide: 0.34 }, tie: { high: 0.4, wide: 0.4 } } ), [ ( x0 + x1 ) / 2, 0, mid ], - Math.PI / 2 ) );
 	// ---- the wall to the outside with the outer gate in it, and the one on the left
-	const front = back + L - 0.8, left = - 13, gate = - 3.2, half = 2.7, T = 1.1;
+	const front = back + L - 0.8, left = - 13, gate = - 3.2, half = 3.2, T = 1.1;
 	for ( const [ a, b ] of [ [ left, gate - half ], [ gate + half, x0 - 0.3 ] ] ) { parts.push( rampart( square( a, b, front - T, front ), low, { out: 0.35, bend: 1.3 } ) ); parts.push( bones( { walls: [ shotWall( [ a, front - 0.35 ], [ b, front - 0.35 ], low ) ] } ) ); }
 	parts.push( moved( outerGate(), [ gate, 0, front - 0.7 ] ), rampart( square( left, left + T, front - T - yard, front - T ), low, { out: 0.35, bend: 1.3 } ), bones( { walls: [ shotWall( [ left + 0.35, front - T - yard ], [ left + 0.35, front - T ], low ) ] } ) );
 	if ( turret ) parts.push( moved( onRampart( keep( [ { wide: 4, deep: 3, high: 3.1, gables: [ { side: 0, wide: 2, rise: 1.05 } ] }, { wide: 3, deep: 2, high: 2.7 } ], { eave: 1.25, top: { as: 'both', upto: 0.85, over: 0.35 }, windows: { every: 3, pair: 0.9, over: 0.8, tall: 1, wide: 0.6 } } ), 4 * K, 3 * K, 4.2, { out: 1.1 } ), [ left - 2.6, 0, front - 2.3 ] ) );

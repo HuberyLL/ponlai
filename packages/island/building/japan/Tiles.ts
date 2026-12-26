@@ -5,6 +5,7 @@
 //
 // Temples and castles keep the round and the hollow tiles they came with ( ../china/Tiles.ts ), in this clay.
 import { type Carved, type Form, type Placed, type Point, type Stroke, type Vec, laid } from '../../../render/building.ts';
+import { COMMON } from '../Common.ts';
 import { FIRED, sharp } from '../Making.ts';
 import { ROOFS, type RidgeKit, type RoofKit } from '../china/Roofs.ts';
 import { TILES, type TileSet } from '../china/Tiles.ts';
@@ -49,7 +50,8 @@ const courses = ( half: number, n: number, less = 0.006, high = 0.026 ): Form =>
 };
 const BAKED: Omit<Carved, 'form'> = { ...SMOKED, marks: [], fine: 0.0016 };
 /** White lime, as it is put on a castle's joints and on the sides of its ridges. */
-const LIME: Omit<Carved, 'form'> = { surface: 'lime', face: { grain: { length: 0.05, high: 0.0012, fall: 0.6, least: 0.002 } }, torn: {}, marks: [], skin: WALLS.white.skin, fresh: { colour: [ 0.8, 0.77, 0.7 ], share: 0 }, edge: 0.004, wears: 0.02, fine: 0.0022 };
+const LIMED: Carved[ 'skin' ] = { ...COMMON.lime.skin, beds: WALLS.white.skin.beds, differ: 0.015, mottle: [ [ 0.05, 0.02 ] ], coats: [ { colour: [ [ 0.6, 0.58, 0.52 ], [ 0.5, 0.485, 0.44 ] ], share: 0.16, cover: 0.35, length: 0.35, streak: 2.5, roughness: 0.94 } ] };
+const LIME: Omit<Carved, 'form'> = { surface: 'lime', face: { grain: { length: 0.05, high: 0.0012, fall: 0.6, least: 0.002 } }, torn: {}, marks: [], skin: LIMED, fresh: { colour: [ 0.8, 0.77, 0.7 ], share: 0 }, edge: 0.004, wears: 0.02, fine: 0.0022 };
 
 /** A demon to frighten what is worse: a face on a plate whose feet run out over the roof. It looks along x, away from the ridge; `high`: from its feet to its horns. */
 export function demon( high: number, clay: Clay = SMOKED, deep = 0.12 ): Carved {
@@ -69,8 +71,8 @@ export function demon( high: number, clay: Clay = SMOKED, deep = 0.12 ): Carved 
 }
 /** Turned about its own height, for the end of a ridge where x runs inward. */
 const about = ( n: Carved, x: number ): Carved => ( { ...n, form: { kind: 'joined', of: [ { form: n.form, at: [ x, 0, 0 ], turn: [ 0, Math.PI, 0 ] } ] } } );
-/** What a ridge's end is drawn for ( ridged, ../china/Roofs.ts ): 0.364 high, its edge at - 0.39, the ridge itself from 0.28 on. A demon stands before it and what is behind him is walled up. */
-const shut = ( face: number, half: number, clay: Clay = SMOKED ): Carved => { const one = about( demon( face, clay, 0.09 ), - 0.3 ); return { ...one, form: { kind: 'joined', of: [ { form: one.form }, { form: { kind: 'box', size: [ 0.6, 0.3, 2 * half ] }, at: [ 0.02, 0.14, 0 ] } ] } }; };
+/** What a ridge's end is drawn for ( ridged, ../china/Roofs.ts ): 0.364 high, its edge at - 0.39. A demon stands right before the ridge, whose courses run up to his back. */
+const shut = ( face: number, clay: Clay = SMOKED ): Pick<RidgeKit, 'ends' | 'swallowed'> => ( { ends: about( demon( face, clay, 0.09 ), - 0.3 ), swallowed: 0.14 } );
 
 /** A fish with the head of a tiger, cast in bronze or fired: it bites the ridge, its body goes up in a bow and its tail stands over it in the air. x runs inward along the ridge. */
 export const FISH: Carved = ( () => {
@@ -110,7 +112,7 @@ const round = ( clay: Clay, lime: Carved[ 'skin' ] ): TileSet => ( {
 	cover: inClay( cover, clay ), under: inClay( under, clay ), drip: inClay( drip, clay ), cap: inClay( cap, clay ), fill: { ...fill, skin: lime }, row,
 	end: { ...inClay( end, clay ), form: { ...joint, of: [ joint.of[ 0 ], { ...joint.of[ 1 ], carved: [ { on: 'near', of: laid( DISC, { size: R } ) } ] } ] } },
 } );
-const TEMPLE = round( SMOKED, TILES.grey.fill.skin ), CASTLE = round( SMOKED, WALLS.white.skin );
+const TEMPLE = round( SMOKED, TILES.grey.fill.skin ), CASTLE: TileSet = { ...round( SMOKED, LIMED ), joint: { ...LIME, edge: 0.003, chips: undefined, fine: 0.0016, form: { kind: 'joined', of: [ { form: { kind: 'turned', arc: Math.PI, straight: false, line: [ [ 0, row.radius - 0.004 ], [ 0, row.radius + 0.002 ], [ 0.018, row.radius + 0.011 ], [ 0.052, row.radius + 0.011 ], [ 0.07, row.radius + 0.002 ], [ 0.07, row.radius - 0.004 ] ] }, at: [ 0, - row.radius, 0 ] } ] } } };
 const PAN: TileSet = { ...TEMPLE, pan: { tile: { ...SMOKED, marks: [], fine: 0.0013, form: { kind: 'joined', of: [ waved( 0.29 ) ] } }, eave: { ...SMOKED, marks: [], fine: 0.001, form: faced( 0.29 ) } }, row: { long: 0.29, radius: 0.055, under: 0.29, shown: 0.225, thick: THICK, apart: 0.265, lifted: 0.014, hollow: 0.2 } };
 
 const { core } = ROOFS.grey.hip, flat = ( half: number, look = BAKED ): Carved => ( { ...look, form: courses( half, 1 ) } ), built = ( half: number, n: number, look = BAKED ): Carved => ( { ...look, form: courses( half, n ) } );
@@ -120,10 +122,10 @@ const WOOD = { ...ROOFS.grey.wood, squared: true };
 export const JAPAN_ROOFS = {
 	materials: { ...ROOFS.materials, ...WALLS.materials },
 	/** a house's: tiles in one piece, five courses on the ridge and a small demon at either end */
-	house: { set: PAN, wood: WOOD, hip: ridge( 0.1, 2 ), ridge: { ...ridge( 0.12, 5 ), ends: shut( 0.5, 0.11 ) } } as RoofKit,
+	house: { set: PAN, wood: WOOD, hip: ridge( 0.1, 2 ), ridge: { ...ridge( 0.12, 5 ), ...shut( 0.5 ) } } as RoofKit,
 	/** a temple's: round and hollow tiles, a high ridge, a demon on every end and on every corner */
-	temple: { set: TEMPLE, wood: WOOD, hip: ridge( 0.11, 5 ), ridge: { ...ridge( 0.15, 11 ), ends: shut( 0.62, 0.14 ) }, beasts: { file: [], horned: demon( 0.5 ), size: 0.95 } } as RoofKit,
+	temple: { set: TEMPLE, wood: WOOD, hip: ridge( 0.11, 5 ), ridge: { ...ridge( 0.15, 11 ), ...shut( 0.62 ) }, beasts: { file: [], horned: demon( 0.5 ), size: 0.95 } } as RoofKit,
 	/** a castle's: every joint of its tiles white with lime, and a fish on either end of the ridge */
-	castle: { set: CASTLE, wood: WOOD, hip: ridge( 0.11, 4, LIME ), ridge: { ...ridge( 0.16, 10, LIME ), ends: shut( 0.6, 0.15 ), tails: fishOf( 1.5 ) }, beasts: { file: [], horned: demon( 0.45 ), size: 0.9 } } as RoofKit,
-	fish: FISH, demon: demon( 0.6 ), lime: LIME,
+	castle: { set: CASTLE, wood: WOOD, hip: ridge( 0.11, 4, LIME ), ridge: { ...ridge( 0.16, 10, LIME ), ...shut( 0.6 ), tails: fishOf( 1.5 ) }, beasts: { file: [], horned: demon( 0.45 ), size: 0.9 } } as RoofKit,
+	fish: FISH, demon: demon( 0.6 ), lime: LIME, limed: LIMED,
 } as const;

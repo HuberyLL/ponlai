@@ -48,7 +48,7 @@ export function row( houses: readonly Town[] ): Skeleton {
 }
 
 /** A house of a mountain village under a roof as steep as praying hands: one floor to live on, and in the roof two to four lofts where the light comes in through the gables. */
-export function steepHouse( front: readonly number[], side: readonly number[], { high = 2.75, pitch = 17, laid = 0.75, over = 1.15, loft = 2.35 }: { high?: number; pitch?: number; laid?: number; over?: number; loft?: number } = {} ): Skeleton {
+export function steepHouse( front: readonly number[], side: readonly number[], { high = 2.75, pitch = 17, laid = 0.6, over = 1.15, loft = 2.35 }: { high?: number; pitch?: number; laid?: number; over?: number; loft?: number } = {} ): Skeleton {
 
 	const n = front.length, plan = home( front, side, { high, floor: 0.45, pitch, eave: 0.75, laid, post: 0.2, wall: 0.06, plain: true, closing: { as: 'gables', over }, fills: [ front.map( ( _, i ): Fill => i === Math.floor( n * 0.6 ) ? 'boards' : i % 3 === 1 ? 'wall' : 'leaves' ), filled( side.length, 'wall' ), front.map( ( _, i ): Fill => i % 3 ? 'wall' : 'leaves' ), filled( side.length, 'wall' ) ] } ), house = frameOf( { ...plan, band: DOOR + 0.12 } ), deep = sum( side ), rise = deep / 2 * pitch / 10, foot = 0.45 + high + 0.2, lofts: number[] = [];
 	for ( let y = foot; y < foot + rise - 1.7; y += loft ) lofts.push( y );
@@ -59,21 +59,29 @@ export function steepHouse( front: readonly number[], side: readonly number[], {
 
 }
 
-/** A hut to drink tea in: a room of a few mats under a roof whose gable looks at the guest, a floor of earth beside it under a small roof of its own, a door one has to kneel to go through, and windows wherever the light is wanted. */
-export function teaHut( { wide = 3.6, deep = 4.6, high = 1.8, pitch = 5, aside = 1.55 }: { wide?: number; deep?: number; high?: number; pitch?: number; aside?: number } = {} ): Skeleton {
+/** A hut to drink tea in: a few mats under a roof whose gable looks at the guest, one low eave across the whole front, and at its left a corner left open to take the shoes off in, behind a wall with a round window. The guest's door is in the side of that corner, and so low that one has to kneel. `front`: that wall, the way in, and the two bays of the room. */
+export function teaHut( { front = [ 1, 1.2, 1.55, 1.5 ], deep = 4.5, high = 1.95, pitch = 5, back = 1.35 }: { front?: readonly [ number, number, number, number ]; deep?: number; high?: number; pitch?: number; back?: number } = {} ): Skeleton {
 
-	const plan = home( [ deep / 3, deep / 3, deep / 3 ], [ wide / 2, wide / 2 ], { high: high + 0.12, floor: 0.12, pitch, eave: 0.8, laid: 0.07, post: 0.1, plain: true, wall: 0.07, closing: { as: 'both', upto: 0.55, over: 0.3 }, fills: [ [ 'wall', 'wall', 'wall' ], [ 'wall', 'wall' ], [ 'wall', 'wall', 'wall' ], [ 'wall', 'wall' ] ] } );
-	const room = moved( frameOf( plan ), [ 0, 0, 0 ], - Math.PI / 2 ), z = deep / 2, x = - wide / 2;
-	// ---- the front: two windows and the guests' door round the corner, under the roof beside
-	const lit = pierced( room, ( wall, long ): Opened[] => wall.as !== 'wall' ? [] : wall.out[ 2 ] > 0.5 ? [ { at: 0.32 * long, wide: 0.9, foot: 1, head: 1.6, fill: 'window' }, { at: 0.74 * long, wide: 0.62, foot: 0.5, head: 1.6, fill: 'window' } ] : wall.out[ 0 ] < - 0.5 ? [ { at: long - 0.75, wide: 0.66, foot: 0.12, head: 0.8 }, { at: long - 1.9, wide: 0.8, foot: 0.85, head: 1.5, fill: 'window' } ] : wall.out[ 0 ] > 0.5 ? [ { at: 0.32 * long, wide: 0.75, foot: 0.5, head: 1.5, fill: 'window' }, { at: 0.6 * long, wide: 0.75, foot: 0.5, head: 1.5, fill: 'window' } ] : [] );
-	const eave = 0.24 + high + 0.2, k = 0.36, out = 1.95 * aside / 1.55, low = eave - 0.3 - out * k;
-	const beside = bones( {
-		roofs: [ { sides: roofOver( [ [ x, - z + 1.2 ], [ x, z + 0.25 ], [ x + 0.1, z + 0.25 ], [ x + 0.1, - z + 1.2 ] ], eave - 0.3, [ [ - out, - out * k ], [ - out / 2, - out * k / 2 ], [ 0.1, 0.1 * k ] ], { as: 'lean', over: 0.3 }, FLAT, STILL ).map( ( s ) => ( { ...s, single: true } ) ), closing: 'lean', purlins: [ - aside, 0 ], rafter: 0.04, thick: 0.1 } ],
-		posts: [ - z + 1.3, 0.2, z + 0.1 ].map( ( b ) => ( { foot: [ x - aside, 0, b ] as Vec, head: [ x - aside, low + ( out - aside ) * k - 0.06, b ] as Vec, radius: 0.045, corner: false } ) ),
-		bars: [ { as: 'purlin', from: [ x - aside, low + ( out - aside ) * k, - z + 1 ], to: [ x - aside, low + ( out - aside ) * k, z + 0.4 ], high: 0.09, wide: 0.09, round: true } ],
+	const wide = sum( front ), floor = 0.12, z = deep / 2, x = - wide / 2, inner = x + front[ 0 ] + front[ 1 ], T = 0.07, shut = filled( 3, 'wall' );
+	const plan = home( bays( 3, deep / 3 ), front, { high, floor, pitch, eave: 0.8, laid: 0.07, post: 0.1, plain: true, wall: T, closing: { as: 'both', upto: 0.5, over: 0.3 }, fills: [ shut, [ 'wall', 'open', 'wall', 'wall' ], shut, filled( 4, 'wall' ) ] } ), room = moved( frameOf( plan ), [ 0, 0, 0 ], - Math.PI / 2 );
+	// ---- the front: a round window, slats before paper in the wide one, a small lattice in the last; one more round the corner to the right
+	const seen: ReadonlyArray<Opened> = [ { at: x + 0.5 * front[ 0 ], wide: 0.62, foot: 1.01, head: 1.32, rise: 0.31, round: true, fill: 'window' }, { at: inner + 0.5 * front[ 2 ], wide: 0.92 * front[ 2 ], foot: 1.02, head: 1.78, fill: 'window' }, { at: - x - 0.55 * front[ 3 ], wide: 0.66, foot: 1.1, head: 1.74, fill: 'window' } ];
+	const lit = pierced( room, ( wall, long ): Opened[] => {
+
+		const { as, from: [ a ], to: [ b ], out } = wall;
+		if ( as !== 'gable' && as !== 'wall' ) return [];
+		if ( out[ 2 ] > 0.5 ) return seen.filter( ( { at } ) => at > a && at < b ).map( ( o ) => ( { ...o, at: o.at - a } ) );
+		return out[ 0 ] > 0.5 ? [ { at: 0.32 * long, wide: 0.8, foot: 0.7, head: 1.6, fill: 'window' } ] : [];
+
 	} );
-	const end = opened( { as: 'wall', from: [ x - aside, 0.05, z ], to: [ x - 0.05, 0.05, z ], thick: 0.07, head: [ [ 0, low + ( out - aside ) * k - 0.12 ], [ aside - 0.05, eave - 0.5 ] ], out: [ 0, 0, 1 ] }, [ { at: aside * 0.52, wide: 0.7, foot: 0.75, head: 1.45, rise: 0.0, fill: 'window' } ] );
-	return together( lit, bones( end ), beside );
+	const top = ( long: number ) => [ [ 0, high - 0.05 ], [ long, high - 0.05 ] ] as const, ground = floor;
+	const own = [
+		opened( { as: 'wall', from: [ x, ground, z - back ], to: [ inner, ground, z - back ], thick: T, head: [ ...top( inner - x ) ], out: [ 0, 0, 1 ] }, [ { at: front[ 0 ] + front[ 1 ] / 2 - 0.02, wide: front[ 1 ] - 0.1, foot: 0.42, head: 1.74, fill: 'leaves' } ] ),
+		opened( { as: 'wall', from: [ inner, ground, z - back ], to: [ inner, ground, z ], thick: T, head: [ ...top( back ) ], out: [ - 1, 0, 0 ] }, [ { at: back / 2, wide: 0.66, foot: 0.4, head: 1.07, fill: 'boards' } ] ),
+	];
+	// ---- a board along the foot of the front, a stone to step on before the way in
+	const foot: Skeleton[ 'bars' ] = [ { as: 'beam', from: [ inner + 0.05, floor + 0.16, z + 0.045 ], to: [ - x - 0.05, floor + 0.16, z + 0.045 ], high: 0.3, wide: 0.025 } ], step = ( u: number, w: number, a: number, l: number, h: number ) => ( { of: 'stone', corners: [ [ u - w / 2, a + l ], [ u + w / 2, a + l ], [ u + w / 2, a ], [ u - w / 2, a ] ] as Corner[], foot: 0, high: h } );
+	return together( { ...lit, bays: lit.bays.map( ( b ) => b.fill === 'window' && b.out[ 2 ] > 0.5 && Math.abs( ( b.from[ 0 ] + b.to[ 0 ] ) / 2 - inner - front[ 2 ] / 2 ) < 0.3 ? { ...b, of: 'street' } : b ) }, ...own.map( ( o ) => bones( o ) ), bones( { bars: foot, grounds: [ step( inner - front[ 1 ] / 2, 0.8, z - back + 0.12, 0.45, 0.3 ), step( inner - 0.35, 1.1, z + 0.5, 0.7, 0.1 ), step( inner - 0.9, 0.8, z + 1.35, 0.6, 0.06 ), step( inner - 0.1, 0.75, z + 2.05, 0.6, 0.05 ) ] } ) );
 
 }
 
@@ -95,8 +103,8 @@ export function gardenHouse( blocks: readonly Block[], { ken = KEN.capital, floo
 
 }
 
-/** An inn or a bath-house of several storeys: every storey open all round by sliding doors behind a rail, with a small roof over it, the door under one great curved gable, and a turret with a drum on the ridge. */
-export function inn( front: number, side: number, { ken = KEN.middle, storeys = 3, high = 2.7, first = 3.1, pitch = 5, porch = 2.4, turret = 1.9 }: { ken?: number; storeys?: number; high?: number; first?: number; pitch?: number; porch?: number; turret?: number } = {} ): Skeleton {
+/** An inn or a bath-house of several storeys: every storey open all round by sliding doors behind a rail, with a small roof over it, the door under one great curved gable, a low block beside it, and a turret with a drum on the ridge. */
+export function inn( front: number, side: number, { ken = KEN.middle, storeys = 3, high = 2.7, first = 3.1, pitch = 5, porch = 2.4, turret = 1.9, wing = 0 }: { ken?: number; storeys?: number; high?: number; first?: number; pitch?: number; porch?: number; turret?: number; /** a block of one storey that stands so far out before the right half of the front, its gable to the street; 0: none */ wing?: number } = {} ): Skeleton {
 
 	const mid = Math.floor( ( front - 1 ) / 2 ), inset = 0.55, plans = Array.from( { length: storeys }, ( _, k ): FramePlan => {
 
@@ -108,7 +116,15 @@ export function inn( front: number, side: number, { ken = KEN.middle, storeys = 
 	// ---- the porch: two posts far out before the door, the curved gable on them
 	const z = side * ken / 2, half = ken * 1.05, y = eaves[ 0 ] - 0.25, door = gable( [ 0, y, z + porch ], 0, { wide: 2 * half + 1.5, long: porch + 0.6, rise: 1.15, curved: true, over: 0.4, laid: 0.12 } );
 	const before = bones( { posts: [ - 1, 1 ].map( ( e ) => ( { of: 'porch', foot: [ e * half, 0.12, z + porch - 0.15 ] as Vec, head: [ e * half, y - 0.02, z + porch - 0.15 ] as Vec, radius: 0.12, corner: false } ) ), bars: [ { as: 'beam', of: 'porch', from: [ - half - 0.45, y - 0.3, z + porch - 0.15 ], to: [ half + 0.45, y - 0.3, z + porch - 0.15 ], high: 0.36, wide: 0.17 }, ...[ - 1, 1 ].map( ( e ) => ( { as: 'beam' as const, of: 'porch', from: [ e * half, y - 0.25, z + porch ] as Vec, to: [ e * half, y - 0.25, z ] as Vec, high: 0.26, wide: 0.14 } ) ) ], grounds: [ { corners: [ [ - half - 0.7, z + porch + 0.5 ], [ half + 0.7, z + porch + 0.5 ], [ half + 0.7, z + 0.28 ], [ - half - 0.7, z + 0.28 ] ], foot: 0, high: 0.14 } ] } );
-	let whole = together( gabledOn( house, 0, [ door ] ), bones( { rails } ), before );
+	const beside: Skeleton[] = [];
+	if ( wing ) {
+
+		// (it goes on into the house so far that its ridge meets the wall over the first eave)
+		const broad = 2 * ken, long = wing + 1.6, x = front * ken / 2 - broad / 2, block = home( bays( 2, long / 2 ), bays( 2, broad / 2 ), { high: first, floor: 0.45, pitch, hollow: 0.08, eave: 1, laid: 0.12, post: 0.15, closing: { as: 'both', upto: 0.75, over: 0.35 }, fills: [ [ 'open', 'wall' ], filled( 2, 'open' ), [ 'wall', 'open' ], filled( 2, 'window' ) ] } );
+		beside.push( moved( frameOf( { ...block, sweep: { out: 0.03, up: 0.1, reach: 0.85 } } ), [ x, 0, z + wing - long / 2 ], - Math.PI / 2 ) );
+
+	}
+	let whole = together( gabledOn( house, 0, [ door, ...beside ] ), bones( { rails } ), before );
 	if ( turret ) {
 
 		// ---- the turret stands on the ridge: windows all round, a point with something on it
