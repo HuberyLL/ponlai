@@ -7,7 +7,7 @@
 import type { Vec } from '../../vegetation/grown/Axis.ts';
 import { walledIn } from './Boxes.ts';
 import { type Front, type Opening, gridded, parted } from './Front.ts';
-import { type Corner, roofOver } from './Roof.ts';
+import { type Corner, type Rise, heightOf, roofOver } from './Roof.ts';
 import { type Floor, type Skeleton, bones, together } from './Skeleton.ts';
 
 const sum = ( of: readonly number[] ) => of.reduce( ( a, b ) => a + b, 0 );
@@ -16,6 +16,14 @@ export function insetBy( corners: readonly Corner[], by: number ): Corner[] {
 
 	const n = corners.length, away = corners.map( ( [ x, z ], i ): Corner => { const [ u, v ] = corners[ ( i + 1 ) % n ], l = Math.hypot( u - x, v - z ); return [ - ( v - z ) / l, ( u - x ) / l ]; } );
 	return corners.map( ( [ x, z ], i ): Corner => { const a = away[ ( i + n - 1 ) % n ], b = away[ i ], k = by / ( 1 + a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] ); return [ x - k * ( a[ 0 ] + b[ 0 ] ), z - k * ( a[ 1 ] + b[ 1 ] ) ]; } );
+
+}
+/** An outline whose corner `which` is rounded: `n` short sides in the place of one point. Its other sides keep their numbers up to that corner, and those after it move on by `n`. */
+export function roundedAt( corners: readonly Corner[], which: number, radius: number, n = 7 ): Corner[] {
+
+	const m = corners.length, p = corners[ which ], [ a, b ] = [ corners[ ( which + m - 1 ) % m ], corners[ ( which + 1 ) % m ] ].map( ( q ): Corner => { const l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ); return [ ( q[ 0 ] - p[ 0 ] ) / l, ( q[ 1 ] - p[ 1 ] ) / l ]; } ), half = Math.acos( a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] ) / 2, back = radius / Math.tan( half ), far = radius / Math.sin( half ), l = Math.hypot( a[ 0 ] + b[ 0 ], a[ 1 ] + b[ 1 ] ), c: Corner = [ p[ 0 ] + ( a[ 0 ] + b[ 0 ] ) / l * far, p[ 1 ] + ( a[ 1 ] + b[ 1 ] ) / l * far ];
+	const from = Math.atan2( p[ 1 ] + a[ 1 ] * back - c[ 1 ], p[ 0 ] + a[ 0 ] * back - c[ 0 ] ), to = Math.atan2( p[ 1 ] + b[ 1 ] * back - c[ 1 ], p[ 0 ] + b[ 0 ] * back - c[ 0 ] ), turn = Math.atan2( Math.sin( to - from ), Math.cos( to - from ) );
+	return corners.flatMap( ( q, i ): Corner[] => i === which ? Array.from( { length: n + 1 }, ( _, k ) => { const t = from + turn * k / n; return [ c[ 0 ] + radius * Math.cos( t ), c[ 1 ] + radius * Math.sin( t ) ]; } ) : [ q ] );
 
 }
 /** A side of an outline to set things on: `put` is a place so far along it from its left end, seen from outside, so far out of it and so high. */
@@ -168,6 +176,29 @@ export function loggiasOn( side: OnSide, { bays, storeys, deep, foot, from = 0, 
 
 }
 
+// ---- a side written down
+
+/** A kind of bay: how wide it is, what it opens to on each storey, and what hangs out before it: that is asked for once for each run of like bays. */
+export interface FrontBay { wide: number; open?: ( storey: number ) => Omit<Opening, 'at'> | null | undefined; out?: ( run: BayRun ) => Skeleton | null | undefined }
+/** Like bays side by side: where the first begins, how wide each is, and the storeys behind them. */
+export interface BayRun { side: OnSide; from: number; bays: number[]; foot: number; storeys: readonly number[]; /** the middle of each */ at: number[]; /** each storey's floor */ tops: number[] }
+/** A side as a row of letters, from left to right as it is seen, each letter a kind of bay: what it opens to storey by storey, and all that hangs out of it. The bays are drawn out or in alike until they fill the side. */
+export function inRow( side: OnSide, row: string, kinds: Readonly<Record<string, FrontBay>>, foot: number, storeys: readonly number[] ): { open: Opening[][]; out: Skeleton } {
+
+	const of = [ ...row ].map( ( c ) => { const k = kinds[ c ]; if ( ! k ) throw new Error( `no bay is called ${ c }` ); return k; } ), k = side.long / rowWide( row, kinds ), bays = of.map( ( b ) => b.wide * k ), from = [ 0, ...bays ].map( ( _, i ) => sum( bays.slice( 0, i ) ) ), tops = storeys.map( ( _, i ) => foot + sum( storeys.slice( 0, i ) ) ), out: Skeleton[] = [];
+	for ( let i = 0; i < of.length; ) {
+
+		let j = i; while ( j < of.length && of[ j ] === of[ i ] ) j ++;
+		const run = bays.slice( i, j ), hung = of[ i ].out?.( { side, from: from[ i ], bays: run, foot, storeys, at: run.map( ( b, m ) => from[ i + m ] + b / 2 ), tops } );
+		if ( hung ) out.push( hung );
+		i = j;
+
+	}
+	return { open: storeys.map( ( _, storey ) => of.flatMap( ( b, i ): Opening[] => { const o = b.open?.( storey ); return o ? [ { ...o, at: from[ i ] + bays[ i ] / 2 } ] : []; } ) ), out: together( ...out ) };
+
+}
+export const rowWide = ( row: string, kinds: Readonly<Record<string, FrontBay>> ): number => sum( [ ...row ].map( ( c ) => kinds[ c ]?.wide ?? 0 ) );
+
 // ---- a frame in a grid
 
 export interface GridPlan {
@@ -233,7 +264,12 @@ export interface PitchPlan {
 	/** the outline its walls' outer faces stand on ( a rectangle ), the height of the walls' heads, how steep, metres up for each metre in */
 	corners: readonly Corner[];
 	foot: number;
-	pitch: number;
+	/** ( two for gables whose sides are not alike: the first side's and the third's ) */
+	pitch: number | readonly [ number, number ];
+	/** it bows: each side begins steep and ends level, as high as `pitch` says of its depth, in so many flat strips */
+	bow?: number;
+	/** it goes in only so far from the walls' faces and leaves off there */
+	rim?: number;
 	/** how far it hangs out at the eaves, and past the gables */
 	eave?: number;
 	over?: number;
@@ -248,28 +284,40 @@ export interface PitchPlan {
 	/** purlins no further apart than this, metres up the slope: how high and wide */
 	purlins?: { apart: number; high: number; wide: number };
 }
-/** A roof of straight sides over a rectangle, whose first side is an eave, and the gables under it. A lean-to rises from the first side to the third. */
-export function pitchedOver( { corners, foot, pitch, eave = 0.4, over = 0.2, as = 'gables', thick = 0.08, rafter = 0.12, gable = 0, of, open = [], purlins }: PitchPlan ): Skeleton {
+/** An arc of a circle that begins at 0 and is level after `d`, `high` up ( no higher than it is deep ): the places where its strips meet. */
+function bowed( d: number, high: number, strips: number ): Array<readonly [ number, number ]> {
 
-	const [ a, b, c ] = corners, wide = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), deep = Math.hypot( c[ 0 ] - b[ 0 ], c[ 1 ] - b[ 1 ] ), far = as === 'lean' ? deep : as === 'hips' ? Math.min( wide, deep ) / 2 : deep / 2, rise = [ [ - eave, - eave * pitch ], [ 0, 0 ], [ far, far * pitch ] ] as const, out = bones();
-	const sides = roofOver( corners, foot, rise, as === 'hips' ? { as } : as === 'half' ? { as, upto: 0.55 * far, over } : { as, over }, { out: 0, up: 0, reach: 0 }, { corner: 0, over: 1 } ), n = purlins ? Math.max( 1, Math.ceil( far * Math.hypot( 1, pitch ) / purlins.apart - 1e-6 ) ) : 0, depths = Array.from( { length: n + ( n ? 1 : 0 ) }, ( _, k ) => far * k / n );
-	out.roofs.push( { sides, closing: as, purlins: depths, rafter, thick } );
+	const h = Math.min( high, d ), r = ( d * d + h * h ) / ( 2 * h ), all = Math.asin( d / r );
+	return Array.from( { length: strips }, ( _, k ) => { const a = all * ( 1 - ( k + 1 ) / strips ); return [ d - r * Math.sin( a ), h - r + r * Math.cos( a ) ] as const; } );
+
+}
+/** A roof of straight sides over a rectangle, whose first side is an eave, and the gables under it. A lean-to rises from the first side to the third. */
+export function pitchedOver( { corners, foot, pitch: pitched, eave = 0.4, over = 0.2, as = 'gables', thick = 0.08, rafter = 0.12, gable = 0, of, open = [], purlins, bow = 0, rim }: PitchPlan ): Skeleton {
+
+	const [ a, b, c ] = corners, wide = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), deep = Math.hypot( c[ 0 ] - b[ 0 ], c[ 1 ] - b[ 1 ] ), [ pitch, back ] = typeof pitched === 'number' ? [ pitched, pitched ] : pitched, far = as === 'lean' ? deep : as === 'hips' ? Math.min( wide, deep ) / 2 : pitch === back ? deep / 2 : deep * back / ( pitch + back ), in_ = Math.min( rim ?? far, far ), riseOf = ( p: number, d: number ): Rise => { const line = bow ? bowed( d, d * p, bow ) : [ [ d, d * p ] ] as const; return [ [ - eave, - eave * line[ 0 ][ 1 ] / line[ 0 ][ 0 ] ], [ 0, 0 ], ...line ]; }, rise = riseOf( pitch, in_ ), out = bones();
+	const sides = roofOver( corners, foot, rise, as === 'hips' ? { as } : as === 'half' ? { as, upto: 0.55 * far, over } : { as, over }, { out: 0, up: 0, reach: 0 }, { corner: 0, over: 1 } ), n = purlins ? Math.max( 1, Math.ceil( far * Math.hypot( 1, pitch ) / purlins.apart - 1e-6 ) ) : 0, depths = bow && n ? [ ...new Set( Array.from( { length: n + 1 }, ( _, k ) => rise[ 1 + Math.round( bow * k / n ) ][ 0 ] ) ) ] : Array.from( { length: n + ( n ? 1 : 0 ) }, ( _, k ) => far * k / n );
+	if ( pitch !== back ) { sides[ 0 ].top = far; Object.assign( sides[ 1 ], { rise: riseOf( back, deep - far ), top: deep - far } ); }
+	if ( in_ < far ) for ( const side of sides ) side.top = in_;
+	// ( here the walls end at the rafters' upper edge, and only what lies on these is above: a roof counts its rafters into its thickness, and there are none in it )
+	out.roofs.push( { sides, closing: as, purlins: depths, rafter: 0, thick } );
 	if ( gable && as !== 'hips' ) {
 
 		const upTo = as === 'half' ? 0.55 * far : far, walls = walledIn( corners, foot, 1, gable, { none: [ 0, 2 ], of } );
 		for ( const [ k, wall ] of walls.walls.entries() ) {
 
 			// ( without walls beside it here it goes from face to face )
-			const at = ( s: number ) => pitch * Math.min( upTo, as === 'lean' ? k === 0 ? s : deep - s : Math.min( s, deep - s ) ), peaks = as === 'lean' ? [ 0, deep ] : [ 0, upTo, deep - upTo, deep ];
+			const up = ( d: number ) => bow ? heightOf( rise )( d ) : pitch * d, bends = bow ? rise.map( ( [ d ] ) => d ).filter( ( d ) => d > 0 && d < upTo ) : [], at = ( s: number ) => pitch === back ? up( Math.min( upTo, as === 'lean' ? k === 0 ? s : deep - s : Math.min( s, deep - s ) ) ) : Math.min( pitch * ( k ? deep - s : s ), back * ( k ? s : deep - s ) ), peaks = as === 'lean' ? [ 0, ...bends.map( ( d ) => k === 0 ? d : deep - d ), deep ].sort( ( p, q ) => p - q ) : pitch === back ? [ 0, ...bends, upTo, deep - upTo, ...bends.map( ( d ) => deep - d ).reverse(), deep ] : [ 0, k ? deep - far : far, deep ];
 			out.walls.push( { ...wall, as: 'gable', head: peaks.filter( ( s, i ) => ! i || s - peaks[ i - 1 ] > 1e-3 ).map( ( s ) => [ s, at( s ) ] as const ), holes: ( open[ k ? 3 : 1 ] ?? [] ).map( ( { at: m, wide: w, foot: f, head: h } ) => ( { at: m, wide: w, foot: f, head: h } ) ) } );
 			out.fronts.push( ...( open[ k ? 3 : 1 ] ?? [] ).filter( ( o ) => o.as !== 'open' ).map( ( o ) => frontIn( sideOf( corners, k ? 3 : 1 ), o, foot, - ( o.back ?? 0.1 ) ) ) );
 
 		}
 
 	}
-	if ( purlins ) for ( const side of sides ) for ( const d of depths ) {
+	// ( under a bow each lies where two strips meet, so low that its outer edge does not come through the steeper one )
+	const under = ( d: number ) => { const i = rise.findIndex( ( q ) => q[ 0 ] >= d - 1e-6 ), [ a, b ] = [ rise[ i - 1 ], rise[ i ] ], p = ( b[ 1 ] - a[ 1 ] ) / ( b[ 0 ] - a[ 0 ] ); return a[ 1 ] + p * ( d - a[ 0 ] - ( purlins?.wide ?? 0 ) / 2 ); };
+	if ( purlins && pitch === back ) for ( const side of sides ) for ( const d of depths ) {
 
-		const k = Math.hypot( 1, pitch ), o: Vec = [ - side.along[ 2 ], 0, side.along[ 0 ] ], y = d * pitch - ( rafter + purlins.high / 2 ) / k, m = Math.min( d, far - 0.12 ), end = side.ends[ 0 ], reach = 'hip' in end ? side.half - m * end.hip : side.half + end.over - 0.05, at = ( t: number ): Vec => [ side.at[ 0 ] + side.along[ 0 ] * t - o[ 0 ] * m, side.at[ 1 ] + y - ( d - m ) * pitch, side.at[ 2 ] + side.along[ 2 ] * t - o[ 2 ] * m ];
+		const k = Math.hypot( 1, pitch ), o: Vec = [ - side.along[ 2 ], 0, side.along[ 0 ] ], m = Math.min( d, far - 0.12 ), y = bow ? under( m ) - rafter - purlins.high / 2 : d * pitch - ( rafter + purlins.high / 2 ) / k, end = side.ends[ 0 ], reach = 'hip' in end ? side.half - m * end.hip : side.half + end.over - 0.05, at = ( t: number ): Vec => [ side.at[ 0 ] + side.along[ 0 ] * t - o[ 0 ] * m, side.at[ 1 ] + y - ( bow ? 0 : ( d - m ) * pitch ), side.at[ 2 ] + side.along[ 2 ] * t - o[ 2 ] * m ];
 		if ( reach > 0.1 ) out.bars.push( { as: 'purlin', from: at( - reach ), to: at( reach ), high: purlins.high, wide: purlins.wide } );
 
 	}

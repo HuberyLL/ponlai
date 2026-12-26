@@ -28,6 +28,8 @@ import { CITY_UNITS, CITY_UNIT_SAMPLES } from './city/Units.ts';
 import { CITY_FLOORS, CITY_FLOOR_SAMPLES } from './city/Floors.ts';
 import { CITY_FRONTS, CITY_FRONT_SAMPLES } from './city/Fronts.ts';
 import { CITY_STAIRS, CITY_STAIR_SAMPLES } from './city/Stairs.ts';
+import { CITY_BUILDINGS } from './city/Lists.ts';
+import { CITY_BUILDING_SAMPLES } from './city/Samples.ts';
 import { COMMON } from './Common.ts';
 import { COMMON_SAMPLES } from './CommonSamples.ts';
 import { EUROPE_STONES, EUROPE_STONE_SAMPLES } from './europe/Stones.ts';
@@ -163,4 +165,5 @@ export const TABLES = {
 	cityFloors: { numbers: CITY_FLOORS, samples: CITY_FLOOR_SAMPLES },
 	cityFronts: { numbers: CITY_FRONTS, samples: CITY_FRONT_SAMPLES },
 	cityStairs: { numbers: CITY_STAIRS, samples: CITY_STAIR_SAMPLES },
+	cityBuildings: { numbers: CITY_BUILDINGS, samples: CITY_BUILDING_SAMPLES },
 } as const;

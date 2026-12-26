@@ -25,20 +25,28 @@ export interface FloorKit {
 }
 
 const areaOf = ( ring: readonly Spot[] ) => ring.reduce( ( t, p, i ) => { const q = ring[ ( i + 1 ) % ring.length ]; return t + p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ]; }, 0 ) / 2;
-/** One line round an area and its holes: each hole is joined to it by a cut to and fro. */
+/** One line round an area and its holes: each hole is joined to it by a cut to and fro. The way back lies a hair to the right of the way there, and beside the four ends of a cut the line has a point more, so that a corner that is rounded afterwards is not rounded across the cut. */
 export function keyholed( { corners, holes }: Area ): Point[] {
 
+	const e = 1e-4, turn = ( p: Spot, q: Spot, r: Spot ) => ( q[ 0 ] - p[ 0 ] ) * ( r[ 1 ] - p[ 1 ] ) - ( q[ 1 ] - p[ 1 ] ) * ( r[ 0 ] - p[ 0 ] ), cuts = new Set<Point>();
+	const crosses = ( a: Spot, b: Spot, c: Spot, d: Spot ) => turn( a, b, c ) * turn( a, b, d ) < - 1e-9 && turn( c, d, a ) * turn( c, d, b ) < - 1e-9;
+	// ( whether a cut from a to b would run through this place )
+	const touches = ( a: Spot, b: Spot, p: Spot ) => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), on = ( ( p[ 0 ] - a[ 0 ] ) * ( b[ 0 ] - a[ 0 ] ) + ( p[ 1 ] - a[ 1 ] ) * ( b[ 1 ] - a[ 1 ] ) ) / l; return on > 3 * e && on < l - 3 * e && Math.abs( turn( a, b, p ) ) / l < 3 * e; };
+	// ( and whether it sets out to the left of the line there, where the area is )
+	const opens = ( line: readonly Spot[], i: number, to: Spot ) => { const p = line[ i ], a = line[ ( i + line.length - 1 ) % line.length ], b = line[ ( i + 1 ) % line.length ], [ after, before ] = [ turn( p, b, to ) > 0, turn( p, to, a ) > 0 ]; return turn( p, b, a ) > 0 ? after && before : after || before; };
 	let out: Point[] = areaOf( corners ) > 0 ? [ ...corners ] : [ ...corners ].reverse();
 	// ( the one that reaches furthest is joined first, and its cut goes to the nearest place that sees it )
 	for ( const hole of [ ...holes ].sort( ( p, q ) => boundsOf( { corners: q } )[ 1 ] - boundsOf( { corners: p } )[ 1 ] ) ) {
 
-		const ring: Point[] = areaOf( hole ) < 0 ? [ ...hole ] : [ ...hole ].reverse(), crosses = ( a: Spot, b: Spot, c: Spot, d: Spot ) => { const t = ( p: Spot, q: Spot, r: Spot ) => ( q[ 0 ] - p[ 0 ] ) * ( r[ 1 ] - p[ 1 ] ) - ( q[ 1 ] - p[ 1 ] ) * ( r[ 0 ] - p[ 0 ] ); return t( a, b, c ) * t( a, b, d ) < - 1e-9 && t( c, d, a ) * t( c, d, b ) < - 1e-9; };
-		const sees = ( a: Spot, b: Spot ) => [ out, ...holes ].every( ( line ) => line.every( ( p, i ) => ! crosses( a, b, p, line[ ( i + 1 ) % line.length ] ) ) );
+		const ring: Point[] = areaOf( hole ) < 0 ? [ ...hole ] : [ ...hole ].reverse();
+		const sees = ( a: Spot, b: Spot ) => [ out, ...holes ].every( ( line ) => line.every( ( p, i ) => ! crosses( a, b, p, line[ ( i + 1 ) % line.length ] ) && ! touches( a, b, p ) ) );
 		let best: { i: number; j: number; far: number } | null = null;
-		out.forEach( ( p, i ) => ring.forEach( ( q, j ) => { const far = Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ] ); if ( ( ! best || far < best.far ) && sees( p, q ) ) best = { i, j, far }; } ) );
+		out.forEach( ( p, i ) => { if ( ! cuts.has( p ) ) ring.forEach( ( q, j ) => { const far = Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ] ); if ( ( ! best || far < best.far ) && opens( out, i, q ) && opens( ring, j, p ) && sees( p, q ) ) best = { i, j, far }; } ); } );
 		if ( ! best ) continue;
-		const { i, j } = best as { i: number; j: number }, e = 1e-4;
-		out = [ ...out.slice( 0, i + 1 ), ...ring.slice( j ), ...ring.slice( 0, j ), [ ring[ j ][ 0 ] + e, ring[ j ][ 1 ] + e ], [ out[ i ][ 0 ] + e, out[ i ][ 1 ] + e ], ...out.slice( i + 1 ) ];
+		const { i, j, far } = best as { i: number; j: number; far: number }, p = out[ i ], q = ring[ j ], x = ( q[ 0 ] - p[ 0 ] ) / far, z = ( q[ 1 ] - p[ 1 ] ) / far;
+		const on = ( [ a, b ]: Point, along: number, right: number ): Point => [ a + e * ( along * x + right * z ), b + e * ( along * z - right * x ) ], there = [ on( p, 1, 0 ), on( q, - 1, 0 ) ], back = [ on( q, - 1, 1 ), on( p, 1, 1 ) ];
+		for ( const c of [ ...there, ...back ] ) cuts.add( c );
+		out = [ ...out.slice( 0, i + 1 ), ...there, ...ring.slice( j ), ...ring.slice( 0, j ), on( q, 0, 1 ), ...back, on( p, 0, 1 ), ...out.slice( i + 1 ) ];
 
 	}
 	return out;

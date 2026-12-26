@@ -7,7 +7,7 @@
 import { type Member, drawn, drawnAlong } from './Drawn.ts';
 import { type CoatedTimber, jog, timber } from './Laying.ts';
 import { type Skin, skinned } from './Skins.ts';
-import { type Area, type Corner, type Roof, type Side, type Structure, type Vec, acrossOf, crossingsAt, levelsOn, onSide, outOf, reachAt, risesOf, tipOf, valleysOf } from '../../render/building.ts';
+import { type Area, type Corner, type Roof, type Side, type Structure, type Vec, acrossOf, crossingsAt, levelsOn, onSide, outOf, reachAt, risesOf, seenRuns, tipOf, valleysOf } from '../../render/building.ts';
 
 export interface PitchedKit {
 	cover: Skin;
@@ -28,8 +28,12 @@ export interface PitchedKit {
 }
 const unit = ( v: Vec ): Vec => { const l = Math.hypot( ...v ) || 1; return [ v[ 0 ] / l, v[ 1 ] / l, v[ 2 ] / l ]; };
 
+/** Whether a side is a curve laid in flat strips. */
+const bows = ( side: Side ) => side.rise.length > 4;
+/** Up a side's edge: with a bend wherever its strips have one. */
+const edgesUp = ( side: Side, which: 0 | 1, as: 'hip' | 'verge', thick: number ): Vec[][] => bows( side ) ? seenRuns( side, which, as ).map( ( [ from, to ] ) => [ from, ...side.rise.map( ( r ) => r[ 0 ] ).filter( ( d ) => d > from + 0.01 && d < to - 0.01 ), to ].map( ( d ) => onSide( side, ( which ? 1 : - 1 ) * reachAt( side, which, d ), d, thick ) ) ) : risesOf( side, which, as, thick, 1 );
 /** The faces of a side: the plane of each and its outline there. */
-function facesOf( side: Side, thick: number ): Array<{ at: Vec; along: Vec; up: Vec; out: Vec; area: Area }> {
+function facesOf( side: Side, thick: number ): Array<{ at: Vec; along: Vec; up: Vec; out: Vec; area: Area; bends?: readonly [ number, number ] }> {
 
 	const away = outOf( side ), levels = [ ...new Set( [ tipOf( side ), ...side.rise.map( ( r ) => r[ 0 ] ), side.top, ...side.ends.flatMap( ( e ) => 'hip' in e ? [ e.upto ] : [ e.from ] ) ].filter( ( d ): d is number => d !== undefined && d >= tipOf( side ) - 1e-6 && d <= side.top + 1e-6 ) ) ].sort( ( a, b ) => a - b ), out: ReturnType<typeof facesOf> = [];
 	const height = ( d: number ) => onSide( side, 0, d )[ 1 ], slope = ( a: number, b: number ) => ( height( b ) - height( a ) ) / ( b - a );
@@ -39,7 +43,9 @@ function facesOf( side: Side, thick: number ): Array<{ at: Vec; along: Vec; up: 
 		// ( as long as it goes on at one slope it is one face )
 		if ( k + 1 < levels.length && Math.abs( slope( levels[ k - 1 ], levels[ k ] ) - slope( levels[ k ], levels[ k + 1 ] ) ) < 1e-3 ) continue;
 		const d0 = levels[ from ], d1 = levels[ k ], p = slope( d0, d1 ), l = Math.hypot( 1, p ), up: Vec = [ - away[ 0 ] / l, p / l, - away[ 2 ] / l ], normal: Vec = [ away[ 0 ] * p / l, 1 / l, away[ 2 ] * p / l ], foot = onSide( side, 0, d0 ), at: Vec = [ foot[ 0 ] + normal[ 0 ] * thick, foot[ 1 ] + normal[ 1 ] * thick, foot[ 2 ] + normal[ 2 ] * thick ], b = ( d: number ) => ( d - d0 ) * l;
-		const put = ( corners: Corner[] ) => { if ( corners.length > 2 ) out.push( { at, along: side.along, up, out: normal, area: { corners, holes: [] } } ); };
+		// ( a roof that bows: each strip leans away from the one below it and from the one above )
+		const to = ( n: number, m: number ) => Math.tan( ( Math.atan( slope( levels[ n - 1 ], levels[ n ] ) ) - Math.atan( slope( levels[ m - 1 ], levels[ m ] ) ) ) / 2 ), bent = bows( side ) ? [ from ? to( from, k ) : 0, k + 1 < levels.length ? to( k, k + 1 ) : 0 ] as const : undefined;
+		const put = ( corners: Corner[] ) => { if ( corners.length > 2 ) out.push( { at, along: side.along, up, out: normal, area: { corners, holes: [] }, ...( bent ? { bends: bent } : {} ) } ); };
 		if ( ! side.meets ) {
 
 			const own = levels.slice( from, k + 1 ), left = own.map( ( d ): Corner => [ - reachAt( side, 0, d ), b( d ) ] ), right = own.map( ( d ): Corner => [ reachAt( side, 1, d ), b( d ) ] ), all = [ ...right, ...left.reverse() ];
@@ -94,8 +100,8 @@ export function pitched( s: Structure, { sides, thick, rafter }: Pick<Roof, 'sid
 		}
 		// ( only what no other roof hides; walked so that what lies outside is on the right: along the eave from left to right, up the right verge, down the left one )
 		for ( const foot of levelsOn( side, tipOf( side ) + 1e-4, thick, 1 ) ) { if ( eave ) line( 'eave', eave, foot ); if ( gutter ) line( 'gutter', gutter, foot ); }
-		if ( hip ) for ( const l of risesOf( side, 0, 'hip', thick, 1 ) ) crest( s, 'hip', hip, l, most );
-		if ( verge ) for ( const k of [ 0, 1 ] as const ) for ( const l of risesOf( side, k, 'verge', thick, 1 ) ) line( 'verge', verge, k ? l : [ ...l ].reverse() );
+		if ( hip ) for ( const l of edgesUp( side, 0, 'hip', thick ) ) crest( s, 'hip', hip, l, most );
+		if ( verge ) for ( const k of [ 0, 1 ] as const ) for ( const l of edgesUp( side, k, 'verge', thick ) ) line( 'verge', verge, k ? l : [ ...l ].reverse() );
 		if ( valley && side.meets ) for ( const v of valleysOf( side ) ) line( 'valley', valley, v.map( ( [ a, d ] ) => onSide( side, a, d, thick ) ) );
 		if ( ridge && ( i < sides.length / 2 || sides.length === 1 ) ) for ( const top of levelsOn( side, side.top - 1e-4, thick, 1 ) ) crest( s, 'ridge', ridge, top, most );
 

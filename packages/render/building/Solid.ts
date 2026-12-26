@@ -248,7 +248,9 @@ function coated( n: Face, shape: Shape, { points, normals, faces, moved, torn, o
 
 	const layers = n.layers!, count = points.length / 3, reach = Math.max( 0.004, 3.5 * n.fine ), low = sunkIn( moved, lookOf( moved, faces ), reach ), lies = layers.map( () => new Float32Array( count ) ), split = layers.map( ( l ) => l.cracks ? new Float32Array( count ) : null ), gone = layers.map( ( l, k ) => flaked( l, seed + 611 + 97 * k ) );
 	// (over a longer reach whatever is round stands out as an edge does, and a tile seen from far off would be bare all along its back)
-	const sharp = Math.min( 1, 0.006 / reach ), edge = 0.45 * n.fine, painted = shape.paint ? new Float32Array( count * 5 ) : null, colours = new Float64Array( 5 );
+	const sharp = Math.min( 1, 0.006 / reach );
+	// (as soft as the net asks, but never wider than a flake: on a coarse net a whole coat would come out half gone. A flake smaller than the net's cell fills only a part of it, and shows as much less)
+	const edges = layers.map( ( l ) => Math.min( 0.45 * n.fine, 0.3 * l.off.flake ) ), shows = layers.map( ( l ) => Math.min( 1, 1.5 * l.off.flake / n.fine ) ), painted = shape.paint ? new Float32Array( count * 5 ) : null, colours = new Float64Array( 5 );
 	let gilt = false;
 	for ( let p = 0; p < count; p ++ ) {
 
@@ -258,7 +260,7 @@ function coated( n: Face, shape: Shape, { points, normals, faces, moved, torn, o
 		layers.forEach( ( l, k ) => {
 
 			if ( left <= 0 ) return;
-			left *= smoothstep( edge, - edge, gone[ k ]( x, y, z, sooner - ( l.off.rubbed ?? 0 ) * sharp * low[ p ] * 2 ) );
+			left *= mix( 1, smoothstep( edges[ k ], - edges[ k ], gone[ k ]( x, y, z, sooner - ( l.off.rubbed ?? 0 ) * sharp * low[ p ] * 2 ) ), shows[ k ] );
 			lies[ k ][ p ] = left;
 			let c = 0;
 			if ( l.cracks ) c = split[ k ]![ p ] = left * cracked( { ...l.cracks, deep: 0 }, x, y, z, own + 17 * k, seed + 733 + 31 * k, n.fine );

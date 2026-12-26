@@ -8,7 +8,7 @@
 // broad each of them is, and so what is left for the pane, comes out of the sections themselves.
 import { type Facade, type Point, type Structure, type ThinSheet, type Vec, growSheet } from '../../render/building.ts';
 import { noise3 } from '../../render/data.ts';
-import { type Fitting, type Member, coarseOf, drawn, fitted, keyOf, seen } from './Drawn.ts';
+import { type Fitting, type Member, coarseOf, drawn, drawnAlong, fitted, keyOf, seen } from './Drawn.ts';
 import { type Plane, spot, way } from './Laying.ts';
 import { type Glazing, glazed } from './Panes.ts';
 import { type Skin, skinned } from './Skins.ts';
@@ -30,6 +30,8 @@ export type Filling =
 	| { as: 'panel'; skin: Skin; at: number; bead?: Member }
 	/** blades one over the other, their middle on the line, or upright ones; behind them it is dark */
 	| { as: 'blades'; blade: Member; apart: number; upright?: boolean; at?: number; behind?: Skin }
+	/** something opaque with one round pane in it, as large as `share` of the cell's half, in a ring whose section goes outward from the pane's edge; or with a round face of another skin, as a lamp's lens is */
+	| { as: 'port'; skin: Skin; at: number; share: number; ring: Member; glass?: Glazing; lens?: Skin }
 	/** a curtain of slats that rolls up: how much of it is down, one of these by chance; its rails at the sides, its lowest bar */
 	| { as: 'shutter'; slats: Skin; at: number; down: readonly number[]; guide: Member; bottom: Member; box?: { member: Member; high: number } };
 /** What hangs behind the panes: cloth in folds, one flat piece from a roller, slats. `share`: how many windows have it, `drawn`: how much of the opening it covers. */
@@ -137,6 +139,15 @@ export function filledCell( s: Structure, p: Plane, [ w, h ]: readonly [ number,
 
 		skinned( s, { ...all, at: spot( p, 0, 0, - f.at ), area: over( 0, 0, w, h ) }, f.skin );
 		if ( f.bead ) framedRound( s, 'bead', p, [ 0, w, 0, h ], f.bead );
+
+	} else if ( f.as === 'port' ) {
+
+		// ( the pane is square and hides its corners behind the ring )
+		const n = 40, r = f.share * Math.min( w, h ) / 2, round = ( k: number, q: number ) => [ w / 2 + q * Math.cos( 2 * Math.PI * k / n ), h / 2 + q * Math.sin( 2 * Math.PI * k / n ) ] as const;
+		skinned( s, { ...all, at: spot( p, 0, 0, - f.at ), area: { ...over( 0, 0, w, h ), holes: [ Array.from( { length: n }, ( _, k ) => round( n - k, r ) ) ] } }, f.skin );
+		if ( f.lens ) skinned( s, { ...all, at: spot( p, 0, 0, - f.at - 0.02 ), area: { corners: Array.from( { length: n }, ( _, k ) => round( k, r + 0.004 ) ), holes: [] } }, f.lens );
+		if ( f.glass ) glazed( s, f.glass, ( [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ] as const ).map( ( [ a, b ] ) => spot( p, w / 2 + a * ( r + 0.01 ), h / 2 + b * ( r + 0.01 ), - f.at - 0.05 ) ) );
+		drawnAlong( s, 'ring', f.ring, Array.from( { length: n }, ( _, k ) => spot( p, ...round( n - k, r ), - f.at ) ), { up: p.out, closed: true } );
 
 	} else if ( f.as === 'blades' ) {
 

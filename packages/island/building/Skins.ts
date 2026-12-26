@@ -21,10 +21,10 @@ export interface Set { as: 'set'; name: string; block: Block; thick: number; bac
 export interface Lines { as: 'lines'; name: string; member?: Member; timber?: CoatedTimber; thick: number; shows: number; level?: boolean; most?: number; lap?: number; lean?: number; step?: number; bond?: number; older?: number; variants?: number }
 /** Pieces whose faces have a rule of their own, by the name a trade gave it: what the mould left in concrete, stones washed bare, a cut rock's crystals. `more`: what the rule is told besides. */
 export interface Cast { as: 'cast'; name: string; rule: string; size: readonly [ number, number ]; thick: number; joint: readonly [ number, number ]; from?: 'side' | 'middle'; shift?: number; fits?: boolean; variants?: number; older?: number; more?: Readonly<Record<string, unknown>> }
-/** Pebbles lying loose on what is under them, `apart` metres from one to the next. */
+/** Pebbles lying loose on what is under them, `apart` metres from one to the next. From so far away that none is seen by itself ( `coarse` over 2 ) there is only what is under them. */
 export interface Strewn { as: 'strewn'; name: string; of: Carved; apart: number; size: readonly [ number, number ]; thick: number; under: Spread; variants?: number }
-/** A spread made in pieces with joints between: panels cast a storey high, sheets of board, a render that is parted. An opening lies within a piece, or takes a side of it. `size` along and up; `fits`: whole ones only. */
-export interface Panels { as: 'panels'; of: Spread; size: readonly [ number, number ]; joint: readonly [ number, number ]; thick: number; from?: 'side' | 'middle'; shift?: number; fits?: boolean }
+/** A spread made in pieces with joints between: panels cast a storey high, sheets of board, a render that is parted. An opening lies within a piece, or takes a side of it. `size` along and up; `fits`: whole ones only; `between`: the joints stand midway between the openings, as where each piece was cast round a window of its own, and run along the head and the foot of the wall. */
+export interface Panels { as: 'panels'; of: Spread; size: readonly [ number, number ]; joint: readonly [ number, number ]; thick: number; from?: 'side' | 'middle'; shift?: number; fits?: boolean; between?: boolean }
 export type Skin = Spread | Set | Lines | Cast | Strewn | Panels;
 /** Puts one such piece up, its middle at a place. `cut`: it is not of the size the others have. */
 export type Caster = ( s: Structure, skin: Cast, size: readonly [ number, number ], at: Vec, p: Plane, cut: boolean ) => void;
@@ -32,8 +32,8 @@ const CASTERS = new Map<string, Caster>();
 /** A trade says here how pieces by its rule are grown ( city/Cast.ts ). */
 export const castBy = ( rules: Readonly<Record<string, Caster>> ): void => { for ( const [ name, put ] of Object.entries( rules ) ) CASTERS.set( name, put ); };
 
-/** A flat face with its own axes and what it covers. */
-export type Flat = Pick<WallSide, 'at' | 'along' | 'up' | 'out' | 'area'> & Partial<Pick<WallSide, 'ends' | 'holes'>>;
+/** A flat face with its own axes and what it covers. `bends`: another goes on from its foot and from its head and leans away from it: the tangent of half the angle, 0 where none does. */
+export type Flat = Pick<WallSide, 'at' | 'along' | 'up' | 'out' | 'area'> & Partial<Pick<WallSide, 'ends' | 'holes'>> & { bends?: readonly [ number, number ] };
 const tidy = ( v: number, by = 1000 ) => Math.round( v * by ) / by;
 export const planeOf = ( { at, along, up, out }: Flat ): Plane => ( { at, along, up, out } );
 
@@ -121,10 +121,20 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 	}
 	if ( skin.as === 'panels' ) {
 
-		const { of, size: [ w, h ], joint: [ jw, jh ], from = 'side', shift = 0, fits = false } = skin, [ a0, a1, b0, b1 ] = boundsOf( face.area ), pitch = ( all: number, one: number ) => fits ? all / Math.max( 1, Math.round( all / one ) ) : one, pw = pitch( a1 - a0, w ), ph = pitch( b1 - b0, h ), sa = from === 'middle' ? ( ( a1 - a0 ) % pw ) / 2 - pw : 0, square = oblongsOf( { corners: face.area.corners, holes: [] } );
-		for ( let row = 0, b = b0; b < b1 - 0.02; row ++, b += ph ) for ( let a = a0 + sa - ( shift * row % 1 ) * pw; a < a1 - 0.02; a += pw ) {
+		const { of, size: [ w, h ], joint: [ jw, jh ], from = 'side', shift = 0, fits = false, between = false } = skin, [ a0, a1, b0, b1 ] = boundsOf( face.area ), pitch = ( all: number, one: number ) => fits ? all / Math.max( 1, Math.round( all / one ) ) : one, pw = pitch( a1 - a0, w ), ph = pitch( b1 - b0, h ), sa = from === 'middle' ? ( ( a1 - a0 ) % pw ) / 2 - pw : 0, square = oblongsOf( { corners: face.area.corners, holes: [] } );
+		// ( from joint to joint )
+		const boxes: Array<readonly [ number, number, number, number ]> = [];
+		if ( between ) {
 
-			const box = [ Math.max( a0, a + jw / 2 * + ( a > a0 + 1e-3 ) ), Math.min( a1, a + pw - jw / 2 * + ( a + pw < a1 - 1e-3 ) ), Math.max( b0, b + jh / 2 * + ( b > b0 + 1e-3 ) ), Math.min( b1, b + ph - jh / 2 * + ( b + ph < b1 - 1e-3 ) ) ] as const;
+			const open = face.area.holes.map( ( corners ) => boundsOf( { corners } ) ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] ), lines = [ a0 ], n = Math.max( 1, Math.round( ( b1 - b0 ) / h ) );
+			let right = - 1e9;
+			for ( const [ p, q ] of open ) { if ( right > a0 && p > right + 0.1 ) lines.push( ( right + p ) / 2 ); right = Math.max( right, q ); }
+			lines.push( a1 );
+			for ( let k = 1; k < lines.length; k ++ ) { const l = lines[ k ] - lines[ k - 1 ], m = open.length ? 1 : Math.max( 1, Math.round( l / w ) ); for ( let i = 0; i < m; i ++ ) for ( let j = 0; j < n; j ++ ) boxes.push( [ lines[ k - 1 ] + l * i / m + ( k > 1 || i ? jw / 2 : 0 ), lines[ k - 1 ] + l * ( i + 1 ) / m - ( k < lines.length - 1 || i < m - 1 ? jw / 2 : 0 ), b0 + ( b1 - b0 ) * j / n + jh / 2, b0 + ( b1 - b0 ) * ( j + 1 ) / n - jh / 2 ] ); }
+
+		} else for ( let row = 0, b = b0; b < b1 - 0.02; row ++, b += ph ) for ( let a = a0 + sa - ( shift * row % 1 ) * pw; a < a1 - 0.02; a += pw ) boxes.push( [ Math.max( a0, a + jw / 2 * + ( a > a0 + 1e-3 ) ), Math.min( a1, a + pw - jw / 2 * + ( a + pw < a1 - 1e-3 ) ), Math.max( b0, b + jh / 2 * + ( b > b0 + 1e-3 ) ), Math.min( b1, b + ph - jh / 2 * + ( b + ph < b1 - 1e-3 ) ) ] );
+		for ( const box of boxes ) {
+
 			if ( box[ 1 ] - box[ 0 ] < 0.02 ) continue;
 			// ( under a gable a piece is cut to its slope )
 			const own = ( square ?? [ null ] ).flatMap( ( o ): Area[] => { const c = o ? [ Math.max( box[ 0 ], o[ 0 ] ), Math.min( box[ 1 ], o[ 1 ] ), Math.max( box[ 2 ], o[ 2 ] ), Math.min( box[ 3 ], o[ 3 ] ) ] as const : box; if ( c[ 1 ] - c[ 0 ] < 0.02 || c[ 3 ] - c[ 2 ] < 0.02 ) return []; const met = face.area.holes.map( ( corners ) => boundsOf( { corners } ) ).filter( ( [ p, q, r, t ] ) => p < c[ 1 ] - 1e-3 && q > c[ 0 ] + 1e-3 && r < c[ 3 ] - 1e-3 && t > c[ 2 ] + 1e-3 ), inside = met.filter( ( [ p, q, r, t ] ) => p > c[ 0 ] + 0.02 && q < c[ 1 ] - 0.02 && r > c[ 2 ] + 0.02 && t < c[ 3 ] - 0.02 ), across = met.filter( ( m ) => ! inside.includes( m ) ), ring = ( [ p, q, r, t ]: readonly [ number, number, number, number ] ) => [ [ p, r ], [ q, r ], [ q, t ], [ p, t ] ] as const; return ( across.length ? lessBy( c, across ) : [ c ] ).map( ( part ): Area => ( { corners: o ? ring( part ) : clippedIn( face.area.corners, part ), holes: across.length ? [] : inside.map( ring ) } ) ); } );
@@ -149,8 +159,9 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 	}
 	if ( skin.as === 'strewn' ) {
 
-		const { of, apart, size, thick, under, variants = 9 } = skin, [ a0, a1, b0, b1 ] = boundsOf( face.area ), one = carved( s, skin.name, of, variants );
-		skinned( s, { ...face, at: spot( p, 0, 0, - thick ) }, under );
+		const { of, apart, size, thick, under, variants = 9 } = skin, [ a0, a1, b0, b1 ] = boundsOf( face.area ), one = coarse > 2 ? - 1 : carved( s, skin.name, of, variants );
+		skinned( s, { ...face, at: spot( p, 0, 0, coarse > 2 ? 0 : - thick ) }, under );
+		if ( one < 0 ) return;
 		for ( let b = b0 + apart / 2; b < b1; b += apart ) for ( let a = a0 + apart / 2; a < a1; a += apart ) {
 
 			const u = a + jog( s, 0.6 * apart ), v = b + jog( s, 0.6 * apart ), k = size[ 0 ] + ( size[ 1 ] - size[ 0 ] ) * s.rng() ** 2;
@@ -169,10 +180,12 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 		for ( let k = 0; k < n + ( first ? 1 : 0 ); k ++ ) {
 
 			const u = Math.max( from, from + k * each - first ), v = Math.min( to, from + ( k + 1 ) * each - first + lap - ( lap || n === 1 ? 0 : 0.002 ) ), over = lap ? 0.0015 * ( k % 2 ) : 0;
-			if ( v - u < 0.02 ) continue;
+			if ( v - u < Math.max( 0.02, wood ? 1.1 * coarse * [ wood.fine ].flat()[ 0 ] : 0 ) ) continue;
 			// ( where the edge it ends at runs aslant, so does its end )
 			const cuts: [ Point, Point ] | undefined = skew && [ [ 0, u === from ? skew[ 0 ] : 0 ], [ 0, v === to ? skew[ 1 ] : 0 ] ];
-			if ( member ) drawn( s, skin.name, whole ? member : clippedTo( member, low, high ), put( u, b, over + step ), put( v, b, over ), p.out, { older, variants, cuts } );
+			// ( and where the face bends over into another, half way to that one: what lies highest goes furthest )
+			const [ k0, k1 ] = face.bends && ! level ? [ u === from ? face.bends[ 0 ] : 0, v === to ? face.bends[ 1 ] : 0 ] : [ 0, 0 ], bent: typeof cuts = k0 || k1 ? [ [ - k0, cuts?.[ 0 ][ 1 ] ?? 0 ], [ k1, cuts?.[ 1 ][ 1 ] ?? 0 ] ] : cuts;
+			if ( member ) drawn( s, skin.name, whole ? member : clippedTo( member, low, high ), put( u - k0 * thick, b, over + step ), put( v + k1 * thick, b, over ), p.out, { older, variants, cuts: bent } );
 			else if ( wood ) {
 
 				// ( it reaches up behind the next one by what that covers of it )
@@ -240,7 +253,7 @@ function clippedTo( m: Member, low: number, high: number ): Member {
 	let all = CLIPPED.get( m );
 	if ( ! all ) CLIPPED.set( m, all = new Map() );
 	let out = all.get( key );
-	if ( ! out ) all.set( key, out = m.map( ( one ) => ( { ...one, line: halved( halved( one.line, low, 1 ), high, - 1 ) } ) ).filter( ( { line } ) => line.length > 2 ) );
+	if ( ! out ) all.set( key, out = m.map( ( one ) => ( { ...one, line: halved( halved( one.line, low, 1 ), high, - 1 ) } ) ).filter( ( { line } ) => line.length > 2 && Math.max( ...line.map( ( q ) => q[ 1 ] ) ) - Math.min( ...line.map( ( q ) => q[ 1 ] ) ) > 0.002 ) );
 	return out;
 
 }
