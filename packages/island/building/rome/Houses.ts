@@ -4,7 +4,7 @@
 //
 // A house of the first kind has hardly a window; light and rain come in at the middle, so its roofs fall inward
 // ( inward ). The second kind is all windows, laid out on the bays of its shops.
-import { type Opens, type Order, type Side, type Skeleton, type Vec, bones, box, carried, colonnade, evenly, moveOut, moved, ringWall, roofed, sizesOf, together, walledAs } from '../../../render/building.ts';
+import { type Hole, type Opens, type Order, type Side, type Skeleton, type Vec, type Wall, bones, box, carried, colonnade, evenly, moveOut, moved, ringWall, roofed, sizesOf, stepsUp, together, walledAs } from '../../../render/building.ts';
 import type { Corner } from '../../../render/building.ts';
 
 /** A roof whose sides fall to an opening in the middle: from `outer`, a ring of four, down to the edge of `inner`, whose height is `eave`. */
@@ -43,18 +43,36 @@ export function courtHouse( { wide, front, hall, garden, wing, high, slope, shop
 
 }
 
-export interface Flats { wide: number; deep: number; storeys: readonly [ ground: number, ...rest: number[] ]; bays: number; sides: number; court?: readonly [ number, number ]; balcony?: number; pitch: number; of?: string; thick?: number; shallow?: boolean }
-/** A block of flats: shops with a small window over each door for the loft inside, a stair between every few of them, a balcony along the first storey, windows under flat arches. */
-export function flats( { wide, deep, storeys: [ ground, ...rest ], bays, sides, court, balcony = 0, pitch, of = 'brick', thick = 0.9, shallow }: Flats ): Skeleton {
+export interface Flats { wide: number; deep: number; storeys: readonly [ ground: number, ...rest: number[] ]; bays: number; sides: number; court?: readonly [ number, number ]; /** a ledge on small arches along the first storey: how far it stands out, from where to where on the front ( shares of it ), how far round the side */ balcony?: { out: number; from?: number; to?: number; side?: number }; pitch: number; of?: string; thick?: number; shallow?: boolean }
+/** A block of flats: shops with a small window over each door for the loft inside, a stair up from the street between every few of them, a ledge along part of the first storey, windows two and two under flat arches with broad piers between. */
+export function flats( { wide, deep, storeys: [ ground, ...rest ], bays, sides, court, balcony, pitch, of = 'brick', thick = 0.9, shallow }: Flats ): Skeleton {
 
-	const each = wide / bays, other = deep / sides, at = ( n: number, l: number, skip: ( k: number ) => boolean = () => false ) => Array.from( { length: n }, ( _, k ) => k ).filter( ( k ) => ! skip( k ) ).map( ( k ) => ( k + 0.5 ) * l ), stair = ( k: number ) => k % 4 === 2, H = ground + rest.reduce( ( a, b ) => a + b, 0 );
-	const shop = ( n: number, l: number ): Opens[] => [ { as: 'shop', at: at( n, l, stair ), wide: Math.min( 2.9, 0.72 * l ), high: 2.75, arch: 'arc', rise: 0.28, ring: 0.45 }, { as: 'window', at: at( n, l, stair ), wide: 0.75, foot: ground - 1.45, high: 0.75, arch: 'arc', rise: 0.09, ring: 0.3 }, { as: 'door', at: at( n, l, ( k ) => ! stair( k ) ), wide: 1.3, high: 2.7, arch: 'arc', rise: 0.16, ring: 0.45 } ], windows = ( n: number, l: number, h: number ): Opens[] => [ { as: 'window', at: at( n, l ).flatMap( ( v ) => l > 3.4 ? [ v - 0.23 * l, v + 0.23 * l ] : [ v ] ), wide: Math.min( 1.3, 0.3 * l ), foot: 0.95, high: Math.min( 1.65, h - 1.8 ), arch: 'arc', rise: 0.14, ring: 0.42 } ];
-	const body = carried( { on: box( wide, deep ), of, thick, storeys: [ { high: ground, opens: [ shop( bays, each ), shop( sides, other ), undefined, shop( sides, other ) ] }, ...rest.map( ( high, k ) => ( { high, thick: thick - 0.15 * ( k > 0 ? 1 : 0 ), floor: 0.4, opens: [ windows( bays, each, high ), windows( sides, other, high ), windows( bays, each, high ), windows( sides, other, high ) ], bands: k ? [ { of: 'string', at: 0.02 } ] : [] } ) ) ] } ), all: Skeleton[] = [ body ], slope = Math.tan( pitch * Math.PI / 180 );
+	const each = wide / bays, other = deep / sides, count = ( n: number ) => Array.from( { length: n }, ( _, k ) => k ), stair = ( k: number ) => k % 4 === 2, places = ( n: number, l: number, which: ( k: number ) => boolean ) => count( n ).filter( which ).map( ( k ) => ( k + 0.5 ) * l ), H = ground + rest.reduce( ( a, b ) => a + b, 0 );
+	const loft = ground - ( balcony ? 1.85 : 1.45 );
+	const shops = ( n: number, l: number ): Opens[] => [ { as: 'shop', at: places( n, l, ( k ) => ! stair( k ) ), wide: Math.min( 2.9, 0.72 * l ), high: 2.75, arch: 'arc', rise: 0.12, ring: 0.5 }, ...loft > 3.24 ? [ { as: 'window', at: places( n, l, ( k ) => ! stair( k ) ), wide: 0.75, foot: loft, high: 0.65, arch: 'arc' as const, rise: 0.09, ring: 0.3 } ] : [], { as: 'bare', at: places( n, l, stair ), wide: 1.35, high: 2.9, arch: 'arc', rise: 0.2, ring: 0.45 } ];
+	// ( every third bay has one broad window in place of two )
+	const windows = ( n: number, l: number, h: number ): Opens[] => { const high = Math.min( 1.65, h - 1.8 ), one = l < 3.2 ? () => true : ( k: number ) => k % 3 === 1, w = Math.min( 1.1, 0.27 * l ); return [ { as: 'window', at: count( n ).filter( ( k ) => ! one( k ) ).flatMap( ( k ) => [ - 1, 1 ].map( ( e ) => ( k + 0.5 ) * l + e * ( w / 2 + 0.17 ) ) ), wide: w, foot: 0.95, high, arch: 'arc', rise: 0.12, ring: 0.4 }, { as: 'window', at: places( n, l, one ), wide: Math.min( 1.5, 0.4 * l ), foot: 0.95, high, arch: 'arc', rise: 0.15, ring: 0.4 } ]; };
+	const body = carried( { on: box( wide, deep ), of, thick, storeys: [ { high: ground, opens: [ shops( bays, each ), shops( sides, other ), undefined, shops( sides, other ) ] }, ...rest.map( ( high, k ) => ( { high, thick: thick - 0.15 * ( k > 0 ? 1 : 0 ), floor: 0.4, opens: [ windows( bays, each, high ), windows( sides, other, high ), windows( bays, each, high ), windows( sides, other, high ) ], bands: k ? [ { of: 'string', at: 0.02 } ] : [] } ) ) ] } ), all: Skeleton[] = [ body ], slope = Math.tan( pitch * Math.PI / 180 );
+	// ---- behind the doors: each shop a room of its own, the stair straight up between two of them
+	const cell = Math.min( 5.2, 0.42 * deep ), X = wide / 2 - thick, Z = deep / 2 - thick, room = ( from: Vec, to: Vec ): Wall => walledAs( { from, to, thick: 0.4, head: [ [ 0, ground - 0.4 ], [ 99999, ground - 0.4 ] ] }, 'room' ), rooms: Wall[] = [ room( [ - X, 0, Z - cell ], [ X, 0, Z - cell ] ) ], steps = Math.round( ( cell - 0.6 ) / 0.28 );
+	for ( let k = 1; k < bays; k ++ ) rooms.push( room( [ - wide / 2 + k * each, 0, Z - cell ], [ - wide / 2 + k * each, 0, Z ] ) );
+	for ( const x of places( bays, each, stair ) ) all.push( stepsUp( [ x - wide / 2, steps * 0.19, Z + 0.4 - ( steps - 1 ) * 0.28 ], [ 0, 0, 1 ], { wide: each - 0.5, high: steps * 0.19, count: steps, tread: 0.28 } ) );
+	if ( ! shallow ) for ( const e of [ - 1, 1 ] ) {
+
+		rooms.push( room( [ e * ( X - cell ), 0, Z - cell ], [ e * ( X - cell ), 0, - Z ] ) );
+		for ( let k = 1; k < sides; k ++ ) if ( ( k - 0.3 ) * other > cell + thick ) rooms.push( room( [ e * ( X - cell ), 0, deep / 2 - k * other ], [ e * X, 0, deep / 2 - k * other ] ) );
+		for ( const s of places( sides, other, stair ) ) if ( ( e > 0 ? s : deep - s ) > cell + thick ) all.push( stepsUp( [ e * ( X + 0.4 - ( steps - 1 ) * 0.28 ), steps * 0.19, e > 0 ? deep / 2 - s : - deep / 2 + s ], [ e, 0, 0 ], { wide: other - 0.5, high: steps * 0.19, count: steps, tread: 0.28 } ) );
+
+	}
+	all.push( bones( { walls: rooms } ) );
 	if ( balcony ) {
 
-		// ( a shelf of vaulted brick on blocks of stone, a breast wall on it, along the front and round the corner )
-		const y = ground - 0.05, ends = moveOut( box( wide, deep ), ( i ) => i < 2 ? balcony : 0 ), shelf: Corner[] = [ [ - wide / 2, deep / 2 ], [ - wide / 2, ends[ 0 ][ 1 ] ], ends[ 1 ], [ ends[ 1 ][ 0 ], - deep / 2 ], [ wide / 2, - deep / 2 ], [ wide / 2, deep / 2 ] ];
-		all.push( bones( { floors: [ { as: 'floor', of: 'balcony', corners: shelf, holes: [], top: y, thick: 0.42, way: [ 1, 0, 0 ] } ], corbels: [ { of: 'console', size: 1, places: [ ...evenly( bays * 2 + 1, wide, 0.3 ).map( ( s ) => ( { at: [ s - wide / 2, y - 1.02, deep / 2 ] as Vec, along: [ 1, 0, 0 ] as Vec, out: [ 0, 0, 1 ] as Vec, further: 1 } ) ), ...evenly( sides * 2 + 1, deep, 0.3 ).map( ( s ) => ( { at: [ wide / 2, y - 1.02, deep / 2 - s ] as Vec, along: [ 0, 0, - 1 ] as Vec, out: [ 1, 0, 0 ] as Vec, further: 1 } ) ) ] } ] } ) );
+		// ( a strip of small arches from block to block, a shelf on it )
+		const { out, from = 0, to = 1, side = 0 } = balcony, y = ground - 0.05, high = 0.72, x0 = ( from - 0.5 ) * wide, x1 = to < 1 || ! side ? ( to - 0.5 ) * wide : wide / 2 + out, z1 = deep / 2 - side * deep, places: Skeleton[ 'corbels' ][ number ][ 'places' ][ number ][] = [];
+		const strip = ( a: Corner, b: Corner, outward: Vec, on: number, bay: number ): Wall => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), n = Math.max( 1, Math.round( on / bay ) ), p = on / n, way: Vec = [ ( b[ 0 ] - a[ 0 ] ) / l, 0, ( b[ 1 ] - a[ 1 ] ) / l ], off = outward[ 2 ] > 0 ? 0 : l - on; for ( let k = 0; k <= n; k ++ ) { const s = off + Math.min( on - 0.16, Math.max( 0.16, k * p ) ); places.push( { at: [ a[ 0 ] + way[ 0 ] * s - outward[ 0 ] * out / 2, y - high - 0.15, a[ 1 ] + way[ 2 ] * s - outward[ 2 ] * out / 2 ], along: way, out: outward, further: 1 } ); } return walledAs( { from: [ a[ 0 ], y - high, a[ 1 ] ], to: [ b[ 0 ], y - high, b[ 1 ] ], thick: out, head: [ [ 0, high ], [ l, high ] ], holes: count( n ).map( ( k ): Hole => ( { at: off + ( k + 0.5 ) * p, wide: p - 0.4, foot: 0, head: 0, rise: 0.46, ring: 0.24, arch: 'arc' } ) ) }, of ); };
+		const walls = [ strip( [ x0, deep / 2 + out / 2 ], [ x1, deep / 2 + out / 2 ], [ 0, 0, 1 ], Math.min( x1, wide / 2 ) - x0, each ) ], shelf: Corner[][] = [ [ [ x0, deep / 2 ], [ x0, deep / 2 + out + 0.06 ], [ x1 + 0.06, deep / 2 + out + 0.06 ], [ x1 + 0.06, deep / 2 ] ] ];
+		if ( side ) { walls.push( strip( [ wide / 2 + out / 2, deep / 2 ], [ wide / 2 + out / 2, z1 ], [ 1, 0, 0 ], deep / 2 - z1, other ) ); shelf.push( [ [ wide / 2, deep / 2 ], [ wide / 2 + out + 0.06, deep / 2 ], [ wide / 2 + out + 0.06, z1 ], [ wide / 2, z1 ] ] ); }
+		all.push( bones( { walls, floors: shelf.map( ( corners ) => ( { as: 'floor' as const, of: 'balcony', corners, holes: [], top: y + 0.12, thick: 0.12, way: [ 1, 0, 0 ] as Vec } ) ), corbels: [ { of: 'ledge block', size: 1, places } ] } ) );
 
 	}
 	if ( court && ! shallow ) {

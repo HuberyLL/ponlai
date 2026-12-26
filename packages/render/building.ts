@@ -39,11 +39,12 @@ export { type Pattern, type Stick, framedWall } from './building/plan/Framing.ts
 export { type Fronted, and, columnFor, fronted, ringWall, seats, steppedUnder, stepsUp, walledAs } from './building/plan/Fronted.ts';
 export { type Ceiling, coffered } from './building/plan/Ceilings.ts';
 export { type Corbel, crenelled, lengthOf, machicolated, onOutline } from './building/plan/Corbels.ts';
-export { type Hole, type Outline, type Stretch, type WallFace, alongRun, battled, cornersOf, courseOf, endOf, facesOf, headAt, headsOf, joined, longOf, outlinesAt, roundRun, slabsOf } from './building/plan/Courses.ts';
+export { type Hole, type Outline, type Stretch, type WallFace, alongRun, battled, cornersOf, courseOf, endOf, facesOf, headAt, headsOf, joined, longOf, outlinesAt, roundRun, shifted, slabsOf } from './building/plan/Courses.ts';
 export { type Face as WallSide, facesOfWalls, heaped, levelsOf, straightened } from './building/plan/Faces.ts';
 export { Aging, type Decay, shortened } from './building/plan/Decay.ts';
 export { type Front as Facade, type Opening, after, gridded, parted } from './building/plan/Front.ts';
 export { moved } from './building/plan/Moved.ts';
+export { gabled, porch } from './building/plan/Porches.ts';
 export { type Capital, type Colonnade, type Member, type Order, type Teeth, ORDERS, colonnade, contracted, entablature, farOf, highOf, inOne, profileOf, raked, rotunda, sizesOf, swelling } from './building/plan/Orders.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';

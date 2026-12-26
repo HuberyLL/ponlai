@@ -47,6 +47,7 @@ import { ROME_FLOORS, ROME_FLOOR_SAMPLES } from './rome/Floors.ts';
 import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
 import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
 import { ROME_WALLS, ROME_WALL_SAMPLES } from './rome/Walls.ts';
+import { ROME_WHOLE_SAMPLES, ROME_WORKS } from './rome/Wholes.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -174,4 +175,5 @@ export const TABLES = {
 	romeWalls: { numbers: ROME_WALLS, samples: ROME_WALL_SAMPLES },
 	romeRoofs: { numbers: ROME_ROOFS, samples: ROME_ROOF_SAMPLES },
 	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
+	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
 } as const;

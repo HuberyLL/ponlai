@@ -7,11 +7,11 @@ import { type Placed, type Point, type Structure, type Vault, type Vec, vaultOf 
 import { carved, jog } from './Laying.ts';
 import type { Stone } from './Orders.ts';
 
-/** `across`: how many panels to one course, all the way round or along the vault; `rows`: how many courses from the springing to where they end, a share of the way up ( `upto` ), over which the face is plain. `rib`: how broad the frame round a panel is, a share of it; `steps` back, each so deep, metres. */
-export interface CofferKit { as: 'coffers'; stone: Stone; plain: Stone; across: number; rows: number; upto?: number; shape: 'square' | 'octagon'; rib: number; steps: number; deep: number; thick: number; variants?: number }
+/** `across`: how many panels to one course, all the way round or along the vault; `rows`: how many courses from the springing to where they end, a share of the way up ( `upto` ), over which the face is plain. `rib`: how broad the frame round a panel is, a share of it; `steps` back, each so deep, metres. `gap`: the joint round a piece, half of it, metres; less than nothing where one sheet laps over the next. */
+export interface CofferKit { as: 'coffers'; stone: Stone; plain: Stone; across: number; rows: number; upto?: number; shape: 'square' | 'octagon'; rib: number; steps: number; deep: number; thick: number; gap?: number; variants?: number }
 const tidy = ( v: number, by = 0.005 ) => Math.round( Math.round( v / by ) * by * 1000 ) / 1000, less = ( a: Vec, b: Vec ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], unit = ( a: Vec ): Vec => { const l = Math.hypot( ...a ) || 1; return [ a[ 0 ] / l, a[ 1 ] / l, a[ 2 ] / l ]; }, cross = ( a: Vec, b: Vec ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ], dot = ( a: Vec, b: Vec ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
 
-export function coffered( s: Structure, vault: Vault, { stone, plain, across, rows, upto = 1, shape, rib, steps, deep, thick, variants = 2 }: CofferKit, seen: 'inside' | 'outside' = 'inside' ): void {
+export function coffered( s: Structure, vault: Vault, { stone, plain, across, rows, upto = 1, shape, rib, steps, deep, thick, gap = 0.003, variants = 2 }: CofferKit, seen: 'inside' | 'outside' = 'inside' ): void {
 
 	for ( const { patch, faces } of vaultOf( vault, { outside: seen === 'outside' } ).shells ) {
 
@@ -28,7 +28,7 @@ export function coffered( s: Structure, vault: Vault, { stone, plain, across, ro
 			let x = unit( less( b, a ) );
 			const y = unit( up.map( ( v, e ) => v - dot( up, x ) * x[ e ] ) as Vec );
 			if ( dot( cross( x, y ), less( faces, mid ) ) < 0 ) x = [ - x[ 0 ], - x[ 1 ], - x[ 2 ] ];
-			const w0 = tidy( Math.hypot( ...less( b, a ) ) / 2 - 0.003 ), w1 = tidy( Math.hypot( ...less( c, d ) ) / 2 - 0.003 ), h = tidy( Math.hypot( ...up ) / 2 - 0.003 ), sunk = j <= rows, outline: Point[] = [ [ - w0, - h ], [ w0, - h ], [ w1, h ], [ - w1, h ] ];
+			const w0 = tidy( Math.hypot( ...less( b, a ) ) / 2 - gap ), w1 = tidy( Math.hypot( ...less( c, d ) ) / 2 - gap ), h = tidy( Math.hypot( ...up ) / 2 - gap ), sunk = j <= rows, outline: Point[] = [ [ - w0, - h ], [ w0, - h ], [ w1, h ], [ - w1, h ] ];
 			const small = Math.min( w0, w1, h ), of: Placed[] = [ { form: { kind: 'sawn', straight: true, thick, line: outline }, at: [ 0, 0, - thick / 2 ] } ];
 			if ( sunk ) for ( let k = 0; k < steps; k ++ ) { const by = small * ( rib + k * 0.13 ), [ p, q, r ] = [ w0 - by, w1 - by, h - by ].map( ( v ) => tidy( v ) ), cut = 0.42 * Math.min( p, q, r ), line: Point[] = shape === 'square' ? [ [ - p, - r ], [ p, - r ], [ q, r ], [ - q, r ] ] : [ [ - p + cut, - r ], [ p - cut, - r ], [ p, - r + cut ], [ q, r - cut ], [ q - cut, r ], [ - q + cut, r ], [ - q, r - cut ], [ - p, - r + cut ] ]; of.push( { form: { kind: 'sawn', straight: true, thick: 1, line }, at: [ 0, 0, 0.5 - ( k + 1 ) * deep ], less: true, soft: 0.004 } ); }
 			// ( between octagons a small square stands on its corner )

@@ -1,9 +1,10 @@
 // What buildings of ancient Greece and Rome are made of: one list for each stone or way of building. A list says
 // nothing of a building's size or shape ( Temples.ts, Works.ts, Houses.ts ); any building may be laid under any.
-import { ORDERS, type Member } from '../../../render/building.ts';
+import { ORDERS } from '../../../render/building.ts';
 import type { CoatedTimber } from '../Laying.ts';
 import type { Masonry } from '../Masonry.ts';
-import { type MouldBand, type PedestalKit, type PieceKit, type Stone, inOrder } from '../Orders.ts';
+import { MOULDINGS, moulding, pedestal, plainPedestal, scrollBlock } from '../Mouldings.ts';
+import { type PieceKit, type Stone, inOrder } from '../Orders.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { PitchedKit } from '../Pitched.ts';
 import type { By, EuropeKit } from '../europe/Building.ts';
@@ -19,12 +20,6 @@ import { ROME_WALLS } from './Walls.ts';
 const { marble, whitestone, travertine, shellstone, limestone, golden, darkstone, road } = ROME_STONES, { brick, great, net, painted, brickwork, concrete } = ROME_WALLS;
 const oak = ( high: number, wide: number, long = 1 ): CoatedTimber => ( { ...EUROPE_FRAMES.wood, size: [ long, high, wide ] } );
 
-// ---- mouldings that belong to no column: the foot and the head of a high base, a string between storeys, drawn for a column one metre thick
-const FOOT: readonly Member[] = [ [ 'fillet', 0.16, 0.2 ], [ 'torus', 0.09, 0.2 ], [ 'cyma', 0.13, 0.06 ], [ 'fillet', 0.03, 0.02 ] ], HEAD: readonly Member[] = [ [ 'fillet', 0.03, 0.03 ], [ 'reversa', 0.1, 0.1 ], [ 'fillet', 0.13, 0.19 ], [ 'cyma', 0.1, 0.26 ], [ 'fillet', 0.05, 0.27 ] ], STRING: readonly Member[] = [ [ 'reversa', 0.05, 0.04 ], [ 'fillet', 0.05, 0.08 ], [ 'cyma', 0.04, 0.1 ], [ 'fillet', 0.02, 0.105 ] ];
-const moulding = ( members: readonly Member[], stone: Stone, long = 2.2 ): MouldBand => ( { as: 'moulding', members, deep: 0.25, stone, long } );
-const pedestal = ( stone: Stone ): PedestalKit => ( { as: 'pedestal', stone, base: [ [ 'fillet', 0.14, 0.12 ], [ 'cyma', 0.1, 0.03 ], [ 'fillet', 0.02, 0.02 ] ], cap: [ [ 'reversa', 0.08, 0.06 ], [ 'fillet', 0.09, 0.13 ], [ 'cyma', 0.05, 0.15 ] ] } ), plain = ( stone: Stone ): PedestalKit => ( { as: 'pedestal', stone, base: [ [ 'fillet', 0.12, 0.05 ] ], cap: [] } );
-/** A block that stands out of a wall and carries something: a scroll seen from its side. */
-const console_ = ( stone: Stone, high = 0.6, out = 0.7, broad = 0.32 ): PieceKit => ( { as: 'piece', of: { ...stone, form: { kind: 'joined', soft: 0.01, of: [ { form: { kind: 'sawn', thick: broad, straight: true, line: [ [ - 0.2, 0 ], [ 0, 0 ], [ 0.12 * out, 0.04 * high ], [ 0.3 * out, 0.2 * high ], [ 0.62 * out, 0.52 * high ], [ 0.94 * out, 0.66 * high ], [ out, 0.8 * high ], [ out, high ], [ - 0.2, high ] ] }, turn: [ 0, - Math.PI / 2, 0 ] }, ...[ - 1, 1 ].map( ( e ) => ( { form: { kind: 'box' as const, size: [ 0.06, 0.8 * high, 0.05 ] as [ number, number, number ] }, at: [ e * broad / 4, 0.36 * high, 0.42 * out ] as [ number, number, number ], turn: [ - 0.85, 0, 0 ] as [ number, number, number ], less: true } ) ) ] } } } );
 /** One of the high stones by which a street is crossed: its upper side an oval, its foot in the road. */
 const STEPPING: PieceKit = { as: 'piece', variants: 4, of: { ...road.stone, edge: 0.04, wears: 0.2, chips: { per: 1, deep: [ 0.003, 0.02 ], long: [ 3, 8 ] }, fine: 0.005, form: { kind: 'sawn', thick: 0.45, line: [ [ - 0.44, - 0.12 ], [ - 0.36, - 0.27 ], [ - 0.1, - 0.33 ], [ 0.22, - 0.32 ], [ 0.42, - 0.18 ], [ 0.45, 0.08 ], [ 0.34, 0.27 ], [ 0.05, 0.33 ], [ - 0.24, 0.31 ], [ - 0.42, 0.12 ] ] } } };
 
@@ -49,17 +44,17 @@ const built = ( quarry: Quarry, { courses, roofed = ROME_ROOFS.plain, more = {},
 	const wall = squaredWall( quarry, courses ), step = squaredWall( quarry, { name: 'step block', high: [ 0.45 ], long: 1.4, deep: 0.5, low: 0.16 } ), orders = Object.values( ORDERS ).map( ( o ) => inOrder( o, quarry.cut, { plain: plainColumns && o.shaft.flutes !== undefined } ) );
 	return {
 		walls: { other: wall, step, seat: step, 'drum step': step, kerb: step, course: squaredWall( quarry, { name: 'course block', high: [ 0.4 ], long: 1.6, deep: 0.5 } ), panel: squaredWall( quarry, { name: 'panel', high: [ 1.8 ], long: 2.6, deep: 0.2 } ), none: null }, openings: DOORS, roofs: roof( roofed ),
-		posts: { other: pedestal( quarry.cut ), figure: plain( quarry.cut ), 'doric flat': inOrder( ORDERS.doric, quarry.cut, { plain: true } ).posts.doric, ...Object.assign( {}, ...orders.map( ( o ) => o.posts ) ) }, bars: { other: oak( 0.3, 0.26 ) },
+		posts: { other: pedestal( quarry.cut ), figure: plainPedestal( quarry.cut ), 'doric flat': inOrder( ORDERS.doric, quarry.cut, { plain: true } ).posts.doric, ...Object.assign( {}, ...orders.map( ( o ) => o.posts ) ) }, bars: { other: oak( 0.3, 0.26 ) },
 		floors: { other: slabs( quarry ), 'round floor': cast( quarry.cut ), 'marble floor': ROME_FLOORS.plates, gallery: cast( concrete ), roof: cast( concrete ), sand: SAND, boards: BOARDED, mosaic: ROME_FLOORS.field, ceiling: cast( quarry.cut ), road, balcony: cast( brickwork ) },
-		vaults: { other: ROME_FLOORS.barrel, coffered: ROME_FLOORS.barrel, groin: ROME_FLOORS.groin }, bands: { other: moulding( STRING, quarry.cut ), 'podium base': moulding( FOOT, quarry.cut ), 'podium cap': moulding( HEAD, quarry.cut ), string: moulding( STRING, quarry.cut ), ...Object.assign( {}, ...orders.map( ( o ) => o.bands ) ) }, corbels: { other: console_( quarry.cut ), console: console_( quarry.cut, 0.6, 0.9 ), bracket: console_( quarry.cut, 0.8, 0.75, 0.5 ), 'stepping stone': STEPPING, roundel: { as: 'piece', of: { ...quarry.cut, form: { kind: 'joined', soft: 0.004, of: [ { form: { kind: 'turned', line: [ [ - 0.05, 0 ], [ - 0.05, 0.5 ], [ 0.03, 0.5 ], [ 0.05, 0.47 ], [ 0.05, 0.44 ], [ 0.03, 0.42 ], [ 0.012, 0.4 ], [ 0.012, 0 ] ] }, turn: [ 0, - Math.PI / 2, 0 ] } ] } } }, boss: { as: 'piece', of: { ...quarry.cut, form: { kind: 'box', size: [ 0.42, 0.4, 0.8 ] } }, variants: 3 }, ...Object.assign( {}, ...orders.map( ( o ) => o.corbels ) ) },
+		vaults: { other: ROME_FLOORS.barrel, coffered: ROME_FLOORS.barrel, groin: ROME_FLOORS.groin }, bands: { other: moulding( MOULDINGS.string, quarry.cut ), 'podium base': moulding( MOULDINGS.foot, quarry.cut ), 'podium cap': moulding( MOULDINGS.head, quarry.cut ), string: moulding( MOULDINGS.string, quarry.cut ), ...Object.assign( {}, ...orders.map( ( o ) => o.bands ) ) }, corbels: { other: scrollBlock( quarry.cut ), console: scrollBlock( quarry.cut, 0.6, 0.9 ), bracket: scrollBlock( quarry.cut, 0.8, 0.75, 0.5 ), 'stepping stone': STEPPING, roundel: { as: 'piece', of: { ...quarry.cut, form: { kind: 'joined', soft: 0.004, of: [ { form: { kind: 'turned', line: [ [ - 0.05, 0 ], [ - 0.05, 0.5 ], [ 0.03, 0.5 ], [ 0.05, 0.47 ], [ 0.05, 0.44 ], [ 0.03, 0.42 ], [ 0.012, 0.4 ], [ 0.012, 0 ] ] }, turn: [ 0, - Math.PI / 2, 0 ] } ] } } }, 'ledge block': { as: 'piece', of: { ...quarry.cut, form: { kind: 'box', size: [ 0.4, 0.3, 1.5 ] } } }, boss: { as: 'piece', of: { ...quarry.cut, form: { kind: 'box', size: [ 0.55, 0.5, 1.2 ] } }, variants: 3 }, ...Object.assign( {}, ...orders.map( ( o ) => o.corbels ) ) },
 		...more,
 	};
 
 };
 /** Walls of brick with the parts of the orders in another stone. */
-const bricked = ( quarry: Quarry, walls: By<Masonry | NonNullable<EuropeKit[ 'walls' ][ string ]>>, more: Partial<EuropeKit> = {} ): EuropeKit => { const own = built( quarry ); return { ...own, ...more, walls: { ...own.walls, ...walls }, posts: { ...own.posts, ...more.posts }, floors: { ...own.floors, ...more.floors }, bands: { ...own.bands, ...more.bands }, corbels: { ...own.corbels, ...more.corbels } }; };
-/** Lead gone pale, over a dome. */
-const SHEET: Stone = { ...concrete, skin: { ...concrete.skin, beds: [ [ 0.33, 0.34, 0.34 ], [ 0.38, 0.385, 0.375 ], [ 0.29, 0.3, 0.305 ] ] } };
+const bricked = ( quarry: Quarry, walls: By<Masonry | NonNullable<EuropeKit[ 'walls' ][ string ]>>, more: Partial<EuropeKit> = {}, plainColumns = false ): EuropeKit => { const own = built( quarry, { plainColumns } ); return { ...own, ...more, walls: { ...own.walls, ...walls }, posts: { ...own.posts, ...more.posts }, floors: { ...own.floors, ...more.floors }, bands: { ...own.bands, ...more.bands }, corbels: { ...own.corbels, ...more.corbels } }; };
+/** Lead gone pale, over a dome: sheets that lap, all of one grey. */
+const SHEET: Stone = { ...concrete, skin: { ...concrete.skin, beds: [ [ 0.33, 0.34, 0.34 ], [ 0.345, 0.352, 0.35 ], [ 0.32, 0.33, 0.33 ] ] } };
 const NETTED = { as: 'skins', front: net, ends: net } as const, STUCCO: Stone = { ...limestone.cut, surface: 'wash', skin: { ...limestone.cut.skin, beds: [ [ 0.67, 0.61, 0.5 ], [ 0.62, 0.56, 0.455 ] ] } }, DYED: Stone = { ...STUCCO, skin: { ...STUCCO.skin, beds: [ [ 0.34, 0.07, 0.038 ], [ 0.39, 0.095, 0.05 ] ] } };
 const FRONT = painted( [ 1.45, 'red' ], [ undefined, 'white' ] ), ROOM = painted( [ 0.55, 'black' ], [ 2.4, 'red' ], [ undefined, 'white' ] ), WALK: FloorKit = slabs( travertine, [ 0.9, 0.6 ], 'walk slab' );
 
@@ -69,18 +64,20 @@ export const ROME_LISTS: Readonly<Record<string, EuropeKit>> = {
 	/** the coarse stone of the south, full of shells */
 	shellstone: built( shellstone, { roofed: ROME_ROOFS.clay, courses: { high: [ 0.6, 0.66 ], long: 1.3 } } ),
 	limestone: built( limestone, { roofed: ROME_ROOFS.clay, courses: { high: [ 0.55 ], long: 1.3 } } ),
-	travertine: built( travertine, { courses: { high: [ 0.62, 0.56, 0.66 ], long: 1.4 }, plainColumns: true } ),
+	travertine: built( travertine, { courses: { high: [ 0.5, 0.56 ], long: 1.2 } } ),
+	/** the same in the great blocks of an arena, its columns left smooth */
+	blocks: built( travertine, { courses: { high: [ 0.62, 0.56, 0.66 ], long: 1.4 }, plainColumns: true } ),
 	/** the stone of a river bridge: blocks as a man is high, rough where nobody goes */
 	golden: built( golden, { courses: { high: [ 0.62, 0.7, 0.56 ], long: 1.7, open: 0.004 } } ),
 	whitestone: built( whitestone, { courses: { high: [ 0.7, 0.82 ], long: 1.9 } } ),
 	/** the great round hall: brick outside, marble before it, a shell of concrete */
-	rotunda: bricked( whitestone, { drum: great, 'drum step': great, 'inner drum': squaredWall( marble, { name: 'marble facing', high: [ 1.6, 0.4 ], long: 2.2, deep: 0.12 } ) }, { vaults: { other: ROME_FLOORS.dome, coffered: ROME_FLOORS.dome, 'dome cover': { ...ROME_FLOORS.dome, plain: SHEET, seen: 'outside', rows: 0, upto: 0, across: 56 } }, openings: PLAIN_DOORS } ),
+	rotunda: bricked( whitestone, { drum: great, 'dome step': squaredWall( { ...whitestone, block: { ...whitestone.block, skin: SHEET.skin } }, { name: 'dome step', high: [ 0.8 ], long: 3.4, deep: 0.6 } ), 'inner drum': squaredWall( marble, { name: 'marble facing', high: [ 1.6, 0.4 ], long: 2.2, deep: 0.12 } ) }, { vaults: { other: ROME_FLOORS.dome, coffered: ROME_FLOORS.dome, 'dome cover': { ...ROME_FLOORS.dome, plain: SHEET, seen: 'outside', rows: 0, upto: 0, across: 72, gap: - 0.012 } }, openings: PLAIN_DOORS }, true ),
 	/** brick over concrete, its marble long gone */
 	concrete: bricked( marble, { other: great, hall: great }, { openings: PLAIN_DOORS, } ),
 	/** a town house: plaster red below and white over it */
 	painted: bricked( { ...travertine, cut: STUCCO }, { other: FRONT, painted: FRONT, 'hall wall': ROOM, kerb: squaredWall( marble, { name: 'kerb', high: [ 0.4 ], long: 0.9, deep: 0.2, low: 0.16 } ), brick, net: NETTED }, { floors: { walk: WALK } } ),
 	/** the blocks of flats of a harbour town */
-	ostia: bricked( travertine, { other: brick, brick, net: NETTED, painted: FRONT, kerb: squaredWall( { ...travertine, block: { ...road.stone, size: [ 1, 0.35, 0.3 ] } }, { name: 'kerb', high: [ 0.36 ], long: 0.9, deep: 0.28, low: 0.16 } ) }, { bands: { string: moulding( STRING, brickwork ) }, floors: { walk: WALK }, openings: { ...DOORS, shop: null }, posts: { other: plain( DYED ) } } ),
+	ostia: bricked( travertine, { other: brick, brick, room: FRONT, net: NETTED, painted: FRONT, kerb: squaredWall( { ...travertine, block: { ...road.stone, size: [ 1, 0.35, 0.3 ] } }, { name: 'kerb', high: [ 0.36 ], long: 0.9, deep: 0.28, low: 0.16 } ) }, { bands: { string: moulding( MOULDINGS.string, brickwork ) }, floors: { walk: WALK }, openings: { ...DOORS, shop: null }, posts: { other: plainPedestal( DYED ) } } ),
 	/** a gate of a northern town, blackened */
 	gate: built( darkstone, { courses: { high: [ 0.6, 0.66, 0.55 ], long: 1.5, open: 0.004 }, plainColumns: true } ),
 };

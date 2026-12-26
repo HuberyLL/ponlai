@@ -4,7 +4,7 @@
 // Nearly all of it is one thing said again: a storey of wall with an opening in every bay and half columns
 // before it that carry a beam, laid along whatever line ( render/building/plan/Fronted.ts ). The columns
 // carry nothing; they give the storey its measure, and each storey higher up has a lighter order.
-import { type Hole, type Order, type Skeleton, type Stretch, type Vec, type Wall, ORDERS, alongRun, bones, box, carried, columnFor, entablature, evenly, fronted, longOf, moveOut, ringWall, roundRun, seats, sizesOf, together, walledAs } from '../../../render/building.ts';
+import { type Hole, type Order, type Skeleton, type Stretch, type Vec, type Wall, ORDERS, alongRun, bones, box, carried, columnFor, entablature, evenly, fronted, longOf, moveOut, porch, ringWall, roundRun, seats, shifted, sizesOf, together, walledAs } from '../../../render/building.ts';
 import type { Corner } from '../../../render/building.ts';
 
 const flat = ( from: Corner, to: Corner, thick = 1, foot = 0 ): Stretch => ( { from: [ from[ 0 ], foot, from[ 1 ] ], to: [ to[ 0 ], foot, to[ 1 ] ], thick, head: [ [ 0, 1 ], [ 99999, 1 ] ] } );
@@ -42,7 +42,7 @@ export function arena( { half: [ a, b ], field, n, storeys, attic, arch, rows, s
 	// ( windows stand in every other bay; under the last cornice are the brackets that carried the masts of the awning )
 	const d = columnFor( attic.order, attic.high - attic.pedestal );
 	top.walls = top.walls.map( ( w, i ) => i % 2 ? { ...w, holes: [] } : w );
-	const y = foot + attic.high - 3.4;
+	const y = foot + 0.62 * attic.high;
 	all.push( top, bones( { corbels: [ { of: 'bracket', size: 0.8, places: closedLine( line ).flatMap( ( r ) => { const l = longOf( r ); return [ 0.25, 0.5, 0.75 ].map( ( t ) => { const { at, along } = alongRun( r, t * l ), out: Vec = [ - along[ 2 ], 0, along[ 0 ] ]; return { at: [ at[ 0 ] - 0.1 * d * out[ 0 ], y, at[ 2 ] - 0.1 * d * out[ 2 ] ] as Vec, along, out, further: 1 }; } ); } ) } ] } ) );
 	if ( shell ) return together( ...all );
 	// ---- the seats: rows about the field, each so much higher and further out, as many as there is room for before the inner wall
@@ -71,18 +71,25 @@ export function theatre( { orchestra, rows, rise, stage, wall, storeys, crown }:
 	if ( crown ) { const run = roundRun( [ 0, 0 ], r - 0.5, { thick: 1, head: head( 1 ) }, { foot: high, from: Math.PI, turn: - Math.PI } ), d = 0.55; all.push( fronted( [ run ], { order: ORDERS.tuscan, high: d * 9, foot: high, bay: 2.6, thick: 0.02, of: 'none', d } ) ); }
 	// ---- the stage: a low wall with niches, its floor
 	all.push( bones( { walls: [ walledAs( { from: [ - stage.wide / 2, 0, zs - 0.4 ], to: [ stage.wide / 2, 0, zs - 0.4 ], thick: 0.8, head: head( stage.high ), holes: evenly( 9, stage.wide, 4 ).map( ( at, k ): Hole => ( { at, wide: k % 2 ? 1.4 : 1.9, foot: 0.2, head: k % 2 ? 0.55 : 0.95, ...k % 2 ? { rise: 0.35, arch: 'arc' as const } : { rests: 0.1 }, ring: 0.12 } ) ) }, 'podium' ) ], floors: [ { as: 'floor', of: 'boards', corners: [ [ - stage.wide / 2, zs - 0.4 ], [ stage.wide / 2, zs - 0.4 ], [ stage.wide / 2, zw ], [ - stage.wide / 2, zw ] ], holes: [], top: stage.high, thick: 0.3, way: [ 0, 0, 1 ] } ] } ) );
-	// ---- the wall behind it: three doors in deep niches, storeys of columns, the high one in the middle for a figure
-	const w = stage.wide, doors = [ - 0.3 * w, 0, 0.3 * w ], whole: Wall = walledAs( { from: [ - wall.wide / 2, 0, zw - 2.2 - wall.thick / 2 ], to: [ wall.wide / 2, 0, zw - 2.2 - wall.thick / 2 ], thick: wall.thick, head: head( wall.high ), holes: [ ...doors.map( ( x, k ): Hole => ( { at: wall.wide / 2 + x, wide: k === 1 ? 3.6 : 2.6, foot: 0, head: stage.high + ( k === 1 ? 5.4 : 4 ), ring: 0.9, rests: 0.5 } ) ), { at: wall.wide / 2, wide: 3.4, foot: stage.high + 12.6, head: stage.high + 16.6, rise: 1.7, ring: 0.6, arch: 'arc' } ] }, 'stage wall' );
-	all.push( bones( { walls: [ whole, walledAs( { from: [ - 2.2, stage.high + 12.2, zw - 2.2 - wall.thick + 0.3 ], to: [ 2.2, stage.high + 12.2, zw - 2.2 - wall.thick + 0.3 ], thick: 0.55, head: head( 7 ) }, 'stage wall' ) ] } ) );
+	// ---- the wall behind it. Groups of columns stand forward; between them the wall steps back round a door with a porch of its own, and in the storeys above round a niche
+	const w = stage.wide, doors = [ - 0.3 * w, 0, 0.3 * w ], king = ( k: number ) => k === 1, door = ( k: number ) => king( k ) ? { wide: 3.4, high: 5.4 } : { wide: 2.6, high: 4 };
+	all.push( bones( { walls: [ walledAs( { from: [ - wall.wide / 2, 0, zw - 2.4 - wall.thick / 2 ], to: [ wall.wide / 2, 0, zw - 2.4 - wall.thick / 2 ], thick: wall.thick, head: head( wall.high ), holes: doors.map( ( x, k ): Hole => ( { at: wall.wide / 2 + x, wide: door( k ).wide, foot: 0, head: stage.high + door( k ).high, ring: 0.9, rests: 0.5 } ) ) }, 'stage wall' ) ] } ) );
 	let y = stage.high;
-	for ( const { order, high: h, pedestal } of storeys ) {
+	storeys.forEach( ( { order, high: h, pedestal }, level ) => {
 
-		// ( pairs of columns before piers, the beam stepping back over the doors )
-		const d = columnFor( order, h - pedestal ), z = zw - 1.2, stand = ( x0: number, x1: number, n: number ) => fronted( [ flat( [ x0, z ], [ x1, z ] ) ], { order, high: h, foot: y, pedestal, bay: ( x1 - x0 ) / n, thick: 1.4, sunk: - 0.35, of: 'stage front', d } );
-		all.push( stand( - w / 2 + 0.6, - 0.38 * w, 3 ), stand( - 0.22 * w, - 0.08 * w, 3 ), stand( 0.08 * w, 0.22 * w, 3 ), stand( 0.38 * w, w / 2 - 0.6, 3 ) );
+		const d = columnFor( order, h - pedestal ), stand = ( x0: number, x1: number, z: number, n: number, more: Partial<Parameters<typeof fronted>[ 1 ]> ) => fronted( [ flat( [ x0, z ], [ x1, z ] ) ], { order, high: h, foot: y, pedestal, bay: ( x1 - x0 ) / n, thick: 1.4, of: 'stage front', d, ...more } );
+		const niche = ( wide: number, high: number, every?: readonly boolean[] ) => ( { wide, high: pedestal + high, foot: pedestal + 0.25, ring: 0.3, every } );
+		for ( const [ x0, x1 ] of [ [ - w / 2 + 0.6, - 0.38 * w ], [ - 0.22 * w, - 0.08 * w ], [ 0.08 * w, 0.22 * w ], [ 0.38 * w, w / 2 - 0.6 ] ] ) all.push( stand( x0, x1, zw - 0.5, 3, { sunk: - 0.35, opens: niche( 1.15, 0.52 * ( h - pedestal ), [ false, true, false ] ) } ) );
+		doors.forEach( ( x, k ) => {
+
+			const opens = level ? king( k ) && level === 1 ? { ...niche( 3.2, 0.7 * ( h - pedestal ) ), ring: 0.5 } : niche( 1.6, 0.6 * ( h - pedestal ), [ false, true, false ] ) : { ...door( k ), rise: 0, ring: 0.6 };
+			all.push( stand( x - 0.08 * w, x + 0.08 * w, zw - 1.75, level && ! ( king( k ) && level === 1 ) ? 3 : 1, { ends: [ false, false ], thick: 0.7, opens } ) );
+			if ( ! level ) all.push( porch( order, [ x, zw - 1.8 ], { d: king( k ) ? 0.72 : 0.54, wide: door( k ).wide + 2.1, out: king( k ) ? 2.5 : 2, foot: y, slope: 0.42 } ) );
+
+		} );
 		y += h;
 
-	}
+	} );
 	// ---- the two houses beside the stage, a sloping roof of boards over it
 	for ( const e of [ - 1, 1 ] ) all.push( carried( { on: box( ( wall.wide - w ) / 2, stage.deep + 1.4, [ e * ( wall.wide + w ) / 4, ( zs + zw ) / 2 - 0.9 ] ), of: 'stage wall', thick: 1.2, storeys: [ { high: wall.high - 6, opens: [ [ { as: 'bare', at: [ ( wall.wide - w ) / 4 ], wide: 3, high: 4.2, arch: 'arc', ring: 0.6 }, { as: 'bare', at: evenly( 3, ( wall.wide - w ) / 2, 4 ), wide: 1.4, foot: 11, high: 2.2, arch: 'arc', ring: 0.4 } ], [ ...e < 0 ? [ { as: 'bare', at: ( stage.deep + 1.4 ) / 2, wide: 2.6, foot: stage.high, high: 4, ring: 0.6 } ] : [] ], undefined, [ ...e > 0 ? [ { as: 'bare', at: ( stage.deep + 1.4 ) / 2, wide: 2.6, foot: stage.high, high: 4, ring: 0.6 } ] : [] ] ] } ] } ) );
 	return together( ...all );
@@ -91,7 +98,7 @@ export function theatre( { orchestra, rows, rise, stage, wall, storeys, crown }:
 
 export interface Tier { spans: readonly number[]; piers: number; high: number; thick: number; ring: number; /** how far left of the middle the first pier begins */ from: number }
 /** Water over a valley: tiers of arches, the piers of one over those of the other, and on the uppermost the channel under its slabs. `ground`: how high the slope of the valley stands at a place. */
-export function aqueduct( tiers: readonly Tier[], { channel, ground = () => 0 }: { channel: { high: number; wide: number }; ground?: ( x: number ) => number } ): Skeleton {
+export function aqueduct( tiers: readonly Tier[], { channel, ground = () => 0, waters }: { channel: { high: number; wide: number }; ground?: ( x: number ) => number; /** the wedges before the piers of the lowest tier that part the river: how high, how far out */ waters?: { high: number; out: number } } ): Skeleton {
 
 	const walls: Wall[] = [], bosses: Skeleton[ 'corbels' ][ number ][ 'places' ][ number ][] = [], out = bones();
 	let foot = 0, under: readonly [ number, number ] = [ 0, 0 ];
@@ -106,6 +113,18 @@ export function aqueduct( tiers: readonly Tier[], { channel, ground = () => 0 }:
 		for ( let k = 0; k <= n; k ++ ) { const low = x > under[ 0 ] && x < under[ 1 ] ? foot : Math.min( foot, ground( x ) ); if ( low < foot - 0.05 ) walls.push( walledAs( { from: [ x - piers / 2, low, 0 ], to: [ x + piers / 2, low, 0 ], thick: thick + 0.4, head: head( foot - low ) }, 'arches' ) ); if ( piers > 3 ) for ( let y = foot + 1.6; y < foot + high - 4; y += 3.3 ) for ( const e of [ - 1, 1 ] ) for ( const q of [ - 1, 1 ] ) if ( y > ground( x ) + 1 ) bosses.push( { at: [ x + q * 0.3 * piers, y, e * thick / 2 ], along: [ e, 0, 0 ], out: [ 0, 0, e ], further: 1 } ); x += piers + ( spans[ k ] ?? 0 ); }
 		const course = ( y: number, by: number, h: number ): Wall => walledAs( { from: [ from - by, y, 0 ], to: [ from + long + by, y, 0 ], thick: thick + 2 * by, head: head( h ) }, 'course' );
 		walls.push( course( foot + high, 0.25, 0.4 ) );
+		if ( waters && ! foot ) {
+
+			let c = from + piers / 2;
+			for ( let k = 0; k <= n; k ++ ) {
+
+				// ( each course of its head a little further back, up to the face of the pier )
+				if ( k && k < n ) for ( let j = 0; j < 5; j ++ ) { const y = j ? waters.high + ( j - 1 ) * 0.5 : 0, q = 1 - 0.22 * j, w = piers / 2 * ( j ? q : 1 ), tip = thick / 2 + waters.out * q; walls.push( ...shifted( [ flat( [ c - w, thick / 2 - 0.3 ], [ c, tip ], 0.02, y ), flat( [ c, tip ], [ c + w, thick / 2 - 0.3 ], 0.02, y ) ], - 0.01, 0.8, - 1 ).map( ( r ) => walledAs( { ...r, head: head( j ? 0.5 : waters.high ) }, 'arches' ) ) ); }
+				c += piers + ( spans[ k ] ?? 0 );
+
+			}
+
+		}
 		foot += high + 0.4;
 		under = [ from, from + long ];
 
@@ -163,7 +182,7 @@ export function vaultedHall( { bay = 26.6, nave = 25, aisle = 16, wall = 4.2, sp
 
 		// ( the walls between the bays carry the barrels; the one behind has two rows of windows )
 		for ( let k = 0; k <= n; k ++ ) all.push( bones( { walls: [ walledAs( { from: [ - X + k * bay, 0, e * zA ], to: [ - X + k * bay, 0, e * zN ], thick: wall, head: head( k && k < n ? side.spring + side.rise + 2.4 : side.spring + side.rise + 2.4 ), holes: k && k < n ? [ { at: aisle * 0.45, wide: 5.2, foot: 0, head: 6, rise: 2.6, ring: 0.7, arch: 'arc' } ] : [] }, 'hall' ) ] } ) );
-		const rows: Hole[] = Array.from( { length: n }, ( _, k ) => [ - 6.4, 0, 6.4 ].flatMap( ( x ): Hole[] => [ { at: wall / 2 + ( k + 0.5 ) * bay + x, wide: 4, foot: 3.4, head: 7.8, rise: 2, ring: 0.7, arch: 'arc' }, { at: wall / 2 + ( k + 0.5 ) * bay + x, wide: 4, foot: 12.2, head: 16.2, rise: 2, ring: 0.7, arch: 'arc' } ] ) ).flat();
+		const rows: Hole[] = Array.from( { length: n }, ( _, k ) => [ - 7, 0, 7 ].flatMap( ( x ): Hole[] => [ { at: wall / 2 + ( k + 0.5 ) * bay + x, wide: 5, foot: 2.6, head: 7.6, rise: 2.5, ring: 0.7, arch: 'arc' }, { at: wall / 2 + ( k + 0.5 ) * bay + x, wide: 5, foot: 12, head: 16 - Math.abs( x ) * 0.12, rise: 2.5, ring: 0.7, arch: 'arc' } ] ) ).flat();
 		all.push( bones( { walls: [ walledAs( { from: [ - X - wall / 2, 0, e * ( zA + 0.9 ) ], to: [ X + wall / 2, 0, e * ( zA + 0.9 ) ], thick: 1.8, head: head( side.spring + side.rise + 2.4 ), holes: rows }, 'hall' ) ] } ) );
 		for ( let k = 0; k < n; k ++ ) { const x = - X + ( k + 0.5 ) * bay, x0 = x - span / 2, x1 = x + span / 2, z0 = Math.min( e * zN, e * zA ), z1 = Math.max( e * zN, e * zA ); all.push( bones( { vaults: [ { as: 'barrel', of: 'coffered', corners: [ [ x0, z0 ], [ x0, z1 ], [ x1, z1 ], [ x1, z0 ] ], spring: side.spring, rise: side.rise, thick: 1.4 } ], walls: [ walledAs( { from: [ x0 - 0.5, side.spring, e * ( zN + 0.9 ) ], to: [ x1 + 0.5, side.spring, e * ( zN + 0.9 ) ], thick: 1.8, head: head( side.rise + 2.4 ), holes: [ { at: span / 2 + 0.5, wide: span, foot: 0, head: 0, rise: side.rise, ring: 1.1, arch: 'arc' } ] }, 'hall' ) ] } ) ); }
 		all.push( bones( { floors: [ { as: 'floor', of: 'roof', corners: [ [ - X - wall / 2, Math.max( e * zN, e * zA ) ], [ X + wall / 2, Math.max( e * zN, e * zA ) ], [ X + wall / 2, Math.min( e * zN, e * zA ) ], [ - X - wall / 2, Math.min( e * zN, e * zA ) ] ], holes: [], top: side.spring + side.rise + 2.5, thick: 0.4, way: [ 0, 0, 1 ] } ] } ) );

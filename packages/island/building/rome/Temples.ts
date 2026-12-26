@@ -6,7 +6,7 @@
 // are often only half ones on the room's wall.
 //
 // A temple's front looks to z. Nothing here says what it is of ( Lists.ts ).
-import { type Order, type Skeleton, type Wall, ORDERS, and, bones, box, carried, colonnade, contracted, entablature, moveOut, raked, ringOf, ringWall, roofed, rotunda, sizesOf, steppedUnder, stepsUp, together, walledAs } from '../../../render/building.ts';
+import { type Order, type Skeleton, type Wall, ORDERS, and, bones, box, carried, colonnade, contracted, entablature, gabled, moveOut, raked, ringOf, ringWall, roofed, rotunda, sizesOf, steppedUnder, stepsUp, together, walledAs } from '../../../render/building.ts';
 import type { Corner } from '../../../render/building.ts';
 
 export interface Temple {
@@ -30,20 +30,6 @@ export interface Temple {
 	slope: number;
 }
 const sum = ( of: readonly number[] ) => of.reduce( ( a, b ) => a + b, 0 );
-/** The gable's roof over a ring of axes on which columns so high carry an entablature: its covering, what climbs its edges, the wall that closes it. */
-export function gabled( order: Order, corners: readonly Corner[], level: number, d: number, slope: number, { front = true, back = true, rafter = 0.16, cover = 0.1 }: { front?: boolean; back?: boolean; rafter?: number; cover?: number } = {} ): Skeleton {
-
-	const { out, face } = sizesOf( order, d ), top = level + sizesOf( order, d ).entablature, [ a, b, c, e ] = corners, long = b[ 0 ] - a[ 0 ], up = slope * out, all: Skeleton[] = [ roofed( corners, top + up - rafter, { closing: { as: 'gables', over: out - 0.18 * d }, pitch: Math.atan( slope ) * 180 / Math.PI, eave: out + 0.02, rafter, cover, toward: true } ) ];
-	for ( const [ on, p, q ] of [ [ front, a, b ], [ back, c, e ] ] as const ) {
-
-		if ( ! on ) continue;
-		const s = Math.sign( q[ 0 ] - p[ 0 ] ), z = p[ 1 ] + s * ( face - 0.17 * d ), wall: Wall = walledAs( { from: [ p[ 0 ], top, z ], to: [ q[ 0 ], top, z ], thick: 0.34 * d, head: [ [ 0, up - 0.06 * d ], [ long / 2, up - 0.06 * d + slope * long / 2 ], [ long, up - 0.06 * d ] ] }, 'tympanum', 'pediment' );
-		all.push( and( bones( { walls: [ wall ] } ), raked( order, [ p[ 0 ], top, p[ 1 ] ], [ q[ 0 ], top, q[ 1 ] ], d, slope ) ) );
-
-	}
-	return together( ...all );
-
-}
 /** What stands on a base with one stair in front between two cheeks. */
 function onPodium( edge: readonly Corner[], { high, count, tread, cheek }: Extract<Temple[ 'base' ], { as: 'podium' }>, size: number ): Skeleton {
 
@@ -94,7 +80,7 @@ export function greatRotunda( { order = ORDERS.corinthian, d = 1.5, high = 14.15
 
 	const R = inside + thick, foot = 0.8, top = foot + high, W = 7 * bay, porch = 3.4 * bay, neck = 6.5, zb = Math.sqrt( R * R - ( W / 2 ) ** 2 ) - 0.5, zp = zb + neck + porch, block = ( z0: number, z1: number, wide: number ): Corner[] => box( wide, z1 - z0, [ 0, ( z0 + z1 ) / 2 ] ), corners = block( zb + neck, zp, W ), under = moveOut( corners, () => 0.78 * d );
 	const row = ( z: number, at: readonly number[] ) => at.map( ( k ) => { const x = - W / 2 + k * bay; return colonnade( order, { d, line: [ [ x - 0.01, z ], [ x + 0.01, z ] ], bays: [ [ 0.02 ] ], foot, high, parts: [], without: [ 1 ] } ); } );
-	const about = ( r: number, n = 32 ): Corner[] => ringOf( n, 2 * r * Math.sin( Math.PI / n ) ), low = 0.8 * 2 * inside * 0.5, rings = Array.from( { length: 6 }, ( _, k ) => bones( { walls: ringWall( { round: R - 1.6 - 1.25 * k }, { foot: drum + 0.85 * k, high: 0.95, thick: 1.6, of: 'drum step' } ) } ) );
+	const about = ( r: number, n = 32 ): Corner[] => ringOf( n, 2 * r * Math.sin( Math.PI / n ) ), low = 0.8 * 2 * inside * 0.5, rings = Array.from( { length: 7 }, ( _, k ) => bones( { walls: ringWall( { round: R - 1.9 - 1.15 * k }, { foot: drum + 0.8 * k, high: 0.8, thick: 1.5, of: 'dome step' } ) } ) );
 	const storeys = [ 12.4, 9.6, drum - 22 ];
 	return together(
 		steppedUnder( under, { count: 4, high: foot, tread: 0.38 } ), bones( { floors: [ { as: 'floor', of: 'pavement', corners: [ under[ 0 ], under[ 1 ], [ under[ 1 ][ 0 ], zb ], [ under[ 0 ][ 0 ], zb ] ], holes: [], top: foot, thick: 0.3, way: [ 0, 0, 1 ] }, { as: 'floor', of: 'pavement', corners: about( inside + 0.6 ), holes: [], top: foot, thick: 0.3, way: [ 0, 0, 1 ] } ] } ),
