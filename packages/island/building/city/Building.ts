@@ -129,14 +129,33 @@ function barred( s: Structure, { from: a, to: b, high, wide, round: turned }: Ba
 }
 
 /** The inside of a box behind a front. */
-function roomed( s: Structure, front: Front, { deep, past = 0.4, under = 0.8, over = 0.3, wall, floor, open }: RoomKit ): void {
+function roomed( s: Structure, front: Front, { deep, sides: [ past, right ], under = 0.8, over = 0.3, wall, floor, open }: ReturnType<typeof clearedFor> ): void {
 
-	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ] + 2 * past, h = front.up[ front.up.length - 1 ] + under + over, back: Vec = [ - out[ 0 ], - out[ 1 ], - out[ 2 ] ], left: Vec = [ - along[ 0 ], - along[ 1 ], - along[ 2 ] ], down: Vec = [ - up[ 0 ], - up[ 1 ], - up[ 2 ] ], put = ( a: number, b: number, c: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + along[ e ] * a + up[ e ] * b - out[ e ] * c ) as Vec, over2 = ( l: number, t: number ): Area => ( { corners: [ [ 0, 0 ], [ l, 0 ], [ l, t ], [ 0, t ] ], holes: [] } );
+	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ] + past + right, h = front.up[ front.up.length - 1 ] + under + over, back: Vec = [ - out[ 0 ], - out[ 1 ], - out[ 2 ] ], left: Vec = [ - along[ 0 ], - along[ 1 ], - along[ 2 ] ], down: Vec = [ - up[ 0 ], - up[ 1 ], - up[ 2 ] ], put = ( a: number, b: number, c: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + along[ e ] * a + up[ e ] * b - out[ e ] * c ) as Vec, over2 = ( l: number, t: number ): Area => ( { corners: [ [ 0, 0 ], [ l, 0 ], [ l, t ], [ 0, t ] ], holes: [] } );
 	skinned( s, { at: put( - past, - under, deep ), along, up, out, area: over2( w, h ) }, wall );
 	if ( ! open ) skinned( s, { at: put( - past, - under, 0.12 ), along: back, up, out: along, area: over2( deep - 0.12, h ) }, wall );
 	if ( ! open ) skinned( s, { at: put( w - past, - under, deep ), along: out, up, out: left, area: over2( deep - 0.12, h ) }, wall );
 	skinned( s, { at: put( - past, - under, 0.12 ), along, up: back, out: up, area: over2( w, deep - 0.12 ) }, floor );
 	skinned( s, { at: put( - past, h - under, deep ), along, up: out, out: down, area: over2( w, deep - 0.12 ) }, wall );
+
+}
+
+/** How much of the room behind a front is free: it gives way where it would stand before or close behind the opening of another. */
+function clearedFor( front: Front, others: readonly Front[], kit: RoomKit ): RoomKit & { sides: readonly [ number, number ] } {
+
+	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ], h = front.up[ front.up.length - 1 ], free = 0.6, past = kit.past ?? 0.4, sides = [ past, past ];
+	let deep = kit.deep;
+	for ( const o of others ) {
+
+		if ( o === front ) continue;
+		const q = planeOfFront( o ), ow = o.across[ o.across.length - 1 ], oh = o.up[ o.up.length - 1 ], box = [ [ 1e9, - 1e9 ], [ 1e9, - 1e9 ], [ 1e9, - 1e9 ] ];
+		for ( const u of [ 0, ow ] ) for ( const v of [ 0, oh ] ) for ( const d of [ - 0.1, free ] ) { const p = [ 0, 1, 2 ].map( ( e ) => q.at[ e ] + q.along[ e ] * u + q.up[ e ] * v - q.out[ e ] * d - at[ e ] ); [ along, up, out ].forEach( ( axis, k ) => { const t = ( p[ 0 ] * axis[ 0 ] + p[ 1 ] * axis[ 1 ] + p[ 2 ] * axis[ 2 ] ) * ( k === 2 ? - 1 : 1 ); box[ k ][ 0 ] = Math.min( box[ k ][ 0 ], t ); box[ k ][ 1 ] = Math.max( box[ k ][ 1 ], t ); } ); }
+		const [ [ a0, a1 ], [ b0, b1 ], [ c0, c1 ] ] = box;
+		if ( b1 < - 0.05 || b0 > h + 0.05 || c1 < 0.01 || c0 > deep || a1 < - sides[ 0 ] || a0 > w + sides[ 1 ] ) continue;
+		if ( a0 > w - 0.02 ) sides[ 1 ] = Math.max( 0, a0 - w - 0.01 ); else if ( a1 < 0.02 ) sides[ 0 ] = Math.max( 0, - a1 - 0.01 ); else if ( c0 > 0.35 ) deep = Math.min( deep, c0 - 0.01 );
+
+	}
+	return { ...kit, deep, sides: [ sides[ 0 ], sides[ 1 ] ] };
 
 }
 
@@ -165,7 +184,7 @@ export function built( build: Build, bearing: Bearing, seed: number, house: Skel
 
 		const k = named( kit.fronts, f.of ), room = named( kit.rooms, f.of );
 		if ( k ) fronted( fronts, f, k );
-		if ( room ) roomed( rest, f, room );
+		if ( room ) roomed( rest, f, room.open ? { ...room, sides: [ room.past ?? 0, room.past ?? 0 ] } : clearedFor( f, house.fronts, room ) );
 
 	}
 
