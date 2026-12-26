@@ -23,6 +23,7 @@ import { CITY_GLASS, CITY_GLASS_SAMPLES } from './city/Glass.ts';
 import { CITY_PLASTICS, CITY_PLASTIC_SAMPLES } from './city/Plastics.ts';
 import { CITY_BOARDS, CITY_BOARD_SAMPLES } from './city/Boards.ts';
 import { CITY_UNITS, CITY_UNIT_SAMPLES } from './city/Units.ts';
+import { CITY_STAIRS, CITY_STAIR_SAMPLES } from './city/Stairs.ts';
 import { COMMON } from './Common.ts';
 import { COMMON_SAMPLES } from './CommonSamples.ts';
 import { EUROPE_STONES, EUROPE_STONE_SAMPLES } from './europe/Stones.ts';
@@ -145,4 +146,5 @@ export const TABLES = {
 	cityPlastics: { numbers: CITY_PLASTICS, samples: CITY_PLASTIC_SAMPLES },
 	cityBoards: { numbers: CITY_BOARDS, samples: CITY_BOARD_SAMPLES },
 	cityUnits: { numbers: CITY_UNITS, samples: CITY_UNIT_SAMPLES },
+	cityStairs: { numbers: CITY_STAIRS, samples: CITY_STAIR_SAMPLES },
 } as const;

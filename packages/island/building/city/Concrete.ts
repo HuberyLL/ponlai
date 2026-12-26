@@ -256,7 +256,7 @@ const KERB = ( () => {
 } )();
 
 /** Granite by its crystals: how large, metres, the colours of the pale ones, of the clear ones and of the black, and the share of the last two. */
-interface Granite { size: number; pale: Colour[]; clear: Colour; black: Colour; shares: [ number, number ] }
+export interface Granite { size: number; pale: Colour[]; clear: Colour; black: Colour; shares: [ number, number ] }
 const GRANITE = {
 	sheet: { ...BARE, surface: 'polished', fine: 0.001 } as ThinSheet, slab: [ 0.9, 0.6 ], joint: 0.008,
 	dark: { size: 0.0037, pale: [ [ 0.075, 0.075, 0.078 ], [ 0.055, 0.056, 0.059 ], [ 0.105, 0.104, 0.105 ], [ 0.045, 0.046, 0.048 ] ], clear: [ 0.034, 0.035, 0.037 ], black: [ 0.015, 0.015, 0.016 ], shares: [ 0.25, 0.26 ] } as Granite,
@@ -391,7 +391,7 @@ export const CITY_CONCRETE = { materials: MATERIALS, fairface: FAIRFACE, cup: CU
 // ---- their rules
 
 /** Where the ties went through the wall: their places on its face. */
-function tiesOf( { wide, high, panel: [ pw, ph ], seam: [ sx, sy ], ties }: typeof FAIRFACE ): Point[] {
+export function tiesOf( { wide, high, panel: [ pw, ph ], seam: [ sx, sy ], ties }: typeof FAIRFACE ): Point[] {
 
 	const out: Point[] = [];
 	for ( let i = - 2; i <= 1; i ++ ) for ( let j = - 2; j <= 2; j ++ ) for ( const a of ties.across ) for ( const b of ties.up ) {
@@ -404,7 +404,7 @@ function tiesOf( { wide, high, panel: [ pw, ph ], seam: [ sx, sy ], ties }: type
 
 }
 
-function fairFace( n: typeof FAIRFACE, own: number ): Plate & { up: Relief; tint: Tint; hole: Relief } {
+export function fairFace( n: typeof FAIRFACE, own: number ): Plate & { up: Relief; tint: Tint; hole: Relief } {
 
 	const { wide, high, panel: [ pw, ph ], seam: [ sx, sy ], ties } = n, o = own % 877, at = ( x: number, y: number ) => [ Math.floor( ( x - sx ) / pw ), Math.floor( ( y - sy ) / ph ) ] as const;
 	const rings = tiesOf( n );
@@ -453,7 +453,7 @@ function fairFace( n: typeof FAIRFACE, own: number ): Plate & { up: Relief; tint
 
 }
 
-function boardMarked( n: typeof BOARDED, own: number ): Plate & { up: Relief; tint: Tint } {
+export function boardMarked( n: typeof BOARDED, own: number ): Plate & { up: Relief; tint: Tint } {
 
 	const { wide, high, boards, year } = n, o = own % 877, foot: number[] = [ - high / 2 - 0.05 ];
 	for ( const b of boards ) foot.push( foot[ foot.length - 1 ] + b );
@@ -519,7 +519,7 @@ function boardMarked( n: typeof BOARDED, own: number ): Plate & { up: Relief; ti
 }
 
 /** A panel whose face was washed before it was hard. */
-function washedPanel( n: typeof AGGREGATE, wide: number, own: number ): Plate & { up: Relief; tint: Tint } {
+export function washedPanel( n: typeof AGGREGATE, wide: number, own: number ): Plate & { up: Relief; tint: Tint } {
 
 	const { high, border } = n, o = own % 877, within = ( x: number, y: number ) => Math.min( wide / 2 - Math.abs( x ), high / 2 - Math.abs( y ) ) - border + 0.0015 * noise3( x / 0.02, y / 0.02, o );
 	/** a pebble's height over what holds it; a few have come out and left their bed */
@@ -554,7 +554,7 @@ function washedPanel( n: typeof AGGREGATE, wide: number, own: number ): Plate & 
 }
 
 /** Terrazzo as the stone of the grinder left it: everything at one height, the chips cut through. `at`: where the plate's middle lies on the floor. */
-function groundFloor( n: typeof TERRAZZO[ 'field' ], [ ax, ay ]: Point, own: number ): { up: Relief; tint: Tint } {
+export function groundFloor( n: typeof TERRAZZO[ 'field' ], [ ax, ay ]: Point, own: number ): { up: Relief; tint: Tint } {
 
 	const o = own % 877;
 	return {
@@ -581,7 +581,7 @@ function groundFloor( n: typeof TERRAZZO[ 'field' ], [ ax, ay ]: Point, own: num
 }
 
 /** One slab of granite, polished or with the flame gone over it. `sealed`: which of its edges the sealant's oil has crept into, left, right, foot and head. */
-function graniteSlab( g: Granite, flamed: boolean, wide: number, high: number, sealed: readonly number[], own: number ): { up: Relief; tint: Tint } {
+export function graniteSlab( g: Granite, flamed: boolean, wide: number, high: number, sealed: readonly number[], own: number ): { up: Relief; tint: Tint } {
 
 	const o = own % 877, crystal = ( x: number, y: number ) => { const a = 0.0012 * noise3( x / 0.003, y / 0.003, o ); return grained( x + a, y - a, g.size, own % 9000 ); };
 	return {
@@ -645,7 +645,7 @@ const slanted = ( x: number, y: number, turn: number, more: number, apart: numbe
 };
 
 /** White marble at a place of the block it was sawn from: a few long grey seams, thin ones that leave them aslant, clouds drawn out the same way, a little gold beside some of them. */
-function marbleAt( n: typeof MARBLE, x: number, y: number, o: number, t: Float64Array ): void {
+export function marbleAt( n: typeof MARBLE, x: number, y: number, o: number, t: Float64Array ): void {
 
 	const { core, soft, near } = slanted( x, y, 0.62, 1, 0.21, 0.0042, 0.55, o ), branch = slanted( x, y, 0.2, 0.8, 0.075, 0.0011, 0.16, o + 31 ).core * smoothstep( 0.12, 0.6, near ), third = slanted( x, y, 1.12, 0.8, 0.11, 0.0008, 0.14, o + 57 ).core * smoothstep( 0.05, 0.5, near );
 	const a = 0.814 * x - 0.581 * y, b = 0.581 * x + 0.814 * y, cloud = waves( ( a + strayed( a, b, o ) ) / 0.2, b / 0.65, o + 3 );
