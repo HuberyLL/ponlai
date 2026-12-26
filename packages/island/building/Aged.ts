@@ -294,10 +294,10 @@ function heaped( build: Build, bearing: Bearing, seed: number, house: Skeleton, 
 
 	}
 
-	// (each lies on a stone that is left, or on another that does)
+	// (each lies on a stone that is left, or on another that does: none hangs under one)
 	const lumped = new Map<string, typeof pile>(), room = ( [ x, y, z ]: Vec, i = 0, j = 0, k = 0 ) => `${ Math.floor( 3 * x ) + i } ${ Math.floor( 3 * y ) + j } ${ Math.floor( 3 * z ) + k }`, open = pile.filter( ( p ) => p.up );
 	for ( const p of pile ) { const k = room( p.at ), of = lumped.get( k ); if ( of ) of.push( p ); else lumped.set( k, [ p ] ); }
-	for ( let p = open.pop(); p; p = open.pop() ) for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) for ( const q of lumped.get( room( p.at, i, j, k ) ) ?? [] ) if ( ! q.up && Math.hypot( ...q.at.map( ( v, n ) => v - p.at[ n ] ) ) < 0.3 ) { q.up = true; open.push( q ); }
+	for ( let p = open.pop(); p; p = open.pop() ) for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) for ( const q of lumped.get( room( p.at, i, j, k ) ) ?? [] ) if ( ! q.up && q.at[ 1 ] > p.at[ 1 ] - 0.1 && Math.hypot( ...q.at.map( ( v, n ) => v - p.at[ n ] ) ) < 0.3 ) { q.up = true; open.push( q ); }
 	for ( const { at, up, kind, x, y, older } of pile ) if ( up ) top.place( kind, at, x, y, { older } );
 
 	// ---- at the foot: each comes to rest on what lies there already
