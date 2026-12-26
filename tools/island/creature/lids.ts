@@ -19,10 +19,15 @@ export interface Lids {
 /** How an eye is cut against another: so many times as long from corner to corner and as wide open, its outer corner so many degrees higher. */
 export interface Cut { long?: number; open?: number; slant?: number }
 
-export function recut<L extends Pick<Lids, 'edge'>>( lids: L, { long = 1, open = 1, slant = 0 }: Cut ): L {
+/** How far over and under its ball's middle an eye may open, in the ball's radius: beyond that one sees past the ball into the head. */
+const OPEN = 0.88;
 
-	const rise = Math.tan( slant * Math.PI / 180 );
-	return { ...lids, edge: lids.edge.map( ( { at, top, bottom } ) => ( { at: at * long, top: top * open + at * long * rise, bottom: bottom * open + at * long * rise } ) ) };
+export function recut<L extends Pick<Lids, 'at' | 'ball' | 'edge' | 'up'>>( lids: L, { long = 1, open = 1, slant = 0 }: Cut ): L {
+
+	const rise = Math.tan( slant * Math.PI / 180 ), edge = lids.edge.map( ( { at, top, bottom } ) => ( { at: at * long, top: top * open + at * long * rise, bottom: bottom * open + at * long * rise } ) );
+	// ( an eye that opens far more to one side of its corners than to the other: the ball sits in the middle of the opening, as far as it has to )
+	const most = OPEN * lids.ball, top = Math.max( ...edge.map( ( e ) => e.top ) ), bottom = Math.min( ...edge.map( ( e ) => e.bottom ) ), middle = ( top + bottom ) / 2, by = top > most ? Math.max( 0, Math.min( top - most, middle ) ) : bottom < - most ? Math.min( 0, Math.max( bottom + most, middle ) ) : 0, less = Math.min( 1, most / Math.max( top - by, by - bottom ) );
+	return { ...lids, at: add( lids.at, lids.up ?? [ 0, 1, 0 ], by ), edge: edge.map( ( e ) => ( { at: e.at, top: ( e.top - by ) * less, bottom: ( e.bottom - by ) * less } ) ) };
 
 }
 

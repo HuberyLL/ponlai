@@ -106,10 +106,12 @@ export async function mixedOf( folder, { mix, grow = {}, neck, nose, feet, paws 
 
 	}
 
-	// --- how far its neck and its head are turned from how those animals bore them, at every point
+	// --- how far its neck, its head and its legs are turned from how those animals bore them, at every point
 	const pitch = ( [ , y, z ], [ , v, w ] ) => Math.atan2( v - y, w - z ), borne = ( r, from, to ) => { const of = Object.entries( told( r, mix )[ 0 ] ), all = of.reduce( ( s, [ , v ] ) => s + v, 0 ); return of.reduce( ( s, [ k, v ] ) => s + v / all * pitch( from( shapes[ k ].joints ), to( shapes[ k ].joints ) ), 0 ); };
 	const rise = neck === undefined ? 0 : neck * Math.PI / 180 - borne( 'neck', ( j ) => j.nape[ 0 ], ( j ) => j.nape.at( - 1 ) ), dip = nose === undefined ? 0 : - nose * Math.PI / 180 - borne( 'head', ( j ) => j.nape.at( - 1 ), ( j ) => j.nose ), bears = { neck1: 0.3 * rise, neck2: 0.6 * rise, neck3: 0.9 * rise, neck4: rise + 0.15 * ( dip - rise ), head: dip, jaw: dip, ear: dip }, raised = new Float64Array( n );
-	if ( rise || dip ) S.names.forEach( ( b, k ) => { const by = bears[ b.replace( /\.[LR]$/, '' ) ]; if ( by ) for ( let i = 0; i < n; i ++ ) raised[ i ] += by * S.each[ k ][ i ]; } );
+	// ( a leg that steps far out on the animals it is of is set under the body again, its paw as flat as it was: how far the wrist lies ahead of the shoulder and the hock of the hip, degrees, on those that stand )
+	for ( const [ leg, top, end, upper, lower, least, most ] of [ [ 'fore', 'shoulder', 'wrist', 'humerus', 'radius', - 20, - 7 ], [ 'hind', 'hip', 'hock', 'femur', 'tibia', - 29, 3 ] ] ) { const of = Object.entries( told( leg, mix )[ 0 ] ), ahead = of.reduce( ( s, [ k, v ] ) => { const { joints: { [ top ]: a, [ end ]: b } } = shapes[ k ]; return s + v * Math.atan2( b[ 2 ] - a[ 2 ], a[ 1 ] - b[ 1 ] ); }, 0 ) / of.reduce( ( s, [ , v ] ) => s + v, 0 ) * 180 / Math.PI; bears[ upper ] = bears[ lower ] = ( Math.max( least, Math.min( most, ahead ) ) - ahead ) * Math.PI / 180; }
+	if ( Object.values( bears ).some( Boolean ) ) S.names.forEach( ( b, k ) => { const by = bears[ b.replace( /\.[LR]$/, '' ) ]; if ( by ) for ( let i = 0; i < n; i ++ ) raised[ i ] += by * S.each[ k ][ i ]; } );
 
 	// --- the triangles, mixed, and the skin put together from them
 	const { a, b, w } = edgesOf( S.P, I ), E = a.length, find = new Map(), goal = new Float64Array( E * 3 ), many = new Uint8Array( E ), Q = new Float64Array( m * 4 ), L = new Float64Array( m * 9 ), most = new Float64Array( m ).fill( MOST );
@@ -226,8 +228,27 @@ export async function mixedOf( folder, { mix, grow = {}, neck, nose, feet, paws 
 		// ( and by the skin next to it, for what lies outside where none of those ways leads )
 		for ( let turn = 0; turn < 3; turn ++ ) { const h = outside.nearest( ...q ), [ a, b, c ] = [ 0, 1, 2 ].map( ( k ) => at( P, shut[ h.t * 3 + k ] ) ); if ( h.t >= m ) break; const n = unit( cross( sub( b, a ), sub( c, a ) ) ), on = [ 0, 1, 2 ].map( ( k ) => a[ k ] * h.of[ 0 ] + b[ k ] * h.of[ 1 ] + c[ k ] * h.of[ 2 ] ), out = dot( sub( q, on ), n ); if ( out < - 0.8 * least ) break; on.forEach( ( v, k ) => { q[ k ] = v - least * n[ k ]; } ); }
 		return q; };
+	// ( where a lip is thin under a nostril, being laid further in brings it out there, and in a short head it stands up into the eyeball: whatever is still outside, or so close under the skin that what lies between two such points would cross a nostril, or in the eye, goes towards the middle of the mouth, as far as it has to )
+	const seam = [ ...S.ridges.upperLip, ...S.ridges.lowerLip ].map( ( i ) => at( P, i ) ), front = Math.max( ...seam.map( ( v ) => v[ 2 ] ) ) - 6;
+	const out = ( q ) => { const deep = 1.15 * eye.ball - size( sub( [ Math.abs( q[ 0 ] ), q[ 1 ], q[ 2 ] ], eye.at ) ), h = outside.nearest( ...q ); if ( deep > 0 ) return deep; if ( h.t >= m || h.far > 8 ) return - Infinity; const [ a, b, c ] = [ 0, 1, 2 ].map( ( k ) => at( P, shut[ h.t * 3 + k ] ) ); return dot( sub( q, a.map( ( v, k ) => v * h.of[ 0 ] + b[ k ] * h.of[ 1 ] + c[ k ] * h.of[ 2 ] ) ), unit( cross( sub( b, a ), sub( c, a ) ) ) ); };
+	const middleOf = ( q ) => { const z = Math.min( q[ 2 ], front ), near = seam.toSorted( ( a, b ) => Math.abs( a[ 2 ] - z ) - Math.abs( b[ 2 ] - z ) ).slice( 0, 4 ); return [ Math.min( q[ 0 ], 0.5 ), near.reduce( ( v, p ) => v + p[ 1 ] / 4, 0 ), z ]; };
+	const kept = ( q, least ) => { if ( q[ 0 ] < 0.5 || out( q ) <= - least ) return q; const to = middleOf( q ); let best = q, far = out( q ); for ( let k = 1; k <= 16; k ++ ) { const p = add( times( q, 1 - k / 16 ), to, k / 16 ), o = out( p ); if ( o <= - least ) return p; if ( o < far ) { best = p; far = o; } } return best; };
+	/** Neither may what lies between two of them come out, as where one went to the left of a nostril and the next to its right: both ends of such an edge go on towards the middle. Only for those that may (`own`). */
+	const drawnIn = ( Q, tri, own ) => {
+
+		const all = edgesOf( Q, tri ); let some = Array.from( { length: all.a.length }, ( _, e ) => e ).filter( ( e ) => own( all.a[ e ] ) && own( all.b[ e ] ) );
+		for ( let turn = 0; turn < 12 && some.length; turn ++ ) {
+
+			const go = new Set( some.flatMap( ( e ) => { const p = at( Q, all.a[ e ] ), q = at( Q, all.b[ e ] ); return size( sub( p, q ) ) > 1.5 && [ 0.25, 0.5, 0.75 ].some( ( k ) => out( add( times( p, 1 - k ), q, k ) ) > - 0.4 ) ? [ all.a[ e ], all.b[ e ] ] : []; } ) );
+			for ( const i of go ) { const q = at( Q, i ); Q.set( add( times( q, 0.72 ), middleOf( q ), 0.28 ), i * 3 ); }
+			some = some.filter( ( e ) => go.has( all.a[ e ] ) || go.has( all.b[ e ] ) );
+
+		}
+
+	};
 	// ( a cheek is a finger thick )
-	for ( let i = 0; i < n; i ++ ) if ( S.inside[ i ] ) { const deep = Math.min( 5, 0.35 * rimAway[ i ] ); if ( deep < 0.2 ) continue; const p = tucked( at( P, i ), deep ); P.set( S.middle[ i ] ? [ 0, p[ 1 ], p[ 2 ] ] : p, i * 3 ); }
+	for ( let i = 0; i < n; i ++ ) if ( S.inside[ i ] ) { const deep = Math.min( 5, 0.35 * rimAway[ i ] ); if ( deep < 0.2 ) continue; const p = kept( tucked( at( P, i ), deep ), 0.7 * deep ); P.set( S.middle[ i ] ? [ 0, p[ 1 ], p[ 2 ] ] : p, i * 3 ); }
+	{ const deep = rimAway.map( ( v ) => Math.min( 5, 0.35 * v ) ); drawnIn( P, I, ( i ) => S.inside[ i ] && deep[ i ] > 1 ); }
 	const bones = fourLegged( joints, TAIL ), file = join( folder, SHARED.file ), some = Object.values( stands ).some( ( s ) => ! s.hoof );
 	/** What its mouth holds and the claws that it stands on, on the bones of these `names`. */
 	const mouth = ( names ) => {
@@ -236,7 +257,7 @@ export async function mixedOf( folder, { mix, grow = {}, neck, nose, feet, paws 
 		const bend = [ by.filter( ( i ) => jaw[ i ] < 0.5 ), by.filter( ( i ) => jaw[ i ] >= 0.5 ) ].map( ( ids ) => { const few = apart( S.P, ids, 240 ), both = ( P ) => few.flatMap( ( i ) => S.middle[ i ] ? [ at( P, i ) ] : [ at( P, i ), mirror( at( P, i ) ) ] ); return bent( both( S.P ), both( P ) ); } );
 		const gone = ( v, l ) => { const p = l <= 0 ? bend[ 0 ]( v ) : l >= 1 ? bend[ 1 ]( v ) : add( times( bend[ 0 ]( v ), 1 - l ), bend[ 1 ]( v ), l ); return Math.abs( v[ 0 ] ) < 1e-3 ? [ v[ 0 ], p[ 1 ], p[ 2 ] ] : p; };
 		return {
-			linings: m.linings.map( ( l ) => { const Q = l.P.slice(); for ( let i = 0; i < Q.length / 3; i ++ ) { const v = at( l.P, i ), p = tucked( gone( v, l.weights[ i * wide + low ] ), 1.6 ); Q.set( Math.abs( v[ 0 ] ) < 1e-3 ? [ v[ 0 ], p[ 1 ], p[ 2 ] ] : p, i * 3 ); } return { ...l, P: Q }; } ),
+			linings: m.linings.map( ( l ) => { const Q = l.P.slice(); for ( let i = 0; i < Q.length / 3; i ++ ) { const v = at( l.P, i ), p = kept( tucked( gone( v, l.weights[ i * wide + low ] ), 1.6 ), 1.6 ); Q.set( Math.abs( v[ 0 ] ) < 1e-3 ? [ v[ 0 ], p[ 1 ], p[ 2 ] ] : p, i * 3 ); } drawnIn( Q, l.I, () => true ); return { ...l, P: Q }; } ),
 			teeth: teeth ?? some ? m.teeth.map( ( t ) => ( { ...t, position: byPiece( t, ( v ) => gone( v, Number( t.bone[ 0 ] === low ) ), ( p ) => WAYS.every( ( w ) => ( behind( p, w ) ?? 1 ) > 0.4 ), ( p ) => sub( tucked( p, 2 ), p ) ) } ) ) : [],
 		};
 
