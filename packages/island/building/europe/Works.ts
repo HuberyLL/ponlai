@@ -99,7 +99,7 @@ export const EUROPE_WORK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_W
 	cobbledstreet: ( build, _numbers, seed ) => cobbled( build.structure( { age: 0.4, damp: 0.25, coarse: 1.8 }, seed ), [ [ - 0.4, 3.2 ], [ 0.1, 0.2 ], [ - 1.6, - 3 ] ], { wide: 2.6 } ),
 	cobbledstreetturned: ( build, _numbers, seed ) => cobbled( build.structure( { age: 0.6, damp: 0.4, coarse: 1.8 }, seed + 6 ), [ [ - 3.4, 0.9 ], [ - 0.9, - 0.4 ], [ 1.2, - 0.1 ], [ 3.2, - 1.2 ] ], { wide: 1.9, gutter: 0.26 } ),
 	// ---- whole buildings, as coarse as one sees them from across the road
-	wealdenhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'weald', () => wealden(), { coarse: 5 } ),
+	wealdenhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'weald', () => wealden(), { coarse: 6 } ),
 	cruckcottage: ( build, numbers, seed ) => piece( build, numbers, seed, 'thatch', () => cruckHouse(), { coarse: 5 } ),
 	dovehouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => dovecote(), { coarse: 4.5 } ),
 	millonpost: ( build, numbers, seed ) => piece( build, numbers, seed, 'mill', () => postMill(), { coarse: 5 } ),

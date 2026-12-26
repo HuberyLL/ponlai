@@ -46,8 +46,8 @@ const boards = ( name: string, thick: number, broad: number, level = false, fini
 /** Cleft boards a hand broad hung on a wall like the shingles of a roof. */
 const SHINGLES: Lines = { as: 'lines', name: 'wall shingle', timber: { ...oak( 0.013, 0.108 ), wood: 'roofOak', end: 'roofOakEnd' }, thick: 0.03, shows: 0.111, most: 0.24, lap: 0.07, step: 0.013, bond: 0.5, older: 0.2, variants: 10 };
 const clad = ( front: Skin, back: Skin = front ): Cladding => ( { as: 'skins', front, back } );
-/** Tar, put on every few years. */
-const TARRED: Stone = { ...EUROPE_METALS.cresset.grate, surface: 'lacquer', skin: { ...EUROPE_METALS.cresset.grate.skin, beds: [ [ 0.022, 0.02, 0.019 ], [ 0.03, 0.027, 0.025 ], [ 0.017, 0.016, 0.0155 ] ] } };
+/** Oak under tar, put on every few years. */
+const TARRED: Partial<CoatedTimber> = { wood: 'char', end: 'charEnd' };
 /** A wall under a coat of lime: washed with an ochre, with a red earth, or white. */
 const limed = ( masonry: Masonry, coat: Coat ): Masonry => ( { ...masonry, bands: masonry.bands.map( ( b ) => ( { ...b, coat } ) ) } );
 const [ OCHRE, , WHITE ] = EUROPE_WALLS.render.coats;
@@ -122,7 +122,7 @@ export const EUROPE_LISTS = {
 	/** boards that stand between sills and plates, tarred shingles */
 	stave: list( { other: clad( boards( 'stave', 0.055, 0.28 ) ), gable: clad( SHINGLES ), body: clad( SHINGLES, boards( 'stave', 0.055, 0.28 ) ), turret: clad( boards( 'turret board', 0.025, 0.12 ) ), foot: rubble }, { other: SHINGLED }, { posts: { ...COMMON.posts, mast: oak( 0.3, 0.3 ), dragon: DRAGON, cross: WOODEN_CROSS } } ),
 	/** a body of tarred boards over a round house washed white */
-	mill: list( { other: clad( boards( 'weather board', 0.024, 0.2, true, { coat: TARRED } ), boards( 'inner board', 0.022, 0.24 ) ), foot: limed( brick, WHITE ), chimney: brick }, { other: { cover: { ...COVERS.shingle, piece: COVERS.shingle.piece } } } ),
+	mill: list( { other: clad( boards( 'weather board', 0.024, 0.2, true, TARRED ), boards( 'inner board', 0.022, 0.24 ) ), foot: limed( brick, WHITE ), chimney: brick }, { other: { cover: { ...COVERS.shingle, piece: COVERS.shingle.piece } } } ),
 	/** a road over a river */
 	bridge: list( { other: { ...PLAIN_ASHLAR } }, { other: PAVED, cap: SPIRED } ),
 } as const satisfies Readonly<Record<string, EuropeKit>>;
