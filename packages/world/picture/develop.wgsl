@@ -22,8 +22,8 @@ fn film( light: vec3f ) -> vec3f {
 	c = curve( c );
 	// ( a little more contrast and colour than the curve alone gives )
 	let grey = dot( c, vec3f( 0.2126, 0.7152, 0.0722 ) );
-	c = pow( c, vec3f( 1.22 ) );
-	c = grey + 1.28 * ( c - grey );
+	c = pow( c, vec3f( 1.16 ) );
+	c = grey + 1.16 * ( c - grey );
 	return clamp( out * c, vec3f( 0 ), vec3f( 1 ) );
 
 }

@@ -40,7 +40,7 @@ export class Air {
 
 		}
 		run( 'fromHere', sky, { through, many } );
-		kit.compute( 'around', frame + air + around ).run( pass, { frame: of, smoothly, through, sky, around: this.around }, 1 );
+		kit.compute( 'around', frame + air + around ).run( pass, { frame: of, smoothly, through, sky, dome: none, around: this.around }, 1 );
 		pass.end();
 
 	}

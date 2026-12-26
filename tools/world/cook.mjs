@@ -8,8 +8,15 @@
 import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { growGround, layered, linearAt, makers, nearby, partsFor, recipes, settingOf, solidAt, spanAt, streamsIn } from '../../packages/terrain/index.ts';
-import { ACROSS, BEFORE, bedAt, cellOf, HEM, MAP, piecesOf, riversNear, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/data.ts';
+import { linearAt } from '../../packages/terrain/kernel/chart.ts';
+import { growGround, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
+import { nearby, solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
+import { layered } from '../../packages/terrain/kernel/maths.ts';
+import { makers } from '../../packages/terrain/makers.ts';
+import { streamsIn } from '../../packages/terrain/processes/water.ts';
+import * as recipes from '../../packages/terrain/recipes/index.ts';
+import { ACROSS, BEFORE, cellOf, HEM, MAP, sideOf, STEPS, TALL, TOP, VERTEX, writeTile } from '../../packages/world/land/format.ts';
+import { bedAt, piecesOf, riversNear } from '../../packages/world/land/rivers.ts';
 import { growArea, share } from '../terrain/grow.mjs';
 import { meshTile } from '../terrain/mesh.mjs';
 
@@ -225,7 +232,7 @@ if ( isMainThread ) {
 	for ( const t of tiles ) if ( t.level === TOP ) for ( const u of tiles ) if ( u.level === JOB && u.i >> 1 === t.i && u.j >> 1 === t.j ) t.error = Math.max( t.error, u.error * 1.05 );
 	const list = Float64Array.from( tiles.flatMap( writeTile ) );
 	writeFileSync( `${ out }tiles.list`, new Uint8Array( list.buffer ) );
-	writeFileSync( `${ out }rivers.bin`, new Uint8Array( Float32Array.from( pieces ).buffer ) );
+	writeFileSync( `${ out }rivers.bin`, new Uint8Array( pieces.buffer ) );
 	writeFileSync( `${ out }maps.bin`, Buffer.concat( Object.values( maps ).map( ( m ) => Buffer.from( m.buffer ) ) ) );
 	writeFileSync( `${ out }world.json`, JSON.stringify( { name, size: recipe.size, sea: recipe.laws.sea, low: Math.min( ...tiles.filter( ( t ) => t.level === TOP ).map( ( t ) => t.low ) ), high: Math.max( ...tiles.filter( ( t ) => t.level === TOP ).map( ( t ) => t.high ) ), tiles: tiles.length }, null, '\t' ) );
 	console.log( at(), `${ tiles.length } tiles, ${ ( where / 1e6 ).toFixed( 0 ) } MB, ${ pieces.length / 8 } pieces of river` );

@@ -3,7 +3,8 @@
 //
 // A job is app/open/Boot.ts's `Job` as JSON, with a name: { "name": "bay", "x": 0, "z": 1500, "over": 1.7, "turn": 0,
 // "lift": 0, "hour": 9, "width": 1920, "height": 1080 }. The pictures go to artifacts/world/out/<name>.png, and what each
-// answered is printed. It starts its own server and takes the GPU lock.
+// answered is printed. { "name": "trees", "peek": "far colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
+// It starts its own server and takes the GPU lock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
@@ -13,7 +14,7 @@ import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( '=' ) ) );
 if ( given.help !== undefined || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 8 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 9 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
@@ -34,7 +35,7 @@ try {
 	await page.waitForFunction( () => window.__WORLD__?.ready, null, { timeout: 90000 } );
 	for ( const job of jobs ) {
 
-		const t0 = Date.now(), { png, ...told } = await page.evaluate( ( j ) => window.__WORLD__.shoot( j ), job ), file = path.join( out, `${ job.name }.png` );
+		const t0 = Date.now(), { png, ...told } = await page.evaluate( ( j ) => j.peek ? window.__WORLD__.peek( j.peek, j.layer, j.level ) : window.__WORLD__.shoot( j ), job ), file = path.join( out, `${ job.name }.png` );
 		mkdirSync( path.dirname( file ), { recursive: true } );
 		writeFileSync( file, Buffer.from( png, 'base64' ) );
 		console.log( job.name, JSON.stringify( told ), `${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );

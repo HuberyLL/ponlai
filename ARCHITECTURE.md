@@ -43,8 +43,9 @@ The two halves meet in five places only:
 The code has four layers, lowest first. The first three are packages, each a folder under
 `packages/`; the fourth, the app layer, is `app/`. A file's folder is its layer. A layer imports
 only from itself and the layers below it (rule 10), and imports a package only through that
-package's entry points (rule 11). A second package, the terrain generator, stands in the lowest
-layer beside the render pipeline.
+package's entry points (rule 11). Two packages stand beside these: the terrain generator in the
+lowest layer beside the render pipeline, and the open world beside the island, which it knows
+nothing of.
 
 - **The render pipeline** (`packages/render/`) holds what any open-air scene needs, and nothing
   specific to this island. It owns the environment (the sky, the day cycle, the weather and the
@@ -59,8 +60,12 @@ layer beside the render pipeline.
   area. A recipe is data: the rock, the laws (which way is down, whether what has no hold falls,
   how high the sea stands) and what happened there, from the large and slow to the small and quick.
   It is plain TypeScript without three.js, and it and the render pipeline do not import each other.
-  It is a trial: nothing uses it yet but its tools (`tools/terrain/`), and a test scene that shows
-  what they grew.
+  Its tools (`tools/terrain/`), a test scene that shows what they grew, and the open world use it.
+- **The open world** (`packages/world/`) draws a world of many kilometres that was made ahead
+  (`tools/world/`): its ground cut into tiles of six sizes, what grows and lies on it, its rivers
+  and how the swell reaches its coast. The page `world.html` (`app/open/`) walks and flies through
+  it. It has a frame of its own on WebGPU, without three.js, and takes the detail system from the
+  render pipeline. A cooked world is never in git: `tools/world/` makes it into `artifacts/world/`.
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land
@@ -192,6 +197,11 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/util/` | Deterministic noise, and work split into small steps. |
 | `packages/terrain/` | The terrain generator's processes, rocks and recipes, and the list of them by name. |
 | `packages/terrain/kernel/` | What works out a recipe in an area. It names no landform, no process and no rock. |
+| `packages/world/` | The open world: its frame, from the choice of its tiles to the finished picture. |
+| `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
+| `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
+| `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers; the sky, the clouds and the haze. |
+| `packages/world/light/`, `packages/world/picture/` | How the light is put together, and how a picture is steadied, metered and developed. |
 | `packages/island/` | The island's stages, entry points and its part of the quality tiers. |
 | `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), what stands on the land and the list of its resources, the world generated from the land in chunks, and its kinds. |
 | `packages/island/things/` | The things that stand on the island and the stone outcrops, a folder each, the arrangements of several things, and the lists that place and draw them in order. |
@@ -212,7 +222,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/terrain/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
+| `tools/render/`, `tools/terrain/`, `tools/world/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
 | `tools/characters/` | The islanders' clips, rebuilt from motion-capture takes in Blender, and their comparison with the takes. |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |

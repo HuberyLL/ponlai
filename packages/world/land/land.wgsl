@@ -14,6 +14,6 @@ struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f }
 @fragment fn fs( i: Out ) -> Kept {
 
 	let s = groundAt( i.at, normalize( i.faces ), i.what, dpdx( i.at ), dpdy( i.at ), distance( i.at, frame.eye.xyz ) );
-	return Kept( vec4f( sqrt( s.colour ), s.rough ), vec4f( flat8( s.faces ), s.open, 0 ) );
+	return Kept( vec4f( sqrt( s.colour ), s.rough ), vec4f( flat8( s.faces ), s.open, toldOf( s.through, 1 ) ) );
 
 }

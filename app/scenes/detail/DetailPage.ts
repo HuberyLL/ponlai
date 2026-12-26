@@ -3,17 +3,18 @@
 // `scenes.html?scene=detail&place=<address>` reads built things from a small file server outside the repository and
 // waits; a tool then asks `window.__DETAIL__` for pictures, which go back to the same server as raw bytes.
 import { WebGPURenderer } from 'three/webgpu';
-import { BUFFER, Depths, Detail, Kit, Picks, TEXTURE, gpuDevice, idTarget, type Device, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Motion, type Room, type Seen, type Standing } from '../../../packages/render/detail/index.ts';
+import { BUFFER, Depths, Detail, Kit, Picks, TEXTURE, gpuDevice, idTarget, SKIN, skinOf, SKINS, STRAYS, type Device, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Motion, type Room, type Seen, type SkinNumbers, type Standing } from '../../../packages/render/detail/index.ts';
 import type { Packed } from '../../../packages/render/detail/data.ts';
 import { Clock } from './Clock.ts';
 import { Lights, type Lit, SUNLIGHT, SUNWARD, add, cross, dot, fromRows, unit, type Vec } from './Lights.ts';
 import ask from '../../../packages/render/detail/ask.wgsl?raw';
 import format from '../../../packages/render/detail/format.wgsl?raw';
+import paint from '../../../packages/render/detail/paint.wgsl?raw';
 import spread from '../../../packages/render/detail/spread.wgsl?raw';
+import blowing from '../../../packages/render/detail/wind.wgsl?raw';
 import develop from './develop.wgsl?raw';
 import knows from './scene.wgsl?raw';
 import shade from './shade.wgsl?raw';
-import blowing from './wind.wgsl?raw';
 
 export interface Job {
 	thing: string;
@@ -45,19 +46,13 @@ export interface Job {
 	/** how long each kind of pass takes, in so many frames that take all anew, once the picture is taken */
 	clock?: number;
 }
-interface Surface { kind: string; ages?: Vec[]; through?: Vec; share?: number; gloss?: number; matt?: number; shine?: number; pale?: number; relief: number; mottle?: number; vein?: Vec; clear?: number; grain?: number; /** which of the pictures is its own; by default they lie as the materials do */ sheet?: number }
-interface ThingFile { name: string; node: number; ball: [ number, number, number, number ]; finest: number; height: number; /** how high the even ground round it lies */ level?: number; materials: { name: string; sheet: boolean; surface: Surface }[]; sheets: number; side: number }
+interface ThingFile { name: string; node: number; ball: [ number, number, number, number ]; finest: number; height: number; /** how high the even ground round it lies */ level?: number; materials: { name: string; sheet: boolean; surface: SkinNumbers }[]; sheets: number; side: number }
 
 declare global {
 
 	interface Window { __DETAIL__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<Record<string, unknown>> } }
 
 }
-
-/** the most materials a thing has here (shade.wgsl) */
-/** how far the wind takes anything at strength 1 (wind.wgsl), metres */
-const STRAYS = 0.27;
-const SKINS = 128;
 
 // eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
 const now = () => performance.now();
@@ -116,16 +111,8 @@ export async function startDetail( address: string ): Promise<void> {
 			at += bytes;
 
 		}
-		const skins = new Float32Array( SKINS * 36 );
-		file.materials.forEach( ( { surface: s }, k ) => {
-
-			const o = k * 36, w = [ s.kind === 'sheet' ? 1 : s.kind === 'rind' ? 2 : 3, s.relief, s.mottle ?? 0, s.sheet ?? k, s.pale ?? 1, s.share ?? 0 ];
-			w.forEach( ( v, i ) => skins.set( [ ...( s.ages?.[ i ] ?? [ 0, 0, 0 ] ), v ], o + i * 4 ) );
-			skins.set( [ ...( s.through ?? [ 0, 0, 0 ] ), s.clear ?? 0.5 ], o + 24 );
-			skins.set( [ ...( s.vein ?? [ 1, 1, 1 ] ), 0 ], o + 28 );
-			skins.set( [ s.gloss ?? 0.5, s.matt ?? s.gloss ?? 0.5, s.shine ?? 0.5, s.grain ?? 0 ], o + 32 );
-
-		} );
+		const skins = new Float32Array( SKINS * SKIN );
+		file.materials.forEach( ( { surface }, k ) => skins.set( skinOf( surface, k ), k * SKIN ) );
 		return { file, detail: new Detail( kit, packed, motion ), sheets, skins: kit.uniform( 'skins', skins ) };
 
 	}
@@ -151,7 +138,7 @@ export async function startDetail( address: string ): Promise<void> {
 	}
 	let target: ReturnType<typeof idTarget> & { width: number; height: number; light: GpuBuffer; bytes: GpuBuffer; depths: Map<Side, Depths> } | null = null;
 	const scene = kit.buffer( 'scene', 208, BUFFER.UNIFORM | BUFFER.COPY_DST ), how = kit.buffer( 'how', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
-	const shading = kit.compute( 'shade', format + blowing + ask + spread + knows + shade ), developing = kit.compute( 'develop', develop );
+	const shading = kit.compute( 'shade', format + blowing + ask + spread + paint + knows + shade ), developing = kit.compute( 'develop', develop );
 
 	async function shoot( job: Job ): Promise<Record<string, unknown>> {
 

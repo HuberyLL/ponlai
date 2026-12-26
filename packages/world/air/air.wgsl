@@ -37,7 +37,8 @@ fn phaseDust( c: f32 ) -> f32 {
 /** how far it is from a height, looking up so much ( the cosine ), to a sphere; less than nothing where it is not met */
 fn toSphere( r: f32, mu: f32, sphere: f32 ) -> f32 {
 
-	let d = r * r * ( mu * mu - 1 ) + sphere * sphere;
+	// ( written so that a few metres still count among thousands of kilometres )
+	let d = r * r * mu * mu + ( sphere - r ) * ( sphere + r );
 	if ( d < 0 ) { return -1; }
 	let near = -r * mu - sqrt( d );
 	let far = -r * mu + sqrt( d );
@@ -49,8 +50,8 @@ fn toSphere( r: f32, mu: f32, sphere: f32 ) -> f32 {
 fn throughAt( r: f32, mu: f32 ) -> vec2f {
 
 	let h = sqrt( EDGE * EDGE - GROUND * GROUND );
-	let rho = sqrt( max( 0.0, r * r - GROUND * GROUND ) );
-	let d = max( 0.0, -r * mu + sqrt( max( 0.0, r * r * ( mu * mu - 1 ) + EDGE * EDGE ) ) );
+	let rho = sqrt( max( 0.0, ( r - GROUND ) * ( r + GROUND ) ) );
+	let d = max( 0.0, -r * mu + sqrt( max( 0.0, r * r * mu * mu + ( EDGE - r ) * ( EDGE + r ) ) ) );
 	return vec2f( ( d - EDGE + r ) / ( rho + h - EDGE + r ), rho / h );
 
 }
@@ -67,7 +68,7 @@ fn throughFrom( uv: vec2f ) -> vec2f {
 // the table of the sky as it is seen from the eye: around from the sun, and up with more room at the horizon
 fn skyAt( way: vec3f, sun: vec3f, r: f32 ) -> vec2f {
 
-	let level = -acos( clamp( sqrt( max( 0.0, r * r - GROUND * GROUND ) ) / r, 0.0, 1.0 ) );      // the horizon lies so far under the eye's level
+	let level = -acos( clamp( sqrt( max( 0.0, ( r - GROUND ) * ( r + GROUND ) ) ) / r, 0.0, 1.0 ) );      // the horizon lies so far under the eye's level
 	let up = asin( clamp( way.y, -1.0, 1.0 ) ) - level;
 	let part = select( 1.5707963 + level, 1.5707963 - level, up > 0 );
 	let v = 0.5 + 0.5 * sign( up ) * sqrt( clamp( abs( up ) / part, 0.0, 1.0 ) );
@@ -79,7 +80,7 @@ fn skyAt( way: vec3f, sun: vec3f, r: f32 ) -> vec2f {
 }
 fn skyFrom( uv: vec2f, sun: vec3f, r: f32 ) -> vec3f {
 
-	let level = -acos( clamp( sqrt( max( 0.0, r * r - GROUND * GROUND ) ) / r, 0.0, 1.0 ) );
+	let level = -acos( clamp( sqrt( max( 0.0, ( r - GROUND ) * ( r + GROUND ) ) ) / r, 0.0, 1.0 ) );
 	let c = 2 * uv.y - 1;
 	let up = level + sign( c ) * c * c * select( 1.5707963 + level, 1.5707963 - level, c > 0 );
 	let turn = uv.x * uv.x * 3.14159265;

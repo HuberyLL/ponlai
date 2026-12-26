@@ -139,6 +139,13 @@ export class Tiles {
 
 	}
 
+	/** Names the tiles that are drawn within so far of a place, seen from above: another name, other ground. */
+	within( x: number, z: number, half: number ): string {
+
+		return this.shown.filter( ( g ) => g.x < x + half && g.x + g.side > x - half && g.z < z + half && g.z + g.side > z - half ).map( ( g ) => g.tile.at ).join();
+
+	}
+
 	/** how many tiles are still on their way */
 	get missing(): number {
 

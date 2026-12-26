@@ -2,7 +2,6 @@
 //
 // The generator says where water runs and how much. How wide and deep a river is follows from that alone:
 // its width goes with the root of the ground it drains, and it is about a tenth as deep ( Leopold and Maddock 1953 ).
-import type { Stretch } from '../../terrain/index.ts';
 
 /** the ground whose water makes a stream that one sees as one, m² */
 export const RIVER = 5e5;
@@ -16,10 +15,14 @@ const PIECES = 8;
 export const widthOf = ( flow: number ): number => WIDE * Math.sqrt( flow / 1e6 );
 export const depthOf = ( flow: number ): number => 0.3 + DEEP * widthOf( flow );
 
+type Place = readonly number[];
+/** A stretch of a river as the terrain generator tells it ( packages/terrain/processes/water.ts ): a curve from a past q to b, joined to p where there is one, and the ground whose water runs in it, m². */
+interface Stretch { p: Place | null; a: Place; q: Place; b: Place; flow: number }
+
 /** Straight pieces of rivers, eight numbers each: from x, water level, z, half the width, to the same. */
 export const PIECE = 8;
 
-export function piecesOf( stretches: readonly Stretch[], sea: number ): Float64Array {
+export function piecesOf( stretches: readonly Stretch[], sea: number ): Float32Array {
 
 	const out: number[] = [];
 	for ( const { p, a, q, b, flow } of stretches ) {
@@ -37,7 +40,7 @@ export function piecesOf( stretches: readonly Stretch[], sea: number ): Float64A
 		}
 
 	}
-	return Float64Array.from( out );
+	return Float32Array.from( out );
 
 }
 
@@ -45,7 +48,7 @@ export function piecesOf( stretches: readonly Stretch[], sea: number ): Float64A
 export interface Near { far: number; half: number; level: number }
 
 /** A quick way to ask for the nearest river, for the pieces round one stretch of ground. */
-export function riversNear( pieces: Float64Array, x0: number, z0: number, x1: number, z1: number, reach: number ): ( x: number, z: number, out: Near ) => void {
+export function riversNear( pieces: Float32Array, x0: number, z0: number, x1: number, z1: number, reach: number ): ( x: number, z: number, out: Near ) => void {
 
 	const CELL = 16, w = Math.ceil( ( x1 - x0 ) / CELL ), h = Math.ceil( ( z1 - z0 ) / CELL ), lists: number[][] = Array.from( { length: w * h }, () => [] );
 	for ( let o = 0; o < pieces.length; o += PIECE ) {

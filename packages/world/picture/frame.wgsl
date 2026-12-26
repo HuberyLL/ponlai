@@ -27,8 +27,8 @@ fn placeOf( f: ptr<uniform, Frame>, uv: vec2f, depth: f32 ) -> vec3f {
 /** the way a pixel looks */
 fn wayOf( f: ptr<uniform, Frame>, uv: vec2f ) -> vec3f {
 
-	let p = ( *f ).fromClip * vec4f( uv.x * 2 - 1, 1 - uv.y * 2, 1, 1 );
-	return normalize( p.xyz / p.w - ( *f ).eye.xyz );
+	// ( as a place without end, not as one just before the eye less the eye itself: that is lost among kilometres )
+	return normalize( ( ( *f ).fromClip * vec4f( uv.x * 2 - 1, 1 - uv.y * 2, 0, 1 ) ).xyz );
 
 }
 
@@ -58,3 +58,8 @@ fn hash1( p: vec2u ) -> f32 {
 }
 /** evenly spread noise over the picture, another one each time ( Jimenez 2014 ) */
 fn woven( pixel: vec2f, turn: f32 ) -> f32 { return fract( 52.9829189 * fract( dot( pixel + 5.588238 * ( turn % 64 ), vec2f( 0.06711056, 0.00583715 ) ) ) ); }
+
+/** How much light comes through a surface and how far the ways that are gathered in it agree, in one number, and back. */
+fn toldOf( through: f32, agree: f32 ) -> f32 { return 2 * round( clamp( agree, 0, 1 ) * 15 ) + 0.98 * clamp( through, 0, 1 ); }
+fn throughOf( told: f32 ) -> f32 { return ( told - 2 * floor( told / 2 ) ) / 0.98; }
+fn agreeOf( told: f32 ) -> f32 { return floor( told / 2 ) / 15; }

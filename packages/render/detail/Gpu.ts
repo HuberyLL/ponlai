@@ -23,7 +23,7 @@ export interface RenderPass {
 export interface Encoder {
 	beginComputePass( descriptor?: object ): ComputePass; beginRenderPass( descriptor: object ): RenderPass; finish(): object;
 	copyBufferToBuffer( from: GpuBuffer, fromOffset: number, to: GpuBuffer, toOffset: number, size: number ): void;
-	copyTextureToBuffer( from: object, to: object, size: number[] ): void; clearBuffer( buffer: GpuBuffer, offset?: number, size?: number ): void;
+	copyTextureToBuffer( from: object, to: object, size: number[] ): void; copyTextureToTexture( from: object, to: object, size: number[] ): void; clearBuffer( buffer: GpuBuffer, offset?: number, size?: number ): void;
 }
 export interface Device {
 	readonly queue: { submit( commands: object[] ): void; writeBuffer( buffer: GpuBuffer, offset: number, data: ArrayBufferView | ArrayBuffer, dataOffset?: number, size?: number ): void; writeTexture( to: object, data: ArrayBufferView, layout: object, size: number[] ): void; onSubmittedWorkDone(): Promise<void> };
@@ -46,10 +46,20 @@ export type Bindings = Readonly<Record<string, Resource>>;
 interface Declared { group: number; binding: number; space: string; name: string; type: string }
 const DECLARATION = /@group\(\s*(\d+)\s*\)\s*@binding\(\s*(\d+)\s*\)\s*var(?:<([^>]*)>)?\s+(\w+)\s*:\s*([^;]+);/g;
 
-function declared( code: string ): Declared[] {
+/** What a shader's entries read and write: its declarations, but for those that nothing on the way from an entry names, so that a file may hold several entries. */
+function declared( code: string, entries: readonly string[] ): Declared[] {
 
-	const bare = code.replace( /\/\/[^\n]*/g, '' );
-	return [ ...bare.matchAll( DECLARATION ) ].map( ( [ , group, binding, space, name, type ] ) => ( { group: Number( group ), binding: Number( binding ), space: ( space ?? '' ).replace( /\s/g, '' ), name, type: type.trim() } ) );
+	const bare = code.replace( /\/\*[\s\S]*?\*\//g, '' ).replace( /\/\/[^\n]*/g, '' );
+	const all = [ ...bare.matchAll( DECLARATION ) ].map( ( [ , group, binding, space, name, type ] ) => ( { group: Number( group ), binding: Number( binding ), space: ( space ?? '' ).replace( /\s/g, '' ), name, type: type.trim() } ) );
+	const bodies = new Map( bare.replace( DECLARATION, '' ).split( /(?=\bfn\s+\w+\s*\()/ ).slice( 1 ).map( ( text ) => [ text.match( /^fn\s+(\w+)/ )![ 1 ], text ] ) ), reached = new Set<string>(), used = new Set<string>(), next = [ ...entries ];
+	for ( let name = next.pop(); name !== undefined; name = next.pop() ) {
+
+		if ( reached.has( name ) ) continue;
+		reached.add( name );
+		for ( const [ word ] of bodies.get( name )?.matchAll( /\b[A-Za-z_]\w*\b/g ) ?? [] ) { used.add( word ); if ( bodies.has( word ) ) next.push( word ); }
+
+	}
+	return all.filter( ( d ) => used.has( d.name ) );
 
 }
 
@@ -87,17 +97,17 @@ class Step {
 	private readonly stages: number;
 	private readonly build: ( layout: object ) => Pipeline;
 
-	constructor( device: Device, label: string, code: string, stages: number, build: ( layout: object ) => Pipeline ) {
+	constructor( device: Device, label: string, code: string, entries: readonly string[], stages: number, build: ( layout: object ) => Pipeline ) {
 
 		this.device = device;
 		this.label = label;
 		this.stages = stages;
 		this.build = build;
-		this.declared = declared( code );
+		this.declared = declared( code, entries );
 
 	}
 
-	/** Sets the pipeline and the bindings; the pipeline is built on its first use, from what is bound. */
+	/** Sets the pipeline and the bindings, of which it takes those it names; the pipeline is built on its first use, from what is bound. */
 	set( pass: ComputePass | RenderPass, bindings: Bindings ): void {
 
 		const { device, label } = this, groups = Math.max( - 1, ...this.declared.map( ( d ) => d.group ) ) + 1;
@@ -216,14 +226,14 @@ export class Kit {
 	compute( label: string, code: string, entryPoint = 'main', constants: Record<string, number> = {} ): ComputeStep {
 
 		const { device } = this;
-		return this.once( [ entryPoint, constants ], code, () => new ComputeStep( device, label, code, STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
+		return this.once( [ entryPoint, constants ], code, () => new ComputeStep( device, label, code, [ entryPoint ], STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
 
 	}
 
 	render( label: string, code: string, state: RenderState ): RenderStep {
 
 		const { device } = this;
-		return this.once( state, code, () => new RenderStep( device, label, code, STAGE.vertex | STAGE.fragment, ( layout ) => {
+		return this.once( state, code, () => new RenderStep( device, label, code, [ state.vertex ?? 'vs', ...( state.fragment === null ? [] : [ state.fragment ?? 'fs' ] ) ], STAGE.vertex | STAGE.fragment, ( layout ) => {
 
 			const module = device.createShaderModule( { label, code } );
 			return device.createRenderPipeline( {

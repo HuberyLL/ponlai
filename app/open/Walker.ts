@@ -1,5 +1,5 @@
 // Moves the eye through the open world: on foot, in the air, or from above as a game's camera does.
-import type { Look, Vec, World } from '../../packages/world/index.ts';
+import type { Sight, Vec, OpenWorld } from '../../packages/world/index.ts';
 
 type Way = 'walk' | 'fly' | 'above';
 /** how high the eye is over the ground on foot, and how near the ground it may ever come, metres */
@@ -20,9 +20,9 @@ export class Walker {
 	private readonly pace: Vec = [ 0, 0, 0 ];
 	private readonly held = new Set<string>();
 	private last = 0;
-	private readonly world: World;
+	private readonly world: OpenWorld;
 
-	constructor( canvas: HTMLCanvasElement, world: World, query: URLSearchParams ) {
+	constructor( canvas: HTMLCanvasElement, world: OpenWorld, query: URLSearchParams ) {
 
 		const n = ( name: string, or: number ): number => Number( query.get( name ) ?? or );
 		this.world = world;
@@ -65,7 +65,7 @@ export class Walker {
 	}
 
 	/** Moves on to the second `now`, and says where the eye is. */
-	step( now: number, look: Look ): void {
+	step( now: number, look: Sight ): void {
 
 		const dt = Math.min( 0.1, now - this.last ), { held, eye, pace, on } = this, key = ( a: string, b: string ): number => ( held.has( a ) ? 1 : 0 ) - ( held.has( b ) ? 1 : 0 );
 		this.last = now;
@@ -106,7 +106,7 @@ export class Walker {
 
 	}
 
-	says( look: Look, missing: number ): string {
+	says( look: Sight, missing: number ): string {
 
 		return `1 walk   2 fly   3 from above      WASD move   drag to look   shift faster   E/Q up/down   [ ] hour   wheel distance\n${ this.way }   ${ look.eye.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) }   ${ Math.floor( look.hour ) }:${ String( Math.floor( look.hour % 1 * 60 ) ).padStart( 2, '0' ) }${ missing ? `   loading ${ missing }` : '' }`;
 

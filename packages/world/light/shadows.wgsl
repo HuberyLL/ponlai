@@ -1,7 +1,8 @@
-// needs: frame.wgsl
+// needs: frame.wgsl, overcast.wgsl
 // How much of the sun's face is seen from a place. The nearer to the sun has the larger depth.
 @group( 0 ) @binding( 10 ) var sunMaps: texture_depth_2d_array;
 @group( 0 ) @binding( 11 ) var against: sampler_comparison;
+@group( 0 ) @binding( 21 ) var overcast: texture_2d<f32>;                // what the clouds leave of it
 
 /** which of the squares a place is in, the finest first; SQUARES where in none */
 fn squareOf( at: vec3f ) -> u32 {
@@ -16,8 +17,11 @@ fn squareOf( at: vec3f ) -> u32 {
 
 }
 
+fn underClouds( at: vec3f ) -> f32 { return textureSampleLevel( overcast, smoothly, shadeAt( at ), 0 ).x; }
+
 /** one look, for the air */
-fn sunThere( at: vec3f, first: u32 ) -> f32 {
+fn sunThere( at: vec3f, first: u32 ) -> f32 { return sunPast( at, first ) * underClouds( at ); }
+fn sunPast( at: vec3f, first: u32 ) -> f32 {
 
 	for ( var k = first; k < SQUARES; k ++ ) {
 
@@ -37,7 +41,8 @@ fn spiral( k: f32, n: f32, turn: f32 ) -> vec2f {
 }
 
 /** With an edge as soft as the sun is wide: first how far off what shades it is, then how much of it is in the way ( Fernando 2005 ). */
-fn sunAt( at: vec3f, n: vec3f, turn: f32 ) -> f32 {
+fn sunAt( at: vec3f, n: vec3f, turn: f32 ) -> f32 { return sunByLand( at, n, turn ) * underClouds( at ); }
+fn sunByLand( at: vec3f, n: vec3f, turn: f32 ) -> f32 {
 
 	let k = squareOf( at );
 	if ( k == SQUARES ) { return 1; }
