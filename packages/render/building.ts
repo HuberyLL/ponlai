@@ -6,7 +6,7 @@
 // move while no building of these stands in the world.
 export { growBent, growLeaned } from './building/Bend.ts';
 export { type Block, growBlock } from './building/Block.ts';
-export { type Bearing, Build, type Structure, seedOf } from './building/Build.ts';
+export { type Asked, type Bearing, Build, type Fate, type Line as PieceLine, type Structure, seedOf } from './building/Build.ts';
 export { type Bundle, growBundle } from './building/Bundle.ts';
 export { type Cane, growCane, sheafOf } from './building/Cane.ts';
 export { type Cloth, hangCloth } from './building/Cloth.ts';
@@ -39,6 +39,7 @@ export { type Ceiling, coffered } from './building/plan/Ceilings.ts';
 export { type Corbel, crenelled, lengthOf, machicolated, onOutline } from './building/plan/Corbels.ts';
 export { type Hole, type Outline, type Stretch, type WallFace, alongRun, battled, cornersOf, courseOf, endOf, facesOf, headAt, headsOf, joined, longOf, outlinesAt, roundRun, slabsOf } from './building/plan/Courses.ts';
 export { type Face as WallSide, facesOfWalls, straightened } from './building/plan/Faces.ts';
+export { Aging, type Decay, shortened } from './building/plan/Decay.ts';
 export { type Front as Facade, type Opening, after, gridded, parted } from './building/plan/Front.ts';
 export { moved } from './building/plan/Moved.ts';
 export { raftersOf } from './building/plan/Rafters.ts';

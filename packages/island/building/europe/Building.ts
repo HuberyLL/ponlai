@@ -1,7 +1,8 @@
 // A building of medieval Europe: a skeleton and a list of what it is made of. Nothing here knows what kind of
 // building it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under
 // that name what is taken for it; `other` stands for what it does not name.
-import { type Bearing, type Build, type Carved, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, straightened } from '../../../render/building.ts';
+import { type Bearing, type Build, type Carved, type Decay, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, shortened, straightened } from '../../../render/building.ts';
+import { type Sort, aged } from '../Aged.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { type CoatedTimber, X, Y, carved, from, jog, timber } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
@@ -12,6 +13,7 @@ import { type VaultKit, vaulted } from '../Vaults.ts';
 import { type Cladding, walled } from '../Walled.ts';
 import { type RoofKit, covered } from './Coverings.ts';
 import { type FrameKit, beamed, framedUp, posted } from './Frames.ts';
+import { EUROPE_WOODS } from './Woods.ts';
 import { type OpeningKit, opened } from './Openings.ts';
 
 /** What is said for each name: `other` for those that are not in it, `null` for nothing at all. */
@@ -86,24 +88,25 @@ function outToOut( w: Wall, walls: readonly Wall[] ): Wall {
 
 }
 
-/** Lays a building. Each sort of thing is a structure of its own, and a building's `seed` leaves it room for 64 of them. */
-export function housed( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: EuropeKit ): void {
+/** Lays a building. Each sort of thing is a structure of its own, and a building's `seed` leaves it room for 64 of them. `decay`: what time has done to it since. */
+export function housed( build: Build, bearing: Bearing, seed: number, whole: Skeleton, kit: EuropeKit, decay?: Decay ): void {
 
 	let k = 0;
-	const next = () => build.structure( bearing, seed * 64 + k ++ ), { walls, copings, openings, roofs, posts, bars, floors, flights, rails, vaults, bands, corbels, covers, windings } = kit;
-	for ( const [ one, all ] of sorted( house.walls, ( w ) => named( walls, w.of, w.as ) ) ) wallsOf( next(), all, one );
-	for ( const [ one, all ] of sorted( house.walls.filter( ( w ) => w.as === 'free' || w.as === 'parapet' ), ( w ) => named( copings, w.of, w.as ) ) ) coped( next(), 'coping', one, all.map( ( w ) => outToOut( w, house.walls ) ) );
-	for ( const [ one, all ] of sorted( house.openings, ( o ) => named( openings, o.of && `${ o.of } ${ o.as }`, o.as ) ) ) { const s = next(); for ( const o of all ) opened( s, o, one ); }
-	for ( const [ one, all ] of sorted( house.corbels, ( c ) => named( corbels, c.of ) ) ) { const s = next(); for ( const c of all ) corbelled( s, c.of, one, c.places ); }
-	for ( const [ one, all ] of sorted( house.bands, ( b ) => named( bands, b.of ) ) ) { const s = next(); for ( const { of, on, at, inside } of all ) banded( s, of, one, on, at, { sides: inside ? [ - 1, 1, 0 ] : [ - 1, 0 ] } ); }
-	if ( house.slopes.length ) { const one = named( covers, 'slope' ); if ( one ) weathered( next(), 'cover', one, house.slopes ); }
-	for ( const [ one, all ] of sorted( house.posts, ( p ) => named( posts, p.of ) ) ) { const s = next(); if ( isStanding( one ) ) for ( const p of all ) raised( s, p, one ); else posted( s, all, one ); }
-	for ( const [ one, all ] of sorted( house.bars, ( b ) => named( bars, b.of, b.as ) ) ) beamed( next(), all, one );
-	for ( const [ one, all ] of sorted( house.floors, ( f ) => named( floors, f.of, f.as ) ) ) { const s = next(); for ( const f of all ) floored( s, f, one ); }
-	for ( const [ one, all ] of sorted( house.flights, ( f ) => named( flights, f.of ) ) ) { const s = next(); for ( const f of all ) stepped( s, f, one ); }
-	for ( const [ one, all ] of sorted( house.rails, ( r ) => named( rails, r.of, r.as ) ) ) { const s = next(); for ( const r of all ) railed( s, r, one ); }
-	for ( const [ one, all ] of sorted( house.vaults, ( v ) => named( vaults, v.of, v.as ) ) ) { const s = next(), { seen = 'inside', ...stones } = one; for ( const v of all ) vaulted( s, v, stones, seen ); }
-	for ( const [ one, all ] of sorted( house.windings, () => named( windings, 'winding' ) ) ) { const s = next(); for ( const w of all ) wound( s, 'winder', one, w ); }
-	for ( const [ one, all ] of sorted( house.roofs, ( r ) => named( roofs, r.of ) ) ) { const s = next(); for ( const r of all ) covered( s, r, one ); }
+	const old = decay && aged( whole, decay, seed ), house = decay?.crooked ? { ...whole, bars: shortened( whole.bars, 2.2 ) } : whole, next = ( sort: Sort ) => build.structure( old ? old.bearing( bearing, sort ) : bearing, seed * 64 + k ++ ), { walls, copings, openings, roofs, posts, bars, floors, flights, rails, vaults, bands, corbels, covers, windings } = kit;
+	for ( const [ one, all ] of sorted( house.walls, ( w ) => named( walls, w.of, w.as ) ) ) wallsOf( next( 'walls' ), all, one );
+	for ( const [ one, all ] of sorted( house.walls.filter( ( w ) => w.as === 'free' || w.as === 'parapet' ), ( w ) => named( copings, w.of, w.as ) ) ) coped( next( 'copings' ), 'coping', one, all.map( ( w ) => outToOut( w, house.walls ) ) );
+	for ( const [ one, all ] of sorted( house.openings, ( o ) => named( openings, o.of && `${ o.of } ${ o.as }`, o.as ) ) ) { const s = next( 'openings' ); for ( const o of all ) opened( s, o, one ); }
+	for ( const [ one, all ] of sorted( house.corbels, ( c ) => named( corbels, c.of ) ) ) { const s = next( 'corbels' ); for ( const c of all ) corbelled( s, c.of, one, c.places ); }
+	for ( const [ one, all ] of sorted( house.bands, ( b ) => named( bands, b.of ) ) ) { const s = next( 'bands' ); for ( const { of, on, at, inside } of all ) banded( s, of, one, on, at, { sides: inside ? [ - 1, 1, 0 ] : [ - 1, 0 ] } ); }
+	if ( house.slopes.length ) { const one = named( covers, 'slope' ); if ( one ) weathered( next( 'slopes' ), 'cover', one, house.slopes ); }
+	for ( const [ one, all ] of sorted( house.posts, ( p ) => named( posts, p.of ) ) ) { const s = next( 'posts' ); if ( isStanding( one ) ) for ( const p of all ) raised( s, p, one ); else posted( s, all, one ); }
+	for ( const [ one, all ] of sorted( house.bars, ( b ) => named( bars, b.of, b.as ) ) ) beamed( next( 'bars' ), all, one );
+	for ( const [ one, all ] of sorted( house.floors, ( f ) => named( floors, f.of, f.as ) ) ) { const s = next( 'floors' ); for ( const f of all ) floored( s, f, one ); }
+	for ( const [ one, all ] of sorted( house.flights, ( f ) => named( flights, f.of ) ) ) { const s = next( 'flights' ); for ( const f of all ) stepped( s, f, one ); }
+	for ( const [ one, all ] of sorted( house.rails, ( r ) => named( rails, r.of, r.as ) ) ) { const s = next( 'rails' ); for ( const r of all ) railed( s, r, one ); }
+	for ( const [ one, all ] of sorted( house.vaults, ( v ) => named( vaults, v.of, v.as ) ) ) { const s = next( 'vaults' ), { seen = 'inside', ...stones } = one; for ( const v of all ) vaulted( s, v, stones, seen ); }
+	for ( const [ one, all ] of sorted( house.windings, () => named( windings, 'winding' ) ) ) { const s = next( 'windings' ); for ( const w of all ) wound( s, 'winder', one, w ); }
+	for ( const [ one, all ] of sorted( house.roofs, ( r ) => named( roofs, r.of ) ) ) { const s = next( 'roofs' ); for ( const r of all ) covered( s, r, one ); }
+	old?.settled( build, bearing, seed * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] } );
 
 }
