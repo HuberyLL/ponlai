@@ -29,7 +29,7 @@ export function templeHill( { stages, piers, lean, stair: { wide, run, rise }, g
 				// (each between two walls that climb with it)
 				flights.push( flight( 'stair wall', [ e * land / 2, h, z + 0.4 + wide + side / 2 ], [ e, 0 ], reach, 0, side, rise, { ramp: true, over: 1 } ), flight( 'stair wall', [ e * ( wide + side ) / 2, h, z + land - 0.6 ], [ 0, 1 ], run, 0, side, rise, { ramp: true, over: 1 } ) );
 				// (a tower fills the corner between two of them)
-				grounds.push( mass( 'bastion', oblong( Math.min( e * land / 2, e * ( land / 2 + 7.2 ) ), Math.max( e * land / 2, e * ( land / 2 + 7.2 ) ), z + 0.4 + wide + side, z + 0.4 + wide + side + 7.2 ), 0, 0.62 * h, 0.05 * h ) );
+				grounds.push( mass( 'bastion', oblong( Math.min( e * land / 2, e * ( land / 2 + 7.2 ) ), Math.max( e * land / 2, e * ( land / 2 + 7.2 ) ), z + 0.4 + wide + side, z + 0.4 + wide + side + 7.2 ), 0, 0.86 * h, 0.07 * h ) );
 
 			}
 			grounds.push( mass( 'landing', oblong( - land / 2, land / 2, z - 0.5, z + land - 0.6 ), 0, h ) );

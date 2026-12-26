@@ -30,13 +30,13 @@ export const ANCIENT_WHOLES = {
 	reedhouse: { list: 'reed', plan: () => reedHouse( { arches: 11, bay: 1.5, wide: 5.2, high: 5, thick: [ 0.75, 0.42 ], posts: 6.4 } ) },
 	// ---- the Maya, their neighbours and the Inca
 	// Tikal: the first temple, about 740. 47 m high on 30 by 34, nine tiers, one stair, a comb on its roof.
-	steeptemple: { list: 'forest', plan: () => steepTemple( { base: [ 34, 30 ], tiers: { count: 9, high: 3.35, lean: 0.82, out: 0.42 }, apron: [ 0.58, 0.28 ], stair: { wide: 9.6, out: 3.2, rise: 0.36 }, temple: [ 12.4, 8.2, 3.4 ], door: [ 2.6, 2.7 ], roof: 2.4, comb: [ 10.4, 8.4 ] } ) },
+	steeptemple: { list: 'forest', plan: () => steepTemple( { base: [ 34, 30 ], tiers: { count: 9, high: 3.35, lean: 0.82, out: 0.42 }, apron: [ 0.58, 0.28 ], stair: { wide: 9.6, out: 3.2, rise: 0.36 }, temple: [ 12.4, 8.2, 3.4 ], door: [ 2.6, 2.7 ], roof: 2.4, comb: [ 11.4, 10.6 ] } ) },
 	// Chichen Itza: the pyramid with four stairs, about 1000. A side of 55.3 m, 24 m to its top and a temple of six on it.
 	fourstairs: { list: 'forest', plan: () => fourStairs( { base: 55.3, tiers: { count: 9, high: 2.67, lean: 0.62, out: 1.3 }, panels: [ 5, 0.16 ], round: 2.6, stair: { wide: 7.4, cheek: 0.8, out: 5, rise: 0.264 }, temple: [ 13.4, 11.2, 6 ], door: [ 5.4, 2.7 ], heads: 1.25 } ) },
 	// Uxmal: the long house of the governors, about 900. Three parts, 97 m, a wall without ornament below and a mosaic above.
 	mosaicfront: { list: 'mosaic', plan: () => mosaicFront( { blocks: [ [ 17.5, 2 ], [ 54, 7 ], [ 17.5, 2 ] ], passage: 3.6, deep: 12, low: 3.5, high: 3.6, door: [ 1.9, 2.75 ], fret: 2.5, mask: 1.5, platform: [ 6, 9, 20 ] } ) },
 	// Teotihuacan: a platform on the great street, about 500. A slope and a framed panel over it, four times.
-	panelplatform: { list: 'plastered', plan: () => panelPlatform( { base: [ 26, 23 ], tiers: 4, slope: [ 0.95, 0.52 ], panel: [ 1.6, 0.24, 0.3, 0.22 ], out: 1.5, stair: { wide: 6.4, cheek: 0.95, out: 2.4, rise: 0.29 } } ) },
+	panelplatform: { list: 'plastered', plan: () => panelPlatform( { base: [ 26, 23 ], tiers: 4, slope: [ 0.74, 0.44 ], panel: [ 1.86, 0.24, 0.32, 0.22 ], out: 1.5, stair: { wide: 6.4, cheek: 0.95, out: 2.4, rise: 0.29 } } ) },
 	// Machu Picchu: houses with niches on their terraces, about 1450.
 	nichehouse: { list: 'mountain', plan: () => terraceVillage( { hill: { wide: 34, steps: 5, high: 2.7, deep: 9.4 }, houses: [ [ { wide: 10.4, deep: 6.6, high: 3.3, thick: 0.82, pitch: 56, doors: [ 1, 1.12, 0.92, 2.05 ], niches: [ 5, 0.5, 0.42, 0.72, 1.15 ], open: true }, - 8, 2 ], [ { wide: 11.6, deep: 6.4, high: 3.3, thick: 0.82, pitch: 56, doors: [ 2, 1.12, 0.92, 2.05 ], niches: [ 6, 0.5, 0.42, 0.72, 1.15 ] }, 6.4, 3 ] ] } ) },
 	// Sacsayhuaman: the three walls over Cuzco, about 1450. Up to 6 m high, their largest stone 8.5 m, twenty-two teeth; four of these.
