@@ -3,11 +3,11 @@
 // skin ( Skins.ts ), and what two faces of stone share at a corner is told to both.
 import { type Aging, type Carved, type Flight, type Ground, type MassFace, type Spot, type Structure, type Vec, type Wall, facesOfLeaning, facesOfMass, growCarved, heightOver, insetRing, ringAt, seedOf } from '../../render/building.ts';
 import type { Fitted, Hewn, Quoin } from './Fitted.ts';
-import { Y, carved, jog, seenBy } from './Laying.ts';
+import { Y, carved, from, jog, seenBy } from './Laying.ts';
 import { type Pictured, picturedOn } from './Pictures.ts';
 import { type Rough, roughStone } from './Rubble.ts';
 import { type Lay, fieldLaid } from './desert/Fields.ts';
-import { type Flat, type Skin, skinned } from './Skins.ts';
+import { type Flat, type Skin, type Spread, skinned } from './Skins.ts';
 
 /** A face covered with repeats of flat pieces in a bed ( render/building/Inlay.ts ): bricks too many to lay one by one. */
 export interface Inlaid extends Lay { as: 'inlaid'; name: string }
@@ -28,7 +28,15 @@ export interface BlockStair { as: 'blocks'; step: Cover; side?: Cover | null; sl
 
 const tidy = ( v: number ) => Math.round( v * 100 ) / 100;
 export const isStone = ( skin: Cover ): skin is Fitted | Hewn => skin.as === 'fitted' || skin.as === 'hewn';
-const covered = ( s: Structure, flat: Flat, skin: Cover ): void => { if ( skin.as === 'inlaid' ) fieldLaid( s, skin.name, skin, flat, flat.area, [ 0, 0 ] ); else if ( skin.as === 'pictured' ) picturedOn( s, flat, skin ); else skinned( s, flat, skin ); };
+/** A coat on a face with slanting edges, as one slab with its outline: a sheet's net would leave teeth along them. Each keeps a little behind the next one round a corner. */
+function slabbed( s: Structure, { at, along, up, out, area }: Flat, { name, look, cell }: Spread ): void {
+
+	const ring = insetRing( area.corners as [ number, number ][], 0.01 ), thick = 0.24, [ x, y ] = [ 0, 1 ].map( ( k ) => { const all = ring.map( ( p ) => p[ k ] ); return ( Math.min( ...all ) + Math.max( ...all ) ) / 2; } ), mm = ( v: number ) => Math.round( v * 1000 ) / 1000;
+	s.place( carved( s, `${ name } slab`, { ...look, form: { kind: 'sawn', straight: true, thick, line: ring.map( ( p ) => [ mm( p[ 0 ] - x ), mm( p[ 1 ] - y ) ] as const ) }, edge: 0.02, wears: 0.1, fine: Math.min( cell, thick / 2.4 / ( s.bearing.coarse ?? 1 ) ) }, 1 ), from( from( from( at, along, x ), up, y ), out, - thick / 2 ), along, up );
+
+}
+const slants = ( { corners, holes }: Flat[ 'area' ] ): boolean => holes.length === 0 && corners.some( ( p, i ) => { const q = corners[ ( i + 1 ) % corners.length ]; return Math.min( Math.abs( p[ 0 ] - q[ 0 ] ), Math.abs( p[ 1 ] - q[ 1 ] ) ) > 0.01; } );
+const covered = ( s: Structure, flat: Flat, skin: Cover ): void => { if ( skin.as === 'spread' && slants( flat.area ) ) slabbed( s, flat, skin ); else if ( skin.as === 'inlaid' ) fieldLaid( s, skin.name, skin, flat, flat.area, [ 0, 0 ] ); else if ( skin.as === 'pictured' ) picturedOn( s, flat, skin ); else skinned( s, flat, skin ); };
 /** Lays one face, whatever it is of its body. */
 function laid( s: Structure, f: MassFace, kit: Pick<MassKit, 'face' | 'top' | 'backs' | 'cheeks' | 'edge'>, corner: ( k: 0 | 1 ) => Quoin | undefined ): void {
 
