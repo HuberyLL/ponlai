@@ -45,7 +45,7 @@ export interface Copies { instances: GpuBuffer; draws: { mesh: number; first: nu
 export interface Beside { copies: Copies; round: { at: Vec; far: number }[] }
 
 const { blocks: BLOCKS, releases: RELEASES, stirs: STIRS, places: PLACES, clouds: CLOUDS } = ROOM_FOR, STRIDE = 256, UNEVEN = 64, CAST = 1024;
-const FINE: Fine = { chips: 96, loose: 6144, parcels: 144, cells: 80 };
+const FINE: Fine = { chips: 96, loose: 6144, parcels: 144, cells: 80, hides: 7.5e-5 };
 
 interface Cells { along: readonly number[]; thick: GpuTexture; lit: GpuTexture; lamps: GpuTexture; glows: GpuTexture }
 const textures = ( { thick, lit, lamps, glows }: Cells ) => [ thick, lit, lamps, glows ];

@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl
 // How bright the mist is round each probe: the mean of the light that comes there from everywhere, and
 // how much of the sun it sees.
 
@@ -9,7 +9,7 @@
 
 @compute @workgroup_size( 4, 4, 4 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
-	let here = id + vec3u( 0, 0, which.x * PROBES.z );
+	let here = mistAt( which.x, id );
 	textureStore( mistGlow, here, vec4f( textureLoad( probes, probeTexel( which.x, ALL, 0, id ), 0 ).rgb * 0.282095, textureLoad( sunMist, here, 0 ).x ) );
 
 }

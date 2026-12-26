@@ -16,7 +16,7 @@ interface PlaceSkin { kind: 'sheet' | 'rind' | 'soil' | 'stone'; gloss: number; 
 type Pictures = { size: number; layers: number };
 /** `glow`: the light each of its corners gives of itself, three numbers each; `of`: whose light that is; `lights`: the same as a few small lights;
  * `seen`: what the eye sees of a plant's own light, with what its parts turn back of one another's */
-interface PlaceMesh { name: string; material: number; big: boolean; position: Slice; normal: Slice; index: Slice; points: Slice; box: number[]; area: number; glow?: Slice; seen?: Slice; /** a flame's own look, corner by corner, over what it sends */ burns?: Slice; of?: Glowing; lights?: PlaceGlow[]; /** two half floats and four bytes a corner, for its skin */ uv?: Slice; tone?: Slice }
+interface PlaceMesh { name: string; material: number; big: boolean; position: Slice; normal: Slice; index: Slice; points: Slice; /** so closely are these strewn that they serve cells of this size, metres (Volume.ts `Strewn`); a tenth by default */ finest?: number; box: number[]; area: number; glow?: Slice; seen?: Slice; /** a flame's own look, corner by corner, over what it sends */ burns?: Slice; of?: Glowing; lights?: PlaceGlow[]; /** two half floats and four bytes a corner, for its skin */ uv?: Slice; tone?: Slice }
 type PlaceGlow = Omit<Glow, 'kind' | 'copy' | 'parts'> & { parts?: PlaceGlow[] };
 /** What glows as a carpet over the ground, all its many things together: its small lights as they lie. */
 interface PlaceCarpet { of: Glowing; lights: PlaceGlow[] }
@@ -29,7 +29,10 @@ interface PlaceFire { places: [ ...at: Vec, share: number ][]; light: Vec; top: 
 /** What gives light of its own. */
 export type Glowing = 'fire' | 'torches' | 'plants' | 'water';
 export interface PlaceView { eye: Vec; target: Vec; fov: number }
-export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** meshes for what flies about, a metre across, by the name of their shape (packages/render/effects/) */ shapes?: Record<string, number[]>; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures; /** where water stands after rain: pools.bin beside it */ pools?: Pools; /** how many leaves near the cameras let drops fall from their tips: where these rest is in tips.bin, with their kinds */ tips?: number; /** single leaves that fall (Leaffall.ts): the meshes of their shapes */ falling?: number[]; /** what moves when it is told to (Movers.ts), part by part: a mesh, and where its copies lie in it */ moving?: Record<string, { mesh: number; at: Slice }[]> }
+export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** meshes for what flies about, a metre across, by the name of their shape (packages/render/effects/) */ shapes?: Record<string, number[]>; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures; /** where water stands after rain: pools.bin beside it */ pools?: Pools; /** how many leaves near the cameras let drops fall from their tips: where these rest is in tips.bin, with their kinds */ tips?: number; /** single leaves that fall (Leaffall.ts): the meshes of their shapes */ falling?: number[]; /** the heights of all the land, where it goes on past the ground's first mesh: an even square of them, row by row along z, from its corner on */ land?: { corner: number; gap: number; across: number; heights: Slice }; /** what moves when it is told to (Movers.ts), part by part: a mesh, and where its copies lie in it */ moving?: Record<string, { mesh: number; at: Slice }[]> }
+
+/** Heights where lines along x and along z cross, the same lines both ways: `high` tells that of the i-th along x and the j-th along z. */
+interface Net { lines: number[]; high: ( i: number, j: number ) => number }
 
 export interface DrawList { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[]; triangles: number }
 
@@ -38,8 +41,11 @@ const ROW = 48;
 const MOST = 2 ** 28;
 // (common.wgsl's kinds)
 const LEAF = 1, HIGH = 2, METAL = 4, THICK = 8, GROUND = 16, SMALL = 32, FIRM = 64, GLOWS_ALL_OVER = 128, IN_A_CARPET = 65536;
-/** How many of the ground's heights the wind knows, each way (wind.wgsl). */
-const ACROSS = 120;
+/** How many of the ground's heights the wind knows, each way (wind.wgsl); over a wide land so far apart, metres, and round another place once one has gone so far. */
+const ACROSS = 120, NEXT = 2, FURTHER = 24;
+
+/** The things of a group are looked through by squares of the land, so wide, metres. */
+const SQUARE = 12;
 
 /** The most materials flame.wgsl knows. */
 const FLAMES = 256;
@@ -92,8 +98,10 @@ export class Place implements Stuff<DrawList> {
 	/** how the flames are torn about now (flame.wgsl) */
 	readonly dance: GpuBuffer;
 	private readonly air: GpuBuffer;
-	/** the ground's heights, an even square of them */
-	private readonly ground: { corner: number; gap: number; heights: number[] };
+	/** the ground's heights, the finest first */
+	private readonly ground: readonly Net[];
+	/** round where the wind knows them */
+	private about: Vec = [ 0, 0, 0 ];
 	private draught: Draught | null = null;
 	private readonly firstPoint: number[] = [];
 	private state: State = 'gloss';
@@ -110,6 +118,8 @@ export class Place implements Stuff<DrawList> {
 	private readonly numbers: GpuBuffer;
 	private readonly kinds: readonly number[];
 	private readonly spheres: Float32Array[];
+	/** the things of each group in one square of the land after another, and round each square's a sphere */
+	private readonly squares: { order: Uint32Array; square: { first: number; count: number; sphere: readonly [ x: number, y: number, z: number, r: number ] }[] }[];
 	private readonly at: Float32Array[];
 
 	private constructor( private readonly kit: Kit, readonly file: PlaceFile, readonly data: ArrayBuffer, sheets: ArrayBuffer | null, grains: ArrayBuffer | null, pools: ArrayBuffer | null, tips: ArrayBuffer | null ) {
@@ -158,6 +168,7 @@ export class Place implements Stuff<DrawList> {
 			return out;
 
 		} );
+		this.squares = this.spheres.map( inSquares );
 		const strewn: Float32Array[] = [], counted = new Set( file.groups.filter( ( g ) => g.sees !== 'eye' ).flatMap( ( g ) => g.meshes ) );
 		let total = 0;
 		for ( const m of file.meshes ) {
@@ -171,8 +182,9 @@ export class Place implements Stuff<DrawList> {
 		const points = new Float32Array( total * 8 );
 		strewn.forEach( ( s, i, all ) => points.set( s, all.slice( 0, i ).reduce( ( n, a ) => n + a.length, 0 ) ) );
 		this.points = kit.filled( 'place points', points );
-		const { corner, gap, heights } = this.ground = this.heights();
-		this.air = kit.uniform( 'wind', Float32Array.from( [ 1, 0, 0, 0, corner, corner, gap, 0, 0, 0, 0, 0, ...heights ] ) );
+		this.ground = this.nets();
+		const { square, heights } = this.heights( this.about );
+		this.air = kit.uniform( 'wind', Float32Array.from( [ 1, 0, 0, 0, ...square, 0, 0, 0, 0, 0, ...heights ] ) );
 		this.sway = { code: wind, bindings: { wind: this.air } };
 		const side = ( pick: ( ...n: number[] ) => number, from: number ) => [ 0, 1, 2 ].map( ( a ) => pick( ...file.groups.map( ( g ) => g.box[ from + a ] ) ) ) as unknown as Vec;
 		this.bounds = { lo: side( Math.min, 0 ), hi: side( Math.max, 3 ) };
@@ -192,27 +204,53 @@ export class Place implements Stuff<DrawList> {
 
 	}
 
-	/** The ground's heights in an even square: its mesh is a square of points too, close together in the middle and wide apart outward. */
-	private heights(): { corner: number; gap: number; heights: number[] } {
+	/** The heights the file has: its ground's own points, on lines that are the same both ways, close together in the middle and wide apart outward; and past them the land's, where it has more. */
+	private nets(): Net[] {
 
-		const { position: [ offset, count ] } = this.file.meshes.find( ( m ) => m.name === 'ground' )!, p = new Float32Array( this.data, offset, count ), n = Math.round( Math.sqrt( count / 3 ) );
-		const at = ( i: number, j: number ) => p[ ( i * n + j ) * 3 + 1 ], lines = Array.from( { length: n }, ( _, j ) => p[ j * 3 + 2 ] );
-		const corner = lines[ 0 ], gap = ( lines[ n - 1 ] - corner ) / ( ACROSS - 1 );
-		const between = Array.from( { length: ACROSS }, ( _, k ) => {
+		const { file: { meshes, land }, data } = this, { position: [ offset, count ] } = meshes.find( ( m ) => m.name === 'ground' )!, p = new Float32Array( data, offset, count ), n = Math.round( Math.sqrt( count / 3 ) );
+		const own: Net = { lines: Array.from( { length: n }, ( _, j ) => p[ j * 3 + 2 ] ), high: ( i, j ) => p[ ( i * n + j ) * 3 + 1 ] };
+		if ( ! land ) return [ own ];
+		const more = new Float32Array( data, ...land.heights );
+		return [ own, { lines: Array.from( { length: land.across }, ( _, i ) => land.corner + i * land.gap ), high: ( i, j ) => more[ j * land.across + i ] } ];
 
-			const x = corner + k * gap, i = Math.max( 0, Math.min( n - 2, lines.findIndex( ( l ) => l > x ) - 1 ) );
-			return { i, f: Math.min( 1, ( x - lines[ i ] ) / ( lines[ i + 1 ] - lines[ i ] ) ) };
+	}
 
-		} );
-		return { corner, gap, heights: between.flatMap( ( z ) => between.map( ( x ) => ( at( x.i, z.i ) * ( 1 - z.f ) + at( x.i, z.i + 1 ) * z.f ) * ( 1 - x.f ) + ( at( x.i + 1, z.i ) * ( 1 - z.f ) + at( x.i + 1, z.i + 1 ) * z.f ) * x.f ) ) };
+	/** Heights in an even square, for the wind: over all the ground there is, or, where the land goes on past it, round a place. There its rows lie on whole steps of the world, so that a place keeps its height when the square goes on. */
+	private heights( about: Vec ): { square: number[]; heights: number[] } {
+
+		const { lines } = this.ground[ 0 ], wide = this.ground.length > 1, gap = wide ? NEXT : ( lines.at( - 1 )! - lines[ 0 ] ) / ( ACROSS - 1 );
+		const corner = [ about[ 0 ], about[ 2 ] ].map( ( m ) => wide ? ( Math.round( m / gap ) - ACROSS / 2 ) * gap : lines[ 0 ] ), [ xs, zs ] = corner.map( ( c ) => Array.from( { length: ACROSS }, ( _, k ) => c + k * gap ) );
+		return { square: [ ...corner, gap ], heights: zs.flatMap( ( z ) => xs.map( ( x ) => this.groundAt( x, z ) ) ) };
+
+	}
+
+	/** Where one is: over a wide land the wind knows the ground's heights round there. */
+	stand( about: Vec ): void {
+
+		if ( this.ground.length === 1 || Math.hypot( about[ 0 ] - this.about[ 0 ], about[ 2 ] - this.about[ 2 ] ) < FURTHER ) return;
+		const { square, heights } = this.heights( this.about = about );
+		this.kit.device.queue.writeBuffer( this.air, 16, Float32Array.from( square ) );
+		this.kit.device.queue.writeBuffer( this.air, 48, Float32Array.from( heights ) );
 
 	}
 
 	/** How high the ground is at a place, metres. */
 	groundAt( x: number, z: number ): number {
 
-		const { corner, gap, heights } = this.ground, [ u, v ] = [ x, z ].map( ( p ) => Math.min( Math.max( ( p - corner ) / gap, 0 ), ACROSS - 1.001 ) ), i = Math.floor( u ), j = Math.floor( v ), f = u - i, g = v - j, k = j * ACROSS + i;
-		return ( heights[ k ] * ( 1 - f ) + heights[ k + 1 ] * f ) * ( 1 - g ) + ( heights[ k + ACROSS ] * ( 1 - f ) + heights[ k + ACROSS + 1 ] * f ) * g;
+		const { lines, high } = this.ground.find( ( { lines } ) => [ x, z ].every( ( p ) => p >= lines[ 0 ] && p <= lines.at( - 1 )! ) ) ?? this.ground.at( - 1 )!, [ [ i, f ], [ j, g ] ] = [ x, z ].map( ( p ) => {
+
+			let lo = 0, hi = lines.length - 1;
+			while ( hi - lo > 1 ) {
+
+				const middle = ( lo + hi ) >> 1;
+				if ( lines[ middle ] > p ) hi = middle;
+				else lo = middle;
+
+			}
+			return [ lo, Math.min( 1, Math.max( 0, ( p - lines[ lo ] ) / ( lines[ hi ] - lines[ lo ] ) ) ) ];
+
+		} );
+		return ( high( i, j ) * ( 1 - f ) + high( i + 1, j ) * f ) * ( 1 - g ) + ( high( i, j + 1 ) * ( 1 - f ) + high( i + 1, j + 1 ) * f ) * g;
 
 	}
 
@@ -396,8 +434,8 @@ export class Place implements Stuff<DrawList> {
 
 	get floor(): [ number, number ] {
 
-		const { box } = this.file.meshes.find( ( m ) => m.name === 'ground' )!;
-		return [ box[ 1 ], box[ 4 ] ];
+		const boxes = this.file.meshes.filter( ( m ) => m.name === 'ground' ).map( ( m ) => m.box );
+		return [ Math.min( ...boxes.map( ( b ) => b[ 1 ] ) ), Math.max( ...boxes.map( ( b ) => b[ 4 ] ) ) ];
 
 	}
 
@@ -445,18 +483,19 @@ export class Place implements Stuff<DrawList> {
 		this.file.groups.forEach( ( g, i ) => {
 
 			if ( ! this.stands( g, this.hour ) || ( g.sees ?? sees ) !== sees || ! wanted( g.meshes[ 0 ] ) || ! g.meshes.some( parts ) ) return;
-			const s = this.spheres[ i ], rows: number[] = [];
-			for ( let n = 0; n < s.length / 4; n ++ ) {
+			const s = this.spheres[ i ], { order, square } = this.squares[ i ], rows: number[] = [];
+			for ( const { first, count, sphere: [ x, y, z, r ] } of square ) {
 
-				const x = s[ n * 4 ], y = s[ n * 4 + 1 ], z = s[ n * 4 + 2 ], r = s[ n * 4 + 3 ];
-				let inside = true;
-				for ( const p of planes ) if ( p[ 0 ] * x + p[ 1 ] * y + p[ 2 ] * z + p[ 3 ] < - r ) {
+				// (how far each half space's edge is behind the middle of them all: past none by more than they are wide, all are in)
+				let least = Infinity;
+				for ( const p of planes ) least = Math.min( least, p[ 0 ] * x + p[ 1 ] * y + p[ 2 ] * z + p[ 3 ] );
+				if ( least < - r ) continue;
+				for ( let k = first; k < first + count; k ++ ) {
 
-					inside = false;
-					break;
+					const n = order[ k ];
+					if ( least >= r || planes.every( ( p ) => p[ 0 ] * s[ n * 4 ] + p[ 1 ] * s[ n * 4 + 1 ] + p[ 2 ] * s[ n * 4 + 2 ] + p[ 3 ] >= - s[ n * 4 + 3 ] ) ) rows.push( n );
 
 				}
-				if ( inside ) rows.push( n );
 
 			}
 			if ( rows.length > 0 ) chosen.push( { group: i, rows } );
@@ -485,7 +524,7 @@ export class Place implements Stuff<DrawList> {
 
 		const { meshes } = this.file;
 		// (a water lies as flat as the ground: in cells it too would stop rays that only pass over it)
-		return list.draws.filter( ( { mesh } ) => meshes[ mesh ].of !== 'water' ).map( ( { mesh, first, count } ) => ( { firstPoint: this.firstPoint[ mesh ], points: meshes[ mesh ].points[ 1 ] / 8, firstRow: first, rows: count, material: meshes[ mesh ].material } ) );
+		return list.draws.filter( ( { mesh } ) => meshes[ mesh ].of !== 'water' ).map( ( { mesh, first, count } ) => ( { firstPoint: this.firstPoint[ mesh ], points: meshes[ mesh ].points[ 1 ] / 8, firstRow: first, rows: count, material: meshes[ mesh ].material, finest: meshes[ mesh ].finest ?? 0.1 } ) );
 
 	}
 
@@ -544,6 +583,37 @@ function pictures( kit: Kit, label: string, format: 'rgba8unorm' | 'rg16float', 
 
 	}
 	return texture;
+
+}
+
+/** Puts things in order by the square of the land they stand in; four numbers for each, its middle and how far it reaches from there. */
+function inSquares( spheres: Float32Array ): { order: Uint32Array; square: { first: number; count: number; sphere: readonly [ number, number, number, number ] }[] } {
+
+	const held = new Map<string, number[]>();
+	for ( let n = 0; n < spheres.length / 4; n ++ ) {
+
+		const key = `${ Math.floor( spheres[ n * 4 ] / SQUARE ) } ${ Math.floor( spheres[ n * 4 + 2 ] / SQUARE ) }`, those = held.get( key );
+		if ( those ) those.push( n );
+		else held.set( key, [ n ] );
+
+	}
+	const order = new Uint32Array( spheres.length / 4 );
+	let first = 0;
+	const square = [ ...held.values() ].map( ( those ) => {
+
+		const lo = [ Infinity, Infinity, Infinity ], hi = [ - Infinity, - Infinity, - Infinity ], from = first;
+		for ( const n of those ) for ( let a = 0; a < 3; a ++ ) {
+
+			lo[ a ] = Math.min( lo[ a ], spheres[ n * 4 + a ] - spheres[ n * 4 + 3 ] );
+			hi[ a ] = Math.max( hi[ a ], spheres[ n * 4 + a ] + spheres[ n * 4 + 3 ] );
+
+		}
+		order.set( those, first );
+		first += those.length;
+		return { first: from, count: those.length, sphere: [ ( lo[ 0 ] + hi[ 0 ] ) / 2, ( lo[ 1 ] + hi[ 1 ] ) / 2, ( lo[ 2 ] + hi[ 2 ] ) / 2, Math.hypot( hi[ 0 ] - lo[ 0 ], hi[ 1 ] - lo[ 1 ], hi[ 2 ] - lo[ 2 ] ) / 2 ] as const };
+
+	} );
+	return { order, square };
 
 }
 

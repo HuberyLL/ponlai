@@ -139,13 +139,18 @@ const crownLands: Kind = {
 	],
 };
 
-/** Sand that a strong wind drives over the ground: it hops along in strands as wide as a hand is long, about a metre apart (Baas and Sherman, Formation and Behavior of Aeolian Streamers, 2005). `toward`: with the wind; `places`: where the strands begin; `hard`: 1, for sand springs from sand. */
+/** Air that runs over the ground, by itself, not seen. */
+const gust = shining( { light: [ 0, 0, 0 ] }, { dense: 1.2 } );
+/** Sand that a strong wind drives over the ground: gusts run over it, each as wide as a hand is long, about a metre apart, and what they lift hops along behind them (Baas and Sherman, Formation and Behavior of Aeolian Streamers, 2005). `toward`: with the wind; `hard`: 1, for sand springs from sand. */
 const drifting: Kind = {
-	stirs: [ { wide: 6, rise: 5.5, rough: 0.12, lasts: 0.6, held: true, over: - 9 } ],
-	lets: [
-		{ of: { ...SAND, bounces: 0.62 }, sizes: [ 1e-4, 3.5e-4 ], law: 1, mass: 0.35, places: true, speed: [ 1.5, 3.5 ], opens: 0.1, lasts: Infinity, lives: 2.2 },
-		{ of: SAND, sizes: [ 2e-5, 8e-5 ], mass: 0.0016, places: true, speed: [ 1, 2 ], opens: 0.06, lasts: Infinity, lives: 2.4 },
-	],
+	stirs: [ { wide: 6, rise: 5.5, rough: 0.35, lasts: 0.6, held: true, over: - 9 } ],
+	lets: [ {
+		of: gust, sizes: [ 1.1e-4, 1.1e-4 ], many: 22, from: { wide: 3.3, off: - 5.5 }, lasts: Infinity, lives: 2.8,
+		then: [
+			{ when: 'passes', of: { ...SAND, bounces: 0.66 }, sizes: [ 1e-4, 3.5e-4 ], law: 1, mass: 0.9, from: { wide: 0.06 }, speed: [ 0.6, 2.4 ], opens: 0.3, lives: 1.6, lies: 0 },
+			{ when: 'passes', of: SAND, sizes: [ 2e-5, 8e-5 ], mass: 0.002, from: { wide: 0.07 }, speed: [ 0.3, 1 ], opens: 0.2, lives: 1.6 },
+		],
+	} ],
 };
 
 /** The kui comes down: a beast like an ox with one foot, that brings wind and rain, shines as the sun and the moon do and sounds like thunder (Shanhaijing, Classic of the Great Wilderness, the East). Earth flies, and dust and light run out in a ring. */

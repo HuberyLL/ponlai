@@ -138,10 +138,10 @@ fn lampOpen( i: u32, p: vec3f, g: vec4f, amid: bool, spot: vec2f, shake: vec3f )
 		while ( level < LEVELS - 1 && ( volume.levels[ level ].w < wide || inside( level, q ) < 0 ) ) { level ++; }
 		let size = volume.levels[ level ].w;
 		let cell = ( q - volume.levels[ level ].xyz ) / size;
-		if ( all( cell >= vec3f( 0 ) ) && all( cell < vec3f( CELLS ) ) ) {
+		if ( all( cell >= volume.begins[ level ].xyz ) && all( cell < volume.ends[ level ].xyz ) ) {
 
-			let place = vec3u( cell ) + vec3u( 0, 0, level * CELLS.z );
-			let low = textureLoad( stops, place + vec3u( 0, 0, LEVELS * CELLS.z ), 0 );
+			let place = stopsAt( level, vec3u( cell ) );
+			let low = textureLoad( stops, place + LOW_THINGS, 0 );
 			// (a cell tells of all that is in it, and a thin carpet is spread over its whole height: one that begins
 			// in the carpet counts for nothing)
 			let foot = q.y - fract( cell.y ) * size;

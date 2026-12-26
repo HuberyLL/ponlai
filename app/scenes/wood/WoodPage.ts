@@ -4,7 +4,7 @@
 // repository and waits; a tool then asks `window.__WOOD__.shoot( job )` for pictures, which go back
 // to the same server as raw brightness. Nothing of the old lighting is loaded.
 import { WebGPURenderer } from 'three/webgpu';
-import { BUFFER, Kit, Light, gpuDevice, roundView, sunward, type Device, type Face, type GpuBuffer, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
+import { BUFFER, Kit, Light, gpuDevice, middleOf, sunward, type Device, type Face, type GpuBuffer, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
 import { Airborne, type Drifting, type Open } from './Airborne.ts';
@@ -56,6 +56,8 @@ export interface Clip {
 	name: string;
 	/** the view whose light serves for all of it */
 	view: string;
+	/** the light goes after the camera instead, from where the first picture has it */
+	follow?: boolean;
 	width: number;
 	height: number;
 	state?: State;
@@ -71,8 +73,8 @@ export interface Clip {
 	effects?: Asked[];
 	/** some of the lights, as in `Job` */
 	light?: string;
-	/** the second it is, and the height of the sun and its way, degrees; how far the sky has cleared, 0 to 1; how wet things are, and how thick the mist is, by then */
-	pictures: ( PlaceView & { time: number; sun?: number; way?: number; clears?: number; wet?: number; thick?: number; moves?: Moved[] } )[];
+	/** the second it is, and the height of the sun and its way, degrees; how far the sky has cleared, 0 to 1; how wet things are, and how thick the mist is, by then; `round`: where the light has gone, if not after the camera (what a picture shows must not change with it) */
+	pictures: ( PlaceView & { time: number; round?: Vec; sun?: number; way?: number; clears?: number; wet?: number; thick?: number; moves?: Moved[] } )[];
 	/** the first and the last to be drawn; `before`: how many before them only bring the light there */
 	first?: number;
 	last?: number;
@@ -108,7 +110,9 @@ const now = () => performance.now();
 export async function startWood( address: string ): Promise<void> {
 
 	const status = document.getElementById( 'loading' )!, errors: string[] = [];
-	const renderer = new WebGPURenderer( { antialias: false } );
+	// (the cells of nine levels and the maps of a great moon are more than a device gives unasked: Volume.ts, Moonlight.ts)
+	const { maxBufferSize, maxStorageBufferBindingSize, maxTextureArrayLayers } = ( await ( navigator as unknown as { gpu: { requestAdapter(): Promise<{ limits: Record<string, number> }> } } ).gpu.requestAdapter() ).limits;
+	const renderer = new WebGPURenderer( { antialias: false, requiredLimits: { maxBufferSize, maxStorageBufferBindingSize, maxTextureArrayLayers } } );
 	await renderer.init();
 	const device = gpuDevice<Device>( renderer ), kit = new Kit( device );
 	device.addEventListener( 'uncapturederror', ( event ) => errors.push( event.error.message ) );
@@ -181,15 +185,17 @@ export async function startWood( address: string ): Promise<void> {
 	let held: { key: string; light: Light; middle: Vec } | null = null;
 
 	/** The light round a view; what stands there and where it is seen from decide whether the last one still serves. */
+	const middleFor = ( { eye, target }: Pick<PlaceView, 'eye' | 'target'> ): Vec => middleOf( eye, target, ( x, z ) => place.groundAt( x, z ) );
+
 	function lightFor( { view, sun = 'noon' }: Pick<Job, 'view' | 'sun'> ): Light {
 
 		const { eye, target } = place.file.views[ view ], key = `${ view } ${ place.show( typeof sun === 'string' ? sun : 'day' ) }`;
 		if ( held?.key !== key ) {
 
 			held?.light.destroy();
-			const round = roundView( eye, target );
-			held = { key, light: new Light( kit, place, round ), middle: round.middle };
-			held.light.stand( round.middle );
+			held = { key, light: new Light( kit, place ), middle: middleFor( { eye, target } ) };
+			place.stand( held.middle );
+			held.light.stand( held.middle );
 
 		}
 		return held.light;
@@ -280,21 +286,24 @@ export async function startWood( address: string ): Promise<void> {
 
 	}
 
-	async function play( { name, view, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, effects, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2 }: Clip ): Promise<Record<string, unknown>> {
+	async function play( { name, view, follow = false, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, effects, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2 }: Clip ): Promise<Record<string, unknown>> {
 
-		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ] } ), things = new Things( kit, place, width, height ), shifts = shiftsOf( frames ), { middle } = held!;
-		place.weather.set( weather, middle );
+		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ] } ), things = new Things( kit, place, width, height ), shifts = shiftsOf( frames ), begin = Math.max( 0, first - before );
+		const middleAt = ( i: number ): Vec => follow ? pictures[ i ].round ?? middleFor( pictures[ i ] ) : held!.middle;
+		if ( follow ) light.stand( middleAt( begin ) );
+		place.weather.set( weather, middleAt( begin ) );
 		await lend( effects );
 		const over = overlays( things, adrift, effects, pictures[ 0 ].moves ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ frames, 0, 0, 0 ] ) );
 		errors.length = 0;
 		place.paint( state );
-		const begin = Math.max( 0, first - before );
 		for ( let i = begin; i <= last; i ++ ) {
 
-			const { sun = 0, way = 0, time, clears = 0, wet = weather.wet, thick = mist?.thick, moves, ...seen } = pictures[ i ], air = mist && { ...mist, thick: thick! };
+			const { sun = 0, way = 0, time, clears = 0, wet = weather.wet, thick = mist?.thick, moves, ...seen } = pictures[ i ], air = mist && { ...mist, thick: thick! }, middle = middleAt( i );
 			place.weather.set( { ...weather, wet, time }, middle );
 			place.blow( wind ? { ...wind, time } : null );
 			light.shine( over.lit( await ( hour ? clearing( hour, then!, clears, { light: only, mist: air } ) : shining( { sun: [ sun, way ], light: only, mist: air } ) ), time ) );
+			if ( follow ) place.stand( middle );
+			if ( follow ) light.follow( middle );
 			for ( const { run } of light.work( i === begin ? {} : { bounces, afresh: false, stirred: wind ? LEAVES * wind.strength * Math.abs( time - pictures[ i - 1 ].time ) : 0 } ) ) run();
 			if ( i >= first ) {
 
@@ -315,6 +324,7 @@ export async function startWood( address: string ): Promise<void> {
 
 		}
 		for ( const one of [ things, over, small, count ] ) one.destroy();
+		if ( follow ) held!.key = '';     // (it stands elsewhere now)
 		return { pictures: last - first + 1, ms: Math.round( now() - t0 ) };
 
 	}

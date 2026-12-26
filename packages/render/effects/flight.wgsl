@@ -23,7 +23,7 @@ struct Release {
 	opens: f32,       // how far to all sides: 0 one way, 0.5 over half of all ways, 1 over all
 	shows: f32,       // of what is seen as points: how much one hides, square metres, as it stands for others too, 0: no more than itself; of a cloud's parcel: three times its volume, cubic metres
 	white: vec3f,     // what part of the light on it it turns back
-	ahead: f32,       // and how far ahead
+	ahead: f32,       // and how far ahead, one that light goes through
 	glows: vec3f,     // what it sends to the eye itself when it is let go
 	fades: f32,       // how long until a third of that is left, seconds
 	hot: f32,         // how hot it is then, kelvin; 0: it does not glow with heat
@@ -49,11 +49,14 @@ struct Release {
 	burns: f32,       // how long one of a millimetre burns before it cools, seconds
 	half_: vec3f,     // how far a piece goes from its middle along its own axes, over its size
 	spare: f32,
+	single: vec3f,    // what part of the light a single grain turns back: more than a heap of them
+	grain: f32,       // how large single grains are, metres: what is larger is a lump of them
 }
 const FLIES = 1u;
 const LANDS = 2u;
 const ROOM = 3u;      // they hang in a room without end, of which that round `at` is shown
 const TRACES = 4u;    // they lie one after another along its way and are drawn as one line
+const PASSES = 5u;    // as that one flies, but from the ground under it
 
 /** One that flies: where it is, how fast, how large, from where and when it was let go and how long it has been there; `struck`: the second it first met the ground, and `hit` where; `landed`: the second it came to rest; none: `NEVER`. */
 struct Grain { at: vec3f, size: f32, goes: vec3f, born: f32, began: vec3f, age: f32, hit: vec3f, struck: f32, landed: f32, there: bool }
@@ -247,8 +250,8 @@ fn letGo( r: Release, i: u32, at: vec3f, wide: f32, begins: f32, time: f32 ) -> 
 		let round = 2 * PI * more.x;
 		let out = wide * sqrt( more.y );
 		g.at = at + axes[ 1 ] * ( cos( round ) * out ) + axes[ 2 ] * ( sin( round ) * out ) + axes[ 0 ] * ( r.high * ( 2 * more.z - 1 ) * sqrt( 1 - more.y * 0.999 ) );
-		// (as high over the ground where it is as the event is over the ground under it)
-		g.at.y += floorAt( g.at ) - floorAt( at );
+		// (as high over the ground where it is as the event is over the ground under it, and never in it)
+		g.at.y = floorAt( g.at ) + select( abs( g.at.y - floorAt( at ) ), 0, r.when == PASSES );
 		if ( r.spreads > 0 ) { g.born += out / r.spreads; }
 
 	}
@@ -299,7 +302,7 @@ fn oneOf( n: u32, i: u32, time: f32, until: f32 ) -> Grain {
 		let r = releases[ line[ k ].x ];
 		let j = line[ k ].y;
 		g = letGo( r, j, at, wide, begins, time );
-		if ( r.when == FLIES ) {
+		if ( r.when == FLIES || r.when == PASSES ) {
 
 			g.born = begins;
 			g.age = time - begins;
@@ -324,7 +327,8 @@ fn oneOf( n: u32, i: u32, time: f32, until: f32 ) -> Grain {
 		let next = releases[ line[ k - 1 ].x ];
 		if ( g.size < next.over ) { return none; }
 		var then_ = time;
-		if ( next.when == FLIES ) {
+		let flying = next.when == FLIES || next.when == PASSES;
+		if ( flying ) {
 
 			// (one after another along its way, each at its own moment; and again and again, where it flies for longer than one of them is there)
 			let turn = ( f32( line[ k - 1 ].y % next.each ) + chances( vec3u( line[ k - 1 ].y, 7, next.seed ), 0 ).x ) / f32( next.each );
@@ -337,7 +341,7 @@ fn oneOf( n: u32, i: u32, time: f32, until: f32 ) -> Grain {
 		}
 		g = flown( r, g.at, g.goes, g.size, g.born, then_ );
 		// (what comes of its landing comes where and when it first strikes; what it leaves behind, only as long as it flies)
-		if ( ( next.when == LANDS && g.struck > time ) || ( next.when == FLIES && g.landed <= then_ ) ) { return none; }
+		if ( ( next.when == LANDS && g.struck > time ) || ( flying && g.landed <= then_ ) ) { return none; }
 		begins = select( then_, g.struck, next.when == LANDS );
 		at = select( g.at, g.hit, next.when == LANDS );
 		wide = next.wide;

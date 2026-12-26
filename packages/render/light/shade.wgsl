@@ -87,7 +87,7 @@ fn groundFrom( p: vec3f, u: Under, d: vec3f ) -> vec3f {
 
 		let own = volume.levels[ level ];
 		let at = ( q - own.xz ) / own.w;
-		if ( own.w >= wide && all( at > vec2f( 1 ) ) && all( at < vec2f( CELLS.xz ) - 1 ) ) { break; }
+		if ( own.w >= wide && all( at > volume.begins[ level ].xz + 1 ) && all( at < volume.ends[ level ].xz - 1 ) ) { break; }
 
 	}
 	let own = volume.levels[ level ];

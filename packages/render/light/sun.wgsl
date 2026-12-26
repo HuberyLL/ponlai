@@ -5,7 +5,7 @@
 // Whatever shines from far off is asked through the functions at the end of this file. It has a number of
 // parts, each a direction with its own light: the sun is one, a great moon many (moon.wgsl), a covered sky
 // has none (nobeam.wgsl). A step is built with one of the three.
-struct Sun { directions: u32, lowLevels: u32, highLevels: u32 }     // no directions: no sun
+struct Sun { directions: u32, lowLevels: u32, highLevels: u32, beyond: u32 }     // no directions: no sun; beyond: how many single maps lie behind those of the high levels
 
 @group( 2 ) @binding( 0 ) var<uniform> sunny: Sun;
 @group( 2 ) @binding( 1 ) var taps: sampler;
@@ -21,10 +21,32 @@ struct Sun { directions: u32, lowLevels: u32, highLevels: u32 }     // no direct
  * that a place which none of these directions reach has an answer. */
 const UNKNOWN = 0.001;
 
+/** The same farther out, where a map's texel is wider than the edge of any shadow: one map tells it for all of the disc. */
+fn sunBeyond( p: vec3f, g: vec4f ) -> f32 {
+
+	for ( var l = 0u; l < sunny.beyond; l ++ ) {
+
+		let k = sunny.highLevels * sunny.directions + l;
+		let at = mapped( highSuns[ k ], p );
+		if ( holds( at ) ) { return seen( highSunMaps, taps, highSuns[ k ], k, at, g ); }
+
+	}
+	return 1;
+
+}
+
+/** How high the lowest of a level's sheets is over a beam. */
+fn lowestSheet( fall: Fall, level: u32, spot: vec2f ) -> f32 {
+
+	let size = f32( textureDimensions( dapples ).x );
+	return fall.across.w + textureSampleLevel( dapples, soft, landsAt( spot, level, size ), sunny.highLevels * 2, 0 ).r + LOWEST * fall.toward.y;
+
+}
+
 /** What part of the disc a place sees, 0 to 1. `g`: its own surface (common.wgsl `surface`).
  *
  * What stands high and far over the place is read from the dapples, soft; what stands between the
- * place and their plane is asked of the maps, one direction over the disc after another. Two planes
+ * place and their sheet is asked of the maps, one direction over the disc after another. Two sheets
  * are read and blended, so that no step shows where one takes over. */
 fn sunSeen( p: vec3f, g: vec4f ) -> f32 {
 
@@ -36,15 +58,17 @@ fn sunSeen( p: vec3f, g: vec4f ) -> f32 {
 		if ( all( abs( spot ) < vec2f( 0.98 ) ) && holds( mapped( highSuns[ level * sunny.directions ], p ) ) ) { break; }
 
 	}
-	if ( sunny.directions == 0 || level == sunny.highLevels ) { return 0; }
+	if ( sunny.directions == 0 ) { return 0; }
+	if ( level == sunny.highLevels ) { return sunBeyond( p, g ); }
 	let fall = falls[ level ];
-	// the planes: the first at least two metres off along the light, and the one over it
-	let steps = ( p.y + 2 * fall.toward.y - fall.across.w ) / fall.up.w;
+	// the sheets: the first at least two metres off along the light, and the one over it
+	let lowest = lowestSheet( fall, level, spot );
+	let steps = ( p.y + LOWEST * fall.toward.y - lowest ) / fall.up.w;
 	let first = max( ceil( steps ), 0 );
-	let next = select( 1 - ( first - steps ), 0, steps < 0 );
-	let heights = fall.across.w + fall.up.w * vec2f( first, first + 1 );
+	let next = clamp( 1 - ( first - steps ), 0, 1 );
+	let heights = lowest + fall.up.w * vec2f( first, first + 1 );
 	let known = vec2f( first, first + 1 ) < vec2f( fall.middle.w );
-	var open = vec2f( 0 );       // how much of the disc is open over each plane, as these directions see it
+	var open = vec2f( 0 );       // how much of the disc is open over each sheet, as these directions see it
 	var lit = vec2f( 0 );        // and how much of that reaches the place
 	for ( var i = 0u; i < sunny.directions; i ++ ) {
 
@@ -103,13 +127,13 @@ fn sunInAir( p: vec3f ) -> f32 {
 		let fall = falls[ level ];
 		let spot = vec2f( dot( fall.u, vec4f( p, 1 ) ), dot( fall.v, vec4f( p, 1 ) ) );
 		if ( any( abs( spot ) >= vec2f( 0.98 ) ) || ! holds( mapped( highSuns[ level * sunny.directions ], p ) ) ) { continue; }
-		let steps = ( p.y - fall.across.w ) / fall.up.w;
+		let steps = ( p.y - lowestSheet( fall, level, spot ) ) / fall.up.w;
 		var over = vec2f( 1 );
 		for ( var j = 0u; j < 2; j ++ ) {
 
 			let which = max( floor( steps ), 0 ) + f32( j );
 			if ( which < fall.middle.w ) { over[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, level * 2 + u32( which ) / 4, 0 )[ u32( which ) % 4 ]; continue; }
-			// (over the highest plane: a few of the maps' own directions)
+			// (over the highest sheet: a few of the maps' own directions)
 			over[ j ] = 0;
 			for ( var i = 0u; i < 4; i ++ ) {
 
@@ -122,7 +146,7 @@ fn sunInAir( p: vec3f ) -> f32 {
 		return mix( over.x, over.y, clamp( steps - floor( steps ), 0, 1 ) * select( 0.0, 1.0, steps > 0 ) );
 
 	}
-	return 1;
+	return sunBeyond( p, vec4f( falls[ 0 ].toward.xyz, WIDE ) );
 
 }
 

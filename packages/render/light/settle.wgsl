@@ -1,9 +1,9 @@
-// needs: common.wgsl, volume.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl
 // Makes a piece of a level's cells from fine ones, `ratio` to each along an axis. What a cell lets
 // past is the mean of what its fine columns let past. That is much more than leaves strewn evenly
 // over the cell would: they hang in clusters, and the light comes through the gaps.
 
-struct Which { level: u32, ratio: u32, part: vec3u }
+struct Which { level: u32, ratio: u32, at: vec3u }     // at: which of the level's cells the piece begins with
 const COUNTS = 19u;
 const FINE = 1048576.0;
 
@@ -24,7 +24,7 @@ fn depthOf( covered: f32 ) -> f32 { return - log( 1 - min( 0.9985, covered ) ); 
 	for ( var i = 0u; i < ratio * ratio * ratio; i ++ ) {
 
 		let step = vec3u( i % ratio, i / ratio % ratio, i / ( ratio * ratio ) );
-		let o = cellAt( 0, id * ratio + step ) * COUNTS;
+		let o = boxAt( id * ratio + step ) * COUNTS;
 		var low = vec3f( 0 );
 		var high = vec3f( 0 );
 		for ( var a = 0u; a < 3; a ++ ) {
@@ -49,8 +49,8 @@ fn depthOf( covered: f32 ) -> f32 { return - log( 1 - min( 0.9985, covered ) ); 
 		past[ a ] = - log( max( sum / f32( ratio * ratio ), vec2f( 0.0015 ) ) );
 
 	}
-	let place = id + which.part * CELLS / ratio + vec3u( 0, 0, which.level * CELLS.z );
-	textureStore( stops, place + vec3u( 0, 0, LEVELS * CELLS.z ), vec4f( past[ 0 ].x, past[ 1 ].x, past[ 2 ].x, glowing / max( all_, 1e-6 ) ) );
+	let place = stopsAt( which.level, id + which.at );
+	textureStore( stops, place + LOW_THINGS, vec4f( past[ 0 ].x, past[ 1 ].x, past[ 2 ].x, glowing / max( all_, 1e-6 ) ) );
 	textureStore( stops, place, vec4f( past[ 0 ].y, past[ 1 ].y, past[ 2 ].y, 0 ) );
 
 }

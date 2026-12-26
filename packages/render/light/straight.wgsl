@@ -29,7 +29,8 @@ const TURNS = 4u;
 		}
 
 	}
-	for ( var i = ( p.index * 2654435769u ) >> 30; i < skies.directions; i += TURNS ) {
+	// (farther out than the sky's maps go it comes with the light from other things: bounced.wgsl)
+	for ( var i = ( p.index * 2654435769u ) >> 30; i < skies.directions && skyMapped( p.place ); i += TURNS ) {
 
 		let c = dot( p.faces, wides[ i ].toward.xyz );
 		if ( ! leaf && c <= 0 ) { continue; }

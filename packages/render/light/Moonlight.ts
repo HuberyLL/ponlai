@@ -2,7 +2,7 @@
 // the bindings a shader asks them with (moon.wgsl).
 import type { Bindings, GpuBuffer, Kit } from './Gpu.ts';
 import { discDirections, type Vec } from './Directions.ts';
-import { Maps, type Casters } from './Maps.ts';
+import { Maps, type Casters, type Level } from './Maps.ts';
 import type { Beam, Beams } from './Sunlight.ts';
 import code from './moon.wgsl?raw';
 
@@ -11,9 +11,11 @@ export interface MoonlightOptions {
 	directions: number;
 	/** texels across a map */
 	size: number;
-	/** how far the levels reach, metres, and how high the places stand that each serves */
-	reaches: readonly number[];
-	tall: readonly number[];
+	levels: readonly Level[];
+	/** and farther out, where one direction serves for all of the disc */
+	beyond: readonly Level[];
+	/** what stands farther than this toward the moon from the places its maps serve counts as standing there, metres */
+	over: number;
 }
 
 export class Moonlight implements Beams {
@@ -22,40 +24,32 @@ export class Moonlight implements Beams {
 	readonly bindings: Bindings;
 	private readonly maps: Maps;
 	private readonly moony: GpuBuffer;
-	private drawn = '';
-	private wanted = '';
 
 	constructor( private readonly kit: Kit, casters: Casters, private readonly options: MoonlightOptions ) {
 
-		const { directions, size, reaches, tall } = options;
-		this.maps = new Maps( kit, casters, { label: 'moon, everything', size, count: directions, reaches, tall, which: [ 'low', 'high', 'ground' ] } );
+		const { directions, size, levels, beyond, over } = options;
+		this.maps = new Maps( kit, casters, { label: 'moon, everything', size, count: directions, levels, beyond, over, which: [ 'low', 'high', 'ground' ] } );
 		this.moony = kit.uniform( 'moony', new Uint32Array( 4 ) );
 		this.bindings = { taps: kit.sampler( 'taps', false ), moony: this.moony, moonMaps: this.maps.depth, moons: this.maps.numbers };
 
 	}
 
-	aim( { toward, light, half = 0 }: Beam, middle: Vec ): void {
+	/** `most`: so many of its maps go after the camera, and after a moon that goes on, at a time (Maps.ts). */
+	aim( { toward, light, half = 0 }: Beam, middle: Vec, most: number ): void {
 
-		const { directions, reaches } = this.options, each = light.map( ( c ) => c * Math.PI / directions ) as unknown as Vec, numbers = new Uint32Array( [ directions, reaches.length, 0, 0 ] );
+		const { directions, levels, beyond } = this.options, each = light.map( ( c ) => c * Math.PI / directions ) as unknown as Vec, numbers = new Uint32Array( [ directions, levels.length, 0, beyond.length ] );
 		new Float32Array( numbers.buffer )[ 2 ] = half / Math.sqrt( directions );
 		this.kit.device.queue.writeBuffer( this.moony, 0, numbers );
+		// (the first of them serves alone far out: it is near enough the middle)
 		const rays = discDirections( toward, directions, half );
-		this.maps.aim( rays, rays.map( () => each ), middle );
-		this.wanted = [ ...toward, half, ...middle ].join();
+		this.maps.aim( rays, rays.map( () => each ), middle, most );
 
 	}
 
-	/** Draws the maps, if it stands elsewhere than when they were drawn last. */
-	draw(): void {
-
-		if ( this.wanted === this.drawn ) return;
-		this.maps.draw();
-		this.drawn = this.wanted;
-
-	}
+	draw(): void { this.maps.draw(); }
 
 	/** What stands there has changed: the maps are to be drawn anew. */
-	forget(): void { this.drawn = ''; }
+	forget(): void { this.maps.forget(); }
 
 	destroy(): void {
 

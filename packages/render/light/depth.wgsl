@@ -18,6 +18,7 @@
 
 	}
 	let at = mapped( map, place );
-	return vec4f( at.xy, at.z + deeper, 1 );
+	// (what stands nearer the light than the map tells apart casts its shade all the same)
+	return vec4f( at.xy, max( at.z + deeper, 0 ), 1 );
 
 }

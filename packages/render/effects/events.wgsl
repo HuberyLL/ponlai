@@ -19,8 +19,11 @@ struct Origin { at: vec3f, wide: f32, light: vec3f, spare: f32 }
 fn airAt( p: vec3f, time: f32 ) -> vec3f {
 
 	// (close to the ground it is held back)
-	var by = breezeAt( p, time ) * ( 0.25 + 0.75 * smoothstep( 0.0, 1.2, p.y - floorAt( p ) ) );
-	for ( var i = 0u; i < now.stirs; i ++ ) { by += stirredBy( stirs[ i ], p, time ); }
+	let high = p.y - floorAt( p );
+	var by = breezeAt( p, time ) * ( 0.25 + 0.75 * smoothstep( 0.0, 1.2, high ) );
+	// (a wind that blows along the ground grows with the height as its logarithm does, from the third of a millimetre up where loose sand stops it, and goes neither into it nor out of it)
+	let along = vec3f( clamp( 0.123 * log( max( high, 1e-3 ) / 3e-4 ), 0.15, 1.1 ), smoothstep( 0.0, 1.5, high ), 0 ).xyx;
+	for ( var i = 0u; i < now.stirs; i ++ ) { by += stirredBy( stirs[ i ], p, time ) * mix( along, vec3f( 1 ), abs( stirs[ i ].up.y ) ); }
 	return by;
 
 }

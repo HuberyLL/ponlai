@@ -11,9 +11,10 @@ export interface Stuff {
 	white: Vec | 'ground';
 	/** how round one is, 1 a drop, 0 (as if not said) a splinter: round things fall faster */
 	round?: number;
-	/** how far ahead it turns light, 0 evenly, near 1 hardly aside: the finer, the farther; grains large enough to be seen turn it back, as a ball does, unless light goes through them: `clear` */
+	/** how far ahead it turns light, 0 evenly, near 1 hardly aside */
 	ahead?: number;
-	clear?: boolean;
+	/** how large its single grains are, metres: light goes through what is no larger, and is turned `ahead`; what is larger is a lump of them and turns it back, as a ball does. As fine as dust by default */
+	grain?: number;
 	/** how hot it is when it is let go, kelvin; how bright then, over a white card's in the open; how long a piece of a millimetre burns, seconds, and how long it then takes to cool to two thirds of that */
 	hot?: { kelvin: number; light: Vec; cools: number; burns?: number };
 	/** what it sends to the eye itself, and how long until a third of that is left, seconds, and what is `last` left of it; without: it does not fade; and what all of it together gives to the things round it at first: what a card a metre off gets, over a white card's brightness times pi */
@@ -75,7 +76,7 @@ export interface Release {
 	lasts?: number;
 	/** how fast it begins farther and farther out, metres a second: a wave; without: everywhere at once */
 	spreads?: number;
-	/** how long the fine part of it hangs in the air, seconds, and how long the rest lies where it falls */
+	/** how long the fine part of it hangs in the air, and the rest is under way at the most, seconds, and how long that lies where it falls */
 	lives?: number;
 	lies?: number;
 	/** how much more of it is coarse: the mass finer than a size grows as that size to this power */
@@ -84,7 +85,7 @@ export interface Release {
 	room?: boolean;
 	/** they come from the places that the event names, by chance */
 	places?: boolean;
-	/** what each lets go in its turn, here and there as it flies, where it lands, or all along its way, as one line that it draws in the air; `over`: only those larger than this do; `each`: how many each of them */
+	/** what each lets go in its turn: here and there as it flies; from the ground under it, as it passes over; where it lands; or all along its way, as one line that it draws in the air; `over`: only those larger than this do; `each`: how many each of them */
 	then?: readonly ( Release & { when: keyof typeof WHEN; over?: number; each?: number } )[];
 }
 
@@ -121,18 +122,20 @@ export interface Happening {
 export type As = 'cloud' | 'loose' | 'chips';
 const CLOUDY = 1e-4, SHAPED = 6e-3;
 
-/** How finely all of it is told: how many of each at the most, for one release, and cells along a cloud's side. What is let go does not hang on it. */
-export interface Fine { chips: number; loose: number; parcels: number; cells: number }
+/** How finely all of it is told: how many of each at the most, for one release, and cells along a cloud's side; `hides`: where so many points would hide more than this each, square metres, there are more of them, for each would be seen to stand for a throng. What is let go does not hang on it. */
+export interface Fine { chips: number; loose: number; parcels: number; cells: number; hides: number }
 
 /** One population: a release's numbers for the grains of one size class (flight.wgsl `Release`), and whose flight they come from. */
 export interface Population { as: As; stuff: Stuff; many: number; each: number; words: number[]; parent: number; seed: number; clan: number }
 
-export const WORDS = 56;
+export const WORDS = 60;
 /** Where the shaders' whole numbers begin among them, and the one that says what comes when. */
 export const WHOLE = 36, PARENT = 40, CLAN = 47, HALF = 52;
-const WHEN = { flies: 1, lands: 2, traces: 4 };
+const WHEN = { flies: 1, lands: 2, traces: 4, passes: 5 };
 export const ROOM = 3;
 const NEVER = 1e9;
+/** How many times as many points a release may have, where they hide much. */
+const THRONG = 5;
 
 /** What part of a mass is finer than one size and coarser than another. */
 function between( a: number, b: number, [ finest, coarsest ]: readonly [ number, number ], law: number ): number {
@@ -154,17 +157,11 @@ function meanOf( power: number, lo: number, hi: number, law: number ): number {
 /** What part of the light one grain turns back, for a colour that a heap of them has: light that a heap turns back has met many, and lost some to each (van de Hulst, Multiple Light Scattering, 1980, for one that is as deep as can be). */
 function singly( colour: Vec, ahead: number ): Vec {
 
+	// ( 1 - s )( 1 - 0.139 s ) / ( 1 + 1.17 s ) is what the heap turns back: solved for s
 	return colour.map( ( seen ) => {
 
-		let lo = 0, hi = 1;
-		for ( let i = 0; i < 20; i ++ ) {
-
-			const s = ( lo + hi ) / 2;
-			if ( ( 1 - s ) * ( 1 - 0.139 * s ) / ( 1 + 1.17 * s ) > seen ) lo = s;
-			else hi = s;
-
-		}
-		return ( 1 - lo * lo ) / ( 1 - ahead * lo * lo );
+		const b = 1.139 + 1.17 * seen, s = ( b - Math.sqrt( b * b - 0.556 * ( 1 - seen ) ) ) / 0.278;
+		return ( 1 - s * s ) / ( 1 - ahead * s * s );
 
 	} ) as unknown as Vec;
 
@@ -181,7 +178,7 @@ export function populations( { kind, at, when, until = NEVER, seed, size = 1, mu
 
 		const { of, sizes, from: { wide = 0, high = 0, off = 0, aside = [ 0, 0 ] } = {}, speed = [ 0, 0 ], opens = 0, clots = 0, after = 0, lasts = 0, spreads = 0, law = 0.5, lives = 5, lies = 4 } = r;
 		const mass = above && r.mass === undefined ? above.mass * ( r.share ?? 0.05 ) : ( r.mass ?? 0 ) * much * size ** 3, begins = when + after * root, ends = Math.min( begins + ( lasts === Infinity ? NEVER : lasts * root ), until );
-		const white = of.white === 'ground' ? ground : of.white, light = of.hot?.light ?? of.glows?.light ?? [ 0, 0, 0 ], own: { index: number; many: number }[] = [];
+		const ahead = of.ahead ?? 0.4, white = of.white === 'ground' ? ground : of.white, single = of.white === 'ground' ? singly( ground, ahead ) : of.white, light = of.hot?.light ?? of.glows?.light ?? [ 0, 0, 0 ], own: { index: number; many: number }[] = [];
 		const classes: { as: As; lo: number; hi: number; most: number }[] = [ ...( of.shape ? [ { as: 'chips', lo: SHAPED, hi: Infinity, most: fine.chips } as const ] : [] ), { as: 'loose', lo: CLOUDY, hi: of.shape ? SHAPED : Infinity, most: fine.loose }, { as: 'cloud', lo: 0, hi: CLOUDY, most: fine.parcels } ];
 		classes.forEach( ( { as, lo, hi, most }, c ) => {
 
@@ -190,25 +187,26 @@ export function populations( { kind, at, when, until = NEVER, seed, size = 1, mu
 			if ( share <= 0 || ( told === undefined && mass <= 0 ) ) return;
 			// pieces are picked as many as there are of each size; points so that each stands for as much of what they hide; parcels, for as much of the mass
 			const picks = as === 'chips' ? 3 - law : as === 'loose' ? 1 - law : - law, burr = Math.max( of.burr ?? 1, 1 );
-			const stays = as === 'cloud' || told !== undefined || of.bounces === undefined ? lives * root : 0.4 * speed[ 1 ] * root + 1.5 + lies, held = mass * share * ( ends - begins > stays ? stays : 1 );
+			const stays = as === 'cloud' || told !== undefined || of.bounces === undefined ? lives * root : Math.min( 0.4 * speed[ 1 ] * root + 1.5, lives * root ) + lies, held = mass * share * ( ends - begins > stays ? stays : 1 );
 			const there = told ?? held / ( Math.PI / 6 * of.dense * meanOf( 3, finest, coarsest, picks ) );
-			let many = Math.max( 1, Math.round( Math.min( there, most / burr ) ) ), each = 1;
+			// what they stand for: points, for the shadow that all of them cast, a half more than their mass over their density and their size; parcels, for twice that, for a grain turns aside as much light again as it stops, and the size left to the shader
+			const hiding = told !== undefined ? 0 : as === 'loose' ? 1.5 * held * meanOf( - 1, finest, coarsest, - law ) / of.dense : 3 * held / of.dense;
+			const upTo = as === 'loose' ? Math.min( most * THRONG, Math.max( most, hiding / fine.hides ) ) : most;
+			let many = Math.max( 1, Math.round( Math.min( there, upTo / burr ) ) ), each = 1;
 			if ( above ) {
 
-				each = Math.max( 1, Math.min( above.each ?? Infinity, Math.ceil( many / above.many ), Math.floor( most * 2 / above.many ) ) );
+				each = Math.max( 1, Math.min( above.each ?? Infinity, Math.ceil( many / above.many ), Math.floor( upTo * 2 / above.many ) ) );
 				many = each * above.many;
 
 			}
-			// what one stands for: of points, the shadow that all of them cast, a half more than their mass over their density and their size; of parcels, twice that, for a grain turns aside as much light again as it stops, and the size left to the shader
-			const hides = told !== undefined ? 0 : as === 'loose' ? 1.5 * held * meanOf( - 1, finest, coarsest, - law ) / of.dense / many : 3 * held / of.dense / many;
 			own.push( { index: offset + all.length, many } );
 			all.push( { as, stuff: of, many: many * burr, each, parent: above?.index ?? - 1, seed: seed * 64 + n * 4 + c, clan: seed * 64 + n * 4 + 3, words: [
 				...at.map( ( v, a ) => v + ( toward[ a ] * off + u[ a ] * aside[ 0 ] + v_[ a ] * aside[ 1 ] ) * size ), wide * size, ...toward, high * size,
-				begins, ends, stays, spreads * root, finest, coarsest, picks, of.dense, speed[ 0 ] * root, speed[ 1 ] * root, opens, hides,
-				...( as === 'cloud' && of.white === 'ground' ? singly( white, of.ahead ?? 0.4 ) : white ), as === 'loose' && ! of.clear ? - 0.35 : of.ahead ?? 0.4, ...light, of.glows?.fades ?? 0, of.hot?.kelvin ?? 0, of.hot?.cools ?? 0, of.bounces === undefined ? - 1 : of.bounces * hard, lies,
+				begins, ends, stays, spreads * root, finest, coarsest, picks, of.dense, speed[ 0 ] * root, speed[ 1 ] * root, opens, hiding / many,
+				...( as === 'cloud' ? single : white ), ahead, ...light, of.glows?.fades ?? 0, of.hot?.kelvin ?? 0, of.hot?.cools ?? 0, of.bounces === undefined ? - 1 : of.bounces * hard, lies,
 				of.soft ?? 0, of.sways ?? 0, above?.over ?? 0, of.burr ?? 0, 0, 0, 0, each, above?.index ?? - 1, r.room ? ROOM : above?.when ?? 0, firstPlace, r.places ? places.length : 0,
 				of.round ?? 0, of.frays ?? 0, clots, 0, ...( of.glows?.last ?? [ 0, 0, 0 ] ), of.hot?.burns ?? 0,
-				0, 0, 0, 0,
+				0, 0, 0, 0, ...single, of.grain ?? CLOUDY,
 			] } );
 
 		} );

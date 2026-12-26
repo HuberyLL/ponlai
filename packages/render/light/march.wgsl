@@ -23,6 +23,25 @@ fn fitted( sums: ptr<function, array<vec4f, 9>>, k: u32 ) -> vec4f {
 
 }
 
+/** Keeps a probe's term, once more on the far side of its room where it is one of the store's edge (levels.wgsl). */
+fn keep( part: u32, term: u32, id: vec3u, v: vec4f ) {
+
+	let own = keptProbe( how.level, id );
+	let at = probeTexel( how.level, part, term, id );
+	textureStore( probes, at, v );
+	let first = own == vec3u( 0 );
+	let edge = first | ( own == PROBES - 1 );
+	if ( ! any( edge ) ) { return; }
+	let far = select( at - PROBES, at + PROBES, first );
+	for ( var c = 1u; c < 8; c ++ ) {
+
+		let over = ( vec3u( c, c >> 1, c >> 2 ) & vec3u( 1 ) ) == vec3u( 1 );
+		if ( all( edge | ! over ) ) { textureStore( probes, select( at, far, over ), v ); }
+
+	}
+
+}
+
 @compute @workgroup_size( 4, 4, 4 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let own = volume.levels[ how.level ];
@@ -60,7 +79,7 @@ fn fitted( sums: ptr<function, array<vec4f, 9>>, k: u32 ) -> vec4f {
 		}
 
 	}
-	let sun = textureLoad( sunMist, id + vec3u( 0, 0, how.level * PROBES.z ), 0 ).x;
+	let sun = textureLoad( sunMist, mistAt( how.level, id ), 0 ).x;
 	let free = select( 0.0, 1.0, ! buried && blind < 0.25 * f32( how.rays ) );
 	var sky: array<vec4f, 9>;        // as the high things leave it; w: how much of it is seen
 	for ( var k = 0u; k < 9; k ++ ) { sky[ k ] = skyPast[ index + k ]; }
@@ -68,12 +87,12 @@ fn fitted( sums: ptr<function, array<vec4f, 9>>, k: u32 ) -> vec4f {
 
 		let seen = fitted( &sky, k );
 		let left = vec4f( sky[ k ].rgb, seen.w ) - vec4f( lost[ k ].rgb, fitted( &lost, k ).w );
-		textureStore( probes, probeTexel( how.level, SKY, k, id ), vec4f( seen.rgb + fitted( &before, k ).rgb, 1 ) * free );
-		textureStore( probes, probeTexel( how.level, LOW, k, id ), fitted( &lows, k ) * free );
-		textureStore( probes, probeTexel( how.level, HIGH_, k, id ), fitted( &highs, k ) * free );
-		textureStore( probes, probeTexel( how.level, BELOW, k, id ), fitted( &below, k ) * free );
-		textureStore( probes, probeTexel( how.level, WHOLE, k, id ), vec4f( whole[ k ].rgb, sun ) * free );
-		textureStore( probes, probeTexel( how.level, ALL, k, id ), vec4f( whole[ k ].rgb + left.rgb, left.w ) * free );
+		keep( SKY, k, id, vec4f( seen.rgb + fitted( &before, k ).rgb, 1 ) * free );
+		keep( LOW, k, id, fitted( &lows, k ) * free );
+		keep( HIGH_, k, id, fitted( &highs, k ) * free );
+		keep( BELOW, k, id, fitted( &below, k ) * free );
+		keep( WHOLE, k, id, vec4f( whole[ k ].rgb, sun ) * free );
+		keep( ALL, k, id, vec4f( whole[ k ].rgb + left.rgb, left.w ) * free );
 
 	}
 

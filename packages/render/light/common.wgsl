@@ -84,15 +84,27 @@ fn seen( maps: texture_depth_2d_array, taps: sampler, m: Map, layer: u32, at: ve
 
 }
 
-/** The sun's light past the crowns, on a few level planes one above the other (dapple.wgsl). */
+/** The sun's light past the crowns, on a few sheets one above the other (dapple.wgsl). They follow the land: each is a
+ * certain way up every beam from where that beam lands. */
 struct Fall {
-	u: vec4f,         // a place's coordinates in the picture, -1 to 1: the same on every plane
+	u: vec4f,         // a place's coordinates in the picture, -1 to 1: the same on every sheet
 	v: vec4f,
-	middle: vec4f,    // w: how many planes
-	across: vec4f,    // half the picture as steps in the world; w: the lowest plane's height
-	up: vec4f,        // w: from one plane to the next
+	middle: vec4f,    // w: how many sheets
+	across: vec4f,    // half the picture as steps in the world; w: the height from which it is told where a beam lands
+	up: vec4f,        // w: how much higher the next sheet is
 	toward: vec4f,    // the middle of the sun; w: directions over its disc
 	light: vec4f,     // what all of it brings to a card that faces it, as in `Map`
+}
+
+/** So far up its beam from where that lands the first sheet is, metres. */
+const LOWEST = 2.0;
+/** The pictures' last layer tells of all levels where their beams land, one square beside the other, so many texels each way. */
+const LANDFALL = 256u;
+fn landsAt( spot: vec2f, level: u32, size: f32 ) -> vec2f {
+
+	let q = clamp( ( vec2f( spot.x, - spot.y ) * 0.5 + 0.5 ) * f32( LANDFALL ), vec2f( 0.5 ), vec2f( f32( LANDFALL ) - 0.5 ) );
+	return ( q + vec2f( f32( level * LANDFALL ), 0 ) ) / size;
+
 }
 
 /** What a thing is made of: the colour it turns back on either side, the one it lets through; how rough

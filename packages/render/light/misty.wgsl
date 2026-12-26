@@ -14,6 +14,6 @@
 		sum += beamReaching( p, i );
 
 	}
-	textureStore( sunMist, id + vec3u( 0, 0, which.x * PROBES.z ), vec4f( sum / 27, 0, 0, 0 ) );
+	textureStore( sunMist, mistAt( which.x, id ), vec4f( sum / 27, 0, 0, 0 ) );
 
 }

@@ -44,8 +44,8 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 
 			size = volume.levels[ level ].w;
 			q = ( p + d * ( t + size * 0.5 ) - volume.levels[ level ].xyz ) / size;
-			let holds = all( q >= vec3f( 0 ) ) && all( q < vec3f( CELLS ) );
-			if ( holds && ( size >= t * spread || level == LEVELS - 1 ) ) { break; }
+			let held = all( q >= volume.begins[ level ].xyz ) && all( q < volume.ends[ level ].xyz );
+			if ( held && ( size >= t * spread || level == LEVELS - 1 ) ) { break; }
 			if ( level == LEVELS - 1 ) {
 
 				gone = true;
@@ -75,7 +75,7 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 		let cell = vec3u( q );
 		if ( mist.thick > 0 && end.y < mist.top ) {
 
-			let there = textureLoad( mistGlow, cell / 2 + vec3u( 0, 0, level * PROBES.z ), 0 );
+			let there = textureLoad( mistGlow, mistAt( level, cell / 2 ), 0 );
 			let left = leftAfter( size * share );
 			let light = mistSending( there.rgb, there.w, d ) * ( out.clear * ( 1 - left ) );
 			out.mist += light * high;
@@ -83,9 +83,9 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 			out.clear *= left;
 
 		}
-		let place = cell + vec3u( 0, 0, level * CELLS.z );
+		let place = stopsAt( level, cell );
 		let stopHigh = length( d * textureLoad( stops, place, 0 ).xyz ) * share;
-		let stopLow = length( d * textureLoad( stops, place + vec3u( 0, 0, LEVELS * CELLS.z ), 0 ).xyz ) * share;
+		let stopLow = length( d * textureLoad( stops, place + LOW_THINGS, 0 ).xyz ) * share;
 		if ( stopHigh + stopLow > 1e-4 ) {
 
 			let index = cellAt( level, cell );

@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl
 // All the light a level's cells send: what comes of the sun and the sky, and what the points left of
 // the light from other things (bounced.wgsl).
 
@@ -11,7 +11,7 @@ struct Which { level: u32, brightest: f32 }
 
 @compute @workgroup_size( 4, 4, 4 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
-	let o = cellAt( 0, id ) * SENT;
+	let o = boxAt( id ) * SENT;
 	let index = cellAt( which.level, id ) * LIGHT_WORDS;
 	var words: array<u32, 7>;
 	for ( var w = 0u; w < LIGHT_WORDS; w ++ ) { words[ w ] = straight[ index + w ]; }

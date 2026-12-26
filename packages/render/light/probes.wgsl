@@ -3,14 +3,23 @@
 @group( 3 ) @binding( 1 ) var probes: texture_3d<f32>;
 @group( 3 ) @binding( 2 ) var blend: sampler;
 
+/** Where a place lies among a level's probes, in a room of their texture (levels.wgsl): no further out than the last of those it holds. */
+fn among( level: u32, p: vec3f ) -> vec3f {
+
+	let own = volume.levels[ level ];
+	let q = clamp( ( p - own.xyz ) / own.w, volume.begins[ level ].xyz + 1, volume.ends[ level ].xyz - 1 ) * 0.5 + vec3f( volume.turns[ level ].xyz / 2 );
+	return q - vec3f( PROBES ) * floor( q / vec3f( PROBES ) ) + 1;
+
+}
+
 /** One part's nine terms at a place, blended between the eight probes round it. Those that stand in
  * something solid hold nothing: divide by `freeAt`. */
 fn fieldAt( level: u32, part: u32, p: vec3f ) -> array<vec4f, 9> {
 
-	let q = clamp( ( p - volume.levels[ level ].xyz ) / volume.levels[ level ].w * 0.5, vec3f( 0.5 ), vec3f( PROBES ) - 0.5 );
+	let q = among( level, p );
 	let size = vec3f( textureDimensions( probes ) );
 	var out: array<vec4f, 9>;
-	for ( var k = 0u; k < 9; k ++ ) { out[ k ] = textureSampleLevel( probes, blend, ( q + vec3f( PROBES * vec3u( part, level, k ) ) ) / size, 0 ); }
+	for ( var k = 0u; k < 9; k ++ ) { out[ k ] = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( part, level, k ) ) ) / size, 0 ); }
 	return out;
 
 }
@@ -18,8 +27,7 @@ fn fieldAt( level: u32, part: u32, p: vec3f ) -> array<vec4f, 9> {
 /** The first of a part's terms alone, blended the same way. */
 fn firstAt( level: u32, part: u32, p: vec3f ) -> vec4f {
 
-	let q = clamp( ( p - volume.levels[ level ].xyz ) / volume.levels[ level ].w * 0.5, vec3f( 0.5 ), vec3f( PROBES ) - 0.5 );
-	return textureSampleLevel( probes, blend, ( q + vec3f( PROBES * vec3u( part, level, 0 ) ) ) / vec3f( textureDimensions( probes ) ), 0 );
+	return textureSampleLevel( probes, blend, ( among( level, p ) + vec3f( ROOM * vec3u( part, level, 0 ) ) ) / vec3f( textureDimensions( probes ) ), 0 );
 
 }
 
@@ -27,7 +35,7 @@ fn firstAt( level: u32, part: u32, p: vec3f ) -> vec4f {
 fn standing( level: u32, p: vec3f ) -> vec3f {
 
 	let own = volume.levels[ level ];
-	let q = clamp( ( p - own.xyz ) / own.w * 0.5 - 0.5, vec3f( 0 ), vec3f( PROBES ) - 1.001 );
+	let q = clamp( ( p - own.xyz ) / own.w * 0.5 - 0.5, volume.begins[ level ].xyz * 0.5, volume.ends[ level ].xyz * 0.5 - 1.001 );
 	let i = floor( q );
 	let f = q - i;
 	var sum = vec4f( 0 );

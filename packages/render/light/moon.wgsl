@@ -5,7 +5,7 @@
 // that stands. A hand's breadth from what casts them its shadows are as wide as a leaf, so what the wind
 // moves does not show in them: its maps hold things at rest, and are drawn again only when it has moved on
 // or something has grown or fallen.
-struct Moon { directions: u32, levels: u32, wide: f32 }     // wide: half the angle a direction stands for, radians
+struct Moon { directions: u32, levels: u32, wide: f32, beyond: u32 }     // wide: half the angle a direction stands for, radians; beyond: how many single maps lie behind those of the levels
 
 @group( 2 ) @binding( 0 ) var<uniform> moony: Moon;
 @group( 2 ) @binding( 1 ) var taps: sampler;
@@ -25,6 +25,14 @@ fn moonSeen( i: u32, p: vec3f, g: vec4f ) -> f32 {
 	for ( var l = 0u; l < moony.levels; l ++ ) {
 
 		let k = l * moony.directions + i;
+		let at = mapped( moons[ k ], p );
+		if ( holds( at ) ) { return seen( moonMaps, taps, moons[ k ], k, at, g ); }
+
+	}
+	// (farther out one map tells it for all of the disc)
+	for ( var l = 0u; l < moony.beyond; l ++ ) {
+
+		let k = moony.levels * moony.directions + l;
 		let at = mapped( moons[ k ], p );
 		if ( holds( at ) ) { return seen( moonMaps, taps, moons[ k ], k, at, g ); }
 

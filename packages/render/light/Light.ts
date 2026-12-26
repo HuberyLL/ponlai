@@ -9,9 +9,10 @@ import type { Bindings, ComputeStep, GpuBuffer, GpuTexture, Kit } from './Gpu.ts
 import { TEXTURE } from './Gpu.ts';
 import { DISC, cross, skyDirections, unit, type Vec } from './Directions.ts';
 import { glossTable } from './Gloss.ts';
+import { Floor } from './Floor.ts';
 import { Glows, type Glow } from './Glows.ts';
 import { Lamps, type Lamp } from './Lamps.ts';
-import { Maps, STILL, type Sway } from './Maps.ts';
+import { Maps, STILL, levelsOf, type Sway } from './Maps.ts';
 import { Moonlight } from './Moonlight.ts';
 import { sharedOut, type Panorama } from './Sky.ts';
 import { Skylight } from './Skylight.ts';
@@ -60,15 +61,6 @@ export interface Shining {
 	mist?: Mist | null;
 }
 
-/** Where light is worked out, and how finely. */
-export interface Round {
-	middle: Vec;
-	/** how far the finest maps of the trees reach, metres */
-	wide: number;
-	/** how large the finest cells are, metres */
-	cell: number;
-}
-
 /** One picture as the scene wrote it down, without any light (thing.wgsl). */
 export interface Seen { readonly width: number; readonly height: number; readonly eye: GpuBuffer; readonly depth: GpuTexture; readonly front: GpuTexture; readonly through: GpuTexture; readonly facing: GpuTexture; readonly kind: GpuTexture; readonly glow: GpuTexture }
 
@@ -80,18 +72,24 @@ export interface Piece { name: string; run(): void }
 /** Directions over the sun's disc; over a great moon's; over the sky, as each place in the picture asks them, and as the
  * probes do, so many at a time; and texels across their maps. */
 const SUN = { directions: 16, size: 2048 }, MOON = { directions: 64, size: 1024 }, SKY = { directions: 64, size: 1024 }, PAST = { directions: 256, size: 1024, together: 16 };
-/** How high trees stand, and how far off they still cast shade on what is seen, metres. */
-const TALL = 26, FAR = 64;
+/** So many of the sky's maps, or of a great moon's, go after the camera with each picture. */
+const MOST = 8;
+/** How high trees stand, and how far round the middle the maps of them reach, metres: a branch's shadow is lost where a texel is as wide as the branch. */
+const TALL = 26, RINGS = [ 16, 32, 64 ];
+/** And how far the sun's and the moon's go beyond them, one direction each. */
+const BEYOND = [ 160, 480, 1440 ];
+/** What stands farther than this toward the light from the places a map serves counts as standing there, metres: more than the highest sheet of the dapples is up its beam (Dapples.ts), and so little that a map of a wide land still tells a leaf from the next. */
+const OVER = 45;
 /** How high over the ground the crowns stand, on the whole. */
 const CROWNS = 9;
 /** Half the angle from which on a light is asked as a great moon is, not as the sun, radians. */
 const GREAT = 0.02;
 
-/** For a camera near by, round a place a little ahead of it; for one that looks from afar, round what it looks at. */
-export function roundView( eye: Vec, target: Vec ): Round {
+/** Round which place on the ground the light is worked out for a camera: a little ahead of one that is near by, what it looks at for one that looks from afar. */
+export function middleOf( eye: Vec, target: Vec, groundAt: ( x: number, z: number ) => number ): Vec {
 
-	const off = Math.hypot( ...eye.map( ( e, i ) => e - target[ i ] ) ), near = off < 20, ahead = near ? 0.35 : 1;
-	return { middle: [ eye[ 0 ] + ( target[ 0 ] - eye[ 0 ] ) * ahead, 0, eye[ 2 ] + ( target[ 2 ] - eye[ 2 ] ) * ahead ], wide: Math.round( 12 + off * 0.35 ), cell: near ? 0.1 : 0.2 };
+	const off = Math.hypot( ...eye.map( ( e, i ) => e - target[ i ] ) ), ahead = 0.35 + 0.65 * Math.min( 1, Math.max( 0, ( off - 10 ) / 20 ) ), [ x, z ] = [ 0, 2 ].map( ( a ) => eye[ a ] + ( target[ a ] - eye[ a ] ) * ahead );
+	return [ x, groundAt( x, z ), z ];
 
 }
 
@@ -101,6 +99,9 @@ export class Light {
 	private sunlight: Sunlight | null = null;
 	private moonlight: Moonlight | null = null;
 	private readonly dark: Beams;
+	private readonly floor: Floor;
+	/** how much the land rises and falls, metres */
+	private readonly relief: number;
 	private readonly skylight: Skylight;
 	private readonly past: Maps;
 	private readonly volume: Volume;
@@ -114,22 +115,22 @@ export class Light {
 	private readonly behind: GpuBuffer;
 	private readonly smooth;
 	private face: GpuTexture;
-	private readonly rings: number[];
 	private readonly sway: Sway;
 	private middle: Vec = [ 0, 0, 0 ];
 	private moved = true;
+	/** for how many pictures yet the probes ask the sky, some directions with each, and which are next */
+	private asks = 0;
+	private next = 0;
 	private shining: Shining = { sun: null, sky: { width: 4, height: 2, data: new Float32Array( 32 ) } };
 
-	constructor( private readonly kit: Kit, private readonly stuff: Stuff, private readonly round: Omit<Round, 'middle'> ) {
+	constructor( private readonly kit: Kit, private readonly stuff: Stuff ) {
 
-		// (each level about twice as wide as the one within it: a branch's shadow is lost where a texel is as wide as the branch)
-		const rings = this.rings = [ round.wide ];
-		while ( rings.at( - 1 )! * 3 < FAR ) rings.push( Math.round( rings.at( - 1 )! * 2.1 ) );
-		rings.push( FAR );
 		this.dark = { code: nobeam, bindings: { taps: kit.sampler( 'taps', false ) } };
-		this.skylight = new Skylight( kit, stuff, { ...SKY, near: [ 8, 22 ], nearTall: [ 4, TALL ], wide: rings, wideTall: rings.map( () => TALL ) } );
-		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, reaches: [ 14, 70 ], tall: [ 12, TALL ], which: [ 'high', 'ground' ] } );
-		this.volume = new Volume( kit, stuff );
+		const [ lowest, highest ] = stuff.floor, relief = this.relief = highest - lowest;
+		this.floor = new Floor( kit, stuff, lowest, highest );
+		this.skylight = new Skylight( kit, stuff, { ...SKY, near: levelsOf( [ 8, 22 ], [ 4, TALL ], relief ), wide: levelsOf( RINGS, TALL, relief ), over: OVER } );
+		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, levels: levelsOf( [ 20, 110, 440, 1760 ], [ 12, TALL, TALL, TALL ], relief ), over: OVER, which: [ 'high', 'ground' ] } );
+		this.volume = new Volume( kit, stuff, this.floor );
 		this.sway = stuff.sway ?? STILL;
 		this.lamps = new Lamps( kit, stuff, NONE );
 		this.glows = new Glows( kit, NONE, this.sway );
@@ -159,7 +160,7 @@ export class Light {
 	get toward(): Vec { return this.shining.sun?.toward ?? [ 0, 1, 0 ]; }
 
 	/** How high the ground is, for what lands on it (floor.wgsl). */
-	get ground(): Bindings { return this.volume.ground; }
+	get ground(): Bindings { return this.floor.bindings; }
 
 	/** What shines from near by, flames and what glows. */
 	private get near(): readonly Near[] { return [ this.lamps, this.glows ]; }
@@ -178,13 +179,16 @@ export class Light {
 
 	}
 
-	/** Works it out round this place from now on. */
+	/** Works it out round this place from now on, all of it anew: it may be another place, or other things may stand there. */
 	stand( middle: Vec ): void {
 
 		this.middle = middle;
 		this.moved = true;
 
 	}
+
+	/** Goes on to a place near by, with the camera. What the light knows belongs to the world and stays as it is; what comes in ahead is worked out bit by bit while the pictures go on. */
+	follow( middle: Vec ): void { this.middle = middle; }
 
 	shine( shining: Shining ): void {
 
@@ -213,8 +217,9 @@ export class Light {
 			if ( seen?.face ) kit.device.queue.writeTexture( { texture: this.face }, seen.face.data, { bytesPerRow: seen.face.size * 8 }, [ seen.face.size, seen.face.size ] );
 
 		}
-		if ( sun && great( sun ) ) this.moonlight ??= new Moonlight( kit, stuff, { ...MOON, reaches: [ Math.round( this.rings[ 0 ] * 0.4 ), ...this.rings ], tall: [ 4, ...this.rings.map( () => TALL ) ] } );
-		else if ( sun ) this.sunlight ??= new Sunlight( kit, stuff, { ...SUN, low: [ 6, 20, 45 ], lowTall: [ 4, 6, 8 ], high: this.rings, highTall: this.rings.map( () => TALL ), blend: 0.012, crowns: CROWNS } );
+		const { relief } = this, far = { beyond: levelsOf( BEYOND, TALL, relief, true ), over: OVER };
+		if ( sun && great( sun ) ) this.moonlight ??= new Moonlight( kit, stuff, { ...MOON, ...far, levels: levelsOf( [ 6, ...RINGS ], [ 4, TALL, TALL, TALL ], relief ) } );
+		else if ( sun ) this.sunlight ??= new Sunlight( kit, stuff, this.floor.bindings, { ...SUN, ...far, low: levelsOf( [ 6, 20, 45 ], [ 4, 6, 8 ], relief ), high: levelsOf( RINGS, TALL, relief ), blend: 0.012, crowns: CROWNS } );
 		this.shining = shining;
 
 	}
@@ -225,33 +230,53 @@ export class Light {
 	 * moved the leaves since the last picture, metres. */
 	work( { bounces = 6, afresh = true, stirred = 0 }: { bounces?: number; afresh?: boolean; stirred?: number } = {} ): Piece[] {
 
-		const { sunlight, moonlight, skylight, past, volume, lamps, glows, near, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } );
-		if ( this.moved ) moonlight?.forget();
+		const { floor, sunlight, moonlight, skylight, past, volume, lamps, glows, near, middle, shining: { sun, sky, mist = null } } = this, pieces: Piece[] = [], piece = ( name: string, run: () => void ) => pieces.push( { name, run } ), { moved } = this, most = moved ? Infinity : MOST;
+		if ( moved ) for ( const maps of [ floor, moonlight, skylight, past ] ) maps?.forget();
 		if ( ! sun || great( sun ) ) sunlight?.forget();
+		piece( 'ground', () => floor.draw( middle ) );
 		if ( sun ) piece( 'sun', () => {
 
-			if ( great( sun ) ) moonlight!.aim( sun, middle );
-			else sunlight!.aim( sun, middle, this.stuff.floor[ 0 ], afresh ? null : { stirred } );
+			if ( great( sun ) ) moonlight!.aim( sun, middle, most );
+			else sunlight!.aim( sun, middle, afresh ? null : { stirred }, moved ? Infinity : 1 );
 			( great( sun ) ? moonlight! : sunlight! ).draw();
 
 		} );
-		skylight.aim( sky, middle );
+		piece( 'sky', () => {
+
+			skylight.aim( sky, middle, most );
+			skylight.draw();
+			volume.reached( skylight.holding( middle ) );
+
+		} );
 		// the probes ask the sky in more directions than the picture does, a few that lie far apart at a time
 		const all = skyDirections( PAST.directions ), turns = PAST.directions / PAST.together, asked = all.map( ( _, i ) => all[ i % PAST.together * turns + Math.floor( i / PAST.together ) ] );
-		if ( this.moved ) {
+		const askPast = ( first: number ) => {
 
-			piece( 'sky', () => skylight.draw() );
+			past.aim( asked.slice( first, first + PAST.together ), asked.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle );
+			past.draw();
+			volume.askSky( past, first );
+
+		};
+		if ( moved ) {
+
 			piece( 'cells', () => {
 
-				volume.stand( middle, this.round.cell );
+				volume.stand( middle );
 				volume.fill();
 
 			} );
-			for ( let first = 0; first < asked.length; first += PAST.together ) piece( 'sky past', () => {
+			for ( let first = 0; first < asked.length; first += PAST.together ) piece( 'sky past', () => askPast( first ) );
+			this.asks = this.next = 0;
 
-				past.aim( asked.slice( first, first + PAST.together ), asked.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle );
-				past.draw();
-				volume.askSky( past, first );
+		} else {
+
+			piece( 'cells', () => { if ( volume.follow( middle ) ) this.asks = asked.length / PAST.together; } );
+			piece( 'sky past', () => {
+
+				if ( this.asks === 0 ) return;
+				askPast( this.next );
+				this.asks --;
+				this.next = ( this.next + PAST.together ) % asked.length;
 
 			} );
 
@@ -281,7 +306,13 @@ export class Light {
 		} );
 		if ( afresh ) piece( 'passes', () => volume.pass( { rays, still: true } ) );
 		// (without bounces the mist alone passes its own light on)
-		for ( let i = 0; i < ( bounces > 0 ? bounces + ( afresh ? 1 : 0 ) : mist ? 6 : 0 ); i ++ ) piece( 'passes', () => volume.pass( { rays, still: bounces === 0 } ) );
+		for ( let i = 0; i < ( bounces > 0 ? bounces + ( afresh ? 1 : 0 ) : mist ? 6 : 0 ); i ++ ) piece( 'passes', () => {
+
+			volume.pass( { rays, still: bounces === 0 } );
+			// (what has just come in has got its first light from round it)
+			volume.known();
+
+		} );
 		return pieces;
 
 	}
@@ -360,7 +391,7 @@ export class Light {
 
 	destroy(): void {
 
-		for ( const one of [ this.sunlight, this.moonlight, this.skylight, this.past, this.volume, this.lamps, this.glows, this.gloss, this.choice, this.march, this.halo, this.airy, this.behind, this.face ] ) one?.destroy();
+		for ( const one of [ this.floor, this.sunlight, this.moonlight, this.skylight, this.past, this.volume, this.lamps, this.glows, this.gloss, this.choice, this.march, this.halo, this.airy, this.behind, this.face ] ) one?.destroy();
 
 	}
 

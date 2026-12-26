@@ -8,9 +8,9 @@
 
 const CELLS = vec3u( 128, 64, 128 );
 const PROBES = vec3u( 64, 32, 64 );
-const LEVELS = 4u;
+const LEVELS = 9u;
 const OPEN = 32u;      // numbers in which a probe keeps what it sees of the sky's directions (skyopen.wgsl)
-const FLOORS = 7u;     // the ground's light: a layer for each level, then the widest again, blended over ever wider squares
+const FLOORS = 12u;    // the ground's light: a layer for each level, then the widest again, blended over ever wider squares
 // What a probe holds, nine terms of each. The first four are fitted to half the sphere alone: there is
 // no sky under the horizon, and nine terms that must also draw that step lose a fifth of what a wall
 // receives. They hold only for directions that go up; for BELOW, turn the direction round.
@@ -22,13 +22,17 @@ const WHOLE = 4u;     // the light all things send from everywhere, without the 
 const ALL = 5u;       // and with it, for the mist; w: what part of the sky is seen, fitted to the upper half alone
 const PARTS = 6u;
 
-struct Volume { levels: array<vec4f, 4> }     // the low corner of each level and the size of its cells, metres
+/** Where the levels stand (levels.wgsl), each a window that glides over a grid fixed in the world. */
+struct Volume {
+	levels: array<vec4f, LEVELS>,     // the low corner of each and the size of its cells, metres
+	turns: array<vec4u, LEVELS>,      // the number of that corner's cell in the world, as far as the store is wide
+	begins: array<vec4f, LEVELS>,     // from where to where it is asked, in cells from that corner: no farther than it is filled, and
+	ends: array<vec4f, LEVELS>,       // just so far round the camera, or its edge would be seen to jump each time the window does
+	mapped: vec4f,                    // xy: round which place, along x and z, and z: how far the sky's own maps hold everything (sky.wgsl)
+}
 
-fn cellAt( level: u32, c: vec3u ) -> u32 { return ( ( level * CELLS.z + c.z ) * CELLS.y + c.y ) * CELLS.x + c.x; }
-fn probeAt( level: u32, c: vec3u ) -> u32 { return ( ( level * PROBES.z + c.z ) * PROBES.y + c.y ) * PROBES.x + c.x; }
-
-/** Where a probe's term lies in the probes' texture. */
-fn probeTexel( level: u32, part: u32, term: u32, probe: vec3u ) -> vec3u { return probe + PROBES * vec3u( part, level, term ); }
+/** The number of a cell in a box as large as a level, while such a box is counted. */
+fn boxAt( c: vec3u ) -> u32 { return ( c.z * CELLS.y + c.y ) * CELLS.x + c.x; }
 
 /** A colour in 32 bits: nine for each and one exponent. */
 fn squeezed( c: vec3f ) -> u32 {

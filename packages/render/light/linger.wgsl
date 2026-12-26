@@ -5,7 +5,7 @@
 // leaf has stirred, other texels meet them: the light on a plane is right on average, and trembles. What
 // changes slowly is therefore blended in slowly. The last picture is asked where the same ray went through
 // the crowns: what stands there has not moved in it, and what stands nearer or further hardly has.
-struct One { level: u32, share: f32, crowns: f32 }     // how much the new picture counts; how high the crowns stand
+struct One { level: u32, share: f32, crowns: f32 }     // how much the new picture counts; how high the crowns stand over the ground
 
 @group( 0 ) @binding( 0 ) var<uniform> one: One;
 @group( 0 ) @binding( 1 ) var<storage, read> falls: array<Fall>;
@@ -14,6 +14,7 @@ struct One { level: u32, share: f32, crowns: f32 }     // how much the new pictu
 @group( 0 ) @binding( 4 ) var last: texture_2d<f32>;
 @group( 0 ) @binding( 5 ) var soft: sampler;
 @group( 0 ) @binding( 6 ) var drawn: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 7 ) var lands: texture_2d<f32>;
 
 /** The last picture between its texels, as sharp as it is, however often it is moved on: Catmull and
  * Rom's curve through four texels each way, by five blended reads (Jimenez, Filmic SMAA, 2016). */
@@ -41,7 +42,8 @@ fn lastAt( spot: vec2f, size: vec2f ) -> vec4f {
 	let size = vec2f( textureDimensions( drawn ) );
 	let q = ( vec2f( id.xy ) + 0.5 ) / size * 2 - 1;
 	let line = fall.middle.xyz + fall.across.xyz * q.x - fall.up.xyz * q.y;
-	let p = vec4f( line + fall.toward.xyz * ( ( one.crowns - line.y ) / fall.toward.y ), 1 );
+	let crowns = fall.across.w + textureSampleLevel( lands, soft, landsAt( vec2f( q.x, - q.y ), one.level, size.x ), 0 ).r + one.crowns;
+	let p = vec4f( line + fall.toward.xyz * ( ( crowns - line.y ) / fall.toward.y ), 1 );
 	let at = vec2f( dot( was.u, p ), - dot( was.v, p ) );
 	let new_ = textureLoad( fresh, id.xy, 0 );
 	let share = select( 1.0, one.share, all( abs( at ) < vec2f( 0.99 ) ) );

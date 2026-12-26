@@ -88,8 +88,11 @@ fn turning( own: vec3f, fast: f32, time: f32 ) -> mat3x3f {
 	let there = thereOf( r, g, now.moment );
 	if ( there <= 0 ) { return; }
 	let own = chances( vec3u( i, 9, r.seed ), 0 );
-	let most = max( r.white.x, max( r.white.y, r.white.z ) );
-	var s = Speck( g.at - g.goes * ( 0.5 * now.open ), 0.5 * g.size, g.at + g.goes * ( 0.5 * now.open ), there * max( 1, r.shows / ( 0.785 * g.size * g.size ) ), shining( r, g.size, g.age, own.x ), r.soft, r.ahead, most, id.x, pack4x8unorm( vec4f( r.white / max( most, 1e-6 ), 1 ) ) );
+	// (light goes through a single grain and is turned ahead; a lump turns it back)
+	let single = g.size <= r.grain;
+	let white = select( r.white, r.single, single );
+	let most = max( white.x, max( white.y, white.z ) );
+	var s = Speck( g.at - g.goes * ( 0.5 * now.open ), 0.5 * g.size, g.at + g.goes * ( 0.5 * now.open ), there * max( 1, r.shows / ( 0.785 * g.size * g.size ) ), shining( r, g.size, g.age, own.x ), r.soft, select( - 0.35, r.ahead, single ), most, id.x, pack4x8unorm( vec4f( white / max( most, 1e-6 ), 1 ) ) );
 	if ( many > 1 ) {
 
 		let k = ( id.x - r.first ) % many;
