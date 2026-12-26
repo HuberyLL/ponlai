@@ -69,7 +69,9 @@ export function roundLaid( s: Structure, name: string, { of: n, proud = 0 }: Lay
 	for ( const [ a, b ] of whole ) s.place( s.kind( name, [ flat ? 1 : 0, R, count ], 2, ( mesh, seed ) => growInlay( mesh, n, seed, { flat, laid: ( u, v, o ) => bent( u, v, o ) } ), n ), [ x, foot + b * k, z ], facing( a * k / R ), Y, { older: jog( s, 0.06 ) } );
 	// (the ends of the unrolled area meet at the back: nothing is cut there)
 	const [ , , b0, b1 ] = boundsOf( own ), open = own.holes.length > 0, inside = ( u: number, v: number ) => open ? Math.min( v - b0, b1 - v, ...own.holes.map( ( h ) => - within( { corners: h, holes: [] }, u, v ) ) ) : Math.min( v - b0, b1 - v );
-	if ( ! open ) for ( const b of [ ...new Set( cut.map( ( c ) => c[ 1 ] ) ) ] ) { const kind = ( ) => s.kind( `${ name } cut`, [ flat ? 1 : 0, R, count, b0 - b, b1 - b ], 1, ( mesh, seed ) => growInlay( mesh, n, seed, { flat, laid: ( u, v, o ) => bent( u, v, o ), within: ( _, v ) => inside( 0, v + b ) } ), n ); for ( let i = 0; i < count; i ++ ) s.place( kind(), [ x, foot + b * k, z ], facing( 2 * Math.PI * ( i + 0.5 ) / count - Math.PI ), Y ); }
+	// (nor is a row laid that the field only touches)
+	const half = n.size[ 1 ] / 2 + overOf( n ) - 1e-3;
+	if ( ! open ) for ( const b of [ ...new Set( cut.map( ( c ) => c[ 1 ] ) ) ].filter( ( v ) => b0 - v < half && b1 - v > - half ) ) { const kind = ( ) => s.kind( `${ name } cut`, [ flat ? 1 : 0, R, count, b0 - b, b1 - b ], 1, ( mesh, seed ) => growInlay( mesh, n, seed, { flat, laid: ( u, v, o ) => bent( u, v, o ), within: ( _, v ) => inside( 0, v + b ) } ), n ); for ( let i = 0; i < count; i ++ ) s.place( kind(), [ x, foot + b * k, z ], facing( 2 * Math.PI * ( i + 0.5 ) / count - Math.PI ), Y ); }
 	else if ( cut.length ) s.place( s.kind( `${ name } cut`, [ flat ? 1 : 0, R, count, keyed( own ) ], 1, ( mesh, seed ) => cut.forEach( ( [ a, b ], i ) => growInlay( mesh, n, seed + i, { flat, laid: ( u, v, o ) => bent( u + a, v + b, o ), within: ( u, v ) => inside( u + a, v + b ) } ) ), n ), [ x, foot, z ], X, Y );
 
 }

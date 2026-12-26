@@ -4,7 +4,7 @@
 // edge two lines set out into each of the two polygons, at one angle to the edge; each goes on until it meets
 // one that set out from another edge of the same polygon. In a polygon of twelve sides that makes a star of
 // twelve points, in a square one of four, and since every line goes on across the edge into the next polygon
-// they weave through the whole plane. Which polygons, and which angle, is all there is to choose: the five
+// they weave through the whole plane. Which polygons, and which angle, is all there is to choose: the six
 // floors below and the angles between 20 and 75 degrees give everything from a plain net of crosses to stars
 // of twelve points between hexagons.
 //

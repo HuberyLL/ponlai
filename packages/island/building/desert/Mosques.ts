@@ -7,21 +7,21 @@ import { type Hole, type Skeleton, type Vec, type Wall, archArea, bones, box, ca
 import { arched, basin, bayed, domed, fronted, girdled, opens, paved, portal, ringed, slender } from './Planning.ts';
 
 /** The front of a court: a portal as high as a tower with a honeycomb in its niche, a dome that swells out behind it, a tower on either hand, walls of arches in two storeys beside them that turn forward round the court. */
-export function tiledMosque( { half = 8.4, spring = 15.5, rise = 8.6, wide = 25, high = 31, dome = 13, drum = 6, crown = 21.5, tower = 48, bays = 3, bay = 5.6, wings = 2 }: { half?: number; spring?: number; rise?: number; wide?: number; high?: number; dome?: number; drum?: number; crown?: number; tower?: number; bays?: number; bay?: number; wings?: number } = {} ): Skeleton {
+export function tiledMosque( { half = 9.2, spring = 16.2, rise = 9.6, wide = 25, high = 31, dome = 13, drum = 6, crown = 21.5, tower = 48, bays = 2, bay = 5.6, wings = 2 }: { half?: number; spring?: number; rise?: number; wide?: number; high?: number; dome?: number; drum?: number; crown?: number; tower?: number; bays?: number; bay?: number; wings?: number } = {} ): Skeleton {
 
-	const long = bays * bay, storeys = [ { high: 6.6, wide: 4, spring: 3.4, rise: 2.2, as: 'niche' }, { high: 6.4, wide: 4, spring: 3.2, rise: 2.2, as: 'niche', foot: 0.05 } ], side = fronted( { n: bays, bay, storeys } ), wing = fronted( { n: wings, bay, storeys } ), z = - 13.5 - dome, hall = high - 5, tall = high + 3;
+	const long = bays * bay, storeys = [ { high: 6.6, wide: 4, spring: 3.4, rise: 2.2, as: 'cell' }, { high: 6.4, wide: 4, spring: 3.2, rise: 2.2, as: 'cell', foot: 0.05 } ], side = fronted( { n: bays, bay, storeys } ), wing = fronted( { n: wings, bay, storeys } ), great = fronted( { n: 1, bay: 9, storeys: [ { high: 13, wide: 6.2, spring: 6.2, rise: 3.7, as: 'bare' } ] } ), beside = wide / 2 + 9, z = - 13.5 - dome, hall = high - 5, tall = high + 3;
 	const minaret = ( e: number ) => slender( { at: [ e * ( wide / 2 - 1.6 ), - 3.4 ], foot: 0, tip: 1.6, stages: [
-		{ radius: 1.75, high: tall, belts: [ [ 'girth', 0.55, 1 ] ] }, { radius: 1.6, high: tower - tall - 9, belts: [ [ 'girth', 0, 0.78 ] ], balcony: { out: 1, high: 1.7, rail: 1.05, cells: 16, tiers: 4 } }, { radius: 1.05, high: 5.2, belts: [ [ 'girth', 0.05, 0.9 ] ] },
+		{ radius: 1.75, high: tall, belts: [ [ 'girth', 0.55, 1 ] ] }, { radius: 1.6, high: tower - tall - 9, belts: [ [ 'girth', 0, 0.82 ] ], balcony: { out: 1, high: 1.7, rail: 1.05, cells: 16, tiers: 4 } }, { radius: 1.05, high: 5.2, belts: [ [ 'girth', 0.05, 0.9 ] ] },
 	], cap: { as: 'dome', high: 2.2, out: 0.12 } } );
 	return together(
-		portal( { wide, high, thick: 1.6, half, spring, rise, deep: 7.5, square: 0.55, comb: { cells: 12, tiers: 8 }, bands: [ [ 'edging', 0.45 ], [ 'border', 1.5 ], [ 'edging', 0.35 ] ], dado: 2.4, opens: [ arched( 'door', half, 4.4, 0, 4.6, 2.6 ), arched( 'screen', [ half - 4.6, half + 4.6 ], 2.2, 8.4, 2.6, 1.3 ), arched( 'screen', half, 3.4, 9, 3.2, 2 ) ], sides: [ arched( 'niche', 3, 2.8, 0.05, 4.2, 1.8 ), arched( 'screen', 3, 2.4, 8.4, 2.8, 1.4 ) ] } ),
+		portal( { wide, high, thick: 1.6, half, spring, rise, deep: 7.5, square: 0.55, comb: { cells: 12, tiers: 8 }, bands: [ [ 'edging', 0.45 ], [ 'border', 1.5 ], [ 'edging', 0.35 ] ], dado: 2.4, opens: [ arched( 'bare', half, 7.4, 0, 9.4, 4.4 ), arched( 'niche', [ half - 6.6, half + 6.6 ], 2.4, 0.05, 4.2, 1.5 ), arched( 'screen', [ half - 6.6, half + 6.6 ], 2.2, 8.4, 2.8, 1.4 ) ], sides: [ arched( 'niche', 3, 2.8, 0.05, 4.2, 1.8 ), arched( 'screen', 3, 2.4, 8.4, 2.8, 1.4 ) ] } ),
 		minaret( - 1 ), minaret( 1 ),
-		carried( { on: box( 2 * dome + 5, 2 * dome + 5, [ 0, z ] ), of: 'wall', thick: 1.2, storeys: [ { high: hall - 3 } ] } ), carried( { on: ringed( 8, dome + 0.8, [ 0, z ] ), of: 'wall', thick: 0.8, storeys: [ { high: 3.4 } ] }, hall - 3 ),
-		paved( 2 * dome + 5, 2 * dome + 5, [ 0, z ], hall - 3.02, 'roof' ),
+		carried( { on: box( 2 * dome + 5, 2 * dome + 7.9, [ 0, z + 1.45 ] ), of: 'wall', thick: 1.2, storeys: [ { high: hall - 3, opens: [ [ arched( 'bare', dome + 2.5, 7.4, 0, 9.4, 4.4 ) ] ] } ] } ), carried( { on: ringed( 8, dome + 0.8, [ 0, z ] ), of: 'wall', thick: 0.8, storeys: [ { high: 3.4 } ] }, hall - 3 ),
+		paved( 2 * dome + 5, 2 * dome + 5, [ 0, z ], hall - 3.02, 'roof' ), paved( 2 * half + 2, 2 * dome + 12, [ 0, z + 3.4 ], 0.02 ),
 		domed( { at: [ 0, z ], foot: hall, radius: dome, drum, high: crown, windows: { n: 16, wide: 1.1, high: 1.8, as: 'screen' }, belts: [ [ 'girdle', 0.02, 0.22 ], [ 'belt', 0.22, 0.8 ], [ 'girdle', 0.8, 0.98 ] ], tip: 2.6 } ),
-		moved( side, [ wide / 2, 0, - 1.2 ] ), moved( side, [ - wide / 2 - long, 0, - 1.2 ] ),
-		moved( wing, [ wide / 2 + long, 0, - 1.2 ], - Math.PI / 2 ), moved( wing, [ - wide / 2 - long, 0, - 1.2 + wings * bay ], Math.PI / 2 ),
-		paved( wide + 2 * long, wings * bay + 7, [ 0, wings * bay / 2 + 2.3 ], 0.02 ), basin( 9, 5, [ 0, wings * bay - 1.2 ] ),
+		moved( great, [ wide / 2, 0, - 1.2 ] ), moved( great, [ - beside, 0, - 1.2 ] ), moved( side, [ beside, 0, - 1.2 ] ), moved( side, [ - beside - long, 0, - 1.2 ] ),
+		moved( wing, [ beside + long, 0, - 1.2 ], - Math.PI / 2 ), moved( wing, [ - beside - long, 0, - 1.2 + wings * bay ], Math.PI / 2 ),
+		paved( 2 * beside + 2 * long, wings * bay + 7, [ 0, wings * bay / 2 + 2.3 ], 0.02 ), basin( 9, 5, [ 0, wings * bay - 1.2 ] ),
 	);
 
 }
@@ -55,7 +55,7 @@ export function domedMosque( { dome = 9.7, crown = 37, square = 40, wall = 15.5,
 	return together(
 		carried( { on: box( square, square ), of: 'wall', thick: 1.6, storeys: [ { high: wall, opens: [ door, facade, facade, facade ], bands: [ { of: 'cornice', at: wall - 0.35 } ] } ] } ), paved( square, square, [ 0, 0 ], wall - 0.05, 'roof' ),
 		// (the block in the middle that the great arches make, a tower on each of its corners)
-		carried( { on: box( inner, inner ), of: 'wall', thick: 1.2, storeys: [ { high: block - wall, bands: [ { of: 'cornice', at: block - wall - 0.3 } ] } ] }, wall ), paved( inner, inner, [ 0, 0 ], block - 0.05, 'roof' ),
+		carried( { on: box( inner, inner ), of: 'wall', thick: 1.2, storeys: [ { high: block - wall, opens: Array.from( { length: 4 }, () => [ arched( 'glazed', [ 3.4, inner - 3.4 ], 1.2, 6.2, 1.4, 0.8, 'pointed' ) ] ), bands: [ { of: 'cornice', at: block - wall - 0.3 } ] } ] }, wall ), paved( inner, inner, [ 0, 0 ], block - 0.05, 'roof' ),
 		domed( { at: [ 0, 0 ], foot: block, radius: dome + 0.7, drum, high, curve: 'bowl', windows: { n: 24, wide: 1.15, high: 1.1, as: 'glazed' }, tip: 2.6 } ),
 		...[ 0, 1, 2, 3 ].map( ( k ) => { const a = k * Math.PI / 2, x = far * Math.sin( a ), y = far * Math.cos( a ); return domed( { at: [ x, y ], foot: spring - 2.6, radius: half, drum: 2.6, high: block - spring - 0.9, curve: 'bowl', of: 'halfdome', windows: { n: 24, wide: 1.1, high: 1, as: 'glazed' }, tip: 0 } ); } ),
 		...turrets.map( ( [ x, y ] ) => together( carried( { on: ringed( 8, 2.3, [ x * ( inner / 2 - 0.6 ), y * ( inner / 2 - 0.6 ) ] ), of: 'turret', thick: 0.5, storeys: [ { high: block + 2.2 - wall, bands: [ { of: 'cornice', at: block + 2 - wall } ] } ] }, wall ), domed( { at: [ x * ( inner / 2 - 0.6 ), y * ( inner / 2 - 0.6 ) ], foot: block + 2.2, radius: 2.4, drum: 0, high: 2.2, curve: 'bowl', of: 'cupola', tip: 1.2 } ), domed( { at: [ x * ( side - 5.2 ), y * ( side - 5.2 ) ], foot: wall, radius: 4.1, drum: 1.9, high: 3.4, curve: 'bowl', of: 'cupola', windows: { n: 12, wide: 0.9, high: 0.7, as: 'glazed' }, tip: 1.4 } ) ) ),

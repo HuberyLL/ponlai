@@ -10,7 +10,7 @@ import { DESERT_LISTS } from './Lists.ts';
 import { columnHall, domedMosque, ribbedTomb, tiledMosque } from './Mosques.ts';
 import { arched, domed, field, girdled, opens, portal, tipped } from './Planning.ts';
 import { DESERT_MATERIALS } from './Stuffs.ts';
-import { orielHouse, townGate } from './Towns.ts';
+import { orielHouse, towerHouse, townGate } from './Towns.ts';
 
 /** The lists with the materials of every trade: what is not of this age's own ( doors, hinges, glass, boards ) is medieval Europe's. */
 export const DESERT_WORKS = { materials: { ...EUROPE_WORKS.materials, ...DESERT_MATERIALS }, ...DESERT_LISTS };
@@ -73,11 +73,13 @@ const samples = {
 	shopvault: ( build, numbers, seed ) => piece( build, numbers, seed, 'brick', () => marketStreet( { n: 3 } ), { coarse: 3 } ),
 	tiledmosque: ( build, numbers, seed ) => piece( build, numbers, seed, 'tiled', () => tiledMosque(), { coarse: 5 } ),
 	columnhall: ( build, numbers, seed ) => piece( build, numbers, seed, 'hall', () => columnHall(), { coarse: 4 } ),
+	hallbays: ( build, numbers, seed ) => piece( build, numbers, seed, 'hall', () => columnHall( { rows: 3, bays: 3 } ), { coarse: 2.4 } ),
 	leadenmosque: ( build, numbers, seed ) => piece( build, numbers, seed, 'leaden', () => domedMosque(), { coarse: 6 } ),
 	mudmosque: ( build, numbers, seed ) => piece( build, numbers, seed, 'river', () => earthMosque(), { coarse: 5 } ),
 	ribbedtomb: ( build, numbers, seed ) => piece( build, numbers, seed, 'ribbed', () => ribbedTomb(), { coarse: 5 } ),
 	windhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'straw', () => courtHouse(), { coarse: 5 } ),
 	orielhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'coral', () => orielHouse(), { coarse: 5 } ),
+	whitetower: ( build, numbers, seed ) => piece( build, numbers, seed, 'gypsum', () => towerHouse(), { coarse: 4 } ),
 	earthcastle: ( build, numbers, seed ) => piece( build, numbers, seed, 'red', () => earthCastle(), { coarse: 5 } ),
 	reedcourt: ( build, numbers, seed ) => piece( build, numbers, seed, 'lace', () => columnCourt(), { coarse: 6 } ),
 	raygate: ( build, numbers, seed ) => piece( build, numbers, seed, 'ochre', () => townGate(), { coarse: 5 } ),
