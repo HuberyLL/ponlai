@@ -11,8 +11,10 @@ import type { PieceKit, Stone } from './Orders.ts';
 const T = Math.PI / 2, UPRIGHT: Vec = [ 0, 0, T ], FACING: Vec = [ 0, - T, 0 ];
 /** Turned about the upright: its line goes up. */
 const upright = ( line: readonly Point[], at: Vec = [ 0, 0, 0 ], more: Partial<Placed> = {} ): Placed => ( { form: { kind: 'turned', line: line.map( ( p ): Point => [ ...p ] ) }, at, turn: UPRIGHT, ...more } );
-/** Turned about the way out: a rosette, a boss. */
-const facing = ( line: readonly Point[], at: Vec = [ 0, 0, 0 ], more: Partial<Placed> = {} ): Placed => ( { form: { kind: 'turned', line: line.map( ( p ): Point => [ ...p ] ) }, at, turn: FACING, ...more } );
+/** The same with corners where its line has them. */
+const straight = ( line: readonly Point[] ): Placed => ( { form: { kind: 'turned', straight: true, line }, turn: UPRIGHT } );
+/** Turned about the way out, from corner to corner of its line: a rosette, a boss. */
+const facing = ( line: readonly Point[], at: Vec = [ 0, 0, 0 ], more: Partial<Placed> = {} ): Placed => ( { form: { kind: 'turned', straight: true, line: line.map( ( p ): Point => [ ...p ] ) }, at, turn: FACING, ...more } );
 const ball = ( size: Vec, at: Vec, more: Partial<Placed> = {} ): Placed => ( { form: { kind: 'ball', size }, at, ...more } );
 const limb = ( line: ReadonlyArray<readonly [ number, number, number, number ]>, more: Partial<Placed> = {} ): Placed => ( { form: { kind: 'limb', line }, ...more } );
 export const piece = ( stone: Stone, of: readonly Placed[], { soft = 0.01, variants = 2, fine }: { soft?: number; variants?: number; fine?: number } = {} ): PieceKit => ( { as: 'piece', variants, of: { ...stone, ...fine ? { fine } : {}, form: { kind: 'joined', soft, of } satisfies Form } } );
@@ -24,7 +26,8 @@ export const greatScroll = ( stone: Stone, wide: number, high: number, thick: nu
 
 	const R = 0.25 * Math.min( wide, high ), r = 0.55 * R, x = ( v: number ) => way * v, bend: Point[] = Array.from( { length: 11 }, ( _, k ): Point => { const a = k / 10 * T; return [ - wide / 2 + r + ( wide - R - r ) * ( 1 - Math.cos( a ) ), R * 1.6 + ( high - r * 1.6 - R * 1.6 ) * ( 1 - Math.sin( a ) ) ]; } ), plate: Point[] = [ [ - wide / 2, 0 ], [ wide / 2 - R, 0 ], ...[ ...bend ].reverse(), [ - wide / 2, high ] ];
 	const rim = [ ...bend.map( ( [ a, b ] ) => [ x( a ), b, thick * 0.32, 0.11 * R ] as const ) ];
-	return piece( stone, [
+	// ( nothing is knocked off its edges: it stands high up, and a disc as large as a man has more of them than the tool that chips can hold )
+	return piece( { ...stone, chips: undefined }, [
 		{ form: { kind: 'sawn', straight: true, thick: 0.8 * thick, line: ( way > 0 ? plate : plate.map( ( [ a, b ] ): Point => [ - a, b ] ).reverse() ) } },
 		facing( [ [ - thick / 2, 0 ], [ - thick / 2, R ], [ thick / 2, R ], [ thick / 2, 0 ] ], [ x( wide / 2 - R ), R, 0 ] ), facing( [ [ - thick / 2, 0 ], [ - thick / 2, r ], [ thick / 2, r ], [ thick / 2, 0 ] ], [ x( - wide / 2 + r ), high - r, 0 ] ), limb( rim ),
 		...[ [ wide / 2 - R, R, 0.88 * R, 1 ], [ - wide / 2 + r, high - r, 0.86 * r, - 1 ] ].map( ( [ a, b, q, e ] ) => limb( winding( q, 2.1, ( e * way ) as 1 | - 1, 0.13 * q, thick * 0.52 ), { at: [ x( a ), b, 0 ] } ) ),
@@ -36,7 +39,7 @@ export const greatScroll = ( stone: Stone, wide: number, high: number, thick: nu
 export const snail = ( stone: Stone, back: Stone, r: number, thick: number ): readonly [ PieceKit, PieceKit ] => {
 
 	const t = thick / 2, x = 0.25 * r, wall = - 1.25 * r, tail: Point[] = [ [ wall, 0 ], [ x, 0 ], [ x, 1.98 * r ], ...Array.from( { length: 7 }, ( _, k ): Point => { const a = k / 6 * T; return [ wall + 0.35 * r + ( x - wall - 0.35 * r ) * ( 1 - Math.sin( a ) ), 3.1 * r - 1.12 * r * Math.cos( a ) ]; } ), [ wall, 3.1 * r ] ];
-	return [ piece( stone, [ { form: { kind: 'sawn', straight: true, thick: 0.8 * thick, line: tail } }, facing( [ [ - t, 0 ], [ - t, r ], [ t, r ], [ t, 0 ] ], [ x, r, 0 ] ), ...[ - 1, 1 ].flatMap( ( e ) => [ limb( winding( 0.86 * r, 2.2, - 1, 0.12 * r, e * t ), { at: [ x, r, 0 ] } ), ball( [ 0.4 * r, 0.4 * r, 0.3 * r ], [ x, r, e * t ] ) ] ) ], { soft: 0.02 * r } ),
+	return [ piece( { ...stone, chips: undefined }, [ { form: { kind: 'sawn', straight: true, thick: 0.8 * thick, line: tail } }, facing( [ [ - t, 0 ], [ - t, r ], [ t, r ], [ t, 0 ] ], [ x, r, 0 ] ), ...[ - 1, 1 ].flatMap( ( e ) => [ limb( winding( 0.86 * r, 2.2, - 1, 0.12 * r, e * t ), { at: [ x, r, 0 ] } ), ball( [ 0.4 * r, 0.4 * r, 0.3 * r ], [ x, r, e * t ] ) ] ) ], { soft: 0.02 * r } ),
 		piece( back, [ { form: { kind: 'turned', straight: true, line: [ [ - 0.86 * t, 0.9 * r ], [ - 0.86 * t, 1.03 * r ], [ - 0.4 * t, 1.09 * r ], [ 0.4 * t, 1.09 * r ], [ 0.86 * t, 1.03 * r ], [ 0.86 * t, 0.9 * r ] ], hollow: true, ribs: { count: 26, deep: 0.05 * r } }, at: [ x, r, 0 ], turn: FACING } ], { soft: 0.01 * r } ) ];
 
 };
@@ -83,6 +86,6 @@ export const figure = ( stone: Stone, high: number, way: 1 | - 1 = 1 ): PieceKit
 
 };
 /** A pot on a chimney, its foot at 0. */
-export const chimneyPot = ( clay: Stone, high: number, r = 0.13 ): PieceKit => piece( clay, [ upright( [ [ 0, 0 ], [ 0, 1.15 * r ], [ 0.1, 1.15 * r ], [ 0.14, r ], [ high - 0.14, 0.82 * r ], [ high - 0.12, r ], [ high - 0.05, r ], [ high, 0.88 * r ], [ high, 0 ] ] ), { ...upright( [ [ high - 0.35, 0 ], [ high - 0.35, 0.62 * r ], [ high + 0.05, 0.62 * r ], [ high + 0.05, 0 ] ] ), less: true } ], { soft: 0.002, variants: 3 } );
+export const chimneyPot = ( clay: Stone, high: number, r = 0.13 ): PieceKit => piece( clay, [ straight( [ [ 0, 0 ], [ 0, 1.15 * r ], [ 0.1, 1.15 * r ], [ 0.14, r ], [ high - 0.14, 0.82 * r ], [ high - 0.12, r ], [ high - 0.05, r ], [ high, 0.88 * r ], [ high, 0 ] ] ), { ...straight( [ [ high - 0.35, 0 ], [ high - 0.35, 0.62 * r ], [ high + 0.05, 0.62 * r ], [ high + 0.05, 0 ] ] ), less: true } ], { soft: 0.002, variants: 3 } );
 /** The bracket under a balcony or a cornice, seen from the front: it hangs from 0, its scroll below. */
 export const hangingScroll = ( stone: Stone, wide: number, high: number, out: number ): PieceKit => { const disc = ( z: number, y: number, r: number ): Placed => ( { form: { kind: 'turned', line: [ [ - 0.54 * wide, 0 ], [ - 0.54 * wide, r ], [ 0.54 * wide, r ], [ 0.54 * wide, 0 ] ] }, at: [ 0, y, z ] } ); return piece( stone, [ { form: { kind: 'sawn', straight: true, thick: wide, line: [ [ 0.03, 0 ], [ - out, 0 ], [ - out, - 0.2 * high ], [ - 0.72 * out, - 0.42 * high ], [ - 0.4 * out, - 0.62 * high ], [ - 0.3 * out, - 0.95 * high ], [ - 0.12 * out, - high ], [ 0.03, - high ] ] }, turn: [ 0, T, 0 ] }, disc( out - 0.17 * high, - 0.18 * high, 0.17 * high ), disc( 0.26 * out, - 0.88 * high, 0.11 * high ) ], { soft: 0.01 } ); };

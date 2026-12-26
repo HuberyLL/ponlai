@@ -52,7 +52,7 @@ export const EUROPE1500_SCENES: Readonly<Record<string, Seen>> = {
 	gasholder: { ...gasyard, plan: () => { const yard = gasyard.plan(); return { ...together( yard, pieces( 'gas lamp', [ [ [ - 15.5, 0, 38 ], [ 0, 0, 1 ] ], [ [ 2, 0, 27 ], [ 0, 0, 1 ] ] ] ) ), leads: yard.leads }; }, coarse: 4, near: ( [ x, , z ] ) => x > - 30 && z > - 20 },
 	palms: { ...palmhouse, coarse: 4 },
 	ironyard: { list: 'gasworks', plan: ironYard, coarse: 2.5, age: 0.5 },
-	publichouse: { list: 'victorian', plan: () => bayTerrace( { n: 1, wide: 5.2, deep: 9, storeys: [ 3.3, 3.2 ] } ), coarse: 4.2, near: ( [ , , z ] ) => z > 1.6 },
+	publichouse: { list: 'victorian', plan: () => bayTerrace( { n: 1, wide: 5.2, deep: 9, storeys: [ 3.3, 3.2 ] } ), coarse: 4.8, near: ( [ , , z ] ) => z > - 0.6 },
 	railings: { list: 'boulevard', plan: () => railWall( [ [ 'stone', 'spears' ], [ 'bars', 'loops' ], [ 'scrolls', 'scrolls' ] ], 2.1, 1.42 ), coarse: 1.5, more: SHOWN },
 	lampsandclock: { list: 'victorian', plan: () => together( carried( { on: box( 4.2, 1, [ 0, - 0.5 ] ), of: 'brick', thick: 0.34, storeys: [ { high: 4.6 } ] } ), pieces( 'clock', [ [ [ 0.35, 3.1, 0.07 ], [ 0, 0, 1 ] ] ] ), pieces( 'wall lamp', [ [ [ - 1.35, 3, 0 ], [ 0, 0, 1 ] ] ] ), pieces( 'gas lamp', [ [ [ 1.75, 0, 1.1 ], [ 0, 0, 1 ] ] ] ) ), coarse: 1.5 },
 };

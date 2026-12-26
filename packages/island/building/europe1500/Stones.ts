@@ -39,7 +39,7 @@ export const QUARRIES_1500 = {
 export interface Rusticated { groove: number; deep: number; edge: readonly [ number, number ]; rough?: readonly [ high: number, length: number ]; high: readonly number[]; long: number }
 export const RUSTICATED = {
 	/** as they came from the quarry, a hand's breadth out of the wall */
-	rough: { groove: 0.065, deep: 0.13, edge: [ 0.06, 0.11 ], rough: [ 0.075, 0.42 ], high: [ 0.62, 0.52, 0.66, 0.48 ], long: 1.35 },
+	rough: { groove: 0.05, deep: 0.13, edge: [ 0.05, 0.085 ], rough: [ 0.042, 0.5 ], high: [ 0.62, 0.52, 0.66, 0.48 ], long: 1.35 },
 	/** smooth cushions with a groove round each */
 	channelled: { groove: 0.034, deep: 0.03, edge: [ 0.012, 0.018 ], high: [ 0.48, 0.44, 0.5 ], long: 1.05 },
 	/** sawn faces with a square groove, the foot of a town house of later days */
@@ -51,7 +51,7 @@ export const rusticated = ( { block, bed }: Quarry, { groove, deep, edge, rough,
 
 	const own: Block = { ...block, size: [ long, high[ 0 ], 0.3 ], edge, ...rough ? { face: { ...block.face, grain: { length: rough[ 1 ], high: rough[ 0 ], fall: 0.6, least: 0.006 } }, fine: 0.008, ragged: { size: 0.05, high: 0.006 } } : {} };
 	const band: Band = { name, block: own, bed, joint: groove, back: deep, loose: rough ? [ 0.004, 0.012, 0.008 ] : [ 0.0005, 0.0012, 0.001 ], variants: rough ? 22 : 14, older: 0.2, stones: { long: [ 0.7, 0.85, 1, 1.2, 1.4 ], high } };
-	return { bands: [ band ], lintel: { ...own, size: [ 1, high[ 0 ], 0.3 ] }, voussoir: { ...own, size: [ 0.7, 0.5, 0.5 ] }, wedges: { joint: Math.max( 0.004, 0.8 * groove ), deep: 0.5, variants: 3 } };
+	return { bands: [ band ], lintel: { ...own, size: [ 1, high[ 0 ], 0.3 ] }, voussoir: { ...block, edge: rough ? [ 0.02, 0.035 ] : edge, size: [ 0.7, 0.5, 0.5 ] }, wedges: { joint: Math.max( 0.004, 0.8 * groove ), deep: 0.5, variants: 3 } };
 
 };
 

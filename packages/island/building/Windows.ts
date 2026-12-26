@@ -69,7 +69,7 @@ export function paned( s: Structure, { at, along, out, hole: { wide, foot, head,
 		if ( drapes ) for ( const e of [ - 1, 1 ] ) { const w = round( drapes.share * wide, 0.02 ), tall = round( crown - low, 0.02 ); skinned( s, { at: put( e < 0 ? - h : h - w, low, - D - 0.09 ), along, up: Y, out, area: { corners: [ [ 0, 0 ], [ w, 0 ], [ w, tall ], [ 0, tall ] ], holes: [] } }, drapes.of ); }
 
 	}
-	if ( behind ) { const { past = 0.5 } = behind, w = round( wide + 2 * past, 0.05 ), tall = round( crown + past, 0.05 ); skinned( s, { at: put( - w / 2, - 0.1, set - behind.at ), along, up: Y, out, area: { corners: [ [ 0, 0 ], [ w, 0 ], [ w, tall ], [ 0, tall ] ], holes: [] } }, behind.of ); }
+	if ( behind ) { const { past = 0.5 } = behind, w = round( wide + 2 * past, 0.05 ), tall = round( crown + past, 0.05 ); skinned( s, { at: put( - w / 2, - 0.1, - behind.at ), along, up: Y, out, area: { corners: [ [ 0, 0 ], [ w, 0 ], [ w, tall ], [ 0, tall ] ], holes: [] } }, behind.of ); }
 
 }
 
