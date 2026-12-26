@@ -48,6 +48,23 @@ export function castle( { wide = 40, deep = 36, high = 12, radius = 4.4, tower =
 
 }
 
+/**
+ * A stronghold on whatever ground there is: a wall through `ring`, its corners in order with the outside to the
+ * right of the way and one tower on each, `towers` how thick and how high ( a third number: the pitch of a pointed
+ * roof on it, without it battlements ); a gate tower astride the wall `gate`; within, a great tower under a steep roof.
+ */
+export function stronghold( { ring = [ [ - 14, 9 ], [ 13, 11 ], [ 16, - 5 ], [ 1, - 14 ], [ - 15, - 8 ] ], high = 7.5, thick = 1.8, towers = [ [ 2.9, 12, 62 ], [ 3.3, 10.5 ], [ 2.7, 13.5, 64 ], [ 3.1, 11.5, 60 ], [ 2.8, 10.5 ] ], gate = 0, great = { at: [ 2, - 3.5 ], wide: 9, deep: 8, storeys: [ 4.6, 4.2, 4.2, 4 ], pitch: 58, turn: 0.12 } }: { ring?: readonly Corner[]; high?: number; thick?: number; towers?: ReadonlyArray<readonly [ radius: number, high: number, pitch?: number ]>; gate?: number; great?: { at: Corner; wide: number; deep: number; storeys: readonly number[]; pitch: number; turn: number } } = {} ): Skeleton {
+
+	const n = ring.length, corbelled: NonNullable<Head[ 'out' ]> = { by: 0.42, every: 0.8, broad: 0.28, under: 0.7, arch: 'arc' };
+	const round = ring.map( ( [ x, z ], i ) => { const [ r, h, pitch ] = towers[ i % towers.length ], out = 90 - Math.atan2( z, x ) / DEG, low = 0.55 * h, slits = [ - 60, 0, 60 ].map( ( a ) => out + a ); return carried( { on: { round: r, at: [ x, z ] }, of: 'tower', thick: 1.3, storeys: [ { high: low, opens: [ [ loop( slits, 1.8, 1.2 ) ] ] }, { high: h - low, out: - 0.1, bands: [ { of: 'string', at: 0 } ], opens: [ [ opens( 'grated', [ out - 70, out + 10, out + 80 ], 0.5, 1.6, 1, { ring: 0.25, sunk: 0.2 } ) ] ] } ], ...pitch ? { roof: pitched( { as: 'cone' }, pitch, 0.35, { flatter: [ 1, pitch - 14 ], of: 'cap', rafter: 0.12 } ) } : { head: { ...BATTLED, high: 1.6, sill: 0.85, merlon: 1.1, gap: 0.55, out: corbelled } } } ); } );
+	const walls = ring.map( ( a, i ) => { const b = ring[ ( i + 1 ) % n ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), p = ( s: number ): Corner => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * s / l, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * s / l ], from = towers[ i % towers.length ][ 0 ] - 0.7, to = l - towers[ ( i + 1 ) % n % towers.length ][ 0 ] + 0.7; return i === gate ? together( curtain( p( from ), p( l / 2 - 2.6 ), high, thick ), curtain( p( l / 2 + 2.6 ), p( to ), high, thick ) ) : curtain( p( from ), p( to ), high, thick ); } );
+	const [ a, b ] = [ ring[ gate ], ring[ ( gate + 1 ) % n ] ], port = moved( carried( { on: box( 6, 5.6, [ 0, - 0.6 ] ), of: 'tower', thick: 1.3, storeys: [ { high: 5.2, opens: [ [ arched( 'gate', 3, 2.7, 0, 2.6, 'pointed', 1.6, { ring: 0.42 } ) ], undefined, [ arched( 'bare', 3, 2.9, 0, 2.6, 'arc', 1.45, { ring: 0.42 } ) ] ] }, { high: 4.6, bands: [ { of: 'string', at: 0 } ], opens: [ [ opens( 'grated', [ 1.7, 4.3 ], 0.6, 1.5, 1.2, { ring: 0.25, sunk: 0.2 } ) ], [ loop( 2.8, 1.5 ) ], undefined, [ loop( 2.8, 1.5 ) ] ] } ], roof: pitched( { as: 'hips' }, 56, 0.4, { of: 'cap', flatter: [ 0.9, 42 ] } ) } ), [ ( a[ 0 ] + b[ 0 ] ) / 2, 0, ( a[ 1 ] + b[ 1 ] ) / 2 ], - Math.atan2( b[ 1 ] - a[ 1 ], b[ 0 ] - a[ 0 ] ) );
+	const { at, wide, deep, storeys, pitch, turn } = great, top = storeys.reduce( ( u, v ) => u + v, 0 ), two = ( long: number, k: number ): Opens[] => k === 0 ? [ loop( [ 0.3 * long, 0.7 * long ], 2.2 ) ] : [ arched( 'bare', [ 0.3 * long, 0.7 * long ], 0.75, 1.3, 1.4, 'pointed', 0.6, { sunk: 0.3, ring: 0.28 } ) ];
+	const hold = moved( together( carried( { on: box( wide, deep ), of: 'tower', thick: 1.6, storeys: storeys.map( ( h, k ) => ( { high: h, bands: k === 2 ? [ { of: 'string', at: 0 } ] : [], opens: [ two( wide, k ), two( deep, k ), two( wide, k ), two( deep, k ) ] } ) ), props: [ 0, 1, 2, 3 ].map( ( side ) => ( { side, at: 'corner' as const, wide: 1.1, stages: [ { out: 0.4, high: 0.7 * top } ] } ) ), head: { ...BATTLED, high: 1.6, sill: 0.85, merlon: 1.1, gap: 0.55, out: corbelled } } ), roofed( box( wide - 2.4, deep - 2.4 ), top + 0.3, pitched( { as: 'hips' }, pitch, 0, { of: 'cap' } ) ) ), [ at[ 0 ], 0, at[ 1 ] ], turn );
+	return together( ...walls, ...round, port, hold );
+
+}
+
 /** A fortified house: a tower of stone with a storey of timber that stands out on struts all round it, and a hall with gables over its windows. */
 export function manor( { tower = [ 8.2, 7.4, 8.4 ], upper = 2.7, hall = [ 16, 9, 6 ], pitch = 50 }: { tower?: readonly [ number, number, number ]; upper?: number; hall?: readonly [ number, number, number ]; pitch?: number } = {} ): Skeleton {
 

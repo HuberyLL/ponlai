@@ -46,6 +46,7 @@ export { raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
 export { type Bar, type Bay, type Brackets, type Fill, type Flight, type Floor, type FramePlan, type Post, type Rail, type Roof, type Skeleton, type Wall, bones, framed as frameOf, inBays, married, riseOf, rectangle, ring as ringOf, stacked, together } from './building/plan/Skeleton.ts';
 export { stairs } from './building/plan/Stairs.ts';
+export { type Swelled, type Swelling, swollen } from './building/plan/Swell.ts';
 export { terraced, widened } from './building/plan/Terraces.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
 export { type FaceStone, type Vault, stonesOn, vaultOf } from './building/plan/Vaults.ts';

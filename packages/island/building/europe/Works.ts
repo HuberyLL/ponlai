@@ -12,13 +12,14 @@ import { BATTLED, across, arched, chimney, cruckHouse, gabledHouse, opens, pitch
 import { EUROPE_LISTS } from './Lists.ts';
 import { EUROPE_METALS } from './Metals.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
+import { EUROPE_ROUGH } from './Rough.ts';
 import { EUROPE_STONES } from './Stones.ts';
 import { cobbled } from './Streets.ts';
 import { EUROPE_WALLS } from './Walls.ts';
 import { EUROPE_WOODS } from './Woods.ts';
 
 /** The lists with the materials of every trade. ( where two trades say another thing of a stone or a wood, the mason and the carpenter have the last word ) */
-export const EUROPE_WORKS = { materials: { ...EUROPE_GLASS.materials, ...EUROPE_BRICKS.materials, ...EUROPE_ROOFS.materials, ...EUROPE_METALS.materials, ...EUROPE_WALLS.materials, ...EUROPE_STONES.materials, ...EUROPE_WOODS.materials }, ...EUROPE_LISTS };
+export const EUROPE_WORKS = { materials: { ...EUROPE_GLASS.materials, ...EUROPE_BRICKS.materials, ...EUROPE_ROOFS.materials, ...EUROPE_ROUGH.materials, ...EUROPE_METALS.materials, ...EUROPE_WALLS.materials, ...EUROPE_STONES.materials, ...EUROPE_WOODS.materials }, ...EUROPE_LISTS };
 type Lists = typeof EUROPE_LISTS;
 
 const piece = ( build: Build, numbers: typeof EUROPE_WORKS, seed: number, list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 2.6, age = 0.45, damp = 0.08 }: { turn?: number } & Partial<Bearing> = {} ): void => housed( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as EuropeKit );

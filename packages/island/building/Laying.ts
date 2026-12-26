@@ -203,13 +203,13 @@ export function boarded( s: Structure, p: Plane, name: string, n: Timber, { wide
 }
 
 /** Rods woven round upright stakes, each going before one stake and behind the next: the lath under daub, a hurdle. The stakes stand in the plane; `rod` is how thick one is and how thick another, metres of radius. */
-export function woven( s: Structure, p: Plane, n: Cane, { wide, high, apart, stake, rod, short = 0 }: { wide: number; high: number; apart: number; stake: number; rod: readonly [ number, number ]; short?: number } ): void {
+export function woven( s: Structure, p: Plane, n: Cane, { wide, high, apart, stake, rod, short = 0, variants = 1000 }: { wide: number; high: number; apart: number; stake: number; rod: readonly [ number, number ]; short?: number; variants?: number } ): void {
 
 	const count = Math.max( 2, Math.round( wide / apart ) + 1 ), step = wide / ( count - 1 ), post = { ...n, radius: [ 0.92 * stake, 1.08 * stake ] as const }, thin = { ...n, radius: rod };
 	for ( let i = 0; i < count; i ++ ) {
 
 		const line = [ 0, 0.3, 0.62, 1 ].map( ( t ): Vec => [ ( t - 0.5 ) * high, 0.006 * Math.sin( 9 * t + i ), 0.005 * Math.cos( 7 * t + 2 * i ) ] );
-		s.place( s.kind( 'stake', [ high, i % 4 ], 1000, ( mesh, own ) => growCane( mesh, post, line, stake, own ) ), spot( p, i * step - wide / 2, high / 2 ), way( p, 0, 1 ), way( p, 0, 0, 1 ), { older: jog( s, 0.1 ) } );
+		s.place( s.kind( 'stake', [ high, i % 4 ], variants, ( mesh, own ) => growCane( mesh, post, line, stake, own ) ), spot( p, i * step - wide / 2, high / 2 ), way( p, 0, 1 ), way( p, 0, 0, 1 ), { older: jog( s, 0.1 ) } );
 
 	}
 	for ( let k = 0, b = rod[ 1 ]; b < high - rod[ 0 ]; k ++ ) {
@@ -217,7 +217,7 @@ export function woven( s: Structure, p: Plane, n: Cane, { wide, high, apart, sta
 		const r = rod[ 0 ] + ( rod[ 1 ] - rod[ 0 ] ) * Math.round( 3 * s.rng() ) / 3, out = 0.92 * ( stake + r ), l = wide + 0.05 - short * s.rng(), m = Math.max( 8, Math.round( l / step * 4 ) );
 		// (between two stakes it goes over from one side to the other)
 		const own = Math.floor( s.rng() * 5 ), line = Array.from( { length: m + 1 }, ( _, i ): Vec => { const x = ( i / m - 0.5 ) * l, t = ( x + wide / 2 ) / step; return [ x, 0.0022 * Math.sin( 23 * x + 3 * own ), out * Math.tanh( 1.6 * Math.cos( Math.PI * ( t + k ) ) ) / 0.92 ]; } );
-		s.place( s.kind( 'rod', [ k % 2, own, r, l ], 1000, ( mesh, seed ) => growCane( mesh, thin, line, r, seed ) ), spot( p, jog( s, 0.01 ), b ), way( p, 1, jog( s, 0.006 ) ), way( p, 0, 1 ), { older: jog( s, 0.15 ) } );
+		s.place( s.kind( 'rod', [ k % 2, own, r, l ], variants, ( mesh, seed ) => growCane( mesh, thin, line, r, seed ) ), spot( p, jog( s, 0.01 ), b ), way( p, 1, jog( s, 0.006 ) ), way( p, 0, 1 ), { older: jog( s, 0.15 ) } );
 		b += 1.9 * r + 0.0015 + 0.002 * s.rng();
 
 	}

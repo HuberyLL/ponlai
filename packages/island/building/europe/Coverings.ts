@@ -5,7 +5,7 @@
 // last: tiles, slates of stone, shingles; squared stones that lie flush climb a spire in the same way. Hollow
 // tiles run in rows from the eave to the ridge. Straw hangs in tufts from every lath and is cut off along the
 // eave. What closes the edges is told apart: a ridge and hips, boards along a gable and an eave.
-import { type Block, type Cane, type Carved, type Form, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
+import { type Block, type Bundle, type Cane, type Carved, type Form, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, jog, spot, timber, way } from '../Laying.ts';
 import { sharp } from '../Making.ts';
@@ -34,10 +34,12 @@ export interface Scales {
 /** Hollow tiles in pairs, one on its back and one over two of them. */
 export interface Hollow { as: 'hollow'; nun: Omit<Carved, 'form'>; monk: Omit<Carved, 'form'>; fill: Omit<Carved, 'form'>; pair: { long: number; shown: number; apart: number; nun: { low: number; high: number; arc: number }; monk: { low: number; high: number }; thick: number; lifted: number } }
 export interface Straw { as: 'straw'; of: Thatch; ridge: Thatch; hazel: Cane; /** how far down the ridge's own band comes */ band: number }
+/** Sods cut from a meadow, laid like stones on their backs or their bellies, and what goes on growing on them: so many tufts to a metre each way, one wetter place greener than the next. */
+export interface Turf { as: 'turf'; sods: Scales; grass: Bundle; apart: number }
 /** What covers a crest: two wings to the roof's own pitch, or a round back; `leg`: how broad a wing is, or its radius. */
 export interface Crest { look: Omit<Carved, 'form'>; round?: boolean; long: number; leg: number; thick: number; /** the lime it is bedded in */ bed?: Omit<Carved, 'form'> }
 export interface RoofKit {
-	cover: Scales | Hollow | Straw | { as: 'skin'; kit: PitchedKit };
+	cover: Scales | Hollow | Straw | Turf | { as: 'skin'; kit: PitchedKit };
 	rafter?: { wood: CoatedTimber; apart: number; wide: number };
 	/** a lath under every course: where one looks up at the roof from within */
 	lath?: Timber;
@@ -45,6 +47,8 @@ export interface RoofKit {
 	hip?: Crest;
 	/** a board along a gable's edge, along the eave: how high and how thick */
 	verge?: CoatedTimber;
+	/** what the boards of a gable end in where they cross over the ridge, how high it is as it is drawn, and how high here */
+	heads?: { of: CoatedTimber; drawn: number; high: number };
 	eave?: CoatedTimber;
 }
 
@@ -183,9 +187,23 @@ function strewn( s: Structure, side: Side, of: Thatch, off: number, from = 0, si
 	}
 
 }
+/** Grass on a side, thicker where it is wet, bent down the slope by its own weight. */
+function grown( s: Structure, side: Side, { grass, apart }: Turf, off: number ): void {
+
+	const { long, inAt } = slopeOf( side ), own = s.rng() * 100;
+	for ( let b = - 0.02; b < long; b += apart ) for ( const [ a0, a1 ] of acrossOf( side, inAt( Math.max( 0, b ) ) ) ) for ( let a = a0 + apart * s.rng(); a < a1; a += apart * ( 0.5 + s.rng() ) ) {
+
+		const wet = 0.5 + 0.7 * noise3( a * 0.7, b * 0.9, own ), p = planeOn( side, a, inAt( Math.max( 0.01, Math.min( long - 0.01, b + jog( s, 0.5 * apart ) ) ) ), off );
+		if ( s.rng() > 0.55 + 0.6 * wet ) continue;
+		s.place( s.kind( 'tuft', [], 10, ( mesh, seed ) => growBundle( mesh, grass, seed ), grass ), spot( p, 0, 0, - 0.015 ), way( p, jog( s, 0.5 ), - 0.35 + jog( s, 0.45 ), 1 ), way( p, jog( s, 0.6 ), 1 ), { size: 0.6 + 0.7 * Math.max( 0, wet ) * ( 0.6 + 0.6 * s.rng() ), older: 0.35 * ( 0.5 - wet ) + jog( s, 0.18 ) } );
+
+	}
+
+}
 /** A rod of hazel along a line. */
 function rodded( s: Structure, hazel: Cane, line: readonly Vec[], r: number ): void {
 
+	if ( Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => line[ line.length - 1 ][ k ] - line[ 0 ][ k ] ) ) < 0.15 ) return;
 	strung( s, line, Y, [ { unit: ( long ) => { const l = step( long, 0.1 ); return s.kind( 'ligger', [ l, r ], 5, ( mesh, own ) => growCane( mesh, hazel, Array.from( { length: Math.max( 4, Math.round( l / 0.06 ) ) + 1 }, ( _, k, all = Math.max( 4, Math.round( l / 0.06 ) ) ): Vec => [ ( k / all - 0.5 ) * ( l + 0.06 ), 0.004 * noise3( k * 0.4, own % 91, 2.2 ), 0.006 * noise3( k * 0.3, own % 83, 7.1 ) ] ), r, own ), hazel ); }, long: 1.6, over: 0, loose: [ 0.01, 0.006, 0.002, 0.006, 1, 0.15 ] } ] );
 
 }
@@ -223,6 +241,7 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 	for ( const side of sides ) {
 
 		if ( cover.as === 'scales' ) scaled( s, side, cover, cover.flush ? thick - cover.courses[ 0 ][ 2 ] - 0.02 : rafter, lath );
+		if ( cover.as === 'turf' ) { scaled( s, side, cover.sods, thick - cover.sods.courses[ 0 ][ 2 ] - 0.02 ); grown( s, side, cover, thick ); }
 		if ( cover.as === 'hollow' ) hollowed( s, side, cover, rafter + 0.02 );
 		if ( cover.as === 'straw' ) {
 
@@ -259,6 +278,13 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 
 		}
 		if ( verge && cover.as !== 'straw' ) for ( const which of [ 0, 1 ] as const ) if ( reaches( side.ends[ which ] ) ) for ( const line of risesOf( side, which, 'verge', rafter - verge.size[ 1 ] / 2 + 0.03 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'barge board', verge, 3, step( l, 0.02 ) ), long: 3.4, over: 0, beside: ( which ? 1 : - 1 ) * ( - verge.size[ 2 ] / 2 ), loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
+		if ( verge && kit.heads && ! side.round ) for ( const which of [ 0, 1 ] as const ) if ( reaches( side.ends[ which ] ) ) for ( const line of risesOf( side, which, 'verge', rafter ) ) {
+
+			// (one before the other, each past the ridge by the breadth of a board and its own head)
+			const { of, drawn, high } = kit.heads, end = line[ line.length - 1 ], u = unit( less( end, line[ line.length - 2 ] ) ), flat = Math.hypot( u[ 0 ], u[ 2 ] ) || 1, on: Vec = [ u[ 0 ] / flat * u[ 1 ], - flat, u[ 2 ] / flat * u[ 1 ] ], e = ( which ? 1 : - 1 ) * ( 0.02 + ( i < sides.length / 2 ? 0 : verge.size[ 2 ] + 0.004 ) );
+			s.place( timber( s, 'barge head', of, 2 ), [ 0, 1, 2 ].map( ( k ) => end[ k ] - 0.1 * u[ k ] + e * side.along[ k ] ) as Vec, on, u, { size: high / drawn } );
+
+		}
 		if ( eave ) for ( const line of levelsOn( side, tipOf( side ) + 0.02, rafter - eave.size[ 1 ] / 2 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'eave board', eave, 3, step( l, 0.02 ) ), long: 3, over: 0, loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
 
 	} );
