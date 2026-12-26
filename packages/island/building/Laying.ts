@@ -91,14 +91,15 @@ export function moulded( s: Structure, name: string, line: readonly Vec[], cours
 
 /** One of `variants` of a carved part, of a block, of a sheet, or of a piece of timber `long` metres long. */
 /** Whether a piece of this size is too thin for cells so wide: from so far away it is a plain bar with its colours. */
-const tooThin = ( s: Structure, { fine }: { fine: number }, size: Readonly<Vec> ) => ( s.bearing.coarse ?? 1 ) > 1 && fine * ( s.bearing.coarse ?? 1 ) > 0.95 * Math.min( ...size );
-const plain = ( s: Structure, name: string, n: Pick<Carved, 'surface' | 'skin' | 'layers'>, [ l, high, thick ]: Readonly<Vec>, variants: number ) => {
+export const tooThin = ( s: Structure, { fine }: { fine: number }, size: Readonly<Vec> ) => ( s.bearing.coarse ?? 1 ) > 1 && fine * ( s.bearing.coarse ?? 1 ) > 0.95 * Math.min( ...size );
+export const plain = ( s: Structure, name: string, n: Pick<Carved, 'surface' | 'skin' | 'layers'>, [ l, high, thick ]: Readonly<Vec>, variants: number ) => {
 
 	const k = s.bearing.coarse ?? 1, look: ThinSheet = { face: {}, torn: {}, marks: [], fresh: { colour: [ 0.4, 0.4, 0.39 ], share: 0 }, thick: 0, waves: [], surface: n.surface, skin: n.skin, layers: n.layers, fine: Math.max( 0.02 * k, 0.25 * Math.max( high, thick ) ), along: Math.max( 0.03 * k, l / 40 ) };
 	return s.kind( `plain ${ name }`, [ l, high, thick, k ], variants, ( mesh, own ) => growDrawn( mesh, look, oblongSection( - thick / 2, thick / 2, - high / 2, high / 2 ), { from: [ - l / 2, 0, 0 ], to: [ l / 2, 0, 0 ], a: Z, b: Y }, own, Math.min( 0.001, 0.1 * Math.min( high, thick ) ) ), look );
 
 };
-export const carved = ( s: Structure, name: string, whole: Carved, variants: number ) => { const { form } = whole; if ( form.kind === 'box' && tooThin( s, whole, form.size ) ) return plain( s, name, whole, form.size, variants ); const seen = seenBy( s, whole ), least = form.kind === 'sawn' ? form.thick / 2.1 : Infinity, n = seen !== whole && ( seen.fine as number ) > least ? { ...seen, fine: least } : seen; return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n ); };
+/** (`thin`: how thick it is where it is thinnest, if its outline does not say) */
+export const carved = ( s: Structure, name: string, whole: Carved, variants: number, thin = Infinity ) => { const { form } = whole; if ( form.kind === 'box' && tooThin( s, whole, form.size ) ) return plain( s, name, whole, form.size, variants ); const seen = seenBy( s, whole ), least = Math.min( thin, form.kind === 'sawn' ? form.thick : Infinity ) / 2.1, n = seen !== whole && ( seen.fine as number ) > least ? { ...seen, fine: least } : seen; return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n ); };
 /** A carved part that climbs along its length by so much for each metre, what is upright in it staying so. */
 export const leaned = ( s: Structure, name: string, whole: Carved, climb: number, variants: number ) => { if ( Math.abs( climb ) < 1e-3 ) return carved( s, name, whole, variants ); const n = seenBy( s, whole ); return s.kind( name, [ climb ], variants, ( mesh, own ) => growLeaned( mesh, climb, ( level ) => growCarved( level, n, own ) ), n ); };
 /** (one of which little is left keeps a mesh as fine as it needs, from however far away it is seen: a part is thicker than two steps of its mesh) */

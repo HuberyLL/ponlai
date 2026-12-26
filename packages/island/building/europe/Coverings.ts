@@ -7,7 +7,7 @@
 // eave. What closes the edges is told apart: a ridge and hips, boards along a gable and an eave.
 import { type Block, type Bundle, type Cane, type Carved, type Form, type Log, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
-import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, from, jog, spot, timber, way } from '../Laying.ts';
+import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, from, jog, plain as bar, spot, timber, tooThin, way } from '../Laying.ts';
 import { sharp } from '../Making.ts';
 import { type PitchedKit, pitched } from '../Pitched.ts';
 import { stem } from '../RoundWood.ts';
@@ -87,7 +87,7 @@ const flatForm = ( long: number, wide: number, t: number, camber: number ): Form
 function put( s: Structure, { name, piece, variants = 12 }: Pick<Scales, 'name' | 'piece' | 'variants'>, [ l, thick, w ]: Vec, whole: boolean, at: Vec, x: Vec, y: Vec, older: number ): void {
 
 	const count = whole ? variants : 2, mid = ( by: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + x[ e ] * l / 2 + y[ e ] * by ) as Vec;
-	if ( 'tile' in piece ) s.place( carved( s, name, { ...piece.tile, form: flatForm( l, w, thick, piece.camber ) }, count ), at, x, y, { older } );
+	if ( 'tile' in piece ) { if ( tooThin( s, piece.tile, [ l, thick, w ] ) ) s.place( bar( s, name, piece.tile, [ l, thick, w ], count ), mid( thick / 2 ), x, y, { older } ); else s.place( carved( s, name, { ...piece.tile, form: flatForm( l, w, thick, piece.camber ) }, count, thick ), at, x, y, { older } ); }
 	else if ( 'stone' in piece ) s.place( block( s, name, { ...piece.stone, size: [ l, thick, w ] }, count ), mid( thick / 2 ), x, y, { older } );
 	else s.place( timber( s, name, { ...piece.wood, size: [ l, thick, w ] }, count ), mid( thick / 2 ), x, y, { older } );
 
