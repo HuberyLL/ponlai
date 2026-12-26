@@ -40,7 +40,7 @@ const going = ( when: number, at: readonly [ number, number ], degrees: number, 
 	return { ...kind, at: [ at[ 0 ] + ring * ( Math.sin( b ) - Math.sin( a ) ), at[ 1 ] - ring * ( Math.cos( b ) - Math.cos( a ) ) ], way: [ Math.cos( b ), Math.sin( b ) ] };
 
 };
-const BOAT = { long: 3.4, wide: 1.1, draft: 0.45, jet: 3, air: 0.45, stir: 3, bow: 0.3 }, WHALE = { long: 5, wide: 1.5, draft: 0.5, jet: 0.6, air: 0.07, stir: 0.5, bow: 0.6 };
+const BOAT = { long: 3.4, wide: 1.1, draft: 0.45, jet: 3, air: 0.45, stir: 3, bow: 0.3 }, WHALE = { long: 2.8, wide: 1.5, draft: 0.3, jet: 0.6, air: 0.07, stir: 0.5, bow: 0.6 };
 export const GOING = [ going( 54, [ 13, 42 ], 100, 8.5, { ...BOAT, seed: 1 } ), going( 54, [ - 15, 29 ], 62, 7.5, { ...BOAT, seed: 5 }, 46 ), going( 54, [ - 1, 45 ], 24, 2.2, { ...WHALE, seed: 9 } ) ];
 
 const COASTS: Record<string, Begun> = {

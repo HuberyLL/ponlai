@@ -136,7 +136,11 @@ export const SHOTS: Readonly<Record<string, Shot>> = {
 	wake: {
 		size: FILM, camera: { at: [ 0, - 10, 50 ], to: [ 0, 34, 0 ], fov: 50 }, sea: { shore: 'wake', look: { cover: { white: 0.3, one: 0.9, heaped: 8, whole: 0.9, edge: 1, air: 0.15, grainy: 0.7, holed: 2, ragged: 0.03, grains: 0.1 }, thick: 0.02, lumps: 0.08, heads: 0.6, rim: 8, carries: 0.02 } },
 		grid: { step: 0.04 }, shares: ALL, sky: { name: 'clear', way: 150, height: 58 }, air: BARE, water: { ...SEA, deep: [ 0.003, 0.016, 0.026 ] },
-		stones: { boulder0: GOING.map( ( one ) => one( 54 ) ).map( ( { at: [ x, y ], way, long, wide }, i ) => rock( [ x, y, i < 2 ? - 0.35 : - 1.35 ], [ 2.5 * long, ( i < 2 ? 2.4 : 3.6 ) * wide, i < 2 ? 2 : 4 ], Math.atan2( way[ 1 ], way[ 0 ] ) / D, 0, i < 2 ? 1.4 : 1.6 ) ) },
+		stones: { boulder0: [
+			...GOING.map( ( one ) => one( 54 ) ).map( ( { at: [ x, y ], way, long, wide }, i ) => i < 2 ? rock( [ x, y, - 0.35 ], [ 2.5 * long, 2.4 * wide, 2 ], Math.atan2( way[ 1 ], way[ 0 ] ) / D, 0, 1.4 ) : rock( [ x, y, - 1.8 ], [ 16, 8, 4.9 ], Math.atan2( way[ 1 ], way[ 0 ] ) / D, 0, 1.8 ) ),
+			// (and its calf, all of it under water)
+			rock( [ 4, 35, - 1.5 ], [ 7.5, 2.6, 2 ], 40, 0, 2.6 ),
+		] },
 	},
 	/** the open sea from straight above, the sun behind: single points of light in strings along the waves */
 	glints: {
