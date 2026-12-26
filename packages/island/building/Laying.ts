@@ -98,7 +98,7 @@ const plain = ( s: Structure, name: string, n: Pick<Carved, 'surface' | 'skin' |
 	return s.kind( `plain ${ name }`, [ l, high, thick, k ], variants, ( mesh, own ) => growDrawn( mesh, look, oblongSection( - thick / 2, thick / 2, - high / 2, high / 2 ), { from: [ - l / 2, 0, 0 ], to: [ l / 2, 0, 0 ], a: Z, b: Y }, own, Math.min( 0.001, 0.1 * Math.min( high, thick ) ) ), look );
 
 };
-export const carved = ( s: Structure, name: string, whole: Carved, variants: number ) => { const { form } = whole; if ( form.kind === 'box' && tooThin( s, whole, form.size ) ) return plain( s, name, whole, form.size, variants ); const n = seenBy( s, whole ); return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n ); };
+export const carved = ( s: Structure, name: string, whole: Carved, variants: number ) => { const { form } = whole; if ( form.kind === 'box' && tooThin( s, whole, form.size ) ) return plain( s, name, whole, form.size, variants ); const seen = seenBy( s, whole ), least = form.kind === 'sawn' ? form.thick / 2.1 : Infinity, n = seen !== whole && ( seen.fine as number ) > least ? { ...seen, fine: least } : seen; return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n ); };
 /** A carved part that climbs along its length by so much for each metre, what is upright in it staying so. */
 export const leaned = ( s: Structure, name: string, whole: Carved, climb: number, variants: number ) => { if ( Math.abs( climb ) < 1e-3 ) return carved( s, name, whole, variants ); const n = seenBy( s, whole ); return s.kind( name, [ climb ], variants, ( mesh, own ) => growLeaned( mesh, climb, ( level ) => growCarved( level, n, own ) ), n ); };
 /** (one of which little is left keeps a mesh as fine as it needs, from however far away it is seen: a part is thicker than two steps of its mesh) */
@@ -106,7 +106,7 @@ export const block = ( s: Structure, name: string, whole: Block, variants: numbe
 /** A block cut to an outline ( about its middle, along and up as the block lies ) and so thick across it: what is left of it beside an arch, or a stone of the arch itself. */
 export const cutBlock = ( s: Structure, name: string, { size: _size, differ: _differ, askew: _askew, bowed: _bowed, twisted: _twisted, sides: _sides, faces: _faces, holes: _holes, chips: { corners: _corners, corner: _corner, broken: _broken, ...chips }, edge, wears, ...face }: Block, line: readonly Point[], thick: number, variants: number ) => {
 
-	const tidy = line.map( ( [ x, y ] ): Point => [ Math.round( 200 * x ) / 200, Math.round( 200 * y ) / 200 ] ), n = seenBy( s, { ...face, chips, edge: ( edge[ 0 ] + edge[ 1 ] ) / 2, wears: wears || 0.05, form: { kind: 'sawn', straight: true, line: tidy, thick } } as Carved );
+	const tidy = line.map( ( [ x, y ] ): Point => [ Math.round( 200 * x ) / 200, Math.round( 200 * y ) / 200 ] ), least = Math.min( thick, ...[ 0, 1 ].map( ( k ) => Math.max( ...tidy.map( ( p ) => p[ k ] ) ) - Math.min( ...tidy.map( ( p ) => p[ k ] ) ) ) ) / 2.1, seen = seenBy( s, { ...face, chips, edge: ( edge[ 0 ] + edge[ 1 ] ) / 2, wears: wears || 0.05, form: { kind: 'sawn', straight: true, line: tidy, thick } } as Carved ), n = ( s.bearing.coarse ?? 1 ) > 1 && ( seen.fine as number ) > least ? { ...seen, fine: least } : seen;
 	return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n );
 
 };

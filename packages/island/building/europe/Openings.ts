@@ -10,6 +10,7 @@ import { type Arch, type Carved, type Point, type Skeleton, type Stroke, type St
 import { type Moulding, type Stand, mouldedArch, mouldedRound } from '../Arches.ts';
 import { drawn, strip } from '../Drawn.ts';
 import { type CoatedTimber, Y, carved, from, jog, timber } from '../Laying.ts';
+import { type Column, raised } from './Columns.ts';
 import { EUROPE_GLASS, LEAD, type Drawing, edged, growGlass, growPainting } from './Glass.ts';
 import { EUROPE_METALS } from './Metals.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
@@ -25,6 +26,8 @@ export interface OpeningKit {
 	set?: number;
 	/** rings of moulded stone, each so much narrower than the last and so far behind its face */
 	orders?: ReadonlyArray<{ of: Moulding; narrows: number; back: number }>;
+	/** small columns that stand in the corners between the rings, from the ground to where the arch begins */
+	shafts?: { of: Column; radius: number };
 	/** over the whole, on the wall's face */
 	hood?: Moulding;
 	/** a frame of wood in a wall of timber: how broad, how deep */
@@ -54,7 +57,13 @@ const spotIn = ( { stand: { at, way, out }, high }: Room, x: number, y: number, 
 const halfOf = ( { arch, high, flat }: Room, y: number ) => y <= high ? arch.wide / 2 : flat ? 0 : halfAt( arch, 0, y - high );
 const crownOf = ( { arch, high, flat }: Room ) => high + ( flat ? 0 : topOf( arch ) );
 const roomOf = ( { at, along, out, hole: { wide, foot, head, rise = 0, arch } }: Opened ): Room => ( { stand: { at: from( at, Y, head - foot ), way: along, out }, arch: { as: arch ?? 'arc', wide, rise: arch || rise ? rise : 0 }, high: head - foot, flat: ! rise || arch === 'flat' } );
-const back = ( r: Room, by: number ): Room => ( { ...r, stand: { ...r.stand, at: from( r.stand.at, r.stand.out, - by ) } } ), narrowed = ( r: Room, by: number ): Room => { const wide = r.arch.wide - 2 * by; return { ...r, arch: { ...r.arch, wide, rise: r.arch.rise * wide / r.arch.wide } }; };
+const back = ( r: Room, by: number ): Room => ( { ...r, stand: { ...r.stand, at: from( r.stand.at, r.stand.out, - by ) } } ), narrowed = ( r: Room, by: number ): Room => {
+
+	// (a pointed one is struck from the same two centres, so that the rings lie on one another up to their points)
+	const { as, rise: h } = r.arch, wide = r.arch.wide - 2 * by, a = r.arch.wide / 2, R = ( a * a + h * h ) / 2 / a;
+	return { ...r, arch: { ...r.arch, wide, rise: as === 'pointed' && h > a ? Math.sqrt( ( R - by ) ** 2 - ( R - a ) ** 2 ) : h * wide / r.arch.wide } };
+
+};
 
 /** Puts a line across a room at a slope and gives the pieces of it that lie in the opening. */
 function within( r: Room, a: Point, b: Point ): Array<[ Point, Point ]> {
@@ -216,11 +225,18 @@ const panelOf = ( { arch, high }: Room ): Point[] => { const head = outlineOf( a
 
 export function opened( s: Structure, o: Opened, kit: OpeningKit ): void {
 
-	const { orders = [], hood, frame, mullion, glass, bars, door, grille, louvres, shutters, grate, back: blind, set = o.thick / 3 } = kit;
+	const { orders = [], shafts, hood, frame, mullion, glass, bars, door, grille, louvres, shutters, grate, back: blind, set = o.thick / 3 } = kit;
 	let r = roomOf( o ), behind = 0;
 	if ( shutters ) shuttered( s, r, shutters );
 	if ( hood ) mouldedArch( s, 'hood', hood, r.stand, r.flat ? [] : arcsOf( r.arch ), { out: o.hole.ring ?? 0.2 } );
-	for ( const { of, narrows, back: by } of orders ) { r = narrowed( r, narrows ); mouldedRound( s, 'order', of, back( r, by ).stand, r.arch, r.high ); behind = Math.max( behind, by ); }
+	for ( const [ k, { of, narrows, back: by } ] of orders.entries() ) {
+
+		if ( shafts && k && r.high > 1 ) for ( const e of [ - 1, 1 ] ) { const at = ( y: number ) => spotIn( r, e * ( r.arch.wide / 2 - 1.5 * shafts.radius ), y, 1.5 * shafts.radius - by ); raised( s, { of: 'shaft', foot: at( 0 ), head: at( r.high ), radius: shafts.radius, way: r.stand.way }, shafts.of ); }
+		r = narrowed( r, narrows );
+		mouldedRound( s, 'order', of, back( r, by ).stand, r.arch, r.high );
+		behind = Math.max( behind, by );
+
+	}
 	if ( frame ) {
 
 		const { wood, broad, deep } = frame, put = ( a: Point, b: Point, over: number ) => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), upright = Math.abs( b[ 0 ] - a[ 0 ] ) < 1e-6; s.place( timber( s, 'frame', { ...wood, size: [ up( l + over, 0.02 ), broad, deep ] }, 3 ), spotIn( r, ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2, - 0.02 - deep / 2 ), upright ? Y : r.stand.way, upright ? r.stand.way : Y, { older: jog( s, 0.08 ) } ); }, w = r.arch.wide / 2 - broad / 2;
@@ -272,7 +288,7 @@ const OAKEN = EUROPE_WOODS.frame.beam as CoatedTimber, BOARDS: Timber = { ...boa
 export const OPENINGS = {
 	door: { set: 0.16, door: DOOR },
 	/** a church's doorway in three orders */
-	portal: { orders: [ { of: flatRoll( 0.17, 0.24, 0.045 ), narrows: 0.16, back: 0.02 }, { of: flatRoll( 0.17, 0.24, 0.045 ), narrows: 0.16, back: 0.24 } ], hood: HOOD, set: 0.5, door: { ...DOOR, leaves: 2, straps: 3 } },
+	portal: { orders: [ { of: flatRoll( 0.17, 0.24, 0.045 ), narrows: 0.16, back: 0.02 }, { of: flatRoll( 0.2, 0.24, 0.045 ), narrows: 0.19, back: 0.24 } ], hood: HOOD, set: 0.5, door: { ...DOOR, leaves: 2, straps: 3 } },
 	housedoor: { frame: { wood: OAKEN, broad: 0.12, deep: 0.14 }, set: 0.08, door: DOOR },
 	gate: { set: 0.5, grille: { post: port.post, shoe: port.shoe, stud: nails.round, apart: port.apart, raised: 0.62 }, door: { ...DOOR, leaves: 2, straps: 3 } },
 	/** glass between bars of stone, with rings over them if there is room */

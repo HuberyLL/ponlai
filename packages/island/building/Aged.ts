@@ -30,7 +30,7 @@ function roleOf( sort: Sort, part: Asked ): Role {
 	const { part: name } = part, wood = wooden( part );
 	switch ( sort ) {
 
-		case 'walls': return part.of && 'knots' in part.of ? 'stem' : name === 'chink' || name === 'moss' ? 'chink' : name === 'joints' || name === 'bed' ? 'joints' : name === 'peg' ? 'peg' : name === 'panel' || name === 'coat' ? 'coat' : name === 'within' ? 'core' : wood ? FRAME.has( name ) ? 'frame' : name === 'lintel' ? 'stone' : 'board' : / board/.test( name ) ? 'board' : 'stone';
+		case 'walls': return part.of && 'knots' in part.of ? 'stem' : name === 'chink' || name === 'moss' ? 'chink' : name === 'joints' || name === 'bed' ? 'joints' : name === 'arch joints' ? 'case' : name === 'peg' ? 'peg' : name === 'panel' || name === 'coat' ? 'coat' : name === 'within' ? 'core' : wood ? FRAME.has( name ) ? 'frame' : name === 'lintel' ? 'stone' : 'board' : / board/.test( name ) ? 'board' : 'stone';
 		case 'openings': return LIGHT.test( name ) ? 'light' : 'case';
 		case 'posts': return HUNG.test( name ) ? 'rail' : wood ? 'post' : 'stone';
 		case 'bars': return HUNG.test( name ) ? 'rail' : 'beam';
@@ -79,19 +79,21 @@ export interface Aged {
 /** What time does to a house. */
 export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 
-	const aging = new Aging( house, decay, seed ), { crooked, lean, worn, fallen, mended } = aging.decay, bent = crooked > 0 || lean[ 0 ] !== 0 || lean[ 1 ] !== 0, lost: Lost[] = [], kept: Kept[] = [], lights = house.openings.map( ( o ) => aging.chance( o.at, 3 ) );
+	const aging = new Aging( house, decay, seed ), { crooked, lean, worn, fallen, mended } = aging.decay, bent = crooked > 0 || lean[ 0 ] !== 0 || lean[ 1 ] !== 0, lost: Lost[] = [], kept: Kept[] = [], ribs: Vec[] = [], lights = house.openings.map( ( o ) => aging.chance( o.at, 3 ) );
 	const carried = ( line: PieceLine ): PieceLine => ( bent ? { ...line, ...aging.carried( line.at, line.x, line.y ) } : line );
 	/** whether what stood over a place is gone, and with it all that it bore */
 	const openingAt = ( p: Vec ): number => { let best = - 1, least = Infinity; house.openings.forEach( ( { at, hole }, k ) => { const mid = ( hole.head - hole.foot ) / 2, d = Math.hypot( at[ 0 ] - p[ 0 ], at[ 2 ] - p[ 2 ] ) + Math.max( 0, Math.abs( p[ 1 ] - at[ 1 ] - mid ) - mid ); if ( d < least ) { least = d; best = k; } } ); return best; };
 
-	/** Whether a piece is gone. `half`: half its height as it lies. */
-	const gone = ( role: Role, { at, x = Y }: PieceLine, half: number ): boolean => {
+	/** Whether a piece is gone. `half`: half its height as it lies, `long`: its length. */
+	const gone = ( role: Role, { at, x = Y }: PieceLine, half: number, long = 0 ): boolean => {
 
 		const l = fallen ? aging.lost( at[ 0 ], at[ 2 ] ) : 0, c = aging.chance( at ), upright = aging.chance( [ at[ 0 ], 0, at[ 2 ] ] ), high = ( aging.topAt( at[ 0 ], at[ 2 ] ) ?? at[ 1 ] ) - aging.base, share = high > 0.5 ? Math.min( 1, ( at[ 1 ] - aging.base ) / high ) : 0;
+		if ( fallen && aging.dropped( at ) ) return true;
 		switch ( role ) {
 
 			case 'stone': return at[ 1 ] + 0.35 * half > aging.standing( at[ 0 ], at[ 2 ] );
-			case 'joints': case 'chink': return at[ 1 ] + half > aging.standing( at[ 0 ], at[ 2 ] ) + 0.03;
+			// (a bed of mortar as long as several stones goes with the first of them)
+			case 'joints': case 'chink': return [ 0, - 0.42, 0.42 ].some( ( t ) => at[ 1 ] + half > aging.standing( at[ 0 ] + t * long * x[ 0 ], at[ 2 ] + t * long * x[ 2 ] ) + 0.03 );
 			case 'frame': return l > 1 - 0.38 * share + 0.16 * ( upright - 0.5 );
 			// (a wall of logs goes down from its head, one of trunks wherever one has rotted through)
 			case 'stem': return Math.abs( x[ 1 ] ) > 0.7 ? l > 0.7 + 0.35 * c || c < 0.05 * worn : at[ 1 ] > aging.standing( at[ 0 ], at[ 2 ] );
@@ -127,7 +129,8 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 		// (what is shaped or set down as a whole is so after it has aged)
 		const last = ( now: PieceLine ): PieceLine | null => ( then ? then( now, part ) : now );
 		const role = roleOf( sort, part ), size = fallen || role === 'cover' || role === 'stem' ? sizeOf( part ) : [ 0, 0, 0 ] as Vec, [ l, h, w ] = size, footed = fromFoot( part ), along = footed ? l / 2 : 0, off = turnedOff( part ), line = along || off ? { ...first, at: from( first.at, first.x, along, first.y, off ) } : first, z = Math.sqrt( Math.max( 0, 1 - line.x[ 1 ] ** 2 - line.y[ 1 ] ** 2 ) );
-		if ( gone( role, line, ( Math.abs( line.x[ 1 ] ) * l + Math.abs( line.y[ 1 ] ) * h + z * w ) / 2 ) ) { if ( fallen ) lost.push( { line, role, size, footed, bound: off > 0 } ); return null; }
+		if ( role === 'rafter' && mended ) ribs.push( line.at );
+		if ( gone( role, line, ( Math.abs( line.x[ 1 ] ) * l + Math.abs( line.y[ 1 ] ) * h + z * w ) / 2, l ) ) { if ( fallen ) lost.push( { line, role, size, footed, bound: off > 0 } ); return null; }
 		// (a tile whose peg has rotted slides down and hangs askew)
 		if ( role === 'cover' && l > 0.1 ) { const c = aging.chance( line.at, 5 ); if ( c < 0.05 * worn ) { const t = 0.5 * ( aging.chance( line.at, 6 ) - 0.5 ), far = 0.02 + 1.4 * c, across: Vec = [ line.y[ 1 ] * line.x[ 2 ] - line.y[ 2 ] * line.x[ 1 ], line.y[ 2 ] * line.x[ 0 ] - line.y[ 0 ] * line.x[ 2 ], line.y[ 0 ] * line.x[ 1 ] - line.y[ 1 ] * line.x[ 0 ] ]; return stays( line, role, size, last( carried( { ...line, at: from( from( line.at, line.x, - far ), line.y, 0.006 ), x: from( line.x, across, t ).map( ( v ) => v / Math.hypot( 1, t ) ) as Vec } ) ) ); } }
 		const now = carried( line );
@@ -137,7 +140,7 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 	return { aging, bearing: ( bearing, sort ) => ( { ...bearing, fate: fateOf( sort, bearing.fate ) } ), settled: ( build, bearing, own, boards, core ) => {
 
 		if ( fallen && lost.length ) heaped( build, bearing, own, house, aging, lost, carried, unpropped( build, house, aging, lost, kept, openingAt ), core );
-		if ( mended ) boarded( build, bearing, own + 1, house, aging, gone, carried, boards );
+		if ( mended ) boarded( build, bearing, own + 1, house, aging, ribs, gone, carried, boards );
 
 	} };
 
@@ -160,6 +163,12 @@ function unpropped( build: Build, house: Skeleton, aging: Aging, lost: Lost[], k
 	const close = new Map<string, number>(), block = ( v: Readonly<Vec>, i = 0, j = 0, k = 0 ) => `${ Math.round( 2.5 * v[ 0 ] ) + i } ${ Math.round( 2.5 * v[ 1 ] ) + j } ${ Math.round( 2.5 * v[ 2 ] ) + k }`, stones = kept.filter( ( p ) => p.role === 'stone' && ! away.has( p.now ) ), about = ( at: Vec ): number => { let n = 0; for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) n += close.get( block( at, i, j, k ) ) ?? 0; return n; };
 	for ( const { line: { at } } of stones ) { const k = block( at ); close.set( k, ( close.get( k ) ?? 0 ) + 1 ); }
 	for ( const { line: { at }, size, now } of stones ) if ( Math.max( ...size ) < 0.6 && at[ 1 ] > aging.base + 0.6 && about( at ) < 5 ) away.add( now );
+	// (and what stands goes on from piece to piece down to the ground: a heap of stones that has lost all below it has come down too)
+	const solid = kept.filter( ( { role, size, now } ) => ! away.has( now ) && ( role === 'stone' || role === 'frame' || role === 'post' || role === 'beam' || role === 'stem' || role === 'cover' && size[ 1 ] > 0.08 ) ), CELLS = 0.45, cellOf = ( v: Readonly<Vec>, i = 0, j = 0, k = 0 ) => ( Math.floor( v[ 0 ] / CELLS ) + i + 2048 ) * 16777216 + ( Math.floor( v[ 1 ] / CELLS ) + j + 2048 ) * 4096 + Math.floor( v[ 2 ] / CELLS ) + k + 2048, along = ( { line: { at, x }, size: [ l ] }: Kept ): Vec[] => { const n = Math.max( 1, Math.ceil( l / CELLS ) ), w = Math.hypot( ...x ) || 1; return Array.from( { length: n }, ( _, i ) => from( at, x, ( ( i + 0.5 ) / n - 0.5 ) * l / w ) ); };
+	const full = new Map<number, Vec>(), reached = new Set<number>(), open: Vec[] = [];
+	for ( const p of solid ) for ( const at of along( p ) ) { const k = cellOf( at ); if ( full.has( k ) ) continue; full.set( k, at ); if ( at[ 1 ] < aging.base + 0.8 ) { reached.add( k ); open.push( at ); } }
+	for ( let at = open.pop(); at; at = open.pop() ) for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) { const c = cellOf( at, i, j, k ), next = full.get( c ); if ( next && ! reached.has( c ) ) { reached.add( c ); open.push( next ); } }
+	for ( const p of solid ) if ( ! along( p ).some( ( at ) => reached.has( cellOf( at ) ) ) ) away.add( p.now );
 	const stay = build.lines.filter( ( l ) => ! away.has( l ) );
 	build.lines.length = 0;
 	for ( const l of stay ) build.lines.push( l );
@@ -192,7 +201,7 @@ function heaped( build: Build, bearing: Bearing, seed: number, house: Skeleton, 
 			if ( Math.min( y, ...beside ) >= whole || y < w.from[ 1 ] + 0.05 ) continue;
 			// (from the lowest place beside it, where its end is open, up to over its faces)
 			const low = Math.max( w.from[ 1 ] + 0.05, Math.min( y, ...beside, ...[ - 0.5, 0.5 ].map( ( d ) => aging.standing( mid[ 0 ] + out[ 0 ] * d * w.thick, mid[ 2 ] + out[ 2 ] * d * w.thick ) ) ) - 0.3 ), crown = Math.min( y, beside.reduce( ( a, b ) => a + b, 0.2 ) / Math.max( 1, beside.length ) ), over = ( y < whole ? 0.75 : 0 ) * ( 1 - 1.7 * Math.abs( t ) ) * Math.max( 0.25, 0.6 + noise3( 1.3 * x, 0.7 * y, 1.3 * z ) );
-			if ( y < whole && ! held( [ x, low, z ] ) && ! held( [ x, y, z ] ) ) continue;
+			if ( y < whole && ! held( [ x, low, z ] ) ) continue;
 			for ( let v = low; v < crown + over; v += 0.14 ) if ( ! w.holes?.some( ( h ) => Math.abs( s - h.at ) < h.wide / 2 + 0.1 && v > w.from[ 1 ] + h.foot - 0.1 && v < w.from[ 1 ] + headOf( h ) + 0.1 ) ) lump( [ x + jog( top, 0.05 ), v, z + jog( top, 0.05 ) ] );
 
 		}
@@ -236,17 +245,18 @@ function heaped( build: Build, bearing: Bearing, seed: number, house: Skeleton, 
 }
 
 /** Boards nailed over what is broken: across a window that has lost its glass, over a hole in a roof. */
-function boarded( build: Build, bearing: Bearing, seed: number, house: Skeleton, aging: Aging, gone: ( role: Role, line: PieceLine, half: number ) => boolean, carried: ( line: PieceLine ) => PieceLine, boards: CoatedTimber ): void {
+function boarded( build: Build, bearing: Bearing, seed: number, house: Skeleton, aging: Aging, ribs: readonly Vec[], gone: ( role: Role, line: PieceLine, half: number ) => boolean, carried: ( line: PieceLine ) => PieceLine, boards: CoatedTimber ): void {
 
 	const s = build.structure( { ...bearing, fate: ( l, part ) => { const now = carried( l ); return bearing.fate ? bearing.fate( now, part ) : now; } }, seed ), { mended } = aging.decay, [ , thick, broad ] = boards.size, line = ( at: Vec ): PieceLine => ( { at } as PieceLine ), nailed = ( at: Vec, x: Vec, y: Vec, long: number, wide: number ) => s.place( timber( s, 'mending board', { ...boards, size: [ 1, thick, Math.round( wide * 50 ) / 50 ] }, 4, Math.round( long * 20 ) / 20 ), at, x, y, { older: jog( s, 0.3 ) } );
 	for ( const { at, along, out, hole } of house.openings ) {
 
 		const top = hole.head + 0.6 * ( hole.rise ?? 0 ), n = 1 + Math.floor( s.rng() * 3 ), first = s.rng();
-		if ( hole.wide > 2 || top - hole.foot > 2.6 || ! gone( 'light', line( at ), 0.1 ) || aging.chance( at, 9 ) > mended || aging.standing( at[ 0 ], at[ 2 ] ) < at[ 1 ] + top - hole.foot + 0.3 ) continue;
+		if ( hole.wide > 2 || top - hole.foot > 2.6 || aging.dropped( at ) || ! gone( 'light', line( at ), 0.1 ) || aging.chance( at, 9 ) > mended || aging.standing( at[ 0 ], at[ 2 ] ) < at[ 1 ] + top - hole.foot + 0.3 ) continue;
 		for ( let k = 0; k < n + 1; k ++ ) { const y = ( top - hole.foot ) * ( k + 0.35 + 0.3 * first ) / ( n + 1 ), t = jog( s, 0.12 ); nailed( from( from( at, Y, y, out, thick / 2 + 0.006 + 0.002 * k ), along, jog( s, 0.05 ) ), from( along, Y, t ), out, hole.wide + 0.34 + jog( s, 0.08 ), broad * ( 0.75 + 0.5 * s.rng() ) ); }
 
 	}
-	for ( const { sides, rafter } of house.roofs ) for ( const side of sides ) if ( ! side.round ) for ( let d = tipOf( side ) + 0.5; d < side.top - 0.3; d += 0.62 ) for ( const [ a0, a1 ] of acrossOf( side, d ) ) for ( let a = a0 + 0.7; a < a1 - 0.7; a += 1.15 ) {
+	// (over a hole in a roof only where there are rafters to nail them to)
+	for ( const { sides, rafter } of house.roofs ) for ( const side of sides ) if ( ! side.round && ribs.some( ( p ) => p[ 1 ] > side.at[ 1 ] - 0.5 && Math.hypot( p[ 0 ] - side.at[ 0 ], p[ 2 ] - side.at[ 2 ] ) < Math.max( side.half, side.top ) + 0.5 ) ) for ( let d = tipOf( side ) + 0.5; d < side.top - 0.3; d += 0.62 ) for ( const [ a0, a1 ] of acrossOf( side, d ) ) for ( let a = a0 + 0.7; a < a1 - 0.7; a += 1.15 ) {
 
 		const at = onSide( side, a, d, rafter ), chance = aging.chance( at, 11 ), near = [ - 0.35, 0, 0.35 ].filter( ( v ) => gone( 'cover', line( onSide( side, a + v, d, rafter ) ), 0.02 ) ).length;
 		if ( near < 2 || chance > mended || gone( 'rafter', line( at ), 0.1 ) ) continue;

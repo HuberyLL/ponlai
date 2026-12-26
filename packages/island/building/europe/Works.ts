@@ -36,11 +36,11 @@ const jettied = ( wide: number, deep: number, out = 0.42 ): Skeleton => carried(
 const hall = ( as: 'crown' | 'king' | 'hammer' | 'scissor', wide = 5.4, bay = 2.6 ): Skeleton => carried( { on: box( 2 * bay, wide ), of: [ null, null, 'wall', 'wall' ], thick: 0.35, storeys: [ { high: 2.6 } ], roof: pitched( { as: 'gables', over: 0.05 }, 48, 0.3, { purlins: [ 1.3 ], truss: { as, at: [ 0.5, bay, 2 * bay - 0.3 ], down: 2.6 } } ) } );
 /** One wall with one thing in it. */
 const walled = ( wide: number, high: number, thick: number, one: readonly Opens[], more: Partial<Parameters<typeof carried>[ 0 ]> = {} ): Skeleton => carried( { on: box( wide, thick ), of: [ 'wall', null, null, null ], thick, storeys: [ { high, opens: [ one ] } ], ...more } );
-/** A walk on columns along a court: arches, a vault over it, the wall behind. */
+/** A walk along a court: arches on pairs of thin columns that stand on a low wall, a vault over it, the wall behind. */
 const walk = ( n: number, bay: number, deep = 2.6 ): Skeleton => {
 
-	const long = n * bay, spring = 1.75, x = ( k: number ) => ( k - n / 2 ) * bay;
-	return together( arcade( [ - long / 2, 0, 0 ], [ long / 2, 0, 0 ], { n, spring, head: 3.9, thick: 0.5, between: 0.42, post: 0.13, deep: 2, arch: 'pointed', rise: 0.62 } ), bones( {
+	const long = n * bay, low = 0.55, spring = 1.95, x = ( k: number ) => ( k - n / 2 ) * bay;
+	return together( carried( { on: box( long + 0.5, 0.5 ), of: [ 'low', 'low', null, 'low' ], thick: 0.5, storeys: [ { high: low } ] } ), arcade( [ - long / 2, low, 0 ], [ long / 2, low, 0 ], { n, spring: spring - low, head: 3.9 - low, thick: 0.5, between: 0.42, post: 0.09, deep: 2, arch: 'pointed', rise: 0.62, posts: 'colonnette' } ), bones( {
 		vaults: Array.from( { length: n }, ( _, k ) => ( { as: 'groin' as const, corners: [ [ x( k ), - 0.25 ], [ x( k + 1 ), - 0.25 ], [ x( k + 1 ), - deep ], [ x( k ), - deep ] ] as Array<[ number, number ]>, spring, rise: 1.35, thick: 0.14, arch: 'pointed' as const } ) ),
 		walls: [ { as: 'wall', of: 'wall', from: [ - long / 2, 0, - deep - 0.25 ], to: [ long / 2, 0, - deep - 0.25 ], thick: 0.5, out: [ 0, 0, 1 ], head: [ [ 0, 3.9 ], [ long, 3.9 ] ] } ],
 		floors: [ { as: 'floor', of: 'paved', corners: [ [ - long / 2, 0.25 ], [ long / 2, 0.25 ], [ long / 2, - deep ], [ - long / 2, - deep ] ], holes: [], top: 0, thick: 0.12, way: [ 1, 0, 0 ] } ],

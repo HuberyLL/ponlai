@@ -1,10 +1,10 @@
 // A building of medieval Europe: a skeleton and a list of what it is made of. Nothing here knows what kind of
 // building it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under
 // that name what is taken for it; `other` stands for what it does not name.
-import { type Bearing, type Build, type Carved, type Decay, type Log, type Point, type Post, type Structure, type Swelled, type Vec, type Wall, shortened, straightened } from '../../../render/building.ts';
+import { type Bearing, type Build, type Decay, type Log, type Structure, type Swelled, type Vec, type Wall, shortened, straightened } from '../../../render/building.ts';
 import { type Sort, aged } from '../Aged.ts';
 import { type FloorKit, floored } from '../Floors.ts';
-import { type CoatedTimber, X, Y, carved, from, jog, timber } from '../Laying.ts';
+import { type CoatedTimber, X, from } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { type RailKit, railed } from '../Rails.ts';
 import { type PoleRail, type RoundWall, poled, poles, roundWalls, trunks } from '../RoundWood.ts';
@@ -13,6 +13,7 @@ import { type StairKit, stepped } from '../Stairs.ts';
 import { type CopingKit, type CorbelKit, type Course, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from '../Stones.ts';
 import { type VaultKit, vaulted } from '../Vaults.ts';
 import { type Cladding, walled } from '../Walled.ts';
+import { type Column, type Finial, raised } from './Columns.ts';
 import { type RoofKit, covered } from './Coverings.ts';
 import { type FrameKit, beamed, framedUp, posted } from './Frames.ts';
 import { type Chain, type Group, type Hauled, chained, grouped, hauled } from './Hung.ts';
@@ -23,11 +24,6 @@ import { type OpeningKit, opened } from './Openings.ts';
 /** What is said for each name: `other` for those that are not in it, `null` for nothing at all. */
 export type By<T> = Readonly<Record<string, T | null>>;
 const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
-
-/** A column of round stones between a foot and a capital, drawn for a shaft `radius` thick and laid as large as the skeleton's; `high`: how high the two are, drawn. */
-export interface Column { as: 'column'; look: Omit<Carved, 'form'>; radius: number; foot: Carved; head: Carved; high: readonly [ foot: number, head: number ]; drum: number; sides?: number }
-/** Something that stands on its own foot: a pinnacle, a cross, a weathercock. As it is drawn it is so high. */
-export interface Finial { as: 'finial'; of: Carved | CoatedTimber; high: number }
 
 type WallsOf = Masonry | FrameKit | Cladding | RoundWall;
 export interface EuropeKit {
@@ -69,18 +65,6 @@ function wallsOf( s: Structure, walls: readonly Wall[], kit: WallsOf ): void {
 
 }
 
-/** A post of stone, or what stands for one. */
-function raised( s: Structure, post: Post, kit: Column | Finial ): void {
-
-	const { foot, head, radius, way = X } = post, high = head[ 1 ] - foot[ 1 ], name = post.of ?? 'post';
-	if ( kit.as === 'finial' ) { s.place( 'size' in kit.of ? timber( s, name, kit.of, 2 ) : carved( s, name, kit.of, 2 ), foot, way, Y, { size: high / kit.high, older: jog( s, 0.08 ) } ); return; }
-	const size = radius / kit.radius, [ low, top ] = kit.high.map( ( v ) => v * size ), room = high - low - top, n = Math.max( 1, Math.round( room / kit.drum ) ), each = room / n, R = Math.round( radius * 1000 ) / 1000, { sides } = kit;
-	s.place( carved( s, `${ name } foot`, kit.foot, 2 ), foot, way, Y, { size, older: jog( s, 0.1 ) } );
-	const ring = sides ? Array.from( { length: sides }, ( _, k ): Point => { const a = ( k + 0.5 ) * 2 * Math.PI / sides; return [ R / Math.cos( Math.PI / sides ) * Math.cos( a ), R / Math.cos( Math.PI / sides ) * Math.sin( a ) ]; } ) : [], long = Math.round( ( each - 0.004 ) * 1000 ) / 1000;
-	for ( let k = 0; k < n; k ++ ) s.place( carved( s, `${ name } drum`, { ...kit.look, form: sides ? { kind: 'run', straight: true, long, line: ring } : { kind: 'turned', line: [ [ - long / 2, 0 ], [ - long / 2, R ], [ - long / 2, R ], [ long / 2, R ], [ long / 2, R ], [ long / 2, 0 ] ] } }, 4 ), from( foot, Y, low + ( k + 0.5 ) * each ), Y, sides ? [ way[ 2 ], 0, - way[ 0 ] ] : [ Math.cos( 7 * k ), 0, Math.sin( 7 * k ) ], { older: jog( s, 0.1 ) } );
-	s.place( carved( s, `${ name } head`, kit.head, 2 ), from( foot, Y, high - top ), way, Y, { size, older: jog( s, 0.06 ) } );
-
-}
 const isLog = ( k: object ): k is Log => 'knots' in k && 'cracks' in k;
 const isStanding = ( k: object ): k is Column | Finial | Group => 'as' in k;
 

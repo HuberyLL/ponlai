@@ -30,6 +30,8 @@ export interface Decay {
 
 /** A place in an outside wall that was open and that an arch or a beam once closed: what is over it has gone with that. */
 interface Gap { x: number; z: number; along: readonly [ number, number ]; half: number; thick: number; low: number; high: number }
+/** Walls that stand on nothing but a roof, a window in its slope or a flue: it goes when the roof under it does. */
+interface Perch { x0: number; x1: number; z0: number; z1: number; foot: number }
 interface Ridge { x: number; z: number; along: readonly [ number, number ]; half: number; deep: number; low: number; high: number }
 
 const CELL = 0.25;
@@ -47,6 +49,7 @@ export class Aging {
 	private readonly corners: Array<readonly [ number, number ]> = [];
 	private readonly gaps: Gap[] = [];
 	private readonly ridges: Ridge[] = [];
+	private readonly perches: Perch[] = [];
 	private readonly middle: readonly [ number, number ];
 	private readonly lean: readonly [ number, number ];
 	private readonly tilt: readonly [ number, number ];
@@ -91,6 +94,19 @@ export class Aging {
 			if ( least < w.from[ 1 ] + closed + 0.35 ) this.gaps.push( { x, z, along, half, thick: w.thick / 2 + 0.25, low: w.from[ 1 ] + h.head, high: w.from[ 1 ] + closed + 0.35 } );
 
 		}
+		if ( this.decay.fallen ) for ( const w of walls ) {
+
+			if ( w.from[ 1 ] < this.base + 1 ) continue;
+			const under = [ 0, 0.25, 0.5, 0.75, 1 ].map( ( t ) => [ w.from[ 0 ] + ( w.to[ 0 ] - w.from[ 0 ] ) * t, w.from[ 2 ] + ( w.to[ 2 ] - w.from[ 2 ] ) * t ] as const ), foot = w.from[ 1 ];
+			if ( w.about || posts.some( ( p ) => p.foot[ 1 ] < foot - 0.3 && p.head[ 1 ] > foot - 0.6 && under.some( ( [ x, z ] ) => Math.hypot( p.foot[ 0 ] - x, p.foot[ 2 ] - z ) < 0.9 ) ) ) continue;
+			if ( walls.some( ( o ) => { if ( o === w || o.from[ 1 ] > foot - 0.3 ) return false; const dx = o.to[ 0 ] - o.from[ 0 ], dz = o.to[ 2 ] - o.from[ 2 ], long = Math.hypot( dx, dz ) || 1; return under.some( ( [ x, z ] ) => { const s = Math.max( 0, Math.min( long, ( ( x - o.from[ 0 ] ) * dx + ( z - o.from[ 2 ] ) * dz ) / long ) ), d = o.about ? Math.abs( Math.hypot( x - o.about.at[ 0 ], z - o.about.at[ 1 ] ) - Math.hypot( o.from[ 0 ] - o.about.at[ 0 ], o.from[ 2 ] - o.about.at[ 1 ] ) ) : Math.hypot( o.from[ 0 ] + dx * s / long - x, o.from[ 2 ] + dz * s / long - z ); return d < 0.9 && o.from[ 1 ] + headAt( o.head, o.about ? 0 : s ) > foot - 0.45; } ); } ) ) continue;
+			const r = w.thick / 2 + 0.2;
+			let one: Perch = { x0: Math.min( w.from[ 0 ], w.to[ 0 ] ) - r, x1: Math.max( w.from[ 0 ], w.to[ 0 ] ) + r, z0: Math.min( w.from[ 2 ], w.to[ 2 ] ) - r, z1: Math.max( w.from[ 2 ], w.to[ 2 ] ) + r, foot: foot - 0.1 };
+			// (its sides and its front are one)
+			for ( let k = this.perches.length - 1; k >= 0; k -- ) { const p = this.perches[ k ]; if ( p.x0 < one.x1 && p.x1 > one.x0 && p.z0 < one.z1 && p.z1 > one.z0 && Math.abs( p.foot - one.foot ) < 1.5 ) { one = { x0: Math.min( p.x0, one.x0 ), x1: Math.max( p.x1, one.x1 ), z0: Math.min( p.z0, one.z0 ), z1: Math.max( p.z1, one.z1 ), foot: Math.min( p.foot, one.foot ) }; this.perches.splice( k, 1 ); } }
+			this.perches.push( one );
+
+		}
 		for ( const { sides } of roofs ) if ( sides.length ) {
 
 			// (its ridge runs along the longest side that goes in as far as any)
@@ -120,6 +136,13 @@ export class Aging {
 		if ( ! fallen ) return 0;
 		const n = 0.5 + 0.95 * noise3( x / this.far, z / this.far, this.own ) + 0.3 * noise3( 2.3 * x / this.far, 2.3 * z / this.far, this.own + 31 );
 		return fallen * ( 0.12 + 1.25 * Math.max( 0, Math.min( 1, n ) ) );
+
+	}
+
+	/** Whether a place belongs to something that stood on a roof and has gone down with it. */
+	dropped( [ x, y, z ]: Readonly<Vec> ): boolean {
+
+		return this.perches.some( ( p ) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1 && y > p.foot && this.lost( ( p.x0 + p.x1 ) / 2, ( p.z0 + p.z1 ) / 2 ) > 0.32 );
 
 	}
 

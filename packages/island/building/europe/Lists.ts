@@ -15,7 +15,8 @@ import type { Lines, Skin } from '../Skins.ts';
 import type { StairKit } from '../Stairs.ts';
 import type { CopingKit, Course } from '../Stones.ts';
 import type { Cladding } from '../Walled.ts';
-import type { Column, EuropeKit, Finial } from './Building.ts';
+import type { EuropeKit } from './Building.ts';
+import type { Column, Finial } from './Columns.ts';
 import { COVERS, CRESTS, type RoofKit } from './Coverings.ts';
 import { EUROPE_BRICKS } from './Bricks.ts';
 import { DAUBED, EUROPE_FRAMES, type FrameKit, PATTERNS } from './Frames.ts';
@@ -105,7 +106,7 @@ const HEWN: NonNullable<OpeningKit[ 'door' ]> = { ...OPENINGS.door.door, board: 
 
 /** What is the same in every list. */
 const COMMON = {
-	openings: { ...OPENINGS, stockadegate: { set: 0.1, door: { ...HEWN, leaves: 2, straps: 3 } } } as Record<string, OpeningKit | null>, posts: { other: oak( 0.3, 0.3 ), column: COLUMN, colonnette: COLUMN, pier: PIER, pinnacle: PINNACLED, cock: COCK, cross: CROSS, trunk, crooked, pole, sign: signs.shield, jug: signs.jug, boot: signs.boot, fish: signs.fish, lantern, tackle } as EuropeKit[ 'posts' ], bars: { other: wood, trunk, crooked, pole, chain, rope } as EuropeKit[ 'bars' ], floors: { other: BOARDED, paved: FLAGGED, deck: DECKED }, flights: { other: LADDER }, rails: { other: RAILED, fence: splitFence, poles: poleFence } as EuropeKit[ 'rails' ],
+	openings: { ...OPENINGS, portal: { ...OPENINGS.portal, shafts: { of: COLUMN, radius: 0.058 } }, stockadegate: { set: 0.1, door: { ...HEWN, leaves: 2, straps: 3 } } } as Record<string, OpeningKit | null>, posts: { other: oak( 0.3, 0.3 ), column: COLUMN, colonnette: COLUMN, pier: PIER, pinnacle: PINNACLED, cock: COCK, cross: CROSS, trunk, crooked, pole, sign: signs.shield, jug: signs.jug, boot: signs.boot, fish: signs.fish, lantern, tackle } as EuropeKit[ 'posts' ], bars: { other: wood, trunk, crooked, pole, chain, rope } as EuropeKit[ 'bars' ], floors: { other: BOARDED, paved: FLAGGED, deck: DECKED }, flights: { other: LADDER }, rails: { other: RAILED, fence: splitFence, poles: poleFence } as EuropeKit[ 'rails' ],
 	vaults: { other: { ...EUROPE_VAULTINGS.stone }, ribs: EUROPE_VAULTINGS.ribbed }, bands: { string, plinth, cornice, other: string } as Record<string, Course>, corbels: { other: corbel }, covers: { other: cover }, windings: { other: winder }, copings: { other: coping } as Record<string, CopingKit | null>,
 } as const satisfies Partial<EuropeKit>;
 const list = ( walls: EuropeKit[ 'walls' ], roofs: EuropeKit[ 'roofs' ], more: Partial<EuropeKit> = {} ): EuropeKit => ( { ...COMMON, ...more, walls: { ...ROUND, ...walls }, copings: { ...UNCOPED, ...more.copings ?? COMMON.copings }, roofs } );
