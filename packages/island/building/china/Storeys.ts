@@ -105,11 +105,12 @@ export function stilts( bays: readonly number[], deep: readonly number[], { unde
 
 }
 
-/** Two ridges that cross: a hall with a gable to every side, as over the corner of a palace's wall. */
-export function crossed( front: number, { mouth = 0.055 }: { mouth?: number } = {} ): Skeleton {
+/** Two ridges that cross: a hall with a gable to every side, as over the corner of a palace's wall. `open`: it has a wall behind only, as a stage has. */
+export function crossed( front: number, { mouth = 0.055, open: stage = false }: { mouth?: number; open?: boolean } = {} ): Skeleton {
 
 	const one = palaceHall( [ front - 2, front, front - 2 ], [ front ], { as: 'both', upto: 0.6, over: 0.15 }, { mouth, tiers: 5 } ), open = { ...one, fills: one.fills.map( ( line ) => all( line.length, 'open' ) ) }, two = moved( open, 0, 0, 1 );
-	return married( frameOf( { ...one, floor: { ...one.floor, steps: undefined } } ), frameOf( { ...two, floor: { ...two.floor, steps: undefined } } ) );
+	const fills = stage ? one.fills.map( ( line, i ) => i === 2 ? line : all( line.length, 'open' ) ) : one.fills;
+	return married( frameOf( { ...one, fills, floor: { ...one.floor, steps: undefined } } ), frameOf( { ...two, floor: { ...two.floor, steps: undefined } } ) );
 
 }
 

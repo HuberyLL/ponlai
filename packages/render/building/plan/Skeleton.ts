@@ -412,9 +412,11 @@ function leftOf( ground: Ground, by: Ground ): Ground[] {
 /** Several houses whose roofs meet: where one lies over another only the higher is seen, and between the two there is a valley. Each of them has one roof that is meant, its last. */
 export function married( ...all: readonly Skeleton[] ): Skeleton {
 
-	const met = meeting( all.map( ( { roofs } ) => roofs[ roofs.length - 1 ].sides ) );
+	const met = meeting( all.map( ( { roofs } ) => roofs[ roofs.length - 1 ].sides ) ), one = ( p: Post, q: Post ) => Math.hypot( ...p.foot.map( ( v, k ) => v - q.foot[ k ] ) ) < 0.6 * p.radius;
 	return together( ...all.map( ( s, i ) => ( {
 		...s, roofs: [ ...s.roofs.slice( 0, - 1 ), { ...s.roofs[ s.roofs.length - 1 ], sides: met[ i ] } ],
+		// (a post both have stands once)
+		posts: s.posts.filter( ( p ) => ! all.slice( 0, i ).some( ( q ) => q.posts.some( ( o ) => one( p, o ) ) ) ),
 		// (each stands on what the ones before it leave free)
 		grounds: all.slice( 0, i ).flatMap( ( q ) => q.grounds ).reduce( ( left, by ) => left.flatMap( ( g ) => leftOf( g, by ) ), s.grounds ),
 	} ) ) );
