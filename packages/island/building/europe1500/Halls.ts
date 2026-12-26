@@ -3,7 +3,8 @@
 // A hall is one span said again and again ( render/building/plan/Spans.ts ): a station's great arch, the light roof
 // of a street of shops, the bent ribs of a house for palms. What holds water, steam or gas is a vessel
 // ( render/building/plan/Vessels.ts ). The brick round them is planned as any block in bays.
-import { type Corner, ORDERS, type Point, SPANS, type Skeleton, type Vec, type Wall, bones, box, carried, drum, gridded, mainOn, moveOut, moved, parted, pieces, pilastered, ranged, ringWall, roofed, roundPath, sideOf, spanAlong, spanHall, spanPoints, spanScreen, spanned, stepsUp, together, walkRound, walledAs } from '../../../render/building.ts';
+import { type Corner, type LeadPlan, Leads, type LedTo, ORDERS, type Point, SPANS, type Skeleton, type Vec, type Wall, bones, box, carried, drum, gridded, ironLadder, mainOn, moveOut, moved, parted, pieces, pilastered, ranged, ringWalk, ringWall, roofed, roundPath, sideOf, spanAlong, spanHall, spanPoints, spanScreen, spanned, stepsUp, together, walkRound, walledAs } from '../../../render/building.ts';
+import type { Piped } from './Building.ts';
 import { level, runsOn } from './Palaces.ts';
 
 const { corinthian, ionic } = ORDERS;
@@ -95,6 +96,26 @@ export function palmHouse( { long, middle: [ midLong, midWide, midHigh ], wing: 
 
 }
 
+/** What pipes are led along: sides of a house from its ground to its eaves, its windows and doors in the way. `on( side, a, y )`: a place on one. */
+function leadsOn( house: Skeleton, ring: readonly Corner[], sides: readonly number[], high: number ): { leads: Leads; on: ( side: number, a: number, y: number ) => Vec } {
+
+	const faces = sides.map( ( i ) => {
+
+		const s = sideOf( ring, i ), at = s.put( 0, 0, 0 );
+		return { at, along: s.along, up: [ 0, 1, 0 ] as Vec, long: s.long, high, but: house.openings.flatMap( ( { at: p, out, hole: { wide, foot, head, rise = 0 } } ) => {
+
+			const d = [ p[ 0 ] - at[ 0 ], p[ 1 ], p[ 2 ] - at[ 2 ] ], away = d[ 0 ] * s.out[ 0 ] + d[ 2 ] * s.out[ 2 ], a = d[ 0 ] * s.along[ 0 ] + d[ 2 ] * s.along[ 2 ], w = wide / 2 + 0.16;
+			return Math.abs( away ) < 0.3 && out[ 0 ] * s.out[ 0 ] + out[ 2 ] * s.out[ 2 ] > 0.9 ? [ [ a - w, a + w, p[ 1 ] - 0.25, p[ 1 ] + head - foot + rise + 0.3 ] as const ] : [];
+
+		} ) };
+
+	} );
+	return { leads: new Leads( faces, 0.15 ), on: ( side, a, y ) => sideOf( ring, side ).put( a, 0, y ) };
+
+}
+/** What iron pipes are led as: water off a roof, one to a place; gas and steam, several side by side. */
+const RAIN: LeadPlan = { of: 'rain', strands: [ { of: 'rain pipe', radius: 0.065 } ], off: 0.05, bend: 0.12, every: 1.83 }, FEED: LeadPlan = { of: 'feed', strands: [ { of: 'steam lead', radius: 0.11 }, { of: 'steam lead', radius: 0.11 }, { of: 'gas pipe', radius: 0.055 } ], gap: 0.09, off: 0.1, bend: 0.2, every: 2.2 }, DOWN: LedTo = { as: 'edge', edge: 'down' };
+
 /** A chimney of brick, drawn in as it goes up, its head standing out again. */
 export function brickChimney( [ x, z ]: Corner, high: number, r0: number, r1: number, of = 'chimney brick' ): Skeleton {
 
@@ -108,7 +129,7 @@ export function brickChimney( [ x, z ]: Corner, high: number, r0: number, r1: nu
 }
 export interface Mill { bays: readonly [ number, number ]; bay: number; storeys: readonly number[]; shed: { teeth: number; tooth: number; bays: number }; chimney: number }
 /** A mill that spins and weaves: a tall block of five floors that is more window than wall, a tower with its stair and its water tank, the engine's house with high round windows, a chimney, and beside them a shed one floor high under a roof like a saw. */
-export function cottonMill( { bays: [ nx, nz ], bay, storeys, shed, chimney }: Mill ): Skeleton {
+export function cottonMill( { bays: [ nx, nz ], bay, storeys, shed, chimney }: Mill ): Piped {
 
 	const W = nx * bay, D = nz * bay, on = box( W, D ), high = storeys.reduce( ( a, b ) => a + b, 0 ), all: Skeleton[] = [], window = ( h: number, foot = 0.95 ) => ( { as: 'mill window', wide: 0.68 * bay, high: h - foot - 0.75, foot, arch: 'arc' as const, rise: 0.16 * bay, ring: 0.24, rests: 0.12 } );
 	all.push( ranged( { on, of: 'mill brick', thick: 0.55, bays: [ nx, nz, nx, nz ], tiers: storeys.map( ( h, k ) => ( { high: h, ...k ? { bands: [ { of: 'pale string', at: - 0.12, size: k === storeys.length - 1 ? 2.2 : 1.2 } ] } : {}, rows: [ window( h ) ] } ) ), head: { of: 'mill brick', thick: 0.4, high: 1.1 } } ), bones( { bands: [ { of: 'string', on: runsOn( on, high - 0.1 ), at: 0, size: 2.4 } ] } ), roofed( moveOut( on, () => - 0.5 ), high + 0.1, { closing: { as: 'hips' }, pitch: 6, eave: 0, rafter: 0.15, cover: 0.05 } ) );
@@ -130,13 +151,16 @@ export function cottonMill( { bays: [ nx, nz ], bay, storeys, shed, chimney }: M
 	for ( let k = 0; k < teeth; k ++ ) for ( const [ a, b ] of [ [ pts[ 0 ], pts[ 8 ] ], [ pts[ 8 ], pts[ 24 ] ] ] ) { const p = ( [ x, y ]: Point ): Vec => [ x0 + ( k + 0.5 + x ) * tooth, eaves + 0.4 + y * tooth, z0 - 0.2 ]; all.push( bones( { bars: [ { as: 'strut', of: 'saw coping', from: p( a ), to: p( b ), high: 0.1, wide: 0.52, off: [ 0, 1, 0 ] } ] } ) ); }
 	// ( what brings the power there: a pipe of steam on posts from the boilers )
 	all.push( mainOn( [ [ W / 2 + 9.3, 6.4, D / 2 - 5 ], [ W / 2 + 13, 6.4, D / 2 - 5 ], [ W / 2 + 13, 6.4, D / 2 - 9 ], [ x0 + 1.1, 6.4, D / 2 - 9 ], [ x0 + 1.1, 4.3, D / 2 - 9 ] ], { radius: 0.28, bend: 0.75, every: 3.2, stands: { every: 6, size: [ 0.2, 0.2 ] }, of: 'steam pipe' } ), pieces( 'gas lamp', [ [ [ W / 2 + 13, 0, D / 2 + 3 ], [ 0, 0, 1 ] ], [ [ - W / 2 + 14, 0, D / 2 + 4 ], [ 0, 0, 1 ] ] ] ) );
-	return together( ...all );
+	const whole = together( ...all ), mill = leadsOn( whole, on, [ 0, 1, 2 ], high - 0.3 ), engine = leadsOn( whole, e, [ 0, 1 ], 8 );
+	for ( const side of [ 0, 2 ] ) for ( let k = 3; k < nx; k += 4 ) mill.leads.lead( RAIN, mill.on( side, k * bay, high - 0.45 ), DOWN );
+	engine.leads.lead( FEED, engine.on( 0, 0.5, 0.4 ), { as: 'place', at: engine.on( 1, 5, 7.6 ) } );
+	return { ...whole, leads: [ ...mill.leads.led, ...engine.leads.led ] };
 
 }
 
 export interface GasPlan { radius: number; tiers: readonly number[]; columns: number; bell: number }
 /** A gasworks: a ring of iron columns in tiers with girders between them, in which a bell of riveted plate goes up and down over its water; beside it the house of the retorts with a raised roof, tall coolers, a tank on legs and the great pipes that join them. */
-export function gasworks( { radius, tiers, columns: n, bell }: GasPlan ): Skeleton {
+export function gasworks( { radius, tiers, columns: n, bell }: GasPlan ): Piped {
 
 	const all: Skeleton[] = [], at = ( k: number, r = radius ): Corner => { const a = ( k + 0.5 ) / n * 2 * Math.PI; return [ r * Math.sin( a ), r * Math.cos( a ) ]; };
 	let y = 0.9;
@@ -167,6 +191,12 @@ export function gasworks( { radius, tiers, columns: n, bell }: GasPlan ): Skelet
 	const tx = - radius + 0.5, tz = radius + 7, legs = box( 4.6, 4.6, [ tx, tz ] ), th = 5.2;
 	legs.forEach( ( [ x, z ], i ) => { const [ a, b ] = legs[ ( i + 1 ) % 4 ]; all.push( bones( { posts: [ { of: 'tank leg', foot: [ x, 0, z ], head: [ x, th, z ], radius: 0.16, corner: true, wide: [ 0.15, 0.15 ], way: [ 1, 0, 0 ] } ], bars: [ { as: 'beam', of: 'leg beam', from: [ x, th, z ], to: [ a, th, b ], high: 0.3, wide: 0.16 }, { as: 'strut', of: 'leg brace', from: [ x, 0.4, z ], to: [ a, th - 0.3, b ], high: 0.09, wide: 0.05 }, { as: 'strut', of: 'leg brace', from: [ x, th - 0.3, z ], to: [ a, 0.4, b ], high: 0.09, wide: 0.05 } ] } ) ); } );
 	all.push( bones( { bars: [ - 1.4, 0, 1.4 ].map( ( d ) => ( { as: 'beam' as const, of: 'leg beam', from: [ tx - 2.3, th + 0.27, tz + d ] as Vec, to: [ tx + 2.3, th + 0.27, tz + d ] as Vec, high: 0.24, wide: 0.14 } ) ) } ), drum( { at: [ tx, th + 0.4, tz ], radius: 2.15, long: 3.9, head: [ 'cone', 0.28 ], course: 1.3, plate: 1.9, of: 'tar tank' } ), mainOn( [ [ hx + W / 2 - 0.4, 7.2, 13 ], [ cx, 7.2 + 0.001, 13 ] ], { radius: 0.42, every: 2.6, of: 'main' } ), mainOn( [ [ cx, 3.1, 1 ], [ cx + 2.4, 3.1, 1 ], [ cx + 2.4, 3.1, radius + 3 ], [ - 5, 3.1, radius + 3 ], [ - 5, 0.4, radius + 3 ], [ - 5, 0.4, radius ] ], { radius: 0.38, bend: 0.9, every: 3, of: 'main', stands: { every: 5, size: [ 0.18, 0.18 ] } } ), mainOn( [ [ tx, th + 0.4, tz - 1.4 ], [ tx, 3.1, tz - 1.4 ], [ tx, 3.1, radius + 3 ] ], { radius: 0.16, bend: 0.4, every: 2.4, of: 'main' } ) );
-	return together( ...all );
+	// ( one goes up to the tank by a ladder, and round it on a walk )
+	const walk = th + 3.75, r = 2.17;
+	all.push( ringWalk( [ tx, tz ], walk, r, { wide: 0.75, n: 12, open: 1 } ), ironLadder( [ tx + ( r + 0.75 ) * Math.SQRT1_2, 0, tz + ( r + 0.75 ) * Math.SQRT1_2 ], [ Math.SQRT1_2, 0, Math.SQRT1_2 ], walk + 0.95, { off: 0.06, every: 40 } ) );
+	const whole = together( ...all ), pipes = leadsOn( whole, house, [ 0, 1 ], high - 0.3 );
+	pipes.leads.lead( FEED, pipes.on( 1, D - 1.2, 0.5 ), { as: 'place', at: pipes.on( 1, 1.1, 7.6 ) } );
+	for ( const k of [ 2, 4, 6 ] ) pipes.leads.lead( RAIN, pipes.on( 1, 0.6 + ( D - 1.2 ) * k / 8, high - 0.45 ), DOWN );
+	return { ...whole, leads: pipes.leads.led };
 
 }

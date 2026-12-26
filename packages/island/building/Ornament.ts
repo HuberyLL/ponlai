@@ -32,6 +32,14 @@ export const greatScroll = ( stone: Stone, wide: number, high: number, thick: nu
 	], { soft: 0.02 * R } );
 
 };
+/** A scroll like a snail's shell that rolls out from a wall behind it, on its foot at 0: its round `r`, with a tail that goes up the wall. Its back is a piece of its own: where it stands in the rain it is clad in metal, in ribs. */
+export const snail = ( stone: Stone, back: Stone, r: number, thick: number ): readonly [ PieceKit, PieceKit ] => {
+
+	const t = thick / 2, x = 0.25 * r, wall = - 1.25 * r, tail: Point[] = [ [ wall, 0 ], [ x, 0 ], [ x, 1.98 * r ], ...Array.from( { length: 7 }, ( _, k ): Point => { const a = k / 6 * T; return [ wall + 0.35 * r + ( x - wall - 0.35 * r ) * ( 1 - Math.sin( a ) ), 3.1 * r - 1.12 * r * Math.cos( a ) ]; } ), [ wall, 3.1 * r ] ];
+	return [ piece( stone, [ { form: { kind: 'sawn', straight: true, thick: 0.8 * thick, line: tail } }, facing( [ [ - t, 0 ], [ - t, r ], [ t, r ], [ t, 0 ] ], [ x, r, 0 ] ), ...[ - 1, 1 ].flatMap( ( e ) => [ limb( winding( 0.86 * r, 2.2, - 1, 0.12 * r, e * t ), { at: [ x, r, 0 ] } ), ball( [ 0.4 * r, 0.4 * r, 0.3 * r ], [ x, r, e * t ] ) ] ) ], { soft: 0.02 * r } ),
+		piece( back, [ { form: { kind: 'turned', straight: true, line: [ [ - 0.86 * t, 0.9 * r ], [ - 0.86 * t, 1.03 * r ], [ - 0.4 * t, 1.09 * r ], [ 0.4 * t, 1.09 * r ], [ 0.86 * t, 1.03 * r ], [ 0.86 * t, 0.9 * r ] ], hollow: true, ribs: { count: 26, deep: 0.05 * r } }, at: [ x, r, 0 ], turn: FACING } ], { soft: 0.01 * r } ) ];
+
+};
 /** Leaves and fruit tied in a hanging bundle, its two ends at 0. */
 export const garland = ( stone: Stone, wide: number, sag = 0.32 * wide, r = 0.085 * wide ): PieceKit => {
 

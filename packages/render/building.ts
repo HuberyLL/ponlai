@@ -66,7 +66,7 @@ export { type Swelled, type Swelling, swollen } from './building/plan/Swell.ts';
 export { terraced, widened } from './building/plan/Terraces.ts';
 export { bayPlaces, dormers, loadHigh, pieces, pilastered, ranged, stack, walkRound } from './building/plan/Ranged.ts';
 export { SPANS, roundPath, spanAlong, spanHall, spanPoints, spanScreen, spanned } from './building/plan/Spans.ts';
-export { drum, mainOn } from './building/plan/Vessels.ts';
+export { drum, ironLadder, mainOn, ringWalk } from './building/plan/Vessels.ts';
 export { type Dressing, DRESSINGS, dressed } from './building/plan/Windows.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
 export { type FaceStone, type Vault, stonesOn, vaultOf } from './building/plan/Vaults.ts';

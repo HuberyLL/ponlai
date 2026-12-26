@@ -39,7 +39,7 @@ export const QUARRIES_1500 = {
 export interface Rusticated { groove: number; deep: number; edge: readonly [ number, number ]; rough?: readonly [ high: number, length: number ]; high: readonly number[]; long: number }
 export const RUSTICATED = {
 	/** as they came from the quarry, a hand's breadth out of the wall */
-	rough: { groove: 0.05, deep: 0.085, edge: [ 0.045, 0.085 ], rough: [ 0.034, 0.34 ], high: [ 0.62, 0.52, 0.66, 0.48 ], long: 1.35 },
+	rough: { groove: 0.065, deep: 0.13, edge: [ 0.06, 0.11 ], rough: [ 0.075, 0.42 ], high: [ 0.62, 0.52, 0.66, 0.48 ], long: 1.35 },
 	/** smooth cushions with a groove round each */
 	channelled: { groove: 0.034, deep: 0.03, edge: [ 0.012, 0.018 ], high: [ 0.48, 0.44, 0.5 ], long: 1.05 },
 	/** sawn faces with a square groove, the foot of a town house of later days */
@@ -57,7 +57,7 @@ export const rusticated = ( { block, bed }: Quarry, { groove, deep, edge, rough,
 
 /** Plaster painted a colour, on a wall and as what an order's parts are run in. */
 export const plastered = ( c: Colour ): { wall: Spread; stone: Stone } => ( { wall: { ...renderOf( c ), wear: { rain: 0.3 }, drips: 0.45, foot: 0.25 }, stone: { ...limestone.cut, surface: 'wash', skin: { ...limestone.cut.skin, beds: [ c, c.map( ( v ) => 0.95 * v ) as unknown as Colour, c.map( ( v ) => 1.04 * v ) as unknown as Colour ] }, fine: 0.006 } } );
-export const HUES_1500 = { cream: [ 0.66, 0.58, 0.43 ], white: [ 0.7, 0.67, 0.6 ], yellow: [ 0.64, 0.45, 0.17 ], paleyellow: [ 0.68, 0.53, 0.29 ], rose: [ 0.52, 0.31, 0.22 ] } as const satisfies Record<string, Colour>;
+export const HUES_1500 = { cream: [ 0.66, 0.58, 0.43 ], white: [ 0.7, 0.67, 0.6 ], yellow: [ 0.72, 0.52, 0.27 ], paleyellow: [ 0.68, 0.53, 0.29 ], rose: [ 0.52, 0.31, 0.22 ] } as const satisfies Record<string, Colour>;
 
 /** Iron as a carver takes it: poured, painted, its edges soft with coats of paint. */
 export const poured = ( c: Colour, gone = 0.03, fine = 0.01 ): Stone => ( { ...solid( paint( c, gone ) as Parameters<typeof solid>[ 0 ], fine, 0.004 ), face: {} } );
