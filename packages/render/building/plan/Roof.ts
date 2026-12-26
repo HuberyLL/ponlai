@@ -41,7 +41,7 @@ export interface Side {
 	ends: readonly [ End, End ];
 	sweep: Sweep;
 	/** how much higher the posts of a corner stand than the middle ones, and over how far from the corner that is lost again, metres */
-	lifted: { corner: number; over: number };
+	lifted: { corner: number; over: number; /** it goes on rising past the line's end, as a saddle does whose gables lean out, and by another power than the second */ past?: boolean; bend?: number };
 	/** one row of rafters carries the eave, and not a second that reaches out over the first */
 	single?: boolean;
 	/** the line is a circle of this radius, its middle so far behind `at`; the side goes all the way round */
@@ -105,7 +105,7 @@ export function reachAt( side: Side, which: 0 | 1, d: number ): number {
 export function onSide( side: Side, a: number, d: number, off: Over = 0 ): Vec {
 
 	const which = a < 0 ? 0 : 1, end = side.ends[ which ], far = Math.abs( a ), { sweep, lifted } = side;
-	let out = 0, up = lifted.corner * Math.max( 0, 1 - Math.max( 0, side.half - far ) / lifted.over ) ** 2;
+	let out = 0, up = lifted.corner * Math.max( 0, 1 - ( lifted.past ? side.half - far : Math.max( 0, side.half - far ) ) / lifted.over ) ** ( lifted.bend ?? 2 );
 	if ( 'hip' in end && end.hip > 0 && sweep.reach > 0 ) {
 
 		const from = side.half - end.hip * sweep.reach, t = Math.max( 0, Math.min( 1, ( far - from ) / Math.max( 1e-6, reachAt( side, which, d ) - from ) ) ), k = fades( side, d ) * t * t;

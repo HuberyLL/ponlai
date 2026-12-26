@@ -63,6 +63,8 @@ export { type Bar, type Bay, type Brackets, type Fill, type Flight, type Floor, 
 export { stairs, woundRamp } from './building/plan/Stairs.ts';
 export { type Swelled, type Swelling, swollen } from './building/plan/Swell.ts';
 export { terraced, widened } from './building/plan/Terraces.ts';
+export { type Dress, type Held as Carries, type Stance, STANCES, elephant, goose, hood, horse, lion, mirrored, monster, person, rearing, sized as sizedAs, unlike } from './building/plan/Rounded.ts';
+export { type Pile, type SteppedEdge, type SteppedPlan, type StoreyLayer, type StoreyPiece, facing, fourfold, pileHigh, pileLine, piled, steppedEdges, steppedRing, steppedSection, tapered } from './building/plan/Towers.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
 export { type FaceStone, type Vault, stonesOn, vaultOf } from './building/plan/Vaults.ts';
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './building/Pipe.ts';
