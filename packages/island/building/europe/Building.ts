@@ -1,12 +1,11 @@
 // A building of medieval Europe: a skeleton and a list of what it is made of. Nothing here knows what kind of
 // building it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under
 // that name what is taken for it; `other` stands for what it does not name.
-import { type Bearing, type Build, type Carved, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, facesOfWalls } from '../../../render/building.ts';
+import { type Bearing, type Build, type Carved, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall } from '../../../render/building.ts';
 import { type FloorKit, floored } from '../Floors.ts';
 import { type CoatedTimber, X, Y, carved, from, jog } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { type RailKit, railed } from '../Rails.ts';
-import { type Skin, skinned } from '../Skins.ts';
 import { type StairKit, stepped } from '../Stairs.ts';
 import { type CopingKit, type CorbelKit, type Course, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from '../Stones.ts';
 import { type VaultKit, vaulted } from '../Vaults.ts';
@@ -19,15 +18,13 @@ import { type OpeningKit, opened } from './Openings.ts';
 export type By<T> = Readonly<Record<string, T | null>>;
 const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
 
-/** A wall of stones or bricks under a coat of lime. */
-export interface Limed { as: 'limed'; masonry: Masonry; coat: Skin }
 /** A column of round stones between a foot and a capital, drawn for a shaft `radius` thick and laid as large as the skeleton's; `high`: how high the two are, drawn. */
 export interface Column { as: 'column'; look: Omit<Carved, 'form'>; radius: number; foot: Carved; head: Carved; high: readonly [ foot: number, head: number ]; drum: number; sides?: number }
 /** Something that stands on its own foot: a pinnacle, a cross, a weathercock. As it is drawn it is so high. */
 export interface Finial { as: 'finial'; of: Carved; high: number }
 
 export interface EuropeKit {
-	walls: By<Masonry | FrameKit | Cladding | Limed>;
+	walls: By<Masonry | FrameKit | Cladding>;
 	/** what lies on the heads of walls that stand free and of gables that go up past the roof */
 	copings?: By<CopingKit>;
 	openings?: By<OpeningKit>;
@@ -54,14 +51,12 @@ function sorted<T, K>( all: readonly T[], kitOf: ( one: T ) => K | null ): Map<K
 
 }
 
-function wallsOf( s: Structure, walls: readonly Wall[], kit: Masonry | FrameKit | Cladding | Limed ): void {
+function wallsOf( s: Structure, walls: readonly Wall[], kit: Masonry | FrameKit | Cladding ): void {
 
 	const meet = ( a: Vec, b: Vec ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ) < 0.02;
 	if ( isFrame( kit ) ) { for ( const w of walls ) framedUp( s, w, kit, { last: ! walls.some( ( q ) => meet( q.from, w.to ) ) } ); return; }
-	if ( ! ( 'as' in kit ) ) { masoned( s, walls, kit ); return; }
-	if ( kit.as === 'skins' ) { walled( s, walls, kit ); return; }
-	masoned( s, walls, kit.masonry );
-	for ( const face of facesOfWalls( walls ) ) if ( face.as !== 'back' && face.as !== 'top' ) skinned( s, { ...face, at: from( face.at, face.out, kit.coat.thick ) }, kit.coat );
+	if ( 'as' in kit ) walled( s, walls, kit );
+	else masoned( s, walls, kit );
 
 }
 

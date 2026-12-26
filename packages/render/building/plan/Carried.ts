@@ -101,7 +101,7 @@ const tan = ( degrees: number ) => Math.tan( degrees * Math.PI / 180 );
 export function risen( { pitch, flatter, eave }: Pick<Roofing, 'pitch' | 'flatter' | 'eave'>, deep: number ): Rise {
 
 	const t = tan( pitch );
-	if ( ! flatter ) return [ [ - eave, - eave * t ], [ 0, 0 ], [ deep, deep * t ] ];
+	if ( ! flatter ) return [ ...eave > 0.001 ? [ [ - eave, - eave * t ] as const ] : [], [ 0, 0 ], [ deep, deep * t ] ];
 	const [ far, less ] = flatter, bend = far - eave, low = bend * t - far * tan( less );
 	return [ [ - eave, low ], [ - eave + 0.5 * far, low + 0.5 * far * tan( less ) ], [ bend, bend * t ], [ bend + 0.3, ( bend + 0.3 ) * t ], [ deep, deep * t ] ];
 
@@ -125,7 +125,9 @@ export function roofing( corners: readonly Corner[], high: number, plan: Roofing
 		}
 
 	} );
-	const carried = truss ? trussed( truss, { corners: on, high, over, deep, purlins, rafter, purlin } ) : { bars: [], posts: [] };
+	/** from where to where along the ridge the first side goes, so far in */
+	const clear = ( d: number ) => [ sides[ 0 ].half - reachAt( sides[ 0 ], 0, d ), sides[ 0 ].half + reachAt( sides[ 0 ], 1, d ) ] as const;
+	const carried = truss ? trussed( truss, { corners: on, high, over, deep, purlins, rafter, purlin, clear } ) : { bars: [], posts: [] };
 	return { roof: { sides, closing: closing.as, purlins: depths, rafter, thick: rafter + cover, of }, bars: [ ...bars, ...carried.bars ], posts: carried.posts, over, deep };
 
 }

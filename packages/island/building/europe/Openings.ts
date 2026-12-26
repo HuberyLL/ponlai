@@ -12,6 +12,7 @@ import { drawn, strip } from '../Drawn.ts';
 import { type CoatedTimber, Y, carved, from, jog, timber } from '../Laying.ts';
 import { EUROPE_GLASS, LEAD, type Drawing, edged, growGlass, growPainting } from './Glass.ts';
 import { EUROPE_METALS } from './Metals.ts';
+import { EUROPE_ROOFS } from './Roofs.ts';
 import { EUROPE_STONES } from './Stones.ts';
 import { EUROPE_WOODS } from './Woods.ts';
 
@@ -37,6 +38,10 @@ export interface OpeningKit {
 	/** `raised`: how far its feet hang over the threshold, a share of the opening */
 	grille?: { post: Timber; shoe: Carved; stud: Carved; apart: number; raised: number };
 	louvres?: { board: Timber; apart: number };
+	/** bars of iron across and upright, so far apart */
+	grate?: number;
+	/** it goes no further than this: a blind one, closed by a panel */
+	back?: { look: Look; thick: number };
 }
 
 const tidy = ( v: number, by = 0.001 ) => Math.round( v / by ) * by, up = ( v: number, by: number ) => Math.ceil( v / by - 1e-6 ) * by;
@@ -59,7 +64,7 @@ function within( r: Room, a: Point, b: Point ): Array<[ Point, Point ]> {
 
 }
 
-const CAME = [ strip( LEAD, [ [ - 0.0022, - 0.0033 ], [ 0.0022, - 0.0033 ], [ 0.003, 0 ], [ 0.0022, 0.0033 ], [ - 0.0022, 0.0033 ], [ - 0.003, 0 ] ], undefined, 0.001, { fine: 0.0016, along: 0.02 } ) ], BAR = [ strip( EUROPE_METALS.cresset.grate, [ [ - 0.007, - 0.007 ], [ 0.007, - 0.007 ], [ 0.007, 0.007 ], [ - 0.007, 0.007 ] ], undefined, 0.002, { fine: 0.003, along: 0.03 } ) ];
+const CAME = [ strip( LEAD, [ [ - 0.0022, - 0.0033 ], [ 0.0022, - 0.0033 ], [ 0.003, 0 ], [ 0.0022, 0.0033 ], [ - 0.0022, 0.0033 ], [ - 0.003, 0 ] ], undefined, 0.001, { fine: 0.0016, along: 0.02 } ) ], BAR = [ strip( EUROPE_METALS.cresset.grate, [ [ - 0.007, - 0.007 ], [ 0.007, - 0.007 ], [ 0.007, 0.007 ], [ - 0.007, 0.007 ] ], undefined, 0.002, { fine: 0.003, along: 0.03 } ) ], GRATE = [ strip( EUROPE_METALS.cresset.grate, [ [ - 0.011, - 0.009 ], [ 0.011, - 0.009 ], [ 0.011, 0.009 ], [ - 0.011, 0.009 ] ], undefined, 0.002, { fine: 0.004, along: 0.04 } ) ];
 /** Glass in lead over what is left of an opening from a height on. Pieces and leads reach a little way into the bars and jambs that hold them. */
 function leaded( s: Structure, r: Room, { breadth: a, height: b, melts, bars, picture }: Glazing ): void {
 
@@ -174,9 +179,12 @@ function grilled( s: Structure, r: Room, { post, shoe, stud, apart, raised }: No
 
 }
 
+/** The outline of an opening, against the clock, its springing at 0. */
+const panelOf = ( { arch, high }: Room ): Point[] => { const head = outlineOf( arch ).map( ( [ x, y ] ): Point => [ tidy( x ), tidy( y ) ] ), h = tidy( high ); return [ [ - head[ 0 ][ 0 ], - h ], [ head[ 0 ][ 0 ], - h ], ...head, ...head.slice( 0, - 1 ).reverse().map( ( [ x, y ] ): Point => [ - x, y ] ) ]; };
+
 export function opened( s: Structure, o: Opened, kit: OpeningKit ): void {
 
-	const { orders = [], hood, frame, mullion, glass, bars, door, grille, louvres, set = o.thick / 3 } = kit;
+	const { orders = [], hood, frame, mullion, glass, bars, door, grille, louvres, grate, back: blind, set = o.thick / 3 } = kit;
 	let r = roomOf( o ), behind = 0;
 	if ( hood ) mouldedArch( s, 'hood', hood, r.stand, r.flat ? [] : arcsOf( r.arch ), { out: o.hole.ring ?? 0.2 } );
 	for ( const { of, narrows, back: by } of orders ) { r = narrowed( r, narrows ); mouldedRound( s, 'order', of, back( r, by ).stand, r.arch, r.high ); behind = Math.max( behind, by ); }
@@ -191,13 +199,20 @@ export function opened( s: Structure, o: Opened, kit: OpeningKit ): void {
 
 	}
 	r = back( r, Math.max( set, behind + 0.06 ) );
-	const lights = o.lights ?? 1, glaze = ( light: Room ) => { if ( glass ) leaded( s, light, glass ); };
+	const lights = o.lights ?? 1, slatted = ( q: Room ) => { if ( louvres ) for ( let y = 0.1; y < crownOf( q ) - 0.05; y += louvres.apart ) { const h = halfOf( q, y ); if ( h > 0.06 ) s.place( timber( s, 'louvre', { ...louvres.board, size: [ up( 2 * h + 0.03, 0.05 ), louvres.board.size[ 1 ], louvres.board.size[ 2 ] ] }, 3 ), spotIn( q, 0, y ), q.stand.way, from( from( [ 0, 0, 0 ], Y, 0.75 ), q.stand.out, 0.66 ), { older: jog( s, 0.12 ) } ); } }, glaze = ( light: Room ) => { if ( glass ) leaded( s, light, glass ); slatted( light ); };
 	if ( grille ) grilled( s, r, grille );
 	if ( door ) boarded( s, grille ? back( r, 0.4 ) : r, door );
 	else if ( mullion ) tracery( s, r, lights, mullion, glaze );
-	else if ( glass ) glaze( r );
+	else glaze( r );
 	if ( bars ) { const n = Math.max( 1, Math.round( r.arch.wide / bars.apart ) - 1 ), t = bars.thick, d: Vec = [ r.stand.way[ 0 ] + r.stand.out[ 0 ], 0, r.stand.way[ 2 ] + r.stand.out[ 2 ] ]; for ( let k = 1; k <= n; k ++ ) { const x = ( k / ( n + 1 ) - 0.5 ) * r.arch.wide, l = up( r.high + ( r.flat ? 0 : halfRise( r, Math.abs( x ) ) ) + 0.03, 0.05 ); s.place( timber( s, 'window bar', { ...bars.wood, size: [ l, t, t ] }, 4 ), spotIn( r, x, l / 2 - 0.015 ), Y, d, { older: jog( s, 0.1 ) } ); } }
-	if ( louvres ) for ( let y = 0.1; y < crownOf( r ) - 0.05; y += louvres.apart ) { const h = halfOf( r, y ); if ( h < 0.06 ) continue; s.place( timber( s, 'louvre', { ...louvres.board, size: [ up( 2 * h + 0.03, 0.05 ), louvres.board.size[ 1 ], louvres.board.size[ 2 ] ] }, 3 ), spotIn( r, 0, y ), r.stand.way, from( from( [ 0, 0, 0 ], Y, 0.75 ), r.stand.out, 0.66 ), { older: jog( s, 0.12 ) } ); }
+	if ( grate ) {
+
+		const crown = crownOf( r ), n = Math.max( 1, Math.round( r.arch.wide / grate ) - 1 ), m = Math.max( 1, Math.round( crown / grate ) - 1 );
+		for ( let k = 1; k <= n; k ++ ) { const x = ( k / ( n + 1 ) - 0.5 ) * r.arch.wide; drawn( s, 'grate', GRATE, spotIn( r, x, - 0.03 ), spotIn( r, x, r.high + ( r.flat ? 0 : halfRise( r, Math.abs( x ) ) ) + 0.03 ), r.stand.out, { variants: 2 } ); }
+		for ( let k = 1; k <= m; k ++ ) { const y = crown * k / ( m + 1 ), h = halfOf( r, y ) + 0.03; drawn( s, 'grate', GRATE, spotIn( r, - h, y, 0.018 ), spotIn( r, h, y, 0.018 ), r.stand.out, { variants: 2 } ); }
+
+	}
+	if ( blind ) s.place( carved( s, 'blind panel', { ...blind.look, form: { kind: 'sawn', thick: blind.thick, line: r.flat ? [ [ - r.arch.wide / 2, - r.high ], [ r.arch.wide / 2, - r.high ], [ r.arch.wide / 2, 0 ], [ - r.arch.wide / 2, 0 ] ] : panelOf( r ) } }, 2 ), from( r.stand.at, r.stand.out, - blind.thick / 2 ), r.stand.way, Y );
 
 }
 
@@ -207,6 +222,7 @@ const rolled = ( w: number, d: number, r: number ): Moulding => ( { stone: MOULD
 const flatRoll = ( w: number, d: number, r: number ): Moulding => ( { ...rolled( w, d, r ), section: [ [ - d, 0 ], [ - 2.4 * r, 0 ], [ - 2.1 * r, 0.35 * r ], [ - 1.9 * r, 0.12 * r ], [ - 1.4 * r, - 0.02 * r ], [ - 0.8 * r, 0.12 * r ], [ - 0.3 * r, 0.6 * r ], [ - 0.12 * r, 1.2 * r ], [ - 0.3 * r, 1.8 * r ], [ - 0.5 * r, 2.05 * r ], [ - 0.02, 2.3 * r ], [ 0, 2.4 * r ], [ 0, w ], [ - d, w ] ] } );
 const GLASS: Glazing = { breadth: 0.1, height: 0.141, melts: [ 'quarryB', 'quarryA', 'quarryB', 'quarryC', 'quarryA' ], bars: 0.42 }, DOOR: NonNullable<OpeningKit[ 'door' ]> = { board, strap: hinge.strap, ring: door.ring, ledge: door.ledge, straps: 2 };
 const HOOD: Moulding = { stone: MOULDED, long: 0.4, variants: 3, section: [ [ - 0.06, 0 ], [ 0.03, 0 ], [ 0.055, 0.018 ], [ 0.07, 0.05 ], [ 0.05, 0.07 ], [ 0, 0.1 ], [ - 0.06, 0.1 ] ] };
+const { form: _bed, ...LIME } = EUROPE_ROOFS.ridge.lime.bed, PANEL: Look = { ...LIME, fine: 0.01 };
 const OAKEN = EUROPE_WOODS.frame.beam as CoatedTimber;
 export const OPENINGS = {
 	door: { set: 0.16, door: DOOR },
@@ -223,5 +239,17 @@ export const OPENINGS = {
 	casement: { frame: { wood: OAKEN, broad: 0.09, deep: 0.12 }, set: 0.05, mullion: undefined, glass: GLASS },
 	bars: { frame: { wood: OAKEN, broad: 0.09, deep: 0.13 }, set: 0.05, bars: { wood: OAKEN, thick: 0.055, apart: 0.17 } },
 	louvres: { set: 0.25, louvres: { board: { ...board, size: [ 1, 0.024, 0.2 ] }, apart: 0.17 } },
+	/** a bell's: louvres in the lights of a traceried window */
+	bellwindow: { set: 0.4, mullion: { look: MOULDED, broad: 0.13, deep: 0.2 }, louvres: { board: { ...board, size: [ 1, 0.024, 0.2 ] }, apart: 0.17 } },
+	/** as wide as a bay */
+	cathedralwindow: { set: 0.4, hood: HOOD, mullion: { look: MOULDED, broad: 0.2, deep: 0.36, eye: 6 }, glass: { ...GLASS, breadth: 0.14, height: 0.2, picture: { of: saint, lead: saintLead } } },
+	townwindow: { set: 0.24, mullion: { look: MOULDED, broad: 0.12, deep: 0.17, arch: 'arc', rise: 0.5 }, glass: GLASS },
+	townportal: { orders: [ { of: flatRoll( 0.17, 0.2, 0.045 ), narrows: 0.16, back: 0.03 }, { of: flatRoll( 0.17, 0.2, 0.045 ), narrows: 0.16, back: 0.2 } ], set: 0.4, door: { ...DOOR, leaves: 2, straps: 3 } },
+	archwindow: { set: 0.28, mullion: { look: MOULDED, broad: 0.1, deep: 0.14 }, glass: GLASS },
+	grated: { set: 0.12, grate: 0.16 },
+	shop: { set: 0.3, door: { ...DOOR, leaves: 2, straps: 3 } },
+	barndoor: { set: 0.3, door: { ...DOOR, leaves: 2, straps: 3 } },
+	/** an arch before a wall and not through it, limed within */
+	niche: { set: 0.16, back: { look: PANEL, thick: 0.2 } },
 	arcade: { orders: [ { of: flatRoll( 0.12, 0.2, 0.035 ), narrows: 0.11, back: 0.03 } ] },
 } as const satisfies Readonly<Record<string, OpeningKit>>;

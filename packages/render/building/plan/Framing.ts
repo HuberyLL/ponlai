@@ -151,7 +151,21 @@ export function framedWall( { long, head, holes = [], posts }: { long: number; h
 	const base = Math.min( headAt( head, 0 ), headAt( head, long ) ), peak = Math.max( ...head.map( ( h ) => h[ 1 ] ) );
 	if ( peak - base < 0.3 ) return framedPart( long, 0, [ [ 0, peak ], [ long, peak ] ], holes, posts, p, false );
 	const { every, ...other } = p.gable ?? {}, upper: Pattern = { ...p, ...other, gable: { every } }, foot = base < 0.8 ? 0 : base, line = head.map( ( [ s, h ] ) => [ Math.max( 0, Math.min( long, s ) ), h ] as const );
-	const over = framedPart( long, foot, line, holes.filter( ( h ) => h.foot >= foot - 0.01 ), foot ? undefined : posts, upper, true );
+	// ---- a gable with openings in several rows is framed a row at a time, each on the head of the last
+	const own = holes.filter( ( h ) => h.foot >= foot - 0.01 ).sort( ( a, b ) => a.foot - b.foot ), levels: number[] = [];
+	let reached = own[ 0 ]?.head ?? Infinity;
+	for ( const h of own ) { if ( h.foot > reached + p.sill + p.rail + p.post ) levels.push( Math.max( reached + p.rail + p.post, h.foot - 0.95 ) ); reached = Math.max( reached === Infinity ? - Infinity : reached, h.head ); }
+	const over: { sticks: Stick[]; fields: Field[] } = { sticks: [], fields: [] };
+	[ foot, ...levels ].forEach( ( from, i ) => {
+
+		/** the gable between two levels, and where it begins at the lower one */
+		const to = levels[ i ] ?? Infinity, crossing = ( y: number ) => line.slice( 1 ).flatMap( ( b, k ) => { const a = line[ k ]; return ( a[ 1 ] - y ) * ( b[ 1 ] - y ) < 0 ? [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * ( y - a[ 1 ] ) / ( b[ 1 ] - a[ 1 ] ) ] : []; } ), [ x0, x1 ] = i ? [ Math.min( ...crossing( from ) ), Math.max( ...crossing( from ) ) ] : [ 0, long ];
+		const cuts = to < Infinity ? crossing( to ) : [], top = [ ...i ? [ [ x0, from ] as const ] : [], ...line.filter( ( q ) => q[ 0 ] >= x0 && q[ 0 ] <= x1 && q[ 1 ] <= to && ( ! i || q[ 1 ] > from ) ), ...cuts.map( ( x ) => [ x, to ] as const ), ...i ? [ [ x1, from ] as const ] : [] ].sort( ( a, b ) => a[ 0 ] - b[ 0 ] ).map( ( [ x, y ] ) => [ x - x0, y ] as const );
+		const part = framedPart( x1 - x0, from, top, own.filter( ( h ) => h.foot >= from - 0.01 && h.foot < to ).map( ( h ) => ( { ...h, at: h.at - x0 } ) ), foot || i ? undefined : posts, upper, true ), by = ( [ x, y ]: Point ): Point => [ x + x0, y ];
+		over.sticks.push( ...part.sticks.map( ( q ) => ( { ...q, from: by( q.from ), to: by( q.to ) } ) ) );
+		over.fields.push( ...part.fields.map( ( f ) => f.map( by ) ) );
+
+	} );
 	if ( ! foot ) return over;
 	const under = framedPart( long, 0, [ [ 0, base ], [ long, base ] ], holes.filter( ( h ) => h.foot < base ), posts, p, false );
 	return { sticks: [ ...under.sticks, ...over.sticks ], fields: [ ...under.fields, ...over.fields ] };

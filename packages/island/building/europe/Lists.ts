@@ -4,18 +4,18 @@
 // A list says nothing of a building's size or shape ( Houses.ts, Churches.ts, Castles.ts ), only what is taken
 // for a wall, a foot, a gable, a tower, a roof, so any building may be laid under any list. Most lists are
 // another one with a few entries changed.
-import type { Block, Carved, Point } from '../../../render/building.ts';
+import type { Block, Carved, Coat, Point } from '../../../render/building.ts';
 import { oblong, strip } from '../Drawn.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { CoatedTimber } from '../Laying.ts';
-import { THIN, plainSkin, sharp } from '../Making.ts';
+import { sharp } from '../Making.ts';
 import type { Masonry } from '../Masonry.ts';
 import type { RailKit } from '../Rails.ts';
-import type { Lines, Skin, Spread } from '../Skins.ts';
+import type { Lines, Skin } from '../Skins.ts';
 import type { StairKit } from '../Stairs.ts';
 import type { CopingKit, Course } from '../Stones.ts';
 import type { Cladding } from '../Walled.ts';
-import type { Column, EuropeKit, Finial, Limed } from './Building.ts';
+import type { Column, EuropeKit, Finial } from './Building.ts';
 import { COVERS, CRESTS, type RoofKit } from './Coverings.ts';
 import { EUROPE_BRICKS } from './Bricks.ts';
 import { DAUBED, EUROPE_FRAMES, type FrameKit, PATTERNS } from './Frames.ts';
@@ -26,10 +26,10 @@ import { EUROPE_ROOFS } from './Roofs.ts';
 import { EUROPE_STONES } from './Stones.ts';
 import { EUROPE_STONEWORK } from './Stonework.ts';
 import { EUROPE_VAULTINGS } from './Vaultings.ts';
+import { EUROPE_WALLS } from './Walls.ts';
 
 const { rubble, ashlar, brick } = EUROPE_MASONRIES, { cut, squared, pier } = EUROPE_STONES, { string, plinth, cornice, corbel, cover, coping, winder } = EUROPE_STONEWORK, { wood, bent, peg } = EUROPE_FRAMES;
 type Stone = Omit<Carved, 'form'>;
-type Rgb = readonly [ number, number, number ];
 /** A piece of oak hewn to a size. */
 const oak = ( high: number, wide: number, long = 1 ): CoatedTimber => ( { ...wood, size: [ long, high, wide ] } );
 
@@ -46,9 +46,9 @@ const boards = ( name: string, thick: number, broad: number, level = false, fini
 const clad = ( front: Skin, back: Skin = front ): Cladding => ( { as: 'skins', front, back } );
 /** Tar, put on every few years. */
 const TARRED: Stone = { ...EUROPE_METALS.cresset.grate, surface: 'lacquer', skin: { ...EUROPE_METALS.cresset.grate.skin, beds: [ [ 0.022, 0.02, 0.019 ], [ 0.03, 0.027, 0.025 ], [ 0.017, 0.016, 0.0155 ] ] } };
-const lime = ( beds: Rgb[] ): Spread => ( { as: 'spread', name: 'lime coat', look: { ...THIN, surface: 'lime', waves: [ { long: 0.5, wide: 0.4, high: 0.004 }, { long: 0.12, wide: 0.1, high: 0.0012 } ], skin: plainSkin( beds, { differ: 0.06, drift: [ 0.5, 0.1 ], mottle: [ [ 0.09, 0.08 ], [ 0.012, 0.05 ] ], grime: { colour: [ 0.36, 0.31, 0.23 ], most: 0.4, from: 0.15 } } ), fine: 0.012 }, thick: 0.012, cell: 0.03, foot: 0.35, drips: 0.3 } );
-const limed = ( masonry: Masonry, beds: Rgb[] ): Limed => ( { as: 'limed', masonry, coat: lime( beds ) } );
-const WHITE: Rgb[] = [ [ 0.62, 0.6, 0.54 ], [ 0.57, 0.545, 0.48 ], [ 0.66, 0.64, 0.585 ] ], OCHRE: Rgb[] = [ [ 0.52, 0.38, 0.2 ], [ 0.47, 0.335, 0.17 ], [ 0.56, 0.42, 0.24 ] ];
+/** A wall under a coat of lime: washed with an ochre, with a red earth, or white. */
+const limed = ( masonry: Masonry, coat: Coat ): Masonry => ( { ...masonry, bands: masonry.bands.map( ( b ) => ( { ...b, coat } ) ) } );
+const [ OCHRE, , WHITE ] = EUROPE_WALLS.render.coats;
 
 // ---- roofs
 const rafter = { wood: oak( 0.12, 0.13 ), apart: 0.5, wide: 0.12 }, barge = oak( 0.2, 0.035 );
