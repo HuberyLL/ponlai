@@ -1,6 +1,7 @@
 // The island's buildings: each age's materials, parts and plans, and small pieces of them to look at.
 import { type Build, type Log, type Shaped, type Solid, type Standing, type Vec, feel, groundOf, growBundle, growLog, layLine, layRope, marksIn, matWall, shapeLog, thatch, tieCrossing, tieHead, weaveMat } from '../../render/building.ts';
 import { BAMBOOS, BAMBOO_SAMPLES } from './china/Bamboos.ts';
+import { SETS, SET_SAMPLES } from './china/Brackets.ts';
 import { BRICKS, BRICK_SAMPLES } from './china/Bricks.ts';
 import { METALS, METAL_SAMPLES } from './china/Metals.ts';
 import { PAINTINGS, PAINT_SAMPLES } from './china/Paints.ts';
@@ -118,6 +119,7 @@ export const TABLES = {
 	chinaMetals: { numbers: METALS, samples: METAL_SAMPLES },
 	chinaPapers: { numbers: PAPERS, samples: PAPER_SAMPLES },
 	chinaStones: { numbers: STONES, samples: STONE_SAMPLES },
+	chinaBrackets: { numbers: SETS, samples: SET_SAMPLES },
 	chinaRoofs: { numbers: ROOFS, samples: ROOF_SAMPLES },
 	chinaBamboos: { numbers: BAMBOOS, samples: BAMBOO_SAMPLES },
 	europeStones: { numbers: EUROPE_STONES, samples: EUROPE_STONE_SAMPLES },
