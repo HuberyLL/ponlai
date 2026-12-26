@@ -99,6 +99,8 @@ export function filled( s: Structure, bay: Bay, kit: Joinery, open: readonly num
 
 	if ( bay.fill === 'open' || bay.fill === 'seat' ) return seated( s, bay, kit );
 
+	if ( bay.fill === 'moon' ) return rounded( s, bay, kit );
+
 	const { from: a, to: b, out, high, post, sill } = bay, long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), D = 2 * post, along: Vec = [ out[ 2 ], 0, - out[ 0 ] ], p: Plane = { at: [ ( a[ 0 ] + b[ 0 ] ) / 2, a[ 1 ], ( a[ 2 ] + b[ 2 ] ) / 2 ], along, up: Y, out }, wide = long - 1.94 * post, thick = tidy( Math.max( 0.07, 0.3 * D ) );
 	const lying = ( name: string, y: number, h: number, w: number, deep = thick, z = 0 ) => s.place( timber( s, name, beamOf( w, tidy( h ), tidy( deep ), kit.frame ), 2 ), spot( p, 0, y + h / 2, z ), along, Y, { older: jog( s, 0.06 ) } ), window = bay.fill === 'window', foot = window ? sill : 0;
 	const great = Math.min( 0.24, 0.8 * D ), lower = window ? 0.4 * great : great, upper = 0.53 * great, jamb = tidy( 0.6 * great ), transom = high - foot > kit.most + lower + upper + 0.45, top = transom ? foot + lower + kit.most : high - upper;
@@ -144,6 +146,24 @@ function planked( s: Structure, p: Plane, room: number, y: number, h: number, { 
 
 }
 
+/** A screen across a room, or behind a gate of a garden: a lattice from post to post, and through it a round way in a ring of wood. */
+function rounded( s: Structure, { from: a, to: b, out, high, post }: Bay, { stile, stick, lattice }: Joinery ): void {
+
+	const BAR = 0.06, long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), w = tidy( long / 2 - 0.98 * post - BAR ), h = tidy( high / 2 - BAR ), r = tidy( Math.min( w, h ) - 0.05 ), p: Plane = { at: [ ( a[ 0 ] + b[ 0 ] ) / 2, a[ 1 ] + high / 2, ( a[ 2 ] + b[ 2 ] ) / 2 ], along: [ out[ 2 ], 0, - out[ 0 ] ], up: Y, out }, T = 0.035;
+	// (a stick ends at the ring; one that runs across it is two)
+	const lines = LATTICES[ lattice === 'petals' ? 'tortoise' : lattice ]( w, h, s.rng ).flatMap( ( [ [ x, y ], [ u, v ] ] ): Line[] => {
+
+		const dx = u - x, dy = v - y, A = dx * dx + dy * dy, B = x * dx + y * dy, D = B * B - A * ( x * x + y * y - ( r + 0.02 ) ** 2 ), at = ( t: number ) => [ x + dx * t, y + dy * t ] as const;
+		if ( D <= 0 ) return [ [ [ x, y ], [ u, v ] ] ];
+		const [ from, to ] = [ ( - B - Math.sqrt( D ) ) / A, ( - B + Math.sqrt( D ) ) / A ].map( ( t ) => Math.max( 0, Math.min( 1, t ) ) ), l = Math.sqrt( A );
+		return [ ...from * l > 0.015 ? [ [ [ x, y ], at( from ) ] as Line ] : [], ...( 1 - to ) * l > 0.015 ? [ [ at( to ), [ u, v ] ] as Line ] : [] ];
+
+	} );
+	framed( s, { ...p, at: spot( p, 0, 0, T ) }, w, h, lines, { stile: { ...stile, size: [ 1, BAR, 2 * T ] }, stick } );
+	s.place( timber( s, 'ring of the screen', { ...stile, form: { kind: 'turned', line: ( [ [ - T, r ], [ - T, r + BAR ], [ T, r + BAR ], [ T, r ], [ - T, r ] ] as const ).flatMap( ( q ) => [ [ ...q ], [ ...q ] ] as Array<[ number, number ]> ) } }, 1 ), p.at, out, Y );
+
+}
+
 /** An opening nobody shuts: a lattice hangs under the tie, and below there is a seat with a back, or nothing. */
 function seated( s: Structure, { fill, from: a, to: b, out, high, post }: Bay, { stile, stick, hanging, bench }: Joinery ): void {
 
@@ -177,7 +197,7 @@ function fronted( s: Structure, house: Skeleton, first: number, count: number, k
 	for ( const { foot, head, radius } of house.posts ) if ( on( head ) ) { const tall = head[ 1 ] - foot[ 1 ]; s.place( timber( s, 'post', { ...WOODS.column, form: { kind: 'turned', straight: true, line: [ [ - tall / 2, radius ], [ tall / 2, radius ] ] } }, 2 ), [ ( foot[ 0 ] + head[ 0 ] ) / 2, ( foot[ 1 ] + head[ 1 ] ) / 2, ( foot[ 2 ] + head[ 2 ] ) / 2 ], [ head[ 0 ] - foot[ 0 ], tall, head[ 2 ] - foot[ 2 ] ], out ); }
 	for ( const { as, from: a, to: b, high, wide } of house.bars ) if ( as === 'tie' && on( a ) && on( b ) ) s.place( timber( s, 'tie', beamOf( Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), high, wide ), 2 ), [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2, ( a[ 2 ] + b[ 2 ] ) / 2 ], [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], Y );
 	// (behind a bay that stands open there is no room)
-	const shut = bays.filter( ( { fill } ) => fill !== 'seat' && fill !== 'open' ), wide = shut.length ? Math.hypot( shut[ shut.length - 1 ].to[ 0 ] - shut[ 0 ].from[ 0 ], shut[ shut.length - 1 ].to[ 2 ] - shut[ 0 ].from[ 2 ] ) : 0, mid = shut.length ? ( ( shut[ 0 ].from[ 0 ] + shut[ shut.length - 1 ].to[ 0 ] ) / 2 - p.at[ 0 ] ) * along[ 0 ] + ( ( shut[ 0 ].from[ 2 ] + shut[ shut.length - 1 ].to[ 2 ] ) / 2 - p.at[ 2 ] ) * along[ 2 ] : 0;
+	const shut = bays.filter( ( { fill } ) => fill !== 'seat' && fill !== 'moon' && fill !== 'open' ), wide = shut.length ? Math.hypot( shut[ shut.length - 1 ].to[ 0 ] - shut[ 0 ].from[ 0 ], shut[ shut.length - 1 ].to[ 2 ] - shut[ 0 ].from[ 2 ] ) : 0, mid = shut.length ? ( ( shut[ 0 ].from[ 0 ] + shut[ shut.length - 1 ].to[ 0 ] ) / 2 - p.at[ 0 ] ) * along[ 0 ] + ( ( shut[ 0 ].from[ 2 ] + shut[ shut.length - 1 ].to[ 2 ] ) / 2 - p.at[ 2 ] ) * along[ 2 ] : 0;
 	if ( ! shut.length ) return;
 	const high = bays[ 0 ].high + 0.05, dark = ( size: Vec, a: number, b: number, c: number ) => s.place( block( s, 'room', { ...MASONRIES.plain.bands[ 0 ].block, size, fine: 0.02, chips: { ...MASONRIES.plain.bands[ 0 ].block.chips, per: 0 } }, 1 ), spot( p, a, b, c ), along, Y );
 	dark( [ wide, high, 0.1 ], mid, high / 2, - 2.6 );

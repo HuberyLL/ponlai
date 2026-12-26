@@ -25,8 +25,8 @@ import { type Closing, type Corner, type Rise, type Side, type Sweep, heightOf, 
 import type { Vault } from './Vaults.ts';
 import type { Winding } from './Winding.ts';
 
-/** What stands between two posts: a wall, leaves of a door, a window over a low wall, a door of boards, a seat with a rail, nothing. */
-export type Fill = 'wall' | 'leaves' | 'window' | 'boards' | 'seat' | 'open';
+/** What stands between two posts: a wall, leaves of a door, a window over a low wall, a door of boards, a seat with a rail, a lattice with a round way through it, nothing. */
+export type Fill = 'wall' | 'leaves' | 'window' | 'boards' | 'seat' | 'moon' | 'open';
 
 /** What anything in a skeleton may be called besides, so that a list of materials can tell two of one sort apart: the wall to the street and the one to the yard, a shop's front and the windows over it. It says where something is, never what it is made of. */
 export interface Named { of?: string }

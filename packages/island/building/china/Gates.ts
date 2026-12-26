@@ -31,6 +31,9 @@ export function yardWall( corners: readonly Corner[], high: number, { gaps = [],
 
 }
 
+/** A round way through a garden's wall. `at`: how far along the wall. */
+export const moonGate = ( at: number, wide = 2, foot = 0.06 ): NonNullable<Wall[ 'holes' ]>[ number ] => ( { at, wide, foot, head: foot + wide / 2, rise: wide / 2, ring: 0.12, arch: 'arc', round: true } );
+
 /** The gate of a great house: one bay or more between two gables of brick, open to the street, the doors on the line of the ridge. `behind`: what fills the back. */
 export function broadGate( bays: readonly number[], deep: number, { high = 0.95, doors = 0.5, ground = 0.6 }: { high?: number; doors?: number; ground?: number } = {} ): FramePlan {
 
