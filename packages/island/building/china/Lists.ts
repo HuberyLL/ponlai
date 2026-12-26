@@ -11,6 +11,8 @@ import { type Band, type Masonry } from '../Masonry.ts';
 import { type Rough } from '../Rubble.ts';
 import { type Lines, type Set, type Spread } from '../Skins.ts';
 import { type VaultKit } from '../Vaults.ts';
+import { COVERS } from '../europe/Coverings.ts';
+import { EUROPE_ROOFS } from '../europe/Roofs.ts';
 import { BAMBOOS, straight } from './Bamboos.ts';
 import { SETS } from './Brackets.ts';
 import { BRICKS } from './Bricks.ts';
@@ -86,7 +88,7 @@ const NAMED: NonNullable<HouseKit[ 'named' ]> = {
 const WALLED = { teeth: { masonry: CAPS.city, cap: CAPS.tooth }, vault: BARREL, named: NAMED };
 
 const FIRST = {
-	materials: { ...ROOFS.materials, ...JOINERIES.materials, ...MASONRIES.materials, ...SETS.materials, ...PAINTINGS.materials, ...STONES.materials, ...WALLS.materials, ...COMMON.materials },
+	materials: { ...EUROPE_ROOFS.materials, ...ROOFS.materials, ...JOINERIES.materials, ...MASONRIES.materials, ...SETS.materials, ...PAINTINGS.materials, ...STONES.materials, ...WALLS.materials, ...COMMON.materials },
 	/** a courtyard's house in the north: grey tile, grey brick, bare fir */
 	north: { ...WALLED, ...carpentered(), cap: CAPS.grey, roof: ROOFS.grey, sets: { style: 'palace' }, walls: courtyard, below: plain, coping: GREY_COPING, joinery: JOINERIES.plain, ground: STONE_GROUND, between: COMMON.lime } as HouseKit,
 	/** a hall of the Tang: grey tile, timber washed red, great brackets with lime between them, red walls */
@@ -120,6 +122,11 @@ const CANE: Finish = { culm: straight( BAMBOOS.cured ) }, SPLIT: Lines = { as: '
 
 // ---- stone laid dry, limed over, black round the openings, a flat roof of earth: a house of the high plateau
 const PLATEAU: Masonry = { ...courtyard, bands: [ { ...FIELD_BAND, upto: 0.5, batter: 0.03 }, { ...FIELD_BAND, name: 'stone under lime', coat: { ...WALLS.white, thick: 0.016, waves: { length: 0.2, high: 0.009 } }, batter: 0.3 } ] };
+
+// ---- slabs of slate as they split, on the roof and in the wall; boards split from a trunk, an arm long
+const SLABS = { ...COVERS.stone, name: 'roof slab', courses: [ [ 0.62, 0.52, 0.026, 0.36 ], [ 0.56, 0.46, 0.024, 0.32 ] ], breadths: [ 0.6, 0.85, 1, 1.25, 1.5 ], gap: 0.008, loose: 2 } as const;
+const CLEFT = { ...COVERS.shingle, name: 'cleft board', courses: [ [ 1.3, 0.2, 0.022, 0.62 ] ], breadths: [ 0.7, 0.9, 1, 1.2 ], gap: 0.006, loose: 1.6 } as const;
+const PLATED: Masonry = { ...plain, sill: { ...plain.sill!, block: { ...STONES.step, size: [ 1, 0.07, 0.3 ] } }, lintel: GRANITE, bands: [ { ...FIELD_BAND, name: 'flat stone', block: { ...STONES.step, size: [ 0.36, 0.07, 0.24 ], differ: 0.08 }, rough: undefined, stones: undefined, joint: 0.006, back: 0.012, loose: [ 0.01, 0.003, 0.02 ], variants: 16, older: 0.3, upto: undefined } ] };
 export const HOUSES = {
 	...FIRST,
 	/** a round temple to the sky: glazed blue, its trimmings gold */
@@ -136,6 +143,12 @@ export const HOUSES = {
 	stone: { ...FIRST.north, ...inWood( FIRST.north, STONEWORK ), walls: SQUARED, below: SQUARED, ground: { ...STONE_GROUND, face: { ...courtyard, bands: [ { ...footing, block: GRANITE, upto: undefined } ] } } } as HouseKit,
 	/** a house of canes */
 	bamboo: { ...south, ...inWood( south, CANE, of( 'pine' ) ), roof: { ...ROOFS.small, wood: { ...wooden( ROOFS.small.wood, CANE ), board: ROOFS.small.wood.board, strip: ROOFS.small.wood.strip } }, walls: { as: 'skins', front: SPLIT, thick: 0.062 }, below: { as: 'skins', front: SPLIT, thick: 0.062 } } as HouseKit,
+	/** a farmer's house: straw on poles and boards, walls of earth */
+	straw: { ...FIRST.north, roof: { ...ROOFS.small, cover: { cover: COVERS.straw } }, walls: EARTHEN, below: EARTHEN } as HouseKit,
+	/** a house of the stony hills: slabs of slate as they split, walls of the same laid flat */
+	slab: { ...FIRST.north, ...inWood( FIRST.north, of( 'pine' ) ), roof: { ...ROOFS.small, wood: wooden( ROOFS.small.wood, of( 'pine' ) ), cover: { cover: SLABS } }, walls: PLATED, below: PLATED } as HouseKit,
+	/** a house of the snowy mountains: long cleft boards on the roof, logs or boards below */
+	cleft: { ...south, ...inWood( south, of( 'pine' ) ), roof: { ...ROOFS.small, wood: wooden( ROOFS.small.wood, of( 'pine' ) ), cover: { cover: CLEFT } }, walls: { as: 'skins', front: boards( ROOFS.grey.wood.board ), thick: 0.052 }, below: { as: 'skins', front: boards( ROOFS.grey.wood.board ), thick: 0.052 } } as HouseKit,
 	/** a house of the high plateau: limed stone that leans in */
 	plateau: { ...FIRST.north, ...inWood( FIRST.north, of( 'washed' ) ), walls: PLATEAU, below: PLATEAU, named: { ...NAMED, base: { walls: PLATEAU } } } as HouseKit,
 };

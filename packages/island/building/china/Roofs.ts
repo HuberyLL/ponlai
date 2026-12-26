@@ -7,6 +7,7 @@
 import { type Bar, type Carved, type Form, type Lap, type Layer, type Loose, type Point, type Side, type Skeleton, type Structure, type Timber, type Vec, climbed, crossed, frameOf, lapped, levelOn, levelsOn, onSide, outOf, raftersOf, reachAt, risesOf, rowOn, runsOf, seenAt, seenRuns, strung, tipOf, trackOf, valleysOf } from '../../../render/building.ts';
 import { type CoatedTimber, type Sample, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
 import { FIRED } from '../Making.ts';
+import { type RoofKit as Covering, covered } from '../europe/Coverings.ts';
 import { NANCHAN, courtHouse, pavilion, turned } from './Houses.ts';
 import { METALS } from './Metals.ts';
 import { TILES, type TileSet } from './Tiles.ts';
@@ -18,7 +19,12 @@ export interface RoofWood { round: Timber; square: Timber; board: Timber; strip:
 /** What stands on a line where two sides meet, layer over layer from the tops of the tiles: the masonry that fills it, flat courses with a rounder or a taller one between them, the round tiles on its crest; what the ends of a long one are shut with. */
 export interface RidgeKit { core: Carved; flat: Carved; bull: Carved; high: number; ends?: Carved; /** what sweeps up from the crest at either end, as large as it is drawn */ tails?: Carved }
 /** `ridge`: none where the rows run over the top, on tiles bent like a saddle. */
-export interface RoofKit { set: TileSet; wood: RoofWood; hip: RidgeKit; ridge?: RidgeKit; beasts?: { file: readonly Carved[]; horned: Carved; size: number }; finial?: { part: Carved; size: number } }
+export interface RoofKit {
+	set: TileSet;
+	/** what lies on the boards where that is not tiles in rows: straw, slabs of stone, cleft boards, a sheet */
+	cover?: Omit<Covering, 'rafter'>;
+	 wood: RoofWood; hip: RidgeKit; ridge?: RidgeKit; beasts?: { file: readonly Carved[]; horned: Carved; size: number }; finial?: { part: Carved; size: number };
+}
 
 const MADE = new Map<string, Timber>();
 /** A timber of the kit brought to the form a place asks for; asked for twice, it is the same. */
@@ -389,8 +395,17 @@ const shutIn = ( { walls }: Skeleton, side: Side, which: 0 | 1 ): boolean => {
 /** A whole roof of one kind of side: its timbers, its tiles, its ridges. */
 export function roofed( s: Structure, skeleton: Skeleton, kit: RoofKit ): void {
 
-	const { set, wood, hip, ridge, beasts, finial } = kit;
-	for ( const { sides, closing, purlins: depths, rafter: D, crest } of skeleton.roofs ) {
+	const { set, cover, wood, hip, ridge, beasts, finial } = kit;
+	for ( const roof of skeleton.roofs ) {
+
+		const { sides, closing, purlins: depths, rafter: D, crest } = roof;
+		if ( cover ) {
+
+			for ( const side of sides ) timbered( s, side, depths, D, wood );
+			covered( s, { ...roof, rafter: layersOf( sides[ 0 ], D ).edge - STRIP }, cover );
+			continue;
+
+		}
 
 		const topped = closing !== 'skirt' && closing !== 'lean' && closing !== 'cone', over = topped && ! ridge && closing !== 'hips';
 		for ( const side of sides ) {

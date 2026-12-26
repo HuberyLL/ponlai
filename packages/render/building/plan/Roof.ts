@@ -52,11 +52,12 @@ export interface Side {
 
 const RUNS = new WeakMap<Rise, ( d: number ) => number>();
 /** A smooth line through all the places of a rise that never turns back between two of them ( Fritsch and Carlson's ); past its ends it goes on straight. */
-export function heightOf( rise: Rise ): ( d: number ) => number {
+export function heightOf( said: Rise ): ( d: number ) => number {
 
-	const known = RUNS.get( rise );
+	const known = RUNS.get( said );
 	if ( known ) return known;
-	const n = rise.length, slope = Array.from( { length: n - 1 }, ( _, i ) => ( rise[ i + 1 ][ 1 ] - rise[ i ][ 1 ] ) / ( rise[ i + 1 ][ 0 ] - rise[ i ][ 0 ] ) );
+	// (a roof that ends right over its wall says that place twice)
+	const rise = said.filter( ( [ d ], i ) => ! i || d - said[ i - 1 ][ 0 ] > 1e-6 ), n = rise.length, slope = Array.from( { length: n - 1 }, ( _, i ) => ( rise[ i + 1 ][ 1 ] - rise[ i ][ 1 ] ) / ( rise[ i + 1 ][ 0 ] - rise[ i ][ 0 ] ) );
 	const lean = rise.map( ( _, i ) => {
 
 		if ( i === 0 ) return slope[ 0 ];
@@ -75,7 +76,7 @@ export function heightOf( rise: Rise ): ( d: number ) => number {
 		return u * u * ( 1 + 2 * t ) * rise[ i ][ 1 ] + t * t * ( 3 - 2 * t ) * rise[ i + 1 ][ 1 ] + h * t * u * ( u * lean[ i ] - t * lean[ i + 1 ] );
 
 	};
-	RUNS.set( rise, run );
+	RUNS.set( said, run );
 	return run;
 
 }
@@ -89,7 +90,7 @@ export const outOf = ( side: Side ): Vec => cross( side.along, UP );
 export const tipOf = ( side: Side ): number => side.rise[ 0 ][ 0 ];
 
 /** How much of the corner's sweep is left so far in: all of it at the tip, none where it began. */
-const fades = ( { sweep, rise }: Side, d: number ) => Math.max( 0, ( sweep.reach - d ) / ( sweep.reach - rise[ 0 ][ 0 ] ) ) ** 1.4;
+const fades = ( { sweep, rise }: Side, d: number ) => sweep.reach > d ? ( ( sweep.reach - d ) / ( sweep.reach - rise[ 0 ][ 0 ] ) ) ** 1.4 : 0;
 
 /** How far along the side reaches at `d`, toward its beginning ( 0 ) or its end ( 1 ), as a distance from the middle. */
 export function reachAt( side: Side, which: 0 | 1, d: number ): number {
