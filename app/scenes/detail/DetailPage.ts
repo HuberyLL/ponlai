@@ -255,7 +255,7 @@ export async function startDetail( address: string ): Promise<void> {
 			frame( 0, 'eye' );
 			await device.queue.onSubmittedWorkDone();
 			const begun = now();
-			for ( let k = 0; k < job.clock; k ++ ) frame( 0, upTo, ` ${ round } ${ k }` );
+			for ( let k = 0; k < job.clock; k ++ ) frame( 0, upTo, ` ${ round } ${ upTo } ${ k }` );
 			await device.queue.onSubmittedWorkDone();
 			( clock[ upTo ] ??= [] ).push( ( now() - begun ) / job.clock );
 
