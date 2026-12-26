@@ -145,6 +145,9 @@ export class Library {
 	readonly rests: readonly boolean[];
 	/** how a way of moving holds a load (null: its hands are free) */
 	readonly holds: readonly ( Holder | null )[];
+	/** whether a way of moving is one act: a body begins it at its beginning, and once in it goes through to its end, as
+	 * one who is in the air over his hands must */
+	readonly through: readonly boolean[];
 	/** whether one hand may keep what it holds in a way of moving made on the spot */
 	readonly keeps: readonly boolean[];
 	/** how the right arm carries something: the turns of its four joints from their parents', by what it is held for */
@@ -218,6 +221,7 @@ export class Library {
 		this.handed = first.ways.map( ( name ) => first.handed.includes( name ) );
 		this.rests = first.ways.map( ( name ) => first.resting.includes( name ) );
 		this.holds = first.ways.map( ( name ) => ( first.holds[ name ] ?? null ) as Holder | null );
+		this.through = first.ways.map( ( name ) => first.through.includes( name ) );
 		this.keeps = first.ways.map( ( name ) => first.keeps.includes( name ) );
 		this.arms = first.arms;
 		const n = this.frames = raws.reduce( ( s, r ) => s + r.header.frames, 0 );
@@ -270,7 +274,8 @@ export class Library {
 			return Float64Array.from( far ).sort();
 
 		} );
-		this.travels = gone.map( ( far ) => far.reduce( ( a, b ) => a + b, 0 ) > TRAVELS * far.length );
+		// (an act is begun at its place, however far it takes a body)
+		this.travels = gone.map( ( far, w ) => ! this.through[ w ] && far.reduce( ( a, b ) => a + b, 0 ) > TRAVELS * far.length );
 		this.paces = gone.map( ( far ) => [ far[ Math.floor( far.length * MOSTLY ) ] ?? 0, far[ Math.floor( far.length * QUICKEST ) ] ?? 0 ] );
 		this.enters = [];
 		this.comes = [];

@@ -7,12 +7,12 @@ import type { Sex } from './Ages.ts';
 //
 // The library is people's captured motion (tools/motion/README.md; CREDITS.md): a man's or a woman's
 // own, and work both share. It is read once, however many islanders move by it. Each sex has a further
-// set, of the ways no job of the game asks for yet: the motion preview shows them, and the game does not
-// load them.
+// set, and both share one of feats, of the ways no job of the game asks for yet: the motion preview shows
+// them, and the game does not load them.
 
 const SHARED = 'work';
 const SETS: Readonly<Record<Sex, string>> = { male: 'man', female: 'woman' };
-const FURTHER: Readonly<Record<Sex, string>> = { male: 'man.more', female: 'woman.more' };
+const FURTHER: Readonly<Record<Sex, readonly string[]>> = { male: [ 'man.more', 'feats' ], female: [ 'woman.more', 'feats' ] };
 const file = ( set: string ) => fetchAsset( `characters/motions/${ set }.motion` ).then( ( answer ) => {
 
 	if ( ! answer.ok ) throw new Error( `characters/motions/${ set }.motion: ${ answer.status }` );
@@ -25,7 +25,7 @@ const loaded = new Map<string, Promise<Choice>>();
 /** The moments a figure of a sex moves by; `further`: with its further set. */
 export function loadMotions( sex: Sex, further = false ): Promise<Choice> {
 
-	const sets = [ SETS[ sex ], SHARED, ...further ? [ FURTHER[ sex ] ] : [] ], key = sets.join();
+	const sets = [ SETS[ sex ], SHARED, ...further ? FURTHER[ sex ] : [] ], key = sets.join();
 	let motions = loaded.get( key );
 	if ( ! motions ) {
 

@@ -94,6 +94,8 @@ const CHANGES = 4, ON_BY = 4;
 const HALTS = 0.6, HASTES = 0.6, AHEAD = 0.2;
 /** m/s in a frame, rad/s in a frame (of a grown body: a smaller one moves quicker); rad */
 const JUMP = 4, JERK = 20, WRUNG = 1.3, ROLLED = 1.9, BENT = 1.75, GROWN = 0.92;
+/** the ways in which a person comes down out of the air, or strikes; and how many times harder a foot or a hand of his stops then */
+const LEAPS = new Set( [ 'jump', 'bound', 'hop', 'skip', 'gallop', 'tumble', 'fall', 'punch', 'kick' ] ), LANDS = 1.5;
 /** a foot is on the ground so near over it, and slips so fast; it hovers so high over it, and hardly goes anywhere (m, m/s; m,
  * m/s); and the shares of the steps for which the captured one stands */
 const ON = 0.01, SLIP = 0.3, HIGH = 0.03, STILL = 0.15, SLIPPING = 0.05, HOVERING = 0.05;
@@ -410,6 +412,9 @@ function look( figure, showing, Body = Performer ) {
 	r.changes = changes( shows );
 	r.shoved = shoves( ways, shows, library, leg );
 	[ r.halts, r.hastes ] = [ halts, hastes ].map( ( off ) => off( ways, asked, STEP, leg ) );
+	// (an act takes a body where it goes, not where it is sent)
+	if ( library.through[ library.ways.indexOf( showing.way ) ] ) r.halts[ 0 ] = r.hastes[ 0 ] = 0;
+	if ( LEAPS.has( showing.way ) ) r.jump[ 0 ] /= LANDS;
 	r.stoops = stoops( heads, has );
 	const all = twitches( poses, shows, pushed.get( library ) );
 	r.legs = all.filter( ( { part } ) => /thigh|shin/.test( part ) );
@@ -572,7 +577,8 @@ else {
 	} else for ( const [ i, { who, name } ] of jobs.entries() ) {
 
 		const figure = await figureOf( who );
-		results[ i ] = look( figure, playsOf( figure )[ name ] );
+		const showing = playsOf( figure )[ name ]; if ( ! showing ) throw new Error( `${ who } does not play ${ name }` );
+		results[ i ] = look( figure, showing );
 
 	}
 

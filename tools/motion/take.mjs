@@ -49,6 +49,8 @@ export const SOURCES = {
 		LeftShoulder: [ 0.5, 0.5, 0.5, 0.5 ], RightShoulder: [ 0.5, 0.5, 0.5, 0.5 ], RightArm: [ 0, 1, 0, 0 ], RightForeArm: [ 0, 1, 0, 0 ], RightHand: [ 0, 1, 0, 0 ],
 	} },
 };
+// (its second man, who fights, was solved on a skeleton that rests as the first one's)
+SOURCES[ 'accad.fighter' ] = SOURCES[ 'accad.man' ];
 
 /** The file's joints and channels as they are (centimetres, degrees). */
 export function readBVH( path ) {

@@ -412,7 +412,7 @@ async function armsOf() {
 async function build( name ) {
 
 	const set = manifest.sets[ name ];
-	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, holds: manifest.holds, keeps: manifest.keeps, arms: await armsOf(), stretches: [], frames: 0 };
+	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, through: manifest.through, holds: manifest.holds, keeps: manifest.keeps, arms: await armsOf(), stretches: [], frames: 0 };
 	const broken = [], columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map();
 	// how a stretch's take is read, and what of each is wanted
 	const how = ( stretch ) => {
@@ -437,7 +437,7 @@ async function build( name ) {
 		const moves = take.root.subarray( from * 3, to * 3 ).some( ( v, i, a ) => i % 3 < 2 && Math.abs( v - a[ i % 3 ] ) > 0.25 );
 		for ( const [ f0, f1 ] of parts( take, way, from, to, ! moves ) ) {
 
-			broken.push( ...[ ...unsound( take.local, f0, f1, FPS ), ...unmarked( take, f0, f1, FPS ) ].map( ( fault ) => `${ name } ${ stretch.take }: ${ fault }` ) );
+			broken.push( ...[ ...unsound( take.local, f0, f1, FPS, stretch.rough ), ...stretch.rough ? [] : unmarked( take, f0, f1, FPS ) ].map( ( fault ) => `${ name } ${ stretch.take }: ${ fault }` ) );
 			header.stretches.push( { start: header.frames, count: f1 - f0, leg: Math.round( take.leg * 1e3 ) / 1e3, take: stretch.take } );
 			header.frames += f1 - f0;
 			for ( let f = f0; f < f1; f ++ ) {

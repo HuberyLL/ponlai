@@ -102,8 +102,8 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   [accad.osu.edu](https://accad.osu.edu/research/motion-lab/system-data), licensed under a
   [Creative Commons Attribution 3.0 Unported License](https://creativecommons.org/licenses/by/3.0/): the
   running and some of the walking and turning of `public/characters/motions/man.motion`,
-  `woman.motion`, `man.more.motion` and `woman.more.motion`, whose takes `tools/motion/library.json`
-  names; changed: cut, low-passed, the hands, the feet and the floor put right, fitted to one skeleton,
+  `woman.motion`, `man.more.motion` and `woman.more.motion`, and the fighting of `feats.motion`, whose
+  takes `tools/motion/library.json` names; changed: cut, low-passed, the hands, the feet and the floor put right, fitted to one skeleton,
   and a run gone on with by its last stride.
 - *Motion Capture Benchmark of Industrial Tasks for Ergonomic Assessment and European Historic
   Crafts*, Olivas-Padilla, Manitsaris, Glushkova and Menychtas,
@@ -116,8 +116,8 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   release: free for all uses, and it may be included in products but not resold directly, even
   converted. With the acknowledgement it asks for: the data used in this project was obtained from
   mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217.
-  The rest of `public/characters/motions/work.motion` is built from its takes, which
-  `tools/motion/library.json` names, and keeps these terms rather than Ponlai's.
+  The rest of `public/characters/motions/work.motion` and of `feats.motion` is built from its takes,
+  which `tools/motion/library.json` names, and keeps these terms rather than Ponlai's.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
   public domain: `public/characters/hanming/textures/feather-atlas.png` and its copy in

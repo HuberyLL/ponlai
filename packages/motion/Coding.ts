@@ -36,6 +36,8 @@ export interface Header {
 	handed: string[];
 	/** those a body stays in as it is, to and fro through the capture */
 	resting: string[];
+	/** those that are one act: begun at its beginning, and gone through to its end */
+	through: string[];
 	/** those in which it holds a load, and what holds it (Library.ts `Holder`) */
 	holds: Record<string, string>;
 	/** those in which one hand may keep what it holds */

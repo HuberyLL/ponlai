@@ -11,6 +11,9 @@ import { from, toVector } from '../../packages/motion/quat.ts';
 
 /** rad/s a joint's turning speed changes by in a frame at most: a blow that lands stops an arm so */
 const JERK = 24;
+/** the same of a body that is thrown, falls, or lands a blow; and how much further it tucks its head in, and the ground
+ * bends its feet (degrees) */
+const ROUGH = 45, TUCKED = 25, TRODDEN = 15;
 
 const DEG = 180 / Math.PI, wrapped = ( a ) => a - 360 * Math.floor( a / 360 + 0.5 );
 const about = ( axis ) => ( q, o ) => wrapped( 2 * Math.atan2( q[ o + axis ], q[ o + 3 ] ) * DEG );
@@ -48,8 +51,8 @@ const RANGES = [
 ];
 
 /** What is wrong with the poses (`local`, each joint's turn from its parent) of a take's frames from `a` to
- * `b`, played at `fps`: a line for each joint, with the first and worst of its frames. */
-export function unsound( local, a, b, fps ) {
+ * `b`, played at `fps`: a line for each joint, with the first and worst of its frames. `rough`: what is done there is a fall, a leap, a blow. */
+export function unsound( local, a, b, fps, rough = false ) {
 
 	const faults = new Map(), note = ( joint, what, f, value, over ) => {
 
@@ -63,7 +66,7 @@ export function unsound( local, a, b, fps ) {
 
 		for ( const [ joint, what, measure, least, most ] of RANGES ) {
 
-			const angle = measure( local, ( f * COUNT + J[ joint ] ) * 4 ), over = Math.max( least - angle, angle - most );
+			const angle = measure( local, ( f * COUNT + J[ joint ] ) * 4 ), over = Math.max( least - angle, angle - most - ( ! rough ? 0 : joint === 'head' || joint === 'neck' ? TUCKED : joint.endsWith( 'Foot' ) && what === 'bent' ? TRODDEN : 0 ) );
 			if ( over > 0 ) note( joint, what, f, `${ angle.toFixed( 0 ) }°`, over );
 
 		}
@@ -72,7 +75,7 @@ export function unsound( local, a, b, fps ) {
 			from( d, 0, local, ( ( f - 1 ) * COUNT + j ) * 4, local, ( f * COUNT + j ) * 4 );
 			toVector( v, 0, d[ 3 ] < 0 ? d.map( ( x ) => - x ) : d, 0 );
 			const jerk = Math.hypot( ...v.map( ( x, k ) => x * fps - rate[ j * 3 + k ] ) );
-			if ( f > a + 1 && jerk > JERK ) note( JOINTS[ j ], 'jerks', f, `${ jerk.toFixed( 0 ) } rad/s in a frame`, jerk );
+			if ( f > a + 1 && jerk > ( rough ? ROUGH : JERK ) ) note( JOINTS[ j ], 'jerks', f, `${ jerk.toFixed( 0 ) } rad/s in a frame`, jerk );
 			for ( let k = 0; k < 3; k ++ ) rate[ j * 3 + k ] = v[ k ] * fps;
 
 		}

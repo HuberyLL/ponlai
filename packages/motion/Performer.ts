@@ -867,6 +867,8 @@ export class Performer {
 		const serves = ( a: Arrival ) => frame >= a.lead && frame < over( a ) && ( frame < a.at || arrival === a || ! library.travels[ wish.way ] );
 		const here = arrival && arrivals.includes( arrival ) && serves( arrival ) ? arrival : arrivals.find( serves ) ?? null;
 		const start = wish.start ?? intent.to ?? place, shows = library.way[ frame ], shown = this.goesBy( by ), run = shows === BETWEEN ? null : library.runs[ shows ].find( ( r ) => frame >= r.start && frame < r.end )!;
+		// (nobody leaves a somersault half way, whatever he is to do next)
+		if ( run && library.through[ shows ] && run.end - frame > LAST ) return;
 		intent.where( this.early + 1, _n );
 		const waits = wish.start !== null || Math.hypot( _n[ 0 ] - start.x, _n[ 1 ] - start.z ) < THERE * body.leg;
 		this.late = shown || here !== null && this.arrival === here ? 0 : this.late + dt;

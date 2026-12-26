@@ -23,8 +23,9 @@ and `work`, the work with tools, most of the low work and a log's lifting, which
 performers. A figure is given its own set and `work` together (`packages/island/characters/Motions.ts`).
 
 `man.more` and `woman.more` hold the ways no job of the game asks for yet (running, pushing, a load shared by
-two, dancing). The motion preview shows them, and the game does not load them. A job that comes to
-need one moves its stretches to the performer's own set.
+two, dancing, fighting, balancing). `feats` holds what neither performer did and both share: a fighter's blows and
+wards, falls, climbing, swimming, tumbling. The motion preview shows them, and the game does not load them. A
+job that comes to need one moves its stretches to a set that the game loads.
 
 ## The manifest
 
@@ -35,6 +36,8 @@ need one moves its stretches to the performer's own set.
   what for: the test of a new one is that two unlike jobs could use it.
 - `resting`: the ways a body stays in as long as asked, to and fro through the capture. In any other
   made on the spot it does something, and goes on to another stretch of it.
+- `through`: the ways that are one act, as a fall or a somersault: begun at the beginning and gone through to the end. In any
+  other a body may pass to another moment at any time.
 - `handed`: the ways one hand, or one shoulder, leads in, mirrored for the left-handed alone; any other is mirrored
   freely. The build finds which one led, and mirrors a stretch that the left one led in.
 - `holds`: the ways in which something is held, and by what: both `hands`, a `shoulder` (and the other hand,
@@ -60,6 +63,7 @@ A stretch:
 | `within` | With one way: the seconds that show it; what is round them is on the feet with the hands empty. |
 | `close` | The longest gap in a way that is still part of it (s; 0.4). |
 | `cutoff` | A low-pass of its own (Hz), for a blow or a throw. |
+| `rough` | It is a fall, a leap or a blow: its joints may stop harder, its head be tucked further and its feet be off the ground for longer than in a body that goes about its day (`sound.mjs`). |
 | `skeleton` | Another performer's skeleton, for a take lent to a set. |
 | `on` | The seconds it goes on for past its end, by its last stride gone through again and again, or by its last step and that one's mirror image where the performer goes straight on (`stride.mjs`): a room lets a person run for a second or two. The build fails where none ends as it began. |
 
