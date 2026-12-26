@@ -21,6 +21,8 @@ export interface Stripes {
 	swerve?: [ number, number ];
 	/** how unlike their breadths are, 0 to 1: they swell, thin out and break */
 	uneven?: number;
+	/** how many of them are parted down their middle, 0 to 1, so that they run in pairs that meet again at their ends: a tiger's */
+	split?: number;
 	soft?: number;
 }
 
@@ -84,7 +86,7 @@ function nearby( skin: Skin, places: number[], reach: number[] ) {
 const vec = ( a: Float32Array, i: number ): Vec => [ a[ i * 3 ], a[ i * 3 + 1 ], a[ i * 3 + 2 ] ];
 
 /** How much of each point lies in a stripe. */
-export function stripesOn( skin: Skin, share: Regions['share'], { apart, wide, swerve = [ 14, 5 ], uneven = 0.5, soft = 0.12 }: Stripes, seed: number ): Float32Array {
+export function stripesOn( skin: Skin, share: Regions['share'], { apart, wide, swerve = [ 14, 5 ], uneven = 0.5, split = 0, soft = 0.12 }: Stripes, seed: number ): Float32Array {
 
 	// ( the right half is the left one's mirror nearly, not quite: each side is laid by itself )
 	const P = skin.position, N = skin.normal, n = P.length / 3, gap = at( apart, share ), broad = at( wide, share ), places = scattered( skin, ( i ) => 0.62 * gap( i ), seed ), each = places.map( gap ), reach = each.map( ( a ) => 1.5 * a ), near = nearby( skin, places, reach.map( ( r ) => 2 * r ) ), rng = mulberry32( seed + 5 ), W = each.map( ( a ) => 2 * Math.PI / a ), turn = swerve[ 0 ] * Math.PI / 180, long = swerve[ 1 ] * ( typeof apart === 'number' ? apart : apart.else );
@@ -114,7 +116,11 @@ export function stripesOn( skin: Skin, share: Regions['share'], { apart, wide, s
 		const x = P[ i * 3 ], y = P[ i * 3 + 1 ], z = P[ i * 3 + 2 ], [ re, im ] = sum( x, y, z, vec( N, i ), - 1 ), l = Math.hypot( re, im );
 		if ( l < 1e-6 ) return 0;
 		const g = gap( i ), q = 0.7 * g, breadth = broad( i ) * ( 1 + uneven * 1.7 * ( noise3( x / ( 2.2 * g ) + 7, y / ( 2.2 * g ), z / ( 2.2 * g ) + seed ) + 0.35 * noise3( x / q, y / q + seed, z / q ) ) ), edge = Math.cos( Math.PI * clamp( breadth, 0.001, 1 ) );
-		return smooth( edge - soft * 2, edge + soft * 2, re / l );
+		const on = smooth( edge - soft * 2, edge + soft * 2, re / l );
+		if ( ! split || on <= 0 ) return on;
+		// ( only where it is broad enough to have a middle )
+		const parted = smooth( - 0.12, 0.12, 0.6 * noise3( x / ( 1.7 * g ) + seed, y / ( 1.7 * g ) + 5, z / ( 1.7 * g ) ) + split - 0.5 ) * smooth( 0.14, 0.24, breadth ), heart = Math.cos( Math.PI * clamp( 0.46 * breadth, 0.001, 1 ) );
+		return on * ( 1 - parted * smooth( heart - 0.4 * ( 1 - heart ), heart + 0.4 * ( 1 - heart ), re / l ) );
 
 	} );
 

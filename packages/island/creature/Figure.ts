@@ -6,9 +6,9 @@ import { fly, perch, spread, type Carries } from './Birds.ts';
 
 /** Beasts on four legs that share one skin, and those of which there are the heads alone: mixed with each other, any part of any of them, down to the nose ( tools/island/creature/mixed.mjs ). */
 export type Shape = 'cat' | 'lioness' | 'tiger' | 'cheetah' | 'dog' | 'bear' | 'redpanda' | 'otter' | 'mouse' | 'horse' | 'goat' | 'okapi' | 'pig' | 'bull' | 'rhino' | 'hippo' | Head;
-export type Head = 'lion' | 'grizzly' | 'wolf' | 'stag' | 'guardian' | 'stonelion' | 'pixiu';
+export type Head = 'lion' | 'roarer' | 'grizzly' | 'wolf' | 'stag' | 'guardian' | 'stonelion' | 'pixiu';
 /** Those that were scanned with all they have ( whole.mjs ); one of them that nothing is mixed into keeps its own skin. */
-export type Scan = 'gorilla' | 'chimp' | 'elephant' | 'panda' | 'treefrog' | 'monitor' | 'crocodile' | 'trex' | 'salamander' | 'crab' | 'beetle' | 'greatwhite';
+export type Scan = 'gorilla' | 'chimp' | 'elephant' | 'panda' | 'treefrog' | 'monitor' | 'crocodile' | 'trex' | 'salamander' | 'crab' | 'beetle' | 'greatwhite' | 'dragon';
 /** Long bodies cleaned of what is made anew on them: snakes, turtles, fish, birds ( unroll.mjs ). */
 export type Long = 'bream' | 'carp' | 'catfish' | 'crow' | 'eagle' | 'eel' | 'goldfish' | 'grouse' | 'gull' | 'hawk' | 'keelback' | 'owl' | 'parakeet' | 'penguin' | 'puffer' | 'ray' | 'salmon' | 'shark' | 'snapper' | 'swan' | 'turtle' | 'viper' | 'whale';
 /** Any animal of the library: every one of them mixes with every other. */
@@ -46,13 +46,20 @@ export interface Spliced {
 	/** how thick its trunk is, 100 as a rule; how fine the grid is that its form is read on */
 	size?: number;
 	cell?: number;
+	/** how far the flesh of a leg flows into the trunk's, against how thick the leg is there */
+	melt?: number;
 	/** how many bones its trunk has; of one that bends along its spine alone, its neck and its tail as well */
 	links?: number | Links;
 	/** parts that wear a skin of their own, by the name of that skin */
 	naked?: Record<string, Part[]>;
 	/** claws round the ends of its legs: so many, so far to either side of straight ahead, how long and how thick at the root, how much their tips are drawn down */
 	claws?: Partial<Record<Pair, { many?: number; spread?: number; long: number; r: number; droop?: number; stuff?: string }>>;
+	/** what stands in its skin and does not bend, each beam from its root under the skin to its tip ( antler.mjs ): told on the skin that beasts on four legs share, or on the scan it is `of`, in the numbers of that one with its middle at nought */
+	horns?: { of?: Scan; stuff: string; bone: 'head' | 'jaw'; beams: Beam[]; cell: number; furrow?: number; many?: number; long?: number; burr?: number; at?: number; join?: number }[];
+	/** what grows out of its skin and bends: barbels, more tails ( sprout.mjs ) */
+	limbs?: { of?: Scan; name: string; parent: string; from: Vec; way: Vec; rest: Vec; long: number; links: number; r: number[]; hole: number; step: number }[];
 }
+export interface Beam { path: Vec[]; r: number[]; flat?: number }
 /** Along the middle of a body: its snout, the eye, the corner of the mouth, where the head ends, where the neck does, the trunk's middle and end, the tail's tip; or so far from one of them to the next. */
 export type Knot = 'snout' | 'eye' | 'gape' | 'nape' | 'breast' | 'waist' | 'vent' | 'tip';
 export type On = Knot | [ Knot, number ];
@@ -305,6 +312,33 @@ export function crawlerOf( { name, thick, scales, flesh, eyes, hide, horn, trail
 		build: { trunk, neck: Array.from( { length: neck }, ( _, k ) => `neck${ k + 1 }` ), head: 'head', eyes: 'eye', ...jaw && { jaw: 'jaw' }, legs: [ HIND, FORE ], swells: { [ trunk[ trunk.length - 1 ] ]: [ 0.03, 0.02 ] } },
 		gaits: { walk: { stride, pace, hind: { ...tread, falls: [ 0, 0.5 ], slope: [ [ 0, 0 ] ], toes: [ [ 0, 0 ] ] }, fore: { ...tread, falls: [ 0.5, 0 ], slope: [ [ 0, 0 ] ], toes: [ [ 0, 0 ] ] }, low: 0, neck: 0, nose: 0, steady: 0.5, nod: 0.4 } },
 		acts: { look: { seconds: 6, loop: true, keys: [ [ 0, { neck: [ - 4, 4, 0 ], head: [ - 4, 8, 0 ] } ], [ 1.6, { neck: [ - 5, 8, 0 ], head: [ - 5, 16, 2 ] } ], [ 3.2, { neck: [ - 4, - 5, 0 ], head: [ - 3, - 10, - 1 ] } ], [ 4.6, { neck: [ - 3, - 4, 0 ], head: [ - 3, - 8, 0 ] } ] ] } },
+	};
+
+}
+
+export const SOARER_LINKS = { trunk: 36, neck: 7, tail: 14 };
+
+export interface Soarer extends Figure {
+	coat?: Kind['coat'];
+	/** how far it goes in a second, the length of one winding, how far that swings to the sides, how far up and down, its own unit */
+	speed?: number;
+	winding?: number;
+	aside?: number;
+	up?: number;
+	/** how far its neck rises off its line and its nose is held down */
+	rise?: number;
+	nose?: number;
+	/** how its legs are carried, the hind ones first ( Swim.ts ) */
+	carried?: { held: number[]; swing: number[] }[];
+}
+
+/** A dragon: it goes through the air in windings, as an eel does through water. */
+export function soarerOf( { name, thick, body, scales, flesh, coat, eyes, hide, horn, trails = [], breath = 0.14, speed = 700, winding = 2500, aside = 420, up = 190, rise = 26, nose = 4, carried = [ { held: [ - 40, 10, - 20, - 10 ], swing: [ 14, 10, 10, 8 ] }, { held: [ - 30, - 10, - 20, - 10 ], swing: [ 14, 10, 10, 8 ] } ] }: Soarer ): Kind {
+
+	return {
+		name, unit: thick / 200, scales, flesh, coat, eyes, hide, horn, trails, breath, blink: [ 0.1, 0.5 ],
+		build: { ...spineOf( linksOf( body, SOARER_LINKS ) ), jaw: 'jaw', legs: [ HIND, FORE ], swells: { chest: [ 0.03, 0.02 ] } },
+		swims: { look: { speed, high: 1440, winding, aside, up, bank: 22, rise, ahead: 160, nose, legs: carried, strokes: 2 } },
 	};
 
 }

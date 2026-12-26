@@ -8,6 +8,9 @@
 // close a hollow ( the sockets of a sculpted one, whose eyes were a mesh of their own ); `leaves`: balls in which nothing is
 // thinner than twice `thick` ( an ear ); `loose`: its triangles do not say which way is out, as where cards of hair lie on the skin: that is drawn round them, a little outside;
 // `floor`: how high it was cut off level, and is closed again ( soles that went with the ground );
+// `hollow`: it is a shell with cracks and holes in it, and air comes through none that is narrower than twice so much;
+// `rest`: a head that was scanned alone goes on behind as a plain roll, places of two numbers with how thick it is there: only so has it a neck and a trunk, and can be put on another's;
+// `teeth`: each the path of its middle and how thick it is along it, `of` the jaw or the head: they go where the head goes ( spliced.mjs );
 // `trace`: a place that ought to be flesh: it stops and says which way air comes there;
 // `bones`: chains, each [ the bone it hangs on, its own bones from there out, the places between them ]; a place of two numbers lies in the
 // middle, and where there are fewer places than bones the bones share the line evenly; `eye`, `bare` ( balls of skin that is another part ), `claws`, `marks`.
@@ -29,13 +32,13 @@ import { readMesh } from './scan.mjs';
 const RAD = Math.PI / 180;
 
 /** The scan as a form: how far a place is outside its left half, which is its right one too. */
-export function formOf( { position: P, index: I }, cell, inside, { plugs = [], leaves = [], loose = false, trace, floor, cuts = [], balls: more = [] } ) {
+export function formOf( { position: P, index: I }, cell, inside, { plugs = [], leaves = [], loose = false, hollow = 0, trace, floor, cuts = [], balls: more = [] } ) {
 
 	const low = [ - 3 * cell, Infinity, Infinity ], high = [ - Infinity, - Infinity, - Infinity ], use = [];
 	for ( let t = 0; t < I.length; t += 3 ) {
 
 		const [ a, b, c ] = [ I[ t ] * 3, I[ t + 1 ] * 3, I[ t + 2 ] * 3 ];
-		if ( Math.max( P[ a ], P[ b ], P[ c ] ) < - 3 * cell || ! inside( [ 0, 1, 2 ].map( ( e ) => ( P[ a + e ] + P[ b + e ] + P[ c + e ] ) / 3 ) ) ) continue;
+		if ( Math.max( P[ a ], P[ b ], P[ c ] ) < - ( hollow ? 6 : 3 ) * cell || ! inside( [ 0, 1, 2 ].map( ( e ) => ( P[ a + e ] + P[ b + e ] + P[ c + e ] ) / 3 ) ) ) continue;
 		use.push( t );
 		for ( const v of [ a, b, c ] ) for ( let e = 0; e < 3; e ++ ) { if ( e && P[ v + e ] < low[ e ] ) low[ e ] = P[ v + e ]; if ( P[ v + e ] > high[ e ] ) high[ e ] = P[ v + e ]; }
 
@@ -56,6 +59,8 @@ export function formOf( { position: P, index: I }, cell, inside, { plugs = [], l
 		}
 
 	}
+	/** What lies within so many boxes of those that are `set`, told by a distance drawn through the grid once forward and once back. */
+	const within = ( set, wide ) => { const [ X, Y, Z ] = N, XY = X * Y, D = Float32Array.from( set, ( v ) => v ? 0 : 1e6 ), least = ( q, i, j, k, s ) => { let d = D[ q ]; for ( let c = - 1; c <= 0; c ++ ) for ( let b = - 1; b <= 1; b ++ ) for ( let a = - 1; a <= 1; a ++ ) { if ( c === 0 && ( b > 0 || b === 0 && a >= 0 ) ) continue; const u = i + s * a, v = j + s * b, w = k + s * c; if ( u >= 0 && u < X && v >= 0 && v < Y && w >= 0 && w < Z ) d = Math.min( d, D[ u + X * v + XY * w ] + Math.sqrt( a * a + b * b + c * c ) ); } D[ q ] = d; }; for ( let k = 0, q = 0; k < Z; k ++ ) for ( let j = 0; j < Y; j ++ ) for ( let i = 0; i < X; i ++, q ++ ) least( q, i, j, k, 1 ); for ( let k = Z - 1, q = D.length - 1; k >= 0; k -- ) for ( let j = Y - 1; j >= 0; j -- ) for ( let i = X - 1; i >= 0; i --, q -- ) least( q, i, j, k, - 1 ); return Uint8Array.from( D, ( d ) => Number( d <= wide ) ); };
 	const balls = ( list, go ) => { for ( const { at: o, r, ...more } of list ) for ( let k = 0; k < N[ 2 ]; k ++ ) for ( let j = 0; j < N[ 1 ]; j ++ ) for ( let i = 0; i < N[ 0 ]; i ++ ) go( key( i, j, k ), Math.hypot( low[ 0 ] + i * cell - o[ 0 ], low[ 1 ] + j * cell - o[ 1 ], low[ 2 ] + k * cell - o[ 2 ] ) - r, r, more ); };
 	const wall = new Uint8Array( far.length );
 	balls( plugs, ( q, d ) => { if ( d < 0 ) wall[ q ] = 1; } );
@@ -63,12 +68,15 @@ export function formOf( { position: P, index: I }, cell, inside, { plugs = [], l
 	const under = ( q ) => { let d = - 1e6; for ( const { at: o, way } of cuts ) d = Math.max( d, ( low[ 1 ] + ( Math.floor( q / N[ 0 ] ) % N[ 1 ] ) * cell - o[ 1 ] ) * way[ 1 ] + ( low[ 2 ] + Math.floor( q / ( N[ 0 ] * N[ 1 ] ) ) * cell - o[ 2 ] ) * way[ 2 ] ); return d; };
 	if ( cuts.length ) for ( let q = 0; q < wall.length; q ++ ) if ( under( q ) > 0 ) wall[ q ] = 1;
 	// ( the air: all that is reached from the box's sides without coming nearer to the skin than nearly a cell; what is not and is not near the skin is flesh )
-	const air = new Uint8Array( far.length ), open = [], came = trace && new Int32Array( far.length ).fill( - 1 ), step = [ 1, - 1, N[ 0 ], - N[ 0 ], N[ 0 ] * N[ 1 ], - N[ 0 ] * N[ 1 ] ], enter = ( q ) => { if ( ! air[ q ] && ! wall[ q ] && Math.abs( far[ q ] ) > 0.8 * cell ) { air[ q ] = 1; open.push( q ); } };
+	const air = new Uint8Array( far.length ), open = [], came = trace && new Int32Array( far.length ).fill( - 1 ), step = [ 1, - 1, N[ 0 ], - N[ 0 ], N[ 0 ] * N[ 1 ], - N[ 0 ] * N[ 1 ] ], enter = ( q ) => { if ( ! air[ q ] && ! wall[ q ] && Math.abs( far[ q ] ) > 0.8 * cell && ! near?.[ q ] ) { air[ q ] = 1; open.push( q ); } };
+	// ( of a shell: a ball so large rolls about it, and only from where that comes does the air go on into its folds, as far as the ball is thick )
+	const near = hollow ? within( Uint8Array.from( far, ( d, q ) => Number( Math.abs( d ) <= 0.8 * cell || wall[ q ] ) ), hollow / cell ) : null;
 	for ( let k = 0; k < N[ 2 ]; k ++ ) for ( let j = 0; j < N[ 1 ]; j ++ ) enter( key( N[ 0 ] - 1, j, k ) );
 	for ( let k = 0; k < N[ 2 ]; k ++ ) for ( let i = 0; i < N[ 0 ]; i ++ ) { enter( key( i, 0, k ) ); enter( key( i, N[ 1 ] - 1, k ) ); }
 	for ( let j = 0; j < N[ 1 ]; j ++ ) for ( let i = 0; i < N[ 0 ]; i ++ ) { enter( key( i, j, 0 ) ); enter( key( i, j, N[ 2 ] - 1 ) ); }
 	while ( open.length ) { const q = open.pop(), i = q % N[ 0 ], j = Math.floor( q / N[ 0 ] ) % N[ 1 ], k = Math.floor( q / ( N[ 0 ] * N[ 1 ] ) ); for ( let s = 0; s < 6; s ++ ) { const e = s >> 1, at = [ i, j, k ][ e ] + ( s & 1 ? - 1 : 1 ); if ( at >= 0 && at < N[ e ] ) { if ( came && ! air[ q + step[ s ] ] ) came[ q + step[ s ] ] = q; enter( q + step[ s ] ); } } }
 	if ( trace ) { let q = key( ...trace.map( ( v, e ) => Math.round( ( v - low[ e ] ) / cell ) ) ); const way = []; while ( air[ q ] && q >= 0 ) { way.push( [ q % N[ 0 ], Math.floor( q / N[ 0 ] ) % N[ 1 ], Math.floor( q / ( N[ 0 ] * N[ 1 ] ) ) ].map( ( v, e ) => low[ e ] + v * cell ).concat( Math.abs( far[ q ] ) / cell ) ); q = came[ q ]; } throw new Error( way.length ? `air comes there through ${ way.filter( ( w ) => w[ 3 ] < 1.6 ).slice( 0, 400 ).filter( ( _, i, a ) => i % Math.ceil( a.length / 12 ) === 0 ).map( ( w ) => w.map( ( v ) => v.toFixed( 1 ) ).join( ' ' ) ).join( ' | ' ) }` : 'no air comes there' ); }
+	if ( near ) { let edge = []; for ( let q = 0; q < air.length; q ++ ) if ( air[ q ] ) edge.push( q ); for ( let turn = 0; turn < 1.4 * hollow / cell; turn ++ ) { const next = []; for ( const q of edge ) for ( const s of step ) { const o = q + s; if ( o >= 0 && o < air.length && ! air[ o ] && ! wall[ o ] && Math.abs( far[ o ] ) > 0.8 * cell ) { air[ o ] = 1; next.push( o ); } } edge = next; } }
 	// ( what lies near a skin that no air comes to, a mouth that is shut, is flesh as well )
 	let edge = air;
 	for ( let turn = 0; turn < 2; turn ++ ) { const more = edge.slice(); for ( let k = 1; k < N[ 2 ] - 1; k ++ ) for ( let j = 1; j < N[ 1 ] - 1; j ++ ) for ( let i = 0; i < N[ 0 ]; i ++ ) { const q = key( i, j, k ); if ( ! edge[ q ] && ( i > 0 && edge[ q - 1 ] || i < N[ 0 ] - 1 && edge[ q + 1 ] || edge[ q + N[ 0 ] ] || edge[ q - N[ 0 ] ] || edge[ q + N[ 0 ] * N[ 1 ] ] || edge[ q - N[ 0 ] * N[ 1 ] ] ) ) more[ q ] = 1; } edge = more; }
@@ -85,6 +93,8 @@ export function formOf( { position: P, index: I }, cell, inside, { plugs = [], l
 	if ( cuts.length ) for ( let q = 0; q < field.length; q ++ ) field[ q ] = Math.max( field[ q ], under( q ) );
 	balls( more, ( q, d ) => { if ( d < field[ q ] ) field[ q ] = d; } );
 	balls( leaves, ( q, d, r, { thick } ) => { if ( d < 0 && Math.abs( far[ q ] ) < 1e8 ) field[ q ] = Math.min( field[ q ], Math.abs( far[ q ] ) - Math.min( thick, 2.4 * cell ) * smooth( 0, - 0.25 * r, d ) ); } );
+	// ( the two halves of a sculpted shell do not always meet in the middle: there it is as it is a little beside it )
+	if ( hollow ) for ( let q = 0; q < field.length; q += N[ 0 ] ) field.fill( field[ q + 6 ], q, q + 6 );
 	const at = ( x, y, z ) => {
 
 		const p = [ ( Math.abs( x ) - low[ 0 ] ) / cell, ( y - low[ 1 ] ) / cell, ( z - low[ 2 ] ) / cell ], c = p.map( ( v, e ) => Math.max( 0, Math.min( N[ e ] - 1.001, v ) ) ), [ i, j, k ] = c.map( Math.floor ), [ u, v, w ] = [ c[ 0 ] - i, c[ 1 ] - j, c[ 2 ] - k ], q = key( i, j, k ), X = N[ 0 ], Y = N[ 0 ] * N[ 1 ];
@@ -133,14 +143,14 @@ const clawsOf = ( claws ) => claws.map( ( { bone, stuff = 'claw', path, r } ) =>
 export async function scanOf( folder, name ) {
 
 
-	const { default: { file, credit, turn, whole } } = await import( pathToFileURL( join( import.meta.dirname, 'bases', `${ name }.mjs` ) ).href ), { middle = 0, midline, ground, high, as, side = 'left', keep, without = [], plugs = [], leaves = [], loose = false, trace, floor, cell, fine = [], bones: chains, eye, bare = {}, claws = [], marks, sharp = 4, thick = 0.035 } = whole, bones = [];
+	const { default: { file, credit, turn, whole } } = await import( pathToFileURL( join( import.meta.dirname, 'bases', `${ name }.mjs` ) ).href ), { middle = 0, midline, ground, high, as, side = 'left', keep, without = [], plugs = [], leaves = [], loose = false, hollow = 0, trace, floor, cell, fine = [], bones: chains, eye, bare = {}, claws = [], teeth = [], rest = [], marks, sharp = 4, thick = 0.035 } = whole, bones = [];
 	const by = as / ( high - ground ), ahead = whole.ahead ?? 0, to = ( v ) => v.length < 3 ? [ 0, ( v[ 0 ] - ground ) * by, ( v[ 1 ] - ahead ) * by ] : [ Math.abs( v[ 0 ] - middle ) * by, ( v[ 1 ] - ground ) * by, ( v[ 2 ] - ahead ) * by ];
 	const mesh = readMesh( join( folder, file ), { turn } ), P0 = mesh.position, flip = side === 'left' ? 1 : - 1;
 	if ( midline ) { const at = throughout( midline.map( ( v ) => v[ 0 ] ), midline.map( ( v ) => v[ 1 ] ) ); for ( let i = 0; i < P0.length; i += 3 ) P0[ i ] -= at( Math.max( midline[ 0 ][ 0 ], Math.min( midline.at( - 1 )[ 0 ], P0[ i + 2 ] ) ) ); }
 	for ( let i = 0; i < P0.length; i += 3 ) { P0[ i ] = flip * ( P0[ i ] - middle ) * by; P0[ i + 1 ] = ( P0[ i + 1 ] - ground ) * by; P0[ i + 2 ] = ( P0[ i + 2 ] - ahead ) * by; }
 	if ( flip < 0 ) for ( let t = 0; t < mesh.index.length; t += 3 ) { const a = mesh.index[ t ]; mesh.index[ t ] = mesh.index[ t + 1 ]; mesh.index[ t + 1 ] = a; }
 	const box = keep?.map( ( v ) => [ ( v[ 0 ] - middle ) * by, ( v[ 1 ] - ground ) * by, ( v[ 2 ] - ahead ) * by ] ), holes = without.map( ( { at, r } ) => ( { at: to( at ), r: r * by } ) );
-	const form = formOf( mesh, cell, ( p ) => ( ! box || p.every( ( v, e ) => e === 0 ? Math.abs( v ) <= Math.max( Math.abs( box[ 0 ][ 0 ] ), Math.abs( box[ 1 ][ 0 ] ) ) : v >= box[ 0 ][ e ] && v <= box[ 1 ][ e ] ) ) && holes.every( ( h ) => size( sub( [ Math.abs( p[ 0 ] ), p[ 1 ], p[ 2 ] ], h.at ) ) > h.r ), { loose, trace: trace && to( trace ), floor: floor === undefined ? undefined : ( floor - ground ) * by, plugs: plugs.map( ( { at, r } ) => ( { at: to( at ), r: r * by } ) ), leaves: leaves.map( ( { at, r, thick } ) => ( { at: to( at ), r: r * by, thick } ) ) } );
+	const form = formOf( mesh, cell, ( p ) => ( ! box || p.every( ( v, e ) => e === 0 ? Math.abs( v ) <= Math.max( Math.abs( box[ 0 ][ 0 ] ), Math.abs( box[ 1 ][ 0 ] ) ) : v >= box[ 0 ][ e ] && v <= box[ 1 ][ e ] ) ) && holes.every( ( h ) => size( sub( [ Math.abs( p[ 0 ] ), p[ 1 ], p[ 2 ] ], h.at ) ) > h.r ), { loose, hollow: hollow * by, trace: trace && to( trace ), floor: floor === undefined ? undefined : ( floor - ground ) * by, plugs: plugs.map( ( { at, r } ) => ( { at: to( at ), r: r * by } ) ), leaves: leaves.map( ( { at, r, thick } ) => ( { at: to( at ), r: r * by, thick } ) ), balls: rest.slice( 1 ).flatMap( ( [ y, z, r ], i ) => { const [ a, b, c ] = rest[ i ], n = Math.ceil( 5 * Math.hypot( y - a, z - b ) / r ); return Array.from( { length: n + 1 }, ( _, k ) => ( { at: to( [ mix( a, y, k / n ), mix( b, z, k / n ) ] ), r: mix( c, r, k / n ) * by } ) ); } ) } );
 	for ( const [ parent, names, places ] of chains ) {
 
 		const line = places.map( to ), all = [ 0 ];
@@ -150,7 +160,7 @@ export async function scanOf( folder, name ) {
 
 	}
 	return {
-		form, bones, cell, high: as, sharp, thick, eye: eye && { ...eye, at: to( eye.at ), r: eye.r * by }, credit: [ credit ], many: mesh.index.length / 3,
+		form, bones, cell, place: ( [ x, ...v ] ) => to( [ middle + x, ...v ] ), by, high: as, sharp, thick, gapes: whole.gapes, teeth: teeth.map( ( { of = 'head', path, r } ) => ( { bone: of === 'jaw' ? 'jaw' : 'head', stuff: 'tooth', path: path.map( to ), r: r.map( ( v ) => v * by ) } ) ), eye: eye && { ...eye, at: to( eye.at ), r: eye.r * by }, credit: [ credit ], many: mesh.index.length / 3,
 		fine: fine.map( ( { at, reach, cell: c } ) => ( { at: to( at ), reach: reach * by, cell: c } ) ), claws: claws.map( ( { path, r, ...c } ) => ( { ...c, path: path.map( to ), r: r.map( ( v ) => v * by ) } ) ),
 		bare: Object.fromEntries( Object.entries( bare ).map( ( [ part, balls ] ) => [ part, balls.map( ( { at, r } ) => ( { at: to( at ), r: [ r, r, r ].flat().slice( 0, 3 ).map( ( v ) => v * by ) } ) ) ] ) ), marks: Object.fromEntries( Object.entries( marks ).map( ( [ k, v ] ) => [ k, to( v ) ] ) ),
 	};
@@ -208,8 +218,8 @@ function betweenJaws( form, { P, N, n, start, round }, [ tip, end ] ) {
 		const at = [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ], x = dot( sub( at, end ), way ) / long;
 		if ( x < 0 || x > 1.2 || size( sub( at, end ) ) > 1.4 * long ) return 0;
 		const p = add( at, [ N[ i * 3 ], N[ i * 3 + 1 ], N[ i * 3 + 2 ] ], step ), open = met( p, 1 ) + met( p, - 1 );
-		// ( a nostril and a wrinkle are narrower )
-		return Number( open < Infinity && open > 0.05 * long );
+		// ( the outer side of a lip that the other one stands out over is no part of it either; a nostril and a wrinkle are narrower )
+		return Number( open < Infinity && open > 0.05 * long && N[ i * 3 ] < 0.5 && dot( [ N[ i * 3 ], N[ i * 3 + 1 ], N[ i * 3 + 2 ] ], way ) < 0.6 );
 
 	} );
 	for ( let turn = 0; turn < 4; turn ++ ) inside = inside.map( ( v, i ) => { let sum = v; for ( let k = start[ i ]; k < start[ i + 1 ]; k ++ ) sum += inside[ round[ k ] ]; return sum / ( 1 + start[ i + 1 ] - start[ i ] ); } );

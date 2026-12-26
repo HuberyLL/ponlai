@@ -159,7 +159,7 @@ function mouth() {
 
 	const back = mid( [ upper.at( - 1 ), lower.at( - 1 ) ] ), front = mid( [ upper[ 0 ], lower[ 0 ] ] ), tried = [ goes( like.inside?.at ?? mid( [ upper[ 0 ], upper.at( - 1 ), lower[ 0 ] ] ) ) ];
 	for ( const t of [ 0.5, 0.75, 0.3, 0.9, 1.1, 1.3 ] ) for ( const x of [ 0.1, 0.4, 0.7 ] ) for ( const y of [ 0, 0.06, - 0.06 ] ) tried.push( [ back[ 0 ] * x, front[ 1 ] + ( back[ 1 ] - front[ 1 ] ) * t + y * wideMouth, front[ 2 ] + ( back[ 2 ] - front[ 2 ] ) * t ] );
-	for ( const v of tried ) { const at = round1( v ); try { if ( readBase( join( folder, file.file ), { ...file, ridges: { upperLip: up, lowerLip: low }, inside: { at, within: [ 'upperLip', 'lowerLip' ] } } ).inside.reduce( ( a, b ) => a + b, 0 ) > 30 ) return at; } catch { /* it leads out: the next */ } }
+	for ( const v of tried ) { const at = round1( v ); try { if ( readBase( join( folder, file.file ), { ...file, ...only ? { only } : {}, ridges: { upperLip: up, lowerLip: low }, inside: { at, within: [ 'upperLip', 'lowerLip' ] } } ).inside.reduce( ( a, b ) => a + b, 0 ) > 30 ) return at; } catch { /* it leads out: the next */ } }
 	throw new Error( 'its mouth is not closed off by its lips: a lip was not found, or it is no open mouth ( side.under )' );
 
 }

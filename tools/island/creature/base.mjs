@@ -131,8 +131,9 @@ export function known( { P, I }, base = {} ) {
 		const shut = new Set( base.inside.within.flatMap( ( r ) => skin.ridges[ r ] ) ), { t } = tree.nearest( ...base.inside.at ), open = [ I[ t * 3 ] ];
 		skin.inside[ open[ 0 ] ] = 1;
 		while ( open.length ) { const i = open.pop(); for ( let k = start[ i ]; k < start[ i + 1 ]; k ++ ) { const j = round[ k ]; if ( ! skin.inside[ j ] && ! shut.has( j ) ) { skin.inside[ j ] = 1; open.push( j ); } } }
+		// ( of a head alone, with teeth and a tongue in its mouth, that may be half of all there is )
 		const many = skin.inside.reduce( ( s, v ) => s + v, 0 );
-		if ( many > n / 4 ) throw new Error( 'the mouth of the base is not closed off by its lips' );
+		if ( many > ( base.only ? 0.6 : 0.25 ) * n ) throw new Error( 'the mouth of the base is not closed off by its lips' );
 
 	}
 	// the rims of its holes ( the eyes ), each a ring of points; the middle's own edge is none

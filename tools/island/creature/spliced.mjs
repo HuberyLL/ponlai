@@ -182,21 +182,27 @@ export async function splicedOf( folder, card ) {
 
 	}
 	// --- what stands in its skin or grows out of it is told on the skin that beasts on four legs share, and stands at the same place here, whatever head that is: turned as the line is there, as deep in the skin, and as large as this animal is there against that one
-	const ruler = ( card.horns || card.limbs ) && ( four ?? await animalOf( folder, 'lioness' ) ), planned = ruler ? planted( { horns: card.horns, limbs: card.limbs }, ruler.mixed ) : {};
-	const seat = ( root ) => {
+	// ( or on the scan it is `of`, in that one's own numbers with its middle at nought )
+	const own = ( list ) => list?.filter( ( h ) => h.of ).map( ( h ) => { const { place, by: k } = A[ h.of ]; return { ...h, ...h.beams && { cell: h.cell * k, beams: h.beams.map( ( b ) => ( { ...b, path: b.path.map( place ), r: b.r.map( ( v ) => v * k ) } ) ) }, ...h.from && { from: place( h.from ), long: h.long * k, r: h.r.map( ( v ) => v * k ), hole: h.hole * k, step: h.step * k } }; } ) ?? [], others = ( list ) => { const l = list?.filter( ( h ) => ! h.of ); return l?.length ? l : undefined; };
+	const told0 = { horns: others( card.horns ), limbs: others( card.limbs ) }, ruler = ( told0.horns || told0.limbs ) && ( four ?? await animalOf( folder, 'lioness' ) ), theirs = ruler ? planted( told0, ruler.mixed ) : {}, planned = { horns: [ ...theirs.horns ?? [], ...own( card.horns ) ], limbs: [ ...theirs.limbs ?? [], ...own( card.limbs ) ] };
+	const seat = ( root, of ) => {
 
-		const L = ruler.lines.spine, t = told( L, root ), k = number( spine.r, t.x ) / number( L.r, t.x ), f = on( L, t.x ), g = on( spine, t.x ), out = unit( add( times( g.up, t.up ), g.side, t.side ) ), turn = ( v ) => add( add( times( g.up, dot( v, f.up ) ), g.side, dot( v, f.side ) ), g.way, dot( v, f.way ) ), deep = k * ruler.form.at( ...root );
+		const by = of ? A[ of ] : ruler, L = by.lines.spine, t = told( L, root ), k = number( spine.r, t.x ) / number( L.r, t.x ), f = on( L, t.x ), g = on( spine, t.x ), out = unit( add( times( g.up, t.up ), g.side, t.side ) ), turn = ( v ) => add( add( times( g.up, dot( v, f.up ) ), g.side, dot( v, f.side ) ), g.way, dot( v, f.way ) ), deep = k * by.form.at( ...root );
 		let p = add( g.at, turn( sub( root, f.at ) ), k );
 		for ( let i = 0; i < 12; i ++ ) p = add( p, out, deep - grid.at( ...p ) );
 		return { k, turn, go: ( v ) => { const q = add( p, turn( sub( v, root ) ), k ); return root[ 0 ] || v[ 0 ] ? q : [ 0, q[ 1 ], q[ 2 ] ]; } };
 
 	};
 	const stands = {
-		horns: planned.horns?.map( ( h ) => { const { k, go } = seat( h.beams[ 0 ].path[ 0 ] ); return { ...h, cell: h.cell * k, beams: h.beams.map( ( b ) => ( { ...b, path: b.path.map( go ), r: b.r.map( ( v ) => v * k ) } ) ) }; } ),
-		limbs: planned.limbs?.map( ( l ) => { const { k, go, turn } = seat( l.from ); return { ...l, from: go( l.from ), way: turn( l.way ), rest: turn( l.rest ), long: l.long * k, r: l.r.map( ( v ) => v * k ), hole: l.hole * k, step: l.step * k }; } ),
+		horns: planned.horns.map( ( h ) => { const { k, go } = seat( h.beams[ 0 ].path[ 0 ], h.of ); return { ...h, cell: h.cell * k, beams: h.beams.map( ( b ) => ( { ...b, path: b.path.map( go ), r: b.r.map( ( v ) => v * k ) } ) ) }; } ),
+		limbs: planned.limbs.map( ( l ) => { const { k, go, turn } = seat( l.from, l.of ); return { ...l, from: go( l.from ), way: turn( l.way ), rest: turn( l.rest ), long: l.long * k, r: l.r.map( ( v ) => v * k ), hole: l.hole * k, step: l.step * k }; } ),
 	};
 	// ( its feet bring their claws, or are hooves )
 	const footed = lines.filter( ( l ) => isLeg( l.name ) && shares[ l.name ][ FOUR ] > 0.5 ).map( ( l ) => l.name ), hoofs = footed.filter( ( k ) => four.mixed.plan.bare.hoof?.some( ( v ) => v.name === k ) ), pieces = ( names ) => { if ( ! footed.length || Object.keys( claws ).length ) return []; const theirs = skeletonOf( four.mixed.bones ).names, legOf = ( b ) => LEGS.fore.includes( b.replace( /\.[LR]$/, '' ) ) ? 'fore' : 'hind'; return four.mixed.claws( theirs ).map( ( h ) => piecesMoved( h, ( v, b ) => footed.includes( legOf( theirs[ b ] ) ) ? carry( four, v, legOf( theirs[ b ] ) ).at : null, ( b ) => names.indexOf( theirs[ b ] ) ) ); };
+	// ( the teeth of a head that was scanned with its mouth open )
+	const bitten = headed.length === 1 ? ( lead.teeth ?? [] ).map( ( t ) => ( { ...t, path: t.path.map( ( v ) => carry( lead, v ).at ), r: t.r.map( ( v ) => v * carry( lead, t.path[ 0 ] ).k ) } ) ) : [];
+	// ( and the claws of legs that were scanned with theirs )
+	const own1 = lines.filter( ( l ) => isLeg( l.name ) && ! claws[ l.name ] ).flatMap( ( { name } ) => { const [ [ n, w ] ] = Object.entries( shares[ name ] ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ), last = LEGS[ name ].at( - 1 ); return w < 0.6 ? [] : ( A[ n ].claws ?? [] ).filter( ( c ) => LEGS[ name ].includes( c.bone ) ).map( ( c ) => ( { ...c, bone: last, path: c.path.map( ( v ) => carry( A[ n ], v, name ).at ), r: c.r.map( ( v ) => v * carry( A[ n ], c.path[ 0 ], name ).k ) } ) ); } );
 	// --- what it wears, and the flesh of its thighs
 	const worn = dressOf( card, dress, joints ), { thigh } = worn, form = thigh ? { ...grid, at: melted( [ { ...grid }, thigh.solid ], [ 0, 0.6 * thigh.thick ] ), low: grid.low.map( ( v, c ) => Math.min( v, thigh.solid.middle[ c ] - thigh.solid.reach ) ), high: grid.high.map( ( v, c ) => Math.max( v, thigh.solid.middle[ c ] + thigh.solid.reach ) ) } : grid;
 	/** How the skin at a place follows the bones of a body that bends along its spine alone: by the line it lies on; where a leg leaves the body or the shell it is held fast by that. */
@@ -224,7 +230,7 @@ export async function splicedOf( folder, card ) {
 	const headAt = on( spine, 1.6 * F ).at, headR = 2.4 * number( spine.r, 2 * F ), balls = ( name ) => { if ( name === 'head' ) { const chin = bones.find( ( b ) => b.name === 'jaw' ); return [ ...Array.from( { length: 12 }, ( _, i ) => ( { at: spine.at[ i * 5 ], r: Array( 3 ).fill( 1.5 * spine.r[ i * 5 ] ) } ) ), ...chin ? Array.from( { length: 6 }, ( _, i ) => ( { at: blend( chin.from, chin.to, i / 5 ), r: Array( 3 ).fill( 1.2 * number( spine.r, F * ( 1.6 - 0.3 * i ) ) ) } ) ) : [] ]; } const l = lines.find( ( q ) => q.name === name )?.line; return l ? l.at.filter( ( _, i ) => i % 4 === 0 ).map( ( o, i ) => ( { at: o, r: Array( 3 ).fill( ( name === 'ear' ? 1.1 : 1.9 ) * l.r[ i * 4 ] ) } ) ) : []; };
 	const body = bodyOf( {
 		form, bones, follow, cell, high: 400, sharp: 4, thick: 0.05, eye, credit: [ ...new Set( Object.values( A ).flatMap( ( a ) => a.credit ) ) ], many: sumOf( Object.values( A ).map( ( a ) => a.many ) ),
-		others: worn.bones, skins: ( names ) => skinsOf( worn.skins, names ), horns: worn.horns, claws: nails, pieces, near: fine, ...headed.some( ( n ) => A[ n ].gapes ) && { boxes: Math.min( 1.2, 0.025 * long1 / cell ), jaws: [ spine.at[ 0 ], spine.at[ 4 * F ] ] }, // ( lips are thin )
+		others: worn.bones, skins: ( names ) => skinsOf( worn.skins, names ), horns: worn.horns, claws: [ ...nails, ...bitten, ...own1 ], pieces, near: fine, ...headed.some( ( n ) => A[ n ].gapes ) && { boxes: Math.min( 1.2, 0.025 * long1 / cell ), jaws: [ spine.at[ 0 ], spine.at[ 4 * F ] ] }, // ( lips are thin )
 		fine: [
 			{ at: headAt, reach: headR, cell: Math.min( 2.8, long1 / 90 ) }, ...thigh ? [ { at: thigh.solid.middle, reach: thigh.solid.reach, cell: 3.6 } ] : [],
 			...lines.filter( ( l ) => isLeg( l.name ) || l.name === 'shell' ).map( ( { name, line: l } ) => { const whole = name === 'shell' || alone, end = l.places.at( - 1 ); return { at: whole ? blend( l.places[ 0 ], end, 0.5 ) : l.places.at( - 2 ), reach: whole ? 0.5 * size( sub( end, l.places[ 0 ] ) ) + Math.max( ...l.r ) : 2.2 * l.r.at( - 1 ) + 20, cell: name === 'shell' ? 3.2 : 3.4 }; } ),

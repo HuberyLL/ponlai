@@ -11,8 +11,6 @@ import { gallop, hoofed, trot, walk } from './Gaits.ts';
 /** How high the top of the shoulder blade stands on every card. */
 export const HIGH = 452;
 
-export interface Beam { path: Vec[]; r: number[]; flat?: number }
-
 export interface Frame extends Spliced {
 	/** how steeply its neck rises as it stands at rest, degrees ( 40: most ), and how steeply its face points down, where that is not as with the animals it is of */
 	neck?: number;
@@ -24,10 +22,6 @@ export interface Frame extends Spliced {
 	teeth?: boolean;
 	/** how its eyes are cut against those of the animals it is of: so many times as long and as wide open, their outer corners so many degrees higher ( lids.ts ) */
 	eyes?: { long?: number; open?: number; slant?: number };
-	/** what stands in its skin and does not bend, each beam from its root under the skin to its tip ( antler.mjs ) */
-	horns?: { stuff: string; bone: 'head' | 'jaw'; beams: Beam[]; cell: number; furrow?: number; many?: number; long?: number; burr?: number; at?: number; join?: number }[];
-	/** what grows out of its skin and bends: barbels, more tails ( sprout.mjs ) */
-	limbs?: { name: string; parent: string; from: Vec; way: Vec; rest: Vec; long: number; links: number; r: number[]; hole: number; step: number }[];
 	/** the last touch on the finished body, bone by bone ( build.mjs ); `first`: what is drawn out so far that its skin has to be made fine after it */
 	build?: Build;
 	first?: Build;

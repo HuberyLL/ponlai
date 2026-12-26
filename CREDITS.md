@@ -167,7 +167,9 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   [Sketchfab](https://sketchfab.com/3d-models/1d1bb459a39a428282ce4cb46bdc3ed5); *Wolf Bust Art
   Reference*, darkspeeds,
   [Sketchfab](https://sketchfab.com/3d-models/7a7b3f77ab8d4c8382523a2f4a754bdf); *Stag Head*,
-  fieldworks, [Sketchfab](https://sketchfab.com/3d-models/ddc71660c8bf4194807da2e69868f08d).
+  fieldworks, [Sketchfab](https://sketchfab.com/3d-models/ddc71660c8bf4194807da2e69868f08d);
+  *Tiger head*, Pedro B. Goulart,
+  [Sketchfab](https://sketchfab.com/3d-models/5b98e6b4e98e4a2bb27bed44887de723).
   The birds, fishes, turtles, snakes and what else is told as a figure
   (`packages/island/creature/figures/`), and the gorilla, the chimpanzee, the elephant and the
   panda, are unrolled or taken whole from scans: *Black-footed Penguin*
@@ -185,7 +187,9 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   Historia Natural; *Snapping Turtle*, RISD Nature Lab,
   [Sketchfab](https://sketchfab.com/3d-models/794f3bd346d04b1ea13ea33ed1a02e16); *Monitor Lizard*,
   Julian Johnson-Mortimer,
-  [Sketchfab](https://sketchfab.com/3d-models/a5a85a3f48da456fb61c9a3f432943aa); *Free Gorilla*,
+  [Sketchfab](https://sketchfab.com/3d-models/a5a85a3f48da456fb61c9a3f432943aa); *Dragon Head
+  Print*, Arrietty D Tran,
+  [Sketchfab](https://sketchfab.com/3d-models/5213095cbe564517b7c0587b51236a86); *Free Gorilla*,
   Filip, [Sketchfab](https://sketchfab.com/3d-models/ad28003205884841a028e80edb4089ef); *African
   Elephant Bull - Rigged & Animated*
   ([Sketchfab](https://sketchfab.com/3d-models/436483857ce84c77bd0f6c76fb3d4d2d),

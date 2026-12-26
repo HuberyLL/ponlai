@@ -1,7 +1,8 @@
 // What the beasts that have a card wear: how long the hair is all over them, manes and beards and tufts, markings, eyes, bare
 // skin, horn. Each has a name and a few numbers, so that a card says "a wolf's winter coat, a tiger's stripes" ( Card.ts ). Lengths
 // are the cards': the top of the shoulder blade stands 452 above the ground.
-import { MANE, PLUSH, SLEEK, type Fur, type Layer, type Leather, type EyeLook, type More, type Place, type Row, type Stuff, type HairTuft } from '../../render/creatures.ts';
+import { MANE, PLUSH, SLEEK, type Fur, type Layer, type Leather, type EyeLook, type More, type Place, type Row, type Stuff, type HairTuft, type Vec } from '../../render/creatures.ts';
+import type { Frame } from './Card.ts';
 import { FOX_HIDE } from './Fox.ts';
 
 const each = ( places: Place[], more: More ): Partial<Record<Place, More>> => Object.fromEntries( places.map( ( p ) => [ p, more ] ) );
@@ -119,10 +120,10 @@ export const ears = ( back: Tones, hollow: Tones, tip?: Tones ): Layer[] => [
 /** The end of the tail. */
 export const tip = ( tones: Tones, from = 0.86 ): Layer[] => [ { tones, where: { on: 'tail', along: [ from, 1 ], soft: 0.05 } } ];
 
-/** A tiger's stripes: round the trunk, the legs and the tail, closer on the brow and the cheeks. `apart`: from one to the next on the trunk; `high`: down to where on the flanks; `head`: as far along it as they begin, `legs`: as far down as they go. */
-export const stripes = ( tones: Tones, { apart = 46, wide = 0.3, share = 0.95, high = - 0.72, head = 1.06, legs = 0.82, uneven = 0.75, swerve = [ 20, 3 ] as [ number, number ] } = {} ): Layer[] => [ {
+/** A tiger's stripes: round the trunk, the legs and the tail, closer on the brow and the cheeks. `apart`: from one to the next on the trunk; `high`: down to where on the flanks; `head`: as far along it as they begin, `legs`: as far down as they go; `split`: how many of them run in pairs. */
+export const stripes = ( tones: Tones, { apart = 46, wide = 0.3, share = 0.95, high = - 0.72, head = 1.06, legs = 0.82, uneven = 0.75, swerve = [ 20, 3 ] as [ number, number ], split = 0 } = {} ): Layer[] => [ {
 	tones, share, where: [ { on: [ 'trunk', 'neck' ], high: [ high, 1 ], soft: 0.1 }, { on: [ 'fore', 'hind' ], along: [ 0, legs ], soft: 0.1 }, { on: 'tail' }, { on: 'head', along: [ head, 2 ], high: [ - 0.75, 1 ], soft: 0.08 } ],
-	stripes: { apart: { else: apart, neck: 0.86 * apart, fore: 0.74 * apart, hind: 0.76 * apart, tail: 0.87 * apart, head: 0.46 * apart }, wide: { else: wide, fore: 0.8 * wide, hind: 0.86 * wide, tail: 1.2 * wide }, uneven, swerve },
+	stripes: { apart: { else: apart, neck: 0.86 * apart, fore: 0.74 * apart, hind: 0.76 * apart, tail: 0.87 * apart, head: 0.46 * apart }, wide: { else: wide, fore: 0.8 * wide, hind: 0.86 * wide, tail: 1.2 * wide }, uneven, swerve, split },
 } ];
 
 /** A leopard's: broken rings on the trunk that close to whole spots on the legs, the neck and the brow, and bands at the end of the tail. `inside`: what the rings hold. */
@@ -139,6 +140,12 @@ export const rosettes = ( tones: Tones, inside: Tones | null = null, { apart = 4
 export const dapples = ( tones: Tones, { apart = 36, size = 0.4, share = 0.92 } = {} ): Layer[] => [ { tones, share, where: [ { on: 'trunk', high: [ - 0.4, 0.94 ], along: [ 0.04, 1 ], soft: 0.08 }, { on: [ 'fore', 'hind' ], along: [ 0, 0.3 ], high: [ - 0.3, 1 ], soft: 0.08 } ], spots: { apart, size, uneven: 0.35 } } ];
 
 // --- eyes, bare skin and what is of horn
+
+/** Fangs longer than a cat's own, which are seen over the lip with the mouth shut; `below`: a pair in the jaw as well, seen when it opens. */
+export const fangs = ( long = 1, { below = true } = {} ): NonNullable<Frame[ 'horns' ]> => [
+	{ stuff: 'tooth', bone: 'head', cell: 0.9, beams: [ { path: [ [ 14.6, 432, 458 ], [ 16, 421, 461.5 ], [ 16.8, 421 - 13 * long, 461 ], [ 16, 421 - 25 * long, 456 ] ], r: [ 4.4, 4.3, 3.1, 0.5 ] } ] },
+	...below ? [ { stuff: 'tooth', bone: 'jaw' as const, cell: 0.9, beams: [ { path: [ [ 9.6, 418.5, 460 ], [ 10, 422, 462 ], [ 10.6, 421 + 9 * long, 464 ], [ 10.4, 421 + 17 * long, 461.5 ] ] as Vec[], r: [ 2.6, 3.5, 2.5, 0.45 ] } ] } ] : [],
+];
 
 export const EYES: Record<'wolf' | 'fox' | 'tiger' | 'leopard' | 'ice' | 'deer' | 'ox' | 'boar' | 'gold' | 'jade', EyeLook> = {
 	wolf: { iris: [ 0.17, 0.095, 0.022 ], inner: [ 0.5, 0.33, 0.09 ], broad: 0.84, pupil: [ 0.4, 0.4 ], white: [ 0.03, 0.022, 0.018 ], threads: 1 },
