@@ -1,11 +1,18 @@
+/*!
+ * The sun's spectrum and what ozone takes of it ( `SUN`, `OZONE` ) are the tables of Precomputed Atmospheric Scattering by Eric Bruneton
+ * (https://github.com/ebruneton/precomputed_atmospheric_scattering, atmosphere/demo/demo.cc): means over 10 nm of ASTM G-173 and of the
+ * University of Bremen's measurements at 233 K.
+ * SPDX-FileCopyrightText: Copyright (c) 2017 Eric Bruneton
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
 // The clear sky on the graphics card: what stands behind the clouds, what lights them, and the air between the eye and any place.
 //
 // Its light is worked out for sixteen bands of true wavelengths (sky.wgsl) and told in linear sRGB. The
 // sun over the air lights a white card that faces it to 1. Night is a million times darker than day,
 // more than half floats can hold, so all is kept in units of `unit`, which the caller chooses.
 //
-// The sun's spectrum and what ozone takes are the tables of Eric Bruneton's precomputed atmospheric
-// scattering demo; the eye's curves are those of Wyman, Sloan and Shirley (2013).
+// The eye's curves are those of Wyman, Sloan and Shirley (2013).
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import type { Air } from './Air.ts';
 import { shader } from './shaders.ts';
