@@ -4,6 +4,7 @@
 			"weather": "packages/render/weather.ts", "plants": "packages/render/plants.ts", "ground": "packages/render/ground.ts",
 			"reef": "packages/render/reef.ts", "browser": "packages/render/browser.ts", "detail": "packages/render/detail/index.ts",
 			"details": "packages/render/detail/data.ts" },
+		"camera": { "main": "packages/camera/index.ts", "headless": "packages/camera/index.ts", "browser": "packages/camera/browser.ts" },
 		"island": { "main": "packages/island/index.ts", "headless": "packages/island/land.ts" },
 		"game": { "main": "packages/game/index.ts", "headless": "packages/game/sim/index.ts", "front": "packages/game/front.ts" }
 	},

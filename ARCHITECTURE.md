@@ -43,7 +43,8 @@ The two halves meet in five places only:
 The code has four layers, lowest first. The first three are packages, each a folder under
 `packages/`; the fourth, the app layer, is `app/`. A file's folder is its layer. A layer imports
 only from itself and the layers below it (rule 10), and imports a package only through that
-package's entry points (rule 11).
+package's entry points (rule 11). A second package, the camera system, stands in the lowest layer
+beside the render pipeline.
 
 - **The render pipeline** (`packages/render/`) holds what any open-air scene needs, and nothing
   specific to this island. It owns the environment (the sky, the day cycle, the weather and the
@@ -54,6 +55,13 @@ package's entry points (rule 11).
   pipeline's stages and the caller's content, with the frame loop, the scene jump and the debug
   handles that tools use), its registries (rule 18), and the data formats a scene supplies. For a
   scene that supplies no data, it has neutral defaults in those formats.
+- **The camera system** (`packages/camera/`) works out where the camera stands, for any view: from
+  above on a group, over someone's shoulder, through their eyes, across a talk, a film's move. A view
+  is data (a shot: what is looked at, what the picture of it is, what the hand may change, how it
+  moves), and one code shows them all, passes from one to the next and keeps the camera out of what is
+  solid. It asks the world one thing, how far the nearest solid is. It is plain TypeScript without
+  three.js, and it and the render pipeline do not import each other. Only its page (`cameras.html`)
+  uses it yet; the game still has the island's camera.
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land
@@ -92,7 +100,9 @@ package's entry points (rule 11).
   drive. A second browser page (`app/scenes/`, loaded from `scenes.html`) assembles the render
   pipeline alone into small test scenes, on the render pipeline's neutral data and look. A third
   (`app/motions/`, loaded from `motions.html`) assembles the render pipeline on the same neutral
-  data with one of the island's islanders, posed by the game's view, to preview its clips.
+  data with one of the island's islanders, posed by the game's view, to preview its clips. A fourth
+  (`app/cameras/`, loaded from `cameras.html`) has two of them walk about a yard full of obstacles,
+  to try the camera system by hand.
 
 ### Why the layers are split this way
 
@@ -166,6 +176,8 @@ The folders, with what each holds. For the files in a folder, run
 | `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the layers' quality merged with the graphics menu's records, the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
 | `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander playing its clips and the game's sequences of them. |
+| `app/cameras/` | The camera page, a fourth browser page loaded from `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
+| `packages/camera/` | The camera system: the picture and the camera that takes it, the shots, how they move and change, the player's hand, and what the camera does about walls. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
@@ -203,7 +215,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
+| `tools/render/`, `tools/camera/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
 | `tools/characters/` | The islanders' clips, rebuilt from motion-capture takes in Blender, and their comparison with the takes. |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |

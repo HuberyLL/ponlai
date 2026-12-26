@@ -31,7 +31,9 @@ type U = THREE.Node<'uint'>;
 // - Depth of field: a thin lens's circle of confusion at a fixed aperture, c( z ) = K | 1 / f - 1 /
 //   z | for a surface at view depth z with the focus at f, at most `maxCoc` (K = the aperture's
 //   circle for a surface at infinity with the focus at FOCUS_REF, times FOCUS_REF; in pixels of the
-//   image it blurs). So a far focus leaves the far distance nearly sharp and a near one blurs it,
+//   image it blurs). A camera that says how wide its lens is open (`PipelineFrame.lensOpening`, the
+//   diameter D) gets that lens's: K = D / ( 4 tan( fov / 2 ) ), the circle's radius as a share of the
+//   image's height, up to LENS.widest, and no pass at all where D is 0. So a far focus leaves the far distance nearly sharp and a near one blurs it,
 //   and no band of the screen is blurred for its place on it (no tilt-shift miniature). The focus
 //   is the camera's target (`PipelineFrame.focusTarget`, its view depth), or without one the screen
 //   centre's depth, averaged in inverse depth over a small grid so a jittered edge at the centre
@@ -67,6 +69,8 @@ export const LENS = {
 	// the aperture (the circle of a surface at infinity with the focus at FOCUS_REF) and the largest
 	// circle, as shares of the image's height, and the samples
 	depthOfField: [ null, { aperture: 0.0012, maxCoc: 0.003, samples: 24 }, { aperture: 0.002, maxCoc: 0.005, samples: 48 } ],
+	// the largest circle (the radius) of a camera that says how wide its lens is open, and the samples
+	widest: { maxCoc: 0.03, samples: 72 },
 	// the shutter (the share of the frame's motion blurred: 0.5 is a 180 degree shutter), the longest
 	// blur as a share of the image's height, and the samples
 	motionBlur: [ null, { shutter: 0.25, maxBlur: 0.02, samples: 8 }, { shutter: 0.5, maxBlur: 0.04, samples: 16 } ],
@@ -129,6 +133,8 @@ export class LensEffects {
 		chromatic: uniform( 0 ),
 	};
 	private settings: QualityProfile[ 'effects' ] | null = null;
+	/** what the frame's camera says of its lens (m), if it does */
+	private opening: number | undefined;
 	// the texture nodes of the display's image and of the motion blur's input (the depth of field's
 	// image or the sharp one), their values set each frame
 	private readonly shownNodes: THREE.TextureNode[] = [];
@@ -137,7 +143,7 @@ export class LensEffects {
 	private resources: { focus: ResourceHandle; motion: ResourceHandle | null } | null = null;
 	private quads: { focus: THREE.QuadMesh; motion: THREE.QuadMesh | null } | null = null;
 
-	get focusOn(): boolean { return ( this.settings?.depthOfField ?? 0 ) > 0; }
+	get focusOn(): boolean { return ( this.settings?.depthOfField ?? 0 ) > 0 && this.opening !== 0; }
 	get motionOn(): boolean { return TEMPORAL && ( this.settings?.motionBlur ?? 0 ) > 0; }
 
 	/** Sets the effects' levels, on a running page too. */
@@ -379,13 +385,15 @@ export class LensEffects {
 		const s = this.settings, u = this.u, t = this.textures;
 		const dof = s ? LENS.depthOfField[ s.depthOfField ] : null;
 		const blur = s ? LENS.motionBlur[ s.motionBlur ] : null;
+		this.opening = frame.lensOpening;
 		// (0, the centre's depth, without a target or with it behind the camera)
 		u.focus.value = frame.focusTarget ? Math.max( - this.view.copy( frame.focusTarget ).applyMatrix4( camera.matrixWorldInverse ).z, 0 ) : 0;
 		if ( dof ) {
 
-			u.aperture.value = dof.aperture * FOCUS_REF;
-			u.maxCoc.value = dof.maxCoc;
-			u.cocSamples.value = dof.samples;
+			const { opening } = this, lens = opening === undefined ? dof : LENS.widest;
+			u.aperture.value = opening === undefined ? dof.aperture * FOCUS_REF : opening / 4 * camera.projectionMatrix.elements[ 5 ];
+			u.maxCoc.value = lens.maxCoc;
+			u.cocSamples.value = lens.samples;
 
 		}
 		if ( blur ) {

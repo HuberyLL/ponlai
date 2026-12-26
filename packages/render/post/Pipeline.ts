@@ -239,6 +239,8 @@ export interface PipelineFrame {
 	// the point the camera looks at, which the depth of field focuses on (LensEffects.ts); left out,
 	// the screen centre's depth
 	focusTarget?: THREE.Vector3;
+	// how wide the lens is open (m); left out, the depth of field option's own aperture
+	lensOpening?: number;
 }
 
 type F = THREE.Node<'float'>;

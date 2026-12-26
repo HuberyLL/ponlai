@@ -16,6 +16,7 @@ Contents:
 - [Tunable parameters](#tunable-parameters)
 - [The test scenes](#the-test-scenes)
 - [The motion preview](#the-motion-preview)
+- [The camera page](#the-camera-page)
 - [Ambient light, occlusion and other views](#ambient-light-occlusion-and-other-views)
 - [Wind and haze](#wind-and-haze)
 - [Islanders](#islanders)
@@ -581,6 +582,24 @@ left and right arrows step a frame. While the page is paused, the motion stays a
 `__PONLAI__.motionPage` holds `state`, `show( motion, time )` and `setView( side )`.
 `tools/island/motion-sheet.mjs` captures a stretch of a clip frame by frame as one contact sheet.
 
+## The camera page
+
+`cameras.html` is a fourth page: two people in a yard with everything a camera has trouble with (a
+rock with a tunnel, a house, a narrow lane, posts, steps, a grove), for trying the camera system
+(`packages/camera/`) by hand (`app/cameras/`). Its buttons, or the number keys, pass from one view to
+the next and show a film's moves over them; the line above the buttons says how the view that is on is
+worked, and the panel's sliders set the numbers of its shot. It is served as the motion preview is, and
+accepts the render pipeline's options. The lens's depth of field is on, since the shots say what is
+sharp (`tier.effects.depthOfField=0` turns it off). For a still:
+
+- `shot` holds one shot, by its name in `packages/camera/shots.ts` (`tactical`, `shoulder`, `eyes`,
+  `overShoulder`, `closeUp`, `vertigo` and the others), `t` seconds after it began.
+- `shotAt` is where the person stands whom it is on, and the way they face: `x,z,degrees`. The other
+  stands before them, at a talk's distance.
+
+`__PONLAI__.cameraPage` holds the `camera`, the `hand`, the page's `shots`, `choose( name )` and
+`still( name, [ x, z, degrees ], seconds )`.
+
 ## Ambient light, occlusion and other views
 
 - The ambient grade (`packages/render/lighting/AmbientGrade.ts`): `__PONLAI__.ambient.current`
@@ -979,6 +998,8 @@ the two equal).
 | `joints` | named (its value unread) | off | app | shows the islander's joints on `motions.html` |
 | `motionClose` | named (its value unread) | off | app | frames the islander as it is at the shown time on `motions.html`, not the whole motion |
 | `motionReport` | text | none | app | the address of a motion check's report, whose flags `motions.html` marks |
+| `shot` | text | none | app | the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began |
+| `shotAt` | text | 0,2,0 | app | where the person stands whom that shot is on: x and z (m) and the way they face (degrees) |
 | `review` | named (its value unread) | off (the game) | app | the art-review scene (one islander walking a loop, the GUI) instead of the game |
 | `opening` | `sea`, `title`, `play` | the title alone, or over the world one names | app | where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play |
 | `loadingView` | a number, 0 to 1 | off | app | shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture (debug pages only) |
