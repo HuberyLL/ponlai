@@ -33,3 +33,6 @@ export const roar = ( tall: number, bears: Bears = {} ): Act => sized( { seconds
 	[ 3.3, { move: [ 0, - 3, 6 ], shoulders: [ - 2, 2, 0 ], neck: [ - 23, 8, 0 ], head: [ - 6, 10, 0 ], jaw: 14, ears: [ 30, 8, 30, 8 ], lids: 0.1, trail: [ 10, 10, 4, 4 ] } ],
 	[ 4.1, { neck: [ - 26, 4, 0 ], head: [ - 1, 6, 0 ], jaw: 0, ears: [ 0, 0, 0, 0 ], lids: 0 } ],
 ] }, tall, bears );
+
+/** The roar of one that has wings: it throws them open with it, and folds them when it is done. */
+export const spreading = ( act: Act ): Act => ( { ...act, keys: act.keys.map( ( [ t, h ] ) => [ t, { ...h, wings: t < 0.5 || t > 4 ? [ 0, 0, 0, 0, 0 ] : t < 1 ? [ 0.14, 4, 0, 0, 0 ] : t < 3 ? [ 1, 34, 14, - 8, 6 ] : [ 0.7, 20, 6, 0, 0 ] } ] ) } );

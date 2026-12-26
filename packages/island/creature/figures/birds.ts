@@ -1,8 +1,8 @@
 // Birds. A card names the birds that a body is mixed of, tells its beak, its legs, its wings and its tail with a few numbers, and
 // dresses it: inks, the sorts of feathers drawn with them, and where each grows.
-import type { Fan, Leather, Plumage, Vec, Where } from '../../../render/creatures.ts';
+import type { Leather, Plumage, Vec, Where } from '../../../render/creatures.ts';
 import type { Beak, Bird, Shanks } from '../Figure.ts';
-import { ARM, coverts, feather } from '../Quills.ts';
+import { coverts, feather, wingFans } from '../Quills.ts';
 
 type Layers = Plumage[ 'cloak' ][ number ][ 'sorts' ];
 
@@ -20,9 +20,7 @@ function dressed( { inks, sorts, cloak, size = 1, long = {}, lift = 13, over = 3
 		inks, sorts,
 		cloak: [ { long: { ...Object.fromEntries( Object.entries( ROWS ).map( ( [ k, v ] ) => [ k, v * size ] ) ), ...long }, broad: 1, over, lift, sag: 0.25, sorts: [ ...cloak, { tones: { [ has( 'lesser' ) ]: 1 }, where: { on: 'wing' } } ] }, ...crest ?? [] ],
 		fans: [
-			...flipper ? [] : [ { quill: 'primary', sorts: [ [ 1, 'primary' ] ], broad: 1.1, tilt: 7, arm: ARM, thick: 0.8 * thick, rows: rows.hand },
-				{ quill: 'secondary', sorts: [ [ 1, 'secondary' ] ], broad: 1.05, tilt: 8, arm: ARM, thick, rows: rows.forearm },
-				{ quill: 'tertial', sorts: [ [ 1, has( 'tertial', 'secondary' ) ] ], broad: 1.3, tilt: 8, arm: ARM, thick: 1.2 * thick, rows: rows.upperArm } ] satisfies Fan[],
+			...flipper ? [] : wingFans( { ...rows, tertial: has( 'tertial', 'secondary' ) }, thick ),
 			{ quill: 'rectrix', sorts: [ [ 1, 'rectrix' ] ], tilt, rows: [ { at: 0.04, long: [ 0.5, 0.55 ], many: 1.8, sort: above, lift: 5 }, { at: 0.1, long: [ 0.42, 0.46 ], many: 1.8, sort: below, lift: 5, under: true } ] },
 		],
 	};

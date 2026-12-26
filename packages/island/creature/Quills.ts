@@ -1,6 +1,6 @@
 // The shapes of a bird's feathers, in shares of their own length, whichever bird they grow on. How one is drawn is the
 // bird's own ( Feathers.ts, `FeatherMark` ).
-import type { Covert, FeatherMark, Plume } from '../../render/creatures.ts';
+import type { Covert, Fan, FeatherMark, Plumage, Plume } from '../../render/creatures.ts';
 
 const SHAPES = {
 	/** a body's: broad and round, soft for its lower half */
@@ -44,3 +44,15 @@ export function coverts( { greater = 'covert', median = 'covert', lesser = 'cove
 	};
 
 }
+
+/** The long feathers of a wing, each fan with the coverts over its roots ( `coverts` ), the sorts `primary`, `secondary` and one for the upper arm. `thick`: how far the smallest coverts stand off the arm. */
+export const wingFans = ( { hand, forearm, upperArm, tertial = 'secondary' }: ReturnType<typeof coverts> & { tertial?: string }, thick: number ): Fan[] => [
+	{ quill: 'primary', sorts: [ [ 1, 'primary' ] ], broad: 1.1, tilt: 7, arm: ARM, thick: 0.8 * thick, rows: hand },
+	{ quill: 'secondary', sorts: [ [ 1, 'secondary' ] ], broad: 1.05, tilt: 8, arm: ARM, thick, rows: forearm },
+	{ quill: 'tertial', sorts: [ [ 1, tertial ] ], broad: 1.3, tilt: 8, arm: ARM, thick: 1.2 * thick, rows: upperArm },
+];
+
+/** The wings of a beast that has no other feathers: `sorts` with a `primary`, a `secondary` and a `covert`; `size`: how large the small ones on the arm are against a bird's whose trunk is as thick. */
+export const pinions = ( inks: Plumage[ 'inks' ], sorts: Plumage[ 'sorts' ], { size = 1, thick = 11 } = {} ): Plumage => ( {
+	inks, sorts, cloak: [ { where: { on: 'wing' }, long: { wing: 9 * size, wingTip: 5 * size, wingUnder: 7 * size }, broad: 1, over: 3.6, lift: 13, sag: 0.25, sorts: [ { tones: { covert: 1 } } ] } ], fans: wingFans( coverts( { under: 'under' in sorts ? 'under' : 'covert' } ), thick ),
+} );

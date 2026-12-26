@@ -277,16 +277,19 @@ export interface Bird extends Figure {
 	beats?: number;
 }
 
+/** How wings of these measures are folded, on whatever body they stand. */
+export const winged = ( { long, roll = 76, slope = 22, out = 26 }: Wings ): NonNullable<Kind[ 'build' ][ 'wings' ]> => [ { arm: [ 'wing1', 'wing2', 'wing3' ], quills: [ 'primary', 'secondary', 'tertial' ], shut: { arm: [ 99, - 60, 97 ], quills: [ 100, 93 ], roll, slope, out, stack: 0.7 * long / 224 } } ];
+
 /** A bird: it stands and looks about, spreads its wings, or flies. */
 export function birdOf( { name, thick, body, plumage, eyes, hide, horn, trails, breath = 0.4, carries = {}, speed = 9, beats = 2.4 }: Bird ): Kind {
 
-	const { wings, shanks } = body, unit = thick / 200, tall = shanks ? 0.8 * shanks.tibia + 0.92 * shanks.tarsus + 40 : 100, k = ( wings?.long ?? 0 ) / 224;
+	const { wings, shanks } = body, unit = thick / 200, tall = shanks ? 0.8 * shanks.tibia + 0.92 * shanks.tarsus + 40 : 100;
 	return {
 		name, unit, plumage, eyes, hide, trails, breath, blink: [ 0.25, 0.75 ], horn: { claw: { tones: [ [ 0.05, 0.036, 0.03 ], [ 0.018, 0.014, 0.012 ] ], rough: [ 0.4, 0.26 ] }, ...horn },
 		build: {
 			...spineOf( linksOf( body, BIRD_LINKS ) ), ...( body.beak && { jaw: 'jaw' } ), swells: { chest: [ 0.02, 0.016 ] },
 			legs: shanks ? [ HIND ] : [],
-			...( wings && { wings: [ { arm: [ 'wing1', 'wing2', 'wing3' ], quills: [ 'primary', 'secondary', 'tertial' ], shut: { arm: [ 99, - 60, 97 ], quills: [ 100, 93 ], roll: wings.roll ?? 76, slope: wings.slope ?? 22, out: wings.out ?? 26, stack: 0.7 * k } } ] } ),
+			...( wings && { wings: winged( wings ) } ),
 			...( body.tail && { fan: { on: 'tail1', quill: 'rectrix' } } ),
 		},
 		acts: { look: perch( carries ), ...( wings && { spread: spread( tall, carries ) } ) },

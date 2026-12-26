@@ -2,10 +2,10 @@
 // What all beasts on four legs have in common is told here once, and what many of them share has a name ( Coats.ts ), so a card holds only what
 // makes this one. Its numbers are those of the one skin that they all share ( tools/island/creature/shared.mjs ): on every one of them the top of the
 // shoulder blade stands 452 above the ground, and what is told of a place on the head lies on any head there.
-import type { Coat, Kind, Leather, EyeLook, Row, Scales, Stuff, Trail, Vec } from '../../render/creatures.ts';
-import { look, roar, type Bears } from './Acts.ts';
+import type { Coat, Kind, Leather, EyeLook, Plumage, Row, Scales, Stuff, Trail, Vec } from '../../render/creatures.ts';
+import { look, roar, spreading, type Bears } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
-import type { Shape, Spliced } from './Figure.ts';
+import { winged, type Shape, type Spliced, type Wings } from './Figure.ts';
 import { gallop, hoofed, trot, walk } from './Gaits.ts';
 
 /** How high the top of the shoulder blade stands on every card. */
@@ -22,6 +22,8 @@ export interface Frame extends Spliced {
 	teeth?: boolean;
 	/** how its eyes are cut against those of the animals it is of: so many times as long and as wide open, their outer corners so many degrees higher ( lids.ts ) */
 	eyes?: { long?: number; open?: number; slant?: number; /** of a body joined by its bones alone: how large the ball is and how far it stands out */ size?: number; proud?: number };
+	/** a bird's wings, on a body joined by its bones; their feathers are the card's `plumage` */
+	wings?: Wings;
 	/** the last touch on the finished body, bone by bone ( build.mjs ); `first`: what is drawn out so far that its skin has to be made fine after it */
 	build?: Build;
 	first?: Build;
@@ -46,6 +48,7 @@ export interface Card {
 	body: Frame;
 	coat?: Coat;
 	scales?: Scales;
+	plumage?: Plumage;
 	/** the colours of the skin that shows between its scales, where that is not as its hair is */
 	flesh?: Kind['flesh'];
 	eyes: EyeLook;
@@ -70,13 +73,13 @@ export interface Card {
 const TAIL = Array.from( { length: 8 }, ( _, k ) => `tail${ k + 1 }` );
 
 /** The kind that a card tells of. */
-export function kindOf( { name, tall, coat, scales, flesh, eyes, whiskers, hide, horn, hooved, hips = hooved ? 395 : 370, walks: [ low, down ] = [ 14, 4 ], bears, tail, trails = [], lids, breath = 0.5 * tall ** - 0.6 }: Card ): Kind {
+export function kindOf( { name, tall, body: { wings }, coat, scales, plumage, flesh, eyes, whiskers, hide, horn, hooved, hips = hooved ? 395 : 370, walks: [ low, down ] = [ 14, 4 ], bears, tail, trails = [], lids, breath = 0.5 * tall ** - 0.6 }: Card ): Kind {
 
 	const unit = tall / HIGH, stands = { neck: 14, nose: 2, ...bears };
 	return {
-		name, unit, coat, scales, flesh, eyes, whiskers, hide, horn, build: FOUR_LEGS, lids, breath,
+		name, unit, coat, scales, plumage, flesh, eyes, whiskers, hide, horn, build: wings ? { ...FOUR_LEGS, wings: winged( wings ) } : FOUR_LEGS, lids, breath,
 		gaits: { walk: ( hooved ? hoofed.walk : walk )( hips, unit, { neck: low, nose: down } ), trot: trot( hips, unit ), gallop: gallop( hips, unit ) },
-		acts: { look: look( hips, stands ), roar: roar( hips, stands ) },
+		acts: { look: look( hips, stands ), roar: wings ? spreading( roar( hips, stands ) ) : roar( hips, stands ) },
 		trails: [ ...tail ? [ { bones: TAIL, ...tail } ] : [], ...trails ],
 	};
 
