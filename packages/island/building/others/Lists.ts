@@ -9,7 +9,7 @@ import { TRIBE } from '../Tribe.ts';
 import type { Faced } from '../desert/Building.ts';
 import { DESERT_LISTS } from '../desert/Lists.ts';
 import type { MudKit } from '../desert/Mud.ts';
-import type { By, Finial } from '../europe/Building.ts';
+import type { By } from '../europe/Building.ts';
 import { COVERS, type RoofKit } from '../europe/Coverings.ts';
 import { EUROPE_LISTS } from '../europe/Lists.ts';
 import { EUROPE_MASONRIES } from '../europe/Masonries.ts';
@@ -19,6 +19,8 @@ import { HOUSE_PAINT } from './Paints.ts';
 import type { Rows, Shaped } from './Rows.ts';
 import { BLUE_CLOTH, BOARD, CANVAS, GOAT_HAIR, GRASS_ROPE, HAIR_ROPE, HEMP, HIDES, HUES, LONG_ROPE, OCHRE_CLOTH, PALE_MUD, PEELED, RED_CLOTH, RED_EARTH, SAVANNA_MUD, SMOKED_HIDE, WHITE_COTTON, WHITE_FELT, WILLOW, laidOn, painted } from './Stuffs.ts';
 
+/** What crowns a post: carved whole. */
+type Finial = Extract<NonNullable<OthersKit[ 'posts' ]>[ string ], { as: 'finial' }>;
 const { straw } = DESERT_LISTS;
 const turned = ( line: Point[], at: Placed[ 'at' ] = [ 0, 0, 0 ] ): Placed => ( { form: { kind: 'turned', line }, at, turn: [ 0, 0, Math.PI / 2 ] } ), standing = ( ...of: Placed[] ): Form => ( { kind: 'joined', soft: 0.003, of } ), finial = ( look: Omit<Carved, 'form'>, high: number, ...of: Placed[] ): Finial => ( { as: 'finial', high, of: { ...look, form: standing( ...of ) } } );
 /** The look of a coat as a carver takes it. */
