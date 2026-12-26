@@ -20,8 +20,8 @@ import type { Look } from '../../packages/render/setup.ts';
 import { SCENES } from './index.ts';
 import type { ReadingContext, SceneReading, Triple } from './TestScene.ts';
 
-/** `look` is the entry's pick (ScenesBoot.ts). */
-export async function startScenePage( name: string, look: Look ): Promise<void> {
+/** `look` is the entry's pick (ScenesBoot.ts), and `which` what a scene of several things is to show. */
+export async function startScenePage( name: string, look: Look, which: string ): Promise<void> {
 
 	const host = browserHost( { canvasHost: document.getElementById( 'app' )!, loading: document.getElementById( 'loading' ) } );
 	const testScene = Object.hasOwn( SCENES, name ) ? SCENES[ name ] : null;
@@ -32,6 +32,7 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 
 	}
 
+	await testScene.load?.( which );
 	const views = testScene.views;
 	// (a jump poses the first view before the key is the new hour's: TestScene.ts `SceneView`)
 	if ( typeof views[ 0 ].eye === 'function' || typeof views[ 0 ].target === 'function' ) throw new Error( `scenes: '${ testScene.name }''s first view follows the key; the first view is fixed` );
@@ -94,7 +95,7 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 			world.updateMatrixWorld( true );
 
 		},
-		ambient: ( scene ) => ( { ambientData: ground.kind === 'land' ? neutralLattice( { ground: ground.height, albedo: ground.albedo } ) : neutralSeaLattice( { sea: seaLevelOf( scene ) } ), world: { group: world } } ),
+		ambient: ( scene ) => ( { ambientData: testScene.ambient?.() ?? ( ground.kind === 'land' ? neutralLattice( { ground: ground.height, albedo: ground.albedo } ) : neutralSeaLattice( { sea: seaLevelOf( scene ) } ) ), world: { group: world } } ),
 		afterAmbient( scene ) {
 
 			const { render, shared } = scene;
@@ -136,7 +137,7 @@ export async function startScenePage( name: string, look: Look ): Promise<void> 
 				rebuild: async () => {
 
 					await running.dispose();
-					await startScenePage( name, look );
+					await startScenePage( name, look, which );
 
 				},
 				scenePage: {

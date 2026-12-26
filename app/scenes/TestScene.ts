@@ -9,6 +9,7 @@
 // - Everything it places is a function of constants: no random stream, no clock, so every load is
 //   bit-identical.
 import * as THREE from 'three/webgpu';
+import type { AmbientLattice } from '../../packages/render/data.ts';
 import { SurfaceLightingModel, writeMeter, type RenderParts, type VegetationKind } from '../../packages/render/index.ts';
 
 /** A point or a linear colour. */
@@ -65,6 +66,10 @@ export interface TestScene {
 	name: string;
 	about: string;
 	ground: SceneGround;
+	/** Reads what the scene is made of, before anything is built; `which` of what it can show. */
+	load?( which: string ): Promise<void>;
+	/** Probes of its own, in place of those of level ground; null for those all the same. */
+	ambient?(): AmbientLattice | null;
 	/** Called once, after the render pipeline's light exists. */
 	build( render: RenderParts ): SceneContent;
 	/** the first is the one a load shows */

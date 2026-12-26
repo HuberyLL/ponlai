@@ -533,6 +533,9 @@ the island's or the game's.
   - `detail`: the detail system's own page (`packages/render/detail/`). It draws built things with
     WebGPU alone, without the render pipeline, and reads them from the file server that `place`
     gives the address of. A tool asks it for pictures through `window.__DETAIL__.shoot( job )`.
+  - `land`: a stretch of land that the terrain generator made, with rock, sand, soil and stones grown
+    on it (`tools/terrain/dress.mjs`), from the cameras it was grown for. `land` names which of
+    `artifacts/terrain/lands/` it is. The development server alone serves those files.
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values.
 - The page mounts the same handles as the island's page, on the same pages: `window.__PONLAI__`
@@ -972,8 +975,9 @@ the two equal).
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
-| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail` | none | app | the test scene `scenes.html` shows |
+| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail`, `land` | none | app | the test scene `scenes.html` shows |
 | `place` | text | none | app | the address the `detail` scene reads its built things from and sends its pictures to |
+| `land` | text | cave | app | which land of `artifacts/terrain/lands/` the scene `land` shows |
 | `motion` | `Idle`, `Walk`, `Jog`, `Reach`, `KneelDown`, `Kneel`, `KneelUp`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`, `sit`, `lie`, `walk`, `kneel`, `wake` | Idle | app | what `motions.html` plays: one of the islanders' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`) |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the islander from |
 | `joints` | named (its value unread) | off | app | shows the islander's joints on `motions.html` |
