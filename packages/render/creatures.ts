@@ -11,7 +11,7 @@ export type { Tone } from './creature/Coat.ts';
 export type { Coat, Kind, Leather, EyeLook, Stuff } from './creature/Creature.ts';
 export type { Covert, FeatherMark, Fan, Plumage, Plume } from './creature/Feathers.ts';
 export type { Flight } from './creature/Flight.ts';
-export { CURLS, MANE, PLUSH, SILK, SLEEK } from './creature/Fur.ts';
+export { MANE, PLUSH, SILK, SLEEK } from './creature/Fur.ts';
 export type { Fur, More, Place, HairTuft } from './creature/Fur.ts';
 export type { Gait, Tread } from './creature/Gait.ts';
 export type { Layer } from './creature/Paint.ts';
