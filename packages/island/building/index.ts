@@ -41,6 +41,9 @@ import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
+import { JAPAN } from './japan/Lists.ts';
+import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
+import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -138,6 +141,8 @@ export const TABLES = {
 	chinaHouses: { numbers: HOUSES, samples: HOUSE_SAMPLES },
 	chinaStoreys: { numbers: HOUSES, samples: STOREY_SAMPLES },
 	chinaWholes: { numbers: HOUSES, samples: WHOLE_SAMPLES },
+	japanWholes: { numbers: JAPAN, samples: JAPAN_WHOLE_SAMPLES },
+	japanParts: { numbers: JAPAN, samples: JAPAN_PART_SAMPLES },
 	chinaJoineries: { numbers: JOINERIES, samples: JOINERY_SAMPLES },
 	chinaRoofs: { numbers: ROOFS, samples: ROOF_SAMPLES },
 	chinaBamboos: { numbers: BAMBOOS, samples: BAMBOO_SAMPLES },

@@ -26,7 +26,7 @@ export type { PartMaterial } from './building/Material.ts';
 export type { Rgb as Colour } from './ground/Skin.ts';
 export { arc, beads, cloud, curl, disc, flower, fret, leaf, lobedPetal, pathOf, peony, peonyLeaf, petal, ring, scroll, vine } from './building/Motifs.ts';
 export { type Pane, growPane } from './building/Pane.ts';
-export { type Corner, type Side, acrossOf, heightOf, levelOn, levelsOn, onSide, outOf, reachAt, risesOf, rowOn, runsOf, saddled, seenAt, seenRuns, tipOf, upTo, valleysOf } from './building/plan/Roof.ts';
+export { type Corner, type Side, acrossOf, heightOf, levelOn, levelsOn, onSide, outOf, reachAt, risesOf, roofOver, rowOn, runsOf, saddled, seenAt, seenRuns, tipOf, upTo, valleysOf } from './building/plan/Roof.ts';
 export { type Arc, type Arch, arcsOf, halfAt, outlineOf, topOf, voussoirsOf } from './building/plan/Arches.ts';
 export { type Area, type Spot, boundsOf, crossingsAt, lessBy, linesOver, oblongsOf, setOut, turnedTo, within } from './building/plan/Areas.ts';
 export { type Storey, balconyOn, blockOf, curtained, gridOf, gridOutline, insetBy, loggiasOn, pitchedOver, portalsOf, sideOf, stepsTo } from './building/plan/Blocks.ts';
