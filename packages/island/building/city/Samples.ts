@@ -1,9 +1,9 @@
 // Pieces of the city's buildings to look at: two bays by two storeys, a corner, a small house whole. The same plans
 // and lists as the whole buildings ( Houses.ts, Lists.ts ), only shorter.
-import { type FrontBay, type Opening, type Skeleton, type Vec, balconyOn, bones, curtained, insetBy, moved, parted, sideOf, stairs, street, together, walledIn } from '../../../render/building.ts';
+import { type FrontBay, type Opening, type Skeleton, type Vec, balconyOn, bones, curtained, insetBy, moved, parted, pitchedOver, sideOf, stairs, street, together, walledIn } from '../../../render/building.ts';
 import { type Sample } from '../Laying.ts';
 import { built } from './Building.ts';
-import { capeCod, crate, escapeOn, flats, office, stagedFront } from './Houses.ts';
+import { capeCod, crate, escapeOn, flats, office, rampTower, school, stagedFront } from './Houses.ts';
 import { CITY_BUILDINGS } from './Lists.ts';
 
 const hole = ( wide: number, foot: number, head: number, as: Opening[ 'as' ], more: Partial<Opening> = {} ): Omit<Opening, 'at'> => ( { wide, foot, head, as, ...more } );
@@ -52,5 +52,14 @@ export const CITY_BUILDING_SAMPLES: Readonly<Record<string, Sample<typeof CITY_B
 	},
 	streetbend: ( build, { street: kit }, seed ) => built( build, { age: 0.6, damp: 0.1, coarse: 2.2 }, seed, street( { line: [ [ - 6.5, 0.6 ], [ 0, 0 ], [ 5.5, - 2.6 ] ], road: 4.4, walk: 1.7, crossings: [ 4.2 ], cross: 2.4, drains: 4 } ), kit ),
 	stagepiece: ( build, { stage }, seed ) => built( build, { age: 0.5, damp: 0.1, coarse: 3.4 }, seed, stagedFront( 5, 4.6, 0.8, [ 1, 2, 3 ] ), stage ),
+	// ---- a ramp that winds round, a roof that bows, corridors that stand out on beams
+	rampround: ( build, { parking }, seed ) => built( build, { age: 0.5, damp: 0.1, coarse: 2.4 }, seed, rampTower( { radius: 4.4, wide: 2.6, rise: 2.6, turns: 0.8, from: 0.9, hand: - 1, posts: 4, roof: false } ), parking ),
+	bowroof: ( build, { stop, parking }, seed ) => {
+
+		const long = 5.4, deep = 2.6, high = 2.2, posts = parted( long, 1.8 ).flatMap( ( a ) => [ 1, - 1 ].map( ( e ) => ( { foot: [ a - long / 2, 0, e * ( deep / 2 - 0.1 ) ] as Vec, head: [ a - long / 2, high, e * ( deep / 2 - 0.1 ) ] as Vec, radius: 0.04, corner: false } ) ) ), bars = [ 1, - 1 ].map( ( e ) => ( { as: 'beam' as const, from: [ - long / 2, high - 0.05, e * ( deep / 2 - 0.1 ) ] as Vec, to: [ long / 2, high - 0.05, e * ( deep / 2 - 0.1 ) ] as Vec, high: 0.06, wide: 0.05 } ) );
+		built( build, { age: 0.4, damp: 0.05, coarse: 1.8 }, seed, moved( together( bones( { posts, bars } ), pitchedOver( { corners: [ [ - long / 2, deep / 2 ], [ long / 2, deep / 2 ], [ long / 2, - deep / 2 ], [ - long / 2, - deep / 2 ] ], foot: high, pitch: 0.62, bow: 7, eave: 0.12, over: 0.2, thick: 0.045, rafter: 0, purlins: { apart: 0.5, high: 0.05, wide: 0.04 } } ) ), [ 0, 0, 0 ], 0.3 ), { ...stop, roofs: parking.roofs } );
+
+	},
+	corridors: ( build, { schoolgreen }, seed ) => built( build, { age: 0.6, damp: 0.1, coarse: 2.4 }, seed, school( 1, 2, { hung: true, bay: 4.2 } ), schoolgreen ),
 	officeroom: ( build, { indoors }, seed ) => built( build, { age: 0.2, damp: 0, coarse: 2.2 }, seed, office( 4.2, 4.4, 3.1, 0.55 ), indoors ),
 };
