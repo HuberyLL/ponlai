@@ -3,6 +3,7 @@ import { type Build, type Log, type Shaped, type Solid, type Standing, type Vec,
 import { BAMBOOS, BAMBOO_SAMPLES } from './china/Bamboos.ts';
 import { SETS, SET_SAMPLES } from './china/Brackets.ts';
 import { BRICKS, BRICK_SAMPLES } from './china/Bricks.ts';
+import { HOUSES, HOUSE_SAMPLES } from './china/Building.ts';
 import { GABLES, GABLE_SAMPLES } from './china/Gables.ts';
 import { JOINERIES, JOINERY_SAMPLES } from './china/Joinery.ts';
 import { MASONRIES, MASONRY_SAMPLES } from './china/Masonries.ts';
@@ -125,6 +126,7 @@ export const TABLES = {
 	chinaBrackets: { numbers: SETS, samples: SET_SAMPLES },
 	chinaMasonries: { numbers: MASONRIES, samples: MASONRY_SAMPLES },
 	chinaGables: { numbers: GABLES, samples: GABLE_SAMPLES },
+	chinaHouses: { numbers: HOUSES, samples: HOUSE_SAMPLES },
 	chinaJoineries: { numbers: JOINERIES, samples: JOINERY_SAMPLES },
 	chinaRoofs: { numbers: ROOFS, samples: ROOF_SAMPLES },
 	chinaBamboos: { numbers: BAMBOOS, samples: BAMBOO_SAMPLES },
