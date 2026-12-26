@@ -246,8 +246,9 @@ interface Bared { points: Float64Array; normals: Float64Array; faces: Uint32Arra
 /** Lays a part's coats on it: moves its points out by what is left of each, and returns what gives a point the colour and the roughness of what lies uppermost there, and says how much of the finish is gone. */
 function coated( n: Face, shape: Shape, { points, normals, faces, moved, torn, own, proud }: Bared, seed: number ): ( p: number, spot: Spot, it: Float64Array ) => number {
 
-	const layers = n.layers!, count = points.length / 3, low = sunkIn( moved, lookOf( moved, faces ), Math.max( 0.004, 3.5 * n.fine ) ), lies = layers.map( () => new Float32Array( count ) ), split = layers.map( ( l ) => l.cracks ? new Float32Array( count ) : null ), gone = layers.map( ( l, k ) => flaked( l, seed + 611 + 97 * k ) );
-	const edge = 0.45 * n.fine, painted = shape.paint ? new Float32Array( count * 5 ) : null, colours = new Float64Array( 5 );
+	const layers = n.layers!, count = points.length / 3, reach = Math.max( 0.004, 3.5 * n.fine ), low = sunkIn( moved, lookOf( moved, faces ), reach ), lies = layers.map( () => new Float32Array( count ) ), split = layers.map( ( l ) => l.cracks ? new Float32Array( count ) : null ), gone = layers.map( ( l, k ) => flaked( l, seed + 611 + 97 * k ) );
+	// (over a longer reach whatever is round stands out as an edge does, and a tile seen from far off would be bare all along its back)
+	const sharp = Math.min( 1, 0.006 / reach ), edge = 0.45 * n.fine, painted = shape.paint ? new Float32Array( count * 5 ) : null, colours = new Float64Array( 5 );
 	let gilt = false;
 	for ( let p = 0; p < count; p ++ ) {
 
@@ -257,7 +258,7 @@ function coated( n: Face, shape: Shape, { points, normals, faces, moved, torn, o
 		layers.forEach( ( l, k ) => {
 
 			if ( left <= 0 ) return;
-			left *= smoothstep( edge, - edge, gone[ k ]( x, y, z, sooner - ( l.off.rubbed ?? 0 ) * low[ p ] * 2 ) );
+			left *= smoothstep( edge, - edge, gone[ k ]( x, y, z, sooner - ( l.off.rubbed ?? 0 ) * sharp * low[ p ] * 2 ) );
 			lies[ k ][ p ] = left;
 			let c = 0;
 			if ( l.cracks ) c = split[ k ]![ p ] = left * cracked( { ...l.cracks, deep: 0 }, x, y, z, own + 17 * k, seed + 733 + 31 * k, n.fine );
