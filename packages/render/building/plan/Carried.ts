@@ -57,7 +57,7 @@ export interface Roofing {
 	cover: number;
 	/** its gables look to the front and the back, not to the sides */
 	toward?: boolean;
-	/** the gables go up past it */
+	/** the gables go up past it, and it ends against them */
 	past?: Past;
 	/** how far in its purlins lie, besides the plate on the wall and the ridge */
 	purlins?: readonly number[];
@@ -101,7 +101,7 @@ const tan = ( degrees: number ) => Math.tan( degrees * Math.PI / 180 );
 export function risen( { pitch, flatter, eave }: Pick<Roofing, 'pitch' | 'flatter' | 'eave'>, deep: number ): Rise {
 
 	const t = tan( pitch );
-	if ( ! flatter ) return [ [ - eave, - eave * t ], [ 0, 0 ], [ deep, deep * t ] ];
+	if ( ! flatter ) return [ ...eave > 0.001 ? [ [ - eave, - eave * t ] as const ] : [], [ 0, 0 ], [ deep, deep * t ] ];
 	const [ far, less ] = flatter, bend = far - eave, low = bend * t - far * tan( less );
 	return [ [ - eave, low ], [ - eave + 0.5 * far, low + 0.5 * far * tan( less ) ], [ bend, bend * t ], [ bend + 0.3, ( bend + 0.3 ) * t ], [ deep, deep * t ] ];
 
@@ -119,13 +119,16 @@ export function roofing( corners: readonly Corner[], high: number, plan: Roofing
 		for ( const d of [ ...depths.slice( 1 ), ...i ? [] : [ side.top ] ] ) {
 
 			if ( d > side.top + 1e-6 ) continue;
-			const [ a, b ] = [ - reachAt( side, 0, d ), reachAt( side, 1, d ) ];
+			// (between two hips it ends in their corners and not on the slopes beside it)
+			const short = 'hip' in side.ends[ 0 ] ? 0.4 * purlin : 0, [ a, b ] = [ short - reachAt( side, 0, d ), reachAt( side, 1, d ) - short ];
 			if ( b - a > 0.3 ) bars.push( { as: 'purlin', from: onSide( side, a, d, - purlin / 2 ), to: onSide( side, b, d, - purlin / 2 ), high: purlin, wide: 0.75 * purlin, of } );
 
 		}
 
 	} );
-	const carried = truss ? trussed( truss, { corners: on, high, over, deep, purlins, rafter, purlin } ) : { bars: [], posts: [] };
+	/** from where to where along the ridge the first side goes, so far in */
+	const clear = ( d: number ) => [ sides[ 0 ].half - reachAt( sides[ 0 ], 0, d ), sides[ 0 ].half + reachAt( sides[ 0 ], 1, d ) ] as const;
+	const carried = truss ? trussed( truss, { corners: on, high, over, deep, purlins, rafter, purlin, clear } ) : { bars: [], posts: [] };
 	return { roof: { sides, closing: closing.as, purlins: depths, rafter, thick: rafter + cover, of }, bars: [ ...bars, ...carried.bars ], posts: carried.posts, over, deep };
 
 }
@@ -188,7 +191,7 @@ export function carried( plan: Carried, from = 0 ): Skeleton {
 	const top = foot;
 	if ( roof ) {
 
-		const corners = round ? ring( 16, 2 * radius * Math.sin( Math.PI / 16 ) ).map( ( [ x, z ] ): Corner => [ x + middle[ 0 ], z + middle[ 1 ] ] ) : ringed, { roof: one, bars, posts, over } = roofing( corners, top, roof ), { closing, past, rafter, cover, toward } = roof;
+		const corners = round ? ring( 16, 2 * radius * Math.sin( Math.PI / 16 ) ).map( ( [ x, z ] ): Corner => [ x + middle[ 0 ], z + middle[ 1 ] ] ) : ringed, { roof: one, bars, posts, over } = roofing( corners, top, roof.past && roof.closing.as === 'gables' ? { ...roof, closing: { as: 'gables', over: Math.min( roof.closing.over, 0.06 - ( gable?.thick ?? each( thick, roof.toward ? 0 : 1 ) ?? 0.2 ) ) } } : roof ), { closing, past, rafter, cover, toward } = roof;
 		out.roofs.push( one );
 		out.bars.push( ...bars );
 		out.posts.push( ...posts );
@@ -219,6 +222,18 @@ export function carried( plan: Carried, from = 0 ): Skeleton {
 				delete open[ i ];
 
 			}
+
+		}
+
+	}
+	if ( roof?.closing.as === 'both' && gable && ! round ) {
+
+		// (the small gables over the hips of the short sides)
+		const { closing: { upto }, toward, rafter } = roof as Roofing & { closing: { upto: number } }, over = heightOf( risen( roof, 100 ) ), t = gable.thick ?? 0.15, foot = top + over( upto ) + rafter;
+		for ( const i of toward ? [ 0, 2 ] : [ 1, 3 ] ) {
+
+			const [ a, b ] = [ ringed[ i ], ringed[ ( i + 1 ) % 4 ] ], long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), d: Vec = [ ( b[ 0 ] - a[ 0 ] ) / long, 0, ( b[ 1 ] - a[ 1 ] ) / long ], o = cross( d, UP ), l = long - 2 * upto, put = ( s: number ): Vec => [ a[ 0 ] + d[ 0 ] * s - o[ 0 ] * ( upto + t / 2 ), foot, a[ 1 ] + d[ 2 ] * s - o[ 2 ] * ( upto + t / 2 ) ];
+			if ( l > 0.4 ) out.walls.push( { as: 'gable', of: gable.of, from: put( upto ), to: put( upto + l ), thick: t, out: o, head: [ [ 0, 0 ], [ l / 2, over( long / 2 ) - over( upto ) ], [ l, 0 ] ] } );
 
 		}
 

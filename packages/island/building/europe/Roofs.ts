@@ -18,15 +18,18 @@ const straw = TRIBE.materials.stalk as Extract<PartMaterial, { kind: 'rind' }>, 
 /** straw a few years on the roof: grey-brown where rain and sun get at it, gold where they do not */
 const OLD_STRAW = { ages: 0.34, bleached: [ 0.225, 0.194, 0.155 ], bleach: 0.8, mould: { colour: [ 0.1, 0.082, 0.058 ], share: 0.34, long: 0.14, wide: 0.05 }, soaked: [ 0.45, 0.4, 0.36 ], slick: 0.25, moss: 0.35 } as const;
 const silver = ( w: Wood ): Wood => ( { ...w, relief: { years: [ 0.0002, 0.0013 ], fibres: 0.0003 }, weathering: { ...w.weathering, strips: 0.45, greyed: { soft: [ 0.17, 0.162, 0.145 ], hard: [ 0.37, 0.355, 0.325 ] }, moss: 0.6 } } );
+const ROOF_STONE: PartMaterial = { ...stone, weathering: { ...stone.weathering, lichen: { colours: [ [ 0.46, 0.46, 0.4 ], [ 0.4, 0.33, 0.15 ] ], share: 0.36 }, moss: 1 } };
 const MATERIALS: Record<string, PartMaterial> = {
 	// clay on a roof: lichen on what faces the sky, moss where it stays wet
 	tile: { ...clay, weathering: { ...clay.weathering, lichen: { colours: [ [ 0.36, 0.37, 0.3 ], [ 0.46, 0.4, 0.2 ] ], share: 0.13 }, moss: 1 } },
 	lime: COMMON.materials.lime,
-	stone: { ...stone, weathering: { ...stone.weathering, lichen: { colours: [ [ 0.46, 0.46, 0.4 ], [ 0.4, 0.33, 0.15 ] ], share: 0.36 }, moss: 1 } },
+	stone: ROOF_STONE,
 	glaze: GLAZE,
 	moss: { ...earth, shine: 0.05, weathering: { ...earth.weathering, grime: { colour: [ 0.03, 0.035, 0.012 ], open: 0.05, low: 0.6 }, lichen: { ...earth.weathering.lichen, share: 0 }, moss: 0 } },
 	lead: { ...METAL.steel, shine: 0.4, finish: undefined, weathering: { ...METAL.steel.weathering, grime: { colour: [ 0.1, 0.1, 0.098 ], open: 0.08, low: 0.5 }, moss: 0.25 } },
 	oak: silver( OAK[ 0 ] ), oakEnd: silver( OAK[ 1 ] ),
+	// (in a whole building the wood and the stone of its roof weather more than those of its walls: they have names of their own)
+	roofOak: silver( OAK[ 0 ] ), roofOakEnd: silver( OAK[ 1 ] ), roofStone: ROOF_STONE,
 	straw: { ...straw, weathering: OLD_STRAW }, strawLeaf: { ...leaf, weathering: OLD_STRAW },
 	hazel: { ...rind, ages: [ [ 0.5, 0.37, 0.22 ], [ 0.42, 0.29, 0.165 ], [ 0.3, 0.19, 0.11 ], [ 0.19, 0.115, 0.07 ], [ 0.1, 0.065, 0.045 ], [ 0.03, 0.022, 0.018 ] ], weathering: { ...rind.weathering, bleached: [ 0.3, 0.27, 0.225 ], bleach: 0.45 } },
 	wood: TRIBE.materials.wood, end: TRIBE.materials.end, bark: TRIBE.materials.bark, yarn: TRIBE.materials.yarn, fibre: TRIBE.materials.fibre,

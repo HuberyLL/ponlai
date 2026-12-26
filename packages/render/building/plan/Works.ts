@@ -86,7 +86,7 @@ export function bridge( { spans, piers, wide, parapet, spring, ends, over, arch 
 	// (its road is laid like the side of a roof that goes in along it)
 	out.roofs.push( { of: 'road', closing: 'lean', purlins: [], rafter: 0, thick: 0.05, sides: [ { at: [ - long / 2, 0, 0 ], along: [ 0, 0, 1 ], half: wide / 2 - thick, rise: road.map( ( [ a, h ] ) => [ a, h ] as const ), top: long, ends: [ { over: 0 }, { over: 0 } ], sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 }, single: true } ] } );
 	if ( ! waters ) return out;
-	return together( out, ...stands.slice( 1, - 1 ).flatMap( ( at, i ) => [ 1, - 1 ].map( ( e ) => { const p = piers[ i + 1 ] / 2 - 0.03, x = at - long / 2, z = e * wide / 2, on: Corner[] = [ [ x - e * p, z ], [ x, z + e * p ], [ x + e * p, z ], [ x, z - e * p ] ]; return carried( { on, of: [ 'water', 'water', null, null ], thick: 0.5, storeys: [ { high: waters.high } ], roof: { closing: { as: 'hips' }, pitch: waters.pitch, eave: 0, rafter: 0.05, cover: 0.2, of: 'cap' } } ); } ) ) );
+	return together( out, ...stands.slice( 1, - 1 ).flatMap( ( at, i ) => [ 1, - 1 ].map( ( e ) => { const p = piers[ i + 1 ] / 2 - 0.03, x = at - long / 2, z = e * wide / 2, on: Corner[] = [ [ x - e * p, z ], [ x, z + e * p ], [ x + e * p, z ], [ x, z - e * p ] ]; return together( carried( { on, of: [ 'water', 'water', null, null ], thick: 0.5, storeys: [ { high: waters.high } ] } ), roofed( on, waters.high - 0.14, { closing: { as: 'hips' }, pitch: waters.pitch, eave: 0.01, rafter: 0.02, cover: 0.12, of: 'cap' } ) ); } ) ) );
 
 }
 

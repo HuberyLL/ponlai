@@ -44,8 +44,8 @@ export function machicolated( chain: readonly Stretch[], y: number, { out, thick
 	const n = walls.length, closes = n > 1 && Math.hypot( walls[ n - 1 ].to[ 0 ] - walls[ 0 ].from[ 0 ], walls[ n - 1 ].to[ 2 ] - walls[ 0 ].from[ 2 ] ) < 0.02, back = out - thick / 2;
 	walls.forEach( ( r, i ) => {
 
-		const l = longOf( r ), count = r.holes!.length, round = r.about && Math.abs( r.about.turn ) > 6.28, before = i ? walls[ i - 1 ] : closes ? walls[ n - 1 ] : null;
-		for ( let k = 0; k < count + ( round || closes || i < n - 1 ? 0 : 1 ); k ++ ) {
+		const l = longOf( r ), count = r.holes!.length, round = r.about && Math.abs( r.about.turn ) > 6.28, meets = ( a: Stretch, b: Stretch ) => Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] ) < 0.02, before = i ? meets( walls[ i - 1 ], r ) ? walls[ i - 1 ] : null : closes ? walls[ n - 1 ] : null, ends = i < n - 1 ? ! meets( r, walls[ i + 1 ] ) : ! closes;
+		for ( let k = 0; k < count + ( round || ! ends ? 0 : 1 ); k ++ ) {
 
 			// (each stands under its pier; one on a corner looks between the two sides)
 			const { at, along } = alongRun( r, k * l / count ), u: Vec = [ along[ 2 ] * hand, 0, - along[ 0 ] * hand ], turned = ! k && before ? alongRun( before, longOf( before ) ).along : along, v: Vec = [ turned[ 2 ] * hand, 0, - turned[ 0 ] * hand ], both = Math.hypot( u[ 0 ] + v[ 0 ], u[ 2 ] + v[ 2 ] ), way: Vec = [ ( u[ 0 ] + v[ 0 ] ) / both, 0, ( u[ 2 ] + v[ 2 ] ) / both ], further = 2 / both;

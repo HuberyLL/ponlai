@@ -33,12 +33,14 @@ export interface TrussPlan {
 	wall?: number;
 	of?: string;
 }
-export interface Roofed { corners: readonly Corner[]; /** the height of the walls' heads */ high: number; /** how high the rafters' bed is over them so far in */ over: ( d: number ) => number; deep: number; purlins: readonly number[]; rafter: number; purlin: number }
+export interface Roofed { corners: readonly Corner[]; /** the height of the walls' heads */ high: number; /** how high the rafters' bed is over them so far in */ over: ( d: number ) => number; deep: number; purlins: readonly number[]; rafter: number; purlin: number; /** from where to where along the ridge there is roof so far in: less where it has hips */ clear?: ( d: number ) => readonly [ number, number ] }
 
-export function trussed( { as, at, every = 3, ends = 0, beam = [ 0.3, 0.25 ], post = [ 0.24, 0.2 ], brace = [ 0.2, 0.11 ], down = 3, aisle = 2, wall = 0.3, of }: TrussPlan, { corners: [ [ x0, z0 ], [ x1, z1 ], [ x2, z2 ] ], high, over, deep, purlin }: Roofed ): { bars: Bar[]; posts: Post[] } {
+export function trussed( { as, at, every = 3, ends = 0, beam = [ 0.3, 0.25 ], post = [ 0.24, 0.2 ], brace = [ 0.2, 0.11 ], down = 3, aisle = 2, wall = 0.3, of }: TrussPlan, { corners: [ [ x0, z0 ], [ x1, z1 ], [ x2, z2 ] ], high, over, deep, purlin, clear = () => [ 0, Infinity ] }: Roofed ): { bars: Bar[]; posts: Post[] } {
 
 	const long = Math.hypot( x1 - x0, z1 - z0 ), wide = Math.hypot( x2 - x1, z2 - z1 ), u: Vec = [ ( x1 - x0 ) / long, 0, ( z1 - z0 ) / long ], v: Vec = [ ( x2 - x1 ) / wide, 0, ( z2 - z1 ) / wide ], bars: Bar[] = [], posts: Post[] = [];
-	const n = Math.max( 1, Math.ceil( ( long - 2 * ends ) / every - 1e-6 ) ), places = at ?? Array.from( { length: n + 1 }, ( _, k ) => ends + ( long - 2 * ends ) * k / n ).filter( ( s ) => ends || s > 0.5 && s < long - 0.5 ), kinds = typeof as === 'string' ? [ as ] : as, top = over( deep ), slope = over( deep / 2 ) / ( deep / 2 ), steep = Math.hypot( 1, slope );
+	/** there is roof there: a frame stands only where it finds its whole height */
+	const covered = ( s: number, d: number ) => { const [ a, b ] = clear( d ); return s > a - 0.01 && s < b + 0.01; };
+	const n = Math.max( 1, Math.ceil( ( long - 2 * ends ) / every - 1e-6 ) ), places = ( at ?? Array.from( { length: n + 1 }, ( _, k ) => ends + ( long - 2 * ends ) * k / n ).filter( ( s ) => ends || s > 0.5 && s < long - 0.5 ) ).filter( ( s ) => covered( s, deep ) ), kinds = typeof as === 'string' ? [ as ] : as, top = over( deep ), slope = over( deep / 2 ) / ( deep / 2 ), steep = Math.hypot( 1, slope );
 	const collarAt = 0.56 * top, collarPlates = kinds.includes( 'crown' );
 	places.forEach( ( s, k ) => {
 
@@ -49,7 +51,7 @@ export function trussed( { as, at, every = 3, ends = 0, beam = [ 0.3, 0.25 ], po
 		const both = ( f: ( D: ( d: number ) => number, e: 1 | - 1 ) => void ) => { f( ( d ) => d, 1 ); f( ( d ) => 2 * deep - d, - 1 ); };
 		// (the back of a rafter lies in the roof's bed)
 		const sunk = post[ 0 ] / 2 * steep, rafters = ( from: number, to = deep ) => both( ( D ) => put( 'principal', P( D( from ), over( from ) - sunk ), P( D( to ), over( to ) - sunk ), post, { as: 'strut' } ) );
-		const tie = ( h = 0.1 - beam[ 0 ] / 2, from = 0.08 ) => put( 'tie', P( from, h ), P( 2 * deep - from, h ), beam, { as: 'tie' } ), on = 0.1, collar = ( h: number ) => put( 'collar', P( in_( h ) + 0.06, h ), P( 2 * deep - in_( h ) - 0.06, h ), [ 0.8 * beam[ 0 ], 0.8 * beam[ 1 ] ] ), under = top - purlin;
+		const tie = ( h = 0.1 - beam[ 0 ] / 2, from = 0.08 ) => put( 'tie', P( from, h ), P( 2 * deep - from, h ), beam, { as: 'tie' } ), on = 0.1, collar = ( h: number ) => { const from = in_( h + 0.4 * beam[ 0 ] ) + 0.03; put( 'collar', P( from, h ), P( 2 * deep - from, h ), [ 0.8 * beam[ 0 ], 0.8 * beam[ 1 ] ] ); }, under = top - purlin;
 		/** a curved piece between two places of the frame, hollow toward the room */
 		const bent = ( a: readonly [ number, number ], b: readonly [ number, number ], bow = 0.16 ) => both( ( D, e ) => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), q: Vec = along( [ 0, ( b[ 0 ] - a[ 0 ] ) / l, 0 ], v, - e * ( b[ 1 ] - a[ 1 ] ) / l ); put( 'brace', P( D( a[ 0 ] ), a[ 1 ] ), P( D( b[ 0 ] ), b[ 1 ] ), brace, { as: 'strut', bow: bow * l, off: q } ); } );
 		if ( kind === 'king' ) {
@@ -116,11 +118,13 @@ export function trussed( { as, at, every = 3, ends = 0, beam = [ 0.3, 0.25 ], po
 				for ( const e of [ 1, - 1 ] ) { const l = Math.hypot( 1.2, 1.4 ); put( 'brace', P( D( aisle ), h - 1.6, e * 0.7 * beam[ 0 ] ), P( D( aisle ), h - 0.1, e * ( 0.7 * beam[ 0 ] + 1.2 ) ), brace, { as: 'strut', bow: 0.12 * l, off: along( [ 0, 1.2 / l, 0 ], u, - e * 1.4 / l ) } ); }
 
 			} );
-			put( 'tie', P( aisle - 0.5, h + beam[ 0 ] / 2 ), P( 2 * deep - aisle + 0.5, h + beam[ 0 ] / 2 ), beam, { as: 'tie' } );
+			// (it goes past the posts as far as the roof leaves it room)
+			{ const from = Math.max( aisle - 0.5, in_( h + beam[ 0 ] ) + 0.03 ); put( 'tie', P( from, h + beam[ 0 ] / 2 ), P( 2 * deep - from, h + beam[ 0 ] / 2 ), beam, { as: 'tie' } ); }
 			bent( [ aisle + 0.7 * beam[ 0 ], h - 1.7 ], [ Math.min( deep - 0.1, aisle + 1.7 ), h - 0.05 ] );
 			rafters( 0.12 );
 			collar( Math.min( top - 0.7, h + 0.55 * ( top - h ) ) );
-			both( ( D ) => up( 'queen post', D( aisle + 0.42 * ( deep - aisle ) ), h + beam[ 0 ], h + 0.55 * ( top - h ), [ 0.8 * post[ 0 ], 0.8 * post[ 1 ] ] ) );
+			// (up to the collar, or to the rafter where that is lower)
+			{ const d = aisle + 0.42 * ( deep - aisle ); both( ( D ) => up( 'queen post', D( d ), h + beam[ 0 ], Math.min( h + 0.55 * ( top - h ), over( d ) - 2 * sunk ), [ 0.8 * post[ 0 ], 0.8 * post[ 1 ] ] ) ); }
 
 		} else {
 
@@ -131,12 +135,13 @@ export function trussed( { as, at, every = 3, ends = 0, beam = [ 0.3, 0.25 ], po
 
 	} );
 	// ---- what runs from one to the next: the beam under the collars, the plates on inner posts
-	const from = places[ 0 ], to = places[ places.length - 1 ], run = ( name: string, d: number, h: number, size: readonly [ number, number ] ) => { const p = ( s: number ): Vec => [ x0 + v[ 0 ] * d + u[ 0 ] * s, high + h, z0 + v[ 2 ] * d + u[ 2 ] * s ]; bars.push( { as: 'beam', of: of ?? name, from: p( Math.min( from, 0.15 ) ), to: p( Math.max( to, long - 0.15 ) ), high: size[ 0 ], wide: size[ 1 ] } ); };
+	const from = places[ 0 ], to = places[ places.length - 1 ], run = ( name: string, d: number, h: number, size: readonly [ number, number ], ends: readonly [ number, number ] = [ 0.15, long - 0.15 ] ) => { const p = ( s: number ): Vec => [ x0 + v[ 0 ] * d + u[ 0 ] * s, high + h, z0 + v[ 2 ] * d + u[ 2 ] * s ]; bars.push( { as: 'beam', of: of ?? name, from: p( Math.min( from, ends[ 0 ] ) ), to: p( Math.max( to, ends[ 1 ] ) ), high: size[ 0 ], wide: size[ 1 ] } ); };
 	if ( collarPlates && places.length ) {
 
-		run( 'collar purlin', deep, collarAt - 0.1, [ 0.2, 0.18 ] );
+		const d = collarAt / slope + 0.05, [ first, last ] = clear( d ).map( ( v, i ) => i ? Math.min( long - 0.15, v - 0.1 ) : Math.max( 0.15, v + 0.1 ) );
+		run( 'collar purlin', deep, collarAt - 0.1, [ 0.2, 0.18 ], [ first, last ] );
 		const count = Math.round( long / 0.55 );
-		for ( let i = 0; i < count; i ++ ) { const s = ( i + 0.5 ) * long / count, d = collarAt / slope + 0.05, p = ( a: number ): Vec => [ x0 + v[ 0 ] * a + u[ 0 ] * s, high + collarAt + 0.07, z0 + v[ 2 ] * a + u[ 2 ] * s ]; bars.push( { as: 'beam', of: of ?? 'common collar', from: p( d ), to: p( 2 * deep - d ), high: 0.14, wide: 0.1 } ); }
+		for ( let i = 0; i < count; i ++ ) { const s = ( i + 0.5 ) * long / count, p = ( a: number ): Vec => [ x0 + v[ 0 ] * a + u[ 0 ] * s, high + collarAt + 0.07, z0 + v[ 2 ] * a + u[ 2 ] * s ]; if ( s > first && s < last ) bars.push( { as: 'beam', of: of ?? 'common collar', from: p( d ), to: p( 2 * deep - d ), high: 0.14, wide: 0.1 } ); }
 
 	}
 	if ( kinds.includes( 'aisle' ) && places.length ) for ( const d of [ aisle, 2 * deep - aisle ] ) run( 'arcade plate', d, over( aisle ) - purlin / 2, [ purlin * 1.2, purlin * 1.2 ] );

@@ -4,11 +4,13 @@ import { type Carved, type Point, type Stretch, buttress, crenelled, flying, mac
 import type { Sample } from '../Laying.ts';
 import { masoned } from '../Masonry.ts';
 import { type CorbelKit, type Course, type CopingKit, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from '../Stones.ts';
+import { EUROPE_BRICKS } from './Bricks.ts';
 import { EUROPE_MASONRIES } from './Masonries.ts';
 import { EUROPE_STONES } from './Stones.ts';
 
 const { cut, squared } = EUROPE_STONES;
 type Stone = Omit<Carved, 'form'>;
+const { form: _form, ...moulded } = EUROPE_BRICKS.gothic.roll;
 const FACED = { ...squared, fine: 0.0024 } as Stone, MOULDED = { ...cut, fine: 0.0022 } as Stone;
 const course = ( section: readonly Point[], long = 0.62 ): Course => ( { stone: MOULDED, section, long, joint: 0.005, variants: 4 } );
 
@@ -30,6 +32,8 @@ export const EUROPE_STONEWORK = {
 	cover: { stone: MOULDED, long: 0.42, over: 0.035, half: ( w: number ): Point[] => [ [ 0, 0.075 ], [ w - 0.012, 0.07 ], [ w, 0.055 ], [ w, 0.004 ], [ w - 0.014, - 0.012 ], [ w - 0.03, - 0.004 ], [ w - 0.05, - 0.06 ], [ 0, - 0.06 ] ] } as CoverKit,
 	/** a slab with a slope to both sides, on a parapet or up a gable */
 	coping: { stone: MOULDED, long: 0.6, over: 0.05, half: ( w: number ): Point[] => [ [ 0, 0.13 ], [ w, 0.07 ], [ w, 0.012 ], [ w - 0.012, 0 ], [ w - 0.024, 0.006 ], [ w - 0.045, 0 ], [ 0, 0 ] ] } as CopingKit,
+	/** bricks laid across the head of a wall, falling to both sides */
+	brickCoping: { stone: moulded, long: 0.15, over: 0.035, variants: 8, half: ( w: number ): Point[] => [ [ 0, 0.092 ], [ w, 0.058 ], [ w, 0 ], [ 0, 0 ] ] } as CopingKit,
 	winder: { stone: { ...FACED, fine: 0.0032 }, nosing: 0.03, thick: 0.2, laps: 0.04, into: 0.1 } as WinderKit,
 };
 type Numbers = typeof EUROPE_STONEWORK;
