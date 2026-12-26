@@ -41,7 +41,7 @@ const GREY = paint( COLOURS.grey, 0.02 ), cap = ( look: Look, wide = 0.16, up = 
 /** Half round and hung before the eave. */
 export const halfRound = ( look: Look, r = 0.056 ): Member => [ strip( look, [ ...Array.from( { length: 13 }, ( _, k ): Point => { const t = Math.PI * ( 1 + k / 12 ); return [ r + 0.012 + r * Math.cos( t ), - 0.03 + r * Math.sin( t ) ]; } ), ...Array.from( { length: 13 }, ( _, k ): Point => { const t = Math.PI * ( 2 - k / 12 ); return [ r + 0.012 + ( r - 0.0025 ) * Math.cos( t ), - 0.03 + ( r - 0.0025 ) * Math.sin( t ) ]; } ) ], { rain: 0.35, dust: 0.3 }, 0, { fine: 0.02, along: 0.12 } ) ];
 const board = ( look: Look, deep = 0.17 ): Member => flatBar( look, - 0.022, 0, - deep, - 0.012, { rain: 0.3 } );
-const WHITE = paint( COLOURS.white, 0.01, 0.5 ), SOFFIT = plateSkin( WHITE, 'soffit', { cell: 0.06 } );
+const WHITE = paint( COLOURS.white, 0, 0.5 ), SOFFIT = plateSkin( WHITE, 'soffit', { cell: 0.06 } );
 export const ROOFS = {
 	/** a house of boards; of brick, with slates or with tiles; an old barn's or a shed's sheet; a new hall; seams */
 	shingled: { cover: shingles(), under: SOFFIT, eave: board( WHITE ), verge: board( WHITE, 0.2 ), gutter: halfRound( WHITE ), ridge: cap( MINERAL, 0.15, 0.012 ) },
@@ -56,6 +56,6 @@ function memberDown( m: Member ): Member { return m.map( ( n ) => ( { ...n, line
 
 export const CLAD = {
 	waved: waved( ZINC, 0.076, 0.018, 10, { rain: 0.5, dust: 0.2, rust: 0.14 } ), blue: ribbed( paint( COLOURS.blue, 0.01 ) ), pale: ribbed( paint( [ 0.55, 0.56, 0.55 ], 0.01 ) ), box: ribbed( paint( [ 0.32, 0.075, 0.03 ], 0.05 ), 0.278, 0.036, 4, { rain: 0.5, dust: 0.3, rust: 0.18 } ), boxtwo: ribbed( paint( [ 0.04, 0.13, 0.26 ], 0.05 ), 0.278, 0.036, 4, { rain: 0.5, dust: 0.3, rust: 0.18 } ),
-	white: clapboards( paint( COLOURS.white, 0.01, 0.5 ) ), mint: clapboards( paint( COLOURS.mint, 0.03, 0.5 ) ), alloy: cassettes( ALLOY ), dark: cassettes( paint( COLOURS.dark ) ), cedar: upright(),
+	white: clapboards( WHITE ), mint: clapboards( paint( COLOURS.mint, 0, 0.5 ) ), alloy: cassettes( ALLOY ), dark: cassettes( paint( COLOURS.dark ) ), cedar: upright(),
 	panels: storeyPanels( PALE_FACE ), greypanels: storeyPanels( GREY_FACE ), whitepanels: storeyPanels( WHITE_FACE ), sandpanels: storeyPanels( RENDERS.beige ),
 };

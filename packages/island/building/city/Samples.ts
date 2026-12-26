@@ -40,11 +40,11 @@ export const CITY_BUILDING_SAMPLES: Readonly<Record<string, Sample<typeof CITY_B
 	curtainturned: ( build, { bronze }, seed ) => {
 
 		const line = [ [ - 2.6, 1.1 ], [ 1.2, 1.1 ], [ 2.7, - 1.1 ], [ - 2.6, - 1.1 ] ] as const, floor = ( top: number ) => ( { as: 'floor' as const, corners: insetBy( line, 0.16 ), holes: [], top, thick: 0.3, way: [ 1, 0, 0 ] as Vec } );
-		built( build, { age: 0.3, damp: 0.05, coarse: 2.2 }, seed, moved( together( bones( { floors: [ floor( 0.3 ), floor( 3.7 ), floor( 6.8 ) ] } ), curtained( line, 0, [ 0, 0.35, 3.3, 3.8, 6.4, 6.9 ], ( _side, long ) => parted( long, 1.05 ), ( _i, j ) => j % 2 ? 'window' : 'spandrel', { off: 0.02 } ) ), [ 0, 0, 0 ], 0.45 ), bronze );
+		built( build, { age: 0.3, damp: 0.05, coarse: 2.2 }, seed, moved( together( bones( { floors: [ floor( 0.3 ), floor( 3.7 ), floor( 6.8 ) ] } ), curtained( line, 0, [ 0, 0.35, 3.3, 3.8, 6.4, 6.9 ], ( _side, long ) => parted( long, 1.05 ), ( _i, j ) => j % 2 ? 'window' : 'spandrel', { off: 0.02 } ) ), [ 0, 0, 0 ], 0.45 ), { ...bronze, rooms: { other: null } } );
 
 	},
 	stairturned: ( build, { overpass }, seed ) => built( build, { age: 0.5, damp: 0.1, coarse: 1.8 }, seed, moved( stairs( { high: 3.3, wide: 1.7, room: [ 7.6, 1.7 ], most: 11, turn: 'straight', rail: { high: 1.05, outer: true } } ), [ - 3.8, 0, 0.85 ], 0.45 ), overpass ),
-	wallturned: ( build, { mosaic }, seed ) => {
+	tilesturned: ( build, { mosaic }, seed ) => {
 
 		const c = [ [ - 2.7, 0.9 ], [ 0.4, 1.3 ], [ 2.3, - 0.6 ], [ - 2.4, - 1.2 ] ] as const;
 		built( build, { age: 0.6, damp: 0.1, coarse: 2.4 }, seed, together( walledIn( c, 0, 2.7, 0.2, { of: 'shops', none: [ 2 ], open: [ [ { at: 0.75, ...hole( 0.8, 0.02, 2.1, 'door' ) }, { at: 2.15, ...hole( 1.3, 0.8, 2.1, [ [ 'casement', 'fixed' ], [ 'fixed', 'fixed' ] ], { across: [ 1, 1 ], up: [ 1, 0.35 ] } ) } ], [ { at: 1.3, ...hole( 1.1, 0.9, 2, [ [ 'slide' ] ] ) } ] ] } ), balconyOn( sideOf( c, 0 ), { at: 1.5, wide: 2.9, deep: 0.55, top: 2.5, thick: 0.1, of: 'balcony' } ) ), mosaic );

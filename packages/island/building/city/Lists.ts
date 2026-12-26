@@ -24,7 +24,7 @@ const slab = ( cover?: Skin, under: Spread = PLASTER ): FloorKit => ( { slab: { 
 /** A slab whose edge is seen: a balcony, a canopy, a gallery. */
 const ledge = ( look = CAST_GREY, cover: Skin = look === CAST_WHITE ? WHITE_FACE : look === CAST_GREY ? GREY_FACE : plateSkin( look, 'ledge face', { wear: { dust: 0.4 } } ) ): FloorKit => ( { slab: { look, wear: { rain: 0.5, dust: 0.4 } }, cover, under: look === CAST_WHITE ? WHITE_FACE : GREY_FACE } );
 const plated = ( look: Parameters<typeof plateSkin>[ 0 ], more = {} ) => plateSkin( look, 'plate face', { wear: { rain: 0.25, dust: 0.15 }, ...more } );
-const WHITE = paint( COLOURS.white, 0.01 ), DARKENED = paint( COLOURS.dark, 0.02 ), BLACK = paint( COLOURS.black, 0.02 ), IRON = paint( COLOURS.dark, 0.04 ), GREY = paint( COLOURS.grey, 0.02 ), SHEET = paint( COLOURS.dark, 0 );
+const WHITE = paint( COLOURS.white ), DARKENED = paint( COLOURS.dark, 0.02 ), BLACK = paint( COLOURS.black, 0.02 ), IRON = paint( COLOURS.dark, 0.04 ), GREY = paint( COLOURS.grey, 0.02 ), SHEET = paint( COLOURS.dark, 0 );
 const over = ( kit: FrontKit, cells: FrontKit[ 'cells' ], more: Partial<FrontKit> = {} ): FrontKit => ( { ...kit, ...more, cells: { ...kit.cells, ...cells } } );
 /** A sign or a band for a name: a flat box of this colour in a slim frame. */
 const board = ( ...c: Array<readonly [ number, number, number ]> ): FrontKit => ( { rim: flatBar( ALLOY, - 0.1, 0.004, 0, 0.025, { rain: 0.2 } ), upright: flatBar( ALLOY, - 0.03, 0.002, - 0.006, 0.006 ), cells: {}, other: { as: 'panel', skin: plateSkin( paint( c[ 0 ] as typeof COLOURS.white, 0, 0.32 ), 'sign face', { wear: { rain: 0.2 } } ), at: 0.004 } } );
