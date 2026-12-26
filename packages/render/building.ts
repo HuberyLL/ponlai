@@ -37,7 +37,7 @@ export { arcade, bridge, postedHall, roofed, sails, wheel } from './building/pla
 export { type Pattern, type Stick, framedWall } from './building/plan/Framing.ts';
 export { type Corbel, crenelled, lengthOf, machicolated, onOutline } from './building/plan/Corbels.ts';
 export { type Hole, type Outline, type Stretch, type WallFace, alongRun, battled, cornersOf, courseOf, endOf, facesOf, headAt, headsOf, joined, longOf, outlinesAt, roundRun, slabsOf } from './building/plan/Courses.ts';
-export { type Face as WallSide, facesOfWalls } from './building/plan/Faces.ts';
+export { type Face as WallSide, facesOfWalls, straightened } from './building/plan/Faces.ts';
 export { type Front as Facade, type Opening, after, gridded, parted } from './building/plan/Front.ts';
 export { moved } from './building/plan/Moved.ts';
 export { raftersOf } from './building/plan/Rafters.ts';

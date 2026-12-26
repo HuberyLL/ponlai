@@ -55,7 +55,9 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 	/** under the rafters of a gable, or under the plate */
 	const slopes = level ? [] : head.slice( 1 ).map( ( b, i ) => { const a = head[ i ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ); return { a, b, l, n: [ ( b[ 1 ] - a[ 1 ] ) / l, - ( b[ 0 ] - a[ 0 ] ) / l ] as Point }; } ).filter( ( { l } ) => l > 0.05 );
 	const up = level ? peak - p.plate : Infinity, inside = ( q: Point, by = 0 ) => Math.min( up - q[ 1 ], ...slopes.map( ( { a, n } ) => ( q[ 0 ] - a[ 0 ] ) * n[ 0 ] + ( q[ 1 ] - a[ 1 ] ) * n[ 1 ] - p.post - by ) ), topAt = ( x: number ) => { let a = low, b = peak; if ( inside( [ x, a ] ) < 0 ) return a; for ( let i = 0; i < 24; i ++ ) { const m = ( a + b ) / 2; if ( inside( [ x, m ] ) >= 0 ) a = m; else b = m; } return a; };
-	if ( p.sill ) put( 'sill', [ 0, foot + p.sill / 2 ], [ long, foot + p.sill / 2 ], p.sill );
+	// (a beam under a gable ends where the slopes come down to its upper edge; what lays it lets it go on by half the wall)
+	const beam = gable && slopes.length ? ( [ [ 0, 1 ], [ long, - 1 ] ] as const ).map( ( [ from, e ] ) => { let x = from; while ( Math.abs( x - from ) < 0.45 * long && slopes.some( ( { a, n } ) => ( x - e * 0.12 - a[ 0 ] ) * n[ 0 ] + ( foot + p.sill - a[ 1 ] ) * n[ 1 ] < 0 ) ) x += e * 0.02; return x; } ) : [ 0, long ];
+	if ( p.sill ) put( 'sill', [ beam[ 0 ], foot + p.sill / 2 ], [ beam[ 1 ], foot + p.sill / 2 ], p.sill );
 	if ( level && p.plate ) put( 'plate', [ 0, peak - p.plate / 2 ], [ long, peak - p.plate / 2 ], p.plate );
 	for ( const { a, b, n } of slopes ) put( 'rafter', [ a[ 0 ] + n[ 0 ] * p.post / 2, a[ 1 ] + n[ 1 ] * p.post / 2 ], [ b[ 0 ] + n[ 0 ] * p.post / 2, b[ 1 ] + n[ 1 ] * p.post / 2 ], p.post );
 
@@ -103,6 +105,7 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 
 	}
 	// ---- between two uprights: rails, and the fields over and under them
+	const lying: Array<{ y: number; from: number; to: number; i: number }> = [];
 	for ( let i = 1; i < beams.length; i ++ ) {
 
 		const [ l, r ] = [ beams[ i - 1 ], beams[ i ] ], a = l.x + l.wide / 2, b = r.x - r.wide / 2, gap = open.find( ( h ) => ( a + b ) / 2 > h.a && ( a + b ) / 2 < h.b );
@@ -113,7 +116,7 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 			// (under a slope it is as long as there is room)
 			let [ from, to ] = [ a, b ];
 			if ( ! level ) { while ( from < to && inside( [ from, y + p.rail / 2 ], - p.post * 0.6 ) < 0 ) from += 0.02; while ( to > from && inside( [ to, y + p.rail / 2 ], - p.post * 0.6 ) < 0 ) to -= 0.02; }
-			if ( to - from > 0.06 ) put( 'rail', [ from, y ], [ to, y ], p.rail );
+			if ( to - from > 0.06 ) lying.push( { y, from, to, i } );
 
 		}
 		const bounds = [ low, ...lies.flatMap( ( y ) => [ y - p.rail / 2, y + p.rail / 2 ] ), peak ];
@@ -149,6 +152,22 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 			else { const cx = ( a + b ) / 2, cy = ( y0 + y1 ) / 2; for ( const [ s, t, e, f ] of [ [ a, cy, cx, y1 ], [ cx, y1, b, cy ], [ b, cy, cx, y0 ], [ cx, y0, a, cy ] ] ) put( 'brace', [ s, t ], [ e, f ], 0.8 * w ); }
 
 		}
+
+	}
+	// (a rail goes through the studs that end on it, and on to the far side of the last)
+	const cut = ( u: Upright & { top: number }, y: number ) => u.as === 'stud' && p.through === 'rails' && y < u.top && rails.includes( y ) && ! edges.includes( y );
+	for ( const y of [ ...new Set( lying.map( ( q ) => q.y ) ) ] ) {
+
+		let last: { from: number; to: number; i: number } | null = null;
+		for ( const { from, to, i } of lying.filter( ( q ) => q.y === y ) ) {
+
+			const left = beams[ i - 1 ], right = beams[ i ], start = cut( left, y ) ? left.x - left.wide / 2 : from, end = cut( right, y ) ? right.x + right.wide / 2 : to;
+			if ( last && last.i === i - 1 && start < last.to ) { last.to = end; last.i = i; continue; }
+			if ( last ) put( 'rail', [ last.from, y ], [ last.to, y ], p.rail );
+			last = { from: start, to: end, i };
+
+		}
+		if ( last ) put( 'rail', [ last.from, y ], [ last.to, y ], p.rail );
 
 	}
 	return { sticks, fields };

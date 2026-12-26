@@ -39,6 +39,7 @@ import { EUROPE_WALLS, EUROPE_WALL_SAMPLES } from './europe/Walls.ts';
 import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
+import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -148,6 +149,7 @@ export const TABLES = {
 	europeStonework: { numbers: EUROPE_STONEWORK, samples: EUROPE_STONEWORK_SAMPLES },
 	europeMasonries: { numbers: EUROPE_MASONRIES, samples: EUROPE_MASONRY_SAMPLES },
 	europeGlass: { numbers: EUROPE_GLASS, samples: EUROPE_GLASS_SAMPLES },
+	europeWorks: { numbers: EUROPE_WORKS, samples: EUROPE_WORK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
 	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES },

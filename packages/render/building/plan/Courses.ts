@@ -146,10 +146,21 @@ const seenFrom = ( h: Hole, hand: 1 | - 1 ): Hole => { const more = h.splay?.[ h
 /** Whether what stands beside an opening at a height is the ring over it. */
 const inRing = ( h: Hole, y: number ) => h.arch !== undefined && ( h.round || y > h.head );
 
-/** The rings a wall's plan is made of at a height, all walked with the wall on the same hand. `inset`: how far the faces stand in from where they are said to be; `tall`: how far below and above that height an arch may not come into it. */
-function ringsAt( chain: readonly Stretch[], y: number, inset: number, tall = 0 ): Edge[][] {
+/** The rings a wall's plan is made of at a height, all walked with the wall on the same hand. `inset`: how far the faces stand in from where they are said to be; `tall`: how far below and above that height an arch may not come into it; `past`: how far the wall goes on beyond its beginning and its end. */
+function ringsAt( chain: readonly Stretch[], y: number, inset: number, tall = 0, past: readonly [ number, number ] = [ 0, 0 ] ): Edge[][] {
 
 	const n = chain.length, lines = chain.map( flat ), longs = chain.map( longOf ), curved = chain.some( ( r ) => r.about ), closed = ( n > 2 || n === 2 && curved || n === 1 && Math.abs( chain[ 0 ].about?.turn ?? 0 ) > 6.28 ) && Math.hypot( chain[ n - 1 ].to[ 0 ] - chain[ 0 ].from[ 0 ], chain[ n - 1 ].to[ 2 ] - chain[ 0 ].from[ 2 ] ) < 0.75 * ( chain[ 0 ].thick + chain[ n - 1 ].thick );
+	// (over a run that is not so high the ones beside it have ends of their own, as far out as its face was)
+	const stands = chain.map( ( r ) => r.head.some( ( h ) => h[ 1 ] > y ) );
+	if ( stands.includes( false ) ) {
+
+		const groups: number[][] = [];
+		stands.forEach( ( is, i ) => { if ( is && i && stands[ i - 1 ] ) groups[ groups.length - 1 ].push( i ); else if ( is ) groups.push( [ i ] ); } );
+		if ( closed && groups.length > 1 && stands[ 0 ] && stands[ n - 1 ] ) groups[ 0 ].unshift( ...groups.pop()! );
+		const beyond = ( i: number, k: number ): number => k < 0 || k >= n ? closed ? beyond( i, ( k + n ) % n ) : 0 : chain[ i ].about || chain[ k ].about || Math.abs( lines[ i ].d[ 0 ] * lines[ k ].d[ 1 ] - lines[ i ].d[ 1 ] * lines[ k ].d[ 0 ] ) < 0.3 ? 0 : chain[ k ].thick / 2;
+		return groups.flatMap( ( g ) => ringsAt( g.map( ( i ) => chain[ i ] ), y, inset, tall, [ g[ 0 ] || closed ? beyond( g[ 0 ], g[ 0 ] - 1 ) : past[ 0 ], g[ g.length - 1 ] < n - 1 || closed ? beyond( g[ g.length - 1 ], g[ g.length - 1 ] + 1 ) : past[ 1 ] ] ).map( ( ring ) => ring.map( ( e ) => ( { ...e, run: g[ e.run ] } ) ) ) );
+
+	}
 	const side = ( i: number ): P2 => [ lines[ i ].d[ 1 ], - lines[ i ].d[ 0 ] ], half = ( i: number ) => chain[ i ].thick / 2 - inset;
 	const on = ( i: number, s: number, hand: 1 | - 1 ): P2 => {
 
@@ -174,9 +185,9 @@ function ringsAt( chain: readonly Stretch[], y: number, inset: number, tall = 0 
 		// (an arch that only just comes into a course from below or above still parts it)
 		const half = ( h: Hole ) => openAt( h, y ) || ( h.arch && tall && ( y > h.head ? openAt( h, y - tall ) : h.round && openAt( h, y + tall ) ) ? 1e-4 : 0 );
 		const cuts = ( r.holes ?? [] ).map( ( h ) => ( { h, a: h.at - half( h ), b: h.at + half( h ) } ) ).filter( ( { a, b } ) => b > a ).map( ( { h, a, b } ) => ( { h, a: a - inset, b: b + inset } ) ).sort( ( p, q ) => p.a - q.a ), out: Array<{ i: number; a: End | null; b: End | null }> = [];
-		let from: End | null = i > 0 || closed ? null : { s: inset, e: 1 };
+		let from: End | null = i > 0 || closed ? null : { s: inset - past[ 0 ], e: 1 };
 		for ( const { h, a, b } of cuts ) { out.push( { i, a: from, b: { s: a, hole: h, e: - 1 } } ); if ( ! from || b > from.s ) from = { s: b, hole: h, e: 1 }; }
-		out.push( { i, a: from, b: i < n - 1 || closed ? null : { s: longs[ i ] - inset, e: - 1 } } );
+		out.push( { i, a: from, b: i < n - 1 || closed ? null : { s: longs[ i ] + past[ 1 ] - inset, e: - 1 } } );
 		// (an opening may go beyond the end of a wall: half an arch that leans on another)
 		return out.filter( ( { a, b } ) => ! a || ! b || b.s > a.s );
 

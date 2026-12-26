@@ -57,7 +57,7 @@ export interface Roofing {
 	cover: number;
 	/** its gables look to the front and the back, not to the sides */
 	toward?: boolean;
-	/** the gables go up past it */
+	/** the gables go up past it, and it ends against them */
 	past?: Past;
 	/** how far in its purlins lie, besides the plate on the wall and the ridge */
 	purlins?: readonly number[];
@@ -119,7 +119,8 @@ export function roofing( corners: readonly Corner[], high: number, plan: Roofing
 		for ( const d of [ ...depths.slice( 1 ), ...i ? [] : [ side.top ] ] ) {
 
 			if ( d > side.top + 1e-6 ) continue;
-			const [ a, b ] = [ - reachAt( side, 0, d ), reachAt( side, 1, d ) ];
+			// (between two hips it ends in their corners and not on the slopes beside it)
+			const short = 'hip' in side.ends[ 0 ] ? 0.4 * purlin : 0, [ a, b ] = [ short - reachAt( side, 0, d ), reachAt( side, 1, d ) - short ];
 			if ( b - a > 0.3 ) bars.push( { as: 'purlin', from: onSide( side, a, d, - purlin / 2 ), to: onSide( side, b, d, - purlin / 2 ), high: purlin, wide: 0.75 * purlin, of } );
 
 		}
@@ -190,7 +191,7 @@ export function carried( plan: Carried, from = 0 ): Skeleton {
 	const top = foot;
 	if ( roof ) {
 
-		const corners = round ? ring( 16, 2 * radius * Math.sin( Math.PI / 16 ) ).map( ( [ x, z ] ): Corner => [ x + middle[ 0 ], z + middle[ 1 ] ] ) : ringed, { roof: one, bars, posts, over } = roofing( corners, top, roof ), { closing, past, rafter, cover, toward } = roof;
+		const corners = round ? ring( 16, 2 * radius * Math.sin( Math.PI / 16 ) ).map( ( [ x, z ] ): Corner => [ x + middle[ 0 ], z + middle[ 1 ] ] ) : ringed, { roof: one, bars, posts, over } = roofing( corners, top, roof.past && roof.closing.as === 'gables' ? { ...roof, closing: { as: 'gables', over: Math.min( roof.closing.over, 0.06 - ( gable?.thick ?? each( thick, roof.toward ? 0 : 1 ) ?? 0.2 ) ) } } : roof ), { closing, past, rafter, cover, toward } = roof;
 		out.roofs.push( one );
 		out.bars.push( ...bars );
 		out.posts.push( ...posts );

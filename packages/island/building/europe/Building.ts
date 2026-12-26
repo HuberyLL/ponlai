@@ -1,9 +1,9 @@
 // A building of medieval Europe: a skeleton and a list of what it is made of. Nothing here knows what kind of
 // building it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under
 // that name what is taken for it; `other` stands for what it does not name.
-import { type Bearing, type Build, type Carved, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall } from '../../../render/building.ts';
+import { type Bearing, type Build, type Carved, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, straightened } from '../../../render/building.ts';
 import { type FloorKit, floored } from '../Floors.ts';
-import { type CoatedTimber, X, Y, carved, from, jog } from '../Laying.ts';
+import { type CoatedTimber, X, Y, carved, from, jog, timber } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { type RailKit, railed } from '../Rails.ts';
 import { type StairKit, stepped } from '../Stairs.ts';
@@ -21,7 +21,7 @@ const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undef
 /** A column of round stones between a foot and a capital, drawn for a shaft `radius` thick and laid as large as the skeleton's; `high`: how high the two are, drawn. */
 export interface Column { as: 'column'; look: Omit<Carved, 'form'>; radius: number; foot: Carved; head: Carved; high: readonly [ foot: number, head: number ]; drum: number; sides?: number }
 /** Something that stands on its own foot: a pinnacle, a cross, a weathercock. As it is drawn it is so high. */
-export interface Finial { as: 'finial'; of: Carved; high: number }
+export interface Finial { as: 'finial'; of: Carved | CoatedTimber; high: number }
 
 export interface EuropeKit {
 	walls: By<Masonry | FrameKit | Cladding>;
@@ -54,7 +54,7 @@ function sorted<T, K>( all: readonly T[], kitOf: ( one: T ) => K | null ): Map<K
 function wallsOf( s: Structure, walls: readonly Wall[], kit: Masonry | FrameKit | Cladding ): void {
 
 	const meet = ( a: Vec, b: Vec ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ) < 0.02;
-	if ( isFrame( kit ) ) { for ( const w of walls ) framedUp( s, w, kit, { last: ! walls.some( ( q ) => meet( q.from, w.to ) ) } ); return; }
+	if ( isFrame( kit ) ) { walls = walls.flatMap( ( w ) => w.about ? straightened( w, 0.77, 3 ).map( ( q ) => ( { ...w, ...q, about: undefined, posts: undefined } as Wall ) ) : [ w ] ); for ( const w of walls ) framedUp( s, w, kit, { last: ! walls.some( ( q ) => meet( q.from, w.to ) ) } ); return; }
 	if ( 'as' in kit ) walled( s, walls, kit );
 	else masoned( s, walls, kit );
 
@@ -64,7 +64,7 @@ function wallsOf( s: Structure, walls: readonly Wall[], kit: Masonry | FrameKit 
 function raised( s: Structure, post: Post, kit: Column | Finial ): void {
 
 	const { foot, head, radius, way = X } = post, high = head[ 1 ] - foot[ 1 ], name = post.of ?? 'post';
-	if ( kit.as === 'finial' ) { s.place( carved( s, name, kit.of, 2 ), foot, way, Y, { size: high / kit.high, older: jog( s, 0.08 ) } ); return; }
+	if ( kit.as === 'finial' ) { s.place( 'size' in kit.of ? timber( s, name, kit.of, 2 ) : carved( s, name, kit.of, 2 ), foot, way, Y, { size: high / kit.high, older: jog( s, 0.08 ) } ); return; }
 	const size = radius / kit.radius, [ low, top ] = kit.high.map( ( v ) => v * size ), room = high - low - top, n = Math.max( 1, Math.round( room / kit.drum ) ), each = room / n, R = Math.round( radius * 1000 ) / 1000, { sides } = kit;
 	s.place( carved( s, `${ name } foot`, kit.foot, 2 ), foot, way, Y, { size, older: jog( s, 0.1 ) } );
 	const ring = sides ? Array.from( { length: sides }, ( _, k ): Point => { const a = ( k + 0.5 ) * 2 * Math.PI / sides; return [ R / Math.cos( Math.PI / sides ) * Math.cos( a ), R / Math.cos( Math.PI / sides ) * Math.sin( a ) ]; } ) : [], long = Math.round( ( each - 0.004 ) * 1000 ) / 1000;

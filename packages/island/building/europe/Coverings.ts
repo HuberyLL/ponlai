@@ -60,6 +60,8 @@ function slopeOf( side: Side ): { long: number; inAt: ( s: number ) => number; u
 }
 /** How far in a side changes its slope: a rafter ends there and another begins. */
 const bendsOf = ( { rise, top }: Side ): number[] => { const lean = rise.slice( 1 ).map( ( b, i ) => ( b[ 1 ] - rise[ i ][ 1 ] ) / ( b[ 0 ] - rise[ i ][ 0 ] ) ); return rise.slice( 1, - 1 ).filter( ( b, i ) => b[ 0 ] < top - 0.2 && Math.abs( Math.atan( lean[ i + 1 ] ) - Math.atan( lean[ i ] ) ) > 0.05 ).map( ( b ) => b[ 0 ] ); };
+/** Whether a side goes on past its gable: where it ends against a wall there is no board. */
+const reaches = ( end: Side[ 'ends' ][ number ] ): boolean => 'over' in end && end.over > 0.02;
 /** The plane that touches a side at a place, `off` over the rafters' bed. */
 function planeOn( side: Side, a: number, d: number, off: number ): Plane {
 
@@ -244,7 +246,7 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 			crested( s, 'hip tile', hip, line, Math.acos( Math.min( 1, cos ) ) / 2 );
 
 		}
-		if ( verge && cover.as !== 'straw' ) for ( const which of [ 0, 1 ] as const ) for ( const line of risesOf( side, which, 'verge', rafter - verge.size[ 1 ] / 2 + 0.03 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'barge board', verge, 3, step( l, 0.02 ) ), long: 3.4, over: 0, beside: ( which ? 1 : - 1 ) * ( - verge.size[ 2 ] / 2 ), loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
+		if ( verge && cover.as !== 'straw' ) for ( const which of [ 0, 1 ] as const ) if ( reaches( side.ends[ which ] ) ) for ( const line of risesOf( side, which, 'verge', rafter - verge.size[ 1 ] / 2 + 0.03 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'barge board', verge, 3, step( l, 0.02 ) ), long: 3.4, over: 0, beside: ( which ? 1 : - 1 ) * ( - verge.size[ 2 ] / 2 ), loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
 		if ( eave ) for ( const line of levelsOn( side, tipOf( side ) + 0.02, rafter - eave.size[ 1 ] / 2 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'eave board', eave, 3, step( l, 0.02 ) ), long: 3, over: 0, loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
 
 	} );
@@ -256,8 +258,8 @@ const LIME = formless( ridge.lime.bed ), CLAY = formless( plain.tile );
 /** What a roof is laid of in medieval Europe, by what it was called. */
 export const COVERS = {
 	plain: { as: 'scales', name: 'plain tile', piece: { tile: CLAY, camber: 0.003 }, courses: [ [ 0.267, 0.163, 0.0125, 0.1 ] ], gap: 0.0032, variants: 18 },
-	stone: { as: 'scales', name: 'stone slate', piece: { stone: riven }, courses: slates.map( ( [ l, w, t ] ) => [ l, w, t, ( 0.88 * l - 0.05 ) / 2 ] as const ), breadths: [ 0.62, 0.8, 0.95, 1.12, 1.3 ], gap: 0.006, variants: 3 },
-	shingle: { as: 'scales', name: 'shingle', piece: { wood: cleft }, courses: [ [ 0.41, 0.104, 0.0125, 0.132 ] ], breadths: [ 0.79, 0.9, 1, 1.1, 1.21 ], gap: 0.005, variants: 6 },
+	stone: { as: 'scales', name: 'stone slate', piece: { stone: { ...riven, surface: 'roofStone' } }, courses: slates.map( ( [ l, w, t ] ) => [ l, w, t, ( 0.88 * l - 0.05 ) / 2 ] as const ), breadths: [ 0.62, 0.8, 0.95, 1.12, 1.3 ], gap: 0.006, variants: 3 },
+	shingle: { as: 'scales', name: 'shingle', piece: { wood: { ...cleft, wood: 'roofOak', end: 'roofOakEnd' } }, courses: [ [ 0.41, 0.104, 0.0125, 0.132 ] ], breadths: [ 0.79, 0.9, 1, 1.1, 1.21 ], gap: 0.005, variants: 6 },
 	hollow: { as: 'hollow', nun: formless( monks.nun ), monk: formless( monks.monk ), fill: LIME, pair: { long: 0.4, shown: 0.295, apart: 0.262, nun: { low: 0.108, high: 0.1245, arc: 2.1 }, monk: { low: 0.096, high: 0.079 }, thick: 0.0125, lifted: 0.036 } },
 	straw: { as: 'straw', of: straw.roof, ridge: straw.ridge, hazel: straw.hazel, band: 0.95 },
 } as const satisfies Readonly<Record<string, RoofKit[ 'cover' ]>>;

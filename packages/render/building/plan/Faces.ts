@@ -15,8 +15,8 @@ const plus = ( a: Vec, b: Vec, k: number, c: Vec = b, l = 0 ): Vec => [ a[ 0 ] +
 const ringOf = ( [ a0, a1, b0, b1 ]: Oblong ) => [ [ a0, b0 ], [ a1, b0 ], [ a1, b1 ], [ a0, b1 ] ] as const;
 
 type Sided = Stretch & { out?: Vec };
-/** A wall in a curve as short straight ones, none of which ends within an opening. */
-function straightened<S extends Sided>( r: S ): Sided[] {
+/** A wall in a curve as short straight ones, none of which ends within an opening. `share`: how long one is at most, a share of the outer face's radius. */
+export function straightened<S extends Sided>( r: S, share = 0.4, most = 0.7 ): Sided[] {
 
 	if ( ! r.about ) return [ r ];
 	const whole = longOf( r ), turn = Math.abs( r.about.turn ), R = whole / turn, full = turn > 6.28, round = ( s: number ) => ( full ? ( s % whole + whole ) % whole : s );
@@ -24,7 +24,7 @@ function straightened<S extends Sided>( r: S ): Sided[] {
 	const asked = ( r.holes ?? [] ).map( ( h ) => { const half = R * Math.asin( Math.min( 0.95, ( h.wide / 2 + 0.03 ) / R ) ); return [ h.at - half, h.at + half ] as const; } ), across = asked.find( ( [ a, b ] ) => full && ( a < 0 || b > whole ) ), start = across ? round( across[ 1 ] + 0.001 ) : 0;
 	const rooms: Array<[ number, number ]> = [];
 	for ( const [ a, b ] of asked.map( ( [ a, b ] ) => [ round( a - start ), round( a - start ) + b - a ] as const ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] ) ) { const last = rooms[ rooms.length - 1 ]; if ( last && a < last[ 1 ] ) last[ 1 ] = Math.max( last[ 1 ], b ); else rooms.push( [ Math.max( 0, a ), Math.min( whole, b ) ] ); }
-	const outer = R + r.thick / 2, step = Math.min( 0.7, Math.max( 0.1, 0.4 * outer ) ) * R / outer, cuts = [ 0 ], to = ( s: number ) => { const from = cuts[ cuts.length - 1 ], n = Math.ceil( ( s - from ) / step - 1e-6 ); if ( s - from < 1e-4 ) return; for ( let k = 1; k <= n; k ++ ) cuts.push( from + ( s - from ) * k / n ); };
+	const outer = R + r.thick / 2, step = Math.min( most, Math.max( 0.1, share * outer ) ) * R / outer, cuts = [ 0 ], to = ( s: number ) => { const from = cuts[ cuts.length - 1 ], n = Math.ceil( ( s - from ) / step - 1e-6 ); if ( s - from < 1e-4 ) return; for ( let k = 1; k <= n; k ++ ) cuts.push( from + ( s - from ) * k / n ); };
 	for ( const [ a, b ] of rooms ) { to( a ); if ( b > cuts[ cuts.length - 1 ] ) cuts.push( b ); }
 	to( whole );
 	const { at: middle } = r.about, away = ( p: Vec ): Vec => { const l = Math.hypot( p[ 0 ] - middle[ 0 ], p[ 2 ] - middle[ 1 ] ); return [ ( p[ 0 ] - middle[ 0 ] ) / l, 0, ( p[ 2 ] - middle[ 1 ] ) / l ]; }, mid = away( alongRun( r, whole / 2 ).at ), hollow = ! full && r.out !== undefined && r.out[ 0 ] * mid[ 0 ] + r.out[ 2 ] * mid[ 2 ] < 0;
@@ -42,7 +42,7 @@ function straightened<S extends Sided>( r: S ): Sided[] {
 export function facesOfWalls( walls: readonly Sided[] ): Face[] {
 
 	const all: Face[] = [];
-	for ( const chain of joined( walls.flatMap( straightened ) ) ) {
+	for ( const chain of joined( walls.flatMap( ( w ) => straightened( w ) ) ) ) {
 
 		const n = chain.length, flat = chain.map( ( r ) => { const l = Math.hypot( r.to[ 0 ] - r.from[ 0 ], r.to[ 2 ] - r.from[ 2 ] ), d: Vec = [ ( r.to[ 0 ] - r.from[ 0 ] ) / l, 0, ( r.to[ 2 ] - r.from[ 2 ] ) / l ]; return { l, d, left: [ d[ 2 ], 0, - d[ 0 ] ] as Vec }; } );
 		const closed = n > 2 && Math.hypot( chain[ n - 1 ].to[ 0 ] - chain[ 0 ].from[ 0 ], chain[ n - 1 ].to[ 2 ] - chain[ 0 ].from[ 2 ] ) < 0.75 * ( chain[ 0 ].thick + chain[ n - 1 ].thick );

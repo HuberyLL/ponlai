@@ -18,7 +18,7 @@ export interface Band {
 	back: number;
 	/** how far the band's face stands in from the wall's */
 	inset?: number;
-	/** after so many blocks along the wall one lies across it */
+	/** after so many blocks along the wall one lies across it, if the wall is as thick as a block is long */
 	across?: number;
 	/** its bricks lie aslant, a corner out: a row of teeth as long as `block` says from one to the next */
 	teeth?: boolean;
@@ -102,7 +102,7 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 		let y = 0, row = 0;
 		for ( const { upto = top, name, block: brick, bed, joint, back, inset: behind = 0, across, teeth, loose, variants = 14, older = 0.18, coat, fits, stones, rough, corners, batter = 0 } of bands ) {
 
-			const [ long, usual, deep ] = brick.size, room = Math.min( upto, top ) - y, flush = behind + ( coat?.thick ?? 0 ), from0 = y;
+			const [ long, usual, deep ] = brick.size, room = Math.min( upto, top ) - y, bonds = Math.min( ...chain.map( ( r ) => r.thick ) ) > 0.9 * long ? across : undefined, flush = behind + ( coat?.thick ?? 0 ), from0 = y;
 			if ( room < 0.5 * usual ) continue;
 			/** how far the face stands in at a height, and how much a block there leans in */
 			const inset = ( v: number ) => batter ? flush - batter * ( 1 - ( v - from0 ) / room ) : flush, lean = batter / room;
@@ -126,7 +126,7 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 			for ( const { y: v, pitch } of beds ) {
 
 				const high = fits || stones ? tidy( pitch - joint ) : usual, n = fits || stones ? { ...brick, size: [ long, high, deep ] as Vec } : brick, mid = v + pitch / 2, arms = turned.find( ( t ) => mid < t.y + t.pitch )?.arms;
-				for ( const { at, along, out, long: l, end, face, plan } of courseOf( chain, v + ( pitch - high ) / 2, row ++, { size: n.size, joint, across, next: lots, corners: arms, cut: stones !== undefined }, inset( mid ) ) ) {
+				for ( const { at, along, out, long: l, end, face, plan } of courseOf( chain, v + ( pitch - high ) / 2, row ++, { size: n.size, joint, across: bonds, next: lots, corners: arms, cut: stones !== undefined }, inset( mid ) ) ) {
 
 					const cut = end ? long : Math.abs( l - long ) < 0.006 ? long : tidy( round( l, 0.01 ) ), whole = cut === long;
 					if ( face ) {
