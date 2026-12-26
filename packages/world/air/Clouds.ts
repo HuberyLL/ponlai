@@ -1,5 +1,6 @@
 // The clouds over a world ( clouds.wgsl ): as the eye sees them, as water mirrors them, and the shadows they throw.
 import { TEXTURE, type ComputePass, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../../render/detail/index.ts';
+import { Sizes } from '../Sizes.ts';
 import frame from '../picture/frame.wgsl?raw';
 import air from './air.wgsl?raw';
 import light from './around.wgsl?raw';
@@ -9,7 +10,7 @@ import puffs from './puffs.wgsl?raw';
 
 const BLOCK = 128, MAP = 512, DOME = 256, SHADE = 512;
 /** the land's shadows of them are made anew once in so many pictures, a strip in each */
-const EVERY = 4;
+const EVERY = 16;
 /** by how much the square they are on moves at once, metres ( overcast.wgsl ) */
 const STRIDE = 200;
 
@@ -24,8 +25,9 @@ export class Clouds {
 	private readonly block: GpuTexture;
 	private readonly gathers: GpuTexture;
 	private readonly again: GpuSampler;
-	private views: GpuTexture[] = [];
-	private drawn = 0;
+	/** two for each size a picture is drawn in; and the last picture's */
+	private readonly views = new Sizes<GpuTexture[]>( ( two ) => { for ( const t of two ) t.destroy(); } );
+	private last: GpuTexture | null = null;
 	private fresh = true;
 	private square = '';
 
@@ -73,15 +75,9 @@ export class Clouds {
 	view( pass: ComputePass, given: { frame: GpuBuffer; smoothly: GpuSampler; around: GpuBuffer; through: GpuTexture; depths: GpuTexture } ): GpuTexture {
 
 		const w = Math.ceil( given.depths.width / 2 ), h = Math.ceil( given.depths.height / 2 );
-		if ( this.views[ 0 ]?.width !== w || this.views[ 0 ].height !== h ) {
-
-			for ( const v of this.views ) v.destroy();
-			this.views = [ 0, 1 ].map( ( k ) => this.kit.texture( `clouds ${ k }`, 'rgba16float', [ w, h ], TEXTURE.SAMPLED | TEXTURE.STORAGE ) );
-
-		}
-		const n = this.drawn ++, now = this.views[ n % 2 ];
-		this.run( pass, 'main', { ...given, last: this.views[ 1 - n % 2 ], clouds: now }, Math.ceil( w / 8 ), Math.ceil( h / 8 ) );
-		return now;
+		const two = this.views.take( w, h, () => [ 0, 1 ].map( ( k ) => this.kit.texture( `clouds ${ k }`, 'rgba16float', [ w, h ], TEXTURE.SAMPLED | TEXTURE.STORAGE ) ) ), now = two[ this.last === two[ 0 ] ? 1 : 0 ];
+		this.run( pass, 'main', { ...given, last: this.last ?? two[ 1 ], clouds: now }, Math.ceil( w / 8 ), Math.ceil( h / 8 ) );
+		return this.last = now;
 
 	}
 

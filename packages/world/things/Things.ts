@@ -8,6 +8,7 @@
 import { BUFFER, Depths, Detail, Picks, PLACE, RASTER, SKIN, skinOf, SKINS, Sorted, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
+import { Sizes } from '../Sizes.ts';
 import type { Read } from '../land/Tiles.ts';
 import frame from '../picture/frame.wgsl?raw';
 import { CELL, ENTRY, LEAST, MOST, ONE } from './format.ts';
@@ -36,6 +37,8 @@ const EYE = { queue: 3e6, picks: 6e5, places: 1.6e6, late: 6e5 }, SUN = { queue:
 
 /** One of the large ones, for whoever draws it from afar. */
 export interface Stands { thing: number; at: Vec; size: number; turn: number; /** metres */ wide: number }
+/** What a picture is drawn into; `own` is null where the card cannot keep what is drawn on the way. */
+interface Target { ids: GpuTexture; depths: Depths; own: Sorted | null }
 /** What stands in one cell, as the detail system takes it, each at its full size. */
 interface Lot { count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; wides: Float32Array; widest: number }
 interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean }
@@ -64,7 +67,9 @@ export class Things {
 	private readonly suns: Picks;
 	readonly weave: GpuSampler;
 	private readonly looks = new Map<string, GpuBuffer>();
-	private target: { ids: GpuTexture; depths: Depths; width: number; height: number; /** null where the card cannot keep what is drawn on the way */ own: Sorted | null } | null = null;
+	private target: Target | null = null;
+	/** one for each size a picture is drawn in */
+	private readonly targets = new Sizes<Target>( ( { ids, depths, own } ) => { ids.destroy(); depths.texture.destroy(); own?.destroy(); } );
 	private square: Sorted | null = null;
 	/** whether triangles are looked at before the card has them */
 	sorts = true;
@@ -280,17 +285,14 @@ export class Things {
 	draw( encoder: Encoder, view: View, depth: GpuTexture, limit: number ): void {
 
 		const { kit, detail } = this, { width, height } = depth;
-		if ( this.target?.width !== width || this.target.height !== height ) {
+		this.target = this.targets.take( width, height, () => {
 
-			this.target?.ids.destroy();
-			this.target?.depths.texture.destroy();
-			this.target?.own?.destroy();
 			const { ids, depth: own } = idTarget( kit, width, height );
 			own.destroy();
-			this.target = { ids, depths: new Depths( kit, width, height ), width, height, own: kit.device.features.has( RASTER ) ? new Sorted( kit, 'eye', width, height, true, LEFT ) : null };
-			this.hiding = null;
+			return { ids, depths: new Depths( kit, width, height ), own: kit.device.features.has( RASTER ) ? new Sorted( kit, 'eye', width, height, true, LEFT ) : null };
 
-		}
+		} );
+		// ( what the last picture hides holds in any size )
 		const { ids, depths } = this.target, own = this.sorts ? this.target.own : null, things = this.near, seen = { planes: planesOf( view.clip ), eye: view.eye, focal: view.focal, limit, near: view.near, sorts: own !== null }, wide = [ 1 / view.wide, 1 / view.half ] as const;
 		const drawing = ( go: 1 | 2 ): void => {
 

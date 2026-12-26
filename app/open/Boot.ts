@@ -247,15 +247,15 @@ async function start(): Promise<void> {
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
 	// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
 	// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
-	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) ), ease = new Ease( LIMIT );
-	world.told.heard = ( { time, full } ) => { ease.hear( time, beat.wanted, full ); beat.hear( time, ease.coarsest ); world.fine = ease.fine; };
 	let ahead = 0, ready = false, most = 1, begun = 0;
+	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) ), ease = new Ease( LIMIT );
+	world.told.heard = ( { time, full } ) => { ease.hear( time, beat.wanted, full, ahead ); beat.hear( time, ease.coarsest ); world.fine = ease.fine; };
 	const loop = ( ms: number ): void => {
 
 		requestAnimationFrame( loop );
 		if ( ! beat.due( ms ) || ahead >= BEHIND ) return;
 		// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
-		const out = Number( query.get( 'out' ) ?? devicePixelRatio ), width = Math.round( innerWidth * out ), height = Math.round( innerHeight * out ), scale = Math.min( 1, Number( query.get( 'scale' ) ?? 1.25 ) / out );
+		const out = Number( query.get( 'out' ) ?? devicePixelRatio ), width = Math.round( innerWidth * out ), height = Math.round( innerHeight * out ), scale = Math.min( 1, Number( query.get( 'scale' ) ?? 1.25 ) / out ) * ease.share;
 		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; }
 		walker.step( ms / 1000, look );
 		world.draw( look, width, height, scale );

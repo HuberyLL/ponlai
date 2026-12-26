@@ -30,6 +30,7 @@ import steady from './picture/steady.wgsl?raw';
 import { Far, STILL } from './things/Far.ts';
 import { SQUARES, Squares } from './light/Squares.ts';
 import { SUNS, type Things } from './things/Things.ts';
+import { Sizes } from './Sizes.ts';
 import { Told } from './Told.ts';
 import seas from './water/sea.wgsl?raw';
 import { type Tides, Water } from './water/Water.ts';
@@ -52,7 +53,11 @@ export interface Sight { eye: Vec; turn: number; lift: number; angle: number; ho
 /** The world seen from above, MAP by MAP places: how high each lies, and how open, wooded, wet and level it is. */
 export interface FromAbove { height: Float32Array; above: Uint8Array; /** how the swell reaches the coast ( tools/world/tides.mjs ); null where there is no sea */ tides: Tides | null; rivers: Float32Array }
 
-interface Targets { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; wetted: GpuTexture; steady: GpuTexture[]; hollows: GpuTexture[]; shown: GpuTexture; glares: GpuTexture[]; less: GpuTexture[] }
+/** What one picture is drawn into, as large as it is drawn; and what is gathered from many, as large as it is shown. */
+interface Drawn { width: number; height: number; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; depth: GpuTexture; front: GpuTexture; faces: GpuTexture; lit: GpuTexture; wetted: GpuTexture; hollows: GpuTexture[] }
+interface Whole { width: number; height: number; steady: GpuTexture[]; shown: GpuTexture; glares: GpuTexture[]; less: GpuTexture[] }
+
+const free = ( of: object ): void => { for ( const t of Object.values( of ).flat() ) if ( typeof t === 'object' && t ) ( t as GpuTexture ).destroy(); };
 
 /** Where the sun stands at an hour: it rises in the east, x, passes the south, z, and goes far down at night. */
 export function sunAt( hour: number ): Vec {
@@ -90,7 +95,10 @@ export class OpenWorld {
 	readonly told: Told;
 	private readonly surfaces: Surfaces;
 	private readonly squares = new Squares( SUNS );
-	private targets: Targets | null = null;
+	private whole: Whole | null = null;
+	private readonly drawns = new Sizes<Drawn>( free );
+	/** the last picture's hollows, in whatever size that was */
+	private hollowed: GpuTexture | null = null;
 	private count = 0;
 	private last: { still: Matrix; shift: [ number, number ]; time: number } | null = null;
 
@@ -132,21 +140,28 @@ export class OpenWorld {
 
 	}
 
-	/** `width`, `height`: what is drawn; `whole`: the finished picture. */
-	private sized( width: number, height: number, whole: readonly [ number, number ] ): Targets {
+	/** `width`, `height`: what is drawn; `wide`, `high`: the finished picture. The size that is drawn may be another in each picture: what is gathered stays. */
+	private sized( width: number, height: number, wide: number, high: number ): Drawn & Whole {
 
-		if ( this.targets?.width === width && this.targets.height === height && this.targets.shown.width === whole[ 0 ] && this.targets.shown.height === whole[ 1 ] ) return this.targets;
-		if ( this.targets ) for ( const t of Object.values( this.targets ).flat() ) if ( typeof t === 'object' ) ( t as GpuTexture ).destroy();
-		const { kit } = this, own = TEXTURE.SAMPLED | TEXTURE.STORAGE, texture = ( name: string, format: string, k = 1, usage: number = own, [ w, h ]: readonly [ number, number ] = [ width, height ] ): GpuTexture => kit.texture( name, format, [ Math.max( 1, Math.ceil( w / k ) ), Math.max( 1, Math.ceil( h / k ) ) ], usage );
-		const steps = [ 2, 4, 8, 16, 32, 64, 128 ];
-		this.last = null;
-		this.targets = {
-			width, height, colours: texture( 'colours', 'rgba8unorm', 1, own | TEXTURE.TARGET ), facing: texture( 'facing', 'rgba16float', 1, own | TEXTURE.TARGET ), moves: texture( 'moves', 'rgba16float', 1, own | TEXTURE.TARGET ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
-			front: texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), faces: texture( 'faces', 'rgba16float', 1, own | TEXTURE.TARGET ), wetted: texture( 'wetted', 'rgba16float' ),
-			lit: texture( 'lit', 'rgba16float', 1, own | TEXTURE.TARGET ), steady: [ 0, 1 ].map( ( k ) => texture( `steady ${ k }`, 'rgba16float', 1, own, whole ) ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ),
-			shown: texture( 'shown', 'rgba8unorm', 1, own | TEXTURE.COPY_SRC, whole ), less: steps.map( ( k ) => texture( `less ${ k }`, 'rgba16float', k, own, whole ) ), glares: steps.slice( 0, - 1 ).map( ( k ) => texture( `glare ${ k }`, 'rgba16float', k, own, whole ) ),
-		};
-		return this.targets;
+		const { kit } = this, own = TEXTURE.SAMPLED | TEXTURE.STORAGE, texture = ( name: string, format: string, k = 1, usage: number = own, w = width, h = height ): GpuTexture => kit.texture( name, format, [ Math.max( 1, Math.ceil( w / k ) ), Math.max( 1, Math.ceil( h / k ) ) ], usage );
+		if ( this.whole?.width !== wide || this.whole.height !== high ) {
+
+			this.drawns.clear();
+			if ( this.whole ) free( this.whole );
+			this.hollowed = null;
+			const steps = [ 2, 4, 8, 16, 32, 64, 128 ], large = ( name: string, format: string, k = 1, usage = own ): GpuTexture => texture( name, format, k, usage, wide, high );
+			this.last = null;
+			this.whole = {
+				width: wide, height: high, steady: [ 0, 1 ].map( ( k ) => large( `steady ${ k }`, 'rgba16float' ) ), shown: large( 'shown', 'rgba8unorm', 1, own | TEXTURE.COPY_SRC ),
+				less: steps.map( ( k ) => large( `less ${ k }`, 'rgba16float', k ) ), glares: steps.slice( 0, - 1 ).map( ( k ) => large( `glare ${ k }`, 'rgba16float', k ) ),
+			};
+
+		}
+		const target = own | TEXTURE.TARGET, drawn = this.drawns.take( width, height, () => ( {
+			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
+			front: texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float' ), lit: texture( 'lit', 'rgba16float', 1, target ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ),
+		} ) );
+		return { ...this.whole, ...drawn };
 
 	}
 
@@ -162,7 +177,7 @@ export class OpenWorld {
 	/** One picture of this size, drawn at `scale` of it and gathered to the whole from one to the next. It is left in what `shown` gives. */
 	draw( look: Sight, wide: number, high: number, scale = 1 ): { quads: number } {
 
-		const { kit, air, clouds, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, [ wide, high ] ), n = this.count ++, sun = sunAt( look.hour ), turns = Math.max( 16, Math.ceil( 12 / scale ** 2 ) ), shift: [ number, number ] = [ halton( n % turns + 1, 2 ) - 0.5, halton( n % turns + 1, 3 ) - 0.5 ].map( ( v, i ) => v / [ width, height ][ i ] ) as [ number, number ];
+		const { kit, air, clouds, frame: uniform, smoothly } = this, width = Math.round( wide * scale ), height = Math.round( high * scale ), t = this.sized( width, height, wide, high ), n = this.count ++, sun = sunAt( look.hour ), turns = Math.max( 16, Math.ceil( 12 / scale ** 2 ) ), shift: [ number, number ] = [ halton( n % turns + 1, 2 ) - 0.5, halton( n % turns + 1, 3 ) - 0.5 ].map( ( v, i ) => v / [ width, height ][ i ] ) as [ number, number ];
 		const view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift ), still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height ), last = this.last;
 		this.tiles.choose( look.eye, view.focal, 1.1, planesOf( still.clip ) );
 		this.things.gather( look.eye, view.focal );
@@ -244,14 +259,15 @@ export class OpenWorld {
 				return got;
 
 			}, run = ( name: string, code: string, bindings: Parameters<ReturnType<Kit[ 'compute' ]>[ 'run' ]>[ 1 ], x: number, y: number, z = 1, entry = 'main' ): void => within( name, ( pass ) => kit.compute( name, code, entry ).run( pass, { frame: uniform, smoothly, sunMaps: this.sunMaps, against: this.against, overcast: clouds.shade, dome: clouds.dome, ...bindings }, x, y, z ) );
-			const [ was, now ] = n % 2 ? [ 1, 0 ] : [ 0, 1 ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const;
+			const [ was, now ] = n % 2 ? [ 1, 0 ] : [ 0, 1 ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const, hollows = t.hollows[ now ] === this.hollowed ? t.hollows[ was ] : t.hollows[ now ];
 			const heavens = { frame: uniform, smoothly, around: air.around, through: air.through, sky: air.sky, depths: t.front };
 			within( 'clouds cover', ( pass ) => clouds.cover( pass, heavens, look.eye ) );
 			run( 'fog fill', frame + airy + overcast + shadows + fog, { through: air.through, last: this.fog[ was ], around: clouds.around, cells: this.fog[ now ], many: air.through, maps: this.maps, grounds: water.lies.grounds }, 40, 23, 24, 'fill' );
 			run( 'fog gather', frame + airy + overcast + shadows + fog, { through: air.through, last: this.fog[ now ], around: clouds.around, cells: this.fog[ 2 ], many: air.through }, 20, 12, 1, 'gather' );
-			run( 'hollow', frame + hollow, { depths: t.depth, facing: t.facing, last: t.hollows[ was ], hollows: t.hollows[ now ] }, ...half );
+			run( 'hollow', frame + hollow, { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows }, ...half );
+			this.hollowed = hollows;
 			const seen = within( 'clouds', ( pass ) => clouds.view( pass, heavens ) );
-			run( 'light', frame + airy + overcast + skies + shadows + seas + WGSL.spread + light, { ...water.lies, clouds: seen, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, through: air.through, sky: air.sky, around: clouds.around, lit: t.lit, hollows: t.hollows[ now ], fog: this.fog[ 2 ], maps: this.maps }, ...whole );
+			run( 'light', frame + airy + overcast + skies + shadows + seas + WGSL.spread + light, { ...water.lies, clouds: seen, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, through: air.through, sky: air.sky, around: clouds.around, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps }, ...whole );
 			run( 'water', frame + airy + overcast + skies + shadows + wet, { lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, sky: air.sky, around: clouds.around, wetted: t.wetted, fog: this.fog[ 2 ] }, ...whole );
 			run( 'steady', frame + steady, { lit: t.wetted, depths: t.front, moves: t.moves, last: t.steady[ was ], steady: t.steady[ now ] }, Math.ceil( wide / 8 ), Math.ceil( high / 8 ) );
 			// ( only the way up adds two pictures: the way down is given one it does not read )
@@ -286,8 +302,8 @@ export class OpenWorld {
 	/** The finished picture. */
 	get shown(): GpuTexture {
 
-		if ( ! this.targets ) throw new Error( 'world: nothing has been drawn' );
-		return this.targets.shown;
+		if ( ! this.whole ) throw new Error( 'world: nothing has been drawn' );
+		return this.whole.shown;
 
 	}
 

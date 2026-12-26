@@ -152,7 +152,7 @@ override ONE_IN = 4u;       // of each row and each column of the small square, 
 }
 
 /** How much sun is left under the clouds, over a wide square round the eye. */
-override STRIPS = 4u;       // in so many pictures all of it is made anew, some rows in each
+override STRIPS = 16u;       // in so many pictures all of it is made anew, some rows in each
 @compute @workgroup_size( 8, 8 ) fn shade( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let size = vec2f( textureDimensions( clouds ) );
