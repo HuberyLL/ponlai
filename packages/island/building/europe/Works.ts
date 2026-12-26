@@ -12,13 +12,14 @@ import { BATTLED, across, arched, chimney, cruckHouse, gabledHouse, opens, pitch
 import { EUROPE_LISTS } from './Lists.ts';
 import { EUROPE_METALS } from './Metals.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
+import { EUROPE_ROUGH } from './Rough.ts';
 import { EUROPE_STONES } from './Stones.ts';
 import { cobbled } from './Streets.ts';
 import { EUROPE_WALLS } from './Walls.ts';
 import { EUROPE_WOODS } from './Woods.ts';
 
 /** The lists with the materials of every trade. ( where two trades say another thing of a stone or a wood, the mason and the carpenter have the last word ) */
-export const EUROPE_WORKS = { materials: { ...EUROPE_GLASS.materials, ...EUROPE_BRICKS.materials, ...EUROPE_ROOFS.materials, ...EUROPE_METALS.materials, ...EUROPE_WALLS.materials, ...EUROPE_STONES.materials, ...EUROPE_WOODS.materials }, ...EUROPE_LISTS };
+export const EUROPE_WORKS = { materials: { ...EUROPE_GLASS.materials, ...EUROPE_BRICKS.materials, ...EUROPE_ROOFS.materials, ...EUROPE_ROUGH.materials, ...EUROPE_METALS.materials, ...EUROPE_WALLS.materials, ...EUROPE_STONES.materials, ...EUROPE_WOODS.materials }, ...EUROPE_LISTS };
 type Lists = typeof EUROPE_LISTS;
 
 const piece = ( build: Build, numbers: typeof EUROPE_WORKS, seed: number, list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 2.6, age = 0.45, damp = 0.08 }: { turn?: number } & Partial<Bearing> = {} ): void => housed( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as EuropeKit );
@@ -35,14 +36,14 @@ const jettied = ( wide: number, deep: number, out = 0.42 ): Skeleton => carried(
 const hall = ( as: 'crown' | 'king' | 'hammer' | 'scissor', wide = 5.4, bay = 2.6 ): Skeleton => carried( { on: box( 2 * bay, wide ), of: [ null, null, 'wall', 'wall' ], thick: 0.35, storeys: [ { high: 2.6 } ], roof: pitched( { as: 'gables', over: 0.05 }, 48, 0.3, { purlins: [ 1.3 ], truss: { as, at: [ 0.5, bay, 2 * bay - 0.3 ], down: 2.6 } } ) } );
 /** One wall with one thing in it. */
 const walled = ( wide: number, high: number, thick: number, one: readonly Opens[], more: Partial<Parameters<typeof carried>[ 0 ]> = {} ): Skeleton => carried( { on: box( wide, thick ), of: [ 'wall', null, null, null ], thick, storeys: [ { high, opens: [ one ] } ], ...more } );
-/** A walk on columns along a court: arches, a vault over it, the wall behind. */
+/** A walk along a court: arches on pairs of thin columns that stand on a low wall, a vault over it, the wall behind. */
 const walk = ( n: number, bay: number, deep = 2.6 ): Skeleton => {
 
-	const long = n * bay, spring = 1.75, x = ( k: number ) => ( k - n / 2 ) * bay;
-	return together( arcade( [ - long / 2, 0, 0 ], [ long / 2, 0, 0 ], { n, spring, head: 3.9, thick: 0.5, between: 0.42, post: 0.13, deep: 2, arch: 'pointed', rise: 0.62 } ), bones( {
+	const long = n * bay, low = 0.55, spring = 1.95, x = ( k: number ) => ( k - n / 2 ) * bay;
+	return together( carried( { on: box( long + 0.5, 0.5 ), of: [ 'low', 'low', null, 'low' ], thick: 0.5, storeys: [ { high: low } ] } ), arcade( [ - long / 2, low, 0 ], [ long / 2, low, 0 ], { n, spring: spring - low, head: 3.9 - low, thick: 0.5, between: 0.42, post: 0.09, deep: 2, arch: 'pointed', rise: 0.62, posts: 'colonnette' } ), bones( {
 		vaults: Array.from( { length: n }, ( _, k ) => ( { as: 'groin' as const, corners: [ [ x( k ), - 0.25 ], [ x( k + 1 ), - 0.25 ], [ x( k + 1 ), - deep ], [ x( k ), - deep ] ] as Array<[ number, number ]>, spring, rise: 1.35, thick: 0.14, arch: 'pointed' as const } ) ),
 		walls: [ { as: 'wall', of: 'wall', from: [ - long / 2, 0, - deep - 0.25 ], to: [ long / 2, 0, - deep - 0.25 ], thick: 0.5, out: [ 0, 0, 1 ], head: [ [ 0, 3.9 ], [ long, 3.9 ] ] } ],
-		floors: [ { as: 'floor', of: 'paved', corners: [ [ - long / 2, 0.25 ], [ long / 2, 0.25 ], [ long / 2, - deep ], [ - long / 2, - deep ] ], holes: [], top: 0, thick: 0.12, way: [ 1, 0, 0 ] } ],
+		floors: [ { as: 'floor', of: 'paved', corners: [ [ - long / 2, - 0.1 ], [ long / 2, - 0.1 ], [ long / 2, - deep ], [ - long / 2, - deep ] ], holes: [], top: 0, thick: 0.12, way: [ 1, 0, 0 ] } ],
 	} ) );
 
 };
@@ -88,6 +89,7 @@ export const EUROPE_WORK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_W
 	castlegate: ( build, numbers, seed ) => piece( build, numbers, seed, 'castle', () => walled( 4.6, 4.6, 1, [ arched( 'gate', 2.3, 2.5, 0, 2.1, 'pointed', 1.5, { ring: 0.42 } ) ], { head: { ...BATTLED, high: 1.5, sill: 0.8, merlon: 1.1, gap: 0.6 } } ) ),
 	townhousewindow: ( build, numbers, seed ) => piece( build, numbers, seed, 'hansa', () => walled( 3.4, 3.6, 0.5, [ arched( 'archwindow', 1.7, 1.7, 0.8, 1.2, 'arc', 0.6, { ring: 0.28, lights: 3 } ) ] ) ),
 	shopfront: ( build, numbers, seed ) => piece( build, numbers, seed, 'german', () => carried( { on: box( 3.8, 0.24 ), of: [ 'wall', null, null, null ], thick: 0.22, storeys: [ { high: 2.7, opens: [ [ opens( 'stall', 1.25, 1.7, 0.8, 1.35 ), opens( 'housedoor', 3.05, 0.95, 0, 1.95 ) ] ] }, { high: 2.1, floor: 0.26, out: [ 0.3, 0, 0, 0 ], of: [ 'upper', null, null, null ], opens: [ [ opens( 'shuttered', [ 1.05, 2.85 ], 0.8, 0.75, 1 ) ] ] } ] } ) ),
+	shopfrontturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => walled( 5.4, 3.5, 0.5, [ arched( 'market', 1.45, 1.75, 0.85, 0.75, 'basket', 0.62, { ring: 0.24 } ), arched( 'market', 4.35, 1.3, 0.85, 0.75, 'basket', 0.5, { ring: 0.24 } ), arched( 'door', 2.98, 0.9, 0, 1.6, 'basket', 0.32, { ring: 0.2 } ) ] ), { turn: - 14 * RAD, damp: 0.35 } ),
 	// ---- walks, bridges, galleries
 	cloisterwalk: ( build, numbers, seed ) => piece( build, numbers, seed, 'abbey', () => walk( 2, 1.9 ) ),
 	cloisterwalkturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'tuscan', () => walk( 3, 1.6, 2.2 ), { turn: 24 * RAD } ),

@@ -44,9 +44,15 @@ import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
 import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
+import { ROME_FLOORS, ROME_FLOOR_SAMPLES } from './rome/Floors.ts';
+import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
+import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
+import { ROME_WALLS, ROME_WALL_SAMPLES } from './rome/Walls.ts';
+import { ROME_WHOLE_SAMPLES, ROME_WORKS } from './rome/Wholes.ts';
 import { JAPAN } from './japan/Lists.ts';
 import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
 import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
+import { EUROPE_FOLK_SAMPLES } from './europe/Folk.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -161,6 +167,7 @@ export const TABLES = {
 	europeGlass: { numbers: EUROPE_GLASS, samples: EUROPE_GLASS_SAMPLES },
 	europeWorks: { numbers: EUROPE_WORKS, samples: EUROPE_WORK_SAMPLES },
 	desertWorks: { numbers: DESERT_WORKS, samples: DESERT_WORK_SAMPLES },
+	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
 	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES },
@@ -173,4 +180,9 @@ export const TABLES = {
 	cityFronts: { numbers: CITY_FRONTS, samples: CITY_FRONT_SAMPLES },
 	cityStairs: { numbers: CITY_STAIRS, samples: CITY_STAIR_SAMPLES },
 	cityBuildings: { numbers: CITY_BUILDINGS, samples: CITY_BUILDING_SAMPLES },
+	romeStones: { numbers: ROME_STONES, samples: ROME_STONE_SAMPLES },
+	romeWalls: { numbers: ROME_WALLS, samples: ROME_WALL_SAMPLES },
+	romeRoofs: { numbers: ROME_ROOFS, samples: ROME_ROOF_SAMPLES },
+	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
+	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
 } as const;

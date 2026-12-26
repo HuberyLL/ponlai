@@ -131,7 +131,7 @@ function judged( of, mesh ) {
 const growers = new Map(), shapes = folder( built ).filter( ( f ) => ! basename( f ).startsWith( 'Build' ) );
 function growerOf( grow ) {
 
-	const text = String( grow ), names = [ ...new Set( text.match( /\b(?:grow|lay|weave|hang)[A-Z]\w*(?=\()/g ) ) ].sort(), key = names.join();
+	const text = String( grow ), names = [ ...new Set( text.match( /\b(?:grow|lay|weave|hang|tie)[A-Z]\w*(?=\()/g ) ) ].sort(), key = names.join();
 	if ( ! growers.has( key ) ) {
 
 		const files = new Set( names.map( ( name ) => shapes.find( ( f ) => new RegExp( `^export function ${ name }\\(`, 'm' ).test( read( f ) ) ) ) );

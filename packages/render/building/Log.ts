@@ -30,6 +30,8 @@ export interface Cut {
 	broken: number;
 	/** hollowed for a log that lies across it: that one's radius, and how deep it lies in, metres. It runs square to the log's upper side */
 	saddle?: { radius: number; deep: number };
+	/** hewn to a point: how long it is, metres, from how many sides, and how thick its tip was left, a share of the radius */
+	point?: { long: number; sides: number; tip: number };
 }
 
 /** A place where something hard lay against the log and pressed it in: a rope, mostly. How broad the mark is, how deep, metres, and how dark the dirt in it, 0 to 1. */
@@ -120,6 +122,9 @@ export function shapeLog( log: Log, seed: number ): Shaped {
 	const { skin } = log, cover = ( q: number, s: number, wide: number, long: number, o: number ) => round( q, s, thick / wide, long, o );
 	const barked = ( q: number, s: number ) => skin.share > 0 ? 1.7 * cover( q, s, skin.wide, skin.long, 110 ) + 0.34 * cover( q, s, 0.0045, 0.07, 130 ) + 0.1 * cover( q, s, 0.009, 0.02, 150 ) - 0.55 + 1.1 * skin.share : - 1;
 
+	// (each side of a point is one plane the axe left, no two of them alike)
+	const points = log.ends.map( ( { point }, e ) => point && { ...point, of: Array.from( { length: point.sides }, ( _, k ) => ( { a: ROUND * ( k + 0.35 * noise3( own + 7 * k, e, 1.3 ) ) / point.sides, long: point.long * ( 1 + 0.3 * noise3( own + 5 * k, e, 8.1 ) ) } ) ) } );
+
 	/** What there is at an angle and a place, but for the cracks: how far the wood lies from the line, its age against the log's, its warmth, how dark a seam it lies in, and the grain's angle. */
 	const at = ( a: number, s: number, knotsNear: readonly Knot[], flatsNear: readonly Flat[], out: number[] ) => {
 
@@ -157,6 +162,13 @@ export function shapeLog( log: Log, seed: number ): Shaped {
 				r = level;
 
 			}
+
+		}
+		for ( const e of [ 0, 1 ] as const ) {
+
+			const point = points[ e ], away = e ? length - s : s;
+			if ( ! point || away > 1.4 * point.long ) continue;
+			for ( const side of point.of ) { const c = Math.cos( a - side.a ), level = R * mix( point.tip, 1, away / side.long ) / c + 0.0012 * noise3( s * 26, 5 * a, own ); if ( c > 0.1 && level < r ) { cut = Math.max( cut, Math.min( 1, ( r - level ) / 0.0012 ) ); r = level; } }
 
 		}
 		// (the ridges of the grain: narrow crests and wide hollows, washed out in stretches; a blade's flat place cut them off)
@@ -242,7 +254,7 @@ export function shapeLog( log: Log, seed: number ): Shaped {
 				}
 				const a = angleOf( j ) + winds * s, k = i * m + j;
 				at( a, s, near.knots, near.flats, it );
-				const o = axisAt( axis, s / length ), side = cross( o.t, o.n ), dent = pressed( s, a, it[ 0 ] ), r = it[ 0 ] - sunk[ j % sides ] - dent[ 0 ];
+				const o = axisAt( axis, s / length ), side = cross( o.t, o.n ), dent = pressed( s, a, it[ 0 ] ), r = Math.max( 0.55 * it[ 0 ], it[ 0 ] - sunk[ j % sides ] - dent[ 0 ] );
 				points[ k ] = along( along( o.p, o.n, r * Math.cos( a ) ), side, r * Math.sin( a ) );
 				for ( let c = 1; c < 5; c ++ ) data[ k * 5 + c ] = it[ c ];
 				data[ k * 5 + 3 ] = Math.max( it[ 3 ], into[ j % sides ], 0.5 * dent[ 1 ] );
