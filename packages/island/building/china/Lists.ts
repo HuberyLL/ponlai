@@ -68,9 +68,18 @@ const RAMMED: Masonry = { ...courtyard, bands: [ { ...FIELD_BAND, upto: 0.9, bat
 const CITY: Masonry = { ...CAPS.city, bands: [ { ...CAPS.city.bands[ 0 ], batter: 0.35 } ] }, PAVED: Set = { as: 'set', name: 'terrace brick', block: { ...BRICKS.city, size: [ 0.42, 0.21, 0.1 ] }, thick: 0.1, back: 0.004, joint: [ 0.006, 0.006 ], shift: 0.5, loose: [ 0.001, 0.0015, 0.004 ], variants: 12, older: 0.2 };
 /** Square bricks rubbed to fit, on the face of a screen. */
 const FIELD: Masonry = { ...plain, bands: [ { ...fitted, name: 'square brick', block: { ...BRICKS.fitted, size: [ 0.3, 0.3, 0.06 ] }, joint: 0.002 } ] };
+const { batter: _batter, ...upright } = CITY.bands[ 0 ], EAVE: Band = { ...upright, name: 'eave course', block: { ...BRICKS.city, size: [ 0.36, 0.069, 0.19 ] }, joint: 0.005 };
+/** Granite cut to one height, and an arch of long wedges; a barrel of the same, and the slabs of a road. */
+const ASHLAR: Block = { ...STONES.step, size: [ 0.95, 0.34, 0.3 ] }, BRIDGE: Masonry = { ...plain, lintel: ASHLAR, voussoir: { ...ASHLAR, size: [ 0.6, 0.42, 0.5 ] }, wedges: { joint: 0.006, deep: 0.5, variants: 3 }, bands: [ { ...footing, name: 'bridge stone', block: ASHLAR, upto: undefined, fits: true, variants: 10 } ] };
+const STONE_BARREL: VaultKit = { stone: { ...ASHLAR, size: [ 0.95, 0.4, 0.3 ] }, bed: BRICKS.cityBed, joint: 0.008, back: 0.008, loose: [ 0.002, 0.003, 0.003 ] }, ROAD: VaultKit = { ...STONE_BARREL, stone: { ...STONES.step, size: [ 1.1, 0.42, 0.11 ] }, joint: 0.01, loose: [ 0.004, 0.003, 0.004 ] };
+/** Twigs cut to one length and laid with their ends out, painted a dark red; what is under a flat roof of beaten earth. */
+const TWIGS: Block = { ...COMMON.mudBrick, straw: undefined, size: [ 0.42, 0.1, 0.24 ], face: { ...COMMON.mudBrick.face, grain: { length: 0.012, high: 0.006, fall: 0.5, least: 0.003 } }, skin: { ...COMMON.mudBrick.skin, beds: [ [ 0.075, 0.021, 0.014 ], [ 0.058, 0.016, 0.011 ], [ 0.092, 0.028, 0.018 ] ] } } as Block;
+const BEATEN: Spread = { ...limed( { ...WALLS.white.skin, beds: LIFT.skin.beds } ), name: 'beaten earth', thick: 0.03 };
+const BRUSH: Masonry = { ...plain, bands: [ { name: 'brushwood', block: TWIGS, bed: { ...COMMON.mortar, skin: TWIGS.skin }, joint: 0.002, back: 0.003, loose: [ 0.004, 0.004, 0.004 ], variants: 8, older: 0.2, upto: 0.62 }, { ...brick, name: 'white course', inset: - 0.05, coat: { ...WALLS.white, thick: 0.012 } } ] };
 const EARTHEN: Masonry = { ...plain, bands: [ washed( brick, { ...WALLS.daub, layers: WALLS.daub.layers } ) ] };
 const NAMED: NonNullable<HouseKit[ 'named' ]> = {
-	base: { walls: CITY, floor: { cover: PAVED } }, rammed: { walls: RAMMED }, face: { walls: plain }, cave: { walls: EARTHEN }, screen: { walls: { ...courtyard, bands: [ { ...fitted, upto: undefined } ] } }, field: { walls: FIELD },
+	base: { walls: CITY, floor: { cover: PAVED } }, rammed: { walls: RAMMED }, face: { walls: plain }, pagoda: { walls: { ...CITY, bands: [ upright ] } }, eave: { walls: { ...CITY, bands: [ EAVE ] } }, teeth: { walls: { ...CITY, bands: [ { ...EAVE, name: 'tooth', teeth: true, block: { ...EAVE.block, size: [ 0.27, 0.069, 0.19 ] } } ] } },
+	bridge: { walls: BRIDGE, vault: STONE_BARREL }, road: { vault: ROAD }, crown: { walls: BRUSH, floor: { cover: BEATEN } }, border: { walls: { as: 'skins', front: limed( { ...WALLS.white.skin, beds: [ [ 0.022, 0.02, 0.019 ], [ 0.017, 0.016, 0.015 ], [ 0.03, 0.027, 0.024 ] ] } ), thick: 0.06 } }, cave: { walls: EARTHEN }, screen: { walls: { ...courtyard, bands: [ { ...fitted, upto: undefined } ] } }, field: { walls: FIELD },
 };
 const WALLED = { teeth: { masonry: CAPS.city, cap: CAPS.tooth }, vault: BARREL, named: NAMED };
 

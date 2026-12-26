@@ -170,7 +170,7 @@ function ringsAt( chain: readonly Stretch[], y: number, inset: number, tall = 0 
 		const half = ( h: Hole ) => openAt( h, y ) || ( h.arch && tall && ( y > h.head ? openAt( h, y - tall ) : h.round && openAt( h, y + tall ) ) ? 1e-4 : 0 );
 		const cuts = ( r.holes ?? [] ).map( ( h ) => ( { h, a: h.at - half( h ), b: h.at + half( h ) } ) ).filter( ( { a, b } ) => b > a ).map( ( { h, a, b } ) => ( { h, a: a - inset, b: b + inset } ) ).sort( ( p, q ) => p.a - q.a ), out: Array<{ i: number; a: End | null; b: End | null }> = [];
 		let from: End | null = i > 0 || closed ? null : { s: inset, e: 1 };
-		for ( const { h, a, b } of cuts ) { out.push( { i, a: from, b: { s: a, hole: h, e: - 1 } } ); from = { s: b, hole: h, e: 1 }; }
+		for ( const { h, a, b } of cuts ) { out.push( { i, a: from, b: { s: a, hole: h, e: - 1 } } ); if ( ! from || b > from.s ) from = { s: b, hole: h, e: 1 }; }
 		out.push( { i, a: from, b: i < n - 1 || closed ? null : { s: longs[ i ] - inset, e: - 1 } } );
 		// (an opening may go beyond the end of a wall: half an arch that leans on another)
 		return out.filter( ( { a, b } ) => ! a || ! b || b.s > a.s );

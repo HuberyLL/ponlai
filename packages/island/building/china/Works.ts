@@ -3,7 +3,7 @@
 //
 // All of them are walls with arches in them, barrels behind the arches, and something laid on the top. A hall can
 // stand on any of them.
-import { type Corner, type Roof, type Skeleton, type Vec, type Wall, bones, moved, rectangle, ringOf, roundRun, saddled, terraced, together, widened } from '../../../render/building.ts';
+import { type Bay, type Corner, type Hole, type Roof, type Skeleton, type Vec, type Wall, bones, moved, rectangle, ringOf, roundRun, saddled, terraced, together, widened } from '../../../render/building.ts';
 import { LAID, smallHouse } from './Frames.ts';
 import { railAt } from './Gates.ts';
 
@@ -57,6 +57,61 @@ export function bridge( spans: readonly number[], { wide = 3.2, flat = 0.9, crow
 	out.grounds.push( { corners: rectangle( crown, wide - 0.05 ), foot: top - 0.16, high: 0.16 } );
 	const z = wide / 2 - THICK;
 	spans.forEach( ( span, i ) => out.vaults.push( { of: 'base', as: 'barrel', corners: [ [ at[ i ] - span / 2, z ], [ at[ i ] - span / 2, - z ], [ at[ i ] + span / 2, - z ], [ at[ i ] + span / 2, z ] ], spring: SPRING, rise: span / 2 * flat, thick: RING } ) );
+	return out;
+
+}
+
+/** What a wall opens to in its whole thickness, and what closes it. */
+export interface Opened extends Hole { fill?: Bay[ 'fill' ]; sill?: number }
+/** A wall with these openings, a door or a window in each that has one: in the middle of the wall, or behind it where an arch closes it over. */
+export function opened( wall: Wall, all: readonly Opened[] ): Pick<Skeleton, 'walls' | 'bays'> {
+
+	const { from, to, out, thick } = wall, l = Math.hypot( to[ 0 ] - from[ 0 ], to[ 2 ] - from[ 2 ] ), d: Vec = [ ( to[ 0 ] - from[ 0 ] ) / l, 0, ( to[ 2 ] - from[ 2 ] ) / l ], right = d[ 0 ] * out[ 2 ] - d[ 2 ] * out[ 0 ] > 0 ? 1 : - 1;
+	return {
+		walls: [ { ...wall, holes: [ ...wall.holes ?? [], ...all.map( ( { fill: _fill, sill: _sill, ...hole } ) => hole ) ] } ],
+		bays: all.flatMap( ( { at, wide, foot, head, rise = 0, fill, sill = 0 } ): Bay[] => {
+
+			if ( ! fill ) return [];
+			const back = rise ? - thick / 2 - 0.06 : 0, half = wide / 2 + ( rise ? 0.07 : 0 ), put = ( e: number ): Vec => [ from[ 0 ] + d[ 0 ] * ( at + e * right * half ) + out[ 0 ] * back, from[ 1 ] + foot, from[ 2 ] + d[ 2 ] * ( at + e * right * half ) + out[ 2 ] * back ];
+			return [ { fill, from: put( - 1 ), to: put( 1 ), high: head - foot + rise + ( rise ? 0.06 : 0 ), out, post: 0.06, sill } ];
+
+		} ),
+	};
+
+}
+
+/** A bridge whose road goes over it in one shallow curve, on so many arches. `flat`: how high each is, a share of half its width; `shoulders`: so many small arches stand on the great one's back on either side, so that high water goes through them. */
+export function roadBridge( spans: readonly number[], { wide = 6, flat = 0.4, over = 0.45, pier = 1.2, beyond = 5, low = 0.35, shoulders = 0, rail = 1.05 }: { wide?: number; flat?: number; over?: number; pier?: number; beyond?: number; low?: number; shoulders?: number; rail?: number } = {} ): Skeleton {
+
+	const THICK = 0.5, SPRING = 0.4, ring = 0.36 + 0.018 * Math.max( ...spans ), length = sum( spans ) + pier * ( spans.length - 1 ), half = length / 2 + beyond, out = bones(), arches: Array<{ x: number; wide: number; spring: number; rise: number; ring: number }> = [];
+	let x = - length / 2;
+	for ( const span of spans ) { arches.push( { x: x + span / 2, wide: span, spring: SPRING, rise: span / 2 * flat, ring } ); x += span + pier; }
+	const top = Math.max( ...arches.map( ( a ) => low + ( a.spring + a.rise + a.ring + over - low ) / ( 1 - ( a.x / half ) ** 2 ) ) ), R = ( half * half + ( top - low ) ** 2 ) / 2 / ( top - low ), road = ( u: number ) => top - R + Math.sqrt( Math.max( 0, R * R - u * u ) );
+	const [ great ] = arches, back = ( u: number ) => { const r = ( great.wide ** 2 / 4 + great.rise ** 2 ) / 2 / great.rise; return great.spring + great.rise - r + Math.sqrt( Math.max( 0, ( r + great.ring ) ** 2 - u * u ) ); };
+	for ( let k = 0, edge = 0.5 * great.wide + 0.02 * great.wide; k < shoulders; k ++ ) {
+
+		// (the outer one is the wider; it stands on the back of the great one, which is its floor)
+		const w = great.wide * ( 0.1 - 0.024 * k ), u = edge - w / 2, own = 0.45 * ring, spring = Math.min( road( edge ) - 0.6 * over - own - w / 2, road( u ) - over - own - w / 2 );
+		if ( spring < back( u - w / 2 ) - 0.35 * w ) break;
+		for ( const e of [ - 1, 1 ] ) arches.push( { x: e * u, wide: w, spring, rise: w / 2, ring: own } );
+		edge -= w + 0.045 * great.wide;
+
+	}
+	const m = 2 * Math.ceil( half / 0.8 ), at = ( k: number ) => - half + 2 * half * k / m, holes = arches.map( ( { x: u, wide: w, spring, rise, ring: r }, i ): Hole => ( { at: half + u, wide: w, foot: i < spans.length ? 0 : Math.min( back( Math.abs( u ) + w / 2 ), spring - 0.02 ), head: spring, rise, ring: r, arch: 'arc' } ) ), z = wide / 2 - THICK;
+	for ( const e of [ 1, - 1 ] ) {
+
+		out.walls.push( { as: 'wall', of: 'bridge', from: [ - e * half, 0, e * ( wide / 2 - THICK / 2 ) ], to: [ e * half, 0, e * ( wide / 2 - THICK / 2 ) ], thick: THICK, head: Array.from( { length: m + 1 }, ( _, k ) => [ at( k ) + half, road( at( k ) ) - 0.12 ] as const ), out: [ 0, 0, e ], holes: e > 0 ? holes : holes.map( ( h ) => ( { ...h, at: 2 * half - h.at } ) ) } );
+		const n = 2 * Math.round( half / 2.6 ), line = Array.from( { length: n + 1 }, ( _, k ): Vec => { const u = - half + 0.1 + ( 2 * half - 0.2 ) * k / n; return [ u, road( u ) + 0.01, e * ( wide / 2 - 0.16 ) ]; } );
+		if ( rail ) out.rails.push( { as: 'rail', of: 'terrace', line: e > 0 ? line : line.reverse(), high: rail } );
+
+	}
+	out.vaults.push( { of: 'road', as: 'barrel', corners: [ [ - half, wide / 2 - 0.02 ], [ - half, - wide / 2 + 0.02 ], [ half, - wide / 2 + 0.02 ], [ half, wide / 2 - 0.02 ] ], spring: low - 0.12, rise: top - low, thick: 0.12, seen: 'outside' } );
+	arches.forEach( ( { x: u, wide: w, spring, rise, ring: r }, i ) => {
+
+		out.vaults.push( { of: 'bridge', as: 'barrel', corners: [ [ u - w / 2, z ], [ u - w / 2, - z ], [ u + w / 2, - z ], [ u + w / 2, z ] ], spring, rise, thick: r, seen: shoulders && ! i ? 'both' : 'inside' } );
+		for ( const e of i < spans.length ? [] : [ - 1, 1 ] ) { const a = u + e * ( w / 2 + 0.15 ), foot = back( Math.abs( a ) ) - 0.1; if ( spring - foot > 0.2 ) out.walls.push( { as: 'wall', of: 'bridge', from: [ a, foot, z ], to: [ a, foot, - z ], thick: 0.3, head: level( 2 * z, spring - foot ), out: [ - e, 0, 0 ] } ); }
+
+	} );
 	return out;
 
 }
