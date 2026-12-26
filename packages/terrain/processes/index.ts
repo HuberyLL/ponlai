@@ -8,5 +8,6 @@ export { erupt } from './erupt.ts';
 export { founder } from './founder.ts';
 export { freeze } from './freeze.ts';
 export { lift } from './lift.ts';
+export { silt } from './silt.ts';
 export { uplift } from './uplift.ts';
 export { water } from './water.ts';

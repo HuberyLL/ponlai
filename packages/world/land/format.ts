@@ -1,0 +1,55 @@
+// How a cooked world lies on the disk: what the tool that cooks it writes, and the page that shows it reads.
+//
+// The ground is a tree of square tiles. A tile of level 0 is 32 m wide in steps of half a metre, and each
+// level above is twice as wide in steps twice as long. A tile knows how far it lies from the finer ground
+// under it, and that alone decides whether it will do for a view.
+
+/** the side of a tile of level 0, metres, its steps, and the level whose tiles are always there */
+export const SIDE = 32, STEPS = 64, TOP = 5;
+
+export const sideOf = ( level: number ): number => SIDE * 2 ** level;
+export const cellOf = ( level: number ): number => sideOf( level ) / STEPS;
+
+/** A vertex is three whole numbers of 32 bits: x and y, z and the way it faces, and what the ground is there. */
+export const VERTEX = 3;
+/** A place in a tile is told in whole steps: so many across its side, so that the same place is the same in the tile beside it, and it begins so many before the tile's corner. */
+export const ACROSS = 32768, BEFORE = 8192;
+/** heights in the same way, in steps so many times as long */
+export const TALL = 4;
+
+/** What ends a tile's surface hangs down behind its edge by so many steps, so that no gap shows beside a coarser one. */
+export const HEM = 1.2;
+
+/** One tile in the list: where its data lies, its counts, how high it reaches, and how far it is from the finer ground, metres. */
+export interface Tile { level: number; i: number; j: number; at: number; vertices: number; quads: number; base: number; low: number; high: number; error: number }
+export const TILE = 10;
+
+export function readTiles( list: Float64Array ): Tile[] {
+
+	return Array.from( { length: list.length / TILE }, ( _, k ) => {
+
+		const [ level, i, j, at, vertices, quads, base, low, high, error ] = list.subarray( k * TILE, ( k + 1 ) * TILE );
+		return { level, i, j, at, vertices, quads, base, low, high, error };
+
+	} );
+
+}
+
+export const writeTile = ( t: Tile ): number[] => [ t.level, t.i, t.j, t.at, t.vertices, t.quads, t.base, t.low, t.high, t.error ];
+
+/** The bytes of a tile: its vertices, then its quads, four whole numbers of 16 bits each. */
+export const bytesOf = ( t: { vertices: number; quads: number } ): number => t.vertices * VERTEX * 4 + t.quads * 8;
+
+/** The maps of a whole world, seen from above: how many texels a side. */
+export const MAP = 2048;
+
+/** What is told of a whole world. */
+export interface Cooked {
+	name: string;
+	size: number;
+	sea: number | null;
+	/** how high the ground reaches, metres */
+	low: number;
+	high: number;
+	tiles: number;
+}

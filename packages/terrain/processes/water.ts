@@ -347,10 +347,16 @@ const squares = ( c: Chart, k: number ): number => {
 /** slopes that run straight into standing water belong to the shore's square */
 const coast = ( c: Chart, k: number ): number => squares( c, c.to[ k ] );
 
-/** Lays the coarser level's streams on a finer chart: smooth curves with falling heights, fixed for good. */
-function layStreams( chart: Chart, above: Chart, edge: Uint8Array ): void {
+/**
+ * A stretch of a stream as finer levels see it: a smooth curve from `a` over `q` to `b`, each a place with the
+ * height of the bed there. A stream's first stretch starts at its spring, `p`, straight from there to `a`.
+ */
+export interface Stretch { p: [ number, number, number ] | null; a: [ number, number, number ]; q: [ number, number, number ]; b: [ number, number, number ]; leaves: boolean; flow: number }
 
-	const { cell, w, h, i0, j0, rock } = chart, x0 = i0 * cell, z0 = j0 * cell, x1 = x0 + w * cell, z1 = z0 + h * cell, pad = 2 * above.cell;
+/** The stretches of the first level's streams that come near an area. */
+export function streamsIn( above: Chart, x0: number, z0: number, x1: number, z1: number ): Stretch[] {
+
+	const pad = 2 * above.cell, all: Stretch[] = [];
 	const nudge = ( k: number, f: number ): number => 0.7 * above.cell * ( hash( above.i0 + k % above.w, above.j0 + Math.floor( k / above.w ), 20 + f, 0 ) - 0.5 );
 	const a = cellAt( above, x0 - pad, z0 - pad ), b = cellAt( above, x1 + pad, z1 + pad );
 	for ( let j = Math.floor( a / above.w ); j <= Math.floor( b / above.w ); j ++ ) for ( let i = a % above.w; i <= b % above.w; i ++ ) {
@@ -364,22 +370,26 @@ function layStreams( chart: Chart, above: Chart, edge: Uint8Array ): void {
 		const tx = end ? qx : cellX( above, s ) + nudge( s, 0 ), tz = end ? qz : cellZ( above, s ) + nudge( s, 1 );
 		const hp = bedOf( above, k ), hq = bedOf( above, r ), ht = bedOf( above, s );
 		const from = feeder( above, k ), head = leaves || from < 0 || above.flow[ from ] < STREAM;
-		const n = Math.ceil( 3 * above.cell / cell );
-		for ( let q = head ? - n : 0; q <= n; q ++ ) {
+		all.push( { p: head ? [ px, hp, pz ] : null, a: [ ( px + qx ) / 2, ( hp + hq ) / 2, ( pz + qz ) / 2 ], q: [ qx, hq, qz ], b: [ ( qx + tx ) / 2, ( hq + ht ) / 2, ( qz + tz ) / 2 ], leaves, flow: above.flow[ k ] } );
 
-			// a stream's first link starts at its spring
-			const t = q < 0 ? 0 : q / n, u = q < 0 ? - q / n : 0;
-			const ax = ( px + qx ) / 2, az = ( pz + qz ) / 2, bx = ( qx + tx ) / 2, bz = ( qz + tz ) / 2;
-			const x = q < 0 ? ax + ( px - ax ) * u : ( 1 - t ) * ( 1 - t ) * ax + 2 * t * ( 1 - t ) * qx + t * t * bx;
-			const z = q < 0 ? az + ( pz - az ) * u : ( 1 - t ) * ( 1 - t ) * az + 2 * t * ( 1 - t ) * qz + t * t * bz;
-			const y = q < 0 ? ( hp + hq ) / 2 + ( hp - hq ) / 2 * u : ( 1 - t ) * ( 1 - t ) * ( hp + hq ) / 2 + 2 * t * ( 1 - t ) * hq + t * t * ( hq + ht ) / 2;
-			const c = Math.floor( x / cell ) - i0, e = Math.floor( z / cell ) - j0;
-			if ( c < 0 || e < 0 || c >= w || e >= h ) continue;
-			const o = e * w + c;
-			rock[ o ] = edge[ o ] || leaves ? Math.min( rock[ o ], y ) : y;
-			edge[ o ] = 1;
+	}
+	return all;
 
-		}
+}
+
+/** Lays the coarser level's streams on a finer chart: smooth curves with falling heights, fixed for good. */
+function layStreams( chart: Chart, above: Chart, edge: Uint8Array ): void {
+
+	const { cell, w, h, i0, j0, rock } = chart, x0 = i0 * cell, z0 = j0 * cell, n = Math.ceil( 3 * above.cell / cell );
+	for ( const { p, a, q: m, b, leaves } of streamsIn( above, x0, z0, x0 + w * cell, z0 + h * cell ) ) for ( let q = p ? - n : 0; q <= n; q ++ ) {
+
+		const t = q < 0 ? 0 : q / n, u = q < 0 ? - q / n : 0;
+		const at = ( e: number ): number => q < 0 ? a[ e ] + ( p![ e ] - a[ e ] ) * u : ( 1 - t ) * ( 1 - t ) * a[ e ] + 2 * t * ( 1 - t ) * m[ e ] + t * t * b[ e ];
+		const x = at( 0 ), z = at( 2 ), y = at( 1 ), c = Math.floor( x / cell ) - i0, e = Math.floor( z / cell ) - j0;
+		if ( c < 0 || e < 0 || c >= w || e >= h ) continue;
+		const o = e * w + c;
+		rock[ o ] = edge[ o ] || leaves ? Math.min( rock[ o ], y ) : y;
+		edge[ o ] = 1;
 
 	}
 
