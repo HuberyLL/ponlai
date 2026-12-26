@@ -32,7 +32,7 @@ export function greatHall( mouth: number, tiers: 3 | 5 | 7 ): Hall {
 	const m = mouth, reach = { 3: 3, 5: 6, 7: 9 }[ tiers ] * m, high = { 3: 60.8, 5: 58.8, 7: 56.8 }[ tiers ] * m, D = 6 * m;
 	return {
 		mouth, apart: 11 * m, post: D, rafter: 1.5 * m, out: 21 * m + reach, ground: 0.25 * high, apron: 0.75 * ( 21 * m + reach ), masonry: { thick: 2 * D, out: D },
-		posts: { high, radius: D / 2, lean: 0.007 }, tie: { high: 6.6 * m, wide: 5.4 * m }, brackets: { high: 70 * m - high + 3 * m, reach, between: [] },
+		posts: { high, radius: D / 2, lean: 0.007 }, tie: { high: 6.6 * m, wide: 5.4 * m }, brackets: { high: 70 * m - high + 3 * m, reach, purlin: 3 * m, between: [] },
 		seat: 0, purlin: 4.5 * m, beam: { high: 8 * m, wide: 6 * m }, cover: 0.3,
 	};
 

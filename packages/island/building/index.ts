@@ -5,6 +5,7 @@ import { BRICKS, BRICK_SAMPLES } from './china/Bricks.ts';
 import { METALS, METAL_SAMPLES } from './china/Metals.ts';
 import { PAINTINGS, PAINT_SAMPLES } from './china/Paints.ts';
 import { PAPERS, PAPER_SAMPLES } from './china/Papers.ts';
+import { ROOFS, ROOF_SAMPLES } from './china/Roofs.ts';
 import { STONES, STONE_SAMPLES } from './china/Stones.ts';
 import { TILES, TILE_SAMPLES } from './china/Tiles.ts';
 import { WALLS, WALL_SAMPLES } from './china/Walls.ts';
@@ -117,6 +118,7 @@ export const TABLES = {
 	chinaMetals: { numbers: METALS, samples: METAL_SAMPLES },
 	chinaPapers: { numbers: PAPERS, samples: PAPER_SAMPLES },
 	chinaStones: { numbers: STONES, samples: STONE_SAMPLES },
+	chinaRoofs: { numbers: ROOFS, samples: ROOF_SAMPLES },
 	chinaBamboos: { numbers: BAMBOOS, samples: BAMBOO_SAMPLES },
 	europeStones: { numbers: EUROPE_STONES, samples: EUROPE_STONE_SAMPLES },
 	europeBricks: { numbers: EUROPE_BRICKS, samples: EUROPE_BRICK_SAMPLES },

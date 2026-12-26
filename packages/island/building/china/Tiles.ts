@@ -33,7 +33,7 @@ const DRAWN = greyTile.marks;
 /** what is pressed or carved has lost less: it was looked after, and a broken one was changed */
 const SPARING = { per: 3.5, deep: [ 0.0004, 0.005 ], long: [ 3, 8 ] } as const;
 
-interface TileSet { cover: Carved; under: Carved; end: Carved; drip: Carved; cap: Carved; fill: Carved; row: { long: number; radius: number; shown: number; thick: number; apart: number; lifted: number; hollow: number } }
+export interface TileSet { cover: Carved; under: Carved; end: Carved; drip: Carved; cap: Carved; fill: Carved; row: { long: number; radius: number; /** how long a hollow one is */ under: number; shown: number; /** how much of a covering one is seen, where they lap instead of meeting end to end */ bare?: number; thick: number; apart: number; lifted: number; hollow: number } }
 
 /** All the tiles of one roof. `of`: what they are made of; the drawings are those of the round end and of the tongue. */
 function tiles( of: Omit<Carved, 'form' | 'marks'>, { long, r, t, underLong, wide, high, drop, apart, shown, lifted }: { long: number; r: number; t: number; underLong: number; wide: number; high: number; drop: number; apart: number; shown: number; lifted: number }, end: readonly Stroke[], tongue: readonly Stroke[], fill: { skin: Carved[ 'skin' ] } ): TileSet {
@@ -51,7 +51,7 @@ function tiles( of: Omit<Carved, 'form' | 'marks'>, { long, r, t, underLong, wid
 		drip: { ...of, marks: DRAWN, chips: SPARING, fine: 0.0009, form: { kind: 'joined', soft: 0.004, of: [ { form: hollow, at: [ 0, - radius, 0 ] }, { form: { kind: 'sawn', line: line.map( down ), thick: 1.1 * t }, at: [ 0.003, low - radius, 0 ], turn: HANGS, carved: [ onTongue ] } ] } },
 		// the lime a round tile is bedded in, struck off flush under its edges
 		fill: { ...of, surface: 'lime', marks: [], burnt: undefined, layers: undefined, skin: fill.skin, face: { grain: { length: 0.03, high: 0.0016, fall: 0.7, least: 0.002 }, pits: [ { every: 0.012, radius: [ 0.0007, 0.003 ], deep: 0.8, share: 0.3, crowd: 0.05 } ] }, torn: { grain: { length: 0.01, high: 0.0008, fall: 0.6, least: 0.002 } }, chips: { per: 6, deep: [ 0.001, 0.006 ], long: [ 3, 8 ] }, cracks: { size: 0.05, wide: 0.0011, deep: 0.004, share: 0.45 }, fine: 0.0018, form: { kind: 'run', straight: true, long, line: [ [ - r - 0.004, - 0.006 ], [ - r + 0.003, lifted + 0.004 ], [ 0, lifted + 0.6 * r ], [ r - 0.003, lifted + 0.004 ], [ r + 0.004, - 0.006 ] ] } },
-		row: { long, radius: r, shown, thick: t, apart, lifted, hollow: radius },
+		row: { long, radius: r, under: underLong, shown, thick: t, apart, lifted, hollow: radius },
 	};
 
 }
@@ -103,6 +103,18 @@ function small(): { end: Carved; drip: Carved } {
 
 }
 
+/** The same as a set for a whole roof: both layers are one tile, the upper one lying on its hollow side, lapped like the lower. */
+function smallSet(): TileSet {
+
+	const { long, wide, high, t } = SMALL_BENT, { form, radius } = hollowTile( long, wide, high, t, 0.016 ), one: Carved = { ...FIRED, marks: DRAWN, form: { kind: 'joined', of: [ { form, at: [ 0, - radius, 0 ] } ] } }, half = wide / 2;
+	return {
+		...GREY, ...small(), cover: one, under: one,
+		fill: { ...GREY.fill, form: { kind: 'run', straight: true, long, line: [ [ - half + 0.002, - 0.006 ], [ - half + 0.008, 0.022 ], [ 0, 0.05 ], [ half - 0.008, 0.022 ], [ half - 0.002, - 0.006 ] ] } },
+		row: { long, radius: high, under: long, shown: 0.06, bare: 0.06, thick: t, apart: 0.232, lifted: 0.024, hollow: radius },
+	};
+
+}
+
 /** A ridge of the north-west: blocks with mouldings above and below and peonies in relief between them, each flower and leaf in its own glaze. */
 const GREENS: Colour = [ 0.026, 0.15, 0.058 ], GOLDS: Colour = [ 0.55, 0.27, 0.03 ], PALE: Colour = [ 0.62, 0.57, 0.42 ], BLUES: Colour = [ 0.013, 0.13, 0.2 ];
 const inColour = ( strokes: readonly Stroke[], colour: number ): Stroke[] => strokes.map( ( k ) => ( { ...k, paint: [ [ colour, 1 ] ] } ) );
@@ -135,7 +147,7 @@ const TALL = 0.27, BEASTS = {
 	eater: { ...MODELLED, fine: 0.0021, edge: 0.004, form: { kind: 'joined', soft: 0.01, of: ridgeEater() } } as Carved,
 };
 
-export const TILES = { beasts: BEASTS, materials: MATERIALS, grey: GREY, yellow: YELLOW, glazes: GLAZES, found: FOUND, small: greyTile, smallEnds: small(), ridge: RIDGE, finial: FINIAL };
+export const TILES = { beasts: BEASTS, materials: MATERIALS, grey: GREY, yellow: YELLOW, glazes: GLAZES, found: FOUND, small: greyTile, smallEnds: small(), smallSet: smallSet(), ridge: RIDGE, finial: FINIAL };
 
 /** A roof seen at its eave: `across` rows of tiles, `up` round ones to a row. */
 function eave( build: Build, set: TileSet, seed: number, across: number, up: number, bearing: { age: number; damp: number }, { pitch = 0.46, capped = false } = {} ): void {

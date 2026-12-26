@@ -1,7 +1,7 @@
 // The carpenter's parts: round columns, brackets that carry an eave, rafters and what lies on them, joints
 // that hold without a nail, lattices, rails, carving, and the woods they are chosen from.
 //
-// A bracket is measured in parts ( `FEN` ), a fifteenth of the height of one of its arms, as the Song rules
+// A bracket is measured in parts, a fifteenth of the height of one of its arms, as the Song rules
 // have it; a lattice's sticks are 19 by 26 mm and stand three breadths apart, as the Qing rules have it.
 import type { Form, PartMaterial, Placed, Point, Stroke, Structure, Timber, Vec } from '../../../render/building.ts';
 import { cloud, disc, laid, lobedPetal, peony, peonyLeaf, ringed, scroll } from '../../../render/building.ts';
@@ -27,7 +27,14 @@ const SPECIES = {
 const MATERIALS: Record<string, PartMaterial> = { ...Object.fromEntries( Object.entries( SPECIES ).flatMap( ( [ name, [ side, end ] ] ) => [ [ name, kept( side ) ], [ `${ name }End`, end ] ] ) ), stone: COMMON.materials.stone, clay: COMMON.materials.clay };
 
 const of = ( name: keyof typeof SPECIES ) => ( { wood: name, end: `${ name }End` } );
-const PIECE: Timber = { ...JOINER, ...of( 'fir' ) };
+export const PIECE: Timber = { ...JOINER, ...of( 'fir' ) };
+/** A squared beam with the heart of its tree inside it: the thicker it is, the greater the tree. */
+export function beamOf( long: number, high: number, wide: number, n: Timber = PIECE ): Timber {
+
+	const radius = ( Math.hypot( high, wide ) / 2 + 0.05 ) / 0.88, k = Math.max( 1, Math.min( 1.8, Math.hypot( high, wide ) / 0.3 ) );
+	return { ...n, size: [ Math.ceil( 20 * long - 1e-6 ) / 20, high, wide ], stem: { ...n.stem, radius: Math.max( n.stem.radius, radius ) }, heart: { up: [ - 0.03, 0.03 ], across: [ - 0.03, 0.03 ] }, fine: [ n.fine[ 0 ] * k, n.fine[ 1 ] * k ] };
+
+}
 
 /** A column: drying has opened it from top to foot; its upper end draws in. */
 const COLUMN: Timber = {
@@ -35,47 +42,57 @@ const COLUMN: Timber = {
 	edge: [ 0.0015, 0.005 ], checks: { per: 6, long: [ 0.3, 1.5 ], wide: [ 0.001, 0.0075 ], deep: [ 0.4, 0.95 ] }, fine: [ 0.0034, 0.0015 ],
 };
 
-/** The Song measure of a bracket of the fifth grade and below, metres. */
-const FEN = 0.0078;
-const fen = ( ...p: Array<readonly [ number, number ]> ): Point[] => p.map( ( [ x, y ] ): Point => [ x * FEN, y * FEN ] );
-/** A bearing block: ears, waist and a foot hollowed in on all sides, a mouth cut through it one way or both. */
-function bearing( long: number, broad: number, high: number, mouths: 1 | 2, wide = 10 ): Form {
+/** The parts of a set of brackets, all of them so many of its `FEN`: a fifteenth of the height of an arm by the Song rules, a tenth of the width of the mouth by the Qing ones, metres. */
+export function bracketsOf( FEN: number ) {
 
-	const u = high / 20, h = high * FEN, foot = 8 * u * FEN, waist = 12 * u, inset = 4 * u * FEN, R = foot * 1.55, l = long * FEN, b = broad * FEN;
-	// (a round bar taken out along each lower edge: what is left curves in to the foot)
-	const bite = ( along: number, half: number, turned: boolean ): Placed[] => [ 1, - 1 ].map( ( e ): Placed => {
+	const fen = ( ...p: Array<readonly [ number, number ]> ): Point[] => p.map( ( [ x, y ] ): Point => [ x * FEN, y * FEN ] );
+	/** A bearing block: ears, waist and a foot hollowed in on all sides, a mouth cut through it one way or both. */
+	function bearing( long: number, broad: number, high: number, mouths: 1 | 2, wide = 10 ): Form {
 
-		const mid = half + R * Math.cos( Math.atan2( foot, inset ) - Math.acos( Math.hypot( foot, inset ) / 2 / R ) ) - inset, y = - 0.06 * R;
-		return { less: true, form: { kind: 'limb', line: turned ? [ [ e * mid, y, - along, R ], [ e * mid, y, along, R ] ] : [ [ - along, y, e * mid, R ], [ along, y, e * mid, R ] ] } };
+		const u = high / 20, h = high * FEN, foot = 8 * u * FEN, waist = 12 * u, inset = 4 * u * FEN, R = foot * 1.55, l = long * FEN, b = broad * FEN;
+		// (a round bar taken out along each lower edge: what is left curves in to the foot)
+		const bite = ( along: number, half: number, turned: boolean ): Placed[] => [ 1, - 1 ].map( ( e ): Placed => {
 
-	} );
-	return { kind: 'joined', of: [ box( [ l, h, b ], [ 0, h / 2, 0 ] ), ...bite( l, b / 2, false ), ...bite( b, l / 2, true ), box( [ 2 * l, h, wide * FEN ], [ 0, waist * FEN + h / 2, 0 ], true ), ...mouths === 2 ? [ box( [ wide * FEN, h, 2 * b ], [ 0, waist * FEN + h / 2, 0 ], true ) ] : [] ] };
+			const mid = half + R * Math.cos( Math.atan2( foot, inset ) - Math.acos( Math.hypot( foot, inset ) / 2 / R ) ) - inset, y = - 0.06 * R;
+			return { less: true, form: { kind: 'limb', line: turned ? [ [ e * mid, y, - along, R ], [ e * mid, y, along, R ] ] : [ [ - along, y, e * mid, R ], [ along, y, e * mid, R ] ] } };
+
+		} );
+		return { kind: 'joined', of: [ box( [ l, h, b ], [ 0, h / 2, 0 ] ), ...bite( l, b / 2, false ), ...bite( b, l / 2, true ), box( [ 2 * l, h, wide * FEN ], [ 0, waist * FEN + h / 2, 0 ], true ), ...mouths === 2 ? [ box( [ wide * FEN, h, 2 * b ], [ 0, waist * FEN + h / 2, 0 ], true ) ] : [] ] };
+
+	}
+	/** An arm: its ends cut to the round in so many straight strokes, a hollow scooped along its top between the places of the blocks. */
+	function arm( long: number, cuts: number, each: number, { high = 15, seat = 16, back }: { high?: number; seat?: number; back?: number } = {} ): Form {
+
+		const half = long / 2, end = ( e: 1 | - 1, reach: number ): Array<readonly [ number, number ]> => {
+
+			const at: Array<readonly [ number, number ]> = [];
+			// (from the underside out and up to the upright of the end)
+			for ( let k = 0; k <= cuts; k ++ ) { const t = k / cuts; at.push( [ e * ( reach - ( cuts * each ) * ( 1 - t ) ** 1.35 ), 9 * ( 1 - ( 1 - t ) ** 0.62 ) ] ); }
+			return at.flatMap( ( p ) => [ p, p ] );
+
+		}, right = back ?? half, top = 15, eye = 3;
+		const line = [ ...end( 1, half ), [ half, top ], [ half, top ], [ half - seat + 1, top ], [ half - seat + 1, top ], [ half - seat - 1.5, top - eye ], [ 6.5, top - eye ], [ 5.5, high ], [ 5.5, high ], [ - 5.5, high ], [ - 5.5, high ], [ - 6.5, top - eye ], [ - right + seat + 1.5, top - eye ], [ - right + seat - 1, top ], [ - right + seat - 1, top ], [ - right, top ], [ - right, top ], ...end( - 1, right ).reverse() ] as Array<readonly [ number, number ]>;
+		return { kind: 'sawn', line: fen( ...line ), thick: 10 * FEN };
+
+	}
+	/** The slanting arm whose beak shows under the eave: the block it carries stands `reach` out, and behind it goes `back` in. */
+	const beak = ( reach = 30, back = 40 ): Form => { const m = reach - 30; return { kind: 'sawn', thick: 10 * FEN, line: fen( [ - back, 0 ], [ - back, 0 ], [ - back, 21 ], [ - back, 21 ], [ m + 40, 21 ], [ m + 40, 21 ], [ m + 46, 15 ], [ m + 46, 15 ], [ m + 54, 8 ], [ m + 63, 1.2 ], [ m + 71, - 5 ], [ m + 71, - 5 ], [ m + 70.4, - 7.4 ], [ m + 70.4, - 7.4 ], [ m + 34, 0 ], [ m + 34, 0 ] ) }; };
+	/** The nose of the beam on the topmost arm, its block's place `reach` out. */
+	const nose = ( reach = 60, back = 60 ): Form => { const m = reach - 60; return { kind: 'sawn', thick: 10 * FEN, line: fen( [ - back, 0 ], [ - back, 0 ], [ - back, 21 ], [ - back, 21 ], [ m + 72, 21 ], [ m + 72, 21 ], [ m + 79, 15 ], [ m + 79, 15 ], [ m + 85, 12.5 ], [ m + 85, 12.5 ], [ m + 80, 0 ], [ m + 80, 0 ] ) }; };
+	// (what is twice as large is looked at from twice as far)
+	const larger = FEN > 0.01 ? { fine: PIECE.fine.map( ( f ) => f * FEN / 0.0078 ) as unknown as Timber[ 'fine' ] } : {}, known = new Map<string, Timber>();
+	const piece = ( form: Form ): Timber => ( { ...PIECE, form, edge: [ 0.0011, 0.004 ], checks: { per: 3, long: [ 0.04, 0.35 ], wide: [ 0.0006, 0.0028 ], deep: [ 0.1, 0.6 ] }, ...larger } );
+	const made = ( name: string, form: () => Form ): Timber => { let one = known.get( name ); if ( ! one ) known.set( name, one = piece( form() ) ); return one; };
+	return {
+		great: piece( bearing( 32, 32, 20, 2 ) ), small: piece( bearing( 16, 14, 10, 1 ) ), cross: piece( bearing( 18, 16, 10, 2 ) ), short: piece( arm( 62, 4, 4 ) ), long: piece( arm( 92, 4, 3 ) ), top: piece( arm( 72, 5, 4 ) ), first: piece( arm( 72, 4, 4, { high: 21 } ) ), second: piece( arm( 132, 4, 4, { high: 21 } ) ), beak: piece( beak() ), nose: piece( nose() ), wall: { ...PIECE, size: [ 1.15, 15 * FEN, 10 * FEN ] } as Timber, plate: { ...PIECE, size: [ 1.15, 22 * FEN, 10 * FEN ] } as Timber, lintel: { ...PIECE, size: [ 1.15, 0.16, 0.11 ] } as Timber, cap: { ...PIECE, size: [ 1.15, 0.05, 0.26 ] } as Timber,
+		/** an arm that goes `out` to one side and `back` to the other; the other two so far */
+		armOf: ( out: number, back: number, high = 21 ) => made( `arm ${ out } ${ back } ${ high }`, () => arm( 2 * out, 4, 4, { high, back } ) ), beakOf: ( reach: number, back: number ) => made( `beak ${ reach } ${ back }`, () => beak( reach, back ) ), noseOf: ( reach: number, back: number ) => made( `nose ${ reach } ${ back }`, () => nose( reach, back ) ),
+	} as const;
 
 }
-/** An arm: its ends cut to the round in so many straight strokes, a hollow scooped along its top between the places of the blocks. */
-function arm( long: number, cuts: number, each: number, { high = 15, seat = 16, back }: { high?: number; seat?: number; back?: number } = {} ): Form {
-
-	const half = long / 2, end = ( e: 1 | - 1, reach: number ): Array<readonly [ number, number ]> => {
-
-		const at: Array<readonly [ number, number ]> = [];
-		// (from the underside out and up to the upright of the end)
-		for ( let k = 0; k <= cuts; k ++ ) { const t = k / cuts; at.push( [ e * ( reach - ( cuts * each ) * ( 1 - t ) ** 1.35 ), 9 * ( 1 - ( 1 - t ) ** 0.62 ) ] ); }
-		return at.flatMap( ( p ) => [ p, p ] );
-
-	}, right = back ?? half, top = 15, eye = 3;
-	const line = [ ...end( 1, half ), [ half, top ], [ half, top ], [ half - seat + 1, top ], [ half - seat + 1, top ], [ half - seat - 1.5, top - eye ], [ 6.5, top - eye ], [ 5.5, high ], [ 5.5, high ], [ - 5.5, high ], [ - 5.5, high ], [ - 6.5, top - eye ], [ - right + seat + 1.5, top - eye ], [ - right + seat - 1, top ], [ - right + seat - 1, top ], [ - right, top ], [ - right, top ], ...end( - 1, right ).reverse() ] as Array<readonly [ number, number ]>;
-	return { kind: 'sawn', line: fen( ...line ), thick: 10 * FEN };
-
-}
-/** The slanting arm whose beak shows under the eave, and the nose of the beam above it. */
-const BEAK: Form = { kind: 'sawn', thick: 10 * FEN, line: fen( [ - 40, 0 ], [ - 40, 0 ], [ - 40, 21 ], [ - 40, 21 ], [ 40, 21 ], [ 40, 21 ], [ 46, 15 ], [ 46, 15 ], [ 54, 8 ], [ 63, 1.2 ], [ 71, - 5 ], [ 71, - 5 ], [ 70.4, - 7.4 ], [ 70.4, - 7.4 ], [ 34, 0 ], [ 34, 0 ] ) };
-const NOSE: Form = { kind: 'sawn', thick: 10 * FEN, line: fen( [ - 60, 0 ], [ - 60, 0 ], [ - 60, 21 ], [ - 60, 21 ], [ 72, 21 ], [ 72, 21 ], [ 79, 15 ], [ 79, 15 ], [ 85, 12.5 ], [ 85, 12.5 ], [ 80, 0 ], [ 80, 0 ] ) };
-const BRACKET = ( () => {
-
-	const piece = ( form: Form ): Timber => ( { ...PIECE, form, edge: [ 0.0011, 0.004 ], checks: { per: 3, long: [ 0.04, 0.35 ], wide: [ 0.0006, 0.0028 ], deep: [ 0.1, 0.6 ] } } );
-	return { great: piece( bearing( 32, 32, 20, 2 ) ), small: piece( bearing( 16, 14, 10, 1 ) ), cross: piece( bearing( 18, 16, 10, 2 ) ), short: piece( arm( 62, 4, 4 ) ), long: piece( arm( 92, 4, 3 ) ), top: piece( arm( 72, 5, 4 ) ), first: piece( arm( 72, 4, 4, { high: 21 } ) ), second: piece( arm( 132, 4, 4, { high: 21 } ) ), beak: piece( BEAK ), nose: piece( NOSE ), wall: { ...PIECE, size: [ 1.15, 15 * FEN, 10 * FEN ] } as Timber, plate: { ...PIECE, size: [ 1.15, 22 * FEN, 10 * FEN ] } as Timber, lintel: { ...PIECE, size: [ 1.15, 0.16, 0.11 ] } as Timber, cap: { ...PIECE, size: [ 1.15, 0.05, 0.26 ] } as Timber } as const;
-
-} )();
+export type BracketParts = ReturnType<typeof bracketsOf>;
+// (a table holds numbers alone: what works out others stays outside)
+const { armOf: _arm, beakOf: _beak, noseOf: _nose, ...BRACKET } = bracketsOf( 0.0078 );
 
 /** What an eave is made of: round rafters, square ones on them that reach further, boards, the strips that hold their ends, the board the tiles sit in. */
 const RAFTER = 0.1, WAVE = 0.2;
@@ -146,7 +163,7 @@ export function stepped( w: number, h: number, levels: number, gap: number ): Li
 
 }
 /** Cracks in ice: a field split again and again, no line running on past the one it meets. */
-function cracked( w: number, h: number, rng: () => number, least: number ): Line[] {
+export function cracked( w: number, h: number, rng: () => number, least: number ): Line[] {
 
 	const out: Line[] = [], area = ( p: Point[] ) => Math.abs( p.reduce( ( s, [ x, y ], i ) => { const [ u, v ] = p[ ( i + 1 ) % p.length ]; return s + x * v - u * y; }, 0 ) ) / 2;
 	const split = ( field: Point[] ): void => {
@@ -168,20 +185,20 @@ function cracked( w: number, h: number, rng: () => number, least: number ): Line
 
 }
 /** The back of a tortoise: six-sided meshes, `a` a side. */
-function tortoise( w: number, h: number, a: number ): Line[] {
+export function tortoise( w: number, h: number, a: number ): Line[] {
 
-	const out: Line[] = [], wide = a * Math.sqrt( 3 );
-	for ( let j = - 8; j <= 8; j ++ ) for ( let i = - 8; i <= 8; i ++ ) {
+	const out: Line[] = [], wide = a * Math.sqrt( 3 ), up = Math.max( 8, Math.ceil( h / 1.5 / a ) + 1 ), far = Math.max( 8, Math.ceil( w / wide ) + 1 );
+	for ( let j = - up; j <= up; j ++ ) for ( let i = - far; i <= far; i ++ ) {
 
-		const x = ( i + ( j % 2 ? 0.5 : 0 ) ) * wide, y = j * 1.5 * a, up: Point = [ x, y + a ], right: Point = [ x + wide / 2, y + a / 2 ];
-		for ( const l of [ [ up, right ], [ right, [ x + wide / 2, y - a / 2 ] ], [ up, [ x - wide / 2, y + a / 2 ] ] ] as Line[] ) { const c = within( l, w, h ); if ( c && Math.hypot( c[ 1 ][ 0 ] - c[ 0 ][ 0 ], c[ 1 ][ 1 ] - c[ 0 ][ 1 ] ) > 0.2 * a ) out.push( c ); }
+		const x = ( i + ( j % 2 ? 0.5 : 0 ) ) * wide, y = j * 1.5 * a, top: Point = [ x, y + a ], right: Point = [ x + wide / 2, y + a / 2 ];
+		for ( const l of [ [ top, right ], [ right, [ x + wide / 2, y - a / 2 ] ], [ top, [ x - wide / 2, y + a / 2 ] ] ] as Line[] ) { const c = within( l, w, h ); if ( c && Math.hypot( c[ 1 ][ 0 ] - c[ 0 ][ 0 ], c[ 1 ][ 1 ] - c[ 0 ][ 1 ] ) > 0.2 * a ) out.push( c ); }
 
 	}
 	return out;
 
 }
 /** A lantern in a frame: a tall empty field held by short ties, a small square in each corner. */
-const lantern = ( w: number, h: number ): Line[] => {
+export const lantern = ( w: number, h: number ): Line[] => {
 
 	const x = 0.52 * w, y = 0.6 * h, c = 0.68;
 	return [ ...[ 1, - 1 ].flatMap( ( e ): Line[] => [ [ [ - w, e * y ], [ w, e * y ] ], [ [ e * x, - h ], [ e * x, h ] ], [ [ e * x, 0.35 * y ], [ e * w, 0.35 * y ] ], [ [ e * x, - 0.35 * y ], [ e * w, - 0.35 * y ] ], [ [ 0.4 * x, e * y ], [ 0.4 * x, e * h ] ], [ [ - 0.4 * x, e * y ], [ - 0.4 * x, e * h ] ] ] ), ...[ 1, - 1 ].flatMap( ( e ): Line[] => [ [ [ - c * x, e * c * y ], [ c * x, e * c * y ] ], [ [ e * c * x, - c * y ], [ e * c * x, c * y ] ], [ [ 0, e * c * y ], [ 0, e * y ] ], [ [ e * c * x, 0 ], [ e * x, 0 ] ] ] ) ];
@@ -244,6 +261,7 @@ const BOARDS = ( Object.keys( SPECIES ) as Array<keyof typeof SPECIES> ).map( ( 
 export const WOODS = { materials: MATERIALS, column: COLUMN, bracket: BRACKET, eave: EAVE, joints: JOINTS, stick: STICK, stile: STILE, sheet: SHEET, flowers: { ...STICK, ...of( 'pine' ), form: { kind: 'pierced', thick: 0.016, of: sixPetals( 0.2, 0.26, 0.083 ) }, edge: [ 0.0008, 0.0022 ], bowed: 0, wound: 0, fine: [ 0.0013, 0.001 ] } as Timber, brace: BRACE, waist: WAIST, hanging: HANGING, ends: ENDS, bench: BENCH, boards: BOARDS, brick: { ...COMMON.greyBrick, size: [ 0.21, 0.015, 0.105 ], chips: { ...COMMON.greyBrick.chips, broken: 0, per: 10 } } as typeof COMMON.greyBrick, base: { ...COMMON.dressed, size: [ 0.5, 0.09, 0.5 ] } as typeof COMMON.dressed };
 
 /** A set of brackets of two steps on a lintel, looking toward z. */
+const FEN = 0.0078;
 function brackets( s: Structure, n: typeof BRACKET, foot: number ): void {
 
 	const y = ( k: number ) => foot + k * FEN, put = ( name: string, part: Timber, at: Vec, along: Vec = X, up: Vec = Y ) => s.place( timber( s, name, part, 3 ), at, along, up, { older: jog( s, 0.1 ) } ), blocks = ( z: number, reach: number, h: number ) => { for ( const e of [ - 1, 1 ] ) put( 'small block', n.small, [ e * reach * FEN, y( h ), z * FEN ] ); };

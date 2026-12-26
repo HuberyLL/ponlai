@@ -11,12 +11,43 @@ export const jog = ( s: Structure, far: number ) => far * ( s.rng() - 0.5 ) * 2;
 /** `a` + `b` * k + `c` * l */
 export const from = ( a: Readonly<Vec>, b: Readonly<Vec>, k: number, c: Readonly<Vec> = X, l = 0 ): Vec => [ a[ 0 ] + b[ 0 ] * k + c[ 0 ] * l, a[ 1 ] + b[ 1 ] * k + c[ 1 ] * l, a[ 2 ] + b[ 2 ] * k + c[ 2 ] * l ];
 
-/** One of `variants` of a carved part, of a block, of a sheet, or of a piece of timber `long` metres long. */
-export const carved = ( s: Structure, name: string, n: Carved, variants: number ) => s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n );
-export const block = ( s: Structure, name: string, n: Block, variants: number ) => s.kind( name, [ ...n.size ], variants, ( mesh, own ) => growBlock( mesh, n, own ), n );
-export const timber = ( s: Structure, name: string, n: Timber, variants: number, long = n.size[ 0 ] ) => {
+const COARSER = new WeakMap<object, Map<number, object>>();
+/** The numbers of a part for a structure that is seen from further away: its mesh is laid in larger cells, everything else stays. */
+function seenBy<T extends { fine: number | readonly [ number, number ] }>( s: Structure, n: T ): T {
 
-	const whole: Timber = { ...n, size: [ long, n.size[ 1 ], n.size[ 2 ] ] };
+	const k = s.bearing.coarse ?? 1;
+	if ( k === 1 ) return n;
+	let all = COARSER.get( n );
+	if ( ! all ) COARSER.set( n, all = new Map() );
+	let out = all.get( k ) as T | undefined;
+	if ( ! out ) all.set( k, out = { ...n, fine: typeof n.fine === 'number' ? n.fine * k : n.fine.map( ( f ) => f * k ) } );
+	return out;
+
+}
+const CUTS = new WeakMap<Carved, Map<number, Carved>>();
+/** A part cut off square, so far from where it begins: the last one of a row that ends at a hip or under a ridge. */
+export function cutTo( n: Carved, long: number ): Carved {
+
+	const at = Math.round( long * 50 ) / 50, whole = n.form.kind === 'joined' ? n.form : { kind: 'joined' as const, of: [ { form: n.form } ] };
+	let all = CUTS.get( n );
+	if ( ! all ) CUTS.set( n, all = new Map() );
+	let out = all.get( at );
+	if ( ! out ) all.set( at, out = { ...n, form: { ...whole, of: [ ...whole.of, { form: { kind: 'box', size: [ 1, 1, 1 ] }, at: [ at + 0.5, 0, 0 ], less: true, soft: 0.001 } ] } } );
+	return out;
+
+}
+
+/** One of `variants` of a carved part, of a block, of a sheet, or of a piece of timber `long` metres long. */
+export const carved = ( s: Structure, name: string, whole: Carved, variants: number ) => { const n = seenBy( s, whole ); return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n ); };
+export const block = ( s: Structure, name: string, whole: Block, variants: number ) => { const n = seenBy( s, whole ); return s.kind( name, [ ...n.size ], variants, ( mesh, own ) => growBlock( mesh, n, own ), n ); };
+/** Timber with a coat on it: its form and what is carved on it are the timber's, everything else is the coat's. A list of materials changes a whole house's wood by giving its timbers one. */
+export interface CoatedTimber extends Timber { coat?: Omit<Carved, 'form'> }
+export const coatedIn = <T extends Timber>( n: T, coat: Omit<Carved, 'form'> ): T => ( { ...n, coat } );
+export const timber = ( s: Structure, name: string, one: CoatedTimber, variants: number, long = one.size[ 0 ] ) => {
+
+	const { coat } = one;
+	if ( coat ) return carved( s, name, { ...coat, form: one.form ?? { kind: 'box', size: [ long, one.size[ 1 ], one.size[ 2 ] ] }, carved: one.carved }, variants );
+	const n = seenBy( s, one ), whole: Timber = { ...n, size: [ long, n.size[ 1 ], n.size[ 2 ] ] };
 	return s.kind( name, whole.size, variants, ( mesh, own ) => growTimber( mesh, whole, own ), n );
 
 };

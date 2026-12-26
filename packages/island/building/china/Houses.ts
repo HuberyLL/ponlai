@@ -22,10 +22,10 @@ export function courtHouse( bays: readonly number[], { high = 0.7, slopes = [ 0.
 
 	const n = bays.length, mid = ( n - 1 ) / 2, h = smallHouse( bays[ Math.floor( mid ) ], high ), deep = 2 * step * h.post * slopes.length, half = h.masonry;
 	return {
-		...h, ...inBays( bays, [ deep ] ), steps: stepped( step * h.post, slopes ), eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: { as: 'gables', over: half.out },
+		...h, ...inBays( bays, [ deep ] ), steps: stepped( step * h.post, slopes ), eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: { as: 'gables', over: half.out + 0.05 },
 		floor: { high: h.ground, out: h.apron, steps: { count: Math.round( h.ground / 0.125 ), tread: 0.32, bays: [ Math.floor( mid ) ] } },
 		fills: [ bays.map( ( _, i ): Fill => i === Math.floor( mid ) ? 'leaves' : 'window' ), [ 'wall' ], all( n, 'wall' ), [ 'wall' ] ],
-		wall: { ...half, sill: 0.3 * h.posts.high, gable: [ 0.8 * h.apron, half.out ] },
+		wall: { ...half, sill: 0.3 * h.posts.high, gable: [ 0.8 * h.apron, 0.8 * h.apron ] },
 	};
 
 }
@@ -35,7 +35,7 @@ const PART = 0.0165, parts = ( ...p: number[] ) => p.map( ( k ) => k * PART );
 export const NANCHAN: FramePlan = {
 	...inBays( parts( 200, 300, 200 ), parts( 200, 200, 200 ) ),
 	posts: { high: 3.9, radius: 0.192, lift: 0.033, lean: 0.01 }, tie: { high: 0.33, wide: 0.17 },
-	brackets: { high: 95 * PART, reach: 47 * PART, between: [ none( 3 ), none( 3 ), none( 3 ), none( 3 ) ] }, seat: 0,
+	brackets: { high: 95 * PART, reach: 47 * PART, purlin: 12 * PART, between: [ none( 3 ), none( 3 ), none( 3 ), none( 3 ) ] }, seat: 0,
 	// (a purlin over the wall between the first two of the survey: the line from the outermost to the second is straight)
 	steps: [ [ 47 * PART, 15.2 * PART ], [ 150 * PART, 48.6 * PART ], [ 150 * PART, 66.2 * PART ] ], purlin: 0.33, beam: { high: 0.44, wide: 0.3 },
 	eave: { out: 2.34 }, closing: { as: 'both', upto: 2.27, over: 0.12 }, sweep: { out: 0.12, up: 0.22, reach: 150 * PART }, cover: 0.32,
