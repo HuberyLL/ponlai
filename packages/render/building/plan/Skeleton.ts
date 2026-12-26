@@ -18,6 +18,7 @@ import { type Vec, along, cross, UP } from '../../vegetation/grown/Axis.ts';
 import { type Hole } from './Courses.ts';
 import { type Front } from './Front.ts';
 import { type Closing, type Corner, type Rise, type Side, type Sweep, heightOf, meeting, onSide, outOf, reachAt, roofOver } from './Roof.ts';
+import type { Vault } from './Vaults.ts';
 
 /** What stands between two posts: a wall, leaves of a door, a window over a low wall, a door of boards, a seat with a rail, nothing. */
 export type Fill = 'wall' | 'leaves' | 'window' | 'boards' | 'seat' | 'open';
@@ -40,8 +41,6 @@ export interface Floor extends Named { as: 'floor' | 'landing' | 'roof'; corners
 export interface Flight extends Named { from: Vec; to: Vec; wide: number; count: number; open: boolean }
 /** What keeps one from falling, along a line and so high over it: something one sees through, a wall breast-high, or one with gaps to shoot from. */
 export interface Rail extends Named { as: 'rail' | 'parapet' | 'battlement'; line: Vec[]; high: number }
-/** A roof of masonry over a passage or a room: the room's outline, how high its curve begins, how much it rises from there, how thick it is. A barrel runs along the first side. */
-export interface Vault { as: 'barrel' | 'groin' | 'ribs' | 'dome'; corners: Corner[]; spring: number; rise: number; thick: number }
 /** The raised ground a house stands on, and the steps up to it: where they begin at its edge, how wide they are, how many. */
 export interface Ground { corners: Corner[]; foot: number; high: number }
 export interface Steps { at: Vec; out: Vec; wide: number; high: number; count: number; tread: number }
