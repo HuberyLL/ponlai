@@ -80,7 +80,7 @@ export function stilts( bays: readonly number[], deep: readonly number[], { unde
 	const base = { ...h, ...line, posts: { ...h.posts, lean: 0 }, beam: { high: 0.24, wide: 0.16 }, wall: { thick: 0.06, out: 0.03, sill: 0.8 } };
 	return stacked( [
 		{ ...base, posts: { ...base.posts, high: under }, seat: 0.24, steps: [], eave: { out: 0 }, closing: { as: 'floor', out, thick: 0.05, rail: 0.95 }, fills: open, floor: BARE },
-		{ ...base, steps: stepped( half / 2, [ 0.5, 0.62 ] ), eave: { out: out + 0.35 }, closing, sweep: { out: 0, up: 0, reach: 0 }, rafter: 0.06, cover: 0.09, fills: [ bays.map( ( _, i ): Fill => i % 2 ? 'boards' : 'window' ), all( deep.length, boards ), all( bays.length, boards ), all( deep.length, boards ) ], floor: BARE },
+		{ ...base, through: true, steps: stepped( half / 3, [ 0.5, 0.56, 0.64 ] ), eave: { out: out + 0.35 }, closing, sweep: { out: 0, up: 0, reach: 0 }, rafter: 0.06, cover: 0.09, fills: [ bays.map( ( _, i ): Fill => i % 2 ? 'boards' : 'window' ), all( deep.length, boards ), all( bays.length, boards ), all( deep.length, boards ) ], floor: BARE },
 	] );
 
 }
