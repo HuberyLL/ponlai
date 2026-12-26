@@ -98,6 +98,7 @@ const rail = ( long: number, waves: number ): Carved => {
 
 };
 const PLAQUE = {
+	...BOARD,
 	board: { ...COATED, surface: 'paint', marks: [], cracks: undefined, edge: 0.002, fine: 0.0012, layers: painted( 0.05, 0.01 ), form: { kind: 'box', size: [ BOARD.wide, BOARD.high, 0.03 ] }, carved: [ { on: 'front', paints: [ { colour: [ 0.009, 0.02, 0.068 ] }, ...PAINTS.slice( 1 ) ], ground: 0, of: [ all( 0 ), ...signs( 0.2, 0.235, 0.006 ) ] } ] } as Carved,
 	across: rail( BOARD.wide + 2 * BOARD.rim, 6 ), upright: rail( BOARD.high, 2 ),
 };

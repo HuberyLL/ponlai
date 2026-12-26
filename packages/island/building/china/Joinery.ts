@@ -31,7 +31,8 @@ export interface Joinery {
 	stick: Timber;
 	/** the lattice of the leaves, and that of the frame which hangs under a tie; `petals`: no sticks, but one board cut through in stars of six petals */
 	lattice: keyof typeof LATTICES | 'petals';
-	hanging: keyof typeof LATTICES;
+	/** under the tie of an opening nobody shuts, if anything */
+	hanging?: keyof typeof LATTICES;
 	/** a leaf is so many times as high as it is wide, or as near to that as an even number of them comes; a window's */
 	leaf: number;
 	pane: number;
@@ -146,9 +147,9 @@ function planked( s: Structure, p: Plane, room: number, y: number, h: number, { 
 /** An opening nobody shuts: a lattice hangs under the tie, and below there is a seat with a back, or nothing. */
 function seated( s: Structure, { fill, from: a, to: b, out, high, post }: Bay, { stile, stick, hanging, bench }: Joinery ): void {
 
-	const long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), p: Plane = { at: [ ( a[ 0 ] + b[ 0 ] ) / 2, a[ 1 ], ( a[ 2 ] + b[ 2 ] ) / 2 ], along: [ out[ 2 ], 0, - out[ 0 ] ], up: Y, out }, half = tidy( long / 2 - 0.98 * post ), bar = 0.045, frame = { stile: { ...stile, size: [ 1, bar, 0.055 ] as Vec }, stick }, band = ( y: number, h: number ) => framed( s, { ...p, at: spot( p, 0, y, 0.027 ) }, half - bar, tidy( h / 2 - bar ), LATTICES[ hanging ]( half - bar, tidy( h / 2 - bar ), s.rng ), frame );
+	const long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), p: Plane = { at: [ ( a[ 0 ] + b[ 0 ] ) / 2, a[ 1 ], ( a[ 2 ] + b[ 2 ] ) / 2 ], along: [ out[ 2 ], 0, - out[ 0 ] ], up: Y, out }, half = tidy( long / 2 - 0.98 * post ), bar = 0.045, frame = { stile: { ...stile, size: [ 1, bar, 0.055 ] as Vec }, stick }, band = ( y: number, h: number ) => framed( s, { ...p, at: spot( p, 0, y, 0.027 ) }, half - bar, tidy( h / 2 - bar ), LATTICES[ hanging ?? 'steps' ]( half - bar, tidy( h / 2 - bar ), s.rng ), frame );
 	const drop = Math.min( 0.42, 0.17 * high );
-	band( high - drop / 2 - 0.02, drop );
+	if ( hanging ) band( high - drop / 2 - 0.02, drop );
 	if ( fill !== 'seat' ) return;
 	const seat = 0.45, broad = 1.7 * post + 0.14;
 	band( seat / 2 - 0.02, seat - 0.05 );

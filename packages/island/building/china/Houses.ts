@@ -1,5 +1,5 @@
 // Houses as skeletons: what a few numbers of each kind come to by the carpenters' rules ( Frames.ts ).
-import { type Fill, type FramePlan, inBays, ringOf } from '../../../render/building.ts';
+import { type Fill, type FramePlan, type Skeleton, bones, coffered, frameOf, heightOf, inBays, onSide, ringOf, riseOf, together, widened } from '../../../render/building.ts';
 import { LAID, greatHall, smallHouse, stepped, sweptQing } from './Frames.ts';
 
 export const all = ( n: number, fill: Fill ): Fill[] => Array.from( { length: n }, () => fill );
@@ -59,6 +59,14 @@ export function palaceHall( sets: readonly number[], side: readonly number[], cl
 
 }
 
+/** A hall whose roof stops halfway up on a level ridge all round, and is flat within that. `upto`: how far in from the posts. */
+export function flatTopped( plan: FramePlan, upto: number, from = 0 ): Skeleton {
+
+	const { steps } = plan, first = steps[ 0 ], house = frameOf( { ...plan, steps: [ first, [ upto, 0.6 * upto ] ], closing: { as: 'skirt', upto }, crest: undefined }, from ), [ side ] = house.roofs[ 0 ].sides, top = onSide( side, 0, side.top )[ 1 ];
+	return together( house, bones( { floors: [ { as: 'roof', of: 'flat', corners: widened( plan.corners, - upto - 0.02 ), holes: [], top: top + 0.05, thick: 0.24, way: [ 0, 0, 1 ] } ] } ) );
+
+}
+
 /** A covered walk: posts on both sides and nothing between them. */
 export function gallery( bays: number, { bay = 3, deep = 2.6 }: { bay?: number; deep?: number } = {} ): FramePlan {
 
@@ -67,5 +75,13 @@ export function gallery( bays: number, { bay = 3, deep = 2.6 }: { bay?: number; 
 		...h, ...inBays( front, [ deep ] ), steps: stepped( deep / 4, [ 0.5, 0.7 ] ), eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: { as: 'gables', over: 0.5 },
 		floor: { high: 0.3, out: h.apron, steps: { count: 2, tread: 0.32, bays: [ Math.floor( bays / 2 ) ] } }, fills: [ front.map( ( _, i ): Fill => i === Math.floor( bays / 2 ) ? 'open' : 'seat' ), [ 'open' ], all( bays, 'seat' ), [ 'open' ] ], wall: { thick: 0.3, out: 0.1 },
 	};
+
+}
+
+/** A hall with a ceiling under its lowest beams, and a well in it if `well` says over which bay. */
+export function ceiledHall( plan: FramePlan, more: Parameters<typeof coffered>[ 3 ] = {}, from = 0 ): Skeleton {
+
+	const { corners, bays, floor, posts, brackets, seat, purlin, beam } = plan, low = heightOf( riseOf( plan ) )( 0 ) - purlin - beam.high;
+	return together( frameOf( plan, from ), coffered( corners, [ bays[ 0 ], bays[ 1 ] ], from + floor.high + posts.high + ( brackets?.high ?? seat ) + low - 0.2, more ) );
 
 }

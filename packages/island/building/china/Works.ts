@@ -29,6 +29,7 @@ export function cityGate( long: number, deep: number, high: number, { passages =
 		const z = deep / 2 - THICK, spring = up - wide / 2, T = 0.5;
 		for ( const e of [ - 1, 1 ] ) out.walls.push( { as: 'wall', of: 'base', from: [ at + e * ( wide / 2 + T / 2 ), 0, - z ], to: [ at + e * ( wide / 2 + T / 2 ), 0, z ], thick: T, head: level( 2 * z, spring ), out: [ - e, 0, 0 ] } );
 		out.vaults.push( { of: 'base', as: 'barrel', corners: [ [ at - wide / 2, z ], [ at - wide / 2, - z ], [ at + wide / 2, - z ], [ at + wide / 2, z ] ], spring, rise: wide / 2, thick: RING } );
+		out.floors.push( { as: 'floor', of: 'road', corners: rectangle( wide, deep + 0.6 ).map( ( [ x, y ] ): Corner => [ x + at, y ] ), holes: [], top: 0.03, thick: 0.14, way: [ 0, 0, 1 ] } );
 
 	}
 	const [ a, b, c, d ] = widened( corners, - 0.21 );
