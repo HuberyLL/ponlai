@@ -44,10 +44,10 @@ const flat = ( { from: a, to: b }: Stretch ) => { const l = Math.hypot( b[ 0 ] -
 const go = ( p: P2, d: P2, k: number, e: P2 = [ 0, 0 ], l = 0 ): P2 => [ p[ 0 ] + d[ 0 ] * k + e[ 0 ] * l, p[ 1 ] + d[ 1 ] * k + e[ 1 ] * l ];
 
 /** The runs that meet end to end, in the order one walks them: each list is one wall. A run may have to be walked backward. */
-export function joined( runs: readonly Stretch[] ): Stretch[][] {
+export function joined<S extends Stretch>( runs: readonly S[] ): S[][] {
 
-	const left = [ ...runs ], out: Stretch[][] = [];
-	const turned = ( r: Stretch ): Stretch => { const { l } = flat( r ); return { ...r, from: r.to, to: r.from, head: r.head.map( ( [ s, h ] ) => [ l - s, h ] as const ).reverse(), holes: r.holes?.map( ( h ) => ( { ...h, at: l - h.at } ) ) }; };
+	const left = [ ...runs ], out: S[][] = [];
+	const turned = ( r: S ): S => { const { l } = flat( r ); return { ...r, from: r.to, to: r.from, head: r.head.map( ( [ s, h ] ) => [ l - s, h ] as const ).reverse(), holes: r.holes?.map( ( h ) => ( { ...h, at: l - h.at } ) ) }; };
 	const meets = ( a: Stretch, b: Stretch ) => Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] ) < 0.75 * ( a.thick + b.thick ) && Math.abs( flat( a ).d[ 0 ] * flat( b ).d[ 1 ] - flat( a ).d[ 1 ] * flat( b ).d[ 0 ] ) > 0.05;
 	while ( left.length ) {
 
