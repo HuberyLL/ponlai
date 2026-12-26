@@ -183,6 +183,7 @@ function islandsOf( index: Uint32Array, spot: ( corner: number ) => number ): { 
 
 }
 
+/** numbers `lies` tells of each piece */
 const LIE = 7;
 
 /** How each piece lies: its middle, the way it is longest, and how wide it is across that against its length, 0 to 1. */
