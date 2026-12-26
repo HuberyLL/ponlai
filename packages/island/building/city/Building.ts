@@ -64,13 +64,16 @@ export function between( { corners, holes }: Area, low: number, high: number ): 
 
 }
 
+const DRY = new WeakMap<Spread, Spread>(), dryOf = ( s: Spread ): Spread => { let d = DRY.get( s ); if ( ! d ) DRY.set( s, d = { ...s, foot: 0 } ); return d; };
 function walled( s: Structure, walls: readonly Wall[], kit: WallKit ): void {
 
 	const { masonry, front, back, reveal = front, top = front, bed, bands = [], coping, lines = [] } = kit;
 	// ( bricks go up through all storeys, in one bond )
 	if ( masonry ) for ( const level of levelsOf( heaped( walls ) ) ) masoned( s, level, masonry );
-	const put = ( face: Flat, skin: Skin, out = 0 ) => {
+	const put = ( face: Flat, said: Skin, out = 0 ) => {
 
+		// ( what splashes up from the ground reaches the lowest storey only )
+		const skin = said.as === 'spread' && said.foot && face.at[ 1 ] > 1.2 ? dryOf( said ) : said;
 		const f = out ? { ...face, at: [ 0, 1, 2 ].map( ( e ) => face.at[ e ] + face.out[ e ] * out ) as Vec } : face;
 		if ( bed && skin.as !== 'spread' ) skinned( s, { ...f, at: [ 0, 1, 2 ].map( ( e ) => f.at[ e ] - f.out[ e ] * ( skin.as === 'set' ? skin.back : skin.thick ) ) as Vec }, bed );
 		skinned( s, f, skin );

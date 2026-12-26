@@ -30,6 +30,7 @@ export { type Corner, type Side, acrossOf, levelOn, levelsOn, onSide, outOf, rea
 export { type Arc, type Arch, arcsOf, voussoirsOf } from './building/plan/Arches.ts';
 export { type Area, type Spot, boundsOf, crossingsAt, lessBy, linesOver, oblongsOf, setOut, turnedTo, within } from './building/plan/Areas.ts';
 export { type Storey, balconyOn, blockOf, curtained, gridOf, gridOutline, insetBy, loggiasOn, pitchedOver, portalsOf, sideOf, stepsTo } from './building/plan/Blocks.ts';
+export { poles, scaffold, street } from './building/plan/Streets.ts';
 export { inEach, like, walledIn } from './building/plan/Boxes.ts';
 export { type Weathering, buttress, flying } from './building/plan/Buttress.ts';
 export { type Corbel, crenelled, lengthOf, machicolated, onOutline } from './building/plan/Corbels.ts';

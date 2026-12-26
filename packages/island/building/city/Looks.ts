@@ -75,6 +75,10 @@ export const CASTS = {
 	fair: cast( 'formed panel', 'fairface', [ 1.8, 0.9 ], 0, 0.02, { from: 'side', variants: 6, more: { ties: [ 3, 2 ], fine: 0.0026 } } ), smooth: cast( 'formed panel', 'fairface', [ 1.2, 2.4 ], 0, 0.02, { variants: 5, more: { fine: 0.003 } } ), boards: cast( 'boarded face', 'boarded', [ 2.4, 1.2 ], 0, 0.02, { variants: 6, more: { boards: 0.12, fine: 0.0022 } } ), upright: cast( 'boarded face', 'boarded', [ 1.2, 2.4 ], 0, 0.02, { variants: 6, more: { boards: 0.12, upright: true, fine: 0.0022 } } ),
 	/** pebbles washed bare */
 	pebbles: cast( 'washed panel', 'washed', [ 2.8, 2.7 ], 0.018, 0.12, { fits: true, variants: 5, more: { fine: 0.0024 } } ),
+	/** the tiles of a hung ceiling with their rails */
+	ceiling: cast( 'ceiling tile', 'ceiling', [ 0.6, 0.6 ], 0, 0.02, { from: 'middle', variants: 5, more: { fine: 0.0026 } } ),
+	/** a road's wearing course */
+	asphalt: cast( 'asphalt', 'asphalt', [ 1.8, 1.8 ], 0, 0.04, { from: 'side', variants: 5, more: { fine: 0.0022 } } ),
 	/** stone sawn thin and hung: rough and pale, polished and dark */
 	granite: cast( 'stone slab', 'granite', [ 0.9, 0.6 ], 0.008, 0.03, { fits: true, variants: 7, more: { flamed: true, fine: 0.0022 } } ), dark: cast( 'stone slab', 'granite', [ 0.9, 0.6 ], 0.004, 0.03, { fits: true, variants: 7, more: { stone: CITY_CONCRETE.granite.dark, fine: 0.0022 } } ), marble: cast( 'marble slab', 'marble', [ 0.9, 0.6 ], 0.003, 0.02, { fits: true, variants: 7, more: { fine: 0.0024 } } ), terrazzo: cast( 'terrazzo', 'terrazzo', [ 1, 1 ], 0.003, 0.02, { fits: true, more: { fine: 0.002 } } ),
 } as const satisfies Record<string, Cast>;

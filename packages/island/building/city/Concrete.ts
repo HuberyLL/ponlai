@@ -386,7 +386,7 @@ export const PAVER: Block = {
 export const JOINT_SAND: Block = { ...mortar, surface: 'earth', size: [ 1, 1, 0.05 ], face: { grain: { length: 0.03, high: 0.0032, fall: 0.6, least: 0.002 } }, skin: { ...mortar.skin, beds: [ [ 0.19, 0.155, 0.11 ], [ 0.14, 0.115, 0.082 ], [ 0.24, 0.2, 0.145 ] ] } };
 export const PEBBLE: Carved = { surface: 'gravel', form: { kind: 'ball', size: [ 0.011, 0.0065, 0.0085 ] }, edge: 0.001, wears: 0.02, warped: { length: 0.008, high: 0.002 }, face: {}, torn: {}, marks: [], skin: { ...PLAIN, beds: [ [ 0.27, 0.255, 0.23 ], [ 0.18, 0.172, 0.16 ], [ 0.36, 0.33, 0.28 ] ], differ: 0.3 }, fresh: { colour: [ 0.4, 0.4, 0.4 ], share: 0 }, fine: 0.0008 };
 
-export const CITY_CONCRETE = { materials: MATERIALS, fairface: FAIRFACE, cup: CUP, boarded: BOARDED, aggregate: AGGREGATE, terrazzo: TERRAZZO, column: COLUMN, bar: BAR_SHEET, tie: TIE, hollow: HOLLOW as Carved, jointed: JOINTED, core: { ...mortar, surface: 'concrete', skin: PLAIN } as Block, kerbstone: KERB, road: KERB_ROAD, paver: PAVER, sand: JOINT_SAND, pebble: PEBBLE, granite: GRANITE, marble: MARBLE };
+export const CITY_CONCRETE = { materials: MATERIALS, asphalt: ROAD, fairface: FAIRFACE, cup: CUP, boarded: BOARDED, aggregate: AGGREGATE, terrazzo: TERRAZZO, column: COLUMN, bar: BAR_SHEET, tie: TIE, hollow: HOLLOW as Carved, jointed: JOINTED, core: { ...mortar, surface: 'concrete', skin: PLAIN } as Block, kerbstone: KERB, road: KERB_ROAD, paver: PAVER, sand: JOINT_SAND, pebble: PEBBLE, granite: GRANITE, marble: MARBLE };
 
 // ---- their rules
 

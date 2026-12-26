@@ -19,18 +19,23 @@ export interface RailKit {
 	lines?: { member: Member; at: readonly number[]; aside?: number };
 	/** upright between two posts: how far apart at most, from how high, and how far under the rail they end */
 	bars?: { member?: Member; timber?: CoatedTimber; apart: number; from: number; under: number; aside?: number };
+	/** wires or laths that cross aslant between two posts, so far apart: a woven fence, a trellis */
+	lattice?: { member: Member; apart: number; from: number; under: number; aside?: number };
 	/** a sheet or a plate between two posts, its section as high as it is; and glass */
 	panel?: { member: Member; aside?: number };
 	glass?: Glazing & { from: number; under: number; gap: number; aside?: number };
+	/** how long a piece of the rail along the top is, and the joint between two */
+	most?: number;
+	joint?: number;
 }
 const mixed = ( a: Vec, b: Vec, t: number, up = 0 ): Vec => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t + up, a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t ];
 
-export function railed( s: Structure, { line: said, high }: Pick<Rail, 'line' | 'high'>, { posts, top, hand, lines, bars, panel, glass }: RailKit ): void {
+export function railed( s: Structure, { line: said, high }: Pick<Rail, 'line' | 'high'>, { posts, top, hand, lines, bars, lattice, panel, glass, most = 6, joint }: RailKit ): void {
 
 	const line = said.filter( ( p, k ) => ! k || Math.hypot( p[ 0 ] - said[ k - 1 ][ 0 ], p[ 1 ] - said[ k - 1 ][ 1 ], p[ 2 ] - said[ k - 1 ][ 2 ] ) > 0.02 ), n = line.length - 1, ring = n > 2 && Math.hypot( line[ n ][ 0 ] - line[ 0 ][ 0 ], line[ n ][ 1 ] - line[ 0 ][ 1 ], line[ n ][ 2 ] - line[ 0 ][ 2 ] ) < 0.03;
 	if ( n < 1 ) return;
 	const raised = ( up: number ): Vec[] => ( ring ? line.slice( 0, - 1 ) : line ).map( ( [ x, y, z ] ) => [ x, y + up, z ] );
-	if ( top ) drawnAlong( s, 'rail', top, raised( high ), { closed: ring, most: 6 } );
+	if ( top ) drawnAlong( s, 'rail', top, raised( high ), { closed: ring, most, joint } );
 	for ( const h of lines?.at ?? [] ) drawnAlong( s, 'line', lines!.member, raised( h ), { closed: ring, most: 6 } );
 	for ( let i = 0; i < n; i ++ ) {
 
@@ -59,6 +64,18 @@ export function railed( s: Structure, { line: said, high }: Pick<Rail, 'line' | 
 					const low = at( t( wide * j / m ), bars.from, bars.aside ), up = at( t( wide * j / m ), high - bars.under, bars.aside );
 					if ( bars.member ) drawn( s, 'bar', bars.member, low, up, out );
 					else if ( bars.timber ) s.place( timber( s, 'bar', bars.timber, 8, Math.round( ( up[ 1 ] - low[ 1 ] ) * 100 ) / 100 ), [ low[ 0 ], ( low[ 1 ] + up[ 1 ] ) / 2, low[ 2 ] ], Y, out, { older: jog( s, 0.12 ) } );
+
+				}
+
+			}
+			if ( lattice ) {
+
+				const { member, apart, from, under, aside = 0 } = lattice, h = high - under - from, step = apart * Math.SQRT2;
+				for ( const e of [ 1, - 1 ] ) for ( let u = - h + step / 2; u < wide; u += step ) {
+
+					// ( it comes up at u and is cut off by the posts on both sides )
+					const lo = Math.max( 0, u ), hi = Math.min( wide, u + h ), place = ( v: number ) => at( t( e > 0 ? v : wide - v ), from + v - u, aside + 0.0012 * e );
+					if ( hi - lo > 0.03 ) drawn( s, 'wire', member, place( lo ), place( hi ), out, { variants: 2 } );
 
 				}
 
