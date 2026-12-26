@@ -2,10 +2,10 @@
 // was the mould it was poured in. The face says when it was built: small stones set on their corners like the
 // meshes of a net, or long thin bricks with mortar as thick as they are. Over most of them went plaster, painted
 // in broad fields with thin lines.
-import { type Block, type Carved, type Coat, type Colour, type PartMaterial, type Placed, type Point, type Stretch, type Stroke, type Structure, type Vec, disc } from '../../../render/building.ts';
+import { type Block, type Carved, type Coat, type Colour, type PartMaterial, type Point, type Stretch, type Stroke, type Structure, type Vec, disc } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, block, carved, cutBlock, jog } from '../Laying.ts';
-import { GREEN_BRONZE, METAL, WASH, washed } from '../Making.ts';
+import { METAL, WASH, washed } from '../Making.ts';
 import { type Band, type Masonry, masoned } from '../Masonry.ts';
 import type { Stone } from '../Orders.ts';
 import type { Set } from '../Skins.ts';
@@ -22,12 +22,12 @@ const MATERIALS: Record<string, PartMaterial> = { ...EUROPE_MASONRIES.materials,
 /** The brick of the city: a great flat tile broken in triangles, its long side out: from the yellow of straw to a dull red. */
 const ROMAN: Block = {
 	...gothic.stretcher, surface: 'clay', size: [ 0.27, 0.037, 0.12 ], differ: 0.05, bowed: 0.001, twisted: 0.004, edge: [ 0.0012, 0.0045 ], ragged: { size: 0.006, high: 0.0008 }, burnt: undefined, marks: [], chips: { per: 5, deep: [ 0.0006, 0.005 ], long: [ 3, 9 ], corners: 0.2, corner: [ 0.002, 0.009 ], broken: 0.03 }, fine: 0.002,
-	skin: { ...brick.skin, beds: [ [ 0.4, 0.2, 0.112 ], [ 0.45, 0.265, 0.155 ], [ 0.36, 0.155, 0.085 ], [ 0.49, 0.33, 0.205 ], [ 0.42, 0.225, 0.13 ], [ 0.34, 0.17, 0.105 ] ], differ: 0.14, drift: [ 0.08, 0.14 ], coats: [ { colour: [ [ 0.2, 0.15, 0.115 ], [ 0.13, 0.105, 0.085 ] ], share: 0.34, cover: 0.45, length: 0.2, streak: 3, gather: [ 0.5, 0.5 ], roughness: 0.93 }, { colour: [ [ 0.5, 0.44, 0.35 ], [ 0.58, 0.52, 0.43 ] ], share: 0.1, cover: 0.4, length: 0.06, gather: [ 0.3, 0.8 ], roughness: 0.95 } ] },
+	skin: { ...brick.skin, beds: [ [ 0.4, 0.23, 0.132 ], [ 0.45, 0.29, 0.176 ], [ 0.36, 0.182, 0.104 ], [ 0.48, 0.342, 0.218 ], [ 0.42, 0.25, 0.148 ], [ 0.345, 0.195, 0.12 ] ], differ: 0.14, drift: [ 0.08, 0.14 ], coats: [ { colour: [ [ 0.2, 0.15, 0.115 ], [ 0.13, 0.105, 0.085 ] ], share: 0.34, cover: 0.45, length: 0.2, streak: 3, gather: [ 0.5, 0.5 ], roughness: 0.93 }, { colour: [ [ 0.5, 0.44, 0.35 ], [ 0.58, 0.52, 0.43 ] ], share: 0.1, cover: 0.4, length: 0.06, gather: [ 0.3, 0.8 ], roughness: 0.95 } ] },
 };
 /** Mortar of lime and the sand of a volcano, as thick as the bricks. */
 const POZZOLAN: Block = { ...mortar, size: [ 1, 1, 0.09 ], face: { grain: { length: 0.05, high: 0.003, fall: 0.75, least: 0.002 }, pits: [ { every: 0.014, radius: [ 0.0008, 0.003 ], deep: 0.7, share: 0.3, crowd: 0.05 } ] }, grit: { every: 0.006, size: 0.003, colour: [ 0.2, 0.14, 0.11 ], share: 0.4 }, fine: 0.0034, skin: { ...mortar.skin, beds: [ [ 0.4, 0.345, 0.27 ], [ 0.35, 0.3, 0.235 ], [ 0.45, 0.395, 0.315 ] ], grime: { colour: [ 0.15, 0.13, 0.1 ], most: 0.6, from: 0.14 } } };
 const BRICKED: Band = { name: 'thin brick', block: ROMAN, bed: POZZOLAN, joint: 0.017, back: 0.007, loose: [ 0.004, 0.0016, 0.006 ], variants: 20, older: 0.2, stones: { long: [ 0.7, 0.85, 1, 1.1, 1.25 ], high: [ 0.054 ] } };
-const LINTEL = rubble.lintel, BRICK: Masonry = { bands: [ BRICKED ], lintel: LINTEL, lintels: 0.28, voussoir: { ...ROMAN, size: [ 0.45, 0.04, 0.3 ] } };
+const LINTEL = rubble.lintel, BRICK: Masonry = { bands: [ BRICKED ], arched: 0.012, lintel: LINTEL, lintels: 0.28, voussoir: { ...ROMAN, size: [ 0.45, 0.04, 0.3 ] } };
 /** The same with bricks twice as long: a wall so large that no one sees the single one. */
 const GREAT: Masonry = { ...BRICK, bands: [ { ...BRICKED, name: 'great thin brick', block: { ...ROMAN, size: [ 0.58, 0.042, 0.14 ], fine: 0.003 }, joint: 0.022, stones: { ...BRICKED.stones!, high: [ 0.064 ] } } ], voussoir: { ...ROMAN, size: [ 0.6, 0.045, 0.3 ] } };
 
@@ -38,7 +38,7 @@ const NET: Set = { as: 'set', name: 'net stone', block: TUFA, thick: 0.07, back:
 
 // ---- plaster and its colours
 const dyed = ( of: readonly Colour[], gone = 0.14 ): Coat => { const mean = [ 0, 1, 2 ].map( ( k ) => of.reduce( ( t, c ) => t + c[ k ], 0 ) / of.length ), pale = ( k: number ): Colour => mean.map( ( v ) => v + ( 0.62 - v ) * k ) as unknown as Colour, dark = ( k: number ): Colour => mean.map( ( v ) => v * k ) as unknown as Colour; return { ...washed( of, [ [ 0.56, 0.48, 0.37 ], [ 0.5, 0.42, 0.32 ] ], { pale: [ pale( 0.22 ), pale( 0.38 ) ], dark: [ dark( 0.62 ), dark( 0.42 ) ], gone } ), fine: 0.0026 }; };
-const COLOURS = { white: dyed( [ [ 0.68, 0.62, 0.51 ], [ 0.63, 0.57, 0.46 ], [ 0.72, 0.665, 0.56 ] ], 0.1 ), red: dyed( [ [ 0.35, 0.07, 0.036 ], [ 0.31, 0.058, 0.032 ], [ 0.39, 0.09, 0.048 ] ] ), ochre: dyed( [ [ 0.55, 0.34, 0.1 ], [ 0.5, 0.3, 0.085 ], [ 0.59, 0.385, 0.135 ] ] ), black: dyed( [ [ 0.034, 0.03, 0.028 ], [ 0.045, 0.039, 0.034 ] ], 0.1 ) };
+const COLOURS = { white: dyed( [ [ 0.68, 0.62, 0.51 ], [ 0.63, 0.57, 0.46 ], [ 0.72, 0.665, 0.56 ] ], 0.1 ), red: dyed( [ [ 0.33, 0.085, 0.048 ], [ 0.29, 0.07, 0.042 ], [ 0.365, 0.108, 0.062 ] ] ), ochre: dyed( [ [ 0.55, 0.34, 0.1 ], [ 0.5, 0.3, 0.085 ], [ 0.59, 0.385, 0.135 ] ] ), black: dyed( [ [ 0.034, 0.03, 0.028 ], [ 0.045, 0.039, 0.034 ] ], 0.1 ) };
 /** Bands of plaster over rubble from the foot up, each with its colour: a dark foot, a broad field, white over it. */
 const painted = ( ...of: ReadonlyArray<readonly [ upto: number | undefined, colour: keyof typeof COLOURS ]> ): Masonry => ( { ...rubble, voussoir: BRICK.voussoir, bands: of.map( ( [ upto, colour ] ) => ( { ...rubble.bands[ 0 ], name: 'core stone', upto, coat: COLOURS[ colour ] } ) ) } );
 
@@ -71,10 +71,8 @@ const W = 2.2, H = 2.5, FRESCO: Carved = {
 const BRICK_STONE: Stone = { ...ROME_STONES.travertine.cut, surface: 'clay', skin: ROMAN.skin, face: ROMAN.face, fresh: ROMAN.fresh, fine: 0.004 };
 /** What a mason leaves of concrete cast on boards: the marks of the boards, stones that show. */
 const CONCRETE: Stone = { ...ROME_STONES.travertine.cut, surface: 'lime', skin: { ...POZZOLAN.skin, beds: [ [ 0.42, 0.355, 0.265 ], [ 0.37, 0.31, 0.23 ], [ 0.46, 0.4, 0.31 ] ], coats: [ { colour: [ [ 0.26, 0.225, 0.17 ], [ 0.18, 0.155, 0.12 ] ], share: 0.4, cover: 0.45, length: 0.4, streak: 2, roughness: 0.94 } ] }, face: { grain: { length: 0.08, high: 0.003, fall: 0.8, least: 0.003 }, pits: [ { every: 0.03, radius: [ 0.001, 0.007 ], deep: 0.6, share: 0.3, crowd: 0.1 } ] }, edge: 0.012, fine: 0.006 };
-/** A lamp of bronze that hangs on chains, two spouts with a flame. */
-const LAMP: Carved = { ...GREEN_BRONZE, face: {}, torn: {}, marks: [], fresh: { colour: [ 0.4, 0.26, 0.12 ], share: 0.2 }, edge: 0.0008, wears: 0.05, fine: 0.0011, form: { kind: 'joined', soft: 0.004, of: [ { form: { kind: 'ball', size: [ 0.1, 0.042, 0.085 ] }, at: [ 0, 0, 0 ] }, ...[ 1, - 1 ].flatMap( ( e ): Placed[] => [ { form: { kind: 'limb', line: [ [ e * 0.04, 0.004, 0, 0.014 ], [ e * 0.075, 0.006, 0, 0.012 ], [ e * 0.1, 0.012, 0, 0.014 ] ] } }, { form: { kind: 'turned', line: [ [ 0, 0 ], [ 0, 0.007 ], [ 0.02, 0.007 ], [ 0.02, 0 ] ] }, at: [ e * 0.1, 0.012, 0 ], turn: [ 0, 0, Math.PI / 2 ], less: true } ] ), { form: { kind: 'limb', line: [ [ 0, 0.016, 0, 0.004 ], [ 0, 0.05, 0, 0.003 ] ] } } ] } };
 
-export const ROME_WALLS = { materials: MATERIALS, brick: BRICK, great: GREAT, net: NET, bed: POZZOLAN, thin: ROMAN, painted, colours: COLOURS, fresco: FRESCO, brickwork: BRICK_STONE, concrete: CONCRETE, lamp: LAMP };
+export const ROME_WALLS = { materials: MATERIALS, brick: BRICK, great: GREAT, net: NET, bed: POZZOLAN, thin: ROMAN, painted, colours: COLOURS, fresco: FRESCO, brickwork: BRICK_STONE, concrete: CONCRETE };
 type Numbers = typeof ROME_WALLS;
 
 const wall = ( from: Vec, to: Vec, thick: number, high: number, holes: Stretch[ 'holes' ] = [] ): Stretch => ( { from, to, thick, head: [ [ 0, high ], [ 99, high ] ], holes } );
@@ -95,5 +93,4 @@ export const ROME_WALL_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	romebrick: ( build, { brick: of }, seed ) => masoned( build.structure( { age: 0.45, damp: 0.08, coarse: 1.2 }, seed ), [ wall( [ - 0.95, 0, 0 ], [ 0.95, 0, 0 ], 0.6, 1.9, [ { at: 0.95, wide: 0.85, foot: 0.5, head: 1.2, rise: 0.12, ring: 0.45, arch: 'arc' } ] ) ], of ),
 	romenet: ( build, n, seed ) => netted( build.structure( { age: 0.5, damp: 0.1, coarse: 1.2 }, seed ), n ),
 	romefresco: ( build, { fresco }, seed ) => { const s = build.structure( { age: 0.4, damp: 0.04 }, seed ); s.place( carved( s, 'painted wall', fresco, 1 ), [ 0, H / 2, 0 ], X, Y ); },
-	romelamp: ( build, { lamp }, seed ) => { const s = build.structure( { age: 0.4, damp: 0.04 }, seed ); s.place( carved( s, 'lamp', lamp, 1 ), [ 0, 0.05, 0 ], X, Y ); },
 };

@@ -54,7 +54,7 @@ const QUARRIES = {
 	marble: quarried( { surface: 'romeMarble', beds: [ [ 0.62, 0.515, 0.375 ], [ 0.67, 0.585, 0.455 ], [ 0.56, 0.445, 0.3 ], [ 0.7, 0.63, 0.52 ], [ 0.64, 0.545, 0.41 ] ], fresh: [ 0.76, 0.72, 0.65 ], coats: [ run( 0.26, [ [ 0.5, 0.36, 0.2 ], [ 0.42, 0.29, 0.16 ] ] ), crusted( 0.05 ), specks( 0.16 ) ] } ),
 	/** what a city's air has washed white and left black under its edges */
 	whitestone: quarried( { surface: 'romeMarble', beds: [ [ 0.62, 0.575, 0.49 ], [ 0.57, 0.525, 0.445 ], [ 0.66, 0.62, 0.54 ], [ 0.6, 0.53, 0.42 ] ], fresh: [ 0.74, 0.7, 0.63 ], coats: [ run( 0.34, [ [ 0.34, 0.31, 0.255 ], [ 0.24, 0.215, 0.18 ] ] ), crusted( 0.16 ), specks( 0.2 ) ] } ),
-	travertine: quarried( { surface: 'romeTravertine', beds: [ [ 0.5, 0.425, 0.32 ], [ 0.55, 0.475, 0.365 ], [ 0.46, 0.38, 0.28 ], [ 0.58, 0.51, 0.405 ] ], fresh: [ 0.62, 0.555, 0.45 ], holes: { share: 0.3, most: 0.011 }, layers: 0.05, coats: [ run( 0.4, [ [ 0.28, 0.25, 0.2 ], [ 0.19, 0.17, 0.14 ] ] ), crusted( 0.14 ), specks( 0.22 ) ] } ),
+	travertine: quarried( { surface: 'romeTravertine', beds: [ [ 0.5, 0.425, 0.32 ], [ 0.55, 0.475, 0.365 ], [ 0.46, 0.38, 0.28 ], [ 0.58, 0.51, 0.405 ] ], fresh: [ 0.62, 0.555, 0.45 ], holes: { share: 0.3, most: 0.011 }, layers: 0.05, coats: [ run( 0.28, [ [ 0.35, 0.31, 0.245 ], [ 0.26, 0.23, 0.185 ] ] ), crusted( 0.06 ), specks( 0.2 ) ] } ),
 	shellstone: quarried( { surface: 'romeShell', beds: [ [ 0.47, 0.375, 0.25 ], [ 0.42, 0.34, 0.235 ], [ 0.52, 0.425, 0.295 ], [ 0.38, 0.325, 0.25 ] ], fresh: [ 0.58, 0.475, 0.33 ], holes: { share: 0.5, most: 0.016 }, layers: 0.09, edge: 0.007, chips: 2.4, coats: [ run( 0.3, [ [ 0.3, 0.275, 0.23 ], [ 0.22, 0.2, 0.17 ] ] ), specks( 0.32 ), spots( 0.12 ) ] } ),
 	limestone: quarried( { surface: 'limestone', beds: [ [ 0.56, 0.49, 0.37 ], [ 0.51, 0.44, 0.325 ], [ 0.6, 0.535, 0.42 ], [ 0.5, 0.405, 0.27 ] ], fresh: [ 0.64, 0.57, 0.45 ], coats: [ run( 0.34, [ [ 0.33, 0.305, 0.255 ], [ 0.22, 0.205, 0.175 ] ] ), crusted( 0.12 ), specks( 0.26 ), spots( 0.06 ) ] } ),
 	golden: quarried( { surface: 'romeShell', beds: [ [ 0.5, 0.375, 0.215 ], [ 0.55, 0.43, 0.27 ], [ 0.45, 0.325, 0.18 ], [ 0.52, 0.42, 0.29 ] ], fresh: [ 0.6, 0.47, 0.29 ], holes: { share: 0.32, most: 0.012 }, coats: [ run( 0.38, [ [ 0.27, 0.24, 0.19 ], [ 0.17, 0.155, 0.13 ] ] ), specks( 0.3 ), spots( 0.08 ) ] } ),
@@ -73,9 +73,10 @@ export const squaredWall = ( { block, bed }: Quarry, { name = 'squared block', h
 /** A stone of a road: hard, dark, its upper side trodden to a low cushion. */
 const LAVA: Block = { ...ashlar, surface: 'romeLava', size: [ 0.6, 0.24, 0.6 ], askew: 0, edge: [ 0.02, 0.03 ], wears: 0.2, marks: [], ragged: { size: 0.03, high: 0.002 }, chips: { per: 1, deep: [ 0.002, 0.02 ], long: [ 3, 8 ], corners: 0.1, corner: [ 0.01, 0.03 ] }, face: { grain: { length: 0.12, high: 0.0034, fall: 0.7, least: 0.003 }, pits: [ { every: 0.03, radius: [ 0.001, 0.005 ], deep: 0.5, share: 0.3, crowd: 0.1 } ] }, cracks: { size: 0.5, wide: 0.0012, deep: 0.004, share: 0.1 }, fine: 0.005,
 	skin: { ...cut.skin, beds: [ [ 0.115, 0.108, 0.1 ], [ 0.14, 0.13, 0.118 ], [ 0.095, 0.092, 0.09 ], [ 0.165, 0.15, 0.13 ] ], band: 40, differ: 0.12, iron: undefined, edge: 0.1, coats: [ { colour: [ [ 0.23, 0.2, 0.155 ], [ 0.18, 0.155, 0.12 ] ], share: 0.4, cover: 0.45, length: 0.12, hollow: 0.5, roughness: 0.92 } ], roughness: [ 0.62, 0.4 ] }, fresh: { colour: [ 0.17, 0.165, 0.16 ], share: 0.4 } };
-const DUST: Block = { ...EUROPE_STONES.bed, size: [ 1, 1, 0.1 ], fine: 0.006 };
+/** What has been trodden into its joints: sand and the dust of the stones. */
+const DUST: Block = { ...EUROPE_STONES.bed, surface: 'romeLava', size: [ 1, 1, 0.1 ], fine: 0.006, skin: { ...EUROPE_STONES.bed.skin, beds: [ [ 0.17, 0.138, 0.1 ], [ 0.14, 0.115, 0.085 ], [ 0.2, 0.165, 0.12 ] ], coats: [] } };
 
-export const ROME_STONES = { materials: MATERIALS, ...QUARRIES, road: { as: 'cells', name: 'road stone', stone: LAVA, bed: DUST, size: 0.62, strays: 0.17, joint: 0.022, back: 0.035, thick: 0.24 } as const };
+export const ROME_STONES = { materials: MATERIALS, ...QUARRIES, road: { as: 'cells', name: 'road stone', stone: LAVA, bed: DUST, size: 0.62, strays: 0.29, joint: 0.022, back: 0.035, thick: 0.24 } as const };
 type Numbers = typeof ROME_STONES;
 
 const USED = { age: 0.45, damp: 0.06 };

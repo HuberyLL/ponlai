@@ -21,10 +21,12 @@ const { marble, whitestone, travertine, shellstone, limestone, golden, darkstone
 const oak = ( high: number, wide: number, long = 1 ): CoatedTimber => ( { ...EUROPE_FRAMES.wood, size: [ long, high, wide ] } );
 
 /** One of the high stones by which a street is crossed: its upper side an oval, its foot in the road. */
-const STEPPING: PieceKit = { as: 'piece', variants: 4, of: { ...road.stone, edge: 0.04, wears: 0.2, chips: { per: 1, deep: [ 0.003, 0.02 ], long: [ 3, 8 ] }, fine: 0.005, form: { kind: 'sawn', thick: 0.45, line: [ [ - 0.44, - 0.12 ], [ - 0.36, - 0.27 ], [ - 0.1, - 0.33 ], [ 0.22, - 0.32 ], [ 0.42, - 0.18 ], [ 0.45, 0.08 ], [ 0.34, 0.27 ], [ 0.05, 0.33 ], [ - 0.24, 0.31 ], [ - 0.42, 0.12 ] ] } } };
+const STEPPING: PieceKit = { as: 'piece', variants: 4, of: { ...road.stone, edge: 0.022, wears: 0.15, chips: { per: 1, deep: [ 0.003, 0.02 ], long: [ 3, 8 ] }, fine: 0.005, form: { kind: 'joined', of: [ { at: [ 0, 0.1, 0 ], turn: [ Math.PI / 2, 0, 0 ], form: { kind: 'sawn', thick: 0.42, line: [ [ - 0.44, - 0.12 ], [ - 0.36, - 0.27 ], [ - 0.1, - 0.33 ], [ 0.22, - 0.32 ], [ 0.42, - 0.18 ], [ 0.45, 0.08 ], [ 0.34, 0.27 ], [ 0.05, 0.33 ], [ - 0.24, 0.31 ], [ - 0.42, 0.12 ] ] } } ] } } };
 
 // ---- doors
-const BRONZE = { ...CAST, ...GREEN_BRONZE, fine: 0.004 }, DARK = { ...CAST, ...DARK_BRONZE, fine: 0.003 };
+/** Bronze that hands and rain have kept brown, green only in its corners. */
+const BROWN: typeof GREEN_BRONZE = { ...GREEN_BRONZE, skin: { ...GREEN_BRONZE.skin, beds: [ [ 0.095, 0.082, 0.055 ], [ 0.07, 0.06, 0.04 ], [ 0.115, 0.108, 0.075 ] ], coats: [ { colour: [ [ 0.19, 0.25, 0.185 ], [ 0.14, 0.19, 0.145 ] ], share: 0.18, cover: 0.45, length: 0.03, hollow: 0.7, roughness: 0.92 }, { colour: [ [ 0.05, 0.044, 0.034 ], [ 0.075, 0.062, 0.044 ] ], share: 0.35, cover: 0.6, length: 0.05, roughness: 0.8 } ] } };
+const BRONZE = { ...CAST, ...BROWN, fine: 0.004 }, DARK = { ...CAST, ...DARK_BRONZE, fine: 0.003 };
 /** A nail's great round head, a ring in a lion's place. */
 const BOSS = { ...BRONZE, form: { kind: 'turned' as const, line: [ [ - 0.01, 0 ], [ - 0.01, 0.045 ], [ 0.004, 0.045 ], [ 0.012, 0.036 ], [ 0.026, 0.022 ], [ 0.034, 0 ] ] as Array<[ number, number ]> }, fine: 0.0024 }, facing = ( of: typeof BOSS ) => ( { ...of, form: { kind: 'joined' as const, of: [ { form: of.form, turn: [ 0, - Math.PI / 2, 0 ] as [ number, number, number ] } ] } } );
 const LEAVES: NonNullable<OpeningKit[ 'panels' ]> = { look: BRONZE, leaves: 2, heights: [ 1, 2.1, 1 ], rail: 0.26, thick: 0.16, sunk: 0.05, steps: 3, boss: facing( BOSS ), over: 0.2 };

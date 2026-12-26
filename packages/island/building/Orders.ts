@@ -58,11 +58,12 @@ const twoScrolls = ( foot: number, top: number ): Placed[] => {
 
 };
 /** A scroll on each corner, seen from both its sides: it hangs from the slab's corner. */
-const fourScrolls = ( top: number, r: number, far: number, thick: number ): Placed[] => [ 0, 1, 2, 3 ].flatMap( ( k ): Placed[] => {
+/** A scroll on each corner of the slab. `grown`: its two stems rise from the stalks beside it, each so far to a side; else they lie under the slab. */
+const fourScrolls = ( top: number, r: number, far: number, thick: number, grown?: Vec ): Placed[] => [ 0, 1, 2, 3 ].flatMap( ( k ): Placed[] => {
 
 	const a = QUARTER * ( k + 0.5 ), turn: Vec = [ 0, - a, 0 ], one: Placed[] = [
 		{ form: { kind: 'turned', line: [ [ - thick, 0 ], [ - thick, 0 ], [ - thick, r - 0.01 ], [ - thick, r - 0.01 ], [ 0, r - 0.03 ], [ thick, r - 0.01 ], [ thick, r - 0.01 ], [ thick, 0 ], [ thick, 0 ] ] }, at: [ far - r, top - r, 0 ], turn: [ 0, QUARTER, 0 ] },
-		limb( [ [ 0.3, top - 0.05, 0, 0.045 ], [ 0.5 * far, top - 0.035, 0, 0.045 ], [ far - r, top - 0.03, 0, 0.035 ] ], { soft: 0.01 }, 1.4 ),
+		...grown ? [ 1, - 1 ].map( ( e ) => limb( [ [ grown[ 0 ], grown[ 1 ], e * grown[ 2 ], 0.036 ], [ grown[ 0 ] + 0.05, top - 0.19, e * 0.8 * grown[ 2 ], 0.034 ], [ far - 2.4 * r, top - 0.065, e * 0.4 * grown[ 2 ], 0.034 ], [ far - r, top - 0.024, e * 0.4 * thick, 0.03 ] ], { soft: 0.01 }, 1.2 ) ) : [ limb( [ [ 0.3, top - 0.05, 0, 0.045 ], [ 0.5 * far, top - 0.035, 0, 0.045 ], [ far - r, top - 0.03, 0, 0.035 ] ], { soft: 0.01 }, 1.4 ) ],
 		...[ 1, - 1 ].flatMap( ( q ) => [ limb( scroll( r - 0.01, 0.16 * r, 1, 0, 0.085 * r ).map( ( [ u, v, , w ] ): At => [ far - r + u, top - r + v, q * ( thick + 0.002 ), w ] ), { soft: 0.003 } ), { form: { kind: 'ball' as const, size: [ 0.34 * r, 0.34 * r, 0.05 ] as Vec }, at: [ far - r, top - r, q * ( thick + 0.004 ) ] as Vec } ] ),
 	];
 	return [ { form: { kind: 'joined', of: one, soft: 0.004 }, turn } ];
@@ -80,15 +81,15 @@ const acanthus = ( r: number, y: number, high: number, wide: number, over: numbe
 
 	// ( so high up a leaf: how far out it stands there and how high )
 	const way = ( t: number ): readonly [ number, number ] => t < 0.72 ? [ r + 0.03 + 0.05 * t + 0.09 * over * t ** 3, y + high * t * 1.22 ] : [ r + 0.03 + 0.05 * t + 0.09 * over * t ** 3 + over * 0.55 * Math.sin( ( t - 0.72 ) / 0.28 * 1.75 ), y + high * ( 0.878 + 0.122 * Math.sin( ( t - 0.72 ) / 0.28 * 2.7 ) ) ], broad = ( t: number ) => wide * ( 0.62 + 0.75 * t - 0.95 * t ** 3 );
-	const rib = [ 0, 0.2, 0.4, 0.6, 0.74, 0.84, 0.93, 1 ];
+	const rib = [ 0, 0.2, 0.4, 0.6, 0.74, 0.84, 0.93, 1 ], n = Math.max( 5, Math.round( high / 0.075 ) );
 	return [
 		// ( the body of the leaf, broad and thin; the rib on it )
-		limb( rib.map( ( t ): At => { const [ x, h ] = way( t ); return [ x - 0.006, h, 0, 0.026 * ( 1 - 0.3 * t ) ]; } ), { soft: 0.01 }, 0.32 * wide / 0.026 ),
+		limb( rib.map( ( t ): At => { const [ x, h ] = way( t ); return [ x - 0.006, h, 0, 0.026 * ( 1 - 0.3 * t ) ]; } ), { soft: 0.01 }, 0.62 * wide / 0.026 ),
 		limb( rib.map( ( t ): At => { const [ x, h ] = way( t ); return [ x + 0.024, h, 0, 0.021 * ( 1 - 0.4 * t ) ]; } ), { soft: 0.008 } ),
-		...[ 0.06, 0.22, 0.38, 0.54, 0.7, 0.85 ].flatMap( ( t, k ) => [ 1, - 1 ].map( ( e ) => {
+		...Array.from( { length: n }, ( _, k ) => 0.04 + 0.82 * k / ( n - 1 ) ).flatMap( ( t, k ) => [ 1, - 1 ].map( ( e ) => {
 
-			const [ x, h ] = way( t ), [ u, v ] = way( Math.min( 1, t + 0.12 ) ), [ p, q ] = way( Math.min( 1, t + 0.2 ) ), w = broad( Math.min( 1, t + 0.15 ) ), thick = 0.03 * ( 1 - 0.28 * t );
-			return limb( [ [ x, h, 0, thick ], [ u, v, e * 0.55 * w, 1.15 * thick ], [ p + 0.012 * ( k % 2 ), q + ( t > 0.6 ? - 0.03 : 0.02 ), e * w, 0.62 * thick ] ], { soft: 0.007 }, 1.25 );
+			const [ x, h ] = way( t ), [ u, v ] = way( Math.min( 1, t + 0.12 ) ), [ p, q ] = way( Math.min( 1, t + 0.2 ) ), w = broad( Math.min( 1, t + 0.15 ) ), thick = 0.038 * ( 1 - 0.3 * t );
+			return limb( [ [ x, h, 0, thick ], [ u, v, e * 0.55 * w, 1.15 * thick ], [ p + 0.012 * ( k % 2 ), q + ( t > 0.6 ? - 0.03 : 0.02 ), e * w, 0.55 * thick ] ], { soft: 0.007 }, 1.25 );
 
 		} ) ),
 	];
@@ -98,12 +99,17 @@ const acanthus = ( r: number, y: number, high: number, wide: number, over: numbe
 const leaves = ( high: number, slabHigh: number, large: boolean ): Placed[] => {
 
 	const top = high - slabHigh, ring = ( n: number, first: number, one: Placed[] ): Placed[] => Array.from( { length: n }, ( _, k ) => ( { form: { kind: 'joined' as const, of: one, soft: 0.004 }, turn: [ 0, first + k * 2 * Math.PI / n, 0 ] as Vec } ) );
-	const low = acanthus( 0.41, 0.05, 0.36, 0.165, 0.1 ), tall = acanthus( 0.415, 0.05, 0.66, 0.16, 0.12 ), stalk: Placed[] = [ limb( [ [ 0.45, 0.4, 0, 0.03 ], [ 0.465, 0.6, 0, 0.028 ], [ 0.475, 0.68, 0, 0.036 ] ], { soft: 0.01 } ) ];
+	const low = acanthus( 0.41, 0.05, 0.36, 0.165, 0.1 ), tall = acanthus( 0.415, 0.05, 0.66, 0.16, 0.12 ), 
+		// ( a stalk between two tall leaves, and the small leaves it opens into, out of which the scrolls rise )
+		stalk: Placed[] = [ limb( [ [ 0.45, 0.36, 0, 0.034 ], [ 0.462, 0.52, 0, 0.032 ], [ 0.472, 0.62, 0, 0.044 ] ], { soft: 0.01 } ), ...[ 1, - 1 ].flatMap( ( e ) => [ limb( [ [ 0.462, 0.6, e * 0.01, 0.034 ], [ 0.492, 0.7, e * 0.06, 0.046 ], [ 0.53, 0.775, e * 0.125, 0.034 ], [ 0.57, 0.765, e * 0.17, 0.014 ] ], { soft: 0.008 }, 1.3 ), limb( [ [ 0.48, 0.64, e * 0.012, 0.024 ], [ 0.52, 0.72, e * 0.035, 0.026 ], [ 0.56, 0.755, e * 0.05, 0.012 ] ], { soft: 0.008 }, 1.2 ) ] ) ];
 	return [
-		...ring( 8, Math.PI / 8, tall ), ...ring( 8, 0, low ), ...ring( 8, Math.PI / 8 / 1 + Math.PI / 8, stalk ),
-		...fourScrolls( top, large ? 0.2 : 0.125, large ? 0.98 : 0.95, large ? 0.075 : 0.05 ),
+		// ( a tall leaf under each corner and in the middle of each side )
+		...ring( 8, 0, tall ), ...ring( 8, Math.PI / 8, low ), ...ring( 8, Math.PI / 8, stalk ),
+		// ( the bell goes up to the slab; where the scrolls are large a round moulding lies between them )
+		turnedUp( large ? [ [ 0.5, 0.84 ], [ 0.56, 0.86 ], [ 0.6, 0.91 ], [ 0.605, 0.95 ], [ 0.58, 0.985 ], [ 0.5, top + 0.01 ] ] : [ [ 0.52, 0.93 ], [ 0.52, top + 0.01 ] ] ),
+		...large ? fourScrolls( top, 0.2, 0.98, 0.075 ) : fourScrolls( top, 0.13, 0.95, 0.05, [ 0.44, 0.63, 0.17 ] ),
 		// ( the small scrolls that meet under the flower in the middle of each side )
-		...large ? [] : [ 0, 1, 2, 3 ].map( ( k ): Placed => ( { form: { kind: 'joined', of: [ 1, - 1 ].flatMap( ( e ): Placed[] => [ limb( [ [ 0.47, 0.7, e * 0.2, 0.024 ], [ 0.5, 0.82, e * 0.15, 0.022 ], ...scroll( 0.065, 0.015, 1, 0, 0.017, 1.4 ).map( ( [ u, v, , w ] ): At => [ 0.535, top - 0.075 + v, e * ( 0.08 - u ), w ] ) ] ) ] ), soft: 0.004 }, turn: [ 0, k * QUARTER, 0 ] } ) ),
+		...large ? [] : [ 0, 1, 2, 3 ].map( ( k ): Placed => ( { form: { kind: 'joined', of: [ 1, - 1 ].flatMap( ( e ): Placed[] => [ limb( [ [ 0.445, 0.63, e * 0.17, 0.034 ], [ 0.5, 0.8, e * 0.155, 0.031 ], ...scroll( 0.075, 0.016, 1, 0, 0.028, 1.4 ).map( ( [ u, v, , w ] ): At => [ 0.555, top - 0.105 + v, e * ( 0.095 - u ), w ] ) ] ) ] ), soft: 0.004 }, turn: [ 0, k * QUARTER, 0 ] } ) ),
 		...[ 0, 1, 2, 3 ].map( ( k ): Placed => ( { form: { kind: 'joined', soft: 0.01, of: [ ...Array.from( { length: 6 }, ( _, i ): Placed => { const a = i * Math.PI / 3; return { form: { kind: 'ball', size: [ 0.05, 0.085, 0.085 ] }, at: [ 0.585, high - slabHigh / 2 + 0.05 * Math.cos( a ), 0.05 * Math.sin( a ) ] }; } ), { form: { kind: 'ball', size: [ 0.07, 0.05, 0.05 ] }, at: [ 0.6, high - slabHigh / 2, 0 ] } ] }, turn: [ 0, k * QUARTER, 0 ] } ) ),
 	];
 
