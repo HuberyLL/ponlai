@@ -132,7 +132,7 @@ function narrowed( set: TileSet, share: number ): TileSet {
 	// (its wall stays as thick as it was; a very narrow one is a rod and no longer hollow)
 	const across = ( f: Form ): Form => {
 
-		if ( f.kind === 'joined' ) return { ...f, of: f.of.map( ( p ) => ( { ...p, form: across( p.form ), at: p.at && [ p.at[ 0 ], p.at[ 1 ] * k, p.at[ 2 ] * k ] } ) ) };
+		if ( f.kind === 'joined' ) return { ...f, of: f.of.map( ( p ) => ( { ...p, form: across( p.form ), at: p.at && ( [ p.at[ 0 ], p.at[ 1 ] * k, p.at[ 2 ] * k ] as Vec ) } ) ) };
 		if ( f.kind === 'run' ) return { ...f, line: f.line.map( ( [ z, y ] ): Point => [ z * k, y * k ] ) };
 		if ( f.kind !== 'turned' ) return f;
 		const R = Math.max( ...f.line.map( ( [ , r ] ) => r ) ), long = Math.max( ...f.line.map( ( [ x ] ) => x ) );

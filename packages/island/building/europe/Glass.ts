@@ -33,7 +33,7 @@ const MATERIALS: Record<string, PartMaterial> = {
 
 /** One shape of a window: its rim, closed, its glass ( none where that is blown by itself ), the half width of the lead round it, and the shape it does not reach out of. */
 interface Shape { line: readonly Point[]; glass?: string; lead?: number; within?: number }
-interface Drawing { size: readonly [ wide: number, high: number ]; shapes: readonly Shape[]; cuts: ReadonlyArray<{ of: number; line: readonly Point[] }>; paint: ReadonlyArray<{ of: number; line: readonly Point[]; wide: number; even?: boolean }> }
+export interface Drawing { size: readonly [ wide: number, high: number ]; shapes: readonly Shape[]; cuts: ReadonlyArray<{ of: number; line: readonly Point[] }>; paint: ReadonlyArray<{ of: number; line: readonly Point[]; wide: number; even?: boolean }> }
 
 /** A closed curve through points, one given twice a corner, as short steps. */
 function rounded( points: readonly Point[], step = 0.002 ): Point[] {
@@ -53,7 +53,7 @@ function rounded( points: readonly Point[], step = 0.002 ): Point[] {
 	return out;
 
 }
-const edged = ( points: readonly Point[] ) => rounded( points.flatMap( ( p ) => [ p, p ] ) ), circle = ( x: number, y: number, r: number ) => arc( x, y, r, 0, 2 * Math.PI * 71 / 72, 71 ), oblong = ( x0: number, y0: number, x1: number, y1: number ) => edged( [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ] );
+export const edged = ( points: readonly Point[] ) => rounded( points.flatMap( ( p ) => [ p, p ] ) ), circle = ( x: number, y: number, r: number ) => arc( x, y, r, 0, 2 * Math.PI * 71 / 72, 71 ), oblong = ( x0: number, y0: number, x1: number, y1: number ) => edged( [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ] );
 const holds = ( line: readonly Point[], x: number, y: number ): boolean => {
 
 	let odd = false;
@@ -107,9 +107,9 @@ function leadsOf( d: Drawing, half = 0.0031 ): Stroke[] {
 }
 
 /** Every piece of a window's glass, each in its own plane: what is seen of a shape, on a lattice whose steps the leads hide. It lies in x and y, its face toward z. */
-function growGlass( mesh: Mesh, d: Drawing, seed: number, tilts = 0.026, uneven = 2 ): void {
+export function growGlass( mesh: Mesh, d: Drawing, seed: number, tilts = 0.026, uneven = 2, cell = 0.002 ): void {
 
-	const seen = seenIn( d ), [ wide, high ] = d.size, cell = 0.002, nx = Math.ceil( wide / cell ), ny = Math.ceil( high / cell ), label = new Int32Array( nx * ny ), thick = 0.003, own = ( k: number, n: number ) => { const v = Math.sin( ( k + 1 ) * 12.9898 + n * 78.233 + seed % 1000 ) * 43758.5453; return v - Math.floor( v ); };
+	const seen = seenIn( d ), [ wide, high ] = d.size, nx = Math.ceil( wide / cell ), ny = Math.ceil( high / cell ), label = new Int32Array( nx * ny ), thick = 0.003, own = ( k: number, n: number ) => { const v = Math.sin( ( k + 1 ) * 12.9898 + n * 78.233 + seed % 1000 ) * 43758.5453; return v - Math.floor( v ); };
 	for ( let j = 0; j < ny; j ++ ) for ( let i = 0; i < nx; i ++ ) label[ i + j * nx ] = seen( ( i + 0.5 ) * cell - wide / 2, ( j + 0.5 ) * cell - high / 2 );
 	const at = ( i: number, j: number ) => i < 0 || j < 0 || i >= nx || j >= ny ? - 1 : label[ i + j * nx ], known = new Map<number, number>();
 	d.shapes.forEach( ( { line, glass }, k ) => {
@@ -152,7 +152,7 @@ function growGlass( mesh: Mesh, d: Drawing, seed: number, tilts = 0.026, uneven 
 }
 
 /** Lines of the brush on the glass, thin at both ends unless they are even: strips a hair before its face. */
-function growPainting( mesh: Mesh, sheetOf: ThinSheet, d: Drawing, seed: number ): void {
+export function growPainting( mesh: Mesh, sheetOf: ThinSheet, d: Drawing, seed: number ): void {
 
 	const seen = seenIn( d );
 	d.paint.forEach( ( { of, line, wide, even }, k ) => {
@@ -174,7 +174,7 @@ function growPainting( mesh: Mesh, sheetOf: ThinSheet, d: Drawing, seed: number 
 
 }
 
-const LEAD: Omit<Carved, 'form'> = {
+export const LEAD: Omit<Carved, 'form'> = {
 	...bright( [ [ 0.125, 0.13, 0.138 ], [ 0.1, 0.105, 0.113 ], [ 0.16, 0.165, 0.173 ] ], { gone: 0.14, flake: 0.005, length: 0.05, rough: 0.7, under: plainSkin( [ [ 0.19, 0.192, 0.19 ], [ 0.155, 0.158, 0.16 ], [ 0.23, 0.23, 0.224 ] ], { grime: { colour: [ 0.06, 0.055, 0.045 ], most: 0.7, from: 0.12 } } ) } ),
 	face: { grain: { length: 0.02, high: 0.0002, fall: 0.8, least: 0.001 } }, torn: {}, marks: [], fresh: { colour: [ 0.3, 0.3, 0.31 ], share: 0 }, edge: 0.0007, wears: 0.05, warped: { length: 0.06, high: 0.0007 }, fine: 0.00095,
 };

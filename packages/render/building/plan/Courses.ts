@@ -108,8 +108,8 @@ export function joined<S extends Stretch>( runs: readonly S[] ): S[][] {
 	const left = [ ...runs ], out: S[][] = [];
 	const turned = ( r: S ): S => { const l = longOf( r ); return { ...r, from: r.to, to: r.from, head: r.head.map( ( [ s, h ] ) => [ l - s, h ] as const ).reverse(), holes: r.holes?.map( ( h ) => ( { ...h, at: l - h.at, ...h.splay ? { splay: [ h.splay[ 1 ], h.splay[ 0 ] ] as const } : {} } ) ), ...r.about ? { about: { ...r.about, turn: - r.about.turn } } : {} }; };
 	const turns = ( a: Stretch, b: Stretch ) => { const p = alongRun( a, longOf( a ) ).along, q = alongRun( b, 0 ).along; return p[ 0 ] * q[ 2 ] - p[ 2 ] * q[ 0 ]; };
-	// (a curve that goes on into a straight line is one wall with it if their ends lie on one another; two that only touch are not)
-	// (nor are the walls of two storeys: one stands over the other)
+	// (a curve that goes on into a straight line is one wall with it if their ends lie on one another; two that only touch are not,
+	// nor are the walls of two storeys: one stands over the other)
 	const beside = ( a: Stretch, b: Stretch ) => { const [ p, q ] = [ a, b ].map( ( r ) => r.from[ 1 ] + Math.max( ...r.head.map( ( [ , h ] ) => h ) ) ); return Math.min( p, q ) - Math.max( a.from[ 1 ], b.from[ 1 ] ) > 0.01; };
 	const gapOf = ( a: Stretch, b: Stretch ) => Math.hypot( a.to[ 0 ] - b.from[ 0 ], a.to[ 2 ] - b.from[ 2 ] );
 	const goesOn = ( a: Stretch, b: Stretch ) => ( a.about || b.about ) && gapOf( a, b ) < 0.01 && Math.abs( turns( a, b ) ) < 0.05;

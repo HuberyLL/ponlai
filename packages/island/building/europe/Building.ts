@@ -1,0 +1,102 @@
+// A building of medieval Europe: a skeleton and a list of what it is made of. Nothing here knows what kind of
+// building it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under
+// that name what is taken for it; `other` stands for what it does not name.
+import { type Bearing, type Build, type Carved, type Point, type Post, type Skeleton, type Structure, type Vec, type Wall, facesOfWalls } from '../../../render/building.ts';
+import { type FloorKit, floored } from '../Floors.ts';
+import { type CoatedTimber, X, Y, carved, from, jog } from '../Laying.ts';
+import { type Masonry, masoned } from '../Masonry.ts';
+import { type RailKit, railed } from '../Rails.ts';
+import { type Skin, skinned } from '../Skins.ts';
+import { type StairKit, stepped } from '../Stairs.ts';
+import { type CopingKit, type CorbelKit, type Course, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from '../Stones.ts';
+import { type VaultKit, vaulted } from '../Vaults.ts';
+import { type Cladding, walled } from '../Walled.ts';
+import { type RoofKit, covered } from './Coverings.ts';
+import { type FrameKit, beamed, framedUp, posted } from './Frames.ts';
+import { type OpeningKit, opened } from './Openings.ts';
+
+/** What is said for each name: `other` for those that are not in it, `null` for nothing at all. */
+export type By<T> = Readonly<Record<string, T | null>>;
+const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
+
+/** A wall of stones or bricks under a coat of lime. */
+export interface Limed { as: 'limed'; masonry: Masonry; coat: Skin }
+/** A column of round stones between a foot and a capital, drawn for a shaft `radius` thick and laid as large as the skeleton's; `high`: how high the two are, drawn. */
+export interface Column { as: 'column'; look: Omit<Carved, 'form'>; radius: number; foot: Carved; head: Carved; high: readonly [ foot: number, head: number ]; drum: number; sides?: number }
+/** Something that stands on its own foot: a pinnacle, a cross, a weathercock. As it is drawn it is so high. */
+export interface Finial { as: 'finial'; of: Carved; high: number }
+
+export interface EuropeKit {
+	walls: By<Masonry | FrameKit | Cladding | Limed>;
+	/** what lies on the heads of walls that stand free and of gables that go up past the roof */
+	copings?: By<CopingKit>;
+	openings?: By<OpeningKit>;
+	roofs?: By<RoofKit>;
+	posts?: By<CoatedTimber | Column | Finial>;
+	bars?: By<CoatedTimber>;
+	floors?: By<FloorKit>;
+	flights?: By<StairKit>;
+	rails?: By<RailKit>;
+	vaults?: By<VaultKit & { seen?: 'inside' | 'outside' | 'both' }>;
+	bands?: By<Course>;
+	corbels?: By<CorbelKit>;
+	covers?: By<CoverKit>;
+	windings?: By<WinderKit>;
+}
+const isFrame = ( k: object ): k is FrameKit => 'pattern' in k;
+
+/** The things of one sort by what is taken for them, in the order they come. */
+function sorted<T, K>( all: readonly T[], kitOf: ( one: T ) => K | null ): Map<K, T[]> {
+
+	const out = new Map<K, T[]>();
+	for ( const one of all ) { const kit = kitOf( one ); if ( kit === null ) continue; const has = out.get( kit ); if ( has ) has.push( one ); else out.set( kit, [ one ] ); }
+	return out;
+
+}
+
+function wallsOf( s: Structure, walls: readonly Wall[], kit: Masonry | FrameKit | Cladding | Limed ): void {
+
+	const meet = ( a: Vec, b: Vec ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ) < 0.02;
+	if ( isFrame( kit ) ) { for ( const w of walls ) framedUp( s, w, kit, { last: ! walls.some( ( q ) => meet( q.from, w.to ) ) } ); return; }
+	if ( ! ( 'as' in kit ) ) { masoned( s, walls, kit ); return; }
+	if ( kit.as === 'skins' ) { walled( s, walls, kit ); return; }
+	masoned( s, walls, kit.masonry );
+	for ( const face of facesOfWalls( walls ) ) if ( face.as !== 'back' && face.as !== 'top' ) skinned( s, { ...face, at: from( face.at, face.out, kit.coat.thick ) }, kit.coat );
+
+}
+
+/** A post of stone, or what stands for one. */
+function raised( s: Structure, post: Post, kit: Column | Finial ): void {
+
+	const { foot, head, radius, way = X } = post, high = head[ 1 ] - foot[ 1 ], name = post.of ?? 'post';
+	if ( kit.as === 'finial' ) { s.place( carved( s, name, kit.of, 2 ), foot, way, Y, { size: high / kit.high, older: jog( s, 0.08 ) } ); return; }
+	const size = radius / kit.radius, [ low, top ] = kit.high.map( ( v ) => v * size ), room = high - low - top, n = Math.max( 1, Math.round( room / kit.drum ) ), each = room / n, R = Math.round( radius * 1000 ) / 1000, { sides } = kit;
+	s.place( carved( s, `${ name } foot`, kit.foot, 2 ), foot, way, Y, { size, older: jog( s, 0.1 ) } );
+	const ring = sides ? Array.from( { length: sides }, ( _, k ): Point => { const a = ( k + 0.5 ) * 2 * Math.PI / sides; return [ R / Math.cos( Math.PI / sides ) * Math.cos( a ), R / Math.cos( Math.PI / sides ) * Math.sin( a ) ]; } ) : [], long = Math.round( ( each - 0.004 ) * 1000 ) / 1000;
+	for ( let k = 0; k < n; k ++ ) s.place( carved( s, `${ name } drum`, { ...kit.look, form: sides ? { kind: 'run', straight: true, long, line: ring } : { kind: 'turned', line: [ [ - long / 2, 0 ], [ - long / 2, R ], [ - long / 2, R ], [ long / 2, R ], [ long / 2, R ], [ long / 2, 0 ] ] } }, 4 ), from( foot, Y, low + ( k + 0.5 ) * each ), Y, sides ? [ way[ 2 ], 0, - way[ 0 ] ] : [ Math.cos( 7 * k ), 0, Math.sin( 7 * k ) ], { older: jog( s, 0.1 ) } );
+	s.place( carved( s, `${ name } head`, kit.head, 2 ), from( foot, Y, high - top ), way, Y, { size, older: jog( s, 0.06 ) } );
+
+}
+const isStanding = ( k: object ): k is Column | Finial => 'as' in k;
+
+/** Lays a building. Each sort of thing is a structure of its own, and a building's `seed` leaves it room for 64 of them. */
+export function housed( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: EuropeKit ): void {
+
+	let k = 0;
+	const next = () => build.structure( bearing, seed * 64 + k ++ ), { walls, copings, openings, roofs, posts, bars, floors, flights, rails, vaults, bands, corbels, covers, windings } = kit;
+	for ( const [ one, all ] of sorted( house.walls, ( w ) => named( walls, w.of, w.as ) ) ) wallsOf( next(), all, one );
+	for ( const [ one, all ] of sorted( house.walls.filter( ( w ) => w.as === 'free' || w.as === 'parapet' ), ( w ) => named( copings, w.of, w.as ) ) ) coped( next(), 'coping', one, all );
+	for ( const [ one, all ] of sorted( house.openings, ( o ) => named( openings, o.of && `${ o.of } ${ o.as }`, o.as ) ) ) { const s = next(); for ( const o of all ) opened( s, o, one ); }
+	for ( const [ one, all ] of sorted( house.corbels, ( c ) => named( corbels, c.of ) ) ) { const s = next(); for ( const c of all ) corbelled( s, c.of, one, c.places ); }
+	for ( const [ one, all ] of sorted( house.bands, ( b ) => named( bands, b.of ) ) ) { const s = next(); for ( const { of, on, at, inside } of all ) banded( s, of, one, on, at, { sides: inside ? [ - 1, 1, 0 ] : [ - 1, 0 ] } ); }
+	if ( house.slopes.length ) { const one = named( covers, 'slope' ); if ( one ) weathered( next(), 'cover', one, house.slopes ); }
+	for ( const [ one, all ] of sorted( house.posts, ( p ) => named( posts, p.of ) ) ) { const s = next(); if ( isStanding( one ) ) for ( const p of all ) raised( s, p, one ); else posted( s, all, one ); }
+	for ( const [ one, all ] of sorted( house.bars, ( b ) => named( bars, b.of, b.as ) ) ) beamed( next(), all, one );
+	for ( const [ one, all ] of sorted( house.floors, ( f ) => named( floors, f.of, f.as ) ) ) { const s = next(); for ( const f of all ) floored( s, f, one ); }
+	for ( const [ one, all ] of sorted( house.flights, ( f ) => named( flights, f.of ) ) ) { const s = next(); for ( const f of all ) stepped( s, f, one ); }
+	for ( const [ one, all ] of sorted( house.rails, ( r ) => named( rails, r.of, r.as ) ) ) { const s = next(); for ( const r of all ) railed( s, r, one ); }
+	for ( const [ one, all ] of sorted( house.vaults, ( v ) => named( vaults, v.of, v.as ) ) ) { const s = next(), { seen = 'inside', ...stones } = one; for ( const v of all ) vaulted( s, v, stones, seen ); }
+	for ( const [ one, all ] of sorted( house.windings, () => named( windings, 'winding' ) ) ) { const s = next(); for ( const w of all ) wound( s, 'winder', one, w ); }
+	for ( const [ one, all ] of sorted( house.roofs, ( r ) => named( roofs, r.of ) ) ) { const s = next(); for ( const r of all ) covered( s, r, one ); }
+
+}
