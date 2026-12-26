@@ -94,7 +94,8 @@ export function outerGate( wide = 3.4, high = 3.7 ): Skeleton {
 
 	const front = frameOf( home( [ wide ], [ 0.9 ], { plain: true, post: 0.42, high, floor: 0, pitch: 5, eave: 0.95, laid: 0.18, closing: { as: 'gables', over: 0.95 }, fills: [ [ 'boards' ], [ 'open' ], [ 'open' ], [ 'open' ] ] } ) ), z = - 1.6;
 	const wings = [ - 1, 1 ].map( ( e ) => moved( frameOf( home( [ 2.1 ], [ 0.42 ], { plain: true, post: 0.26, high: high - 1, floor: 0, pitch: 5, eave: 0.55, laid: 0.16, closing: { as: 'gables', over: 0.2 }, fills: [ [ 'open' ], [ 'open' ], [ 'open' ], [ 'open' ] ] } ) ), [ e * wide / 2, 0, z ], Math.PI / 2 ) );
-	return together( front, ...wings );
+	const gate = together( front, ...wings );
+	return { ...gate, roofs: gate.roofs.map( ( r ) => ( { ...r, of: 'gable' } ) ) };
 
 }
 export interface GateSquare { /** how high the stone under the walls is, how high that under the gatehouse */ low?: number; base?: number; /** the gatehouse: how many bays long and deep, how wide the way through it is */ long?: number; deep?: number; way?: number; /** how far the square goes from the outer gate to its back */ yard?: number; turret?: boolean }

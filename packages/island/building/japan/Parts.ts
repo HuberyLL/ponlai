@@ -1,6 +1,6 @@
 // Japan's own parts by themselves, as one would lay them on a bench or see them from an arm's length: for the eye that
 // judges whether each is what it should be.
-import { type Skeleton, type Vec, bones, rectangle, roofOver } from '../../../render/building.ts';
+import { type Build, type Skeleton, type Vec, bones, rectangle, roofOver } from '../../../render/building.ts';
 import { type Sample, X, Y, carved, timber } from '../Laying.ts';
 import { filled as joinedIn } from '../china/Joinery.ts';
 import { framedIn, roofed } from '../china/Roofs.ts';
@@ -12,10 +12,13 @@ import { JAPAN_ROOFS } from './Tiles.ts';
 
 /** A small roof with two sides over nothing, its ridge along x. */
 const patch = ( long: number, deep: number, tenths: number, thick: number ): Skeleton => { const k = tenths / 10; return bones( { roofs: [ { sides: roofOver( rectangle( long, deep ), 0.5, [ [ - 0.35, - 0.35 * k ], [ 0, 0 ], [ deep / 2, deep / 2 * k ] ], { as: 'gables', over: 0.3 }, { out: 0, up: 0, reach: 0 }, { corner: 0, over: 1 } ).map( ( s ) => ( { ...s, single: true } ) ), closing: 'gables', purlins: [ 0, deep / 2 ], rafter: 0.055, thick } ] } ); };
-const roofOf = ( list: Exclude<keyof typeof JAPAN, 'materials'>, tenths = 4.5, thick = 0.15, size: readonly [ number, number ] = [ 1.6, 1.7 ], coarse = 1.6 ): Sample<typeof JAPAN> => ( build, numbers, seed ) => { const house = patch( size[ 0 ], size[ 1 ], tenths, thick ), s = build.structure( { age: 0.4, damp: 0.08, coarse }, seed ); roofed( s, house, numbers[ list ].house.roof ); framedIn( s, house, numbers[ list ].house.roof.wood ); };
+const roofOf = ( build: Build, numbers: typeof JAPAN, seed: number, list: Exclude<keyof typeof JAPAN, 'materials'>, tenths = 4.5, thick = 0.15, size: readonly [ number, number ] = [ 1.6, 1.7 ], coarse = 1.6 ): void => { const house = patch( size[ 0 ], size[ 1 ], tenths, thick ), s = build.structure( { age: 0.4, damp: 0.08, coarse }, seed ); roofed( s, house, numbers[ list ].house.roof ); framedIn( s, house, numbers[ list ].house.roof.wood ); };
 
 export const JAPAN_PART_SAMPLES: Readonly<Record<string, Sample<typeof JAPAN>>> = {
-	panroof: roofOf( 'town' ), limeroof: roofOf( 'castle', 6, 0.2 ), shingleroof: roofOf( 'tea', 5, 0.1, [ 1.6, 1.7 ], 1.8 ), deepstraw: roofOf( 'village', 12, 0.7, [ 1.4, 2 ], 1.8 ),
+	panroof: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'town' ),
+	limeroof: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'castle', 6, 0.2 ),
+	shingleroof: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'tea', 5, 0.1, [ 1.6, 1.7 ], 1.8 ),
+	deepstraw: ( build, numbers, seed ) => roofOf( build, numbers, seed, 'village', 12, 0.7, [ 1.4, 2 ], 1.8 ),
 	/** the corner of a castle's foot with the end of a wall on it */
 	drystone: ( build, numbers, seed ) => raised( build, { age: 0.45, damp: 0.12, coarse: 3 }, seed, { ...rampart( rectangle( 5, 3.4 ), 3.2, { out: 1.1 } ), walls: [ shotWall( [ - 2.4, 1.35 ], [ 2.4, 1.35 ], 3.2, { every: 1.1 } ) ] }, numbers.castle ),
 	/** a sliding door of paper, slats toward the street, bars of plaster, side by side */

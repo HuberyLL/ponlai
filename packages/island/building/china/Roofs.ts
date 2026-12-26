@@ -62,7 +62,7 @@ export function layersOf( side: Side, D: number ) {
 /** The timbers under one side: what one sees from below. */
 function timbered( s: Structure, side: Side, depths: readonly number[], D: number, wood: RoofWood ): void {
 
-	const tip = tipOf( side ), { F, over, edge } = layersOf( side, D ), brk = side.single ? tip + 0.04 : tip + ( depths[ 0 ] - tip ) / 3, inner = depths.filter( ( d ) => d > depths[ 0 ] + 1e-6 && d < side.top + 1e-6 ), lines = [ brk, ...inner ], beam = D;
+	const tip = tipOf( side ), { F, over, edge } = layersOf( side, D ), brk = side.single ? tip + 0.04 : tip + ( depths[ 0 ] - tip ) / 3, inner = depths.filter( ( d ) => d > depths[ 0 ] + 1e-6 && d < side.top + 1e-6 ), lines = [ brk, ...inner.length ? inner : [ side.top ] ], beam = D;
 	const lift = ( p: Vec, by: number ): Vec => [ p[ 0 ], p[ 1 ] + by, p[ 2 ] ];
 	for ( const { foot, head, tip: end, step: k } of raftersOf( side, { lines, apart: 2 * D, beam } ) ) {
 

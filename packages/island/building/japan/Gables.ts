@@ -23,7 +23,7 @@ export function gable( at: Readonly<Vec>, out: 0 | 1 | 2 | 3, { wide, long, rise
 	const half = wide / 2, whole = half + eave, slope = high / half, rise = curved ? Array.from( { length: 13 }, ( _, i ) => { const u = i / 12; return [ - eave + whole * u, high * u * u * ( 3 - 2 * u ) ] as const; } ) : [ [ - eave, - eave * slope * 0.9 ], [ 0, 0 ], [ 0.5 * half, 0.47 * high ], [ half, high ] ] as const;
 	const sides = roofOver( rectangle( long, wide ), 0, rise, { as: 'gables', over }, { out: 0, up: 0, reach: 0 }, { corner: 0, over: 1 } ).map( ( s ) => ( { ...s, single: true } ) ), height = heightOf( rise ), m = 24;
 	const house = bones( {
-		roofs: [ { sides, closing: 'gables', purlins: curved ? [ 0.12 * whole, 0.55 * whole, half ] : [ 0, 0.5 * half, half ], rafter: 0.06, thick: 0.06 + laid } ],
+		roofs: [ { of: of || 'gable', sides, closing: 'gables', purlins: curved ? [ 0.12 * whole, 0.55 * whole, half ] : [ 0, 0.5 * half, half ], rafter: 0.06, thick: 0.06 + laid } ],
 		walls: of ? [ { as: 'pediment', of, from: [ long / 2 - 0.08, 0, half ], to: [ long / 2 - 0.08, 0, - half ], thick: 0.1, out: [ 1, 0, 0 ], head: Array.from( { length: m + 1 }, ( _, q ) => { const a = wide * q / m; return [ a, Math.max( 0.01, height( half - Math.abs( a - half ) ) - 0.02 ) ] as const; } ) } ] : [],
 	} );
 	// (its front wall stands on the line it is told; from there the ridge goes back)

@@ -68,6 +68,8 @@ const plain = ( main: Kind, small: Kind, more: Partial<HouseKit> ): HouseKit => 
 	const house = plainly( inWood( framed, of( main ) ) ), rail: WoodRail = { ...carpentered( of( small ) ).rails.other as WoodRail, lattice: 'bars' };
 	return { ...house, roof: { ...LANE, wood: timbers( main ) }, walls: white, below: white, joinery: joinery( main, small ), rails: { terrace: rail, other: rail }, ground: { ...house.ground, base: PEBBLE, stones: 'lowest' }, trim: undefined, named: {
 		// (the wall one shoots through and its small roof; a window on the street; one behind bars; the skirt of a tower)
+		// (what stands on a great roof, and a gate, has no fish on its ridge)
+		gable: ( { roof } ) => ( { roof: { ...roof, ridge: roof.ridge && { ...roof.ridge, tails: undefined } } } ),
 		shot: { walls: white, cap: { ...CAPS.grey, set: LANE.set, ridge: LANE.hip, pitch: 0.5, out: 0.12 } }, street: ( { joinery: n } ) => ( { joinery: slatted( n, small ) } ), bars: ( { joinery: n } ) => ( { joinery: LIMED( n ) } ),
 		skirt: { roof: { ...LANE, wood: timbers( small ), cover: { cover: { as: 'scales', name: 'skirt board', piece: { wood: piece( small ) }, courses: [ [ 1.5, 0.21, 0.022, 1.45 ] ], gap: 0.004, hangs: 0.02, variants: 6, loose: 0.5 } } } },
 	}, ...more };
@@ -89,11 +91,11 @@ export const JAPAN = {
 	/** the oldest shrines: planed cypress and nothing on it, straw on the roof */
 	plain: { house: plain( 'Grey', 'Grey', { roof: { ...LANE, wood: timbers( 'Grey' ), cover: covered( 'shrine' ) }, walls: wall( planks( 'Grey', true ) ), below: wall( planks( 'Grey', true ) ), ground: ALOFT } ), square: false, ...stock( 'Grey' ) } as JapanKit,
 	/** a street of a city: wood wiped with soot, slats, ochre clay, tiles in one piece */
-	town: { house: plain( 'Smoked', 'Smoked', { walls: wall( OCHRE ), below: wall( planks( 'Charred' ) ) } ), square: true, ...stock( 'Smoked' ) } as JapanKit,
+	town: { house: plain( 'Smoked', 'Smoked', { walls: wall( OCHRE ), below: wall( planks( 'Charred' ) ), between: { ...framed.between, skin: OCHRE.look.skin } } ), square: true, ...stock( 'Smoked' ) } as JapanKit,
 	/** a farmer's house in the mountains: half a metre of straw, boards black with a hundred winters' smoke, paper */
 	village: { house: plain( 'Old', 'Grey', { roof: { ...LANE, wood: timbers( 'Old' ), cover: covered( 'deep' ) }, walls: wall( planks( 'Old' ) ), below: wall( planks( 'Old' ) ) } ), square: true, ...stock( 'Old' ) } as JapanKit,
 	/** a hut to drink tea in: thin shingles, brown clay, posts as thin as an arm */
-	tea: { house: plain( 'Grey', 'Fresh', { roof: { ...LANE, wood: timbers( 'Grey' ), cover: covered( 'thin', { crest, hip: crest } ) }, walls: wall( BROWN ), below: wall( BROWN ) } ), square: true, ...stock( 'Grey' ) } as JapanKit,
+	tea: { house: plain( 'Grey', 'Fresh', { roof: { ...LANE, wood: timbers( 'Grey' ), cover: covered( 'thin', { crest, hip: crest } ) }, walls: wall( BROWN ), below: wall( BROWN ), between: { ...framed.between, skin: BROWN.look.skin } } ), square: true, plastered: true, ...stock( 'Grey' ) } as JapanKit,
 	/** a prince's house in his garden: thin shingles, white walls and white paper */
 	garden: { house: plain( 'Grey', 'Fresh', { roof: { ...LANE, wood: timbers( 'Grey' ), cover: covered( 'thin', { crest, hip: crest } ) } } ), square: true, ...stock( 'Grey' ) } as JapanKit,
 	/** an inn or a bath of many storeys: dark wood, lime, paper, tiles in one piece under a high ridge */

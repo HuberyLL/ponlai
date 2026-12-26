@@ -51,16 +51,28 @@ export const JAPAN_WHOLES = {
 } as const satisfies Readonly<Record<string, { list: Exclude<keyof typeof JAPAN, 'materials'>; plan: () => Skeleton }>>;
 
 /** One of them, or what of it stands where `near` says. */
-const whole = ( name: keyof typeof JAPAN_WHOLES, coarse: number, { age = 0.4, near }: { age?: number; near?: ( at: Vec ) => boolean } = {} ): Sample<typeof JAPAN> => ( build: Build, numbers, seed ) => {
+function whole( build: Build, numbers: typeof JAPAN, seed: number, name: keyof typeof JAPAN_WHOLES, coarse: number, { age = 0.4, near }: { age?: number; near?: ( at: Vec ) => boolean } = {} ): void {
 
 	const { list, plan } = JAPAN_WHOLES[ name ];
 	raised( build, { age, damp: 0.08, coarse }, seed, plan(), numbers[ list ] );
 	if ( near ) build.lines.splice( 0, build.lines.length, ...build.lines.filter( ( { at } ) => near( at as unknown as Vec ) ) );
 
-};
+}
 export const JAPAN_WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof JAPAN>>> = {
-	whitekeep: whole( 'keep', 7, { age: 0.25 } ), keeptop: whole( 'keep', 5, { age: 0.25, near: ( [ x, y, z ] ) => y > 25.5 && z > - 1.5 && x > - 9 } ),
-	castlegate: whole( 'gatesquare', 5.5, { near: ( [ x, , z ] ) => x > - 9 && x < 15 && z > - 6 } ),
-	templepagoda: whole( 'pagoda', 6.5 ), templehall: whole( 'greathall', 9 ), wingedhall: whole( 'winged', 7, { age: 0.3 } ), raisedshrine: whole( 'raised', 4.5 ), shrinegate: whole( 'torii', 5, { age: 0.5 } ),
-	slatstreet: whole( 'street', 4.5 ), steepfarm: whole( 'steep', 6 ), farmcorner: whole( 'steep', 4, { near: ( [ x, y, z ] ) => x > 4.6 && z > 0.5 && y < 8.5 } ), teahut: whole( 'teahut', 3.2 ), pondhouse: whole( 'garden', 6 ), bathinn: whole( 'inn', 6.5 ), skirtedtower: whole( 'bell', 5.5 ), archbridge: whole( 'arches', 8 ),
+	whitekeep: ( build, numbers, seed ) => whole( build, numbers, seed, 'keep', 7, { age: 0.25 } ),
+	keeptop: ( build, numbers, seed ) => whole( build, numbers, seed, 'keep', 5, { age: 0.25, near: ( [ x, y, z ] ) => y > 25.5 && z > - 1.5 && x > - 9 } ),
+	castlegate: ( build, numbers, seed ) => whole( build, numbers, seed, 'gatesquare', 5.5, { near: ( [ x, , z ] ) => x > - 9 && x < 15 && z > - 6 } ),
+	templepagoda: ( build, numbers, seed ) => whole( build, numbers, seed, 'pagoda', 6.5 ),
+	templehall: ( build, numbers, seed ) => whole( build, numbers, seed, 'greathall', 9 ),
+	wingedhall: ( build, numbers, seed ) => whole( build, numbers, seed, 'winged', 7, { age: 0.3 } ),
+	raisedshrine: ( build, numbers, seed ) => whole( build, numbers, seed, 'raised', 4.5 ),
+	shrinegate: ( build, numbers, seed ) => whole( build, numbers, seed, 'torii', 5, { age: 0.5 } ),
+	slatstreet: ( build, numbers, seed ) => whole( build, numbers, seed, 'street', 4.5 ),
+	steepfarm: ( build, numbers, seed ) => whole( build, numbers, seed, 'steep', 6 ),
+	farmcorner: ( build, numbers, seed ) => whole( build, numbers, seed, 'steep', 4, { near: ( [ x, y, z ] ) => x > 4.6 && z > 0.5 && y < 8.5 } ),
+	teahut: ( build, numbers, seed ) => whole( build, numbers, seed, 'teahut', 3.2 ),
+	pondhouse: ( build, numbers, seed ) => whole( build, numbers, seed, 'garden', 6 ),
+	bathinn: ( build, numbers, seed ) => whole( build, numbers, seed, 'inn', 6.5 ),
+	skirtedtower: ( build, numbers, seed ) => whole( build, numbers, seed, 'bell', 5.5 ),
+	archbridge: ( build, numbers, seed ) => whole( build, numbers, seed, 'arches', 8 ),
 };

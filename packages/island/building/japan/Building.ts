@@ -83,7 +83,7 @@ function pendants( s: Structure, { roofs }: Skeleton, { of, wide }: NonNullable<
 
 	for ( const { sides, closing, rafter, of: name } of roofs ) {
 
-		if ( name || closing !== 'gables' && closing !== 'both' ) continue;
+		if ( name && name !== 'gable' || closing !== 'gables' && closing !== 'both' ) continue;
 		const [ side ] = sides, size = Math.max( 0.35, Math.min( 1.6, 2 * side.top / wide ) );
 		for ( const k of [ 0, 1 ] as const ) {
 

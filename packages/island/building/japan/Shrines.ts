@@ -70,7 +70,7 @@ export function raisedShrine( front: readonly number[], side: readonly number[],
 		...inBays( front, side ), posts: { high, radius: D / 2 }, tie: { high: 0.8 * D, wide: 0.5 * D }, seat: 0.5 * D, purlin: 0.6 * D, beam: { high: 0.8 * D, wide: 0.6 * D }, rafter: 0.14, cover: laid, steps: pitched( half, pitch, 0, 1.4 ),
 		eave: { out: eave, single: true }, closing: { as: 'gables', over }, floor: { high: floor, out: 0, bare: true }, fills: [ front.map( ( _, i ) => i === mid ? 'boards' : 'wall' ), filled( side.length, 'wall' ), filled( front.length, 'wall' ), filled( side.length, 'wall' ) ], wall: { thick: 0.12, out: 0.06, clear: true },
 	};
-	const house = frameOf( plan ), ridge = floor + high + plan.seat + half * pitch / 10, top = ridge + laid + 0.14, out = wide / 2 + over;
+	const house = frameOf( plan ), ridge = floor + high + plan.seat + half * pitch / 10, top = ridge + laid + 0.02, out = wide / 2 + over;
 	const own = bones( {
 		floors: [ { as: 'floor', corners: widened( plan.corners, walk ), holes: [], top: floor, thick: 0.12, way: [ 1, 0, 0 ] } ],
 		// (the walk stands on short posts of its own)

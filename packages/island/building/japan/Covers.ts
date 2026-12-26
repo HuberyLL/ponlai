@@ -5,7 +5,7 @@ import { type Thatch } from '../../../render/building.ts';
 import { COVERS, type Scales, type Straw } from '../europe/Coverings.ts';
 import { PIECE } from '../china/Woods.ts';
 
-const { of: straw, ridge, hazel } = COVERS.straw, thin = { ...PIECE, wood: 'japanBark', end: 'japanBarkEnd', askew: 0, bowed: 0.004, edge: [ 0.0006, 0.002 ] as const, checks: { ...PIECE.checks, per: 0.4 } };
+const { of: straw, ridge, hazel } = COVERS.straw, thin = { ...PIECE, wood: 'japanBark', end: 'japanBarkEnd', askew: 0, bowed: 0.004, edge: [ 0.0006, 0.002 ] as const, checks: { ...PIECE.checks, per: 0.4 }, fine: [ 0.007, 0.0026 ] as const };
 /** A layer of bark, or of thin shingles, as broad as one sees them run through: several courses in one piece. */
 const layered = ( name: string, wood: string, [ long, broad, thick, shown ]: readonly [ number, number, number, number ] ): Scales => ( { as: 'scales', name, piece: { wood: { ...thin, wood, end: `${ wood }End` } }, courses: [ [ long, broad, thick, shown ] ], breadths: [ 0.7, 0.85, 1, 1.2, 1.35 ], gap: 0.002, hangs: 0.05, variants: 8, loose: 0.55 } );
 
@@ -19,5 +19,5 @@ export const JAPAN_COVERS = {
 	/** straw as deep as an arm is long, over a farmer's house under a steep roof or over the oldest shrines */
 	deep: { as: 'straw', of: deep( 0.5 ), ridge: { ...ridge, thick: 0.18, tuft: { ...ridge.tuft, stray: 0.004, loose: 0.07 } }, hazel, band: 1.1 } satisfies Straw,
 	/** the same under a ridge of planks: no band of its own */
-	shrine: { as: 'straw', of: deep( 0.44 ), ridge: { ...ridge, thick: 0.06 }, hazel, band: 0.5 } satisfies Straw,
+	shrine: { as: 'straw', of: deep( 0.5 ), ridge: { ...ridge, thick: 0.08 }, hazel, band: 0.5 } satisfies Straw,
 } as const;
