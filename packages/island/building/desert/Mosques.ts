@@ -29,13 +29,13 @@ export function tiledMosque( { half = 8.4, spring = 15.5, rise = 8.6, wide = 25,
 /** Two arches one over the other between every two columns: the lower one free, like a horseshoe, the upper one round and with a wall on it; a flat ceiling over all. The rows run away from who looks at them. */
 export function columnHall( { rows = 6, bays = 8, apart = 6.9, bay = 3, column = 2.95, second = 5.25, ceiling = 8.6, pier = 0.62 }: { rows?: number; bays?: number; apart?: number; bay?: number; column?: number; second?: number; ceiling?: number; pier?: number } = {} ): Skeleton {
 
-	const R = ( bay - 0.5 ) / 2, half = R * Math.sqrt( 1 - 1 / 9 ), rise = R * 4 / 3, ring = 0.42, long = bays * bay;
+	const R = ( bay - 0.5 ) / 2, half = R * Math.sqrt( 1 - 1 / 9 ), rise = R * 4 / 3, ring = 0.48, long = bays * bay;
 	const row = ( x: number, open: boolean ): Skeleton => {
 
 		const z = ( k: number ) => - k * bay, at = ( k: number, y: number ): Vec => [ x, y, z( k ) ], out: Vec = [ 1, 0, 0 ];
 		// (over the lower arch there is nothing: the wall ends where its stones do. Its stones stand on the pier's foot)
 		const line = outlineOf( { as: 'arc', wide: 2 * half, rise }, ring, 0.12 ), lower = Array.from( { length: bays }, ( _, k ): Wall => { const right = line.filter( ( p, i ) => p[ 1 ] > 0.02 && ( i === 0 || p[ 1 ] > line[ i - 1 ][ 1 ] - 1e-6 ) && p[ 0 ] < bay / 2 - pier / 2 + 0.05 ), pts = [ ...right.map( ( [ a, b ] ) => [ bay / 2 - a, b ] as const ), ...right.slice( 0, - 1 ).reverse().map( ( [ a, b ] ) => [ bay / 2 + a, b ] as const ) ], up = pts.sort( ( a, b ) => a[ 0 ] - b[ 0 ] ), first = up[ 0 ], last = up[ up.length - 1 ]; return { as: 'wall', of: 'lower', from: at( k + 1, column ), to: at( k, column ), thick: 0.46, out, head: [ [ 0, first[ 1 ] ], ...up.filter( ( p ) => p[ 0 ] > 0.01 && p[ 0 ] < bay - 0.01 ), [ bay, last[ 1 ] ] ], holes: [ { at: bay / 2, wide: 2 * half, foot: 0, head: 0, rise, ring, arch: 'arc' } ] }; } );
-		const upper: Wall = { as: 'wall', of: 'upper', from: at( bays, column ), to: at( 0, column ), thick: pier, out, head: [ [ 0, ceiling - column - 0.35 ], [ long, ceiling - column - 0.35 ] ], holes: Array.from( { length: bays }, ( _, k ): Hole => ( { at: ( k + 0.5 ) * bay, wide: bay - pier, foot: 0, head: second - column, rise: ( bay - pier ) / 2, ring: 0.44, arch: 'arc' } ) ) };
+		const upper: Wall = { as: 'wall', of: 'upper', from: at( bays, column ), to: at( 0, column ), thick: pier, out, head: [ [ 0, ceiling - column - 0.35 ], [ long, ceiling - column - 0.35 ] ], holes: Array.from( { length: bays }, ( _, k ): Hole => ( { at: ( k + 0.5 ) * bay, wide: bay - pier, foot: 0, head: second - column, rise: ( bay - pier ) / 2, ring: 0.58, arch: 'arc' } ) ) };
 		return open ? bones( { walls: [ ...lower, upper ], posts: Array.from( { length: bays + 1 }, ( _, k ) => ( { of: 'column', foot: at( k, 0.02 ), head: at( k, column ), radius: 0.2, corner: false } ) ) } ) : bones();
 
 	}, wide = ( rows - 1 ) * apart;
@@ -50,7 +50,7 @@ export function domedMosque( { dome = 9.7, crown = 37, square = 40, wall = 15.5,
 	const inner = 2 * dome + 2.6, block = 26.4, drum = 2.6, high = crown - block - drum, half = 9.2, spring = 17.2, far = inner / 2 - 0.7, turrets = [ [ - 1, 1 ], [ 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ] ], side = square / 2;
 	const facade = [ opens( 'grated', bayed( 6, square ), 1.5, 1.4, 2.3 ), arched( 'glazed', bayed( 6, square ), 1.4, 5.8, 1.6, 0.85, 'pointed' ), arched( 'glazed', bayed( 6, square ), 1.3, 9.9, 1.5, 0.8, 'pointed' ) ], door = [ arched( 'gate', square / 2, 3, 0, 3.6, 1.2, 'tudor' ), ...facade.map( ( o ) => ( { ...o, at: ( o.at as number[] ).filter( ( v ) => Math.abs( v - square / 2 ) > 3.6 ) } ) ) ];
 	const minaret = ( e: number ) => slender( { at: [ e * ( side + 1.4 ), side - 1.6 ], tip: 2.4, stages: [ { radius: 2, high: 13, sides: 12 }, { radius: 1.62, high: 13, sides: 12, balcony: { out: 1, high: 1.7, rail: 1.1, cells: 12, tiers: 3 } }, { radius: 1.5, high: 10.5, sides: 12, balcony: { out: 0.95, high: 1.6, rail: 1.1, cells: 12, tiers: 3 } }, { radius: 1.36, high: tower - 47.5, sides: 12 } ], cap: { as: 'cone', high: 8.6, out: 0.3 } } );
-	const bay = square / ( porch + 1 ), z = side + bay / 2, arcs = ( n: number, turn: number, at: Vec ) => moved( carried( { on: box( n * bay, 0.6, [ n * bay / 2, 0 ] ), of: [ 'arcade', null, 'arcade', null ], thick: 0.3, storeys: [ { high: 3.4, opens: [ [ arched( 'bare', bayed( n, n * bay ), bay - 0.8, 0, 0.02, 0.62 * bay, 'pointed', { ring: 0.34 } ) ], undefined, [ arched( 'bare', bayed( n, n * bay ), bay - 0.8, 0, 0.02, 0.62 * bay, 'pointed', { ring: 0.34 } ) ] ] } ] }, 4.2 ), at, turn );
+	const bay = square / ( porch + 1 ), z = side + bay / 2, arcs = ( n: number, turn: number, at: Vec ) => moved( carried( { on: box( n * bay, 0.6, [ n * bay / 2, 0 ] ), of: [ 'arcade', null, 'arcade', null ], thick: 0.3, storeys: [ { high: 4.3, opens: [ [ arched( 'bare', bayed( n, n * bay ), bay - 0.8, 0, 0.02, 0.53 * bay, 'pointed', { ring: 0.34 } ) ], undefined, [ arched( 'bare', bayed( n, n * bay ), bay - 0.8, 0, 0.02, 0.53 * bay, 'pointed', { ring: 0.34 } ) ] ] } ] }, 4.2 ), at, turn );
 	const front = side + bay, wide = porch * bay;
 	return together(
 		carried( { on: box( square, square ), of: 'wall', thick: 1.6, storeys: [ { high: wall, opens: [ door, facade, facade, facade ], bands: [ { of: 'cornice', at: wall - 0.35 } ] } ] } ), paved( square, square, [ 0, 0 ], wall - 0.05, 'roof' ),
@@ -62,14 +62,14 @@ export function domedMosque( { dome = 9.7, crown = 37, square = 40, wall = 15.5,
 		...( towers === 2 ? [ - 1, 1 ] : [ 1 ] ).map( minaret ),
 		// (the porch: columns, arches between them and back to the wall, a small dome over every bay)
 		arcs( porch, 0, [ - wide / 2, 0, front - 0.3 ] ), ...Array.from( { length: porch + 1 }, ( _, k ) => bones( { posts: [ { of: 'column', foot: [ - wide / 2 + k * bay, 0.3, front - 0.3 ], head: [ - wide / 2 + k * bay, 4.2, front - 0.3 ], radius: 0.36, corner: false } ] } ) ), ...[ 0, 1 ].map( ( e ) => arcs( 1, e ? Math.PI / 2 : - Math.PI / 2, e ? [ wide / 2 - 0.3, 0, front ] : [ - wide / 2 + 0.3, 0, side ] ) ),
-		paved( wide, bay, [ 0, z ], 7.6, 'roof' ), ...bayed( porch, wide, - wide / 2 ).map( ( x ) => domed( { at: [ x, z ], foot: 7.6, radius: bay / 2 - 0.5, drum: 0.6, high: 2.1, curve: 'bowl', of: 'cupola', tip: 0.9 } ) ),
+		paved( wide, bay, [ 0, z ], 8.5, 'roof' ), ...bayed( porch, wide, - wide / 2 ).map( ( x ) => domed( { at: [ x, z ], foot: 8.5, radius: bay / 2 - 0.5, drum: 0.6, high: 2.1, curve: 'bowl', of: 'cupola', tip: 0.9 } ) ),
 		paved( wide + 1, bay + 1, [ 0, z ], 0.3 ), paved( square + 24, 30, [ 0, side + 15 ], 0.01 ),
 	);
 
 }
 
 /** A tomb of eight sides, a deep arch in each, a tall drum with a belt of tiles and a dome with ribs that swells out over it on a honeycomb. */
-export function ribbedTomb( { near = 9.6, wall = 12.4, dome = 7.5, drum = 7.1, high = 12.5, ribs = 64, gate = true }: { near?: number; wall?: number; dome?: number; drum?: number; high?: number; ribs?: number; gate?: boolean } = {} ): Skeleton {
+export function ribbedTomb( { near = 9.6, wall = 12.4, dome = 7.5, drum = 7.1, high = 12.5, ribs = 64, gate = true, towers = 19 }: { near?: number; /** how high the two towers beside it are, 0 for none */ towers?: number; wall?: number; dome?: number; drum?: number; high?: number; ribs?: number; gate?: boolean } = {} ): Skeleton {
 
 	const on = ringed( 8, near ), side = 2 * near * Math.tan( Math.PI / 8 ), open = [ arched( 'niche', side / 2, 0.52 * side, 0.6, 5.4, 3, 'tudor' ) ], ring = 0.1;
 	const faces = girdled( 'x', on, 0, 1 ), dressed = faces.flatMap( ( f, i ) => i ? [ { ...f, of: 'dado', area: { ...oblongArea( 0, side, 0, 1.5 ), holes: [ archArea( { arch: 'tudor', wide: 0.52 * side, foot: 0.6, spring: 6, rise: 3 }, side / 2, ring ) ] } }, { ...f, of: 'banna', area: { ...oblongArea( 0, side, 1.5, 9.6 ), holes: [ archArea( { arch: 'tudor', wide: 0.52 * side, foot: 0.6, spring: 6, rise: 3 }, side / 2, ring ) ] } }, { ...f, of: 'border level', area: oblongArea( 0, side, 9.8, wall - 0.5 ) } ] : [] );
@@ -77,7 +77,9 @@ export function ribbedTomb( { near = 9.6, wall = 12.4, dome = 7.5, drum = 7.1, h
 	return together(
 		carried( { on, of: 'wall', thick: 1.6, storeys: [ { high: wall, opens: on.map( ( _, i ) => i || ! gate ? open : [] ) } ] } ), bones( { panels: dressed, floors: [ { as: 'roof', of: 'roof', corners: ringed( 8, near - 0.05 ), holes: [], top: wall - 0.02, thick: 0.25, way: [ 1, 0, 0 ] } ] } ),
 		domed( { at: [ 0, 0 ], foot: wall, radius: dome, drum, high, curve: 'fluted', of: 'ribbed', ribs: { count: ribs, deep: 0.3 }, belts: [ [ 'girdle', 0.02, 0.12 ], [ 'belt', 0.12, 0.8 ] ], comb: { reach: 0.42, high: 1.1, cells: ribs / 2, tiers: 3 }, tip: 1.7 } ),
-		moved( front, [ 0, 0, near + 3.3 ] ), paved( 60, 34, [ 0, near + 6 ], 0.02 ),
+		moved( front, [ 0, 0, near + 3.3 ] ),
+		// (a round tower on either hand, a honeycomb for its head)
+		...towers ? [ - 1, 1 ].map( ( e ) => slender( { at: [ e * ( near + 4.4 ), near + 1 ], stages: [ { radius: 1.75, high: towers, belts: [ [ 'girth', 0.12, 0.97 ] ], balcony: { out: 0.85, high: 2.2, rail: 0.5, cells: 16, tiers: 4 } } ], cap: { as: 'none', high: 0 } } ) ) : [], paved( 60, 34, [ 0, near + 6 ], 0.02 ),
 	);
 
 }

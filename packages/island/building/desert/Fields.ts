@@ -28,6 +28,8 @@ function passes( [ x0, y0 ]: Spot, [ x1, y1 ]: Spot, [ a0, a1, b0, b1 ]: readonl
 /** How far the pieces of a repeat reach over its own edge. */
 const OVER = new WeakMap<Inlay, number>();
 const overOf = ( n: Inlay ) => { let v = OVER.get( n ); if ( v === undefined ) OVER.set( n, v = Math.max( 0, ...n.pieces.flatMap( ( p ) => p.line.map( ( [ x, y ] ) => Math.max( Math.abs( x ) - n.size[ 0 ] / 2, Math.abs( y ) - n.size[ 1 ] / 2 ) ) ) ) ); return v; };
+/** How far within a field a place lies, less than 0 outside it or in a hole. A hole may reach past the field's edge ( a door through a dado and the field over it ), so each is asked by itself. */
+const deepIn = ( { corners, holes }: Area, x: number, y: number ): number => Math.min( within( { corners, holes: [] }, x, y ), ...holes.map( ( h ) => - within( { corners: h, holes: [] }, x, y ) ) );
 /** Which repeats of a grid, its first one's corner at `from`, lie in an area, and which are cut by its edge. */
 function repeatsIn( n: Inlay, area: Area, [ x0, y0 ]: Point ): { whole: Point[]; cut: Point[] } {
 
@@ -36,7 +38,7 @@ function repeatsIn( n: Inlay, area: Area, [ x0, y0 ]: Point ): { whole: Point[];
 
 		const x = x0 + ( i + 0.5 ) * W, y = y0 + ( j + 0.5 ) * H, box = [ x - W / 2 - o + 2e-4, x + W / 2 + o - 2e-4, y - H / 2 - o + 2e-4, y + H / 2 + o - 2e-4 ] as const;
 		if ( rings.some( ( r ) => r.some( ( p, k ) => passes( p, r[ ( k + 1 ) % r.length ], box ) ) ) ) cut.push( [ x, y ] );
-		else if ( within( area, x, y ) > 0 ) whole.push( [ x, y ] );
+		else if ( deepIn( area, x, y ) > 0 ) whole.push( [ x, y ] );
 
 	}
 	return { whole, cut };
@@ -55,7 +57,7 @@ export function fieldLaid( s: Structure, name: string, { of: n, across, turned, 
 	const middle = ( l: number, of: number ) => { const k = Math.max( 1, Math.ceil( l / of - 0.02 ) ); return ( l - k * of ) / 2; }, at: Point = phase ? [ phase[ 0 ] / size, phase[ 1 ] / size ] : [ across ? 0 : middle( wide / size, W ), middle( high / size, H ) ];
 	const { whole: all, cut } = repeatsIn( n, own, at ), flat = isFar( s ), base = from( from( from( frame.at, along, a0, up, b0 ), out, proud ), X, 0 );
 	for ( const [ x, y ] of all ) s.place( s.kind( name, [ flat ? 1 : 0 ], variants, ( mesh, seed ) => growInlay( mesh, n, seed, { flat } ), n ), from( base, along, x * size, up, y * size ), along, up, { size, older: jog( s, 0.06 ) } );
-	if ( cut.length ) s.place( s.kind( `${ name } cut`, [ flat ? 1 : 0, keyed( [ own, at ] ) ], 1, ( mesh, seed ) => cut.forEach( ( [ x, y ], k ) => growInlay( mesh, n, seed + k, { flat, laid: ( u, v, z ) => [ u + x, v + y, z ], within: ( u, v ) => within( own, u + x, v + y ) } ) ), n ), base, along, up, { size } );
+	if ( cut.length ) s.place( s.kind( `${ name } cut`, [ flat ? 1 : 0, keyed( [ own, at ] ) ], 1, ( mesh, seed ) => cut.forEach( ( [ x, y ], k ) => growInlay( mesh, n, seed + k, { flat, laid: ( u, v, z ) => [ u + x, v + y, z ], within: ( u, v ) => deepIn( own, u + x, v + y ) } ) ), n ), base, along, up, { size } );
 
 }
 

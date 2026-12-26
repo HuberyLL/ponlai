@@ -155,6 +155,21 @@ export function stucco( plan: StarPlan, colours: readonly Colour[] = CREAM, deep
 	return { surface: 'gypsum', size, pieces: own, tints: [ bare( colours ), bare( dim ) ], bed: { surface: 'gypsum', colour: dim[ 0 ], deep: 0.001 }, joint: 0.0006, edge: [ 0.002, 0.001 ], leans: 0.004, differ: 0.06 };
 
 }
+/** A net of bricks that stands out of a wall, tiles in its meshes: the bands of a drawing raised so far, each kind of field a tint, a smaller star in the great ones. */
+export function meshed( plan: StarPlan, fields: readonly number[], heart: number, deep = 0.045 ): Inlay {
+
+	const { size, pieces } = starsOf( plan ), one: InlayPiece[] = [], brick = TILE_TINTS.length;
+	for ( const { line, kind } of pieces ) {
+
+		if ( kind < 0 ) { one.push( { line, tint: brick, lies: deep } ); continue; }
+		const at = middleOf( line ), r = Math.min( ...line.map( ( p ) => Math.hypot( p[ 0 ] - at[ 0 ], p[ 1 ] - at[ 1 ] ) ) );
+		one.push( { line, tint: fields[ kind % fields.length ] } );
+		if ( r > 0.05 ) one.push( ...flower( at, 0.72 * r, 8, heart, fields[ ( kind + 1 ) % fields.length ], 1 ) );
+
+	}
+	return { ...TILED, tints: [ ...TILE_TINTS, bare( [ [ 0.5, 0.35, 0.2 ], [ 0.45, 0.31, 0.175 ], [ 0.55, 0.4, 0.24 ] ] ) ], size, pieces: one, joint: 0.002 };
+
+}
 /** Sheets of lead, each beaten over the next on a roll. */
 export const LEADS: Inlay = ( () => { const W = 0.62, H = 1.7, r = 0.026; return { surface: 'leads', size: [ W, H ] as const, tints: [ { colours: LEADEN, rough: 0.6 } ], bed: { surface: 'leads', colour: [ 0.1, 0.11, 0.12 ] as Colour, deep: 0.004 }, joint: 0.001, edge: [ 0.004, 0.002 ] as const, leans: 0.012, differ: 0.2, pieces: [ { line: [ [ - W / 2, - H / 2 ], [ W / 2, - H / 2 ], [ W / 2, H / 2 ], [ - W / 2, H / 2 ] ] as Point[], tint: 0 }, { line: [ [ - W / 2 - r, - H / 2 ], [ - W / 2 + r, - H / 2 ], [ - W / 2 + r, H / 2 ], [ - W / 2 - r, H / 2 ] ] as Point[], tint: 0, lies: 0.034 } ] }; } )();
 /** Water that stands still, dark over tiles. */
