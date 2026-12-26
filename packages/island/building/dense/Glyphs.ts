@@ -16,6 +16,7 @@ const STROKES = new Map( Object.entries( GLYPHS ).map( ( [ c, said ] ) => [ c, s
 /** How far one letter reaches along a line: Latin letters are narrow. */
 const broad = ( c: string ) => c === ' ' ? 4 : c === 'I' ? 2 : c === '1' ? 3 : c === 'M' || c === 'W' ? 6 : /[A-Z0-9]/.test( c ) ? 6 : 9;
 
+/** What the signs say: names made up for this city, no shop's and no brand's. They are drawn, stroke by stroke, and stay as they are in every language. */
 export const NAMES = [
 	'茶', '面', '米', '水', '豆', '七口井', '九月茶', '半山水', '上下米店', '牛二面', '三木店', '日月井', '白井豆店', '山水田', '小雨茶', '古月面', '九品茶', '大田羊', '门口米面', '人人店',
 	'ラーメン アメ', 'スナック ヨル', 'サウナ ツキ', 'アメ', 'ヨル', 'トラ ノ ツキ', 'テラ',
