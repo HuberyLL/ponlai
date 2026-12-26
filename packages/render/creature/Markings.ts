@@ -39,6 +39,18 @@ export interface Spots {
 	soft?: number;
 }
 
+export interface Scrolls {
+	/** how far they stand apart, in the kind's unit */
+	apart: ByPart;
+	/** how often each winds in to its middle, how broad its line is against the gap beside it, 0 to 1, and how square it is: 2 round, 8 nearly a square */
+	turns?: number;
+	wide?: ByPart;
+	square?: number;
+	/** how much of each line is worn away, 0 to 1 */
+	worn?: number;
+	soft?: number;
+}
+
 /** The number at a point: those of the parts that it belongs to, each by its share. */
 const at = ( v: ByPart, share: Regions['share'] ): ( i: number ) => number => {
 
@@ -155,5 +167,31 @@ export function spotsOn( skin: Skin, share: Regions['share'], { apart, size, une
 
 	}
 	return out;
+
+}
+
+/** How much of each point lies on the line of a scroll: squared spirals side by side, each winding its own way, as on old bronzes. */
+export function scrollsOn( skin: Skin, share: Regions['share'], { apart, turns = 2.1, wide = 0.46, square = 5, worn = 0.2, soft = 0.12 }: Scrolls, seed: number ): Float32Array {
+
+	const P = skin.position, N = skin.normal, n = P.length / 3, gap = at( apart, share ), broad = at( wide, share ), places = scattered( skin, ( i ) => 0.94 * gap( i ), seed ), near = nearby( skin, places, places.map( ( i ) => 1.1 * gap( i ) ) ), rng = mulberry32( seed + 13 ), own = places.map( ( i ) => { const nn = vec( N, i ), f = squareTo( vec( skin.away, i ), nn ); return { nn, f, s: cross( nn, f ), r: 0.52 * gap( i ), way: rng() < 0.5 ? - 1 : 1, from: Math.floor( rng() * 4 ) / 4 }; } );
+	return Float32Array.from( { length: n }, ( _, i ) => {
+
+		const x = P[ i * 3 ], y = P[ i * 3 + 1 ], z = P[ i * 3 + 2 ], nn = vec( N, i );
+		// ( it belongs to the nearest one, so that no two cross )
+		let best = Infinity, on = 0;
+		near( x, y, z, ( k ) => {
+
+			const q = own[ k ], o = places[ k ] * 3, d: Vec = [ x - P[ o ], y - P[ o + 1 ], z - P[ o + 2 ] ];
+			if ( dot( nn, q.nn ) < 0.1 ) return;
+			const u = dot( d, q.f ) / q.r, v = dot( d, q.s ) / q.r, far = Math.hypot( ...d ) / q.r;
+			if ( far >= best ) return;
+			best = far;
+			const e = ( Math.abs( u ) ** square + Math.abs( v ) ** square ) ** ( 1 / square ), a = turns * e - q.way * Math.atan2( v, u ) / ( 2 * Math.PI ) - q.from, off = Math.abs( a - Math.round( a ) ) * 2, w = broad( i );
+			on = ( 1 - smooth( w - soft, w + soft, off ) ) * ( 1 - smooth( 0.94, 1.04, e ) );
+
+		} );
+		return on <= 0 ? 0 : on * ( 1 - worn * smooth( - 0.1, 0.5, noise3( x / ( 0.5 * gap( i ) ) + seed, y / ( 0.5 * gap( i ) ), z / ( 0.5 * gap( i ) ) ) * 1.6 ) );
+
+	} );
 
 }
