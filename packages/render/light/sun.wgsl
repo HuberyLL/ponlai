@@ -5,7 +5,7 @@
 // Whatever shines from far off is asked through the functions at the end of this file. It has a number of
 // parts, each a direction with its own light: the sun is one, a great moon many (moon.wgsl), a covered sky
 // has none (nobeam.wgsl). A step is built with one of the three.
-struct Sun { directions: u32, lowLevels: u32, highLevels: u32, beyond: u32 }     // no directions: no sun; beyond: how many single maps lie behind those of the high levels
+struct Sun { directions: u32, lowLevels: u32, highLevels: u32, beyond: u32, toward: vec3f }     // no directions: no sun; beyond: how many single maps lie behind those of the high levels; toward: where it is now, which the dapples lag behind a little
 
 @group( 2 ) @binding( 0 ) var<uniform> sunny: Sun;
 @group( 2 ) @binding( 1 ) var taps: sampler;
@@ -130,6 +130,16 @@ fn standsOff( p: vec3f, g: vec4f, level: u32, high: bool, most: f32 ) -> f32 {
 /** So far up the light over the sheet a place reads stand the crowns it tells of, on the whole, metres. */
 const CROWNS_OVER = 4.0;
 
+/** Where on the sheets a place finds the light of the crowns that stand `far` up its beam. The sheets are drawn now and then: since then the sun
+ * has gone on, and the light through one gap has moved over the ground, as it moves here; and the wind has moved the crowns. */
+fn underCrowns( fall: Fall, p: vec3f, by: vec3f, far: f32 ) -> vec2f {
+
+	var at = p + ( sunny.toward - fall.toward.xyz ) * far;
+	if ( swaying() ) { at += aside( by, p + fall.toward.xyz * far, HIGH ); }
+	return vec2f( dot( fall.u, vec4f( at, 1 ) ), dot( fall.v, vec4f( at, 1 ) ) );
+
+}
+
 /** So little of the disc counts as none. */
 const DARK = 0.002;
 
@@ -161,12 +171,7 @@ fn sunSeen( p: vec3f, g: vec4f, by: vec3f ) -> f32 {
 	let heights = lowest + fall.up.w * vec2f( first, first + 1 );
 	let known = vec2f( first, first + 1 ) < vec2f( fall.middle.w );
 	let up = ( heights.x - p.y ) / toward.y;
-	if ( swaying() ) {
-
-		let crowns = p + aside( by, p + toward * ( up + CROWNS_OVER ), HIGH );
-		spot = vec2f( dot( fall.u, vec4f( crowns, 1 ) ), dot( fall.v, vec4f( crowns, 1 ) ) );
-
-	}
+	spot = underCrowns( fall, p, by, up + CROWNS_OVER );
 	var fallen = vec2f( 1 );
 	for ( var j = 0u; j < 2; j ++ ) {
 
@@ -229,12 +234,7 @@ fn sunInAir( p: vec3f ) -> f32 {
 		var spot = vec2f( dot( fall.u, vec4f( p, 1 ) ), dot( fall.v, vec4f( p, 1 ) ) );
 		if ( any( abs( spot ) >= vec2f( 0.98 ) ) ) { continue; }
 		let steps = ( p.y - lowestSheet( fall, level, spot ) ) / fall.up.w;
-		if ( swaying() ) {
-
-			let crowns = p + aside( vec3f( 0 ), p + fall.toward.xyz * ( 0.5 * fall.up.w / fall.toward.y + CROWNS_OVER ), HIGH );
-			spot = vec2f( dot( fall.u, vec4f( crowns, 1 ) ), dot( fall.v, vec4f( crowns, 1 ) ) );
-
-		}
+		spot = underCrowns( fall, p, vec3f( 0 ), 0.5 * fall.up.w / fall.toward.y + CROWNS_OVER );
 		var over = vec2f( 1 );
 		for ( var j = 0u; j < 2; j ++ ) {
 
@@ -264,14 +264,14 @@ const BEAM_TURNS = 1u;
 fn beamParts() -> u32 { return min( sunny.directions, 1 ); }
 
 /** Toward a part. */
-fn beamToward( i: u32 ) -> vec3f { return falls[ 0 ].toward.xyz; }
+fn beamToward( i: u32 ) -> vec3f { return sunny.toward; }
 
 /** Half the angle a part is wide, radians: no reflection of it is narrower. */
 fn beamWide() -> f32 { return 0.0025; }
 
 /** What a part brings to a card that faces it, past all that stands in its way and through the mist. `p`: where the place
  * rests, `by`: how far the wind has moved it from there (still.wgsl `stirred`), `g`: its own surface as it rests. */
-fn beamLight( i: u32, p: vec3f, g: vec4f, by: vec3f ) -> vec3f { return falls[ 0 ].light.rgb * ( sunSeen( p, g, by ) * beamAt( p, falls[ 0 ].toward.xyz ) ); }
+fn beamLight( i: u32, p: vec3f, g: vec4f, by: vec3f ) -> vec3f { return falls[ 0 ].light.rgb * ( sunSeen( p, g, by ) * beamAt( p, sunny.toward ) ); }
 
 /** How much of all of it reaches a place in the air. `turn`: any number, another for each that asks. */
 fn beamReaching( p: vec3f, turn: u32 ) -> f32 { return sunInAir( p ) * beamAt( p, mist.toward ); }

@@ -11,7 +11,7 @@ fn drawn( clip: vec4f, place: vec3f, normal: vec3f, material: u32 ) -> vec4f {
 	let kind = kinds[ material ];
 	let thick = ( kind & THICK ) > 0;
 	let at = mapped( map, place - select( vec3f( 0 ), normal / max( length( normal ), 1e-6 ) * ( map.slope.w / length( map.d.xyz ) ), thick ) );
-	return vec4f( at.xy, max( at.z + select( map.slope.w, 0, thick || ( kind & ( LEAF | SMALL ) ) > 0 ), 0 ), 1 );
+	return vec4f( at.xy, max( at.z + select( map.slope.w, select( map.light.w, 0, thick ), thick || ( kind & ( LEAF | SMALL ) ) > 0 ), 0 ), 1 );
 
 }
 

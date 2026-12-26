@@ -93,6 +93,8 @@ export interface MapsOptions {
 const FLOATS = 24, LIGHT = 16, STRIDE = 256, SLACK = 0.02;
 /** Where the corners go of what `fine` draws. */
 const FINELY = common + rest;
+/** What `fine` draws of leaves is not quite where they are, and what lies before its own place would shade it: it is drawn so much further off, over how far it may be astray. */
+const ASTRAY = 0.35;
 /** So little may a direction have turned for its texels to turn with it, radians. */
 const TURNED = 0.035;
 
@@ -151,7 +153,7 @@ export class Maps {
 	/** Points the maps: `light` is what each direction brings to a card that faces it. All of them are to be drawn, or `most` at a time: those that lag farthest behind `middle` and their direction go there, the others stay as they are. `only`: one level's alone, the others are not to be asked. Hands back how many. */
 	aim( directions: readonly Vec[], light: readonly Vec[], middle: Vec, most = Infinity, only?: number ): number {
 
-		const { size, count, levels, slack = SLACK, over = Infinity } = this.options, { lo, hi } = this.casters.bounds, { stands } = this;
+		const { size, count, levels, slack = SLACK, over = Infinity, coarse = 1 } = this.options, { lo, hi } = this.casters.bounds, { stands } = this;
 		const wanted = this.kept.flatMap( ( { reach, high, deep, i }, layer ) => {
 
 			if ( only !== undefined && Math.floor( layer / count ) !== only ) return [];
@@ -187,7 +189,7 @@ export class Maps {
 				...v.map( ( a ) => a / half[ 1 ] ), - dot( v, c ) / half[ 1 ],
 				...d.map( ( a ) => - a / range ), near / range,
 				...d, size,
-				...light[ i ], 0,
+				...light[ i ], this.casters.fine ? ASTRAY * coarse * 2 * reach / size / range : 0,
 				2 * half[ 0 ] ** 2 / size / range, 2 * half[ 1 ] ** 2 / size / range, apart / range, ( rough - apart ) / range,
 			];
 			this.told[ layer ] = numbers;

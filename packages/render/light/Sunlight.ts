@@ -47,7 +47,7 @@ export class Sunlight implements Beams {
 		this.low = new Maps( kit, casters, { label: 'sun, low things', size, count: directions, levels: low, over, which: [ 'low' ] } );
 		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, levels: high, beyond, over, which: [ 'high', 'firm', 'ground' ] } );
 		this.dapples = new Dapples( kit, this.high, ground, { size, step: 3, blend, crowns } );
-		this.sunny = kit.uniform( 'sunny', new Uint32Array( 4 ) );
+		this.sunny = kit.uniform( 'sunny', new Uint32Array( 8 ) );
 		this.fixed = { taps: kit.sampler( 'taps', false ), soft: kit.sampler( 'soft', true ), sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers };
 
 	}
@@ -59,7 +59,10 @@ export class Sunlight implements Beams {
 
 		const { directions, low, high, beyond } = this.options, whole = light.map( ( c ) => c * Math.PI ) as unknown as Vec, each = whole.map( ( c ) => c / directions ) as unknown as Vec;
 		const rays = discDirections( toward, directions ), lights = rays.map( () => each );
-		this.kit.device.queue.writeBuffer( this.sunny, 0, new Uint32Array( [ directions, low.length, high.length, beyond.length ] ) );
+		const sunny = new Uint32Array( 8 );
+		sunny.set( [ directions, low.length, high.length, beyond.length ] );
+		new Float32Array( sunny.buffer ).set( toward, 4 );
+		this.kit.device.queue.writeBuffer( this.sunny, 0, sunny );
 		for ( const maps of [ this.low, this.high ] ) maps.aim( rays, lights, middle, most );
 		this.dapples.aim( toward, whole, middle, afresh );
 
