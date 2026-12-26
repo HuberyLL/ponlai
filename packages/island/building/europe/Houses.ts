@@ -66,13 +66,14 @@ export function barn( { bays = 6, bay = 4.8, deep = 13, high = 4.4, pitch = 56, 
 // ---- houses of the town
 
 /** A town house of timber whose storeys stand out one over the other, its gable to the street. `storeys`: how high each is from the ground; `sides`: how far each stands out to the front and the two sides. */
-export function gabledHouse( { wide = 8, deep = 11, storeys = [ 3.3, 2.9, 2.7 ], out = 0.32, pitch = 60, flanks = [ true, false ], windows = 3, cross: crossing = 0, eave = 0.35, door = true }: { wide?: number; deep?: number; storeys?: readonly number[]; out?: number; pitch?: number; flanks?: readonly [ left: boolean, right: boolean ]; windows?: number; cross?: number; eave?: number; door?: boolean } = {} ): Skeleton {
+export function gabledHouse( { wide = 8, deep = 11, storeys = [ 3.3, 2.9, 2.7 ], out = 0.32, pitch = 60, flanks = [ true, false ], windows = 3, cross: crossing = 0, eave = 0.35, door = true, stalls = false }: { wide?: number; deep?: number; storeys?: readonly number[]; out?: number; pitch?: number; flanks?: readonly [ left: boolean, right: boolean ]; windows?: number; cross?: number; eave?: number; door?: boolean; stalls?: boolean } = {} ): Skeleton {
 
 	const at = evenly( windows, wide, wide / windows / 2 ), high = storeys.reduce( ( a, b ) => a + b, 0 ), n = storeys.length - 1, w = wide + ( flanks[ 0 ] ? n * out : 0 ) + ( flanks[ 1 ] ? n * out : 0 ), d = deep + n * out, peak = w / 2 * Math.tan( pitch * DEG ), side = evenly( Math.round( deep / 2.6 ), deep, 1.3 );
-	const rows = [ 0.09, 0.38, 0.64 ].map( ( t, k ) => ( { t: t * peak + 0.35, n: windows - k } ) ).filter( ( r ) => r.n > 0 && r.t + 1.4 < 0.9 * peak );
+	// (as many windows in a row as have room under the slope of the roof, their frames too)
+	const rows = [ 0.09, 0.38, 0.64 ].map( ( t, k ) => { const foot = t * peak + 0.35; return { t: foot, n: Math.min( windows - k, 1 + Math.floor( ( ( peak - foot - 1.35 ) / Math.tan( pitch * DEG ) - 0.6 ) / 1.05 ) ) }; } ).filter( ( r ) => r.n > 0 && r.t + 1.4 < 0.9 * peak );
 	const main = carried( { on: box( wide, deep ), of: 'wall', thick: 0.22, storeys: storeys.map( ( h, k ): CarriedStorey => {
 
-		const lit = [ opens( 'casement', k ? at : door ? at.filter( ( _, i ) => i !== windows - 1 ) : at, 1.15, k ? 0.95 : 1, h - ( k ? 1.45 : 1.65 ) ) ], sides = [ opens( 'casement', side, 1, 0.95, h - 1.5 ) ];
+		const lit = [ opens( stalls && ! k ? 'stall' : 'casement', k ? at : door ? at.filter( ( _, i ) => i !== windows - 1 ) : at, 1.15, k ? 0.95 : 1, h - ( k ? 1.45 : 1.65 ) ) ], sides = [ opens( 'casement', side, 1, 0.95, h - 1.5 ) ];
 		return { high: h, ...k ? { floor: 0.28, out: [ out, flanks[ 1 ] ? out : 0, 0, flanks[ 0 ] ? out : 0 ], of: 'upper' } : {}, opens: [ k || ! door ? lit : [ ...lit, opens( 'housedoor', at[ windows - 1 ], 1.15, 0, 2.15 ) ], flanks[ 1 ] ? sides : undefined, undefined, flanks[ 0 ] ? sides : undefined ] };
 
 	} ), roof: pitched( { as: 'gables', over: 0.3 }, pitch, eave, { toward: true, purlins: [ 0.3 * w ], rafter: 0.14 } ), gable: { of: 'gable', out: 0.12, opens: rows.map( ( r ) => opens( 'casement', evenly( r.n, w, w / 2 - ( r.n - 1 ) * 1.05 ), 0.95, r.t, 1.05 ) ) } } );
@@ -84,7 +85,7 @@ export function gabledHouse( { wide = 8, deep = 11, storeys = [ 3.3, 2.9, 2.7 ],
 }
 
 /** A town hall: a room for everybody on great posts over the open market, bays that stand out at the corners of its front under pointed roofs, a turret on the ridge. */
-export function townHall( { wide = 8.4, deep = 13.5, low = 4.1, high = 3.1, pitch = 62, bays = [ 3, 5 ] }: { wide?: number; deep?: number; low?: number; high?: number; pitch?: number; bays?: readonly [ number, number ] } = {} ): Skeleton {
+export function townHall( { wide = 8.4, deep = 13.5, low = 4.1, high = 3.1, pitch = 65, bays = [ 3, 5 ] }: { wide?: number; deep?: number; low?: number; high?: number; pitch?: number; bays?: readonly [ number, number ] } = {} ): Skeleton {
 
 	const out = 0.45, plinth = 0.9, w = wide + 2 * out, d = deep + 2 * out, on = box( wide, deep ), up = box( w, d ), top = low + high, side = evenly( 5, d, 2.6 ), peak = w / 2 * Math.tan( pitch * DEG );
 	const hall = postedHall( on, low - 0.28, { bays: [ bays[ 0 ], bays[ 1 ], 0, bays[ 1 ] ], post: 0.24, plate: [ 0.34, 0.36 ], brace: { high: 1.55, size: [ 0.36, 0.26 ], bow: 0.1 }, foot: plinth } );
@@ -103,7 +104,7 @@ export function steppedHouse( { wide = 11.4, deep = 16, storeys = [ 5.4, 4.6 ], 
 	const peak = wide / 2 * Math.tan( pitch * DEG ), at = evenly( 3, wide, wide / 6 + 0.1 ), high = storeys.reduce( ( a, b ) => a + b, 0 ), rows = Array.from( { length: 4 }, ( _, k ) => 0.5 + k * 0.235 * peak ), each = wide / ( 2 * steps - 1 );
 	/** the height the gable has so far from its middle */
 	const step = ( x: number ) => { const k = Math.floor( ( x + each / 2 ) / each ); return peak * ( 1 - Math.max( 0, k * each - each / 2 ) / ( wide / 2 ) ) + 0.5; };
-	const niches = rows.flatMap( ( y ) => { const h = 0.62 * 0.235 * peak - 0.35, all = Array.from( { length: 10 }, ( _, k ) => ( k + 0.5 ) * wide / 10 ).filter( ( x ) => y + h + 0.9 < step( Math.abs( x - wide / 2 ) ) && Math.abs( ( x * ( pillars - 1 ) / wide ) % 1 - 0.5 ) < 0.44 ); return all.length ? [ arched( 'niche', all, 0.72, y, h, 'pointed', 0.6, { ring: 0.2 } ) ] : []; } ).filter( Boolean );
+	const niches = rows.flatMap( ( y ) => { const h = 0.62 * 0.235 * peak - 0.35, all = Array.from( { length: 10 }, ( _, k ) => ( k + 0.5 ) * wide / 10 ).filter( ( x ) => y + h + 0.9 < step( Math.min( wide / 2 - 0.01, Math.abs( x - wide / 2 ) + 0.62 ) ) && Math.abs( x - wide / 2 ) < wide / 2 - 0.75 && Math.abs( ( x * ( pillars - 1 ) / wide ) % 1 - 0.5 ) < 0.44 ); return all.length ? [ arched( 'niche', all, 0.72, y, h, 'pointed', 0.6, { ring: 0.2 } ) ] : []; } ).filter( Boolean );
 	const main = carried( { on: box( wide, deep ), of: 'wall', thick: 0.62, storeys: storeys.map( ( h, k ): CarriedStorey => ( { high: h, ...k ? { floor: 0.35, bands: [ { of: 'string', at: h - 0.3 }, { of: 'string', at: - 0.35 } ] } : {}, opens: [ k ? [ arched( 'townwindow', at, 2.3, 0.9, h - 2.3, 'arc', 0.75, { lights: 3, ring: 0.29 } ) ] : [ arched( 'townwindow', [ at[ 0 ], at[ 2 ] ], 2.3, 0.9, h - 2.9, 'arc', 1.1, { lights: 3, ring: 0.43 } ), arched( 'townportal', at[ 1 ], 2.5, 0, 2.6, 'pointed', 2, { ring: 0.43 } ) ], undefined, [ arched( 'townwindow', at, 1.5, 1, h - 2.6, 'arc', 0.5, { lights: 2, ring: 0.29 } ) ] ] } ) ), roof: pitched( { as: 'gables', over: 0 }, pitch, 0.3, { toward: true, purlins: [ 0.33 * wide ], rafter: 0.16, past: { as: 'steps', high: 0.5, steps } } ), gable: { of: 'wall', opens: niches } } );
 	const pillar = ( x: number ): Skeleton => { const y = high - 0.2, top = step( Math.min( wide / 2 - 0.3, Math.abs( x ) ) ) + 1.3; return carried( { on: { round: 0.36, at: [ x, deep / 2 + 0.06 ] }, of: 'pillar', thick: 0.25, storeys: [ { high: top } ], roof: pitched( { as: 'cone' }, 72, 0.1, { of: 'spirelet', rafter: 0.03, cover: 0.05 } ) }, y ); };
 	return together( main, ...evenly( pillars, wide, 0.36 ).map( ( x ) => pillar( x - wide / 2 ) ) );
@@ -123,9 +124,10 @@ export function palace( { wide = 15, deep = 12, windows = 5, arches = 3, storeys
 }
 
 /** Towers of families over a house on a square. */
-export function towers( { sizes = [ [ 7, 7, 38, - 6.5, - 7 ], [ 7, 7, 34, - 15, - 9.5 ] ], house = [ 17, 9, 8.6 ] }: { sizes?: ReadonlyArray<readonly [ wide: number, deep: number, high: number, x: number, z: number ]>; house?: readonly [ number, number, number ] } = {} ): Skeleton {
+export function towers( { sizes = [ [ 7, 7, 38, - 5.5, - 7.5 ], [ 7, 7, 34, - 13.5, - 12 ], [ 5, 5, 22, 1.6, - 11 ], [ 6, 6, 25, 19, - 4 ] ], house = [ 17, 9, 8.6 ] }: { sizes?: ReadonlyArray<readonly [ wide: number, deep: number, high: number, x: number, z: number ]>; house?: readonly [ number, number, number ] } = {} ): Skeleton {
 
-	const tower = ( [ w, d, h, x, z ]: readonly [ number, number, number, number, number ] ) => carried( { on: box( w, d, [ x, z ] ), of: 'tower', thick: 1.6, storeys: [ { high: h, opens: [ [ arched( 'bare', w / 2, 0.95, 11, 1.7, 'arc', 0.47, { ring: 0.4 } ), arched( 'bare', w / 2, 0.8, 21, 1.4, 'arc', 0.4, { ring: 0.35 } ), opens( 'bare', w / 2, 0.45, 30, 0.9, { ring: 0.25 } ), ...[ 6, 14.5, 18, 25, 28 ].map( ( y ) => opens( 'bare', [ 1.4, w - 1.4 ], 0.2, y, 0.2, { ring: 0.2 } ) ) ], [ arched( 'bare', d / 2, 0.8, 15.5, 1.4, 'arc', 0.4, { ring: 0.35 } ), opens( 'bare', d / 2, 0.45, 27, 0.9, { ring: 0.25 } ), ...[ 7, 12, 19, 24 ].map( ( y ) => opens( 'bare', [ 1.4, d - 1.4 ], 0.2, y, 0.2, { ring: 0.2 } ) ) ] ] } ] } ), [ w, d, high ] = house;
+	const under = ( h: number, all: readonly Opens[] ): Opens[] => all.filter( ( o ) => o.foot! + o.high + ( o.rise ?? 0 ) < h - 1.5 );
+	const tower = ( [ w, d, h, x, z ]: readonly [ number, number, number, number, number ] ) => carried( { on: box( w, d, [ x, z ] ), of: 'tower', thick: 1.6, storeys: [ { high: h - 1.1, opens: [ under( h, [ arched( 'bare', w / 2, 0.95, 11, 1.7, 'arc', 0.47, { ring: 0.4 } ), arched( 'bare', w / 2, 0.8, 21, 1.4, 'arc', 0.4, { ring: 0.35 } ), opens( 'bare', w / 2, 0.45, 30, 0.9, { ring: 0.25 } ), ...[ 6, 14.5, 18, 25, 28 ].map( ( y ) => opens( 'bare', [ 1.4, w - 1.4 ], 0.2, y, 0.2, { ring: 0.2 } ) ) ] ), under( h, [ arched( 'bare', d / 2, 0.8, 15.5, 1.4, 'arc', 0.4, { ring: 0.35 } ), opens( 'bare', d / 2, 0.45, 27, 0.9, { ring: 0.25 } ), ...[ 7, 12, 19, 24 ].map( ( y ) => opens( 'bare', [ 1.4, d - 1.4 ], 0.2, y, 0.2, { ring: 0.2 } ) ) ] ) ] }, { high: 1.1, floor: 0.3 } ] } ), [ w, d, high ] = house;
 	return together( ...sizes.map( tower ), carried( { on: box( w, d, [ 0, 1.5 ] ), of: 'wall', thick: 0.6, storeys: [ { high: 0.52 * high, opens: [ [ arched( 'door', [ 0.18 * w, 0.62 * w ], 1.5, 0, 2.1, 'arc', 0.75, { ring: 0.4 } ), opens( 'grated', [ 0.4 * w, 0.84 * w ], 0.8, 1.5, 1.1, { ring: 0.3 } ) ], [ arched( 'door', 0.3 * d, 1.4, 0, 2.1, 'arc', 0.7, { ring: 0.4 } ), opens( 'grated', 0.7 * d, 0.8, 1.5, 1.1, { ring: 0.3 } ) ] ] }, { high: 0.48 * high, floor: 0.35, opens: [ [ arched( 'archwindow', evenly( 5, w, 1.8 ), 1.1, 0.8, 1.35, 'arc', 0.4, { ring: 0.3 } ) ], [ arched( 'archwindow', evenly( 3, d, 1.6 ), 1.1, 0.8, 1.35, 'arc', 0.4, { ring: 0.3 } ) ] ] } ], roof: pitched( { as: 'hips' }, 19, 0.75, { purlins: [ 2.2 ] } ) } ) );
 
 }
@@ -138,5 +140,36 @@ export function marketHall( { bays = 8, bay = 3.6, deep = 16, wall = 1.1, high =
 	for ( const end of ends ) end.walls = end.walls.map( ( w ) => ( { ...w, as: 'gable', head: [ [ 0, high + 0.1 ], [ deep / 2, high + rise + 0.1 ], [ deep, high + 0.1 ] ] } ) );
 	const sides = [ 1, - 1 ].map( ( e ) => { const one = carried( { on: box( long - 1.6, 0.6, [ 0, e * ( deep / 2 - 0.3 ) ] ), of: [ e > 0 ? 'low' : null, null, e > 0 ? null : 'low', null ], thick: 0.6, storeys: [ { high: wall } ] } ); return together( one, postedHall( [ [ - long / 2 + 0.8, e * ( deep / 2 - 0.08 ) ], [ long / 2 - 0.8, e * ( deep / 2 - 0.08 ) ], [ long / 2 - 0.8, e * ( deep / 2 - 0.52 ) ], [ 0.8 - long / 2, e * ( deep / 2 - 0.52 ) ] ], high, { bays: [ bays, 0, 0, 0 ], post: 0.15, plate: [ 0.28, 0.26 ], brace: { high: 0.95, size: [ 0.2, 0.14 ] }, foot: wall } ) ); } );
 	return together( ...ends, ...sides, roofed( box( long, deep ), high, pitched( { as: 'gables', over: 0.12 }, pitch, 0.7, { rafter: 0.14, cover: 0.12, purlins: [ 2.7, 5.3 ], truss: { as: 'aisle', at: places, aisle: 4, down: high, post: [ 0.3, 0.28 ], beam: [ 0.32, 0.26 ] } } ) ) );
+
+}
+
+/** A draw well: a ring of stone, two posts with the roller for the rope between them, a small roof over it. */
+export function well( { radius = 0.62, high = 0.85, roof = 2.45, pitch = 48 }: { radius?: number; high?: number; roof?: number; pitch?: number } = {} ): Skeleton {
+
+	const x = radius + 0.2, beam = ( from: Vec, to: Vec, size: number ) => ( { as: 'beam' as const, of: 'plate', from, to, high: size, wide: size } );
+	return together( carried( { on: { round: radius }, of: 'wall', thick: 0.26, storeys: [ { high } ] } ), roofed( box( 2 * x + 0.1, 1.5 ), roof, pitched( { as: 'gables', over: 0.2 }, pitch, 0.12, { purlins: [], rafter: 0.08, cover: 0.08 } ) ), bones( {
+		posts: [ - 1, 1 ].map( ( e ) => ( { of: 'post', foot: [ e * x, 0, 0 ] as Vec, head: [ e * x, roof + 0.7 * Math.tan( pitch * DEG ), 0 ] as Vec, radius: 0.08, corner: false } ) ),
+		bars: [ beam( [ - x, high + 0.5, 0 ], [ x, high + 0.5, 0 ], 0.18 ), ...[ - 1, 1 ].map( ( e ) => beam( [ e * x, roof - 0.02, - 0.72 ], [ e * x, roof - 0.02, 0.72 ], 0.12 ) ), ...[ - 1, 1 ].map( ( e ) => beam( [ - x - 0.1, roof + 0.06, e * 0.7 ], [ x + 0.1, roof + 0.06, e * 0.7 ], 0.12 ) ) ],
+	} ) );
+
+}
+
+/** A smithy: walls on three sides, the front open between posts so that a horse can stand under the roof, the forge of stone before its flue. */
+export function smithy( { wide = 6.6, deep = 4.8, high = 2.6, bays = 3, pitch = 48 }: { wide?: number; deep?: number; high?: number; bays?: number; pitch?: number } = {} ): Skeleton {
+
+	const z = deep / 2 - 0.12, places = Array.from( { length: bays + 1 }, ( _, k ) => ( k / bays - 0.5 ) * ( wide - 0.3 ) ), forge = 0.22 * wide;
+	return together( carried( { on: box( wide, deep ), of: [ null, 'wall', 'wall', 'wall' ], thick: 0.42, storeys: [ { high, opens: [ undefined, undefined, [ opens( 'casement', 0.74 * wide, 1, 0.95, 0.9 ) ] ] } ], roof: pitched( { as: 'gables', over: 0.25 }, pitch, 0.35, { purlins: [ 0.27 * deep ] } ), gable: { of: 'gable' } } ), bones( {
+		posts: places.slice( 1, - 1 ).map( ( x ) => ( { of: 'post', foot: [ x, 0, z ] as Vec, head: [ x, high - 0.26, z ] as Vec, radius: 0.11, corner: false } ) ),
+		bars: [ { as: 'beam', of: 'plate', from: [ - wide / 2 + 0.05, high - 0.13, z ], to: [ wide / 2 - 0.05, high - 0.13, z ], high: 0.26, wide: 0.22 } ],
+		walls: [ { as: 'free', of: 'chimney', from: [ forge - 0.75, 0, - deep / 2 + 0.95 ], to: [ forge + 0.75, 0, - deep / 2 + 0.95 ], thick: 0.95, head: [ [ 0, 0.8 ], [ 1.5, 0.8 ] ], out: [ 0, 0, 1 ], holes: [] } ],
+	} ), chimney( [ forge, - deep / 2 - 0.25 ], 0, high + deep / 2 * Math.tan( pitch * DEG ) + 0.8, [ 1.1, 0.7 ] ) );
+
+}
+
+/** A yard behind its wall, and the gate one drives a cart through, under a roof of its own. */
+export function walledYard( { wide = 11, deep = 8, high = 2, thick = 0.4, gate = 2.6 }: { wide?: number; deep?: number; high?: number; thick?: number; gate?: number } = {} ): Skeleton {
+
+	const w = wide / 2, d = deep / 2, g = gate / 2 + 0.65, free = ( [ x0, z0 ]: Corner, [ x1, z1 ]: Corner ) => { const l = Math.hypot( x1 - x0, z1 - z0 ); return { as: 'free' as const, of: 'wall', from: [ x0, 0, z0 ] as Vec, to: [ x1, 0, z1 ] as Vec, thick, head: [ [ 0, high ], [ l, high ] ] as Array<[ number, number ]>, out: [ - ( z1 - z0 ) / l, 0, ( x1 - x0 ) / l ] as Vec, holes: [] }; };
+	return together( bones( { walls: [ free( [ g - 0.05, d ], [ w, d ] ), free( [ w, d ], [ w, - d ] ), free( [ w, - d ], [ - w, - d ] ), free( [ - w, - d ], [ - w, d ] ), free( [ - w, d ], [ 0.05 - g, d ] ) ] } ), carried( { on: box( 2 * g, 0.7, [ 0, d ] ), of: [ 'wall', null, null, null ], thick: 0.7, storeys: [ { high: 3.3, opens: [ [ arched( 'barndoor', g, gate, 0, 2.1, 'arc', 0.7, { ring: 0.32 } ) ] ] } ], roof: pitched( { as: 'gables', over: 0.12 }, 46, 0.2, { rafter: 0.08, cover: 0.09 } ), gable: { of: 'wall', thick: 0.3 } } ) );
 
 }

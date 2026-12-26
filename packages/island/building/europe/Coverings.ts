@@ -7,10 +7,11 @@
 // eave. What closes the edges is told apart: a ridge and hips, boards along a gable and an eave.
 import { type Block, type Cane, type Carved, type Form, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
-import { type CoatedTimber, type Plane, Y, block, carved, jog, spot, timber, way } from '../Laying.ts';
+import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, jog, spot, timber, way } from '../Laying.ts';
 import { sharp } from '../Making.ts';
 import { type PitchedKit, pitched } from '../Pitched.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
+import { clipped } from './Stones.ts';
 
 /** One of the flat pieces: a tile of clay with a nib, a slab of stone, a cleft or sawn board. */
 export type Scale = { tile: Omit<Carved, 'form'>; camber: number } | { stone: Block } | { wood: Timber };
@@ -58,6 +59,10 @@ function slopeOf( side: Side ): { long: number; inAt: ( s: number ) => number; u
 	return { long: run[ n ], inAt: ( s ) => read( run, d, s ), upAt: ( v ) => read( d, run, v ) };
 
 }
+/** How far in a side changes its slope: a rafter ends there and another begins. */
+const bendsOf = ( { rise, top }: Side ): number[] => { const lean = rise.slice( 1 ).map( ( b, i ) => ( b[ 1 ] - rise[ i ][ 1 ] ) / ( b[ 0 ] - rise[ i ][ 0 ] ) ); return rise.slice( 1, - 1 ).filter( ( b, i ) => b[ 0 ] < top - 0.2 && Math.abs( Math.atan( lean[ i + 1 ] ) - Math.atan( lean[ i ] ) ) > 0.05 ).map( ( b ) => b[ 0 ] ); };
+/** Whether a side goes on past its gable: where it ends against a wall there is no board. */
+const reaches = ( end: Side[ 'ends' ][ number ] ): boolean => 'over' in end && end.over > 0.02;
 /** The plane that touches a side at a place, `off` over the rafters' bed. */
 function planeOn( side: Side, a: number, d: number, off: number ): Plane {
 
@@ -108,7 +113,7 @@ function scaled( s: Structure, side: Side, kit: Scales, off: number, lath?: Timb
 	for ( let k = 0; b < all - 0.02; k ++ ) for ( const under of k || flush ? [ false ] : [ true, false ] ) {
 
 		const [ long, broad, thick, shown ] = courses[ Math.min( courses.length - 1, Math.floor( Math.max( 0, b ) / all * courses.length ) ) ], l0 = Math.min( under ? 0.6 * long : long, all - b ), low = under ? high - thick - 0.001 : high, lean = flush ? 0 : low / Math.max( long * ( under ? 0.6 : 1 ), 0.05 ), seen = Math.min( shown, all - b ), d = inAt( Math.max( 0.001, b + seen / 2 ) ), share = side.round ? Math.max( 0.02, 1 - d / side.round ) : 1;
-		for ( const [ from, to ] of acrossOf( side, d ) ) {
+		for ( const [ part, [ from, to ] ] of acrossOf( side, d ).entries() ) {
 
 			let joints: number[];
 			if ( side.round ) { const n = Math.max( 5, Math.round( 2 * side.half * share / ( broad + gap ) ) ); joints = Array.from( { length: n + 1 }, ( _, i ) => - side.half + 2 * side.half * ( i + ( k % 2 ? 0.5 : 0 ) + ( breadths.length > 1 && i && i < n ? jog( s, 0.18 ) : 0 ) ) / n ); }
@@ -117,6 +122,15 @@ function scaled( s: Structure, side: Side, kit: Scales, off: number, lath?: Timb
 
 				const [ a0, a1 ] = [ joints[ i - 1 ], joints[ i ] ], w = ( a1 - a0 ) * share - gap, mid = ( a0 + a1 ) / 2;
 				if ( w < 0.02 ) continue;
+				if ( flush && ! side.round && 'stone' in kit.piece ) {
+
+					// (squared stones are cut to a hip, from its place at their foot to that at their head)
+					const [ low, top ] = [ b, b + l0 ].map( ( v ) => acrossOf( side, inAt( v ) )[ part ] ?? [ mid, mid ] ), l = l0 - gap, x0 = ( i > 1 ? a0 : Math.min( low[ 0 ], top[ 0 ] ) ) - mid + gap / 2, x1 = ( i < joints.length - 1 ? a1 : Math.max( low[ 1 ], top[ 1 ] ) ) - mid - gap / 2, [ m, n ] = [ 0, 1 ].map( ( e ) => ( top[ e ] - low[ e ] ) / l0 );
+					const line = clipped( clipped( [ [ x0, - l / 2 ], [ x1, - l / 2 ], [ x1, l / 2 ], [ x0, l / 2 ] ], [ - 1, m ], mid - low[ 0 ] - ( m * l0 + gap ) / 2 ), [ 1, - n ], low[ 1 ] - mid + ( n * l0 - gap ) / 2 ), wide = line.map( ( p ) => p[ 0 ] );
+					if ( line.length < 3 || Math.max( ...wide ) - Math.min( ...wide ) < 0.03 ) continue;
+					if ( line.length !== 4 || line.some( ( p ) => Math.min( Math.abs( p[ 0 ] - x0 ), Math.abs( p[ 0 ] - x1 ) ) > 0.004 ) ) { const p = planeOn( side, mid, d, bed ); s.place( cutBlock( s, `${ kit.name } cut`, kit.piece.stone, line, thick, 1 ), spot( p, 0, b + l0 / 2 - Math.max( 0.001, b + seen / 2 ), thick / 2 + jog( s, 0.0015 ) ), p.along, p.up, { older: jog( s, 0.24 ) } ); continue; }
+
+				}
 				// (near a hip its head would stand out over the other side: it is cut shorter)
 				let l = l0;
 				if ( ! side.round && ! flush ) { const edge = Math.abs( a0 ) > Math.abs( a1 ) ? a0 : a1, room = upAt( upTo( side, edge ) ) - b; if ( room < l - 0.01 ) l = Math.max( Math.min( l, seen + 0.012 ), room + 0.03 ); }
@@ -140,9 +154,11 @@ function hollowed( s: Structure, side: Side, { nun, monk, fill, pair }: Hollow, 
 
 	const { long, shown, apart, thick, lifted } = pair, bent = ( { low, high }: { low: number; high: number }, l: number, arc: number ): Form => { const top = low + ( high - low ) * l / long; return { kind: 'turned', arc, straight: true, line: [ [ 0, low ], [ l, top ], [ l, top - thick ], [ 0, low - thick ] ] }; }, cut = ( l: number | null ) => l === null ? long : Math.max( 0.06, step( l, 0.04 ) );
 	const loose = [ 0.007, 0.004, 0.0015, 0.013, 0.025, 0.21 ] as const;
+	// (a shell so thin needs cells well under its own thickness, however far away the roof is seen from; and its broken edges are looked for in cells three times as wide, which find an edge anywhere on it and break holes through it: seen from so far it has none)
+	const coarse = s.bearing.coarse ?? 1, fine = thick / 2.5 / coarse, seen = ( of: Omit<Carved, 'form'> ): Omit<Carved, 'form'> => ( { ...of, fine: Math.min( of.fine, fine ), chips: 3 * of.fine * coarse > 0.6 * thick ? undefined : of.chips } );
 	lapped( s, side, { apart, bed: off, gutter: 0.05, middle: 0.5, laps: [
-		{ unit: ( l ) => carved( s, 'nun', { ...nun, form: bent( pair.nun, cut( l ), pair.nun.arc ) }, l === null ? 7 : 2 ), long, shown, beside: 0.5, hangs: 0.06, over: pair.nun.high + 0.002, turned: true, loose },
-		{ unit: ( l ) => carved( s, 'monk', { ...monk, form: bent( pair.monk, cut( l ), Math.PI ) }, l === null ? 9 : 2 ), long, shown, hangs: 0.03, over: lifted, loose },
+		{ unit: ( l ) => carved( s, 'nun', { ...seen( nun ), form: bent( pair.nun, cut( l ), pair.nun.arc ) }, l === null ? 7 : 2 ), long, shown, beside: 0.5, hangs: 0.06, over: pair.nun.high + 0.002, turned: true, loose },
+		{ unit: ( l ) => carved( s, 'monk', { ...seen( monk ), form: bent( pair.monk, cut( l ), Math.PI ) }, l === null ? 9 : 2 ), long, shown, hangs: 0.03, over: lifted, loose },
 		{ unit: () => carved( s, 'fill', { ...fill, form: { kind: 'turned', arc: Math.PI, line: [ [ 0, 0.082 ], [ 0.05, 0.08 ], [ 0.05, 0.004 ], [ 0, 0.004 ] ] } }, 4 ), long: 0.05, shown: 1, hangs: 0.012, over: lifted, count: 1, loose: [ 0.003, 0.002, 0, 0, 0, 0.1 ] },
 	] } );
 
@@ -196,7 +212,7 @@ function crested( s: Structure, name: string, { look, round = false, long, leg, 
 export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 
 	const { sides, rafter, thick } = roof, { cover, rafter: ribs, lath, crest, hip = crest, verge, eave } = kit;
-	if ( ribs ) for ( const side of sides ) for ( const { foot, head } of raftersOf( side, { lines: [ tipOf( side ) + 0.04, side.top ], apart: ribs.apart, beam: 0.05 } ) ) {
+	if ( ribs ) for ( const side of sides ) for ( const { foot, head } of raftersOf( side, { lines: [ tipOf( side ) + 0.04, ...bendsOf( side ), side.top ], apart: ribs.apart, beam: 0.05 } ) ) {
 
 		const l = Math.hypot( head[ 0 ] - foot[ 0 ], head[ 1 ] - foot[ 1 ], head[ 2 ] - foot[ 2 ] ), d = less( head, foot ), up = rafter * ( Math.hypot( d[ 0 ], d[ 2 ] ) / l ), high = tidy( Math.max( 0.05, up ) );
 		s.place( timber( s, 'rafter', { ...ribs.wood, size: [ 1, high, ribs.wide ] }, 5, step( l, 0.02 ) ), [ ( foot[ 0 ] + head[ 0 ] ) / 2, ( foot[ 1 ] + head[ 1 ] ) / 2 + rafter / 2, ( foot[ 2 ] + head[ 2 ] ) / 2 ], d, Y, { older: jog( s, 0.12 ) } );
@@ -242,7 +258,7 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 			crested( s, 'hip tile', hip, line, Math.acos( Math.min( 1, cos ) ) / 2 );
 
 		}
-		if ( verge && cover.as !== 'straw' ) for ( const which of [ 0, 1 ] as const ) for ( const line of risesOf( side, which, 'verge', rafter - verge.size[ 1 ] / 2 + 0.03 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'barge board', verge, 3, step( l, 0.02 ) ), long: 3.4, over: 0, beside: ( which ? 1 : - 1 ) * ( - verge.size[ 2 ] / 2 ), loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
+		if ( verge && cover.as !== 'straw' ) for ( const which of [ 0, 1 ] as const ) if ( reaches( side.ends[ which ] ) ) for ( const line of risesOf( side, which, 'verge', rafter - verge.size[ 1 ] / 2 + 0.03 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'barge board', verge, 3, step( l, 0.02 ) ), long: 3.4, over: 0, beside: ( which ? 1 : - 1 ) * ( - verge.size[ 2 ] / 2 ), loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
 		if ( eave ) for ( const line of levelsOn( side, tipOf( side ) + 0.02, rafter - eave.size[ 1 ] / 2 ) ) strung( s, line, Y, [ { unit: ( l ) => timber( s, 'eave board', eave, 3, step( l, 0.02 ) ), long: 3, over: 0, loose: [ 0.001, 0.001, 0.002, 0.002, 0.003, 0.1 ] } ] );
 
 	} );
@@ -254,8 +270,8 @@ const LIME = formless( ridge.lime.bed ), CLAY = formless( plain.tile );
 /** What a roof is laid of in medieval Europe, by what it was called. */
 export const COVERS = {
 	plain: { as: 'scales', name: 'plain tile', piece: { tile: CLAY, camber: 0.003 }, courses: [ [ 0.267, 0.163, 0.0125, 0.1 ] ], gap: 0.0032, variants: 18 },
-	stone: { as: 'scales', name: 'stone slate', piece: { stone: riven }, courses: slates.map( ( [ l, w, t ] ) => [ l, w, t, ( 0.88 * l - 0.05 ) / 2 ] as const ), breadths: [ 0.62, 0.8, 0.95, 1.12, 1.3 ], gap: 0.006, variants: 3 },
-	shingle: { as: 'scales', name: 'shingle', piece: { wood: cleft }, courses: [ [ 0.41, 0.104, 0.0125, 0.132 ] ], breadths: [ 0.79, 0.9, 1, 1.1, 1.21 ], gap: 0.005, variants: 6 },
+	stone: { as: 'scales', name: 'stone slate', piece: { stone: { ...riven, surface: 'roofStone' } }, courses: slates.map( ( [ l, w, t ] ) => [ l, w, t, ( 0.88 * l - 0.05 ) / 2 ] as const ), breadths: [ 0.62, 0.8, 0.95, 1.12, 1.3 ], gap: 0.006, variants: 3 },
+	shingle: { as: 'scales', name: 'shingle', piece: { wood: { ...cleft, wood: 'roofOak', end: 'roofOakEnd' } }, courses: [ [ 0.41, 0.104, 0.0125, 0.132 ] ], breadths: [ 0.79, 0.9, 1, 1.1, 1.21 ], gap: 0.005, variants: 6 },
 	hollow: { as: 'hollow', nun: formless( monks.nun ), monk: formless( monks.monk ), fill: LIME, pair: { long: 0.4, shown: 0.295, apart: 0.262, nun: { low: 0.108, high: 0.1245, arc: 2.1 }, monk: { low: 0.096, high: 0.079 }, thick: 0.0125, lifted: 0.036 } },
 	straw: { as: 'straw', of: straw.roof, ridge: straw.ridge, hazel: straw.hazel, band: 0.95 },
 } as const satisfies Readonly<Record<string, RoofKit[ 'cover' ]>>;

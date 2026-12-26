@@ -96,7 +96,7 @@ const sized = ( of: readonly Placed[], size: number ): Placed[] => of.map( ( p )
 
 } );
 /** A closed outline of straight sides with its corners rounded over `r` metres, less where a side is short. */
-function rounded( line: readonly Point[], r: number ): Point[] {
+export function rounded( line: readonly Point[], r: number ): Point[] {
 
 	return line.flatMap( ( p, i ): Point[] => {
 
@@ -107,7 +107,7 @@ function rounded( line: readonly Point[], r: number ): Point[] {
 	} );
 
 }
-const middle = ( line: readonly Point[] ): Point => {
+export const middle = ( line: readonly Point[] ): Point => {
 
 	let area = 0, x = 0, y = 0;
 	line.forEach( ( a, i ) => {
@@ -138,7 +138,7 @@ function strewn( rng: () => number, wide: number, high: number, apart: number, e
 
 }
 /** What lies nearer to a seed than to any other, a joint kept free all round. */
-function cellOf( at: readonly Point[], i: number, reach: number, joint: number ): Point[] {
+export function cellOf( at: readonly Point[], i: number, reach: number, joint: number ): Point[] {
 
 	const [ x, y ] = at[ i ], h = reach / 2;
 	let line: Point[] = [ [ x - h, y - h ], [ x + h, y - h ], [ x + h, y + h ], [ x - h, y + h ] ];
@@ -153,7 +153,7 @@ function cellOf( at: readonly Point[], i: number, reach: number, joint: number )
 
 }
 /** The part of an outline that lies no further along `n` than `far`. */
-function clipped( line: readonly Point[], n: Point, far: number ): Point[] {
+export function clipped( line: readonly Point[], n: Point, far: number ): Point[] {
 
 	const out: Point[] = [], d = line.map( ( p ) => p[ 0 ] * n[ 0 ] + p[ 1 ] * n[ 1 ] - far );
 	line.forEach( ( a, k ) => {
@@ -558,7 +558,7 @@ const COBBLE = ( beds: Colour[], [ a, b ]: Point, k: number ): Carved => ( {
 	skin: { ...FLAG.skin, beds, band: 0.045, differ: 0.18, drift: [ 0.07, 0.1 ], mottle: [ [ 0.012, 0.06 ], [ 0.003, 0.08 ] ], iron: undefined, grime: { colour: [ 0.11, 0.09, 0.066 ], most: 0.45, from: 0.3 }, edge: 0.02, coats: [ { colour: [ [ 0.17, 0.145, 0.11 ], [ 0.12, 0.1, 0.075 ] ], share: 0.3, cover: 0.45, length: 0.04, up: - 0.9, roughness: 0.9 } ], roughness: [ 0.56, 0.25 ] },
 } );
 const RIVER: Colour[][] = [ [ [ 0.27, 0.25, 0.21 ], [ 0.22, 0.205, 0.175 ], [ 0.31, 0.285, 0.24 ] ], [ [ 0.17, 0.168, 0.16 ], [ 0.13, 0.13, 0.126 ], [ 0.21, 0.205, 0.192 ] ], [ [ 0.27, 0.205, 0.14 ], [ 0.23, 0.165, 0.11 ], [ 0.31, 0.24, 0.17 ] ], [ [ 0.38, 0.345, 0.28 ], [ 0.33, 0.3, 0.245 ], [ 0.42, 0.385, 0.315 ] ] ];
-const BROAD: Point[] = [ [ 0.1, 0.092 ], [ 0.105, 0.078 ], [ 0.112, 0.066 ] ];
+export const BROAD: Point[] = [ [ 0.1, 0.092 ], [ 0.105, 0.078 ], [ 0.112, 0.066 ] ];
 
 /** A step of a stair, 1.24 broad: a slab with a hollow trodden into it, deepest at its front edge. `at` where across, `deep` how deep. */
 const RISE = 0.175, TREAD = 0.29, FLIGHT = 1.24;
@@ -600,7 +600,7 @@ function noduleOf( { stone: n }: Numbers[ 'flint' ], line: readonly Point[], rng
 }
 
 /** One split flint for an outline: its seed says how it was struck and what is left of its rind. */
-function flintOf( { stone: n, colours }: Numbers[ 'flint' ], line: readonly Point[], rng: () => number, thick = 0.05, rind = 1 ): Carved {
+export function flintOf( { stone: n, colours }: Numbers[ 'flint' ], line: readonly Point[], rng: () => number, thick = 0.05, rind = 1 ): Carved {
 
 	const xs = line.map( ( p ) => p[ 0 ] ), ys = line.map( ( p ) => p[ 1 ] ), w = Math.max( ...xs ) - Math.min( ...xs ), h = Math.max( ...ys ) - Math.min( ...ys ), size = Math.max( w, h ), near = ( k: number ) => k * ( rng() - 0.5 );
 	const scoops = list( 1 + Math.floor( ( 1.2 + 2.6 * rind ) * rng() ), (): Placed => { const r = size * ( 0.42 + 0.9 * rng() ), deep = 0.0014 + ( 0.0024 + 0.005 * rind ) * rng(); return ball( [ near( 0.9 * w ), near( 0.9 * h ), thick / 2 + r - deep ], [ 2 * r, 2 * r, 2 * r ], { less: true, soft: 0.0006 } ); } );

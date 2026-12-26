@@ -190,6 +190,8 @@ export function skinned( s: Structure, face: Flat, skin: Skin ): void {
 
 				// ( it reaches up behind the next one by what that covers of it )
 				const [ , t, broad ] = wood.size, top = Math.min( high + broad - shows, broad ), cut = tidy( top - low ), one = whole ? wood : { ...wood, size: [ 1, t, cut ] as Vec };
+				// ( of the uppermost under a head hardly anything may be left: no board is sawn so narrow )
+				if ( cut < 0.012 ) continue;
 				const [ k0, k1 ] = cuts ? [ cuts[ 0 ][ 1 ], cuts[ 1 ][ 1 ] ] : [ 0, 0 ], u0 = u + Math.min( 0, k0 * top ), v0 = v + Math.max( 0, k1 * top );
 				s.place( k0 || k1 ? aslant( s, skin.name, one, v0 - u0, u - u0 + k0 * top / 2, v - u0 + k1 * top / 2, k0, k1 ) : timber( s, whole ? skin.name : `${ skin.name } cut`, one, whole ? 24 : 2, tidy( v - u, 100 ) ), put( ( u0 + v0 ) / 2, b + ( low + top ) / 2, - thick + t / 2 + lean / 2 ), level ? p.along : p.up, [ 0, 1, 2 ].map( ( e ) => p.out[ e ] + ( lean / broad ) * across[ e ] ) as Vec, { older: jog( s, older ) } );
 

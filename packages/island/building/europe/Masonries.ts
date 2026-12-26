@@ -7,17 +7,19 @@ import { ADZED, GREAT_STEM, JOINER, OAK } from '../Making.ts';
 import { type Band, type Masonry, masoned } from '../Masonry.ts';
 import { type Rough } from '../Rubble.ts';
 import { EUROPE_BRICKS } from './Bricks.ts';
-import { EUROPE_STONES } from './Stones.ts';
+import { EUROPE_STONES, flintOf } from './Stones.ts';
 
-const { ashlar, joint, rubble } = EUROPE_STONES, { gothic } = EUROPE_BRICKS;
+const { ashlar, flint, joint, rubble } = EUROPE_STONES, { gothic } = EUROPE_BRICKS;
 
 /** The stones of a field wall, most of them pale, some brown or grey. */
 const FIELD: Rough = { stone: rubble.stone, colours: [ 0, 0, 0, 1, 1, 2, 2, 2, 3, 4 ].map( ( k ) => rubble.colours[ k ] ), knocked: [ 0.2, 0.26 ], round: 0.022, breaks: 2.4, leans: [ 0.12, 0.42 ] };
 /** Squared stone as deep as a wall needs it. */
 const SQUARE: Block = { ...ashlar, size: [ 0.46, 0.27, 0.2 ], fine: 0.0018 };
 const RUBBLE: Band = { name: 'field stone', block: { ...ashlar, size: [ 0.2, 0.12, 0.13 ] }, rough: FIELD, bed: rubble.bed, joint: 0.011, back: 0.013, loose: [ 0.006, 0.007, 0.03 ], variants: 26, older: 0.25, stones: { long: [ 0.6, 0.75, 0.95, 1.2, 1.55, 1.9 ], high: [ 0.13, 0.1, 0.155, 0.12, 0.09, 0.14, 0.11 ] }, corners: { block: { ...SQUARE, size: [ 0.44, 0.27, 0.24 ] }, short: 0.24 } };
+/** Flints split in two, their glass to the front, in low courses with much lime about them; squared stone where the wall turns. */
+const FLINTS: Band = { ...RUBBLE, name: 'flint', block: { ...ashlar, size: [ 0.12, 0.09, 0.09 ] }, rough: { ...FIELD, stone: flint.stone, colours: [ [ [ 0.4, 0.38, 0.33 ] ] ], knocked: [ 0.34, 0.3 ], round: 0.022, breaks: 0, made: ( line, deep, rng ) => flintOf( flint, line, rng, deep ) }, joint: 0.009, back: 0.012, loose: [ 0.005, 0.004, 0.12 ], variants: 40, stones: { long: [ 0.75, 0.9, 1.05, 1.25, 1.5 ], high: [ 0.09, 0.075, 0.105, 0.085, 0.095 ] } };
 const ASHLAR: Band = { name: 'ashlar', block: SQUARE, bed: joint, joint: 0.007, back: 0.007, loose: [ 0.0006, 0.0014, 0.003 ], variants: 18, older: 0.15, stones: { long: [ 0.7, 0.85, 1, 1.15, 1.35 ], high: [ 0.26, 0.29, 0.24, 0.27 ] } };
-const BRICK: Band = { name: 'great brick', block: gothic.stretcher, bed: { ...gothic.bed, size: [ 1, 1, 0.1 ] }, joint: 0.0135, back: 0.0062, across: 2, loose: [ 0.002, 0.002, 0.006 ], variants: 20, older: 0.2 };
+const BRICK: Band = { name: 'great brick', block: gothic.stretcher, bed: { ...gothic.bed, size: [ 1, 1, 0.1 ] }, joint: 0.0135, back: 0.0062, across: 2, centred: true, loose: [ 0.002, 0.002, 0.006 ], variants: 20, older: 0.2 };
 
 const LINTEL: Timber = { ...JOINER, wood: 'oak', end: 'oakEnd', stem: GREAT_STEM, size: [ 1, 0.2, 0.25 ], broad: ADZED, narrow: ADZED, edge: [ 0.004, 0.012 ], checks: { per: 3, long: [ 0.2, 0.9 ], wide: [ 0.001, 0.006 ], deep: [ 0.2, 0.7 ] }, fine: [ 0.005, 0.002 ] };
 /** What closes an opening, and what lies under it, in stone. */
@@ -26,6 +28,7 @@ const STONE_HOLES = { lintel: LINTEL as Timber | Block, lintels: 0.28, voussoir:
 export const EUROPE_MASONRIES = {
 	materials: { ...EUROPE_STONES.materials, ...EUROPE_BRICKS.materials, oak: OAK[ 0 ], oakEnd: OAK[ 1 ] },
 	rubble: { ...STONE_HOLES, bands: [ RUBBLE ] } as Masonry,
+	flint: { ...STONE_HOLES, bands: [ FLINTS ] } as Masonry,
 	/** squared stone all through, on a foot that leans in */
 	ashlar: { ...STONE_HOLES, lintel: SQUARE, sill: { ...STONE_HOLES.sill, high: 0.22 }, bands: [ { ...ASHLAR, upto: 0.8, batter: 0.14 }, ASHLAR ] } as Masonry,
 	brick: { ...STONE_HOLES, wedges: undefined, voussoir: { ...gothic.stretcher, size: [ 0.285, 0.095, 0.138 ] }, bands: [ BRICK ] } as Masonry,

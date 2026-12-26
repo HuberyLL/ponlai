@@ -38,10 +38,14 @@ export type Grow = ( mesh: GrownMesh, seed: number ) => unknown;
 
 /** `about`: what its growing found out about it and others may ask, such as where a log's skin lies */
 export interface Kept { mesh: GrownMesh; about: unknown }
+/** A part as it was asked for: its name, its form and the numbers it grows from. */
+export interface Asked { part: string; form: ReadonlyArray<number | string>; of?: object }
+/** What has become of a piece since it was put in its place: its line as it is now, or null where it is gone. */
+export type Fate = ( line: Line, part: Asked ) => Line | null;
 
 export class Stock {
 
-	readonly kinds: Array<{ part: string } & Kept> = [];
+	readonly kinds: Array<Asked & Kept> = [];
 	private readonly known = new Map<string, number>();
 	private readonly told = new WeakMap<object, string>();
 
@@ -53,7 +57,7 @@ export class Stock {
 
 		const name = [ part, ...form.map( ( f ) => typeof f === 'number' ? Math.round( f * 1e4 ) / 1e4 : f ), which ].join( ' ' ), numbers = of && this.numbersOf( of ), whole = numbers ? `${ name } ${ seedOf( numbers ) }` : name;
 		let k = this.known.get( whole );
-		if ( k === undefined ) this.known.set( whole, k = this.kinds.push( Object.assign( this.grown( name, grow, numbers ), { part } ) ) - 1 );
+		if ( k === undefined ) this.known.set( whole, k = this.kinds.push( Object.assign( this.grown( name, grow, numbers ), { part, form, of } ) ) - 1 );
 		return k;
 
 	}
@@ -97,6 +101,8 @@ export interface Bearing {
 	step?: number;
 	/** how many times as wide as by itself the cells of a part's mesh may be here: a whole roof is not looked at from where one tile is */
 	coarse?: number;
+	/** what has become of each of its pieces, for a building that has leaned, lost something or fallen ( plan/Decay.ts ) */
+	fate?: Fate;
 }
 
 /** One structure while it is put up: it takes parts from the stock and writes its lines. */
@@ -163,11 +169,12 @@ export class Structure {
 	/** Puts a part in its place: its foot at `at`, along `x`, its upper side as near `y` as it can be. `older`: how much older it is than the structure as a whole. */
 	place( kind: number, at: Readonly<Vec>, x: Readonly<Vec>, y: Readonly<Vec>, { size = 1, older = 0, step = 0 }: { size?: number; older?: number; step?: number } = {} ): void {
 
-		const { age, damp, storey = 0, step: first = 0 } = this.bearing, a = unit( x ), b = squareTo( y, a );
-		this.build.lines.push( {
-			part: this.build.stock.kinds[ kind ].part, kind, at: [ at[ 0 ], at[ 1 ], at[ 2 ] ], x: [ a[ 0 ] * size, a[ 1 ] * size, a[ 2 ] * size ], y: [ b[ 0 ] * size, b[ 1 ] * size, b[ 2 ] * size ],
+		const { age, damp, storey = 0, step: first = 0, fate } = this.bearing, a = unit( x ), b = squareTo( y, a ), of = this.build.stock.kinds[ kind ];
+		const line: Line = {
+			part: of.part, kind, at: [ at[ 0 ], at[ 1 ], at[ 2 ] ], x: [ a[ 0 ] * size, a[ 1 ] * size, a[ 2 ] * size ], y: [ b[ 0 ] * size, b[ 1 ] * size, b[ 2 ] * size ],
 			age: Math.max( 0, Math.min( 1, age + older ) ), damp, step: first + step, of: this.number, storey,
-		} );
+		}, now = fate ? fate( line, of ) : line;
+		if ( now ) this.build.lines.push( now );
 
 	}
 

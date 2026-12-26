@@ -41,13 +41,15 @@ export function framedUp( s: Structure, wall: Wall, { pattern, wood, bent = wood
 	const long = longOf( wall ), l = Math.hypot( wall.to[ 0 ] - wall.from[ 0 ], wall.to[ 2 ] - wall.from[ 2 ] ), along: Vec = [ ( wall.to[ 0 ] - wall.from[ 0 ] ) / l, 0, ( wall.to[ 2 ] - wall.from[ 2 ] ) / l ], { out, thick } = wall, { sticks, fields } = framedWall( { long, head: wall.head, holes: wall.holes, posts: wall.posts }, pattern );
 	/** a place on the frame's face: so far along, so high, so far out of it */
 	const at = ( x: number, y: number, o = 0 ): Vec => from( from( wall.from, along, x ), Y, y, out, thick / 2 + o ), way = ( [ a, b ]: Point ): Vec => [ along[ 0 ] * a, b, along[ 2 ] * a ];
+	// (the foot of a gable goes on to the corner only as far as the roof that comes down over it leaves room)
+	const [ [ , low ], next ] = wall.head, lean = next && next[ 0 ] > 0.02 ? ( next[ 1 ] - low ) / next[ 0 ] : 0, under = ( high: number ) => lean > 0.1 ? ( low - high ) / lean : Infinity;
 	const pin = ( x: number, y: number ) => { if ( peg ) s.place( timber( s, 'peg', peg, 6 ), at( x + jog( s, 0.008 ), y + jog( s, 0.008 ), - 0.0205 + 0.01 * s.rng() ), from( out, along, jog( s, 0.04 ), Y, jog( s, 0.04 ) ), [ s.rng(), 1, 0 ], { older: - 0.1 + jog( s, 0.15 ) } ); };
 	for ( const { as, from: a, to: b, wide, bow = 0 } of sticks ) {
 
 		// (a corner's post is as deep as the wall and belongs to the wall that begins there)
 		const corner = as === 'post' && ( a[ 0 ] < 0.02 || a[ 0 ] > long - 0.02 ), broad = corner ? thick : wide;
 		if ( corner && ( a[ 0 ] < 0.02 ? ! first : ! last ) ) continue;
-		const L = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), d: Point = [ ( b[ 0 ] - a[ 0 ] ) / L, ( b[ 1 ] - a[ 1 ] ) / L ], ends = as === 'sill' || as === 'plate' ? thick / 2 : as === 'brace' ? 0.03 : 0.004, size = step( L + 2 * ends, as === 'brace' ? 0.02 : 0.02 ), deep = as === 'brace' || as === 'stud' || as === 'rail' ? Math.min( thick - 0.02, 0.15 ) : thick;
+		const L = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), d: Point = [ ( b[ 0 ] - a[ 0 ] ) / L, ( b[ 1 ] - a[ 1 ] ) / L ], ends = as === 'sill' || as === 'plate' ? Math.max( 0.004, Math.min( thick / 2, under( as === 'sill' ? wide : b[ 1 ] ) ) ) : as === 'brace' ? 0.03 : 0.004, size = step( L + 2 * ends, as === 'brace' ? 0.02 : 0.02 ), deep = as === 'brace' || as === 'stud' || as === 'rail' ? Math.min( thick - 0.02, 0.15 ) : thick;
 		const place = at( ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2, PROUD[ as ] - ( as === 'brace' && d[ 0 ] * d[ 1 ] < 0 ? 0.0016 : 0 ) - deep / 2 ), loose = as === 'stud' || as === 'rail' ? 0.006 : 0.002, x = way( [ d[ 0 ] + jog( s, loose ) * d[ 1 ], d[ 1 ] + jog( s, loose ) * d[ 0 ] ] ), older = ( as === 'sill' ? 0.1 : 0 ) + jog( s, 0.09 );
 		if ( Math.abs( bow ) > 0.001 ) {
 
@@ -67,10 +69,11 @@ export function framedUp( s: Structure, wall: Wall, { pattern, wood, bent = wood
 		const xs = field.map( ( p ) => p[ 0 ] ), ys = field.map( ( p ) => p[ 1 ] ), x0 = Math.min( ...xs ), x1 = Math.max( ...xs ), y0 = Math.min( ...ys ), y1 = Math.max( ...ys ), w = step( x1 - x0, 0.01 ), h = step( y1 - y0, 0.01 ), cx = ( x0 + x1 ) / 2, cy = ( y0 + y1 ) / 2, whole = field.length === 4 && field.every( ( p ) => ( Math.abs( p[ 0 ] - x0 ) < 0.004 || Math.abs( p[ 0 ] - x1 ) < 0.004 ) && ( Math.abs( p[ 1 ] - y0 ) < 0.004 || Math.abs( p[ 1 ] - y1 ) < 0.004 ) );
 		const line = whole ? null : field.map( ( [ x, y ] ): Point => [ step( x - cx, 0.01 ), step( y - cy, 0.01 ) ] ), { coat, core, sunk } = fill, n = { ...coat, fine: coat.fine * ( s.bearing.coarse ?? 1 ) };
 		if ( w < 0.05 || h < 0.05 ) continue;
-		// (seen from outside the panel's x goes to the left)
-		const past = line && ( ( x: number, z: number ) => Math.max( ...line.map( ( p, i ) => { const q = line[ ( i + 1 ) % line.length ], m = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) || 1; return ( ( - x - p[ 0 ] ) * ( q[ 1 ] - p[ 1 ] ) - ( - z - p[ 1 ] ) * ( q[ 0 ] - p[ 0 ] ) ) / m; } ) ) );
-		s.place( s.kind( 'panel', [ w, h, ...line ? line.flat() : [] ], whole ? 3 : 1, ( mesh, own ) => growCoat( mesh, n, w, h, own, ( a, b ) => - 0.3 + 0.4 * Math.max( 0, b / h + Math.abs( a ) / w - 0.72 ), past ?? undefined ), n ), at( cx, cy, - sunk ), [ - along[ 0 ], 0, - along[ 2 ] ], out, { older: jog( s, 0.15 ) } );
-		if ( whole ) s.place( block( s, 'within', { ...core, size: [ w + 0.02, h + 0.02, 0.05 ] }, 1 ), at( cx, cy, - sunk - coat.thick - 0.026 ), along, Y );
+		// (one that a brace cuts has nothing behind it: it goes a little into the timbers round it, or daylight comes in where these are bent)
+		// (a coat lies on what is behind it: its back is where it is put, x along the wall and z down. What cuts it off is said where it is grown: a grown part is known again by that text)
+		s.place( s.kind( 'panel', [ w, h, ...line ? line.flat() : [] ], whole ? 3 : 1, ( mesh, own ) => growCoat( mesh, n, line ? w + 0.05 : w, line ? h + 0.05 : h, own, ( a, b ) => - 0.3 + 0.4 * Math.max( 0, b / h + Math.abs( a ) / w - 0.72 ), line ? ( x, z ) => Math.max( ...line.map( ( p, k ) => { const q = line[ ( k + 1 ) % line.length ], m = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) || 1; return ( ( x - p[ 0 ] ) * ( q[ 1 ] - p[ 1 ] ) + ( z + p[ 1 ] ) * ( q[ 0 ] - p[ 0 ] ) ) / m; } ) ) - 0.025 : undefined ), n ), at( cx, cy, - sunk - coat.thick ), along, out, { older: jog( s, 0.15 ) } );
+		// (it stands in a groove of the timbers round it, which are not all as straight or as thick as they should be)
+		if ( whole ) s.place( block( s, 'within', { ...core, size: [ w + 0.05, h + 0.05, 0.05 ] }, 1 ), at( cx, cy, - sunk - coat.thick - 0.026 ), along, Y );
 
 	}
 	if ( foot ) { const high = 0.3; masoned( s, [ { ...wall, from: from( wall.from, Y, - high ), to: from( wall.to, Y, - high ), thick: thick + 0.06, head: [ [ 0, high ], [ long, high ] ], holes: [] } ], foot ); }

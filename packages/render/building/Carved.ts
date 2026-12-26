@@ -35,8 +35,8 @@ interface Edges { at: Float64Array; way: Float64Array; long: number }
 /** Where a form has edges: points along them, the way each looks out, and how long they are in all, metres. */
 function edgesOf( lies: Lying, fine: number ): Edges {
 
-	// (a thin part seen from far off is thinner than the steps that would do for its edges)
-	const thin = Math.min( ...lies.low.map( ( v, k ) => lies.high[ k ] - v ) ), cell = Math.min( Math.max( 0.0025, 3 * fine ), Math.max( fine, thin / 2 ) ), { points, faces } = netOf( lies.far, lies.low, lies.high, cell ), count = points.length / 3, way = new Float64Array( points.length ), mid = new Float64Array( points.length ), all = new Float64Array( count ), met = new Uint8Array( count );
+	// (longer steps than the net's own do for its edges, but not where the part is grown so coarse that they would pass through it: a tile is as thick as a finger)
+	const thin = Math.min( ...lies.low.map( ( v, k ) => lies.high[ k ] - v ) ), cell = Math.min( Math.max( 0.0025, 3 * fine ), Math.max( fine, Math.min( 0.006, thin / 2 ) ) ), { points, faces } = netOf( lies.far, lies.low, lies.high, cell ), count = points.length / 3, way = new Float64Array( points.length ), mid = new Float64Array( points.length ), all = new Float64Array( count ), met = new Uint8Array( count );
 	for ( let f = 0; f < faces.length; f += 4 ) {
 
 		const [ a, b, c, d ] = faces.subarray( f, f + 4 ), of = ( p: number, q: number ): Vec => [ points[ q * 3 ] - points[ p * 3 ], points[ q * 3 + 1 ] - points[ p * 3 + 1 ], points[ q * 3 + 2 ] - points[ p * 3 + 2 ] ], n = cross( of( a, c ), of( b, d ) ), area = Math.hypot( ...n );

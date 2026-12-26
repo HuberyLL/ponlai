@@ -5,7 +5,7 @@
 // stand on any of them.
 import { type Bay, type Corner, type Hole, type Rail, type Roof, type Skeleton, type Vec, type Wall, bones, frameOf, moved, rectangle, ringOf, roundRun, saddled, terraced, together, widened } from '../../../render/building.ts';
 import { LAID, smallHouse } from './Frames.ts';
-import { railAt } from './Gates.ts';
+import { freeWall, railAt } from './Gates.ts';
 import { all, gallery } from './Houses.ts';
 import { tower } from './Storeys.ts';
 
@@ -19,8 +19,8 @@ function body( corners: readonly Corner[], high: number, thick: number, of: stri
 }
 
 export interface Passage { /** how far from the middle, how wide, how high in its middle */ at: number; wide: number; high: number }
-/** A block of masonry with passages through it, teeth along its front and its sides and a low wall behind; a hall on it, if there is one. `lean`: how much further out its foot is than its head. */
-export function cityGate( long: number, deep: number, high: number, { passages = [ { at: 0, wide: 4.2, high: 5 } ], hall, teeth = 1.75 }: { passages?: readonly Passage[]; hall?: Skeleton; teeth?: number } = {} ): Skeleton {
+/** A block of masonry with passages through it, teeth along its front and its sides and a low wall behind, or a low wall all round, which may have a roof of its own; a hall on it, if there is one. `lean`: how much further out its foot is than its head. */
+export function cityGate( long: number, deep: number, high: number, { passages = [ { at: 0, wide: 4.2, high: 5 } ], hall, edge = 'teeth' }: { passages?: readonly Passage[]; hall?: Skeleton; edge?: 'teeth' | 'plain' | 'roofed' } = {} ): Skeleton {
 
 	const THICK = 0.9, RING = 0.4, corners = rectangle( long, deep ), out = bones( {
 		walls: body( corners, high, THICK, 'base', ( side, l ) => side % 2 ? undefined : passages.map( ( { at, wide, high: up } ) => ( { at: l / 2 + ( side ? - at : at ), wide, foot: 0, head: up - wide / 2, rise: wide / 2, ring: RING } ) ) ),
@@ -35,7 +35,9 @@ export function cityGate( long: number, deep: number, high: number, { passages =
 
 	}
 	const [ a, b, c, d ] = widened( corners, - 0.21 );
-	out.rails.push( railAt( [ d, a, b, c ], high, teeth, { as: 'battlement', of: 'base' } ), railAt( [ c, d ], high, 0.95, { as: 'parapet', of: 'base' } ) );
+	if ( edge === 'teeth' ) out.rails.push( railAt( [ d, a, b, c ], high, 1.75, { as: 'battlement', of: 'base' } ), railAt( [ c, d ], high, 0.95, { as: 'parapet', of: 'base' } ) );
+	else if ( edge === 'plain' ) out.rails.push( railAt( [ a, b, c, d ], high, 1.05, { as: 'parapet', of: 'base', closed: true } ) );
+	else out.walls.push( ...[ a, b, c, d ].map( ( from, i ) => freeWall( from, [ b, c, d, a ][ i ], 1.15, { thick: 0.42, foot: high, of: 'edge' } ) ) );
 	return hall ? together( out, moved( hall, [ 0, high, 0 ] ) ) : out;
 
 }
@@ -91,10 +93,10 @@ export function pierced( house: Skeleton, openings: ( wall: Wall, long: number )
 
 }
 
-/** A bridge whose road goes over it in one shallow curve, on so many arches. `flat`: how high each is, a share of half its width; `shoulders`: so many small arches stand on the great one's back on either side, so that high water goes through them; `low`: how high the road is at its ends, on the banks. */
-export function roadBridge( spans: readonly number[], { wide = 6, flat = 0.4, over = 0.45, pier = 1.2, beyond = 5, low: said, shoulders = 0, rail = 1.05 }: { wide?: number; flat?: number; over?: number; pier?: number; beyond?: number; low?: number; shoulders?: number; rail?: number } = {} ): Skeleton {
+/** A bridge whose road goes over it in one shallow curve, on so many arches. `flat`: how high each is, a share of half its width; `shoulders`: so many small arches stand on the great one's back on either side, so that high water goes through them; `low`: how high the road is at its ends, on the banks; `stands`: how high the piers are up to where the arches begin. */
+export function roadBridge( spans: readonly number[], { wide = 6, flat = 0.4, over = 0.45, pier = 1.2, beyond = 5, low: said, shoulders = 0, rail = 1.05, stands: SPRING = 0.4 }: { stands?: number; wide?: number; flat?: number; over?: number; pier?: number; beyond?: number; low?: number; shoulders?: number; rail?: number } = {} ): Skeleton {
 
-	const THICK = 0.5, SPRING = 0.4, ring = 0.36 + 0.018 * Math.max( ...spans ), length = sum( spans ) + pier * ( spans.length - 1 ), half = length / 2 + beyond, low = said ?? ( spans.length > 1 ? 0.96 : 0.55 ) * ( SPRING + spans[ 0 ] / 2 * flat + ring + over ), out = bones(), arches: Array<{ x: number; wide: number; spring: number; rise: number; ring: number }> = [];
+	const THICK = 0.5, ring = 0.36 + 0.018 * Math.max( ...spans ), length = sum( spans ) + pier * ( spans.length - 1 ), half = length / 2 + beyond, low = said ?? ( spans.length > 1 ? 0.96 : 0.55 ) * ( SPRING + spans[ 0 ] / 2 * flat + ring + over ), out = bones(), arches: Array<{ x: number; wide: number; spring: number; rise: number; ring: number }> = [];
 	let x = - length / 2;
 	for ( const span of spans ) { arches.push( { x: x + span / 2, wide: span, spring: SPRING, rise: span / 2 * flat, ring } ); x += span + pier; }
 	const top = Math.max( ...arches.map( ( a ) => low + ( a.spring + a.rise + a.ring + over - low ) / ( 1 - ( a.x / half ) ** 2 ) ) ), R = ( half * half + ( top - low ) ** 2 ) / 2 / ( top - low ), road = ( u: number ) => top - R + Math.sqrt( Math.max( 0, R * R - u * u ) );
@@ -213,7 +215,7 @@ export function watchTower( side: number, high: number, { hut = true, windows = 
 
 }
 
-/** Dwellings side by side in a cliff, or behind a face of brick: a barrel each, its front closed by a lattice as high as the arch. */
+/** Dwellings side by side in a cliff, or behind a face of brick: a barrel each, its front closed as high as the arch: a door to one side, a window beside it, over both a lattice that fills the round. */
 export function caves( count: number, { wide = 3.1, deep = 5, pier = 1.1, high = 5.2 }: { wide?: number; deep?: number; pier?: number; high?: number } = {} ): Skeleton {
 
 	const each = wide + pier, long = count * each + pier, SPRING = 1.75, RING = 0.27, THICK = 0.6, out = bones(), at = Array.from( { length: count }, ( _, i ) => ( i - ( count - 1 ) / 2 ) * each ), rise = wide / 2;
@@ -224,7 +226,10 @@ export function caves( count: number, { wide = 3.1, deep = 5, pier = 1.1, high =
 		out.walls.push( { as: 'wall', of: 'cave', from: [ x - wide / 2 - 0.2, 0, - deep - 0.15 ], to: [ x + wide / 2 + 0.2, 0, - deep - 0.15 ], thick: 0.3, head: level( wide + 0.4, SPRING + rise + 0.2 ), out: [ 0, 0, 1 ] } );
 		out.vaults.push( { of: 'cave', as: 'barrel', corners: [ [ x - wide / 2, - THICK ], [ x - wide / 2, - deep ], [ x + wide / 2, - deep ], [ x + wide / 2, - THICK ] ], spring: SPRING, rise, thick: RING } );
 		// (what closes it is square, and stands behind the arch: its corners are not seen)
-		out.bays.push( { fill: i % 2 ? 'window' : 'leaves', from: [ x - wide / 2 - 0.06, 0, - THICK - 0.09 ], to: [ x + wide / 2 + 0.06, 0, - THICK - 0.09 ], high: SPRING + rise + 0.06, out: [ 0, 0, 1 ], post: 0.09, sill: 0.95 } );
+		const e = i % 2 ? - 1 : 1, u = wide / 2 + 0.06, z = - THICK - 0.09, door = x - e * ( u - 1.15 ), bay = ( fill: Bay[ 'fill' ], a: number, b: number, foot: number, high: number, sill = 0 ): Bay => ( { fill, from: [ Math.min( a, b ), foot, z ], to: [ Math.max( a, b ), foot, z ], high, out: [ 0, 0, 1 ], post: 0.05, sill } );
+		out.posts.push( { foot: [ door, 0, z ], head: [ door, SPRING + 0.04, z ], radius: 0.06, corner: false } );
+		out.bars.push( { as: 'tie', from: [ x - u, SPRING + 0.1, z ], to: [ x + u, SPRING + 0.1, z ], high: 0.14, wide: 0.12 } );
+		out.bays.push( bay( 'leaves', x - e * u, door, 0, SPRING + 0.04 ), bay( 'window', door, x + e * u, 0, SPRING + 0.04, 0.8 ), bay( 'window', x - u, x + u, SPRING + 0.16, rise - 0.1 ) );
 
 	} );
 	return out;
@@ -235,10 +240,11 @@ export function caves( count: number, { wide = 3.1, deep = 5, pier = 1.1, high =
 export const ridgedAlong = ( line: ReadonlyArray<{ from: Vec; to: Vec }>, out: number, rise: number, rafter: number, { closed = true, cover = LAID }: { closed?: boolean; cover?: number } = {} ): Roof[] => saddled( line, { out, rise, closed } ).map( ( sides ) => ( { sides, closing: 'gables', purlins: [ - out + 0.9, - out / 2, 0 ], rafter, thick: rafter + cover } ) );
 
 /** The round house of a clan: a thick wall outside with one gate and small windows high up, rooms of wood against it round a court, a gallery before them on every storey but the first, one roof over all of it. */
-export function roundHouse( n: number, radius: number, storeys: number, { deep = 4.2, storey = 2.7, gallery = 1.1, thick = 1.1 }: { deep?: number; storey?: number; gallery?: number; thick?: number } = {} ): Skeleton {
+export function roundHouse( n: number, radius: number, storeys: number, { deep = 4.2, storey = 2.7, gallery = 1.1, thick = 1.1, eave = 1.3 }: { eave?: number; deep?: number; storey?: number; gallery?: number; thick?: number } = {} ): Skeleton {
 
 	const out = bones(), turn = Math.PI / n, ring = ( r: number ) => ringOf( n, 2 * r * Math.sin( turn ) ), high = storeys * storey + 0.5, whole = 2 * Math.PI * ( radius - thick / 2 ), h = smallHouse( 2.4, 1 ), inner = radius - thick - deep, posts = ring( inner ), edge = ring( inner - gallery ), outer = ring( radius - thick );
-	const windows = Array.from( { length: n }, ( _, i ) => ( { at: ( i + 0.5 ) / n * whole, wide: 0.6, foot: ( storeys - 1 ) * storey + 0.9, head: ( storeys - 1 ) * storey + 1.8, ring: 0.12 } ) ), gate = { at: whole / 4, wide: 1.9, foot: 0, head: 2, rise: 0.95, ring: 0.3 };
+	// (the two lowest storeys, a kitchen and a barn, have none)
+	const windows = Array.from( { length: Math.max( 1, storeys - 2 ) }, ( _, k ) => ( storeys - 1 - k ) * storey ).flatMap( ( y ) => Array.from( { length: n }, ( _, i ) => ( { at: ( i + 0.5 ) / n * whole, wide: 0.6, foot: y + 0.7, head: y + 1.6, ring: 0.12 } ) ) ), gate = { at: whole / 4, wide: 1.9, foot: 0, head: 2, rise: 0.95, ring: 0.3 };
 	out.walls.push( { ...roundRun( [ 0, 0 ], radius - thick / 2, { thick, head: level( whole, high ), holes: [ gate, ...windows.filter( ( w ) => Math.abs( w.at - gate.at ) > 1.4 || storeys > 2 ) ] } ), as: 'wall', of: 'rammed', out: [ 0, 0, 1 ] } );
 	for ( let k = 0; k < storeys; k ++ ) {
 
@@ -262,7 +268,7 @@ export function roundHouse( n: number, radius: number, storeys: number, { deep =
 
 	}
 	// ---- one roof round all of it: its ridge a ring, a side out over the wall and one in over the gallery
-	const middle = ( radius + inner - gallery ) / 2, reach = ( radius - inner + gallery ) / 2 + 1.3, crown = ring( middle ), rise = 0.52 * reach, y = high + 0.52 * ( reach - 1.3 ) + 0.1;
+	const middle = ( radius + inner - gallery ) / 2, reach = ( radius - inner + gallery ) / 2 + eave, crown = ring( middle ), rise = 0.52 * reach, y = high + 0.52 * ( reach - eave ) + 0.1;
 	const line = crown.map( ( [ x, z ], i ): { from: Vec; to: Vec } => { const [ u, v ] = crown[ ( i + 1 ) % n ]; return { from: [ x, y, z ], to: [ u, y, v ] }; } );
 	out.roofs.push( ...ridgedAlong( line, reach, rise, h.rafter ) );
 	return together( out, bones( terraced( ring( radius + 0.6 ), [ { high: 0.3, out: 0 } ] ) ) );
