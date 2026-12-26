@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, uniformArray, texture, vec4, int, float, clamp, floor, dot, max, select, mix, positionLocal, positionView, normalWorld, modelWorldMatrixInverse } from 'three/tsl';
+import { Fn, uniform, uniformArray, texture, vec4, int, float, clamp, floor, dot, max, select, mix, normalLocal, positionLocal, positionView, normalWorld, modelWorldMatrix, modelWorldMatrixInverse, smoothstep } from 'three/tsl';
 import { compileByRendering, compileLatentInto } from '../post/graph/Compile.ts';
 import { solarSteppedShadowVisibility, solarVolumeVisibility, solarDiscVisibility } from './SolarShadow.ts';
 import { screenShadowAt } from '../post/MeadowShadows.ts';
@@ -100,8 +100,11 @@ type FilterInput = { shadowCoord: V3 };
 // clock then: a paused page holds the wind, so every redraw draws the same map and it still settles.
 // A change of the flag redraws from scratch on the next update.
 const STEP = THREE.MathUtils.degToRad( 0.2 );
-// how far closed solids' cast depth is pushed away from the light (m)
-const FRONT_PUSH = 0.03;
+// how far closed solids' cast depth is pushed away from the light (m); and open ones', a landscape's whose map has
+// texels far wider than that, in texels: what stands out of such a face within one would shade it all over. Of
+// theirs a face that is turned from the light is pushed the less the more it is, from the first cosine to the
+// second: it has no light to lose, and at its foot the push would leave a lit strip before its shadow begins
+const FRONT_PUSH = 0.03, OPEN_PUSH = 2.5, TURNED = [ 0.25, 0.55 ];
 // A larger turn in one frame is a cut: redraw without history.
 const CUT = THREE.MathUtils.degToRad( 1 );
 const PREVIOUS = 0, CURRENT = 1;
@@ -168,6 +171,8 @@ export interface SunShadowOptions {
 
 export class SunShadow {
 
+	/** the camera layer of what only casts into this map (`castUnseen`); the view draws layer 0 */
+	static readonly UNSEEN = 6;
 	// share of the current map; 1 while there is no previous one
 	readonly weight = uniform( 1 );
 	// the current map's shadow coordinate -> the previous map's
@@ -188,9 +193,10 @@ export class SunShadow {
 	private readonly maps: THREE.RenderTarget;
 	private readonly depth: THREE.TextureNode;
 	private readonly casters = new THREE.Box3();
-	private readonly frontCasters = new Set<THREE.Material>();
+	private readonly frontCasters = new Map<THREE.Material, THREE.Side>();
 	// world space, set at each draw
 	private readonly frontPush = uniform( new THREE.Vector3() );
+	private open = false;
 	private readonly drawn = new THREE.Vector3();
 	private readonly bias: number;
 	private readonly floor: number;
@@ -394,9 +400,12 @@ export class SunShadow {
 
 	/** Cast the front faces of every shadow-casting mesh under `root` into this map: for closed
 	 * solids only (see the header), never for open sheets or cards. Their materials' cast
-	 * position becomes the push away from this light, so no other light's shadow may draw them. */
-	castFrontFaces( root: THREE.Object3D ): void {
+	 * position becomes the push away from this light, so no other light's shadow may draw them.
+	 * `open`: solids that lack the faces no camera sees, whose others then cast from both sides, and
+	 * whose map may be so wide that the push is one of its texels' (OPEN_PUSH). */
+	castFrontFaces( root: THREE.Object3D, open = false ): void {
 
+		this.open ||= open;
 		root.traverse( ( object ) => {
 
 			const mesh = object as THREE.Mesh;
@@ -404,9 +413,10 @@ export class SunShadow {
 			for ( const material of Array.isArray( mesh.material ) ? mesh.material : [ mesh.material ] ) {
 
 				if ( this.frontCasters.has( material ) ) continue;
-				this.frontCasters.add( material );
+				this.frontCasters.set( material, open ? THREE.DoubleSide : THREE.FrontSide );
 				const node = material as THREE.NodeMaterial;
-				node.castShadowPositionNode = positionLocal.add( modelWorldMatrixInverse.mul( vec4( this.frontPush, 0 ) ).xyz );
+				const push = open ? this.frontPush.mul( smoothstep( TURNED[ 0 ], TURNED[ 1 ], normalLocal.transformDirection( modelWorldMatrix ).dot( this.frontPush.normalize() ) ).oneMinus() ) : this.frontPush;
+				node.castShadowPositionNode = positionLocal.add( modelWorldMatrixInverse.mul( vec4( push, 0 ) ).xyz );
 				// (a bias that follows the sun: the rain's collision map draws the surface itself, RainCollision.ts)
 				node.userData.shadowPush = true;
 				node.needsUpdate = true;
@@ -414,6 +424,16 @@ export class SunShadow {
 			}
 
 		} );
+		this.cut = true;
+
+	}
+
+	/** Cast a mesh into this map that no camera sees: what stands in for the parts of a landscape that are
+	 * not drawn, which would else let the sun through. */
+	castUnseen( mesh: THREE.Mesh ): void {
+
+		mesh.layers.set( SunShadow.UNSEEN );
+		this.sun.shadow.camera.layers.enable( SunShadow.UNSEEN );
 		this.cut = true;
 
 	}
@@ -571,9 +591,10 @@ export class SunShadow {
 		this.lightPosition.copy( sun.position );
 		if ( moved ) sun.position.copy( keyDir ).normalize().multiplyScalar( along.length() ).add( sun.target.position );
 		this.fit( renderer, keyDir );
-		const sides = new Map( [ ...this.frontCasters ].map( ( material ) => [ material, material.shadowSide ] ) );
-		for ( const material of this.frontCasters ) material.shadowSide = THREE.FrontSide;
-		this.frontPush.value.copy( keyDir ).normalize().multiplyScalar( - FRONT_PUSH );
+		const sides = new Map( [ ...this.frontCasters.keys() ].map( ( material ) => [ material, material.shadowSide ] ) );
+		for ( const [ material, side ] of this.frontCasters ) material.shadowSide = side;
+		const { camera: { left, right, top, bottom }, mapSize } = sun.shadow, texel = Math.max( ( right - left ) / mapSize.x, ( top - bottom ) / mapSize.y );
+		this.frontPush.value.copy( keyDir ).normalize().multiplyScalar( - ( this.open ? Math.max( FRONT_PUSH, OPEN_PUSH * texel ) : FRONT_PUSH ) );
 		this.sizeArray( renderer );
 		redrawShadowInto( node, renderer, scene, camera, this.maps, CURRENT );
 		for ( const [ material, side ] of sides ) material.shadowSide = side;

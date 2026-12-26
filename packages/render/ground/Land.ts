@@ -67,8 +67,8 @@ export function share( where: Where, at: Site ): number {
 
 }
 
-// (a tile of it: 16 points, and those round them)
-const SIDE = 18;
+// (a tile of it: 16 points, and those round them; and how many of them are kept)
+const SIDE = 18, TILES = 4096;
 
 /** Values of the places of a land, read on a lattice of the world as they are asked for and evened out between its points: by a
  * curve that has no bend at them, since a side light shows the smallest. */
@@ -91,7 +91,12 @@ class Lattice {
 
 		const u = x / this.every, v = z / this.every, i = Math.round( u ), j = Math.round( v ), I = i >> 4, J = j >> 4, id = I * 65536 + J, { kept } = this;
 		let t = this.tiles.get( id );
-		if ( ! t ) this.tiles.set( id, t = this.tile( I, J ) );
+		if ( ! t ) {
+
+			if ( this.tiles.size >= TILES ) this.tiles.clear();
+			this.tiles.set( id, t = this.tile( I, J ) );
+
+		}
 		// (of the point nearest to it and those round that, each by a square's curve)
 		const o = ( ( i & 15 ) + ( j & 15 ) * SIDE ) * kept, f = u - i, g = v - j, a = 0.5 * ( 0.5 - f ) ** 2, c = 0.5 * ( 0.5 + f ) ** 2, b = 1 - a - c, p = 0.5 * ( 0.5 - g ) ** 2, r = 0.5 * ( 0.5 + g ) ** 2, q = 1 - p - r;
 		for ( let k = 0; k < kept; k ++ ) {
@@ -122,13 +127,14 @@ export class Sites {
 	private readonly wide: Lattice;
 	private readonly read = new Float64Array( 5 );
 
-	/** `holds`: the slope, metres a metre, up to which the ground lies, and that at which none does. */
-	constructor( land: Land, holds: Range ) {
+	/** `holds`: the slope, metres a metre, up to which the ground lies, and that at which none does. `apart`: how far
+	 * from each other the places are that will be asked, metres: what lies between them is looked at no more closely. */
+	constructor( land: Land, holds: Range, apart = 0 ) {
 
 		this.land = land;
 		this.holds = holds;
 		const steep = ( x: number, z: number, e: number ): number => Math.hypot( land.height( x + e, z ) - land.height( x - e, z ), land.height( x, z + e ) - land.height( x, z - e ) ) / 2 / e;
-		this.near = new Lattice( 0.1, 5, ( x, z, out, at ) => {
+		this.near = new Lattice( Math.max( 0.1, apart / 2 ), 5, ( x, z, out, at ) => {
 
 			out[ at ] = steep( x, z, 0.15 );
 			out[ at + 1 ] = land.walked?.( x, z ) ?? 0;
@@ -138,7 +144,7 @@ export class Sites {
 
 		} );
 		// (what falls off a wall lies about as far from it as the wall is high, the most at its foot)
-		this.wide = new Lattice( 0.3, 2, ( x, z, out, at ) => {
+		this.wide = new Lattice( Math.max( 0.3, apart / 2 ), 2, ( x, z, out, at ) => {
 
 			const y = land.height( x, z );
 			let foot = 0, round = 0, all = 0;

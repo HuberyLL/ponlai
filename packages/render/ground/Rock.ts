@@ -191,15 +191,45 @@ function outside( v: number ): number {
 
 }
 
-/** Grows the rock in one window, each side of a cell of its net divided into `fine`. Null where it has no
- * face there. */
-export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: number, voxel: number, window: Window, fine = 1, known?: Mass ): RockMesh | null {
+/** A rock to grow: its numbers, its body and its skin, and its blocks if somebody has them already. */
+export interface Rock { numbers: RockNumbers; body: Body; skin: Skin; mass?: Mass }
 
-	const { wear, relief: rough } = numbers, mass = known ?? new Mass( numbers.mass, body, seed ), cuts = numbers.mass.cuts, h = voxel;
-	const reach = reliefReach( rough ), s1 = Math.max( wear.fresh / h, 1.05 ), s2 = Math.max( wear.worn / h, s1 ), band = reach + 2.5 * h;
-	const pad = Math.ceil( Math.max( s2 * 2.6 + band / h, Math.min( 24, 0.045 / h ) ) ) + 2;
-	const [ ci, cj, ck, mi, mj, mk ] = window, i0 = ci - pad, j0 = cj - pad, k0 = ck - pad;
-	const nx = mi + 1 + 2 * pad, ny = mj + 1 + 2 * pad, nz = mk + 1 + 2 * pad, nxy = nx * ny, total = nxy * nz;
+/** The lattice of a window with room round it for what is blurred: its first cell and how many there are along x, y and z. */
+type Lattice = readonly [ number, number, number, number, number, number ];
+
+/** How wide a rock's wear is at an edge of either kind, in cells, and how far from its face its relief is reckoned, metres. */
+function widths( { wear, relief: rough }: RockNumbers, h: number ): { s1: number; s2: number; band: number } {
+
+	const s1 = Math.max( wear.fresh / h, 1.05 );
+	return { s1, s2: Math.max( wear.worn / h, s1 ), band: reliefReach( rough ) + 2.5 * h };
+
+}
+
+/** A rock on a window's lattice, worn and moved by its relief, with what its face's points need to know of it. */
+interface Worn {
+	numbers: RockNumbers;
+	mass: Mass;
+	skin: Skin;
+	/** how far outside its face each cell lies, metres; how much of it is rock, and how much of it a crack; its smallest block and its largest */
+	field: Float32Array;
+	rock: Float32Array;
+	gap: Float32Array | null;
+	block: Int32Array;
+	first: Int32Array;
+	fill: Filling;
+	/** how worn a place is, 0 to 1 */
+	wornAt( x: number, y: number, z: number ): number;
+	/** how far out of the body lies what stands at a place, which its slab may have moved there; where that is in the bent space is `q` */
+	from( x: number, y: number, z: number ): number;
+	q: Float64Array;
+	/** whether a place is in one of its larger blocks */
+	holds( x: number, y: number, z: number ): boolean;
+}
+
+/** Wears a rock on a lattice. Where it has no face there it is `air` or `rock` throughout. */
+function wearRock( { numbers, body, skin, mass: known }: Rock, seed: number, h: number, [ i0, j0, k0, nx, ny, nz ]: Lattice ): Worn | 'air' | 'rock' {
+
+	const { wear, relief: rough } = numbers, mass = known ?? new Mass( numbers.mass, body, seed ), cuts = numbers.mass.cuts, { s1, s2, band } = widths( numbers, h ), nxy = nx * ny, total = nxy * nz;
 
 	// the slow fields on a coarser lattice of the world
 	const step = 4 * h, box = ( [ i0, j0, k0 ] as const ).map( ( v ) => Math.floor( v / 4 ) - 1 ) as [ number, number, number ];
@@ -208,8 +238,8 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 	let least = Infinity;
 	for ( const v of shell.data ) if ( v < least ) least = v;
 	const thick = numbers.slabs ?? [], far = sheetReach( thick );
-	if ( least > numbers.mass.trim + h + far ) return null;
-	const q = new Float64Array( 3 ), u = new Float64Array( 3 ), bent = [ 0, 1, 2 ].map( () => new Coarse( step, box, count ) );
+	if ( least > numbers.mass.trim + h + far ) return 'air';
+	const q = new Float64Array( 3 ), bent = [ 0, 1, 2 ].map( () => new Coarse( step, box, count ) );
 	for ( let k = 0, n = 0; k < count[ 2 ]; k ++ ) for ( let j = 0; j < count[ 1 ]; j ++ ) for ( let i = 0; i < count[ 0 ]; i ++, n ++ ) {
 
 		mass.bend( ( box[ 0 ] + i ) * step, ( box[ 1 ] + j ) * step, ( box[ 2 ] + k ) * step, q );
@@ -339,9 +369,41 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 		if ( open > field[ n ] ) field[ n ] = open;
 
 	}
-	const any = face.cells.length > 0;
 	if ( gaping ) for ( let n = 0; n < total; n ++ ) if ( field[ n ] === - band - h && gaping[ n ] > 0.0005 ) field[ n ] = Math.max( field[ n ], - outside( gaping[ n ] ) * s1 * h );
-	if ( ! any ) return null;
+	if ( face.cells.length === 0 ) return even[ total >> 1 ] > 0 ? 'air' : 'rock';
+	return {
+		numbers, mass, skin, field, rock, gap: gaps ? gap : null, block, first, fill, wornAt, q,
+		from: ( x, y, z ) => was( x, y, z, back( x, y, z ) ),
+		holds( x, y, z ) {
+
+			moved( x, y, z, back( x, y, z ) );
+			return mass.solid( p[ 0 ], p[ 1 ], p[ 2 ], Math.min( 2, cuts.length ) );
+
+		},
+	};
+
+}
+
+/** Grows the rock in one window, each side of a cell of its net divided into `fine`. Null where it has no
+ * face there. With `other` it is what stands in both of two rocks, in one net: each has its own face where it is the
+ * one that ends, as where water has worn a hollow into what frost breaks up from outside. */
+export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: number, voxel: number, window: Window, fine = 1, known?: Mass, other?: Rock ): RockMesh | null {
+
+	const kinds: Rock[] = [ { numbers, body, skin, mass: known } ], h = voxel;
+	if ( other ) kinds.push( other );
+	const pad = Math.max( ...kinds.map( ( r ) => { const { s2, band } = widths( r.numbers, h ); return Math.ceil( Math.max( s2 * 2.6 + band / h, Math.min( 24, 0.045 / h ) ) ) + 2; } ) );
+	const [ ci, cj, ck, mi, mj, mk ] = window, i0 = ci - pad, j0 = cj - pad, k0 = ck - pad;
+	const nx = mi + 1 + 2 * pad, ny = mj + 1 + 2 * pad, nz = mk + 1 + 2 * pad, nxy = nx * ny, total = nxy * nz, rocks: Worn[] = [];
+	for ( const r of kinds ) {
+
+		const w = wearRock( r, seed, h, [ i0, j0, k0, nx, ny, nz ] );
+		if ( w === 'air' ) return null;
+		if ( w !== 'rock' ) rocks.push( w );
+
+	}
+	if ( rocks.length === 0 ) return null;
+	const field = rocks[ 0 ].field.slice();
+	for ( const r of rocks.slice( 1 ) ) for ( let n = 0; n < total; n ++ ) if ( r.field[ n ] > field[ n ] ) field[ n ] = r.field[ n ];
 
 	// the net: a point in each cell the face runs through, from two cells before the window's first to one
 	// after its last; the outermost faces are there for the normals alone
@@ -392,26 +454,22 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 	if ( inner.length === 0 ) return null;
 
 	// how hollow the rock is round a point, at three sizes
-	if ( gaps ) for ( let n = 0; n < total; n ++ ) rock[ n ] *= 1 - gap[ n ];
-	const near = blur( rock, nx, ny, nz, Math.min( Math.max( s1, 0.015 / h ), pad / 2.6 ) );
+	for ( const { rock, gap } of rocks ) if ( gap ) for ( let n = 0; n < total; n ++ ) rock[ n ] *= 1 - gap[ n ];
+	const rock = rocks.length > 1 ? rocks[ 0 ].rock.map( ( v, n ) => Math.min( v, rocks[ 1 ].rock[ n ] ) ) : rocks[ 0 ].rock;
+	const near = blur( rock, nx, ny, nz, Math.min( Math.max( ...rocks.map( ( r ) => widths( r.numbers, h ).s1 ), 0.015 / h ), pad / 2.6 ) );
 	const wideStep = Math.max( 0.05, h ), wideLow = ( [ ci, cj, ck ] as const ).map( ( v ) => Math.floor( v * h / wideStep ) - 14 ) as [ number, number, number ];
 	const wideSize = ( [ mi, mj, mk ] as const ).map( ( n ) => Math.ceil( n * h / wideStep ) + 29 ) as [ number, number, number ];
-	const filled = new Coarse( wideStep, wideLow, wideSize ).fill( ( x, y, z ) => {
-
-		moved( x, y, z, back( x, y, z ) );
-		return mass.solid( p[ 0 ], p[ 1 ], p[ 2 ], Math.min( 2, cuts.length ) ) ? 1 : 0;
-
-	} );
+	const filled = new Coarse( wideStep, wideLow, wideSize ).fill( ( x, y, z ) => rocks.every( ( r ) => r.holds( x, y, z ) ) ? 1 : 0 );
 	const mid = new Coarse( wideStep, wideLow, wideSize ), wide = new Coarse( wideStep, wideLow, wideSize );
 	mid.data.set( blur( filled.data, wideSize[ 0 ], wideSize[ 1 ], wideSize[ 2 ], 1.1 ) );
 	wide.data.set( blur( filled.data, wideSize[ 0 ], wideSize[ 1 ], wideSize[ 2 ], 4 ) );
 
-	// what each corner knows: its place and normal, how hollow it is close by, its relief; and its blocks
-	const K = 8, corner = new Float32Array( corners * K ), piece = new Int32Array( corners ), large = new Int32Array( corners );
+	// what each corner knows: its place and normal, how hollow it is close by, its relief; its rock, and its blocks
+	const K = 8, corner = new Float32Array( corners * K ), piece = new Int32Array( corners ), large = new Int32Array( corners ), whose = new Uint8Array( corners );
 	for ( let v = 0; v < corners; v ++ ) {
 
 		const n = C[ v ], a = P[ v * 3 ], b = P[ v * 3 + 1 ], c = P[ v * 3 + 2 ], i = n % nx, j = Math.floor( n / nx ) % ny, k = Math.floor( n / nxy );
-		let gx = 0, gy = 0, gz = 0, hollow = 0, most = - 1;
+		let gx = 0, gy = 0, gz = 0, hollow = 0, most = - 1, more = 0;
 		for ( let o = 0; o < 8; o ++ ) {
 
 			const m = n + ( o & 1 ) + ( o >> 1 & 1 ) * nx + ( o >> 2 ) * nxy, w = ( o & 1 ? a : 1 - a ) * ( o & 2 ? b : 1 - b ) * ( o & 4 ? c : 1 - c );
@@ -419,13 +477,18 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 			gy += w * ( field[ m + nx ] - field[ m - nx ] );
 			gz += w * ( field[ m + nxy ] - field[ m - nxy ] );
 			hollow += w * near[ m ];
-			if ( rock[ m ] > 0 && w > most ) {
+			if ( rocks.length > 1 ) more += w * ( rocks[ 1 ].field[ m ] - rocks[ 0 ].field[ m ] );
 
-				most = w;
-				piece[ v ] = mass.key( block[ m ] );
-				large[ v ] = mass.key( first[ m ] );
+		}
+		whose[ v ] = more > 0 ? 1 : 0;
+		const { mass, numbers: { relief: rough }, wornAt, rock: own, block, first } = rocks[ whose[ v ] ];
+		for ( let o = 0; o < 8; o ++ ) {
 
-			}
+			const m = n + ( o & 1 ) + ( o >> 1 & 1 ) * nx + ( o >> 2 ) * nxy, w = ( o & 1 ? a : 1 - a ) * ( o & 2 ? b : 1 - b ) * ( o & 4 ? c : 1 - c );
+			if ( own[ m ] <= 0 || w <= most ) continue;
+			most = w;
+			piece[ v ] = mass.key( block[ m ] );
+			large[ v ] = mass.key( first[ m ] );
 
 		}
 		const l = Math.hypot( gx, gy, gz ) || 1, x = ( i0 + i + a ) * h, y = ( j0 + j + b ) * h, z = ( k0 + k + c ) * h;
@@ -439,12 +502,12 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 	for ( let v = 0; v < points; v ++ ) {
 
 		const o = v * K, x = data[ o ], y = data[ o + 1 ], z = data[ o + 2 ], l = 1 / ( Math.hypot( data[ o + 3 ], data[ o + 4 ], data[ o + 5 ] ) || 1 );
+		const { numbers: { relief: rough, mass: { cuts } }, mass, wornAt, fill, q, from: out } = rocks[ whose[ from[ v ] ] ];
 		for ( let a = 0; a < 3; a ++ ) data[ o + 3 + a ] *= l;
 		let more = relief( rough, seed, x, y, z, mass.layer( x, y, z ), cell, wornAt( x, y, z ), h ) - data[ o + 7 ];
 		if ( cuts.length > 0 ) {
 
-			const out = was( x, y, z, back( x, y, z ) );
-			fill.seam( q, out, mass.upright( data[ o + 3 ], data[ o + 4 ], data[ o + 5 ] ) );
+			fill.seam( q, out( x, y, z ), mass.upright( data[ o + 3 ], data[ o + 4 ], data[ o + 5 ] ) );
 			const { away, open } = fill, wide = open + 0.7 * cell;
 			if ( away < 3 * wide ) {
 
@@ -465,11 +528,11 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 	}
 	const before = facing( plain, faces ), after = facing( position, faces );
 
-	const normal = new Float32Array( points * 3 ), values = new Float32Array( points * SKIN_VALUES ), out = new Float64Array( SKIN_VALUES );
+	const normal = new Float32Array( points * 3 ), values = new Float32Array( points * SKIN_VALUES ), out = new Float64Array( SKIN_VALUES ), u = new Float64Array( 3 );
 	const spot: Spot = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, hollow: [ 0, 0, 0 ], across: 0, block: 0, piece: 0, worn: 0, crack: 0, wet: 0, cell };
 	for ( let v = 0; v < points; v ++ ) {
 
-		const o = v * K, x = position[ v * 3 ], y = position[ v * 3 + 1 ], z = position[ v * 3 + 2 ];
+		const o = v * K, x = position[ v * 3 ], y = position[ v * 3 + 1 ], z = position[ v * 3 + 2 ], { mass, skin, wornAt, q, from: lay } = rocks[ whose[ from[ v ] ] ];
 		const a = data[ o + 3 ] + after[ v * 3 ] - before[ v * 3 ], b = data[ o + 4 ] + after[ v * 3 + 1 ] - before[ v * 3 + 1 ], c = data[ o + 5 ] + after[ v * 3 + 2 ] - before[ v * 3 + 2 ], l = Math.hypot( a, b, c ) || 1;
 		normal[ v * 3 ] = a / l;
 		normal[ v * 3 + 1 ] = b / l;
@@ -484,7 +547,7 @@ export function growRock( numbers: RockNumbers, body: Body, skin: Skin, seed: nu
 		spot.hollow[ 0 ] = data[ o + 6 ];
 		spot.hollow[ 1 ] = mid.at( x, y, z ) * 2 - 1;
 		spot.hollow[ 2 ] = wide.at( x, y, z ) * 2 - 1;
-		was( x, y, z, back( x, y, z ) );
+		lay( x, y, z );
 		mass.along( 0, q, u );
 		spot.across = u[ 2 ];
 		spot.piece = piece[ from[ v ] ];

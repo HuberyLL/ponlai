@@ -107,12 +107,13 @@ export class Floor implements Under {
 	private readonly there = site();
 	private readonly part: Float64Array;
 
-	/** `kinds` are the stones' bodies, one for each set; `rocks` those that stand on the land. */
-	constructor( numbers: FloorNumbers, land: Land, seed: number, kinds: readonly Stone[], rocks: readonly Standing[] = [] ) {
+	/** `kinds` are the stones' bodies, one for each set; `rocks` those that stand on the land; `apart` how far from each
+	 * other the points of its meshes will be, metres, where they are far. */
+	constructor( numbers: FloorNumbers, land: Land, seed: number, kinds: readonly Stone[], rocks: readonly Standing[] = [], apart = 0 ) {
 
 		this.numbers = numbers;
 		this.names = numbers.surfaces.map( ( s ) => s.name );
-		this.sites = new Sites( land, numbers.holds );
+		this.sites = new Sites( land, numbers.holds, apart );
 		this.land = land;
 		this.seed = seed;
 		this.s = chance( seed, 5 ) * 100;
@@ -284,7 +285,7 @@ export class Floor implements Under {
 	/** The ground over a box, x0, x1, z0, z1, with a point every `step`, round the stones laid in it. */
 	mesh( box: readonly [ number, number, number, number ], step: number, laid: readonly Laid[] ): FloorMesh {
 
-		const { surfaces, mixed, strewn } = this.numbers, scatter = { grain: strewn }, K = surfaces.length, pad = Math.ceil( 0.5 / step ), nx = Math.round( ( box[ 1 ] - box[ 0 ] ) / step ) + 1 + 2 * pad, nz = Math.round( ( box[ 3 ] - box[ 2 ] ) / step ) + 1 + 2 * pad, { s } = this;
+		const { surfaces, mixed, strewn } = this.numbers, scatter = { grain: strewn }, K = surfaces.length, pad = Math.max( 3, Math.ceil( 0.5 / step ) ), nx = Math.round( ( box[ 1 ] - box[ 0 ] ) / step ) + 1 + 2 * pad, nz = Math.round( ( box[ 3 ] - box[ 2 ] ) / step ) + 1 + 2 * pad, { s } = this;
 		const X = ( i: number ): number => box[ 0 ] + ( i - pad ) * step, Z = ( j: number ): number => box[ 2 ] + ( j - pad ) * step;
 		const height = new Float32Array( nx * nz ), heap = new Float32Array( nx * nz ), cover = new Float32Array( nx * nz ).fill( - 1e3 ), shown = new Float32Array( nx * nz * K ), shares = new Float32Array( nx * nz * K ), part = new Float64Array( K );
 		// what is heaped at the stones' feet, more on one side than on the other
@@ -346,11 +347,11 @@ export class Floor implements Under {
 
 		}
 
-		// how hollow it is at three sizes, the stones counted in
+		// how hollow it is at three sizes, the stones counted in ( points further apart than one of them is wide see only wider ones, which are the shallower for it )
 		const all = height.map( ( y, k ) => Math.max( y, cover[ k ] ) ), hollows = [ 0.015, 0.05, 0.16 ].map( ( r ) => {
 
 			const b = soft( all, nx, nz, Math.max( 1, r / step ) );
-			return b.map( ( v, k ) => Math.max( - 1, Math.min( 1, ( v - height[ k ] ) / ( 0.5 * r ) ) ) );
+			return b.map( ( v, k ) => Math.max( - 1, Math.min( 1, ( v - height[ k ] ) / ( 0.5 * Math.max( r, 0.7 * step ) ) ) ) );
 
 		} );
 		const mx = nx - 2 * pad, mz = nz - 2 * pad, position = new Float32Array( mx * mz * 3 ), normal = new Float32Array( mx * mz * 3 ), values = new Float32Array( mx * mz * SKIN_VALUES ), out = new Float64Array( SKIN_VALUES ), show = new Float32Array( mx * mz * K ), litter = new Float32Array( mx * mz * LIE_VALUES );

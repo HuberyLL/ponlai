@@ -40,6 +40,8 @@ export { MovingShadows } from './lighting/MovingShadows.ts';
 export { UnderwaterLightingModel, underwaterLight } from './lighting/Underwater.ts';
 export type { UnderwaterLight, UnderwaterModelOptions } from './lighting/Underwater.ts';
 export { AMBIENT_SETTINGS } from './look/AmbientLook.ts';
+export { grownMaterial } from './materials/GrownGround.ts';
+export type { GrainSheet, WaterMap } from './materials/GrownGround.ts';
 export { heightBlend, hexReadScan } from './materials/HexTiling.ts';
 export type { HexScan } from './materials/HexTiling.ts';
 export { bakeProceduralTextures, SAND_GRAIN_SLOPE, hash12, pnoise } from './materials/ProceduralTextures.ts';

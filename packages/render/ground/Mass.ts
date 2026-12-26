@@ -516,6 +516,7 @@ export class Mass {
 	solid( x: number, y: number, z: number, levels = this.numbers.cuts.length ): boolean {
 
 		if ( this.body( x, y, z ) > this.numbers.trim ) return false;
+		if ( levels === 0 ) return true;
 		const q = new Float64Array( 3 );
 		this.bend( x, y, z, q );
 		return this.held( q, levels );
