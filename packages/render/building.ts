@@ -48,6 +48,7 @@ export { type Honeycomb, type Tinge, growCell } from './building/Honeycomb.ts';
 export { type Inlay, type InlayPiece, type InlayTint, growInlay } from './building/Inlay.ts';
 export { type Panel, archArea, framing, oblongArea, spandrels } from './building/plan/Panels.ts';
 export { type StarPlan, insetRing, onGrid, starsOf } from './building/plan/Stars.ts';
+export { type Cord, type Held, type Hung, awning, curtain, edgeOf, offCloth, onCloth, overPoles, sail, tautOf } from './building/plan/Hung.ts';
 export { moved } from './building/plan/Moved.ts';
 export { gabled, porch } from './building/plan/Porches.ts';
 export { type Member, type Order, ORDERS, colonnade, contracted, entablature, farOf, highOf, mouldingLine, raked, rotunda, sizesOf, swelling } from './building/plan/Orders.ts';
