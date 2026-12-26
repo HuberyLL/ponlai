@@ -1,4 +1,4 @@
-// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, events.wgsl
+// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, curled.wgsl, worn.wgsl, shape.wgsl, events.wgsl
 // How what an event lets go flies: one law for all of it, from smoke to clods. Air holds back what goes
 // through it, small and light things at once, large and heavy ones hardly; so the first go where the air goes,
 // and the others where they were thrown. What a thing is made of and how large it is says all of that.
@@ -51,7 +51,13 @@ struct Release {
 	spare: f32,
 	single: vec3f,    // what part of the light a single grain turns back: more than a heap of them
 	grain: f32,       // how large single grains are, metres: what is larger is a lump of them
+	form: u32,        // the event's shape (shape.wgsl)
+	leaves: u32,      // more than 0: they come off that shape, as long as its energy stays there or as that goes
+	along: f32,       // what part of their speed goes along the shape, not off it
+	wears: f32,       // 1: each leaves as the place it lies on wears away
 }
+const STAYING = 1u;
+const GOING = 2u;
 const FLIES = 1u;
 const LANDS = 2u;
 const ROOM = 3u;      // they hang in a room without end, of which that round `at` is shown
@@ -238,6 +244,31 @@ fn letGo( r: Release, i: u32, at: vec3f, wide: f32, begins: f32, time: f32 ) -> 
 
 	}
 	g.size = sized( r, lot.x );
+	if ( r.leaves > 0 ) {
+
+		// it comes off a shape, with the speed that this has itself
+		let f = formOf( r.form );
+		let line_ = min( u32( more.x * f32( f.lines ) ), f.lines - 1 );
+		let copy = min( u32( more.z * f32( f.copies ) ), f.copies - 1 );
+		if ( r.leaves == GOING ) {
+
+			let share = select( own.x, wornAt( spotOf( f, line_, more.y, 0, copy, f.begins ).own ), r.wears > 0 );
+			let due = dueAt( f, true, share );
+			g.born = f.begins + due.x;
+			fast *= pow( max( due.y, 0.05 ), 0.4 );
+
+		} else if ( muchAt( f, g.born - f.begins ).x <= chances( who, 4 ).x ) { return g; }
+		let p = spotOf( f, line_, more.y, 0, copy, g.born );
+		let before = spotOf( f, line_, more.y, 0, copy, g.born - 0.02 );
+		let y = 2 * last.x - 1;
+		let any = vec3f( sqrt( 1 - y * y ) * cos( 2 * PI * last.y ), y, sqrt( 1 - y * y ) * sin( 2 * PI * last.y ) );
+		g.at = p.at + p.off * ( 0.5 * g.size );
+		g.goes = normalize( mix( p.off, p.along, r.along ) + r.opens * any ) * fast + ( p.at - before.at ) * 50;
+		g.age = time - g.born;
+		g.there = g.age >= 0 && g.age < r.lives;
+		return g;
+
+	}
 	let axes = about( r.toward );
 	if ( r.when == ROOM ) {
 

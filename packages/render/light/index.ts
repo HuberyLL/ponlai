@@ -4,6 +4,7 @@
 // is built on loads it (app/scenes/wood/). Its shaders are .wgsl files that the bundler brings in, so
 // it does not load in plain node. It holds re-exports only.
 export { gpuDevice } from '../three/Backend.ts';
+export { Clock } from './Clock.ts';
 export { BUFFER, TEXTURE, Kit } from './Gpu.ts';
 export type { Bindings, Device, GpuBuffer, GpuTexture, RenderPass, RenderStep } from './Gpu.ts';
 export { along, cross, sunward, unit } from './Directions.ts';

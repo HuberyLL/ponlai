@@ -9,6 +9,8 @@ export const SAND: Stuff = { dense: 2650, white: 'ground', ahead: 0.5, grain: 2e
 export const STONE: Stuff = { dense: 2600, white: 'ground', ahead: 0.5, bounces: 0.6, shape: 'stones' };
 /** Splinters and bark. */
 export const WOOD: Stuff = { dense: 550, white: [ 0.36, 0.25, 0.15 ], ahead: 0.5, bounces: 0.55, shape: 'splinters' };
+/** Chips that an axe throws out of a living trunk: pale, and so flat that one weighs a tenth of the ball it turns in. */
+export const CHIPS: Stuff = { dense: 45, white: [ 0.58, 0.43, 0.26 ], ahead: 0.5, bounces: 0.35, shape: 'flakes' };
 export const BARK: Stuff = { dense: 350, white: [ 0.09, 0.065, 0.045 ], ahead: 0.5, bounces: 0.35, shape: 'splinters' };
 /** Feathers of a bird's breast and wings: they weigh next to nothing and rock as they come down. */
 export const FEATHER: Stuff = { dense: 1.8, white: [ 0.6, 0.58, 0.55 ], bounces: 0, sways: 0.16, shape: 'feathers' };
@@ -25,5 +27,7 @@ export const DOWN: Stuff = { grain: 1, dense: 1.28, white: [ 0.95, 0.95, 0.95 ],
 
 /** Bits of glowing charcoal; `light`: how bright they are at first. */
 export const embers = ( light: Vec ): Stuff => ( { dense: 60, white: [ 0.03, 0.03, 0.03 ], hot: { kelvin: 1400, light, burns: 0.9, cools: 0.7 }, bounces: 0.15, soft: 0.3 } );
+/** Drops of burning metal, as a grindstone or a swung wire throws them: so heavy that hardly any air holds them, they fly in long arcs, white at first and red at the end. */
+export const sparks = ( light: Vec ): Stuff => ( { dense: 5000, round: 1, white: [ 0.03, 0.03, 0.03 ], hot: { kelvin: 2100, light, burns: 1.6, cools: 1.2 }, bounces: 1.6, soft: 0.3 } );
 /** What shines without heat; as light as it is said to be: a little lighter than the air it floats up, much heavier it goes its own way. */
 export const shining = ( glows: NonNullable<Stuff[ 'glows' ]>, more: Partial<Stuff> = {} ): Stuff => ( { dense: 0.36, white: [ 0, 0, 0 ], soft: 0.5, glows, ...more } );

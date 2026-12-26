@@ -1,5 +1,5 @@
 // Four pictures of uneven air in one block that goes on without a seam on every side: what is thick and what
-// is thin in low mist and smoke (lying.wgsl, smoke.wgsl). Gradient noise (Perlin, 1985; 2002) of three sizes.
+// is thin in low mist (lying.wgsl). Gradient noise (Perlin, 1985; 2002) of three sizes.
 @group( 0 ) @binding( 0 ) var out: texture_storage_3d<rgba8unorm, write>;
 
 fn mixed( v: vec3u ) -> vec3u {

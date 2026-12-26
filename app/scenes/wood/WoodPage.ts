@@ -4,7 +4,7 @@
 // repository and waits; a tool then asks `window.__WOOD__.shoot( job )` for pictures, which go back
 // to the same server as raw brightness. Nothing of the old lighting is loaded.
 import { WebGPURenderer } from 'three/webgpu';
-import { BUFFER, Kit, Light, gpuDevice, middleOf, sunward, type Device, type Face, type GpuBuffer, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
+import { BUFFER, Clock, Kit, Light, gpuDevice, middleOf, sunward, type Device, type Face, type GpuBuffer, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
 import { Airborne, type Drifting, type Open } from './Airborne.ts';
@@ -83,6 +83,8 @@ export interface Clip {
 	frames?: number;
 	/** how many times light goes on from thing to thing from one picture to the next */
 	bounces?: number;
+	/** hands back how long a picture takes too, on the whole: each piece of the light's work in the script, each kind of pass on the GPU, milliseconds */
+	timed?: boolean;
 }
 /** `wide`: how wide its disc is, degrees, if it is no common sun or moon; `face`: the file with its face; `sky_seen`: how much of the sky's light the eye sees */
 interface SkyFile { sunlight: Vec; sun: number; way: number; wide?: number; face?: string; sky_seen?: number }
@@ -286,7 +288,7 @@ export async function startWood( address: string ): Promise<void> {
 
 	}
 
-	async function play( { name, view, follow = false, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, effects, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2 }: Clip ): Promise<Record<string, unknown>> {
+	async function play( { name, view, follow = false, width, height, state = 'gloss', mist, wind, sun: hour, then = hour, weather = {}, adrift, effects, light: only, pictures, first = 0, last = pictures.length - 1, before = 4, frames = 16, bounces = 2, timed = false }: Clip ): Promise<Record<string, unknown>> {
 
 		const t0 = now(), light = lightFor( { view, sun: hour ?? [ 0, 0 ] } ), things = new Things( kit, place, width, height ), shifts = shiftsOf( frames ), begin = Math.max( 0, first - before );
 		const middleAt = ( i: number ): Vec => follow ? pictures[ i ].round ?? middleFor( pictures[ i ] ) : held!.middle;
@@ -294,17 +296,25 @@ export async function startWood( address: string ): Promise<void> {
 		place.weather.set( weather, middleAt( begin ) );
 		await lend( effects );
 		const over = overlays( things, adrift, effects, pictures[ 0 ].moves ), small = kit.buffer( 'small', width * height * 4, BUFFER.STORAGE | BUFFER.COPY_SRC ), count = kit.uniform( 'frames', Float32Array.from( [ frames, 0, 0, 0 ] ) );
+		const clock = timed ? new Clock( device ) : null, script: Record<string, number> = {}, gpu: Record<string, number> = {}, passes: Record<string, number> = {}, shared = 1 / ( last - first + 1 ), counted = ( all: Record<string, number>, name: string, much: number ) => ( all[ name ] = ( all[ name ] ?? 0 ) + much * shared );
 		errors.length = 0;
 		place.paint( state );
 		for ( let i = begin; i <= last; i ++ ) {
 
+			if ( i === first ) kit.clock = clock;
 			const { sun = 0, way = 0, time, clears = 0, wet = weather.wet, thick = mist?.thick, moves, ...seen } = pictures[ i ], air = mist && { ...mist, thick: thick! }, middle = middleAt( i );
 			place.weather.set( { ...weather, wet, time }, middle );
 			place.blow( wind ? { ...wind, time } : null );
 			light.shine( over.lit( await ( hour ? clearing( hour, then!, clears, { light: only, mist: air } ) : shining( { sun: [ sun, way ], light: only, mist: air } ) ), time ) );
 			if ( follow ) place.stand( middle );
 			if ( follow ) light.follow( middle );
-			for ( const { run } of light.work( i === begin ? {} : { bounces, afresh: false, stirred: wind ? LEAVES * wind.strength * Math.abs( time - pictures[ i - 1 ].time ) : 0 } ) ) run();
+			for ( const { name, run } of light.work( i === begin ? {} : { bounces, afresh: false, stirred: wind ? LEAVES * wind.strength * Math.abs( time - pictures[ i - 1 ].time ) : 0 } ) ) {
+
+				const t = now();
+				run();
+				if ( i >= first ) counted( script, name, now() - t );
+
+			}
 			if ( i >= first ) {
 
 				over.look( seen );
@@ -320,12 +330,21 @@ export async function startWood( address: string ): Promise<void> {
 				await send( `${ name }/${ String( i ).padStart( 4, '0' ) }.e5`, await kit.read( small ) );
 
 			} else await device.queue.onSubmittedWorkDone();
+			if ( kit.clock ) {
+
+				const read = await kit.clock.read();
+				for ( const [ label, ms ] of Object.entries( read.ms ) ) counted( gpu, label, ms );
+				for ( const [ label, n ] of Object.entries( read.passes ) ) counted( passes, label, n );
+				if ( read.missed > 0 ) counted( passes, 'untimed', read.missed );
+
+			}
 			if ( errors.length > 0 ) throw new Error( errors[ 0 ] );
 
 		}
+		kit.clock = null;
 		for ( const one of [ things, over, small, count ] ) one.destroy();
 		if ( follow ) held!.key = '';     // (it stands elsewhere now)
-		return { pictures: last - first + 1, ms: Math.round( now() - t0 ) };
+		return { pictures: last - first + 1, ms: Math.round( now() - t0 ), ...( timed ? { script, gpu, passes } : {} ) };
 
 	}
 

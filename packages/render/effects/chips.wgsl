@@ -1,4 +1,4 @@
-// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, flight.wgsl, events.wgsl
+// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, curled.wgsl, worn.wgsl, shape.wgsl, flight.wgsl, events.wgsl
 // What is large enough to show its shape: clods, splinters, chips of stone, leaves. Each is a copy of a mesh one metre
 // across that lies in the scene like any other thing: here is told where, how large and how turned.
 @group( 0 ) @binding( 1 ) var<storage, read_write> rows: array<vec4f>;      // three to a copy: a place in the mesh to one in the world

@@ -1,7 +1,9 @@
 // The effects there are, each a set of numbers (Happening.ts says what they mean): what an event lets go, and how it stirs the air.
 import type { Vec } from '../light/Directions.ts';
+import { nightly } from './energies.ts';
 import type { Kind, Release } from './Happening.ts';
-import { BARK, DOWN, EARTH, FEATHER, LEAVES, LINT, SAND, SMOKE, STONE, WOOD, embers, shining } from './stuffs.ts';
+import { SPELLS } from './spells.ts';
+import { BARK, CHIPS, DOWN, EARTH, FEATHER, LEAVES, LINT, SAND, SMOKE, STONE, WOOD, embers, shining } from './stuffs.ts';
 
 /** Dust of dry earth, by itself. */
 const dust: Pick<Release, 'of' | 'sizes'> = { of: EARTH, sizes: [ 8e-6, 6e-5 ] };
@@ -62,9 +64,6 @@ export const campfire = ( light: Vec, bright: number ): Kind => {
 
 };
 
-/** A light that looks so by night, when pictures are balanced for the light of a fire and the moon is blue; `much`: how bright. */
-const nightly = ( [ r, g, b ]: Vec, much: number ): Vec => [ 3.6 * r * much, 3 * g * much, 0.5 * b * much ];
-
 /** A wave of the light that small things in the sea give when the water is stirred, but through grass: it runs out over the ground, and where it has passed, specks of it lift and fade. */
 const tide: Kind = {
 	stirs: [ { wide: 1.6, push: 0.4, rise: 0.4, whirl: 0.4, rough: 0.5, lasts: 3 } ],
@@ -85,14 +84,15 @@ const silk: Kind = {
 };
 
 /** Lightning called down: it runs along one torn line and a few that leave it, lights the wood for a moment, and throws up earth and glowing bits where it strikes. */
-const channel = shining( { light: nightly( [ 0.9, 0.85, 1 ], 12 ), fades: 0.08, last: nightly( [ 0.6, 0.3, 1 ], 0.06 ), gives: nightly( [ 0.88, 0.85, 1 ], 1.2 ) }, { dense: 0, frays: 0.9 } ), way = shining( { light: [ 0, 0, 0 ] }, { dense: 9000, bounces: 0 } );
+const channel = ( much: number, frays: number ) => shining( { light: nightly( [ 0.9, 0.85, 1 ], 12 * much ), fades: 0.08, last: nightly( [ 0.6, 0.3, 1 ], 0.06 * much ), gives: nightly( [ 0.88, 0.85, 1 ], 1.2 * much ) }, { dense: 0, frays } );
+const way = shining( { light: [ 0, 0, 0 ] }, { dense: 9000, bounces: 0 } );
 const bolt: Kind = {
 	stirs: [ { wide: 0.4, push: 3, rise: 1.4, lasts: 0.35, after: 0.08 } ],
 	lets: [ {
 		of: way, sizes: [ 0.02, 0.02 ], many: 1, from: { off: 15 }, speed: [ - 200, - 200 ], lives: 0.5, lies: 1,
 		then: [
-			{ when: 'traces', each: 400, of: channel, sizes: [ 6e-3, 6e-3 ], lives: 0.42 },
-			{ when: 'flies', each: 7, of: way, sizes: [ 0.02, 0.02 ], speed: [ - 90, - 40 ], opens: 0.22, lives: 0.08, then: [ { when: 'traces', each: 48, of: { ...channel, frays: 0.5 }, sizes: [ 4e-3, 4e-3 ], lives: 0.08 } ] },
+			{ when: 'traces', each: 400, of: channel( 1, 0.9 ), sizes: [ 6e-3, 6e-3 ], lives: 0.42 },
+			{ when: 'flies', each: 7, of: way, sizes: [ 0.02, 0.02 ], speed: [ - 90, - 40 ], opens: 0.22, lives: 0.08, then: [ { when: 'traces', each: 48, of: channel( 0.12, 0.5 ), sizes: [ 2.5e-3, 2.5e-3 ], lives: 0.08 } ] },
 			{ when: 'lands', ...struckEarth, mass: 0.8 },
 			{ when: 'lands', each: 90, of: embers( nightly( [ 1, 0.4, 0.1 ], 1.2 ) ), sizes: [ 1e-3, 4e-3 ], from: { wide: 0.08 }, speed: [ 1.5, 7 ], opens: 0.4, lives: 1.6 },
 		],
@@ -103,9 +103,10 @@ const bolt: Kind = {
 const axeBlow: Kind = {
 	stirs: [ { wide: 0.2, push: 0.4, lasts: 0.2 } ],
 	lets: [
-		{ of: WOOD, sizes: [ 5e-4, 0.055 ], law: 1.6, mass: 0.026, from: { wide: 0.05, high: 0.01 }, speed: [ 1.2, 4.6 ], opens: 0.2, clots: 6, lies: 30 },
-		{ of: BARK, sizes: [ 2e-4, 0.013 ], law: 1.2, mass: 0.006, from: { wide: 0.08, high: 0.01 }, speed: [ 0.4, 2.6 ], opens: 0.45, lies: 30 },
-		{ of: WOOD, sizes: [ 1e-5, 8e-5 ], mass: 2e-4, from: { wide: 0.05 }, speed: [ 0.1, 0.8 ], opens: 0.4, lives: 3 },
+		{ of: CHIPS, sizes: [ 0.02, 0.09 ], many: 11, law: 0.5, from: { wide: 0.05, high: 0.01 }, speed: [ 1.8, 5.2 ], opens: 0.2, lies: 30 },
+		{ of: CHIPS, sizes: [ 1e-3, 0.02 ], law: 1.5, mass: 0.007, from: { wide: 0.05, high: 0.01 }, speed: [ 0.8, 3.6 ], opens: 0.3, clots: 5, lies: 30 },
+		{ of: BARK, sizes: [ 2e-4, 0.013 ], law: 1.2, mass: 0.004, from: { wide: 0.08, high: 0.01 }, speed: [ 0.4, 2.6 ], opens: 0.45, lies: 30 },
+		{ of: CHIPS, sizes: [ 1e-5, 8e-5 ], mass: 2e-6, from: { wide: 0.05 }, speed: [ 0.1, 0.8 ], opens: 0.4, lives: 3 },
 	],
 };
 /** What a blow shakes out of the crown over it: a few leaves, not all at once. */
@@ -147,7 +148,7 @@ const drifting: Kind = {
 	lets: [ {
 		of: gust, sizes: [ 1.1e-4, 1.1e-4 ], many: 22, from: { wide: 3.3, off: - 5.5 }, lasts: Infinity, lives: 2.8,
 		then: [
-			{ when: 'passes', of: { ...SAND, bounces: 0.66 }, sizes: [ 1e-4, 3.5e-4 ], law: 1, mass: 0.9, from: { wide: 0.06 }, speed: [ 0.6, 2.4 ], opens: 0.3, lives: 1.6, lies: 0 },
+			{ when: 'passes', of: { ...SAND, bounces: 0.66 }, sizes: [ 1e-4, 3.5e-4 ], law: 1, mass: 1.8, from: { wide: 0.06 }, speed: [ 0.6, 2.4 ], opens: 0.3, lives: 1.6, lies: 0 },
 			{ when: 'passes', of: SAND, sizes: [ 2e-5, 8e-5 ], mass: 0.002, from: { wide: 0.07 }, speed: [ 0.3, 1 ], opens: 0.2, lives: 1.6 },
 		],
 	} ],
@@ -159,9 +160,9 @@ const kuiLands: Kind = {
 	lets: [
 		{ ...struckEarth, mass: 9, from: { wide: 0.45, high: 0.02 }, speed: [ 1, 6.2 ], opens: 0.36, clots: 37 },
 		{ ...dust, mass: 0.05, from: { wide: 4, high: 0.05 }, spreads: 6.5, speed: [ 0.3, 1.5 ], opens: 0.45, lives: 7 },
-		{ of: shining( { light: nightly( [ 1, 0.86, 0.6 ], 1.2 ), fades: 0.3, last: nightly( [ 0.7, 0.8, 1 ], 0.05 ), gives: nightly( [ 1, 0.9, 0.7 ], 3 ) }, { dense: 0.8 } ), sizes: [ 1.5e-3, 6e-3 ], many: 6000, law: - 1.8, from: { wide: 4.4, high: 0.14, off: 0.05 }, spreads: 6.5, speed: [ 0.1, 0.9 ], opens: 0.4, lives: 2.6 },
-		{ of: shining( { light: [ 0, 0, 0 ], fades: 0.16, gives: nightly( [ 1, 0.92, 0.75 ], 4 ) }, { dense: 0 } ), sizes: [ 0.01, 0.01 ], many: 24, from: { wide: 0.3, high: 0.2, off: 0.7 }, lives: 1.2 },
+		{ of: shining( { light: nightly( [ 1, 0.8, 0.45 ], 0.3 ), fades: 0.35, last: nightly( [ 0.6, 0.8, 1 ], 0.02 ), gives: nightly( [ 1, 0.85, 0.6 ], 0.2 ) }, { dense: 0.8 } ), sizes: [ 1.5e-3, 6e-3 ], many: 6000, law: - 1.8, from: { wide: 4.4, high: 0.14, off: 0.05 }, spreads: 6.5, speed: [ 0.1, 0.9 ], opens: 0.4, lives: 2.6 },
+		{ of: shining( { light: [ 0, 0, 0 ], fades: 0.16, gives: nightly( [ 1, 0.88, 0.65 ], 0.4 ) }, { dense: 0 } ), sizes: [ 0.01, 0.01 ], many: 24, from: { wide: 0.3, high: 0.2, off: 0.7 }, lives: 1.2 },
 	],
 };
 
-export const KINDS: Readonly<Record<string, Kind>> = { stoneOnEarth, stoneFalls, stoneOnSand, motes, down, tide, silk, bolt, axeBlow, shaken, flock, trunkLands, crownLands, drifting, kuiLands };
+export const KINDS: Readonly<Record<string, Kind>> = { stoneOnEarth, stoneFalls, stoneOnSand, motes, down, tide, silk, bolt, axeBlow, shaken, flock, trunkLands, crownLands, drifting, kuiLands, ...SPELLS };

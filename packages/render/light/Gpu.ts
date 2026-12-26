@@ -6,6 +6,7 @@
 // A step (one pipeline) reads its bindings from the shader's own declarations: the caller hands over
 // a record of resources by the names the shader gives them. A name the shader declares and the caller
 // leaves out is an error with that name in it, where WebGPU would report a layout that does not match.
+import type { Clock } from './Clock.ts';
 
 export interface GpuBuffer { readonly size: number; readonly label: string; destroy(): void; mapAsync( mode: number ): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void }
 export interface GpuView { readonly label: string }
@@ -142,6 +143,8 @@ export interface RenderState { vertex?: string; fragment?: string | null; buffer
 export class Kit {
 
 	private readonly steps = new Map<string, Step>();
+	/** times every pass, for a tool that asks where the time goes */
+	clock: Clock | null = null;
 
 	constructor( readonly device: Device ) {}
 
@@ -216,6 +219,7 @@ export class Kit {
 	submit( label: string, encode: ( encoder: Encoder ) => void ): void {
 
 		const encoder = this.device.createCommandEncoder( { label } );
+		this.clock?.watch( encoder );
 		encode( encoder );
 		this.device.queue.submit( [ encoder.finish() ] );
 

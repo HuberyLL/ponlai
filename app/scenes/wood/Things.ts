@@ -6,6 +6,7 @@ import mistCode from '../../../packages/render/light/mist.wgsl?raw';
 import volume from '../../../packages/render/light/volume.wgsl?raw';
 import rain from '../../../packages/render/light/rain.wgsl?raw';
 import weather from './weather.wgsl?raw';
+import worn from '../../../packages/render/effects/worn.wgsl?raw';
 import wood from './wood.wgsl?raw';
 import flame from './flame.wgsl?raw';
 import addflames from './addflames.wgsl?raw';
@@ -39,7 +40,7 @@ export class Things {
 		this.kind = kit.texture( 'things kind', 'rgba8uint', size, usage );
 		this.glow = kit.texture( 'things glow', 'r32uint', size, usage );
 		this.eye = kit.uniform( 'eye', this.numbers );
-		this.step = kit.render( 'things', common + volume + place.sway.code + rain + weather + wood, {
+		this.step = kit.render( 'things', common + volume + place.sway.code + rain + weather + worn + wood, {
 			buffers: [ ...place.seenLayout ], primitive: { cullMode: 'none' },
 			targets: this.shown.map( ( t ) => ( { format: t.format } ) ),
 			depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' },

@@ -1,4 +1,4 @@
-// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, flight.wgsl
+// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, curled.wgsl, worn.wgsl, shape.wgsl, flight.wgsl
 // What happens now, as every shader of the effects asks for it (Effects.ts writes it down).
 struct Now {
 	moment: f32,      // the second in the middle of the frame

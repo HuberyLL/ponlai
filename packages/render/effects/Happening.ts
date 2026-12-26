@@ -2,6 +2,9 @@
 // that, and nothing of what becomes of it. How a thing falls, drifts, lands, cools and is lit follows from how
 // large and heavy it is and what it is made of; how it is drawn, from its size alone (`populations`).
 import { cross, unit, type Vec } from '../light/Directions.ts';
+import { followed, overBy, type Course } from './Course.ts';
+import type { Energy } from './Energy.ts';
+import type { Shape } from './Shape.ts';
 
 /** What a thing is made of. */
 export interface Stuff {
@@ -85,13 +88,35 @@ export interface Release {
 	room?: boolean;
 	/** they come from the places that the event names, by chance */
 	places?: boolean;
+	/** they come off the shape that an energy is held by (`Held`): as long as that stays there, or as it goes; what part of their speed is along the shape, not off it; and `wears`: each leaves as the place it lies on wears away (worn.wgsl) */
+	leaves?: 'stays' | 'goes';
+	along?: number;
+	wears?: boolean;
 	/** what each lets go in its turn: here and there as it flies; from the ground under it, as it passes over; where it lands; or all along its way, as one line that it draws in the air; `over`: only those larger than this do; `each`: how many each of them */
 	then?: readonly ( Release & { when: keyof typeof WHEN; over?: number; each?: number } )[];
 }
 
+/** An energy that a shape holds, and how it rises and falls: all that shines in an effect is told in such sentences. */
+export interface Held {
+	what: Energy;
+	/** the shape, or the name of a body that the scene lends */
+	where: Shape | string;
+	how: Course;
+	/** how long after the event it begins, seconds; and how much of it there is, over what it usually is */
+	after?: number;
+	much?: number;
+	/** what else comes off that shape, whatever it is made of */
+	lets?: readonly Release[];
+	/** the thing that the shape is comes into being as the energy comes, and wears away as it goes, place by place */
+	wears?: boolean;
+	/** what is seen through the ring, as through a window: another place, which the scene lends by this name */
+	opens?: string;
+}
+
 export interface Kind {
+	holds?: readonly Held[];
 	stirs?: readonly Stir[];
-	lets: readonly Release[];
+	lets?: readonly Release[];
 	/** a fire that burns there, worked out ahead (Played.ts): which, how many metres one of its own is along the ground and upward, and how bright a blackbody of 1800 K looks in it */
 	plays?: { fire: string; wide: number; high: number; bright: number };
 }
@@ -128,13 +153,13 @@ export interface Fine { chips: number; loose: number; parcels: number; cells: nu
 /** One population: a release's numbers for the grains of one size class (flight.wgsl `Release`), and whose flight they come from. */
 export interface Population { as: As; stuff: Stuff; many: number; each: number; words: number[]; parent: number; seed: number; clan: number }
 
-export const WORDS = 60;
+export const WORDS = 64;
 /** Where the shaders' whole numbers begin among them, and the one that says what comes when. */
-export const WHOLE = 36, PARENT = 40, CLAN = 47, HALF = 52;
-const WHEN = { flies: 1, lands: 2, traces: 4, passes: 5 };
+export const WHOLE = 36, PARENT = 40, CLAN = 47, HALF = 52, FORMED = 60;
+const WHEN = { flies: 1, lands: 2, traces: 4, passes: 5 }, LEAVES = { stays: 1, goes: 2 };
 export const ROOM = 3;
 const NEVER = 1e9;
-/** How many times as many points a release may have, where they hide much. */
+/** How many times as many points a release may have, where they hide much, or where so many are asked for. */
 const THRONG = 5;
 
 /** What part of a mass is finer than one size and coarser than another. */
@@ -169,12 +194,12 @@ function singly( colour: Vec, ahead: number ): Vec {
 
 interface Above { index: number; mass: number; many: number; when: number; over: number; each?: number }
 
-/** All that an event lets go, class by class, parents before what comes from them. `offset`: how many releases stand before these; `firstPlace`: where its places begin among all. */
-export function populations( { kind, at, when, until = NEVER, seed, size = 1, much = 1, toward = [ 0, 1, 0 ], ground = [ 0.175, 0.12, 0.074 ], hard = 0.25, places = [] }: Happening, fine: Fine, offset: number, firstPlace: number ): Population[] {
+/** All that an event lets go, class by class, parents before what comes from them. `offset`: how many releases stand before these; `firstPlace`: where its places begin among all, and `firstForm` its shapes. */
+export function populations( { kind, at, when, until = NEVER, seed, size = 1, much = 1, toward = [ 0, 1, 0 ], ground = [ 0.175, 0.12, 0.074 ], hard = 0.25, places = [] }: Happening, fine: Fine, offset: number, firstPlace: number, firstForm = 0 ): Population[] {
 
 	// (gravity is the same for large and small: what is twice as large takes the root of two as long, as Froude found for ships)
 	const root = Math.sqrt( size ), all: Population[] = [], u = unit( cross( Math.abs( toward[ 1 ] ) > 0.9 ? [ 1, 0, 0 ] : [ 0, 1, 0 ], toward ) ), v_ = cross( toward, u );
-	const add = ( r: Release, n: number, above: Above | null ): void => {
+	const add = ( r: Release, n: number, above: Above | null, form = 0 ): void => {
 
 		const { of, sizes, from: { wide = 0, high = 0, off = 0, aside = [ 0, 0 ] } = {}, speed = [ 0, 0 ], opens = 0, clots = 0, after = 0, lasts = 0, spreads = 0, law = 0.5, lives = 5, lies = 4 } = r;
 		const mass = above && r.mass === undefined ? above.mass * ( r.share ?? 0.05 ) : ( r.mass ?? 0 ) * much * size ** 3, begins = when + after * root, ends = Math.min( begins + ( lasts === Infinity ? NEVER : lasts * root ), until );
@@ -191,7 +216,7 @@ export function populations( { kind, at, when, until = NEVER, seed, size = 1, mu
 			const there = told ?? held / ( Math.PI / 6 * of.dense * meanOf( 3, finest, coarsest, picks ) );
 			// what they stand for: points, for the shadow that all of them cast, a half more than their mass over their density and their size; parcels, for twice that, for a grain turns aside as much light again as it stops, and the size left to the shader
 			const hiding = told !== undefined ? 0 : as === 'loose' ? 1.5 * held * meanOf( - 1, finest, coarsest, - law ) / of.dense : 3 * held / of.dense;
-			const upTo = as === 'loose' ? Math.min( most * THRONG, Math.max( most, hiding / fine.hides ) ) : most;
+			const upTo = as === 'loose' ? Math.min( most * THRONG, Math.max( most, told ?? hiding / fine.hides ) ) : most;
 			let many = Math.max( 1, Math.round( Math.min( there, upTo / burr ) ) ), each = 1;
 			if ( above ) {
 
@@ -207,6 +232,7 @@ export function populations( { kind, at, when, until = NEVER, seed, size = 1, mu
 				of.soft ?? 0, of.sways ?? 0, above?.over ?? 0, of.burr ?? 0, 0, 0, 0, each, above?.index ?? - 1, r.room ? ROOM : above?.when ?? 0, firstPlace, r.places ? places.length : 0,
 				of.round ?? 0, of.frays ?? 0, clots, 0, ...( of.glows?.last ?? [ 0, 0, 0 ] ), of.hot?.burns ?? 0,
 				0, 0, 0, 0, ...single, of.grain ?? CLOUDY,
+				form, r.leaves && ! above ? LEAVES[ r.leaves ] : 0, r.along ?? 0, r.wears ? 1 : 0,
 			] } );
 
 		} );
@@ -214,7 +240,9 @@ export function populations( { kind, at, when, until = NEVER, seed, size = 1, mu
 		if ( own.length > 0 ) r.then?.forEach( ( t, k ) => add( t, n * 5 + k + 1, { ...own[ 0 ], mass, when: WHEN[ t.when ], over: t.over ?? 0, each: t.each } ) );
 
 	};
-	kind.lets.forEach( ( r, n ) => add( r, n * 11, null ) );
+	kind.lets?.forEach( ( r, n ) => add( r, n * 11, null ) );
+	// (what comes off a shape does so from when the shape's energy begins, and as long as there is any)
+	kind.holds?.forEach( ( { what, how, after = 0, lets = [] }, k ) => [ ...( what.sparks ?? [] ), ...lets ].forEach( ( r, n ) => add( { ...r, after, lasts: r.leaves === 'stays' ? overBy( followed( how, ( until - when ) / root - after ) ) : 0 }, ( k * 8 + n + 8 ) * 11, null, firstForm + k ) ) );
 	return all;
 
 }
@@ -222,7 +250,8 @@ export function populations( { kind, at, when, until = NEVER, seed, size = 1, mu
 /** Until when there is something of an event to be seen, or moved by it. */
 export function overAt( { kind, when, until = NEVER, size = 1 }: Happening ): number {
 
-	const long = ( { after = 0, lasts = 0, lives = 5, lies = 4, speed = [ 0, 0 ], then = [] }: Release ): number => after + Math.min( lasts, NEVER ) + Math.max( lives, 0.4 * speed[ 1 ] + 1.5 + lies ) + Math.max( 0, ...then.map( long ) );
-	return Math.min( when + Math.max( ...kind.lets.map( long ) ) * Math.sqrt( size ), until + 30 );
+	const root = Math.sqrt( size ), long = ( { after = 0, lasts = 0, lives = 5, lies = 4, speed = [ 0, 0 ], then = [] }: Release ): number => after + Math.min( lasts, NEVER ) + Math.max( lives, 0.4 * speed[ 1 ] + 1.5 + lies ) + Math.max( 0, ...then.map( long ) );
+	const held = ( kind.holds ?? [] ).map( ( { what, how, after = 0, lets = [] } ) => after + overBy( followed( how, ( until - when ) / root - after ) ) + Math.max( 2.6 * what.lives, ...[ ...( what.sparks ?? [] ), ...lets ].map( long ) ) );
+	return Math.min( when + Math.max( 0, ...( kind.lets ?? [] ).map( long ), ...held ) * root, until + 30 );
 
 }

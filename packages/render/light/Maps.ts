@@ -120,17 +120,18 @@ export class Maps {
 
 	}
 
-	/** Points the maps: `light` is what each direction brings to a card that faces it. All of them are to be drawn, or `most` at a time: those that lag farthest behind `middle` and their direction go there, the others stay as they are. Hands back how many. */
-	aim( directions: readonly Vec[], light: readonly Vec[], middle: Vec, most = Infinity ): number {
+	/** Points the maps: `light` is what each direction brings to a card that faces it. All of them are to be drawn, or `most` at a time: those that lag farthest behind `middle` and their direction go there, the others stay as they are. `only`: one level's alone, the others are not to be asked. Hands back how many. */
+	aim( directions: readonly Vec[], light: readonly Vec[], middle: Vec, most = Infinity, only?: number ): number {
 
 		const { size, count, levels, moving = false, slack = 0.02, over = Infinity } = this.options, { lo, hi } = this.casters.bounds, { stands } = this;
-		const wanted = this.kept.map( ( { reach, high, deep, i }, layer ) => {
+		const wanted = this.kept.flatMap( ( { reach, high, deep, i }, layer ) => {
 
+			if ( only !== undefined && Math.floor( layer / count ) !== only ) return [];
 			const d = directions[ i ], was = stands[ layer ], { u, v } = frameOf( d ), turned = was ? Math.hypot( ...d.map( ( a, k ) => a - was.d[ k ] ) ) : Infinity;
 			const c = onTexels( [ middle[ 0 ], middle[ 1 ] - deep + high / 2, middle[ 2 ] ], u, v, halfOf( d, reach, high ).map( ( h ) => 2 * h / size ), turned < TURNED ? was.c : undefined );
 			// (1: as far as it may, so that what stands high still throws its shade within a texel of its place)
 			const lags = was ? Math.max( Math.hypot( ...c.map( ( a, k ) => a - was.c[ k ] ) ) / ( slack * reach ), turned * high * size / ( 2 * reach ) ) : Infinity;
-			return { layer, d, c, lags };
+			return [ { layer, d, c, lags } ];
 
 		} );
 		const always = ( layer: number ) => most === Infinity || moving && layer < levels.length * count;
@@ -141,6 +142,7 @@ export class Maps {
 		const packed = new Float32Array( this.layers * FLOATS ), spread = new Float32Array( this.layers * STRIDE / 4 );
 		this.kept.forEach( ( { reach, high, i }, layer ) => {
 
+			if ( ! stands[ layer ] ) return;
 			const { d, c } = stands[ layer ], { u, v } = frameOf( d ), half = halfOf( d, reach, high ), flat = Math.hypot( d[ 0 ], d[ 2 ] );
 			const along = [ lo, hi ].flatMap( ( a ) => [ lo, hi ].flatMap( ( b ) => [ lo, hi ].map( ( e ) => dot( d, [ a[ 0 ], b[ 1 ], e[ 2 ] ] ) ) ) );
 			const deepest = reach * flat + high / 2 * d[ 1 ], near = Math.min( Math.max( ...along ) + 0.1, dot( d, c ) + deepest + over ), far = Math.max( Math.min( ...along ), dot( d, c ) - deepest - 1 ), range = near - far;

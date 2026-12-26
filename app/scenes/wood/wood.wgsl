@@ -1,4 +1,4 @@
-// needs: common.wgsl, still.wgsl, volume.wgsl, rain.wgsl, weather.wgsl
+// needs: common.wgsl, still.wgsl, volume.wgsl, rain.wgsl, weather.wgsl, worn.wgsl
 // The wood's things say what they are and nothing of the light on them: where, which way they face, the
 // colour they turn back, the colour they let through, how rough they are, and what they give of themselves.
 
@@ -8,6 +8,7 @@
 @group( 0 ) @binding( 3 ) var sheets: texture_2d_array<f32>;      // for each leaf and stem its relief, veins, spots and cover, from its foot up; the first is dust, two noises
 @group( 0 ) @binding( 4 ) var grains: texture_2d_array<f32>;      // for soil and stone the height of its grain, metres, and its tone
 @group( 0 ) @binding( 5 ) var weave: sampler;
+@group( 0 ) @binding( 6 ) var<uniform> worn: array<vec4f, 8>;      // of the things that wear away: the light an edge gives where it does, and what part has gone
 
 /** What a painted surface is made of, in the plants' and the ground's own numbers (Surface.ts; wood.py says where each comes
  * from). The colours by age hold one more each: what it is, 0 plain; how high its relief is, metres; how far spots
@@ -40,6 +41,7 @@ struct Corner {
 	@location( 7 ) @interpolate( flat ) whole: f32,      // a number of this one copy's own, 0 to 1
 	@location( 8 ) shows: f32,      // how strongly what glows does so now
 	@location( 9 ) rest: vec3f,     // where it lies when nothing moves it
+	@location( 10 ) own: vec3f,     // and where in its own room
 }
 
 @vertex fn vs( @location( 0 ) p: vec3f, @location( 1 ) n: vec3f, @location( 2 ) a: vec4f, @location( 3 ) b: vec4f, @location( 4 ) c: vec4f, @location( 5 ) material: u32, @location( 6 ) glow: vec3f, @location( 7 ) shows: vec3f, @location( 8 ) uv: vec2f, @location( 9 ) tone: vec4f ) -> Corner {
@@ -61,6 +63,7 @@ struct Corner {
 	o.whole = f32( copyAt( a.w, c.w ) ) / 65536;
 	o.shows = shows.x * waxing( rest, kind );
 	o.rest = rest;
+	o.own = p;
 	return o;
 
 }
@@ -298,6 +301,16 @@ const FILM_SHINE = 0.3;       // water's: an index of 1.33
 	var flat_ = normalize( cross( dpdy( i.place ), dpdx( i.place ) ) );
 	flat_ *= select( - 1.0, 1.0, dot( flat_, eye.at.xyz - i.place ) > 0 );
 	if ( i.place.y < eye.ahead.w ) { discard; }
+	// (what wears away is thin and dark, or glows, along the edge of what is left)
+	let wears = worn[ ( m.kind >> 16 ) & 7 ];
+	var edge = 0.0;
+	if ( wears.w > 0 ) {
+
+		let left = wornAt( i.own ) - wears.w;
+		if ( left < 0 || wears.w >= 1 ) { discard; }
+		edge = smoothstep( 0.06, 0.0, left );
+
+	}
 	let step = Steps( mat2x3f( dpdx( i.place ), dpdy( i.place ) ), mat2x2f( dpdx( i.uv ), dpdy( i.uv ) ) );
 	var paint = Paint( m.front, m.through, select( m.matt, m.gloss, front ), m.shine, m.waxy, normalize( i.normal ) * side, vec3f( 0 ) );
 	let what = u32( skins[ i.material ].ages[ 0 ].w );
@@ -336,7 +349,8 @@ const FILM_SHINE = 0.3;       // water's: an index of 1.33
 	o.through = vec4f( paint.through, paint.shine );
 	o.facing = vec4f( folded( paint.normal ), folded( flat_ ) );
 	o.kind = vec4u( ( m.kind & 255 ) + 1, u32( round( paint.waxy * 255 ) ), ( m.kind >> 8 ) & 255, i.copy );
-	o.glow = squeezed( i.glow + paint.glow );
+	o.front = vec4f( o.front.rgb * ( 1 - 0.85 * edge ), o.front.w );
+	o.glow = squeezed( i.glow + paint.glow + wears.rgb * edge * edge );
 	return o;
 
 }

@@ -1,6 +1,6 @@
 // What happens at a second, written down as the shaders read it (events.wgsl): plain numbers, without a GPU.
 import type { Vec } from '../light/Directions.ts';
-import { CLAN, PARENT, ROOM, WHOLE, WORDS, populations, type As, type Fine, type Happening, type Population } from './Happening.ts';
+import { CLAN, FORMED, PARENT, ROOM, WHOLE, WORDS, populations, type As, type Fine, type Happening, type Population } from './Happening.ts';
 
 /** Grains, pieces and parcels are reckoned in blocks of so many. */
 export const BLOCK = 64;
@@ -20,13 +20,13 @@ export interface Written {
 	clouds: { rises: boolean; first: number; count: number; words: number[] }[];
 }
 
-/** `there`: what goes on just now; `ahead`: the middle of what hangs all round the one who looks, by how far off it is. */
-export function written( there: readonly Happening[], fine: Fine, ahead: ( off: number ) => Vec ): Written {
+/** `there`: what goes on just now; `ahead`: the middle of what hangs all round the one who looks, by how far off it is; `forms`: where an event's shapes begin among all (Held.ts). */
+export function written( there: readonly Happening[], fine: Fine, ahead: ( off: number ) => Vec, forms: ( h: Happening ) => number = () => 0 ): Written {
 
 	const all: Population[] = [], stirs: number[] = [], places: number[] = [], groups: { stuff: unknown; at: Vec; rises: boolean; of: number[] }[] = [];
 	for ( const h of there ) {
 
-		const one = populations( h, fine, all.length, places.length / 8 ), { at, when, until, size = 1, toward: up = [ 0, 1, 0 ], kind } = h, root = Math.sqrt( size );
+		const one = populations( h, fine, all.length, places.length / 8, forms( h ) ), { at, when, until, size = 1, toward: up = [ 0, 1, 0 ], kind } = h, root = Math.sqrt( size );
 		if ( all.length + one.length > ROOM_FOR.releases ) break;
 		one.forEach( ( p, i ) => {
 
@@ -76,6 +76,7 @@ export function written( there: readonly Happening[], fine: Fine, ahead: ( off: 
 		signed[ at + PARENT ] = parent;
 		whole.set( words.slice( PARENT + 1, PARENT + 4 ), at + PARENT + 1 );
 		whole[ at + CLAN ] = clan;
+		whole.set( words.slice( FORMED, FORMED + 2 ), at + FORMED );
 
 	} );
 	return { releases, stirs: Float32Array.from( stirs.slice( 0, ROOM_FOR.stirs * 16 ) ), places: Float32Array.from( places.slice( 0, ROOM_FOR.places * 8 ) ), blocks, all, first, clouds };

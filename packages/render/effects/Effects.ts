@@ -3,22 +3,30 @@
 // Nothing is kept from one picture to the next. For each frame what is there by then is written down anew, and
 // the shaders fly every grain from where it was let go to where it is (flight.wgsl), in one air (air.wgsl):
 // grains and drops become specks, larger pieces copies of the scene's meshes, dust and smoke clouds. The light
-// lights them like all else.
+// lights them like all else. An energy that a shape holds runs over it in threads and veils (Held.ts, Threads.ts),
+// and lights what is round it.
 import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit, type RenderPass } from '../light/Gpu.ts';
 import { cross, unit, type Vec } from '../light/Directions.ts';
 import type { Lamp } from '../light/Lamps.ts';
 import type { Light, Seen, Vapour } from '../light/Light.ts';
 import { Specks } from '../light/Specks.ts';
-import { HALF, WORDS, overAt, type Fine, type Happening } from './Happening.ts';
+import { HALF, WORDS, overAt, type Fine, type Happening, type Release } from './Happening.ts';
+import { overBy } from './Course.ts';
+import { holdings, lampFor, muchOf, placesOn, standsAt, windowFor, type Holding } from './Held.ts';
 import { BLOCK, ROOM_FOR, written, type Written } from './Written.ts';
 import { lampOf } from './lamps.ts';
 import { Played } from './Played.ts';
+import type { Shape } from './Shape.ts';
+import { Threads, type View } from './Threads.ts';
 import common from '../light/common.wgsl?raw';
 import floor from '../light/floor.wgsl?raw';
 import speck from '../light/speck.wgsl?raw';
 import fitted from '../light/fitted.wgsl?raw';
 import air from './air.wgsl?raw';
 import breeze from './breeze.wgsl?raw';
+import curled from './curled.wgsl?raw';
+import worn from './worn.wgsl?raw';
+import shape from './shape.wgsl?raw';
 import flight from './flight.wgsl?raw';
 import events from './events.wgsl?raw';
 import loose from './loose.wgsl?raw';
@@ -35,16 +43,19 @@ import uneven from './uneven.wgsl?raw';
 
 const clouds = fitted + clouds_;
 
-/** What the scene lends: how its wind blows (breeze.wgsl says what is asked), how high its ground is at a place along x and z, which of its meshes have the shapes that pieces are asked for by name, each a metre across, and how far they go from their middle along their own axes, how those are drawn, and the files of the fires that are played back (Played.ts). */
-export interface Around { breeze?: { code: string; bindings: Bindings }; ground?: ( x: number, z: number ) => number; fires?: Readonly<Record<string, ArrayBuffer>>; shapes?: Readonly<Record<string, { meshes: readonly number[]; half: Vec }>>; draws?: { layout: readonly object[]; draw( pass: RenderPass, copies: Copies ): void } }
+/** What the scene lends: how its wind blows (breeze.wgsl says what is asked), and how it goes on the whole, metres a second; the bodies that may hold an energy, by name; the other places that a ring may open onto; the meshes of the things that go where a shape goes; how high its ground is at a place along x and z, which of its meshes have the shapes that pieces are asked for by name, each a metre across, and how far they go from their middle along their own axes, how those are drawn, and the files of the fires that are played back (Played.ts). */
+export interface Around { breeze?: { code: string; bindings: Bindings }; drift?: () => Vec; bodies?: Readonly<Record<string, Shape>>; views?: Readonly<Record<string, View>>; things?: Readonly<Record<string, readonly number[]>>; ground?: ( x: number, z: number ) => number; fires?: Readonly<Record<string, ArrayBuffer>>; shapes?: Readonly<Record<string, { meshes: readonly number[]; half: Vec }>>; draws?: { layout: readonly object[]; draw( pass: RenderPass, copies: Copies ): void } }
 
 /** Copies of the scene's meshes, three rows of four numbers each. */
 export interface Copies { instances: GpuBuffer; draws: { mesh: number; first: number; count: number }[] }
 
+/** What part of a thing has worn away, and the light its edge gives where it does. */
+export interface Wear { thing: string; gone: number; light: Vec }
+
 /** What else moves there just now, beside what happens: it keeps the sun off as the pieces do. `round`: balls that hold it. */
 export interface Beside { copies: Copies; round: { at: Vec; far: number }[] }
 
-const { blocks: BLOCKS, releases: RELEASES, stirs: STIRS, places: PLACES, clouds: CLOUDS } = ROOM_FOR, STRIDE = 256, UNEVEN = 64, CAST = 1024;
+const { blocks: BLOCKS, releases: RELEASES, stirs: STIRS, places: PLACES, clouds: CLOUDS } = ROOM_FOR, STRIDE = 256, UNEVEN = 64, CAST = 1024, THINGS = 256;
 const FINE: Fine = { chips: 96, loose: 6144, parcels: 144, cells: 80, hides: 7.5e-5 };
 
 interface Cells { along: readonly number[]; thick: GpuTexture; lit: GpuTexture; lamps: GpuTexture; glows: GpuTexture }
@@ -70,17 +81,22 @@ export class Effects {
 	private readonly clamps: GpuSampler;
 	private readonly repeats: GpuSampler;
 	private readonly fires = new Map<string, Played>();
+	private readonly threads: Threads;
+	private held: Holding[] = [];
 	private burning: readonly Happening[] = [];
 	private moment = 0;
 	private happenings: readonly Happening[] = [];
 	private shown: { white: Vec; at: Vec }[] = [];
 	private beside: Beside | undefined;
+	/** where the things are that go somewhere, and how far they reach */
+	private whereabouts: { at: Vec; far: number }[] = [];
 
 	constructor( private readonly kit: Kit, private readonly around: Around, private readonly fine: Fine = FINE ) {
 
 		const holds = ( label: string, bytes: number, more = 0 ) => kit.buffer( label, bytes, BUFFER.STORAGE | BUFFER.COPY_DST | more );
 		this.specks = new Specks( kit, BLOCKS.loose * BLOCK );
-		this.copies = { instances: holds( 'pieces', BLOCKS.chips * BLOCK * 48, BUFFER.VERTEX ), draws: [] };
+		this.threads = new Threads( kit, around.views );
+		this.copies = { instances: holds( 'pieces', ( BLOCKS.chips * BLOCK + THINGS ) * 48, BUFFER.VERTEX ), draws: [] };
 		this.now = kit.uniform( 'now', new Float32Array( 4 ) );
 		this.releases = holds( 'releases', RELEASES * WORDS * 4 );
 		this.stirs = holds( 'stirs', STIRS * 64 );
@@ -102,11 +118,60 @@ export class Effects {
 
 	}
 
-	/** The light that all of it gives to the things round it at a second; `drift`: how the wind goes there, metres a second. */
-	lamps( time: number, drift: Vec = [ 0, 0, 0 ] ): Lamp[] { return this.happenings.filter( ( h ) => time >= h.when && time < overAt( h ) ).map( ( h ) => lampOf( h, time, drift, this.around.ground ) ).filter( ( lamp ) => lamp !== null ); }
+	private get drift(): Vec { return this.around.drift?.() ?? [ 0, 0, 0 ]; }
+
+	/** The light that all of it gives to the things round it at a second. */
+	lamps( time: number ): Lamp[] {
+
+		const { around: { ground }, drift } = this, there = this.happenings.filter( ( h ) => time >= h.when && time < overAt( h ) );
+		return [ ...there.map( ( h ) => lampOf( h, time, drift, ground ) ), ...this.held.flatMap( ( one ) => [ lampFor( one, time, ground ), one.held.opens && this.around.views?.[ one.held.opens ] ? windowFor( one, time, this.around.views[ one.held.opens ].light ) : null ] ) ].filter( ( lamp ) => lamp !== null );
+
+	}
 
 	/** All that ever happens: what is over, or has not begun, costs nothing. */
-	happen( happenings: readonly Happening[] ): void { this.happenings = happenings; }
+	happen( happenings: readonly Happening[] ): void {
+
+		this.happenings = happenings;
+		this.held = holdings( happenings, this.around.bodies );
+		this.threads.hold( this.held );
+
+	}
+
+	/** What has worn away of the things that hold an energy, or has not come into being yet, at a second. */
+	worn( time: number ): Wear[] {
+
+		return this.held.flatMap( ( one ) => {
+
+			const { held: { wears, what: { hot, gives } }, shape: { thing } } = one;
+			return wears && thing ? [ { thing, gone: 1 - muchOf( one, time ), light: hot.map( ( h ) => h * gives ) as unknown as Vec } ] : [];
+
+		} );
+
+	}
+
+	/** The things that go where a shape goes: their rows lie behind the pieces'. */
+	private going( time: number ): Copies[ 'draws' ] {
+
+		const rows: number[] = [], draws: Copies[ 'draws' ] = [], pieces = BLOCKS.chips * BLOCK;
+		this.whereabouts = [];
+		for ( const one of this.held ) {
+
+			const { shape: { thing, ways, size }, begins, course } = one, meshes = thing === undefined ? undefined : this.around.things?.[ thing ], since = time - begins;
+			if ( ! meshes || ! ways || since < 0 || since > overBy( course ) || rows.length / 12 + ways.length > THINGS ) continue;
+			draws.push( ...meshes.map( ( mesh ) => ( { mesh, first: pieces + rows.length / 12, count: ways.length } ) ) );
+			ways.forEach( ( _, copy ) => {
+
+				const m = standsAt( one, copy, since );
+				rows.push( ...m );
+				this.whereabouts.push( { at: [ m[ 3 ], m[ 7 ], m[ 11 ] ], far: 2 * size * one.size } );
+
+			} );
+
+		}
+		if ( rows.length > 0 ) this.kit.device.queue.writeBuffer( this.copies.instances, pieces * 48, Float32Array.from( rows ) );
+		return draws;
+
+	}
 
 	/** Finds everything as it is while a frame is open that `eye` sees; `ahead`: the middle of what hangs all round the one who looks, by how far off it is; `beside`: what else moves there. */
 	find( light: Light, eye: GpuBuffer, { from, long }: { from: number; long: number }, ahead: ( off: number ) => Vec, beside?: Beside ): void {
@@ -115,13 +180,13 @@ export class Effects {
 		this.moment = time;
 		this.beside = beside;
 		this.burning = there.filter( ( { kind } ) => kind.plays && this.fires.has( kind.plays.fire ) );
-		const { releases, stirs, places, blocks: whose, all, first, clouds: shown } = written( there, fine, ahead ), now = Float32Array.from( [ time, long, 0, 0 ] );
+		const { releases, stirs, places, blocks: whose, all, first, clouds: shown } = written( there, fine, ahead, ( h ) => Math.max( this.held.findIndex( ( one ) => one.of === h ), 0 ) ), now = Float32Array.from( [ time, long, 0, 0 ] );
 		new Uint32Array( now.buffer )[ 2 ] = stirs.length / 16;
 		all.forEach( ( { as, stuff }, i ) => releases.set( as === 'chips' ? around.shapes?.[ stuff.shape ?? '' ]?.half ?? [] : [], i * WORDS + HALF ) );
 		queue.writeBuffer( this.now, 0, now );
 		queue.writeBuffer( this.sun, 0, Float32Array.from( [ ...light.toward, 0 ] ) );
 		for ( const [ buffer, data ] of [ [ this.releases, releases ], [ this.stirs, stirs ], [ this.places, places ], ...( [ 'loose', 'chips', 'cloud' ] as const ).map( ( as ) => [ blocks[ as ], Uint32Array.from( whose[ as ] ) ] as const ) ] as const ) if ( data.length > 0 ) queue.writeBuffer( buffer, 0, data );
-		const asks = [ common, floor, around.breeze?.code ?? breeze, air, flight, events ].join( '\n' ), told = { eye, now: this.now, releases: this.releases, stirs: this.stirs, places: this.places, ...light.ground, ...around.breeze?.bindings };
+		const asks = [ common, floor, around.breeze?.code ?? breeze, air, curled, worn, shape, flight, events ].join( '\n' ), told = { forms: this.threads.forms, eye, now: this.now, releases: this.releases, stirs: this.stirs, places: this.places, ...light.ground, ...around.breeze?.bindings };
 		// (specks that were there and are no more)
 		kit.submit( 'no specks', ( encoder ) => encoder.clearBuffer( this.specks.all ) );
 		kit.computing( 'what flies', ( pass ) => {
@@ -130,13 +195,14 @@ export class Effects {
 			if ( whose.chips.length > 0 ) kit.compute( 'pieces', asks + chips ).run( pass, { ...told, blocks: blocks.chips, rows: this.copies.instances }, whose.chips.length );
 
 		} );
-		this.copies.draws = all.flatMap( ( { as, stuff, many }, i ) => {
+		this.copies.draws = [ ...this.going( time ), ...all.flatMap( ( { as, stuff, many }, i ) => {
 
 			const shapes = as === 'chips' ? around.shapes?.[ stuff.shape ?? '' ]?.meshes ?? [] : [], n = shapes.length;
 			return shapes.map( ( mesh, k ) => ( { mesh, first: first[ i ] + Math.floor( many * k / n ), count: Math.floor( many * ( k + 1 ) / n ) - Math.floor( many * k / n ) } ) ).filter( ( d ) => d.count > 0 );
 
-		} );
+		} ) ];
 		this.gather( shown, whose.cloud.length, asks, told );
+		this.threads.find( time, this.drift );
 		this.castPieces( there, light.toward );
 
 	}
@@ -145,10 +211,15 @@ export class Effects {
 	private castPieces( there: readonly Happening[], toward: Vec ): void {
 
 		const { kit, around: { draws }, copies, beside } = this, numbers = new Float32Array( 16 ), all = [ copies, ...( beside ? [ beside.copies ] : [] ) ].filter( ( c ) => c.draws.length > 0 );
-		if ( draws && all.length > 0 ) {
+		// (round all that throws pieces about, as far as they may be by then; what comes off a shape, from all along the way that it has gone)
+		const pieces = ( r: Release ): boolean => r.of.shape !== undefined || ( r.then?.some( pieces ) ?? false ), round = ( at: Vec, size = 1 ) => ( { at, far: 2.8 * size } );
+		const from = [
+			...there.filter( ( { kind } ) => kind.lets?.some( pieces ) ).map( ( { at, size } ) => round( at, size ) ),
+			...this.held.filter( ( { of, begins, held: { what: { sparks = [] }, lets = [] } } ) => this.moment >= begins && there.includes( of ) && [ ...sparks, ...lets ].some( pieces ) ).flatMap( ( one ) => [ 0, 0.25, 0.5, 0.75, 1 ].flatMap( ( k ) => placesOn( one, one.begins + k * ( this.moment - one.begins ), 4 ).map( ( at ) => round( at, one.size ) ) ) ),
+			...this.whereabouts, ...( beside?.round ?? [] ),
+		];
+		if ( draws && all.length > 0 && from.length > 0 ) {
 
-			// (round all that throws pieces about, as far as they may be by then)
-			const from = [ ...there.filter( ( { kind } ) => kind.lets.some( ( r ) => r.of.shape || r.then?.some( ( t ) => t.of.shape ) ) ).map( ( { at, size = 1 } ) => ( { at, far: 2.8 * size } ) ), ...( beside?.round ?? [] ) ];
 			const middle = [ 0, 1, 2 ].map( ( a ) => ( Math.min( ...from.map( ( f ) => f.at[ a ] ) ) + Math.max( ...from.map( ( f ) => f.at[ a ] ) ) ) / 2 ) as unknown as Vec, far = Math.max( ...from.map( ( f ) => Math.hypot( ...f.at.map( ( v, a ) => v - middle[ a ] ) ) + f.far ) );
 			const u = unit( cross( Math.abs( toward[ 1 ] ) > 0.99 ? [ 1, 0, 0 ] : [ 0, 1, 0 ], toward ) ), v = cross( toward, u ), row = ( axis: Vec, k: number, more = 0 ) => [ ...axis.map( ( c ) => c * k ), more - k * axis.reduce( ( sum, c, a ) => sum + c * middle[ a ], 0 ) ];
 			numbers.set( [ ...row( u, 1 / far ), ...row( v, 1 / far ), ...row( toward, - 0.5 / far, 0.5 ), 1 ] );
@@ -231,13 +302,15 @@ export class Effects {
 			light.wisps( vapour, seen, frame, turn );
 
 		}
+		// (another place that is seen through a ring hides what lies behind that)
+		this.threads.lay( seen, frame, light.mist );
 		this.specks.lay( seen, frame, light.mist );
 
 	}
 
 	destroy(): void {
 
-		for ( const one of [ ...this.fires.values(), this.cast, this.castmap, this.nothing, this.specks, this.copies.instances, this.now, this.releases, this.stirs, this.places, ...Object.values( this.blocks ), this.parcels, this.clouds, this.sun, this.uneven, ...this.cells.flatMap( textures ) ] ) one.destroy();
+		for ( const one of [ ...this.fires.values(), this.threads, this.cast, this.castmap, this.nothing, this.specks, this.copies.instances, this.now, this.releases, this.stirs, this.places, ...Object.values( this.blocks ), this.parcels, this.clouds, this.sun, this.uneven, ...this.cells.flatMap( textures ) ] ) one.destroy();
 
 	}
 

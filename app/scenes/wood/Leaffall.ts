@@ -10,7 +10,7 @@ import type { DrawList, Place, PlaceView } from './Place.ts';
 const MOST = 180, SIDE = 22, CROWN = 6, EVERY = 45;
 /** How long one is on its way into the litter at the end, seconds, and how deep it goes, metres. */
 const SINKS = 5, DEEP = 0.03;
-/** How fast the air goes among the stems in a fresh breeze over the crowns, metres a second (adrift.wgsl). */
+/** How fast the air goes among the stems in a fresh breeze over the crowns, metres a second (breeze.wgsl). */
 const AIR = 0.33;
 
 /** Chance number `k` of a fall, from 0 to 1. */

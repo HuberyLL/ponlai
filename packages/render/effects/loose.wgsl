@@ -1,8 +1,11 @@
-// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, flight.wgsl, events.wgsl, speck.wgsl
+// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, curled.wgsl, worn.wgsl, shape.wgsl, flight.wgsl, events.wgsl, speck.wgsl
 // What is seen but too small to show its shape: grains, drops, sparks, dust that catches the light, tufts
 // hair by hair. Each block of 64 belongs to one release.
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<storage, read_write> specks: array<Speck>;
+
+/** How much one hides that stands for a throng too close to be told apart: it is spread so wide that no more is left, and they are seen as a veil. */
+const VEIL = 0.05;
 
 /** How bright a thing is that has cooled from one heat to another, over what it was, red, green and blue (Wien's law). */
 fn cooled( from_: f32, to: f32 ) -> vec3f { return exp( vec3f( 23590, 26160, 30940 ) * ( 1 / from_ - 1 / max( to, 300 ) ) ); }
@@ -92,7 +95,10 @@ fn turning( own: vec3f, fast: f32, time: f32 ) -> mat3x3f {
 	let single = g.size <= r.grain;
 	let white = select( r.white, r.single, single );
 	let most = max( white.x, max( white.y, white.z ) );
-	var s = Speck( g.at - g.goes * ( 0.5 * now.open ), 0.5 * g.size, g.at + g.goes * ( 0.5 * now.open ), there * max( 1, r.shows / ( 0.785 * g.size * g.size ) ), shining( r, g.size, g.age, own.x ), r.soft, select( - 0.35, r.ahead, single ), most, id.x, pack4x8unorm( vec4f( white / max( most, 1e-6 ), 1 ) ) );
+	let hides = max( r.shows, 0.25 * PI * g.size * g.size );
+	let throng = smoothstep( 300.0, 1500.0, 4 * hides / ( PI * g.size * g.size ) );
+	let wide = mix( 0.5 * g.size, sqrt( hides / ( PI * VEIL ) ), throng );
+	var s = Speck( g.at - g.goes * ( 0.5 * now.open ), wide, g.at + g.goes * ( 0.5 * now.open ), there * hides / ( PI * wide * wide ), shining( r, g.size, g.age, own.x ), mix( r.soft, 1, throng ), select( - 0.35, r.ahead, single ), most, id.x, pack4x8unorm( vec4f( white / max( most, 1e-6 ), 1 ) ) );
 	if ( many > 1 ) {
 
 		let k = ( id.x - r.first ) % many;

@@ -1,8 +1,9 @@
 // needs: common.wgsl, volume.wgsl, levels.wgsl
 // Which directions of the sky each probe sees past the high things, asked of a few directions' maps at a
-// time. It holds until something moves, whatever the sky looks like (skypast.wgsl).
+// time. It holds until something moves, whatever the sky looks like (skypast.wgsl). One level of the maps
+// serves a level of probes, all but those that stand over everything: they see the sky.
 
-struct Ask { level: u32, directions: u32, levels: u32, first: u32 }     // first: how many directions have been asked before
+struct Ask { level: u32, directions: u32, map: u32, first: u32 }     // map: which level of the maps; first: how many directions have been asked before
 
 @group( 0 ) @binding( 0 ) var<uniform> ask: Ask;
 @group( 0 ) @binding( 1 ) var taps: sampler;
@@ -20,17 +21,10 @@ struct Ask { level: u32, directions: u32, levels: u32, first: u32 }     // first
 		var eight = 0u;
 		for ( var j = 0u; j < 8; j ++ ) {
 
-			let i = w * 8 + j;
+			let k = ask.map * ask.directions + w * 8 + j;
+			let at = mapped( highs[ k ], p );
 			var v = 1.0;
-			for ( var l = 0u; l < ask.levels; l ++ ) {
-
-				let k = l * ask.directions + i;
-				let at = mapped( highs[ k ], p );
-				if ( ! holds( at ) ) { continue; }
-				v = seen( highMaps, taps, highs[ k ], k, at, vec4f( highs[ k ].toward.xyz, WIDE ) );
-				break;
-
-			}
+			if ( holds( at ) ) { v = seen( highMaps, taps, highs[ k ], k, at, vec4f( highs[ k ].toward.xyz, WIDE ) ); }
 			eight |= u32( round( v * 15 ) ) << ( 4 * j );
 
 		}

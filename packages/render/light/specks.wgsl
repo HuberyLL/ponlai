@@ -43,7 +43,9 @@ const EDGE = 0.9;
 	let end = select( a, b, corner.x > 0.5 );
 	let way = mix( s.from_, s.to, 0.5 ) - eye.at.xyz;
 	let span = spanSeen( eye, normalize( way ), length( way ) );
-	out.clip = vec4f( ( place / half + eye.jitter.xy ) * end.w, end.zw );
+	// (not shifted with the picture from frame to frame: its edges are soft as it is, and a frame draws only
+	// its own piece of the way it goes, so that the pieces would no longer lie on one line)
+	out.clip = vec4f( place / half * end.w, end.zw );
 	out.at = at;
 	out.sends = vec4f( s.light * exp( - mist.thick * ( span.y - span.x ) ), min( s.cover * share, 1 ) );
 	// (what only shines and turns no light back hides nothing: where such things lie over one another they are brighter)

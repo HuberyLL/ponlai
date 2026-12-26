@@ -5,6 +5,7 @@
 // colour for each material, points strewn evenly over every mesh (what the light's volume is made
 // from) and the cameras.
 import { BUFFER, CARPET, TEXTURE, copyAt, glossShare, glowingAs, type Bindings, type Glow, type GpuBuffer, type GpuTexture, type Kit, type Lamp, type Plane, type RenderPass, type Strewn, type Stuff, type Sway, type Vec, type Which } from '../../../packages/render/light/index.ts';
+import type { View, Wear } from '../../../packages/render/effects/index.ts';
 import { danced, heightNow, type Draught, type Flame } from './Flames.ts';
 import { Weather, type Pools } from './Weather.ts';
 import wind from './wind.wgsl?raw';
@@ -29,7 +30,7 @@ interface PlaceFire { places: [ ...at: Vec, share: number ][]; light: Vec; top: 
 /** What gives light of its own. */
 export type Glowing = 'fire' | 'torches' | 'plants' | 'water';
 export interface PlaceView { eye: Vec; target: Vec; fov: number }
-export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** meshes for what flies about, a metre across, by the name of their shape (packages/render/effects/) */ shapes?: Record<string, number[]>; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures; /** where water stands after rain: pools.bin beside it */ pools?: Pools; /** how many leaves near the cameras let drops fall from their tips: where these rest is in tips.bin, with their kinds */ tips?: number; /** single leaves that fall (Leaffall.ts): the meshes of their shapes */ falling?: number[]; /** the heights of all the land, where it goes on past the ground's first mesh: an even square of them, row by row along z, from its corner on */ land?: { corner: number; gap: number; across: number; heights: Slice }; /** what moves when it is told to (Movers.ts), part by part: a mesh, and where its copies lie in it */ moving?: Record<string, { mesh: number; at: Slice }[]> }
+export interface PlaceFile { stamps: Record<string, unknown>; materials: PlaceMaterial[]; meshes: PlaceMesh[]; groups: PlaceGroup[]; views: Record<string, PlaceView>; carpets?: PlaceCarpet[]; /** meshes for what flies about, a metre across, by the name of their shape (packages/render/effects/) */ shapes?: Record<string, number[]>; /** the camp fire */ fire?: PlaceFire; torches?: PlaceFire[]; /** how strong each light is in the wood that glows at night, over what the file says of it; and what part of that the eye sees, where a mesh does not say it itself */ glows?: Record<Glowing, number>; shown?: Partial<Record<Glowing, number>>; suns: Record<string, { sun: number; way: number; haze: number }>; /** the pictures its skins are painted with: sheets.bin and grains.bin beside it */ sheets?: Pictures; grains?: Pictures; /** where water stands after rain: pools.bin beside it */ pools?: Pools; /** how many leaves near the cameras let drops fall from their tips: where these rest is in tips.bin, with their kinds */ tips?: number; /** single leaves that fall (Leaffall.ts): the meshes of their shapes */ falling?: number[]; /** the heights of all the land, where it goes on past the ground's first mesh: an even square of them, row by row along z, from its corner on */ land?: { corner: number; gap: number; across: number; heights: Slice }; /** what moves when it is told to (Movers.ts), part by part: a mesh, and where its copies lie in it */ moving?: Record<string, { mesh: number; at: Slice }[]>; /** the meshes of what goes where an effect's shape goes */ things?: Record<string, number[]>; /** lines over a body that may hold an energy (packages/render/effects/Shape.ts), about its foot: where, and which way is off it */ bodies?: Record<string, { foot: Vec; at: Slice; off: Slice; long: number; size: number }>; /** pictures of other places taken with the same camera, in <name>.bin beside it: how large, how bright one looks here, and what light falls out of it (packages/render/effects/Threads.ts `View`) */ elsewhere?: Record<string, { wide: number; high: number; bright: number; light: Vec }> }
 
 /** Heights where lines along x and along z cross, the same lines both ways: `high` tells that of the i-th along x and the j-th along z. */
 interface Net { lines: number[]; high: ( i: number, j: number ) => number }
@@ -95,6 +96,11 @@ export class Place implements Stuff<DrawList> {
 	/** where drops hang after rain, four numbers each, and how many there are */
 	readonly tips: { at: GpuBuffer; count: number };
 	private readonly skins: GpuBuffer;
+	/** what has worn away of the things that can (wood.wgsl `worn`), and which those are */
+	private readonly worn: GpuBuffer;
+	private readonly wearing: readonly string[];
+	/** the pictures of other places it has */
+	readonly views: Readonly<Record<string, View>>;
 	/** how the flames are torn about now (flame.wgsl) */
 	readonly dance: GpuBuffer;
 	private readonly air: GpuBuffer;
@@ -122,7 +128,7 @@ export class Place implements Stuff<DrawList> {
 	private readonly squares: { order: Uint32Array; square: { first: number; count: number; sphere: readonly [ x: number, y: number, z: number, r: number ] }[] }[];
 	private readonly at: Float32Array[];
 
-	private constructor( private readonly kit: Kit, readonly file: PlaceFile, readonly data: ArrayBuffer, sheets: ArrayBuffer | null, grains: ArrayBuffer | null, pools: ArrayBuffer | null, tips: ArrayBuffer | null ) {
+	private constructor( private readonly kit: Kit, readonly file: PlaceFile, readonly data: ArrayBuffer, sheets: ArrayBuffer | null, grains: ArrayBuffer | null, pools: ArrayBuffer | null, tips: ArrayBuffer | null, elsewhere: Readonly<Record<string, ArrayBuffer>> ) {
 
 		const cuts = [ 0 ], ends: number[] = [];
 		for ( const [ at, count ] of file.meshes.flatMap( ( { position, normal, index, glow, seen, burns, uv, tone } ): ( readonly [ number, number ] )[] => [ position, normal, index, ...[ glow, seen, burns ].filter( ( s ) => s !== undefined ), ...( uv && tone ? [ [ uv[ 0 ], uv[ 1 ] / 2 ], [ tone[ 0 ], tone[ 1 ] / 4 ] ] as const : [] ) ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] ) ) {
@@ -139,10 +145,19 @@ export class Place implements Stuff<DrawList> {
 
 		} );
 		this.numbers = kit.filled( 'place material numbers', Uint32Array.from( file.materials, ( _, i ) => i ), BUFFER.VERTEX );
+		this.wearing = [ ...Object.keys( file.things ?? {} ), ...Object.keys( file.bodies ?? {} ) ].slice( 0, 7 );
 		this.kinds = this.kindsOf();
 		this.skins = kit.buffer( 'skins', file.materials.length * SKIN * 4 );
+		this.worn = kit.uniform( 'worn away', new Float32Array( 32 ) );
+		this.views = Object.fromEntries( Object.entries( file.elsewhere ?? {} ).map( ( [ name, { wide, high, bright, light } ] ) => {
+
+			const picture = kit.texture( `elsewhere: ${ name }`, 'rgba16float', [ wide, high ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
+			kit.device.queue.writeTexture( { texture: picture }, new Uint8Array( elsewhere[ name ] ), { bytesPerRow: wide * 8 }, [ wide, high ] );
+			return [ name, { picture, bright, light } ];
+
+		} ) );
 		this.paints = {
-			skins: this.skins, weave: kit.sampler( 'weave', true, 'repeat', 'repeat', 8 ),
+			skins: this.skins, worn: this.worn, weave: kit.sampler( 'weave', true, 'repeat', 'repeat', 8 ),
 			sheets: pictures( kit, 'sheets', 'rgba8unorm', file.sheets, sheets ), grains: pictures( kit, 'grains', 'rg16float', file.grains, grains ),
 		};
 		this.materials = kit.filled( 'place materials', this.colours( 'gloss' ) );
@@ -200,7 +215,7 @@ export class Place implements Stuff<DrawList> {
 
 		const bytes = ( name: string ) => fetch( `${ address }place/${ name }.bin` ).then( ( r ) => r.arrayBuffer() );
 		const [ file, data ] = await Promise.all( [ fetch( `${ address }place/place.json` ).then( ( r ) => r.json() as Promise<PlaceFile> ), bytes( 'place' ) ] );
-		return new Place( kit, file, data, file.sheets ? await bytes( 'sheets' ) : null, file.grains ? await bytes( 'grains' ) : null, file.pools ? await bytes( 'pools' ) : null, file.tips ? await bytes( 'tips' ) : null );
+		return new Place( kit, file, data, file.sheets ? await bytes( 'sheets' ) : null, file.grains ? await bytes( 'grains' ) : null, file.pools ? await bytes( 'pools' ) : null, file.tips ? await bytes( 'tips' ) : null, Object.fromEntries( await Promise.all( Object.keys( file.elsewhere ?? {} ).map( async ( name ) => [ name, await bytes( name ) ] as const ) ) ) );
 
 	}
 
@@ -284,10 +299,19 @@ export class Place implements Stuff<DrawList> {
 
 	}
 
-	/** What each material is (common.wgsl's kinds). */
+	/** What has worn away by now of the things that can, by their names, and the light that their edges give. */
+	wear( all: readonly Wear[] ): void {
+
+		const numbers = new Float32Array( 32 );
+		for ( const { thing, gone, light } of all ) if ( this.wearing.includes( thing ) ) numbers.set( [ ...light, gone ], 4 * ( this.wearing.indexOf( thing ) + 1 ) );
+		this.kit.device.queue.writeBuffer( this.worn, 0, numbers );
+
+	}
+
+	/** What each material is (common.wgsl's kinds; from bit 16 on which of the things it is that can wear away). */
 	private kindsOf(): number[] {
 
-		return this.file.materials.map( ( m, i ) => ( m.leaf ? LEAF : 0 ) | ( m.metal ? METAL : 0 ) | ( this.file.meshes.some( ( k ) => k.material === i && k.big ) ? HIGH : 0 ) | ( m.name === 'soil' ? THICK | GROUND : m.name === 'stone' || m.thick ? THICK : /\/(leaf|twig)$/.test( m.name ) ? SMALL : 0 ) | ( m.check || m.firm || /^(soil|stone|fire\/log)$/.test( m.name ) ? FIRM : 0 ) | ( m.glows || this.file.meshes.some( ( k ) => k.material === i && k.seen ) ? GLOWS_ALL_OVER : 0 ) | ( m.glows === 'carpet' ? IN_A_CARPET : 0 ) | Math.min( 255, Math.round( ( m.wide ?? 0 ) * 2000 ) ) << 8 );
+		return this.file.materials.map( ( m, i ) => ( m.leaf ? LEAF : 0 ) | ( m.metal ? METAL : 0 ) | ( this.file.meshes.some( ( k ) => k.material === i && k.big ) ? HIGH : 0 ) | ( m.name === 'soil' ? THICK | GROUND : m.name === 'stone' || m.thick ? THICK : /\/(leaf|twig)$/.test( m.name ) ? SMALL : 0 ) | ( m.check || m.firm || /^(soil|stone|fire\/log)$/.test( m.name ) ? FIRM : 0 ) | ( m.glows || this.file.meshes.some( ( k ) => k.material === i && k.seen ) ? GLOWS_ALL_OVER : 0 ) | ( m.glows === 'carpet' ? IN_A_CARPET : 0 ) | Math.min( 255, Math.round( ( m.wide ?? 0 ) * 2000 ) ) << 8 | ( this.wearing.indexOf( m.name.split( '/' )[ 0 ] ) + 1 ) << 16 );
 
 	}
 

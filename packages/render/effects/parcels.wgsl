@@ -1,4 +1,4 @@
-// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, flight.wgsl, events.wgsl, fitted.wgsl, clouds.wgsl
+// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, curled.wgsl, worn.wgsl, shape.wgsl, flight.wgsl, events.wgsl, fitted.wgsl, clouds.wgsl
 // Where the parcels of a cloud are, and the box round all of them. A parcel flies as one grain of what is in it
 // would, and widens as it mixes with the air that it goes through.
 @group( 0 ) @binding( 1 ) var<storage, read_write> parcels: array<Parcel>;

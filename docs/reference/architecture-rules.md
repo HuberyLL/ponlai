@@ -310,7 +310,7 @@ points, files that hold only re-exports ([tools/repo/layers.json](../../tools/re
   [render/data.ts](../../packages/render/data.ts), [island/land.ts](../../packages/island/land.ts),
   [game/sim/index.ts](../../packages/game/sim/index.ts).
 
-The render pipeline has eight more. Its setup entry point
+The render pipeline has ten more. Its setup entry point
 ([render/setup.ts](../../packages/render/setup.ts)) holds the settings and the quality tiers, which
 the app's first module installs before the render pipeline's other modules read them, and the
 look's types and neutral set, which the app picks from. Its weather entry point

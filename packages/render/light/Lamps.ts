@@ -21,6 +21,8 @@ export interface Lamp {
 	/** from how many spots in it maps are drawn of what stands round it: one for a torch, that stands clear of all it lights; a dozen or more for a fire on the ground (lamps.wgsl); and how many texels across a side's map is, a power of two */
 	eyes?: number;
 	size?: number;
+	/** the way to each of its places is followed, however many eyes it has, so that what stands before a part of it takes that part of its light and no more: for what hangs in the air or lies close round a thing. (A fire among grass would shine through it) */
+	follows?: boolean;
 }
 
 /** The most places and eyes all lamps have together (lamps.wgsl), the texels across a layer of maps, the nearest that is drawn and how far off things still cast shade, metres. */
@@ -153,7 +155,7 @@ export class Lamps {
 			const o = 4 + PLACES * PLACE + i * EYE;
 			packed.set( [ ...at, thin.size ], o );
 			whole.set( [ thin.layer, thin.first ], o + 4 );
-			whole.set( [ thick.layer << 16 | thick.first, ( this.lamps[ lamp ].eyes ?? 1 ) > 1 ? 0 : 1 ], o + 6 );
+			whole.set( [ thick.layer << 16 | thick.first, ( this.lamps[ lamp ].eyes ?? 1 ) > 1 && ! this.lamps[ lamp ].follows ? 0 : 1 ], o + 6 );
 			for ( let side = 0; side < SIDES; side ++ ) {
 
 				// (a side's picture leaves a texel free all round, so that what is read beside its edge is its own)

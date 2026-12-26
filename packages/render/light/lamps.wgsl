@@ -13,6 +13,8 @@
 // Unreal Engine 5 does: Shadow Map Ray Tracing). That lets light through where small things lie close to one
 // another: what a leaf hides from the middle is not known, and a spot beside it may look past the leaf. A fire on
 // the ground, among grass and moss, therefore has many maps, and each answers for the places round it as it sees.
+// What hangs in the air and is long has a few, and the ways to its places are followed as to a torch: else a third of
+// its light would go out at once when a stem comes before one of them.
 
 /** `top`: how much of its light goes straight up or down, against what goes to a side; `light`: what it
  * brings to a card a metre off to the side, as in `Map`; `apart`: how far the next place of the same flame
@@ -21,9 +23,9 @@ struct LampPlace { at: vec3f, top: f32, light: vec3f, apart: f32, eye: u32 }
 /** Where six maps are drawn from, a square of `size` texels for each side: the first of them is the `first`
  * of its size, counted from `layer` on. They show leaves and all else that is thin; what is thick, stones and the ground,
  * has six of its own, half as wide, the layer and the first of which are `thick`: a leaf close to a flame hides what
- * lies behind it, and light would pass through a rock. `one`: 1 where it is the only one of its flame, and the way to
- * each place is followed. */
-struct LampEye { at: vec3f, size: f32, layer: u32, first: u32, thick: u32, one: u32 }
+ * lies behind it, and light would pass through a rock. `follows`: 1 where the
+ * way to each place is followed, and not only asked for from here. */
+struct LampEye { at: vec3f, size: f32, layer: u32, first: u32, thick: u32, follows: u32 }
 /** `near`: the plane that is drawn as 1; `page`: how many texels across a layer is. */
 struct Lamps { places: u32, near: f32, page: f32, all: array<LampPlace, 128>, eyes: array<LampEye, 64> }
 
@@ -113,15 +115,15 @@ fn standsBefore( own: LampEye, thick: bool, q: vec3f, v: vec3f, g: vec4f, shake:
  * to glows.wgsl alone); `spot`: chance, which spot of the lamp is asked; `shake`: chance too, which draws the maps' texels
  * soft and the stretches of a way as one.
  *
- * Where a flame has one eye, what stands near it hides other things from a spot than from the eye, a hand off at the
- * most. So the map is read where the way itself runs, stretch by stretch; and what it shows there is in the way if
- * it stands as far from the eye as that stretch. */
+ * What stands near a flame hides other things from a spot than from the eye, a hand off or, in what is long, an arm.
+ * So where a flame hangs in the air, the map is read where the way itself runs, stretch by stretch; and
+ * what it shows there is in the way if it stands as far from the eye as that stretch. */
 fn lampOpen( i: u32, p: vec3f, g: vec4f, amid: bool, spot: vec2f, shake: vec3f ) -> f32 {
 
 	let place = lamps.all[ i ];
 	let own = lamps.eyes[ place.eye ];
 	let v = p - own.at;
-	if ( own.one == 0 ) { return select( 0.0, 1.0, min( standsBefore( own, false, v, v, g, shake.xy ), standsBefore( own, true, v, v, g, shake.xy ) ) == ENDLESS ); }
+	if ( own.follows == 0 ) { return select( 0.0, 1.0, min( standsBefore( own, false, v, v, g, shake.xy ), standsBefore( own, true, v, v, g, shake.xy ) ) == ENDLESS ); }
 	let ahead = normalize( place.at - p );
 	let u = normalize( cross( select( vec3f( 0, 1, 0 ), vec3f( 1, 0, 0 ), abs( ahead.y ) > 0.99 ), ahead ) );
 	let turn = spot.y * 2 * PI;

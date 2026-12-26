@@ -1,4 +1,4 @@
-// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, flight.wgsl, events.wgsl, fitted.wgsl, clouds.wgsl
+// needs: common.wgsl, floor.wgsl, breeze.wgsl, air.wgsl, curled.wgsl, worn.wgsl, shape.wgsl, flight.wgsl, events.wgsl, fitted.wgsl, clouds.wgsl
 // How thick a cloud is in each cell of its block: the sum of its parcels, each torn by uneven air that turns with
 // it (uneven.wgsl), and thin and thick by turns as the air has drawn it out.
 @group( 0 ) @binding( 0 ) var<uniform> cloud: Cloud;

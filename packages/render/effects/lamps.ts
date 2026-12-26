@@ -100,7 +100,7 @@ function grainOf( h: Happening, r: Release, n: number, i: number, time: number, 
 /** The lamp of one event at a second, `drift`: how the wind goes there, `ground`: how high it is at a place along x and z; none when nothing in it gives light by then. */
 export function lampOf( h: Happening, time: number, drift: Vec, ground?: ( x: number, z: number ) => number ): Lamp | null {
 
-	const { size = 1, toward: up = [ 0, 1, 0 ], kind: { lets } } = h, spots: { at: Vec; much: number }[] = [], all: [ number, number, number ] = [ 0, 0, 0 ];
+	const { size = 1, toward: up = [ 0, 1, 0 ], kind: { lets = [] } } = h, spots: { at: Vec; much: number }[] = [], all: [ number, number, number ] = [ 0, 0, 0 ];
 	const add = ( gives: Vec, at: Vec, much: number ) => {
 
 		if ( much <= 0 ) return;
