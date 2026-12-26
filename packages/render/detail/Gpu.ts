@@ -158,6 +158,8 @@ export interface RenderState { vertex?: string; fragment?: string | null; buffer
 export class Kit {
 
 	readonly device: Device;
+	/** stands between what is encoded and the encoder, to time the passes; `what` is what was submitted */
+	watch: ( ( encoder: Encoder, what: string ) => Encoder ) | null = null;
 	private readonly steps = new Map<string, Step>();
 
 	constructor( device: Device ) {
@@ -237,7 +239,7 @@ export class Kit {
 	submit( label: string, encode: ( encoder: Encoder ) => void ): void {
 
 		const encoder = this.device.createCommandEncoder( { label } );
-		encode( encoder );
+		encode( this.watch?.( encoder, label ) ?? encoder );
 		this.device.queue.submit( [ encoder.finish() ] );
 
 	}

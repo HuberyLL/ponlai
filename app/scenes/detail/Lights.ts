@@ -1,16 +1,16 @@
 // The detail page's sun and sky, and the pictures of what stands before each: the detail system is asked for those too.
 //
-// The sun has squares round the eye, each twice as wide as the last, so that near and far its picture's pixels are about
-// as wide as the eye's. The sky is 32 ways, each with one square for all there is, and where that is much, one more round the
-// eye. A caster may be as coarse as half a pixel of the square it is drawn in, however far it is from the eye: it is its shade
-// that is seen, and that lies near. The sky's pictures are coarse, a pixel as wide as a moss is high, so what is drawn in them is
-// much finer than that, and moss shades itself by its real blades; but round the eye not much finer than it would be seen
-// from there, since a part of the sky is wide, and what stands far off before it has no sharp shade. They are of what stands
-// there at rest, in any wind, and are asked by where a place rests. The sun's squares hold only what the eye will ask of
-// them (wanted.wgsl).
+// The sun has squares round the eye, each twice as wide as the last, so that near and far its picture's pixels are about as
+// wide as the eye's. The sky is 32 ways, each with one square for all there is, and where that is much, one more round the
+// eye. A caster may be as coarse as a pixel of the square it is drawn in, as what is seen may be a pixel of the eye's off,
+// however far it is from the eye: it is its shade that is seen, and that lies near. The sky's pictures are coarse, a pixel
+// as wide as a moss is high, so what is drawn in them is much finer than that, and moss shades itself by its real blades;
+// but round the eye not much finer than it would be seen from there, since a part of the sky is wide, and what stands far
+// off before it has no sharp shade. They are of what stands there at rest, in any wind, and are asked by where a place
+// rests. The sun's squares hold only what the eye will ask of them (wanted.wgsl).
 import scene from './scene.wgsl?raw';
 import wanted from './wanted.wgsl?raw';
-import { BUFFER, Depths, TEXTURE, type Detail, type GpuBuffer, type GpuTexture, type GpuView, type Hiding, type Kit, type Picks, type Seen, type Standing } from '../../../packages/render/detail/index.ts';
+import { BUFFER, COUNTS, Depths, TEXTURE, type Detail, type GpuBuffer, type GpuTexture, type GpuView, type Hiding, type Kit, type Picks, type Seen, type Standing } from '../../../packages/render/detail/index.ts';
 
 export type Vec = [ number, number, number ];
 export const add = ( a: Vec, b: Vec, k = 1 ): Vec => [ a[ 0 ] + b[ 0 ] * k, a[ 1 ] + b[ 1 ] * k, a[ 2 ] + b[ 2 ] * k ];
@@ -59,7 +59,9 @@ export class Lights {
 	private readonly tally: GpuBuffer;
 	private readonly wanted: GpuBuffer;
 	private readonly looks = new Map<string, GpuBuffer>();
-	private readonly depths = new Map<number, { by: Depths; hiding: Hiding | null }>();
+	/** of the sun's squares, and what each showed last */
+	private readonly depths: Depths;
+	private readonly showed: ( Hiding | null )[] = Array( SUN_SQUARES ).fill( null );
 	private drawnSun = '';
 	/** from where it was asked last, and which way that looked */
 	private last: { eye: Vec; toward: Vec } | null = null;
@@ -72,6 +74,7 @@ export class Lights {
 		this.skyMaps = kit.texture( 'sky maps', 'depth32float', [ SKY_SIDE, SKY_SIDE, SKIES * 2 ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 		this.tally = kit.buffer( 'light tally', ( SKIES * 2 + SUN_SQUARES ) * 8 );
 		this.wanted = kit.buffer( 'wanted', TILES * TILES * SUN_SQUARES * 4 );
+		this.depths = new Depths( kit, SUN_SIDE, SUN_SIDE, SUN_SQUARES, { wanted: this.wanted, tiles: TILES, pixels: SUN_SIDE / TILES } );
 		// the sky's ways lie evenly all round, those from below bring what the ground turns back
 		const ways = Array.from( { length: SKIES }, ( _, i ) => {
 
@@ -102,13 +105,13 @@ export class Lights {
 		if ( this.drawnSky[ 1 ] !== kind ) {
 
 			this.numbers.fill( 0, 0, SKIES * 8 );
-			for ( let k = 0; k < SKIES; k ++ ) this.draw( lit, this.squareOf( k, k * 2 + 1, middle, ball[ 3 ], SKY_SIDE ), this.skyMaps, SKY_SIDE );
+			for ( let k = 0; k < SKIES; k ++ ) this.draw( lit, [ this.squareOf( k, k * 2 + 1, middle, ball[ 3 ], SKY_SIDE ) ], this.skyMaps, SKY_SIDE );
 			this.drawnSky[ 0 ] = '';
 
 		}
 		// (those round the eye stay until it has gone some way)
 		const eye = lit.eye.map( ( v ) => Math.round( v * 4 / AROUND ) * AROUND / 4 ) as Vec, here = `${ kind } ${ eye.join( ' ' ) } ${ lit.focal } ${ limit }`;
-		if ( ball[ 3 ] > AROUND * 1.25 && this.drawnSky[ 0 ] !== here ) for ( let k = 0; k < SKIES; k ++ ) this.draw( { ...lit, eye }, this.squareOf( k, k * 2, eye, AROUND, SKY_SIDE ), this.skyMaps, SKY_SIDE );
+		if ( ball[ 3 ] > AROUND * 1.25 && this.drawnSky[ 0 ] !== here ) for ( let k = 0; k < SKIES; k ++ ) this.draw( { ...lit, eye }, [ this.squareOf( k, k * 2, eye, AROUND, SKY_SIDE ) ], this.skyMaps, SKY_SIDE );
 		this.drawnSky[ 1 ] = kind;
 		this.drawnSky[ 0 ] = here;
 		this.kit.device.queue.writeBuffer( this.squares, 0, this.numbers );
@@ -143,9 +146,10 @@ export class Lights {
 
 			} );
 			// (what the last pictures show is of use only where the eye asks for about the same again)
-			if ( ! this.last || Math.hypot( ...add( eye, this.last.eye, - 1 ) ) > near / 2 || dot( lit.toward, this.last.toward ) < 0.94 ) for ( const d of this.depths.values() ) d.hiding = null;
+			if ( ! this.last || Math.hypot( ...add( eye, this.last.eye, - 1 ) ) > near / 2 || dot( lit.toward, this.last.toward ) < 0.94 ) this.showed.fill( null );
 			this.last = { eye, toward: lit.toward };
-			for ( const square of squares ) this.draw( lit, square, this.sunMaps, SUN_SIDE );
+			// (all at once, but the finest, which would not fit)
+			for ( const some of limit === 0 ? squares.map( ( q ) => [ q ] ) : [ squares ] ) this.draw( lit, some, this.sunMaps, SUN_SIDE );
 			this.drawnSun = sun;
 
 		}
@@ -172,55 +176,67 @@ export class Lights {
 
 	}
 
-	private draw( lit: Lit, { way: k, at, a, b, half }: Square, map: GpuTexture, side: number ): void {
+	/** Takes the pictures of some squares of one light, which are walked together; the sun's lie one after the other. */
+	private draw( lit: Lit, squares: readonly Square[], map: GpuTexture, side: number ): void {
 
-		const { detail, picks, standing, ball, eye, focal, limit, through } = lit, { kit } = this, { to, across, up } = this.to[ k ], middle: Vec = [ ball[ 0 ], ball[ 1 ], ball[ 2 ] ], reach = ball[ 3 ], texel = 2 * half / side;
-		const matrix = fromRows( [ [ ...across.map( ( v ) => v / half ), - a / half ], [ ...up.map( ( v ) => v / half ), - b / half ], [ ...to.map( ( v ) => v / 2 / reach ), 0.5 - dot( to, middle ) / 2 / reach ], [ 0, 0, 0, 1 ] ] );
-		const planes = [ [ ...across, half - a ], [ ...across.map( ( v ) => - v ), half + a ], [ ...up, half - b ], [ ...up.map( ( v ) => - v ), half + b ], [ 0, 0, 0, 1 ], [ 0, 0, 0, 1 ] ].flat();
-		const isSun = k === SKIES, near = ! isSun && at % 2 === 0, seen: Seen = { planes, eye, focal, limit: near ? limit / 2 : 0, flat: limit === 0 ? 0 : texel * ( near || ( ! isSun && texel < 0.5 ) ? 0.1 : 0.5 ) };
-		const layer = isSun ? at - SKIES * 2 : at, view: GpuView = map.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } );
-		const looks = [ 1, 2 ].map( ( go ) => {
+		const { detail, picks, standing, ball, eye, focal, limit, through } = lit, { kit, depths, showed } = this, isSun = squares[ 0 ].way === SKIES, middle: Vec = [ ball[ 0 ], ball[ 1 ], ball[ 2 ] ], reach = ball[ 3 ];
+		const hides = isSun && ! through, layerOf = ( at: number ) => isSun ? at - SKIES * 2 : at, first = layerOf( squares[ 0 ].at );
+		const shown = squares.map( ( { way, at, a, b, half } ) => {
 
-			const name = `${ isSun ? 'sun' : 'sky' } ${ go }`;
+			const { to, across, up } = this.to[ way ], texel = 2 * half / side, layer = layerOf( at ), deep = 0.5 / reach;
+			const matrix = fromRows( [ [ ...across.map( ( v ) => v / half ), - a / half ], [ ...up.map( ( v ) => v / half ), - b / half ], [ ...to.map( ( v ) => v * deep ), 0.5 - dot( to, middle ) * deep ], [ 0, 0, 0, 1 ] ] );
+			const planes = [ [ ...across, half - a ], [ ...across.map( ( v ) => - v ), half + a ], [ ...up, half - b ], [ ...up.map( ( v ) => - v ), half + b ], [ 0, 0, 0, 1 ], [ 0, 0, 0, 1 ] ].flat(), near = ! isSun && at % 2 === 0;
+			const seen: Seen = { planes, eye, focal, limit: near ? limit / 2 : 0, flat: limit === 0 ? 0 : texel * ( isSun ? 1 : near || texel < 0.5 ? 0.1 : 0.5 ) };
+			const now: Hiding = { by: depths, layer, matrix, wide: [ 1 / half, 1 / half ], deep };
+			return { at, layer, to, matrix, seen, now, view: map.createView( { dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 } ) };
+
+		} );
+		const looks = ( [ 1, 2 ] as const ).map( ( go ) => shown.map( ( { layer, matrix, to }, v ) => {
+
+			const name = isSun ? `sun ${ layer } ${ go }` : `sky ${ go }`;
 			if ( ! this.looks.has( name ) ) this.looks.set( name, kit.buffer( name, 96, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
 			const buffer = this.looks.get( name )!;
 			kit.device.queue.writeBuffer( buffer, 0, Float32Array.of( ...matrix, ...to, 0 ) );
-			kit.device.queue.writeBuffer( buffer, 80, Uint32Array.of( go === 2 ? picks.room.picks : 0, 0, 0, 0 ) );
+			kit.device.queue.writeBuffer( buffer, 80, Uint32Array.of( ...picks.begins( go, v, shown.length ), 0, 0 ) );
 			return buffer;
 
-		} );
-		if ( isSun && ! this.depths.has( layer ) ) this.depths.set( layer, { by: new Depths( kit, side, side, { wanted: this.wanted, begins: layer * TILES * TILES, tiles: TILES, pixels: side / TILES } ), hiding: null } );
-		const kept = isSun && ! through ? this.depths.get( layer )! : null, now: Hiding | null = kept && { by: kept.by, matrix, wide: [ 1 / half, 1 / half ], deep: 0.5 / reach };
-		kit.submit( 'light', ( encoder ) => {
+		} ) );
+		kit.submit( isSun ? 'sun' : 'sky', ( encoder ) => {
 
-			const draw = ( go: 1 | 2 ) => {
+			const cleared = ( view: GpuView, load: 'clear' | 'load' ) => encoder.beginRenderPass( { colorAttachments: [], depthStencilAttachment: { view, depthClearValue: 0, depthLoadOp: load, depthStoreOp: 'store' } } );
+			const draw = ( go: 1 | 2 ) => shown.forEach( ( { view }, v ) => {
 
-				const pass = encoder.beginRenderPass( { colorAttachments: [], depthStencilAttachment: { view, depthClearValue: 0, depthLoadOp: go === 1 ? 'clear' : 'load', depthStoreOp: 'store' } } );
-				detail.draw( pass, picks, looks[ go - 1 ], false, go );
+				const pass = cleared( view, go === 1 ? 'clear' : 'load' );
+				detail.draw( pass, picks, looks[ go - 1 ][ v ], false, go, v );
 				pass.end();
 
-			};
-			if ( kept && now && ! kept.hiding ) {
+			} );
+			if ( hides && shown.some( ( { layer } ) => ! showed[ layer ] ) ) {
 
 				// (no last picture to go by, but who asks is known)
-				encoder.beginRenderPass( { colorAttachments: [], depthStencilAttachment: { view, depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } ).end();
-				kept.by.take( encoder, { texture: map, view } );
-				kept.hiding = now;
+				for ( const { view } of shown ) cleared( view, 'clear' ).end();
+				depths.take( encoder, map, first, shown.length );
+				for ( const { layer, now } of shown ) showed[ layer ] = now;
 
 			}
-			detail.pick( encoder, picks, standing, seen, kept ? 1 : 0, kept?.hiding ?? undefined );
+			detail.pick( encoder, picks, standing, shown.map( ( { seen, layer } ) => hides ? { ...seen, behind: showed[ layer ]! } : seen ), hides ? 1 : 0 );
 			draw( 1 );
-			if ( kept && now ) {
+			if ( hides ) {
 
-				kept.by.take( encoder, { texture: map, view } );
-				detail.pick( encoder, picks, standing, seen, 2, now );
+				depths.take( encoder, map, first, shown.length );
+				detail.pick( encoder, picks, standing, shown.map( ( { seen, now } ) => ( { ...seen, behind: now } ) ), 2 );
 				draw( 2 );
-				kept.by.take( encoder, { texture: map, view } );
-				kept.hiding = now;
+				depths.take( encoder, map, first, shown.length );
+				for ( const { layer, now } of shown ) showed[ layer ] = now;
 
 			}
 			// (how many triangles, and which list was too short)
-			encoder.copyBufferToBuffer( picks.counts, 16, this.tally, at * 8, 8 );
+			shown.forEach( ( { at }, v ) => {
+
+				encoder.copyBufferToBuffer( picks.counts, COUNTS.triangles + v * 4, this.tally, at * 8, 4 );
+				encoder.copyBufferToBuffer( picks.counts, COUNTS.full, this.tally, at * 8 + 4, 4 );
+
+			} );
 
 		} );
 

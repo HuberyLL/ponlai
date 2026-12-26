@@ -5,6 +5,7 @@
 import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Depths, Detail, Kit, Picks, TEXTURE, gpuDevice, idTarget, type Device, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Motion, type Room, type Seen, type Standing } from '../../../packages/render/detail/index.ts';
 import type { Packed } from '../../../packages/render/detail/data.ts';
+import { Clock } from './Clock.ts';
 import { Lights, type Lit, SUNLIGHT, SUNWARD, add, cross, dot, fromRows, unit, type Vec } from './Lights.ts';
 import ask from '../../../packages/render/detail/ask.wgsl?raw';
 import format from '../../../packages/render/detail/format.wgsl?raw';
@@ -41,11 +42,9 @@ export interface Job {
 	tell?: boolean;
 	/** nothing is kept */
 	idle?: boolean;
-	/** how long the steps of a frame take, each measured over so many frames, once the picture is taken */
+	/** how long each kind of pass takes, in so many frames that take all anew, once the picture is taken */
 	clock?: number;
 }
-/** What of a frame is done, for the clock: each holds those before it. */
-const STEPS = [ 'nothing', 'pick', 'draw', 'eye', 'sun', 'all' ];
 interface Surface { kind: string; ages?: Vec[]; through?: Vec; share?: number; gloss?: number; matt?: number; shine?: number; pale?: number; relief: number; mottle?: number; vein?: Vec; clear?: number; grain?: number; /** which of the pictures is its own; by default they lie as the materials do */ sheet?: number }
 interface ThingFile { name: string; node: number; ball: [ number, number, number, number ]; finest: number; height: number; /** how high the even ground round it lies */ level?: number; materials: { name: string; sheet: boolean; surface: Surface }[]; sheets: number; side: number }
 
@@ -131,14 +130,15 @@ export async function startDetail( address: string ): Promise<void> {
 
 	}
 
+	let timer: Clock | null = null;
 	const lights = new Lights( kit ), weave = kit.sampler( 'weave', true, 'repeat', 'repeat', 8 );
 
 	const looks = new Map<string, GpuBuffer>();
-	const look = ( name: string, matrix: number[], eye: number[], begins = 0 ): GpuBuffer => {
+	const look = ( name: string, matrix: number[], eye: number[], begins: readonly number[] ): GpuBuffer => {
 
 		if ( ! looks.has( name ) ) looks.set( name, kit.buffer( name, 96, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
 		device.queue.writeBuffer( looks.get( name )!, 0, Float32Array.of( ...matrix, ...eye ) );
-		device.queue.writeBuffer( looks.get( name )!, 80, Uint32Array.of( begins, 0, 0, 0 ) );
+		device.queue.writeBuffer( looks.get( name )!, 80, Uint32Array.of( ...begins, 0, 0 ) );
 		return looks.get( name )!;
 
 	};
@@ -188,10 +188,9 @@ export async function startDetail( address: string ): Promise<void> {
 		blow( { strength: 0, time: 0 } );
 		lights.takeSky( lit, stands );
 		blow( blows );
-		/** One picture. `upTo` leaves out what comes after that step, `again` takes the sun's squares anew. */
-		const frame = ( turn: number, upTo = 'all', again = '' ) => {
+		/** One picture. `again` takes the sun's squares anew. */
+		const frame = ( turn: number, again = '' ) => {
 
-			const does = ( step: string ) => STEPS.indexOf( upTo ) >= STEPS.indexOf( step );
 			// (evenly over the pixel: Roberts, The Unreasonable Effectiveness of Quasirandom Sequences, 2018)
 			const jx = ( 0.5 + ( turn + 1 ) * 0.7548776662 ) % 1 - 0.5, jy = ( 0.5 + ( turn + 1 ) * 0.5698402910 ) % 1 - 0.5;
 			const clip = fromRows( [
@@ -202,7 +201,7 @@ export async function startDetail( address: string ): Promise<void> {
 			const stepX = right.map( ( v ) => v * 2 * wide / width ) as Vec, stepY = up.map( ( v ) => - v * 2 * half / height ) as Vec;
 			const corner = add( add( add( add( toward, right, - wide ), up, half ), stepX, jx ), stepY, jy );
 			device.queue.writeBuffer( scene, 0, Float32Array.of( ...clip, ...job.eye, turn, ...corner, 0, ...stepX, near, ...stepY, 0, ...SUNWARD, 0, ...SUNLIGHT, file.level ?? 0, ...ball, width, height, turn, turns ) );
-			const shown: Hiding = { by, matrix: clip, wide: [ 1 / wide, 1 / half ] }, first = look( 'eye', clip, [ ...job.eye, 1 ] ), second = look( 'eye again', clip, [ ...job.eye, 1 ], side.view.room.picks );
+			const shown: Hiding = { by, matrix: clip, wide: [ 1 / wide, 1 / half ] }, first = look( 'eye', clip, [ ...job.eye, 1 ], side.view.begins( 1 ) ), second = look( 'eye again', clip, [ ...job.eye, 1 ], side.view.begins( 2 ) );
 			const drawing = ( encoder: Encoder, go: 1 | 2 ) => {
 
 				const load = go === 1 ? 'clear' : 'load';
@@ -211,16 +210,16 @@ export async function startDetail( address: string ): Promise<void> {
 				pass.end();
 
 			};
-			if ( does( 'pick' ) ) kit.submit( 'turn', ( encoder ) => {
+			kit.submit( 'eye', ( encoder ) => {
 
 				// (the first picture of all has nothing to go by: it takes everything in view at once)
-				if ( job.through ) detail.pick( encoder, side.view, standing, seen );
-				else detail.pick( encoder, side.view, standing, seen, 1, side.hiding ?? undefined );
-				if ( does( 'draw' ) ) drawing( encoder, 1 );
-				if ( ! job.through && does( 'eye' ) ) {
+				if ( job.through || ! side.hiding ) detail.pick( encoder, side.view, standing, [ seen ], 0 );
+				else detail.pick( encoder, side.view, standing, [ { ...seen, behind: side.hiding } ], 1 );
+				drawing( encoder, 1 );
+				if ( ! job.through ) {
 
 					by.take( encoder, depth );
-					detail.pick( encoder, side.view, standing, seen, 2, shown );
+					detail.pick( encoder, side.view, standing, [ { ...seen, behind: shown } ], 2 );
 					drawing( encoder, 2 );
 					by.take( encoder, depth );
 
@@ -229,8 +228,8 @@ export async function startDetail( address: string ): Promise<void> {
 
 			} );
 			// (what the light needs is what the eye asks for, so the eye goes first)
-			if ( ( turn === 0 || again ) && does( 'sun' ) ) lights.take( lit, `${ stands } ${ blows.strength } ${ blows.strength && blows.time }${ again }` );
-			if ( does( 'all' ) ) kit.submit( 'shade', ( encoder ) => {
+			if ( turn === 0 || again ) lights.take( lit, `${ stands } ${ blows.strength } ${ blows.strength && blows.time }${ again }` );
+			kit.submit( 'shade', ( encoder ) => {
 
 				const compute = encoder.beginComputePass( { label: 'shade' } );
 				shading.run( compute, { scene, blocks: detail.blocks, places: side.view.places, picks: side.view.picks, corners: detail.corners, triangles: detail.triangles, light, ids, sunMaps: lights.sunMaps, skyMaps: lights.skyMaps, sheets, weave, skins, wind, ways: lights.ways, squares: lights.squares }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
@@ -248,18 +247,6 @@ export async function startDetail( address: string ): Promise<void> {
 		}
 		const picked = await side.view.count(), suns = await lights.count();
 		await side.lights.count();
-		const clock: Record<string, number[]> = {};
-		if ( job.clock ) for ( let round = 0; round < 6; round ++ ) for ( const upTo of round % 2 ? [ ...STEPS ].reverse() : STEPS ) {
-
-			// (one frame first, so that each begins with the pictures its own kind leaves)
-			frame( 0, 'eye' );
-			await device.queue.onSubmittedWorkDone();
-			const begun = now();
-			for ( let k = 0; k < job.clock; k ++ ) frame( 0, upTo, ` ${ round } ${ upTo } ${ k }` );
-			await device.queue.onSubmittedWorkDone();
-			( clock[ upTo ] ??= [] ).push( ( now() - begun ) / job.clock );
-
-		}
 		let data: ArrayBuffer;
 		if ( job.raw ) {
 
@@ -283,11 +270,11 @@ export async function startDetail( address: string ): Promise<void> {
 			copy.destroy();
 			seenOf = { pixels: all.length, triangles: once.size };
 			// (by what they are: triangles drawn, those of blocks of which something is seen, those seen, those of the finest)
-			const shownPicks = new Set( Array.from( once, ( id ) => id >>> 7 ) ), room = side.view.room.picks, lists = new Uint32Array( await kit.read( side.view.picks ) ), many = await Promise.all( side.view.args.map( async ( b ) => new Uint32Array( await kit.read( b ) )[ 5 ] ) );
+			const shownPicks = new Set( Array.from( once, ( id ) => id >>> 7 ) ), room = side.view.room.picks, lists = new Uint32Array( await kit.read( side.view.picks ) ), many = await Promise.all( side.view.args.map( async ( b ) => new Uint32Array( await kit.read( b ) ) ) );
 			const blockU = new Uint32Array( detail.packed.blocks ), blockF = new Float32Array( detail.packed.blocks );
-			for ( const go of [ 0, 1 ] ) for ( let k = 0; k < many[ go ]; k ++ ) {
+			for ( const go of [ 0, 1 ] ) for ( const full of [ 0, 1 ] ) for ( let k = 0; k < many[ go ][ 5 + 4 * full ]; k ++ ) {
 
-				const at = go * room + k, o = lists[ at * 2 + 1 ] * 16, n = blockU[ o + 11 ] & 0xffff, name = file.materials[ detail.packed.triangles[ blockU[ o + 10 ] ] >>> 24 ].name;
+				const at = go * room + ( full ? room - 1 - k : k ), o = lists[ at * 2 + 1 ] * 16, n = blockU[ o + 11 ] & 0xffff, name = file.materials[ detail.packed.triangles[ blockU[ o + 10 ] ] >>> 24 ].name;
 				[ n, shownPicks.has( at ) ? n : 0, blockF[ o + 8 ] === 0 ? n : 0 ].forEach( ( v, i ) => seenOf![ `${ name } ${ [ 'drawn', 'in seen blocks', 'finest' ][ i ] }` ] = ( seenOf![ `${ name } ${ [ 'drawn', 'in seen blocks', 'finest' ][ i ] }` ] ?? 0 ) + v );
 
 			}
@@ -297,6 +284,14 @@ export async function startDetail( address: string ): Promise<void> {
 
 			const answer = await fetch( `${ address }out/${ job.name }`, { method: 'PUT', body: data } );
 			if ( ! answer.ok ) throw new Error( `detail: ${ job.name } was not kept` );
+
+		}
+		// (after all else: its frames take the picture's place)
+		const clock: Record<string, number[]> = {};
+		for ( let k = 0; k < ( job.clock ?? 0 ); k ++ ) {
+
+			timer ??= new Clock( kit );
+			for ( const [ what, ms ] of Object.entries( await timer.time( () => frame( 0, ` ${ k }` ) ) ) ) ( clock[ what ] ??= [] ).push( ms );
 
 		}
 		if ( errors.length > 0 ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );

@@ -47,7 +47,7 @@ fn skyLight( to: vec3f ) -> vec3f {
 
 }
 
-/** What a place gets of a light far away, by the picture taken from there. `moved`: how far the surface that is seen may be from where it is, metres; the one that casts may be half a pixel of its picture off: nothing shades itself for either. */
+/** What a place gets of a light far away, by the picture taken from there. `moved`: how far the surface that is seen may be from where it is, metres; the one that casts may be a pixel of its picture off: nothing shades itself for either. */
 fn reaches( place: vec3f, n: vec3f, k: u32, chance: vec2f, moved: f32 ) -> f32 {
 
 	let w = ways[ k ];

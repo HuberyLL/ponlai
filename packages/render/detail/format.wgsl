@@ -38,6 +38,8 @@ struct Pick { place: u32, block: u32 }
 
 const CORNER_WORDS = 6u;
 const MOST_TRIANGLES = 128u;
+/** Blocks with no more triangles than this are drawn apart, since a draw takes as long for a triangle that is not there. Many have 85: as many as have three corners each of their own (Build.ts `CORNERS`). */
+const FEW_TRIANGLES = 88u;
 
 fn sizeOf( p: Place ) -> f32 { return length( vec3f( p.a.x, p.b.x, p.c.x ) ); }
 fn stands( p: Place, at: vec3f ) -> vec3f { let q = vec4f( at, 1 ); return vec3f( dot( p.a, q ), dot( p.b, q ), dot( p.c, q ) ); }
