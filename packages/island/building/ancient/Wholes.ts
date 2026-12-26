@@ -45,7 +45,7 @@ export const ANCIENT_WHOLES = {
 	paintedplatform: { list: 'plastered', plan: () => panelPlatform( { base: [ 20, 17 ], tiers: 3, slope: [ 0.74, 0.44 ], panel: [ 1.86, 0.24, 0.32, 0.22 ], out: 1.5, stair: { wide: 5, cheek: 0.95, out: 2.4, rise: 0.29 }, tiersOf: [ 'cat tier', 'snake tier' ] } ) },
 	// Machu Picchu: houses with niches on their terraces, about 1450.
 	nichehouse: { list: 'mountain', plan: () => terraceVillage( { hill: { wide: 36, steps: 5, high: 2.6, deep: 9 }, houses: [ [ { ...COTTAGE, wide: 10, open: true, hips: true, niches: [ 5, 0.52, 0.42, 0.76, 1.3 ] }, - 9.4, 2 ], [ { ...COTTAGE, wide: 11.6, niches: [ 6, 0.52, 0.42, 0.76, 1.3 ] }, 5.6, 3 ], [ { ...COTTAGE, wide: 10.4, high: 3.4, open: true, roofed: false, niches: [ 5, 0.52, 0.42, 0.76, 1.3 ] }, 9.6, 1 ] ] } ) },
-	// Sacsayhuaman: the three walls over Cuzco, about 1450. Up to 6 m high, their largest stone 8.5 m, twenty-two teeth; four of these.
+	// Sacsayhuaman: the three walls over Cuzco, about 1450. Up to 6 m high, their largest stone 8.5 m, twenty-two teeth; three of these.
 	zigzag: { list: 'giant', plan: () => zigzag( { teeth: [ 3, 15, 6.8 ], walls: [ [ 5.6, 0 ], [ 4.9, 9.4 ], [ 4.1, 8.4 ] ], lean: 0.12 } ) },
 	// Q'eswachaka: the bridge of grass that is braided anew each year. 28 m long, 1.2 wide.
 	ropebridge: { list: 'grass', plan: () => ropeBridge( { span: 28, sag: 2.4, wide: 1.2, cables: [ 4, 0.17 ], hands: [ 1.12, 0.1 ], head: [ 1.7, 4, 2.4 ], high: 6 } ) },
@@ -63,23 +63,23 @@ const RUIN: Decay = { worn: 0.6, fallen: 0.6 };
 export const ANCIENT_WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof ANCIENT>>> = {
 	gatetowers: ( build, numbers, seed ) => whole( build, numbers, seed, 'pylon', 9 ),
 	/** the hall of columns from its floor, along its middle */
-	columnfloor: ( build, numbers, seed ) => whole( build, numbers, seed, 'columnhall', 7 ),
+	columnfloor: ( build, numbers, seed ) => whole( build, numbers, seed, 'columnhall', 5 ),
 	pillarterraces: ( build, numbers, seed ) => whole( build, numbers, seed, 'terraces', 9 ),
 	/** the foot and one side of the great pyramid in its coat, and without it */
 	casingfoot: ( build, numbers, seed ) => whole( build, numbers, seed, 'casedpyramid', 7, { near: ( [ x, y, z ] ) => y < 14 && x > 78 && z > 78 } ),
 	templehill: ( build, numbers, seed ) => whole( build, numbers, seed, 'templehill', 9 ),
 	pyramidruin: ( build, numbers, seed ) => whole( build, numbers, seed, 'queenpyramid', 9, { age: 0.6, decay: RUIN } ),
 	/** where a tower of the blue gate meets the wall of the street before it */
-	gatecorner: ( build, numbers, seed ) => whole( build, numbers, seed, 'bluegate', 4, { near: ( [ x ] ) => x < 3.4 } ),
+	gatecorner: ( build, numbers, seed ) => whole( build, numbers, seed, 'bluegate', 1.2, { near: ( [ x ] ) => x < 8 } ),
 	reedhall: ( build, numbers, seed ) => whole( build, numbers, seed, 'reedhouse', 4 ),
 	steeptemple: ( build, numbers, seed ) => whole( build, numbers, seed, 'steeptemple', 9 ),
 	steeptempleruin: ( build, numbers, seed ) => whole( build, numbers, seed, 'steeptemple', 9, { age: 0.6, decay: RUIN } ),
-	fourstairs: ( build, numbers, seed ) => whole( build, numbers, seed, 'fourstairs', 10 ),
+	fourstairs: ( build, numbers, seed ) => whole( build, numbers, seed, 'fourstairs', 11 ),
 	/** two doors of the long house with the mosaic over them */
-	mosaicpiece: ( build, numbers, seed ) => whole( build, numbers, seed, 'mosaicfront', 5, { near: ( [ x, y, z ] ) => Math.abs( x ) < 9 && y > 5 && z > - 3 } ),
+	mosaicpiece: ( build, numbers, seed ) => whole( build, numbers, seed, 'mosaicfront', 5, { near: ( [ x, y ] ) => x > - 18 && x < 13 && y > 5.4 } ),
 	paintedtiers: ( build, numbers, seed ) => whole( build, numbers, seed, 'paintedplatform', 5 ),
 	terracehouses: ( build, numbers, seed ) => whole( build, numbers, seed, 'nichehouse', 7 ),
 	/** one tooth of the giant walls and what stands behind it */
-	giantwall: ( build, numbers, seed ) => whole( build, numbers, seed, 'zigzag', 5, { near: ( [ x, , z ] ) => x > - 13 && x < 12 && z > - 13 } ),
+	giantwall: ( build, numbers, seed ) => whole( build, numbers, seed, 'zigzag', 5, { near: ( [ x, , z ] ) => x > - 13 && x < 20 && z > - 13 } ),
 	grassbridge: ( build, numbers, seed ) => whole( build, numbers, seed, 'ropebridge', 5 ),
 };

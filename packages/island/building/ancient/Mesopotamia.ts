@@ -73,8 +73,8 @@ export function blueGate( { wide, high, deep, tower: [ broad, out, higher ], arc
 		beasts( x0 + 0.5, x1 - 0.5, out, Math.max( 1, Math.floor( broad / ( 1.25 * bw ) ) ), ( r ) => `${ turns( r ) } ${ e < 0 ? 'right' : 'left' }` );
 
 	}
-	// (its ends go in behind the towers)
-	box( - inner - 0.8, inner + 0.8, - deep, 0, high, 'glazed', 1.6, [ { at: inner, wide: open, foot: 0, head: tall - open / 2, rise: open / 2, arch: 'arc' } ], [ 0, 2 ] );
+	// (its ends go in behind the towers; its two faces meet in the middle, so that the way through has a side all along)
+	box( - inner - 0.8, inner + 0.8, - deep, 0, high, 'glazed', deep / 2, [ { at: inner, wide: open, foot: 0, head: tall - open / 2, rise: open / 2, arch: 'arc' } ], [ 0, 2 ] );
 	// (round the arch the flowers go in single stones, and where it springs they turn outward and run to the towers)
 	const R = open / 2 + 0.04 + bh1 / 2, spring = tall - open / 2, stones = Math.round( Math.PI * R / ( 1.5 * bh1 ) ), each = Math.PI * R / stones;
 	for ( let k = 0; k < stones; k ++ ) { const a = Math.PI * ( 1 - ( k + 0.5 ) / stones ), c = Math.cos( a ), s = Math.sin( a ); panels.push( { of: 'arch flowers', at: [ R * c, spring + R * s, 0 ], along: [ s, - c, 0 ], out: [ 0, 0, 1 ], area: oblongArea( - each / 2, each / 2, - bh1 / 2, bh1 / 2 ) } ); }

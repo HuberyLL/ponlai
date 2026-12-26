@@ -23,20 +23,17 @@ export const TEMPLE_WALL: Picture = { size: [ 7.2, 7.8 ], relief: { as: 'sunk', 
 export const TEMPLE_ROWS: Picture = { size: [ 4.8, 3.9 ], relief: SUNK, step: 0.008, joints: [ 0.65, 1.2 ], rows: [ { high: 0.5, of: bearers, size: 0.84, apart: 0.14, foot: 0.04, signs: 0.12 }, { high: 0.5, of: [ king, bearers[ 0 ], bird(), bearers[ 1 ], bull() ], size: 0.8, apart: 0.14, foot: 0.04, signs: 0.12 } ] };
 /** along a beam: signs between two lines */
 export const BEAM_SIGNS: Picture = { size: [ 2.4, 1.3 ], signs: 0.42, relief: { as: 'sunk', deep: 0.018 }, step: 0.006 };
-const TALL_BAND: Picture = { size: [ 0.42, 4.2 ], signs: 0.36, relief: { as: 'sunk', deep: 0.012 }, step: 0.004 };
-/** down the middle of a needle, drawn on a slab: the needle itself is one stone */
-export const NEEDLE_SIGNS = TALL_BAND;
 /** a disc with wings over a door */
 export const WINGED = ( look: Look ): Carved => tablet( look, { size: [ 5.2, 1.1 ], rows: [ { high: 1, of: [ wings( 4.6 ) ], size: 0.92, apart: 0.02 } ], relief: { as: 'raised', deep: 0.06 }, colours: NILE_COLOURS, step: 0.006 }, 0.12 );
 
 // ---- between the rivers
-const first = ( all: readonly Colour[] ): Colour => all[ 0 ], GLAZES: Palette = [ first( LAPIS ), first( YELLOW ), first( WHITE ), [ 0.02, 0.022, 0.03 ], [ 0.62, 0.36, 0.06 ], first( TURQUOISE ) ], glazed: Look = { ...GLAZED, skin: { ...GLAZED.skin, differ: 0.06 }, fine: 0.005 };
+const first = ( all: readonly Colour[] ): Colour => all[ 0 ], GLAZES: Palette = [ first( LAPIS ), first( YELLOW ), first( WHITE ), [ 0.02, 0.022, 0.03 ], [ 0.62, 0.36, 0.06 ], first( TURQUOISE ) ], glazed: Look = { ...GLAZED, skin: { ...GLAZED.skin, beds: [ [ 0.42, 0.29, 0.18 ], [ 0.38, 0.25, 0.15 ] ] }, fresh: { colour: [ 0.45, 0.31, 0.2 ], share: 0.4 }, fine: 0.005 }, FIRED = { rough: 0.16, gone: 0.05 };
 const RELIEF = { as: 'raised', deep: 0.007 } as const, checks: Figure[] = [ square( 'warm' ), square( 'dark' ), square( 'light' ), square( 'dark' ) ], edge = ( high: number ): PictureRow => ( { high, of: [ plainBand( 'cool', 4 ) ], size: 0.8, apart: 0 } ), check = ( high: number ): PictureRow => ( { high, of: checks, size: 0.9, apart: 0.02 } );
-const flowers = ( long: number, petals = 12 ): Picture => ( { size: [ long, 0.62 ], relief: RELIEF, colours: GLAZES, step: 0.003, joints: [ 0.0886, 0.31 ], rows: [ edge( 0.1 ), check( 0.17 ), { high: 0.5, of: [ rosette( petals ) ], size: 0.74, apart: 0.5 }, check( 0.17 ), edge( 0.1 ) ] } );
-const strip: Picture = { size: [ 0.84, 0.26 ], relief: RELIEF, colours: GLAZES, step: 0.003, rows: [ edge( 0.22 ), check( 0.5 ), edge( 0.22 ) ] };
+const flowers = ( long: number, petals = 12 ): Picture => ( { size: [ long, 0.62 ], relief: RELIEF, colours: GLAZES, coat: FIRED, step: 0.003, joints: [ 0.0886, 0.31 ], rows: [ edge( 0.1 ), check( 0.17 ), { high: 0.5, of: [ rosette( petals ) ], size: 0.74, apart: 0.5 }, check( 0.17 ), edge( 0.1 ) ] } );
+const strip: Picture = { size: [ 0.84, 0.26 ], relief: RELIEF, colours: GLAZES, coat: FIRED, step: 0.003, rows: [ edge( 0.22 ), check( 0.5 ), edge( 0.22 ) ] };
 /** `arch`: bent over an arch of this radius to its middle */
 export const GATE_BORDERS = { flowers: tablet( glazed, flowers( 0.93 ), 0.06 ), strip: tablet( glazed, strip, 0.06 ), arch: ( radius: number, long: number ) => tablet( glazed, flowers( long ), 0.06, { over: radius } ), size: { flowers: [ 0.93, 0.62 ], strip: [ 0.84, 0.26 ] } } as const;
-const beast = ( figure: Figure, high: number, colours: Partial<Record<1 | 2 | 3 | 4 | 5, Colour>>, flip: boolean ): Carved => alone( { ...glazed, fine: 0.006 }, figure, high, { colours: GLAZES.map( ( c, i ) => colours[ i as 1 ] ?? c ) as unknown as Palette, relief: { as: 'raised', deep: 0.05 }, thick: 0.05, joints: [ 0.087, 0.33 ], flip } );
+const beast = ( figure: Figure, high: number, colours: Partial<Record<1 | 2 | 3 | 4 | 5, Colour>>, flip: boolean ): Carved => alone( { ...glazed, fine: 0.006 }, figure, high, { colours: GLAZES.map( ( c, i ) => colours[ i as 1 ] ?? c ) as unknown as Palette, relief: { as: 'raised', deep: 0.05 }, coat: FIRED, thick: 0.05, joints: [ 0.087, 0.33 ], flip } );
 const HIDE: Colour = [ 0.62, 0.5, 0.31 ], BLUE: Colour = [ 0.03, 0.11, 0.32 ];
 /** The beasts of the gate and of the street before it, to the right and to the left, each so wide and so high. */
 export const GATE_BEASTS = Object.fromEntries( ( [ [ 'bull', bull(), 1.24, { 1: [ 0.56, 0.33, 0.08 ], 5: BLUE } ], [ 'dragon', dragon(), 1.34, { 1: HIDE, 4: [ 0.6, 0.36, 0.09 ], 5: [ 0.5, 0.28, 0.06 ] } ], [ 'lion', lion( { mane: 'warm' } ), 1.18, { 1: [ 0.66, 0.6, 0.48 ], 4: [ 0.5, 0.24, 0.05 ] } ] ] as const ).flatMap( ( [ name, figure, high, colours ] ) => ( [ 'right', 'left' ] as const ).map( ( way ) => [ `${ name } ${ way }`, { of: beast( figure, high, colours, way === 'left' ), wide: figure.wide * high / figure.high, high } ] as const ) ) );

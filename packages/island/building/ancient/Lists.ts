@@ -15,7 +15,7 @@ import type { Crest } from '../desert/Building.ts';
 import { EUROPE_LISTS } from '../europe/Lists.ts';
 import { BRICKWORK, PAVINGS } from '../desert/Patterns.ts';
 import { DESERT_LISTS } from '../desert/Lists.ts';
-import { COBALT, CUT_STONE, GLAZED, LAPIS, STRAW_MUD, spread } from '../desert/Stuffs.ts';
+import { CUT_STONE, GLAZED, LAPIS, STRAW_MUD, spread } from '../desert/Stuffs.ts';
 import { EUROPE_ROOFS } from '../europe/Roofs.ts';
 import type { AncientKit, Beam, Relief, Rod } from './Building.ts';
 import type { Pictured } from '../Pictures.ts';
@@ -36,20 +36,22 @@ const stair = ( step: BlockStair[ 'step' ], more: Partial<BlockStair> = {} ): Bl
 const order = ( of: Order, { cut }: Quarry, more: Partial<OrderKit> = {} ): OrderKit => ( { as: 'order', of, stone: cut, ...more } ), belt = ( { cut }: Quarry ): MouldBand => ( { ...moulding( ANCIENT_MOULDINGS.belt, cut, 1.6 ), deep: 0.5 } ), hollow = ( { cut }: Quarry ): MouldBand => ( { ...moulding( ANCIENT_MOULDINGS.hollow, cut, 1.2 ), deep: 0.5 } ), pillar = ( { cut }: Quarry ): PedestalKit => ( { as: 'pedestal', stone: cut, base: [], cap: [] } );
 
 // ---- Egypt
-const beam = ( { cut }: Quarry, more: Partial<Beam> = {} ): Beam => ( { as: 'beam', look: cut, ...more } );
+const beam = ( { cut }: Quarry, more: Partial<Beam> = {} ): Beam => ( { as: 'beam', look: { ...cut, fine: 0.003 }, ...more } );
 const pictured = ( name: string, of: Pictured[ 'of' ], { cut }: Quarry, thick: number, fine: number, look: Partial<Look> = {} ): Pictured => ( { as: 'pictured', name, of, look: { ...cut, chips: undefined, fine, ...look }, thick } );
 /** A window of stone: upright bars between a sill and a head. */
 const STONE_LATTICE: Relief = { as: 'relief', wide: 3.6, high: 3.2, fits: 'repeat', of: { ...SANDSTONE.cut, fine: 0.02, form: { kind: 'joined', of: [ box( [ 3.6, 0.32, 0.5 ], [ 0, - 1.44, 0 ] ), box( [ 3.6, 0.32, 0.5 ], [ 0, 1.44, 0 ] ), box( [ 3.6, 0.3, 0.5 ], [ 0, 0, 0 ] ), ...Array.from( { length: 10 }, ( _, k ): Placed => box( [ 0.2, 2.9, 0.34 ], [ ( k - 4.5 ) * 0.36, 0, 0 ] ) ) ] } } };
-const BLOCKS = hewn( 'sandstone block', SANDSTONE, [ 0.62, 0.58, 0.66, 0.6 ], [ 1.1, 1.4, 1.7, 2 ] ), PALE_BLOCKS = hewn( 'limestone block', LIMESTONE, [ 0.5, 0.46, 0.54 ], [ 0.9, 1.2, 1.5 ] );
-const SMOOTH = hewn( 'casing block', LIMESTONE, [ 1.3, 1.15, 1.45, 1 ], [ 1.7, 2.1, 2.6 ], { thick: 0.6, heavier: 0.3, joint: [ 0.002, 0.002 ] } ), CORE = hewn( 'core block', ROUGHSTONE, [ 1.2 ], [ 1, 1.3, 1.6, 2 ], { thick: 1.1, joint: [ 0.03, 0.015 ], loose: [ 0.07, 0.03 ] } );
+/** A stone as large as a man is told by a coarser mesh than a brick. */
+const large = ( of: Quarry, fine: number ): Quarry => ( { ...of, block: { ...of.block, fine } } );
+const BLOCKS = hewn( 'sandstone block', large( SANDSTONE, 0.0032 ), [ 0.62, 0.58, 0.66, 0.6 ], [ 1.1, 1.4, 1.7, 2 ] ), PALE_BLOCKS = hewn( 'limestone block', LIMESTONE, [ 0.5, 0.46, 0.54 ], [ 0.9, 1.2, 1.5 ] );
+const SMOOTH = hewn( 'casing block', large( LIMESTONE, 0.007 ), [ 1.3, 1.15, 1.45, 1 ], [ 1.7, 2.1, 2.6 ], { thick: 0.6, heavier: 0.3, joint: [ 0.002, 0.002 ] } ), CORE = hewn( 'core block', large( ROUGHSTONE, 0.006 ), [ 1.2 ], [ 1, 1.3, 1.6, 2 ], { thick: 1.1, joint: [ 0.03, 0.015 ], loose: [ 0.07, 0.03 ] } );
 const MAST: Rod = { as: 'rod', look: CUT_STONE, tapers: 0.45, long: 6 };
 
 // ---- Mesopotamia: brick, reed
 const BURNT_BRICK: Inlay = BRICKWORK.tan, brick = { as: 'inlaid', name: 'burnt brick', of: BURNT_BRICK } as const, mud: Spread = { ...spread( 'mud coat', STRAW_MUD ), cell: 0.2 }, reed = ( look: Look, count: number, more: Partial<Rod> = {} ): Rod => ( { as: 'rod', look, ribs: { count, deep: 0.03 }, ...more } );
 const ROPE_BAND = { look: REEDS, apart: 0.55, wide: 0.09, proud: 0.02 };
 /** Brick with a blue glaze, one a little darker than the next. */
-const BLUE_BRICK: Inlay = { ...BRICKWORK.mud, surface: 'glaze', joint: 0.0022, differ: 0.3, tints: [ { colours: [ LAPIS[ 0 ], LAPIS[ 2 ], [ 0.012, 0.03, 0.17 ], [ 0.013, 0.034, 0.2 ] ], rough: 0.14, lost: 0.002 }, { colours: [ COBALT[ 1 ], LAPIS[ 1 ] ], rough: 0.14, lost: 0.004 } ] };
-const BLUE_LOOK: Look = { ...GLAZED, skin: { ...GLAZED.skin, beds: [ LAPIS[ 0 ], LAPIS[ 2 ], [ 0.013, 0.034, 0.2 ] ] }, fine: 0.012 };
+const BLUE_BRICK: Inlay = { ...BRICKWORK.mud, surface: 'glaze', joint: 0.0022, differ: 0.3, tints: [ { colours: [ LAPIS[ 0 ], LAPIS[ 2 ], [ 0.014, 0.032, 0.13 ], [ 0.02, 0.046, 0.15 ] ], rough: 0.16 }, { colours: [ [ 0.018, 0.058, 0.15 ], LAPIS[ 1 ], [ 0.03, 0.055, 0.12 ] ], rough: 0.2 } ] };
+const BLUE_LOOK: Look = { ...GLAZED, skin: { ...GLAZED.skin, beds: [ LAPIS[ 0 ], LAPIS[ 2 ], [ 0.016, 0.036, 0.14 ] ] }, fine: 0.012 };
 const relief = ( of: Carved, wide: number, high: number, more: Partial<Relief> = {} ): Relief => ( { as: 'relief', of, wide, high, fits: 'whole', ...more } ), ARCH = { radius: 2.25 + 0.04 + 0.31, stones: 9 }, ARCH_STONE = Math.PI * ARCH.radius / ARCH.stones;
 /** Strips of split reed plaited over and under one another, a patch along and a patch across. */
 const PLAITED: Inlay = ( () => { const n = 5, a = 0.2, w = a / n, pieces: InlayPiece[] = []; for ( let i = 0; i < 4; i ++ ) for ( let j = 0; j < 4; j ++ ) for ( let k = 0; k < n; k ++ ) { const x = ( i - 2 ) * a, y = ( j - 2 ) * a, level = ( i + j ) % 2 === 0; pieces.push( { line: level ? [ [ x, y + k * w ], [ x + a, y + k * w ], [ x + a, y + ( k + 1 ) * w ], [ x, y + ( k + 1 ) * w ] ] : [ [ x + k * w, y ], [ x + ( k + 1 ) * w, y ], [ x + ( k + 1 ) * w, y + a ], [ x + k * w, y + a ] ], tint: ( 7 * i + 3 * j + 5 * k ) % 3 === 0 ? 1 : 0, lies: 0.002 * ( ( k * 3 + i ) % 3 ) } ); } return { surface: 'mud', size: [ 4 * a, 4 * a ], pieces, tints: [ { colours: [ [ 0.5, 0.36, 0.18 ], [ 0.44, 0.31, 0.15 ], [ 0.56, 0.42, 0.23 ] ], rough: 0.8, gone: 1 }, { colours: [ [ 0.38, 0.26, 0.12 ], [ 0.46, 0.35, 0.19 ] ], rough: 0.85, gone: 1 } ], bed: { surface: 'mud', colour: [ 0.16, 0.1, 0.045 ], deep: 0.008 }, joint: 0.002, edge: [ 0.008, 0.004 ], leans: 0.03, differ: 0.25 }; } )();
@@ -71,10 +73,10 @@ const MASK: Relief = { as: 'relief', wide: 1.2, high: 0.8, fits: 'whole', of: { 
 	box( [ 0.5, 0.12, 0.12 ], [ 0, - 0.2, 0.08 ] ), ...[ - 2, - 1, 0, 1, 2 ].map( ( k ): Placed => box( [ 0.07, 0.12, 0.1 ], [ 0.095 * k, - 0.31, 0.08 ] ) ),
 	{ form: { kind: 'limb', line: [ [ 0.05, 0, 0, 0.09 ], [ 0.2, - 0.05, 0, 0.085 ], [ 0.34, - 0.02, 0, 0.075 ], [ 0.43, 0.09, 0, 0.065 ], [ 0.4, 0.19, 0, 0.05 ] ] }, at: [ 0, 0.05, 0 ], turn: [ 0, - Math.PI / 2, 0 ] },
 ] } } };
-const ROUGH = hewn( 'maya block', LIMESTONE, [ 0.27, 0.31, 0.24, 0.29 ], [ 0.32, 0.45, 0.58, 0.7 ], { thick: 0.3, joint: [ 0.012, 0.012 ], loose: [ 0.01, 0.012 ] } ), VENEER = hewn( 'veneer block', LIMESTONE, [ 0.32, 0.36, 0.3 ], [ 0.42, 0.55, 0.7, 0.9 ], { thick: 0.25 } ), STEP_BLOCK = hewn( 'step block', LIMESTONE, [ 0.3 ], [ 0.5, 0.7, 0.95 ], { joint: [ 0.01, 0.006 ] } );
+const ROUGH = hewn( 'maya block', LIMESTONE, [ 0.27, 0.31, 0.24, 0.29 ], [ 0.32, 0.45, 0.58, 0.7 ], { thick: 0.3, joint: [ 0.012, 0.012 ], loose: [ 0.01, 0.012 ] } ), VENEER = hewn( 'veneer block', large( LIMESTONE, 0.0026 ), [ 0.32, 0.36, 0.3 ], [ 0.42, 0.55, 0.7, 0.9 ], { thick: 0.25 } ), STEP_BLOCK = hewn( 'step block', LIMESTONE, [ 0.3 ], [ 0.5, 0.7, 0.95 ], { joint: [ 0.01, 0.006 ] } );
 /** What such a body is filled with: stones as they came, thrown into earth; bricks of mud, laid in courses. */
 const FILLS = {
-	rubble: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, chips: undefined, fine: 0.008 }, colours: [ [ [ 0.45, 0.35, 0.225 ], [ 0.4, 0.3, 0.185 ] ], [ [ 0.5, 0.4, 0.27 ], [ 0.43, 0.33, 0.21 ] ], [ [ 0.36, 0.27, 0.16 ] ] ] }, size: [ 0.44, 0.27 ], askew: 0.6, behind: 0.34 },
+	rubble: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, chips: undefined, fine: 0.008 }, colours: [ [ [ 0.45, 0.385, 0.29 ], [ 0.4, 0.335, 0.245 ] ], [ [ 0.52, 0.455, 0.35 ], [ 0.45, 0.385, 0.29 ] ], [ [ 0.34, 0.275, 0.19 ] ] ] }, size: [ 0.44, 0.27 ], askew: 0.6, behind: 0.34 },
 	blocks: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, chips: undefined, fine: 0.012 }, colours: [ [ [ 0.47, 0.37, 0.24 ], [ 0.42, 0.32, 0.2 ] ], [ [ 0.52, 0.42, 0.28 ] ] ], knocked: [ 0.12, 0.16 ], round: 0.04, breaks: 1.6, leans: [ 0.1, 0.3 ] }, size: [ 1.05, 0.68 ], askew: 0.1, behind: 0.8 },
 	mud: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, surface: 'mud', chips: undefined, fine: 0.008 }, colours: [ [ [ 0.44, 0.32, 0.2 ], [ 0.4, 0.285, 0.175 ] ], [ [ 0.48, 0.355, 0.225 ] ] ], knocked: [ 0.14, 0.2 ], round: 0.03, breaks: 1.2, leans: [ 0.1, 0.3 ] }, size: [ 0.5, 0.22 ], askew: 0.22, behind: 0.36 },
 } as const satisfies Readonly<Record<string, Fill>>;

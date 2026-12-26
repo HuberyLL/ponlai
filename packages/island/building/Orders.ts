@@ -159,7 +159,8 @@ export function ordered( s: Structure, { foot, head, radius, wide, way = X, of: 
 		if ( square ) { s.place( carved( s, `${ name } drum`, { ...shaft, form: { kind: 'box', size: [ 2 * square[ 0 ], long, 2 * square[ 1 ] ] } }, 3 ), from( at, Y, each * size / 2 ), way, Y, { size, older: jog( s, 0.1 ) } ); continue; }
 		const line: Point[] = [ [ 0, 0 ], ...[ 0, 0.25, 0.5, 0.75, 1 ].map( ( t ): Point => [ tidy( long * t ), Math.round( 1e4 * swelling( order, t0 + ( t1 - t0 ) * t ) ) / 1e4 ] ), [ long, 0 ] ];
 		const drawn = pictures?.of[ k % pictures.of.length ];
-		s.place( carved( s, `${ name } drum`, { ...shaft, form: { kind: 'turned', straight: true, line, ribs: plain ? undefined : flutes }, ...drawn && { carved: [ roundDrum( drawn, long, pictures!.times, 1 + k % 5 ) ] } }, drawn ? 1 : 3 ), at, Y, [ way[ 2 ], 0, - way[ 0 ] ], { size, older: jog( s, 0.12 ) } );
+		// (a picture is worked out fine enough to be read from however far the column is made to be seen)
+		s.place( carved( s, `${ name } drum`, { ...shaft, form: { kind: 'turned', straight: true, line, ribs: plain ? undefined : flutes }, ...drawn && { fine: Math.min( shaft.fine, 0.005 / ( s.bearing.coarse ?? 1 ) ), carved: [ roundDrum( drawn, long, pictures!.times, 1 + k % 5 ) ] } }, drawn ? 1 : 3 ), at, Y, [ way[ 2 ], 0, - way[ 0 ] ], { size, older: jog( s, 0.12 ) } );
 
 	}
 	own( turned ? 'corner head' : 'head', capitalOf( order, square, turned ), stone, high - order.capital.high );
