@@ -9,7 +9,7 @@
 // between two is lost.
 @group( 0 ) @binding( 8 ) var<storage, read> many: array<u32>;        // rounds.wgsl: how many blocks, at AT
 override AT = 0u;
-override HAND = 16;           // the most pixels a triangle's frame may hold that is drawn here: all of a group wait for the longest
+override HAND = 48;           // the most pixels a triangle's frame may hold that is drawn here: all of a group wait for the longest
 @group( 0 ) @binding( 9 ) var<storage, read_write> large: array<u32>;
 @group( 0 ) @binding( 10 ) var<storage, read_write> draws: array<atomic<u32>, 4>;      // of the draw of those: how many corners, one
 override SLOPE = 0.0;        // so many times as deep as a pixel's step a surface lies behind where it is, for one that throws a shadow

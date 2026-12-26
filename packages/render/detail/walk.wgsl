@@ -45,7 +45,8 @@ struct Counts {
 	places: atomic<u32>,
 	full: atomic<u32>,           // a list had no room: 1 the queue, 2 the picks, 4 the places, 16 what waits
 	late: atomic<u32>,
-	spare: array<u32, 3>,
+	most: u32,                   // the most picks of one view in one go (rounds.wgsl)
+	spare: array<u32, 2>,
 	picks: array<array<atomic<u32>, 2>, VIEWS>,
 	triangles: array<atomic<u32>, VIEWS>,
 }
@@ -176,11 +177,17 @@ fn picked( v: u32, place: u32, k: u32, middle: vec3f, rests: f32 ) {
 
 }
 
-/** Whether a node has to be gone into: what it was made into is too coarse, and it can be seen. */
+/** Whether a node has to be gone into, for all that stands before it: what it was made into is too coarse, and it is in the picture. */
+fn matters( v: u32, p: Place, size: f32, n: Node ) -> bool {
+
+	return seen( v, p, size, n.ball, n.error ) > walk.views[ v ].limit && inView( v, stands( p, n.ball.xyz ), n.hold * size );
+
+}
+
+/** Whether it has to be gone into. */
 fn opens( v: u32, place: u32, p: Place, size: f32, what: u32, n: Node ) -> bool {
 
-	let middle = stands( p, n.ball.xyz );
-	return seen( v, p, size, n.ball, n.error ) > walk.views[ v ].limit && inView( v, middle, n.hold * size ) && ! hides( v, place, what, middle, n.hold * size );
+	return matters( v, p, size, n ) && ! hides( v, place, what, stands( p, n.ball.xyz ), n.hold * size );
 
 }
 
@@ -205,8 +212,6 @@ fn takes( v: u32, place: u32, p: Place, size: f32, mine: u32, n: Node ) {
 	for ( var k = n.first; k < n.first + count; k ++ ) {
 
 		let q = parts[ k ];
-		let at = atomicAdd( &counts.places, 1 );
-		if ( at >= walk.places ) { atomicOr( &counts.full, 4 ); continue; }
 		var o: Place;
 		let shift = vec3f( q.a.w, q.b.w, q.c.w );
 		let x = vec3f( q.a.x, q.b.x, q.c.x );
@@ -219,6 +224,10 @@ fn takes( v: u32, place: u32, p: Place, size: f32, mine: u32, n: Node ) {
 		o.reach = p.reach + q.reach * size;
 		o.light = p.light * q.light;
 		o.thing = p.thing;
+		// (a tree has thousands of twigs, and most need no place of their own: asked now, they cost no room and no turn)
+		if ( ! matters( v, o, size * sizeOf( q ), nodes[ q.node ] ) ) { continue; }
+		let at = atomicAdd( &counts.places, 1 );
+		if ( at >= walk.places ) { atomicOr( &counts.full, 4 ); continue; }
 		places[ at ] = o;
 		waits( at, mine | q.node );
 

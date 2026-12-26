@@ -10,6 +10,7 @@
 export interface GpuBuffer { readonly size: number; readonly label: string; destroy(): void; mapAsync( mode: number ): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void }
 export interface GpuView { readonly label: string }
 export interface GpuSampler { readonly label: string }
+export interface QuerySet { readonly type: string; readonly count: number; destroy(): void }
 export interface GpuTexture { readonly label: string; readonly format: string; readonly width: number; readonly height: number; readonly depthOrArrayLayers: number; readonly dimension: string; createView( descriptor?: object ): GpuView; destroy(): void }
 type BindGroup = object;
 type Pipeline = object;
@@ -18,24 +19,26 @@ export interface RenderPass {
 	setPipeline( p: Pipeline ): void; setBindGroup( i: number, g: BindGroup, offsets?: number[] ): void;
 	setViewport( x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number ): void;
 	setVertexBuffer( slot: number, buffer: GpuBuffer, offset?: number, size?: number ): void; setIndexBuffer( buffer: GpuBuffer, format: string, offset?: number, size?: number ): void;
-	draw( vertices: number, instances?: number ): void; drawIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void; end(): void;
+	draw( vertices: number, instances?: number ): void; drawIndirect( buffer: GpuBuffer, offset: number ): void; drawIndexed( indices: number, instances?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number ): void;
+	beginOcclusionQuery( k: number ): void; endOcclusionQuery(): void; end(): void;
 }
 export interface Encoder {
 	beginComputePass( descriptor?: object ): ComputePass; beginRenderPass( descriptor: object ): RenderPass; finish(): object;
 	copyBufferToBuffer( from: GpuBuffer, fromOffset: number, to: GpuBuffer, toOffset: number, size: number ): void;
 	copyTextureToBuffer( from: object, to: object, size: number[] ): void; copyTextureToTexture( from: object, to: object, size: number[] ): void; clearBuffer( buffer: GpuBuffer, offset?: number, size?: number ): void;
+	resolveQuerySet( set: QuerySet, first: number, count: number, to: GpuBuffer, offset: number ): void;
 }
 export interface Device {
 	readonly queue: { submit( commands: object[] ): void; writeBuffer( buffer: GpuBuffer, offset: number, data: ArrayBufferView | ArrayBuffer, dataOffset?: number, size?: number ): void; writeTexture( to: object, data: ArrayBufferView, layout: object, size: number[] ): void; onSubmittedWorkDone(): Promise<void> };
 	readonly limits: Record<string, number>; readonly features: { has( name: string ): boolean };
-	createBuffer( d: object ): GpuBuffer; createTexture( d: object ): GpuTexture; createSampler( d?: object ): GpuSampler; createShaderModule( d: object ): { getCompilationInfo(): Promise<{ messages: { type: string; message: string; lineNum: number }[] }> };
+	createBuffer( d: object ): GpuBuffer; createQuerySet( d: object ): QuerySet; createTexture( d: object ): GpuTexture; createSampler( d?: object ): GpuSampler; createShaderModule( d: object ): { getCompilationInfo(): Promise<{ messages: { type: string; message: string; lineNum: number }[] }> };
 	createBindGroupLayout( d: object ): object; createPipelineLayout( d: object ): object; createBindGroup( d: object ): BindGroup;
 	createComputePipeline( d: object ): Pipeline; createRenderPipeline( d: object ): Pipeline; createCommandEncoder( d?: object ): Encoder;
 	pushErrorScope( filter: string ): void; popErrorScope(): Promise<{ message: string } | null>;
 	addEventListener( name: string, listener: ( event: { error: { message: string } } ) => void ): void;
 }
 
-export const BUFFER = { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128, INDIRECT: 256 } as const;
+export const BUFFER = { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128, INDIRECT: 256, RESOLVE: 512 } as const;
 export const TEXTURE = { COPY_SRC: 1, COPY_DST: 2, SAMPLED: 4, STORAGE: 8, TARGET: 16 } as const;
 const STAGE = { vertex: 1, fragment: 2, compute: 4 } as const;
 

@@ -28,9 +28,10 @@ export class Air {
 
 	}
 
-	take( encoder: Encoder, of: GpuBuffer, smoothly: GpuSampler, haze: number ): void {
+	/** `how`: what its pass is told besides. */
+	take( encoder: Encoder, of: GpuBuffer, smoothly: GpuSampler, haze: number, how: object = {} ): void {
 
-		const { kit, through, many, sky, none } = this, pass = encoder.beginComputePass( { label: 'air' } ), step = ( entry: string ) => kit.compute( `air ${ entry }`, frame + air + tables, entry );
+		const { kit, through, many, sky, none } = this, pass = encoder.beginComputePass( { label: 'air', ...how } ), step = ( entry: string ) => kit.compute( `air ${ entry }`, frame + air + tables, entry );
 		const run = ( entry: string, table: GpuTexture, from: { through: GpuTexture; many: GpuTexture } ): void => step( entry ).run( pass, { frame: of, smoothly, table, ...from }, Math.ceil( table.width / 8 ), Math.ceil( table.height / 8 ) );
 		if ( haze !== this.haze ) {
 

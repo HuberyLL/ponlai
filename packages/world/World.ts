@@ -30,6 +30,7 @@ import steady from './picture/steady.wgsl?raw';
 import { Far, STILL } from './things/Far.ts';
 import { SQUARES, Squares } from './light/Squares.ts';
 import { SUNS, type Things } from './things/Things.ts';
+import { Told } from './Told.ts';
 import seas from './water/sea.wgsl?raw';
 import { type Tides, Water } from './water/Water.ts';
 import wet from './water/water.wgsl?raw';
@@ -37,9 +38,11 @@ import wet from './water/water.wgsl?raw';
 /** the first of the sun's squares that also has the trees that are drawn from their pictures, and the first that has all trees so and nothing whole */
 const PICTURES = 1, FAR = 3;
 /** how far what is drawn may lie from the finest, pixels */
-const LIMIT = 1;
+export const LIMIT = 1;
 /** the side of the square of lots that the ground wanders by ( shares.wgsl ) */
 const LOTS = 256;
+/** how many pictures without any water it takes until its waves stand still */
+const DRY = 30;
 /** half the sun's width, as a slope */
 const SUN_WIDE = 0.00465;
 
@@ -84,6 +87,7 @@ export class OpenWorld {
 	private readonly far: Far;
 	readonly lawn: Lawn;
 	private readonly water: Water;
+	readonly told: Told;
 	private readonly surfaces: Surfaces;
 	private readonly squares = new Squares( SUNS );
 	private targets: Targets | null = null;
@@ -114,6 +118,7 @@ export class OpenWorld {
 		this.bare = { maps: this.maps, smoothly: this.smoothly, lottery, rolling: kit.sampler( 'rolling', true, 'repeat', 'repeat' ) };
 		this.lawn = new Lawn( kit, green, this.bare );
 		this.water = new Water( kit, from.tides, this.heights, this.lawn.highs, from.rivers, cooked.sea ?? - 1e4 );
+		this.told = new Told( kit, things.lists );
 
 	}
 
@@ -176,6 +181,7 @@ export class OpenWorld {
 		const { things, far, lawn, water } = this, name = ( k: number ): string => `sun ${ k }`;
 		kit.submit( 'sun', ( encoder ) => {
 
+			air.take( encoder, uniform, smoothly, look.haze, this.told.first );
 			for ( const { k, slot, square, first } of pieces ) {
 
 				if ( ! first ) continue;
@@ -216,17 +222,21 @@ export class OpenWorld {
 			things.settle( encoder, uniform, t.colours, t.facing, t.moves );
 			// eslint-disable-next-line ponlai/history-on-graph -- this frame has no graph: its passes stand here in their order
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
-			const waves = encoder.beginComputePass( { label: 'waves' } );
-			water.move( waves, look.time, last ? Math.max( 0, look.time - last.time ) : 0, lawn.nears );
-			waves.end();
-			water.draw( encoder, uniform, t.faces, t.front );
+			// ( where none has been seen for a while its waves need not move; that they do again comes a few pictures late )
+			if ( ! last || this.told.dry < DRY ) {
+
+				const waves = encoder.beginComputePass( { label: 'waves' } );
+				water.move( waves, look.time, last ? Math.max( 0, look.time - last.time ) : 0, lawn.nears );
+				waves.end();
+
+			}
+			water.draw( encoder, uniform, t.faces, t.front, this.told.water, this.told.dry >= DRY );
 
 		} );
 		kit.submit( 'light', ( encoder ) => {
 
-			air.take( encoder, uniform, smoothly, look.haze );
 			// ( one pass for all; where they are timed, one for each )
-			const all = kit.watch ? null : encoder.beginComputePass( { label: 'light' } ), within = <T>( label: string, go: ( pass: ComputePass ) => T ): T => {
+			const all = kit.watch ? null : encoder.beginComputePass( { label: 'light', ...this.told.last } ), within = <T>( label: string, go: ( pass: ComputePass ) => T ): T => {
 
 				if ( all ) return go( all );
 				const pass = encoder.beginComputePass( { label } ), got = go( pass );
@@ -236,7 +246,7 @@ export class OpenWorld {
 			}, run = ( name: string, code: string, bindings: Parameters<ReturnType<Kit[ 'compute' ]>[ 'run' ]>[ 1 ], x: number, y: number, z = 1, entry = 'main' ): void => within( name, ( pass ) => kit.compute( name, code, entry ).run( pass, { frame: uniform, smoothly, sunMaps: this.sunMaps, against: this.against, overcast: clouds.shade, dome: clouds.dome, ...bindings }, x, y, z ) );
 			const [ was, now ] = n % 2 ? [ 1, 0 ] : [ 0, 1 ], whole = [ Math.ceil( width / 8 ), Math.ceil( height / 8 ) ] as const, half = [ Math.ceil( t.hollows[ 0 ].width / 8 ), Math.ceil( t.hollows[ 0 ].height / 8 ) ] as const;
 			const heavens = { frame: uniform, smoothly, around: air.around, through: air.through, sky: air.sky, depths: t.front };
-			within( 'clouds cover', ( pass ) => clouds.cover( pass, heavens ) );
+			within( 'clouds cover', ( pass ) => clouds.cover( pass, heavens, look.eye ) );
 			run( 'fog fill', frame + airy + overcast + shadows + fog, { through: air.through, last: this.fog[ was ], around: clouds.around, cells: this.fog[ now ], many: air.through, maps: this.maps, grounds: water.lies.grounds }, 40, 23, 24, 'fill' );
 			run( 'fog gather', frame + airy + overcast + shadows + fog, { through: air.through, last: this.fog[ now ], around: clouds.around, cells: this.fog[ 2 ], many: air.through }, 20, 12, 1, 'gather' );
 			run( 'hollow', frame + hollow, { depths: t.depth, facing: t.facing, last: t.hollows[ was ], hollows: t.hollows[ now ] }, ...half );
@@ -250,8 +260,10 @@ export class OpenWorld {
 			run( 'meter', frame + meter, { small: t.less[ t.less.length - 1 ], meter: this.meter, around: clouds.around, maps: this.maps, grounds: water.lies.grounds }, 1, 1 );
 			run( 'develop', frame + develop, { steady: t.steady[ now ], glare: t.glares[ 0 ], meter: this.meter, shown: t.shown }, Math.ceil( wide / 8 ), Math.ceil( high / 8 ) );
 			all?.end();
+			this.told.take( encoder );
 
 		} );
+		this.told.ask();
 		return { quads };
 
 	}

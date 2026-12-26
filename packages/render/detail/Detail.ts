@@ -144,8 +144,8 @@ export class Sorted {
 
 }
 
-/** Where the tallies lie in `Picks.counts` (rounds.wgsl `Counts`), in bytes: how many places there are, which lists had no room, and from where on each view's triangles. */
-export const COUNTS = { places: 8, full: 12, triangles: 160, bytes: 224 } as const;
+/** Where the tallies lie in `Picks.counts` (rounds.wgsl `Counts`), in bytes: how many places there are, which lists had no room, how much waited for the second go, the most that was picked for one view in one go, and from where on each view's triangles. */
+export const COUNTS = { places: 8, full: 12, late: 16, most: 20, triangles: 160, bytes: 224 } as const;
 
 /** The blocks a view needs, or several views that are walked together. With something to hide behind they are found in two goes (walk.wgsl), each with a list of its own. */
 export class Picks {

@@ -3,7 +3,7 @@
 // Waves are sums of many, made anew for each picture on the graphics card ( waves.wgsl ). The sea's face is a net laid from the
 // eye, the rivers are bands along their beds. Both write down what they are like where they are seen, before the depth of what
 // lies under them; water.wgsl lights them from that once everything else has its light.
-import { BUFFER, TEXTURE, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit } from '../../render/detail/index.ts';
+import { BUFFER, TEXTURE, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type QuerySet } from '../../render/detail/index.ts';
 import { PIECE } from '../land/rivers.ts';
 import { MAP } from '../land/format.ts';
 import frame from '../picture/frame.wgsl?raw';
@@ -20,6 +20,8 @@ const WIND = 7.5, WAY = Math.PI * 1.5 + 0.35, SWELL = [ 0.9, 8.5, Math.PI * 1.5,
 /** at the coast: seconds from one to the next, and how high they come in */
 const PERIOD = 8.5, HIGH = 0.62;
 const NET = { ACROSS: 480, DOWN: 300 };
+/** and while none is seen, to find when some is */
+const ASKING = { ACROSS: 96, DOWN: 60 };
 
 /** What tides.mjs works out. */
 export type Tides = Float32Array;
@@ -116,17 +118,19 @@ export class Water {
 
 	}
 
-	/** Draws what is seen of it; `depth` holds everything else and gets the water before it. */
-	draw( encoder: Encoder, uniform: GpuBuffer, faces: GpuTexture, depth: GpuTexture ): void {
+	/** Draws what is seen of it; `depth` holds everything else and gets the water before it. `asked`: is told how many pixels that is; `dry`: there has been none for a while. */
+	draw( encoder: Encoder, uniform: GpuBuffer, faces: GpuTexture, depth: GpuTexture, asked: QuerySet, dry: boolean ): void {
 
-		const pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
+		const net = dry ? ASKING : NET, pass = encoder.beginRenderPass( { label: 'water faces', colorAttachments: [ { view: faces.createView(), clearValue: [ 0, 0, 0, 0 ], loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' }, occlusionQuerySet: asked } );
+		pass.beginOcclusionQuery( 0 );
 		for ( const vertex of [ 'sea', 'river' ] ) {
 
 			if ( vertex === 'sea' ? ! this.sea : ! this.pieces ) continue;
-			this.kit.render( vertex, frame + sea + surface, { vertex, constants: NET, targets: [ { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { ...this.lies, frame: uniform, bands: this.bands, lace: this.lace } );
-			if ( vertex === 'sea' ) pass.draw( NET.ACROSS * NET.DOWN * 6 ); else pass.draw( 8 * 6, this.pieces );
+			this.kit.render( vertex, frame + sea + surface, { vertex, constants: net, targets: [ { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } ).set( pass, { ...this.lies, frame: uniform, bands: this.bands, lace: this.lace } );
+			if ( vertex === 'sea' ) pass.draw( net.ACROSS * net.DOWN * 6 ); else pass.draw( 8 * 6, this.pieces );
 
 		}
+		pass.endOcclusionQuery();
 		pass.end();
 
 	}

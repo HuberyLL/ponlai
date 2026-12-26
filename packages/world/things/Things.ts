@@ -343,11 +343,18 @@ export class Things {
 
 	}
 
+	/** the lists of what is drawn, of the eye and of the sun */
+	get lists(): readonly Picks[] {
+
+		return [ this.eyes, this.suns ];
+
+	}
+
 	/** What was picked last; an error where there was no room for all of it. */
-	async tell(): Promise<{ things: number; blocks: number; triangles: number; sun: number }> {
+	async tell(): Promise<{ things: number; places: number; blocks: number; triangles: number; sun: number }> {
 
 		const eye = await this.eyes.count(), sun = await this.suns.count();
-		return { things: this.near.count, blocks: eye.blocks, triangles: eye.triangles, sun: sun.triangles };
+		return { things: this.near.count, places: eye.places, blocks: eye.blocks, triangles: eye.triangles, sun: sun.triangles };
 
 	}
 

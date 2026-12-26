@@ -3,7 +3,7 @@
 // It stands apart from the island's page: its own device, its own frame. A tool asks `window.__WORLD__` for pictures.
 import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
-import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight } from '../../packages/world/index.ts';
+import { type Baked, type Built, Ease, LIMIT, surfacesOf, Things, OpenWorld, type Sight } from '../../packages/world/index.ts';
 import show from '../../packages/world/picture/show.wgsl?raw';
 import { Clock } from '../scenes/detail/Clock.ts';
 import { Beat } from './Beat.ts';
@@ -236,6 +236,8 @@ async function start(): Promise<void> {
 		// ( what is not in every picture counts as nothing in the others: of each the middle one )
 		for ( const name of names ) out[ name ] = + all.map( ( a ) => a[ name ] ?? 0 ).sort( ( a, b ) => a - b )[ Math.floor( frames / 2 ) ].toFixed( 3 );
 		out.together = names.filter( ( n ) => n !== 'whole' ).reduce( ( a, n ) => a + out[ n ], 0 );
+		// ( others on the card only ever add to it: how long one of the quickest tenth took )
+		out.quick = all.map( ( a ) => a.whole ).sort( ( a, b ) => a - b )[ Math.floor( frames / 10 ) ];
 		return out;
 
 	}
@@ -245,7 +247,8 @@ async function start(): Promise<void> {
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
 	// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
 	// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
-	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) );
+	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) ), ease = new Ease( LIMIT );
+	world.told.heard = ( { time, full } ) => { ease.hear( time, beat.each, full ); world.fine = ease.fine; };
 	let ahead = 0, ready = false, most = 1, begun = 0;
 	const loop = ( ms: number ): void => {
 

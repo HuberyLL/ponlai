@@ -152,14 +152,16 @@ override ONE_IN = 4u;       // of each row and each column of the small square, 
 }
 
 /** How much sun is left under the clouds, over a wide square round the eye. */
-@compute @workgroup_size( 8, 8 ) fn shade( @builtin( global_invocation_id ) at: vec3u ) {
+override STRIPS = 4u;       // in so many pictures all of it is made anew, some rows in each
+@compute @workgroup_size( 8, 8 ) fn shade( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let size = vec2f( textureDimensions( clouds ) );
-	let xz = shadeFrom( ( vec2f( at.xy ) + 0.5 ) / size );
+	let at = vec2u( id.x, id.y + u32( frame.lens.z ) % STRIPS * u32( size.y ) / STRIPS );
+	let xz = shadeFrom( ( vec2f( at ) + 0.5 ) / size );
 	let sun = normalize( vec3f( frame.sun.x, max( frame.sun.y, 0.08 ), frame.sun.z ) );
 	var deep = 0.0;
 	let long = TALL / sun.y;
 	for ( var k = 0.0; k < 20; k += 1 ) { let s = LOW / sun.y + ( k + 0.5 ) / 20 * long; let p = vec3f( xz.x, 0, xz.y ) + sun * s; deep += dense( p, p.y, false ) * long / 20; }
-	textureStore( clouds, at.xy, vec4f( max( exp( -deep * THICK * 0.55 ), 0.04 ) ) );
+	textureStore( clouds, at, vec4f( max( exp( -deep * THICK * 0.55 ), 0.04 ) ) );
 
 }

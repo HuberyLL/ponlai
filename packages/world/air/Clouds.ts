@@ -8,8 +8,10 @@ import overcast from './overcast.wgsl?raw';
 import puffs from './puffs.wgsl?raw';
 
 const BLOCK = 128, MAP = 512, DOME = 256, SHADE = 512;
-/** the land's shadows of them are made anew once in so many pictures */
+/** the land's shadows of them are made anew once in so many pictures, a strip in each */
 const EVERY = 4;
+/** by how much the square they are on moves at once, metres ( overcast.wgsl ) */
+const STRIDE = 200;
 
 export class Clouds {
 
@@ -25,6 +27,7 @@ export class Clouds {
 	private views: GpuTexture[] = [];
 	private drawn = 0;
 	private fresh = true;
+	private square = '';
 
 	constructor( kit: Kit ) {
 
@@ -53,9 +56,12 @@ export class Clouds {
 	}
 
 	/** Before anything is lit: the shadows, and what light comes from the sky with them before it. */
-	cover( pass: ComputePass, given: { frame: GpuBuffer; smoothly: GpuSampler; around: GpuBuffer; through: GpuTexture; sky: GpuTexture; depths: GpuTexture } ): void {
+	cover( pass: ComputePass, given: { frame: GpuBuffer; smoothly: GpuSampler; around: GpuBuffer; through: GpuTexture; sky: GpuTexture; depths: GpuTexture }, eye: readonly number[] ): void {
 
-		if ( this.fresh || this.drawn % EVERY === 0 ) this.run( pass, 'shade', { ...given, last: this.gathers, clouds: this.shade }, SHADE / 8, SHADE / 8 );
+		// ( where the square has moved on, nothing on it is right any more )
+		const square = `${ Math.floor( eye[ 0 ] / STRIDE ) } ${ Math.floor( eye[ 2 ] / STRIDE ) }`, strips = this.fresh || square !== this.square ? 1 : EVERY;
+		this.square = square;
+		this.run( pass, 'shade', { ...given, last: this.gathers, clouds: this.shade }, SHADE / 8, SHADE / 8 / strips, { STRIPS: strips } );
 		const all = this.fresh ? 1 : 4;
 		this.run( pass, 'dome', { ...given, last: this.gathers, clouds: this.dome }, DOME / 8 / all, DOME / 8 / all, { ONE_IN: all } );
 		this.kit.compute( 'around, clouded', frame + air + light, 'clouded' ).run( pass, { ...given, dome: this.dome, around: this.around }, 1 );
