@@ -27,6 +27,7 @@ import { COMMON } from './Common.ts';
 import { COMMON_SAMPLES } from './CommonSamples.ts';
 import { EUROPE_STONES, EUROPE_STONE_SAMPLES } from './europe/Stones.ts';
 import { EUROPE_BRICKS, EUROPE_BRICK_SAMPLES } from './europe/Bricks.ts';
+import { EUROPE_MASONRIES, EUROPE_MASONRY_SAMPLES } from './europe/Masonries.ts';
 import { EUROPE_ROOFS, EUROPE_ROOF_SAMPLES } from './europe/Roofs.ts';
 import { EUROPE_WALLS, EUROPE_WALL_SAMPLES } from './europe/Walls.ts';
 import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
@@ -136,6 +137,7 @@ export const TABLES = {
 	europeWalls: { numbers: EUROPE_WALLS, samples: EUROPE_WALL_SAMPLES },
 	europeWoods: { numbers: EUROPE_WOODS, samples: EUROPE_WOOD_SAMPLES },
 	europeMetals: { numbers: EUROPE_METALS, samples: EUROPE_METAL_SAMPLES },
+	europeMasonries: { numbers: EUROPE_MASONRIES, samples: EUROPE_MASONRY_SAMPLES },
 	europeGlass: { numbers: EUROPE_GLASS, samples: EUROPE_GLASS_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },

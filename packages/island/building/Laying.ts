@@ -13,7 +13,7 @@ export const from = ( a: Readonly<Vec>, b: Readonly<Vec>, k: number, c: Readonly
 
 const COARSER = new WeakMap<object, Map<number, object>>();
 /** The numbers of a part for a structure that is seen from further away: its mesh is laid in larger cells, everything else stays. */
-function seenBy<T extends { fine: number | readonly [ number, number ] }>( s: Structure, n: T ): T {
+export function seenBy<T extends { fine: number | readonly [ number, number ] }>( s: Structure, n: T ): T {
 
 	const k = s.bearing.coarse ?? 1;
 	if ( k === 1 ) return n;
@@ -40,6 +40,13 @@ export function cutTo( n: Carved, long: number ): Carved {
 /** One of `variants` of a carved part, of a block, of a sheet, or of a piece of timber `long` metres long. */
 export const carved = ( s: Structure, name: string, whole: Carved, variants: number ) => { const n = seenBy( s, whole ); return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n ); };
 export const block = ( s: Structure, name: string, whole: Block, variants: number ) => { const n = seenBy( s, whole ); return s.kind( name, [ ...n.size ], variants, ( mesh, own ) => growBlock( mesh, n, own ), n ); };
+/** A block cut to an outline ( about its middle, along and up as the block lies ) and so thick across it: what is left of it beside an arch, or a stone of the arch itself. */
+export const cutBlock = ( s: Structure, name: string, { size: _size, differ: _differ, askew: _askew, bowed: _bowed, twisted: _twisted, sides: _sides, faces: _faces, holes: _holes, chips: { corners: _corners, corner: _corner, broken: _broken, ...chips }, edge, wears, ...face }: Block, line: readonly Point[], thick: number, variants: number ) => {
+
+	const tidy = line.map( ( [ x, y ] ): Point => [ Math.round( 200 * x ) / 200, Math.round( 200 * y ) / 200 ] ), n = seenBy( s, { ...face, chips, edge: ( edge[ 0 ] + edge[ 1 ] ) / 2, wears: wears || 0.05, form: { kind: 'sawn', straight: true, line: tidy, thick } } as Carved );
+	return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n );
+
+};
 /** Timber with a coat on it: its form and what is carved on it are the timber's, everything else is the coat's. A list of materials changes a whole house's wood by giving its timbers one. */
 export interface CoatedTimber extends Timber { coat?: Omit<Carved, 'form'> }
 /** What a list may do to its wood: lay a coat on it, or take another wood. */

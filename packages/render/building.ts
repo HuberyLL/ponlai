@@ -4,6 +4,7 @@
 // It is plain code and loads in plain node, as the plants' entry point (plants.ts) does, and it is
 // apart from the headless one (data.ts) for the same reason: the world generator's pin must not
 // move while no building of these stands in the world.
+export { growBent } from './building/Bend.ts';
 export { type Block, growBlock } from './building/Block.ts';
 export { type Bearing, Build, type Structure } from './building/Build.ts';
 export { type Bundle, growBundle } from './building/Bundle.ts';
@@ -25,7 +26,8 @@ export type { Rgb as Colour } from './ground/Skin.ts';
 export { arc, beads, cloud, curl, disc, flower, fret, leaf, lobedPetal, pathOf, peony, peonyLeaf, petal, ring, scroll, vine } from './building/Motifs.ts';
 export { type Pane, growPane } from './building/Pane.ts';
 export { type Corner, type Side, edgesOf, levelOn, onSide, outOf, rowOn, tipOf } from './building/plan/Roof.ts';
-export { type Hole, type Stretch, type WallFace, courseOf, facesOf, headAt, joined, slabsOf } from './building/plan/Courses.ts';
+export { type Arc, type Arch, type ArchShape, type Voussoir, arcsOf, outlineOf, topOf, voussoirsOf } from './building/plan/Arches.ts';
+export { type Hole, type Placed as Laying, type Stretch, type WallFace, alongRun, cornersOf, courseOf, endOf, facesOf, headAt, joined, longOf, roundRun, slabsOf } from './building/plan/Courses.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
 export { type Layer, type Loose, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
 export { type Bar, type Bay, type Fill, type FramePlan, type Skeleton, bones, closedAt, framed as frameOf, inBays, ring as ringOf, together } from './building/plan/Skeleton.ts';
