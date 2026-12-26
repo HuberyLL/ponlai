@@ -3,9 +3,11 @@
 //
 // All of them are walls with arches in them, barrels behind the arches, and something laid on the top. A hall can
 // stand on any of them.
-import { type Bay, type Corner, type Hole, type Roof, type Skeleton, type Vec, type Wall, bones, moved, rectangle, ringOf, roundRun, saddled, terraced, together, widened } from '../../../render/building.ts';
+import { type Bay, type Corner, type Hole, type Rail, type Roof, type Skeleton, type Vec, type Wall, bones, frameOf, moved, rectangle, ringOf, roundRun, saddled, terraced, together, widened } from '../../../render/building.ts';
 import { LAID, smallHouse } from './Frames.ts';
 import { railAt } from './Gates.ts';
+import { all, gallery } from './Houses.ts';
+import { tower } from './Storeys.ts';
 
 const level = ( long: number, high: number ): Wall[ 'head' ] => [ [ 0, high ], [ long, high ] ], sum = ( of: readonly number[] ) => of.reduce( ( a, b ) => a + b, 0 );
 /** Walls round an outline, their faces in it, each with what it leaves open. */
@@ -81,6 +83,14 @@ export function opened( wall: Wall, all: readonly Opened[] ): Pick<Skeleton, 'wa
 
 }
 
+/** A house with more openings in some of its walls: `openings` gets each wall and how long it is, and says none where the wall stays as it is. */
+export function pierced( house: Skeleton, openings: ( wall: Wall, long: number ) => readonly Opened[] ): Skeleton {
+
+	const all = house.walls.map( ( wall ) => { const some = openings( wall, Math.hypot( wall.to[ 0 ] - wall.from[ 0 ], wall.to[ 2 ] - wall.from[ 2 ] ) ); return some.length ? opened( wall, some ) : { walls: [ wall ], bays: [] }; } );
+	return { ...house, walls: all.flatMap( ( one ) => one.walls ), bays: [ ...house.bays, ...all.flatMap( ( one ) => one.bays ) ] };
+
+}
+
 /** A bridge whose road goes over it in one shallow curve, on so many arches. `flat`: how high each is, a share of half its width; `shoulders`: so many small arches stand on the great one's back on either side, so that high water goes through them; `low`: how high the road is at its ends, on the banks. */
 export function roadBridge( spans: readonly number[], { wide = 6, flat = 0.4, over = 0.45, pier = 1.2, beyond = 5, low: said, shoulders = 0, rail = 1.05 }: { wide?: number; flat?: number; over?: number; pier?: number; beyond?: number; low?: number; shoulders?: number; rail?: number } = {} ): Skeleton {
 
@@ -114,6 +124,92 @@ export function roadBridge( spans: readonly number[], { wide = 6, flat = 0.4, ov
 
 	} );
 	return out;
+
+}
+
+/** A bridge with a roof over it: piers of stone in the water, trunks laid on them that reach out one layer over the other, a covered walk from bank to bank, and a tower over each pier. `spans`: how far it is from one pier to the next, the banks counted; `eaves`: how many roofs a tower has. */
+export function coveredBridge( spans: readonly number[], { wide = 3.4, high = 5, pier = 2.2, eaves = 3 }: { wide?: number; high?: number; pier?: number; eaves?: number } = {} ): Skeleton {
+
+	const n = spans.length + 1, long = sum( spans ) + pier * n, LOG = 0.3, LAYERS = 3, STOREY = 1.05, broad = wide + 1.9, deck = high + LAYERS * LOG + 0.2, out = bones(), parts: Skeleton[] = [], count = Math.round( long / 3 ), at: number[] = [];
+	let x = - long / 2 + pier / 2;
+	for ( let i = 0; i < n; i ++ ) { at.push( x ); x += ( spans[ i ] ?? 0 ) + pier; }
+	for ( const p of at ) {
+
+		// (a pier has an edge to the stream on both sides)
+		const h = pier / 2, z = wide / 2 + 0.5;
+		out.walls.push( ...body( [ [ p - h, z ], [ p, z + 0.9 * h ], [ p + h, z ], [ p + h, - z ], [ p, - z - 0.9 * h ], [ p - h, - z ] ], high, 0.6, 'bridge' ) );
+		for ( let k = 0; k < LAYERS; k ++ ) { const far = h + 0.2 + 0.75 * ( k + 1 ), y = high + ( k + 0.5 ) * LOG; for ( let j = 0; j < 6; j ++ ) { const c = ( j - 2.5 ) * wide / 6; out.bars.push( { as: 'beam', from: [ Math.max( - long / 2, p - far ), y, c ], to: [ Math.min( long / 2, p + far ), y, c ], high: LOG - 0.02, wide: LOG - 0.02 } ); } }
+
+	}
+	out.floors.push( { as: 'floor', corners: rectangle( long, wide + 0.3 ), holes: [], top: deck, thick: 0.2, way: [ 1, 0, 0 ] } );
+	// (the walk runs through under the towers, which stand on posts of their own outside it, on boards that lie on the ends of beams)
+	for ( const p of at ) for ( const e of [ - 1, 1 ] ) {
+
+		const z = wide / 2 + 0.15, far = broad / 2 + 0.3, h = broad / 2 + 0.3;
+		out.floors.push( { as: 'floor', corners: ( e > 0 ? [ [ p - h, far ], [ p + h, far ], [ p + h, z ], [ p - h, z ] ] : [ [ p - h, - z ], [ p + h, - z ], [ p + h, - far ], [ p - h, - far ] ] ) as Corner[], holes: [], top: deck, thick: 0.1, way: [ 1, 0, 0 ] } );
+		out.rails.push( railAt( e > 0 ? [ [ p - h + 0.05, z ], [ p - h + 0.05, far - 0.05 ], [ p + h - 0.05, far - 0.05 ], [ p + h - 0.05, z ] ] : [ [ p + h - 0.05, - z ], [ p + h - 0.05, 0.05 - far ], [ p - h + 0.05, 0.05 - far ], [ p - h + 0.05, - z ] ], deck, 0.9 ) );
+		for ( const x of [ - 1, 0, 1 ] ) out.bars.push( { as: 'beam', from: [ p + x * ( broad / 2 ), deck - 0.21, 0 ], to: [ p + x * ( broad / 2 ), deck - 0.21, e * ( far - 0.05 ) ], high: 0.2, wide: 0.16 } );
+
+	}
+	const walk = gallery( count, { bay: long / count, deep: wide } );
+	parts.push( frameOf( { ...walk, floor: { high: 0, out: 0, bare: true }, fills: [ all( count, 'seat' ), [ 'open' ], all( count, 'seat' ), [ 'open' ] ] }, deck ) );
+	const roof = parts[ 0 ].roofs[ 0 ], ridge = Math.max( ...roof.sides.map( ( s ) => s.at[ 1 ] + s.rise[ s.rise.length - 1 ][ 1 ] ) );
+	for ( const p of at ) {
+
+		const { grounds: _grounds, steps: _steps, ...over } = tower( 4, broad, eaves, { high: STOREY, lower: 0.96, narrower: 0.78, spire: 0.9, eave: 0.95, fill: 'wall' } ), foot = ridge - deck - 1.4 - STOREY;
+		parts.push( moved( { ...bones(), ...over, posts: over.posts.map( ( q ) => q.foot[ 1 ] < 1.3 ? { ...q, foot: [ q.foot[ 0 ], - foot, q.foot[ 2 ] ] } : q ) }, [ p, deck + foot, 0 ] ) );
+
+	}
+	return together( out, ...parts );
+
+}
+
+/** A wall that goes over the hills: from place to place along a line, `high` over the ground there, a road of brick on it that turns into steps where it is steep, teeth toward the one side and a low wall toward the other. `line`: the ground under its middle, the enemy on the hand of its way × up. */
+export function rampart( line: readonly Vec[], { high = 5.5, wide = 5, teeth = 1.6 }: { high?: number; wide?: number; teeth?: number } = {} ): Skeleton {
+
+	const out = bones(), n = line.length - 1, THICK = 0.7, way = ( i: number ): Corner => { const [ a, b ] = [ line[ i ], line[ i + 1 ] ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ); return [ ( b[ 0 ] - a[ 0 ] ) / l, ( b[ 2 ] - a[ 2 ] ) / l ]; };
+	/** a place so far to the outer side of a corner of the line, where both of the walls meet that turn there */
+	const beside = ( i: number, by: number ): Corner => { const [ a, b ] = way( Math.max( 0, i - 1 ) ), [ c, d ] = way( Math.min( n - 1, i ) ), k = by / ( 1 + a * c + b * d ); return [ line[ i ][ 0 ] - ( b + d ) * k, line[ i ][ 2 ] + ( a + c ) * k ]; };
+	/** how much longer a wall is at a corner, so that the wedge on the outer side of the turn is shut */
+	const more = ( i: number ): number => { if ( i < 1 || i > n - 1 ) return 0; const [ a, b ] = way( i - 1 ), [ c, d ] = way( i ); return THICK / 2 * Math.abs( a * d - b * c ) / ( 1 + a * c + b * d ); };
+	for ( let i = 0; i < n; i ++ ) {
+
+		const [ a, b ] = [ line[ i ], line[ i + 1 ] ], low = Math.min( a[ 1 ], b[ 1 ] ) - 0.6, top = [ a[ 1 ] + high, b[ 1 ] + high ], [ u, v ] = way( i ), flat = Math.abs( b[ 1 ] - a[ 1 ] ) < 0.05;
+		for ( const e of [ 1, - 1 ] ) {
+
+			const [ g, h ] = [ more( i ), more( i + 1 ) ], [ p0, q0 ] = [ beside( i, e * ( wide - THICK ) / 2 ), beside( i + 1, e * ( wide - THICK ) / 2 ) ], p: Corner = [ p0[ 0 ] - u * g, p0[ 1 ] - v * g ], q: Corner = [ q0[ 0 ] + u * h, q0[ 1 ] + v * h ], l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), up = [ [ 0, top[ 0 ] - low ], [ l, top[ 1 ] - low ] ] as const;
+			out.walls.push( e > 0 ? { as: 'wall', of: 'base', from: [ p[ 0 ], low, p[ 1 ] ], to: [ q[ 0 ], low, q[ 1 ] ], thick: THICK, head: up, out: [ - v, 0, u ] } : { as: 'wall', of: 'base', from: [ q[ 0 ], low, q[ 1 ] ], to: [ p[ 0 ], low, p[ 1 ] ], thick: THICK, head: [ [ 0, up[ 1 ][ 1 ] ], [ l, up[ 0 ][ 1 ] ] ], out: [ v, 0, - u ] } );
+			// (what one hides behind goes up by steps, one tooth to each)
+			const [ s, t ] = [ beside( i, e * ( wide / 2 - 0.21 ) ), beside( i + 1, e * ( wide / 2 - 0.21 ) ) ], m = flat ? 1 : Math.max( 1, Math.round( Math.hypot( t[ 0 ] - s[ 0 ], t[ 1 ] - s[ 1 ] ) / 1.77 ) ), as: Rail[ 'as' ] = e > 0 ? 'battlement' : 'parapet';
+			for ( let k = 0; k < m; k ++ ) { const on = ( f: number, y: number ): Vec => [ s[ 0 ] + ( t[ 0 ] - s[ 0 ] ) * f, y, s[ 1 ] + ( t[ 1 ] - s[ 1 ] ) * f ], y0 = top[ 0 ] + ( top[ 1 ] - top[ 0 ] ) * k / m, y1 = top[ 0 ] + ( top[ 1 ] - top[ 0 ] ) * ( k + 1 ) / m, foot = Math.min( y0, y1 ), one = [ on( k / m, foot ), on( ( k + 1 ) / m, foot ) ]; out.rails.push( { as, of: 'base', line: e > 0 ? one : one.reverse(), high: ( e > 0 ? teeth : 0.8 ) + Math.abs( y1 - y0 ) } ); }
+
+		}
+		const inner = wide / 2 - 0.3, ring = [ beside( i, inner ), beside( i + 1, inner ), beside( i + 1, - inner ), beside( i, - inner ) ];
+		if ( flat ) out.floors.push( { as: 'roof', of: 'base', corners: ring, holes: [], top: top[ 0 ], thick: 0.2, way: [ v, 0, - u ] } );
+		else {
+
+			// (from its upper end down, between two sloping stones)
+			const climbs = b[ 1 ] > a[ 1 ], up = climbs ? b : a, rise = Math.abs( b[ 1 ] - a[ 1 ] ), count = Math.max( 2, Math.round( rise / 0.2 ) ), k = climbs ? - 1 : 1;
+			out.steps.push( { at: [ up[ 0 ], up[ 1 ] + high, up[ 2 ] ], out: [ k * u, 0, k * v ], wide: 2 * inner - 0.54, high: rise, count, tread: Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ) / ( count - 1 ) } );
+
+		}
+
+	}
+	return out;
+
+}
+
+/** A tower in such a wall: a block one can pass through on its way, arched windows on the other sides, teeth all round, and a hut for the watch on the top. */
+export function watchTower( side: number, high: number, { hut = true, windows = 3, road = 0 }: { hut?: boolean; windows?: number; /** how high the wall's road comes to it */ road?: number } = {} ): Skeleton {
+
+	const corners = rectangle( side, side ), RING = 0.24, sill = road + 1.1, rise = 0.45, out = bones( {
+		walls: body( corners, high, 0.9, 'base', ( k, l ) => k % 2 ? [ { at: l / 2, wide: 1.1, foot: road, head: road + 1.7, rise: 0.55, ring: RING } ] : Array.from( { length: windows }, ( _, i ) => ( { at: l * ( i + 0.5 ) / windows, wide: 0.9, foot: sill, head: sill + 0.9, rise, ring: RING } ) ) ),
+		floors: [ { as: 'roof', of: 'base', corners: widened( corners, - 0.3 ), holes: [], top: high, thick: 0.2, way: [ 1, 0, 0 ] } ],
+		rails: [ railAt( widened( corners, - 0.21 ), high, 1.6, { as: 'battlement', of: 'base', closed: true } ) ],
+	} );
+	if ( ! hut ) return out;
+	const plan = smallHouse( 2.4, 0.8 ), a = 0.55 * side, b = 0.4 * side;
+	return together( out, frameOf( { ...plan, corners: rectangle( a, b ), bays: [ [ a / 3, a / 3, a / 3 ], [ b ], [ a / 3, a / 3, a / 3 ], [ b ] ], steps: [ [ b / 4, b / 8 ], [ b / 4, 0.18 * b ] ], eave: { out: 0.5 }, closing: { as: 'gables', over: plan.masonry.out + 0.05 }, floor: { high: 0.15, out: 0.4 }, fills: [ [ 'wall', 'leaves', 'wall' ], [ 'wall' ], all( 3, 'wall' ), [ 'wall' ] ], wall: plan.masonry }, high ) );
 
 }
 

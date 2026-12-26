@@ -81,7 +81,7 @@ export function memorial( bays: readonly number[], { high = 5.6, falls = 1.15, m
 	for ( let i = 0; i <= n; i ++ ) {
 
 		const own = Math.max( tops[ i - 1 ] ?? 0, tops[ i ] ?? 0 ), side = 5.4 * radius, q = side / 2;
-		out.posts.push( { foot: [ x, 0, 0 ], head: [ x, own + ( through ? 1.5 : 0 ), 0 ], radius, corner: false } );
+		out.posts.push( { foot: [ x, 0, 0 ], head: [ x, own + ( through ? 1.5 : 0 ), 0 ], radius, corner: false, free: through } );
 		// (stones hold it on both sides)
 		Object.entries( terraced( [ [ x - q, q ], [ x + q, q ], [ x + q, - q ], [ x - q, - q ] ], [ { high: 0.2 * high, out: 0 } ], { moulded: true } ) ).forEach( ( [ k, v ] ) => ( out[ k as 'grounds' ] ).push( ...v as Skeleton[ 'grounds' ] ) );
 		if ( i === n ) break;

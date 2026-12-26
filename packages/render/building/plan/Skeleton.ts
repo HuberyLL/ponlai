@@ -30,8 +30,8 @@ export type Fill = 'wall' | 'leaves' | 'window' | 'boards' | 'seat' | 'moon' | '
 
 /** What anything in a skeleton may be called besides, so that a list of materials can tell two of one sort apart: the wall to the street and the one to the yard, a shop's front and the windows over it. It says where something is, never what it is made of. */
 export interface Named { of?: string }
-/** `hangs`: nothing is under its foot. `wide`: a post that is not as broad as it is deep, half its size along `way` and across it; `radius` is then its larger half. */
-export interface Post extends Named { foot: Vec; head: Vec; radius: number; corner: boolean; hangs?: boolean; wide?: readonly [ number, number ]; way?: Vec }
+/** `hangs`: nothing is under its foot; `free`: nothing lies on its head, it goes on past what it holds. `wide`: a post that is not as broad as it is deep, half its size along `way` and across it; `radius` is then its larger half. */
+export interface Post extends Named { foot: Vec; head: Vec; radius: number; corner: boolean; hangs?: boolean; free?: boolean; wide?: readonly [ number, number ]; way?: Vec }
 /** Something long that lies or leans: a tie between two posts, a beam across the house, a post that stands on a beam, a purlin, the rafter of a hip. */
 export interface Bar extends Named { as: 'tie' | 'beam' | 'strut' | 'purlin' | 'hip'; from: Vec; to: Vec; high: number; wide: number; round?: boolean; /** it is grown or cut in a curve: so far its middle lies off the straight line, upward, or away from `off` */ bow?: number; off?: Vec }
 /** A set of brackets on a post's head, on a corner's or on the tie between two: where its foot stands, the ways it reaches out, how high it is, how far it reaches in how many steps, and how thick the purlin on it is. `against`: a wall or a board is behind it, and nothing reaches out there. */

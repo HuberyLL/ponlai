@@ -2,11 +2,11 @@
 // thick block with a flat roof.
 //
 // Each is put together of what is there already, houses, walls and gates, moved to where they belong.
-import { type Corner, type FramePlan, type Skeleton, type Vec, type Wall, bones, frameOf, moved, rectangle, stacked, terraced, together, widened } from '../../../render/building.ts';
+import { type Corner, type Fill, type FramePlan, type Skeleton, type Vec, type Wall, bones, frameOf, moved, rectangle, stacked, terraced, together, widened } from '../../../render/building.ts';
 import { smallHouse, stepped } from './Frames.ts';
 import { broadGate, freeWall, hangingGate, screenWall } from './Gates.ts';
 import { all, courtHouse } from './Houses.ts';
-import { type Opened, opened } from './Works.ts';
+import { type Opened, opened, pierced } from './Works.ts';
 
 const sum = ( of: readonly number[] ) => of.reduce( ( a, b ) => a + b, 0 ), level = ( long: number, high: number ): Wall[ 'head' ] => [ [ 0, high ], [ long, high ] ];
 const walls = ( ...lines: ReadonlyArray<readonly [ Corner, Corner, number ]> ): Skeleton => bones( { walls: lines.map( ( [ a, b, high ] ) => freeWall( a, b, high ) ) } );
@@ -34,6 +34,23 @@ export function tallHouse( bays: readonly number[], { storeys = 2, high = 0.85, 
 		return last ? { ...gabled, posts: { ...gabled.posts, high: plan.posts.high * ( k ? 0.86 : 1 ) }, floor, fills } : { ...gabled, wall: { ...gabled.wall, past: undefined }, through: false, seat: 0.22, beam: { high: 0.22, wide: 0.14 }, steps: [], eave: { out: 0 }, closing: { as: 'floor', out: 0.02, thick: 0.05 }, floor, fills };
 
 	} ) );
+
+}
+
+/** Halls one behind the other with rooms between them on either hand, round one small court or more, all as wide as the halls: a house of the south-eastern coast. The first turns a wall to the street, a door in its middle bay and small windows beside it; `rows`: so many of longer houses stand along it on either hand, their fronts toward it. */
+export function deepHouse( bays: readonly number[], { halls = 2, yard = 4.6, rows = 0, high = 0.72, slopes = [ 0.42, 0.5, 0.56 ] }: { halls?: number; yard?: number; rows?: number; high?: number; slopes?: readonly number[] } = {} ): Skeleton {
+
+	const parts: Skeleton[] = [], wide = sum( bays ), n = bays.length, mid = Math.floor( n / 2 ), main = courtHouse( bays, { high, slopes, step: 4 } ), deep = sum( main.bays[ 1 ] ), each = deep + yard, first = ( halls - 1 ) * each / 2, room = courtHouse( [ yard - 0.6 ], { high: 0.78 * high * bays[ mid ] / ( yard - 0.6 ), slopes: [ 0.36, 0.44 ], step: 3 } ), aside = wide / 2 - sum( room.bays[ 1 ] ) / 2;
+	for ( let k = 0; k < halls; k ++ ) {
+
+		const z = first - k * each, front = k === 0, plan: FramePlan = { ...main, posts: { ...main.posts, high: main.posts.high * ( front ? 0.94 : 1 ) }, floor: k ? { ...main.floor, steps: undefined } : main.floor, fills: front ? [ bays.map( ( _, i ): Fill => i === mid ? 'boards' : 'wall' ), ...main.fills.slice( 1, 2 ), bays.map( ( _, i ): Fill => i === mid ? 'open' : 'window' ), main.fills[ 3 ] ] : main.fills };
+		parts.push( moved( pierced( frameOf( plan ), ( { as, out }, l ) => front && as === 'wall' && out[ 2 ] > 0.9 && l > 2 ? [ { at: l / 2, wide: 1.1, foot: 1.05, head: 2.05, ring: 0.12, rests: 0.15, fill: 'window' } ] : [] ), [ 0, 0, z ] ) );
+		if ( k ) for ( const e of [ - 1, 1 ] ) parts.push( moved( frameOf( { ...room, floor: { ...room.floor, steps: undefined } } ), [ e * aside, 0, z + each / 2 ], - e * Math.PI / 2 ) );
+
+	}
+	const long = ( halls - 1 ) * each + deep, count = Math.max( 3, Math.round( long / 3.4 ) ), row = courtHouse( Array.from( { length: count }, () => long / count ), { high: 0.8 * high * bays[ mid ] / ( long / count ), slopes: [ 0.4, 0.5 ], step: 3.6 } ), own = sum( row.bays[ 1 ] );
+	for ( let r = 0; r < rows; r ++ ) for ( const e of [ - 1, 1 ] ) parts.push( moved( frameOf( row ), [ e * ( wide / 2 + 2.4 + own / 2 + r * ( own + 2 ) ), 0, 0 ], - e * Math.PI / 2 ) );
+	return together( ...parts );
 
 }
 

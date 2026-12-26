@@ -1,6 +1,7 @@
 // What is fixed to a finished building of old China by a rule that stands in its list of materials: dragons'
-// heads that spit the rain off a terrace, a carved slab down the middle of its stair, wings under the ties of a porch, drums of stone at a gate, a board with
-// the hall's name, bells under the corners of the eaves, lanterns.
+// heads that spit the rain off a terrace, a carved slab down the middle of its stair, wings under the ties of a
+// porch, drums of stone at a gate, a board with the hall's name, bells under the corners of the eaves, lanterns,
+// hoods on the posts of an arch.
 //
 // No skeleton knows of them: they find their places from the posts, the openings, the rails and the hips that it
 // has, so the same hall hangs full of them in a palace and bare in a village.
@@ -29,6 +30,8 @@ export interface Trim {
 	bells?: boolean;
 	/** in the middle of each open bay of the front */
 	lanterns?: boolean;
+	/** over the head of a post that goes on past what it holds, and the board of cloud through it on both sides */
+	hood?: { of: Carved; board?: Carved };
 }
 /** What is set into the face of a wall. `row`: panels side by side with short posts between, as on a memorial arch; `field`: a face of its own in a frame, a carved piece in the middle of it. */
 export type Inlay = { as: 'row'; panel: CoatedTimber; long: number; high: number; post: CoatedTimber } | { as: 'field'; face: Skin; frame: Carved; middle: Carved };
@@ -115,7 +118,7 @@ function belled( s: Structure, { bars, roofs }: Skeleton ): void {
 
 }
 
-export function trimmed( s: Structure, house: Skeleton, { spout, ramp, brace, drum, board, bells, lanterns }: Trim, { rail, lattice }: { rail: RailingKit; /** one hangs in the open bays */ lattice: boolean } ): void {
+export function trimmed( s: Structure, house: Skeleton, { spout, ramp, brace, drum, board, bells, lanterns, hood }: Trim, { rail, lattice }: { rail: RailingKit; /** one hangs in the open bays */ lattice: boolean } ): void {
 
 	if ( spout && rail.as === 'stone' ) for ( const one of house.rails ) if ( one.of === 'terrace' ) spouted( s, one, house, rail, spout );
 	if ( ramp ) ramped( s, house, ramp );
@@ -127,8 +130,24 @@ export function trimmed( s: Structure, house: Skeleton, { spout, ramp, brace, dr
 		if ( lanterns && bare && out[ 2 ] > 0.9 ) hungLantern( s, [ middle[ 0 ], a[ 1 ] + high - ( lattice ? 0.46 : 0.02 ), middle[ 2 ] ] );
 
 	}
+	if ( hood ) hooded( s, house, hood );
 	if ( board ) named( s, house );
 	if ( bells ) belled( s, house );
+
+}
+
+/** The hoods of posts whose heads are free, and boards of cloud toward each side a tie comes from. */
+function hooded( s: Structure, { posts, bars }: Skeleton, { of, board }: NonNullable<Trim[ 'hood' ]> ): void {
+
+	for ( const { free, head, radius } of posts ) if ( free ) {
+
+		s.place( carved( s, 'hood', of, 2 ), [ head[ 0 ], head[ 1 ] - 0.01, head[ 2 ] ], Y, [ 0, 0, 1 ], { size: radius / 0.086, older: jog( s, 0.1 ) } );
+		const ties = bars.filter( ( b ) => b.as === 'tie' && [ b.from, b.to ].some( ( p ) => flat( p, head ) < 0.05 ) ), tie = ties.reduce<Skeleton[ 'bars' ][ number ] | undefined>( ( a, b ) => a && a.from[ 1 ] > b.from[ 1 ] ? a : b, undefined );
+		if ( ! tie || ! board ) continue;
+		const l = flat( tie.from, tie.to ), d: Vec = [ ( tie.to[ 0 ] - tie.from[ 0 ] ) / l, 0, ( tie.to[ 2 ] - tie.from[ 2 ] ) / l ], y = ( head[ 1 ] + tie.from[ 1 ] + tie.high / 2 ) / 2 + 0.1 * radius;
+		for ( const e of [ - 1, 1 ] ) s.place( carved( s, 'cloud board', board, 2 ), [ head[ 0 ], y, head[ 2 ] ], [ e * d[ 0 ], 0, e * d[ 2 ] ], Y, { size: 4.4 * radius, older: jog( s, 0.1 ) } );
+
+	}
 
 }
 

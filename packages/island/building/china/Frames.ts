@@ -11,6 +11,16 @@ export const LAID = 0.13;
 /** The steps between purlins, all as wide, each as steep as said. */
 export const stepped = ( wide: number, slopes: readonly number[] ): Array<readonly [ number, number ]> => slopes.map( ( k ) => [ wide, wide * k ] as const );
 
+/** The curve of a roof as the Song drew it: as high as `rise` of its depth from eave to eave; from the ridge down each purlin lies under the straight line from the last one to the eave, the first by a tenth of the height and each further one by half of that again. `runs`: how far it is from purlin to purlin, from the eave in. */
+export function bent( runs: readonly number[], rise: number ): Array<readonly [ number, number ]> {
+
+	const total = runs.reduce( ( a, b ) => a + b, 0 ), out: Array<readonly [ number, number ]> = [];
+	let far = total, y = 2 * total * rise, drop = y / 10;
+	for ( let i = runs.length - 1; i >= 0; i -- ) { const near = far - runs[ i ], next = i ? y * near / far - drop : 0; out.unshift( [ runs[ i ], y - next ] ); [ far, y, drop ] = [ near, next, drop / 2 ]; }
+	return out;
+
+}
+
 export interface SmallHouse extends Sizes { /** a post's thickness, which the rest goes by; how far the eave hangs out, how high the ground is and how far it goes out; a brick wall round the posts */ post: number; out: number; ground: number; apron: number; masonry: { thick: number; out: number } }
 /** A Qing house without brackets: a post is `high` of the middle bay's breadth high and an eleventh of that thick. */
 export function smallHouse( face: number, high: number ): SmallHouse {

@@ -370,13 +370,15 @@ function hippedOn( s: Structure, line: readonly Vec[], set: TileSet, kit: RidgeK
 
 }
 
+/** Whether a place lies beside the stretch from one point to another, and not only in the line of it: the gables of two halls that stand one behind the other are in one line. */
+const along = ( a: Vec, b: Vec, p: Vec ): boolean => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), u = ( ( p[ 0 ] - a[ 0 ] ) * ( b[ 0 ] - a[ 0 ] ) + ( p[ 2 ] - a[ 2 ] ) * ( b[ 2 ] - a[ 2 ] ) ) / l; return u > 0 && u < l; };
 /** The wall of masonry that closes a side at one end, if one stands right under the roof's edge there. */
 export function wallUnder( { walls }: Skeleton, side: Side, which: 0 | 1 ): Skeleton[ 'walls' ][ 0 ] | undefined {
 
 	const end = side.ends[ which ], sign = which ? 1 : - 1;
 	if ( ! ( 'over' in end ) ) return undefined;
-	const tip = onSide( side, sign * ( side.half + end.over ), 0 );
-	return walls.find( ( { as, from: a, out, thick } ) => as === 'gable' && sign * ( side.along[ 0 ] * out[ 0 ] + side.along[ 2 ] * out[ 2 ] ) > 0.9 && Math.abs( ( tip[ 0 ] - a[ 0 ] ) * out[ 0 ] + ( tip[ 2 ] - a[ 2 ] ) * out[ 2 ] - thick / 2 ) < 0.12 );
+	const tip = onSide( side, sign * ( side.half + end.over ), side.top / 2 );
+	return walls.find( ( { as, from: a, to: b, out, thick } ) => as === 'gable' && along( a, b, tip ) && sign * ( side.along[ 0 ] * out[ 0 ] + side.along[ 2 ] * out[ 2 ] ) > 0.9 && Math.abs( ( tip[ 0 ] - a[ 0 ] ) * out[ 0 ] + ( tip[ 2 ] - a[ 2 ] ) * out[ 2 ] - thick / 2 ) < 0.12 );
 
 }
 
@@ -388,7 +390,7 @@ const shutIn = ( { walls }: Skeleton, side: Side, which: 0 | 1 ): boolean => {
 	const end = side.ends[ which ], sign = which ? 1 : - 1;
 	if ( ! ( 'over' in end ) ) return false;
 	const tip = onSide( side, sign * ( side.half + end.over ), side.top / 2 );
-	return walls.some( ( { as, from: a, to: b, out, thick } ) => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), u = ( ( tip[ 0 ] - a[ 0 ] ) * ( b[ 0 ] - a[ 0 ] ) + ( tip[ 2 ] - a[ 2 ] ) * ( b[ 2 ] - a[ 2 ] ) ) / l; return as === 'parapet' && Math.abs( side.along[ 0 ] * out[ 0 ] + side.along[ 2 ] * out[ 2 ] ) > 0.9 && u > 0 && u < l && Math.abs( ( tip[ 0 ] - a[ 0 ] ) * out[ 0 ] + ( tip[ 2 ] - a[ 2 ] ) * out[ 2 ] ) < thick; } );
+	return walls.some( ( { as, from: a, to: b, out, thick } ) => as === 'parapet' && Math.abs( side.along[ 0 ] * out[ 0 ] + side.along[ 2 ] * out[ 2 ] ) > 0.9 && along( a, b, tip ) && Math.abs( ( tip[ 0 ] - a[ 0 ] ) * out[ 0 ] + ( tip[ 2 ] - a[ 2 ] ) * out[ 2 ] ) < thick );
 
 };
 
