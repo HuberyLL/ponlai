@@ -42,6 +42,11 @@ export { type Hole, type Outline, type Stretch, type WallFace, alongRun, battled
 export { type Face as WallSide, facesOfWalls, heaped, levelsOf, straightened } from './building/plan/Faces.ts';
 export { Aging, type Decay, shortened } from './building/plan/Decay.ts';
 export { type Front as Facade, type Opening, after, gridded, parted } from './building/plan/Front.ts';
+export { type Comb, cellsOf } from './building/plan/Combs.ts';
+export { type Honeycomb, type Tinge, growCell } from './building/Honeycomb.ts';
+export { type Inlay, type InlayPiece, type InlayTint, growInlay } from './building/Inlay.ts';
+export { type Panel, archArea, framing, oblongArea, spandrels } from './building/plan/Panels.ts';
+export { type StarPlan, insetRing, onGrid, starsOf } from './building/plan/Stars.ts';
 export { moved } from './building/plan/Moved.ts';
 export { raftersOf } from './building/plan/Rafters.ts';
 export { type Lap, type Layer, type Loose, climbed, crossed, lapped, strung, trackOf } from './building/plan/Rows.ts';
