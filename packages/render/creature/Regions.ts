@@ -3,6 +3,7 @@
 // and a row of feathers are given in these terms, so the same numbers fit a fox, a horse and a crow.
 import type { Skin } from './Skin.ts';
 import type { Skeleton } from './Bones.ts';
+import { spotsOn, stripesOn, type Spots, type Stripes } from './Markings.ts';
 import type { Build } from './Stance.ts';
 import { blend, clamp, cross, dot, size, smooth, squareTo, sub, unit, type Vec } from './Vec.ts';
 import { HELD, spread } from './Skin.ts';
@@ -48,7 +49,7 @@ function runsOf( s: Skeleton, build: Build, chains: Chains, face: ( v: Vec ) => 
 
 		build.legs.forEach( ( l ) => chain( l.blade ? 'fore' : 'hind', [ l.blade, l.upper, l.lower, l.foot, l.toes ].filter( ( n ) => n !== undefined ).map( ( name ) => ( { name } ) ), side ) );
 		if ( build.ears ) chain( 'ear', [ { name: build.ears } ], side );
-		if ( build.wing ) chain( 'wing', build.wing.arm.map( ( name ) => ( { name } ) ), side );
+		for ( const wing of build.wings ?? [] ) chain( 'wing', wing.arm.map( ( name ) => ( { name } ) ), side );
 
 	}
 	for ( const name of [ build.head, build.jaw ] ) if ( name ) { const i = s.find( name ); part[ i ] = 0; run[ i ] = face; }
@@ -105,6 +106,9 @@ export interface Where {
 	whisker?: number;
 	/** Along a line drawn beside an eye, as what an eye is lined with: its points by the eye's corners, -1 at the inner one and 1 at the outer one, and up from there, and how far to either side it reaches at each, all in halves of the opening's length. */
 	line?: [ number, number, number ][];
+	/** only its stripes, or its spots */
+	stripes?: Stripes;
+	spots?: Spots;
 	/** how softly it ends, how ragged its edge is, and how long the edge's bays are, in the body's length */
 	soft?: number;
 	ragged?: number;
@@ -175,7 +179,7 @@ export function within( ground: Ground, where: Where | Where[] | undefined, seed
 	const { skin, regions, parts, eyes } = ground, P = skin.position, n = P.length / 3, out = new Float32Array( n ).fill( 1 );
 	if ( ! where ) return out;
 	const on = where.on ? [ where.on ].flat() : [ ...PARTS ], soft = where.soft ?? 0.06, ragged = where.ragged ?? 0.05, grain = ( where.grain ?? 0.03 ) * regions.long;
-	const far = where.beside && ( where.beside[ 0 ] === 'eye' ? null : besideOf( skin, parts.indexOf( where.beside[ 0 ] ), where.beside[ 1 ] * 2 ) ), line = where.line && fromLine( ground, where.line ), held = where.of && [ 1, - 1 ].map( ( side ) => ground.bones.find( where.of!, side ) );
+	const far = where.beside && ( where.beside[ 0 ] === 'eye' ? null : besideOf( skin, parts.indexOf( where.beside[ 0 ] ), where.beside[ 1 ] * 2 ) ), line = where.line && fromLine( ground, where.line ), marked = where.stripes ? stripesOn( skin, where.stripes, 31 + Math.round( 7 * seed ) ) : where.spots ? spotsOn( skin, where.spots, 31 + Math.round( 7 * seed ) ) : null, held = where.of && [ 1, - 1 ].map( ( side ) => ground.bones.find( where.of!, side ) );
 	for ( let i = 0; i < n; i ++ ) {
 
 		const x = P[ i * 3 ] / grain + seed * 17.3, y = P[ i * 3 + 1 ] / grain, z = P[ i * 3 + 2 ] / grain, r = ragged ? ragged * ( noise3( x, y, z ) + 0.5 * noise3( 2.3 * x, 2.3 * y, 2.3 * z ) ) : 0;
@@ -194,6 +198,7 @@ export function within( ground: Ground, where: Where | Where[] | undefined, seed
 			k *= smooth( 1 + 4 * soft, 1 - 4 * soft, d + 3 * r );
 
 		}
+		if ( marked ) k *= marked[ i ];
 		if ( line ) k *= smooth( 1 + 4 * soft, 1 - 4 * soft, line[ i ] + 2 * r );
 		if ( where.near ) { const m = ground.marks[ where.near[ 0 ] ]; k *= smooth( 1 + 4 * soft, 1 - 4 * soft, Math.hypot( P[ i * 3 ] - m[ 0 ], P[ i * 3 + 1 ] - m[ 1 ], P[ i * 3 + 2 ] - m[ 2 ] ) / where.near[ 1 ] + 2 * r ); }
 		if ( where.whisker && k ) { let d = Infinity; for ( const w of ground.whiskers ?? [] ) d = Math.min( d, Math.hypot( Math.abs( P[ i * 3 ] ) - w[ 0 ], P[ i * 3 + 1 ] - w[ 1 ], P[ i * 3 + 2 ] - w[ 2 ] ) ); k *= smooth( 1 + 4 * soft, 1 - 4 * soft, d / where.whisker + 2 * r ); }

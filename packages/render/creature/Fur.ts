@@ -43,7 +43,8 @@ export interface Sort {
 	wool: Growing & { long: number };
 	stray: [ number, number ];
 	arc?: number;
-	wave?: [ number, number ];
+	/** it swings to one side and back: over what length, how far, and how much of that a whole lock does together, 0 to 1 */
+	wave?: [ number, number, number? ];
 	tuft?: { apart: [ number, number, number ]; grip: number };
 	/** long hair grows in clumps, each of which curls up and back from a share of its length on, by so many degrees to its tip */
 	curl?: { turn: number; from: number };
@@ -142,7 +143,7 @@ export function layFur( ground: Ground, fur: Fur, { names, shares }: { names: st
 
 	}
 	all = spread( skin, all, W, 6 );
-	const flow = flowOf( ground, fur.sag ?? 0.5 ), grown = new Float32Array( n ).fill( fur.only ? 0 : 1 ), hung = new Float32Array( n );
+	const flow = flowOf( ground, fur.sag ?? 0.5 ), grown = new Float32Array( n ).fill( fur.only ? 0 : 1 ), hung = new Float32Array( n ), falls = new Float32Array( n );
 	fur.tufts?.forEach( ( { where, long: own, but, aside = 0, hang = 0 }, seed ) => {
 
 		const on = within( ground, where, seed + 40 );
@@ -156,12 +157,13 @@ export function layFur( ground: Ground, fur: Fur, { names, shares }: { names: st
 			grown[ i ] = Math.max( grown[ i ], w );
 			flow[ i * 3 ] += w * aside * Math.sign( P[ i * 3 ] );
 			hung[ i ] = mix( hung[ i ], hang, w );
+			falls[ i ] = mix( falls[ i ], aside, w );
 
 		}
 
 	} );
 	const make = () => new Float32Array( n );
-	const out: Lie = { length: make(), lift: make(), lie: make(), thick: make(), lock: make(), droop: make(), wild: make(), stout: make(), curl: make(), hang: hung, flow: new Float32Array( n * 3 ), toneNames: names, tones: shares };
+	const out: Lie = { length: make(), lift: make(), lie: make(), thick: make(), lock: make(), droop: make(), wild: make(), stout: make(), curl: make(), hang: hung, aside: falls, flow: new Float32Array( n * 3 ), toneNames: names, tones: shares };
 	for ( let i = 0; i < n; i ++ ) {
 
 		const o = i * W, L = all[ o ], near = 1 - Math.exp( - L / sort.long ), full = smooth( 0.8, 3, L / sort.long ), [ lift, lock, wild, thick, stout, droop, curl ] = all.subarray( o + 1, o + W );
@@ -191,6 +193,13 @@ export function layFur( ground: Ground, fur: Fur, { names, shares }: { names: st
 
 }
 
+/** A summer coat: short and close, with a shine; over a cheek or a throat it stands off a little. A big cat's, a deer's, a horse's. */
+export const SLEEK: Sort = {
+	long: 9, lift: 38, lie: 0.3, lock: [ 0.05, 0.24 ], fine: 0.7,
+	outer: { width: [ 0.036, 0.006, 0.1 ], cover: 2.1, many: 1.3 }, wool: { width: [ 0.034, 0.002, 0.06 ], cover: 3.4, long: 0.62 },
+	stray: [ 0.1, 0.05 ], arc: 0.02, tuft: { apart: [ 0.16, 0.9, 3 ], grip: 0.35 }, fibre: { core: 0.42 },
+};
+
 /** A winter coat: long and thick, standing off the body over deep wool. A fox's, a snow leopard's, a squirrel's. */
 export const PLUSH: Sort = {
 	long: 14, lift: 61, lie: 0.4, lock: [ 0.06, 0.32 ], fine: 0.55,
@@ -216,5 +225,5 @@ export const SILK: Sort = {
 export const CURLS: Sort = {
 	long: 26, lift: 54, lie: 0.3, lock: [ 0.08, 0.82 ], fine: 0.9, droop: 0.24,
 	outer: { width: [ 0.022, 0.0016, 0.07 ], cover: 1.7, many: 1.2 }, wool: { width: [ 0.022, 0.0008, 0.05 ], cover: 1.2, long: 0.55 },
-	stray: [ 0.08, 0.05 ], arc: 0.02, wave: [ 84, 4.5 ], tuft: { apart: [ 0.085, 1.4, 5 ], grip: 0.72 }, curl: { turn: 150, from: 0.5 }, uneven: 0.2, clump: [ 0.26, 4, 34 ], steps: 12, fibre: { core: 0.4 },
+	stray: [ 0.06, 0.02 ], arc: 0.012, wave: [ 90, 6.5, 0.85 ], tuft: { apart: [ 0.085, 1.4, 5 ], grip: 0.72 }, curl: { turn: 150, from: 0.5 }, uneven: 0.2, clump: [ 0.26, 4, 34 ], steps: 12, fibre: { core: 0.4 },
 };

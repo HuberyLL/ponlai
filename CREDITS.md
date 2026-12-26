@@ -133,9 +133,9 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   measures of a fox; the skull *Red Fox (Vulpes vulpes)*, rasmus_allesoee,
   [Sketchfab](https://sketchfab.com/3d-models/3c1916acb5184d9cbebb182ea0b12a4d); and *Test scan of
   taxidermy fox*, Jakob.Normand,
-  [Sketchfab](https://sketchfab.com/3d-models/b961f8be18fd4765be1fccfe47ee2512). The qilin, the lion
-  and the jingwei: the bare bodies *Goat Model*, *Cat Model* and *Raven Model*, Lova Dahn, Sketchfab,
-  each changed to the build of its creature.
+  [Sketchfab](https://sketchfab.com/3d-models/b961f8be18fd4765be1fccfe47ee2512). The other
+  creatures: the bare bodies *Goat Model*, *Cat Model*, *Raven Model* and *Equine Model*, Lova Dahn,
+  Sketchfab, each changed to the build of its creature.
 
 ## Fonts
 

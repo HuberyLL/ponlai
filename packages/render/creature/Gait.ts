@@ -44,6 +44,8 @@ export interface Gait {
 	/** strides a second */
 	pace: number;
 	hind: Tread;
+	/** the pairs between them, of a beast with more than four legs */
+	mid?: Tread;
 	fore: Tread;
 	/** the trunk is carried so much lower than at rest */
 	low: number;
@@ -97,7 +99,7 @@ const hop = ( u: number, crest: number ) => { const a = 1.35, b = a * ( 1 - cres
 
 export function gaitOf( s: Skeleton, build: Build, gait: Gait, course: Course ): ( t: number ) => Stance {
 
-	const treads = build.legs.map( ( _, i ) => i === 0 ? gait.hind : gait.fore ), hips = s.from[ s.find( build.trunk[ 0 ] ) ], ways = build.trunk.map( ( b ) => s.from[ s.find( b ) ][ 2 ] );
+	const treads = build.legs.map( ( _, i, all ) => i === 0 ? gait.hind : i < all.length - 1 ? gait.mid ?? gait.fore : gait.fore ), hips = s.from[ s.find( build.trunk[ 0 ] ) ], ways = build.trunk.map( ( b ) => s.from[ s.find( b ) ][ 2 ] );
 	const curves = treads.map( ( t ) => ( { slope: around( t.slope ), toes: around( t.toes ) } ) );
 	const rest = build.legs.map( ( l ) => { const i = s.find( l.toes ); return { joint: s.from[ i ], tip: s.to[ i ] }; } );
 	// where the pair's legs hang along the trunk

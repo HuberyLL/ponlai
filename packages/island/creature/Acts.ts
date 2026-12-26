@@ -28,7 +28,7 @@ export const look = ( tall: number, bears: Bears = {} ): Act => sized( { seconds
 export const roar = ( tall: number, bears: Bears = {} ): Act => sized( { seconds: 5, loop: true, keys: [
 	[ 0, { move: [ 0, - 2, 0 ], hips: [ 0, 0, 0 ], shoulders: [ - 1, 0, 0 ], neck: [ - 26, 4, 0 ], head: [ - 2, 6, 0 ], jaw: 0, ears: [ 0, 0, 0, 0 ], lids: 0, trail: [ 4, 6, 4, 6 ], feet: [ { at: [ 4, 0, - 30 ], slope: 7 }, { at: [ 2, 0, 18 ], slope: - 4 }, { at: [ 4, 0, 12 ], slope: - 3 }, { at: [ 4, 0, - 10 ], slope: 3 } ] } ],
 	[ 0.9, { move: [ 0, - 6, - 14 ], shoulders: [ 2, 2, 0 ], neck: [ - 36, 6, 0 ], head: [ 16, 8, 0 ], jaw: 3, ears: [ 20, 6, 20, 6 ], trail: [ 10, 10, 2, 4 ] } ],
-	[ 1.5, { move: [ 0, - 4, 12 ], shoulders: [ - 3, 4, 0 ], neck: [ - 20, 10, 0 ], head: [ - 12, 14, 3 ], jaw: 30, ears: [ 50, 12, 50, 12 ], lids: 0.25, trail: [ 16, 16, - 4, 0 ] } ],
+	[ 1.5, { move: [ 0, - 4, 12 ], shoulders: [ - 3, 4, 0 ], neck: [ - 20, 10, 0 ], head: [ - 12, 14, 3 ], jaw: 30, ears: [ 50, 12, 50, 12 ], lids: 0.5, trail: [ 16, 16, - 4, 0 ] } ],
 	[ 2.3, { neck: [ - 21, 14, 2 ], head: [ - 14, 20, 6 ], jaw: 35 } ],
 	[ 2.8, { neck: [ - 20, 9, 0 ], head: [ - 12, 11, - 2 ], jaw: 33 } ],
 	[ 3.3, { move: [ 0, - 3, 6 ], shoulders: [ - 2, 2, 0 ], neck: [ - 23, 8, 0 ], head: [ - 6, 10, 0 ], jaw: 14, ears: [ 30, 8, 30, 8 ], lids: 0.1, trail: [ 10, 10, 4, 4 ] } ],

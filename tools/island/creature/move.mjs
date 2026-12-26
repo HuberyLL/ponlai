@@ -1,7 +1,7 @@
 // Writes a creature's motion for Blender, and measures it: move.mjs <out folder> <kind> <motion> [--fps <n>] [--seconds <s>] [--as <name>]
 //
 // The bones are those of <out folder>/bodies/<kind>.skin ( pull.mjs ). <name>.bin holds, for every frame, each bone's 3 × 4 matrix from the resting body ( metres );
-// <name>.json the frames' rate and count, the bones' names and the way of its middle over the ground.
+// <name>.json the frames' rate and count, the bones' names, how far the lids are shut and the way of its middle over the ground.
 // Printed: how far each leg is drawn out ( over 1 it cannot reach its foot ), how far a foot slides
 // while it is down, how much the shoulders and the head rise and fall, and for a motion that goes round
 // how far its end is from its beginning.
@@ -21,7 +21,7 @@ const fps = motion.loop && ! asked ? frames / seconds : near;
 // (what it trails has come to its own swing before the first frame: a heavy tail takes a while)
 const each = Math.ceil( 240 / fps ), dt = 1 / ( fps * each ), before = Math.round( ( motion.loop ? 6 : 2 ) * fps ), next = play( kind, s, motion, dt, - before / fps );
 const B = s.names.length, all = new Float32Array( frames * B * 12 ), head = s.find( kind.build.head ), chest = s.find( kind.build.trunk.at( - 1 ) );
-const drawn = [], heights = [], down = [];
+const drawn = [], heights = [], down = [], lids = [];
 let turned = 0, last = null;
 for ( let f = - before; f <= frames; f ++ ) for ( let k = 0; k < each; k ++ ) {
 
@@ -35,6 +35,7 @@ for ( let f = - before; f <= frames; f ++ ) for ( let k = 0; k < each; k ++ ) {
 	drawn.push( now.stood.drawn );
 	heights.push( [ now.stood.at.from[ chest ][ 1 ], now.stood.at.from[ head ][ 1 ] ] );
 	down.push( motion.down( now.t ) );
+	lids.push( motion.stance( now.t ).lids );
 
 }
 const most = ( k ) => drawn[ 0 ].map( ( _, i ) => Math[ k ]( ...drawn.map( ( d ) => d[ i ] ) ).toFixed( 3 ) ).join( ' ' ), span = ( i ) => ( Math.max( ...heights.map( ( h ) => h[ i ] ) ) - Math.min( ...heights.map( ( h ) => h[ i ] ) ) ).toFixed( 1 );
@@ -43,5 +44,5 @@ for ( let f = 1; f < frames; f ++ ) down[ f ].forEach( ( p, i ) => { const q = d
 mkdirSync( out, { recursive: true } );
 const to = join( out, as ?? `${ name }-${ what }` );
 writeFileSync( `${ to }.bin`, all );
-writeFileSync( `${ to }.json`, JSON.stringify( { kind: name, motion: what, fps, frames, bones: s.names, path: Array.from( { length: frames }, ( _, f ) => motion.middle( f / fps ).map( ( v ) => v * u ) ) } ) );
+writeFileSync( `${ to }.json`, JSON.stringify( { kind: name, motion: what, fps, frames, bones: s.names, lids, path: Array.from( { length: frames }, ( _, f ) => motion.middle( f / fps ).map( ( v ) => v * u ) ) } ) );
 console.log( `${ what }: ${ frames } frames at ${ fps.toFixed( 2 ) }; legs drawn out most ${ most( 'max' ) }, least ${ most( 'min' ) }; slides ${ slid.toFixed( 3 ) }; shoulders rise ${ span( 0 ) }, head ${ span( 1 ) }; quickest turn ${ ( turned * 180 / Math.PI ).toFixed( 0 ) }° a frame${ motion.loop ? `; end to beginning ${ last.toFixed( 4 ) }` : '' }` );

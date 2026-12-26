@@ -3,7 +3,7 @@
 // Given are the hips, the shoulders, the neck, the head and where each foot is; the legs between them
 // are solved. So a foot stays exactly where it stands, whatever the body does above it.
 import { place, restPose, type Placed, type Pose, type Skeleton } from './Bones.ts';
-import { add, after, back, cross, euler, size, squareTo, sub, times, turnAbout, turned, unit, type Turn, type Vec } from './Vec.ts';
+import { add, after, back, cross, euler, size, squareTo, sub, times, turnAbout, turned, unit, STILL, type Turn, type Vec } from './Vec.ts';
 
 /** One leg's bones, from the body down; the left one stands for both. */
 export interface Leg {
@@ -27,6 +27,8 @@ export interface Wing {
 	quills: string[];
 	/** Folded: which way each of the three points, and the outermost and the innermost feather; how far the plane is rolled down, and how it slopes to the rear; how far the shoulder stands off the body, and each feather on the one under it, the kind's unit. */
 	shut: { arm: Vec; quills: [ number, number ]; roll: number; slope: number; out: number; stack: number };
+	/** Spread: which way each of the three points, for a wing that does not rest as it is spread; its feathers go with them. */
+	wide?: Vec;
 }
 
 /** The long feathers of a tail: the bone they stand on, and their own bones' name, numbered from the outermost in. */
@@ -42,8 +44,8 @@ export interface Build {
 	ears?: string;
 	eyes?: string;
 	legs: Leg[];
-	/** a bird's wings and the feathers of its tail */
-	wing?: Wing;
+	/** its wings, the foremost pair first, and the feathers of a bird's tail */
+	wings?: Wing[];
 	fan?: Fanned;
 	/** how much each bone's flesh widens and deepens with a breath, shares */
 	swells?: Record<string, [ number, number ]>;
@@ -87,10 +89,12 @@ export interface Stance {
 	lids?: number;
 	/** the breath in the chest, 0 to 1 */
 	breath?: number;
-	/** the left wing and the right one: folded where nothing is said */
-	wings?: [ Span, Span ];
+	/** the left wing and the right one, and so on for every pair; what is not said of a pair is as with the first, and folded where nothing is said */
+	wings?: Span[];
 	/** the tail: lifted, turned to the left, and how wide its feathers are spread against how they rest */
 	tail?: [ number, number, number ];
+	/** a bone's turn in the world where the motion sets it itself, by the turn of the one it hangs on; else null */
+	own?: ( bone: number, parent: Turn ) => Turn | null;
 }
 
 const level = ( b: Bearing ) => euler( b.pitch, b.yaw, b.roll );
@@ -111,7 +115,7 @@ function curved( shoulders: Bearing, neck: Bearing, head: Bearing, many: number 
 }
 
 /** The turn that carries the pair of square unit vectors a, n into b, m. */
-function carry( a: Vec, n: Vec, b: Vec, m: Vec ): Turn {
+export function carry( a: Vec, n: Vec, b: Vec, m: Vec ): Turn {
 
 	const c = cross( a, n ), d = cross( b, m );
 	const R = [ 0, 1, 2 ].map( ( i ) => [ 0, 1, 2 ].map( ( j ) => b[ i ] * a[ j ] + m[ i ] * n[ j ] + d[ i ] * c[ j ] ) ), t = R[ 0 ][ 0 ] + R[ 1 ][ 1 ] + R[ 2 ][ 2 ];
@@ -133,12 +137,12 @@ export function numbered( s: Skeleton, name: string, side: number ): number[] {
 }
 
 /** How a wing's bones and its feathers are turned, and how far each has slid over the next, by the turn of the breast that it hangs on. */
-function winged( s: Skeleton, { arm, quills, shut }: Wing, { open, lift, tip, sweep, twist }: Span, side: number, on: Turn ) {
+function winged( s: Skeleton, { arm, quills, shut, wide }: Wing, { open, lift, tip, sweep, twist }: Span, side: number, on: Turn ) {
 
 	const out = new Map<number, { turn: Turn; slide: Vec }>(), bones = arm.map( ( b ) => s.find( b, side ) ), feathers = quills.flatMap( ( q ) => numbered( s, q, side ) );
 	const rest = ( i: number ) => { const d = sub( s.to[ i ], s.from[ i ] ); return Math.atan2( - d[ 2 ], Math.abs( d[ 0 ] ) ); }, sloped = after( on, turnAbout( [ 1, 0, 0 ], - shut.slope * DEG * ( 1 - open ) ) );
 	const plane = ( hand: number ) => after( after( sloped, turnAbout( [ 0, 0, 1 ], side * ( ( 1 - open ) * - shut.roll * DEG + open * ( lift + hand * tip ) ) ) ), turnAbout( [ 1, 0, 0 ], - twist ) );
-	const planes = [ plane( 0 ), plane( 0 ), plane( 1 ) ], put = ( i: number, k: number, folded: number, slide: Vec ) => out.set( i, { turn: after( planes[ k ], turnAbout( [ 0, 1, 0 ], side * ( ( folded * DEG - rest( i ) ) * ( 1 - open ) + sweep ) ) ), slide } );
+	const planes = [ plane( 0 ), plane( 0 ), plane( 1 ) ], put = ( i: number, k: number, folded: number, slide: Vec ) => out.set( i, { turn: after( planes[ k ], turnAbout( [ 0, 1, 0 ], side * ( ( folded * DEG - rest( i ) ) * ( 1 - open ) + ( wide ? wide[ k ] * DEG - rest( bones[ k ] ) : 0 ) * open + sweep ) ) ), slide } );
 	bones.forEach( ( i, k ) => put( i, k, shut.arm[ k ], k ? [ 0, 0, 0 ] : turned( on, [ side * shut.out * ( 1 - open ), 0, 0 ] ) ) );
 	feathers.forEach( ( i, q ) => { const k = Math.max( 0, bones.indexOf( s.parent[ i ] ) ), t = feathers.length > 1 ? q / ( feathers.length - 1 ) : 0; put( i, k, shut.quills[ 0 ] + ( shut.quills[ 1 ] - shut.quills[ 0 ] ) * t, turned( planes[ k ], [ 0, shut.stack * q * ( 1 - open ), 0 ] ) ); } );
 	return out;
@@ -165,12 +169,13 @@ export function stand( s: Skeleton, build: Build, stance: Stance ): Stood {
 	// (bones come after their parents: when a leg's first bone is reached, what it hangs on is placed)
 	const leg = new Map<number, { leg: Leg; foot: Footing; side: number; which: number }>();
 	build.legs.forEach( ( l, i ) => [ 1, - 1 ].forEach( ( side, k ) => { if ( stance.feet[ i * 2 + k ] ) leg.set( s.find( l.blade ?? l.upper, side ), { leg: l, foot: stance.feet[ i * 2 + k ], side, which: i * 2 + k } ); } ) );
-	const wing = new Map( ( build.wing ? [ 1, - 1 ] : [] ).map( ( side ) => [ s.find( build.wing!.arm[ 0 ], side ), side ] ) ), slides = new Map<number, Vec>(), tail = build.fan && s.find( build.fan.on );
+	const wings = new Map( ( build.wings ?? [] ).flatMap( ( wing, pair ) => [ 1, - 1 ].map( ( side ) => [ s.find( wing.arm[ 0 ], side ), { wing, pair, side } ] as const ) ) ), slides = new Map<number, Vec>(), tail = build.fan && s.find( build.fan.on );
 	for ( let i = 0; i < s.names.length; i ++ ) {
 
 		const p = s.parent[ i ];
 		from.push( p < 0 ? stance.at : add( from[ p ], turned( world[ p ], sub( s.from[ i ], s.from[ p ] ) ) ) );
-		if ( wing.has( i ) ) { const side = wing.get( i )!; for ( const [ b, { turn, slide } ] of winged( s, build.wing!, stance.wings?.[ side > 0 ? 0 : 1 ] ?? FOLDED, side, world[ p ] ) ) { given.set( b, turn ); slides.set( b, slide ); } }
+		const spreads = wings.get( i );
+		if ( spreads ) { const { wing, pair, side } = spreads, k = side > 0 ? 0 : 1; for ( const [ b, { turn, slide } ] of winged( s, wing, stance.wings?.[ pair * 2 + k ] ?? stance.wings?.[ k ] ?? FOLDED, side, world[ p ] ) ) { given.set( b, turn ); slides.set( b, slide ); } }
 		const slide = slides.get( i );
 		if ( slide ) { from[ i ] = add( from[ i ], slide ); slid.set( i, turned( back( world[ p ] ), slide ) ); }
 		if ( i === tail && stance.tail ) {
@@ -208,7 +213,7 @@ export function stand( s: Skeleton, build: Build, stance: Stance ): Stood {
 			given.set( low, carry( unit( b ), squareTo( n0, unit( b ) ), v, squareTo( n, v ) ) );
 
 		}
-		const w = given.get( i ) ?? ( p < 0 ? level( stance.hips ) : world[ p ] );
+		const w = stance.own?.( i, p < 0 ? [ ...STILL ] as Turn : world[ p ] ) ?? given.get( i ) ?? ( p < 0 ? level( stance.hips ) : world[ p ] );
 		world.push( w );
 		pose.turns[ i ] = p < 0 ? w : after( back( world[ p ] ), w );
 

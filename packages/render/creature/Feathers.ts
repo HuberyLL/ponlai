@@ -42,6 +42,8 @@ export interface Feather {
 	barbs: [ number, number ];
 	/** up to where along it the barbs are down */
 	down: number;
+	/** between which places along it its barbs stand apart, as a peacock's do below its eye, and how many times further than in a closed vane */
+	open?: [ number, number, number ];
 	/** how many splits there are in a vane, and how far a barb strays from its fellows */
 	split: number;
 	stray: number;
@@ -69,7 +71,7 @@ export interface Cloak {
 	wild?: number;
 }
 
-/** A row of a wing's smaller feathers. */
+/** A row of a wing's smaller feathers. They go with its bones and not with its skin, which crumples when the wing is shut. */
 export interface Covert {
 	/** where they stand: from the long ones' roots ( 0 ) to the wing's front edge ( 1 ), or as far before them up a tail */
 	at: number;
@@ -96,6 +98,8 @@ export interface Fan {
 	rows: Covert[];
 	/** a wing's bones, the shoulder's, the forearm's and the hand's: its front edge runs along them. A tail has none, its rows climb up its own feathers' way */
 	arm?: [ string, string, string ];
+	/** half as thick as the flesh is that the rows lie over */
+	thick?: number;
 }
 
 /** One feather, or one on either side, along a chain of bones. */
@@ -245,7 +249,7 @@ function draw( out: Sheaf, plumage: Plumage, f: Laid, holder: ( u: number ) => n
 	for ( const s of [ - 1, 1 ] ) {
 
 		// ( as many as stand side by side, no finer than is asked )
-		const typical = ( sort.barbs[ 0 ] + sort.barbs[ 1 ] ) / 2 * RAD, apart = Math.max( least / Math.sin( typical ), 0.004 * L ), many = Math.max( 6, Math.round( ( 1 - NECK ) * L / apart ) ), splits = Array.from( { length: sort.split > rng() ? Math.round( sort.split * ( 0.5 + rng() ) ) : 0 }, () => ( { at: sort.down + ( 0.97 - sort.down ) * rng(), by: 0.1 + 0.16 * rng() } ) );
+		const typical = ( sort.barbs[ 0 ] + sort.barbs[ 1 ] ) / 2 * RAD, apart = Math.max( least / Math.sin( typical ), 0.004 * Math.min( L, 120 ) ), many = Math.max( 6, Math.round( ( 1 - NECK ) * L / apart ) ), splits = Array.from( { length: sort.split > rng() ? Math.round( sort.split * ( 0.5 + rng() ) ) : 0 }, () => ( { at: sort.down + ( 0.97 - sort.down ) * rng(), by: 0.1 + 0.16 * rng() } ) );
 		for ( let i = 0; i < many; i ++ ) {
 
 			const u0 = NECK + ( 0.985 - NECK ) * ( i + 0.5 * rng() ) / many, soft = 1 - smooth( sort.down - 0.1, sort.down + 0.06, u0 );
@@ -258,7 +262,7 @@ function draw( out: Sheaf, plumage: Plumage, f: Laid, holder: ( u: number ) => n
 			let reach = wideAt( sort.vane, u0, s );
 			for ( let k = 0; k < 5; k ++ ) reach = mix( reach, wideAt( sort.vane, Math.min( 1, u0 + reach / tan ), s ), 0.7 );
 			reach *= f.broad * ( 1 + sort.stray * 0.6 * ( rng() - 0.6 ) );
-			if ( reach < 0.004 ) continue;
+			if ( reach < 0.004 || sort.open && u0 > sort.open[ 0 ] && u0 < sort.open[ 1 ] && i % sort.open[ 2 ] ) continue;
 			const wobble = 0.018 * ( rng() - 0.5 ), dull = 1 + 0.22 * ( rng() - 0.5 ), curl = soft * ( rng() - 0.5 ), rise = soft * ( 0.1 + 0.25 * rng() ), arch = sort.arch * RAD, w = Math.max( 1e-6, wideAt( sort.vane, u0 + 0.6 * reach / tan, s ) * f.broad );
 			for ( let j = 0; j < STEPS; j ++ ) {
 
@@ -328,7 +332,7 @@ export function plumesOn( ground: Ground, plumage: Plumage, { seed = 1, least }:
 			}
 			const up = row.under ? times( n, - 1 ) : n, long = full * mix( row.long[ 0 ], row.long[ 1 ], s ) * ( 1 + 0.08 * ( rng() + rng() - 1 ) );
 			// ( those nearer to the edge turn more to the rear than the long ones under them )
-			lay( { at: add( at, up, 0.012 * full * ( 0.3 + row.at ) ), way: squareTo( way, up ), up, long, broad: row.broad ?? 1, lift: row.lift, round: 0, roll: fan.tilt * RAD * 0.6 * ( row.under ? - 1 : 1 ), side: row.under ? - side : side, sort: row.sort, shade: 0.7 * ( rng() + rng() - 1 ), seed: Math.floor( rng() * 2 ** 31 ) }, { bones: [ on, hold ], second: [ 0.12 * row.at, 1 ] } );
+			lay( { at: add( at, up, 0.004 * full + ( fan.thick ?? 0 ) * Math.sqrt( Math.min( 1, 3 * row.at ) ) * ( 1 - 0.6 * smooth( 0.6, 1, row.at ) ) ), way: squareTo( way, up ), up, long, broad: row.broad ?? 1, lift: row.lift, round: 0, roll: fan.tilt * RAD * 0.6 * ( row.under ? - 1 : 1 ), side: row.under ? - side : side, sort: row.sort, shade: 0.7 * ( rng() + rng() - 1 ), seed: Math.floor( rng() * 2 ** 31 ) }, { bones: [ on, hold ], second: [ 0.12 * row.at, 1 ] } );
 
 		}
 

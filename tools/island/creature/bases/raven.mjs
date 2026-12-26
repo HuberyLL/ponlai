@@ -1,5 +1,5 @@
 // The raven: a sculpted bare skin, standing, its wings held out, its beak open. Its own units; x to its left, y up, z ahead.
-// Its eye is a shallow pit, over which an animal's own lids are drawn ( refine.mjs ). The long feathers it was sculpted with
+// Its eye is a shallow pit: it is opened there, and round lids are drawn ( refine.mjs ). The long feathers it was sculpted with
 // are not used; their places and lengths are, evened out ( `fans` ).
 export default {
 	file: 'scans/raven_model.glb', credit: '"Raven Model" by Lova Dahn ( CC BY 4.0 )', nodes: [ 'Object_8' ], scale: 1000,
@@ -9,16 +9,19 @@ export default {
 		lower: [ [ 0, 207.9, 184.1 ], [ 3.2, 214.7, 180 ], [ 4.6, 220.9, 174 ], [ 5.8, 228.4, 165 ], [ 8.2, 235.1, 155 ], [ 13, 243, 144 ] ],
 	},
 	inside: { at: [ 0, 243.9, 160 ], within: [ 'upper', 'lower' ] },
+	hole: { at: [ 18.2, 254, 137 ], reach: 4.4 },
 	joints: {
 		tail: [ [ 0, 141, - 126 ], [ 0, 121, - 164 ] ], croup: [ 0, 178, - 62 ], loin: [ 0, 192, - 28 ], back: [ 0, 207, 8 ],
 		nape: [ [ 0, 217, 48 ], [ 0, 232, 76 ], [ 0, 251, 103 ] ],
-		nose: [ 0, 220, 193 ], jaw: [ 0, 242, 129 ], chin: [ 0, 208, 184 ], eye: [ 18, 254, 137 ], look: [ 28, 254.6, 140.4 ],
+		nose: [ 0, 220, 193 ], jaw: [ 0, 242, 129 ], chin: [ 0, 208, 184 ], eye: [ 14.3, 253.7, 135.3 ], look: [ 24.7, 254.3, 138.9 ],
 		wing: [ [ 48, 220, 33 ], [ 106, 213, - 13 ], [ 204, 212, 33 ], [ 272, 205, 40 ] ],
 		hip: [ 34, 158, - 42 ], knee: [ 43, 118, - 16 ], heel: [ 39, 61, - 30 ], ball: [ 40, 10, - 3 ], toe: [ 41, 3, 47 ], spur: [ 39, 3, - 43 ],
 	},
 	neck: { withers: [ 0, 246, 30 ], breast: [ 0, 176, 90 ], poll: [ 0, 274, 88 ], throat: [ 0, 222, 122 ], taut: 0 },
 	marks: { nose: [ '', 0, 220, 193 ], chin: [ '', 0, 208, 184 ], corner: [ '', 13, 243, 143 ], head: [ '', 0, 254, 130 ] },
-	eye: { at: [ 18, 254, 137 ], ball: 4.6 },
+	eye: { at: [ 14.3, 253.7, 135.3 ], ball: 6.3, lid: 6.7, out: [ 0.945, 0.05, 0.33 ], across: [ 0.33, 0, - 0.945 ], edge: [
+		{ at: - 5.7, top: - 0.4, bottom: - 0.4 }, { at: - 4.5, top: 2.6, bottom: - 3 }, { at: - 2.2, top: 4.3, bottom: - 4.4 }, { at: 0, top: 4.8, bottom: - 4.9 }, { at: 2.3, top: 4.4, bottom: - 4.4 }, { at: 4.5, top: 2.8, bottom: - 2.8 }, { at: 5.7, top: 0.2, bottom: 0.2 },
+	] },
 	fans: [
 		{ quill: 'primary', on: 'wing3', many: 10, root: [ [ 264, 206, 40 ], [ 234, 209, 32 ], [ 206, 210, 25 ] ], turn: [ [ 0, - 2 ], [ 0.33, 13 ], [ 0.66, 34 ], [ 1, 58 ] ], long: [ [ 0, 172 ], [ 0.14, 246 ], [ 0.33, 302 ], [ 0.6, 262 ], [ 1, 232 ] ], droop: [ [ 0, 5 ], [ 1, 6 ] ] },
 		{ quill: 'secondary', on: 'wing2', many: 11, root: [ [ 198, 209, 21 ], [ 152, 209, - 2 ], [ 108, 208, - 20 ] ], turn: [ [ 0, 63 ], [ 0.5, 76 ], [ 1, 87 ] ], long: [ [ 0, 226 ], [ 0.5, 206 ], [ 1, 186 ] ], droop: [ [ 0, 6 ], [ 1, 9 ] ] },

@@ -2,6 +2,7 @@
 // half kept ( the right one is its mirror ), what lies inside its mouth told from what lies outside, and
 // its lines found.
 import { normalsOf, roundEach } from '../../../packages/render/creature/Skin.ts';
+import { skinOf } from './moulded.mjs';
 import { treeOf } from './near.mjs';
 import { readScan } from './scan.mjs';
 
@@ -80,13 +81,26 @@ function ridge( { P, I, N, start, round, tree }, points ) {
 
 }
 
+/** A skin that is closed over the eye is opened there, for the lids to have a rim ( refine.mjs ): what lies nearer than `reach` to `at` goes. */
+function opened( { P, I }, { at, reach } ) {
+
+	const gone = ( i ) => Math.hypot( P[ i * 3 ] - at[ 0 ], P[ i * 3 + 1 ] - at[ 1 ], P[ i * 3 + 2 ] - at[ 2 ] ) < reach, id = new Map(), left = [], points = [], keep = ( i ) => { if ( ! id.has( i ) ) { id.set( i, points.length / 3 ); points.push( P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ); } return id.get( i ); };
+	for ( let t = 0; t < I.length; t += 3 ) { const c = [ I[ t ], I[ t + 1 ], I[ t + 2 ] ]; if ( ! c.some( gone ) ) left.push( ...c.map( keep ) ); }
+	if ( left.length === I.length ) throw new Error( 'there is no skin where the eye is to be opened' );
+	return { P: Float64Array.from( points ), I: Uint32Array.from( left ) };
+
+}
+
 /**
  * `base`: its file, which part of it is the skin, `ridges` ( lines along its sharp edges, each through a few
- * places ), and `inside`: a place in its mouth, with the ridges that close it off. The skin is the left half.
+ * places ), `inside`: a place in its mouth, with the ridges that close it off, `hole`, where a skin that is closed
+ * over the eye is opened, and `sew`, where a gap in the middle is drawn together. One that has no file is moulded round its `volumes` ( moulded.mjs ). The skin is the left half.
  */
 export function readBase( file, base ) {
 
-	const { P, I } = leftOf( welded( readScan( file, { nodes: base.nodes, scale: base.scale } ) ), base.near ?? 0.3 ), n = P.length / 3, N = normalsOf( P, I ), { start, round } = roundEach( I, n ), tree = treeOf( P, I );
+	const half = leftOf( welded( base.volumes ? skinOf( base.volumes, base ) : readScan( file, { nodes: base.nodes, scale: base.scale } ) ), base.near ?? 0.3 ), { P, I } = base.hole ? opened( half, base.hole ) : half, n = P.length / 3;
+	if ( base.sew ) { const { at, reach } = base.sew; for ( let k = 0; k < P.length; k += 3 ) if ( Math.hypot( P[ k ] - at[ 0 ], P[ k + 1 ] - at[ 1 ], P[ k + 2 ] - at[ 2 ] ) < reach ) P[ k ] = 0; }
+	const N = normalsOf( P, I ), { start, round } = roundEach( I, n ), tree = treeOf( P, I );
 	const middle = Uint8Array.from( { length: n }, ( _, i ) => Number( P[ i * 3 ] === 0 ) );
 	for ( let i = 0; i < n; i ++ ) if ( middle[ i ] ) { const l = Math.hypot( N[ i * 3 + 1 ], N[ i * 3 + 2 ] ) || 1; N[ i * 3 ] = 0; N[ i * 3 + 1 ] /= l; N[ i * 3 + 2 ] /= l; }
 	const skin = { P, I, n, N, middle, start, round, tree };

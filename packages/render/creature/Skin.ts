@@ -25,6 +25,8 @@ export interface Skin {
 	far: Float32Array;
 	away: Float32Array;
 	inner: Float32Array;
+	/** How far each point goes with an eye's lid when that shuts, against the middle of its edge: up to 1 with the upper one, down to -1 with the lower one ( `Socket.lids` ). */
+	lid: Float32Array;
 	/** the points round each point: those of `i` from `start[ i ]` to `start[ i + 1 ]` */
 	start: Uint32Array;
 	round: Uint32Array;
@@ -42,8 +44,8 @@ export interface Horn {
 	deep: Float32Array;
 }
 
-/** Where an eye sits, of the left side. */
-export interface Socket { at: Vec; radius: number; look: Vec }
+/** Where an eye sits, of the left side. `lids`: they turn about this axis through its middle, the upper one so far down and the lower one so far up until they meet, radians. */
+export interface Socket { at: Vec; radius: number; look: Vec; lids?: { axis: Vec; down: number; up: number } }
 
 /** What a body's file tells besides its surfaces. */
 export interface BodyHeader {
@@ -61,7 +63,7 @@ export interface BodyHeader {
 
 /** The left half of a body as its file holds it: `skin.bone` counts by the skeleton's names, sides and all. */
 export interface HalfBody extends BodyHeader {
-	skin: { position: Float32Array; index: Uint32Array; bone: Uint8Array; held: Float32Array; part: Uint8Array; bare: Float32Array; high: Float32Array; far: Float32Array; away: Float32Array; inner: Float32Array };
+	skin: { position: Float32Array; index: Uint32Array; bone: Uint8Array; held: Float32Array; part: Uint8Array; bare: Float32Array; high: Float32Array; far: Float32Array; away: Float32Array; inner: Float32Array; lid: Float32Array };
 	horn?: { position: Float32Array; index: Uint32Array; bone: Uint8Array; stuff: Uint8Array; along: Float32Array; deep: Float32Array };
 }
 
@@ -107,7 +109,7 @@ export function readBody( file: ArrayBuffer ): Omit<BodyHeader, 'bones'> & { bon
 		horn = { position: h.P, normal: normalsOf( h.P, h.I ), index: h.I, bone: Uint16Array.from( { length: many }, ( _, i ) => i < h.n ? one[ i ] : right[ one[ h.other[ i - h.n ] ] ] ), stuff: Uint8Array.from( of( 'stuff' ) ), along: of( 'along' ), deep: of( 'deep' ) };
 
 	}
-	const skin = { position: s.P, normal: normalsOf( s.P, s.I ), index: s.I, bone, held, part: Uint8Array.from( of( 'part' ) ), bare: of( 'bare' ), high: of( 'high' ), far: of( 'far' ), away, inner: of( 'inner' ), ...roundEach( s.I, many ) };
+	const skin = { position: s.P, normal: normalsOf( s.P, s.I ), index: s.I, bone, held, part: Uint8Array.from( of( 'part' ) ), bare: of( 'bare' ), high: of( 'high' ), far: of( 'far' ), away, inner: of( 'inner' ), lid: of( 'lid' ), ...roundEach( s.I, many ) };
 	return { ...told, bones, skin, horn };
 
 }

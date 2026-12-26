@@ -32,8 +32,6 @@ export interface Hold {
 	fan?: number;
 	/** both wings: 0 folded to 1 open; then degrees: lifted, the hand still more, drawn back, the front edge up */
 	wings?: [ number, number, number, number, number ];
-	/** so many wing-beats a second, and how strong they are, 0 to 1 */
-	beat?: [ number, number ];
 	/** the feathers of the tail: lifted, to the left, degrees; how wide they are spread, 1 as they rest */
 	tail?: [ number, number, number ];
 }

@@ -4,6 +4,7 @@
 import type { Act } from './Act.ts';
 import type { Skeleton } from './Bones.ts';
 import type { Lie, Tone } from './Coat.ts';
+import type { Flight } from './Flight.ts';
 import { layFur, type Fur } from './Fur.ts';
 import type { Gait } from './Gait.ts';
 import { painted, type Layer } from './Paint.ts';
@@ -12,6 +13,7 @@ import type { Scales } from './Plates.ts';
 import { regionsOf, type Ground } from './Regions.ts';
 import { readBody, type Horn, type Skin, type Socket } from './Skin.ts';
 import type { Build } from './Stance.ts';
+import type { Swim } from './Swim.ts';
 import type { Trail } from './Trail.ts';
 import { clamp, mix, type Vec } from './Vec.ts';
 import { whiskersOn, type Row } from './Whiskers.ts';
@@ -34,10 +36,15 @@ export interface Kind {
 	/** which bones the motions move, the ways it goes, and what it trails */
 	build: Build;
 	gaits?: Record<string, Gait>;
+	flights?: Record<string, Flight>;
+	swims?: Record<string, Swim>;
 	acts?: Record<string, Act>;
 	trails?: Trail[];
 	/** breaths a second, at rest */
 	breath?: number;
+	/** how far its lids are shut when it is at its ease, 0 to 1; and how often it blinks, times a second, and how long that takes */
+	lids?: number;
+	blink?: [ number, number ];
 }
 
 export interface Coat { fur: Fur; tones: Record<string, Tone>; paint: Layer[] }
@@ -99,7 +106,7 @@ export function groundOf( { kind, bones, skin, marks, eyes, parts }: Body ): Gro
 	const ground: Ground = { skin, bones, parts, eyes, marks, regions: regionsOf( skin, bones, kind.build, { tail: chains( 'tail' ), barbel: chains( 'barbel' ) }, marks, eyes[ 0 ]?.at ?? marks.nose ) };
 	// ( a wing's back is what looks up while it rests spread, its belly what looks down )
 	const { wing } = ground.regions.share;
-	if ( kind.build.wing ) ground.skin = { ...skin, high: skin.high.map( ( h, i ) => mix( h, clamp( 1.25 * skin.normal[ i * 3 + 1 ], - 1, 1 ), wing[ i ] ) ) };
+	if ( kind.build.wings ) ground.skin = { ...skin, high: skin.high.map( ( h, i ) => mix( h, clamp( 1.25 * skin.normal[ i * 3 + 1 ], - 1, 1 ), wing[ i ] ) ) };
 	return { ...ground, whiskers: whiskersOn( ground, bones, kind.whiskers ?? [] ).map( ( w ) => w.points[ 0 ] ) };
 
 }

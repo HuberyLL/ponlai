@@ -101,27 +101,28 @@ export const NINE_TAILED_FOX: Kind = {
 	// ( it bears its head high )
 	gaits: { walk: walk( TALL, UNIT, { neck: - 4, nose: - 2 } ), trot: trot( TALL, UNIT, { neck: - 2, nose: - 2 } ), gallop: gallop( TALL, UNIT ) },
 	breath: 0.33,
+	lids: 0.1,
 	acts: {
 		look: { ...FOX.acts!.look, keys: FOX.acts!.look.keys.map( ( [ t, h ] ) => [ t, { ...h, ...( h.neck && { neck: [ h.neck[ 0 ], h.neck[ 1 ], h.neck[ 2 ] ] as Vec } ), ...( h.head && { head: [ h.head[ 0 ] - 3, h.head[ 1 ], h.head[ 2 ] ] as Vec } ), fan: 0.55 } ] ) },
 		// it stands with its tails low, sees who is there, spreads them, and lets them down again
 		spread: { seconds: 8.4, keys: [
-			[ 0, { ...stands, neck: [ - 20, 4, 0 ], head: [ - 6, 6, 0 ], trail: [ 0, 0, 0, 0 ], fan: 0 } ],
+			[ 0, { ...stands, neck: [ - 20, 4, 0 ], head: [ - 6, 6, 0 ], trail: [ 0, 0, 0, 0 ], fan: 0, lids: 0 } ],
 			[ 0.9, { neck: [ - 21, 8, 0 ], head: [ - 6, 12, 0 ], fan: 0 } ],
 			[ 1.6, { move: [ 4, - 10, 2 ], shoulders: [ - 4, 3, - 1 ], neck: [ - 32, 11, 2 ], head: [ 2, 21, 3 ], ears: [ 0, 0, 0, 0 ], gaze: [ 3, 1 ] } ],
 			// ( its head bowed, aslant and half turned away, it looks at one out of the corner of its eyes )
-			[ 3.2, { fan: 1, neck: [ - 34, 8, 4 ], head: [ 17, 6, 11 ], gaze: [ 15, - 6 ] } ],
+			[ 3.2, { fan: 1, neck: [ - 34, 8, 4 ], head: [ 17, 6, 11 ], gaze: [ 15, - 6 ], lids: 0.3 } ],
 			[ 4.4, { ears: [ 0, 0, 0, 0 ] } ], [ 4.6, { ears: [ 0, 0, 40, 8 ] } ], [ 4.9, { ears: [ 0, 0, 4, 2 ] } ],
-			[ 6, { move: [ 4, - 10, 2 ], shoulders: [ - 4, 3, - 1 ], neck: [ - 34, 8, 4 ], head: [ 18, 7, 12 ], fan: 1 } ],
-			[ 7.9, { move: [ 4, - 4, 0 ], shoulders: [ - 2, 1, - 1 ], neck: [ - 22, 8, 0 ], head: [ - 6, 14, 0 ], gaze: [ 2, 0 ], fan: 0 } ],
+			[ 6, { move: [ 4, - 10, 2 ], shoulders: [ - 4, 3, - 1 ], neck: [ - 34, 8, 4 ], head: [ 18, 7, 12 ], fan: 1, lids: 0.34 } ],
+			[ 7.9, { move: [ 4, - 4, 0 ], shoulders: [ - 2, 1, - 1 ], neck: [ - 22, 8, 0 ], head: [ - 6, 14, 0 ], gaze: [ 2, 0 ], fan: 0, lids: 0 } ],
 		] },
 		// it goes on its way, stops, and looks back over its shoulder
 		glance: { seconds: 8, keys: [
-			[ 0, { ...stands, neck: [ - 24, 0, 0 ], head: [ - 2, 0, 0 ], fan: 0.62 } ],
+			[ 0, { ...stands, neck: [ - 24, 0, 0 ], head: [ - 2, 0, 0 ], fan: 0.62, lids: 0 } ],
 			[ 0.8, { neck: [ - 25, - 7, 0 ], head: [ - 1, - 6, 0 ], gaze: [ - 6, 0 ] } ],
 			[ 2.3, { move: [ - 5, - 4, 0 ], shoulders: [ - 3, 9, 0 ], neck: [ - 27, 60, - 4 ], head: [ 3, 108, 8 ], ears: [ 4, 0, 6, 0 ], gaze: [ 16, - 2 ], fan: 0.78 } ],
-			[ 3.4, { head: [ 5, 112, 12 ], gaze: [ 12, - 2 ] } ],
-			[ 5.4, { move: [ - 5, - 4, 0 ], shoulders: [ - 3, 9, 0 ], neck: [ - 27, 60, - 4 ], head: [ 6, 110, 13 ], ears: [ 0, 0, 0, 0 ], fan: 0.8 } ],
-			[ 7.5, { neck: [ - 24, 4, 0 ], head: [ - 2, 2, 0 ], gaze: [ 0, 0 ], fan: 0.62 } ],
+			[ 3.4, { head: [ 5, 112, 12 ], gaze: [ 12, - 2 ], lids: 0.36 } ],
+			[ 5.4, { move: [ - 5, - 4, 0 ], shoulders: [ - 3, 9, 0 ], neck: [ - 27, 60, - 4 ], head: [ 6, 110, 13 ], ears: [ 0, 0, 0, 0 ], fan: 0.8, lids: 0.3 } ],
+			[ 7.5, { neck: [ - 24, 4, 0 ], head: [ - 2, 2, 0 ], gaze: [ 0, 0 ], fan: 0.62, lids: 0 } ],
 		] },
 	},
 	trails: TAILS.map( trail ),

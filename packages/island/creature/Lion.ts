@@ -64,6 +64,7 @@ export const LION: Kind = {
 		tusk: { tones: [ [ 0.34, 0.22, 0.1 ], [ 0.56, 0.44, 0.27 ], [ 0.68, 0.6, 0.46 ], [ 0.7, 0.64, 0.52 ] ], furrow: 0.8, rough: [ 0.34, 0.2 ] },
 	},
 	build: FOUR_LEGS,
+	lids: 0.18,
 	gaits: { walk: walk( TALL, UNIT, { neck: 6, nose: 4 } ), trot: trot( TALL, UNIT ), gallop: gallop( TALL, UNIT ) },
 	breath: 0.16,
 	acts: { look: look( TALL, { neck: 8, nose: 4, jaw: 7 } ), roar: roar( TALL, { neck: 8, nose: 4 } ) },

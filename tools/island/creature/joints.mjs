@@ -13,15 +13,17 @@ export const NECK = [ 'neck1', 'neck2', 'neck3', 'neck4' ];
  * `nose`, `jaw`, the hinge, `chin`. On the left: `ear`, `earTip`, `eye`, `look`, a place it looks at; `blade`, the top
  * of the shoulder blade, `shoulder`, `elbow`, `wrist`, `knuckle`, `finger`, its tip; `hip`, `knee`, `hock`, `ball`, `toe`.
  */
-export function fourLegged( j, links = 6 ) {
+export function fourLegged( j, links = 6, many = null ) {
+
+	// ( `many`: into how many links a long body's spine and its neck are cut, that it may wind )
+	const spine = many ? linksOf( 'spine', many.spine, [ j.croup, j.loin, j.back, between( [ [ 0, ...j.back ], [ 1, ...j.nape[ 0 ] ] ], 0.7 ) ], 'pelvis' ) : [ { name: 'loin', parent: 'pelvis', from: j.croup, to: j.loin }, { name: 'back', parent: 'loin', from: j.loin, to: j.back } ], last = spine.at( - 1 ), neck = linksOf( 'neck', many?.neck ?? NECK.length, j.nape, 'chest' );
 
 	return [
 		{ name: 'pelvis', from: j.croup, to: j.tail[ 0 ] },
-		{ name: 'loin', parent: 'pelvis', from: j.croup, to: j.loin },
-		{ name: 'back', parent: 'loin', from: j.loin, to: j.back },
-		{ name: 'chest', parent: 'back', from: j.back, to: j.nape[ 0 ] },
-		...linksOf( 'neck', NECK.length, j.nape, 'chest' ),
-		{ name: 'head', parent: NECK.at( - 1 ), from: j.nape.at( - 1 ), to: j.nose },
+		...spine,
+		{ name: 'chest', parent: last.name, from: last.to, to: j.nape[ 0 ] },
+		...neck,
+		{ name: 'head', parent: neck.at( - 1 ).name, from: j.nape.at( - 1 ), to: j.nose },
 		{ name: 'jaw', parent: 'head', from: j.jaw, to: j.chin },
 		{ name: 'ear', parent: 'head', from: j.ear, to: j.earTip },
 		{ name: 'eye', parent: 'head', from: j.eye, to: j.look },
@@ -45,7 +47,7 @@ export function fourLegged( j, links = 6 ) {
  * in; `turn`: which way each points in the wing's plane, degrees from straight aside to straight back; `long`; and how far
  * they `droop` below that plane.
  */
-const quillsOf = ( { quill, on, many, root, turn, long, droop } ) => {
+export const quillsOf = ( { quill, on, many, root, turn, long, droop } ) => {
 
 	const line = lineOf( root );
 	return Array.from( { length: many }, ( _, k ) => { const s = many > 1 ? k / ( many - 1 ) : 0, a = between( turn, s )[ 0 ] * Math.PI / 180, d = between( droop, s )[ 0 ] * Math.PI / 180, from = line.at( line.of( s ) ); return { name: `${ quill }${ k + 1 }`, parent: on, from, to: add( from, [ Math.cos( a ) * Math.cos( d ), - Math.sin( d ), - Math.sin( a ) * Math.cos( d ) ], between( long, s )[ 0 ] ) }; } );
@@ -59,9 +61,9 @@ const BENDS = 6;
  * The same of a bird, its wings held out to its sides. In the middle: `tail`, the stump that its tail's feathers stand
  * in, `croup`, `loin`, `back`, `nape`, `nose`, the beak's tip, `jaw`, `chin`; on the left: `eye`, `look`; `wing`, the
  * shoulder, the elbow, the wrist and the hand's tip; `hip`, `knee`, `heel`, `ball`, `toe` and `spur`, the hind toe's tip.
- * `fans`: its long feathers ( quillsOf ).
+ * `fans`: its long feathers ( quillsOf ); `trains`: plumes that bend, each a `chain` of so many `links` from its `root` in the tail, straight along `way`, so `long`.
  */
-export function winged( j, fans ) {
+export function winged( j, fans, trains = [] ) {
 
 	const [ shoulder, elbow, wrist, tip ] = j.wing;
 	return [
@@ -83,21 +85,22 @@ export function winged( j, fans ) {
 		{ name: 'toes', parent: 'foot', from: j.ball, to: j.toe },
 		{ name: 'spur', parent: 'toes', from: j.ball, to: j.spur },
 		...fans.flatMap( quillsOf ),
+		...trains.flatMap( ( { chain, root, way, long, links } ) => linksOf( chain, links, [ root, add( root, times( way, 1 / size( way ) ), long ) ], 'tail1' ) ),
 	];
 
 }
 
-/** What an animal's table holds that stands on a base as it is: its own shape and eyes, on the bones that its joints give. `links`: so many has its tail; `fans`: a bird's own long feathers, for the base's. The table adds its `build`, and whatever else is its own. */
-export const standing = ( base, { links = 6, fans = base.fans, bare, ...own } ) => ( {
-	base: 'base', scans: { base }, frames: { head: { at: [ 0, 0, 0 ], pitch: 0 } }, bones: base.joints.wing ? winged( base.joints, fans ) : fourLegged( base.joints, links ), neck: base.neck, marks: base.marks,
+/** What an animal's table holds that stands on a base as it is: its own shape and eyes, on the bones that its joints give. `links`: so many has its tail; `fans`: a bird's own long feathers, for the base's; `trains`: its plumes; `many`: a long body's links ( fourLegged ). The table adds its `build`, and whatever else is its own. */
+export const standing = ( base, { links = 6, many, fans = base.fans, trains, bare, ...own } ) => ( {
+	base: 'base', scans: { base }, frames: { head: { at: [ 0, 0, 0 ], pitch: 0 } }, bones: base.joints.wing ? winged( base.joints, fans, trains ) : fourLegged( base.joints, links, many ), neck: base.neck, marks: base.marks,
 	eye: base.eye, look: sub( base.joints.look, base.joints.eye ), cell: base.cell, fine: base.fine, soft: base.soft, bare: { ...base.bare, ...bare }, ...own,
 } );
 
-/** How thick the flesh lies round each bone, in shares of the height of the shoulder blade, or of a bird's shoulder: near enough the same in all of them. What is not named here has none. */
-const FLESH = { pelvis: 0.15, loin: 0.16, back: 0.165, chest: 0.155, neck: 0.085, head: 0.085, jaw: 0.042, ear: 0.05, scapula: 0.06, humerus: 0.068, radius: 0.042, hand: 0.028, fingers: 0.032, femur: 0.085, tibia: 0.05, foot: 0.028, toes: 0.032, tail: 0.025 };
-const PLUCKED = { pelvis: 0.21, loin: 0.24, back: 0.25, chest: 0.24, neck: 0.15, head: 0.13, jaw: 0.045, wing: 0.11, femur: 0.13, tibia: 0.06, foot: 0.025, toes: 0.03, spur: 0.03, tail: 0.12 };
+/** How thick the flesh lies round each bone, in shares of the height of the shoulder blade, or of a bird's shoulder: near enough the same in all of them; as far as they spread, for a bird's toes. What is not named here has none. */
+const FLESH = { pelvis: 0.15, spine: 0.165, loin: 0.16, back: 0.165, chest: 0.155, neck: 0.085, head: 0.085, jaw: 0.042, ear: 0.05, scapula: 0.06, humerus: 0.068, radius: 0.042, hand: 0.028, fingers: 0.032, femur: 0.085, tibia: 0.05, foot: 0.028, toes: 0.032, tail: 0.025 };
+const PLUCKED = { pelvis: 0.21, loin: 0.24, back: 0.25, chest: 0.24, neck: 0.15, head: 0.13, jaw: 0.045, wing: 0.11, femur: 0.13, tibia: 0.06, foot: 0.03, toes: 0.12, spur: 0.06, tail: 0.12 };
 /** What bends in a curve and not at a hinge, from its one end to the other; a wing's three bones are hinged. */
-const TRUNK = [ 'pelvis', 'loin', 'back', 'chest' ], chainOf = ( name ) => TRUNK.includes( name ) ? 'trunk' : name.startsWith( 'wing' ) ? name : name.replace( /\d+$/, '' );
+const TRUNK = [ 'pelvis', 'spine', 'loin', 'back', 'chest' ], chainOf = ( name ) => TRUNK.includes( name.replace( /\d+$/, '' ) ) ? 'trunk' : name.startsWith( 'wing' ) ? name : name.replace( /\d+$/, '' );
 
 /**
  * The places of a base's skin that are sure of their bone, as weightsOn wants them: those that lie far nearer to it
@@ -130,7 +133,7 @@ export function pinsOn( { P, I, N, n, middle, tree }, bones ) {
 		if ( least < 0.7 * next ) pins.push( { corners: [ i, i, i ], of: [ 1, 0, 0 ], area: area[ i ], bone: first.get( best.chain ), soft: 0.24 * best.flesh, middle: middle[ i ] } );
 
 	}
-	const named = ( name ) => bones.find( ( b ) => b.name === name ), tail = bones.filter( ( b ) => chainOf( b.name ) === 'tail' );
-	return { pins, chains: [ { bones: TRUNK, path: [ named( 'pelvis' ).to, named( 'loin' ).from, named( 'back' ).from, named( 'chest' ).from, named( 'chest' ).to ] }, ...tail.length > 1 ? [ { bones: tail.map( ( b ) => b.name ), path: [ tail[ 0 ].from, ...tail.map( ( b ) => b.to ) ] } ] : [] ] };
+	const [ trunk, tail ] = [ 'trunk', 'tail' ].map( ( of ) => bones.filter( ( b ) => chainOf( b.name ) === of ) );
+	return { pins, chains: [ { bones: trunk.map( ( b ) => b.name ), path: [ trunk[ 0 ].to, ...trunk.slice( 1 ).map( ( b ) => b.from ), trunk.at( - 1 ).to ] }, ...tail.length > 1 ? [ { bones: tail.map( ( b ) => b.name ), path: [ tail[ 0 ].from, ...tail.map( ( b ) => b.to ) ] } ] : [] ] };
 
 }

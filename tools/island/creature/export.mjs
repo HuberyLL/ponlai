@@ -4,7 +4,7 @@
 // The skin is read from <out>/bodies/<kind>.skin, which pull.mjs writes. <kind>.bin holds every array one
 // after another, <kind>.json where each lies in it, the bones, the coat's tones and what else the kind has.
 // Lengths are metres, x to the creature's left, y up, z ahead. `--least`: no hair thinner than this, in the
-// kind's own unit, and fewer instead; `--near`: but down to that width within a reach of a place ( the body's
+// kind's own unit, and fewer instead ( a feather's barbs may be half as thin ); `--near`: but down to that width within a reach of a place ( the body's
 // own, by name: `head`, `nose`; or its <x>:<y>:<z> ), for a picture from near by. `--within`: hair only near a
 // place, for a picture that shows no more. `--coat`: a module whose default export takes the kind's coat
 // and gives the one to grow instead, for a trial of other numbers. `--as`: the files' name.
@@ -31,7 +31,7 @@ const pulled = readFileSync( from ), body = bodyOf( kind, pulled.buffer.slice( p
 const ground = groundOf( body );
 say( `${ n } points of skin` );
 const arrays = {}, add = ( key, a ) => { arrays[ key ] = a; }, scaled = ( a ) => a.map( ( v ) => v * u );
-add( 'skin', scaled( skin.position ) ); add( 'normal', skin.normal ); add( 'index', skin.index ); add( 'bone', skin.bone ); add( 'held', skin.held );
+add( 'skin', scaled( skin.position ) ); add( 'normal', skin.normal ); add( 'index', skin.index ); add( 'bone', skin.bone ); add( 'held', skin.held ); if ( skin.lid.some( Boolean ) ) add( 'lid', skin.lid );
 if ( horn ) {
 
 	const of = body.stuffs.map( ( name ) => { const s = kind.horn?.[ name ]; if ( ! s ) throw new Error( `the ${ kind.name } does not say what its ${ name } is like` ); return s; } ), tint = new Float32Array( horn.bone.length * 3 ), rough = new Float32Array( horn.bone.length );
@@ -62,6 +62,7 @@ if ( coat ) {
 
 	const lie = coatOn( ground, coat ), { sort } = coat.fur;
 	if ( furred ) { add( 'thick', lie.thick ); add( 'tones', lie.tones ); }
+	if ( lie.hang.some( ( h ) => h > 0.01 ) ) add( 'hang', lie.hang );
 	say( 'the coat laid' );
 	const placeOf = ( w ) => w.length === 1 ? marks[ w[ 0 ] ] : w.map( Number ), w = within?.split( ':' ), q = near?.split( ':' );
 	const hair = growCoat( skin, sort, lie, { seed, least, within: w && { at: placeOf( w.slice( 0, - 1 ) ), reach: Number( w.at( - 1 ) ) }, near: q && { at: placeOf( q.slice( 0, - 2 ) ), reach: Number( q.at( - 2 ) ), fine: Number( q.at( - 1 ) ) } } );
@@ -80,14 +81,14 @@ if ( kind.scales ) {
 }
 if ( kind.plumage ) {
 
-	const p = plumesOn( ground, kind.plumage, { seed, least: least || 0.3 } ), { rough = 0.42, through = 0.25, film = [ 380, 430 ] } = kind.plumage;
+	const p = plumesOn( ground, kind.plumage, { seed, least: ( least || 0.6 ) / 2 } ), { rough = 0.42, through = 0.25, film = [ 380, 430 ] } = kind.plumage;
 	add( 'barb', scaled( p.point ) ); add( 'barbTint', p.tint ); add( 'barbLustre', p.lustre ); add( 'barbFace', p.face ); add( 'barbWidth', scaled( p.width ) ); add( 'barbOf', p.of );
 	add( 'holderAt', scaled( p.at ) ); add( 'holderTriangle', p.triangle ); add( 'holderCorner', p.corner ); add( 'holderUnder', p.under ); add( 'holderBone', p.bone ); add( 'holderSecond', p.second );
 	head.plumes = { count: p.count, steps: p.steps, holders: p.holders, rough, through, film };
 	say( `${ p.count } barbs of feathers, held in ${ p.holders } places` );
 
 }
-if ( kind.eyes ) head.eyes = body.eyes.map( ( e ) => ( { ...kind.eyes, bone: kind.build.eyes, radius: e.radius * u, at: e.at.map( ( q ) => q * u ), look: e.at.map( ( q, i ) => ( q + e.look[ i ] ) * u ) } ) );
+if ( kind.eyes ) head.eyes = body.eyes.map( ( e ) => ( { ...kind.eyes, bone: kind.build.eyes, radius: e.radius * u, at: e.at.map( ( q ) => q * u ), look: e.at.map( ( q, i ) => ( q + e.look[ i ] ) * u ), lids: e.lids } ) );
 head.whiskers = whiskersOn( ground, bones, kind.whiskers ?? [] ).map( ( w ) => ( { ...w, points: w.points.map( ( p ) => p.map( ( q ) => q * u ) ), r: w.r * u } ) );
 if ( kind.hide?.whisker ) head.whisker = kind.hide.whisker.colour;
 mkdirSync( out, { recursive: true } );

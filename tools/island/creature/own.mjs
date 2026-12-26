@@ -14,20 +14,20 @@ function waysRound( { P, I, middle }, from, to ) {
 	const n = P.length / 3, many = new Map(), next = new Map();
 	for ( let t = 0; t < I.length; t += 3 ) for ( let k = 0; k < 3; k ++ ) { const i = I[ t + k ], j = I[ t + ( k + 1 ) % 3 ]; if ( middle[ i ] && middle[ j ] ) { const key = i < j ? i * n + j : j * n + i; many.set( key, ( many.get( key ) ?? 0 ) + 1 ); } }
 	for ( const [ key, c ] of many ) if ( c === 1 ) { const i = Math.floor( key / n ), j = key % n; for ( const [ a, b ] of [ [ i, j ], [ j, i ] ] ) { if ( ! next.has( a ) ) next.set( a, [] ); next.get( a ).push( b ); } }
-	return next.get( from ).map( ( first ) => {
+	// ( the one way, and the other that shares no point with it: at a sharp tip a few points may hang together all round )
+	const walk = ( shut ) => {
 
-		const way = [ from ];
-		for ( let last = from, i = first; ; ) {
+		const came = new Map( [ [ from, - 1 ] ] );
+		for ( const i of came.keys() ) {
 
-			way.push( i );
-			if ( i === to ) return way;
-			const on = next.get( i ).find( ( j ) => j !== last );
-			if ( on === undefined || way.length > n ) throw new Error( `the skin's middle is not closed: it ends at ${ [ 0, 1, 2 ].map( ( c ) => P[ i * 3 + c ].toFixed( 1 ) ) }` );
-			last = i; i = on;
+			if ( i === to ) { const way = []; for ( let q = i; q >= 0; q = came.get( q ) ) way.push( q ); return way.reverse(); }
+			for ( const j of next.get( i ) ?? [] ) if ( ! came.has( j ) && ! shut.has( j ) ) came.set( j, i );
 
 		}
+		throw new Error( 'the skin\'s middle is not closed: there are not two ways round it' );
 
-	} );
+	}, one = walk( new Set() );
+	return [ one, walk( new Set( one.slice( 1, - 1 ) ) ) ];
 
 }
 
@@ -112,7 +112,7 @@ export function ownOf( skin, marks ) {
 
 	// from the nose, and from the chin as if one could go there straight
 	const seeds = [], long = Math.max( ...marks.size ), about = 0.012 * long;
-	for ( let i = 0; i < n; i ++ ) if ( ! inside?.[ i ] ) for ( const from of [ marks.nose, marks.chin ] ) { const d = Math.hypot( P[ i * 3 ] - from[ 0 ], P[ i * 3 + 1 ] - from[ 1 ], P[ i * 3 + 2 ] - from[ 2 ] ); if ( d < about ) seeds.push( [ i, d + ( from === marks.chin ? 0.5 * Math.hypot( ...marks.nose.map( ( v, c ) => v - marks.chin[ c ] ) ) : 0 ) ] ); }
+	for ( let i = 0; i < n; i ++ ) if ( ! inside?.[ i ] ) for ( const from of [ marks.nose, marks.chin ].filter( Boolean ) ) { const d = Math.hypot( P[ i * 3 ] - from[ 0 ], P[ i * 3 + 1 ] - from[ 1 ], P[ i * 3 + 2 ] - from[ 2 ] ); if ( d < about ) seeds.push( [ i, d + ( from === marks.chin ? 0.5 * Math.hypot( ...marks.nose.map( ( v, c ) => v - marks.chin[ c ] ) ) : 0 ) ] ); }
 	const far = farFrom( P, I, seeds ), way = new Float64Array( n * 3 );
 	for ( let t = 0; t < I.length; t += 3 ) {
 
