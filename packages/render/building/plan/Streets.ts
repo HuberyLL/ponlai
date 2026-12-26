@@ -2,7 +2,7 @@
 // painted on it, a fence, poles with wires between them, a scaffold before a wall. As every plan it says where and
 // how large, and never of what.
 import { type Vec } from '../../vegetation/grown/Axis.ts';
-import { after, parted } from './Front.ts';
+import { type Front, after, gridded, parted } from './Front.ts';
 import type { Corner } from './Roof.ts';
 import { type Bar, type Floor, type Post, type Rail, type Skeleton, bones } from './Skeleton.ts';
 
@@ -32,11 +32,13 @@ export interface StreetPlan {
 	/** how far apart its drains and its lamps are; none if not said */
 	drains?: number;
 	lamps?: number;
+	/** lights at its crossings, one for each way, hung over the carriageway */
+	signals?: boolean;
 }
-/** A street. Its parts are called road, walk, mark, drain, kerb and lamp. */
-export function street( { line, road = 7, walk = 2.6, kerb: [ broad, high ] = [ 0.15, 0.12 ], dashes = [ 2, 4 ], edged = false, crossings = [], cross = 4, drains, lamps }: StreetPlan ): Skeleton {
+/** A street. Its parts are called road, walk, mark, drain, kerb, lamp and signal. */
+export function street( { line, road = 7, walk = 2.6, kerb: [ broad, high ] = [ 0.15, 0.12 ], dashes = [ 2, 4 ], edged = false, crossings = [], cross = 4, drains, lamps, signals }: StreetPlan ): Skeleton {
 
-	const half = road / 2, floors: Floor[] = [], posts: Post[] = [], bars: Bar[] = [], way: Vec = [ 1, 0, 0 ], lay = ( corners: Corner[], top: number, thick: number, of: string, along: Vec = way ) => floors.push( { as: 'floor', corners, holes: [], top, thick, way: along, of } );
+	const half = road / 2, floors: Floor[] = [], posts: Post[] = [], bars: Bar[] = [], fronts: Front[] = [], way: Vec = [ 1, 0, 0 ], lay = ( corners: Corner[], top: number, thick: number, of: string, along: Vec = way ) => floors.push( { as: 'floor', corners, holes: [], top, thick, way: along, of } );
 	lay( strip( line, - half, half ), 0, 0.25, 'road' );
 	if ( walk ) for ( const e of [ 1, - 1 ] ) lay( e > 0 ? strip( line, half + broad, half + broad + walk ) : strip( line, - half - broad - walk, - half - broad ), high, 0.2, 'walk' );
 	const rails: Rail[] = [ aside( line, half ), aside( line, - half ).reverse() ].map( ( l ) => ( { as: 'parapet', line: l.map( ( [ x, z ] ): Vec => [ x, 0, z ] ), high, of: 'kerb' } ) );
@@ -53,6 +55,15 @@ export function street( { line, road = 7, walk = 2.6, kerb: [ broad, high ] = [ 
 			for ( let k = 0; k < n; k ++ ) mark( box( c - cross / 2, ( k + 0.5 - n / 2 ) * 1.05, cross, 0.45 ) );
 			// ( where one has to stop: over the half one comes along )
 			for ( const e of [ 1, - 1 ] ) mark( box( c - e * ( cross / 2 + 1.4 ) - 0.15, e * half / 2, 0.3, half - 0.3 ) );
+			if ( signals ) for ( const e of [ 1, - 1 ] ) {
+
+				// ( beyond the crossing, over the half one comes along, its face to who comes )
+				const a = c + e * ( cross / 2 + 0.5 ), foot = spot( a, e * ( half + broad + 0.4 ) ), tip = spot( a, e * half * 0.4 ), back: Vec = [ - e * d[ 0 ], 0, - e * d[ 1 ] ], face = ( b: number ): Vec => { const q = spot( a - e * 0.12, b ); return [ q[ 0 ], 4.75, q[ 1 ] ]; };
+				posts.push( { foot: [ foot[ 0 ], high, foot[ 1 ] ], head: [ foot[ 0 ], 5.9, foot[ 1 ] ], radius: 0.08, corner: false, of: 'signal' } );
+				bars.push( { as: 'beam', from: [ foot[ 0 ], 5.7, foot[ 1 ] ], to: [ tip[ 0 ], 5.7, tip[ 1 ] ], high: 0.08, wide: 0.08, round: true, of: 'signal' }, { as: 'beam', from: [ tip[ 0 ], 4.74, tip[ 1 ] ], to: [ tip[ 0 ], 5.76, tip[ 1 ] ], high: 0.2, wide: 0.34, of: 'signalbox' } );
+				fronts.push( gridded( face( e * ( half * 0.4 + 0.17 ) ), face( e * ( half * 0.4 - 0.17 ) ), back, [ 0, 0.34 ], [ 0, 0.333, 0.667, 1 ], ( _i, j ) => [ 'green', 'amber', 'red' ][ j ], 'signal' ) );
+
+			}
 
 		}
 		if ( drains ) for ( let a = drains / 2; a < long; a += drains ) for ( const e of [ 1, - 1 ] ) lay( box( a - 0.3, e * ( half - 0.19 ), 0.6, 0.36 ), 0.004, 0.05, 'drain', [ d[ 0 ], 0, d[ 1 ] ] );
@@ -66,7 +77,7 @@ export function street( { line, road = 7, walk = 2.6, kerb: [ broad, high ] = [ 
 		gone += long;
 
 	}
-	return bones( { floors, rails, posts, bars } );
+	return bones( { floors, rails, posts, bars, fronts } );
 
 }
 

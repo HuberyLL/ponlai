@@ -18,6 +18,14 @@ export function insetBy( corners: readonly Corner[], by: number ): Corner[] {
 	return corners.map( ( [ x, z ], i ): Corner => { const a = away[ ( i + n - 1 ) % n ], b = away[ i ], k = by / ( 1 + a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] ); return [ x - k * ( a[ 0 ] + b[ 0 ] ), z - k * ( a[ 1 ] + b[ 1 ] ) ]; } );
 
 }
+/** An outline whose corner `which` is rounded: `n` short sides in the place of one point. Its other sides keep their numbers up to that corner, and those after it move on by `n`. */
+export function roundedAt( corners: readonly Corner[], which: number, radius: number, n = 7 ): Corner[] {
+
+	const m = corners.length, p = corners[ which ], [ a, b ] = [ corners[ ( which + m - 1 ) % m ], corners[ ( which + 1 ) % m ] ].map( ( q ): Corner => { const l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ); return [ ( q[ 0 ] - p[ 0 ] ) / l, ( q[ 1 ] - p[ 1 ] ) / l ]; } ), half = Math.acos( a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] ) / 2, back = radius / Math.tan( half ), far = radius / Math.sin( half ), l = Math.hypot( a[ 0 ] + b[ 0 ], a[ 1 ] + b[ 1 ] ), c: Corner = [ p[ 0 ] + ( a[ 0 ] + b[ 0 ] ) / l * far, p[ 1 ] + ( a[ 1 ] + b[ 1 ] ) / l * far ];
+	const from = Math.atan2( p[ 1 ] + a[ 1 ] * back - c[ 1 ], p[ 0 ] + a[ 0 ] * back - c[ 0 ] ), to = Math.atan2( p[ 1 ] + b[ 1 ] * back - c[ 1 ], p[ 0 ] + b[ 0 ] * back - c[ 0 ] ), turn = Math.atan2( Math.sin( to - from ), Math.cos( to - from ) );
+	return corners.flatMap( ( q, i ): Corner[] => i === which ? Array.from( { length: n + 1 }, ( _, k ) => { const t = from + turn * k / n; return [ c[ 0 ] + radius * Math.cos( t ), c[ 1 ] + radius * Math.sin( t ) ]; } ) : [ q ] );
+
+}
 /** A side of an outline to set things on: `put` is a place so far along it from its left end, seen from outside, so far out of it and so high. */
 export interface OnSide { long: number; along: Vec; out: Vec; put: ( a: number, off: number, y: number ) => Vec; flat: ( a: number, off: number ) => Corner }
 export function sideOf( corners: readonly Corner[], i: number ): OnSide {

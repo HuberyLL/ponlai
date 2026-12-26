@@ -44,8 +44,10 @@ export const CAST_WHITE = dyed( CAST_GREY, [ 0.6, 0.585, 0.545 ] ), CAST_DARK = 
 
 const LEVEL = { waves: [ { long: 0.7, wide: 0.6, high: 0.0012 }, { long: 0.12, wide: 0.12, high: 0.0003 } ] };
 export const spread = ( name: string, look: ThinSheet, thick: number, more: Partial<Spread> = {} ): Spread => ( { as: 'spread', name, look: { ...look, ...LEVEL }, thick, cell: 0.012, ...more } );
+/** Render of a colour. */
+export const renderOf = ( c: Colour ): Spread => spread( 'render', rendered( about( c, 0.03 ) ), 0.015, { wear: { rain: 0.35 }, drips: 0.6, foot: 0.35 } );
 /** Render, or masonry paint on concrete: with the years the rain draws dirt down it. */
-export const RENDERS = ( ( of: Record<string, Colour> ) => Object.fromEntries( Object.entries( of ).map( ( [ k, c ] ) => [ k, spread( 'render', rendered( about( c, 0.03 ) ), 0.015, { wear: { rain: 0.35 }, drips: 0.6, foot: 0.35 } ) ] ) ) as Record<keyof typeof COLOURS, Spread> )( COLOURS );
+export const RENDERS = ( ( of: Record<string, Colour> ) => Object.fromEntries( Object.entries( of ).map( ( [ k, c ] ) => [ k, renderOf( c ) ] ) ) as Record<keyof typeof COLOURS, Spread> )( COLOURS );
 const washedOver = ( s: Spread, wear: Wear, drips: number, foot: number ): Spread => ( { ...s, wear, drips, foot } );
 /** the same wall kept clean, and left alone for thirty years */
 export const kept = ( s: Spread ): Spread => washedOver( s, { rain: 0.08 }, 0.15, 0.06 ), neglected = ( s: Spread ): Spread => washedOver( s, { rain: 0.8 }, 1, 0.7 );

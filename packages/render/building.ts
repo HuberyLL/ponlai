@@ -29,7 +29,7 @@ export { type Pane, growPane } from './building/Pane.ts';
 export { type Corner, type Side, acrossOf, levelOn, levelsOn, onSide, outOf, reachAt, risesOf, rowOn, runsOf, saddled, seenAt, seenRuns, tipOf, valleysOf } from './building/plan/Roof.ts';
 export { type Arc, type Arch, arcsOf, voussoirsOf } from './building/plan/Arches.ts';
 export { type Area, type Spot, boundsOf, crossingsAt, lessBy, linesOver, oblongsOf, setOut, turnedTo, within } from './building/plan/Areas.ts';
-export { type FrontBay, type Storey, balconyOn, blockOf, curtained, gridOf, gridOutline, inRow, insetBy, loggiasOn, pitchedOver, portalsOf, rowWide, sideOf, stepsTo } from './building/plan/Blocks.ts';
+export { type FrontBay, type Storey, balconyOn, blockOf, curtained, gridOf, gridOutline, inRow, insetBy, loggiasOn, pitchedOver, portalsOf, roundedAt, rowWide, sideOf, stepsTo } from './building/plan/Blocks.ts';
 export { poles, scaffold, street } from './building/plan/Streets.ts';
 export { inEach, like, walledIn } from './building/plan/Boxes.ts';
 export { type Weathering, buttress, flying } from './building/plan/Buttress.ts';
