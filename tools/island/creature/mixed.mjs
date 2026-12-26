@@ -346,16 +346,17 @@ const WHOLE = { head: [ [ 0, 522, 392 ], 42 ], jaw: [ [ 0, 409, 444 ], 26 ] };
 
 /**
  * What a card lets stand and swell on its animal, taken from the shared skin's coordinates, in which it is given, to the mixed one's: each with the skin about its root. So the
- * same antlers stand on any skull. `horns` ( horn.mjs ), `limbs` ( sprout.mjs ), and of its `build` the `swells` and `creases` ( build.mjs ).
+ * same antlers stand on any skull. `horns` ( horn.mjs ), `limbs` ( sprout.mjs; one that is `level` keeps its size and its way ) with the `quills` that stand on them, and of its `build` the `swells` and `creases` ( build.mjs ).
  */
-export function planted( { horns, limbs, build, ...plan }, { carry, nearby } ) {
+export function planted( { horns, limbs, quills, build, ...plan }, { carry, nearby } ) {
 
 	// ( a horn that stands in the middle stays there; what stands in a bone begins where the skin about its root lies now, but looks the way that the whole of the skull or the jaw does, whatever a brow or a lip was bent to there )
 	const onBone = ( bone, root ) => { const at = carry( nearby( root ), 16 )( root ), whole = carry( ...WHOLE[ bone ] ); return Object.assign( ( v ) => add( at, turned( whole, sub( v, root ) ), whole.size ), { size: whole.size, turn: whole.turn } ); };
 	const turned = ( go, v ) => go.turn.map( ( r ) => r[ 0 ] * v[ 0 ] + r[ 1 ] * v[ 1 ] + r[ 2 ] * v[ 2 ] ), sized = ( go, r ) => Array.isArray( r ) ? r.map( ( v ) => v * go.size ) : r * go.size;
 	return { ...plan,
 		...horns && { horns: horns.map( ( { beams, cell, ...h } ) => { const go = onBone( h.bone, beams[ 0 ].path[ 0 ] ); return { ...h, cell: cell * go.size, beams: beams.map( ( b ) => ( { ...b, path: b.path.map( ( v ) => { const w = go( v ); return b.path.every( ( q ) => q[ 0 ] === 0 ) ? [ 0, w[ 1 ], w[ 2 ] ] : w; } ), r: sized( go, b.r ) } ) ) }; } ) },
-		...limbs && { limbs: limbs.map( ( l ) => { const go = carry( nearby( l.from ), 16 ); return { ...l, from: go( l.from ), way: turned( go, l.way ), rest: turned( go, l.rest ), long: l.long * go.size, r: sized( go, l.r ), hole: l.hole * go.size, step: l.step * go.size }; } ) },
+		...limbs && { limbs: limbs.map( ( l ) => { const go = carry( nearby( l.from ), 16 ); if ( l.level ) return { ...l, from: go( l.from ) }; return { ...l, from: go( l.from ), way: turned( go, l.way ), rest: turned( go, l.rest ), long: l.long * go.size, r: sized( go, l.r ), hole: l.hole * go.size, step: l.step * go.size }; } ) },
+		...quills && { quills: quills.map( ( q ) => { const { from } = limbs.find( ( l ) => q.parent.startsWith( l.name ) ), by = sub( carry( nearby( from ), 16 )( from ), from ); return { ...q, from: add( q.from, by ), to: add( q.to, by ) }; } ) },
 		...build && { build: { ...build, ...build.swells && { swells: build.swells.map( ( w ) => { const go = carry( nearby( w.at ), 14 ); return { ...w, at: go( w.at ), reach: sized( go, w.reach ), ...w.move && { move: sized( go, w.move ) } }; } ) }, ...build.creases && { creases: build.creases.map( ( c ) => { const go = carry( nearby( c.path[ c.path.length >> 1 ] ), 14 ); return { ...c, path: c.path.map( go ), heart: go( c.heart ), wide: c.wide * go.size, deep: c.deep * go.size }; } ) } } },
 	};
 

@@ -44,6 +44,7 @@ import { recut } from './lids.ts';
 import { mixedOf, planted } from './mixed.mjs';
 import { mouthOn } from './mouth.mjs';
 import { offSkin, pull } from './pins.mjs';
+import { sproutedWing } from './plucked.mjs';
 import { shut } from './shut.mjs';
 import { rootOf } from './sprout.mjs';
 import { framesOf } from './volume.ts';
@@ -55,7 +56,9 @@ const args = process.argv.slice( 2 ), option = ( name ) => { const i = args.inde
 const folder = option( '--from' ), out = option( '--out' ), [ name ] = args, table = new URL( `./measures/${ name }.mjs`, import.meta.url ), card = CARDS.find( ( c ) => c.name === name ), figure = FIGURES.find( ( f ) => f.name === name );
 if ( ! card && ! figure && ( ! name || ! existsSync( table ) ) ) throw new Error( `no card and no table for '${ name }'` );
 const told = ( card ?? figure )?.body, animals = told && [ ...new Set( Object.values( told.parts ).flatMap( ( v ) => typeof v === 'string' ? [ v ] : Object.keys( v ) ) ) ], shared = animals?.every( ( n ) => onFour( folder, n ) ), { body: whole } = told?.parts ?? {};
-let plan = shared ? ( ( { parts, grow, neck = 40, nose, feet, paws, teeth, eyes, ...own } ) => ( { name, cut: eyes, ...own, mix: { mix: Object.fromEntries( Object.entries( parts ).map( ( [ k, v ] ) => [ k, typeof v === 'string' ? { [ v ]: 1 } : v ] ) ), grow, neck, nose, feet, paws, teeth } } ) )( told ) : told ? { name, ...told } : ( await import( table ) ).default;
+/** What grows out of the shared skin: a card's limbs, and the arm of its wings, on which their feathers stand. */
+const grownOn = ( wings, limbs ) => { const w = wings ? sproutedWing( wings ) : { limbs: [] }; return { ...w, limbs: [ ...limbs, ...w.limbs ] }; };
+let plan = shared ? ( ( { parts, grow, neck = 40, nose, feet, paws, teeth, eyes, wings, limbs = [], ...own } ) => ( { name, cut: eyes, ...own, ...grownOn( wings, limbs ), mix: { mix: Object.fromEntries( Object.entries( parts ).map( ( [ k, v ] ) => [ k, typeof v === 'string' ? { [ v ]: 1 } : v ] ) ), grow, neck, nose, feet, paws, teeth } } ) )( told ) : told ? { name, ...told } : ( await import( table ) ).default;
 let last = performance.now();
 const say = ( what ) => { const now = performance.now(); console.log( `${ ( ( now - last ) / 1000 ).toFixed( 1 ) } s  ${ what }` ); last = now; };
 
@@ -66,7 +69,7 @@ const from = mixed ? {} : plan.scans[ plan.base ], file = from.file && join( fol
 let { places } = pulled;
 if ( plan.parts ) for ( const [ part, o ] of Object.entries( offSkin( places, base.I, pins ) ) ) console.log( `${ o.most > 0.03 ? '*' : ' ' } ${ part.padEnd( 11 ) } half ${ ( o.half * 100 ).toFixed( 1 ).padStart( 4 ) }  nine tenths ${ ( o.most * 100 ).toFixed( 1 ).padStart( 4 ) }  worst ${ ( o.worst * 100 ).toFixed( 1 ).padStart( 4 ) } ( ${ o.far.toFixed( 1 ) } at ${ o.at.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) } )` );
 // limbs that the base has not: each begins on the pulled skin
-const limbs = ( plan.limbs ?? [] ).map( ( l ) => { const root = rootOf( { P: places, I: base.I }, l ); return { ...l, path: Array.from( { length: l.links + 1 }, ( _, k ) => add( root, l.rest, l.long * k / l.links ) ) }; } );
+const limbs = ( plan.limbs ?? [] ).map( ( l ) => { const root = rootOf( { P: places, I: base.I }, l ); return { ...l, path: l.joints ? [ root, ...l.joints.map( ( j ) => add( root, j ) ) ] : Array.from( { length: l.links + 1 }, ( _, k ) => add( root, l.rest, l.long * k / l.links ) ) }; } );
 // ( the long feathers of a wing that is one of them stand on it, wherever it left the skin )
 const quills = () => ( plan.quills ?? [] ).map( ( q ) => { const l = limbs.find( ( w ) => q.parent.startsWith( w.name ) ), by = sub( l.path[ 0 ], l.from ); return { ...q, from: add( q.from, by ), to: add( q.to, by ) }; } );
 let bones = [ ...plan.bones, ...limbs.flatMap( ( { name, parent, path } ) => path.slice( 1 ).map( ( to, k ) => ( { name: `${ name }${ k + 1 }`, parent: k ? `${ name }${ k }` : parent, from: path[ k ], to } ) ) ), ...quills() ];

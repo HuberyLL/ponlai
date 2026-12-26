@@ -18,6 +18,7 @@ import { NINE_TAILS } from './ninetails.ts';
 import { OTTER } from './otter.ts';
 import { PANDA } from './panda.ts';
 import { PIXIU } from './pixiu.ts';
+import { QIONGQI } from './qiongqi.ts';
 import { RED_PANDA } from './redpanda.ts';
 import { RHINO } from './rhino.ts';
 import { SHISHI } from './shishi.ts';
@@ -29,4 +30,4 @@ import { WOLF } from './wolf.ts';
 import { YINGLONG } from './yinglong.ts';
 import { ZEBRA } from './zebra.ts';
 
-export const CARDS: readonly Card[] = [ WOLF, WHITE_TIGER, MALE_LION, SNOW_LEOPARD, CHEETAH, BROWN_BEAR, OTTER, RED_PANDA, NINE_TAILS, DEER, BOAR, ZEBRA, BUFFALO, TAOTIE, PIXIU, SHISHI, LIN, YINGLONG, HORSE, GIRAFFE, RHINO, HIPPO, MOUSE, GORILLA, CHIMP, ELEPHANT, PANDA, ELEPHANT_TIGER, PANDA_TIGER, HORNED_CROCODILE ];
+export const CARDS: readonly Card[] = [ WOLF, WHITE_TIGER, MALE_LION, SNOW_LEOPARD, CHEETAH, BROWN_BEAR, OTTER, RED_PANDA, NINE_TAILS, DEER, BOAR, ZEBRA, BUFFALO, TAOTIE, PIXIU, SHISHI, LIN, YINGLONG, QIONGQI, HORSE, GIRAFFE, RHINO, HIPPO, MOUSE, GORILLA, CHIMP, ELEPHANT, PANDA, ELEPHANT_TIGER, PANDA_TIGER, HORNED_CROCODILE ];

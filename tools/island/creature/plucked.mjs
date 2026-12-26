@@ -105,6 +105,17 @@ const mix3 = ( a, b, t ) => add( a, sub( b, a ), t );
 /** The raven's wing from its shoulder out, and how far it reaches without its feathers. */
 const [ SHOULDER, ...ARM ] = raven.joints.wing, FROM = ( p ) => sub( p, SHOULDER ), REACH = FROM( ARM[ 2 ] )[ 0 ];
 
+/** The bones of a wing's long feathers. `place`: where a place of the raven's wing lies on this one, `k` times as large. */
+const pinionsOf = ( place, k, { hand, broad, many } ) => raven.fans.filter( ( f ) => f.quill !== 'rectrix' ).flatMap( ( f, q ) => quillsOf( { ...f, many: many[ q ], root: f.root.map( place ), long: f.long.map( ( [ s, l ] ) => [ s, l * k * ( q ? broad : hand ) ] ) } ) );
+
+/** The same wing for a body on the skin that all beasts on four legs share: its arm is a limb that grows out of the withers ( sprout.mjs ), behind the shoulder blade, told on that skin. */
+export function sproutedWing( { long, hand = 1, broad = 1, many = [ 10, 11, 3 ], flesh = 0.4 }, root = [ 26, 452, 176 ] ) {
+
+	const k = long / REACH, r = [ 27, 24, 21, 19, 17, 14, 11, 8, 5 ].map( ( v ) => v * k * flesh );
+	return { limbs: [ { name: 'wing', parent: 'chest', level: true, from: root, way: [ 0.8, 0.6, 0 ], rest: [ 1, 0, 0 ], joints: ARM.map( ( p ) => times( FROM( p ), k ) ), long, links: 3, r, hole: 0.8 * r[ 0 ], step: 5 * k } ], quills: pinionsOf( ( p ) => add( root, FROM( p ), k ), k, { hand, broad, many } ) };
+
+}
+
 /** A wing's arm as a skin of its own, its bones, and the bones of its long feathers. `long`: from the shoulder to the hand's tip; `hand` and `broad`: how long the outer feathers and the inner ones are against the raven's of that size. */
 export function wingOf( { long, hand = 1, broad = 1, many = [ 10, 11, 3 ], at = [ 'breast', 0.1 ], high = 0.34, sunk = 0.16, flesh = 0.4 }, { map, line, rowAt } ) {
 
@@ -115,8 +126,7 @@ export function wingOf( { long, hand = 1, broad = 1, many = [ 10, 11, 3 ], at = 
 	for ( let q = 0; q < whole.I.length; q += 3 ) { if ( whole.P[ whole.I[ q ] * 3 ] < 0 ) continue; for ( let c = 0; c < 3; c ++ ) { const i = whole.I[ q + c ]; if ( ! id.has( i ) ) { id.set( i, P.length / 3 ); P.push( whole.P[ i * 3 ], whole.P[ i * 3 + 1 ], whole.P[ i * 3 + 2 ] ); } I.push( id.get( i ) ); } }
 	const n = P.length / 3, share = names.map( () => new Float64Array( n ) );
 	for ( let i = 0; i < n; i ++ ) { const p = [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ], far = names.map( ( _, b ) => { const a = joints[ b ], d = sub( joints[ b + 1 ], a ), q = clamp( dot( sub( p, a ), d ) / dot( d, d ), 0, 1 ); return size( sub( p, add( a, d, q ) ) ); } ), least = Math.min( ...far ), ws = far.map( ( f ) => Math.exp( - ( f - least ) / ( 5 * k ) ) ), sum = ws.reduce( ( a, b ) => a + b ); ws.forEach( ( v, b ) => { share[ b ][ i ] = v / sum; } ); }
-	const fans = raven.fans.filter( ( f ) => f.quill !== 'rectrix' ).flatMap( ( f, q ) => quillsOf( { ...f, many: many[ q ], root: f.root.map( place ), long: f.long.map( ( [ s1, l ] ) => [ s1, l * k * ( q ? broad : hand ) ] ) } ) );
-	return { skin: { part: 'arm', P: Float64Array.from( P ), I: Uint32Array.from( I ), inner: new Float32Array( n ), high: new Float32Array( n ), follows: names.map( ( name, b ) => [ name, share[ b ] ] ) }, bones: [ ...names.map( ( name, b ) => ( { name, parent: b ? names[ b - 1 ] : 'chest', from: joints[ b ], to: joints[ b + 1 ] } ) ), ...fans ] };
+	return { skin: { part: 'arm', P: Float64Array.from( P ), I: Uint32Array.from( I ), inner: new Float32Array( n ), high: new Float32Array( n ), follows: names.map( ( name, b ) => [ name, share[ b ] ] ) }, bones: [ ...names.map( ( name, b ) => ( { name, parent: b ? names[ b - 1 ] : 'chest', from: joints[ b ], to: joints[ b + 1 ] } ) ), ...pinionsOf( place, k, { hand, broad, many } ) ] };
 
 }
 
