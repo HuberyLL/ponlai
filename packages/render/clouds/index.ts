@@ -1,5 +1,7 @@
 // The entry point of the sky: the clear sky, the clouds in it, and their light.
-export { Book, type BookFile } from './Book.ts';
+export { Book } from './Book.ts';
+export { bookAt } from './ReadBook.ts';
+export { type BookFile } from './BookIndex.ts';
 export { PLAIN_AIR, type Air } from './Air.ts';
 export { ClearSky, type SkyLamp } from './ClearSky.ts';
 export { Clouds, type Cloud, type Sheet as CloudSheet, type Shower } from './Clouds.ts';

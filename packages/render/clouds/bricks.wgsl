@@ -10,6 +10,7 @@ struct Page {
 	many: vec3u,		// how many bricks
 	tall: f32,			// a cell's height
 	gain: f32,			// how many times as much is written down as there is: a veil of ice holds less than one step of a heaped cloud's scale
+	most: f32,			// g/m3, in its thickest place
 };
 
 @group( 0 ) @binding( 1 ) var<storage, read> book: array<u32>;		// which brick of the block, two in each; 0 for none

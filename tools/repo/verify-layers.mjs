@@ -133,6 +133,8 @@ const PAGE_NEEDS = {
 	'packages/render/ocean/LaceBake.ts': { need: 'the surf foam\'s lace worker', names: [ 'Worker' ] },
 	'packages/island/world/WorldCache.ts': { need: 'the world\'s cache', names: [ 'indexedDB', 'navigator' ] },
 	'packages/render/FetchAsset.ts': { need: 'the assets\' fetch', names: [ 'fetch' ] },
+	'packages/render/clouds/ReadBook.ts': { need: 'the worker that brings the grown clouds', names: [ 'Worker' ] },
+	'packages/render/clouds/bookWorker.ts': { need: 'the parts of the grown clouds\' files', names: [ 'fetch' ] },
 	'packages/render/vegetation/LeafTexture.ts': { need: 'the textures\' canvas', names: [ 'document' ] },
 	'packages/render/Settings.ts': { need: 'the settings\' parser', names: [ 'URLSearchParams' ] },
 	'packages/render/assemble/BrowserHost.ts': { need: 'a running scene\'s host in a browser page', names: [ 'window', 'document', 'navigator' ] },

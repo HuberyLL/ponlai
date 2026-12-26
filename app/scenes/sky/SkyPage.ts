@@ -5,7 +5,7 @@
 // brightness. Nothing of the sky that runs is loaded.
 import { DataUtils, WebGPURenderer } from 'three/webgpu';
 import standIns from './whole.wgsl?raw';
-import { Book, ClearSky, Clouds, PLAIN_AIR, Steady, shadersOf, viewOf, type Air, type BookFile, type Cloud, type SkyLamp, type Round, type CloudPicture, type CloudSheet, type Shower } from '../../../packages/render/clouds/index.ts';
+import { Book, ClearSky, Clouds, PLAIN_AIR, Steady, shadersOf, bookAt, viewOf, type Air, type BookFile, type Cloud, type SkyLamp, type Round, type CloudPicture, type CloudSheet, type Shower } from '../../../packages/render/clouds/index.ts';
 import { BUFFER, Kit, TEXTURE, gpuDevice, type Device, type GpuTexture } from '../../../packages/render/detail/index.ts';
 import { Beyond, Grading, HALO, RAINBOW, SHADERS, Skies, boltIn, dayAt, flares, nightAt, strokeAt, sunAt, type Day, type Heaven, type SkyName, type Stroke, type Turn } from '../../../packages/render/heavens/index.ts';
 
@@ -147,8 +147,8 @@ export async function startSky( address: string ): Promise<void> {
 	const device = gpuDevice<Device>( renderer ), kit = new Kit( device );
 	device.addEventListener( 'uncapturederror', ( event ) => errors.push( event.error.message ) );
 	const clear = new ClearSky( kit );
-	const index = await fetch( `${ address }book/index.json` ).then( ( r ) => r.json() ) as BookFile;
-	const book = new Book( kit, index, ( file, from, size ) => fetch( `${ address }book/${ file }`, { headers: { Range: `bytes=${ from }-${ from + size - 1 }` } } ).then( ( r ) => r.arrayBuffer() ) );
+	const index = await fetch( `${ address }packed/index.json` ).then( ( r ) => r.json() ) as BookFile;
+	const book = new Book( kit, index, bookAt( `${ address }packed/` ) );
 	let clouds: Clouds | null = null, grading: Grading | null = null, beyond: Beyond | null = null;
 	/** What stands beyond the air takes a few seconds to make, and no day needs it. */
 	const further = async () => {

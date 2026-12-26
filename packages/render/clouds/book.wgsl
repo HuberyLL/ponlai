@@ -9,7 +9,7 @@ struct Page {
 	at: u32,			// its first number in the book
 	tall: f32,			// a cell's height
 	far: f32,			// what stands outside it
-	pad0: f32,
+	most: f32,			// g/m3, in its thickest place ( only for who sets BARE_TOO off )
 	pad1: f32,
 };
 

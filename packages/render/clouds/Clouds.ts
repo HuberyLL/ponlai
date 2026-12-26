@@ -6,7 +6,8 @@
 // own beside that (`strike`), so that it may flicker while nothing else is worked out anew. All light is
 // in the units that the clear sky was given.
 import { TEXTURE, type Bindings, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
-import type { Book, PageKey } from './Book.ts';
+import type { Book } from './Book.ts';
+import type { PageKey } from './BookIndex.ts';
 import type { ClearSky } from './ClearSky.ts';
 import { KINDS, TURNS, turningTables } from './Drops.ts';
 import { ACROSS, BLOCK, FIRST, HIGH, MORE, NETS, RAINS, STRETCHES, blocksOf, looksOf, netsRound, type Above, type Net, type Round, type Span, type View } from './Lists.ts';
