@@ -37,4 +37,7 @@ export const ROME_ROOFS = { materials: { ...EUROPE_ROOFS.materials, ...ROME_STON
 type Numbers = typeof ROME_ROOFS;
 
 const eave = ( of: 'clay' | 'marble' ): Sample<Numbers> => ( build, n, seed ) => { const s = build.structure( { age: 0.55, damp: 0.12 }, seed ); for ( const r of roofed( [ [ - 1.2, 1.2 ], [ 1.2, 1.2 ], [ 1.2, - 1.2 ], [ - 1.2, - 1.2 ] ], 0.5, { closing: { as: 'gables', over: 0.02 }, pitch: 22, eave: 0.2, rafter: 0.08, cover: 0.1 } ).roofs ) pitched( s, r, n[ of ] ); };
-export const ROME_ROOF_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = { rometiles: eave( 'clay' ), romemarbletiles: eave( 'marble' ) };
+export const ROME_ROOF_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
+	rometiles: ( build, n, seed ) => eave( 'clay' )( build, n, seed ),
+	romemarbletiles: ( build, n, seed ) => eave( 'marble' )( build, n, seed ),
+};

@@ -89,12 +89,17 @@ const head = ( order: OrderKit[ 'of' ], corner = false ): Sample<Numbers> => ( b
 
 };
 export const ROME_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
-	romedoric: head( ORDERS.greekDoric ), rometuscan: head( ORDERS.tuscan ), romeionic: head( ORDERS.greekIonic ), romeionicroman: head( ORDERS.ionic ), romecorinthian: head( ORDERS.corinthian ), romecomposite: head( ORDERS.composite ),
+	romedoric: ( build, n, seed ) => head( ORDERS.greekDoric )( build, n, seed ),
+	rometuscan: ( build, n, seed ) => head( ORDERS.tuscan )( build, n, seed ),
+	romeionic: ( build, n, seed ) => head( ORDERS.greekIonic )( build, n, seed ),
+	romeionicroman: ( build, n, seed ) => head( ORDERS.ionic )( build, n, seed ),
+	romecorinthian: ( build, n, seed ) => head( ORDERS.corinthian )( build, n, seed ),
+	romecomposite: ( build, n, seed ) => head( ORDERS.composite )( build, n, seed ),
 	romebase: ( build, { marble }, seed ) => { const s = build.structure( USED, seed ), size = 0.62; s.place( carved( s, 'base', { ...marble.cut, form: { kind: 'joined', of: baseOf( ORDERS.corinthian ), soft: 0.004 } }, 1 ), [ 0, 0, 0 ], X, Y, { size } ); },
 	// the corner of a small porch: what an order is all in all
 	romeorder: ( build, { limestone }, seed ) => {
 
-		const s = build.structure( USED, seed ), order = ORDERS.corinthian, d = 0.34, y = 3.4;
+		const s = build.structure( { ...USED, coarse: 2.8 }, seed ), order = ORDERS.corinthian, d = 0.34, y = 3.4;
 		for ( const [ x, z ] of [ [ - 0.95, 0 ], [ 0, 0 ], [ 0, - 0.95 ] ] ) ordered( s, { foot: [ x, 0, z ], head: [ x, y, z ], radius: d / 2, corner: ! x && ! z }, { as: 'order', of: order, stone: limestone.cut } );
 		const runs = [ { from: [ - 1.1, y, 0 ] as const, to: [ 0, y, 0 ] as const }, { from: [ 0, y, 0 ] as const, to: [ 0, y, - 1.1 ] as const } ].map( ( r ) => ( { from: [ ...r.from ] as [ number, number, number ], to: [ ...r.to ] as [ number, number, number ], thick: d, head: [ [ 0, 1 ], [ 99, 1 ] ] as Array<[ number, number ]> } ) );
 		let at = 0;

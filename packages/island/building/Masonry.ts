@@ -75,8 +75,8 @@ function bedsOf( chain: readonly Stretch[], low: number, high: number, heights: 
 		let sum = 0;
 		do { const h = heights[ turn ++ % heights.length ]; if ( lots.length && sum + 0.5 * h > room ) { turn --; break; } lots.push( h ); sum += h; } while ( sum < room );
 		let y = stops[ i - 1 ];
-		// (in whole centimetres, so that stones of one height come again; the last takes what is over)
-		lots.forEach( ( h, k ) => { const pitch = k === lots.length - 1 ? stops[ i ] - y : Math.round( h * room / sum * 100 ) / 100; out.push( { y, pitch } ); y += pitch; } );
+		// (in whole centimetres, so that stones of one height come again, and thin bricks in millimetres, of which there are so many; the last takes what is over)
+		lots.forEach( ( h, k ) => { const by = usual < 0.07 ? 1000 : 100, pitch = k === lots.length - 1 ? stops[ i ] - y : Math.round( h * room / sum * by ) / by; out.push( { y, pitch } ); y += pitch; } );
 
 	}
 	return out;

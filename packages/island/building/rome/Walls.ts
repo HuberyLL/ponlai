@@ -26,10 +26,10 @@ const ROMAN: Block = {
 };
 /** Mortar of lime and the sand of a volcano, as thick as the bricks. */
 const POZZOLAN: Block = { ...mortar, size: [ 1, 1, 0.09 ], face: { grain: { length: 0.05, high: 0.003, fall: 0.75, least: 0.002 }, pits: [ { every: 0.014, radius: [ 0.0008, 0.003 ], deep: 0.7, share: 0.3, crowd: 0.05 } ] }, grit: { every: 0.006, size: 0.003, colour: [ 0.2, 0.14, 0.11 ], share: 0.4 }, fine: 0.0034, skin: { ...mortar.skin, beds: [ [ 0.4, 0.345, 0.27 ], [ 0.35, 0.3, 0.235 ], [ 0.45, 0.395, 0.315 ] ], grime: { colour: [ 0.15, 0.13, 0.1 ], most: 0.6, from: 0.14 } } };
-const BRICKED: Band = { name: 'thin brick', block: ROMAN, bed: POZZOLAN, joint: 0.017, back: 0.007, loose: [ 0.004, 0.0016, 0.006 ], variants: 20, older: 0.2, stones: { long: [ 0.7, 0.85, 1, 1.1, 1.25 ], high: [ 0.037 ] } };
+const BRICKED: Band = { name: 'thin brick', block: ROMAN, bed: POZZOLAN, joint: 0.017, back: 0.007, loose: [ 0.004, 0.0016, 0.006 ], variants: 20, older: 0.2, stones: { long: [ 0.7, 0.85, 1, 1.1, 1.25 ], high: [ 0.054 ] } };
 const LINTEL = rubble.lintel, BRICK: Masonry = { bands: [ BRICKED ], lintel: LINTEL, lintels: 0.28, voussoir: { ...ROMAN, size: [ 0.45, 0.04, 0.3 ] } };
 /** The same with bricks twice as long: a wall so large that no one sees the single one. */
-const GREAT: Masonry = { ...BRICK, bands: [ { ...BRICKED, name: 'great thin brick', block: { ...ROMAN, size: [ 0.58, 0.042, 0.14 ], fine: 0.003 }, joint: 0.022 } ], voussoir: { ...ROMAN, size: [ 0.6, 0.045, 0.3 ] } };
+const GREAT: Masonry = { ...BRICK, bands: [ { ...BRICKED, name: 'great thin brick', block: { ...ROMAN, size: [ 0.58, 0.042, 0.14 ], fine: 0.003 }, joint: 0.022, stones: { ...BRICKED.stones!, high: [ 0.064 ] } } ], voussoir: { ...ROMAN, size: [ 0.6, 0.045, 0.3 ] } };
 
 // ---- the net
 /** A small pyramid of tufa, its square foot outward. */
