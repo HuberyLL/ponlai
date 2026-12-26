@@ -219,7 +219,7 @@ export const petrol = ( isles = 3, deep = 9 ): Skeleton => {
 	const gap = 7.5, long = isles * gap, corners = rectangle( long + 3, deep ), h = 5;
 	return together(
 		bones( { posts: Array.from( { length: isles }, ( _, i ) => ( { foot: [ ( i + 0.5 ) * gap - long / 2, 0.15, 0 ] as Vec, head: [ ( i + 0.5 ) * gap - long / 2, h, 0 ] as Vec, radius: 0.2, corner: false, wide: [ 0.2, 0.2 ] as const } ) ), floors: [ { as: 'roof', corners: insetBy( corners, 0.05 ), holes: [], top: h + 0.5, thick: 0.45, way: [ 1, 0, 0 ], of: 'canopy' }, ...Array.from( { length: isles }, ( _, i ) => ( { as: 'floor' as const, corners: rectangle( 1.2, 5.4 ).map( ( [ x, z ] ): Corner => [ x + ( i + 0.5 ) * gap - long / 2, z ] ), holes: [], top: 0.15, thick: 0.15, way: [ 1, 0, 0 ] as Vec, of: 'isle' } ) ) ] } ), curtained( corners, h - 0.1, [ 0, 0.85 ], 3, () => 'fascia', { of: 'fascia' } ),
-		...Array.from( { length: isles }, ( _, i ) => [ 1.5, - 1.5 ].map( ( z ) => moved( walledIn( rectangle( 0.55, 1 ), 0.15, 1.75, 0.05, { of: 'pump', open: [ undefined, [ { at: 0.5, ...hole( 0.7, 1.05, 1.5, 'screen' ) } ], undefined, [ { at: 0.5, ...hole( 0.7, 1.05, 1.5, 'screen' ) } ] ] } ), [ ( i + 0.5 ) * gap - long / 2, 0, z ] ) ) ).flat(), moved( roadShop( long * 0.75, 7 ), [ 0, 0, - deep ] ),
+		...Array.from( { length: isles }, ( _, i ) => [ 1.5, - 1.5 ].map( ( z ) => moved( walledIn( rectangle( 0.55, 1 ), 0.15, 1.75, 0.05, { of: 'pump', open: [ undefined, [ { at: 0.5, ...hole( 0.7, 1.05, 1.5, 'screen' ), of: 'pump' } ], undefined, [ { at: 0.5, ...hole( 0.7, 1.05, 1.5, 'screen' ), of: 'pump' } ] ] } ), [ ( i + 0.5 ) * gap - long / 2, 0, z ] ) ) ).flat(), moved( roadShop( long * 0.75, 7 ), [ 0, 0, - deep ] ),
 	);
 
 };

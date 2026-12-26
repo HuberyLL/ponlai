@@ -168,13 +168,13 @@ function clearedFor( front: Facade, { walls, floors, fronts }: Skeleton, kit: Ro
 	const { at, along, up, out } = planeOfFront( front ), w = front.across[ front.across.length - 1 ], h = front.up[ front.up.length - 1 ], free = 0.6, past = kit.past ?? 0.4, sides = [ past, past ], put = ( a: number, b: number, c: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + along[ e ] * a + up[ e ] * b - out[ e ] * c ) as Vec;
 	if ( Math.abs( out[ 1 ] ) > 0.5 ) return null;
 	let { deep, under = 0.8, over = 0.3 } = kit;
-	/** how far it is from a place to the near face of the next wall, a level way */
-	const clear = ( [ x, y, z ]: Vec, [ dx, , dz ]: Vec, least: number ) => { let far = Infinity; for ( const { from: p, to: q, thick, head, holes = [] } of walls ) {
+	/** how far it is from a place to the near face of the next wall, a level way ( a window in that wall ends the room as well ) */
+	const clear = ( [ x, y, z ]: Vec, [ dx, , dz ]: Vec, least: number ) => { let far = Infinity; for ( const { from: p, to: q, thick, head } of walls ) {
 
 		const [ ux, uz ] = [ q[ 0 ] - p[ 0 ], q[ 2 ] - p[ 2 ] ], den = dx * uz - dz * ux, l = Math.hypot( ux, uz );
 		if ( Math.abs( den ) < 0.2 * l || y < p[ 1 ] || y > p[ 1 ] + Math.max( ...head.map( ( v ) => v[ 1 ] ) ) ) continue;
 		const t = ( ( p[ 0 ] - x ) * uz - ( p[ 2 ] - z ) * ux ) / den, v = ( ( p[ 0 ] - x ) * dz - ( p[ 2 ] - z ) * dx ) / den * l;
-		if ( t < least || v < 0 || v > l || holes.some( ( o ) => Math.abs( v - o.at ) < o.wide / 2 && y - p[ 1 ] > o.foot && y - p[ 1 ] < o.head ) ) continue;
+		if ( t < least || v < 0 || v > l ) continue;
 		far = Math.min( far, t - thick / 2 * l / Math.abs( den ) );
 
 	} return far; };
