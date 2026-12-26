@@ -6,8 +6,8 @@
 
 /** What a place is like. `over`: how high over the sea; `up`: 1 where it is level; `river`: metres from the nearest bank, below 0 in the water; `broad`, `close`: wandering numbers from 0 to 1, over some hundred metres and over some ten. */
 export interface Place { over: number; up: number; wood: number; wet: number; river: number; bare: number; scree: number; broad: number; close: number }
-/** `much`: how much of it there is at a place; `lies`: it leans as the ground does; `sunk`: how far it is let into the ground, metres for one of size 1. */
-export interface Kind { kind: string; much: ( p: Place ) => number; size?: readonly [ number, number ]; lies?: boolean; sunk?: number }
+/** `much`: how much of it there is at a place; `lies`: how far it leans as the ground does, all the way for `true`; `sunk`: how far it is let into the ground, and `foot`: how far from its middle its outermost stem or root enters it, metres for one of size 1: on a slope it is let in deeper by as much, or it would stand on air. */
+export interface Kind { kind: string; much: ( p: Place ) => number; size?: readonly [ number, number ]; lies?: boolean | number; sunk?: number; foot?: number }
 /** `apart`: how far they stand from each other, metres; `crowd`: what they are fetched with ( format.ts ). Where the shares of all kinds are less than 1 together, the rest of the places stays empty. */
 export interface Sort { apart: number; crowd: 0 | 1 | 2; kinds: readonly Kind[] }
 
@@ -27,39 +27,39 @@ const open = ( p: Place ): number => ramp( p.wood, 0.4, 0.15 );
 const high = ( p: Place ): number => ramp( p.over, 90, 210 );
 
 export const SORTS: readonly Sort[] = [
-	{ apart: 760, crowd: 0, kinds: [ { kind: 'giant-tree', much: ( p ) => rooted( p ) * deep( p ) * ramp( p.over, 160, 90 ) * ramp( p.up, 0.86, 0.93 ), size: [ 0.8, 1.05 ], sunk: 0.5 } ] },
+	{ apart: 760, crowd: 0, kinds: [ { kind: 'giant-tree', much: ( p ) => rooted( p ) * deep( p ) * ramp( p.over, 160, 90 ) * ramp( p.up, 0.86, 0.93 ), size: [ 0.8, 1.05 ], sunk: 0.5, foot: 2.2 } ] },
 	{
 		apart: 9.5, crowd: 0, kinds: [
-			{ kind: 'canopy-tree', much: ( p ) => rooted( p ) * deep( p ) * 0.46 * ramp( p.up, 0.72, 0.84 ) * ( 1 - 0.8 * high( p ) ), size: [ 0.75, 1.2 ], sunk: 0.35 },
-			{ kind: 'laurel-tree', much: ( p ) => rooted( p ) * deep( p ) * 0.42 * ramp( p.up, 0.7, 0.82 ) * ( 1 - 0.5 * high( p ) ), size: [ 0.7, 1.15 ], sunk: 0.35 },
-			{ kind: 'tiered-pine', much: ( p ) => rooted( p ) * ( deep( p ) * ( 0.05 + 0.5 * high( p ) ) + 0.12 * edge( p ) * high( p ) ) * ramp( p.up, 0.62, 0.74 ), size: [ 0.7, 1.2 ], sunk: 0.3 },
+			{ kind: 'canopy-tree', much: ( p ) => rooted( p ) * deep( p ) * 0.46 * ramp( p.up, 0.72, 0.84 ) * ( 1 - 0.8 * high( p ) ), size: [ 0.75, 1.2 ], sunk: 0.35, foot: 0.75 },
+			{ kind: 'laurel-tree', much: ( p ) => rooted( p ) * deep( p ) * 0.42 * ramp( p.up, 0.7, 0.82 ) * ( 1 - 0.5 * high( p ) ), size: [ 0.7, 1.15 ], sunk: 0.35, foot: 0.75 },
+			{ kind: 'tiered-pine', much: ( p ) => rooted( p ) * ( deep( p ) * ( 0.05 + 0.5 * high( p ) ) + 0.12 * edge( p ) * high( p ) ) * ramp( p.up, 0.62, 0.74 ), size: [ 0.7, 1.2 ], sunk: 0.3, foot: 0.4 },
 		],
 	},
 	{
 		// single ones out in the open
 		apart: 34, crowd: 0, kinds: [
-			{ kind: 'umbrella-tree', much: ( p ) => rooted( p ) * open( p ) * 0.2 * ramp( p.up, 0.9, 0.95 ) * ramp( p.over, 6, 12 ), size: [ 0.7, 1 ], sunk: 0.3 },
-			{ kind: 'laurel-tree', much: ( p ) => rooted( p ) * open( p ) * 0.16 * ramp( p.up, 0.8, 0.9 ) * ramp( p.over, 5, 10 ), size: [ 0.8, 1.2 ], sunk: 0.3 },
-			{ kind: 'canopy-tree', much: ( p ) => rooted( p ) * open( p ) * 0.1 * ramp( p.up, 0.84, 0.92 ) * ramp( p.over, 5, 10 ), size: [ 0.8, 1.2 ], sunk: 0.3 },
+			{ kind: 'umbrella-tree', much: ( p ) => rooted( p ) * open( p ) * 0.2 * ramp( p.up, 0.9, 0.95 ) * ramp( p.over, 6, 12 ), size: [ 0.7, 1 ], sunk: 0.3, foot: 0.5 },
+			{ kind: 'laurel-tree', much: ( p ) => rooted( p ) * open( p ) * 0.16 * ramp( p.up, 0.8, 0.9 ) * ramp( p.over, 5, 10 ), size: [ 0.8, 1.2 ], sunk: 0.3, foot: 0.75 },
+			{ kind: 'canopy-tree', much: ( p ) => rooted( p ) * open( p ) * 0.1 * ramp( p.up, 0.84, 0.92 ) * ramp( p.over, 5, 10 ), size: [ 0.8, 1.2 ], sunk: 0.3, foot: 0.75 },
 		],
 	},
-	{ apart: 6, crowd: 0, kinds: [ { kind: 'beach-palm', much: ( p ) => shore( p ) * ramp( p.close, 0.45, 0.62 ) * 0.75, size: [ 0.7, 1.15 ], sunk: 0.2 } ] },
+	{ apart: 6, crowd: 0, kinds: [ { kind: 'beach-palm', much: ( p ) => shore( p ) * ramp( p.close, 0.45, 0.62 ) * 0.75, size: [ 0.7, 1.15 ], sunk: 0.2, foot: 0.25 } ] },
 	{
 		apart: 5.2, crowd: 1, kinds: [
-			{ kind: 'feather-palm', much: ( p ) => rooted( p ) * under( p ) * ( 0.28 + 0.2 * ( p.close - 0.5 ) ) * ramp( p.up, 0.76, 0.86 ), size: [ 0.7, 1.2 ], sunk: 0.1 },
-			{ kind: 'tree-fern', much: ( p ) => rooted( p ) * under( p ) * 0.45 * ramp( p.wet, 0.3, 0.55 ), size: [ 0.7, 1.15 ], sunk: 0.1 },
-			{ kind: 'little-fig', much: ( p ) => rooted( p ) * ( 0.14 * deep( p ) + 0.3 * edge( p ) ) * ramp( p.up, 0.72, 0.84 ), size: [ 0.7, 1.2 ], sunk: 0.1 },
-			{ kind: 'fan-palm', much: ( p ) => rooted( p ) * under( p ) * 0.12, size: [ 0.8, 1.3 ], sunk: 0.05 },
-			{ kind: 'beach-feather', much: ( p ) => shore( p ) * ramp( p.close, 0.35, 0.6 ) * 0.3, size: [ 0.7, 1.1 ], sunk: 0.05 },
+			{ kind: 'feather-palm', much: ( p ) => rooted( p ) * under( p ) * ( 0.28 + 0.2 * ( p.close - 0.5 ) ) * ramp( p.up, 0.76, 0.86 ), size: [ 0.7, 1.2 ], sunk: 0.1, foot: 0.35 },
+			{ kind: 'tree-fern', much: ( p ) => rooted( p ) * under( p ) * 0.45 * ramp( p.wet, 0.3, 0.55 ), size: [ 0.7, 1.15 ], sunk: 0.1, foot: 0.2 },
+			{ kind: 'little-fig', much: ( p ) => rooted( p ) * ( 0.14 * deep( p ) + 0.3 * edge( p ) ) * ramp( p.up, 0.72, 0.84 ), size: [ 0.7, 1.2 ], sunk: 0.1, foot: 0.8 },
+			{ kind: 'fan-palm', much: ( p ) => rooted( p ) * under( p ) * 0.12, size: [ 0.8, 1.3 ], sunk: 0.05, foot: 0.2 },
+			{ kind: 'beach-feather', much: ( p ) => shore( p ) * ramp( p.close, 0.35, 0.6 ) * 0.3, size: [ 0.7, 1.1 ], sunk: 0.05, foot: 0.3 },
 		],
 	},
 	{
 		apart: 2.9, crowd: 1, kinds: [
-			{ kind: 'small-leaf-shrub', much: ( p ) => rooted( p ) * ( 0.4 * edge( p ) + 0.12 * deep( p ) + 0.05 * open( p ) * ramp( p.close, 0.5, 0.7 ) ), size: [ 0.7, 1.4 ], sunk: 0.04 },
-			{ kind: 'blue-shrub', much: ( p ) => rooted( p ) * edge( p ) * 0.14 * ramp( p.close, 0.5, 0.75 ), size: [ 0.7, 1.3 ], sunk: 0.04 },
-			{ kind: 'cliff-shrub', much: ( p ) => ramp( p.over, 5, 9 ) * ramp( p.up, 0.86, 0.76 ) * ramp( p.up, 0.42, 0.58 ) * 0.42, size: [ 0.7, 1.3 ], sunk: 0.12 },
-			{ kind: 'beach-strap', much: ( p ) => shore( p ) * ramp( p.close, 0.4, 0.65 ) * 0.4, size: [ 0.7, 1.2 ], sunk: 0.03 },
-			{ kind: 'plume-grass', much: ( p ) => rooted( p ) * open( p ) * 0.09 * ramp( p.close, 0.62, 0.82 ), size: [ 0.6, 1 ], sunk: 0.04 },
+			{ kind: 'small-leaf-shrub', much: ( p ) => rooted( p ) * ( 0.4 * edge( p ) + 0.12 * deep( p ) + 0.05 * open( p ) * ramp( p.close, 0.5, 0.7 ) ), size: [ 0.7, 1.4 ], sunk: 0.04, foot: 0.25 },
+			{ kind: 'blue-shrub', much: ( p ) => rooted( p ) * edge( p ) * 0.14 * ramp( p.close, 0.5, 0.75 ), size: [ 0.7, 1.3 ], sunk: 0.04, foot: 0.25 },
+			{ kind: 'cliff-shrub', much: ( p ) => ramp( p.over, 5, 9 ) * ramp( p.up, 0.86, 0.76 ) * ramp( p.up, 0.42, 0.58 ) * 0.42, size: [ 0.7, 1.3 ], lies: 0.65, sunk: 0.12, foot: 1 },
+			{ kind: 'beach-strap', much: ( p ) => shore( p ) * ramp( p.close, 0.4, 0.65 ) * 0.4, size: [ 0.7, 1.2 ], sunk: 0.03, foot: 0.15 },
+			{ kind: 'plume-grass', much: ( p ) => rooted( p ) * open( p ) * 0.09 * ramp( p.close, 0.62, 0.82 ), size: [ 0.6, 1 ], sunk: 0.04, foot: 0.15 },
 		],
 	},
 	{

@@ -85,10 +85,10 @@ if ( ! isMainThread ) {
 
 					const much = k.much( p );
 					if ( left >= much ) { left -= much; continue; }
-					const of = kinds[ k.kind ], q = lot( i, j, s * 8 + 5 ), size = k.size ?? [ 0.8, 1.2 ], large = size[ 0 ] + ( size[ 1 ] - size[ 0 ] ) * q, turn = Math.floor( lot( i, j, s * 8 + 6 ) * 256 );
-					f[ 0 ] = x; f[ 1 ] = y - ( k.sunk ?? 0 ) * large; f[ 2 ] = z;
+					const of = kinds[ k.kind ], q = lot( i, j, s * 8 + 5 ), size = k.size ?? [ 0.8, 1.2 ], large = size[ 0 ] + ( size[ 1 ] - size[ 0 ] ) * q, turn = Math.floor( lot( i, j, s * 8 + 6 ) * 256 ), lean = Number( k.lies ?? 0 );
+					f[ 0 ] = x; f[ 1 ] = y - ( ( k.sunk ?? 0 ) + ( k.foot ?? 0 ) * Math.min( 1.2, Math.hypot( gx, gz ) * ( 1 - lean ) ) ) * large; f[ 2 ] = z;
 					u[ 3 ] = of[ Math.floor( lot( i, j, s * 8 + 7 ) * of.length ) ] | turn << 8 | Math.round( ( large - LEAST ) / ( MOST - LEAST ) * 255 ) << 16 | ( Math.floor( mine * 256 ) << 24 );
-					const nx = k.lies ? - gx * up : 0, nz = k.lies ? - gz * up : 0;
+					const nx = - gx * up * lean, nz = - gz * up * lean;
 					u[ 4 ] = Math.round( ( nx * 0.5 + 0.5 ) * 255 ) | Math.round( ( nz * 0.5 + 0.5 ) * 255 ) << 8 | Math.round( p.wood * 255 ) << 16;
 					crowds[ sort.crowd ].push( ...u );
 					break;

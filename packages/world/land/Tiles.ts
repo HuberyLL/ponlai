@@ -249,14 +249,11 @@ export class Tiles {
 	highAt( x: number, z: number, under = Infinity ): number | null {
 
 		const inside = ( g: Ground ): boolean => x >= g.x && x < g.x + g.side && z >= g.z && z < g.z + g.side;
-		let at = this.top.find( inside ), y: number | null = null;
-		while ( at?.held ) {
-
-			y = Tiles.under( at, x, z, under ) ?? y;
-			at = at.under.find( inside );
-
-		}
-		return y;
+		const down: Ground[] = [];
+		for ( let at = this.top.find( inside ); at?.held; at = at.under.find( inside ) ) down.push( at );
+		// ( the finest knows; a coarser one is asked only where that has none )
+		for ( let k = down.length - 1; k >= 0; k -- ) { const y = Tiles.under( down[ k ], x, z, under ); if ( y !== null ) return y; }
+		return null;
 
 	}
 
