@@ -43,7 +43,7 @@ export function leftOf( ring: readonly Point[], a: Spot, b: Spot ): Point[] {
 	return ring.flatMap( ( p, i ): Point[] => { const q = ring[ ( i + 1 ) % ring.length ], s = side( p ), t = side( q ), k = s / ( s - t ), cut: Point[] = s < 0 !== t < 0 && Math.abs( s - t ) > 1e-12 ? [ [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * k, p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * k ] ] : []; return s < 0 ? cut : [ p, ...cut ]; } );
 
 }
-export const areaOf = ( ring: readonly Point[] ): number => ring.reduce( ( t, p, i ) => { const q = ring[ ( i + 1 ) % ring.length ]; return t + ( p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ] ) / 2; }, 0 );
+const areaOf = ( ring: readonly Point[] ): number => ring.reduce( ( t, p, i ) => { const q = ring[ ( i + 1 ) % ring.length ]; return t + ( p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ] ) / 2; }, 0 );
 
 /** The stones of a face from the foot up. `next` gives numbers from 0 to 1: the same ones, the same wall. */
 export function fitted( { long, high, ends, head, fixed = [] }: FittedFace, { size: [ usualLong, usualHigh ], mixed, corners, heavier = 0, foot = 0 }: FittedPlan, next: () => number ): FittedStone[] {

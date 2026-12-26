@@ -33,7 +33,7 @@ export { type FrontBay, type Storey, balconyOn, blockOf, curtained, gridOf, grid
 export { poles, scaffold, street } from './building/plan/Streets.ts';
 export { inEach, like, walledIn } from './building/plan/Boxes.ts';
 export { type Weathering, buttress, flying } from './building/plan/Buttress.ts';
-export { type Banding, type Head, type Opened, type Opens, type Roofing, type Storey as CarriedStorey, box, carried, evenly, headed, moveOut } from './building/plan/Carried.ts';
+export { type Banding, type Head, type Opens, type Roofing, type Storey as CarriedStorey, box, carried, evenly, headed, moveOut } from './building/plan/Carried.ts';
 export { arcade, bridge, postedHall, roofed, sails, wheel } from './building/plan/Works.ts';
 export { type Pattern, type Stick, framedWall } from './building/plan/Framing.ts';
 export { type Ceiling, coffered } from './building/plan/Ceilings.ts';
@@ -45,8 +45,8 @@ export { type Front as Facade, type Opening, after, gridded, parted } from './bu
 export { type Comb, cellsOf } from './building/plan/Combs.ts';
 export { type Honeycomb, type Tinge, growCell } from './building/Honeycomb.ts';
 export { type Inlay, type InlayPiece, type InlayTint, growInlay } from './building/Inlay.ts';
-export { type FittedFace, type FittedPlan, type FittedStone, type Fixed, areaOf, fitted, leftOf } from './building/plan/Fitted.ts';
-export { type MassFace, type Recess, buttressed, facesOfLeaning, facesOfMass, leanOf, ringAt, tiered } from './building/plan/Masses.ts';
+export { type FittedPlan, type Fixed, fitted, leftOf } from './building/plan/Fitted.ts';
+export { type MassFace, type Recess, buttressed, facesOfLeaning, facesOfMass, ringAt } from './building/plan/Masses.ts';
 export { type Panel, archArea, framing, oblongArea, spandrels } from './building/plan/Panels.ts';
 export { type StarPlan, insetRing, onGrid, starsOf } from './building/plan/Stars.ts';
 export { moved } from './building/plan/Moved.ts';

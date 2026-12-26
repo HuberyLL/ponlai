@@ -20,7 +20,7 @@ export interface MassFace { as: 'side' | 'top' | 'back' | 'cheek' | 'lintel' | '
 const plus = ( a: Readonly<Vec>, b: Readonly<Vec>, k: number, c: Readonly<Vec> = b, l = 0 ): Vec => [ a[ 0 ] + b[ 0 ] * k + c[ 0 ] * l, a[ 1 ] + b[ 1 ] * k + c[ 1 ] * l, a[ 2 ] + b[ 2 ] * k + c[ 2 ] * l ];
 const UPRIGHT: Vec = [ 0, 1, 0 ];
 /** How far a side stands in at the head. */
-export const leanOf = ( { in: by = 0 }: Pick<Ground, 'in'>, side: number ): number => typeof by === 'number' ? by : by[ side % by.length ];
+const leanOf = ( { in: by = 0 }: Pick<Ground, 'in'>, side: number ): number => typeof by === 'number' ? by : by[ side % by.length ];
 /** The outline of a mass so high over its foot: at its head if not said. */
 export function ringAt( g: Ground, y = g.high ): Corner[] {
 
@@ -142,15 +142,5 @@ export function buttressed( corners: readonly Corner[], { wide, apart, out, corn
 		return [ [ x, z ], ...Array.from( { length: m }, ( _, k ) => corner + ( k + 0.5 ) * step ).flatMap( ( s ) => [ put( s - wide / 2, 0 ), put( s - wide / 2, out ), put( s + wide / 2, out ), put( s + wide / 2, 0 ) ] ) ];
 
 	} );
-
-}
-
-/** Masses on one another, each standing in from the one below: `out` how far its foot lies in from that one's head, all round or side by side. */
-export function tiered( corners: readonly Corner[], tiers: ReadonlyArray<{ high: number; in?: Ground[ 'in' ]; out?: number | readonly number[]; of?: string }>, foot = 0 ): Ground[] {
-
-	const all: Ground[] = [];
-	let ring = corners, y = foot;
-	for ( const { high, in: by, out = 0, of } of tiers ) { if ( out ) ring = ringAt( { corners: ring, foot: 0, high: 1, in: typeof out === 'number' ? out : [ ...out ] } as Ground ); const g: Ground = { of, corners: [ ...ring ] as Corner[], foot: y, high, in: by }; all.push( g ); ring = ringAt( g ); y += high; }
-	return all;
 
 }
