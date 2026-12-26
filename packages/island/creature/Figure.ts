@@ -7,7 +7,7 @@ import { fly, perch, spread, type Carries } from './Birds.ts';
 /** The unrolled animals of the library. */
 export type Rolled = 'viper' | 'keelback' | 'carp' | 'goldfish' | 'bream' | 'salmon' | 'shark' | 'puffer' | 'eel' | 'catfish' | 'ray' | 'whale' | 'turtle' | 'snapper' | 'gull' | 'crow' | 'hawk' | 'owl' | 'swan' | 'grouse' | 'penguin' | 'parakeet' | 'eagle';
 /** The animals that have a skin of their own and are mixed with no other: a scan each, with its bones told ( tools/island/creature/whole.mjs ). */
-export type Whole = 'gorilla' | 'elephant' | 'camel' | 'treefrog' | 'monitor' | 'salamander' | 'crab' | 'beetle';
+export type Whole = 'gorilla' | 'chimp' | 'elephant' | 'panda' | 'treefrog' | 'monitor' | 'crocodile' | 'trex' | 'salamander' | 'crab' | 'beetle' | 'greatwhite';
 export type RolledShares = Partial<Record<Rolled, number>>;
 export type Stretch = 'head' | 'neck' | 'trunk' | 'tail';
 /** Along the middle of a body: its snout, the eye, the corner of the mouth, where the head ends, where the neck does, the trunk's middle and end, the tail's tip; or so far from one of them to the next. */
@@ -15,7 +15,9 @@ export type Knot = 'snout' | 'eye' | 'gape' | 'nape' | 'breast' | 'waist' | 'ven
 export type On = Knot | [ Knot, number ];
 
 export interface Form {
-	mix: { body: RolledShares } & Partial<Record<Stretch, RolledShares>>;
+	/** it is one scan of its own and mixed with no other; what is told of a mixed one does not count then */
+	whole?: Whole;
+	mix?: { body: RolledShares } & Partial<Record<Stretch, RolledShares>>;
 	/** how much thicker and how much longer a stretch is than on them */
 	grow?: Partial<Record<Stretch, number>>;
 	long?: Partial<Record<Stretch, number>>;
@@ -200,7 +202,7 @@ export function fishOf( { name, thick, body, scales, flesh, eyes, hide, horn, tr
 	const pairs = Object.entries( body.fins ?? {} ).filter( ( [ , f ] ) => f.on && f.at !== undefined && f.at !== 0 && f.at !== 180 ).map( ( [ fin, { beat } ], k ): Trail => ( { bones: [ `${ fin }1`, `${ fin }2` ], both: true, swing: [ 1.4, 0.9 ], damp: 0.6, weight: 0.3, sway: { ...beat ?? { far: [ 16, 10 ], often: 0.7 }, from: 0.2 * k } } ) );
 	return {
 		name, unit: thick / 200, scales, flesh, eyes, hide, horn, trails: [ ...pairs, ...trails ], breath, blink: [ 0, 1 ],
-		build: { ...spineOf( body.links ?? FISH_LINKS ), legs: [], swells: { head: [ 0.03, 0 ] } },
+		build: { ...body.whole && { jaw: 'jaw' }, ...spineOf( body.links ?? FISH_LINKS ), legs: [], swells: { head: [ 0.03, 0 ] } },
 		swims: {
 			look: { ...water, speed: 0, wave: { ...wave, beats: whale ? 0.2 : 0.4, far: swings } },
 			go: { ...water, speed, wave: { ...wave, beats, far: 1.5 * swings } },
@@ -268,12 +270,7 @@ export function birdOf( { name, thick, body, plumage, eyes, hide, horn, trails, 
 
 }
 
-/** One that is a whole scan: where its body says which, what is told of a mixed one does not count. */
-export interface Scanned extends Omit<Figure, 'body'> {
-	body: { whole: Whole; eyes?: { size?: number; long?: number; open?: number; slant?: number; proud?: number } };
-}
-
-export interface Crawler extends Scanned {
+export interface Crawler extends Figure {
 	/** its bones: how many its trunk, its neck and its tail have */
 	links: { trunk: string[]; neck: number };
 	jaw?: boolean;
@@ -294,7 +291,7 @@ export function crawlerOf( { name, thick, scales, flesh, eyes, hide, horn, trail
 
 }
 
-export interface Legged extends Scanned {
+export interface Legged extends Figure {
 	/** its pairs of legs by their bones' name, the hind ones first; each has four joints */
 	legs: string[];
 	/** how far it goes in a second, its own unit */
@@ -304,7 +301,7 @@ export interface Legged extends Scanned {
 /** What goes on many legs under a hard shell: a crab, a beetle. */
 export function leggedOf( { name, thick, scales, flesh, eyes, hide, horn, trails = [], breath = 0.3, legs, speed = 160 }: Legged ): Kind {
 
-	const ground = { high: 0, up: 0, bank: 0, ahead: 0, lies: true, winding: 1000, aside: 0, rise: 0, nose: 0 }, still = legs.map( () => ( { held: [ 0, 0, 0, 0 ], swing: [ 0, 0, 0, 0 ] } ) );
+	const ground = { high: 0, up: 0, bank: 0, ahead: 60, lies: true, winding: 1000, aside: 0, rise: 0, nose: 0 }, still = legs.map( () => ( { held: [ 0, 0, 0, 0 ], swing: [ 0, 0, 0, 0 ] } ) );
 	return {
 		name, unit: thick / 200, scales, flesh, eyes, hide, horn, trails, breath, blink: [ 0, 1 ],
 		build: { trunk: [ 'pelvis', 'chest' ], neck: [], head: 'head', legs: legs.map( ( l ) => ( { upper: `${ l }1`, lower: `${ l }2`, foot: `${ l }3`, toes: `${ l }4` } ) ), swells: {} },

@@ -1,6 +1,6 @@
 // The animals without four legs that are told on a card ( Figure.ts ).
 import type { Kind } from '../../../render/creatures.ts';
-import { BIRD_LINKS, birdOf, crawlerOf, FISH_LINKS, fishOf, leggedOf, SNAKE_LINKS, snakeOf, TURTLE_LINKS, turtleOf, type Figure, type Form, type Scanned } from '../Figure.ts';
+import { BIRD_LINKS, birdOf, crawlerOf, FISH_LINKS, fishOf, leggedOf, SNAKE_LINKS, snakeOf, TURTLE_LINKS, turtleOf, type Figure, type Form } from '../Figure.ts';
 import { BIRDS } from './birds.ts';
 import { CRAWLERS } from './crawlers.ts';
 import { FISHES } from './fishes.ts';
@@ -11,5 +11,5 @@ import { TURTLES } from './turtles.ts';
 /** A card with the bones that all of its sort have, where it does not say how many it has. */
 const linked = ( links: Form['links'] ) => <F extends Figure>( f: F ): F => ( { ...f, body: { links, ...f.body } } );
 
-export const FIGURES: readonly ( Figure | Scanned )[] = [ ...SNAKES.map( linked( SNAKE_LINKS ) ), ...FISHES.map( linked( FISH_LINKS ) ), ...TURTLES.map( linked( TURTLE_LINKS ) ), ...BIRDS.map( linked( BIRD_LINKS ) ), ...CRAWLERS, ...LEGGED ];
+export const FIGURES: readonly Figure[] = [ ...SNAKES.map( linked( SNAKE_LINKS ) ), ...FISHES.map( linked( FISH_LINKS ) ), ...TURTLES.map( linked( TURTLE_LINKS ) ), ...BIRDS.map( linked( BIRD_LINKS ) ), ...CRAWLERS, ...LEGGED ];
 export const FIGURE_KINDS: readonly Kind[] = [ ...SNAKES.map( snakeOf ), ...FISHES.map( fishOf ), ...TURTLES.map( turtleOf ), ...BIRDS.map( birdOf ), ...CRAWLERS.map( crawlerOf ), ...LEGGED.map( leggedOf ) ];

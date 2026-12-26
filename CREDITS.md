@@ -169,8 +169,8 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   [Sketchfab](https://sketchfab.com/3d-models/7a7b3f77ab8d4c8382523a2f4a754bdf); *Stag Head*,
   fieldworks, [Sketchfab](https://sketchfab.com/3d-models/ddc71660c8bf4194807da2e69868f08d).
   The birds, fishes, turtles, snakes and what else is told as a figure
-  (`packages/island/creature/figures/`), and the gorilla, are unrolled or taken whole from scans:
-  *Black-footed Penguin*
+  (`packages/island/creature/figures/`), and the gorilla, the chimpanzee, the elephant and the
+  panda, are unrolled or taken whole from scans: *Black-footed Penguin*
   ([Sketchfab](https://sketchfab.com/3d-models/b10454cd501d4d7187842f471de153b7)), *Tundra Swan*
   ([Sketchfab](https://sketchfab.com/3d-models/648649dd1f6045b09e00153a06cf8826)), *Red-tailed
   Hawk* ([Sketchfab](https://sketchfab.com/3d-models/a0154c1dde464e54a8017998c1afd4f3)), *Great
@@ -186,9 +186,26 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   [Sketchfab](https://sketchfab.com/3d-models/794f3bd346d04b1ea13ea33ed1a02e16); *Monitor Lizard*,
   Julian Johnson-Mortimer,
   [Sketchfab](https://sketchfab.com/3d-models/a5a85a3f48da456fb61c9a3f432943aa); *Free Gorilla*,
-  Filip, [Sketchfab](https://sketchfab.com/3d-models/ad28003205884841a028e80edb4089ef); and, in
-  the public domain (CC0 1.0), scans of ffish.asia / floraZia.com and *Golden eagle*, Virtual
-  Museums of Małopolska.
+  Filip, [Sketchfab](https://sketchfab.com/3d-models/ad28003205884841a028e80edb4089ef); *African
+  Elephant Bull - Rigged & Animated*
+  ([Sketchfab](https://sketchfab.com/3d-models/436483857ce84c77bd0f6c76fb3d4d2d),
+  [article](https://animalanimator.com/the-ultimate-african-elephant-for-animal-animators/)),
+  *Giant Panda: Rigged, Animated, Realistic Fur*
+  ([Sketchfab](https://sketchfab.com/3d-models/6a13eaa35143434392693c7f56fd9c7f),
+  [article](https://animalanimator.com/free-3d-animated-giant-panda-reference/)), *Male Chimpanzee
+  Hairless: Rigged, Animated*
+  ([Sketchfab](https://sketchfab.com/3d-models/c53e8ca04bb54d5e8649d95b437e2ca3),
+  [article](https://animalanimator.com/free-3d-animated-male-chimpanzee-reference/)), *Nile
+  Crocodile (Crocodylus niloticus) Animated*
+  ([Sketchfab](https://sketchfab.com/3d-models/e1c06a4e9d7044a1a72f4e5933b1a5a2),
+  [article](http://animalanimator.com/free-3d-adult-male-nile-crocodile/)), *Tyrannosaurus rex –
+  Animated* ([Sketchfab](https://sketchfab.com/3d-models/3f39bdd3b5ee4e9494700c6addf51c23),
+  [article](https://animalanimator.com/free-3d-animated-t-rex-reference/)), *Female Great White
+  Shark - Rigged, 9 Animations*
+  ([Sketchfab](https://sketchfab.com/3d-models/9f61db4db17b4d14918d25c404af01fb),
+  [article](https://animalanimator.com/the-ultimate-white-shark-anatomy-for-animal-animators/)),
+  all Animal Animator, [animalanimator.com](https://animalanimator.com); and, in the public domain
+  (CC0 1.0), scans of ffish.asia / floraZia.com and *Golden eagle*, Virtual Museums of Małopolska.
 
 ## Fonts
 

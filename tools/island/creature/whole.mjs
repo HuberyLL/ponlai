@@ -3,7 +3,12 @@
 //
 // `bases/<name>.mjs` tells where the scan is and, under `whole`, a few places on it in the scan's own numbers once it is turned
 // ( x to its left, y up, z ahead ): its `middle`, the `ground` it stands on, and how high another place lies in the body's unit ( `high`, `as` );
-// `keep`: the box outside which nothing counts, and `without`: balls in which nothing does ( a stand, a rein );
+// `midline`: where its middle runs, pairs of z and x, if its head or its trunk is turned aside ( x is told from there then );
+// `keep`: the box outside which nothing counts, and `without`: balls in which nothing does ( a stand, a rein ), and `plugs`: balls of flesh that
+// close a hollow ( the sockets of a sculpted one, whose eyes were a mesh of their own ); `leaves`: balls in which nothing is
+// thinner than twice `thick` ( an ear ); `loose`: its triangles do not say which way is out, as where cards of hair lie on the skin: that is drawn round them, a little outside;
+// `floor`: how high it was cut off level, and is closed again ( soles that went with the ground );
+// `trace`: a place that ought to be flesh: it stops and says which way air comes there;
 // `bones`: chains, each [ the bone it hangs on, its own bones from there out, the places between them ]; a place of two numbers lies in the
 // middle, and where there are fewer places than bones the bones share the line evenly; `eye`, `bare` ( balls of skin that is another part ), `claws`, `marks`.
 //
@@ -13,8 +18,8 @@
 // knee does not go with it ( voxel binding, Dionne & de Lasa 2013 ).
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { add, blend, cross, mix, size, smooth, sub, times, unit } from '../../../packages/render/creature/Vec.ts';
-import { known, leftOf, opened, welded } from './base.mjs';
+import { add, blend, cross, mix, size, smooth, sub, throughout, times, unit } from '../../../packages/render/creature/Vec.ts';
+import { known, largest, leftOf, opened, welded } from './base.mjs';
 import { grownHorns } from './horn.mjs';
 import { skinOf } from './moulded.mjs';
 import { onTriangle } from './near.mjs';
@@ -23,7 +28,7 @@ import { settled, socket } from './rolled.mjs';
 import { readMesh } from './scan.mjs';
 
 /** The scan as a form: how far a place is outside its left half, which is its right one too. */
-function formOf( { position: P, index: I }, cell, inside ) {
+function formOf( { position: P, index: I }, cell, inside, { plugs, leaves, loose, trace, floor } ) {
 
 	const low = [ - 3 * cell, Infinity, Infinity ], high = [ - Infinity, - Infinity, - Infinity ], use = [];
 	for ( let t = 0; t < I.length; t += 3 ) {
@@ -49,20 +54,33 @@ function formOf( { position: P, index: I }, cell, inside ) {
 		}
 
 	}
+	const balls = ( list, go ) => { for ( const { at: o, r, ...more } of list ) for ( let k = 0; k < N[ 2 ]; k ++ ) for ( let j = 0; j < N[ 1 ]; j ++ ) for ( let i = 0; i < N[ 0 ]; i ++ ) go( key( i, j, k ), Math.hypot( low[ 0 ] + i * cell - o[ 0 ], low[ 1 ] + j * cell - o[ 1 ], low[ 2 ] + k * cell - o[ 2 ] ) - r, r, more ); };
+	const wall = new Uint8Array( far.length );
+	balls( plugs, ( q, d ) => { if ( d < 0 ) wall[ q ] = 1; } );
+	const under = ( q ) => floor === undefined ? - 1 : floor - ( low[ 1 ] + ( Math.floor( q / N[ 0 ] ) % N[ 1 ] ) * cell );
+	if ( floor !== undefined ) for ( let q = 0; q < wall.length; q ++ ) if ( under( q ) > 0 ) wall[ q ] = 1;
 	// ( the air: all that is reached from the box's sides without coming nearer to the skin than nearly a cell; what is not and is not near the skin is flesh )
-	const air = new Uint8Array( far.length ), open = [], step = [ 1, - 1, N[ 0 ], - N[ 0 ], N[ 0 ] * N[ 1 ], - N[ 0 ] * N[ 1 ] ], enter = ( q ) => { if ( ! air[ q ] && Math.abs( far[ q ] ) > 0.8 * cell ) { air[ q ] = 1; open.push( q ); } };
+	const air = new Uint8Array( far.length ), open = [], came = trace && new Int32Array( far.length ).fill( - 1 ), step = [ 1, - 1, N[ 0 ], - N[ 0 ], N[ 0 ] * N[ 1 ], - N[ 0 ] * N[ 1 ] ], enter = ( q ) => { if ( ! air[ q ] && ! wall[ q ] && Math.abs( far[ q ] ) > 0.8 * cell ) { air[ q ] = 1; open.push( q ); } };
 	for ( let k = 0; k < N[ 2 ]; k ++ ) for ( let j = 0; j < N[ 1 ]; j ++ ) enter( key( N[ 0 ] - 1, j, k ) );
 	for ( let k = 0; k < N[ 2 ]; k ++ ) for ( let i = 0; i < N[ 0 ]; i ++ ) { enter( key( i, 0, k ) ); enter( key( i, N[ 1 ] - 1, k ) ); }
 	for ( let j = 0; j < N[ 1 ]; j ++ ) for ( let i = 0; i < N[ 0 ]; i ++ ) { enter( key( i, j, 0 ) ); enter( key( i, j, N[ 2 ] - 1 ) ); }
-	while ( open.length ) { const q = open.pop(), i = q % N[ 0 ], j = Math.floor( q / N[ 0 ] ) % N[ 1 ], k = Math.floor( q / ( N[ 0 ] * N[ 1 ] ) ); for ( let s = 0; s < 6; s ++ ) { const e = s >> 1, at = [ i, j, k ][ e ] + ( s & 1 ? - 1 : 1 ); if ( at >= 0 && at < N[ e ] ) enter( q + step[ s ] ); } }
+	while ( open.length ) { const q = open.pop(), i = q % N[ 0 ], j = Math.floor( q / N[ 0 ] ) % N[ 1 ], k = Math.floor( q / ( N[ 0 ] * N[ 1 ] ) ); for ( let s = 0; s < 6; s ++ ) { const e = s >> 1, at = [ i, j, k ][ e ] + ( s & 1 ? - 1 : 1 ); if ( at >= 0 && at < N[ e ] ) { if ( came && ! air[ q + step[ s ] ] ) came[ q + step[ s ] ] = q; enter( q + step[ s ] ); } } }
+	if ( trace ) { let q = key( ...trace.map( ( v, e ) => Math.round( ( v - low[ e ] ) / cell ) ) ); const way = []; while ( air[ q ] && q >= 0 ) { way.push( [ q % N[ 0 ], Math.floor( q / N[ 0 ] ) % N[ 1 ], Math.floor( q / ( N[ 0 ] * N[ 1 ] ) ) ].map( ( v, e ) => low[ e ] + v * cell ).concat( Math.abs( far[ q ] ) / cell ) ); q = came[ q ]; } throw new Error( way.length ? `air comes there through ${ way.filter( ( w ) => w[ 3 ] < 1.6 ).slice( 0, 400 ).filter( ( _, i, a ) => i % Math.ceil( a.length / 12 ) === 0 ).map( ( w ) => w.map( ( v ) => v.toFixed( 1 ) ).join( ' ' ) ).join( ' | ' ) }` : 'no air comes there' ); }
+	// ( what lies near a skin that no air comes to, a mouth that is shut, is flesh as well )
+	let edge = air;
+	for ( let turn = 0; turn < 2; turn ++ ) { const more = edge.slice(); for ( let k = 1; k < N[ 2 ] - 1; k ++ ) for ( let j = 1; j < N[ 1 ] - 1; j ++ ) for ( let i = 0; i < N[ 0 ]; i ++ ) { const q = key( i, j, k ); if ( ! edge[ q ] && ( i > 0 && edge[ q - 1 ] || i < N[ 0 ] - 1 && edge[ q + 1 ] || edge[ q + N[ 0 ] ] || edge[ q - N[ 0 ] ] || edge[ q + N[ 0 ] * N[ 1 ] ] || edge[ q - N[ 0 ] * N[ 1 ] ] ) ) more[ q ] = 1; } edge = more; }
 	const field = new Float32Array( far.length );
 	for ( let q = 0; q < far.length; q ++ ) {
 
 		const d = Math.min( Math.abs( far[ q ] ), 3 * cell ), near = d <= 0.8 * cell && ! air[ q ];
+		if ( ! edge[ q ] ) { field[ q ] = - Math.max( d, 0.5 * cell ); continue; }
 		// ( near the skin its own side decides, but not against the air beside it; and it is never thinner than the grid can tell )
-		field[ q ] = Math.min( air[ q ] ? d : near ? Math.sign( far[ q ] || 1 ) * d : - d, d - 0.42 * cell );
+		field[ q ] = Math.min( air[ q ] ? d : near ? Math.sign( far[ q ] || 1 ) * d : - d, d - ( loose ? 0.82 : 0.42 ) * cell );
 
 	}
+	balls( plugs, ( q, d ) => { if ( d < field[ q ] ) field[ q ] = d; } );
+	if ( floor !== undefined ) for ( let q = 0; q < field.length; q ++ ) field[ q ] = Math.max( field[ q ], under( q ) );
+	balls( leaves, ( q, d, r, { thick } ) => { if ( d < 0 && Math.abs( far[ q ] ) < 1e8 ) field[ q ] = Math.min( field[ q ], Math.abs( far[ q ] ) - Math.min( thick, 2.4 * cell ) * smooth( 0, - 0.25 * r, d ) ); } );
 	const at = ( x, y, z ) => {
 
 		const p = [ ( Math.abs( x ) - low[ 0 ] ) / cell, ( y - low[ 1 ] ) / cell, ( z - low[ 2 ] ) / cell ], c = p.map( ( v, e ) => Math.max( 0, Math.min( N[ e ] - 1.001, v ) ) ), [ i, j, k ] = c.map( Math.floor ), [ u, v, w ] = [ c[ 0 ] - i, c[ 1 ] - j, c[ 2 ] - k ], q = key( i, j, k ), X = N[ 0 ], Y = N[ 0 ] * N[ 1 ];
@@ -110,14 +128,15 @@ const clawsOf = ( claws, to, unitOf ) => claws.map( ( { bone, stuff = 'claw', pa
 /** The base and what else pull.mjs asks of a body that is one scan. */
 export async function wholeOf( folder, { whole: name, eyes = {} } ) {
 
-	const { default: { file, credit, turn, whole } } = await import( pathToFileURL( join( import.meta.dirname, 'bases', `${ name }.mjs` ) ).href ), { middle = 0, ground, high, as, side = 'left', keep, without = [], cell, fine = [], bones: chains, eye, bare = {}, claws = [], marks, sharp = 4, thick: soft = 0.035 } = whole;
+	const { default: { file, credit, turn, whole } } = await import( pathToFileURL( join( import.meta.dirname, 'bases', `${ name }.mjs` ) ).href ), { middle = 0, midline, ground, high, as, side = 'left', keep, without = [], plugs = [], leaves = [], loose = false, trace, floor, cell, fine = [], bones: chains, eye, bare = {}, claws = [], marks, sharp = 4, thick: soft = 0.035 } = whole;
 	const by = as / ( high - ground ), ahead = whole.ahead ?? 0, to = ( v ) => v.length < 3 ? [ 0, ( v[ 0 ] - ground ) * by, ( v[ 1 ] - ahead ) * by ] : [ Math.abs( v[ 0 ] - middle ) * by, ( v[ 1 ] - ground ) * by, ( v[ 2 ] - ahead ) * by ];
 	const mesh = readMesh( join( folder, file ), { turn } ), P0 = mesh.position, flip = side === 'left' ? 1 : - 1;
+	if ( midline ) { const at = throughout( midline.map( ( v ) => v[ 0 ] ), midline.map( ( v ) => v[ 1 ] ) ); for ( let i = 0; i < P0.length; i += 3 ) P0[ i ] -= at( Math.max( midline[ 0 ][ 0 ], Math.min( midline.at( - 1 )[ 0 ], P0[ i + 2 ] ) ) ); }
 	for ( let i = 0; i < P0.length; i += 3 ) { P0[ i ] = flip * ( P0[ i ] - middle ) * by; P0[ i + 1 ] = ( P0[ i + 1 ] - ground ) * by; P0[ i + 2 ] = ( P0[ i + 2 ] - ahead ) * by; }
 	if ( flip < 0 ) for ( let t = 0; t < mesh.index.length; t += 3 ) { const a = mesh.index[ t ]; mesh.index[ t ] = mesh.index[ t + 1 ]; mesh.index[ t + 1 ] = a; }
 	const box = keep?.map( ( v ) => [ ( v[ 0 ] - middle ) * by, ( v[ 1 ] - ground ) * by, ( v[ 2 ] - ahead ) * by ] ), holes = without.map( ( { at, r } ) => ( { at: to( at ), r: r * by } ) );
-	const form = formOf( mesh, cell, ( p ) => ( ! box || p.every( ( v, e ) => e === 0 ? Math.abs( v ) <= Math.max( Math.abs( box[ 0 ][ 0 ] ), Math.abs( box[ 1 ][ 0 ] ) ) : v >= box[ 0 ][ e ] && v <= box[ 1 ][ e ] ) ) && holes.every( ( h ) => size( sub( [ Math.abs( p[ 0 ] ), p[ 1 ], p[ 2 ] ], h.at ) ) > h.r ) );
-	const coarse = 2.2 * cell, half = leftOf( welded( skinOf( [ { kind: 'made', name: 'body', solid: form } ], { cell: coarse, melt: 0, loose: 2 } ) ), 0.02 * coarse ), wantedAt = fine.map( ( { at, reach, cell: c } ) => ( { at: to( at ), reach: reach * by, cell: c } ) );
+	const form = formOf( mesh, cell, ( p ) => ( ! box || p.every( ( v, e ) => e === 0 ? Math.abs( v ) <= Math.max( Math.abs( box[ 0 ][ 0 ] ), Math.abs( box[ 1 ][ 0 ] ) ) : v >= box[ 0 ][ e ] && v <= box[ 1 ][ e ] ) ) && holes.every( ( h ) => size( sub( [ Math.abs( p[ 0 ] ), p[ 1 ], p[ 2 ] ], h.at ) ) > h.r ), { loose, trace: trace && to( trace ), floor: floor === undefined ? undefined : ( floor - ground ) * by, plugs: plugs.map( ( { at, r } ) => ( { at: to( at ), r: r * by } ) ), leaves: leaves.map( ( { at, r, thick } ) => ( { at: to( at ), r: r * by, thick } ) ) } );
+	const coarse = 2.2 * cell, half = leftOf( largest( welded( skinOf( [ { kind: 'made', name: 'body', solid: form } ], { cell: coarse, melt: 0, loose: 2 } ) ) ), 0.02 * coarse ), wantedAt = fine.map( ( { at, reach, cell: c } ) => ( { at: to( at ), reach: reach * by, cell: c } ) );
 	const wanted = ( x, y, z ) => wantedAt.reduce( ( least, f ) => Math.min( least, f.cell + 0.2 * Math.max( 0, Math.hypot( x - f.at[ 0 ], y - f.at[ 1 ], z - f.at[ 2 ] ) - f.reach ) ), 1.5 * coarse );
 	const set = settled( refine( { ...half, middle: Uint8Array.from( { length: half.P.length / 3 }, ( _, i ) => Number( half.P[ i * 3 ] === 0 ) ), fields: {} }, wanted ), form.at, 1.4 * cell );
 	const ball = eye && ( () => {
@@ -130,7 +149,7 @@ export async function wholeOf( folder, { whole: name, eyes = {} } ) {
 		return socket( at, eye.out ? unit( eye.out ) : way( at ), [ 0, 0, - 1 ], r, { ...eye, ...eyes } );
 
 	} )();
-	const { P, I } = ball ? opened( set, ball.hole ) : set, base = known( { P, I } ), bones = [];
+	const { P, I } = ball ? opened( set, { ...ball.hole, reach: Math.max( ball.hole.reach, 1.6 * cell ) } ) : set, base = known( { P, I } ), bones = [];
 	for ( const [ parent, names, places ] of chains ) {
 
 		const line = places.map( to ), all = [ 0 ];

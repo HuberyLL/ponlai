@@ -77,7 +77,7 @@ export function swimOf( s: Skeleton, build: Build, w: Swim ): ( t: number ) => S
 	const line = lineOf( w ), [ hips, ...trunk ] = build.trunk, chain = ( names: string[] ) => names.map( ( n ) => s.find( n ) ), ahead = chain( [ ...trunk, ...build.neck ] ), behind = [ s.find( hips ) ], head = s.find( build.head );
 	for ( let k = 1; s.names.includes( `tail${ k }` ); k ++ ) behind.push( s.find( `tail${ k }` ) );
 	const legs = new Map( build.legs.flatMap( ( l, i ) => [ l.blade, l.upper, l.lower, l.foot, l.toes ].filter( ( n ) => n !== undefined ).flatMap( ( n, k ) => [ 1, - 1 ].map( ( side ) => [ s.find( n, side ), { i, k, side } ] as const ) ) ) );
-	const still = { pitch: 0, yaw: 0, roll: 0 }, { rise } = w, risen = ( k: number ) => typeof rise === 'number' ? rise * Math.min( 1, 1.3 * Math.max( 0, k + 1 - trunk.length ) / build.neck.length ) : rise[ rise.length - ahead.length + k ] ?? 0;
+	const still = { pitch: 0, yaw: 0, roll: 0 }, { rise } = w, risen = ( k: number ) => typeof rise === 'number' ? rise * Math.min( 1, 1.3 * Math.max( 0, k + 1 - trunk.length ) / Math.max( 1, build.neck.length ) ) : rise[ rise.length - ahead.length + k ] ?? 0;
 	// ( rolled up, what does not rise lies on the spiral, the first joint that does at its end )
 	const before = w.coil ? ahead.reduce( ( sum, b, k ) => sum + ( risen( k ) ? 0 : size( sub( s.to[ b ], s.from[ b ] ) ) ), 0 ) : 0, on = ( far: number, b: number, end: 'from' | 'to' ): Vec => { const p = line.at( far ); return w.lies ? [ p[ 0 ], s[ end ][ b ][ 1 ], p[ 2 ] ] : p; };
 	return ( t ) => {

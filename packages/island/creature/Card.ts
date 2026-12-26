@@ -57,6 +57,8 @@ export interface Build {
 	swells?: { at: Vec; reach: Vec; by?: Vec; move?: Vec; both?: boolean }[];
 	creases?: { path: Vec[]; wide: number; deep: number; heart: Vec; both?: boolean }[];
 	even?: number;
+	/** its hands do not stand on the ground: their legs keep their own length */
+	free?: boolean;
 }
 
 export interface Card {
