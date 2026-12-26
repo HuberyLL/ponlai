@@ -26,16 +26,16 @@ const stacked = (): Skeleton => {
 
 export const CITY_BUILDING_SAMPLES: Readonly<Record<string, Sample<typeof CITY_BUILDINGS>>> = {
 	// ---- pieces of real buildings, from the places their photographs were taken from
-	ironstairs: ( build, { redbrick }, seed ) => built( build, { age: 0.5, damp: 0.05, coarse: 3.4 }, seed, ironed(), redbrick ),
-	panelflats: ( build, { pebbled }, seed ) => built( build, { age: 0.5, damp: 0.1, coarse: 2.6 }, seed, flats( 'Wsl', '', { storeys: 2, foot: 1.15, deep: 2.4, parapet: 0.6, none: [ 2, 3 ] } ), pebbled ),
-	oldbalconies: ( build, { weathered }, seed ) => built( build, { age: 0.8, damp: 0.2, coarse: 2.6 }, seed, flats( 'wcb', '', { storeys: 2, foot: 0.2, deep: 2, thick: 0.24, parapet: 0.4, none: [ 2, 3 ] } ), weathered ),
-	boxhouse: ( build, { redfreight }, seed ) => built( build, { age: 0.3, damp: 0.05, coarse: 2.6 }, seed, moved( stacked(), [ - 3, 0, 2.4 ] ), redfreight ),
-	boardhouse: ( build, { clapboard }, seed ) => built( build, { age: 0.4, damp: 0.05, coarse: 3.2 }, seed, capeCod( 7.4, 6.2, 2.3, 0.9, [ [ { at: 1.6, ...hole( 1.9, 0.55, 2, [ [ 'hung', 'hung' ] ], { across: [ 1, 1 ] } ) }, { at: 3.7, ...hole( 0.92, 0.02, 2.05, 'door' ) }, { at: 5.7, ...hole( 1.6, 0.7, 2, [ [ 'hung', 'hung' ] ], { across: [ 1, 1 ] } ) } ], [ { at: 1.9, ...hole( 0.85, 0.7, 2, 'hung' ) }, { at: 4.4, ...hole( 0.85, 0.7, 2, 'hung' ) } ], [], [ { at: 3, ...hole( 0.85, 0.7, 2, 'hung' ) } ] ] ), clapboard ),
+	ironstairs: ( build, { redbrick }, seed ) => built( build, { age: 0.5, damp: 0.05, coarse: 1.6 }, seed, ironed(), redbrick ),
+	panelflats: ( build, { pebbled }, seed ) => built( build, { age: 0.5, damp: 0.1, coarse: 2.1 }, seed, flats( 'Wsl', '', { storeys: 2, foot: 1.15, deep: 2.4, parapet: 0.6, none: [ 2, 3 ] } ), pebbled ),
+	oldbalconies: ( build, { weathered }, seed ) => built( build, { age: 0.8, damp: 0.2, coarse: 1.5 }, seed, flats( 'wcb', '', { storeys: 2, foot: 0.2, deep: 2, thick: 0.24, parapet: 0.4, none: [ 2, 3 ] } ), weathered ),
+	boxhouse: ( build, { redfreight }, seed ) => built( build, { age: 0.3, damp: 0.05, coarse: 1.4 }, seed, moved( stacked(), [ - 3, 0, 2.4 ] ), redfreight ),
+	boardhouse: ( build, { clapboard }, seed ) => built( build, { age: 0.4, damp: 0.05, coarse: 1.6 }, seed, capeCod( 7.4, 6.2, 2.3, 0.9, [ [ { at: 1.6, ...hole( 1.9, 0.55, 2, [ [ 'hung', 'hung' ] ], { across: [ 1, 1 ] } ) }, { at: 3.7, ...hole( 0.92, 0.02, 2.05, 'door' ) }, { at: 5.7, ...hole( 1.6, 0.7, 2, [ [ 'hung', 'hung' ] ], { across: [ 1, 1 ] } ) } ], [ { at: 1.9, ...hole( 0.85, 0.7, 2, 'hung' ) }, { at: 4.4, ...hole( 0.85, 0.7, 2, 'hung' ) } ], [], [ { at: 3, ...hole( 0.85, 0.7, 2, 'hung' ) } ] ] ), clapboard ),
 	// ---- one piece of a house by four lists
-	pieceintiles: ( build, { stripped }, seed ) => built( build, { age: 0.6, damp: 0.1, coarse: 3 }, seed, cornerPiece(), stripped ),
-	pieceinbrick: ( build, { palebrick, redbrick }, seed ) => built( build, { age: 0.4, damp: 0.05, coarse: 3.4 }, seed, cornerPiece(), { ...palebrick, floors: { ...palebrick.floors, balcony: redbrick.floors.iron, roof: redbrick.floors.roof }, rails: redbrick.rails } ),
-	pieceinconcrete: ( build, { boarded }, seed ) => built( build, { age: 0.5, damp: 0.15, coarse: 3 }, seed, cornerPiece(), boarded ),
-	pieceinboards: ( build, { clapboard, white }, seed ) => built( build, { age: 0.3, damp: 0.05, coarse: 3 }, seed, cornerPiece(), { ...clapboard, floors: { ...white.floors, floor: clapboard.floors.other }, rails: white.rails } ),
+	pieceintiles: ( build, { stripped }, seed ) => built( build, { age: 0.6, damp: 0.1, coarse: 1.6 }, seed, cornerPiece(), stripped ),
+	pieceinbrick: ( build, { palebrick, redbrick }, seed ) => built( build, { age: 0.4, damp: 0.05, coarse: 1.6 }, seed, cornerPiece(), { ...palebrick, floors: { ...palebrick.floors, balcony: redbrick.floors.iron, roof: redbrick.floors.roof }, rails: redbrick.rails } ),
+	pieceinconcrete: ( build, { boarded }, seed ) => built( build, { age: 0.5, damp: 0.15, coarse: 1.7 }, seed, cornerPiece(), boarded ),
+	pieceinboards: ( build, { clapboard, white }, seed ) => built( build, { age: 0.3, damp: 0.05, coarse: 1.5 }, seed, cornerPiece(), { ...clapboard, floors: { ...white.floors, floor: clapboard.floors.other }, rails: white.rails } ),
 	// ---- the structures again: another length, another angle, another list
 	curtainturned: ( build, { bronze }, seed ) => {
 

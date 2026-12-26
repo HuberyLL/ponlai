@@ -100,7 +100,7 @@ export const flats = ( front = 'wllswwllsW', back = 'WwwWwwwWww', { storeys = 5,
 
 	const corners = rectangle( rowWide( front, kinds ), deep ), all = [ first, ...up( storeys - 1, high ) ], rows = [ front, side, back, side ].map( ( row, i ) => row ? inRow( sideOf( corners, i ), row, kinds, foot, all ) : null ), at = after( ...[ ...front ].map( ( c ) => kinds[ c ].wide ) );
 	return together(
-		foot > 0.1 ? walledIn( corners, 0, foot, thick, { of: 'base', none, open: [ [ ...front ].flatMap( ( c, i ) => c === 'w' || c === 'W' ? [ { at: ( at[ i ] + at[ i + 1 ] ) / 2, ...hole( 0.9, 0.35, foot - 0.25, 'window' ) } ] : [] ) ] } ) : bones(),
+		foot > 0.1 ? walledIn( corners, 0, foot, thick, { of: 'base', none, open: [ [ ...front ].flatMap( ( c, i ) => foot > 0.85 && ( c === 'w' || c === 'W' ) ? [ { at: ( at[ i ] + at[ i + 1 ] ) / 2, ...hole( 0.9, 0.35, foot - 0.25, 'window' ) } ] : [] ) ] } ) : bones(),
 		blockOf( { corners, foot, thick, storeys: all.map( ( h, k ): Storey => ( { high: h, of: walls?.( k ), none, open: rows.map( ( r ) => r?.open[ k ] ) } ) ), roof: { parapet } } ), ...rows.flatMap( ( r ) => r ? [ r.out ] : [] ),
 	);
 

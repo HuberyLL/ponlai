@@ -41,7 +41,7 @@ const GREY = paint( COLOURS.grey, 0.02 ), cap = ( look: Look, wide = 0.16, up = 
 /** Half round and hung before the eave. */
 export const halfRound = ( look: Look, r = 0.056 ): Member => [ strip( look, [ ...Array.from( { length: 13 }, ( _, k ): Point => { const t = Math.PI * ( 1 + k / 12 ); return [ r + 0.012 + r * Math.cos( t ), - 0.03 + r * Math.sin( t ) ]; } ), ...Array.from( { length: 13 }, ( _, k ): Point => { const t = Math.PI * ( 2 - k / 12 ); return [ r + 0.012 + ( r - 0.0025 ) * Math.cos( t ), - 0.03 + ( r - 0.0025 ) * Math.sin( t ) ]; } ) ], { rain: 0.35, dust: 0.3 }, 0, { fine: 0.02, along: 0.12 } ) ];
 const board = ( look: Look, deep = 0.17 ): Member => flatBar( look, - 0.022, 0, - deep, - 0.012, { rain: 0.3 } );
-const WHITE = paint( COLOURS.white, 0.04, 0.5 ), SOFFIT = plateSkin( WHITE, 'soffit', { cell: 0.06 } );
+const WHITE = paint( COLOURS.white, 0.01, 0.5 ), SOFFIT = plateSkin( WHITE, 'soffit', { cell: 0.06 } );
 export const ROOFS = {
 	/** a house of boards; of brick, with slates or with tiles; an old barn's or a shed's sheet; a new hall; seams */
 	shingled: { cover: shingles(), under: SOFFIT, eave: board( WHITE ), verge: board( WHITE, 0.2 ), gutter: halfRound( WHITE ), ridge: cap( MINERAL, 0.15, 0.012 ) },
