@@ -15,6 +15,10 @@ const JERK = 24;
  * bends its feet (degrees) */
 const ROUGH = 45, TUCKED = 25, TRODDEN = 15;
 
+/** by how much the pelvis' going changes in a frame at most (legs/s), which has the whole weight of the body on it: 99 of 100 stretches
+ * have no more than 1.1; and that of a body the ground stops as it falls */
+const HEAVES = 2, STOPS = 3;
+
 const DEG = 180 / Math.PI, wrapped = ( a ) => a - 360 * Math.floor( a / 360 + 0.5 );
 const about = ( axis ) => ( q, o ) => wrapped( 2 * Math.atan2( q[ o + axis ], q[ o + 3 ] ) * DEG );
 /** how far a joint is turned about anything but an axis, and about anything at all */
@@ -50,9 +54,9 @@ const RANGES = [
 	[ 'head', 'bent', whole, 0, 75 ],
 ];
 
-/** What is wrong with the poses (`local`, each joint's turn from its parent) of a take's frames from `a` to
- * `b`, played at `fps`: a line for each joint, with the first and worst of its frames. `rough`: what is done there is a fall, a leap, a blow. */
-export function unsound( local, a, b, fps, rough = false ) {
+/** What is wrong with the poses (`local`, each joint's turn from its parent; `hips`, where they are, in legs) of a take's frames from
+ * `a` to `b`, played at `fps`: a line for each joint, with the first and worst of its frames. `rough`: what is done there is a fall, a leap, a blow. */
+export function unsound( { local, hips }, a, b, fps, rough = false ) {
 
 	const faults = new Map(), note = ( joint, what, f, value, over ) => {
 
@@ -79,6 +83,9 @@ export function unsound( local, a, b, fps, rough = false ) {
 			for ( let k = 0; k < 3; k ++ ) rate[ j * 3 + k ] = v[ k ] * fps;
 
 		}
+		if ( f < a + 2 ) continue;
+		const heave = Math.hypot( ...[ 0, 1, 2 ].map( ( k ) => hips[ f * 3 + k ] - 2 * hips[ ( f - 1 ) * 3 + k ] + hips[ ( f - 2 ) * 3 + k ] ) ) * fps;
+		if ( heave > ( rough ? STOPS : HEAVES ) ) note( 'hips', 'jump', f, `${ heave.toFixed( 1 ) } legs/s in a frame`, heave );
 
 	}
 	return [ ...faults ].map( ( [ what, { first, worst, value, frames } ] ) => `${ what } ${ value } at ${ ( worst / fps ).toFixed( 2 ) } s, ${ frames } frames from ${ ( first / fps ).toFixed( 2 ) } s` );

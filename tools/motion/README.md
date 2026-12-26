@@ -24,22 +24,24 @@ performers. A figure is given its own set and `work` together (`packages/island/
 
 `man.more` and `woman.more` hold the ways no job of the game asks for yet (running, pushing, a load shared by
 two, dancing, fighting, balancing). `feats` holds what neither performer did and both share: a fighter's blows and
-wards, falls, climbing, swimming, tumbling. The motion preview shows them, and the game does not load them. A
+wards, falls, climbing, swimming, tumbling, pushes, and the manners of walking of one actor. The motion preview shows them, and the game does not load them. A
 job that comes to need one moves its stretches to a set that the game loads.
 
 ## The manifest
 
-- `sources`: where a take is downloaded from (`url`, or the one `archive` that holds every take), what was
+- `sources`: where a take is downloaded from (`url`, or the one `archive` that holds every take), or what made it from
+  files of another kind (`made`, see [Takes of another kind](#takes-of-another-kind)), what was
   tracked beside it (`things`), and the low-pass its motion is given (Hz). How a source writes its
   takes, its joints' names and its T pose, is `take.mjs` `SOURCES`.
 - `ways`: the ways of moving, each with what the body does in it. A way says how a body moves, never
   what for: the test of a new one is that two unlike jobs could use it.
 - `resting`: the ways a body stays in as long as asked, to and fro through the capture. In any other
   made on the spot it does something, and goes on to another stretch of it.
-- `through`: the ways that are one act, as a fall or a somersault: begun at the beginning and gone through to the end. In any
+- `through`: the ways that are one act, as a fall or a somersault: begun at the beginning and gone through to the end; so are a kick and a form of fighting. In any
   other a body may pass to another moment at any time.
-- `handed`: the ways one hand, or one shoulder, leads in, mirrored for the left-handed alone; any other is mirrored
-  freely. The build finds which one led, and mirrors a stretch that the left one led in.
+- `handed`: the ways one hand, or one shoulder, leads in, or in which one lies over the other (arms that are folded,
+  hands that are clasped), mirrored for the left-handed alone; any other is mirrored freely. The build finds which one
+  led, and mirrors a stretch that the left one led in.
 - `holds`: the ways in which something is held, and by what: both `hands`, a `shoulder` (and the other hand,
   where the build finds it raised to that), one `hand` that goes down to it.
 - `keeps`: the ways in which one hand may keep what it holds.
@@ -74,6 +76,17 @@ A body runs where both its feet are off the ground for some frames at each strid
 What is captured of carrying in both hands or on a shoulder is for how it is taken up and laid down, and for how
 those who carry so hold their arms and their back (`packages/motion/Library.ts` `bearings`). The steps of a body with a load are
 those of whoever walks so with empty hands: a capture's room is small, and people carry in it at half their walking pace.
+
+## Takes of another kind
+
+`take.mjs` reads skeletons in `.bvh`. What is published otherwise is written as one first, by the Python of `convert/` (it needs
+numpy; each file's header says how it finds the joints). All write the same skeleton (`convert/bvh.py`), every joint of
+which lies along the world's axes in the T pose.
+
+| Source | What it is | How |
+| --- | --- | --- |
+| `rocketbox` | `.fbx` of a character's bones | `blender -b -P tools/motion/convert/fbx-dump.py -- <dumps> <fbx>...`, then `python3 tools/motion/convert/biped.py <dumps> artifacts/motion-takes/rocketbox` |
+| `pushes` | `.c3d`, the places of markers | `python3 tools/motion/convert/pushes.py <folder of the .c3d> artifacts/motion-takes/pushes` |
 
 ## From a take to the library
 

@@ -206,6 +206,7 @@ What the manifest says and how motion is added: `tools/motion/README.md`.
 | Question | Tool |
 | --- | --- |
 | Build the library of motion from the takes its manifest names, and how long each set shows each way of moving | `tools/motion/build-library.mjs` (`--report`) |
+| Turn motion published as `.fbx` bones or `.c3d` markers into takes the library reads | `tools/motion/convert/` (`tools/motion/README.md`, Takes of another kind) |
 | What a person does in a motion-capture take, as a sheet of stick figures | `tools/motion/sticks.mjs` |
 | Which stances a take goes through, with their seconds | `tools/motion/stance.mjs` |
 

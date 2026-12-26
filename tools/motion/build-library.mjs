@@ -52,11 +52,12 @@ async function download( url, file ) {
 }
 
 /** A take's file, or what was tracked beside it (`kind`: a source's `things` or `meta`). A source that
- * is published as one `archive` is unpacked whole, from `archive.zip` in its folder. */
+ * is published as one `archive` is unpacked from `archive.zip` in its folder, as far as the manifest names its takes. */
 async function fetched( source, take, kind = 'url' ) {
 
-	const file = join( takes, source, `${ take }${ { url: '.bvh', things: '.objects.npz', meta: '.meta.json' }[ kind ] }` ), { archive } = manifest.sources[ source ];
+	const file = join( takes, source, `${ take }${ { url: '.bvh', things: '.objects.npz', meta: '.meta.json' }[ kind ] }` ), { archive, made } = manifest.sources[ source ];
 	if ( existsSync( file ) ) return file;
+	if ( made ) throw Object.assign( new Error( `no ${ file }: it is made by ${ made } (tools/motion/README.md)` ), { exit: 2 } );
 	if ( archive ) {
 
 		const zip = join( takes, source, 'archive.zip' );
@@ -66,7 +67,8 @@ async function fetched( source, take, kind = 'url' ) {
 			await download( archive, zip );
 
 		}
-		for ( const [ name, content ] of unzip( readFileSync( zip ), ( n ) => n.endsWith( '.bvh' ) ) ) writeFileSync( join( takes, source, basename( name ) ), content() );
+		const named = new Set( Object.values( manifest.sets ).flatMap( ( set ) => set.stretches.flatMap( ( s ) => ( s.source ?? set.source ) === source ? [ s.take, s.skeleton ] : [] ) ) );
+		for ( const [ name, content ] of unzip( readFileSync( zip ), ( n ) => n.endsWith( '.bvh' ) && named.has( basename( n, '.bvh' ) ) ) ) writeFileSync( join( takes, source, basename( name ) ), content() );
 		if ( ! existsSync( file ) ) throw Object.assign( new Error( `${ archive } holds no ${ take }` ), { exit: 2 } );
 
 	} else {
@@ -423,7 +425,8 @@ async function build( name ) {
 	}, wanted = Map.groupBy( set.stretches, ( s ) => how( s ).key );
 	for ( const stretch of set.stretches ) {
 
-		const lent = stretch.skeleton ?? set.skeleton, { source, cutoff, uneven, key } = how( stretch ), { on } = stretch;
+		// (the set's skeleton is a take of its own source, and says nothing of another's)
+		const { source, cutoff, uneven, key } = how( stretch ), { on } = stretch, lent = stretch.skeleton ?? ( source === set.source ? set.skeleton : undefined );
 		if ( ! cache.has( key ) ) cache.set( key, readTake( await fetched( source, stretch.take ), { source, cutoff, uneven, skeleton: lent && await fetched( source, lent ), cuts: wanted.get( key ).map( ( { cut } ) => cut ) } ) );
 		const read = cache.get( key ), from = Math.round( stretch.cut[ 0 ] * FPS ), end = Math.min( Math.round( stretch.cut[ 1 ] * FPS ), read.count ), carried = on && carriedOn( read, from, end, on, `${ name } ${ stretch.take }` ), whole = carried ? carried.take : read, touch = stretch.touch && touched( whole, stretch.touch );
 		if ( carried && args.includes( '--report' ) ) console.log( `  ${ stretch.take } goes on by its last ${ carried.told }` );
@@ -437,7 +440,7 @@ async function build( name ) {
 		const moves = take.root.subarray( from * 3, to * 3 ).some( ( v, i, a ) => i % 3 < 2 && Math.abs( v - a[ i % 3 ] ) > 0.25 );
 		for ( const [ f0, f1 ] of parts( take, way, from, to, ! moves ) ) {
 
-			broken.push( ...[ ...unsound( take.local, f0, f1, FPS, stretch.rough ), ...stretch.rough ? [] : unmarked( take, f0, f1, FPS ) ].map( ( fault ) => `${ name } ${ stretch.take }: ${ fault }` ) );
+			broken.push( ...[ ...unsound( take, f0, f1, FPS, stretch.rough ), ...stretch.rough ? [] : unmarked( take, f0, f1, FPS ) ].map( ( fault ) => `${ name } ${ stretch.take }: ${ fault }` ) );
 			header.stretches.push( { start: header.frames, count: f1 - f0, leg: Math.round( take.leg * 1e3 ) / 1e3, take: stretch.take } );
 			header.frames += f1 - f0;
 			for ( let f = f0; f < f1; f ++ ) {

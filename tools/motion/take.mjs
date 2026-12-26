@@ -51,6 +51,9 @@ export const SOURCES = {
 };
 // (its second man, who fights, was solved on a skeleton that rests as the first one's)
 SOURCES[ 'accad.fighter' ] = SOURCES[ 'accad.man' ];
+SOURCES[ '100style' ] = { names: { hips: 'Hips', spine: 'Chest', chest: 'Chest4', neck: 'Neck', head: 'Head', ...sided( { Shoulder: 'Collar', UpperArm: 'Shoulder', LowerArm: 'Elbow', Hand: 'Wrist', UpperLeg: 'Hip', LowerLeg: 'Knee', Foot: 'Ankle', Toes: 'Toe' } ) }, unit: 0.01, first: false, suit: true };
+// (what the converters in tools/motion/convert write)
+SOURCES.rocketbox = SOURCES.pushes = { names: LAB, unit: 0.01, first: false };
 
 /** The file's joints and channels as they are (centimetres, degrees). */
 export function readBVH( path ) {
@@ -331,6 +334,8 @@ function spread( sums, weights, width ) {
 
 /** the sine of a limb's bend under which it is too straight to say how its hinge lies */
 const STRAIGHT = 0.2;
+/** how far down an arm points (the sine) from which on it hangs, and as much again till it surely does */
+const HANGS = 0.4;
 /** how far round from the way its foot and the pelvis have it the knee of a leg bent by no more than so
  * much (its sine) can lie (rad), and what the pelvis counts for beside the foot */
 const KNEE = 0.8, BENT = 0.4, HIPS = 0.4;
@@ -398,16 +403,17 @@ function rolls( spun, rate ) {
  * bone below it back. An elbow and a knee are hinges, so the bones' own directions say it: both
  * bones are turned so that the limb bends about its hinge (`axis`, at the T pose) and to the side a
  * person's does. Where it is too straight to say, the frames round it do, and how the limb hangs and
- * the foot points. A hand is turned back that is half round (`rolls`). */
-function hinge( all, n, rate, offsets, upper, axis ) {
+ * the foot points. A suit's sensors do measure how an upper arm is turned (`told`), and an elbow bent by
+ * little is no hinge to them: there the arm's own turn says it, till the elbow is well bent. A hand is turned back that is half round (`rolls`). */
+function hinge( all, n, rate, offsets, upper, axis, told = false ) {
 
 	const lower = upper + 1, end = upper + 2, leg = upper === J.leftUpperLeg || upper === J.rightUpperLeg;
 	// (the T pose of a take may have them a little off the ways they run in that of the body the library's are kept on)
 	const [ along, below ] = [ lower, end ].map( ( j ) => unit3( STANDARD.slice( j * 3, j * 3 + 3 ) ) ), taken = [ lower, end ].map( ( j ) => unit3( [ ...offsets.subarray( j * 3, j * 3 + 3 ) ] ) );
 	const at = ( f, j ) => ( f * COUNT + j ) * 4, v = [ 0, 0, 0 ], dirs = new Float64Array( n * 6 );
-	// how far round the upper bone the hinge lies from the hint, and how surely
-	const hints = new Float64Array( n * 6 ), round = new Float64Array( n ), sure = new Float64Array( n );
-	let known = 0;
+	// how far round the upper bone the hinge lies from the hint, as a direction and never as an angle (one near half round is as near
+	// to minus that), and how surely
+	const hints = new Float64Array( n * 6 ), sure = new Float64Array( n ), round = [ new Float64Array( n ), new Float64Array( n ) ];
 	for ( let f = 0; f < n; f ++ ) {
 
 		turn( v, 0, all, at( f, upper ), taken[ 0 ], 0 );
@@ -427,31 +433,37 @@ function hinge( all, n, rate, offsets, upper, axis ) {
 			turn( v, 0, all, at( f, end ), [ 0, 0, 1 ], 0 );
 			cross( v, b ).forEach( ( x, k ) => hint[ k ] = x + hint[ k ] * HIPS );
 
-		}
+		} else if ( told ) turn( hint, 0, all, at( f, upper ), axis, 0 );
 		dirs.set( [ ...a, ...b ], f * 6 );
 		const lean = dot3( hint, a ), h = unit3( hint.map( ( x, k ) => x - a[ k ] * lean ) ), side = cross( a, h );
 		hints.set( [ ...h, ...side ], f * 6 );
 		const raw = Math.atan2( dot3( bent, side ), dot3( bent, h ) ), size = Math.hypot( ...bent );
-		let angle = known + Math.atan2( Math.sin( raw - known ), Math.cos( raw - known ) ), bend = size * size;
+		let angle = raw;
 		if ( leg ) {
 
-			// (one that is not much bent may have been solved bent sideways, and any backwards)
+			// (one that is not much bent may have been solved bent sideways)
 			const most = KNEE + ( Math.PI / 2 - KNEE ) * smooth( ( size - BENT ) / BENT );
 			angle = Math.min( Math.max( raw, - most ), most );
-			bend *= 1 - smooth( ( Math.abs( raw ) - Math.PI / 2 ) / ( Math.PI / 4 ) );
 
-		} else if ( size > STRAIGHT ) known = angle;
-		sure[ f ] = bend + 0.05 ** 2;
-		round[ f ] = bend * angle + 0.05 ** 2 * Math.PI * 2 * Math.round( known / Math.PI / 2 );
+		}
+		// (a knee may have been solved bent backwards; and an elbow held straight does go a few degrees the other way as the arm hangs,
+		// which is not its being turned half round. How one that is raised is turned the hint does not know)
+		const backwards = smooth( ( Math.abs( raw ) - Math.PI / 2 ) / ( Math.PI / 4 ) ) * ( leg ? 1 : ( 1 - smooth( ( size - STRAIGHT ) / STRAIGHT ) ) * smooth( ( - own[ 1 ] - HANGS ) / HANGS ) );
+		const trusted = told && dot3( a, b ) > 0 ? smooth( ( size - BENT ) / BENT ) : 1 - backwards;
+		sure[ f ] = size * size * trusted;
+		round[ 0 ][ f ] = sure[ f ] * Math.cos( angle );
+		round[ 1 ][ f ] = sure[ f ] * Math.sin( angle );
 
 	}
-	const angles = spread( round, sure, rate * 0.045 ), spun = new Float64Array( n ), q = [ 0, 0, 0, 1 ], off = [ 0, 0, 0, 1 ];
+	// where it is too straight to say, the hint does
+	const least = 0.05 ** 2, weights = sure.map( ( a ) => a + least ), [ cos, sin ] = round.map( ( v, k ) => spread( k ? v : v.map( ( a ) => a + least ), weights, rate * 0.045 ) );
+	const spun = new Float64Array( n ), q = [ 0, 0, 0, 1 ], off = [ 0, 0, 0, 1 ];
 	between( off, 0, below, 0, taken[ 1 ], 0 );
 	for ( const [ i, j ] of [ lower, end ].entries() ) offsets.set( [ along, below ][ i ].map( ( x ) => x * Math.hypot( ...offsets.subarray( j * 3, j * 3 + 3 ) ) ), j * 3 );
 	for ( let f = 0; f < n; f ++ ) {
 
 		const a = [ ...dirs.subarray( f * 6, f * 6 + 3 ) ], b = [ ...dirs.subarray( f * 6 + 3, f * 6 + 6 ) ];
-		const angle = angles[ f ], w = [ 0, 1, 2 ].map( ( k ) => hints[ f * 6 + k ] * Math.cos( angle ) + hints[ f * 6 + 3 + k ] * Math.sin( angle ) );
+		const long = Math.hypot( cos[ f ], sin[ f ] ) || 1, w = [ 0, 1, 2 ].map( ( k ) => ( hints[ f * 6 + k ] * cos[ f ] + hints[ f * 6 + 3 + k ] * sin[ f ] ) / long );
 		// the hinge square to each bone in turn
 		const about = ( d ) => {
 
@@ -763,7 +775,7 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 	}
 	for ( const side of [ 'left', 'right' ] ) {
 
-		hinge( all, n, rate, offsets, J[ `${ side }UpperArm` ], [ 0, side === 'left' ? - 1 : 1, 0 ] );
+		hinge( all, n, rate, offsets, J[ `${ side }UpperArm` ], [ 0, side === 'left' ? - 1 : 1, 0 ], suit );
 		hinge( all, n, rate, offsets, J[ `${ side }UpperLeg` ], [ 1, 0, 0 ] );
 
 	}

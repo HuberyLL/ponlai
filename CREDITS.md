@@ -105,6 +105,18 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   `woman.motion`, `man.more.motion` and `woman.more.motion`, and the fighting of `feats.motion`, whose
   takes `tools/motion/library.json` names; changed: cut, low-passed, the hands, the feet and the floor put right, fitted to one skeleton,
   and a run gone on with by its last stride.
+- *Microsoft Rocketbox Avatar Library*, Copyright (c) Microsoft Corporation,
+  [github.com/microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT
+  ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)): the talking, listening, idling, sitting at a table and most of the
+  moods of `man.more.motion` and `woman.more.motion`, and some leaning in `feats.motion`; changed: the joints' axes found,
+  low-passed, fitted to one skeleton, a round of walking gone on with, and those who sit put together from its pieces.
+- *The 100STYLE Dataset*, Ian Mason, Sebastian Starke and Taku Komura ("Real-Time Style Modelling of Human Locomotion via
+  Feature-Wise Transformations and Local Motion Phases", 2022), [doi.org/10.5281/zenodo.8127870](https://doi.org/10.5281/zenodo.8127870),
+  CC-BY-4.0: the manners of walking of `feats.motion`, whose takes `tools/motion/library.json` names; changed: cut, low-passed,
+  fitted to one skeleton.
+- *Full Body Motion Capture of Single Individuals Following External Perturbations from Different Directions*, Thomas Chatagnon,
+  [doi.org/10.5281/zenodo.10512652](https://doi.org/10.5281/zenodo.10512652), CC-BY-4.0: those who are pushed and catch
+  themselves in `feats.motion`; changed: joints found from the markers, cut, low-passed, fitted to one skeleton.
 - *Motion Capture Benchmark of Industrial Tasks for Ergonomic Assessment and European Historic
   Crafts*, Olivas-Padilla, Manitsaris, Glushkova and Menychtas,
   [doi.org/10.5281/zenodo.6472155](https://doi.org/10.5281/zenodo.6472155), CC-BY-4.0: part of

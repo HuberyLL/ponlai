@@ -1,10 +1,10 @@
 {
 	"repo": "HuberyLL/ponlai",
-	"release": "assets-2026.12.26",
+	"release": "assets-2026.12.26.2",
 	"archive": {
-		"name": "ponlai-assets-2026.12.26.tar.gz",
-		"size": 50716532,
-		"sha256": "ae422f1c06bb6da11cc4a26a0ed508e2894560ea65c530e827443ca01f997743"
+		"name": "ponlai-assets-2026.12.26.2.tar.gz",
+		"size": 66557204,
+		"sha256": "0e084b9230c9b1799e9566abea1c8790528908dd65f7d9bae6b213216ebeea52"
 	},
 	"files": {
 		"characters/hanming-hips/Hanming.bin": {
@@ -56,28 +56,28 @@
 			"sha256": "910ee2028c6a914c74aa569b4ba7f37c84d06ef613400fe5062124bb34c27321"
 		},
 		"characters/motions/feats.motion": {
-			"size": 2570507,
-			"sha256": "20875661170fe02eb198e9b1b9731f81da6f7200166653bb62b715179a6ed651"
+			"size": 11027636,
+			"sha256": "d4bef513c3e8c44a1dd96118e4263dc4266b99dd62f7ab33fc2abab7da6c67fa"
 		},
 		"characters/motions/man.more.motion": {
-			"size": 6267701,
-			"sha256": "71af9dec20249f2c5bd21d5bfb701ac3eb30247e0a4f6d6af987ecedcd258ca0"
+			"size": 9949217,
+			"sha256": "2c7e89fa8f98c59808ccbf14fdcd342a60ade9c136681f9c936aa8a1a65b578d"
 		},
 		"characters/motions/man.motion": {
-			"size": 4652999,
-			"sha256": "53f2775cae03c36594430150a8be4984fe7c2ff68395aee06045aa79417f1812"
+			"size": 4654651,
+			"sha256": "dc298b21cb00acc4a562cc649ac37c98606e475a78aa02d000d3f048e2ee1f86"
 		},
 		"characters/motions/woman.more.motion": {
-			"size": 5745723,
-			"sha256": "7c3c52d42c1a4202bc6a4c17a7e1b318624039e5ffc740bb716874df96102d81"
+			"size": 9465763,
+			"sha256": "091ecc82663224456948d8a6e292bab33c9d23129769bc6eeb8dfa23007b039a"
 		},
 		"characters/motions/woman.motion": {
-			"size": 4848000,
-			"sha256": "211bd07ca0d5af5d4009083778e06d91fe16294408c0461d2994b46ede1d3228"
+			"size": 4839512,
+			"sha256": "3cf8a12d940e1762bb3f3ec4fddd2a5a4ea7548863062b1bd8326db0f632bc38"
 		},
 		"characters/motions/work.motion": {
-			"size": 1637859,
-			"sha256": "e61ada1940d0446b39dbfa7bcf26f8923fb081653e0e162bbf7b3494f9fd561a"
+			"size": 1627044,
+			"sha256": "33767cbe3251872ba29beb1bdb0b2b210b060c13e7f168281262bf72764b1a93"
 		},
 		"clouds/baseShape64.bin": {
 			"size": 908287,
