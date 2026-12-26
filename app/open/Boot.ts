@@ -22,6 +22,8 @@ interface Gpu { requestAdapter( o?: object ): Promise<{ limits: Record<string, n
 interface Canvas { configure( o: object ): void; getCurrentTexture(): GpuTexture }
 
 const says = document.getElementById( 'says' )!, canvas = document.getElementById( 'view' ) as HTMLCanvasElement, query = new URLSearchParams( location.search );
+/** so many pictures may be on their way before the page waits for the graphics card */
+const BEHIND = 8;
 const DEFAULTS = { turn: 0, lift: 0, angle: 50, hour: 9.2, time: 0, haze: 1.6, mist: 0.00012, cloud: 0.32, exposure: 1 };
 
 async function start(): Promise<void> {
@@ -241,15 +243,16 @@ async function start(): Promise<void> {
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
-	// ( no more than two pictures are ever on their way: a script that runs ahead of the graphics card is held up by it in the middle of one )
+	// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
+	// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
 	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) );
-	let ahead = 0, ready = false, most = 1;
+	let ahead = 0, ready = false, most = 1, begun = 0;
 	const loop = ( ms: number ): void => {
 
 		requestAnimationFrame( loop );
-		if ( ! beat.due( ms ) || ahead >= 2 ) return;
-		// ( the finished picture has the screen's own pixels; `scale` asks for so many drawn to each of the page's )
-		const width = Math.round( innerWidth * devicePixelRatio ), height = Math.round( innerHeight * devicePixelRatio ), scale = Math.min( 1, Number( query.get( 'scale' ) ?? 1.25 ) / devicePixelRatio );
+		if ( ! beat.due( ms ) || ahead >= BEHIND ) return;
+		// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
+		const out = Number( query.get( 'out' ) ?? devicePixelRatio ), width = Math.round( innerWidth * out ), height = Math.round( innerHeight * out ), scale = Math.min( 1, Number( query.get( 'scale' ) ?? 1.25 ) / out );
 		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; }
 		walker.step( ms / 1000, look );
 		world.draw( look, width, height, scale );
@@ -261,7 +264,9 @@ async function start(): Promise<void> {
 
 			// ( nobody watches the world being put together )
 			most = Math.max( most, missing );
-			ready = missing === 0 && world.tiles.shown.length > 0;
+			// ( but not for ever: what comes late comes in sight )
+			begun ||= ms;
+			ready = world.tiles.shown.length > 0 && ( missing === 0 || ms - begun > 20000 );
 			canvas.style.opacity = ready ? '1' : '0';
 			says.textContent = `Loading ${ Math.round( 100 * ( 1 - missing / most ) ) } %`;
 			return;

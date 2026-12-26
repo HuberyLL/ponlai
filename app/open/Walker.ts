@@ -12,7 +12,7 @@ export class Walker {
 
 	readonly eye: Vec;
 	private turn: number;
-	private lift = - 0.08;
+	private lift: number;
 	private way: Way;
 	private hour: number;
 	private far = 28;
@@ -29,6 +29,7 @@ export class Walker {
 		this.eye = [ n( 'x', 0 ), n( 'y', 200 ), n( 'z', 1500 ) ];
 		this.on = [ ...this.eye ];
 		this.turn = n( 'turn', 0 );
+		this.lift = n( 'lift', - 0.08 );
 		this.hour = n( 'hour', 9.2 );
 		this.way = ( query.get( 'way' ) as Way | null ) ?? 'walk';
 		addEventListener( 'keydown', ( e ) => {

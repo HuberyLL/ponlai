@@ -31,12 +31,14 @@ fn movedAt( rest: vec3f, sway: vec3f, time: f32 ) -> vec3f {
 
 	if ( wind.strength == 0 || sway.x == 0 ) { return rest; }
 	let along = dot( rest.xz, wind.toward );
-	let gust = wind.strength * ( 0.65 + 0.35 * sin( 0.33 * along - 1.05 * time ) );
 	let tall = min( sway.x / 13, 1 );
 	let lean = 0.16 * tall * sqrt( tall ) + 0.02 * min( sway.x, 1 );
-	var out = rest + vec3f( wind.toward.x, 0, wind.toward.y ) * ( lean * gust * ( 0.4 + 0.6 * sin( 0.45 * along - 1.9 * time ) ) );
 	// ( by the place alone and little by little, so that corners at one place stay together )
 	let seen = select( 1e6, wind.eye.w / max( distance( rest, wind.eye.xyz ), 0.01 ), wind.eye.w > 0 );
+	let leans = smoothstep( 0.25, 0.5, lean * wind.strength * seen );
+	if ( leans == 0 && 0.034 * wind.strength * seen <= 0.25 ) { return rest; }
+	let gust = wind.strength * ( 0.65 + 0.35 * sin( 0.33 * along - 1.05 * time ) );
+	var out = rest + vec3f( wind.toward.x, 0, wind.toward.y ) * ( leans * lean * gust * ( 0.4 + 0.6 * sin( 0.45 * along - 1.9 * time ) ) );
 	let near = smoothstep( 0.25, 0.5, 0.034 * wind.strength * seen );
 	if ( near == 0 ) { return out; }
 	let bend = near * gust * ( 0.024 * smoothstep( 2.5, 9.0, sway.x ) + 0.01 * min( sway.x, 1 ) );
