@@ -295,11 +295,11 @@ export const footBridge = ( spans: readonly number[] = [ 14, 14 ], wide = 3, hig
 	);
 
 };
-/** A road on legs: a box of concrete that narrows toward its foot, heavy posts with their heads, walls at its edges. */
-export const viaduct = ( spans: readonly number[] = [ 24, 24 ], wide = 9, high = 7 ): Skeleton => {
+/** A road on legs: a box of concrete under its deck, heavy posts with their heads, walls at its edges. `box`: how much of the breadth the box takes, `heads`: whether the posts have any, `legs`: how many posts stand across. */
+export const viaduct = ( spans: readonly number[] = [ 24, 24 ], wide = 9, high = 7, { box = 0.52, heads = true, legs = 1 }: { box?: number; heads?: boolean; legs?: number } = {} ): Skeleton => {
 
-	const long = sum( spans ), at = after( ...spans ).map( ( v ) => v - long / 2 ), z = wide / 2, x = long / 2;
-	return bones( { floors: [ { as: 'floor', corners: rectangle( long, wide ), holes: [], top: high, thick: 0.28, way: [ 0, 0, 1 ], of: 'deck' } ], bars: [ { as: 'beam', from: [ - x, high - 1.05, 0 ], to: [ x, high - 1.05, 0 ], high: 1.55, wide: 0.52 * wide, of: 'girder' }, ...at.map( ( a ) => ( { as: 'beam' as const, from: [ a, high - 2.3, 0.33 * wide ] as Vec, to: [ a, high - 2.3, - 0.33 * wide ] as Vec, high: 0.95, wide: 1.6, of: 'head' } ) ) ], posts: at.map( ( a ) => ( { foot: [ a, 0, 0 ] as Vec, head: [ a, high - 2.75, 0 ] as Vec, radius: 0.75, corner: false, wide: [ 0.6, 0.9 ] as const, of: 'leg' } ) ), rails: [ 1, - 1 ].map( ( e ) => ( { as: 'parapet' as const, line: ( e > 0 ? [ [ - x, high, z ], [ x, high, z ] ] : [ [ x, high, - z ], [ - x, high, - z ] ] ) as Vec[], high: 0.95, of: 'barrier' } ) ) } );
+	const long = sum( spans ), at = after( ...spans ).map( ( v ) => v - long / 2 ), z = wide / 2, x = long / 2, top = high - ( heads ? 2.75 : 1.8 ), across = Array.from( { length: legs }, ( _, k ) => ( k + 0.5 - legs / 2 ) * box * wide * 0.8 / legs );
+	return bones( { floors: [ { as: 'floor', corners: rectangle( long, wide ), holes: [], top: high, thick: 0.28, way: [ 0, 0, 1 ], of: 'deck' } ], bars: [ { as: 'beam', from: [ - x, high - 1.05, 0 ], to: [ x, high - 1.05, 0 ], high: 1.55, wide: box * wide, of: 'girder' }, ...( heads ? at : [] ).map( ( a ) => ( { as: 'beam' as const, from: [ a, high - 2.3, 0.33 * wide ] as Vec, to: [ a, high - 2.3, - 0.33 * wide ] as Vec, high: 0.95, wide: 1.6, of: 'head' } ) ) ], posts: at.flatMap( ( a ) => across.map( ( b ) => ( { foot: [ a, 0, b ] as Vec, head: [ a, top, b ] as Vec, radius: 0.75, corner: false, wide: [ 0.6, 0.9 ] as const, of: 'leg' } ) ) ), rails: [ 1, - 1 ].map( ( e ) => ( { as: 'parapet' as const, line: ( e > 0 ? [ [ - x, high, z ], [ x, high, z ] ] : [ [ x, high, - z ], [ - x, high, - z ] ] ) as Vec[], high: 0.95, of: 'barrier' } ) ) } );
 
 };
 /** The way down to a station: walls round a hole in the pavement, a stair, a roof of glass on steel. */
