@@ -23,6 +23,8 @@ export type { PartMaterial } from './building/Material.ts';
 export type { Rgb as Colour } from './ground/Skin.ts';
 export { arc, beads, cloud, curl, disc, flower, fret, leaf, lobedPetal, pathOf, peony, peonyLeaf, petal, ring, scroll, vine } from './building/Motifs.ts';
 export { type Pane, growPane } from './building/Pane.ts';
+export { type Closing, type Corner, type Edges, type Side, edgesOf, heightOf, onSide, outOf, reachAt, tipOf } from './building/plan/Roof.ts';
+export { type Bar, type Bay, type Brackets, type Fill, type FramePlan, type Skeleton, type Wall, closedAt, framed as frameOf, inBays, ring as ringOf, riseOf, together } from './building/plan/Skeleton.ts';
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './building/Pipe.ts';
 export { type LaidRope, layRope } from './building/Rope.ts';
 export { type Laid, type Sheet as ThinSheet, growSheet } from './building/Sheet.ts';
