@@ -13,6 +13,6 @@ export const upright = ( of: string, [ ax, az ]: Point, [ bx, bz ]: Point, foot:
 export function under( line: readonly Vec[], z: number, [ long, tall ]: Point, of: string, foot = 0 ): Skeleton[ 'nets' ][ 0 ] {
 
 	const smooth = curveThrough( line ), ring = [ ...Array.from( { length: 80 }, ( _, k ): Point => { const p = smooth( k / 79 ); return [ p[ 0 ], p[ 1 ] ]; } ) ], x = ring.map( ( p ) => p[ 0 ] ), y = ring.map( ( p ) => p[ 1 ] ), box = [ Math.min( ...x ), Math.max( ...x ), foot, Math.max( ...y ) ], flat = surfaceOf( { lines: [ 0, 1 ].map( ( j ) => [ 0, 1 ].map( ( i ): Vec => [ box[ i ], box[ 2 + j ], z ] ) ), thick: 0.1 } ), area = { corners: [ ...ring, [ x[ x.length - 1 ], foot ], [ x[ 0 ], foot ] ] as Point[], holes: [] };
-	return { of, ...clippedNet( latticeOn( flat, { as: 'squares', long, tall } ), [ ( p ) => within( area, p[ 0 ], p[ 1 ] ) + 1e-4 ] ) as Lattice };
+	return { of, ...clippedNet( latticeOn( flat, { as: 'squares', long, tall } ), [ ( { at } ) => within( area, at[ 0 ], at[ 1 ] ) + 1e-4 ] ) as Lattice };
 
 }

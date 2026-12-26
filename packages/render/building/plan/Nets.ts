@@ -15,9 +15,10 @@ export interface Lattice { knots: Array<{ at: Vec; look: Vec; on?: Point }>; bar
 /** Puts bars round cells: each once. */
 export const barsOf = ( cells: readonly ( readonly number[] )[] ): Array<readonly [ number, number ]> => { const seen = new Map<string, readonly [ number, number ]>(); for ( const c of cells ) c.forEach( ( a, i ) => { const b = c[ ( i + 1 ) % c.length ]; if ( a !== b ) seen.set( a < b ? `${ a } ${ b }` : `${ b } ${ a }`, a < b ? [ a, b ] : [ b, a ] ); } ); return [ ...seen.values() ]; };
 
-/** A net over a surface. The knots stand evenly in shares, so its lines run as the surface does; cells whose middle lies in a cut are left out. */
-export function latticeOn( s: Surface, { as, long, tall, within = [ 0, 1, 0, 1 ], lean = 0 }: Netting ): Lattice {
+/** A net over a surface. The knots stand evenly in shares, so its lines run as the surface does; cells whose middle lies in a cut are left out. `fills`: the cuts alone have it, up to their edges. */
+export function latticeOn( s: Surface, { as, long, tall, within = [ 0, 1, 0, 1 ], lean = 0 }: Netting, fills = false ): Lattice {
 
+	if ( as === 'whole' ) { const knots: Lattice[ 'knots' ] = [], cells = s.rounds.map( ( line ) => line.map( ( on ) => knots.push( { at: s.at( ...on ), look: s.look( ...on ), on } ) - 1 ) ); return { knots, bars: barsOf( cells ), cells }; }
 	const [ u0, u1, v0, v1 ] = within, closed = s.round && u0 === 0 && u1 === 1, broad = Math.max( ...[ 0, 0.25, 0.5, 0.75, 1 ].map( ( k ) => paced( ( t ) => s.at( u0 + ( u1 - u0 ) * t, v0 + ( v1 - v0 ) * k ) ).all ) ), ups = [ 0.1, 0.35, 0.65, 0.9 ].map( ( t ) => paced( ( k ) => s.at( u0 + ( u1 - u0 ) * t, v0 + ( v1 - v0 ) * k ) ) ), up = ups.reduce( ( a, b ) => b.all > a.all ? b : a ), nu = Math.max( closed ? 3 : 1, Math.round( broad / long ) ), nv = Math.max( 1, Math.round( up.all / tall ) );
 	const knots: Lattice[ 'knots' ] = [], known = new Map<string, number>(), cells: number[][] = [];
 	/** a knot so many cells along and so many up, halves too */
@@ -40,8 +41,8 @@ export function latticeOn( s: Surface, { as, long, tall, within = [ 0, 1, 0, 1 ]
 
 	} else if ( as === 'rhombs' ) for ( let j = - 1; j < nv; j ++ ) for ( let i = closed ? 0 : - 1; i < nu; i ++ ) { const o = ( j + 2 ) % 2 ? 0.5 : 0; cell( [ i + 0.5 + o, j ], [ i + 1 + o, j + 1 ], [ i + 0.5 + o, j + 2 ], [ i + o, j + 1 ] ); }
 	else for ( let j = - 1; j < nv; j ++ ) for ( let i = closed ? 0 : - 1; i < nu; i ++ ) { const o = ( j + 2 ) % 2 ? 0.5 : 0; cell( [ i + 0.5 + o, j - 1 / 6 ], [ i + 1 + o, j + 1 / 6 ], [ i + 1 + o, j + 5 / 6 ], [ i + 0.5 + o, j + 7 / 6 ], [ i + o, j + 5 / 6 ], [ i + o, j + 1 / 6 ] ); }
-	const kept = cells.filter( ( c ) => { const area = c.reduce( ( t, k, i ) => { const [ p, q ] = [ knots[ k ].at, knots[ c[ ( i + 1 ) % c.length ] ].at ], o = knots[ c[ 0 ] ].at, w = cross( less( p, o ), less( q, o ) ); return [ t[ 0 ] + w[ 0 ], t[ 1 ] + w[ 1 ], t[ 2 ] + w[ 2 ] ] as Vec; }, [ 0, 0, 0 ] as Vec ); if ( Math.hypot( ...area ) < 0.02 * long * tall ) return false; const on = c.map( ( k ) => knots[ k ].on! ), first = on[ 0 ][ 0 ], m = on.reduce( ( t, p ): Point => [ t[ 0 ] + ( p[ 0 ] - Math.round( p[ 0 ] - first ) ) / on.length, t[ 1 ] + p[ 1 ] / on.length ], [ 0, 0 ] as Point ); return s.open( ...m ) <= 0; } );
-	return { knots, bars: barsOf( kept ), cells: kept };
+	const kept = cells.filter( ( c ) => { const area = c.reduce( ( t, k, i ) => { const [ p, q ] = [ knots[ k ].at, knots[ c[ ( i + 1 ) % c.length ] ].at ], o = knots[ c[ 0 ] ].at, w = cross( less( p, o ), less( q, o ) ); return [ t[ 0 ] + w[ 0 ], t[ 1 ] + w[ 1 ], t[ 2 ] + w[ 2 ] ] as Vec; }, [ 0, 0, 0 ] as Vec ); if ( Math.hypot( ...area ) < 0.02 * long * tall ) return false; const on = c.map( ( k ) => knots[ k ].on! ), first = on[ 0 ][ 0 ], m = on.reduce( ( t, p ): Point => [ t[ 0 ] + ( p[ 0 ] - Math.round( p[ 0 ] - first ) ) / on.length, t[ 1 ] + p[ 1 ] / on.length ], [ 0, 0 ] as Point ); return fills || s.open( ...m ) <= 0; } ), net = { knots, bars: barsOf( kept ), cells: kept };
+	return fills ? clippedNet( net, [ ( k ) => s.open( ...k.on! ) ] ) : net;
 
 }
 
@@ -67,15 +68,15 @@ export function ballOfCells( [ X, Y, Z ]: Readonly<Vec>, radius: number, count: 
 }
 
 /** How far a place lies on the side a plane looks to, metres. */
-export const beyond = ( at: Readonly<Vec>, look: Readonly<Vec> ): ( p: Readonly<Vec> ) => number => { const n = unit( look ); return ( p ) => dot( less( p, at ), n ); };
+export const beyond = ( at: Readonly<Vec>, look: Readonly<Vec> ): ( k: Lattice[ 'knots' ][ 0 ] ) => number => { const n = unit( look ); return ( k ) => dot( less( k.at, at ), n ); };
 /** What is left of a net where every one of some fields is above 0 ( `beyond` a plane, within an outline ): a cell on the border is cut, and a bar closes it there. */
-export function clippedNet( net: Lattice, kept: ReadonlyArray<( p: Readonly<Vec> ) => number> ): Lattice {
+export function clippedNet( net: Lattice, kept: ReadonlyArray<( k: Lattice[ 'knots' ][ 0 ] ) => number> ): Lattice {
 
 	const knots = [ ...net.knots ];
 	let cells = net.cells;
 	for ( const field of kept ) {
 
-		const side = knots.map( ( k ) => field( k.at ) ), cutAt = new Map<string, number>();
+		const side = knots.map( field ), cutAt = new Map<string, number>();
 		cells = cells.flatMap( ( c ) => {
 
 			const out: number[] = [];
@@ -86,7 +87,7 @@ export function clippedNet( net: Lattice, kept: ReadonlyArray<( p: Readonly<Vec>
 				if ( ( side[ a ] >= 0 ) === ( side[ b ] >= 0 ) ) return;
 				const name = a < b ? `${ a } ${ b }` : `${ b } ${ a }`;
 				let k = cutAt.get( name );
-				if ( k === undefined ) { const t = side[ a ] / ( side[ a ] - side[ b ] ), mix = ( p: Readonly<Vec>, q: Readonly<Vec> ) => [ 0, 1, 2 ].map( ( e ) => p[ e ] + ( q[ e ] - p[ e ] ) * t ) as Vec; cutAt.set( name, k = knots.push( { at: mix( knots[ a ].at, knots[ b ].at ), look: unit( mix( knots[ a ].look, knots[ b ].look ) ) } ) - 1 ); side.push( 0 ); }
+				if ( k === undefined ) { const t = side[ a ] / ( side[ a ] - side[ b ] ), mix = ( p: Readonly<Vec>, q: Readonly<Vec> ) => [ 0, 1, 2 ].map( ( e ) => p[ e ] + ( q[ e ] - p[ e ] ) * t ) as Vec, [ oa, ob ] = [ knots[ a ].on, knots[ b ].on ], on: Point | undefined = oa && ob && [ oa[ 0 ] + ( ob[ 0 ] - oa[ 0 ] ) * t, oa[ 1 ] + ( ob[ 1 ] - oa[ 1 ] ) * t ]; cutAt.set( name, k = knots.push( { at: mix( knots[ a ].at, knots[ b ].at ), look: unit( mix( knots[ a ].look, knots[ b ].look ) ), ...on ? { on } : {} } ) - 1 ); side.push( 0 ); }
 				out.push( k );
 
 			} );

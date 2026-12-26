@@ -8,7 +8,7 @@
 //
 // Few parts of a bent surface are alike, so nothing is gained by placing one again and again. Neighbours are grown
 // together, a few dozen panels or bars a part, about their own middle.
-import { type CellPane, type Curved, type Lattice, type Parting, type Point, type Rim, type Run, type Structure, type Surface, type ThinSheet, type Vec, growBentPane, growCellPane, growDrawn, growFoil, growSheet, growSwept, latticeOn, oblongSection, parts, profileAlong, ribsOf, runsAt, seedOf, surfaceOf, touched, trackOn } from '../../render/building.ts';
+import { type CellPane, type Curved, type Lattice, type Parting, type Point, type Rim, type Run, type Structure, type Surface, type ThinSheet, type Vec, growBentPane, growCellPane, growDrawn, growFoil, growSheet, growSwept, growTrimmed, latticeOn, oblongSection, parts, profileAlong, ribsOf, runsAt, seedOf, surfaceOf, touched, trackOn } from '../../render/building.ts';
 import { noise3, smoothstep } from '../../render/data.ts';
 import { type Fitting, type Look, coarseOf, fitted, keyOf, tube } from './Drawn.ts';
 import { X, Y } from './Laying.ts';
@@ -130,7 +130,7 @@ function covered( s: Structure, c: Curved, name: string, { look, fine: usual, ba
 		const long = f.long / ku, wide = f.wide / kv, on = ( x: number, z: number ): Point => { return [ us.at( ( i + 0.5 + ( inside ? - 1 : 1 ) * x / long ) / ku * us.count ), vs.at( ( j + 0.5 - z / wide ) / kv * vs.count ) ]; }, at = ( x: number, z: number ) => { const [ u, v ] = on( x, z ); return minus( f.at( u, v, inside ? back - f.thick( u, v ) : - back ), o ); };
 		s.place( s.kind( name, [ print, keyOf( look ), i, j, ku, kv, fine, + inside, back, marks, keyOf( wear ?? {} ) ], 1, ( mesh, _own ) => {
 
-			growSheet( mesh, n, [ long, wide ], at, print, open ? ( x, z ) => open( ...on( x, z ) ) : undefined );
+			if ( open ) growTrimmed( mesh, n, [ long, wide ], at, print, ( x, z ) => open( ...on( x, z ) ) ); else growSheet( mesh, n, [ long, wide ], at, print );
 			if ( wear || runs.length ) touched( mesh, look.surface, ( p ) => aged( p, o, level, wear ?? {}, runs, marks, print % 97 ) );
 
 		}, { n, print, wear, grows: 'face' } ), o, X, Y );
@@ -153,14 +153,13 @@ function panelled( s: Structure, c: Curved, name: string, kit: Panelled, inside:
 			// ( two more rows run close along each side, where the edge is rounded )
 			const eased = ( t: number, n: number, l: number ) => { if ( ! bevel ) return t; const m = n, i = t * m, e = bevel / l, side = ( j: number ) => j <= 0 ? 0 : j >= 2 ? e + ( j - 2 ) * ( 0.5 - e ) / ( m / 2 - 2 ) : j * e * ( j < 1 ? 0.3 : 0.3 + 0.7 * ( j - 1 ) ); return m < 6 ? t : i <= m / 2 ? side( i ) : 1 - side( m - i ); }, mx = bevel ? Math.max( 8, nx + 4 ) : nx, my = bevel ? Math.max( 8, ny + 4 ) : ny;
 			const on = ( x: number, z: number ): readonly [ number, number ] => [ eased( Math.max( 0, Math.min( 1, x / q.long + 0.5 ) ), mx, q.long ), eased( Math.max( 0, Math.min( 1, 0.5 - z / q.tall ) ), my, q.tall ) ];
-			// ( of one that lies in a cut but for a sliver nothing is left )
-			if ( open ) { const held = Array.from( { length: ( mx + 1 ) * ( my + 1 ) }, ( _, i ) => { const [ a, b ] = on( ( i % ( mx + 1 ) / mx - 0.5 ) * q.long, ( Math.floor( i / ( mx + 1 ) ) / my - 0.5 ) * q.tall ); return open( ...q.to( a, b ) ) <= 0; } ); if ( ! held.some( ( _, i ) => i % ( mx + 1 ) < mx && i < ( mx + 1 ) * my && held[ i ] && held[ i + 1 ] && held[ i + mx + 1 ] && held[ i + mx + 2 ] ) ) return; }
-			growSheet( mesh, { ...EVEN, ...look, fine: q.tall / my, along: q.long / mx, back: thick, unshut: true }, [ q.long, q.tall ], ( x, z ) => {
+			const n = { ...EVEN, ...look, fine: q.tall / my, along: q.long / mx, back: thick, unshut: true }, size = [ q.long, q.tall ] as const, laid = ( x: number, z: number ): Vec => {
 
 				const [ a, b ] = on( inside ? - x : x, z ), near = Math.min( a * q.long, ( 1 - a ) * q.long, b * q.tall, ( 1 - b ) * q.tall ), drop = bevel && near < bevel ? bevel - Math.sqrt( Math.max( 0, bevel * bevel - ( bevel - near ) ** 2 ) ) : 0;
 				return minus( place( q.to( a, b ), lean[ 0 ] + lean[ 1 ] * ( 2 * a - 1 ) + lean[ 2 ] * ( 2 * b - 1 ) - drop ), o );
 
-			}, lot, open ? ( x, z ) => { const [ a, b ] = on( inside ? - x : x, z ); return open( ...q.to( a, b ) ); } : undefined );
+			};
+			if ( open && ! [ 0, 0.5, 1 ].every( ( a ) => [ 0, 0.5, 1 ].every( ( b ) => open( ...q.to( a, b ) ) < - Math.max( q.long, q.tall ) / 2 ) ) ) growTrimmed( mesh, n, size, laid, lot, ( x, z ) => { const [ a, b ] = on( inside ? - x : x, z ); return open( ...q.to( a, b ) ); } ); else growSheet( mesh, n, size, laid, lot );
 			const m = minus( place( q.to( 0.5, 0.5 ) ), o ), w = f.look( ...q.to( 0.5, 0.5 ) ), h = Math.abs( w[ 1 ] ) > 0.96 ? unit( f.ways( ...q.to( 0.5, 0.5 ) ).along ) : unit( [ w[ 2 ], 0, - w[ 0 ] ] ), up = cross( w, h ), tone = 1 + 0.05 * differ * ( luck( 4 ) - 0.5 ), rough = 0.16 * differ * ( luck( 5 ) - 0.5 ), warm = 0.02 * differ * ( luck( 6 ) - 0.5 );
 			touched( mesh, look.surface, ( p ) => {
 
@@ -252,7 +251,7 @@ export function surfaced( s: Structure, c: Curved, kit: SurfaceKit ): void {
 		swept( s, `${ row.of ?? name } rib`, [ keyOf( k ), d0, w0 ], k.look, section, lines, { fine: k.fine ?? 0.08, round: k.as === 'round' ? 0 : k.round ?? 0.004, wear: k.wear } );
 
 	}
-	for ( const { of = 'net', net, out = 0 } of c.nets ?? [] ) { const k = picked( kit.nets, of ); if ( k ) netted( s, latticeOn( f, net ), k, of, out, f ); }
+	for ( const { of = 'net', net, out = 0, fills } of c.nets ?? [] ) { const k = picked( kit.nets, of ); if ( k ) netted( s, latticeOn( f, net, fills ), k, of, out, f ); }
 	for ( const { of = 'trail', line, closed, sharp, out = 0 } of c.trails ?? [] ) {
 
 		const k = picked( kit.trails, of );

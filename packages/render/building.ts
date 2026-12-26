@@ -74,6 +74,7 @@ export { type FaceStone, type Vault, stonesOn, vaultOf } from './building/plan/V
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './building/Pipe.ts';
 export { type LaidRope, layRope } from './building/Rope.ts';
 export { type Laid, type Sheet as ThinSheet, growSheet } from './building/Sheet.ts';
+export { growTrimmed } from './building/Trimmed.ts';
 export { type Thatch, thatch } from './building/Thatch.ts';
 export { type Solid, groundOf, layLine } from './building/Tie.ts';
 export { type Timber, growTimber } from './building/Timber.ts';

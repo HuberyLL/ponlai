@@ -63,10 +63,10 @@ export interface Ribbing {
 	grows?: readonly number[];
 }
 /** How the cells of a net are shaped, and how large one is, along and across, metres. `triangles` and `rhombs` stand on their points where that is said by `stand`. */
-export interface Netting { as: 'squares' | 'triangles' | 'rhombs' | 'six'; long: number; tall: number; within?: readonly [ number, number, number, number ]; /** how many cells further along the net has gone at the last curve */ lean?: number }
+export interface Netting { as: 'squares' | 'triangles' | 'rhombs' | 'six' | /** one cell for each cut, as large as that */ 'whole'; long: number; tall: number; within?: readonly [ number, number, number, number ]; /** how many cells further along the net has gone at the last curve */ lean?: number }
 
 /** A net of bars over a part of it, and in its cells whatever its list says. */
-export interface Meshing { of?: string; net: Netting; /** how far before the face the bars' outer edge lies, metres */ out?: number }
+export interface Meshing { of?: string; net: Netting; /** how far before the face the bars' outer edge lies, metres */ out?: number; /** it fills the surface's cuts, cut off where they end, instead of leaving them open */ fills?: boolean }
 /** A line drawn on it in shares, for whatever goes along one: a strip of light, a gutter, a rail, a stair. */
 export interface Trail { of?: string; line: readonly Point[]; closed?: boolean; sharp?: boolean; out?: number }
 
@@ -92,6 +92,8 @@ export interface Surface {
 	ring: boolean;
 	/** where it is folded, in shares: corners that run across the curves, and creases that run along them */
 	folds: { along: readonly number[]; across: readonly number[] };
+	/** the line of each cut, in shares, with as many places as it takes */
+	rounds: ReadonlyArray<readonly Point[]>;
 }
 
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], far = ( a: Readonly<Vec>, b: Readonly<Vec> ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ), whole = ( v: number ) => v - Math.floor( v );
@@ -239,7 +241,7 @@ export function surfaceOf( of: Curved ): Surface {
 	const holes = cuts.map( ( { line, sharp } ) => {
 
 		const curve = sharp ? null : curveThrough( line.map( ( [ u, v ] ): Vec => [ u * long, v * wide, 0 ] ), true ), ring2: Point[] = curve ? Array.from( { length: Math.max( 24, 6 * line.length ) }, ( _, k, ): Point => { const p = curve( k / Math.max( 24, 6 * line.length ) ); return [ p[ 0 ] / long, p[ 1 ] / wide ]; } ) : [ ...line ], u = ring2.map( ( p ) => p[ 0 ] ), v = ring2.map( ( p ) => p[ 1 ] ), box = [ Math.min( ...u ), Math.max( ...u ), Math.min( ...v ), Math.max( ...v ) ] as const, { along, across } = ways( ( box[ 0 ] + box[ 1 ] ) / 2, ( box[ 2 ] + box[ 3 ] ) / 2 ), ku = Math.max( 1e-3, Math.hypot( ...along ) ), kv = Math.max( 1e-3, Math.hypot( ...across ) );
-		return { ring: ring2.map( ( [ a, b ] ): Point => [ a * ku, b * kv ] ), box, ku, kv };
+		return { ring: ring2.map( ( [ a, b ] ): Point => [ a * ku, b * kv ] ), on: ring2, box, ku, kv };
 
 	} );
 	const open = ( u: number, v: number ): number => {
@@ -264,7 +266,7 @@ export function surfaceOf( of: Curved ): Surface {
 
 	};
 	const folded = ( knots: readonly number[] ) => knots.flatMap( ( k, i ) => i > 1 && i < knots.length - 1 && k - knots[ i - 1 ] < 1e-9 && k > 1e-6 && k < knots[ knots.length - 1 ] - 1e-6 ? [ k / knots[ knots.length - 1 ] ] : [] );
-	return { of, folds: { along: folded( us ), across: folded( vs ) }, at, look, ways, bend, open, thick: ( _u, v ) => typeof of.thick === 'number' ? of.thick : along( of.thick, v ), long, wide, round, ring };
+	return { of, rounds: holes.map( ( h ) => h.on ), folds: { along: folded( us ), across: folded( vs ) }, at, look, ways, bend, open, thick: ( _u, v ) => typeof of.thick === 'number' ? of.thick : along( of.thick, v ), long, wide, round, ring };
 
 }
 
