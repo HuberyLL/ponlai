@@ -20,12 +20,12 @@ export function pavilion( n: number, side: number, { high = 0.8, slopes = [ 0.5,
 /** The same house looking another way, turned about its middle, radians. */
 export const turned = ( plan: FramePlan, angle: number ): FramePlan => ( { ...plan, corners: plan.corners.map( ( [ x, z ] ) => [ x * Math.cos( angle ) + z * Math.sin( angle ), z * Math.cos( angle ) - x * Math.sin( angle ) ] as const ) } );
 
-/** A house of a northern courtyard: its gables and its back of brick, the front all doors and windows. `steps`: the purlins of one slope. */
-export function courtHouse( bays: readonly number[], { high = 0.7, slopes = [ 0.5, 0.7 ], step = 4.5 }: { high?: number; slopes?: readonly number[]; step?: number } = {} ): FramePlan {
+/** A house of a northern courtyard: its gables and its back of brick, the front all doors and windows. `slopes`: how steep it is from purlin to purlin, `step`: how far these are apart, thicknesses of a post; `through`: a post under each of them. */
+export function courtHouse( bays: readonly number[], { high = 0.7, slopes = [ 0.5, 0.7 ], step = 4.5, through = false }: { high?: number; slopes?: readonly number[]; step?: number; through?: boolean } = {} ): FramePlan {
 
 	const n = bays.length, mid = ( n - 1 ) / 2, h = smallHouse( bays[ Math.floor( mid ) ], high ), deep = 2 * step * h.post * slopes.length, half = h.masonry;
 	return {
-		...h, ...inBays( bays, [ deep ] ), steps: stepped( step * h.post, slopes ), eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: { as: 'gables', over: half.out + 0.05 },
+		...h, ...inBays( bays, [ deep ] ), through, steps: stepped( step * h.post, slopes ), eave: { out: h.out, flatter: { share: 1 / 3, slope: 0.32 } }, closing: { as: 'gables', over: half.out + 0.05 },
 		floor: { high: h.ground, out: h.apron, steps: { count: Math.round( h.ground / 0.125 ), tread: 0.32, bays: [ Math.floor( mid ) ] } },
 		fills: [ bays.map( ( _, i ): Fill => i === Math.floor( mid ) ? 'leaves' : 'window' ), [ 'wall' ], all( n, 'wall' ), [ 'wall' ] ],
 		wall: { ...half, sill: 0.3 * h.posts.high, gable: [ 0.8 * h.apron, 0.8 * h.apron ] },
