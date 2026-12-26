@@ -38,7 +38,7 @@ const squared = ( line: readonly Point[], [ a, b ]: readonly [ number, number ],
 
 // ---- the scrolls
 /** A scroll in x and y about 0, its line from the outer edge to the eye: `r`: how far out it begins, `turns`: how often it goes round, `hand`: which way it goes. */
-const scroll = ( r: number, eye: number, hand: 1 | - 1, z: number, thick: number, turns = 2.4 ): At[] => Array.from( { length: Math.round( turns * 14 ) + 1 }, ( _, k, ): At => { const t = k / ( turns * 14 ), a = QUARTER - hand * t * turns * 2 * Math.PI, far = eye + ( r - eye ) * ( 1 - t ) ** 1.25; return [ far * Math.cos( a ) * 1, far * Math.sin( a ), z, thick * ( 1 - 0.45 * t ) ]; } );
+const scroll = ( r: number, eye: number, hand: 1 | - 1, z: number, thick: number, turns = 2.4, n = Math.round( turns * 14 ) ): At[] => Array.from( { length: n + 1 }, ( _, k ): At => { const t = k / n, a = QUARTER - hand * t * turns * 2 * Math.PI, far = eye + ( r - eye ) * ( 1 - t ) ** 1.25; return [ far * Math.cos( a ), far * Math.sin( a ), z, thick * ( 1 - 0.45 * t ) ]; } );
 /** Two scrolls before and behind with the rolls between them; the slab lies on them. */
 const twoScrolls = ( foot: number, top: number ): Placed[] => {
 

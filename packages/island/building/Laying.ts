@@ -104,7 +104,9 @@ export const block = ( s: Structure, name: string, whole: Block, variants: numbe
 /** A block cut to an outline ( about its middle, along and up as the block lies ) and so thick across it: what is left of it beside an arch, or a stone of the arch itself. */
 export const cutBlock = ( s: Structure, name: string, { size: _size, differ: _differ, askew: _askew, bowed: _bowed, twisted: _twisted, sides: _sides, faces: _faces, holes: _holes, chips: { corners: _corners, corner: _corner, broken: _broken, ...chips }, edge, wears, ...face }: Block, line: readonly Point[], thick: number, variants: number ) => {
 
-	const tidy = line.map( ( [ x, y ] ): Point => [ Math.round( 200 * x ) / 200, Math.round( 200 * y ) / 200 ] ), n = seenBy( s, { ...face, chips, edge: ( edge[ 0 ] + edge[ 1 ] ) / 2, wears: wears || 0.05, form: { kind: 'sawn', straight: true, line: tidy, thick } } as Carved );
+	const tidy = line.map( ( [ x, y ] ): Point => [ Math.round( 200 * x ) / 200, Math.round( 200 * y ) / 200 ] ), seen = seenBy( s, { ...face, chips, edge: ( edge[ 0 ] + edge[ 1 ] ) / 2, wears: wears || 0.05, form: { kind: 'sawn', straight: true, line: tidy, thick } } as Carved );
+	// ( a sliver beside an arch keeps a mesh that finds it, from however far away it is seen )
+	const thin = Math.min( thick, ...[ 0, 1 ].map( ( k ) => Math.max( ...tidy.map( ( p ) => p[ k ] ) ) - Math.min( ...tidy.map( ( p ) => p[ k ] ) ) ) ), n = seen.fine > 0.51 * thin && thin > 0 ? { ...seen, fine: thin / 2.1 } : seen;
 	return s.kind( name, [], variants, ( mesh, own ) => growCarved( mesh, n, own ), n );
 
 };
