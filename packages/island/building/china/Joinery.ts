@@ -22,6 +22,9 @@ export const LATTICES = {
 	lantern: ( w: number, h: number ): Line[] => lantern( w, h ),
 	bars: ( w: number, h: number ): Line[] => { const n = Math.max( 2, Math.round( 2 * w / 0.075 ) ); return Array.from( { length: n - 1 }, ( _, k ): Line => { const x = - w + 2 * w * ( k + 1 ) / n; return [ [ x, - h ], [ x, h ] ]; } ); },
 	grid: ( w: number, h: number ): Line[] => { const lines = ( far: number ) => { const n = Math.max( 2, Math.round( 2 * far / 0.085 ) ); return Array.from( { length: n - 1 }, ( _, k ) => - far + 2 * far * ( k + 1 ) / n ); }; return [ ...lines( w ).map( ( x ): Line => [ [ x, - h ], [ x, h ] ] ), ...lines( h ).map( ( y ): Line => [ [ - w, y ], [ w, y ] ] ) ]; },
+	// panes broader than high, as on a sliding door of paper; slats a finger apart, two rails behind them, as before a room on the street
+	panes: ( w: number, h: number ): Line[] => { const lines = ( far: number, by: number ) => { const n = Math.max( 2, Math.round( 2 * far / by ) ); return Array.from( { length: n - 1 }, ( _, k ) => - far + 2 * far * ( k + 1 ) / n ); }; return [ ...lines( w, 0.27 ).map( ( x ): Line => [ [ x, - h ], [ x, h ] ] ), ...lines( h, 0.165 ).map( ( y ): Line => [ [ - w, y ], [ w, y ] ] ) ]; },
+	slats: ( w: number, h: number ): Line[] => { const n = Math.max( 2, Math.round( 2 * w / 0.052 ) ); return [ ...Array.from( { length: n - 1 }, ( _, k ): Line => { const x = - w + 2 * w * ( k + 1 ) / n; return [ [ x, - h ], [ x, h ] ]; } ), ...[ - 0.4, 0.4 ].map( ( k ): Line => [ [ - w, k * h ], [ w, k * h ] ] ) ]; },
 } as const;
 export type Lattice = keyof typeof LATTICES;
 export interface Joinery {
@@ -35,6 +38,8 @@ export interface Joinery {
 	hanging?: keyof typeof LATTICES;
 	/** a leaf is so many times as high as it is wide, or as near to that as an even number of them comes; a window's */
 	leaf: number;
+	/** how much of a door's leaf is panels under its lattice, a share of its height; 0.4 if not said */
+	skirt?: number;
 	pane: number;
 	/** a window is one frame that does not open */
 	fixed?: boolean;
@@ -122,7 +127,7 @@ export function filled( s: Structure, bay: Bay, kit: Joinery, open: readonly num
 
 	};
 	if ( bay.fill === 'boards' ) return planked( s, p, room, low + 0.003, high - upper - low - 0.006, kit );
-	share( window && kit.fixed ? 1 : Math.max( 2, 2 * Math.round( room / tall * ( window ? kit.pane : kit.leaf ) / 2 ) ), low + 0.003, tall, window ? 0 : 0.4, open );
+	share( window && kit.fixed ? 1 : Math.max( 2, 2 * Math.round( room / tall * ( window ? kit.pane : kit.leaf ) / 2 ) ), low + 0.003, tall, window ? 0 : kit.skirt ?? 0.4, open );
 	if ( transom ) { lying( 'middle rail', top, 0.8 * great, wide ); share( Math.max( 2, Math.round( room / 1.1 ) ), top + 0.8 * great, high - upper - top - 0.8 * great, 0, [] ); }
 
 }

@@ -30,10 +30,12 @@ export interface Scales {
 	hangs?: number;
 	variants?: number;
 	loose?: number;
+	/** split so thin that the steps of its mesh must stay under its own thickness, from however far the roof is seen */
+	split?: boolean;
 }
 /** Hollow tiles in pairs, one on its back and one over two of them. */
 export interface Hollow { as: 'hollow'; nun: Omit<Carved, 'form'>; monk: Omit<Carved, 'form'>; fill: Omit<Carved, 'form'>; pair: { long: number; shown: number; apart: number; nun: { low: number; high: number; arc: number }; monk: { low: number; high: number }; thick: number; lifted: number } }
-export interface Straw { as: 'straw'; of: Thatch; ridge: Thatch; hazel: Cane; /** how far down the ridge's own band comes */ band: number }
+export interface Straw { as: 'straw'; of: Thatch; ridge: Thatch; hazel: Cane; /** how far down the ridge's own band comes */ band: number; /** how high over the rafters it lies, a share of the straw's thickness: less where the tufts are long, since the straw thins out within a tuft's length of the ridge */ high?: number }
 /** What covers a crest: two wings to the roof's own pitch, or a round back; `leg`: how broad a wing is, or its radius. */
 export interface Crest { look: Omit<Carved, 'form'>; round?: boolean; long: number; leg: number; thick: number; /** the lime it is bedded in */ bed?: Omit<Carved, 'form'> }
 export interface RoofKit {
@@ -79,12 +81,12 @@ const flatForm = ( long: number, wide: number, t: number, camber: number ): Form
 
 };
 /** Puts a piece with the middle of its lower end's under side at a place of a plane, `x` up the roof. */
-function put( s: Structure, { name, piece, variants = 12 }: Pick<Scales, 'name' | 'piece' | 'variants'>, [ l, thick, w ]: Vec, whole: boolean, at: Vec, x: Vec, y: Vec, older: number ): void {
+function put( s: Structure, { name, piece, variants = 12, split }: Pick<Scales, 'name' | 'piece' | 'variants' | 'split'>, [ l, thick, w ]: Vec, whole: boolean, at: Vec, x: Vec, y: Vec, older: number ): void {
 
 	const count = whole ? variants : 2, mid = ( by: number ): Vec => [ 0, 1, 2 ].map( ( e ) => at[ e ] + x[ e ] * l / 2 + y[ e ] * by ) as Vec;
 	if ( 'tile' in piece ) s.place( carved( s, name, { ...piece.tile, form: flatForm( l, w, thick, piece.camber ) }, count ), at, x, y, { older } );
 	else if ( 'stone' in piece ) s.place( block( s, name, { ...piece.stone, size: [ l, thick, w ] }, count ), mid( thick / 2 ), x, y, { older } );
-	else s.place( timber( s, name, { ...piece.wood, size: [ l, thick, w ] }, count ), mid( thick / 2 ), x, y, { older } );
+	else s.place( timber( s, name, { ...piece.wood, size: [ l, thick, w ], ...split && { fine: [ Math.min( piece.wood.fine[ 0 ], l / 3 / ( s.bearing.coarse ?? 1 ) ), Math.min( piece.wood.fine[ 1 ], thick / 3 / ( s.bearing.coarse ?? 1 ) ) ] as const } }, count ), mid( thick / 2 ), x, y, { older } );
 
 }
 
@@ -226,7 +228,7 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 		if ( cover.as === 'hollow' ) hollowed( s, side, cover, rafter + 0.02 );
 		if ( cover.as === 'straw' ) {
 
-			const { long: all, inAt } = slopeOf( side ), second = rafter + 0.8 * cover.of.thick / Math.cos( pitchAt( side, side.top ) );
+			const { long: all, inAt } = slopeOf( side ), second = rafter + ( cover.high ?? 0.8 ) * cover.of.thick / Math.cos( pitchAt( side, side.top ) );
 			strewn( s, side, cover.of, rafter );
 			// (the ridge's own band lies over it, and rods hold it down)
 			strewn( s, side, cover.ridge, second, Math.max( 0.05, all - cover.band ), 0.05 );
@@ -245,7 +247,7 @@ export function covered( s: Structure, roof: Roof, kit: RoofKit ): void {
 			if ( cover.as === 'straw' ) {
 
 				// (a roll of straw lies along the ridge under the band)
-				const lift = rafter + 0.55 * cover.of.thick / Math.cos( p ), tuft = cover.ridge.tuft;
+				const lift = rafter + ( cover.high === undefined ? 0.55 : 0.7 * cover.high ) * cover.of.thick / Math.cos( p ), tuft = cover.ridge.tuft;
 				strung( s, line.map( ( v ): Vec => [ v[ 0 ], v[ 1 ] + lift, v[ 2 ] ] ), Y, ( [ - 0.09, 0, 0.09 ] ).map( ( beside, k ) => ( { unit: () => s.kind( 'roll', [], 4, ( mesh, own ) => growBundle( mesh, { ...tuft, held: [ 0.13, 0.12 ], foot: [ 0.13, 0.12 ], tips: [ 0.14, 0.12 ], hangs: 0, bevel: 0, stalks: 700 }, own ), tuft ), long: 0.62, over: k === 1 ? 0.13 : 0, beside, centred: false, loose: [ 0.03, 0.01, 0.01, 0.02, 3, 0.1 ] } ) ) );
 
 			} else if ( crest ) crested( s, 'ridge tile', crest, over, p );

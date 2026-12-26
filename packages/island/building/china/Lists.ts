@@ -36,14 +36,14 @@ import { PIECE, WOODS, of } from './Woods.ts';
 const finished = ( beds: Parameters<typeof lacquered>[ 0 ], old: Parameters<typeof lacquered>[ 1 ] ): Finish => ( { ...COATED, layers: lacquered( beds, old ) } );
 /** The red of a palace, not new; the green of its rafters' ends and lattices; the brown oil of a house in the south. */
 const RED = finished( VERMILION, { gesso: 0, lacquer: 0, dull: 0.3, rough: 0.3 } ), GREEN = finished( [ [ 0.03, 0.14, 0.085 ], [ 0.026, 0.12, 0.074 ], [ 0.036, 0.16, 0.098 ] ], { gesso: 0, lacquer: 0.03, dull: 0.35, rough: 0.4 } ), BROWN = finished( [ [ 0.062, 0.027, 0.0135 ], [ 0.05, 0.021, 0.011 ], [ 0.076, 0.034, 0.017 ] ], { gesso: 0, lacquer: 0, dull: 0.3, rough: 0.36 } );
-const wooden = ( wood: RoofWood, main: Finish, rafters: Finish = main ): RoofWood => ( { ...wood, round: treated( wood.round, rafters ), square: treated( wood.square, rafters ), board: treated( wood.board, main ), strip: treated( wood.strip, main ), purlin: treated( wood.purlin, main ), post: treated( wood.post, main ) } );
-const joined = ( n: Joinery, coat: Finish ): Joinery => { const on = ( t: Timber ) => treated( t, coat ); return { ...n, frame: on( n.frame ), stile: on( n.stile ), stick: on( n.stick ), plank: on( n.plank ), bench: { seat: on( n.bench.seat ), rail: on( n.bench.rail ), rib: on( n.bench.rib ) } }; };
+export const wooden = ( wood: RoofWood, main: Finish, rafters: Finish = main ): RoofWood => ( { ...wood, round: treated( wood.round, rafters ), square: treated( wood.square, rafters ), board: treated( wood.board, main ), strip: treated( wood.strip, main ), purlin: treated( wood.purlin, main ), post: treated( wood.post, main ) } );
+export const joined = ( n: Joinery, coat: Finish ): Joinery => { const on = ( t: Timber ) => treated( t, coat ); return { ...n, frame: on( n.frame ), stile: on( n.stile ), stick: on( n.stick ), plank: on( n.plank ), bench: { seat: on( n.bench.seat ), rail: on( n.bench.rail ), rib: on( n.bench.rib ) } }; };
 const washed = ( band: Band, coat: Coat ): Band => ( { ...band, name: 'brick under a coat', inset: 0, coat } );
 
 const { courtyard, plain } = MASONRIES, [ footing, fitted, brick ] = courtyard.bands, yard = { ...BRICKS.fitted, size: [ 0.28, 0.06, 0.28 ] } as typeof BRICKS.fitted, marble = { ...STONES.step, surface: 'marble', skin: STONES.sill.skin } as typeof STONES.step;
 const STONE_GROUND: GroundKit = { face: { ...courtyard, bands: [ fitted ] }, cap: { ...STONES.step, size: [ 1.1, 0.13, 0.4 ] }, paving: yard, step: STONES.step, cheek: STONES.cheek, base: BASE, plinth: STONES.plinth };
 /** A floor of boards on joists, a board along its edge; a stair of boards; a rail of wood. */
-const carpentered = ( coat?: Finish ): Pick<HouseKit, 'floor' | 'stair' | 'rails'> => {
+export const carpentered = ( coat?: Finish ): Pick<HouseKit, 'floor' | 'stair' | 'rails'> => {
 
 	const on = ( n: CoatedTimber ) => coat ? treated( n, coat ) : n, sawn = ( high: number, wide: number ): CoatedTimber => ( { ...PIECE, size: [ 1, high, wide ] } );
 	return {
@@ -58,9 +58,9 @@ const BARREL: VaultKit = { stone: { ...BRICKS.city, size: [ 0.4, 0.105, 0.2 ] },
 
 // ---- what a house of any list may stand on, in or beside
 /** Boards that stand side by side, or lie. */
-const boards = ( wood: Timber, level = false ): Lines => ( { as: 'lines', name: 'wall board', timber: { ...wood, size: [ 1, 0.024, 0.19 ] }, thick: 0.024, shows: level ? 0.17 : 0.19, level, most: 3.2, older: 0.15, variants: 6 } );
+export const boards = ( wood: Timber, level = false ): Lines => ( { as: 'lines', name: 'wall board', timber: { ...wood, size: [ 1, 0.024, 0.19 ] }, thick: 0.024, shows: level ? 0.17 : 0.19, level, most: 3.2, older: 0.15, variants: 6 } );
 /** Lime on a lath between posts, as thin as a hand is broad. */
-const limed = ( skin: ThinSheet[ 'skin' ] ): Spread => ( { as: 'spread', name: 'limed panel', look: { ...THIN, surface: 'lime', waves: [ { long: 0.35, wide: 0.3, high: 0.0022 }, { long: 0.07, wide: 0.06, high: 0.0006 } ], skin, fine: 0.012 }, thick: 0.004, cell: 0.012, foot: 0.2 } );
+export const limed = ( skin: ThinSheet[ 'skin' ] ): Spread => ( { as: 'spread', name: 'limed panel', look: { ...THIN, surface: 'lime', waves: [ { long: 0.35, wide: 0.3, high: 0.0022 }, { long: 0.07, wide: 0.06, high: 0.0006 } ], skin, fine: 0.012 }, thick: 0.004, cell: 0.012, foot: 0.2 } );
 const { form: _course, warped: _warped, edge: _edge, ...beaten } = WALLS.course;
 /** Earth rammed between boards, a course at a time, on a foot of stones; it leans in as it goes up. */
 const LIFT: Block = { ...COMMON.mudBrick, ...beaten, straw: undefined, size: [ 1.62, 0.1, 0.4 ], edge: [ 0.0015, 0.005 ], chips: { ...COMMON.mudBrick.chips, per: 9, deep: [ 0.004, 0.022 ], long: [ 2.4, 7 ], corners: 0.1, broken: 0 } } as Block;
@@ -120,9 +120,9 @@ const ofLoess = ( { walls, ...rest }: Partial<HouseKit> ): Partial<HouseKit> => 
 /** What is carved of a palace's marble, cut from the stone of the place instead. */
 const quarried = ( one: Carved ): Carved => ( { ...one, ...HEWN } ), { form: _cheek, ...HEWN } = STONES.cheek;
 /** A house of a village: no gilt nails and no drums at its doors, and its posts stand on the stone of the place. */
-const plainly = ( { joinery, trim, ground, ...rest }: HouseKit, drum = false ): HouseKit => ( { ...rest, ground: { ...ground, base: quarried( ground.base ) }, joinery: { ...joinery, stud: undefined }, trim: { ...trim, ...drum ? {} : { drum: undefined } } } );
+export const plainly = ( { joinery, trim, ground, ...rest }: HouseKit, drum = false ): HouseKit => ( { ...rest, ground: { ...ground, base: quarried( ground.base ) }, joinery: { ...joinery, stud: undefined }, trim: { ...trim, ...drum ? {} : { drum: undefined } } } );
 /** Everything of wood in a list brought to another finish. */
-const inWood = ( { roof, joinery, floor, stair, rails, sets, ...rest }: HouseKit, coat: Finish, small: Finish = coat ): HouseKit => ( { ...rest, ...carpentered( coat ), floor: { ...floor, ...carpentered( coat ).floor }, stair, rails: { ...rails, other: carpentered( small ).rails.other }, roof: { ...roof, wood: wooden( roof.wood, coat ) }, joinery: joined( joinery, small ), sets: { ...sets, arm: coat, block: coat } } );
+export const inWood = ( { roof, joinery, floor, stair, rails, sets, ...rest }: HouseKit, coat: Finish, small: Finish = coat ): HouseKit => ( { ...rest, ...carpentered( coat ), floor: { ...floor, ...carpentered( coat ).floor }, stair, rails: { ...rails, other: carpentered( small ).rails.other }, roof: { ...roof, wood: wooden( roof.wood, coat ) }, joinery: joined( joinery, small ), sets: { ...sets, arm: coat, block: coat } } );
 const { palace, south } = FIRST, { blue, green } = TILES.glazes;
 
 // ---- red brick and granite under a ridge like a swallow's tail

@@ -78,7 +78,7 @@ export function housed( build: Build, bearing: Bearing, seed: number, whole: Ske
 	// (each kind of structure draws its own lots: with another roof every brick stays where it was)
 	const own = ( k: number ) => build.structure( bearing, seed * 64 + k ), { roof, ties, sets, walls, below = walls, coping, joinery, ground, between, cap, teeth, rails, floor, stair, vault, ceiling, trim, inlay } = kit;
 	grounded( own( 0 ), house, ground );
-	based( own( 1 ), house, ground.base );
+	based( own( 1 ), house, ground.base, ground.stones );
 	framedIn( own( 2 ), house, roof.wood, ties === 'whorls' ? ( long, high, wide ) => whorled( long, high, wide ) : undefined );
 	roofed( own( 3 ), house, roof );
 	if ( ! isClad( walls ) ) gabled( own( 4 ), house, walls, coping );
