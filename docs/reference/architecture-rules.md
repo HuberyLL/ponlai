@@ -264,10 +264,11 @@ every part for every new resource.
 The code has four layers: the render pipeline ([packages/render/](../../packages/render/)), the
 island ([packages/island/](../../packages/island/)), the game
 ([packages/game/](../../packages/game/)) and the app layer ([app/](../../app/)). A file's folder is
-its layer. A layer imports only from its own layer and the layers below it. Where a lower layer
-needs something an upper one has (the ground's albedo for the bounced light, the land's extent for
-the sea, a pass of the island's in the frame), the lower layer declares the interface and the upper
-one fills it when the app assembles the layers.
+its layer. A layer imports only from its own layer and the layers below it. The lowest layer has a
+second package, the camera system ([packages/camera/](../../packages/camera/)): it and the render
+pipeline do not import each other. Where a lower layer needs something an upper one has (the ground's
+albedo for the bounced light, the land's extent for the sea, a pass of the island's in the frame),
+the lower layer declares the interface and the upper one fills it when the app assembles the layers.
 
 The rule also holds where no import shows the dependency. A lower layer never tells an upper
 layer's objects apart by a name. A key a layer names in an object's `userData` is one that the
@@ -290,18 +291,18 @@ every change to the island then risks the frame. The worker's files are hashed i
 cache's key and run in Node.js under the tools, so one import of three.js there fails the build.
 
 **Enforced by:** [verify-layers.mjs](../../tools/repo/verify-layers.mjs). It reads every import
-(static, type-only, re-export, dynamic, a worker's URL). It fails on an import that points upward,
-on a package import within the reach of the worker or a headless entry point, and on a `userData`
-key that no list declares. It does not see a key reached through an alias of the `userData` object
-or by a computed name.
+(static, type-only, re-export, dynamic, a worker's URL). It fails on an import that points upward
+or to the package beside, on a package import within the reach of the worker or a headless entry
+point, and on a `userData` key that no list declares. It does not see a key reached through an alias
+of the `userData` object or by a computed name.
 
 **Came from:** none on record.
 
 ## Rule 11: A package is imported through its entry points
 
-The render pipeline, the island and the game are packages. Each offers two entry points, files
-that hold only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json),
-`entryPoints`):
+The render pipeline, the camera system, the island and the game are packages. Each offers two entry
+points, files that hold only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json),
+`entryPoints`); the camera system's are one file, since all of it is free of three.js:
 
 - the main one, for the app layer: [render/index.ts](../../packages/render/index.ts),
   [island/index.ts](../../packages/island/index.ts), [game/index.ts](../../packages/game/index.ts);

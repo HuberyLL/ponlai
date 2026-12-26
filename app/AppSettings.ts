@@ -30,6 +30,9 @@ export const APP_SETTINGS = {
 	joints: { type: 'switch', default: 'off', about: 'shows the islander\'s joints on `motions.html`' },
 	motionClose: { type: 'switch', default: 'off', about: 'frames the islander as it is at the shown time on `motions.html`, not the whole motion' },
 	motionReport: { type: 'text', default: 'none', about: 'the address of a motion check\'s report, whose flags `motions.html` marks' },
+	// the camera page (cameras.html)
+	shot: { type: 'text', default: 'none', about: 'the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began' },
+	shotAt: { type: 'text', default: '0,2,0', about: 'where the person stands whom that shot is on: x and z (m) and the way they face (degrees)' },
 	// the page: the game, or the art-review scene
 	review: { type: 'switch', default: 'off (the game)', about: 'the art-review scene (one islander walking a loop, the GUI) instead of the game' },
 	opening: { type: 'choice', default: 'the title alone, or over the world one names', values: [ 'sea', 'title', 'play' ], about: 'where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play' },

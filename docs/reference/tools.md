@@ -40,6 +40,7 @@ Contents:
 - [Kit: generic tools (`tools/kit/`)](#kit-generic-tools-toolskit)
 - [Render: the render pipeline's tools
   (`tools/render/`)](#render-the-render-pipelines-tools-toolsrender)
+- [Camera: the camera system's tools (`tools/camera/`)](#camera-the-camera-systems-tools-toolscamera)
 - [Island: the island's tools (`tools/island/`)](#island-the-islands-tools-toolsisland)
 - [Game: the game's tools (`tools/game/`)](#game-the-games-tools-toolsgame)
 - [Characters: the islanders' clips
@@ -124,6 +125,12 @@ Trace, Game Performance and Animation Hitches templates show when frames reached
 what the GPU ran: `tools/render/profile-frame.mjs --instruments metal` records one of a scene with
 the GPU's encoders named by our passes ([Frame profiler](profile-frame.md#instruments)). Extend our
 tools only for what these profilers do not give: automation, A/B statistics and our own pass names.
+
+## Camera: the camera system's tools (`tools/camera/`)
+
+| Question | Tool |
+| --- | --- |
+| Whether the camera shows what its shots ask for, moves evenly at every frame rate, passes from any view to any other without a jump, and stays out of walls with its subject in sight | `tools/camera/verify-camera.mjs` |
 
 ## Island: the island's tools (`tools/island/`)
 
