@@ -55,4 +55,22 @@ function whole( build: Build, numbers: typeof INDIA, seed: number, name: keyof t
 }
 const show = ( name: keyof typeof INDIA_WHOLES, coarse: number, more: Parameters<typeof whole>[ 5 ] = {} ): Sample<typeof INDIA> => ( build, numbers, seed ) => whole( build, numbers, seed, name, coarse, more );
 
-export const INDIA_WHOLE_SAMPLES = { wholemanytowers: show( 'manytowers', 5 ) } as const satisfies Record<string, Sample<typeof INDIA>>;
+const RUIN: Decay = { worn: 0.6, fallen: 0.55 };
+export const INDIA_WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof INDIA>>> = {
+	spiretemple: show( 'manytowers', 7 ),
+	spiretempleruin: show( 'manytowers', 7, { age: 0.6, decay: RUIN } ),
+	figuregate: show( 'gatetower', 7 ),
+	mounddome: show( 'mound', 7 ),
+	domedtomb: show( 'whitetomb', 9 ),
+	/** the middle of the front of windows, its lower rows */
+	windowbays: show( 'windowfront', 3, { near: ( [ x, y ] ) => Math.abs( x ) < 9 && y < 13 } ),
+	stairwell: show( 'stepwell', 7 ),
+	pillarporch: show( 'pillarhall', 5 ),
+	budtowers: show( 'templemountain', 10 ),
+	facedgate: show( 'facegate', 5 ),
+	goldspire: show( 'goldenbell', 8 ),
+	tieredhall: show( 'layeredhall', 6 ),
+	cleftgate: show( 'splitgate', 5 ),
+	hornhouse: show( 'saddlehouse', 7 ),
+	islandtempleruin: show( 'talltemple', 9, { age: 0.6, decay: RUIN } ),
+};

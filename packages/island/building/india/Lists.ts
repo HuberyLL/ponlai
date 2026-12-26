@@ -4,6 +4,7 @@ import { type Bundle, type Carved, type Colour, type Inlay, type InlayTint, type
 import type { Hewn } from '../Fitted.ts';
 import type { MassKit } from '../Masses.ts';
 import type { MouldBand, PieceKit } from '../Orders.ts';
+import { FILLS } from '../ancient/Lists.ts';
 import { DESERT_LISTS } from '../desert/Lists.ts';
 import { BRICKWORK, PAVINGS, STILL, TILES, coursed as slabbed, garland, scrolls } from '../desert/Patterns.ts';
 import { GYPSUM, MARBLE, spread } from '../desert/Stuffs.ts';
@@ -48,7 +49,7 @@ const buff = ( () => {
 
 	const look: Look = { ...BUFFSTONE.cut, chips: undefined }, small = hewn( 'buff block', BUFFSTONE, [ 0.42, 0.5, 0.38 ], [ 0.7, 0.95, 1.2 ] ), course = hewn( 'spire block', BUFFSTONE, [ 0.8 ], [ 0.7, 0.9, 1.1 ] );
 	return list( {
-		grounds: { other: mass( small ), spire: mass( course ), 'spire groove': mass( course ), 'roof slab': mass( course ), shade: { ...mass( small ), backs: {} } }, flights: { other: stair( small ) },
+		fill: FILLS.rubble, grounds: { other: mass( small ), spire: mass( course ), 'spire groove': mass( course ), 'roof slab': mass( course ), shade: { ...mass( small ), backs: {} } }, flights: { other: stair( small ) },
 		bands: { ...lines( BUFFSTONE ), figures: frieze( crowd( 'graces', look ), 0.47, { least: 0.6 } ), elephants: frieze( elephants( look ), 1.42, { uneven: 0.5, least: 0.5 } ), procession: frieze( procession( look ), 0.86, { uneven: 0.5, least: 0.4 } ) },
 		corbels: { 'half spire': piece( cut( look, spire( { half: 1, high: 4.7, courses: 15 } ), 0.014 ) ), spirelet: piece( cut( look, spire( { half: 1, high: 4.4, courses: 9 } ), 0.022 ) ), 'small arch': piece( cut( look, [ gablet( 0.34, 0.2, [ 0, 0.24, 0 ] ) ], 0.014 ) ), 'small roof': piece( cut( look, [ box( [ 1.5, 0.3, 1.5 ], [ 0, 0.15, 0 ] ), box( [ 1.15, 0.26, 1.15 ], [ 0, 0.42, 0 ] ), box( [ 0.8, 0.22, 0.8 ], [ 0, 0.66, 0 ] ), cushion( 0.42, 0.24, 0.8, 16 ), vase( 0.5, 1 ) ], 0.018 ) ), 'tower gable': piece( cut( look, TOWER_GABLE, 0.018 ) ), pillar: piece( pillar( look ) ), 'short pillar': piece( cut( look, [ box( [ 0.4, 0.24, 0.4 ], [ 0, 0.12, 0 ] ), box( [ 0.3, 1.1, 0.3 ], [ 0, 0.75, 0 ] ), box( [ 0.46, 0.12, 0.46 ], [ 0, 1.34, 0 ] ), box( [ 0.8, 0.26, 0.36 ], [ 0, 1.52, 0 ] ) ], 0.014 ) ),
 			'tower head': piece( cut( look, [ upright( shut( [ [ - 0.1, 1.5 ], [ 0.1, 1.5 ], [ 0.14, 1.12 ], [ 0.5, 1.1 ] ] ), [ 0, 0, 0 ], { straight: true } ), cushion( 1.9, 0.95, 0.42, 34 ), upright( shut( [ [ 1.3, 1 ], [ 1.46, 1.1 ], [ 1.6, 0.7 ] ] ) ), cushion( 0.9, 0.4, 1.56, 22 ), vase( 1.7, 1.92 ) ], 0.03 ) ), 'roof bell': piece( cut( look, [ upright( shut( [ [ - 0.1, 0.8 ], [ 0.1, 0.8 ] ] ), [ 0, 0, 0 ], { straight: true } ), upright( [ [ 0.08, 0 ], [ 0.08, 0.95 ], [ 0.3, 0.98 ], [ 0.55, 0.8 ], [ 0.72, 0.4 ], [ 0.74, 0 ] ], [ 0, 0, 0 ], { ribs: { count: 26, deep: 0.08 } } ), cushion( 0.5, 0.24, 0.74, 18 ), vase( 0.8, 0.94 ) ], 0.022 ) ) },
@@ -143,7 +144,7 @@ const lava = ( () => {
 
 	const look: Look = { ...LAVA.cut, chips: undefined }, small = hewn( 'lava block', LAVA, [ 0.24, 0.21, 0.27 ], [ 0.36, 0.5, 0.62 ], { loose: [ 0.01, 0.008 ] } ), one = ( of: ( look: Look ) => Carved ) => piece( of( look ) );
 	return list( {
-		grounds: { other: mass( small ) }, flights: { other: stair( small ) }, bands: { ...eastern( LAVA ), story: frieze( [ ...crowd( 'folk', look, 0.013 ), ...crowd( 'sitting', look, 0.013 ), ...elephants( look, 0.016 ).slice( 0, 1 ) ], 0.42, { uneven: 0.7, least: 0.4 } ), gods: frieze( godNiches( look, [ ...crowd( 'maidens', look ).slice( 0, 4 ), ...crowd( 'graces', look ).slice( 6, 8 ) ] ), 0.62, { uneven: 0.1 } ), 'monster row': frieze( [ monsterRow( look ) ], 1.5, { uneven: 0.2 } ), 'niche row': frieze( [ lionNiche( look ) ], 2.1, { uneven: 0.1, least: 0.4 } ) },
+		fill: FILLS.rubble, grounds: { other: mass( small ) }, flights: { other: stair( small ) }, bands: { ...eastern( LAVA ), story: frieze( [ ...crowd( 'folk', look, 0.013 ), ...crowd( 'sitting', look, 0.013 ), ...elephants( look, 0.016 ).slice( 0, 1 ) ], 0.42, { uneven: 0.7, least: 0.4 } ), gods: frieze( godNiches( look, [ ...crowd( 'maidens', look ).slice( 0, 4 ), ...crowd( 'graces', look ).slice( 6, 8 ) ] ), 0.62, { uneven: 0.1 } ), 'monster row': frieze( [ monsterRow( look ) ], 1.5, { uneven: 0.2 } ), 'niche row': frieze( [ lionNiche( look ) ], 2.1, { uneven: 0.1, least: 0.4 } ) },
 		corbels: { 'sitting niche': one( sittingNiche ), 'jewel pair': one( jewelPair ), 'monster gate': one( monsterGate ), 'stair lion': one( stairLion ), 'open bell': piece( cut( look, openBell( { r: 1, high: 2.1 } ), 0.018 ) ), 'great bell': piece( cut( look, openBell( { r: 1, high: 2.05, rows: 0 } ), 0.018 ) ), jewel: piece( cut( look, jewel(), 0.018 ) ), 'main jewel': piece( cut( look, jewel( 26 ), 0.016 ) ), 'monster niche': one( monsterNiche ), 'rail jewel': one( railJewel ) },
 	} );
 
