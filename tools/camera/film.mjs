@@ -16,7 +16,9 @@
 //                        from where the scene before left it
 //   --scenes <file>      scenes from a file, one a line, the same way (lines that begin with # are left out)
 //   --only <a,b>         the scenes of these names alone
-//   --fps <n>            the clip's frames a second, a divisor of 60; default 30 (the page steps 60)
+//   --fps <n>            the clip's frames a second; default 30
+//   --step <n>           the page's frames a second, a multiple of the clip's; default 60, or the clip's own
+//                        where 60 is no multiple of it (24, a film's)
 //   --tiles <n>          pictures on a scene's sheet, spread over its time, its last frame among them; default 12
 //   --size <W>x<H>       default 960x540
 //   --quality <tier>     default high
@@ -40,7 +42,7 @@ import { reviewUrl } from '../kit/page-query.mjs';
 import PROJECT from '../project.mjs';
 
 const args = process.argv.slice( 2 ), places = [], scenes = [];
-const options = { fps: 30, tiles: 12, size: '960x540', quality: 'high', q: '', only: '' };
+const options = { fps: 30, step: '', tiles: 12, size: '960x540', quality: 'high', q: '', only: '' };
 const usage = ( why ) => { console.error( `film: ${ why } (--help)` ); process.exit( 2 ); };
 const scene = ( text ) => {
 
@@ -59,10 +61,10 @@ for ( let i = 0; i < args.length; i ++ ) {
 	else usage( `unknown option --${ key }` );
 
 }
-const [ base, outDir ] = places, [ width, height ] = options.size.split( 'x' ).map( Number ), fps = Number( options.fps ), tiles = Number( options.tiles );
+const [ base, outDir ] = places, [ width, height ] = options.size.split( 'x' ).map( Number ), fps = Number( options.fps ), rate = Number( options.step || ( 60 % fps === 0 ? 60 : fps ) ), tiles = Number( options.tiles );
 const wanted = options.only ? scenes.filter( ( s ) => options.only.split( ',' ).includes( s.name ) ) : scenes;
 if ( places.length !== 2 || ! wanted.length ) usage( 'an address, a folder and at least one scene' );
-if ( ! ( width > 0 && height > 0 ) || ! ( 60 % fps === 0 ) || ! ( tiles > 0 ) ) usage( 'a bad --size, --fps or --tiles' );
+if ( ! ( width > 0 && height > 0 ) || ! ( fps > 0 && rate % fps === 0 ) || ! ( tiles > 0 ) ) usage( 'a bad --size, --fps, --step or --tiles' );
 
 const url = `${ base }?debug&paused&testMode=0&t=0&aa=taa&quality=${ options.quality }${ options.q ? `&${ options.q }` : '' }`;
 const errors = [];
@@ -79,17 +81,17 @@ try {
 	await page.exposeFunction( '__film', async ( i ) => writeFileSync( path.join( folder, `${ String( i ).padStart( 5, '0' ) }.png` ), await capturer.capture( null ) ) );
 	for ( const { name, seconds, code } of wanted ) {
 
-		const every = 60 / fps, frames = Math.max( Math.round( seconds * fps ), 1 ), begun = Date.now();
+		const every = rate / fps, frames = Math.max( Math.round( seconds * fps ), 1 ), begun = Date.now();
 		folder = mkdtempSync( path.join( outDir, `.${ name }-` ) );
-		await page.evaluate( async ( { code, frames, every, handle } ) => {
+		await page.evaluate( async ( { code, frames, every, rate, handle } ) => {
 
 			const s = window[ handle ], each = new Function( 'p', code )( s.cameraPage );
 			await s.loop.step( {
-				frames: frames * every, dt: 1 / 60, clock: 'running', camera: ( k ) => each?.( k / 60 ), pace: window.__frameRoom,
+				frames: frames * every, dt: 1 / rate, clock: 'running', camera: ( k ) => each?.( k / rate ), pace: window.__frameRoom,
 				onFrame: async ( k ) => { if ( k % every === 0 ) await window.__film( k / every ); },
 			} );
 
-		}, { code, frames, every, handle: PROJECT.page.handle } );
+		}, { code, frames, every, rate, handle: PROJECT.page.handle } );
 		const out = path.join( outDir, name ), from = [ '-y', '-loglevel', 'error', '-framerate', String( fps ), '-i', path.join( folder, '%05d.png' ) ];
 		if ( frames > 1 ) execFileSync( 'ffmpeg', [ ...from, '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${ out }.mp4` ] );
 		const n = Math.min( tiles, frames ), across = n > 9 ? 4 : n > 4 ? 3 : n > 1 ? 2 : 1, step = Math.max( Math.floor( frames / n ), 1 );

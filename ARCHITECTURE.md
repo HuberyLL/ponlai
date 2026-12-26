@@ -59,9 +59,11 @@ beside the render pipeline.
   above on a group, over someone's shoulder, through their eyes, across a talk, a film's move. A view
   is data (a shot: what is looked at, what the picture of it is, what the hand may change, how it
   moves), and one code shows them all, passes from one to the next and keeps the camera out of what is
-  solid. It asks the world one thing, how far the nearest solid is. It is plain TypeScript without
-  three.js, and it and the render pipeline do not import each other. Only its page (`cameras.html`)
-  uses it yet; the game still has the island's camera.
+  solid. A list of shots over a scene (a reel) cuts a film of it. A land is filmed from a sentence, in
+  cuts or in one take: `land/` finds what the land has to show and the best way to show it from its
+  heights alone. For all else the system asks the world one thing, how far the nearest solid is. It
+  is plain TypeScript without three.js, and it and the render pipeline do not import each other. Only
+  its page (`cameras.html`) uses it yet; the game still has the island's camera.
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land

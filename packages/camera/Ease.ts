@@ -63,6 +63,14 @@ export class Follower {
 
 }
 
+/** From 0 to 1 while `s` does, starting and ending at rest. */
+export function smooth( s: number ): number {
+
+	const c = Math.min( Math.max( s, 0 ), 1 );
+	return c * c * ( 3 - 2 * c );
+
+}
+
 /** A difference of `x` that moved at `v`, after `t` of the `time` seconds it is let go in. */
 export function letGo( x: number, v: number, t: number, time: number ): number {
 

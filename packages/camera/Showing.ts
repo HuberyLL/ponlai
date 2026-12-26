@@ -9,10 +9,11 @@
 //   up again looks as the player left it, and `home` drops their part.
 // - Off the subject ( `ground` ), the view looks at a place over the ground, as high over it as the shot
 //   looks at its subject.
+// - A camera that stands ( `Shot.stands` ) has its place from the picture of a mark that does not move.
 import { Follower, letGo } from './Ease.ts';
-import { copyFraming, faceBoth, framing, frameOf, depthOf, poseOf, type Framing } from './Framing.ts';
+import { copyFraming, faceBoth, flown, framing, frameOf, depthOf, poseOf, turnTo, type Framing, type Pose } from './Framing.ts';
 import type { HandStep } from './Hand.ts';
-import { keyed, nearness, valueAt, type Along, type Shot } from './Shot.ts';
+import { keyed, nearness, valueAt, type Along, type Key, type Shot } from './Shot.ts';
 import { GROUND, floorAt, type World } from './Sight.ts';
 import type { Subject, SubjectPose } from './Subject.ts';
 import { RAD, clamp, set, vec, wrap, type Vec3 } from './Vec.ts';
@@ -28,6 +29,9 @@ const PLACED = 80;
 const LEAD = 5;
 // a change of size is blended on the log of the size and this (m), so it can end in someone's eyes
 const SMALL = 0.4;
+
+// how softly the room before a face changes sides (s)
+const ROOM = 0.8;
 
 const smallLog = ( span: number ) => Math.log( span + SMALL );
 
@@ -69,9 +73,14 @@ export class Showing {
 	private readonly besideY = new Follower();
 	private readonly besideZ = new Follower();
 	private readonly facing = new Follower();
+	// how far the subject faces to the right of the frame (the sine), and the mark a standing camera was set up for
+	private readonly side = new Follower();
+	private mark: Vec3 | null = null;
 	private readonly last = vec();
 	private left: Leftover | null = null;
 	private readonly world: World;
+	private readonly camera: Pose = { position: vec(), quaternion: { x: 0, y: 0, z: 0, w: 1 } };
+	private sided = false;
 
 	constructor( world: World, shot: Shot, subjects: readonly Subject[], { priority = 0, seconds = Infinity }: { priority?: number; seconds?: number } = {} ) {
 
@@ -98,6 +107,7 @@ export class Showing {
 	resume(): void {
 
 		this.fresh = 2;
+		this.mark = null;
 		this.left = null;
 
 	}
@@ -135,7 +145,17 @@ export class Showing {
 
 		const { shot, picture: f } = this, { hand: may } = shot;
 		this.age += dt;
-		const subject = this.subjects[ shot.of ?? 0 ](), age = this.age;
+		if ( shot.way ) {
+
+			flown( f, shot.way.at( this.age ) );
+			set( this.aim, f.anchor.x, f.anchor.y, f.anchor.z );
+			this.blend( dt );
+			return f;
+
+		}
+		const { stands } = shot, subject = this.subjects[ shot.of ?? 0 ]();
+		// (whom the camera is set up for)
+		const stood = stands ? this.subjects[ stands.of ?? shot.of ?? 0 ]() : subject;
 
 		if ( may?.turn === 'behind' && ! this.aimed ) this.turned = subject.facing + Math.PI - ( shot.yaw ?? 0 ) * RAD;
 		this.aimed = true;
@@ -146,7 +166,7 @@ export class Showing {
 			if ( may?.zoom && hand.zoom !== 0 ) this.size = clamp( this.size * Math.exp( hand.zoom ), may.zoom[ 0 ], may.zoom[ 1 ] );
 
 		}
-		const near = nearness( shot, this.size ), number = ( name: 'pitch' | 'x' | 'y' | 'fov' ): number => keyed( shot.keys, name, age, valueAt( shot[ name ] as Along | undefined, near ) );
+		const near = nearness( shot, this.size ), number = ( name: 'pitch' | 'x' | 'y' | 'fov' ): number => this.key( name, valueAt( shot[ name ] as Along | undefined, near ) );
 		if ( may?.tilt ) {
 
 			// (going out gives back what the farther view does not allow)
@@ -156,7 +176,7 @@ export class Showing {
 		}
 
 		// where it looks: the subject, or the ground the hand took it to
-		const over = shot.point * ( subject.height || PERSON ), ahead = shot.ahead ?? 0;
+		const { over } = this, ahead = shot.ahead ?? 0;
 		if ( hand && may?.pan && ( hand.pan.x !== 0 || hand.pan.y !== 0 ) ) {
 
 			const reach = this.spanOf( subject, aspect ) + LEAD, s = Math.sin( f.yaw ), c = Math.cos( f.yaw );
@@ -170,20 +190,46 @@ export class Showing {
 			set( aim, ground.x, ground.y + over, ground.z );
 
 		} else set( aim, subject.x + Math.sin( subject.facing ) * ahead, subject.y + over, subject.z + Math.cos( subject.facing ) * ahead );
-		this.follow( dt, subject, ground !== null );
+		this.follow( dt, subject, stood, ground !== null );
 
 		// the shot's numbers
-		set( f.anchor, this.x.at, this.y.at, this.z.at );
+		if ( stands ) {
+
+			const high = this.key( 'point', shot.point ) * ( stood.height || PERSON );
+			this.mark ??= { x: stood.x + Math.sin( stood.facing ) * ahead, y: stood.y, z: stood.z + Math.cos( stood.facing ) * ahead };
+			set( f.anchor, this.mark.x, this.mark.y + high, this.mark.z );
+
+		} else set( f.anchor, this.x.at, this.y.at, this.z.at );
 		f.fov = number( 'fov' ) * RAD;
 		f.x = number( 'x' );
 		f.y = number( 'y' );
-		f.roll = keyed( shot.keys, 'roll', age, shot.roll ?? 0 ) * RAD;
+		f.roll = this.key( 'roll', shot.roll ?? 0 ) * RAD;
 		f.pitch = number( 'pitch' ) * RAD + this.tilted;
-		f.yaw = keyed( shot.keys, 'yaw', age, shot.yaw ?? 0 ) * RAD + this.turned + ( shot.from === 'facing' ? this.facing.at + Math.PI : 0 );
-		f.span = this.spanOf( subject, aspect );
+		f.yaw = this.key( 'yaw', shot.yaw ?? 0 ) * RAD + this.turned + ( shot.from === 'facing' ? this.facing.at + Math.PI : 0 );
+		f.span = this.spanOf( stood, aspect );
+		if ( shot.room ) {
+
+			const right = Math.sin( subject.facing - f.yaw );
+			if ( this.sided ) this.side.step( right, ROOM, dt ); else this.side.start( right );
+			this.sided = true;
+			f.x -= shot.room * this.side.at;
+
+		}
 		if ( shot.beside ) faceBoth( f, this.besidePoint, shot.beside.x, shot.beside.y, aspect, ( shot.beside.pitch ?? [ - 30, 40 ] ).map( ( a ) => a * RAD ) as [ number, number ] );
+		if ( stands ) {
+
+			const { position } = poseOf( f, aspect, this.camera );
+			// (the point the sight starts from is then what the picture is built on)
+			if ( stands.turns ) {
+
+				set( f.anchor, this.x.at, this.y.at, this.z.at );
+				turnTo( f, position, aspect );
+
+			} else set( aim, f.anchor.x, f.anchor.y, f.anchor.z );
+
+		}
 		f.focus = this.sharp( aspect );
-		f.opening = keyed( shot.keys, 'opening', age, shot.opening ?? 0 );
+		f.opening = this.key( 'opening', shot.opening ?? 0 );
 
 		this.blend( dt );
 		return f;
@@ -200,18 +246,20 @@ export class Showing {
 	}
 
 	/** How high over the ground it looks (m). */
-	get over(): number { return this.shot.point * ( this.subjects[ this.shot.of ?? 0 ]().height || PERSON ); }
+	get over(): number { return this.key( 'point', this.shot.point ) * ( this.subjects[ this.shot.of ?? 0 ]().height || PERSON ); }
+
+	private key( name: Exclude<keyof Key, 'at'>, none: number ): number { return keyed( this.shot.keys, name, this.age, none, this.shot.steady ); }
 
 	private get besidePoint(): Vec3 { return { x: this.besideX.at, y: this.besideY.at, z: this.besideZ.at }; }
 
 	private spanOf( subject: Readonly<SubjectPose>, aspect: number ): number {
 
-		const { shot } = this, size = keyed( shot.keys, 'size', this.age, this.size );
+		const { shot } = this, size = this.key( 'size', this.size );
 		return shot.unit === 'metres' ? size : size * Math.max( subject.height || PERSON, ( subject.width ?? 0 ) / aspect );
 
 	}
 
-	private follow( dt: number, subject: Readonly<SubjectPose>, held: boolean ): void {
+	private follow( dt: number, subject: Readonly<SubjectPose>, stood: Readonly<SubjectPose>, held: boolean ): void {
 
 		const { shot, aim, last } = this, { along: time = 0.25, rise = 0.35, turn } = shot.follow ?? {}, second = shot.beside ? this.subjects[ shot.beside.of ]() : null;
 		const secondUp = second ? second.y + shot.beside!.point * second.height : 0;
@@ -231,7 +279,7 @@ export class Showing {
 				this.besideZ.start( second.z, pace( second.z, this.besideZ.at ) );
 
 			}
-			if ( this.fresh === 2 ) this.facing.start( subject.facing );
+			if ( this.fresh === 2 ) this.facing.start( stood.facing );
 			this.fresh --;
 
 		} else {
@@ -258,10 +306,12 @@ export class Showing {
 	// the far distance.
 	private sharp( aspect: number ): number {
 
-		const { shot, picture: f } = this, share = keyed( shot.keys, 'focus', this.age, shot.focus ?? 0 ), first = depthOf( f );
+		const { shot, picture: f } = this, share = this.key( 'focus', shot.focus ?? 0 ), eye = poseOf( f, aspect, this.camera ).position;
+		// (someone who walks through the picture of a camera that stands is kept sharp)
+		const first = shot.stands && ! shot.stands.turns ? Math.max( frameOf( { x: this.x.at, y: this.y.at, z: this.z.at }, f, eye, aspect ).depth, 0.2 ) : depthOf( f );
 		if ( first < 0.2 ) return 0;
 		if ( share === 0 || ! shot.beside ) return 1 / first;
-		const second = frameOf( this.besidePoint, f, poseOf( f, aspect, { position: vec(), quaternion: { x: 0, y: 0, z: 0, w: 1 } } ).position, aspect ).depth;
+		const second = frameOf( this.besidePoint, f, eye, aspect ).depth;
 		return ( 1 - share ) / first + share / Math.max( second, 0.2 );
 
 	}

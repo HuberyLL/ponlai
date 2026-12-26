@@ -8,18 +8,20 @@
 //   2. it works out its picture, with the subject where it now is and the hand's part (Showing.ts);
 //   3. where another showing has come on, the difference between the two pictures is let go over the
 //      shot's `arrive` seconds, or at once: where it asks for a cut, and where something solid stands
-//      between the two, so no view ever slides through a wall;
+//      between the two, so no view ever slides through a wall. A whip changes pictures in the middle of
+//      its blur;
 //   4. the camera gives way to what is solid (Sight.ts): it looks from higher up, or comes closer along
 //      the line to its subject, which stays where it was in the frame. This comes last, so nothing the
 //      shots, the hand or a change do can put the camera into a wall;
-//   5. the unrest of a hand-held camera and of blows (Sway.ts), which only turns it.
+//   5. what only turns it where it stands: the throw of a whip, and the unrest of a hand-held camera and of
+//      blows (Sway.ts).
 //
 // Giving way looks ahead: the picture is worked out for the next half second as it now moves, and the
 // camera starts early enough to be out of the way at an even pace. What it has no warning of it obeys at
 // once. Going back out is slow, so a row of posts does not pump the view.
 //
 // The time it is stepped by is the display's, not the scene's: a view turns while the game is paused.
-import { Follower } from './Ease.ts';
+import { Follower, smooth } from './Ease.ts';
 import { copyFraming, depthOf, frameOf, framing, poseOf, rayOf, type Framing, type Pose } from './Framing.ts';
 import type { Hand, HandStep, Spot } from './Hand.ts';
 import type { Shot } from './Shot.ts';
@@ -27,7 +29,7 @@ import { BUILT, GROUND, LEAVES, THIN, drawBack, meet, sweep, type World } from '
 import { Showing, paceOf, sameFraming } from './Showing.ts';
 import type { Subject } from './Subject.ts';
 import { Sway } from './Sway.ts';
-import { RAD, apart, between, clamp, vec, type Quat, type Vec3 } from './Vec.ts';
+import { RAD, apart, between, clamp, vec, wrap, type Quat, type Vec3 } from './Vec.ts';
 
 /** The camera for a frame. */
 export interface View {
@@ -41,6 +43,9 @@ export interface View {
 	opening: number;
 	/** the picture has nothing to do with the last frame's: histories start over */
 	cut: boolean;
+	/** which way it looked a frame ago, from where it now stands, while it is thrown round: what its motion
+	 * blur is made of, across the change of pictures too; else null, and the last frame says it */
+	was: Quat | null;
 	/** the point it looks at, and which kinds of solids it sees through on the way there */
 	anchor: Vec3;
 	through: number;
@@ -67,6 +72,8 @@ const STEEPEST = 82, STEPS = 7;
 // radian of its ray
 const HORIZON_PACE = 4;
 const LASTING = GROUND | BUILT | LEAVES;
+// a whip goes at least this far round (radians)
+const THROW = 1.2;
 
 const through = ( showing: Showing ): number => showing.shot.blocked?.through ?? 0;
 
@@ -74,14 +81,17 @@ export class CameraSystem {
 
 	/** the frame's width over its height */
 	aspect = 16 / 9;
-	readonly view: View = { position: vec(), quaternion: { x: 0, y: 0, z: 0, w: 1 }, fov: 40, focus: null, opening: 0, cut: true, anchor: vec(), through: 0, yaw: 0 };
+	readonly view: View = { position: vec(), quaternion: { x: 0, y: 0, z: 0, w: 1 }, fov: 40, focus: null, opening: 0, cut: true, was: null, anchor: vec(), through: 0, yaw: 0 };
 
 	private readonly world: World;
 	private readonly hand: Hand | null;
 	private readonly showings: Showing[] = [];
 	private current: Showing | null = null;
 	// the showing that comes on, and both pictures as they were a frame ago
-	private next: { showing: Showing; was: Framing | null; from: Framing | null } | null = null;
+	private next: { showing: Showing; was: Framing | null; from: Framing | null; thrown?: boolean } | null = null;
+	// the throw of a whip: how far round it goes (radians), how long it has gone, and whether the picture is
+	// still the one it leaves
+	private thrown: { yaw: number; pitch: number; at: number; time: number; out: boolean } | null = null;
 	private readonly sway = new Sway();
 	// how much of its way out the camera has, how much higher it looks from, and how the picture moves
 	private readonly out = new Follower();
@@ -148,6 +158,13 @@ export class CameraSystem {
 		const hand = this.hand?.take( dt ) ?? null, { view } = this;
 		view.cut = this.cutting;
 		this.cutting = false;
+		const { thrown } = this;
+		if ( thrown ) {
+
+			thrown.at += dt;
+			if ( thrown.at >= thrown.time && ! thrown.out ) this.thrown = null;
+
+		}
 		this.choose();
 		const on = this.current;
 		if ( ! on ) return view;
@@ -174,12 +191,15 @@ export class CameraSystem {
 		const top = showings.reduce<Showing | null>( ( best, s ) => ! best || s.priority >= best.priority ? s : best, null );
 		if ( ! top || top === ( this.next?.showing ?? this.current ) ) return;
 		if ( top.age > 0 ) top.resume(); else if ( this.current ) top.takeHand( this.current );
+		// (a throw that is called off comes back)
+		if ( this.next?.thrown ) this.thrown = { ...this.turnedBy( this.thrown!.at, - 1 ), at: 0, time: 0.5, out: false };
 		this.next = null;
 		if ( top === this.current ) return;
 		if ( this.current && top.shot.arrive !== 'cut' ) this.next = { showing: top, was: null, from: null };
 		else {
 
 			this.current = top;
+			this.thrown = null;
 			this.view.cut = true;
 
 		}
@@ -203,6 +223,7 @@ export class CameraSystem {
 
 		}
 		const arrive = next.showing.shot.arrive, there = next.showing;
+		if ( typeof arrive === 'object' ) return this.whip( next, f, g, arrive.whip );
 		this.lingering = ( this.lingering | through( on ) ) & ~ through( there );
 		this.current = there;
 		this.next = null;
@@ -215,6 +236,38 @@ export class CameraSystem {
 		const a = paceOf( next.from, f, dt ), b = paceOf( next.was, g, dt );
 		there.letGoOf( f, a.map( ( v, i ) => v - b[ i ] ), typeof arrive === 'number' ? arrive : 0.8 );
 		return there.step( 0, null, aspect );
+
+	}
+
+	// The first half of a whip is the view before, thrown round on the spot; the second is the new one coming
+	// out of the same throw: at the change both look the same way.
+	private whip( next: NonNullable<CameraSystem[ 'next' ]>, f: Framing, g: Framing, time: number ): Framing {
+
+		const { thrown } = this;
+		if ( ! next.thrown ) {
+
+			// (one that is not over yet ends first)
+			if ( thrown ) return f;
+			const way = wrap( g.yaw - f.yaw );
+			this.thrown = { yaw: Math.sign( way || 1 ) * Math.max( Math.abs( way ), THROW ), pitch: g.pitch - f.pitch, at: 0, time, out: true };
+			next.thrown = true;
+			return f;
+
+		}
+		if ( thrown!.at < time / 2 ) return f;
+		thrown!.out = false;
+		this.current = next.showing;
+		this.next = null;
+		this.view.cut = true;
+		return g;
+
+	}
+
+	// How far the throw has the camera turned after `at` seconds, times `k`.
+	private turnedBy( at: number, k = 1 ): { yaw: number; pitch: number } {
+
+		const { thrown } = this, share = thrown ? k * ( smooth( Math.max( at, 0 ) / thrown.time ) - ( thrown.out ? 0 : 1 ) ) : 0;
+		return { yaw: share * ( thrown?.yaw ?? 0 ), pitch: share * ( thrown?.pitch ?? 0 ) };
 
 	}
 
@@ -275,7 +328,8 @@ export class CameraSystem {
 	// ---- what stands in the way
 
 	// what the camera gives way to
-	private solids( now: Showing ): number { return LASTING & ~ through( now ) & ~ ( this.grace === 0 ? this.lingering : 0 ); }
+	// (a way that was worked out before is clear of all of it)
+	private solids( now: Showing ): number { return now.shot.way ? 0 : LASTING & ~ through( now ) & ~ ( this.grace === 0 ? this.lingering : 0 ); }
 
 	private readonly pose: Pose = { position: vec(), quaternion: { x: 0, y: 0, z: 0, w: 1 } };
 	private readonly ahead = framing();
@@ -412,18 +466,22 @@ export class CameraSystem {
 	private lay( now: Showing, f: Readonly<Framing>, dt: number ): void {
 
 		const { view, out, raised, aspect } = this, { position, quaternion } = this.stand( f, out.at, raised.at );
+		const pace = dt <= 0 || view.cut ? 0 : apart( view.position, position ) / dt;
 		Object.assign( view.position, position );
-		const [ yaw, pitch, roll ] = this.sway.step( dt, now.shot.sway ?? 0, f.fov );
-		if ( yaw !== 0 || pitch !== 0 || roll !== 0 ) {
+		const unrest = this.sway.step( dt, now.shot.sway ?? 0, f.fov, pace ), { thrown } = this;
+		// (it turns where it stands)
+		const turned = ( { yaw, pitch }: { yaw: number; pitch: number } ): Quat => {
 
 			const p = copyFraming( this.ahead, f );
-			p.yaw += yaw;
-			p.pitch += raised.at + pitch;
-			p.roll += roll;
-			poseOf( p, aspect, this.pose );
+			p.yaw += yaw + unrest[ 0 ];
+			p.pitch = clamp( p.pitch + raised.at + pitch + unrest[ 1 ], - 89 * RAD, 89 * RAD );
+			p.roll += unrest[ 2 ];
+			return poseOf( p, aspect, this.pose ).quaternion;
 
-		}
-		Object.assign( view.quaternion, quaternion );
+		};
+		const turn = this.turnedBy( thrown?.at ?? 0 );
+		view.was = thrown && dt > 0 ? { ...turned( this.turnedBy( thrown.at - dt ) ) } : null;
+		Object.assign( view.quaternion, thrown || unrest.some( ( v ) => v !== 0 ) ? turned( turn ) : quaternion );
 		view.fov = f.fov / RAD;
 		const near = depthOf( f );
 		// (closer to the subject, all of the picture's depths come closer by as much)
@@ -431,7 +489,7 @@ export class CameraSystem {
 		view.opening = f.opening;
 		Object.assign( view.anchor, f.anchor );
 		view.through = through( now ) | this.lingering | THIN;
-		view.yaw = f.yaw;
+		view.yaw = f.yaw + turn.yaw;
 
 	}
 
