@@ -37,6 +37,8 @@ export interface Mineral {
 	finish?: { shine: number; grain: number; metal?: boolean };
 	/** so thin that light comes through it, paper, shell, horn: what colour that gets on its way, and how much of the light goes through */
 	through?: { colour: Rgb; share: number };
+	/** it shines by itself, in the colour that stands in its mesh: how many times as bright as that colour would be under white light of strength one. Whoever draws it puts lamps where it lights what is round it */
+	glows?: number;
 	weathering: {
 		/** the dirt of years: its colour, and how much of the part's own it hides on the oldest out in the open and in the hollows */
 		grime: { colour: Rgb; open: number; low: number };

@@ -42,6 +42,7 @@ import { EUROPE_WALLS, EUROPE_WALL_SAMPLES } from './europe/Walls.ts';
 import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
+import { DENSE_WORKS, DENSE_WORK_SAMPLES } from './dense/Works.ts';
 import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
 import { ANCIENT } from './ancient/Lists.ts';
@@ -188,6 +189,7 @@ export const TABLES = apart( {
 	desertWorks: { numbers: DESERT_WORKS, samples: DESERT_WORK_SAMPLES },
 	othersWorks: { numbers: OTHERS_WORKS, samples: OTHERS_WORK_SAMPLES },
 	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
+	denseWorks: { numbers: DENSE_WORKS, samples: DENSE_WORK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
 	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES },

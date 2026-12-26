@@ -10,17 +10,17 @@
 //   --list     prints every drifted key under its language
 //
 // It fails on a Chinese literal in the code outside ALLOWED (the content that is not the
-// interface's words: the islanders' names, the debug panel's placeholder lines and days), on a
-// source value that is not a non-empty string, and on another language's drift: the player chooses
-// the language in the settings menu, so every catalogue is kept complete. The drift is the keys a
-// catalogue lacks (the page would show the Chinese for them), the keys the source no longer has,
-// and the values that name other values (`{{place}}`) than the source gives; a value that leaves
-// one of the source's values unsaid is counted apart and never fails (a language may say it
-// otherwise). What the islanders read (OWN) names the same values in every language, neither more
-// nor fewer: a sentence that lost its place or its number reads as a whole one, so nobody would see
-// it. The keys that must differ are listed one by one with why (DIFFER), and one listed that does
-// not differ so fails too. A key's plural forms (`_one`, `_other`) count as the key, and may leave
-// its `count` unsaid.
+// interface's words: the islanders' names, the names on shop signs, the debug panel's placeholder
+// lines and days), on a source value that is not a non-empty string, and on another language's
+// drift: the player chooses the language in the settings menu, so every catalogue is kept complete.
+// The drift is the keys a catalogue lacks (the page would show the Chinese for them), the keys the
+// source no longer has, and the values that name other values (`{{place}}`) than the source gives;
+// a value that leaves one of the source's values unsaid is counted apart and never fails (a
+// language may say it otherwise). What the islanders read (OWN) names the same values in every
+// language, neither more nor fewer: a sentence that lost its place or its number reads as a whole
+// one, so nobody would see it. The keys that must differ are listed one by one with why (DIFFER),
+// and one listed that does not differ so fails too. A key's plural forms (`_one`, `_other`) count
+// as the key, and may leave its `count` unsaid.
 //
 // Output: on stdout, the count of code files and Chinese literals, the source's count of strings,
 // a line per other language with its drift (with --list, its keys), each failure as `FAIL ...`,
@@ -42,14 +42,16 @@ const list = process.argv.includes( '--list' );
 // Chinese characters, CJK punctuation and full-width forms
 const CJK = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
 // content, not the interface's words: the islanders' names and what they call the player,
-// themselves and the island (they are the save's), and the debug panel's placeholder lines and
-// days; by file and the variable they are declared in
+// themselves and the island (they are the save's), the names on shop signs (drawn stroke by stroke,
+// the same in every language), and the debug panel's placeholder lines and days; by file and the
+// variable they are declared in
 const ALLOWED = {
 	'packages/game/sim/Sim.ts': [ 'NAMES', 'CALLED' ],
 	'packages/game/migrations.ts': [ 'FIRST_CALLED', 'FIRST_ISLAND', 'NOTED', 'STOP' ],
 	'packages/game/GameDebug.ts': [ 'REPLIES' ],
 	'packages/game/ScriptedMinds.ts': [ 'LINES', 'REPLIES', 'TO_PLAYER', 'PLANS', 'SELF' ],
 	'packages/game/ui/data/record.ts': [ 'PLACEHOLDER_NAMES', 'PLACEHOLDER_DAYS' ],
+	'packages/island/building/dense/Glyphs.ts': [ 'NAMES' ],
 };
 // the part the islanders read
 const OWN = 'islander.';
