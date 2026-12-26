@@ -119,7 +119,8 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 	};
 	return { aging, bearing: ( bearing, sort ) => ( { ...bearing, fate: fateOf( sort ) } ), settled: ( build, bearing, own, boards ) => {
 
-		if ( fallen && lost.length ) { unpropped( build, house, aging, lost, kept, openingAt ); heaped( build, bearing, own, house, aging, lost, carried ); columns?.toppled( build.structure( bearing, own + 5 ), lost ); }
+		// ( the stones of columns are too large to lie in a heap: they lie where they fell )
+		if ( fallen && lost.length ) { unpropped( build, house, aging, lost, kept, openingAt ); heaped( build, bearing, own, house, aging, columns ? lost.filter( ( { line } ) => Math.abs( Math.hypot( ...line.x ) - 1 ) < 1e-6 ) : lost, carried ); columns?.toppled( build.structure( bearing, own + 5 ), lost ); }
 		if ( mended ) boarded( build, bearing, own + 1, house, aging, gone, carried, boards );
 
 	} };

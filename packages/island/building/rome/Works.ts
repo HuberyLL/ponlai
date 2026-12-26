@@ -60,7 +60,9 @@ export function theatre( { orchestra, rows, rise, stage, wall, storeys, crown }:
 
 	const radii: number[] = [], all: Skeleton[] = [], zs = - 1.5, zw = zs - stage.deep;
 	let r = orchestra;
-	for ( const { n, tread, walk } of rows ) { for ( let k = 0; k < n; k ++ ) { radii.push( r ); r += tread; } r += walk; }
+	const half = ( q: number ): Corner[] => Array.from( { length: 41 }, ( _, k ): Corner => { const a = Math.PI * k / 40; return [ - q * Math.cos( a ), q * Math.sin( a ) ]; } );
+	// ( a walk between two blocks of seats is as high as the last of them )
+	for ( const { n, tread, walk } of rows ) { for ( let k = 0; k < n; k ++ ) { radii.push( r ); r += tread; } all.push( bones( { floors: [ { as: 'floor', of: 'round floor', corners: [ ...half( r - 0.6 ).reverse(), ...half( r + walk ) ], holes: [], top: radii.length * rise - 0.01, thick: 0.25, way: [ 1, 0, 0 ] } ] } ) ); r += walk; }
 	const high = radii.length * rise;
 	all.push( seats( [ 0, 0 ], radii, rise ), bones( { floors: [ { as: 'floor', of: 'marble floor', corners: Array.from( { length: 25 }, ( _, k ): Corner => { const a = Math.PI * k / 24; return [ - orchestra * Math.cos( a ), orchestra * Math.sin( a ) ]; } ), holes: [], top: 0.02, thick: 0.2, way: [ 1, 0, 0 ] } ] } ) );
 	// ---- the cut ends of the seats, that climb with them, and the wall outside
@@ -71,7 +73,7 @@ export function theatre( { orchestra, rows, rise, stage, wall, storeys, crown }:
 	all.push( bones( { walls: [ walledAs( { from: [ - stage.wide / 2, 0, zs - 0.4 ], to: [ stage.wide / 2, 0, zs - 0.4 ], thick: 0.8, head: head( stage.high ), holes: evenly( 9, stage.wide, 4 ).map( ( at, k ): Hole => ( { at, wide: k % 2 ? 1.4 : 1.9, foot: 0.2, head: k % 2 ? 0.55 : 0.95, ...k % 2 ? { rise: 0.35, arch: 'arc' as const } : { rests: 0.1 }, ring: 0.12 } ) ) }, 'podium' ) ], floors: [ { as: 'floor', of: 'boards', corners: [ [ - stage.wide / 2, zs - 0.4 ], [ stage.wide / 2, zs - 0.4 ], [ stage.wide / 2, zw ], [ - stage.wide / 2, zw ] ], holes: [], top: stage.high, thick: 0.3, way: [ 0, 0, 1 ] } ] } ) );
 	// ---- the wall behind it: three doors in deep niches, storeys of columns, the high one in the middle for a figure
 	const w = stage.wide, doors = [ - 0.3 * w, 0, 0.3 * w ], whole: Wall = walledAs( { from: [ - wall.wide / 2, 0, zw - 2.2 - wall.thick / 2 ], to: [ wall.wide / 2, 0, zw - 2.2 - wall.thick / 2 ], thick: wall.thick, head: head( wall.high ), holes: [ ...doors.map( ( x, k ): Hole => ( { at: wall.wide / 2 + x, wide: k === 1 ? 3.6 : 2.6, foot: 0, head: stage.high + ( k === 1 ? 5.4 : 4 ), ring: 0.9, rests: 0.5 } ) ), { at: wall.wide / 2, wide: 3.4, foot: stage.high + 12.6, head: stage.high + 16.6, rise: 1.7, ring: 0.6, arch: 'arc' } ] }, 'stage wall' );
-	all.push( bones( { walls: [ whole ] } ) );
+	all.push( bones( { walls: [ whole, walledAs( { from: [ - 2.2, stage.high + 12.2, zw - 2.2 - wall.thick + 0.3 ], to: [ 2.2, stage.high + 12.2, zw - 2.2 - wall.thick + 0.3 ], thick: 0.55, head: head( 7 ) }, 'stage wall' ) ] } ) );
 	let y = stage.high;
 	for ( const { order, high: h, pedestal } of storeys ) {
 
@@ -188,12 +190,14 @@ export function townGate( { tower, between, court, storeys, order, bay, ways, op
 	storeys.forEach( ( high, k ) => {
 
 		const high0 = k < storeys.length - 1, out = - 0.12 * k, r = R + out;
-		/** a tower's own outline, all but its back: up the far side, round the front, back on the near one */
-		const shell = ( x: number, near: number ): Stretch[] => [ flat( [ x - r, zb ], [ x - r, zf ], 1, foot ), roundRun( [ x, zf ], r, { thick: 1, head: [ [ 0, 1 ], [ 99999, 1 ] ] }, { foot, from: Math.PI, turn: - Math.PI } ), flat( [ x + r, zf ], [ x + r, near ], 1, foot ) ];
+		/** a tower's own outline, all but its back: up the far side, round the front, a straight piece to each bay so that its arch is one, back on the near one */
+		const m = Math.max( 4, Math.round( Math.PI * r / bay ) ), shell = ( x: number, near: number ): Stretch[] => { const line: Corner[] = [ [ x - r, zb ], ...Array.from( { length: m + 1 }, ( _, q ): Corner => [ x - r * Math.cos( Math.PI * q / m ), zf + r * Math.sin( Math.PI * q / m ) ] ), [ x + r, near ] ]; return line.slice( 1 ).map( ( q, i ) => flat( line[ i ], q, 1, foot ) ); };
+		/** what lies on the columns runs round in one curve */
+		const d = columnFor( order, high ), beam = ( x: number, y: number ): Skeleton => { const half = 2 * order.face * d, level: Stretch[ 'head' ] = [ [ 0, 1 ], [ 99999, 1 ] ]; return bones( entablature( order, [ flat( [ x - r, zb ], [ x - r, zf ], half, y ), roundRun( [ x, zf ], r, { thick: half, head: level }, { foot: y, from: Math.PI, turn: - Math.PI } ), flat( [ x + r, zf ], [ x + r, zb ], half, y ) ], d ) ); };
 		const plan = { order, high, foot, bay, thick, sunk: 0.45, of: 'gate', opens: k ? { wide: opens.wide, high: opens.high, foot: opens.foot, ring: 0.5 } : undefined };
-		for ( const e of [ - 1, 1 ] ) all.push( fronted( shell( e * X, zb ), plan ) );
+		for ( const e of [ - 1, 1 ] ) all.push( fronted( shell( e * X, zb ), { ...plan, parts: [] } ), beam( e * X, foot + d * order.column ) );
 		// ---- between the towers, in front and toward the town
-		if ( high0 ) for ( const [ z, s ] of [ [ - 2.4, 1 ], [ - 2.4 - court, - 1 ] ] ) { const one = fronted( [ flat( [ - s * between / 2, z ], [ s * between / 2, z ], 1, foot ) ], { ...plan, opens: k ? plan.opens : undefined, ends: [ false, false ] } ); if ( ! k ) one.walls = one.walls.map( ( w ) => ( { ...w, holes: [ - 1, 1 ].map( ( e ): Hole => ( { at: longOf( w ) / 2 + e * ways.apart / 2, wide: ways.wide, foot: 0, head: ways.high - ways.wide / 2, rise: ways.wide / 2, ring: 0.8, arch: 'arc' } ) ) } ) ); all.push( one ); }
+		if ( high0 ) for ( const [ z, s ] of [ [ - 2.4, 1 ], [ - 2.4 - court, - 1 ] ] ) { const one = fronted( [ flat( [ - s * between / 2, z ], [ s * between / 2, z ], 1, foot ) ], { ...plan, bay: k ? bay : between / 2, opens: k ? plan.opens : undefined, ends: [ false, false ] } ); if ( ! k ) one.walls = one.walls.map( ( w ) => ( { ...w, holes: [ - 1, 1 ].map( ( e ): Hole => ( { at: longOf( w ) / 2 + e * ways.apart / 2, wide: ways.wide, foot: 0, head: ways.high - ways.wide / 2, rise: ways.wide / 2, ring: 0.8, arch: 'arc' } ) ) } ) ); all.push( one ); }
 		// ---- the backs of the towers, floors
 		for ( const e of [ - 1, 1 ] ) all.push( fronted( [ flat( [ e * X + r, zb ], [ e * X - r, zb ], 1, foot ) ], { ...plan, ends: [ false, true ] } ), bones( { floors: [ { as: 'floor', of: 'gallery', corners: [ [ e * X - r + 0.5, zf ], ...Array.from( { length: 11 }, ( _, q ): Corner => { const a = Math.PI * ( q + 1 ) / 12; return [ e * X - ( r - 0.5 ) * Math.cos( a ), zf + ( r - 0.5 ) * Math.sin( a ) ]; } ), [ e * X + r - 0.5, zf ], [ e * X + r - 0.5, zb + 0.5 ], [ e * X - r + 0.5, zb + 0.5 ] ], holes: [], top: foot + high, thick: 0.4, way: [ 1, 0, 0 ] } ] } ) );
 		foot += high;

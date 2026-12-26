@@ -44,13 +44,13 @@ const BOARDED = ( EUROPE_LISTS.weald.floors as Record<string, FloorKit> ).other,
 const SAND = cast( { ...brickwork, surface: 'earth', skin: { ...brickwork.skin, beds: [ [ 0.5, 0.41, 0.28 ], [ 0.46, 0.37, 0.25 ], [ 0.54, 0.45, 0.32 ] ] } } );
 
 /** What a list says that is built of one stone all through. `courses`: how its walls are laid. */
-const built = ( quarry: Quarry, { courses, roofed = ROME_ROOFS.clay, more = {}, plainColumns = false }: { courses?: Parameters<typeof squaredWall>[ 1 ]; roofed?: PitchedKit; more?: Partial<EuropeKit>; plainColumns?: boolean } = {} ): EuropeKit => {
+const built = ( quarry: Quarry, { courses, roofed = ROME_ROOFS.plain, more = {}, plainColumns = false }: { courses?: Parameters<typeof squaredWall>[ 1 ]; roofed?: PitchedKit; more?: Partial<EuropeKit>; plainColumns?: boolean } = {} ): EuropeKit => {
 
 	const wall = squaredWall( quarry, courses ), step = squaredWall( quarry, { name: 'step block', high: [ 0.45 ], long: 1.4, deep: 0.5, low: 0.16 } ), orders = Object.values( ORDERS ).map( ( o ) => inOrder( o, quarry.cut, { plain: plainColumns && o.shaft.flutes !== undefined } ) );
 	return {
 		walls: { other: wall, step, seat: step, 'drum step': step, kerb: step, course: squaredWall( quarry, { name: 'course block', high: [ 0.4 ], long: 1.6, deep: 0.5 } ), panel: squaredWall( quarry, { name: 'panel', high: [ 1.8 ], long: 2.6, deep: 0.2 } ), none: null }, openings: DOORS, roofs: roof( roofed ),
 		posts: { other: pedestal( quarry.cut ), figure: plain( quarry.cut ), 'doric flat': inOrder( ORDERS.doric, quarry.cut, { plain: true } ).posts.doric, ...Object.assign( {}, ...orders.map( ( o ) => o.posts ) ) }, bars: { other: oak( 0.3, 0.26 ) },
-		floors: { other: slabs( quarry ), 'marble floor': ROME_FLOORS.plates, gallery: cast( concrete ), roof: cast( concrete ), sand: SAND, boards: BOARDED, mosaic: ROME_FLOORS.field, ceiling: cast( quarry.cut ), road, balcony: cast( brickwork ) },
+		floors: { other: slabs( quarry ), 'round floor': cast( quarry.cut ), 'marble floor': ROME_FLOORS.plates, gallery: cast( concrete ), roof: cast( concrete ), sand: SAND, boards: BOARDED, mosaic: ROME_FLOORS.field, ceiling: cast( quarry.cut ), road, balcony: cast( brickwork ) },
 		vaults: { other: ROME_FLOORS.barrel, coffered: ROME_FLOORS.barrel, groin: ROME_FLOORS.groin }, bands: { other: moulding( STRING, quarry.cut ), 'podium base': moulding( FOOT, quarry.cut ), 'podium cap': moulding( HEAD, quarry.cut ), string: moulding( STRING, quarry.cut ), ...Object.assign( {}, ...orders.map( ( o ) => o.bands ) ) }, corbels: { other: console_( quarry.cut ), console: console_( quarry.cut, 0.6, 0.9 ), bracket: console_( quarry.cut, 0.8, 0.75, 0.5 ), 'stepping stone': STEPPING, roundel: { as: 'piece', of: { ...quarry.cut, form: { kind: 'joined', soft: 0.004, of: [ { form: { kind: 'turned', line: [ [ - 0.05, 0 ], [ - 0.05, 0.5 ], [ 0.03, 0.5 ], [ 0.05, 0.47 ], [ 0.05, 0.44 ], [ 0.03, 0.42 ], [ 0.012, 0.4 ], [ 0.012, 0 ] ] }, turn: [ 0, - Math.PI / 2, 0 ] } ] } } }, boss: { as: 'piece', of: { ...quarry.cut, form: { kind: 'box', size: [ 0.42, 0.4, 0.8 ] } }, variants: 3 }, ...Object.assign( {}, ...orders.map( ( o ) => o.corbels ) ) },
 		...more,
 	};
@@ -67,8 +67,8 @@ export const ROME_LISTS: Readonly<Record<string, EuropeKit>> = {
 	/** white marble gone to honey, tiles of marble too */
 	marble: built( marble, { roofed: ROME_ROOFS.marble, courses: { high: [ 0.52 ], long: 1.22 } } ),
 	/** the coarse stone of the south, full of shells */
-	shellstone: built( shellstone, { courses: { high: [ 0.6, 0.66 ], long: 1.3 } } ),
-	limestone: built( limestone, { courses: { high: [ 0.55 ], long: 1.3 } } ),
+	shellstone: built( shellstone, { roofed: ROME_ROOFS.clay, courses: { high: [ 0.6, 0.66 ], long: 1.3 } } ),
+	limestone: built( limestone, { roofed: ROME_ROOFS.clay, courses: { high: [ 0.55 ], long: 1.3 } } ),
 	travertine: built( travertine, { courses: { high: [ 0.62, 0.56, 0.66 ], long: 1.4 }, plainColumns: true } ),
 	/** the stone of a river bridge: blocks as a man is high, rough where nobody goes */
 	golden: built( golden, { courses: { high: [ 0.62, 0.7, 0.56 ], long: 1.7, open: 0.004 } } ),

@@ -86,7 +86,7 @@ export function townStreet( { long, road, walks: [ wl, wr ], kerb, crossings, le
 		for ( const one of row ) { const s = turned( flats( { ...one, shallow: true } ), [ x + e * one.deep / 2, kerb, - z - one.wide / 2 ], e ); all.push( s ); z += one.wide + 0.02; }
 
 	}
-	if ( portico ) { const { order, d, bay } = portico, m = Math.round( long / bay ), x = road / 2 + 0.3 + 0.8 * d; all.push( colonnade( order, { d, line: [ [ x, - long ], [ x, 0 ] ], bays: [ Array.from( { length: m }, () => long / m ) ], foot: kerb, parts: [ 'architrave' ] } ) ); }
+	if ( portico ) { const { order, d, bay } = portico, m = Math.round( long / bay ), x = road / 2 + 0.3 + 0.8 * d; all.push( colonnade( order, { d, line: [ [ x, - long ], [ x, 0 ] ], bays: [ Array.from( { length: m }, () => long / m ) ], foot: kerb, parts: [ 'architrave' ] } ), roofed( [ [ x, - long ], [ x, 0 ], [ xr, 0 ], [ xr, - long ] ], kerb + sizesOf( order, d ).column + sizesOf( order, d ).architrave - 0.05, { closing: { as: 'lean', over: 0.1 }, pitch: 17, eave: 0.4, rafter: 0.12, cover: 0.1 } ) ); }
 	return together( ...all );
 
 }
