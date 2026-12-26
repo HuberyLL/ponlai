@@ -51,7 +51,7 @@ export function trussed( { as, at, every = 3, ends = 0, beam = [ 0.3, 0.25 ], po
 		const both = ( f: ( D: ( d: number ) => number, e: 1 | - 1 ) => void ) => { f( ( d ) => d, 1 ); f( ( d ) => 2 * deep - d, - 1 ); };
 		// (the back of a rafter lies in the roof's bed)
 		const sunk = post[ 0 ] / 2 * steep, rafters = ( from: number, to = deep ) => both( ( D ) => put( 'principal', P( D( from ), over( from ) - sunk ), P( D( to ), over( to ) - sunk ), post, { as: 'strut' } ) );
-		const tie = ( h = 0.1 - beam[ 0 ] / 2, from = 0.08 ) => put( 'tie', P( from, h ), P( 2 * deep - from, h ), beam, { as: 'tie' } ), on = 0.1, collar = ( h: number ) => put( 'collar', P( in_( h ) + 0.06, h ), P( 2 * deep - in_( h ) - 0.06, h ), [ 0.8 * beam[ 0 ], 0.8 * beam[ 1 ] ] ), under = top - purlin;
+		const tie = ( h = 0.1 - beam[ 0 ] / 2, from = 0.08 ) => put( 'tie', P( from, h ), P( 2 * deep - from, h ), beam, { as: 'tie' } ), on = 0.1, collar = ( h: number ) => { const from = in_( h + 0.4 * beam[ 0 ] ) + 0.03; put( 'collar', P( from, h ), P( 2 * deep - from, h ), [ 0.8 * beam[ 0 ], 0.8 * beam[ 1 ] ] ); }, under = top - purlin;
 		/** a curved piece between two places of the frame, hollow toward the room */
 		const bent = ( a: readonly [ number, number ], b: readonly [ number, number ], bow = 0.16 ) => both( ( D, e ) => { const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), q: Vec = along( [ 0, ( b[ 0 ] - a[ 0 ] ) / l, 0 ], v, - e * ( b[ 1 ] - a[ 1 ] ) / l ); put( 'brace', P( D( a[ 0 ] ), a[ 1 ] ), P( D( b[ 0 ] ), b[ 1 ] ), brace, { as: 'strut', bow: bow * l, off: q } ); } );
 		if ( kind === 'king' ) {
@@ -118,11 +118,13 @@ export function trussed( { as, at, every = 3, ends = 0, beam = [ 0.3, 0.25 ], po
 				for ( const e of [ 1, - 1 ] ) { const l = Math.hypot( 1.2, 1.4 ); put( 'brace', P( D( aisle ), h - 1.6, e * 0.7 * beam[ 0 ] ), P( D( aisle ), h - 0.1, e * ( 0.7 * beam[ 0 ] + 1.2 ) ), brace, { as: 'strut', bow: 0.12 * l, off: along( [ 0, 1.2 / l, 0 ], u, - e * 1.4 / l ) } ); }
 
 			} );
-			put( 'tie', P( aisle - 0.5, h + beam[ 0 ] / 2 ), P( 2 * deep - aisle + 0.5, h + beam[ 0 ] / 2 ), beam, { as: 'tie' } );
+			// (it goes past the posts as far as the roof leaves it room)
+			{ const from = Math.max( aisle - 0.5, in_( h + beam[ 0 ] ) + 0.03 ); put( 'tie', P( from, h + beam[ 0 ] / 2 ), P( 2 * deep - from, h + beam[ 0 ] / 2 ), beam, { as: 'tie' } ); }
 			bent( [ aisle + 0.7 * beam[ 0 ], h - 1.7 ], [ Math.min( deep - 0.1, aisle + 1.7 ), h - 0.05 ] );
 			rafters( 0.12 );
 			collar( Math.min( top - 0.7, h + 0.55 * ( top - h ) ) );
-			both( ( D ) => up( 'queen post', D( aisle + 0.42 * ( deep - aisle ) ), h + beam[ 0 ], h + 0.55 * ( top - h ), [ 0.8 * post[ 0 ], 0.8 * post[ 1 ] ] ) );
+			// (up to the collar, or to the rafter where that is lower)
+			{ const d = aisle + 0.42 * ( deep - aisle ); both( ( D ) => up( 'queen post', D( d ), h + beam[ 0 ], Math.min( h + 0.55 * ( top - h ), over( d ) - 2 * sunk ), [ 0.8 * post[ 0 ], 0.8 * post[ 1 ] ] ) ); }
 
 		} else {
 

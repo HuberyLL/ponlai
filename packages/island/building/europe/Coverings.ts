@@ -7,10 +7,11 @@
 // eave. What closes the edges is told apart: a ridge and hips, boards along a gable and an eave.
 import { type Block, type Cane, type Carved, type Form, type Point, type Roof, type Side, type Structure, type Thatch, type Timber, type Vec, acrossOf, growBundle, growCane, heightOf, lapped, levelsOn, onSide, raftersOf, risesOf, strung, tipOf, upTo } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
-import { type CoatedTimber, type Plane, Y, block, carved, jog, spot, timber, way } from '../Laying.ts';
+import { type CoatedTimber, type Plane, Y, block, carved, cutBlock, jog, spot, timber, way } from '../Laying.ts';
 import { sharp } from '../Making.ts';
 import { type PitchedKit, pitched } from '../Pitched.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
+import { clipped } from './Stones.ts';
 
 /** One of the flat pieces: a tile of clay with a nib, a slab of stone, a cleft or sawn board. */
 export type Scale = { tile: Omit<Carved, 'form'>; camber: number } | { stone: Block } | { wood: Timber };
@@ -112,7 +113,7 @@ function scaled( s: Structure, side: Side, kit: Scales, off: number, lath?: Timb
 	for ( let k = 0; b < all - 0.02; k ++ ) for ( const under of k || flush ? [ false ] : [ true, false ] ) {
 
 		const [ long, broad, thick, shown ] = courses[ Math.min( courses.length - 1, Math.floor( Math.max( 0, b ) / all * courses.length ) ) ], l0 = Math.min( under ? 0.6 * long : long, all - b ), low = under ? high - thick - 0.001 : high, lean = flush ? 0 : low / Math.max( long * ( under ? 0.6 : 1 ), 0.05 ), seen = Math.min( shown, all - b ), d = inAt( Math.max( 0.001, b + seen / 2 ) ), share = side.round ? Math.max( 0.02, 1 - d / side.round ) : 1;
-		for ( const [ from, to ] of acrossOf( side, d ) ) {
+		for ( const [ part, [ from, to ] ] of acrossOf( side, d ).entries() ) {
 
 			let joints: number[];
 			if ( side.round ) { const n = Math.max( 5, Math.round( 2 * side.half * share / ( broad + gap ) ) ); joints = Array.from( { length: n + 1 }, ( _, i ) => - side.half + 2 * side.half * ( i + ( k % 2 ? 0.5 : 0 ) + ( breadths.length > 1 && i && i < n ? jog( s, 0.18 ) : 0 ) ) / n ); }
@@ -121,6 +122,15 @@ function scaled( s: Structure, side: Side, kit: Scales, off: number, lath?: Timb
 
 				const [ a0, a1 ] = [ joints[ i - 1 ], joints[ i ] ], w = ( a1 - a0 ) * share - gap, mid = ( a0 + a1 ) / 2;
 				if ( w < 0.02 ) continue;
+				if ( flush && ! side.round && 'stone' in kit.piece ) {
+
+					// (squared stones are cut to a hip, from its place at their foot to that at their head)
+					const [ low, top ] = [ b, b + l0 ].map( ( v ) => acrossOf( side, inAt( v ) )[ part ] ?? [ mid, mid ] ), l = l0 - gap, x0 = ( i > 1 ? a0 : Math.min( low[ 0 ], top[ 0 ] ) ) - mid + gap / 2, x1 = ( i < joints.length - 1 ? a1 : Math.max( low[ 1 ], top[ 1 ] ) ) - mid - gap / 2, [ m, n ] = [ 0, 1 ].map( ( e ) => ( top[ e ] - low[ e ] ) / l0 );
+					const line = clipped( clipped( [ [ x0, - l / 2 ], [ x1, - l / 2 ], [ x1, l / 2 ], [ x0, l / 2 ] ], [ - 1, m ], mid - low[ 0 ] - ( m * l0 + gap ) / 2 ), [ 1, - n ], low[ 1 ] - mid + ( n * l0 - gap ) / 2 ), wide = line.map( ( p ) => p[ 0 ] );
+					if ( line.length < 3 || Math.max( ...wide ) - Math.min( ...wide ) < 0.03 ) continue;
+					if ( line.length !== 4 || line.some( ( p ) => Math.min( Math.abs( p[ 0 ] - x0 ), Math.abs( p[ 0 ] - x1 ) ) > 0.004 ) ) { const p = planeOn( side, mid, d, bed ); s.place( cutBlock( s, `${ kit.name } cut`, kit.piece.stone, line, thick, 1 ), spot( p, 0, b + l0 / 2 - Math.max( 0.001, b + seen / 2 ), thick / 2 + jog( s, 0.0015 ) ), p.along, p.up, { older: jog( s, 0.24 ) } ); continue; }
+
+				}
 				// (near a hip its head would stand out over the other side: it is cut shorter)
 				let l = l0;
 				if ( ! side.round && ! flush ) { const edge = Math.abs( a0 ) > Math.abs( a1 ) ? a0 : a1, room = upAt( upTo( side, edge ) ) - b; if ( room < l - 0.01 ) l = Math.max( Math.min( l, seen + 0.012 ), room + 0.03 ); }

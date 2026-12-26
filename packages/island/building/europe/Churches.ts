@@ -64,9 +64,12 @@ export function abbeyChurch( { long = 16.5, wide = 9.4, high = 9.6, aisle = 5, a
 /** The walk round a cloister: arches on pairs of columns, a roof that leans on the houses about it. */
 export function cloister( { side = 16, deep = 3.4, n = 6, high = 3.5 }: { side?: number; deep?: number; n?: number; high?: number } = {} ): Skeleton {
 
+	// (the roofs of two walks meet at an inner corner: each gets longer as it goes up from the garden)
+	const roof = roofed( box( side - 1.2, deep + 0.6, [ 0, - side / 2 - deep / 2 + 0.3 ] ), high, pitched( { as: 'lean', over: 0 }, 24, 0.3 ) );
+	roof.roofs = roof.roofs.map( ( r ) => ( { ...r, sides: r.sides.map( ( s ) => ( { ...s, ends: [ { hip: - 1 }, { hip: - 1 } ] as const } ) ) } ) );
 	return together( ...Array.from( { length: 4 }, ( _, k ) => { const h = side / 2, one = together( carried( { on: box( side, 0.6, [ 0, h - 0.3 ] ), of: [ 'low', null, null, null ], thick: 0.6, storeys: [ { high: 0.6 } ] } ), arcade( [ - h, 0.6, h - 0.3 ], [ h, 0.6, h - 0.3 ], { n, spring: 1.5, head: high - 0.6, thick: 0.5, between: 0.42, post: 0.085, deep: 2, rise: 0.5, ring: 0.24, opens: 'arcade', posts: 'colonnette', ends: [ false, false ] } ) ); return moved( one, [ 0, 0, 0 ], k * Math.PI / 2 ); } ),
 		...Array.from( { length: 4 }, ( _, k ) => { const h = side / 2; return moved( carried( { on: box( 0.9, 0.9, [ - h + 0.45, h - 0.45 ] ), of: 'wall', thick: 0.3, storeys: [ { high: high - 0.6 } ] }, 0.6 ), [ 0, 0, 0 ], k * Math.PI / 2 ); } ),
-		...Array.from( { length: 4 }, ( _, k ) => { const h = side / 2, one = carried( { on: box( side + 2 * deep, 0.7, [ 0, - h - deep - 0.35 ] ), of: [ 'wall', null, null, null ], thick: 0.7, storeys: [ { high: high + 2.4 } ] } ); return moved( together( one, roofed( box( side, deep + 0.6, [ 0, - h - deep / 2 + 0.3 ] ), high, pitched( { as: 'lean', over: 0 }, 24, 0.3 ) ) ), [ 0, 0, 0 ], k * Math.PI / 2 ); } ) );
+		...Array.from( { length: 4 }, ( _, k ) => { const h = side / 2, one = carried( { on: box( side + 2 * deep, 0.7, [ 0, - h - deep - 0.35 ] ), of: [ 'wall', null, null, null ], thick: 0.7, storeys: [ { high: high + 2.4 } ] } ); return moved( together( one, roof ), [ 0, 0, 0 ], k * Math.PI / 2 ); } ) );
 
 }
 
