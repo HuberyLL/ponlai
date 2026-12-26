@@ -3,7 +3,7 @@
 // few sentences to the plans that every other one is made by ( packages/render/building/plan ).
 //
 // The numbers can be changed: a longer block, more storeys, another bay.
-import { type Corner, type Opening, type Skeleton, type Storey, type Vec, after, balconyOn, blockOf, bones, curtained, gridOf, gridOutline, gridded, inEach, insetBy, like, loggiasOn, moved, parted, pitchedOver, poles, portalsOf, rectangle, ringOf, scaffold, sideOf, stairs, stepsTo, street, together, walledIn } from '../../../render/building.ts';
+import { type FrontBay, type Corner, type Opening, type Skeleton, type Storey, type Vec, after, balconyOn, blockOf, bones, curtained, gridOf, gridOutline, gridded, inEach, inRow, insetBy, like, loggiasOn, moved, parted, pitchedOver, poles, portalsOf, rectangle, ringOf, rowWide, scaffold, sideOf, stairs, stepsTo, street, together, walledIn } from '../../../render/building.ts';
 
 const sum = ( of: readonly number[] ) => of.reduce( ( a, b ) => a + b, 0 ), up = ( n: number, high: number ) => like( n, high );
 /** A window or a door by its size: its cells are named as a front's are. */
@@ -29,17 +29,25 @@ export const pavilion = ( bays: readonly number[] = like( 3, 6.71 ), deep = 8.53
 
 };
 /** A frame of slender steel in small bays, and in each whatever was at hand: glass, boards, panels in colours ( Los Angeles, 1949 ). */
-export const kitHouse = ( n = 8, bay = 2.29, deep = 6.1, high = 2.6 ): Skeleton => {
+export const kitHouse = ( n = 8, bay = 2.29, deep = 6.1, high = 2.6, ends?: { across: readonly number[]; as: ( col: number, row: number ) => string } ): Skeleton => {
 
 	const names = [ 'window', 'panel', 'window', 'panelwhite', 'window', 'panelblue', 'window', 'panelblack', 'panelred', 'window', 'panel', 'window' ], as = ( i: number, j: number, side: number ) => j === 0 && i % 5 === 2 && side === 0 ? 'balcony' : names[ ( 5 * i + 7 * j + 3 * side ) % names.length ];
-	return together( gridOf( { across: like( n, bay ), deep: like( 2, deep / 2 ), storeys: [ high, high ], post: { radius: 0.05, wide: [ 0.05, 0.05 ] }, beam: { high: 0.3, wide: 0.08, ways: 'deep' }, slab: 0.1, out: 0.05 } ), curtained( gridOutline( { across: like( n, bay ), deep: [ deep ], out: 0.05 } ), 0, after( 0.86, 0.86, 0.88, 0.86, 0.86, 0.88 ), bay, ( i, j, side ) => { const r = Math.floor( j / 3 ), whole = as( i, r, side ), m = ( i + r + side ) % 3; return j % 3 === 0 ? whole : whole === 'balcony' ? j % 3 === 1 ? '^' : 'window' : m === 0 ? '^' : j % 3 === 2 && m === 1 ? 'window' : '^'; }, { off: 0.06 } ) );
+	return together( gridOf( { across: like( n, bay ), deep: like( 2, deep / 2 ), storeys: [ high, high ], post: { radius: 0.05, wide: [ 0.05, 0.05 ] }, beam: { high: 0.3, wide: 0.08, ways: 'deep' }, slab: 0.1, out: 0.05 } ), curtained( gridOutline( { across: like( n, bay ), deep: [ deep ], out: 0.05 } ), 0, after( 0.86, 0.86, 0.88, 0.86, 0.86, 0.88 ), ends ? ( side, long ) => side % 2 ? [ 0, ...after( ...ends.across ).slice( 1, - 1 ), long ] : parted( long, bay ) : bay, ( i, j, side ) => { if ( ends && side % 2 ) return ends.as( i, j ); const r = Math.floor( j / 3 ), whole = as( i, r, side ), m = ( i + r + side ) % 3; return j % 3 === 0 ? whole : whole === 'balcony' ? j % 3 === 1 ? '^' : 'window' : m === 0 ? '^' : j % 3 === 2 && m === 1 ? 'window' : '^'; }, { off: 0.06 } ) );
 
 };
 /** A tower behind a skin of glass and bronze: slabs on a grid, a hall of double height below, a panel before each floor ( New York, 1958 ). */
-export const tower = ( across: readonly number[] = like( 5, 8.53 ), deep: readonly number[] = like( 3, 8.53 ), n = 36, bay = 6 ): Skeleton => {
+export const tower = ( across: readonly number[] = like( 5, 8.53 ), deep: readonly number[] = like( 3, 8.53 ), n = 36, bay = 6, storey = 3.94 ): Skeleton => {
 
-	const storey = 3.94, hall = 7.3, frame = gridOf( { across, deep, storeys: [ hall, ...up( n, storey ) ], post: { radius: 0.45, wide: [ 0.45, 0.45 ] }, slab: 0.4, out: 0.55 } ), line = gridOutline( { across, deep, out: 0.55 } ), levels = [ 0, ...Array.from( { length: n }, ( _, k ) => [ 1.02 + storey * k, storey * ( k + 1 ) ] ).flat() ];
+	const hall = 7.3, frame = gridOf( { across, deep, storeys: [ hall, ...up( n, storey ) ], post: { radius: 0.45, wide: [ 0.45, 0.45 ] }, slab: 0.4, out: 0.55 } ), line = gridOutline( { across, deep, out: 0.55 } ), levels = [ 0, ...Array.from( { length: n }, ( _, k ) => [ 1.02 + storey * k, storey * ( k + 1 ) ] ).flat() ];
 	return together( frame, curtained( line, hall - 0.4, levels, ( _s, long ) => parted( long, across[ 0 ] / bay + 0.02 ), ( _i, j ) => j % 2 ? 'window' : 'spandrel', { off: 0.2 } ), curtained( insetBy( line, 5 ), 0, [ 0, 2.6, hall - 0.4 ], across[ 0 ] / 3, ( i, j, _s, m ) => j === 0 && Math.abs( i - ( m - 1 ) / 2 ) < 1 ? 'glassdoors' : 'window', { of: 'hall' } ) );
+
+};
+
+/** One wide roof of ribbed steel on posts as thin as they can be, glass between these from floor to roof, a terrace of concrete with a pool before it ( Los Angeles, 1960 ). */
+export const deckHouse = ( bays = 5, bay = 3.5, deep = 6, out: readonly [ number, number, number, number ] = [ 1.3, 1.8, 0.6, 1.8 ], high = 2.75, pool: readonly [ number, number ] = [ 9, 5 ] ): Skeleton => {
+
+	const plan = { across: like( bays, bay ), deep: [ deep ], post: { radius: 0.05, wide: [ 0.05, 0.05 ] as const } }, frame = gridOf( { ...plan, storeys: [ high ], beam: { high: 0.3, wide: 0.1, ways: 'deep' }, slab: 0.12, out: [ ...out ], ground: false } ), long = bays * bay, [ w, d ] = pool, z = deep / 2, hole: Corner[] = rectangle( w, d ).map( ( [ a, b ] ) => [ a - 0.06 * long, b + z + 1.6 + d / 2 ] );
+	return together( { ...frame, floors: frame.floors.map( ( f ) => ( { ...f, as: 'roof' as const } ) ) }, bones( { floors: [ { as: 'floor', corners: [ [ - long / 2 - 2, z + d + 3.4 ], [ long / 2 + 2, z + d + 3.4 ], [ long / 2 + 2, - z - 1 ], [ - long / 2 - 2, - z - 1 ] ], holes: d ? [ hole ] : [], top: 0, thick: 0.3, way: [ 1, 0, 0 ], of: 'terrace' } ] } ), curtained( gridOutline( { across: plan.across, deep: plan.deep, out: 0.02 } ), 0, [ 0, high - 0.3 ], ( side, all ) => side % 2 ? parted( all, 3.1 ) : after( ...like( bays, bay ) ), ( i, _j, side ) => side === 0 && i % 2 === 1 ? 'slide' : side === 1 && i === 1 ? 'panel' : 'window', { off: - 0.02 } ) );
 
 };
 
@@ -55,10 +63,10 @@ export const villa = ( long = 14, deep = 9 ): Skeleton => {
 
 };
 /** Three cubes of bare concrete in a row, a wall that runs through at a slant, and in the end wall a slit in the shape of a cross ( Ibaraki, 1989 ). */
-export const chapel = ( side = 5.9, n = 3, slant = 0.262 ): Skeleton => {
+export const chapel = ( side = 5.9, n = 3, slant = 0.262, high = side + 0.05, bar = 1.95 ): Skeleton => {
 
-	const long = n * side, w = 0.38, high = side + 0.05, corners = rectangle( side + 2 * w, long ), cut = Math.tan( slant ), reach = side + 2.6;
-	const box = walledIn( corners, 0, high, w, { open: [ [ { at: ( side + 2 * w ) / 2, ...hole( side, 1.95, 2.15, 'slit' ) }, { at: ( side + 2 * w ) / 2, ...hole( 0.2, 0.02, 1.95, 'slit' ) }, { at: ( side + 2 * w ) / 2, ...hole( 0.2, 2.15, high - 0.02, 'slit' ) } ], [ { at: 0.72 * long, ...hole( 3.2, 0.02, 5.2, [ [ 'window', 'window' ] ], { across: [ 1, 1 ] } ) } ], undefined, [ { at: 0.3 * long, ...hole( 1.6, 0.02, 2.1, 'open' ) } ] ] } );
+	const long = n * side, w = 0.38, corners = rectangle( side + 2 * w, long ), cut = Math.tan( slant ), reach = side + 2.6;
+	const box = walledIn( corners, 0, high, w, { open: [ [ { at: ( side + 2 * w ) / 2, ...hole( side, bar, bar + 0.2, 'slit' ) }, { at: ( side + 2 * w ) / 2, ...hole( 0.2, 0.02, bar, 'slit' ) }, { at: ( side + 2 * w ) / 2, ...hole( 0.2, bar + 0.2, high - 0.02, 'slit' ) } ], [ { at: 0.72 * long, ...hole( 3.2, 0.02, 5.2, [ [ 'window', 'window' ] ], { across: [ 1, 1 ] } ) } ], undefined, [ { at: 0.3 * long, ...hole( 1.6, 0.02, 2.1, 'open' ) } ] ] } );
 	const p: Vec = [ - reach, 0, - 0.18 * long + reach * cut ], q: Vec = [ reach, 0, - 0.18 * long - reach * cut ], l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 2 ] - p[ 2 ] );
 	return together( box, bones( { walls: [ { as: 'wall', from: p, to: q, thick: w, out: [ Math.sin( slant ), 0, Math.cos( slant ) ], head: [ [ 0, 0.78 * high ], [ l, 0.78 * high ] ], holes: [ { at: 0.7 * l, wide: 1.6, foot: 0, head: 2.1 } ], of: 'slant' } ], floors: [ { as: 'floor', corners: insetBy( corners, w ), holes: [], top: 0.02, thick: 0.2, way: [ 1, 0, 0 ] }, { as: 'roof', corners: insetBy( corners, w ), holes: [], top: high - 0.12, thick: 0.25, way: [ 1, 0, 0 ] } ] } ) );
 
@@ -75,15 +83,37 @@ export const panelBlock = ( parts = 3, storeys = 6, bay = 6 ): Skeleton => {
 	);
 
 };
+/** What the fronts of flats are written with: w a window, W a wide one, s a stair's small windows over its door, l a loggia before a door and a window, b a balcony with a rail, c one closed in, - a wall. */
+export const flatBays = ( high = 2.8, deep = 1.3 ): Record<string, FrontBay> => {
+
+	const pair = ( wide: number, foot = 0.9, head = 2.3 ) => hole( wide, foot, head, [ [ 'casement', 'casementright' ] ], { across: [ 1, 1 ] } ), way = ( wide: number ) => hole( wide, 0.05, 2.3, [ [ 'glassdoor', 'casement' ], [ 'panel', '^' ] ].reverse(), { across: [ 1, 1.8 ], up: [ 0.8, 1.45 ] } ), rows = ( as: 'rail' | 'parapet', closed?: boolean ): FrontBay[ 'out' ] => ( { side, at, bays, tops } ) => together( ...tops.flatMap( ( top, k ) => k || closed ? at.map( ( a, i ) => balconyOn( side, { at: a, wide: bays[ i ] - 0.3, deep, top, thick: 0.12, ...closed ? { closed: { high: high - 0.12, breast: 0.95, most: 0.9, thick: 0.1, up: [ 0.45, 1 ], as: ( c: number, r: number ) => r === 0 ? 'fixed' : c % 2 ? 'slide' : 'fixed' }, of: 'closed' } : { rail: 1.05, as } } ) ) : [] ) );
+	return {
+		w: { wide: 3, open: () => pair( 1.5 ) }, W: { wide: 3.6, open: () => pair( 2.3 ) }, '-': { wide: 1.2 },
+		s: { wide: 2.4, open: ( k ) => k ? hole( 1, 0.55, 1.1, 'awning' ) : hole( 1.5, 0, 2.2, [ [ 'glassdoor', 'window' ] ], { across: [ 1, 0.6 ] } ), out: ( { side, at, bays, foot } ) => together( ...at.map( ( a, i ) => together( balconyOn( side, { at: a, wide: bays[ i ] - 0.2, deep: 1.2, top: foot + 2.45, thick: 0.14, of: 'canopy' } ), ...foot > 0.1 ? [ balconyOn( side, { at: a, wide: 1.9, deep: 1.2, top: foot, thick: foot, of: 'entry' } ), stepsTo( side, { at: a, wide: 1.9, high: foot, off: 1.2 } ) ] : [] ) ) ) },
+		l: { wide: 3.6, open: () => way( 2.7 ), out: ( { side, from, bays, foot, storeys } ) => loggiasOn( side, { from, bays, storeys, foot, deep, rail: 1.05, railed: 'parapet', slab: 0.16, fin: 0.16 } ) },
+		b: { wide: 3.6, open: () => way( 2.4 ), out: rows( 'rail' ) }, c: { wide: 3.6, open: () => way( 2.4 ), out: rows( 'parapet', true ) },
+	};
+
+};
+/** Flats behind fronts that are written as rows of letters, one letter for each bay: what a letter stands for is said by `kinds`. */
+export const flats = ( front = 'wllswwllsW', back = 'WwwWwwwWww', { storeys = 5, high = 2.8, first = high, foot = 1.1, deep = 12, thick = 0.3, parapet = 0.8, kinds = flatBays( high ), side = '', walls }: { storeys?: number; high?: number; /** the lowest storey, if it is higher */ first?: number; foot?: number; deep?: number; thick?: number; parapet?: number; kinds?: Record<string, FrontBay>; side?: string; walls?: ( storey: number ) => string | undefined } = {} ): Skeleton => {
+
+	const corners = rectangle( rowWide( front, kinds ), deep ), all = [ first, ...up( storeys - 1, high ) ], rows = [ front, side, back, side ].map( ( row, i ) => row ? inRow( sideOf( corners, i ), row, kinds, foot, all ) : null ), at = after( ...[ ...front ].map( ( c ) => kinds[ c ].wide ) );
+	return together(
+		foot > 0.1 ? walledIn( corners, 0, foot, thick, { of: 'base', open: [ [ ...front ].flatMap( ( c, i ) => c === 'w' || c === 'W' ? [ { at: ( at[ i ] + at[ i + 1 ] ) / 2, ...hole( 0.9, 0.35, foot - 0.25, 'window' ) } ] : [] ) ] } ) : bones(),
+		blockOf( { corners, foot, thick, storeys: all.map( ( h, k ): Storey => ( { high: h, of: walls?.( k ), open: rows.map( ( r ) => r?.open[ k ] ) } ) ), roof: { parapet } } ), ...rows.flatMap( ( r ) => r ? [ r.out ] : [] ),
+	);
+
+};
 /** A slab of flats on heavy legs, every flat behind a deep cell of concrete that shades it, streets inside, a roof one lives on ( Marseille, 1952 ). */
 export const cellBlock = ( n = 22, floors = 14, bay = 3.66 ): Skeleton => {
 
-	const h = 2.42, deep = 21, long = n * bay, lift = 7, corners = rectangle( long, deep ), [ f, r, b, l ] = [ 0, 1, 2, 3 ].map( ( k ) => sideOf( corners, k ) ), total = lift + floors * h, two = ( c: number, k: number ) => ( k + c % 2 ) % 3 === 1;
+	const h = 2.42, deep = 21, long = n * bay, lift = 7, corners = rectangle( long, deep ), [ f, , b ] = [ 0, 1, 2 ].map( ( k ) => sideOf( corners, k ) ), total = lift + floors * h, two = ( c: number, k: number ) => ( k + c % 2 ) % 3 === 1;
 	const face = ( s: typeof f ) => loggiasOn( s, { bays: like( n, bay ), storeys: up( floors, h ), deep: 1.6, foot: lift, rail: 1.05, railed: 'parapet', slab: 0.2, fin: 0.2, but: ( c, k ) => k > 0 && two( c, k ), back: ( c, k, wide, high ) => ( { across: parted( wide, 0.9 ), up: after( 0.7, high - 0.7 ), as: ( i, j ) => j === 0 ? i % 4 === 0 ? 'glassdoor' : 'boards' : i % 4 === 0 && ! two( c, k ) ? '^' : 'window' } ) } );
 	return together(
 		blockOf( { corners, foot: lift, thick: 0.3, storeys: up( floors, h ).map( ( high, k ): Storey => ( { high, none: [ 0, 2 ], open: [ undefined, k % 3 === 1 ? [ { at: deep / 2, ...hole( 3.4, 0.3, 2.1, [ [ 'window', 'window', 'window' ] ], { across: [ 1, 1, 1 ] } ) } ] : [] ] } ) ), roof: { parapet: 1.5, thick: 0.25 } } ), face( f ), face( b ),
 		bones( { posts: Array.from( { length: Math.floor( n / 2 ) }, ( _, i ) => [ 5.2, - 5.2 ].map( ( z ) => ( { foot: [ ( i + 0.5 ) * 2 * bay - long / 2, 0, z ] as Vec, head: [ ( i + 0.5 ) * 2 * bay - long / 2, lift - 0.9, z ] as Vec, radius: 1.5, corner: false, wide: [ 0.55, 1.5 ] as const, way: [ 1, 0, 0 ] as Vec, of: 'leg' } ) ) ).flat(), bars: Array.from( { length: Math.floor( n / 2 ) }, ( _, i ) => ( { as: 'beam' as const, from: [ ( i + 0.5 ) * 2 * bay - long / 2, lift - 0.55, 9.8 ] as Vec, to: [ ( i + 0.5 ) * 2 * bay - long / 2, lift - 0.55, - 9.8 ] as Vec, high: 0.7, wide: 1.1, of: 'leg' } ) ) } ),
-		boxed( [ long * 0.3, 0 ], 9, 7, total, 5.4, 'roofhouse', [ inEach( like( 3, 3 ), () => hole( 1.8, 1, 3.6, [ [ 'window', 'window' ] ], { across: [ 1, 1 ] } ) ) ], 0.3 ), boxed( [ - long * 0.12, - 3 ], 4, 4, total, 7.5, 'roofhouse' ), boxed( [ - long * 0.32, 2 ], 12, 5, total, 3, 'roofhouse', [ inEach( like( 4, 3 ), () => hole( 2.2, 0.8, 2.2, 'window' ) ) ] ), bones(), r && l ? bones() : bones(),
+		boxed( [ long * 0.3, 0 ], 9, 7, total, 5.4, 'roofhouse', [ inEach( like( 3, 3 ), () => hole( 1.8, 1, 3.6, [ [ 'window', 'window' ] ], { across: [ 1, 1 ] } ) ) ], 0.3 ), boxed( [ - long * 0.12, - 3 ], 4, 4, total, 7.5, 'roofhouse' ), boxed( [ - long * 0.32, 2 ], 12, 5, total, 3, 'roofhouse', [ inEach( like( 4, 3 ), () => hole( 2.2, 0.8, 2.2, 'window' ) ) ] ),
 	);
 
 };
@@ -128,10 +158,10 @@ export const walkUp = ( units = 3, storeys = 6, shops = true ): Skeleton => {
 /** A long slab of small flats that one enters from open galleries, stairs at its ends ( Hong Kong, 1962 ). */
 export const galleryBlock = ( n = 16, storeys = 11, bay = 3.4 ): Skeleton => {
 
-	const h = 2.65, deep = 11, plan = like( n, bay ), corners = rectangle( n * bay, deep ), s = sideOf( corners, 0 ), b = sideOf( corners, 2 );
+	const h = 2.65, deep = 11, plan = like( n, bay ), corners = rectangle( n * bay, deep ), s = sideOf( corners, 0 );
 	return together(
 		blockOf( { corners, thick: 0.2, storeys: up( storeys, h ).map( ( high ) => ( { high, open: [ inEach( plan, () => hole( 2.7, 0.02, 2.3, [ [ 'door', 'slide' ], [ '^', '^' ] ], { across: [ 0.8, 1.9 ], up: [ 0.9, 1.4 ] } ) ), undefined, inEach( plan, ( i ) => i % 2 ? hole( 1.8, 0.9, 2.2, [ [ 'slide' ] ] ) : hole( 0.6, 1.4, 2.2, 'louvre' ) ) ] } ) ), roof: { parapet: 1.1 } } ),
-		loggiasOn( s, { bays: plan, storeys: up( storeys, h ), deep: 1.5, foot: 0, rail: 1.1, railed: 'parapet', slab: 0.15, fin: 0.2 } ), bones( { floors: [], posts: [] } ), balconyOn( b, { at: 0.8 * bay, wide: 0.1, deep: 0.1, top: 1, of: 'none' } ), moved( stairsTower( storeys, h ), [ n * bay / 2 + 1.6, 0, 0 ] ),
+		loggiasOn( s, { bays: plan, storeys: up( storeys, h ), deep: 1.5, foot: 0, rail: 1.1, railed: 'parapet', slab: 0.15, fin: 0.2 } ), moved( stairsTower( storeys, h ), [ n * bay / 2 + 1.6, 0, 0 ] ),
 	);
 
 };
@@ -158,17 +188,24 @@ export const pencil = ( storeys = 8, wide = 5.2, deep = 11 ): Skeleton => {
 		blockOf( { corners: side, thick: 0.18, storeys: [ { high: storeys * h + 1.6, of: 'core' } ], roof: { parapet: 0.2 } } ),
 		...Array.from( { length: storeys - 1 }, ( _, k ) => moved( stairs( { high: h, wide: 0.72, room: [ 4.4, 1.5 ], gap: 0.06, turn: 'back', open: true, rail: { high: 1.05, outer: true }, rise: 0.2, tread: 0.23, thick: 0.1, of: 'steel' } ), [ - own / 2 + 0.75, k * h, deep / 2 - 0.05 ], Math.PI / 2 ) ),
 		...Array.from( { length: storeys }, ( _, k ) => bones( { floors: k ? [ { as: 'landing' as const, corners: [ [ - own / 2 - 0.8, 1.1 ], [ - own / 2 + 0.8, 1.1 ], [ - own / 2 + 0.8, 0.02 ], [ - own / 2 - 0.8, 0.02 ] ], holes: [], top: k * h, thick: 0.1, way: [ 1, 0, 0 ] as Vec, of: 'steel' } ] : [] } ) ),
-		bones( { posts: [ [ - own / 2 - 0.75, deep / 2 - 0.1 ], [ - own / 2 + 0.75, deep / 2 - 0.1 ], [ - own / 2 - 0.75, 1.2 ] ].map( ( [ x, z ] ) => ( { foot: [ x, 0, z ] as Vec, head: [ x, ( storeys - 1 ) * h + 1.1, z ] as Vec, radius: 0.06, corner: true, of: 'steel' } ) ) } ), signs( sideOf( corners, 0 ).put( own - 0.12, 0, 0 ), [ 1, 0, 0 ], storeys - 1, 0.95, h, 3.4 ),
+		bones( { posts: [ [ - own / 2 - 0.75, deep / 2 - 0.1 ], [ - own / 2 + 0.75, deep / 2 - 0.1 ], [ - own / 2 - 0.75, 1.2 ] ].map( ( [ x, z ] ) => ( { foot: [ x, 0, z ] as Vec, head: [ x, ( storeys - 1 ) * h + 1.1, z ] as Vec, radius: 0.06, corner: true, of: 'steel' } ) ) } ), signs( sideOf( corners, 0 ).put( own - 0.12, 0, 0 ), storeys - 1, 0.95, h, 3.4 ),
 	);
 
 };
 /** Signs one over the other that stand out from a front, each between two frames. */
-const signs = ( [ x, , z ]: Vec, _way: Vec, n: number, reach: number, h: number, foot: number ): Skeleton => bones( { fronts: Array.from( { length: n }, ( _, k ) => [ 1, - 1 ].map( ( e ) => gridded( [ x + 0.1 * e, foot + k * h * 0.86, e > 0 ? z + reach + 0.15 : z + 0.15 ], [ x + 0.1 * e, foot + k * h * 0.86, e > 0 ? z + 0.15 : z + reach + 0.15 ], [ e, 0, 0 ], [ 0, reach ], [ 0, h * 0.8 ], () => 'sign', 'sign' ) ) ).flat() } );
+const signs = ( [ x, , z ]: Vec, n: number, reach: number, h: number, foot: number ): Skeleton => bones( { fronts: Array.from( { length: n }, ( _, k ) => [ 1, - 1 ].map( ( e ) => gridded( [ x + 0.1 * e, foot + k * h * 0.86, e > 0 ? z + reach + 0.15 : z + 0.15 ], [ x + 0.1 * e, foot + k * h * 0.86, e > 0 ? z + 0.15 : z + reach + 0.15 ], [ e, 0, 0 ], [ 0, reach ], [ 0, h * 0.8 ], () => 'sign', 'sign' ) ) ).flat() } );
+/** Landings of iron one over the other before the windows of a front, a steep stair from each to the next. */
+export const escapeOn = ( side: ReturnType<typeof sideOf>, { at, storeys, high, foot, wide = 3.6, deep = 1.05 }: { at: number; storeys: number; high: number; foot: number; wide?: number; deep?: number } ): Skeleton => together( ...Array.from( { length: storeys }, ( _, k ) => {
+
+	const y = foot + k * high, a0 = at - wide / 2, landing = balconyOn( side, { at, wide, deep, top: y, thick: 0.06, rail: 0.95, of: 'iron' } ), way = [ side.flat( a0 + 0.35, deep - 0.05 ), side.flat( a0 + 2.9, deep - 0.05 ), side.flat( a0 + 2.9, deep - 0.55 ), side.flat( a0 + 0.35, deep - 0.55 ) ];
+	return together( { ...landing, floors: landing.floors.map( ( f ) => ( { ...f, holes: k ? [ way ] : [] } ) ) }, k === storeys - 1 ? bones() : bones( { flights: [ { from: side.put( a0 + 0.5, deep - 0.3, y ), to: side.put( a0 + 2.75, deep - 0.3, y + high ), wide: 0.45, count: 13, open: true, of: 'iron' } ] } ) );
+
+} ) );
 /** Red brick, a shop below, a cornice, iron stairs down the front from window to window, a tank on the roof ( New York ). */
 export const brickWalkUp = ( storeys = 6, bays = 6, bay = 1.9 ): Skeleton => {
 
 	const h = 3.2, foot = 3.7, plan = like( bays, bay ), long = bays * bay, deep = 14, corners = rectangle( long, deep ), s = sideOf( corners, 0 ), top = foot + ( storeys - 1 ) * h;
-	const escape = ( at: number ) => together( ...Array.from( { length: storeys - 1 }, ( _, k ) => { const y = foot + k * h + 0.35, a0 = at - 1.8, plan2 = balconyOn( s, { at, wide: 3.6, deep: 1.05, top: y, thick: 0.06, rail: 0.95, of: 'iron' } ), last = k === storeys - 2; return together( { ...plan2, floors: plan2.floors.map( ( f ) => ( { ...f, holes: k ? [ [ s.flat( a0 + 0.35, 1 ), s.flat( a0 + 2.9, 1 ), s.flat( a0 + 2.9, 0.5 ), s.flat( a0 + 0.35, 0.5 ) ] ] : [] } ) ) }, last ? bones() : bones( { flights: [ { from: s.put( a0 + 0.5, 0.75, y ), to: s.put( a0 + 2.75, 0.75, y + h ), wide: 0.45, count: 13, open: true, of: 'iron' } ] } ) ); } ) );
+	const escape = ( at: number ) => escapeOn( s, { at, storeys: storeys - 1, high: h, foot: foot + 0.35 } );
 	return together(
 		blockOf( { corners, thick: 0.35, storeys: [ { high: foot, of: 'shops', open: [ [ { at: bay * 1.5, ...hole( bay * 2.6, 0.02, 3, [ [ 'panel', 'glassdoor', 'panel' ], [ 'window', '^', 'window' ], [ 'window', 'window', 'window' ] ], { across: [ 1.6, 1, 1.6 ], up: [ 0.5, 1.7, 0.7 ] } ) }, { at: bay * 3.6, ...hole( 1.2, 0.02, 2.7, [ [ 'door' ], [ 'fixed' ] ], { up: [ 2.1, 0.5 ] } ) }, { at: bay * 5, ...hole( bay * 1.6, 0.02, 3, 'shutter' ) } ] ] }, ...up( storeys - 1, h ).map( ( high ) => ( { high, open: [ inEach( plan, () => hole( 1, 0.7, 2.5, 'hung', { ring: 0.18, rests: 0.12, back: 0.12 } ) ), inEach( like( 4, deep / 4 ), ( i ) => i % 3 ? hole( 0.9, 0.7, 2.5, 'hung', { back: 0.12 } ) : null ) ] } ) ) ], roof: { parapet: 0.9, thick: 0.3 } } ),
 		escape( bay * 1.5 ), escape( bay * 4.5 ), balconyOn( s, { at: long / 2, wide: long + 0.5, deep: 0.55, top: top + 0.75, thick: 0.5, of: 'cornice' } ), tank( [ long * 0.2, - 2 ], top, 1.7, 3.2, 2.6 ), boxed( [ - long * 0.25, - 1 ], 2.6, 4, top, 2.6, 'roofhouse' ),
@@ -205,10 +242,10 @@ export const terrace = ( houses = 5, wide = 5.2, deep = 8.4, storeys = 2 ): Skel
 /** A hall of steel frames behind corrugated sheet, gates in its long side ( everywhere ). */
 export const shed = ( bays = 5, span = 15, eave = 6 ): Skeleton => portalsOf( { bays: like( bays, 6 ), span, eave, pitch: 0.105, frame: { high: 0.4, wide: 0.18 }, rails: { apart: 1.7, high: 0.2, wide: 0.065 }, base: 1, open: [ inEach( like( bays, 6 ), ( i ) => i % 2 ? hole( 4, 0.02, 4.2, 'shutter' ) : hole( 5, 4.4, 5.4, 'window' ), 0.2 ), [ { at: 3.4, ...hole( 1, 0.02, 2.1, 'door' ) }, { at: span / 2, ...hole( 4.5, 0.02, 4.6, 'shutter' ) } ] ] } );
 /** A shop beside a road: glass from end to end, a band for its name all round ( Japan ). */
-export const roadShop = ( long = 17, deep = 11 ): Skeleton => {
+export const roadShop = ( long = 17, deep = 11, from = 0.04, to = 0.8 ): Skeleton => {
 
 	const corners = rectangle( long, deep ), h = 3.3, s = sideOf( corners, 0 );
-	return together( blockOf( { corners, thick: 0.18, storeys: [ { high: h, open: [ [ { at: long * 0.42, ...hole( long * 0.76, 0.05, 2.7, [ like( 8, 1 ).map( ( _, i ) => i === 3 || i === 4 ? 'doorslide' : 'window' ) ], { across: like( 8, 1 ) } ) } ], [ { at: 2, ...hole( 3, 0.05, 2.7, [ [ 'window', 'window' ] ], { across: [ 1, 1 ] } ) } ], [ { at: 4, ...hole( 0.95, 0.02, 2.1, 'door' ) } ] ] } ], roof: { parapet: 0.35 } } ), curtained( corners, h - 0.25, [ 0, 0.95 ], 3.4, ( _i, _j ) => 'fascia', { off: 0.28, none: [ 2 ], of: 'fascia' } ), balconyOn( s, { at: long * 0.42, wide: long * 0.8, deep: 1.1, top: h - 0.28, thick: 0.12, of: 'canopy' } ), pole( [ long / 2 + 3, deep / 2 + 5 ], 6.5, 2.2, 2.4 ) );
+	return together( blockOf( { corners, thick: 0.18, storeys: [ { high: h, open: [ [ { at: long * ( from + to ) / 2, ...hole( long * ( to - from ), 0.05, 2.7, [ like( 8, 1 ).map( ( _, i ) => i === 3 || i === 4 ? 'doorslide' : 'window' ) ], { across: like( 8, 1 ) } ) } ], [ { at: 2, ...hole( 3, 0.05, 2.7, [ [ 'window', 'window' ] ], { across: [ 1, 1 ] } ) } ], [ { at: 4, ...hole( 0.95, 0.02, 2.1, 'door' ) } ] ] } ], roof: { parapet: 0.35 } } ), curtained( corners, h - 0.25, [ 0, 0.95 ], 3.4, ( _i, _j ) => 'fascia', { off: 0.28, none: [ 2 ], of: 'fascia' } ), balconyOn( s, { at: long * ( from + to ) / 2, wide: long * ( to - from ) + 0.6, deep: 1.1, top: h - 0.28, thick: 0.12, of: 'canopy' } ), pole( [ long / 2 + 3, deep / 2 + 5 ], 6.5, 2.2, 2.4 ) );
 
 };
 /** A sign on a post. */
@@ -216,10 +253,10 @@ const pole = ( [ x, z ]: Corner, high: number, wide: number, tall: number ): Ske
 /** A canopy high over the pumps, a small shop behind ( everywhere ). */
 export const petrol = ( isles = 3, deep = 9 ): Skeleton => {
 
-	const gap = 7.5, long = isles * gap, corners = rectangle( long + 3, deep ), h = 5;
+	const gap = 7.5, long = isles * gap, corners = rectangle( long + 3, deep ), h = 5, rows = deep > 12 ? [ deep * 0.22, - deep * 0.22 ] : [ 0 ];
 	return together(
-		bones( { posts: Array.from( { length: isles }, ( _, i ) => ( { foot: [ ( i + 0.5 ) * gap - long / 2, 0.15, 0 ] as Vec, head: [ ( i + 0.5 ) * gap - long / 2, h, 0 ] as Vec, radius: 0.2, corner: false, wide: [ 0.2, 0.2 ] as const } ) ), floors: [ { as: 'roof', corners: insetBy( corners, 0.05 ), holes: [], top: h + 0.5, thick: 0.45, way: [ 1, 0, 0 ], of: 'canopy' }, ...Array.from( { length: isles }, ( _, i ) => ( { as: 'floor' as const, corners: rectangle( 1.2, 5.4 ).map( ( [ x, z ] ): Corner => [ x + ( i + 0.5 ) * gap - long / 2, z ] ), holes: [], top: 0.15, thick: 0.15, way: [ 1, 0, 0 ] as Vec, of: 'isle' } ) ) ] } ), curtained( corners, h - 0.1, [ 0, 0.85 ], 3, () => 'fascia', { of: 'fascia' } ),
-		...Array.from( { length: isles }, ( _, i ) => [ 1.5, - 1.5 ].map( ( z ) => moved( walledIn( rectangle( 0.55, 1 ), 0.15, 1.75, 0.05, { of: 'pump', open: [ undefined, [ { at: 0.5, ...hole( 0.7, 1.05, 1.5, 'screen' ), of: 'pump' } ], undefined, [ { at: 0.5, ...hole( 0.7, 1.05, 1.5, 'screen' ), of: 'pump' } ] ] } ), [ ( i + 0.5 ) * gap - long / 2, 0, z ] ) ) ).flat(), moved( roadShop( long * 0.75, 7 ), [ 0, 0, - deep ] ),
+		bones( { posts: Array.from( { length: isles }, ( _, i ) => rows.map( ( z ) => ( { foot: [ ( i + 0.5 ) * gap - long / 2, 0.15, z ] as Vec, head: [ ( i + 0.5 ) * gap - long / 2, h, z ] as Vec, radius: 0.2, corner: false, wide: [ 0.2, 0.2 ] as const } ) ) ).flat(), floors: [ { as: 'roof', corners: insetBy( corners, 0.05 ), holes: [], top: h + 0.5, thick: 0.45, way: [ 1, 0, 0 ], of: 'canopy' }, ...Array.from( { length: isles }, ( _, i ) => ( { as: 'floor' as const, corners: rectangle( 1.2, rows.length > 1 ? 0.44 * deep + 1.6 : 5.4 ).map( ( [ x, z ] ): Corner => [ x + ( i + 0.5 ) * gap - long / 2, z ] ), holes: [], top: 0.15, thick: 0.15, way: [ 1, 0, 0 ] as Vec, of: 'isle' } ) ) ] } ), curtained( corners, h - 0.1, [ 0, 0.85 ], 3, () => 'fascia', { of: 'fascia' } ),
+		...Array.from( { length: isles }, ( _, i ) => ( rows.length > 1 ? rows.map( ( z ) => 0.68 * z ) : [ 1.5, - 1.5 ] ).map( ( z ) => moved( walledIn( rectangle( 0.55, 1 ), 0.15, 1.75, 0.05, { of: 'pump', open: [ undefined, [ { at: 0.5, ...hole( 0.7, 1.05, 1.5, 'screen' ), of: 'pump' } ], undefined, [ { at: 0.5, ...hole( 0.7, 1.05, 1.5, 'screen' ), of: 'pump' } ] ] } ), [ ( i + 0.5 ) * gap - long / 2, 0, z ] ) ) ).flat(), moved( roadShop( long * 0.75, 7 ), [ 0, 0, - deep ] ),
 	);
 
 };
@@ -271,9 +308,9 @@ export const school = ( rooms = 6, storeys = 4 ): Skeleton => {
 
 };
 /** Glass on slender posts, many small roofs side by side with gutters between ( the Netherlands ). */
-export const glassHouse = ( roofs = 6, bays = 5, bay = 4, width = 3.2 ): Skeleton => {
+export const glassHouse = ( roofs = 6, bays = 5, bay = 4, width = 3.2, eave = 3.2 ): Skeleton => {
 
-	const wide = roofs * width, long = bays * bay, eave = 3.2, pitch = Math.tan( 0.4 ), rise = width / 2 * pitch, l = Math.hypot( width / 2, rise ), n = [ - rise / l, width / 2 / l ], out = bones(), z = long / 2, pane = width / 2 / 1.4;
+	const wide = roofs * width, long = bays * bay, pitch = Math.tan( 0.4 ), rise = width / 2 * pitch, l = Math.hypot( width / 2, rise ), n = [ - rise / l, width / 2 / l ], out = bones(), z = long / 2, pane = width / 2 / 1.4;
 	for ( let i = 0; i <= roofs; i ++ ) {
 
 		const x = i * width - wide / 2;
@@ -291,36 +328,43 @@ export const glassHouse = ( roofs = 6, bays = 5, bay = 4, width = 3.2 ): Skeleto
 
 };
 const curtainedGables = ( line: readonly Corner[], eave: number, width: number, n: number, rise: number ): Skeleton => bones( { walls: [ 0, 2 ].flatMap( ( k ) => { const s = sideOf( line, k ); return Array.from( { length: n }, ( _, i ) => ( { as: 'gable' as const, from: s.put( i * width + 0.05, - 0.02, eave ), to: s.put( ( i + 1 ) * width + 0.05, - 0.02, eave ), thick: 0.01, out: s.out, head: [ [ 0, 0.01 ], [ width / 2, rise ], [ width, 0.01 ] ] as Array<[ number, number ]>, of: 'glassgable' } ) ); } ) } );
-/** Boxes that were made to go by ship, set on one another, some with a side of glass ( London, 2011 ). */
+/** A box that was made to go by ship: its corners, its floor and its roof; its ends are gates unless they are said to be something else, and a long side may be open too. */
+export const crate = ( long = 12.19, { front, back, left, right, of = 'box', wide = 2.44, high = 2.59 }: { front?: Opening[ 'as' ]; back?: Opening[ 'as' ]; left?: Opening[ 'as' ]; right?: Opening[ 'as' ]; of?: string; wide?: number; high?: number } = {} ): Skeleton => {
+
+	const c = rectangle( wide, long ), glazed = ( l: number, as?: Opening[ 'as' ], far = 1 ): Opening[] => as ? [ { at: l - ( l - 0.3 ) * far / 2 - 0.15, ...hole( ( l - 0.3 ) * far, 0.16, high - 0.25, as, { back: 0.02, ...typeof as === 'string' ? {} : { across: like( as[ 0 ].length, 1 ), up: like( as.length, 1 ) } } ) } ] : [], end = ( as?: Opening[ 'as' ] ): Opening[] => as ? glazed( wide, as ) : [ { at: wide / 2, ...hole( wide - 0.2, 0.14, high - 0.16, 'gates', { back: 0.02 } ) } ];
+	return together( walledIn( c, 0.02, high - 0.04, 0.05, { of, open: [ end( front ), glazed( long, right ), end( back ), glazed( long, left, 0.62 ) ] } ), bones( { posts: c.map( ( [ x, z ] ) => ( { foot: [ x - Math.sign( x ) * 0.07, 0, z - Math.sign( z ) * 0.07 ] as Vec, head: [ x - Math.sign( x ) * 0.07, high, z - Math.sign( z ) * 0.07 ] as Vec, radius: 0.085, corner: true, wide: [ 0.085, 0.085 ] as const, of } ) ), floors: [ { as: 'roof', corners: insetBy( c, 0.04 ), holes: [], top: high - 0.03, thick: 0.06, way: [ 1, 0, 0 ], of }, { as: 'floor', corners: insetBy( c, 0.05 ), holes: [], top: 0.16, thick: 0.14, way: [ 1, 0, 0 ], of } ] } ) );
+
+};
+/** Such boxes set on one another, some with a side of glass ( London, 2011 ). */
 export const boxes = ( rows: readonly number[] = [ 6, 5 ], long = 12.19 ): Skeleton => {
 
-	const w = 2.44, h = 2.6, one = ( glass: boolean, k: number ) => { const c = rectangle( w, long ); return together( walledIn( c, 0.02, h - 0.04, 0.05, { of: k % 3 ? 'box' : 'boxtwo', open: [ glass ? [ { at: w / 2, ...hole( w - 0.3, 0.16, h - 0.25, [ [ 'glassdoor', 'window' ] ], { across: [ 1, 1.2 ], back: 0.02 } ) } ] : [ { at: w / 2, ...hole( w - 0.2, 0.14, h - 0.16, 'gates', { back: 0.02 } ) } ] ] } ), bones( { posts: c.map( ( [ x, z ] ) => ( { foot: [ x - Math.sign( x ) * 0.07, 0, z - Math.sign( z ) * 0.07 ] as Vec, head: [ x - Math.sign( x ) * 0.07, h, z - Math.sign( z ) * 0.07 ] as Vec, radius: 0.085, corner: true, wide: [ 0.085, 0.085 ] as const, of: k % 3 ? 'box' : 'boxtwo' } ) ), floors: [ { as: 'roof', corners: insetBy( c, 0.04 ), holes: [], top: h - 0.03, thick: 0.06, way: [ 1, 0, 0 ], of: 'box' }, { as: 'floor', corners: insetBy( c, 0.05 ), holes: [], top: 0.16, thick: 0.14, way: [ 1, 0, 0 ], of: 'box' } ] } ) ); };
-	return together( ...rows.flatMap( ( n, r ) => Array.from( { length: n }, ( _, i ) => moved( one( ( i + r ) % 3 !== 2, i + 2 * r ), [ ( i - ( rows[ 0 ] - 1 ) / 2 ) * ( w + 0.06 ), r * h, r * - 1.6 ] ) ) ), moved( stairs( { high: h, wide: 1, room: [ 4.4, 1 ], turn: 'straight', open: true, rail: { high: 1, outer: true }, most: 18, of: 'steel' } ), [ rows[ 0 ] / 2 * ( w + 0.06 ) - 5.2 + 4.8, 0, long / 2 - 0.8 ] ), bones( { rails: rows.length > 1 ? [ { as: 'rail', line: [ [ - rows[ 0 ] / 2 * ( w + 0.06 ), h, long / 2 - 0.1 ], [ ( rows[ 1 ] - rows[ 0 ] / 2 ) * ( w + 0.06 ), h, long / 2 - 0.1 ] ], high: 1.05, of: 'steel' } ] : [] } ) );
+	const w = 2.44, h = 2.6;
+	return together( ...rows.flatMap( ( n, r ) => Array.from( { length: n }, ( _, i ) => moved( crate( long, { front: ( i + r ) % 3 !== 2 ? [ [ 'glassdoor', 'window' ] ] : undefined, of: ( i + 2 * r ) % 3 ? 'box' : 'boxtwo' } ), [ ( i - ( rows[ 0 ] - 1 ) / 2 ) * ( w + 0.06 ), r * h, r * - 1.6 ] ) ) ), moved( stairs( { high: h, wide: 1, room: [ 4.4, 1 ], turn: 'straight', open: true, rail: { high: 1, outer: true }, most: 18, of: 'steel' } ), [ rows[ 0 ] / 2 * ( w + 0.06 ) - 5.2 + 4.8, 0, long / 2 - 0.8 ] ), bones( { rails: rows.length > 1 ? [ { as: 'rail', line: [ [ - rows[ 0 ] / 2 * ( w + 0.06 ), h, long / 2 - 0.1 ], [ ( rows[ 1 ] - rows[ 0 ] / 2 ) * ( w + 0.06 ), h, long / 2 - 0.1 ] ], high: 1.05, of: 'steel' } ] : [] } ) );
 
 };
 
 // ---- blocks by a rule: offices, hotels, hospitals, warehouses
 
 /** Storeys behind walls with openings in equal bays, a taller one below: `as` says whether each bay has a window of its own or the glass runs through from end to end. Offices, a hotel, a hospital, a town hall, by its list. */
-export const slabBlock = ( bays = 8, deep = 13, storeys = 7, as: 'single' | 'ribbon' = 'single', bay = 3.6 ): Skeleton => {
+export const slabBlock = ( bays = 8, deep = 13, storeys = 7, as: 'single' | 'ribbon' = 'single', bay = 3.6, h = 3.5, foot = 4.6, parapet = 0.9 ): Skeleton => {
 
-	const h = 3.5, foot = 4.6, long = bays * bay, corners = rectangle( long, deep ), top = foot + storeys * h, plan = like( bays, bay ), short = like( Math.round( deep / bay ), deep / Math.round( deep / bay ) );
+	const long = bays * bay, corners = rectangle( long, deep ), top = foot + storeys * h, plan = like( bays, bay ), short = like( Math.round( deep / bay ), deep / Math.round( deep / bay ) );
 	const row = ( of: readonly number[] ): Opening[] => as === 'single' ? inEach( of, () => hole( 1.7, 0.85, 2.75, [ [ 'window', 'window' ] ], { across: [ 1, 1 ], back: 0.14 } ) ) : [ { at: sum( of ) / 2, ...hole( sum( of ) - 0.8, 0.95, 2.65, [ like( 2 * of.length, 1 ).map( ( _, i ) => i % 4 === 1 ? 'awning' : 'window' ) ], { across: like( 2 * of.length, 1 ), back: 0.1 } ) } ];
 	const hall = ( of: readonly number[], door: number ): Opening[] => inEach( of, ( i ) => i === door ? hole( 2.6, 0.02, 3.5, [ [ 'glassdoors' ], [ 'window' ] ], { up: [ 2.5, 1 ], back: 0.25, of: 'hall' } ) : hole( 2.8, 0.4, 3.5, 'window', { back: 0.25, of: 'hall' } ) ), mid = Math.floor( bays / 2 );
 	return together(
-		blockOf( { corners, thick: 0.35, storeys: [ { high: foot, of: 'shops', open: [ hall( plan, mid ), hall( short, - 1 ), hall( plan, - 1 ), hall( short, - 1 ) ] }, ...up( storeys, h ).map( ( high ): Storey => ( { high, open: [ row( plan ), row( short ), row( plan ), row( short ) ] } ) ) ], roof: { parapet: 0.9, thick: 0.25 } } ),
+		blockOf( { corners, thick: 0.35, storeys: [ { high: foot, of: 'shops', open: [ hall( plan, mid ), hall( short, - 1 ), hall( plan, - 1 ), hall( short, - 1 ) ] }, ...up( storeys, h ).map( ( high ): Storey => ( { high, open: [ row( plan ), row( short ), row( plan ), row( short ) ] } ) ) ], roof: { parapet, thick: 0.25 } } ),
 		balconyOn( sideOf( corners, 0 ), { at: ( mid + 0.5 ) * bay, wide: bay + 1.4, deep: 2.2, top: 3.95, thick: 0.25, of: 'canopy' } ), boxed( [ - long * 0.2, 0 ], 6, 5, top, 3.2, 'roofhouse', [ [ { at: 1.4, ...hole( 0.9, 0.05, 2.1, 'door' ) } ] ] ),
 	);
 
 };
 /** A city's hall of bare concrete: the upper storeys step out one over the other above a tall open floor on heavy legs, on a base of brick ( Boston, 1968 ). */
-export const cityHall = ( bays = 14, deep = 26, uppers = 3, bay = 3.2 ): Skeleton => {
+export const cityHall = ( bays = 14, deep = 26, uppers = 3, bay = 3.2, parapet = 0.9 ): Skeleton => {
 
 	const h = 3.6, long = bays * bay, core = rectangle( long - 5, deep - 5 ), base = 5, open = 10.5, step = 1.1, foot = base + open, wide = ( k: number ) => rectangle( long + 2 * step * k, deep + 2 * step * k );
 	const deck = ( k: number ): Skeleton => {
 
 		const c = wide( k ), y = foot + k * h, side = ( i: number ) => { const s = sideOf( c, i ), n = Math.round( s.long / ( i % 2 ? bay : bay / 2 ) ), w = s.long / n; return loggiasOn( s, { bays: like( n, w ), storeys: [ h ], deep: 0.9, foot: y, slab: 0.5, fin: 0.35, back: ( _c, _r, across, high ) => ( { across: [ 0, across ], up: after( 0.8, high - 0.8 ), as: ( _i, j ) => j ? 'window' : 'breast' } ) } ); };
-		return together( bones( { floors: [ { as: k === uppers ? 'roof' : 'floor', corners: c, holes: [], top: y + 0.1, thick: 0.5, way: [ 1, 0, 0 ], of: k === uppers ? undefined : 'loggia' } ] } ), ...k < uppers ? [ 0, 1, 2, 3 ].map( side ) : [ walledIn( c, y + 0.1, 0.9, 0.3, { of: 'parapet' } ) ] );
+		return together( bones( { floors: [ { as: k === uppers ? 'roof' : 'floor', corners: c, holes: [], top: y + 0.1, thick: 0.5, way: [ 1, 0, 0 ], of: k === uppers ? undefined : 'loggia' } ] } ), ...k < uppers ? [ 0, 1, 2, 3 ].map( side ) : [ walledIn( c, y + 0.1, parapet, 0.3, { of: 'parapet' } ) ] );
 
 	};
 	return together(
