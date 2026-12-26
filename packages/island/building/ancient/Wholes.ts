@@ -39,6 +39,8 @@ export const ANCIENT_WHOLES = {
 	mosaicfront: { list: 'mosaic', plan: () => mosaicFront( { blocks: [ [ 17.5, 2 ], [ 54, 7 ], [ 17.5, 2 ] ], passage: 3.6, deep: 12, low: 3.5, high: 3.6, door: [ 1.9, 2.75 ], fret: 2.5, mask: 1.5, platform: [ 6, 9, 20 ] } ) },
 	// Teotihuacan: a platform on the great street, about 500. A slope and a framed panel over it, four times.
 	panelplatform: { list: 'plastered', plan: () => panelPlatform( { base: [ 26, 23 ], tiers: 4, slope: [ 0.74, 0.44 ], panel: [ 1.86, 0.24, 0.32, 0.22 ], out: 1.5, stair: { wide: 6.4, cheek: 0.95, out: 2.4, rise: 0.29 } } ) },
+	// The same as such a one was once painted: rows of cats and snakes with feathers in its panels.
+	paintedplatform: { list: 'plastered', plan: () => panelPlatform( { base: [ 20, 17 ], tiers: 3, slope: [ 0.74, 0.44 ], panel: [ 1.86, 0.24, 0.32, 0.22 ], out: 1.5, stair: { wide: 5, cheek: 0.95, out: 2.4, rise: 0.29 }, tiersOf: [ 'cat tier', 'snake tier' ] } ) },
 	// Machu Picchu: houses with niches on their terraces, about 1450.
 	nichehouse: { list: 'mountain', plan: () => terraceVillage( { hill: { wide: 36, steps: 5, high: 2.6, deep: 9 }, houses: [ [ { ...COTTAGE, wide: 10, open: true, hips: true, niches: [ 5, 0.52, 0.42, 0.76, 1.3 ] }, - 9.4, 2 ], [ { ...COTTAGE, wide: 11.6, niches: [ 6, 0.52, 0.42, 0.76, 1.3 ] }, 5.6, 3 ], [ { ...COTTAGE, wide: 10.4, high: 3.4, open: true, roofed: false, niches: [ 5, 0.52, 0.42, 0.76, 1.3 ] }, 9.6, 1 ] ] } ) },
 	// Sacsayhuaman: the three walls over Cuzco, about 1450. Up to 6 m high, their largest stone 8.5 m, twenty-two teeth; four of these.

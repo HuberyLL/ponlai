@@ -34,7 +34,7 @@ export function steepTemple( { base: [ w, d ], tiers: { count, high, lean, out }
 	flights.push( flight( 'stair', [ 0, y, z + td / 2 + 0.7 ], [ 0, 1 ], 1, top, 0.55 * tw, 0.36 ) );
 	// (the temple: one wide door, walls as thick as its rooms are wide)
 	const wall = 2.1, box = about( tw - wall, td - wall, 0, z ), walls = box.map( ( [ a, b ], i ): Wall => { const [ u, v ] = box[ ( i + 1 ) % 4 ], l = Math.hypot( u - a, v - b ); return { as: 'wall', of: 'temple', from: [ a, y, b ], to: [ u, y, v ], thick: wall, head: [ [ 0, th ], [ l, th ] ], out: [ - ( v - b ) / l, 0, ( u - a ) / l ], holes: i ? [] : [ { at: l / 2, wide: dw, foot: 0, head: dh } ] }; } );
-	const over = mass( 'roof zone', about( tw + 0.3, td + 0.3, 0, z ), y + th, roof, 0.24 * roof ), [ a, b ] = [ 0.86 * cw, 0.3 * td ], back = z - td / 2 + 0.24 * roof + b / 2 + 0.3, comb = mass( 'comb', about( a, b, 0, back ), y + th + roof, 0.52 * ch, [ 0.1 * ch, 0.035 * ch, 0.06 * ch, 0.035 * ch ], { recesses: [ ...sunk( 0, [ a / 2 ], 0.64 * a, 0.08 * ch, 0.44 * ch, 0.35, { of: 'comb figure' } ) ] } ), upper = mass( 'comb', ringAt( comb ).map( ( [ x, q ] ): Corner => [ 0.93 * x, back + ( q - back ) * 0.9 ] ), y + th + roof + 0.52 * ch, 0.48 * ch, [ 0.12 * ch, 0.05 * ch, 0.03 * ch, 0.05 * ch ], { recesses: sunk( 0, [ 0.93 * ( a - 0.07 * ch ) / 2 ], 0.5 * a, 0.06 * ch, 0.36 * ch, 0.25, { of: 'comb figure' } ) } );
+	const over = mass( 'roof zone', about( tw + 0.3, td + 0.3, 0, z ), y + th, roof, 0.24 * roof ), [ a, b ] = [ 0.86 * cw, 0.36 * td ], back = z - td / 2 + 0.24 * roof + b / 2 + 0.3, comb = mass( 'comb', about( a, b, 0, back ), y + th + roof, 0.52 * ch, [ 0.07 * ch, 0.035 * ch, 0.03 * ch, 0.035 * ch ], { recesses: [ ...sunk( 0, [ a / 2 ], 0.64 * a, 0.08 * ch, 0.44 * ch, 0.35, { of: 'comb figure' } ) ] } ), upper = mass( 'comb', ringAt( comb ).map( ( [ x, q ] ): Corner => [ 0.93 * x, back + ( q - back ) * 0.9 ] ), y + th + roof + 0.52 * ch, 0.48 * ch, [ 0.045 * ch, 0.05 * ch, 0.02 * ch, 0.05 * ch ], { recesses: sunk( 0, [ 0.93 * ( a - 0.07 * ch ) / 2 ], 0.5 * a, 0.06 * ch, 0.36 * ch, 0.25, { of: 'comb figure' } ) } );
 	grounds.push( over, comb, upper );
 	return bones( { grounds, flights, walls, panels, bands: [ crowned( { ...over, high: 0.02 }, 'eaves', 0.42 ), crowned( over, 'eaves', 0.42 ) ] } );
 
@@ -103,14 +103,14 @@ export function mosaicFront( { blocks, passage, deep, low, high, door: [ dw, dh 
 }
 
 /** A platform in tiers, each a slope with a framed upright panel on it. `base`: a side; `tiers`: how many, `slope`: how high and how far in, `panel`: how high, how far it stands out over the slope's head, how broad its frame is and how deep it is sunk; `out`: how far the next tier stands behind; `stair`. */
-export interface PanelPlan { base: readonly [ number, number ]; tiers: number; slope: readonly [ high: number, lean: number ]; panel: readonly [ high: number, out: number, frame: number, deep: number ]; out: number; stair: { wide: number; cheek: number; out: number; rise: number } }
-export function panelPlatform( { base: [ w, d ], tiers, slope: [ sh, lean ], panel: [ ph, proud, frame, deep ], out, stair: { wide, cheek, out: foot, rise } }: PanelPlan ): Skeleton {
+export interface PanelPlan { base: readonly [ number, number ]; tiers: number; slope: readonly [ high: number, lean: number ]; panel: readonly [ high: number, out: number, frame: number, deep: number ]; out: number; stair: { wide: number; cheek: number; out: number; rise: number }; /** what each tier's panels are called, from the foot up and round again */ tiersOf?: readonly string[] }
+export function panelPlatform( { base: [ w, d ], tiers, tiersOf = [ 'panel tier' ], slope: [ sh, lean ], panel: [ ph, proud, frame, deep ], out, stair: { wide, cheek, out: foot, rise } }: PanelPlan ): Skeleton {
 
 	const grounds: Ground[] = [], flights: Skeleton[ 'flights' ] = [], high = sh + ph, step = lean - proud + out;
 	for ( let k = 0; k < tiers; k ++ ) {
 
 		const by = 2 * k * step, a = about( w - by, d - by ), b = about( w - by - 2 * ( lean - proud ), d - by - 2 * ( lean - proud ) ), y = k * high, l = [ b[ 1 ][ 0 ] - b[ 0 ][ 0 ], b[ 1 ][ 1 ] - b[ 2 ][ 1 ] ];
-		grounds.push( mass( 'slope', a, y, sh, lean ), mass( 'panel tier', b, y + sh, ph, 0, { recesses: [ 0, 1, 2, 3 ].flatMap( ( side ) => sunk( side, [ l[ side % 2 ] / 2 ], l[ side % 2 ] - 2 * frame, frame, ph - frame, deep, { of: 'panel' } ) ) } ) );
+		grounds.push( mass( 'slope', a, y, sh, lean ), mass( tiersOf[ k % tiersOf.length ], b, y + sh, ph, 0, { recesses: [ 0, 1, 2, 3 ].flatMap( ( side ) => sunk( side, [ l[ side % 2 ] / 2 ], l[ side % 2 ] - 2 * frame, frame, ph - frame, deep, { of: 'panel' } ) ) } ) );
 
 	}
 	const top = tiers * high, front = d / 2 - ( tiers - 1 ) * step - ( lean - proud );

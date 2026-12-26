@@ -55,8 +55,8 @@ export function mouldingLine( members: readonly Member[], { from = members[ 0 ]?
 
 /** Small blocks in a row under a cornice: how broad one is and how far from one to the next, from which height over the cornice's foot to which, from how far out to how far. `over`: one stands over every column. */
 export interface Teeth { wide: number; every: number; foot: number; high: number; from: number; to: number; over?: boolean }
-/** `cushion`: a round pad under a square slab. `scrolls`: two scrolls before and behind, or, `corners`, one on every corner. `leaves`: rows of leaves about a bell, scrolls under the corners of a hollowed slab, small ones or, `corners`, large. `high`: all of it; `round`: the mouldings turned about the axis, from the shaft's head up; `slab`: the height and half the breadth of the slab on top; `stalks`: the shaft's own go on up it. */
-export interface Capital { as: 'cushion' | 'scrolls' | 'leaves'; high: number; round: readonly Member[]; slab: readonly [ high: number, half: number ]; corners?: boolean; stalks?: boolean }
+/** `cushion`: a round pad under a square slab. `scrolls`: two scrolls before and behind, or, `corners`, one on every corner. `leaves`: rows of leaves about a bell, scrolls under the corners of a hollowed slab, small ones or, `corners`, large. `high`: all of it; `round`: the mouldings turned about the axis, from the shaft's head up; `slab`: the height and half the breadth of the slab on top; `stalks`: the shaft's own go on up it, or it has others. */
+export interface Capital { as: 'cushion' | 'scrolls' | 'leaves'; high: number; round: readonly Member[]; slab: readonly [ high: number, half: number ]; corners?: boolean; stalks?: boolean | Order[ 'shaft' ][ 'flutes' ] }
 /** Lengths are shares of the shaft's diameter at its foot. */
 export interface Order {
 	/** what its columns are called in a skeleton; its mouldings are called by that and `architrave`, `frieze`, `cornice`, `sima`, `rake`, its triglyphs `glyph` */

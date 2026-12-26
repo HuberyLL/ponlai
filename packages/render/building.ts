@@ -50,7 +50,7 @@ export { type Honeycomb, type Tinge, growCell } from './building/Honeycomb.ts';
 export { type Inlay, type InlayPiece, type InlayTint, growInlay } from './building/Inlay.ts';
 export { type Palette, type Relieved, type Row as PictureRow, bent, faded, jointed, registered, signed } from './building/plan/Registers.ts';
 export { type FittedPlan, type Fixed, fitted, leftOf } from './building/plan/Fitted.ts';
-export { type MassFace, type Recess, buttressed, facesOfLeaning, facesOfMass, ringAt } from './building/plan/Masses.ts';
+export { type MassFace, type Recess, buttressed, facesOfLeaning, facesOfMass, heightOver, ringAt } from './building/plan/Masses.ts';
 export { type Panel, archArea, framing, oblongArea, spandrels } from './building/plan/Panels.ts';
 export { type StarPlan, insetRing, onGrid, starsOf } from './building/plan/Stars.ts';
 export { moved } from './building/plan/Moved.ts';

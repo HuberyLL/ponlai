@@ -123,7 +123,7 @@ export const capitalOf = ( order: Order, square?: readonly [ number, number ], c
 		return [ ...cap, ...flat, slab( [ 2 * square[ 0 ] + 2 * ( half - base ), thick, 2 * square[ 1 ] + 2 * ( half - base ) ], [ 0, high - thick / 2, 0 ] ) ];
 
 	}
-	if ( as === 'cushion' ) return [ turnedUp( mouldingLine( round.slice( 0, 1 ) ), 0, flutes ), turnedUp( mouldingLine( round.slice( 1 ), { from: round[ 0 ][ 2 ], foot: round[ 0 ][ 1 ] - 0.002 } ), 0, order.capital.stalks ? flutes : undefined ), ...top - up > 0.004 ? [ turnedUp( [ [ round[ round.length - 1 ][ 2 ] - 0.02, up - 0.01 ], [ round[ round.length - 1 ][ 2 ] - 0.02, top + 0.01 ] ] ) ] : [], slab( [ 2 * half, thick, 2 * half ], [ 0, high - thick / 2, 0 ] ) ];
+	if ( as === 'cushion' ) return [ turnedUp( mouldingLine( round.slice( 0, 1 ) ), 0, flutes ), turnedUp( mouldingLine( round.slice( 1 ), { from: round[ 0 ][ 2 ], foot: round[ 0 ][ 1 ] - 0.002 } ), 0, order.capital.stalks === true ? flutes : order.capital.stalks || undefined ), ...top - up > 0.004 ? [ turnedUp( [ [ round[ round.length - 1 ][ 2 ] - 0.02, up - 0.01 ], [ round[ round.length - 1 ][ 2 ] - 0.02, top + 0.01 ] ] ) ] : [], slab( [ 2 * half, thick, 2 * half ], [ 0, high - thick / 2, 0 ] ) ];
 	const bell = turnedUp( mouldingLine( round ) );
 	if ( as === 'leaves' ) return [ bell, ...leaves( high, thick, corners ?? false ), ...hollowSlab( top, thick, half ) ];
 	if ( corners || corner ) return [ bell, turnedUp( [ [ 0.46, up - 0.01 ], [ 0.46, top + 0.01 ] ] ), ...fourScrolls( top, 0.25, 0.86, 0.09 ), ...hollowSlab( top, thick, 1.2 * half ) ];

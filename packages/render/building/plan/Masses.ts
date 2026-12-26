@@ -29,6 +29,14 @@ export function ringAt( g: Ground, y = g.high ): Corner[] {
 
 }
 
+/** Says of a place how high a mass stands there, up its leaning sides in four steps, or nothing outside it. */
+export function heightOver( g: Ground ): ( x: number, z: number ) => number | null {
+
+	const rings = [ 0, 1, 2, 3, 4 ].map( ( k ) => ringAt( g, g.high * k / 4 ) ), within = ( ring: readonly Corner[], x: number, z: number ): boolean => { let is = false; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) { const [ a, b ] = ring[ i ], [ c, d ] = ring[ j ]; if ( b > z !== d > z && x < ( c - a ) * ( z - b ) / ( d - b ) + a ) is = ! is; } return is; };
+	return ( x, z ) => { let k = - 1; while ( k < 4 && within( rings[ k + 1 ], x, z ) ) k ++; return k < 0 ? null : g.foot + g.high * k / 4; };
+
+}
+
 /** What is common to every face round one hollow: whose side it is in. */
 type Shared = Pick<MassFace, 'of' | 'side' | 'corners'>;
 /** A flat face from its corners, the first two its foot from left to right as seen from outside. */

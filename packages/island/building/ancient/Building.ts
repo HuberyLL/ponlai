@@ -10,7 +10,7 @@ import { type Bar, type Bearing, type Build, type Carved, type Decay, type Groun
 import { aged } from '../Aged.ts';
 import { X, Y, carved, from, jog } from '../Laying.ts';
 import { type Picture, alongBeam } from '../Pictures.ts';
-import { type BlockStair, type GroundKit, type LeaningKit, blockSteps, cored, leaningWalls, massed } from '../Masses.ts';
+import { type BlockStair, type GroundKit, type LeaningKit, type Fill, blockSteps, filled, leaningWalls, massed } from '../Masses.ts';
 import type { By } from '../europe/Building.ts';
 import { CORE } from '../europe/Masonries.ts';
 import { EUROPE_WOODS } from '../europe/Woods.ts';
@@ -30,6 +30,8 @@ export interface AncientKit extends Omit<DesertKit, 'walls' | 'flights' | 'bars'
 	flights?: By<NonNullable<NonNullable<DesertKit[ 'flights' ]>[ string ]> | BlockStair>;
 	bars?: By<NonNullable<NonNullable<DesertKit[ 'bars' ]>[ string ]> | Rod | Beam>;
 	panels?: By<Lay | Relief>;
+	/** what its bodies are filled with, seen where one has fallen in */
+	fill?: Fill;
 }
 const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
 const is = <K extends string>( k: object | null, ...as: K[] ): boolean => k !== null && 'as' in k && as.includes( k.as as K );
@@ -71,18 +73,16 @@ export function raised( build: Build, bearing: Bearing, seed: number, house: Ske
 	const old = decay && aged( house, decay, seed ), next = ( sort: 'grounds' | 'walls' | 'flights' | 'bars' | 'bands' ) => build.structure( old ? old.bearing( bearing, sort ) : bearing, ( seed + 8192 ) * 64 + k ++ ), { grounds, walls, flights, bars, panels } = kit;
 	const groundOf = ( g: Ground ) => named( grounds, g.of ), wallOf = ( w: Wall ) => { const one = named( walls, w.of, w.as ); return is( one, 'leaning' ) ? one as LeaningKit : null; }, flightOf = ( f: Skeleton[ 'flights' ][ number ] ) => { const one = named( flights, f.of ); return is( one, 'blocks' ) ? one as BlockStair : null; }, barOf = ( b: Bar ) => { const one = named( bars, b.of, b.as ); return is( one, 'rod', 'beam' ) ? one as Rod | Beam : null; };
 	const reliefOf = ( p: Panel ) => { const one = named( panels, p.of ); return is( one, 'relief' ) ? one as Relief : null; };
-	for ( const [ one, all ] of sorted( house.grounds, groundOf ) ) {
-
-		massed( next( 'grounds' ), all[ 0 ].of ?? 'ground', all, one, house.grounds );
-		// (what fills a body stays where its face has fallen)
-		if ( decay?.fallen && one.as === 'mass' ) cored( build.structure( bearing, ( seed + 8192 ) * 64 + 40 + k ), all, one );
-
-	}
+	for ( const [ one, all ] of sorted( house.grounds, groundOf ) ) massed( next( 'grounds' ), all[ 0 ].of ?? 'ground', all, one, house.grounds );
+	// (what fills a body goes more slowly than its face: it shows where that has come off, and slides after it)
+	if ( old && decay?.fallen && kit.fill ) filled( build.structure( bearing, ( seed + 8192 ) * 64 + 40 ), house.grounds, old.aging, aged( house, { ...decay, fallen: 0.8 * decay.fallen }, seed ).aging, kit.fill );
 	for ( const [ one, all ] of sorted( house.walls, wallOf ) ) leaningWalls( next( 'walls' ), all, one );
 	for ( const [ one, all ] of sorted( house.flights, flightOf ) ) { const s = next( 'flights' ); for ( const f of all ) blockSteps( s, f, one ); }
 	for ( const [ one, all ] of sorted( house.bars, barOf ) ) { const s = next( 'bars' ); for ( const b of all ) if ( one.as === 'beam' ) laidOver( s, b, one ); else rodded( s, b, one ); }
 	for ( const [ one, all ] of sorted( house.panels, reliefOf ) ) { const s = next( 'bands' ); for ( const p of all ) relieved( s, p, one ); }
+	const rest: Skeleton = { ...house, grounds: [], walls: house.walls.filter( ( w ) => ! wallOf( w ) ), flights: house.flights.filter( ( f ) => ! flightOf( f ) ), bars: house.bars.filter( ( b ) => ! barOf( b ) ), panels: house.panels.filter( ( p ) => ! reliefOf( p ) ) }, bare = old && house.grounds.some( ( g ) => g.in !== undefined ) && ! rest.walls.length && ! rest.posts.length && ! rest.roofs.length;
+	// (where nothing else stands, what lies on the bodies goes with them)
+	erected( build, bare ? old.bearing( bearing, 'bands' ) : bearing, seed, rest, kit as unknown as DesertKit, bare ? undefined : decay );
 	old?.settled( build, bearing, ( seed + 8192 ) * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] }, CORE );
-	erected( build, bearing, seed, { ...house, grounds: [], walls: house.walls.filter( ( w ) => ! wallOf( w ) ), flights: house.flights.filter( ( f ) => ! flightOf( f ) ), bars: house.bars.filter( ( b ) => ! barOf( b ) ), panels: house.panels.filter( ( p ) => ! reliefOf( p ) ) }, kit as unknown as DesertKit, decay );
 
 }

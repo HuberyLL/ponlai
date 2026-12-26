@@ -5,7 +5,8 @@
 import type { Carved, Colour, Inlay, InlayPiece, Order, Placed, Point } from '../../../render/building.ts';
 import type { Fitted, Hewn } from '../Fitted.ts';
 import { box } from '../Making.ts';
-import type { BlockStair, LeaningKit, MassKit, WholeKit } from '../Masses.ts';
+import { CORE as RUBBLE_CORE } from '../europe/Masonries.ts';
+import type { BlockStair, Fill, LeaningKit, MassKit, WholeKit } from '../Masses.ts';
 import type { Spread } from '../Skins.ts';
 import { moulding } from '../Mouldings.ts';
 import type { MouldBand, OrderKit, PedestalKit } from '../Orders.ts';
@@ -71,6 +72,11 @@ const MASK: Relief = { as: 'relief', wide: 1.2, high: 0.8, fits: 'whole', of: { 
 	{ form: { kind: 'limb', line: [ [ 0.05, 0, 0, 0.09 ], [ 0.2, - 0.05, 0, 0.085 ], [ 0.34, - 0.02, 0, 0.075 ], [ 0.43, 0.09, 0, 0.065 ], [ 0.4, 0.19, 0, 0.05 ] ] }, at: [ 0, 0.05, 0 ], turn: [ 0, - Math.PI / 2, 0 ] },
 ] } } };
 const ROUGH = hewn( 'maya block', LIMESTONE, [ 0.27, 0.31, 0.24, 0.29 ], [ 0.32, 0.45, 0.58, 0.7 ], { thick: 0.3, joint: [ 0.012, 0.012 ], loose: [ 0.01, 0.012 ] } ), VENEER = hewn( 'veneer block', LIMESTONE, [ 0.32, 0.36, 0.3 ], [ 0.42, 0.55, 0.7, 0.9 ], { thick: 0.25 } ), STEP_BLOCK = hewn( 'step block', LIMESTONE, [ 0.3 ], [ 0.5, 0.7, 0.95 ], { joint: [ 0.01, 0.006 ] } );
+/** What such a body is filled with: stones as they came, thrown into earth; bricks of mud, laid in courses. */
+const FILLS = {
+	rubble: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, chips: undefined, fine: 0.008 }, colours: [ [ [ 0.45, 0.35, 0.225 ], [ 0.4, 0.3, 0.185 ] ], [ [ 0.5, 0.4, 0.27 ], [ 0.43, 0.33, 0.21 ] ], [ [ 0.36, 0.27, 0.16 ] ] ] }, size: [ 0.44, 0.27 ], askew: 0.6, behind: 0.34 },
+	mud: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, surface: 'mud', chips: undefined, fine: 0.008 }, colours: [ [ [ 0.44, 0.32, 0.2 ], [ 0.4, 0.285, 0.175 ] ], [ [ 0.48, 0.355, 0.225 ] ] ], knocked: [ 0.14, 0.2 ], round: 0.03, breaks: 1.2, leans: [ 0.1, 0.3 ] }, size: [ 0.5, 0.22 ], askew: 0.22, behind: 0.36 },
+} as const satisfies Readonly<Record<string, Fill>>;
 
 // ---- the Inca: stones cut to one another, straw, rope
 const CUSHIONS = fitted( 'fitted stone', GRANITE, [ 0.52, 0.4 ], { edge: 0.03, swells: 0.07, thick: 0.4, arms: [ 0.75, 0.42 ], lintel: [ 0.34, 0.32 ], tones: SLOPE_TONES.slice( 0, 3 ), plan: { mixed: 0.4, corners: 0.25, heavier: 0.35 } } ), GIANTS = fitted( 'giant stone', LIMESTONE, [ 2.1, 1.9 ], { edge: 0.1, swells: 0.11, round: 0.2, thick: 1.4, joint: 0.012, arms: [ 2.8, 1.9 ], proud: 0.08, tones: GREY_TONES, plan: { mixed: 0.75, corners: 1, heavier: 0.9, ragged: 0.45 } } ), FIELDSTONE = fitted( 'field stone', GRANITE, [ 0.36, 0.24 ], { edge: 0.03, swells: 0.1, thick: 0.35, joint: 0.022, proud: 0.025, arms: [ 0.6, 0.36 ], lintel: [ 0.26, 0.3 ], tones: SLOPE_TONES, plan: { mixed: 0.55, corners: 0.6 } } );
@@ -84,25 +90,25 @@ const list = ( kit: AncientKit ): AncientKit => ( { ...PLAIN, ...kit } );
 export const ANCIENT = {
 	materials: ANCIENT_MATERIALS,
 	/** the sandstone of the Nile: blocks, columns, one hollow cornice */
-	sandstone: list( { grounds: { other: mass( BLOCKS ), tower: mass( pictured( 'pictured block', TEMPLE_WALL, SANDSTONE, 0.4, 0.014 ), { top: BLOCKS, backs: { other: BLOCKS }, cheeks: BLOCKS } ), jamb: mass( pictured( 'pictured jamb', TEMPLE_ROWS, SANDSTONE, 0.3, 0.012 ), { top: BLOCKS } ), needle: whole( RED_GRANITE ), 'needle tip': whole( RED_GRANITE ), pedestal: whole( RED_GRANITE ), plinth: whole( RED_GRANITE ), seated: seatedKing( GRANITE ), sphinx: lyingLion( SANDSTONE ) }, walls: { other: walls( BLOCKS ), pictured: walls( pictured( 'pictured wall', TEMPLE_ROWS, SANDSTONE, 0.3, 0.01 ), { top: BLOCKS, cheeks: BLOCKS } ) }, posts: { other: order( ANCIENT_ORDERS.shutBud, SANDSTONE, { pictures: COLUMN_PICTURES } ), openFlower: order( ANCIENT_ORDERS.openFlower, SANDSTONE, { pictures: COLUMN_PICTURES } ), budBundle: order( ANCIENT_ORDERS.budBundle, SANDSTONE ) }, bars: { other: beam( SANDSTONE, { picture: BEAM_SIGNS } ), roll: { as: 'rod', look: SANDSTONE.cut, long: 1.8 }, mast: MAST }, bands: { other: hollow( SANDSTONE ) }, panels: { lattice: STONE_LATTICE, winged: relief( WINGED( { ...SANDSTONE.cut, chips: undefined, fine: 0.01 } ), 5.2, 1.1 ) } } ),
+	sandstone: list( { grounds: { other: mass( BLOCKS ), tower: mass( pictured( 'pictured block', TEMPLE_WALL, SANDSTONE, 0.4, 0.014 ), { top: BLOCKS, backs: { other: BLOCKS }, cheeks: BLOCKS } ), jamb: mass( pictured( 'pictured jamb', TEMPLE_ROWS, SANDSTONE, 0.3, 0.012 ), { top: BLOCKS } ), needle: whole( RED_GRANITE ), 'needle tip': whole( RED_GRANITE ), pedestal: whole( RED_GRANITE ), plinth: whole( RED_GRANITE ), seated: seatedKing( GRANITE ), sphinx: lyingLion( SANDSTONE ) }, walls: { other: walls( BLOCKS ), pictured: walls( pictured( 'pictured wall', TEMPLE_ROWS, SANDSTONE, 0.3, 0.01 ), { top: BLOCKS, cheeks: BLOCKS } ) }, posts: { other: order( ANCIENT_ORDERS.shutBud, SANDSTONE, { pictures: COLUMN_PICTURES } ), openFlower: order( ANCIENT_ORDERS.openFlower, SANDSTONE, { pictures: COLUMN_PICTURES } ), budBundle: order( ANCIENT_ORDERS.budBundle, SANDSTONE ), palm: order( ANCIENT_ORDERS.palm, SANDSTONE ) }, bars: { other: beam( SANDSTONE, { picture: BEAM_SIGNS } ), roll: { as: 'rod', look: SANDSTONE.cut, long: 1.8 }, mast: MAST }, bands: { other: hollow( SANDSTONE ) }, panels: { lattice: STONE_LATTICE, winged: relief( WINGED( { ...SANDSTONE.cut, chips: undefined, fine: 0.01 } ), 5.2, 1.1 ) } } ),
 	/** the white limestone of the west bank */
 	limestone: list( { grounds: { other: mass( PALE_BLOCKS ) }, walls: { other: walls( PALE_BLOCKS ) }, posts: { other: pillar( LIMESTONE ), manySided: order( ANCIENT_ORDERS.manySided, LIMESTONE ) }, bars: { other: beam( LIMESTONE ) }, bands: { other: hollow( LIMESTONE ) }, flights: { other: stair( PALE_BLOCKS ) } } ),
 	/** a pyramid under its coat, and without it */
 	pyramid: list( { grounds: { other: mass( SMOOTH ), course: mass( CORE, { edge: 1.1, top: null } ) }, walls: { other: walls( SMOOTH ) } } ),
 	/** burnt brick round a hill of mud brick */
-	brick: list( { grounds: { other: mass( brick, { top: mud } ) }, walls: { other: DESERT_LISTS.straw.walls.other }, flights: { other: stair( brick, { slope: brick } ) } } ),
+	brick: list( { fill: FILLS.mud, grounds: { other: mass( brick, { top: mud } ) }, walls: { other: DESERT_LISTS.straw.walls.other }, flights: { other: stair( brick, { slope: brick } ) } } ),
 	/** glazed brick, blue */
 	glazed: list( { walls: { other: { as: 'faced', of: BLUE_BRICK, lining: { ...STRAW_MUD, surface: 'brick' } }, merlons: { ...DESERT_LISTS.red.walls.steps, piece: { ...( DESERT_LISTS.red.walls.steps as Crest ).piece, ...BLUE_LOOK } } as Crest }, panels: { ...Object.fromEntries( Object.entries( GATE_BEASTS ).map( ( [ name, { of, wide, high } ] ) => [ name, relief( of, wide, high, { proud: 0.022, variants: 3 } ) ] ) ), flowers: relief( GATE_BORDERS.flowers, ...GATE_BORDERS.size.flowers, { fits: 'repeat', proud: 0.004, variants: 3 } ), strip: relief( GATE_BORDERS.strip, ...GATE_BORDERS.size.strip, { fits: 'repeat', proud: 0.004 } ), 'arch flowers': relief( GATE_BORDERS.arch( ARCH.radius, ARCH_STONE ), ARCH_STONE, 0.62, { proud: 0.004 } ) } } ),
 	/** reed and nothing else */
 	reed: list( { grounds: { mat: { as: 'mass', face: MATS } }, walls: { other: walls( MATS ) }, panels: { 'reed lattice': REED_LATTICE }, bars: { 'reed arch': reed( REEDS, 18, { band: ROPE_BAND } ), 'reed post': reed( REEDS, 22, { band: ROPE_BAND, tapers: 0.42, long: 2.4 } ), 'reed rib': reed( REEDS, 7 ), other: null } } ),
 	/** the limestone of the forest */
-	forest: list( { grounds: { other: mass( ROUGH, { top: mud, backs: { panel: ROUGH, 'comb figure': pictured( 'comb figure', COMB_LORD, LIMESTONE, 0.3, 0.02 ) } } ), 'serpent head': snakeHead( LIMESTONE ) }, walls: { other: walls( ROUGH ) }, flights: { other: stair( STEP_BLOCK, { slope: VENEER, side: ROUGH } ) }, posts: { other: order( ANCIENT_ORDERS.drumAndSlab, LIMESTONE ) }, bands: { other: belt( LIMESTONE ) }, panels: { lords: relief( FOREST_PANEL, 2.4, 1.5 ) } } ),
+	forest: list( { fill: FILLS.rubble, grounds: { other: mass( ROUGH, { top: mud, backs: { panel: ROUGH, 'comb figure': pictured( 'comb figure', COMB_LORD, LIMESTONE, 0.3, 0.02 ) } } ), 'serpent head': snakeHead( LIMESTONE ) }, walls: { other: walls( ROUGH ) }, flights: { other: stair( STEP_BLOCK, { slope: VENEER, side: ROUGH } ) }, posts: { other: order( ANCIENT_ORDERS.drumAndSlab, LIMESTONE ) }, bands: { other: belt( LIMESTONE ) }, panels: { lords: relief( FOREST_PANEL, 2.4, 1.5 ) } } ),
 	/** smooth walls below, a mosaic above */
 	mosaic: list( { grounds: { other: mass( ROUGH, { top: mud } ), 'mosaic zone': mass( VENEER ), plinth: mass( VENEER ) }, walls: { other: walls( VENEER ) }, flights: { other: stair( STEP_BLOCK ) }, bands: { other: belt( LIMESTONE ) }, panels: { mask: MASK, net: { of: NET, proud: 0.02 }, fret: { of: FRET, across: true, proud: 0.03 }, 'fret turned': { of: FRET_TURNED, across: true, proud: 0.03 } } } ),
 	/** plaster over everything */
 	plastered: list( { grounds: { other: mass( RED_PLASTER ), 'snake tier': mass( RED_PLASTER, { backs: { panel: pictured( 'snake panel', SNAKES, LIMESTONE, 0.2, 0.012, { surface: 'gypsum' } ) } } ), 'cat tier': mass( RED_PLASTER, { backs: { panel: pictured( 'cat panel', CATS, LIMESTONE, 0.2, 0.012, { surface: 'gypsum' } ) } } ) }, walls: { other: walls( mud ) }, flights: { other: stair( STEP_BLOCK, { slope: RED_PLASTER, side: RED_PLASTER } ) } } ),
 	/** granite of the mountains, straw */
-	mountain: list( { grounds: { other: mass( FIELDSTONE, { top: grassy } ) }, walls: { other: walls( CUSHIONS, { lean: 0.05, top: CUSHIONS } ) }, roofs: { other: { cover: SHAGGY, rafter: { ...EUROPE_LISTS.weald.roofs!.other!.rafter!, apart: 0.6 } } } } ),
+	mountain: list( { grounds: { other: mass( FIELDSTONE, { top: grassy } ), house: mass( CUSHIONS ) }, walls: { other: walls( CUSHIONS, { lean: 0.05, top: CUSHIONS } ) }, roofs: { other: { cover: SHAGGY, rafter: { ...EUROPE_LISTS.weald.roofs!.other!.rafter!, apart: 0.6 } } } } ),
 	/** stones larger than a man */
 	giant: list( { grounds: { other: mass( GIANTS, { top: grassy } ) }, walls: { other: walls( GIANTS ) } } ),
 	/** cables braided from grass */

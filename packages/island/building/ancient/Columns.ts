@@ -19,6 +19,9 @@ export const ANCIENT_ORDERS = {
 	/** the same as a bundle of stalks, each with a bud of its own */
 	budBundle: { ...PLAIN, name: 'budBundle', column: 4.8, base: { round: [ [ 'fillet', 0.13, 0.66 ] ] }, shaft: { top: 0.88, swell: 0.6, drums: 5, foot: 0.14, flutes: { count: 8, deep: 0.05 } },
 		capital: { as: 'cushion', high: 1.4, stalks: true, round: [ [ 'fillet', 0.02, 0.43 ], ...TIED, [ 'slope', 0.05, 0.5 ], [ 'slope', 0.16, 0.525 ], [ 'slope', 0.3, 0.49 ], [ 'slope', 0.38, 0.39 ] ], slab: [ 0.24, 0.42 ] } },
+	/** a palm: a round stem, eight leaves that bend out over its bands */
+	palm: { ...PLAIN, name: 'palm', column: 6.4, base: { round: [ [ 'fillet', 0.13, 0.66 ] ] }, shaft: { top: 0.86, swell: 0.4, drums: 6 },
+		capital: { as: 'cushion', high: 1.5, stalks: { count: 8, deep: 0.075 }, round: [ [ 'fillet', 0.02, 0.43 ], ...TIED, [ 'slope', 0.1, 0.5 ], [ 'slope', 0.42, 0.55 ], [ 'cavetto', 0.4, 0.72 ], [ 'fillet', 0.05, 0.7 ] ], slab: [ 0.25, 0.4 ] } },
 	/** a pillar whose corners were cut away until it had sixteen sides, a slab on it */
 	manySided: { ...PLAIN, name: 'manySided', column: 5.4, base: { round: [ [ 'fillet', 0.08, 0.7 ] ] }, shaft: { top: 0.86, swell: 0, drums: 4, flutes: { count: 16, deep: 0.012, as: 'edge' } }, capital: { as: 'cushion', high: 0.24, round: [ [ 'fillet', 0.015, 0.43 ], [ 'fillet', 0.015, 0.435 ] ], slab: [ 0.21, 0.5 ] } },
 	/** the Maya's: a plain drum under a slab wider than it */
