@@ -18,7 +18,7 @@ import { EUROPE_WOODS } from './Woods.ts';
 export const EUROPE_WORKS = { materials: { ...EUROPE_GLASS.materials, ...EUROPE_BRICKS.materials, ...EUROPE_ROOFS.materials, ...EUROPE_METALS.materials, ...EUROPE_WALLS.materials, ...EUROPE_STONES.materials, ...EUROPE_WOODS.materials }, ...EUROPE_LISTS };
 type Lists = typeof EUROPE_LISTS;
 
-const piece = ( list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 2, age = 0.45, damp = 0.08 }: { turn?: number } & Partial<Bearing> = {} ): Sample<typeof EUROPE_WORKS> => ( build: Build, numbers, seed: number ) => housed( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as EuropeKit );
+const piece = ( build: Build, numbers: typeof EUROPE_WORKS, seed: number, list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 2.6, age = 0.45, damp = 0.08 }: { turn?: number } & Partial<Bearing> = {} ): void => housed( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as EuropeKit );
 const RAD = Math.PI / 180, window_ = ( at: number, foot = 0.95, high = 1 ): Opens => opens( 'casement', at, 1.05, foot, high );
 
 /** The end of a small house under a roof: the wall only as high as it takes to see the eave from below. */
@@ -61,34 +61,34 @@ const TILE_ROOF = pitched( { as: 'half', upto: 0.9, over: 0.22 }, 50, 0.32 );
 
 export const EUROPE_WORK_SAMPLES: Readonly<Record<string, Sample<typeof EUROPE_WORKS>>> = {
 	// ---- roofs: a verge, a hip and a ridge each
-	tiledroof: piece( 'weald', () => roofEnd( 3.6, 3.6, TILE_ROOF ) ),
-	tiledroofturned: piece( 'german', () => together( roofEnd( 4.4, 3, pitched( { as: 'hips' }, 56, 0.3, { flatter: [ 0.9, 40 ] } ) ), across( [ 0.2, 1.05 ], 2, 1.2, 1.3, 0.75, { pitch: 56, eave: 0.12, rafter: 0.08, cover: 0.08 }, { front: undefined, storeys: [ { high: 0.75, opens: [ [ opens( 'casement', 0.6, 0.55, 0.12, 0.5 ) ] ] } ] } ) ), { turn: 27 * RAD } ),
-	slateroof: piece( 'cotswold', () => together( roofEnd( 3.6, 3.4, pitched( { as: 'gables', over: 0.1 }, 50, 0.28 ) ), chimney( [ 0.9, 0 ], 3.1, 1.5 ) ) ),
-	strawhouse: piece( 'thatch', () => roofEnd( 3.6, 3.4, pitched( { as: 'half', upto: 0.8, over: 0.3 }, 52, 0.45, { cover: 0.42 } ) ), { coarse: 2.4 } ),
-	hollowroof: piece( 'tuscan', () => roofEnd( 3.6, 3.4, pitched( { as: 'hips' }, 24, 0.55 ) ) ),
-	shingleroof: piece( 'stave', () => together( roofEnd( 3, 2.8, pitched( { as: 'gables', over: 0.35 }, 60, 0.35, { rafter: 0.1 } ), { thick: 0.12 }, 1.2 ), bones( { posts: [ { of: 'dragon', foot: [ - 1.8, 1.2 + 1.4 * Math.tan( 60 * RAD ) + 0.05, 0 ], head: [ - 1.8, 2.5 + 1.4 * Math.tan( 60 * RAD ), 0 ], radius: 0.05, corner: false, way: [ - 1, 0, 0 ] } ] } ) ) ),
-	leadenroof: piece( 'minster', () => roofEnd( 3.6, 2.6, pitched( { as: 'lean', over: 0.05 }, 24, 0.12 ), { of: [ 'wall', 'wall', null, 'wall' ], gable: undefined } ) ),
-	conedroof: piece( 'castle', () => carried( { on: { round: 1.7 }, of: 'wall', thick: 0.4, storeys: [ { high: 1.3 } ], roof: pitched( { as: 'cone' }, 58, 0.3, { flatter: [ 0.7, 44 ], of: 'cap' } ) } ) ),
+	tiledroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'weald', () => roofEnd( 3.6, 3.6, TILE_ROOF ) ),
+	tiledroofturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'german', () => together( roofEnd( 4.4, 3, pitched( { as: 'hips' }, 56, 0.3, { flatter: [ 0.9, 40 ] } ) ), across( [ 0.2, 1.05 ], 2, 1.2, 1.3, 0.75, { pitch: 56, eave: 0.12, rafter: 0.08, cover: 0.08 }, { front: undefined, storeys: [ { high: 0.75, opens: [ [ opens( 'casement', 0.6, 0.55, 0.12, 0.5 ) ] ] } ] } ) ), { turn: 27 * RAD } ),
+	slateroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => together( roofEnd( 3.6, 3.4, pitched( { as: 'gables', over: 0.1 }, 50, 0.28 ) ), chimney( [ 0.9, 0 ], 3.1, 1.5 ) ) ),
+	strawhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'thatch', () => roofEnd( 3.6, 3.4, pitched( { as: 'half', upto: 0.8, over: 0.3 }, 52, 0.45, { cover: 0.42 } ) ), { coarse: 2.8 } ),
+	hollowroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'tuscan', () => roofEnd( 3.6, 3.4, pitched( { as: 'hips' }, 24, 0.55 ) ) ),
+	shingleroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'stave', () => together( roofEnd( 3, 2.8, pitched( { as: 'gables', over: 0.35 }, 60, 0.35, { rafter: 0.1 } ), { thick: 0.12 }, 1.2 ), bones( { posts: [ { of: 'dragon', foot: [ - 1.8, 1.2 + 1.4 * Math.tan( 60 * RAD ) + 0.05, 0 ], head: [ - 1.8, 2.5 + 1.4 * Math.tan( 60 * RAD ), 0 ], radius: 0.05, corner: false, way: [ - 1, 0, 0 ] } ] } ) ) ),
+	leadenroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'minster', () => roofEnd( 3.6, 2.6, pitched( { as: 'lean', over: 0.05 }, 24, 0.12 ), { of: [ 'wall', 'wall', null, 'wall' ], gable: undefined } ) ),
+	conedroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'castle', () => carried( { on: { round: 1.7 }, of: 'wall', thick: 0.4, storeys: [ { high: 1.3 } ], roof: pitched( { as: 'cone' }, 58, 0.3, { flatter: [ 0.7, 44 ], of: 'cap' } ) } ) ),
 	// ---- frames
-	framecorner: piece( 'close', () => jettied( 3, 2.8 ) ),
-	framecornerturned: piece( 'nogged', () => jettied( 3.8, 2.4, 0.3 ), { turn: - 24 * RAD } ),
-	germanframe: piece( 'german', () => jettied( 3.4, 2.8, 0.3 ) ),
-	netframe: piece( 'french', () => jettied( 3.2, 2.8, 0.35 ) ),
-	hallroof: piece( 'weald', () => hall( 'crown' ) ),
-	hallroofturned: piece( 'cotswold', () => hall( 'hammer', 6.2, 2.4 ), { turn: 18 * RAD } ),
+	framecorner: ( build, numbers, seed ) => piece( build, numbers, seed, 'close', () => jettied( 3, 2.8 ) ),
+	framecornerturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'nogged', () => jettied( 3.8, 2.4, 0.3 ), { turn: - 24 * RAD } ),
+	germanframe: ( build, numbers, seed ) => piece( build, numbers, seed, 'german', () => jettied( 3.4, 2.8, 0.3 ) ),
+	netframe: ( build, numbers, seed ) => piece( build, numbers, seed, 'french', () => jettied( 3.2, 2.8, 0.35 ) ),
+	hallroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'weald', () => hall( 'crown' ) ),
+	hallroofturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => hall( 'hammer', 6.2, 2.4 ), { turn: 18 * RAD } ),
 	// ---- what stands in a wall
-	churchwindow: piece( 'minster', () => walled( 3.2, 4.2, 0.7, [ arched( 'traceried', 1.6, 1.9, 0.7, 1.7, 'pointed', 1.45, { lights: 3, ring: 0.3 } ) ] ) ),
-	churchwindowturned: piece( 'cotswold', () => walled( 4.6, 3.6, 0.7, [ arched( 'traceried', 1.4, 1.2, 0.8, 1.1, 'pointed', 1, { lights: 2, ring: 0.28 } ), arched( 'lancet', 3.4, 0.6, 0.9, 1.2, 'pointed', 0.55, { ring: 0.26, sunk: 0.2 } ) ] ), { turn: 22 * RAD } ),
-	churchportal: piece( 'minster', () => walled( 3.6, 3.8, 0.9, [ arched( 'portal', 1.8, 2, 0, 1.75, 'pointed', 1.4, { ring: 0.34 } ) ] ) ),
-	castlegate: piece( 'castle', () => walled( 4.6, 4.6, 1, [ arched( 'gate', 2.3, 2.5, 0, 2.1, 'pointed', 1.5, { ring: 0.42 } ) ], { head: { ...BATTLED, high: 1.5, sill: 0.8, merlon: 1.1, gap: 0.6 } } ) ),
-	townhousewindow: piece( 'hansa', () => walled( 3.4, 3.6, 0.5, [ arched( 'archwindow', 1.7, 1.7, 0.8, 1.2, 'arc', 0.6, { ring: 0.28 } ) ] ) ),
-	shopfront: piece( 'german', () => carried( { on: box( 3.4, 0.24 ), of: [ 'wall', null, null, null ], thick: 0.22, storeys: [ { high: 2.7, opens: [ [ opens( 'shop', 1.15, 1.6, 0.8, 1.3 ), opens( 'housedoor', 2.75, 0.95, 0, 1.95 ) ] ] } ] } ) ),
+	churchwindow: ( build, numbers, seed ) => piece( build, numbers, seed, 'minster', () => walled( 3.2, 4.2, 0.7, [ arched( 'traceried', 1.6, 1.9, 0.7, 1.7, 'pointed', 1.45, { lights: 3, ring: 0.3 } ) ] ) ),
+	churchwindowturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'cotswold', () => walled( 4.6, 3.6, 0.7, [ arched( 'traceried', 1.4, 1.2, 0.8, 1.1, 'pointed', 1, { lights: 2, ring: 0.28 } ), arched( 'lancet', 3.4, 0.6, 0.9, 1.2, 'pointed', 0.55, { ring: 0.26, sunk: 0.2 } ) ] ), { turn: 22 * RAD } ),
+	churchportal: ( build, numbers, seed ) => piece( build, numbers, seed, 'minster', () => walled( 3.6, 3.8, 0.9, [ arched( 'portal', 1.8, 2, 0, 1.75, 'pointed', 1.4, { ring: 0.34 } ) ] ) ),
+	castlegate: ( build, numbers, seed ) => piece( build, numbers, seed, 'castle', () => walled( 4.6, 4.6, 1, [ arched( 'gate', 2.3, 2.5, 0, 2.1, 'pointed', 1.5, { ring: 0.42 } ) ], { head: { ...BATTLED, high: 1.5, sill: 0.8, merlon: 1.1, gap: 0.6 } } ) ),
+	townhousewindow: ( build, numbers, seed ) => piece( build, numbers, seed, 'hansa', () => walled( 3.4, 3.6, 0.5, [ arched( 'archwindow', 1.7, 1.7, 0.8, 1.2, 'arc', 0.6, { ring: 0.28 } ) ] ) ),
+	shopfront: ( build, numbers, seed ) => piece( build, numbers, seed, 'german', () => carried( { on: box( 3.8, 0.24 ), of: [ 'wall', null, null, null ], thick: 0.22, storeys: [ { high: 2.7, opens: [ [ opens( 'stall', 1.25, 1.7, 0.8, 1.35 ), opens( 'housedoor', 3.05, 0.95, 0, 1.95 ) ] ] }, { high: 2.1, floor: 0.26, out: [ 0.3, 0, 0, 0 ], of: [ 'upper', null, null, null ], opens: [ [ opens( 'shuttered', [ 1.05, 2.85 ], 0.8, 0.75, 1 ) ] ] } ] } ) ),
 	// ---- walks, bridges, galleries
-	cloisterwalk: piece( 'abbey', () => walk( 2, 1.9 ) ),
-	cloisterwalkturned: piece( 'tuscan', () => walk( 3, 1.6, 2.2 ), { turn: 24 * RAD } ),
-	bridgepier: piece( 'bridge', () => pier( 3.2 ), { coarse: 2.4 } ),
-	inngallery: piece( 'weald', () => gallery( 2 ) ),
-	inngalleryturned: piece( 'close', () => gallery( 3, 1.6 ), { turn: - 20 * RAD } ),
+	cloisterwalk: ( build, numbers, seed ) => piece( build, numbers, seed, 'abbey', () => walk( 2, 1.9 ) ),
+	cloisterwalkturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'tuscan', () => walk( 3, 1.6, 2.2 ), { turn: 24 * RAD } ),
+	bridgepier: ( build, numbers, seed ) => piece( build, numbers, seed, 'bridge', () => pier( 3.2 ), { coarse: 2.8 } ),
+	inngallery: ( build, numbers, seed ) => piece( build, numbers, seed, 'weald', () => gallery( 2 ) ),
+	inngalleryturned: ( build, numbers, seed ) => piece( build, numbers, seed, 'close', () => gallery( 3, 1.6 ), { turn: - 20 * RAD } ),
 	// (a niche in a stepped gable, blind)
-	steppedgable: piece( 'hansa', () => carried( { on: box( 3.6, 2.6 ), of: 'wall', thick: 0.42, storeys: [ { high: 1.2 } ], roof: pitched( { as: 'gables', over: 0 }, 55, 0.25, { toward: true, past: { as: 'steps', high: 0.55, steps: 3 } } ), gable: { of: 'wall', opens: [ arched( 'niche', evenly( 2, 3.6, 1.3 ), 0.62, 0.35, 0.8, 'pointed', 0.5, { ring: 0.14 } ) ] } } ) ),
+	steppedgable: ( build, numbers, seed ) => piece( build, numbers, seed, 'hansa', () => carried( { on: box( 3.6, 2.6 ), of: 'wall', thick: 0.42, storeys: [ { high: 1.2 } ], roof: pitched( { as: 'gables', over: 0 }, 55, 0.25, { toward: true, past: { as: 'steps', high: 0.55, steps: 3 } } ), gable: { of: 'wall', opens: [ arched( 'niche', evenly( 2, 3.6, 1.3 ), 0.62, 0.35, 0.8, 'pointed', 0.5, { ring: 0.14 } ) ] } } ) ),
 };

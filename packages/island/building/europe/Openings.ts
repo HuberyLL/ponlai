@@ -38,6 +38,8 @@ export interface OpeningKit {
 	/** `raised`: how far its feet hang over the threshold, a share of the opening */
 	grille?: { post: Timber; shoe: Carved; stud: Carved; apart: number; raised: number };
 	louvres?: { board: Timber; apart: number };
+	/** boards that close it: a leaf to either side of it, open against the wall; or one let down as a table before it and one held up over it as a roof */
+	shutters?: { board: Timber; ledge: Timber; as: 'aside' | 'stall' };
 	/** bars of iron across and upright, so far apart */
 	grate?: number;
 	/** it goes no further than this: a blind one, closed by a panel */
@@ -170,6 +172,35 @@ function boarded( s: Structure, r: Room, { board, strap, ring, ledge, straps, le
 
 }
 
+/** Boards side by side on two ledges: from a corner along them so far, and across them so far; what `out` points to is the side with the ledges. */
+function leafed( s: Structure, at: Vec, along: Vec, over: Vec, out: Vec, long: number, wide: number, { board, ledge }: { board: Timber; ledge: Timber } ): void {
+
+	const thick = board.size[ 1 ], n = Math.max( 1, Math.round( wide / 0.2 ) ), w = wide / n, spot = ( u: number, v: number, z: number ): Vec => from( from( from( at, along, u ), over, v ), out, z );
+	for ( let i = 0; i < n; i ++ ) s.place( timber( s, 'shutter board', { ...board, size: [ up( long, 0.02 ), thick, tidy( w - 0.003 ) ] }, 4 ), spot( long / 2, ( i + 0.5 ) * w, thick / 2 + jog( s, 0.001 ) ), along, out, { older: jog( s, 0.1 ) } );
+	for ( const t of [ 0.18, 0.82 ] ) s.place( timber( s, 'shutter ledge', { ...ledge, size: [ up( wide - 0.05, 0.02 ), ledge.size[ 1 ], ledge.size[ 2 ] ] }, 2 ), spot( t * long, wide / 2, thick + ledge.size[ 1 ] / 2 ), over, out, { older: jog( s, 0.1 ) } );
+
+}
+
+/** The shutters of an opening, all of them open. */
+function shuttered( s: Structure, { stand, arch: { wide }, high }: Room, { as, ...kit }: NonNullable<OpeningKit[ 'shutters' ]> ): void {
+
+	const { way, out } = stand, r: Room = { stand, arch: { as: 'arc', wide, rise: 0 }, high, flat: true };
+	if ( as === 'aside' ) { for ( const e of [ 1, - 1 ] ) leafed( s, spotIn( r, e * ( wide / 2 + 0.03 ), 0.02, 0.022 ), Y, [ e * way[ 0 ], 0, e * way[ 2 ] ], out, high - 0.04, wide / 2 - 0.02, kit ); return; }
+	const half = high / 2 - 0.02, held = 0.5, up_: Vec = [ out[ 0 ] * Math.cos( held ), Math.sin( held ), out[ 2 ] * Math.cos( held ) ], under: Vec = [ - out[ 0 ] * Math.sin( held ), Math.cos( held ), - out[ 2 ] * Math.sin( held ) ];
+	// (the table's ledges are under it, the roof's too)
+	leafed( s, spotIn( r, - wide / 2 + 0.02, 0.05, 0.03 ), way, out, [ 0, - 1, 0 ], wide - 0.04, half, kit );
+	leafed( s, spotIn( r, - wide / 2 + 0.02, high - 0.04, 0.03 ), way, up_, [ - under[ 0 ], - under[ 1 ], - under[ 2 ] ], wide - 0.04, half, kit );
+	// (what holds them: a leg under each corner of the table, a stay under each of the roof's)
+	for ( const e of [ - 1, 1 ] ) {
+
+		const x = e * ( wide / 2 - 0.12 ), stay = ( a: Vec, b: Vec ): void => { const d: Vec = [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ], l = Math.hypot( ...d ); s.place( timber( s, 'shutter stay', { ...kit.ledge, size: [ up( l, 0.02 ), 0.045, 0.05 ] }, 2 ), [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2, ( a[ 2 ] + b[ 2 ] ) / 2 ], [ d[ 0 ] / l, d[ 1 ] / l, d[ 2 ] / l ], way, { older: jog( s, 0.1 ) } ); };
+		stay( spotIn( r, x, - 0.42, 0.02 ), spotIn( r, x, - 0.02, 0.03 + 0.8 * half ) );
+		stay( spotIn( r, x, high - 0.45, 0.02 ), spotIn( r, x, high - 0.09 + 0.7 * half * Math.sin( held ), 0.03 + 0.7 * half * Math.cos( held ) ) );
+
+	}
+
+}
+
 /** The grille that falls behind a gate: posts shod with iron, bars halved into them. */
 function grilled( s: Structure, r: Room, { post, shoe, stud, apart, raised }: NonNullable<OpeningKit[ 'grille' ]> ): void {
 
@@ -184,8 +215,9 @@ const panelOf = ( { arch, high }: Room ): Point[] => { const head = outlineOf( a
 
 export function opened( s: Structure, o: Opened, kit: OpeningKit ): void {
 
-	const { orders = [], hood, frame, mullion, glass, bars, door, grille, louvres, grate, back: blind, set = o.thick / 3 } = kit;
+	const { orders = [], hood, frame, mullion, glass, bars, door, grille, louvres, shutters, grate, back: blind, set = o.thick / 3 } = kit;
 	let r = roomOf( o ), behind = 0;
+	if ( shutters ) shuttered( s, r, shutters );
 	if ( hood ) mouldedArch( s, 'hood', hood, r.stand, r.flat ? [] : arcsOf( r.arch ), { out: o.hole.ring ?? 0.2 } );
 	for ( const { of, narrows, back: by } of orders ) { r = narrowed( r, narrows ); mouldedRound( s, 'order', of, back( r, by ).stand, r.arch, r.high ); behind = Math.max( behind, by ); }
 	if ( frame ) {
@@ -223,7 +255,7 @@ const flatRoll = ( w: number, d: number, r: number ): Moulding => ( { ...rolled(
 const GLASS: Glazing = { breadth: 0.1, height: 0.141, melts: [ 'quarryB', 'quarryA', 'quarryB', 'quarryC', 'quarryA' ], bars: 0.42 }, DOOR: NonNullable<OpeningKit[ 'door' ]> = { board, strap: hinge.strap, ring: door.ring, ledge: door.ledge, straps: 2 };
 const HOOD: Moulding = { stone: MOULDED, long: 0.4, variants: 3, section: [ [ - 0.06, 0 ], [ 0.03, 0 ], [ 0.055, 0.018 ], [ 0.07, 0.05 ], [ 0.05, 0.07 ], [ 0, 0.1 ], [ - 0.06, 0.1 ] ] };
 const { form: _bed, ...LIME } = EUROPE_ROOFS.ridge.lime.bed, PANEL: Look = { ...LIME, fine: 0.01 };
-const OAKEN = EUROPE_WOODS.frame.beam as CoatedTimber;
+const OAKEN = EUROPE_WOODS.frame.beam as CoatedTimber, BOARDS: Timber = { ...board, size: [ 1, 0.024, 0.2 ] }, LEDGE: Timber = { ...door.ledge, size: [ 1, 0.026, 0.09 ] };
 export const OPENINGS = {
 	door: { set: 0.16, door: DOOR },
 	/** a church's doorway in three orders */
@@ -238,6 +270,10 @@ export const OPENINGS = {
 	/** in a timber wall: a frame with leaded glass, or open between bars of oak */
 	casement: { frame: { wood: OAKEN, broad: 0.09, deep: 0.12 }, set: 0.05, mullion: undefined, glass: GLASS },
 	bars: { frame: { wood: OAKEN, broad: 0.09, deep: 0.13 }, set: 0.05, bars: { wood: OAKEN, thick: 0.055, apart: 0.17 } },
+	/** the same glass with a leaf of boards to either side */
+	shuttered: { frame: { wood: OAKEN, broad: 0.09, deep: 0.12 }, set: 0.05, glass: GLASS, shutters: { board: BOARDS, ledge: LEDGE, as: 'aside' } },
+	/** where a craftsman sells what he makes: open, with a table before it */
+	stall: { frame: { wood: OAKEN, broad: 0.12, deep: 0.14 }, shutters: { board: BOARDS, ledge: LEDGE, as: 'stall' } },
 	louvres: { set: 0.25, louvres: { board: { ...board, size: [ 1, 0.024, 0.2 ] }, apart: 0.17 } },
 	/** a bell's: louvres in the lights of a traceried window */
 	bellwindow: { set: 0.4, mullion: { look: MOULDED, broad: 0.13, deep: 0.2 }, louvres: { board: { ...board, size: [ 1, 0.024, 0.2 ] }, apart: 0.17 } },

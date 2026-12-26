@@ -600,7 +600,7 @@ function noduleOf( { stone: n }: Numbers[ 'flint' ], line: readonly Point[], rng
 }
 
 /** One split flint for an outline: its seed says how it was struck and what is left of its rind. */
-function flintOf( { stone: n, colours }: Numbers[ 'flint' ], line: readonly Point[], rng: () => number, thick = 0.05, rind = 1 ): Carved {
+export function flintOf( { stone: n, colours }: Numbers[ 'flint' ], line: readonly Point[], rng: () => number, thick = 0.05, rind = 1 ): Carved {
 
 	const xs = line.map( ( p ) => p[ 0 ] ), ys = line.map( ( p ) => p[ 1 ] ), w = Math.max( ...xs ) - Math.min( ...xs ), h = Math.max( ...ys ) - Math.min( ...ys ), size = Math.max( w, h ), near = ( k: number ) => k * ( rng() - 0.5 );
 	const scoops = list( 1 + Math.floor( ( 1.2 + 2.6 * rind ) * rng() ), (): Placed => { const r = size * ( 0.42 + 0.9 * rng() ), deep = 0.0014 + ( 0.0024 + 0.005 * rind ) * rng(); return ball( [ near( 0.9 * w ), near( 0.9 * h ), thick / 2 + r - deep ], [ 2 * r, 2 * r, 2 * r ], { less: true, soft: 0.0006 } ); } );

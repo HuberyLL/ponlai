@@ -28,7 +28,7 @@ import { EUROPE_STONEWORK } from './Stonework.ts';
 import { EUROPE_VAULTINGS } from './Vaultings.ts';
 import { EUROPE_WALLS } from './Walls.ts';
 
-const { rubble, ashlar, brick } = EUROPE_MASONRIES, { cut, squared, pier } = EUROPE_STONES, { string, plinth, cornice, corbel, cover, coping, winder } = EUROPE_STONEWORK, { wood, bent, peg } = EUROPE_FRAMES;
+const { rubble, flint, ashlar, brick } = EUROPE_MASONRIES, { cut, squared, pier } = EUROPE_STONES, { string, plinth, cornice, corbel, cover, coping, winder } = EUROPE_STONEWORK, { wood, bent, peg } = EUROPE_FRAMES;
 type Stone = Omit<Carved, 'form'>;
 /** A piece of oak hewn to a size. */
 const oak = ( high: number, wide: number, long = 1 ): CoatedTimber => ( { ...wood, size: [ long, high, wide ] } );
@@ -113,6 +113,8 @@ export const EUROPE_LISTS = {
 	ochre: list( { other: limed( rubble, OCHRE ), foot: PLAIN_ASHLAR, tower: rubble }, { other: HOLLOW } ),
 	/** squared stone all through, lead on the roofs */
 	minster: list( { other: PLAIN_ASHLAR, tower: PLAIN_ASHLAR }, { other: LEADED, spire: SPIRED, aisle: LEADED } ),
+	/** where the ground gives no stone but flint: squared stone from far away only at the corners and round the openings */
+	norfolk: list( { other: flint, buttress: PLAIN_ASHLAR, turret: PLAIN_ASHLAR, chimney: brick, parapet: PLAIN_ASHLAR }, { other: TILED, spire: SHINGLED, aisle: LEADED } ),
 	/** white monks': squared stone, hollow tiles, a spire of stone */
 	abbey: list( { other: PLAIN_ASHLAR }, { other: HOLLOW, spire: SPIRED } ),
 	castle: list( { other: ashlar, parapet: PLAIN_ASHLAR, wall: ashlar }, { other: LEADED, cap: TILED } ),

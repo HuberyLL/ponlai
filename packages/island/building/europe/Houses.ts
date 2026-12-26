@@ -66,13 +66,13 @@ export function barn( { bays = 6, bay = 4.8, deep = 13, high = 4.4, pitch = 56, 
 // ---- houses of the town
 
 /** A town house of timber whose storeys stand out one over the other, its gable to the street. `storeys`: how high each is from the ground; `sides`: how far each stands out to the front and the two sides. */
-export function gabledHouse( { wide = 8, deep = 11, storeys = [ 3.3, 2.9, 2.7 ], out = 0.32, pitch = 60, flanks = [ true, false ], windows = 3, cross: crossing = 0, eave = 0.35, door = true }: { wide?: number; deep?: number; storeys?: readonly number[]; out?: number; pitch?: number; flanks?: readonly [ left: boolean, right: boolean ]; windows?: number; cross?: number; eave?: number; door?: boolean } = {} ): Skeleton {
+export function gabledHouse( { wide = 8, deep = 11, storeys = [ 3.3, 2.9, 2.7 ], out = 0.32, pitch = 60, flanks = [ true, false ], windows = 3, cross: crossing = 0, eave = 0.35, door = true, stalls = false }: { wide?: number; deep?: number; storeys?: readonly number[]; out?: number; pitch?: number; flanks?: readonly [ left: boolean, right: boolean ]; windows?: number; cross?: number; eave?: number; door?: boolean; stalls?: boolean } = {} ): Skeleton {
 
 	const at = evenly( windows, wide, wide / windows / 2 ), high = storeys.reduce( ( a, b ) => a + b, 0 ), n = storeys.length - 1, w = wide + ( flanks[ 0 ] ? n * out : 0 ) + ( flanks[ 1 ] ? n * out : 0 ), d = deep + n * out, peak = w / 2 * Math.tan( pitch * DEG ), side = evenly( Math.round( deep / 2.6 ), deep, 1.3 );
 	const rows = [ 0.09, 0.38, 0.64 ].map( ( t, k ) => ( { t: t * peak + 0.35, n: windows - k } ) ).filter( ( r ) => r.n > 0 && r.t + 1.4 < 0.9 * peak );
 	const main = carried( { on: box( wide, deep ), of: 'wall', thick: 0.22, storeys: storeys.map( ( h, k ): CarriedStorey => {
 
-		const lit = [ opens( 'casement', k ? at : door ? at.filter( ( _, i ) => i !== windows - 1 ) : at, 1.15, k ? 0.95 : 1, h - ( k ? 1.45 : 1.65 ) ) ], sides = [ opens( 'casement', side, 1, 0.95, h - 1.5 ) ];
+		const lit = [ opens( stalls && ! k ? 'stall' : 'casement', k ? at : door ? at.filter( ( _, i ) => i !== windows - 1 ) : at, 1.15, k ? 0.95 : 1, h - ( k ? 1.45 : 1.65 ) ) ], sides = [ opens( 'casement', side, 1, 0.95, h - 1.5 ) ];
 		return { high: h, ...k ? { floor: 0.28, out: [ out, flanks[ 1 ] ? out : 0, 0, flanks[ 0 ] ? out : 0 ], of: 'upper' } : {}, opens: [ k || ! door ? lit : [ ...lit, opens( 'housedoor', at[ windows - 1 ], 1.15, 0, 2.15 ) ], flanks[ 1 ] ? sides : undefined, undefined, flanks[ 0 ] ? sides : undefined ] };
 
 	} ), roof: pitched( { as: 'gables', over: 0.3 }, pitch, eave, { toward: true, purlins: [ 0.3 * w ], rafter: 0.14 } ), gable: { of: 'gable', out: 0.12, opens: rows.map( ( r ) => opens( 'casement', evenly( r.n, w, w / 2 - ( r.n - 1 ) * 1.05 ), 0.95, r.t, 1.05 ) ) } } );
@@ -139,5 +139,24 @@ export function marketHall( { bays = 8, bay = 3.6, deep = 16, wall = 1.1, high =
 	for ( const end of ends ) end.walls = end.walls.map( ( w ) => ( { ...w, as: 'gable', head: [ [ 0, high + 0.1 ], [ deep / 2, high + rise + 0.1 ], [ deep, high + 0.1 ] ] } ) );
 	const sides = [ 1, - 1 ].map( ( e ) => { const one = carried( { on: box( long - 1.6, 0.6, [ 0, e * ( deep / 2 - 0.3 ) ] ), of: [ e > 0 ? 'low' : null, null, e > 0 ? null : 'low', null ], thick: 0.6, storeys: [ { high: wall } ] } ); return together( one, postedHall( [ [ - long / 2 + 0.8, e * ( deep / 2 - 0.08 ) ], [ long / 2 - 0.8, e * ( deep / 2 - 0.08 ) ], [ long / 2 - 0.8, e * ( deep / 2 - 0.52 ) ], [ 0.8 - long / 2, e * ( deep / 2 - 0.52 ) ] ], high, { bays: [ bays, 0, 0, 0 ], post: 0.15, plate: [ 0.28, 0.26 ], brace: { high: 0.95, size: [ 0.2, 0.14 ] }, foot: wall } ) ); } );
 	return together( ...ends, ...sides, roofed( box( long, deep ), high, pitched( { as: 'gables', over: 0.12 }, pitch, 0.7, { rafter: 0.14, cover: 0.12, purlins: [ 2.7, 5.3 ], truss: { as: 'aisle', at: places, aisle: 4, down: high, post: [ 0.3, 0.28 ], beam: [ 0.32, 0.26 ] } } ) ) );
+
+}
+
+/** A draw well: a ring of stone, two posts with the roller for the rope between them, a small roof over it. */
+export function well( { radius = 0.62, high = 0.85, roof = 2.45, pitch = 48 }: { radius?: number; high?: number; roof?: number; pitch?: number } = {} ): Skeleton {
+
+	const x = radius + 0.2, beam = ( from: Vec, to: Vec, size: number ) => ( { as: 'beam' as const, of: 'plate', from, to, high: size, wide: size } );
+	return together( carried( { on: { round: radius }, of: 'wall', thick: 0.26, storeys: [ { high } ] } ), roofed( box( 2 * x + 0.1, 1.5 ), roof, pitched( { as: 'gables', over: 0.2 }, pitch, 0.12, { purlins: [], rafter: 0.08, cover: 0.08 } ) ), bones( {
+		posts: [ - 1, 1 ].map( ( e ) => ( { of: 'post', foot: [ e * x, 0, 0 ] as Vec, head: [ e * x, roof + 0.7 * Math.tan( pitch * DEG ), 0 ] as Vec, radius: 0.08, corner: false } ) ),
+		bars: [ beam( [ - x, high + 0.5, 0 ], [ x, high + 0.5, 0 ], 0.18 ), ...[ - 1, 1 ].map( ( e ) => beam( [ e * x, roof - 0.02, - 0.72 ], [ e * x, roof - 0.02, 0.72 ], 0.12 ) ), ...[ - 1, 1 ].map( ( e ) => beam( [ - x - 0.1, roof + 0.06, e * 0.7 ], [ x + 0.1, roof + 0.06, e * 0.7 ], 0.12 ) ) ],
+	} ) );
+
+}
+
+/** A yard behind its wall, and the gate one drives a cart through, under a roof of its own. */
+export function walledYard( { wide = 11, deep = 8, high = 2, thick = 0.4, gate = 2.6 }: { wide?: number; deep?: number; high?: number; thick?: number; gate?: number } = {} ): Skeleton {
+
+	const w = wide / 2, d = deep / 2, g = gate / 2 + 0.65, free = ( [ x0, z0 ]: Corner, [ x1, z1 ]: Corner ) => { const l = Math.hypot( x1 - x0, z1 - z0 ); return { as: 'free' as const, of: 'wall', from: [ x0, 0, z0 ] as Vec, to: [ x1, 0, z1 ] as Vec, thick, head: [ [ 0, high ], [ l, high ] ] as Array<[ number, number ]>, out: [ - ( z1 - z0 ) / l, 0, ( x1 - x0 ) / l ] as Vec, holes: [] }; };
+	return together( bones( { walls: [ free( [ g - 0.05, d ], [ w, d ] ), free( [ w, d ], [ w, - d ] ), free( [ w, - d ], [ - w, - d ] ), free( [ - w, - d ], [ - w, d ] ), free( [ - w, d ], [ 0.05 - g, d ] ) ] } ), carried( { on: box( 2 * g, 0.7, [ 0, d ] ), of: [ 'wall', null, null, null ], thick: 0.7, storeys: [ { high: 3.3, opens: [ [ arched( 'barndoor', g, gate, 0, 2.1, 'arc', 0.7, { ring: 0.32 } ) ] ] } ], roof: pitched( { as: 'gables', over: 0.12 }, 46, 0.2, { rafter: 0.08, cover: 0.09 } ), gable: { of: 'wall', thick: 0.3 } } ) );
 
 }

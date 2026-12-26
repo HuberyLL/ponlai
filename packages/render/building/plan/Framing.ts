@@ -88,8 +88,8 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 	const great: Array<readonly [ number, number, number, number ]> = [];
 	const stand = beams.filter( ( u ) => u.as === 'post' ), rightUp = room, brace = ( post: typeof beams[ 0 ], e: 1 | - 1, kind: Brace, far: number ) => {
 
-		const x = post.x + e * post.wide / 2, reach = ( want: number ) => Math.min( want, far ), clearOf = ( to: number, y0: number, y1: number ) => ! open.some( ( h ) => Math.min( x, to ) < h.b + 0.02 && Math.max( x, to ) > h.a - 0.02 && y0 < h.head && y1 > h.foot ), top = Math.min( post.top, level ? up : post.top ), t = low + 0.02;
-		const lay = ( from: Point, to: Point, bow = 0 ) => { if ( clearOf( to[ 0 ], Math.min( from[ 1 ], to[ 1 ] ), Math.max( from[ 1 ], to[ 1 ] ) ) && [ from, to, [ ( from[ 0 ] + to[ 0 ] ) / 2, ( from[ 1 ] + to[ 1 ] ) / 2 ] as Point ].every( ( q ) => inside( q ) >= - 0.03 ) ) { put( 'brace', from, to, p.brace, bow ); great.push( [ Math.min( from[ 0 ], to[ 0 ] ), Math.max( from[ 0 ], to[ 0 ] ), Math.min( from[ 1 ], to[ 1 ] ), Math.max( from[ 1 ], to[ 1 ] ) ] ); } };
+		const x = post.x + e * post.wide / 2, reach = ( want: number ) => Math.min( want, far ), clearOf = ( from: Point, to: Point ) => { for ( let i = 0; i <= 12; i ++ ) { const u = from[ 0 ] + ( to[ 0 ] - from[ 0 ] ) * i / 12, v = from[ 1 ] + ( to[ 1 ] - from[ 1 ] ) * i / 12, r = 0.4 * p.brace; if ( open.some( ( h ) => u + r > h.a && u - r < h.b && v + r > h.foot && v - r < h.head ) ) return false; } return true; }, top = Math.min( post.top, level ? up : post.top ), t = low + 0.02;
+		const lay = ( from: Point, to: Point, bow = 0 ) => { if ( clearOf( from, to ) && [ from, to, [ ( from[ 0 ] + to[ 0 ] ) / 2, ( from[ 1 ] + to[ 1 ] ) / 2 ] as Point ].every( ( q ) => inside( q ) >= - 0.03 ) ) { put( 'brace', from, to, p.brace, bow ); great.push( [ Math.min( from[ 0 ], to[ 0 ] ), Math.max( from[ 0 ], to[ 0 ] ), Math.min( from[ 1 ], to[ 1 ] ), Math.max( from[ 1 ], to[ 1 ] ) ] ); } };
 		if ( kind === 'arch' ) { const h = 0.55 * rightUp, r = reach( 0.8 * h ); lay( [ x, top - h ], [ x + e * r, top ], e * 0.13 * h ); }
 		if ( kind === 'down' ) { const h = 0.62 * rightUp, r = reach( 0.85 * h ); lay( [ x, t + h ], [ x + e * r, t - 0.02 ], - e * 0.13 * h ); }
 		if ( kind === 'long' ) lay( [ x + e * reach( 0.42 * rightUp ), t - 0.02 ], [ x + e * 0.02, top - 0.06 * rightUp ] );
@@ -183,7 +183,8 @@ export function framedWall( { long, head, holes = [], posts }: { long: number; h
 	// ---- a gable with openings in several rows is framed a row at a time, each on the head of the last
 	const own = holes.filter( ( h ) => h.foot >= foot - 0.01 ).sort( ( a, b ) => a.foot - b.foot ), levels: number[] = [];
 	let reached = own[ 0 ]?.head ?? Infinity;
-	for ( const h of own ) { if ( h.foot > reached + p.sill + p.rail + p.post ) levels.push( Math.max( reached + p.rail + p.post, h.foot - 0.95 ) ); reached = Math.max( reached === Infinity ? - Infinity : reached, h.head ); }
+	// (between two rows there is a beam at least and the sill on it; over the lower windows a rail too, if there is room)
+	for ( const h of own ) { const room = h.foot - reached - p.post - p.sill; if ( room > - 0.02 ) levels.push( Math.max( reached + p.post + Math.min( p.rail, room ), h.foot - 0.95 ) ); reached = Math.max( reached === Infinity ? - Infinity : reached, h.head ); }
 	const over: { sticks: Stick[]; fields: Field[] } = { sticks: [], fields: [] };
 	[ foot, ...levels ].forEach( ( from, i ) => {
 
