@@ -5,7 +5,7 @@ import { TONES } from '../Palette.ts';
 
 export const ELEPHANT_TIGER: Card = {
 	name: 'trial-elephant-tiger', tall: 1.6, hips: 370,
-	body: { spliced: { parts: { head: 'elephant', trunk: 'tiger', fore: 'tiger', hind: 'tiger' }, size: 93, cell: 2.6, naked: { hide: [ 'head', 'ear', 'barbel' ] } } },
+	body: { parts: { head: 'elephant', trunk: 'tiger', fore: 'tiger', hind: 'tiger' }, size: 93, cell: 2.6, naked: { hide: [ 'head', 'ear', 'barbel' ] } },
 	coat: { tones: TONES, fur: fur( CLOSE, 1.1, { long: { nape: 16, ruff: 20, bib: 20 } } ), paint: [ { tones: { tiger: 0.8, fawn: 0.2 } }, ...under( { ivory: 1 }, - 0.45 ), ...stripes( { black: 1 }, { apart: 46, wide: 0.32 } ) ] },
 	eyes: { ...EYES.ox, iris: [ 0.12, 0.055, 0.02 ], inner: [ 0.22, 0.12, 0.05 ], pupil: [ 0.4, 0.4 ] },
 	hide: { ...HIDES.cat, hide: { colour: [ 0.13, 0.115, 0.105 ], rough: 0.72, creases: [ 0.55, 6.5 ] }, tusk: { colour: [ 0.62, 0.52, 0.36 ], rough: 0.32, wet: 0.2 }, lid: { colour: [ 0.05, 0.044, 0.042 ], rough: 0.6 } }, horn: STUFFS,
@@ -17,7 +17,7 @@ export const ELEPHANT_TIGER: Card = {
 const HALF = { panda: 1, tiger: 1 };
 export const PANDA_TIGER: Card = {
 	name: 'trial-panda-tiger', tall: 0.95, hips: 350,
-	body: { spliced: { parts: { head: HALF, trunk: HALF, tail: 'tiger', fore: HALF, hind: HALF }, size: 118, cell: 2.8 } },
+	body: { parts: { head: HALF, trunk: HALF, tail: 'tiger', fore: HALF, hind: HALF }, size: 118, cell: 2.8 },
 	coat: { tones: TONES, fur: fur( WINTER, 0.42, { long: { face: 7, brow: 9, bridge: 4, nose: 2, lip: 3, ear: 9, earTip: 8, forefoot: 6, hindfoot: 6 } } ), paint: [
 		{ tones: { ivory: 0.7, cream: 0.3 } }, ...stripes( { black: 0.9, peat: 0.1 }, { apart: 58, wide: 0.36, legs: 0.3 } ),
 		{ tones: { black: 0.9, peat: 0.1 }, where: { on: [ 'fore', 'hind' ], along: [ 0.42, 1 ], soft: 0.1, ragged: 0.06 } },

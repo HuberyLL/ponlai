@@ -72,11 +72,7 @@ export const BIRDS: readonly Bird[] = [
 	// A herring gull ( Larus argentatus ): white, its back and its wings pale grey, the wings' ends black with white tips.
 	{
 		name: 'gull', thick: 0.13,
-		body: {
-			mix: { body: { gull: 1 } }, stands: true, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.88 } ],
-			face: { long: 0.92, full: 1.9 }, beak: { ...BEAKS.stout, long: 1.75, down: - 9 }, shanks: LEGS.swims,
-			wings: { long: 420, hand: 1.05, broad: 0.72, many: [ 10, 16, 4 ] }, tail: { long: [ 250, 262 ] },
-		},
+		body: { parts: { trunk: 'gull' }, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.88 } ], beak: { ...BEAKS.stout, long: 1.75, down: - 9 }, shanks: LEGS.swims, wings: { long: 420, hand: 1.05, broad: 0.72, many: [ 10, 16, 4 ] }, tail: { long: [ 250, 262 ] } },
 		plumage: dressed( {
 			inks: { white: { colour: white, vary: 0.04 }, snow: { colour: [ 0.72, 0.71, 0.69 ], vary: 0.05 }, grey: { colour: [ 0.34, 0.37, 0.41 ], vary: 0.06 }, pale: { colour: [ 0.5, 0.52, 0.55 ] }, black: { colour: black } },
 			sorts: {
@@ -93,11 +89,7 @@ export const BIRDS: readonly Bird[] = [
 	// A crow: black all over, with a lustre of blue and violet.
 	{
 		name: 'crow', thick: 0.105,
-		body: {
-			mix: { body: { crow: 0.4, gull: 0.6 }, head: { gull: 0.6, crow: 0.4 } }, stands: true, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.88 } ],
-			face: { long: 0.95, full: 1.9 }, beak: { ...BEAKS.stout, long: 1.8, down: - 6 }, shanks: { ...LEGS.walks, tarsus: 112, r: 6.4 },
-			wings: { long: 430, hand: 1, broad: 0.9 }, tail: { long: [ 320, 350 ] },
-		},
+		body: { parts: { trunk: { crow: 0.4, gull: 0.6 }, head: { gull: 0.6, crow: 0.4 } }, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.88 } ], beak: { ...BEAKS.stout, long: 1.8, down: - 6 }, shanks: { ...LEGS.walks, tarsus: 112, r: 6.4 }, wings: { long: 430, hand: 1, broad: 0.9 }, tail: { long: [ 320, 350 ] } },
 		plumage: dressed( {
 			inks: { black: { colour: [ 0.014, 0.015, 0.024 ], lustre: 0.8 }, soot: { colour: [ 0.02, 0.019, 0.021 ], lustre: 0.12 } },
 			sorts: {
@@ -112,11 +104,7 @@ export const BIRDS: readonly Bird[] = [
 	// A golden eagle ( Aquila chrysaetos ): brown, every feather paler at its edge, the nape golden, the feet yellow.
 	{
 		name: 'eagle', thick: 0.21,
-		body: {
-			mix: { body: { eagle: 0.6, hawk: 0.4 }, head: { eagle: 1 }, neck: { eagle: 1 } }, stands: true, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.86 } ],
-			face: { long: 1, full: 2 }, beak: { ...BEAKS.hook, long: 1.5, down: 6 }, shanks: { ...LEGS.seizes, tibia: 130 },
-			wings: { long: 470, hand: 1.05, broad: 1.05, many: [ 10, 14, 4 ], slope: 38 }, tail: { long: [ 330, 350 ], turn: [ 70, 88 ] },
-		},
+		body: { parts: { trunk: { eagle: 0.6, hawk: 0.4 }, head: 'eagle', neck: 'eagle' }, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.86 } ], beak: { ...BEAKS.hook, long: 1.5, down: 6 }, shanks: { ...LEGS.seizes, tibia: 130 }, wings: { long: 470, hand: 1.05, broad: 1.05, many: [ 10, 14, 4 ], slope: 38 }, tail: { long: [ 330, 350 ], turn: [ 70, 88 ] } },
 		plumage: dressed( {
 			size: 0.95,
 			inks: { brown: { colour: [ 0.055, 0.032, 0.019 ], vary: 0.25 }, dark: { colour: [ 0.028, 0.018, 0.012 ], vary: 0.2 }, edge: { colour: [ 0.2, 0.12, 0.06 ], vary: 0.2 }, gold: { colour: [ 0.3, 0.15, 0.05 ], vary: 0.2 }, grey: { colour: [ 0.16, 0.13, 0.11 ], vary: 0.2 } },
@@ -133,11 +121,7 @@ export const BIRDS: readonly Bird[] = [
 	// An eagle owl: barred and streaked in brown and buff, great orange eyes, two tufts over them.
 	{
 		name: 'eagle-owl', thick: 0.22,
-		body: {
-			mix: { body: { owl: 0.8, hawk: 0.2 }, head: { owl: 1 } }, stands: true, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.86 } ],
-			face: { long: 0.78, full: 3 }, beak: { ...finer( BEAKS.hook, 0.6 ), long: 0.5, down: 40, at: [ - 0.02, 0 ] }, eyes: { size: 1.25, ahead: 20, up: 4 }, shanks: { ...LEGS.seizes, tibia: 90, tarsus: 50 },
-			wings: { long: 430, hand: 0.95, broad: 1.1, many: [ 10, 14, 4 ], slope: 34 }, tail: { long: [ 230, 240 ] },
-		},
+		body: { parts: { trunk: { owl: 0.8, hawk: 0.2 }, head: 'owl' }, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.86 } ], beak: { ...finer( BEAKS.hook, 0.6 ), long: 0.5, down: 40, at: [ - 0.02, 0 ] }, eyes: { size: 1.25, front: [ 0.6, 0.28 ] }, shanks: { ...LEGS.seizes, tibia: 90, tarsus: 50 }, wings: { long: 430, hand: 0.95, broad: 1.1, many: [ 10, 14, 4 ], slope: 34 }, tail: { long: [ 230, 240 ] } },
 		plumage: dressed( {
 			size: 0.92,
 			inks: { buff: { colour: [ 0.36, 0.23, 0.11 ], vary: 0.2 }, dark: { colour: [ 0.03, 0.02, 0.014 ], vary: 0.2 }, brown: { colour: [ 0.12, 0.07, 0.035 ], vary: 0.25 }, pale: { colour: [ 0.5, 0.42, 0.32 ], vary: 0.1 } },
@@ -157,11 +141,7 @@ export const BIRDS: readonly Bird[] = [
 	// A swan: white, its beak black and yellow at the root, its feet black.
 	{
 		name: 'swan', thick: 0.27,
-		body: {
-			mix: { body: { swan: 1 } }, stands: true, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.88 } ],
-			face: { long: 1.15, full: 2 }, beak: { ...BEAKS.broad, down: 4 }, shanks: { ...LEGS.swims, r: 8, toes: 96, at: [ 'waist', 0.5 ] },
-			wings: { long: 380, hand: 0.85, broad: 0.85, many: [ 10, 20, 5 ], out: 30, slope: 16 }, tail: { long: [ 110, 140 ], many: 9 },
-		},
+		body: { parts: { trunk: 'swan' }, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.88 } ], beak: { ...BEAKS.broad, down: 4 }, shanks: { ...LEGS.swims, r: 8, toes: 96, at: [ 'waist', 0.5 ] }, wings: { long: 380, hand: 0.85, broad: 0.85, many: [ 10, 20, 5 ], out: 30, slope: 16 }, tail: { long: [ 110, 140 ], many: 9 } },
 		plumage: dressed( {
 			size: 0.8, long: { nape: 5.6, ruff: 6, bib: 6, crown: 4, cheek: 4, jowl: 4, throat: 4.6, jaw: 3.6 }, over: 4, lift: 10,
 			inks: { white: { colour: white, vary: 0.03 } }, sorts: { plain: feather( 'contour', [ { ink: 'white' } ] ), downy: feather( 'downy', [ { ink: 'white' } ] ), primary: feather( 'primary', [ { ink: 'white' } ] ), secondary: feather( 'secondary', [ { ink: 'white' } ] ), rectrix: feather( 'rectrix', [ { ink: 'white' } ] ), covert: feather( 'covert', [ { ink: 'white' } ] ) },
@@ -173,11 +153,7 @@ export const BIRDS: readonly Bird[] = [
 	// A red-crowned crane ( Grus japonensis ): white, its throat and its neck black, the inner feathers of its wings black, its crown red.
 	{
 		name: 'crane', thick: 0.23,
-		body: {
-			mix: { body: { grouse: 0.5, swan: 0.5 }, head: { gull: 1 }, neck: { swan: 1 } }, stands: true, grow: { head: 0.62, neck: 0.72 }, long: { neck: 1.12, head: 1.05 }, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.86 } ],
-			face: { long: 1.05, full: 1.9 }, beak: { ...BEAKS.dagger, down: - 4 }, shanks: LEGS.wades,
-			wings: { long: 440, hand: 0.9, broad: 1.1, many: [ 11, 16, 5 ], out: 28, slope: 12 }, tail: { long: [ 190, 200 ] },
-		},
+		body: { parts: { trunk: { grouse: 0.5, swan: 0.5 }, head: 'gull', neck: 'swan' }, grow: { neck: 0.72, head: 2.6 }, long: { neck: 1.56, head: 1.69 }, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.86 } ], beak: { ...BEAKS.dagger, down: - 4 }, shanks: LEGS.wades, wings: { long: 440, hand: 0.9, broad: 1.1, many: [ 11, 16, 5 ], out: 28, slope: 12 }, tail: { long: [ 190, 200 ] } },
 		plumage: dressed( {
 			size: 0.85, long: { nape: 5.4, ruff: 5.6, bib: 5.6, crown: 3.4, cheek: 3.6, jowl: 3.6, throat: 4, jaw: 3.2, brow: 3, face: 3, bridge: 3 }, over: 4, lift: 10,
 			inks: { white: { colour: white, vary: 0.03 }, black: { colour: [ 0.02, 0.019, 0.02 ], vary: 0.2 }, red: { colour: [ 0.46, 0.02, 0.014 ], vary: 0.15 } },
@@ -193,11 +169,7 @@ export const BIRDS: readonly Bird[] = [
 	// A cock pheasant ( Phasianus colchicus ): copper, scaled with black, its head green with a red face, a white ring round its neck, its tail as long as itself and barred.
 	{
 		name: 'pheasant', thick: 0.15,
-		body: {
-			mix: { body: { grouse: 1 } }, stands: true, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.88 } ],
-			face: { long: 1, full: 1.9 }, beak: { ...BEAKS.pick, long: 1.15 }, shanks: { ...LEGS.walks, tibia: 130, tarsus: 100, thigh: 38, spans: [ 0.8, 1, 0.84, 0.34 ] },
-			wings: { long: 290, hand: 0.8, broad: 0.95, slope: 12, out: 24 }, tail: { long: [ 130, 780 ], many: 9, turn: [ 74, 89.4 ], droop: - 12 },
-		},
+		body: { parts: { trunk: 'grouse' }, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.88 } ], beak: { ...BEAKS.pick, long: 1.15 }, shanks: { ...LEGS.walks, tibia: 130, tarsus: 100, thigh: 38, spans: [ 0.8, 1, 0.84, 0.34 ] }, wings: { long: 290, hand: 0.8, broad: 0.95, slope: 12, out: 24 }, tail: { long: [ 130, 780 ], many: 9, turn: [ 74, 89.4 ], droop: - 12 } },
 		plumage: dressed( {
 			size: 0.95, tilt: 3,
 			inks: { copper: { colour: [ 0.32, 0.1, 0.022 ], vary: 0.15, lustre: 0.35 }, black: { colour: [ 0.012, 0.012, 0.018 ], lustre: 0.5 }, green: { colour: [ 0.01, 0.05, 0.035 ], vary: 0.15, lustre: 1 }, red: { colour: [ 0.42, 0.015, 0.012 ], vary: 0.1 }, white: { colour: white }, buff: { colour: [ 0.42, 0.28, 0.14 ], vary: 0.15 }, gold: { colour: [ 0.45, 0.24, 0.05 ], vary: 0.15, lustre: 0.3 }, grey: { colour: [ 0.26, 0.3, 0.28 ], vary: 0.1 }, brown: { colour: [ 0.1, 0.05, 0.022 ], vary: 0.2 } },
@@ -219,11 +191,7 @@ export const BIRDS: readonly Bird[] = [
 	// A scarlet macaw ( Ara macao ): red, yellow and blue on its wings, its face bare and white, its tail long.
 	{
 		name: 'macaw', thick: 0.14,
-		body: {
-			mix: { body: { parakeet: 1 } }, stands: true, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.86 } ],
-			face: { long: 0.92, full: 2.2 }, beak: { ...finer( BEAKS.parrot, 0.92 ), long: 0.95 }, shanks: LEGS.climbs,
-			wings: { long: 330, hand: 1.05, broad: 0.95, slope: 40, out: 24 }, tail: { long: [ 260, 800 ], many: 7, turn: [ 78, 89 ], droop: 2 },
-		},
+		body: { parts: { trunk: 'parakeet' }, girth: [ { on: 'waist', reach: [ 'breast', 'tip' ], wide: 0.86 } ], beak: { ...finer( BEAKS.parrot, 0.92 ), long: 0.95 }, shanks: LEGS.climbs, wings: { long: 330, hand: 1.05, broad: 0.95, slope: 40, out: 24 }, tail: { long: [ 260, 800 ], many: 7, turn: [ 78, 89 ], droop: 2 } },
 		plumage: dressed( {
 			size: 0.95, tilt: 3,
 			inks: { red: { colour: [ 0.5, 0.012, 0.01 ], vary: 0.12 }, dark: { colour: [ 0.2, 0.01, 0.012 ], vary: 0.1 }, yellow: { colour: [ 0.72, 0.4, 0.02 ], vary: 0.1 }, green: { colour: [ 0.03, 0.2, 0.05 ], vary: 0.15 }, blue: { colour: [ 0.012, 0.07, 0.34 ], vary: 0.15, lustre: 0.25 }, sky: { colour: [ 0.05, 0.24, 0.5 ], vary: 0.1, lustre: 0.2 }, white: { colour: [ 0.7, 0.62, 0.56 ], vary: 0.04 } },
@@ -241,11 +209,7 @@ export const BIRDS: readonly Bird[] = [
 	// An African penguin ( Spheniscus demersus ): black above, white below, a black band across its breast; its wings are flippers.
 	{
 		name: 'penguin', thick: 0.2,
-		body: {
-			mix: { body: { penguin: 1 } }, stands: true,
-			face: { long: 0.95, full: 2 }, beak: { ...BEAKS.stout, long: 1.05, rows: [ [ 0, 0.4, 0.26, 0.26 ], [ 0.3, 0.34, 0.24, 0.21 ], [ 0.7, 0.25, 0.18, 0.15 ], [ 0.9, 0.16, 0.08, 0.09 ], [ 1, 0.03, 0.01, 0.02 ] ] }, shanks: { ...LEGS.swims, tibia: 50, tarsus: 30, r: 9, toes: 74, thigh: 34, at: [ 'vent', 0 ], apart: 0.5, low: 0, ahead: 0.6, lean: [ 30, 30 ] },
-			fins: { flipper: { on: [ [ 'breast', 0.05 ], [ 'breast', 0.62 ] ], at: [ 76, 88 ], rays: [ [ 0, 236, 58 ], [ 0.5, 262, 64 ], [ 1, 200, 70 ] ], blade: [ 9, 3 ], curl: 8, beat: { far: [ 5, 3 ], often: 0.3 } } }, tail: { long: [ 60, 74 ], many: 5 },
-		},
+		body: { parts: { trunk: 'penguin' }, beak: { ...BEAKS.stout, long: 1.05, rows: [ [ 0, 0.4, 0.26, 0.26 ], [ 0.3, 0.34, 0.24, 0.21 ], [ 0.7, 0.25, 0.18, 0.15 ], [ 0.9, 0.16, 0.08, 0.09 ], [ 1, 0.03, 0.01, 0.02 ] ] }, shanks: { ...LEGS.swims, tibia: 50, tarsus: 30, r: 9, toes: 74, thigh: 34, at: [ 'vent', 0 ], apart: 0.5, low: 0, ahead: 0.6, lean: [ 30, 30 ] }, fins: { flipper: { on: [ [ 'breast', 0.05 ], [ 'breast', 0.62 ] ], at: [ 76, 88 ], rays: [ [ 0, 236, 58 ], [ 0.5, 262, 64 ], [ 1, 200, 70 ] ], blade: [ 9, 3 ], curl: 8, beat: { far: [ 5, 3 ], often: 0.3 } } }, tail: { long: [ 60, 74 ], many: 5 } },
 		plumage: dressed( {
 			flipper: true, size: 0.4, over: 4, lift: 9, long: { bridge: 2.4, face: 2.4, brow: 2.6, crown: 3, cheek: 3, jowl: 3, jaw: 2.8, throat: 3.6, nape: 4.4, ruff: 4.4, bib: 4.4 },
 			inks: { white: { colour: white, vary: 0.03 }, black: { colour: [ 0.02, 0.021, 0.026 ], vary: 0.15 }, slate: { colour: [ 0.05, 0.056, 0.068 ], vary: 0.1 }, pink: { colour: [ 0.5, 0.2, 0.17 ] } },

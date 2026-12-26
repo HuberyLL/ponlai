@@ -29,7 +29,7 @@ export const SNAKES: readonly Snake[] = [
 	// The bamboo viper ( Trimeresurus stejnegeri ): leaf green, a white line along its flank, a rusty tail, red eyes.
 	{
 		name: 'bamboo-viper', thick: 0.034,
-		body: { mix: { body: { viper: 1 } }, lies: true, grow: { trunk: 0.86, tail: 0.9, neck: 0.72, head: 1.12 }, long: { trunk: 1.1, tail: 1.5 }, eyes: { size: 1.1 } },
+		body: { parts: { trunk: 'viper' }, grow: { trunk: 0.86, neck: 0.72, tail: 0.9, head: 1.12 }, long: { trunk: 1.28, neck: 1.39, tail: 1.67, head: 0.89 }, line: 0, lies: true, eyes: { size: 1.1 } },
 		scales: scales( 27, {
 			tones: {
 				leaf: { along: [ [ 0.006, 0.03, 0.006 ], [ 0.016, 0.09, 0.014 ], [ 0.034, 0.17, 0.024 ], [ 0.06, 0.24, 0.036 ], [ 0.11, 0.3, 0.07 ] ], vary: 0.2, lustre: 0.2 },
@@ -45,7 +45,7 @@ export const SNAKES: readonly Snake[] = [
 	// A corn snake: orange, with red saddles rimmed in black, its belly chequered.
 	{
 		name: 'corn-snake', thick: 0.04,
-		body: { mix: { body: { viper: 0.5, keelback: 0.5 }, head: { keelback: 1 }, trunk: { viper: 1 }, tail: { viper: 1 } }, lies: true, grow: { trunk: 0.86, tail: 0.9, neck: 0.74, head: 0.86 }, long: { trunk: 1.25, tail: 1.6 } },
+		body: { parts: { trunk: 'viper', head: 'keelback', neck: { viper: 0.5, keelback: 0.5 } }, grow: { trunk: 0.86, neck: 0.87, tail: 0.9, head: 0.86 }, long: { trunk: 1.45, neck: 1.35, tail: 1.78, head: 1.16 }, line: 0, lies: true },
 		scales: scales( 26, {
 			tones: { orange: horn( [ 0.46, 0.17, 0.045 ] ), red: horn( [ 0.36, 0.035, 0.012 ] ), black: horn( [ 0.03, 0.018, 0.014 ] ), pale: horn( [ 0.62, 0.5, 0.36 ], 0.1 ) },
 			paint: [ { tones: { orange: 1 } }, ...saddles( 'red', 'black', 210, 0.35 ), { tones: { pale: 1 }, where: { high: [ - 1, - 0.55 ], soft: 0.05, ragged: 0 } } ],
@@ -56,7 +56,7 @@ export const SNAKES: readonly Snake[] = [
 	// A cobra ( Naja atra ): dark brown with pale rings, its neck spread into a hood with a mark on its back, a third of it raised.
 	{
 		name: 'cobra', thick: 0.046, rears: [ 34, 74, 88, 90, 86, 52 ],
-		body: { mix: { body: { viper: 0.5, keelback: 0.5 }, head: { keelback: 1 }, trunk: { viper: 1 }, tail: { viper: 1 } }, lies: true, grow: { trunk: 0.86, tail: 0.9, neck: 0.8, head: 0.92 }, long: { trunk: 1.1, tail: 1.5 }, girth: [ { on: [ 'nape', 0.42 ], reach: [ 'nape', [ 'nape', 0.95 ] ], wide: 2.7, high: 0.66 } ] },
+		body: { parts: { trunk: 'viper', head: 'keelback', neck: { viper: 0.5, keelback: 0.5 } }, grow: { trunk: 0.86, neck: 0.94, tail: 0.9, head: 0.92 }, long: { trunk: 1.28, neck: 1.25, tail: 1.67, head: 1.09 }, line: 0, lies: true, girth: [ { on: [ 'nape', 0.42 ], reach: [ 'nape', [ 'nape', 0.95 ] ], wide: 2.7, high: 0.66 } ] },
 		scales: scales( 24, {
 			tones: { brown: horn( [ 0.07, 0.042, 0.026 ] ), pale: horn( [ 0.42, 0.33, 0.2 ], 0.1 ), cream: horn( [ 0.6, 0.5, 0.34 ], 0.08 ), dark: horn( [ 0.022, 0.016, 0.013 ] ) },
 			paint: [
@@ -70,7 +70,7 @@ export const SNAKES: readonly Snake[] = [
 	// A python ( Python bivittatus ): thick, straw-coloured, with great brown blotches rimmed in black that nearly touch.
 	{
 		name: 'python', thick: 0.15, rears: [ 14, 34, 40, 30, 14, 4 ],
-		body: { mix: { body: { viper: 1 }, head: { keelback: 0.6, viper: 0.4 } }, lies: true, grow: { trunk: 1, tail: 0.9, neck: 0.7, head: 0.66 }, long: { trunk: 1.05, tail: 0.9 } },
+		body: { parts: { trunk: 'viper', head: { keelback: 0.6, viper: 0.4 } }, grow: { neck: 0.7, tail: 0.9, head: 0.92 }, long: { trunk: 1.05, neck: 1.43, head: 1.51 }, line: 0, lies: true },
 		scales: scales( 15, {
 			tones: { straw: horn( [ 0.4, 0.28, 0.12 ] ), brown: horn( [ 0.13, 0.062, 0.024 ] ), black: horn( [ 0.024, 0.017, 0.013 ] ), cream: horn( [ 0.6, 0.52, 0.38 ], 0.08 ) },
 			paint: [ { tones: { straw: 1 } }, ...saddles( 'brown', 'black', 190, 0.1 ), { tones: { brown: 1 }, where: { on: 'trunk', high: [ - 0.5, 0 ], soft: 0.04 }, spots: { apart: 120, size: 0.7, soft: 0.06 } }, { tones: { cream: 1 }, where: { high: [ - 1, - 0.6 ], soft: 0.05, ragged: 0 } } ],
@@ -81,7 +81,7 @@ export const SNAKES: readonly Snake[] = [
 	// The white snake: as large as a python, white as jade, a breath of rose under its scales, its eyes ruby.
 	{
 		name: 'white-snake', thick: 0.12, rears: [ 26, 58, 76, 70, 46, 18 ],
-		body: { mix: { body: { viper: 1 }, head: { keelback: 0.75, viper: 0.25 } }, lies: true, grow: { trunk: 0.9, tail: 0.9, neck: 0.72, head: 0.8 }, long: { trunk: 1.2, tail: 1.4 }, eyes: { size: 1.1 } },
+		body: { parts: { trunk: 'viper', head: { keelback: 0.75, viper: 0.25 } }, grow: { trunk: 0.9, neck: 0.72, tail: 0.9, head: 1.21 }, long: { trunk: 1.33, neck: 1.39, tail: 1.56, head: 1.25 }, line: 0, lies: true, eyes: { size: 1.1 } },
 		scales: scales( 21, {
 			tones: { white: { ...horn( [ 0.72, 0.69, 0.64 ], 0.05, 0.6 ) }, rose: { ...horn( [ 0.66, 0.5, 0.45 ], 0.06, 0.6 ) } }, sheen: [ 0.7, 0.85, 1 ], film: [ 420, 500 ], rough: 0.32,
 			paint: [ { tones: { white: 1 } }, { tones: { rose: 1 }, where: { on: [ 'neck', 'trunk', 'tail' ], high: [ - 0.75, - 0.3 ], soft: 0.2, ragged: 0 }, share: 0.5 } ],

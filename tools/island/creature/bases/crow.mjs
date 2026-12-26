@@ -1,6 +1,8 @@
 // The crow: a scan of a mounted one, its beak to the ground.
 export default {
 	file: 'thin/crow.mesh', credit: '"American Crow" by Innovation Studio, Carnegie Mellon University ( CC BY 4.0 )', turn: [ 0, - 58, 0 ],
+	// ( how far its face runs out ahead of its eyes where the beak was cut off, and how full it is there: animal.mjs, faced )
+	face: { long: 0.95, full: 1.9 },
 	sleeves: { crow: {
 		sort: 'body', side: 'left', stray: 0.12, plain: [ [ 'snout', 'tip' ] ],
 		knots: { snout: [ - 0.079, 0.042, 0.222 ], eye: [ - 0.071, 0.059, 0.211 ], gape: [ - 0.066, 0.066, 0.2 ], nape: [ - 0.055, 0.068, 0.165 ], breast: [ - 0.045, 0.056, 0.12 ], waist: [ - 0.044, 0.042, 0.05 ], vent: [ - 0.044, 0.042, - 0.03 ], tip: [ - 0.046, 0.034, - 0.07 ] },

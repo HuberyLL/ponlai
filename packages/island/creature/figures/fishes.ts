@@ -64,7 +64,7 @@ export const FISHES: readonly Fish[] = [
 	// A koi in white with red clouds ( kohaku ).
 	{
 		name: 'koi', thick: 0.11,
-		body: { mix: { body: { carp: 1 }, head: { goldfish: 1 }, neck: { goldfish: 0.5, carp: 0.5 } }, girth: FLAT, fins: carps(), eyes: { proud: 0.36, size: 0.86 } },
+		body: { parts: { trunk: 'carp', head: 'goldfish', neck: { goldfish: 0.5, carp: 0.5 } }, line: 0, girth: FLAT, fins: carps(), eyes: { proud: 0.36, size: 0.86 } },
 		scales: scales( 22, {
 			tones: {
 				milk: { along: [ [ 0.3, 0.27, 0.24 ], [ 0.56, 0.53, 0.49 ], [ 0.74, 0.72, 0.68 ], [ 0.82, 0.8, 0.76 ], [ 0.7, 0.67, 0.63 ] ], vary: 0.06, lustre: 0.8 },
@@ -78,7 +78,7 @@ export const FISHES: readonly Fish[] = [
 	// A goldfish with long fins, red gold all over.
 	{
 		name: 'goldfish', thick: 0.05, speed: 90, beats: 1.1,
-		body: { mix: { body: { goldfish: 1 } }, long: { trunk: 0.76, tail: 0.76 }, girth: FLAT, fins: carps( { all: 1.12, tail: 1.5, pairs: 1.1 } ), eyes: { proud: 0.4 } },
+		body: { parts: { trunk: 'goldfish' }, long: { trunk: 0.76, tail: 0.76 }, line: 0, girth: FLAT, fins: carps( { all: 1.12, tail: 1.5, pairs: 1.1 } ), eyes: { proud: 0.4 } },
 		scales: scales( 25, {
 			tones: {
 				gold: { along: [ [ 0.3, 0.05, 0.006 ], [ 0.56, 0.12, 0.012 ], [ 0.78, 0.22, 0.024 ], [ 0.84, 0.3, 0.05 ], [ 0.74, 0.24, 0.04 ] ], vary: 0.1, lustre: 0.9 },
@@ -92,7 +92,7 @@ export const FISHES: readonly Fish[] = [
 	// A sea bream ( Evynnis tumifrons ): high and narrow, red on the back, rosy silver below, blue sparks on its flank.
 	{
 		name: 'sea-bream', thick: 0.12, speed: 130, beats: 1,
-		body: { mix: { body: { bream: 1 } }, girth: FLAT, fins: perches(), eyes: { proud: 0.34 } },
+		body: { parts: { trunk: 'bream' }, line: 0, girth: FLAT, fins: perches(), eyes: { proud: 0.34 } },
 		scales: scales( 13, {
 			where: [ { on: [ 'neck', 'trunk', 'tail' ], soft: 0.01 }, { on: 'head', along: [ 1.16, 2.2 ], soft: 0.01 } ],
 			tones: {
@@ -108,7 +108,7 @@ export const FISHES: readonly Fish[] = [
 	// A masu salmon ( Oncorhynchus masou ): olive on the back, silver below, dark bars along its flank.
 	{
 		name: 'masu-salmon', thick: 0.06, speed: 160, beats: 1.3,
-		body: { mix: { body: { salmon: 1 } }, girth: FLAT, fins: salmons(), eyes: { proud: 0.32 } },
+		body: { parts: { trunk: 'salmon' }, line: 0, girth: FLAT, fins: salmons(), eyes: { proud: 0.32 } },
 		scales: scales( 7.5, {
 			tones: {
 				olive: { along: [ [ 0.06, 0.06, 0.03 ], [ 0.12, 0.12, 0.055 ], [ 0.2, 0.19, 0.09 ], [ 0.26, 0.24, 0.13 ], [ 0.2, 0.19, 0.1 ] ], vary: 0.14, lustre: 0.8 },
@@ -124,14 +124,14 @@ export const FISHES: readonly Fish[] = [
 	// A grey shark, white below.
 	{
 		name: 'grey-shark', thick: 0.42, speed: 200, beats: 0.55, swings: 80,
-		body: { mix: { body: { shark: 1 } }, grow: { trunk: 1.06, neck: 1.06 }, long: { trunk: 0.92, tail: 0.9 }, fins: sharks(), eyes: { proud: 0.24, open: 0.62, long: 1.1 } },
+		body: { parts: { trunk: 'shark' }, grow: { trunk: 1.06, neck: 1.06 }, long: { trunk: 0.87, neck: 0.94, tail: 0.9 }, line: 0, fins: sharks(), eyes: { proud: 0.24, open: 0.62, long: 1.1 } },
 		flesh: { tones: { slate: [ 0.1, 0.115, 0.125 ], ash: [ 0.19, 0.205, 0.21 ], chalk: [ 0.68, 0.68, 0.65 ] }, paint: [ { tones: { ash: 1 } }, { tones: { slate: 1 }, where: { high: [ 0.35, 1 ], soft: 0.4, ragged: 0.1 } }, { tones: { chalk: 1 }, where: { high: [ - 1, - 0.3 ], soft: 0.1, ragged: 0.12, grain: 0.06 } } ] },
 		eyes: ROUND_EYE( [ 0.16, 0.15, 0.1 ], [ 0.3, 0.29, 0.2 ] ), hide: { ...HIDE( [ 0.17, 0.185, 0.19 ], { colour: [ 0.15, 0.165, 0.175 ], edge: [ 0.1, 0.11, 0.118 ], ray: 1, thin: 0.06, rough: 0.46, wet: 0.2 } ), skin: { colour: [ 0.17, 0.185, 0.19 ], rough: 0.46, grain: [ 0.1, 0.5 ], wet: 0.2 } },
 	},
 	// A grass puffer ( Takifugu niphobles ): round, bare, green with pale spots, white below, its fins yellow.
 	{
 		name: 'puffer', thick: 0.055, speed: 60, beats: 1.4, swings: 46,
-		body: { mix: { body: { puffer: 1 } }, fins: {
+		body: { parts: { trunk: 'puffer' }, line: 0, fins: {
 			dorsal: { on: [ [ 'waist', 0.86 ], [ 'vent', 0.12 ] ], at: 0, many: 12, thick: 2, cut: 0.03, rays: [ [ 0, 60, 50 ], [ 0.3, 104, 44 ], [ 0.7, 96, 40 ], [ 1, 44, 40 ] ] },
 			tail: { many: 12, thick: 2.6, cut: 0.03, sunk: 0.5, rays: [ [ 0, 128, 17 ], [ 0.5, 134, 0 ], [ 1, 128, - 17 ] ] },
 			anal: { on: [ [ 'waist', 0.92 ], [ 'vent', 0.14 ] ], at: 180, many: 10, thick: 2, cut: 0.03, rays: [ [ 0, 52, 50 ], [ 0.3, 92, 44 ], [ 0.7, 84, 40 ], [ 1, 40, 40 ] ] },
@@ -143,7 +143,7 @@ export const FISHES: readonly Fish[] = [
 	// An eel ( Anguilla japonica ): dark olive, pale below, one low fin all round its hinder half.
 	{
 		name: 'eel', thick: 0.05, speed: 90, beats: 0.8, swings: 210, wave: { head: 0.34, long: 0.62 },
-		body: { mix: { body: { eel: 1 } }, long: { trunk: 0.8, tail: 0.8 }, links: { trunk: 14, neck: 2, tail: 13 }, fins: {
+		body: { parts: { trunk: 'eel' }, long: { trunk: 0.8, tail: 0.8 }, line: 0, links: { trunk: 14, neck: 2, tail: 13 }, fins: {
 			dorsal: { on: [ [ 'breast', 0.7 ], [ 'vent', 0.99 ] ], at: 0, many: 110, thick: 1.5, cut: 0, rays: [ [ 0, 6, 60 ], [ 0.06, 26, 58 ], [ 0.5, 34, 58 ], [ 1, 34, 62 ] ] },
 			anal: { on: [ [ 'waist', 0.7 ], [ 'vent', 0.99 ] ], at: 180, many: 90, thick: 1.5, cut: 0, rays: [ [ 0, 6, 60 ], [ 0.08, 26, 58 ], [ 0.5, 32, 58 ], [ 1, 34, 62 ] ] },
 			tail: { many: 10, thick: 1.6, cut: 0, sunk: 0.5, rays: [ [ 0, 46, 34 ], [ 0.5, 74, 0 ], [ 1, 46, - 34 ] ] },
@@ -155,7 +155,7 @@ export const FISHES: readonly Fish[] = [
 	// A catfish ( Silurus asotus ): a broad flat head with four barbels, a long fin under its tail, dark and mottled.
 	{
 		name: 'catfish', thick: 0.12, speed: 90, beats: 0.8, swings: 130, wave: { head: 0.22, long: 0.9 },
-		body: { mix: { body: { catfish: 1 } }, links: { trunk: 7, neck: 2, tail: 9 }, fins: {
+		body: { parts: { trunk: 'catfish' }, line: 0, links: { trunk: 7, neck: 2, tail: 9 }, fins: {
 			dorsal: { on: [ [ 'nape', 0.92 ], [ 'breast', 0.12 ] ], at: 0, many: 5, thick: 2, cut: 0.08, rays: [ [ 0, 62, 46 ], [ 0.4, 66, 42 ], [ 1, 34, 48 ] ] },
 			anal: { on: [ [ 'vent', 0.02 ], [ 'vent', 0.95 ] ], at: 180, many: 62, thick: 1.8, cut: 0.02, rays: [ [ 0, 36, 50 ], [ 0.08, 66, 46 ], [ 0.6, 60, 48 ], [ 1, 26, 62 ] ] },
 			tail: { many: 14, thick: 2.2, cut: 0.03, sunk: 0.5, rays: [ [ 0, 104, 24 ], [ 0.5, 92, 0 ], [ 1, 98, - 22 ] ] },
@@ -170,7 +170,7 @@ export const FISHES: readonly Fish[] = [
 	// An eagle ray ( Myliobatis tobijei ): it flies through the water on two wings, dark above and white below.
 	{
 		name: 'eagle-ray', thick: 0.24, speed: 110, beats: 0.3, swings: 14,
-		body: { mix: { body: { ray: 1 } }, fins: {
+		body: { parts: { trunk: 'ray' }, line: 0, fins: {
 			wing: { on: [ [ 'gape', 0.2 ], [ 'waist', 0.98 ] ], at: [ 88, 94 ], many: 26, blade: [ 34, 1.6 ], sunk: 0.36, cup: - 0.1, rays: [ [ 0, 440, 37 ], [ 0.12, 404, 32 ], [ 0.35, 318, 22 ], [ 0.65, 214, 14 ], [ 0.9, 120, 18 ], [ 1, 76, 34 ] ], beat: { far: [ 20, 22 ], often: 0.4 } },
 			pelvic: { on: [ [ 'vent', 0.02 ], [ 'vent', 0.14 ] ], at: [ 104, 108 ], many: 9, blade: [ 9, 1.4 ], sunk: 0.3, rays: [ [ 0, 100, 48 ], [ 0.5, 116, 56 ], [ 1, 84, 68 ] ] },
 			dorsal: { on: [ [ 'vent', 0.24 ], [ 'vent', 0.33 ] ], at: 0, many: 7, blade: [ 4, 1 ], rays: [ [ 0, 40, 52 ], [ 0.5, 38, 56 ], [ 1, 22, 74 ] ] },
@@ -182,7 +182,7 @@ export const FISHES: readonly Fish[] = [
 	// A humpback whale: knobs on its snout, furrows down its throat, long white flippers.
 	{
 		name: 'humpback-whale', thick: 3.1, speed: 70, beats: 0.16, swings: 90, whale: true, breath: 0.03,
-		body: { mix: { body: { whale: 1 } }, links: { trunk: 6, neck: 2, tail: 6 }, fins: {
+		body: { parts: { trunk: 'whale' }, line: 0, links: { trunk: 6, neck: 2, tail: 6 }, fins: {
 			flipper: { on: [ [ 'gape', 0.55 ], [ 'nape', 0.6 ] ], at: [ 112, 120 ], many: 10, blade: [ 15, 3 ], sunk: 0.3, cup: 0.1, rays: [ [ 0, 300, 50 ], [ 0.4, 306, 46.5 ], [ 0.8, 296, 43 ], [ 1, 270, 42 ] ], beat: { far: [ 14, 9 ], often: 0.14 } },
 			fluke: { on: [ [ 'vent', 0.68 ], [ 'vent', 0.985 ] ], at: [ 88, 90 ], many: 12, blade: [ 9, 1.4 ], sunk: 0.24, rays: [ [ 0, 178, 50 ], [ 0.4, 142, 48 ], [ 0.8, 88, 50 ], [ 1, 46, 62 ] ], beat: { far: [ 5, 9 ], often: 0.16 } },
 		}, eyes: { proud: 0.12, open: 0.6 } },

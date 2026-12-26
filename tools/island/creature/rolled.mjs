@@ -9,6 +9,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { add, cross, mix, size, smooth, squareTo, sub, throughout, times, unit } from '../../../packages/render/creature/Vec.ts';
 import { known, leftOf, opened, welded } from './base.mjs';
+import { faced } from './animal.mjs';
+import { followed, jointsOf, skinsOf } from './dress.mjs';
 import { endOf, finOf } from './fins.mjs';
 import { melted, skinOf } from './moulded.mjs';
 import { grownHorns } from './horn.mjs';
@@ -78,34 +80,6 @@ function summed( folder, { mix: shares, grow = {}, long = {}, girth = [] } ) {
 
 }
 
-/**
- * A bird's face made round again where its beak was cut off: from behind the eye the head runs out ahead as the half of an egg does, `long` times as
- * far as it did on the birds it is of. `eye`: moved out onto it by whoever lays it.
- */
-function faced( { step, far }, { long = 1, full = 2.2, from = 0.5 } = {} ) {
-
-	const { at, first } = rowsOf( 'body' ), g = Math.round( mix( at.gape, at.nape, 0.12 ) ), ring = Float64Array.from( { length: COLUMNS }, ( _, c ) => { let s = 0, w = 0; for ( let r = g - 8; r <= g + 8; r ++ ) { const k = Math.exp( - 0.5 * ( ( r - g ) / 4 ) ** 2 ); s += k * far[ r * COLUMNS + c ]; w += k; } return s / w; } );
-	let ahead = 0;
-	const before = new Float64Array( g + 1 );
-	for ( let r = g; r > first; r -- ) before[ r - 1 ] = before[ r ] + step[ r ];
-	for ( let c = 0; c < COLUMNS; c ++ ) ahead += far[ c ] / COLUMNS;
-	const deep = long * ( before[ first ] + ahead ), thin = ( x ) => x >= deep ? 0 : ( 1 - Math.max( 0, x / deep ) ** full ) ** ( 1 / full );
-	for ( let r = 0; r < g; r ++ ) {
-
-		const lean = leanOf( 'body', r ), x0 = r > first ? before[ r ] : before[ first ], keep = smooth( mix( g, at.eye, from ), g, r );
-		for ( let c = 0; c < COLUMNS; c ++ ) {
-
-			let a = 0, b = 3 * deep;
-			for ( let turn = 0; turn < 30; turn ++ ) { const d = ( a + b ) / 2; if ( d * Math.sin( lean ) < ring[ c ] * thin( x0 + d * Math.cos( lean ) ) ) a = d; else b = d; }
-			if ( r === 0 ) a = b = deep - x0;
-			far[ r * COLUMNS + c ] = mix( a, far[ r * COLUMNS + c ], keep );
-
-		}
-
-	}
-
-}
-
 /** The bones of a leg, by the pair it is of. */
 const LEGS = { fore: [ 'humerus', 'radius', 'hand', 'fingers' ], hind: [ 'femur', 'tibia', 'foot', 'toes' ] };
 
@@ -131,21 +105,6 @@ function partOf( folder, part, { of, grow = 1, long = 1, wide = 1, high = 1, mov
 
 }
 
-/** How a row's flesh follows a chain of bones that meet at the rows `cuts`: evenly from one into the next about each joint. */
-function followed( row, cuts, names ) {
-
-	const out = [];
-	names.forEach( ( name, k ) => {
-
-		const soft = ( j ) => 0.4 * Math.min( ( cuts[ j ] - ( cuts[ j - 1 ] ?? - Infinity ) ), ( cuts[ j + 1 ] ?? Infinity ) - cuts[ j ] ), w = ( k ? smooth( cuts[ k ] - soft( k ), cuts[ k ] + soft( k ), row ) : 1 ) * ( k < names.length - 1 ? 1 - smooth( cuts[ k + 1 ] - soft( k + 1 ), cuts[ k + 1 ] + soft( k + 1 ), row ) : 1 );
-		if ( w > 0 ) out.push( [ name, w ] );
-
-	} );
-	const sum = out.reduce( ( s, [ , w ] ) => s + w, 0 );
-	return out.map( ( [ n, w ] ) => [ n, w / sum ] );
-
-}
-
 /** Claws round the end of a foot, `many` of them `spread` degrees to either side of straight ahead, so long and so thick at the root, their tips drawn down. */
 function clawsOf( { map, line, rows: { all, last } }, { many = 5, spread = 60, long, r, droop = 0.5, stuff = 'claw' }, bone ) {
 
@@ -155,41 +114,6 @@ function clawsOf( { map, line, rows: { all, last } }, { many = 5, spread = 60, l
 		return { stuff, bone, beams: [ { path: [ from, add( from, way, 0.5 * long ), add( add( from, way, 0.95 * long ), down, 0.12 * droop * long ), add( add( from, way, 1.3 * long ), down, 0.42 * droop * long ) ], r: [ r, r, 0.72 * r, 0.12 * r ] } ], cell: Math.max( 0.5, 0.22 * r ), furrow: 0 };
 
 	} );
-
-}
-
-/** The joints along the body: how many links its trunk, its neck and its tail have. */
-function jointsOf( { map, line, rowAt }, { trunk = 6, neck = 4, tail = 8 }, beyond = 0 ) {
-
-	const { at, first, last } = rowsOf( 'body' ), run = [ 0 ];
-	for ( let r = first + 1; r <= last; r ++ ) run.push( run[ r - first - 1 ] + map.step[ r ] );
-	const along = ( row ) => { const q = Math.max( first, Math.min( last, row ) ) - first, k = Math.min( run.length - 2, Math.floor( q ) ); return mix( run[ k ], run[ k + 1 ], q - k ); }, place = ( s ) => { let k = 0; while ( k < run.length - 2 && run[ k + 1 ] < s ) k ++; const t = ( s - run[ k ] ) / ( run[ k + 1 ] - run[ k ] || 1 ), a = line.at[ first + k ], b = line.at[ first + k + 1 ]; return add( a, sub( b, a ), Math.max( 0, Math.min( 1, t ) ) ); };
-	const s = Object.fromEntries( Object.keys( at ).map( ( k ) => [ k, along( at[ k ] ) ] ) ), cut = ( from, to, n ) => Array.from( { length: n + 1 }, ( _, i ) => mix( from, to, i / n ) ), T = cut( s.vent, s.breast, trunk ), N = cut( s.breast, s.nape, neck ), Z = cut( s.vent, s.tip, tail );
-	const name = ( i ) => i === 0 ? 'pelvis' : i === trunk - 1 ? 'chest' : `spine${ i }`, bones = [], links = [];
-	const put = ( called, parent, from, to ) => { bones.push( { name: called, ...parent && { parent }, from: place( from ), to: place( to ) } ); links.push( { name: called, from: Math.min( from, to ), to: Math.max( from, to ) } ); };
-	put( 'pelvis', null, T[ 1 ], T[ 0 ] );
-	for ( let i = 1; i < trunk; i ++ ) put( name( i ), name( i - 1 ), T[ i ], T[ i + 1 ] );
-	for ( let i = 0; i < neck; i ++ ) put( `neck${ i + 1 }`, i ? `neck${ i }` : 'chest', N[ i ], N[ i + 1 ] );
-	put( 'head', `neck${ neck }`, s.nape, 0 );
-	for ( let i = 0; i < tail; i ++ ) put( `tail${ i + 1 }`, i ? `tail${ i }` : 'pelvis', Z[ i ], Z[ i + 1 ] );
-	// ( a fin at its end bends on as the tail does )
-	if ( beyond ) for ( let i = 0; i < 2; i ++ ) { const end = place( s.tip ), back = line.back[ at.tip ], a = beyond * i / 2, b = beyond * ( i + 1 ) / 2; bones.push( { name: `tail${ tail + i + 1 }`, parent: `tail${ tail + i }`, from: add( end, back, a ), to: add( end, back, b ) } ); links.push( { name: `tail${ tail + i + 1 }`, from: s.tip + a, to: s.tip + b } ); }
-	links.sort( ( a, b ) => a.from - b.from );
-	/** How what lies so far along follows them: one passes into the next evenly about the joint between them, as far as half the shorter one. */
-	const sharesAt = ( d ) => {
-
-		const out = [];
-		let k = links.findIndex( ( l ) => d < l.to );
-		if ( k < 0 ) k = links.length - 1;
-		const l = links[ k ], half = ( o ) => o ? 0.5 * Math.min( l.to - l.from, o.to - o.from ) : 0, before = half( links[ k - 1 ] ), after = half( links[ k + 1 ] );
-		const a = before ? 0.5 * Math.max( 0, 1 - ( d - l.from ) / before ) ** 2 : 0, b = after ? 0.5 * Math.max( 0, 1 - ( l.to - d ) / after ) ** 2 : 0;
-		if ( a > 0 ) out.push( [ links[ k - 1 ].name, a ] );
-		if ( b > 0 ) out.push( [ links[ k + 1 ].name, b ] );
-		out.push( [ l.name, 1 - a - b ] );
-		return out;
-
-	};
-	return { bones, sharesAt, shares: ( row ) => sharesAt( along( row ) ), along, place, s };
 
 }
 
@@ -305,10 +229,8 @@ export function rolledOf( folder, figure ) {
 	if ( leg ) bones.push( ...[ [ 'femur', 'pelvis', legs.hip, legs.knee ], [ 'tibia', 'femur', legs.knee, legs.heel ], [ 'foot', 'tibia', legs.heel, legs.ball ], [ 'toes', 'foot', legs.ball, leg.toe ] ].map( ( [ name, parent, from, to ] ) => ( { name, parent, from, to } ) ) );
 	if ( wing ) bones.push( ...wing.bones );
 	if ( fan ) bones.push( ...tailOf( fan, body ) );
-	/** The skins that are not the body's: each point follows the bones it names. */
-	const linings = ( names ) => [ ...sheets.map( ( { P, I, inner, high, each: held } ) => ( { part: 'fin', P, I, inner, high, held: ( name, i ) => held.get( name )?.[ i ] ?? 0 } ) ), ...( beak?.skins ?? [] ).map( ( { bone, ...skin } ) => ( { ...skin, held: ( name ) => Number( name === bone ) } ) ), ...[ leg?.skin, wing?.skin ].filter( Boolean ).map( ( { follows, ...skin } ) => ( { ...skin, held: ( name, i ) => follows.find( ( f ) => `${ f[ 0 ] }.L` === name )?.[ 1 ][ i ] ?? 0 } ) ) ].map( ( { held, ...skin } ) => ( { ...skin, weights: Float64Array.from( { length: skin.P.length / 3 * names.length }, ( _, i ) => held( names[ i % names.length ], Math.floor( i / names.length ) ) ) } ) );
 	return {
-		base, places: base.P.slice(), bones, each, chains: [], mouth: ( names ) => ( { linings: linings( names ), teeth: [] } ), claws: ( names ) => grownHorns( [ ...limbs.flatMap( ( l ) => l.claws ), ...leg?.horns ?? [] ], names ), credit: [ ...new Set( [ ...body.credit, ...others.flatMap( ( o ) => o.credit ) ] ) ], eye, map, line: body.line, joints,
+		base, places: base.P.slice(), bones, each, chains: [], mouth: ( names ) => ( { linings: skinsOf( { sheets, beak, leg, wing }, names ), teeth: [] } ), claws: ( names ) => grownHorns( [ ...limbs.flatMap( ( l ) => l.claws ), ...leg?.horns ?? [] ], names ), credit: [ ...new Set( [ ...body.credit, ...others.flatMap( ( o ) => o.credit ) ] ) ], eye, map, line: body.line, joints,
 		plan: {
 			bones, cell: 1e6, fine: [ { at: [ 0, 0, 0 ], reach: 0, cell: 1e6 } ], soft: { mouth: 4 },
 			bare: hollow ? { mouth: [ { kind: 'ball', name: 'mouth', at: placeOn( map, body.line, 0, 0 ), r: [ 0, 1, 2 ].map( () => 0.8 * meanOf( map, Math.round( body.lip ) ) ) } ] } : {}, eye: eye?.eye, look: eye?.look, frames: { head: { at: [ 0, 0, 0 ], pitch: 0 } },

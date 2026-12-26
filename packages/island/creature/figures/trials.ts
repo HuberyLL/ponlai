@@ -4,7 +4,7 @@ import type { Crawler } from '../Figure.ts';
 
 export const TRIAL_DRAGON: Crawler = {
 	name: 'trial-dragon', thick: 0.7, links: { trunk: [ 'pelvis', ...Array.from( { length: 12 }, ( _, k ) => `spine${ k + 1 }` ), 'chest' ], neck: 4 }, jaw: true,
-	body: { spliced: { parts: { head: 'crocodile', trunk: 'viper', fore: 'monitor', hind: 'monitor' }, long: { trunk: 0.42, neck: 0.7, tail: 1.1 }, grow: { legs: 1.7 }, at: { fore: 0.07, hind: 0.88 }, line: { neck: [ 26, 48 ], trunk: [ - 6, 10 ], tail: [ 4, 24 ] }, cell: 3.6, links: 14 } },
+	body: { parts: { head: 'crocodile', trunk: 'viper', fore: 'monitor', hind: 'monitor' }, long: { trunk: 0.42, neck: 0.7, tail: 1.1 }, grow: { legs: 1.7 }, at: { fore: 0.07, hind: 0.88 }, line: { neck: [ 26, 48 ], trunk: [ - 6, 10 ], tail: [ 4, 24 ] }, cell: 3.6 },
 	scales: {
 		broad: 0.86, sag: 0, wild: 0.4, rough: 0.34, metal: 0.25, film: [ 440, 520 ],
 		shapes: [ [ 5, { over: 1.2, across: 1.05, root: 0.7, belly: 0.5, point: 0.3, arch: 0.2, keel: 0.02, thick: 0.05, lift: 1.5 } ], [ 20, { over: 1.5, across: 1.12, root: 0.55, belly: 0.46, point: 0.6, arch: 0.14, keel: 0.07, thick: 0.035, lift: 6 } ] ],

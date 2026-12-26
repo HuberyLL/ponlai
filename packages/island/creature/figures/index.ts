@@ -12,5 +12,5 @@ import { TURTLES } from './turtles.ts';
 /** A card with the bones that all of its sort have, where it does not say how many it has. */
 const linked = ( links: Form['links'] ) => <F extends Figure>( f: F ): F => ( { ...f, body: { links, ...f.body } } );
 
-export const FIGURES: readonly Figure[] = [ ...SNAKES.map( linked( SNAKE_LINKS ) ), ...FISHES.map( linked( FISH_LINKS ) ), ...TURTLES.map( linked( TURTLE_LINKS ) ), ...BIRDS.map( linked( BIRD_LINKS ) ), ...CRAWLERS, TRIAL_DRAGON, ...LEGGED ];
+export const FIGURES: readonly Figure[] = [ ...SNAKES.map( linked( SNAKE_LINKS ) ), ...FISHES.map( linked( FISH_LINKS ) ), ...TURTLES.map( linked( TURTLE_LINKS ) ), ...BIRDS.map( linked( BIRD_LINKS ) ), ...[ ...CRAWLERS, TRIAL_DRAGON ].map( ( f ) => linked( f.links.trunk.length )( f ) ), ...LEGGED ];
 export const FIGURE_KINDS: readonly Kind[] = [ ...SNAKES.map( snakeOf ), ...FISHES.map( fishOf ), ...TURTLES.map( turtleOf ), ...BIRDS.map( birdOf ), ...CRAWLERS.map( crawlerOf ), crawlerOf( TRIAL_DRAGON ), ...LEGGED.map( leggedOf ) ];

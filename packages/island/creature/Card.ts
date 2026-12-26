@@ -23,14 +23,13 @@ export type Shares = Partial<Record<Shape, number>>;
 
 export interface Beam { path: Vec[]; r: number[]; flat?: number }
 
-export interface Frame {
+export interface Frame extends Omit<Spliced, 'grow'> {
 	/** it is one scan of its own and mixed with no other ( Figure.ts ); what is told of a mixed one does not count then */
 	whole?: Whole;
-	spliced?: Spliced;
 	/** of which animals, region by region */
 	mix?: { body: Shares } & Partial<Record<Region, Shares>>;
-	/** how much larger a region is than on them */
-	grow?: Partial<Record<Region, number>>;
+	/** how much larger a region, or a part, is than on them */
+	grow?: Partial<Record<Region, number>> | Spliced[ 'grow' ];
 	/** how steeply its neck rises as it stands at rest, degrees ( 40: most ), and how steeply its face points down, where that is not as with the animals it is of */
 	neck?: number;
 	nose?: number;

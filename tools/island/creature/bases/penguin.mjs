@@ -1,6 +1,8 @@
 // The penguin: a scan of a mounted one, upright, its head turned to its right.
 export default {
 	file: 'thin/penguin.mesh', credit: '"Black-footed Penguin" by Innovation Studio, Carnegie Mellon University ( CC BY 4.0 )',
+	// ( how far its face runs out ahead of its eyes where the beak was cut off, and how full it is there: animal.mjs, faced )
+	face: { long: 0.95, full: 2 },
 	sleeves: { penguin: {
 		sort: 'body', side: 'left', stray: 0.12, plain: [ [ 'snout', 'tip' ] ], ups: { snout: [ 0, 1, 0 ], gape: [ 0.1, 1, 0 ], nape: [ 0.8, 0.5, - 0.35 ], breast: [ 0, 0.3, - 1 ], waist: [ 0, 0.15, - 1 ], tip: [ 0, 0.4, - 1 ] },
 		knots: { snout: [ - 0.022, 0.182, 0.045 ], eye: [ - 0.006, 0.187, 0.042 ], gape: [ 0.004, 0.187, 0.04 ], nape: [ 0.014, 0.15, 0.036 ], breast: [ 0.016, 0.085, 0.022 ], waist: [ 0.018, 0, 0.012 ], vent: [ 0.02, - 0.1, - 0.022 ], tip: [ 0.02, - 0.145, - 0.055 ] },

@@ -1,6 +1,8 @@
 // The hawk: a scan of a mounted one, perched upright, its head turned to its right.
 export default {
 	file: 'thin/hawk.mesh', credit: '"Red-tailed Hawk" by Innovation Studio, Carnegie Mellon University ( CC BY 4.0 )', turn: [ 0, 10, 0 ],
+	// ( how far its face runs out ahead of its eyes where the beak was cut off, and how full it is there: animal.mjs, faced )
+	face: { long: 1, full: 2 },
 	sleeves: { hawk: {
 		sort: 'body', side: 'left', stray: 0.12, plain: [ [ 'snout', 'tip' ] ],
 		knots: { snout: [ - 0.03, 0.23, 0.118 ], eye: [ - 0.019, 0.237, 0.109 ], gape: [ - 0.012, 0.238, 0.102 ], nape: [ 0, 0.218, 0.083 ], breast: [ 0, 0.175, 0.055 ], waist: [ 0, 0.11, - 0.01 ], vent: [ 0, 0.055, - 0.09 ], tip: [ 0, 0.028, - 0.135 ] },

@@ -1,6 +1,8 @@
 // The swan: a scan of a mounted one, its neck held straight up, its head turned to its right.
 export default {
 	file: 'thin/swan.mesh', credit: '"Tundra Swan" by Innovation Studio, Carnegie Mellon University ( CC BY 4.0 )', turn: [ 0, - 78, 0 ],
+	// ( how far its face runs out ahead of its eyes where the beak was cut off, and how full it is there: animal.mjs, faced )
+	face: { long: 1.15, full: 2 },
 	sleeves: { swan: {
 		sort: 'body', side: 'left', stray: 0.12, plain: [ [ 'snout', 'tip' ] ],
 		knots: { snout: [ - 0.036, 0.688, 0.11 ], eye: [ - 0.026, 0.694, 0.09 ], gape: [ - 0.018, 0.694, 0.077 ], nape: [ 0.004, 0.672, 0.054 ], breast: [ 0.025, 0.36, 0.09 ], waist: [ 0.025, 0.285, 0.01 ], vent: [ 0.018, 0.235, - 0.16 ], tip: [ 0.005, 0.19, - 0.235 ] },

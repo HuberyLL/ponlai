@@ -1,72 +1,63 @@
-// One animal without four legs on one card: a snake, a fish, a bird, a turtle. Their bodies are put together from unrolled animals
-// ( tools/island/creature/rolled.mjs ): of which ones the head, the neck, the trunk and the tail are, and how long and how thick each is against
-// theirs. All lengths here are measured by the trunk: at its thickest its radius is 100 on every one of them, in the mean.
+// One animal without four legs on one card: a snake, a fish, a bird, a turtle. A card says of which animals of the library its head, its neck, its trunk and
+// its tail are ( `parts`, tools/island/creature/spliced.mjs ), how long and how thick each is against theirs, and what it wears besides: fins, a shell, a beak, wings.
+// All lengths here are measured by the trunk: at its thickest its radius is 100 on every one of them, in the mean.
 import type { EyeLook, Kind, Leather, Plumage, Scales, ShellLook, Stuff, Trail, Vec } from '../../render/creatures.ts';
 import { fly, perch, spread, type Carries } from './Birds.ts';
 
-/** The unrolled animals of the library. */
-export type Rolled = 'viper' | 'keelback' | 'carp' | 'goldfish' | 'bream' | 'salmon' | 'shark' | 'puffer' | 'eel' | 'catfish' | 'ray' | 'whale' | 'turtle' | 'snapper' | 'gull' | 'crow' | 'hawk' | 'owl' | 'swan' | 'grouse' | 'penguin' | 'parakeet' | 'eagle';
-/** The animals that have a skin of their own and are mixed with no other: a scan each, with its bones told ( tools/island/creature/whole.mjs ). */
+/** The animals that are taken whole, as they were scanned, and mixed with no other here: with their bones told ( tools/island/creature/whole.mjs ). */
 export type Whole = 'gorilla' | 'chimp' | 'elephant' | 'panda' | 'treefrog' | 'monitor' | 'crocodile' | 'trex' | 'salamander' | 'crab' | 'beetle' | 'greatwhite';
-export type RolledShares = Partial<Record<Rolled, number>>;
 export type Stretch = 'head' | 'neck' | 'trunk' | 'tail';
-/** A body put together from any animals of the library, by their bones ( tools/island/creature/spliced.mjs, which tells what each of these is ). */
+export type Pair = 'fore' | 'hind';
+export type Part = Stretch | Pair | 'ear' | 'barbel' | 'shell';
+/** How many bones each stretch of a body has that bends along its spine alone. */
+export interface Links { trunk: number; neck: number; tail: number }
+/** An animal of the library, whatever it is, or shares of several. */
+export type Of = string | Record<string, number>;
+
+/** A body put together from any animals of the library by their bones ( tools/island/creature/spliced.mjs ). A part that is not named is of the trunk's animal, or of the head's; it has the legs and the shell that are named. */
 export interface Spliced {
-	parts: Partial<Record<'head' | 'neck' | 'trunk' | 'tail' | 'fore' | 'hind' | 'ear', string | Record<string, number>>>;
-	grow?: Record<string, number>;
-	long?: Record<string, number>;
-	at?: { fore?: number; hind?: number };
-	line?: Record<string, number | [ number, number ]>;
+	parts?: { trunk: Of } & Partial<Record<Part, Of>>;
+	/** how much larger each part is than on them, and how much longer; of a leg or a shell `grow` may be a list, place by place along it, that makes it thicker alone; `legs`: all of them */
+	grow?: Partial<Record<Part | 'legs', number | number[]>>;
+	long?: Partial<Record<Part, number>>;
+	/** how far along the trunk its legs stand, 0 at its front; a leg moved from there; and its foot moved from under it */
+	at?: Partial<Record<Pair, number>>;
+	move?: Partial<Record<Pair, Vec>>;
+	ends?: Partial<Record<Pair, Vec>>;
+	/** how much wider and higher a part is in section; and the body about a place, between two others: a cobra's hood, a carp's hump */
+	section?: Partial<Record<Part, [ number, number ]>>;
+	girth?: { on: On; reach: [ On, On ]; wide?: number; high?: number }[];
+	/** how steeply it rises towards the front, degrees, if not as theirs does: all of it, or each stretch, from its front to its rear */
+	line?: number | Partial<Record<Stretch, number | [ number, number ]>>;
+	/** its belly is on the ground all along */
+	lies?: boolean;
+	/** how thick its trunk is, 100 as a rule; how fine the grid is that its form is read on */
 	size?: number;
 	cell?: number;
-	links?: number;
-	naked?: Record<string, string[]>;
+	/** how many bones its trunk has; of one that bends along its spine alone, its neck and its tail as well */
+	links?: number | Links;
+	/** parts that wear a skin of their own, by the name of that skin */
+	naked?: Record<string, Part[]>;
+	/** claws round the ends of its legs: so many, so far to either side of straight ahead, how long and how thick at the root, how much their tips are drawn down */
+	claws?: Partial<Record<Pair, { many?: number; spread?: number; long: number; r: number; droop?: number; stuff?: string }>>;
 }
 /** Along the middle of a body: its snout, the eye, the corner of the mouth, where the head ends, where the neck does, the trunk's middle and end, the tail's tip; or so far from one of them to the next. */
 export type Knot = 'snout' | 'eye' | 'gape' | 'nape' | 'breast' | 'waist' | 'vent' | 'tip';
 export type On = Knot | [ Knot, number ];
 
-export interface Form {
-	/** it is one scan of its own and mixed with no other; what is told of a mixed one does not count then */
+export interface Form extends Spliced {
+	/** it is one scan as it stands; what is told of its parts does not count then */
 	whole?: Whole;
-	spliced?: Spliced;
-	mix?: { body: RolledShares } & Partial<Record<Stretch, RolledShares>>;
-	/** how much thicker and how much longer a stretch is than on them */
-	grow?: Partial<Record<Stretch, number>>;
-	long?: Partial<Record<Stretch, number>>;
-	/** wider and higher about a place, between two others: a cobra's hood, a carp's hump */
-	girth?: { on: On; reach: [ On, On ]; wide?: number; high?: number }[];
-	/** it rests with its belly on the ground; or its line rises towards the front so many degrees at these places */
-	lies?: boolean;
-	/** its line is as bent as that of the animals it is of */
-	stands?: boolean;
-	line?: Partial<Record<Knot, number>>;
-	/** how many bones each stretch has */
-	links?: { trunk: number; neck: number; tail: number };
-	/** its eyes against those of the animals its head is of: so many times as large, their opening as long and as high, how far the ball stands out of it, its outer corner so many degrees higher; moved up and ahead by columns and rows of the map */
-	eyes?: { size?: number; long?: number; open?: number; proud?: number; slant?: number; up?: number; ahead?: number };
+	/** its eyes against those of the animals its head is of: so many times as large, their opening as long and as high, how far the ball stands out of it, its outer corner so many degrees higher; `front`: they look ahead, so many of the head's radii to the side and above its middle */
+	eyes?: { size?: number; long?: number; open?: number; proud?: number; slant?: number; front?: [ number, number ] };
 	/** its fins by name; those of a pair have bones of that name, `1` and `2` */
 	fins?: Record<string, Fin>;
-	/** a turtle's shell, and its legs by their pair ( `fore`, `hind` ), each of the animals it names */
-	shell?: Piece;
-	limbs?: Partial<Record<'fore' | 'hind', Limb>>;
 	/** what a bird has besides its body ( tools/island/creature/plucked.mjs ) */
 	beak?: Beak;
-	/** how far its face runs out ahead of the eyes against the birds it is of, and how full it is: 2 an egg's end */
-	face?: { long?: number; full?: number };
 	shanks?: Shanks;
 	wings?: Wings;
 	tail?: TailFan;
-	/** where the mouth of the animal it has its head of stood open: so far out the hollow's bottom lies, 1 shuts it */
-	mouth?: number;
-	/** where its skin is to be finer than all over it */
-	fine?: { at: Vec; reach: number; cell: number }[];
 }
-
-/** A part unrolled on its own: of which animals, how much thicker ( all of it, or at each of its knots ), how much longer, how much wider and higher in section, moved from where it is on them, and its far end once more. */
-export interface Piece { of: RolledShares; grow?: number | number[]; long?: number; wide?: number; high?: number; move?: Vec; ends?: Vec }
-/** A leg. `melt`: over what breadth it passes into the body; `claws`: so many round its end, so far to either side of straight ahead, how long and how thick at the root, how much their tips are drawn down. */
-export interface Limb extends Piece { melt?: number; claws?: { many?: number; spread?: number; long: number; r: number; droop?: number; stuff?: string } }
 
 /** A beak. Its lengths are shares of the head's radius at the eye. */
 export interface Beak {
@@ -169,8 +160,10 @@ export interface Figure {
 
 const chain = ( of: string, many: number ) => Array.from( { length: many }, ( _, k ) => `${ of }${ k + 1 }` );
 
-/** The bones of a body with so many links ( rolled.mjs ). */
-export const spineOf = ( { trunk, neck }: { trunk: number; neck: number } ) => ( { trunk: [ 'pelvis', ...chain( 'spine', trunk - 2 ), 'chest' ], neck: chain( 'neck', neck ), head: 'head', eyes: 'eye' } );
+/** The bones of a body with so many links ( tools/island/creature/dress.mjs ). */
+export const spineOf = ( { trunk, neck }: Links ) => ( { trunk: [ 'pelvis', ...chain( 'spine', trunk - 2 ), 'chest' ], neck: chain( 'neck', neck ), head: 'head', eyes: 'eye' } );
+
+const linksOf = ( { links }: Form, or: Links ) => typeof links === 'object' ? links : or;
 
 export const SNAKE_LINKS = { trunk: 40, neck: 6, tail: 12 };
 
@@ -186,7 +179,7 @@ export function snakeOf( { name, thick, body, scales, flesh, eyes, hide, horn, t
 	const ground = { high: 0, up: 0, bank: 0, ahead: 60, legs: [], strokes: 0, lies: true };
 	return {
 		name, unit: thick / 200, scales, flesh, eyes, hide, horn, trails, breath, blink: [ 0, 1 ],
-		build: { ...spineOf( body.links ?? SNAKE_LINKS ), legs: [], swells: { chest: [ 0.02, 0.01 ] } },
+		build: { ...spineOf( linksOf( body, SNAKE_LINKS ) ), legs: [], swells: { chest: [ 0.02, 0.01 ] } },
 		swims: {
 			look: { ...ground, speed: 0, winding: 1000, aside: 0, rise: rears, nose: 4, coil: { inner: ring, apart: 214 } },
 			go: { ...ground, speed: 260, winding: 1500, aside: 330, rise: [ 4, 10, 12, 6 ], nose: 0 },
@@ -215,7 +208,7 @@ export function fishOf( { name, thick, body, scales, flesh, eyes, hide, horn, tr
 	const pairs = Object.entries( body.fins ?? {} ).filter( ( [ , f ] ) => f.on && f.at !== undefined && f.at !== 0 && f.at !== 180 ).map( ( [ fin, { beat } ], k ): Trail => ( { bones: [ `${ fin }1`, `${ fin }2` ], both: true, swing: [ 1.4, 0.9 ], damp: 0.6, weight: 0.3, sway: { ...beat ?? { far: [ 16, 10 ], often: 0.7 }, from: 0.2 * k } } ) );
 	return {
 		name, unit: thick / 200, scales, flesh, eyes, hide, horn, trails: [ ...pairs, ...trails ], breath, blink: [ 0, 1 ],
-		build: { ...body.whole && { jaw: 'jaw' }, ...spineOf( body.links ?? FISH_LINKS ), legs: [], swells: { head: [ 0.03, 0 ] } },
+		build: { ...body.whole && { jaw: 'jaw' }, ...spineOf( linksOf( body, FISH_LINKS ) ), legs: [], swells: { head: [ 0.03, 0 ] } },
 		swims: {
 			look: { ...water, speed: 0, wave: { ...wave, beats: whale ? 0.2 : 0.4, far: swings } },
 			go: { ...water, speed, wave: { ...wave, beats, far: 1.5 * swings } },
@@ -242,7 +235,7 @@ export function turtleOf( { name, thick, body, scales, shell, flesh, eyes, hide,
 	const tread = { down: 0.76, lift: 20, crest: 0.5, ahead: 0, narrow: 0, rise: 5, sway: 0, yaw: 0, roll: 0 };
 	return {
 		name, unit: thick / 200, scales, shell, flesh, eyes, hide, horn, trails, breath, blink: [ 0.12, 0.5 ],
-		build: { ...spineOf( body.links ?? TURTLE_LINKS ), legs: [ HIND, FORE ], shell: 'shell', swells: { neck1: [ 0.03, 0.04 ] } },
+		build: { ...spineOf( linksOf( body, TURTLE_LINKS ) ), legs: [ HIND, FORE ], shell: 'shell', swells: { neck1: [ 0.03, 0.04 ] } },
 		gaits: { walk: { stride, pace, hind: { ...tread, falls: [ 0, 0.5 ], slope: [ [ 0, - 12 ], [ 0.7, 18 ], [ 0.88, - 6 ] ], toes: [ [ 0, 0 ], [ 0.7, 14 ], [ 0.88, - 8 ] ] }, fore: { ...tread, falls: [ 0.56, 0.06 ], slope: [ [ 0, - 14 ], [ 0.7, 14 ], [ 0.88, - 8 ] ], toes: [ [ 0, 0 ], [ 0.7, 10 ], [ 0.88, - 8 ] ] }, low: 0, neck: - 4, nose: 2, steady: 0.4, nod: 0.6 } },
 		acts: { look: { seconds: 8, loop: true, keys: [
 			[ 0, { neck: [ - 16, 4, 0 ], head: [ - 4, 8, 0 ], feet: [ { at: [ 0, 0, - 10 ] }, { at: [ 0, 0, 14 ] }, { at: [ 0, 0, 16 ] }, { at: [ 0, 0, - 12 ] } ] } ],
@@ -272,7 +265,7 @@ export function birdOf( { name, thick, body, plumage, eyes, hide, horn, trails, 
 	return {
 		name, unit, plumage, eyes, hide, trails, breath, blink: [ 0.25, 0.75 ], horn: { claw: { tones: [ [ 0.05, 0.036, 0.03 ], [ 0.018, 0.014, 0.012 ] ], rough: [ 0.4, 0.26 ] }, ...horn },
 		build: {
-			...spineOf( body.links ?? BIRD_LINKS ), ...( body.beak && { jaw: 'jaw' } ), swells: { chest: [ 0.02, 0.016 ] },
+			...spineOf( linksOf( body, BIRD_LINKS ) ), ...( body.beak && { jaw: 'jaw' } ), swells: { chest: [ 0.02, 0.016 ] },
 			legs: shanks ? [ HIND ] : [],
 			...( wings && { wings: [ { arm: [ 'wing1', 'wing2', 'wing3' ], quills: [ 'primary', 'secondary', 'tertial' ], shut: { arm: [ 99, - 60, 97 ], quills: [ 100, 93 ], roll: wings.roll ?? 76, slope: wings.slope ?? 22, out: wings.out ?? 26, stack: 0.7 * k } } ] } ),
 			...( body.tail && { fan: { on: 'tail1', quill: 'rectrix' } } ),

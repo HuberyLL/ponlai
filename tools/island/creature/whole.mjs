@@ -28,7 +28,7 @@ import { settled, socket } from './rolled.mjs';
 import { readMesh } from './scan.mjs';
 
 /** The scan as a form: how far a place is outside its left half, which is its right one too. */
-export function formOf( { position: P, index: I }, cell, inside, { plugs, leaves, loose, trace, floor } ) {
+export function formOf( { position: P, index: I }, cell, inside, { plugs = [], leaves = [], loose = false, trace, floor, cuts = [], balls: more = [] } ) {
 
 	const low = [ - 3 * cell, Infinity, Infinity ], high = [ - Infinity, - Infinity, - Infinity ], use = [];
 	for ( let t = 0; t < I.length; t += 3 ) {
@@ -39,6 +39,7 @@ export function formOf( { position: P, index: I }, cell, inside, { plugs, leaves
 		for ( const v of [ a, b, c ] ) for ( let e = 0; e < 3; e ++ ) { if ( e && P[ v + e ] < low[ e ] ) low[ e ] = P[ v + e ]; if ( P[ v + e ] > high[ e ] ) high[ e ] = P[ v + e ]; }
 
 	}
+	for ( const { at: o, r } of more ) for ( let e = 0; e < 3; e ++ ) { if ( e ) low[ e ] = Math.min( low[ e ], o[ e ] - r ); high[ e ] = Math.max( high[ e ], o[ e ] + r ); }
 	for ( let e = 0; e < 3; e ++ ) { if ( e ) low[ e ] -= 4 * cell; high[ e ] += 4 * cell; }
 	const N = [ 0, 1, 2 ].map( ( e ) => Math.ceil( ( high[ e ] - low[ e ] ) / cell ) + 1 ), far = new Float32Array( N[ 0 ] * N[ 1 ] * N[ 2 ] ).fill( 1e9 ), key = ( i, j, k ) => i + N[ 0 ] * ( j + N[ 1 ] * k ), BAND = 2.6 * cell;
 	for ( const t of use ) {
@@ -57,8 +58,9 @@ export function formOf( { position: P, index: I }, cell, inside, { plugs, leaves
 	const balls = ( list, go ) => { for ( const { at: o, r, ...more } of list ) for ( let k = 0; k < N[ 2 ]; k ++ ) for ( let j = 0; j < N[ 1 ]; j ++ ) for ( let i = 0; i < N[ 0 ]; i ++ ) go( key( i, j, k ), Math.hypot( low[ 0 ] + i * cell - o[ 0 ], low[ 1 ] + j * cell - o[ 1 ], low[ 2 ] + k * cell - o[ 2 ] ) - r, r, more ); };
 	const wall = new Uint8Array( far.length );
 	balls( plugs, ( q, d ) => { if ( d < 0 ) wall[ q ] = 1; } );
-	const under = ( q ) => floor === undefined ? - 1 : floor - ( low[ 1 ] + ( Math.floor( q / N[ 0 ] ) % N[ 1 ] ) * cell );
-	if ( floor !== undefined ) for ( let q = 0; q < wall.length; q ++ ) if ( under( q ) > 0 ) wall[ q ] = 1;
+	if ( floor !== undefined ) cuts = [ ...cuts, { at: [ 0, floor, 0 ], way: [ 0, - 1, 0 ] } ];
+	const under = ( q ) => { let d = - 1e6; for ( const { at: o, way } of cuts ) d = Math.max( d, ( low[ 1 ] + ( Math.floor( q / N[ 0 ] ) % N[ 1 ] ) * cell - o[ 1 ] ) * way[ 1 ] + ( low[ 2 ] + Math.floor( q / ( N[ 0 ] * N[ 1 ] ) ) * cell - o[ 2 ] ) * way[ 2 ] ); return d; };
+	if ( cuts.length ) for ( let q = 0; q < wall.length; q ++ ) if ( under( q ) > 0 ) wall[ q ] = 1;
 	// ( the air: all that is reached from the box's sides without coming nearer to the skin than nearly a cell; what is not and is not near the skin is flesh )
 	const air = new Uint8Array( far.length ), open = [], came = trace && new Int32Array( far.length ).fill( - 1 ), step = [ 1, - 1, N[ 0 ], - N[ 0 ], N[ 0 ] * N[ 1 ], - N[ 0 ] * N[ 1 ] ], enter = ( q ) => { if ( ! air[ q ] && ! wall[ q ] && Math.abs( far[ q ] ) > 0.8 * cell ) { air[ q ] = 1; open.push( q ); } };
 	for ( let k = 0; k < N[ 2 ]; k ++ ) for ( let j = 0; j < N[ 1 ]; j ++ ) enter( key( N[ 0 ] - 1, j, k ) );
@@ -79,7 +81,8 @@ export function formOf( { position: P, index: I }, cell, inside, { plugs, leaves
 
 	}
 	balls( plugs, ( q, d ) => { if ( d < field[ q ] ) field[ q ] = d; } );
-	if ( floor !== undefined ) for ( let q = 0; q < field.length; q ++ ) field[ q ] = Math.max( field[ q ], under( q ) );
+	if ( cuts.length ) for ( let q = 0; q < field.length; q ++ ) field[ q ] = Math.max( field[ q ], under( q ) );
+	balls( more, ( q, d ) => { if ( d < field[ q ] ) field[ q ] = d; } );
 	balls( leaves, ( q, d, r, { thick } ) => { if ( d < 0 && Math.abs( far[ q ] ) < 1e8 ) field[ q ] = Math.min( field[ q ], Math.abs( far[ q ] ) - Math.min( thick, 2.4 * cell ) * smooth( 0, - 0.25 * r, d ) ); } );
 	const at = ( x, y, z ) => {
 
@@ -153,11 +156,26 @@ export async function scanOf( folder, name ) {
 
 }
 
-/** The base and what else pull.mjs asks of a body that is one form with its bones ( scanOf ). */
-export function bodyOf( { form, bones: told, cell, high, sharp, thick, eye, credit, many, fine, claws, bare, marks }, eyes = {} ) {
+/** Whether more than two edges of a half's rim meet in one of its points. */
+function pinched( { P, I } ) {
+
+	const many = new Map(), at = new Uint8Array( P.length / 3 );
+	for ( let t = 0; t < I.length; t += 3 ) for ( let k = 0; k < 3; k ++ ) { const i = I[ t + k ], j = I[ t + ( k + 1 ) % 3 ]; if ( P[ i * 3 ] === 0 && P[ j * 3 ] === 0 ) { const e = i < j ? i * at.length + j : j * at.length + i; many.set( e, ( many.get( e ) ?? 0 ) + 1 ); } }
+	for ( const [ e, c ] of many ) if ( c === 1 ) for ( const i of [ Math.floor( e / at.length ), e % at.length ] ) if ( ++ at[ i ] > 2 ) return true;
+	return false;
+
+}
+
+/**
+ * The base and what else pull.mjs asks of a body that is one form with its bones ( scanOf ). `near`: how fine it is at the eye. `follow`: how a place of the skin follows them, if not by how near it is to each through
+ * the flesh; `others`: bones that its own skin does not follow; `skins`, `horns`: what is not its own skin ( dress.mjs ).
+ */
+export function bodyOf( { form, bones: told, others = [], follow, cell, near = cell, high, sharp, thick, eye, credit, many, fine, claws, horns = [], skins = () => [], bare, marks }, eyes = {} ) {
 
 	const bones = told.slice();
-	const coarse = 2.2 * cell, half = leftOf( largest( welded( skinOf( [ { kind: 'made', name: 'body', solid: form } ], { cell: coarse, melt: 0, loose: 2 } ) ) ), 0.02 * coarse );
+	// ( where it touches itself in the middle there are not two ways round it: then it is drawn on boxes of a little other size )
+	let coarse = 2.2 * cell, half;
+	do { half = leftOf( largest( welded( skinOf( [ { kind: 'made', name: 'body', solid: form } ], { cell: coarse, melt: 0, loose: 2 } ) ) ), 0.02 * coarse ); coarse *= 0.97; } while ( pinched( half ) && coarse > 1.8 * cell );
 	const wanted = ( x, y, z ) => fine.reduce( ( least, f ) => Math.min( least, f.cell + 0.2 * Math.max( 0, Math.hypot( x - f.at[ 0 ], y - f.at[ 1 ], z - f.at[ 2 ] ) - f.reach ) ), 1.5 * coarse );
 	const set = settled( refine( { ...half, middle: Uint8Array.from( { length: half.P.length / 3 }, ( _, i ) => Number( half.P[ i * 3 ] === 0 ) ), fields: {} }, wanted ), form.at, 1.4 * cell );
 	const ball = eye && ( () => {
@@ -170,22 +188,29 @@ export function bodyOf( { form, bones: told, cell, high, sharp, thick, eye, cred
 		return socket( at, eye.out ? unit( eye.out ) : way( at ), [ 0, 0, - 1 ], r, { ...eye, ...eyes } );
 
 	} )();
-	const { P, I } = ball ? opened( set, { ...ball.hole, reach: Math.max( ball.hole.reach, 1.6 * cell ) } ) : set, base = known( { P, I } );
+	const { P, I } = ball ? opened( set, { ...ball.hole, reach: Math.max( ball.hole.reach, 1.6 * near ) } ) : set, base = known( { P, I } );
 	// ( what lies on the one side is numbered with it, but for what hangs in the middle )
-	const sided = bones.map( ( b ) => b.from[ 0 ] !== 0 || b.to[ 0 ] !== 0 ), far = through( form, bones, P, 1.6 * coarse ), each = new Map(), W = bones.map( () => new Float64Array( base.n ) ), unitSize = thick * high;
-	for ( let i = 0; i < base.n; i ++ ) {
+	const each = new Map();
+	if ( follow ) for ( let i = 0; i < base.n; i ++ ) for ( const [ name, share ] of follow( [ P[ i * 3 ], P[ i * 3 + 1 ], P[ i * 3 + 2 ] ] ) ) { if ( ! each.has( name ) ) each.set( name, new Float64Array( base.n ) ); each.get( name )[ i ] += share; }
+	else {
 
-		let sum = 0;
-		bones.forEach( ( _, b ) => { const d = far[ b ][ i ], w = Number.isFinite( d ) ? ( unitSize / ( unitSize + d ) ) ** ( 2 * sharp ) * ( sided[ b ] ? smooth( 0, 0.03 * high, P[ i * 3 ] ) : 1 ) : 0; W[ b ][ i ] = w; sum += w; } );
-		if ( sum > 0 ) for ( const w of W ) w[ i ] /= sum; else W[ 0 ][ i ] = 1;
+		const sided = bones.map( ( b ) => b.from[ 0 ] !== 0 || b.to[ 0 ] !== 0 ), far = through( form, bones, P, 1.6 * coarse ), W = bones.map( () => new Float64Array( base.n ) ), unitSize = thick * high;
+		for ( let i = 0; i < base.n; i ++ ) {
+
+			let sum = 0;
+			bones.forEach( ( _, b ) => { const d = far[ b ][ i ], w = Number.isFinite( d ) ? ( unitSize / ( unitSize + d ) ) ** ( 2 * sharp ) * ( sided[ b ] ? smooth( 0, 0.03 * high, P[ i * 3 ] ) : 1 ) : 0; W[ b ][ i ] = w; sum += w; } );
+			if ( sum > 0 ) for ( const w of W ) w[ i ] /= sum; else W[ 0 ][ i ] = 1;
+
+		}
+		// ( evened out over the skin, so that no box of the grid is seen in how it bends )
+		for ( const w of W ) for ( let turnBy = 0; turnBy < 8; turnBy ++ ) { const was = w.slice(); for ( let i = 0; i < base.n; i ++ ) { let s = 0; for ( let k = base.start[ i ]; k < base.start[ i + 1 ]; k ++ ) s += was[ base.round[ k ] ]; w[ i ] = 0.4 * was[ i ] + 0.6 * s / Math.max( 1, base.start[ i + 1 ] - base.start[ i ] ); } }
+		bones.forEach( ( b, k ) => each.set( sided[ k ] ? `${ b.name }.L` : b.name, W[ k ] ) );
 
 	}
-	// ( evened out over the skin, so that no box of the grid is seen in how it bends )
-	for ( const w of W ) for ( let turnBy = 0; turnBy < 8; turnBy ++ ) { const was = w.slice(); for ( let i = 0; i < base.n; i ++ ) { let s = 0; for ( let k = base.start[ i ]; k < base.start[ i + 1 ]; k ++ ) s += was[ base.round[ k ] ]; w[ i ] = 0.4 * was[ i ] + 0.6 * s / Math.max( 1, base.start[ i + 1 ] - base.start[ i ] ); } }
-	bones.forEach( ( b, k ) => each.set( sided[ k ] ? `${ b.name }.L` : b.name, W[ k ] ) );
+	bones.push( ...others );
 	if ( ball ) bones.push( { name: 'eye', parent: 'head', from: ball.eye.at, to: add( ball.eye.at, ball.eye.look ?? ball.look ) } );
 	return {
-		base, places: base.P.slice(), bones, each, chains: [], mouth: () => ( { linings: [], teeth: [] } ), claws: ( names ) => grownHorns( clawsOf( claws ), names ), credit, eye: ball,
+		base, places: base.P.slice(), bones, each, chains: [], mouth: ( names ) => ( { linings: skins( names ), teeth: [] } ), claws: ( names ) => grownHorns( [ ...clawsOf( claws ), ...horns ], names ), credit, eye: ball,
 		plan: {
 			bones, cell: 1e6, fine: [ { at: [ 0, 0, 0 ], reach: 0, cell: 1e6 } ], frames: { head: { at: [ 0, 0, 0 ], pitch: 0 } }, eye: ball?.eye, look: ball?.look, soft: Object.fromEntries( Object.keys( bare ).map( ( k ) => [ k, 1.5 * cell ] ) ),
 			bare: Object.fromEntries( Object.entries( bare ).map( ( [ part, balls ] ) => [ part, balls.map( ( { at, r } ) => ( { kind: 'ball', name: part, at, r } ) ) ] ) ),
