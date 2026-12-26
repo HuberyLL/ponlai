@@ -487,7 +487,7 @@ const FAULTS = [
 	[ 'not feeling what it holds', 'woman', 'bucket', Through, /share of poses in what it holds/ ],
 	[ 'lower than it stands', 'woman', 'free', higher( - 0.15 ), /in the ground/ ],
 	[ 'higher than it stands', 'man', 'free', higher( 0.05 ), /standing foot over/ ],
-	[ 'its feet as the capture has them', 'man', 'run', Loose, /standing foot slipping/ ],
+	[ 'its feet as the capture has them', 'man', 'free', Loose, /standing foot slipping/ ],
 	[ 'passing from one moment to another at once', 'woman', 'over', Cut, /a sudden start/ ],
 	[ 'passing from one moment to another in a fifth of the time', 'man', 'tap', bodyWith( ( hands, { inertia } ) => {
 
@@ -495,7 +495,7 @@ const FAULTS = [
 		inertia.pass = ( was, wasRates, is, isRates, quick ) => pass( was, wasRates, is, isRates, quick * 5 );
 
 	} ), /twitches of its arms/ ],
-	[ 'going at once as the one does whom it passes to', 'woman', 'run', Shoved, /the whole of it shoved/ ],
+	[ 'going at once as the one does whom it passes to', 'man', 'run', Shoved, /the whole of it shoved/ ],
 	[ 'turning at once as the one does whom it passes to', 'man', 'axe', Shoved, /the whole of it turned at once/ ],
 	[ 'leaving a moment for another by which it would not set off either', 'man', 'pull', bodyWith( ( hands, body ) => {
 
@@ -511,7 +511,7 @@ const FAULTS = [
 		};
 
 	} ), /another moment, times within a second/ ],
-	[ 'blind to what a capture costs to leave', 'man', 'run', Blind, /slower on its way/ ],
+	[ 'blind to what a capture costs to leave', 'boy', 'gallop', Blind, /slower on its way/ ],
 	[ 'going down before the captured one does', 'woman', 'log', early( 20 ), /going down ahead/ ],
 	[ 'a hand turned over', 'woman', 'reach', twisted( J.rightHand, 0, () => Math.PI / 2 ), /wrung/ ],
 	[ 'a hand bent back', 'boy', 'tap', twisted( J.leftHand, 2, () => 1.9 ), /a hand bent/ ],
