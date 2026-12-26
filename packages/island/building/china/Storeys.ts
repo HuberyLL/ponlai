@@ -89,7 +89,7 @@ export function stilts( bays: readonly number[], deep: readonly number[], { unde
 export function crossed( front: number, { mouth = 0.055 }: { mouth?: number } = {} ): Skeleton {
 
 	const one = palaceHall( [ front - 2, front, front - 2 ], [ front ], { as: 'both', upto: 0.6, over: 0.15 }, { mouth, tiers: 5 } ), open = { ...one, fills: one.fills.map( ( line ) => all( line.length, 'open' ) ) }, two = moved( open, 0, 0, 1 );
-	return married( frameOf( { ...one, floor: { ...one.floor, steps: undefined } } ), frameOf( { ...two, floor: { ...two.floor, bare: true, steps: undefined } } ) );
+	return married( frameOf( { ...one, floor: { ...one.floor, steps: undefined } } ), frameOf( { ...two, floor: { ...two.floor, steps: undefined } } ) );
 
 }
 

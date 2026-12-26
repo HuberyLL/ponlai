@@ -6,7 +6,7 @@
 // Every section here is drawn from the plane of the front: its first number goes out toward the street. Its
 // second goes from an edge inward for a frame, and lies about the line for what stands between two cells. How
 // broad each of them is, and so what is left for the pane, comes out of the sections themselves.
-import { type Front, type Point, type Structure, type ThinSheet, type Vec, growSheet } from '../../render/building.ts';
+import { type Facade, type Point, type Structure, type ThinSheet, type Vec, growSheet } from '../../render/building.ts';
 import { noise3 } from '../../render/data.ts';
 import { type Fitting, type Member, coarseOf, drawn, fitted, keyOf, seen } from './Drawn.ts';
 import { type Plane, spot, way } from './Laying.ts';
@@ -185,10 +185,10 @@ function hungBehind( s: Structure, p: Plane, [ w, h ]: readonly [ number, number
 }
 
 /** The plane of a front: from its lower left corner, seen from in front. */
-export function planeOfFront( { from, to, out }: Pick<Front, 'from' | 'to' | 'out'> ): Plane { const l = Math.hypot( to[ 0 ] - from[ 0 ], to[ 1 ] - from[ 1 ], to[ 2 ] - from[ 2 ] ), along = [ 0, 1, 2 ].map( ( e ) => ( to[ e ] - from[ e ] ) / l ) as Vec; return { at: from, along, up: [ out[ 1 ] * along[ 2 ] - out[ 2 ] * along[ 1 ], out[ 2 ] * along[ 0 ] - out[ 0 ] * along[ 2 ], out[ 0 ] * along[ 1 ] - out[ 1 ] * along[ 0 ] ], out }; }
+export function planeOfFront( { from, to, out }: Pick<Facade, 'from' | 'to' | 'out'> ): Plane { const l = Math.hypot( to[ 0 ] - from[ 0 ], to[ 1 ] - from[ 1 ], to[ 2 ] - from[ 2 ] ), along = [ 0, 1, 2 ].map( ( e ) => ( to[ e ] - from[ e ] ) / l ) as Vec; return { at: from, along, up: [ out[ 1 ] * along[ 2 ] - out[ 2 ] * along[ 1 ], out[ 2 ] * along[ 0 ] - out[ 0 ] * along[ 2 ], out[ 0 ] * along[ 1 ] - out[ 1 ] * along[ 0 ] ], out }; }
 
 /** Puts a front up. */
-export function fronted( s: Structure, front: Front, kit: FrontKit ): void {
+export function fronted( s: Structure, front: Facade, kit: FrontKit ): void {
 
 	const { rim, butt, upright, level, through = 'upright', most, cells, other, behind = [], sill, around } = kit, p = planeOfFront( front ), { across, up } = front, w = across[ across.length - 1 ], h = up[ up.length - 1 ], [ I, J ] = [ across.length - 1, up.length - 1 ];
 	const edge = spanOf( rim, 1 )[ 1 ], [ u0, u1 ] = spanOf( upright, 1 ), [ l0, l1 ] = spanOf( level, 1 );

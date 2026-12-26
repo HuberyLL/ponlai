@@ -20,6 +20,8 @@ export interface Band {
 	inset?: number;
 	/** after so many blocks along the wall one lies across it */
 	across?: number;
+	/** its bricks lie aslant, a corner out: a row of teeth as long as `block` says from one to the next */
+	teeth?: boolean;
 	loose: readonly [ along: number, out: number, askew: number ];
 	variants?: number;
 	older?: number;
@@ -98,7 +100,7 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 
 		const top = Math.max( ...said.flatMap( ( r ) => r.head.map( ( [ , h ] ) => h ) ) ), chain = fitted( said, bands, top );
 		let y = 0, row = 0;
-		for ( const { upto = top, name, block: brick, bed, joint, back, inset: behind = 0, across, loose, variants = 14, older = 0.18, coat, fits, stones, rough, corners, batter = 0 } of bands ) {
+		for ( const { upto = top, name, block: brick, bed, joint, back, inset: behind = 0, across, teeth, loose, variants = 14, older = 0.18, coat, fits, stones, rough, corners, batter = 0 } of bands ) {
 
 			const [ long, usual, deep ] = brick.size, room = Math.min( upto, top ) - y, flush = behind + ( coat?.thick ?? 0 ), from0 = y;
 			if ( room < 0.5 * usual ) continue;
@@ -136,6 +138,14 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 
 					}
 					if ( plan ) { s.place( cutBlock( s, `${ name } at a corner`, n, plan, high, 1 ), from( from( at, Y, high / 2 ), out, jog( s, loose[ 1 ] ) ), along, lean ? [ out[ 0 ], lean, out[ 2 ] ] : out, { older: jog( s, older ) } ); continue; }
+					if ( teeth ) {
+
+						// (square ones, so that their corners meet; one that is cut short has no corner to show)
+						const a = tidy( long * Math.SQRT1_2 - 0.002 ), w = Math.SQRT1_2, turn = s.rng() < 0.5 ? 1 : - 1;
+						if ( l > 0.6 * long ) s.place( block( s, name, { ...brick, size: [ a, high, a ] }, variants ), from( from( at, Y, high / 2 ), out, - long / 2 + jog( s, loose[ 1 ] ) ), [ w * ( along[ 0 ] + turn * out[ 0 ] ), 0, w * ( along[ 2 ] + turn * out[ 2 ] ) ], Y, { older: jog( s, older ) } );
+						continue;
+
+					}
 					if ( rude && ! end ) {
 
 						// (never upside down: its face is on one side)
