@@ -22,13 +22,13 @@ const girdle = ( y: number, r: readonly [ number, number ], z: number, thick: nu
 /** A person's joints: how far the hips stand to one side and how far the shoulders lean back over them, the hands and the elbows, the knees and the feet, all metres of a person one high; the left ones first, as they are seen. */
 export interface Stance { hip: number; lean: number; arms: readonly [ elbow: Joint, hand: Joint, elbow: Joint, hand: Joint ]; legs: readonly [ knee: Joint, foot: Joint, knee: Joint, foot: Joint ]; turn?: number; /** the hips' height, if it does not stand upright */ seat?: number }
 /** What it wears on its head: hair in a knot at the side, a high crown, a pointed one, a cap. `skirt`: how long, a share of the legs, spread or not. `holds`: in the left hand and in the right. */
-export interface Dress { head: 'knot' | 'crown' | 'spire' | 'cap'; skirt?: number; wide?: boolean; woman?: boolean; holds?: readonly [ Held | null, Held | null ]; halo?: boolean }
+export interface Garb { head: 'knot' | 'crown' | 'spire' | 'cap'; skirt?: number; wide?: boolean; woman?: boolean; holds?: readonly [ Held | null, Held | null ]; halo?: boolean }
 export type Held = 'staff' | 'flower' | 'whisk' | 'pot' | 'club' | 'drum' | 'cloth';
 
 const held = ( what: Held | null, [ x, y, z ]: Joint, e: number ): Placed[] => what === null ? [] : what === 'staff' ? [ limb( [ [ x, y + 0.38, z + 0.01, 0.012 ], [ x, 0.02, z + 0.01, 0.014 ] ] ), ball( [ 0.06, 0.09, 0.06 ], [ x, y + 0.4, z ] ) ] : what === 'flower' ? [ limb( [ [ x, y - 0.02, z, 0.01 ], [ x + 0.03 * e, y + 0.12, z, 0.009 ], [ x + 0.02 * e, y + 0.2, z, 0.008 ] ] ), ball( [ 0.085, 0.075, 0.07 ], [ x + 0.02 * e, y + 0.22, z ] ) ] : what === 'whisk' ? [ limb( [ [ x, y, z, 0.012 ], [ x + 0.05 * e, y + 0.1, z, 0.022 ], [ x + 0.12 * e, y + 0.1, z, 0.04 ], [ x + 0.17 * e, y - 0.02, z, 0.02 ] ] ) ] : what === 'pot' ? [ ball( [ 0.12, 0.11, 0.11 ], [ x, y + 0.05, z ] ), limb( [ [ x, y + 0.1, z, 0.025 ], [ x, y + 0.13, z, 0.034 ] ] ) ] : what === 'club' ? [ limb( [ [ x, y, z, 0.018 ], [ x + 0.01 * e, y - 0.26, z, 0.034 ], [ x + 0.01 * e, y - 0.36, z, 0.05 ] ] ) ] : what === 'drum' ? [ limb( [ [ x - 0.12, y, z + 0.02, 0.05 ], [ x, y, z + 0.03, 0.062 ], [ x + 0.12, y, z + 0.02, 0.05 ] ] ) ] : [ limb( [ [ x, y, z, 0.014 ], [ x + 0.07 * e, y - 0.12, z - 0.01, 0.02 ], [ x + 0.04 * e, y - 0.3, z - 0.02, 0.026 ], [ x + 0.09 * e, y - 0.42, z - 0.02, 0.014 ] ] ) ];
 
 /** A person in relief. `back`: how far in front of the wall its spine is. */
-export function person( { hip, lean, arms, legs, turn = 0, seat = 0.5 }: Stance, { head, skirt = 0, wide, woman, holds = [ null, null ], halo }: Dress ): Placed[] {
+export function person( { hip, lean, arms, legs, turn = 0, seat = 0.5 }: Stance, { head, skirt = 0, wide, woman, holds = [ null, null ], halo }: Garb ): Placed[] {
 
 	const z = 0.075, waist = seat + 0.12, chest = seat + 0.235, neck = seat + 0.33, hx = hip, sx = hip * 0.1 - lean, wx = ( hx + sx ) / 2 + 0.25 * hip, tx = sx - 0.35 * lean + turn * 0.02, top = neck + 0.105, [ el, hl, er, hr ] = arms, [ kl, fl, kr, fr ] = legs;
 	const out: Placed[] = [

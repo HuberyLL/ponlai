@@ -2,7 +2,7 @@
 // one after another so that no two alike stand beside each other ( Building.ts ). What they are made of comes from outside.
 //
 // They are nobody by name: dancers, guards, people who bring something, people who sit.
-import { type Carved, type Dress, type Placed, STANCES, elephant, goose, horse, lion, mirrored, monster, person, rearing, sizedAs } from '../../../render/building.ts';
+import { type Carved, type Garb, type Placed, STANCES, elephant, goose, horse, lion, mirrored, monster, person, rearing, sizedAs } from '../../../render/building.ts';
 
 export type Look = Omit<Carved, 'form'>;
 /** Something carved out of one stone; `fine`: how closely it is told, metres of it as it is drawn. */
@@ -19,7 +19,7 @@ const PEOPLE = {
 	/** people of a story told along a wall: they walk, bring, sit, make music */
 	folk: [ [ 'standing', { head: 'cap', skirt: 0.5, holds: [ null, 'pot' ] } ], [ 'greeting', { head: 'knot', skirt: 0.8, woman: true } ], [ 'guarding', { head: 'cap', skirt: 0.4, holds: [ 'staff', null ] } ], [ 'leaning', { head: 'knot', woman: true, skirt: 0.9, holds: [ 'flower', null ] } ], [ 'standing', { head: 'knot', skirt: 0.45, holds: [ 'staff', null ] } ], [ 'greeting', { head: 'crown', skirt: 0.6, holds: [ null, null ] } ] ],
 	sitting: [ [ 'seated', { head: 'knot' } ], [ 'calling', { head: 'knot' } ] ], playing: [ [ 'playing', { head: 'knot', woman: true, holds: [ null, null ] } ], [ 'playing', { head: 'crown' } ] ],
-} as const satisfies Readonly<Record<string, ReadonlyArray<readonly [ Way, Dress ]>>>;
+} as const satisfies Readonly<Record<string, ReadonlyArray<readonly [ Way, Garb ]>>>;
 /** A handful of them, each also as its own mirror image. `on`: what stands behind them, if they stand on a slab. */
 export function crowd( who: keyof typeof PEOPLE, look: Look | readonly Look[], fine = 0.0105 ): Carved[] {
 
