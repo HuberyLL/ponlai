@@ -146,7 +146,7 @@ function framedPart( long: number, foot: number, head: Stretch[ 'head' ], holes:
 			line = clipped( line, ( q ) => inside( q, clear ) );
 			if ( ! large( line ) ) continue;
 			fields.push( line );
-			const whole = line.length === 4 && Math.abs( line[ 2 ][ 1 ] - y1 ) < 0.02 && b - a > 0.3, w = p.brace;
+			const whole = line.length === 4 && line.every( ( [ x, y ] ) => Math.min( x - a, b - x ) < 0.02 && Math.min( y - y0, y1 - y ) < 0.02 ) && b - a > 0.3, w = p.brace;
 			const crossed = great.some( ( [ u, v, o, t ] ) => u < b - 0.05 && v > a + 0.05 && o < y1 - 0.05 && t > y0 + 0.05 );
 			if ( p.low === 'net' && ( ! k || p.all ) ) {
 
