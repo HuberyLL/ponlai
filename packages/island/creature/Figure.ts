@@ -5,7 +5,7 @@ import type { EyeLook, Kind, Leather, Plumage, Scales, ShellLook, Stuff, Trail, 
 import { fly, perch, spread, type Carries } from './Birds.ts';
 
 /** Beasts on four legs that share one skin, and those of which there are the heads alone: mixed with each other, any part of any of them, down to the nose ( tools/island/creature/mixed.mjs ). */
-export type Shape = 'cat' | 'lioness' | 'tiger' | 'cheetah' | 'dog' | 'bear' | 'redpanda' | 'otter' | 'mouse' | 'horse' | 'goat' | 'okapi' | 'pig' | 'bull' | 'rhino' | 'hippo' | Head;
+export type Shape = 'cat' | 'lioness' | 'tiger' | 'cheetah' | 'dog' | 'fennec' | 'bear' | 'redpanda' | 'otter' | 'mouse' | 'horse' | 'goat' | 'okapi' | 'pig' | 'bull' | 'rhino' | 'hippo' | Head;
 export type Head = 'lion' | 'roarer' | 'grizzly' | 'wolf' | 'stag' | 'guardian' | 'stonelion' | 'pixiu';
 /** Those that were scanned with all they have ( whole.mjs ); one of them that nothing is mixed into keeps its own skin. */
 export type Scan = 'gorilla' | 'chimp' | 'elephant' | 'panda' | 'treefrog' | 'monitor' | 'crocodile' | 'trex' | 'salamander' | 'crab' | 'beetle' | 'greatwhite' | 'dragon';
