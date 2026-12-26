@@ -58,7 +58,7 @@ export const ROME_WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof ROME_WORK
 	// the porch on its high base
 	romepodium: ( build, numbers, seed ) => whole( build, numbers, seed, 'podium', 4, { near: ( [ , , z ] ) => z > 2 } ),
 	romestreet: ( build, numbers, seed ) => whole( build, numbers, seed, 'street', 6.6, { near: ( [ x, , z ] ) => ( z > - 28 && x > - 5.2 && x < 5.9 ) || ( z > - 8 && Math.abs( x ) < 7.5 ) } ),
-	romearcades: ( build, numbers, seed ) => whole( build, numbers, seed, 'arenafront', 6, { near: ( [ x, y, z ] ) => Math.abs( x ) < 14 && z > 60 && y < 23.4 } ),
+	romearcades: ( build, numbers, seed ) => whole( build, numbers, seed, 'arenafront', 6, { near: ( [ x, y, z ] ) => Math.abs( x ) < 14 && z > 60 && y < 22.3 } ),
 	romearch: ( build, numbers, seed ) => whole( build, numbers, seed, 'triumph', 5.5 ),
 	// the great round hall from within: what one does not see from there is left out
 	romedome: ( build, numbers, seed ) => whole( build, numbers, seed, 'rotunda', 6, { near: ( [ x, , z ] ) => Math.hypot( x, z ) < 24.5, kit: { walls: { ...numbers.lists.rotunda.walls, drum: null, 'dome step': null } } } ),
