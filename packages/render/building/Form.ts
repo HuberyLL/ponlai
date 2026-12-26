@@ -80,6 +80,8 @@ export interface Carving {
 	/** its colours, and which of them lies where nothing is drawn */
 	paints?: readonly Paint[];
 	ground?: number;
+	/** how fine the drawing is worked out, metres, if not as fine as a small ornament needs it: a picture as high as a storey, the swelling of a boulder */
+	step?: number;
 }
 
 /** What a part answers. */
@@ -108,8 +110,9 @@ function fluted( turn: number, as: 'edge' | 'fillet' ): number {
 }
 
 /** The lattice a carving is read from: as large as what is drawn, or as one repeat of it. */
-function carve( c: Carving, radius: number, step: number ): Cut {
+function carve( c: Carving, radius: number, finest: number ): Cut {
 
+	const step = c.step ?? finest;
 	let low: Point = [ Infinity, Infinity ], high: Point = [ - Infinity, - Infinity ];
 	for ( const s of c.of ) {
 

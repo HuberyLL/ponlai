@@ -69,7 +69,7 @@ const samples = {
 	// ---- Korea. The hall of the throne, Gyeongbokgung: five bays by five, 30 by 21 m, 22.5 m high without its terraces
 	tiledhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'hanok', () => tiledHouse(), { coarse: 3.6 } ),
 	netroof: ( build, numbers, seed ) => piece( build, numbers, seed, 'choga', () => strawHouse( { bays: [ 2.5, 2.5 ] } ), { coarse: 3.9 } ),
-	strawhouse: ( build, numbers, seed ) => piece( build, numbers, seed, 'choga', () => farmYard(), { coarse: 3.6 } ),
+	koreastraw: ( build, numbers, seed ) => piece( build, numbers, seed, 'choga', () => farmYard(), { coarse: 3.6 } ),
 	thronehall: ( build, numbers, seed ) => piece( build, numbers, seed, 'throne', () => throneHall(), { coarse: 14, age: 0.2 } ),
 	walledlane: ( build, numbers, seed ) => piece( build, numbers, seed, 'hanok', () => villageLane(), { coarse: 5 } ),
 } as const satisfies Record<string, Sample<typeof OTHERS_WORKS>>;

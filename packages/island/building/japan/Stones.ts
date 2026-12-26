@@ -4,9 +4,10 @@
 // A skeleton tells a rampart as rings of ground, one on the other ( rampart, Castles.ts ). Here they are read
 // again as one bowed face: its courses are as high as the stones happen to be and lean as it leans there, and only
 // where a corner is square do the long stones lie, first along the one side and then along the other.
-import { type Block, type Carved, type Corner, type Placed, type Point, type Structure, type Skeleton, type Vec, growCarved } from '../../../render/building.ts';
+import { type Block, type Carved, type Corner, type Placed, type Point, type Spot, type Structure, type Skeleton, type Vec, growCarved, seedOf } from '../../../render/building.ts';
 import { COMMON } from '../Common.ts';
 import { Y, block, from, jog, seenBy } from '../Laying.ts';
+import { type Fitted, fittedOn } from '../Fitted.ts';
 import { type Rough, roughStone } from '../Rubble.ts';
 import { STONES } from '../china/Stones.ts';
 
@@ -21,6 +22,8 @@ export interface RampartKit {
 	/** a stone of a corner, hewn truer than the others: how long it is along the one side and along the other */
 	corner: Rough;
 	arms: readonly [ number, number ];
+	/** the later way: stones of any shape cut to one another, in place of rough ones in courses */
+	fitted?: Fitted;
 }
 
 type Ground = Skeleton[ 'grounds' ][ number ];
@@ -35,7 +38,26 @@ function feetOf( grounds: readonly Ground[] ): Ground[][] {
 
 }
 
-export function ramparts( s: Structure, grounds: readonly Ground[], { stone, long, high, bed, top, corner, arms }: RampartKit ): void {
+/** Lays stones cut to one another up the faces of a foot that runs out below. `at`: where a corner is, so high. Two sides that meet square have the same bow, so what one of them says of a corner's stones is true of the other. */
+function bowedFaces( s: Structure, n: number, foot: number, head: number, at: ( i: number, y: number ) => Corner, skin: Fitted ): void {
+
+	const steps = Math.max( 4, Math.ceil( ( head - foot ) / 0.25 ) ), ring = Array.from( { length: n }, ( _, i ) => at( i, foot ) ), way = ring.map( ( a, i ): Vec => { const b = ring[ ( i + 1 ) % n ]; return unit( [ b[ 0 ] - a[ 0 ], 0, b[ 1 ] - a[ 1 ] ] ); } );
+	for ( let i = 0; i < n; i ++ ) {
+
+		// (the bow as short straight pieces: how far up its curve each begins, and where)
+		const next = ( i + 1 ) % n, along = way[ i ], out: Vec = [ - along[ 2 ], 0, along[ 0 ] ], a = ring[ i ], put = ( [ x, z ]: Corner ) => [ ( x - a[ 0 ] ) * along[ 0 ] + ( z - a[ 1 ] ) * along[ 2 ], ( x - a[ 0 ] ) * out[ 0 ] + ( z - a[ 1 ] ) * out[ 2 ] ], long = put( ring[ next ] )[ 0 ];
+		const rows: Array<{ b: number; y: number; back: number; ends: readonly [ number, number ] }> = [];
+		for ( let k = 0; k <= steps; k ++ ) { const y = foot + ( head - foot ) * k / steps, p = put( at( i, y ) ), last = rows.at( - 1 ); rows.push( { b: last ? last.b + Math.hypot( y - last.y, p[ 1 ] - last.back ) : 0, y, back: p[ 1 ], ends: [ p[ 0 ], put( at( next, y ) )[ 0 ] ] } ); }
+		const top = rows[ steps ], rowAt = ( b: number ) => { let k = 0; while ( k < steps - 1 && rows[ k + 1 ].b < b ) k ++; return { p: rows[ k ], q: rows[ k + 1 ], t: ( b - rows[ k ].b ) / ( rows[ k + 1 ].b - rows[ k ].b ) }; };
+		const plane = ( _: number, b: number ) => { const { p, q, t } = rowAt( b ), l = q.b - p.b, up: Vec = [ out[ 0 ] * ( q.back - p.back ) / l, ( q.y - p.y ) / l, out[ 2 ] * ( q.back - p.back ) / l ], y = p.y + ( q.y - p.y ) * t, back = p.back + ( q.back - p.back ) * t; return { at: [ a[ 0 ] + out[ 0 ] * back - up[ 0 ] * b, y - up[ 1 ] * b, a[ 1 ] + out[ 2 ] * back - up[ 2 ] * b ] as Vec, along, up, out: [ out[ 0 ] * up[ 1 ], - ( up[ 0 ] * out[ 0 ] + up[ 2 ] * out[ 2 ] ), out[ 2 ] * up[ 1 ] ] as Vec }; }, ends = ( b: number ) => { const { p, q, t } = rowAt( b ); return [ p.ends[ 0 ] + ( q.ends[ 0 ] - p.ends[ 0 ] ) * t, p.ends[ 1 ] + ( q.ends[ 1 ] - p.ends[ 1 ] ) * t ] as const; };
+		const square = ( k: number ) => { const p = way[ ( k + n - 1 ) % n ], q = way[ k ]; return Math.abs( p[ 0 ] * q[ 0 ] + p[ 2 ] * q[ 2 ] ) < 0.15; }, quoin = ( k: number, first: boolean ) => square( k ) ? { seed: seedOf( `rampart ${ ring[ k ].map( ( v ) => Math.round( v * 50 ) ).join( ' ' ) }` ), first } : undefined, corners: Spot[] = [ [ 0, 0 ], [ long, 0 ], [ top.ends[ 1 ], top.b ], [ top.ends[ 0 ], top.b ] ];
+		fittedOn( s, { ...plane( 0, 0 ), area: { corners, holes: [] }, quoins: [ quoin( i, true ), quoin( next, false ) ] }, skin, { plane, ends } );
+
+	}
+
+}
+
+export function ramparts( s: Structure, grounds: readonly Ground[], { stone, long, high, bed, top, corner, arms, fitted }: RampartKit ): void {
 
 	const pick = ( of: readonly number[] ) => of[ Math.floor( s.rng() * of.length ) ];
 	// (`a`, `b`: how far its left and its right end draw in from its foot to its head)
@@ -53,7 +75,8 @@ export function ramparts( s: Structure, grounds: readonly Ground[], { stone, lon
 			return [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t ];
 
 		};
-		for ( let y = foot, k = 0; y < head - 0.02; k ++ ) {
+		if ( fitted ) bowedFaces( s, n, foot, head, at, fitted );
+		else for ( let y = foot, k = 0; y < head - 0.02; k ++ ) {
 
 			let h = pick( high );
 			if ( head - y - h < 0.26 ) h = round( head - y, 0.02 );
@@ -137,4 +160,6 @@ const laidUp = ( stone: Rough ): RampartKit => ( {
 } );
 /** One to step on: flat, no side of it straight. */
 const FLAT = { long: 0.8, thick: 0.26, of: { ...HEWN, chips: undefined, edge: 0.03, fine: 0.006, skin: { ...HEWN.skin, beds: FITTED.colours[ 0 ] }, form: { kind: 'sawn', thick: 0.26, line: [ [ 0.4, 0.02 ], [ 0.33, 0.2 ], [ 0.14, 0.29 ], [ - 0.1, 0.27 ], [ - 0.31, 0.21 ], [ - 0.4, 0.03 ], [ - 0.35, - 0.17 ], [ - 0.16, - 0.28 ], [ 0.08, - 0.25 ], [ 0.29, - 0.2 ] ] } } as Carved };
-export const JAPAN_STONES = { materials: { ...STONES.materials, ...COMMON.materials }, rampart: laidUp( FITTED ), pier: laidUp( WASHED ), flat: FLAT, lantern: LANTERN } as const;
+/** The stones of a later castle: each cut to the ones beside it, so that hardly a crack is left, its face still swelling as the mountain made it. */
+const CUT: Fitted = { as: 'fitted', name: 'cut rampart stone', block: { ...COMMON.dressed, surface: HEWN.surface, skin: HEWN.skin, face: HEWN.face, torn: HEWN.torn, marks: HEWN.marks, fresh: HEWN.fresh, fine: 0.012 }, tones: FITTED.colours, thick: 0.5, joint: 0.01, edge: 0.03, swells: 0.1, round: 0.06, proud: 0.02, older: 0.3, arms: [ 1.7, 0.8 ], plan: { size: [ 0.82, 0.6 ], mixed: 0.62, corners: 0.8, heavier: 0.5 } };
+export const JAPAN_STONES = { materials: { ...STONES.materials, ...COMMON.materials }, rampart: laidUp( FITTED ), cutRampart: { ...laidUp( FITTED ), fitted: CUT }, pier: laidUp( WASHED ), flat: FLAT, lantern: LANTERN } as const;

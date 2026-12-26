@@ -42,8 +42,12 @@ import { EUROPE_WALLS, EUROPE_WALL_SAMPLES } from './europe/Walls.ts';
 import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
+import { DENSE_WORKS, DENSE_WORK_SAMPLES } from './dense/Works.ts';
 import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
+import { ANCIENT } from './ancient/Lists.ts';
+import { ANCIENT_PART_SAMPLES } from './ancient/Parts.ts';
+import { ANCIENT_WHOLE_SAMPLES } from './ancient/Wholes.ts';
 import { ROME_FLOORS, ROME_FLOOR_SAMPLES } from './rome/Floors.ts';
 import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
 import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
@@ -134,8 +138,23 @@ const TRIBE_SAMPLES: Readonly<Record<string, Sample<Era>>> = {
 	wall: ( build, era, seed ) => matWall( build.structure( USED, seed ), era.matWall, [ - 0.93, 0, 0 ], [ 0.93, 0, 0 ], 1.55 ),
 };
 
+/** The tables as they are, once it is sure that no piece's name stands in two of them: the tools ask for a piece by its name alone and would only ever find the first. */
+function apart<T extends Readonly<Record<string, { readonly samples: object }>>>( tables: T ): T {
+
+	const at = new Map<string, string>();
+	for ( const [ table, { samples } ] of Object.entries( tables ) ) for ( const name of Object.keys( samples ) ) {
+
+		const other = at.get( name );
+		if ( other !== undefined ) throw new Error( `the piece "${ name }" stands in ${ other } and in ${ table }: name one of them after its age` );
+		at.set( name, table );
+
+	}
+	return tables;
+
+}
+
 /** Every table of numbers with the pieces that show what it makes: one for each age, or for each trade of an age that has many. */
-export const TABLES = {
+export const TABLES = apart( {
 	common: { numbers: COMMON, samples: COMMON_SAMPLES },
 	tribe: { numbers: TRIBE, samples: TRIBE_SAMPLES },
 	chinaTiles: { numbers: TILES, samples: TILE_SAMPLES },
@@ -171,6 +190,7 @@ export const TABLES = {
 	desertWorks: { numbers: DESERT_WORKS, samples: DESERT_WORK_SAMPLES },
 	othersWorks: { numbers: OTHERS_WORKS, samples: OTHERS_WORK_SAMPLES },
 	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
+	denseWorks: { numbers: DENSE_WORKS, samples: DENSE_WORK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
 	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES },
@@ -189,4 +209,6 @@ export const TABLES = {
 	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
 	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
 	europe1500Wholes: { numbers: EUROPE1500_WORKS, samples: EUROPE1500_WHOLE_SAMPLES },
-} as const;
+	ancientWholes: { numbers: ANCIENT, samples: ANCIENT_WHOLE_SAMPLES },
+	ancientParts: { numbers: ANCIENT, samples: ANCIENT_PART_SAMPLES },
+} as const );

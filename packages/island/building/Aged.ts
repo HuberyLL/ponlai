@@ -7,6 +7,7 @@
 // beside it. A piece is looked at where it was first put, so what stands in a ruin is what stood in the house.
 import { Aging, type Asked, type Bearing, type Build, type Decay, type Fate, type Form, type PieceLine, type Skeleton, type Vec, acrossOf, alongRun, growCarved, lieOf, onSide, tipOf } from '../../render/building.ts';
 import { noise3 } from '../../render/data.ts';
+import { type Block, apart, blockOf, borne } from './Borne.ts';
 import { columned, dirsOf } from './Columned.ts';
 import { type CoatedTimber, Y, from, headOf, jog, seenBy, timber } from './Laying.ts';
 import { type Propped, propped } from './Propped.ts';
@@ -15,7 +16,7 @@ import { type Rough, roughStone } from './Rubble.ts';
 /** The sorts of things in a skeleton, as a list of materials names them. */
 export type Sort = 'walls' | 'copings' | 'openings' | 'corbels' | 'bands' | 'slopes' | 'posts' | 'bars' | 'floors' | 'flights' | 'rails' | 'vaults' | 'windings' | 'roofs' | 'grounds';
 type Role = 'stone' | 'joints' | 'frame' | 'peg' | 'coat' | 'core' | 'board' | 'light' | 'case' | 'beam' | 'post' | 'floor' | 'rail' | 'rafter' | 'lath' | 'cover' | 'crest' | 'verge' | 'stem' | 'chink';
-interface Lost { line: PieceLine; role: Role; size: Vec; part: Asked; footed?: boolean; /** one of the stones of a column, which stands with none beside it */ alone?: boolean; /** drawn away from its own middle, so that it can lie nowhere else */ bound?: boolean }
+interface Lost { /** about its middle, whatever it is drawn from */ line: PieceLine; /** as it is drawn */ laid: PieceLine; role: Role; size: Vec; part: Asked; footed?: boolean; /** one of the stones of a column, which stands with none beside it */ alone?: boolean; /** drawn away from its own middle, so that it can lie nowhere else */ bound?: boolean }
 /** The same of one that has stayed, as far as is known yet, and its line in the building. */
 interface Kept extends Lost { now: PieceLine }
 /** What each hangs on or lies on: a timber as a timber does, the rest by so many of its sides on what is so near. */
@@ -23,7 +24,7 @@ const HANGS: Readonly<Record<Role, Omit<Propped, 'line' | 'size'> | null>> = { s
 
 /** What grows from its foot and not from its middle: a stem, a rope. */
 export const fromFoot = ( { of }: Asked ): boolean => of !== undefined && ( 'knots' in of || 'yarns' in of );
-const FRAME = new Set( [ 'sill', 'plate', 'post', 'stud', 'rail', 'brace', 'bent brace', 'rafter' ] ), LIGHT = /^(quarry|came|saddle bar|louvre|door|strap|ledge|stud|shutter|leaf|pane|glass|blind|grille)/, BEAM = /^(joist|rib|bearer|string)/, CREST = /^(ridge|hip|roll)/, VERGE = /^(barge|eave)/, RAFTER = /rafter$/, HUNG = /^(sign|lantern|horn|pulley|hook|chain|rope)/;
+const FRAME = new Set( [ 'sill', 'plate', 'post', 'stud', 'rail', 'brace', 'bent brace', 'rafter' ] ), LIGHT = /^(quarry|came|saddle bar|louvre|door|strap|ledge|stud|shutter|leaf|pane|glass|blind|grille)/, BEAM = /^(joist|rib|bearer|string)/, CREST = /^(ridge|hip|roll)/, VERGE = /^(barge|eave)/, SLIDES = /tile|nun|monk|ridge|hip|rafter/, HUNG = /^(sign|lantern|horn|pulley|hook|chain|rope)/;
 const wooden = ( { of }: Asked ) => of !== undefined && ( 'wood' in of || 'culm' in of || 'knots' in of );
 
 function roleOf( sort: Sort, part: Asked ): Role {
@@ -84,8 +85,8 @@ export function spanOf( part: Asked ): { low: Vec; high: Vec } {
 
 }
 
-/** How far the middle of a stone cut to an arch lies from its place: it may be drawn all to one side. */
-const asideOf = ( part: Asked, x: Vec, y: Vec ): Vec => { if ( ! / at an arch$/.test( part.part ) ) return [ 0, 0, 0 ]; const { low, high } = spanOf( part ), mid = low.map( ( v, k ) => ( v + high[ k ] ) / 2 ), dirs = dirsOf( x, y ); return [ 0, 1, 2 ].map( ( i ) => dirs.reduce( ( a, d, k ) => a + d[ i ] * mid[ k ], 0 ) ) as Vec; };
+/** How far the middle of a stone lies from its place: one cut to an arch may be drawn all to one side, a corbel is drawn from the wall outward. */
+const asideOf = ( part: Asked, x: Vec, y: Vec ): Vec => { if ( ! / at an arch$|^corbel/.test( part.part ) ) return [ 0, 0, 0 ]; const { low, high } = spanOf( part ), mid = low.map( ( v, k ) => ( v + high[ k ] ) / 2 ), dirs = dirsOf( x, y ); return [ 0, 1, 2 ].map( ( i ) => dirs.reduce( ( a, d, k ) => a + d[ i ] * mid[ k ], 0 ) ) as Vec; };
 
 /** What is known of a ruin when all that nothing bears has come down. */
 interface Left {
@@ -150,7 +151,7 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 
 	};
 
-	const stays = ( sort: Sort, line: PieceLine, role: Role, size: Vec, part: Asked, now: PieceLine | null ): PieceLine | null => { if ( fallen && now ) kept.push( { line, role, size, part, now, alone: role === 'stone' && sort === 'posts' } ); return now; };
+	const stays = ( sort: Sort, laid: PieceLine, line: PieceLine, role: Role, size: Vec, part: Asked, now: PieceLine | null ): PieceLine | null => { if ( fallen && now ) kept.push( { laid, line, role, size, part, now, alone: role === 'stone' && sort === 'posts' } ); return now; };
 	const fateOf = ( sort: Sort, then?: Fate ): Fate => ( first, part ) => {
 
 		// (what is shaped or set down as a whole is so after it has aged)
@@ -158,11 +159,11 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 		const role = roleOf( sort, part ), size = fallen || role === 'cover' || role === 'stem' ? sizeOf( part ) : [ 0, 0, 0 ] as Vec, [ l, h, w ] = size, footed = fromFoot( part ), along = footed ? l / 2 : 0, off = turnedOff( part ), line = along || off ? { ...first, at: from( first.at, first.x, along, first.y, off ) } : first, scale = Math.hypot( ...line.x ) || 1, z = Math.sqrt( Math.max( 0, scale ** 2 - line.x[ 1 ] ** 2 - line.y[ 1 ] ** 2 ) );
 		if ( role === 'rafter' && mended ) ribs.push( line.at );
 		const half = ( Math.abs( line.x[ 1 ] ) * l + Math.abs( line.y[ 1 ] ) * h + z * w ) / 2;
-		if ( columns?.gone( sort, line, half ) ?? gone( role, line, half, l ) ) { if ( fallen ) lost.push( { line, role, size, footed, bound: off > 0, part } ); return null; }
+		if ( columns?.gone( sort, line, half ) ?? gone( role, line, half, l ) ) { if ( fallen ) lost.push( { laid: first, line, role, size, footed, bound: off > 0, part } ); return null; }
 		// (a tile whose peg has rotted slides down and hangs askew)
-		if ( role === 'cover' && l > 0.1 ) { const c = aging.chance( line.at, 5 ); if ( c < 0.05 * worn ) { const t = 0.5 * ( aging.chance( line.at, 6 ) - 0.5 ), far = 0.02 + 1.4 * c, across: Vec = [ line.y[ 1 ] * line.x[ 2 ] - line.y[ 2 ] * line.x[ 1 ], line.y[ 2 ] * line.x[ 0 ] - line.y[ 0 ] * line.x[ 2 ], line.y[ 0 ] * line.x[ 1 ] - line.y[ 1 ] * line.x[ 0 ] ]; return stays( sort, line, role, size, part, last( carried( { ...line, at: from( from( line.at, line.x, - far ), line.y, 0.006 ), x: from( line.x, across, t ).map( ( v ) => v / Math.hypot( 1, t ) ) as Vec } ) ) ); } }
+		if ( role === 'cover' && l > 0.1 ) { const c = aging.chance( line.at, 5 ); if ( c < 0.05 * worn ) { const t = 0.5 * ( aging.chance( line.at, 6 ) - 0.5 ), far = 0.02 + 1.4 * c, across: Vec = [ line.y[ 1 ] * line.x[ 2 ] - line.y[ 2 ] * line.x[ 1 ], line.y[ 2 ] * line.x[ 0 ] - line.y[ 0 ] * line.x[ 2 ], line.y[ 0 ] * line.x[ 1 ] - line.y[ 1 ] * line.x[ 0 ] ]; return stays( sort, first, line, role, size, part, last( carried( { ...line, at: from( from( line.at, line.x, - far ), line.y, 0.006 ), x: from( line.x, across, t ).map( ( v ) => v / Math.hypot( 1, t ) ) as Vec } ) ) ); } }
 		const now = carried( line );
-		return stays( sort, line, role, size, part, last( along || off ? { ...now, at: from( now.at, now.x, - along, now.y, - off ) } : now ) );
+		return stays( sort, first, line, role, size, part, last( along || off ? { ...now, at: from( now.at, now.x, - along, now.y, - off ) } : now ) );
 
 	};
 	return { aging, bearing: ( bearing, sort ) => ( { ...bearing, fate: fateOf( sort, bearing.fate ) } ), settled: ( build, bearing, own, boards, core ) => {
@@ -193,7 +194,7 @@ function unpropped( build: Build, house: Skeleton, aging: Aging, lost: Lost[], k
 	// (a window or a door goes with the wall that holds it on both its sides)
 	const holds = house.openings.map( ( { at, along, hole: { wide, foot, head } } ): Propped => ( { line: { at: from( at, Y, ( head - foot ) / 2 ), x: along, y: Y } as PieceLine, size: [ wide, head - foot, 0.1 ], long: false, near: 0.3, sides: 3 } ) );
 	const stand = propped( [ ...hung.map( ( p ): Propped => ( { line: p.line, size: p.size, ...HANGS[ p.role ]!, lost: ! ( 'now' in p ) } ) ), ...holds ], ( [ x, y, z ], whole ) => { if ( y < aging.base + 0.6 ) return true; const of = tops[ whole ? 1 : 0 ]; for ( let i = - 1; i < 2; i ++ ) for ( let k = - 1; k < 2; k ++ ) { const t = of.get( cell( x + i / 3, z + k / 3 ) ); if ( t !== undefined && y < t + 0.3 ) return true; } return false; }, ( [ x, y, z ] ) => y > aging.base + 1 && aging.lost( x, z ) > 0.45 ), away = new Set<PieceLine>();
-	hung.forEach( ( p, k ) => { if ( 'now' in p && ! stand[ k ] ) { away.add( ( p as Kept ).now ); lost.push( { line: p.line, role: p.role, size: p.size, part: p.part } ); } } );
+	hung.forEach( ( p, k ) => { if ( 'now' in p && ! stand[ k ] ) { away.add( ( p as Kept ).now ); lost.push( { laid: p.laid, line: p.line, role: p.role, size: p.size, part: p.part } ); } } );
 	for ( const p of kept ) if ( ( p.role === 'light' || p.role === 'case' ) && stand[ hung.length + openingAt( p.line.at ) ] === false ) away.add( p.now );
 	// (nor does a stone stay with none beside it: what is one stone wide and many high falls over, from its edges inward)
 	const block = ( v: Readonly<Vec>, i = 0, j = 0, k = 0 ) => ( Math.round( 1.4 * v[ 0 ] ) + i + 2048 ) * 16777216 + ( Math.round( 2.5 * v[ 1 ] ) + j + 2048 ) * 4096 + Math.round( 1.4 * v[ 2 ] ) + k + 2048;
@@ -226,37 +227,20 @@ function unpropped( build: Build, house: Skeleton, aging: Aging, lost: Lost[], k
 	// (and its lime goes with its stones)
 	const ringed = kept.filter( ( p ) => ARCHES.test( p.line.part ) && ! away.has( p.now ) );
 	for ( const p of kept ) if ( p.line.part === 'arch joints' && ! ringed.some( ( { line: { at } } ) => Math.hypot( ...at.map( ( v, k ) => v - p.line.at[ k ] ) ) < 0.15 + Math.max( ...p.size ) / 2 ) ) away.add( p.now );
-	// (and what stands goes on from piece to piece down to the ground: a heap of stones that has lost all below it has come down too)
-	const solid = kept.filter( ( { role, size, now } ) => ! away.has( now ) && ( role === 'stone' || role === 'frame' || role === 'post' || role === 'beam' || role === 'stem' || role === 'cover' && size[ 1 ] > 0.08 ) ), CELLS = 0.3, cellOf = ( v: Readonly<Vec>, i = 0, j = 0, k = 0 ) => ( Math.floor( v[ 0 ] / CELLS ) + i + 2048 ) * 16777216 + ( Math.floor( v[ 1 ] / CELLS ) + j + 2048 ) * 4096 + Math.floor( v[ 2 ] / CELLS ) + k + 2048, within = ( { line: { at, x, y }, part }: Kept, each = CELLS ): Vec[] => {
-
-		// ( a great stone goes through many cells, up and across as well as along )
-		const { low, high } = spanOf( part ), w = Math.hypot( ...x ) || 1, z: Vec = [ ( x[ 1 ] * y[ 2 ] - x[ 2 ] * y[ 1 ] ) / w, ( x[ 2 ] * y[ 0 ] - x[ 0 ] * y[ 2 ] ) / w, ( x[ 0 ] * y[ 1 ] - x[ 1 ] * y[ 0 ] ) / w ], n = low.map( ( l, k ) => Math.max( 1, Math.ceil( ( high[ k ] - l ) * w / each ) ) ), out: Vec[] = [], so = ( k: number, i: number ) => low[ k ] + ( i + 0.5 ) / n[ k ] * ( high[ k ] - low[ k ] );
-		for ( let i = 0; i < n[ 0 ]; i ++ ) for ( let j = 0; j < n[ 1 ]; j ++ ) for ( let k = 0; k < n[ 2 ]; k ++ ) out.push( from( from( at, x, so( 0, i ), y, so( 1, j ) ), z, so( 2, k ) ) );
-		return out;
-
-	};
-	const full = new Map<number, Vec>(), reached = new Set<number>(), open: Vec[] = [];
-	for ( const p of solid ) for ( const at of within( p ) ) { const k = cellOf( at ); if ( full.has( k ) ) continue; full.set( k, at ); if ( at[ 1 ] < aging.base + 0.8 || platform( at[ 0 ], at[ 2 ], at[ 1 ] - 0.1 ) ) { reached.add( k ); open.push( at ); } }
-	for ( let at = open.pop(); at; at = open.pop() ) for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) { const c = cellOf( at, i, j, k ), next = full.get( c ); if ( next && ! reached.has( c ) ) { reached.add( c ); open.push( next ); } }
-	for ( const p of solid ) if ( ! within( p ).some( ( at ) => reached.has( cellOf( at ) ) ) ) away.add( p.now );
-	// (a rafter lies on a wall or a beam, or leans on the one across the ridge: the next one along the roof holds it no more than itself)
-	const firm = new Set<number>(), leant = new Map<number, Vec[]>(), rafters = solid.filter( ( p ) => RAFTER.test( p.line.part ) && ! away.has( p.now ) ), about = ( p: Kept, of: ( cell: number ) => boolean | undefined ): boolean => within( p ).some( ( at ) => { for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) if ( of( cellOf( at, i, j, k ) ) ) return true; return false; } );
-	if ( rafters.length ) for ( const p of solid ) if ( ! RAFTER.test( p.line.part ) && p.role !== 'cover' && ! away.has( p.now ) ) for ( const at of within( p ) ) firm.add( cellOf( at ) );
-	const leans = ( { line: { x } }: Kept ) => ( c: number ) => leant.get( c )?.some( ( v ) => Math.abs( v[ 0 ] * x[ 0 ] + v[ 1 ] * x[ 1 ] + v[ 2 ] * x[ 2 ] ) < 0.98 );
-	let free = rafters;
-	for ( let round = 0; round < 3 && free.length; round ++ ) free = free.filter( ( p ) => { if ( ! about( p, round ? leans( p ) : ( c ) => firm.has( c ) ) ) return true; for ( const at of within( p ) ) { const k = cellOf( at ), of = leant.get( k ); if ( of ) of.push( p.line.x ); else leant.set( k, [ p.line.x ] ); } return false; } );
-	for ( const p of free ) away.add( p.now );
-	// (a bed of mortar is nothing without a stone on it or under it)
-	for ( const p of kept ) if ( p.role === 'joints' && ! away.has( p.now ) && ! about( p, ( c ) => reached.has( c ) ) ) away.add( p.now );
+	// (and what stands goes on from piece to piece down to the ground: a heap of stones that has lost all below it has come down too, and with it whatever was fixed to it)
+	const bears = ( { part }: Lost ) => { const { low, high } = spanOf( part ); return ! ( 'yarns' in ( part.of ?? {} ) ) && high.every( ( v, k ) => v > low[ k ] ); };
+	// ( a tile that has slid hangs askew, and the plate under the foot of a rafter is not always drawn )
+	const blocked = ( p: Lost, now = p.laid ) => blockOf( turnedOff( p.part ) ? p.line : now, spanOf( p.part ), SLIDES.test( p.part.part ) ? 0.35 : 0.2, p.role !== 'stone' ), founded = ( b: Block ) => b.low[ 1 ] < aging.base + 0.15 || platform( b.middle[ 0 ], b.middle[ 2 ], b.low[ 1 ] - 0.1 );
+	const solid = kept.filter( ( p ) => ! away.has( p.now ) && bears( p ) ), up = borne( solid.map( ( p ) => blocked( p, p.now ) ), founded ), loose = solid.filter( ( _, k ) => ! up[ k ] );
+	// (what nothing carried when the house was whole either, as far as is known of it, is left as it was drawn)
+	if ( loose.length ) { const own = new Set<Lost>( loose ), once = borne( [ ...loose, ...[ ...kept, ...lost ].filter( ( p ) => ! own.has( p ) && bears( p ) ) ].map( ( p ) => blocked( p ) ), founded ); loose.forEach( ( p, k ) => { if ( once[ k ] ) away.add( p.now ); } ); }
 	const stay = build.lines.filter( ( l ) => ! away.has( l ) );
 	build.lines.length = 0;
 	for ( const l of stay ) build.lines.push( l );
 	const left = new Map<string, number>();
 	for ( const p of kept ) if ( p.role === 'stone' && ! away.has( p.now ) ) raise( left, p );
-	const close = new Map<string, Array<Kept & { low: number }>>();
-	for ( const p of kept ) if ( p.role === 'stone' && ! away.has( p.now ) ) { const all = within( p ), one = { ...p, low: Math.min( ...all.map( ( v ) => v[ 1 ] ) ) }; for ( const k of new Set( all.map( ( [ x, , z ] ) => cell( x, z ) ) ) ) { const of = close.get( k ); if ( of ) of.push( one ); else close.set( k, [ one ] ); } }
-	/** how far a place is from a stone, measured along the stone's own directions */
-	const apart = ( { line: { at, x, y }, part }: Kept, to: Vec ): number => { const { low, high } = spanOf( part ), w = Math.hypot( ...x ) || 1, z = [ x[ 1 ] * y[ 2 ] - x[ 2 ] * y[ 1 ], x[ 2 ] * y[ 0 ] - x[ 0 ] * y[ 2 ], x[ 0 ] * y[ 1 ] - x[ 1 ] * y[ 0 ] ].map( ( v ) => v / w ); return Math.hypot( ...[ x, y, z ].map( ( d, k ) => { const t = d.reduce( ( a, v, n ) => a + v * ( to[ n ] - at[ n ] ), 0 ) / w; return Math.max( 0, low[ k ] * w - t, t - high[ k ] * w ); } ) ); };
+	const close = new Map<string, Block[]>();
+	for ( const p of kept ) if ( p.role === 'stone' && ! away.has( p.now ) ) { const b = blocked( p, p.now ); for ( let i = Math.round( 3 * b.low[ 0 ] ); i <= Math.round( 3 * b.high[ 0 ] ); i ++ ) for ( let k = Math.round( 3 * b.low[ 2 ] ); k <= Math.round( 3 * b.high[ 2 ] ); k ++ ) { const c = `${ i } ${ k }`, of = close.get( c ); if ( of ) of.push( b ); else close.set( c, [ b ] ); } }
 	const stands = ( [ x, y, z ]: Vec ): boolean => {
 
 		let all = 0, high = 0;
@@ -265,7 +249,7 @@ function unpropped( build: Build, house: Skeleton, aging: Aging, lost: Lost[], k
 
 	};
 	// ( under a stone nothing lies on it )
-	return { stands, touches: ( [ x, y, z ] ) => { for ( let i = - 1; i < 2; i ++ ) for ( let k = - 1; k < 2; k ++ ) if ( close.get( cell( x + i / 3, z + k / 3 ) )?.some( ( p ) => p.low < y + 0.1 && apart( p, [ x, y, z ] ) < 0.2 ) ) return true; return false; } };
+	return { stands, touches: ( [ x, y, z ] ) => { for ( let i = - 1; i < 2; i ++ ) for ( let k = - 1; k < 2; k ++ ) if ( close.get( cell( x + i / 3, z + k / 3 ) )?.some( ( b ) => b.low[ 1 ] < y + 0.1 && apart( b, [ x, y, z ] ) < 0.2 ) ) return true; return false; } };
 
 }
 
@@ -310,10 +294,10 @@ function heaped( build: Build, bearing: Bearing, seed: number, house: Skeleton, 
 
 	}
 
-	// (each lies on a stone that is left, or on another that does)
+	// (each lies on a stone that is left, or on another that does: none hangs under one)
 	const lumped = new Map<string, typeof pile>(), room = ( [ x, y, z ]: Vec, i = 0, j = 0, k = 0 ) => `${ Math.floor( 3 * x ) + i } ${ Math.floor( 3 * y ) + j } ${ Math.floor( 3 * z ) + k }`, open = pile.filter( ( p ) => p.up );
 	for ( const p of pile ) { const k = room( p.at ), of = lumped.get( k ); if ( of ) of.push( p ); else lumped.set( k, [ p ] ); }
-	for ( let p = open.pop(); p; p = open.pop() ) for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) for ( const q of lumped.get( room( p.at, i, j, k ) ) ?? [] ) if ( ! q.up && Math.hypot( ...q.at.map( ( v, n ) => v - p.at[ n ] ) ) < 0.3 ) { q.up = true; open.push( q ); }
+	for ( let p = open.pop(); p; p = open.pop() ) for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) for ( let k = - 1; k < 2; k ++ ) for ( const q of lumped.get( room( p.at, i, j, k ) ) ?? [] ) if ( ! q.up && q.at[ 1 ] > p.at[ 1 ] - 0.1 && Math.hypot( ...q.at.map( ( v, n ) => v - p.at[ n ] ) ) < 0.3 ) { q.up = true; open.push( q ); }
 	for ( const { at, up, kind, x, y, older } of pile ) if ( up ) top.place( kind, at, x, y, { older } );
 
 	// ---- at the foot: each comes to rest on what lies there already
