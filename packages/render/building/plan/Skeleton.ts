@@ -23,6 +23,8 @@ import { type Front } from './Front.ts';
 import { type Ascent, terraced, widened } from './Terraces.ts';
 import { type Closing, type Corner, type Rise, type Side, type Sweep, heightOf, meeting, onSide, outOf, reachAt, roofOver } from './Roof.ts';
 import type { Comb } from './Combs.ts';
+import type { Hung } from './Hung.ts';
+import type { Recess } from './Masses.ts';
 import type { Panel } from './Panels.ts';
 import type { Vault } from './Vaults.ts';
 import type { Winding } from './Winding.ts';
@@ -41,22 +43,22 @@ export interface Brackets { on: 'post' | 'corner' | 'tie'; at: Vec; out: Vec[]; 
 /** The opening between two posts: from the one axis to the other at the floor, how high it is under the tie, the way out. */
 export interface Bay extends Named { fill: Exclude<Fill, 'wall'>; from: Vec; to: Vec; high: number; out: Vec; post: number; sill: number }
 /** A wall in one piece, with what it leaves open besides the bays ( `pediment`: over a short side of a roof with both hips and gables; `frieze`: the thin one between two sets of brackets; `parapet`: a gable that goes up past the roof and shuts it in; `free`: one that stands by itself, its head open to the rain ), along the line of its middle, from its foot to its head: how high that is so far along. */
-export interface Wall extends Named { as: 'wall' | 'gable' | 'pediment' | 'frieze' | 'parapet' | 'free'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[]; /** it runs in a curve ( Courses.ts ) */ about?: { at: readonly [ number, number ]; turn: number }; /** where along it posts stand that carry, if it is a frame */ posts?: readonly number[] }
+export interface Wall extends Named { as: 'wall' | 'gable' | 'pediment' | 'frieze' | 'parapet' | 'free'; from: Vec; to: Vec; thick: number; head: ReadonlyArray<readonly [ number, number ]>; out: Vec; holes?: readonly Hole[]; /** it runs in a curve ( Courses.ts ) */ about?: { at: readonly [ number, number ]; turn: number }; /** where along it posts stand that carry, if it is a frame */ posts?: readonly number[]; /** niches in it ( Masses.ts ): `side` 0 is its front, 1 its back, `at` metres along it */ recesses?: readonly Recess[] }
 /** A floor over a storey, a landing of a stair or a flat roof: its outline, what is left out of it for a stair or a court, how high its upper side lies, how thick all of it is, and the way the joists or the ribs under it run. */
 export interface Floor extends Named { as: 'floor' | 'landing' | 'roof'; corners: Corner[]; holes: Corner[][]; top: number; thick: number; way: Vec; /** the ring of the walls it lies on, where it goes out over them */ over?: Corner[] }
 /** A straight run of steps: from the middle of the lowest one's foot to the middle of the edge it comes up to, how wide it is, how many times one steps up. `open`: there is air under it. Several with landings between them are a stair. `ramp`: it has no steps. `turn`: a ramp that is one of a ring: the next goes on so much further to the right, and the ends of both are cut to meet. */
-export interface Flight extends Named { from: Vec; to: Vec; wide: number; count: number; open: boolean; ramp?: boolean; turn?: number }
+export interface Flight extends Named { from: Vec; to: Vec; wide: number; count: number; open: boolean; ramp?: boolean; turn?: number; /** a ramp that is the head of a wall beside a stair: it climbs so high over that line */ over?: number }
 /** What keeps one from falling, along a line and so high over it: something one sees through, a wall breast-high, or one with gaps to shoot from. */
 export interface Rail extends Named { as: 'rail' | 'parapet' | 'battlement'; line: Vec[]; high: number }
 /** The raised ground a house stands on, and the steps up to it: where they begin at its edge, how wide they are, how many. */
-export interface Ground extends Named { corners: Corner[]; foot: number; high: number; /** its faces swell and draw in */ moulded?: boolean }
+export interface Ground extends Named { corners: Corner[]; foot: number; high: number; /** its faces swell and draw in */ moulded?: boolean; /** how far its sides stand in at its head, all alike or one by one: a mass ( Masses.ts ) */ in?: number | readonly number[]; /** what is sunk into its sides */ recesses?: readonly Recess[]; /** the sides that are seen, where the others lie in the earth */ seen?: readonly number[]; /** nothing is laid on its top */ bare?: boolean }
 export interface Steps { at: Vec; out: Vec; wide: number; high: number; count: number; tread: number }
 /** What stands on the point of a roof, or on the middle of its ridge, where that is more than its list gives every point: a knob, the spire of a tower. */
 export interface Crest { as: 'knob' | 'spire'; high: number }
 export interface Roof extends Named { sides: Side[]; closing: Closing[ 'as' ]; crest?: Crest; /** how far in each purlin lies, the outermost first */ purlins: number[]; /** how thick a rafter is, and all that lies on the purlins, metres */ rafter: number; thick: number }
-export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[]; floors: Floor[]; flights: Flight[]; rails: Rail[]; vaults: Vault[]; fronts: Front[]; openings: Opened[]; windings: Winding[]; slopes: Weathering[]; corbels: Corbelled[]; bands: Banding[]; ceilings: Ceiling[]; combs: Comb[]; panels: Panel[] }
+export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[]; floors: Floor[]; flights: Flight[]; rails: Rail[]; vaults: Vault[]; fronts: Front[]; openings: Opened[]; windings: Winding[]; slopes: Weathering[]; corbels: Corbelled[]; bands: Banding[]; ceilings: Ceiling[]; combs: Comb[]; panels: Panel[]; cloths: Hung[] }
 /** A skeleton of some of these: whoever plans a house in another way than a frame's begins here. */
-export const bones = ( some: Partial<Skeleton> = {} ): Skeleton => ( { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [], floors: [], flights: [], rails: [], vaults: [], fronts: [], openings: [], windings: [], slopes: [], corbels: [], bands: [], ceilings: [], combs: [], panels: [], ...some } );
+export const bones = ( some: Partial<Skeleton> = {} ): Skeleton => ( { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [], floors: [], flights: [], rails: [], vaults: [], fronts: [], openings: [], windings: [], slopes: [], corbels: [], bands: [], ceilings: [], combs: [], panels: [], cloths: [], ...some } );
 
 /** A frame that is closed by a floor: how far it reaches out over the posts, how thick it is, how high the rail round it. */
 export interface Decked { as: 'floor'; out: number; thick: number; rail?: number }

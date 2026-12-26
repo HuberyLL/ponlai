@@ -40,8 +40,8 @@ export interface Band {
 	/** what is laid over the blocks, its face flush with the wall's */
 	coat?: Coat;
 }
-/** What a wall is made of. `lintel`: the beam over an opening with a straight head, of wood or stone, and how thick one of several side by side is at most; `voussoir`: the block an arch is built of, its length from the inner to the outer edge of the ring; `wedges`: these are cut to the ring, with joints so wide and each so deep into the wall, and are no bricks on edge; `sill`: what lies under a window, and how far it stands out. */
-export interface Masonry { bands: readonly Band[]; lintel: Timber | Block; lintels?: number; voussoir: Block; wedges?: { joint: number; deep: number; variants?: number; /** every other stone of the ring is of this */ other?: Block }; sill?: { block: Block; high: number; out: number } }
+/** What a wall is made of. `lintel`: the beam over an opening with a straight head, of wood or stone, and how thick one of several side by side is at most; `voussoir`: the block an arch is built of, its length from the inner to the outer edge of the ring; `wedges`: these are cut to the ring, with joints so wide and each so deep into the wall, and are no bricks on edge; `arched`: how far the mortar of an arch lies behind its face; `sill`: what lies under a window, and how far it stands out. */
+export interface Masonry { bands: readonly Band[]; arched?: number; lintel: Timber | Block; lintels?: number; voussoir: Block; wedges?: { joint: number; deep: number; variants?: number; /** every other stone of the ring is of this */ other?: Block }; sill?: { block: Block; high: number; out: number } }
 
 const round = ( v: number, by: number ) => Math.round( v / by ) * by, tidy = ( v: number ) => Math.round( v * 1000 ) / 1000;
 
@@ -75,8 +75,8 @@ function bedsOf( chain: readonly Stretch[], low: number, high: number, heights: 
 		let sum = 0;
 		do { const h = heights[ turn ++ % heights.length ]; if ( lots.length && sum + 0.5 * h > room ) { turn --; break; } lots.push( h ); sum += h; } while ( sum < room );
 		let y = stops[ i - 1 ];
-		// (in whole centimetres, so that stones of one height come again; the last takes what is over)
-		lots.forEach( ( h, k ) => { const pitch = k === lots.length - 1 ? stops[ i ] - y : Math.round( h * room / sum * 100 ) / 100; out.push( { y, pitch } ); y += pitch; } );
+		// (in whole centimetres, so that stones of one height come again, and thin bricks in millimetres, of which there are so many; the last takes what is over)
+		lots.forEach( ( h, k ) => { const by = usual < 0.07 ? 1000 : 100, pitch = k === lots.length - 1 ? stops[ i ] - y : Math.round( h * room / sum * by ) / by; out.push( { y, pitch } ); y += pitch; } );
 
 	}
 	return out;
@@ -96,7 +96,7 @@ function fitted( chain: readonly Stretch[], bands: Masonry[ 'bands' ], top: numb
 }
 
 /** Lays walls. Those whose ends meet are laid as one that turns the corner. */
-export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel, lintels, voussoir, wedges, sill }: Masonry ): void {
+export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel, lintels, voussoir, wedges, arched, sill }: Masonry ): void {
 
 	for ( const said of joined( runs.map( ( r ) => ( { ...r, holes: r.holes?.flatMap( ( h ): Hole[] => sill && h.foot > sill.high && ! h.round && h.head < headAt( r.head, h.at ) ? [ h, { at: h.at, wide: h.wide + 0.16, foot: h.foot - sill.high, head: h.foot, ...h.splay ? { splay: h.splay } : {} } ] : [ h ] ) } ) ) ) ) {
 
@@ -180,7 +180,7 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 
 		}
 		const inner = bands[ bands.length - 1 ];
-		for ( const r of chain ) for ( const h of r.holes ?? [] ) if ( h.arch ) ringed( s, r, h, voussoir, wedges, inner.bed ); else closed( s, r, h, lintel, lintels, voussoir, inner.bed );
+		for ( const r of chain ) for ( const h of r.holes ?? [] ) if ( h.arch ) ringed( s, r, h, voussoir, wedges, inner.bed, arched ); else closed( s, r, h, lintel, lintels, voussoir, inner.bed );
 		if ( sill ) for ( const r of chain ) for ( const h of r.holes ?? [] ) if ( h.foot > sill.high && ( h.ring || h.rise ) && ! h.round ) {
 
 			const { at, along: d } = alongRun( r, h.at ), wide = tidy( round( h.wide + 0.15, 0.02 ) ), deep = tidy( r.thick + 2 * sill.out ), place = from( at, Y, h.foot - sill.high / 2 ), left: Vec = [ d[ 2 ], 0, - d[ 0 ] ];
@@ -194,7 +194,7 @@ export function masoned( s: Structure, runs: readonly Stretch[], { bands, lintel
 }
 
 /** The ring of an arch of any shape, through the whole thickness of its wall: wedges, or bricks on edge with the wedge left to the mortar. An opening that is wider at one face than at the other has a ring for each. */
-function ringed( s: Structure, r: Stretch, h: Hole, voussoir: Block, wedges: Masonry[ 'wedges' ], bed: Block ): void {
+function ringed( s: Structure, r: Stretch, h: Hole, voussoir: Block, wedges: Masonry[ 'wedges' ], bed: Block, back = wedges ? 0.007 : 0.006 ): void {
 
 	const { at: middle, head, wide, rise = 0, ring = 0, arch: as = 'arc', round: both, splay } = h;
 	if ( ! ring ) return;
@@ -225,7 +225,7 @@ function ringed( s: Structure, r: Stretch, h: Hole, voussoir: Block, wedges: Mas
 
 		} );
 		// (what shows between them, and between the ring and the courses cut to it)
-		const back = wedges ? 0.007 : 0.006, lime = voussoirsOf( { as, wide: arch.wide + 2 * back, rise: arch.rise && arch.rise + back }, ring + 0.015 - back, r.about ? 0.2 : 0.42, 0 );
+		const lime = voussoirsOf( { as, wide: arch.wide + 2 * back, rise: arch.rise && arch.rise + back }, ring + 0.015 - back, r.about ? 0.2 : 0.42, 0 );
 		for ( const v of both ? [ ...lime, ...lime.map( ( u ) => ( { ...u, at: [ u.at[ 0 ], - u.at[ 1 ] ] as Point, way: [ u.way[ 0 ], - u.way[ 1 ] ] as Point, line: u.line.map( ( [ x, y ] ): Point => [ x, - y ] ).reverse() } ) ) ] : lime ) if ( inside( v.at ) ) for ( let k = 0, cuts = bend ? n : 1; k < cuts; k ++ ) { const a = low + ( k ? k * room / cuts : back ), b = low + ( k < cuts - 1 ? ( k + 1 ) * room / cuts : room - back ); put( cutBlock( s, 'arch joints', { ...bed, edge: [ 0.002, 0.004 ] }, wider( v, a, b ), tidy( b - a ), 1 ), v.at, v.way, ( a + b ) / 2, 0 ); }
 
 	}

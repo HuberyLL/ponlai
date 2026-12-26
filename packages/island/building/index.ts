@@ -45,10 +45,19 @@ import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
 import { DENSE_WORKS, DENSE_WORK_SAMPLES } from './dense/Works.ts';
 import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
+import { ANCIENT } from './ancient/Lists.ts';
+import { ANCIENT_PART_SAMPLES } from './ancient/Parts.ts';
+import { ANCIENT_WHOLE_SAMPLES } from './ancient/Wholes.ts';
+import { ROME_FLOORS, ROME_FLOOR_SAMPLES } from './rome/Floors.ts';
+import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
+import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
+import { ROME_WALLS, ROME_WALL_SAMPLES } from './rome/Walls.ts';
+import { ROME_WHOLE_SAMPLES, ROME_WORKS } from './rome/Wholes.ts';
 import { JAPAN } from './japan/Lists.ts';
 import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
 import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
 import { EUROPE_FOLK_SAMPLES } from './europe/Folk.ts';
+import { OTHERS_WORKS, OTHERS_WORK_SAMPLES } from './others/Works.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -128,8 +137,23 @@ const TRIBE_SAMPLES: Readonly<Record<string, Sample<Era>>> = {
 	wall: ( build, era, seed ) => matWall( build.structure( USED, seed ), era.matWall, [ - 0.93, 0, 0 ], [ 0.93, 0, 0 ], 1.55 ),
 };
 
+/** The tables as they are, once it is sure that no piece's name stands in two of them: the tools ask for a piece by its name alone and would only ever find the first. */
+function apart<T extends Readonly<Record<string, { readonly samples: object }>>>( tables: T ): T {
+
+	const at = new Map<string, string>();
+	for ( const [ table, { samples } ] of Object.entries( tables ) ) for ( const name of Object.keys( samples ) ) {
+
+		const other = at.get( name );
+		if ( other !== undefined ) throw new Error( `the piece "${ name }" stands in ${ other } and in ${ table }: name one of them after its age` );
+		at.set( name, table );
+
+	}
+	return tables;
+
+}
+
 /** Every table of numbers with the pieces that show what it makes: one for each age, or for each trade of an age that has many. */
-export const TABLES = {
+export const TABLES = apart( {
 	common: { numbers: COMMON, samples: COMMON_SAMPLES },
 	tribe: { numbers: TRIBE, samples: TRIBE_SAMPLES },
 	chinaTiles: { numbers: TILES, samples: TILE_SAMPLES },
@@ -163,6 +187,7 @@ export const TABLES = {
 	europeGlass: { numbers: EUROPE_GLASS, samples: EUROPE_GLASS_SAMPLES },
 	europeWorks: { numbers: EUROPE_WORKS, samples: EUROPE_WORK_SAMPLES },
 	desertWorks: { numbers: DESERT_WORKS, samples: DESERT_WORK_SAMPLES },
+	othersWorks: { numbers: OTHERS_WORKS, samples: OTHERS_WORK_SAMPLES },
 	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
 	denseWorks: { numbers: DENSE_WORKS, samples: DENSE_WORK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
@@ -177,4 +202,11 @@ export const TABLES = {
 	cityFronts: { numbers: CITY_FRONTS, samples: CITY_FRONT_SAMPLES },
 	cityStairs: { numbers: CITY_STAIRS, samples: CITY_STAIR_SAMPLES },
 	cityBuildings: { numbers: CITY_BUILDINGS, samples: CITY_BUILDING_SAMPLES },
-} as const;
+	romeStones: { numbers: ROME_STONES, samples: ROME_STONE_SAMPLES },
+	romeWalls: { numbers: ROME_WALLS, samples: ROME_WALL_SAMPLES },
+	romeRoofs: { numbers: ROME_ROOFS, samples: ROME_ROOF_SAMPLES },
+	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
+	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
+	ancientWholes: { numbers: ANCIENT, samples: ANCIENT_WHOLE_SAMPLES },
+	ancientParts: { numbers: ANCIENT, samples: ANCIENT_PART_SAMPLES },
+} as const );

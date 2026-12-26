@@ -17,11 +17,11 @@ export function growBent( mesh: GrownMesh, radius: number, out: 'y' | 'z', grow:
 
 }
 
-/** Grows a part and lets it climb along x: every point of it goes up by so much for each metre along. */
-export function growLeaned( mesh: GrownMesh, climb: number, grow: ( level: GrownMesh ) => void ): void {
+/** Grows a part and lets it climb along x: every point of it goes up by so much for each metre along. `way`: along z instead, as a stone whose bed is level in a face that leans. */
+export function growLeaned( mesh: GrownMesh, climb: number, grow: ( level: GrownMesh ) => void, way: 'x' | 'z' = 'x' ): void {
 
-	const level = new GrownMesh();
+	const level = new GrownMesh(), k = way === 'x' ? 0 : 2;
 	grow( level );
-	mesh.take( level, ( [ x, y, z ] ): Vec => [ x, y + climb * x, z ], ( [ x, y, z ] ): Vec => { const u = x - climb * y, l = Math.hypot( u, y, z ) || 1; return [ u / l, y / l, z / l ]; } );
+	mesh.take( level, ( p ): Vec => [ p[ 0 ], p[ 1 ] + climb * p[ k ], p[ 2 ] ], ( n ): Vec => { const at: Vec = [ n[ 0 ], n[ 1 ], n[ 2 ] ]; at[ k ] -= climb * n[ 1 ]; const l = Math.hypot( ...at ) || 1; return [ at[ 0 ] / l, at[ 1 ] / l, at[ 2 ] / l ]; } );
 
 }

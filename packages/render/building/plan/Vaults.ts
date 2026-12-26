@@ -22,7 +22,7 @@ export interface FaceStone extends Placed { high: number; bows: number }
 export interface Rib { as: 'side' | 'diagonal'; at: Vec; way: Vec; arcs: Arc[]; both: boolean }
 
 /** A roof of masonry over a passage or a room: the room's outline ( x, z ), how high its curve begins, how much it rises from there, how thick it is. A barrel runs along the first side; a dome stands on the largest circle in the outline; `cloister` has a face over each side, that lie on one another at the corners: a spire is one with a `straight` curve. `arch`: how the curve is struck, one circle if not said. `crown`: how much the arches over the sides rise, as much as the middle if not said. `open`: how much of its way up it goes, a share: what is left is a round opening. `cells`: only the faces over these sides. */
-export interface Vault { of?: string; as: 'barrel' | 'groin' | 'ribs' | 'dome' | 'cloister'; corners: ReadonlyArray<readonly [ number, number ]>; spring: number; rise: number; thick: number; arch?: ArchShape | 'straight'; crown?: number; open?: number; cells?: readonly number[]; /** from where one sees it, from under it if not said */ seen?: 'inside' | 'outside' | 'both'; /** a dome's own curve instead of an arch's, from its foot to its crown: how far from the middle and how high, metres; drawn through these places */ line?: readonly Point[]; /** its outside is made of so many ribs that stand out so far, metres, less toward the crown */ ribs?: { count: number; deep: number } }
+export interface Vault { of?: string; as: 'barrel' | 'groin' | 'ribs' | 'dome' | 'cloister'; corners: ReadonlyArray<readonly [ number, number ]>; spring: number; rise: number; thick: number; arch?: ArchShape | 'straight'; crown?: number; open?: number; cells?: readonly number[]; /** from where one sees it, from under it if not said */ seen?: 'inside' | 'outside' | 'both'; /** a dome's or a barrel's own curve instead of an arch's, from its foot to its crown: how far from the middle and how high, metres; drawn through these places */ line?: readonly Point[]; /** its outside is made of so many ribs that stand out so far, metres, less toward the crown */ ribs?: { count: number; deep: number } }
 
 const mix = ( a: Readonly<Vec>, b: Readonly<Vec>, t: number ): Vec => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t, a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t ];
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], long = ( a: Readonly<Vec> ) => Math.hypot( a[ 0 ], a[ 1 ], a[ 2 ] );
@@ -90,7 +90,7 @@ export function vaultOf( { as, corners, spring, rise, thick, arch = 'arc', crown
 	} else if ( as === 'barrel' ) {
 
 		// (from the first side to the one over against it)
-		const [ p, q, r, s ] = corners, half = Math.hypot( ( s[ 0 ] + r[ 0 ] - p[ 0 ] - q[ 0 ] ) / 2, ( s[ 1 ] + r[ 1 ] - p[ 1 ] - q[ 1 ] ) / 2 ) / 2, curve = curveOf( arch, half, rise, out );
+		const [ p, q, r, s ] = corners, half = Math.hypot( ( s[ 0 ] + r[ 0 ] - p[ 0 ] - q[ 0 ] ) / 2, ( s[ 1 ] + r[ 1 ] - p[ 1 ] - q[ 1 ] ) / 2 ) / 2, curve = line ? lineOf( line, out ) : curveOf( arch, half, rise, out );
 		for ( const [ a, b, e, f ] of [ [ p, q, s, r ], [ s, r, p, q ] ] ) shells.push( { ...seen( ( u, v ) => { const [ x, y ] = curve( v ), k = ( 1 - x / half ) / 2, at = ( g: readonly [ number, number ], h: readonly [ number, number ] ) => g.map( ( w, i ) => w + ( h[ i ] - w ) * k ), l = at( a, e ), m = at( b, f ); return [ l[ 0 ] + ( m[ 0 ] - l[ 0 ] ) * u, spring + y, l[ 1 ] + ( m[ 1 ] - l[ 1 ] ) * u ]; } ) } );
 
 	} else {

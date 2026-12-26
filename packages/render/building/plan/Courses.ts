@@ -15,7 +15,7 @@ import { type Vec } from '../../vegetation/grown/Axis.ts';
 import { type ArchShape, halfAt, topOf } from './Arches.ts';
 
 /** Something a wall leaves open: how far along the wall its middle is, how wide, from where to where over the wall's foot. `rise`: how much an arch over it rises above that; `ring`: how thick what closes it over is, and how far this goes into the wall on each side if it is straight. `arch`: how the arch is struck, one circle if not said; the wall's blocks are then cut to its ring. `round`: below its `head` it is the same once more, turned over: a round window. `splay`: how much wider it is to each side at the face on the left, and at that on the right, of somebody who walks along the wall. */
-export interface Hole { at: number; wide: number; foot: number; head: number; rise?: number; ring?: number; rests?: number; arch?: ArchShape; round?: boolean; splay?: readonly [ number, number ] }
+export interface Hole { at: number; wide: number; foot: number; head: number; rise?: number; ring?: number; rests?: number; arch?: ArchShape; round?: boolean; splay?: readonly [ number, number ]; /** how much narrower it is at its head than at its foot, metres; `wide` is its foot's */ narrows?: number }
 /** `about`: the wall runs in a curve: the middle of that, and how far it turns about it, radians, from x toward z if more than 0. A whole turn is a tower. */
 export interface Stretch { from: Vec; to: Vec; thick: number; /** how high it is so far along */ head: ReadonlyArray<readonly [ number, number ]>; holes?: readonly Hole[]; about?: { at: readonly [ number, number ]; turn: number } }
 
@@ -77,8 +77,9 @@ export function battled( line: readonly Vec[], { high, thick, merlon, gap, sill,
 /** How high an opening goes, what closes it over included. */
 export const endOf = ( { arch: as, wide, head, rise = 0, ring = 0 }: Hole ): number => as ? head + topOf( { as, wide, rise }, ring ) : head + rise + ring;
 /** Half as wide as an opening is at a height, what closes it over included; 0 where the wall is whole. */
-export function openAt( { wide, foot, head, rise = 0, ring = 0, rests = 0, arch: as, round }: Hole, y: number ): number {
+export function openAt( { wide: broad, foot, head, rise = 0, ring = 0, rests = 0, arch: as, round, narrows }: Hole, y: number ): number {
 
+	const wide = narrows ? broad - narrows * Math.max( 0, Math.min( 1, ( y - foot ) / ( head - foot ) ) ) : broad;
 	if ( as && ( round || y > head && y >= foot ) ) return halfAt( { as, wide, rise }, ring, Math.abs( y - head ) );
 	if ( y < foot || y > head + rise + ring ) return 0;
 	if ( y <= head ) return wide / 2;

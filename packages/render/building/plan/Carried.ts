@@ -22,8 +22,9 @@ import { type TrussPlan, trussed } from './Trusses.ts';
 /** What stands in an opening of a wall, by name: the middle of the opening's foot on the wall's outer face, the way along that as one sees it from outside, to the right, and the way out; how thick the wall is; the opening as the wall has it; into how many lights it is divided. `of`: what the wall is called. */
 export interface Opened { as: string; at: Vec; along: Vec; out: Vec; thick: number; hole: Hole; lights?: number; of?: string }
 /** A row of corbels, and what they are called; a moulding along the faces of walls, so high over their foot, on their outer side or on both. */
-export interface Corbelled { of: string; places: Corbel[] }
-export interface Banding { of: string; on: Stretch[]; at: number; inside?: boolean }
+export interface Corbelled { of: string; places: Corbel[]; /** how many times as large as they are drawn */ size?: number }
+/** `size`: how many times as large as it is drawn; `rakes`: it climbs with the heads of its stretches; `past`: how far it goes on past its open ends, drawn. */
+export interface Banding { of: string; on: Stretch[]; at: number; inside?: boolean; size?: number; rakes?: boolean; past?: number }
 
 /** An opening as a side is told of it. `at`: where its middle is, or those of several alike; `foot`: over the storey's floor; `high`: its straight part, up to where an arch springs; `sunk`: how much wider it gets inward. */
 export interface Opens { as: string; at: number | readonly number[]; wide: number; foot?: number; high: number; arch?: ArchShape; rise?: number; ring?: number; rests?: number; round?: boolean; sunk?: number; lights?: number }
@@ -42,7 +43,7 @@ export interface Storey {
 	/** how thick the floor it stands on is, none if not said; the way its joists run is over the shorter span */
 	floor?: number;
 	/** mouldings along it, so high over its foot */
-	bands?: ReadonlyArray<{ of: string; at: number; inside?: boolean }>;
+	bands?: ReadonlyArray<{ of: string; at: number; inside?: boolean; size?: number }>;
 	/** where the posts of a frame stand along a side: those that carry */
 	posts?: ReadonlyArray<readonly number[] | undefined>;
 }
@@ -184,7 +185,7 @@ export function carried( plan: Carried, from = 0 ): Skeleton {
 			now_.wall.holes = [ ...now_.wall.holes ?? [], ...holed( storey.opens?.[ i ] ?? [], { ...now_, wall: { ...now_.wall } }, foot - now_.from ) ];
 
 		} );
-		for ( const { of: name, at, inside } of storey.bands ?? [] ) out.bands.push( { of: name, on: now.filter( ( _, i ) => names[ i ] !== null ).map( ( c ) => ( { ...c.wall, head: [ [ 0, storey.high ], [ longOf( c.wall ), storey.high ] ], holes: open[ c.side ].wall.holes!.map( ( h ) => ( { ...h, foot: h.foot - foot + open[ c.side ].from, head: h.head - foot + open[ c.side ].from } ) ) } ) ), at, inside } );
+		for ( const { of: name, at, inside, size } of storey.bands ?? [] ) out.bands.push( { of: name, on: now.filter( ( _, i ) => names[ i ] !== null ).map( ( c ) => ( { ...c.wall, head: [ [ 0, storey.high ], [ longOf( c.wall ), storey.high ] ], holes: open[ c.side ].wall.holes!.map( ( h ) => ( { ...h, foot: h.foot - foot + open[ c.side ].from, head: h.head - foot + open[ c.side ].from } ) ) } ) ), at, inside, ...size ? { size } : {} } );
 		foot += storey.high;
 
 	} );
