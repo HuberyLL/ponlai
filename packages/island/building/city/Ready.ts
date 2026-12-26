@@ -8,8 +8,17 @@ import { CITY_UNITS, CITY_UNIT_SAMPLES } from './Units.ts';
 
 interface Kept { draw: ( build: Build, seed: number, wide: number, coarse: number ) => void; without: readonly string[] }
 const COARSENED = [ 'fine', 'along' ];
-/** The same numbers with every cell so many times as wide. */
-const coarser = <T>( n: T, k: number ): T => k === 1 || typeof n !== 'object' || n === null ? n : Array.isArray( n ) ? n.map( ( v ) => coarser( v as unknown, k ) ) as T : Object.fromEntries( Object.entries( n ).map( ( [ name, v ] ) => [ name, COARSENED.includes( name ) && ( typeof v === 'number' || Array.isArray( v ) ) ? typeof v === 'number' ? v * k : ( v as number[] ).map( ( q ) => q * k ) : coarser( v as unknown, k ) ] ) ) as T;
+/** How thin a solid is that is a plain box or sawn from a plate, metres. */
+const thinOf = ( form: unknown ): number => { const { size, thick } = ( form ?? {} ) as { size?: unknown; thick?: unknown }; return Array.isArray( size ) ? Math.min( ...size as number[] ) : typeof thick === 'number' ? thick : Infinity; };
+/** The same numbers with every cell so many times as wide, but never so wide that a thin plate falls through the net. */
+const coarser = <T>( n: T, k: number ): T => {
+
+	if ( k === 1 || typeof n !== 'object' || n === null ) return n;
+	if ( Array.isArray( n ) ) return n.map( ( v ) => coarser( v as unknown, k ) ) as T;
+	const most = 0.4 * thinOf( ( n as { form?: unknown } ).form ), wider = ( v: number ) => Math.max( v, Math.min( v * k, most ) );
+	return Object.fromEntries( Object.entries( n ).map( ( [ name, v ] ) => [ name, ! COARSENED.includes( name ) ? coarser( v as unknown, k ) : typeof v === 'number' ? wider( v ) : Array.isArray( v ) ? ( v as number[] ).map( wider ) : v ] ) ) as T;
+
+};
 const TOLD = new Map<string, unknown>(), once = <T>( name: string, of: () => T ): T => { if ( ! TOLD.has( name ) ) TOLD.set( name, of() ); return TOLD.get( name ) as T; };
 const from = <N>( name: string, numbers: N, of: Readonly<Record<string, Sample<N>>>, without: readonly string[], sized?: ( n: N, wide: number ) => N ): Kept => ( { draw: ( build, seed, wide, coarse ) => of[ name ]( build, once( `${ name } ${ sized ? wide : '' } ${ coarse }`, () => { const n = coarser( numbers, coarse ); return sized ? sized( n, wide ) : n; } ), seed ), without } );
 const FEET = [ 'bracket -1', 'bracket 1', 'anchor' ], TAILS = [ 'pipes', 'putty', 'hose', 'cable' ];

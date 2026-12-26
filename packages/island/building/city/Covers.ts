@@ -56,6 +56,6 @@ function memberDown( m: Member ): Member { return m.map( ( n ) => ( { ...n, line
 
 export const CLAD = {
 	waved: waved( ZINC, 0.076, 0.018, 10, { rain: 0.5, dust: 0.2, rust: 0.14 } ), blue: ribbed( paint( COLOURS.blue, 0.01 ) ), pale: ribbed( paint( [ 0.55, 0.56, 0.55 ], 0.01 ) ), box: ribbed( paint( [ 0.32, 0.075, 0.03 ], 0.05 ), 0.278, 0.036, 4, { rain: 0.5, dust: 0.3, rust: 0.18 } ), boxtwo: ribbed( paint( [ 0.04, 0.13, 0.26 ], 0.05 ), 0.278, 0.036, 4, { rain: 0.5, dust: 0.3, rust: 0.18 } ),
-	white: clapboards( WHITE ), mint: clapboards( paint( COLOURS.mint, 0.03, 0.5 ) ), alloy: cassettes( ALLOY ), dark: cassettes( paint( COLOURS.dark ) ), cedar: upright(),
+	white: clapboards( paint( COLOURS.white, 0.01, 0.5 ) ), mint: clapboards( paint( COLOURS.mint, 0.03, 0.5 ) ), alloy: cassettes( ALLOY ), dark: cassettes( paint( COLOURS.dark ) ), cedar: upright(),
 	panels: storeyPanels( PALE_FACE ), greypanels: storeyPanels( GREY_FACE ), whitepanels: storeyPanels( WHITE_FACE ), sandpanels: storeyPanels( RENDERS.beige ),
 };
