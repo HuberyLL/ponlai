@@ -22,7 +22,7 @@ export interface AloftOptions {
 	front: V2;
 }
 /** A layer over the whole sky, but for where it is and how damp. */
-export type Laid = Omit<Sheet, 'page' | 'shift' | 'front' | 'soon' | 'slip' | 'rise'>;
+export type Laid = Omit<Sheet, 'page' | 'shift' | 'front' | 'soon' | 'slip' | 'rise' | 'air'>;
 export const PLAIN: Laid = { base: 0, turn: 0, wide: 1, tall: 1, swing: 0, patch: 9000, piece: 4000, rough: 0.1, eddy: 640, seed: 1, long: 1, crisp: 0, ebb: 0, rim: 20e3, torn: 0, steep: 4, sharp: 1, faint: 1, fine: 0, foot: 0 };
 /** The times that a layer's damp is told for: so many of them, s apart, the third of them now (shape.wgsl). */
 export const TIMES = 16, SOON = 800;
@@ -48,6 +48,8 @@ const turned = ( [ x, y ]: V2, { times, degrees }: Aside ): [ number, number ] =
 	return [ c * x - s * y, s * x + c * y ];
 
 };
+/** m/s of the air that carries the clouds, of the rows' and of the ice's ( a sheet's `air` ). */
+export const windsOf = ( wind: V2 ): readonly [ V2, V2, V2 ] => [ wind, turned( wind, WINDS.rows ), turned( wind, WINDS.ice ) ];
 /** How far a spell is on at a time. */
 const within = ( t: number, n: number ) => step( 0, OVER, t - n * SPELL ) * ( 1 - step( SPELL, SPELL + OVER, t - n * SPELL ) );
 
@@ -60,7 +62,7 @@ export function layersAloft( { seed, high, wind, front }: AloftOptions, t: numbe
 		const u = hash( n, 17, seed ), v = hash( n, 18, seed ), damp = - 0.2 + 0.16 * v[ 0 ], drift = turned( wind, WINDS.rows );
 		const soon = times.map( ( at ) => ABSENT + ( damp - ABSENT ) * within( at, n ) * step( 0, 0.15, high( at ).rows - u[ 0 ] ) );
 		if ( Math.max( ...soon ) > ABSENT + 0.1 ) out.push( {
-			...PLAIN, ...common, page: { run: v[ 1 ] < 0.5 ? 'rows3' : 'rows4', t: 1800 }, base: 3600 + 1200 * v[ 2 ], swing: 0.34, patch: 9000 + 4000 * u[ 1 ], long: 1.6, rough: 0.3, eddy: 320, torn: 0.14,
+			...PLAIN, ...common, air: 1, page: { run: v[ 1 ] < 0.5 ? 'rows3' : 'rows4', t: 1800 }, base: 3600 + 1200 * v[ 2 ], swing: 0.34, patch: 9000 + 4000 * u[ 1 ], long: 1.6, rough: 0.3, eddy: 320, torn: 0.14,
 			wide: 1.6 + 0.3 * u[ 2 ], turn: 2 * Math.PI * u[ 2 ], faint: 0.35 + 0.4 * u[ 1 ], seed: 40 + ( n & 63 ) + 100 * seed, shift: [ drift[ 0 ] * t, drift[ 1 ] * t ], soon,
 		} );
 
@@ -70,7 +72,7 @@ export function layersAloft( { seed, high, wind, front }: AloftOptions, t: numbe
 
 		const u = hash( n, 19, seed ), v = hash( n, 20, seed ), faint = ice * ( 0.6 + 0.8 * u[ 0 ] ) * within( t, n ), drift = turned( wind, WINDS.ice );
 		if ( faint > 0.001 ) out.push( {
-			...PLAIN, ...common, page: { run: WISPS[ Math.floor( u[ 1 ] * WISPS.length ) ], t: 0 }, base: 7400 + 900 * v[ 0 ], piece: 11000, rough: 0.02, wide: 1 + 0.5 * v[ 1 ], turn: 2 * Math.PI * v[ 2 ], faint,
+			...PLAIN, ...common, air: 2, page: { run: WISPS[ Math.floor( u[ 1 ] * WISPS.length ) ], t: 0 }, base: 7400 + 900 * v[ 0 ], piece: 11000, rough: 0.02, wide: 1 + 0.5 * v[ 1 ], turn: 2 * Math.PI * v[ 2 ], faint,
 			seed: 60 + ( n & 63 ) + 100 * seed, shift: [ drift[ 0 ] * t, drift[ 1 ] * t ], soon: times.map( () => 0 ),
 		} );
 
@@ -94,7 +96,7 @@ export function towersAt( { library, seed, high, wind, front }: AloftOptions, t:
 		if ( closest < near || ! life || seen <= 0 ) continue;
 		const grown = Math.min( age / GROWS, 1 ), old = step( GROWS, 1, age ), size = 0.75 + 0.35 * v[ 2 ];
 		towers.push( {
-			life, page: still ? Math.round( grown * ( life.t.length - 1 ) ) : grown * ( life.t.length - 1 ), at: [ ex, ey, 0 ], turn: ( 40 * w[ 0 ] - 20 ) * Math.PI / 180, flip: w[ 1 ] < 0.5 ? 1 : - 1, wide: size, tall: size, half: 9000 * size,
+			life, page: still ? Math.round( grown * ( life.t.length - 1 ) ) : grown * ( life.t.length - 1 ), at: [ ex, ey, 0 ], turn: ( 40 * w[ 0 ] - 20 ) * Math.PI / 180, flip: w[ 1 ] < 0.5 ? 1 : - 1, wide: size, tall: size, half: 9000 * size, who: `${ slot } ${ i } ${ j }`,
 			wet: - 0.6 * ( 1 - step( 0, 0.06, age ) + old ), rough: 0.12, knob: 0.06, crisp: 0.12 * ( 1 - old ), torn: 0.12 + 0.2 * old, loose: old, faint: seen * ( 1 - 0.8 * old ), seed: Math.floor( w[ 2 ] * 9000 ), eddy: 640, rise: still ? 0 : RISES.tower * ( t - born ),
 		} );
 		const rains = seen * step( 0.45, 0.65, age ) * ( 1 - step( 0.8, 0.97, age ) );

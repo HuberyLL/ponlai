@@ -15,7 +15,6 @@ struct Bolt {
 @group( 0 ) @binding( 1 ) var<storage, read> line: array<vec4f>;			// m; w: how bright the piece to the next place is, 0 where another line begins
 @group( 0 ) @binding( 2 ) var<storage, read_write> pieces: array<vec4f>;	// where each begins in the picture, px, and how bright a px of it is
 @group( 0 ) @binding( 3 ) var grams: texture_3d<f32>;
-@group( 0 ) @binding( 4 ) var smooth_: sampler;
 @group( 0 ) @binding( 5 ) var out: texture_storage_2d<rgba16float, write>;
 
 const STEPS = 160u;
@@ -46,7 +45,7 @@ fn dimmed( @builtin( global_invocation_id ) g: vec3u ) {
 
 		let w = risen( B.eye.xyz + v * ( ( f32( k ) + 0.5 ) / f32( STEPS ) ) );
 		let net = net_of( w );
-		if ( net < NETS ) { m += in_net( grams, smooth_, net, w ).x; }
+		if ( net < NETS ) { m += in_net( grams, net, w ).x; }
 
 	}
 

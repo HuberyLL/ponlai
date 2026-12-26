@@ -6,6 +6,7 @@
 //!use shape.wgsl
 //!use bricks.wgsl
 //!use lamp.wgsl
+//!use steps.wgsl
 
 struct Look {
 	right: vec4f, up: vec4f, ahead: vec4f,		// half the picture's breadth and height at distance 1, and where it looks; w of ahead: 1 for the whole sky round the eye instead, finest at the horizon
@@ -26,13 +27,7 @@ struct Look {
 @group( 0 ) @binding( 25 ) var<uniform> K: Look;
 @group( 0 ) @binding( 26 ) var<storage, read_write> film: array<vec4f>;		// for every texel its light and what is left of what stands behind; then how far away the clouds are, times how much they hide, the hidden share, and how often it was looked at
 override LAMP: bool = true;	// without it only the light inside the clouds is seen, as a stroke of lightning makes it
-const WALK = 1.5;			// cells
-const STRIDES = 6u;
 const TILE = 32u;
-const NEAREST = 5.0;		// m, the shortest step
-const EVEN = 0.0025;		// a step as a share of the distance
-const DIM = 0.002;			// behind so much cloud no light of the clouds shows
-const GONE = 1e-6;			// and behind this not even the sun's face
 
 fn way( q: vec2f ) -> vec3f {
 
@@ -69,7 +64,7 @@ fn free_for( w: vec3f, e: vec3f ) -> f32 {
 fn known( w: vec3f ) -> bool {
 
 	let k = net_of( w );
-	return k == NETS || in_net( grams, smooth_, k, w ).x > 0.0;
+	return k == NETS || in_net( grams, k, w ).x > 0.0;
 
 }
 

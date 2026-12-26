@@ -12,6 +12,7 @@ struct Mix {
 	plain: vec4f,		// the sun's own light by band, and 1 over its colour: what the air leaves is told as a share of white light
 	white: vec4f,		// w: 1 for the first lamp, which gives the direct light; 0 for the others
 	turn: f32,			// the first lamp's way, radians from east by north
+	first: f32,			// the first row or layer to do
 };
 
 @group( 0 ) @binding( 7 ) var<uniform> M: Mix;
@@ -33,8 +34,9 @@ fn coloured( l: vec4f ) -> vec3f { return vec3f( dot( l, M.red ), dot( l, M.gree
 
 // The whole round: across, the way from east by north; down, from straight down to straight up.
 @compute @workgroup_size( 8, 8 )
-fn all_round( @builtin( global_invocation_id ) g: vec3u ) {
+fn all_round( @builtin( global_invocation_id ) at: vec3u ) {
 
+	let g = at + vec3u( 0u, u32( M.first ), 0u );
 	if ( any( g.xy >= ROUND ) ) { return; }
 
 	let e = leaning( ( f32( g.y ) + 0.5 ) / f32( ROUND.y ) );
@@ -58,8 +60,9 @@ fn all_round( @builtin( global_invocation_id ) g: vec3u ) {
 
 // The air between the eye and places: across, all the way round from the first lamp's way; down, the height; deep, the distance. Its light, then what it leaves.
 @compute @workgroup_size( 4, 4, 4 )
-fn up_to( @builtin( global_invocation_id ) g: vec3u ) {
+fn up_to( @builtin( global_invocation_id ) at: vec3u ) {
 
+	let g = at + vec3u( 0u, 0u, u32( M.first ) );
 	if ( any( g >= AIR ) ) { return; }
 
 	let e = leaning( f32( g.y ) / f32( AIR.y - 1u ) );

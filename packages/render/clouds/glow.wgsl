@@ -14,7 +14,7 @@
 
 override ALONE: bool = false;					// the light of a stroke of lightning and no other
 const HAZE = 1e-5;								// g/m3: what turns light in the clear air under a closed sky, where that is followed too
-const SPECK = 1.25;								// so many times as bright as the third brightest round it a grain may be
+override SPECK: f32 = 1.25;						// so many times as bright as the third brightest round it a grain may be
 const EVEN = 100.0;								// m: over so far the light in a cloud is even where it comes from all round
 const DEEP = vec2f( 4.0, 12.0 );				// optical depths straight up: under so much of a closed sky it does
 const LOST = 1.0 / 800.0;						// of its light a drop keeps so much: after some hundred turns in thick cloud it tells
@@ -41,10 +41,10 @@ struct Sharing {
 };
 @group( 0 ) @binding( 31 ) var<uniform> H: Sharing;
 
-const BEFORE = 10u;								// looks from a place back to the eye, for the cloud that stands before it
-const APART = 0.75;								// cells from one to the next
+override BEFORE: u32 = 10u;						// looks from a place back to the eye, for the cloud that stands before it
+override APART: f32 = 0.75;						// cells from one to the next
 
-fn thick_at( k: u32, w: vec3f ) -> f32 { return in_net( grams, smooth_, k, w ).x; }
+fn thick_at( k: u32, w: vec3f ) -> f32 { return in_net( grams, k, w ).x; }
 
 // The share of a place that the eye sees through the cloud close before it. e: the way of the look there.
 fn shows( k: u32, w: vec3f, e: vec3f ) -> f32 {
@@ -158,91 +158,139 @@ fn flight( o: vec3f, d: vec3f, easy: f32 ) -> f32 {
 const NEAR_BOLT = 2500.0;	// m2: a path that comes by so close to a stroke finds no more light than here, or it would be a speck
 const HAZY = 20000.0;		// m: about so far off is the air that lights the sky's rim
 
+var<private> passed: vec3f;		// the place whose light close over the sea the last path to get away asked for; below the sea if none did
+
 // What a path sees that gets away after `far` m: the sky, and before it air that may stand in the clouds' shade, where only the grey light under them is left.
 fn away( o: vec3f, d: vec3f, far: f32 ) -> vec3f {
 
 	let l = sky( o, d );
-	if ( d.z < - 0.015 ) { return l; }
+	if ( d.z < - 0.015 ) {
+
+		passed = risen( o - d * ( risen( o ).z / d.z ) );
+		return l;
+
+	}
 
 	let u = air_at( d, far );
 	let some = risen( o - d * HAZY * log( 1.0 - rnd() * ( 1.0 - exp( - far / HAZY ) ) ) );
 	let shaded = 1.0 - through_clouds( some, 0.0 );
 	if ( shaded < 0.001 ) { return l; }
+	passed = some;
 	return max( l + shaded * ( ( 1.0 - textureSampleLevel( air_left, smooth_, u, 0.0 ).xyz ) * 0.6 / PI * daylight( some ) - textureSampleLevel( air_light, smooth_, u, 0.0 ).xyz ), vec3f( 0.0 ) );
 
 }
 
-// The light that a drop at a place sends on along d ( the way of the look that found it ): all that comes to it, however often it was turned before, but not the lamp's own that comes to it straight.
-fn sent( from_: vec3f, d0: vec3f ) -> vec3f {
+// A path that is followed backwards, from drop to drop.
+struct Path {
+	o: vec3f,		// the drop where it is,
+	d: vec3f,		// and its way from there on
+	l: vec3f,		// the light that it found
+	alive: f32,		// how much of what it still finds counts
+	easy: f32,		// how thick the cloud is that it goes through now, against the true one
+	turns: u32,
+};
+var<private> path: Path;
 
-	var o = from_;
-	var d = d0;
-	var l = vec3f( 0.0 );
-	var easy = 1.0;
-	var alive = 1.0;
+fn begins( o: vec3f, d: vec3f ) {
 
-	for ( var k = 0u; k < V.bounces; k ++ ) {
+	path = Path( o, d, vec3f( 0.0 ), 1.0, 1.0, 0u );
+	passed = vec3f( 0.0, 0.0, - 1.0 );
 
-		// Half the light a drop turns goes on within a degree or so. Past the first drop that counts as not turned at all, in a
-		// cloud half as thick. After many turns the light has forgotten where it came from: a cloud thinner still, that turns it
-		// any way, gives the same, sooner.
-		if ( k == 1u ) { easy = V.wide; }
-		if ( k == 24u ) { easy = V.soften; }
-		if ( k >= 24u ) { alive *= 1.0 - LOST; }
-		if ( k > 0u ) {
+}
 
-			let hit = flight( o, d, easy );
-			if ( hit < 0.0 ) { if ( ! ALONE ) { l += alive * away( o, d, - hit ); } break; }
-			o += d * hit;
+// Of what kind the drop is where the path is ( `phase` ).
+fn kind_there() -> u32 { return min( path.turns, 1u ) + select( 0u, 2u, rnd() < icy( risen( path.o ).z ) ); }
 
-		}
+// What the path finds there: all the light that comes to it, but not the lamp's own that comes straight to the first drop.
+fn arrives( kind: u32 ) {
 
-		let w = risen( o );
-		let what = min( k, 1u ) + select( 0u, 2u, rnd() < icy( w.z ) );
-		if ( k > 0u && ! ALONE ) {
+	if ( path.turns == 0u ) { return; }
+	let w = risen( path.o );
+	var f = 1.0 / ( 4.0 * PI );
+	if ( path.turns < 24u ) { f = phase( dot( path.d, lamp() ), kind ); }
+	path.l += path.alive * sunlight( w.z ) * f * exp( - deep_at( w ) * min( path.easy, V.wide ) );
 
-			var f = 1.0 / ( 4.0 * PI );
-			if ( k < 24u ) { f = phase( dot( d, lamp() ), what ); }
-			l += alive * sunlight( w.z ) * f * exp( - deep_at( w ) * min( easy, V.wide ) );
+}
 
-		}
+// Some place of a stroke of lightning as the path sees it from there: the way to it, how far it is, and how much of its light comes if nothing
+// stands between. The pieces that send most here are asked most often, and even the first drop counts what goes on within a degree or two as
+// not turned: too few paths would find it.
+struct Flare { way: vec3f, far: f32, much: f32 };
+fn flare( kind: u32 ) -> Flare {
 
-		// lightning: some place of the stroke, if nothing stands between. The pieces that send most here are asked most often, and even
-		// the first drop counts what goes on within a degree or two as not turned: too few paths would find it
-		if ( V.flashes > 0u ) {
+	var i = 0u;
+	var own = 0.0;
+	var all_ = 0.0;
+	for ( var n = 0u; n < V.flashes; n ++ ) {
 
-			var i = 0u;
-			var own = 0.0;
-			var all_ = 0.0;
-			for ( var n = 0u; n < V.flashes; n ++ ) {
-
-				let m = 0.5 * ( V.bolt[ n ].xyz + V.bolt[ n + 1u ].xyz ) - o;
-				let much = V.bolt[ n ].w / max( dot( m, m ), 2500.0 );
-				all_ += much;
-				if ( rnd() * all_ < much ) { i = n; own = much; }
-
-			}
-			let v = mix( V.bolt[ i ].xyz, V.bolt[ i + 1u ].xyz, rnd() ) - o;
-			let r = length( v );
-			let seen = flight( o, v / r, min( easy, V.wide ) );
-			if ( own > 0.0 && ( seen < 0.0 || seen > r ) ) {
-
-				var h = 1.0 / ( 4.0 * PI );
-				if ( k < 24u ) { h = phase( dot( d, v ) / r, what | 1u ); }
-				if ( k == 0u ) { h *= V.wide; }
-				l += alive * V.flash.xyz * V.bolt[ i ].w * h * all_ / ( own * f32( V.flashes ) * max( r * r, NEAR_BOLT ) );
-
-			}
-
-		}
-
-		// after so many turns any drop near by tells the same: what the paths before found there
-		if ( k + 1u == V.bounces && V.eye.w > 0.0 ) { l += alive * glow_at( w ).xyz; }
-		if ( k < 24u ) { d = scattered( d, what ); } else { d = turned( d, 2.0 * rnd() - 1.0 ); }
+		let m = 0.5 * ( V.bolt[ n ].xyz + V.bolt[ n + 1u ].xyz ) - path.o;
+		let much = V.bolt[ n ].w / max( dot( m, m ), 2500.0 );
+		all_ += much;
+		if ( rnd() * all_ < much ) { i = n; own = much; }
 
 	}
+	let v = mix( V.bolt[ i ].xyz, V.bolt[ i + 1u ].xyz, rnd() ) - path.o;
+	let r = max( length( v ), 1.0 );
+	if ( own <= 0.0 ) { return Flare( vec3f( 0.0, 0.0, 1.0 ), 0.0, 0.0 ); }
+	var h = 1.0 / ( 4.0 * PI );
+	if ( path.turns < 24u ) { h = phase( dot( path.d, v ) / r, kind | 1u ); }
+	if ( path.turns == 0u ) { h *= V.wide; }
+	return Flare( v / r, r, path.alive * V.bolt[ i ].w * h * all_ / ( own * f32( V.flashes ) * max( r * r, NEAR_BOLT ) ) );
 
-	return l;
+}
+
+// The path's way from the drop on. Says whether it goes on.
+fn goes_on( kind: u32 ) -> bool {
+
+	// after so many turns any drop near by tells the same: what the paths before found there
+	let k = path.turns;
+	if ( ( k + 1u ) % V.bounces == 0u && V.eye.w > 0.0 ) {
+
+		let known = glow_at( risen( path.o ) );
+		path.l += path.alive * known.xyz;
+		if ( known.w > 0.0 ) { return false; }
+
+	}
+	if ( k < 24u ) { path.d = scattered( path.d, kind ); } else { path.d = turned( path.d, 2.0 * rnd() - 1.0 ); }
+
+	// Half the light a drop turns goes on within a degree or so. Past the first drop that counts as not turned at all, in a
+	// cloud half as thick. After many turns the light has forgotten where it came from: a cloud thinner still, that turns it
+	// any way, gives the same, sooner.
+	path.turns ++;
+	path.easy = easy_after( path.turns );
+	if ( path.turns >= 24u ) { path.alive *= 1.0 - LOST; }
+	return path.turns < V.bounces;
+
+}
+fn easy_after( turns: u32 ) -> f32 { return select( V.soften, V.wide, turns < 24u ); }
+
+// All that happens at the drop where the path is. Says whether it goes on.
+fn at_drop() -> bool {
+
+	let kind = kind_there();
+	if ( ALONE ) {
+
+		let f = flare( kind );
+		let seen = flight( path.o, f.way, min( path.easy, V.wide ) );
+		if ( seen < 0.0 || seen > f.far ) { path.l += V.flash.xyz * f.much; }
+
+	} else { arrives( kind ); }
+	return goes_on( kind );
+
+}
+
+// The light that a drop at a place sends on along d ( the way of the look that found it ).
+fn sent( o: vec3f, d: vec3f ) -> vec3f {
+
+	begins( o, d );
+	while ( at_drop() ) {
+
+		let hit = flight( path.o, path.d, path.easy );
+		if ( hit < 0.0 ) { if ( ! ALONE ) { path.l += path.alive * away( path.o, path.d, - hit ); } break; }
+		path.o += path.d * hit;
+
+	}
+	return path.l;
 
 }
 
@@ -329,26 +377,24 @@ fn carry( @builtin( global_invocation_id ) g: vec3u ) {
 // Under a closed sky few paths find their way out, but the light there has come from all round and is even over a hundred metres and more: there
 // neighbours as near as that count for more. ( Under a heaped cloud they do not, or its shaded side would lose its folds; nor for a stroke's
 // light, which is bright in one place and would run along the whole layer. )
-@compute @workgroup_size( 4, 4, 4 )
-fn settle( @builtin( global_invocation_id ) g: vec3u ) {
+var<private> near: array<vec4f, 27>;		// the light of a grain and all that touch it, and how much say each has
 
-	if ( any( g >= vec3u( GRAINS.xy, GRAINS.z * NETS ) ) ) { return; }
+// How much less say a grain has that is one away, as a power of a half, and by the square of the distance if it is farther. soft: what it would be if the sky were open.
+fn softness( k: u32, c: vec3i, soft: f32 ) -> vec3f {
 
-	let k = g.z / GRAINS.z;
-	let c = vec3i( vec3u( g.xy, g.z % GRAINS.z ) );
 	let size = 2.0 * vec3f( N[ k ].cell, N[ k ].cell, N[ k ].tall );
-	let over = V.thick * in_net( shade, smooth_, k, N[ k ].lo + ( vec3f( c ) + 0.5 ) * size ).x * max( V.sun.z, 0.02 );
-	let soft = mix( vec3f( H.soft ), min( 0.5 * max( size * size / ( EVEN * EVEN ), vec3f( 1.0 ) ), vec3f( H.soft ) ), max( H.closed * smoothstep( DEEP.x, DEEP.y, over ), H.even ) );
-	var near: array<vec4f, 27>;
-	var top = array<vec3f, 3>( vec3f( - 1.0 ), vec3f( - 1.0 ), vec3f( - 1.0 ) );
+	let over = deep_at( N[ k ].lo + ( vec3f( c ) + 0.5 ) * size ) * max( V.sun.z, 0.02 );
+	return mix( vec3f( soft ), min( 0.5 * max( size * size / ( EVEN * EVEN ), vec3f( 1.0 ) ), vec3f( soft ) ), max( H.closed * smoothstep( DEEP.x, DEEP.y, over ), H.even ) );
 
+}
+
+// The most that any of those near may have.
+fn brightest() -> vec3f {
+
+	var top = array<vec3f, 3>( vec3f( - 1.0 ), vec3f( - 1.0 ), vec3f( - 1.0 ) );
 	for ( var i = 0; i < 27; i ++ ) {
 
-		let q = c + vec3i( i % 3, ( i / 3 ) % 3, i / 9 ) - 1;
-		if ( any( q < vec3i( 0 ) ) || any( q >= vec3i( GRAINS ) ) ) { continue; }
-		let v = sum[ ( ( k * GRAINS.z + u32( q.z ) ) * GRAINS.y + u32( q.y ) ) * GRAINS.x + u32( q.x ) ];
-		if ( v.w <= 0.0 ) { continue; }
-		near[ i ] = vec4f( v.xyz / v.w, v.w );
+		if ( near[ i ].w <= 0.0 ) { continue; }
 		var m = near[ i ].xyz;
 		for ( var j = 0; j < 3; j ++ ) {
 
@@ -359,18 +405,44 @@ fn settle( @builtin( global_invocation_id ) g: vec3u ) {
 		}
 
 	}
+	return select( vec3f( 1e9 ), top[ 2 ] * SPECK, top[ 2 ] >= vec3f( 0.0 ) );
 
-	let most = select( vec3f( 1e9 ), top[ 2 ] * SPECK, top[ 2 ] >= vec3f( 0.0 ) );
+}
+
+fn settled( k: u32, c: vec3i ) -> vec4f {
+
+	let soft = softness( k, c, H.soft );
+	let most = brightest();
 	var s = vec4f( 0.0 );
-
 	for ( var i = 0; i < 27; i ++ ) {
 
 		let e = vec3f( vec3i( i % 3, ( i / 3 ) % 3, i / 9 ) - 1 );
 		s += near[ i ].w * exp2( - dot( e * e, soft ) ) * vec4f( min( near[ i ].xyz, most ), 1.0 );
 
 	}
+	return s;
 
-	let seen = clamp( s.w / max( V.ground.w, 1.0 ), 1e-3, 1.0 );
-	textureStore( glow_out, g, select( vec4f( 0.0 ), vec4f( s.xyz / max( s.w, 1e-9 ), 1.0 ) * seen, s.w > 0.0 ) );
+}
+
+// s: a sum of lights with their say; each: how much say a path has at most.
+fn told_light( s: vec4f, each: f32 ) -> vec4f { return select( vec4f( 0.0 ), vec4f( s.xyz / max( s.w, 1e-9 ), 1.0 ) * clamp( s.w / each, 1e-3, 1.0 ), s.w > 0.0 ); }
+
+@compute @workgroup_size( 4, 4, 4 )
+fn settle( @builtin( global_invocation_id ) g: vec3u ) {
+
+	if ( any( g >= vec3u( GRAINS.xy, GRAINS.z * NETS ) ) ) { return; }
+
+	let k = g.z / GRAINS.z;
+	let c = vec3i( vec3u( g.xy, g.z % GRAINS.z ) );
+	for ( var i = 0; i < 27; i ++ ) {
+
+		let q = c + vec3i( i % 3, ( i / 3 ) % 3, i / 9 ) - 1;
+		near[ i ] = vec4f( 0.0 );
+		if ( any( q < vec3i( 0 ) ) || any( q >= vec3i( GRAINS ) ) ) { continue; }
+		let v = sum[ ( ( k * GRAINS.z + u32( q.z ) ) * GRAINS.y + u32( q.y ) ) * GRAINS.x + u32( q.x ) ];
+		if ( v.w > 0.0 ) { near[ i ] = vec4f( v.xyz / v.w, v.w ); }
+
+	}
+	textureStore( glow_out, g, told_light( settled( k, c ), max( V.ground.w, 1.0 ) ) );
 
 }

@@ -101,6 +101,20 @@ export function strokeAt( seed: number, t: number, share: number ): Stroke | nul
 
 }
 
+/** The stroke that burns at a time, or that begins within `ahead` s from then: its light in the clouds takes a while to find. */
+export function strokeNext( seed: number, t: number, share: number, ahead: number ): Stroke | null {
+
+	if ( share <= 0 ) return null;
+	for ( let slot = Math.floor( t / SLOT ); slot <= Math.floor( ( t + ahead ) / SLOT ); slot ++ ) {
+
+		const one = struck( seed, slot, share );
+		if ( one && t < one.to && t + ahead >= one.from ) return one;
+
+	}
+	return null;
+
+}
+
 /** How bright it burns. */
 export function flares( { from, beats }: Stroke, t: number ): number {
 

@@ -37,16 +37,28 @@ fn patches( q: vec2f, salt: u32 ) -> f32 {
 
 }
 
-// Grams of cloud in a cubic metre that would hide as much as the rain at a place w.
-fn falls( r: Shower, w: vec3f ) -> f32 {
+const LEAVES = 150.0;		// m over a cloud's foot that its rain begins
 
-	let fall = r.base - w.z;
-	if ( fall < - 150.0 ) { return 0.0; }
-	let q = ( w.xy - r.at - r.lean * fall ) / r.wide;
+// Grams of cloud in a cubic metre that would hide as much as the rain does that left its cloud over a place.
+fn curtain( r: Shower, p: vec2f ) -> f32 {
+
+	let q = ( p - r.at ) / r.wide;
 	let far = dot( q, q );
 	if ( far > 4.0 ) { return 0.0; }
 	// streaks: shafts a tenth as wide as the curtain, the same all the way down
 	let shaft = 1.0 + r.uneven * ( smoothstep( 0.2, 0.9, patches( q * 7.0, u32( r.seed ) ) ) - 0.5 );
-	return r.thick * shaft * exp( - 1.6 * far ) * smoothstep( - 150.0, 100.0, fall );
+	return r.thick * shaft * exp( - 1.6 * far );
+
+}
+
+// The share of it that hangs so far under where it left.
+fn leaving( fall: f32 ) -> f32 { return smoothstep( - LEAVES, 100.0, fall ); }
+
+// The same at a place w, which it reaches leaning with the wind.
+fn falls( r: Shower, w: vec3f ) -> f32 {
+
+	let fall = r.base - w.z;
+	if ( fall < - LEAVES ) { return 0.0; }
+	return curtain( r, w.xy - r.lean * fall ) * leaving( fall );
 
 }

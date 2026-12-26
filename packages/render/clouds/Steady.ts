@@ -5,7 +5,12 @@ import type { Round, View } from './Lists.ts';
 import { shader } from './shaders.ts';
 
 /** The clouds' light with what is left of what stands behind; how far they are, km, how much they hide, and how many frames tell it. */
-export interface CloudPicture { light: GpuTexture; far: GpuTexture }
+export interface CloudPicture {
+	light: GpuTexture;
+	far: GpuTexture;
+	/** how much is left of the clear air's own light, by colour; without it the light is less by what the clouds' shade takes from that */
+	kept?: GpuTexture;
+}
 
 export class Steady {
 

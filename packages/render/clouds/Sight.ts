@@ -1,0 +1,193 @@
+// A picture of the clouds that goes on from frame to frame (sight.wgsl): each frame looks at a few of its texels, and what the last frames saw is
+// carried along with the wind and with the camera.
+import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import type { Round, View } from './Lists.ts';
+import { shader } from './shaders.ts';
+import type { CloudPicture } from './Steady.ts';
+
+type V3 = readonly [ number, number, number ];
+const SIDE = 4, FEW = 4, WORDS = 72;
+/** Texels that share one way through the air, and slices of that (veil.wgsl). */
+const PART = 8, SLICES = 32;
+
+/** s: so far ahead of a camera that turns it asks for what will come into sight; and how many looks do that, as a share of the tiles. */
+const AHEAD = 0.75, COMES = 1 / 32;
+
+export interface SightOptions {
+	/** how long a step of its looks is, and how long it counts when it picks how fine a shape it asks for: 1 for the finest picture */
+	fine?: number;
+	coarse?: number;
+	/** s in which what a look saw comes to count for a third */
+	lasts?: number;
+	/** so many looks there may be beside one for every tile, as a share of the tiles */
+	more?: number;
+	/** how many work at it at once, 64 looks each */
+	groups?: number;
+	/** it looks in one of so many frames: what no eye sees may come a frame late */
+	every?: number;
+	/** other values for the numbers that glance.wgsl may be given, and fuse.wgsl */
+	constants?: Record<string, number>;
+	joins?: Record<string, number>;
+}
+/** What goes on between two frames: s; m that each air went, and that folds rise in it; how much brighter the last one's light is in the units of now; which stroke of lightning burns or is about to, 0 for none. */
+export interface Between { seconds: number; moved: readonly V3[]; gain: number; stroke?: number }
+/** What a stroke of lightning needs beside: for each look the light it brings the clouds, and the pictures of that; and in their place next to nothing while there is none. */
+interface Flashes { looks: GpuBuffer; pictures: readonly GpuTexture[]; gleam: GpuTexture }
+/** A picture that tells apart what the clouds' shade leaves of the clear air's own light. */
+export interface Sighted extends CloudPicture { kept: GpuTexture }
+
+/** Where a picture will be in a little while if the camera goes on as it did since the last one; null if it stands still. */
+function going( view: View | Round, last: View | Round, seconds: number ): number[] | null {
+
+	if ( 'round' in view || 'round' in last || seconds <= 0 ) return null;
+	const sides = [ 'right', 'up', 'ahead' ] as const, turned = sides.map( ( k ) => view[ k ].map( ( v, c ) => v - last[ k ][ c ] ) );
+	return turned.flat().some( ( v ) => Math.abs( v ) > 1e-6 ) ? sides.flatMap( ( k, n ) => [ ...view[ k ].map( ( v, c ) => v + turned[ n ][ c ] * AHEAD / seconds ), 0 ] ) : null;
+
+}
+
+export class Sight {
+
+	private readonly pictures: Sighted[];
+	private readonly shots: GpuBuffer;
+	private readonly rays: GpuBuffer;
+	private readonly crowded: GpuBuffer;
+	/** how much more the looks of every tile found than the picture had, and what of that is added to it */
+	private readonly news: GpuBuffer;
+	private readonly shifts: readonly GpuTexture[];
+	private readonly veils: readonly GpuTexture[];
+	private readonly columns: readonly [ number, number ];
+	private readonly E: GpuBuffer;
+	private readonly tiles: readonly [ number, number ];
+	private readonly most: number;
+	private readonly numbers = new ArrayBuffer( WORDS * 4 );
+	private before: View | Round | null = null;
+	private turn = 0;
+	/** in how many frames it has looked */
+	looked = 0;
+	private stroke = 0;
+	/** what went on since it looked last */
+	private owed: { frames: number; seconds: number; gain: number; moved: V3[] } = { frames: 0, seconds: 0, gain: 1, moved: [] };
+	private flashes: Flashes | null = null;
+	private readonly none: Flashes;
+
+	constructor( private readonly kit: Kit, readonly size: readonly [ number, number ], private readonly options: SightOptions = {} ) {
+
+		const usage = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC, tiles = this.tiles = [ Math.ceil( size[ 0 ] / SIDE ), Math.ceil( size[ 1 ] / SIDE ) ], all = tiles[ 0 ] * tiles[ 1 ];
+		this.most = Math.ceil( all * ( options.more ?? 1.5 ) );
+		this.pictures = [ 0, 1 ].map( () => ( { light: kit.texture( 'clouds, seen', 'rgba16float', size, usage ), far: kit.texture( 'clouds, how far', 'rgba16float', size, usage ), kept: kit.texture( 'clouds, clear air left', 'rgba16float', size, usage ) } ) );
+		this.shots = kit.buffer( 'clouds, looks', all * FEW * 16 );
+		this.rays = kit.buffer( 'clouds, where to look', ( 2 + this.most ) * 4 );
+		this.crowded = kit.buffer( 'clouds, where to look more', all * 4 );
+		this.news = kit.buffer( 'clouds, what is new', all * 64 );
+		this.shifts = [ 0, 1, 2 ].map( () => kit.texture( 'clouds, how that shifts it', 'rgba16float', tiles, TEXTURE.SAMPLED | TEXTURE.STORAGE ) );
+		this.E = kit.buffer( 'clouds, sight', WORDS * 4, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.columns = [ Math.ceil( size[ 0 ] / PART ), Math.ceil( size[ 1 ] / PART ) ];
+		this.veils = [ 0, 1 ].map( () => kit.texture( 'clouds, shade in the air', 'rgba16float', [ ...this.columns, 2 * SLICES ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' ) );
+		this.none = this.flashing( [ 1, 1 ], 1, [ 1, 1, 1 ] );
+
+	}
+
+	private flashing( size: readonly [ number, number ], looks: number, air: readonly [ number, number, number ] ): Flashes {
+
+		return { looks: this.kit.buffer( 'clouds, looks at a stroke', looks * 8 ), pictures: [ 0, 1 ].map( () => this.kit.texture( 'clouds, a stroke seen', 'rgba16float', size, TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC ) ), gleam: this.kit.texture( 'clouds, a stroke in the air', 'rgba16float', air, TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' ) };
+
+	}
+
+	/** The next frame's numbers. `top`: m, over which there is no cloud. Tells whether it looks in this one. */
+	set( view: View | Round, { stroke = 0, ...now }: Between, top: number ): boolean {
+
+		const { owed, options: { every = 1 } } = this;
+		owed.frames ++;
+		owed.seconds += now.seconds;
+		owed.gain *= now.gain;
+		owed.moved = now.moved.map( ( m, k ) => m.map( ( v, c ) => v + ( owed.moved[ k ]?.[ c ] ?? 0 ) ) as unknown as V3 );
+		if ( this.before && owed.frames < every ) return false;
+		const { seconds, gain, moved } = owed;
+		this.owed = { frames: 0, seconds: 0, gain: 1, moved: [] };
+
+		const { size, tiles, options: { fine = 1, coarse = 1, lasts = 0.4 }, numbers } = this, f = new Float32Array( numbers ), u = new Uint32Array( numbers ), ways = ( v: View | Round ) => 'round' in v ? [ 0, 0, 0, 0, 0, 0, 0, 0, ...v.toward ?? [ 0, 0 ], 0, 1 ] : [ ...v.right, 0, ...v.up, 0, ...v.ahead, 0 ], last = this.before ?? view;
+		f.set( [ ...ways( view ), ...ways( last ), ...view.eye, 0, ...last.eye, 0, ...moved.flatMap( ( m ) => [ ...m, 0 ] ) ] );
+		u.set( [ ...size, ...tiles, ++ this.looked, this.most ], 44 );
+		const soon = going( view, last, seconds );
+		if ( soon ) f.set( soon, 56 );
+		u[ 68 ] = soon ? Math.ceil( tiles[ 0 ] * tiles[ 1 ] * COMES ) : 0;
+		const stays = this.before ? Math.exp( - seconds / lasts ) : 0;
+		f.set( [ stays, gain, fine, coarse, top, stroke === this.stroke ? stays : 0 ], 50 );
+		this.stroke = stroke;
+		if ( stroke > 0 ) this.flashes ??= this.flashing( size, tiles[ 0 ] * tiles[ 1 ] * FEW, [ ...this.columns, SLICES ] );
+		this.kit.device.queue.writeBuffer( this.E, 0, numbers );
+		this.before = view;
+		this.turn ^= 1;
+		return true;
+
+	}
+
+	/** What a frame wipes before it begins: how many looks there are. */
+	get wiped(): GpuBuffer {
+
+		return this.rays;
+
+	}
+
+	/** The clouds' shade in the air before them, for every way of the picture. */
+	veil( pass: ComputePass, around: Bindings, constants: Record<string, number> ): void {
+
+		const { kit, E, veils, turn, columns } = this;
+		kit.compute( 'clouds, veil', shader( 'veil.wgsl' ), 'veil', constants ).run( pass, { ...around, E, veil0: veils[ turn ^ 1 ], veil_out: veils[ turn ], gleam_out: this.now.gleam }, Math.ceil( columns[ 0 ] / 8 ), Math.ceil( columns[ 1 ] / 8 ) );
+
+	}
+
+	/** Which texels to look at, and the looks. `around`: all that they need of the clouds. */
+	look( pass: ComputePass, around: Bindings, constants: Record<string, number> ): void {
+
+		const { kit, E, rays, crowded, shots, tiles, options: { groups = 512, constants: own } } = this, flashes = this.now.looks, far0 = this.pictures[ this.turn ^ 1 ].far;
+		kit.compute( 'clouds, pick', shader( 'pick.wgsl' ), 'pick' ).run( pass, { E, rays, crowded, far0 }, Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) );
+		kit.compute( 'clouds, glance', shader( 'glance.wgsl' ), 'glance', { BARE_TOO: 0, ...constants, ...own } ).run( pass, { ...around, E, rays, shots, flashes, veil: this.veils[ this.turn ], gleam: this.now.gleam }, groups );
+
+	}
+
+	/** Holds them against the picture, and puts them into it. */
+	fuse( pass: ComputePass, smooth_: Bindings[ string ] ): void {
+
+		const { kit, E, crowded, shots, size, tiles, pictures, turn, options: { joins = {} } } = this, was = pictures[ turn ^ 1 ], now = pictures[ turn ], { looks: flashes, pictures: lit } = this.now;
+		const held = { E, crowded, shots, smooth_, light0: was.light, far0: was.far, kept0: was.kept }, [ shift, shift_kept, shift_far ] = this.shifts, across = [ Math.ceil( tiles[ 0 ] / 8 ), Math.ceil( tiles[ 1 ] / 8 ) ] as const;
+		kit.compute( 'clouds, compare', shader( 'fuse.wgsl' ), 'compare' ).run( pass, { ...held, news: this.news }, ...across );
+		kit.compute( 'clouds, agree', shader( 'fuse.wgsl' ), 'agree' ).run( pass, { E, news: this.news, shift_out: shift, shift_kept_out: shift_kept, shift_far_out: shift_far }, ...across );
+		kit.compute( 'clouds, fuse', shader( 'fuse.wgsl' ), 'fuse', { ...this.stroke > 0 ? { STRUCK: 1 } : {}, ...joins } ).run( pass, { ...held, flashes, shift, shift_kept, shift_far, flash0: lit[ turn ^ 1 ], light_out: now.light, far_out: now.far, kept_out: now.kept, flash_out: lit[ turn ] }, Math.ceil( size[ 0 ] / 8 ), Math.ceil( size[ 1 ] / 8 ) );
+
+	}
+
+	/** The clouds' light and what is left of what stands beyond the air; how far they are, km, how much they hide, how much is known; and what is left of the clear air's own light, by colour. */
+	get seen(): Sighted {
+
+		return this.pictures[ this.turn ];
+
+	}
+
+	/** The clouds' shade in the air before them (before.wgsl). */
+	get shade(): GpuTexture {
+
+		return this.veils[ this.turn ];
+
+	}
+
+	/** What the clouds make of the stroke of lightning that burns, as if it did at its full strength; null if there is none. */
+	get flash(): GpuTexture | null {
+
+		return this.stroke > 0 ? this.now.pictures[ this.turn ] : null;
+
+	}
+
+	private get now(): Flashes {
+
+		return this.stroke > 0 && this.flashes ? this.flashes : this.none;
+
+	}
+
+	destroy(): void {
+
+		for ( const one of [ this.shots, this.rays, this.crowded, this.news, this.E, ...this.shifts, ...this.pictures.flatMap( ( p ) => [ p.light, p.far, p.kept ] ), ...this.veils, ...[ this.none, this.flashes ].flatMap( ( p ) => p ? [ p.looks, p.gleam, ...p.pictures ] : [] ) ] as ( GpuBuffer | GpuTexture )[] ) one.destroy();
+
+	}
+
+}

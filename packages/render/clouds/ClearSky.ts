@@ -6,7 +6,7 @@
 //
 // The sun's spectrum and what ozone takes are the tables of Eric Bruneton's precomputed atmospheric
 // scattering demo; the eye's curves are those of Wyman, Sloan and Shirley (2013).
-import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import type { Air } from './Air.ts';
 import { shader } from './shaders.ts';
 
@@ -51,8 +51,8 @@ export const WHITE = TO.map( ( row ) => row.reduce( ( sum, v, k ) => sum + v * S
 const THROUGH = [ 512, 128 ], MANY = [ 64, 64 ], ROUND = [ 512, 512 ], AIR = [ 64, 65, 48 ];
 const ceil = ( n: number, by: number ) => Math.ceil( n / by );
 
-export class ClearSky {
-
+/** What a shader reads of the clear sky. */
+export interface AirTables {
 	/** all round: across, the way from east by north; down, from straight down to straight up, finest at the horizon */
 	readonly world: GpuTexture;
 	/** the air up to a place: its light, and the share it leaves of what is behind it */
@@ -62,31 +62,49 @@ export class ClearSky {
 	readonly lamps: GpuBuffer;
 	/** what the air leaves of light from beyond it, 256 colours by the square root of the sine of its height */
 	readonly leaves: GpuBuffer;
+}
+export function airTables( kit: Kit ): AirTables {
+
+	const picture = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC;
+	return {
+		world: kit.texture( 'sky, all round', 'rgba16float', ROUND, picture ), light: kit.texture( 'sky, light of the air', 'rgba16float', AIR, picture, '3d' ), left: kit.texture( 'sky, what the air leaves', 'rgba16float', AIR, picture, '3d' ),
+		lamps: kit.buffer( 'sky, lamps', 17 * 16, BUFFER.STORAGE | BUFFER.UNIFORM | BUFFER.COPY_DST | BUFFER.COPY_SRC ), leaves: kit.buffer( 'sky, from beyond', 256 * 16 ),
+	};
+
+}
+/** A part of the work, small enough for one frame. */
+export type Work = ( encoder: Encoder ) => void;
+/** Pieces that the round picture and the air are worked out in, one after the other. */
+const STRIPS = 4, SLABS = 2;
+
+export class ClearSky implements AirTables {
+
+	readonly world: GpuTexture;
+	readonly light: GpuTexture;
+	readonly left: GpuTexture;
+	readonly lamps: GpuBuffer;
+	readonly leaves: GpuBuffer;
 	private readonly through: GpuTexture[] = [];
 	private readonly many: GpuTexture[] = [];
 	private readonly smooth: GpuSampler;
 	private readonly round: GpuBuffer;
 	private readonly deep: GpuBuffer;
 	private readonly down: GpuBuffer;
-	private readonly spent: GpuBuffer[] = [];
+	private spent: GpuBuffer[] = [];
 
 	constructor( private readonly kit: Kit ) {
 
-		const picture = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC;
 		for ( let b = 0; b < BANDS / 4; b ++ ) {
 
 			this.through.push( kit.texture( `sky, what is left ${ b }`, 'rgba32float', THROUGH ) );
 			this.many.push( kit.texture( `sky, turned often ${ b }`, 'rgba32float', MANY ) );
 
 		}
-		this.world = kit.texture( 'sky, all round', 'rgba16float', ROUND, picture );
-		this.light = kit.texture( 'sky, light of the air', 'rgba16float', AIR, picture, '3d' );
-		this.left = kit.texture( 'sky, what the air leaves', 'rgba16float', AIR, picture, '3d' );
-		this.lamps = kit.buffer( 'sky, lamps', 17 * 16, BUFFER.STORAGE | BUFFER.UNIFORM | BUFFER.COPY_DST | BUFFER.COPY_SRC );
+		const { world, light, left, lamps, leaves } = airTables( kit );
+		[ this.world, this.light, this.left, this.lamps, this.leaves ] = [ world, light, left, lamps, leaves ];
 		this.round = kit.buffer( 'sky, round', ROUND[ 0 ] * ROUND[ 1 ] * 16 );
 		this.deep = kit.buffer( 'sky, air', AIR[ 0 ] * AIR[ 1 ] * AIR[ 2 ] * 32 );
 		this.down = kit.buffer( 'sky, comes down', 16 * 16 );
-		this.leaves = kit.buffer( 'sky, from beyond', 256 * 16 );
 		this.smooth = kit.sampler( 'sky', true );
 
 	}
@@ -94,38 +112,58 @@ export class ClearSky {
 	/** The first lamp gives the light that comes straight. `eye`: km over the sea; `unit`: how much light counts as 1. */
 	update( lamps: readonly SkyLamp[], air: Air, eye: number, unit = 1 ): void {
 
-		const { kit, smooth, through, many, round, deep, down, leaves } = this, step = ( name: string ) => kit.compute( `sky, ${ name }`, shader( 'clear.wgsl' ), name ), lay = ( name: string ) => kit.compute( `sky, lay ${ name }`, shader( 'lay.wgsl' ), name );
-		this.spent.splice( 0 ).forEach( ( b ) => b.destroy() );
-		kit.submit( 'sky, empty', ( encoder ) => [ round, deep, down, leaves ].forEach( ( b ) => encoder.clearBuffer( b ) ) );
-		const by = ( way: SkyLamp[ 'way' ], { light, far = 1 }: SkyLamp, share: number, first: boolean ) => through.map( ( _, b ) => this.numbers( [ ...way, far ], light, unit / share, lamps[ 0 ].way, first, b, air, eye ) );
-		const numbers = lamps.map( ( lamp, n ) => by( lamp.way, lamp, 1, n === 0 ) ), parts = lamps.map( ( lamp, n ) => lamp.parts?.map( ( { way, share }, k ) => by( way, lamp, share, n === 0 && k === 0 ) ) ?? [ numbers[ n ] ] );
-		kit.computing( 'sky, tables', ( pass ) => through.forEach( ( t, b ) => step( 'make_through' ).run( pass, { S: numbers[ 0 ][ b ].S, table_out: t }, ceil( THROUGH[ 0 ], 8 ), ceil( THROUGH[ 1 ], 8 ) ) ) );
-		kit.computing( 'sky, turned often', ( pass ) => through.forEach( ( t, b ) => step( 'make_many' ).run( pass, { S: numbers[ 0 ][ b ].S, smooth_: smooth, through: t, table_out: many[ b ] }, ceil( MANY[ 0 ], 4 ), ceil( MANY[ 1 ], 4 ) ) ) );
-		kit.computing( 'sky, light', ( pass ) => numbers.forEach( ( one, n ) => one.forEach( ( { S, M }, b ) => {
-
-			const tables: Bindings = { S, M, smooth_: smooth, through: through[ b ], many: many[ b ] };
-			for ( const part of parts[ n ] ) {
-
-				step( 'all_round' ).run( pass, { ...tables, ...part[ b ], sum: round }, ceil( ROUND[ 0 ], 8 ), ceil( ROUND[ 1 ], 8 ) );
-				step( 'up_to' ).run( pass, { ...tables, ...part[ b ], sum: deep }, ceil( AIR[ 0 ], 4 ), ceil( AIR[ 1 ], 4 ), ceil( AIR[ 2 ], 4 ) );
-
-			}
-			step( 'comes_down' ).run( pass, { ...tables, sum: down }, 1 );
-			if ( n === 0 ) step( 'from_beyond' ).run( pass, { ...tables, sum: leaves }, 4 );
-
-		} ) ) );
-		kit.computing( 'sky, lay', ( pass ) => {
-
-			lay( 'round' ).run( pass, { sum: round, flat_: this.world }, ceil( ROUND[ 0 ], 8 ), ceil( ROUND[ 1 ], 8 ) );
-			lay( 'air' ).run( pass, { sum: deep, light: this.light, left: this.left }, ceil( AIR[ 0 ], 4 ), ceil( AIR[ 1 ], 4 ), ceil( AIR[ 2 ], 4 ) );
-
-		} );
-		kit.submit( 'sky, lamps', ( encoder ) => encoder.copyBufferToBuffer( down, 0, this.lamps, 0, 16 * 16 ) );
-		kit.computing( 'sky, on the ground', ( pass ) => lay( 'on_ground' ).run( pass, { picture: this.world, total: this.lamps }, 1 ) );
+		const { works, spent } = this.works( lamps, air, eye, unit );
+		this.kit.submit( 'sky', ( encoder ) => works.forEach( ( work ) => work( encoder ) ) );
+		this.spent.splice( 0, Infinity, ...spent ).forEach( ( b ) => b.destroy() );
 
 	}
 
-	private numbers( way: readonly number[], light: SkyLamp[ 'light' ], unit: number, turn: SkyLamp[ 'way' ], first: boolean, b: number, air: Air, high: number ): { S: GpuBuffer; M: GpuBuffer } {
+	/** The same bit by bit: works to be done one after the other, before those of any other sky. The last ones write `into` the tables. Whoever asks lets go what they `spent`, once all are done. */
+	works( lamps: readonly SkyLamp[], air: Air, eye: number, unit = 1, into: AirTables = this ): { works: Work[]; spent: GpuBuffer[] } {
+
+		const { kit, smooth, through, many, round, deep, down } = this, step = ( name: string ) => kit.compute( `sky, ${ name }`, shader( 'clear.wgsl' ), name ), lay = ( name: string ) => kit.compute( `sky, lay ${ name }`, shader( 'lay.wgsl' ), name );
+		const out: Work[] = [], spent: GpuBuffer[] = [], pass = ( label: string, run: ( pass: ComputePass ) => void ) => out.push( ( encoder ) => {
+
+			const one = encoder.beginComputePass( { label } );
+			run( one );
+			one.end();
+
+		} );
+		out.push( ( encoder ) => [ round, deep, down, into.leaves ].forEach( ( b ) => encoder.clearBuffer( b ) ) );
+		const by = ( way: SkyLamp[ 'way' ], { light, far = 1 }: SkyLamp, share: number, first: boolean ) => through.map( ( _, b ) => this.numbers( [ ...way, far ], light, unit / share, lamps[ 0 ].way, first, b, air, eye, spent ) );
+		const numbers = lamps.map( ( lamp, n ) => by( lamp.way, lamp, 1, n === 0 ) ), parts = lamps.map( ( lamp, n ) => lamp.parts?.map( ( { way, share }, k ) => by( way, lamp, share, n === 0 && k === 0 ) ) ?? [ numbers[ n ] ] );
+		pass( 'sky, tables', ( p ) => through.forEach( ( t, b ) => step( 'make_through' ).run( p, { S: numbers[ 0 ][ b ].S, table_out: t }, ceil( THROUGH[ 0 ], 8 ), ceil( THROUGH[ 1 ], 8 ) ) ) );
+		pass( 'sky, turned often', ( p ) => through.forEach( ( t, b ) => step( 'make_many' ).run( p, { S: numbers[ 0 ][ b ].S, smooth_: smooth, through: t, table_out: many[ b ] }, ceil( MANY[ 0 ], 4 ), ceil( MANY[ 1 ], 4 ) ) ) );
+		numbers.forEach( ( one, n ) => one.forEach( ( { S, M }, b ) => {
+
+			const tables: Bindings = { S, M: M( 0 ), smooth_: smooth, through: through[ b ], many: many[ b ] };
+			for ( const part of parts[ n ] ) {
+
+				for ( let k = 0; k < STRIPS; k ++ ) pass( 'sky, all round', ( p ) => step( 'all_round' ).run( p, { ...tables, S: part[ b ].S, M: part[ b ].M( k * ROUND[ 1 ] / STRIPS ), sum: round }, ceil( ROUND[ 0 ], 8 ), ceil( ROUND[ 1 ] / STRIPS, 8 ) ) );
+				for ( let k = 0; k < SLABS; k ++ ) pass( 'sky, air', ( p ) => step( 'up_to' ).run( p, { ...tables, S: part[ b ].S, M: part[ b ].M( k * AIR[ 2 ] / SLABS ), sum: deep }, ceil( AIR[ 0 ], 4 ), ceil( AIR[ 1 ], 4 ), ceil( AIR[ 2 ] / SLABS, 4 ) ) );
+
+			}
+			pass( 'sky, comes down', ( p ) => {
+
+				step( 'comes_down' ).run( p, { ...tables, sum: down }, 1 );
+				if ( n === 0 ) step( 'from_beyond' ).run( p, { ...tables, sum: into.leaves }, 4 );
+
+			} );
+
+		} ) );
+		pass( 'sky, lay', ( p ) => {
+
+			lay( 'round' ).run( p, { sum: round, flat_: into.world }, ceil( ROUND[ 0 ], 8 ), ceil( ROUND[ 1 ], 8 ) );
+			lay( 'air' ).run( p, { sum: deep, light: into.light, left: into.left }, ceil( AIR[ 0 ], 4 ), ceil( AIR[ 1 ], 4 ), ceil( AIR[ 2 ], 4 ) );
+
+		} );
+		out.push( ( encoder ) => encoder.copyBufferToBuffer( down, 0, into.lamps, 0, 16 * 16 ) );
+		pass( 'sky, on the ground', ( p ) => lay( 'on_ground' ).run( p, { picture: into.world, total: into.lamps }, 1 ) );
+		return { works: out, spent };
+
+	}
+
+	private numbers( way: readonly number[], light: SkyLamp[ 'light' ], unit: number, turn: SkyLamp[ 'way' ], first: boolean, b: number, air: Air, high: number, spent: GpuBuffer[] ): { S: GpuBuffer; M: ( from: number ) => GpuBuffer } {
 
 		const four = ( f: ( w: number, k: number ) => number ) => [ 0, 1, 2, 3 ].map( ( i ) => f( WAVES[ 4 * b + i ], 4 * b + i ) );
 		const haze = ( w: number ) => air.haze * ( w / 550 ) ** - air.slope, S = new ArrayBuffer( 160 ), f = new Float32Array( S );
@@ -137,9 +175,18 @@ export class ClearSky {
 		f.set( [ 0, 0, 20, 4, ...four( ( w ) => air.dust * ( w / 550 ) ** - 1.2 ) ], 32 );
 		const M = new Float32Array( 24 );
 		M.set( [ ...TO.flatMap( ( row ) => four( ( _, k ) => row[ k ] ) ), ...four( ( _, k ) => SUNS[ k ] ), ...WHITE.map( ( v ) => 1 / v ), first ? 1 : 0, Math.atan2( turn[ 1 ], turn[ 0 ] ) ] );
-		const both = { S: this.kit.uniform( 'sky, numbers', f ), M: this.kit.uniform( 'sky, colours', M ) };
-		this.spent.push( both.S, both.M );
-		return both;
+		const kept = ( one: GpuBuffer ) => {
+
+			spent.push( one );
+			return one;
+
+		};
+		return { S: kept( this.kit.uniform( 'sky, numbers', f ) ), M: ( from ) => {
+
+			M[ 21 ] = from;
+			return kept( this.kit.uniform( 'sky, colours', M ) );
+
+		} };
 
 	}
 

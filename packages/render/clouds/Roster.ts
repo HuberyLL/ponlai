@@ -62,6 +62,8 @@ export interface Up {
 	rise: number;
 	/** m from its middle to its rim, more or less */
 	half: number;
+	/** the same thing for all of its life, and for no other cloud */
+	who?: unknown;
 }
 
 type Kind = 'banks' | 'heaps' | 'puffs';
@@ -241,7 +243,7 @@ export class Roster {
 			// it comes out of nothing, first where it is thickest, and goes as it came
 			wet: now.wet - ( still ? 0 : ( SLIGHT + now.wet ) * ( 1 - step( 0, 0.07, age ) + step( 0.92, 1, age ) ) ),
 			// old clouds lose their firm edges, then their water
-			crisp: now.crisp * ( 1 - step( 0.5, 0.9, age ) ), torn: now.torn, loose: now.loose, faint: now.faint * ( 1 - 0.9 * step( 0.55, 1, age ) ), seed: b.seed, eddy: kind === 'puffs' ? 320 : 640, rise: still ? 0 : RISES * age * b.long,
+			crisp: now.crisp * ( 1 - step( 0.5, 0.9, age ) ), torn: now.torn, loose: now.loose, faint: now.faint * ( 1 - 0.9 * step( 0.55, 1, age ) ), seed: b.seed, eddy: kind === 'puffs' ? 320 : 640, rise: still ? 0 : RISES * age * b.long, who: b,
 		};
 
 	}

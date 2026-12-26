@@ -1,6 +1,7 @@
 // nets.wgsl: the clouds round the eye in cells, as their light sees them: boxes of cells one in the other, each twice as wide as the
 // one inside it. The cells' heights are over the round earth, so a layer lies level in them. All nets lie in one texture, one on top
 // of the other.
+//!use sea.wgsl
 
 const NETS = 7u;
 const ACROSS = 256u;		// cells of a net
@@ -8,36 +9,25 @@ const HIGH = 64u;
 const BLOCK = 8u;			// cells of a block; the thickest place in each is known
 const BLOCKS = vec3u( 32u, 32u, 8u );
 const GRAINS = vec3u( 128u, 128u, 32u );	// of a net: a grain is two cells a side
-const BEND = 6.7270e-8;		// 1 / ( 2 earth radii ), 1/m; light bends a little with the earth, as if it were a sixth wider
 
 struct Net {
 	lo: vec3f,				// m, its corner
 	cell: f32,				// m, across
 	tall: f32,				// m, up
-	pad0: f32,
-	pad1: f32,
-	pad2: f32,
+	late: f32,				// frames by which its cells are behind the clouds that they are told of ( cells.wgsl )
+	first: vec2f,			// cells: where its first one lies in the textures, which go round, so that a net may move on over the air and its cells stay
 };
 
+override RIM: f32 = 1.0;	// cells along its sides that a net does not tell of: what comes in there while it moves on is not known yet
+
 @group( 0 ) @binding( 10 ) var<uniform> N: array<Net, 7>;
+@group( 0 ) @binding( 70 ) var wraps: sampler;		// goes round at all edges
 
 // A place with its height over the sea in place of its height over the eye's own level.
 fn risen( p: vec3f ) -> vec3f { return vec3f( p.xy, p.z + dot( p.xy, p.xy ) * BEND ); }
 
 // The way of a straight line at a place, with its rise over the round earth.
 fn rising( w: vec3f, d: vec3f ) -> vec3f { return vec3f( d.xy, d.z + 2.0 * BEND * dot( w.xy, d.xy ) ); }
-
-// How far a line goes till it meets the round sea; 1e9 if it does not.
-fn meets_sea( o: vec3f, d: vec3f ) -> f32 {
-
-	let a = dot( d.xy, d.xy ) * BEND;
-	let b = d.z + 2.0 * dot( o.xy, d.xy ) * BEND;
-	let c = o.z + dot( o.xy, o.xy ) * BEND;
-	let q = b * b - 4.0 * a * c;
-	if ( q < 0.0 || b >= 0.0 ) { return 1e9; }
-	return 2.0 * c / ( - b + sqrt( q ) );
-
-}
 
 // Where a place lies in a net, in cells.
 fn cells_in( k: u32, w: vec3f ) -> vec3f { return ( w - N[ k ].lo ) / vec3f( N[ k ].cell, N[ k ].cell, N[ k ].tall ); }
@@ -48,7 +38,7 @@ fn net_of( w: vec3f ) -> u32 {
 	for ( var k = 0u; k < NETS; k ++ ) {
 
 		let q = cells_in( k, w );
-		if ( all( q.xy >= vec2f( 1.0 ) ) && all( q.xy <= vec2f( f32( ACROSS ) - 1.0 ) ) && q.z >= 0.0 && q.z <= f32( HIGH ) - 1.0 ) { return k; }
+		if ( all( q.xy >= vec2f( RIM ) ) && all( q.xy <= vec2f( f32( ACROSS ) - RIM ) ) && q.z >= 0.0 && q.z <= f32( HIGH ) - 1.0 ) { return k; }
 
 	}
 	return NETS;
@@ -56,15 +46,17 @@ fn net_of( w: vec3f ) -> u32 {
 }
 
 // Smoothly between the cells of one net; t may have fewer cells than the nets, but as many a side for each.
-fn in_net( t: texture_3d<f32>, blend: sampler, k: u32, w: vec3f ) -> vec4f {
+fn in_net( t: texture_3d<f32>, k: u32, w: vec3f ) -> vec4f {
 
 	let n = vec3f( textureDimensions( t ) );
 	let deep = n.z / f32( NETS );
-	let q = cells_in( k, w ) * vec3f( n.xy / f32( ACROSS ), deep / f32( HIGH ) );
-	return textureSampleLevel( t, blend, vec3f( q.xy, clamp( q.z, 0.5, deep - 0.5 ) + deep * f32( k ) ) / n, 0.0 );
+	let q = ( cells_in( k, w ) + vec3f( N[ k ].first, 0.0 ) ) * vec3f( n.xy / f32( ACROSS ), deep / f32( HIGH ) );
+	return textureSampleLevel( t, wraps, vec3f( q.xy, clamp( q.z, 0.5, deep - 0.5 ) + deep * f32( k ) ) / n, 0.0 );
 
 }
 
+// Where a block of a net is kept, counted in blocks; and its number among all.
+fn stored( k: u32, b: vec3u ) -> vec3u { return vec3u( ( b.xy + vec2u( N[ k ].first ) / BLOCK ) & ( BLOCKS.xy - 1u ), b.z ); }
 fn block_at( k: u32, b: vec3u ) -> u32 { return ( ( k * BLOCKS.z + b.z ) * BLOCKS.y + b.y ) * BLOCKS.x + b.x; }
 
 // From a place on, how far a line stays in its block of a net and out of the finer net inside. e: its way, its rise over the round earth in z.
@@ -83,8 +75,8 @@ fn stay( k: u32, w: vec3f, e: vec3f ) -> Stay {
 
 		let j = k - 1u;
 		let inner = vec3f( N[ j ].cell, N[ j ].cell, N[ j ].tall );
-		let a = ( N[ j ].lo + vec3f( 1.0, 1.0, 0.0 ) * inner - w ) / e;
-		let c = ( N[ j ].lo + ( vec3f( f32( ACROSS ), f32( ACROSS ), f32( HIGH ) ) - 1.0 ) * inner - w ) / e;
+		let a = ( N[ j ].lo + vec3f( RIM, RIM, 0.0 ) * inner - w ) / e;
+		let c = ( N[ j ].lo + ( vec3f( f32( ACROSS ), f32( ACROSS ), f32( HIGH ) ) - vec3f( RIM, RIM, 1.0 ) ) * inner - w ) / e;
 		let m = min( a, c );
 		let n = max( a, c );
 		let near = max( m.x, max( m.y, m.z ) );
@@ -92,6 +84,14 @@ fn stay( k: u32, w: vec3f, e: vec3f ) -> Stay {
 
 	}
 
-	return Stay( block_at( k, vec3u( b ) ), far + 1e-2 * size.x );
+	return Stay( block_at( k, stored( k, vec3u( b ) ) ), far + 1e-2 * size.x );
+
+}
+
+// The number of a grain among all, by where it is kept.
+fn grain_at( k: u32, g: vec3u ) -> u32 {
+
+	let s = ( g.xy + vec2u( N[ k ].first ) / 2u ) & ( GRAINS.xy - 1u );
+	return ( ( k * GRAINS.z + g.z ) * GRAINS.y + s.y ) * GRAINS.x + s.x;
 
 }

@@ -2,13 +2,13 @@
 //
 // `all_round` tells what of it lights the clouds and what the sea mirrors; `picture` makes a camera's picture of it, to lay
 // behind the clouds and the light of the air. Its light is in the units that the clear sky was given.
-import { WAVES, WHITE, type ClearSky, type SkyLamp } from '../clouds/ClearSky.ts';
+import { WAVES, WHITE, type AirTables, type SkyLamp } from '../clouds/ClearSky.ts';
 import type { View } from '../clouds/Lists.ts';
-import { TEXTURE, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
-import { Curtains, type CurtainLook } from './Curtains.ts';
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import { Curtains, type CurtainLook, type CurtainsAt } from './Curtains.ts';
 import { METEORS, type Meteor } from './Meteors.ts';
 import { EVEN, milkyWay } from './MilkyWay.ts';
-import { Moon, type MoonLook } from './Moon.ts';
+import { Moon, SEEN, type MoonLook } from './Moon.ts';
 import { shader } from './shaders.ts';
 import { GALAXY, across, starTable, times, turning, type M3, type Turning } from './Stars.ts';
 
@@ -26,6 +26,10 @@ const AIRGLOW = [ 0.0004, 0.001, 0.0015 ];
 const ROUND = [ 2048, 512 ] as const, LESS = 8;
 /** Places that stand for all of the coloured light, as a lamp for the air. */
 const PLACES = 14;
+/** Numbers of `Night` in beyond.wgsl. */
+const NUMBERS = 144;
+/** A moon that nobody sees. */
+const DARK: MoonLook = { way: [ 0, 0, - 1 ], wide: 1, bright: 0, lamp: 1, even: 0 };
 const STILL: M3 = [ [ 1, 0, 0 ], [ 0, 1, 0 ], [ 0, 0, 1 ] ];
 const columns = ( m: M3 ) => across( m ).flatMap( ( c ) => [ ...c, 0 ] );
 
@@ -38,8 +42,11 @@ export class Beyond {
 	private readonly curtains: Curtains;
 	private readonly smooth: GpuSampler;
 	private sky: { chart: GpuTexture; stars: GpuBuffer; first: GpuBuffer; near: GpuBuffer; brightest: Float32Array } | null = null;
+	/** the numbers of a camera's picture and of the round, each beside the moon's own */
+	private readonly numbers: Record<'view' | 'round', { B: GpuBuffer; S: GpuBuffer }>;
 
-	constructor( private readonly kit: Kit, private readonly clear: ClearSky ) {
+	/** `clear`: the air before it, which may be changed for another's. */
+	constructor( private readonly kit: Kit, public clear: AirTables ) {
 
 		const usage = TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC;
 		this.aglow = kit.texture( 'beyond, lights the clouds', 'rgba16float', ROUND, usage );
@@ -47,6 +54,8 @@ export class Beyond {
 		this.moon = new Moon( kit );
 		this.curtains = new Curtains( kit );
 		this.smooth = kit.sampler( 'beyond', true, 'repeat' );
+		const both = ( name: string ) => ( { B: kit.buffer( `beyond, ${ name }`, NUMBERS * 4, BUFFER.UNIFORM | BUFFER.COPY_DST ), S: kit.buffer( `beyond, moon, ${ name }`, SEEN, BUFFER.UNIFORM | BUFFER.COPY_DST ) } );
+		this.numbers = { view: both( 'view' ), round: both( 'round' ) };
 
 	}
 
@@ -59,14 +68,25 @@ export class Beyond {
 
 	}
 
+	/** The coloured light goes on, to a second of the scene's clock. */
+	goOn( s: number, curtains: CurtainsAt ): void {
+
+		this.curtains.goOn( s, curtains );
+
+	}
+
+	/** The coloured light of a single picture. */
+	make( { curtains }: Pick<Heaven, 'curtains'> ): void {
+
+		this.curtains.make( curtains );
+
+	}
+
 	/** What stands there now. What the air leaves of it comes from the clear sky's last update. */
 	all_round( heaven: Heaven, unit: number ): void {
 
-		const { kit, aglow, mirror } = this, view = { round: true, size: ROUND } as const, groups = [ ROUND[ 0 ] / 8, ROUND[ 1 ] / 8 ] as const;
-		if ( heaven.curtains ) this.curtains.set( heaven.curtains );
-		const lights = this.lights( heaven, view, unit );
-		kit.computing( 'beyond, round', ( pass ) => kit.compute( 'beyond, round', shader( 'beyond.wgsl' ), 'all_round' ).run( pass, { ...lights.bindings, out: aglow, mirror_out: mirror }, ...groups ) );
-		lights.free();
+		const { kit, aglow, mirror } = this, lights = this.lights( heaven, { round: true, size: ROUND }, unit );
+		kit.computing( 'beyond, round', ( pass ) => kit.compute( 'beyond, round', shader( 'beyond.wgsl' ), 'all_round' ).run( pass, { ...lights, out: aglow, mirror_out: mirror }, ROUND[ 0 ] / 8, ROUND[ 1 ] / 8 ) );
 
 	}
 
@@ -115,25 +135,24 @@ export class Beyond {
 	picture( heaven: Heaven, view: View, unit: number ): GpuTexture {
 
 		const { kit } = this, out = kit.texture( 'beyond, picture', 'rgba16float', view.size, TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC ), lights = this.lights( heaven, view, unit );
-		kit.computing( 'beyond, picture', ( pass ) => kit.compute( 'beyond, picture', shader( 'beyond.wgsl' ), 'view' ).run( pass, { ...lights.bindings, out }, Math.ceil( view.size[ 0 ] / 8 ), Math.ceil( view.size[ 1 ] / 8 ) ) );
-		lights.free();
+		kit.computing( 'beyond, picture', ( pass ) => kit.compute( 'beyond, picture', shader( 'beyond.wgsl' ), 'view' ).run( pass, { ...lights, out }, Math.ceil( view.size[ 0 ] / 8 ), Math.ceil( view.size[ 1 ] / 8 ) ) );
 		return out;
 
 	}
 
-	private lights( { moon, stars, curtains, meteors = [], faint }: Heaven, view: View | { round: true; size: readonly [ number, number ] }, unit: number ) {
+	private lights( { moon, stars, curtains, meteors = [], faint }: Heaven, view: View | { round: true; size: readonly [ number, number ] }, unit: number ): Bindings {
 
-		const { kit, clear, smooth, sky } = this, [ w, h ] = view.size, none = () => kit.buffer( 'beyond, nothing', w * h * 16 );
+		const { kit, clear, smooth, sky } = this, round = 'round' in view, [ w, h ] = view.size, { B, S } = this.numbers[ round ? 'round' : 'view' ];
 		if ( ! sky ) throw new Error( 'beyond: not grown yet' );
-		const disc = moon ? this.moon.picture( moon, view ) : none(), glow = curtains ? this.curtains.picture( view ) : none(), B = new Float32Array( 144 ), to = stars ? turning( stars ) : STILL;
-		if ( ! ( 'round' in view ) ) B.set( [ ...view.right, 0, ...view.up, 0, ...view.ahead, 0 ] );
-		B.set( [ Math.max( 0.75 * w / 1920, 0.55 ), stars?.bright ?? 0, ...columns( to ), ...columns( times( GALAXY, to ) ), ...AIRGLOW.map( ( v ) => v * faint ), ( stars?.milky ?? 0 ) * EVEN, unit, moon?.lamp ?? 1 ], 14 );
-		B.set( sky.brightest, 48 );
-		new Uint32Array( B.buffer ).set( [ w, h ], 12 );
-		meteors.slice( 0, METEORS ).forEach( ( { from, to, at, secs, light }, k ) => B.set( [ ...from, at, ...to, secs, light * faint ], 96 + 12 * k ) );
-		new Uint32Array( B.buffer ).set( [ stars ? sky.brightest.length / 4 : 0, Math.min( meteors.length, METEORS ) ], 46 );
-		const numbers = kit.uniform( 'beyond', B );
-		return { bindings: { B: numbers, moon: disc, curtains: glow, chart: sky.chart, smooth_: smooth, leaves: clear.leaves, first: sky.first, near_: sky.near, stars: sky.stars }, free: () => [ disc, glow, numbers ].forEach( ( b ) => b.destroy() ) };
+		const { bindings: drapes, share } = this.curtains.seen, f = new Float32Array( NUMBERS ), to = stars ? turning( stars ) : STILL;
+		f.set( [ ...round ? [ 0, 0, 0 ] : view.right, 0, ...round ? [ 0, 0, 0 ] : view.up, share, ...round ? [ 0, 0, 0 ] : view.ahead, curtains ? curtains.strength ?? 1 : 0 ] );
+		f.set( [ Math.max( 0.75 * w / 1920, 0.55 ), stars?.bright ?? 0, ...columns( to ), ...columns( times( GALAXY, to ) ), ...AIRGLOW.map( ( v ) => v * faint ), ( stars?.milky ?? 0 ) * EVEN, unit, moon?.lamp ?? 1 ], 14 );
+		f.set( sky.brightest, 48 );
+		new Uint32Array( f.buffer ).set( [ w, h ], 12 );
+		meteors.slice( 0, METEORS ).forEach( ( { from, to, at, secs, light }, k ) => f.set( [ ...from, at, ...to, secs, light * faint ], 96 + 12 * k ) );
+		new Uint32Array( f.buffer ).set( [ stars ? sky.brightest.length / 4 : 0, Math.min( meteors.length, METEORS ) ], 46 );
+		kit.device.queue.writeBuffer( B, 0, f );
+		return { B, ...this.moon.seen( moon ?? DARK, view, S ), ...drapes, chart: sky.chart, smooth_: smooth, leaves: clear.leaves, first: sky.first, near_: sky.near, stars: sky.stars };
 
 	}
 
@@ -141,6 +160,7 @@ export class Beyond {
 
 		this.moon.destroy();
 		this.curtains.destroy();
+		for ( const { B, S } of Object.values( this.numbers ) ) [ B, S ].forEach( ( b ) => b.destroy() );
 		for ( const one of [ this.aglow, this.mirror, this.sky?.chart, this.sky?.stars, this.sky?.first, this.sky?.near ] ) one?.destroy();
 
 	}

@@ -1,10 +1,12 @@
-// beyond.wgsl: what stands beyond the air, as the air lets it through to an eye near the sea: the great moon ( moon.wgsl ), the coloured
-// light ( curtain.wgsl ), the Milky Way ( galaxy.wgsl ) and the stars. `view` puts a picture of it together; `all_round` what of it lights
+// beyond.wgsl: what stands beyond the air, as the air lets it through to an eye near the sea: the great moon ( ball.wgsl ), the coloured
+// light ( drapes.wgsl ), the Milky Way ( galaxy.wgsl ) and the stars. `view` puts a picture of it together; `all_round` what of it lights
 // the clouds and what the sea mirrors.
 //!use common.wgsl
+//!use ball.wgsl
+//!use drapes.wgsl
 
 struct Night {
-	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks
+	right: vec4f, up: vec4f, ahead: vec4f,	// half the picture's breadth and height at distance 1, and where it looks; up.w: how far the coloured light is from its one moment to the other; ahead.w: how strong it is
 	size: vec2u,
 	spot: f32,					// px: how wide a star is
 	stars: f32,					// how bright they are
@@ -20,8 +22,6 @@ struct Night {
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> B: Night;
-@group( 0 ) @binding( 1 ) var<storage, read> moon: array<vec4f>;		// its light; w: how much it hides
-@group( 0 ) @binding( 2 ) var<storage, read> curtains: array<vec4f>;
 @group( 0 ) @binding( 3 ) var chart: texture_2d<f32>;				// the Milky Way
 @group( 0 ) @binding( 4 ) var smooth_: sampler;						// goes round across
 @group( 0 ) @binding( 5 ) var<storage, read> leaves: array<vec4f>;	// what the air leaves of light from beyond it, 256 colours by the square root of the sine of its height
@@ -47,6 +47,9 @@ fn cleared( z: f32, keep: f32 ) -> vec3f {
 	return y * pow( max( q, vec3f( 1e-6 ) ) / max( y, 1e-6 ), vec3f( keep ) );
 
 }
+
+// The coloured light as the air lets it through.
+fn curtains( d: vec3f ) -> vec3f { if ( B.ahead.w <= 0.0 ) { return vec3f( 0.0 ); } return B.ahead.w * draped( d, B.up.w ) * cleared( d.z, PURE ); }
 
 fn milky( d: vec3f ) -> vec3f {
 
@@ -171,10 +174,9 @@ fn view( @builtin( global_invocation_id ) g: vec3u ) {
 	let at = vec2f( g.xy ) + 0.5;
 	let q = at / vec2f( B.size ) * 2.0 - 1.0;
 	let d = normalize( B.ahead.xyz + q.x * B.right.xyz - q.y * B.up.xyz );
-	let i = g.y * B.size.x + g.x;
-	let m = moon[ i ];
+	let m = moon_in( g.xy );
 	let through = cleared( d.z, KEEPS );
-	let l = m.xyz * through + ( curtains[ i ].xyz * cleared( d.z, PURE ) + ( B.airglow.xyz + milky( d ) ) * through + starlight( at, d ) + shooting( at, d ) ) * ( 1.0 - m.w );
+	let l = m.xyz * through + ( curtains( d ) + ( B.airglow.xyz + milky( d ) ) * through + starlight( at, d ) + shooting( at, d ) ) * ( 1.0 - m.w );
 	textureStore( out, g.xy, vec4f( l / B.unit, 1.0 ) );
 
 }
@@ -188,11 +190,10 @@ fn all_round( @builtin( global_invocation_id ) g: vec3u ) {
 
 	let e = ( 1.0 - ( f32( g.y ) + 0.5 ) / f32( n.y ) ) * 0.5 * PI;
 	let d = vec3f( cos( e ) * cis( ( 0.5 - ( f32( g.x ) + 0.5 ) / f32( n.x ) ) * TAU ), sin( e ) );
-	let i = g.y * n.x + g.x;
 	let through = cleared( d.z, KEEPS );
-	let a = curtains[ i ].xyz * cleared( d.z, PURE ) + ( B.airglow.xyz + milky( d ) ) * through;
+	let a = curtains( d ) + ( B.airglow.xyz + milky( d ) ) * through;
 	textureStore( out, g.xy, vec4f( a / B.unit, 1.0 ) );
-	textureStore( mirror_out, g.xy, vec4f( ( moon[ i ].xyz * B.mirrored * through + a ) / B.unit, 1.0 ) );
+	textureStore( mirror_out, g.xy, vec4f( ( moon_in( g.xy ).xyz * B.mirrored * through + a ) / B.unit, 1.0 ) );
 
 }
 

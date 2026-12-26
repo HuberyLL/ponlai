@@ -77,12 +77,28 @@ export function blocksOf( nets: readonly Net[], { spans, layers, rain, showers }
 
 }
 
+/** What a look asks for by the block it is in (swift.wgsl): for every block of every net where its clouds begin and how many, sheets and showers; then the clouds. */
+export function placesOf( { todo, list }: { todo: Uint32Array; list: Uint32Array } ): Uint32Array<ArrayBuffer> {
+
+	const heads = 2 * NETS * FLOORS * BLOCKS * BLOCKS, out = new Uint32Array( heads + list.length );
+	for ( let i = 0; i < todo.length; i += 4 ) {
+
+		const which = todo[ i ], at = 2 * ( ( ( ( which >>> 24 & 7 ) * FLOORS + ( which >>> 16 & 255 ) ) * BLOCKS + ( which >>> 8 & 255 ) ) * BLOCKS + ( which & 255 ) ), over = todo[ i + 3 ];
+		out[ at ] = heads + todo[ i + 1 ];
+		out[ at + 1 ] = todo[ i + 2 ] | ( over & 0xffff ) << 16 | ( over >>> 16 ) << 24;
+
+	}
+	out.set( list, heads );
+	return out;
+
+}
+
 type V3 = readonly [ number, number, number ];
 type Size = readonly [ number, number ];
 /** A picture: from where, the way it looks, half its breadth and height at distance 1. */
 export interface View { eye: V3; ahead: V3; right: V3; up: V3; size: Size }
 /** The whole sky round a place: across, the way from east by north; down, the height from the horizon to straight up, finest at the horizon. */
-export interface Round { eye: V3; round: true; size: Size }
+export interface Round { eye: V3; round: true; size: Size; /** which way the camera looks, east by north: there a live one is as fine as the camera's own */ toward?: readonly [ number, number ] }
 export const TILE = 32, STRETCHES = 32, FIRST = 250, MORE = 1.23;
 /** How far beside a place its shade is looked for in the clouds' own shapes (look.wgsl), m: a cell or two of the finest net that holds it. */
 const beside = ( far: number ) => 40 + 0.025 * far;

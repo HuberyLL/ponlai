@@ -10,7 +10,7 @@
 import type { Air } from '../clouds/Air.ts';
 import type { Cloud, Sheet, Shower } from '../clouds/Clouds.ts';
 import { Roster, hash, mixed, type Library, type Up, type Weather } from '../clouds/Roster.ts';
-import { PLAIN, SOON, TIMES, layersAloft, towersAt, type AloftOptions, type Laid } from './Aloft.ts';
+import { PLAIN, SOON, TIMES, layersAloft, towersAt, windsOf, type AloftOptions, type Laid } from './Aloft.ts';
 import { MOON } from './Day.ts';
 import { airAt, step } from './Hours.ts';
 
@@ -215,13 +215,34 @@ export class Skies {
 	/** All that is up at a time. `still`: every cloud at one of its grown moments, and none between two. */
 	at( t: number, still = false ): Above {
 
-		const kind = this.kind( t ), high = this.options.sun( t ), night = moonlit( high ) * ( 1 - shut( kind.dark ) );
+		return { ...this.layers( t, still ), clouds: this.up( t, still ).map( placed ) };
+
+	}
+
+	/** The clouds that are up. */
+	up( t: number, still = false ): Up[] {
+
+		const night = moonlit( this.options.sun( t ) ) * ( 1 - shut( this.kind( t ).dark ) );
 		const thinned = ( up: Up ): Up => night > 0 ? { ...up, faint: up.faint * ( 1 - night * ( 1 - beforeMoon( up ) ) ) } : up;
-		const far = towersAt( this.aloft, t, this.lean(), still );
+		return [ ...[ this.low, this.over, this.rags ].flatMap( ( all ) => all.at( t, still ) ).map( thinned ), ...towersAt( this.aloft, t, this.lean(), still ).towers ];
+
+	}
+
+	/** All but the clouds: the weather and its air, the layers over the whole sky, and the rain. */
+	layers( t: number, still = false ): Omit<Above, 'clouds'> {
+
+		const kind = this.kind( t ), high = this.options.sun( t );
 		return {
-			kind, under: { high: kind.low.base + 200, share: shut( kind.dark ) }, even: step( 10, 0, high ) * ( 1 - moonlit( high ) ), air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 }, clouds: [ ...[ this.low, this.over, this.rags ].flatMap( ( all ) => all.at( t, still ) ).map( thinned ), ...far.towers ].map( placed ),
-			sheets: [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), ...layersAloft( this.aloft, t, still ) ], showers: [ ...this.showers( t, kind ), ...far.showers ],
+			kind, under: { high: kind.low.base + 200, share: shut( kind.dark ) }, even: step( 10, 0, high ) * ( 1 - moonlit( high ) ), air: { ...airAt( high, kind.haze, kind.thin ), slope: 0.6 },
+			sheets: [ ...( Object.keys( LAYERS ) as LayerName[] ).flatMap( ( name ) => this.sheet( name, t, high, still ) ), ...layersAloft( this.aloft, t, still ) ], showers: [ ...this.showers( t, kind ), ...towersAt( this.aloft, t, this.lean(), still ).showers ],
 		};
+
+	}
+
+	/** m/s of each air that something rides on ( a sheet's `air` ). */
+	get winds(): ReturnType<typeof windsOf> {
+
+		return windsOf( this.options.wind ?? [ 0, 0 ] );
 
 	}
 
@@ -291,7 +312,7 @@ export class Skies {
 }
 
 /** A cloud of the roster with the pages of the book that show it. */
-function placed( { life, page, ...rest }: Up ): Cloud {
+function placed( { life, page, who: _, ...rest }: Up ): Cloud {
 
 	const k = Math.min( Math.floor( page ), life.t.length - 1 ), last = Math.min( k + 1, life.t.length - 1 ), moment = ( n: number ) => ( { run: life.run, life: life.k, t: life.t[ n ] } );
 	return { ...rest, page: moment( k ), next: last > k ? moment( last ) : null, mix: last > k ? page - k : 0, firm: 0 };

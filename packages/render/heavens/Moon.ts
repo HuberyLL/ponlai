@@ -3,7 +3,7 @@ import type { Air } from '../clouds/Air.ts';
 import { WAVES, type SkyLamp } from '../clouds/ClearSky.ts';
 import type { V3 } from '../clouds/Clouds.ts';
 import type { View } from '../clouds/Lists.ts';
-import { TEXTURE, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import { shader } from './shaders.ts';
 import { along } from './Hours.ts';
 
@@ -27,6 +27,8 @@ export interface MoonLook {
 	/** round its edge: how strong and how wide the narrow glow is, and the wide one, in its half breadths */
 	glow?: readonly [ number, number, number, number ];
 }
+/** Bytes of the numbers that `seen` writes. */
+export const SEEN = 144;
 const RAD = Math.PI / 180, ROOM = 1.012, PIECE = 512, PLACES = 19;
 const BALL = { roll: 0, phase: [ 43, 28 ], relief: 2.5, dark: [ 0.035, 0.1, 0.1 ], glow: [ 0.035, 0.05, 0.04, 0.17 ] } as const;
 /** What its ground sends back of the sun's light, by wavelength: grey rock, a little more of the red than of the blue. */
@@ -73,8 +75,8 @@ export class Moon {
 
 	}
 
-	/** Its light in a picture, or in the upper half of the whole round of the sky ( `wide` by `wide / 4` ), and how much of each pixel it hides. The caller lets the buffer go. */
-	picture( look: MoonLook, view: View | { round: true; size: readonly [ number, number ] }, spp = 16 ): GpuBuffer {
+	/** What a shader needs to see it (ball.wgsl) in a picture, or in the upper half of the whole round of the sky ( `wide` by `wide / 4` ), with `spp` looks at each pixel of its face. `to`: where its numbers go, SEEN bytes. */
+	seen( look: MoonLook, view: View | { round: true; size: readonly [ number, number ] }, to: GpuBuffer, spp = 16 ): Bindings {
 
 		const { kit, face } = this;
 		if ( ! face ) throw new Error( 'moon: not grown yet' );
@@ -82,19 +84,27 @@ export class Moon {
 		const round = 'round' in view, [ w, h ] = view.size, pixels = round ? w * wide / 360 : w * Math.tan( half ) / Math.hypot( ...view.right );
 		const level = Math.max( Math.min( Math.floor( Math.log2( this.size / ( 2 * pixels ) ) ), Math.log2( this.size / 128 ) ), 0 );
 		const [ a, t ] = phase.map( ( v ) => v * RAD ), x = - Math.sin( a ) * Math.cos( t ), y = Math.sin( a ) * Math.sin( t ), c = Math.cos( roll * RAD ), s = Math.sin( roll * RAD );
-		const numbers = new Float32Array( 36 ), out = kit.buffer( 'moon, picture', w * h * 16 );
+		const numbers = new Float32Array( SEEN / 4 );
 		numbers.set( [ ...( round ? [ 0, 0, 0 ] : view.right ), level, ...( round ? [ 0, 0, 0 ] : view.up ), 0, ...( round ? [ 0, 0, 0 ] : view.ahead ), 0, ...way, Math.sin( half ), ...top, bright, 0, 0, 0, round ? 1 : 0, ...glow, x * c - y * s, x * s + y * c, Math.cos( a ), relief, ...dark, even ] );
 		new Uint32Array( numbers.buffer ).set( [ w, round ? h * 2 : h, spp ], 20 );
-		const S = kit.uniform( 'moon, look', numbers );
-		kit.computing( 'moon, look', ( pass ) => kit.compute( 'moon, look', shader( 'moon.wgsl' ), 'look' ).run( pass, { S, face, smooth_: this.smooth, out_: out }, Math.ceil( w / 8 ), Math.ceil( h / 8 ) ) );
-		return out;
+		kit.device.queue.writeBuffer( to, 0, numbers );
+		return { S: to, face, still: this.smooth };
 
 	}
 
 	/** The moon as the lamp of a night: its light by band, and the parts of its face, each with its share. */
 	async lamp( look: MoonLook, air: Air ): Promise<SkyLamp> {
 
-		const { way, wide, bright, lamp } = look, half = wide / 2 * RAD, over = side( way ), up = cross( over, way ), of = await this.sharesOf( { ...BALL, ...look } );
+		await this.sharesOf( { ...BALL, ...look } );
+		return this.lampNow( look, air );
+
+	}
+
+	/** The same at once, by the shares that were last found. */
+	lampNow( look: MoonLook, air: Air ): SkyLamp {
+
+		const { way, wide, bright, lamp } = look, half = wide / 2 * RAD, over = side( way ), up = cross( over, way ), of = this.shares?.of;
+		if ( ! of ) throw new Error( 'moon: its face was not looked at yet' );
 		const lost = ( w: number ) => 1.24062e-3 * ( w * 1e-3 ) ** - 4 * 8 + air.haze * air.low * ( w / 550 ) ** - air.slope, slant = 1 / Math.max( way[ 2 ], 0.12 );
 		return {
 			way, far: FAR_SIDE, light: WAVES.map( ( w ) => along( SENDS, w ) * Math.exp( COLD * slant * ( lost( w ) - lost( 550 ) ) ) * 0.5 * bright * lamp * Math.sin( half ) ** 2 ),
@@ -114,13 +124,14 @@ export class Moon {
 		if ( this.shares?.key !== key ) {
 
 			// its face alone, looked at straight
-			const out = this.picture( { roll, phase, relief, dark, way: [ 0, 1, 0 ], wide: 2 * Math.asin( tiny ) / RAD, bright: 1, lamp: 1, even: 0, glow: [ 0, 1, 0, 1 ] }, { eye: [ 0, 0, 0 ], ahead: [ 0, 1, 0 ], right: [ tiny * ROOM, 0, 0 ], up: [ 0, 0, tiny * ROOM ], size: [ n, n ] }, 1 );
-			const seen = new Float32Array( await this.kit.read( out ) ), sums = SPOTS.map( () => 0 );
-			out.destroy();
+			const S = this.kit.buffer( 'moon, look', SEEN, BUFFER.UNIFORM | BUFFER.COPY_DST ), out = this.kit.buffer( 'moon, picture', n * n * 16 ), seen = this.seen( { roll, phase, relief, dark, way: [ 0, 1, 0 ], wide: 2 * Math.asin( tiny ) / RAD, bright: 1, lamp: 1, even: 0, glow: [ 0, 1, 0, 1 ] }, { eye: [ 0, 0, 0 ], ahead: [ 0, 1, 0 ], right: [ tiny * ROOM, 0, 0 ], up: [ 0, 0, tiny * ROOM ], size: [ n, n ] }, S, 1 );
+			this.kit.computing( 'moon, look', ( pass ) => this.kit.compute( 'moon, look', shader( 'moon.wgsl' ), 'look' ).run( pass, { ...seen, out_: out }, n / 8, n / 8 ) );
+			const light = new Float32Array( await this.kit.read( out ) ), sums = SPOTS.map( () => 0 );
+			for ( const one of [ out, S ] ) one.destroy();
 			for ( let j = 0; j < n; j ++ ) for ( let i = 0; i < n; i ++ ) {
 
 				const x = ( i + 0.5 ) / ( n / 2 ) - 1, y = 1 - ( j + 0.5 ) / ( n / 2 ), far = SPOTS.map( ( [ u, v ] ) => ( x - u ) ** 2 + ( y - v ) ** 2 );
-				sums[ far.indexOf( Math.min( ...far ) ) ] += seen[ 4 * ( j * n + i ) + 1 ];
+				sums[ far.indexOf( Math.min( ...far ) ) ] += light[ 4 * ( j * n + i ) + 1 ];
 
 			}
 			const all = sums.reduce( ( p, q ) => p + q, 0 );

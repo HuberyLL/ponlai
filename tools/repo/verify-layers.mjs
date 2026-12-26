@@ -135,6 +135,7 @@ const PAGE_NEEDS = {
 	'packages/render/FetchAsset.ts': { need: 'the assets\' fetch', names: [ 'fetch' ] },
 	'packages/render/clouds/ReadBook.ts': { need: 'the worker that brings the grown clouds', names: [ 'Worker' ] },
 	'packages/render/clouds/bookWorker.ts': { need: 'the parts of the grown clouds\' files', names: [ 'fetch' ] },
+	'packages/render/heavens/Slicer.ts': { need: 'the sky\'s worker', names: [ 'Worker' ] },
 	'packages/render/vegetation/LeafTexture.ts': { need: 'the textures\' canvas', names: [ 'document' ] },
 	'packages/render/Settings.ts': { need: 'the settings\' parser', names: [ 'URLSearchParams' ] },
 	'packages/render/assemble/BrowserHost.ts': { need: 'a running scene\'s host in a browser page', names: [ 'window', 'document', 'navigator' ] },

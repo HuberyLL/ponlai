@@ -5,21 +5,21 @@
 // called (glow.wgsl); `look` makes a picture of them (look.wgsl). A stroke of lightning is a light of its
 // own beside that (`strike`), so that it may flicker while nothing else is worked out anew. All light is
 // in the units that the clear sky was given.
-import { TEXTURE, type Bindings, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuSampler, type GpuTexture, type Kit } from '../detail/Gpu.ts';
 import type { Book } from './Book.ts';
 import type { PageKey } from './BookIndex.ts';
 import type { ClearSky } from './ClearSky.ts';
-import { KINDS, TURNS, turningTables } from './Drops.ts';
 import { ACROSS, BLOCK, FIRST, HIGH, MORE, NETS, RAINS, STRETCHES, blocksOf, looksOf, netsRound, type Above, type Net, type Round, type Span, type View } from './Lists.ts';
 import type { Up } from './Roster.ts';
 import { shader } from './shaders.ts';
+import { eddiesOf, turnsOf, type Turns } from './Tables.ts';
 
 type V2 = readonly [ number, number ];
 export type V3 = readonly [ number, number, number ];
 /** A moment of a life in the book, whatever its size. */
 export type Moment = Omit<PageKey, 'size'>;
 /** A cloud set down in the sky. Angles are radians. */
-export interface Cloud extends Omit<Up, 'life' | 'page' | 'rise' | 'loose'> {
+export interface Cloud extends Omit<Up, 'life' | 'page' | 'rise' | 'loose' | 'who'> {
 	page: Moment;
 	/** the moment after, which tells where it gains and where it gives way */
 	next: Moment | null;
@@ -37,6 +37,8 @@ export interface Sheet {
 	page: Moment;
 	turn: number; shift: V2; base: number; wide: number; tall: number; sharp: number; swing: number; patch: number; piece: number; rough: number; eddy: number; seed: number; long: number;
 	torn: number; crisp: number; ebb: number; rim: number; steep: number; faint: number; fine: number; foot: number; front: V2;
+	/** which air it goes with: 0 the one that carries the clouds, 1 the rows', 2 the ice's */
+	air?: 0 | 1 | 2;
 	/** m that its damp has gone along it, and that its eddies have risen, by themselves */
 	slip?: V2; rise?: number;
 	/** g/m3 more than the page has, at sixteen times */
@@ -58,7 +60,6 @@ export interface CloudLight {
 	ground: V3;
 	/** 1/m for a gram of cloud in a cubic metre */
 	thick?: number;
-	flash?: Flash;
 	/** under a closed sky the light in the clear air is followed as well, up to so many metres; `share`, from 0 to 1: how closed it is */
 	under?: { high: number; share: number };
 	/** how much of the light comes from all round and not from the lamp, as in the dusk: then it is even over a stretch of cloud, and grains share what they know */
@@ -67,7 +68,7 @@ export interface CloudLight {
 
 /** A shower as wide as this, m, falls everywhere. */
 const BROAD = 9000;
-const WORDS = { cloud: 24, sheet: 46, shower: 10, light: 120, look: 24, net: 8 };
+const WORDS = { cloud: 24, sheet: 46, shower: 10, light: 124, look: 24, net: 8 };
 const CELLS = ACROSS * ACROSS * HIGH * NETS, GRAINS = [ ACROSS / 2, ACROSS / 2, HIGH / 2 * NETS ];
 const BLOCKS = ( ACROSS / BLOCK ) ** 2 * ( HIGH / BLOCK ) * NETS;
 /** A cell of a page as a share of the distance, below which finer ones show nothing more. */
@@ -87,8 +88,64 @@ const SPARE = 0.15;
 /** A part of a list of blocks may begin at every so many: a binding begins at a multiple of 256 bytes. */
 const ALIGNED = 16;
 
+/** How the open sky is counted: so many rows of parts; and m, how far the near round goes and the ring beyond it. */
+const ROWS = ACROSS / 16, OPEN = [ 9000, 35000 ];
+
 /** Light found inside the clouds, for every grain of the nets, and what has been told of it so far: from how many paths, in how many passes. */
 interface Glow { texture: GpuTexture; sum: GpuBuffer; was: GpuBuffer | null; known: number; passes: number }
+
+/** How open the sky is: what comes down through the clouds of a light that stands overhead, 1 under a clear sky (open.wgsl). It is counted row by row: all at once, or a row in every frame. */
+export class Openness {
+
+	private readonly parts: GpuBuffer;
+	private readonly numbers: GpuBuffer;
+	private row = 0;
+
+	constructor( private readonly kit: Kit, private readonly constants: Record<string, number> = {} ) {
+
+		this.parts = kit.buffer( 'clouds, open', ROWS * ROWS * 16 );
+		this.numbers = kit.buffer( 'clouds, open', 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
+
+	}
+
+	/** Counts so many rows anew, on from the last ones. */
+	count( pass: ComputePass, cells: Bindings, rows = ROWS, thick = 0.1 ): void {
+
+		const { kit, parts, numbers: R } = this, numbers = new ArrayBuffer( 16 );
+		new Float32Array( numbers ).set( [ ...OPEN, thick ] );
+		new Uint32Array( numbers )[ 3 ] = this.row;
+		kit.device.queue.writeBuffer( R, 0, numbers );
+		kit.compute( 'clouds, open', shader( 'open.wgsl' ), 'open_sky', this.constants ).run( pass, { ...cells, R, parts }, ROWS, rows );
+		this.row = ( this.row + rows ) % ROWS;
+
+	}
+
+	async told(): Promise<number> {
+
+		const p = new Float32Array( await this.kit.read( this.parts ) ), [ near, n, far, m ] = [ 0, 1, 2, 3 ].map( ( c ) => p.reduce( ( s, v, i ) => i % 4 === c ? s + v : s, 0 ) );
+		return Math.max( near / Math.max( n, 1 ), 0.5 * far / Math.max( m, 1 ) );
+
+	}
+
+	destroy(): void {
+
+		[ this.parts, this.numbers ].forEach( ( one ) => one.destroy() );
+
+	}
+
+}
+
+/** One picture with so `much` of another's light added. The caller lets it go. */
+export function added( kit: Kit, one: GpuTexture, other: GpuTexture, much: number ): GpuTexture {
+
+	const { width, height } = one, numbers = new Uint32Array( [ width, height, 0, 0 ] ), out = kit.texture( 'clouds, added', 'rgba16float', [ width, height ], TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC );
+	new Float32Array( numbers.buffer )[ 2 ] = much;
+	const D = kit.uniform( 'clouds, add', numbers );
+	kit.computing( 'clouds, add', ( pass ) => kit.compute( 'clouds, add', shader( 'develop.wgsl' ), 'add' ).run( pass, { D, one, other, light_out: out }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+	D.destroy();
+	return out;
+
+}
 
 export class Clouds {
 
@@ -114,7 +171,7 @@ export class Clouds {
 	/** what the last stroke of lightning lights, and where that light has no other beside it */
 	private struck: Glow | null = null;
 	private readonly unlit: Bindings;
-	private bend: { key: string; texture: GpuTexture; wide: number; mean: number } | null = null;
+	private bend: ( Turns & { key: string } ) | null = null;
 	private above: Above = { spans: [], layers: [], rain: - 1, showers: 0 };
 	private shapes: Bindings = {};
 	private nets: readonly Net[] = [];
@@ -138,7 +195,7 @@ export class Clouds {
 		this.peak = kit.buffer( 'clouds, thickest', BLOCKS * 4 );
 		this.smooth = kit.sampler( 'clouds', true, 'repeat' );
 		this.around = kit.sampler( 'clouds, around', true, 'repeat', 'repeat' );
-		this.eddies = this.stir();
+		this.eddies = eddiesOf( kit );
 
 	}
 
@@ -207,7 +264,7 @@ export class Clouds {
 		} );
 		this.above = { spans, layers, rain: Math.max( - 1, ...broad.map( top ) ), showers: broad.length };
 		this.let();
-		this.shapes = { ...book.bindings, eddies: this.eddies, around: this.around, clouds: this.kept( kit.filled( 'clouds, up', c ) ), sheets: this.kept( kit.filled( 'clouds, sheets', s ) ), showers: this.kept( kit.filled( 'clouds, showers', r ) ) };
+		this.shapes = { ...book.bindings, eddies: this.eddies, around: this.around, wraps: this.around, clouds: this.kept( kit.filled( 'clouds, up', c ) ), sheets: this.kept( kit.filled( 'clouds, sheets', s ) ), showers: this.kept( kit.filled( 'clouds, showers', r ) ) };
 		this.todo = null;
 
 	}
@@ -226,13 +283,11 @@ export class Clouds {
 	 */
 	async light( lit: CloudLight, round: V2 = [ 0, 0 ], { moved = [ 0, 0 ], keep = 0, gain = 1 }: { moved?: V2; keep?: number; gain?: number } = {} ): Promise<void> {
 
-		const { kit, cells, ways, peak, grams, shade, smooth } = this, half = lit.half ?? 0, key = half.toFixed( 4 );
+		const { kit, cells, ways, peak, grams, shade, smooth, around: wraps } = this, half = lit.half ?? 0, key = half.toFixed( 4 );
 		if ( this.bend?.key !== key ) {
 
 			this.bend?.texture.destroy();
-			const { table, wide, mean } = turningTables( 18, half ), texture = kit.texture( 'clouds, how they turn light', 'rg32float', [ TURNS, KINDS ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
-			kit.device.queue.writeTexture( { texture }, table, { bytesPerRow: TURNS * 8 }, [ TURNS, KINDS ] );
-			this.bend = { key, texture, wide, mean };
+			this.bend = { key, ...turnsOf( kit, half ) };
 
 		}
 		this.lit = lit;
@@ -256,19 +311,20 @@ export class Clouds {
 		kit.computing( 'clouds, thickest', ( pass ) => step( 'peaks' ).run( pass, { grams, peak_out: peak }, ACROSS / BLOCK / 4, ACROSS / BLOCK / 4, HIGH / BLOCK * NETS / 4 ) );
 		const all = GRAINS.map( ( n ) => n / 4 ) as [ number, number, number ], far = shader( 'apart.wgsl' );
 		for ( const [ entry, along, before, after ] of [ [ 'full', 0, ways, cells ], [ 'along', 0, cells, ways ], [ 'along', 1, ways, cells ], [ 'apart', 2, cells, ways ] ] as const ) kit.computing( 'clouds, how far apart', ( pass ) => kit.compute( 'clouds, how far apart', far, entry, { ALONG: along } ).run( pass, { N, grams, smooth_: smooth, before, after, apart_out: this.apart }, ...all ) );
-		await this.inTurns( HIGH * NETS / 4, 2, ( at, many ) => kit.computing( 'clouds, hidden', ( pass ) => step( 'hidden' ).run( pass, { N, V: this.numbers( 0, 0, { from: at * 4 } ), smooth_: smooth, grams, peak, cast_out: cells }, ACROSS / 2 / 4, ACROSS / 8, many ) ) );
+		await this.inTurns( HIGH * NETS / 4, 2, ( at, many ) => kit.computing( 'clouds, hidden', ( pass ) => step( 'hidden' ).run( pass, { N, V: this.numbers( 0, 0, { from: at * 4 } ), wraps, grams, peak, cast_out: cells }, ACROSS / 2 / 4, ACROSS / 8, many ) ) );
 		laid( shade );
 
 	}
 
 	/**
 	 * Follows more paths from every grain of cloud, `each` at a time, and tells what is known by then. In thick cloud light is turned
-	 * hundreds of times before it finds out, so only the first few paths go all the way; the others end in what those found.
+	 * hundreds of times before it finds out, so only the first few paths go all the way; the others end in what those found. `out`: all of
+	 * them go on till they find out, or till they were turned so often.
 	 */
-	async follow( times: number, each = 8 ): Promise<void> {
+	async follow( times: number, each = 8, out = 0 ): Promise<void> {
 
 		if ( ! this.todo ) throw new Error( 'clouds: nothing lit yet' );
-		await this.followed( this.own, this.todo, times, each );
+		await this.followed( this.own, this.todo, times, each, undefined, out );
 
 	}
 
@@ -292,17 +348,17 @@ export class Clouds {
 
 	}
 
-	private async followed( glow: Glow, { buffer, blocks }: { buffer: GpuBuffer; blocks: number }, times: number, each: number, flash?: Flash ): Promise<void> {
+	private async followed( glow: Glow, { buffer, blocks }: { buffer: GpuBuffer; blocks: number }, times: number, each: number, flash?: Flash, out = 0 ): Promise<void> {
 
-		const { kit, clear, smooth, grams, shade, peak, dark, net: N, bend } = this;
+		const { kit, clear, smooth, around: wraps, grams, shade, peak, dark, net: N, bend } = this;
 		if ( ! N || ! bend ) throw new Error( 'clouds: nothing lit yet' );
 		const step = kit.compute( 'clouds, follow', shader( 'glow.wgsl' ), 'follow', flash ? { ALONE: 1 } : {} );
 		for ( let n = 0; n < times; n ++ ) {
 
-			const V = this.numbers( glow.passes ++, each, { ends: glow.known > 0, known: glow.known, flash } );
+			const V = this.numbers( glow.passes ++, each, { ends: glow.known > 0 && out === 0, known: glow.known, flash, out } );
 			glow.known += each;
-			await this.inTurns( blocks, 512, ( at, many ) => kit.computing( 'clouds, follow', ( pass ) => step.run( pass, { N, V, L: clear.lamps, bend: bend.texture, shade, world: clear.world, aglow: this.aglow ?? dark, smooth_: smooth, todo: { buffer, offset: at * 16, size: many * 16 }, grams, glow: glow.texture, air_light: clear.light, air_left: clear.left, peak, sum: glow.sum }, many ) ), ALIGNED );
-			this.settle( glow );
+			await this.inTurns( blocks, 512, ( at, many ) => kit.computing( 'clouds, follow', ( pass ) => step.run( pass, { N, V, L: clear.lamps, bend: bend.texture, shade, world: clear.world, aglow: this.aglow ?? dark, smooth_: smooth, wraps, todo: { buffer, offset: at * 16, size: many * 16 }, grams, glow: glow.texture, air_light: clear.light, air_left: clear.left, peak, sum: glow.sum }, many ) ), ALIGNED );
+			this.settle( glow, out > 0 ? { SPECK: 1e9 } : {} );
 
 		}
 
@@ -338,12 +394,12 @@ export class Clouds {
 	}
 
 	/** Makes the light inside the clouds of what all paths found. */
-	private settle( glow: Glow ): void {
+	private settle( glow: Glow, constants: Record<string, number> = {} ): void {
 
 		// ( a stroke burns for too short a time to follow many paths, and its light is that of a lamp )
-		const { kit, net: N, shade, smooth } = this, { sum, texture, known } = glow, { under, even = 0 } = this.lit!;
+		const { kit, net: N, shade, around: wraps } = this, { sum, texture, known } = glow, { under, even = 0 } = this.lit!;
 		const H = this.kept( kit.uniform( 'clouds, sharing', new Float32Array( glow === this.struck ? [ 1, 0, 0, 0 ] : [ this.soft, under?.share ?? 0, even, 0 ] ) ) );
-		kit.computing( 'clouds, settle', ( pass ) => kit.compute( 'clouds, settle', shader( 'glow.wgsl' ), 'settle' ).run( pass, { N: N!, V: this.numbers( 0, 0, { known } ), H, shade, smooth_: smooth, sum, glow_out: texture }, GRAINS[ 0 ] / 4, GRAINS[ 1 ] / 4, GRAINS[ 2 ] / 4 ) );
+		kit.computing( 'clouds, settle', ( pass ) => kit.compute( 'clouds, settle', shader( 'glow.wgsl' ), 'settle', constants ).run( pass, { N: N!, V: this.numbers( 0, 0, { known } ), H, shade, wraps, sum, glow_out: texture }, GRAINS[ 0 ] / 4, GRAINS[ 1 ] / 4, GRAINS[ 2 ] / 4 ) );
 
 	}
 
@@ -353,37 +409,33 @@ export class Clouds {
 	 */
 	async open(): Promise<number> {
 
-		const { kit, grams, net } = this, side = ACROSS / 16, parts = kit.buffer( 'clouds, open', side * side * 16 ), R = kit.uniform( 'clouds, open', Float32Array.of( 9000, 35000, this.lit?.thick ?? 0.1, 0 ) );
-		if ( ! net ) throw new Error( 'clouds: nothing lit yet' );
-		kit.computing( 'clouds, open', ( pass ) => kit.compute( 'clouds, open', shader( 'open.wgsl' ), 'open_sky' ).run( pass, { N: net, grams, R, parts }, side, side ) );
-		const p = new Float32Array( await kit.read( parts ) ), [ near, n, far, m ] = [ 0, 1, 2, 3 ].map( ( c ) => p.reduce( ( s, v, i ) => i % 4 === c ? s + v : s, 0 ) );
-		[ parts, R ].forEach( ( b ) => b.destroy() );
-		return Math.max( near / Math.max( n, 1 ), 0.5 * far / Math.max( m, 1 ) );
+		if ( ! this.net ) throw new Error( 'clouds: nothing lit yet' );
+		const one = new Openness( this.kit );
+		this.kit.computing( 'clouds, open', ( pass ) => one.count( pass, this.cloud, ROWS, this.lit?.thick ) );
+		const open = await one.told();
+		one.destroy();
+		return open;
 
 	}
 
 	/** What a shader needs to ask what of the lamp comes through to a place (lamp.wgsl), and where rain falls. */
 	get lamp(): Bindings {
 
-		return { showers: this.shapes.showers, N: this.net!, V: this.numbers( 0, 1 ), L: this.clear.lamps, bend: this.bend!.texture, shade: this.shade, glow: this.own.texture, air_light: this.clear.light, air_left: this.clear.left, world: this.clear.world, aglow: this.aglow ?? this.dark, smooth_: this.smooth };
+		return { showers: this.shapes.showers, N: this.net!, V: this.numbers( 0, 1 ), L: this.clear.lamps, bend: this.bend!.texture, shade: this.shade, glow: this.own.texture, air_light: this.clear.light, air_left: this.clear.left, world: this.clear.world, aglow: this.aglow ?? this.dark, smooth_: this.smooth, wraps: this.around };
 
 	}
 
 	/** The cells of the nets, for whatever looks through them by itself (nets.wgsl). */
 	get cloud(): Bindings {
 
-		return { N: this.net!, grams: this.grams, smooth_: this.smooth };
+		return { N: this.net!, grams: this.grams, wraps: this.around };
 
 	}
 
 	/** One picture with so `much` of another's light added. The caller lets it go. */
 	add( one: GpuTexture, other: GpuTexture, much: number ): GpuTexture {
 
-		const { kit } = this, { width, height } = one, D = this.kept( kit.uniform( 'clouds, add', new Float32Array( 4 ) ) ), numbers = new Uint32Array( [ width, height, 0, 0 ] ), out = kit.texture( 'clouds, added', 'rgba16float', [ width, height ], TEXTURE.SAMPLED | TEXTURE.STORAGE | TEXTURE.COPY_SRC );
-		new Float32Array( numbers.buffer )[ 2 ] = much;
-		kit.device.queue.writeBuffer( D, 0, numbers );
-		kit.computing( 'clouds, add', ( pass ) => kit.compute( 'clouds, add', shader( 'develop.wgsl' ), 'add' ).run( pass, { D, one, other, light_out: out }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
-		return out;
+		return added( this.kit, one, other, much );
 
 	}
 
@@ -398,9 +450,9 @@ export class Clouds {
 
 	/**
 	 * A picture: for every texel its light and what is left of what stands behind; then how far the clouds are times what they hide, what they hide, 0, and how often it was looked at.
-	 * `struck`: only the light of the last stroke of lightning, as if it burned at full strength.
+	 * `struck`: only the light of the last stroke of lightning, as if it burned at full strength. `from`: other looks than those from another number on.
 	 */
-	async look( view: View | Round, times: number, { fine = 1, air = this.clear as Pick<ClearSky, 'light' | 'left'>, struck = false } = {} ): Promise<GpuBuffer> {
+	async look( view: View | Round, times: number, { fine = 1, air = this.clear as Pick<ClearSky, 'light' | 'left'>, struck = false, from = 0 } = {} ): Promise<GpuBuffer> {
 
 		const { kit, shapes, smooth, shade, clear, bend, net } = this, glow = ( struck ? this.struck ?? this.own : this.own ).texture, [ wide, high ] = view.size, { list, across } = looksOf( view, this.above );
 		if ( ! net || ! bend ) throw new Error( 'clouds: nothing lit yet' );
@@ -413,7 +465,7 @@ export class Clouds {
 
 				const part = i % parts, K = new Float32Array( WORDS.look ), u = new Uint32Array( K.buffer );
 				K.set( 'round' in view ? [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 ] : [ ...view.right, 0, ...view.up, 0, ...view.ahead, 0 ] );
-				u.set( [ wide, high, part % columns * PART, Math.floor( part / columns ) * PART, across, 1, Math.floor( i / parts ) ], 12 );
+				u.set( [ wide, high, part % columns * PART, Math.floor( part / columns ) * PART, across, 1, from + Math.floor( i / parts ) ], 12 );
 				K[ 19 ] = fine;
 				u[ 20 ] = STRETCHES;
 				K.set( [ FIRST, MORE, 0 ], 21 );
@@ -436,30 +488,15 @@ export class Clouds {
 
 	}
 
-	/** The block of eddies that folds the clouds, with its coarser copies. */
-	private stir( side = 128 ): GpuTexture {
-
-		const { kit } = this, code = shader( 'noise.wgsl' ), levels = Math.log2( side ) - 1;
-		const texture = kit.device.createTexture( { label: 'clouds, eddies', size: [ side, side, side ], dimension: '3d', format: 'rgba16float', mipLevelCount: levels, usage: TEXTURE.SAMPLED | TEXTURE.STORAGE } );
-		const level = ( k: number ) => ( { texture, view: texture.createView( { baseMipLevel: k, mipLevelCount: 1 } ) } );
-		for ( let k = 0; k < levels; k ++ ) {
-
-			const n = side >> k, groups = Math.ceil( n / 4 ), B = kit.uniform( 'clouds, eddies', Uint32Array.of( n, 7, 0, k ) );
-			kit.computing( 'clouds, eddies', ( pass ) => k === 0 ? kit.compute( 'clouds, eddies', code, 'make' ).run( pass, { B, block_out: level( 0 ) }, groups, groups, groups ) : kit.compute( 'clouds, eddies halved', code, 'halve' ).run( pass, { B, block_out: level( k ), block_in: level( k - 1 ) }, groups, groups, groups ) );
-
-		}
-		return texture;
-
-	}
-
 	/** The numbers of lamp.wgsl. */
-	private numbers( pass: number, each: number, { from = 0, ends = false, known = 0, flash = this.lit!.flash }: { from?: number; ends?: boolean; known?: number; flash?: Flash } = {} ): GpuBuffer {
+	private numbers( pass: number, each: number, { from = 0, ends = false, known = 0, flash, out = 0 }: { from?: number; ends?: boolean; known?: number; flash?: Flash; out?: number } = {} ): GpuBuffer {
 
 		const { way, half = 0, eye, ground, thick = 0.1, under } = this.lit!, { wide, mean } = this.bend!, f = new Float32Array( WORDS.light ), u = new Uint32Array( f.buffer );
 		f.set( [ ...way, half, ...eye, ends ? 1 : 0, ...ground, known, thick, wide, 1 - mean ] );
-		u.set( [ ends ? TURNS_IN : flash ? TURNS_STRUCK : TURNS_OUT, pass, each, flash ? flash.bolt.length - 1 : 0, from ], 15 );
+		u.set( [ ends ? TURNS_IN : flash ? TURNS_STRUCK : out || TURNS_OUT, pass, each, flash ? flash.bolt.length - 1 : 0, from ], 15 );
 		if ( flash ) f.set( [ ...flash.light, 0, ...flash.bolt.flat() ], 20 );
 		f[ 23 ] = under?.share ?? 0;
+		f[ 120 ] = 1;
 		return this.kept( this.kit.uniform( 'clouds, light', f ) );
 
 	}

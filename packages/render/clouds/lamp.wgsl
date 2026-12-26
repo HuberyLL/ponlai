@@ -16,6 +16,7 @@ struct Lit {
 	from_: u32,			// the first layer of cells to do
 	flash: vec4f,		// its light; w: how closed the sky is, 0 to 1: under a closed one the light in the clear air is followed too
 	bolt: array<vec4f, 24>,	// the ends of its pieces, each as long as the next; w: how strongly the piece after it shines
+	glows: f32,			// how much light a 1 stands for in what is known inside the clouds; 0: what the lamp and the sky give at the time
 };
 struct Lamps { lit: array<vec4f, 16>, on: vec4f };	// the lamp's light at heights from the sea up to HIGHEST; the light of the sky on level ground
 
@@ -90,17 +91,20 @@ fn deep_at( w: vec3f ) -> f32 {
 
 	let k = net_of( vec3f( w.xy, max( w.z, 0.0 ) ) );
 	if ( k == NETS ) { return 0.0; }
-	return V.thick * in_net( shade, smooth_, k, w ).x;
+	return V.thick * in_net( shade, k, w ).x;
 
 }
+
+// How much light a 1 stands for in what is known inside the clouds.
+fn glowing() -> f32 { return select( dot( 0.8 * L.lit[ 5 ].xyz + L.on.xyz, vec3f( 0.1 ) ) + 1e-12, V.glows, V.glows > 0.0 ); }
 
 // The light inside the clouds; w: 1 where it is known.
 fn glow_at( w: vec3f ) -> vec4f {
 
 	for ( var k = net_of( w ); k < NETS; k ++ ) {
 
-		let v = in_net( glow, smooth_, k, w );
-		if ( v.w > 1e-5 ) { return vec4f( v.xyz / v.w, 1.0 ); }
+		let v = in_net( glow, k, w );
+		if ( v.w > 1e-5 ) { return vec4f( glowing() * v.xyz / v.w, 1.0 ); }
 
 	}
 	return vec4f( 0.0 );
@@ -113,6 +117,21 @@ fn through_clouds( w: vec3f, spread: f32 ) -> f32 {
 
 	let tau = deep_at( w );
 	return mix( exp( - tau * V.wide ), 1.0 / ( 1.0 + 0.092 * tau * max( V.sun.z, 0.02 ) ), spread );
+
+}
+
+// About how much it is where none is known: what comes down on a flat cloud goes through it as heat goes through a wall that loses a little
+// of it on the way, and is the less the nearer to the wall's far side. How thick that wall is past the place: what hides the lamp from the
+// sea, where its light would meet that.
+const LOSES = 0.082;	// by the 1 / 800 of its light that a drop keeps ( glow.wgsl )
+fn glow_guessed( w: vec3f ) -> vec3f {
+
+	let up = 0.092 * max( V.sun.z, 0.02 );
+	let over = up * deep_at( w );
+	let under = max( up * deep_at( vec3f( w.xy - V.sun.xy * ( max( w.z, 0.0 ) / max( V.sun.z, 0.2 ) ), 5.0 ) ) - over, 0.0 );
+	let a = LOSES * min( 0.5 + under, 500.0 );
+	let b = LOSES * min( 1.0 + over + under, 500.0 );
+	return ( L.on.xyz + L.lit[ 0 ].xyz * max( V.sun.z, 0.0 ) ) / PI * exp( a - b ) * ( 1.0 - exp( - 2.0 * a ) ) / ( 1.0 - exp( - 2.0 * b ) );
 
 }
 

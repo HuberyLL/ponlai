@@ -57,7 +57,7 @@ struct Sheet {
 	front: vec2f,		// s/m: weather comes over the sea with the wind; so many seconds from now a place far off is like here
 	slip: vec2f,		// m that its damp has gone along it by itself: so it opens and closes in new places
 	rise: f32,			// m that its eddies have risen by now
-	pad: f32,
+	even: f32,			// 1 if it is as damp everywhere as the first number after this says: then nobody needs to work that out
 	soon: array<f32, 16>,	// g/m3 more than the page has, at times SOON seconds apart, the third of them now
 };
 
@@ -116,6 +116,7 @@ fn frayed( q: vec3f, side: f32, cell: f32 ) -> f32 {
 fn rim_of( v: f32 ) -> f32 { let q = max( v, 0.0 ) / 0.3; return 1.0 / ( 1.0 + q * q ); }
 
 const FAR = - 3.0;				// g/m3 where there is no page
+override BARE_TOO: bool = true;	// whether it matters how far a place without any cloud is from having some: not to one who only asks how much there is
 const GAINS = vec2f( - 0.05, 0.1 );	// g/m3 more at the next moment: from an edge that gives way, as one that only stands still does, to a firm one
 const THIN = 2.0;					// how far in an edge that gives way is thin, in g/m3 for each of torn
 const ICE = vec2f( 6500.0, 9500.0 );	// m: from drops to ice
@@ -202,19 +203,27 @@ fn patched( q: vec2f, salt: u32, fine: f32 ) -> f32 {
 
 }
 
-fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
+// How much cloud a sheet has at a place, below zero how far from having any, before anything is done to its edge.
+fn layer( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 
 	let p = pages[ s.page ];
 	var q = vec3f( w.xy - s.shift, ( w.z - s.base ) / s.tall );
 	if ( q.z < p.lo.z - 80.0 || q.z > p.lo.z + p.tall * f32( p.n.z ) + 80.0 ) { return FAR; }
 	q = vec3f( ( s.turn.x * q.x + s.turn.y * q.y ) / s.wide, ( s.turn.x * q.y - s.turn.y * q.x ) / s.wide, q.z );
-	let stray = astray( s, w.xy );
-	let out_ = smoothstep( 0.5, 1.5, length( w.xy ) / max( s.rim * exp( STRAY.y * stray ), 1.0 ) );
-	let level = wet_at( s, w.xy, stray ) - s.ebb * out_ + s.swing * ( 2.0 * patched( vec2f( ( q.x - s.slip.x ) / s.long_, q.y - s.slip.y ) * s.wide / s.patch_, u32( s.seed ), s.fine ) - 1.0 );
+	var level = s.soon[ 0 ];
+	if ( s.even <= 0.0 ) {
+
+		let stray = astray( s, w.xy );
+		let out_ = smoothstep( 0.5, 1.5, length( w.xy ) / max( s.rim * exp( STRAY.y * stray ), 1.0 ) );
+		level = wet_at( s, w.xy, stray ) - s.ebb * out_ + s.swing * ( 2.0 * patched( vec2f( ( q.x - s.slip.x ) / s.long_, q.y - s.slip.y ) * s.wide / s.patch_, u32( s.seed ), s.fine ) - 1.0 );
+
+	}
 
 	// From cloudy to clear in a narrower band, about the place where the cloud ends: how much of the sky it covers stays, and it is
 	// thick up to its edge, as a dark layer is, in place of thinning out like a lens.
 	let damp = max( ( level + ENDS ) * s.sharp - ENDS, - 2.5 );
+
+	if ( ! BARE_TOO && s.torn <= 0.0 && p.most + min( damp, 0.4 ) <= 0.0 ) { return FAR; }
 
 	let still = q;
 	if ( s.rough > 0.0 ) { q += swirl( q - vec3f( 0.0, 0.0, s.rise ), s.eddy, cell ).xyz * s.rough; }
@@ -245,8 +254,13 @@ fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
 	// where a layer is near its end, stirred air leaves rags of it and holes
 	if ( s.torn > 0.0 && v > - 2.0 * s.torn - 0.5 ) { v += s.torn * rim_of( v ) * frayed( still - vec3f( 0.0, 0.0, s.rise ), 4.0 * s.eddy, cell ); }
 	// rising air gives cloud from much the same height on everywhere, so the underside is level, but for what eddies carry through it
-	v = min( v, ( s.base + q.z * s.tall - s.foot ) * RISES );
-	v = rimmed( v, s.crisp, s.steep );
+	return min( v, ( s.base + q.z * s.tall - s.foot ) * RISES );
+
+}
+
+fn laid( s: Sheet, w: vec3f, cell: f32 ) -> f32 {
+
+	let v = rimmed( layer( s, w, cell ), s.crisp, s.steep );
 	return select( v, v * s.faint, v > 0.0 );
 
 }
