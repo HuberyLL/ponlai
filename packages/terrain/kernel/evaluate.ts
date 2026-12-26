@@ -8,7 +8,7 @@
 // Which processes and which kinds of rock there are is told from outside; nothing here knows any of them.
 import type { Act, Area, Chart, Ground, Heap, Kind, Level, Makers, Process, Recipe, Rock, Setting } from './types.ts';
 import { cellX, cellZ, newChart } from './chart.ts';
-import { join, layHeap, seam } from './ground.ts';
+import { join, layHeap, seam, spread } from './ground.ts';
 import { withLaid } from './laid.ts';
 import { coneOf, layered } from './maths.ts';
 import { chartOfPart, layLow, partsIn } from './refine.ts';
@@ -16,8 +16,8 @@ import { chartOfPart, layLow, partsIn } from './refine.ts';
 export interface World { recipe: Recipe; makers: Makers; set: Setting; chart: Chart; parts: Int32Array }
 export interface Part { id: number; chart: Chart; heaps: Heap[] }
 
-/** What holds in a world: its laws, and its rock with all that lies on its first chart. */
-export function settingOf( r: Recipe, makers: Makers, first: Chart ): Setting {
+/** What holds in a world: its laws, and its rock with all that lies on its first chart. A finer chart of it knows more closely where that lies loose. */
+export function settingOf( r: Recipe, makers: Makers, first: Chart, finer: Chart | null = null ): Setting {
 
 	const make = ( kind: Kind ): Rock => {
 
@@ -26,9 +26,8 @@ export function settingOf( r: Recipe, makers: Makers, first: Chart ): Setting {
 		return rock( kind as never, r.seed );
 
 	};
-	const base = make( r.rock ), lays = Object.entries( r.lays ?? {} );
-	const rock = lays.length ? withLaid( first, base, Object.fromEntries( lays.map( ( [ name, kind ] ) => [ name, make( kind ) ] ) ) ) : base;
-	return { seed: r.seed, rock, laws: r.laws, size: r.size };
+	const base = make( r.rock ), lays = Object.fromEntries( Object.entries( r.lays ?? {} ).map( ( [ name, kind ] ) => [ name, make( kind ) ] ) );
+	return { seed: r.seed, rock: r.lays ? withLaid( first, base, lays, finer ) : base, lays, laws: r.laws, size: r.size };
 
 }
 
@@ -53,6 +52,7 @@ function run( level: Level, chart: Chart, set: Setting, above: Chart | null, mak
 		const acts = make( era.acts, makers );
 		for ( const p of acts ) p.begin?.( chart, set, above );
 		for ( let s = 0; s < era.steps; s ++ ) for ( const p of acts ) p.step?.( chart, set, era.years / era.steps, era.years );
+		for ( const p of acts ) p.end?.( chart, set );
 		all.push( ...acts );
 
 	}
@@ -67,7 +67,11 @@ export function growWorld( recipe: Recipe, makers: Makers ): World {
 	const chart = newChart( level.cell, - n / 2, - n / 2, n, n ), set = settingOf( recipe, makers, chart );
 	// ground is never quite level, and water finds its way by the little there is
 	for ( let k = 0; k < chart.rock.length; k ++ ) chart.rock[ k ] = recipe.start + 0.3 * level.cell * layered( cellX( chart, k ), cellZ( chart, k ), 9 * level.cell, 3, recipe.seed + 90 );
-	const divider = run( level, chart, set, null, makers ).find( ( p ) => p.divide );
+	// (what came last knows what still passes over it)
+	const divider = run( level, chart, set, null, makers ).filter( ( p ) => p.divide ).at( - 1 );
+	// (and others may have cut into what lies loose since it was laid there)
+	const loose = chart.laid.filter( ( l ) => l.loose ).at( - 1 );
+	if ( loose ) for ( let k = 0; k < chart.rock.length; k ++ ) chart.loose[ k ] = Math.max( 0, Math.min( chart.loose[ k ], chart.rock[ k ] - loose.floor[ k ] ) );
 	return { recipe, makers, set, chart, parts: divider ? divider.divide!( chart, set ) : chart.part.slice() };
 
 }
@@ -75,9 +79,10 @@ export function growWorld( recipe: Recipe, makers: Makers ): World {
 /** One part of the second level. It is the same whoever asks, and whatever was asked before. */
 export function growPart( world: World, id: number ): Part {
 
-	const level = world.recipe.levels[ 1 ], chart = chartOfPart( world.chart, world.parts, id, level.cell, world.set );
-	const heaps = run( level, chart, world.set, world.chart, world.makers ).flatMap( ( p ) => p.left?.() ?? [] );
-	layLow( chart, world.set );
+	const level = world.recipe.levels[ 1 ], halo = level.eras.flatMap( ( e ) => make( e.acts, world.makers ).map( ( p ) => p.halo?.( level.cell, e.years ) ?? 0 ) ).reduce( ( m, r ) => Math.max( m, r ), 0 );
+	const chart = chartOfPart( world.chart, world.parts, id, level.cell, world.set, halo ), set = settingOf( world.recipe, world.makers, world.chart, chart );
+	const heaps = run( level, chart, set, world.chart, world.makers ).flatMap( ( p ) => p.left?.() ?? [] );
+	layLow( chart, set );
 	return { id, chart, heaps };
 
 }
@@ -103,14 +108,17 @@ export function partsFor( world: World, a: Area ): number[] {
 /** The ground of an area, from the parts it takes. */
 export function growGround( world: World, a: Area, parts: Part[] ): Ground {
 
-	const { recipe: { levels }, set, makers } = world, { x0, z0, x1, z1 } = around( world, a ), last = levels[ levels.length - 1 ];
+	const { recipe, set, makers } = world, { levels } = recipe, { x0, z0, x1, z1 } = around( world, a ), last = levels[ levels.length - 1 ];
 	const g = join( set, world.chart, levels[ 1 ].cell, parts, x0, z0, x1, z1, closeUp( last, makers ) );
+	g.set = settingOf( recipe, makers, world.chart, g.chart );
 	for ( const era of loosening( world ) ) {
 
 		for ( const p of era ) p.act!( g );
 		if ( set.laws.fall ) fall( g );
 
 	}
+	// (once all that was loose has come to rest)
+	spread( g.chart, world.chart, set );
 	return g;
 
 }

@@ -16,6 +16,13 @@
 //    a bump whose root is thinner than that.
 // 5. What an eruption lays is all there, to the hundredth part, is rock of its own kind, and has the
 //    rock from before under it.
+// 6. Standing water is held in: beside it the ground is as high as it is or lies under it too, on the first
+//    level and as the second sees its shore.
+// 7. The wind carries sand and loses none, nowhere does it lie steeper than it can rest, and where two
+//    parts of it meet they have come to the same.
+// 8. Ice wears no pit under itself deeper than it was thick, where it lies nothing can cut the ground, and
+//    beside it that is common rock.
+// 9. The blocks that a slope is cut into make that slope again, and no stairs.
 // `--prove` plants the fault that each of them is for and fails unless the check finds it.
 //
 // Output: a line per check, then the digest of each recipe: the first level and six parts. Two
@@ -32,7 +39,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { growGround, growPart, growWorld, partsFor, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
-import { cellAt } from '../../packages/terrain/kernel/chart.ts';
+import { cellAt, cellX, cellZ, smoothAt } from '../../packages/terrain/kernel/chart.ts';
+import { newQueue } from '../../packages/terrain/kernel/queue.ts';
 import { makers } from '../../packages/terrain/makers.ts';
 import * as recipes from '../../packages/terrain/recipes/index.ts';
 import { growArea, growFirst } from './grow.mjs';
@@ -79,7 +87,7 @@ const digests = prove ? [] : Object.keys( recipes ).map( ( name ) => promisify( 
 }
 
 // 2. areas and order
-const AREAS = { mountains: [ - 400, - 300, 0, 100 ], pillars: [ 1900, 700, 2300, 1100 ], floating: [ 1900, 500, 2900, 1300 ], caves: [ - 1250, - 2010, - 950, - 1710 ], volcano: [ - 100, - 100, 300, 300 ], caldera: [ 0, 0, 400, 400 ] };
+const AREAS = { mountains: [ - 400, - 300, 0, 100 ], pillars: [ 1900, 700, 2300, 1100 ], floating: [ 1900, 500, 2900, 1300 ], caves: [ - 1250, - 2010, - 950, - 1710 ], volcano: [ - 100, - 100, 300, 300 ], caldera: [ 0, 0, 400, 400 ], dunes: [ 250, 150, 650, 550 ], glaciers: [ 100, 200, 500, 600 ] };
 const toArea = ( [ x0, z0, x1, z1 ] ) => ( { x0, z0, x1, z1 } );
 for ( const [ name, recipe ] of Object.entries( recipes ) ) {
 
@@ -202,6 +210,129 @@ for ( const [ name, corners, what ] of [ [ 'pillars', [ 2220, 520, 2380, 680 ], 
 	const { rock } = settingOf( prove ? { ...recipe, lays: undefined } : recipe, makers, chart ), top = chart.rock[ cellAt( chart, 40, 40 ) ], faults = [];
 	for ( const [ y, kind ] of [ [ top - 1, recipe.lays.ash ], [ - 30, recipe.rock ] ] ) { const s = rock.stands( 40, y, 40, 1 ); if ( s < 0.5 * kind.stands || s > 1.5 * kind.stands ) faults.push( `at ${ y.toFixed( 0 ) } m it holds a wall of ${ s.toFixed( 1 ) } m where ${ kind.stands } was to be` ); }
 	expect( faults, 'what was laid is rock of its own kind, and the rock from before is under it' );
+
+}
+
+// 6. standing water
+{
+
+	/** Where it has air beside it: a place that is neither as high nor under the same water. */
+	const open = ( { cell, w, h, rock, pool, ...c }, part ) => {
+
+		const faults = [];
+		let wet = 0, deep = 0;
+		for ( let j = 1; j < h - 1; j ++ ) for ( let i = 1; i < w - 1; i ++ ) {
+
+			const k = j * w + i, y = pool[ k ];
+			if ( ! ( rock[ k ] < y ) || part[ k ] < 0 ) continue;
+			wet ++;
+			deep = Math.max( deep, y - rock[ k ] );
+			for ( const o of [ k - 1, k + 1, k - w, k + w ] ) if ( part[ o ] >= 0 && rock[ o ] < y - 0.05 && pool[ o ] !== y ) faults.push( `at ${ cellX( { cell, w, ...c }, o ) }, ${ cellZ( { cell, w, ...c }, o ) } it stands ${ ( y - rock[ o ] ).toFixed( 1 ) } m over the ground` );
+
+		}
+		return { faults, says: `${ ( wet * cell ** 2 / 1e6 ).toFixed( 2 ) } km2 of it, up to ${ deep.toFixed( 0 ) } m deep` };
+
+	};
+	// the fault: its brim has a gap
+	const gap = ( { rock, pool, ...c } ) => { const k = rock.findIndex( ( y, q ) => q > 9 * c.w && y < pool[ q ] && rock[ q - 1 ] >= pool[ q ] ); return { ...c, rock: rock.with( k - 1, pool[ k ] - 3 ), pool: pool.with( k - 1, - Infinity ) }; };
+	for ( const name of [ 'caldera', 'glaciers' ] ) {
+
+		const { chart, parts } = growFirst( recipes[ name ] ), { faults, says } = open( prove ? gap( chart ) : chart, parts );
+		expect( faults, `${ name }: standing water is held in, ${ says }` );
+
+	}
+	// all that the finer level sees of a lake
+	const { caldera } = recipes, { chart: first } = growFirst( caldera ), box = [ Infinity, Infinity, - Infinity, - Infinity ];
+	first.rock.forEach( ( y, k ) => { if ( y < first.pool[ k ] ) [ cellX( first, k ), cellZ( first, k ) ].forEach( ( v, a ) => { box[ a ] = Math.min( box[ a ], v - 60 ); box[ a + 2 ] = Math.max( box[ a + 2 ], v + 60 ); } ); } );
+	const a = toArea( box ), { world, parts } = await growArea( caldera, a ), { chart } = growGround( world, a, parts ), { faults, says } = open( prove ? gap( chart ) : chart, chart.part );
+	expect( faults, `caldera: and so it is where the finer level sees its shores, ${ says }` );
+
+}
+
+// 7. sand
+{
+
+	const { dunes } = recipes, wind = dunes.levels[ 0 ].eras.at( - 1 ), on = ( steps ) => ( { ...dunes, size: 3072, levels: [ { cell: 16, eras: [ ...dunes.levels[ 0 ].eras.slice( 0, 1 ), { ...wind, years: 100 * steps, steps } ] } ] } ), sum = ( c ) => c.loose.reduce( ( m, y ) => m + y, 0 ) * c.cell ** 2;
+	// the fault: a grain in a hundred is lost on the way
+	const { blow } = makers.processes, leaky = { ...makers, processes: { ...makers.processes, blow: ( n ) => { const p = blow( n ); return { ...p, step( c, ...rest ) { p.step( c, ...rest ); c.rock.forEach( ( y, k ) => { c.rock[ k ] = y - 0.01 * c.loose[ k ]; c.loose[ k ] *= 0.99; } ); } }; } } };
+	const { chart } = growWorld( on( 3 ), prove ? leaky : makers ), lay = growWorld( { ...on( 1 ), levels: [ { cell: 16, eras: [ ...on( 1 ).levels[ 0 ].eras.slice( 0, 1 ), { ...wind, years: 0, steps: 1 } ] } ] }, makers ).chart, before = sum( lay ), after = sum( chart );
+	expect( Math.abs( after / before - 1 ) > 1e-4 ? [ `${ ( before / 1e6 ).toFixed( 3 ) } million m3 have become ${ ( after / 1e6 ).toFixed( 3 ) }` ] : [], `the wind loses none of ${ ( before / 1e6 ).toFixed( 1 ) } million m3 of sand in ${ 300 } years` );
+	// the fault: a heap that somebody has tipped there
+	if ( prove ) { const k = chart.loose.findIndex( ( y, q ) => q > chart.w * chart.h / 2 && q % chart.w > 9 && y > 5 ); chart.rock[ k ] += 20; chart.loose[ k ] += 20; }
+	const { rests } = dunes.lays.sand, faults = [];
+	let most = 0;
+	for ( let j = 1; j < chart.h - 1; j ++ ) for ( let i = 1; i < chart.w - 1; i ++ ) {
+
+		const k = j * chart.w + i;
+		for ( const o of [ k + 1, k - 1, k + chart.w, k - chart.w ] ) {
+
+			// what can slide is what lies loose over the lower of the two
+			const steep = Math.min( chart.loose[ k ], chart.rock[ k ] - chart.rock[ o ] ) / chart.cell;
+			most = Math.max( most, steep );
+			if ( steep > 1.4 * rests ) faults.push( `at ${ cellX( chart, k ) }, ${ cellZ( chart, k ) } it lies ${ steep.toFixed( 2 ) } steep` );
+
+		}
+
+	}
+	expect( faults, `and leaves it nowhere steeper than it can lie: ${ most.toFixed( 2 ) } where ${ rests } is its rest` );
+	// the fault: parts that do not look round themselves
+	const world = growFirst( dunes ), blind = { ...makers, processes: { ...makers.processes, blow: ( n ) => ( { ...blow( n ), halo: undefined } ) } }, { parts } = prove ? { parts: partsFor( world, toArea( [ 0, 0, 700, 700 ] ) ).map( ( id ) => growPart( { ...world, makers: blind }, id ) ) } : await growArea( dunes, toArea( [ 0, 0, 700, 700 ] ) ), gaps = [];
+	for ( const { id, chart: a } of parts ) for ( const { id: other, chart: b } of parts ) if ( id < other ) for ( let k = 0; k < a.rock.length; k ++ ) if ( a.part[ k ] === id ) for ( const [ u, v ] of [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] ) {
+
+		const i = k % a.w + u, j = Math.floor( k / a.w ) + v, p = i + a.i0 - b.i0, q = j + a.j0 - b.j0;
+		if ( i >= 0 && j >= 0 && i < a.w && j < a.h && p >= 0 && q >= 0 && p < b.w && q < b.h && b.part[ q * b.w + p ] === other ) gaps.push( Math.abs( a.rock[ j * a.w + i ] - b.rock[ q * b.w + p ] ) );
+
+	}
+	gaps.sort( ( p, q ) => p - q );
+	const at = ( f ) => gaps[ Math.floor( f * ( gaps.length - 1 ) ) ];
+	expect( at( 0.5 ) > 0.02 || at( 0.9 ) > 0.4 ? [ `half of the places differ by more than ${ at( 0.5 ).toFixed( 3 ) } m and one in ten by more than ${ at( 0.9 ).toFixed( 2 ) }` ] : [], `${ parts.length } parts of it come to the same where they meet: at nine places in ten of ${ gaps.length } within ${ at( 0.9 ).toFixed( 2 ) } m` );
+
+}
+
+// 8. ice
+{
+
+	const { glaciers } = recipes, world = growFirst( glaciers ), { chart } = world, { w, h, rock, loose, cell } = chart, bed = rock.map( ( y, k ) => y - loose[ k ] );
+	// the fault: a pit that has worn itself deeper and deeper
+	if ( prove ) { const k = loose.reduce( ( m, t, q ) => t > loose[ m ] ? q : m, 0 ); for ( const o of [ 0, 1, w, w + 1 ] ) bed[ k + o ] -= 600; }
+	// how high each hollow of the bed is filled before it runs over: from the edges inwards, and under the sea no further
+	const brim = new Float64Array( w * h ).fill( Infinity ), queue = newQueue( brim ), faults = [];
+	for ( let k = 0; k < w * h; k ++ ) { const i = k % w, j = ( k - i ) / w; if ( i === 0 || j === 0 || i === w - 1 || j === h - 1 ) { brim[ k ] = bed[ k ]; queue.push( k ); } }
+	while ( queue.size() ) { const k = queue.pop(), i = k % w; for ( const o of [ i ? k - 1 : - 1, i < w - 1 ? k + 1 : - 1, k - w, k + w ] ) if ( o >= 0 && o < w * h && brim[ o ] === Infinity ) { brim[ o ] = Math.max( bed[ o ], brim[ k ] ); queue.push( o ); } }
+	const thick = 300, deep = brim.reduce( ( m, y, k ) => Math.max( m, y - bed[ k ] ), 0 );
+	if ( deep > 0.5 * thick ) faults.push( `there is one of ${ deep.toFixed( 0 ) } m` );
+	expect( faults, `no pit that the ice has worn is deeper than ${ 0.5 * thick } m: ${ deep.toFixed( 0 ) } m, under ice that lies up to ${ loose.reduce( ( m, t ) => Math.max( m, t ), 0 ).toFixed( 0 ) } m thick on ${ ( loose.reduce( ( n, t ) => n + ( t > 1 ? 1 : 0 ), 0 ) * cell * cell / 1e6 ).toFixed( 1 ) } km2` );
+	// The fault: a rock that knows nothing of what lies on it
+	const { rock: asked } = settingOf( prove ? { ...glaciers, lays: undefined } : glaciers, makers, chart ), wrong = [];
+	let on = 0, off = 0;
+	for ( let k = 0; k < w * h; k += 37 ) {
+
+		const x = cellX( chart, k ), z = cellZ( chart, k ), wears = ( y ) => asked.wear( x, y, z, cell );
+		if ( loose[ k ] > 5 ) { on ++; if ( wears( rock[ k ] - 0.5 ) !== 0 || wears( bed[ k ] - 60 ) === 0 ) wrong.push( `on ice at ${ x }, ${ z }` ); }
+		else if ( loose[ k ] === 0 && [ 1, - 1, w, - w, w + 1, w - 1, 1 - w, - 1 - w ].every( ( o ) => ! ( loose[ k + o ] > 0 ) ) ) { off ++; if ( wears( rock[ k ] ) === 0 ) wrong.push( `on bare ground at ${ x }, ${ z }` ); }
+
+	}
+	expect( wrong, `nothing cuts into it at ${ on } places where it lies, and at ${ off } where it does not the ground can be cut` );
+
+}
+
+// 9. slopes: the side of a hollow that lies so close to a deep pit that all its blocks stand free of the low ground
+{
+
+	const [ x0, z0, side ] = [ - 1700, - 1745, 100 ], a = toArea( [ x0, z0, x0 + side, z0 + side ] ), { world, parts } = await growArea( recipes.caves, a ), g = growGround( world, a, parts ), off = [], { chart } = g;
+	// the fault: every block has a level top
+	if ( prove ) chart.blocks.lean.fill( 0 );
+	for ( let z = z0; z < z0 + side; z += 2.5 ) for ( let x = x0; x < x0 + side; x += 2.5 ) {
+
+		// (as the levels before the last have it: what drops off the blocks after that is no fault)
+		const was = smoothAt( chart, chart.rock, x, z );
+		let y = was + 12;
+		for ( let n = 0, d = 1; n < 200 && d > 0.02; n ++ ) { d = solidAt( g, x, y, z, 6 ); y -= 0.8 * d; }
+		off.push( Math.abs( y - was ) );
+
+	}
+	const most = off.sort( ( p, q ) => p - q )[ Math.floor( 0.9 * off.length ) ];
+	expect( most > 0.5 ? [ `one place in ten is more than ${ most.toFixed( 1 ) } m off it` ] : [], `caves: the blocks of a slope make that slope again: nine places in ten of ${ off.length } within ${ most.toFixed( 2 ) } m` );
 
 }
 

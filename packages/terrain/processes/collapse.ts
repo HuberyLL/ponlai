@@ -232,9 +232,10 @@ function blocks( chart: Chart, b: Blocks, set: Setting, years: number, s: Scratc
 /** rock that holds a free wall of this height is rough all over, metres */
 const FIRM = 2;
 
-/** Metres of rock lost at one spot: soft beds step back, and pieces between the fine cracks have dropped out. */
-function chips( set: Setting, { x, y, z, i, j, u, v }: Spot, width: number ): number {
+/** Metres of rock lost at one spot: soft beds step back, and pieces between the fine cracks have dropped out. Neither frost nor rain comes into a hollow. */
+function chips( set: Setting, { x, y, z, inside, i, j, u, v }: Spot, width: number ): number {
 
+	if ( inside ) return 0;
 	const { rock, seed } = set, k = rock.bed( x, y, z ), hard = rock.hardness( k );
 	const rough = ( width < 2 ? 0.35 * noise3( x / 2.3, y / 1.7, z / 2.3, seed + 5 ) : 0 ) + 0.55 * noise3( x / 6.1, y / 9.7, z / 6.1, seed + 9 );
 	// what holds no wall holds no step either

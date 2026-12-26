@@ -7,7 +7,8 @@ import type { Blocks, Chart, Cracks, Ground, Heap, Piece, Process, Setting, Spot
 import type { Part } from './evaluate.ts';
 import { cellAt, cellX, cellZ, linearAt, newChart, smoothAt } from './chart.ts';
 import { airAt, hollowsIn, POINT, wall } from './hollow.ts';
-import { cracked, FREE } from './refine.ts';
+import { filled } from './laid.ts';
+import { cracked, FREE, owner } from './refine.ts';
 import { clamp, layered, roundMax } from './maths.ts';
 
 /** what the last level adds is seen by whoever looks closer than this, metres */
@@ -16,7 +17,13 @@ const CLOSE = 5;
 /** deeper in the rock than this nobody is told how deep, or what lies far outside an area would count in it, metres */
 const DEEP = 40;
 
-const here = new Float64Array( 2 ), moved = new Float64Array( 2 ), inward = new Float64Array( 4 ), spot: Spot = { x: 0, y: 0, z: 0, i: 0, j: 0, u: 0, v: 0 };
+/** the four sides of a block, as the way there from its middle: i - 1, i + 1, j - 1, j + 1 */
+const P = [ - 1, 1, 0, 0 ], R = [ 0, 0, - 1, 1 ];
+
+/** `lines` holds the cracks round the place across them that is asked about, six of either family, and `across` how far across each of the five blocks between them that lies: 0 to 1 in the block it is in */
+const lines = new Float64Array( 12 ), across = new Float64Array( 10 );
+
+const here = new Float64Array( 2 ), moved = new Float64Array( 2 ), inward = new Float64Array( 4 ), spot: Spot = { x: 0, y: 0, z: 0, inside: false, i: 0, j: 0, u: 0, v: 0 };
 
 /** Puts the parts of an area together. Each cell and block comes from the one part that owns it. */
 export function join( set: Setting, above: Chart, cell: number, parts: Part[], x0: number, z0: number, x1: number, z1: number, close: Process[] ): Ground {
@@ -33,6 +40,8 @@ export function join( set: Setting, above: Chart, cell: number, parts: Part[], x
 		chart.flow[ o ] = c.flow[ k ];
 		chart.fixed[ o ] = c.fixed[ k ];
 		chart.sinks[ o ] = c.sinks[ k ];
+		chart.pool[ o ] = c.pool[ k ];
+		chart.loose[ o ] = c.loose[ k ];
 		chart.part[ o ] = id;
 
 	}
@@ -41,6 +50,28 @@ export function join( set: Setting, above: Chart, cell: number, parts: Part[], x
 	const g: Ground = { set, chart, heaps: parts.flatMap( ( p ) => p.heaps ), pieces: [], hollows: hollowsIn( above.hollows, x0, z0, x1, z1, DEEP ), close };
 	settle( g );
 	return g;
+
+}
+
+/** Standing water lies over the finer ground as far as it hangs together with what the coarser chart has under it. What else is as low lies behind a bar, and is dry. */
+export function spread( chart: Chart, above: Chart, set: Setting ): void {
+
+	const { cell, w, rock, pool } = chart, mid = new Float64Array( 2 ), wet = new Uint8Array( rock.length ), next: number[] = [];
+	for ( let k = 0; k < rock.length; k ++ ) if ( rock[ k ] < pool[ k ] ) {
+
+		const o = owner( above, set, cell, cellX( chart, k ), cellZ( chart, k ), mid );
+		if ( above.rock[ o ] >= above.pool[ o ] ) continue;
+		wet[ k ] = 1;
+		next.push( k );
+
+	}
+	for ( const k of next ) for ( const c of [ k % w > 0 ? k - 1 : k, k % w < w - 1 ? k + 1 : k, k - w, k + w ] ) if ( rock[ c ] < pool[ c ] && ! wet[ c ] ) {
+
+		wet[ c ] = 1;
+		next.push( c );
+
+	}
+	for ( let k = 0; k < rock.length; k ++ ) if ( ! wet[ k ] ) pool[ k ] = - Infinity;
 
 }
 
@@ -55,7 +86,7 @@ function joinBlocks( parts: Part[], set: Setting, chart: Chart ): Blocks {
 
 	}
 	const i0 = c.index( 0, a0 ) - 2, j0 = c.index( 1, b0 ) - 2, w = c.index( 0, a1 ) + 3 - i0, h = c.index( 1, b1 ) + 3 - j0, n = w * h;
-	const all: Blocks = { i0, j0, w, h, top: new Float64Array( n ).fill( - Infinity ), foot: new Float64Array( 4 * n ).fill( Infinity ), tired: new Float32Array( n ), part: new Int32Array( n ).fill( - 1 ), stands: new Uint8Array( n ) };
+	const all: Blocks = { i0, j0, w, h, top: new Float64Array( n ).fill( - Infinity ), lean: new Float64Array( 2 * n ), foot: new Float64Array( 4 * n ).fill( Infinity ), tired: new Float32Array( n ), part: new Int32Array( n ).fill( - 1 ), stands: new Uint8Array( n ) };
 	for ( const { id, chart: { blocks: b } } of parts ) if ( b ) for ( let q = 0; q < b.top.length; q ++ ) {
 
 		if ( b.part[ q ] !== id ) continue;
@@ -77,10 +108,15 @@ export function settle( g: Ground ): void {
 	const { chart, set } = g, b = chart.blocks;
 	if ( b ) {
 
+		leaning( chart, b, set );
 		for ( let q = 0; q < b.top.length; q ++ ) for ( let e = 0; e < 4; e ++ ) {
 
-			const o = beside( b, q, e );
-			if ( o >= 0 && b.part[ o ] >= 0 ) b.foot[ 4 * q + e ] = Math.min( b.foot[ 4 * q + e ], b.top[ o ] );
+			// a crack that has opened between two blocks has its own floor, of which either has kept what is not over the other; or the one ends at the other
+			const o = beside( b, q, e ), at = 4 * q + e, back = 4 * o + ( e ^ 1 );
+			if ( o < q || b.part[ q ] < 0 || b.part[ o ] < 0 ) continue;
+			const own = rim( b, q, P[ e ], R[ e ] ), other = rim( b, o, - P[ e ], - R[ e ] ), floor = Math.max( b.foot[ at ], b.foot[ back ] ), open = floor < Math.min( own, other ) - STEP;
+			b.foot[ at ] = open ? floor : other;
+			b.foot[ back ] = open ? floor : own;
 
 		}
 		standAtBorders( chart, b, set );
@@ -89,6 +125,42 @@ export function settle( g: Ground ): void {
 	evenOut( chart );
 	const bare = chart.low.slice();
 	for ( const p of g.heaps ) layHeap( chart, bare, p, set );
+	if ( ! b ) chart.rock.set( chart.low );
+
+}
+
+/** a step of less than this between two blocks is none, metres */
+const STEP = 1.5;
+
+/** how high the top of a block is at its edge, metres: at a corner, or where one of the two ways there is 0, in the middle of a side */
+const rim = ( b: Blocks, q: number, p: number, r: number ): number => b.top[ q ] + 0.5 * ( p * b.lean[ 2 * q ] + r * b.lean[ 2 * q + 1 ] );
+
+/**
+ * Finds how the blocks' tops lean: as the ground does within each, but no more than towards the block on either
+ * side, and not at all where the three do not agree. So a slope goes on from one to the next, and what has broken
+ * off stays level.
+ */
+function leaning( chart: Chart, b: Blocks, set: Setting ): void {
+
+	const c = set.rock.cracks!, wide = ( f: 0 | 1, k: number ): number => c.line( f, k + 1 ) - c.line( f, k );
+	for ( let q = 0; q < b.top.length; q ++ ) if ( b.part[ q ] >= 0 ) for ( const f of [ 0, 1 ] as const ) {
+
+		const at = [ b.i0 + q % b.w, b.j0 + Math.floor( q / b.w ) ], own = wide( f, at[ f ] );
+		// (between two places in it that are clear of its cracks)
+		c.centre( at[ 0 ], at[ 1 ], here );
+		c.step( f ? 0 : own / 4, f ? own / 4 : 0, moved );
+		let least = 2 * ( linearAt( chart, chart.rock, here[ 0 ] + moved[ 0 ], here[ 1 ] + moved[ 1 ] ) - linearAt( chart, chart.rock, here[ 0 ] - moved[ 0 ], here[ 1 ] - moved[ 1 ] ) );
+		for ( const e of [ 2 * f, 2 * f + 1 ] ) {
+
+			const o = beside( b, q, e ), way = e & 1 ? 1 : - 1;
+			if ( o < 0 || b.part[ o ] < 0 ) continue;
+			const rise = way * ( b.top[ o ] - b.top[ q ] ) * 2 * own / ( own + wide( f, at[ f ] + way ) );
+			least = rise * least > 0 ? Math.abs( rise ) < Math.abs( least ) ? rise : least : 0;
+
+		}
+		b.lean[ 2 * q + f ] = least;
+
+	}
 
 }
 
@@ -99,8 +171,9 @@ function standAtBorders( chart: Chart, b: Blocks, set: Setting ): void {
 	for ( let q = 0; q < b.top.length; q ++ ) {
 
 		if ( b.stands[ q ] || b.part[ q ] < 0 ) continue;
-		const low = Math.min( b.foot[ 4 * q ], b.foot[ 4 * q + 1 ], b.foot[ 4 * q + 2 ], b.foot[ 4 * q + 3 ] );
-		if ( b.top[ q ] - low > FREE ) found.set( q, low );
+		let low = Infinity, wall = 0;
+		for ( let e = 0; e < 4; e ++ ) { low = Math.min( low, b.foot[ 4 * q + e ] ); wall = Math.max( wall, rim( b, q, P[ e ], R[ e ] ) - b.foot[ 4 * q + e ] ); }
+		if ( wall > FREE ) found.set( q, low );
 
 	}
 	for ( const [ q, low ] of found ) {
@@ -126,10 +199,14 @@ const BLEND = 8;
 /** how far beyond an area the ground has to be known for its parts to be joined right: the evening out passes on a cell each round, and a heap of rubble spreads */
 export const seam = ( cell: number ): number => ( 2 * BLEND + 2 ) * cell + 24;
 
-/** Evens out the open ground a little everywhere, and more towards a border, where each part has worn its own side. */
+/**
+ * Evens out the open ground a little everywhere, and more towards a border, where each part has worn its
+ * own side. Where blocks have come down it is known a block at a time, and what lies loose there has no
+ * steps: that is evened out over the width of one.
+ */
 function evenOut( chart: Chart ): void {
 
-	const { w, h, part, fixed, rock, low } = chart, n = w * h, hidden = Uint8Array.from( low, ( y, k ) => y < rock[ k ] - 1 ? 1 : 0 ), near = new Float32Array( n ).fill( 0.35 );
+	const { w, h, part, fixed, rock, low, blocks } = chart, n = w * h, hidden = Uint8Array.from( low, ( y, k ) => y < rock[ k ] - 1 ? 1 : 0 ), near = Float32Array.from( hidden, ( u ) => blocks && ! u ? 1 : 0.35 );
 	let edge: number[] = [];
 	const seen = new Uint8Array( n );
 	const step = ( from: number[], far: number ): number[] => {
@@ -200,7 +277,7 @@ export function layHeap( chart: Chart, bare: Float64Array, p: Heap, set: Setting
 
 }
 
-/** metres of rock gone at a spot of the outside, as far as somebody looking this closely can tell */
+/** metres of rock gone at a spot of its face, as far as somebody looking this closely can tell */
 function lost( g: Ground, s: Spot, width: number ): number {
 
 	let sum = 0;
@@ -234,12 +311,13 @@ function hollowed( g: Ground, d: number, x: number, y: number, z: number, width:
 	air -= blade * blade / ( 4 * BLADE );
 	if ( width < CLOSE && air < 4 && under < 4 && d < 4 ) {
 
-		under += uneven( g.set, x, z, width );
+		under += uneven( g.set, x, y, z, width );
 		if ( air > - 4 ) {
 
 			spot.x = wall.x;
 			spot.y = wall.y;
 			spot.z = wall.z;
+			spot.inside = true;
 			if ( g.set.rock.cracks ) onBlock( g.set.rock.cracks, spot );
 			air -= wall.per * lost( g, spot, width ) * Math.min( 1, wall.next / BLADE );
 
@@ -250,25 +328,34 @@ function hollowed( g: Ground, d: number, x: number, y: number, z: number, width:
 
 }
 
+/** how far the bumps of open ground rise and fall, metres, and the wall that rock has to hold for them to be as high as that */
+const BUMP = 0.5, HOLDS = 2;
+
 /** how much higher or lower than the chart says open ground lies, for somebody who looks closely, metres */
-const uneven = ( set: Setting, x: number, z: number, width: number ): number => width < CLOSE ? - 0.5 * layered( x, z, 7, 3, set.seed + 98, width ) : 0;
+const uneven = ( set: Setting, x: number, y: number, z: number, width: number ): number => width < CLOSE ? - BUMP * Math.min( 1, set.rock.stands( x, y, z, width ) / HOLDS ) * layered( x, z, 7, 3, set.seed + 98, width ) : 0;
+
+/** as far as all that a closer look adds to the ground takes it up or down, metres */
+const ROUGH = 2;
 
 /** Signed distance to the ground of an area, without the pieces that have come away. */
 function groundAt( g: Ground, x: number, y: number, z: number, width: number ): number {
 
 	const { chart, set } = g, { low } = chart, e = chart.cell;
 	const s = linearAt( chart, low, x, z ), sx = ( linearAt( chart, low, x + e, z ) - linearAt( chart, low, x - e, z ) ) / ( 2 * e ), sz = ( linearAt( chart, low, x, z + e ) - linearAt( chart, low, x, z - e ) ) / ( 2 * e );
-	const over = y - s - uneven( set, x, z, width ), steep = sx * sx + sz * sz, d = over / Math.sqrt( 1 + Math.min( 9, steep ) );
+	const loose = width < CLOSE ? linearAt( chart, chart.loose, x, z ) : 0, bump = uneven( set, x, s - loose - 0.5, z, width );
+	const over = y - s - ( loose > 0 && chart.blocks ? filled( bump, ROUGH, loose ) : bump ), steep = sx * sx + sz * sz, far = Math.sqrt( 1 + Math.min( 9, steep ) ), d = over / far;
 	if ( ! chart.blocks ) {
 
 		if ( width >= CLOSE || Math.abs( d ) >= 6 ) return d;
-		// straight out of the slope
+		// straight out of the slope, and under what lies loose there
 		const t = over / ( 1 + steep );
 		spot.x = x + sx * t;
-		spot.y = y - t;
+		spot.y = y - t - loose;
 		spot.z = z + sz * t;
+		spot.inside = false;
 		if ( set.rock.cracks ) onBlock( set.rock.cracks, spot );
-		return d + lost( g, spot, width );
+		const gone = lost( g, spot, width );
+		return loose > 0 ? ( y - s - filled( bump - gone * far, ROUGH, loose ) ) / far : d + gone;
 
 	}
 	set.rock.cracks!.across( x, z, here );
@@ -328,35 +415,46 @@ function wornAt( g: Ground, b: Blocks, under: Float64Array | null, x: number, y:
 	const c = g.set.rock.cracks!, sa = here[ 0 ], sb = here[ 1 ], i = c.index( 0, sa ) - b.i0, j = c.index( 1, sb ) - b.j0;
 	// a crack is as wide as one can just make out from close by, and from further off it is not there
 	const crack = width > 1.6 ? 0 : Math.max( 0.5, 0.85 * width );
-	let best = least;
-	for ( let v = j - 1; v <= j + 1; v ++ ) for ( let u = i - 1; u <= i + 1; u ++ ) {
+	for ( let n = 0; n < 6; n ++ ) {
 
-		if ( u < 0 || v < 0 || u >= b.w || v >= b.h ) continue;
-		const q = v * b.w + u;
-		if ( ! b.stands[ q ] ) continue;
-		const a0 = c.line( 0, b.i0 + u ), a1 = c.line( 0, b.i0 + u + 1 ), b0 = c.line( 1, b.j0 + v ), b1 = c.line( 1, b.j0 + v + 1 );
-		const top = level( b, q, u, v, ( sa - a0 ) / ( a1 - a0 ), ( sb - b0 ) / ( b1 - b0 ) ), end = under ? under[ q ] : - Infinity;
+		lines[ n ] = c.line( 0, b.i0 + i + n - 2 );
+		lines[ 6 + n ] = c.line( 1, b.j0 + j + n - 2 );
+
+	}
+	for ( let n = 0; n < 5; n ++ ) {
+
+		across[ n ] = ( sa - lines[ n ] ) / ( lines[ n + 1 ] - lines[ n ] );
+		across[ 5 + n ] = ( sb - lines[ 6 + n ] ) / ( lines[ 7 + n ] - lines[ 6 + n ] );
+
+	}
+	let best = least;
+	for ( let m = 1; m < 4; m ++ ) for ( let n = 1; n < 4; n ++ ) {
+
+		const u = i + n - 2, v = j + m - 2, q = v * b.w + u;
+		if ( u < 0 || v < 0 || u >= b.w || v >= b.h || ! b.stands[ q ] ) continue;
+		const a0 = lines[ n ], a1 = lines[ n + 1 ], b0 = lines[ 6 + m ], b1 = lines[ 7 + m ], top = even( b, q, u, v, n, m ), end = under ? under[ q ] : - Infinity;
 		const half = 0.5 * Math.min( a1 - a0, b1 - b0, b.top[ q ] - end ), middle = Math.min( half, Math.max( MIDDLE * half, 0.5 * width ) );
 		inward[ 0 ] = sa - a0; inward[ 1 ] = a1 - sa; inward[ 2 ] = sb - b0; inward[ 3 ] = b1 - sb;
 		let d = blockAt( b, under, q, y, top, 0, 0 );
 		// one with no free side is ground like any other
-		if ( ! under && ! free( b, q ) ) d -= uneven( g.set, x, z, width );
+		if ( ! under && ! free( b, q ) ) d -= uneven( g.set, x, y, z, width );
 		else if ( width < CLOSE && d > - half && d < Math.min( best + 1, 4 ) ) {
 
-			const ca = clamp( sa, a0 + half, a1 - half ), cb = clamp( sb, b0 + half, b1 - half ), cy = Math.max( end + half, Math.min( y, b.top[ q ] - half ) );
-			const m = Math.max( Math.abs( sa - ca ), Math.abs( sb - cb ), Math.abs( y - cy ) );
-			if ( m > middle ) {
+			const ca = clamp( sa, a0 + half, a1 - half ), cb = clamp( sb, b0 + half, b1 - half ), cy = Math.max( end + half, Math.min( y, top - half ) );
+			const far = Math.max( Math.abs( sa - ca ), Math.abs( sb - cb ), Math.abs( y - cy ) );
+			if ( far > middle ) {
 
-				const f = half / m, oa = ca + f * ( sa - ca ), ob = cb + f * ( sb - cb );
+				const f = half / far, oa = ca + f * ( sa - ca ), ob = cb + f * ( sb - cb );
 				c.step( oa - sa, ob - sb, moved );
 				spot.x = x + moved[ 0 ];
 				spot.y = cy + f * ( y - cy );
 				spot.z = z + moved[ 1 ];
+				spot.inside = false;
 				spot.i = b.i0 + u;
 				spot.j = b.j0 + v;
 				spot.u = ( oa - a0 ) / ( a1 - a0 );
 				spot.v = ( ob - b0 ) / ( b1 - b0 );
-				d = Math.min( blockAt( b, under, q, y, top, lost( g, spot, width ), crack ), m - middle );
+				d = Math.min( blockAt( b, under, q, y, top, lost( g, spot, width ), crack ), far - middle );
 
 			}
 
@@ -368,20 +466,22 @@ function wornAt( g: Ground, b: Blocks, under: Float64Array | null, x: number, y:
 
 }
 
-/** whether a block has a wall on any side */
-const free = ( b: Blocks, q: number ): boolean => Math.min( b.foot[ 4 * q ], b.foot[ 4 * q + 1 ], b.foot[ 4 * q + 2 ], b.foot[ 4 * q + 3 ] ) < b.top[ q ] - 1.5;
+/** whether a block has a wall on one of its sides */
+const walled = ( b: Blocks, q: number, e: number ): boolean => b.foot[ 4 * q + e ] < rim( b, q, P[ e ], R[ e ] ) - STEP;
+const free = ( b: Blocks, q: number ): boolean => walled( b, q, 0 ) || walled( b, q, 1 ) || walled( b, q, 2 ) || walled( b, q, 3 );
 
 /** Signed distance to one block, `inward` from its sides: `gone` is how much of its outside is lost, and `crack` half the gap to a neighbour. */
 function blockAt( b: Blocks, under: Float64Array | null, q: number, y: number, top: number, gone: number, crack: number ): number {
 
-	let d = y - top + 0.5 * gone;
+	const sa = b.lean[ 2 * q ] / ( inward[ 0 ] + inward[ 1 ] ), sb = b.lean[ 2 * q + 1 ] / ( inward[ 2 ] + inward[ 3 ] );
+	let d = ( y - top ) / Math.sqrt( 1 + sa * sa + sb * sb ) + 0.5 * gone;
 	if ( under ) d = roundMax( d, under[ q ] - y + gone, 2 );
 	for ( let e = 0; e < 4; e ++ ) {
 
 		const foot = b.foot[ 4 * q + e ], o = beside( b, q, e ), beyond = under && b.stands[ o ] ? under[ o ] : - Infinity;
 		// a neighbour that ends above this height leaves the side free below it
 		const air = Math.max( y - foot, beyond - y );
-		if ( air < - 4 || ( foot > b.top[ q ] - 1.5 && beyond <= y ) ) {
+		if ( air < - 4 || ( beyond <= y && ! walled( b, q, e ) ) ) {
 
 			// where the ground beside it is as high, it goes on a little under that, or a gap would be left between the two
 			if ( inward[ e ] < 0 ) d = Math.max( d, - inward[ e ] - ( under || b.stands[ o ] ? 0 : OVER ) );
@@ -396,19 +496,21 @@ function blockAt( b: Blocks, under: Float64Array | null, q: number, y: number, t
 
 }
 
-/** the top of a block, level with its neighbours' where those are about as high */
-function level( b: Blocks, q: number, u: number, v: number, fu: number, fv: number ): number {
+/** how high the top of a block would be at the place that is asked about, `n` and `m` blocks on from the first of those round it, if it went on that far */
+const topAt = ( b: Blocks, q: number, n: number, m: number ): number => b.top[ q ] + b.lean[ 2 * q ] * ( across[ n ] - 0.5 ) + b.lean[ 2 * q + 1 ] * ( across[ 5 + m ] - 0.5 );
 
-	const own = b.top[ q ], du = fu < 0.5 ? - 1 : 1, dv = fv < 0.5 ? - 1 : 1;
-	const wu = Math.min( 1, Math.abs( fu - 0.5 ) ), wv = Math.min( 1, Math.abs( fv - 0.5 ) );
+/** the same, and passing into the tops of its neighbours where the step to them is a small one */
+function even( b: Blocks, q: number, u: number, v: number, n: number, m: number ): number {
+
+	const own = topAt( b, q, n, m ), fu = across[ n ] - 0.5, fv = across[ 5 + m ] - 0.5, du = fu < 0 ? - 1 : 1, dv = fv < 0 ? - 1 : 1, wu = Math.min( 1, Math.abs( fu ) ), wv = Math.min( 1, Math.abs( fv ) );
 	const at = ( p: number, r: number ): number => {
 
-		if ( p < 0 || r < 0 || p >= b.w || r >= b.h ) return own;
-		const o = r * b.w + p;
-		return b.stands[ o ] && Math.abs( b.top[ o ] - own ) < 3 ? b.top[ o ] : own;
+		if ( u + p < 0 || v + r < 0 || u + p >= b.w || v + r >= b.h ) return own;
+		const o = q + r * b.w + p;
+		return b.stands[ o ] && Math.abs( rim( b, o, - p, - r ) - rim( b, q, p, r ) ) < 3 ? topAt( b, o, n + p, m + r ) : own;
 
 	};
-	return ( own * ( 1 - wu ) + at( u + du, v ) * wu ) * ( 1 - wv ) + ( at( u, v + dv ) * ( 1 - wu ) + at( u + du, v + dv ) * wu ) * wv;
+	return ( own * ( 1 - wu ) + at( du, 0 ) * wu ) * ( 1 - wv ) + ( at( 0, dv ) * ( 1 - wu ) + at( du, dv ) * wu ) * wv;
 
 }
 
@@ -434,8 +536,9 @@ export function spanAt( g: Ground, x: number, z: number, reach: number, out: Flo
 
 			const o = v * b.w + u;
 			if ( ! b.stands[ o ] ) continue;
-			hi = Math.max( hi, b.top[ o ] );
-			lo = Math.min( lo, b.top[ o ] );
+			const more = 0.5 * ( Math.abs( b.lean[ 2 * o ] ) + Math.abs( b.lean[ 2 * o + 1 ] ) );
+			hi = Math.max( hi, b.top[ o ] + more );
+			lo = Math.min( lo, b.top[ o ] - more );
 
 		}
 

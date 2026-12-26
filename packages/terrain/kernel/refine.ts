@@ -6,13 +6,14 @@
 import type { Blocks, Chart, Rock, Setting } from './types.ts';
 import { cellAt, cellX, cellZ, DIAGONAL, newChart, smoothAt } from './chart.ts';
 import { cutOpen, hollowsIn } from './hollow.ts';
+import { filled, looseOn } from './laid.ts';
 import { layered } from './maths.ts';
 
 /** cracks matter on a chart whose cells are smaller than the blocks between them */
 export const cracked = ( rock: Rock, cell: number ): boolean => rock.cracks !== null && rock.cracks.spacing > 2 * cell;
 
 /** the coarse cell that a place takes its part from */
-function owner( above: Chart, set: Setting, cell: number, x: number, z: number, mid: Float64Array ): number {
+export function owner( above: Chart, set: Setting, cell: number, x: number, z: number, mid: Float64Array ): number {
 
 	if ( cracked( set.rock, cell ) ) {
 
@@ -28,11 +29,9 @@ function owner( above: Chart, set: Setting, cell: number, x: number, z: number, 
 
 }
 
-/** the height a coarse chart gives a place in the middle of a finer one's piece of rock */
-function start( above: Chart, set: Setting, x: number, z: number, asBlock: boolean ): number {
+/** how high a block with its middle at a place is where the coarse chart has a wall, or NaN where it has a slope */
+function wallAt( above: Chart, set: Setting, x: number, z: number ): number {
 
-	const smooth = smoothAt( above, above.rock, x, z );
-	if ( ! asBlock ) return smooth;
 	const k = cellAt( above, x, z ), i = k % above.w, j = ( k - i ) / above.w;
 	let lo = Infinity, hi = - Infinity;
 	for ( let b = Math.max( 0, j - 1 ); b <= Math.min( above.h - 1, j + 1 ); b ++ ) for ( let a = Math.max( 0, i - 1 ); a <= Math.min( above.w - 1, i + 1 ); a ++ ) {
@@ -41,7 +40,7 @@ function start( above: Chart, set: Setting, x: number, z: number, asBlock: boole
 		hi = Math.max( hi, above.rock[ b * above.w + a ] );
 
 	}
-	return hi - lo > 0.12 * set.rock.stands( x, hi, z, above.cell ) ? above.rock[ k ] : smooth;
+	return hi - lo > 0.12 * set.rock.stands( x, hi, z, above.cell ) ? above.rock[ k ] : NaN;
 
 }
 
@@ -58,20 +57,21 @@ function layBlocks( chart: Chart, above: Chart, set: Setting, parts: Int32Array,
 
 	}
 	const i0 = c.index( 0, a0 ) - 1, j0 = c.index( 1, b0 ) - 1, w = c.index( 0, a1 ) + 2 - i0, h = c.index( 1, b1 ) + 2 - j0, n = w * h;
-	const blocks: Blocks = { i0, j0, w, h, top: new Float64Array( n ), foot: new Float64Array( 4 * n ).fill( Infinity ), tired: new Float32Array( n ), part: new Int32Array( n ), stands: new Uint8Array( n ) };
+	const blocks: Blocks = { i0, j0, w, h, top: new Float64Array( n ), lean: new Float64Array( 2 * n ), foot: new Float64Array( 4 * n ).fill( Infinity ), tired: new Float32Array( n ), part: new Int32Array( n ), stands: new Uint8Array( n ) };
 	for ( let q = 0; q < n; q ++ ) {
 
 		c.centre( i0 + q % w, j0 + Math.floor( q / w ), s );
 		blocks.part[ q ] = parts[ cellAt( above, s[ 0 ], s[ 1 ] ) ] === id ? id : - 1;
-		blocks.top[ q ] = start( above, set, s[ 0 ], s[ 1 ], true );
+		const y = wallAt( above, set, s[ 0 ], s[ 1 ] );
+		blocks.top[ q ] = y === y ? y : smoothAt( above, above.rock, s[ 0 ], s[ 1 ] );
 
 	}
 	return blocks;
 
 }
 
-/** A finer chart over one part of a coarse one, ready for its first era. */
-export function chartOfPart( above: Chart, parts: Int32Array, id: number, cell: number, set: Setting ): Chart {
+/** A finer chart over one part of a coarse one and at least `halo` metres round it, ready for its first era. */
+export function chartOfPart( above: Chart, parts: Int32Array, id: number, cell: number, set: Setting, halo: number ): Chart {
 
 	let x0 = Infinity, x1 = - Infinity, z0 = Infinity, z1 = - Infinity;
 	for ( let k = 0; k < parts.length; k ++ ) if ( parts[ k ] === id ) {
@@ -80,14 +80,21 @@ export function chartOfPart( above: Chart, parts: Int32Array, id: number, cell: 
 		x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); z0 = Math.min( z0, z ); z1 = Math.max( z1, z );
 
 	}
-	const pad = 1.6 * above.cell, i0 = Math.floor( ( x0 - pad ) / cell ), j0 = Math.floor( ( z0 - pad ) / cell );
+	const pad = Math.max( halo, 1.6 * above.cell ), i0 = Math.floor( ( x0 - pad ) / cell ), j0 = Math.floor( ( z0 - pad ) / cell );
 	const chart = newChart( cell, i0, j0, Math.ceil( ( x1 + pad ) / cell ) - i0, Math.ceil( ( z1 + pad ) / cell ) - j0 );
-	const mid = new Float64Array( 2 ), byBlock = cracked( set.rock, cell );
+	const mid = new Float64Array( 2 ), byBlock = cracked( set.rock, cell ), loose = looseOn( above );
 	for ( let k = 0; k < chart.rock.length; k ++ ) {
 
-		const x = cellX( chart, k ), z = cellZ( chart, k );
-		chart.part[ k ] = parts[ owner( above, set, cell, x, z, mid ) ] === id ? id : - 1;
-		chart.rock[ k ] = ( byBlock ? start( above, set, mid[ 0 ], mid[ 1 ], true ) : smoothAt( above, above.rock, x, z ) ) + 0.25 * cell * layered( x, z, 6 * cell, 2, set.seed + 91 );
+		const x = cellX( chart, k ), z = cellZ( chart, k ), o = owner( above, set, cell, x, z, mid );
+		chart.part[ k ] = parts[ o ] === id ? id : - 1;
+		chart.pool[ k ] = above.pool[ o ];
+		// where there is a wall the whole of a block is as high as its middle; a slope runs on through it
+		const y = byBlock ? wallAt( above, set, mid[ 0 ], mid[ 1 ] ) : NaN;
+		const even = y === y ? y : smoothAt( above, above.rock, x, z ), bump = 0.25 * cell * layered( x, z, 6 * cell, 2, set.seed + 91 );
+		// the ground under what lies loose goes on beside it
+		const thick = loose ? Math.max( 0, smoothAt( above, loose, x, z ) ) : 0, more = thick > 0 ? filled( bump, 0.25 * cell, thick ) : bump;
+		chart.rock[ k ] = ( loose ? even - smoothAt( above, above.loose, x, z ) + thick : even ) + more;
+		if ( thick > 0 ) chart.loose[ k ] = more - bump + thick;
 
 	}
 	if ( byBlock ) chart.blocks = layBlocks( chart, above, set, parts, id );

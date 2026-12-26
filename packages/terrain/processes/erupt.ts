@@ -129,7 +129,8 @@ function thickness( { chart, sea }: Way, k: number, stiff: number ): number {
 
 	}
 	const dry = stiff / ( 1 + 4 * steep );
-	return rock[ k ] < sea ? Math.min( 3 * dry, sea - rock[ k ] + dry ) : dry;
+	const deep = Math.max( sea, chart.pool[ k ] ) - rock[ k ];
+	return deep > 0 ? Math.min( 3 * dry, deep + dry ) : dry;
 
 }
 

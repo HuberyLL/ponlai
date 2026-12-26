@@ -19,7 +19,7 @@ export const caves: Recipe = {
 			{ years: 5e4, steps: 16, acts: [ { do: 'water', cut: 1.1e-6, gathers: 8000 }, { do: 'collapse' } ] },
 		] },
 		{ cell: 0, eras: [
-			{ years: 0, steps: 0, acts: [ { do: 'collapse' }, { do: 'drip', apart: 5, wet: 0.35, grown: 0.36 } ] },
+			{ years: 0, steps: 0, acts: [ { do: 'collapse' }, { do: 'dissolve', scoops: 1.5, ledges: 1.3 }, { do: 'drip', apart: 5, wet: 0.35, grown: 0.36 } ] },
 		] },
 	],
 };

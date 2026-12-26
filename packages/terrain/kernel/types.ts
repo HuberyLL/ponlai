@@ -88,6 +88,10 @@ export interface Chart {
 	hollows: Hollow[];
 	/** 1 where that is open to the sky, and water goes down into it */
 	sinks: Uint8Array;
+	/** the level of the water that stands on a cell, or right below it on its way down, metres; - Infinity where there is none. The cell lies under it where its rock is lower */
+	pool: Float64Array;
+	/** how much of a cell's height is matter that lies loose on it, metres */
+	loose: Float64Array;
 	/** what processes have laid on the first level's chart, in the order it came. A finer chart has none: it asks the rock, which knows */
 	laid: Layer[];
 }
@@ -98,6 +102,8 @@ export interface Layer {
 	kind: string;
 	/** the surface it came to lie on: a height for each cell of the first level's chart, metres */
 	floor: Float32Array;
+	/** whether it lies loose, and moves still: how thick it is, each chart tells for itself */
+	loose: boolean;
 }
 
 /**
@@ -117,8 +123,10 @@ export interface Blocks {
 	j0: number;
 	w: number;
 	h: number;
-	/** the top of the block, metres; - Infinity outside the chart */
+	/** the top of the block in its middle, metres; - Infinity outside the chart */
 	top: Float64Array;
+	/** how much its top rises from one side to the other, metres: from i to i + 1, and from j to j + 1. A block of a slope goes on with it; only what has broken off is level */
+	lean: Float64Array;
 	/** the foot of the free wall on each of its four sides ( i - 1, i + 1, j - 1, j + 1 ), Infinity where it has none */
 	foot: Float64Array;
 	tired: Float32Array;
@@ -148,11 +156,13 @@ export interface Piece {
 	axes: [ number, number, number, number, number, number, number, number, number ];
 }
 
-/** A spot on the outside of the ground, as the levels before the last have left it. */
+/** A spot on the face of the rock, as the levels before the last have left it. */
 export interface Spot {
 	x: number;
 	y: number;
 	z: number;
+	/** whether it is on the wall of a hollow, or on the outside */
+	inside: boolean;
 	/** in rock with cracks: the block it is on, and how far across that block it lies, 0 to 1 */
 	i: number;
 	j: number;
@@ -160,7 +170,8 @@ export interface Spot {
 	v: number;
 }
 
-export interface Setting { seed: number; rock: Rock; laws: Laws; size: number }
+/** `lays` holds each kind of rock that processes lay, as it is wherever it comes to lie */
+export interface Setting { seed: number; rock: Rock; lays: Record<string, Rock>; laws: Laws; size: number }
 
 /** The ground of an area after a level's work, put together from its parts. */
 export interface Ground {
@@ -179,8 +190,12 @@ export interface Process {
 	begin?( chart: Chart, set: Setting, above: Chart | null ): void;
 	/** works on a chart for a span of years, side by side with the other processes of its era */
 	step?( chart: Chart, set: Setting, years: number, era: number ): void;
+	/** called once at the end of its era, after the last span of every other process too: for what hangs on how the ground lies then */
+	end?( chart: Chart, set: Setting ): void;
 	/** how the ground falls into parts that nothing passes between */
 	divide?( chart: Chart, set: Setting ): Int32Array;
+	/** how far round a part it has to see in an era of so many years, metres, where something does pass, so that the part next to it comes to the same */
+	halo?( cell: number, years: number ): number;
 	/** the rubble it left on its chart */
 	left?(): Heap[];
 	/** works on an area once its parts are together */
@@ -188,7 +203,7 @@ export interface Process {
 	/** how far round an area `act` looks, metres */
 	reach?( set: Setting ): number;
 	/**
-	 * How deep the rock is gone at one spot of the outside, metres, asked when somebody looks closely enough.
+	 * How deep the rock is gone at one spot of its face, metres, asked when somebody looks closely enough.
 	 * A single spot cannot know whether it is held. So all that lies behind a spot gets its one answer, and
 	 * what is left holds on to the rock behind it.
 	 */

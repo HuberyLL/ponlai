@@ -4,10 +4,13 @@
 // The way is found from those rivers inwards, like that of water over the ground; but down there it is
 // no matter what is steep, only how readily the rock gives way: the cheapest path through the rock, as
 // Paris and others ( 2021 ) grow cave networks.
-import type { Chart, Hollow, Process, Setting } from '../kernel/types.ts';
+//
+// Seen closely, it takes most from the soft beds, and where the water turns it scoops the walls out: bowls
+// side by side that meet in sharp edges.
+import type { Chart, Hollow, Process, Setting, Spot } from '../kernel/types.ts';
 import { cellAt, cellX, cellZ, DI, DIAGONAL, DJ } from '../kernel/chart.ts';
 import { addHollow, POINT } from '../kernel/hollow.ts';
-import { hash, layered } from '../kernel/maths.ts';
+import { hash, layered, mix } from '../kernel/maths.ts';
 import { newQueue } from '../kernel/queue.ts';
 
 export interface DissolveNumbers {
@@ -23,13 +26,19 @@ export interface DissolveNumbers {
 	dips: [ number, number ];
 }
 
+/** How deep the walls are scooped out, and how far apart their hardest and softest beds stand, metres. */
+export interface ScoopNumbers { scoops: number; ledges: number }
+
 /** Where water goes down from the ground to the head of a way. */
 interface Head { x: number; z: number; wide: number; deep: number }
 
 /** points to each cell that a way passes */
 const POINTS = 2;
 
-export function dissolve( p: DissolveNumbers ): Process {
+/** On the last level it needs only the numbers of the walls. */
+export function dissolve( p: DissolveNumbers & Partial<ScoopNumbers> ): Process {
+
+	const { scoops = 0, ledges = 0 } = p;
 
 	/** the water that passes each point, as a root of the ground it comes from, metres */
 	let carries: Float64Array[] = [], ways: Hollow[] = [], heads: Head[] = [];
@@ -83,7 +92,47 @@ export function dissolve( p: DissolveNumbers ): Process {
 			} );
 
 		},
+		at: scoops || ledges ? ( set, spot, width ) => spot.inside ? worn( set, spot, width, scoops, ledges ) : 0 : undefined,
 	};
+
+}
+
+/** how long the bowls are, metres: large ones, and in them small ones; they are as deep as they are long, in a measure */
+const BOWLS = [ 7.5, 2.4 ];
+
+/** Metres of rock lost at one spot of a wall. */
+function worn( set: Setting, { x, y, z }: Spot, width: number, scoops: number, ledges: number ): number {
+
+	const [ long, short ] = BOWLS;
+	return ledges * ( 0.5 - between( set, x, y, z ) ) + scoops * bowl( x, y, z, long, set.seed + 141 ) + ( width < 0.8 * short ? scoops * short / long * bowl( x, y, z, short, set.seed + 142 ) : 0 );
+
+}
+
+/** metres over which one bed passes into the next */
+const PASSES = 1.2;
+
+/** how hard the rock is at a place, 0 to 1, without a step from bed to bed */
+function between( { rock }: Setting, x: number, y: number, z: number ): number {
+
+	const own = rock.bed( x, y, z ), up = rock.bed( x, y + PASSES / 2, z ), down = rock.bed( x, y - PASSES / 2, z ), hard = rock.hardness( own );
+	if ( up !== own ) return mix( hard, rock.hardness( up ), 0.5 - ( rock.floor( x, y + PASSES / 2, z ) - y ) / PASSES );
+	if ( down !== own ) return mix( hard, rock.hardness( down ), 0.5 - ( y - rock.floor( x, y, z ) ) / PASSES );
+	return hard;
+
+}
+
+/** how deep the bowls of a length are at a place: 1 in the middle of one, least where they meet. They lie flat, a little longer than they are high */
+function bowl( x: number, y: number, z: number, long: number, seed: number ): number {
+
+	const a = x / long, b = y / ( 0.7 * long ), c = z / long, i = Math.floor( a ), j = Math.floor( b ), k = Math.floor( c );
+	let near = 1;
+	for ( let w = k - 1; w <= k + 1; w ++ ) for ( let v = j - 1; v <= j + 1; v ++ ) for ( let u = i - 1; u <= i + 1; u ++ ) {
+
+		const s = seed + w * 7919, dx = u + hash( u, v, 1, s ) - a, dy = v + hash( u, v, 2, s ) - b, dz = w + hash( u, v, 3, s ) - c;
+		near = Math.min( near, dx * dx + dy * dy + dz * dz );
+
+	}
+	return 1 - near;
 
 }
 

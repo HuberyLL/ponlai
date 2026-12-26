@@ -19,6 +19,7 @@
 //   --haze M            how far one sees through the air (5200)
 //   --sun X,Y,Z         the way to the sun (-0.55,0.62,0.55)
 //   --dry               leaves the streams uncoloured
+//   --loose R,G,B       a colour, each part from 0 to 1, for what lies loose on the ground
 //   --seed N            another world of the same recipe (its own seed)
 //   --law JSON          changes laws of the recipe, as '{"fall":true}': the same recipe in another world
 // A value that starts with a minus is written with =, as --to=-300,40,300.
@@ -35,7 +36,7 @@ import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { parseArgs } from 'node:util';
 import { encodePng } from '../kit/png.mjs';
-import { cellAt } from '../../packages/terrain/kernel/chart.ts';
+import { cellAt, linearAt } from '../../packages/terrain/kernel/chart.ts';
 import { closeUp, growGround, settingOf } from '../../packages/terrain/kernel/evaluate.ts';
 import { nearby, solidAt, spanAt } from '../../packages/terrain/kernel/ground.ts';
 import { POINT, runsAt } from '../../packages/terrain/kernel/hollow.ts';
@@ -45,7 +46,7 @@ import { growArea, share } from './grow.mjs';
 import { meshTile } from './mesh.mjs';
 import { render } from './render.mjs';
 
-const TILE = 32, WATER = [ 0.2, 0.33, 0.44 ];
+const TILE = 32, WATER = [ 0.07, 0.17, 0.23 ];
 
 /** a level sheet, the sea: squares of 20 m under a camera and wider ones out to where the haze hides its edge */
 function level( [ x, , z ], y, n = 200, side = 20 ) {
@@ -63,11 +64,28 @@ function level( [ x, , z ], y, n = 200, side = 20 ) {
 
 }
 
+/** the water that stands on a chart, as a level sheet for each: it ends in the ground beside it, one cell on */
+function ponds( { w, h, cell, i0, j0, rock, pool } ) {
+
+	const pos = [], nor = [], idx = [], wet = ( k ) => rock[ k ] < pool[ k ];
+	for ( let j = 1; j < h - 1; j ++ ) for ( let i = 1; i < w - 1; i ++ ) {
+
+		const k = j * w + i, by = [ k, k - 1, k + 1, k - w, k + w, k - w - 1, k - w + 1, k + w - 1, k + w + 1 ].find( wet );
+		if ( by === undefined || rock[ k ] < pool[ by ] !== wet( k ) ) continue;
+		const v = pos.length / 3;
+		for ( const [ a, b ] of [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ] ) { pos.push( ( i0 + i + a ) * cell, pool[ by ], ( j0 + j + b ) * cell ); nor.push( 0, 1, 0 ); }
+		idx.push( v, v + 2, v + 1, v, v + 3, v + 2 );
+
+	}
+	return { pos, nor, idx };
+
+}
+
 if ( isMainThread ) {
 
 	const one = ( d ) => ( { type: 'string', default: d } ), many = { type: 'string', multiple: true };
 	const { values: o, positionals: [ name, out ] } = parseArgs( { allowPositionals: true, options: {
-		eye: many, to: many, fov: one( '44' ), step: one( '2' ), far: one( '1800' ), size: one( '960x540' ), smooth: one( '1' ), sky: one( '48' ), grain: one( '2048' ), haze: one( '5200' ), sun: one( '-0.55,0.62,0.55' ), seed: { type: 'string' }, law: one( '{}' ), dry: { type: 'boolean' },
+		eye: many, to: many, fov: one( '44' ), step: one( '2' ), far: one( '1800' ), size: one( '960x540' ), smooth: one( '1' ), sky: one( '48' ), grain: one( '2048' ), haze: one( '5200' ), sun: one( '-0.55,0.62,0.55' ), seed: { type: 'string' }, law: one( '{}' ), dry: { type: 'boolean' }, loose: { type: 'string' },
 	} } );
 	const nums = ( s ) => s.split( /[,x]/ ).map( Number ), step = Number( o.step ), far = Number( o.far ), [ W, H ] = nums( o.size ), smooth = Number( o.smooth ), fov = Number( o.fov );
 	const threads = Math.max( 1, availableParallelism() - 1 ), t0 = performance.now(), since = () => ( ( performance.now() - t0 ) / 1000 ).toFixed( 1 ) + ' s';
@@ -117,6 +135,7 @@ if ( isMainThread ) {
 	} ) ) );
 	const count = ( key ) => meshes.reduce( ( s, m ) => s + m[ key ].length, 0 ), casts = count( 'idx' );
 	if ( sea !== null ) for ( const { eye } of views ) meshes.push( level( eye, sea ) );
+	meshes.push( ponds( chart ) );
 	const floats = ( n ) => new Float32Array( new SharedArrayBuffer( n * 4 ) ), mesh = { pos: floats( count( 'pos' ) ), nor: floats( count( 'pos' ) ), idx: new Uint32Array( new SharedArrayBuffer( count( 'idx' ) * 4 ) ), casts };
 	let v = 0, i = 0;
 	for ( const m of meshes ) {
@@ -130,25 +149,26 @@ if ( isMainThread ) {
 
 	// the streams that the first level laid, in blue: the cells they pass, their corners rounded off, and the middle of the hollows that have a roof somewhere
 	const roofs = new Set( world.chart.hollows.filter( ( { line } ) => line.some( ( v, q ) => q % POINT === 5 && v < 0 ) ).map( ( { id } ) => id ) ), wet = g.hollows.filter( ( { id } ) => roofs.has( id ) );
-	const tint = ( x, y, z ) => {
+	const pale = o.loose ? nums( o.loose ) : null, tint = ( x, y, z ) => {
 
-		if ( sea !== null && y <= sea + 0.3 ) return WATER;
+		const { fixed, sinks, low, w, h, cell, i0, j0 } = chart, k = cellAt( chart, x, z ), own = pale && linearAt( chart, chart.loose, x, z ) > 0.5 ? pale : null;
+		if ( ( sea !== null && y <= sea + 0.3 ) || Math.abs( y - chart.pool[ k ] ) < 0.05 ) return WATER;
+		if ( o.dry ) return own;
 		if ( Math.abs( y - runsAt( wet, x, z ) ) < 2.5 ) return WATER;
-		const { fixed, sinks, low, w, h, cell, i0, j0 } = chart, k = cellAt( chart, x, z );
-		if ( y > low[ k ] + 4 ) return null;
+		if ( y > low[ k ] + 4 ) return own;
 		let near = 0;
 		for ( let j = Math.max( 0, Math.floor( k / w ) - 2 ); j <= Math.min( h - 1, Math.floor( k / w ) + 2 ); j ++ ) for ( let i = Math.max( 0, k % w - 2 ); i <= Math.min( w - 1, k % w + 2 ); i ++ ) {
 
 			if ( fixed[ j * w + i ] && ! sinks[ j * w + i ] ) near += Math.max( 0, 1 - Math.hypot( x / cell - 0.5 - i0 - i, z / cell - 0.5 - j0 - j ) / 1.7 );
 
 		}
-		return near > 0.85 ? WATER : null;
+		return near > 0.85 ? WATER : own;
 
 	};
 	for ( let k = 0; k < views.length; k ++ ) {
 
 		const file = k ? out.replace( '.png', `-${ k + 1 }.png` ) : out;
-		const p = await render( mesh, { ...views[ k ], width: W * smooth, height: H * smooth, fov, sky: Number( o.sky ), haze: Number( o.haze ), sun: nums( o.sun ), grain: Number( o.grain ), tint: o.dry ? ( x, y ) => sea !== null && y <= sea + 0.3 ? WATER : null : tint, threads } );
+		const p = await render( mesh, { ...views[ k ], width: W * smooth, height: H * smooth, fov, sky: Number( o.sky ), haze: Number( o.haze ), sun: nums( o.sun ), grain: Number( o.grain ), tint, threads } );
 		const small = new Uint8Array( W * H * 3 );
 		for ( let y = 0; y < H; y ++ ) for ( let x = 0; x < W; x ++ ) for ( let c = 0; c < 3; c ++ ) {
 
@@ -164,7 +184,7 @@ if ( isMainThread ) {
 
 } else if ( workerData?.mesh ) {
 
-	const { mesh: recipe, ground, first, step } = workerData, g = { ...ground, set: settingOf( recipe, makers, first ), close: closeUp( recipe.levels.at( - 1 ), makers ) };
+	const { mesh: recipe, ground, first, step } = workerData, g = { ...ground, set: settingOf( recipe, makers, first, ground.chart ), close: closeUp( recipe.levels.at( - 1 ), makers ) };
 	parentPort.on( 'message', ( [ x, z, v ] ) => {
 
 		// a coarser square reaches a step further, so that no gap shows where it meets a finer one

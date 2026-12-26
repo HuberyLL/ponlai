@@ -150,13 +150,14 @@ function loosen( g: Ground, b: Blocks, m: Mass, { taper, least }: BreakNumbers )
 	if ( place.length < least ) return null;
 	const mass = new Set( place.map( ( p ) => p.k ) );
 	const w = i1 - i0 + 3, h = j1 - j0 + 3, n = w * h;
-	const blocks: Blocks = { i0: i0 - 1, j0: j0 - 1, w, h, top: new Float64Array( n ).fill( - Infinity ), foot: new Float64Array( 4 * n ).fill( - Infinity ), tired: new Float32Array( n ), part: new Int32Array( n ).fill( - 1 ), stands: new Uint8Array( n ) };
+	const blocks: Blocks = { i0: i0 - 1, j0: j0 - 1, w, h, top: new Float64Array( n ).fill( - Infinity ), lean: new Float64Array( 2 * n ), foot: new Float64Array( 4 * n ).fill( - Infinity ), tired: new Float32Array( n ), part: new Int32Array( n ).fill( - 1 ), stands: new Uint8Array( n ) };
 	const under = new Float64Array( n ).fill( Infinity ), half = 0.5 * ( top - m.level ), middle = m.level + half;
 	let volume = 0;
 	for ( const { k, i, j, end } of place ) {
 
 		const o = ( j - blocks.j0 ) * w + i - blocks.i0;
 		blocks.top[ o ] = b.top[ k ];
+		blocks.lean.set( b.lean.subarray( 2 * k, 2 * k + 2 ), 2 * o );
 		blocks.stands[ o ] = 1;
 		under[ o ] = end;
 		volume += area( i, j ) * ( b.top[ k ] - end );
@@ -166,6 +167,7 @@ function loosen( g: Ground, b: Blocks, m: Mass, { taper, least }: BreakNumbers )
 	for ( const { k, i, j } of place ) {
 
 		b.top[ k ] = under[ ( j - blocks.j0 ) * w + i - blocks.i0 ];
+		b.lean.fill( 0, 2 * k, 2 * k + 2 );
 		if ( b.top[ k ] - lowUnder( g, i, j ) < 5 ) b.stands[ k ] = 0;
 
 	}
