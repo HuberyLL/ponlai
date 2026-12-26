@@ -19,7 +19,7 @@ import { TO_SCREEN } from './colours.ts';
 import lay from './lay.wgsl?raw';
 import { Round } from './Round.ts';
 import { heavenOf } from './skies.ts';
-import { BROOK, CALM, FRESH, LOOK, RIPPLES, TEA } from './waters.ts';
+import { BROOK, CALM, CHALK, FRESH, inModel, LOOK, RIPPLES, SALT, TEA } from './waters.ts';
 
 export interface Job {
 	/** the picture's file */
@@ -38,7 +38,7 @@ export interface Job {
 	bounces?: number;
 	/** how much of each part of the water's light is shown; `surface: false`: the wood alone, dry */
 	parts?: Parts;
-	/** for how many seconds the brook has run when the picture is taken; 0: the pool stands full and still, and nothing runs */
+	/** for how many seconds the brook has run when the picture is taken; 0: the pool stands full and still, and nothing runs. (All that is told in seconds and metres here is meant for the place itself; only a camera stands in its model.) */
 	runs?: number;
 	/** what this place's waters do otherwise than waters.ts says */
 	brook?: Partial<BrookKind>;
@@ -46,8 +46,8 @@ export interface Job {
 	look?: Partial<SurfLook>;
 	/** nothing comes in: a pool of its own, with what drips from the trees */
 	still?: boolean;
-	/** what the water is like; by default clear, and stained by leaves where it is still */
-	water?: 'fresh' | 'tea';
+	/** what the water is like; by default clear, stained by leaves where it is still, and full of chalk in the great falls' lagoon */
+	water?: 'fresh' | 'tea' | 'chalk' | 'salt';
 	/** what the waters are in each cell goes along, for looking into: height, depth or less than nothing, velocity ( level.wgsl ); the foam; how wet the ground is; the air round the falls ( breath.wgsl ); and the last frames of what the water mirrors and of what lies in it, and its surface as it is drawn ( skin.wgsl ) */
 	fields?: boolean;
 	/** the level of the water that mirrors; by default the pool's */
@@ -56,13 +56,17 @@ export interface Job {
 	frames?: number;
 	each?: number;
 }
-interface SkyFile { sunlight: Vec; sun: number; way: number }
+/** A sky of the wood's lab: what the sun or the moon sends, how high it stands and which way; a great moon has a face, that wide, degrees, and the eye sees no more than a share of such a night's sky. */
+interface SkyFile { sunlight: Vec; sun: number; way: number; wide?: number; face?: string; sky_seen?: number }
 
 declare global {
 
 	interface Window { __GLADE__?: { ready: boolean; shoot( job: Job ): Promise<Record<string, unknown>> } }
 
 }
+
+/** How long a picture is lit, seconds. */
+const SHUTTER = 1 / 48;
 
 // eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
 const now = () => performance.now();
@@ -81,9 +85,13 @@ export async function startGlade( address: string ): Promise<void> {
 	/** What shines at an hour. */
 	async function shining( sun: NonNullable<Job[ 'sun' ]>, mist: Mist | null ): Promise<Shining> {
 
-		if ( typeof sun !== 'string' ) return { ...await ( await ( days ??= Day.load( address ) ) ).at( ...sun ), mist };
-		const { sunlight, sun: height, way } = skies[ sun ], data: ArrayBuffer = await fetch( `${ address }sky/${ sun }.f32` ).then( ( r ) => r.arrayBuffer() ), sky: Panorama = { width: 1024, height: 512, data: new Float32Array( data ) };
-		return { sun: Math.max( ...sunlight ) > 0 ? { toward: sunward( height, way ), light: sunlight } : null, sky, mist };
+		const near = place.kindle( () => true );
+		if ( typeof sun !== 'string' ) return { ...await ( await ( days ??= Day.load( address ) ) ).at( ...sun ), mist, ...near };
+		const { sunlight, sun: height, way, wide: disc, face, sky_seen: seen } = skies[ sun ], picture = face && await fetch( `${ address }sky/${ face }.f16` ).then( ( r ) => r.arrayBuffer() ), data: ArrayBuffer = await fetch( `${ address }sky/${ sun }.f32` ).then( ( r ) => r.arrayBuffer() ), wide = Math.sqrt( data.byteLength / 8 ), sky: Panorama = { width: wide, height: wide / 2, data: new Float32Array( data ) };
+		return {
+			sun: Math.max( ...sunlight ) > 0 ? { toward: sunward( height, way ), light: sunlight, half: disc && disc / 2 * Math.PI / 180 } : null, sky, mist,
+			seen: { sky: seen, face: picture ? { size: Math.sqrt( picture.byteLength / 8 ), data: new Uint16Array( picture ) } : null }, ...near,
+		};
 
 	}
 
@@ -92,7 +100,7 @@ export async function startGlade( address: string ): Promise<void> {
 	function brookAfter( seconds: number, still: boolean, { shore, foam, carry, ...other }: Partial<BrookKind> = {} ): Promise<{ brook: Breakers; level: number }> {
 
 		const key = keyOf( seconds, still, { shore, foam, carry, ...other } );
-		if ( ! brooks.has( key ) ) brooks.set( key, begin( kernels, basin, { ...BROOK, ...( still ? { waves: CALM } : {} ), ...other, shore: { ...BROOK.shore, ...shore }, foam: { ...BROOK.foam, ...foam }, carry: { ...BROOK.carry, ...carry } }, seconds > 0 && ! still ).then( async ( begun ) => {
+		if ( ! brooks.has( key ) ) brooks.set( key, begin( kernels, basin, { ...BROOK, ...basin.waters, ...( still ? { waves: CALM } : {} ), ...other, shore: { ...BROOK.shore, ...shore }, foam: { ...BROOK.foam, ...foam }, carry: { ...BROOK.carry, ...carry } }, seconds > 0 && ! still ).then( async ( begun ) => {
 
 			if ( seconds > 0 ) await begun.brook.start( Math.max( seconds - 20, 0 ), Math.min( seconds, 20 ) );
 			return begun;
@@ -151,9 +159,9 @@ export async function startGlade( address: string ): Promise<void> {
 
 	let held: { key: string; light: Light } | null = null;
 	/** The wood's light round a view: what stands there never changes, so it serves until the eye goes elsewhere. */
-	function lightFor( { eye, target }: PlaceView ): Light {
+	function lightFor( { eye, target }: PlaceView, hour: string ): Light {
 
-		const key = JSON.stringify( [ eye, target ] );
+		const key = JSON.stringify( [ eye, target, place.show( hour ) ] );
 		if ( held?.key !== key ) {
 
 			held?.light.destroy();
@@ -166,8 +174,9 @@ export async function startGlade( address: string ): Promise<void> {
 
 	}
 
-	async function shoot( { name, view: which, width, height, sun = 'noon', mist = null, weather = {}, passes = 32, facets = 4, bounces = 6, parts = {}, runs = 0, still = false, water: what = still ? 'tea' : 'fresh', brook: as = {}, look = {}, fields = false, level: asked, frames = 1, each = 1 / 12 }: Job ): Promise<Record<string, unknown>> {
+	async function shoot( { name, view: which, width, height, sun = 'noon', mist: air = null, weather = {}, passes = 32, facets = 4, bounces = 6, parts = {}, runs: seconds = 0, still = false, water: what = still ? 'tea' : basin.size > 1 ? 'chalk' : 'fresh', brook: as = {}, look = {}, fields = false, level: asked, frames = 1, each: between = 1 / 12 }: Job ): Promise<Record<string, unknown>> {
 
+		const { size: model } = basin, sooner = 1 / Math.sqrt( model ), runs = seconds * sooner, each = between * sooner, mist = air && { ...air, thick: air.thick * model, top: air.top / model, far: air.far / model };
 		const t0 = now(), took: Record<string, number> = {}, step = ( what: string ) => { took[ what ] = Math.round( now() - t0 ); }, at = typeof which === 'string' ? place.file.views[ which ] : which, { brook, level: full } = await brookAfter( runs, still, as ), level = asked ?? full, wet = parts.surface !== false;
 		/** The water as it stands so many seconds after the first picture. */
 		const stand = async ( after: number ): Promise<void> => {
@@ -182,12 +191,11 @@ export async function startGlade( address: string ): Promise<void> {
 		};
 		step( 'water' );
 		await stand( 0 );
-		const light = lightFor( at );
+		const light = lightFor( at, sun === 'moon' ? sun : 'day' );
 		place.weather.set( { wet: 0.12, ...weather, pools: wet }, roundView( at.eye, at.target ).middle );
-		place.show( 'day' );
 		place.paint( 'real' );
 		place.blow( null );
-		const shines = await shining( sun, mist ), heaven: Heaven = heavenOf( kernels, shines ), kind = { fresh: FRESH, tea: TEA }[ what ], deep = lightOf( kind, heaven );
+		const shines = await shining( sun, mist ), heaven: Heaven = heavenOf( kernels, shines ), moonlit = !! shines.seen?.face, kind = inModel( { fresh: FRESH, tea: TEA, chalk: CHALK, salt: SALT }[ what ], model ), deep = lightOf( kind, heaven );
 		heaven.bake( deep );
 		light.shine( shines );
 		for ( const { run } of light.work( { bounces } ) ) run();
@@ -220,7 +228,7 @@ export async function startGlade( address: string ): Promise<void> {
 			if ( frame === 0 ) depths.bake( below );
 			depths.cast( below, { surface: over.water, foam: over.laid ?? undefined, rows: rows[ 1 ], columns: rows[ 0 ], left } );
 			below.go();
-			const given = depths.given( level, canopied.shade ), surface = new Surface( kernels, { heaven, water: kind, waves: brook.waves, shares: RIPPLES, foam: surf.given( kind, heaven ), facets, parts, stands: 1 + 2 + 4 + 8 + 16, low: basin.low } );
+			const given = depths.given( level, canopied.shade ), surface = new Surface( kernels, { heaven, water: kind, waves: brook.waves, shares: RIPPLES, foam: surf.given( kind, heaven ), facets, parts: moonlit ? { ...parts, glints: 0 } : parts, stands: 1 + 2 + 4 + 8 + 16, low: basin.low } );
 			await device.queue.onSubmittedWorkDone();
 			if ( frame === 0 ) step( 'surface' );
 
@@ -231,7 +239,7 @@ export async function startGlade( address: string ): Promise<void> {
 
 					work.draw( { colorAttachments: [ { view: into.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 0, 0, 0, 0 ] } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } }, ( pass, set ) => {
 
-						if ( airy ) falls?.draw( pass, set, { E, ...airy.given( breath ) }, { turn, mirror } );
+						if ( airy ) falls?.draw( pass, set, { E, ...airy.given( breath ) }, { turn, mirror, look: { shutter: SHUTTER * sooner } } );
 
 					} );
 

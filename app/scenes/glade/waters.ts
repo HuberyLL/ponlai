@@ -1,5 +1,5 @@
 // The waters of the glade in numbers: how the brook runs, what fresh water is made of, how its foam and its ripples look.
-import { WEATHERS, type Shares, type SurfLook, type WaterKind } from '../../../packages/render/sea/index.ts';
+import { WEATHERS, type Shares, type SurfLook, type Vec, type WaterKind } from '../../../packages/render/sea/index.ts';
 import type { BrookKind } from './Basin.ts';
 
 /** Clear water that has come through a wood: red dies first, as in the sea; and what the leaves have stained it with takes some of the blue. So it goes from clear to a pale green with depth. Hardly anything hangs in it. */
@@ -8,8 +8,18 @@ export const FRESH: WaterKind = { absorb: [ 0.325, 0.085, 0.11 ], fill: [ 0.8, 0
 /** The water of a pool that lies still among trees: the leaves have made it a weak tea. What they give it takes 1.2 of a ray's blue at 440 nm in a metre and less the longer the wave, by exp( -0.017 / nm ), over what water takes by itself; so what shines through is amber. */
 export const TEA: WaterKind = { ...FRESH, absorb: [ 0.34, 0.3, 0.77 ], deep: [ 0.0055, 0.0055, 0.0018 ], milk: [ 0.45, 0.46, 0.32 ] };
 
+/** The water of a river that has come through chalk, in its lagoon: fine white dust hangs in it and gives back what the water leaves of the light, a blue green. */
+export const CHALK: WaterKind = { ...FRESH, absorb: [ 0.28, 0.06, 0.035 ], fill: [ 0.7, 0.28, 0.27 ], deep: [ 0.016, 0.105, 0.115 ], milk: [ 0.2, 0.55, 0.6 ], thin: [ 0.62, 0.78, 0.82 ], over: [ 0.62, 0.65, 0.65 ], white: [ 0.86, 0.88, 0.89 ] };
+
+/** The sea's own water, left behind in shallow pools on the sand. */
+export const SALT: WaterKind = { ...FRESH, absorb: [ 0.31, 0.065, 0.045 ], fill: [ 0.5, 0.2, 0.2 ], deep: [ 0.01, 0.045, 0.055 ], milk: [ 0.3, 0.5, 0.52 ] };
+
+/** A water as it looks in a model so many times smaller than what it shows: a metre of it does what so many metres do. */
+export const inModel = ( { absorb, fill, ...water }: WaterKind, size: number ): WaterKind => ( { ...water, absorb: scaled( absorb, size ), fill: scaled( fill, size ) } );
+const scaled = ( [ r, g, b ]: Vec, by: number ): Vec => [ r * by, g * by, b * by ];
+
 export const BROOK: BrookKind = {
-	pool: [ - 0.6, 2.2 ],
+	pools: [ [ - 0.6, 2.2 ] ],
 	// (most of its water comes up in the pool itself, as it does where the ground is limestone)
 	springs: [ { at: [ 2.5, 5.25 ], wide: 0.4, flow: 0.0045 }, { at: [ - 0.7, 6.1 ], wide: 0.4, flow: 0.0045 }, { at: [ - 1.4, 1.6 ], wide: 0.7, flow: 0.036 }, { at: [ 9.6, - 6 ], wide: 0.9, flow: - 0.6 } ],
 	waves: { weather: { ...WEATHERS.trade, wind: 1.6, age: 3, way: 0.6, ripple: 0.05, narrow: 0.6, gain: 0.35, gust: 0.6, patch: 3, swell: [ 1e-4, 0.6, 0, 3 ] }, seed: 5 },
