@@ -57,6 +57,13 @@ const PLATES = ( () => {
 /** the corner of a door leaf, seen with the lattice it frames cut away */
 const LEAF = ( size: Vec ): Carved => ( { ...DOOR, form: { kind: 'box', size }, fine: 0.0015 } );
 
+/** What a tower ends in, one metre high: a bowl turned over, petals on it, rings of cast iron on a pole, each smaller than the one below, a canopy, a moon and two pearls. */
+const SPIRE: Carved = { ...CAST, fine: 0.0045, form: { kind: 'turned', line: [
+	[ - 0.12, 0 ], ...sharp( [ - 0.12, 0.1 ], [ 0, 0.13 ], [ 0.03, 0.13 ], [ 0.035, 0.112 ] ), [ 0.06, 0.11 ], [ 0.09, 0.098 ], [ 0.115, 0.07 ], ...sharp( [ 0.125, 0.045 ] ), [ 0.135, 0.075 ], [ 0.15, 0.1 ], ...sharp( [ 0.17, 0.118 ], [ 0.172, 0.05 ], [ 0.185, 0.02 ] ),
+	...Array.from( { length: 7 }, ( _, k ) => { const x = 0.215 + 0.062 * k, r = 0.098 - 0.0075 * k; return sharp( [ x, 0.02 ], [ x + 0.002, r - 0.012 ], [ x + 0.004, r ], [ x + 0.022, r ], [ x + 0.024, r - 0.012 ], [ x + 0.026, 0.02 ] ); } ).flat(),
+	...sharp( [ 0.665, 0.018 ], [ 0.668, 0.075 ], [ 0.68, 0.078 ] ), [ 0.7, 0.055 ], [ 0.72, 0.02 ], ...sharp( [ 0.735, 0.014 ] ), [ 0.76, 0.034 ], [ 0.79, 0.045 ], [ 0.82, 0.034 ], ...sharp( [ 0.845, 0.013 ] ), [ 0.86, 0.026 ], [ 0.885, 0.034 ], [ 0.91, 0.026 ], ...sharp( [ 0.93, 0.01 ] ), [ 0.955, 0.013 ], [ 0.98, 0.009 ], [ 1, 0 ],
+] } };
+
 /** A bell under the corner of an eave: the wind takes the plate that hangs from its tongue. */
 const BELL = {
 	cup: { ...CAST, ...GREEN_BRONZE, fine: 0.0009, edge: 0.0012, form: { kind: 'joined', soft: 0.003, of: [
@@ -81,7 +88,7 @@ const IRONWORK = {
 	board: { ...COMMON.plank, size: [ 0.86, 0.03, 0.2 ] } as typeof COMMON.plank,
 };
 
-export const METALS = { materials: MATERIALS, stud: STUD, door: DOOR, knocker: KNOCKER, plates: PLATES, stile: LEAF( [ 0.098, 0.72, 0.06 ] ), rail: LEAF( [ 0.72, 0.098, 0.058 ] ), field: LEAF( [ 0.7, 0.62, 0.02 ] ), bell: BELL, ironwork: IRONWORK };
+export const METALS = { materials: MATERIALS, stud: STUD, door: DOOR, knocker: KNOCKER, plates: PLATES, stile: LEAF( [ 0.098, 0.72, 0.06 ] ), rail: LEAF( [ 0.72, 0.098, 0.058 ] ), field: LEAF( [ 0.7, 0.62, 0.02 ] ), bell: BELL, spire: SPIRE, ironwork: IRONWORK };
 
 export const METAL_SAMPLES: Readonly<Record<string, Sample<typeof METALS>>> = {
 	studs: ( build, { stud, door }, seed ) => {

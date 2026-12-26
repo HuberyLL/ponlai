@@ -45,7 +45,9 @@ export interface Rail extends Named { as: 'rail' | 'parapet' | 'battlement'; lin
 /** The raised ground a house stands on, and the steps up to it: where they begin at its edge, how wide they are, how many. */
 export interface Ground extends Named { corners: Corner[]; foot: number; high: number; /** its faces swell and draw in */ moulded?: boolean }
 export interface Steps { at: Vec; out: Vec; wide: number; high: number; count: number; tread: number }
-export interface Roof { sides: Side[]; closing: Closing[ 'as' ]; /** how far in each purlin lies, the outermost first */ purlins: number[]; /** how thick a rafter is, and all that lies on the purlins, metres */ rafter: number; thick: number }
+/** What stands on the point of a roof, or on the middle of its ridge, where that is more than its list gives every point: a knob, the spire of a tower. */
+export interface Crest { as: 'knob' | 'spire'; high: number }
+export interface Roof { sides: Side[]; closing: Closing[ 'as' ]; crest?: Crest; /** how far in each purlin lies, the outermost first */ purlins: number[]; /** how thick a rafter is, and all that lies on the purlins, metres */ rafter: number; thick: number }
 export interface Skeleton { grounds: Ground[]; steps: Steps[]; posts: Post[]; bars: Bar[]; brackets: Brackets[]; bays: Bay[]; walls: Wall[]; roofs: Roof[]; floors: Floor[]; flights: Flight[]; rails: Rail[]; vaults: Vault[]; fronts: Front[] }
 /** A skeleton of some of these: whoever plans a house in another way than a frame's begins here. */
 export const bones = ( some: Partial<Skeleton> = {} ): Skeleton => ( { grounds: [], steps: [], posts: [], bars: [], brackets: [], bays: [], walls: [], roofs: [], floors: [], flights: [], rails: [], vaults: [], fronts: [], ...some } );
@@ -78,6 +80,7 @@ export interface FramePlan {
 	/** how far the eave hangs out over the posts' axes; how much of what is beyond the purlin lies flatter, and how steep that is; whether one row of rafters carries all of it */
 	eave: { out: number; flatter?: { share: number; slope: number }; single?: boolean };
 	closing: Closing | Decked;
+	crest?: Crest;
 	sweep?: Sweep;
 	/** how thick a rafter is, and what lies on it: boards, clay, the tiles' bed */
 	rafter: number;
@@ -160,7 +163,7 @@ export function framed( plan: FramePlan, from = 0 ): Skeleton {
 	/** how high over the eave's purlin the roof lies on a side line, so far from the front; how high it is over a place on the back line */
 	const roofAt = ( a: number ) => closing.as === 'lean' ? height( a ) : height( Math.min( a, all - a, closing.as === 'half' ? closing.upto : Infinity ) ), raised = closing.as === 'lean' ? height( all ) : 0;
 	const depths = rise.filter( ( [ d ] ) => d >= - ( brackets?.reach ?? 0 ) - 1e-6 ).map( ( [ d ] ) => d );
-	if ( closing.as !== 'floor' ) out.roofs.push( { sides, closing: closing.as, purlins: depths, rafter, thick: cover } );
+	if ( closing.as !== 'floor' ) out.roofs.push( { sides, closing: closing.as, purlins: depths, rafter, thick: cover, crest: plan.crest } );
 
 	// ---- the ground, a little wider than the posts, and the steps to it
 	const wider = ( by: number ): Corner[] => widened( corners, by );

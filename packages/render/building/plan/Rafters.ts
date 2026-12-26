@@ -33,7 +33,7 @@ export function raftersOf( side: Side, { lines, apart, beam }: { lines: readonly
 	}
 	for ( const which of [ 0, 1 ] as const ) {
 
-		const sign = which ? 1 : - 1, end = side.ends[ which ], fans = 'hip' in end && side.sweep.reach > 0 && side.sweep.out > 0, still = fans ? reachAt( side, which, first ) - beam : Infinity;
+		const sign = which ? 1 : - 1, end = side.ends[ which ], fans = 'hip' in end && end.hip > 0 && side.sweep.reach > 0 && side.sweep.out > 0, still = fans ? reachAt( side, which, first ) - beam : Infinity;
 		let last = 0;
 		// (beside one another, the two halves of a side from its middle)
 		for ( let a = apart / 2; a < Math.min( still, reachAt( side, which, foot ) - ( 'hip' in end ? beam : 0 ) ) + 1e-6; a += apart ) {

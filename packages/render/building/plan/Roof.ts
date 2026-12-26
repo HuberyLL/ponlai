@@ -96,7 +96,7 @@ export function reachAt( side: Side, which: 0 | 1, d: number ): number {
 
 	const end = side.ends[ which ];
 	if ( 'over' in end ) return side.half + end.over - ( end.from === undefined ? 0 : Math.max( 0, d - end.from ) );
-	return end.upto !== undefined && d > end.upto ? end.then! : side.half - end.hip * ( d - side.sweep.out * fades( side, d ) );
+	return end.upto !== undefined && d > end.upto ? end.then! : side.half - end.hip * ( d - ( end.hip > 0 ? side.sweep.out * fades( side, d ) : 0 ) );
 
 }
 
@@ -105,7 +105,7 @@ export function onSide( side: Side, a: number, d: number, off: Over = 0 ): Vec {
 
 	const which = a < 0 ? 0 : 1, end = side.ends[ which ], far = Math.abs( a ), { sweep, lifted } = side;
 	let out = 0, up = lifted.corner * Math.max( 0, 1 - Math.max( 0, side.half - far ) / lifted.over ) ** 2;
-	if ( 'hip' in end && sweep.reach > 0 ) {
+	if ( 'hip' in end && end.hip > 0 && sweep.reach > 0 ) {
 
 		const from = side.half - end.hip * sweep.reach, t = Math.max( 0, Math.min( 1, ( far - from ) / Math.max( 1e-6, reachAt( side, which, d ) - from ) ) ), k = fades( side, d ) * t * t;
 		out = sweep.out * k;
@@ -289,7 +289,7 @@ export type Corner = readonly [ number, number ];
  */
 export type Closing = { as: 'hips' } | { as: 'gables'; over: number } | { as: 'both'; upto: number; over: number } | { as: 'skirt'; upto: number } | { as: 'half'; upto: number; over: number } | { as: 'lean'; over: number } | { as: 'cone' };
 
-/** The sides of a roof over a ring of straight lines, the front one first and then to the right; `high`: the height its rise counts from. The ring is a rectangle or has all its sides alike. */
+/** The sides of a roof over a ring of straight lines, the front one first and then to the right; `high`: the height its rise counts from. The ring is a rectangle or has all its sides alike; under a skirt it may be any that turns by itself, with inner corners too. */
 export function roofOver( corners: readonly Corner[], high: number, rise: Rise, closing: Closing, sweep: Sweep, lifted: Side[ 'lifted' ] ): Side[] {
 
 	const n = corners.length, lines = corners.map( ( [ x, z ], i ) => {
@@ -299,26 +299,28 @@ export function roofOver( corners: readonly Corner[], high: number, rise: Rise, 
 
 	} );
 	// how far a side can go in before it meets another: half the way to the one opposite; between two gables only the front and the back count
-	const halves = lines.map( ( { at }, i ) => { const o = lines[ ( i + n / 2 ) % n ].at; return Math.hypot( o[ 0 ] - at[ 0 ], o[ 2 ] - at[ 2 ] ) / 2; } ), deepest = Math.min( ...halves ), [ main ] = halves, hip = Math.tan( Math.PI / n );
+	const halves = lines.map( ( { at }, i ) => { const o = lines[ ( i + n / 2 ) % n ].at; return Math.hypot( o[ 0 ] - at[ 0 ], o[ 2 ] - at[ 2 ] ) / 2; } ), deepest = Math.min( ...halves ), [ main ] = halves;
+	/** the tangent of half the turn at each corner: more than 0 where the outline goes round it, less at an inner corner, where a side gets longer as it goes in */
+	const turns = lines.map( ( { along: q }, i ) => { const p = lines[ ( i + n - 1 ) % n ].along; return - Math.tan( Math.atan2( p[ 0 ] * q[ 2 ] - p[ 2 ] * q[ 0 ], p[ 0 ] * q[ 0 ] + p[ 2 ] * q[ 2 ] ) / 2 ); } );
 	if ( closing.as === 'cone' ) { const R = Math.hypot( corners[ 0 ][ 0 ] - corners[ n / 2 ][ 0 ], corners[ 0 ][ 1 ] - corners[ n / 2 ][ 1 ] ) / 2, o = cross( lines[ 0 ].along, UP ), middle = along( lines[ 0 ].at, o, - deepest ); return [ { ...lines[ 0 ], at: along( middle, o, R ), half: Math.PI * R, round: R, rise, top: R - 0.02, ends: [ { over: 0 }, { over: 0 } ], sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 } } ]; }
 	return lines.flatMap( ( line, i ): Side[] => {
 
-		const long = i === 0 || i === n / 2, one = ( top: number, end: End ): Side => ( { ...line, rise, top, ends: [ end, end ], sweep, lifted } );
+		const long = i === 0 || i === n / 2, one = ( top: number, end: End ): Side => ( { ...line, rise, top, ends: [ end, end ], sweep, lifted } ), hips = ( more: { upto?: number; then?: number } = {} ): Side[ 'ends' ] => [ { hip: turns[ i ], ...more }, { hip: turns[ ( i + 1 ) % n ], ...more } ], hipped = ( top: number ): Side => ( { ...one( top, { over: 0 } ), ends: hips() } );
 		switch ( closing.as ) {
 
-			case 'hips': return [ one( deepest, { hip } ) ];
-			case 'skirt': return [ one( closing.upto, { hip } ) ];
+			case 'hips': return [ hipped( deepest ) ];
+			case 'skirt': return [ hipped( closing.upto ) ];
 			case 'lean': return i ? [] : [ one( 2 * main, { over: closing.over } ) ];
 			case 'half': {
 
 				if ( long ) return [ one( main, { over: closing.over, from: closing.upto } ) ];
 				// (the small side over a gable is one of its own: it begins at the gable's edge, as high as the long ones are there)
 				const { upto } = closing, h = heightOf( rise ), first = ( h( upto + 0.1 ) - h( upto ) ) / 0.1, up = Array.from( { length: 9 }, ( _, k ) => ( main - upto ) * k / 8 );
-				return [ { ...one( main - upto, { hip } ), at: along( along( line.at, UP, h( upto ) ), cross( line.along, UP ), closing.over ), half: main - upto, rise: [ [ - 0.12, - 0.12 * first ], ...up.map( ( d ) => [ d, h( upto + d ) - h( upto ) ] as const ) ], sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 } } ];
+				return [ { ...hipped( main - upto ), at: along( along( line.at, UP, h( upto ) ), cross( line.along, UP ), closing.over ), half: main - upto, rise: [ [ - 0.12, - 0.12 * first ], ...up.map( ( d ) => [ d, h( upto + d ) - h( upto ) ] as const ) ], sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 } } ];
 
 			}
 			case 'gables': return long ? [ one( main, { over: closing.over } ) ] : [];
-			case 'both': return [ long ? one( main, { hip, upto: closing.upto, then: line.half - closing.upto + closing.over } ) : one( closing.upto, { hip } ) ];
+			case 'both': return [ long ? { ...one( main, { over: 0 } ), ends: hips( { upto: closing.upto, then: line.half - closing.upto + closing.over } ) } : hipped( closing.upto ) ];
 
 		}
 
