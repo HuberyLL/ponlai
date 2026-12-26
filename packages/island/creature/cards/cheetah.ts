@@ -10,7 +10,7 @@ export const CHEETAH: Card = {
 	body: {
 		mix: { body: { cheetah: 1 }, ear: { cheetah: 0.5, lioness: 0.5 } },
 		grow: { ear: 0.72, eye: 1.05 },
-		neck: 22, eyes: { long: 1.05, open: 0.92, slant: 4 },
+		neck: 22, eyes: { long: 1.08, open: 0.7, slant: 9 },
 	},
 	coat: { tones: TONES, fur: fur( CLOSE, 0.95, { long: { nape: 20, ruff: 18, cheek: 16, jowl: 15, tailTip: 16 } } ), paint: [
 		{ tones: { honey: 0.4, hay: 0.4, fawn: 0.2 } },
