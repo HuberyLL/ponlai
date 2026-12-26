@@ -1,7 +1,8 @@
 // The detail system: whatever is made in the finest detail, drawn with about as many triangles as the picture has pixels.
 // This is its part on the graphics card; what it draws is built by data.ts.
-export { COUNTS, Depths, Detail, Picks, idTarget, type Hiding, type Motion, type Room, type Seen, type Standing } from './Detail.ts';
+export { COUNTS, Depths, Detail, Picks, idTarget, type Crowd, type Hiding, type Motion, type Room, type Seen, type Standing } from './Detail.ts';
 export { BUFFER, Kit, TEXTURE, type Device, type ComputePass, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type RenderPass } from './Gpu.ts';
 export { gpuDevice } from '../three/Backend.ts';
+export { PLACE } from './Pack.ts';
 export { WGSL } from './shaders.ts';
 export { skinOf, SKIN, SKINS, STRAYS, type SkinNumbers } from './Skins.ts';

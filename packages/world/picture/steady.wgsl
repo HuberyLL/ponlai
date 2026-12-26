@@ -6,6 +6,7 @@
 @group( 0 ) @binding( 2 ) var lit: texture_2d<f32>;
 @group( 0 ) @binding( 3 ) var depths: texture_depth_2d;
 @group( 0 ) @binding( 4 ) var last: texture_2d<f32>;
+@group( 0 ) @binding( 6 ) var moves: texture_2d<f32>;                    // how far the wind has taken what is there since the last picture
 @group( 0 ) @binding( 5 ) var steady: texture_storage_2d<rgba16float, write>;
 
 // ( weighed by one over its brightness, a bright speck does not outweigh all round it )
@@ -68,22 +69,25 @@ fn sharply( uv: vec2f ) -> vec3f {
 	let there = ( vec2f( spot ) + 0.5 ) * frame.size.zw;
 	var p = vec4f( frame.eye.xyz + wayOf( &frame, there ) * 60000, 1 );
 	if ( near > 0 ) { p = vec4f( placeOf( &frame, there, near ), 1 ); }
-	let was = frame.before * p;
+	let was = frame.before * vec4f( p.xyz - textureLoad( moves, spot, 0 ).xyz, 1 );
 	let now = frame.still * p;
 	let old = uv + ( was.xy / was.w - now.xy / now.w ) * vec2f( 0.5, -0.5 );
 	var share = 1.0;
+	var leapt = 0.0;
 	var had = here;
 	if ( frame.world.w > 0 && was.w > 0 && all( old > vec2f( 0 ) ) && all( old < vec2f( 1 ) ) ) {
 
 		had = toY( soft( sharply( old ) ) );
 		let off = had - mean;
 		let most = max( vec3f( 1e-5 ), spread * 1.35 );
+		// ( for whoever asks what trembles: how far this picture is from the last where nothing should have changed )
+		leapt = max( 0.0, abs( off.x ) - spread.x );
 		let over = max( abs( off.x ) / most.x, max( abs( off.y ) / most.y, abs( off.z ) / most.z ) );
 		if ( over > 1 ) { had = mean + off / over; }
 		let moved = length( ( old - uv ) * frame.size.xy );
 		share = mix( 0.06, 0.14, clamp( moved / 8, 0.0, 1.0 ) );
 
 	}
-	textureStore( steady, at, vec4f( hard( fromY( mix( had, here, share ) ) ), 1 ) );
+	textureStore( steady, at, vec4f( hard( fromY( mix( had, here, share ) ) ), leapt ) );
 
 }

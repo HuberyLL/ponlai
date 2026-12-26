@@ -6,24 +6,34 @@ struct Blade { at: vec3f, turn: f32, high: f32, wide: f32, bend: f32, tint: u32 
 @group( 0 ) @binding( 2 ) var<uniform> green: vec4f;       // the turf's own colour
 override ROWS = 4u;
 
-struct Out { @builtin( position ) clip: vec4f, @location( 0 ) faces: vec3f, @location( 1 ) up: vec2f, @location( 2 ) @interpolate( flat, either ) tint: vec4f, @location( 3 ) @interpolate( flat, either ) wet: f32 }
-@vertex fn vs( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) instance: u32 ) -> Out {
+struct Out { @builtin( position ) clip: vec4f, @location( 0 ) faces: vec3f, @location( 1 ) up: vec2f, @location( 2 ) @interpolate( flat, either ) tint: vec4f, @location( 3 ) moves: vec3f }
+/** Where a blade is, so far up, at a second; which way it goes on from there, and to which side it leans. */
+fn bentAt( b: Blade, t: f32, time: f32 ) -> array<vec3f, 3> {
 
-	let b = blades[ instance ];
-	let t = f32( vertex / 2 ) / f32( ROWS );
-	let side = select( -1.0, 1.0, vertex % 2 == 1 ) * select( 1.0, 0.0, vertex / 2 == ROWS );
 	let way = vec3f( cos( b.turn ), 0, sin( b.turn ) );
 	// gusts run over the field in long waves, and each blade trembles by itself
 	let along = dot( b.at.xz, frame.wind.xy );
-	let gust = frame.wind.z * ( 0.35 + 0.65 * smoothstep( -0.7, 1.0, sin( 0.33 * along - 1.05 * frame.eye.w + 0.35 * sin( 0.21 * ( b.at.x - b.at.z ) ) ) ) );
-	let lean = b.bend * 0.75 * way + vec3f( frame.wind.x, 0, frame.wind.y ) * gust * ( 0.42 + 0.16 * sin( 2.6 * frame.eye.w + b.turn * 7 + along * 1.7 ) );
+	let gust = frame.wind.z * ( 0.35 + 0.65 * smoothstep( -0.7, 1.0, sin( 0.33 * along - 1.05 * time + 0.35 * sin( 0.21 * ( b.at.x - b.at.z ) ) ) ) );
+	let lean = b.bend * 0.75 * way + vec3f( frame.wind.x, 0, frame.wind.y ) * gust * ( 0.42 + 0.16 * sin( 2.6 * time + b.turn * 7 + along * 1.7 ) );
 	let far = length( lean );
 	let over = lean / max( far, 1e-3 );
 	let angle = min( far, 1.35 );
 	// ( a quarter of a circle or less, as long as the blade is )
 	let s = t * angle;
 	let place = b.at + b.high * select( vec3f( 0, t, 0 ), ( over * ( 1 - cos( s ) ) + vec3f( 0, sin( s ), 0 ) ) / max( angle, 1e-3 ), angle > 0.02 );
-	let tangent = over * sin( s ) + vec3f( 0, cos( s ), 0 );
+	return array<vec3f, 3>( place, over * sin( s ) + vec3f( 0, cos( s ), 0 ), over );
+
+}
+
+@vertex fn vs( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) instance: u32 ) -> Out {
+
+	let b = blades[ instance ];
+	let t = f32( vertex / 2 ) / f32( ROWS );
+	let side = select( -1.0, 1.0, vertex % 2 == 1 ) * select( 1.0, 0.0, vertex / 2 == ROWS );
+	let now = bentAt( b, t, frame.eye.w );
+	let place = now[ 0 ];
+	let tangent = now[ 1 ];
+	let over = now[ 2 ];
 	// broad side to where it leans, and never quite edge on to the eye
 	var across = normalize( cross( tangent, over + vec3f( 0, 1e-3, 0 ) ) );
 	let to = normalize( frame.eye.xyz - b.at );
@@ -35,11 +45,12 @@ struct Out { @builtin( position ) clip: vec4f, @location( 0 ) faces: vec3f, @loc
 	o.clip = frame.toClip * vec4f( place + across * side * wide * 0.5, 1 );
 	o.faces = normalize( n * select( -1.0, 1.0, dot( n, to ) > 0 ) + across * side * 0.45 );
 	o.up = vec2f( t, side );
+	o.moves = place - bentAt( b, t, frame.reach[ 0 ].w )[ 0 ];
 	o.tint = unpack4x8unorm( b.tint );
 	return o;
 
 }
-struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f }
+struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @location( 2 ) moves: vec4f }
 @fragment fn fs( i: Out ) -> Kept {
 
 	let t = i.up.x;
@@ -51,6 +62,6 @@ struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f }
 	c = mix( c, vec3f( 0.32, 0.24, 0.1 ), clamp( dry, 0, 0.85 ) );
 	c *= 1 - 0.25 * ( 1 - smoothstep( 0.0, 0.25, abs( i.up.y ) ) );
 	let n = normalize( mix( normalize( i.faces ), vec3f( 0, 1, 0 ), 0.5 ) );
-	return Kept( vec4f( sqrt( c ), 0.55 ), vec4f( flat8( n ), mix( 0.28, 1.0, smoothstep( 0.0, 0.75, t ) ), toldOf( 0.6 * ( 1 - dry * 0.6 ), 1 ) ) );
+	return Kept( vec4f( sqrt( c ), 0.55 ), vec4f( flat8( n ), mix( 0.28, 1.0, smoothstep( 0.0, 0.75, t ) ), toldOf( 0.6 * ( 1 - dry * 0.6 ), 1 ) ), vec4f( i.moves, 0 ) );
 
 }

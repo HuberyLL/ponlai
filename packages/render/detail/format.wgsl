@@ -30,7 +30,7 @@ struct Place {
 	node: u32,         // the root of what stands there
 	reach: f32,        // added to its corners' reach from the root
 	light: f32,        // what their second tone is multiplied by
-	thing: u32,
+	thing: u32,        // its number; and in the upper eight bits how much of it is gone already, where something else takes its place: so many of its triangles are left out
 }
 
 /** A block to be drawn, and where it stands. */

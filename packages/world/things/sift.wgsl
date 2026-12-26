@@ -1,6 +1,7 @@
 // Which of all the trees are far away and in sight, for the eye and for the sun's widest squares: those get a picture each.
 override NEAREST = 0.0;      // the least and the most of how far a tree is drawn whole, metres
 override FARTHEST = 0.0;
+override BEGINS = 1.0;       // from which part of that on it has its picture as well
 struct Sift { planes: array<vec4f, 6>, eye: vec4f, how: vec4f }      // eye.w: how far a tree is drawn whole for each metre of its width; how: pixels a metre is a metre away, the least it may be, how many trees, 1 where also the near ones count
 @group( 0 ) @binding( 0 ) var<uniform> sift: Sift;
 @group( 0 ) @binding( 1 ) var<storage, read> trees: array<vec4f>;      // two for each: where it stands and how large it is; its sheet, how it is turned, how wide it is, a lot
@@ -19,7 +20,7 @@ struct Args { corners: u32, many: atomic<u32>, first: u32, base: u32 }
 	let middle = t.xyz + vec3f( 0, ball.x * t.w, 0 );
 	let r = ball.y * t.w;
 	let far = distance( t.xyz, sift.eye.xyz );
-	if ( far < clamp( more.z * sift.eye.w, NEAREST, FARTHEST ) && sift.how.w == 0 ) { return; }
+	if ( far < BEGINS * clamp( more.z * sift.eye.w, NEAREST, FARTHEST ) && sift.how.w == 0 ) { return; }
 	if ( r * sift.how.x < sift.how.y * far ) { return; }
 	for ( var k = 0u; k < 6; k ++ ) { if ( dot( sift.planes[ k ], vec4f( middle, 1 ) ) < -r ) { return; } }
 	seen[ atomicAdd( &args.many, 1 ) ] = id.x;

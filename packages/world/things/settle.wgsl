@@ -13,6 +13,7 @@
 @group( 0 ) @binding( 9 ) var<uniform> skins: array<Skin, 128>;
 @group( 0 ) @binding( 10 ) var colours: texture_storage_2d<rgba8unorm, write>;
 @group( 0 ) @binding( 11 ) var facing: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 12 ) var moves: texture_storage_2d<rgba16float, write>;        // how far the wind has taken it since the last picture, metres
 
 fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 
@@ -41,6 +42,7 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 
 	}
 	textureStore( colours, at.xy, vec4f( sqrt( max( colour, vec3f( 0 ) ) ), p.rough ) );
+	textureStore( moves, at.xy, vec4f( movedAt( a.rest, a.sway, frame.eye.w ) - movedAt( a.rest, a.sway, frame.reach[ 0 ].w ), 0 ) );
 	textureStore( facing, at.xy, vec4f( flat8( n ), 1, toldOf( through, agree ) ) );
 
 }

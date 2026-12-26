@@ -24,17 +24,19 @@ const LEAVES = array<Wave, 3>(
 	Wave( vec3f( 16, - 12, - 24 ), 21.3, vec3f( - 0.6, 0.7, 0.4 ), 5.2 ),
 );
 
-fn moved( rest: vec3f, sway: vec3f ) -> vec3f {
+fn moved( rest: vec3f, sway: vec3f ) -> vec3f { return movedAt( rest, sway, wind.time ); }
+/** The same at another second: where it was in the last picture. */
+fn movedAt( rest: vec3f, sway: vec3f, time: f32 ) -> vec3f {
 
 	if ( wind.strength == 0 || sway.x == 0 ) { return rest; }
 	let along = dot( rest.xz, wind.toward );
-	let gust = wind.strength * ( 0.65 + 0.35 * sin( 0.33 * along - 1.05 * wind.time ) );
+	let gust = wind.strength * ( 0.65 + 0.35 * sin( 0.33 * along - 1.05 * time ) );
 	let lean = 0.16 * pow( min( sway.x / 13, 1 ), 1.5 ) + 0.02 * min( sway.x, 1 );
-	var out = rest + vec3f( wind.toward.x, 0, wind.toward.y ) * ( lean * gust * ( 0.4 + 0.6 * sin( 0.45 * along - 1.9 * wind.time ) ) );
+	var out = rest + vec3f( wind.toward.x, 0, wind.toward.y ) * ( lean * gust * ( 0.4 + 0.6 * sin( 0.45 * along - 1.9 * time ) ) );
 	let bend = gust * ( 0.024 * smoothstep( 2.5, 9.0, sway.x ) + 0.01 * min( sway.x, 1 ) );
-	for ( var w = 0u; w < 3; w ++ ) { out += BOUGHS[ w ].moves * ( bend * sin( dot( BOUGHS[ w ].along, rest ) - BOUGHS[ w ].fast * wind.time + BOUGHS[ w ].begins ) ); }
+	for ( var w = 0u; w < 3; w ++ ) { out += BOUGHS[ w ].moves * ( bend * sin( dot( BOUGHS[ w ].along, rest ) - BOUGHS[ w ].fast * time + BOUGHS[ w ].begins ) ); }
 	let flutter = gust * 0.005 * sway.y * min( sway.x / 0.25, 1 );
-	for ( var w = 0u; w < 3; w ++ ) { out += LEAVES[ w ].moves * ( flutter * sin( dot( LEAVES[ w ].along, rest ) - LEAVES[ w ].fast * wind.time + LEAVES[ w ].begins ) ); }
+	for ( var w = 0u; w < 3; w ++ ) { out += LEAVES[ w ].moves * ( flutter * sin( dot( LEAVES[ w ].along, rest ) - LEAVES[ w ].fast * time + LEAVES[ w ].begins ) ); }
 	return out;
 
 }

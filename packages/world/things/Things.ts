@@ -1,9 +1,11 @@
 // What stands in the world: which plants and stones a view needs, drawn by the detail system as finely as it asks, and
 // written down for the light as the ground is.
 //
-// The large ones are known from the start; those of the cells round the eye are fetched. Near the end of its reach a thing
-// shrinks into the ground instead of vanishing; the large ones do not, for beyond it pictures of them stand there ( Far.ts ).
-import { BUFFER, Depths, Detail, Picks, SKIN, skinOf, SKINS, STRAYS, TEXTURE, WGSL, idTarget, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers, type Standing } from '../../render/detail/index.ts';
+// The large ones are known from the start; those of the cells round the eye are fetched. A thing is drawn for as long as it is
+// some pixels wide, and near the end of that it shrinks into the ground instead of vanishing. The large ones go on without
+// end: from some way off pictures of them stand there ( Far.ts ), and on the way out a tree loses one leaf after the other
+// while its picture gains one pixel after the other, so that no tree is ever seen to change.
+import { BUFFER, Depths, Detail, Picks, PLACE, SKIN, skinOf, SKINS, STRAYS, TEXTURE, WGSL, idTarget, type Crowd, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type Hiding, type Kit, type Motion, type SkinNumbers } from '../../render/detail/index.ts';
 import type { Packed } from '../../render/detail/data.ts';
 import { type Matrix, planesOf, type Vec, type View } from '../maths.ts';
 import type { Read } from '../land/Tiles.ts';
@@ -14,28 +16,27 @@ import settle from './settle.wgsl?raw';
 /** What the tool that built them tells ( tools/world/things.mjs ). */
 export interface Built { side: number; sheets: number; things: { name: string; kind: string; height: number; node: number; ball: [ number, number, number, number ]; finest: number }[]; materials: { thing: string; name: string; sheet: boolean; surface: SkinNumbers }[] }
 
-/** how far a thing is drawn whole: until it is so many pixels wide, as many as the picture has that then stands for a large one ( Far.ts ); and the least and the most of that, metres */
-export const PICTURED = 104, NEAREST = 34, FARTHEST = 300;
+/** how far a large thing is drawn whole: until it is so many pixels wide, as many as the picture has that then stands for it ( Far.ts ); the least and the most of that, metres; and from which part of it on the picture comes in */
+export const PICTURED = 104, NEAREST = 34, FARTHEST = 300, BEGINS = 0.78;
+/** any other is drawn until it is so many pixels wide, and no farther than its crowd is fetched, metres */
+const SMALLEST = 7, FETCHED = [ 0, 280, 130 ];
 /** how many times as coarse as for the eye a thing may be that throws a shadow */
 const SHADED = 2.5;
+/** nearer to the eye than this leaves thin out, metres: one walks through a bush as through a gap in it */
+const THINS = 1.3;
+/** how many of a crowd are made ready in one picture, or one cell of it if that has more */
+const AT_ONCE = 1200;
 /** how much room there is for what is picked for the eye, and for the sun's squares */
 const EYE = { queue: 3e6, picks: 6e5, places: 1.6e6, late: 6e5 }, SUN = { queue: 3e6, picks: 6e5, places: 1.6e6 };
 
-export interface Stands { thing: number; at: Vec; size: number; turn: number; /** metres */ wide: number; standing: Standing & { rows: Float32Array }; base: Float32Array }
-const reachOf = ( wide: number, focal: number ): number => Math.min( FARTHEST, Math.max( NEAREST, wide * focal / PICTURED ) );
-interface Cell { i: number; j: number; first: number; count: number; held: Stands[] | null; asked: boolean }
+/** One of the large ones, for whoever draws it from afar. */
+export interface Stands { thing: number; at: Vec; size: number; turn: number; /** metres */ wide: number }
+/** What stands in one cell, as the detail system takes it, each at its full size. */
+interface Lot { count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; wides: Float32Array; widest: number }
+interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean }
 
-/** One of them as it lies on the disk, made ready to stand. */
-function standsOf( built: Built, f: Float32Array, u: Uint32Array, o: number ): Stands {
-
-	const thing = u[ o + 3 ] & 255, turn = ( u[ o + 3 ] >>> 8 & 255 ) / 256 * 2 * Math.PI, size = LEAST + ( u[ o + 3 ] >>> 16 & 255 ) / 255 * ( MOST - LEAST ), c = Math.cos( turn ), s = Math.sin( turn );
-	// ( turned about its height, then stood as the ground faces )
-	const nx = ( u[ o + 4 ] & 255 ) / 127.5 - 1, nz = ( u[ o + 4 ] >>> 8 & 255 ) / 127.5 - 1, level = Math.hypot( nx, nz ) < 0.02, ny = Math.sqrt( Math.max( 0.05, 1 - nx * nx - nz * nz ) ), k = 1 / ( 1 + ny );
-	const lean = level ? [ [ 1, 0, 0 ], [ 0, 1, 0 ], [ 0, 0, 1 ] ] : [ [ 1 - nx * nx * k, nx, - nx * nz * k ], [ - nx, ny, - nz ], [ - nx * nz * k, nz, 1 - nz * nz * k ] ], base = new Float32Array( 12 );
-	lean.forEach( ( r, row ) => base.set( [ ( r[ 0 ] * c - r[ 2 ] * s ) * size, r[ 1 ] * size, ( r[ 0 ] * s + r[ 2 ] * c ) * size, f[ o + row ] ], row * 4 ) );
-	return { thing, at: [ f[ o ], f[ o + 1 ], f[ o + 2 ] ], size, turn, wide: built.things[ thing ].ball[ 3 ] * size * 2, base, standing: { root: thing, rows: base.slice() } };
-
-}
+const turnOf = ( word: number ): number => ( word >>> 8 & 255 ) / 256 * 2 * Math.PI;
+const sizeOf = ( word: number ): number => LEAST + ( word >>> 16 & 255 ) / 255 * ( MOST - LEAST );
 
 export class Things {
 
@@ -51,14 +52,17 @@ export class Things {
 	private readonly half: number;
 	private readonly motion: Motion;
 	private readonly cells: Cell[][] = [ [], [], [] ];
-	private readonly byPlace = new Map<string, Stands[]>();
+	private readonly byPlace: { i: number; j: number; lot: Lot }[] = [];
 	private readonly eyes: Picks;
 	private readonly suns: Picks;
 	readonly weave: GpuSampler;
 	private readonly looks = new Map<string, GpuBuffer>();
 	private target: { ids: GpuTexture; depths: Depths; width: number; height: number } | null = null;
 	private hiding: Hiding | null = null;
-	private near: Stands[] = [];
+	/** what is near enough to be drawn whole, and where the eye was when that was found */
+	private near: Crowd = { count: 0, places: new Float32Array( PLACE * 4096 ) };
+	private words = new Uint32Array( this.near.places.buffer );
+	private from: { eye: Vec; focal: number } | null = null;
 	private busy = 0;
 
 	constructor( kit: Kit, size: number, built: Built, packed: Omit<Packed, 'roots' | 'materials'>, pictures: ArrayBuffer, list: Uint32Array, large: ArrayBuffer, read: Read ) {
@@ -87,15 +91,45 @@ export class Things {
 		this.eyes = new Picks( kit, 'eye', EYE );
 		this.suns = new Picks( kit, 'suns', SUN );
 		for ( let k = 0; k < list.length; k += ENTRY ) this.cells[ list[ k + 2 ] ].push( { i: list[ k ], j: list[ k + 1 ], first: list[ k + 3 ], count: list[ k + 4 ], held: null, asked: false } );
-		const f = new Float32Array( large ), u = new Uint32Array( large );
+		const u = new Uint32Array( large ), f = new Float32Array( large ), by = new Map<string, number[]>();
 		for ( let o = 0; o < u.length; o += ONE ) {
 
-			const s = standsOf( built, f, u, o ), key = `${ Math.floor( ( s.at[ 0 ] + this.half ) / CELL ) } ${ Math.floor( ( s.at[ 2 ] + this.half ) / CELL ) }`;
-			this.large.push( s );
-			if ( ! this.byPlace.has( key ) ) this.byPlace.set( key, [] );
-			this.byPlace.get( key )!.push( s );
+			const key = `${ Math.floor( ( f[ o ] + this.half ) / CELL ) } ${ Math.floor( ( f[ o + 2 ] + this.half ) / CELL ) }`, thing = u[ o + 3 ] & 255, large_ = sizeOf( u[ o + 3 ] );
+			this.large.push( { thing, at: [ f[ o ], f[ o + 1 ], f[ o + 2 ] ], size: large_, turn: turnOf( u[ o + 3 ] ), wide: built.things[ thing ].ball[ 3 ] * large_ * 2 } );
+			if ( ! by.has( key ) ) by.set( key, [] );
+			by.get( key )!.push( o );
 
 		}
+		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); this.byPlace.push( { i, j, lot: this.lotOf( f, u, at ) } ); }
+
+	}
+
+	/** Those of a crowd that lie at these places of it, made ready to stand. */
+	private lotOf( f: Float32Array, u: Uint32Array, at: readonly number[] ): Lot {
+
+		const places = new Float32Array( at.length * PLACE ), words = new Uint32Array( places.buffer ), wides = new Float32Array( at.length );
+		let widest = 0;
+		at.forEach( ( o, k ) => {
+
+			const thing = u[ o + 3 ] & 255, turn = turnOf( u[ o + 3 ] ), size = sizeOf( u[ o + 3 ] ), c = Math.cos( turn ), s = Math.sin( turn ), p = k * PLACE;
+			// ( turned about its height, then stood as the ground faces )
+			const nx = ( u[ o + 4 ] & 255 ) / 127.5 - 1, nz = ( u[ o + 4 ] >>> 8 & 255 ) / 127.5 - 1, level = Math.hypot( nx, nz ) < 0.02, ny = Math.sqrt( Math.max( 0.05, 1 - nx * nx - nz * nz ) ), t = 1 / ( 1 + ny );
+			const lean = level ? [ 1, 0, 0, 0, 1, 0, 0, 0, 1 ] : [ 1 - nx * nx * t, nx, - nx * nz * t, - nx, ny, - nz, - nx * nz * t, nz, 1 - nz * nz * t ];
+			for ( let r = 0; r < 3; r ++ ) {
+
+				places[ p + r * 4 ] = ( lean[ r * 3 ] * c - lean[ r * 3 + 2 ] * s ) * size;
+				places[ p + r * 4 + 1 ] = lean[ r * 3 + 1 ] * size;
+				places[ p + r * 4 + 2 ] = ( lean[ r * 3 ] * s + lean[ r * 3 + 2 ] * c ) * size;
+				places[ p + r * 4 + 3 ] = f[ o + r ];
+
+			}
+			words[ p + 12 ] = this.detail.nodeOf( thing );
+			places[ p + 14 ] = 1;
+			wides[ k ] = this.built.things[ thing ].ball[ 3 ] * size * 2;
+			widest = Math.max( widest, wides[ k ] );
+
+		} );
+		return { count: at.length, places, words, wides, widest };
 
 	}
 
@@ -112,36 +146,31 @@ export class Things {
 	/** Finds what stands near enough to be drawn whole, and fetches what it does not know yet. */
 	gather( eye: Vec, focal: number ): void {
 
-		const near: Stands[] = [], { half } = this;
-		const take = ( some: readonly Stands[], shrinks: boolean ): void => {
+		const { half, from } = this;
+		let fresh = ! from || from.focal !== focal || Math.hypot( from.eye[ 0 ] - eye[ 0 ], from.eye[ 1 ] - eye[ 1 ], from.eye[ 2 ] - eye[ 2 ] ) > 0.05;
+		// ( so many of them in one picture and no more, that none takes longer than the others )
+		for ( let many = 0; this.arrived.length && many < AT_ONCE; ) {
 
-			for ( const s of some ) {
-
-				const d = Math.hypot( s.at[ 0 ] - eye[ 0 ], s.at[ 1 ] - eye[ 1 ], s.at[ 2 ] - eye[ 2 ] );
-				const reach = reachOf( s.wide, focal );
-				if ( d >= reach ) continue;
-				const k = shrinks ? Math.min( 1, ( reach - d ) / ( 0.22 * reach ) ) : 1, { rows } = s.standing;
-				for ( let i = 0; i < 12; i ++ ) rows[ i ] = i % 4 === 3 ? s.base[ i ] : s.base[ i ] * k;
-				near.push( s );
-
-			}
-
-		};
-		const N = Math.ceil( FARTHEST / CELL ), ci = Math.floor( ( eye[ 0 ] + half ) / CELL ), cj = Math.floor( ( eye[ 2 ] + half ) / CELL );
-		for ( let j = cj - N; j <= cj + N; j ++ ) for ( let i = ci - N; i <= ci + N; i ++ ) { const some = this.byPlace.get( `${ i } ${ j }` ); if ( some ) take( some, false ); }
-		this.waits = 0;
-		// ( two cells in one picture and no more, that none takes longer than the others )
-		for ( const { cell, bytes } of this.arrived.splice( 0, 2 ) ) {
-
-			const f = new Float32Array( bytes ), u = new Uint32Array( bytes );
-			cell.held = Array.from( { length: cell.count }, ( _, k ) => standsOf( this.built, f, u, k * ONE ) );
+			const { cell, bytes } = this.arrived.shift()!;
+			cell.held = this.lotOf( new Float32Array( bytes ), new Uint32Array( bytes ), Array.from( { length: cell.count }, ( _, k ) => k * ONE ) );
+			many += cell.count;
+			fresh = true;
 
 		}
-		for ( const [ crowd, far ] of [ [ 1, 180 ], [ 2, 80 ] ] as const ) for ( const cell of this.cells[ crowd ] ) {
+		const off = ( { i, j }: { i: number; j: number } ): number => { const x = i * CELL - half, z = j * CELL - half; return Math.hypot( Math.max( x - eye[ 0 ], 0, eye[ 0 ] - x - CELL ), Math.max( z - eye[ 2 ], 0, eye[ 2 ] - z - CELL ) ); };
+		if ( fresh ) {
 
-			const x = cell.i * CELL - half, z = cell.j * CELL - half, d = Math.hypot( Math.max( x - eye[ 0 ], 0, eye[ 0 ] - x - CELL ), Math.max( z - eye[ 2 ], 0, eye[ 2 ] - z - CELL ) );
+			this.near.count = 0;
+			this.from = { eye: [ ...eye ], focal };
+			for ( const place of this.byPlace ) { const d = off( place ); if ( d < FARTHEST ) this.take( place.lot, d, eye, focal / PICTURED, NEAREST, FARTHEST, true ); }
+
+		}
+		this.waits = 0;
+		for ( const crowd of [ 1, 2 ] ) for ( const cell of this.cells[ crowd ] ) {
+
+			const d = off( cell ), far = FETCHED[ crowd ];
 			if ( d > far + 40 ) { if ( cell.held && d > far + 120 ) { cell.held = null; cell.asked = false; } continue; }
-			if ( cell.held ) { if ( d < far ) take( cell.held, true ); continue; }
+			if ( cell.held ) { if ( fresh && d < far ) this.take( cell.held, d, eye, focal / SMALLEST, 0, far, false ); continue; }
 			if ( cell.asked ) continue;
 			if ( this.busy >= 12 ) { this.waits ++; continue; }
 			cell.asked = true;
@@ -149,14 +178,43 @@ export class Things {
 			void this.read( cell.first * ONE * 4, cell.count * ONE * 4 ).then( ( bytes ) => { this.arrived.push( { cell, bytes } ); }, () => { cell.asked = false; } ).finally( () => this.busy -- );
 
 		}
-		this.near = near;
+
+	}
+
+	/** Adds to `near` those of a lot that are within their reach: `per` metres for each metre they are wide, at least and at most so much. `d`: how far off the lot begins. */
+	private take( lot: Lot, d: number, eye: Vec, per: number, least: number, most: number, pictured: boolean ): void {
+
+		if ( d >= Math.min( most, Math.max( least, lot.widest * per ) ) ) return;
+		const { near } = this, need = ( near.count + lot.count ) * PLACE;
+		if ( need > near.places.length ) {
+
+			const places = new Float32Array( 2 ** Math.ceil( Math.log2( need ) ) );
+			places.set( near.places.subarray( 0, near.count * PLACE ) );
+			near.places = places;
+			this.words = new Uint32Array( places.buffer );
+
+		}
+		const { places: from, words: read, wides } = lot, { places: to } = near, { words } = this;
+		for ( let k = 0; k < lot.count; k ++ ) {
+
+			const p = k * PLACE, reach = Math.min( most, Math.max( least, wides[ k ] * per ) ), x = from[ p + 3 ] - eye[ 0 ], y = from[ p + 7 ] - eye[ 1 ], z = from[ p + 11 ] - eye[ 2 ], far = Math.sqrt( x * x + y * y + z * z );
+			if ( far >= reach ) continue;
+			const o = near.count * PLACE, gone = Math.max( 0, ( far / reach - BEGINS ) / ( 1 - BEGINS ) ), size = pictured ? 1 : 1 - gone;
+			for ( let i = 0; i < 12; i ++ ) to[ o + i ] = i % 4 === 3 ? from[ p + i ] : from[ p + i ] * size;
+			words[ o + 12 ] = read[ p + 12 ];
+			to[ o + 13 ] = from[ p + 13 ];
+			to[ o + 14 ] = from[ p + 14 ];
+			words[ o + 15 ] = near.count | ( pictured ? Math.min( 255, Math.floor( gone * 256 ) ) << 24 : 0 );
+			near.count ++;
+
+		}
 
 	}
 
 	/** how many are drawn whole */
 	get count(): number {
 
-		return this.near.length;
+		return this.near.count;
 
 	}
 
@@ -167,23 +225,22 @@ export class Things {
 
 	}
 
-	private look( name: string, matrix: Matrix, eye: readonly number[], begins: readonly number[] ): GpuBuffer {
+	private look( name: string, matrix: Matrix, eye: readonly number[], begins: readonly number[], thins = 0 ): GpuBuffer {
 
 		const { device } = this.kit, buffer = this.looks.get( name ) ?? this.kit.buffer( name, 96, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.looks.set( name, buffer );
 		device.queue.writeBuffer( buffer, 0, Float32Array.of( ...matrix, ...eye ) );
 		device.queue.writeBuffer( buffer, 80, Uint32Array.of( ...begins, 0, 0 ) );
+		device.queue.writeBuffer( buffer, 88, Float32Array.of( thins ) );
 		return buffer;
 
 	}
 
 	/** Draws what is near into the sun's squares, over the ground that is there already. */
-	shade( encoder: Encoder, squares: readonly { matrix: Matrix; texel: number; view: object; half: number }[], sun: Vec, view: View, limit: number ): void {
+	shade( encoder: Encoder, squares: readonly { matrix: Matrix; texel: number; view: object }[], sun: Vec, view: View, limit: number ): void {
 
-		if ( ! this.near.length || ! squares.length ) return;
-		const reach = Math.max( ...squares.map( ( s ) => s.half ) ) * 2.2, some = this.near.filter( ( s ) => Math.hypot( s.at[ 0 ] - view.eye[ 0 ], s.at[ 2 ] - view.eye[ 2 ] ) < reach + 60 ).map( ( s ) => s.standing );
-		if ( ! some.length ) return;
-		this.detail.pick( encoder, this.suns, some, squares.map( ( { matrix, texel } ) => ( { planes: planesOf( matrix ), eye: view.eye, focal: view.focal, limit: limit * SHADED, flat: texel, near: view.near } ) ) );
+		if ( ! this.near.count || ! squares.length ) return;
+		this.detail.pick( encoder, this.suns, this.near, squares.map( ( { matrix, texel } ) => ( { planes: planesOf( matrix ), eye: view.eye, focal: view.focal, limit: limit * SHADED, flat: texel, near: view.near } ) ) );
 		squares.forEach( ( { matrix, view: target }, k ) => {
 
 			const pass = encoder.beginRenderPass( { colorAttachments: [], depthStencilAttachment: { view: target, depthLoadOp: 'load', depthStoreOp: 'store' } } );
@@ -208,18 +265,18 @@ export class Things {
 			this.hiding = null;
 
 		}
-		const { ids, depths } = this.target, things = this.near.map( ( s ) => s.standing ), seen = { planes: planesOf( view.clip ), eye: view.eye, focal: view.focal, limit, near: view.near }, wide = [ 1 / view.wide, 1 / view.half ] as const;
+		const { ids, depths } = this.target, things = this.near, seen = { planes: planesOf( view.clip ), eye: view.eye, focal: view.focal, limit, near: view.near }, wide = [ 1 / view.wide, 1 / view.half ] as const;
 		const drawing = ( go: 1 | 2 ): void => {
 
 			const pass = encoder.beginRenderPass( { colorAttachments: [ { view: ids.createView(), clearValue: [ 0xffffffff, 0, 0, 0 ], loadOp: go === 1 ? 'clear' : 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
-			if ( things.length ) detail.draw( pass, this.eyes, this.look( `eye look ${ go }`, view.clip, [ ...view.eye, 1 ], this.eyes.begins( go ) ), true, go );
+			if ( things.count ) detail.draw( pass, this.eyes, this.look( `eye look ${ go }`, view.clip, [ ...view.eye, 1 ], this.eyes.begins( go ), THINS ), true, go );
 			pass.end();
 
 		};
 		const now: Hiding = { by: depths, matrix: view.clip, wide };
-		if ( things.length ) detail.pick( encoder, this.eyes, things, [ this.hiding ? { ...seen, behind: this.hiding } : seen ], this.hiding ? 1 : 0 );
+		if ( things.count ) detail.pick( encoder, this.eyes, things, [ this.hiding ? { ...seen, behind: this.hiding } : seen ], this.hiding ? 1 : 0 );
 		drawing( 1 );
-		if ( things.length && this.hiding ) {
+		if ( things.count && this.hiding ) {
 
 			depths.take( encoder, depth );
 			detail.pick( encoder, this.eyes, things, [ { ...seen, behind: now } ], 2 );
@@ -228,7 +285,7 @@ export class Things {
 		}
 		// ( the last picture says what to draw first in the next )
 		depths.take( encoder, depth );
-		this.hiding = things.length ? now : null;
+		this.hiding = things.count ? now : null;
 
 	}
 
@@ -236,15 +293,16 @@ export class Things {
 	jump(): void {
 
 		this.hiding = null;
+		this.from = null;
 
 	}
 
 	/** Writes down what is seen of them for the light. */
-	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture ): void {
+	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture ): void {
 
-		if ( ! this.near.length || ! this.target ) return;
+		if ( ! this.near.count || ! this.target ) return;
 		const { kit, detail, eyes } = this, pass = encoder.beginComputePass( { label: 'settle' } );
-		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + settle ).run( pass, { frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
+		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + settle ).run( pass, { frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
 		pass.end();
 
 	}
@@ -253,7 +311,7 @@ export class Things {
 	async tell(): Promise<{ things: number; blocks: number; triangles: number; sun: number }> {
 
 		const eye = await this.eyes.count(), sun = await this.suns.count();
-		return { things: this.near.length, blocks: eye.blocks, triangles: eye.triangles, sun: sun.triangles };
+		return { things: this.near.count, blocks: eye.blocks, triangles: eye.triangles, sun: sun.triangles };
 
 	}
 

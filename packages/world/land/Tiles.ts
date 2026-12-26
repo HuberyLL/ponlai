@@ -1,8 +1,8 @@
 // The ground, a tile at a time: what is needed for a view is fetched, kept on the graphics card while it is, and drawn.
 //
-// The tree of tiles ( format.ts ) is gone down from its widest. A tile that is too coarse for where the eye is
-// gives way to its four finer ones as soon as all of them are there, and until then it is drawn itself: so there
-// is always ground, and it only ever gets finer.
+// The tree of tiles ( format.ts ) is gone down from its widest to those that are as fine as the eye can tell. They are asked
+// for at once, whatever lies between is there or not, and what is seen first; until all are there that cover a tile, the
+// tile itself is drawn, or the next coarser one that is. So there is always ground, and it only ever gets finer.
 import { BUFFER, type GpuBuffer, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { shows, type Vec } from '../maths.ts';
 import { ACROSS, BEFORE, bytesOf, sideOf, TALL, type Tile, TOP, VERTEX } from './format.ts';
@@ -53,14 +53,18 @@ class Room {
 interface Held { slot: number; vertex: number; index: number; used: number; /** the tile's own bytes, for whoever asks how the ground lies */ data: Uint32Array; faces: Uint16Array; /** which of its quads lie over each part of it, once somebody has asked */ parts: Uint32Array[] | null }
 /** into how many parts a tile's side is cut for that */
 const PARTS = 16;
-export interface Ground { tile: Tile; x: number; z: number; side: number; held: Held | null; waiting: boolean; under: Ground[] }
+export interface Ground { tile: Tile; x: number; z: number; side: number; held: Held | null; waiting: boolean; /** its finer ones were drawn last */ parted: boolean; under: Ground[] }
 
 /** how many corners, sides of triangles and tiles there is room for */
 const CORNERS = 9e6, SIDES = 5.4e7, SLOTS = 2048;
 /** how many tiles are fetched at once */
 const HANDS = 16;
-/** how many quads are put in their place in one picture, or one tile if that has more */
-const AT_ONCE = 8000;
+/** how many quads are put in their place in one picture, or one tile if that has more: some milliseconds' work */
+const AT_ONCE = 60000;
+/** how much more is asked of a tile than of one that has parted already, so that none goes to and fro where the eye stands on the brink */
+const STAYS = 0.85;
+/** what is out of sight waits behind what is in sight as if it were so many times finer than it need be */
+const UNSEEN = 0.2;
 
 export class Tiles {
 
@@ -80,6 +84,8 @@ export class Tiles {
 	private wanted: { ground: Ground; need: number }[] = [];
 	private busy = 0;
 	private frame = 0;
+	/** how many times as coarse as asked the ground is, because there was no room for finer */
+	private coarser = 1;
 	/** what is drawn now */
 	shown: Ground[] = [];
 
@@ -95,7 +101,7 @@ export class Tiles {
 		for ( const tile of list ) {
 
 			const side = sideOf( tile.level );
-			all.set( key( tile.level, tile.i, tile.j ), { tile, side, x: tile.i * side - this.half, z: tile.j * side - this.half, held: null, waiting: false, under: [] } );
+			all.set( key( tile.level, tile.i, tile.j ), { tile, side, x: tile.i * side - this.half, z: tile.j * side - this.half, held: null, waiting: false, parted: false, under: [] } );
 
 		}
 		for ( const g of all.values() ) all.get( key( g.tile.level + 1, g.tile.i >> 1, g.tile.j >> 1 ) )?.under.push( g );
@@ -112,8 +118,8 @@ export class Tiles {
 
 	}
 
-	/** Chooses what is drawn from a place: `focal` is how many pixels a metre is at a metre's distance, `limit` how many pixels off the ground may lie. */
-	choose( eye: Readonly<Vec>, focal: number, limit: number ): void {
+	/** Chooses what is drawn from a place: `focal` is how many pixels a metre is at a metre's distance, `limit` how many pixels off the ground may lie; `planes`: of what is in sight, which is fetched first. */
+	choose( eye: Readonly<Vec>, focal: number, limit: number, planes?: ArrayLike<number> ): void {
 
 		this.frame ++;
 		// ( so much and no more in one picture, that none takes longer than the others )
@@ -127,28 +133,32 @@ export class Tiles {
 		}
 		this.shown = [];
 		this.wanted = [];
-		const visit = ( g: Ground ): void => {
+		this.coarser = Math.max( 1, this.coarser * 0.9995 );
+		const { shown, coarser } = this;
+		// whether what is there covers a tile as finely as it is needed; `above`: how many levels up the next is that is there
+		const visit = ( g: Ground, above: number ): boolean => {
 
-			if ( ! g.held ) {
+			if ( g.held ) g.held.used = this.frame;
+			const need = g.tile.error * focal / Math.max( 0.5, Tiles.far( g, eye ) ) / limit / coarser;
+			const seen = planes && ! shows( planes, g.x, g.tile.low, g.z, g.x + g.side, g.tile.high, g.z + g.side ) ? UNSEEN : 1;
+			const last = need <= ( g.parted ? STAYS : 1 ) || ! g.under.length;
+			g.parted = ! last;
+			if ( ! last ) {
 
-				this.want( g, 1e9 );
-				return;
+				const from = shown.length;
+				let all = true;
+				for ( const u of g.under ) if ( ! visit( u, g.held ? 1 : above + 1 ) ) all = false;
+				if ( all ) return true;
+				shown.length = from;
 
 			}
-			g.held.used = this.frame;
-			const need = g.tile.error * focal / Math.max( 0.5, Tiles.far( g, eye ) ) / limit;
-			if ( need <= 1 || ! g.under.length ) { this.shown.push( g ); return; }
-			let all = true;
-			for ( const u of g.under ) {
-
-				if ( u.held ) u.held.used = this.frame;
-				else { all = false; this.want( u, g.tile.error / Math.max( 0.5, Tiles.far( u, eye ) ) ); }
-
-			}
-			if ( all ) g.under.forEach( visit ); else this.shown.push( g );
+			if ( g.held ) { shown.push( g ); return true; }
+			// ( one that will not do for long is fetched all the same where only a much coarser one is there )
+			if ( last || above > 2 ) this.want( g, seen * ( last ? need : need * 4 ) * ( above > 2 ? 16 : 1 ) );
+			return false;
 
 		};
-		this.top.forEach( visit );
+		this.top.forEach( ( g ) => { if ( ! visit( g, 9 ) ) this.want( g, 1e9 ); } );
 		this.wanted.sort( ( a, b ) => b.need - a.need );
 		this.fetch();
 
@@ -203,7 +213,8 @@ export class Tiles {
 			if ( vertex >= 0 && index >= 0 && this.spare.length ) break;
 			if ( ! this.drop() ) {
 
-				// (everything there is, is in use: it stays as coarse as it is)
+				// (everything there is, is in use: all of it is made coarser until this has room, too)
+				this.coarser = Math.min( 8, this.coarser * 1.1 );
 				if ( vertex >= 0 ) this.corners.give( vertex, tile.vertices );
 				if ( index >= 0 ) this.sides.give( index, sides );
 				return;

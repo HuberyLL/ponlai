@@ -21,6 +21,8 @@ export const STILL: Motion = { code: still, bindings: {}, strays: 0 };
 
 /** What stands in the world: which thing, the three rows of its matrix. */
 export interface Standing { root: number; rows: ArrayLike<number> }
+/** Many of them, written down already as they lie on the graphics card: PLACE numbers each (format.wgsl `Place`), a root's node among them (`Detail.nodeOf`). For tens of thousands, of which few change from picture to picture. */
+export interface Crowd { count: number; places: Float32Array<ArrayBuffer> }
 
 export interface Seen {
 	/** six planes, four numbers each; none: nothing is out of sight */
@@ -207,9 +209,32 @@ export class Detail {
 
 	}
 
+	/** The node that a place of a thing begins with. */
+	nodeOf( root: number ): number {
+
+		return this.packed.roots[ root ].node;
+
+	}
+
+	/** The places of what stands there. */
+	private placed( things: readonly Standing[] ): Crowd {
+
+		const places = new Float32Array( things.length * PLACE ), u = new Uint32Array( places.buffer );
+		things.forEach( ( t, i ) => {
+
+			places.set( t.rows, i * PLACE );
+			u[ i * PLACE + 12 ] = this.nodeOf( t.root );
+			places[ i * PLACE + 14 ] = 1;
+			u[ i * PLACE + 15 ] = i;
+
+		} );
+		return { count: things.length, places };
+
+	}
+
 	/** Finds the blocks that each of `views` needs of what stands there. `go` 1 leaves out what a view's `behind` hides, and 2, once
 	 * that is drawn and `behind` taken anew, finds which of those can be seen after all; 0 asks nothing of what stands before what. */
-	pick( encoder: Encoder, to: Picks, things: readonly Standing[], views: readonly Seen[], go: 0 | 1 | 2 = 0 ): void {
+	pick( encoder: Encoder, to: Picks, things: readonly Standing[] | Crowd, views: readonly Seen[], go: 0 | 1 | 2 = 0 ): void {
 
 		const { queue } = this.kit.device, { room } = to, uniform = to.uniforms[ go === 2 ? 1 : 0 ], args = to.args[ go === 2 ? 1 : 0 ], each = Math.floor( room.picks / views.length );
 		if ( views.length > VIEWS ) throw new RangeError( `detail: ${ views.length } views at once, ${ VIEWS } at most` );
@@ -223,19 +248,17 @@ export class Detail {
 		const hiding = one( views.map( ( v ) => v.behind?.by ) );
 		if ( go < 2 ) {
 
-			const first = new ArrayBuffer( things.length * PLACE * 4 ), f = new Float32Array( first ), u = new Uint32Array( first ), items = new Uint32Array( things.length * views.length * 2 );
-			things.forEach( ( t, i ) => {
+			const { count, places } = 'places' in things ? things : this.placed( things ), words = new Uint32Array( places.buffer, places.byteOffset ), items = new Uint32Array( count * views.length * 2 );
+			if ( count > room.places || items.length / 2 > room.queue ) throw new RangeError( `detail: ${ count } things in ${ views.length } views, more than there is room for` );
+			for ( let v = 0, o = 0; v < views.length; v ++ ) for ( let i = 0; i < count; i ++ ) {
 
-				f.set( t.rows, i * PLACE );
-				u[ i * PLACE + 12 ] = this.packed.roots[ t.root ].node;
-				f[ i * PLACE + 14 ] = 1;
-				u[ i * PLACE + 15 ] = i;
-				views.forEach( ( _, v ) => items.set( [ i, this.packed.roots[ t.root ].node + v * 2 ** 27 ], ( v * things.length + i ) * 2 ) );
+				items[ o ++ ] = i;
+				items[ o ++ ] = words[ i * PLACE + 12 ] + v * 2 ** 27;
 
-			} );
-			queue.writeBuffer( to.places, 0, first );
+			}
+			queue.writeBuffer( to.places, 0, places, 0, count * PLACE );
 			queue.writeBuffer( to.queues[ 0 ], 0, items );
-			queue.writeBuffer( to.most, 0, Uint32Array.of( room.queue, each, room.late, items.length / 2, things.length, 0, 0, 0 ) );
+			queue.writeBuffer( to.most, 0, Uint32Array.of( room.queue, each, room.late, items.length / 2, count, 0, 0, 0 ) );
 
 		}
 		const data = new ArrayBuffer( ( WALK + views.length * VIEW ) * 4 ), w = new Float32Array( data ), u = new Uint32Array( data );

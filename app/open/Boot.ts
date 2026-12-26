@@ -8,11 +8,11 @@ import show from '../../packages/world/picture/show.wgsl?raw';
 import { Walker } from './Walker.ts';
 
 /** One picture asked for by a tool. Without `y` the eye stands `over` metres above the ground at x, z. */
-export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** metres a second straight on, for what moves */ speed?: number }
+export interface Job extends Partial<Sight> { name?: string; x: number; z: number; y?: number; over?: number; width: number; height: number; frames?: number; /** metres a second straight on, for what moves */ speed?: number; /** what the eye goes over to, evenly, in `frames` pictures, for a film */ to?: Partial<Sight> & { x?: number; z?: number; y?: number; over?: number }; /** which of its pictures are kept: one in so many */ keep?: number }
 
 declare global {
 
-	interface Window { __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[] }>; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
+	interface Window { __WORLD__?: { ready: boolean; errors: string[]; shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }>; film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[]; leaps: number[]; where: string }>; world: OpenWorld; peek( name: string, layer?: number, level?: number ): Promise<{ png: string; low?: number; high?: number }> } }
 
 }
 
@@ -104,7 +104,7 @@ async function start(): Promise<void> {
 
 	}
 
-	async function shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[] }> {
+	async function shoot( job: Job ): Promise<{ png: string; quads: number; ms: number; things: object; blades: number[]; exposed: number[] }> {
 
 		const { width, height, frames = 48, x, z, over = 1.7 } = job, look: Sight = { ...DEFAULTS, ...job, eye: [ x, job.y ?? 0, z ] }, ground = (): number => ( world.tiles.highAt( x, z ) ?? 0 ) + over;
 		world.jump();
@@ -147,15 +147,67 @@ async function start(): Promise<void> {
 		await device.queue.onSubmittedWorkDone();
 		ms = ( now() - t0 ) / 16;
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
-		return { png, quads, ms, ...( job.speed ? { script: [ 0.5, 0.95, 1 ].map( ( q ) => + took[ Math.ceil( q * took.length ) - 1 ].toFixed( 2 ) ), waits } : {} ), things: await world.things.tell(), blades: await world.lawn.tell() };
+		return { png, quads, ms, ...( job.speed ? { script: [ 0.5, 0.95, 1 ].map( ( q ) => + took[ Math.ceil( q * took.length ) - 1 ].toFixed( 2 ) ), waits } : {} ), things: await world.things.tell(), blades: await world.lawn.tell(), exposed: await world.exposed() };
 
 	}
-	window.__WORLD__ = { ready: true, errors, shoot, peek };
+	/** Pictures taken on the way from one view to another, and each of them once more after the eye has stood there: what differs is what comes, goes or trembles. */
+	async function film( job: Job ): Promise<{ moving: string[]; still: string[]; told: object[]; leaps: number[]; where: string }> {
+
+		const { width, height, frames = 60, keep = 6, to = {} } = job, moving: string[] = [], still: string[] = [], told: object[] = [];
+		const at = ( t: number ): Sight => {
+
+			const mid = ( a: number, b: number | undefined ): number => a + ( ( b ?? a ) - a ) * t, x = mid( job.x, to.x ), z = mid( job.z, to.z ), over = mid( job.over ?? 1.7, to.over );
+			const y = job.y === undefined ? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( x, z ) ?? 0 ) + over : mid( job.y, to.y );
+			return { ...DEFAULTS, ...job, eye: [ x, y, z ], turn: mid( job.turn ?? 0, to.turn ), lift: mid( job.lift ?? 0, to.lift ), hour: mid( job.hour ?? DEFAULTS.hour, to.hour ) };
+
+		};
+		const settle = async ( t: number, clock: number ): Promise<void> => {
+
+			for ( let quiet = 0; quiet < 40; ) { world.draw( { ...at( t ), time: clock }, width, height ); quiet = world.tiles.missing || world.things.missing ? 0 : quiet + 1; await tick(); }
+
+		};
+		// what leaps from one picture to the next, though it lies where it lay ( steady.wgsl's fourth number, a half of 16 bits ): how much of each picture, and where in all
+		const leaps: number[] = [], most = new Float32Array( width * height ), row = Math.ceil( width * 8 / 256 ) * 256;
+		const leapt = async (): Promise<void> => {
+
+			const buffer = kit.buffer( 'leapt', row * height );
+			kit.submit( 'copy', ( encoder ) => encoder.copyTextureToBuffer( { texture: made.get( `steady ${ world.shownIn }` )! }, { buffer, bytesPerRow: row }, [ width, height, 1 ] ) );
+			const u = new Uint16Array( await kit.read( buffer ) );
+			buffer.destroy();
+			let many = 0;
+			for ( let j = 0; j < height; j ++ ) for ( let i = 0; i < width; i ++ ) {
+
+				const h = u[ j * row / 2 + i * 4 + 3 ], e = h >> 10 & 31, v = e ? 2 ** ( e - 25 ) * ( 1024 + ( h & 1023 ) ) : 0;
+				if ( v > 0.04 ) many ++;
+				if ( v > most[ j * width + i ] ) most[ j * width + i ] = v;
+
+			}
+			leaps.push( + ( many / width / height * 100 ).toFixed( 2 ) );
+
+		};
+		world.jump();
+		await settle( 0, 0 );
+		for ( let k = 1; k <= frames; k ++ ) {
+
+			world.draw( { ...at( k / frames ), time: k / 60 }, width, height );
+			await tick();
+			await leapt();
+			if ( k % keep === 0 ) { moving.push( await printed( world.shown ) ); told.push( { ...await world.things.tell(), missing: world.tiles.missing + world.things.missing } ); }
+
+		}
+		for ( let k = keep; k <= frames; k += keep ) { world.jump(); await settle( k / frames, k / 60 ); still.push( await printed( world.shown ) ); }
+		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
+		const map = kit.texture( 'leaps', 'rgba8unorm', [ width, height ], TEXTURE.COPY_DST );
+		kit.device.queue.writeTexture( { texture: map }, Uint8Array.from( { length: width * height * 4 }, ( _, k ) => k % 4 === 3 ? 255 : Math.min( 255, 1200 * most[ k >> 2 ] ) ), { bytesPerRow: width * 4 }, [ width, height, 1 ] );
+		return { moving, still, told, leaps, where: await printed( map ) };
+
+	}
+	window.__WORLD__ = { ready: true, errors, shoot, film, peek, world };
 	if ( query.has( 'tool' ) ) return;
 
 	const walker = new Walker( canvas, world, query ), look: Sight = { ...DEFAULTS, eye: walker.eye };
 	// ( no more than two pictures are ever on their way: a script that runs ahead of the graphics card is held up by it in the middle of one )
-	let ahead = 0;
+	let ahead = 0, ready = false, most = 1;
 	const loop = ( ms: number ): void => {
 
 		requestAnimationFrame( loop );
@@ -167,7 +219,18 @@ async function start(): Promise<void> {
 		present();
 		ahead ++;
 		void device.queue.onSubmittedWorkDone().then( () => ahead -- );
-		says.textContent = walker.says( look, world.tiles.missing );
+		const missing = world.tiles.missing + world.things.missing;
+		if ( ! ready ) {
+
+			// ( nobody watches the world being put together )
+			most = Math.max( most, missing );
+			ready = missing === 0 && world.tiles.shown.length > 0;
+			canvas.style.opacity = ready ? '1' : '0';
+			says.textContent = `Loading ${ Math.round( 100 * ( 1 - missing / most ) ) } %`;
+			return;
+
+		}
+		says.textContent = walker.says( look, missing );
 
 	};
 	requestAnimationFrame( loop );

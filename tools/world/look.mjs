@@ -4,6 +4,8 @@
 // A job is app/open/Boot.ts's `Job` as JSON, with a name: { "name": "bay", "x": 0, "z": 1500, "over": 1.7, "turn": 0,
 // "lift": 0, "hour": 9, "width": 1920, "height": 1080 }. The pictures go to artifacts/world/out/<name>.png, and what each
 // answered is printed. { "name": "trees", "peek": "far colours", "layer": 0, "level": 0 } prints a texture of the world's instead.
+// With "keep": n it is a film: the eye goes on to the job's "to" in "frames" pictures, every n-th is kept as <name>/m<k>.png, and as
+// s<k>.png once more after standing there. "js" is run in the page before a job, to turn a part off.
 // It starts its own server and takes the GPU lock.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -14,7 +16,7 @@ import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 const args = process.argv.slice( 2 ), root = path.resolve( new URL( '../../', import.meta.url ).pathname ), given = Object.fromEntries( args.filter( ( a ) => a.startsWith( '--' ) ).map( ( a ) => a.slice( 2 ).split( '=' ) ) );
 if ( given.help !== undefined || ! args.length ) {
 
-	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 9 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
+	console.log( readFileSync( new URL( import.meta.url ), 'utf8' ).split( '\n' ).slice( 1, 11 ).map( ( l ) => l.replace( /^\/\/ ?/, '' ) ).join( '\n' ) );
 	process.exit( 0 );
 
 }
@@ -35,6 +37,18 @@ try {
 	await page.waitForFunction( () => window.__WORLD__?.ready, null, { timeout: 90000 } );
 	for ( const job of jobs ) {
 
+		if ( job.js ) await page.evaluate( job.js );
+		if ( job.keep ) {
+
+			const t0 = Date.now(), { moving, still, told, leaps, where } = await page.evaluate( ( j ) => window.__WORLD__.film( j ), job ), to = path.join( out, job.name );
+			mkdirSync( to, { recursive: true } );
+			moving.forEach( ( p, k ) => { writeFileSync( path.join( to, `m${ k }.png` ), Buffer.from( p, 'base64' ) ); writeFileSync( path.join( to, `s${ k }.png` ), Buffer.from( still[ k ], 'base64' ) ); } );
+			writeFileSync( path.join( to, 'leaps.png' ), Buffer.from( where, 'base64' ) );
+			writeFileSync( path.join( to, 'leaps.json' ), JSON.stringify( leaps ) );
+			console.log( job.name, 'leaps', ( leaps.reduce( ( a, b ) => a + b, 0 ) / leaps.length ).toFixed( 2 ), '% most', Math.max( ...leaps ), JSON.stringify( told[ told.length - 1 ] ), `${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 1 ) } s` );
+			continue;
+
+		}
 		const t0 = Date.now(), { png, ...told } = await page.evaluate( ( j ) => j.peek ? window.__WORLD__.peek( j.peek, j.layer, j.level ) : window.__WORLD__.shoot( j ), job ), file = path.join( out, `${ job.name }.png` );
 		mkdirSync( path.dirname( file ), { recursive: true } );
 		writeFileSync( file, Buffer.from( png, 'base64' ) );

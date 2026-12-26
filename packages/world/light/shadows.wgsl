@@ -4,13 +4,13 @@
 @group( 0 ) @binding( 11 ) var against: sampler_comparison;
 @group( 0 ) @binding( 21 ) var overcast: texture_2d<f32>;                // what the clouds leave of it
 
-/** which of the squares a place is in, the finest first; SQUARES where in none */
-fn squareOf( at: vec3f ) -> u32 {
+/** which of the squares a place is in, the finest first; SQUARES where in none. Near its edge a pixel is given to the next by its lot, so that no line where one ends goes over the ground with the eye. */
+fn squareOf( at: vec3f, lot: f32 ) -> u32 {
 
 	for ( var k = 0u; k < SQUARES; k ++ ) {
 
 		let p = frame.squares[ k ] * vec4f( at, 1 );
-		if ( all( abs( p.xy ) < vec2f( 0.97 ) ) && p.z > 0 && p.z < 1 ) { return k; }
+		if ( all( abs( p.xy ) < vec2f( select( 0.97 - 0.2 * lot, 0.97, k == SQUARES - 1 ) ) ) && p.z > 0 && p.z < 1 ) { return k; }
 
 	}
 	return SQUARES;
@@ -44,7 +44,7 @@ fn spiral( k: f32, n: f32, turn: f32 ) -> vec2f {
 fn sunAt( at: vec3f, n: vec3f, turn: f32 ) -> f32 { return sunByLand( at, n, turn ) * underClouds( at ); }
 fn sunByLand( at: vec3f, n: vec3f, turn: f32 ) -> f32 {
 
-	let k = squareOf( at );
+	let k = squareOf( at, fract( turn * 7.3 + 0.41 ) );
 	if ( k == SQUARES ) { return 1; }
 	let reach = frame.reach[ k ];                // width, depth, one over its texels
 	let texel = reach.x * reach.z;

@@ -1,7 +1,7 @@
 // needs: format.wgsl, and how corners move (still.wgsl)
 // Draws the picked blocks: for each pixel which triangle of which it is, and how deep. All else is asked of the triangle later.
 
-struct Look { toClip: mat4x4f, eye: vec4f, begins: vec4u }      // eye.w: 1 seen from a place, 0 from afar along `eye`; begins: where the view's picks begin, and how many fit there
+struct Look { toClip: mat4x4f, eye: vec4f, begins: vec4u }      // eye.w: 1 seen from a place, 0 from afar along `eye`; begins: where the view's picks begin, and how many fit there; and as a number with a fraction, metres, how near to the eye leaves thin out, that none is ever in its face
 @group( 0 ) @binding( 0 ) var<uniform> look: Look;
 @group( 0 ) @binding( 1 ) var<storage, read> blocks: array<Block>;
 @group( 0 ) @binding( 2 ) var<storage, read> places: array<Place>;
@@ -35,6 +35,10 @@ struct Out { @builtin( position ) @invariant clip: vec4f, @location( 0 ) @interp
 	if ( t >= ( b.count & 0xffff ) ) { return o; }
 	let tri = triangles[ b.triangle + t ];
 	let p = places[ at.place ];
+	let lot = ( ( ( at.block * 1597334677u ) ^ ( t * 3812015801u ) ) * 2246822519u ) >> 24;
+	if ( ( p.thing >> 24 ) > lot ) { return o; }
+	let thins = bitcast<f32>( look.begins.z );
+	if ( thins > 0 && sheets[ tri >> 24 ] == 1 && 256 * ( 1 - smoothstep( 0.3 * thins, thins, distance( stands( p, b.tight.xyz ), look.eye.xyz ) ) ) > f32( lot ) ) { return o; }
 	let k = vertex % 3;
 	let here = cornerAt( p, b, ( tri >> ( 8 * k ) ) & 255 );
 	if ( sheets[ tri >> 24 ] == 0 ) {

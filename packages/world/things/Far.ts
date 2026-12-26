@@ -1,7 +1,8 @@
 // The trees that are too far away to be drawn whole: pictures of them, taken once from the trees themselves.
 //
-// Each kind stands for its portrait from 64 ways above it, colours and the ways its leaves face, and a far tree is the one
-// taken from nearest to where the eye is ( Brucks, Octahedral Impostors, 2018 ). Which of all of them are in sight is found on
+// Each kind stands for its portrait from 64 ways above it, colours, the ways its leaves face and how far each stands out. A far
+// tree is put together from those taken from nearest to where the eye is, each pixel from one of them, so that it goes over from
+// one to the next as one walks past ( Brucks, Octahedral Impostors, 2018 ). Which of all of them are in sight is found on
 // the graphics card. The sun's widest squares are drawn from the same pictures.
 import { BUFFER, Picks, TEXTURE, WGSL, idTarget, type Encoder, type GpuBuffer, type GpuSampler, type GpuTexture, type GpuView, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { cross, dot, fromRows, type Matrix, planesOf, unit, type Vec, type View } from '../maths.ts';
@@ -10,11 +11,13 @@ import far from './far.wgsl?raw';
 import halve from './halve.wgsl?raw';
 import portray from './portray.wgsl?raw';
 import sift from './sift.wgsl?raw';
-import { FARTHEST, NEAREST, PICTURED, type Things } from './Things.ts';
+import { BEGINS, FARTHEST, NEAREST, PICTURED, type Things } from './Things.ts';
 import ways from './ways.wgsl?raw';
 
 /** ways.wgsl; a picture's side, pixels, how many smaller ones go into each way of one, and how many times each sheet is halved */
 const WAYS = 8, SIDE = 112, FINE = 4, LEVELS = 5, SHEETS = 32;
+/** a picture's third target, how far the wind has moved what is there, for what stands still */
+export const STILL = { format: 'rgba16float', writeMask: 0 };
 /** smaller than so many pixels round its middle a tree is not drawn */
 const LEAST = 0.45;
 
@@ -116,15 +119,15 @@ export class Far {
 		kit.device.queue.writeBuffer( c.sift, 0, Float32Array.of( ...planesOf( matrix ), ...view.eye, view.focal / PICTURED, view.focal, LEAST, this.count, whole ? 1 : 0 ) );
 		const pass = encoder.beginComputePass( { label: 'sift' } );
 		kit.compute( 'sift clear', sift, 'clear' ).run( pass, all, 1 );
-		kit.compute( 'sift', sift, 'main', { NEAREST, FARTHEST } ).run( pass, all, Math.ceil( this.count / 64 ) );
+		kit.compute( 'sift', sift, 'main', { NEAREST, FARTHEST, BEGINS } ).run( pass, all, Math.ceil( this.count / 64 ) );
 		pass.end();
 
 	}
 
-	draw( pass: RenderPass, name: string, uniform: GpuBuffer, smoothly: GpuSampler, square = - 1 ): void {
+	draw( pass: RenderPass, name: string, uniform: GpuBuffer, smoothly: GpuSampler, square = - 1, whole = false ): void {
 
-		const { kit, trees, balls, colours, faces } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' };
-		const step = square < 0 ? kit.render( 'far trees', frame + ways + far, { targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' } ], depth } ) : kit.render( 'far trees, sun', frame + ways + far, { fragment: 'shade', targets: [], constants: { SQUARE: square }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
+		const { kit, trees, balls, colours, faces } = this, c = this.crowd( name ), depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, how = { PICTURED, NEAREST, FARTHEST, BEGINS, SIDE, LEVELS };
+		const step = square < 0 ? kit.render( 'far trees', frame + ways + far, { constants: how, targets: [ { format: 'rgba8unorm' }, { format: 'rgba16float' }, STILL ], depth } ) : kit.render( 'far trees, sun', frame + ways + far, { fragment: 'shade', targets: [], constants: { ...how, SQUARE: square, ALL: whole ? 1 : 0 }, depth: { ...depth, depthBias: - 2, depthBiasSlopeScale: - 2 } } );
 		step.set( pass, { frame: uniform, trees, balls, seen: c.seen, colours, faces, smoothly } );
 		pass.drawIndirect( c.args, 0 );
 

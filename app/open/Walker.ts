@@ -78,6 +78,13 @@ export class Walker {
 		for ( let k = 0; k < 3; k ++ ) at[ k ] += pace[ k ] * dt;
 		at[ 0 ] = Math.max( - half, Math.min( half, at[ 0 ] ) );
 		at[ 2 ] = Math.max( - half, Math.min( half, at[ 2 ] ) );
+		// ( on foot one goes round a trunk )
+		if ( this.way === 'walk' ) for ( const { at: tree, wide } of this.world.things.large ) {
+
+			const dx = eye[ 0 ] - tree[ 0 ], dz = eye[ 2 ] - tree[ 2 ], r = 0.3 + 0.045 * wide, far = dx * dx + dz * dz;
+			if ( far < r * r && far > 1e-6 && Math.abs( eye[ 1 ] - tree[ 1 ] ) < 6 ) { const k = r / Math.sqrt( far ); eye[ 0 ] = tree[ 0 ] + dx * k; eye[ 2 ] = tree[ 2 ] + dz * k; }
+
+		}
 		const ground = ( x: number, z: number, from: number ): number => Math.max( sea, tiles.highAt( x, z, from ) ?? tiles.highAt( x, z ) ?? - 1e4 );
 		if ( this.way === 'above' ) {
 
