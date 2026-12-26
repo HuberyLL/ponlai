@@ -29,11 +29,11 @@ export function ringAt( g: Ground, y = g.high ): Corner[] {
 
 }
 
-/** Says of a place how high a mass stands there, up its leaning sides in four steps, or nothing outside it. */
+/** Says of a place how high a mass stands there, up its leaning sides in steps an arm's length deep, or nothing outside it. */
 export function heightOver( g: Ground ): ( x: number, z: number ) => number | null {
 
-	const rings = [ 0, 1, 2, 3, 4 ].map( ( k ) => ringAt( g, g.high * k / 4 ) ), within = ( ring: readonly Corner[], x: number, z: number ): boolean => { let is = false; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) { const [ a, b ] = ring[ i ], [ c, d ] = ring[ j ]; if ( b > z !== d > z && x < ( c - a ) * ( z - b ) / ( d - b ) + a ) is = ! is; } return is; };
-	return ( x, z ) => { let k = - 1; while ( k < 4 && within( rings[ k + 1 ], x, z ) ) k ++; return k < 0 ? null : g.foot + g.high * k / 4; };
+	const steps = Math.max( 4, Math.min( 80, Math.ceil( Math.max( ...g.corners.map( ( _, i ) => leanOf( g, i ) ) ) / 0.5 ) ) ), rings = Array.from( { length: steps + 1 }, ( _, k ) => ringAt( g, g.high * k / steps ) ), within = ( ring: readonly Corner[], x: number, z: number ): boolean => { let is = false; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) { const [ a, b ] = ring[ i ], [ c, d ] = ring[ j ]; if ( b > z !== d > z && x < ( c - a ) * ( z - b ) / ( d - b ) + a ) is = ! is; } return is; };
+	return ( x, z ) => { if ( ! within( rings[ 0 ], x, z ) ) return null; let low = 0, high = steps + 1; while ( high - low > 1 ) { const k = ( low + high ) >> 1; if ( within( rings[ k ], x, z ) ) low = k; else high = k; } return g.foot + g.high * low / steps; };
 
 }
 

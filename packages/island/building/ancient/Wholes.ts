@@ -1,7 +1,7 @@
 // Whole buildings of the first ages of stone: each is a skeleton with its own numbers and the name of a list, and
 // nothing else. They go by real ones, whose sizes stand beside them; where no published size was found the number
 // is a guess from a photograph or from the rest.
-import type { Build, Skeleton, Vec } from '../../../render/building.ts';
+import type { Build, Decay, Skeleton, Vec } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { raised } from './Building.ts';
 import { columnHall, pylon, pyramid, terraces } from './Egypt.ts';
@@ -24,6 +24,8 @@ export const ANCIENT_WHOLES = {
 	casedpyramid: { list: 'pyramid', plan: () => pyramid( { side: 230.3, hands: 5.5, cased: true, course: 1.2, seen: [ 0, 1 ] } ) },
 	// The same as it stands: its coat gone, a hundred courses of the blocks under it.
 	pyramid: { list: 'pyramid', plan: () => pyramid( { side: 230.3, hands: 5.5, cased: false, course: 1.2, seen: [ 0, 1 ] } ) },
+	// Beside it: the first of the three small ones, a side of 49.5 m, about as high for its side.
+	queenpyramid: { list: 'pyramid', plan: () => pyramid( { side: 49.5, hands: 5.5, cased: true, course: 0.8, seen: [ 0, 1, 2, 3 ] } ) },
 	// Ur: the temple hill of the moon, about 2050 BC. 64 by 46 m, three stages, three stairs of a hundred steps to one gate.
 	templehill: { list: 'brick', plan: () => templeHill( { stages: [ [ 62.5, 43, 11.5, 0 ], [ 36, 26, 4.6, 1 ], [ 20, 13, 2.4, 1 ] ], piers: { wide: 2.6, apart: 4.6, out: 0.42 }, lean: 0.12, stair: { wide: 3, run: 26, rise: 0.11 * 1.35 }, gate: 6.4, shrine: [ 9.5, 6.5, 4 ] } ) },
 	// Babylon: the gate of the goddess, about 575 BC, as its front was put up again: 26.4 m wide, 14.7 high, 4.4 deep.
@@ -49,14 +51,35 @@ export const ANCIENT_WHOLES = {
 	ropebridge: { list: 'grass', plan: () => ropeBridge( { span: 28, sag: 2.4, wide: 1.2, cables: [ 4, 0.17 ], hands: [ 1.12, 0.1 ], head: [ 1.7, 4, 2.4 ], high: 6 } ) },
 } as const satisfies Readonly<Record<string, { list: Exclude<keyof typeof ANCIENT, 'materials'>; plan: () => Skeleton }>>;
 
-/** One of them, or what of it stands where `near` says. */
-function whole( build: Build, numbers: typeof ANCIENT, seed: number, name: keyof typeof ANCIENT_WHOLES, coarse: number, { age = 0.4, near }: { age?: number; near?: ( at: Vec ) => boolean } = {} ): void {
+/** One of them, or what of it stands where `near` says; `decay`: as time has left it. */
+function whole( build: Build, numbers: typeof ANCIENT, seed: number, name: keyof typeof ANCIENT_WHOLES, coarse: number, { age = 0.4, near, decay }: { age?: number; near?: ( at: Vec ) => boolean; decay?: Decay } = {} ): void {
 
 	const { list, plan } = ANCIENT_WHOLES[ name ];
-	raised( build, { age, damp: 0.05, coarse }, seed, plan(), numbers[ list ] );
+	raised( build, { age, damp: 0.05, coarse }, seed, plan(), numbers[ list ], decay );
 	if ( near ) build.lines.splice( 0, build.lines.length, ...build.lines.filter( ( { at } ) => near( at as unknown as Vec ) ) );
 
 }
+const RUIN: Decay = { worn: 0.6, fallen: 0.6 };
 export const ANCIENT_WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof ANCIENT>>> = {
 	gatetowers: ( build, numbers, seed ) => whole( build, numbers, seed, 'pylon', 9 ),
+	/** the hall of columns from its floor, along its middle */
+	columnfloor: ( build, numbers, seed ) => whole( build, numbers, seed, 'columnhall', 7 ),
+	pillarterraces: ( build, numbers, seed ) => whole( build, numbers, seed, 'terraces', 9 ),
+	/** the foot and one side of the great pyramid in its coat, and without it */
+	casingfoot: ( build, numbers, seed ) => whole( build, numbers, seed, 'casedpyramid', 7, { near: ( [ x, y, z ] ) => y < 14 && x > 78 && z > 78 } ),
+	templehill: ( build, numbers, seed ) => whole( build, numbers, seed, 'templehill', 9 ),
+	pyramidruin: ( build, numbers, seed ) => whole( build, numbers, seed, 'queenpyramid', 9, { age: 0.6, decay: RUIN } ),
+	/** where a tower of the blue gate meets the wall of the street before it */
+	gatecorner: ( build, numbers, seed ) => whole( build, numbers, seed, 'bluegate', 4, { near: ( [ x ] ) => x < 3.4 } ),
+	reedhall: ( build, numbers, seed ) => whole( build, numbers, seed, 'reedhouse', 4 ),
+	steeptemple: ( build, numbers, seed ) => whole( build, numbers, seed, 'steeptemple', 9 ),
+	steeptempleruin: ( build, numbers, seed ) => whole( build, numbers, seed, 'steeptemple', 9, { age: 0.6, decay: RUIN } ),
+	fourstairs: ( build, numbers, seed ) => whole( build, numbers, seed, 'fourstairs', 10 ),
+	/** two doors of the long house with the mosaic over them */
+	mosaicpiece: ( build, numbers, seed ) => whole( build, numbers, seed, 'mosaicfront', 5, { near: ( [ x, y, z ] ) => Math.abs( x ) < 9 && y > 5 && z > - 3 } ),
+	paintedtiers: ( build, numbers, seed ) => whole( build, numbers, seed, 'paintedplatform', 5 ),
+	terracehouses: ( build, numbers, seed ) => whole( build, numbers, seed, 'nichehouse', 7 ),
+	/** one tooth of the giant walls and what stands behind it */
+	giantwall: ( build, numbers, seed ) => whole( build, numbers, seed, 'zigzag', 5, { near: ( [ x, , z ] ) => x > - 13 && x < 12 && z > - 13 } ),
+	grassbridge: ( build, numbers, seed ) => whole( build, numbers, seed, 'ropebridge', 5 ),
 };

@@ -26,7 +26,8 @@ export interface LeaningKit { as: 'leaning'; lean: number; face: Cover; inside?:
 /** Steps of blocks or under a coat, and the sides of the whole; a ramp has only its slope. */
 export interface BlockStair { as: 'blocks'; step: Cover; side?: Cover | null; slope?: Cover; /** how far a step goes in under the next, metres */ under?: number }
 
-const tidy = ( v: number ) => Math.round( v * 100 ) / 100, isStone = ( skin: Cover ): skin is Fitted | Hewn => skin.as === 'fitted' || skin.as === 'hewn';
+const tidy = ( v: number ) => Math.round( v * 100 ) / 100;
+export const isStone = ( skin: Cover ): skin is Fitted | Hewn => skin.as === 'fitted' || skin.as === 'hewn';
 const covered = ( s: Structure, flat: Flat, skin: Cover ): void => { if ( skin.as === 'inlaid' ) fieldLaid( s, skin.name, skin, flat, flat.area, [ 0, 0 ] ); else if ( skin.as === 'pictured' ) picturedOn( s, flat, skin ); else skinned( s, flat, skin ); };
 /** Lays one face, whatever it is of its body. */
 function laid( s: Structure, f: MassFace, kit: Pick<MassKit, 'face' | 'top' | 'backs' | 'cheeks' | 'edge'>, corner: ( k: 0 | 1 ) => Quoin | undefined ): void {
@@ -56,19 +57,26 @@ const near = ( p: readonly number[], q: readonly number[] ) => Math.hypot( p[ 0 
 const within = ( ring: ReadonlyArray<readonly [ number, number ]>, [ x, z ]: readonly [ number, number ] ) => { let is = false; ring.forEach( ( [ a, b ], i ) => { const [ c, d ] = ring[ ( i + 1 ) % ring.length ]; if ( b > z !== d > z && x < ( c - a ) * ( z - b ) / ( d - b ) + a ) is = ! is; } ); return is; };
 
 /** Lays masses that belong to one another: what stands on one of them ( `all`: whatever stands there ) is left out of its top. */
-/** The fill of bodies whose faces have come off in part, as it lies when it has slid. `face`, `within`: how far the one has fallen, and how far, less, the other. It is laid as deep as one sees into it. */
-export function filled( s: Structure, grounds: readonly Ground[], face: Aging, within: Aging, { of, size: [ long, high ], askew, behind }: Fill ): void {
+/** A flight on solid ground as the body it is: a wedge, for the rule that says what of it still stands. */
+export function wedgeOf( { from: a, to: b, wide, of }: Flight ): Ground {
+
+	const run = Math.hypot( b[ 0 ] - a[ 0 ], b[ 2 ] - a[ 2 ] ), u = ( b[ 2 ] - a[ 2 ] ) / run * wide / 2, v = ( b[ 0 ] - a[ 0 ] ) / run * wide / 2;
+	return { of, corners: [ [ a[ 0 ] + u, a[ 2 ] - v ], [ a[ 0 ] - u, a[ 2 ] + v ], [ b[ 0 ] - u, b[ 2 ] + v ], [ b[ 0 ] + u, b[ 2 ] - v ] ], foot: a[ 1 ], high: b[ 1 ] - a[ 1 ], in: [ 0.999 * run, 0, 0, 0 ] };
+
+}
+/** The fill of bodies whose faces have come off in part, as it lies when it has slid. `face`, `within`: how far the one has fallen, and how far, less, the other. It is laid as deep as one sees into it. `open`: the coats on its terraces have washed off, so it shows there too. */
+export function filled( s: Structure, grounds: readonly Ground[], face: Aging, within: Aging, open: boolean, { of, size: [ long, high ], askew, behind }: Fill ): void {
 
 	// (what stands over a room is a roof, and has no fill to slide)
 	const bodies: Ground[] = [], floor = Math.min( ...grounds.map( ( g ) => g.foot ) );
-	for ( const g of [ ...grounds ].sort( ( a, b ) => a.foot - b.foot ) ) if ( g.in !== undefined && ! g.bare ) { const under = bodies.map( heightOver ), ring = insetRing( g.corners.map( ( [ x, z ] ): [ number, number ] => [ x, - z ] ), 0.6 ), mid = [ 0, 1 ].map( ( e ) => ring.reduce( ( t, p ) => t + p[ e ], 0 ) / ring.length ), spots = ring.flatMap( ( p ) => [ 0.25, 0.6, 1 ].map( ( t ) => [ mid[ 0 ] + ( p[ 0 ] - mid[ 0 ] ) * t, - mid[ 1 ] - ( p[ 1 ] - mid[ 1 ] ) * t ] ) ), held = spots.filter( ( [ x, z ] ) => under.some( ( over ) => ( over( x, z ) ?? - Infinity ) > g.foot - 0.4 ) ).length; if ( g.foot < floor + 0.3 || held > 0.7 * spots.length ) bodies.push( g ); }
+	for ( const g of [ ...grounds ].sort( ( a, b ) => a.foot - b.foot ) ) if ( g.in !== undefined ) { const under = bodies.map( heightOver ), ring = insetRing( g.corners.map( ( [ x, z ] ): [ number, number ] => [ x, - z ] ), 0.6 ), mid = [ 0, 1 ].map( ( e ) => ring.reduce( ( t, p ) => t + p[ e ], 0 ) / ring.length ), spots = ring.flatMap( ( p ) => [ 0.25, 0.6, 1 ].map( ( t ) => [ mid[ 0 ] + ( p[ 0 ] - mid[ 0 ] ) * t, - mid[ 1 ] - ( p[ 1 ] - mid[ 1 ] ) * t ] ) ), held = spots.filter( ( [ x, z ] ) => under.some( ( over ) => ( over( x, z ) ?? - Infinity ) > g.foot - 0.4 ) ).length; if ( g.foot < floor + 0.3 || held > 0.7 * spots.length ) bodies.push( g ); }
 	const overs = bodies.map( heightOver ), xs = bodies.flatMap( ( g ) => g.corners.map( ( c ) => c[ 0 ] ) ), zs = bodies.flatMap( ( g ) => g.corners.map( ( c ) => c[ 1 ] ) ), x0 = Math.min( ...xs ), z0 = Math.min( ...zs ), step = 0.8 * long, n = Math.ceil( ( Math.max( ...xs ) - x0 ) / step ) + 1, m = Math.ceil( ( Math.max( ...zs ) - z0 ) / step ) + 1;
 	const topAt = ( x: number, z: number ) => overs.reduce( ( t, over ) => Math.max( t, over( x, z ) ?? floor ), floor ), solid = ( x: number, y: number, z: number ) => bodies.some( ( g, k ) => y > g.foot && y < ( overs[ k ]( x, z ) ?? floor ) ), lies = new Float32Array( n * m ), bare = new Uint8Array( n * m ), at = ( i: number, j: number ) => i < 0 || j < 0 || i >= n || j >= m ? floor : lies[ i + j * n ];
 	for ( let j = 0; j < m; j ++ ) for ( let i = 0; i < n; i ++ ) {
 
 		const x = x0 + i * step, z = z0 + j * step, top = topAt( x, z ), k = i + j * n;
 		lies[ k ] = Math.max( floor, Math.min( within.standing( x, z ), topAt( x - behind, z ), topAt( x + behind, z ), topAt( x, z - behind ), topAt( x, z + behind ), top - 0.6 * behind ) );
-		if ( face.standing( x, z ) < top - 0.1 ) for ( let v = Math.max( 0, j - 1 ); v <= Math.min( m - 1, j + 1 ); v ++ ) for ( let u = Math.max( 0, i - 1 ); u <= Math.min( n - 1, i + 1 ); u ++ ) bare[ u + v * n ] = 1;
+		if ( open || face.standing( x, z ) < top - 0.1 ) for ( let v = Math.max( 0, j - 1 ); v <= Math.min( m - 1, j + 1 ); v ++ ) for ( let u = Math.max( 0, i - 1 ); u <= Math.min( n - 1, i + 1 ); u ++ ) bare[ u + v * n ] = 1;
 
 	}
 	const kinds = [ [ 1.1, 1 ], [ 0.95, 1.12 ], [ 1.2, 0.86 ], [ 0.86, 1.05 ], [ 1.02, 0.92 ] ].map( ( [ a, b ] ) => { const l = tidy( a * long ), h = tidy( b * high ), stone = seenBy( s, { fine: of.stone.fine, size: [ l, h, long ], stone: of } ); return { h, kind: s.kind( 'fill stone', [ l, h ], 3, ( mesh, own ) => growCarved( mesh, { ...roughStone( of, [ [ - l / 2, - h / 2 ], [ l / 2, - 0.46 * h ], [ 0.46 * l, h / 2 ], [ - 0.48 * l, 0.47 * h ] ], long, own ), fine: stone.fine }, own ), stone ) }; } );

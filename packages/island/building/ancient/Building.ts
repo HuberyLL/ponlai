@@ -10,7 +10,7 @@ import { type Bar, type Bearing, type Build, type Carved, type Decay, type Groun
 import { aged } from '../Aged.ts';
 import { X, Y, carved, from, jog } from '../Laying.ts';
 import { type Picture, alongBeam } from '../Pictures.ts';
-import { type BlockStair, type GroundKit, type LeaningKit, type Fill, blockSteps, filled, leaningWalls, massed } from '../Masses.ts';
+import { type BlockStair, type Fill, type GroundKit, type LeaningKit, type MassKit, blockSteps, filled, isStone, leaningWalls, massed, wedgeOf } from '../Masses.ts';
 import type { By } from '../europe/Building.ts';
 import { CORE } from '../europe/Masonries.ts';
 import { EUROPE_WOODS } from '../europe/Woods.ts';
@@ -70,12 +70,15 @@ function relieved( s: Structure, { of, at, along, out, area }: Panel, { of: piec
 export function raised( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: AncientKit, decay?: Decay ): void {
 
 	let k = 0;
-	const old = decay && aged( house, decay, seed ), next = ( sort: 'grounds' | 'walls' | 'flights' | 'bars' | 'bands' ) => build.structure( old ? old.bearing( bearing, sort ) : bearing, ( seed + 8192 ) * 64 + k ++ ), { grounds, walls, flights, bars, panels } = kit;
+	// (where bodies have a fill the stairs on them are bodies too)
+	const known = kit.fill && decay?.fallen ? { ...house, grounds: [ ...house.grounds, ...house.flights.filter( ( f ) => ! f.open ).map( wedgeOf ) ] } : house, old = decay && aged( known, decay, seed ), next = ( sort: 'grounds' | 'walls' | 'flights' | 'bars' | 'bands' ) => build.structure( old ? old.bearing( bearing, sort ) : bearing, ( seed + 8192 ) * 64 + k ++ ), { grounds, walls, flights, bars, panels } = kit;
 	const groundOf = ( g: Ground ) => named( grounds, g.of ), wallOf = ( w: Wall ) => { const one = named( walls, w.of, w.as ); return is( one, 'leaning' ) ? one as LeaningKit : null; }, flightOf = ( f: Skeleton[ 'flights' ][ number ] ) => { const one = named( flights, f.of ); return is( one, 'blocks' ) ? one as BlockStair : null; }, barOf = ( b: Bar ) => { const one = named( bars, b.of, b.as ); return is( one, 'rod', 'beam' ) ? one as Rod | Beam : null; };
 	const reliefOf = ( p: Panel ) => { const one = named( panels, p.of ); return is( one, 'relief' ) ? one as Relief : null; };
-	for ( const [ one, all ] of sorted( house.grounds, groundOf ) ) massed( next( 'grounds' ), all[ 0 ].of ?? 'ground', all, one, house.grounds );
+	// (a coat on a terrace is the first thing to go)
+	const falls = old && decay?.fallen ? kit.fill : undefined, coated = ( one: GroundKit ): one is MassKit => one.as === 'mass' && !! one.top && ! isStone( one.top );
+	for ( const [ one, all ] of sorted( house.grounds, groundOf ) ) massed( next( 'grounds' ), all[ 0 ].of ?? 'ground', all, falls && coated( one ) ? { ...one, top: null } : one, house.grounds );
 	// (what fills a body goes more slowly than its face: it shows where that has come off, and slides after it)
-	if ( old && decay?.fallen && kit.fill ) filled( build.structure( bearing, ( seed + 8192 ) * 64 + 40 ), house.grounds, old.aging, aged( house, { ...decay, fallen: 0.8 * decay.fallen }, seed ).aging, kit.fill );
+	if ( old && falls ) filled( build.structure( bearing, ( seed + 8192 ) * 64 + 40 ), known.grounds, old.aging, aged( known, { ...decay, fallen: 0.8 * old.aging.decay.fallen }, seed ).aging, house.grounds.some( ( g ) => { const one = groundOf( g ); return !! one && coated( one ); } ), falls );
 	for ( const [ one, all ] of sorted( house.walls, wallOf ) ) leaningWalls( next( 'walls' ), all, one );
 	for ( const [ one, all ] of sorted( house.flights, flightOf ) ) { const s = next( 'flights' ); for ( const f of all ) blockSteps( s, f, one ); }
 	for ( const [ one, all ] of sorted( house.bars, barOf ) ) { const s = next( 'bars' ); for ( const b of all ) if ( one.as === 'beam' ) laidOver( s, b, one ); else rodded( s, b, one ); }

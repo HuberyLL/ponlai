@@ -75,6 +75,7 @@ const ROUGH = hewn( 'maya block', LIMESTONE, [ 0.27, 0.31, 0.24, 0.29 ], [ 0.32,
 /** What such a body is filled with: stones as they came, thrown into earth; bricks of mud, laid in courses. */
 const FILLS = {
 	rubble: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, chips: undefined, fine: 0.008 }, colours: [ [ [ 0.45, 0.35, 0.225 ], [ 0.4, 0.3, 0.185 ] ], [ [ 0.5, 0.4, 0.27 ], [ 0.43, 0.33, 0.21 ] ], [ [ 0.36, 0.27, 0.16 ] ] ] }, size: [ 0.44, 0.27 ], askew: 0.6, behind: 0.34 },
+	blocks: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, chips: undefined, fine: 0.012 }, colours: [ [ [ 0.47, 0.37, 0.24 ], [ 0.42, 0.32, 0.2 ] ], [ [ 0.52, 0.42, 0.28 ] ] ], knocked: [ 0.12, 0.16 ], round: 0.04, breaks: 1.6, leans: [ 0.1, 0.3 ] }, size: [ 1.05, 0.68 ], askew: 0.1, behind: 0.8 },
 	mud: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, surface: 'mud', chips: undefined, fine: 0.008 }, colours: [ [ [ 0.44, 0.32, 0.2 ], [ 0.4, 0.285, 0.175 ] ], [ [ 0.48, 0.355, 0.225 ] ] ], knocked: [ 0.14, 0.2 ], round: 0.03, breaks: 1.2, leans: [ 0.1, 0.3 ] }, size: [ 0.5, 0.22 ], askew: 0.22, behind: 0.36 },
 } as const satisfies Readonly<Record<string, Fill>>;
 
@@ -85,7 +86,7 @@ const rope = ( thick: number ): Rod => ( { as: 'rod', look: REEDS, ribs: { count
 /** Grass of the mountains, thick as an arm is long, tied on in shocks and never cut: it hangs over the wall as it grew. */
 const { straw: THATCH } = EUROPE_ROOFS, SHAGGY: Straw = { ...COVERS.straw, high: 0.75, band: 1.2, of: { ...THATCH.roof, thick: 0.46, laths: 0.17, reach: 0.34, strays: 0.055, askew: 0.13, uneven: 0.05, aged: 0.14, tuft: { ...THATCH.roof.tuft, bevel: 0.5, loose: 0.42, stray: 0.05, bent: 0.14, hangs: 0.05, tips: [ 0.07, 0.03 ] } }, ridge: { ...THATCH.ridge, thick: 0.24, reach: 0.26, strays: 0.07, askew: 0.15, uneven: 0.05, tuft: { ...THATCH.ridge.tuft, bevel: 0.5, loose: 0.42, stray: 0.05, bent: 0.14, hangs: 0.05 } } };
 const grassy: Spread = { ...spread( 'turf', STRAW_MUD ), cell: 0.25 }, RED_PLASTER: Spread = { ...spread( 'red plaster', STRAW_MUD ), cell: 0.08 };
-const PLAIN: Pick<AncientKit, 'openings' | 'floors' | 'roofs'> = { openings: { other: null }, floors: { ...DESERT_LISTS.straw.floors, other: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } }, roof: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } } }, roofs: EUROPE_LISTS.weald.roofs };
+const PLAIN: Pick<AncientKit, 'openings' | 'floors' | 'roofs'> = { openings: { other: null }, floors: { ...DESERT_LISTS.straw.floors, other: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } }, roof: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } } }, roofs: { other: null } };
 const list = ( kit: AncientKit ): AncientKit => ( { ...PLAIN, ...kit } );
 export const ANCIENT = {
 	materials: ANCIENT_MATERIALS,
@@ -94,7 +95,7 @@ export const ANCIENT = {
 	/** the white limestone of the west bank */
 	limestone: list( { grounds: { other: mass( PALE_BLOCKS ) }, walls: { other: walls( PALE_BLOCKS ) }, posts: { other: pillar( LIMESTONE ), manySided: order( ANCIENT_ORDERS.manySided, LIMESTONE ) }, bars: { other: beam( LIMESTONE ) }, bands: { other: hollow( LIMESTONE ) }, flights: { other: stair( PALE_BLOCKS ) } } ),
 	/** a pyramid under its coat, and without it */
-	pyramid: list( { grounds: { other: mass( SMOOTH ), course: mass( CORE, { edge: 1.1, top: null } ) }, walls: { other: walls( SMOOTH ) } } ),
+	pyramid: list( { fill: FILLS.blocks, grounds: { other: mass( SMOOTH ), course: mass( CORE, { edge: 1.1, top: null } ) }, walls: { other: walls( SMOOTH ) } } ),
 	/** burnt brick round a hill of mud brick */
 	brick: list( { fill: FILLS.mud, grounds: { other: mass( brick, { top: mud } ) }, walls: { other: DESERT_LISTS.straw.walls.other }, flights: { other: stair( brick, { slope: brick } ) } } ),
 	/** glazed brick, blue */

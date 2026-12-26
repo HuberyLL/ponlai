@@ -2,14 +2,15 @@
 // go by real ones, whose sizes stand beside them; where no published size was found the number is a guess from the
 // rest of the frame. As samples they are laid as coarse as one sees them from across the road, or only the piece of
 // them that one stands before.
-import { type Build, type Skeleton, type Vec } from '../../../render/building.ts';
+import { type Build, type Skeleton, type Vec, rectangle } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { archedBridge } from './Bridges.ts';
 import { raised } from './Building.ts';
-import { gateSquare, keep, onRampart } from './Castles.ts';
+import { gateSquare, keep, onRampart, rampart, shotWall } from './Castles.ts';
 import { KEN, bays } from './Frames.ts';
 import { gardenHouse, inn, row, steepHouse, teaHut } from './Houses.ts';
 import { JAPAN } from './Lists.ts';
+import { JAPAN_STONES } from './Stones.ts';
 import { bellTower, greatHall, pagoda, raisedShrine, torii, wingedHall } from './Shrines.ts';
 
 export const JAPAN_WHOLES = {
@@ -61,6 +62,8 @@ function whole( build: Build, numbers: typeof JAPAN, seed: number, name: keyof t
 export const JAPAN_WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof JAPAN>>> = {
 	whitekeep: ( build, numbers, seed ) => whole( build, numbers, seed, 'keep', 7, { age: 0.25 } ),
 	keeptop: ( build, numbers, seed ) => whole( build, numbers, seed, 'keep', 6.4, { age: 0.25, near: ( [ x, y, z ] ) => y > 25.5 && z > - 1.5 && x > - 9 } ),
+	/** the corner of a castle's foot whose stones are cut to fit one another, with the wall that stands on it */
+	fittedfoot: ( build, numbers, seed ) => raised( build, { age: 0.4, damp: 0.1, coarse: 5 }, seed, { ...rampart( rectangle( 12, 10 ), 6.5, { out: 2.2 } ), walls: [ shotWall( [ - 5.7, 4.7 ], [ 5.7, 4.7 ], 6.5 ), shotWall( [ 5.7, 4.7 ], [ 5.7, - 4.7 ], 6.5 ) ] }, { ...numbers.castle, rampart: JAPAN_STONES.cutRampart } ),
 	gateyard: ( build, numbers, seed ) => whole( build, numbers, seed, 'gatesquare', 7.5 ),
 	templepagoda: ( build, numbers, seed ) => whole( build, numbers, seed, 'pagoda', 6.5 ),
 	templehall: ( build, numbers, seed ) => whole( build, numbers, seed, 'greathall', 9 ),
