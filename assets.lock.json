@@ -1,10 +1,10 @@
 {
 	"repo": "HuberyLL/ponlai",
-	"release": "assets-2026.12.25.2",
+	"release": "assets-2026.12.26",
 	"archive": {
-		"name": "ponlai-assets-2026.12.25.2.tar.gz",
-		"size": 38937064,
-		"sha256": "b685fa803b9632a17c4a786e7b1426e25251ea0730d3d576eb5ec08d4592dd56"
+		"name": "ponlai-assets-2026.12.26.tar.gz",
+		"size": 50716532,
+		"sha256": "ae422f1c06bb6da11cc4a26a0ed508e2894560ea65c530e827443ca01f997743"
 	},
 	"files": {
 		"characters/hanming-hips/Hanming.bin": {
@@ -55,25 +55,29 @@
 			"size": 297624,
 			"sha256": "910ee2028c6a914c74aa569b4ba7f37c84d06ef613400fe5062124bb34c27321"
 		},
+		"characters/motions/feats.motion": {
+			"size": 2570507,
+			"sha256": "20875661170fe02eb198e9b1b9731f81da6f7200166653bb62b715179a6ed651"
+		},
 		"characters/motions/man.more.motion": {
-			"size": 1530872,
-			"sha256": "6ae40cc68ca5915fa9d4208a1269c3a594ac12757da0a881a64a7b15d2696eed"
+			"size": 6267701,
+			"sha256": "71af9dec20249f2c5bd21d5bfb701ac3eb30247e0a4f6d6af987ecedcd258ca0"
 		},
 		"characters/motions/man.motion": {
-			"size": 4652698,
-			"sha256": "aa2a16a747f3dfb824d01728ddb021f739f68c45a90686633bdfabfeae42e61a"
+			"size": 4652999,
+			"sha256": "53f2775cae03c36594430150a8be4984fe7c2ff68395aee06045aa79417f1812"
 		},
 		"characters/motions/woman.more.motion": {
-			"size": 1275323,
-			"sha256": "0e4b0af624085948a3358bd8b9a3cdbdbfc99fdcc6072c79c599b199ba7d34c5"
+			"size": 5745723,
+			"sha256": "7c3c52d42c1a4202bc6a4c17a7e1b318624039e5ffc740bb716874df96102d81"
 		},
 		"characters/motions/woman.motion": {
-			"size": 4847733,
-			"sha256": "1ea982f03cf597640935de05fd66636d2b9e62a8c12b661e0049c056235f15ce"
+			"size": 4848000,
+			"sha256": "211bd07ca0d5af5d4009083778e06d91fe16294408c0461d2994b46ede1d3228"
 		},
 		"characters/motions/work.motion": {
-			"size": 1637650,
-			"sha256": "44cf3964ab2a8e96ab8249afb3f1639b5e3b0917c696fc00f85e2ed647fa2258"
+			"size": 1637859,
+			"sha256": "e61ada1940d0446b39dbfa7bcf26f8923fb081653e0e162bbf7b3494f9fd561a"
 		},
 		"clouds/baseShape64.bin": {
 			"size": 908287,
