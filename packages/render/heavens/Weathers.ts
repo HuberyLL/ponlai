@@ -133,6 +133,9 @@ const LAYERS = {
 	} },
 } as const;
 type LayerName = keyof typeof LAYERS;
+/** How little the weather one step of time before or after counts beside the one here and now for a layer's numbers. */
+const OTHERS = 0.01;
+const layerBetween = ( a: Laid, b: Laid, f: number ): Laid => Object.fromEntries( ( Object.keys( a ) as ( keyof Laid )[] ).map( ( key ) => [ key, a[ key ] === b[ key ] ? a[ key ] : between( a[ key ], b[ key ], f ) ] ) ) as unknown as Laid;
 /** m/s: a layer is no board that slides by. Where it is damp goes along it by itself, and its eddies rise. */
 const SLIPS = [ 0.7, 0.4 ], RISES = 0.35;
 
@@ -241,12 +244,21 @@ export class Skies {
 	private sheet( name: LayerName, t: number, high: number, still: boolean ): Sheet[] {
 
 		const { seed, wind = [ 0, 0 ] } = this.options, { page, laid } = LAYERS[ name ], front = this.front(), moves = front[ 0 ] !== 0 || front[ 1 ] !== 0;
-		const { from, to, progress } = this.options.turn( t ), a = laid( SKIES[ from ], high ), b = laid( SKIES[ to ], high );
-		const soon = Array.from( { length: TIMES }, ( _, k ) => this.kind( moves ? t + SOON * ( k - 2 ) : t )[ name ] );
-		if ( ! a && ! b || Math.max( ...soon ) <= NONE + 0.05 ) return [];
-		// a layer has the same numbers all through, but for how damp it is, where only one of the two weathers has it: so it grows in and thins out, and is never moved
-		const own = { ...( a ?? b )! };
-		if ( a && b ) for ( const key of Object.keys( own ) as ( keyof Laid )[] ) own[ key ] = between( a[ key ], b[ key ], progress );
+		const times = Array.from( { length: TIMES }, ( _, k ) => moves ? t + SOON * ( k - 2 ) : t ), soon = times.map( ( at ) => this.kind( at )[ name ] );
+		if ( Math.max( ...soon ) <= NONE + 0.05 ) return [];
+		// its numbers are those of the weather here and now, and where that has none, of the nearest in time that has: a front stands far out before it comes and after it has gone
+		let own: Laid | null = null, all = 0;
+		for ( const [ k, at ] of times.entries() ) {
+
+			const { from, to, progress } = this.options.turn( at ), a = laid( SKIES[ from ], high ), b = laid( SKIES[ to ], high ), counts = ( soon[ k ] - NONE ) * OTHERS ** Math.abs( k - 2 );
+			if ( counts <= 0 || ! a && ! b ) continue;
+			// ( they are the same all through, but for how damp it is, where only one of two weathers has it: so it grows in and thins out, and is never moved )
+			const there = a && b ? layerBetween( a, b, progress ) : ( a ?? b )!;
+			all += counts;
+			own = own ? layerBetween( own, there, counts / all ) : there;
+
+		}
+		if ( ! own ) return [];
 		return [ { ...own, seed: own.seed + 10 * seed, turn: own.turn * Math.PI / 180, page, shift: [ wind[ 0 ] * t, wind[ 1 ] * t ], slip: still ? [ 0, 0 ] : [ SLIPS[ 0 ] * t, SLIPS[ 1 ] * t ], rise: still ? 0 : RISES * t, front, soon } ];
 
 	}
