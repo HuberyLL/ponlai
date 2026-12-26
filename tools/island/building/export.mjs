@@ -302,6 +302,8 @@ for ( const want of new Set( args ) ) {
 
 	} ), lines = own.lay( build.array() );
 	own.close();
+	// (what grows on it, for whoever grows the plants: a list of its own, and none where nothing does)
+	if ( build.plants.length ) writeFileSync( join( dir, 'plants.json' ), JSON.stringify( build.plants ) );
 	const triangles = kinds.reduce( ( sum, k ) => sum + Object.values( k.surfaces ).reduce( ( a, s ) => a + s.index[ 1 ] / 3, 0 ), 0 );
 	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), reads, stamp: stampOf( reads ), kinds, lines, materials, sheets: painted } ) );
 	console.log( `${ want } ${ build.lines.length } lines of ${ kinds.length } parts, ${ lacked + kinds.filter( ( k ) => ! k.file ).length } of them grown now, ${ Math.round( triangles / 1000 ) }k triangles, ${ Math.round( performance.now() - t0 ) } ms` );
