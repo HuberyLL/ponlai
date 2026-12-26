@@ -11,7 +11,9 @@
 // { "wide": { "mat.wide": 0.03 } }. What is already written for the same seed, the same code and the same
 // of those numbers its growing asked for is kept. A part that says which numbers it grows from ( `of` in
 // Stock.kind, Build.ts ) lies in kinds/ by itself and serves every sample that asks for the same one, so
-// that a change to how parts are laid grows none of them again; its entry in `kinds` names its `file`.
+// that a change to how parts are laid grows none of them again; its entry in `kinds` names its `file`. A
+// sample's parts are grown by several processes side by side.
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -86,7 +88,8 @@ function turnedIn( { position, normal, index } ) {
 
 }
 
-const args = process.argv.slice( 2 ), out = args.shift(), at = args.indexOf( '--variants' ), variants = at < 0 ? {} : JSON.parse( readFileSync( args.splice( at, 2 )[ 1 ], 'utf8' ) );
+// (one of several that grow a sample's parts between them: which one, of how many)
+const HANDS = 4, share = process.env.SHARE?.split( '/' ).map( Number ), args = process.argv.slice( 2 ), given = [ ...args ], out = args.shift(), at = args.indexOf( '--variants' ), variants = at < 0 ? {} : JSON.parse( readFileSync( args.splice( at, 2 )[ 1 ], 'utf8' ) );
 const sheets = join( out, 'sheets' ), hash = ( ...parts ) => createHash( 'sha1' ).update( parts.join( '\n' ) ).digest( 'hex' ).slice( 0, 12 ), read = ( f ) => readFileSync( f, 'utf8' );
 const folder = ( dir ) => readdirSync( dir ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( dir, f ) );
 const grown = join( root, 'render/vegetation/grown' ), built = join( root, 'render/building' ), ground = join( root, 'render/ground' );
@@ -145,11 +148,35 @@ function growerOf( grow ) {
 class Store extends Stock {
 
 	grownNow = 0;
+	/** what is still to be grown; `counts`: that is all one wants to know of it */
+	missing = 0;
+
+	constructor( counts = false ) {
+
+		super();
+		this.counts = counts;
+
+	}
 
 	grown( name, grow, numbers ) {
 
 		if ( ! numbers ) return super.grown( name, grow );
 		const key = hash( growerOf( grow ), name, numbers ), about = join( stored, `${ key }.json` ), again = () => super.grown( name, grow );
+		let one;
+		if ( ! existsSync( about ) && ( this.counts || share && parseInt( key.slice( 0, 6 ), 16 ) % share[ 1 ] !== share[ 0 ] ) ) {
+
+			this.missing ++;
+			return { surfaces: {}, get mesh() {
+
+				return ( one ??= again() ).mesh;
+
+			}, get about() {
+
+				return ( one ??= again() ).about;
+
+			} };
+
+		}
 		if ( ! existsSync( about ) ) {
 
 			// (whole or not at all: several exports may run at once)
@@ -163,7 +190,6 @@ class Store extends Stock {
 
 		}
 		// (few ask for the mesh itself; it is grown anew for them, and a large building need not hold all its parts)
-		let one;
 		return { file: `kinds/${ key }.bin`, surfaces: JSON.parse( read( about ) ).surfaces, get mesh() {
 
 			return ( one ??= again() ).mesh;
@@ -244,6 +270,16 @@ for ( const want of new Set( args ) ) {
 		continue;
 
 	}
+	// (many parts at once are grown by several of these programs side by side; this one then finds them)
+	let lacked = 0;
+	if ( ! share ) {
+
+		const first = new Store( true );
+		table.samples[ name ]( new Build( first ), numbers, Number( seed ) );
+		lacked = first.missing;
+		if ( lacked > 2 * HANDS ) await Promise.all( Array.from( { length: HANDS }, ( _, k ) => new Promise( ( done, fail ) => spawn( process.execPath, [ process.argv[ 1 ], out, ...at < 0 ? [] : given.slice( at + 1, at + 3 ), want ], { env: { ...process.env, SHARE: `${ k }/${ HANDS }` }, stdio: [ 'ignore', 'ignore', 'inherit' ] } ).on( 'exit', ( code ) => code ? fail( new Error( `growing ${ want } side by side stopped with ${ code }` ) ) : done() ) ) ) );
+
+	}
 	const stock = new Store(), build = new Build( stock ), asked = new Set();
 	table.samples[ name ]( build, new Proxy( numbers, { get: ( of, k ) => {
 
@@ -251,6 +287,7 @@ for ( const want of new Set( args ) ) {
 		return of[ k ];
 
 	} } ), Number( seed ) );
+	if ( share ) continue;
 	const reads = [ ...asked ].filter( ( k ) => k !== 'materials' ).sort(), used = new Set( stock.kinds.flatMap( ( k ) => Object.keys( k.surfaces ?? k.mesh.arrays() ) ) );
 	for ( const k of used ) if ( ! ( k in made ) ) throw new Error( `${ want } has a surface '${ k }' that its table's materials do not name` );
 	mkdirSync( dir, { recursive: true } );
@@ -264,6 +301,6 @@ for ( const want of new Set( args ) ) {
 	own.close();
 	const triangles = kinds.reduce( ( sum, k ) => sum + Object.values( k.surfaces ).reduce( ( a, s ) => a + s.index[ 1 ] / 3, 0 ), 0 );
 	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), reads, stamp: stampOf( reads ), kinds, lines, materials, sheets: painted } ) );
-	console.log( `${ want } ${ build.lines.length } lines of ${ kinds.length } parts, ${ stock.grownNow + kinds.filter( ( k ) => ! k.file ).length } of them grown now, ${ Math.round( triangles / 1000 ) }k triangles, ${ Math.round( performance.now() - t0 ) } ms` );
+	console.log( `${ want } ${ build.lines.length } lines of ${ kinds.length } parts, ${ lacked + kinds.filter( ( k ) => ! k.file ).length } of them grown now, ${ Math.round( triangles / 1000 ) }k triangles, ${ Math.round( performance.now() - t0 ) } ms` );
 
 }
