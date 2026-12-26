@@ -44,38 +44,51 @@ export function forestTower( { plan: [ w, d ], storeys, high, deep, trough: [ td
 
 // ---- a hotel over a landscape of layers ( Singapore, 2013 )
 
-export interface LayeredHotel { long: number; deep: number; layers: number; high: number; storeys: number; wings: readonly [ count: number, wide: number, deep: number ]; much: number; wild: number }
-/** The edge of a layer: a line that swings, its bays never those of the next. */
-const swung = ( long: number, deep: number, k: number, by: number ): Corner[] => { const n = 26, front = Array.from( { length: n + 1 }, ( _, i ): Corner => { const x = - long / 2 + long * i / n, t = x / long * 6.2832; return [ x, deep / 2 + by * ( 0.62 * Math.sin( 1.6 * t + 0.35 * k ) + 0.42 * Math.sin( 2.9 * t - 0.27 * k + 1 ) + 0.3 * Math.sin( 0.7 * k ) ) ]; } ); return [ ...front, [ long / 2, - deep / 2 ], [ - long / 2, - deep / 2 ] ]; };
-export function layeredHotel( { long, deep, layers, high, storeys, wings: [ count, ww, wd ], much, wild }: LayeredHotel = { long: 62, deep: 24, layers: 26, high: 15.5, storeys: 12, wings: [ 3, 13.5, 26 ], much: 0.9, wild: 0.2 } ): GreenPlace {
+/** `under`: how high the columns stand under the lowest bank; `banks`: where each bank of layers begins over that, how many layers it has, how far it stands out; `layer`: how thick one is. */
+export interface LayeredHotel { long: number; deep: number; under: number; layer: number; banks: ReadonlyArray<readonly [ from: number, count: number, out: number ]>; storeys: number; wings: readonly [ count: number, wide: number, deep: number ]; much: number; wild: number }
+/** The edge of a bank: a line that swings, its bays never those of the next. */
+const swung = ( long: number, deep: number, k: number, by: number ): Corner[] => { const n = 30, front = Array.from( { length: n + 1 }, ( _, i ): Corner => { const x = - long / 2 + long * i / n, t = x / long * 6.2832; return [ x, deep / 2 + by * ( 0.62 * Math.sin( 1.6 * t + 1.9 * k ) + 0.42 * Math.sin( 3.1 * t - 1.3 * k + 1 ) + 0.2 * Math.sin( 5.3 * t + k ) ) ]; } ); return [ ...front, [ long / 2, - deep / 2 ], [ - long / 2, - deep / 2 ] ]; };
+export function layeredHotel( { long, deep, under, layer, banks, storeys, wings: [ count, ww, wd ], much, wild }: LayeredHotel = { long: 62, deep: 26, under: 9.2, layer: 0.42, banks: [ [ 0, 6, 0.6 ], [ 9, 6, - 0.9 ], [ 17, 7, 0.2 ] ], storeys: 12, wings: [ 3, 13.5, 26 ], much: 0.95, wild: 0.2 } ): GreenPlace {
 
-	const base = bones(), beds: Bed[] = [], each = high / layers, tall = bones(), legs = bones(), level = 4;
-	// ( thin layers one over another, open between some of them where the cars and the pools are )
-	for ( let k = 0; k < layers; k ++ ) { const open = k % 7 > 3 && k < layers - 3 || k < 7; if ( open ) continue; base.floors.push( { as: k === layers - 1 ? 'roof' : 'floor', corners: swung( long, deep, k, 1.9 - 0.02 * k ), holes: [], top: ( k + 1 ) * each, thick: each * 0.86, way: [ 1, 0, 0 ], of: 'layered' } ); }
-	base.walls.push( ...walledIn( box( long - 7, deep - 9, [ 0, - 2 ] ), 0, high - 1, 0.3, { open: [ rowOf( long - 7, 4.6, 0.9, 0.1, 4.2, 'shop' ) ] } ).walls );
-	for ( let i = 0; i < 9; i ++ ) legs.posts.push( { foot: [ - long / 2 + 4 + i * ( long - 8 ) / 8, 0, deep / 2 - 3.4 ], head: [ - long / 2 + 4 + i * ( long - 8 ) / 8, high - 1, deep / 2 - 3.4 ], radius: 0.42, corner: false } );
-	// ( on the top of every bank of layers a garden along its edge, the deepest over all of them, under the wings )
-	for ( const k of [ 10, 17, layers - 1 ] ) { const front = swung( long, deep, k, 1.9 - 0.02 * k ).slice( 0, 27 ), y = ( k + 1 ) * each, last = k === layers - 1, in_ = last ? 5.2 : 2.5; for ( let i = 0; i < 26; i ++ ) { const [ a, b ] = [ front[ i ], front[ i + 1 ] ]; beds.push( { of: 'layered bed', ring: [ [ a[ 0 ], a[ 1 ] - 0.22 ], [ b[ 0 ], b[ 1 ] - 0.22 ], [ b[ 0 ], b[ 1 ] - in_ ], [ a[ 0 ], a[ 1 ] - in_ ] ], foot: y, high: 0.42, soil: last ? 1 : 0.75, rim: 0, kinds: last && i % 4 === 1 ? 'tree lush hangs cover' : i % 3 ? 'shrub hangs fern lush cover' : 'palm lush hangs strap cover' } ); } }
+	const base = bones(), beds: Bed[] = [], tall = bones(), legs = bones(), level = 4, high = under + ( banks[ banks.length - 1 ][ 0 ] + banks[ banks.length - 1 ][ 1 ] ) * layer, side = - long / 2, n = 30;
+	const layered = ( corners: Corner[], top: number, as: 'floor' | 'roof' = 'floor' ) => base.floors.push( { as, corners, holes: [], top, thick: layer * 0.9, way: [ 1, 0, 0 ], of: 'layered' } );
+	// ( behind the columns the same layers go on in the dark, further in and less far out from one to the next )
+	for ( let k = 0; k < 9; k ++ ) if ( k % 5 !== 3 ) layered( swung( long - 3, deep - 11 + 0.9 * ( k % 5 ), 7 + 0.18 * k, 1.5 ), under - ( k + 1 ) * layer * 1.02 );
+	banks.forEach( ( [ from, many, out ], b ) => {
+
+		const last = b === banks.length - 1, y = under + ( from + many ) * layer, edge = ( k: number ) => swung( long, deep + 2 * out, 1.3 * b + 0.05 * k, 1.9 );
+		for ( let k = 0; k < many; k ++ ) layered( edge( k ), under + ( from + k + 1 ) * layer, last && k === many - 1 ? 'roof' : 'floor' );
+		// ( between two banks the front stands back in the shade: the cars are behind it )
+		if ( ! last ) base.walls.push( ...walledIn( box( long - 3, deep - 5, [ 0, - 1 ] ), y, ( banks[ b + 1 ][ 0 ] - from - many ) * layer, 0.3, { of: 'dark' } ).walls );
+		// ( on its top a garden along the edge, its creeper hanging over it in one long curtain; the deepest over all of them, under the wings )
+		const front = edge( many - 1 ), in_ = last ? 5.4 : 2.3;
+		for ( let i = 0; i < n; i ++ ) { const [ p, q ] = [ front[ i ], front[ i + 1 ] ]; beds.push( { of: 'layered bed', ring: [ [ p[ 0 ], p[ 1 ] - 0.12 ], [ q[ 0 ], q[ 1 ] - 0.12 ], [ q[ 0 ], q[ 1 ] - in_ ], [ p[ 0 ], p[ 1 ] - in_ ] ], foot: y, high: 0.42, soil: last ? 1 : 0.75, rim: 0, over: [ 0 ], fringe: 0.24, kinds: last ? i % 3 ? 'palm lush cover fern trailing-vine' : 'tree lush cover trailing-vine' : i % 3 ? 'shrub fern lush cover trailing-vine' : 'palm lush strap cover trailing-vine' } ); }
+
+	} );
+	base.walls.push( ...walledIn( box( long - 9, deep - 11, [ 0, - 3 ] ), 0, under - 2.2, 0.3, { open: [ rowOf( long - 9, 4.6, 0.9, 0.1, 5.4, 'shop' ) ] } ).walls );
+	for ( let i = 0; i < 10; i ++ ) { const x = side + 3 + i * ( long - 6 ) / 9; legs.posts.push( { foot: [ x, 0, deep / 2 - 2.6 ], head: [ x, under + 0.1, deep / 2 - 2.6 ], radius: 0.55, corner: false } ); }
 	// ---- the wings stand across it on legs, glass on every side; between them gardens hang one over the other
-	const foot = high + 3.4, gap = ( long - 4 - count * ww ) / ( count - 1 ), hh = 3.15;
+	const foot = high + 6, gap = ( long - 4 - count * ww ) / ( count - 1 ), hh = 3.15;
 	for ( let i = 0; i < count; i ++ ) {
 
-		const x = - long / 2 + 2 + ww / 2 + i * ( ww + gap ), ring = box( ww, wd, [ x, - 1 ] );
-		for ( const e of [ - 1, 1 ] ) for ( const f of [ - 0.8, - 0.27, 0.27, 0.8 ] ) legs.posts.push( { foot: [ x + e * ww * 0.36, high, - 1 + f * wd / 2 ], head: [ x + e * ww * 0.36, foot, - 1 + f * wd / 2 ], radius: 0.4, corner: false } );
+		const x = side + 2 + ww / 2 + i * ( ww + gap ), ring = box( ww, wd, [ x, - 1 ] );
+		for ( const e of [ - 1, 1 ] ) for ( const f of [ - 0.8, - 0.27, 0.27, 0.8 ] ) legs.posts.push( { foot: [ x + e * ww * 0.36, high, - 1 + f * wd / 2 ], head: [ x + e * ww * 0.36, foot, - 1 + f * wd / 2 ], radius: 0.5, corner: false } );
 		for ( let k = 0; k <= storeys; k ++ ) tall.floors.push( { as: k === storeys ? 'roof' : 'floor', corners: ring, holes: [], top: foot + k * hh + 0.15, thick: 0.3, way: [ 1, 0, 0 ] } );
 		tall.fronts.push( ...curtained( insetBy( ring, 0.12 ), foot + 0.15, after( ...Array.from( { length: storeys }, () => hh ) ), 1.35, ( _c, r ) => lot( _c, r, i ) < 0.12 ? 'shut' : 'glass', { of: 'curtain' } ).fronts );
 		beds.push( bed( 'roof bed', x - ww / 2 + 1, x + ww / 2 - 1, - wd / 2 + 1, wd / 2 - 3, foot + storeys * hh + 0.15, 0.6, { kinds: 'shrub herb slim cover palm', soil: 0.6 } ) );
 		if ( i ) for ( let k = level; k <= storeys; k += level ) {
 
-			const y = foot + ( k - level ) * hh + 0.1, x0 = x - ww / 2 - gap, x1 = x - ww / 2, bay = ( t: number ) => wd / 2 - 1 + 2.4 * Math.sin( Math.PI * t ) + 0.7 * Math.sin( 7 * t + k ), front = Array.from( { length: 13 }, ( _, j ): Corner => [ x0 + ( x1 - x0 ) * j / 12, bay( j / 12 ) ] ), ring2: Corner[] = [ ...front, [ x1, - 3 ], [ x0, - 3 ] ];
-			for ( const e of [ 0, 0.62 ] ) tall.floors.push( { as: 'floor', corners: ring2.map( ( [ a, b ], j ): Corner => j < 13 ? [ a, b + ( e ? 0.45 : 0 ) ] : [ a, b ] ), holes: [], top: y - e, thick: 0.4, way: [ 1, 0, 0 ], of: 'layered' } );
-			for ( let j = 0; j < 12; j ++ ) { const [ a, b ] = [ front[ j ], front[ j + 1 ] ]; beds.push( { of: 'layered bed', ring: [ [ a[ 0 ], a[ 1 ] - 0.15 ], [ b[ 0 ], b[ 1 ] - 0.15 ], [ b[ 0 ], b[ 1 ] - 3 ], [ a[ 0 ], a[ 1 ] - 3 ] ], foot: y, high: 0.45, soil: 0.8, rim: 0.05, kinds: 'lush palm shrub hangs tree cover fern' } ); }
+			const y = foot + ( k - level ) * hh + 0.1, x0 = x - ww / 2 - gap, x1 = x - ww / 2, bay = ( t: number ) => wd / 2 - 1 + 2.6 * Math.sin( Math.PI * t ) + 0.9 * Math.sin( 7 * t + k ), front = Array.from( { length: 13 }, ( _, j ): Corner => [ x0 + ( x1 - x0 ) * j / 12, bay( j / 12 ) ] ), ring2: Corner[] = [ ...front, [ x1, - 3 ], [ x0, - 3 ] ];
+			for ( const e of [ 0, 1, 2 ] ) tall.floors.push( { as: 'floor', corners: ring2.map( ( [ a, b ], j ): Corner => j < 13 ? [ a, b - 0.7 * e ] : [ a, b ] ), holes: [], top: y - layer * e, thick: layer * 0.9, way: [ 1, 0, 0 ], of: 'layered' } );
+			for ( let j = 0; j < 12; j ++ ) { const [ a, b ] = [ front[ j ], front[ j + 1 ] ]; beds.push( { of: 'layered bed', ring: [ [ a[ 0 ], a[ 1 ] - 0.12 ], [ b[ 0 ], b[ 1 ] - 0.12 ], [ b[ 0 ], b[ 1 ] - 3.4 ], [ a[ 0 ], a[ 1 ] - 3.4 ] ], foot: y, high: 0.45, soil: 0.8, rim: 0, over: [ 0 ], fringe: 0.24, kinds: 'lush palm shrub tree cover fern trailing-vine' } ); }
 
 		}
 
 	}
+	// ---- along the street a bank of shrubs between the columns and the kerb
 	const walk = bones( { floors: [ { as: 'floor', corners: box( long + 24, 40, [ 0, 6 ] ), holes: [], top: 0, thick: 0.2, way: [ 1, 0, 0 ], of: 'pale' } ] } );
-	return { parts: [ { by: 'layered', house: together( base, legs ) }, { by: 'glass wings', house: tall }, { by: 'pale street', house: walk } ], green: [ { on: [ 'layered', 'glass wings' ], much, wild, beds, adds: [], bare: true, step: 0.6 } ], waters: [] };
+	for ( let i = 0; i < 12; i ++ ) if ( i !== 7 ) beds.push( bed( 'kerb bed', side + 1 + i * ( long - 2 ) / 12, side + 1 + ( i + 1 ) * ( long - 2 ) / 12, deep / 2 - 0.6, deep / 2 + 2.4, 0, 0.3, { soil: 1, over: [], kinds: 'lush fern strap cover umbrella-leaf shimmer-leaf' } ) );
+	return { parts: [ { by: 'layered', house: together( base, legs ) }, { by: 'glass wings', house: tall }, { by: 'pale street', house: walk } ], green: [ { on: [ 'layered', 'glass wings' ], much, wild, beds, adds: [], bare: true, step: 0.6, likes: { 'feather-palm': 3, 'umbrella-leaf': 2 } } ], waters: [] };
 
 }
 
@@ -185,11 +198,11 @@ export function treeTenants( { storey, blocks, much, wild }: TreeTenants = { sto
 export interface MeadowWall { wide: number; high: number; deep: number; much: number; wild: number }
 export function meadowWall( { wide, high, deep, much, wild }: MeadowWall = { wide: 19, high: 24, deep: 9, much: 1, wild: 0.1 } ): GreenPlace {
 
-	const house = blockOf( { corners: box( wide, deep, [ - 14, - deep / 2 ] ), thick: 0.4, storeys: Array.from( { length: 7 }, () => ( { high: high / 7 } ) ), roof: { parapet: 0.5 } } );
+	const house = blockOf( { corners: box( wide, deep, [ 14, - deep / 2 ] ), thick: 0.4, storeys: Array.from( { length: 7 }, () => ( { high: high / 7 } ) ), roof: { parapet: 0.5 } } );
 	// ---- beside it an old power station lifted off its feet, brick below and rusty iron over it
-	const bw = 24, x = 9.6, brick = bones( walledIn( box( bw, 18, [ x, - 8 ] ), 3.6, 9.4, 0.5, { of: 'brick', open: [ Array.from( { length: 5 }, ( _, i ): Opening => ( { at: 2.6 + i * 4.7, wide: 1.8, foot: 2, head: 6.6, across: [ 1 ], up: [ 1 ], as: 'panel', of: 'brick blind' } ) ) ] } ) ), iron = together( walledIn( box( bw, 18, [ x, - 8 ] ), 13, 4.6, 0.3, { of: 'rust' } ), walledIn( box( bw * 0.62, 18, [ x - bw * 0.19, - 8 ] ), 17.6, 3.6, 0.3, { of: 'rust' } ), walledIn( box( bw * 0.28, 18, [ x + bw * 0.36, - 8 ] ), 17.6, 1.5, 0.3, { of: 'rust' } ), bones( { floors: [ { as: 'floor', corners: box( bw - 0.4, 17.6, [ x, - 8 ] ), holes: [], top: 3.9, thick: 0.3, way: [ 1, 0, 0 ], of: 'steel' }, { as: 'roof', corners: box( bw - 0.4, 17.6, [ x, - 8 ] ), holes: [], top: 17.6, thick: 0.3, way: [ 1, 0, 0 ], of: 'rust' } ] } ) ), core = walledIn( box( 7, 9, [ x + 1, - 10 ] ), 0, 3.6, 0.3, { of: 'dark' } );
+	const bw = 24, x = - 9.6, brick = bones( walledIn( box( bw, 18, [ x, - 8 ] ), 3.6, 9.4, 0.5, { of: 'brick', open: [ Array.from( { length: 5 }, ( _, i ): Opening => ( { at: 2.6 + i * 4.7, wide: 1.8, foot: 2, head: 6.6, across: [ 1 ], up: [ 1 ], as: 'panel', of: 'brick blind' } ) ) ] } ) ), iron = together( walledIn( box( bw, 18, [ x, - 8 ] ), 13, 4.6, 0.3, { of: 'rust' } ), walledIn( box( bw * 0.62, 18, [ x + bw * 0.19, - 8 ] ), 17.6, 3.6, 0.3, { of: 'rust' } ), walledIn( box( bw * 0.28, 18, [ x - bw * 0.36, - 8 ] ), 17.6, 1.5, 0.3, { of: 'rust' } ), bones( { floors: [ { as: 'floor', corners: box( bw - 0.4, 17.6, [ x, - 8 ] ), holes: [], top: 3.9, thick: 0.3, way: [ 1, 0, 0 ], of: 'steel' }, { as: 'roof', corners: box( bw - 0.4, 17.6, [ x, - 8 ] ), holes: [], top: 17.6, thick: 0.3, way: [ 1, 0, 0 ], of: 'rust' } ] } ) ), core = walledIn( box( 7, 9, [ x - 1, - 10 ] ), 0, 3.6, 0.3, { of: 'dark' } );
 	const plaza = bones( { floors: [ { as: 'floor', corners: box( 64, 26, [ 0, 13 ] ), holes: [], top: 0.02, thick: 0.2, way: [ 1, 0, 0 ], of: 'plaza' } ] } );
-	const felt = oblongFace( [ - 14 - wide / 2, 0.25, 0.14 ], [ 1, 0, 0 ], [ 0, 1, 0 ], [ 0.05, wide - 0.05, 0, high - 0.2 ], { on: 'felt', of: 'felt', soil: 0.03, wet: 0.75, meant: true, step: 0.32 } );
-	return { parts: [ { by: 'white blind', house }, { by: 'brick', house: brick }, { by: 'rust', house: iron }, { by: 'dark', house: core }, { by: 'plaza', house: plaza } ], nets: [ { face: felt, of: 'felt' } ], waters: [ { ring: box( wide, 1.1, [ - 14, 0.75 ] ), top: 0.12, deep: 0.3 } ], green: [ { on: [ 'white blind' ], much, wild, more: [ felt ], adds: [], bare: true, drift: 1.9, close: 1.25 } ] };
+	const felt = oblongFace( [ 14 - wide / 2, 0.25, 0.14 ], [ 1, 0, 0 ], [ 0, 1, 0 ], [ 0.05, wide - 0.05, 0, high - 0.2 ], { on: 'felt', of: 'felt', soil: 0.03, wet: 0.75, meant: true, step: 0.32 } );
+	return { parts: [ { by: 'white blind', house }, { by: 'brick', house: brick }, { by: 'rust', house: iron }, { by: 'dark', house: core }, { by: 'plaza', house: plaza } ], nets: [ { face: felt, of: 'felt' } ], waters: [ { ring: box( wide, 1.1, [ 14, 0.75 ] ), top: 0.12, deep: 0.3 } ], green: [ { on: [ 'white blind' ], much, wild, more: [ felt ], adds: [], bare: true, drift: 2.4, close: 1.45, noon: [ - 0.5, 0.75, - 0.35 ], layers: { shrub: 0.55 }, likes: { 'magenta-flower': 0.6, 'great-leaf': 0, 'whip-head': 0.6, 'young-turf': 0.7, 'violet-rosette': 0.5, 'violet-grass': 0.6, zhuyu: 0.6, 'beach-strap': 0.7, weeds: 0.3, litter: 0, 'soft-grass': 1.5, 'plume-grass': 0.6, 'sword-fern': 2 } } ] };
 
 }

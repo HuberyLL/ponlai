@@ -8,7 +8,7 @@
 // is one steep hillside: what sows itself takes the ledges and the open heads of walls, ivy comes up from the ground,
 // and a fig that began in a crack lets its roots down over everything. Between the two the beds are still there and
 // nobody weeds them any more.
-import { type Bed, type Corner, type PlantPut, type Skeleton, type Stead, type SteadFace, type Strand, type Vec, type Aging, boundsOf, clinging, crept, facesOfWalls, insetBy, lotAt, nearest, planted, rooted, steadsOf, within, clad } from '../../../render/building.ts';
+import { type Bed, type Corner, type PlantPut, type Planting, type Skeleton, type Stead, type SteadFace, type Strand, type Vec, type Aging, boundsOf, clinging, crept, facesOfWalls, insetBy, lotAt, nearest, planted, rooted, steadsOf, within, clad } from '../../../render/building.ts';
 import { noise3 } from '../../../render/data.ts';
 import { CHARACTERS, character } from './Plants.ts';
 
@@ -45,6 +45,7 @@ export interface Green {
 	bare?: boolean;
 	close?: number;
 	drift?: number;
+	layers?: Planting[ 'layers' ];
 }
 export interface Greenery { plants: PlantPut[]; beds: Bed[]; wires: Wires[]; strands: Strand[]; steads: Stead[] }
 
@@ -183,7 +184,7 @@ export function greenOn( house: Skeleton, green: Green, aging?: Aging, beside: r
 		}
 
 	}
-	const rest = planted( found, liked, { much, wild, seed, beds, close: green.close, drift: green.drift, kept } );
+	const rest = planted( found, liked, { much, wild, seed, beds, close: green.close, drift: green.drift, layers: green.layers, kept } );
 	return { plants: [ ...trees, ...plants, ...rest ], beds: beds.filter( ( b ) => ( b.need ?? 0 ) <= much ), wires, strands, steads: all };
 
 }

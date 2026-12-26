@@ -44,7 +44,7 @@ export const CHARACTERS: readonly Character[] = [
 	{ of: 'leafy-moss', grows: 'cover', high: 0.03, broad: 0.045, sizes: [ 1.6, 3.4 ], soil: 0, sun: SHADE, wet: WET, tended: 0.1, share: 0.9, kinds: 'cover moss', apart: 1.6, lies: true, clings: true },
 	{ of: 'litter', grows: 'cover', high: 0.05, broad: 0.57, sizes: [ 0.5, 0.9 ], soil: 0.02, sun: ANY, wet: ANY, tended: 0.1, share: 0.5, kinds: 'cover dead', apart: 1.4, lies: true },
 	// ---- what hangs over an edge
-	{ of: 'trailing-vine', grows: 'hangs', high: 0.3, broad: 0.4, sizes: [ 0.5, 1.3 ], soil: 0.04, sun: ANY, wet: [ 0.1, 1 ], tended: 0.5, share: 2, kinds: 'hangs', apart: 0.75 },
+	{ of: 'trailing-vine', grows: 'hangs', high: 0.3, broad: 0.4, sizes: [ 0.6, 1.9 ], soil: 0.04, sun: ANY, wet: [ 0.1, 1 ], tended: 0.5, share: 2, kinds: 'hangs', apart: 0.75 },
 	{ of: 'long-straps', grows: 'hangs', high: 0.3, broad: 0.7, sizes: [ 0.4, 0.8 ], soil: 0.05, sun: HALF, wet: FRESH, tended: 0.5, share: 0.6, kinds: 'hangs', apart: 0.7 },
 	{ of: 'tassel-fern', grows: 'hangs', high: 0.2, broad: 0.5, sizes: [ 0.5, 1 ], soil: 0.03, sun: SHADE, wet: WET, tended: 0.4, share: 0.6, kinds: 'hangs fern', apart: 0.8 },
 	// ---- what clothes a wall

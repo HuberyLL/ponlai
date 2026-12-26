@@ -57,8 +57,8 @@ export interface Planting {
 	drift?: number;
 	/** how close all of it stands, 1 as said */
 	close?: number;
-	/** none of these layers */
-	but?: ReadonlyArray<Character[ 'grows' ]>;
+	/** how much of a layer there is, against as much as there can be: what is less than 1 stands in groups with room between them, 0 is none */
+	layers?: Readonly<Partial<Record<Character[ 'grows' ], number>>>;
 	/** where nothing is to stand: before a window, on a way. 1: nothing, 0: all */
 	kept?: ( at: Readonly<Vec>, high: number ) => boolean;
 }
@@ -70,14 +70,15 @@ const smooth = ( a: number, b: number, v: number ): number => { const t = Math.m
 /** How well a stead suits a plant, 0 to 1. */
 export function fits( s: Stead, c: Character, wild: number, bed?: Bed ): number {
 
-	const steep = s.out[ 1 ] < 0.6;
-	if ( s.gap || steep && ! c.clings && ! c.lies ) return 0;
+	// ( in the pockets of a wet cloth even what never climbs a rock is planted )
+	const steep = s.out[ 1 ] < 0.6, pocket = s.on === 'felt' && c.high * c.sizes[ 0 ] < 0.6;
+	if ( s.gap || steep && ! c.clings && ! c.lies && ! pocket ) return 0;
 	if ( s.on === 'wires' ) return 0;
 	// ( what is planted keeps to its beds; what comes by itself comes to them too once nobody weeds )
 	const planted = s.meant ? ( c.tended > 0 ? Math.min( 1, 1.6 * c.tended ) * ( 1 - 0.75 * smooth( 0.4, 1, wild ) * c.tended ) : smooth( 0.25, 0.7, wild ) ) : smooth( 0.1, 0.75, wild ) * ( 1 - c.tended );
 	if ( planted <= 0 ) return 0;
 	if ( s.meant && bed?.kinds && wild < 0.6 && ! bed.kinds.split( ' ' ).some( ( k ) => k === c.of || c.kinds?.split( ' ' ).includes( k ) ) ) return 0;
-	const soil = s.on === 'felt' && c.clings ? 1 : Math.min( 1, ( s.soil + ( s.on === 'wall' || s.on === 'body' ? 0.02 * wild : 0 ) ) / Math.max( 0.004, c.soil * c.sizes[ 0 ] ) ), room = Math.min( 1, s.room / Math.max( 0.05, 0.8 * c.high * c.sizes[ 0 ] ) );
+	const soil = pocket ? 1 : Math.min( 1, ( s.soil + ( s.on === 'wall' || s.on === 'body' ? 0.02 * wild : 0 ) ) / Math.max( 0.004, c.soil * c.sizes[ 0 ] ) ), room = Math.min( 1, s.room / Math.max( 0.05, 0.8 * c.high * c.sizes[ 0 ] ) );
 	if ( soil < 0.7 || room < 0.7 ) return 0;
 	return planted * suits( s.sun, c.sun, 0.35 ) * suits( Math.max( s.wet, s.meant && wild < 0.5 ? 0.5 : 0 ), c.wet, 0.35 ) * suits( s.sky, [ 0.12, 1 ], 0.12 );
 
@@ -106,19 +107,20 @@ const LAYERS = [ 'tree', 'shrub', 'herb', 'cover', 'hangs' ] as const;
 const FULL = { tree: 0.8, shrub: 0.85, herb: 0.9, cover: 1, hangs: 0.9 } as const;
 
 /** Everything that stands, covers and hangs on the steads of a building. */
-export function planted( { all }: Pick<Steads, 'all'>, characters: readonly Character[], { much, wild, seed = 1, beds = [], drift = 1.6, close = 1, but = [], kept }: Planting ): PlantPut[] {
+export function planted( { all }: Pick<Steads, 'all'>, characters: readonly Character[], { much, wild, seed = 1, beds = [], drift = 1.6, close = 1, layers = {}, kept }: Planting ): PlantPut[] {
 
 	const out: PlantPut[] = [], trunks = new Spacing( 1.2 );
 	LAYERS.forEach( ( layer, l ) => {
 
 		const known = characters.filter( ( c ) => c.grows === layer );
-		if ( ! known.length || but.includes( layer ) ) return;
+		const part = layers[ layer ] ?? 1;
+		if ( ! known.length || part <= 0 ) return;
 		const widest = Math.max( ...known.map( ( c ) => ( c.apart ?? 1.5 ) * c.broad * c.sizes[ 1 ] ) ), spacing = new Spacing( widest / close ), draws: Array<{ s: Stead; c: Character; lot: number; fit: number; at: Vec }> = [];
 		all.forEach( ( s ) => {
 
 			if ( s.sky <= 0 || layer === 'hangs' && ! s.edge ) return;
 			const bed = s.bed === undefined ? undefined : beds[ s.bed ];
-			if ( bed?.over && layer === 'hangs' && ! bed.over.length ) return;
+			if ( layer === 'hangs' && ( bed?.fringe || bed?.over && ! bed.over.length ) ) return;
 			// ( a stead is broader than a tuft of grass: it draws again for each that has room on it )
 			const some = known.map( ( c ) => [ c, fits( s, c, wild, bed ) ] as const ).filter( ( [ , f ] ) => f > 0.02 );
 			if ( ! some.length ) return;
@@ -130,7 +132,8 @@ export function planted( { all }: Pick<Steads, 'all'>, characters: readonly Char
 				let best = some[ 0 ][ 0 ], most = - Infinity, fit = 0;
 				some.forEach( ( [ c, f ], j ) => {
 
-					const q = known.indexOf( c ), field = noise3( at[ 0 ] / drift + 17.3 * q, at[ 1 ] / drift + 5.1 * seed, at[ 2 ] / drift + 9.7 * l ), lot = lotAt( at, 31 * j + 3 + seed ), v = f * ( c.share ?? 1 ) * Math.exp( ( 1 - 0.75 * wild ) * 2.6 * field + ( 0.15 + 0.85 * wild ) * 1.6 * ( lot - 0.5 ) );
+					// ( on an upright cloth they lie aslant, as its gardeners draw them )
+					const q = known.indexOf( c ), slant = s.on === 'felt' ? 0.55 * at[ 1 ] : 0, field = noise3( ( at[ 0 ] + slant ) / drift + 17.3 * q, at[ 1 ] / ( slant ? 1.7 * drift : drift ) + 5.1 * seed, ( at[ 2 ] + slant ) / drift + 9.7 * l ), lot = lotAt( at, 31 * j + 3 + seed ), v = f * ( c.share ?? 1 ) * Math.exp( ( 1 - 0.8 * wild ) * 4.6 * field + ( 0.15 + 0.85 * wild ) * 1.6 * ( lot - 0.5 ) );
 					if ( v > most ) { most = v; best = c; fit = f; }
 
 				} );
@@ -142,7 +145,7 @@ export function planted( { all }: Pick<Steads, 'all'>, characters: readonly Char
 		draws.sort( ( a, b ) => a.lot - b.lot );
 		for ( const { s, c, lot, fit, at } of draws ) {
 
-			const bed = s.bed === undefined ? undefined : beds[ s.bed ], holds = fit * FULL[ layer ] * ( s.meant ? 1 : Math.min( 1, 0.25 + 0.9 * s.wet ) ), late = much * holds - lot;
+			const bed = s.bed === undefined ? undefined : beds[ s.bed ], groups = part < 1 ? smooth( - 0.12, 0.12, 0.5 * noise3( at[ 0 ] / ( 1.3 * drift ) + 41 * l, at[ 1 ] / ( 1.3 * drift ) + seed, at[ 2 ] / ( 1.3 * drift ) ) + 0.7 * ( part - 0.5 ) ) : 1, holds = fit * groups * FULL[ layer ] * ( s.meant ? 1 : Math.min( 1, 0.25 + 0.9 * s.wet ) ), late = much * holds - lot;
 			if ( late <= 0 || much < ( bed?.need ?? 0 ) || bed?.hedge && wild < 0.35 && layer !== 'cover' ) continue;
 			// ( the first to come are the largest where nobody sets them out; in a bed they were all bought at one size )
 			const grown = Math.min( 1, late / 0.45 ), chance = lotAt( at, 11 + seed ), t = wild * ( 0.15 + 0.85 * grown ) * chance ** 0.7 + ( 1 - wild ) * ( 0.45 + 0.55 * chance ), roomy = Math.min( 1, ( s.soil + 0.03 ) / Math.max( 0.004, c.soil * c.sizes[ 1 ] ) ), size = Math.min( c.sizes[ 0 ] + ( c.sizes[ 1 ] - c.sizes[ 0 ] ) * t * ( s.on === 'felt' ? 1 : roomy ), Math.max( c.sizes[ 0 ], s.room / c.high ) ), keep = ( c.apart ?? 1.5 ) * c.broad * size / close;
@@ -154,6 +157,28 @@ export function planted( { all }: Pick<Steads, 'all'>, characters: readonly Char
 		}
 
 	} );
+	for ( const bed of beds ) if ( bed.fringe && much >= ( bed.need ?? 0 ) ) out.push( ...fringed( bed, characters, { much, wild, seed } ) );
+	return out;
+
+}
+
+/** The curtain along the edge of a bed: one plant beside the next, in tresses of different length, torn where it is left to itself. */
+function fringed( { ring, foot, high, over = ring.map( ( _, i ) => i ), kinds, fringe = 0.3 }: Bed, characters: readonly Character[], { much, wild, seed }: Required<Pick<Planting, 'much' | 'wild' | 'seed'>> ): PlantPut[] {
+
+	const out: PlantPut[] = [], words = kinds?.split( ' ' ) ?? [], known = characters.filter( ( c ) => c.grows === 'hangs' ), c = known.find( ( o ) => words.includes( o.of ) ) ?? known[ 0 ], turn = ring.reduce( ( t, p, i ) => { const q = ring[ ( i + 1 ) % ring.length ]; return t + p[ 0 ] * q[ 1 ] - q[ 0 ] * p[ 1 ]; }, 0 ) > 0 ? 1 : - 1;
+	if ( ! c ) return out;
+	for ( const i of over ) {
+
+		const a = ring[ i ], b = ring[ ( i + 1 ) % ring.length ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), x = ( b[ 0 ] - a[ 0 ] ) / l, z = ( b[ 1 ] - a[ 1 ] ) / l, way: Vec = [ z * turn, 0, - x * turn ], n = Math.max( 1, Math.round( l / fringe ) );
+		for ( let k = 0; k < n; k ++ ) {
+
+			const t = ( k + 0.5 ) * l / n, at: Vec = [ a[ 0 ] + x * t + way[ 0 ] * 0.03, foot + high, a[ 1 ] + z * t + way[ 2 ] * 0.03 ], tress = 0.5 + 0.5 * noise3( at[ 0 ] / 0.9 + seed, at[ 1 ] / 3, at[ 2 ] / 0.9 ), lot = lotAt( at, 81 + seed ), e = 0.9 * ( lotAt( at, 82 ) - 0.5 );
+			if ( lot > much * ( 1 - 0.6 * wild * ( 1 - tress ) ) + 0.05 ) continue;
+			out.push( { of: c.of, seed: 1 + Math.floor( lotAt( at, 83 ) * ( c.seeds ?? 3 ) ), at, x: unit( [ way[ 0 ] + e * x, 0, way[ 2 ] + e * z ] ), y: [ 0, 1, 0 ], size: c.sizes[ 1 ] * ( 0.65 + 0.7 * tress ) * ( 0.8 + 0.4 * lotAt( at, 84 ) ) * ( 0.7 + 0.5 * wild ) } );
+
+		}
+
+	}
 	return out;
 
 }

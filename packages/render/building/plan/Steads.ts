@@ -66,7 +66,7 @@ export interface Stead {
 /** A flat face to be taken in steads besides those of the skeleton: what a net, a deck of poles, the skin of something not in the skeleton is. */
 export interface SteadFace { at: Vec; along: Vec; up: Vec; out: Vec; area: Area; on?: SteadOn; of?: string; soil?: number; wet?: number; meant?: boolean; step?: number }
 /** Soil within a rim: its outline from above, how high its foot lies, how high the rim stands over that, how deep the soil is. `over`: the sides it may hang over, all if not said. */
-export interface Bed { of: string; ring: readonly Corner[]; holes?: ReadonlyArray<readonly Corner[]>; foot: number; high: number; soil: number; /** how thick its rim is; none in the ground */ rim: number; over?: readonly number[]; /** what is to grow in it, if not whatever suits ( the characters' `kinds` ) */ kinds?: string; /** how much has to grow before its turn comes, 0 to 1 */ need?: number; /** a hedge as high as this over the rim fills it while it is tended */ hedge?: number }
+export interface Bed { of: string; ring: readonly Corner[]; holes?: ReadonlyArray<readonly Corner[]>; foot: number; high: number; soil: number; /** how thick its rim is; none in the ground */ rim: number; over?: readonly number[]; /** what is to grow in it, if not whatever suits ( the characters' `kinds` ) */ kinds?: string; /** how much has to grow before its turn comes, 0 to 1 */ need?: number; /** a hedge as high as this over the rim fills it while it is tended */ hedge?: number; /** a curtain hangs from the rim on the sides `over` names, one plant every so many metres */ fringe?: number }
 
 // ---- the light
 
