@@ -18,7 +18,7 @@ struct Blowing {
 	thick: f32,       // how much light the thickest lines stop
 	gauze: f32,       // and how much what lies between its lines does, over that
 	flat_: f32,       // how flat films lie on the shape: 1 flat, 0 every way
-	orbits: f32,      // what part of its films go round the way the event goes, not along the shape's lines, and how far they climb for each metre that they go
+	orbits: f32,      // what part of its films go round the shape, not along its lines, and how far those climb for each metre that they go
 	climbs: f32,
 	leaves: f32,      // how many leaves it carries, and how long the largest is, metres
 	leaf: f32,
@@ -26,7 +26,9 @@ struct Blowing {
 	rolled: f32,      // what part of the films go along outside and roll up
 	trails: f32,      // how far the tail of a film has come off the shape, over how long the film is
 	glows: f32,       // how brightly it shines by itself
-	spare: array<f32, 3>,
+	streams: f32,     // how many main streams most films keep to; 0: they are all over it
+	low: f32,         // where the shape begins along the way the event goes, metres, and how long it is that way
+	tall: f32,
 }
 /** One film as it is just now. */
 struct Film {
@@ -38,8 +40,12 @@ struct Film {
 	ahead: f32,
 	stands: f32,      // the second whose shape it goes along
 	age: f32,         // seconds since it began
-	orbits: f32,      // 1: it goes round, not along a line; and how far it climbs then for each metre
-	climbs: f32,
+	orbits: f32,      // 1: it goes round, not along a line
+	climbs: f32,      // round a body: how far it climbs for each metre; where on the way round it is, and how far above that; where the body begins and how tall it is
+	phase: f32,
+	high: f32,
+	low: f32,
+	tall: f32,
 	arms: f32,        // and how much farther out its tail goes round, for each turn that it is behind
 	much: f32,        // how much of it there is; 0: it is not there
 	half: f32,        // half how long it is, and half how broad, metres
@@ -60,7 +66,7 @@ struct Film {
 }
 
 /** Lines of a film from edge to edge, places along each, and places where it is asked how much light falls on it. */
-const ROWS = 22u;
+const ROWS = 44u;
 const ALONG = 193u;
 const ASKED = 16u;
 
@@ -112,31 +118,67 @@ fn rolled( film: Film, along: f32, across: f32 ) -> vec2f {
 
 }
 
-/** A place on the way of a film, so many metres from where that began: along a line of its shape, or round the way the event goes, on a ball always as far from its middle. */
+/** How near what goes round a body keeps to its feet, and how much farther out it is for each metre higher, both over how tall that is. */
+const TIGHT = 0.08;
+const OPENS = 0.17;
+
+/** A place on the way of a film, so many metres from where that began: along a line of its shape; or round what it goes round. */
 fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 
-	if ( film.orbits == 0 ) { return spotOf( f, film.line_, film.begins, run, film.copy, film.stands ); }
-	var s = spotOf( f, film.line_, film.begins, 0, film.copy, film.stands );
+	if ( film.orbits == 0 ) {
+
+		var s = spotOf( f, film.line_, film.begins, run, film.copy, film.stands );
+		if ( f.round > 0 ) { return s; }
+		// (what is fast cuts corners)
+		let a = spotOf( f, film.line_, film.begins, run - 0.2 * f.size, film.copy, film.stands );
+		let b = spotOf( f, film.line_, film.begins, run + 0.2 * f.size, film.copy, film.stands );
+		s.at = 0.25 * ( a.at + 2 * s.at + b.at );
+		s.off = normalize( a.off + 2 * s.off + b.off );
+		s.along = normalize( a.along + 2 * s.along + b.along );
+		return s;
+
+	}
 	let now = standing( f, film.copy, film.stands );
 	let middle = vec3f( now[ 0 ].w, now[ 1 ].w, now[ 2 ].w );
 	let axis = axisOf( e, f );
+	if ( f.round == 0 ) {
+
+		// Round a body: one way that winds up it from its feet, wider and wider.
+		let high = film.climbs * ( film.begins * film.whole + run );
+		let far = max( TIGHT * film.tall + OPENS * high, 0.5 * TIGHT * film.tall );
+		let a = film.phase + log( far / ( TIGHT * film.tall ) ) / ( OPENS * film.climbs );
+		let x = normalize( cross( axis, select( vec3f( 0, 0, 1 ), vec3f( 1, 0, 0 ), abs( axis.z ) > 0.8 ) ) );
+		let z = cross( axis, x );
+		let off = x * cos( a ) + z * sin( a );
+		return Spot( middle + axis * ( film.low + high + film.high ) + off * far, off, normalize( z * cos( a ) - x * sin( a ) + axis * film.climbs + off * ( OPENS * film.climbs ) ), vec3f( 0 ) );
+
+	}
+	// In a ball: round and round, always as far from its middle.
+	var s = spotOf( f, film.line_, film.begins, 0, film.copy, film.stands );
 	let out = s.at - middle;
 	let high = dot( out, axis );
-	var aside = out - axis * high;
-	// (round a body no nearer than its trunk is wide: one that went through it would be cut off)
-	if ( f.round == 0 ) { aside *= max( 1, 0.13 * f.size / max( length( aside ), 1e-4 ) ); }
+	let aside = out - axis * high;
 	let a = run / max( length( aside ), 0.08 * f.size );
 	// (it winds inward: so its tail stands off as an arm, and one sees which way it turns)
 	let arm = film.arms * pow( min( max( film.ahead + 0.6 * film.half - run, 0 ) / max( length( aside ), 0.3 * f.size ), 9 ), 1.25 );
 	let round = ( aside * cos( a ) + cross( axis, aside ) * sin( a ) ) * ( 1 + arm );
-	s.at = middle + axis * ( high * ( 1 - 0.35 * min( arm, 1 ) ) + film.climbs * run ) + round;
-	s.off = normalize( round + select( vec3f( 0 ), axis * high, f.round > 0 ) );
-	s.along = normalize( cross( axis, round ) + axis * ( film.climbs * length( round ) ) );
+	s.at = middle + axis * ( high * ( 1 - 0.35 * min( arm, 1 ) ) ) + round;
+	s.off = normalize( round + axis * high );
+	s.along = normalize( cross( axis, round ) );
 	return s;
 
 }
-/** What such films go round: nearly the way the event goes; in a ball aslant, so that one sees into it. */
-fn axisOf( e: Power, f: Form ) -> vec3f { return normalize( e.toward + select( 0.3, 1.4, f.round > 0 ) * ( chances( vec3u( 83, 1, e.seed ), 0 ) - 0.5 ) ); }
+/** What such films go round: the way the event goes; in a ball aslant, so that one sees into it. */
+fn axisOf( e: Power, f: Form ) -> vec3f { return normalize( e.toward + select( 0.0, 1.4, f.round > 0 ) * ( chances( vec3u( 83, 1, e.seed ), 0 ) - 0.5 ) ); }
+
+/** Which of the lines a film goes along, or which way round a body, 0 to 1: most films keep to the main streams. */
+fn gathered( b: Blowing, lot: vec2f ) -> f32 {
+
+	if ( b.streams == 0 || lot.y > 0.9 ) { return lot.x; }
+	let k = floor( lot.x * b.streams );
+	return fract( ( k + 0.5 ) / b.streams + 0.3 * ( lot.x * b.streams - k - 0.5 ) );
+
+}
 
 /** How far along an open shape a place of it is, 0 where that begins to 1. */
 fn wentOf( film: Film, along: f32 ) -> f32 { return film.begins + ( film.ahead + along ) / film.whole; }

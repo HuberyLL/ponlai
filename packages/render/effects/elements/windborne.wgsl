@@ -30,8 +30,13 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 	film.form = b.form;
 	film.orbits = select( 0.0, 1.0, chances( who, 3 ).x < b.orbits );
 	film.climbs = b.climbs;
+	film.low = b.low;
+	film.tall = b.tall;
+	film.phase = 2 * PI * gathered( b, a.yx );
+	film.high = 0.1 * b.tall * ( c.x - 0.5 );
+	film.whole = 1.02 * b.tall / max( b.climbs, 1e-3 );
 	film.copy = min( u32( a.x * f32( f.copies ) ), f.copies - 1 );
-	film.line_ = min( u32( a.y * f32( f.lines ) ), f.lines - 1 );
+	film.line_ = min( u32( gathered( b, a.yx ) * f32( f.lines ) ), f.lines - 1 );
 	film.begins = a.z;
 	let run = e.runs * mix( 0.6, 1.1, c.x ) * ( 1 - 0.4 * heavy );
 	let wide = b.rolls * mix( 0.3, 1.1, c.y * c.y );
@@ -41,7 +46,7 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 
 		let t = age - f32( j ) * before;
 		film.stands = f.begins + born + t * exp( - t / e.clings );
-		let s = wayAt( film, f, e, run * ( t - select( 0.5 * life, 0.0, f.round > 0 || film.orbits > 0 ) ) );
+		let s = wayAt( film, f, e, run * ( t - select( 0.5 * life, 0.0, f.round > 0 ) ) );
 		let side = cross( s.along, s.off );
 		let round = 2 * PI * d.x + turns * t;
 		let out = normalize( s.off + 0.7 * ( d.y - 0.5 ) * side );
