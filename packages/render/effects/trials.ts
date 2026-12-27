@@ -5,11 +5,11 @@ import { like, type Energy } from './Energy.ts';
 import { flame } from './energies.ts';
 import { ELEMENTS, FITS } from './elements/index.ts';
 import type { Held, Kind } from './Happening.ts';
-import { ball, blade, going, ring, shell, swells } from './Shape.ts';
+import { ball, blade, going, outward, ring, shell } from './Shape.ts';
 import { SPELLS } from './spells.ts';
 
-/** What is other in an element on one of these, by the shape's name: for each sentence that holds it there (a ball is one, a bird three) what of its numbers, how much of it, how it comes and goes, or what else comes off it. */
-export type Fits<T extends Energy = Energy> = Readonly<Record<string, readonly ( Partial<Omit<Held, 'what' | 'where'>> & { what?: Partial<T> } )[]>>;
+/** What is other in an element on one of these, by the shape's name: for each sentence that holds it there (a ball is one, a bird three) what of its numbers, how much of it, how it comes and goes, what else comes off it, or where it is, if it comes another way: a wave of stone runs out over the ground, not through the air. */
+export type Fits<T extends Energy = Energy> = Readonly<Record<string, readonly ( Partial<Omit<Held, 'what'>> & { what?: Partial<T> } )[]>>;
 
 /** The shapes, and how it comes and goes on each: `what` it is still open. */
 const SHAPES: Readonly<Record<string, readonly Omit<Held, 'what'>[]>> = {
@@ -24,7 +24,7 @@ const SHAPES: Readonly<Record<string, readonly Omit<Held, 'what'>[]>> = {
 	/** something with an edge */
 	blade: [ { where: blade( 1.1, 0.09 ), how: steady } ],
 	/** a wave that runs out and is gone */
-	wave: [ { where: going( shell( 0.3 ), swells( ( s ) => 0.4 + 5 * ( 1 - Math.exp( - 2.2 * s ) ) ) ), how: bursts( 0.6 ) } ],
+	wave: [ { where: going( shell( 0.3 ), outward() ), how: bursts( 0.6 ) } ],
 	/** a bird: feathers, a body and a train, each its own shape */
 	phoenix: SPELLS.phoenix.holds!,
 };
