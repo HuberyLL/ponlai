@@ -32,7 +32,7 @@ const patch = ( a: Colour, b: Colour, share: number, length: number, cover = 0.6
 const ALGAE = patch( [ 0.09, 0.12, 0.045 ], [ 0.05, 0.075, 0.028 ], 0.36, 0.16, 0.55 ), LICHEN = patch( [ 0.4, 0.42, 0.33 ], [ 0.3, 0.33, 0.25 ], 0.2, 0.05, 0.6 );
 
 /** A board of larch that the rain has turned to silver. */
-export const BOARD = ( high: number, thick: number ): CoatedTimber => ( { ...JOINER, wood: 'greyplank', end: 'greyplankEnd', size: [ 1, high, thick ], fine: [ 0.016, 0.006 ] } );
+export const BOARD = ( high: number, thick: number ): CoatedTimber => ( { ...JOINER, wood: 'greyplank', end: 'greyplankEnd', size: [ 1, high, thick ], fine: [ 0.016, 0.006 ], edge: [ Math.min( JOINER.edge[ 0 ], high / 9 ), Math.min( JOINER.edge[ 1 ], high / 5 ) ] } );
 /** Earth as a gardener leaves it, the chips of bark he strews on it, small burnt balls of clay on a roof, a turf from below. */
 export const SOIL = looks( 'soil', [ 0.052, 0.036, 0.024 ], 0.25, 0.96, { mottle: [ [ 0.05, 0.3 ], [ 0.012, 0.35 ] ] } ), CHIP = looks( 'soil', [ 0.15, 0.085, 0.048 ], 0.35, 0.92 ), SOD = looks( 'soil', [ 0.105, 0.072, 0.04 ], 0.22, 0.97, { mottle: [ [ 0.03, 0.3 ], [ 0.008, 0.35 ] ], coats: [ patch( [ 0.1, 0.115, 0.04 ], [ 0.14, 0.12, 0.055 ], 0.42, 0.07, 0.7 ) ] } );
 /** What lies under a lawn, seen between its blades. */

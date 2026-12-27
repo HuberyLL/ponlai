@@ -3,7 +3,7 @@
 // is planted with is told by two numbers, how much grows and how far it is left to itself ( Planting.ts ).
 //
 // One table for each age whose stones, woods and tiles are asked for, since the ages call some of them alike.
-import { type Bearing, type Bed, type Build, type PartMaterial, type SteadFace, type Vec, bones, oblongFace, together } from '../../../render/building.ts';
+import { type Bearing, type Bed, type Build, type PartMaterial, type SteadFace, type Vec, bones, oblongFace } from '../../../render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { ANCIENT_MATERIALS } from '../ancient/Stones.ts';
 import { HOUSES } from '../china/Lists.ts';
@@ -14,7 +14,7 @@ import { greened } from './Building.ts';
 import { bambooHall, crownHouse, gardenWalk, rootBridges, steelTrees, takenGallery, treeCube, turfFarm } from './Houses.ts';
 import { abbey, oldFlats, steepHill, whiteHouse } from './Others.ts';
 import { futureStreet, grownDwelling } from './Own.ts';
-import { type GreenPlace, bed, bow, curved, eyed, hoop, strand } from './Place.ts';
+import { type GreenPlace, bed, bow, curved, eyed, hoop, placeMoved, strand } from './Place.ts';
 import { GREEN_SURFACES } from './Stuffs.ts';
 import { columnHill, forestTower, layeredHotel, meadowWall, stepGarden, treeTenants } from './Towers.ts';
 
@@ -85,14 +85,14 @@ export const GREEN_WORK_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	greenroofs: ( build, _numbers, seed ) => {
 
 		const farm = turfFarm( { gables: [ { wide: 2.4, deep: 2.6, eave: 1.5, door: true } ], wall: 1, pitch: 1.18, much: 0, wild: 0 } ), hut = crownHouse( { high: 0.4, plan: [ 2.6, 2.4 ], much: 0, wild: 0 } );
-		put( build, seed, { parts: farm.parts.filter( ( p ) => p.by !== 'garden' ) }, { coarse: 1.8 } );
-		put( build, seed + 1, { parts: hut.parts.filter( ( p ) => p.by === 'bark' ).map( ( p ) => ( { ...p, house: together( p.house ) } ) ) }, { coarse: 1.8 } );
+		put( build, seed, placeMoved( { parts: farm.parts.filter( ( p ) => p.by !== 'garden' ) }, [ - 3.2, 0, 0 ] ), { coarse: 1.8 } );
+		put( build, seed + 1, placeMoved( { parts: hut.parts.filter( ( p ) => p.by === 'bark' ) }, [ 2.8, 0, 0 ] ), { coarse: 1.8 } );
 
 	},
 };
 /** Stone of the ancient world. */
 export const GREEN_STONE_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
-	greentemple: ( build, _numbers, seed ) => put( build, seed, takenGallery(), { damp: 0.4, age: 0.8 } ),
+	greentemple: ( build, _numbers, seed ) => put( build, seed, takenGallery(), { damp: 0.4, age: 0.8, coarse: 5.5 } ),
 	greenmayatended: ( build, _numbers, seed ) => put( build, seed, steepHill( 'tended' ), { coarse: 4 } ),
 	greenmayaleft: ( build, _numbers, seed ) => put( build, seed, steepHill( 'left' ), { coarse: 4, age: 0.9, damp: 0.4 } ),
 };
