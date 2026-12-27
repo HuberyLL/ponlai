@@ -50,12 +50,14 @@ export class Clock {
 		kit.watch = null;
 		const count = labels.length * 2, times = kit.buffer( 'times', count * 8, RESOLVE | COPY_SRC );
 		kit.submit( 'times', ( encoder: Encoder ) => ( encoder as unknown as Queries ).resolveQuerySet( set, 0, count, times, 0 ) );
-		const t = new BigUint64Array( await kit.read( times ) ), out: Record<string, number> = {}, first = t[ 0 ];
+		const t = new BigUint64Array( await kit.read( times ) ), out: Record<string, number> = {};
 		times.destroy();
-		let last = first;
+		// ( a pass that does nothing may be told no time at all: 0 )
+		let first = t[ 1 ], last = t[ 1 ];
 		labels.forEach( ( label, k ) => {
 
 			out[ label ] = ( out[ label ] ?? 0 ) + Number( t[ k * 2 + 1 ] - t[ k * 2 ] ) / 1e6;
+			if ( t[ k * 2 ] > 0n && ( first === 0n || t[ k * 2 ] < first ) ) first = t[ k * 2 ];
 			if ( t[ k * 2 + 1 ] > last ) last = t[ k * 2 + 1 ];
 
 		} );
