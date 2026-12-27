@@ -1,11 +1,241 @@
-// Metal: not made yet. Until it is, beads stand in for it (Beads.ts).
+// Metal: a shoal of ground steel. Scales lie on the shape one over the other, open and shut as waves run over them, and
+// send the light on from one to the next; blades fly beside them, all the same way; and filings as fine as hairs are drawn out
+// between in strands, as they are round a magnet. It gives no light but at its edges: all else it mirrors.
+import { BUFFER, TEXTURE, type Bindings, type GpuBuffer, type GpuTexture, type RenderPass } from '../../detail/Gpu.ts';
+import type { Vec } from '../../light/Directions.ts';
+import { Specks } from '../../light/Specks.ts';
+import { GREATER, SUNWARD, BEHIND_THINGS, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { element } from '../Energy.ts';
+import { nightly } from '../energies.ts';
+import { placesOn } from '../Held.ts';
+import type { Shape } from '../Shape.ts';
 import type { Fits } from '../trials.ts';
-import { Beads, type Strung } from './Beads.ts';
+import { sparks } from '../stuffs.ts';
+import { WRITES, type Writes } from '../Writes.ts';
+import { PIECE, laid, type Laid } from './MetalLaid.ts';
+import common from '../../light/common.wgsl?raw';
+import volume from '../../light/volume.wgsl?raw';
+import levels from '../../light/levels.wgsl?raw';
+import mist from '../../light/mist.wgsl?raw';
+import speck from '../../light/speck.wgsl?raw';
+import overlay from '../../light/overlay.wgsl?raw';
+import castmap from '../castmap.wgsl?raw';
+import castown from '../castown.wgsl?raw';
+import curled from '../curled.wgsl?raw';
+import lumps from '../lumps.wgsl?raw';
+import power from '../power.wgsl?raw';
+import shape from '../shape.wgsl?raw';
+import metalCode from './metal.wgsl?raw';
+import foundCode from './metalfound.wgsl?raw';
+import drawnCode from './metaldrawn.wgsl?raw';
+import filingsCode from './metalfilings.wgsl?raw';
+import needles from './metalneedles.wgsl?raw';
 
-export const metal = element<Strung>( 'metal', { many: 420, wide: 0.022, glass: 0.5, runs: 0.35 } );
+/** What an energy says of it beside what every energy says (Energy.ts). */
+export interface Keen {
+	/** from one scale to the next beside it, and from one row to the next, metres; and what part of them there are */
+	scale: number;
+	row: number;
+	/** how many blades there are, how long the longest is, and how far off the shape they fly at the most, metres */
+	blades: number;
+	blade: number;
+	away: number;
+	/** how many filings, and how far off the shape they go, metres */
+	filings: number;
+	spreads: number;
+	/** which way the points look: 1 the way the shape's lines go, - 1 back */
+	heads: 1 | - 1;
+	/** how far the scales stand open, 0 shut to 1, and how much farther where a wave goes by; how many waves are on their way at a time, and how many go by in a second */
+	opens: number;
+	swells: number;
+	waves: number;
+	pace: number;
+	/** how fast all of it turns about its own axis, radians a second, where the shape's lines go every way across one another */
+	turns: number;
+	/** how brightly its edges shine */
+	edge: number;
+}
+
+const GOLD = nightly( [ 1, 0.62, 0.2 ] );
+
+export const metal = element<Keen>( 'metal', {
+	scale: 0.046, row: 0.034, blades: 70, blade: 0.34, away: 0.16, filings: 14000, spreads: 0.12, heads: 1, opens: 0.12, swells: 0.75, waves: 1.6, pace: 0.7, turns: 0, edge: 1,
+	hot: GOLD, cool: GOLD, gives: 6e-4, reach: 1.1, arrives: 0.55, throws: 2.4, lives: 0.55,
+	sparks: [ { of: sparks( nightly( [ 1, 0.6, 0.2 ], 0.4 ) ), leaves: 'stays', sizes: [ 1.2e-4, 5e-4 ], many: 26, law: - 1, along: 0.7, speed: [ 0.4, 2.2 ], opens: 0.5, lives: 0.5 } ],
+} );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
-export const metalOn: Fits<typeof metal> = {};
+export const metalOn: Fits<typeof metal> = {
+	ball: [ { what: { scale: 0.03, row: 0.026, blades: 34, blade: 0.15, away: 0.07, filings: 7000, spreads: 0.06, turns: 2.6 } } ],
+	person: [ { what: { scale: 0.036, row: 0.026, blades: 0, filings: 6000, spreads: 0.05, heads: - 1, opens: 0, swells: 0.35 } } ],
+	ring: [ { what: { scale: 0.036, row: 0.03, runs: 1.2 } } ],
+	blade: [ { what: { scale: 0.05, row: 0.07, blades: 0, filings: 5000, spreads: 0.05, opens: 0, swells: 0.2 } } ],
+	wave: [ { what: { scale: 0.05, row: 0.05, blades: 80, blade: 0.4 } } ],
+};
 
-export class Metal extends Beads {}
+/** The most pieces and metals at a time; how many numbers one is told in, and a piece that is found; and the corners of a piece (metaldrawn.wgsl). */
+const MOST = 20480, METALS = 32, NUMBERS = 24, FOUND = 16, CORNERS = 2 * 2 * 7 * 6, FILINGS = 49152;
+/** So many places on a shape tell how far all of it reaches. */
+const PLACES = 24;
+const FINDS = [ common, shape, power ];
+/** All that draws them, however a surface is written down. */
+const drawnWith = ( writes: Writes ) => [ common, volume, writes.code, castmap, castown, drawnCode ];
+
+/** What has been laid over a shape, by how close: it is always the same. */
+const kept = new WeakMap<Float32Array, Map<string, Laid>>();
+function laidOn( where: Shape, wide: number, long: number ): Laid {
+
+	const own = kept.get( where.at ) ?? new Map<string, Laid>(), key = `${ wide } ${ long }`, there = own.get( key ) ?? laid( where, { wide, long, most: MOST } );
+	kept.set( where.at, own.set( key, there ) );
+	return there;
+
+}
+
+/** Two numbers from - 1 to 1 in one. */
+const packed = ( a: number, b: number ): number => ( ( Math.round( a * 32767 ) & 0xffff ) | ( Math.round( b * 32767 ) << 16 ) ) >>> 0;
+
+export class Metal implements Drawer {
+
+	private all: readonly Own[] = [];
+	private count = 0;
+	private fine = 0;
+	private time = 0;
+	private readonly now: GpuBuffer;
+	private readonly gold: GpuBuffer;
+	private readonly keen: GpuBuffer;
+	private readonly pieces: GpuBuffer;
+	private readonly found: GpuBuffer;
+	private readonly filings: Specks;
+	private picture: GpuTexture | null = null;
+
+	constructor( private readonly lent: Lent ) {
+
+		const { kit } = lent;
+		this.now = kit.uniform( 'now, for metal', new Float32Array( 12 ) );
+		this.gold = kit.uniform( 'the light on an edge', Float32Array.from( [ ...GOLD, 0 ] ) );
+		this.keen = kit.buffer( 'metals', METALS * NUMBERS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
+		this.pieces = kit.buffer( 'pieces of metal', MOST * 32, BUFFER.STORAGE | BUFFER.COPY_DST );
+		this.found = kit.buffer( 'pieces of metal, found', MOST * FOUND * 4, BUFFER.STORAGE );
+		this.filings = new Specks( kit, FILINGS );
+
+	}
+
+	hold( all: readonly Own[] ): void {
+
+		const { device: { queue } } = this.lent.kit, numbers = new Float32Array( METALS * NUMBERS ), whole = new Uint32Array( numbers.buffer ), pieces = new Float32Array( MOST * 8 ), bits = new Uint32Array( pieces.buffer );
+		this.all = all.slice( 0, METALS );
+		this.count = 0;
+		let filings = 0;
+		this.all.forEach( ( { form, one: { held: { what }, shape: where, size, much } }, i ) => {
+
+			const w = what as typeof metal, root = Math.sqrt( size ), copies = where.ways?.length ?? 1, first = this.count, scales = laidOn( where, w.scale, w.row ), blades = w.blades > 0 ? laidOn( where, 0.35 * w.blade, 0.6 * w.blade ) : null;
+			const put = ( { pieces: own, count }: Laid, many: number ): number => {
+
+				// (of more than are asked for some are taken here and there, always the same ones)
+				const begins = this.count, picked = Array.from( { length: count }, ( _, n ) => ( { n, lot: ( n * 0.618034 ) % 1 } ) ).sort( ( a, b ) => a.lot - b.lot ).slice( 0, Math.round( many ) );
+				for ( let copy = 0; copy < copies; copy ++ ) for ( const { n } of picked ) {
+
+					if ( this.count >= MOST ) return this.count - begins;
+					const o = this.count * 8, [ line, along, x, y, z, turn, wide, on ] = own.subarray( n * PIECE, ( n + 1 ) * PIECE );
+					bits.set( [ line, 0, packed( x, y ), packed( z, turn ), 0, 0, i | copy << 8, this.count - first ], o );
+					pieces[ o + 1 ] = along;
+					pieces.set( [ wide, on ], o + 4 );
+					this.count ++;
+
+				}
+				return this.count - begins;
+
+			};
+			const laidScales = put( scales, scales.count * Math.min( much, 1 ) ), laidBlades = blades ? put( blades, Math.min( w.blades * much, blades.count ) ) : 0, fine = Math.min( Math.round( w.filings * much ), FILINGS - filings );
+			whole.set( [ form, first, laidScales, laidBlades ], i * NUMBERS );
+			numbers.set( [
+				w.heads, w.scale * size, w.row * size, w.blade * size, w.away * size, w.opens, w.swells, w.waves, w.pace / root, w.turns / root, w.runs * root,
+				( w.reach ?? 1 ) * size, ( w.arrives ?? 0.5 ) * root, ( w.throws ?? 3 ) * root, w.lives * root, w.edge,
+			], i * NUMBERS + 4 );
+			whole.set( [ filings, fine ], i * NUMBERS + 20 );
+			numbers.set( [ w.spreads * size, where.size * size ], i * NUMBERS + 22 );
+			filings += fine;
+
+		} );
+		this.fine = filings;
+		queue.writeBuffer( this.keen, 0, numbers );
+		queue.writeBuffer( this.pieces, 0, pieces, 0, this.count * 8 );
+
+	}
+
+	/** Whether there is anything of it just now: what is over, or has not begun, costs nothing. */
+	private get there(): boolean { return this.count > 0 && this.all.some( ( { one } ) => this.time >= one.from && this.time <= one.over ); }
+
+	find( { time, light, eye }: Moment ): void {
+
+		const { lent: { kit, told, uneven }, now, keen, pieces, found, filings } = this, bindings = { ...told(), now, keen, pieces };
+		this.time = time;
+		if ( ! this.there ) return;
+		kit.device.queue.writeBuffer( now, 0, Float32Array.of( time, this.all.length, 0, 0, ...light.toward, 0, ...eye, 0 ) );
+		kit.computing( 'metal', ( pass ) => {
+
+			kit.compute( 'metal', [ ...FINDS, lumps, metalCode, foundCode ] ).run( pass, { ...bindings, ...uneven, found }, Math.ceil( this.count / 64 ) );
+			kit.compute( 'filings', [ ...FINDS, curled, speck, metalCode, filingsCode ] ).run( pass, { ...bindings, filings: filings.all }, Math.ceil( this.fine / 64 ) );
+
+		} );
+
+	}
+
+	stand( pass: RenderPass, eye: GpuBuffer ): void {
+
+		const { lent: { kit, writes }, found, gold } = this;
+		if ( ! this.there ) return;
+		kit.render( 'metal', drawnWith( writes ), { targets: writes.targets.map( ( format ) => ( { format } ) ), depth: GREATER } ).set( pass, { eye, found, gold } );
+		pass.draw( CORNERS, this.count );
+
+	}
+
+	round(): { at: Vec; far: number }[] {
+
+		if ( ! this.there ) return [];
+		return this.all.flatMap( ( { one } ) => placesOn( one, this.time, PLACES ).map( ( at ) => ( { at, far: 0.35 * one.shape.size * one.size + 0.1 } ) ) );
+
+	}
+
+	cast( pass: RenderPass, sun: Bindings ): void {
+
+		const { lent: { kit }, found } = this;
+		if ( ! this.there ) return;
+		kit.render( 'metal as the sun sees it', drawnWith( WRITES ), { vertex: 'sunward', fragment: null, depth: SUNWARD } ).set( pass, { ...sun, found } );
+		pass.draw( CORNERS, this.count );
+
+	}
+
+	lay( { light, seen, frame, turn }: Over ): void {
+
+		const { lent: { kit }, filings } = this, { width, height } = seen;
+		if ( ! this.there ) return;
+		if ( this.picture?.width !== width || this.picture.height !== height ) {
+
+			this.picture?.destroy();
+			this.picture = kit.texture( 'filings', 'rgba16float', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED );
+
+		}
+		const picture = this.picture, over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
+		light.air( { all: filings.all, count: this.fine }, seen, turn );
+		const step = kit.render( 'filings', [ common, volume, levels, mist, speck, needles ], { primitive: { topology: 'triangle-strip' }, targets: [ { format: 'rgba16float', blend: { color: over, alpha: over } } ], depth: BEHIND_THINGS } );
+		kit.submit( 'filings', ( encoder ) => {
+
+			const pass = encoder.beginRenderPass( { label: 'filings', colorAttachments: [ { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ], depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
+			step.set( pass, { eye: seen.eye, filings: filings.all, ...light.mist } );
+			pass.draw( 4, this.fine );
+			pass.end();
+
+		} );
+		kit.computing( 'overlay', ( pass ) => kit.compute( 'overlay', overlay ).run( pass, { over: picture, frame }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+
+	}
+
+	destroy(): void {
+
+		for ( const one of [ this.now, this.gold, this.keen, this.pieces, this.found, this.filings ] ) one.destroy();
+		this.picture?.destroy();
+
+	}
+
+}
