@@ -187,7 +187,7 @@ export class OpenWorld {
 		const view = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height, shift ), still = viewFrom( look.eye, look.turn, look.lift, look.angle, width, height ), last = this.last, gone = last ? Math.min( 0.1, Math.max( 0, look.time - last.time ) ) : 0, sea = this.cooked.sea ?? 0;
 		// ( the clock begins before all that the card does for a picture )
 		kit.submit( 'begins', ( encoder ) => { encoder.beginComputePass( { label: 'begins', ...this.told.first } ).end(); } );
-		sky.shaded( this.crownsAt( look.eye ), gone );
+		sky.adapt( this.crownsAt( look.eye ), gone );
 		sky.go( look.still ? 0 : gone, still, sea );
 		const { way: sun, half: sunWide } = sky.lamp;
 		this.tiles.choose( look.eye );

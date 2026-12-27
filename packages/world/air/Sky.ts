@@ -6,7 +6,7 @@
 import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
 import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
 import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, RAINBOW, SHADERS, strokeAt, type SkyName, type Told } from '../../render/heavens/index.ts';
-import type { Vec, View } from '../maths.ts';
+import { Follows, type Vec, type View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
 /** The hour a sky begins with, its weather, and how many hours go by in one of its seconds. */
@@ -34,6 +34,9 @@ const SUN_WIDE = 0.00465, DEGREES = 180 / Math.PI;
 
 const up = ( [ x, y, z ]: Vec, by = 1 ): Vec => [ x * by, - z * by, y * by ], down = ( [ x, y, z ]: readonly number[] ): Vec => [ x, z, - y ];
 
+/** How far the lamp reaches the ground where the sky is so open: 0 under a closed one, 1 under a broken one. */
+const sunnyAt = ( open: number ): number => Math.min( 1, Math.max( 0, open * 2.5 - 0.25 ) );
+
 export class Sky {
 
 	private readonly clear: ClearSky;
@@ -57,18 +60,15 @@ export class Sky {
 	private struck = 0;
 	private hasty = 0;
 	private view: SkyView | null = null;
-	/** how open the sky is and how bright, as the last answers from the card told; 0 and less: nothing is known yet */
-	private open = - 1;
-	private bright = 0;
+	/** how open the sky is, and in stops how bright it is and how brightly ground lies in this light, as the last answers from the card told; null: nothing is known yet */
+	private heard: { open: number; bright: number; ground: number } | null = null;
+	/** the same as the eye has got used to it, and by how many stops it opens further where little of the light comes down to it */
+	private readonly used = { open: new Follows( 1.2 ), bright: new Follows( 1.2 ), ground: new Follows( 1.2 ), wider: new Follows( 0.8 ) };
 	/** how bright it is to each side, and which is asked next */
 	private readonly brights: number[] = [];
 	private side = 0;
-	/** how brightly ground lies in this light, beside the sky over it */
-	private ground = 0;
 	private asking = false;
 	private anew = true;
-	/** stops by which the eye opens further where little of the light comes down to it */
-	private wider: number | null = null;
 	/** what was made for one picture, and goes with the next */
 	private lent: GpuTexture[] = [];
 
@@ -108,7 +108,7 @@ export class Sky {
 			return false;
 
 		}
-		if ( live.shown && this.bright > 0 ) return true;
+		if ( live.shown && this.heard ) return true;
 		if ( ! live.ready( this.s ) ) return false;
 		this.look( view, sea );
 		live.frame( { s: this.s, seconds: 1 / 60, view: this.view! } );
@@ -139,7 +139,7 @@ export class Sky {
 
 			} else this.struck = 0;
 			this.jump();
-			this.bright = 0;
+			this.heard = null;
 
 		} catch ( error ) { this.lost = error as Error; }
 		this.making = false;
@@ -153,7 +153,7 @@ export class Sky {
 		this.anew = true;
 		this.brights.length = 0;
 		this.side = 0;
-		this.wider = null;
+		for ( const one of Object.values( this.used ) ) one.jump();
 
 	}
 
@@ -245,14 +245,14 @@ export class Sky {
 			this.asking = false;
 			if ( this.live !== live ) return;
 			// ( the eye does not follow a stroke of lightning )
-			if ( ! stroke || this.bright <= 0 ) this.brights[ side ] = bright;
+			if ( ! stroke || ! this.heard ) this.brights[ side ] = bright;
 			// ( an answer from before the eye leapt may have come first: only what is known counts )
 			const known = this.brights.filter( ( v ) => v >= 0 ), round_ = known.reduce( ( a, b ) => a + b, 0 ) / LEVEL.sides;
 			if ( known.length < LEVEL.sides ) return;
-			this.bright = this.anew || this.bright <= 0 ? round_ : this.bright * ( round_ / this.bright ) ** 0.3;
-			this.open = this.anew || this.open < 0 ? open : this.open + ( open - this.open ) * 0.2;
 			const [ lamp, round ] = new Float32Array( level );
-			this.ground = PALE / Math.PI * ( lamp * this.sunny + round ) * unit;
+			this.heard = { open: Math.max( open, 0 ), bright: Math.log2( Math.max( round_, 1e-9 ) ), ground: Math.log2( Math.max( PALE / Math.PI * ( lamp * sunnyAt( open ) + round ) * unit, 1e-9 ) ) };
+			// ( what was heard before the eye leapt is no light that it was used to )
+			if ( this.anew ) for ( const one of [ this.used.open, this.used.bright, this.used.ground ] ) one.jump();
 			this.anew = false;
 
 		} ).catch( ( error: Error ) => { this.lost = error; } );
@@ -267,20 +267,25 @@ export class Sky {
 
 	}
 
-	/** By how much more the eye opens where the crowns keep back such a share of the light, `seconds` after the last picture. */
-	shaded( share: number, seconds: number ): void {
+	/** The eye gets used to the light, `seconds` after the last picture, where the crowns keep back such a share of it. */
+	adapt( share: number, seconds: number ): void {
 
-		const wants = - 0.75 * Math.log2( 1 - 0.88 * share );
-		this.wider = this.wider === null ? wants : this.wider + ( wants - this.wider ) * ( 1 - Math.exp( - seconds * 0.9 ) );
+		const { heard, used } = this;
+		if ( ! heard ) return;
+		// ( in a picture of a moment that stands still, too )
+		const on = Math.max( seconds, 1 / 60 );
+		used.open.after( heard.open, on );
+		used.bright.after( heard.bright, on );
+		used.ground.after( heard.ground, on );
+		used.wider.after( - 0.75 * Math.log2( 1 - 0.88 * share ), on );
 
 	}
 
-	/** How far the lamp reaches the ground, 0 under a closed sky, 1 under a broken one. */
-	private get sunny(): number {
+	private get open(): number { return this.used.open.value ?? this.heard?.open ?? 0; }
 
-		return Math.min( 1, Math.max( 0, this.open * 2.5 - 0.25 ) );
+	private get bright(): number { return 2 ** ( this.used.bright.value ?? this.heard?.bright ?? 0 ); }
 
-	}
+	private get ground(): number { return 2 ** ( this.used.ground.value ?? this.heard?.ground ?? 0 ); }
 
 	/**
 	 * Stops that the picture is given beside those that suit the sky alone. Ground in the sun is brighter than the sky over it, and would be
@@ -289,7 +294,7 @@ export class Sky {
 	private get stops(): number {
 
 		// ( under a closed sky there is no such ground: what the dark clouds ask for stands )
-		return ( this.wider ?? 0 ) - this.sunny * 0.5 * Math.log2( 1 + ( this.ground / Math.max( this.bright, 1e-9 ) ) ** 2 );
+		return ( this.used.wider.value ?? 0 ) - sunnyAt( this.open ) * 0.5 * Math.log2( 1 + ( this.ground / this.bright ) ** 2 );
 
 	}
 
@@ -297,21 +302,21 @@ export class Sky {
 	get gain(): number {
 
 		const { day: { sun, unit } } = this.live!.now;
-		return unit * 2 ** ( this.grading.gradeOf( { high: sun.up }, Math.max( this.open, 0 ), this.bright ).ev + this.stops );
+		return unit * 2 ** ( this.grading.gradeOf( { high: sun.up }, this.open, this.bright ).ev + this.stops );
 
 	}
 
 	/** Stops, how bright the sky is, how open, how bright the ground beside it, and by how much the wood opens the eye: for whoever asks. */
 	get exposed(): number[] {
 
-		return [ Math.log2( this.gain ), this.bright, this.open, this.ground / this.bright, this.wider ?? 0 ].map( ( v ) => + v.toFixed( 3 ) );
+		return [ Math.log2( this.gain ), this.bright, this.open, this.ground / this.bright, this.used.wider.value ?? 0 ].map( ( v ) => + v.toFixed( 3 ) );
 
 	}
 
 	/** The finished picture of the light in one, as large as it is. It goes with the next. */
 	develop( light: GpuTexture ): GpuTexture {
 
-		const { day: { sun, unit } } = this.live!.now, shown = this.grading.develop( { light, unit: unit * 2 ** this.stops, view: { ...this.view!, size: [ light.width, light.height ] }, sun: this.sunWay, high: sun.up }, Math.max( this.open, 0 ), this.bright );
+		const { day: { sun, unit } } = this.live!.now, shown = this.grading.develop( { light, unit: unit * 2 ** this.stops, view: { ...this.view!, size: [ light.width, light.height ] }, sun: this.sunWay, high: sun.up }, this.open, this.bright );
 		this.lent.push( shown );
 		return shown;
 
