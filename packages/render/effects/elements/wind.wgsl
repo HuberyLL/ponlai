@@ -121,7 +121,13 @@
 		let trails = b.trails * mix( 0.2, 1.5, more.z * more.z );
 		film.trail = select( 2 * film.half * trails * smoothstep( 0.0, 0.6, part ), 0, closed );
 		film.arms = select( 0, trails, closed );
-		if ( goes ) { film.lift += e.throws * pow( rate, 0.72 ) * mix( 0.15, 1, c.x ) * ( 1 - exp( - 2.4 * age ) ) / 2.4; }
+		if ( goes ) {
+
+			// (what is let go unwinds)
+			film.arms *= 1 + 9 * part;
+			film.lift += e.throws * pow( rate, 0.72 ) * mix( 0.15, 1, c.x ) * ( 1 - exp( - 2.4 * age ) ) / 2.4;
+
+		}
 		film.glows = b.glows;
 		film.gauze = b.gauze * select( 1.0, 2.0, rolls );
 		film.rough = select( 0.02, 0.3, rolls );
@@ -160,7 +166,7 @@
 		let went = wentOf( film, along );
 		much *= smoothstep( - 0.05, 0.15, went ) * smoothstep( 1.04, 0.93, went );
 		// (nor does it hide a face)
-		if ( film.orbits > 0 ) { much *= mix( 1, 0.25, smoothstep( 0.74, 0.9, went ) ); }
+		if ( film.orbits > 0 ) { much *= mix( 1, 0.12, smoothstep( 0.68, 0.92, went ) ); }
 
 	}
 	places[ id.x ] = vec4f( filmAt( film, powers[ film.form ], along, across ), much );

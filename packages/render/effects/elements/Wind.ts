@@ -32,12 +32,12 @@ import leaf from './windleaf.wgsl?raw';
 /** What an energy says of it beside what every energy says (Energy.ts): how many films there are at a time; how wide the whirls are that roll them up, metres, and how often one has turned when its film is gone; how much light its thickest lines stop, and how much what lies between them does, over that; how flat films lie on the shape, 0 to 1; what part of them go round the shape, not along its lines (where the lines go every way, as those of a ball do, all of them; round what stands, they wind up it), and how far those climb for each metre; how many main streams most of them keep to, 0: they are all over it; how many leaves it carries, how long the largest is, metres, how many grains of dust; and what part of the films go along outside and roll up; how far the tail of a film has come off the shape, over how long the film is (of one that goes round: over how far out that is, for each radian it is behind); and how brightly it shines by itself, over its colour (`hot`). */
 export interface Blows { films: number; rolls: number; turns: number; thick: number; gauze: number; flat: number; orbits: number; climbs: number; streams: number; leaves: number; leaf: number; dust: number; rolled: number; trails: number; glows: number }
 
-export const wind = element<Blows>( 'wind', { films: 90, rolls: 0.12, turns: 1.9, thick: 5, gauze: 0.25, flat: 1, orbits: 0, climbs: 0.25, streams: 1, leaves: 10, leaf: 0.07, dust: 150, rolled: 0.15, trails: 0.03, glows: 0.0015, hot: nightly( [ 0.8, 0.94, 1 ] ), runs: 3, long: 3.5, lives: 1.2, broad: 0.1, fine: 8e-4, lifts: 0.05, curls: 0.08, throws: 2 } );
+export const wind = element<Blows>( 'wind', { films: 90, rolls: 0.12, turns: 1.9, thick: 4.5, gauze: 0.15, flat: 1, orbits: 0, climbs: 0.25, streams: 1, leaves: 10, leaf: 0.07, dust: 150, rolled: 0.15, trails: 0.03, glows: 0.0015, hot: nightly( [ 0.8, 0.94, 1 ] ), runs: 3, long: 3.5, lives: 1.2, broad: 0.1, fine: 8e-4, lifts: 0.05, curls: 0.08, throws: 2 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const windOn: Fits<typeof wind> = {
-	ball: [ { what: { films: 40, long: 0.8, fine: 5e-4, rolled: 0.25, curls: 0.03, trails: 0.14, leaf: 0.045, leaves: 8 } } ],
-	person: [ { what: { films: 64, orbits: 0.93, thick: 3.5 } } ],
+	ball: [ { what: { films: 30, thick: 3.5, long: 0.8, broad: 0.02, fine: 5e-4, rolled: 0.25, curls: 0.03, trails: 0.14, leaf: 0.045, leaves: 8 } } ],
+	person: [ { what: { films: 52, orbits: 0.93, thick: 2.6 } } ],
 	blade: [ { what: { streams: 0 } } ],
 	phoenix: [ { what: { streams: 0 } }, { what: { streams: 0 } }, { what: { streams: 0 } } ],
 };

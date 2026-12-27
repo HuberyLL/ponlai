@@ -171,12 +171,13 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 /** What such films go round: the way the event goes; in a ball aslant, so that one sees into it. */
 fn axisOf( e: Power, f: Form ) -> vec3f { return normalize( e.toward + select( 0.0, 1.4, f.round > 0 ) * ( chances( vec3u( 83, 1, e.seed ), 0 ) - 0.5 ) ); }
 
-/** Which of the lines a film goes along, or which way round a body, 0 to 1: most films keep to the main streams. */
+/** Which of the lines a film goes along, or which way round a body, 0 to 1: most films keep to the main streams, close together in their middle and loose at their edges. */
 fn gathered( b: Blowing, lot: vec2f ) -> f32 {
 
 	if ( b.streams == 0 || lot.y > 0.9 ) { return lot.x; }
 	let k = floor( lot.x * b.streams );
-	return fract( ( k + 0.5 ) / b.streams + 0.3 * ( lot.x * b.streams - k - 0.5 ) );
+	let aside = 2 * ( lot.x * b.streams - k ) - 1;
+	return fract( ( k + 0.5 ) / b.streams + 0.24 * aside * abs( aside ) );
 
 }
 
