@@ -41,7 +41,7 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 	film.copy = min( u32( a.x * f32( f.copies ) ), f.copies - 1 );
 	film.line_ = min( u32( gathered( b, a.yx ) * f32( f.lines ) ), f.lines - 1 );
 	film.begins = a.z;
-	let run = e.runs * mix( 0.6, 1.1, c.x ) * ( 1 - 1.1 * heavy );
+	let run = e.runs * mix( 0.6, 1.1, c.x ) * ( 1 - 1.25 * heavy );
 	let wide = b.rolls * mix( 0.3, 1.1, c.y * c.y );
 	let turns = 0.55 * run / b.rolls * mix( 0.4, 1, c.z );
 	var at: array<vec3f, 2>;
