@@ -17,7 +17,7 @@ import ponlai from './tools/repo/lint/plugin.mjs';
 const CODE = [ 'packages/**/*.ts', 'app/**/*.ts' ];
 
 export default [
-	{ ignores: [ 'dist/**', 'public/**', 'node_modules/**', 'artifacts/**', '.claude/**', 'tools/repo/lint/fixtures/**' ] },
+	{ ignores: [ 'dist/**', 'public/**', 'node_modules/**', 'artifacts/**', 'local/**', '.claude/**', 'tools/repo/lint/fixtures/**' ] },
 	{
 		files: CODE,
 		languageOptions: {

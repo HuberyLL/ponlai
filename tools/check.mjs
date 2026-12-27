@@ -120,7 +120,7 @@ const quick = [
 	// (the build type-checks first; into a folder of its own, since a server may be serving dist/)
 	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build && npm run --silent build:template' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
 	[ 'lint', npm( 'lint' ) ],
-	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations' ),
+	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations', 'library' ),
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
 	...byFiles( 'game', 'game', 'invariants', 'weather-rules', 'islanders', 'bodies', 'agent', 'sleep', 'talk', 'chat', 'building', 'explanations', 'live-minds',
 		'items', 'item-pictures', 'i18n', 'ink', 'player-settings', 'palette', 'opening' ),
