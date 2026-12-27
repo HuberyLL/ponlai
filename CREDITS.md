@@ -1,6 +1,6 @@
 # Credits
 
-Ponlai's own code, content and documentation are MIT (`LICENSE`). This page lists the third-party
+Ponlai's own technology is MIT and its game content PolyForm Noncommercial (`LICENSE`). This page lists the third-party
 sources whose licences ask for a notice or a credit. The repository follows the
 [REUSE specification](https://reuse.software/spec-3.3/): a file holding third-party code carries
 that code's SPDX copyright and licence tags in its `/*! */` notice, `REUSE.toml` covers the files
@@ -64,6 +64,7 @@ and carries the notice.
 
 Not in the repository: they ship in the assets release that `assets.lock.json` names, at the paths
 given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in the tool's header.
+Ponlai's own work in them is game content; in the releases up to `assets-2026.12.18.8` it is MIT.
 
 - *CGI Moon Kit*, Ernie Wright, NASA's Scientific Visualization Studio,
   [SVS 4720](https://svs.gsfc.nasa.gov/4720/), public domain; credit: NASA's Scientific

@@ -6,6 +6,8 @@
 
 ## Checks
 
+- [ ] It changes only what is under the MIT License (`.github/CONTRIBUTING.md`, What can be
+      contributed).
 - [ ] `npm run check` passes.
 - [ ] The rules in `AGENTS.md` hold, and the module headers and docs that the change touches are
       updated.

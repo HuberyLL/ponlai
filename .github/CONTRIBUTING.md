@@ -20,6 +20,15 @@ anything on screen.
 
 Report a security issue privately, as [Security](SECURITY.md) says, never in a public issue.
 
+## What can be contributed
+
+Changes are welcome to everything under the MIT License: the render pipeline, the open world's engine,
+the terrain, motion, camera and interface systems, the pages, the tools, the skills and the docs.
+
+The game's content is not open to outside changes: `packages/island/` (but its `look/`),
+`packages/npc/`, `tools/island/`, `tools/npc/` and the assets. A pull request that changes them is
+closed. Bug reports and ideas about them are welcome all the same.
+
 ## Before you start a change
 
 For anything larger than a small fix, open an issue or a discussion first, so that we can agree on
@@ -71,10 +80,12 @@ why. The types are `feat`, `fix`, `perf`, `refactor`, `style`, `test`, `docs`, `
 
 ### Assets and third-party code
 
-- Assets never go into git. If your change needs a new texture, model or other file, describe it in
-  the pull request with its source and licence; the maintainer publishes it in a new asset release.
+- Assets never go into git. If your change needs a new texture, model or other file to test or show the
+  technology, describe it in the pull request with its source and licence; the maintainer publishes it
+  in a new asset release.
 - Third-party code opens with a `/*! ... */` notice that names its source and carries its SPDX
-  copyright and licence tags. Its licence must let it ship in an MIT project: a permissive licence
+  copyright and licence tags. Its licence must let it ship in an MIT project and in
+  commercial work: a permissive licence
   such as MIT, BSD, zlib or Apache-2.0, never a copyleft one such as the GPL. The licence texts are
   in `LICENSES/`, and [Credits](../CREDITS.md) lists the sources that ask for a credit.
 
@@ -89,5 +100,5 @@ The maintainer reviews the pull request and merges it.
 
 ## Licence
 
-Your contribution is released under the MIT License ([LICENSE](../LICENSE)), as the rest of
-Ponlai is, code, content and documentation alike. You keep its copyright.
+Your contribution is released under the MIT License ([LICENSE](../LICENSE)), as the part of Ponlai it
+belongs to is. You keep its copyright.
