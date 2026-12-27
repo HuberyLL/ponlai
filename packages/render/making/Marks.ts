@@ -60,8 +60,16 @@ export interface Swept {
 	lines?: { apart: number; deep: number };
 }
 
+/** The rings that fingers draw up a pot while the wheel turns: across the way the part runs, none as broad as the next, with the fine lines of the skin in them. */
+export interface Thrown {
+	kind: 'thrown';
+	/** how far apart they lie and how high one stands, metres */
+	apart: number;
+	high: number;
+}
+
 export type Side = 'top' | 'under' | 'sides' | 'ends';
-export type Mark = ( Strokes | Folds | Drawn | Cloth | Swept ) & { on: readonly Side[] };
+export type Mark = ( Strokes | Folds | Drawn | Cloth | Swept | Thrown ) & { on: readonly Side[] };
 
 const key = ( i: number, j: number, seed: number ): number => Math.imul( i, 73856093 ) ^ Math.imul( j, 19349663 ) ^ seed;
 
@@ -157,6 +165,13 @@ function swept( n: Swept, u: number, v: number, seed: number ): number {
 
 }
 
+function thrown( n: Thrown, u: number, v: number, seed: number ): number {
+
+	const o = seed % 1019, w = u / n.apart + 0.25 * noise3( u / 0.03, v / 0.12, o + 3 );
+	return n.high * ( 0.9 * noise3( w, v / 0.4, o ) + 0.4 * noise3( w * 2.7, v / 0.3, o + 7 ) + 0.1 * noise3( w * 11, v / 0.2, o + 11 ) );
+
+}
+
 /** How far a face stands out at a place for one mark. */
 export function markAt( n: Mark, u: number, v: number, hu: number, hv: number, seed: number ): number {
 
@@ -167,6 +182,7 @@ export function markAt( n: Mark, u: number, v: number, hu: number, hv: number, s
 		case 'drawn': return drawn( n, u, v, seed );
 		case 'cloth': return cloth( n, u, v, seed );
 		case 'swept': return swept( n, u, v, seed );
+		case 'thrown': return thrown( n, u, v, seed );
 
 	}
 

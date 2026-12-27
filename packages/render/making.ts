@@ -5,6 +5,7 @@
 //
 // It is plain code and loads in plain node, as the plants' entry point (plants.ts) does. What only a building
 // has, its skeleton and what is laid along it, is behind the buildings' (building.ts).
+export type { Band as ItemBand } from './making/Band.ts';
 export { growBent, growLeaned } from './making/Bend.ts';
 export { type Block as MasonryBlock, growBlock } from './making/Block.ts';
 export { type Asked, type Bearing, Build as StructureBuild, type Fate, type Line as PieceLine, type PlantPut, type Structure, seedOf } from './making/Build.ts';
@@ -16,9 +17,11 @@ export { type Coat as PlasterCoat, growCoat } from './making/Coat.ts';
 export { type Culm, type CulmCoat, type CulmPiece, growCulm } from './making/Culm.ts';
 export { growDrawn, oblongSection } from './making/Drawn.ts';
 export { type Paint, type Point, type Stroke as DrawnStroke, doubled, laid, ringed } from './making/Drawing.ts';
-export { type Carving, type Form, type Placed, lieOf } from './making/Form.ts';
+export { type Blade as ToolBlade, type Carving, type Form, type Limb, type Placed, lieOf } from './making/Form.ts';
 export { Heap } from './making/Heap.ts';
 export { type Nail, type Strap, growHook, growNail, growStrap } from './making/Iron.ts';
+export { type Item as HeldItem, type Spot as ItemSpot, type Stuffs, growItem } from './making/Item.ts';
+export { pinned, tailed } from './making/Joints.ts';
 export { type Lashing, type Standing as StandingLog, evenLog, feel, marksIn, middleOf as middleOfLog, tieBeside, tieCrossing, tieHead } from './making/Lashing.ts';
 export { type Log, type Shaped, growLog, shapeLog } from './making/Log.ts';
 export { type Mat, weaveMat } from './making/Mat.ts';
@@ -36,6 +39,8 @@ export { growMolten } from './making/Molten.ts';
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './making/Pipe.ts';
 export { type LaidRope, layRope } from './making/Rope.ts';
 export { type Laid, type Sheet as ThinSheet, growSheet } from './making/Sheet.ts';
+export type { Cut as SewnCut, Edge as SewnEdge } from './making/Sewn.ts';
+export type { Stitches } from './making/Stitch.ts';
 export { growTrimmed } from './making/Trimmed.ts';
 export { type Solid, groundOf, layLine } from './making/Tie.ts';
 export { type Timber, growTimber } from './making/Timber.ts';

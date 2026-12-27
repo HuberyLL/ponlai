@@ -1,5 +1,5 @@
-// The forms of parts that are no plain blocks: turned about their length, cut to an outline, drawn along
-// to one section, and several of these in one piece, with what is carved on each.
+// The forms of parts that are no plain blocks: turned about their length, cut to an outline, ground to an edge, drawn
+// along to one section, and several of these in one piece, with what is carved on each.
 //
 // Whatever its form, a part answers three questions: how far outside it a point lies (the net asks that,
 // Net.ts), where a point of its face lay before it was bent and which way the face looked there (the
@@ -40,6 +40,20 @@ export interface Sawn {
 /** Openwork: only what is drawn stands, as thick as said and as much more as the drawing is high, in front and behind. */
 export interface Pierced { kind: 'pierced'; of: readonly Stroke[]; thick: number }
 
+/** Cut to an outline in x and y and ground thin toward an edge: a knife, an axe's head of stone or of iron, a chisel, an arrow's point. */
+export interface Blade {
+	kind: 'blade';
+	line: readonly Point[];
+	straight?: boolean;
+	/** how thick it is where nothing has been ground off, metres, and how much thinner at the far end of x, a share */
+	thick: number;
+	thins?: number;
+	/** its cutting edge, an open line along its outline: how far from it the grinding begins, how the ground face runs ( flat, round as a stone's, hollow as from a wheel ), and how thick it still is at the very edge, metres */
+	edge: { line: readonly Point[]; wide: number; as: 'flat' | 'round' | 'hollow'; keen: number };
+	/** how far in from the rest of its outline its faces still fall away, metres: nothing is a plate with square sides, half its width a pebble */
+	round?: number;
+}
+
 /** The same section all along x: its line in z and y. */
 export interface Run { kind: 'run'; line: readonly Point[]; straight?: boolean; long: number }
 
@@ -73,7 +87,7 @@ export interface Placed {
 	hue?: Rgb;
 }
 
-export type Form = Turned | Sawn | Pierced | Run | Box | Ball | Limb | Joined;
+export type Form = Turned | Sawn | Pierced | Blade | Run | Box | Ball | Limb | Joined;
 
 /** A drawing on one side of a form, as it is seen from there: `front` looks toward z, `top` toward y, `far` toward x; `round` goes about x, x upward. */
 export interface Carving {
@@ -100,6 +114,8 @@ export interface Lying {
 	paint?: ( x: number, y: number, z: number, look: Readonly<Vec>, to: Float64Array ) => void;
 	/** something round about x: the radius its way round is measured on */
 	round?: number;
+	/** something with a cutting edge: how far a place lies from that, metres */
+	edge?: ( x: number, y: number, z: number ) => number;
 }
 
 /** What is drawn on one side, and how to read it at a place. */
@@ -202,11 +218,18 @@ const plainAt: Lying[ 'at' ] = ( x, y, z, look, to ) => {
 function smoothed( line: Limb[ 'line' ] ): Limb[ 'line' ] {
 
 	if ( line.length < 3 ) return line;
-	const out: Array<[ number, number, number, number ]> = [], near = ( i: number ) => line[ Math.max( 0, Math.min( line.length - 1, i ) ) ], steps = 5;
-	for ( let i = 0; i + 1 < line.length; i ++ ) for ( let k = 0; k < steps; k ++ ) {
+	const out: Array<[ number, number, number, number ]> = [], near = ( i: number ) => line[ Math.max( 0, Math.min( line.length - 1, i ) ) ];
+	for ( let i = 0; i + 1 < line.length; i ++ ) {
 
-		const t = k / steps, [ a, b, c, d ] = [ near( i - 1 ), near( i ), near( i + 1 ), near( i + 2 ) ];
-		out.push( [ 0, 1, 2, 3 ].map( ( e ) => 0.5 * ( 2 * b[ e ] + ( c[ e ] - a[ e ] ) * t + ( 2 * a[ e ] - 5 * b[ e ] + 4 * c[ e ] - d[ e ] ) * t * t + ( 3 * b[ e ] - a[ e ] - 3 * c[ e ] + d[ e ] ) * t ** 3 ) ) as [ number, number, number, number ] );
+		const [ a, b, c, d ] = [ near( i - 1 ), near( i ), near( i + 1 ), near( i + 2 ) ], bend = ( p: Limb[ 'line' ][ number ], q: Limb[ 'line' ][ number ], r: Limb[ 'line' ][ number ] ) => { const u = [ 0, 1, 2 ].map( ( e ) => q[ e ] - p[ e ] ), v = [ 0, 1, 2 ].map( ( e ) => r[ e ] - q[ e ] ); return Math.acos( Math.max( - 1, Math.min( 1, ( u[ 0 ] * v[ 0 ] + u[ 1 ] * v[ 1 ] + u[ 2 ] * v[ 2 ] ) / ( Math.hypot( ...u ) * Math.hypot( ...v ) || 1 ) ) ) ); };
+		// (something thick that is bent shows a crease from one step to the next, unless each turns by little)
+		const steps = Math.max( 5, Math.min( 16, Math.ceil( Math.max( i ? bend( a, b, c ) : 0, i + 2 < line.length ? bend( b, c, d ) : 0 ) / Math.sqrt( 4e-5 / Math.max( 1e-4, b[ 3 ], c[ 3 ] ) ) ) ) );
+		for ( let k = 0; k < steps; k ++ ) {
+
+			const t = k / steps;
+			out.push( [ 0, 1, 2, 3 ].map( ( e ) => 0.5 * ( 2 * b[ e ] + ( c[ e ] - a[ e ] ) * t + ( 2 * a[ e ] - 5 * b[ e ] + 4 * c[ e ] - d[ e ] ) * t * t + ( 3 * b[ e ] - a[ e ] - 3 * c[ e ] + d[ e ] ) * t ** 3 ) ) as [ number, number, number, number ] );
+
+		}
 
 	}
 	const last = line[ line.length - 1 ];
@@ -322,6 +345,45 @@ function plain( n: Exclude<Form, Joined>, edge: number, step: number ): Lying {
 				let d = readFrom( out, out.outside, x, y );
 				for ( const o of holes ) d = smax( d, - readFrom( o, o.outside, x, y ), 0.0005 );
 				return smax( d, Math.abs( z ) - half, k );
+
+			} };
+
+		}
+		case 'blade': {
+
+			const out = outlineOf( n.line, step, n.straight ), [ l, h ] = boxOf( n.line, out ), { line, wide, as, keen } = n.edge, whole = n.thick / 2, fall = n.round ?? 0;
+			const off = ( x: number, y: number ): number => {
+
+				let d = Infinity;
+				for ( let i = 0; i + 1 < line.length; i ++ ) {
+
+					const [ a, b ] = line[ i ], ex = line[ i + 1 ][ 0 ] - a, ey = line[ i + 1 ][ 1 ] - b, t = Math.max( 0, Math.min( 1, ( ( x - a ) * ex + ( y - b ) * ey ) / ( ex * ex + ey * ey || 1e-12 ) ) );
+					d = Math.min( d, Math.hypot( x - a - t * ex, y - b - t * ey ) );
+
+				}
+				return d;
+
+			};
+			return { low: [ l[ 0 ], l[ 1 ], - whole ], high: [ h[ 0 ], h[ 1 ], whole ], at: plainAt, edge: off, far: ( x, y, z ) => {
+
+				const flat = readFrom( out, out.outside, x, y ), full = whole * ( 1 - ( n.thins ?? 0 ) * Math.max( 0, Math.min( 1, ( x - l[ 0 ] ) / ( h[ 0 ] - l[ 0 ] ) ) ) ), u = Math.min( 1, off( x, y ) / wide ), v = Math.max( 0, 1 - u );
+				let half = full, slope = 0;
+				if ( u < 1 ) {
+
+					const rest = full - keen / 2, by = as === 'flat' ? u : as === 'hollow' ? u ** 1.5 : Math.sqrt( Math.max( 0, 1 - v * v ) );
+					half = keen / 2 + rest * by;
+					slope = rest / wide * ( as === 'flat' ? 1 : as === 'hollow' ? 1.5 * Math.sqrt( u ) : v / Math.max( 0.2, by ) );
+
+				}
+				if ( fall > 0 && - flat < fall ) {
+
+					const w = 1 - Math.max( 0, - flat ) / fall, by = Math.sqrt( Math.max( 0, 1 - w * w ) ), least = Math.min( full, Math.max( half * by, Math.min( keen / 2, half ) ) );
+					if ( least < half ) slope = Math.max( slope, full / fall * w / Math.max( 0.2, by ) );
+					half = least;
+
+				}
+				// (a face that leans lies nearer than straight across it)
+				return smax( flat, ( Math.abs( z ) - half ) / Math.hypot( 1, slope ), Math.min( k, 0.5 * keen ) );
 
 			} };
 
@@ -530,6 +592,7 @@ export function lieOf( form: Form, carved: readonly Carving[] | undefined, edge:
 			p.own.at( q[ 0 ], q[ 1 ], q[ 2 ], l, to );
 
 		},
+		edge: parts.some( ( p ) => p.own.edge ) ? ( x, y, z ) => { const p = nearest( x, y, z ), [ q ] = inward( p, x, y, z, [ 0, 0, 1 ] ); return p.own.edge?.( q[ 0 ], q[ 1 ], q[ 2 ] ) ?? Infinity; } : undefined,
 		paint: parts.some( ( p ) => p.own.paint || p.hue ) ? ( x, y, z, look, to ) => {
 
 			const p = nearest( x, y, z ), [ q, l ] = inward( p, x, y, z, look );

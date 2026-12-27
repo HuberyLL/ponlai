@@ -30,8 +30,8 @@ export interface Cane {
 
 const ROUND = 2 * Math.PI, clamp = ( x: number ) => Math.max( 0, Math.min( 1, x ) );
 
-/** Grows one along a line. */
-export function growCane( mesh: GrownMesh, n: Cane, points: readonly Vec[], radius: number, seed: number ): void {
+/** Grows one along a line. `tapers`: how many times as thick it is at a share of its way: a rod is thick at its butt and thin at its tip. */
+export function growCane( mesh: GrownMesh, n: Cane, points: readonly Vec[], radius: number, seed: number, tapers: ( f: number ) => number = () => 1 ): void {
 
 	const rng = mulberry32( seed ), own = rng() * 200, axis = axisThrough( evenly( points, n.fine ), [ 0.2, 0.95, 0.2 ] ), { steps, length } = axis, { columns, skin } = n, out = mesh.surface( n.surface ), first = out.count, m = columns + 1;
 	const joints: number[] = [], bare = mix( ...n.wood, rng() ), dark = mix( ...n.bark, rng() ), kept = skin.share + 0.28 * gauss( rng ), flat = rng() * ROUND;
@@ -39,7 +39,7 @@ export function growCane( mesh: GrownMesh, n: Cane, points: readonly Vec[], radi
 	const grid: Vec[] = [], ages: number[] = [];
 	for ( let i = 0; i <= steps; i ++ ) {
 
-		const s = i / steps * length, side = cross( axis.t[ i ], axis.n[ i ] ), near = joints.reduce( ( d, j ) => Math.abs( s - j ) < Math.abs( d ) ? s - j : d, 1 ), swell = 1 + 0.035 * noise3( s / 0.35, own, 2.2 );
+		const s = i / steps * length, thick = radius * tapers( i / steps ), side = cross( axis.t[ i ], axis.n[ i ] ), near = joints.reduce( ( d, j ) => Math.abs( s - j ) < Math.abs( d ) ? s - j : d, 1 ), swell = 1 + 0.035 * noise3( s / 0.35, own, 2.2 );
 		for ( let j = 0; j <= columns; j ++ ) {
 
 			const a = ( j % columns ) / columns * ROUND, c = Math.cos( a ), d = Math.sin( a );
@@ -47,7 +47,7 @@ export function growCane( mesh: GrownMesh, n: Cane, points: readonly Vec[], radi
 			const on = smoothstep( - 0.06, 0.06, noise3( s / skin.long + own, c * radius / skin.wide, d * radius / skin.wide ) + 0.6 * noise3( s / skin.long * 2.3, c * radius / skin.wide * 3.1 + own, d * radius / skin.wide * 3.1 ) + 0.16 * noise3( s / 0.02, c * 9 + own, d * 9 ) + 1.3 * ( kept - 0.5 ) );
 			// (the ring slants a little, sharp toward the tip, where the sheath was torn away)
 			const off = near + 0.0022 * Math.cos( a - flat ) + 0.0006 * noise3( c * 3, d * 3, own ), ring = off > 0 ? Math.exp( - ( ( off / 0.0011 ) ** 2 ) ) : Math.exp( off / 0.0055 ), groove = Math.exp( - ( ( ( off - 0.0022 ) / 0.0011 ) ** 2 ) );
-			const r = radius * swell * ( 1 + n.oval * Math.cos( 2 * ( a - flat ) ) ) + skin.thick * on + n.joints.high * ( ring - 0.45 * groove ) + 0.00022 * noise3( s / 0.05, c * 6 + own, d * 6 ) + 0.00012 * noise3( s / 0.004, c * 9, d * 9 + own );
+			const r = thick * swell * ( 1 + n.oval * Math.cos( 2 * ( a - flat ) ) ) + skin.thick * on + n.joints.high * ( ring - 0.45 * groove ) + 0.00022 * noise3( s / 0.05, c * 6 + own, d * 6 ) + 0.00012 * noise3( s / 0.004, c * 9, d * 9 + own );
 			grid.push( along( along( axis.p[ i ], axis.n[ i ], r * c ), side, r * d ) );
 			ages.push( clamp( mix( bare, dark, on ) + 0.1 * noise3( s / 0.09, c * 1.4, d * 1.4 + own ) + 0.07 * noise3( s / 0.012, c * 3 + own, d * 3 ) + 0.17 * groove - 0.1 * ring * on ) );
 

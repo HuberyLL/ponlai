@@ -22,6 +22,8 @@ export const METALS = {
 	/** copper with gold burnt on, brass, bronze: metal where its face is whole, its rust beside it */
 	gilt: { ...sheen, finish: { shine: 0.5, grain: 0.35, metal: true }, weathering: { ...iron.weathering, grime: { colour: [ 0.09, 0.055, 0.03 ], open: 0.2, low: 0.75 } } },
 	bronze: { ...sheen, finish: { shine: 0.5, grain: 0.6, metal: true }, weathering: { ...iron.weathering, grime: { colour: [ 0.06, 0.05, 0.038 ], open: 0.12, low: 0.5 } } },
+	/** copper as a smith beats it out: the brown of years, and bright where it is rubbed */
+	copper: { ...sheen, finish: { shine: 0.5, grain: 0.3, metal: true }, weathering: { ...iron.weathering, grime: { colour: [ 0.05, 0.028, 0.018 ], open: 0.08, low: 0.5 } } },
 	/** lead on a roof; the same where it hardly rains */
 	lead: { ...steel, shine: 0.4, finish: undefined, weathering: { ...steel.weathering, grime: { colour: [ 0.1, 0.1, 0.098 ], open: 0.08, low: 0.5 }, moss: 0.25 } },
 	dullLead: { ...steel, finish: { shine: 0.28, grain: 0.7, metal: false } },

@@ -1,4 +1,4 @@
-// What works make and no quarry or field has: plastics and foils, tar, and lamps that shine.
+// What works make and no quarry or field has: plastics and foils, wax, tar, and lamps that shine.
 import { type Materials, type Mineral, NONE } from './Weather.ts';
 import { lime } from './Lime.ts';
 import { GREYING, stone } from './Stone.ts';
@@ -13,12 +13,20 @@ const shining = ( glows: number ): Mineral => ( { ...plastic, shine: 0.5, finish
 /** Plastics. */
 export const PLASTICS = {
 	plastic, plasticLeaf,
+	/** rubber, cured: black or coloured, and duller than any plastic */
+	rubber: { ...plastic, shine: 0.3, grain: { ...plastic.grain, rough: { length: 0.003, high: 0.00003, fall: 0.8 }, shade: 0.1, stain: 0.05 } },
 	/** a leaf that lives, with the sun behind it */
 	sunlitLeaf: { ...plasticLeaf, shine: 0.5, finish: { shine: 0.55, grain: 0.1 }, through: { colour: [ 0.45, 0.78, 0.2 ], share: 0.25 } },
 	// foil: tough, thin and slippery, and most of the light comes through it
 	foil: { ...plastic, shine: 0.45, finish: { shine: 0.45, grain: 0.05 }, grain: { ...plastic.grain, pits: [], shade: 0.02, stain: 0.01 }, through: { colour: [ 0.94, 0.96, 0.97 ], share: 0.55 } },
 	// a glass tube, white from the powder that lines it
 	lampTube: { ...plastic, shine: 0.5, finish: { shine: 0.62, grain: 0 } },
+} as const satisfies Materials;
+
+/** What bees and tallow give. */
+export const WAXES = {
+	// light goes a little way into it
+	wax: { ...plastic, shine: 0.4, finish: undefined, through: { colour: [ 1, 0.82, 0.52 ], share: 0.18 } },
 } as const satisfies Materials;
 
 /** Tar. */
