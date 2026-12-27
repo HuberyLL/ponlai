@@ -18,12 +18,12 @@ fn keptSpot( level: u32, c: vec2u ) -> vec2u { return ( c + volume.turns[ level 
 fn cellAt( level: u32, c: vec3u ) -> u32 { return level * CELLS.x * CELLS.y * CELLS.z + boxAt( keptCell( level, c ), CELLS ); }
 fn probeAt( level: u32, c: vec3u ) -> u32 { return level * PROBES.x * PROBES.y * PROBES.z + boxAt( keptProbe( level, c ), PROBES ); }
 
-/** Where the textures have what a cell stops of the high things' (the low things' lies LOW_THINGS beside it), and what the mist is round a probe. */
+/** Where the textures have what a cell stops of the high things' (the low things' lies LOW_THINGS beside it), and how much of the sun the mist round a probe sees. */
 const LOW_THINGS = vec3u( CELLS.x, 0, 0 );
 fn stopsAt( level: u32, c: vec3u ) -> vec3u { return keptCell( level, c ) + vec3u( 0, 0, level * CELLS.z ); }
 fn mistAt( level: u32, c: vec3u ) -> vec3u { return keptProbe( level, c ) + vec3u( 0, 0, level * PROBES.z ); }
 
-/** The room of a level's part and term in the probes' texture: its probes, with those of the far side once more round
+/** The room of a level's part and term in the probes' textures: its probes, with those of the far side once more round
  * them, for what blends over the edge of the store. */
 const ROOM = PROBES + 2;
 fn probeTexel( level: u32, part: u32, term: u32, c: vec3u ) -> vec3u { return keptProbe( level, c ) + 1 + ROOM * vec3u( part, level, term ); }

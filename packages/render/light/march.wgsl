@@ -4,39 +4,38 @@
 @group( 0 ) @binding( 0 ) var<uniform> part: Part;
 @group( 0 ) @binding( 1 ) var<storage, read> rays: array<vec4f>;       // two each: the direction, and what its piece of sky brings to a card that faces it
 @group( 0 ) @binding( 2 ) var<storage, read> skyPast: array<vec4f>;    // nine for each of the part's probes (skypast.wgsl)
-@group( 0 ) @binding( 3 ) var<uniform> fit: array<vec4f, 21>;          // 9 by 9: turns sums over half the sphere into the terms that fit it best
 @group( 0 ) @binding( 4 ) var probes: texture_storage_3d<rgba16float, write>;
+@group( 0 ) @binding( 6 ) var leans: texture_storage_3d<rgba8snorm, write>;
 @group( 0 ) @binding( 5 ) var sunMist: texture_3d<f32>;                // how much of the sun the mist round each probe sees (misty.wgsl)
 
-fn fitted( sums: ptr<function, array<vec4f, 9>>, k: u32 ) -> vec4f {
+/** Keeps one of a probe's parts (probes.wgsl), once more on the far side of its room where the probe is one of the store's edge (levels.wgsl).
+ * `most`: how many times larger than its first term another may be. */
+fn keep( what: u32, id: vec3u, terms: ptr<function, array<vec4f, 9>>, most: vec4f, free: f32 ) {
 
-	var out = vec4f( 0 );
-	for ( var j = 0u; j < 9; j ++ ) {
+	let own = keptProbe( part.level, id );
+	let first = own == vec3u( 0 );
+	let edge = first | ( own == PROBES - 1 );
+	let whole = max( ( *terms )[ 0 ], vec4f( 0 ) );
+	let over = free / max( whole * most, vec4f( 1e-12 ) );
+	for ( var c = 0u; c < 8; c ++ ) {
 
-		let i = k * 9 + j;
-		out += ( *sums )[ j ] * fit[ i / 4 ][ i % 4 ];
+		let turned = ( vec3u( c, c >> 1, c >> 2 ) & vec3u( 1 ) ) == vec3u( 1 );
+		if ( any( turned & ! edge ) ) { continue; }
+		let at = probeTexel( part.level, what, 0, id );
+		let there = select( at, select( at - PROBES, at + PROBES, first ), turned );
+		textureStore( probes, there, whole * free );
+		for ( var k = 1u; k < 9; k ++ ) { textureStore( leans, there + ROOM * vec3u( 0, 0, k - 1 ), ( *terms )[ k ] * over ); }
 
 	}
-	return out;
 
 }
 
-/** Keeps a probe's term, once more on the far side of its room where it is one of the store's edge (levels.wgsl). */
-fn keep( what: u32, term: u32, id: vec3u, v: vec4f ) {
+/** The same of light that comes from the upper half of the sphere alone, or, turned round, from the lower: `sums` are over its directions. */
+fn keepHalf( what: u32, id: vec3u, sums: ptr<function, array<vec4f, 9>>, free: f32 ) {
 
-	let own = keptProbe( part.level, id );
-	let at = probeTexel( part.level, what, term, id );
-	textureStore( probes, at, v );
-	let first = own == vec3u( 0 );
-	let edge = first | ( own == PROBES - 1 );
-	if ( ! any( edge ) ) { return; }
-	let far = select( at - PROBES, at + PROBES, first );
-	for ( var c = 1u; c < 8; c ++ ) {
-
-		let over = ( vec3u( c, c >> 1, c >> 2 ) & vec3u( 1 ) ) == vec3u( 1 );
-		if ( all( edge | ! over ) ) { textureStore( probes, select( at, far, over ), v ); }
-
-	}
+	onHalf( sums );
+	for ( var k = 0u; k < 9; k ++ ) { ( *sums )[ k ] *= HALVES[ k ]; }
+	keep( what, id, sums, vec4f( 1 ), free );
 
 }
 
@@ -85,18 +84,25 @@ fn keep( what: u32, term: u32, id: vec3u, v: vec4f ) {
 	let sun = textureLoad( sunMist, mistAt( part.level, id ), 0 ).x;
 	let free = select( 0.0, 1.0, ! buried && blind < 0.25 * f32( many ) );
 	var sky: array<vec4f, 9>;        // as the high things leave it; w: how much of it is seen
-	for ( var k = 0u; k < 9; k ++ ) { sky[ k ] = skyPast[ index + k ]; }
 	for ( var k = 0u; k < 9; k ++ ) {
 
-		let seen = fitted( &sky, k );
-		let left = vec4f( sky[ k ].rgb, seen.w ) - vec4f( lost[ k ].rgb, fitted( &lost, k ).w );
-		keep( SKY, k, id, vec4f( seen.rgb + fitted( &before, k ).rgb, 1 ) * free );
-		keep( LOW, k, id, fitted( &lows, k ) * free );
-		keep( HIGH_, k, id, fitted( &highs, k ) * free );
-		keep( BELOW, k, id, fitted( &below, k ) * free );
-		keep( WHOLE, k, id, vec4f( whole[ k ].rgb, sun ) * free );
-		keep( ALL, k, id, vec4f( whole[ k ].rgb + left.rgb, left.w ) * free );
+		sky[ k ] = skyPast[ index + k ];
+		let left = sky[ k ] - lost[ k ];
+		before[ k ] += vec4f( sky[ k ].rgb, 0 );
+		sky[ k ] = left;
+		whole[ k ].w = select( 0, sun, k == 0 );
 
 	}
+	before[ 0 ].w = 0.282095 / HALF;     // ( 1, when it is kept)
+	keepHalf( SKY, id, &before, free );
+	keepHalf( LOW, id, &lows, free );
+	keepHalf( HIGH_, id, &highs, free );
+	keepHalf( BELOW, id, &below, free );
+	keep( WHOLE, id, &whole, vec4f( PART ), free );
+	// (how much of the sky is seen is told by the terms of the upper half)
+	var seen = sky;
+	onHalf( &seen );
+	for ( var k = 0u; k < 9; k ++ ) { whole[ k ] = vec4f( whole[ k ].rgb + sky[ k ].rgb, seen[ k ].w * HALVES[ k ] ); }
+	keep( ALL, id, &whole, vec4f( vec3f( PART ), 1 ), free );
 
 }

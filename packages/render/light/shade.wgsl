@@ -48,14 +48,14 @@ struct Fields {
 	at: vec3f,                   // where the probes stand that tell it
 }
 
-/** The probes at a place, blended into the next level near the edge of one. `terms`: what each of the nine terms does for the front, for the back and for the
- * reflection; `up`, `down`: those of the reflection, above and below; `own`: those of the pixel's eight directions. `off`: the way out, for a place on a face; `walled`: that face is a wall of the ground's. */
-fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, front: ptr<function, array<f32, 9>>, back: ptr<function, array<f32, 9>>, up: ptr<function, array<f32, 9>>, down: ptr<function, array<f32, 9>>, own: ptr<function, array<vec4f, 18>> ) -> Fields {
+/** The probes at a place, blended into the next level near the edge of one. `does`: what each of nine terms of the upper half of the sphere (volume.wgsl `onHalf`) does for the front, for the back and for the
+ * reflection, above and below; `own`: what each does for the pixel's eight directions, four and four. `off`: the way out, for a place on a face; `walled`: that face is a wall of the ground's. */
+fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, does: ptr<function, array<vec4f, 9>>, own: ptr<function, array<array<vec4f, 9>, 2>> ) -> Fields {
 
 	var out: Fields;
 	let first = min( levelOf( p ), LEVELS - 1 );
 	let near = select( clamp( inside( first, p ) / 8, 0, 1 ), 1, first == LEVELS - 1 );
-	let size = vec3f( textureDimensions( probes ) );
+	let size = vec3f( textureDimensions( leans ) );
 	for ( var i = 0u; i < 2; i ++ ) {
 
 		let share = select( near, 1 - near, i == 1 );
@@ -68,30 +68,48 @@ fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, front: ptr<function
 		// (not from under the ground: the probes there know nothing)
 		at.y = max( at.y, floorAt( at ) + cell );
 		out.at += standing( level, at ) * share;
-		let w = share / max( freeAt( level, at ), 0.02 );
+		let over = 1 / max( freeAt( level, at ), 0.02 );
+		let w = share * over;
 		if ( mist.thick > 0 ) { out.mist += vec4f( firstAt( level, ALL, at ).rgb * 0.282095, firstAt( level, WHOLE, at ).w ) * w; }
 		let q = among( level, at );
+		let highs = firstAt( level, HIGH_, at ) * w;
+		let sky = firstAt( level, SKY, at ).rgb * w;
+		let lows = select( firstAt( level, LOW, at ) * w, vec4f( 0 ), tree );
+		let below = firstAt( level, BELOW, at ) * w;
 		for ( var k = 0u; k < 9; k ++ ) {
 
-			let high = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( HIGH_, level, k ) ) ) / size, 0 ) * w;
-			let past = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( SKY, level, k ) ) ) / size, 0 ).rgb * w + high.rgb;
-			var things = high;
-			if ( ! tree ) { things = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( LOW, level, k ) ) ) / size, 0 ) * w; }
-			let under = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( BELOW, level, k ) ) ) / size, 0 ) * w;
-			out.past[ 0 ] += past * ( *front )[ k ];
-			out.past[ 1 ] += past * ( *back )[ k ];
-			out.past[ 2 ] += past * ( *up )[ k ];
-			out.things[ 0 ] += things * ( *front )[ k ];
-			out.things[ 1 ] += things * ( *back )[ k ];
-			out.things[ 2 ] += things * ( *up )[ k ];
-			out.under[ 0 ] += under * ( *back )[ k ];
-			out.under[ 1 ] += under * ( *front )[ k ];
-			out.under[ 2 ] += under * ( *down )[ k ];
+			// (all but the first are kept as parts of it: probes.wgsl)
+			var high = highs;
+			var past = sky;
+			var things = lows;
+			var under = below;
+			if ( k > 0 ) {
+
+				high *= textureSampleLevel( leans, blend, ( q + vec3f( ROOM * vec3u( HIGH_, level, k - 1 ) ) ) / size, 0 ) * over;
+				past *= textureSampleLevel( leans, blend, ( q + vec3f( ROOM * vec3u( SKY, level, k - 1 ) ) ) / size, 0 ).rgb * over;
+				if ( ! tree ) { things *= textureSampleLevel( leans, blend, ( q + vec3f( ROOM * vec3u( LOW, level, k - 1 ) ) ) / size, 0 ) * over; }
+				under *= textureSampleLevel( leans, blend, ( q + vec3f( ROOM * vec3u( BELOW, level, k - 1 ) ) ) / size, 0 ) * over;
+
+			}
+			past += high.rgb;
+			if ( tree ) { things = high; }
+			let much = ( *does )[ k ];
+			out.past[ 0 ] += past * much.x;
+			out.past[ 1 ] += past * much.y;
+			out.past[ 2 ] += past * much.z;
+			out.things[ 0 ] += things * much.x;
+			out.things[ 1 ] += things * much.y;
+			out.things[ 2 ] += things * much.z;
+			out.under[ 0 ] += under * much.y;
+			out.under[ 1 ] += under * much.x;
+			out.under[ 2 ] += under * much.w;
 			let bright = brightness( past );
-			out.each[ 0 ] += bright * ( *own )[ 2 * k ];
-			out.each[ 1 ] += bright * ( *own )[ 2 * k + 1 ];
-			out.hidden[ 0 ] += things.w * ( *own )[ 2 * k ];
-			out.hidden[ 1 ] += things.w * ( *own )[ 2 * k + 1 ];
+			for ( var h = 0u; h < 2; h ++ ) {
+
+				out.each[ h ] += bright * ( *own )[ h ][ k ];
+				out.hidden[ h ] += things.w * ( *own )[ h ][ k ];
+
+			}
 
 		}
 
@@ -179,8 +197,8 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 	var out: Round;
 
 	// what each term does for the front, the back, the reflection and each direction
-	var front = fromAbove( n );
-	var back = fromAbove( - n );
+	let front = fromAbove( n );
+	let back = fromAbove( - n );
 	let above = normalize( vec3f( d.x, max( d.y, 0.05 ), d.z ) );
 	let below = normalize( vec3f( - d.x, max( - d.y, 0.05 ), - d.z ) );
 	var up = termsOf( above );
@@ -196,21 +214,14 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 		z[ j >> 2 ][ j & 3 ] = toward.z;
 
 	}
-	var own: array<vec4f, 18>;
+	var own: array<array<vec4f, 9>, 2>;
 	for ( var h = 0u; h < 2; h ++ ) {
 
 		let a = x[ h ];
 		let b = y[ h ];
 		let c = z[ h ];
-		own[ h ] = vec4f( 0.282095 );
-		own[ 2 + h ] = 0.488603 * b;
-		own[ 4 + h ] = 0.488603 * c;
-		own[ 6 + h ] = 0.488603 * a;
-		own[ 8 + h ] = 1.092548 * a * b;
-		own[ 10 + h ] = 1.092548 * b * c;
-		own[ 12 + h ] = 0.315392 * ( 3 * c * c - 1 );
-		own[ 14 + h ] = 1.092548 * a * c;
-		own[ 16 + h ] = 0.546274 * ( a * a - b * b );
+		own[ h ] = array<vec4f, 9>( vec4f( 0.282095 ), 0.488603 * b, 0.488603 * c, 0.488603 * a, 1.092548 * a * b, 1.092548 * b * c, 0.315392 * ( 3 * c * c - 1 ), 1.092548 * a * c, 0.546274 * ( a * a - b * b ) );
+		onHalf( &own[ h ] );
 
 	}
 	if ( ! keen ) {
@@ -224,8 +235,11 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 		}
 
 	}
+	var does: array<vec4f, 9>;
+	for ( var k = 0u; k < 9; k ++ ) { does[ k ] = vec4f( front[ k ], back[ k ], up[ k ], down[ k ] ); }
+	onHalf( &does );
 	let tells = toldAt( p, t.rest.faces, t.kind );
-	var fields = fieldsAt( p, select( t.rest.faces, vec3f( 0 ), ( t.kind & LEAF ) > 0 ), tells < 0.5, tree, &front, &back, &up, &down, &own );
+	var fields = fieldsAt( p, select( t.rest.faces, vec3f( 0 ), ( t.kind & LEAF ) > 0 ), tells < 0.5, tree, &does, &own );
 
 	// how much of the reflection goes up; a very narrow one goes one way or the other
 	let rises = select( smoothstep( - 0.5, 0.5, d.y ), 0, keen );
@@ -288,7 +302,7 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 	} else { out.open = Lit( max( fields.past[ 0 ], vec3f( 0 ) ), max( fields.past[ 1 ], vec3f( 0 ) ), max( fields.past[ 2 ], vec3f( 0 ) ) * ( shine.sent * rises ) ); }
 
 	// what the pixel's own directions find of it. A direction counts by how much its light does for what the eye gets
-	let does = vec3f( brightness( t.front ) * ( 1 - shine.taken ) / PI, brightness( t.through ) / PI, brightness( t.waxy ) );
+	let worth = vec3f( brightness( t.front ) * ( 1 - shine.taken ) / PI, brightness( t.through ) / PI, brightness( t.waxy ) );
 	for ( var j = 0u; j < 8; j ++ ) {
 
 		let i = askedBy( share, j );
@@ -298,9 +312,9 @@ fn around( pixel: vec2u, t: Thing, d: vec3f, keen: bool ) -> Round {
 		let open = select( f32( v ) / 14, 1 - clamp( fields.hidden[ j >> 2 ][ j & 3 ], 0, 1 ), v == 15 );
 		let light = select( max( fields.each[ j >> 2 ][ j & 3 ], 0 ) * ( 2 * PI / f32( skies.directions ) ), brightness( wides[ i ].light.rgb ) * leftAfter( wayFrom( p, toward ) ), tree );
 		let c = dot( n, toward );
-		var much = does.x * max( c, 0 ) + does.y * max( - c, 0 );
-		if ( keen ) { much += does.z * glimpseShare( dot( d, toward ), shine ); }
-		else if ( shine.sent > 0 ) { much += does.z * glossToward( shine, toward, max( shine.alpha, NARROWEST ) ) * shine.more; }
+		var much = worth.x * max( c, 0 ) + worth.y * max( - c, 0 );
+		if ( keen ) { much += worth.z * glimpseShare( dot( d, toward ), shine ); }
+		else if ( shine.sent > 0 ) { much += worth.z * glossToward( shine, toward, max( shine.alpha, NARROWEST ) ) * shine.more; }
 		out.all += much * light;
 		out.found += much * light * open;
 

@@ -11,7 +11,8 @@
 	// (from outside of what is solid: the probes within it know nothing)
 	let at = p.place + p.faces * select( box.cell, 0, ( m.kind & LEAF ) > 0 );
 	let level = levelFrom( box.level, at );
-	let whole = fieldAt( level, select( ALL, WHOLE, skyMapped( p.place ) ), at );
+	let free = max( freeAt( level, at ), 0.02 );
+	let whole = fieldAt( level, select( ALL, WHOLE, skyMapped( p.place ) ), at, free );
 	let terms = termsOf( p.faces );
 	var even = vec3f( 0 );     // the part a card gets whichever side it turns
 	var odd = vec3f( 0 );
@@ -21,7 +22,6 @@
 		if ( k > 0 && k < 4 ) { odd += c; } else { even += c; }
 
 	}
-	let free = max( freeAt( level, at ), 0.02 );
 	send( p, m, max( even + odd, vec3f( 0 ) ) / free, max( even - odd, vec3f( 0 ) ) / free );
 
 }

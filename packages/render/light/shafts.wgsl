@@ -37,14 +37,18 @@ const LOOKS_IN = 4u;
 	for ( var i = 0u; i < skies.directions; i ++ ) {
 
 		let toward = wides[ i ].toward.xyz;
-		let its = termsOf( toward );
+		// (how much of the sky is seen is told by the terms of its half: volume.wgsl)
+		let ways = termsOf( toward );
+		var its: array<vec4f, 9>;
+		for ( var k = 0u; k < 9; k ++ ) { its[ k ] = vec4f( ways[ k ] ); }
+		onHalf( &its );
 		let c = dot( d, toward );
 		let known = ( bend[ 0 ] + 3 * bend[ 1 ] * c + bend[ 2 ] * ( 7.5 * c * c - 2.5 ) ) / ( 4 * PI );
 		for ( var e = 0u; e < KNOTS; e ++ ) {
 
 			let way = wayFrom( knots[ e ], toward );
 			let turned = wides[ i ].light.rgb * ( turnedAfter( c, way ) - leftAfter( way ) * known );
-			for ( var k = 0u; k < 9; k ++ ) { missed[ e ][ k ] += turned * its[ k ]; }
+			for ( var k = 0u; k < 9; k ++ ) { missed[ e ][ k ] += turned * its[ k ].x; }
 
 		}
 
@@ -60,7 +64,7 @@ const LOOKS_IN = 4u;
 			let p = eye.at.xyz + d * ( span.x + ( t0 + t1 ) / 2 );
 			let level = min( levelOf( p ), LEVELS - 1 );
 			let free = max( freeAt( level, p ), 0.02 );
-			let round = fieldAt( level, ALL, p );
+			let round = fieldAt( level, ALL, p, free );
 			let at = ( f32( z ) + 0.5 ) / f32( size.z ) * f32( KNOTS - 1 );
 			let a = min( u32( at ), KNOTS - 2 );
 			var even = vec3f( 0 );

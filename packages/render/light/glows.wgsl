@@ -151,7 +151,7 @@ fn lampOpen( i: u32, p: vec3f, by: vec3f, g: vec4f, amid: bool, spot: vec2f, sha
 			let foot = q.y - fract( cell.y ) * size;
 			let within = ( far - t < 1 && foot < min( floorAt( q ) + 0.035, own.at.y ) + HAND ) || ( far - t < 1.5 * size && foot < own.at.y );
 			let near = select( far - t < own.reach, within, own.reach < 0 );
-			stopped += length( d * textureLoad( stops, place, 0 ).xyz ) + length( d * low.xyz ) * ( 1 - select( 0, select( low.w, 1, own.reach < 0 ), near ) );
+			stopped += length( d * depthTold( textureLoad( stops, place, 0 ).xyz ) ) + length( d * depthTold( low.xyz ) ) * ( 1 - select( 0, select( low.w, 1, own.reach < 0 ), near ) );
 
 		}
 		if ( stopped > 6 || q.y < floorAt( q ) - 0.02 ) { return 0; }

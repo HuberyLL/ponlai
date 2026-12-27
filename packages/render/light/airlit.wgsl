@@ -10,11 +10,12 @@
 fn airlight( p: vec3f, d: vec3f, ahead: f32, turn: u32 ) -> vec3f {
 
 	let level = min( levelOf( p ), LEVELS - 1 );
-	let field = fieldAt( level, ALL, p );
+	let free = max( freeAt( level, p ), 0.02 );
+	let field = fieldAt( level, ALL, p, free );
 	let terms = termsOf( d );
 	var even = vec3f( 0 );
 	for ( var k = 0u; k < 9; k ++ ) { even += field[ k ].rgb * ( terms[ k ] * select( select( ahead * ahead, ahead, k < 4 ), 1, k == 0 ) ); }
-	return max( even / max( freeAt( level, p ), 0.02 ), vec3f( 0 ) ) + mist.light * ( beamReaching( p, turn ) * turnedBy( dot( d, mist.toward ), ahead ) );
+	return max( even / free, vec3f( 0 ) ) + mist.light * ( beamReaching( p, turn ) * turnedBy( dot( d, mist.toward ), ahead ) );
 
 }
 

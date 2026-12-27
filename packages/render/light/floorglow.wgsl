@@ -16,11 +16,12 @@
 	p.y = floorAt( p );
 	let n = floorNormal( p, here.cell );
 	let level = levelFrom( here.level, p + n * here.cell );
-	let whole = fieldAt( level, select( ALL, WHOLE, skyMapped( p ) ), p + n * here.cell );
+	let free = max( freeAt( level, p + n * here.cell ), 0.02 );
+	let whole = fieldAt( level, select( ALL, WHOLE, skyMapped( p ) ), p + n * here.cell, free );
 	let terms = termsOf( n );
 	var falling = vec3f( 0 );
 	for ( var k = 0u; k < 9; k ++ ) { falling += whole[ k ].rgb * ( terms[ k ] * CARD[ k ] ); }
-	falling = max( falling / max( freeAt( level, p + n * here.cell ), 0.02 ), vec3f( 0 ) );
+	falling = max( falling / free, vec3f( 0 ) );
 	textureStore( floorGlow, kept, here.level, textureLoad( straight, kept, here.level, 0 ) + textureLoad( straight, kept, here.level + LEVELS, 0 ) + textureLoad( straight, kept, here.level + 2 * LEVELS, 0 ) + vec4f( soilUnder( here, id.xy ) * falling / PI, 0 ) );
 
 }

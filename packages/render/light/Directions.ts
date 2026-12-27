@@ -60,36 +60,3 @@ export function skyDirections( count: number ): Vec[] {
 	} );
 
 }
-
-/** The nine spherical harmonics of the second order (volume.wgsl `termsOf`). */
-export const termsOf = ( [ x, y, z ]: Vec ): number[] => [ 0.282095, 0.488603 * y, 0.488603 * z, 0.488603 * x, 1.092548 * x * y, 1.092548 * y * z, 0.315392 * ( 3 * z * z - 1 ), 1.092548 * x * z, 0.546274 * ( x * x - y * y ) ];
-
-/** What turns sums of light times each term over the upper half of the sphere into the terms that
- * draw that half best: the inverse of how much the terms have in common there, 9 by 9. */
-export function halfFit(): Float32Array {
-
-	const N = 9, all = skyDirections( 4096 ), rows = Array.from( { length: N }, ( _, i ) => Array.from( { length: 2 * N }, ( _, j ) => + ( j === i + N ) ) );
-	for ( const d of all ) {
-
-		const t = termsOf( d );
-		for ( let i = 0; i < N; i ++ ) for ( let j = 0; j < N; j ++ ) rows[ i ][ j ] += t[ i ] * t[ j ] * 2 * Math.PI / all.length;
-
-	}
-	for ( let i = 0; i < N; i ++ ) {
-
-		let best = i;
-		for ( let k = i + 1; k < N; k ++ ) if ( Math.abs( rows[ k ][ i ] ) > Math.abs( rows[ best ][ i ] ) ) best = k;
-		[ rows[ i ], rows[ best ] ] = [ rows[ best ], rows[ i ] ];
-		const lead = rows[ i ][ i ];
-		rows[ i ] = rows[ i ].map( ( v ) => v / lead );
-		for ( let k = 0; k < N; k ++ ) if ( k !== i ) {
-
-			const f = rows[ k ][ i ];
-			rows[ k ] = rows[ k ].map( ( v, j ) => v - f * rows[ i ][ j ] );
-
-		}
-
-	}
-	return Float32Array.from( rows.flatMap( ( r ) => r.slice( N ) ) );
-
-}

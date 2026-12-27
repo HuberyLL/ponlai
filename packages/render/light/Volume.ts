@@ -8,7 +8,7 @@
 // and its probes look round anew. So a picture that follows the last one does as few parts as it has time for: the
 // others stay as they are, and nothing tells where one ends.
 import { TEXTURE, type Bindings, type ComputeStep, type GpuBuffer, type GpuTexture, type Kit } from '../detail/Gpu.ts';
-import { DISC, halfFit, type Vec } from './Directions.ts';
+import { DISC, type Vec } from './Directions.ts';
 import type { Floor } from './Floor.ts';
 import { STILL, type Casters, type Maps, type Plane, type Sway } from './Maps.ts';
 import type { Beam, Beams } from './Sunlight.ts';
@@ -49,14 +49,14 @@ const PROBES: Vec = [ 64, 32, 64 ];
 const CELL = 0.1;
 /** How many cells of a level lie before its middle, by how many at a time it follows the camera, and how far from its ends it is asked, so that the edge where it is goes with the camera and not by steps. */
 const UNDER: Vec = [ 64, 16, 64 ], STEP: Vec = [ 8, 4, 8 ], SPARE: Vec = [ 10, 5, 10 ];
-const LEVELS = 9, FLOORS = 12, PARTS = 6, TERMS = 9, SET = 8, FIT = halfFit();
+const LEVELS = 9, FLOORS = 12, PARTS = 6, TERMS = 9, SET = 8;
 /** All the levels, the finest first. */
 export const ALL: readonly number[] = Array.from( { length: LEVELS }, ( _, level ) => level );
 /** A level's parts, which go on one at a time: so many cells each way, and so many parts. */
 const PART: Vec = [ 64, 64, 16 ];
 export const PARTS_OF_A_LEVEL = CELLS.reduce( ( n, c, a ) => n * c / PART[ a ], 1 );
 /** Numbers to a cell: what is counted of it at a time (splat, skin, send), and its light and its faces packed (volume.wgsl). */
-const SENT = 27, COVERS = 19, FACES = 9, LIGHT_WORDS = 7, FACE_WORDS = 3;
+const SENT = 27, COVERS = 19, FACES = 9, LIGHT_WORDS = 4, FACE_WORDS = 2;
 /** The most of its cells that light goes on in at a time: a part, or a slab that has just come in (`STEP`). */
 const AT_ONCE = Math.max( PART[ 0 ] * PART[ 1 ] * PART[ 2 ], ...STEP.map( ( s, a ) => s * CELLS.reduce( ( n, c, b ) => b === a ? n : n * c, 1 ) ) );
 /** And the most fine cells that what stands there is counted in at a time. */
@@ -117,8 +117,10 @@ export interface Lit {
 
 export class Volume {
 
-	readonly probes: GpuTexture;
-	readonly levels: GpuBuffer;
+	/** the first of the terms a probe holds of each part, and the others, told as parts of it (probes.wgsl) */
+	private readonly probes: GpuTexture;
+	private readonly leans: GpuTexture;
+	private readonly levels: GpuBuffer;
 	/** the bindings a shader reads the probes with (probes.wgsl) */
 	readonly bindings: Bindings;
 	/** and those it walks through the cells with (walk.wgsl) */
@@ -148,10 +150,9 @@ export class Volume {
 	private readonly white: GpuTexture;
 	private readonly soil: Bindings;
 	private readonly steps: Record<'splat' | 'settle' | 'skin' | 'skinned' | 'bounced' | 'glow' | 'floorglow' | 'floorfar' | 'march' | 'skyopen' | 'skypast' | 'skytaken' | 'fog', ComputeStep>;
-	private readonly fit: GpuBuffer;
 	private readonly mist: GpuBuffer;
 	private readonly sunMist: GpuTexture;
-	private readonly mistGlow: GpuTexture;
+	private readonly mistGlow: GpuBuffer;
 	private misty = false;
 	private readonly taps;
 
@@ -159,8 +160,10 @@ export class Volume {
 
 		const cells = CELLS[ 0 ] * CELLS[ 1 ] * CELLS[ 2 ], count = PROBES[ 0 ] * PROBES[ 1 ] * PROBES[ 2 ], usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
 		const flat = ( label: string, layers: number ) => kit.texture( label, 'rgba16float', [ CELLS[ 0 ], CELLS[ 2 ], layers ], usage | TEXTURE.COPY_DST );
-		this.stops = kit.texture( 'cells, what they stop', 'rgba16float', [ CELLS[ 0 ] * 2, CELLS[ 1 ], CELLS[ 2 ] * LEVELS ], usage, '3d' );
-		this.probes = kit.texture( 'probes', 'rgba16float', [ ( PROBES[ 0 ] + 2 ) * PARTS, ( PROBES[ 1 ] + 2 ) * LEVELS, ( PROBES[ 2 ] + 2 ) * TERMS ], usage, '3d' );
+		this.stops = kit.texture( 'cells, what they stop', 'rgba8unorm', [ CELLS[ 0 ] * 2, CELLS[ 1 ], CELLS[ 2 ] * LEVELS ], usage, '3d' );
+		const terms = ( label: string, format: string, many: number ) => kit.texture( label, format, [ ( PROBES[ 0 ] + 2 ) * PARTS, ( PROBES[ 1 ] + 2 ) * LEVELS, ( PROBES[ 2 ] + 2 ) * many ], usage, '3d' );
+		this.probes = terms( 'probes', 'rgba16float', 1 );
+		this.leans = terms( 'probes, their other terms', 'rgba8snorm', TERMS - 1 );
 		this.levels = kit.uniform( 'volume', new Float32Array( LEVELS * 16 + 4 ) );
 		this.faces = kit.buffer( 'cells, the way they face', cells * LEVELS * FACE_WORDS * 4 );
 		this.scratch = kit.buffer( 'cells being counted', Math.max( COUNTED * COVERS, AT_ONCE * SENT ) * 4 );
@@ -173,12 +176,11 @@ export class Volume {
 		this.white = kit.texture( 'one colour of the ground', 'rgba8unorm', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
 		kit.device.queue.writeTexture( { texture: this.white }, new Uint8Array( [ 255, 255, 255, 255 ] ), { bytesPerRow: 4 }, [ 1, 1 ] );
 		this.soil = { soilMap: 'half' in stuff.soil ? stuff.soil.map : this.white, soilBlend: kit.sampler( 'soil blend', true ) };
-		this.fit = kit.uniform( 'half fit', new Float32Array( 84 ).map( ( _, i, all ) => i < 81 ? FIT[ i ] : all[ i ] ) );
 		this.taps = kit.sampler( 'probe taps', false );
 		this.mist = kit.uniform( 'mist', new Float32Array( 12 ) );
 		this.sunMist = kit.texture( 'the sun the mist sees', 'r32float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * LEVELS ], usage, '3d' );
-		this.mistGlow = kit.texture( 'the light of the mist', 'rgba16float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * LEVELS ], usage, '3d' );
-		this.bindings = { volume: this.levels, mist: this.mist, probes: this.probes, blend: kit.sampler( 'probes blend', true, 'repeat', 'repeat' ) };
+		this.mistGlow = kit.buffer( 'the light of the mist', count * LEVELS * 8 );
+		this.bindings = { volume: this.levels, mist: this.mist, probes: this.probes, leans: this.leans, blend: kit.sampler( 'probes blend', true, 'repeat', 'repeat' ) };
 		this.cells = { ...this.floor.bindings, stops: this.stops, faces: this.faces, glow: this.glow, floorGlow: this.floorGlow, mistGlow: this.mistGlow };
 		const step = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
 		this.steps = {
@@ -478,14 +480,14 @@ export class Volume {
 		}
 		run( 'the sky probes see', steps.skypast, { volume, mist: this.mist, pieces: this.pieces!, skyOpen: this.skyOpen, skyPast: this.skyPast }, groups( 8 ) );
 		if ( this.misty ) run( 'the light of the mist', steps.fog, { volume, probes: this.probes, sunMist: this.sunMist, mistGlow: this.mistGlow }, groups( 8 ) );
-		run( 'march', steps.march, { ...this.cells, volume, mist: this.mist, rays: this.rays!, skyPast: this.skyPast, probes: this.probes, sunMist: this.sunMist, fit: this.fit }, groups( 8 ) );
+		run( 'march', steps.march, { ...this.cells, volume, mist: this.mist, rays: this.rays!, skyPast: this.skyPast, probes: this.probes, leans: this.leans, sunMist: this.sunMist }, groups( 8 ) );
 		part.destroy();
 
 	}
 
 	destroy(): void {
 
-		for ( const one of [ this.probes, this.levels, this.stops, this.faces, this.scratch, this.glow, this.skyOpen, this.skyPast, this.fit, this.mist, this.sunMist, this.mistGlow, this.floorStraight, this.floorGlow, this.white, this.pieces, this.rays ] ) one?.destroy();
+		for ( const one of [ this.probes, this.leans, this.levels, this.stops, this.faces, this.scratch, this.glow, this.skyOpen, this.skyPast, this.mist, this.sunMist, this.mistGlow, this.floorStraight, this.floorGlow, this.white, this.pieces, this.rays ] ) one?.destroy();
 
 	}
 

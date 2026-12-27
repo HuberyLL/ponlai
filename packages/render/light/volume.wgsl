@@ -13,13 +13,14 @@ const OPEN = 32u;      // numbers in which a probe keeps what it sees of the sky
 const FLOORS = 12u;    // the ground's light: a layer for each level, then the widest again, blended over ever wider squares
 // What a probe holds, nine terms of each. The first four are fitted to half the sphere alone: there is
 // no sky under the horizon, and nine terms that must also draw that step lose a fifth of what a wall
-// receives. They hold only for directions that go up; for BELOW, turn the direction round.
+// receives. They hold only for directions that go up; for BELOW, turn the direction round. Their terms are
+// others than those of the whole sphere: `onHalf` turns the one into the other.
 const SKY = 0u;       // the sky as the high things leave it, and the mist before it; w of the first term: whether the probe stands free
 const LOW = 1u;       // the light low things send; w: how much of the view they take
 const HIGH_ = 2u;     // the light high things send; w: how much of the view they take
 const BELOW = 3u;     // the light from below; w: how much of the ground is hidden
 const WHOLE = 4u;     // the light all things send from everywhere, without the sky; w of the first term: how much of the sun is seen there
-const ALL = 5u;       // and with it, for the mist; w: what part of the sky is seen, fitted to the upper half alone
+const ALL = 5u;       // and with it, for the mist; w: what part of the sky is seen, in the terms of the upper half alone
 
 /** Where the levels stand (levels.wgsl), each a window that glides over a grid fixed in the world. */
 struct Volume {
@@ -67,62 +68,101 @@ fn termsOf( d: vec3f ) -> array<f32, 9> {
 
 }
 
+/** What the nine terms of a direction, or sums of them over directions that go up, are in nine others that have nothing in common over
+ * the upper half of the sphere: Legendre's polynomials of the height from 0 to 1, and so on round it. (No sum of all nine draws other
+ * things than one of these does: they only are told apart better, so that each can be kept by itself in few bits.) */
+fn onHalf( t: ptr<function, array<vec4f, 9>> ) {
+
+	let one = ( *t )[ 0 ] / 0.282095;
+	let y = ( *t )[ 1 ] / 0.488603;
+	let z = ( *t )[ 2 ] / 0.488603;
+	let x = ( *t )[ 3 ] / 0.488603;
+	let xy = ( *t )[ 4 ] / 1.092548;
+	let yz = ( *t )[ 5 ] / 1.092548;
+	let zz = ( *t )[ 6 ] / 0.315392;     // 3 z z - 1
+	let xz = ( *t )[ 7 ] / 1.092548;
+	let aside = ( *t )[ 8 ] / 0.546274;  // x x - y y
+	let yy = ( 2 * one - zz - 3 * aside ) / 6;
+	*t = array<vec4f, 9>( HALF * one, HALF * 3 * ( 2 * y - one ), HALF * 3 * z, HALF * 3 * x, HALF * 18.949 * ( xy - 0.375 * x ), HALF * 18.949 * ( yz - 0.375 * z ), HALF * 5 * ( 6 * ( yy - y ) + one ), HALF * 7.5 * xz, HALF * 1.875 * ( aside - zz ) );
+
+}
+const HALF = 0.398942;
+/** A sum over directions of light times those is a term of that light by so much: then none is larger than the first. */
+const HALVES = array<f32, 9>( 1, 0.333333, 0.333333, 0.333333, 0.140728, 0.140728, 0.2, 0.266667, 0.266667 );
+
 /** What a card that faces a direction gathers of each term. */
 const CARD = array<f32, 9>( 3.141593, 2.094395, 2.094395, 2.094395, 0.785398, 0.785398, 0.785398, 0.785398, 0.785398 );
 
-// A cell's nine terms in few words: the first in full, the others as parts of it. No part is larger
-// than the square root of 5, which is what a single direction has.
+/** No other term of light, or of surfaces, is larger than so many times the first: the most is what a single direction has. */
 const PART = 2.2361;
-const LIGHT_WORDS = 7u;    // three colours
-const FACE_WORDS = 3u;     // one number
+const LARGEST = array<f32, 9>( 1, 1.7321, 1.7321, 1.7321, 1.9365, 1.9365, 2.2361, 1.9365, 1.9365 );
+
 // While they are summed up: numbers to a cell, in whole parts this small.
 const SENT = 27u;
 const FINE_LIGHT = 16777216.0;
 
-fn packedLight( c: array<vec3f, 9> ) -> array<u32, 7> {
+// A cell's nine terms in few words: the first in full, the others as parts of it. What a cell sends has one colour on the
+// whole, and another on its other side at most: so the terms that change more than once round the sphere have the colour of the first.
+const LIGHT_WORDS = 4u;    // the first; nine parts of seven bits, a colour for each of three terms; five of six, how bright the others are
+const FACE_WORDS = 2u;     // one number for each term: the first in 16 bits, eight parts of six
+
+/** A part from - 1 to 1 in so few bits that `most` is the largest number, laid `at` a bit; and back. */
+fn bitsOf( v: f32, most: f32, at: u32 ) -> u32 { return ( u32( i32( round( clamp( v, - 1, 1 ) * most ) ) ) & ( u32( most ) * 2 + 1 ) ) << at; }
+fn sevenAt( word: u32, at: u32 ) -> f32 { return f32( extractBits( bitcast<i32>( word ), at, 7 ) ) / 63; }
+fn sixAt( word: u32, at: u32 ) -> f32 { return f32( extractBits( bitcast<i32>( word ), at, 6 ) ) / 31; }
+
+fn packedLight( c: array<vec3f, 9> ) -> array<u32, 4> {
 
 	let first = squeezed( c[ 0 ] );
-	let whole = 1 / max( opened( first ) * PART, vec3f( 1e-12 ) );
-	let a = c[ 1 ] * whole;
-	let b = c[ 2 ] * whole;
-	let d = c[ 3 ] * whole;
-	let e = c[ 4 ] * whole;
-	let f = c[ 5 ] * whole;
-	let g = c[ 6 ] * whole;
-	let h = c[ 7 ] * whole;
-	let i = c[ 8 ] * whole;
-	return array<u32, 7>( first, pack4x8snorm( vec4f( a, b.x ) ), pack4x8snorm( vec4f( b.yz, d.xy ) ), pack4x8snorm( vec4f( d.z, e ) ), pack4x8snorm( vec4f( f, g.x ) ), pack4x8snorm( vec4f( g.yz, h.xy ) ), pack4x8snorm( vec4f( h.z, i ) ) );
+	let own = opened( first );
+	let whole = 1 / max( own * LARGEST[ 1 ], vec3f( 1e-12 ) );
+	let y = c[ 1 ] * whole;
+	let z = c[ 2 ] * whole;
+	let x = c[ 3 ] * whole;
+	var more: array<f32, 5>;
+	for ( var k = 0u; k < 5; k ++ ) { more[ k ] = brightness( c[ 4 + k ] ) / max( brightness( own ) * LARGEST[ 4 + k ], 1e-12 ); }
+	let last = bitsOf( more[ 4 ], 31, 0 );
+	return array<u32, 4>( first,
+		bitsOf( y.r, 63, 0 ) | bitsOf( y.g, 63, 7 ) | bitsOf( y.b, 63, 14 ) | bitsOf( z.r, 63, 21 ) | ( ( last & 7 ) << 28 ),
+		bitsOf( z.g, 63, 0 ) | bitsOf( z.b, 63, 7 ) | bitsOf( x.r, 63, 14 ) | bitsOf( x.g, 63, 21 ) | ( ( last >> 3 ) << 28 ),
+		bitsOf( x.b, 63, 0 ) | bitsOf( more[ 0 ], 31, 7 ) | bitsOf( more[ 1 ], 31, 13 ) | bitsOf( more[ 2 ], 31, 19 ) | bitsOf( more[ 3 ], 31, 25 ) );
 
 }
 
-fn unpackedLight( w: array<u32, 7> ) -> array<vec3f, 9> {
+/** All of a cell's light, each term by so much. */
+fn lightIn( w: vec4u, show: ptr<function, array<f32, 9>> ) -> vec3f {
 
-	let first = opened( w[ 0 ] );
-	let whole = first * PART;
-	let a = unpack4x8snorm( w[ 1 ] );
-	let b = unpack4x8snorm( w[ 2 ] );
-	let c = unpack4x8snorm( w[ 3 ] );
-	let d = unpack4x8snorm( w[ 4 ] );
-	let e = unpack4x8snorm( w[ 5 ] );
-	let f = unpack4x8snorm( w[ 6 ] );
-	return array<vec3f, 9>( first, whole * a.xyz, whole * vec3f( a.w, b.xy ), whole * vec3f( b.zw, c.x ), whole * c.yzw, whole * d.xyz, whole * vec3f( d.w, e.xy ), whole * vec3f( e.zw, f.x ), whole * f.yzw );
+	let y = vec3f( sevenAt( w.y, 0 ), sevenAt( w.y, 7 ), sevenAt( w.y, 14 ) );
+	let z = vec3f( sevenAt( w.y, 21 ), sevenAt( w.z, 0 ), sevenAt( w.z, 7 ) );
+	let x = vec3f( sevenAt( w.z, 14 ), sevenAt( w.z, 21 ), sevenAt( w.w, 0 ) );
+	let last = ( ( w.y >> 28 ) & 7 ) | ( ( ( w.z >> 28 ) & 7 ) << 3 );
+	let more = sixAt( w.w, 7 ) * LARGEST[ 4 ] * ( *show )[ 4 ] + sixAt( w.w, 13 ) * LARGEST[ 5 ] * ( *show )[ 5 ] + sixAt( w.w, 19 ) * LARGEST[ 6 ] * ( *show )[ 6 ] + sixAt( w.w, 25 ) * LARGEST[ 7 ] * ( *show )[ 7 ] + sixAt( last, 0 ) * LARGEST[ 8 ] * ( *show )[ 8 ];
+	return opened( w.x ) * ( ( *show )[ 0 ] + more + LARGEST[ 1 ] * ( y * ( *show )[ 1 ] + z * ( *show )[ 2 ] + x * ( *show )[ 3 ] ) );
 
 }
 
 /** How much surface faces each way, in faces of the cell. */
-fn packedFaces( c: array<f32, 9> ) -> array<u32, 3> {
+fn packedFaces( c: array<f32, 9> ) -> array<u32, 2> {
 
 	let first = pack2x16float( vec2f( c[ 0 ], 0 ) );
-	let whole = 1 / max( unpack2x16float( first ).x * PART, 1e-12 );
-	return array<u32, 3>( first, pack4x8snorm( vec4f( c[ 1 ], c[ 2 ], c[ 3 ], c[ 4 ] ) * whole ), pack4x8snorm( vec4f( c[ 5 ], c[ 6 ], c[ 7 ], c[ 8 ] ) * whole ) );
+	let own = max( unpack2x16float( first ).x, 1e-12 );
+	var part: array<u32, 9>;
+	for ( var k = 1u; k < 9; k ++ ) { part[ k ] = bitsOf( c[ k ] / ( own * LARGEST[ k ] ), 31, 0 ); }
+	return array<u32, 2>( first | ( part[ 1 ] << 16 ) | ( part[ 2 ] << 22 ) | ( part[ 8 ] << 28 ), part[ 3 ] | ( part[ 4 ] << 6 ) | ( part[ 5 ] << 12 ) | ( part[ 6 ] << 18 ) | ( part[ 7 ] << 24 ) | ( ( part[ 8 ] >> 4 ) << 30 ) );
 
 }
 
-fn unpackedFaces( w: array<u32, 3> ) -> array<f32, 9> {
+/** Those of a cell: x, all of them; y, each term by so much. */
+fn facesIn( w: vec2u, show: ptr<function, array<f32, 9>> ) -> vec2f {
 
-	let first = unpack2x16float( w[ 0 ] ).x;
-	let a = unpack4x8snorm( w[ 1 ] ) * first * PART;
-	let b = unpack4x8snorm( w[ 2 ] ) * first * PART;
-	return array<f32, 9>( first, a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w );
+	let first = unpack2x16float( w.x ).x;
+	let last = ( w.x >> 28 ) | ( ( w.y >> 30 ) << 4 );
+	return vec2f( first, first * ( ( *show )[ 0 ] + sixAt( w.x, 16 ) * LARGEST[ 1 ] * ( *show )[ 1 ] + sixAt( w.x, 22 ) * LARGEST[ 2 ] * ( *show )[ 2 ] + sixAt( w.y, 0 ) * LARGEST[ 3 ] * ( *show )[ 3 ]
+		+ sixAt( w.y, 6 ) * LARGEST[ 4 ] * ( *show )[ 4 ] + sixAt( w.y, 12 ) * LARGEST[ 5 ] * ( *show )[ 5 ] + sixAt( w.y, 18 ) * LARGEST[ 6 ] * ( *show )[ 6 ] + sixAt( w.y, 24 ) * LARGEST[ 7 ] * ( *show )[ 7 ] + sixAt( last, 0 ) * LARGEST[ 8 ] * ( *show )[ 8 ] ) );
 
 }
+
+/** The optical depth of a cell in eight bits: finer the less it stops, since a ray passes many that stop little. */
+const DEEPEST = 6.503;     // ( - log 0.0015: settle.wgsl)
+fn depthKept( depth: vec3f ) -> vec3f { return sqrt( clamp( depth / DEEPEST, vec3f( 0 ), vec3f( 1 ) ) ); }
+fn depthTold( kept: vec3f ) -> vec3f { return kept * kept * DEEPEST; }
