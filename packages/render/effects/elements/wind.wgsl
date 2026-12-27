@@ -249,10 +249,22 @@
 		// (and what of a path is not gone yet lies all at its first place: a line comes in from there bit by bit)
 		if ( film.orbits == 0 ) {
 
-			let before = mix( 0.4, 2.4, more.y ) * f.size;
+			// (a main strand comes out of there where it is thickest: it needs longer, its outer lines the longest, and so it runs out into
+			// a point. That is farther than a bend is wide, so it is measured in steps round it)
+			let main = film.main_ > 0;
+			let before = select( mix( 0.4, 2.4, more.y ), mix( 1.5, 4, more.y ) * ( 1 + 1.5 * abs( across ) ), main ) * f.size;
+			let steps = select( 1u, 3u, main );
 			let run = film.ahead + along;
-			let here = spotOf( f, film.line_, film.begins, run, film.copy, film.stands ).at;
-			much *= smoothstep( 0.05, 0.75, distance( here, spotOf( f, film.line_, film.begins, run - before, film.copy, film.stands ).at ) / before );
+			var here = spotOf( f, film.line_, film.begins, run, film.copy, film.stands ).at;
+			var gone = 0.0;
+			for ( var i = 1u; i <= steps; i ++ ) {
+
+				let there = spotOf( f, film.line_, film.begins, run - before * f32( i ) / f32( steps ), film.copy, film.stands ).at;
+				gone += distance( here, there );
+				here = there;
+
+			}
+			much *= smoothstep( 0.05, 0.75, gone / before );
 
 		}
 		if ( film.main_ > 0 ) {
