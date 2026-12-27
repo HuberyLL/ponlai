@@ -29,7 +29,8 @@ if ( given.help !== undefined || ! args.length ) {
 
 }
 const jobs = args.filter( ( a ) => ! a.startsWith( '--' ) ).flatMap( ( a ) => a[ 0 ] === '@' ? JSON.parse( readFileSync( a.slice( 1 ), 'utf8' ) ) : [ JSON.parse( a ) ] ), out = path.resolve( root, given.out ?? 'artifacts/world/out' );
-const server = await createServer( { root, logLevel: 'error', server: { port: Number( given.port ?? 6460 ), hmr: false, watch: null } } );
+// ( nothing is watched: `watch: null` would leave what the project's own settings say, and a long run then fills its memory with what lies in artifacts/ )
+const server = await createServer( { root, logLevel: 'error', server: { port: Number( given.port ?? 6460 ), hmr: false, watch: { ignored: [ '**' ] } } } );
 let code = 0, browser = null;
 try {
 
