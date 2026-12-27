@@ -4,7 +4,7 @@
 import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { bookAt, type BookFile } from '../../packages/render/clouds/index.ts';
-import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, Swell } from '../../packages/world/index.ts';
+import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, type Surfaced, Swell } from '../../packages/world/index.ts';
 import type { SkyName } from '../../packages/render/heavens/index.ts';
 import show from '../../packages/world/picture/show.wgsl?raw';
 import { Clock } from '../scenes/Clock.ts';
@@ -39,7 +39,7 @@ async function start(): Promise<void> {
 	const want = ( name: string, most: number ): number => Math.min( adapter.limits[ name ], most );
 	const device = await adapter.requestDevice( {
 		requiredFeatures: [ 'float32-filterable', 'timestamp-query', 'indirect-first-instance', 'texture-formats-tier1', RASTER ].filter( ( f ) => adapter.features.has( f ) ),
-		requiredLimits: { maxBufferSize: want( 'maxBufferSize', 2 ** 32 ), maxStorageBufferBindingSize: want( 'maxStorageBufferBindingSize', 2 ** 32 - 4 ), maxStorageBuffersPerShaderStage: want( 'maxStorageBuffersPerShaderStage', 16 ), maxColorAttachmentBytesPerSample: want( 'maxColorAttachmentBytesPerSample', 64 ) },
+		requiredLimits: { maxBufferSize: want( 'maxBufferSize', 2 ** 32 ), maxStorageBufferBindingSize: want( 'maxStorageBufferBindingSize', 2 ** 32 - 4 ), maxStorageBuffersPerShaderStage: want( 'maxStorageBuffersPerShaderStage', 16 ), maxColorAttachmentBytesPerSample: want( 'maxColorAttachmentBytesPerSample', 64 ), maxTextureArrayLayers: want( 'maxTextureArrayLayers', 2048 ), maxSampledTexturesPerShaderStage: want( 'maxSampledTexturesPerShaderStage', 32 ) },
 	} ), kit = new Kit( device ), errors: string[] = [];
 	// ( a tool may look at what the world has made, by its name )
 	const made = new Map<string, GpuTexture>(), texture = kit.texture.bind( kit );
@@ -86,7 +86,9 @@ async function start(): Promise<void> {
 	// ( the upscaler, FSR 3, makes its shaders with three.js on the same device. The clouds behind the picture are shifted with it and have no past of their own: the sky is gathered like all else )
 	const [ { WebGPURenderer }, { Alone } ] = await upscaler, renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
 	await renderer.init();
-	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ) );
+	// ( what the light round the eye knows of the things; without it, `far`, all is lit as what lies far off )
+	const near = 'artifacts/world/light/', surfaced = query.has( 'far' ) ? null : { ...JSON.parse( new TextDecoder().decode( await file( 'points.json', {}, near ) ) ) as Omit<Surfaced, 'points'>, points: await file( 'points.bin', {}, near ) };
+	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ), surfaced );
 
 	const context = canvas.getContext( 'webgpu' ) as unknown as Canvas, format = gpu.getPreferredCanvasFormat(), smoothly = kit.sampler( 'show', true );
 	context.configure( { device, format, alphaMode: 'opaque' } );

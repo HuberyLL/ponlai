@@ -11,6 +11,11 @@
 @group( 0 ) @binding( 43 ) var fog: texture_3d<f32>;
 @group( 0 ) @binding( 44 ) var maps: texture_2d<f32>;                  // the world from above: how open to the sky, how deep in the wood, how wet
 @group( 0 ) @binding( 45 ) var fronts: texture_depth_2d;               // how deep the picture is with the water before it
+@group( 0 ) @binding( 48 ) var sunken: texture_2d<f32>;                // of what lies under water: what of the lamp's light comes down to it, and how deep it lies ( sunken.wgsl )
+@group( 0 ) @binding( 46 ) var<storage, read> near: array<vec4f>;      // what near things send to the eye, as the light round it has worked it out ( Around.ts ); the fourth: 0 where it has not
+@group( 0 ) @binding( 47 ) var<uniform> nearer: vec4f;                 // how much of that is shown
+/** From here on that light gives way to this one, and to here, metres. */
+const GIVES = vec2f( 280, 390 );
 
 fn fresnel( c: f32, f0: f32 ) -> f32 { return f0 + ( 1 - f0 ) * pow( 1 - c, 5.0 ); }
 /** light that is thrown back, without its colour ( GGX, Smith's shadowing by Hammon 2017 ) */
@@ -26,28 +31,6 @@ fn shine( n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: f32 ) -> f32 {
 
 }
 
-/** The sun's light on the ground under waves: gathered where they are lenses, spread where they are not. */
-fn netted( at: vec2f, deep: f32 ) -> f32 {
-
-	if ( deep < 0.02 ) { return 1; }
-	let d = min( deep, 9.0 ) * 0.25;
-	let e = 0.05 + 0.03 * deep;
-	var j = vec4f( 0 );
-	for ( var k = 2; k < 5; k ++ ) {
-
-		let own = 1 / tides.tiles[ k ].x;
-		let lod = log2( max( 1.0, ( e + 0.012 * deep * deep ) * own * 512 ) );
-		let a = -tides.tiles[ k ].y;
-		let w = leftOf( k, deep );
-		j += w * vec4f( textureSampleLevel( slopes, again, turnedBy( at + vec2f( e, 0 ), a ) * own, k, lod ).xy - textureSampleLevel( slopes, again, turnedBy( at - vec2f( e, 0 ), a ) * own, k, lod ).xy,
-			textureSampleLevel( slopes, again, turnedBy( at + vec2f( 0, e ), a ) * own, k, lod ).xy - textureSampleLevel( slopes, again, turnedBy( at - vec2f( 0, e ), a ) * own, k, lod ).xy ) / ( 2 * e );
-
-	}
-	let det = ( 1 - d * -j.x ) * ( 1 - d * -j.w ) - d * d * j.y * j.z;
-	return mix( 1.0, min( 5.0, 1 / max( abs( det ), 0.12 ) ), 0.8 * smoothstep( 0.02, 0.3, deep ) * smoothstep( 14.0, 5.0, deep ) );
-
-}
-
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
 	if ( any( vec2f( at.xy ) >= frame.size.xy ) ) { return; }
@@ -58,8 +41,28 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	if ( depth == 0 ) { textureStore( lit, at.xy, vec4f( 0 ) ); return; }
 	let p = placeOf( &frame, uv, depth );
 	let far = distance( p, frame.eye.xyz );
-	let kept = textureLoad( colours, at.xy, 0 );
-	let more = textureLoad( facing, at.xy, 0 );
+	let sunk = textureLoad( fronts, at.xy, 0 ) > depth;
+	let by_near = near[ at.y * u32( frame.size.x ) + at.x ];
+	let close = select( 0.0, nearer.x * smoothstep( GIVES.y, GIVES.x, far ), by_near.w > 0 );
+	var c = vec3f( 0 );
+	if ( close < 1 ) { c = lightFar( at.xy, uv, way, p, turn, sunk ); }
+	c = mix( c, by_near.rgb, close );
+	// ( under water, what the air takes and adds is added at the water's face )
+	if ( ! sunk ) {
+
+		let air = textureSampleLevel( fog, smoothly, vec3f( uv, slice( far ) ), 0 );
+		c = c * airTo( aloft( way ), far ).left * air.a + air.rgb;
+
+	}
+	textureStore( lit, at.xy, vec4f( c, 1 ) );
+
+}
+
+/** The light of what lies far off, from what is known of the whole world: the sun's by its squares, the sky's by the way a face looks and how open the land lies. */
+fn lightFar( at: vec2u, uv: vec2f, way: vec3f, p: vec3f, turn: f32, sunk: bool ) -> vec3f {
+
+	let kept = textureLoad( colours, at, 0 );
+	let more = textureLoad( facing, at, 0 );
 	let colour = kept.rgb * kept.rgb;
 	let n = round8( more.xy );
 	let v = -way;
@@ -72,15 +75,12 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let lamp_ = sunlight( p.y - frame.lens.w );
 	var sunny = lamp_ * shade;
 	// under water the light has come through some of it, and its waves have gathered it into lines
-	let front = textureLoad( fronts, at.xy, 0 );
-	let sunk = front > depth;
 	var left = vec3f( 1 );
 	if ( sunk ) {
 
-		let deep = max( 0.0, placeOf( &frame, uv, front ).y - p.y );
-		let c = sqrt( 1 - ( 1 - sun.y * sun.y ) / 1.796 );
-		left = exp( -TAKES * deep * 1.15 );
-		sunny *= exp( -TAKES * deep / c ) * ( 1 - fresnel( max( sun.y, 0.0 ), 0.02 ) ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep );
+		let under = textureLoad( sunken, at, 0 );
+		left = exp( -TAKES * under.a * 1.15 );
+		sunny *= under.rgb;
 
 	}
 	let leaf = throughOf( more.w );
@@ -111,20 +111,11 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 
 	}
 	let f0 = 0.04;
-	if ( sunk ) {
-
-		// ( what the air takes and adds is added at the water's face )
-		textureStore( lit, at.xy, vec4f( c, 1 ) );
-		return;
-
-	}
+	if ( sunk ) { return c; }
 	c += sunny * shine( n, v, sun, kept.a, f0 );
 	let back = reflect( way, n );
 	let rough = kept.a;
 	c += bright( normalize( vec3f( back.x, abs( back.y ) + 0.02 + rough * 0.3, back.z ) ) ) * fresnel( max( dot( n, v ), 0.0 ), f0 ) * ( 1 - rough ) * ( 1 - rough * 0.5 ) * open;
-
-	let air = textureSampleLevel( fog, smoothly, vec3f( uv, slice( far ) ), 0 );
-	c = c * airTo( aloft( way ), far ).left * air.a + air.rgb;
-	textureStore( lit, at.xy, vec4f( c, 1 ) );
+	return c;
 
 }

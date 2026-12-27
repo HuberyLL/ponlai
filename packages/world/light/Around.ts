@@ -1,0 +1,355 @@
+// The light round the eye: what the sun or the moon, the sky and the things among each other give all that stands within some
+// hundred metres ( render/light/ ), as it goes with the eye over the world. What lies farther off has a simpler one ( light.wgsl ), and
+// from one to the other it goes over little by little.
+//
+// This says to that light what stands there: things as they rest, the ground as it is drawn, what the clouds hold back, and how
+// bright the sky is. That is worked out on the card and read back now and then: it changes as slowly as clouds go.
+import { PLACE, WGSL, type Bindings, type Crowd, type Detail, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../render/detail/index.ts';
+import { ByDetail, cross, Light, middleOf, unit, type FineMap, type Panorama, type Piece, type Plane, type Reader, type Stands, type Strewn, type Stuff, type Sway, type Veil, type Vec, type Which } from '../../render/light/index.ts';
+import common from '../../render/light/common.wgsl?raw';
+import { ALOFT, RIMS, type Sky } from '../air/Sky.ts';
+import corner from '../land/corner.wgsl?raw';
+import type { Tiles } from '../land/Tiles.ts';
+import { CELL } from '../things/format.ts';
+import type { Things } from '../things/Things.ts';
+import { shows, type View } from '../maths.ts';
+import frame from '../picture/frame.wgsl?raw';
+import waters from '../water/kinds.wgsl?raw';
+import above from './above.wgsl?raw';
+import breeze from './breeze.wgsl?raw';
+import faces from './faces.wgsl?raw';
+import landmap from './landmap.wgsl?raw';
+import shown from './shown.wgsl?raw';
+import veil from './veil.wgsl?raw';
+
+/** What the light knows of the things' surfaces ( tools/world/strew.mjs ): points strewn over them, which of them are whose, and what each material is on the whole. */
+export interface Told {
+	points: ArrayBuffer;
+	sets: readonly { thing: number; material: number; firstPoint: number; points: number; finest: number; /** round what they lie, in the thing's own room */ ball: readonly [ number, number, number, number ] }[];
+	kinds: readonly Which[ number ][];
+	materials: readonly { front: Vec; gloss: number; through: Vec; matt: number; shine: number; kind: number; waxy: number; sheen: number }[];
+}
+interface Found { instances: GpuBuffer; strewn: Strewn[] }
+/** What of a picture this reads ( faces.wgsl, shown.wgsl ), and where it leaves the light of each pixel. */
+export interface Pictured { readonly width: number; readonly height: number; depth: GpuTexture; front: GpuTexture; colours: GpuTexture; facing: GpuTexture; moves: GpuTexture; rests: GpuTexture; /** ( sunken.wgsl ) */ sunken: GpuTexture; near: GpuBuffer }
+
+/** the numbers of a thing's place, three rows of four */
+const ROWS = 12;
+/** no thing stands higher over the ground than this, metres */
+const TALL = 45;
+/** the picture of the sky that is read back, texels, and after how many pictures it is asked anew */
+const WIDE = 256, HIGH = 128, EVERY = 12;
+/** how far round the eye the clouds' shade is told, metres, and on how many texels each way */
+const VEIL = 1024, VEILS = 128;
+/** how many pieces of a light that starts anew are worked out in one picture, and in how many pictures it then comes in */
+const PIECES = 12, COMES = 12;
+/** the ground, grass and far trees, as faces.wgsl counts them: kind ( common.wgsl ), how much is glossy, how strongly */
+const GROUND = 16 + 8 + 64, BLADE = 1 + ( 10 << 8 ), FAR = 35, SHINE = 0.59;
+/** what the ground throws back, on the whole */
+const SOIL: Vec = [ 0.13, 0.12, 0.075 ];
+
+const READER: Reader = { faces, shown: waters + shown };
+
+export class Around implements Stuff<Found>, Stands {
+
+	/** ( the detail system draws all there is: nothing comes copy by copy ) */
+	readonly layout = [ { arrayStride: 60, stepMode: 'instance', attributes: [ [ 0, 0, 'float32x3' ], [ 1, 12, 'float32x3' ], [ 2, 0, 'float32x4' ], [ 3, 16, 'float32x4' ], [ 4, 32, 'float32x4' ], [ 5, 48, 'uint32' ] ].map( ( [ shaderLocation, offset, format ] ) => ( { shaderLocation, offset, format } ) ) } ];
+	readonly materials: GpuBuffer;
+	readonly kinds: GpuBuffer;
+	readonly points: GpuBuffer;
+	readonly soil = SOIL;
+	readonly floor: readonly [ number, number ];
+	readonly bounds: { lo: Vec; hi: Vec };
+	readonly sway: Sway;
+	readonly veil: Veil;
+	readonly detail: Detail;
+	readonly fine: ByDetail;
+	private readonly light: Light;
+	/** which points each thing has */
+	private readonly sets: Told[ 'sets' ][];
+	private readonly eye: GpuBuffer;
+	private readonly eyes = new Float32Array( 36 );
+	private readonly whats: GpuBuffer;
+	private readonly asked: GpuBuffer;
+	private readonly veiling: GpuBuffer;
+	private readonly veils: GpuTexture;
+	private readonly panorama: GpuBuffer;
+	/** what the card told last of the sky and of the lamp; null: nothing yet since the eye leapt */
+	private heard: { sky: Panorama; lamp: Vec } | null = null;
+	private asking = false;
+	private since = 0;
+	/** which leap this is: what was asked before it is not worth hearing */
+	private leaps = 0;
+	/** what is still to be done of a light that has just started */
+	private left: Piece[] = [];
+	/** how much of it is shown yet, 0 to 1 */
+	private comes = 0;
+	private starts = true;
+	private crowd: Crowd = { count: 0, places: new Float32Array( PLACE * 1024 ) };
+	private words = new Uint32Array( this.crowd.places.buffer );
+	private rows: GpuBuffer;
+	private numbers = new Float32Array( ROWS * 4096 );
+	private readonly here: { places: Float32Array; at: number; size: number }[][];
+
+	constructor( private readonly kit: Kit, private readonly things: Things, private readonly tiles: Tiles, private readonly uniform: GpuBuffer, told: Told, private readonly heights: Float32Array, land: GpuTexture, private readonly size: number ) {
+
+		const half = size / 2, low = heights.reduce( ( a, b ) => Math.min( a, b ) ), high = heights.reduce( ( a, b ) => Math.max( a, b ) );
+		this.detail = things.detail;
+		this.floor = [ low, high ];
+		this.bounds = { lo: [ - half, low, - half ], hi: [ half, high + TALL, half ] };
+		const materials = new Float32Array( told.materials.length * 12 ), words = new Uint32Array( materials.buffer ), whats = new Float32Array( 131 * 4 );
+		told.materials.forEach( ( m, k ) => {
+
+			materials.set( [ ...m.front, m.gloss, ...m.through, m.matt, m.shine, 0, m.waxy, m.sheen ], k * 12 );
+			words[ k * 12 + 9 ] = m.kind;
+			whats.set( [ m.kind & 0xffff, m.waxy, m.shine ], ( k + 3 ) * 4 );
+
+		} );
+		[ GROUND, BLADE, FAR ].forEach( ( kind, k ) => whats.set( [ kind, 1, SHINE ], k * 4 ) );
+		this.materials = kit.filled( 'light, materials', materials );
+		this.kinds = kit.filled( 'light, kinds', Uint32Array.from( told.materials, ( m ) => m.kind ) );
+		this.whats = kit.uniform( 'light, whats', whats );
+		this.points = kit.filled( 'light, points', new Float32Array( told.points ) );
+		this.sets = told.kinds.map( ( _, thing ) => told.sets.filter( ( s ) => s.thing === thing ) );
+		this.here = told.kinds.map( () => [] );
+		this.which = told.kinds;
+		this.rows = kit.buffer( 'light, rows', this.numbers.byteLength );
+		this.eye = kit.uniform( 'light, eye', this.eyes );
+		this.asked = kit.uniform( 'light, asked', new Float32Array( 12 ) );
+		this.veiling = kit.uniform( 'light, veiling', new Float32Array( 12 ) );
+		this.veils = kit.texture( 'light, veils', 'rgba16float', [ VEILS, VEILS ] );
+		this.panorama = kit.buffer( 'light, panorama', ( WIDE * HIGH + 1 ) * 16 );
+		this.sway = { code: WGSL.wind + breeze, bindings: { wind: things.wind, lies: kit.uniform( 'light, lies', Float32Array.of( half, 0, 0, 0 ) ), land } };
+		this.veil = { code: veil, bindings: { veiling: this.veiling, veils: this.veils, softly_: kit.sampler( 'veils', true ) } };
+		this.fine = new ByDetail( kit, this );
+		this.light = new Light( kit, this );
+
+	}
+
+	private readonly which: Told[ 'kinds' ];
+
+	/** The eye has leapt, or the sky is another one: all of it starts anew. */
+	jump(): void {
+
+		this.starts = true;
+		this.heard = null;
+		this.since = 0;
+		this.leaps ++;
+		this.left = [];
+		this.comes = 0;
+
+	}
+
+	/** how high the ground lies, about */
+	private groundAt( x: number, z: number ): number {
+
+		const { heights, size } = this, side = Math.sqrt( heights.length ), at = [ x, z ].map( ( v ) => Math.min( Math.max( ( v / size + 0.5 ) * side - 0.5, 0 ), side - 1.001 ) ), [ i, j ] = at.map( Math.floor ), [ u, v ] = [ at[ 0 ] - i, at[ 1 ] - j ], k = j * side + i;
+		return ( heights[ k ] * ( 1 - u ) + heights[ k + 1 ] * u ) * ( 1 - v ) + ( heights[ k + side ] * ( 1 - u ) + heights[ k + side + 1 ] * u ) * v;
+
+	}
+
+	/** Round which place on the ground it is worked out for an eye: a little before one that walks, where it looks for one high above. */
+	private middle( { eye, toward }: View ): Vec {
+
+		const over = Math.max( 1, eye[ 1 ] - this.groundAt( eye[ 0 ], eye[ 2 ] ) ), off = Math.min( 10 + 2 * over, toward[ 1 ] < - 0.01 ? over / - toward[ 1 ] : Infinity, 300 );
+		return middleOf( [ ...eye ], eye.map( ( e, k ) => e + toward[ k ] * off ) as unknown as Vec, ( x, z ) => this.groundAt( x, z ) );
+
+	}
+
+	/** Goes on with the eye and the sky by one picture: draws what maps are due and passes light on, before anything of the picture is drawn. The ground is taken as it is drawn now. */
+	go( view: View, sky: Sky, sea: number ): void {
+
+		const { kit, light, asked, veiling, veils, panorama } = this, middle = this.middle( view ), { way, half } = sky.lamp, toward = [ ...way ] as unknown as Vec;
+		const u = unit( cross( [ 0, 1, 1e-6 ], toward ) ), v = cross( toward, u ), wide = ( a: Vec, by: number ): number[] => [ ...a.map( ( c ) => c * by ), 0 ];
+		kit.device.queue.writeBuffer( asked, 0, Float32Array.of( ...middle, sea, ...wide( u, VEIL ), ...wide( v, VEIL ) ) );
+		kit.device.queue.writeBuffer( veiling, 0, Float32Array.of( ...middle, 0, ...wide( u, 1 / VEIL ), ...wide( v, 1 / VEIL ) ) );
+		const asks = ! this.asking && this.since -- <= 0;
+		kit.computing( 'light, above', ( pass ) => {
+
+			kit.compute( 'light, veil', [ ALOFT, above ], 'veiled_round', RIMS ).run( pass, { ...sky.lies, asked, veils_out: veils }, VEILS / 8, VEILS / 8 );
+			if ( asks ) kit.compute( 'light, round', [ ALOFT, above ], 'sky_round', { ...RIMS, ROUND_WIDE: WIDE, ROUND_HIGH: HIGH } ).run( pass, { ...sky.lies, asked, panorama }, WIDE / 8, HIGH / 8 );
+
+		} );
+		if ( asks ) {
+
+			const { leaps } = this;
+			this.asking = true;
+			this.since = EVERY;
+			void kit.read( panorama ).then( ( bytes ) => {
+
+				this.asking = false;
+				if ( leaps !== this.leaps ) { this.since = 0; return; }
+				const all = new Float32Array( bytes ), o = WIDE * HIGH * 4;
+				this.heard = { sky: { width: WIDE, height: HIGH, data: all.subarray( 0, o ) }, lamp: [ all[ o ], all[ o + 1 ], all[ o + 2 ] ] };
+
+			}, () => { this.asking = false; } );
+
+		}
+		if ( ! this.heard ) return;
+		const { sky: panorama_, lamp } = this.heard;
+		if ( this.left.length === 0 ) {
+
+			light.shine( { sun: Math.max( ...lamp ) > 0 ? { toward, light: lamp.map( ( c ) => c / Math.PI ) as unknown as Vec, half } : null, sky: panorama_ } );
+			if ( this.starts ) {
+
+				light.stand( middle );
+				this.left = light.work( { bounces: 4, afresh: true } );
+				this.starts = false;
+
+			} else {
+
+				light.follow( middle );
+				for ( const piece of light.work( { afresh: false } ) ) piece.run();
+				this.comes = Math.min( 1, this.comes + 1 / COMES );
+
+			}
+
+		}
+		for ( const piece of this.left.splice( 0, PIECES ) ) piece.run();
+
+	}
+
+	/** Lights what a picture shows near by, into its `near`. Hands back how much of that is to be seen yet: the rest is as the far light has it. */
+	shade( view: View, [ jx, jy ]: readonly [ number, number ], seen: Pictured, fineness: number, turn: number ): number {
+
+		const { kit, light, eye, eyes, whats, comes } = this, { width, height, depth, front, colours, facing, moves, rests, sunken, near } = seen;
+		if ( comes === 0 ) return 0;
+		eyes.set( view.clip, 0 );
+		eyes.set( [ ...view.eye, view.near, ...view.right.map( ( c ) => c * view.wide ), width, ...view.up.map( ( c ) => c * view.half ), height, ...view.toward, - 1e9, 2 * jx, 2 * jy, fineness, 0 ], 16 );
+		kit.device.queue.writeBuffer( eye, 0, eyes );
+		light.shade( { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, fronts: front }, reader: READER }, near, { first: true, turn } );
+		return comes;
+
+	}
+
+	/** What stands there of some kinds, for a few maps at once ( ByDetail.ts ). */
+	standing( which: Which, maps: readonly FineMap[] ): Crowd {
+
+		const { things, crowd, bounds: { lo, hi } } = this, least = Math.min( ...maps.map( ( m ) => m.flat ) ), span = [ Infinity, Infinity, - Infinity, - Infinity ];
+		crowd.count = 0;
+		// ( a map's column goes on toward the light: over which cells, as far up as anything stands )
+		for ( const { planes: [ [ ...right ], left, [ ...upper ], lower ], toward, numbers } of maps ) {
+
+			const range = 1 / Math.hypot( numbers[ 8 ], numbers[ 9 ], numbers[ 10 ] ), far = ( numbers[ 11 ] - 1 ) * range, rise = Math.max( toward[ 1 ], 0.01 );
+			for ( const a of [ - right[ 3 ], left[ 3 ] ] ) for ( const b of [ - upper[ 3 ], lower[ 3 ] ] ) {
+
+				const [ x, y, z ] = [ 0, 1, 2 ].map( ( k ) => right[ k ] * a + upper[ k ] * b ), first = Math.max( far, ( lo[ 1 ] - y ) / rise );
+				for ( const t of [ first, Math.max( first, ( hi[ 1 ] - y ) / rise ) ] ) {
+
+					const px = x + toward[ 0 ] * t, pz = z + toward[ 2 ] * t;
+					span[ 0 ] = Math.min( span[ 0 ], px );
+					span[ 1 ] = Math.min( span[ 1 ], pz );
+					span[ 2 ] = Math.max( span[ 2 ], px );
+					span[ 3 ] = Math.max( span[ 3 ], pz );
+
+				}
+
+			}
+
+		}
+		const planes = maps.map( ( m ) => m.planes.flat() );
+		for ( const { lot, x, z } of things.lots( span[ 0 ] - TALL, span[ 1 ] - TALL, span[ 2 ] + TALL, span[ 3 ] + TALL ) ) {
+
+			const w = lot.widest;
+			if ( w < least ) continue;
+			const inside = planes.filter( ( p ) => shows( p, x - w, lot.low - w, z - w, x + CELL + w, lot.high + w, z + CELL + w ) );
+			if ( inside.length === 0 ) continue;
+			for ( let k = 0; k < lot.count; k ++ ) {
+
+				if ( lot.wides[ k ] < least || ! which.includes( this.which[ lot.which[ k ] ] ) ) continue;
+				const o = k * PLACE, r = lot.wides[ k ], { places } = lot, a = places[ o + 3 ], b = places[ o + 7 ], c = places[ o + 11 ];
+				if ( inside.some( ( p ) => shows( p, a - r, b - r, c - r, a + r, b + r, c + r ) ) ) this.put( lot.places, lot.words, o );
+
+			}
+
+		}
+		return crowd;
+
+	}
+
+	private put( places: Float32Array, words: Uint32Array, from: number ): void {
+
+		const { crowd } = this, o = crowd.count * PLACE;
+		if ( o + PLACE > crowd.places.length ) {
+
+			const more = new Float32Array( 2 * crowd.places.length );
+			more.set( crowd.places );
+			crowd.places = more;
+			this.words = new Uint32Array( more.buffer );
+
+		}
+		for ( let k = 0; k < PLACE; k ++ ) crowd.places[ o + k ] = places[ from + k ];
+		this.words[ o + ROWS ] = words[ from + ROWS ];
+		this.words[ o + 15 ] = crowd.count ++;
+
+	}
+
+	/** The ground, into one map. */
+	beside( pass: RenderPass, { planes }: FineMap, which: Which, bindings: Bindings ): void {
+
+		if ( ! which.includes( 'ground' ) ) return;
+		const { kit, tiles, uniform } = this, { vertices, slots } = tiles;
+		kit.render( 'ground, light', [ common, frame, corner, landmap ], { fragment: null, primitive: { cullMode: 'none' }, depth: { format: 'depth16unorm', depthWriteEnabled: true, depthCompare: 'less' } } ).set( pass, { frame: uniform, vertices, slots, ...bindings } );
+		tiles.draw( pass, Float32Array.from( planes.flat() ) );
+
+	}
+
+	/** The points on what stands in a box, six half spaces ( Volume.ts ); for maps nothing is left that the detail system does not draw. */
+	list( planes: readonly Plane[], which: Which, some?: 'thick' | 'thin' | 'left' ): Found {
+
+		if ( some !== undefined ) return { instances: this.rows, strewn: [] };
+		const { here, sets, things } = this, from = [ 0, 1, 2 ].map( ( a ) => - planes[ 2 * a ][ 3 ] ), to = [ 0, 1, 2 ].map( ( a ) => planes[ 2 * a + 1 ][ 3 ] );
+		// ( what is far smaller than a cell of so many is not missed )
+		const least = Math.max( ...to.map( ( t, a ) => t - from[ a ] ) ) / 512, apart = ( v: number, a: number ): number => Math.max( from[ a ] - v, 0, v - to[ a ] );
+		for ( const of of here ) of.length = 0;
+		for ( const { lot, x, z } of things.lots( from[ 0 ] - TALL, from[ 2 ] - TALL, to[ 0 ] + TALL, to[ 2 ] + TALL ) ) {
+
+			const w = lot.widest;
+			if ( w < least || x - w > to[ 0 ] || x + CELL + w < from[ 0 ] || z - w > to[ 2 ] || z + CELL + w < from[ 2 ] || lot.low - w > to[ 1 ] || lot.high + w < from[ 1 ] ) continue;
+			for ( let k = 0; k < lot.count; k ++ ) {
+
+				const o = k * PLACE, { places } = lot, r = lot.wides[ k ];
+				if ( r < least || Math.hypot( apart( places[ o + 3 ], 0 ), apart( places[ o + 7 ], 1 ), apart( places[ o + 11 ], 2 ) ) > r || ! which.includes( this.which[ lot.which[ k ] ] ) ) continue;
+				here[ lot.which[ k ] ].push( { places, at: o, size: Math.hypot( places[ o ], places[ o + 4 ], places[ o + 8 ] ) } );
+
+			}
+
+		}
+		const strewn: Strewn[] = [];
+		let row = 0;
+		here.forEach( ( those, thing ) => {
+
+			if ( those.length === 0 ) return;
+			for ( const { material, firstPoint, points, finest, ball: [ bx, by, bz, br ] } of sets[ thing ] ) {
+
+				const firstRow = row;
+				for ( const { places: p, at, size } of those ) {
+
+					const mid = ( r: number ): number => p[ at + r * 4 ] * bx + p[ at + r * 4 + 1 ] * by + p[ at + r * 4 + 2 ] * bz + p[ at + r * 4 + 3 ];
+					if ( Math.hypot( apart( mid( 0 ), 0 ), apart( mid( 1 ), 1 ), apart( mid( 2 ), 2 ) ) > br * size ) continue;
+					if ( ( row + 1 ) * ROWS > this.numbers.length ) { const more = new Float32Array( 2 * this.numbers.length ); more.set( this.numbers ); this.numbers = more; }
+					for ( let k = 0; k < ROWS; k ++ ) this.numbers[ row * ROWS + k ] = p[ at + k ];
+					row ++;
+
+				}
+				if ( row > firstRow ) strewn.push( { firstPoint, points, firstRow, rows: row - firstRow, material, finest } );
+
+			}
+
+		} );
+		if ( this.rows.size < this.numbers.byteLength ) {
+
+			this.rows.destroy();
+			this.rows = this.kit.buffer( 'light, rows', this.numbers.byteLength );
+
+		}
+		if ( row > 0 ) this.kit.device.queue.writeBuffer( this.rows, 0, this.numbers, 0, row * ROWS );
+		return { instances: this.rows, strewn };
+
+	}
+
+	strewn( { strewn }: Found ): Strewn[] { return strewn; }
+
+	draw(): void {}
+
+}

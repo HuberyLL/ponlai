@@ -13,7 +13,8 @@
 @group( 0 ) @binding( 9 ) var<uniform> skins: array<Skin, 128>;
 @group( 0 ) @binding( 10 ) var colours: texture_storage_2d<rgba8unorm, write>;
 @group( 0 ) @binding( 11 ) var facing: texture_storage_2d<rgba16float, write>;
-@group( 0 ) @binding( 12 ) var moves: texture_storage_2d<rgba16float, write>;        // how far the wind has taken it since the last picture, metres
+@group( 0 ) @binding( 12 ) var moves: texture_storage_2d<rgba16float, write>;        // how far the wind has taken it since the last picture, metres; and what it is made of ( light/faces.wgsl )
+@group( 0 ) @binding( 13 ) var rests: texture_storage_2d<rgba16uint, write>;         // the way its triangle faces the eye, and how far the wind has taken it from where it rests ( light/shown.wgsl )
 
 fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 
@@ -42,7 +43,10 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 
 	}
 	textureStore( colours, at.xy, vec4f( sqrt( max( colour, vec3f( 0 ) ) ), p.rough ) );
-	textureStore( moves, at.xy, vec4f( movedAt( a.rest, a.sway, frame.eye.w ) - movedAt( a.rest, a.sway, frame.was.x ), 0 ) );
+	let now = movedAt( a.rest, a.sway, frame.eye.w );
+	textureStore( moves, at.xy, vec4f( now - movedAt( a.rest, a.sway, frame.was.x ), f32( a.material + 3 ) ) );
+	let own = select( a.flat_, - a.flat_, dot( a.flat_, v ) < 0 );
+	textureStore( rests, at.xy, vec4u( pack4x8snorm( vec4f( flat8( own ), 0, 0 ) ), bitcast<vec3u>( vec3i( round( clamp( now - a.rest, vec3f( -0.5 ), vec3f( 0.5 ) ) * 65534 ) ) ) ) & vec4u( 0xffff ) );
 	textureStore( facing, at.xy, vec4f( flat8( n ), 1, toldOf( through, agree ) ) );
 
 }

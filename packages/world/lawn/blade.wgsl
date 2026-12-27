@@ -62,6 +62,6 @@ struct Kept { @location( 0 ) colour: vec4f, @location( 1 ) faces: vec4f, @locati
 	c = mix( c, vec3f( 0.32, 0.24, 0.1 ), clamp( dry, 0, 0.85 ) );
 	c *= 1 - 0.25 * ( 1 - smoothstep( 0.0, 0.25, abs( i.up.y ) ) );
 	let n = normalize( mix( normalize( i.faces ), vec3f( 0, 1, 0 ), 0.5 ) );
-	return Kept( vec4f( sqrt( c ), 0.55 ), vec4f( flat8( n ), mix( 0.28, 1.0, smoothstep( 0.0, 0.75, t ) ), toldOf( 0.6 * ( 1 - dry * 0.6 ), 1 ) ), vec4f( i.moves, 0 ) );
+	return Kept( vec4f( sqrt( c ), 0.55 ), vec4f( flat8( n ), mix( 0.28, 1.0, smoothstep( 0.0, 0.75, t ) ), toldOf( 0.6 * ( 1 - dry * 0.6 ), 1 ) ), vec4f( i.moves, 1 ) );
 
 }

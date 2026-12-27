@@ -1,0 +1,38 @@
+// needs: common.wgsl ( of the light ), faces.wgsl, breeze.wgsl, kinds.wgsl
+// The rest of what a pixel of the world shows: the stand-in for render/light/shown.wgsl.
+@group( 0 ) @binding( 4 ) var colours: texture_2d<f32>;
+@group( 0 ) @binding( 25 ) var fronts: texture_depth_2d;                 // how deep the picture is with the water before it
+@group( 0 ) @binding( 26 ) var sunken: texture_2d<f32>;                  // what of the lamp's light comes down through that, and how deep it is ( sunken.wgsl )
+
+struct Shown { front: vec4f, through: vec4f, normal: vec3f, beam: vec3f, round: vec3f }
+fn shownAt( pixel: vec2u ) -> Shown {
+
+	let kept = textureLoad( colours, pixel, 0 );
+	let more = textureLoad( facing, pixel, 0 );
+	let what = whats[ u32( textureLoad( moves, pixel, 0 ).w + 0.5 ) ];
+	let colour = kept.rgb * kept.rgb;
+	// ( frame.wgsl `throughOf`; through a leaf comes what it does not keep, yellower than what it throws back )
+	let leaf = ( more.w - 2 * floor( more.w / 2 ) ) / 0.98;
+	var s = Shown( vec4f( colour, kept.a ), vec4f( colour * vec3f( 1.25, 1.2, 0.55 ) * leaf, what.z ), unfolded( more.xy ).xzy, vec3f( 1 ), vec3f( 1 ) );
+	// ( what is smaller than the maps tell: between the blades, in the hollows of the ground )
+	s.round *= more.z;
+	if ( textureLoad( fronts, pixel, 0 ) > textureLoad( depth, pixel, 0 ) ) {
+
+		let under = textureLoad( sunken, pixel, 0 );
+		s.beam = under.rgb;
+		s.round *= exp( - TAKES * under.a * 1.15 );
+		s.through.w = 0;
+
+	}
+	return s;
+
+}
+/** how far the wind has brought it ( settle.wgsl ) */
+fn broughtBy( pixel: vec2u ) -> vec3f {
+
+	if ( textureLoad( moves, pixel, 0 ).w < 2.5 ) { return vec3f( 0 ); }
+	return vec3f( bitcast<vec3i>( textureLoad( rests, pixel, 0 ).yzw << vec3u( 16 ) ) >> vec3u( 16 ) ) / 65534;
+
+}
+fn restAt( pixel: vec2u, place: vec3f, faces: vec3f, kind: u32 ) -> Swayed { return Swayed( place - broughtBy( pixel ), faces ); }
+fn broughtAt( pixel: vec2u, rest: vec3f, kind: u32 ) -> vec3f { return broughtBy( pixel ); }

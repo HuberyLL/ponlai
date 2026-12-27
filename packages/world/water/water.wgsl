@@ -141,7 +141,7 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	if ( foam > 0 ) {
 
 		// ( thin foam is only half white: the water shows through its bubbles )
-		let white = mix( THIN, THICK, foam ) * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
+		let white = mix( THIN_FOAM, THICK_FOAM, foam ) * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
 		c = mix( c, white, foam * 0.92 );
 
 	}

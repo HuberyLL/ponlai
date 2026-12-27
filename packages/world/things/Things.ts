@@ -44,7 +44,7 @@ export interface Stands { thing: number; at: Vec; size: number; turn: number; /*
 /** What a picture is drawn into; `own` is null where the card cannot keep what is drawn on the way. */
 interface Target { ids: GpuTexture; depths: Depths; own: Sorted | null }
 /** What stands in one cell, as the detail system takes it, each at its full size. */
-interface Lot { /** which of them are stones, and what each is */ stones: { at: number; thing: number }[]; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; wides: Float32Array; widest: number }
+export interface Lot { /** which of them are stones, and what each is */ stones: { at: number; thing: number }[]; count: number; places: Float32Array<ArrayBuffer>; words: Uint32Array; /** what each is */ which: Uint8Array; /** no part of one lies farther than this from where it stands, metres */ wides: Float32Array; widest: number; /** how high the lowest and the highest of them stand */ low: number; high: number }
 interface Cell { i: number; j: number; first: number; count: number; held: Lot | null; asked: boolean; /** how much of its size it has grown to */ grown: number }
 
 /** What lies in which cell, for whoever asks what may reach to a place. */
@@ -65,6 +65,8 @@ class Lying<T> {
 		if ( here ) here.push( one ); else this.all.set( k, [ one ] );
 
 	}
+
+	at( i: number, j: number ): readonly T[] { return this.all.get( i * 65536 + j ) ?? []; }
 
 	near( x: number, z: number ): T[] {
 
@@ -99,6 +101,8 @@ export class Things {
 	private readonly motion: Motion;
 	private readonly cells: Cell[][] = [ [], [], [] ];
 	private readonly byPlace: { i: number; j: number; lot: Lot }[] = [];
+	/** the same lots by their cell */
+	private readonly standing = new Map<number, Lot[]>();
 	private readonly eyes: Picks;
 	private readonly suns: Picks;
 	readonly weave: GpuSampler;
@@ -162,7 +166,7 @@ export class Things {
 			by.get( key )!.push( o );
 
 		}
-		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); this.byPlace.push( { i, j, lot: this.lotOf( f, u, at ) } ); }
+		for ( const [ key, at ] of by ) { const [ i, j ] = key.split( ' ' ).map( Number ); const lot = this.lotOf( f, u, at ); this.byPlace.push( { i, j, lot } ); this.standing.set( i * 65536 + j, [ lot ] ); }
 
 	}
 
@@ -170,8 +174,8 @@ export class Things {
 	private lotOf( f: Float32Array, u: Uint32Array, at: readonly number[] ): Lot {
 
 		const places = new Float32Array( at.length * PLACE ), words = new Uint32Array( places.buffer ), wides = new Float32Array( at.length );
-		const stones: Lot[ 'stones' ] = [];
-		let widest = 0;
+		const stones: Lot[ 'stones' ] = [], which = new Uint8Array( at.length );
+		let widest = 0, low = Infinity, high = - Infinity;
 		at.forEach( ( o, k ) => {
 
 			const thing = u[ o + 3 ] & 255, turn = turnOf( u[ o + 3 ] ), size = sizeOf( u[ o + 3 ] ), c = Math.cos( turn ), s = Math.sin( turn ), p = k * PLACE;
@@ -190,10 +194,27 @@ export class Things {
 			places[ p + 14 ] = 1;
 			wides[ k ] = this.built.things[ thing ].ball[ 3 ] * size * 2;
 			widest = Math.max( widest, wides[ k ] );
+			which[ k ] = thing;
+			low = Math.min( low, f[ o + 1 ] );
+			high = Math.max( high, f[ o + 1 ] );
 			if ( this.built.things[ thing ].tops ) stones.push( { at: p, thing } );
 
 		} );
-		return { stones, count: at.length, places, words, wides, widest };
+		return { stones, count: at.length, places, words, which, wides, widest, low, high };
+
+	}
+
+	/** All that is known of what stands in the cells between two corners, lot by lot: the large ones of all the world, and the others that have been fetched. */
+	*lots( x0: number, z0: number, x1: number, z1: number ): Generator<{ lot: Lot; x: number; z: number }> {
+
+		const cell = ( v: number ): number => Math.min( Math.max( Math.floor( ( v + this.half ) / CELL ), 0 ), 2 * this.half / CELL - 1 );
+		for ( let i = cell( x0 ), last = cell( x1 ); i <= last; i ++ ) for ( let j = cell( z0 ), end = cell( z1 ); j <= end; j ++ ) {
+
+			const at = { x: i * CELL - this.half, z: j * CELL - this.half };
+			for ( const lot of this.standing.get( i * 65536 + j ) ?? [] ) yield { lot, ...at };
+			for ( const { held } of this.byCell.at( i, j ) ) if ( held ) yield { lot: held, ...at };
+
+		}
 
 	}
 
@@ -411,11 +432,11 @@ export class Things {
 	}
 
 	/** Writes down what is seen of them for the light. */
-	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture ): void {
+	settle( encoder: Encoder, uniform: GpuBuffer, colours: GpuTexture, facing: GpuTexture, moves: GpuTexture, rests: GpuTexture ): void {
 
 		if ( ! this.near.count || ! this.target ) return;
 		const { kit, detail, eyes } = this, pass = encoder.beginComputePass( { label: 'settle' } );
-		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + settle ).run( pass, { frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
+		kit.compute( 'settle', frame + WGSL.format + WGSL.wind + WGSL.ask + WGSL.spread + WGSL.paint + settle ).run( pass, { frame: uniform, blocks: detail.blocks, places: eyes.places, picks: eyes.picks, corners: detail.corners, triangles: detail.triangles, ids: this.target.ids, sheets: this.sheets, weave: this.weave, skins: this.skins, wind: this.wind, colours, facing, moves, rests }, Math.ceil( colours.width / 8 ), Math.ceil( colours.height / 8 ) );
 		pass.end();
 
 	}

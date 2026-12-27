@@ -1,0 +1,27 @@
+// needs: common.wgsl ( of the light )
+// What a pixel of the world shows, as the light asks it: the stand-in for render/light/faces.wgsl. What it is stands in the fourth
+// number of `moves`: 0 the ground, 1 grass, 2 a far tree, from 3 on what the things are made of. What lies farther off than
+// this light goes is as if it were not there: light.wgsl lights it.
+@group( 0 ) @binding( 3 ) var moves: texture_2d<f32>;
+@group( 0 ) @binding( 5 ) var facing: texture_2d<f32>;
+@group( 0 ) @binding( 6 ) var rests: texture_2d<u32>;                    // of a thing: the way its triangle faces, and how far the wind has brought it ( settle.wgsl )
+@group( 0 ) @binding( 24 ) var<uniform> whats: array<vec4f, 131>;        // of each of those: its kind ( common.wgsl ), what part of it is glossy, and how strong its gloss is
+
+const REACHES_TO = 400.0;
+
+fn kindAt( pixel: vec2u ) -> vec4u {
+
+	let far = textureLoad( depth, pixel, 0 );
+	if ( far * REACHES_TO < eye.at.w ) { return vec4u( 0 ); }
+	let what = whats[ u32( textureLoad( moves, pixel, 0 ).w + 0.5 ) ];
+	let kind = u32( what.x );
+	return vec4u( ( kind & 255 ) + 1, u32( what.y * 255 + 0.5 ), ( kind >> 8 ) & 255, 0 );
+
+}
+/** The way its own triangle faces: that of the ground, of grass and of a far tree is not told apart from how its surface does. */
+fn flatAt( pixel: vec2u ) -> vec3f {
+
+	if ( textureLoad( moves, pixel, 0 ).w > 2.5 ) { return unfolded( unpack4x8snorm( textureLoad( rests, pixel, 0 ).x ).xy ).xzy; }
+	return unfolded( textureLoad( facing, pixel, 0 ).xy ).xzy;
+
+}
