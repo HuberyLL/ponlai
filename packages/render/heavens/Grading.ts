@@ -71,24 +71,32 @@ export class Grading {
 		const D = this.numbers( shot, this.gradeOf( shot, open, bright ) ), step = ( name: string, bindings: Bindings, x: number, y: number ) => kit.computing( `grade, ${ name }`, ( pass ) => kit.compute( `grade, ${ name }`, this.code, name ).run( pass, bindings, Math.ceil( x / 8 ), Math.ceil( y / 8 ) ) );
 		const light = this.kept( picture( 'grade, exposed', [ wide, high ] ) ), done = picture( 'grade, finished', [ wide, high ] );
 		step( 'expose', { D, picture: shot.light, keeps: this.glare.keeps, edge, out: light }, wide, high );
-		const [ glow0, glow1, glow2 ] = GLOWS.map( ( share, n ) => {
+		// ( each is made of the one before it, which is small already: none of them reads the whole picture again )
+		let whole = 1, from = light;
+		const glows = GLOWS.map( ( share, n ) => {
 
-			const far = share * high, block = Math.max( Math.floor( far / 3 ), 1 ), size = [ Math.floor( wide / block ), Math.floor( high / block ) ] as const, [ a, b ] = [ 0, 1 ].map( ( k ) => this.kept( picture( `grade, glow ${ n } ${ k }`, size ) ) );
-			const blur = ( x: number, y: number ) => {
+			const far = share * high, block = Math.max( Math.floor( far / 3 / whole ), 1 ), size = [ Math.floor( from.width / block ), Math.floor( from.height / block ) ] as const, [ a, b ] = [ 0, 1 ].map( ( k ) => this.kept( picture( `grade, glow ${ n } ${ k }`, size ) ) );
+			whole *= block;
+			const sigma = far / whole, blur = ( x: number, y: number ) => {
 
 				const q = new ArrayBuffer( 16 );
 				new Int32Array( q ).set( [ x, y ] );
-				new Float32Array( q )[ 2 ] = far / block;
+				new Float32Array( q )[ 2 ] = sigma;
 				new Uint32Array( q )[ 3 ] = block;
 				return this.kept( kit.uniform( 'grade, blur', new Uint8Array( q ) ) );
 
 			}, right = blur( 1, 0 );
-			step( 'shrink', { B: right, picture: light, out: a }, ...size );
-			step( 'spread', { B: right, picture: a, out: b }, ...size );
-			step( 'spread', { B: blur( 0, 1 ), picture: b, out: a }, ...size );
-			return a;
+			step( 'shrink', { B: right, picture: from, out: a }, ...size );
+			from = a;
+			return { a, spread: () => {
 
-		} );
+				step( 'spread', { B: right, picture: a, out: b }, ...size );
+				step( 'spread', { B: blur( 0, 1 ), picture: b, out: a }, ...size );
+
+			} };
+
+		} ), [ glow0, glow1, glow2 ] = glows.map( ( g ) => g.a );
+		for ( const { spread } of glows ) spread();
 		step( 'finish', { D, picture: light, edge, glow0, glow1, glow2, out: done }, wide, high );
 		return done;
 
