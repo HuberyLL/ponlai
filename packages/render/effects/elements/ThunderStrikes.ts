@@ -132,8 +132,36 @@ const found = new WeakMap<Holding, Map<string, Strike | null>>();
 /** So many are kept. */
 const KEPT = 2000;
 
-/** All strokes of one energy that are seen while a frame is open round a second, those that matter most first. `ground`: how high it is somewhere. */
-export function strokesAt( one: Holding, of: number, form: number, ways: Ways, air: Air, time: number, long: number, ground: ( x: number, z: number ) => number ): Stroke[] {
+/** Where the arcs that tell a shape and another of the same event come nearest to each other: from which knot to which of whom. */
+interface Link { from: number; to: number; other: { one: Holding; ways: Ways } }
+const linked = new WeakMap<Holding, Link[]>();
+/** So far off the next shape may be, and so near that the two are one anyhow, metres. */
+const NEXT = 0.6, ONE = 0.03;
+/** From each shape to those after it. */
+function linksOf( one: Holding, ways: Ways, others: readonly { one: Holding; ways: Ways }[] ): Link[] {
+
+	const known = linked.get( one );
+	if ( known ) return known;
+	const second = one.begins + 1, out: Link[] = [], told = ( of: { one: Holding; ways: Ways } ) => of.ways.bones( 0 ).filter( ( { rib } ) => rib === 0 ).flatMap( ( { tree: { way } } ) => way ).map( ( n ) => ( { n, at: knotAt( of.one, of.ways.cloud, n, 0, second ).at } ) ), mine = told( { one, ways } );
+	for ( const other of others ) {
+
+		let best: Link | null = null, least = NEXT * one.size;
+		for ( const { n: to, at } of told( other ) ) for ( const { n: from, at: own } of mine ) {
+
+			const d = Math.hypot( own[ 0 ] - at[ 0 ], own[ 1 ] - at[ 1 ], own[ 2 ] - at[ 2 ] );
+			if ( d < least ) { least = d; best = { from, to, other }; }
+
+		}
+		if ( best && least > ONE * one.size ) out.push( best );
+
+	}
+	linked.set( one, out );
+	return out;
+
+}
+
+/** All strokes of one energy that are seen while a frame is open round a second, those that matter most first. `ground`: how high it is somewhere; `others`: the shapes of the same event that discharge too and come after this one. */
+export function strokesAt( one: Holding, of: number, form: number, ways: Ways, air: Air, time: number, long: number, ground: ( x: number, z: number ) => number, others: readonly { one: Holding; ways: Ways }[] = [] ): Stroke[] {
 
 	const { held: { what }, shape, of: { seed }, begins, size, much: whole } = one, own = what as unknown as Discharged, copies = shape.ways?.length ?? 1, { cloud, room, tips } = ways, root = Math.sqrt( size ), out: Stroke[] = [];
 	const base = { of, form, bow: 0, lift: 0, to: [ 0, 0, 0 ] as Vec }, pick = <T>( all: ArrayLike<T>, lot: number ): T => all[ Math.min( Math.floor( lot * all.length ), all.length - 1 ) ];
@@ -157,7 +185,8 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 		}
 		// (where arcs tell the shape the others grow from those. Some dart out over an edge that lies ahead, and back; if any do, what leaps far leaves at the end)
 		const brush = kind === BRUSH, bone = brush || bones.length === 0 ? null : pick( bones, lot() ), darts = bone !== null && lot() < own.darts, leaves = bone !== null && own.darts > 0 && ! darts, { way } = bone ? boneAt( leaves ? bones[ 0 ] : bone, start ) : { way: tips };
-		const step = bone ? leaves ? way.length - 1 : Math.floor( lot() * way.length ) : turns % tips.length, knot = way[ step ], from = stands( knot ), far = ( brush || darts ? own.tall : own.far ) * size * ( 0.4 + 0.6 * lot() ), aside = brush ? 0.5 : 0.9;
+		const ribbed = brush ? bones.filter( ( { rib } ) => rib > 0 ) : [], end = ribbed.length ? boneAt( ribbed[ turns % ribbed.length ], start ).way : null;
+		const step = bone ? leaves ? way.length - 1 : Math.floor( lot() * way.length ) : turns % tips.length, knot = end ? end[ end.length - 1 ] : way[ step ], from = stands( knot ), far = ( brush || darts ? own.tall : own.far ) * size * ( 0.4 + 0.6 * lot() ), aside = brush ? 0.5 : 0.9;
 		if ( darts ) {
 
 			const i = Math.min( step, way.length - 4 ), [ p, q ] = [ way[ Math.max( i, 0 ) ], way[ Math.max( i, 0 ) + 3 ] ?? knot ].map( ( n ) => stands( n ).at ), ahead = q.map( ( v, a ) => v - p[ a ] ), long = Math.max( Math.hypot( ...ahead ), 1e-6 );
@@ -172,7 +201,7 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 
 		}
 		// (to where another part of it faces this one, or to the ground if that is near; else it ends in the air)
-		let goes = AWAY, to: Vec = leaves ? [ 0.6 * lot() - 0.3, 1, 0.6 * lot() - 0.3 ] : [ brush ? 1 : 0.5 + 0.8 * lot(), ( 2 * lot() - 1 ) * aside, ( 2 * lot() - 1 ) * aside ];
+		let goes = AWAY, to: Vec = leaves ? [ 0.6 * lot() - 0.3, 1, 0.6 * lot() - 0.3 ] : [ end ? 0.3 : brush ? 1 : 0.5 + 0.8 * lot(), ( end ? 1.4 : 0 ) + ( 2 * lot() - 1 ) * aside, ( 2 * lot() - 1 ) * aside ];
 		const high = from.at[ 1 ] - ground( from.at[ 0 ], from.at[ 2 ] );
 		if ( ! brush && ! leaves && high > 0.08 && high < 1.5 * own.far * size && lot() < 0.45 ) {
 
@@ -238,8 +267,23 @@ export function strokesAt( one: Holding, of: number, form: number, ways: Ways, a
 		for ( let k = times.length - 1; k >= Math.max( times.length - ( rib ? 3 : 5 ), 0 ); k -- ) {
 
 			const at = times[ k ], age = Math.max( time - at, 0 ), there = Math.min( muchOf( one, Math.min( at, over ) ), 1 ) ** 0.5 * share, now = k === times.length - 1, gone = now ? fades( Math.max( time - over, 0 ), long, FLOWS * root ) : 0;
-			put( { ...base, copy, seed: id, tree, air: false, goes: OVER, knot: tree.root, wide: rib ? 0.5 : 0.8, white: 1 }, {
+			put( { ...base, copy, seed: id, tree, air: false, goes: OVER, knot: tree.root, wide: rib ? 0.5 : 0.8, white: rib ? 0.35 : 1 }, {
 				second: at, front: before, surge, trunk: own.spine * there * gone * ( 0.7 + 0.5 * fades( time - at, long, FLASH * root ) ), limbs: now ? there * 0.8 * gone : 0, glow: 0.35 * there * fades( time - at, long, GLOWS * root ), age, lies: blown.map( ( v ) => v * age * 0.5 ) as unknown as Vec,
+			} );
+
+		}
+
+	}
+
+	// (and from it to the next one where the two are nearest, so that a bird is one from its beak to its tail)
+	if ( own.spine > 0 ) for ( const { from, to, other } of linksOf( one, ways, others ) ) for ( let copy = 0; copy < copies; copy ++ ) {
+
+		const each = ANEW * root, now = Math.max( Math.floor( ( time + long / 2 - begins ) / each ), 0 );
+		for ( let turn = now; turn >= Math.max( now - 3, 0 ); turn -- ) {
+
+			const at = begins + turn * each, id = hashed( seed, 77, from, Math.floor( turn / 8 ) ), there = Math.min( muchOf( one, at ), 1 ) ** 0.5, last = turn === now, age = Math.max( time - at, 0 );
+			put( { ...base, copy, seed: id, tree: air.leaps( Math.floor( turn / 8 ) + from ), air: true, goes: TO_PLACE, knot: from, to: knotAt( other.one, other.ways.cloud, to, copy, at ).at, wide: 0.8, white: 1 }, {
+				second: at, front: 1, surge: - 1e3, trunk: last ? own.spine * there : 0, limbs: last ? own.spine * there * 0.5 : 0, glow: 0.35 * there * fades( time - at, long, GLOWS * root ), age, lies: [ 0, 0, 0 ],
 			} );
 
 		}

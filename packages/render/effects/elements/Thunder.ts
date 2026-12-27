@@ -76,7 +76,7 @@ export const thunderOn: Fits<typeof thunder> = {
 	// (one arc from hilt to point, as crooked as a discharge and yet straight; what makes it as broad as a blade are short arcs that dart out of that)
 	blade: [ { where: blade( 1.1, 0.03 ), what: { knots: 0.03, strays: 0.3, spine: 0.35, strikes: 0, leaps: 44, darts: 0.95, ferns: 2, brushes: 4, tall: 0.14, far: 0.6, kinks: 0.9 } } ],
 	// (arcs along its wings, its feathers, its body and its tail tell the bird, and all else is far less)
-	phoenix: [ { what: { spine: 0.35, ribs: 4, strikes: 0, leaps: 6, darts: 0.8, tall: 0.2, ferns: 4, brushes: 6 } }, { what: { spine: 0.35, ribs: 1, strikes: 0, leaps: 6, darts: 0.4, tall: 0.15, far: 0.6, ferns: 4, brushes: 4 } }, { what: { spine: 0.3, ribs: 2, strikes: 0, leaps: 4, darts: 0.8, tall: 0.2, ferns: 3, brushes: 5 } } ],
+	phoenix: [ { what: { spine: 0.35, ribs: 8, strikes: 0, leaps: 6, darts: 0.8, tall: 0.2, ferns: 4, brushes: 14 } }, { what: { spine: 0.6, ribs: 1, wide: 0.0009, strikes: 0, leaps: 6, darts: 0.8, tall: 0.15, ferns: 4, brushes: 4 } }, { what: { spine: 0.3, ribs: 2, strikes: 0, leaps: 4, darts: 0.8, tall: 0.2, ferns: 3, brushes: 5 } } ],
 	// (a ring that runs out over the ground: its front is one arc, others leave it in high bows, and hairs creep behind)
 	wave: [ { where: going( ring( 0.3, 0.03 ), outward( 0.87 ) ), what: { spine: 0.6, strikes: 0, leaps: 18, ferns: 12, brushes: 6, far: 0.7, bows: 0.65, each: 0.5 } } ],
 };
@@ -163,9 +163,16 @@ export class Thunder implements Drawer {
 
 	}
 
+	/** The shapes of the same event that come after one, as the body and the tail of a bird do after its wings. */
+	private beside( one: Own[ 'one' ] ): { one: Own[ 'one' ]; ways: Ways }[] {
+
+		return this.all.slice( this.all.findIndex( ( o ) => o.one === one ) + 1 ).filter( ( o ) => o.one.of === one.of ).map( ( o ) => ( { one: o.one, ways: this.over( o.one ) } ) );
+
+	}
+
 	private at( time: number, long: number ): Stroke[] {
 
-		return this.all.flatMap( ( { one, form }, i ) => time < one.from || time > one.over ? [] : strokesAt( one, i, form, this.over( one ), this.air, time, long, this.lent.ground ) );
+		return this.all.flatMap( ( { one, form }, i ) => time < one.from || time > one.over ? [] : strokesAt( one, i, form, this.over( one ), this.air, time, long, this.lent.ground, this.beside( one ) ) );
 
 	}
 
@@ -225,7 +232,7 @@ export class Thunder implements Drawer {
 			if ( there <= 0 || gives <= 0 ) return [];
 			let steady = 0;
 			const ways = this.over( one ), places = placesOn( one, time, SPOTS ).map( ( [ x, y, z ] ) => ( { at: [ x, Math.max( y, ground( x, z ) + 0.06 ), z ] as Vec, much: 0.35 * there / SPOTS } ) );
-			for ( const s of strokesAt( one, i, form, ways, this.air, time, 1 / 60, ground ) ) {
+			for ( const s of strokesAt( one, i, form, ways, this.air, time, 1 / 60, ground, this.beside( one ) ) ) {
 
 				// (what goes all along the shape lights all of it, the more the longer it is, and what runs along that, where it is just now)
 				const { way, long } = s.tree, along = s.surge >= 0, part = along ? s.surge / long : 0.4, strong = along ? ( part < 1 ? 0.6 * s.limbs : 0 ) : s.white * s.trunk * s.wide;

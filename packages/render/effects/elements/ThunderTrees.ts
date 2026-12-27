@@ -331,7 +331,7 @@ function there( cloud: Cloud, a: number, b: number, hard: ( n: number ) => numbe
 /** What each part of a cloud is told by, if it hangs together and is no mere bit of it: the two knots that are farthest from each other over it, the first where its lines begin; and the ends of what stands off the way between them, the longest first, as the feathers do of a wing (after Sato, Bitter, Bender, Kaufman and Nakajima, TEASAR: Tree-structure Extraction Algorithm for Accurate and Robust Skeletons, 2000). */
 export type Frame = readonly { a: number; b: number; ribs: readonly number[] }[];
 /** The most ribs of a part, and how long the shortest is, over the longest way there. */
-const RIBS = 8, SHORTEST = 0.15;
+const RIBS = 10, SHORTEST = 0.15;
 export function framed( cloud: Cloud ): Frame {
 
 	const { count, along, at } = cloud, even = () => 1, seen = new Uint8Array( count ), out: { a: number; b: number; ribs: number[] }[] = [], middle = [ 0, 1, 2 ].map( ( k ) => { let sum = 0; for ( let n = 0; n < count; n ++ ) sum += at[ n * 3 + k ]; return sum / count; } ), off = ( n: number ) => Math.hypot( ...middle.map( ( m, k ) => at[ n * 3 + k ] - m ) );
@@ -375,8 +375,9 @@ export function boned( cloud: Cloud, frame: Frame, strays: number, lot: () => nu
 		let long = 0;
 		for ( let i = 1; i <= many; i ++ ) {
 
-			const far = apart( at, way[ i - 1 ], way[ i ] );
-			list.push( way[ i - 1 ], way[ i ], Math.floor( lot() * 65536 ), 1, 1, 1, long, long + far );
+			// (one along a rib thins out to its end)
+			const far = apart( at, way[ i - 1 ], way[ i ] ), carries = ( k: number ) => rib ? 1 - 0.95 * k / many : 1;
+			list.push( way[ i - 1 ], way[ i ], Math.floor( lot() * 65536 ), 1, carries( i - 1 ), carries( i ), long, long + far );
 			long += far;
 
 		}
