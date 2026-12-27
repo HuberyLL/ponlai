@@ -1,0 +1,102 @@
+{
+	"sex": "woman",
+	"face": "wn6",
+	"seed": 388,
+	"eye": 0.209,
+	"fold": "inner",
+	"browfull": -0.708,
+	"lips": -0.198,
+	"nod": [1.669, -1.544, 4.713],
+	"dark": 0.791,
+	"curl": 0.35,
+	"do": {
+		"kind": "rings",
+		"part": 0.0,
+		"long": [0.432, 0.432, 0.432],
+		"ahead": 0.351,
+		"ties": [
+			{
+				"side": 1,
+				"at": [0.509, 0.8, -0.237],
+				"out": [1, 0, 0],
+				"of": "upper",
+				"as": "loops",
+				"size": 1.032,
+				"tall": 1.32,
+				"lean": 0.413,
+				"girth": 0.6
+			},
+			{
+				"side": -1,
+				"at": [-0.509, 0.8, -0.237],
+				"out": [-1, 0, 0],
+				"of": "upper",
+				"as": "loops",
+				"size": 1.032,
+				"tall": 1.32,
+				"lean": 0.413,
+				"girth": 0.6
+			}
+		],
+		"wear": [
+			["flowers", [0.46, 0.78, 0.3], 1, 1.8], ["flowers", [-0.46, 0.78, 0.3], 1, 1.8],
+			["wisps", [[1, 3], [-1, 4]]]
+		]
+	},
+	"frame": {
+		"tall": 171.6,
+		"leg": -0.62,
+		"shoulder": -0.13,
+		"hip": -0.05,
+		"bone": -0.5,
+		"fat": 0.25,
+		"fit": 0.6,
+		"age": 22.0
+	},
+	"life": {
+		"mel": 0.447,
+		"blood": 0.512,
+		"tan": 0.647,
+		"freckles": 0.018,
+		"moles": 0.442,
+		"scars": 0.16,
+		"rough": 0.39,
+		"oily": 0.339
+	},
+	"grey": -0.9,
+	"mood": 0.43,
+	"wear": {
+		"hips": {
+			"long_": 0.53,
+			"at": 5.6752,
+			"dye": "walnut",
+			"pattern": "plain",
+			"second": "ochre",
+			"slit": 0.182
+		},
+		"sash": {
+			"high": 0.052,
+			"dye": "indigo",
+			"pattern": "stripes",
+			"second": "hemp",
+			"at": 5.7752,
+			"tails": [0.201, 0.161]
+		},
+		"chest": {"dye": "walnut", "pattern": "border", "second": "ochre"},
+		"neck": {"what": "huang", "drop": 0.096},
+		"ears": [1, -1],
+		"arms": []
+	},
+	"ink": [
+		{
+			"on": "arm",
+			"side": -1,
+			"at": 50.44,
+			"rows": [
+				["line", 0.22], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["lozenge", 1.8], ["gap", 0.16],
+				["line", 0.12], ["gap", 0.16], ["line", 0.22]
+			]
+		}
+	],
+	"fur": 0.0
+}

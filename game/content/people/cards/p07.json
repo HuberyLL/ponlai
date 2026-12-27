@@ -1,0 +1,73 @@
+{
+	"sex": "woman",
+	"parents": ["m16", "wn6"],
+	"seed": 546,
+	"eye": 0.88,
+	"fold": "inner",
+	"browfull": 0.809,
+	"lips": 0.468,
+	"nod": [2.0768, 1.0244, -1.3806],
+	"dark": 0.09,
+	"curl": 0.236,
+	"do": {
+		"kind": "shoulderplait",
+		"part": 0.784,
+		"ties": [
+			{
+				"at": [-0.5, -0.512, -0.74],
+				"as": "plait",
+				"long": 0.433,
+				"fwd": 1,
+				"girth": 0.84,
+				"full": 0.961,
+				"size": 1.278
+			}
+		],
+		"wear": []
+	},
+	"frame": {
+		"tall": 168.9,
+		"leg": -0.19,
+		"shoulder": -0.15,
+		"hip": -0.44,
+		"bone": 0.51,
+		"fat": 0.29,
+		"fit": 0.35,
+		"age": 44.0
+	},
+	"life": {
+		"mel": 0.508,
+		"blood": 0.528,
+		"tan": 0.711,
+		"freckles": 0.47,
+		"moles": 0.434,
+		"scars": 0.047,
+		"rough": 0.466,
+		"oily": 0.527
+	},
+	"grey": 0.42,
+	"mood": 0.39,
+	"wear": {
+		"hips": {
+			"long_": 0.561,
+			"at": 5.5332,
+			"dye": "walnut",
+			"pattern": "plain",
+			"second": "hemp",
+			"slit": 0.124
+		},
+		"sash": {
+			"high": 0.065,
+			"dye": "ochre",
+			"pattern": "lozenge",
+			"second": "walnut",
+			"at": 5.6332,
+			"tails": [0.226, 0.173]
+		},
+		"chest": {"dye": "hemp", "pattern": "plain", "second": "walnut"},
+		"ears": [1, -1],
+		"arms": [{"g0": 0.215, "sg": 1, "kind": "cord2", "r": 0.0024, "turns": 5}]
+	},
+	"ink": [],
+	"fur": 0.0
+}

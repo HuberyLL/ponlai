@@ -1,0 +1,69 @@
+{
+	"sex": "man",
+	"face": "mn3",
+	"seed": 720,
+	"eye": 0.613,
+	"fold": "inner",
+	"browfull": -0.831,
+	"lips": -0.208,
+	"nod": [0.766, -0.847, -1.604],
+	"dark": 0.449,
+	"curl": 0.42,
+	"do": {"kind": "locs", "part": -0.364, "locs": 122, "plaitlong": 0.44, "ahead": 0.561},
+	"frame": {
+		"tall": 182.6,
+		"leg": 0.03,
+		"shoulder": -0.14,
+		"hip": 0.26,
+		"bone": -0.7,
+		"fat": 0.51,
+		"fit": 0.53,
+		"age": 33.0
+	},
+	"life": {
+		"mel": 0.519,
+		"blood": 0.523,
+		"tan": 0.432,
+		"freckles": 0.408,
+		"moles": 0.219,
+		"scars": 0.637,
+		"rough": 0.602,
+		"oily": 0.503
+	},
+	"grey": -0.9,
+	"mood": 0.7,
+	"wear": {
+		"hips": {
+			"long_": 0.351,
+			"at": 0.432,
+			"dye": "walnut",
+			"pattern": "plain",
+			"second": "hemp",
+			"slit": 0.061
+		},
+		"sash": {
+			"high": 0.06,
+			"dye": "ochre",
+			"pattern": "stripes",
+			"second": "walnut",
+			"at": 0.532,
+			"tails": [0.287, 0.174]
+		},
+		"ears": [-1],
+		"arms": [{"g0": 0.545, "sg": 1, "kind": "cord2", "r": 0.0034, "turns": 2}]
+	},
+	"ink": [
+		{
+			"on": "fore",
+			"side": 1,
+			"at": 34.53,
+			"rows": [
+				["line", 0.22], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["dots", 0.42], ["gap", 0.14],
+				["line", 0.12], ["gap", 0.18], ["spiral", 1.9], ["gap", 0.18], ["line", 0.12], ["gap", 0.14],
+				["dots", 0.42], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["line", 0.22]
+			],
+			"round": 26.0
+		}
+	],
+	"fur": 0.336
+}

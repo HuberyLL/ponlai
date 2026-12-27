@@ -1,0 +1,98 @@
+{
+	"sex": "woman",
+	"face": "w01",
+	"seed": 612,
+	"eye": 0.822,
+	"fold": "fan",
+	"browfull": -0.695,
+	"lips": -0.61,
+	"nod": [0.861, 0.139, 4.214],
+	"dark": 0.105,
+	"curl": 0.2,
+	"do": {
+		"kind": "twobuns",
+		"part": -0.043,
+		"ties": [
+			{
+				"side": 1,
+				"at": [0.611, 0.728, -0.28],
+				"out": [1, 0, 0],
+				"as": "knot",
+				"size": 1.136,
+				"girth": 0.62
+			},
+			{
+				"side": -1,
+				"at": [-0.611, 0.728, -0.28],
+				"out": [-1, 0, 0],
+				"as": "knot",
+				"size": 1.136,
+				"girth": 0.62
+			}
+		],
+		"wear": [["wisps", [[-1, 3], [1, 3]]]]
+	},
+	"frame": {
+		"tall": 175.2,
+		"leg": 0.1,
+		"shoulder": -0.08,
+		"hip": 0.31,
+		"bone": 0.03,
+		"fat": 0.29,
+		"fit": 0.67,
+		"age": 36.0
+	},
+	"life": {
+		"mel": 0.394,
+		"blood": 0.529,
+		"tan": 0.659,
+		"freckles": 0.47,
+		"moles": 0.183,
+		"scars": 0.089,
+		"rough": 0.469,
+		"oily": 0.356
+	},
+	"grey": -0.9,
+	"mood": 0.25,
+	"wear": {
+		"hips": {
+			"long_": 0.461,
+			"at": 5.9172,
+			"dye": "moss",
+			"pattern": "plain",
+			"second": "hemp",
+			"slit": 0.166
+		},
+		"sash": {
+			"high": 0.062,
+			"dye": "ochre",
+			"pattern": "stripes",
+			"second": "smoke",
+			"at": 6.0172,
+			"tails": [0.282, 0.296]
+		},
+		"chest": {"dye": "hemp", "pattern": "border", "second": "moss"},
+		"neck": {"what": "shells", "drop": 0.071},
+		"ears": [1, -1],
+		"arms": [{"g0": 0.232, "sg": -1, "stone": true}]
+	},
+	"ink": [
+		{
+			"on": "arm",
+			"side": -1,
+			"at": 50.18,
+			"rows": [
+				["teeth", 1.15], ["gap", 0.14], ["line", 0.16], ["gap", 0.16], ["dots", 0.42], ["gap", 0.16],
+				["line", 0.16], ["gap", 0.14], ["teeth2", 1.15]
+			]
+		},
+		{
+			"on": "fore",
+			"side": -1,
+			"at": 36.36,
+			"rows": [["line", 0.2], ["gap", 0.34], ["line", 0.2], ["gap", 0.34], ["line", 0.2]],
+			"round": 26.0
+		}
+	],
+	"fur": 0.0
+}

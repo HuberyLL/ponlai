@@ -1,0 +1,112 @@
+{
+	"sex": "man",
+	"face": "m16",
+	"seed": 156,
+	"eye": 0.705,
+	"fold": "none",
+	"browfull": -0.722,
+	"lips": -0.069,
+	"nod": [1.29, -1.613, -1.828],
+	"dark": 0.104,
+	"curl": 0.35,
+	"do": {
+		"kind": "halfknot",
+		"comb": "back",
+		"long": [0.295, 0.295, 0.295],
+		"ahead": 0.432,
+		"ties": [
+			{
+				"of": "upper",
+				"at": [0, 0.813, -0.6],
+				"as": "knot",
+				"size": 0.927,
+				"full": 0.441,
+				"girth": 0.6
+			}
+		]
+	},
+	"frame": {
+		"tall": 184,
+		"leg": 0.5,
+		"shoulder": 0.8,
+		"hip": 0,
+		"bone": 0.6,
+		"fat": 0.36,
+		"fit": 0.75,
+		"age": 41
+	},
+	"life": {
+		"mel": 0.55,
+		"blood": 0.5,
+		"tan": 0.9,
+		"freckles": 0.0,
+		"moles": 0.2,
+		"scars": 0.5,
+		"rough": 0.7,
+		"oily": 0.55
+	},
+	"mood": 0.77,
+	"whiskers": {
+		"kind": "full",
+		"lip": 0.8,
+		"chin": 0.9,
+		"jaw": 0.65,
+		"cheek": 0.16,
+		"neck": 0.35,
+		"long": [0.013, 0.04, 0.018]
+	},
+	"wear": {
+		"hips": {
+			"long_": 0.437,
+			"at": 0.798,
+			"dye": "sky",
+			"pattern": "stripes",
+			"second": "indigo",
+			"slit": 0.147
+		},
+		"sash": {
+			"high": 0.045,
+			"dye": "hemp",
+			"pattern": "meander",
+			"second": "indigo",
+			"at": 0.898,
+			"tails": [0.241, 0.218]
+		},
+		"neck": {"what": "beads", "drop": 0.116},
+		"ears": [],
+		"arms": [{"g0": 0.232, "sg": -1, "stone": true}]
+	},
+	"ink": [
+		{
+			"on": "cap",
+			"side": -1,
+			"at": 0.0,
+			"rows": [
+				["gap", 1.6], ["dots", 0.5], ["gap", 0.25], ["line", 0.2], ["gap", 0.3], ["cloud", 2.2],
+				["gap", 0.3], ["line", 0.2], ["gap", 0.2], ["water", 2.6], ["gap", 0.2], ["line", 0.2],
+				["gap", 0.15], ["teeth2", 1.2]
+			]
+		},
+		{
+			"on": "fore",
+			"side": -1,
+			"at": 35.18,
+			"rows": [
+				["teeth", 1.15], ["gap", 0.14], ["line", 0.16], ["gap", 0.16], ["dots", 0.42], ["gap", 0.16],
+				["line", 0.16], ["gap", 0.14], ["teeth2", 1.15]
+			],
+			"round": 26.0
+		},
+		{
+			"on": "calf",
+			"side": -1,
+			"at": 32.44,
+			"rows": [
+				["line", 0.22], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["lozenge", 1.8], ["gap", 0.16],
+				["line", 0.12], ["gap", 0.16], ["line", 0.22]
+			],
+			"round": 35.0
+		}
+	],
+	"fur": 0.35
+}

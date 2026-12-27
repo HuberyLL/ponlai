@@ -1,0 +1,54 @@
+{
+	"sex": "woman",
+	"face": "w15",
+	"seed": 425,
+	"eye": 0.243,
+	"fold": "inner",
+	"browfull": 0.786,
+	"lips": 0.155,
+	"nod": [2.102, -0.147, 2.173],
+	"dark": 0.443,
+	"curl": 0.12,
+	"do": {
+		"kind": "twinplaits",
+		"part": 0.089,
+		"ties": [
+			{
+				"side": 1,
+				"at": [0.631, -0.398, -0.55],
+				"out": [1, 0, 0],
+				"as": "plait",
+				"long": 0.411,
+				"fwd": 1,
+				"size": 1.076,
+				"girth": 0.64
+			},
+			{
+				"side": -1,
+				"at": [-0.631, -0.398, -0.55],
+				"out": [-1, 0, 0],
+				"as": "plait",
+				"long": 0.411,
+				"fwd": 1,
+				"size": 1.076,
+				"girth": 0.64
+			}
+		],
+		"wear": [["wisps", [[1, 3], [-1, 4]]]]
+	},
+	"frame": {"age": 13, "fat": 0.36, "tall": 168},
+	"life": {
+		"mel": 0.35,
+		"blood": 0.58,
+		"tan": 0.35,
+		"freckles": 0.05,
+		"moles": 0.0,
+		"scars": 0.0,
+		"rough": 0.1,
+		"oily": 0.3
+	},
+	"mood": 0.36,
+	"wear": {"dress": {"dye": "hemp", "pattern": "border", "second": "madder"}},
+	"ink": [],
+	"fur": 0.0
+}

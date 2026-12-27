@@ -1,0 +1,70 @@
+{
+	"sex": "man",
+	"face": "m09",
+	"seed": 232,
+	"eye": 0.206,
+	"fold": "none",
+	"browfull": 0.133,
+	"lips": -0.568,
+	"nod": [2.246, -1.688, -2.76],
+	"dark": 0.822,
+	"curl": 0.15,
+	"do": {
+		"kind": "topknot",
+		"ties": [{"at": [0, 0.861, -0.501], "as": "knot", "size": 0.929, "full": 0.458, "girth": 0.8, "pin": 1}]
+	},
+	"frame": {
+		"tall": 180,
+		"leg": 0,
+		"shoulder": 0.1,
+		"hip": 0,
+		"bone": 0.2,
+		"fat": 0.32,
+		"fit": 0.5,
+		"age": 74
+	},
+	"life": {
+		"mel": 0.49,
+		"blood": 0.52,
+		"tan": 0.6,
+		"freckles": 0.05,
+		"moles": 0.5,
+		"scars": 0.4,
+		"rough": 0.6,
+		"oily": 0.45
+	},
+	"grey": 0.3,
+	"mood": 0.46,
+	"whiskers": {
+		"kind": "long",
+		"lip": 0.75,
+		"chin": 0.85,
+		"jaw": 0.3,
+		"cheek": 0.04,
+		"neck": 0.25,
+		"long": [0.032, 0.15, 0.045]
+	},
+	"wear": {
+		"hips": {
+			"long_": 0.343,
+			"at": 5.4752,
+			"dye": "hemp",
+			"pattern": "border",
+			"second": "indigo",
+			"slit": 0.062
+		},
+		"sash": {
+			"high": 0.047,
+			"dye": "indigo",
+			"pattern": "lozenge",
+			"second": "hemp",
+			"at": 5.5752,
+			"tails": [0.216, 0.168]
+		},
+		"neck": {"what": "shells", "drop": 0.111},
+		"ears": [1, -1],
+		"arms": [{"g0": 0.232, "sg": -1, "stone": true}]
+	},
+	"ink": [],
+	"fur": 0.45
+}
