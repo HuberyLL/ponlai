@@ -65,23 +65,17 @@ function changed( numbers, changes ) {
 
 }
 
-/** The share of a surface's vertices whose normal none of the triangles round them agrees with: these were wound the wrong way round, a renderer lights them from inside, and they come out black. */
+/** The share of a surface's area whose triangles agree with none of their three normals: these were wound the wrong way round, a renderer lights them from inside, and they come out black. (By area: where a sheet is cut to a rim there are always slivers folded over, many by number and too small to be seen.) */
 function turnedIn( { position, normal, index } ) {
 
-	const seen = new Uint8Array( position.length / 3 );
+	let all = 0, bad = 0;
 	for ( let t = 0; t < index.length; t += 3 ) {
 
 		const a = 3 * index[ t ], b = 3 * index[ t + 1 ], c = 3 * index[ t + 2 ];
 		const ex = position[ b ] - position[ a ], ey = position[ b + 1 ] - position[ a + 1 ], ez = position[ b + 2 ] - position[ a + 2 ], fx = position[ c ] - position[ a ], fy = position[ c + 1 ] - position[ a + 1 ], fz = position[ c + 2 ] - position[ a + 2 ];
-		const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx;
-		for ( const v of [ a, b, c ] ) seen[ v / 3 ] |= nx * normal[ v ] + ny * normal[ v + 1 ] + nz * normal[ v + 2 ] >= 0 ? 3 : 1;
-
-	}
-	let all = 0, bad = 0;
-	for ( const k of seen ) {
-
-		all += k & 1;
-		bad += k === 1 ? 1 : 0;
+		const nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx, area = Math.hypot( nx, ny, nz );
+		all += area;
+		if ( [ a, b, c ].every( ( v ) => nx * normal[ v ] + ny * normal[ v + 1 ] + nz * normal[ v + 2 ] < 0 ) ) bad += area;
 
 	}
 	return all && bad / all;
@@ -121,7 +115,7 @@ function judged( of, mesh ) {
 	for ( const [ surface, a ] of Object.entries( mesh.arrays() ) ) {
 
 		const share = turnedIn( a );
-		if ( share > 0.005 ) console.warn( `${ of } ${ surface }: ${ ( 100 * share ).toFixed( 1 ) } % of its vertices have only triangles that face the other way, and will be black` );
+		if ( share > 0.001 ) console.warn( `${ of } ${ surface }: ${ ( 100 * share ).toFixed( 1 ) } % of its area faces the other way, and will be black` );
 
 	}
 

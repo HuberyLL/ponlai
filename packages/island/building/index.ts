@@ -58,6 +58,7 @@ import { ROME_ROOFS, ROME_ROOF_SAMPLES } from './rome/Roofs.ts';
 import { ROME_STONES, ROME_STONE_SAMPLES } from './rome/Stones.ts';
 import { ROME_WALLS, ROME_WALL_SAMPLES } from './rome/Walls.ts';
 import { ROME_WHOLE_SAMPLES, ROME_WORKS } from './rome/Wholes.ts';
+import { SPACE_WHOLE_SAMPLES, SPACE_WORKS } from './space/Wholes.ts';
 import { JAPAN } from './japan/Lists.ts';
 import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
 import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
@@ -217,6 +218,7 @@ export const TABLES = apart( {
 	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
 	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
 	europe1500Wholes: { numbers: EUROPE1500_WORKS, samples: { ...EUROPE1500_WHOLE_SAMPLES, ...EUROPE1500_SCENE_SAMPLES } },
+	spaceWholes: { numbers: SPACE_WORKS, samples: SPACE_WHOLE_SAMPLES },
 	ancientWholes: { numbers: ANCIENT, samples: ANCIENT_WHOLE_SAMPLES },
 	ancientParts: { numbers: ANCIENT, samples: ANCIENT_PART_SAMPLES },
 	indiaWholes: { numbers: INDIA, samples: INDIA_WHOLE_SAMPLES },
