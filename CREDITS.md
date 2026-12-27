@@ -65,10 +65,6 @@ and carries the notice.
 Not in the repository: they ship in the assets release that `assets.lock.json` names, at the paths
 given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in the tool's header.
 
-- *Rock Face 03*, Dario Barresi and Rico Cilliers,
-  [Poly Haven](https://polyhaven.com/a/rock_face_03), CC0-1.0: `public/textures/rock/`.
-- *Brown Mud Leaves 01*, Rob Tuytel,
-  [Poly Haven](https://polyhaven.com/a/brown_mud_leaves_01), CC0-1.0: `public/textures/ground/`.
 - *CGI Moon Kit*, Ernie Wright, NASA's Scientific Visualization Studio,
   [SVS 4720](https://svs.gsfc.nasa.gov/4720/), public domain; credit: NASA's Scientific
   Visualization Studio. `public/sky/moon/`.
@@ -81,8 +77,7 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   acknowledgement, which this is. `public/sky/stars.bin`.
 - *Ultimate Modular Men Pack*, Quaternius,
   [quaternius.com](https://quaternius.com/packs/ultimatemodularcharacters.html), CC0-1.0:
-  `public/characters/hanming/` and `public/characters/hanming-hips/` are built from it, and
-  Ponlai's changes to it are MIT.
+  `public/characters/hanming-hips/` is built from it, and Ponlai's changes to it are MIT.
 - *RoboMoCap*, BitRobot, [huggingface.co/datasets/BitRobot/robomocap](https://huggingface.co/datasets/BitRobot/robomocap)
   ([arXiv 2611.10994](https://arxiv.org/abs/2611.10994)), CC-BY-4.0:
   `public/characters/motions/man.motion`, `woman.motion`, `man.more.motion` and `woman.more.motion`
@@ -129,11 +124,9 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   in `public/people/`.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
-  public domain: `public/characters/hanming/textures/feather-atlas.png` and its copy in
-  `public/characters/hanming-hips/textures/`.
+  public domain: `public/characters/hanming-hips/textures/feather-atlas.png`.
 - *Wicker 005*, Lennart Demes, [ambientCG](https://ambientcg.com/view?id=Wicker005), CC0-1.0:
-  `public/characters/hanming/textures/wicker-*` and their copies in
-  `public/characters/hanming-hips/textures/`.
+  `public/characters/hanming-hips/textures/wicker-*`.
 - Cloud shape noise, © 2026 DRG Software Solutions LLC, from
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro
