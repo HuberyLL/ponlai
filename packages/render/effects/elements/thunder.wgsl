@@ -116,7 +116,7 @@ fn torn( a: vec3f, b: vec3f, who: vec3u, much: f32 ) -> vec3f {
 
 	let lot = chances( who, 1 );
 	let more = chances( who, 2 );
-	return 0.5 * ( a + b ) + ( lot - 0.5 ) * ( distance( a, b ) * much * ( 0.3 + 2.4 * more.x * more.x * more.x * more.x ) );
+	return 0.5 * ( a + b ) + ( lot - 0.5 ) * ( distance( a, b ) * much * ( 0.55 + 2.2 * more.x * more.x * more.x * more.x ) );
 
 }
 
@@ -180,13 +180,13 @@ fn asSeen( c: vec3f ) -> vec3f {
 		let head = exp( - ( s.front - along ) / ( 0.05 * s.all ) ) * select( 0.0, 1.0, s.front < s.all );
 		let colour = mix( e.cool, e.hot, clamp( main_ + 0.5 * share * s.white, 0, 1 ) );
 		let breaks = smoothstep( 1.5 * s.apart - 0.35, 1.5 * s.apart + 0.15, fract( lot.y + 0.3 * lot.z ) );
-		let light = colour * ( heat + 0.25 * head * share ) + e.after * ( e.glows * s.glow * share * breaks );
+		let light = colour * ( heat + 1.5 * s.limbs * head * share ) + e.after * ( e.glows * s.glow * share * breaks );
 		points[ slot * POINTS + p ] = Knot( at[ p ], squeezed( asSeen( light ) * ( e.bright * seen * KEPT ) ) );
 
 	}
 	let own = vec2f( first.z, last.z );
 	let wide = s.wide * mix( clamp( 1.3 * pow( vec2f( t.from_, t.to_ ), vec2f( 0.45 ) ), vec2f( 0.12 ), vec2f( 1 ) ), 0.4 + 1.3 * own * own, main_ );
 	cores[ slot ] = vec4u( bitcast<vec2u>( wide ), squeezed( asSeen( e.cool ) * ( e.bright * e.halo * ( main_ * s.trunk + runs ) * select( 0.0, 1.0, t.far <= s.front ) * KEPT ) ),
-		squeezed( asSeen( e.after ) * ( e.bright * e.silks * s.glow * pow( 0.5 * ( t.from_ + t.to_ ), 0.5 ) * select( 0.0, 1.0, t.far <= s.front ) * KEPT ) ) );
+		squeezed( asSeen( e.after ) * ( e.bright * e.silks * s.glow / max( s.wide, 1e-6 ) * 1e-3 * select( 0.0, 1.0, t.far <= s.front ) * KEPT ) ) );
 
 }

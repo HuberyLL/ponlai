@@ -32,49 +32,59 @@ function apart( at: Float32Array, n: number, m: number ): number {
 
 }
 
-const cellsOf = ( gap: number ) => ( x: number, y: number, z: number ): number => ( Math.imul( Math.floor( x / gap ), 73856093 ) ^ Math.imul( Math.floor( y / gap ), 19349663 ) ^ Math.imul( Math.floor( z / gap ), 83492791 ) ) | 0;
-
+/** After how many places in a row that were taken there is hardly any room left. */
+const FULL = 1500;
 /** Keeps of places that come one after another those that have none within `gap`, and finds the neighbours of each. */
 function strewn( gap: number, most: number, tries: number, next: () => { at: readonly number[]; off?: readonly number[]; along?: readonly number[]; told: readonly number[] } ): Cloud {
 
-	const cell = cellsOf( gap ), own = new Map<number, number[]>(), at: number[] = [], off: number[] = [], along: number[] = [], told: number[] = [];
-	/** calls for all knots in the cells round a place */
-	const round = ( [ x, y, z ]: readonly number[], far: number, call: ( n: number ) => boolean | void ): boolean => {
+	// (which knots lie in a cell: the last that came, and for each the one before it. Where two cells share a place in the
+	// list no harm is done, for how far they are is asked anyway)
+	const SLOTS = 1 << 14, cell = 2 * gap, last = new Int32Array( SLOTS ).fill( - 1 ), before = new Int32Array( most ), at: number[] = [], off: number[] = [], along: number[] = [], told: number[] = [];
+	const slot = ( i: number, j: number, k: number ) => ( Math.imul( i, 73856093 ) ^ Math.imul( j, 19349663 ) ^ Math.imul( k, 83492791 ) ) & ( SLOTS - 1 );
+	/** calls for all knots that lie nearer to a place than `far`, until one says that is enough */
+	const round = ( [ x, y, z ]: readonly number[], far: number, call: ( n: number, far: number ) => boolean | void ): boolean => {
 
-		for ( let i = - far; i <= far; i ++ ) for ( let j = - far; j <= far; j ++ ) for ( let k = - far; k <= far; k ++ ) for ( const n of own.get( cell( x + i * gap, y + j * gap, z + k * gap ) ) ?? [] ) if ( call( n ) ) return true;
+		const to = [ x, y, z ].map( ( v ) => Math.floor( ( v + far ) / cell ) );
+		for ( let i = Math.floor( ( x - far ) / cell ); i <= to[ 0 ]; i ++ ) for ( let j = Math.floor( ( y - far ) / cell ); j <= to[ 1 ]; j ++ ) for ( let k = Math.floor( ( z - far ) / cell ); k <= to[ 2 ]; k ++ ) for ( let n = last[ slot( i, j, k ) ]; n >= 0; n = before[ n ] ) {
+
+			const a = at[ n * 3 ] - x, b = at[ n * 3 + 1 ] - y, c = at[ n * 3 + 2 ] - z, d = a * a + b * b + c * c;
+			if ( d < far * far && call( n, Math.sqrt( d ) ) ) return true;
+
+		}
 		return false;
 
 	};
-	const from = ( n: number, p: readonly number[] ) => Math.sqrt( ( at[ n * 3 ] - p[ 0 ] ) ** 2 + ( at[ n * 3 + 1 ] - p[ 1 ] ) ** 2 + ( at[ n * 3 + 2 ] - p[ 2 ] ) ** 2 );
-	for ( let t = 0; t < tries && at.length < most * 3; t ++ ) {
+	for ( let t = 0, taken = 0; t < tries && taken < FULL && at.length < most * 3; t ++ ) {
 
 		const one = next();
-		if ( round( one.at, 1, ( n ) => from( n, one.at ) < gap ) ) continue;
-		const key = cell( ...one.at as [ number, number, number ] ), there = own.get( key );
-		if ( there ) there.push( at.length / 3 ); else own.set( key, [ at.length / 3 ] );
+		if ( round( one.at, gap, () => true ) ) { taken ++; continue; }
+		const own = slot( ...one.at.map( ( v ) => Math.floor( v / cell ) ) as [ number, number, number ] );
+		taken = 0;
+		before[ at.length / 3 ] = last[ own ];
+		last[ own ] = at.length / 3;
 		at.push( ...one.at );
 		told.push( ...one.told );
 		if ( one.off ) off.push( ...one.off );
 		if ( one.along ) along.push( ...one.along );
 
 	}
-	const count = at.length / 3, near = new Int32Array( count * NEAR ).fill( - 1 ), sharp = new Float32Array( count );
+	const count = at.length / 3, near = new Int32Array( count * NEAR ).fill( - 1 ), sharp = new Float32Array( count ), seen = new Int32Array( count ).fill( - 1 );
 	for ( let n = 0; n < count; n ++ ) {
 
-		const p = at.slice( n * 3, n * 3 + 3 ), found: [ number, number ][] = [], seen = new Set<number>();
-		round( p, 2, ( m ) => {
+		const p = at.slice( n * 3, n * 3 + 3 ), found: [ number, number ][] = [];
+		round( p, 2 * gap, ( m, far ) => {
 
-			if ( m === n || seen.has( m ) ) return;
-			seen.add( m );
-			const far = from( m, p );
+			if ( m === n || seen[ m ] === n ) return;
+			seen[ m ] = n;
 			// (not through what is thin to its other side)
-			if ( far < 2 * gap && ! ( off.length && off[ n * 3 ] * off[ m * 3 ] + off[ n * 3 + 1 ] * off[ m * 3 + 1 ] + off[ n * 3 + 2 ] * off[ m * 3 + 2 ] < - 0.3 ) ) found.push( [ far, m ] );
+			if ( ! ( off.length && off[ n * 3 ] * off[ m * 3 ] + off[ n * 3 + 1 ] * off[ m * 3 + 1 ] + off[ n * 3 + 2 ] * off[ m * 3 + 2 ] < - 0.3 ) ) found.push( [ far, m ] );
 
 		} );
 		found.sort( ( a, b ) => a[ 0 ] - b[ 0 ] || a[ 1 ] - b[ 1 ] );
-		found.slice( 0, NEAR ).forEach( ( [ , m ], k ) => { near[ n * NEAR + k ] = m; } );
+		found.length = Math.min( found.length, NEAR );
 		// (how far all its neighbours lie to one side of it)
-		const all = Math.max( Math.min( found.length, NEAR ), 1 ), aside = [ 0, 1, 2 ].map( ( a ) => found.slice( 0, NEAR ).reduce( ( sum, [ far, m ] ) => sum + ( at[ m * 3 + a ] - p[ a ] ) / far, 0 ) / all );
+		const aside = [ 0, 0, 0 ];
+		found.forEach( ( [ far, m ], k ) => { near[ n * NEAR + k ] = m; for ( let a = 0; a < 3; a ++ ) aside[ a ] += ( at[ m * 3 + a ] - p[ a ] ) / far / found.length; } );
 		sharp[ n ] = Math.min( 1, Math.hypot( ...aside ) * 1.4 );
 
 	}
@@ -88,22 +98,22 @@ export function over( { at, off, long, moments = 1 }: Shape, gap: number, most: 
 	const lot = lots( 17 ), lines = at.length / 3 / long / moments, moment = ( moments >> 1 ) * lines * long;
 	const all = strewn( gap, most, 12 * most, () => {
 
-		const line = Math.min( Math.floor( lot() * lines ), lines - 1 ), along = lot(), x = along * ( long - 1 ), i = Math.min( Math.floor( x ), long - 2 ), t = x - i, a = ( moment + line * long + i ) * 3, mix = ( of: Float32Array ) => [ 0, 1, 2 ].map( ( k ) => of[ a + k ] + ( of[ a + 3 + k ] - of[ a + k ] ) * t );
-		const goes = [ 0, 1, 2 ].map( ( k ) => at[ a + 3 + k ] - at[ a + k ] ), far = Math.max( Math.hypot( ...goes ), 1e-9 );
-		return { at: mix( at ), off: mix( off ), along: goes.map( ( v ) => v / far ), told: [ line, along, 0, 0 ] };
+		const line = Math.min( Math.floor( lot() * lines ), lines - 1 ), along = lot(), x = along * ( long - 1 ), i = Math.min( Math.floor( x ), long - 2 ), t = x - i, p = moment + line * long + i, a = p * 3, far = Math.max( apart( at, p, p + 1 ), 1e-9 );
+		const mix = ( of: Float32Array ) => [ of[ a ] + ( of[ a + 3 ] - of[ a ] ) * t, of[ a + 1 ] + ( of[ a + 4 ] - of[ a + 1 ] ) * t, of[ a + 2 ] + ( of[ a + 5 ] - of[ a + 2 ] ) * t ];
+		return { at: mix( at ), off: mix( off ), along: [ ( at[ a + 3 ] - at[ a ] ) / far, ( at[ a + 4 ] - at[ a + 1 ] ) / far, ( at[ a + 5 ] - at[ a + 2 ] ) / far ], told: [ line, along, 0, 0 ] };
 
 	} );
 	const of = ( list: Float32Array, n: number, many = 3 ) => Array.from( list.subarray( n * many, n * many + many ) ), outside: number[] = [];
 	for ( let n = 0; n < all.count; n ++ ) {
 
-		const p = of( all.at, n ), way = of( all.off!, n );
 		let out = 0;
 		for ( let k = 0; k < NEAR; k ++ ) {
 
 			const m = all.near[ n * NEAR + k ];
 			if ( m < 0 ) continue;
-			const goes = of( all.at, m ).map( ( v, a ) => v - p[ a ] );
-			if ( goes[ 0 ] * way[ 0 ] + goes[ 1 ] * way[ 1 ] + goes[ 2 ] * way[ 2 ] > 0.6 * Math.hypot( ...goes ) ) out ++;
+			let up = 0;
+			for ( let a = 0; a < 3; a ++ ) up += ( all.at[ m * 3 + a ] - all.at[ n * 3 + a ] ) * all.off![ n * 3 + a ];
+			if ( up > 0.6 * apart( all.at, n, m ) ) out ++;
 
 		}
 		if ( out < 2 ) outside.push( n );
@@ -122,12 +132,27 @@ export function over( { at, off, long, moments = 1 }: Shape, gap: number, most: 
 	}
 	let k = 0;
 	const cloud = strewn( gap, most, whole.length, () => { const n = whole[ k ++ ]; return { at: of( all.at, n ), off: of( all.off!, n ), along: of( all.along!, n ), told: of( all.told, n, 4 ) }; } );
-	// (lines that lie side by side now and draw apart at another moment, as those of two feathers do, are not one skin)
-	const { told, near } = cloud, between = ( now: number, one: number, other: number, i: number ) => apart( at, ( now * lines + one ) * long + i, ( now * lines + other ) * long + i ), often = moments > 1 ? [ 0.12, 0.3, 0.7, 0.88 ].map( ( part ) => Math.floor( part * moments ) ) : [];
+	if ( moments === 1 ) return cloud;
+	// Lines that lie side by side now and draw apart at another moment, as those of two feathers do, are not one skin; but each
+	// part hangs from the rest where it stays closest to it
+	const { count, told, near } = cloud, beside = near.slice(), drift = new Float32Array( near.length ), cut: number[] = [], often = [ 0.12, 0.3, 0.7, 0.88 ].map( ( part ) => Math.floor( part * moments ) );
+	const between = ( now: number, one: number, other: number, i: number ) => apart( at, ( now * lines + one ) * long + i, ( now * lines + other ) * long + i );
+	const part = Int32Array.from( { length: count }, ( _, n ) => n ), partOf = ( n: number ): number => { while ( part[ n ] !== n ) n = part[ n ] = part[ part[ n ] ]; return n; };
 	for ( let i = 0; i < near.length; i ++ ) if ( near[ i ] >= 0 ) {
 
-		const n = Math.floor( i / NEAR ) * 4, one = told[ n ], other = told[ near[ i ] * 4 ], where = Math.round( told[ n + 1 ] * ( long - 1 ) );
-		if ( one !== other && often.some( ( now ) => Math.abs( between( now, one, other, where ) - between( moments >> 1, one, other, where ) ) > 4 * gap ) ) near[ i ] = - 1;
+		const n = Math.floor( i / NEAR ), one = told[ n * 4 ], other = told[ near[ i ] * 4 ], where = Math.round( told[ n * 4 + 1 ] * ( long - 1 ) );
+		if ( one !== other ) { const now = between( moments >> 1, one, other, where ); for ( const m of often ) drift[ i ] = Math.max( drift[ i ], Math.abs( between( m, one, other, where ) - now ) ); }
+		if ( drift[ i ] > 4 * gap ) { near[ i ] = - 1; cut.push( i ); } else part[ partOf( n ) ] = partOf( near[ i ] );
+
+	}
+	for ( const i of cut.sort( ( a, b ) => drift[ a ] - drift[ b ] || a - b ) ) {
+
+		const n = Math.floor( i / NEAR ), m = beside[ i ], back = beside.indexOf( n, m * NEAR );
+		if ( drift[ i ] > 12 * gap ) break;
+		if ( partOf( n ) === partOf( m ) ) continue;
+		part[ partOf( n ) ] = partOf( m );
+		near[ i ] = m;
+		if ( back >= 0 && back < ( m + 1 ) * NEAR ) near[ back ] = n;
 
 	}
 	return cloud;
@@ -292,33 +317,47 @@ function easiest( { count, at, near, gap }: Cloud, from: number, hard: ( n: numb
 
 const back = ( by: Int32Array, to: number ): number[] => { const way = [ to ]; while ( by[ way[ way.length - 1 ] ] >= 0 ) way.push( by[ way[ way.length - 1 ] ] ); return way.reverse(); };
 
-/** The two knots of a cloud that are farthest from each other over it, the first where its lines begin. */
-export function ends( cloud: Cloud ): [ number, number ] {
+/** Of each part of a cloud that hangs together and is no mere bit of it the two knots that are farthest from each other over it, the first where its lines begin. */
+export function ends( cloud: Cloud ): [ number, number ][] {
 
-	const { count, along, at } = cloud, even = () => 1;
-	let most = easiest( cloud, 0, even );
-	for ( const n of [ count >> 2, count >> 1, 3 * count >> 2 ] ) { const other = easiest( cloud, n, even ); if ( other.met > most.met ) most = other; }
-	const a = most.last, { last: b, by } = easiest( cloud, a, even ), way = back( by, b );
-	const goes = along ? way.slice( 1 ).reduce( ( sum, n, i ) => sum + [ 0, 1, 2 ].reduce( ( s, k ) => s + along[ n * 3 + k ] * ( at[ n * 3 + k ] - at[ way[ i ] * 3 + k ] ), 0 ), 0 ) : 1;
-	return goes < 0 ? [ b, a ] : [ a, b ];
+	const { count, along, at } = cloud, even = () => 1, seen = new Uint8Array( count ), out: [ number, number ][] = [];
+	for ( let n = 0; n < count; n ++ ) {
+
+		if ( seen[ n ] ) continue;
+		const all = easiest( cloud, n, even );
+		all.long.forEach( ( far, m ) => { if ( far < Infinity ) seen[ m ] = 1; } );
+		if ( all.met < 0.04 * count ) continue;
+		const a = all.last, { last: b, by } = easiest( cloud, a, even ), way = back( by, b );
+		const goes = along ? way.slice( 1 ).reduce( ( sum, n, i ) => sum + [ 0, 1, 2 ].reduce( ( s, k ) => s + along[ n * 3 + k ] * ( at[ n * 3 + k ] - at[ way[ i ] * 3 + k ] ), 0 ), 0 ) : 1;
+		out.push( goes < 0 ? [ b, a ] : [ a, b ] );
+
+	}
+	return out;
 
 }
 
-/** One arc from one end of a cloud to the other: the easiest way where it is by chance hard or easy to pass each knot, so that it is as crooked as a discharge and yet goes where the shape goes. Where the shape closes on itself it comes back the other way. */
-export function spined( cloud: Cloud, [ a, b ]: readonly [ number, number ], lot: () => number, list: number[] ): Tree {
+/** One arc from one end of a cloud to the other, or of each of its parts: the easiest way where it is by chance hard or easy to pass each knot, so that it is as crooked as a discharge and yet goes where the shape goes. Where the shape closes on itself it comes back the other way. */
+export function spined( cloud: Cloud, parts: readonly ( readonly [ number, number ] )[], lot: () => number, list: number[] ): Tree {
 
-	const { count, at } = cloud, hard = Float32Array.from( { length: count }, () => 0.3 + 3 * lot() ** 3 ), there = easiest( cloud, a, ( n ) => hard[ n ] ), out = back( there.by, b ), far = out.map( () => 0 );
-	for ( let i = 1; i < out.length; i ++ ) far[ i ] = far[ i - 1 ] + apart( at, out[ i - 1 ], out[ i ] );
-	const all = far[ out.length - 1 ], posts = out.filter( ( _, i ) => i % 3 === 0 && Math.abs( far[ i ] / all - 0.5 ) < 0.28 ), shut = Uint8Array.from( { length: count }, ( _, n ) => posts.some( ( p ) => apart( at, n, p ) < 0.14 * all ) ? 1 : 0 );
-	const home = easiest( cloud, b, ( n ) => hard[ n ] * ( shut[ n ] ? 40 : 1 ) ), way = home.long[ a ] < 3 * there.long[ b ] ? [ ...out, ...back( home.by, a ).slice( 1 ) ] : out, first = list.length / STRETCH;
+	const { count, at } = cloud, hard = Float32Array.from( { length: count }, () => 0.3 + 3 * lot() ** 3 ), first = list.length / STRETCH, all: number[] = [];
 	let long = 0;
-	for ( let i = 1; i < way.length; i ++ ) {
+	for ( const [ a, b ] of parts ) {
 
-		const far = apart( at, way[ i - 1 ], way[ i ] );
-		list.push( way[ i - 1 ], way[ i ], Math.floor( lot() * 65536 ), 1, 1, 1, long, long + far );
-		long += far;
+		const there = easiest( cloud, a, ( n ) => hard[ n ] ), out = back( there.by, b ), far = out.map( () => 0 );
+		for ( let i = 1; i < out.length; i ++ ) far[ i ] = far[ i - 1 ] + apart( at, out[ i - 1 ], out[ i ] );
+		const whole = far[ out.length - 1 ], posts = out.filter( ( _, i ) => i % 3 === 0 && Math.abs( far[ i ] / whole - 0.5 ) < 0.28 ), shut = Uint8Array.from( { length: count }, ( _, n ) => posts.some( ( p ) => apart( at, n, p ) < 0.14 * whole ) ? 1 : 0 );
+		const home = easiest( cloud, b, ( n ) => hard[ n ] * ( shut[ n ] ? 40 : 1 ) ), way = home.long[ a ] < 3 * there.long[ b ] ? [ ...out, ...back( home.by, a ).slice( 1 ) ] : out;
+		for ( let i = 1; i < way.length; i ++ ) {
+
+			const far = apart( at, way[ i - 1 ], way[ i ] );
+			list.push( way[ i - 1 ], way[ i ], Math.floor( lot() * 65536 ), 1, 1, 1, long, long + far );
+			long += far;
+
+		}
+		all.push( ...way );
 
 	}
-	return { root: a, tip: b, first, count: way.length - 1, thins: [ way.length - 1 ], long, reach: apart( at, a, b ), way };
+	const many = list.length / STRETCH - first, root = all[ 0 ] ?? 0, tip = all[ all.length - 1 ] ?? 0;
+	return { root, tip, first, count: many, thins: [ many ], long, reach: apart( at, root, tip ), way: all };
 
 }

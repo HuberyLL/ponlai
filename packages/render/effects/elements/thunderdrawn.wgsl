@@ -87,17 +87,19 @@ fn before( x: f32 ) -> f32 { return 1 / ( 1 + exp( - 1.7 * clamp( x, - 9, 9 ) ) 
 
 }
 
-/** The thin coat of air that shines round an arc which carries much: drawn from knot to knot, for it is too soft to show what lies between. */
-const COAT = 0.004;
+/** The thin coat of air that shines round an arc which carries much, half how wide it is where it is brightest, metres, and how far out it is drawn, over that. It is too soft to show the smallest kinks: half as many pieces tell it. */
+const COAT = 0.003;
 const ROUND = 9.0;
-@vertex fn coat( @builtin( vertex_index ) v: u32, @builtin( instance_index ) slot: u32 ) -> Corner {
+const COATED = 4u;
+@vertex fn coat( @builtin( vertex_index ) v: u32, @builtin( instance_index ) i: u32 ) -> Corner {
 
 	var out: Corner;
 	out.clip = vec4f( 0, 0, 2, 1 );
+	let slot = i / COATED;
 	let c = cores[ slot ];
 	if ( c.z == 0 ) { return out; }
-	let p = points[ slot * POINTS ];
-	let q = points[ slot * POINTS + PIECES ];
+	let p = points[ slot * POINTS + 2 * ( i % COATED ) ];
+	let q = points[ slot * POINTS + 2 * ( i % COATED ) + 2 ];
 	let half = vec2f( eye.right.w, eye.up.w ) * 0.5;
 	let a = shownAt( p.at, half );
 	let b = shownAt( q.at, half );
@@ -125,7 +127,7 @@ const ROUND = 9.0;
 
 }
 
-/** What is left of the hot air between the way a stroke takes and the one it took before: a silk that hangs from both, streaked the way the air goes. */
+/** What is left of the hot air between the way a stroke takes and the one it took before: a silk that hangs from both. */
 struct Fold { @builtin( position ) clip: vec4f, @location( 0 ) sends: vec3f }
 @vertex fn silk( @builtin( vertex_index ) v: u32, @builtin( instance_index ) slot: u32 ) -> Fold {
 
@@ -143,10 +145,12 @@ struct Fold { @builtin( position ) clip: vec4f, @location( 0 ) sends: vec3f }
 	let along = points[ slot * POINTS + min( k + 1, PIECES ) ].at - points[ slot * POINTS + max( k, 1 ) - 1 ].at;
 	let across = cross( along, other - p );
 	let faces = abs( dot( across, normalize( p - eye.at.xyz ) ) ) / max( length( across ), 1e-9 );
-	let streak = chances( vec3u( block.y + slot % BLOCK, k % PIECES, 23 ), 0 );
+	// (as much of it as the arc was wide there: from knot to knot that goes on without a step, and so does the silk)
+	let own_ = cores[ of_ ];
+	let much = 1e3 * mix( bitcast<f32>( own_.x ), bitcast<f32>( own_.y ), f32( k ) / f32( PIECES ) );
 	let c = eye.toClip * vec4f( p, 1 );
 	out.clip = vec4f( c.xy + eye.jitter.xy * c.w, c.zw );
-	out.sends = opened( cores[ of_ ].w ) / KEPT * ( leftOf( p ) * ( 0.5 + streak.x * streak.x ) * 0.02 / ( 0.02 + far ) / max( faces, 0.2 ) );
+	out.sends = opened( own_.w ) / KEPT * ( leftOf( p ) * much * pow( 0.02 / ( 0.02 + far ), 1.5 ) / max( faces, 0.25 ) );
 	return out;
 
 }

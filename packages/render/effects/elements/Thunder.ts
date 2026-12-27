@@ -58,9 +58,9 @@ export interface Discharged {
 }
 
 export const thunder = element<Discharged>( 'thunder', {
-	spine: 0.2, strikes: 4, leaps: 4, ferns: 8, brushes: 10, each: 1, far: 0.5, tall: 0.12, lifts: 0.05, wide: 0.0006, knots: 0.02,
-	bright: 0.35, faint: 0.2, coats: 0.2, glows: 0.08, silks: 0.03, hairs: 0.8, kinks: 0.75, drifts: 0.3,
-	hot: [ 0.86, 0.9, 1 ], cool: [ 0.3, 0.2, 1 ], after: [ 0.75, 0.2, 0.8 ], gives: 0.012, lives: 0.2,
+	spine: 0.2, strikes: 4, leaps: 4, ferns: 8, brushes: 10, each: 1, far: 0.5, tall: 0.12, lifts: 0.05, wide: 0.0005, knots: 0.02,
+	bright: 0.35, faint: 0.2, coats: 1.8, glows: 0.05, silks: 0.03, hairs: 0.8, kinks: 0.75, drifts: 0.3,
+	hot: [ 0.86, 0.9, 1 ], cool: [ 0.26, 0.13, 1 ], after: [ 0.75, 0.2, 0.8 ], gives: 0.012, lives: 0.2,
 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
@@ -72,8 +72,8 @@ export const thunderOn: Fits<typeof thunder> = {
 	blade: [ { what: { spine: 0.25, strikes: 1, ferns: 4, brushes: 14, far: 0.35, lifts: 0.03 } } ],
 };
 
-/** The most blocks of stretches at a time, and energies; nine points to a stretch; numbers to an energy; and the spots its light comes from. */
-const BLOCKS = 4096, ENERGIES = 32, POINTS = 9, PIECES = 8, NUMBERS = 16, SPOTS = 16;
+/** The most blocks of stretches at a time, and energies; nine points to a stretch, eight pieces between them, and half as many of its coat; numbers to an energy; and the spots its light comes from. */
+const BLOCKS = 4096, ENERGIES = 32, POINTS = 9, PIECES = 8, COATED = 4, NUMBERS = 16, SPOTS = 16;
 
 export class Thunder implements Drawer {
 
@@ -193,7 +193,7 @@ export class Thunder implements Drawer {
 			kit.render( 'silk behind arcs', code, { ...how, vertex: 'silk', fragment: 'silkLight' } ).set( pass, all );
 			pass.draw( 2 * POINTS, this.count * BLOCK );
 			kit.render( 'coats of arcs', code, { ...how, vertex: 'coat', fragment: 'coatLight' } ).set( pass, all );
-			pass.draw( 4, this.count * BLOCK );
+			pass.draw( 4, this.count * BLOCK * COATED );
 			kit.render( 'cores of arcs', code, { ...how, vertex: 'core', fragment: 'coreLight' } ).set( pass, all );
 			pass.draw( 4, this.count * BLOCK * PIECES );
 			pass.end();
@@ -211,21 +211,22 @@ export class Thunder implements Drawer {
 
 			const { held: { what: { gives, hot, cool } }, size, much } = one, there = time < one.from || time > one.over ? 0 : Math.min( muchOf( one, time ) + 0.02, 1 );
 			if ( there <= 0 || gives <= 0 ) return [];
+			let steady = 0;
 			const ways = this.over( one ), places = placesOn( one, time, SPOTS ).map( ( [ x, y, z ] ) => ( { at: [ x, Math.max( y, ground( x, z ) + 0.06 ), z ] as Vec, much: 0.35 * there / SPOTS } ) );
 			for ( const s of strokesAt( one, i, form, ways, this.air, time, 1 / 60, ground ) ) {
 
-				// (what goes all along the shape lights all of it, and what runs along that, where it is just now)
+				// (what goes all along the shape lights all of it, the more the longer it is, and what runs along that, where it is just now)
 				const { way, long } = s.tree, along = s.surge >= 0, part = along ? s.surge / long : 0.4, strong = along ? ( part < 1 ? 0.6 * s.limbs : 0 ) : s.white * s.trunk * s.wide;
-				if ( along ) for ( const p of places ) p.much += s.trunk / SPOTS;
+				if ( along ) steady += s.trunk * long;
 				if ( strong < 0.01 ) continue;
 				const { at } = knotAt( one, ways.cloud, s.air ? s.knot : way[ Math.floor( part * ( way.length - 1 ) ) ], s.copy, s.second ), off = places.map( ( p ) => 1 / ( Math.hypot( ...p.at.map( ( v, a ) => v - at[ a ] ) ) ** 2 + 0.02 ) ), all = off.reduce( ( a, b ) => a + b );
 				off.forEach( ( o, k ) => { places[ k ].much += 0.9 * strong * o / all; } );
 
 			}
 			// (however many strike at once, the whole picture may not flash)
-			const whole = places.reduce( ( sum, p ) => sum + p.much, 0 ), held = whole / ( 1 + whole / 2.4 );
-			const light = nightly( hot.map( ( h, c ) => 0.65 * h + 0.35 * cool[ c ] ) as unknown as Vec, 1 ).map( ( c ) => c * Math.PI * gives * much * size * size * held ) as unknown as Vec;
-			return [ { places: places.map( ( p ) => ( { at: p.at, share: p.much / whole } ) ), light, top: 1, eyes: 3, size: 512, follows: true } ];
+			const flashes = places.reduce( ( sum, p ) => sum + p.much, 0 ), held = 1 / ( 1 + flashes / 2.4 ), whole = flashes * held + steady;
+			const light = nightly( hot.map( ( h, c ) => 0.65 * h + 0.35 * cool[ c ] ) as unknown as Vec, 1 ).map( ( c ) => c * Math.PI * gives * much * size * size * whole ) as unknown as Vec;
+			return [ { places: places.map( ( p ) => ( { at: p.at, share: ( p.much * held + steady / SPOTS ) / whole } ) ), light, top: 1, eyes: 3, size: 512, follows: true } ];
 
 		} );
 

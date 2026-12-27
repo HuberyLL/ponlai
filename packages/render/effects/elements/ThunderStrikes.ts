@@ -84,8 +84,8 @@ export function waysOver( shape: Holding[ 'shape' ], knots: number, list: number
 		return grown( many, ( n ) => branched( cloud, roots[ n ], n % 3 === 2 ? { ...how, drawn: - how.drawn } : how, lots( own + n ), list ) );
 
 	};
-	let far: [ number, number ] | null = null;
-	return { cloud, spines: grown( TREES.spines, ( n ) => spined( cloud, far ??= ends( cloud ), lots( 500 + n ), list ) ), strikes: grow( STRIKES, TREES.strikes, 300 ), ferns: grow( FERNS, TREES.ferns, 400 ), tips: spread( cloud, 96, 3, lot ), room: Math.max( cloud.count * gap * gap / 0.2, 1 ) };
+	let parts: [ number, number ][] | null = null;
+	return { cloud, spines: grown( TREES.spines, ( n ) => spined( cloud, parts ??= ends( cloud ), lots( 500 + n ), list ) ), strikes: grow( STRIKES, TREES.strikes, 300 ), ferns: grow( FERNS, TREES.ferns, 400 ), tips: spread( cloud, 96, 3, lot ), room: Math.max( cloud.count * gap * gap / 0.2, 1 ) };
 
 }
 
