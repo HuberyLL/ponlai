@@ -132,89 +132,10 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro
   WebGPU and is published there under its MIT licence. `public/clouds/baseShape64.bin`.
-- The creatures' bodies (`game/content/creatures/`, `game/tools/creatures/`) are measured on, and
-  pulled into shape from, models that are not in the repository, all
-  [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The bare bodies *Canine model*
-  ([Sketchfab](https://sketchfab.com/3d-models/5e9bd77e509c4b58aebab6385feae68c)), *Goat Model*,
-  *Cat Model*, *Raven Model* and *Equine Model*, Lova Dahn, Sketchfab, of which the qilin, the
-  dragon and the jingwei are changed from the goat, the cat and the raven. The other beasts on four
-  legs that the tools read (`game/tools/creatures/bases/`), of which those on cards
-  (`game/content/creatures/cards/`) keep the skins: *Lioness*, Pedro B.
-  Goulart, [Sketchfab](https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677); *Bull*,
-  ETH Library, Collections,
-  [Sketchfab](https://sketchfab.com/3d-models/1a5e6e0b43414222b2721ed5e54d62bd); *Bear*, Pat
-  Crandley, [Sketchfab](https://sketchfab.com/3d-models/9501ebf9f3f54176a7d2863b6f912be7); *Pig*,
-  Noa Seller, [Sketchfab](https://sketchfab.com/3d-models/3abdf13ff0c341078526d4a4a79560f5); *White
-  Tiger (RIGGED ANIMATED)*, MotionStreamStudios (CGJAY1111),
-  [Sketchfab](https://sketchfab.com/3d-models/9dd099d283e54f99b7cbd40b531b1a29); *Cheetah*,
-  Tomations, [Sketchfab](https://sketchfab.com/3d-models/9f64d0251982404c88d4592f8c31e660); *River
-  Otter*, Parker (riptide.xo),
-  [Sketchfab](https://sketchfab.com/3d-models/e951d1c795e54f9b968ddd25cbc7a7a8); *Red Panda -
-  Scultping Practice*, EonSculpts,
-  [Sketchfab](https://sketchfab.com/3d-models/d2565ea5914e411dbfe2141f3fb3ecb8); *House Mouse*,
-  Jean-Christophe Sekinger,
-  [Sketchfab](https://sketchfab.com/3d-models/b2737ba987794081bfb9cebc6aa6b55e); *Okapi (Okapia
-  johnstoni)*, Museo [UV] Historia Natural,
-  [Sketchfab](https://sketchfab.com/3d-models/26a3c4a9bfdf4c8ca915d61a7f5a941e); *Animated 3D Grey
-  Rhino Running Loop*, LasquetiSpice,
-  [Sketchfab](https://sketchfab.com/3d-models/2345603eec5e4e54a293c39833684525); *Hippo
-  (downloadable, revised)*, Андрей (andrey.),
-  [Sketchfab](https://sketchfab.com/3d-models/f3b84051e0824892ad5d551aa7040cdb); and on the heads of
-  *Tomb Guardian*, laurashea,
-  [Sketchfab](https://sketchfab.com/3d-models/46a7591d54a443248d95a6fa394ac210);
-  *Mausoleum Pi Xiu Sculpture*, CGTOMY,
-  [Sketchfab](https://sketchfab.com/3d-models/08b88437e45e4df893dc1ea3ca70792e); *Seated Lion*,
-  Rigsters, [Sketchfab](https://sketchfab.com/3d-models/e7e957b26c4b480ab2daf47fe93beede); *Strong
-  Bear*, Pedro B. Goulart,
-  [Sketchfab](https://sketchfab.com/3d-models/1d1bb459a39a428282ce4cb46bdc3ed5); *Wolf Bust Art
-  Reference*, darkspeeds,
-  [Sketchfab](https://sketchfab.com/3d-models/7a7b3f77ab8d4c8382523a2f4a754bdf); *Stag Head*,
-  fieldworks, [Sketchfab](https://sketchfab.com/3d-models/ddc71660c8bf4194807da2e69868f08d);
-  *Tiger head*, Pedro B. Goulart,
-  [Sketchfab](https://sketchfab.com/3d-models/5b98e6b4e98e4a2bb27bed44887de723); *Fennec Fox*,
-  yanix, [Sketchfab](https://sketchfab.com/3d-models/32bdd73dbf4949c28e56fe350d036033); *Meet
-  Leo!*, JackMGlauser,
-  [Sketchfab](https://sketchfab.com/3d-models/6cd6d09cc2d447cfa76b7329265a71bd).
-  The birds, fishes, turtles, snakes and what else is told as a figure
-  (`game/content/creatures/figures/`), and the gorilla, the chimpanzee, the elephant and the
-  panda, are unrolled or taken whole from scans: *Black-footed Penguin*
-  ([Sketchfab](https://sketchfab.com/3d-models/b10454cd501d4d7187842f471de153b7)), *Tundra Swan*
-  ([Sketchfab](https://sketchfab.com/3d-models/648649dd1f6045b09e00153a06cf8826)), *Red-tailed
-  Hawk* ([Sketchfab](https://sketchfab.com/3d-models/a0154c1dde464e54a8017998c1afd4f3)), *Great
-  Horned Owl* ([Sketchfab](https://sketchfab.com/3d-models/6e64e602bc7447afacdf63669128f367)),
-  *Herring Gull* ([Sketchfab](https://sketchfab.com/3d-models/cb1b6006dbb64f5ba321abf27e0f97f9)),
-  *American Crow* ([Sketchfab](https://sketchfab.com/3d-models/56e3d41fcab24b6699abf536419b7c47)),
-  *Sage Grouse* ([Sketchfab](https://sketchfab.com/3d-models/de11e621287842619196e18ea0a155f8)),
-  all Innovation Studio, Carnegie Mellon University; *Cotorra argentina (Myiopsitta monachus)*
-  ([Sketchfab](https://sketchfab.com/3d-models/15c2c6510e7a482a98db8bfc0cbf5498)) and *humpbacked
-  whale (Megaptera novaeangliae)*
-  ([Sketchfab](https://sketchfab.com/3d-models/eba960f61c6949409f9986878ae1e7c6)), Museo [UV]
-  Historia Natural; *Snapping Turtle*, RISD Nature Lab,
-  [Sketchfab](https://sketchfab.com/3d-models/794f3bd346d04b1ea13ea33ed1a02e16); *Monitor Lizard*,
-  Julian Johnson-Mortimer,
-  [Sketchfab](https://sketchfab.com/3d-models/a5a85a3f48da456fb61c9a3f432943aa); *Dragon Head
-  Print*, Arrietty D Tran,
-  [Sketchfab](https://sketchfab.com/3d-models/5213095cbe564517b7c0587b51236a86); *Free Gorilla*,
-  Filip, [Sketchfab](https://sketchfab.com/3d-models/ad28003205884841a028e80edb4089ef); *African
-  Elephant Bull - Rigged & Animated*
-  ([Sketchfab](https://sketchfab.com/3d-models/436483857ce84c77bd0f6c76fb3d4d2d),
-  [article](https://animalanimator.com/the-ultimate-african-elephant-for-animal-animators/)),
-  *Giant Panda: Rigged, Animated, Realistic Fur*
-  ([Sketchfab](https://sketchfab.com/3d-models/6a13eaa35143434392693c7f56fd9c7f),
-  [article](https://animalanimator.com/free-3d-animated-giant-panda-reference/)), *Male Chimpanzee
-  Hairless: Rigged, Animated*
-  ([Sketchfab](https://sketchfab.com/3d-models/c53e8ca04bb54d5e8649d95b437e2ca3),
-  [article](https://animalanimator.com/free-3d-animated-male-chimpanzee-reference/)), *Nile
-  Crocodile (Crocodylus niloticus) Animated*
-  ([Sketchfab](https://sketchfab.com/3d-models/e1c06a4e9d7044a1a72f4e5933b1a5a2),
-  [article](http://animalanimator.com/free-3d-adult-male-nile-crocodile/)), *Tyrannosaurus rex –
-  Animated* ([Sketchfab](https://sketchfab.com/3d-models/3f39bdd3b5ee4e9494700c6addf51c23),
-  [article](https://animalanimator.com/free-3d-animated-t-rex-reference/)), *Female Great White
-  Shark - Rigged, 9 Animations*
-  ([Sketchfab](https://sketchfab.com/3d-models/9f61db4db17b4d14918d25c404af01fb),
-  [article](https://animalanimator.com/the-ultimate-white-shark-anatomy-for-animal-animators/)),
-  all Animal Animator, [animalanimator.com](https://animalanimator.com); and, in the public domain
-  (CC0 1.0), scans of ffish.asia / floraZia.com and *Golden eagle*, Virtual Museums of Małopolska.
+- The bodies of the qilin, the dragon and the jingwei (`game/content/creatures/`) are changed from
+  *Goat Model*, *Cat Model* and *Raven Model*, Lova Dahn, Sketchfab,
+  [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). Neither these models nor the bodies are
+  in the repository.
 
 ## Fonts
 

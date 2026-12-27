@@ -1,7 +1,7 @@
 // The dragon ( 龙, "horns like a deer's, a head like a camel's, a neck like a snake's, scales like a carp's, claws like an eagle's" ):
 // fifteen metres of it, in scales like the inside of a shell with cinnabar flames down its flanks, a red mane along its whole
 // back and a long plume at its tail. It goes through the air as an eel does through water. Its numbers are the units of
-// the cat it was drawn out of ( game/tools/creatures/measures/loong.mjs ).
+// the cat it was drawn out of.
 import { MANE, type Creature, type EyeLook, type PlateShape, type Scales } from '../../../packages/render/creatures.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { BARE } from './Coats.ts';

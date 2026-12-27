@@ -3,7 +3,7 @@
 // yet. Their numbers are millimetres of a fox whose shoulder stands 410 high.
 //
 // They stand on an arch round the end of the pelvis, one in the middle and four to each side. In the resting body they lie half
-// way between carried low and spread, so that neither stretches the skin far ( game/tools/creatures/tails.mjs ).
+// way between carried low and spread, so that neither stretches the skin far.
 import { SILK, blend, unitVector, type Trail, type Triple } from '../../../packages/render/creatures.ts';
 
 const DEG = Math.PI / 180;

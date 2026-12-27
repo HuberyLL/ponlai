@@ -1,5 +1,5 @@
-// What every beast on four legs is moved by, whichever sculpted body it was pulled from: they all have the
-// same bones ( game/tools/creatures/joints.mjs ).
+// What every beast on four legs is moved by, whichever sculpted body it has: they all have the
+// same bones.
 import type { Build } from '../../../packages/render/creatures.ts';
 
 export const FOUR_LEGS: Build = {

@@ -1,21 +1,21 @@
-// Writes a creature's motion for Blender, and measures it: move.mjs <out folder> <kind> <motion> [--fps <n>] [--seconds <s>] [--as <name>]
+// Writes a creature's motion for Blender, and measures it: move.mjs <out folder> <kind> <motion> [--fps <n>] [--seconds <s>] [--as <name>] [--bodies <folder>]
 //
-// The bones are those of <out folder>/bodies/<kind>.skin ( pull.mjs ). <name>.bin holds, for every frame, each bone's 3 × 4 matrix from the resting body ( metres );
+// The bones are those of <kind>.skin in the folder `--bodies` names, <out folder>/bodies if none is. <name>.bin holds, for every frame, each bone's 3 × 4 matrix from the resting body ( metres );
 // <name>.json the frames' rate and count, the bones' names, how far the lids are shut and the way of its middle over the ground.
 // Printed: how far each leg is drawn out ( over 1 it cannot reach its foot ), how far a foot slides
 // while it is down, how much the shoulders and the head rise and fall, and for a motion that goes round
 // how far its end is from its beginning.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { bodyOf } from '../../../packages/render/creature/Creature.ts';
-import { motionOf, play } from '../../../packages/render/creature/Motion.ts';
-import { KINDS } from '../../content/creatures/index.ts';
+import { bodyOf } from '../../packages/render/creature/Creature.ts';
+import { motionOf, play } from '../../packages/render/creature/Motion.ts';
+import { KINDS } from '../../game/content/creatures/index.ts';
 
 const args = process.argv.slice( 2 ), option = ( name ) => args.includes( name ) ? args.splice( args.indexOf( name ), 2 )[ 1 ] : null;
-const near = Number( option( '--fps' ) ?? 30 ), asked = option( '--seconds' ), as = option( '--as' );
+const near = Number( option( '--fps' ) ?? 30 ), asked = option( '--seconds' ), as = option( '--as' ), bodies = option( '--bodies' );
 const [ out, name, what ] = args;
 if ( ! KINDS[ name ] ) throw new Error( `no kind '${ name }'; there are ${ Object.keys( KINDS ).join( ', ' ) }` );
-const pulled = readFileSync( join( out, 'bodies', `${ name }.skin` ) ), { kind, bones: s } = bodyOf( KINDS[ name ], pulled.buffer.slice( pulled.byteOffset, pulled.byteOffset + pulled.byteLength ) ), u = kind.unit, motion = motionOf( kind, s, what ), seconds = Number( asked ?? motion.seconds ), frames = Math.max( 1, Math.round( seconds * near ) );
+const pulled = readFileSync( join( bodies ?? join( out, 'bodies' ), `${ name }.skin` ) ), { kind, bones: s } = bodyOf( KINDS[ name ], pulled.buffer.slice( pulled.byteOffset, pulled.byteOffset + pulled.byteLength ) ), u = kind.unit, motion = motionOf( kind, s, what ), seconds = Number( asked ?? motion.seconds ), frames = Math.max( 1, Math.round( seconds * near ) );
 // (a motion that goes round is cut into even frames: the last one passes into the first)
 const fps = motion.loop && ! asked ? frames / seconds : near;
 // (what it trails has come to its own swing before the first frame: a heavy tail takes a while)

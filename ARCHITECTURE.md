@@ -215,7 +215,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/state/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
+| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/state/`, `tools/creatures/`, `game/tools/` | The tools and checks for each package, and for the game's content and minds. |
 | `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |

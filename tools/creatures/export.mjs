@@ -1,33 +1,33 @@
 // Grows a creature's coat and its scales on its skin and writes them all as raw arrays for Blender:
-// export.mjs <out folder> <kind> [--least <width>] [--most <hairs>] [--near <place>:<reach>:<width>] [--within <place>:<reach>] [--coat <file>] [--seed <n>] [--as <name>]
+// export.mjs <out folder> <kind> [--least <width>] [--most <hairs>] [--near <place>:<reach>:<width>] [--within <place>:<reach>] [--coat <file>] [--seed <n>] [--as <name>] [--bodies <folder>]
 //
-// The skin is read from <out>/bodies/<kind>.skin, which pull.mjs writes. <kind>.bin holds every array one
+// The skin is <kind>.skin in the folder `--bodies` names, <out>/bodies if none is; it is an asset, not in the repository ( packages/render/creature/Skin.ts tells its form ). <kind>.bin holds every array one
 // after another, <kind>.json where each lies in it, the bones, the coat's tones and what else the kind has.
 // Lengths are metres, x to the creature's left, y up, z ahead. `--least`: no hair thinner than this, in the
 // kind's own unit, and fewer instead ( a feather's barbs may be half as thin ); `--most`: no more hairs than about so many, all of them thicker if need be; `--near`: but down to that width within a reach of a place ( the body's
 // own, by name: `head`, `nose`; or its <x>:<y>:<z> ), for a picture from near by. `--within`: hair only near a
 // place, for a picture that shows no more. `--coat`: a module whose default export takes the kind's coat
 // and gives the one to grow instead, for a trial of other numbers. `--as`: the files' name.
-import '../../../tools/kit/qos.mjs';
+import '../kit/qos.mjs';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync, writeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { growCoat } from '../../../packages/render/creature/Coat.ts';
-import { bodyOf, coatOn, groundOf } from '../../../packages/render/creature/Creature.ts';
-import { painted } from '../../../packages/render/creature/Paint.ts';
-import { plumesOn } from '../../../packages/render/creature/Feathers.ts';
-import { shellOn } from '../../../packages/render/creature/Shell.ts';
-import { platesOn } from '../../../packages/render/creature/Plates.ts';
-import { whiskersOn } from '../../../packages/render/creature/Whiskers.ts';
-import { KINDS } from '../../content/creatures/index.ts';
+import { growCoat } from '../../packages/render/creature/Coat.ts';
+import { bodyOf, coatOn, groundOf } from '../../packages/render/creature/Creature.ts';
+import { painted } from '../../packages/render/creature/Paint.ts';
+import { plumesOn } from '../../packages/render/creature/Feathers.ts';
+import { shellOn } from '../../packages/render/creature/Shell.ts';
+import { platesOn } from '../../packages/render/creature/Plates.ts';
+import { whiskersOn } from '../../packages/render/creature/Whiskers.ts';
+import { KINDS } from '../../game/content/creatures/index.ts';
 
 const args = process.argv.slice( 2 ), option = ( name ) => args.includes( name ) ? args.splice( args.indexOf( name ), 2 )[ 1 ] : null;
-const least = Number( option( '--least' ) ?? 0 ), most = Number( option( '--most' ) ?? Infinity ), within = option( '--within' ), near = option( '--near' ), seed = Number( option( '--seed' ) ?? 1 ), as = option( '--as' ), other = option( '--coat' );
+const least = Number( option( '--least' ) ?? 0 ), most = Number( option( '--most' ) ?? Infinity ), within = option( '--within' ), near = option( '--near' ), seed = Number( option( '--seed' ) ?? 1 ), as = option( '--as' ), other = option( '--coat' ), bodies = option( '--bodies' );
 const [ out, name ] = args, kind = KINDS[ name ];
 if ( ! kind ) throw new Error( `no kind '${ name }'; there are ${ Object.keys( KINDS ).join( ', ' ) }` );
 const begun = performance.now(), say = ( what ) => console.log( `${ ( ( performance.now() - begun ) / 1000 ).toFixed( 1 ) } s  ${ what }` );
-const from = join( out, 'bodies', `${ name }.skin` );
-if ( ! existsSync( from ) ) throw new Error( `there is no ${ from }: pull it first ( game/tools/creatures/pull.mjs )` );
+const from = join( bodies ?? join( out, 'bodies' ), `${ name }.skin` );
+if ( ! existsSync( from ) ) throw new Error( `there is no ${ from }` );
 const pulled = readFileSync( from ), body = bodyOf( kind, pulled.buffer.slice( pulled.byteOffset, pulled.byteOffset + pulled.byteLength ) ), { skin, horn, bones, marks, parts } = body, u = kind.unit, n = skin.position.length / 3;
 const ground = groundOf( body );
 say( `${ n } points of skin` );

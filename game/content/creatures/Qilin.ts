@@ -1,7 +1,7 @@
 // The qilin ( 麒麟, Erya: "a deer's body, an ox's tail, one horn" ): a great deer's body in dark green scales on
 // cloven hooves, a pale mane from between its antlers to the shoulders, a strip of it on down the back, a beard,
 // and a scaled tail longer than its body that ends in a tuft. Its shoulder is 1.3 m high. Its numbers are the
-// units of the goat it is made of ( game/tools/creatures/measures/qilin.mjs ).
+// units of the goat it is made of.
 import { MANE, type Creature, type EyeLook, type PlateShape, type Scales } from '../../../packages/render/creatures.ts';
 import { BARE } from './Coats.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
