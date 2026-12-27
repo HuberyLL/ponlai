@@ -265,7 +265,8 @@ export class MotionChoice {
 
 		const { library } = this, { fps } = library, there = frame >= arrival.at;
 		const goes = ( Math.min( longest, STAY * fps ) - ( arrival.end - ( arrival.still ? arrival.at : Math.max( frame, arrival.at ) ) ) ) / fps;
-		let cost = ( there ? 0 : ( arrival.at - frame ) / fps * WAIT ) + Math.max( goes, 0 ) * ( arrival.still ? BRIEF : ! goal && library.travels[ library.way[ arrival.at ] ] ? 0 : SHORT ) + Math.max( frame - arrival.end, 0 ) / fps * PAST;
+		// (what leaves a body down is not over sooner for being short: it lies there for as long as is asked)
+		let cost = ( there ? 0 : ( arrival.at - frame ) / fps * WAIT ) + Math.max( goes, 0 ) * ( arrival.down ? 0 : arrival.still ? BRIEF : ! goal && library.travels[ library.way[ arrival.at ] ] ? 0 : SHORT ) + Math.max( frame - arrival.end, 0 ) / fps * PAST;
 		if ( ! goal ) return cost + ( there ? 0 : ( arrival.at - frame ) / fps * LAGS );
 		// (who gets there sooner than it is to be there has hurried, and stands and waits; not who puts a thing down about where he
 		// is: for that no moment is too soon)

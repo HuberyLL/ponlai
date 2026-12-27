@@ -120,6 +120,13 @@ export class Shown {
 
 	}
 
+	/** That lean as a turn: the rig has the figure lean by it. */
+	get leans(): Readonly<ArrayLike<number>> {
+
+		return this.space.leans;
+
+	}
+
 	/** A body put somewhere else. */
 	reset(): void {
 

@@ -80,6 +80,8 @@ interface Hung { was: ArrayLike<number>; turn: Float64Array; at: ArrayLike<numbe
 
 interface Frame { turn: Float64Array; place: Float64Array }
 
+/** how one leans that does not */
+const UPRIGHT = [ 0, 0, 0, 1 ];
 const _q = new Float64Array( 4 ), _r = new Float64Array( 4 ), _v = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 );
 
 /** a turn followed by one about an arm at the T pose, by an angle */
@@ -418,25 +420,28 @@ export class Rig {
 
 	}
 
-	/** Put the figure in a pose, as a performer shows it. */
-	pose( { turns, places, bends }: Pick<Shown, 'turns' | 'places' | 'bends'> ): void {
+	/** Put the figure in a pose, as a performer shows it. What draws it puts it on its place, facing as it does (`Shown`); that it
+	 * leans with the ground it lies on is done here. */
+	pose( { turns, places, bends, leans = UPRIGHT }: Pick<Shown, 'turns' | 'places' | 'bends'> & Partial<Pick<Shown, 'leans'>> ): void {
 
 		const { model } = this, scale = model.scale.y;
 		for ( const { joint, bone, on, before, after, origin } of this.bound ) {
 
 			if ( on >= 0 ) from( _q, 0, turns, on * 4, turns, joint * 4 );
-			else for ( let k = 0; k < 4; k ++ ) _q[ k ] = turns[ joint * 4 + k ];
+			else mul( _q, 0, leans, 0, turns, joint * 4 );
 			mul( _q, 0, before, 0, _q, 0 );
 			mul( _q, 0, _q, 0, after, 0 );
 			bone.quaternion.set( _q[ 0 ], _q[ 1 ], _q[ 2 ], _q[ 3 ] ).normalize();
 			if ( ! origin ) continue;
-			for ( let k = 0; k < 3; k ++ ) _v[ k ] = places[ joint * 3 + k ] / scale - origin[ k ];
+			turn( _v, 0, leans, 0, places, joint * 3 );
+			for ( let k = 0; k < 3; k ++ ) _v[ k ] = _v[ k ] / scale - origin[ k ];
 			_v[ 0 ] -= model.position.x / scale;
 			_v[ 1 ] -= model.position.y / scale;
 			_v[ 2 ] -= model.position.z / scale;
 			if ( joint === 0 ) {
 
 				turn( _a, 0, turns, 0, this.pelvis, 0 );
+				turn( _a, 0, leans, 0, _a, 0 );
 				for ( let k = 0; k < 3; k ++ ) _v[ k ] += _a[ k ];
 
 			}

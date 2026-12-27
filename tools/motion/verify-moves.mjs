@@ -4,7 +4,7 @@
 //
 // The figures (figures.mjs), a grown man, a grown woman and a boy (FIGURES), play what the preview plays
 // (demos/motions/MotionPlay.ts): each way of moving of the libraries, and each thing of the general set (demos/motions/things.ts)
-// taken up, carried off and put down; and each capture of what two do together, by it and another of them
+// taken up, carried off and put down; the ways that end on the ground on a slope too (SLOPES); and each capture of what two do together, by it and another of them
 // (demos/motions/TogetherPlay.ts). The captured people went through nothing, so what a figure goes through came of giving
 // it their movement (packages/motion/README.md). The check reads the skin that is drawn, and holds that
 // - no part of the body is seen in another: deeper than SEEN for at most the share THROUGH of a play and ALL_THROUGH of all
@@ -31,6 +31,9 @@
 //   way there than his is on his own (`stoops`). A body that goes down sooner waits there, bent, until he does;
 // - a hand that is at nothing, or carries something alone, is where the captured person has his: for LONG seconds together at most AFIELD
 //   from there, seen from the hips (`strays`). An arm turned half round to hold a shaft is drawn before the body for as long as it walks;
+// - who lies, because he was asked to or because he fell, stays as he lies until he is asked for something else, and gets up then: for
+//   the last LYING seconds before that his chest is under LOW, no joint goes faster than STIRS and a part of his trunk is on the ground,
+//   to AIRY; and at the end of the play he is on his feet;
 // - nothing jumps: the speed of no joint changes in a frame by more than JUMP beside what the captured person's does about then, who
 //   may land from a leap or strike something (`jumps`);
 // - nothing jerks, and no arm is wrung, as verify-holds.mjs has it (seen.mjs);
@@ -46,7 +49,8 @@
 // capture costs to leave, one that goes down before the captured one does, one whose thumb points
 // back along what it carries, one with a hand turned over and one with a hand bent
 // back; and two whose hands are not brought to each other, who do not keep out of each other, of whom one is late, and who are not
-// brought to where the act has them. Each must break the rule it is for.
+// brought to where the act has them; and one who begins to fall anew where he lies, one who sits up there, one who does not get up, one who stirs
+// where he lies, and one on a slope who does not lean with it. Each must break the rule it is for.
 //
 // Run it with `--all --table` after a change to packages/motion/, to a figure's proportions or to the motion libraries
 // (tools/motion/README.md). A play is looked at in the preview, or frame by frame with tools/motion/motion-sheet.mjs, at the
@@ -74,7 +78,7 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
-import { MotionPlay, SHOWN, STEP, shownBy, waysOf } from '../../demos/motions/MotionPlay.ts';
+import { MotionPlay, SHOWN, STEP, fells, shownBy, waysOf } from '../../demos/motions/MotionPlay.ts';
 import { TogetherPlay, actsOf } from '../../demos/motions/TogetherPlay.ts';
 import { THINGS, fits } from '../../demos/motions/things.ts';
 import { MotionChoice, Performer } from '../../packages/motion/index.ts';
@@ -110,6 +114,10 @@ const JUMP = 3, JERK = 20, WRUNG = 1.3, ROLLED = 1.9, BENT = 1.75, GROWN = 0.92;
 const ON = 0.01, SLIP = 0.3, HIGH = 0.03, STILL = 0.15, SLIPPING = 0.05, HOVERING = 0.05;
 /** seconds; m, m, legs */
 const BEGINS = 9, APART = 0.05, INTO = 0.09, ASTRAY = 0.25;
+/** the seconds one who falls is asked to, and the last of those in which one lies that are looked at; legs, m/s, m; legs, over which the hips of one on his feet are */
+const LAIN = 14, LYING = 4, LOW = 0.32, STIRS = 0.55, AIRY = 0.04, STANDS = 0.8;
+/** the ways shown on a slope too, and how that rises to either side (m a metre) */
+const SLOPES = [ 'lie', 'prone', 'fall', 'collapse' ], RISES = [ 0.18, 0.24 ];
 /** the seconds a play takes, about, that is long enough for a rate */
 const WHOLE = 20;
 /** its skin is looked at every so many steps */
@@ -410,7 +418,12 @@ function strays( off ) {
 /** The plays there are, by name: what each shows. */
 const playsOf = ( { motions, further } ) => Object.fromEntries( [
 	...new Set( [ ...waysOf( motions ), ...waysOf( further ) ] ),
-].map( ( way ) => [ way, { ...SHOWN, way } ] ).concat( Object.keys( THINGS ).map( ( holds ) => [ holds, { ...SHOWN, holds } ] ), actsOf( further.library ).flatMap( ( act ) => {
+].flatMap( ( way ) => {
+
+	const shows = { ...SHOWN, way, stays: fells( further.library, way ) ? LAIN : SHOWN.stays };
+	return [ [ way, shows ], ...SLOPES.includes( way ) ? [ [ `slope ${ way }`, { ...shows, ground: ( x, z ) => x * RISES[ 0 ] + z * RISES[ 1 ] } ] ] : [] ];
+
+} ).concat( Object.keys( THINGS ).map( ( holds ) => [ holds, { ...SHOWN, holds } ] ), actsOf( further.library ).flatMap( ( act ) => {
 
 	// (each of its captures, and of both who do it the one and the other)
 	const n = further.library.acts.filter( ( { name } ) => name === act ).length;
@@ -471,17 +484,19 @@ const BODY = [ 'pelvis', 'waist', 'chest', 'neck', 'head', ...[ 'left', 'right' 
 /** each of them, and those it is joined to: a palm on a shoulder is on whichever of them is under it */
 const JOINED = [ [ 0, 1 ], [ 1, 2 ], [ 2, 3 ], [ 3, 4 ], ...[ 5, 11 ].flatMap( ( arm ) => [ [ 2, arm ], [ 3, arm ], [ arm, arm + 1 ], [ arm + 1, arm + 2 ], [ 0, arm + 3 ], [ arm + 3, arm + 4 ], [ arm + 4, arm + 5 ] ] ) ];
 const BESIDE = BODY.map( ( _, i ) => [ i, ...JOINED.filter( ( pair ) => pair.includes( i ) ).map( ( [ a, b ] ) => a === i ? b : a ) ].map( ( part ) => BODY[ part ] ) );
-const HANDS = [ J.leftHand, J.rightHand ], people = new WeakMap(), pushed = new WeakMap(), FEET = [ 'left foot', 'right foot' ], level = () => 0;
+const HANDS = [ J.leftHand, J.rightHand ], people = new WeakMap(), pushed = new WeakMap(), FEET = [ 'left foot', 'right foot' ], TRUNK = [ 'pelvis', 'waist', 'chest' ];
 
 /** What a play of a figure reads; null where its thing is too wide for it. */
 function look( figure, showing, Body = Performer, other = null ) {
 
-	const { motions, further, body } = figure, two = showing.act !== undefined, choice = two ? further : shownBy( showing.way, motions, further ), play = two ? new Paired( Body, figure, other, showing ) : new MotionPlay( new Body( choice, body ), showing ), { performer } = play, { library } = choice, { leg } = body, seen = new Seen( STEP, body );
+	const { motions, further, body } = figure, two = showing.act !== undefined, choice = two ? further : shownBy( showing.way, motions, further ), play = two ? new Paired( Body, figure, other, showing ) : new MotionPlay( new Body( choice, body ), showing ), { performer } = play, { library } = choice, { leg } = body, { ground: level } = showing, seen = new Seen( STEP, body );
 	if ( play.load && ! fits( play.load, leg ) ) return null;
 	if ( ! people.has( library ) ) people.set( library, himOf( library ) );
 	if ( ! pushed.has( library ) ) pushed.set( library, pushesOf( library ) );
 	const him = people.get( library ), goes = [], gains = [], theirs = [], poses = [], shows = [], ways = [], asked = [], heads = [], has = [], off = [], own = [ 0, 0, 0 ], stands = [ false, false ], still = [ false, false ];
-	const r = { begins: [ 0, '', 0 ], apart: [ 0, '', 0 ], into: [ 0, '', 0 ], astray: [ 0, '', 0 ], seconds: play.length, poses: 0, itself: 0, inThing: 0, deep: [ 0, '', 0 ], thing: [ 0, '', 0 ], sunk: [ 0, '', 0 ], sat: [ 0, '', 0 ], gripped: 0, grip: [ 0, '', 0 ], jerk: [ 0, '', 0 ], wrung: [ 0, '', 0 ], rolled: [ 0, '', 0 ], bent: [ 0, '', 0 ], stands: 0, hovers: 0, on: 0, slips: 0, over: [ 0, '', 0 ], slip: [ 0, '', 0 ] };
+	// (who is asked to lie, or for what leaves him lying)
+	const lies = ! two && ( showing.way === 'lie' || fells( library, showing.way ) );
+	const r = { high: [ 0, '', 0 ], stirs: [ 0, '', 0 ], airy: [ 0, '', 0 ], down: [ 0, '', 0 ], begins: [ 0, '', 0 ], apart: [ 0, '', 0 ], into: [ 0, '', 0 ], astray: [ 0, '', 0 ], seconds: play.length, poses: 0, itself: 0, inThing: 0, deep: [ 0, '', 0 ], thing: [ 0, '', 0 ], sunk: [ 0, '', 0 ], sat: [ 0, '', 0 ], gripped: 0, grip: [ 0, '', 0 ], jerk: [ 0, '', 0 ], wrung: [ 0, '', 0 ], rolled: [ 0, '', 0 ], bent: [ 0, '', 0 ], stands: 0, hovers: 0, on: 0, slips: 0, over: [ 0, '', 0 ], slip: [ 0, '', 0 ] };
 	const keep = ( rule, [ by, what ], t ) => {
 
 		if ( by > r[ rule ][ 0 ] ) r[ rule ] = [ by, what, t ];
@@ -517,6 +532,14 @@ function look( figure, showing, Body = Performer, other = null ) {
 			theirs.push( him.goes( shown.moment.frame, shown.moment.mirrored ).map( ( v ) => v * performer.quicker ) );
 
 		}
+		const lying = lies && t > play.off - LYING && t < play.off;
+		if ( lying ) {
+
+			keep( 'high', [ shown.places[ J.chest * 3 + 1 ] / leg, '' ], t );
+			EVERY_JOINT.forEach( ( j ) => keep( 'stirs', [ Math.hypot( ...seen.rate.subarray( j * 3, j * 3 + 3 ) ), JOINTS[ j ] ], t ) );
+
+		}
+		if ( lies ) r.down = [ Math.max( STANDS - shown.places[ 1 ] / leg, 0 ), '', t ];
 		FEET.forEach( ( part, i ) => {
 
 			const { frame, mirrored } = shown.moment, { over, goes } = seen.foot( i, level );
@@ -549,6 +572,7 @@ function look( figure, showing, Body = Performer, other = null ) {
 			keep( 'over', [ over, part ], t );
 
 		} );
+		if ( lying ) keep( 'airy', [ Math.min( ...TRUNK.map( ( part ) => figure.over( part, level ) ) ), '' ], t );
 		const itself = figure.inItself(), thing = shown.load ? figure.inThing( shown.load, shown.at, shown.turned ) : own, ground = figure.inGround( level );
 		r.poses ++;
 		if ( itself[ 0 ] > SEEN ) r.itself ++;
@@ -610,6 +634,10 @@ const RULES = {
 	'quicker on its way than it is sent on (share)': [ ( r ) => [ r.hastes[ 0 ], '', r.hastes[ 1 ] ], HASTES ],
 	'going down ahead of the captured one (legs)': [ ( r ) => r.stoops, AHEAD ],
 	'a hand from where the captured one has his (legs)': [ ( r ) => r.strays, AFIELD ],
+	'its chest over the ground though it is to lie (legs)': [ ( r ) => r.high, LOW ],
+	'a joint going as it lies (m/s)': [ ( r ) => r.stirs, STIRS ],
+	'its trunk over the ground as it lies (m)': [ ( r ) => r.airy, AIRY ],
+	'its hips under a standing one\'s at the end (legs)': [ ( r ) => r.down, 0 ],
 	'jump of a joint\'s speed (m/s)': [ ( r ) => r.jump, JUMP ],
 	'jerk of a joint (rad/s)': [ ( r ) => r.jerk, JERK ],
 	'a hand wrung (rad)': [ ( r ) => r.wrung, WRUNG ],
@@ -647,6 +675,19 @@ const early = ( frames ) => bodyWith( ( hands ) => {
 	hands.wish = ( dt, by, ground ) => wish( dt, { ...by, near: ( on ) => by.near( on + frames ) }, ground );
 
 } );
+/** It is asked for another way than the one it is asked for: `other( that, how many seconds ago it was first asked for more than going )`. */
+const askedFor = ( other ) => class extends Performer {
+
+	soFar = 0;
+
+	step( dt, intent, ground ) {
+
+		if ( intent.way !== 'free' || this.soFar ) this.soFar += dt;
+		super.step( dt, { ...intent, way: other( intent.way, this.soFar ) }, ground );
+
+	}
+
+};
 /** Two who do something together of whom `change( the act )` has been at what they share. */
 const pairWith = ( change ) => class extends Performer {
 
@@ -734,6 +775,17 @@ const FAULTS = [
 		};
 
 	} ), /from where they are to be/ ],
+	[ 'falling anew where it lies', 'man', 'fall', bodyWith( ( hands, body ) => Object.defineProperty( body, 'felled', { get: () => false, set: nothing } ) ), /a joint going as it lies/ ],
+	[ 'sitting up where it is to lie', 'boy', 'fall', askedFor( ( way, soFar ) => soFar > 6 && way === 'fall' ? 'sit' : way ), /its chest over the ground/ ],
+	[ 'not getting up', 'woman', 'fall', askedFor( ( way, soFar ) => soFar > 0 ? 'fall' : way ), /its hips under a standing one's/ ],
+	[ 'a hand that stirs as it lies', 'boy', 'collapse', bodyWith( ( hands, { shown } ) => {
+
+		let n = 0;
+		after( shown, 'see', () => shown.places[ J.leftHand * 3 ] += 0.02 * Math.sin( n ++ ) );
+
+	} ), /a joint going as it lies/ ],
+	[ 'lying over the ground', 'man', 'collapse', higher( 0.08 ), /its trunk over the ground/ ],
+	[ 'not leaning with the slope it lies on', 'man', 'slope fall', bodyWith( ( hands, { shown } ) => Object.defineProperty( shown, 'leans', { value: [ 0, 0, 0, 1 ] } ) ), /in the ground/ ],
 	[ 'a hand bent back', 'boy', 'tap', twisted( J.leftHand, 2, () => 1.9 ), /a hand bent/ ],
 ];
 

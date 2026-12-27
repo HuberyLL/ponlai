@@ -13,6 +13,8 @@ export class Space {
 	 * on it: a body on its feet stands upright, one that sits or lies leans as the ground does, about
 	 * the place's point on it, its pose and all */
 	readonly tilt = new Float64Array( 2 );
+	/** the turn that is, from upright and facing as it does */
+	readonly leans = Float64Array.of( 0, 0, 0, 1 );
 	/** its turn in the world, and the way up in the world as seen from it */
 	readonly turned = Float64Array.of( 0, 0, 0, 1 );
 	readonly up = Float64Array.of( 0, 1, 0 );
@@ -21,7 +23,7 @@ export class Space {
 
 	set( { x, z, turn: way }: Readonly<BodyPlace>, height: number, ahead: number, left: number, leg: number ): void {
 
-		const { place, tilt, turned } = this, a = - Math.atan( ahead ) / 2, b = Math.atan( left ) / 2;
+		const { place, tilt, leans, turned } = this, a = - Math.atan( ahead ) / 2, b = Math.atan( left ) / 2;
 		place.x = x;
 		place.z = z;
 		place.turn = way;
@@ -34,10 +36,10 @@ export class Space {
 		turned[ 0 ] = turned[ 2 ] = 0;
 		turned[ 1 ] = Math.sin( way / 2 );
 		turned[ 3 ] = Math.cos( way / 2 );
-		_q[ 0 ] = Math.sin( a ), _q[ 1 ] = _q[ 2 ] = 0, _q[ 3 ] = Math.cos( a );
-		mul( turned, 0, turned, 0, _q, 0 );
+		leans[ 0 ] = Math.sin( a ), leans[ 1 ] = leans[ 2 ] = 0, leans[ 3 ] = Math.cos( a );
 		_q[ 0 ] = _q[ 1 ] = 0, _q[ 2 ] = Math.sin( b ), _q[ 3 ] = Math.cos( b );
-		mul( turned, 0, turned, 0, _q, 0 );
+		mul( leans, 0, leans, 0, _q, 0 );
+		mul( turned, 0, turned, 0, leans, 0 );
 		seenFrom( this.up, 0, turned, 0, _v, 0 );
 
 	}

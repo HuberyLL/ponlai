@@ -34,6 +34,9 @@ seen of it. A step has five stages, each in one place:
    to begin. It leaves a capture where what its limbs are at ends, if that is soon: an arm caught in the
    middle of a stroke would jerk. Walking up, turning, stopping, sitting down, lying down and bending for a
    load are the same search, so there is no state for any of them and no table of transitions.
+   Falling is too: a fall is an act, gone through from its beginning to its end, and what it leaves the body as is a
+   rest like any other. So whoever an act leaves lying goes on to the captured rest nearest to how he then lies, of
+   whichever way that is, and stays in it for as long as the act is asked for.
 3. **The lead** ([Lead.ts](Lead.ts)). Where a body is to be is a point that sets off, stops and turns
    corners at once, as nobody does. The body follows a place that goes that point's way as a person goes it:
    it gathers speed and loses it as people do, and cuts its corners. The choice looks for captures that go as
@@ -190,8 +193,10 @@ keep the fingers of its rest pose.
 
 `Intent` ([Performer.ts](Performer.ts)) is all a game says: the way to move in (`way`), the one to get
 there in (`by`), where the point it follows will be (`where`), the place and the facing in the end
-(`to`), the load (`load`) and where that lies in the world (`lies`). `performer.shown` ([Shown.ts](Shown.ts)) is all
-that is to be drawn: where the body is (`place`, `height`, `tilt`), its pose, and where its load is (`at`, `turned`).
+(`to`), the load (`load`) and where that lies in the world (`lies`). One who is struck down is asked for `fall`, and one whose
+strength goes for `collapse`, with no place to be at (`to: null`), for as long as he is to lie; he gets up when he is asked for
+anything else. `put` in such a way lays him down as it would have left him. `performer.shown` ([Shown.ts](Shown.ts)) is all
+that is to be drawn: where the body is (`place`, `height`; the rig has it lean with the ground it lies on), its pose, and where its load is (`at`, `turned`).
 A new job of the game picks one of the library's ways, and a new way is a line in the library's
 manifest: neither changes a line here.
 

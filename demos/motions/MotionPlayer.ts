@@ -139,7 +139,7 @@ export class MotionPlayer {
 		}
 
 		const { figure: { motions, rig }, further, who, walkSpeed, stays, holds, body } = this;
-		return new MotionPlay( new Performer( shownBy( way, motions, further ), rig.body ), { way, holds, walkSpeed, stays, body, ...who } );
+		return new MotionPlay( new Performer( shownBy( way, motions, further ), rig.body ), { ...SHOWN, way, holds, walkSpeed, stays, body, ...who } );
 
 	}
 

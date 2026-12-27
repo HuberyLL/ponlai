@@ -153,10 +153,11 @@
 		"struck": "hit by a blow, bent by it and over it again",
 		"slash": "a blade swung in one hand",
 		"spell": "something flung out of the hands from afar, as one who works magic",
-		"jog": "running on the spot, or hardly from it"
+		"jog": "running on the spot, or hardly from it",
+		"collapse": "the strength gone: down on the knees, and from there to the ground"
 	},
 	"resting": ["sit", "lie", "kneel", "squat", "seat", "prone", "table", "brood"],
-	"through": ["fall", "struck", "slash", "spell", "tumble", "salute", "shoved", "kick", "form", "greet", "shrug", "step", "dress"],
+	"through": ["fall", "struck", "slash", "spell", "tumble", "salute", "shoved", "kick", "form", "greet", "shrug", "step", "dress", "collapse"],
 	"handed": ["pick", "slash", "shoulder", "swing", "scoop", "tap", "tap.low", "saw", "rake", "sweep", "cast", "wipe", "throw", "offer", "mouth", "wave", "racket", "underarm", "draw", "behind", "clasped", "folded", "greet", "steer", "slice", "stir", "sew", "swat", "press", "twist", "rummage"],
 	"holds": {"pick": "hand", "front": "hands", "over": "hands", "shared": "hands", "shoulder": "shoulder"},
 	"keeps": ["mouth", "offer", "sit", "seat", "kneel", "squat"],
@@ -1930,8 +1931,9 @@
 				{"take": "91_16", "cut": [1.87, 15.7], "within": [2.47, 15.7], "cutoff": 8, "as": "limp"},
 				{"take": "91_09", "cut": [1.43, 22.6], "within": [2.03, 22.1], "cutoff": 8, "as": "stagger"},
 				{"take": "91_09", "cut": [22.47, 41.3], "within": [23.07, 41.3], "cutoff": 8, "as": "stagger"},
-				{"take": "90_12", "cut": [2.2, 6.5], "cutoff": 8, "rough": true, "as": "fall"},
-				{"take": "90_17", "cut": [2, 5], "cutoff": 8, "rough": true, "as": "fall"},
+				{"take": "77_16", "cut": [0, 4.6], "cutoff": 8, "as": {"hang": "free", "bow": "free", "lie": "prone"}},
+				{"take": "77_17", "cut": [0, 5.9], "cutoff": 8, "as": {"hang": "free", "bow": "free", "lie": "prone"}},
+				{"take": "77_18", "cut": [0, 7.1], "cutoff": 6, "as": {"upright": "free"}},
 				{"take": "114_02", "cut": [1, 13], "cutoff": 8, "as": {"upright": null, "lie": "prone"}},
 				{"take": "114_11", "cut": [9, 25], "cutoff": 8, "as": {"upright": "free", "lie": "lie"}},
 				{"source": "accad.fighter", "take": "Male2_A11_Crawl", "skeleton": "Male2_A11_Crawl", "cut": [0.05, 12.33], "as": "crawl"},
@@ -2613,6 +2615,9 @@
 				{"take": "EmoteWow", "cut": [0, 2.6], "as": "cheer"},
 				{"take": "BowIntroduction", "cut": [0, 8.4], "as": "greet"},
 				{"take": "ButterflyTwist", "cut": [0, 6.4], "as": "tumble"},
+				{"take": "Falling", "cut": [0, 5], "rough": true, "as": "fall"},
+				{"take": "DeathAnimation", "cut": [1.6, 8.25], "rough": true, "as": "collapse"},
+				{"take": "GettingUp", "cut": [0, 6.2], "as": {"upright": "free"}},
 				{"take": "WalkConniving", "cut": [0, 3], "as": "creep"},
 				{"take": "RunStop", "cut": [0, 1.8], "as": {"upright": "free", "run": "run"}}
 			]

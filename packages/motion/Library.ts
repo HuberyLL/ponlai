@@ -74,6 +74,8 @@ export interface Arrival {
 	near: number;
 	/** whether it then stays as it is, on to `end` */
 	still: boolean;
+	/** whether it is the beginning of an act that leaves the body lying on the ground */
+	down: boolean;
 }
 
 /** How one holds himself who carries something so: how the joints of the arms that hold it are turned from their parents (those of
@@ -95,6 +97,9 @@ export const NEAR = 0.3;
 /** the height of the hips (legs) over which a body is on its feet; and the share of their way that hands have before them until they set
  * out for good */
 const STOOD = 0.92, SETS = 0.85;
+/** the height of the chest (legs) under which a body lies: it is over twice as high in one that sits, and well over it in one held up on its
+ * forearms */
+const LIES = 0.3;
 /** the mean pace (legs a second) from which a way of moving goes with travelling; and the share of a way's seconds that are slower than
  * what it mostly goes at, and than the quickest that is gone in it */
 const TRAVELS = 0.17, MOSTLY = 0.5, QUICKEST = 0.99;
@@ -203,6 +208,9 @@ export class Library {
 	/** by way: where a body comes to be in the end: to stand in one it travels by, to begin one made on
 	 * the spot */
 	readonly comes: readonly ( readonly Arrival[] )[];
+	/** where a body lies as it is for as long as it likes, in whichever way that is: one that an act has left lying is there already, and
+	 * nothing leads up to it */
+	readonly stays: readonly Arrival[];
 	/** by way: where a body takes up the load it then holds so, and has let go of the one it held so */
 	readonly takes: readonly ( readonly Arrival[] )[];
 	readonly lets: readonly ( readonly Arrival[] )[];
@@ -296,6 +304,7 @@ export class Library {
 		this.paces = gone.map( ( far ) => [ far[ Math.floor( far.length * MOSTLY ) ] ?? 0, far[ Math.floor( far.length * QUICKEST ) ] ?? 0 ] );
 		this.enters = [];
 		this.comes = [];
+		this.stays = [];
 		this.takes = [];
 		this.lets = this.ways.map( () => [] );
 		this.scale = new Float32Array( FEATURES );
@@ -333,11 +342,12 @@ export class Library {
 
 	}
 
-	/** The first frame that leads up to one, no earlier than `from`, its hands full, or empty, as they are there (`holds`). */
+	/** The first frame that leads up to one, no earlier than `from`, its hands full, or empty, as they are there (`holds`). Who lies
+	 * because an act left him so did not lie down: nobody who is to lie down falls for it. */
 	private leads( to: number, from: number, holds = this.contact[ to ] >> 2 > 0 ): number {
 
 		let f = to, stood = 0;
-		while ( f > from && this.contact[ f - 1 ] >> 2 > 0 === holds && ( to - f < LEAD * this.fps || stood < FROM_FEET * this.fps ) ) if ( this.hips[ -- f * 3 + 1 ] / PLACE >= STOOD ) stood ++;
+		while ( f > from && this.contact[ f - 1 ] >> 2 > 0 === holds && ! ( this.through[ this.way[ f - 1 ] ] && this.lies( f - 1 ) ) && ( to - f < LEAD * this.fps || stood < FROM_FEET * this.fps ) ) if ( this.hips[ -- f * 3 + 1 ] / PLACE >= STOOD ) stood ++;
 		return f;
 
 	}
@@ -387,6 +397,16 @@ export class Library {
 
 	}
 
+	/** Whether the body lies in a frame. */
+	private lies( frame: number ): boolean {
+
+		const pose = this.pose( frame, false, newPose() ), places = new Float32Array( COUNT * 3 );
+		places.set( pose.hips );
+		chain( pose.turns, STANDARD, new Float32Array( COUNT * 4 ), places );
+		return places[ J.chest * 3 + 1 ] < LIES;
+
+	}
+
 	/** How far the root gets between two frames of a stretch (legs). */
 	private gone( a: number, b: number ): number {
 
@@ -407,7 +427,8 @@ export class Library {
 			while ( stood > lead && this.hips[ stood * 3 + 1 ] / PLACE < STOOD ) stood --;
 			let near = stood;
 			while ( near > lead && this.gone( near - 1, stood ) < NEAR ) near --;
-			if ( ! load ) return { lead, at, end, stood, near, sets, off: NOWHERE, still: stays, spot: [ 0, 0, 0, 0 ], legs: NOWHERE };
+			const down = this.through[ this.way[ at ] ] && this.lies( end - 1 );
+			if ( ! load ) return { lead, at, end, stood, near, sets, off: NOWHERE, still: stays, down, spot: [ 0, 0, 0, 0 ], legs: NOWHERE };
 			const last = Math.min( this.last( at ), at + LEAD * fps ), full = contact[ at ] >> 2 > 0;
 			while ( past <= last && contact[ past ] >> 2 > 0 === full ) past ++;
 			const off = Float32Array.from( { length: past - lead }, ( _, i ) => {
@@ -421,7 +442,7 @@ export class Library {
 			for ( let i = then + 1; i < off.length; i ++ ) off[ i ] = Math.max( off[ i ], off[ i - 1 ] );
 			while ( sets > lead && off[ sets - lead ] < off[ 0 ] * SETS ) sets --;
 			// the load lies between the palms, along them
-			const own = { lead, at, end, stood, near, sets, off, still: stays };
+			const own = { lead, at, end, stood, near, sets, off, still: stays, down };
 			const p = palms.subarray( at * 6, at * 6 + 6 ), x = ( p[ 0 ] + p[ 3 ] ) / 2, z = ( p[ 2 ] + p[ 5 ] ) / 2;
 			this.pose( at, false, pose );
 			places.set( pose.hips );
@@ -479,6 +500,7 @@ export class Library {
 			} );
 			( this.enters as Arrival[][] ).push( enters );
 			( this.comes as Arrival[][] ).push( travels[ w ] ? stands : enters );
+			if ( rests[ w ] ) ( this.stays as Arrival[] ).push( ...enters.filter( ( a ) => this.lies( a.at ) ).map( ( a ) => ( { ...a, lead: a.at, stood: a.at, near: a.at } ) ) );
 			( this.takes as Arrival[][] ).push( takes );
 
 		} );

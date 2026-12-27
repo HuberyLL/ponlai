@@ -30,6 +30,16 @@ const aside = ( way ) => ( q, o ) => {
 	return s ? way * ( y * w + z * x ) / l / s * 2 * Math.atan2( s, l ) * DEG : 0;
 
 };
+/** How far a thigh is turned about its own length: from where the least turn that brings it to where it points would have it, or from where
+ * it is raised ahead and then moved aside, as a hip is measured (Wu et al., "ISB recommendation on definitions of joint coordinate system",
+ * Journal of Biomechanics 2002), whichever is less. The first tells nothing of one drawn up to the chest, whose least turn may go any way
+ * round, and the second nothing of one straight out to the side. */
+const thigh = ( q, o ) => {
+
+	const [ x, y, z, w ] = [ 0, 1, 2, 3 ].map( ( k ) => q[ o + k ] ), least = about( 1 )( q, o ), raised = Math.atan2( 2 * ( x * z + y * w ), 1 - 2 * ( y * y + z * z ) ) * DEG;
+	return Math.abs( raised ) < Math.abs( least ) ? raised : least;
+
+};
 const whole = ( q, o ) => 2 * Math.acos( Math.min( Math.abs( q[ o + 3 ] ), 1 ) ) * DEG;
 
 /** What is measured of a joint, since the T pose (Skeleton.ts: x to the left, y up, z ahead), and between
@@ -41,7 +51,7 @@ const RANGES = [
 		[ `${ side }Foot`, 'bent', about( 0 ), - 85, 60 ],
 		[ `${ side }Foot`, 'turned', about( 1 ), - 90, 90 ],
 		[ `${ side }Foot`, 'rolled', about( 2 ), - 65, 65 ],
-		[ `${ side }UpperLeg`, 'turned', about( 1 ), - 115, 115 ],
+		[ `${ side }UpperLeg`, 'turned', thigh, - 115, 115 ],
 		[ `${ side }LowerArm`, 'bent', ( q, o ) => - way * about( 1 )( q, o ), - 12, 165 ],
 		[ `${ side }LowerArm`, 'turned', about( 0 ), - 90, 90 ],
 		[ `${ side }Hand`, 'turned', about( 0 ), - 80, 80 ],

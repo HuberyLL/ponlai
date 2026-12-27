@@ -40,7 +40,8 @@ job that comes to need one moves its stretches to a set that is loaded from the 
 - `resting`: the ways a body stays in as long as asked, to and fro through the capture. In any other
   made on the spot it does something, and goes on to another stretch of it.
 - `through`: the ways that are one act, as a fall or a somersault: begun at the beginning and gone through to the end; so are a kick and a form of fighting. In any
-  other a body may pass to another moment at any time.
+  other a body may pass to another moment at any time. One that leaves the body lying may end there: it goes on to the
+  nearest of all the captured rests by itself, so a fall needs no rest of its own.
 - `handed`: the ways one hand, or one shoulder, leads in, or in which one lies over the other (arms that are folded,
   hands that are clasped), mirrored for the left-handed alone; any other is mirrored freely. The build finds which one
   led, and mirrors a stretch that the left one led in.
