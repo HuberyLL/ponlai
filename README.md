@@ -151,7 +151,7 @@ as this repository's.
 ## Structure
 
 The code is organised in four layers, from the bottom up: the render pipeline (`packages/render/`)
-and the systems beside it (motion, cameras, interface, terrain), the open world
+and the systems beside it (motion, cameras, interface, terrain, the state of a world), the open world
 (`packages/world/`, with `packages/figure/`), the game's content and its NPCs' minds (`game/`), and the
 pages (`demos/`). Each layer
 imports only from the layers below it. [Architecture](ARCHITECTURE.md) describes the layers, how data flows
@@ -169,7 +169,7 @@ under the MIT License; [Joining in](.github/CONTRIBUTING.md) is one short page.
 Ponlai is in two parts, each with a licence of its own ([LICENSE](LICENSE)):
 
 - **The technology is open source, under the MIT License**: the render pipeline, the open world's
-  engine and terrain, the motion, camera and interface systems, the pages, the tools, the skills and
+  engine and terrain, the motion, camera, interface and world-state systems, the pages, the tools, the skills and
   the documentation. Use it in anything, commercial work included.
 - **The game's content is source-available, under the
   [PolyForm Noncommercial License 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt)**: everything

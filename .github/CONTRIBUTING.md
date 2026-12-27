@@ -14,7 +14,7 @@ repository's Security tab, which only the maintainer reads.
 ## Sending code
 
 Pull requests are welcome for everything under the MIT License: the render pipeline, the open world's
-engine, the terrain, motion, camera and interface systems, the pages, the tools, the skills and the docs.
+engine, the terrain, motion, camera, interface and world-state systems, the pages, the tools, the skills and the docs.
 The game's content takes no outside changes: `game/` and the assets. Bugs and ideas about it are welcome all the same.
 
 - For anything big, say so in an issue or a discussion first, so that no work is wasted.

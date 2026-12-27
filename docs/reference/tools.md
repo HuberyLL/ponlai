@@ -45,6 +45,7 @@ Contents:
   (`tools/motion/`)](#motion-the-library-people-move-by-toolsmotion)
 - [Terrain: the terrain generator's tools
   (`tools/terrain/`)](#terrain-the-terrain-generators-tools-toolsterrain)
+- [State: the check of a world's state (`tools/state/`)](#state-the-check-of-a-worlds-state-toolsstate)
 - [Repo: the repository's checks (`tools/repo/`,
   `tools/`)](#repo-the-repositorys-checks-toolsrepo-tools)
 - [Parked weathers and quality tiers](#parked-weathers-and-quality-tiers)
@@ -174,6 +175,15 @@ The generator, which the open world's ground comes from: `packages/terrain/kerne
 | --- | --- |
 | What a recipe of the generator grows, as a grey model seen from given cameras (`--law`: the same recipe where another law holds) | `tools/terrain/grey.mjs` |
 | Whether the generator keeps its promises: no landform named in its kernel, no seam between two areas, nothing left hanging, nothing lost of what is laid or blown about, standing water held in, no pit under ice without a bottom, the same ground in any order and on any machine | `tools/terrain/verify-terrain.mjs` |
+
+## State: the check of a world's state (`tools/state/`)
+
+What the state of a world is and how a game uses it: `packages/state/README.md`.
+
+| Question | Tool |
+| --- | --- |
+| Whether a world goes on from a save as if it had never stopped: after stops, power cuts, a full disk or a kill, under changed rules, with people who go to another world and come back, far out, on land opened later, forked, tidied, or with somebody erased | `tools/state/verify-state.mjs` (`--faults`: each part catches the faults planted for it) |
+| Write down the sample worlds' words after some were added | `tools/state/verify-state.mjs --books` |
 
 ## Repo: the repository's checks (`tools/repo/`, `tools/`)
 

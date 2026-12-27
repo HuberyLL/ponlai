@@ -111,7 +111,7 @@ claude plugin install ponlai@ponlai
 
 ## 项目结构
 
-代码分四层，从下到上依次是：渲染管线（`packages/render/`）和它旁边的各个系统（动作、镜头、界面、地形），开放世界（`packages/world/` 和 `packages/figure/`），游戏内容和 NPC 的头脑（`game/`），以及页面（`demos/`）。每一层只从它下面的层导入。[架构文档](ARCHITECTURE.md)介绍了各层、数据在层间如何流动，以及跨层的规则；[文档索引](docs/README.md)列出了所有页面。文档都是英文的。
+代码分四层，从下到上依次是：渲染管线（`packages/render/`）和它旁边的各个系统（动作、镜头、界面、地形、世界状态），开放世界（`packages/world/` 和 `packages/figure/`），游戏内容和 NPC 的头脑（`game/`），以及页面（`demos/`）。每一层只从它下面的层导入。[架构文档](ARCHITECTURE.md)介绍了各层、数据在层间如何流动，以及跨层的规则；[文档索引](docs/README.md)列出了所有页面。文档都是英文的。
 
 ## 一起玩
 
@@ -121,7 +121,7 @@ claude plugin install ponlai@ponlai
 
 Ponlai 分成两部分，各有各的许可证（[LICENSE](LICENSE)）：
 
-- **技术部分开源，用 MIT 许可证**：渲染管线、开放世界的引擎和地形、动作、镜头和界面系统、演示页面、工具、skills 和文档。可以用在任何地方，包括商业项目。
+- **技术部分开源，用 MIT 许可证**：渲染管线、开放世界的引擎和地形、动作、镜头、界面和世界状态系统、演示页面、工具、skills 和文档。可以用在任何地方，包括商业项目。
 - **游戏内容公开源码，但禁止商用，用 [PolyForm Noncommercial 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt)**：`game/` 里的全部内容（植物、地面、建筑、动物、NPC 的头脑和它们的工具），以及资源包里 Ponlai 自己的文件。只要不是商业用途，都可以学习、修改、做 mod 和分享。想出售或用于商业项目，请先征得作者同意。
 
 以上是概括，以许可证原文为准。以前按 MIT 许可证发布过的内容，仍然可以按 MIT 使用。
