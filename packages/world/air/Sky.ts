@@ -17,8 +17,8 @@ type SkyView = ReturnType<typeof viewOf>;
 export const ALOFT = shadersOf( { ...SHADERS, 'aloft.wgsl': aloft } )( 'aloft.wgsl' ), RIMS = { RIM };
 /** the clouds' own seconds in one of ours, and the wind that carries them, m/s */
 const PACE = 10, WIND = [ 5, - 2 ] as const;
-/** the level picture of the sky alone that the exposure goes by: the same however much sky the camera sees */
-const LEVEL = { up: 11, wide: 66, size: [ 96, 40 ] } as const;
+/** the level pictures of the sky alone that the exposure goes by, one after the other all round: the same however much sky the camera sees and whichever way it looks, or all that is seen would get brighter and darker as one turns */
+const LEVEL = { up: 11, wide: 66, size: [ 96, 40 ], sides: 6 } as const;
 /** what stands before the great moon is held back: to this share, from so many degrees off its middle to so many */
 const HELD = [ 0.3, 13, 55 ] as const;
 /** 1/m for a gram of cloud in a cubic metre ( LiveSky.ts ) */
@@ -60,6 +60,9 @@ export class Sky {
 	/** how open the sky is and how bright, as the last answers from the card told; 0 and less: nothing is known yet */
 	private open = - 1;
 	private bright = 0;
+	/** how bright it is to each side, and which is asked next */
+	private readonly brights: number[] = [];
+	private side = 0;
 	/** how brightly ground lies in this light, beside the sky over it */
 	private ground = 0;
 	private asking = false;
@@ -148,6 +151,8 @@ export class Sky {
 
 		this.hasty = HASTY;
 		this.anew = true;
+		this.brights.length = 0;
+		this.side = 0;
 		this.wider = null;
 
 	}
@@ -174,14 +179,14 @@ export class Sky {
 
 	private tell(): void {
 
-		const { eye, ahead, up: over } = this.view!, { day: { rings, held }, heaven: { moon }, stroke } = this.live!.now, level = this.levelView( eye, ahead );
+		const { up: over } = this.view!, { day: { rings, held }, heaven: { moon }, stroke } = this.live!.now, level = this.levelView;
 		this.kit.device.queue.writeBuffer( this.numbers, 0, Float32Array.from( [ ...level.right, 0, ...level.up, Math.hypot( ...over ), ...level.ahead, 0, ...moon!.way, moon!.wide / 2, ...HELD, held, ...rings, stroke?.burns ?? 0 ] ) );
 
 	}
 
-	private levelView( eye: SkyView[ 'eye' ], [ x, y ]: readonly number[] ): SkyView {
+	private get levelView(): SkyView {
 
-		return viewOf( eye, Math.atan2( y, x ) * DEGREES, LEVEL.up, LEVEL.wide, [ ...LEVEL.size ] );
+		return viewOf( this.view!.eye, 360 / LEVEL.sides * this.side, LEVEL.up, LEVEL.wide, [ ...LEVEL.size ] );
 
 	}
 
@@ -234,19 +239,24 @@ export class Sky {
 
 		if ( this.asking ) return;
 		this.asking = true;
-		const live = this.live!, { day: { sun, unit }, stroke } = live.now, { eye, ahead } = this.view!;
-		Promise.all( [ this.grading.bright( { light: this.alone, unit, view: this.levelView( eye, ahead ), sun: this.sunWay, high: sun.up } ), live.open(), this.kit.read( this.onLevel ) ] ).then( ( [ bright, open, level ] ) => {
+		const live = this.live!, { day: { sun, unit }, stroke } = live.now, { side } = this;
+		Promise.all( [ this.grading.bright( { light: this.alone, unit, view: this.levelView, sun: this.sunWay, high: sun.up } ), live.open(), this.kit.read( this.onLevel ) ] ).then( ( [ bright, open, level ] ) => {
 
 			this.asking = false;
 			if ( this.live !== live ) return;
 			// ( the eye does not follow a stroke of lightning )
-			if ( ! stroke || this.bright <= 0 ) this.bright = this.anew || this.bright <= 0 ? bright : this.bright * ( bright / this.bright ) ** 0.3;
+			if ( ! stroke || this.bright <= 0 ) this.brights[ side ] = bright;
+			// ( an answer from before the eye leapt may have come first: only what is known counts )
+			const known = this.brights.filter( ( v ) => v >= 0 ), round_ = known.reduce( ( a, b ) => a + b, 0 ) / LEVEL.sides;
+			if ( known.length < LEVEL.sides ) return;
+			this.bright = this.anew || this.bright <= 0 ? round_ : this.bright * ( round_ / this.bright ) ** 0.3;
 			this.open = this.anew || this.open < 0 ? open : this.open + ( open - this.open ) * 0.2;
 			const [ lamp, round ] = new Float32Array( level );
 			this.ground = PALE / Math.PI * ( lamp * this.sunny + round ) * unit;
 			this.anew = false;
 
 		} ).catch( ( error: Error ) => { this.lost = error; } );
+		this.side = ( side + 1 ) % LEVEL.sides;
 
 	}
 
