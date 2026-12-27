@@ -1,0 +1,84 @@
+{
+	"sex": "woman",
+	"face": "w23",
+	"seed": 107,
+	"eye": 0.225,
+	"fold": "none",
+	"browfull": 0.363,
+	"lips": -0.683,
+	"nod": [1.186, -0.753, 6.424],
+	"dark": 0.945,
+	"curl": 0.082,
+	"do": {
+		"kind": "hightail",
+		"ties": [{"at": [0, 0.727, -0.78], "as": "tail", "long": 0.421, "full": 0.56, "girth": 0.872}],
+		"wear": [["wisps", [[1, 1], [-1, 1]]]]
+	},
+	"frame": {
+		"tall": 179,
+		"leg": 0.7,
+		"shoulder": 0.4,
+		"hip": -0.5,
+		"bone": 0.1,
+		"fat": 0.22,
+		"fit": 0.62,
+		"age": 26
+	},
+	"life": {
+		"mel": 0.37,
+		"blood": 0.45,
+		"tan": 0.55,
+		"freckles": 0.75,
+		"moles": 0.4,
+		"scars": 0.2,
+		"rough": 0.45,
+		"oily": 0.4
+	},
+	"mood": 0.71,
+	"wear": {
+		"hips": {
+			"long_": 0.491,
+			"at": 5.9322,
+			"dye": "madder",
+			"pattern": "stripes",
+			"second": "hemp",
+			"slit": 0.13
+		},
+		"sash": {
+			"high": 0.048,
+			"dye": "hemp",
+			"pattern": "stripes",
+			"second": "smoke",
+			"at": 6.0322,
+			"tails": [0.329, 0.204]
+		},
+		"chest": {"dye": "madder", "pattern": "plain", "second": "hemp"},
+		"ears": [1, -1],
+		"arms": [{"g0": 0.545, "sg": 1, "kind": "cord2", "r": 0.0034, "turns": 2}]
+	},
+	"ink": [
+		{
+			"on": "arm",
+			"side": -1,
+			"at": 50.62,
+			"rows": [["line", 0.22], ["gap", 0.16], ["cloud", 2.0], ["gap", 0.16], ["line", 0.22]]
+		},
+		{
+			"on": "fore",
+			"side": -1,
+			"at": 36.36,
+			"rows": [["line", 0.2], ["gap", 0.34], ["line", 0.2], ["gap", 0.34], ["line", 0.2]],
+			"round": 26.0
+		},
+		{
+			"on": "calf",
+			"side": 1,
+			"at": 31.22,
+			"rows": [
+				["line", 0.22], ["gap", 0.16], ["scale", 1.7], ["gap", -0.1], ["scaleb", 1.7], ["gap", -0.1],
+				["scale", 1.7], ["gap", -0.1], ["gap", 0.16], ["line", 0.22]
+			],
+			"round": 35.0
+		}
+	]
+}

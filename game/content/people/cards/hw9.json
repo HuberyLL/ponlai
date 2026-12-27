@@ -1,0 +1,69 @@
+{
+	"sex": "woman",
+	"face": "w15",
+	"seed": 425,
+	"eye": 0.243,
+	"fold": "inner",
+	"browfull": 0.786,
+	"lips": 0.155,
+	"nod": [2.102, -0.147, 2.173],
+	"dark": 0.443,
+	"curl": 0.28,
+	"do": {"kind": "bob", "part": -1.494, "long": [0.3, 0.28, 0.26], "cut": -9.448, "ahead": 0.9},
+	"frame": {
+		"tall": 163.2,
+		"leg": -0.28,
+		"shoulder": -0.39,
+		"hip": -0.07,
+		"bone": -0.44,
+		"fat": 0.25,
+		"fit": 0.66,
+		"age": 19.0
+	},
+	"life": {
+		"mel": 0.489,
+		"blood": 0.522,
+		"tan": 0.624,
+		"freckles": 0.038,
+		"moles": 0.403,
+		"scars": 0.067,
+		"rough": 0.362,
+		"oily": 0.448
+	},
+	"grey": -0.9,
+	"mood": 0.76,
+	"wear": {
+		"hips": {
+			"long_": 0.573,
+			"at": 0.46,
+			"dye": "ochre",
+			"pattern": "lozenge",
+			"second": "walnut",
+			"slit": 0.195
+		},
+		"sash": {
+			"high": 0.06,
+			"dye": "walnut",
+			"pattern": "meander",
+			"second": "hemp",
+			"at": 0.56,
+			"tails": [0.208, 0.186]
+		},
+		"chest": {"dye": "ochre", "pattern": "plain", "second": "walnut"},
+		"neck": {"what": "beads", "drop": 0.082},
+		"ears": [1, -1],
+		"arms": [
+			{"g0": 0.232, "sg": 1, "stone": true},
+			{"g0": 0.545, "sg": -1, "kind": "cord2", "r": 0.0034, "turns": 3}
+		]
+	},
+	"ink": [
+		{
+			"on": "arm",
+			"side": 1,
+			"at": 50.32,
+			"rows": [["line", 0.22], ["gap", 0.16], ["water", 2.6], ["gap", 0.16], ["line", 0.22]]
+		}
+	],
+	"fur": 0.0
+}

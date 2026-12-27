@@ -1,0 +1,104 @@
+{
+	"sex": "woman",
+	"face": "wn3",
+	"seed": 688,
+	"eye": 0.164,
+	"fold": "inner",
+	"browfull": -0.389,
+	"lips": 0.324,
+	"nod": [0.834, -0.443, 6.801],
+	"dark": 0.961,
+	"curl": 0.033,
+	"do": {
+		"kind": "twobuns",
+		"part": 0.056,
+		"ties": [
+			{
+				"side": 1,
+				"at": [0.665, 0.676, -0.28],
+				"out": [1, 0, 0],
+				"as": "knot",
+				"size": 0.922,
+				"girth": 0.62
+			},
+			{
+				"side": -1,
+				"at": [-0.665, 0.676, -0.28],
+				"out": [-1, 0, 0],
+				"as": "knot",
+				"size": 0.922,
+				"girth": 0.62
+			}
+		],
+		"wear": [["wisps", [[1, 3], [-1, 4]]]]
+	},
+	"frame": {
+		"tall": 158,
+		"leg": -0.4,
+		"shoulder": -0.6,
+		"hip": 0.5,
+		"bone": -0.5,
+		"fat": 0.34,
+		"fit": 0.35,
+		"age": 24
+	},
+	"life": {
+		"mel": 0.32,
+		"blood": 0.55,
+		"tan": 0.15,
+		"freckles": 0.0,
+		"moles": 0.3,
+		"scars": 0.0,
+		"rough": 0.35,
+		"oily": 0.45
+	},
+	"mood": 0.47,
+	"wear": {
+		"hips": {
+			"long_": 0.605,
+			"at": 5.4602,
+			"dye": "indigo",
+			"pattern": "border",
+			"second": "sky",
+			"slit": 0.136
+		},
+		"sash": {
+			"high": 0.064,
+			"dye": "madder",
+			"pattern": "waves",
+			"second": "hemp",
+			"at": 5.5602,
+			"tails": [0.352, 0.171]
+		},
+		"chest": {"dye": "sky", "pattern": "border", "second": "indigo"},
+		"ears": [1],
+		"arms": []
+	},
+	"ink": [
+		{
+			"on": "arm",
+			"side": -1,
+			"at": 49.53,
+			"rows": [
+				["line", 0.22], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["dots", 0.42], ["gap", 0.14],
+				["line", 0.12], ["gap", 0.18], ["spiral", 1.9], ["gap", 0.18], ["line", 0.12], ["gap", 0.14],
+				["dots", 0.42], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["line", 0.22]
+			]
+		},
+		{
+			"on": "fore",
+			"side": -1,
+			"at": 36.36,
+			"rows": [["line", 0.2], ["gap", 0.34], ["line", 0.2], ["gap", 0.34], ["line", 0.2]],
+			"round": 26.0
+		},
+		{
+			"on": "fore",
+			"side": 1,
+			"at": 36.36,
+			"rows": [["line", 0.2], ["gap", 0.34], ["line", 0.2], ["gap", 0.34], ["line", 0.2]],
+			"round": 26.0
+		}
+	],
+	"fur": 0.0
+}

@@ -1,0 +1,72 @@
+{
+	"sex": "woman",
+	"parents": ["m17", "w16"],
+	"seed": 569,
+	"eye": 0.627,
+	"fold": "none",
+	"browfull": -0.536,
+	"lips": -0.453,
+	"nod": [0.8009, 1.9414, -4.959],
+	"dark": 0.617,
+	"curl": 0.001,
+	"do": {"kind": "locs", "part": -0.145, "locs": 161, "plaitlong": 0.285, "ahead": 0.492},
+	"frame": {
+		"tall": 159.2,
+		"leg": -0.21,
+		"shoulder": -0.33,
+		"hip": -0.01,
+		"bone": -0.47,
+		"fat": 0.32,
+		"fit": 0.43,
+		"age": 31.0
+	},
+	"life": {
+		"mel": 0.402,
+		"blood": 0.529,
+		"tan": 0.543,
+		"freckles": 0.009,
+		"moles": 0.308,
+		"scars": 0.211,
+		"rough": 0.309,
+		"oily": 0.304
+	},
+	"grey": -0.03,
+	"mood": 0.14,
+	"wear": {
+		"hips": {
+			"long_": 0.368,
+			"at": 0.64,
+			"dye": "sky",
+			"pattern": "lozenge",
+			"second": "indigo",
+			"slit": 0.082
+		},
+		"sash": {
+			"high": 0.058,
+			"dye": "hemp",
+			"pattern": "waves",
+			"second": "indigo",
+			"at": 0.74,
+			"tails": [0.324, 0.274]
+		},
+		"chest": {"dye": "sky", "pattern": "plain", "second": "indigo"},
+		"neck": {"what": "huang", "drop": 0.079},
+		"ears": [1, -1],
+		"arms": [
+			{"g0": 0.215, "sg": 1, "kind": "cord2", "r": 0.0024, "turns": 3},
+			{"g0": 0.545, "sg": 1, "kind": "cord2", "r": 0.0034, "turns": 2}
+		]
+	},
+	"ink": [
+		{
+			"on": "arm",
+			"side": 1,
+			"at": 50.18,
+			"rows": [
+				["teeth", 1.15], ["gap", 0.14], ["line", 0.16], ["gap", 0.16], ["dots", 0.42], ["gap", 0.16],
+				["line", 0.16], ["gap", 0.14], ["teeth2", 1.15]
+			]
+		}
+	],
+	"fur": 0.0
+}

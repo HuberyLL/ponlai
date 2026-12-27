@@ -1,4 +1,4 @@
-// What a kind of creature is made of: a body that was pulled from a sculpted one ( Skin.ts ), and a set of
+// What a kind of creature is made of: a sculpted body ( Skin.ts ), and a set of
 // numbers for all that grows on it and moves it. The code beside this file makes any kind of them; a new
 // animal is a new set, never new code.
 import type { Act } from './Act.ts';
@@ -101,7 +101,7 @@ export interface Body {
 	eyes: Socket[];
 	/** what the numbers in `Skin.part` stand for */
 	parts: string[];
-	/** whose work the skin was pulled from */
+	/** whose work the skin is made from */
 	credit: string[];
 }
 

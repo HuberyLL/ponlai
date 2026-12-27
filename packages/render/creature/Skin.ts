@@ -1,8 +1,8 @@
 // A creature's skin: one surface of triangles from the nose to the tail, and how each of its points
 // follows the bones.
 //
-// It is not grown here. A sculpted animal is pulled into the creature's measures beforehand
-// ( game/tools/creatures/pull.mjs ) and comes in a file of its own. A body is the same on both sides, so
+// It is not grown here: a sculpted animal comes with its bones in a file of its own ( `writeBody` ), which is
+// not in the repository. A body is the same on both sides, so
 // the file holds the left half, and the right one is made of it when it is read.
 import { skeletonOf, type Bone, type Skeleton } from './Bones.ts';
 import type { Vec } from './Vec.ts';
@@ -57,7 +57,7 @@ export interface BodyHeader {
 	parts: string[];
 	/** what its horn is of: claw, antler, … */
 	stuffs?: string[];
-	/** whose work it was pulled from */
+	/** whose work it is made from */
 	credit: string[];
 }
 

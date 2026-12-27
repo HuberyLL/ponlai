@@ -1,0 +1,41 @@
+{
+	"sex": "man",
+	"parents": ["fa1", "mo1"],
+	"seed": 65,
+	"eye": 0.705,
+	"fold": "fan",
+	"browfull": -0.392,
+	"lips": -0.069,
+	"nod": [2.7027, 1.6111, 4.001],
+	"dark": 0.104,
+	"curl": 0.393,
+	"do": {
+		"kind": "mantail",
+		"ties": [{"at": [0, 0.164, -1], "as": "tail", "long": 0.231, "full": 0.622, "girth": 0.675}],
+		"wear": [["band", 7.9]]
+	},
+	"frame": {
+		"tall": 178.2,
+		"age": 14.0,
+		"fat": 0.34,
+		"fit": 0.64,
+		"leg": 0.29,
+		"shoulder": -0.04,
+		"hip": 0.52,
+		"bone": 0.52
+	},
+	"life": {
+		"mel": 0.455,
+		"blood": 0.472,
+		"tan": 0.55,
+		"freckles": 0.04,
+		"moles": 0.22,
+		"scars": 0.01,
+		"rough": 0.34,
+		"oily": 0.41
+	},
+	"mood": 0.44,
+	"wear": {"dress": {"dye": "hemp", "pattern": "border", "second": "walnut"}},
+	"ink": [],
+	"fur": 0.0
+}

@@ -1,0 +1,28 @@
+{
+	"sex": "woman",
+	"face": "w15",
+	"seed": 425,
+	"eye": 0.243,
+	"fold": "inner",
+	"browfull": 0.786,
+	"lips": 0.155,
+	"nod": [2.102, -0.147, 2.173],
+	"dark": 0.443,
+	"curl": 0.12,
+	"do": {"kind": "bob", "part": 0.3, "long": [0.24, 0.22, 0.2], "cut": -6.8, "ahead": 0.9, "fringe": 6.2},
+	"frame": {"age": 5, "fat": 0.36, "tall": 168},
+	"life": {
+		"mel": 0.35,
+		"blood": 0.58,
+		"tan": 0.35,
+		"freckles": 0.05,
+		"moles": 0.0,
+		"scars": 0.0,
+		"rough": 0.1,
+		"oily": 0.3
+	},
+	"mood": 0.16,
+	"wear": {"dress": {"dye": "hemp", "pattern": "border", "second": "walnut"}},
+	"ink": [],
+	"fur": 0.0
+}
