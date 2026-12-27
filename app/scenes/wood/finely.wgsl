@@ -10,5 +10,3 @@ fn kindBy( sway: vec3f ) -> u32 {
 }
 
 fn moved( rest: vec3f, sway: vec3f ) -> vec3f { return rest + swayAt( rest, vec3f( 0 ), kindBy( sway ) ).by; }
-
-fn drawn( clip: vec4f, place: vec3f, normal: vec3f, material: u32 ) -> vec4f { return clip; }

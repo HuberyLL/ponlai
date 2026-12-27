@@ -22,8 +22,8 @@ export const APP_SETTINGS = {
 	autoQualitySlow: { type: 'number', default: '1', range: [ 0.01, Infinity ], about: 'scales the GPU timing\'s measured time' },
 	// debug
 	renderLook: { type: 'choice', default: 'the app\'s own', values: [ 'neutral', 'ponlai' ], debug: true, about: 'the look the render pipeline draws with, over the app\'s own: `neutral` (the render pipeline\'s) on the island\'s page, `ponlai` (the island\'s) on the test scenes\'' },
-	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants', 'instances', 'campfire', 'detail', 'wood', 'sky', 'people', 'ui' ], about: 'the test scene `scenes.html` shows' },
-	place: { type: 'text', default: 'none', about: 'the address the `detail`, `wood` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town`' },
+	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants', 'instances', 'campfire', 'detail', 'wood', 'cove', 'glade', 'sky', 'people', 'ui' ], about: 'the test scene `scenes.html` shows' },
+	place: { type: 'text', default: 'none', about: 'the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town`' },
 	who: { type: 'list', default: 'seven of all ages', about: 'who stands in the test scene `people`, by the names of their files' },
 	// the motion preview (motions.html)
 	motion: { type: 'choice', default: 'Idle', values: [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp', 'sit', 'lie', 'walk', 'kneel', 'wake' ], about: 'what `motions.html` plays: one of the islanders\' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`)' },

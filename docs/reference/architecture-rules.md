@@ -332,7 +332,9 @@ system has two of its own while it stands beside the pipeline and nothing of the
 entry point ([render/light/index.ts](../../packages/render/light/index.ts)) holds the new light, which
 stands on its own beside the running pipeline and is loaded by the page it is built on alone; its
 effects entry point ([render/effects/index.ts](../../packages/render/effects/index.ts)) holds the
-effects, which that light lights, on the same page alone. The new sky has two as well
+effects, which that light lights, on the same page alone. Its sea entry point
+([render/sea/index.ts](../../packages/render/sea/index.ts)) holds the new water, which stands on its
+own in the same way and is loaded by its two pages alone. The new sky has two as well
 ([render/clouds/index.ts](../../packages/render/clouds/index.ts),
 [render/heavens/index.ts](../../packages/render/heavens/index.ts)), loaded by a page of its own alone.
 The game has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the

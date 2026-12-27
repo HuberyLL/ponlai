@@ -200,10 +200,10 @@ export class Light {
 	/** What shines from near by, flames and what glows. */
 	private get near(): readonly Near[] { return [ this.lamps, this.glows ]; }
 
-	/** The steps of a picture, for whatever shines from far off or from near by (each is built once: Gpu.ts). */
-	private step( which: 'glances' | 'shade' | 'unlit' | 'shafts' | 'hazed' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near } ): ComputeStep {
+	/** The steps of a picture, for whatever shines from far off or from near by (each is built once: Gpu.ts). `beams` and `sway`: others than its own. */
+	private step( which: 'glances' | 'shade' | 'unlit' | 'shafts' | 'hazed' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near }, { beams = this.beams, sway = this.sway }: { beams?: Beams; sway?: Sway } = {} ): ComputeStep {
 
-		const { kit, beams } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, ...code ] ), thing = [ this.sway.code, thingCode ];
+		const { kit } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, ...code ] ), thing = [ sway.code, thingCode ];
 		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, ...thing, lentCode, shade );
 		if ( which === 'glances' ) return make( 'glances', volumeCode, mistCode, skyCode, glossCode, ...thing, lentCode, glances );
 		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, ...thing, unlit );
@@ -392,12 +392,13 @@ export class Light {
 	}
 
 	/** Adds the light of one picture to a sum of four numbers a pixel: red, green, blue, and whether something is there. `first`: starts the sum anew; `turn`: which frame of it this is;
-	 * `over`: lays what else is seen over the lit things, before the mist in front of it is. */
-	shade( seen: Seen, sum: GpuBuffer, { first = true, turn = 0, glossOnly = false, backdrop = true, over }: { first?: boolean; turn?: number; glossOnly?: boolean; backdrop?: boolean; over?: () => void } = {} ): void {
+	 * `over`: lays what else is seen over the lit things, before the mist in front of it is. `beam`: whether the sun or the moon itself shines on them; `sway`: where things rest that are not where
+	 * the picture shows them, for one that is seen bent, as through water. */
+	shade( seen: Seen, sum: GpuBuffer, { first = true, turn = 0, glossOnly = false, backdrop = true, over, beam = true, sway = this.sway }: { first?: boolean; turn?: number; glossOnly?: boolean; backdrop?: boolean; over?: () => void; beam?: boolean; sway?: Sway } = {} ): void {
 
-		const { kit, beams, skylight, volume, near, shining: { mist, sun, seen: behind } } = this, { eye, depth, front, through, facing, kind, glow } = seen, { skyPicture, skyBlend } = skylight.bindings;
-		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { eye, depth, front, through, facing, kind, choice: this.choice, glossTable: this.gloss, sum, ...this.sway.bindings };
-		const run = ( which: Parameters<Light[ 'step' ]>[ 0 ], bindings: Bindings ) => kit.computing( typeof which === 'string' ? which : 'which' in which ? which.which : 'wisps', ( pass ) => this.step( which ).run( pass, bindings, ...groups ) );
+		const { kit, skylight, volume, near, shining: { mist, sun, seen: behind } } = this, beams = beam ? this.beams : this.dark, { eye, depth, front, through, facing, kind, glow } = seen, { skyPicture, skyBlend } = skylight.bindings;
+		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { eye, depth, front, through, facing, kind, choice: this.choice, glossTable: this.gloss, sum, ...sway.bindings };
+		const run = ( which: Parameters<Light[ 'step' ]>[ 0 ], bindings: Bindings ) => kit.computing( typeof which === 'string' ? which : 'which' in which ? which.which : 'wisps', ( pass ) => this.step( which, which === 'shade' ? { beams, sway } : { sway } ).run( pass, bindings, ...groups ) );
 		queue.writeBuffer( this.choice, 0, new Uint32Array( [ first ? 1 : 0, skylight.nearLevels, glossOnly ? 1 : 0, turn ] ) );
 		const { lent, told, shares } = this.kept( seen );
 		run( 'glances', { ...skylight.bindings, ...volume.bindings, ...things, lending: lent } );
@@ -418,7 +419,7 @@ export class Light {
 		if ( ! mist ) return;
 		this.turn( mist, turn );
 		const { columns, halo: haloed } = this.kept( seen );
-		kit.computing( 'shafts', ( pass ) => this.step( 'shafts' ).run( pass, { ...beams.bindings, ...skylight.bindings, ...volume.bindings, ...this.sway.bindings, eye, how: this.march, columns }, Math.ceil( columns.width / 8 ), Math.ceil( columns.height / 8 ) ) );
+		kit.computing( 'shafts', ( pass ) => this.step( 'shafts' ).run( pass, { ...this.beams.bindings, ...skylight.bindings, ...volume.bindings, ...this.sway.bindings, eye, how: this.march, columns }, Math.ceil( columns.width / 8 ), Math.ceil( columns.height / 8 ) ) );
 		run( 'hazed', { ...volume.bindings, eye, columns, depth, sum, smooth_: this.smooth } );
 		for ( const of of shines ) {
 

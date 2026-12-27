@@ -16,8 +16,11 @@ import walk from './walk.wgsl?raw';
 /** walk.wgsl: how many views are walked at once at most, the numbers of one, and those before them */
 const VIEWS = 16, VIEW = 56, WALK = 8;
 
-/** How things move: a file in the place of still.wgsl, what it reads, and how far it takes anything from where it rests, metres; `draws`: one in the place of plain.wgsl, which reads the same, or nothing where `code` says that too. */
-export interface Motion { code: string; bindings: Bindings; strays: number; draws?: string }
+/** How things move: a file in the place of still.wgsl, what it reads, and how far it takes anything from where it rests, metres; `draws`: one in the place of plain.wgsl, which reads the same, or nothing where `code` says that too;
+ * `leaves`: a function `leaves( place: vec3f ) -> bool` for a picture that leaves out what is at some places, though it stands before others. */
+export interface Motion { code: string; bindings: Bindings; strays: number; draws?: string; leaves?: string }
+/** (each function a shader names must be there, even where it is not used) */
+const LEAVES_NOTHING = '\nfn leaves( place: vec3f ) -> bool { return false; }\n';
 export const STILL: Motion = { code: still, bindings: {}, strays: 0 };
 
 /** How a picture is drawn, where not as usual: into another kind of depth picture, or with corners that go otherwise than what they are picked for (a picture of things at rest). */
@@ -37,9 +40,14 @@ export interface Seen {
 	/** a surface that lies no farther from the finest than this, metres, is fine enough wherever it is */
 	flat?: number;
 	near?: number;
+	/** only what lies so low is seen: what lies under water */
+	beneath?: Beneath;
 	/** what hides it: the last picture in the first go, the one that is being drawn in the second */
 	behind?: Hiding;
 }
+
+/** Up to which height things are seen over each square of the ground, `cell` metres wide, the first from `corner` on along x and z; beyond them as at the edge. Each further level of `map` holds the highest of 2 x 2. */
+export interface Beneath { map: GpuTexture; corner: readonly [ number, number ]; cell: number }
 
 /** What a picture shows, and through which matrix it was seen: what stands behind it is left out. */
 export interface Hiding { by: Depths; /** which of its pictures */ layer?: number; matrix: ArrayLike<number>; /** how wide and high a metre is, of half the picture, at a metre's distance if it was not taken from afar */ wide: readonly [ number, number ]; /** taken from afar: how much of its depth a metre is */ deep?: number }
@@ -231,7 +239,7 @@ export class Detail {
 			return of[ 0 ];
 
 		};
-		const hiding = one( views.map( ( v ) => v.behind?.by ) );
+		const hiding = one( views.map( ( v ) => v.behind?.by ) ), under = one( views.map( ( v ) => v.beneath?.map ) );
 		if ( go < 2 ) {
 
 			const first = new ArrayBuffer( things.length * PLACE * 4 ), f = new Float32Array( first ), u = new Uint32Array( first ), items = new Uint32Array( things.length * views.length * 2 );
@@ -252,7 +260,7 @@ export class Detail {
 		const data = new ArrayBuffer( ( WALK + views.length * VIEW ) * 4 ), w = new Float32Array( data ), u = new Uint32Array( data );
 		u.set( [ room.queue, each, room.places, room.late, 2 * room.picks, go === 2 ? room.picks : 0, hiding ? go : 0 ] );
 		w[ 7 ] = strays;
-		views.forEach( ( { planes, eye, focal, limit, near = 0.05, flat = 0, behind }, v ) => {
+		views.forEach( ( { planes, eye, focal, limit, near = 0.05, flat = 0, behind, beneath }, v ) => {
 
 			const o = WALK + v * VIEW;
 			for ( let k = 0; k < 6; k ++ ) w.set( planes ? Array.from( { length: 4 }, ( _, i ) => planes[ k * 4 + i ] ) : [ 0, 0, 0, 1 ], o + k * 4 );
@@ -264,13 +272,14 @@ export class Detail {
 
 			}
 			u[ o + 52 ] = behind?.layer ?? 0;
+			if ( beneath ) w.set( [ beneath.cell, ...beneath.corner ], o + 53 );
 
 		} );
 		queue.writeBuffer( uniform, 0, data );
 		// (until a second go is asked for it has nothing to draw)
 		if ( go < 2 ) encoder.clearBuffer( to.args[ 1 ] );
 		const pass = encoder.beginComputePass( { label: 'walk' } ), { steps } = this, around = { most: to.most, counts: to.counts, args };
-		const walking = ( k: number ) => ( { walk: uniform, nodes: this.nodes, blocks: this.blocks, parts: this.parts, places: to.places, waiting: to.queues[ k ], next: to.queues[ 1 - k ], picks: to.picks, counts: to.counts, farthest: hiding?.texture ?? this.nothing } );
+		const walking = ( k: number ) => ( { walk: uniform, nodes: this.nodes, blocks: this.blocks, parts: this.parts, places: to.places, waiting: to.queues[ k ], next: to.queues[ 1 - k ], picks: to.picks, counts: to.counts, farthest: hiding?.texture ?? this.nothing, beneath: under ?? this.nothing } );
 		if ( go < 2 ) steps.begin.run( pass, around, 1 );
 		else {
 
@@ -295,8 +304,8 @@ export class Detail {
 		const bindings = { look, blocks: this.blocks, places: of.places, picks: of.picks, corners: this.corners, triangles: this.triangles, sheets: this.sheets, ...motion.bindings };
 		for ( const FULL of [ 0, 1 ] ) {
 
-			const moves = motion.code + ( motion.draws ?? plain ), key = JSON.stringify( [ ids, depth, FULL ] ) + moves;
-			if ( ! this.drawn.has( key ) ) this.drawn.set( key, this.kit.render( 'draw blocks', format + moves + draw, { constants: { FULL }, fragment: ids ? 'fs' : null, targets: ids ? [ { format: 'r32uint' } ] : undefined, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', ...depth } } ) );
+			const { leaves } = motion, some = leaves !== undefined, moves = motion.code + ( motion.draws ?? plain ) + ( leaves ?? LEAVES_NOTHING ), key = JSON.stringify( [ ids, depth, FULL ] ) + moves;
+			if ( ! this.drawn.has( key ) ) this.drawn.set( key, this.kit.render( 'draw blocks', format + moves + draw, { constants: { FULL }, vertex: some ? 'vsPlaced' : 'vs', fragment: ids ? some ? 'fsPlaced' : 'fs' : null, targets: ids ? [ { format: 'r32uint' } ] : undefined, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', ...depth } } ) );
 			this.drawn.get( key )!.set( pass, bindings );
 			pass.drawIndirect( of.args[ go - 1 ], 16 + 32 * view + 16 * FULL );
 

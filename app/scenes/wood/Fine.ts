@@ -12,6 +12,8 @@ interface FineFile { roots: ( Packed[ 'roots' ][ number ] & { kind: Which[ numbe
 const TOGETHER = 8;
 /** How much of it all there is room for (Detail.ts `Room`). */
 const ROOM = { queue: 2 ** 22, picks: 2 ** 22, places: 2 ** 21, late: 2 ** 21 };
+/** And for what an eye sees. */
+const EYES = { queue: 2 ** 21, picks: 2 ** 20, places: 2 ** 20, late: 2 ** 20 };
 /** A map's numbers for its drawing, bytes, and how far apart those of two maps lie. */
 const LOOK = 96, STRIDE = 256;
 /** So many times may things be picked from one asking to the next whether there was room. */
@@ -23,6 +25,7 @@ export class Fine implements Finely {
 	readonly together = TOGETHER;
 	readonly detail: Detail;
 	private readonly picks: Picks;
+	private seen: Picks | null = null;
 	private readonly looks: GpuBuffer;
 	/** what hides others from the light, for maps of each size */
 	private readonly by = new Map<number, Depths>();
@@ -53,6 +56,9 @@ export class Fine implements Finely {
 		return new Fine( kit, file, { ...file, nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ) }, kinds );
 
 	}
+
+	/** For the eye's pictures, one after another: what one has picked is drawn before the next picks. */
+	get eyes(): Picks { return this.seen ??= new Picks( this.kit, 'eye', EYES ); }
 
 	/** What stands there of some kinds. */
 	standing( which: Which ): Standing[] {

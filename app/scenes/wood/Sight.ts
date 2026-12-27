@@ -1,24 +1,28 @@
 // The wood's things as the eye sees them, drawn by the detail system: for each pixel which triangle of which block it shows
 // (sight.wgsl asks that triangle for the rest). What stands behind something else is hardly ever drawn.
-import { BUFFER, Depths, Picks, TEXTURE, type Bindings, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Seen } from '../../../packages/render/detail/index.ts';
+import { BUFFER, Depths, TEXTURE, type Beneath, type Picks, type Bindings, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Seen } from '../../../packages/render/detail/index.ts';
 import { EVERYTHING, type Plane, type Vec } from '../../../packages/render/light/index.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import type { Fine } from './Fine.ts';
 import type { Place } from './Place.ts';
+import eyed from './eyed.wgsl?raw';
 import finely from './finely.wgsl?raw';
 import holes from './holes.wgsl?raw';
+import weather from './weather.wgsl?raw';
 import wind from './wind.wgsl?raw';
 
-const MOVING = [ common, wind, finely, holes ].join( '\n' );
-/** How much of it all there is room for (Detail.ts `Room`). */
-const ROOM = { queue: 2 ** 21, picks: 2 ** 20, places: 2 ** 20, late: 2 ** 20 };
+/** What one picture leaves out though it stands before others: straight.wgsl says it, or the file in its place. */
+const LEAVES = '\nfn leaves( place: vec3f ) -> bool { return leftOut( place ); }\n';
 /** So far may a surface lie from the finest, pixels. */
 const LIMIT = 1;
 /** So far may a breeze as strong as 1 take anything from where it rests, and rain, metres (wind.wgsl). */
 const STRAYS = 0.17, DRUMMED = 0.02;
 
 /** Where the eye is, and what it sees: the matrix to its picture with the frame's shift in it, its edges, how high half the picture is a metre away, and how wide. */
-export interface Look { eye: Vec; toClip: readonly number[]; planes: readonly Plane[]; near: number; high: number; wide: number }
+export interface Look { eye: Vec; toClip: readonly number[]; planes: readonly Plane[]; near: number; high: number; wide: number; beneath?: Beneath }
+
+/** How things are seen: the file (straight.wgsl) and the eye it asks; whether some places are left out; whether nothing lies where a straight line from the eye goes, so that what hides what cannot be told beforehand. */
+export interface Seeing { how: string; eye: GpuBuffer; leaves: boolean; bends: boolean }
 
 export class Sight {
 
@@ -27,14 +31,14 @@ export class Sight {
 	private readonly picks: Picks;
 	private readonly by: Depths;
 	private readonly looks: readonly GpuBuffer[];
-	private readonly motion: { code: string; draws: string; bindings: Bindings };
+	private readonly motion: { code: string; draws: string; bindings: Bindings; leaves?: string };
 	private readonly numbers: { own: GpuBuffer; holes: GpuBuffer };
 	/** for each material the layer of the picture that says where its holes are, and one more; 0 for none */
 	private readonly layers = new Uint32Array( 256 );
 	/** what the last picture showed: what it hid is asked for last */
 	private hiding: Hiding | null = null;
 
-	constructor( private readonly fine: Fine, private readonly place: Place, readonly width: number, readonly height: number ) {
+	constructor( private readonly fine: Fine, private readonly place: Place, readonly width: number, readonly height: number, private readonly seeing: Seeing ) {
 
 		const { kit, file } = fine, { materials } = place.file, own = new Uint32Array( 256 );
 		file.materials.forEach( ( { of }, i ) => {
@@ -44,23 +48,23 @@ export class Sight {
 
 		} );
 		this.ids = kit.texture( 'what is seen', 'r32uint', [ width, height ], TEXTURE.TARGET | TEXTURE.SAMPLED );
-		this.picks = new Picks( kit, 'eye', ROOM );
+		this.picks = fine.eyes;
 		this.by = new Depths( kit, width, height );
 		this.looks = [ 1, 2 ].map( ( go ) => kit.buffer( `eye, go ${ go }`, 96, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
 		this.numbers = { own: kit.filled( 'which materials', own, BUFFER.UNIFORM ), holes: kit.filled( 'which have holes', this.layers, BUFFER.UNIFORM ) };
-		this.motion = { code: MOVING, draws: '', bindings: { ...place.sway.bindings as object, holes: this.numbers.holes, eaten: place.paints.sheets, weaves: kit.sampler( 'weaves', true, 'repeat', 'repeat', 8 ) } as Bindings };
+		this.motion = { code: [ common, eyed, weather, wind, finely, seeing.how, holes ].join( '\n' ), draws: '', ...( seeing.leaves ? { leaves: LEAVES } : {} ), bindings: { ...place.sway.bindings as object, eye: seeing.eye, weather: place.weather.bindings.weather, pools: place.weather.bindings.pools, holes: this.numbers.holes, eaten: place.paints.sheets, weaves: kit.sampler( 'weaves', true, 'repeat', 'repeat', 8 ) } as Bindings };
 
 	}
 
 	/** Draws which triangles are seen, and how deep they lie; both pictures begin anew. */
-	draw( to: Encoder, depth: GpuTexture, { eye, toClip, planes, near, high, wide }: Look ): void {
+	draw( to: Encoder, depth: GpuTexture, { eye, toClip, planes, near, high, wide, beneath }: Look ): void {
 
 		const { fine: { detail, kit }, place, picks, by, looks, ids, height } = this, standing = this.fine.standing( EVERYTHING );
-		const strays = STRAYS * place.breeze.strength + ( place.weather.rains > 0 ? DRUMMED : 0 ), seen: Seen = { planes: [ ...planes, [ 0, 0, 0, 1 ] ].flat(), eye, focal: height / 2 / high, limit: LIMIT, near };
+		const strays = STRAYS * place.breeze.strength + ( place.weather.rains > 0 ? DRUMMED : 0 ), seen: Seen = { planes: [ ...planes, [ 0, 0, 0, 1 ] ].slice( 0, 6 ).flat(), eye, focal: height / 2 / high, limit: LIMIT, near, beneath };
 		kit.device.queue.writeBuffer( this.numbers.holes, 0, place.real ? this.layers : new Uint32Array( 256 ) );
 		looks.forEach( ( look, i ) => {
 
-			kit.device.queue.writeBuffer( look, 0, Float32Array.of( ...toClip, ...eye, 1 ) );
+			kit.device.queue.writeBuffer( look, 0, Float32Array.of( ...toClip, ...eye, this.seeing.bends ? 2 : 1 ) );
 			kit.device.queue.writeBuffer( look, 80, Uint32Array.of( ...picks.begins( i === 0 ? 1 : 2 ), 0, 0 ) );
 
 		} );
@@ -72,6 +76,13 @@ export class Sight {
 			pass.end();
 
 		}, shown: Hiding = { by, matrix: toClip, wide: [ 1 / wide, 1 / high ] };
+		if ( this.seeing.bends ) {
+
+			detail.pick( to, picks, standing, [ seen ], 0, strays );
+			drawing( 1 );
+			return;
+
+		}
 		// (the first picture of all has nothing to go by: it takes everything in view at once)
 		if ( this.hiding ) detail.pick( to, picks, standing, [ { ...seen, behind: this.hiding } ], 1, strays );
 		else detail.pick( to, picks, standing, [ seen ], 0, strays );
@@ -97,7 +108,6 @@ export class Sight {
 
 	destroy(): void {
 
-		this.picks.destroy();
 		for ( const one of [ this.ids, this.by.texture, ...this.looks, this.numbers.own, this.numbers.holes ] ) one.destroy();
 
 	}
