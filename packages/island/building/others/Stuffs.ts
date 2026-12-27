@@ -31,7 +31,7 @@ export const OTHERS_MATERIALS = {
 
 // ---- cloths
 const THREADS = { kind: 'swept', on: [ 'top', 'under' ], wide: 0.3, long: 1.2, high: 0.0003, lines: { apart: 0.005, deep: 0.0007 } } as const;
-const woven = ( surface: string, beds: Colour[], stain: readonly [ Colour, Colour ], more: Partial<ThinSheet> = {} ): ThinSheet => ( {
+export const woven = ( surface: string, beds: Colour[], stain: readonly [ Colour, Colour ], more: Partial<ThinSheet> = {} ): ThinSheet => ( {
 	...THIN, surface, marks: [ THREADS ], waves: [ { long: 0.7, wide: 0.24, high: 0.006 }, { long: 0.17, wide: 0.1, high: 0.0022 } ], unshut: true,
 	skin: plainSkin( beds, { differ: 0.05, drift: [ 0.6, 0.08 ], mottle: [ [ 0.05, 0.05 ], [ 0.008, 0.06 ] ], coats: [ { colour: stain, share: 0.3, cover: 0.45, length: 0.35, streak: 3, roughness: 0.96 }, { colour: stain, share: 0.16, cover: 0.5, length: 0.06, roughness: 0.96 } ], roughness: [ 0.96, 0.06 ] } ), fine: 0.02, ...more,
 } );

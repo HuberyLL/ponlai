@@ -24,6 +24,7 @@ export function moved( s: Skeleton, by: Readonly<Vec>, turn = 0 ): Skeleton {
 		// ( an edge that comes square to an axis no longer does when it has been turned )
 		surfaces: s.surfaces.map( ( c ) => ( { ...c, lines: c.lines.map( ( l ) => l.map( at ) ), ...c.ends && turn ? { ends: Object.fromEntries( Object.entries( c.ends ).filter( ( [ , e ] ) => e === 'level' || e === 'upright' ) ) } : {} } ) ),
 		nets: s.nets.map( ( n ) => ( { ...n, knots: n.knots.map( ( k ) => ( { ...k, at: at( k.at ), look: way( k.look ) } ) ) } ) ),
+		vessels: s.vessels.map( ( v ) => v.as === 'shell' ? { ...v, at: at( v.at ), axis: way( v.axis ) } : { ...v, line: v.line.map( at ) } ),
 	};
 
 }

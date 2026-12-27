@@ -229,8 +229,8 @@ export function entabled( s: Structure, name: string, kit: OrderBand | MouldBand
 				for ( let j = 0; j < c; j ++ ) pieces.push( slab( [ t.wide, t.high, t.to - t.from ], [ tidy( lo + ( u + j ) * each ), t.foot + t.high / 2, z ] ) );
 
 			}
-			if ( a ) pieces.push( cutAt( - own / 2, - 1, a ) );
-			if ( b ) pieces.push( cutAt( own / 2, 1, b ) );
+			// ( it is longer by the reach of its mitre at both ends: a free end is cut square, or it would lie in the next stone )
+			if ( a || b ) pieces.push( cutAt( - own / 2, - 1, a ), cutAt( own / 2, 1, b ) );
 			s.place( carved( s, a || b ? `${ name } corner` : name, pieces.length > 1 ? { ...stone, form: { kind: 'joined', of: pieces } } : { ...stone, form: pieces[ 0 ].form }, a || b ? 1 : variants ), from( at, Y, y ), along, Y, { size, older } );
 
 		}
