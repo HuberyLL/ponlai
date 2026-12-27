@@ -1,5 +1,5 @@
 import { COMING, EACH, MAKES_UP, ROAD, folded, type Choice, type Found, type Goal } from './Choice.ts';
-import { AHEAD, BETWEEN, FEATURES, FROM, Library, NEAR, TURNING, legsOf, newPose, spotOf, type Arrival, type Pose } from './Library.ts';
+import { AHEAD, BETWEEN, FEATURES, FROM, Library, NEAR, TURNING, legsOf, newPose, palmsOf, spotOf, type Arrival, type Pose } from './Library.ts';
 import { Feet, smooth, type Ground } from './Feet.ts';
 import { Fit } from './Fit.ts';
 import type { Fingers } from './Fingers.ts';
@@ -7,12 +7,13 @@ import { Touches } from './Touch.ts';
 import { PARTS, PERSON, halfOf, stretched, type Volume } from './Volume.ts';
 import { Hands, type Bodily } from './Hands.ts';
 import { barOf, foldsOf, holdOf, layOf, newBar, palmOn, singly, unevenUnder, type Lay, type Load } from './Load.ts';
-import { Inertia, newRates, ratesOf, type Rates } from './Inertia.ts';
+import { Inertia, gone as goneBy, newRates, ratesOf, strays, timeOver, type Rates } from './Inertia.ts';
 import { Lead, SOON, stopsIn, type Going } from './Lead.ts';
 import { AHEAD as EARLY, STEP, Shown } from './Shown.ts';
 import { Space } from './Space.ts';
 import { COUNT, J, PARENT, STANDARD, chain } from './Skeleton.ts';
 import { from, mul, wrap } from './quat.ts';
+import type { Part, Together } from './Together.ts';
 
 // One body, always moving: each step answers how it goes on from the pose and the speed it has,
 // toward what it is asked for.
@@ -67,6 +68,8 @@ export interface Intent {
 	/** where the load it is to take up lies, or the one it no longer has is to lie: its middle, and
 	 * the way its length lies (null: before the body) */
 	lies?: Readonly<Place> | null;
+	/** what it is to do with another (Together.ts): it goes to it, and does that until it is over, whatever else is said here */
+	with?: Together | null;
 }
 
 /** The figure that is posed (Rig.ts reads it from one). Lengths but the first are in legs. */
@@ -134,7 +137,7 @@ const DRAWN = 0.18, HELD = 0.3;
 /** and how much it turns beside its capture at most for each leg it goes (rad) */
 const TURNED = 0.35;
 /** how suddenly at most what it goes and turns beside its capture changes (legs/s², rad/s²) */
-const PUSHES = 5, TWISTS = 12;
+const PUSHES = 5, TWISTS = 12, EASILY = 0.7;
 /** how far before a body, or beside it, a load lies clear of its feet (legs), and how far from even the ground is that
  * it is not put down on (m) */
 const CLEAR = 0.5, EVEN = 0.05;
@@ -200,6 +203,7 @@ export class Performer {
 	private late = 0;
 	// and those in which it has hardly stirred though it is to go; and how fast it moves, its turning included (m/s)
 	private stalled = 0;
+	private readonly sought: Place = { x: 0, z: 0, turn: 0 };
 	private stirs = 0;
 	// and those since it passed to the moment it follows; and how many frames more it goes by that, once it is to leave it (Infinity: it is not)
 	private held = 0;
@@ -262,6 +266,18 @@ export class Performer {
 	private readonly went = new Float64Array( 6 );
 	private readonly query = new Float32Array( FEATURES );
 	private fresh = true;
+	// what it is at with another, how far it was off its place in that as it began, how fast it went beside it, and the seconds it takes to
+	// get there; how far each hand is at what of that one, and where (legs, seen from it), and how free each is of that
+	private part: Part | null = null;
+	private readonly apart = new Float64Array( 3 );
+	private readonly veers = new Float64Array( 3 );
+	private nears = 0;
+	private readonly share = new Float64Array( 2 );
+	private readonly palms = new Float64Array( 6 );
+	private readonly freed = new Float64Array( 2 );
+	private readonly other = newPose();
+	// the age at which its query was last set for `offBy`
+	private weighed = - 1;
 	// it went on from another moment in this step
 	private passed = false;
 	// the hand that goes down alone has touched in this step what it went for
@@ -287,6 +303,22 @@ export class Performer {
 
 		const { body: { leg }, library: { stretches, paces } } = this;
 		return paces[ this.wayOf( way ) ][ 0 ] * leg * Math.sqrt( stretches[ 0 ].leg / leg );
+
+	}
+
+	/** How fast it goes when it walks somewhere at its ease (m/s). */
+	get strolls(): number {
+
+		const { body: { leg }, library: { stretches, strolls } } = this;
+		return strolls[ this.wayOf( 'free' ) ] * leg * Math.sqrt( stretches[ 0 ].leg / leg );
+
+	}
+
+	/** Where it comes to stand if it goes no further: who walks takes a step or two for that. */
+	stops(): Place {
+
+		const { place: { x, z, turn }, speed } = this, fast = Math.hypot( speed[ 0 ], speed[ 1 ] ), far = stopsIn( fast ) / Math.max( fast, 0.01 );
+		return { x: x + speed[ 0 ] * far, z: z + speed[ 1 ] * far, turn };
 
 	}
 
@@ -357,6 +389,8 @@ export class Performer {
 		this.whole.reset();
 		this.laden = load !== null && ! single && library.contact[ Math.floor( this.at ) ] >> 2 > 0;
 		this.lent = this.took = false;
+		this.part = null;
+		this.weighed = - 1;
 		this.hands.reset( load, leg, single ? goes || library.keeps[ asked ] : this.laden );
 		this.touches.reset();
 		if ( load && ! this.holding ) this.beside( load, place, ground );
@@ -372,6 +406,7 @@ export class Performer {
 
 		if ( ! ( dt > 0 ) ) return;
 		this.early -= dt;
+		intent.with?.goes( this, dt );
 		while ( this.early < EARLY ) {
 
 			this.early += STEP;
@@ -385,7 +420,12 @@ export class Performer {
 	// a step of its own
 	private goOn( dt: number, intent: Intent, ground: Ground ): void {
 
-		const { library, body } = this;
+		const { library, body } = this, part = intent.with?.at( this, this.early ) ?? null;
+		if ( part ) return this.goWith( dt, intent, part, ground );
+		if ( intent.with && ! intent.with.begun ) intent = intent.with.sends( this, intent );
+		// (what it was at with another is over: it looks for what to go on with as if it were asked for something else)
+		if ( this.part ) this.wished = '';
+		this.part = null;
 		this.pace += ( this.hands.pace - this.pace ) * ( 1 - 2 ** ( - dt / 0.06 ) );
 		this.quicker = Math.sqrt( library.stretches[ library.stretch[ Math.floor( this.at ) ] ].leg / body.leg ) * this.pace * this.brisk;
 		const rate = this.quicker, go = this.goes = dt * rate * library.fps;
@@ -410,6 +450,46 @@ export class Performer {
 		if ( now && ! this.hands.single ) this.laden = this.took = library.contact[ reaches.at ] >> 2 > 0;
 		this.hands.bears( dt * rate, this.acts( was ), this.acts( this.at ) );
 		this.choose( dt, rate, intent, anew, ground );
+		this.show( dt, ground );
+
+	}
+
+	// A step in which it does something with another: the moment of the library it goes by, and where it is, are the act's to say.
+	private goWith( dt: number, intent: Intent, part: Part, ground: Ground ): void {
+
+		const { library, place, wish, lead, gait } = this, anew = this.part?.nth !== part.nth, rate = this.quicker, was = this.at;
+		this.intent = intent;
+		this.ground = ground;
+		this.part = part;
+		Object.assign( wish, { arrivals: [], goal: null, height: null, lies: null, start: part.place } );
+		this.arrival = null;
+		this.took = false;
+		this.pace = 1;
+		this.at = anew ? Math.min( was + dt * rate * library.fps, library.last( Math.floor( was ) ) ) : part.frame;
+		this.goes = this.at - was;
+		// (as it passes over to it, it goes on as it went; and what it is then off where that has it, it has some time for)
+		this.travel( dt, was, anew ? 'free' : part );
+		if ( anew ) this.apart.set( [ place.x - part.place.x, place.z - part.place.z, wrap( place.turn - part.place.turn ) ] );
+		this.inertia.step( dt );
+		this.since += dt;
+		this.held += dt;
+		this.age += dt;
+		this.waited = this.late = this.stalled = 0;
+		this.hands.bears( dt * rate, 0, 0 );
+		this.quicker = part.quicker;
+		this.brisk = 1;
+		if ( anew ) this.follow( { frame: part.frame, mirrored: part.mirrored, cost: 0, arrival: null }, part.quicker );
+		// (whoever it goes on as after that goes on from here, as fast as it now goes)
+		const C = Math.cos( place.turn ), S = Math.sin( place.turn );
+		lead.put( place.x, place.z, place.turn );
+		lead.now.rate.set( [ gait[ 0 ] * C + gait[ 1 ] * S, gait[ 1 ] * C - gait[ 0 ] * S, 0 ] );
+		lead.soon.copy( lead.now );
+		this.show( dt, ground );
+		intent.with!.tells( this, part );
+
+	}
+
+	private show( dt: number, ground: Ground ): void {
 
 		this.captured( this.at, this.mirrored, this.pose );
 		this.own.turns.set( this.pose.turns );
@@ -470,7 +550,9 @@ export class Performer {
 		const rid = held !== null && ( ! bears || load?.id !== held.id ), take = ! holding && bears && load !== null && load.id === hands.load?.id;
 		// (what it has taken up it first rises with, as those do who carry so)
 		const now = library.way[ frame ], rises = held !== null && this.took && ! this.bearing( now );
-		const way = take ? this.wayWith( load ) : rises ? this.wayWith( held ) : asked, entering = ! rid && ! take && ( goes || rises ) && now !== way && ! this.bearing( now );
+		const way = take ? this.wayWith( load ) : rises ? this.wayWith( held ) : asked, { arrival } = this;
+		// (one who comes to stand by what leads up to that is on his way there, whatever that shows)
+		const comes = arrival !== null && frame < arrival.at && library.comes[ way ].includes( arrival ), entering = ! rid && ! take && ( goes || rises ) && now !== way && ! this.bearing( now ) && ! comes;
 		const wished = rid ? `rid ${ held.id }` : take ? `take ${ load.id }` : `${ entering ? 'into' : 'be' } ${ way }`, anew = wished !== this.wished;
 		this.wished = wished;
 		if ( ! rid ) wish.lies = null;
@@ -524,14 +606,16 @@ export class Performer {
 
 	private goal( x: number, z: number, turn: number | null ): void {
 
-		const { wish } = this, was = wish.goal;
-		if ( was && was.turn !== null === ( turn !== null ) && Math.hypot( was.x - x, was.z - z ) < 0.03 && Math.abs( wrap( ( was.turn ?? 0 ) - ( turn ?? 0 ) ) ) < 0.05 ) {
+		// (one that creeps on is another once it is that far from where it was when it was last looked for a way there)
+		const { wish, sought } = this, was = wish.goal;
+		if ( was && was.turn !== null === ( turn !== null ) && Math.hypot( sought.x - x, sought.z - z ) < 0.03 && Math.abs( wrap( sought.turn - ( turn ?? 0 ) ) ) < 0.05 ) {
 
 			Object.assign( was, { x, z, turn } );
 			return;
 
 		}
 		wish.goal = { x, z, turn };
+		Object.assign( sought, { x, z, turn: turn ?? 0 } );
 		this.moved = true;
 
 	}
@@ -762,7 +846,7 @@ export class Performer {
 
 	// The capture's step carries the body, and beside that it goes as it must to be where it is to be. What it goes so changes no more suddenly
 	// than a person pushes, however suddenly it must; and as the body passes to another capture, it goes on just as it went.
-	private travel( dt: number, was: number ): void {
+	private travel( dt: number, was: number, part: Part | 'free' | null = null ): void {
 
 		const { place, body, speed, beyond, library, wish } = this, { leg } = body;
 		library.rootAt( was, this.mirrored, _r0 );
@@ -793,7 +877,27 @@ export class Performer {
 
 		};
 		const { bound } = this;
-		if ( bound && this.at < bound.at ) {
+		if ( part === 'free' ) {
+
+			twist( 0 );
+			shift( 0, 0 );
+
+		} else if ( part ) {
+
+			// (what it is off that is made up as a person goes from one place to another, from the speed it has beside the other's)
+			const { apart, veers } = this, { place: to, since } = part;
+			if ( this.held === 0 ) {
+
+				// (and in no less time than that takes)
+				veers.set( beyond );
+				this.nears = Math.max( part.soon, timeOver( Math.hypot( apart[ 0 ], apart[ 1 ] ), Math.hypot( veers[ 0 ], veers[ 1 ] ), PUSHES * EASILY * leg ), timeOver( Math.abs( apart[ 2 ] ), Math.abs( veers[ 2 ] ), TWISTS * EASILY ) );
+
+			}
+			const { nears } = this, off = ( k: number ) => apart[ k ] * ( 1 - goneBy( since / nears ) ) + veers[ k ] * nears * strays( since / nears );
+			twist( wrap( to.turn + off( 2 ) - place.turn ) );
+			shift( to.x + off( 0 ) - place.x, to.z + off( 1 ) - place.z );
+
+		} else if ( bound && this.at < bound.at ) {
 
 			// what it will end off its place by is made up over all it moves until then
 			const moves = this.movedAt( this.at ) - this.movedAt( was ), left = library.moved[ bound.at ] - this.movedAt( was ), share = Math.min( moves / Math.max( left, 1e-6 ), 1 );
@@ -894,20 +998,7 @@ export class Performer {
 		this.since = 0;
 		this.leaves = Infinity;
 
-		const own = _own, o = frame * FEATURES, n = Math.min( frame + 1, library.last( frame ) ) * FEATURES, u = this.at - frame;
-		for ( let k = FROM.feet; k < FEATURES; k ++ ) own[ k ] = library.features[ o + k ] * ( 1 - u ) + library.features[ n + k ] * u;
-		if ( mirrored ) Library.mirror( own, 0, query );
-		else query.set( own );
-		// (as it shows itself, with what is left of what it was off that by)
-		if ( this.inertia.parts( this.captured( this.at, mirrored, this.spare ), _way, _wayRate ) ) for ( const [ to, by, i, n ] of SHOWS ) for ( let k = 0; k < n; k ++ ) query[ to + k ] += ( by ? _wayRate[ i + k ] / rate : _way[ i + k ] ) * library.scale[ to ];
-		// its feet where they stand, whatever the capture it goes by has them
-		const { planted, foot } = this.feet, c = Math.cos( place.turn ), s = Math.sin( place.turn ), scale = library.scale[ FROM.feet ] / body.leg;
-		for ( let i = 0; i < 2; i ++ ) if ( planted[ i ] ) {
-
-			query[ FROM.feet + i * 3 ] += ( foot[ i ][ 0 ] * c - foot[ i ][ 1 ] * s ) * scale;
-			query[ FROM.feet + i * 3 + 2 ] += ( foot[ i ][ 0 ] * s + foot[ i ][ 1 ] * c ) * scale;
-
-		}
+		this.asks( rate );
 		this.look( rate, ground );
 		const away = AWAY + this.waited * IMPATIENT, off = choice.passing( query, frame, mirrored ), onward = into ? choice.into( query, into, frame, mirrored ) + off + away : ending ? Infinity : choice.onward( query, frame, mirrored, run?.end ?? frame ) + away + this.late * LATE;
 		const now = Math.min( coming + off, onward );
@@ -939,6 +1030,67 @@ export class Performer {
 		const more = ending || arrival?.still && frame >= arrival.at ? 0 : choice.ends( frame, mirrored, best, this.lasts( frame, ENDS ), LATE );
 		if ( more > 0 ) this.leaves = more;
 		else this.follow( best, rate );
+
+	}
+
+	// How it is now, as a search compares it: its parts, and how they move. (Where it goes is `look`'s.)
+	private asks( rate: number ): void {
+
+		const { library, query, place, body, mirrored } = this, frame = Math.floor( this.at );
+		const own = _own, o = frame * FEATURES, n = Math.min( frame + 1, library.last( frame ) ) * FEATURES, u = this.at - frame;
+		for ( let k = FROM.feet; k < FEATURES; k ++ ) own[ k ] = library.features[ o + k ] * ( 1 - u ) + library.features[ n + k ] * u;
+		if ( mirrored ) Library.mirror( own, 0, query );
+		else query.set( own );
+		// (as it shows itself, with what is left of what it was off that by)
+		if ( this.inertia.parts( this.captured( this.at, mirrored, this.spare ), _way, _wayRate ) ) for ( const [ to, by, i, n ] of SHOWS ) for ( let k = 0; k < n; k ++ ) query[ to + k ] += ( by ? _wayRate[ i + k ] / rate : _way[ i + k ] ) * library.scale[ to ];
+		// its feet where they stand, whatever the capture it goes by has them
+		const { planted, foot } = this.feet, c = Math.cos( place.turn ), s = Math.sin( place.turn ), scale = library.scale[ FROM.feet ] / body.leg;
+		for ( let i = 0; i < 2; i ++ ) if ( planted[ i ] ) {
+
+			query[ FROM.feet + i * 3 ] += ( foot[ i ][ 0 ] * c - foot[ i ][ 1 ] * s ) * scale;
+			query[ FROM.feet + i * 3 + 2 ] += ( foot[ i ][ 0 ] * s + foot[ i ][ 1 ] * c ) * scale;
+
+		}
+
+	}
+
+	/** What a moment of the library is off how it now is by. */
+	offBy( frame: number, mirrored: boolean ): number {
+
+		if ( this.weighed !== this.age ) {
+
+			this.asks( this.quicker );
+			this.weighed = this.age;
+
+		}
+		this.choice.look( Math.hypot( this.gait[ 0 ], this.gait[ 1 ] ) / this.body.leg, false, 0 );
+		return this.choice.passing( this.query, frame, mirrored );
+
+	}
+
+	/** The seconds in which it comes to a place in the world that a moment of the library has one at, if it goes on by that from now, so much
+	 * quicker than the captured one. */
+	comesTo( { x, z, turn }: Readonly<Place>, frame: number, mirrored: boolean, quicker: number ): number {
+
+		const { place, speed, library, body: { leg } } = this, each = library.fps * quicker * leg;
+		library.rootAt( frame, mirrored, _r0 );
+		library.rootAt( frame + 1, mirrored, _r1 );
+		const c = Math.cos( turn - _r0[ 2 ] ), s = Math.sin( turn - _r0[ 2 ] ), dx = ( _r1[ 0 ] - _r0[ 0 ] ) * each, dz = ( _r1[ 1 ] - _r0[ 1 ] ) * each;
+		return timeOver( Math.hypot( place.x - x, place.z - z ), Math.hypot( speed[ 0 ] - dx * c - dz * s, speed[ 1 ] - dz * c + dx * s ), PUSHES * EASILY * leg );
+
+	}
+
+	/** How thick its parts are (legs). */
+	get volume(): Volume {
+
+		return this.body.volume ?? ( this.mean ??= stretched( PERSON, STANDARD, this.body.offsets ) );
+
+	}
+
+	/** Its body, on its own bones, at a moment of the library: seen from where it is then. */
+	showing( at: number, mirrored: boolean, out: Bodily ): void {
+
+		this.alone( this.captured( at, mirrored, this.other ), at, out );
 
 	}
 
@@ -1056,7 +1208,7 @@ export class Performer {
 
 	private fit( dt: number, ground: Ground ): void {
 
-		const { library, body, pose, own, turns, places, place, hands, feet, space, mirrored, wish } = this, frame = Math.floor( this.at ), contact = library.contact[ frame ], volume = body.volume ?? ( this.mean ??= stretched( PERSON, STANDARD, body.offsets ) );
+		const { library, body, pose, own, turns, places, place, hands, feet, space, mirrored, wish } = this, frame = Math.floor( this.at ), contact = library.contact[ frame ], { volume } = this;
 		this.treads();
 		this.falls();
 		feet.fit( dt, { body, place, pose, own, turns, places, going: this.gait, stride: this.stride, planted: mirrored ? ( contact & 1 ) << 1 | contact >> 1 & 1 : contact & 3, treads: this.tread, lands: this.lands, went: this.went, passed: this.passed, sole: halfOf( volume[ FOOT ] ), thing: hands.load && ! hands.held ? { at: hands.at, turn: hands.turn, half: hands.load.half } : null }, ground );
@@ -1085,7 +1237,10 @@ export class Performer {
 		};
 		const by = { library, body, space, under, turns, places, volume, captured: feet.captured, turned: feet.turned, own: this.now, before: this.ago, passed: this.passed, laden: this.laden, lent: this.lent, there: this.met && this.there, near: ( frames: number ): number => this.met ? smooth( library.nearAt( this.met, this.at + frames ) ) : 0, legs: this.standing, anew, frame, mirrored, lies: wish.lies, busy: wish.height !== null, until, left, pace: this.quicker * library.fps, slow: this.pace, later, touched, leftHanded: this.leftHanded };
 		hands.wish( dt, by, ground );
-		touches.read( dt, feet.turned, feet.captured, turns, places, volume, under, hands.free, ( seconds ) => {
+		this.reach( ground );
+		const beside = this.part && this.intent!.with!.beside( this, this.early, ground );
+		for ( let i = 0; i < 2; i ++ ) this.freed[ i ] = hands.free[ i ] * ( 1 - this.share[ i ] );
+		touches.read( dt, feet.turned, feet.captured, turns, places, volume, under, this.freed, ( seconds ) => {
 
 			const { spare, then } = this, stretch = library.stretches[ library.stretch[ frame ] ];
 			this.captured( Math.min( Math.max( this.at + seconds * library.fps * this.quicker, stretch.start ), library.last( frame ) ), mirrored, spare );
@@ -1099,6 +1254,8 @@ export class Performer {
 
 			touches.ask( whole, volume, under );
 			hands.ask( whole, touches, under );
+			this.touch();
+			if ( beside ) touches.leave( whole, space, beside );
 
 		}, () => {
 
@@ -1111,6 +1268,37 @@ export class Performer {
 	}
 
 	private mean: Volume | null = null;
+
+	// Where its palms are to be for what they are at with another, seen from it: as far on the way there from where the pose has them as
+	// they are at that.
+	private reach( ground: Ground ): void {
+
+		const { share, palms: to, space, turns, places } = this;
+		if ( ! this.part ) return void share.fill( 0 );
+		this.intent!.with!.reaches( this, this.early, ground, to, share );
+		palmsOf( turns, places, _palms, 0 );
+		for ( let i = 0; i < 2; i ++ ) if ( share[ i ] ) {
+
+			space.into( to, i * 3, to, i * 3 );
+			for ( let k = i * 3; k < i * 3 + 3; k ++ ) to[ k ] = _palms[ k ] + ( to[ k ] - _palms[ k ] ) * share[ i ];
+
+		}
+
+	}
+
+	private touch(): void {
+
+		const { share, palms: to, whole } = this;
+		if ( ! share[ 0 ] && ! share[ 1 ] ) return;
+		palmsOf( whole.turns, whole.places, _palms, 0 );
+		for ( let i = 0; i < 2; i ++ ) if ( share[ i ] ) {
+
+			const o = i * 3, at = _palms.subarray( o, o + 3 );
+			whole.bring( i ? J.rightHand : J.leftHand, at, to[ o ] - at[ 0 ], to[ o + 1 ] - at[ 1 ], to[ o + 2 ] - at[ 2 ], AT * Math.min( share[ i ] / FULL, 1 ) );
+
+		}
+
+	}
 
 	// Its hands are to take a load, or to let go of it, at a moment of the capture it goes on to, or did at one it comes
 	// from (`met`): the body by itself then, seen from where it now is (`there`), and where its legs are (`standing`).
@@ -1214,6 +1402,8 @@ export class Performer {
 
 }
 
+/** how much it matters that a hand is at what it is at of another (Fit.ts), and how far it is there from when on it does in full */
+const AT = 300, FULL = 0.1;
 /** how much it matters that a body looks where the captured one does (Fit.ts) */
 const LOOKS = 1.5;
 
@@ -1231,6 +1421,6 @@ const within = ( v: number, most: number ) => Math.min( Math.max( v, - most ), m
 /** where in a query the parts of a body are, and how fast they go: from, whether that is their speed, which of them (Inertia.ts
  * `parts`: the hips, the head, the hands, the feet, the elbows, what is before the eyes), how many numbers */
 const SHOWS: readonly ( readonly [ number, boolean, number, number ] )[] = [ [ FROM.feet, false, 12, 6 ], [ FROM.hands, false, 6, 6 ], [ FROM.head, false, 3, 3 ], [ FROM.elbows, false, 18, 6 ], [ FROM.gaze, false, 24, 3 ], [ FROM.feetSpeed, true, 12, 6 ], [ FROM.handsSpeed, true, 6, 6 ], [ FROM.hipsSpeed, true, 0, 3 ] ];
-const _way = new Float32Array( 27 ), _wayRate = new Float32Array( 27 );
+const _palms = new Float64Array( 6 ), _way = new Float32Array( 27 ), _wayRate = new Float32Array( 27 );
 const _bar = newBar(), _s = new Float64Array( 3 ), _r0 = new Float64Array( 3 ), _r1 = new Float64Array( 3 );
 const _p = new Float64Array( 3 ), _n = new Float64Array( 2 ), _d = new Float64Array( 3 ), _e3 = new Float64Array( 3 ), _x = new Float64Array( 4 ), _own = new Float32Array( FEATURES ), _all = new Float64Array( COUNT * 4 ), _legs = new Float64Array( 18 );

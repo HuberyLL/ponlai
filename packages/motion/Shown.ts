@@ -4,6 +4,7 @@ import { smooth } from './Feet.ts';
 import { BONES, FINGERS_A_HAND } from './Fingers.ts';
 import { laidOver } from './Fit.ts';
 import { inHand, pointOf, toolOf, type Held } from './Hands.ts';
+import { PALM } from './Library.ts';
 import { bend } from './Limb.ts';
 import { addTurn, between, mul, normalize, partOf, turn } from './quat.ts';
 import { COUNT, J } from './Skeleton.ts';
@@ -96,6 +97,7 @@ export class Shown {
 	private readonly kept = Array.from( { length: KEPT }, () => new Moment() );
 	private last = 0;
 	private count = 0;
+	private leg = 1;
 
 	/** Where the body is, and which way it faces. */
 	get place(): Readonly<Place> {
@@ -121,6 +123,18 @@ export class Shown {
 	reset(): void {
 
 		this.count = 0;
+
+	}
+
+	/** Where the middle of something is that lies in a hand and reaches so `deep` from the palm (world, m). */
+	palm( hand: number, deep: number, out: Float64Array ): Float64Array {
+
+		const { turns, places, space, leg } = this, j = hand ? J.rightHand : J.leftHand;
+		_p.set( [ hand ? - PALM[ 0 ] : PALM[ 0 ], PALM[ 1 ] - deep / leg, 0 ] );
+		turn( _p, 0, turns, j * 4, _p, 0 );
+		for ( let k = 0; k < 3; k ++ ) _p[ k ] += places[ j * 3 + k ] / leg;
+		space.outOf( out, 0, _p, 0 );
+		return out;
 
 	}
 
@@ -152,6 +166,7 @@ export class Shown {
 		_at.x = _place[ 0 ];
 		_at.z = _place[ 1 ];
 		_at.turn = _place[ 2 ];
+		this.leg = leg;
 		space.set( _at, _place[ 3 ], _place[ 4 ], _place[ 5 ], leg );
 		through( _hips, 0, m0.hips, m1.hips, m2.hips, m3.hips, 0, 3 );
 		for ( let j = 0; j < COUNT; j ++ ) turning( _local, j * 4, m0.local, m1.local, m2.local, m3.local, j * 4 );

@@ -27,6 +27,29 @@ export interface Stretch {
 	take: string;
 }
 
+/** What two do together, as two people were captured at it at once (Together.ts). Its moments are counted from its beginning, in
+ * frames; the first of the two is the one who does it to the other, where one does. */
+export interface Act {
+	/** what a game asks for it by: several captures may show the same */
+	name: string;
+	frames: number;
+	/** whether it can be gone on with as long as it is asked for */
+	on: boolean;
+	/** whether it is no other thing with left and right exchanged (a handshake is one of the right hands) */
+	handed: boolean;
+	/** the way of moving in which each is as it begins: on its feet, or seated */
+	begins: [ string, string ];
+	/** of each of the two: its stretch, the frame of that at which the act begins, whether the library has it mirrored, and where
+	 * its root was as the stretch began (x, z in m; the same axes for both) */
+	who: [ Role, Role ];
+	/** which hand (1 the right one) of which of them is at what of the other (a part, Volume.ts `PARTS`), from when to when, and at
+	 * which place of its surface (`placeOn`); null: it has hold of that hand */
+	touches: { by: number; hand: number; part: number; from: number; to: number; spot: number[] | null }[];
+	/** which hand of which of them a thing leaves, when, and to which hand of the other it comes, when */
+	passes: { by: number; hand: number; at: number; to: number; then: number }[];
+}
+export interface Role { stretch: number; from: number; mirrored: boolean; at: [ number, number ] }
+
 export interface Header {
 	/** frames a second */
 	fps: number;
@@ -47,6 +70,8 @@ export interface Header {
 	arms: Record<string, number[]>;
 	stretches: Stretch[];
 	frames: number;
+	/** what two do together in it, if any do */
+	acts?: Act[];
 }
 
 /** `columns`: whole numbers, frame by frame, COLUMNS to a frame. `ways`, `contacts`, `leaving`: a byte a frame:

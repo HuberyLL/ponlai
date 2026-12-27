@@ -553,6 +553,10 @@ options (the sky and weather, `paused`, `t`, `quality`, `aa`, `debug`) and its o
   as asked, walks off round a corner and stands: how it goes into the movement and out of it shows
   too. A way of travelling is walked all the way. A time past the end wraps round, so the page plays
   in a loop. The ways no job of the game asks for yet are here too, from each sex's further set.
+- `motion=two <act>` shows what two do together, one of the library's acts (`acts` in
+  `tools/motion/library.json`), as `motion=two greet`: the islander and one of the other sex stand some
+  steps apart, come to each other, do it and stand again; two who walk go round two corners. What is
+  thrown or handed over is drawn as a ball.
 - `motionThing` names a thing of a general set (`app/motions/things.ts`: a nut to a crate) for the
   islander to take up, carry and put down, held as its shape, size and weight say. Of the ways made on
   the spot it shows those that one hand may keep something in (`keeps` in the library's list), as
@@ -968,7 +972,7 @@ the two equal).
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
 | `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire` | none | app | the test scene `scenes.html` shows |
-| `motion` | text | free | app | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`) |
+| `motion` | text | free | app | the way of moving `motions.html` shows, one of the motion library's (`tools/motion/library.json`), or `two` and what two do together |
 | `motionThing` | text |  | app | the thing the islander holds on `motions.html`, one of `app/motions/things.ts` (none: what the way of moving is shown with) |
 | `motionSex` | `male`, `female` | male | app | the sex of the islander on `motions.html` |
 | `motionAge` | a number, 2 to 100 | 30 | app | the age of the islander on `motions.html` (years) |

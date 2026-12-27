@@ -1,4 +1,4 @@
-import { COLUMNS, PLACE, TURN, decode, giveWay, type Raw, type Stretch } from './Coding.ts';
+import { COLUMNS, PLACE, TURN, decode, giveWay, type Act, type Raw, type Stretch } from './Coding.ts';
 import { mul, normalize, turn, type Floats } from './quat.ts';
 import { chain, COUNT, gazeOf, J, MIRROR, STANDARD } from './Skeleton.ts';
 import type { Lay } from './Load.ts';
@@ -159,7 +159,11 @@ export class Library {
 	readonly travels: readonly boolean[];
 	/** and how fast each way's captures get along mostly, and at their quickest (legs a second) */
 	readonly paces: readonly ( readonly [ number, number ] )[];
+	/** and how fast they go when they do get along (legs a second) */
+	readonly strolls: readonly number[];
 	readonly stretches: readonly Stretch[];
+	/** what two do together: `who[ ].from` is a frame of the library */
+	readonly acts: readonly Act[];
 	/** a frame's way of moving (an index into `ways`), and what the body has hold of: 1 and 2 the ground
 	 * under its left and its right foot, 4 and 8 a load in its left and its right hand */
 	readonly way: Uint8Array;
@@ -226,7 +230,7 @@ export class Library {
 		this.keeps = first.ways.map( ( name ) => first.keeps.includes( name ) );
 		this.arms = first.arms;
 		const n = this.frames = raws.reduce( ( s, r ) => s + r.header.frames, 0 );
-		const stretches: Stretch[] = [];
+		const stretches: Stretch[] = [], acts: Act[] = [];
 		this.way = new Uint8Array( n );
 		this.contact = new Uint8Array( n );
 		this.leaving = new Uint8Array( n );
@@ -245,6 +249,8 @@ export class Library {
 		for ( const { header, columns, ways, contacts, leaving } of raws ) {
 
 			if ( header.fps !== this.fps || header.ways.join() !== this.ways.join() ) throw new Error( 'the motion libraries read together were not built together' );
+			const nth = stretches.length;
+			for ( const act of header.acts ?? [] ) acts.push( { ...act, who: act.who.map( ( role ) => ( { ...role, stretch: nth + role.stretch, from: at + header.stretches[ role.stretch ].start + role.from } ) ) as Act[ 'who' ] } );
 			for ( const s of header.stretches ) {
 
 				this.stretch.fill( stretches.length, at + s.start, at + s.start + s.count );
@@ -264,6 +270,7 @@ export class Library {
 
 		}
 		this.stretches = stretches;
+		this.acts = acts;
 		this.gripped();
 		this.runs = this.ways.map( ( _, w ) => this.runsOf( w ) );
 		this.shouldered();
@@ -277,6 +284,13 @@ export class Library {
 		} );
 		// (an act is begun at its place, however far it takes a body)
 		this.travels = gone.map( ( far, w ) => ! this.through[ w ] && far.reduce( ( a, b ) => a + b, 0 ) > TRAVELS * far.length );
+		// (half of all the way is gone slower than that: who stands about between is not slow to walk)
+		this.strolls = gone.map( ( far ) => {
+
+			let left = far.reduce( ( a, b ) => a + b, 0 ) / 2;
+			return far.find( ( by ) => ( left -= by ) <= 0 ) ?? 0;
+
+		} );
 		this.paces = gone.map( ( far ) => [ far[ Math.floor( far.length * MOSTLY ) ] ?? 0, far[ Math.floor( far.length * QUICKEST ) ] ?? 0 ] );
 		this.enters = [];
 		this.comes = [];

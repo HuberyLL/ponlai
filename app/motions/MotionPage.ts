@@ -1,5 +1,5 @@
-// The motion preview: one islander on plain lit ground, moving in one of the library's ways, for
-// reading it up close.
+// The motion preview: one islander on plain lit ground, moving in one of the library's ways, or two at something
+// they do together, for reading it up close.
 //
 // It lives in the app layer because only the app builds across the packages (ARCHITECTURE.md, rule
 // 12). The address chooses what it shows (docs/reference/url-options.md, The motion preview); `t`
@@ -184,7 +184,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		player.show( state.time );
 		followPoint( target );
 		const back = SIDES[ state.view ], tanV = Math.tan( THREE.MathUtils.degToRad( FOV / 2 ) );
-		const distance = Math.max( TALL / 2 / tanV, WIDE / tanV / camera.aspect ) + WIDE;
+		const wide = player.two ? WIDE * 2 : WIDE, distance = Math.max( TALL / 2 / tanV, wide / tanV / camera.aspect ) + wide;
 		camera.fov = FOV;
 		camera.up.set( 0, 1, 0 );
 		camera.position.copy( target ).addScaledVector( back, distance );
@@ -200,7 +200,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 	// the point the camera follows as the islander walks: its root, at hip height
 	function followPoint( out: THREE.Vector3 ): THREE.Vector3 {
 
-		return player.root.getWorldPosition( out ).add( new THREE.Vector3( 0, 0.85, 0 ) );
+		return player.middle( out ).add( new THREE.Vector3( 0, 0.85, 0 ) );
 
 	}
 
@@ -247,7 +247,8 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			const root = new THREE.Group();
 			root.name = 'islander';
 			stage.add( root );
-			player = new MotionPlayer( root, figure, await loadMotions( sex, true ), { sex, years } );
+			const theirs = sex === 'male' ? 'female' : 'male', partner = { figure: await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex: theirs, age: 30 } ), further: await loadMotions( theirs, true ) };
+			player = new MotionPlayer( root, figure, await loadMotions( sex, true ), { sex, years }, partner );
 			if ( ! player.motions.includes( state.motion ) ) state.motion = 'free';
 			player.holds = thingOf( settings.get( 'motionThing' ) );
 			player.set( state.motion );

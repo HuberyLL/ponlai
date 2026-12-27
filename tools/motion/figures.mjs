@@ -256,6 +256,36 @@ class Figured {
 
 	}
 
+	/** How deep the deepest part of either of two is in a part of the other, and which is in which. */
+	inOther( other ) {
+
+		let most = 0, which = '';
+		for ( const [ one, two ] of [ [ this, other ], [ other, this ] ] ) one.points.forEach( ( own, a ) => two.solids.forEach( ( solid, b ) => {
+
+			const x = one.middles[ a ], y = two.middles[ b ];
+			if ( Math.hypot( x[ 0 ] - y[ 0 ], x[ 1 ] - y[ 1 ], x[ 2 ] - y[ 2 ] ) > one.wide[ a ] + two.wide[ b ] ) return;
+			const e = two.bone[ b ].matrixWorld.elements, scale = Math.hypot( e[ 0 ], e[ 1 ], e[ 2 ] );
+			for ( const { at } of own ) {
+
+				const deep = solid.depth( back( e, at[ 0 ], at[ 1 ], at[ 2 ], _p ) ) * scale;
+				if ( deep > most ) most = deep, which = `${ NAMES[ a ] } in the other's ${ NAMES[ b ] }`;
+
+			}
+
+		} ) );
+		return [ most, which ];
+
+	}
+
+	/** How far the skin of one of its parts is from that of the other's (m; about 0: it lies on it). */
+	from( part, other, parts ) {
+
+		let least = Infinity;
+		for ( const { at: p } of this.points[ partOf( part ) ] ) for ( const name of parts ) for ( const { at: q } of other.points[ partOf( name ) ] ) least = Math.min( least, Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) );
+		return least;
+
+	}
+
 	/** How deep it is in a thing (packages/motion Load.ts `Load`) that lies so: its hands (`hands`), or all the rest of it. */
 	inThing( load, middle, turned, hands = false ) {
 

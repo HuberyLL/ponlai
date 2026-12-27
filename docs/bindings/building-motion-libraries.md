@@ -47,7 +47,7 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
 
 ## Check
 
-- `node tools/motion/verify-moves.mjs` plays every way and every thing carried on the game's own figures and reads
+- `node tools/motion/verify-moves.mjs` plays every way, every thing carried and all that two do together on the game's own figures and reads
   their skin: what is in what, how the feet stand, what starts too suddenly. `--all --table` prints the worst
   moment of each, for finding what to mend first; `--faults` runs its planted faults. `npm run check` runs it.
 - `node tools/game/verify-bodies.mjs` plays a day with each library; `--trace man` prints it, for

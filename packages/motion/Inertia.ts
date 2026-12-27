@@ -30,6 +30,8 @@ export const PUSH = 6;
 const SOON = 0.15, HALTS = 0.15;
 /** the hardest push on the way of the least jerk from rest to rest, where that is 1 long and takes 1 s */
 export const HARDEST = 10 / Math.sqrt( 3 );
+/** and that of a speed that dies away so, for one of 1 in a time of 1 (`strays`) */
+const VEERS = 3.94;
 /** the parts of a body whose way tells how far a pose is from another, what is before its eyes the last; and the seconds over which their speed is read */
 const ENDS = [ J.hips, J.head, J.leftHand, J.rightHand, J.leftFoot, J.rightFoot, J.leftLowerArm, J.rightLowerArm, COUNT ].map( ( j ) => j * 3 ), H = 1 / 60;
 /** how hard what a change adds turns a bone at the most (rad a second a second) */
@@ -88,6 +90,11 @@ export function away( x: Floats, v: Floats, a: Floats, i: number, left: number, 
 export const timeFor = ( far: number, push = PUSH ): number => Math.sqrt( HARDEST * far / push );
 /** How much of a way that is gone so is behind one, at a share of its time. */
 export const gone = ( t: number ): number => t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * ( 10 + t * ( 6 * t - 15 ) );
+/** And how far something is off, in shares of that time, that is off by nothing as it begins and goes away at one of them in one, and is back at rest
+ * when it is over. */
+export const strays = ( t: number ): number => t <= 0 || t >= 1 ? 0 : t * ( 1 - t * t * ( 6 + t * ( 3 * t - 8 ) ) );
+/** Seconds in which both are over that begin at once, pushed no harder than `push` in all: being so `far` off, and going off so `fast`. */
+export const timeOver = ( far: number, fast: number, push = PUSH ): number => ( VEERS * fast + Math.sqrt( ( VEERS * fast ) ** 2 + 4 * push * HARDEST * far ) ) / 2 / push;
 
 /** How fast what is off by three numbers (`off`, from `i` on) and changes at `rate` comes nearer, so far as it may go on so:
  * no faster than `most` for how far off it is, over which it would go past. */

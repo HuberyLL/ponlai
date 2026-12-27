@@ -51,6 +51,8 @@ job that comes to need one moves its stretches to a set that the game loads.
 - `sets`: each with its `source`, the `skeleton` (the take whose fitted skeleton its takes are read
   with: the same performer's fits differ by a few millimetres) and its `stretches`.
 
+- `acts` (of a set): what two do together, see [What two do together](#what-two-do-together).
+
 A stretch:
 
 | Field | What it says |
@@ -76,6 +78,24 @@ A body runs where both its feet are off the ground for some frames at each strid
 What is captured of carrying in both hands or on a shoulder is for how it is taken up and laid down, and for how
 those who carry so hold their arms and their back (`packages/motion/Library.ts` `bearings`). The steps of a body with a load are
 those of whoever walks so with empty hands: a capture's room is small, and people carry in it at half their walking pace.
+
+## What two do together
+
+Two who were captured at once are two takes in one space and one time. Each has its stretches in the set as any take has, by which one
+body alone moves as either of them did; and an act names the two takes that go together:
+
+| Field | What it says |
+| --- | --- |
+| `name` | What a game asks for it by. Several acts of one name are several captures of it. |
+| `takes` | The take of the one who does it to the other, where one does, and the other's. |
+| `touch` | Which hands touch the other, each as whose it is (`first`, `second`), which (`left`, `right`) and at what (a part of the body; left out: whatever it comes nearest to). When and where is found from the takes (`together.mjs`). |
+| `thing` | Something goes from one to the other: `thrown` (found as the throws that fly as thrown things do from hand to hand) or `handed` (where the hands are nearest). |
+| `begins` | The way each is in before it, if that is not on the feet with nothing in the hands: `["free", "seat"]`. |
+| `handed` | It is done with the right hand by everybody, and never mirrored. |
+| `on` | It can be gone on with for as long as one likes. |
+
+The stretches that an act names are kept whole from their first sound frame to their last. A partner's that shows no way of moving worth having for
+one alone has `"as": {}`.
 
 ## Takes of another kind
 

@@ -26,6 +26,7 @@ import { FPS } from './signal.mjs';
 import { carriedOn } from './stride.mjs';
 import { readTake } from './take.mjs';
 import { readThings, unzip } from './things.mjs';
+import { actsOf } from './together.mjs';
 
 const ROOT = resolve( import.meta.dirname, '../..' );
 const args = process.argv.slice( 2 );
@@ -362,9 +363,11 @@ function ended( take, from, to ) {
 
 }
 
-/** The parts of a stretch kept: broken where the capture has holes and where the body only stands. */
-function parts( take, ways, from, to, whole ) {
+/** The parts of a stretch kept: broken where the capture has holes and where the body only stands. `paired`: it is one of two people
+ * captured at once, who are at what they do together to its end; so it is one, across a foot that is a little under the ground too. */
+function parts( take, ways, from, to, whole, paired ) {
 
+	if ( paired ) return [ [ Math.max( take.good.indexOf( 1, from ), from ), Math.min( take.good.lastIndexOf( 1, to - 1 ) + 1, to ) ] ];
 	const n = to - from, keep = new Uint8Array( n ).fill( 1 ), still = new Uint8Array( n );
 	for ( let i = 0; i < n; i ++ ) {
 
@@ -415,7 +418,7 @@ async function build( name ) {
 
 	const set = manifest.sets[ name ];
 	const header = { fps: FPS, ways: WAYS, handed: manifest.handed, resting: manifest.resting, through: manifest.through, holds: manifest.holds, keeps: manifest.keeps, arms: await armsOf(), stretches: [], frames: 0 };
-	const broken = [], columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map();
+	const broken = [], columns = [], ways = [], contacts = [], cache = new Map(), shown = new Map(), longest = new Map();
 	// how a stretch's take is read, and what of each is wanted
 	const how = ( stretch ) => {
 
@@ -438,9 +441,10 @@ async function build( name ) {
 		for ( const w of new Set( [ stretch.as ].flatMap( ( a ) => typeof a === 'string' ? [ a ] : Object.values( a ).flat() ) ) ) if ( w !== null && ! way.includes( WAYS.indexOf( w ) ) ) throw Object.assign( new Error( `${ name } ${ stretch.take } ${ stretch.cut }: shows no ${ w }` ), { exit: 1 } );
 		// (a take of standing alone is kept whole: it is how a body stands)
 		const moves = take.root.subarray( from * 3, to * 3 ).some( ( v, i, a ) => i % 3 < 2 && Math.abs( v - a[ i % 3 ] ) > 0.25 );
-		for ( const [ f0, f1 ] of parts( take, way, from, to, ! moves ) ) {
+		for ( const [ f0, f1 ] of parts( take, way, from, to, ! moves, set.acts?.some( ( { takes } ) => takes.includes( stretch.take ) ) ) ) {
 
 			broken.push( ...[ ...unsound( take, f0, f1, FPS, stretch.rough ), ...stretch.rough ? [] : unmarked( take, f0, f1, FPS ) ].map( ( fault ) => `${ name } ${ stretch.take }: ${ fault }` ) );
+			if ( ! ( longest.get( stretch.take )?.f1 - longest.get( stretch.take )?.f0 >= f1 - f0 ) ) longest.set( stretch.take, { index: header.stretches.length, take: whole, f0, f1, mirrored: left } );
 			header.stretches.push( { start: header.frames, count: f1 - f0, leg: Math.round( take.leg * 1e3 ) / 1e3, take: stretch.take } );
 			header.frames += f1 - f0;
 			for ( let f = f0; f < f1; f ++ ) {
@@ -487,6 +491,7 @@ async function build( name ) {
 
 	}
 	if ( broken.length > 0 ) throw Object.assign( new Error( broken.join( '\n' ) ), { exit: 1 } );
+	if ( set.acts ) header.acts = actsOf( set.acts, longest, args.includes( '--report' ) );
 	const flat = new Int32Array( header.frames * COLUMNS );
 	columns.forEach( ( row, f ) => flat.set( row, f * COLUMNS ) );
 	const raw = { header, columns: flat, ways: Uint8Array.from( ways ), contacts: Uint8Array.from( contacts ), leaving: new Uint8Array( header.frames ) };

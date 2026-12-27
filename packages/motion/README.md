@@ -128,6 +128,28 @@ What holds all three together ([Hands.ts](Hands.ts)):
   and let go of where it lies, not over it. On the shoulder one hand bears it and the other but steadies it, its palm on
   the inner side; that one takes hold of it anew before the two bear it down.
 
+## What two do together
+
+A handshake, a dance, a thing thrown and caught is one motion of two bodies, and was captured as that: two people at once, each
+where he was from the other. So there is nobody here who acts and another who answers him. The act ([Together.ts](Together.ts)) is
+one thing in the world, with one clock and one place, and tells either body, at that body's own steps, where it is, in which moment
+of the library, and what its hands are at.
+
+- **They meet.** The act is put where the two have the least way to it, and anew as they come. Each walks there as it walks anywhere.
+  Who sits stays, and so does who has stood for a while: the other comes to him.
+- **They begin at one moment**, by the choice's own question asked of both at once: the moment of the act nearest to how the two are
+  and how they stand to each other, with time enough for both to be in their places when the first of them touches the other. So
+  they may begin as they still walk. Until then the longer they stand, the less near does.
+- **Each is drawn into its place** with the least jerk, from the speed it has, and in no less time than that takes.
+- **What touches, touches.** Hands that meet come to the middle between where the two have theirs, or as near to it as the smaller one's
+  arm gets; a hand that lies on the other comes to the same place of the skin that one has. It is one more thing asked of the whole body
+  in the fit, and each keeps its arms out of the other's body as out of its own.
+- **Two of unlike size** are as far apart as goes with their mean size, and get as far with each step as the smaller can.
+- What can be gone on with (walking arm in arm, talking) goes on from its end by the same question, for as long as it is asked for; two
+  who walk so go where they are sent.
+
+A thing that goes from one to the other is where `thing` says: in a hand, going over to the other's, or in the air as a thrown thing flies.
+
 ## What holds the pace true
 
 - The captured steps carry the body. Its place is drawn toward where it should be only by a small
@@ -169,6 +191,17 @@ that is to be drawn: where the body is (`place`, `height`, `tilt`), its pose, an
 A new job of the game picks one of the library's ways, and a new way is a line in the library's
 manifest: neither changes a line here.
 
+What two do together is one `Together`, which both are given as long as they are to do it:
+
+```ts
+const together = new Together( [ a, b ], 'greet' ); // the one who does it, where one does, and the other
+// each frame, for each of the two
+a.step( dt, { ...intent, with: together }, ground );
+```
+
+It brings them to each other, and it is `done` when it is over. What can be gone on with is over when it is no longer given. What
+acts there are is in `library.acts`.
+
 The same calls give the same motion: no clock and no random number is read.
 
 ## Checking it
@@ -178,7 +211,8 @@ The same calls give the same motion: no clock and no random number is read.
 - `tools/motion/verify-moves.mjs` plays every way of moving and every thing carried on the game's own figures, and
   reads their skin for what no person's body does: a part through another, a foot that stands in the air, a hand
   bent back, a start more sudden than the captured one; and their way for a body that nearly stops on it, hurries
-  or stoops before the captured one does. `--all --table` prints each motion's worst moment;
+  or stoops before the captured one does. It has two of them do all that two do together, and reads as well whether they
+  begin, whether their hands are on each other, and whether one is in the other. `--all --table` prints each motion's worst moment;
 - `tools/motion/verify-holds.mjs` has bodies of four kinds carry a general set of things, a nut to a crate, and reads
   how each is held; and has them take a thing up from wherever they stand about it;
 - `tools/game/verify-bodies.mjs` plays the game's day and reads every joint every frame: where it is, how it is turned

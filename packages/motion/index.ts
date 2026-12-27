@@ -13,3 +13,4 @@ export type { RigNames } from './Rig.ts';
 export type { Shown } from './Shown.ts';
 export { J, JOINTS } from './Skeleton.ts';
 export type { Joint } from './Skeleton.ts';
+export { Together } from './Together.ts';

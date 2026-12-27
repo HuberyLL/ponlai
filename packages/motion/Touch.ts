@@ -3,6 +3,7 @@ import { smooth, type Ground } from './Feet.ts';
 import { byUp, fromUp, outOf, overGround, reachOf, sideOf, type Load, type Lying } from './Load.ts';
 import { Passing } from './Inertia.ts';
 import { seenFrom, turn } from './quat.ts';
+import type { Space } from './Space.ts';
 import { PARTS, PERSON, gapFrom, middleOf, pastPart, placeOn, ringAt, ringReach, type Volume } from './Volume.ts';
 
 // What of a body touches what: as the captured person's does, whatever the figure's proportions.
@@ -124,6 +125,13 @@ const ENDS: readonly ( readonly number[] )[] = PARTS.map( ( _, part ) => {
 	return own.length ? [ own[ 0 ], own[ own.length - 1 ] ] : own;
 
 } );
+
+/** what of a body's arms is kept out of another body, and out of what of that; how far (legs) one of its parts reaches from its joint at the
+ * most, and what is about it */
+const ARMS = STATIONS.map( ( _, i ) => i ).filter( ( i ) => ARM_OF[ i ] >= 0 ), OTHERS = [ PELVIS, WAIST, CHEST, NECK, HEAD, LEFT + UPPER, LEFT + FORE, RIGHT + UPPER, RIGHT + FORE, LEFT + THIGH, RIGHT + THIGH ], REACH = 0.7;
+
+/** Another body beside this one: where that stands, how it is, and at which part of it each hand of this one is (-1: none). */
+export interface Beside { volume: Volume; space: Space; bodily: { turns: ArrayLike<number>; places: ArrayLike<number> }; on: readonly number[] }
 
 /** Where a body's parts are: its joints' turns and places, its thickness, and the middles of what is looked at. */
 class Body {
@@ -419,6 +427,39 @@ export class Touches {
 
 	}
 
+	/** Keep its arms out of another body (Together.ts), but for the part a hand is at: `on`, by the hand. To be asked after `ask`; `from`: the
+	 * space this one is in. */
+	leave( fit: Fit, from: Space, { volume, bodily: { turns, places }, space, on }: Beside ): void {
+
+		const { figure, person } = this;
+		for ( const a of ARMS ) for ( const b of OTHERS ) {
+
+			const { part, ring } = STATIONS[ a ];
+			if ( HAND_OF[ a ] >= 0 && on[ HAND_OF[ a ] ] === b ) continue;
+			from.outOf( _at, 0, figure.at, a * 3 );
+			space.into( _at, 0, _at, 0 );
+			const x = _at[ 0 ] - places[ PARTS[ b ] * 3 ], y = _at[ 1 ] - places[ PARTS[ b ] * 3 + 1 ], z = _at[ 2 ] - places[ PARTS[ b ] * 3 + 2 ];
+			if ( x * x + y * y + z * z > REACH * REACH ) continue;
+			// (as deep in it as the pose given has it, up to a little: two who lean on each other touch)
+			const out = ( body: Body ) => {
+
+				from.outOf( _at, 0, body.at, a * 3 );
+				space.into( _at, 0, _at, 0 );
+				const far = gapFrom( volume[ b ], turns, places, _at[ 0 ], _at[ 1 ], _at[ 2 ], _n );
+				turn( _n, 0, space.turned, 0, _n, 0 );
+				seenFrom( _n, 0, from.turned, 0, _n, 0 );
+				return far - ( reached = ringReach( body.volume[ part ], ring, body.turns, _n ) );
+
+			}, least = Math.min( Math.max( out( person ), - DEEP ), CLEAR ), now = out( figure );
+			if ( now >= least + SOFT ) continue;
+			for ( let k = 0; k < 3; k ++ ) _p[ k ] = figure.at[ a * 3 + k ] - _n[ k ] * reached;
+			fit.pull( PARTS[ part ], _p[ 0 ], _p[ 1 ], _p[ 2 ], _n, 1 );
+			fit.keep( now - least, OUT );
+
+		}
+
+	}
+
 	// Which side of the other the captured one of a pair is on, as the figure has that: into `_c`.
 	private sideFor( i: number, turns: ArrayLike<number> ): void {
 
@@ -624,4 +665,4 @@ function seenBy( was: ArrayLike<number>, is: ArrayLike<number>, joint: number, w
 }
 
 const UPWARD = [ 0, 1, 0 ] as const, DOWNWARD = [ 0, - 1, 0 ] as const, AXES = [ [ 1, 0, 0 ], UPWARD, [ 0, 0, 1 ] ] as const;
-const _n = new Float64Array( 3 ), _d = new Float64Array( 3 ), _e = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 ), _c = new Float64Array( 3 ), _p = new Float64Array( 3 ), _s = new Float64Array( 3 ), _under = new Float64Array( 3 ), _spot = new Float64Array( 4 );
+const _at = new Float64Array( 3 ), _n = new Float64Array( 3 ), _d = new Float64Array( 3 ), _e = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 ), _c = new Float64Array( 3 ), _p = new Float64Array( 3 ), _s = new Float64Array( 3 ), _under = new Float64Array( 3 ), _spot = new Float64Array( 4 );

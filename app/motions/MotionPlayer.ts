@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { Performer, type Choice, type Load } from '../../packages/motion/index.ts';
 import type { Villager } from '../../packages/island/index.ts';
+import { TogetherPlay, actsOf } from './TogetherPlay.ts';
 import { MotionPlay, SHOWN, STEP, shownBy, waysOf, type Showing } from './MotionPlay.ts';
 import type { ThingName } from './things.ts';
 
@@ -34,6 +35,55 @@ function drawn( { half: [ wide, tall, long ], shape = 'box', open, handle }: Loa
 
 }
 
+/** what a thing two do together is called among the motions; and what goes from hand to hand in it: a ball (m) */
+const TWO = 'two ', BALL = 0.055;
+
+/** Something two do together, up to its end. */
+class Two {
+
+	readonly performer: Performer;
+	readonly load = null;
+	readonly length: number;
+	readonly other: Performer;
+	/** where what goes from hand to hand is, if anything does */
+	readonly at = new Float64Array( 3 );
+	passes = false;
+	private play: TogetherPlay;
+	private readonly begin: () => TogetherPlay;
+
+	constructor( begin: () => TogetherPlay, length = 0 ) {
+
+		// (how long it is shows once it has been played)
+		if ( ! length ) for ( const once = begin(); ! once.over; length = once.steps * STEP ) once.step();
+		this.length = length;
+		this.begin = begin;
+		this.play = begin();
+		[ this.performer, this.other ] = this.play.performers;
+
+	}
+
+	get steps(): number {
+
+		return this.play.steps;
+
+	}
+
+	/** (only back to its start) */
+	again(): Two {
+
+		return new Two( this.begin, this.length );
+
+	}
+
+	step(): void {
+
+		this.play.step();
+		this.passes = this.play.together.thing( BALL, () => 0, this.at );
+
+	}
+
+}
+
 export class MotionPlayer {
 
 	readonly root: THREE.Group;
@@ -45,16 +95,22 @@ export class MotionPlayer {
 	body = SHOWN.body;
 	private readonly further: Choice;
 	private readonly who: Pick<Showing, 'sex' | 'years'>;
-	private play: MotionPlay;
+	private play: MotionPlay | Two;
+	private readonly partner: { root: THREE.Group; figure: Villager; further: Choice };
 	private readonly thing = new THREE.Group();
 	private readonly material = new THREE.MeshStandardNodeMaterial( { color: 0x8a6a48, roughness: 0.8, side: THREE.DoubleSide } );
 
-	constructor( root: THREE.Group, figure: Villager, further: Choice, who: Pick<Showing, 'sex' | 'years'> ) {
+	/** `partner`: who does with it what two do together, and what that one moves by. */
+	constructor( root: THREE.Group, figure: Villager, further: Choice, who: Pick<Showing, 'sex' | 'years'>, partner: { figure: Villager; further: Choice } ) {
 
 		this.root = root;
 		this.figure = figure;
 		this.further = further;
 		this.who = who;
+		this.partner = { root: new THREE.Group(), ...partner };
+		this.partner.root.name = 'partner';
+		this.partner.root.add( partner.figure.group );
+		root.parent?.add( this.partner.root );
 		this.play = this.playOf( SHOWN.way );
 		root.add( figure.group );
 		this.thing.name = 'load';
@@ -65,11 +121,18 @@ export class MotionPlayer {
 	/** The libraries' ways of moving. */
 	get motions(): string[] {
 
-		return waysOf( this.further );
+		return [ ...waysOf( this.further ), ...actsOf( this.further.library ).map( ( act ) => TWO + act ) ];
 
 	}
 
-	private playOf( way: string ): MotionPlay {
+	private playOf( way: string ): MotionPlay | Two {
+
+		if ( way.startsWith( TWO ) ) {
+
+			const { figure, further, partner, body } = this;
+			return new Two( () => new TogetherPlay( [ new Performer( further, figure.rig.body ), new Performer( partner.further, partner.figure.rig.body ) ], way.slice( TWO.length ), ( body - 0.5 ) * 0.618 % 1 ) );
+
+		}
 
 		const { figure: { motions, rig }, further, who, walkSpeed, stays, holds, body } = this;
 		return new MotionPlay( new Performer( shownBy( way, motions, further ), rig.body ), { way, holds, walkSpeed, stays, body, ...who } );
@@ -86,7 +149,8 @@ export class MotionPlayer {
 			o.geometry.dispose();
 
 		}
-		if ( this.play.load ) for ( const geometry of drawn( this.play.load ) ) {
+		if ( this.play instanceof Two ) this.thing.add( new THREE.Mesh( new THREE.SphereGeometry( BALL, 32, 20 ), this.material ) );
+		else if ( this.play.load ) for ( const geometry of drawn( this.play.load ) ) {
 
 			const mesh = new THREE.Mesh( geometry, this.material );
 			mesh.castShadow = mesh.receiveShadow = true;
@@ -117,22 +181,65 @@ export class MotionPlayer {
 
 	}
 
+	private again( play: Two, time: number ): void {
+
+		this.play = play.again();
+		this.show( time );
+
+	}
+
+	/** the middle of who is seen */
+	middle( out: THREE.Vector3 ): THREE.Vector3 {
+
+		this.root.getWorldPosition( out );
+		return this.play instanceof Two ? out.lerp( this.partner.root.getWorldPosition( new THREE.Vector3() ), 0.5 ) : out;
+
+	}
+
+	/** whether two are seen */
+	get two(): boolean {
+
+		return this.play instanceof Two;
+
+	}
+
 	/** `time` is wrapped into the motion. */
 	show( time: number ): void {
 
 		const n = Math.max( Math.round( this.wrap( time ) / STEP ), 1 ), { root, play } = this;
-		if ( n < play.steps ) play.steps = 0;
+		if ( n < play.steps ) {
+
+			if ( play instanceof Two ) return this.again( play, time );
+			play.steps = 0;
+
+		}
 		while ( play.steps < n ) play.step();
-		const { shown } = play.performer;
-		this.figure.rig.pose( shown );
-		root.position.set( shown.place.x, shown.height, shown.place.z );
-		root.rotation.y = shown.place.turn;
-		root.updateMatrixWorld( true );
+		const { shown } = play.performer, { partner } = this;
+		pose( root, this.figure, shown );
+		partner.root.visible = this.thing.visible = play instanceof Two;
+		if ( play instanceof Two ) {
+
+			pose( partner.root, partner.figure, play.other.shown );
+			this.thing.visible = play.passes;
+			this.thing.position.fromArray( play.at );
+			this.thing.updateMatrixWorld( true );
+
+		}
 		if ( ! play.load ) return;
+		this.thing.visible = true;
 		this.thing.position.fromArray( shown.at );
 		this.thing.quaternion.fromArray( shown.turned );
 		this.thing.updateMatrixWorld( true );
 
 	}
+
+}
+
+function pose( root: THREE.Group, { rig }: Villager, shown: Performer[ 'shown' ] ): void {
+
+	rig.pose( shown );
+	root.position.set( shown.place.x, shown.height, shown.place.z );
+	root.rotation.y = shown.place.turn;
+	root.updateMatrixWorld( true );
 
 }

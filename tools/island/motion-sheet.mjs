@@ -12,7 +12,8 @@
 //   node tools/island/motion-sheet.mjs sit 3 6 --side side --url http://127.0.0.1:6400/
 //
 // Options:
-//   way               a way of moving (tools/motion/library.json `ways`): the preview's `motion` option
+//   way               a way of moving (tools/motion/library.json `ways`), or `"two <act>"`, what two do together (its
+//                     `acts`): the preview's `motion` option
 //   from, to          the times (s) whose frames are captured, both ends included
 //   --every n         every nth of them (1)
 //   --side s          front, side, top or three-quarter: the preview's `motionView` (three-quarter)
@@ -44,7 +45,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, outputDir } from '../kit/root.mjs';
 
-const WAYS = Object.keys( JSON.parse( readFileSync( path.join( ROOT, 'tools/motion/library.json' ), 'utf8' ) ).ways );
+const LIBRARY = JSON.parse( readFileSync( path.join( ROOT, 'tools/motion/library.json' ), 'utf8' ) );
+const WAYS = [ ...Object.keys( LIBRARY.ways ), ...Object.values( LIBRARY.sets ).flatMap( ( { acts = [] } ) => acts.map( ( { name } ) => `two ${ name }` ) ) ];
 const SIDES = [ 'front', 'side', 'top', 'three-quarter' ];
 const FRAME_RATE = 30;
 const MAX_FRAMES = 150;

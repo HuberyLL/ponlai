@@ -4,7 +4,8 @@
 //
 // The islanders' own figures (figures.mjs), a grown man, a grown woman and a boy (FIGURES), play what the preview plays
 // (app/motions/MotionPlay.ts): each way of moving of the libraries, and each thing of the general set (app/motions/things.ts)
-// taken up, carried off and put down. The captured people went through nothing, so what a figure goes through came of giving
+// taken up, carried off and put down; and each capture of what two do together, by it and another of them
+// (app/motions/TogetherPlay.ts). The captured people went through nothing, so what a figure goes through came of giving
 // it their movement (packages/motion/README.md). The check reads the skin that is drawn, and holds that
 // - no part of the body is seen in another: deeper than SEEN for at most the share THROUGH of a play and ALL_THROUGH of all
 //   of them, and never deeper than DEEP; nor in what it holds. The hands that hold it, whose skin gives way to it, are read
@@ -30,7 +31,10 @@
 //   way there than his is on his own (`stoops`). A body that goes down sooner waits there, bent, until he does;
 // - nothing jumps: the speed of no joint changes in a frame by more than JUMP beside what the captured person's does about then, who
 //   may land from a leap or strike something (`jumps`);
-// - nothing jerks, and no arm is wrung, as verify-holds.mjs has it (seen.mjs).
+// - nothing jerks, and no arm is wrung, as verify-holds.mjs has it (seen.mjs);
+// - two who do something together begin within BEGINS seconds of being asked, from some steps off; a hand that is to be at the other is
+//   on that one's skin, at most APART from it; no part of the one is more than INTO in the other; and they are where the act has them
+//   from each other, but for ASTRAY.
 //
 // What it measures today is in its output; the limits stand about a half over that, and well under what a planted fault
 // reads. `--faults` plants those (FAULTS): a body that does not feel itself, with its hands empty and with a box in them, one
@@ -38,7 +42,8 @@
 // that passes from one moment of the library to another at once, one that does so in too short a time, one that goes at once as
 // the one does whom it passes to, one that passes to another by which it would not set off either, one that does not see what a
 // capture costs to leave, one that goes down before the captured one does, one with a hand turned over and one with a hand bent
-// back. Each must break the rule it is for.
+// back; and two whose hands are not brought to each other, who do not keep out of each other, of whom one is late, and who are not
+// brought to where the act has them. Each must break the rule it is for.
 //
 // Run it with `--all --table` after a change to packages/motion/, to a figure's proportions or to the motion libraries
 // (tools/motion/README.md). A play is looked at in the preview, or frame by frame with tools/island/motion-sheet.mjs, at the
@@ -48,7 +53,7 @@
 //   node tools/motion/verify-moves.mjs [<play>,...] [--all] [--table] [--faults]
 //
 // Options:
-//   <play>,...    only these: ways of moving and things, by name
+//   <play>,...    only these: ways of moving and things, by name, and what two do together, as `two greet` (all its captures)
 //   --all         each play by every figure, over several threads; without it each is played by one of them, always the same
 //   --table       prints a line for each play: every measure, with the second of the worst
 //   --faults      its planted faults too: they prove the check
@@ -67,6 +72,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { MotionPlay, SHOWN, STEP, shownBy, waysOf } from '../../app/motions/MotionPlay.ts';
+import { TogetherPlay, actsOf } from '../../app/motions/TogetherPlay.ts';
 import { THINGS, fits } from '../../app/motions/things.ts';
 import { Choice, Performer } from '../../packages/motion/index.ts';
 import { newPose } from '../../packages/motion/Library.ts';
@@ -99,6 +105,10 @@ const JUMP = 3, JERK = 20, WRUNG = 1.3, ROLLED = 1.9, BENT = 1.75, GROWN = 0.92;
 /** a foot is on the ground so near over it, and slips so fast; it hovers so high over it, and hardly goes anywhere (m, m/s; m,
  * m/s); and the shares of the steps for which the captured one stands */
 const ON = 0.01, SLIP = 0.3, HIGH = 0.03, STILL = 0.15, SLIPPING = 0.05, HOVERING = 0.05;
+/** seconds; m, m, legs */
+const BEGINS = 9, APART = 0.05, INTO = 0.09, ASTRAY = 0.25;
+/** the seconds a play takes, about, that is long enough for a rate */
+const WHOLE = 20;
 /** its skin is looked at every so many steps */
 const EVERY = 4;
 
@@ -361,28 +371,85 @@ function stoops( heads, has ) {
 /** The plays there are, by name: what each shows. */
 const playsOf = ( { motions, further } ) => Object.fromEntries( [
 	...new Set( [ ...waysOf( motions ), ...waysOf( further ) ] ),
-].map( ( way ) => [ way, { ...SHOWN, way } ] ).concat( Object.keys( THINGS ).map( ( holds ) => [ holds, { ...SHOWN, holds } ] ) ) );
+].map( ( way ) => [ way, { ...SHOWN, way } ] ).concat( Object.keys( THINGS ).map( ( holds ) => [ holds, { ...SHOWN, holds } ] ), actsOf( further.library ).flatMap( ( act ) => {
+
+	// (each of its captures, and of both who do it the one and the other)
+	const n = further.library.acts.filter( ( { name } ) => name === act ).length;
+	return Array.from( { length: n * 2 }, ( _, i ) => [ `two ${ act } ${ ( i >> 1 ) + 1 }${ i % 2 ? 'b' : 'a' }`, { ...SHOWN, act, side: i % 2, pick: ( ( i >> 1 ) + 0.5 ) / n } ] );
+
+} ) ) );
+/** whether a play is one of those a name asks for */
+const isOf = ( play, name ) => play === name || play.startsWith( `${ name } ` ) && name.startsWith( 'two ' );
+/** who does with each what two do together */
+const WITH = { man: 'woman', woman: 'boy', boy: 'man' };
 /** which of the figures plays one where not all do */
 const oneOf = ( name ) => Object.keys( FIGURES )[ [ ...name ].reduce( ( sum, c ) => sum + c.charCodeAt( 0 ), 0 ) % Object.keys( FIGURES ).length ];
 
+/** Something two do together as one of them (`side`) does it, for `look`; and what lies between the two. */
+class Paired {
+
+	constructor( Body, figure, other, { act, side, pick } ) {
+
+		const two = side ? [ other, figure ] : [ figure, other ], bodies = two.map( ( { further, body } ) => new Body( further, body ) );
+		Object.assign( this, { two, side, bodies, performer: bodies[ side ], play: new TogetherPlay( bodies, act, pick ), load: null, asked: 0 } );
+
+	}
+
+	get steps() {
+
+		return this.play.steps;
+
+	}
+
+	get over() {
+
+		return this.play.over;
+
+	}
+
+	step() {
+
+		const { together } = this.play;
+		this.play.step();
+		if ( this.play.asks && ! together.begun ) this.asked += STEP;
+
+	}
+
+	/** what the two are to each other in the pose that was shown last, their figures posed: how far the hands that are to be at the other are
+	 * from him, how deep the one is in the other, and how far off where the act has them they are from each other (legs) */
+	between() {
+
+		const { two, bodies, play: { together, asks } } = this, far = ( asks ? together.touching : [] ).map( ( { by, hand, part } ) => [ two[ by ].from( `${ [ 'left', 'right' ][ hand ] } hand`, two[ 1 - by ], BESIDE[ part ] ), `${ [ 'left', 'right' ][ hand ] } hand at the other's ${ BODY[ part ] }` ] );
+		const off = asks ? together.astray : 0, leg = ( bodies[ 0 ].body.leg + bodies[ 1 ].body.leg ) / 2;
+		return { far: far.sort( ( a, b ) => b[ 0 ] - a[ 0 ] )[ 0 ] ?? [ 0, '' ], into: two[ 0 ].inOther( two[ 1 ] ), off: [ off / leg, '' ] };
+
+	}
+
+}
+
+/** the parts of a figure (figures.mjs), in the order of packages/motion Volume.ts `PARTS` */
+const BODY = [ 'pelvis', 'waist', 'chest', 'neck', 'head', ...[ 'left', 'right' ].flatMap( ( s ) => [ 'upper arm', 'forearm', 'hand', 'thigh', 'shin', 'foot' ].map( ( part ) => `${ s } ${ part }` ) ) ];
+/** each of them, and those it is joined to: a palm on a shoulder is on whichever of them is under it */
+const JOINED = [ [ 0, 1 ], [ 1, 2 ], [ 2, 3 ], [ 3, 4 ], ...[ 5, 11 ].flatMap( ( arm ) => [ [ 2, arm ], [ 3, arm ], [ arm, arm + 1 ], [ arm + 1, arm + 2 ], [ 0, arm + 3 ], [ arm + 3, arm + 4 ], [ arm + 4, arm + 5 ] ] ) ];
+const BESIDE = BODY.map( ( _, i ) => [ i, ...JOINED.filter( ( pair ) => pair.includes( i ) ).map( ( [ a, b ] ) => a === i ? b : a ) ].map( ( part ) => BODY[ part ] ) );
 const people = new WeakMap(), pushed = new WeakMap(), FEET = [ 'left foot', 'right foot' ], level = () => 0;
 
 /** What a play of a figure reads; null where its thing is too wide for it. */
-function look( figure, showing, Body = Performer ) {
+function look( figure, showing, Body = Performer, other = null ) {
 
-	const { motions, further, body } = figure, choice = shownBy( showing.way, motions, further ), play = new MotionPlay( new Body( choice, body ), showing ), { performer } = play, { library } = choice, { leg } = body, seen = new Seen( STEP, body );
+	const { motions, further, body } = figure, two = showing.act !== undefined, choice = two ? further : shownBy( showing.way, motions, further ), play = two ? new Paired( Body, figure, other, showing ) : new MotionPlay( new Body( choice, body ), showing ), { performer } = play, { library } = choice, { leg } = body, seen = new Seen( STEP, body );
 	if ( play.load && ! fits( play.load, leg ) ) return null;
 	if ( ! people.has( library ) ) people.set( library, himOf( library ) );
 	if ( ! pushed.has( library ) ) pushed.set( library, pushesOf( library ) );
 	const him = people.get( library ), goes = [], gains = [], theirs = [], poses = [], shows = [], ways = [], asked = [], heads = [], has = [], own = [ 0, 0, 0 ], stands = [ false, false ], still = [ false, false ];
-	const r = { seconds: play.length, poses: 0, itself: 0, inThing: 0, deep: [ 0, '', 0 ], thing: [ 0, '', 0 ], sunk: [ 0, '', 0 ], sat: [ 0, '', 0 ], gripped: 0, grip: [ 0, '', 0 ], jerk: [ 0, '', 0 ], wrung: [ 0, '', 0 ], rolled: [ 0, '', 0 ], bent: [ 0, '', 0 ], stands: 0, hovers: 0, on: 0, slips: 0, over: [ 0, '', 0 ], slip: [ 0, '', 0 ] };
+	const r = { begins: [ 0, '', 0 ], apart: [ 0, '', 0 ], into: [ 0, '', 0 ], astray: [ 0, '', 0 ], seconds: play.length, poses: 0, itself: 0, inThing: 0, deep: [ 0, '', 0 ], thing: [ 0, '', 0 ], sunk: [ 0, '', 0 ], sat: [ 0, '', 0 ], gripped: 0, grip: [ 0, '', 0 ], jerk: [ 0, '', 0 ], wrung: [ 0, '', 0 ], rolled: [ 0, '', 0 ], bent: [ 0, '', 0 ], stands: 0, hovers: 0, on: 0, slips: 0, over: [ 0, '', 0 ], slip: [ 0, '', 0 ] };
 	const keep = ( rule, [ by, what ], t ) => {
 
 		if ( by > r[ rule ][ 0 ] ) r[ rule ] = [ by, what, t ];
 
 	};
 	let went = null;
-	for ( let n = 0; n < play.length / STEP; n ++ ) {
+	for ( let n = 0; two ? ! play.over : n < play.length / STEP; n ++ ) {
 
 		play.step();
 		const { shown } = performer, t = play.steps * STEP;
@@ -394,7 +461,7 @@ function look( figure, showing, Body = Performer ) {
 		poses.push( facing( shown.turns, shown.place.turn ) );
 		shows.push( [ shown.moment.frame, shown.moment.mirrored, performer.quicker ] );
 		ways.push( [ shown.place.x, shown.place.z, shown.place.turn ] );
-		asked.push( play.place( t, 0, [ 0, 0 ] ) );
+		if ( ! two ) asked.push( play.place( t, 0, [ 0, 0 ] ) );
 		heads.push( [ shown.places[ J.head * 3 + 1 ] / leg, him.high( shown.moment.frame ) ] );
 		has.push( shown.held );
 		if ( seen.rate ) {
@@ -416,6 +483,15 @@ function look( figure, showing, Body = Performer ) {
 		} );
 		if ( n % EVERY ) continue;
 		figure.pose( shown );
+		if ( two ) {
+
+			other.pose( play.bodies[ 1 - play.side ].shown );
+			const { far, into, off } = play.between();
+			keep( 'apart', far, t );
+			keep( 'into', into, t );
+			keep( 'astray', off, t );
+
+		}
 		FEET.forEach( ( part, i ) => {
 
 			if ( ! stands[ i ] ) return;
@@ -445,7 +521,8 @@ function look( figure, showing, Body = Performer ) {
 	r.starts = starts( goes, theirs );
 	r.changes = changes( shows );
 	r.shoved = shoves( ways, shows, library, leg );
-	[ r.halts, r.hastes ] = [ halts, hastes ].map( ( off ) => off( ways, asked, STEP, leg ) );
+	if ( two ) Object.assign( r, { seconds: play.steps * STEP, begins: [ play.play.together.begun ? play.asked : Infinity, '', 0 ], halts: [ 0, 0 ], hastes: [ 0, 0 ] } );
+	else [ r.halts, r.hastes ] = [ halts, hastes ].map( ( off ) => off( ways, asked, STEP, leg ) );
 	// (an act takes a body where it goes, not where it is sent)
 	if ( library.through[ library.ways.indexOf( showing.way ) ] ) r.halts[ 0 ] = r.hastes[ 0 ] = 0;
 	r.jump = jumps( gains, shows, him, leg );
@@ -457,7 +534,9 @@ function look( figure, showing, Body = Performer ) {
 
 }
 
-const often = ( found, seconds ) => [ found.length / seconds * 60, found[ 0 ]?.part ?? '', found[ 0 ]?.t ?? 0 ];
+/** How often something comes, a minute. (Of a play too short for one more or less of it to be told from a rate, by as much less as one is.) */
+const rate = ( n, seconds ) => Math.max( n - Math.max( 1 - seconds / WHOLE, 0 ), 0 ) / seconds * 60;
+const often = ( found, seconds ) => [ rate( found.length, seconds ), found[ 0 ]?.part ?? '', found[ 0 ]?.t ?? 0 ];
 const hardest = ( [ first ] ) => [ first?.by ?? 0, first?.part ?? '', first?.t ?? 0 ];
 const RULES = {
 	'share of poses in itself': [ ( r ) => [ r.itself / r.poses, ...r.deep.slice( 1 ) ], THROUGH ],
@@ -471,7 +550,7 @@ const RULES = {
 	'share of a standing foot over the ground': [ ( r ) => [ r.hovers / Math.max( r.stands, 1 ), ...r.over.slice( 1 ) ], HOVERING ],
 	'share of a standing foot slipping': [ ( r ) => [ r.slips / Math.max( r.on, 1 ), ...r.slip.slice( 1 ) ], SLIPPING ],
 	'a sudden start (legs a second)': [ ( r ) => r.starts.length ? [ r.starts[ 0 ].by, r.starts[ 0 ].part, r.starts[ 0 ].t ] : [ 0, '', 0 ], SUDDEN ],
-	'sudden starts a minute': [ ( r ) => [ r.starts.length / r.seconds * 60, '', 0 ], OFTEN ],
+	'sudden starts a minute': [ ( r ) => [ rate( r.starts.length, r.seconds ), '', 0 ], OFTEN ],
 	'twitches of its legs a minute': [ ( r ) => often( r.legs, r.seconds ), LEGS ],
 	'twitches of its arms, its trunk and its head a minute': [ ( r ) => often( r.arms, r.seconds ), ARMS ],
 	'a twitch of its legs (rad/s²)': [ ( r ) => hardest( r.legs ), HARD.legs ],
@@ -487,6 +566,10 @@ const RULES = {
 	'a hand wrung (rad)': [ ( r ) => r.wrung, WRUNG ],
 	'a forearm turned about itself (rad)': [ ( r ) => r.rolled, ROLLED ],
 	'a hand bent (rad)': [ ( r ) => r.bent, BENT ],
+	'two begin what they do together after (s)': [ ( r ) => r.begins, BEGINS ],
+	'a hand from what it is at of the other (m)': [ ( r ) => r.apart, APART ],
+	'in the other (m)': [ ( r ) => r.into, INTO ],
+	'two from where they are to be from each other (legs)': [ ( r ) => r.astray, ASTRAY ],
 };
 const told = ( [ by, what, t ] ) => `${ by.toFixed( 3 ) }${ what || t ? ` (${ [ what, t ? `${ t.toFixed( 1 ) } s` : '' ].filter( Boolean ).join( ', ' ) })` : '' }`;
 const judge = ( r ) => Object.entries( RULES ).filter( ( [ , [ of, limit ] ] ) => ! ( of( r )[ 0 ] <= limit ) ).map( ( [ rule, [ of, limit ] ] ) => `${ rule }: ${ told( of( r ) ) }, at most ${ limit }` );
@@ -515,6 +598,18 @@ const early = ( frames ) => bodyWith( ( hands ) => {
 	hands.wish = ( dt, by, ground ) => wish( dt, { ...by, near: ( on ) => by.near( on + frames ) }, ground );
 
 } );
+/** Two who do something together of whom `change( the act )` has been at what they share. */
+const pairWith = ( change ) => class extends Performer {
+
+	step( dt, intent, ground ) {
+
+		if ( intent.with && ! intent.with.faulty ) change( intent.with );
+		if ( intent.with ) intent.with.faulty = true;
+		super.step( dt, intent, ground );
+
+	}
+
+};
 const FAULTS = [
 	[ 'not feeling itself', 'woman', 'swing', Unfeeling, /share of poses in itself/ ],
 	[ 'not feeling itself with a box', 'boy', 'over', Unfeeling, /share of poses with a hand in what it holds/ ],
@@ -548,6 +643,37 @@ const FAULTS = [
 	[ 'blind to what a capture costs to leave', 'boy', 'gallop', Blind, /slower on its way/ ],
 	[ 'going down before the captured one does', 'woman', 'log', early( 20 ), /going down ahead/ ],
 	[ 'a hand turned over', 'woman', 'reach', twisted( J.rightHand, 0, () => Math.PI / 2 ), /wrung/ ],
+	[ 'hands that are not brought to each other', 'man', 'two greet 1a', pairWith( ( together ) => together.reaches = ( body, early, ground, at, share ) => share.fill( 0 ) ), /a hand from what it is at/ ],
+	[ 'one who is late', 'woman', 'two pull 3a', pairWith( ( together ) => after( together, 'goes', ( body ) => {
+
+		if ( together.begun && body === together.bodies[ 0 ] && ! ( together.lost > 0.5 ) ) together.clocks[ 0 ] -= STEP, together.lost = ( together.lost ?? 0 ) + STEP;
+
+	} ) ), /a hand from what it is at|from where they are to be/ ],
+	[ 'nearer to each other than the act has them, and not keeping out of each other', 'man', 'two greet 1a', pairWith( ( together ) => {
+
+		const placeOf = together.placeOf.bind( together );
+		together.beside = () => null;
+		together.placeOf = ( who, ...a ) => {
+
+			const mate = placeOf( 1 - who, ...a.slice( 0, 4 ), { x: 0, z: 0, turn: 0 } ), own = placeOf( who, ...a );
+			own.x += ( mate.x - own.x ) * 0.4;
+			own.z += ( mate.z - own.z ) * 0.4;
+			return own;
+
+		};
+
+	} ), /in the other/ ],
+	[ 'not brought to where the act has them', 'man', 'two raise 1a', pairWith( ( together ) => {
+
+		const { at } = together;
+		together.at = ( ...a ) => {
+
+			const part = at.apply( together, a );
+			return part && { ...part, soon: 1e6 };
+
+		};
+
+	} ), /from where they are to be/ ],
 	[ 'a hand bent back', 'boy', 'tap', twisted( J.leftHand, 2, () => 1.9 ), /a hand bent/ ],
 ];
 
@@ -563,10 +689,19 @@ async function figureOf( name ) {
 
 }
 
+/** What a play by its name reads. */
+async function played( figure, who, name, Body ) {
+
+	const showing = playsOf( figure )[ name ];
+	if ( ! showing ) throw new Error( `${ who } does not play ${ name }` );
+	return look( figure, showing, Body, showing.act === undefined ? null : await figureOf( WITH[ who ] ) );
+
+}
+
 if ( ! isMainThread ) parentPort.on( 'message', async ( { id, who, name } ) => {
 
 	const figure = await figureOf( who );
-	parentPort.postMessage( { id, r: look( figure, playsOf( figure )[ name ] ) } );
+	parentPort.postMessage( { id, r: await played( figure, who, name ) } );
 
 } );
 else {
@@ -581,9 +716,9 @@ else {
 	const odd = args.filter( ( a ) => a.startsWith( '--' ) && ! [ '--all', '--table', '--faults' ].includes( a ) );
 	if ( odd.length ) usage( `unknown ${ odd.join( ', ' ) } (node tools/motion/verify-moves.mjs --help)` );
 	if ( ! existsSync( path.join( ROOT, 'public/characters/motions/man.motion' ) ) ) usage( 'the motion libraries are missing; fetch the assets (node tools/repo/assets.mjs pull)' );
-	const plays = Object.keys( playsOf( await figureOf( 'man' ) ) ), unknown = only?.filter( ( name ) => ! plays.includes( name ) ) ?? [];
-	if ( unknown.length ) usage( `no way of moving and no thing is called ${ unknown.join( ', ' ) }; there are ${ plays.join( ', ' ) }` );
-	const jobs = plays.filter( ( name ) => ! only || only.includes( name ) ).flatMap( ( name ) => ( all ? Object.keys( FIGURES ) : [ oneOf( name ) ] ).map( ( who ) => ( { who, name } ) ) ), results = new Array( jobs.length );
+	const plays = Object.keys( playsOf( await figureOf( 'man' ) ) ), unknown = only?.filter( ( name ) => ! plays.some( ( play ) => isOf( play, name ) ) ) ?? [];
+	if ( unknown.length ) usage( `no way of moving and no thing is called ${ unknown.join( ', ' ) }; there are ${ [ ...new Set( plays.map( ( play ) => play.replace( / \d+[ab]$/, '' ) ) ) ].join( ', ' ) }` );
+	const jobs = plays.filter( ( name ) => ! only || only.some( ( asked ) => isOf( name, asked ) ) ).flatMap( ( name ) => ( all ? Object.keys( FIGURES ) : [ oneOf( name ) ] ).map( ( who ) => ( { who, name } ) ) ), results = new Array( jobs.length );
 
 	const threads = all ? Math.min( Math.max( Math.floor( availableParallelism() / 2 ), 1 ), 6, jobs.length ) : 1;
 	if ( threads > 1 ) {
@@ -610,9 +745,7 @@ else {
 
 	} else for ( const [ i, { who, name } ] of jobs.entries() ) {
 
-		const figure = await figureOf( who );
-		const showing = playsOf( figure )[ name ]; if ( ! showing ) throw new Error( `${ who } does not play ${ name }` );
-		results[ i ] = look( figure, showing );
+		results[ i ] = await played( await figureOf( who ), who, name );
 
 	}
 
@@ -637,7 +770,7 @@ else {
 	assert.ok( only || twitched / seconds * 60 <= ALL_TWITCH, `the bodies of all plays twitch ${ ( twitched / seconds * 60 ).toFixed( 1 ) } times a minute, at most ${ ALL_TWITCH }` );
 	if ( args.includes( '--faults' ) ) for ( const [ fault, who, name, Body, message ] of FAULTS ) {
 
-		const figure = await figureOf( who ), said = judge( look( figure, playsOf( figure )[ name ], Body ) );
+		const figure = await figureOf( who ), said = judge( await played( figure, who, name, Body ) );
 		if ( table ) console.log( `the ${ who }, ${ name }, ${ fault }: ${ said.join( '; ' ) || 'none' }` );
 		assert.ok( said.some( ( s ) => message.test( s ) ), `the ${ who }, ${ name }, ${ fault }, must break the rule ${ message }, and breaks: ${ said.join( '; ' ) || 'none' }` );
 
