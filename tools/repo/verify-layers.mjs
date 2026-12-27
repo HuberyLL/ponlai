@@ -8,9 +8,9 @@
 //
 // Options: none.
 //
-// The layers, lowest first: render with camera and terrain beside it, island with the open world beside
-// it, game and app; a file's folder is its place (`packages/render/`, `packages/camera/`,
-// `packages/terrain/`, `packages/island/`, `packages/world/`, `packages/game/`, `app/`).
+// The layers, lowest first: render with camera, ui and terrain beside it, island with the open world
+// beside it, game and app; a file's folder is its place (`packages/render/`, `packages/camera/`,
+// `packages/ui/`, `packages/terrain/`, `packages/island/`, `packages/world/`, `packages/game/`, `app/`).
 // A file may import its own package and the layers below it, never one above or beside it: a lower
 // layer defines an interface and the higher one fills it.
 //
@@ -31,6 +31,7 @@
 // - light (the render pipeline's): the new light, which a page of its own loads until it takes the
 //   place of the old, checked as a main one.
 // - effects (the render pipeline's): fires, smoke, bolts and the like in that light, checked as a main one.
+// - sea (the render pipeline's): the new water alone, for the pages it is built on, checked as a main one.
 // - clouds, heavens (the render pipeline's): the new sky, which stands on its own beside the running
 //   pipeline, checked as main ones.
 // - front (the game's): the loading screen the app shows before the game loads, checked as a main
@@ -60,7 +61,7 @@
 //   only the render pipeline's entry points, its lazy entry points and the files beside it, by any
 //   kind of import: a scene is built from the render pipeline alone, and the island's numbers reach
 //   the scene page only through its entry (app/ScenesBoot.ts).
-// - The entry points but the main, front, detail, light, effects, clouds and heavens ones, and every file they load (static imports and
+// - The entry points but the main, front, detail, light, effects, sea, clouds and heavens ones, and every file they load (static imports and
 //   re-exports, `import type` left out) import relative paths only: no package, three.js least of
 //   all, so node and a worker load them as they are.
 // - The chunk worker (packages/island/world/chunkWorker.ts) and everything it imports, followed
@@ -115,7 +116,7 @@ const SRC = ROOT;
 const CODE_ROOTS = [ 'packages', 'app' ];
 const outside = ( file ) => ! CODE_ROOTS.some( ( root ) => file.startsWith( `${ root }/` ) );
 const TABLE = path.join( ROOT, 'tools', 'repo', 'layers.json' );
-const RANK = { render: 0, camera: 0, terrain: 0, island: 1, world: 1, game: 2, app: 3 };
+const RANK = { render: 0, camera: 0, ui: 0, terrain: 0, island: 1, world: 1, game: 2, app: 3 };
 const PACKAGES = Object.keys( RANK ).filter( ( l ) => l !== 'app' );
 const CODE = /\.(ts|mts|js|mjs)$/;
 
@@ -492,7 +493,7 @@ const known = new Set( KNOWN );
 for ( const [ key, pair ] of upward ) if ( ! known.has( key ) ) failures.push( `import from a layer above or beside (${ pair }): ${ key }` );
 for ( const key of KNOWN ) if ( ! upward.has( key ) ) failures.push( `KNOWN lists ${ key }, which no longer imports upward: remove the entry` );
 
-const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'detail' | 'light' | 'effects' | 'clouds' | 'heavens' | 'front' }
+const entryPoints = new Map(); // file -> { layer, side: 'main' | 'headless' | 'setup' | 'browser' | 'detail' | 'light' | 'effects' | 'sea' | 'clouds' | 'heavens' | 'front' }
 for ( const [ layer, sides ] of Object.entries( layers.entryPoints ) ) for ( const [ side, file ] of Object.entries( sides ) ) entryPoints.set( file, { layer, side } );
 const lazy = new Set( layers.lazy );
 for ( const [ layer, sides ] of Object.entries( layers.entryPoints ) ) if ( ! sides.main || ! sides.headless ) failures.push( `tools/repo/layers.json: the ${ layer } package has no main or no headless entry point` );
@@ -550,7 +551,7 @@ for ( const from of sceneFiles ) {
 const headlessFiles = new Set();
 for ( const [ file, { side } ] of entryPoints ) {
 
-	if ( [ 'main', 'front', 'detail', 'details', 'light', 'effects', 'clouds', 'heavens' ].includes( side ) ) continue;
+	if ( [ 'main', 'front', 'detail', 'details', 'light', 'effects', 'sea', 'clouds', 'heavens' ].includes( side ) ) continue;
 	for ( const f of loadClosure( file ) ) {
 
 		headlessFiles.add( f );

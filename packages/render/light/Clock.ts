@@ -23,8 +23,8 @@ export class Clock {
 
 	}
 
-	/** Has every pass of an encoder timed. */
-	watch( encoder: Encoder ): Encoder {
+	/** Has every pass of an encoder timed; `of`: goes before its label, to tell the same pass of several pictures apart. */
+	watch( encoder: Encoder, of = '' ): Encoder {
 
 		const compute = encoder.beginComputePass.bind( encoder ), render = encoder.beginRenderPass.bind( encoder );
 		const timed = ( d: { label?: string } ) => {
@@ -35,7 +35,7 @@ export class Clock {
 				return d;
 
 			}
-			const at = this.labels.push( d.label ?? '' ) * 2 - 2;
+			const at = this.labels.push( of + ( d.label ?? '' ) ) * 2 - 2;
 			return { ...d, timestampWrites: { querySet: this.stamps, beginningOfPassWriteIndex: at, endOfPassWriteIndex: at + 1 } };
 
 		};

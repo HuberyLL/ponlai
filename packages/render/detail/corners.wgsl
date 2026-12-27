@@ -2,7 +2,7 @@
 // The picked blocks as both ways of drawing them read them: the card's own (draw.wgsl) and ours (raster.wgsl). They must put
 // every corner at the same place, to the last bit.
 
-struct Look { toClip: mat4x4f, eye: vec4f, begins: vec4u }      // eye.w: 1 seen from a place, 0 from afar along `eye`; begins: where the view's picks begin, and how many fit there; and as a number with a fraction, metres, how near to the eye leaves thin out, that none is ever in its face; the picture's width, and above it its height, pixels
+struct Look { toClip: mat4x4f, eye: vec4f, begins: vec4u }      // eye.w: 1 seen from a place, 0 from afar along `eye`, 2 from a place, along lines that bend towards straight down; begins: where the view's picks begin, and how many fit there; and as a number with a fraction, metres, how near to the eye leaves thin out, that none is ever in its face; the picture's width, and above it its height, pixels
 @group( 0 ) @binding( 0 ) var<uniform> look: Look;
 @group( 0 ) @binding( 1 ) var<storage, read> blocks: array<Block>;
 @group( 0 ) @binding( 2 ) var<storage, read> places: array<Place>;

@@ -19,6 +19,8 @@ struct View {
 	past: mat4x4f,               // what the picture `farthest` was seen through
 	wide: vec4f,                 // how wide and high that was, for one metre at one metre, and in pixels
 	layer: u32,                  // of `farthest`
+	gap: f32,                    // how wide a texel of `beneath` is, metres; 0: it says nothing
+	corner: vec2f,               // and where its first begins, along x and z
 	sorts: u32,                  // 1: blocks go through raster.wgsl, but for those right before the eye
 }
 /** Several views are walked at once: a round of one takes as long as a round of all. */
@@ -59,6 +61,7 @@ struct Counts {
 @group( 0 ) @binding( 6 ) var<storage, read_write> next: array<Item>;
 @group( 0 ) @binding( 7 ) var<storage, read_write> picks: array<Pick>;      // of both goes, and behind them what waits
 @group( 0 ) @binding( 8 ) var<storage, read_write> counts: Counts;
+@group( 0 ) @binding( 10 ) var beneath: texture_2d<f32>;           // up to which height things are seen over each square of the ground, and over every 2 x 2 of them, and so on
 @group( 0 ) @binding( 9 ) var farthest: texture_2d_array<f32>;      // how deep the farthest of 2 x 2 pixels lies, and of 4 x 4, and so on; the nearer the larger
 
 /** An error as the eye sees it, pixels, from the nearest place of the ball it holds for. */
@@ -70,12 +73,32 @@ fn seen( v: u32, p: Place, size: f32, ball: vec4f, error: f32 ) -> f32 {
 
 }
 
+/** Whether all of a ball lies higher than anything is seen there. */
+fn over( v: u32, middle: vec3f, reach: f32 ) -> bool {
+
+	let view = &walk.views[ v ];
+	if ( view.gap == 0 ) { return false; }
+	let level = u32( clamp( ceil( log2( 2 * reach / view.gap ) ), 0, f32( textureNumLevels( beneath ) - 1 ) ) );
+	let texel = view.gap * exp2( f32( level ) );
+	// (the last texel of a level takes what is left over at its edge: beyond it the last one is asked)
+	let last = vec2i( textureDimensions( beneath, level ) ) - 1;
+	let a = clamp( vec2i( floor( ( middle.xz - reach - view.corner ) / texel ) ), vec2i( 0 ), last );
+	let b = clamp( vec2i( floor( ( middle.xz + reach - view.corner ) / texel ) ), vec2i( 0 ), last );
+	for ( var y = a.y; y <= b.y; y ++ ) { for ( var x = a.x; x <= b.x; x ++ ) {
+
+		if ( middle.y - reach <= textureLoad( beneath, vec2i( x, y ), level ).x ) { return false; }
+
+	} }
+	return true;
+
+}
+
 fn inView( v: u32, middle: vec3f, rests: f32 ) -> bool {
 
 	let view = &walk.views[ v ];
 	let reach = rests + walk.strays;
 	for ( var k = 0u; k < 6; k ++ ) { if ( dot( view.planes[ k ], vec4f( middle, 1 ) ) < - reach ) { return false; } }
-	return true;
+	return ! over( v, middle, reach );
 
 }
 

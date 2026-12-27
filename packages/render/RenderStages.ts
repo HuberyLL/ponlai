@@ -611,6 +611,7 @@ export function createEnvironment( render: RenderParts ) {
 		if ( render.cloudOverride !== null ) state.coverage = render.cloudOverride;
 		sky.setWeather( state );
 		keyGlint.spread.value = state.glintSpread ?? 0;
+		keyGlint.beam.value = 1 - ( weather.skyMix[ 3 ] ?? 0 );
 		sky.track( celestial, state, render.cloudOverride, weather.skyMix );
 		prepareHaze( state );
 		render.lastWeatherSignature = `${ state.coverage },${ state.density },${ state.directVisibility },${ state.ambientGain },${ state.daySky },${ state.daySkyExponent },${ state.haze }`;

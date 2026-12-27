@@ -65,6 +65,12 @@ export interface TestScene {
 	name: string;
 	about: string;
 	ground: SceneGround;
+	/** Fetches what the scene is built from, before anything of the page is made; the views may be
+	 * set from it. `who`: the names the address gives (option `who`), or none. */
+	load?( who: string[] ): Promise<void>;
+	/** how high over its ground (m) what casts into the shadow map of what moves reaches; no such map
+	 * without it */
+	moving?: number;
 	/** Called once, after the render pipeline's light exists. */
 	build( render: RenderParts ): SceneContent;
 	/** the first is the one a load shows */

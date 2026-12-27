@@ -35,7 +35,7 @@ export class Pools {
 	look( { eye, target, fov }: PlaceView ): void {
 
 		const down = ( [ x, y, z ]: PlaceView[ 'eye' ] ): PlaceView[ 'eye' ] => [ x, 2 * this.height - y, z ];
-		this.mirror.look( { eye: down( eye ), target: down( target ), fov }, this.height );
+		this.mirror.look( { eye: down( eye ), target: down( target ), fov }, { above: this.height } );
 
 	}
 

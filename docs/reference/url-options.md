@@ -539,6 +539,11 @@ the island's or the game's.
     the file server it reads the wood from and sends its pictures back to; the wood itself is not in
     the repository. The page waits for a tool to ask for pictures through
     `window.__WOOD__.shoot( job )` (`app/scenes/wood/WoodPage.ts`).
+  - `cove`: the new water alone (`packages/render/sea/`): the open sea in every weather and at every
+    hour, and the shores it breaks on. It reads its skies and stones from `place`, as `wood` does,
+    and waits for `window.__COVE__.shoot( job )` (`app/scenes/cove/CovePage.ts`).
+  - `glade`: the same water inland, a pool, brooks and falls in a wood lit by the new light. It
+    waits for `window.__GLADE__.shoot( job )` (`app/scenes/glade/GladePage.ts`).
   - `sky`: the new sky alone (`packages/render/clouds/`, `packages/render/heavens/`) over a plain sea,
     without the render pipeline that runs, so none of the options below or above apply to it. `place`
     is the address of the file server it reads the grown clouds from and sends its pictures back to;
@@ -549,6 +554,16 @@ the island's or the game's.
     clouds' own in one of the scene's), `takes` (s that a weather takes to come over) and `weathers`,
     each from which second on (`fair;12:storm`), say which sky; `wide` and `high` (px), `way`, `up`
     and `fov` (degrees) how it is seen; `timed` tells how long the graphics card works at each pass.
+  - `people`: detailed people in a row (`packages/render/people/`), from near enough to count the
+    lashes to as far as the game's camera stands: skin, eyes, hair and what they wear, in every
+    light. `who=p01,p02` names others by their files. The files are not in git and in no asset
+    release yet; a person whose file is missing from `public/people/` is left out.
+  - `ui`: the interface system (`packages/ui/`) over a picture, without the render pipeline, so none of
+    the options below or above apply to it. `place` names the interface: `town`, `fight`, `bag`,
+    `talk`, `duel`, `skill`, `settings`, `craft`, `atlas` or `trade`; `place=bag/ink/dune` puts it over
+    another picture, `place=atlas/ink//shade` (or `both`) draws the map's land another way. Mouse, keys
+    and a pad work. The pictures are not in the repository; without them a plain sky lies there. A tool
+    films it through `window.__UI__.film( n )` (`app/ui/UiPage.ts`).
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values.
 - The page mounts the same handles as the island's page, on the same pages: `window.__PONLAI__`
@@ -794,6 +809,11 @@ sharp (`tier.effects.depthOfField=0` turns it off). For a still:
 - `look` gives the scene's walker one of the game's looks by its number: a man's hair and beard, a
   woman's hair and a skin (`packages/island/characters/looks.ts` `bareLook`). The game's islanders
   take the looks in turn.
+- `people` (debug pages) sets detailed people down in the scene, for judging them on the land and
+  from the game's camera: `people=6,-4,20,p05;8,-3,-15,p08`. Each is where they stand (x and z),
+  their heading in degrees and their name, that of their file in `public/people/`
+  (`packages/island/characters/People.ts`). They stand still, and the game's own islanders are not
+  changed.
 - `dress` dresses the scene's walker, which wears nothing by default, for comparison: `shorts`
   (the feather shorts), `hat` (the bamboo hat in place of the hair), `shorts-hat` (both) or
   `feather` (the Hanming look's feather top, shorts, hat and sandals).
@@ -987,6 +1007,7 @@ the two equal).
 | `chunkBorders` | named (its value unread) | off | island | shows the world's chunks as lines |
 | `islander` | `stock`, `subtle`, `medium`, `strong`, `real` | the look's own | island | the islanders' proportions |
 | `body` | text | M30 | island | the scene's walker's sex and age |
+| `people` | text | none | island | detailed people set down in the scene: `x,z,heading,who` each, joined by `;` (debug pages only) |
 | `look` | text | 0 | island | the scene's walker's look, by its number among the game's (hair, beard, skin) (debug pages only) |
 | `dress` | `feather`, `shorts`, `shorts-hat`, `hat` | none | island | the scene's walker in other dress, for comparison: the feather top and shorts under the hat, the fitted feather shorts, the hat (debug pages only) |
 | `minds` | `live`, `standin` | live, the stand-in in the test mode or an automated browser | game | whether the islanders think with the real body and brain (the models, asked by the development server) or the stand-in of plain rules |
@@ -1006,8 +1027,9 @@ the two equal).
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
-| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail`, `wood`, `sky` | none | app | the test scene `scenes.html` shows |
-| `place` | text | none | app | the address the `detail`, `wood` and `sky` scenes read what they draw from and send their pictures to |
+| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail`, `wood`, `cove`, `glade`, `sky`, `people`, `ui` | none | app | the test scene `scenes.html` shows |
+| `place` | text | none | app | the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town` |
+| `who` | a comma list | seven of all ages | app | who stands in the test scene `people`, by the names of their files |
 | `motion` | `Idle`, `Walk`, `Jog`, `Reach`, `KneelDown`, `Kneel`, `KneelUp`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`, `sit`, `lie`, `walk`, `kneel`, `wake` | Idle | app | what `motions.html` plays: one of the islanders' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`) |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the islander from |
 | `joints` | named (its value unread) | off | app | shows the islander's joints on `motions.html` |

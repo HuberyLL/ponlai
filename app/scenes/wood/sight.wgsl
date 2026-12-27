@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, wind.wgsl, rain.wgsl, weather.wgsl, worn.wgsl, wood.wgsl, format.wgsl, finely.wgsl
+// needs: common.wgsl, volume.wgsl, straight.wgsl or one like it, wind.wgsl, rain.wgsl, weather.wgsl, worn.wgsl, wood.wgsl, format.wgsl, finely.wgsl
 // What the detail system has drawn says of each pixel which triangle of which block it shows. Here the pixel asks that
 // triangle for all that wood.wgsl's corners hand over, and is painted by the same rules.
 
@@ -18,11 +18,11 @@ const MANY = 0.4788;
 fn tenBits( v: u32, at: u32 ) -> f32 { return f32( bitcast<i32>( v << ( 22 - at ) ) >> 22 ) / 511; }
 
 /** How far along from `a` by `e` and by `f` a line of sight meets their plane. */
-fn meets( way: vec3f, a: vec3f, e: vec3f, f: vec3f ) -> vec2f {
+fn meets( line: Line, a: vec3f, e: vec3f, f: vec3f ) -> vec2f {
 
-	let h = cross( way, f );
-	let s = eye.at.xyz - a;
-	return vec2f( dot( s, h ), dot( way, cross( s, e ) ) ) / dot( e, h );
+	let h = cross( line.way, f );
+	let s = line.start - a;
+	return vec2f( dot( s, h ), dot( line.way, cross( s, e ) ) ) / dot( e, h );
 
 }
 
@@ -60,12 +60,14 @@ fn meets( way: vec3f, a: vec3f, e: vec3f, f: vec3f ) -> vec2f {
 	}
 	let e = at[ 1 ] - at[ 0 ];
 	let f = at[ 2 ] - at[ 0 ];
-	let raw = meets( rayOf( eye, pixel ), at[ 0 ], e, f );
+	let level = overThem( at );
+	let line = lineOf( rayOf( eye, pixel ), level );
+	let raw = meets( line, at[ 0 ], e, f );
 	// (the edge of a pixel's middle may lie a hair outside)
 	let u = clamp( raw.x, 0, 1 );
 	let v = clamp( raw.y, 0, 1 - u );
-	let x = clamp( meets( rayOf( eye, pixel + vec2u( 1, 0 ) ), at[ 0 ], e, f ) - raw, vec2f( - 1e3 ), vec2f( 1e3 ) ) * eye.jitter.z;
-	let y = clamp( meets( rayOf( eye, pixel + vec2u( 0, 1 ) ), at[ 0 ], e, f ) - raw, vec2f( - 1e3 ), vec2f( 1e3 ) ) * eye.jitter.z;
+	let x = clamp( meets( lineOf( rayOf( eye, pixel + vec2u( 1, 0 ) ), level ), at[ 0 ], e, f ) - raw, vec2f( - 1e3 ), vec2f( 1e3 ) ) * eye.jitter.z;
+	let y = clamp( meets( lineOf( rayOf( eye, pixel + vec2u( 0, 1 ) ), level ), at[ 0 ], e, f ) - raw, vec2f( - 1e3 ), vec2f( 1e3 ) ) * eye.jitter.z;
 	let d = uv[ 1 ] - uv[ 0 ];
 	let g = uv[ 2 ] - uv[ 0 ];
 	let one = p.a.w != 0 || p.c.w != 0;
@@ -83,6 +85,6 @@ fn meets( way: vec3f, a: vec3f, e: vec3f, f: vec3f ) -> vec2f {
 	i.shows = shown[ material ].x * waxing( i.rest, kind );
 	i.own = i.rest;
 	let plane = cross( e, f );
-	return painting( i, dot( plane, eye.at.xyz - at[ 0 ] ) > 0, plane, Steps( mat2x3f( x.x * e + x.y * f, y.x * e + y.y * f ), mat2x2f( x.x * d + x.y * g, y.x * d + y.y * g ) ) );
+	return painting( i, dot( plane, line.start - at[ 0 ] ) > 0, plane, Steps( mat2x3f( x.x * e + x.y * f, y.x * e + y.y * f ), mat2x2f( x.x * d + x.y * g, y.x * d + y.y * g ) ) );
 
 }

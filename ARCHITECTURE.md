@@ -43,9 +43,9 @@ The two halves meet in five places only:
 The code has four layers, lowest first. The first three are packages, each a folder under
 `packages/`; the fourth, the app layer, is `app/`. A file's folder is its layer. A layer imports
 only from itself and the layers below it (rule 10), and imports a package only through that
-package's entry points (rule 11). Three packages stand beside these: the camera system and the terrain
-generator in the lowest layer beside the render pipeline, and the open world beside the island, which
-it knows nothing of.
+package's entry points (rule 11). Four packages stand beside these: the camera system, the interface
+system and the terrain generator in the lowest layer beside the render pipeline, and the open world
+beside the island, which it knows nothing of.
 
 - **The render pipeline** (`packages/render/`) holds what any open-air scene needs, and nothing
   specific to this island. It owns the environment (the sky, the day cycle, the weather and the
@@ -79,6 +79,12 @@ it knows nothing of.
   further than a pixel from the finest, however long a picture takes: only where a list of what is
   drawn would run over is it coarser (`Told.ts` hears how full they were). A cooked world is never
   in git: `tools/world/` makes it into `artifacts/world/`, where the sky's grown clouds lie too.
+- **The interface system** (`packages/ui/`) makes any game's interface out of sentences: what is said
+  (an amount, a thing, words, a choice), when and where. A style draws them, in ink; the system lays
+  them out, keeps them readable over the picture and answers mouse, keys and pad alike. It draws by
+  WebGPU over a finished picture, and imports neither the render pipeline nor the camera system. Only
+  its page (`scenes.html?scene=ui`) uses it yet; the game still has its own interface
+  (`packages/game/ui/`).
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land
@@ -194,6 +200,8 @@ The folders, with what each holds. For the files in a folder, run
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
 | `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander playing its clips and the game's sequences of them. |
 | `app/cameras/` | The camera page, a fourth browser page loaded from `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
+| `app/ui/` | The interface system's page, `scenes.html?scene=ui`: ten interfaces of different games, played by hand or by a script. |
+| `packages/ui/` | The interface system: the sentences, their layout and what they answer, the letters and strokes, the ink style and the shaders. |
 | `packages/camera/` | The camera system: the picture and the camera that takes it, the shots, how they move and change, the player's hand, and what the camera does about walls. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
@@ -201,10 +209,12 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/weather/` | The wind, the haze, the rain, the puddles and the lightning. |
 | `packages/render/fire/` | The campfires: a baked flame and smoke played back over the scene, and their light. |
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
+| `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, and their skin, eyes, hair and what they wear, each person a file of numbers. |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
 | `packages/render/clouds/` | The new clouds: how they are grown from moist air, the book of grown ones, who is up at a time, and their light, worked out by following it through them: anew for every picture (`Clouds.ts`), or a little in each frame of a sky that goes on (`Live.ts`), which is held against the other. They stand on their own, on a page of their own (`app/scenes/sky/`), until they take the place of the clouds in `sky/`. |
 | `packages/render/heavens/` | The rest of the new sky, beside them until then: the weathers and the hours, the moon, the stars, the Milky Way, shooting stars and coloured light, lightning, rainbows and halos, and the colour step. `LiveSky.ts` is the one place to ask for all of it, frame by frame: the picture, how bright the sky is any way, the lamps, the clouds' shadow, the stroke that burns. |
 | `packages/render/light/` | The new light: the sun, the sky, the light things pass on to each other, the gloss and the mist, on what is dry, wet or no larger than a mote, worked out and never set by hour or weather. It stands on its own, on a page of its own (`app/scenes/wood/`), until it takes the place of `lighting/`. |
+| `packages/render/sea/` | The new water: the waves of a sea or a pool, one foam for all of it, how it runs up a shore, down a brook and over a fall, and the light on it, in it and through it. It stands on its own, on pages of its own (`app/scenes/cove/`, `app/scenes/glade/`), until it takes the place of `ocean/`. |
 | `packages/render/effects/` | What happens and is soon over: dust, smoke, sparks, debris, spells. An effect is a set of numbers: what an event lets go and how it stirs the air, or an energy, the shape that holds it, and how it comes and goes; how that flies, flows, lands, cools and is drawn is one law for all of it. Lit by the new light, and like it on the page `app/scenes/wood/` alone for now. |
 | `packages/render/materials/` | The generic materials, procedural textures and wet surfaces. |
 | `packages/render/vegetation/` | What every plant kind shares: the registry, the default plant, the instances, the culling, the levels of detail and the wind's motion. |

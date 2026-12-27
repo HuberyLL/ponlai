@@ -36,9 +36,26 @@ if ( query.get( 'scene' ) === 'detail' ) {
 	const { startSky } = await import( './scenes/sky/SkyPage.ts' );
 	await startSky( query.get( 'place' ) ?? '', query.has( 'live' ) ? new URLSearchParams( location.search ) : null );
 
+} else if ( query.get( 'scene' ) === 'cove' ) {
+
+	// (the new water draws alone too: the sea and its shores here, a wood's pool, brook and falls in the glade)
+	const { startCove } = await import( './scenes/cove/CovePage.ts' );
+	await startCove( query.get( 'place' ) ?? '' );
+
+} else if ( query.get( 'scene' ) === 'glade' ) {
+
+	const { startGlade } = await import( './scenes/glade/GladePage.ts' );
+	await startGlade( query.get( 'place' ) ?? '' );
+
+} else if ( query.get( 'scene' ) === 'ui' ) {
+
+	// (the interface system is drawn over pictures, by no renderer at all)
+	const { startUi } = await import( './ui/UiPage.ts' );
+	await startUi( query.get( 'place' ) ?? '' );
+
 } else {
 
 	const { startScenePage } = await import( './scenes/ScenePage.ts' );
-	await startScenePage( query.get( 'scene' ) ?? '', look );
+	await startScenePage( query.get( 'scene' ) ?? '', look, ( query.get( 'who' ) ?? '' ).split( ',' ).filter( Boolean ) );
 
 }

@@ -12,7 +12,7 @@ export interface GpuBuffer { readonly size: number; readonly label: string; dest
 export interface GpuView { readonly label: string }
 export interface GpuSampler { readonly label: string }
 export interface QuerySet { readonly type: string; readonly count: number; destroy(): void }
-export interface GpuTexture { readonly label: string; readonly format: string; readonly width: number; readonly height: number; readonly depthOrArrayLayers: number; readonly dimension: string; createView( descriptor?: object ): GpuView; destroy(): void }
+export interface GpuTexture { readonly label: string; readonly format: string; readonly width: number; readonly height: number; readonly depthOrArrayLayers: number; readonly dimension: string; readonly mipLevelCount: number; createView( descriptor?: object ): GpuView; destroy(): void }
 type BindGroup = object;
 type Pipeline = object;
 export interface ComputePass { setPipeline( p: Pipeline ): void; setBindGroup( i: number, g: BindGroup, offsets?: number[] ): void; dispatchWorkgroups( x: number, y?: number, z?: number ): void; dispatchWorkgroupsIndirect( buffer: GpuBuffer, offset: number ): void; end(): void }
