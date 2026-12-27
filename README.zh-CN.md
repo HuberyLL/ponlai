@@ -92,7 +92,7 @@ npm run dev
 
 要在已有项目里使用这些工具，请看[工具的 README](tools/kit/README.md)（英文）。智能体技能在任何项目里都能用（[见下文](#智能体技能)）。
 
-如果想参与 Ponlai 本身的开发，[贡献指南](.github/CONTRIBUTING.md)（英文）列出了检查和工具额外需要的程序。
+如果想参与 Ponlai 本身的开发，[参与说明](.github/CONTRIBUTING.md)（英文）列出了检查和工具额外需要的程序。
 
 ### 智能体技能
 
@@ -113,9 +113,9 @@ claude plugin install ponlai@ponlai
 
 代码分三层，从下到上依次是：渲染管线（`packages/render/`）和它旁边的各个系统（动作、镜头、界面、地形、NPC），内容和开放世界（`packages/island/`、`packages/figure/`、`packages/world/`），以及页面（`app/`）。每一层只从它下面的层导入。[架构文档](ARCHITECTURE.md)介绍了各层、数据在层间如何流动，以及跨层的规则；[文档索引](docs/README.md)列出了所有页面。文档都是英文的。
 
-## 参与贡献
+## 一起玩
 
-提问和分享想法请到 [Discussions](https://github.com/HuberyLL/ponlai/discussions)，报告 bug 和提需求请开 issue，中文或英文都可以。[贡献指南](.github/CONTRIBUTING.md)介绍了如何搭建环境和提交改动，所有参与者都要遵守[行为准则](.github/CODE_OF_CONDUCT.md)。报告安全问题请看[安全策略](.github/SECURITY.md)。
+现在 GitHub 就是 Ponlai 的社区，中文英文都可以。发现 bug，或者想要某个具体的功能，开一个 [issue](https://github.com/HuberyLL/ponlai/issues)。提问、想法、晒作品，或者只是聊聊，都去[讨论区](https://github.com/HuberyLL/ponlai/discussions)。MIT 部分的代码都欢迎来改，[参与说明](.github/CONTRIBUTING.md)（英文）只有短短一页。
 
 ## 许可证
 

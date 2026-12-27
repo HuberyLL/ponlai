@@ -122,8 +122,8 @@ how to set up the tools.
 To add the tools to an existing project, see [the tools' README](tools/kit/README.md). The agent
 skills work in any project ([see below](#agent-skills)).
 
-To contribute to Ponlai itself, [Contributing](.github/CONTRIBUTING.md) lists the extra programs
-the checks and tools need.
+To work on Ponlai itself, [Joining in](.github/CONTRIBUTING.md) lists the extra programs the checks
+and tools need.
 
 ### Agent skills
 
@@ -158,10 +158,10 @@ through them and the rules that span them, and [the docs index](docs/README.md) 
 
 ## Contribute
 
-Ask questions and share ideas in [Discussions](https://github.com/HuberyLL/ponlai/discussions);
-report bugs and request features in the issues. [Contributing](.github/CONTRIBUTING.md) explains how
-to set up and submit a change, and everyone taking part follows the [Code of
-Conduct](.github/CODE_OF_CONDUCT.md). To report a security issue, see [Security](.github/SECURITY.md).
+GitHub is Ponlai's community for now, in English or Chinese. Found a bug or want one concrete thing?
+Open an [issue](https://github.com/HuberyLL/ponlai/issues). Questions, ideas, what you made, or just a
+chat: [Discussions](https://github.com/HuberyLL/ponlai/discussions). Code is welcome for everything
+under the MIT License; [Joining in](.github/CONTRIBUTING.md) is one short page.
 
 ## Licence
 
