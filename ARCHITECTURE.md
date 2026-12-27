@@ -100,8 +100,8 @@ from `game/`.
   (`demos/ui/StandIn.ts`), on `scenes.html?scene=ui` over pictures and on `world.html?ui` over the open world.
 - **The game's content** (`game/content/`) is what a world is made of, as numbers for the render
   pipeline's makers: the plants (`plants/`), the ground (`ground/`), the sea floor (`reef/`), the
-  materials things are made of (`materials/`), the buildings of many ages (`buildings/`) and the
-  creatures (`creatures/`).
+  materials things are made of (`materials/`), the buildings of many ages (`buildings/`), the things
+  people hold and use (`items/`) and the creatures (`creatures/`).
 - **The figures** (`packages/figure/`) are two plain people, a man and a woman, that the motion and
   camera pages move. The people meant for a game are the render pipeline's (`packages/render/people/`).
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
@@ -168,7 +168,7 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
 | `packages/render/weather/` | The wind, the haze, the rain, the puddles and the lightning. |
 | `packages/render/fire/` | The campfires: a baked flame and smoke played back over the scene, and their light. |
-| `packages/render/making/` | What things are made of and how a piece of one is made, whatever it is a piece of: materials, forms, ropes, cloth, mats, what holds pieces together, what use and weather leave. |
+| `packages/render/making/` | What things are made of and how a piece of one is made, whatever it is a piece of: materials, forms, ropes, cloth, mats, sewn and woven work, what holds pieces together, what use and weather leave; and a thing one holds, put together of those, with its weight, its grips and its moves (`Item.ts`). |
 | `packages/render/ground/`, `packages/render/reef/`, `packages/render/building/`, `packages/render/creature/` | How a ground, a sea floor, a building and an animal are made from numbers. |
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
 | `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, and their skin, eyes, hair and what they wear, each person a file of numbers. |
@@ -201,6 +201,7 @@ The folders, with what each holds. For the files in a folder, run
 | `game/content/materials/` | What things are made of: every stone, wood, clay, metal, glass, cloth and paint by its one name. |
 | `game/content/buildings/` | How houses of any age are put together: walls, roofs, openings, floors, and the builders that lay a whole skeleton by a list of materials (`Carried.ts`, `Coated.ts`, `Massed.ts`, `Storeyed.ts`). |
 | `game/content/buildings/<age>/` | The parts, lists, plans and houses of one age. |
+| `game/content/items/` | The things people hold and use: each its pieces, how they are joined, where it is held and what use has left on it. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
 | `packages/figure/` | The two plain figures the motion and camera pages move. |
 | `game/interface/` | The game's interface: what it says, when and where, its keys, its settings, its words, and what it asks of a game (`Play.ts`). |
