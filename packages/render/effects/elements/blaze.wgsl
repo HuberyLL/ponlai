@@ -49,6 +49,8 @@ fn risen( e: Power, age: f32 ) -> f32 {
 	return FASTEST * ( age - slow * ( 1 - exp( - age / slow ) ) );
 
 }
+/** So many of what is thrown go together. */
+const CLAN = 5u;
 /** The fastest that hot air goes up, metres a second. */
 const FASTEST = 1.6;
 
@@ -94,17 +96,21 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 
 	}
 	let who = vec3u( s.own, 41 + s.flow + 8 * u32( max( turn, 0 ) ), e.seed );
-	let a = chances( who, 0 );
-	let b = chances( who, 1 );
-	let c = chances( who, 2 );
-	let g = chances( who, 3 );
+	// (lots of one draw with other numbers go along with each other (common.wgsl): these must not, or what is high on a line would be fast, too)
+	var a = chances( who, 0 );
+	let b = chances( who + vec3u( 0, 4096, 0 ), 0 );
+	let c = chances( who + vec3u( 0, 8192, 0 ), 0 );
+	let g = chances( who + vec3u( 0, 12288, 0 ), 0 );
+	// (what is thrown goes a few together)
+	let near = vec3u( s.own / CLAN, 67 + s.flow, e.seed );
+	if ( s.flow == GOES ) { a = mix( chances( near, 0 ), a, vec3f( 0, 0.1, 0 ) ); }
 	let line_ = min( u32( a.x * f32( f.lines ) ), f.lines - 1 );
 	let copy = min( u32( a.z * f32( f.copies ) ), f.copies - 1 );
 	let way = anyWay( b.xy );
 	// (what has not left yet lies together where it will leave from: the skin grows out of the shape)
 	let age = select( max( since - leaves, 0 ), clamp( leaves - since, 0, e.arrives ), s.flow == COMES );
 	// a few are large and many small; pointed at the tip, and narrow at the foot
-	let wide = e.broad * mix( 0.22, 1.7, c.x * c.x ) * 2.1 * pow( x, 0.62 ) * pow( 1 - x, 0.5 );
+	let wide = e.broad * mix( 0.4, 1.7, c.x * c.x ) * 2.1 * pow( x, 0.62 ) * pow( 1 - x, 0.5 );
 	let flat_ = mix( 0.3, 0.85, g.x );
 	// (smoke begins where the flame ends)
 	let old = age + select( 0, 0.6 * e.lives, smoke );
@@ -114,8 +120,9 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 	var off = vec3f( 0 );
 	var part = age / life;
 	var there = smoothstep( 0.0, 0.05, age );
-	var heat = exp( - age / ( 1.6 * e.cools ) );
-	var grown = mix( 0.35, 1, smoothstep( 0.0, 0.35, part ) );
+	// (it burns on for a while, and once it is burnt it soon cools)
+	var heat = 1 / ( 1 + pow( age / ( 1.2 * e.cools ), 2.6 ) );
+	var grown = mix( 0.55, 1, smoothstep( 0.0, 0.35, part ) );
 	if ( s.flow == COMES ) {
 
 		part = age / e.arrives;
@@ -133,18 +140,22 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 
 	} else if ( s.flow == GOES ) {
 
-		// it is thrown, the faster the more goes at once, and the air holds it back
+		// it is thrown, the faster the more goes at once, and the air holds it back; a few go one way and at one speed, and curl over to one side
 		let loose = smoothstep( 0.8, 3.0, rate );
+		let its = chances( near, 1 );
+		let more = chances( near + vec3u( 0, 4096, 0 ), 0 );
 		let p = spotOf( f, line_, a.y, 0, copy, f.begins + leaves );
-		let flies = normalize( mix( p.off, p.along, e.fling ) + 0.55 * way );
-		let v = clamp( c.y, 0, 1 );
+		let flies = normalize( mix( p.off, p.along, e.fling ) + 0.5 * anyWay( its.xy ) + 0.22 * way );
+		let v = clamp( its.z + 0.3 * ( c.y - 0.5 ), 0, 1 );
 		// (its tip goes farther than its foot, or all of it would come to rest in one place)
-		let far = e.throws * pow( rate, 0.72 ) * mix( 0.15, 1, v * v ) * mix( 1, mix( 0.45, 0.85, g.y ), x ) * ( 1 - exp( - 2.4 * age ) ) / 2.4;
-		at = p.at + flies * far + vec3f( 0, risen( e, age ), 0 ) + now.yzw * ( age - 1 + exp( - age ) );
+		let far = e.throws * pow( rate, 0.72 ) * mix( 0.32, 1, v * v ) * mix( 1, mix( 0.6, 0.9, g.y ), x ) * ( 1 - exp( - 2.4 * age ) ) / 2.4;
+		let axis = normalize( cross( flies, anyWay( more.xy ) + vec3f( 0.01, 0, 0.02 ) ) );
+		let bend = mix( 0.3, 2.2, more.z ) * loose * ( 1 - x ) * min( age / e.lives, 1 );
+		at = p.at + ( flies * cos( bend ) + cross( axis, flies ) * sin( bend ) ) * far + vec3f( 0, risen( e, age ), 0 ) + now.yzw * ( age - 1 + exp( - age ) );
 		goes = flies * ( 0.2 + e.throws * exp( - 2.4 * age ) ) + vec3f( 0, e.rises * age, 0 );
 		off = p.along;
 		q = at;
-		grown *= mix( 1, 1.8, loose * min( 2 * part, 1 ) );
+		grown *= mix( 1, mix( 0.6, 3.2, c.z * c.z * c.z ), loose ) * mix( 1, 1.5, loose * min( 2 * part, 1 ) );
 
 	} else {
 
@@ -169,9 +180,9 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 
 			// (what an open line has let go long ago is cooler, burns away sooner and has gaps)
 			let older = ages * ( 1 - clamp( a.y + ahead / longOf( f, line_, copy, with_ ), 0, 1 ) );
-			heat *= 1 - 0.22 * older;
-			part *= 1 + 0.5 * older;
-			there *= step( 0.3 * older * older, g.y );
+			heat *= 1 - 0.32 * older;
+			part *= 1 + 0.3 * older;
+			there *= step( 0.35 * older * older, g.y );
 
 		}
 		if ( smoke ) {
@@ -206,26 +217,27 @@ fn middleOf( e: Power, f: Form, s: Tongue, x: f32 ) -> Middle {
 
 }
 
-/** Threads that a tongue is drawn out into at its rims and its tip: they are torn off, go on farther than it does and break up. */
+/** Threads that the tip of a tongue is drawn out into: torn off, they go on a hand's breadth, break and are dark. */
 @compute @workgroup_size( 64 ) fn strands( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let line_ = id.x / DRAWN;
 	let s = tongues[ line_ / STRANDS ];
 	let e = powers[ s.power ];
-	let x = f32( id.x % DRAWN ) / f32( DRAWN - 1 );
-	let m = middleOf( e, formOf( e.form ), s, x );
+	let along = f32( id.x % DRAWN ) / f32( DRAWN - 1 );
+	let first = chances( vec3u( s.own * STRANDS + line_ % STRANDS, 71 + s.flow, e.seed ), 0 );
+	let m = middleOf( e, formOf( e.form ), s, 0.3 * first.x + 0.4 * along );
 	let own = vec2u( s.own * STRANDS + line_ % STRANDS, e.seed + 97 * u32( max( m.turn, 0 ) ) + 7 * s.flow );
 	let lot = chances( vec3u( own, 71 ), 0 );
 	let part = m.part / OUTLASTS;
 	// (it breaks where it is weakest)
-	let along = x * mix( 3, 7, lot.y );
-	let weak = mix( chances( vec3u( own, 80 + u32( along ) ), 0 ).x, chances( vec3u( own, 81 + u32( along ) ), 0 ).x, smoothstep( 0.0, 1.0, fract( along ) ) );
-	let holds = m.there * smoothstep( 0.0, 0.3, weak - 1.25 * part + 0.3 );
+	let knots = along * mix( 1.5, 4, lot.y );
+	let weak = mix( chances( vec3u( own, 80 + u32( knots ) ), 0 ).x, chances( vec3u( own, 81 + u32( knots ) ), 0 ).x, smoothstep( 0.0, 1.0, fract( knots ) ) );
+	let holds = m.there * smoothstep( 0.0, 0.3, weak - 1.4 * part + 0.45 ) * smoothstep( 0.0, 0.15, along ) * smoothstep( 1.0, 0.7, along ) * smoothstep( 1.0, 0.7, part );
 	var out = vec4f( m.at, - 1 );
 	if ( holds > 0 && part < 1 ) {
 
-		let turned = 2 * PI * lot.x + 2.5 * ( lot.z - 0.5 ) * x;
-		let ring = ( m.side * cos( turned ) + m.up * sin( turned ) ) * ( 1.05 + 1.2 * m.part * m.part * lot.z );
+		let turned = 2 * PI * lot.x + 2.5 * ( lot.z - 0.5 ) * along;
+		let ring = ( m.side * cos( turned ) + m.up * sin( turned ) ) * ( 1 + m.part * m.part * lot.z );
 		out = vec4f( m.at + ring + eddied( s.eddy, m.q + ring, m.age, 0.75 * e.frays ) * e.curls, m.heat * holds );
 
 	}

@@ -11,6 +11,8 @@
 @group( 0 ) @binding( 7 ) var scene: texture_depth_2d;
 @group( 0 ) @binding( 8 ) var<storage, read_write> frame: array<vec4f>;
 
+/** Soot keeps back more of the blue than of the red. */
+const SOOT = vec3f( 0.75, 1, 1.7 );
 /** How far hot air bends a ray at the most, radians. */
 const BENDS_BY = 0.006;
 
@@ -38,7 +40,7 @@ const BENDS_BY = 0.006;
 		if ( far > deep && eye.at.w / max( textureLoad( scene, id.xy, 0 ), 1e-6 ) > deep ) { past = lightBehind( there, 1 ); }
 
 	}
-	let left = exp( - hides );
+	let left = exp( - hides * SOOT );
 	if ( hides <= 0 ) {
 
 		frame[ k ] = vec4f( past + own, frame[ k ].w );

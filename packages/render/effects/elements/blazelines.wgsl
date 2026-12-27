@@ -8,7 +8,7 @@
 @group( 0 ) @binding( 5 ) var<storage, read> burnings: array<Burning>;
 
 /** Places to a line, and lines to an owner; whether they are flecks. */
-override PLACES = 40u;
+override PLACES = 24u;
 override EACH = 4u;
 override FLIES = false;
 /** The least half width that is drawn, pixels; and how far out it is drawn, over its half width. */
@@ -55,7 +55,7 @@ struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) sends: vec3f, @
 	let far = length( way );
 	let span = spanSeen( eye, way / far, far );
 	// (a few are bright and many faint)
-	let much = select( its.strands * ( 0.15 + 2.5 * few ), its.glow * ( 0.4 + 0.6 * lot.y ), FLIES );
+	let much = select( its.strands * ( 0.1 + 3 * few * few ), its.glow * ( 0.4 + 0.6 * lot.y ), FLIES );
 	out.sends = mix( e.cool, e.hot, own.w ) * ( its.bright * much * shinesAt( own.w ) * wide / drawn * exp( - mist.thick * ( span.y - span.x ) ) );
 	out.across = side * EDGE;
 	return out;

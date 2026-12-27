@@ -9,8 +9,8 @@ const LONG = 28u;
 const SMOKES = 4u;
 /** Threads that are drawn out of each tongue, and places to a thread; and how much longer than the tongue they last. */
 const STRANDS = 4u;
-const DRAWN = 40u;
-const OUTLASTS = 1.6;
+const DRAWN = 24u;
+const OUTLASTS = 1.25;
 
 /** `power`, `flow`, `own` of `many`: as a skein has them (power.wgsl). `eddy`: how wide the largest eddies are that take hold of it, metres. `much`: how much of it is there. `which`: whose numbers of its own (`Burning`). */
 struct Tongue { power: u32, flow: u32, own: u32, many: u32, eddy: f32, much: f32, which: u32, spare: f32 }

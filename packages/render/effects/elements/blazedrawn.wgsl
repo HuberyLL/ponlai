@@ -99,10 +99,10 @@ fn burntAt( i: Corner, front: bool ) -> Burnt {
 	// (only where it goes out is there soot that does not shine)
 	out.hides = own.soot * there * min( aslant, 2 ) * ( 0.15 + 1.6 * gone * gone ) + 0.5 * out.burns;
 	// (a few are very hot, and most of them less)
-	let heat = clamp( i.burns.x * mix( 0.62, 1.06, lot.x * lot.x ) + 0.2 * uneven.z, 0, 1 );
+	let heat = clamp( i.burns.x * mix( 0.74, 1.08, lot.x * lot.x ) + 0.2 * uneven.z, 0, 1 );
 	out.sends = mix( e.cool, e.hot, heat ) * ( own.bright * shinesAt( heat ) );
 	// (at its foot no soot shines yet)
-	out.sends = mix( own.root * ( 0.35 * own.bright ), out.sends, smoothstep( 0.0, 0.16, gone ) );
+	out.sends = mix( own.root * ( 0.08 * own.bright ), out.sends, smoothstep( 0.0, 0.09, gone ) );
 	return out;
 
 }

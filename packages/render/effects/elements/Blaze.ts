@@ -4,7 +4,9 @@ import { PARTS } from '../Course.ts';
 import { BEHIND_THINGS, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { flame, nightly } from '../energies.ts';
 import { Specks } from '../../light/Specks.ts';
-import { element, type Energy } from '../Energy.ts';
+import { element, like, type Energy } from '../Energy.ts';
+import { SPELLS } from '../spells.ts';
+import { Threads } from '../Threads.ts';
 import type { Vec } from '../../light/Directions.ts';
 import { lampFor } from '../Held.ts';
 import type { Lamp } from '../../light/Lamps.ts';
@@ -26,32 +28,62 @@ import linesCode from './blazelines.wgsl?raw';
 import hazeCode from './blazehaze.wgsl?raw';
 import overCode from './blazeover.wgsl?raw';
 
-/** What a blaze says beside what every energy says (Energy.ts): how much of what burns the eye runs through where it looks straight at a skin, and how much the soot behind that hides, as optical depths; how brightly shines what is hottest in it, over `hot`; how uneven a skin is, 0 to 1; the colour at its foot; how much the hot air over it bends what is seen through it; and how many flecks of glowing soot fly about it, how brightly they shine over what is hottest in it, and how long they last over what is usual; how many tongues of smoke there are, and how much a skin of one hides; how brightly shine the threads that its tongues are drawn out into, over what is hottest in it; and how much older it is where an open line begins than where it ends, 0 to 1. */
-export interface Burning { thick: number; soot: number; bright: number; veins: number; root: Vec; haze: number; flecks: number; glow: number; flies: number; smokes: number; smoke: number; strands: number; ages: number }
+/** What a blaze says beside what every energy says (Energy.ts). */
+export interface Burning {
+	/** how much of what burns the eye runs through where it looks straight at a skin, and how much the soot in it hides, as optical depths; soot that no longer shines there is most of where it goes out */
+	thick: number;
+	soot: number;
+	/** how brightly shines what is hottest in it, over `hot`; what is cooler shines much less (blazetold.wgsl `shinesAt`) */
+	bright: number;
+	/** how uneven a skin is, 0 to 1 */
+	veins: number;
+	/** the colour at its foot, where no soot shines yet */
+	root: Vec;
+	/** how much the hot air over it bends what is seen through it */
+	haze: number;
+	/** how many flecks of soot float up from it, how brightly they shine over what is hottest in it, and how long they last over what is usual */
+	flecks: number;
+	glow: number;
+	flies: number;
+	/** how many tongues of smoke go up from it, and how much a skin of one hides */
+	smokes: number;
+	smoke: number;
+	/** how brightly shine the threads that the tips of its tongues are drawn out into, over what is hottest in it */
+	strands: number;
+	/** how much older it is where an open line begins than where it ends, 0 to 1 */
+	ages: number;
+	/** how much fire that is drawn as threads (Threads.ts) goes with it, and what that is like: where the lines of a shape are as thin as a barb, a flame is no more than threads */
+	silk: number;
+	threads: Energy;
+}
+
+/** Fire as threads, as it goes with a blaze: a body, a stream, a flame over a hand. */
+const licks = like( flame, { skeins: 1640, broad: 0.045, long: 0.3, lives: 0.36, cools: 0.2, rises: 1.6, clings: 0.12, sparks: [] } );
 
 export const blaze = element<Burning>( 'blaze', {
 	hot: nightly( [ 1, 0.5, 0.05 ] ), cool: nightly( [ 1, 0.1, 0.004 ] ), gives: flame.gives, curls: 1.6, frays: 0.6, long: 0.18, lives: 0.42, cools: 0.2, runs: 1.2, lifts: 0.15, rises: 6,
 	broad: 0.055, fine: flame.fine, skeins: 750, arrives: 0.6, whirls: 2, throws: 5, clings: 0.12,
-	thick: 0.03, soot: 0.25, bright: 0.5, veins: 0.8, root: [ 0.54, 1.05, 0.5 ], haze: 1, flecks: 200, glow: 1.2, flies: 1, smokes: 60, smoke: 0.05, strands: 0.7, ages: 0,
+	thick: 0.03, soot: 0.16, bright: 0.35, veins: 0.8, root: [ 0.54, 1.05, 0.5 ], haze: 1, flecks: 120, glow: 1.2, flies: 1.5, smokes: 60, smoke: 0.035, strands: 0.7, ages: 0, silk: 0, threads: licks, sparks: flame.sparks,
 } );
 
+const bird = SPELLS.phoenix.holds!.map( ( { what } ) => ( { threads: like( what, { sparks: [] } ), sparks: what.sparks } ) );
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const blazeOn: Fits<typeof blaze> = {
-	ball: [ { what: { skeins: 360, broad: 0.04, long: 0.15, lives: 0.36, runs: 0.5, rises: 8 } } ],
-	stream: [ { what: { ages: 1 } } ],
-	person: [ { what: { skeins: 1900, broad: 0.036, long: 0.12, lives: 0.34, flecks: 120 } } ],
-	blade: [ { what: { skeins: 520, broad: 0.022, lives: 0.32 } } ],
-	wave: [ { what: { skeins: 1300, broad: 0.09, long: 0.3, lives: 0.7, cools: 0.3, flecks: 1200 } } ],
+	ball: [ { what: { skeins: 260, broad: 0.05, long: 0.18, lives: 0.36, runs: 0.5, rises: 8, strands: 0.35, silk: 0.1, threads: like( licks, { skeins: 900, broad: 0.03, long: 0.22 } ) } } ],
+	stream: [ { what: { ages: 1, silk: 0.6 } } ],
+	person: [ { what: { skeins: 1900, broad: 0.036, long: 0.12, lives: 0.34, cools: 0.15, flecks: 120, sparks: [] } } ],
+	blade: [ { what: { skeins: 800, broad: 0.022, lives: 0.32 } } ],
+	wave: [ { what: { skeins: 700, broad: 0.085, long: 0.22, lives: 0.62, cools: 0.24, curls: 1.8, thick: 0.014, soot: 0.06, flecks: 600 } } ],
 	// (wings that lick upward, a breast that keeps close to its shape so that the head is read, and a train that is drawn out long)
 	phoenix: [
-		{ what: { skeins: 1300, broad: 0.022, curls: 1, lives: 0.34, rises: 2, lifts: 0.06, runs: 1.1, clings: 0.13, reach: 1.1, flecks: 900 } },
-		{ what: { skeins: 520, broad: 0.012, curls: 0.5, long: 0.1, lives: 0.2, cools: 0.16, rises: 1, lifts: 0.05, runs: 0.7, clings: 0.3, reach: 0.9, flecks: 0, smokes: 0 } },
-		{ what: { skeins: 720, broad: 0.015, curls: 0.8, long: 0.2, lives: 0.38, cools: 0.24, rises: 1, lifts: 0.04, runs: 1.1, clings: 0.2, reach: 1.1, flecks: 400 } },
+		{ what: { skeins: 1500, broad: 0.016, curls: 0.9, long: 0.36, lives: 0.32, strands: 1.6, rises: 2, lifts: 0.06, runs: 1.1, clings: 0.13, reach: 1.1, flecks: 0, silk: 1.3, ...bird[ 0 ] } },
+		{ what: { skeins: 420, broad: 0.011, curls: 0.4, long: 0.2, strands: 1.6, lives: 0.2, cools: 0.16, rises: 1, lifts: 0.05, runs: 0.7, clings: 0.3, reach: 0.9, flecks: 0, smokes: 0, silk: 0.3, ...bird[ 1 ] } },
+		{ what: { skeins: 640, broad: 0.015, curls: 0.7, long: 0.4, strands: 1.6, lives: 0.38, cools: 0.24, rises: 1, lifts: 0.04, runs: 1.1, clings: 0.2, reach: 1.1, flecks: 0, silk: 0.6, ...bird[ 2 ] } },
 	],
 };
 
 /** The most tongues at a time, and the numbers of one (blazetold.wgsl); rings to a tongue and places to a ring; the bytes of a place and of its skin; the most energies, and the numbers of one; threads that each tongue is drawn out into, and the places on one; the most flecks, and the places on the way of one (blazeflecks.wgsl); and the most tongues of smoke. */
-const MOST = 3072, TONGUE = 8, LONG = 28, ROUND = 32, PLACE = 16, SKIN = 8, ENERGIES = 32, BURNING = 16, STRANDS = 4, DRAWN = 40, FLECKS = 4096, BENDS = 8, SMOKES = 512;
+const MOST = 3072, TONGUE = 8, LONG = 28, ROUND = 32, PLACE = 16, SKIN = 8, ENERGIES = 32, BURNING = 16, STRANDS = 4, DRAWN = 24, FLECKS = 4096, BENDS = 8, SMOKES = 512;
 /** How many times smaller the picture of the hot air is than the frame. */
 const COARSE = 4;
 const FLOWS = { comes: 0, stays: 1, goes: 2, smokes: 4 };
@@ -80,10 +112,12 @@ export class Blaze implements Drawer {
 	private skins: GpuBuffer | null = null;
 	private strands: GpuBuffer | null = null;
 	private pictures: Pictures | null = null;
+	private readonly silk: Threads;
 
 	constructor( private readonly lent: Lent ) {
 
 		const { kit } = lent;
+		this.silk = new Threads( kit );
 		this.now = kit.uniform( 'now, for a blaze', new Float32Array( 4 ) );
 		this.tongues = kit.buffer( 'tongues', MOST * TONGUE * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
 		this.flecks = kit.buffer( 'flecks', FLECKS * TONGUE * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
@@ -97,6 +131,12 @@ export class Blaze implements Drawer {
 	hold( all: readonly Own[] ): void {
 
 		this.all = all.slice( 0, ENERGIES );
+		this.silk.hold( this.all.flatMap( ( { one } ) => {
+
+			const { silk, threads } = one.held.what as typeof blaze;
+			return silk > 0 ? [ { ...one, held: { ...one.held, what: threads }, much: one.much * silk } ] : [];
+
+		} ) );
 		const numbers = Float32Array.from( this.all.flatMap( ( { one: { held, size } } ) => {
 
 			const { thick, soot, bright, veins, root, haze, glow, flies, smoke, strands, ages } = held.what as typeof blaze;
@@ -109,6 +149,7 @@ export class Blaze implements Drawer {
 
 	find( { time, drift }: Moment ): void {
 
+		this.silk.find( time, drift );
 		const { lent: { kit, told }, now, tongues } = this, { queue } = kit.device, flames = tonguesAt( this.all, time, MOST - SMOKES, ( { skeins = 200 } ) => skeins ), flecks = tonguesAt( this.all, time, FLECKS, ( { flecks } ) => flecks ), smoke = tonguesAt( this.all, time, SMOKES, ( { smokes } ) => smokes, true );
 		this.smoking = smoke.length / TONGUE;
 		this.count = flames.length / TONGUE + this.smoking;
@@ -215,6 +256,7 @@ export class Blaze implements Drawer {
 
 		} );
 		light.looking( 'a blaze over the frame', OVER, 'main', seen, { ...uneven, eye, now: this.now, ends_: ends, hidden0, hidden1, shone, heat, scene: seen.depth, frame, behindIt: over.behind(), softly: kit.sampler( 'softly', true ) }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+		this.silk.lay( seen, frame, light.mist );
 
 	}
 
@@ -223,7 +265,7 @@ export class Blaze implements Drawer {
 	destroy(): void {
 
 		this.clear();
-		for ( const one of [ this.now, this.tongues, this.burnings, this.flecks, this.trails, this.smokes, this.airs, this.places, this.skins, this.strands ] ) one?.destroy();
+		for ( const one of [ this.silk, this.now, this.tongues, this.burnings, this.flecks, this.trails, this.smokes, this.airs, this.places, this.skins, this.strands ] ) one?.destroy();
 
 	}
 
