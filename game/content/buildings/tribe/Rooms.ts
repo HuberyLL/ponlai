@@ -15,11 +15,11 @@ export function wedgeHall( { wide, long, high, leans, hood = 1, foot = 0.2, sag 
 	for ( let i = 0; i < 12; i ++ ) { cut = s / c - leans * up / top / c; top = half / ( c + cut * s ); }
 	const rise = Array.from( { length: 9 }, ( _, k ) => [ top * k / 8, foot + up * ( k / 8 - sag * Math.sin( Math.PI * k / 8 ) ) ] as const ), slope = ( e: 1 | - 1 ): Side => ( { at: [ 0, 0, e * half / 2 ], along: [ e * c, 0, s ], half: E / 2, rise, top, ends: e > 0 ? [ { hip: c / s }, { hip: cut } ] : [ { hip: cut }, { hip: c / s } ], sweep: { out: 0, up: 0, reach: 0 }, lifted: { corner: 0, over: 1 }, single: true } );
 	const roof: Roof = { sides: [ slope( 1 ), slope( - 1 ) ], closing: 'gables', purlins: [], rafter: 0.1, thick: 0.4 };
-	const face = ( y: number ) => long / 2 - hood + leans * ( y - foot ), open = ( y: number ) => Math.max( 0, half * ( 1 - ( y - foot ) / up ) * ( 1 - hood / long ) - 0.12 ), ridge = ( x: number ) => foot + up * Math.min( 1, ( x + long / 2 ) / ( long + leans * up ) );
-	const posts: Post[] = [], bars: Bar[] = [], panels: Panel[] = [], head = ( z: number ) => foot + up * ( 1 - Math.abs( z ) / half );
+	const face = ( y: number ) => long / 2 - hood + leans * ( y - foot ), open = ( y: number ) => Math.max( 0, half * ( 1 - ( y - foot ) / up - hood / long ) - 0.16 ), ridge = ( x: number ) => foot + up * Math.min( 1, ( x + long / 2 ) / ( long + leans * up ) );
+	const posts: Post[] = [], bars: Bar[] = [], panels: Panel[] = [];
 	for ( const x of [ - 0.12, 0.16, 0.4 ].map( ( t ) => t * long ) ) { const y = ridge( x ) - 0.55; posts.push( upright( [ x, - 0.4, 0 ], [ x, y, 0 ], R ) ); const h = 0.45 * y, z = half * ( ( x + long / 2 ) / long ) * ( 1 - h / ( y + 0.55 ) ); bars.push( lying( [ x + R + 0.09, h, - z ], [ x + R + 0.09, h, z ], 0.09, 'tie' ) ); }
 	bars.push( lying( [ - long / 2 + 0.6, ridge( - long / 2 + 0.6 ) - 0.12, 0 ], [ long / 2 + leans * up + 0.9, high + 0.9 * up / ( long + leans * up ) - 0.12, 0 ], 0.8 * R, 'ridge pole' ) );
-	const n = Math.hypot( 1, leans ), out: Vec = [ 1 / n, - leans / n, 0 ], tip = high - 0.7, whole = tip - skirt, shares = bands.reduce( ( a, b ) => a + b[ 1 ], 0 );
+	const n = Math.hypot( 1, leans ), out: Vec = [ 1 / n, - leans / n, 0 ], tip = foot + up * ( 1 - hood / long - 0.16 / half ), whole = tip - skirt, shares = bands.reduce( ( a, b ) => a + b[ 1 ], 0 );
 	let y0 = skirt;
 	for ( const [ of, share ] of bands ) {
 
@@ -30,7 +30,8 @@ export function wedgeHall( { wide, long, high, leans, hood = 1, foot = 0.2, sag 
 		y0 = y1;
 
 	}
-	const w = open( 0.1 ), wall = wallOf( 'skirt', [ face( foot ), w ], [ face( foot ), - w ], 0, ( q ) => Math.min( skirt + 0.05, head( q - w ) - 0.15 ), 0.08, [ door( w + way.at, way.wide, way.high ) ], 'gable' );
+	// ( it stands upright under a front that leans out: the slopes close in on it sooner )
+	const w = open( 0.1 ), under = ( z: number ) => foot + up * ( 1 - hood / long - ( Math.abs( z ) + 0.16 ) / half ) / ( 1 + leans * up / long ), wall = wallOf( 'skirt', [ face( foot ), w ], [ face( foot ), - w ], 0, ( q ) => Math.max( 0.05, Math.min( skirt + 0.05, under( q - w ) ) ), 0.08, [ door( w + way.at, way.wide, way.high ) ], 'gable' );
 	return moved( bones( { posts, bars, panels, walls: [ wall ], roofs: [ roof ] } ), [ 0, 0, 0 ], - Math.PI / 2 );
 
 }

@@ -85,7 +85,7 @@ function matted( s: Structure, name: string, w: Flat, { mat, wide, wood, r, rail
 
 function barkWall( s: Structure, name: string, w: Flat, kit: BarkWall ): Stick[] {
 
-	const sticks: Stick[] = [], at = placeOn( w ), top = topOf( w ), { wood, r, posts, every, thick } = kit, out = 4.6 * thick, open = ( a: number, b: number ) => ( w.holes ?? [] ).some( ( h ) => Math.abs( a - h.at ) < h.wide / 2 - 0.05 && b > h.foot && b < headOf( h ) );
+	const sticks: Stick[] = [], at = placeOn( w ), top = topOf( w ), { wood, r, posts, every, thick } = kit, out = 5.8 * thick, open = ( a: number, b: number ) => ( w.holes ?? [] ).some( ( h ) => Math.abs( a - h.at ) < h.wide / 2 - 0.05 && b > h.foot && b < headOf( h ) );
 	// ( cut along the slope it ends under )
 	barked( s, name, kit, [ 0, w.long, top ], ( a, b, off ) => at( a, Math.min( b, headAt( w.head, Math.max( 0, Math.min( w.long, a ) ) ) + 0.03 ), off ), ( a, b ) => open( a, b ) || b > headAt( w.head, Math.max( 0, Math.min( w.long, a ) ) ) + 0.35 );
 	const n = Math.max( 1, Math.round( w.long / posts ) );
