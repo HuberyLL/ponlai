@@ -29,7 +29,13 @@ export interface BoilKind {
 	/** for how many seconds the fine pattern in the foam goes with the water before it sets out anew; 0: there is none */
 	rides: number;
 }
+/** What foam does otherwise where carry.wgsl says that the water is another: a river's beside the sea. Its layer is told in the same `full`. */
+export interface OtherFoam { yields: number; rise: number; burst: number; calm: number; boil: number; broad: number }
 export interface FoamOptions extends Partial<FoamLook>, Partial<BoilKind> {
+	other?: OtherFoam;
+	/** boils that several fields read, so that all show the same net at a place; whoever made them moves them on. `larger`: how many times as large as they are this field has them */
+	shared?: Boils;
+	larger?: number;
 	corner: readonly [ number, number ];
 	cells: readonly [ number, number ];
 	cell: number;
@@ -38,12 +44,47 @@ export interface FoamOptions extends Partial<FoamLook>, Partial<BoilKind> {
 	lively?: number;
 	/** water less deep than this is run over even where nothing happens in it, metres */
 	shallow?: number;
+	/** and all the rest once in so many steps */
+	every?: number;
 }
 
 const LOOK: FoamLook = { boil: 1, rise: 0.8, calm: 1.2, burst: 0.12, thin: 6, full: 0.02, press: 0.0008, yields: 1, most: 2.5, way: 0, grain: 0.06, weak: 0, streak: 3.5, skin: 5e-5, sharp: 0, keep: 1, swept: 0, broad: 1, filmy: 1, slip: 0, drags: 0, sheds: 0 };
 const BOILS: BoilKind = { largest: 6, smallest: 0.35, spread: 0.75, pace: 2.5, long: 1, lean: 0, seed: 5, subs: 1, rides: 0 };
 
 const pick = <T extends object>( of: T, given: Partial<T> ): T => Object.fromEntries( Object.entries( of ).map( ( [ k, v ] ) => [ k, given[ k as keyof T ] ?? v ] ) ) as T;
+
+/** The boils' velocities, a tile for each size of them ( boils.wgsl ). `sizes`: from the largest wave length on, one more than there are tiles. */
+export class Boils {
+
+	readonly all: GpuBuffer;
+	readonly tiles: readonly { v: GpuBuffer; size: number; largest: number; smallest: number }[];
+
+	constructor( private readonly kernels: Kernels, sizes: readonly number[], private readonly kind: Pick<BoilKind, 'spread' | 'pace' | 'seed'> ) {
+
+		const { kit } = kernels;
+		if ( sizes.length !== BANDS + 1 ) throw new Error( `sea: boils are of ${ BANDS } sizes` );
+		this.tiles = Array.from( { length: BANDS }, ( _, i ) => ( { v: kit.buffer( 'boils', N * N * 8 ), size: N * sizes[ i + 1 ] / 4, largest: sizes[ i ], smallest: sizes[ i + 1 ] } ) );
+		this.all = kit.buffer( 'boils of all sizes', BANDS * N * N * 8 );
+
+	}
+
+	/** As they are at a second. */
+	move( work: Work, time: number ): void {
+
+		const { kernels, tiles, all, kind: { spread, pace, seed } } = this, boil = kernels.kernel( 'boils.wgsl' ), add = kernels.kernel( 'fft.wgsl' );
+		tiles.forEach( ( { v, size, largest, smallest }, i ) => {
+
+			work.run( boil, { P: { size, largest, smallest, spread, time, pace, n: N, seed: seed + 7 * i }, sums: v }, N / 8, N / 8 );
+			for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines: N }, sums: v }, N );
+
+		} );
+		tiles.forEach( ( { v }, i ) => work.copy( v, all, { at: i * N * N * 8 } ) );
+
+	}
+
+	destroy(): void { for ( const b of [ this.all, ...this.tiles.map( ( t ) => t.v ) ] ) b.destroy(); }
+
+}
 
 /** A field of foam as it is at a moment: all that a picture of it asks for. */
 export interface FoamField {
@@ -65,7 +106,7 @@ export interface FoamField {
 
 export class Foam implements FoamField {
 
-	readonly corner: readonly [ number, number ];
+	corner: readonly [ number, number ];
 	readonly cells: readonly [ number, number ];
 	readonly cell: number;
 	readonly fades?: number;
@@ -97,11 +138,13 @@ export class Foam implements FoamField {
 
 	private spare: GpuBuffer;
 	private spareWays: GpuBuffer | null;
-	private readonly tiles: { v: GpuBuffer; size: number; largest: number; smallest: number }[];
-	private readonly all: GpuBuffer;
+	private readonly whirls: Boils;
+	private readonly own: boolean;
 	private readonly band: number[][];
+	private readonly tile: readonly number[] = [ 0, 1, 2, 3 ];
+	private readonly other: number[][];
 
-	constructor( private readonly kernels: Kernels, { corner, cells, cell, fades, lively, shallow, ...rest }: FoamOptions ) {
+	constructor( private readonly kernels: Kernels, { corner, cells, cell, fades, lively, shallow, every, other, shared, larger = 1, ...rest }: FoamOptions ) {
 
 		const { kit } = kernels, n = cells[ 0 ] * cells[ 1 ], boils = pick( BOILS, rest ), least = Math.max( boils.smallest, 3.5 * cell );
 		this.corner = corner;
@@ -110,18 +153,24 @@ export class Foam implements FoamField {
 		this.fades = fades;
 		this.look = pick( LOOK, rest );
 		this.boils = { ...boils, smallest: least, largest: Math.max( boils.largest, 6 * least ) };
-		const { largest, smallest, lean, long } = this.boils, sizes = Array.from( { length: BANDS + 1 }, ( _, i ) => largest * ( smallest / largest ) ** ( i / BANDS ) );
-		const shares = Array.from( { length: BANDS }, ( _, i ) => ( sizes[ i ] ** ( 2 / 3 ) - sizes[ i + 1 ] ** ( 2 / 3 ) ) * ( sizes[ i ] * sizes[ i + 1 ] ) ** ( - 0.5 * lean ) ), whole = shares.reduce( ( a, b ) => a + b );
-		this.tiles = shares.map( ( _, i ) => ( { v: kit.buffer( 'boils', N * N * 8 ), size: N * sizes[ i + 1 ] / 4, largest: sizes[ i ], smallest: sizes[ i + 1 ] } ) );
-		this.band = shares.map( ( e, i ) => [ this.tiles[ i ].size, Math.sqrt( sizes[ i ] * sizes[ i + 1 ] ), Math.sqrt( e / whole ), long ] );
-		this.all = kit.buffer( 'boils of all sizes', BANDS * N * N * 8 );
+		const { largest, smallest, lean, long } = this.boils, even = Array.from( { length: BANDS + 1 }, ( _, i ) => largest * ( smallest / largest ) ** ( i / BANDS ) );
+		this.own = ! shared;
+		this.whirls = shared ?? new Boils( kernels, even, this.boils );
+		// ( of shared ones those that its cells can show; where they are fewer the smallest of them still counts as the last, the largest as the first )
+		const fit = this.whirls.tiles.map( ( _, i ) => i ).filter( ( i ) => ! shared || this.whirls.tiles[ i ].smallest * larger > 3.4 * cell );
+		if ( fit.length === 0 ) throw new Error( `sea: none of the boils is large enough for cells of ${ cell } m` );
+		const slots = Array.from( { length: BANDS }, ( _, b ) => b < fit.length - 1 ? fit[ b ] : b === BANDS - 1 ? fit[ fit.length - 1 ] : null );
+		const shares = slots.map( ( i ) => { if ( i === null ) return 0; const t = this.whirls.tiles[ i ], [ a, b ] = [ t.largest * larger, t.smallest * larger ]; return ( a ** ( 2 / 3 ) - b ** ( 2 / 3 ) ) * ( a * b ) ** ( - 0.5 * lean ); } ), whole = shares.reduce( ( a, b ) => a + b );
+		this.tile = slots.map( ( i ) => i ?? 0 );
+		this.band = slots.map( ( i, b ) => { const t = this.whirls.tiles[ i ?? fit[ 0 ] ]; return [ t.size * larger, Math.sqrt( t.largest * t.smallest ) * larger, Math.sqrt( shares[ b ] / whole ), long ]; } );
+		this.other = other ? [ [ other.yields, other.rise, other.burst, other.calm ], [ other.boil, other.broad, 0, 0 ] ] : [ [ 0, 0, 0, 0 ], [ 0, 0, 0, 0 ] ];
 		const room = ( label: string, bytes: number ) => kit.buffer( label, n * bytes );
 		this.state = room( 'foam', 16 );
 		this.spare = room( 'foam before', 16 );
 		this.flow = room( 'foam flow', 8 );
 		this.sides = room( 'foam sides', 4 );
 		this.layers = room( 'foam layers', 8 );
-		this.lively = lively ? new Lively( kernels, { corner, cells, cell, dt: lively, shallow } ) : null;
+		this.lively = lively ? new Lively( kernels, { corner, cells, cell, dt: lively, shallow, every } ) : null;
 		this.now = this.all_ = everywhere( kernels, cells );
 		this.alive = this.lively?.alive ?? kit.buffer( 'tiles with foam', Math.ceil( cells[ 0 ] / 8 ) * Math.ceil( cells[ 1 ] / 8 ) * 4 );
 		this.ways = boils.rides ? room( 'foam ways', 16 ) : kit.buffer( 'foam ways', 16 );
@@ -132,7 +181,7 @@ export class Foam implements FoamField {
 
 	private numbers( dt: number, from_ = 0, into_ = 0 ): Block {
 
-		return { cells: this.cells, cell: this.cell, dt, corner: this.corner, time: this.time, from_, into_, step: this.steps, ...this.look, rides: this.boils.rides || 1, band: this.band };
+		return { cells: this.cells, cell: this.cell, dt, corner: this.corner, time: this.time, from_, into_, step: this.steps, ...this.look, rides: this.boils.rides || 1, band: this.band, tile: this.tile, other: this.other };
 
 	}
 
@@ -154,18 +203,41 @@ export class Foam implements FoamField {
 
 	changed( work: Work, since: number ): Tiles { return this.lively?.changed( work, since ) ?? this.now; }
 
+	/** Goes on over the still sea by so many cells, whole tiles of them: what it leaves behind is lost, and where it knows nothing yet all of its state is -1 until someone fills it, with the depth of the last step. */
+	slide( work: Work, by: readonly [ number, number ] ): this {
+
+		const { kernels, cells, cell, corner, lively } = this, main = kernels.kernel( 'slide.wgsl' ), on = ( from_: GpuBuffer, into: GpuBuffer, words: number ): void => { work.run( main, { P: { cells, by, words, empty: - 1 }, from_, into }, cells[ 0 ] / 8, cells[ 1 ] / 8 ); };
+		if ( by.some( ( n ) => n % 8 !== 0 ) ) throw new Error( 'sea: foam goes on by whole tiles' );
+		on( this.state, this.spare, 4 );
+		[ this.state, this.spare ] = [ this.spare, this.state ];
+		on( this.deep, this.before, 2 );
+		[ this.deep, this.before ] = [ this.before, this.deep ];
+		if ( this.spareWays ) {
+
+			on( this.ways, this.spareWays, 4 );
+			[ this.ways, this.spareWays ] = [ this.spareWays, this.ways ];
+
+		}
+		this.corner = [ corner[ 0 ] + by[ 0 ] * cell, corner[ 1 ] + by[ 1 ] * cell ];
+		lively?.slide( work, [ by[ 0 ] / 8, by[ 1 ] / 8 ], this.corner );
+		return this;
+
+	}
+
+	/** It lies with its first corner there from now on: where all of it is new. */
+	settle( corner: readonly [ number, number ] ): void {
+
+		this.corner = corner;
+		this.lively?.settle( corner );
+
+	}
+
 	/** One step on. `drift`: the water carries the foam along. */
 	step( work: Work, dt: number, { drift = false } = {} ): void {
 
-		const { kernels, cells, boils: { spread, pace, seed, subs, rides }, now, alive, layers } = this, boil = kernels.kernel( 'boils.wgsl' ), add = kernels.kernel( 'fft.wgsl' ), nudge = kernels.kernel( 'foam.wgsl', 'nudge' );
+		const { kernels, cells, boils: { subs, rides }, now, alive, layers, whirls } = this, nudge = kernels.kernel( 'foam.wgsl', 'nudge' );
 		this.steps ++;
-		this.tiles.forEach( ( { v, size, largest, smallest }, i ) => {
-
-			work.run( boil, { P: { size, largest, smallest, spread, time: this.time, pace, n: N, seed: seed + 7 * i }, sums: v }, N / 8, N / 8 );
-			for ( const [ apart, down ] of [ [ 1, N ], [ N, 1 ] ] ) work.run( add, { L: { apart, down, lines: N }, sums: v }, N );
-
-		} );
-		this.tiles.forEach( ( { v }, i ) => work.copy( v, this.all, { at: i * N * N * 8 } ) );
+		if ( this.own ) whirls.move( work, this.time );
 		const { flow, deep, before, sides } = this;
 		if ( drift ) {
 
@@ -175,7 +247,7 @@ export class Foam implements FoamField {
 		}
 		work.over( kernels.kernel( 'foam.wgsl' ), { P: this.numbers( dt ), last: this.state, next: this.spare, flow, deep, sides, alive }, now );
 		[ this.state, this.spare ] = [ this.spare, this.state ];
-		work.over( kernels.kernel( 'foam.wgsl', 'sweep' ), { P: this.numbers( dt ), last: this.state, boils: this.all, flow, deep, sides }, now );
+		work.over( kernels.kernel( 'foam.wgsl', 'sweep' ), { P: this.numbers( dt ), last: this.state, boils: whirls.all, flow, deep, sides }, now );
 		// (the layer goes out of the state and at the end back into it)
 		const parts = Math.max( subs, 2 ), given = { layers, state: this.state, sides };
 		for ( let q = 0; q < parts; q ++ ) work.over( nudge, { P: this.numbers( dt / parts, q === 0 ? 2 : ( q + 1 ) % 2, q === parts - 1 ? 2 : q % 2 ), ...given }, now );
@@ -194,7 +266,7 @@ export class Foam implements FoamField {
 
 		if ( ! this.boils.rides ) throw new Error( 'sea: only the whirls of water that carries its foam\'s grain along ( `rides` ) raise its surface' );
 		this.raised ??= this.kernels.kit.buffer( 'heads of the whirls', this.cells[ 0 ] * this.cells[ 1 ] * 4 );
-		work.over( this.kernels.kernel( 'foam.wgsl', 'heave' ), { P: this.numbers( 0 ), last: this.state, boils: this.all, deep: this.deep, ways: this.ways, heads: this.raised }, this.now );
+		work.over( this.kernels.kernel( 'foam.wgsl', 'heave' ), { P: this.numbers( 0 ), last: this.state, boils: this.whirls.all, deep: this.deep, ways: this.ways, heads: this.raised }, this.now );
 		return this.raised;
 
 	}
@@ -209,7 +281,8 @@ export class Foam implements FoamField {
 	destroy(): void {
 
 		this.lively?.destroy();
-		for ( const b of [ this.all_?.list, this.all_?.groups, this.alive, this.layers, this.state, this.spare, this.flow, this.sides, this.ways, this.spareWays, this.all, this.deep, this.before, this.raised, ...this.tiles.map( ( t ) => t.v ) ] ) b?.destroy();
+		for ( const b of [ this.all_?.list, this.all_?.groups, this.alive, this.layers, this.state, this.spare, this.flow, this.sides, this.ways, this.spareWays, this.deep, this.before, this.raised ] ) b?.destroy();
+		if ( this.own ) this.whirls.destroy();
 
 	}
 
@@ -248,6 +321,9 @@ export class Cover {
 		return changed;
 
 	}
+
+	/** A field has gone on: all of its picture is made anew with the next. */
+	again( layer: number ): void { this.laid[ layer ] = - 1; }
 
 	/** Where the fields lie, for drape.wgsl and water.wgsl. */
 	get numbers(): Block {

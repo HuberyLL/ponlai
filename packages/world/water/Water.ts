@@ -7,6 +7,8 @@ import { BUFFER, TEXTURE, type Encoder, type GpuBuffer, type GpuSampler, type Gp
 import { MAP } from '../land/format.ts';
 import frame from '../picture/frame.wgsl?raw';
 import type { Things } from '../things/Things.ts';
+import { Foams } from './Foams.ts';
+import foam from './foams.wgsl?raw';
 import { lacework } from './Lace.ts';
 import { Rivers } from './Rivers.ts';
 import rivering from './rivers.wgsl?raw';
@@ -58,7 +60,8 @@ export class Water {
 		// ( made now: a step made on the way stands in the way )
 		for ( const net of [ NET, ASKING ] ) for ( const vertex of [ 'sea', 'river', 'flow' ] ) this.faces( vertex, net );
 		this.shallows = new Shallows( kit, swell, things, { lies: this.lies, heights: height, size: side, level, rivers: this.rivers } );
-		Object.assign( this.lies, this.shallows.given );
+		const foams = this.shallows.rider = new Foams( kit, this.shallows.kernels, things, this.shallows.coast, level, Shallows.side );
+		Object.assign( this.lies, this.shallows.given, foams.given );
 
 	}
 
@@ -73,7 +76,7 @@ export class Water {
 
 	private faces( vertex: string, MESH: number ): RenderStep {
 
-		return this.kit.render( vertex, [ frame, sea, rivering, shallow, surface ], { vertex, constants: vertex === 'river' ? {} : { MESH }, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
+		return this.kit.render( vertex, [ frame, sea, rivering, shallow, foam, surface ], { vertex, constants: vertex === 'river' ? {} : { MESH }, targets: [ { format: 'rgba16float' }, { format: 'rgba16float' } ], depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' } } );
 
 	}
 
