@@ -9,6 +9,8 @@ export const WALK = 1.45, RUN = 3.6;
 const GATHER = 7, TURN = 0.11;
 // from this pace on they run (m/s)
 const RUNS = 2.3;
+// how far the place they are to be at is ahead of the body at most (m): a body sets off and stops as people do, and it waits for it
+const LEADS = 0.5;
 
 type Figure = Awaited<ReturnType<typeof loadVillager>>;
 
@@ -16,7 +18,7 @@ export class Walker {
 
 	at: Vec3 = { x: 0, y: groundHeight( 0, 0 ), z: 0 };
 	facing = 0;
-	/** the way they go now, over the ground (m/s) */
+	/** the way they are to go now, over the ground (m/s) */
 	private readonly going = { x: 0, z: 0 };
 	/** what the camera is told of them */
 	readonly pose: SubjectPose = { x: 0, y: 0, z: 0, height: 1.7, facing: 0 };
@@ -35,6 +37,7 @@ export class Walker {
 	// what is under a foot: the ground, or as high as they stand over it (on a step, a wall)
 	private readonly ground = ( x: number, z: number ): number => groundHeight( x, z ) + this.pose.y - groundHeight( this.at.x, this.at.z );
 	private stuck = 0;
+	private sent = false;
 
 	private constructor( figure: Figure, motions: MotionChoice ) {
 
@@ -91,15 +94,28 @@ export class Walker {
 		const wx = x - going.x, wz = z - going.z, w = Math.hypot( wx, wz ), k = w > 0 ? Math.min( GATHER * dt / w, 1 ) : 0;
 		going.x += wx * k;
 		going.z += wz * k;
-		const from = this.at;
-		if ( dt > 0 && this.pace > 1e-3 ) {
+		const from = this.at, { pace, performer: { place } } = this, sent = x !== 0 || z !== 0;
+		if ( this.sent && ! sent && ! goal ) {
 
-			this.at = walk( from, going.x * dt, going.z * dt );
-			// (what a wall takes from the pace is gone)
-			going.x = ( this.at.x - from.x ) / dt;
-			going.z = ( this.at.z - from.z ) / dt;
+			// (who is let go of stops where a person does who went as fast)
+			const to = this.performer.stops();
+			this.at = walk( from, to.x - from.x, to.z - from.z );
+			going.x = going.z = 0;
+
+		} else if ( dt > 0 && pace > 1e-3 ) {
+
+			const leads = ( ( from.x - place.x ) * going.x + ( from.z - place.z ) * going.z ) / pace, by = Math.min( Math.max( 2 - 2 * leads / LEADS, 0 ), 1 ) * dt;
+			if ( by > 0 ) {
+
+				this.at = walk( from, going.x * by, going.z * by );
+				// (what a wall takes from the pace is gone)
+				going.x = ( this.at.x - from.x ) / by;
+				going.z = ( this.at.z - from.z ) / by;
+
+			}
 
 		}
+		this.sent = sent;
 		if ( face !== null ) this.facing = face;
 		else if ( Math.hypot( x, z ) > 0.1 ) this.turnTo( Math.atan2( x, z ), dt );
 
@@ -119,15 +135,15 @@ export class Walker {
 		to.x = at.x;
 		to.z = at.z;
 		to.turn = this.facing;
-		intent.by = this.pace > RUNS ? 'run' : 'free';
-		pose.x = at.x;
+		intent.by = intent.way = this.pace > RUNS ? 'run' : 'free';
 		// (up a step at a leg's pace, not at once)
 		pose.y = pose.y === 0 || Math.abs( at.y - pose.y ) > 0.7 ? at.y : pose.y + ( at.y - pose.y ) * ( 1 - Math.exp( - dt / 0.07 ) );
-		pose.z = at.z;
-		pose.facing = this.facing;
 		performer.step( dt, intent, this.ground );
 		const { shown } = performer;
 		rig.pose( shown );
+		pose.x = shown.place.x;
+		pose.z = shown.place.z;
+		pose.facing = shown.place.turn;
 		group.position.set( shown.place.x, shown.height, shown.place.z );
 		group.rotation.y = shown.place.turn;
 		group.updateMatrixWorld( true );
