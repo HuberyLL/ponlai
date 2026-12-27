@@ -22,7 +22,7 @@ export const INDIA_PART_SAMPLES: Readonly<Record<string, Sample<typeof INDIA>>> 
 		[ 'greystone', 3.05, 0, banded( 2.7, [ [ 'slab', 0.18 ], [ 'lotus', 0.22 ], [ 'roll', 0.16 ], [ 'maidens', 1.3 ], [ 'rising', 0.25 ] ] ) ],
 	] ),
 	/** the small towers and heads a large tower is made of: the north's spire and its ribbed cushion with the vase, the south's shrines, the bud of the plain, the bells of the islands and of gold */
-	towercopies: ( build, _numbers, seed ) => bench( build, seed, 2.8, [
+	towercopies: ( build, _numbers, seed ) => bench( build, seed, 1.4, [
 		[ 'buff', - 5.5, 0, { corbels: [ one( 'spirelet', 0.44 ) ] } ], [ 'buff', - 3.95, 0, { corbels: [ one( 'tower head', 0.46 ) ] } ], [ 'granite', - 2.35, 0, { corbels: [ one( 'corner shrine', 1.15 ) ] } ], [ 'granite', - 0.35, 0, { corbels: [ one( 'long shrine', 1 ) ] } ],
 		[ 'greystone', 1.5, 0, { corbels: [ one( 'bud', 1.4 ) ] } ], [ 'lava', 3, 0, { corbels: [ one( 'open bell', 0.72 ) ] } ], [ 'lava', 4.55, 0, { corbels: [ one( 'jewel', 0.95 ) ] } ], [ 'gold', 5.85, 0, { corbels: [ one( 'small pagoda', 0.42 ) ] } ],
 	] ),

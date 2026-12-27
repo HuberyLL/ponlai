@@ -8,12 +8,15 @@
 // as high as it says. They are as fine as one sees from the foot of the wall: a face has a brow, a nose and a chin.
 import type { Rng } from '../../util/noise.ts';
 import type { Vec } from '../../vegetation/grown/Axis.ts';
+import type { Rgb } from '../../ground/Skin.ts';
 import type { Point } from '../Drawing.ts';
 import type { Placed } from '../Form.ts';
 
 type Joint = readonly [ x: number, y: number, z: number ];
 type Way = readonly ( readonly [ x: number, y: number, z: number, radius: number ] )[];
 const limb = ( line: Way, soft = 0.012, flat = 1 ): Placed => ( { form: { kind: 'limb', line, flat }, soft } ), ball = ( size: Vec, at: Vec, soft = 0.012, turn?: Vec ): Placed => ( { form: { kind: 'ball', size }, at, soft, turn } );
+/** The same painted in one colour, if there is one: what a figure wears, a roof on a painted shrine. */
+export const dyed = ( hue: Rgb | undefined, ...of: readonly Placed[] ): Placed[] => hue ? of.map( ( p ) => ( { ...p, hue } ) ) : [ ...of ];
 const plate = ( line: readonly Point[], thick: number, at: Vec, soft = 0.006, turn?: Vec ): Placed => ( { form: { kind: 'sawn', line, thick }, at, soft, turn } );
 const both = ( of: ( e: 1 | - 1 ) => readonly Placed[] ): Placed[] => ( [ 1, - 1 ] as const ).flatMap( of );
 /** A ring about something upright, lying slantwise if it hangs lower in front. */
@@ -21,14 +24,14 @@ const girdle = ( y: number, r: readonly [ number, number ], z: number, thick: nu
 
 /** A person's joints: how far the hips stand to one side and how far the shoulders lean back over them, the hands and the elbows, the knees and the feet, all metres of a person one high; the left ones first, as they are seen. */
 export interface Stance { hip: number; lean: number; arms: readonly [ elbow: Joint, hand: Joint, elbow: Joint, hand: Joint ]; legs: readonly [ knee: Joint, foot: Joint, knee: Joint, foot: Joint ]; turn?: number; /** the hips' height, if it does not stand upright */ seat?: number }
-/** What it wears on its head: hair in a knot at the side, a high crown, a pointed one, a cap. `skirt`: how long, a share of the legs, spread or not. `holds`: in the left hand and in the right. */
-export interface Garb { head: 'knot' | 'crown' | 'spire' | 'cap'; skirt?: number; wide?: boolean; woman?: boolean; holds?: readonly [ Held | null, Held | null ]; halo?: boolean }
+/** What it wears on its head: hair in a knot at the side, a high crown, a pointed one, a cap. `skirt`: how long, a share of the legs, spread or not. `holds`: in the left hand and in the right. `hues`: the colours of a painted one's cloth, of its gold and of its hair; its skin has the colour of what it is cut from. */
+export interface Garb { head: 'knot' | 'crown' | 'spire' | 'cap'; skirt?: number; wide?: boolean; woman?: boolean; holds?: readonly [ Held | null, Held | null ]; halo?: boolean; hues?: { cloth: Rgb; gold: Rgb; hair: Rgb } }
 export type Held = 'staff' | 'flower' | 'whisk' | 'pot' | 'club' | 'drum' | 'cloth';
 
 const held = ( what: Held | null, [ x, y, z ]: Joint, e: number ): Placed[] => what === null ? [] : what === 'staff' ? [ limb( [ [ x, y + 0.38, z + 0.01, 0.012 ], [ x, 0.02, z + 0.01, 0.014 ] ] ), ball( [ 0.06, 0.09, 0.06 ], [ x, y + 0.4, z ] ) ] : what === 'flower' ? [ limb( [ [ x, y - 0.02, z, 0.01 ], [ x + 0.03 * e, y + 0.12, z, 0.009 ], [ x + 0.02 * e, y + 0.2, z, 0.008 ] ] ), ball( [ 0.085, 0.075, 0.07 ], [ x + 0.02 * e, y + 0.22, z ] ) ] : what === 'whisk' ? [ limb( [ [ x, y, z, 0.012 ], [ x + 0.05 * e, y + 0.1, z, 0.022 ], [ x + 0.12 * e, y + 0.1, z, 0.04 ], [ x + 0.17 * e, y - 0.02, z, 0.02 ] ] ) ] : what === 'pot' ? [ ball( [ 0.12, 0.11, 0.11 ], [ x, y + 0.05, z ] ), limb( [ [ x, y + 0.1, z, 0.025 ], [ x, y + 0.13, z, 0.034 ] ] ) ] : what === 'club' ? [ limb( [ [ x, y, z, 0.018 ], [ x + 0.01 * e, y - 0.26, z, 0.034 ], [ x + 0.01 * e, y - 0.36, z, 0.05 ] ] ) ] : what === 'drum' ? [ limb( [ [ x - 0.12, y, z + 0.02, 0.05 ], [ x, y, z + 0.03, 0.062 ], [ x + 0.12, y, z + 0.02, 0.05 ] ] ) ] : [ limb( [ [ x, y, z, 0.014 ], [ x + 0.07 * e, y - 0.12, z - 0.01, 0.02 ], [ x + 0.04 * e, y - 0.3, z - 0.02, 0.026 ], [ x + 0.09 * e, y - 0.42, z - 0.02, 0.014 ] ] ) ];
 
 /** A person in relief. `back`: how far in front of the wall its spine is. */
-export function person( { hip, lean, arms, legs, turn = 0, seat = 0.5 }: Stance, { head, skirt = 0, wide, woman, holds = [ null, null ], halo }: Garb ): Placed[] {
+export function person( { hip, lean, arms, legs, turn = 0, seat = 0.5 }: Stance, { head, skirt = 0, wide, woman, holds = [ null, null ], halo, hues }: Garb ): Placed[] {
 
 	const z = 0.075, waist = seat + 0.12, chest = seat + 0.235, neck = seat + 0.33, hx = hip, sx = hip * 0.1 - lean, wx = ( hx + sx ) / 2 + 0.25 * hip, tx = sx - 0.35 * lean + turn * 0.02, top = neck + 0.105, [ el, hl, er, hr ] = arms, [ kl, fl, kr, fr ] = legs;
 	const out: Placed[] = [
@@ -38,19 +41,19 @@ export function person( { hip, lean, arms, legs, turn = 0, seat = 0.5 }: Stance,
 		ball( [ 0.108, 0.142, 0.125 ], [ tx, top, z + 0.014 ] ), ball( [ 0.066, 0.052, 0.06 ], [ tx + turn * 0.012, top - 0.046, z + 0.05 ], 0.02 ), limb( [ [ tx + turn * 0.02, top + 0.014, z + 0.075, 0.0075 ], [ tx + turn * 0.026, top - 0.016, z + 0.088, 0.0115 ] ], 0.005 ), limb( [ [ tx - 0.02 + turn * 0.02, top - 0.036, z + 0.076, 0.006 ], [ tx + turn * 0.02, top - 0.037, z + 0.083, 0.008 ], [ tx + 0.02 + turn * 0.02, top - 0.036, z + 0.076, 0.006 ] ], 0.003 ), limb( [ [ tx - 0.042, top + 0.016, z + 0.062, 0.007 ], [ tx, top + 0.02, z + 0.076, 0.008 ], [ tx + 0.042, top + 0.016, z + 0.062, 0.007 ] ], 0.006 ),
 		...both( ( e ) => [ ball( [ 0.026, 0.056, 0.036 ], [ tx + 0.057 * e, top - 0.014, z + 0.008 ], 0.005 ), ball( [ 0.034, 0.034, 0.03 ], [ tx + 0.06 * e, top - 0.052, z + 0.014 ], 0.004 ), ...woman ? [ ball( [ 0.072, 0.07, 0.07 ], [ sx + 0.037 * e, chest + 0.012, z + 0.06 ], 0.012 ) ] : [] ] ),
 	];
-	const leg = ( e: number, k: Joint, f: Joint ) => { out.push( limb( [ [ hx + 0.045 * e, seat - 0.01, z, 0.07 ], [ ( hx + 0.045 * e + k[ 0 ] ) / 2, ( seat + k[ 1 ] ) / 2, ( z + k[ 2 ] ) / 2 + 0.008, 0.062 ], [ k[ 0 ], k[ 1 ], k[ 2 ], 0.042 ] ], 0.02 ), limb( [ [ k[ 0 ], k[ 1 ], k[ 2 ], 0.042 ], [ k[ 0 ] * 0.6 + f[ 0 ] * 0.4, k[ 1 ] * 0.6 + f[ 1 ] * 0.4, k[ 2 ] * 0.6 + f[ 2 ] * 0.4 - 0.01, 0.041 ], [ f[ 0 ], f[ 1 ] + 0.03, f[ 2 ], 0.024 ] ], 0.014 ), ball( [ 0.06, 0.036, 0.13 ], [ f[ 0 ] + 0.012 * e, f[ 1 ] + 0.018, f[ 2 ] + 0.035 ], 0.01, [ 0, 0.4 * e, 0 ] ), girdle( f[ 1 ] + 0.05, [ 0.032, 0.032 ], f[ 2 ], 0.009, 0, f[ 0 ] ) ); };
+	const { cloth, gold, hair } = hues ?? {}, leg = ( e: number, k: Joint, f: Joint ) => { out.push( ...dyed( cloth, limb( [ [ hx + 0.045 * e, seat - 0.01, z, 0.07 ], [ ( hx + 0.045 * e + k[ 0 ] ) / 2, ( seat + k[ 1 ] ) / 2, ( z + k[ 2 ] ) / 2 + 0.008, 0.062 ], [ k[ 0 ], k[ 1 ], k[ 2 ], 0.042 ] ], 0.02 ) ), limb( [ [ k[ 0 ], k[ 1 ], k[ 2 ], 0.042 ], [ k[ 0 ] * 0.6 + f[ 0 ] * 0.4, k[ 1 ] * 0.6 + f[ 1 ] * 0.4, k[ 2 ] * 0.6 + f[ 2 ] * 0.4 - 0.01, 0.041 ], [ f[ 0 ], f[ 1 ] + 0.03, f[ 2 ], 0.024 ] ], 0.014 ), ball( [ 0.06, 0.036, 0.13 ], [ f[ 0 ] + 0.012 * e, f[ 1 ] + 0.018, f[ 2 ] + 0.035 ], 0.01, [ 0, 0.4 * e, 0 ] ), ...dyed( gold, girdle( f[ 1 ] + 0.05, [ 0.032, 0.032 ], f[ 2 ], 0.009, 0, f[ 0 ] ) ) ); };
 	leg( - 1, kl, fl );
 	leg( 1, kr, fr );
-	const arm = ( e: number, k: Joint, h: Joint ) => out.push( limb( [ [ sx + 0.118 * e, chest + 0.045, z, 0.036 ], [ k[ 0 ], k[ 1 ], k[ 2 ], 0.027 ] ], 0.014 ), limb( [ [ k[ 0 ], k[ 1 ], k[ 2 ], 0.027 ], [ h[ 0 ], h[ 1 ], h[ 2 ], 0.019 ] ], 0.01 ), ball( [ 0.044, 0.05, 0.036 ], [ h[ 0 ], h[ 1 ], h[ 2 ] ], 0.008 ), ball( [ 0.066, 0.034, 0.066 ], [ ( sx + 0.118 * e + k[ 0 ] ) / 2, ( chest + 0.045 + k[ 1 ] ) / 2, ( z + k[ 2 ] ) / 2 ], 0.003 ) );
+	const arm = ( e: number, k: Joint, h: Joint ) => out.push( limb( [ [ sx + 0.118 * e, chest + 0.045, z, 0.036 ], [ k[ 0 ], k[ 1 ], k[ 2 ], 0.027 ] ], 0.014 ), limb( [ [ k[ 0 ], k[ 1 ], k[ 2 ], 0.027 ], [ h[ 0 ], h[ 1 ], h[ 2 ], 0.019 ] ], 0.01 ), ball( [ 0.044, 0.05, 0.036 ], [ h[ 0 ], h[ 1 ], h[ 2 ] ], 0.008 ), ...dyed( gold, ball( [ 0.066, 0.034, 0.066 ], [ ( sx + 0.118 * e + k[ 0 ] ) / 2, ( chest + 0.045 + k[ 1 ] ) / 2, ( z + k[ 2 ] ) / 2 ], 0.003 ) ) );
 	arm( - 1, el, hl );
 	arm( 1, er, hr );
-	out.push( ...held( holds[ 0 ], hl, - 1 ), ...held( holds[ 1 ], hr, 1 ) );
+	out.push( ...dyed( gold, ...held( holds[ 0 ], hl, - 1 ), ...held( holds[ 1 ], hr, 1 ) ) );
 	// a belt with its hanging ends, beads round the neck
-	out.push( girdle( seat + 0.045, [ woman ? 0.096 : 0.088, 0.084 ], z, 0.015, 0.03, hx, - 0.25 * hip ), girdle( chest + 0.075, [ 0.062, 0.07 ], z, 0.0095, 0.07, sx ), limb( [ [ hx, seat + 0.01, z + 0.09, 0.02 ], [ hx + 0.2 * hip, seat - 0.12, z + 0.082, 0.017 ], [ hx, seat - 0.24, z + 0.07, 0.012 ] ], 0.006 ) );
-	if ( skirt ) { const y = seat - skirt * ( seat - 0.05 ), w = wide ? 1.9 : 1.12, m = ( kl[ 0 ] + kr[ 0 ] ) / 2; out.push( { form: { kind: 'limb', flat: 0.62, line: [ [ hx, seat + 0.03, z, 0.092 ], [ ( hx + m ) / 2, ( seat + y ) / 2, z, 0.1 * w ], [ m, y + 0.09, z, 0.105 * w ] ] }, soft: 0.02 }, girdle( y + 0.012, [ 0.104 * w, 0.066 * w ], z, 0.013, 0, m ) ); }
-	if ( head === 'knot' ) out.push( ball( [ 0.122, 0.07, 0.12 ], [ tx, top + 0.048, z ], 0.006 ), ball( [ 0.09, 0.078, 0.08 ], [ tx - 0.052 * ( turn || 1 ), top + 0.07, z - 0.012 ], 0.004 ) );
-	else if ( head === 'cap' ) out.push( ball( [ 0.126, 0.085, 0.126 ], [ tx, top + 0.045, z ], 0.004 ), girdle( top + 0.03, [ 0.06, 0.066 ], z + 0.008, 0.01, 0, tx ) );
-	else { const long = head === 'spire' ? 0.24 : 0.13; out.push( girdle( top + 0.036, [ 0.058, 0.066 ], z + 0.008, 0.014, 0, tx ), { form: { kind: 'turned', line: head === 'spire' ? [ [ 0, 0 ], [ 0, 0.056 ], [ 0.03, 0.058 ], [ 0.04, 0.048 ], [ 0.075, 0.046 ], [ 0.085, 0.036 ], [ 0.12, 0.034 ], [ 0.13, 0.022 ], [ long, 0.006 ], [ long, 0 ] ] : [ [ 0, 0 ], [ 0, 0.056 ], [ 0.05, 0.06 ], [ 0.06, 0.05 ], [ 0.1, 0.045 ], [ 0.11, 0.026 ], [ long, 0.02 ], [ long, 0 ] ] }, at: [ tx, top + 0.045, z ], turn: [ 0, 0, Math.PI / 2 ], soft: 0.003 } ); }
+	out.push( ...dyed( gold, girdle( seat + 0.045, [ woman ? 0.096 : 0.088, 0.084 ], z, 0.015, 0.03, hx, - 0.25 * hip ), girdle( chest + 0.075, [ 0.062, 0.07 ], z, 0.0095, 0.07, sx ) ), ...dyed( cloth, limb( [ [ hx, seat + 0.01, z + 0.09, 0.02 ], [ hx + 0.2 * hip, seat - 0.12, z + 0.082, 0.017 ], [ hx, seat - 0.24, z + 0.07, 0.012 ] ], 0.006 ) ) );
+	if ( skirt ) { const y = seat - skirt * ( seat - 0.05 ), w = wide ? 1.9 : 1.12, m = ( kl[ 0 ] + kr[ 0 ] ) / 2; out.push( ...dyed( cloth, { form: { kind: 'limb', flat: 0.62, line: [ [ hx, seat + 0.03, z, 0.092 ], [ ( hx + m ) / 2, ( seat + y ) / 2, z, 0.1 * w ], [ m, y + 0.09, z, 0.105 * w ] ] }, soft: 0.02 } ), ...dyed( gold, girdle( y + 0.012, [ 0.104 * w, 0.066 * w ], z, 0.013, 0, m ) ) ); }
+	if ( head === 'knot' ) out.push( ...dyed( hair, ball( [ 0.122, 0.07, 0.12 ], [ tx, top + 0.048, z ], 0.006 ), ball( [ 0.09, 0.078, 0.08 ], [ tx - 0.052 * ( turn || 1 ), top + 0.07, z - 0.012 ], 0.004 ) ) );
+	else if ( head === 'cap' ) out.push( ...dyed( cloth, ball( [ 0.126, 0.085, 0.126 ], [ tx, top + 0.045, z ], 0.004 ) ), ...dyed( gold, girdle( top + 0.03, [ 0.06, 0.066 ], z + 0.008, 0.01, 0, tx ) ) );
+	else { const long = head === 'spire' ? 0.24 : 0.13; out.push( ...dyed( gold, girdle( top + 0.036, [ 0.058, 0.066 ], z + 0.008, 0.014, 0, tx ), { form: { kind: 'turned', line: head === 'spire' ? [ [ 0, 0 ], [ 0, 0.056 ], [ 0.03, 0.058 ], [ 0.04, 0.048 ], [ 0.075, 0.046 ], [ 0.085, 0.036 ], [ 0.12, 0.034 ], [ 0.13, 0.022 ], [ long, 0.006 ], [ long, 0 ] ] : [ [ 0, 0 ], [ 0, 0.056 ], [ 0.05, 0.06 ], [ 0.06, 0.05 ], [ 0.1, 0.045 ], [ 0.11, 0.026 ], [ long, 0.02 ], [ long, 0 ] ] }, at: [ tx, top + 0.045, z ], turn: [ 0, 0, Math.PI / 2 ], soft: 0.003 } ) ); }
 	if ( halo ) out.push( { form: { kind: 'turned', line: [ [ 0, 0 ], [ 0, 0.115 ], [ 0.02, 0.12 ], [ 0.028, 0.105 ], [ 0.022, 0.095 ], [ 0.022, 0 ] ] }, at: [ tx, top, 0.01 ], turn: [ 0, - Math.PI / 2, 0 ], soft: 0.004 } );
 	return out;
 

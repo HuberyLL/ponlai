@@ -14,8 +14,8 @@ import { type Swept, swept } from './Roofs.ts';
 
 /** A row of carved things along a band, each drawn one high and `wide`, none beside its like: figures, leaves, beasts. `every`: one after the other in their order instead. `out`: how far they stand before the band's line, metres of one that is one high; `tilt`: how far their heads lean out, a share; `uneven`: how much one differs from the next in size and turn, 1 as a mason's hand does; `corners`: at a corner that stands out one more, which looks out aslant. */
 export interface Frieze { as: 'frieze'; of: readonly Carved[]; wide: number; every?: boolean; out?: number; tilt?: number; uneven?: number; least?: number }
-/** Things that stand each by itself, by turns or without a like beside them. */
-export interface Several { as: 'several'; of: readonly Carved[]; every?: boolean; uneven?: number }
+/** Things that stand each by itself, by turns or without a like beside them; `variants`: how many of each there are, cut by other hands. */
+export interface Several { as: 'several'; of: readonly Carved[]; every?: boolean; uneven?: number; variants?: number }
 export interface IndiaKit extends Omit<AncientKit, 'bands' | 'corbels' | 'roofs'> {
 	bands?: By<NonNullable<NonNullable<AncientKit[ 'bands' ]>[ string ]> | Frieze>;
 	corbels?: By<NonNullable<NonNullable<AncientKit[ 'corbels' ]>[ string ]> | Several>;
@@ -44,17 +44,20 @@ function friezed( s: Structure, { of, on, at: high, size = 1 }: Skeleton[ 'bands
 
 }
 
+/** What is carved from one block and used many times is told finely even where the walls are not: there are few of them, and it is what one looks at. */
+const finely = ( bearing: Bearing ): Bearing => ( bearing.coarse ?? 1 ) > 1 ? { ...bearing, coarse: Math.max( 1, bearing.coarse! / 4 ) } : bearing;
+
 /** Lays a building; `seed` and `decay` as in Europe. */
 export function risen( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: IndiaKit, decay?: Decay ): void {
 
 	let k = 0;
-	const known = kit.fill && decay?.fallen ? { ...house, grounds: [ ...house.grounds, ...house.flights.filter( ( f ) => ! f.open ).map( wedgeOf ) ] } : house, old = decay && aged( known, decay, seed ), next = ( sort: 'bands' | 'corbels' | 'roofs' ) => build.structure( old ? old.bearing( bearing, sort ) : bearing, ( seed + 16384 ) * 64 + k ++ ), { bands, corbels, roofs } = kit;
+	const known = kit.fill && decay?.fallen ? { ...house, grounds: [ ...house.grounds, ...house.flights.filter( ( f ) => ! f.open ).map( wedgeOf ) ] } : house, old = decay && aged( known, decay, seed ), next = ( sort: 'bands' | 'corbels' | 'roofs', bears = bearing ) => build.structure( old ? old.bearing( bears, sort ) : bears, ( seed + 16384 ) * 64 + k ++ ), { bands, corbels, roofs } = kit;
 	const friezeOf = ( b: Skeleton[ 'bands' ][ number ] ) => { const one = named( bands, b.of ); return is( one, 'frieze' ) ? one as Frieze : null; }, severalOf = ( c: Skeleton[ 'corbels' ][ number ] ) => { const one = named( corbels, c.of ); return is( one, 'several' ) ? one as Several : null; }, sweptOf = ( r: Roof ) => { const one = named( roofs, r.of ); return is( one, 'swept' ) ? one as Swept : null; };
-	for ( const [ one, all ] of sorted( house.bands, friezeOf ) ) { const s = next( 'bands' ); for ( const b of all ) friezed( s, b, one ); }
+	for ( const [ one, all ] of sorted( house.bands, friezeOf ) ) { const s = next( 'bands', finely( bearing ) ); for ( const b of all ) friezed( s, b, one ); }
 	for ( const [ one, all ] of sorted( house.corbels, severalOf ) ) {
 
-		const s = next( 'corbels' ), { of: pieces, every, uneven = 1 } = one;
-		for ( const { of, places, size = 1 } of all ) { const order = every ? places.map( ( _, i ) => i % pieces.length ) : unlike( places.length, pieces.length, s.rng ); places.forEach( ( { at, along }, i ) => { s.place( carved( s, `${ of } ${ order[ i ] }`, pieces[ order[ i ] ], 1 ), at, along, Y, { size: size * ( 1 + jog( s, 0.03 * uneven ) ), older: jog( s, 0.14 ) } ); } ); }
+		const s = next( 'corbels', finely( bearing ) ), { of: pieces, every, uneven = 1, variants = 1 } = one;
+		for ( const { of, places, size = 1 } of all ) { const order = every ? places.map( ( _, i ) => i % pieces.length ) : unlike( places.length, pieces.length, s.rng ); places.forEach( ( { at, along }, i ) => { s.place( carved( s, pieces.length > 1 ? `${ of } ${ order[ i ] }` : of, pieces[ order[ i ] ], variants ), at, along, Y, { size: size * ( 1 + jog( s, 0.03 * uneven ) ), older: jog( s, 0.14 ) } ); } ); }
 
 	}
 	for ( const [ one, all ] of sorted( house.roofs, sweptOf ) ) { const s = next( 'roofs' ); for ( const r of all ) swept( s, r, one ); }

@@ -4,7 +4,7 @@
 // from a dozen of these.
 //
 // Each stands on y = 0 with its middle over 0 and looks toward + z.
-import { type Placed, type Point, type SteppedPlan, type Stroke, type Vec, pileLine, steppedSection, tapered } from '../../../render/building.ts';
+import { type Colour, type Placed, type Point, type SteppedPlan, type Stroke, type Vec, dyed, pileLine, steppedSection, tapered } from '../../../render/building.ts';
 
 const box = ( size: Vec, at: Vec, soft = 0, turn?: Vec ): Placed => ( { form: { kind: 'box', size }, at, soft, turn } ), ball = ( size: Vec, at: Vec, soft = 0.01 ): Placed => ( { form: { kind: 'ball', size }, at, soft } );
 /** Something turned that stands upright: its line gives heights with their radii. */
@@ -47,33 +47,35 @@ export function spire( { half, high, courses = 11, foot = 0.17, plan = SPIRE_PLA
 }
 
 // ---- the towers of the south
+/** The colours of a painted one, whose walls have the colour of what it is cut from: its ledges and posts, its roof, its horseshoes and what is dark in them, what stands on it. */
+export interface Dyes { trim?: Colour; roof?: Colour; arch?: Colour; deep?: Colour; tip?: Colour }
 /** A dome on four sides or eight that curls out a little over its neck, a horseshoe on each side, a vase: a shrine at a storey's corner. 1 wide, 1.45 high. */
-export const cornerShrine = (): Placed[] => {
+export const cornerShrine = ( { trim, roof, tip, ...arch }: Dyes = {} ): Placed[] => {
 
 	const plan: SteppedPlan = { half: [ 0.42, 0.42 ], steps: [ [ 0.6, 0.045 ] ] }, section = steppedSection( plan );
 	return [
-		upright( shut( [ [ 0, 0.43 ], [ 0.05, 0.43 ], [ 0.07, 0.39 ], [ 0.4, 0.39 ], [ 0.42, 0.43 ], [ 0.46, 0.5 ], [ 0.52, 0.52 ], [ 0.56, 0.46 ], [ 0.58, 0.36 ], [ 0.62, 0.36 ] ] ), [ 0, 0, 0 ], { straight: true, section } ), upright( shut( [ [ 0.6, 0.31 ], [ 0.76, 0.31 ] ] ), [ 0, 0, 0 ], { straight: true, section } ),
-		upright( [ [ 0.74, 0 ], [ 0.74, 0.44 ], [ 0.79, 0.45 ], [ 0.86, 0.4 ], [ 0.98, 0.35 ], [ 1.08, 0.24 ], [ 1.14, 0.1 ], [ 1.15, 0 ] ], [ 0, 0, 0 ], { section } ), vase( 0.34, 1.12 ),
-		...gablets( 0.4, 0.86, 0.17, 0.12 ),
+		upright( shut( [ [ 0, 0.43 ], [ 0.05, 0.43 ], [ 0.07, 0.39 ], [ 0.4, 0.39 ], [ 0.42, 0.43 ], [ 0.46, 0.5 ], [ 0.52, 0.52 ], [ 0.56, 0.46 ], [ 0.58, 0.36 ], [ 0.62, 0.36 ] ] ), [ 0, 0, 0 ], { straight: true, section } ), ...dyed( trim, upright( shut( [ [ 0.6, 0.31 ], [ 0.76, 0.31 ] ] ), [ 0, 0, 0 ], { straight: true, section } ) ),
+		...dyed( roof, upright( [ [ 0.74, 0 ], [ 0.74, 0.44 ], [ 0.79, 0.45 ], [ 0.86, 0.4 ], [ 0.98, 0.35 ], [ 1.08, 0.24 ], [ 1.14, 0.1 ], [ 1.15, 0 ] ], [ 0, 0, 0 ], { section } ) ), ...dyed( tip, vase( 0.34, 1.12 ) ),
+		...gablets( 0.4, 0.86, 0.17, 0.12, { tip, ...arch } ),
 	];
 
 };
 /** A horseshoe as a thing of its own, that stands up at a roof's side: `r`: its half breadth. */
-export const gablet = ( r: number, thick: number, at: Vec, turn?: Vec ): Placed => ( { form: { kind: 'joined', soft: 0.004, of: [ { form: { kind: 'sawn', thick, line: [ [ - 0.8 * r, - 0.7 * r ], [ 0.8 * r, - 0.7 * r ], [ r, 0 ], [ 0.72 * r, 0.7 * r ], [ 0.2 * r, 1 * r ], [ 0, 1.45 * r ], [ - 0.2 * r, 1 * r ], [ - 0.72 * r, 0.7 * r ], [ - r, 0 ] ] } }, { form: { kind: 'turned', line: [ [ 0, 0 ], [ 0, 0.58 * r ], [ 0.9 * thick, 0.52 * r ], [ 0.9 * thick, 0 ] ] }, at: [ 0, - 0.02 * r, 0.02 * thick ], turn: [ 0, - Math.PI / 2, 0 ], less: true }, ball( [ 0.62 * r, 0.7 * r, 1.3 * thick ], [ 0, - 0.1 * r, 0 ], 0.006 ) ] }, at, turn } );
+export const gablet = ( r: number, thick: number, at: Vec, turn?: Vec, { arch, deep, tip }: Dyes = {} ): Placed => ( { hue: arch, form: { kind: 'joined', soft: 0.004, of: [ { form: { kind: 'sawn', thick, line: [ [ - 0.8 * r, - 0.7 * r ], [ 0.8 * r, - 0.7 * r ], [ r, 0 ], [ 0.72 * r, 0.7 * r ], [ 0.2 * r, 1 * r ], [ 0, 1.45 * r ], [ - 0.2 * r, 1 * r ], [ - 0.72 * r, 0.7 * r ], [ - r, 0 ] ] } }, { form: { kind: 'turned', line: [ [ 0, 0 ], [ 0, 0.58 * r ], [ 0.9 * thick, 0.52 * r ], [ 0.9 * thick, 0 ] ] }, at: [ 0, - 0.02 * r, 0.02 * thick ], turn: [ 0, - Math.PI / 2, 0 ], less: true, hue: deep }, ...dyed( tip, ball( [ 0.62 * r, 0.7 * r, 1.3 * thick ], [ 0, - 0.1 * r, 0 ], 0.006 ) ) ] }, at, turn } );
 /** The same on all four sides of something, so far from its middle. */
-const gablets = ( out: number, y: number, r: number, thick: number ): Placed[] => [ 0, 1, 2, 3 ].map( ( k ) => gablet( r, thick, [ Math.round( Math.sin( k * Math.PI / 2 ) ) * out, y, Math.round( Math.cos( k * Math.PI / 2 ) ) * out ], [ 0, k * Math.PI / 2, 0 ] ) );
+const gablets = ( out: number, y: number, r: number, thick: number, dyes?: Dyes ): Placed[] => [ 0, 1, 2, 3 ].map( ( k ) => gablet( r, thick, [ Math.round( Math.sin( k * Math.PI / 2 ) ) * out, y, Math.round( Math.cos( k * Math.PI / 2 ) ) * out ], [ 0, k * Math.PI / 2, 0 ], dyes ) );
 /** A house with a round roof like an upturned boat, horseshoes at its two ends and one in its front, a row of vases on its ridge: the shrine at the middle of a storey's side. `long`: 2.2 for a height of 1.55. */
-export const longShrine = ( long = 2.2, vases = 3 ): Placed[] => {
+export const longShrine = ( long = 2.2, vases = 3, dyes: Dyes = {} ): Placed[] => {
 
-	const h = long / 2, bow: Point[] = [ [ - 0.42, 0.78 ], [ 0.42, 0.78 ], [ 0.46, 0.84 ], [ 0.4, 0.95 ], [ 0.36, 1.08 ], [ 0.24, 1.22 ], [ 0, 1.3 ], [ - 0.24, 1.22 ], [ - 0.36, 1.08 ], [ - 0.4, 0.95 ], [ - 0.46, 0.84 ] ];
+	const { trim, roof, tip } = dyes, h = long / 2, bow: Point[] = [ [ - 0.42, 0.78 ], [ 0.42, 0.78 ], [ 0.46, 0.84 ], [ 0.4, 0.95 ], [ 0.36, 1.08 ], [ 0.24, 1.22 ], [ 0, 1.3 ], [ - 0.24, 1.22 ], [ - 0.36, 1.08 ], [ - 0.4, 0.95 ], [ - 0.46, 0.84 ] ];
 	return [
-		box( [ long - 0.1, 0.07, 0.86 ], [ 0, 0.035, 0 ] ), box( [ long - 0.2, 0.42, 0.76 ], [ 0, 0.24, 0 ] ), { form: { kind: 'run', long: long + 0.04, line: [ [ - 0.4, 0.42 ], [ 0.4, 0.42 ], [ 0.5, 0.47 ], [ 0.52, 0.53 ], [ 0.42, 0.6 ], [ - 0.42, 0.6 ], [ - 0.52, 0.53 ], [ - 0.5, 0.47 ] ] } }, box( [ long - 0.32, 0.24, 0.62 ], [ 0, 0.7, 0 ] ), { form: { kind: 'run', long: long - 0.06, line: bow } },
-		...[ - 1, 1 ].flatMap( ( e ): Placed[] => [ gablet( 0.42, 0.1, [ e * ( h - 0.03 ), 1.02, 0 ], [ 0, e * Math.PI / 2, 0 ] ), ...[ 0.2, 0.72 ].map( ( t ) => box( [ 0.07, 0.36, 0.05 ], [ e * t * h, 0.25, 0.39 ] ) ) ] ), gablet( 0.27, 0.16, [ 0, 0.94, 0.42 ] ), ...Array.from( { length: vases }, ( _, k ): Placed => ( { ...vase( 0.3, 1.27 ), at: [ ( k - ( vases - 1 ) / 2 ) * 0.62 * long / vases, 0, 0 ] } ) ),
+		...dyed( trim, box( [ long - 0.1, 0.07, 0.86 ], [ 0, 0.035, 0 ] ) ), box( [ long - 0.2, 0.42, 0.76 ], [ 0, 0.24, 0 ] ), ...dyed( trim, { form: { kind: 'run', long: long + 0.04, line: [ [ - 0.4, 0.42 ], [ 0.4, 0.42 ], [ 0.5, 0.47 ], [ 0.52, 0.53 ], [ 0.42, 0.6 ], [ - 0.42, 0.6 ], [ - 0.52, 0.53 ], [ - 0.5, 0.47 ] ] } } ), box( [ long - 0.32, 0.24, 0.62 ], [ 0, 0.7, 0 ] ), ...dyed( roof, { form: { kind: 'run', long: long - 0.06, line: bow } } ),
+		...[ - 1, 1 ].flatMap( ( e ): Placed[] => [ gablet( 0.42, 0.1, [ e * ( h - 0.03 ), 1.02, 0 ], [ 0, e * Math.PI / 2, 0 ], dyes ), ...dyed( trim, ...[ 0.2, 0.72 ].map( ( t ) => box( [ 0.07, 0.36, 0.05 ], [ e * t * h, 0.25, 0.39 ] ) ) ) ] ), gablet( 0.27, 0.16, [ 0, 0.94, 0.42 ], undefined, dyes ), ...dyed( tip, ...Array.from( { length: vases }, ( _, k ): Placed => ( { ...vase( 0.3, 1.27 ), at: [ ( k - ( vases - 1 ) / 2 ) * 0.62 * long / vases, 0, 0 ] } ) ) ),
 	];
 
 };
 /** A niche between two of those: two posts and a large horseshoe over them. 0.8 wide, 1.2 high. */
-export const nicheShrine = (): Placed[] => [ box( [ 0.66, 0.5, 0.5 ], [ 0, 0.25, - 0.06 ] ), box( [ 0.3, 0.36, 0.12 ], [ 0, 0.22, 0.2 ] ), ...[ - 0.27, 0.27 ].map( ( x ) => upright( shut( [ [ 0, 0.05 ], [ 0.05, 0.05 ], [ 0.07, 0.036 ], [ 0.36, 0.036 ], [ 0.4, 0.06 ], [ 0.44, 0.06 ] ] ), [ x, 0, 0.22 ] ) ), { form: { kind: 'run', long: 0.78, line: [ [ - 0.3, 0.44 ], [ 0.24, 0.44 ], [ 0.33, 0.49 ], [ 0.34, 0.54 ], [ 0.24, 0.6 ], [ - 0.3, 0.6 ] ] } }, gablet( 0.36, 0.3, [ 0, 0.8, 0.02 ] ) ];
+export const nicheShrine = ( dyes: Dyes = {} ): Placed[] => [ box( [ 0.66, 0.5, 0.5 ], [ 0, 0.25, - 0.06 ] ), ...dyed( dyes.roof, box( [ 0.3, 0.36, 0.12 ], [ 0, 0.22, 0.2 ] ) ), ...dyed( dyes.trim, ...[ - 0.27, 0.27 ].map( ( x ) => upright( shut( [ [ 0, 0.05 ], [ 0.05, 0.05 ], [ 0.07, 0.036 ], [ 0.36, 0.036 ], [ 0.4, 0.06 ], [ 0.44, 0.06 ] ] ), [ x, 0, 0.22 ] ) ) ), ...dyed( dyes.trim, { form: { kind: 'run', long: 0.78, line: [ [ - 0.3, 0.44 ], [ 0.24, 0.44 ], [ 0.33, 0.49 ], [ 0.34, 0.54 ], [ 0.24, 0.6 ], [ - 0.3, 0.6 ] ] } } ), gablet( 0.36, 0.3, [ 0, 0.8, 0.02 ], undefined, dyes ) ];
 
 // ---- the towers of the east
 /** The edge of a gable of flames: two snakes that swing up to a leaf, tongues standing on their backs, their hoods at the foot. A field with a figure within. `wide` 1, 0.95 high, its foot at 0. */

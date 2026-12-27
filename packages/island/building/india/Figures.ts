@@ -20,11 +20,11 @@ const PEOPLE = {
 	folk: [ [ 'standing', { head: 'cap', skirt: 0.5, holds: [ null, 'pot' ] } ], [ 'greeting', { head: 'knot', skirt: 0.8, woman: true } ], [ 'guarding', { head: 'cap', skirt: 0.4, holds: [ 'staff', null ] } ], [ 'leaning', { head: 'knot', woman: true, skirt: 0.9, holds: [ 'flower', null ] } ], [ 'standing', { head: 'knot', skirt: 0.45, holds: [ 'staff', null ] } ], [ 'greeting', { head: 'crown', skirt: 0.6, holds: [ null, null ] } ] ],
 	sitting: [ [ 'seated', { head: 'knot' } ], [ 'calling', { head: 'knot' } ] ], playing: [ [ 'playing', { head: 'knot', woman: true, holds: [ null, null ] } ], [ 'playing', { head: 'crown' } ] ],
 } as const satisfies Readonly<Record<string, ReadonlyArray<readonly [ Way, Garb ]>>>;
-/** A handful of them, each also as its own mirror image. `on`: what stands behind them, if they stand on a slab. */
-export function crowd( who: keyof typeof PEOPLE, look: Look | readonly Look[], fine = 0.0105 ): Carved[] {
+/** A handful of them, each also as its own mirror image. `look`: what they are cut from, or painted ones' skin; `wear`: the colours of their clothes, one after another. */
+export function crowd( who: keyof typeof PEOPLE, look: Look | readonly Look[], fine = 0.0105, wear?: ReadonlyArray<Garb[ 'hues' ]> ): Carved[] {
 
-	const looks = Array.isArray( look ) ? look as readonly Look[] : [ look as Look ], all = PEOPLE[ who ].flatMap( ( [ way, dress ] ) => { const one = person( STANCES[ way ], dress ); return [ one, mirrored( one ) ]; } );
-	return Array.from( { length: Math.max( all.length, looks.length ) }, ( _, k ) => cut( looks[ k % looks.length ], all[ k * 3 % all.length === 0 && k % all.length ? k % all.length : k * 3 % all.length ], fine ) );
+	const looks = Array.isArray( look ) ? look as readonly Look[] : [ look as Look ], all = PEOPLE[ who ].flatMap( ( [ way, garb ] ) => [ false, true ].map( ( other ) => ( hues: Garb[ 'hues' ] ): Placed[] => { const one = person( STANCES[ way ], { ...garb, hues } ); return other ? mirrored( one ) : one; } ) );
+	return Array.from( { length: Math.max( all.length, looks.length ) }, ( _, k ) => cut( looks[ k % looks.length ], all[ k * 3 % all.length === 0 && k % all.length ? k % all.length : k * 3 % all.length ]( wear?.[ k % wear.length ] ), fine ) );
 
 }
 /** Two that stand close, one's arm about the other. */

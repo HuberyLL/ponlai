@@ -59,25 +59,25 @@ export const INDIA_WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof INDIA>>>
 	spiretemple: ( build, numbers, seed ) => whole( build, numbers, seed, 'manytowers', 8 ),
 	spiretempleruin: ( build, numbers, seed ) => whole( build, numbers, seed, 'manytowers', 8, { age: 0.6, decay: RUIN } ),
 	/** the bands of figures on the wall of its shrine, from close by */
-	figurebands: ( build, numbers, seed ) => whole( build, numbers, seed, 'manytowers', 2.4, { near: ( [ x, y, z ] ) => x > - 7 && x < 5 && y < 15 && z > 2 } ),
+	figurebands: ( build, numbers, seed ) => whole( build, numbers, seed, 'manytowers', 3.4, { near: ( [ x, y, z ] ) => x > - 8 && x < 3 && y > 2 && y < 14.6 && z > 3 } ),
 	figuregate: ( build, numbers, seed ) => whole( build, numbers, seed, 'gatetower', 7 ),
 	/** a corner of the painted storeys */
-	paintedcorner: ( build, numbers, seed ) => whole( build, numbers, seed, 'gatetower', 2.6, { near: ( [ x, y, z ] ) => x > 3 && y > 11 && y < 27 && z > - 3 } ),
+	paintedcorner: ( build, numbers, seed ) => whole( build, numbers, seed, 'gatetower', 1.3, { near: ( [ x, y, z ] ) => x > 3 && y > 11 && y < 27 && z > - 3 } ),
 	mounddome: ( build, numbers, seed ) => whole( build, numbers, seed, 'mound', 7 ),
 	domedtomb: ( build, numbers, seed ) => whole( build, numbers, seed, 'whitetomb', 9 ),
 	/** its great arch, the niches beside it, the stones let into the marble */
-	tombarch: ( build, numbers, seed ) => whole( build, numbers, seed, 'whitetomb', 5, { near: ( [ x, , z ] ) => Math.abs( x ) < 31 && z > 10 && z < 60 } ),
+	tombarch: ( build, numbers, seed ) => whole( build, numbers, seed, 'whitetomb', 5, { near: ( [ x, y, z ] ) => z > 10 && z < 60 && ( Math.abs( x ) < 31 || y < 7 ) } ),
 	/** the middle of the front of windows, its lower storeys */
 	windowbays: ( build, numbers, seed ) => whole( build, numbers, seed, 'windowfront', 1.6, { near: ( [ x, y ] ) => Math.abs( x ) < 9 && y < 13.5 } ),
-	stairwell: ( build, numbers, seed ) => whole( build, numbers, seed, 'stepwell', 7 ),
+	stairwell: ( build, numbers, seed ) => whole( build, numbers, seed, 'stepwell', 4 ),
 	pillarporch: ( build, numbers, seed ) => whole( build, numbers, seed, 'pillarhall', 5 ),
 	budtowers: ( build, numbers, seed ) => whole( build, numbers, seed, 'templemountain', 10 ),
 	/** a corner tower of the upper level with the gallery beside it */
-	gallerytower: ( build, numbers, seed ) => whole( build, numbers, seed, 'templemountain', 7, { near: ( [ x, , z ] ) => x > - 4 && z > 4 } ),
-	facedgate: ( build, numbers, seed ) => whole( build, numbers, seed, 'facegate', 8 ),
-	goldspire: ( build, numbers, seed ) => whole( build, numbers, seed, 'goldenbell', 5 ),
-	tieredhall: ( build, numbers, seed ) => whole( build, numbers, seed, 'layeredhall', 3.6 ),
+	gallerytower: ( build, numbers, seed ) => whole( build, numbers, seed, 'templemountain', 5, { near: ( [ x, , z ] ) => x > - 4 && z > 4 } ),
+	facedgate: ( build, numbers, seed ) => whole( build, numbers, seed, 'facegate', 5 ),
+	goldspire: ( build, numbers, seed ) => whole( build, numbers, seed, 'goldenbell', 3 ),
+	tieredhall: ( build, numbers, seed ) => whole( build, numbers, seed, 'layeredhall', 2 ),
 	cleftgate: ( build, numbers, seed ) => whole( build, numbers, seed, 'splitgate', 5 ),
-	hornhouse: ( build, numbers, seed ) => whole( build, numbers, seed, 'saddlehouse', 3.6 ),
+	hornhouse: ( build, numbers, seed ) => whole( build, numbers, seed, 'saddlehouse', 2 ),
 	islandtempleruin: ( build, numbers, seed ) => whole( build, numbers, seed, 'talltemple', 9, { age: 0.6, decay: RUIN } ),
 };

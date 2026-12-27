@@ -10,6 +10,7 @@
 // out is where the face lies.
 import { smax } from '../util/noise.ts';
 import type { Vec } from '../vegetation/grown/Axis.ts';
+import type { Rgb } from '../ground/Skin.ts';
 import { type Drawn, type Paint, type Point, type Stroke, draw, laid, outlineOf, readFrom } from './Drawing.ts';
 import { type Body, trusted } from './Net.ts';
 
@@ -68,6 +69,8 @@ export interface Placed {
 	less?: boolean;
 	soft?: number;
 	carved?: readonly Carving[];
+	/** all of it is painted in this colour, but for what is painted on it by itself */
+	hue?: Rgb;
 }
 
 export type Form = Turned | Sawn | Pierced | Run | Box | Ball | Limb | Joined;
@@ -461,7 +464,7 @@ export function lieOf( form: Form, carved: readonly Carving[] | undefined, edge:
 			} );
 
 		}
-		return { own, m, ox, oy, oz, low, high, less: p.less === true, soft: p.soft ?? form.soft ?? 0 };
+		return { own, m, ox, oy, oz, low, high, less: p.less === true, soft: p.soft ?? form.soft ?? 0, hue: p.hue };
 
 	} ), added = parts.filter( ( p ) => ! p.less );
 	type Part = typeof parts[ number ];
@@ -527,11 +530,12 @@ export function lieOf( form: Form, carved: readonly Carving[] | undefined, edge:
 			p.own.at( q[ 0 ], q[ 1 ], q[ 2 ], l, to );
 
 		},
-		paint: parts.some( ( p ) => p.own.paint ) ? ( x, y, z, look, to ) => {
+		paint: parts.some( ( p ) => p.own.paint || p.hue ) ? ( x, y, z, look, to ) => {
 
 			const p = nearest( x, y, z ), [ q, l ] = inward( p, x, y, z, look );
 			to[ 4 ] = 0;
 			p.own.paint?.( q[ 0 ], q[ 1 ], q[ 2 ], l, to );
+			if ( p.hue && to[ 4 ] < 0.5 ) to.set( [ ...p.hue, 0, 1 ] );
 
 		} : undefined,
 	} );

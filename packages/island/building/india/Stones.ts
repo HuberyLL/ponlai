@@ -23,7 +23,7 @@ const stoned = ( { cut, block }: Quarry, beds: readonly Colour[], coats: Readonl
 const RUN = [ [ 0.19, 0.14, 0.09 ], [ 0.12, 0.09, 0.065 ], 0.3, 0.55, 0.32, 3 ] as const, GREY_RUN = [ [ 0.13, 0.125, 0.11 ], [ 0.075, 0.073, 0.068 ], 0.42, 0.62, 0.34, 3 ] as const, PALE_SPOT = [ [ 0.52, 0.5, 0.42 ], [ 0.43, 0.42, 0.35 ], 0.2, 0.55, 0.07 ] as const, GREEN_SPOT = [ [ 0.2, 0.215, 0.12 ], [ 0.15, 0.17, 0.095 ], 0.22, 0.5, 0.16 ] as const;
 
 /** the buff and rose sandstone of the north */
-export const BUFFSTONE = stoned( SANDSTONE, [ [ 0.53, 0.37, 0.215 ], [ 0.47, 0.315, 0.18 ], [ 0.58, 0.42, 0.265 ], [ 0.49, 0.3, 0.185 ] ], [ RUN, [ [ 0.6, 0.47, 0.32 ], [ 0.52, 0.39, 0.25 ], 0.22, 0.4, 0.2 ] ] );
+export const BUFFSTONE = stoned( SANDSTONE, [ [ 0.5, 0.375, 0.245 ], [ 0.445, 0.325, 0.21 ], [ 0.54, 0.42, 0.29 ], [ 0.46, 0.31, 0.205 ] ], [ RUN, [ [ 0.6, 0.47, 0.32 ], [ 0.52, 0.39, 0.25 ], 0.22, 0.4, 0.2 ] ] );
 /** the granite of the south, brown where the rain runs */
 export const SOUTH_GRANITE = stoned( GRANITE, [ [ 0.46, 0.35, 0.25 ], [ 0.41, 0.305, 0.215 ], [ 0.5, 0.39, 0.285 ], [ 0.4, 0.28, 0.185 ] ], [ RUN, [ [ 0.33, 0.21, 0.125 ], [ 0.25, 0.16, 0.1 ], 0.3, 0.45, 0.6, 2 ] ] );
 /** the pale stone of the mound, and the red one of the west, white where it is painted */

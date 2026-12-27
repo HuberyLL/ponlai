@@ -142,7 +142,7 @@ export function layeredHall( { half: h, high, plinth: y0, sections, layers, pill
 		// what closes its gable
 		const top = roofs[ roofs.length - layers.length ], outermost = s === sections.length - 1, inset = outermost ? 0.5 : 0.25;
 		for ( const which of [ 0, 1 ] as const ) { bars.push( ...gableBoards( 'gable board', top, which, inset, 0.36, 0 ) ); if ( outermost ) for ( let i = 1; i < layers.length; i ++ ) bars.push( ...gableBoards( 'gable board', roofs[ roofs.length - layers.length + i ], which, 1.3 + 0.35 * i, 0.36, 0 ) ); }
-		for ( const e of [ 1, - 1 ] ) { const base = top.sides[ 0 ].at[ 1 ], w = layers[ 0 ][ 1 ] * h, z = e * ( upto - inset + 0.05 ); if ( outermost ) { corbels.push( put( 'gold gable', [ [ 0, base, z ] ], e > 0 ? 0 : 2, 0.99 * w ) ); bands.push( along( 'gold line', e > 0 ? [ [ - w, z ], [ w, z ] ] : [ [ w, z ], [ - w, z ] ], base - 0.42, 0.42 ) ); } }
+		for ( const e of [ 1, - 1 ] ) { const base = top.sides[ 0 ].at[ 1 ], w = layers[ 0 ][ 1 ] * h, z = e * ( upto - inset + 0.05 ); if ( outermost ) { corbels.push( put( 'gable field', [ [ 0, base, z ] ], e > 0 ? 0 : 2, 0.99 * w ), put( 'gold gable', [ [ 0, base, z ] ], e > 0 ? 0 : 2, 0.99 * w ) ); bands.push( along( 'gold line', e > 0 ? [ [ - w, z ], [ w, z ] ] : [ [ w, z ], [ - w, z ] ], base - 0.42, 0.42 ) ); } }
 
 	} );
 	const px = 0.86 * h, zs = spread( windows, - inside + 2 * inside / windows / 2, inside - 2 * inside / windows / 2 ), front = [ - 1, 1 ].flatMap( ( e ) => spread( pillars, - 0.84 * h, 0.84 * h ).map( ( x ) => [ x, y0, e * ( long - 1.1 ) ] as const ) ), sides = [ - 1, 1 ].flatMap( ( e ) => spread( windows + 1, - inside, inside ).map( ( z ) => [ e * 1.16 * h, y0, z ] as const ) );
