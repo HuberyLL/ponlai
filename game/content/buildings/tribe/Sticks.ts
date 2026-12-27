@@ -24,7 +24,6 @@ export function stuck( s: Structure, name: string, { stem, rod }: Wood, line: re
 
 	const r = thickness( radius ), a = line[ 0 ], b = line[ line.length - 1 ], d = less( b, a ), l = long( d );
 	if ( l < 0.04 ) return { line, r };
-	const flip = s.rng() < 0.5;
 	if ( line.length === 2 || bowOf( line ) < 0.012 * l ) {
 
 		const mean = ( stem.radius[ 0 ] + stem.radius[ 1 ] ) / 2, k = r / mean, length = tidy( Math.max( round, step( l, round ) ) ), seen = seenBy( s, stem ), most = Math.PI * r / 3.5;
@@ -46,7 +45,6 @@ export function stuck( s: Structure, name: string, { stem, rod }: Wood, line: re
 		growCane( mesh, { ...n, columns: r < 0.02 ? Math.min( n.columns, 7 ) : n.columns }, own.map( ( p, i ): Vec => [ p[ 0 ], p[ 1 ] + stray * noise3( i * 0.7, seed % 89, 1.3 ), p[ 2 ] + 2 * stray * noise3( i * 0.6, seed % 97, 7.7 ) ] ), r, seed );
 
 	}, { ...n, line: own } ), a, x, y, { older, step: at } );
-	void flip;
 	return { line, r };
 
 }

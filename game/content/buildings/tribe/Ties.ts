@@ -59,8 +59,9 @@ export function jointsIn( sticks: readonly Stick[], others: readonly Stick[] = [
 			// ( along one another: only where they share more than a hand's breadth )
 			const run = ( stick: Stick ): readonly [ number, number ] => { const d = [ stick.line[ 0 ], stick.line[ stick.line.length - 1 ] ].map( ( e ) => dot( less( e, p ), u ) ); return [ Math.min( ...d ), Math.max( ...d ) ]; }, [ e, f ] = [ run( P ), run( Q ) ], from0 = Math.max( e[ 0 ], f[ 0 ] ), to = Math.min( e[ 1 ], f[ 1 ] );
 			if ( to - from0 < 0.16 || far < 0.5 * ( P.r + Q.r ) ) continue;
-			const mid = ( from0 + to ) / 2, on = ( w: Vec, e: Vec, o: Vec ) => from( w, e, ( mid - dot( less( w, p ), u ) ) * Math.sign( dot( e, u ) ) * ( o ? 1 : 1 ) );
-			out.push( { one, two, at: first ? [ on( p, u, u ), on( q, v, u ) ] : [ on( q, v, u ), on( p, u, u ) ], ways, as: 'beside', gap } );
+			// ( tied in the middle of what they share, but no further off than they still lie on one another: two that spread part soon, and a bent one runs that way only near by )
+			const most = Math.min( P.line.length > 2 || Q.line.length > 2 ? 0.12 : Infinity, 0.012 / Math.max( 1e-6, Math.sqrt( Math.max( 0, 1 - c * c ) ) ) ), mid = Math.max( - most, Math.min( most, ( from0 + to ) / 2 ) ), on = ( w: Vec, e: Vec ) => from( w, e, ( mid - dot( less( w, p ), u ) ) * Math.sign( dot( e, u ) ) );
+			out.push( { one, two, at: first ? [ on( p, u ), on( q, v ) ] : [ on( q, v ), on( p, u ) ], ways, as: 'beside', gap } );
 			continue;
 
 		}
@@ -85,7 +86,7 @@ export function tied( s: Structure, joints: readonly Joint[], { ropes, variants 
 
 		const thin = Math.min( one.r, two.r ), rope = ropes.find( ( r ) => thin >= r.from )?.of;
 		if ( ! rope ) continue;
-		const tie: Lashing = { ...rope, rope: seenBy( s, rope.rope ) }, R = thickness( one.r ), r = thickness( two.r ), [ p, q ] = [ really( one, at[ 0 ] ), really( two, at[ 1 ] ) ], d = less( q, p ), far = long( d ), older = jog( s, 0.3 ), flat = ( v: Vec, on: Vec ): Vec => unit( from( v, on, - dot( v, on ) ) );
+		const tie: Lashing = { ...rope, rope: { ...seenBy( s, rope.rope ), fine: Math.min( seenBy( s, rope.rope ).fine, Math.max( rope.rope.fine, 1.6 * rope.rope.thick ) ) } }, R = thickness( one.r ), r = thickness( two.r ), [ p, q ] = [ really( one, at[ 0 ] ), really( two, at[ 1 ] ) ], d = less( q, p ), far = long( d ), older = jog( s, 0.3 ), flat = ( v: Vec, on: Vec ): Vec => unit( from( v, on, - dot( v, on ) ) );
 		if ( as === 'head' ) {
 
 			const down = flat( Math.sign( dot( w, d ) ) < 0 ? [ - w[ 0 ], - w[ 1 ], - w[ 2 ] ] : w, u ), up: Vec = [ - down[ 0 ], - down[ 1 ], - down[ 2 ] ];

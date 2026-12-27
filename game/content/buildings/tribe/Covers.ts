@@ -1,0 +1,197 @@
+// The roofs of the first builders: round rafters, straight or bent, thin rods tied across them, and on these grass,
+// seaweed or bark. A roof's rise may be any curve and its end may be round, so one way of laying them does for a
+// boat turned over, a hall under a bow and a house whose ends are half a circle.
+//
+// Everything lies on the rafters' bed as the plan has it: a rafter first, a rod on it, then what keeps the rain out.
+import { type Carved, type Roof, type Side, type Structure, type ThinSheet, type BuildingVec as Vec, acrossOf, growBundle, growSheet, levelsOn, onSide, outOf, reachAt, risesOf, rowOn, seenAt, tipOf } from '../../../../packages/render/building.ts';
+import { noise3 } from '../../../../packages/render/data.ts';
+import { Y, carved, from, jog, seenBy } from '../Laying.ts';
+import { type Straw, covered, strawTop } from '../europe/Coverings.ts';
+import { type Stick, type Wood, stuck, thickness } from './Sticks.ts';
+
+export interface Ribs { wood: Wood; r: number; apart: number; /** how far it goes on past where the roof ends, below and at the top */ past?: readonly [ low: number, top: number ] }
+/** Stones that hang from ropes over the eave and hold a roof down in the wind. */
+export interface Weights { of: Carved; apart: number; hangs: number; rope: Wood; r: number }
+export interface GrassRoof { as: 'grass'; rafter: Ribs; lath: Ribs; straw: Straw; /** how much older the wood under it is: a fire has burned below for years */ smoked?: number; /** poles laid on it along the slope, tied through to the rods: how far in they begin and end, shares of the slope */ press?: Ribs & { along?: readonly number[]; up?: boolean }; weights?: Weights }
+/** Sheets of bark like great shingles, the lowest first, and the poles outside that hold them. `sheet`: how broad along the roof and how long up it. */
+export interface BarkRoof { as: 'bark'; rafter: Ribs; lath: Ribs; look: ThinSheet; sheet: readonly [ number, number ]; shows: number; lap: number; thick: number; press: Ribs & { every: number }; smoked?: number }
+export type TribeRoof = GrassRoof | BarkRoof;
+
+const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], long = ( v: Readonly<Vec> ) => Math.hypot( v[ 0 ], v[ 1 ], v[ 2 ] ), unit = ( v: Readonly<Vec> ): Vec => { const l = long( v ) || 1; return [ v[ 0 ] / l, v[ 1 ] / l, v[ 2 ] / l ]; }, mixed = ( a: Readonly<Vec>, b: Readonly<Vec>, t: number ): Vec => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t, a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t ];
+const runOf = ( line: readonly Vec[] ) => line.slice( 1 ).reduce( ( l, p, i ) => l + long( less( p, line[ i ] ) ), 0 );
+/** A piece of a line, from so far along it to so far. */
+export function partOf( line: readonly Vec[], a: number, b: number ): Vec[] {
+
+	const out: Vec[] = [];
+	for ( let i = 1, at = 0; i < line.length; i ++ ) {
+
+		const l = long( less( line[ i ], line[ i - 1 ] ) ), s = Math.max( a, at ), e = Math.min( b, at + l );
+		if ( e > s + 1e-6 ) { if ( ! out.length ) out.push( mixed( line[ i - 1 ], line[ i ], ( s - at ) / l ) ); out.push( mixed( line[ i - 1 ], line[ i ], ( e - at ) / l ) ); }
+		at += l;
+
+	}
+	return out;
+
+}
+/** Rods along a line longer than any of them grows: each goes on past the next, by turns over it and under it. */
+export function jointed( s: Structure, name: string, wood: Wood, line: readonly Vec[], r: number, { most = 3.6, older }: { most?: number; older?: number } = {} ): Stick[] {
+
+	const all = runOf( line ), n = Math.max( 1, Math.ceil( all / most - 0.15 ) ), lap = n > 1 ? 0.3 : 0, out: Stick[] = [];
+	for ( let k = 0; k < n; k ++ ) out.push( stuck( s, name, wood, partOf( line, Math.max( 0, k * all / n - lap / 2 + jog( s, 0.4 * lap ) ), Math.min( all, ( k + 1 ) * all / n + lap / 2 ) ).map( ( p ): Vec => [ p[ 0 ], p[ 1 ] + ( k % 2 ? 0.6 * r : - 0.3 * r ) * ( n > 1 ? 1 : 0 ), p[ 2 ] ] ), r, { older, round: 0.2, straight: 0.6 } ) );
+	return out;
+
+}
+
+/** The lines up a side at a place along it, no further in than said: more than one where another roof lies over its middle. ( An end may lie past the middle: a slope that runs to a point. ) */
+function rowsOf( side: Side, a: number, off: number, to = side.top ): Vec[][] {
+
+	const tip = tipOf( side ), last = Math.min( to, side.top ), n = Math.max( 2, Math.ceil( ( last - tip ) / 0.12 ) ), out: Vec[][] = [ [] ], isOn = ( d: number ) => a >= - reachAt( side, 0, d ) - 1e-4 && a <= reachAt( side, 1, d ) + 1e-4 && ( ! side.meets || seenAt( side, a, d ) ), edge = ( on: number, no: number ) => { for ( let i = 0; i < 10; i ++ ) { const m = ( on + no ) / 2; if ( isOn( m ) ) on = m; else no = m; } return onSide( side, a, on, off ); };
+	for ( let i = 0, was = false; i <= n; i ++ ) {
+
+		const d = tip + ( last - tip ) * i / n, before = tip + ( last - tip ) * ( i - 1 ) / n, is = isOn( d );
+		if ( is && ! was && i ) out[ out.length - 1 ].push( edge( d, before ) );
+		if ( ! is && was ) { out[ out.length - 1 ].push( edge( before, d ) ); out.push( [] ); }
+		if ( is ) out[ out.length - 1 ].push( onSide( side, a, d, off ) );
+		was = is;
+
+	}
+	return out.filter( ( l ) => l.length > 1 && runOf( l ) > 0.3 );
+
+}
+/** The rafters and the rods of a roof. */
+function ribbed( s: Structure, { sides }: Roof, { rafter, lath, smoked = 0 }: Pick<GrassRoof, 'rafter' | 'lath' | 'smoked'> ): Stick[] {
+
+	const sticks: Stick[] = [], R = thickness( rafter.r ), r = thickness( lath.r );
+	for ( const side of sides ) {
+
+		// ( an end that leans out reaches further at the ridge than at the eave: a rafter runs up along it )
+		const tip = tipOf( side ), reach = ( which: 0 | 1 ) => Math.max( reachAt( side, which, tip ), reachAt( side, which, side.top - 1e-3 ) ), lo = - reach( 0 ), hi = reach( 1 ), n = Math.max( 1, Math.round( ( hi - lo ) / rafter.apart ) ), each = ( hi - lo ) / n, [ low = 0, top = 0 ] = rafter.past ?? [];
+		const ribbedAlong = ( line: Vec[] ) => {
+
+			if ( line.length < 2 || runOf( line ) < 0.35 ) return;
+			const [ p, q ] = [ line[ 0 ], line[ line.length - 1 ] ];
+			sticks.push( stuck( s, 'rafter', rafter.wood, [ from( p, unit( less( p, line[ 1 ] ) ), low ), ...line.slice( 1, - 1 ), from( q, unit( less( q, line[ line.length - 2 ] ) ), side.round ? 0 : top ) ], R * ( 1 + jog( s, 0.1 ) ), { older: smoked + jog( s, 0.12 ), round: 0.2, held: 0.5, straight: 0.7 } ) );
+
+		};
+		for ( const which of [ 0, 1 ] as const ) { const end = side.ends[ which ]; if ( 'hip' in end && end.hip < 0 ) ribbedAlong( Array.from( { length: 25 }, ( _, i ) => { const d = tip + ( side.top - tip ) * i / 24; return onSide( side, ( which ? 1 : - 1 ) * ( reachAt( side, which, d ) - 1.2 * R ), d, R ); } ) ); }
+		for ( let k = 0; k <= n; k ++ ) {
+
+			// ( where rafters run together at the top of a round end, only every other one goes on )
+			const a = lo + k * each + ( k && k < n ? jog( s, 0.12 * each ) : ( k ? - 1 : 1 ) * R ), room = side.round ? side.round - ( k % 2 ? 0.5 : 0.16 ) * side.round : side.top;
+			if ( side.round && k === n ) continue;
+			for ( const run of rowsOf( side, a, R, room ) ) ribbedAlong( run );
+
+		}
+		// ( the first rod lies a hand over the eave )
+		const levels: Vec[][][] = [], deep = side.top - tip, m = 60, run = [ 0 ], at = ( d: number ) => onSide( side, 0, d, 0 );
+		for ( let i = 1; i <= m; i ++ ) run.push( run[ i - 1 ] + long( less( at( tip + deep * i / m ), at( tip + deep * ( i - 1 ) / m ) ) ) );
+		const inAt = ( v: number ) => { let i = 1; while ( i < m && run[ i ] < v ) i ++; return tip + deep * ( i - 1 + ( v - run[ i - 1 ] ) / Math.max( 1e-9, run[ i ] - run[ i - 1 ] ) ) / m; }, rows = Math.max( 1, Math.round( ( run[ m ] - 0.14 ) / lath.apart ) );
+		for ( let j = 0; j <= rows; j ++ ) { const d = inAt( Math.min( run[ m ] - 0.02, 0.07 + j * ( run[ m ] - 0.14 ) / rows ) ); if ( ! side.round || side.round - d > 0.25 ) levels.push( levelsOn( side, d, 2 * R + r, 0.2 ) ); }
+		for ( const level of levels ) for ( const line of level ) if ( line.length > 1 ) sticks.push( ...jointed( s, 'lath', lath.wood, line, r, { older: smoked + jog( s, 0.12 ) } ) );
+
+	}
+	return sticks;
+
+}
+
+/** How high over the plan's bed what covers a roof begins: a rafter, and a rod on it. */
+export const bedOf = ( { rafter, lath }: Pick<GrassRoof, 'rafter' | 'lath'> ): number => 2 * thickness( rafter.r ) + 2 * thickness( lath.r );
+/** Poles laid on what covers a roof: along it at some shares of its slope, or up it. */
+function pressed( s: Structure, { sides }: Roof, { wood, r, apart, along = [], up }: NonNullable<GrassRoof[ 'press' ]>, over: ( side: Side ) => ( a: number, d: number ) => number ): void {
+
+	for ( const side of sides ) {
+
+		const top = over( side ), tip = tipOf( side ), off = ( a: number ) => ( d: number ) => top( a, d ) + r;
+		for ( const t of along ) { const d = tip + ( side.top - tip ) * t; for ( const [ a0, a1 ] of acrossOf( side, d ) ) { const n = Math.max( 2, Math.ceil( ( a1 - a0 ) / 0.25 ) ); jointed( s, 'pole', wood, Array.from( { length: n + 1 }, ( _, k ) => { const a = a0 + ( a1 - a0 ) * k / n; return onSide( side, a, d, off( a ) ); } ), r ); } }
+		if ( up ) { const w = reachAt( side, 1, tip ), n = Math.max( 1, Math.round( 2 * w / apart ) ); for ( let k = 0; k <= n; k ++ ) { const a = - w + 0.12 + ( 2 * w - 0.24 ) * k / n + jog( s, 0.08 * apart ), line = rowOn( side, a, off( a ), tip + 0.1, 0.2 ); if ( line.length > 1 && runOf( line ) > 0.5 ) stuck( s, 'pole', wood, line, r, { round: 0.2 } ); } }
+
+	}
+
+}
+
+function weighed( s: Structure, side: Side, { of, apart, hangs, rope, r }: Weights, top: ( a: number, d: number ) => number ): void {
+
+	const tip = tipOf( side ), w = reachAt( side, 1, tip ) - 0.3, n = Math.max( 1, Math.round( 2 * w / apart ) ), out = outOf( side );
+	if ( side.round ) return;
+	for ( let k = 0; k <= n; k ++ ) {
+
+		const a = - w + 2 * w * k / n + jog( s, 0.16 * apart ), edge = from( onSide( side, a, tip, 0.35 * top( a, tip ) ), out, 0.07 ), low = hangs * ( 1 + jog( s, 0.3 ) );
+		stuck( s, 'cord', rope, [ onSide( side, a, tip + 0.6, top( a, tip + 0.6 ) + r ), onSide( side, a, tip + 0.25, top( a, tip + 0.25 ) + r ), from( edge, Y, 0.06 ), from( edge, Y, - low ) ], r );
+		s.place( carved( s, 'weight', of, 4 ), from( edge, Y, - low - 0.07 ), unit( [ jog( s, 1 ), jog( s, 0.3 ), jog( s, 1 ) ] ), Y, { size: 0.85 + 0.35 * s.rng(), older: jog( s, 0.2 ) } );
+
+	}
+
+}
+
+/** Bark on a surface told by its places: `laid( a, b, off )`, a along it, b up it, from `a0` to `a1` and so far up. A sheet lies with its foot on the head of the one below. */
+export function barked( s: Structure, name: string, { look, sheet: [ wide, tall ], shows, lap, thick }: Pick<BarkRoof, 'look' | 'sheet' | 'shows' | 'lap' | 'thick'>, [ a0, a1, up ]: readonly [ number, number, number ], laid: ( a: number, b: number, off: number ) => Vec, open: ( a: number, b: number ) => boolean = () => false ): void {
+
+	const kept = seenBy( s, look ), rows = Math.max( 1, Math.round( ( up - 0.2 ) / shows ) ), each = Math.max( 0.3, ( up - 0.2 ) / rows ), n = Math.max( 1, Math.round( ( a1 - a0 ) / ( wide - lap ) ) ), step = ( a1 - a0 ) / n;
+	for ( let j = 0; j < rows; j ++ ) for ( let i = 0; i < n; i ++ ) {
+
+		const l = step + lap * ( 0.7 + 0.6 * s.rng() ), a = a0 + ( i + 0.5 ) * step + ( j % 2 ? 0.3 : - 0.1 ) * step * ( n > 1 ? ( i && i < n - 1 ? 1 : 0.15 ) : 0 ) + jog( s, 0.03 ), b0 = j * each + jog( s, 0.05 ), h = Math.min( tall * ( 0.94 + 0.12 * s.rng() ), up - b0 + 0.05 ), cut = 0.02 + jog( s, 0.015 ), which = ( i + j ) % 2;
+		if ( open( a, b0 + 0.5 * h ) ) continue;
+		const own = s.rng() * 200, curl = 0.03 + 0.03 * s.rng(), slip = jog( s, 0.025 );
+		s.place( s.kind( name, [ Math.round( own * 1e6 ), Math.round( 1000 * l ), Math.round( 1000 * h ) ], 1, ( mesh, seed ) => growSheet( mesh, { ...kept, fine: Math.min( kept.fine, l / 8 ), along: Math.min( kept.along ?? kept.fine, h / 8 ), unshut: true }, [ h, l ], ( u, v ) => {
+
+			// ( an uneven edge, the lower corners curling away )
+			const t = u / h + 0.5, e = v / l, edge = cut * noise3( e * 5, own, 1.1 ) + cut * noise3( t * 6, own, 7.3 ) * 2 * e, off = thick * ( 1.2 + 2.2 * ( 1 - t ) + 1.1 * which ) + curl * Math.max( 0, 1 - t * 3.2 ) ** 2 * ( 0.35 + 2.6 * Math.abs( e ) ) + 0.012 * noise3( e * 2.6, t * 1.4, own );
+			return laid( Math.max( a0 - 0.12, Math.min( a1 + 0.12, a + v + edge + slip * t ) ), Math.max( - 0.12, Math.min( up + 0.04, b0 + t * h + ( 1 - t ) * edge ) ), off );
+
+		}, seed ), { ...look, unshut: true } ), [ 0, 0, 0 ], [ 1, 0, 0 ], Y, { older: jog( s, 0.25 ) } );
+
+	}
+
+}
+
+/** Bunches laid along a hip, one over the head of the next, where two sides of straw meet and neither closes the other. */
+function hipped( s: Structure, side: Side, straw: Straw, bed: number ): void {
+
+	const end = side.ends[ 1 ], { ridge: { tuft } } = straw;
+	if ( side.round || ! ( 'hip' in end ) || end.hip <= 0 ) return;
+	for ( const line of risesOf( side, 1, 'hip', bed + 0.72 * straw.of.thick ) ) {
+
+		// ( the lowest hang no further than the eave does )
+		const all = runOf( line ), first = 0.8 * tuft.length[ 1 ], n = Math.max( 1, Math.round( ( all - first ) / 0.24 ) );
+		if ( all < first + 0.3 ) continue;
+		for ( let k = 0; k <= n; k ++ ) {
+
+			const c = Math.min( all - 0.05, first + k * ( all - first ) / n ), [ a, b ] = partOf( line, c - 0.05, c + 0.05 ), up = unit( less( b, a ) ), flat: Vec = unit( [ - up[ 2 ], 0, up[ 0 ] ] ), out: Vec = [ - up[ 1 ] * up[ 0 ], up[ 0 ] ** 2 + up[ 2 ] ** 2, - up[ 1 ] * up[ 2 ] ];
+			for ( const e of [ - 1, 1 ] ) s.place( s.kind( 'hip bunch', [], 5, ( mesh, seed ) => growBundle( mesh, { ...tuft, held: [ 0.12, 0.06 ], foot: [ 0.2, 0.09 ], tips: [ 0.16, 0.07 ] }, seed ), tuft ), from( from( mixed( a, b, 0.5 ), flat, e * 0.09 ), out, 0.02 + jog( s, 0.02 ) ), from( from( [ 0, 0, 0 ], up, - 1 ), flat, e * ( 0.3 + jog( s, 0.12 ) ), out, 0.12 ), out, { older: jog( s, 0.2 ), step: k } );
+
+		}
+
+	}
+
+}
+
+/** Lays a roof; gives its wood, for whoever ties it. */
+export function roofed( s: Structure, roof: Roof, kit: TribeRoof ): Stick[] {
+
+	const sticks = ribbed( s, roof, kit ), bed = bedOf( kit );
+	if ( kit.as === 'grass' ) {
+
+		covered( s, { ...roof, rafter: bed }, { cover: kit.straw } );
+		for ( const side of roof.sides ) hipped( s, side, kit.straw, bed );
+		if ( kit.press ) pressed( s, roof, kit.press, ( side ) => strawTop( side, kit.straw, bed ) );
+		if ( kit.weights ) for ( const side of roof.sides ) weighed( s, side, kit.weights, strawTop( side, kit.straw, bed ) );
+		return sticks;
+
+	}
+	const { press, sheet, thick } = kit, on = bed + 4.2 * thick;
+	roof.sides.forEach( ( side, which ) => {
+
+		// ( measured up the slope, so that a sheet is as long wherever it lies )
+		const tip = tipOf( side ), deep = side.top - tip, m = 80, run = [ 0 ];
+		for ( let i = 1; i <= m; i ++ ) run.push( run[ i - 1 ] + long( less( onSide( side, 0, tip + deep * i / m, 0 ), onSide( side, 0, tip + deep * ( i - 1 ) / m, 0 ) ) ) );
+		const up = run[ m ], inAt = ( v: number ) => { let i = 1; while ( i < m && run[ i ] < v ) i ++; return tip + deep * ( i - 1 + ( v - run[ i - 1 ] ) / Math.max( 1e-9, run[ i ] - run[ i - 1 ] ) ) / m; };
+		barked( s, 'bark', { ...kit, sheet }, [ - reachAt( side, 0, tip ), reachAt( side, 1, tip ), up + ( which % 2 ? 0 : 0.18 ) ], ( a, b, off ) => b <= up ? onSide( side, a, inAt( b ), bed + off ) : from( from( onSide( side, a, side.top, bed + off ), outOf( side ), - ( b - up ) ), Y, - 0.4 * ( b - up ) ) );
+		// ( poles outside, over the rafters, and others across them )
+		const w = reachAt( side, 1, tip ) - 0.1, n = Math.max( 1, Math.round( 2 * w / press.apart ) ), rows = Math.max( 1, Math.round( up / press.every ) );
+		for ( let k = 0; k <= n; k ++ ) { const a = - w + 2 * w * k / n + jog( s, 0.05 ), line = rowOn( side, a, on + 3 * press.r, tip, 0.12 ); sticks.push( stuck( s, 'pole', press.wood, [ from( line[ 0 ], unit( less( line[ 0 ], line[ 1 ] ) ), 0.15 ), ...line.slice( 1, - 1 ), from( line[ line.length - 1 ], unit( less( line[ line.length - 1 ], line[ line.length - 2 ] ) ), 0.1 ) ], press.r, { round: 0.2 } ) ); }
+		for ( let j = 0; j < rows; j ++ ) for ( const line of levelsOn( side, inAt( ( j + 0.45 ) * up / rows ), on + press.r, 0.25 ) ) sticks.push( ...jointed( s, 'pole', press.wood, line, press.r ) );
+
+	} );
+	return sticks;
+
+}

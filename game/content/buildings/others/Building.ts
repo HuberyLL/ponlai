@@ -114,7 +114,7 @@ function slanted( s: Structure, name: string, { block: one, rows, lean }: Slante
 }
 
 /** Ropes over a roof, up its slopes and along them. */
-function roofNetted( s: Structure, name: string, { look, thick, apart, off, top = off, aslant, upon }: Net, { sides, rafter }: Roof ): void {
+export function roofNetted( s: Structure, name: string, { look, thick, apart, off, top = off, aslant, upon }: Net, { sides, rafter }: Roof ): void {
 
 	sides.forEach( ( side, i ) => {
 
