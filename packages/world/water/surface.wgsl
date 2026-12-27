@@ -169,7 +169,7 @@ fn shoreAt( at: vec2f, deep: f32, steep: f32, c: Comes, dx: vec2f, dy: vec2f ) -
 	let uv = at / ( 2 * frame.world.x ) + 0.5;
 	let q = e / ( 2 * frame.world.x );
 	let slope = length( vec2f( textureSampleLevel( grounds, evenly, uv + q, 0 ).x - textureSampleLevel( grounds, evenly, uv - q, 0 ).x, textureSampleLevel( grounds, evenly, uv + q.yx, 0 ).x - textureSampleLevel( grounds, evenly, uv - q.yx, 0 ).x ) ) / ( 2 * e.x );
-	let rock = smoothstep( 0.32, 0.5, slope );
+	let rock = smoothstep( 0.3, 0.45, slope );
 	let off = max( deep, 0.0 ) / max( slope, 0.05 );                       // metres to the shore, about
 	let tongue = uneven( at / 21, 77 );
 	let patch_ = uneven( at / 5.5, 78 ) * 0.6 + uneven( at / 2.1, 79 ) * 0.4;
@@ -196,12 +196,14 @@ fn shoreAt( at: vec2f, deep: f32, steep: f32, c: Comes, dx: vec2f, dy: vec2f ) -
 		let milk = 0.24 * broke * exp( -old / 1.5 ) * smoothstep( 0.0, 0.2, old );
 		clear *= ( 1 - min( front, 0.97 ) ) * ( 1 - net ) * ( 1 - milk );
 		// ---- against rock: thrown back white from the shore, and draining for a while
-		if ( rock > 0 && off < 14 ) {
+		if ( off < 24 ) {
 
-			let hit = old - off * ( c.slow + 0.45 );
-			let reach = ( 1.5 + 8 * w.size ) * mix( 0.4, 1.4, uneven( at / 7, now + k + 90 ) );
-			let much = rock * smoothstep( reach, 0.25 * reach, off ) * smoothstep( 0.0, 0.3, hit ) * clamp( w.size * 2.2, 0.0, 1.0 ) * mix( 0.9 * exp( -max( hit, 0.0 ) / 1.4 ) + 0.5 * exp( -max( hit, 0.0 ) / 6 ), 0.35, far );
-			clear *= 1 - laced( at + c.way * 0.3 * old, c.way, max( hit, 0.0 ) * 0.8, much, 0.7, now + k + 300, dx, dy );
+			let hit = old - off * ( c.slow + 0.4 );
+			let reach = ( 3 + 12 * w.size ) * mix( 0.4, 1.5, uneven( at / 7, now + k + 90 ) );
+			let thrown = rock * smoothstep( reach, 0.3 * reach, off ) * mix( 0.95 * exp( -max( hit, 0.0 ) / 2 ) + 0.75 * exp( -max( hit, 0.0 ) / 8 ), 0.45, far );
+			// ( from sand too the water that runs back takes the foam of the shore out with it, here farther and there less )
+			let taken = ( 1 - rock ) * smoothstep( 6 + 20 * tongue, 3.0, off ) * patch_ * mix( 0.62 * exp( -max( hit - 1.5, 0.0 ) / 7 ), 0.22, far );
+			clear *= 1 - laced( at + c.way * 0.3 * old, c.way, max( hit, 0.0 ) * 0.8, ( thrown + taken ) * smoothstep( 0.0, 0.4, hit ) * clamp( w.size * 3, 0.0, 1.0 ), 0.75, now + k + 300, dx, dy );
 
 		}
 
@@ -255,7 +257,7 @@ fn riverFace( at: vec2f, r: River, deep: f32, dx: vec2f, dy: vec2f ) -> RiverFac
 			o.rough += max( 0.0, g.z - dot( g.xy, g.xy ) ) * w * calm * calm * 0.6;
 
 		}
-		let l = laceAt( vec2f( u.y, u.x / 1.7 ) * 2.2, vec2f( ex.y, ex.x / 1.7 ) * 2.2, vec2f( ey.y, ey.x / 1.7 ) * 2.2, mix( 6.0, 1.5, wild ), white );
+		let l = laceAt( vec2f( u.y, u.x / 1.4 ) * 3.4, vec2f( ex.y, ex.x / 1.4 ) * 3.4, vec2f( ey.y, ey.x / 1.4 ) * 3.4, mix( 6.0, 1.5, wild ), white );
 		o.foam += w * l.x * mix( 0.5, 1.0, l.y );
 
 	}
@@ -323,6 +325,8 @@ struct Told {
 	} else {
 
 		let r = riverAt( i.rest, frame.world.x );
+		// ( the band is wider than its water, for the bank to cut it off; where there is none, over a cliff, it ends itself )
+		if ( r.past > 0.2 && r.level - ground > 0.7 ) { discard; }
 		let f = riverFace( i.rest, r, r.level - ground, dx, dy );
 		s = f.leans;
 		rough = f.rough;
