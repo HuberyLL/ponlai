@@ -3,7 +3,8 @@ import type { Bindings, GpuBuffer, Kit } from '../detail/Gpu.ts';
 import { Dapples } from './Dapples.ts';
 import { discDirections, type Vec } from './Directions.ts';
 import { Maps, type Casters, type Level } from './Maps.ts';
-import code from './sun.wgsl?raw';
+import landed from './landed.wgsl?raw';
+import sun from './sun.wgsl?raw';
 import unveiled from './unveiled.wgsl?raw';
 
 /** A light far off: toward its middle, how bright a white card is that faces it, and half the angle its disc is wide, radians (the sun's by default). */
@@ -30,6 +31,8 @@ export interface SunlightOptions {
 	crowns: number;
 }
 
+const code = `${ landed }\n${ sun }`;
+
 export class Sunlight implements Beams {
 
 	readonly code: string;
@@ -51,7 +54,7 @@ export class Sunlight implements Beams {
 		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, levels: high, beyond, over, which: [ 'high', 'firm', 'ground' ] } );
 		this.dapples = new Dapples( kit, this.high, ground, { size: fallen, step: 3, blend, crowns } );
 		this.sunny = kit.uniform( 'sunny', new Uint32Array( 8 ) );
-		this.fixed = { taps: kit.sampler( 'taps', false ), soft: kit.sampler( 'soft', true ), sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers, ...veil?.bindings };
+		this.fixed = { taps: kit.sampler( 'taps', false ), soft: kit.sampler( 'soft', true ), sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers, lands: this.dapples.lands, ...veil?.bindings };
 
 	}
 

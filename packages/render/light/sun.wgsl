@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, still.wgsl, unveiled.wgsl
+// needs: common.wgsl, landed.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, still.wgsl, unveiled.wgsl
 // The sun, or a moon as small: how much of it a place sees. Declares its bindings itself, in a group of
 // their own.
 //
@@ -16,6 +16,7 @@ struct Sun { directions: u32, lowLevels: u32, highLevels: u32, beyond: u32, towa
 @group( 2 ) @binding( 6 ) var<storage, read> highSuns: array<Map>;
 @group( 2 ) @binding( 7 ) var<storage, read> falls: array<Fall>;
 @group( 2 ) @binding( 8 ) var dapples: texture_2d_array<f32>;
+@group( 2 ) @binding( 16 ) var<storage, read> lands: array<f32>;
 
 /** A place asks one in so many of the directions over the disc, from this one on: all of them, unless it says otherwise. */
 var<private> asksEach = 1u;
@@ -47,10 +48,13 @@ fn sunBeyond( p: vec3f, g: vec4f ) -> f32 {
 }
 
 /** How high the lowest of a level's sheets is over a beam. */
-fn lowestSheet( fall: Fall, level: u32, spot: vec2f ) -> f32 {
+fn lowestSheet( fall: Fall, level: u32, spot: vec2f ) -> f32 { return fall.across.w + landed( spot, level ) + LOWEST * fall.toward.y; }
 
-	let size = f32( textureDimensions( dapples ).x );
-	return fall.across.w + textureSampleLevel( dapples, soft, landsAt( spot, level, size ), ( sunny.highLevels + 1 ) * 2, 0 ).r + LOWEST * fall.toward.y;
+/** How much of the disc is seen from a spot on one of a level's sheets, past the crowns over it (kept as its root: linger.wgsl). */
+fn fallenAt( fall: Fall, sheet: u32, spot: vec2f ) -> f32 {
+
+	let root = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, u32( fall.light.w ) + sheet / 4, 0 )[ sheet % 4 ];
+	return root * root;
 
 }
 
@@ -175,12 +179,7 @@ fn sunSeen( p: vec3f, g: vec4f, by: vec3f ) -> f32 {
 	var fallen = vec2f( 1 );
 	for ( var j = 0u; j < 2; j ++ ) {
 
-		if ( known[ j ] ) {
-
-			let which = u32( first ) + j;
-			fallen[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, u32( fall.light.w ) + which / 4, 0 )[ which % 4 ];
-
-		}
+		if ( known[ j ] ) { fallen[ j ] = fallenAt( fall, u32( first ) + j, spot ); }
 
 	}
 	// (in the crowns' full shade there is nothing left to ask)
@@ -239,7 +238,7 @@ fn sunInAir( p: vec3f ) -> f32 {
 		for ( var j = 0u; j < 2; j ++ ) {
 
 			let which = max( floor( steps ), 0 ) + f32( j );
-			if ( which < fall.middle.w ) { over[ j ] = textureSampleLevel( dapples, soft, vec2f( spot.x, - spot.y ) * 0.5 + 0.5, u32( fall.light.w ) + u32( which ) / 4, 0 )[ u32( which ) % 4 ]; continue; }
+			if ( which < fall.middle.w ) { over[ j ] = fallenAt( fall, u32( which ), spot ); continue; }
 			// (over the highest sheet: a few of the maps' own directions)
 			over[ j ] = 0;
 			for ( var i = 0u; i < 4; i ++ ) {

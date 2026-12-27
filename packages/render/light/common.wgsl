@@ -98,14 +98,8 @@ struct Fall {
 
 /** So far up its beam from where that lands the first sheet is, metres. */
 const LOWEST = 2.0;
-/** The pictures' last layer tells of all levels where their beams land, one square beside the other, so many texels each way. */
+/** Where the beams of each level land is told for so many spots each way (landed.wgsl). */
 const LANDFALL = 256u;
-fn landsAt( spot: vec2f, level: u32, size: f32 ) -> vec2f {
-
-	let q = clamp( ( vec2f( spot.x, - spot.y ) * 0.5 + 0.5 ) * f32( LANDFALL ), vec2f( 0.5 ), vec2f( f32( LANDFALL ) - 0.5 ) );
-	return ( q + vec2f( f32( level * LANDFALL ), 0 ) ) / size;
-
-}
 
 /** What a thing is made of: the colour it turns back on either side, the one it lets through; how rough
  * its face and its back are; how much of it is glossy, how strongly, and what part of the light from
