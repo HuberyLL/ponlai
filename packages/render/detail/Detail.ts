@@ -3,18 +3,24 @@
 // Nothing is remembered from one frame to the next: the same things and the same view give the same picture.
 import type { Packed } from './Pack.ts';
 import { NODE, PLACE } from './Pack.ts';
-import { BUFFER, TEXTURE, type Bindings, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
+import { BUFFER, TEXTURE, type Bindings, type ComputePass, type ComputeStep, type Encoder, type GpuBuffer, type GpuTexture, type GpuView, type Kit, type RenderPass, type RenderStep } from './Gpu.ts';
 import asked from './asked.wgsl?raw';
+import corners from './corners.wgsl?raw';
+import deeps from './deepest.wgsl?raw';
 import draw from './draw.wgsl?raw';
 import farthest from './farthest.wgsl?raw';
 import format from './format.wgsl?raw';
+import larges from './large.wgsl?raw';
+import nears from './nearest.wgsl?raw';
 import plain from './plain.wgsl?raw';
+import raster from './raster.wgsl?raw';
 import rounds from './rounds.wgsl?raw';
+import shown from './shown.wgsl?raw';
 import still from './still.wgsl?raw';
 import walk from './walk.wgsl?raw';
 
 /** walk.wgsl: how many views are walked at once at most, the numbers of one, and those before them */
-const VIEWS = 16, VIEW = 56, WALK = 8;
+const VIEWS = 16, VIEW = 60, WALK = 8;
 
 /** How things move: a file in the place of still.wgsl, what it reads, and how far it takes anything from where it rests, metres; `draws`: one in the place of plain.wgsl, which reads the same, or nothing where `code` says that too;
  * `leaves`: a function `leaves( place: vec3f ) -> bool` for a picture that leaves out what is at some places, though it stands before others. */
@@ -23,11 +29,13 @@ export interface Motion { code: string; bindings: Bindings; strays: number; draw
 const LEAVES_NOTHING = '\nfn leaves( place: vec3f ) -> bool { return false; }\n';
 export const STILL: Motion = { code: still, bindings: {}, strays: 0 };
 
-/** How a picture is drawn, where not as usual: into another kind of depth picture, or with corners that go otherwise than what they are picked for (a picture of things at rest). */
-export interface How { depth?: { format?: string; depthCompare?: string; depthBias?: number; depthBiasSlopeScale?: number }; motion?: Omit<Motion, 'strays'> }
+/** How a picture is drawn, where not as usual: into another kind of depth picture, or with corners that go otherwise than what they are picked for (a picture of things at rest). `close`: only what does not go through `sort`. */
+export interface How { depth?: { format?: string; depthCompare?: string; depthBias?: number; depthBiasSlopeScale?: number }; motion?: Omit<Motion, 'strays'>; close?: boolean }
 
 /** What stands in the world: which thing, the three rows of its matrix. */
 export interface Standing { root: number; rows: ArrayLike<number> }
+/** Many of them, written down already as they lie on the graphics card: PLACE numbers each (format.wgsl `Place`), a root's node among them (`Detail.nodeOf`). For tens of thousands, of which few change from picture to picture. */
+export interface Crowd { count: number; places: Float32Array<ArrayBuffer> }
 
 export interface Seen {
 	/** six planes, four numbers each; none: nothing is out of sight */
@@ -40,6 +48,8 @@ export interface Seen {
 	/** a surface that lies no farther from the finest than this, metres, is fine enough wherever it is */
 	flat?: number;
 	near?: number;
+	/** its triangles go through `sort` before they are drawn */
+	sorts?: boolean;
 	/** only what lies so low is seen: what lies under water */
 	beneath?: Beneath;
 	/** what hides it: the last picture in the first go, the one that is being drawn in the second */
@@ -113,8 +123,47 @@ export class Depths {
 
 }
 
-/** Where the tallies lie in `Picks.counts` (rounds.wgsl `Counts`), in bytes: how many places there are, which lists had no room, and from where on each view's triangles. */
-export const COUNTS = { places: 8, full: 12, triangles: 160, bytes: 224 } as const;
+/** What a graphics card must have for `Sorted` that keep what is seen, and not only how deep it lies. */
+export const RASTER = 'atomic-vec2u-min-max';
+
+/** A picture whose triangles are looked at one by one before the card has them (raster.wgsl): what was drawn on the way, how deep the nearest lies at each pixel, and with `ids` which triangle it is; and a list of what is left for the card. */
+export class Sorted {
+
+	readonly pixels: GpuBuffer;
+	readonly large: GpuBuffer;
+	readonly draws: GpuBuffer;
+	readonly ids: boolean;
+	private readonly none: GpuBuffer;
+
+	/** `most`: how many triangles may be left for the card. */
+	constructor( kit: Kit, label: string, width: number, height: number, ids: boolean, most: number ) {
+
+		this.ids = ids;
+		this.pixels = kit.buffer( `${ label } pixels`, width * height * ( ids ? 8 : 4 ) );
+		this.large = kit.buffer( `${ label } large`, most * 4 );
+		this.draws = kit.buffer( `${ label } draws`, 16, BUFFER.STORAGE | BUFFER.INDIRECT | BUFFER.COPY_DST | BUFFER.COPY_SRC );
+		this.none = kit.filled( `${ label } none`, Uint32Array.of( 0, 1, 0, 0 ), BUFFER.COPY_SRC );
+
+	}
+
+	/** Forgets what is left for the card; and with `all` what was drawn. */
+	clear( encoder: Encoder, all: boolean ): void {
+
+		encoder.copyBufferToBuffer( this.none, 0, this.draws, 0, 16 );
+		if ( all ) encoder.clearBuffer( this.pixels );
+
+	}
+
+	destroy(): void {
+
+		for ( const b of [ this.pixels, this.large, this.draws, this.none ] ) b.destroy();
+
+	}
+
+}
+
+/** Where the tallies lie in `Picks.counts` (rounds.wgsl `Counts`), in bytes: how many places there are, which lists had no room, how much waited for the second go, the most that was picked for one view in one go, and from where on each view's triangles. */
+export const COUNTS = { places: 8, full: 12, late: 16, most: 20, triangles: 160, bytes: 224 } as const;
 
 /** The blocks a view needs, or several views that are walked together. With something to hide behind they are found in two goes (walk.wgsl), each with a list of its own. */
 export class Picks {
@@ -137,7 +186,7 @@ export class Picks {
 		this.places = kit.buffer( `${ label } places`, room.places * PLACE * 4 );
 		this.picks = kit.buffer( `${ label } picks`, ( this.room.late > 0 ? 2 * room.picks + this.room.late : room.picks ) * 8 );
 		this.counts = kit.buffer( `${ label } counts`, COUNTS.bytes );
-		this.args = [ 1, 2 ].map( ( k ) => kit.buffer( `${ label } args ${ k }`, 16 + 32 * VIEWS, BUFFER.STORAGE | BUFFER.INDIRECT | BUFFER.COPY_SRC | BUFFER.COPY_DST ) );
+		this.args = [ 1, 2 ].map( ( k ) => kit.buffer( `${ label } args ${ k }`, 16 + 48 * VIEWS, BUFFER.STORAGE | BUFFER.INDIRECT | BUFFER.COPY_SRC | BUFFER.COPY_DST ) );
 		this.uniforms = [ 1, 2 ].map( ( k ) => kit.buffer( `${ label } walk ${ k }`, ( WALK + VIEWS * VIEW ) * 4, BUFFER.UNIFORM | BUFFER.COPY_DST ) );
 		this.most = kit.buffer( `${ label } most`, 32, BUFFER.UNIFORM | BUFFER.COPY_DST );
 		this.queues = [ 0, 1 ].map( ( k ) => kit.buffer( `${ label } queue ${ k }`, room.queue * 8 ) );
@@ -171,17 +220,16 @@ export class Picks {
 
 }
 
-/** How many nodes the longest way down from a root passes, through parts and theirs. */
+/** How many rounds the longest way down from a root takes, through parts and theirs: a round goes down two levels of nodes (walk.wgsl). */
 function deepest( { nodes, parts, roots }: Packed ): number {
 
 	const n = new Uint32Array( nodes ), p = new Uint32Array( parts ), known = new Uint8Array( n.length / NODE );
+	const kindOf = ( k: number ): number => n[ k * NODE + 6 ] >>> 24, under = ( k: number ): number[] => Array.from( { length: n[ k * NODE + 6 ] & 0xffffff }, ( _, i ) => n[ k * NODE + 5 ] + i );
 	const from = ( k: number ): number => {
 
 		if ( known[ k ] > 0 ) return known[ k ];
-		const first = n[ k * NODE + 5 ], count = n[ k * NODE + 6 ] & 0xffffff, kind = n[ k * NODE + 6 ] >>> 24;
-		let under = 0;
-		if ( kind !== 1 ) for ( let i = first; i < first + count; i ++ ) under = Math.max( under, from( kind === 0 ? i : p[ i * PLACE + 12 ] ) );
-		return known[ k ] = under + 1;
+		const after = ( m: number ): number[] => kindOf( m ) === 2 ? under( m ).map( ( i ) => p[ i * PLACE + 12 ] ) : [], next = kindOf( k ) === 0 ? under( k ).flatMap( ( m ) => kindOf( m ) === 0 ? under( m ) : after( m ) ) : after( k );
+		return known[ k ] = 1 + next.reduce( ( most, m ) => Math.max( most, from( m ) ), 0 );
 
 	};
 	return Math.max( ...roots.map( ( r ) => from( r.node ) ) );
@@ -225,10 +273,33 @@ export class Detail {
 
 	}
 
+	/** The node that a place of a thing begins with. */
+	nodeOf( root: number ): number {
+
+		return this.packed.roots[ root ].node;
+
+	}
+
+	/** The places of what stands there. */
+	private placed( things: readonly Standing[] ): Crowd {
+
+		const places = new Float32Array( things.length * PLACE ), u = new Uint32Array( places.buffer );
+		things.forEach( ( t, i ) => {
+
+			places.set( t.rows, i * PLACE );
+			u[ i * PLACE + 12 ] = this.nodeOf( t.root );
+			places[ i * PLACE + 14 ] = 1;
+			u[ i * PLACE + 15 ] = i;
+
+		} );
+		return { count: things.length, places };
+
+	}
+
 	/** Finds the blocks that each of `views` needs of what stands there. `go` 1 leaves out what a view's `behind` hides, and 2, once
 	 * that is drawn and `behind` taken anew, finds which of those can be seen after all; 0 asks nothing of what stands before what.
 	 * `strays`: how far things are from where they rest in these views, metres. */
-	pick( encoder: Encoder, to: Picks, things: readonly Standing[], views: readonly Seen[], go: 0 | 1 | 2 = 0, strays = this.motion.strays ): void {
+	pick( encoder: Encoder, to: Picks, things: readonly Standing[] | Crowd, views: readonly Seen[], go: 0 | 1 | 2 = 0, strays = this.motion.strays ): void {
 
 		const { queue } = this.kit.device, { room } = to, uniform = to.uniforms[ go === 2 ? 1 : 0 ], args = to.args[ go === 2 ? 1 : 0 ], each = Math.floor( room.picks / views.length );
 		if ( views.length > VIEWS ) throw new RangeError( `detail: ${ views.length } views at once, ${ VIEWS } at most` );
@@ -242,25 +313,23 @@ export class Detail {
 		const hiding = one( views.map( ( v ) => v.behind?.by ) ), under = one( views.map( ( v ) => v.beneath?.map ) );
 		if ( go < 2 ) {
 
-			const first = new ArrayBuffer( things.length * PLACE * 4 ), f = new Float32Array( first ), u = new Uint32Array( first ), items = new Uint32Array( things.length * views.length * 2 );
-			things.forEach( ( t, i ) => {
+			const { count, places } = 'places' in things ? things : this.placed( things ), words = new Uint32Array( places.buffer, places.byteOffset ), items = new Uint32Array( count * views.length * 2 );
+			if ( count > room.places || items.length / 2 > room.queue ) throw new RangeError( `detail: ${ count } things in ${ views.length } views, more than there is room for` );
+			for ( let v = 0, o = 0; v < views.length; v ++ ) for ( let i = 0; i < count; i ++ ) {
 
-				f.set( t.rows, i * PLACE );
-				u[ i * PLACE + 12 ] = this.packed.roots[ t.root ].node;
-				f[ i * PLACE + 14 ] = 1;
-				u[ i * PLACE + 15 ] = i;
-				views.forEach( ( _, v ) => items.set( [ i, this.packed.roots[ t.root ].node + v * 2 ** 27 ], ( v * things.length + i ) * 2 ) );
+				items[ o ++ ] = i;
+				items[ o ++ ] = words[ i * PLACE + 12 ] + v * 2 ** 27;
 
-			} );
-			queue.writeBuffer( to.places, 0, first );
+			}
+			queue.writeBuffer( to.places, 0, places, 0, count * PLACE );
 			queue.writeBuffer( to.queues[ 0 ], 0, items );
-			queue.writeBuffer( to.most, 0, Uint32Array.of( room.queue, each, room.late, items.length / 2, things.length, 0, 0, 0 ) );
+			queue.writeBuffer( to.most, 0, Uint32Array.of( room.queue, each, room.late, items.length / 2, count, 0, 0, 0 ) );
 
 		}
 		const data = new ArrayBuffer( ( WALK + views.length * VIEW ) * 4 ), w = new Float32Array( data ), u = new Uint32Array( data );
 		u.set( [ room.queue, each, room.places, room.late, 2 * room.picks, go === 2 ? room.picks : 0, hiding ? go : 0 ] );
 		w[ 7 ] = strays;
-		views.forEach( ( { planes, eye, focal, limit, near = 0.05, flat = 0, behind, beneath }, v ) => {
+		views.forEach( ( { planes, eye, focal, limit, near = 0.05, flat = 0, sorts = false, behind, beneath }, v ) => {
 
 			const o = WALK + v * VIEW;
 			for ( let k = 0; k < 6; k ++ ) w.set( planes ? Array.from( { length: 4 }, ( _, i ) => planes[ k * 4 + i ] ) : [ 0, 0, 0, 1 ], o + k * 4 );
@@ -273,6 +342,7 @@ export class Detail {
 			}
 			u[ o + 52 ] = behind?.layer ?? 0;
 			if ( beneath ) w.set( [ beneath.cell, ...beneath.corner ], o + 53 );
+			u[ o + 56 ] = sorts ? 1 : 0;
 
 		} );
 		queue.writeBuffer( uniform, 0, data );
@@ -298,18 +368,39 @@ export class Detail {
 
 	}
 
-	/** Draws what one go picked for one of the views: `look` holds the matrix, where the eye is and where its picks begin (draw.wgsl, `Picks.begins`). The nearer has the larger depth. Without `ids` only the depth is drawn. */
-	draw( pass: RenderPass, of: Picks, look: GpuBuffer | { buffer: GpuBuffer; offset: number; size: number }, ids: boolean, go: 1 | 2 = 1, view = 0, { depth, motion = this.motion }: How = {} ): void {
+	/** Draws what one go picked for one of the views: `look` holds the matrix, where the eye is and where its picks begin (corners.wgsl, `Picks.begins`). The nearer has the larger depth. Without `ids` only the depth is drawn. */
+	draw( pass: RenderPass, of: Picks, look: GpuBuffer | { buffer: GpuBuffer; offset: number; size: number }, ids: boolean, go: 1 | 2 = 1, view = 0, { depth, motion = this.motion, close = false }: How = {} ): void {
 
 		const bindings = { look, blocks: this.blocks, places: of.places, picks: of.picks, corners: this.corners, triangles: this.triangles, sheets: this.sheets, ...motion.bindings };
-		for ( const FULL of [ 0, 1 ] ) {
+		for ( const FULL of close ? [ 1 ] : [ 0, 1 ] ) {
 
 			const { leaves } = motion, some = leaves !== undefined, moves = motion.code + ( motion.draws ?? plain ) + ( leaves ?? LEAVES_NOTHING ), key = JSON.stringify( [ ids, depth, FULL ] ) + moves;
-			if ( ! this.drawn.has( key ) ) this.drawn.set( key, this.kit.render( 'draw blocks', format + moves + draw, { constants: { FULL }, vertex: some ? 'vsPlaced' : 'vs', fragment: ids ? some ? 'fsPlaced' : 'fs' : null, targets: ids ? [ { format: 'r32uint' } ] : undefined, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', ...depth } } ) );
+			if ( ! this.drawn.has( key ) ) this.drawn.set( key, this.kit.render( 'draw blocks', format + moves + corners + draw, { constants: { FULL }, vertex: some ? 'vsPlaced' : 'vs', fragment: ids ? some ? 'fsPlaced' : 'fs' : null, targets: ids ? [ { format: 'r32uint' } ] : undefined, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', ...depth } } ) );
 			this.drawn.get( key )!.set( pass, bindings );
 			pass.drawIndirect( of.args[ go - 1 ], 16 + 32 * view + 16 * FULL );
 
 		}
+
+	}
+
+	/** Goes through the triangles that one go picked for one of the views (`Seen.sorts`). `look` as for `draw`, and in the last of its numbers the picture's width and, 16 bits higher, its height. `slope`: how much deeper than it lies a surface that slants is drawn, for one that throws a shadow. */
+	sort( pass: ComputePass, of: Picks, look: GpuBuffer, to: Sorted, go: 1 | 2 = 1, view = 0, slope = 0 ): void {
+
+		const args = of.args[ go - 1 ], at = 4 + 8 * VIEWS + view * 4;
+		this.kit.compute( 'sort', ( to.ids ? nears : deeps ) + format + this.motion.code + corners + raster, 'main', { AT: at + 3, SLOPE: slope } )
+			.runAsMany( pass, { look, blocks: this.blocks, places: of.places, picks: of.picks, corners: this.corners, triangles: this.triangles, sheets: this.sheets, nearest: to.pixels, many: args, large: to.large, draws: to.draws, ...this.motion.bindings }, args, at * 4 );
+
+	}
+
+	/** Draws what `sort` has left for the card, and puts what it drew itself among it. */
+	drawSorted( pass: RenderPass, of: Picks, look: GpuBuffer, from: Sorted, bias = { depthBias: 0, depthBiasSlopeScale: 0 } ): void {
+
+		const { kit } = this, depth = { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater' }, targets = from.ids ? [ { format: 'r32uint' } ] : [];
+		kit.render( 'draw large', format + this.motion.code + corners + larges, { fragment: from.ids ? 'fs' : null, targets, depth: { ...depth, ...bias } } )
+			.set( pass, { look, blocks: this.blocks, places: of.places, picks: of.picks, corners: this.corners, triangles: this.triangles, sheets: this.sheets, large: from.large, ...this.motion.bindings } );
+		pass.drawIndirect( from.draws, 0 );
+		kit.render( 'show pixels', shown, { fragment: from.ids ? 'both' : 'deep', targets, depth } ).set( pass, { look, nearest: from.pixels, deepest: from.pixels } );
+		pass.draw( 3 );
 
 	}
 

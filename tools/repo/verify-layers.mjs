@@ -8,13 +8,14 @@
 //
 // Options: none.
 //
-// The layers, lowest first: render with motion, camera and ui beside it, island, game and app; a file's
-// folder is its place (`packages/render/`, `packages/motion/`, `packages/camera/`, `packages/ui/`, `packages/island/`, `packages/game/`, `app/`).
+// The layers, lowest first: render with motion, camera, ui and terrain beside it, island with the open world
+// beside it, game and app; a file's folder is its place (`packages/render/`, `packages/motion/`,
+// `packages/camera/`, `packages/ui/`, `packages/terrain/`, `packages/island/`, `packages/world/`, `packages/game/`, `app/`).
 // A file may import its own package and the layers below it, never one above or beside it: a lower
 // layer defines an interface and the higher one fills it.
 //
 // Each package offers entry points (`tools/repo/layers.json`, `entryPoints`), files of re-exports
-// only, by side. One that no other package imports yet offers none:
+// only, by side. One that no other package imports (terrain) offers none:
 // - main: for the app.
 // - headless: for the code that loads without three.js, in the chunk worker and in node. A package
 //   that is headless throughout (motion) offers this one alone.
@@ -116,7 +117,7 @@ const SRC = ROOT;
 const CODE_ROOTS = [ 'packages', 'app' ];
 const outside = ( file ) => ! CODE_ROOTS.some( ( root ) => file.startsWith( `${ root }/` ) );
 const TABLE = path.join( ROOT, 'tools', 'repo', 'layers.json' );
-const RANK = { render: 0, motion: 0, camera: 0, ui: 0, island: 1, game: 2, app: 3 };
+const RANK = { render: 0, motion: 0, camera: 0, ui: 0, terrain: 0, island: 1, world: 1, game: 2, app: 3 };
 const PACKAGES = Object.keys( RANK ).filter( ( l ) => l !== 'app' );
 const CODE = /\.(ts|mts|js|mjs)$/;
 

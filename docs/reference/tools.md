@@ -45,6 +45,8 @@ Contents:
 - [Game: the game's tools (`tools/game/`)](#game-the-games-tools-toolsgame)
 - [Motion: the library people move by
   (`tools/motion/`)](#motion-the-library-people-move-by-toolsmotion)
+- [Terrain: the terrain generator's tools
+  (`tools/terrain/`)](#terrain-the-terrain-generators-tools-toolsterrain)
 - [Repo: the repository's checks (`tools/repo/`,
   `tools/`)](#repo-the-repositorys-checks-toolsrepo-tools)
 - [Parked weathers and quality tiers](#parked-weathers-and-quality-tiers)
@@ -225,6 +227,15 @@ What the manifest says and how motion is added: `tools/motion/README.md`.
 | Turn motion published as `.fbx` bones or `.c3d` markers into takes the library reads | `tools/motion/convert/` (`tools/motion/README.md`, Takes of another kind) |
 | What a person does in a motion-capture take, as a sheet of stick figures | `tools/motion/sticks.mjs` |
 | Which stances a take goes through, with their seconds | `tools/motion/stance.mjs` |
+
+## Terrain: the terrain generator's tools (`tools/terrain/`)
+
+The generator, which the open world's ground comes from: `packages/terrain/kernel/types.ts`.
+
+| Question | Tool |
+| --- | --- |
+| What a recipe of the generator grows, as a grey model seen from given cameras (`--law`: the same recipe where another law holds) | `tools/terrain/grey.mjs` |
+| Whether the generator keeps its promises: no landform named in its kernel, no seam between two areas, nothing left hanging, nothing lost of what is laid or blown about, standing water held in, no pit under ice without a bottom, the same ground in any order and on any machine | `tools/terrain/verify-terrain.mjs` |
 
 ## Repo: the repository's checks (`tools/repo/`, `tools/`)
 

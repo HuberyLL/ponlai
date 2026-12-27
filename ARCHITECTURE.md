@@ -43,8 +43,9 @@ The two halves meet in five places only:
 The code has four layers, lowest first. The first three are packages, each a folder under
 `packages/`; the fourth, the app layer, is `app/`. A file's folder is its layer. A layer imports
 only from itself and the layers below it (rule 10), and imports a package only through that
-package's entry points (rule 11). Two more packages, the camera system and the interface
-system, stand in the lowest layer beside the render pipeline.
+package's entry points (rule 11). Four packages stand beside these: the camera system, the interface
+system and the terrain generator in the lowest layer beside the render pipeline, and the open world
+beside the island, which it knows nothing of.
 
 - **The render pipeline** (`packages/render/`) holds what any open-air scene needs, and nothing
   specific to this island. It owns the environment (the sky, the day cycle, the weather and the
@@ -64,6 +65,22 @@ system, stand in the lowest layer beside the render pipeline.
   heights alone. For all else the system asks the world one thing, how far the nearest solid is. It
   is plain TypeScript without three.js, and it and the render pipeline do not import each other. Only
   its page (`cameras.html`) uses it yet; the game still has the island's camera.
+- **The terrain generator** (`packages/terrain/`) works out the land that a recipe leaves in an
+  area. A recipe is data: the rock, the laws (which way is down, whether what has no hold falls,
+  how high the sea stands) and what happened there, from the large and slow to the small and quick.
+  It is plain TypeScript without three.js, and it and the render pipeline do not import each other.
+  Its tools (`tools/terrain/`) and the open world's (`tools/world/`) use it.
+- **The open world** (`packages/world/`) draws a world of many kilometres that was made ahead
+  (`tools/world/`): its ground cut into tiles of six sizes, what grows and lies on it, its rivers
+  and how the swell reaches its coast. The page `world.html` (`app/open/`) walks and flies through
+  it. It has a frame of its own on WebGPU, without three.js, and takes the detail system and the
+  sky that runs (`packages/render/heavens/`) from the render pipeline: the land's light, its haze,
+  the clouds' shade and the exposure all come from that sky (`air/Sky.ts`). Its sea moves by the
+  waves of the new water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
+  that breaks at the coast, are its own. It draws nothing
+  further than a pixel from the finest, however long a picture takes: only where a list of what is
+  drawn would run over is it coarser (`Told.ts` hears how full they were). A cooked world is never
+  in git: `tools/world/` makes it into `artifacts/world/`, where the sky's grown clouds lie too.
 - **The interface system** (`packages/ui/`) makes any game's interface out of sentences: what is said
   (an amount, a thing, words, a choice), when and where. A style draws them, in ink; the system lays
   them out, keeps them readable over the picture and answers mouse, keys and pad alike. It draws by
@@ -212,6 +229,13 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/three/` | Every use of three.js internals beyond its public interface (rule 23). |
 | `packages/render/debug/` | Debug flags, the test mode's switch, the profiler, tunable parameters and debug views. |
 | `packages/render/util/` | Deterministic noise, and work split into small steps. |
+| `packages/terrain/` | The terrain generator's processes, rocks and recipes, and the list of them by name. |
+| `packages/terrain/kernel/` | What works out a recipe in an area. It names no landform, no process and no rock. |
+| `packages/world/` | The open world: its frame, from the choice of its tiles to the finished picture. |
+| `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
+| `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
+| `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers; the sky as the world takes it, and the haze. |
+| `packages/world/light/`, `packages/world/picture/` | How the light is put together, and how a picture is steadied and finished. |
 | `packages/island/` | The island's stages, entry points and its part of the quality tiers. |
 | `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), what stands on the land and the list of its resources, the world generated from the land in chunks, and its kinds. |
 | `packages/island/things/` | The things that stand on the island and the stone outcrops, a folder each, the arrangements of several things, and the lists that place and draw them in order. |
@@ -232,7 +256,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/camera/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
+| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
 | `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |

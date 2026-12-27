@@ -8,6 +8,7 @@
 			"effects": "packages/render/effects/index.ts", "sea": "packages/render/sea/index.ts",
 			"clouds": "packages/render/clouds/index.ts", "heavens": "packages/render/heavens/index.ts" },
 		"camera": { "main": "packages/camera/index.ts", "headless": "packages/camera/index.ts", "browser": "packages/camera/browser.ts" },
+		"world": { "main": "packages/world/index.ts", "headless": "packages/world/data.ts" },
 		"ui": { "main": "packages/ui/index.ts", "headless": "packages/ui/sentences.ts" },
 		"island": { "main": "packages/island/index.ts", "headless": "packages/island/land.ts" },
 		"game": { "main": "packages/game/index.ts", "headless": "packages/game/sim/index.ts", "front": "packages/game/front.ts" }

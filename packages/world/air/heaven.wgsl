@@ -1,0 +1,103 @@
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl
+// Puts the sky behind the picture: the clear air, the clouds, what stands beyond them, rings and the sun's own face where nothing else
+// is seen; and before all of it what lies nearer: a cloud, a rainbow, the glow that a strong light makes in the lens.
+@group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
+@group( 0 ) @binding( 2 ) var fronts: texture_depth_2d;
+@group( 0 ) @binding( 3 ) var before: texture_2d<f32>;						// the land and the water, lit
+@group( 0 ) @binding( 4 ) var after: texture_storage_2d<rgba16float, write>;
+@group( 0 ) @binding( 5 ) var heaven: texture_2d<f32>;						// what stands beyond the air, texel for texel as this picture looks
+@group( 0 ) @binding( 6 ) var bolt: texture_2d<f32>;						// the line of a stroke of lightning, the same
+@group( 0 ) @binding( 7 ) var flash: texture_2d<f32>;						// and what the clouds make of its light
+@group( 0 ) @binding( 8 ) var<storage, read_write> free_out: array<f32, 8>;
+
+// The mean light turned once in the clouds within a degree of a place in their picture ( rings.wgsl ).
+fn thin_about( uv: vec2f ) -> f32 {
+
+	let texels = vec2f( textureDimensions( front ) );
+	let wide = tan( radians( 1.0 ) ) / ( 2.0 * heavens.up.w );
+	let turn = TAU * rnd();
+	var s = 0.0;
+	for ( var k = 0u; k < 16u; k ++ ) {
+
+		let q = uv + wide * sqrt( ( f32( k ) + 0.5 ) / 16.0 ) * cis( turn + f32( k ) * 2.399963 ) * vec2f( texels.y / texels.x, 1.0 );
+		s += once( 1.0 - textureSampleLevel( front, smooth_, clamp( q, vec2f( 0.002 ), vec2f( 0.998 ) ), 0.0 ).w ) / 16.0;
+
+	}
+	return s;
+
+}
+// The rings in the clouds this way, which stand so far off and hide so much.
+fn rings( d: vec3f, far: f32, hides: f32, uv: vec2f ) -> vec3f {
+
+	var l = vec3f( 0.0 );
+	let off = from_moon( d ) / heavens.moon.w - 1.0;
+	if ( heavens.ring.x > 0.0 && off < 1.0 ) { l = heavens.ring.x * moon_ring( off, hides, thin_about( uv ) ); }
+	if ( heavens.ring.y > 0.0 ) { l += heavens.ring.y * sunlight( 8000.0 ) * sun_ring( apart( d, V.sun.xyz ), hides * clamp( ( risen( V.eye.xyz + d * far ).z - 6000.0 ) / 1500.0, 0.0, 1.0 ) ); }
+	return l * airTo( d, far ).left;
+
+}
+
+@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
+
+	if ( any( vec2f( at.xy ) >= frame.size.xy ) ) { return; }
+	state = hash3( vec3u( at.xy, u32( frame.lens.z ) ) ).x;
+	let depth = textureLoad( fronts, at.xy, 0 );
+	let uv = ( vec2f( at.xy ) + 0.5 ) * frame.size.zw;
+	let way = wayOf( &frame, uv );
+	let d = aloft( way );
+	// ( the clouds' picture stands without this one's shift )
+	let q = straightAt( &frame, way );
+	let clouds = cloudsAt( d, q, false );
+	var stop = 1e9;
+	var l = textureLoad( before, at.xy, 0 ).xyz;
+	if ( depth > 0.0 ) {
+
+		stop = distance( placeOf( &frame, uv, depth ), frame.eye.xyz );
+		// ( what hides little is rain, which stands all along the way: most of it is behind what is near. Far water has its clouds already )
+		if ( clouds.far < stop && clouds.left < 0.3 && stop < NEAR_SEA ) { l = clouds.light + clouds.left * l; }
+
+	} else {
+
+		let level = vec3f( d.xy, max( d.z, 0.0005 ) );
+		l = held( d ) * ( clouds.light + clouds.kept * textureSampleLevel( world, smooth_, round_at( level ), 0.0 ).xyz ) + clouds.left * textureLoad( heaven, at.xy, 0 ).xyz + rings( d, clouds.far, 1.0 - clouds.left, q );
+		if ( heavens.ring.w > 0.0 ) { l += heavens.ring.w * ( textureSampleLevel( flash, smooth_, q, 0.0 ).xyz + textureLoad( bolt, at.xy, 0 ).xyz ); }
+		if ( heavens.ring.z > 0.0 && apart( d, V.sun.xyz ) < FACE ) { l += clouds.left * SHINES * heavens.ring.z * sunlight( V.eye.z ); }
+
+	}
+	if ( free[ 1 ] > 0.0 ) { l += heavens.ring.z * sunlight( V.eye.z ) * free[ 1 ] * astray( apart( d, normalize( vec3f( free[ 2 ], free[ 3 ], free[ 4 ] ) ) ) ); }
+	l += bow( V.eye.xyz, d, min( stop, select( 140000.0, clouds.far, rnd() > clouds.left ) ) );
+	textureStore( after, at.xy, vec4f( min( l, vec3f( 60000.0 ) ), 1.0 ) );
+
+}
+
+// One of 64 ways spread evenly over a round so many degrees wide to each side.
+fn over_round( mid: vec3f, wide: f32, k: u32 ) -> vec3f {
+
+	let over = normalize( vec3f( mid.y, - mid.x, 0.0 ) );
+	let q = cis( f32( k ) * 2.399963 );
+	return normalize( mid + tan( radians( wide ) ) * sqrt( ( f32( k ) + 0.5 ) / 64.0 ) * ( q.x * over + q.y * cross( over, mid ) ) );
+
+}
+/** How much of the great moon and of the sun's face is seen from the eye, past the clouds; the sun past the land and the trees too. */
+@compute @workgroup_size( 1 ) fn stand_free() {
+
+	var moon = 0.0;
+	var sun = vec4f( 0.0 );
+	for ( var k = 0u; k < 64u; k ++ ) {
+
+		moon += textureSampleLevel( dome, smooth_, domed( over_round( heavens.moon.xyz, heavens.moon.w, k ) ), 0.0 ).w / 64.0;
+		let d = over_round( V.sun.xyz, FACE, k );
+		if ( meets_sea( V.eye.xyz, d ) > 1e8 ) { sun += textureSampleLevel( dome, smooth_, domed( d ), 0.0 ).w / 64.0 * vec4f( d, 1.0 ); }
+
+	}
+	// ( the lamp's own maps tell it, from a hand's breadth all round the eye: so it goes evenly behind a trunk )
+	var past = 0.0;
+	let side = normalize( cross( frame.sun.xyz, vec3f( 0.0, 1.0, 0.0 ) ) );
+	for ( var k = 0; k < 16; k ++ ) { let o = spiral( f32( k ), 16.0, 0.0 ) * 0.2; past += sunPast( frame.eye.xyz + side * o.x + cross( side, frame.sun.xyz ) * o.y, 0u ) / 16.0; }
+	free_out[ 0 ] = moon;
+	free_out[ 1 ] = sun.w * past;
+	free_out[ 2 ] = sun.x;
+	free_out[ 3 ] = sun.y;
+	free_out[ 4 ] = sun.z;
+
+}
