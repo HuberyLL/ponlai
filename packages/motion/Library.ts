@@ -92,6 +92,8 @@ const PIECE = 1024;
 /** how slow (legs a second) a body is that stays as it is, and its hands where they are not at its sides;
  * the shortest stand (s) */
 const STILL = 0.08, IDLE = 0.35, STAND = 0.7;
+/** how near each joint of one that was struck down is to where it ends when he lies (legs), and for how long he does at the least (s) */
+const SETTLED = 0.02, COMES_TO_REST = 0.1;
 /** how near to where it comes to stand it is as good as there (legs) */
 export const NEAR = 0.3;
 /** the height of the hips (legs) over which a body is on its feet; and the share of their way that hands have before them until they set
@@ -419,10 +421,17 @@ export class Library {
 	/** Whether the body lies in a frame. */
 	private lies( frame: number ): boolean {
 
+		return this.joints( frame )[ J.chest * 3 + 1 ] < LIES;
+
+	}
+
+	// where a frame's joints are (legs, from its root)
+	private joints( frame: number ): Float32Array {
+
 		const pose = this.pose( frame, false, newPose() ), places = new Float32Array( COUNT * 3 );
 		places.set( pose.hips );
 		chain( pose.turns, STANDARD, new Float32Array( COUNT * 4 ), places );
-		return places[ J.chest * 3 + 1 ] < LIES;
+		return places;
 
 	}
 
@@ -519,6 +528,17 @@ export class Library {
 			} );
 			( this.enters as Arrival[][] ).push( enters );
 			( this.comes as Arrival[][] ).push( travels[ w ] ? stands : enters );
+			// (who is struck down lies as he came down: in his capture's last pose, and as long before it as no part of him was away from there,
+			// where it goes on until he is still)
+			for ( const { at, end, down } of enters ) if ( down ) {
+
+				const last = this.joints( end - 1 );
+				let f = end - 1;
+				while ( f > at && this.joints( f - 1 ).every( ( x, i ) => Math.abs( x - last[ i ] ) < SETTLED ) ) f --;
+				// (he is as good as there as soon as he may pass to anything else)
+				if ( end - f >= COMES_TO_REST * fps ) ( this.stays as Arrival[] ).push( arrival( f, Math.max( Math.min( f, end - ENDS - 2 ), at ), end, true, false ) );
+
+			}
 			if ( rests[ w ] ) ( this.stays as Arrival[] ).push( ...enters.filter( ( a ) => this.lies( a.at ) ).map( ( a ) => ( { ...a, lead: a.at, stood: a.at, near: a.at } ) ) );
 			( this.takes as Arrival[][] ).push( takes );
 
