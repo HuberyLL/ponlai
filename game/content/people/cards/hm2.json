@@ -1,0 +1,62 @@
+{
+	"sex": "man",
+	"face": "mn2",
+	"seed": 805,
+	"eye": 0.709,
+	"fold": "inner",
+	"browfull": 0.105,
+	"lips": -0.332,
+	"nod": [2.48, 1.971, -1.932],
+	"dark": 0.46,
+	"curl": 0.1,
+	"do": {
+		"kind": "crop",
+		"comb": "grown",
+		"long": [0.034, 0.009, 0.01],
+		"stand": 0.477,
+		"fade": [6.49, 10.2],
+		"taper": [2.6, 12.2]
+	},
+	"frame": {
+		"tall": 170.7,
+		"leg": -0.2,
+		"shoulder": -0.08,
+		"hip": -0.24,
+		"bone": 0.31,
+		"fat": 0.36,
+		"fit": 0.81,
+		"age": 30.0
+	},
+	"life": {
+		"mel": 0.406,
+		"blood": 0.395,
+		"tan": 0.766,
+		"freckles": 0.009,
+		"moles": 0.244,
+		"scars": 0.007,
+		"rough": 0.654,
+		"oily": 0.483
+	},
+	"grey": -0.9,
+	"mood": 0.91,
+	"stubble": true,
+	"wear": {
+		"hips": {"long_": 0.46, "at": 0.81, "dye": "plum", "pattern": "border", "second": "hemp", "slit": 0.08},
+		"sash": {
+			"high": 0.048,
+			"dye": "sky",
+			"pattern": "waves",
+			"second": "hemp",
+			"at": 0.91,
+			"tails": [0.202, 0.203]
+		},
+		"neck": {"what": "beads", "drop": 0.084},
+		"ears": [-1],
+		"arms": [
+			{"g0": 0.232, "sg": 1, "stone": true},
+			{"g0": 0.545, "sg": 1, "kind": "cord2", "r": 0.0034, "turns": 3}
+		]
+	},
+	"ink": [],
+	"fur": 0.095
+}

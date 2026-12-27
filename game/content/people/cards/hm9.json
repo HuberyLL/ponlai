@@ -1,0 +1,60 @@
+{
+	"sex": "man",
+	"face": "m06",
+	"seed": 598,
+	"eye": 0.717,
+	"fold": "none",
+	"browfull": 0.721,
+	"lips": -0.632,
+	"nod": [2.894, -1.343, -1.163],
+	"dark": 0.844,
+	"curl": 0.02,
+	"do": {
+		"kind": "topknot",
+		"ties": [{"at": [0, 0.749, -0.618], "as": "knot", "size": 0.91, "full": 0.535, "girth": 0.8, "pin": -1}]
+	},
+	"frame": {
+		"tall": 181.7,
+		"leg": 0.07,
+		"shoulder": -0.43,
+		"hip": -0.33,
+		"bone": 0.76,
+		"fat": 0.34,
+		"fit": 0.52,
+		"age": 26.0
+	},
+	"life": {
+		"mel": 0.341,
+		"blood": 0.472,
+		"tan": 0.481,
+		"freckles": 0.018,
+		"moles": 0.499,
+		"scars": 0.127,
+		"rough": 0.62,
+		"oily": 0.427
+	},
+	"grey": -0.9,
+	"mood": 0.49,
+	"wear": {
+		"hips": {
+			"long_": 0.363,
+			"at": 5.6632,
+			"dye": "ochre",
+			"pattern": "stripes",
+			"second": "walnut",
+			"slit": 0.177
+		},
+		"sash": {
+			"high": 0.055,
+			"dye": "walnut",
+			"pattern": "meander",
+			"second": "hemp",
+			"at": 5.7632,
+			"tails": [0.213, 0.209]
+		},
+		"ears": [],
+		"arms": [{"g0": 0.215, "sg": 1, "kind": "cord2", "r": 0.0024, "turns": 3}]
+	},
+	"ink": [],
+	"fur": 0.418
+}

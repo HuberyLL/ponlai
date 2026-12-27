@@ -1,0 +1,64 @@
+{
+	"sex": "man",
+	"face": "mn1",
+	"seed": 629,
+	"eye": 0.449,
+	"fold": "none",
+	"browfull": -0.676,
+	"lips": 0.475,
+	"nod": [0.982, 2.182, 0.747],
+	"dark": 0.841,
+	"curl": 0.3,
+	"do": {
+		"kind": "foretop",
+		"comb": "fore",
+		"long": [0.059, 0.013, 0.01],
+		"stand": 0.327,
+		"fade": [6.6, 10.0],
+		"taper": [2.6, 12.2]
+	},
+	"frame": {
+		"tall": 180.8,
+		"leg": 0.44,
+		"shoulder": -0.16,
+		"hip": -0.05,
+		"bone": -0.36,
+		"fat": 0.37,
+		"fit": 0.5,
+		"age": 21.0
+	},
+	"life": {
+		"mel": 0.437,
+		"blood": 0.59,
+		"tan": 0.409,
+		"freckles": 0.01,
+		"moles": 0.155,
+		"scars": 0.419,
+		"rough": 0.582,
+		"oily": 0.577
+	},
+	"grey": -0.9,
+	"mood": 0.65,
+	"wear": {
+		"hips": {
+			"long_": 0.387,
+			"at": 5.5902,
+			"dye": "indigo",
+			"pattern": "plain",
+			"second": "hemp",
+			"slit": 0.182
+		},
+		"sash": {
+			"high": 0.068,
+			"dye": "hemp",
+			"pattern": "stripes",
+			"second": "indigo",
+			"at": 5.6902,
+			"tails": [0.226, 0.249]
+		},
+		"ears": [],
+		"arms": []
+	},
+	"ink": [],
+	"fur": 0.359
+}

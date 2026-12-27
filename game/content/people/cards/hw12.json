@@ -1,0 +1,59 @@
+{
+	"sex": "woman",
+	"face": "w10",
+	"seed": 84,
+	"eye": 0.27,
+	"fold": "none",
+	"browfull": 0.193,
+	"lips": -0.805,
+	"nod": [0.789, -1.997, -3.387],
+	"dark": 0.365,
+	"curl": 1.0,
+	"do": {"kind": "rowslocs", "rows": 16, "locs": 79, "plaitlong": 0.371, "wear": [["band", 7.6]]},
+	"frame": {
+		"tall": 165.8,
+		"leg": 0.19,
+		"shoulder": 0.24,
+		"hip": -0.51,
+		"bone": 0.06,
+		"fat": 0.32,
+		"fit": 0.55,
+		"age": 21.0
+	},
+	"life": {
+		"mel": 0.405,
+		"blood": 0.44,
+		"tan": 0.499,
+		"freckles": 0.659,
+		"moles": 0.214,
+		"scars": 0.261,
+		"rough": 0.426,
+		"oily": 0.289
+	},
+	"grey": -0.9,
+	"mood": 0.34,
+	"wear": {
+		"hips": {
+			"long_": 0.559,
+			"at": 5.5272,
+			"dye": "smoke",
+			"pattern": "border",
+			"second": "hemp",
+			"slit": 0.168
+		},
+		"sash": {
+			"high": 0.056,
+			"dye": "madder",
+			"pattern": "waves",
+			"second": "hemp",
+			"at": 5.6272,
+			"tails": [0.282, 0.278]
+		},
+		"chest": {"dye": "smoke", "pattern": "plain", "second": "hemp"},
+		"neck": {"what": "beads", "drop": 0.085},
+		"ears": [1, -1],
+		"arms": []
+	},
+	"ink": [],
+	"fur": 0.0
+}

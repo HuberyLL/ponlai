@@ -1,0 +1,84 @@
+{
+	"sex": "man",
+	"face": "m03",
+	"seed": 578,
+	"eye": 0.49,
+	"fold": "none",
+	"browfull": 0.183,
+	"lips": -0.04,
+	"nod": [0.171, 2.479, -7.178],
+	"dark": 0.95,
+	"curl": 0.18,
+	"do": {
+		"kind": "halfknot",
+		"comb": "back",
+		"long": [0.287, 0.287, 0.287],
+		"ahead": 0.309,
+		"ties": [
+			{
+				"of": "upper",
+				"at": [0, 0.861, -0.6],
+				"as": "knot",
+				"size": 0.818,
+				"full": 0.439,
+				"girth": 0.6
+			}
+		]
+	},
+	"frame": {
+		"tall": 172.4,
+		"leg": -0.26,
+		"shoulder": 0.47,
+		"hip": -0.11,
+		"bone": 0.13,
+		"fat": 0.33,
+		"fit": 0.46,
+		"age": 31.0
+	},
+	"life": {
+		"mel": 0.458,
+		"blood": 0.59,
+		"tan": 0.699,
+		"freckles": 0.039,
+		"moles": 0.249,
+		"scars": 0.536,
+		"rough": 0.51,
+		"oily": 0.445
+	},
+	"grey": -0.9,
+	"mood": 0.85,
+	"wear": {
+		"hips": {
+			"long_": 0.381,
+			"at": 0.528,
+			"dye": "indigo",
+			"pattern": "lozenge",
+			"second": "sky",
+			"slit": 0.174
+		},
+		"sash": {
+			"high": 0.063,
+			"dye": "madder",
+			"pattern": "meander",
+			"second": "hemp",
+			"at": 0.628,
+			"tails": [0.277, 0.286]
+		},
+		"ears": [-1],
+		"arms": [{"g0": 0.545, "sg": 1, "kind": "cord2", "r": 0.0034, "turns": 3}]
+	},
+	"ink": [
+		{
+			"on": "calf",
+			"side": 1,
+			"at": 31.53,
+			"rows": [
+				["line", 0.22], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["dots", 0.42], ["gap", 0.14],
+				["line", 0.12], ["gap", 0.18], ["spiral", 1.9], ["gap", 0.18], ["line", 0.12], ["gap", 0.14],
+				["dots", 0.42], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["line", 0.22]
+			],
+			"round": 35.0
+		}
+	],
+	"fur": 0.434
+}

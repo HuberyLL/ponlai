@@ -1,0 +1,56 @@
+{
+	"sex": "man",
+	"face": "m09",
+	"seed": 232,
+	"eye": 0.206,
+	"fold": "none",
+	"browfull": 0.133,
+	"lips": -0.568,
+	"nod": [2.246, -1.688, -2.76],
+	"dark": 0.822,
+	"curl": 0.11,
+	"do": {
+		"kind": "crop",
+		"comb": "grown",
+		"long": [0.035, 0.015, 0.01],
+		"stand": 0.404,
+		"fade": [6.014, 10.2],
+		"taper": [2.6, 12.2]
+	},
+	"frame": {"tall": 181, "leg": 0.2, "shoulder": 0, "hip": 0, "bone": 0, "fat": 0.44, "fit": 0.45, "age": 35},
+	"life": {
+		"mel": 0.45,
+		"blood": 0.5,
+		"tan": 0.45,
+		"freckles": 0.1,
+		"moles": 0.4,
+		"scars": 0.2,
+		"rough": 0.5,
+		"oily": 0.45
+	},
+	"mood": 0.91,
+	"whiskers": {"kind": "shade", "lip": 0.6, "chin": 0.6, "jaw": 0.4, "cheek": 0.1, "neck": 0.22, "long": 0.0022},
+	"wear": {
+		"hips": {
+			"long_": 0.427,
+			"at": 0.488,
+			"dye": "madder",
+			"pattern": "border",
+			"second": "hemp",
+			"slit": 0.135
+		},
+		"sash": {
+			"high": 0.07,
+			"dye": "hemp",
+			"pattern": "lozenge",
+			"second": "smoke",
+			"at": 0.588,
+			"tails": [0.247, 0.283]
+		},
+		"neck": {"what": "huang", "drop": 0.108},
+		"ears": [],
+		"arms": [{"g0": 0.545, "sg": 1, "kind": "cord2", "r": 0.0034, "turns": 3}]
+	},
+	"ink": [],
+	"fur": 0.608
+}

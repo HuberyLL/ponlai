@@ -1,0 +1,64 @@
+{
+	"sex": "man",
+	"parents": ["m06", "w21"],
+	"seed": 961,
+	"eye": 0.042,
+	"fold": "none",
+	"browfull": -0.12,
+	"lips": -0.18,
+	"nod": [0.4131, -0.4929, -1.2844],
+	"dark": 0.851,
+	"curl": 0.204,
+	"do": {
+		"kind": "shortback",
+		"part": 0.927,
+		"comb": "back",
+		"long": [0.077, 0.054, 0.04],
+		"stand": 0.15,
+		"fade": [5.6, 9.0]
+	},
+	"frame": {
+		"tall": 170.2,
+		"leg": -0.16,
+		"shoulder": 0.79,
+		"hip": -0.42,
+		"bone": -0.37,
+		"fat": 0.29,
+		"fit": 0.82,
+		"age": 34.0
+	},
+	"life": {
+		"mel": 0.501,
+		"blood": 0.533,
+		"tan": 0.768,
+		"freckles": 0.113,
+		"moles": 0.475,
+		"scars": 0.073,
+		"rough": 0.673,
+		"oily": 0.394
+	},
+	"grey": 0.57,
+	"mood": 0.19,
+	"wear": {
+		"hips": {
+			"long_": 0.438,
+			"at": 5.7832,
+			"dye": "walnut",
+			"pattern": "border",
+			"second": "ochre",
+			"slit": 0.14
+		},
+		"sash": {
+			"high": 0.068,
+			"dye": "indigo",
+			"pattern": "waves",
+			"second": "hemp",
+			"at": 5.8832,
+			"tails": [0.336, 0.169]
+		},
+		"ears": [],
+		"arms": [{"g0": 0.215, "sg": -1, "kind": "cord2", "r": 0.0024, "turns": 3}]
+	},
+	"ink": [],
+	"fur": 0.121
+}

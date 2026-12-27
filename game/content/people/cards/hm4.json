@@ -1,0 +1,93 @@
+{
+	"sex": "man",
+	"face": "mn4",
+	"seed": 577,
+	"eye": 0.677,
+	"fold": "none",
+	"browfull": -0.3,
+	"lips": 0.007,
+	"nod": [2.048, -1.935, 1.54],
+	"dark": 0.627,
+	"curl": 0.05,
+	"do": {
+		"kind": "mantail",
+		"ties": [{"at": [0, -0.195, -1], "as": "tail", "long": 0.23, "full": 0.402, "girth": 0.67}],
+		"wear": []
+	},
+	"frame": {
+		"tall": 179.0,
+		"leg": -0.17,
+		"shoulder": -0.25,
+		"hip": 0.43,
+		"bone": -0.23,
+		"fat": 0.19,
+		"fit": 0.5,
+		"age": 35.0
+	},
+	"life": {
+		"mel": 0.399,
+		"blood": 0.513,
+		"tan": 0.501,
+		"freckles": 0.111,
+		"moles": 0.291,
+		"scars": 0.013,
+		"rough": 0.53,
+		"oily": 0.293
+	},
+	"grey": -0.9,
+	"mood": 0.61,
+	"wear": {
+		"hips": {
+			"long_": 0.359,
+			"at": 0.773,
+			"dye": "hemp",
+			"pattern": "lozenge",
+			"second": "indigo",
+			"slit": 0.143
+		},
+		"sash": {
+			"high": 0.053,
+			"dye": "indigo",
+			"pattern": "waves",
+			"second": "hemp",
+			"at": 0.873,
+			"tails": [0.321, 0.284]
+		},
+		"neck": {"what": "shells", "drop": 0.071},
+		"ears": [-1],
+		"arms": [
+			{"g0": 0.232, "sg": -1, "stone": true},
+			{"g0": 0.215, "sg": 1, "kind": "cord2", "r": 0.0024, "turns": 3}
+		]
+	},
+	"ink": [
+		{
+			"on": "calf",
+			"side": -1,
+			"at": 31.53,
+			"rows": [
+				["line", 0.22], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["dots", 0.42], ["gap", 0.14],
+				["line", 0.12], ["gap", 0.18], ["spiral", 1.9], ["gap", 0.18], ["line", 0.12], ["gap", 0.14],
+				["dots", 0.42], ["gap", 0.16], ["line", 0.12], ["gap", 0.16], ["line", 0.22]
+			],
+			"round": 35.0
+		},
+		{
+			"on": "cap",
+			"side": -1,
+			"at": 0.0,
+			"rows": [
+				["gap", 1.6], ["dots", 0.5], ["gap", 0.25], ["line", 0.2], ["gap", 0.3], ["cloud", 2.2],
+				["gap", 0.3], ["line", 0.2], ["gap", 0.2], ["water", 2.6], ["gap", 0.2], ["line", 0.2],
+				["gap", 0.15], ["teeth2", 1.2]
+			]
+		},
+		{
+			"on": "arm",
+			"side": -1,
+			"at": 47.36,
+			"rows": [["line", 0.2], ["gap", 0.34], ["line", 0.2], ["gap", 0.34], ["line", 0.2]]
+		}
+	],
+	"fur": 0.388
+}
