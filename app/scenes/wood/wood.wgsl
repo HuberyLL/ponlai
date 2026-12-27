@@ -295,7 +295,7 @@ const FILM_SHINE = 0.3;       // water's: an index of 1.33
 
 @fragment fn fs( i: Corner, @builtin( front_facing ) front: bool ) -> Thing {
 
-	return painting( i, front, cross( dpdy( i.place ), dpdx( i.place ) ), Steps( mat2x3f( dpdx( i.place ), dpdy( i.place ) ), mat2x2f( dpdx( i.uv ), dpdy( i.uv ) ) ) );
+	return painting( i, front, cross( dpdy( i.place ), dpdx( i.place ) ), Steps( mat2x3f( dpdx( i.place ), dpdy( i.place ) ) * eye.jitter.z, mat2x2f( dpdx( i.uv ), dpdy( i.uv ) ) * eye.jitter.z ) );
 
 }
 

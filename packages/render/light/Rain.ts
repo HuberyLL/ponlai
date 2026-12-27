@@ -33,7 +33,8 @@ export class Rain {
 
 		for ( const maps of [ this.high, this.low ] ) {
 
-			maps.aim( [ from ], [ [ 0, 0, 0 ] ], middle );
+			maps.want( [ from ], [ [ 0, 0, 0 ] ], middle );
+			maps.aim();
 			maps.draw();
 
 		}

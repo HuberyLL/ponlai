@@ -52,7 +52,7 @@ const LEVELS = 9, FLOORS = 12, PARTS = 6, TERMS = 9, SET = 8, FIT = halfFit();
 /** All the levels, the finest first. */
 export const ALL: readonly number[] = Array.from( { length: LEVELS }, ( _, level ) => level );
 /** A level's parts, which go on one at a time: so many cells each way, and so many parts. */
-const PART: Vec = [ 64, 64, 32 ];
+const PART: Vec = [ 64, 64, 16 ];
 export const PARTS_OF_A_LEVEL = CELLS.reduce( ( n, c, a ) => n * c / PART[ a ], 1 );
 /** Numbers to a cell: what is counted of it at a time (splat, skin, send), and its light and its faces packed (volume.wgsl). */
 const COUNTS = 27, LIGHT_WORDS = 7, FACE_WORDS = 3;

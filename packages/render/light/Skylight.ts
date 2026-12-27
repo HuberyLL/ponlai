@@ -40,11 +40,21 @@ export class Skylight {
 
 	}
 
-	/** `most`: so many maps of either kind go after the camera at a time (Maps.ts). */
-	aim( sky: Panorama, middle: Vec, most: number ): void {
+	/** Hands back how far each of its maps lags behind the camera (Maps.ts). */
+	want( sky: Panorama, middle: Vec ): number[] {
 
 		const shares = sharedOut( sky, this.toward );
-		for ( const maps of [ this.near, this.wide ] ) maps.aim( this.toward, shares, middle, most );
+		this.show( sky );
+		return [ this.near, this.wide ].flatMap( ( maps ) => maps.want( this.toward, shares, middle ) );
+
+	}
+
+	/** Those that lag so far or farther are to be drawn. */
+	aim( least: number ): void { for ( const maps of [ this.near, this.wide ] ) maps.aim( least ); }
+
+	/** The picture of the sky itself. */
+	private show( sky: Panorama ): void {
+
 		if ( sky.data === this.shown ) return;
 		this.shown = sky.data;
 		const { kit } = this, { width, height } = sky, levels = Math.max( 1, Math.log2( height ) - 1 );

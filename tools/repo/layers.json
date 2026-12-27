@@ -18,6 +18,7 @@
 		"packages/render/debug/FrameProfiler.ts",
 		"packages/render/debug/PipelineCounter.ts",
 		"packages/render/debug/Radiance.ts",
+		"packages/render/post/fsr3/Alone.ts",
 		"packages/island/debug/WindProbe.ts",
 		"packages/game/index.ts"
 	]

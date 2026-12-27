@@ -9,7 +9,7 @@ struct Eye {
 	right: vec4f,     // as long as half the picture is wide a metre away; w: the picture's width in pixels
 	up: vec4f,        // as long as half the picture is high; w: its height
 	ahead: vec4f,     // w: the height under which nothing is shown: that of the water a picture is mirrored in
-	jitter: vec4f,    // xy: this frame's shift of the picture, in halves of it
+	jitter: vec4f,    // xy: this frame's shift of the picture, in halves of it; z: how wide a pixel of the picture it is shown as is, over one of its own
 }
 
 /** The ray through a pixel's middle; its end lies one metre along the view. */
