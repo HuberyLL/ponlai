@@ -53,7 +53,7 @@ export const campfire = ( light: Vec, bright: number ): Kind => {
 
 	const bits: Vec = [ 0.9 * light[ 0 ], 0.46 * light[ 1 ], 0.16 * light[ 2 ] ];      // (redder than the flame)
 	return {
-		plays: { fire: 'campfire', wide: 0.31, high: 0.58, bright: 0.1 * bright },
+		plays: { fire: 'campfire', wide: 0.24, high: 0.58, bright: 1.2 * bright },
 		stirs: [ { wide: 0.2, rise: 2.1, whirl: 0.45, rough: 0.45, lasts: 0.6, held: true, over: 0.15 } ],
 		lets: [
 			{ of: embers( bits ), sizes: [ 7e-4, 2.6e-3 ], many: 16, law: - 1, from: { wide: 0.16, high: 0.06, off: 0.14 }, speed: [ 0.3, 1.5 ], opens: 0.2, lasts: Infinity, lives: 3 },

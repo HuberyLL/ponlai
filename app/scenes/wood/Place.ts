@@ -401,11 +401,11 @@ export class Place implements Stuff<DrawList> {
 		this.kit.device.queue.writeBuffer( this.shining4, 0, Float32Array.from( { length: materials.length * 4 }, ( _, i ) => i % 4 < 3 ? shows[ ( i >> 2 ) * 3 + i % 4 ] : 0 ) );
 		// (a fire burns among its logs, and each part of it looks out through other gaps; a torch's flame stands free on its pole, and its middle sees what all of it sees)
 		const { draught } = this, burning = ( name: string ) => this.standing( meshes.findIndex( ( m ) => m.name === name ) );
-		const lamp = ( { places, light, top }: PlaceFire, much: number, flame: Flame, eyes: number ): Lamp => ( {
-			eyes, size: 512, top, light: light.map( ( c ) => c * much * ( draught ? heightNow( flame, draught.time ) : 1 ) ) as unknown as Vec,
+		const lamp = ( { places, light, top }: PlaceFire, much: number, flame: Flame, eyes: number, bright = draught ? heightNow( flame, draught.time ) : 1 ): Lamp => ( {
+			eyes, size: 512, top, light: light.map( ( c ) => c * much * bright ) as unknown as Vec,
 			places: places.map( ( [ x, y, z, share ] ) => ( { at: draught ? danced( flame, [ x, y, z ], draught ) : [ x, y, z ], share } ) ),
 		} );
-		return { lamps: [ ...( fire && this.shining.fire ? [ lamp( fire, this.shining.fire, burning( 'fire/flame' )[ 0 ], 16 ) ] : [] ), ...( this.shining.torches ? burning( 'torch/flame' ).map( ( flame, i ) => lamp( torches[ i ], this.shining.torches!, flame, 1 ) ) : [] ) ], glows: this.glows() };
+		return { lamps: [ ...( fire && this.shining.fire ? [ lamp( fire, this.shining.fire, burning( 'fire/flame' )[ 0 ], 16, draught ? this.played?.flickers( draught.time ) : 1 ) ] : [] ), ...( this.shining.torches ? burning( 'torch/flame' ).map( ( flame, i ) => lamp( torches[ i ], this.shining.torches!, flame, 1 ) ) : [] ) ], glows: this.glows() };
 
 	}
 
@@ -454,6 +454,9 @@ export class Place implements Stuff<DrawList> {
 
 	/** All that glows now. */
 	get shown(): readonly SmallLight[] { return this.glowing.glows; }
+
+	/** Whether the camp fire burns at the hour that is shown. */
+	get burns(): boolean { return this.file.groups.some( ( g ) => this.file.meshes[ g.meshes[ 0 ] ].name === 'fire/flame' && this.hour !== null && this.stands( g, this.hour ) ); }
 
 	/** The fire's foot, its hot top now, how wide it is, and what its hottest bits send to the eye; null where none burns. */
 	embers(): { foot: Vec; at: Vec; wide: number; light: Vec } | null {
@@ -509,15 +512,13 @@ export class Place implements Stuff<DrawList> {
 
 	}
 
-	/** The file of the fire that is played back (packages/render/effects/Played.ts): when it is there, its flame is drawn and the wood's own is not. */
-	played: ArrayBuffer | null = null;
+	/** The camp fire's flame, played back (packages/render/effects/Played.ts): its file, and how its brightness goes, over what it is on the whole. */
+	played: { file: ArrayBuffer; flickers( time: number ): number } | null = null;
 
-	/** The flames that burn. */
+	/** The torches' flames, where they burn. (The camp fire's is played back.) */
 	flames(): DrawList | null {
 
-		if ( this.played ) return null;
-
-		const list = this.inside( this.choose( 'eye', ( mesh ) => this.emits( mesh ) !== undefined && ( this.shining[ this.file.materials[ this.file.meshes[ mesh ].material ].name.startsWith( 'torch' ) ? 'torches' : 'fire' ] ?? 0 ) > 0 ), [] );
+		const list = this.inside( this.choose( 'eye', ( mesh ) => this.emits( mesh ) !== undefined && this.file.meshes[ mesh ].name !== 'fire/flame' && ( this.shining[ this.file.materials[ this.file.meshes[ mesh ].material ].name.startsWith( 'torch' ) ? 'torches' : 'fire' ] ?? 0 ) > 0 ), [] );
 		return list.draws.length > 0 ? list : null;
 
 	}
