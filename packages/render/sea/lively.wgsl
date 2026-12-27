@@ -16,7 +16,7 @@ struct Lively {
 	shallow: f32,			// water less deep than this may be the edge of it: there is always something to do in it
 	every: u32,				// a tile left alone is run over once in so many steps
 	since: u32,				// for a picture: the tiles that have been run over since this step
-	slack: vec3u,
+	by: vec2i,				// how many tiles the field goes on
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Lively;
@@ -29,6 +29,9 @@ struct Lively {
 @group( 0 ) @binding( 7 ) var<storage, read_write> count: array<atomic<u32>>;
 @group( 0 ) @binding( 8 ) var list: texture_storage_2d<r32uint, write>;
 @group( 0 ) @binding( 9 ) var<storage, read_write> groups: array<u32>;
+
+@group( 0 ) @binding( 10 ) var<storage, read> from_: array<u32>;
+@group( 0 ) @binding( 11 ) var<storage, read_write> into: array<u32>;
 
 const BLOCK = 4u;
 const LISTED = 512u;
@@ -129,5 +132,17 @@ fn tell() {
 	groups[ 1 ] = ( n + 65534u ) / 65535u;
 	groups[ 2 ] = 1u;
 	textureStore( list, vec2u( 0u, textureDimensions( list ).y - 1u ), vec4u( n, 0u, 0u, 0u ) );
+
+}
+
+// The field has gone on: each tile gets what is known of the one that lay there, and a new one counts as if there had been something in it just now.
+@compute @workgroup_size( 8, 8 )
+fn slide( @builtin( global_invocation_id ) id: vec3u ) {
+
+	let size = ( P.cells + 7u ) / 8u;
+	if ( any( id.xy >= size ) ) { return; }
+	let q = vec2i( id.xy ) + P.by;
+	let known = all( q >= vec2i( 0 ) ) && all( q < vec2i( size ) );
+	into[ id.y * size.x + id.x ] = select( P.step, from_[ u32( max( q.y, 0 ) ) * size.x + u32( max( q.x, 0 ) ) ], known );
 
 }

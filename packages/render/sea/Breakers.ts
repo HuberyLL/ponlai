@@ -11,7 +11,7 @@ import type { Coast } from './Surf.ts';
 import type { Waves } from './Waves.ts';
 
 /** How the water hands itself to the foam: the numbers of carry.wgsl that a place may change. */
-export interface CarryKind { air: number; stir: number; ragged: number; dry: number; film: number; damp: number; uneven: number; torn: number; lip: number; beats: number; rubs: number; spats: number; holds: number; gouts: number; spills: number }
+export interface CarryKind { air: number; stir: number; ragged: number; dry: number; film: number; damp: number; uneven: number; torn: number; lip: number; beats: number; rubs: number; spats: number; holds: number; gouts: number; spills: number; /** whether the ground tells where the water is a river's, and what is otherwise there: `ragged`, `holds`, `gouts`, `rubs` */ rivers: number; river: readonly [ number, number, number, number ] }
 export interface CrumbKind {
 	/** of how many there is room, and how many a full layer of foam holds in a m² */
 	count: number;
@@ -52,7 +52,7 @@ export interface BreakersOptions {
 	bodies?: ( time: number ) => readonly WaterBody[];
 }
 
-const CARRY: CarryKind = { air: 0.5, stir: 0.05, ragged: 0.35, dry: 0.0015, film: 9, damp: 300, uneven: 0.12, torn: 0.1, lip: 0.35, beats: 0, rubs: 0, spats: 0, holds: 1e9, gouts: 0, spills: 0 };
+export const CARRY: CarryKind = { air: 0.5, stir: 0.05, ragged: 0.35, dry: 0.0015, film: 9, damp: 300, uneven: 0.12, torn: 0.1, lip: 0.35, beats: 0, rubs: 0, spats: 0, holds: 1e9, gouts: 0, spills: 0, rivers: 0, river: [ 0, 0, 0, 0 ] };
 const CRUMBS: CrumbKind = { count: 2e6, crowd: 4000, life: 7, small: 0.004, large: 0.025, wander: 0.004, seed: 17 };
 const SPRAY: SprayKind = { count: 1e6, seed: 9, least: 1.2, throws: 900, jet: 2.6, back: 0.5, drag: 2.3e-4, wind: [ 0, 0 ], strand: 0.55, large: 0.012, small: 0.0008, settles: 0.5, loose: 1, churns: 0, alike: 0, pace: 0.935, fine: 0.6, lumps: 1, gathers: 0, draws: 0.3, frays: 0, whole: 0 };
 const SILT: SiltKind = { lifts: 1.6, scours: 9, sinks: 0.02, spreads: 0.05, puff: 2.6, brings: 0, above: 1e9 };

@@ -31,7 +31,9 @@ struct Carry {
 	holds: f32,				// no more air than this share of its depth is beaten into the water
 	gouts: f32,				// 0 … 1: how unevenly a front that stands in a stream beats it in
 	spills: f32,			// how fast what a fall has driven down runs off where it comes up again, m/s down a slope of 1 of it; 0: nothing falls
-	slack: vec3f,
+	rivers: f32,			// 1: the last bit of a height in `ground` says whether the water over it is a river's, whose foam is another ( flows.wgsl )
+	slack: vec2f,
+	river: vec4f,			// there: `ragged`, `holds`, `gouts`, `rubs`
 };
 
 @group( 0 ) @binding( 0 ) var<uniform> P: Carry;
@@ -69,6 +71,8 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 	if ( any( id.xy >= P.cells ) ) { return; }
 
 	let at = id.y * P.cells.x + id.x;
+	let river = P.rivers > 0.0 && ( bitcast<u32>( ground[ at ] ) & 1u ) > 0u;
+	let kind = select( vec4f( P.ragged, P.holds, P.gouts, P.rubs ), P.river, river );
 	let x = P.corner + ( vec2f( id.xy ) + 0.5 ) * P.cell;
 	let p = ( x - P.from_corner ) / P.from_cell - 0.5;
 	let i = vec2i( floor( p ) );
@@ -147,7 +151,7 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 	let ahead = select( vec2f( 0.0, 1.0 ), fall / max( steep, 1e-4 ), steep > 0.02 );
 	let y = x - P.ride * P.time;
 	let lobe = noise2( y * 0.4, 21u ) + 0.7 * noise2( y * 1.1 + vec2f( 0.0, 0.5 * P.time ), 22u ) + 0.45 * noise2( y * 2.9 + vec2f( 1.1 * P.time, 0.0 ), 23u );
-	let r = p - ahead * P.ragged * lobe / P.from_cell;
+	let r = p - ahead * kind.x * lobe / P.from_cell;
 	let j = vec2i( floor( r ) );
 	let c = spline( r.x - floor( r.x ) );
 	let d = spline( r.y - floor( r.y ) );
@@ -175,7 +179,7 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 	let pace = sqrt( G * max( h, 0.05 ) );
 	let fast = rise / ( max( share, 0.05 ) * pace );
 	let uneven = clamp( 0.8 + 0.7 * lobe + 0.5 * tooth, 0.0, 2.0 );
-	let force = min( fast, 1.5 ) * edge * smoothstep( P.lip, P.lip + 0.3, fast ) * mix( 1.0, uneven, P.gouts );
+	let force = min( fast, 1.5 ) * edge * smoothstep( P.lip, P.lip + 0.3, fast ) * mix( 1.0, uneven, kind.z );
 	let shear = sqrt( 2.0 * ( ux.x * ux.x + uy.y * uy.y ) + ( ux.y + uy.x ) * ( ux.y + uy.x ) );
 	let own = P.torn * min( h, 1.0 ) * shear;
 	// Spray that falls back comes down in gouts, and each drives air under and stirs the water it hits.
@@ -193,6 +197,6 @@ fn main( @builtin( workgroup_id ) group: vec3u, @builtin( local_invocation_id ) 
 
 	}
 
-	flow[ at ] = as_flow( vec4f( w.zw + off, min( max( P.air * max( force, tip ), beaten ), P.holds * h ), max( max( P.stir * pace * pace * force, own * own ), max( 0.5 * beaten, P.rubs * dot( w.zw, w.zw ) ) ) ) );
+	flow[ at ] = as_flow( vec4f( w.zw + off, min( max( P.air * max( force, tip ), beaten ), kind.y * h ), as_other( max( max( P.stir * pace * pace * force, own * own ), max( 0.5 * beaten, kind.w * dot( w.zw, w.zw ) ) ), river ) ) );
 
 }
