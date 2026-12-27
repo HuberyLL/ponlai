@@ -222,6 +222,9 @@ export const swells = ( much: ( second: number ) => number, [ x, y, z ]: Vec = [
 
 };
 
+/** Ways: it runs out from its middle, fast at first, `under` metres below the event: a wave, through the air or, where the event is so far over it, along the ground. */
+export const outward = ( under = 0 ): Way => swells( ( second ) => 0.4 + 5 * ( 1 - Math.exp( - 2.2 * second ) ), [ 0, - under, 0 ] );
+
 /** Ways: it turns about the way the event goes, so many radians a second, and is as large as told. */
 export const turns = ( fast: number, much: ( second: number ) => number = () => 1 ): Way => ( second ) => {
 
