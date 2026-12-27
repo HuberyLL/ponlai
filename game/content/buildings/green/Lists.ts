@@ -26,12 +26,14 @@ import { FLIGHTS, RAILS } from '../city/Stairs.ts';
 import type { Straw } from '../europe/Coverings.ts';
 import type { EuropeKit } from '../europe/Building.ts';
 import { EUROPE_LISTS } from '../europe/Lists.ts';
+import type { TribeKit } from '../tribe/Building.ts';
+import { TRIBE_LISTS } from '../tribe/Lists.ts';
 import { BALUSTERS, SODS, TURF } from './Pieces.ts';
 import { BOARD, LICHENED, SOD, SPRAYED, STEM, THATCH, TRUNK, WEATHERED } from './Stuffs.ts';
 
 export interface GreenKit extends CityKit { grounds?: By<GroundKit> }
 /** With which hands a part is put up, one after the other: what one list has nothing for the next may have. */
-export type Hands = { as: 'city'; kit: GreenKit } | { as: 'ancient'; kit: AncientKit } | { as: 'europe'; kit: EuropeKit } | { as: 'china'; kit: HouseKit };
+export type Hands = { as: 'city'; kit: GreenKit } | { as: 'ancient'; kit: AncientKit } | { as: 'europe'; kit: EuropeKit } | { as: 'china'; kit: HouseKit } | { as: 'tribe'; kit: TribeKit };
 
 // ---- looks and skins that only this kind has
 
@@ -118,5 +120,6 @@ export const HANDS: Readonly<Record<string, readonly Hands[]>> = {
 	'ragged thatch': [ { as: 'ancient', kit: { walls: {}, roofs: { other: { cover: RAGGED } } } as unknown as AncientKit } ],
 	sandstone: KHMER, 'sandstone blocks': KHMER, 'dark deck': own( {} ), 'brick a': bricks( BRICKED.red ), 'brick b': bricks( BRICKED.brown ), 'pale block': own( { walls: { other: faced( CASTS.fair ), parapet: headed( faced( GREY_FACE ), coping( STONE_GREY, 0.25 ) ) }, fronts: { other: WINDOWS.steel } } ), road: own( {} ),
 	'brick old': bricks( BRICKED.red, WINDOWS.wooden ), 'cream old': rendered( [ 0.55, 0.47, 0.32 ] ), 'red old': rendered( [ 0.4, 0.17, 0.11 ] ), 'white old': rendered( [ 0.62, 0.6, 0.54 ] ), timber: own( {} ), glass: own( {} ), 'timber things': own( {} ), paved: own( {} ),
+	'reef house': [ { as: 'tribe', kit: TRIBE_LISTS.reef } ],
 	panels: [ { as: 'city', kit: CITY_LISTS.panels } ], abbey: [ { as: 'europe', kit: EUROPE_LISTS.abbey } ], 'white tall': [ { as: 'china', kit: whiteHouse( false ) } ], 'white tall, limed': [ { as: 'china', kit: whiteHouse( true ) } ], forest: [ { as: 'ancient', kit: ANCIENT.forest as AncientKit } ],
 };

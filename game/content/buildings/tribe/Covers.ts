@@ -149,15 +149,15 @@ function hipped( s: Structure, side: Side, straw: Straw, bed: number ): void {
 
 	const end = side.ends[ 1 ], { ridge: { tuft } } = straw;
 	if ( side.round || ! ( 'hip' in end ) || end.hip <= 0 ) return;
-	for ( const line of risesOf( side, 1, 'hip', bed + 0.72 * straw.of.thick ) ) {
+	for ( const line of risesOf( side, 1, 'hip', bed + 0.3 * straw.of.thick ) ) {
 
 		// ( the lowest hang no further than the eave does )
-		const all = runOf( line ), first = 0.8 * tuft.length[ 1 ], n = Math.max( 1, Math.round( ( all - first ) / 0.24 ) );
+		const all = runOf( line ), first = tuft.length[ 1 ] - 0.12, n = Math.max( 1, Math.round( ( all - first ) / 0.24 ) );
 		if ( all < first + 0.3 ) continue;
 		for ( let k = 0; k <= n; k ++ ) {
 
 			const c = Math.min( all - 0.05, first + k * ( all - first ) / n ), [ a, b ] = partOf( line, c - 0.05, c + 0.05 ), up = unit( less( b, a ) ), flat: Vec = unit( [ - up[ 2 ], 0, up[ 0 ] ] ), out: Vec = [ - up[ 1 ] * up[ 0 ], up[ 0 ] ** 2 + up[ 2 ] ** 2, - up[ 1 ] * up[ 2 ] ];
-			for ( const e of [ - 1, 1 ] ) s.place( s.kind( 'hip bunch', [], 5, ( mesh, seed ) => growBundle( mesh, { ...tuft, held: [ 0.12, 0.06 ], foot: [ 0.2, 0.09 ], tips: [ 0.16, 0.07 ] }, seed ), tuft ), from( from( mixed( a, b, 0.5 ), flat, e * 0.09 ), out, 0.02 + jog( s, 0.02 ) ), from( from( [ 0, 0, 0 ], up, - 1 ), flat, e * ( 0.3 + jog( s, 0.12 ) ), out, 0.12 ), out, { older: jog( s, 0.2 ), step: k } );
+			for ( const e of [ - 1, 1 ] ) s.place( s.kind( 'hip bunch', [], 5, ( mesh, seed ) => growBundle( mesh, { ...tuft, held: [ 0.12, 0.06 ], foot: [ 0.2, 0.09 ], tips: [ 0.16, 0.07 ] }, seed ), tuft ), from( from( mixed( a, b, 0.5 ), flat, e * 0.09 ), out, 0.02 + jog( s, 0.02 ) ), from( from( [ 0, 0, 0 ], up, - 1 ), flat, e * ( 0.42 + jog( s, 0.12 ) ), out, 0.02 ), out, { older: jog( s, 0.2 ), step: k } );
 
 		}
 

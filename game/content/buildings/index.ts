@@ -64,6 +64,7 @@ import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
 import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
 import { EUROPE_FOLK_SAMPLES } from './europe/Folk.ts';
 import { OTHERS_WORKS, OTHERS_WORK_SAMPLES } from './others/Works.ts';
+import { TRIBE_GREEN_SAMPLES, TRIBE_GREEN_WORKS, TRIBE_WORKS, TRIBE_WORK_SAMPLES } from './tribe/Works.ts';
 import { EUROPE1500_SCENE_SAMPLES } from './europe1500/Scenes.ts';
 import { EUROPE1500_WHOLE_SAMPLES, EUROPE1500_WORKS } from './europe1500/Wholes.ts';
 import type { Sample } from './Laying.ts';
@@ -196,6 +197,8 @@ export const TABLES = apart( {
 	europeWorks: { numbers: EUROPE_WORKS, samples: EUROPE_WORK_SAMPLES },
 	desertWorks: { numbers: DESERT_WORKS, samples: DESERT_WORK_SAMPLES },
 	othersWorks: { numbers: OTHERS_WORKS, samples: OTHERS_WORK_SAMPLES },
+	tribeWorks: { numbers: TRIBE_WORKS, samples: TRIBE_WORK_SAMPLES },
+	tribeGreen: { numbers: TRIBE_GREEN_WORKS, samples: TRIBE_GREEN_SAMPLES },
 	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
 	denseWorks: { numbers: DENSE_WORKS, samples: DENSE_WORK_SAMPLES },
 	greenWorks: { numbers: GREEN_WORKS, samples: GREEN_WORK_SAMPLES }, greenStoneWorks: { numbers: GREEN_STONE_WORKS, samples: GREEN_STONE_SAMPLES }, greenEuropeWorks: { numbers: GREEN_EUROPE_WORKS, samples: GREEN_EUROPE_SAMPLES }, greenChinaWorks: { numbers: GREEN_CHINA_WORKS, samples: GREEN_CHINA_SAMPLES },

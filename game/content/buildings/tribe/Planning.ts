@@ -152,7 +152,7 @@ export function handHouse( hand: Hand ): Skeleton {
 		if ( rows.length ) { const q = rows[ 0 ]; bars.push( lying( [ x - R - 0.7 * r, at( q ) - 3 * r, - q - 0.35 ], [ x - R - 0.7 * r, at( q ) - 3 * r, q + 0.35 ], 0.7 * r, 'tie' ) ); }
 
 	}
-	const over = ( e: RoofEnd ) => typeof e === 'string' ? 0.1 : 0.7 * e.over, line = ( z: number, y: number, q: number, name = 'plate' ) => lifted ? [ - 1, 1 ].map( ( e ) => lying( [ 0, y, z ], [ e * ( X + over( e > 0 ? front : back ) ), y + lifted.corner, z ], q, name, { bow: - 0.35 * lifted.corner, off: [ 0, 1, 0 ] } ) ) : [ lying( [ - X - over( back ), y, z ], [ X + over( front ), y, z ], q, name ) ];
+	const over = ( e: RoofEnd ) => typeof e === 'string' ? 0.1 : 0.7 * e.over, /** where a pole under the slopes ends: an end that slopes too has it short of its own */ stops = ( z: number ) => [ back, front ].map( ( e ) => e === 'hip' ? Math.max( 0.12, X + eave - ( half - Math.abs( z ) ) - 0.06 ) : X + over( e ) ), line = ( z: number, y: number, q: number, name = 'plate' ) => lifted ? [ - 1, 1 ].map( ( e ) => lying( [ 0, y, z ], [ e * ( X + over( e > 0 ? front : back ) ), y + lifted.corner, z ], q, name, { bow: - 0.35 * lifted.corner, off: [ 0, 1, 0 ] } ) ) : [ lying( [ - stops( z )[ 0 ], y, z ], [ stops( z )[ 1 ], y, z ], q, name ) ];
 	if ( frame ) bars.push( ...[ - Z, Z ].flatMap( ( z ) => line( z, plate - r, r ) ) );
 	bars.push( ...line( 0, top - r, r, 'ridge pole' ), ...[ ...rows, ...rows.length ? [] : [ Z / 2 ] ].flatMap( ( q ) => [ - q, q ] ).flatMap( ( z ) => line( z, at( z ) - 0.8 * r, 0.8 * r, 'purlin' ) ) );
 	// ( where nothing stands under it, the pole half way up lies on one across )
