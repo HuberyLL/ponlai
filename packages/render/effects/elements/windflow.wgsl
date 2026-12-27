@@ -27,6 +27,10 @@ struct Blowing {
 	trails: f32,      // how far the tail of a film has come off the shape, over how long the film is
 	glows: f32,       // how brightly it shines by itself
 	streams: f32,     // how many main streams most films keep to; 0: they are all over it
+	airs: f32,        // what part of the films are the body of air between the others: broad, even and faint
+	lies: f32,        // more than 0: what goes round a ball goes round upright, as wide as that is, and so far below its middle, metres
+	tips: f32,        // 1: what rolls up does so at the ends of an open shape
+	edge: f32,        // how closely lines crowd to the edge of the shape that lies toward its own x, and are bright there: 0 not at all
 	low: f32,         // where the shape begins along the way the event goes, metres, and how long it is that way
 	tall: f32,
 }
@@ -46,6 +50,11 @@ struct Film {
 	high: f32,
 	low: f32,
 	tall: f32,
+	lies: f32,        // in a ball: how far below its middle; 0: aslant about it
+	even: f32,        // 1: its lines are all alike
+	edge: f32,        // more than 0: it hangs back from an edge, and how closely its lines crowd there
+	past: f32,        // how far past the end of an open shape it is seen, over how long that is
+	beats: f32,       // how much farther than it has gone what one sees run along its lines has, metres
 	flies: f32,       // how far it has flown off since it was let go, metres; 0: it stays
 	arms: f32,        // and how much farther out its tail goes round, for each turn that it is behind
 	much: f32,        // how much of it there is; 0: it is not there
@@ -131,8 +140,8 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 		var s = spotOf( f, film.line_, film.begins, run, film.copy, film.stands );
 		if ( f.round > 0 ) { return s; }
 		// (what is fast cuts corners)
-		let a = spotOf( f, film.line_, film.begins, run - 0.2 * f.size, film.copy, film.stands );
-		let b = spotOf( f, film.line_, film.begins, run + 0.2 * f.size, film.copy, film.stands );
+		let a = spotOf( f, film.line_, film.begins, run - 0.3 * f.size, film.copy, film.stands );
+		let b = spotOf( f, film.line_, film.begins, run + 0.3 * f.size, film.copy, film.stands );
 		s.at = 0.25 * ( a.at + 2 * s.at + b.at );
 		s.off = normalize( a.off + 2 * s.off + b.off );
 		s.along = normalize( a.along + 2 * s.along + b.along );
@@ -141,7 +150,7 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 	}
 	let now = standing( f, film.copy, film.stands );
 	let middle = vec3f( now[ 0 ].w, now[ 1 ].w, now[ 2 ].w );
-	let axis = axisOf( e, f );
+	let axis = axisOf( e, film.lies );
 	if ( f.round == 0 ) {
 
 		// Round a body: one way that winds up it from its feet, wider and wider.
@@ -157,14 +166,21 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 	// In a ball: round and round, always as far from its middle.
 	var s = spotOf( f, film.line_, film.begins, 0, film.copy, film.stands );
 	let out = s.at - middle;
-	let high = dot( out, axis );
-	let aside = out - axis * high;
+	var high = dot( out, axis );
+	var aside = out - axis * high;
+	if ( film.lies > 0 ) {
+
+		// (on the ground: all as far out as the farthest, for there is the front of it)
+		aside *= length( out ) / max( length( aside ), 1e-6 );
+		high = 0.12 * abs( high ) - film.lies;
+
+	}
 	let far = roundAt( length( aside ), f );
 	let a = run / far;
 	// (it winds inward: so its tail stands off as an arm, and one sees which way it turns)
-	let arm = film.arms * pow( min( max( film.ahead + 0.6 * film.half - run, 0 ) / far, 9 ), 1.25 );
-	let round = ( aside * cos( a ) + cross( axis, aside ) * sin( a ) ) * ( 1 + arm );
-	s.at = middle + axis * ( high * ( 1 - 0.35 * min( arm, 1 ) ) ) + round;
+	let arm = select( 1.0, - 0.35, film.lies > 0 ) * film.arms * pow( min( max( film.ahead + 0.6 * film.half - run, 0 ) / far, 9 ), 1.25 );
+	let round = ( aside * cos( a ) + cross( axis, aside ) * sin( a ) ) * max( 1 + arm, 0.3 );
+	s.at = middle + axis * ( high * ( 1 - 0.35 * clamp( arm, 0, 1 ) ) ) + round;
 	s.off = normalize( round + axis * high );
 	s.along = normalize( cross( axis, round ) );
 	return s;
@@ -173,8 +189,8 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 /** How far is once round in a ball, over a full turn: at its middle it turns as one, farther out more and more slowly. */
 fn roundAt( aside: f32, f: Form ) -> f32 { return sqrt( aside * aside + 0.36 * f.size * f.size ); }
 
-/** What such films go round: the way the event goes; in a ball aslant, so that one sees into it. */
-fn axisOf( e: Power, f: Form ) -> vec3f { return normalize( e.toward + select( 0.0, 1.4, f.round > 0 ) * ( chances( vec3u( 83, 1, e.seed ), 0 ) - 0.5 ) ); }
+/** What such films go round: the way the event goes; in most balls aslant, so that one sees into them. */
+fn axisOf( e: Power, lies: f32 ) -> vec3f { return normalize( e.toward + select( 1.4, 0.0, lies > 0 ) * ( chances( vec3u( 83, 1, e.seed ), 0 ) - 0.5 ) ); }
 
 /** Which of the lines a film goes along, or which way round a body, 0 to 1: most films keep to the main streams, close together in their middle and loose at their edges. */
 fn gathered( b: Blowing, lot: vec2f ) -> f32 {
@@ -206,7 +222,16 @@ fn filmAt( film: Film, e: Power, along: f32, across: f32 ) -> vec3f {
 	// (what is thrown off is what has been there the longest: its tail)
 	let behind = clamp( 0.5 - 0.5 * along / film.half, 0, 1 );
 	let apart = 1 + film.frays * ( 1 - smoothstep( 0.0, 0.45, wentOf( film, along ) ) );
-	var at = s.at + over * ( across * film.broad * drawn * apart ) + up * to.y + s.off * ( film.lift + film.trail * behind * behind );
+	var aside = across * film.broad * drawn * apart;
+	var stands = film.lift + film.trail * behind * behind;
+	// (from an edge it hangs back: that cuts, and what comes off it is left behind)
+	if ( film.edge > 0 ) {
+
+		aside = ( across - 1 ) * film.broad * drawn;
+		stands = - stands;
+
+	}
+	var at = s.at + over * aside + up * to.y + s.off * stands;
 	// (what is let go flies on the way it was going, and eddies take hold of it)
 	let loose = film.flies > 0;
 	if ( loose ) { at += normalize( s.along + 0.35 * s.off ) * film.flies; }

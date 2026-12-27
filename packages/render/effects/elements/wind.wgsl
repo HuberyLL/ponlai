@@ -24,7 +24,8 @@
 		let first = chances( vec3u( k, 81, e.seed ), 0 );
 		let share = select( ( f32( k ) + 0.5 ) / f32( b.many ), ( f32( k - b.many ) + first.y ) / f32( max( b.flung, 1u ) ), goes );
 		// (what is let go is gone soon)
-		var life = select( e.lives, 0.5, goes ) * mix( 0.7, 1.3, first.x );
+		let lasts = goes && chances( vec3u( k, 81, e.seed ), 1 ).x > 0.88;       // (but for a few)
+		var life = select( select( e.lives, 0.5, goes ), 1.3, lasts ) * mix( 0.7, 1.3, first.x );
 		var turn = 0.0;
 		var born = 0.0;
 		var rate = 0.0;
@@ -41,9 +42,11 @@
 
 		}
 		let age = since - born;
-		if ( age <= 0 || age >= life || born < 0 ) { return; }
+		// (the first of it are under way before the event begins, and are drawn in from all round: a few, or all of what is there at once)
+		let early = ! goes && born < 0.1 && ( k % 3 == 0 || dueAt( f, false, 0.9 ).x < 0.1 );
+		if ( age <= 0 || age >= life || ( born < 0 && ! early ) ) { return; }
 		// (there are as many as there is of it when they begin)
-		let there = select( smoothstep( 0.0, 0.1, muchAt( f, born ).x - 0.9 * share ), 1, goes );
+		let there = select( smoothstep( 0.0, 0.1, muchAt( f, born ).x - 0.9 * share ), 1, goes || early );
 		if ( there <= 0 ) { return; }
 		let who = vec3u( k, 82 + 8 * u32( turn + 1 ), e.seed );
 		let a = chances( who, 0 );
@@ -54,7 +57,8 @@
 		// hardly turned; and some of those are narrow and fast, and run ahead.
 		let sort = chances( who, 42 ).x;
 		let rolls = goes || sort < b.rolled;
-		let thread = sort > 0.75;
+		let air = ! rolls && chances( who, 45 ).x < b.airs;
+		let thread = sort > 0.75 && ! air;
 		var film: Film;
 		film.form = b.form;
 		film.own = k * 1031 + u32( turn + 1 ) * 7919 + e.seed * 131;
@@ -63,10 +67,18 @@
 		film.orbits = select( 0.0, 1.0, kept.x < b.orbits );
 		film.climbs = b.climbs;
 		film.low = b.low;
+		film.lies = b.lies;
+		film.even = select( 0.0, 1.0, air );
 		film.tall = b.tall;
 		film.stands = f.begins + born + age * exp( - age / e.clings );
 		film.copy = min( u32( a.x * f32( f.copies ) ), f.copies - 1 );
 		film.begins = a.y;
+		if ( rolls && b.tips > 0 && f.round == 0 ) {
+
+			film.begins = 1 - 0.25 * a.y;
+			film.past = 0.3;
+
+		}
 		let main_ = gathered( b, vec2f( c.y, kept.y ) );
 		film.phase = 2 * PI * main_;
 		film.high = 0.07 * b.tall * ( kept.z - 0.5 );
@@ -78,6 +90,7 @@
 			// of a few places the one that lies farthest out: a whirl is hollow
 			let now_ = standing( f, film.copy, film.stands );
 			let middle = vec3f( now_[ 0 ].w, now_[ 1 ].w, now_[ 2 ].w );
+			let axis = axisOf( e, b.lies );
 			var most = 0.0;
 			for ( var t = 0u; t < 4; t ++ ) {
 
@@ -87,7 +100,28 @@
 
 					most = length( out );
 					film.line_ = line_;
-					whole = 2 * PI * roundAt( length( out - axisOf( e, f ) * dot( out, axisOf( e, f ) ) ), f );
+					whole = 2 * PI * roundAt( select( length( out - axis * dot( out, axis ) ), most, b.lies > 0 ), f );
+
+				}
+
+			}
+
+		}
+		if ( b.edge > 0 ) {
+
+			// of a few lines the one that lies the nearest to the edge
+			let there_ = standing( f, film.copy, film.stands );
+			let cuts = normalize( vec3f( there_[ 0 ].x, there_[ 1 ].x, there_[ 2 ].x ) );
+			var most = 0.5;
+			for ( var t = 0u; t < 12; t ++ ) {
+
+				let line_ = min( u32( chances( who, 10 + t ).x * f32( f.lines ) ), f.lines - 1 );
+				let off = dot( spotOf( f, line_, 0.5, 0, film.copy, film.stands ).off, cuts );
+				if ( off > most ) {
+
+					most = off;
+					film.line_ = line_;
+					film.edge = b.edge;
 
 				}
 
@@ -100,8 +134,11 @@
 		if ( goes ) { film.half = min( film.half, 0.12 * whole ); }
 		// (an open line is passed by as many at its foot as at its end)
 		let closed = f.round > 0;
-		film.ahead = run * ( age - select( 0.5 * life, 0, closed ) );
-		film.broad = e.broad * select( select( mix( 0.45, 1, d.y ), mix( 0.12, 0.32, d.y ), thread ), mix( 0.25, 0.45, d.y ), rolls );
+		// (nor does it leave a short one: it stays, and what one sees run along it goes on as fast)
+		let goes_on = select( min( run, 0.6 * whole / life ), run, closed );
+		film.ahead = goes_on * ( age - select( 0.5 * life, 0, closed ) );
+		film.beats = ( run - goes_on ) * age;
+		film.broad = e.broad * select( select( mix( 0.45, 1, d.y ), mix( 0.12, 0.32, d.y ), thread ), mix( 0.25, 0.45, d.y ), rolls ) * select( 1.0, 1.7, air );
 		film.lean = ( d.x * 2 - 1 ) * mix( PI, 0.4, b.flat_ ) * abs( d.x * 2 - 1 );
 		// (round a body they open upward like a funnel: standing straight up they would all turn back at one place)
 		if ( film.orbits > 0 && ! closed ) { film.lean -= 0.8; }
@@ -125,24 +162,31 @@
 		let trails = b.trails * mix( 0.2, 1.5, more.z * more.z );
 		film.trail = select( 2 * film.half * trails * smoothstep( 0.0, 0.6, part ), 0, closed );
 		film.arms = select( 0, trails, closed && ! goes );
+		// (what comes first comes from farther off, its head before its tail)
+		let nears = select( 1 - smoothstep( 0.0, 0.7, since ), 0, goes );
+		if ( closed ) { film.arms += 1.2 * nears; } else { film.trail += 0.8 * min( f.size, 1 ) * nears; }
+		// (what hangs back from an edge lies in one plane with it)
+		if ( film.edge > 0 ) { film.lean = 0.5 * PI + 0.25 * film.lean; }
 		if ( film.orbits > 0 && ! closed ) { film.lift += 0.05 * b.tall * more.z; }
 		if ( goes ) {
 
 			// A piece of it breaks away and flies off straight, goes apart, and is rolled up on its way.
+			let slows = select( 2.4, 0.9, lasts );
 			film.ahead = 0;
-			film.flies = 0.01 + max( e.throws * pow( rate, 0.72 ) * mix( 0.4, 1, c.x ), run ) * ( 1 - exp( - 2.4 * age ) ) / 2.4;
+			film.beats = 0;
+			film.flies = 0.01 + max( e.throws * pow( rate, 0.72 ) * mix( 0.4, 1, c.x ), run ) * ( 1 - exp( - age * slows ) ) / slows;
 			film.broad *= 1 + 2 * part;
 
 		}
 		film.glows = b.glows;
-		film.gauze = b.gauze * select( 1.0, 2.0, rolls );
+		film.gauze = b.gauze * select( 1.0, 2.0, rolls || air );
 		film.rough = select( 0.02, 0.3, rolls );
 		film.frays = select( 1.0, 0.0, closed || film.orbits > 0 );
 		// (a few are thick and many hardly there)
 		let lot = chances( who, 41 ).x;
-		film.much = b.thick * there * mix( 0.15, 1, lot * lot * lot ) * select( select( 1.0, 0.5, thread ), 2.0, rolls );
+		film.much = b.thick * there * select( mix( 0.15, 1, lot * lot * lot ) * select( select( 1.0, 0.5, thread ), 2.0, rolls ), mix( 0.06, 0.14, lot ), air );
 		if ( goes ) { film.much *= smoothstep( 0.0, 0.08, part ) * smoothstep( 1.0, 0.1, part ); }
-		else { film.much *= smoothstep( 0.0, 0.25, part ) * smoothstep( 1.0, 0.55, part ) * smoothstep( 0.1, 0.8, muchAt( f, since ).x ); }
+		else { film.much *= smoothstep( 0.0, 0.25, part ) * smoothstep( 1.0, 0.55, part ) * select( 1, smoothstep( 0.1, 0.8, muchAt( f, since ).x ), since > f.holds ) * smoothstep( 0.0, 0.2, since ); }
 		films[ id.x ] = film;
 		return;
 
@@ -163,24 +207,27 @@
 	// They do not lie evenly: they draw together into locks and part again.
 	var across = ( f32( row ) + 0.5 + 0.9 * ( lot.x - 0.5 ) ) / f32( ROWS ) * 2 - 1;
 	across += 0.5 * lumpsAt( vec3f( across * 0.3 + f32( film.own % 1013 ) * 0.61803, along * 0.12 / sqrt( film.half ), 0.3 ) ).w;
+	if ( film.edge > 0 ) { across = 1 - 2 * pow( clamp( 0.5 - 0.5 * across, 0, 1 ), 1 + film.edge ); }
 	// It has a head and a long tail, so one sees which way it goes; and its lines do not all begin and end at one place. Few of them are strong.
 	let behind = 0.5 - 0.5 * along / film.half - 0.6 * lot.y;
-	var much = film.much * mix( 0.06, 1, pow( lot.z, 4 ) ) * smoothstep( 0.0, 0.35, behind ) * smoothstep( 0.95 - 0.3 * lot.y, 0.1, behind );
+	var much = film.much * mix( mix( 0.06, 1, pow( lot.z, 4 ) ), 1, film.even ) * smoothstep( 0.0, 0.35, behind ) * smoothstep( 0.95 - 0.3 * lot.y, 0.1, behind );
 	// None is alike all along: here and there are gaps between them, and on each go stretches that are bright at their head and
 	// fade toward their tail. Those go with it: by them one sees that it runs.
 	let more = chances( vec3u( film.own, row, 87 ), 1 );
-	let gaps = lumpsAt( vec3f( across * 0.45, along * 0.1 / sqrt( film.half ), f32( film.own % 911 ) * 0.383 ) );
-	let beat = fract( along / ( film.half * mix( 0.45, 0.8, more.x ) ) + 0.75 * more.y + 1.5 * gaps.x );
+	let runs = along - film.beats;
+	let gaps = lumpsAt( vec3f( across * 0.45, runs * 0.1 / sqrt( film.half ), f32( film.own % 911 ) * 0.383 ) );
+	let beat = fract( runs / ( film.half * mix( 0.45, 0.8, more.x ) ) + 0.75 * more.y + 1.5 * gaps.x );
 	let head = smoothstep( 0.0, 0.85, beat );
-	much *= smoothstep( - 0.2, 0.12, gaps.z ) * ( 0.2 + 2.3 * head * head * smoothstep( 1.0, 0.9, beat ) );
+	much *= mix( smoothstep( - 0.2, 0.12, gaps.z ) * ( 0.2 + 2.3 * head * head * smoothstep( 1.0, 0.9, beat ) ), 1, 0.7 * film.even );
+	if ( film.edge > 0 ) { much *= 0.35 + 2 * pow( clamp( 0.5 + 0.5 * across, 0, 1 ), 6 ); }
 	let f = formOf( film.form );
 	if ( f.round == 0 ) {
 
 		// (an open shape is thin where it begins, and its lines do not all end at one place)
-		let went = wentOf( film, along ) + 0.3 * more.z * more.z;
-		much *= smoothstep( - 0.05, 0.25, went - 0.3 * more.x * more.x ) * smoothstep( 1.04, 0.85, went );
+		let went = wentOf( film, along ) + select( 0.3, 0.12, film.edge > 0 ) * more.z * more.z;
+		much *= smoothstep( - 0.05, select( 0.4, 0.2, film.edge > 0 ), went - 0.3 * more.x * more.x ) * smoothstep( 1.04, 0.85, went - film.past );
 		// (nor does it hide a face)
-		if ( film.orbits > 0 ) { much *= mix( 1, 0.12, smoothstep( 0.68, 0.92, went ) ); }
+		if ( film.orbits > 0 ) { much *= mix( 1, 0.12, smoothstep( 0.68, 0.92, went ) ) * ( 1 - film.even * smoothstep( 0.4, 0.62, went ) ); }
 
 	}
 	places[ id.x ] = vec4f( filmAt( film, powers[ film.form ], along, across ), much );

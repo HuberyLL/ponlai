@@ -19,9 +19,11 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 	let first = chances( vec3u( k, room, e.seed ), 0 );
 	let life = 1.5 * e.lives * mix( 0.7, 1.3, first.x );
 	let turn = floor( since / life + first.y );
-	let born = ( turn - first.y ) * life;
+	// (the first of it is taken up as the wind comes)
+	let begun = ( turn - first.y ) * life;
+	let born = select( begun, dueAt( f, false, first.z ).x, begun < 0 );
 	let age = since - born;
-	if ( born < 0 || age <= 0 || muchAt( f, born ).x < 0.95 * first.z ) { return Borne( vec3f( 0 ), vec3f( 0 ), 0, 0 ); }
+	if ( age <= 0 || age >= begun + life - born || ( begun >= 0 && muchAt( f, born ).x < 0.95 * first.z ) ) { return Borne( vec3f( 0 ), vec3f( 0 ), 0, 0 ); }
 	let who = vec3u( k, room + 1 + 8 * u32( turn + 1 ), e.seed );
 	let a = chances( who, 0 );
 	let c = chances( who, 1 );
@@ -31,6 +33,7 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 	film.orbits = select( 0.0, 1.0, chances( who, 3 ).x < b.orbits );
 	film.climbs = b.climbs;
 	film.low = b.low;
+	film.lies = b.lies;
 	film.tall = b.tall;
 	film.phase = 2 * PI * gathered( b, a.yx );
 	film.high = 0.1 * b.tall * ( c.x - 0.5 );
@@ -58,7 +61,7 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 		at[ j ] = p + curled( ( p - f.flow * ( e.runs * t ) ) / large + vec3f( 0, 0.21 * f32( k % 7 ), 0 ) ) * ( 0.2 * e.curls * large * ( 1 - exp( - 1.6 * t / sqrt( large ) ) ) );
 
 	}
-	let part = age / life;
+	let part = age / ( begun + life - born );
 	return Borne( at[ 0 ], at[ 1 ], age, smoothstep( 0.0, 0.15, part ) * smoothstep( 1.0, 0.8, part ) );
 
 }
