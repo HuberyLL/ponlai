@@ -178,6 +178,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How a rock face or a loose ground of `packages/island/ground/` comes out on a shape or a whole land: grown there and written as raw arrays, to be looked at in Blender | `tools/island/ground/export.mjs` |
 | Grow corals, sponges, anemones and shells one at a time and write them as raw arrays for Blender, a variant of their numbers too (`--variants`), and how much light each small patch gives off by night (`--gives`) | `tools/island/reef/export.mjs` |
 | Grow a stretch of sea floor, with everything that stands on it, and write it as raw arrays for Blender; the places it knows are `tools/island/reef/places.mjs` | `tools/island/reef/scene.mjs` |
+| How a part of a building, or a piece of a roof or a wall, of `packages/island/building/` comes out: grown there and written as raw arrays, to be looked at in Blender | `tools/island/building/export.mjs` |
 
 ## Game: the game's tools (`tools/game/`)
 
