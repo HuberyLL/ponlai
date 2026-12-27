@@ -63,6 +63,8 @@ const OFF = 0.14, TURNED = 0.3;
 const READY = 12, IMPATIENT = 18, NEAR = 12, FAR = 30, ARE_THERE = 1, SETTLED = 2.5;
 /** and the share of all that where nothing goes from hand to hand and no hand touches the other: nothing there makes up for arms that set out from elsewhere */
 const APART = 0.7;
+/** how far off (m) the other is no longer in the way of an arm; and the hands of one who is at nothing with him */
+const CLOSE = 1.6, NOWHERE = [ - 1, - 1 ] as const;
 /** how much more it counts where one is who stays; and who has not gone faster than that (m/s) for so many seconds stays */
 const STAYS = 50, SLOW = 0.15, LINGERS = 1.6;
 /** frames before the end of a capture at which it is over (Performer.ts `LAST`), the least it is gone on by, and every how many it is looked at */
@@ -105,6 +107,9 @@ export class Together {
 	private stood = 0;
 	/** who of them stays, for the other to come to him (-1: neither yet); the seconds each has stood, and where he was as that was last looked at */
 	private stays: number;
+	/** where whoever stays came to stand: the other comes to him there, however he sways or turns about since, and he goes back to it. (Were
+	 * it wherever he now is, what he strays by would be the place he is sent to, and he would stray further.) */
+	private readonly stand: BodyPlace = { x: 0, z: 0, turn: 0 };
 	private readonly rests = [ 0, 0 ];
 	private readonly was: [ BodyPlace, BodyPlace ];
 	/** how far each of them last was off where the act has him (m) */
@@ -126,6 +131,7 @@ export class Together {
 		const act = Math.floor( pick * known[ 0 ].length ), { begins } = known[ 0 ][ act ];
 		this.seated = begins.map( ( way, i ) => way !== 'free' && bodies[ i ].moves === way ) as [ boolean, boolean ];
 		this.stays = this.seated.indexOf( true );
+		if ( this.stays >= 0 ) Object.assign( this.stand, bodies[ this.stays ].place );
 		this.was = bodies.map( ( { place } ) => ( { ...place } ) ) as [ BodyPlace, BodyPlace ];
 		this.points = bodies.map( ( { place } ) => ( { ...place } ) ) as [ BodyPlace, BodyPlace ];
 		this.starts = bodies.map( ( { place } ) => ( { ...place } ) ) as [ BodyPlace, BodyPlace ];
@@ -308,13 +314,13 @@ export class Together {
 	 * for TURNS of a leg); and how far off they are there: more or less what it costs them. */
 	private laid( act: number, at: number, mirrored: boolean ): { place: BodyPlace; mirrored: boolean; off: number } {
 
-		const own = [ 0, 1 ].map( ( who ) => this.placeOf( who, act, at, mirrored, null, { x: 0, z: 0, turn: 0 } ) ), are = this.bodies.map( ( { place } ) => place );
+		const own = [ 0, 1 ].map( ( who ) => this.placeOf( who, act, at, mirrored, null, { x: 0, z: 0, turn: 0 } ) ), are = this.bodies.map( ( { place } ) => place ), to = are.map( ( place, i ) => i === this.stays && ! this.begun ? this.stand : place );
 		const heavy = this.seated.map( ( _, i ) => i === this.stays ? STAYS : 1 ), all = heavy[ 0 ] + heavy[ 1 ], legs = this.bodies.map( ( { body } ) => body.leg ), mean = ( of: ( i: number ) => number ) => ( of( 0 ) * heavy[ 0 ] + of( 1 ) * heavy[ 1 ] ) / all;
-		const px = mean( ( i ) => own[ i ].x ), pz = mean( ( i ) => own[ i ].z ), qx = mean( ( i ) => are[ i ].x ), qz = mean( ( i ) => are[ i ].z );
+		const px = mean( ( i ) => own[ i ].x ), pz = mean( ( i ) => own[ i ].z ), qx = mean( ( i ) => to[ i ].x ), qz = mean( ( i ) => to[ i ].z );
 		let sin = 0, cos = 0;
 		for ( const i of [ 0, 1 ] ) {
 
-			const ax = own[ i ].x - px, az = own[ i ].z - pz, bx = are[ i ].x - qx, bz = are[ i ].z - qz, turns = ( TURNS * legs[ i ] ) ** 2, a = are[ i ].turn - own[ i ].turn;
+			const ax = own[ i ].x - px, az = own[ i ].z - pz, bx = to[ i ].x - qx, bz = to[ i ].z - qz, turns = ( TURNS * legs[ i ] ) ** 2, a = to[ i ].turn - own[ i ].turn;
 			sin += heavy[ i ] * ( az * bx - ax * bz + turns * Math.sin( a ) );
 			cos += heavy[ i ] * ( ax * bx + az * bz + turns * Math.cos( a ) );
 
@@ -368,7 +374,7 @@ export class Together {
 		if ( t < this.searched + SEARCH ) return;
 		const dt = t - this.searched, { act, mirrored } = this.plan, { bodies } = this, { off } = this.laid( act, 0, mirrored );
 		this.searched = t;
-		this.waits( dt );
+		this.waits( dt, off );
 		this.plans();
 		// (who stands sways: from as near as that on they are, until one of them leaves)
 		this.stood = off < ( this.stood ? FAR : NEAR ) || Math.min( ...this.rests ) > LINGERS ? this.stood + dt * ( off < ARE_THERE ? SETTLED : 1 ) : 0;
@@ -381,8 +387,9 @@ export class Together {
 
 	}
 
-	// Who has stood for a while stays, for good: the other sees him stand, and comes.
-	private waits( dt: number ): void {
+	// Who has stood for a while stays, for good: the other sees him stand, and comes. Where both are there already nobody has to: they are
+	// where the act fits the two best, and to fit it to the one alone would send the other off again.
+	private waits( dt: number, off: number ): void {
 
 		const { bodies, was, rests } = this;
 		bodies.forEach( ( { place }, i ) => {
@@ -391,7 +398,12 @@ export class Together {
 			Object.assign( was[ i ], place );
 
 		} );
-		if ( this.stays < 0 && Math.max( ...rests ) > LINGERS ) this.stays = rests[ 1 ] > rests[ 0 ] ? 1 : 0;
+		if ( this.stays < 0 && off >= NEAR && Math.max( ...rests ) > LINGERS ) {
+
+			this.stays = rests[ 1 ] > rests[ 0 ] ? 1 : 0;
+			Object.assign( this.stand, bodies[ this.stays ].place );
+
+		}
 
 	}
 
@@ -471,11 +483,20 @@ export class Together {
 
 	}
 
-	/** The other of one of them, `early` seconds from now, for that one to keep out of. */
-	beside( body: Performer, early: number, ground: Ground ): Beside | null {
+	/** The other of one of them, `early` seconds from now, for that one to keep out of: as the act has him, or, where that one is not at it
+	 * (`acts`), as he is now, since two who come to each other are near before they begin. Null: he is far off. */
+	beside( body: Performer, early: number, ground: Ground, acts: boolean ): Beside | null {
 
 		const who = this.whoIs( body ), t = this.clocks[ who ] + early, nth = this.nth( t );
-		if ( nth < 0 ) return null;
+		if ( ! acts || nth < 0 ) {
+
+			const other = this.bodies[ 1 - who ], { place } = other, { space, bodily } = this.them[ 1 - who ];
+			if ( Math.hypot( place.x - body.place.x, place.z - body.place.z ) > CLOSE ) return null;
+			other.appears( bodily );
+			space.set( place, ground( place.x, place.z ), 0, 0, other.body.leg );
+			return { volume: other.volume, space, bodily, on: NOWHERE };
+
+		}
 		const { act, mirrored } = this.plays[ nth ], f = this.frameAt( nth, t ), { space, bodily } = this.stands( 1 - who, nth, f, ground, this.strays[ 1 - who ] ), on = [ - 1, - 1 ];
 		for ( const { by, hand, part, from, to, spot } of this.acts[ who ][ act ].touches ) if ( spot && by === who && f > from - COMES * 30 && f < to + COMES * 30 ) on[ mirrored ? 1 - hand : hand ] = mirrored ? MIRRORED[ part ] : part;
 		return { volume: this.bodies[ 1 - who ].volume, space, bodily, on };

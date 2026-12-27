@@ -34,7 +34,10 @@ seen of it. A step has five stages, each in one place:
    to begin. It leaves a capture where what its limbs are at ends, if that is soon: an arm caught in the
    middle of a stroke would jerk. Walking up, turning, stopping, sitting down, lying down and bending for a
    load are the same search, so there is no state for any of them and no table of transitions.
-   Falling is too: a fall is an act, gone through from its beginning to its end, and what it leaves the body as is a
+   A body gets to what it is asked for out of what it does now, or on its feet, never through a third thing that nobody
+   asked for: the captured person may have lain down before he stood, and the body does not. And an act is begun at its
+   beginning, not where its end looks like standing.
+   Falling is found by the same search: a fall is an act, gone through from its beginning to its end, and what it leaves the body as is a
    rest like any other. So whoever an act leaves lying goes on to the captured rest nearest to how he then lies, of
    whichever way that is, and stays in it for as long as the act is asked for.
 3. **The lead** ([Lead.ts](Lead.ts)). Where a body is to be is a point that sets off, stops and turns
@@ -150,7 +153,8 @@ of the library, and what its hands are at.
 - **Each is drawn into its place** with the least jerk, from the speed it has, and in no less time than that takes.
 - **What touches, touches.** Hands that meet come to the middle between where the two have theirs, or as near to it as the smaller one's
   arm gets; a hand that lies on the other comes to the same place of the skin that one has. It is one more thing asked of the whole body
-  in the fit, and each keeps its arms out of the other's body as out of its own.
+  in the fit, and each keeps its arms out of the other's body as out of its own, on the side of it the captured arm is on, from when
+  they come near each other on.
 - **Two of unlike size** are as far apart as goes with their mean size, and get as far with each step as the smaller can.
 - What can be gone on with (walking arm in arm, talking) goes on from its end by the same question, for as long as it is asked for; two
   who walk so go where they are sent.

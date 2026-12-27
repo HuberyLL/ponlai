@@ -24,8 +24,9 @@ performers. A figure is given its own set and `work` together (`packages/figure/
 
 `man.more` and `woman.more` hold the ways nothing asks for yet (running, pushing, a load shared by
 two, dancing, fighting, balancing). `feats` holds what neither performer did and both share: a fighter's blows and
-wards, falls, climbing, swimming, tumbling, pushes, and the manners of walking of one actor. `blows` holds what one more
-performer did for fights: being hit, a blade in one hand, spells, blows and kicks. The motion preview shows them. A
+wards, falls, climbing, swimming, tumbling and pushes. `manners` holds the manners of walking of one actor. `blows` holds what one more
+performer did for fights: being hit, a blade in one hand, spells, blows and kicks. `bouts` holds karate, alone and against
+another who was captured at once, and kickboxers who spar; `dances` holds dancers. The motion preview shows them. A
 job that comes to need one moves its stretches to a set that is loaded from the start.
 
 ## The manifest
@@ -110,6 +111,11 @@ which lies along the world's axes in the T pose.
 | --- | --- | --- |
 | `rocketbox` | `.fbx` of a character's bones | `blender -b -P tools/motion/convert/fbx-dump.py -- <dumps> <fbx>...`, then `python3 tools/motion/convert/biped.py <dumps> artifacts/motion-takes/rocketbox` |
 | `pushes` | `.c3d`, the places of markers | `python3 tools/motion/convert/pushes.py <folder of the .c3d> artifacts/motion-takes/pushes` |
+| `karate` | `.c3d`, joints and axes solved beside the markers | `python3 tools/motion/convert/karate.py <folder of the .c3d> artifacts/motion-takes/karate` |
+| `kickcap`, `emokine` | `.mvnx` and `.xlsx` of a suit of sensors | `python3 tools/motion/convert/xsens.py <folder> artifacts/motion-takes/<source>` |
+| `emm-upc` | `.bvh` with other rests | `python3 tools/motion/convert/emm-upc.py <DataEMM> artifacts/motion-takes/emm-upc` |
+| `lanna` | `.fbx` | `fbx-dump.py` as above, then `python3 tools/motion/convert/lanna.py <dumps> artifacts/motion-takes/lanna` |
+| `jbear`, `rapa`, `backalley` | `.fbx` | `fbx-dump.py` as above, then `python3 tools/motion/convert/vendors.py <dumps> <out>` |
 
 ## From a take to the library
 
@@ -145,8 +151,8 @@ that weighs this does not get into such a moment by the way.
 
 ## Adding motion
 
-1. Find a take, first by the set's own performer. Its licence must allow a public repository and a
-   commercial game; read its own text, and credit it in `CREDITS.md`.
+1. Find a take, first by the set's own performer. Its licence must let it be sold inside a game, even if
+   its own files may not be handed on; read its own text, and credit it in `CREDITS.md`.
 2. Look at it: `node tools/motion/sticks.mjs <take.bvh> <out.png>` draws it as stick figures, and
    `node tools/motion/stance.mjs <source> <skeleton.bvh|-> <take.bvh>` prints its stances with their seconds.
 3. Add its stretch, from standing to standing, so that the way in and the way out are the performer's

@@ -10,7 +10,7 @@ import type { Sex } from './Ages.ts';
 
 const SHARED = 'work';
 const SETS: Readonly<Record<Sex, string>> = { male: 'man', female: 'woman' };
-const FURTHER: Readonly<Record<Sex, readonly string[]>> = { male: [ 'man.more', 'feats', 'blows' ], female: [ 'woman.more', 'feats', 'blows' ] };
+const FURTHER: Readonly<Record<Sex, readonly string[]>> = { male: [ 'man.more', 'feats', 'manners', 'blows', 'bouts', 'dances' ], female: [ 'woman.more', 'feats', 'manners', 'blows', 'bouts', 'dances' ] };
 const file = ( set: string ) => fetchAsset( `characters/motions/${ set }.motion` ).then( ( answer ) => {
 
 	if ( ! answer.ok ) throw new Error( `characters/motions/${ set }.motion: ${ answer.status }` );

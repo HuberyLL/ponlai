@@ -503,6 +503,7 @@ function look( figure, showing, Body = Performer, other = null ) {
 
 	};
 	let went = null;
+	const ups = [];
 	for ( let n = 0; two ? ! play.over : n < play.length / STEP; n ++ ) {
 
 		play.step();
@@ -539,7 +540,13 @@ function look( figure, showing, Body = Performer, other = null ) {
 			EVERY_JOINT.forEach( ( j ) => keep( 'stirs', [ Math.hypot( ...seen.rate.subarray( j * 3, j * 3 + 3 ) ), JOINTS[ j ] ], t ) );
 
 		}
-		if ( lies ) r.down = [ Math.max( STANDS - shown.places[ 1 ] / leg, 0 ), '', t ];
+		// (at the end: as high as he is within the last second, since hips sink between two steps)
+		if ( lies ) {
+
+			ups.push( shown.places[ 1 ] / leg );
+			r.down = [ Math.max( STANDS - Math.max( ...ups.slice( - 1 / STEP ) ), 0 ), '', t ];
+
+		}
 		FEET.forEach( ( part, i ) => {
 
 			const { frame, mirrored } = shown.moment, { over, goes } = seen.foot( i, level );
@@ -740,7 +747,7 @@ const FAULTS = [
 		};
 
 	} ), /another moment, times within a second/ ],
-	[ 'blind to what a capture costs to leave', 'man', 'run', Blind, /slower on its way/ ],
+	[ 'blind to what a capture costs to leave', 'woman', 'storm', Blind, /slower on its way/ ],
 	[ 'going down before the captured one does', 'woman', 'log', early( 20 ), /going down ahead/ ],
 	[ 'its thumb back along what it carries', 'man', 'axe', bodyWith( ( hands ) => Object.defineProperty( hands, 'points', { get: () => - 1, set: nothing } ) ), /a hand from where the captured/ ],
 	[ 'a hand turned over', 'woman', 'reach', twisted( J.rightHand, 0, () => Math.PI / 2 ), /wrung/ ],
@@ -750,7 +757,7 @@ const FAULTS = [
 		if ( together.begun && body === together.bodies[ 0 ] && ! ( together.lost > 0.5 ) ) together.clocks[ 0 ] -= STEP, together.lost = ( together.lost ?? 0 ) + STEP;
 
 	} ) ), /a hand from what it is at|from where they are to be/ ],
-	[ 'nearer to each other than the act has them, and not keeping out of each other', 'man', 'two greet 1a', pairWith( ( together ) => {
+	[ 'nearer to each other than the act has them, and not keeping out of each other', 'man', 'two console 1a', pairWith( ( together ) => {
 
 		const placeOf = together.placeOf.bind( together );
 		together.beside = () => null;

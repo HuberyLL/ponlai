@@ -446,21 +446,26 @@ export class Touches {
 			space.into( _at, 0, _at, 0 );
 			const x = _at[ 0 ] - places[ PARTS[ b ] * 3 ], y = _at[ 1 ] - places[ PARTS[ b ] * 3 + 1 ], z = _at[ 2 ] - places[ PARTS[ b ] * 3 + 2 ];
 			if ( x * x + y * y + z * z > REACH * REACH ) continue;
-			// (as deep in it as the pose given has it, up to a little: two who lean on each other touch)
-			const out = ( body: Body ) => {
+			// (how far it is out of that by the way in `_n`, as the other has it, or by the shortest one, which is then in `_n`)
+			const by = ( body: Body, shortest: boolean ) => {
 
 				from.outOf( _at, 0, body.at, a * 3 );
 				space.into( _at, 0, _at, 0 );
-				const far = gapFrom( volume[ b ], turns, places, _at[ 0 ], _at[ 1 ], _at[ 2 ], _n );
-				turn( _n, 0, space.turned, 0, _n, 0 );
-				seenFrom( _n, 0, from.turned, 0, _n, 0 );
+				const far = ( shortest ? gapFrom : pastPart )( volume[ b ], turns, places, _at[ 0 ], _at[ 1 ], _at[ 2 ], _n );
+				turn( _w, 0, space.turned, 0, _n, 0 );
+				seenFrom( _w, 0, from.turned, 0, _w, 0 );
 				// (the other's lengths are in its own legs)
-				return far * space.leg / from.leg - ( reached = ringReach( body.volume[ part ], ring, body.turns, _n ) );
+				return far * space.leg / from.leg - ( reached = ringReach( body.volume[ part ], ring, body.turns, _w ) );
 
-			}, least = Math.min( Math.max( out( person ), - DEEP ), lies ? - GIVES : CLEAR ), now = out( figure );
+			}, apart = by( person, true );
+			_c.set( _n );
+			// (as deep in it as the pose given has it, up to a little: two who lean on each other touch; and on the side of it that the
+			// pose given is on, as with its own parts, or it would stay on whichever it was pushed to once)
+			const least = Math.min( Math.max( apart, - DEEP ), lies ? - GIVES : CLEAR ), out = by( figure, true );
+			const now = aside( _n, _c, out, Math.max( smooth( - out / INTO ), 1 - smooth( apart / PASSES ) ), () => by( figure, false ) );
 			if ( now >= least + SOFT ) continue;
-			for ( let k = 0; k < 3; k ++ ) _p[ k ] = figure.at[ a * 3 + k ] - _n[ k ] * reached;
-			fit.pull( PARTS[ part ], _p[ 0 ], _p[ 1 ], _p[ 2 ], _n, 1 );
+			for ( let k = 0; k < 3; k ++ ) _p[ k ] = figure.at[ a * 3 + k ] - _w[ k ] * reached;
+			fit.pull( PARTS[ part ], _p[ 0 ], _p[ 1 ], _p[ 2 ], _w, 1 );
 			fit.keep( now - least, OUT );
 
 		}
@@ -694,4 +699,4 @@ function seenBy( was: ArrayLike<number>, is: ArrayLike<number>, joint: number, w
 }
 
 const SIDEWARD = [ 1, 0, 0 ] as const, UPWARD = [ 0, 1, 0 ] as const, DOWNWARD = [ 0, - 1, 0 ] as const, FORWARD = [ 0, 0, 1 ] as const, AXES = [ SIDEWARD, UPWARD, FORWARD ] as const;
-const _at = new Float64Array( 3 ), _n = new Float64Array( 3 ), _d = new Float64Array( 3 ), _e = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 ), _c = new Float64Array( 3 ), _p = new Float64Array( 3 ), _s = new Float64Array( 3 ), _under = new Float64Array( 3 ), _spot = new Float64Array( 4 );
+const _at = new Float64Array( 3 ), _n = new Float64Array( 3 ), _d = new Float64Array( 3 ), _e = new Float64Array( 3 ), _a = new Float64Array( 3 ), _b = new Float64Array( 3 ), _c = new Float64Array( 3 ), _w = new Float64Array( 3 ), _p = new Float64Array( 3 ), _s = new Float64Array( 3 ), _under = new Float64Array( 3 ), _spot = new Float64Array( 4 );

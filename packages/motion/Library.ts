@@ -174,6 +174,8 @@ export class Library {
 	/** a frame's way of moving (an index into `ways`), and what the body has hold of: 1 and 2 the ground
 	 * under its left and its right foot, 4 and 8 a load in its left and its right hand */
 	readonly way: Uint8Array;
+	/** the way of moving a frame is of, or, between two, the one it comes out of (BETWEEN: none before it in its stretch) */
+	readonly out: Uint8Array;
 	readonly contact: Uint8Array;
 	/** what it costs to leave the capture at each frame (Coding.ts `Raw`) */
 	readonly leaving: Uint8Array;
@@ -281,6 +283,8 @@ export class Library {
 		}
 		this.stretches = stretches;
 		this.acts = acts;
+		this.out = this.way.slice();
+		for ( const { start, count } of stretches ) for ( let f = start + 1; f < start + count; f ++ ) if ( this.out[ f ] === BETWEEN ) this.out[ f ] = this.out[ f - 1 ];
 		this.gripped();
 		this.runs = this.ways.map( ( _, w ) => this.runsOf( w ) );
 		this.shouldered();
@@ -343,12 +347,27 @@ export class Library {
 	}
 
 	/** The first frame that leads up to one, no earlier than `from`, its hands full, or empty, as they are there (`holds`). Who lies
-	 * because an act left him so did not lie down: nobody who is to lie down falls for it. */
+	 * because an act left him so did not lie down: nobody who is to lie down falls for it. And who stands at it, or for a while before
+	 * it, comes to it out of what he did last and nothing before that: nobody who is to stand lies down first, to get up again. */
 	private leads( to: number, from: number, holds = this.contact[ to ] >> 2 > 0 ): number {
 
-		let f = to, stood = 0;
-		while ( f > from && this.contact[ f - 1 ] >> 2 > 0 === holds && ! ( this.through[ this.way[ f - 1 ] ] && this.lies( f - 1 ) ) && ( to - f < LEAD * this.fps || stood < FROM_FEET * this.fps ) ) if ( this.hips[ -- f * 3 + 1 ] / PLACE >= STOOD ) stood ++;
-		return f;
+		const { way, fps } = this, own = way[ to ], stands = this.hips[ to * 3 + 1 ] / PLACE >= STOOD;
+		// (`last`: what he did last before it, and `since` when)
+		let f = to, stood = 0, last = own, since = to;
+		while ( f > from && this.contact[ f - 1 ] >> 2 > 0 === holds && ! ( this.through[ way[ f - 1 ] ] && this.lies( f - 1 ) ) && ( to - f < LEAD * fps || stood < FROM_FEET * fps ) ) {
+
+			const does = way[ f - 1 ];
+			if ( does !== BETWEEN && does !== last ) {
+
+				if ( last !== own && ( stands || stood >= FROM_FEET * fps ) ) break;
+				last = does;
+
+			}
+			if ( this.hips[ -- f * 3 + 1 ] / PLACE >= STOOD ) stood ++;
+			if ( does === last ) since = f;
+
+		}
+		return last === own ? f : since;
 
 	}
 

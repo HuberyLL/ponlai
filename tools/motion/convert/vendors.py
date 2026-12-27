@@ -1,0 +1,61 @@
+"""Animations that studios and artists give away as .fbx on a character's skeleton (Motus Man, Unreal's Manny, Mixamo's), as takes that take.mjs reads.
+
+Usage:
+  blender -b -P tools/motion/convert/fbx-dump.py -- <dumps> <fbx>...
+  python3 -I tools/motion/convert/vendors.py <dumps> <out>
+
+Each file holds the pose its skeleton was built in: arms out to the side, or hanging half way down with the elbows a little bent. That pose is straightened
+into the T pose: a limb that is bent in it has its hinge there, a straight one is turned by the least that brings it to where it points in a T, and
+a hand's side is the line of its knuckles.
+"""
+import glob, os, sys
+import numpy as np
+sys.path.insert( 0, os.path.dirname( os.path.abspath( __file__ ) ) )     # (python3 -I leaves the script's own folder out)
+from bvh import JOINTS, PARENT, frame, write
+
+def sided( left, right, parts ): return [ p.format( s ) for s in ( left, right ) for p in parts ]
+MIXAMO = [ 'Hips', 'Spine1', 'Spine2', 'Neck', 'Head', *sided( 'Left', 'Right', ( '{}Shoulder', '{}Arm', '{}ForeArm', '{}Hand' ) ), *sided( 'Left', 'Right', ( '{}UpLeg', '{}Leg', '{}Foot', '{}ToeBase' ) ) ]
+MANNY = [ 'pelvis', 'spine_03', 'spine_05', 'neck_01', 'head', *sided( 'l', 'r', ( 'clavicle_{}', 'upperarm_{}', 'lowerarm_{}', 'hand_{}' ) ), *sided( 'l', 'r', ( 'thigh_{}', 'calf_{}', 'foot_{}', 'ball_{}' ) ) ]
+# the first bone of the index finger and of the little one, by side
+KNUCKLES = ( ( '{}HandIndex1', '{}HandPinky1', ( 'Left', 'Right' ) ), ( 'index_01_{}', 'pinky_01_{}', ( 'l', 'r' ) ) )
+AXES = np.array( [ [ 1, 0, 0 ], [ 0, 0, 1 ], [ 0, -1, 0 ] ], float )     # Blender's (z up, facing -y) to ours
+X, Y, Z = np.eye( 3 )
+BENT = 0.1     # rad: an elbow bent by more shows its hinge
+
+
+def unit( v ): return v / np.linalg.norm( v )
+
+
+def least( a, b ):
+    """the least turn that brings one way to another"""
+    a, b = unit( a ), unit( b ); v = np.cross( a, b ); K = np.array( [ [ 0, -v[ 2 ], v[ 1 ] ], [ v[ 2 ], 0, -v[ 0 ] ], [ -v[ 1 ], v[ 0 ], 0 ] ] ); return np.eye( 3 ) + K + K @ K / ( 1 + a @ b )
+
+
+def convert( path, out ):
+
+    d = np.load( path ); names = [ str( n ).split( ':' )[ -1 ] for n in d[ 'names' ] ]; fps = float( d[ 'fps' ] )
+    bones = MANNY if 'pelvis' in names else MIXAMO; index = [ names.index( b ) for b in bones ]
+    turned = lambda M: np.einsum( 'ij,...jk->...ik', AXES, M[ ..., :3, :3 ] / np.linalg.norm( M[ ..., :3, :3 ], axis = -2, keepdims = True ) )
+    rest, pose = d[ 'rest' ].astype( float ), d[ 'pose' ][ :, index ].astype( float ); R0 = turned( rest[ index ] ); P0 = rest[ index ][ :, :3, 3 ] @ AXES.T; at = { n: P0[ j ] for j, n in enumerate( JOINTS ) }
+    own = lambda n: rest[ names.index( n ), :3, 3 ] @ AXES.T
+    A = np.tile( np.eye( 3 ), ( len( JOINTS ), 1, 1 ) )     # what brings each bone from the pose it was built in to the T pose
+    for s, w, k in ( ( 'Left', 1, 0 ), ( 'Right', -1, 1 ) ):
+        J = lambda b: JOINTS.index( s + b ); A[ J( 'Shoulder' ) ] = np.eye( 3 )
+        u, f = at[ s + 'ForeArm' ] - at[ s + 'Arm' ], at[ s + 'Hand' ] - at[ s + 'ForeArm' ]; n = np.cross( unit( u ), unit( f ) )
+        if np.linalg.norm( n ) > BENT: to = frame( w * X, -w * Y ); A[ J( 'Arm' ) ], A[ J( 'ForeArm' ) ] = to @ frame( u, n ).T, to @ frame( f, n ).T
+        else: A[ J( 'Arm' ) ], A[ J( 'ForeArm' ) ] = least( u, w * X ), least( f, w * X )
+        first, last, sides = KNUCKLES[ bones is MANNY ]; a, b = own( first.format( sides[ k ] ) ), own( last.format( sides[ k ] ) )
+        A[ J( 'Hand' ) ] = frame( w * X, Z ) @ frame( ( a + b ) / 2 - at[ s + 'Hand' ], a - b ).T
+        A[ J( 'UpLeg' ) ], A[ J( 'Leg' ) ] = least( at[ s + 'Leg' ] - at[ s + 'UpLeg' ], -Y ), least( at[ s + 'Foot' ] - at[ s + 'Leg' ], -Y )
+        # (a foot lies as it stands, and points ahead)
+        toe = ( at[ s + 'ToeBase' ] - at[ s + 'Foot' ] ) * [ 1, 0, 1 ]; A[ J( 'Foot' ) ] = A[ J( 'ToeBase' ) ] = least( toe, Z )
+    T = A @ R0; offsets = np.array( [ np.zeros( 3 ) if p < 0 else A[ p ] @ ( P0[ j ] - P0[ p ] ) for j, p in enumerate( PARENT ) ] )
+    turns = np.einsum( 'fbij,bkj->fbik', turned( pose ), T ); hips = pose[ :, 0, :3, 3 ] @ AXES.T
+    # an artist's first frame that is the skeleton's own pose is no part of what was done
+    still = np.abs( turns[ 0 ] @ A - np.eye( 3 ) ).max() < 0.02; turns, hips = turns[ int( still ): ], hips[ int( still ): ]
+    if len( turns ) < fps / 2: return
+    name = os.path.basename( path )[ :-4 ].replace( ' ', '_' ); write( os.path.join( out, name + '.bvh' ), turns, offsets, hips, fps ); print( name, len( turns ), fps, 'its first frame left out' if still else '' )
+
+
+os.makedirs( sys.argv[ 2 ], exist_ok = True )
+for f in sorted( glob.glob( os.path.join( sys.argv[ 1 ], '*.npz' ) ) ): convert( f, sys.argv[ 2 ] )

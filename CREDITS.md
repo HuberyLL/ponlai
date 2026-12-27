@@ -96,7 +96,7 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   low-passed, fitted to one skeleton, a round of walking gone on with, and those who sit put together from its pieces.
 - *The 100STYLE Dataset*, Ian Mason, Sebastian Starke and Taku Komura ("Real-Time Style Modelling of Human Locomotion via
   Feature-Wise Transformations and Local Motion Phases", 2022), [doi.org/10.5281/zenodo.8127870](https://doi.org/10.5281/zenodo.8127870),
-  CC-BY-4.0: the manners of walking of `feats.motion`, whose takes `tools/motion/library.json` names; changed: cut, low-passed,
+  CC-BY-4.0: `public/characters/motions/manners.motion`, whose takes `tools/motion/library.json` names; changed: cut, low-passed,
   fitted to one skeleton.
 - *Full Body Motion Capture of Single Individuals Following External Perturbations from Different Directions*, Thomas Chatagnon,
   [doi.org/10.5281/zenodo.10512652](https://doi.org/10.5281/zenodo.10512652), CC-BY-4.0: those who are pushed and catch
@@ -110,6 +110,21 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
 - *Motion Capture footage by Haley Tuffles*, [haleytuffles.com](https://haleytuffles.com/motioncapture), free to use,
   personally or commercially: `public/characters/motions/blows.motion`, whose takes `tools/motion/library.json` names;
   changed: cut, low-passed, the feet and the floor put right, fitted to one skeleton.
+- Those who fight in `public/characters/motions/bouts.motion`, whose takes `tools/motion/library.json` names; changed: read as one
+  skeleton's joints, cut, low-passed, the feet and the floor put right, fitted to one skeleton. *Optical motion capture dataset of
+  selected techniques in beginner and advanced Kyokushin karate athletes*, Agnieszka Szczęsna, Monika Błaszczyszyn and Magdalena
+  Pawlyta (2021), [doi.org/10.1038/s41597-021-00801-5](https://doi.org/10.1038/s41597-021-00801-5), CC0-1.0; and *KickCap*, Joël Singer,
+  [osf.io/pqnw5](https://osf.io/pqnw5), CC-BY-4.0.
+- Those who dance in `public/characters/motions/dances.motion`, changed likewise: *A Multimodal Dataset of Traditional Lanna Dance*,
+  Kitti Puritat, [doi.org/10.5281/zenodo.24150940](https://doi.org/10.5281/zenodo.24150940), CC-BY-4.0; and *EMOKINE*, Julia F.
+  Christensen et al., [doi.org/10.5281/zenodo.7821844](https://doi.org/10.5281/zenodo.7821844), CC-BY-4.0.
+- Some of `public/characters/motions/feats.motion`, changed likewise: *Environment-aware Motion Matching*, Jose Luis Ponton et al.,
+  [doi.org/10.5281/zenodo.17220516](https://doi.org/10.5281/zenodo.17220516), CC-BY-4.0, one who carries a box, ducks,
+  jumps, walks as between others and with something held to the shoulder; *FreeMotionPack1*, JBear Animation, [github.com/J-Beardmore/FreeMotionPack1](https://github.com/J-Beardmore/FreeMotionPack1),
+  CC0-1.0, beckoning, halting and cheering; the mudra samples of Rapa Motion, [rapamotion.itch.io](https://rapamotion.itch.io/mudra-samples),
+  free for personal and commercial work; and an axe swung, of the *Woodcutter Starter Kit*, Back Alley Technology,
+  [backalleytechnology.itch.io](https://backalleytechnology.itch.io/woodcutter-starter-kit), free inside games and films; its own files
+  may not be sold or shared again, so they are not here.
 - *CMU Graphics Lab Motion Capture Database*, Carnegie Mellon University,
   [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), through Bruce Hahne's MotionBuilder-friendly BVH
   release: free for all uses, and it may be included in products but not resold directly, even

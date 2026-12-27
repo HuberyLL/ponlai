@@ -273,6 +273,8 @@ export class Performer {
 	// what it is at with another, how far it was off its place in that as it began, how fast it went beside it, and the seconds it takes to
 	// get there; how far each hand is at what of that one, and where (legs, seen from it), and how free each is of that
 	private part: Part | null = null;
+	// and whom it is to do that with, on its way to it too
+	private nearby: Together | null = null;
 	private readonly apart = new Float64Array( 3 );
 	private readonly veers = new Float64Array( 3 );
 	private nears = 0;
@@ -400,7 +402,7 @@ export class Performer {
 		this.whole.reset();
 		this.laden = load !== null && ! single && library.contact[ Math.floor( this.at ) ] >> 2 > 0;
 		this.lent = this.took = false;
-		this.part = null;
+		this.part = this.nearby = null;
 		this.weighed = - 1;
 		this.hands.reset( load, this.body, single ? goes || library.keeps[ asked ] : this.laden );
 		this.touches.reset();
@@ -455,6 +457,7 @@ export class Performer {
 
 		const { library, body } = this, part = intent.with?.at( this, this.early ) ?? null;
 		if ( part ) return this.goWith( dt, intent, part, ground );
+		this.nearby = intent.with ?? null;
 		if ( intent.with && ! intent.with.begun ) intent = intent.with.sends( this, intent );
 		// (what it was at with another is over: it looks for what to go on with as if it were asked for something else)
 		if ( this.part ) this.wished = '';
@@ -490,6 +493,7 @@ export class Performer {
 	// A step in which it does something with another: the moment of the library it goes by, and where it is, are the act's to say.
 	private goWith( dt: number, intent: Intent, part: Part, ground: Ground ): void {
 
+		this.nearby = intent.with!;
 		const { library, place, wish, lead, gait } = this, anew = this.part?.nth !== part.nth, rate = this.quicker, was = this.at;
 		this.intent = intent;
 		this.ground = ground;
@@ -1131,6 +1135,13 @@ export class Performer {
 
 	}
 
+	/** The same, as it is now. */
+	appears( out: Bodily ): void {
+
+		this.showing( this.at, this.mirrored, out );
+
+	}
+
 	// For how many frames, of `most`, it may go on by its capture, whatever that shows: until that is over, or its hands take
 	// something or let go of it.
 	private lasts( frame: number, most = LAST ): number {
@@ -1275,7 +1286,7 @@ export class Performer {
 		const by = { library, body, space, under, turns, places, volume, captured: feet.captured, turned: feet.turned, own: this.now, before: this.ago, passed: this.passed, laden: this.laden, lent: this.lent, there: this.met && this.there, near: ( frames: number ): number => this.met ? smooth( library.nearAt( this.met, this.at + frames ) ) : 0, legs: this.standing, anew, frame, mirrored, lies: wish.lies, busy: wish.height !== null, until, left, pace: this.quicker * library.fps, slow: this.pace, later, touched, leftHanded: this.leftHanded };
 		hands.wish( dt, by, ground );
 		this.reach( ground );
-		const beside = this.part && this.intent!.with!.beside( this, this.early, ground );
+		const beside = this.nearby && this.nearby.beside( this, this.early, ground, this.part !== null );
 		for ( let i = 0; i < 2; i ++ ) this.freed[ i ] = hands.free[ i ] * ( 1 - this.share[ i ] );
 		touches.read( dt, feet.turned, feet.captured, turns, places, volume, under, this.freed, ( seconds ) => {
 
