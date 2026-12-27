@@ -16,6 +16,7 @@ export const FIELDS = [ 'name', 'kind', 'class', 'author', 'source', 'licence', 
 
 // licences whose terms let a file be passed on to anybody; an expression of several needs them all
 const FREE = /^(own|public-domain|CC0-1\.0|CC-BY-[1-4]\.\d|CC-BY-SA-[1-4]\.\d|MIT|Apache-2\.0|BSD-[23]-Clause|OFL-1\.1|LicenseRef-CMU-Mocap)$/;
+const SCRIPT = /\.(?:py|sh|mjs|js|ts)$/;
 const TEXT = /\.(py|sh|mjs|mts|ts|js|html)$/, TEXT_MAX = 300e3;
 const ASSET = /\.(glb|gltf|fbx|obj|blend|bvh|motion|bin|npy|npz|exr|hdr|ktx2|png|jpe?g|webp|mp4|mkv|mov|wav|mp3|ogg|flac|zip|7z)$/i;
 const DAY = 86400e3;
@@ -206,6 +207,8 @@ export class Library {
 					one.bytes += bytes;
 					one.files ++;
 					one.newest = Math.max( one.newest, st.mtimeMs );
+					// (a script needs what it reads wherever it lies, in another thing's folder too)
+					if ( SCRIPT.test( e.name ) && st.size < TEXT_MAX ) texts.push( file );
 
 				} else if ( TEXT.test( e.name ) && st.size < TEXT_MAX ) texts.push( file );
 				else if ( ASSET.test( e.name ) ) {
