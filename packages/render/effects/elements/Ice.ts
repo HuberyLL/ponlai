@@ -1,12 +1,15 @@
-// Ice: crystals that grow out of a shape (icegrown.wgsl). Tall ones stand in herds, small ones and the flakes of a crust
-// cover what lies between, and ferns of frost creep ahead of them. The white ones are things of the scene, and through the clear ones one sees what is behind, on
-// the way that light takes inside them (iceinner.wgsl).
+// Ice: crystals that grow out of a shape (icegrown.wgsl). Tall ones stand in herds, small ones and the plates of a crust
+// cover what lies between, ferns of frost creep ahead of them, and mist as heavy as fine rain sinks off them. The white ones
+// are things of the scene; through the clear ones one sees what is behind, on the way that light takes inside them
+// (iceinner.wgsl).
 import { BUFFER, type Bindings, type GpuBuffer, type RenderPass } from '../../detail/Gpu.ts';
 import { GREATER, SUNWARD, type Drawer, type Lent, type Moment, type Over, type Own } from '../Drawer.ts';
 import { Specks } from '../../light/Specks.ts';
 import { element } from '../Energy.ts';
+import type { Release } from '../Happening.ts';
 import { placesOn } from '../Held.ts';
 import { Layer } from '../Layer.ts';
+import { STEAM } from '../stuffs.ts';
 import type { Fits } from '../trials.ts';
 import { WRITES } from '../Writes.ts';
 import common from '../../light/common.wgsl?raw';
@@ -67,20 +70,26 @@ export interface Rimed {
 	stays: number;
 }
 
-export const ice = element<Rimed>( 'ice', { spires: 480, herd: 16, tall: 0.34, slim: 0.09, splays: 0.8, druse: 3600, short: 0.08, crust: 2000, plate: 0.06, thick: 0.014, frost: 2000, frond: 0.06, creeps: 0.25, dust: 200, deep: 0.12, thickest: [], clear: 0.75, rime: 0.4, bare: 0, leans: 0.35, grows: 0.5, stays: 0, lives: 0.6 } );
+/** What comes off it: `breath` kilograms a second of mist, whose drops are so large that it sinks and creeps along the ground, and `dust` kilograms of what breaking ice is ground to. */
+const cold = ( breath: number, dust: number ): Release[] => [
+	{ of: STEAM, leaves: 'stays', sizes: [ 5e-5, 9e-5 ], mass: breath, speed: [ 0.02, 0.14 ], opens: 0.7, lives: 1.8 },
+	{ of: STEAM, leaves: 'goes', sizes: [ 2e-5, 1.4e-4 ], mass: dust, speed: [ 0.1, 0.9 ], opens: 0.8, lives: 1.4 },
+];
+
+export const ice = element<Rimed>( 'ice', { spires: 480, herd: 16, tall: 0.34, slim: 0.09, splays: 0.8, druse: 3600, short: 0.08, crust: 2000, plate: 0.06, thick: 0.014, frost: 2000, frond: 0.06, creeps: 0.25, dust: 200, deep: 0.12, thickest: [], clear: 0.75, rime: 0.4, bare: 0, leans: 0.35, grows: 0.5, stays: 0, lives: 0.6, sparks: cold( 2e-3, 3e-3 ) } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const iceOn: Fits<typeof ice> = {
-	ball: [ { what: { spires: 128, tall: 0.27, druse: 2700, short: 0.07, crust: 200, plate: 0.05, thick: 0.008, frost: 700, frond: 0.035, dust: 80, leans: 0 } } ],
-	stream: [ { what: { stays: 2.2, spires: 1600, tall: 0.6, druse: 5400, short: 0.13, crust: 3000, plate: 0.08, leans: 1.1 } } ],
+	ball: [ { what: { spires: 128, tall: 0.27, druse: 3600, short: 0.075, crust: 700, plate: 0.02, thick: 0.006, frost: 700, frond: 0.035, dust: 80, leans: 0, sparks: cold( 7e-4, 1e-3 ) } } ],
+	stream: [ { what: { stays: 2.2, spires: 1600, tall: 0.6, druse: 5400, short: 0.13, crust: 3000, plate: 0.08, leans: 1.1, sparks: cold( 4e-3, 4e-3 ) } } ],
 	person: [ { what: { spires: 320, tall: 0.17, druse: 3600, short: 0.045, crust: 1600, plate: 0.05, thick: 0.006, frost: 5000, frond: 0.045, clear: 0.85, rime: 0.3, deep: 0.02, thickest: [ [ 0.08, 1.4, 0.17, 0.13 ], [ - 0.07, 1.4, - 0.15, 0.13 ], [ - 0.45, 1.38, - 0.02, 0.13 ], [ 0.06, 0.92, 0.21, 0.14 ], [ 0.1, 0.33, 0.07, 0.16 ], [ - 0.01, 0.33, - 0.14, 0.16 ], [ - 0.1, 1.6, 0.03, - 0.14 ] ] } } ],
-	ring: [ { what: { spires: 420, tall: 0.24, druse: 4500, short: 0.055, crust: 2600, leans: 0.8 } } ],
-	blade: [ { what: { spires: 210, tall: 0.16, slim: 0.08, druse: 2700, short: 0.03, crust: 1800, plate: 0.022, thick: 0.006, leans: 1.6, frond: 0.035 } } ],
-	wave: [ { what: { spires: 560, tall: 0.5, druse: 4500, short: 0.09, crust: 2600, plate: 0.06, grows: 0.25, creeps: 0.1 } } ],
+	ring: [ { what: { spires: 640, tall: 0.26, druse: 5400, short: 0.07, crust: 2000, plate: 0.03, leans: 0.8 } } ],
+	blade: [ { what: { spires: 320, tall: 0.16, slim: 0.08, druse: 3600, short: 0.035, crust: 1500, plate: 0.022, thick: 0.005, leans: 1.8, frost: 1400, frond: 0.03 } } ],
+	wave: [ { what: { spires: 800, tall: 0.6, druse: 5400, short: 0.12, crust: 3000, plate: 0.07, grows: 0.25, creeps: 0.1 } } ],
 	phoenix: [
-		{ what: { spires: 350, tall: 0.2, slim: 0.06, druse: 2700, short: 0.05, crust: 1400, plate: 0.022, thick: 0.006, leans: 2.4 } },
-		{ what: { spires: 140, tall: 0.12, druse: 1350, short: 0.035, crust: 900, plate: 0.02, thick: 0.006, leans: 1.2 } },
-		{ what: { spires: 210, tall: 0.18, slim: 0.06, druse: 1800, short: 0.04, crust: 900, plate: 0.02, thick: 0.006, leans: 2.4 } },
+		{ what: { spires: 480, tall: 0.22, slim: 0.06, druse: 2700, short: 0.06, crust: 900, plate: 0.02, thick: 0.005, leans: 2.4 } },
+		{ what: { spires: 160, tall: 0.12, druse: 1350, short: 0.04, crust: 600, plate: 0.02, thick: 0.005, leans: 1.4 } },
+		{ what: { spires: 320, tall: 0.2, slim: 0.06, druse: 1800, short: 0.045, crust: 900, plate: 0.018, thick: 0.005, leans: 2.4 } },
 	],
 };
 

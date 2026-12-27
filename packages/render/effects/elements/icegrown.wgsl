@@ -67,6 +67,15 @@ fn jerked( x: f32, lot: f32 ) -> f32 {
 
 }
 
+/** How far it has come on with what is left, 0 to 1: a step now and then, each a little less than the last, and one at another moment than the others. */
+fn slowly( x: f32, lot: f32 ) -> f32 {
+
+	let k = x + lot;
+	let n = floor( k ) + smoothstep( 0.75, 1.0, fract( k ) ) - smoothstep( 0.75, 1.0, lot );
+	return 1 - exp( - 0.5 * max( n, 0 ) );
+
+}
+
 /** When a place on a shape has its turn, as a share of all there is: neighbours one after another. */
 fn turnOf( f: Form, spot: Spot, along: f32, lot: f32 ) -> f32 {
 
@@ -106,31 +115,53 @@ fn freeAt( r: Rimed, spot: Spot ) -> bool {
 
 }
 
-/** A place for something on a shape, by chance: on its surface, for the lines of a body go on above it as flames would, and there the way along them is the way off it. `seeks`: out of some places it takes the one where most grows. */
-fn foundOn( r: Rimed, f: Form, who: vec3u, copy: u32, from_: f32, to: f32, second: f32, seeks: bool ) -> Spot {
+/** One of the places on a shape, which of its lines that is on, and how far along it. */
+struct Found { spot: Spot, line_: u32, along: f32 }
 
-	var best: Spot;
+/** How near ice is, 0 to 1, where there is none: frost runs out from its rim. */
+fn rimAt( r: Rimed, spot: Spot ) -> f32 {
+
+	var near = 0.0;
+	for ( var i = 0u; i < PLACES; i ++ ) { if ( r.thickest[ i ].w > 0 ) { near = max( near, 1 - smoothstep( 0.9, 2.1, distance( spot.own, r.thickest[ i ].xyz ) / r.thickest[ i ].w ) ); } }
+	return near;
+
+}
+
+/** What it looks for: any place, those where most ice grows, or those near its rim. */
+const ANY = 0u;
+const LUSH = 1u;
+const RIM = 2u;
+
+/** A place for something on a shape, by chance: on its surface, for the lines of a body go on above it as flames would, and there the way along them is the way off it. `seeks`: which of some places it takes. */
+fn foundOn( r: Rimed, f: Form, who: vec3u, copy: u32, from_: f32, to: f32, second: f32, seeks: u32 ) -> Found {
+
+	var best: Found;
 	var most = - 100.0;
 	for ( var n = 0u; n < 6; n ++ ) {
 
 		let c = chances( who, 10 + n );
-		let spot = spotOf( f, min( u32( c.x * f32( f.lines ) ), f.lines - 1 ), mix( from_, to, c.y ), 0, copy, second );
-		let on = abs( dot( spot.off, spot.along ) ) < 0.45;
-		let good = select( - 10.0, 0.0, on ) + select( 0.0, lushAt( f, spot ) + 3 * thickAt( r, spot ), seeks );
+		let line_ = min( u32( c.x * f32( f.lines ) ), f.lines - 1 );
+		let along = mix( from_, to, c.y );
+		let spot = spotOf( f, line_, along, 0, copy, second );
+		let on = abs( dot( spot.off, spot.along ) ) < 0.4;
+		var good = select( - 10.0, 0.0, on );
+		if ( seeks == LUSH ) { good += lushAt( f, spot ) + 3 * thickAt( r, spot ); }
+		if ( seeks == RIM ) { good += rimAt( r, spot ) + 0.7 * c.z; }
 		if ( good > most ) {
 
 			most = good;
-			best = spot;
+			best = Found( spot, line_, along );
 
 		}
-		if ( on && ! seeks ) { break; }
+		if ( on && seeks == ANY ) { break; }
 
 	}
 	return best;
 
 }
 
-struct Grown { spot: Spot, begins: f32, ends: f32, there: bool, who: vec3u }
+/** One of the places on a shape, and which line that is on, and how far along it. */
+struct Grown { spot: Spot, line_: u32, along: f32, copy: u32, begins: f32, ends: f32, there: bool, who: vec3u }
 
 /** A place on the shape for one of so many, and from when until when it is iced over, seconds. `kind`: another number for each layer. */
 fn placed( r: Rimed, f: Form, k: u32, kind: u32, seed: u32 ) -> Grown {
@@ -139,6 +170,7 @@ fn placed( r: Rimed, f: Form, k: u32, kind: u32, seed: u32 ) -> Grown {
 	var who = vec3u( k, kind, seed );
 	let a = chances( who, 0 );
 	let copy = min( u32( chances( who, 1 ).x * f32( f.copies ) ), f.copies - 1 );
+	out.copy = copy;
 	if ( r.stays > 0 ) {
 
 		// (the ice is made where the front of the shape is, and stays there: each comes again and again, every time as another one)
@@ -146,7 +178,10 @@ fn placed( r: Rimed, f: Form, k: u32, kind: u32, seed: u32 ) -> Grown {
 		let born = ( floor( round_ ) - a.y ) * r.stays;
 		who = vec3u( k, kind + 64 * u32( max( floor( round_ ), 0 ) ), seed );
 		let c = chances( who, 2 );
-		out.spot = foundOn( r, f, who, copy, 0.72, 0.88, born, kind == 1 );
+		let found = foundOn( r, f, who, copy, 0.72, 0.88, born, select( ANY, LUSH, kind == 1 ) );
+		out.spot = found.spot;
+		out.line_ = found.line_;
+		out.along = found.along;
 		out.begins = born;
 		out.ends = min( born + r.stays * mix( 0.86, 0.98, c.z ) - 0.35, f.begins + dueAt( f, true, c.z ).x );
 		out.there = muchAt( f, born - f.begins ).x > a.z;
@@ -154,7 +189,11 @@ fn placed( r: Rimed, f: Form, k: u32, kind: u32, seed: u32 ) -> Grown {
 		return out;
 
 	}
-	out.spot = foundOn( r, f, who, copy, 0, 1, now.x, kind == 1 || ( kind < 4 && r.thickest[ 0 ].w != 0 ) );
+	let placed_ = r.thickest[ 0 ].w != 0;
+	let found = foundOn( r, f, who, copy, 0, 1, now.x, select( select( ANY, LUSH, kind == 1 || placed_ ), select( ANY, RIM, placed_ ), kind == 4 ) );
+	out.spot = found.spot;
+	out.line_ = found.line_;
+	out.along = found.along;
 	let turn = turnOf( f, out.spot, a.y, a.z );
 	out.begins = f.begins + dueAt( f, false, turn ).x;
 	out.ends = f.begins + dueAt( f, true, clamp( 0.65 * turn + 0.35 * a.z, 0, 0.999 ) ).x;
@@ -337,7 +376,8 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 	let lot = chances( own, 3 );
 	if ( ! g.there || since <= 0 || c.long <= 0 ) { return; }
 	// (first a needle, then it fills out)
-	let grown = jerked( since / ( takes * mix( 0.6, 1.2, lot.x ) ), lot.y );
+	// (it is most of what it will be soon, and goes on growing step by small step as long as it stands)
+	let grown = 0.8 * jerked( since / ( takes * mix( 0.6, 1.2, lot.x ) ), lot.y ) + 0.2 * slowly( since / 0.7, lot.z );
 	c.long *= grown;
 	c.wide *= smoothstep( 0.0, 1.0, grown ) * 0.75 + 0.25 * grown;
 	if ( grown <= 0.001 ) { return; }
@@ -377,7 +417,7 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 
 }
 
-/** Ferns of frost. Those of the first half creep over the shape ahead of the ice, one with others that branch off it; the others stand on the edges of crystals. */
+/** Ferns of frost. Most of them creep over the shape ahead of the ice, one with others that branch off it; the others stand on the edges of crystals. */
 @compute @workgroup_size( 64 ) fn frosted( @builtin( global_invocation_id ) id: vec3u ) {
 
 	let i = id.x;
@@ -396,7 +436,7 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 	let e = powers[ r.form ];
 	let k = i - r.fern;
 	var fern: Fern;
-	if ( k < r.ferns / 2 ) {
+	if ( k < r.ferns * 4 / 5 ) {
 
 		let n = k % BRANCHES;
 		let g = placed( r, f, k / BRANCHES, 4, e.seed );
@@ -407,11 +447,14 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 		let turned = 1.1 * ( 2 * a.x - 1 );
 		let across = cross( g.spot.off, g.spot.along );
 		let long = r.frond * mix( 0.35, 1.0, a.y * a.y );
+		let on = spotOf( f, g.line_, g.along, 0.3 * long, g.copy, select( now.x, g.begins, r.stays > 0 ) );
+		let sinks = clamp( dot( on.at - g.spot.at, g.spot.off ) / ( 0.09 * long ), - 0.9, 0.5 );
+		if ( abs( dot( on.off, on.along ) ) > 0.4 ) { return; }
 		let way = normalize( g.spot.along * cos( turned ) + across * sin( turned ) );
 		let since = now.x - g.begins + r.creeps;
 		let grown = jerked( since / ( 0.8 * r.grows ), a.z );
 		if ( grown <= 0 ) { return; }
-		fern = Fern( g.spot.at + g.spot.off * ( 0.002 + 0.6 * r.thick * b.x ), long * grown, way, - 0.18 * long / clamp( f.size, 0.1, 1 ) + 0.12 * a.z, normalize( g.spot.off + 0.35 * across * ( 2 * b.y - 1 ) ), k );
+		fern = Fern( g.spot.at + g.spot.off * ( 0.0015 + 0.3 * r.thick * b.x ), long * grown, way, sinks * mix( 1.0, 0.4, a.z ), normalize( g.spot.off + 0.2 * across * ( 2 * b.y - 1 ) ), k );
 		if ( n > 0 ) {
 
 			let s = mix( 0.1, 0.65, f32( n ) / f32( BRANCHES ) );
@@ -419,7 +462,7 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 			let side = select( - 1.0, 1.0, ( n & 1 ) == 1 );
 			let aside = cross( fern.off, way );
 			fern.at += ( way * s + fern.off * ( fern.bends * s * s ) ) * fern.long;
-			fern.ahead = normalize( way * 0.5 + aside * ( side * 0.866 ) + g.spot.off * ( 0.3 * b.z ) );
+			fern.ahead = normalize( way * 0.5 + aside * ( side * 0.866 ) + g.spot.off * ( 0.1 * b.z ) );
 			fern.long = long * 0.75 * ( 1 - s ) * mix( 0.6, 1.1, b.z ) * ( grown - s ) / ( 1 - s );
 
 		}

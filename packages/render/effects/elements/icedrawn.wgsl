@@ -79,8 +79,10 @@ fn iced( i: Corner, past: vec3f ) -> Solid {
 	// (an edge that is finer than a pixel turns its light over all of that: a line then, not a row of dots. A face is as smooth as it grew: one flashes as a mirror does, another over a broad part of a turn)
 	let polished = mix( 0.1, 0.24, chances( vec3u( ice[ which ].seed, i.face, 23 ), 0 ).x );
 	let colour = mix( mix( within_.milk + within_.left * past, SNOW, edged ), SNOW, rime );
+	// (others stand round its foot and take light from it)
+	let open = mix( 0.6, 1.0, smoothstep( 0.0, 0.5, q.z / max( ice[ which ].long, 1e-3 ) ) );
 	let wide = clamp( u32( round( 4000 * ice[ which ].wide ) ), 1, 255 ) << 8;
-	return Solid( colour * 0.62, mix( mix( polished, mix( 0.16, 0.29, skin.turns ), skin.worn ), 0.62, rime ), colour * 0.42, SHINE, n, flat_, LEAF | FIRM | wide, 1, vec3f( 0 ) );
+	return Solid( colour * ( 0.62 * open ), mix( mix( polished, mix( 0.16, 0.29, skin.turns ), skin.worn ), 0.62, rime ), colour * ( 0.42 * open ), SHINE, n, flat_, LEAF | FIRM | wide, 1, vec3f( 0 ) );
 
 }
 
