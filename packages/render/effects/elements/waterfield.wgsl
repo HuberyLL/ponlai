@@ -1,0 +1,88 @@
+// needs: common.wgsl, waterknots.wgsl
+// How far a place is from the water: from the nearest strand of it, and where strands come close to one another from the skin
+// that they have together, for water runs into one. Negative inside. Places are told from the eye, so that they are exact.
+struct Piece {
+	a: vec3f, wideA: f32,         // the curve, a + b t + c t t from its beginning to its end, and how thick and how broad it is on the way
+	b: vec3f, wideB: f32,
+	c: vec3f, wideC: f32,
+	acrossA: vec3f, broadA: f32,
+	acrossB: vec3f, broadB: f32,
+	middle: vec3f, far: f32,      // a ball that holds all of it, with what it may run together with
+	beadsA: f32, beadsB: f32, partedA: f32, partedB: f32,
+	long: f32, skin: u32, strand: u32,
+	onA: f32, onB: f32,      // how long it is; how much of its skin is foam, how much of a pixel it fills, how much air is in it; which strand it is of; and how far along that it is, as the water counts
+}
+/** How far off the skin is, and how thick the water is there. */
+struct Near { off: f32, wide: f32 }
+
+/** A smaller distance of two, rounded where they are alike over so far (cubic, so that a skin bends without a kink). */
+fn joined( a: Near, b: Near ) -> Near {
+
+	let over = max( JOINS * min( a.wide, b.wide ), 1e-6 );
+	let both = max( over - abs( a.off - b.off ), 0 ) / over;
+	return Near( min( a.off, b.off ) - both * both * both * over / 6, mix( a.wide, b.wide, smoothstep( - 0.5, 0.5, ( a.off - b.off ) / over ) ) );
+
+}
+
+/** How far along its curve a piece is nearest to a place: as on the straight line, and from there two steps. */
+fn nearestOn( q: ptr<workgroup, Piece>, p: vec3f ) -> f32 {
+
+	let from_ = p - ( *q ).a;
+	let b = ( *q ).b;
+	let c = ( *q ).c;
+	let chord = b + c;
+	var t = clamp( dot( from_, chord ) / max( dot( chord, chord ), 1e-12 ), 0, 1 );
+	for ( var i = 0; i < 2; i ++ ) {
+
+		let off = ( c * t + b ) * t - from_;
+		let goes = b + 2 * t * c;
+		let steep = dot( goes, goes );
+		t = clamp( t - dot( off, goes ) / max( steep + 2 * dot( off, c ), 0.3 * steep + 1e-12 ), 0, 1 );
+
+	}
+	return t;
+
+}
+
+/** One piece alone: what is told is never more than how far off it is. */
+fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
+
+	let from_ = p - ( *q ).a;
+	let b = ( *q ).b;
+	let c = ( *q ).c;
+	let t = nearestOn( q, p );
+	let off = from_ - ( c * t + b ) * t;
+	let goes = normalize( b + 2 * t * c + vec3f( 0, 1e-9, 0 ) );
+	let wide = max( mix( ( *q ).wideA, ( *q ).wideC, t ) + 2 * t * ( 1 - t ) * ( ( *q ).wideB - 0.5 * ( ( *q ).wideA + ( *q ).wideC ) ), 0 );
+	let broad = mix( ( *q ).broadA, ( *q ).broadB, t );
+	let z = dot( off, goes );
+	let parted = mix( ( *q ).partedA, ( *q ).partedB, t );
+	if ( parted > 0 ) {
+
+		// beads on a thread that thins out between them until there is none
+		let bead = mix( ( *q ).beadsA, ( *q ).beadsB, t );
+		let apart = ( *q ).long / max( ( *q ).beadsB - ( *q ).beadsA, 1e-4 );
+		let along = ( bead - round( bead ) ) * apart + z;
+		let round_ = length( off - goes * z );
+		let ball = wide * mix( 1.0, 1.85, parted );
+		let longer = mix( 0.6 * apart, ball, smoothstep( 0.0, 0.8, parted ) );
+		let shrunk = vec2f( round_, along * ball / longer );
+		let drop = Near( ( length( shrunk ) - ball ) * mix( 0.7, 1.0, parted ), ball );
+		let thread = wide * ( 1 - 1.15 * smoothstep( 0.0, 0.9, parted ) );
+		return joined( Near( round_ - thread + select( 0.0, 0.02, thread <= 0 ), max( thread, 0 ) ), drop );
+
+	}
+	// a rope is not round but rounded: two ribs run along it, and three, and turn as it does. The farther it goes to its sides, the thinner
+	// it is between them: a veil with a rim round it, never quite flat
+	let turned = mix( ( *q ).acrossA, ( *q ).acrossB, t );
+	let across = normalize( turned - goes * dot( turned, goes ) + vec3f( 1e-9, 0, 0 ) );
+	let x = dot( off, across );
+	let y = dot( off, cross( goes, across ) );
+	let flat_ = smoothstep( 0.2, 2.5, broad / max( wide, 1e-6 ) );
+	let r = max( length( vec2f( x, y ) ), 1e-6 );
+	let ribs = ( 0.13 * ( x * x - y * y ) / ( r * r ) + 0.09 * x * ( x * x - 3 * y * y ) / ( r * r * r ) ) * ( 1 - flat_ );
+	let bent = 0.3 * flat_ * ( x * x / max( broad, 1e-5 ) - 0.33 * broad );
+	let thick = wide * ( 1 + ribs ) * mix( 1, 0.22, flat_ * smoothstep( 1.0, 0.5, abs( x ) / max( broad, 1e-5 ) ) );
+	return Near( ( length( vec3f( max( abs( x ) - broad, 0 ), y - bent, z ) ) - thick ) * 0.86, thick );
+
+}
