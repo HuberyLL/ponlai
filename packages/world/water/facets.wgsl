@@ -1,13 +1,16 @@
 // needs: fresnel.wgsl and leaning.wgsl ( render/sea )
-// Which way a pixel of the water mirrors. A pixel shows many small faces of the water and each mirrors something else: every picture draws one
-// of them, those that the eye sees most of the likeliest, and the pictures that are gathered into one have many. What asks what stands there
-// ( mirrors.wgsl ) and what lights the water ( water.wgsl ) draw the same one.
+// Which way a pixel of the water mirrors. A pixel shows many small faces of the water and each mirrors something else: every picture draws a few
+// of them, those that the eye sees most of the likeliest, and the pictures that are gathered into one have many: for what stands there
+// ( mirrors.wgsl ) as for the sky and for what comes up from below ( water.wgsl ).
 struct Facet {
 	back: vec3f,      // where what it mirrors comes from: always from above
 	sent: f32,        // how much of that it sends to the eye
 	inner: f32,       // and how much it sends of the water's own light, off the next wave that stands before what it would mirror
 	stood: f32,       // of what goes down, how much does
 }
+
+/** Which of each four pixels asks what it mirrors in a picture: every one in its turn, those that lie across one after the other. */
+fn askingIn( four: vec2u, picture: f32 ) -> vec2u { let k = u32( picture ) % 4; return four * 2 + vec2u( ( k + 1 ) / 2 % 2, k % 2 ); }
 
 /** three numbers from 0 to 1 for a pixel, others in each picture, which fill the room between evenly from one to the next ( Roberts 2018 ) */
 fn drawn( pixel: vec2u, picture: f32 ) -> vec3f {

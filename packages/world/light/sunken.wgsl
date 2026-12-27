@@ -7,6 +7,14 @@
 @group( 0 ) @binding( 4 ) var faces: texture_2d<f32>;                   // that water's face ( water/surface.wgsl )
 @group( 0 ) @binding( 3 ) var sunken: texture_storage_2d<rgba16float, write>;
 
+/** how the moving water leans at a place counted in a window's cells, whose rows go north */
+fn leansIn( q: vec2f, k: i32 ) -> vec2f {
+
+	let e = clamp( vec2i( floor( q ) ), vec2i( 0 ), vec2i( i32( shallows.side.x ) - 2 ) );
+	let f = q - floor( q );
+	return mix( mix( textureLoad( leans, e, k, 0 ).xy, textureLoad( leans, e + vec2i( 1, 0 ), k, 0 ).xy, f.x ), mix( textureLoad( leans, e + vec2i( 0, 1 ), k, 0 ).xy, textureLoad( leans, e + vec2i( 1, 1 ), k, 0 ).xy, f.x ), f.y );
+
+}
 /** The sun's light on the ground under waves: gathered where they are lenses, spread where they are not. */
 fn netted( at: vec2f, deep: f32 ) -> f32 {
 
@@ -27,11 +35,13 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	// ( and near the eye the water's own waves, which stand steep where it is shallow )
 	if ( deep < 6 ) {
 
-		let own = shallowAt( at );
-		if ( own.part > 0 ) {
+		let shares = sharesOf( at );
+		for ( var k = 0; k < i32( shallows.side.y ); k ++ ) {
 
-			const E = 0.35;
-			j += own.part * vec4f( shallowAt( at + vec2f( E, 0 ) ).leans - shallowAt( at - vec2f( E, 0 ) ).leans, shallowAt( at + vec2f( 0, E ) ).leans - shallowAt( at - vec2f( 0, E ) ).leans ) / ( 2 * E );
+			if ( shares[ k ] <= 0 ) { continue; }
+			let w = shallows.place[ k ];
+			let q = ( vec2f( at.x, -at.y ) - w.xy ) / w.z - 0.5;
+			j += shares[ k ] * vec4f( leansIn( q + vec2f( 1, 0 ), k ) - leansIn( q - vec2f( 1, 0 ), k ), leansIn( q - vec2f( 0, 1 ), k ) - leansIn( q + vec2f( 0, 1 ), k ) ) / ( 2 * w.z );
 
 		}
 

@@ -256,7 +256,7 @@ export class Around implements Stuff<Found>, Stands {
 		light.asking( 'beams in the air', beams, 'air', { ...asked, airs: this.airs }, FOG[ 0 ] / 4, Math.ceil( FOG[ 1 ] / 4 ), FOGS / 4 );
 		light.asking( 'beams on water', beams, 'face', { ...asked, fronts: front, depths: depth, faces_: watered }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
 		kit.device.queue.writeBuffer( this.comes_, 0, Float32Array.of( comes, 0, 0, 0 ) );
-		light.walking( 'mirrored by water', [ ...MIRRORS.before, past, ...MIRRORS.after ], 'main', { frame: this.uniform, fronts: front, depths: depth, skin, met, comes: this.comes_ }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) );
+		light.walking( 'mirrored by water', [ ...MIRRORS.before, past, ...MIRRORS.after ], 'main', { frame: this.uniform, fronts: front, depths: depth, skin, met, comes: this.comes_ }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) );
 		light.shade( { width, height, eye, depth, told: { moves, colours, facing, rests, whats, sunken, fronts: front }, reader: READER }, near, { first: true, turn } );
 		return comes;
 

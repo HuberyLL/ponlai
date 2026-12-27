@@ -172,7 +172,7 @@ export class OpenWorld {
 
 		}
 		const target = own | TEXTURE.TARGET, drawn = this.drawns.take( width, height, () => ( {
-			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), rests: texture( 'rests', 'rgba16uint' ), near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), met: texture( 'met', 'rgba16float' ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
+			width, height, colours: texture( 'colours', 'rgba8unorm', 1, target ), facing: texture( 'facing', 'rgba16float', 1, target ), moves: texture( 'moves', 'rgba16float', 1, target ), rests: texture( 'rests', 'rgba16uint' ), near: kit.buffer( 'near', this.around ? width * height * 16 : 16 ), watered: texture( 'watered', 'rgba16float' ), met: texture( 'met', 'rgba16float', 2 ), depth: texture( 'depth', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_SRC ),
 			front: texture( 'front', 'depth32float', 1, TEXTURE.SAMPLED | TEXTURE.TARGET | TEXTURE.COPY_DST ), faces: texture( 'faces', 'rgba16float', 1, target ), wetted: texture( 'wetted', 'rgba16float' ), lit: texture( 'lit', 'rgba16float', 1, target ), hollows: [ 0, 1 ].map( ( k ) => texture( `hollows ${ k }`, 'rgba16float', 2 ) ),
 		} ) );
 		return { ...this.whole, ...drawn };
@@ -294,7 +294,7 @@ export class OpenWorld {
 		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, kinds, ...SHALLOWS, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted }, wide / width, n ) ?? 0;
 		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( round, 0, 0, 0 ) );
-		if ( round === 0 ) kit.computing( 'mirrored alone', ( pass ) => kit.compute( 'mirrored alone', ALONE, 'main' ).run( pass, { frame: uniform, fronts: t.front, depths: t.depth, skin: t.faces, met: t.met }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+		if ( round === 0 ) kit.computing( 'mirrored alone', ( pass ) => kit.compute( 'mirrored alone', ALONE, 'main' ).run( pass, { frame: uniform, fronts: t.front, depths: t.depth, skin: t.faces, met: t.met }, Math.ceil( width / 16 ), Math.ceil( height / 16 ) ) );
 		const beyond = sky.beyondIt( view, shift, [ width, height ] );
 		// ( several passes in one; where they are timed, one for each )
 		const passes = ( encoder: Encoder, label: string, fill: ( within: <T>( label: string, go: ( pass: ComputePass ) => T ) => T, run: ( name: string, code: Parameters<Kit[ 'compute' ]>[ 1 ], bindings: Bindings, x: number, y: number, z?: number, entry?: string, constants?: Record<string, number> ) => void ) => void ): void => {

@@ -11,25 +11,12 @@
 @group( 0 ) @binding( 6 ) var fog: texture_3d<f32>;
 @group( 0 ) @binding( 9 ) var watered: texture_2d<f32>;                   // near by: how much of the lamp's light gets to its face, and how much that counts ( light/beams.wgsl )
 
-@group( 0 ) @binding( 60 ) var met: texture_2d<f32>;                      // what stands where it mirrors ( mirrors.wgsl )
+@group( 0 ) @binding( 60 ) var met: texture_2d<f32>;                      // what stands where one in four pixels mirrors ( mirrors.wgsl )
 
 /** how much more of the light that comes through water goes on almost straight than is turned any other way, about 30 degrees round the sun */
 const FORWARD = 5.0;
-/** how many pixels tell one what it mirrors, and which */
-const ASKS = 5;
-const NEXT = array<vec2i, 9>( vec2i( 0, 0 ), vec2i( 1, 0 ), vec2i( -1, 0 ), vec2i( 0, 1 ), vec2i( 0, -1 ), vec2i( 1, 1 ), vec2i( -1, -1 ), vec2i( 1, -1 ), vec2i( -1, 1 ) );
-struct Mirrored { light: vec3f, stood: f32 }
-/** What the small face that a pixel drew sends to the eye of what it mirrors, and how much of what lies under it does. */
-fn mirroredAt( pixel: vec2u, v: vec3f ) -> Mirrored {
-
-	let face = textureLoad( faces, pixel, 0 );
-	let facet = facetOf( round8( face.xy ), v, max( face.z, 2e-5 ), drawn( pixel, frame.lens.z ) );
-	let stands = textureLoad( met, pixel, 0 );
-	var light = vec3f( 0 );
-	if ( stands.w < 0 ) { light = textureLoad( lit, vec2u( stands.xy ), 0 ).rgb; } else { light = stands.rgb + bright( facet.back ) * stands.w; }
-	return Mirrored( light * facet.sent, facet.stood + facet.inner );
-
-}
+/** how many of its small faces a pixel draws in a picture for what of the sky it mirrors */
+const OWN_FACES = 4;
 
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
 
@@ -104,26 +91,46 @@ fn mirroredAt( pixel: vec2u, v: vec3f ) -> Mirrored {
 	let shoal = 1 - smoothstep( 0.08, 0.5, long );
 	if ( froth.y > 0 ) { c = mix( c, select( mix( MILK, OVER_FOAM, shoal ), mix( RIVER_MILK, RIVER_OVER, shoal ), river ) * light, froth.y ); }
 
-	// ---- and what its face mirrors: one of its small faces in each picture and those that its neighbours drew, or it would be a grain that no
-	// upscaler gathers
+	// ---- and what its face mirrors. The sky costs little: a few small faces of its own say how much it sends of that in each picture. What stands
+	// before it is known from those pixels near it that have asked: from the nearest where the water is smooth, and from more of them where its
+	// small faces look far apart, or there would be more grain than the upscaler gathers
 	let r = max( face.z, 2e-5 );
 	let nv = max( dot( n, v ), 1e-3 );
-	var many = Mirrored( vec3f( 0 ), 0 );
-	var counted = 0.0;
-	let first = i32( frame.lens.z ) % 4;
-	for ( var k = 0; k < ASKS; k ++ ) {
+	var sent = 0.0;
+	var stood = 0.0;
+	var sky = vec3f( 0 );
+	for ( var k = 0; k < OWN_FACES; k ++ ) {
 
-		let q = vec2i( at.xy ) + NEXT[ select( 0, 1 + ( k + first * 2 ) % 8, k > 0 ) ];
-		if ( any( q < vec2i( 0 ) ) || any( vec2f( q ) >= frame.size.xy ) ) { continue; }
-		let there = textureLoad( fronts, q, 0 );
-		if ( there <= textureLoad( depths, q, 0 ) || abs( there - front ) > 0.05 * front ) { continue; }
-		let one = mirroredAt( vec2u( q ), v );
-		many.light += one.light;
-		many.stood += one.stood;
-		counted += 1;
+		let one = facetOf( n, v, r, drawn( at.xy, frame.lens.z * f32( OWN_FACES ) + f32( k ) ) );
+		sky += bright( one.back ) * one.sent;
+		sent += one.sent;
+		stood += one.stood + one.inner;
 
 	}
-	let seen = many.light / max( counted, 1 );
+	sent /= f32( OWN_FACES );
+	stood /= f32( OWN_FACES );
+	sky /= f32( OWN_FACES );
+	var stands = vec4f( 0 );
+	var told = 0.0;
+	let narrow = mix( 0.6, 0.09, smoothstep( 1e-4, 4e-3, r ) );
+	for ( var k = 0; k < 9; k ++ ) {
+
+		let four = vec2i( at.xy / 2 ) + vec2i( k % 3, k / 3 ) - 1;
+		if ( any( four < vec2i( 0 ) ) ) { continue; }
+		let q = askingIn( vec2u( four ), frame.lens.z );
+		if ( any( vec2f( q ) >= frame.size.xy ) ) { continue; }
+		let front_there = textureLoad( fronts, q, 0 );
+		if ( front_there <= textureLoad( depths, q, 0 ) || abs( front_there - front ) > 0.05 * front ) { continue; }
+		let off = vec2f( q ) - vec2f( at.xy );
+		let counts = exp( -narrow * dot( off, off ) );
+		var one = textureLoad( met, four, 0 );
+		if ( one.w < 0 ) { one = vec4f( textureLoad( lit, vec2u( one.xy ), 0 ).rgb, 0 ); }
+		stands += counts * one;
+		told += counts;
+
+	}
+	stands = select( vec4f( 0, 0, 0, 1 ), stands / max( told, 1e-9 ), told > 1e-9 );
+	let seen = stands.rgb * sent + sky * stands.w;
 	// ( the sun is too small to be met so: how many of them send it to the eye is worked out; its own width counts as roughness )
 	let h = normalize( v + sun );
 	let o_ = max( dot( v, h ), 0.05 );
@@ -132,7 +139,7 @@ fn mirroredAt( pixel: vec2u, v: vec3f ) -> Mirrored {
 	var glint = vec3f( 0 );
 	if ( ns > 0 ) { glint = sunny * fresnel( o_, WATER ) * facets( dot( n, h ), R ) / ( 4 * nv * ( 1 + hidden( nv, R ) + hidden( ns, R ) ) ); }
 	let glint_ = min( glint, vec3f( 400.0 ) * lamp_ );
-	c = c * many.stood / max( counted, 1 ) + seen + glint_;
+	c = c * stood + seen + glint_;
 
 	// ---- foam: thin it lets the water show through its bubbles, thick it is white; one side of it is turned to a low sun; and what tumbles
 	// is white with the air in it and has the shine of water all the same

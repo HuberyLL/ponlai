@@ -1,6 +1,7 @@
 // needs: frame.wgsl, facets.wgsl, and past.wgsl ( of the light ) or nothing.wgsl
-// What stands where each pixel of the water mirrors. As far as the picture shows it, that is which pixel does; what the picture does not
-// show, past its edges, behind something, or the side that is turned away from the eye, is asked of whoever knows more of the world.
+// What stands where one in four pixels of the water mirrors, in each picture another ( water.wgsl puts them together ). As far as the picture
+// shows it, that is which pixel does; what the picture does not show, past its edges, behind something, or the side that is turned away from
+// the eye, is asked of whoever knows more of the world.
 @group( 0 ) @binding( 24 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 25 ) var fronts: texture_depth_2d;
 @group( 0 ) @binding( 26 ) var depths: texture_depth_2d;
@@ -59,8 +60,9 @@ fn standing( p: vec3f, way: vec3f, turn: f32 ) -> vec3f {
 
 }
 
-@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) at: vec3u ) {
+@compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) four: vec3u ) {
 
+	let at = askingIn( four.xy, frame.lens.z );
 	if ( any( vec2f( at.xy ) >= frame.size.xy ) ) { return; }
 	let front = textureLoad( fronts, at.xy, 0 );
 	if ( front == 0 || front <= textureLoad( depths, at.xy, 0 ) ) { return; }
@@ -72,7 +74,7 @@ fn standing( p: vec3f, way: vec3f, turn: f32 ) -> vec3f {
 	let facet = facetOf( round8( face.xy ), -wayOf( &frame, uv ), r, u );
 	let shown = standing( p + vec3f( 0, 0.02, 0 ), facet.back, woven( vec2f( at.xy ), frame.lens.z ) );
 	// ( towards the picture's edge fewer and fewer faces take what it shows )
-	if ( shown.z > fract( u.x + u.y * 7.3 ) ) { textureStore( met, at.xy, vec4f( shown.xy, 0, -1 ) ); return; }
-	textureStore( met, at.xy, past( p, facet.back, sqrt( r ), distance( p, frame.eye.xyz ) ) );
+	if ( shown.z > fract( u.x + u.y * 7.3 ) ) { textureStore( met, four.xy, vec4f( shown.xy, 0, -1 ) ); return; }
+	textureStore( met, four.xy, past( p, facet.back, sqrt( r ), distance( p, frame.eye.xyz ) ) );
 
 }
