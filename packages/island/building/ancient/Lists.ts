@@ -75,7 +75,7 @@ const MASK: Relief = { as: 'relief', wide: 1.2, high: 0.8, fits: 'whole', of: { 
 ] } } };
 const ROUGH = hewn( 'maya block', LIMESTONE, [ 0.27, 0.31, 0.24, 0.29 ], [ 0.32, 0.45, 0.58, 0.7 ], { thick: 0.3, joint: [ 0.012, 0.012 ], loose: [ 0.01, 0.012 ] } ), VENEER = hewn( 'veneer block', large( LIMESTONE, 0.0026 ), [ 0.32, 0.36, 0.3 ], [ 0.42, 0.55, 0.7, 0.9 ], { thick: 0.25 } ), STEP_BLOCK = hewn( 'step block', LIMESTONE, [ 0.3 ], [ 0.5, 0.7, 0.95 ], { joint: [ 0.01, 0.006 ] } );
 /** What such a body is filled with: stones as they came, thrown into earth; bricks of mud, laid in courses. */
-const FILLS = {
+export const FILLS = {
 	rubble: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, chips: undefined, fine: 0.008 }, colours: [ [ [ 0.45, 0.385, 0.29 ], [ 0.4, 0.335, 0.245 ] ], [ [ 0.52, 0.455, 0.35 ], [ 0.45, 0.385, 0.29 ] ], [ [ 0.34, 0.275, 0.19 ] ] ] }, size: [ 0.44, 0.27 ], askew: 0.6, behind: 0.34 },
 	blocks: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, chips: undefined, fine: 0.012 }, colours: [ [ [ 0.47, 0.37, 0.24 ], [ 0.42, 0.32, 0.2 ] ], [ [ 0.52, 0.42, 0.28 ] ] ], knocked: [ 0.12, 0.16 ], round: 0.04, breaks: 1.6, leans: [ 0.1, 0.3 ] }, size: [ 1.05, 0.68 ], askew: 0.1, behind: 0.8 },
 	mud: { of: { ...RUBBLE_CORE, stone: { ...ROUGHSTONE.cut, surface: 'mud', chips: undefined, fine: 0.008 }, colours: [ [ [ 0.44, 0.32, 0.2 ], [ 0.4, 0.285, 0.175 ] ], [ [ 0.48, 0.355, 0.225 ] ] ], knocked: [ 0.14, 0.2 ], round: 0.03, breaks: 1.2, leans: [ 0.1, 0.3 ] }, size: [ 0.5, 0.22 ], askew: 0.22, behind: 0.36 },

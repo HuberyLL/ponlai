@@ -65,7 +65,9 @@ export { type Hold, type Led, type LedFace, type LedStrand, type LedTo, type Lea
 export { type Swelled, type Swelling, swollen } from './building/plan/Swell.ts';
 export { terraced, widened } from './building/plan/Terraces.ts';
 export { bayPlaces, dormers, loadHigh, pieces, pilastered, ranged, stack, walkRound } from './building/plan/Ranged.ts';
+export { type Garb, STANCES, dyed, elephant, goose, hood, horse, lion, mirrored, monster, person, rearing, sized as sizedAs, unlike } from './building/plan/Rounded.ts';
 export { SPANS, roundPath, spanAlong, spanHall, spanPoints, spanScreen, spanned } from './building/plan/Spans.ts';
+export { type Pile, type SteppedPlan, type StoreyLayer, type StoreyPiece, facing, fourfold, pileHigh, pileLine, piled, steppedRing, steppedSection, tapered } from './building/plan/Towers.ts';
 export { drum, ironLadder, mainOn, ringWalk } from './building/plan/Vessels.ts';
 export { type Dressing, DRESSINGS, dressed } from './building/plan/Windows.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
