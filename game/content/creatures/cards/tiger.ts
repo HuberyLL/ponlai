@@ -42,7 +42,7 @@ export const WHITE_TIGER: Card = {
 		...rims( { black: 1 }, 1.45, 0.98 ),
 	] },
 	eyes: EYES.ice, whiskers: whiskers( 104, 0.055, 0.25 ), horn: STUFFS,
-	hide: { ...HIDES.cat, skin: { colour: [ 0.2, 0.14, 0.12 ], rough: 0.8 }, nose: { colour: [ 0.27, 0.115, 0.095 ], rough: 0.5, grain: [ 0.8, 1 ], wet: 0.3 } },
+	hide: { ...HIDES.cat, skin: { colour: [ 0.2, 0.14, 0.12 ], rough: 0.8 }, nose: { colour: [ 0.13, 0.06, 0.052 ], rough: 0.52, grain: [ 0.8, 1 ], wet: 0.3 } },
 	walks: [ 12, 4 ], bears: { neck: 18, nose: 6 },
 	tail: { swing: [ 3, 1.8 ], damp: 0.65, weight: 0.3, hang: { way: [ 0, - 0.75, - 0.66 ], mid: [ 0, - 1, - 0.35 ], tip: [ 0, 0.1, - 1 ] } },
 };
