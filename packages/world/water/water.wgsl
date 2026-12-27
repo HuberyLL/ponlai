@@ -1,4 +1,4 @@
-// needs: frame.wgsl, air.wgsl, shadows.wgsl, sky.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl
 // Lights the water: a part of the light is mirrored by its face, the rest goes down, loses its red in every metre, meets the
 // ground, and comes back with what the water itself has scattered on the way. Foam lies on it, white as it is thick.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -7,15 +7,12 @@
 @group( 0 ) @binding( 3 ) var depths: texture_depth_2d;                   // of that
 @group( 0 ) @binding( 4 ) var fronts: texture_depth_2d;                   // and with the water before it
 @group( 0 ) @binding( 5 ) var faces: texture_2d<f32>;
-@group( 0 ) @binding( 6 ) var sky: texture_2d<f32>;
-@group( 0 ) @binding( 7 ) var<storage, read> around: array<vec4f, 10>;
 @group( 0 ) @binding( 8 ) var wetted: texture_storage_2d<rgba16float, write>;
-@group( 0 ) @binding( 9 ) var fog: texture_3d<f32>;
-@group( 0 ) @binding( 22 ) var dome: texture_2d<f32>;
+@group( 0 ) @binding( 6 ) var fog: texture_3d<f32>;
 
 /** What a metre of water takes of light, and what it scatters back: a clear coast's, and a river's, browner. */
 const TAKES = vec3f( 0.36, 0.068, 0.043 );
-const GIVES = vec3f( 0.0022, 0.0092, 0.0135 );
+const GIVES = vec3f( 0.0005, 0.0026, 0.0026 );
 const RIVER_TAKES = vec3f( 0.55, 0.29, 0.36 );
 const RIVER_GIVES = vec3f( 0.0046, 0.0078, 0.0048 );
 
@@ -117,7 +114,8 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 
 	}
 	let shade = sunAt( p + vec3f( 0, 0.05, 0 ), vec3f( 0, 1, 0 ), turn );
-	let sunny = around[ 9 ].rgb * shade;
+	let lamp_ = sunlight( p.y - frame.lens.w );
+	let sunny = lamp_ * shade;
 	let above = skyLight( vec3f( 0, 1, 0 ) );
 	let light = ( sunny * max( sun.y, 0.0 ) * ( 1 - mirrored( max( sun.y, 0.0 ), 0.1 ) ) + above * 0.94 ) / PI;
 	// ( light that is on its way down is lost as well as what comes back: about twice the way )
@@ -143,7 +141,7 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	let r2 = max( face.z, 2e-5 ) + frame.sun.w * frame.sun.w * 0.5 + 2.5e-5;
 	let d = exp( -dot( lean, lean ) / r2 ) / ( PI * r2 * pow( max( h.y, 0.1 ), 4.0 ) );
 	let glint = sunny * ( 0.02 + 0.98 * pow( 1 - max( dot( v, h ), 0.0 ), 5.0 ) ) * d / ( 4 * max( nv, 0.08 ) );
-	c = c * ( 1 - f ) + seen * f + min( glint, vec3f( 400.0 ) * around[ 9 ].rgb );
+	c = c * ( 1 - f ) + seen * f + min( glint, vec3f( 400.0 ) * lamp_ );
 
 	// ---- foam, thick where it is much
 	if ( foam > 0 ) {
@@ -157,7 +155,17 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	if ( ground > 0 ) { c = mix( textureLoad( lit, at.xy, 0 ).rgb, c, smoothstep( 0.0, 0.03, max( 0.0, p.y - placeOf( &frame, uv, max( depth, 1e-9 ) ).y ) ) ); }
 
 	let air = textureSampleLevel( fog, smoothly, vec3f( uv, slice( far ) ), 0 );
-	c = c * cleared( frame.eye.xyz, way, far ) * air.a + air.rgb;
+	let d_ = aloft( way );
+	let clear = airTo( d_, far );
+	var hazed = c * clear.left * air.a + air.rgb;
+	// ( far off the sky tells itself what stands before the sea: the clouds' shade in the air, and rain )
+	if ( far > NEAR_SEA ) {
+
+		let clouds = cloudsAt( d_, straightAt( &frame, way ), true );
+		hazed = mix( hazed, held( d_ ) * ( clouds.light + clouds.kept * clear.light ) + clouds.left * clear.left * c, smoothstep( NEAR_SEA, 2 * NEAR_SEA, far ) );
+
+	}
+	c = hazed;
 	textureStore( wetted, at.xy, vec4f( c, 1 ) );
 
 }

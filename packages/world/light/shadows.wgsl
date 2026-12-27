@@ -1,8 +1,7 @@
-// needs: frame.wgsl, overcast.wgsl
-// How much of the sun's face is seen from a place. The nearer to the sun has the larger depth.
-@group( 0 ) @binding( 10 ) var sunMaps: texture_depth_2d_array;
-@group( 0 ) @binding( 11 ) var against: sampler_comparison;
-@group( 0 ) @binding( 21 ) var overcast: texture_2d<f32>;                // what the clouds leave of it
+// needs: aloft.wgsl, frame.wgsl
+// How much of the lamp's face is seen from a place, the sun's or at night the moon's, called the sun here. The nearer to it has the larger depth.
+@group( 0 ) @binding( 97 ) var sunMaps: texture_depth_2d_array;
+@group( 0 ) @binding( 98 ) var against: sampler_comparison;
 
 /** which of the squares a place is in, the finest first; SQUARES where in none. Near its edge a pixel is given to the next by its lot, so that no line where one ends goes over the ground with the eye. */
 fn squareOf( at: vec3f, lot: f32 ) -> u32 {
@@ -17,7 +16,7 @@ fn squareOf( at: vec3f, lot: f32 ) -> u32 {
 
 }
 
-fn underClouds( at: vec3f ) -> f32 { return textureSampleLevel( overcast, smoothly, shadeAt( at ), 0 ).x; }
+fn underClouds( at: vec3f ) -> f32 { return through_clouds( placed( at, frame.lens.w ), 0.0 ); }
 
 /** one look, for the air */
 fn sunThere( at: vec3f, first: u32 ) -> f32 { return sunPast( at, first ) * underClouds( at ); }

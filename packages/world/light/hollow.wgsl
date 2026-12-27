@@ -7,6 +7,7 @@
 @group( 0 ) @binding( 3 ) var facing: texture_2d<f32>;
 @group( 0 ) @binding( 4 ) var last: texture_2d<f32>;
 @group( 0 ) @binding( 5 ) var hollows: texture_storage_2d<rgba16float, write>;
+const PI = 3.14159265;
 const WIDE = 2.2;      // metres
 const LOOKS = 6;
 

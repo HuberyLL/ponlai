@@ -73,11 +73,12 @@ it knows nothing of.
 - **The open world** (`packages/world/`) draws a world of many kilometres that was made ahead
   (`tools/world/`): its ground cut into tiles of six sizes, what grows and lies on it, its rivers
   and how the swell reaches its coast. The page `world.html` (`app/open/`) walks and flies through
-  it. It has a frame of its own on WebGPU, without three.js, and takes the detail system from the
-  render pipeline. It draws nothing further than a pixel from the finest while there is time, and
-  a little coarser and with fewer pixels where a picture would come late (`Ease.ts`), by what the graphics card tells of
-  the pictures before (`Told.ts`). A cooked world is never in git: `tools/world/` makes it into
-  `artifacts/world/`.
+  it. It has a frame of its own on WebGPU, without three.js, and takes the detail system and the
+  sky that runs (`packages/render/heavens/`) from the render pipeline: the land's light, its haze,
+  the clouds' shade and the exposure all come from that sky (`air/Sky.ts`). It draws nothing
+  further than a pixel from the finest, however long a picture takes: only where a list of what is
+  drawn would run over is it coarser (`Told.ts` hears how full they were). A cooked world is never
+  in git: `tools/world/` makes it into `artifacts/world/`, where the sky's grown clouds lie too.
 - **The island** (`packages/island/`) is this island, drawn by the render pipeline. Its land is
   generated from the world's seed and size, and one height map gives the land's top and the sea
   floor, drawn as one ground with the cliffs' rock set into it; its world is generated from the land
@@ -220,8 +221,8 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/` | The open world: its frame, from the choice of its tiles to the finished picture. |
 | `packages/world/land/` | The ground: how a cooked world is laid out, its tiles as they come and go, its rivers' beds and its surfaces. |
 | `packages/world/things/` | What grows and lies on the ground: the planting rules, what is drawn whole near the eye and the pictures of trees far away. |
-| `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers; the sky, the clouds and the haze. |
-| `packages/world/light/`, `packages/world/picture/` | How the light is put together, and how a picture is steadied, metered and developed. |
+| `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers; the sky as the world takes it, and the haze. |
+| `packages/world/light/`, `packages/world/picture/` | How the light is put together, and how a picture is steadied and finished. |
 | `packages/island/` | The island's stages, entry points and its part of the quality tiers. |
 | `packages/island/world/` | The land's generator (shape, coast, height map, playability checks), what stands on the land and the list of its resources, the world generated from the land in chunks, and its kinds. |
 | `packages/island/things/` | The things that stand on the island and the stone outcrops, a folder each, the arrangements of several things, and the lists that place and draw them in order. |

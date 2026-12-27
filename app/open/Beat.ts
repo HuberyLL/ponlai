@@ -6,7 +6,7 @@
 // refresh more: forty even ones look better than now sixty and now thirty.
 
 /** no picture is held longer than this, milliseconds */
-const LONGEST = 34;
+const LONGEST = 51;
 /** after how many pictures too late it goes slower, and after how many that would have been in time it goes faster again */
 const SLOWER = 45, FASTER = 150;
 
@@ -55,11 +55,11 @@ export class Beat {
 
 	}
 
-	/** How long the card took for a picture, milliseconds; `coarsest`: it cannot be drawn any quicker. */
-	hear( time: number, coarsest: boolean ): void {
+	/** How long the card took for a picture, milliseconds. */
+	hear( time: number ): void {
 
 		if ( time <= 0 ) return;
-		this.late = coarsest && time > this.each * 0.95 ? this.late + 1 : Math.max( 0, this.late - 1 );
+		this.late = time > this.each * 0.95 ? this.late + 1 : Math.max( 0, this.late - 1 );
 		this.early = this.more && time < ( this.each - this.period ) * 0.92 ? this.early + 1 : Math.max( 0, this.early - 4 );
 		if ( this.late > SLOWER && this.each + this.period < LONGEST ) this.more ++;
 		else if ( this.early > FASTER ) this.more --;

@@ -71,7 +71,7 @@ export class Water {
 		if ( tides ) kit.device.queue.writeTexture( { texture: coast }, tides, { bytesPerRow: MAP * 8 }, [ MAP, MAP, 1 ] );
 		this.lies = {
 			tides: kit.uniform( 'tides', Float32Array.of( ...SIZES, ...TURNS, PERIOD, HIGH, 0, 0 ) ), waves: this.waves, slopes: this.slopes, coast, grounds: heights, highs, nears: this.nears,
-			again: kit.sampler( 'again', true, 'repeat', 'repeat', 8 ), smooth_: kit.sampler( 'smooth', true ),
+			again: kit.sampler( 'again', true, 'repeat', 'repeat', 8 ), evenly: kit.sampler( 'smooth', true ),
 		};
 		// ( a river that has come down to the sea is the sea )
 		const bands: number[] = [];

@@ -1,21 +1,16 @@
-// needs: frame.wgsl, air.wgsl, sky.wgsl, shadows.wgsl, sea.wgsl, spread.wgsl ( of the detail system )
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, spread.wgsl ( of the detail system )
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
-// air between takes of that and adds. Where nothing is, the sky itself.
+// air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var smoothly: sampler;
 @group( 0 ) @binding( 2 ) var colours: texture_2d<f32>;
 @group( 0 ) @binding( 3 ) var facing: texture_2d<f32>;
 @group( 0 ) @binding( 4 ) var depths: texture_depth_2d;
-@group( 0 ) @binding( 5 ) var through: texture_2d<f32>;
-@group( 0 ) @binding( 6 ) var sky: texture_2d<f32>;
-@group( 0 ) @binding( 7 ) var<storage, read> around: array<vec4f, 10>;
 @group( 0 ) @binding( 8 ) var lit: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 12 ) var hollows: texture_2d<f32>;               // how much of the sky a place sees past what is near it, and the way that is open
-@group( 0 ) @binding( 13 ) var fog: texture_3d<f32>;
-@group( 0 ) @binding( 22 ) var dome: texture_2d<f32>;
-@group( 0 ) @binding( 23 ) var clouds: texture_2d<f32>;                 // as they stand in this picture
-@group( 0 ) @binding( 14 ) var maps: texture_2d<f32>;                  // the world from above: how open to the sky, how deep in the wood, how wet
-@group( 0 ) @binding( 15 ) var fronts: texture_depth_2d;               // how deep the picture is with the water before it
+@group( 0 ) @binding( 43 ) var fog: texture_3d<f32>;
+@group( 0 ) @binding( 44 ) var maps: texture_2d<f32>;                  // the world from above: how open to the sky, how deep in the wood, how wet
+@group( 0 ) @binding( 45 ) var fronts: texture_depth_2d;               // how deep the picture is with the water before it
 
 fn fresnel( c: f32, f0: f32 ) -> f32 { return f0 + ( 1 - f0 ) * pow( 1 - c, 5.0 ); }
 /** light that is thrown back, without its colour ( GGX, Smith's shadowing by Hammon 2017 ) */
@@ -60,18 +55,7 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let depth = textureLoad( depths, at.xy, 0 );
 	let way = wayOf( &frame, uv );
 	let turn = woven( vec2f( at.xy ), frame.lens.z );
-	if ( depth == 0 ) {
-
-		var c = clearSky( way );
-		let r = GROUND + max( 0.002, frame.eye.y / 1000 );
-		// the sun's face, darker at its rim
-		let off = acos( clamp( dot( way, frame.sun.xyz ), -1.0, 1.0 ) ) / frame.sun.w;
-		if ( off < 1 ) { c += frame.sunlight.rgb * textureSampleLevel( through, smoothly, throughAt( r, way.y ), 0 ).rgb / ( PI * frame.sun.w * frame.sun.w ) * min( 1.0, 0.02 ) * pow( 1 - off * off, 0.3 ); }
-		let cloud = textureSampleLevel( clouds, smoothly, uv, 0 );
-		textureStore( lit, at.xy, vec4f( c * cloud.a + cloud.rgb, 1 ) );
-		return;
-
-	}
+	if ( depth == 0 ) { textureStore( lit, at.xy, vec4f( 0 ) ); return; }
 	let p = placeOf( &frame, uv, depth );
 	let far = distance( p, frame.eye.xyz );
 	let kept = textureLoad( colours, at.xy, 0 );
@@ -82,8 +66,11 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let sun = frame.sun.xyz;
 	let map = textureSampleLevel( maps, smoothly, p.xz / ( 2 * frame.world.x ) + 0.5, 0 );
 	let hollow = textureSampleLevel( hollows, smoothly, uv, 0 );
-	let shade = sunAt( p, n, turn );
-	var sunny = around[ 9 ].rgb * shade;
+	let clouds = underClouds( p );
+	let past_land = sunByLand( p, n, turn );
+	let shade = past_land * clouds;
+	let lamp_ = sunlight( p.y - frame.lens.w );
+	var sunny = lamp_ * shade;
 	// under water the light has come through some of it, and its waves have gathered it into lines
 	let front = textureLoad( fronts, at.xy, 0 );
 	let sunk = front > depth;
@@ -109,9 +96,12 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let much = max( vec3f( open ), ( ( open * ( 2.0404 * colour - 0.3324 ) + ( -4.7951 * colour + 0.6417 ) ) * open + ( 2.7552 * colour + 0.6903 ) ) * open );
 	// the ground beside it, lit by the sun and the sky, lights what does not look up
 	let ground = vec3f( 0.13, 0.12, 0.075 );
-	let below = ground * ( around[ 9 ].rgb * max( 0.0, sun.y ) * mix( 0.35 - 0.3 * crowns, 1.0, shade ) * 0.75 + skyLight( vec3f( 0, 1, 0 ) ) * map.r * ( 1 - 0.68 * crowns ) );
+	let onLevel = lamp_ * max( 0.0, sun.y ) * clouds;
+	let below = ground * ( onLevel * mix( 0.35 - 0.3 * crowns, 1.0, past_land ) * 0.75 + skyLight( vec3f( 0, 1, 0 ) ) * map.r * ( 1 - 0.68 * crowns ) );
 	let around_ = mix( ( skyLight( vec3f( 0, 1, 0 ) ) + skyLight( vec3f( 0, -1, 0 ) ) ) * 0.5, skyLight( n ), agree );
-	let given = left * around_ * much + below * ( 0.5 - 0.5 * n.y ) * mix( 0.4, 1.0, hollow.r );
+	// ( and what the lit leaves over it let through, green, from all sides )
+	let leafy = onLevel * crowns * vec3f( 0.05, 0.075, 0.02 ) * ( 0.7 + 0.3 * n.y );
+	let given = left * ( around_ + leafy / max( 1 - 0.68 * crowns, 0.3 ) ) * much + below * ( 0.5 - 0.5 * n.y ) * mix( 0.4, 1.0, hollow.r );
 	var c = colour * ( given + sunny * nl ) / PI * ( 1 - 0.04 );
 	// through a leaf comes what it does not keep, yellower than what it throws back
 	if ( leaf > 0 ) {
@@ -134,7 +124,7 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	c += bright( normalize( vec3f( back.x, abs( back.y ) + 0.02 + rough * 0.3, back.z ) ) ) * fresnel( max( dot( n, v ), 0.0 ), f0 ) * ( 1 - rough ) * ( 1 - rough * 0.5 ) * open;
 
 	let air = textureSampleLevel( fog, smoothly, vec3f( uv, slice( far ) ), 0 );
-	c = c * cleared( frame.eye.xyz, way, far ) * air.a + air.rgb;
+	c = c * airTo( aloft( way ), far ).left * air.a + air.rgb;
 	textureStore( lit, at.xy, vec4f( c, 1 ) );
 
 }

@@ -3,7 +3,8 @@
 // It stands apart from the island's page: its own device, its own frame. A tool asks `window.__WORLD__` for pictures.
 import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packages/render/detail/index.ts';
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
-import { type Baked, type Built, Ease, LIMIT, surfacesOf, Things, OpenWorld, type Sight } from '../../packages/world/index.ts';
+import { bookAt, type BookFile } from '../../packages/render/clouds/index.ts';
+import { type Baked, type Built, surfacesOf, Things, OpenWorld, type Sight, Sky, type SkyName } from '../../packages/world/index.ts';
 import show from '../../packages/world/picture/show.wgsl?raw';
 import { Clock } from '../scenes/Clock.ts';
 import { Beat } from './Beat.ts';
@@ -24,7 +25,7 @@ interface Canvas { configure( o: object ): void; getCurrentTexture(): GpuTexture
 const says = document.getElementById( 'says' )!, canvas = document.getElementById( 'view' ) as HTMLCanvasElement, query = new URLSearchParams( location.search );
 /** so many pictures may be on their way before the page waits for the graphics card */
 const BEHIND = 8;
-const DEFAULTS = { turn: 0, lift: 0, angle: 50, hour: 9.2, time: 0, haze: 1.6, mist: 0.00012, cloud: 0.32, exposure: 1 };
+const DEFAULTS = { turn: 0, lift: 0, angle: 50, hour: 9.2, hours: 0, weather: 'fair' as SkyName, time: 0, mist: 0.00012 };
 
 async function start(): Promise<void> {
 
@@ -32,7 +33,7 @@ async function start(): Promise<void> {
 	if ( ! gpu || ! adapter ) throw new Error( 'This page needs WebGPU.' );
 	const want = ( name: string, most: number ): number => Math.min( adapter.limits[ name ], most );
 	const device = await adapter.requestDevice( {
-		requiredFeatures: [ 'float32-filterable', 'timestamp-query', 'indirect-first-instance', RASTER ].filter( ( f ) => adapter.features.has( f ) ),
+		requiredFeatures: [ 'float32-filterable', 'timestamp-query', 'indirect-first-instance', 'texture-formats-tier1', RASTER ].filter( ( f ) => adapter.features.has( f ) ),
 		requiredLimits: { maxBufferSize: want( 'maxBufferSize', 2 ** 32 ), maxStorageBufferBindingSize: want( 'maxStorageBufferBindingSize', 2 ** 32 - 4 ), maxStorageBuffersPerShaderStage: want( 'maxStorageBuffersPerShaderStage', 16 ), maxColorAttachmentBytesPerSample: want( 'maxColorAttachmentBytesPerSample', 64 ) },
 	} ), kit = new Kit( device ), errors: string[] = [];
 	// ( a tool may look at what the world has made, by its name )
@@ -73,7 +74,9 @@ async function start(): Promise<void> {
 	let large = 0;
 	for ( let k = 0; k < stands.length; k += ENTRY ) if ( stands[ k + 2 ] === 0 ) large += stands[ k + 4 ];
 	const things = new Things( kit, cooked.size, built, { nodes, blocks, parts, corners: new Uint32Array( corners ), triangles: new Uint32Array( triangles ) }, pictures, stands, await some( 'things.bin', 0, large * ONE * 4 ), ( from, bytes ) => some( 'things.bin', from, bytes ) );
-	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean );
+	// ( the grown clouds of the sky lie beside the worlds: 0.7 GB that no release holds yet )
+	const book = 'artifacts/world/sky/packed/', sky = await Sky.over( kit, JSON.parse( new TextDecoder().decode( await file( 'index.json', {}, book ) ) ) as BookFile, bookAt( new URL( book, location.href ).href ), await file( 'stars.bin', {}, `${ import.meta.env.BASE_URL }sky/` ) );
+	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky );
 
 	const context = canvas.getContext( 'webgpu' ) as unknown as Canvas, format = gpu.getPreferredCanvasFormat(), smoothly = kit.sampler( 'show', true );
 	context.configure( { device, format, alphaMode: 'opaque' } );
@@ -86,6 +89,8 @@ async function start(): Promise<void> {
 
 	} );
 	const tick = (): Promise<number> => new Promise( ( done ) => requestAnimationFrame( done ) );
+	/** Waits for the sky of a job. */
+	const skied = async ( look: Sight, width: number, height: number, scale: number ): Promise<void> => { while ( ! world.ready( look, width, height, scale ) ) await tick(); };
 
 	/** A texture of four bytes a texel as a PNG file, in base 64; `seen`: every texel whole. */
 	async function printed( texture: GpuTexture, layer = 0, level = 0, seen = false ): Promise<string> {
@@ -134,6 +139,8 @@ async function start(): Promise<void> {
 			await tick();
 
 		}
+		await skied( look, width, height, scale );
+		world.jump();
 		// eslint-disable-next-line ponlai/scene-clock -- how long a picture took, told to the tool that asked for it
 		const now = (): number => performance.now();
 		let quads = 0, ms = 0, waits = 0;
@@ -162,7 +169,7 @@ async function start(): Promise<void> {
 		await device.queue.onSubmittedWorkDone();
 		ms = ( now() - t0 ) / 16;
 		if ( errors.length ) throw new Error( errors.splice( 0 ).slice( 0, 3 ).join( '\n' ) );
-		return { png, quads, ms, ...( job.speed ? { script: [ 0.5, 0.95, 1 ].map( ( q ) => + took[ Math.ceil( q * took.length ) - 1 ].toFixed( 2 ) ), waits } : {} ), things: await world.things.tell(), blades: await world.lawn.tell(), exposed: await world.exposed() };
+		return { png, quads, ms, ...( job.speed ? { script: [ 0.5, 0.95, 1 ].map( ( q ) => + took[ Math.ceil( q * took.length ) - 1 ].toFixed( 2 ) ), waits } : {} ), things: await world.things.tell(), blades: await world.lawn.tell(), exposed: world.sky.exposed };
 
 	}
 	/** Pictures taken on the way from one view to another, and each of them once more after the eye has stood there: what differs is what comes, goes or trembles. */
@@ -173,7 +180,7 @@ async function start(): Promise<void> {
 
 			const mid = ( a: number, b: number | undefined ): number => a + ( ( b ?? a ) - a ) * t, x = mid( job.x, to.x ), z = mid( job.z, to.z ), over = mid( job.over ?? 1.7, to.over );
 			const y = job.y === undefined ? Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( x, z ) ?? 0 ) + over : mid( job.y, to.y );
-			return { ...DEFAULTS, ...job, eye: [ x, y, z ], turn: mid( job.turn ?? 0, to.turn ), lift: mid( job.lift ?? 0, to.lift ), hour: mid( job.hour ?? DEFAULTS.hour, to.hour ) };
+			return { ...DEFAULTS, ...job, eye: [ x, y, z ], turn: mid( job.turn ?? 0, to.turn ), lift: mid( job.lift ?? 0, to.lift ) };
 
 		};
 		const settle = async ( t: number, clock: number ): Promise<void> => {
@@ -200,6 +207,7 @@ async function start(): Promise<void> {
 			leaps.push( + ( many / width / height * 100 ).toFixed( 2 ) );
 
 		};
+		await skied( at( 0 ), width, height, scale );
 		world.jump();
 		await settle( 0, 0 );
 		for ( let k = 1; k <= frames; k ++ ) {
@@ -221,6 +229,7 @@ async function start(): Promise<void> {
 	async function time( job: Job ): Promise<Record<string, number>> {
 
 		const clock = new Clock( kit ), look: Sight = { ...DEFAULTS, ...job, eye: [ job.x, 0, job.z ] }, { width, height, scale = 1, frames = 64, over = 1.7 } = job, all: Record<string, number>[] = [];
+		await skied( look, width, height, scale );
 		world.jump();
 		for ( let quiet = 0; quiet < 40; ) {
 
@@ -248,16 +257,18 @@ async function start(): Promise<void> {
 	// ( the browser tells of finished pictures in batches, so a page that waited for each would stand still between them: the screen's
 	// beat alone keeps the script from running ahead, and only a card that has fallen far behind is waited for )
 	let ahead = 0, ready = false, most = 1, begun = 0;
-	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) ), ease = new Ease( LIMIT );
-	world.told.heard = ( { time, full } ) => { ease.hear( time, beat.wanted, full, ahead ); beat.hear( time, ease.coarsest ); world.fine = ease.fine; };
+	const beat = new Beat( Number( query.get( 'fps' ) ?? 60 ) );
 	const loop = ( ms: number ): void => {
 
 		requestAnimationFrame( loop );
 		if ( ! beat.due( ms ) || ahead >= BEHIND ) return;
+		beat.hear( world.told.time );
 		// ( the finished picture has the screen's own pixels, or `out` to each of the page's; `scale` of those are drawn )
-		const out = Number( query.get( 'out' ) ?? devicePixelRatio ), width = Math.round( innerWidth * out ), height = Math.round( innerHeight * out ), scale = Math.min( 1, Number( query.get( 'scale' ) ?? 1.25 ) / out ) * ease.share;
-		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; }
+		const out = Number( query.get( 'out' ) ?? devicePixelRatio ), width = Math.round( innerWidth * out ), height = Math.round( innerHeight * out ), scale = Math.min( 1, Number( query.get( 'scale' ) ?? 1.25 ) / out );
 		walker.step( ms / 1000, look );
+		// ( another hour or weather is another sky, which takes a moment: the last picture stands until then )
+		if ( ! world.ready( look, width, height, scale ) ) { says.textContent = 'The sky comes'; return; }
+		if ( canvas.width !== width || canvas.height !== height ) { canvas.width = width; canvas.height = height; }
 		world.draw( look, width, height, scale );
 		present();
 		ahead ++;

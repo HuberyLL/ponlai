@@ -1,19 +1,18 @@
 // What every shader of a picture knows: where it is seen from, where the light comes from, and how the sun's shadows lie.
 const SQUARES = 5u;
-const PI = 3.14159265;
 struct Frame {
 	toClip: mat4x4f,        // with the picture's shift
 	fromClip: mat4x4f,
 	still: mat4x4f,         // without it
 	before: mat4x4f,        // the last picture's, without it
 	eye: vec4f,             // the fourth: the second it is
-	sun: vec4f,             // the way to the sun; the fourth: half its width, as a slope
-	sunlight: vec4f,        // over the air; the fourth: the exposure
+	sun: vec4f,             // the way to the sun, or at night to the great moon; the fourth: half its width, as a slope
+	sunlight: vec4f,        // the fourth: what the picture will be multiplied by, about
 	size: vec4f,            // the picture's width and height, and one over them
 	shift: vec4f,           // of this picture and of the last, in parts of the picture
 	lens: vec4f,            // near, pixels a metre is at a metre's distance, how many pictures there were before, the sea's level
-	world: vec4f,           // half the world's side, how hazy the air is, how much cloud there is, whether the last picture is worth anything
-	wind: vec4f,            // the way it blows over the ground, how hard, and how far the clouds have come
+	world: vec4f,           // half the world's side; the fourth: whether the last picture is worth anything
+	wind: vec4f,            // the way it blows over the ground, how hard; the fourth: how thick the mist is that lies low
 	squares: array<mat4x4f, SQUARES + 1>,       // from the world into each of the sun's squares, and into the one that is being drawn
 	reach: array<vec4f, SQUARES + 1>,           // how wide a square is, metres, how deep, one over its texels, and its layer
 	was: vec4f,             // the second it was in the last picture
@@ -31,6 +30,14 @@ fn wayOf( f: ptr<uniform, Frame>, uv: vec2f ) -> vec3f {
 
 	// ( as a place without end, not as one just before the eye less the eye itself: that is lost among kilometres )
 	return normalize( ( ( *f ).fromClip * vec4f( uv.x * 2 - 1, 1 - uv.y * 2, 0, 1 ) ).xyz );
+
+}
+
+/** where a way stands in a picture without the shift */
+fn straightAt( f: ptr<uniform, Frame>, way: vec3f ) -> vec2f {
+
+	let p = ( *f ).still * vec4f( way, 0 );
+	return p.xy / p.w * vec2f( 0.5, -0.5 ) + 0.5;
 
 }
 

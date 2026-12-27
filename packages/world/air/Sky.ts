@@ -1,0 +1,311 @@
+// The sky over the world: the one that runs ( render/heavens/LiveSky.ts ), turned to the world's own axes, and what each picture takes of it.
+//
+// The sky's axes are x east, y north, z up from the sea; the world's are x east, y up, z south. A sky goes on from second to
+// second and cannot leap: for another hour, another weather or a picture of another size it is made anew, which takes about two
+// seconds, and `ready` tells when that is done.
+import { Book, ClearSky, HASTE, PLAIN_AIR, RIM, shadersOf, viewOf, type BookFile } from '../../render/clouds/index.ts';
+import { BUFFER, TEXTURE, type Bindings, type ComputePass, type GpuBuffer, type GpuTexture, type Kit } from '../../render/detail/index.ts';
+import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, RAINBOW, SHADERS, strokeAt, type SkyName, type Told } from '../../render/heavens/index.ts';
+import type { Vec, View } from '../maths.ts';
+import aloft from './aloft.wgsl?raw';
+
+export type { SkyName } from '../../render/heavens/index.ts';
+/** The hour a sky begins with, its weather, and how many hours go by in one of its seconds. */
+export interface Weather { hour: number; weather: SkyName; hours: number }
+type SkyView = ReturnType<typeof viewOf>;
+
+/** what every shader that asks the sky begins with, and the constants it is given */
+export const ALOFT = shadersOf( { ...SHADERS, 'aloft.wgsl': aloft } )( 'aloft.wgsl' ), RIMS = { RIM };
+/** the clouds' own seconds in one of ours, and the wind that carries them, m/s */
+const PACE = 10, WIND = [ 5, - 2 ] as const;
+/** the level picture of the sky alone that the exposure goes by: the same however much sky the camera sees */
+const LEVEL = { up: 11, wide: 66, size: [ 96, 40 ] } as const;
+/** what stands before the great moon is held back: to this share, from so many degrees off its middle to so many */
+const HELD = [ 0.3, 13, 55 ] as const;
+/** 1/m for a gram of cloud in a cubic metre ( LiveSky.ts ) */
+const THICK = 0.1;
+/** how much of the light a pale ground throws back */
+const PALE = 0.3;
+/** for how many pictures after the eye has leapt the clouds make haste */
+const HASTY = 50;
+/** for how many pictures a new sky with thunder stands in a stroke of lightning, before anybody sees it: the first one would hold the picture up for seconds while its shaders are made */
+const STRUCK = 60;
+/** half the sun's width, as a slope; and degrees in one */
+const SUN_WIDE = 0.00465, DEGREES = 180 / Math.PI;
+
+const up = ( [ x, y, z ]: Vec, by = 1 ): Vec => [ x * by, - z * by, y * by ], down = ( [ x, y, z ]: readonly number[] ): Vec => [ x, z, - y ];
+
+export class Sky {
+
+	private readonly clear: ClearSky;
+	private readonly beyond: Beyond;
+	private readonly grading: Grading;
+	private readonly numbers: GpuBuffer;
+	private readonly halo: GpuBuffer;
+	private readonly turned: GpuBuffer;
+	private readonly free: GpuBuffer;
+	private readonly alone: GpuTexture;
+	private readonly onLevel: GpuBuffer;
+	private readonly dark: GpuTexture;
+	private live: LiveSky | null = null;
+	private told: Told | null = null;
+	private size: readonly [ number, number ] = [ 0, 0 ];
+	private making = false;
+	private lost: Error | null = null;
+	/** the sky's own second, which stands still until it is shown */
+	private s = 0;
+	/** how many pictures it stands yet in the stroke that it began with */
+	private struck = 0;
+	private hasty = 0;
+	private view: SkyView | null = null;
+	/** how open the sky is and how bright, as the last answers from the card told; 0 and less: nothing is known yet */
+	private open = - 1;
+	private bright = 0;
+	/** how brightly ground lies in this light, beside the sky over it */
+	private ground = 0;
+	private asking = false;
+	private anew = true;
+	/** stops by which the eye opens further where little of the light comes down to it */
+	private wider: number | null = null;
+	/** what was made for one picture, and goes with the next */
+	private lent: GpuTexture[] = [];
+
+	private constructor( private readonly kit: Kit, private readonly file: BookFile, private readonly book: Book ) {
+
+		this.clear = new ClearSky( kit );
+		this.beyond = new Beyond( kit, this.clear );
+		this.grading = new Grading( kit );
+		this.numbers = kit.buffer( 'heavens', 6 * 16, BUFFER.UNIFORM | BUFFER.COPY_DST );
+		this.halo = kit.filled( 'heavens, ring', HALO );
+		this.turned = kit.filled( 'heavens, rainbow', RAINBOW );
+		this.free = kit.buffer( 'heavens, how free sun and moon stand', 32 );
+		this.onLevel = kit.buffer( 'heavens, on level ground', 8 );
+		this.alone = kit.texture( 'heavens, sky alone', 'rgba16float', LEVEL.size, TEXTURE.SAMPLED | TEXTURE.STORAGE );
+		this.dark = kit.texture( 'heavens, nothing', 'rgba16float', [ 1, 1 ], TEXTURE.SAMPLED | TEXTURE.COPY_DST );
+
+	}
+
+	/** `file`, `book`: the grown clouds, and who reads them; `stars`: public/sky/stars.bin. */
+	static async over( kit: Kit, file: BookFile, read: ConstructorParameters<typeof Book>[ 2 ], stars: ArrayBuffer ): Promise<Sky> {
+
+		const sky = new Sky( kit, file, new Book( kit, file, read ) );
+		await sky.beyond.grow( stars );
+		return sky;
+
+	}
+
+	/** Whether a sky of that hour and weather is there to be drawn. What is not there is brought on, a little with each asking. */
+	ready( { hour, weather, hours }: Weather, view: View, sea: number, size: readonly [ number, number ] ): boolean {
+
+		if ( this.lost ) throw this.lost;
+		if ( this.making ) return false;
+		const { told, live } = this;
+		if ( ! live || told?.hour !== hour || told.hours !== hours || told.weathers[ 0 ][ 1 ] !== weather || this.size[ 0 ] !== size[ 0 ] || this.size[ 1 ] !== size[ 1 ] ) {
+
+			void this.begin( { seed: 5, own: 43200, pace: PACE, hour, hours, weathers: [ [ 0, weather ] ], takes: 30, wind: WIND, comes: 15 }, size );
+			return false;
+
+		}
+		if ( live.shown && this.bright > 0 ) return true;
+		if ( ! live.ready( this.s ) ) return false;
+		this.look( view, sea );
+		live.frame( { s: this.s, seconds: 1 / 60, view: this.view! } );
+		// ( one second later nothing of it is left )
+		if ( this.struck > 0 ) { if ( -- this.struck === 0 ) this.beyondIt( view, [ 0, 0 ], size ); } else if ( live.now.stroke && live.ready( this.s + 1 / 30 ) ) this.s += 1 / 30;
+		if ( live.shown ) { this.tell(); this.kit.computing( 'heavens, level', ( pass ) => this.level( pass ) ); this.measure(); }
+		return false;
+
+	}
+
+	private async begin( told: Told, size: readonly [ number, number ] ): Promise<void> {
+
+		this.making = true;
+		// ( one sky takes over a gigabyte: the old one goes first )
+		this.live?.destroy();
+		this.live = null;
+		try {
+
+			await this.beyond.moon.lamp( { ...dayAt( told.hour ).heaven.moon, way: [ 0, 1, 0 ] }, PLAIN_AIR );
+			this.live = new LiveSky( { kit: this.kit, told, file: this.file, book: this.book, beyond: this.beyond, size } );
+			this.told = told;
+			this.size = size;
+			this.s = 0;
+			if ( told.weathers[ 0 ][ 1 ] === 'storm' ) {
+
+				while ( ! strokeAt( told.seed, told.hour * 60 + this.s, 1 ) ) this.s += 0.05;
+				this.struck = STRUCK;
+
+			} else this.struck = 0;
+			this.jump();
+			this.bright = 0;
+
+		} catch ( error ) { this.lost = error as Error; }
+		this.making = false;
+
+	}
+
+	/** The eye has leapt: what the clouds knew round the old place is worth little. */
+	jump(): void {
+
+		this.hasty = HASTY;
+		this.anew = true;
+		this.wider = null;
+
+	}
+
+	private look( { eye, toward, right, up: over, wide, half }: View, sea: number ): void {
+
+		this.view = { eye: up( [ eye[ 0 ], eye[ 1 ] - sea, eye[ 2 ] ] ), ahead: up( toward ), right: up( right, wide ), up: up( over, half ), size: this.size as [ number, number ] };
+
+	}
+
+	/** Goes on by so many seconds to the next picture. `still`: as the camera stands without the picture's own shift. */
+	go( seconds: number, still: View, sea: number ): void {
+
+		const live = this.live!, next = this.s + seconds;
+		this.lent.splice( 0 ).forEach( ( one ) => one.destroy() );
+		this.look( still, sea );
+		// ( where the next clouds have not come yet it waits for them )
+		if ( live.ready( next ) ) this.s = next;
+		live.frame( { s: this.s, seconds, view: this.view!, pace: this.hasty > 0 ? HASTE : undefined } );
+		this.hasty --;
+		this.tell();
+
+	}
+
+	private tell(): void {
+
+		const { eye, ahead, up: over } = this.view!, { day: { rings, held }, heaven: { moon }, stroke } = this.live!.now, level = this.levelView( eye, ahead );
+		this.kit.device.queue.writeBuffer( this.numbers, 0, Float32Array.from( [ ...level.right, 0, ...level.up, Math.hypot( ...over ), ...level.ahead, 0, ...moon!.way, moon!.wide / 2, ...HELD, held, ...rings, stroke?.burns ?? 0 ] ) );
+
+	}
+
+	private levelView( eye: SkyView[ 'eye' ], [ x, y ]: readonly number[] ): SkyView {
+
+		return viewOf( eye, Math.atan2( y, x ) * DEGREES, LEVEL.up, LEVEL.wide, [ ...LEVEL.size ] );
+
+	}
+
+	/** Which way the lamp stands that lights the world, the sun or the great moon, and half its width as a slope. */
+	get lamp(): { way: Vec; half: number } {
+
+		const { lamp: { way, half } } = this.live!.now;
+		return { way: down( way ), half: half > 0 ? Math.tan( half ) : SUN_WIDE };
+
+	}
+
+	/** The hour it is. */
+	get hour(): number {
+
+		return this.told ? ( this.told.hour + this.s * this.told.hours ) % 24 : 0;
+
+	}
+
+	/** What a shader that asks the sky ( aloft.wgsl ) is given. */
+	get lies(): Bindings {
+
+		const { live, numbers, free } = this, { light, far, kept } = live!.picture.seen;
+		return { ...live!.clouds.lamp, fallen: live!.falls, dome: live!.dome, heavens: numbers, free, front: light, front_far: far, front_kept: kept };
+
+	}
+
+	/** What stands beyond the clouds, and what the rest of the picture of the sky needs. `seen`: as the picture looks, with its shift, and as large as it is drawn. */
+	beyondIt( { toward, right, up: over, wide, half }: View, [ jx, jy ]: readonly [ number, number ], size: readonly [ number, number ] ): Bindings {
+
+		const { kit, beyond, dark, lent, halo, turned } = this, live = this.live!, { heaven, day: { unit }, stroke } = live.now, across = right.map( ( v ) => v * wide ) as Vec, high = over.map( ( v ) => v * half ) as Vec;
+		const view: SkyView = { eye: this.view!.eye, ahead: up( toward.map( ( v, k ) => v - across[ k ] * 2 * jx - high[ k ] * 2 * jy ) as Vec ), right: up( across ), up: up( high ), size: [ ...size ] };
+		lent.push( beyond.picture( heaven, view, unit ) );
+		const { N, grams, wraps } = live.clouds.lamp, flash = live.picture.flash, struck = stroke && flash ? boltIn( kit, { N, grams, wraps }, stroke.of, view, THICK, unit ) : null;
+		if ( struck ) lent.push( struck );
+		return { heaven: lent[ 0 ], bolt: struck ?? dark, flash: flash && stroke ? flash : dark, halo, turned_back: turned };
+
+	}
+
+	/** The level picture of the sky alone. */
+	level( pass: ComputePass ): void {
+
+		const { kit, alone, beyond, lies, onLevel } = this, { light, kept } = this.live!.round.seen;
+		kit.compute( 'heavens, level', ALOFT, 'level', RIMS ).run( pass, { ...lies, round_: light, round_kept: kept, mirror: beyond.mirror, alone }, LEVEL.size[ 0 ] / 8, LEVEL.size[ 1 ] / 8 );
+		kit.compute( 'heavens, on level ground', ALOFT, 'on_level', RIMS ).run( pass, { ...lies, level_out: onLevel }, 1 );
+
+	}
+
+	/** Asks how bright and how open the sky is; it is told a few pictures later. */
+	measure(): void {
+
+		if ( this.asking ) return;
+		this.asking = true;
+		const live = this.live!, { day: { sun, unit }, stroke } = live.now, { eye, ahead } = this.view!;
+		Promise.all( [ this.grading.bright( { light: this.alone, unit, view: this.levelView( eye, ahead ), sun: this.sunWay, high: sun.up } ), live.open(), this.kit.read( this.onLevel ) ] ).then( ( [ bright, open, level ] ) => {
+
+			this.asking = false;
+			if ( this.live !== live ) return;
+			// ( the eye does not follow a stroke of lightning )
+			if ( ! stroke || this.bright <= 0 ) this.bright = this.anew || this.bright <= 0 ? bright : this.bright * ( bright / this.bright ) ** 0.3;
+			this.open = this.anew || this.open < 0 ? open : this.open + ( open - this.open ) * 0.2;
+			const [ lamp, round ] = new Float32Array( level );
+			this.ground = PALE / Math.PI * ( lamp * this.sunny + round ) * unit;
+			this.anew = false;
+
+		} ).catch( ( error: Error ) => { this.lost = error; } );
+
+	}
+
+	private get sunWay(): Vec {
+
+		const { way, up: high } = this.live!.now.day.sun, a = way / DEGREES, e = high / DEGREES;
+		return [ Math.cos( e ) * Math.cos( a ), Math.cos( e ) * Math.sin( a ), Math.sin( e ) ];
+
+	}
+
+	/** By how much more the eye opens where the crowns keep back such a share of the light, `seconds` after the last picture. */
+	shaded( share: number, seconds: number ): void {
+
+		const wants = - 0.75 * Math.log2( 1 - 0.88 * share );
+		this.wider = this.wider === null ? wants : this.wider + ( wants - this.wider ) * ( 1 - Math.exp( - seconds * 0.9 ) );
+
+	}
+
+	/** How far the lamp reaches the ground, 0 under a closed sky, 1 under a broken one. */
+	private get sunny(): number {
+
+		return Math.min( 1, Math.max( 0, this.open * 2.5 - 0.25 ) );
+
+	}
+
+	/**
+	 * Stops that the picture is given beside those that suit the sky alone. Ground in the sun is brighter than the sky over it, and would be
+	 * all white: the lens closes for the light that falls on level ground, as by a meter held up there, so it does not go by where the eye looks.
+	 */
+	private get stops(): number {
+
+		// ( under a closed sky there is no such ground: what the dark clouds ask for stands )
+		return ( this.wider ?? 0 ) - this.sunny * 0.5 * Math.log2( 1 + ( this.ground / Math.max( this.bright, 1e-9 ) ) ** 2 );
+
+	}
+
+	/** What a picture is multiplied by, about: for whoever weighs light against light before it is developed. */
+	get gain(): number {
+
+		const { day: { sun, unit } } = this.live!.now;
+		return unit * 2 ** ( this.grading.gradeOf( { high: sun.up }, Math.max( this.open, 0 ), this.bright ).ev + this.stops );
+
+	}
+
+	/** Stops, how bright the sky is, how open, how bright the ground beside it, and by how much the wood opens the eye: for whoever asks. */
+	get exposed(): number[] {
+
+		return [ Math.log2( this.gain ), this.bright, this.open, this.ground / this.bright, this.wider ?? 0 ].map( ( v ) => + v.toFixed( 3 ) );
+
+	}
+
+	/** The finished picture of the light in one, as large as it is. It goes with the next. */
+	develop( light: GpuTexture ): GpuTexture {
+
+		const { day: { sun, unit } } = this.live!.now, shown = this.grading.develop( { light, unit: unit * 2 ** this.stops, view: { ...this.view!, size: [ light.width, light.height ] }, sun: this.sunWay, high: sun.up }, Math.max( this.open, 0 ), this.bright );
+		this.lent.push( shown );
+		return shown;
+
+	}
+
+}

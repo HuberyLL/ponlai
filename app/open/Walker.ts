@@ -1,5 +1,5 @@
 // Moves the eye through the open world: on foot, in the air, or from above as a game's camera does.
-import type { Sight, OpenWorld } from '../../packages/world/index.ts';
+import type { Sight, SkyName, OpenWorld } from '../../packages/world/index.ts';
 
 type Way = 'walk' | 'fly' | 'above';
 type Vec = Sight[ 'eye' ];
@@ -9,6 +9,7 @@ const TALL = 1.7, NEAR = 0.5;
 const RAIL = { near: 8, far: 60, low: 0.26, steep: 0.87 };
 /** on foot one gets up what is no higher than this, metres, and what rises no more than so much for each metre */
 const STEP = 0.2, STEEP = 0.9;
+const SKIES: readonly SkyName[] = [ 'fair', 'cloudy', 'overcast', 'rain', 'storm' ];
 const SPEED: Record<Way, number> = { walk: 5, fly: 40, above: 18 };
 
 export class Walker {
@@ -18,6 +19,8 @@ export class Walker {
 	private lift: number;
 	private way: Way;
 	private hour: number;
+	private readonly hours: number;
+	private weather: SkyName;
 	private far = 28;
 	private readonly on: Vec;
 	private readonly pace: Vec = [ 0, 0, 0 ];
@@ -34,12 +37,18 @@ export class Walker {
 		this.turn = n( 'turn', 0 );
 		this.lift = n( 'lift', - 0.08 );
 		this.hour = n( 'hour', 9.2 );
+		this.hours = n( 'hours', 0 );
+		this.weather = ( query.get( 'weather' ) as SkyName | null ) ?? 'fair';
 		this.way = ( query.get( 'way' ) as Way | null ) ?? 'walk';
 		addEventListener( 'keydown', ( e ) => {
 
 			this.held.add( e.code );
 			const way = ( { Digit1: 'walk', Digit2: 'fly', Digit3: 'above' } as Record<string, Way> )[ e.code ];
 			if ( way ) this.go( way );
+			// ( from the hour it is )
+			const by = ( { BracketRight: 1, BracketLeft: - 1 } as Record<string, number> )[ e.code ];
+			if ( by ) this.hour = ( world.sky.hour + by + 24 ) % 24;
+			if ( e.code === 'KeyC' ) { this.hour = world.sky.hour; this.weather = SKIES[ ( SKIES.indexOf( this.weather ) + 1 ) % SKIES.length ]; }
 
 		} );
 		addEventListener( 'keyup', ( e ) => this.held.delete( e.code ) );
@@ -73,7 +82,6 @@ export class Walker {
 
 		const dt = Math.min( 0.1, now - this.last ), { held, eye, pace, on } = this, key = ( a: string, b: string ): number => ( held.has( a ) ? 1 : 0 ) - ( held.has( b ) ? 1 : 0 );
 		this.last = now;
-		this.hour = ( this.hour + key( 'BracketRight', 'BracketLeft' ) * dt * 1.2 + 24 ) % 24;
 		const fast = held.has( 'ShiftLeft' ) || held.has( 'ShiftRight' ) ? 4 : 1, speed = SPEED[ this.way ] * fast * ( this.way === 'above' ? this.far / 28 : 1 ), ahead = key( 'KeyW', 'KeyS' ), side = key( 'KeyD', 'KeyA' ), up = key( 'KeyE', 'KeyQ' );
 		const c = Math.cos( this.turn ), s = Math.sin( this.turn ), l = this.way === 'fly' ? Math.cos( this.lift ) : 1;
 		const to: Vec = [ ( s * ahead * l + c * side ) * speed, ( this.way === 'fly' ? Math.sin( this.lift ) * ahead + up : 0 ) * speed, ( - c * ahead * l + s * side ) * speed ];
@@ -114,6 +122,8 @@ export class Walker {
 		look.eye = eye;
 		look.turn = this.turn;
 		look.hour = this.hour;
+		look.hours = this.hours;
+		look.weather = this.weather;
 		look.time = now;
 
 	}
@@ -139,7 +149,8 @@ export class Walker {
 
 	says( look: Sight, missing: number ): string {
 
-		return `1 walk   2 fly   3 from above      WASD move   drag to look   shift faster   E/Q up/down   [ ] hour   wheel distance\n${ this.way }   ${ look.eye.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) }   ${ Math.floor( look.hour ) }:${ String( Math.floor( look.hour % 1 * 60 ) ).padStart( 2, '0' ) }${ missing ? `   loading ${ missing }` : '' }`;
+		const { hour } = this.world.sky;
+		return `1 walk   2 fly   3 from above      WASD move   drag to look   shift faster   E/Q up/down   [ ] hour   C weather   wheel distance\n${ this.way }   ${ look.eye.map( ( v ) => v.toFixed( 0 ) ).join( ', ' ) }   ${ Math.floor( hour ) }:${ String( Math.floor( hour % 1 * 60 ) ).padStart( 2, '0' ) } ${ look.weather }${ missing ? `   loading ${ missing }` : '' }`;
 
 	}
 

@@ -11,7 +11,7 @@ struct Tides { sizes: vec4f, turns: vec4f, period: f32, high: f32, shares: vec2f
 @group( 0 ) @binding( 33 ) var coast: texture_2d<f32>;
 @group( 0 ) @binding( 34 ) var grounds: texture_2d<f32>;                 // how high the ground lies, over the whole world
 @group( 0 ) @binding( 35 ) var again: sampler;                            // repeats
-@group( 0 ) @binding( 36 ) var smooth_: sampler;
+@group( 0 ) @binding( 36 ) var evenly: sampler;
 @group( 0 ) @binding( 37 ) var highs: texture_2d_array<f32>;              // and near the eye, twice ( Lawn.ts )
 @group( 0 ) @binding( 38 ) var<uniform> nears: array<vec4f, 2>;           // where those lie and how wide they are
 
@@ -25,10 +25,10 @@ fn groundUnder( at: vec2f ) -> f32 {
 	for ( var k = 0; k < 2; k ++ ) {
 
 		let uv = ( at - nears[ k ].xy ) / ( 2 * nears[ k ].z ) + 0.5;
-		if ( all( abs( uv - 0.5 ) < vec2f( 0.48 ) ) ) { let h = textureSampleLevel( highs, smooth_, uv, k, 0 ).x; if ( h > -5000 ) { return h; } }
+		if ( all( abs( uv - 0.5 ) < vec2f( 0.48 ) ) ) { let h = textureSampleLevel( highs, evenly, uv, k, 0 ).x; if ( h > -5000 ) { return h; } }
 
 	}
-	return textureSampleLevel( grounds, smooth_, at / ( 2 * frame.world.x ) + 0.5, 0 ).x;
+	return textureSampleLevel( grounds, evenly, at / ( 2 * frame.world.x ) + 0.5, 0 ).x;
 
 }
 
@@ -45,7 +45,7 @@ struct Surf { high: f32, broken: f32, ran: f32, left: f32 }
 fn surfAt( at: vec2f, deep: f32 ) -> Surf {
 
 	let uv = at / ( 2 * frame.world.x ) + 0.5;
-	let c = textureSampleLevel( coast, smooth_, uv, 0 );
+	let c = textureSampleLevel( coast, evenly, uv, 0 );
 	var o = Surf( 0, 0, 0, 0 );
 	if ( c.y < 0.02 || any( abs( uv - 0.5 ) > vec2f( 0.499 ) ) ) { return o; }
 	// ( no crest is straight for long, and none is like the last )

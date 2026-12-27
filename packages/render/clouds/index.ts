@@ -6,7 +6,7 @@ export { PLAIN_AIR, type Air } from './Air.ts';
 export { ClearSky, type SkyLamp } from './ClearSky.ts';
 export { Clouds, added, type Cloud, type Sheet as CloudSheet, type Shower } from './Clouds.ts';
 export { viewOf, type Round } from './Lists.ts';
-export { type Pace } from './Live.ts';
+export { HASTE, type Pace } from './Live.ts';
 export { RIM } from './Rounds.ts';
 export { shadersOf } from './shaders.ts';
 export { type SightOptions } from './Sight.ts';
