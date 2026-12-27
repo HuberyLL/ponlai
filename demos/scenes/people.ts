@@ -3,10 +3,11 @@
 //
 // They stand in a row, turned toward the sun of the afternoon, so that nobody stands in another's
 // shade and a face has the light a portrait has: from ahead and to one side. Each has their own
-// views, whose places come from the person's own file: the eyes stand where they stand. The files are
+// views, whose places come from the person's own file: the eyes stand where they stand (in another
+// posture, `who=p05:sit`, only the views of the whole row and of a whole body frame them). The files are
 // not in git; the scene says so where they are missing.
 import * as THREE from 'three/webgpu';
-import { People, readPerson, readShared, type PersonFile, type RenderParts, type SharedFile } from '../../packages/render/index.ts';
+import { People, pose, posed, readPerson, readShared, type PersonFile, type Pose, type RenderParts, type SharedFile } from '../../packages/render/index.ts';
 import type { SceneView, TestScene, Triple } from './TestScene.ts';
 import { groundDisc, surface } from './TestScene.ts';
 
@@ -15,7 +16,7 @@ const GROUND = 2, SAND: Triple = [ 0.42, 0.35, 0.26 ], APART = 1.1, LINE = 6;
 const WHO = [ 'p05', 'p08', 'mo1', 'fa1', 'gm3', 'ow74', 'cg8' ];
 
 let shared: SharedFile | null = null;
-let persons: PersonFile[] = [];
+let persons: PersonFile[] = [], postures: Pose[] = [];
 const views: SceneView[] = [];
 
 /** how far round from the south the row looks, toward the west */
@@ -76,7 +77,9 @@ export const people: TestScene = {
 	async load( who ) {
 
 		shared = await readShared();
-		persons = ( await Promise.allSettled( ( who.length ? who : WHO ).map( readPerson ) ) ).flatMap( ( r ) => r.status === 'fulfilled' ? [ r.value ] : [] );
+		const asked = ( who.length ? who : WHO ).map( posed ), read = await Promise.allSettled( asked.map( ( one ) => readPerson( one.who ) ) );
+		persons = read.flatMap( ( r ) => r.status === 'fulfilled' ? [ r.value ] : [] );
+		postures = asked.flatMap( ( { as }, k ) => read[ k ].status === 'fulfilled' ? [ as ] : [] );
 		if ( persons.length === 0 ) throw new Error( 'scenes: no person in public/people/' );
 		const wide = Math.max( persons.length * APART, 2 );
 		views.length = 0;
@@ -102,6 +105,7 @@ export const people: TestScene = {
 			const one = all.person( k );
 			one.position.set( ...turned( [ placeOf( k ), GROUND, 0 ] ) );
 			one.rotation.y = FACING;
+			pose( one, postures[ k ], persons[ k ].numbers.height );
 			row.add( one );
 
 		} );

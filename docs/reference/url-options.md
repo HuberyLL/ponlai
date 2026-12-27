@@ -437,8 +437,9 @@ tunables then start from the neutral values. It is not an image to judge the loo
     and `fov` (degrees) how it is seen; `timed` tells how long the graphics card works at each pass.
   - `people`: detailed people in a row (`packages/render/people/`), from near enough to count the
     lashes to as far as a camera above them stands: skin, eyes, hair and what they wear, in every
-    light. `who=p01,p02` names others by their files. The files are not in git and in no asset
-    release yet; a person whose file is missing from `public/people/` is left out.
+    light. `who=p01,p02:sit` names others by their files, and a posture for one of them (`walk`,
+    `sit`, `squat`, `reach`: `packages/render/people/Poses.ts`). The files are not in git and in no
+    asset release yet; a person whose file is missing from `public/people/` is left out.
   - `ui`: the interface system (`packages/ui/`) over a picture, without the render pipeline, so none of
     the options below or above apply to it. `place` names the interface: `town`, `fight`, `bag`,
     `talk`, `duel`, `skill`, `settings`, `craft`, `atlas` or `trade`; `place=bag/ink/dune` puts it over
