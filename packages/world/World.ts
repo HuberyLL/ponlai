@@ -30,6 +30,8 @@ import { Sizes } from './Sizes.ts';
 import { Told } from './Told.ts';
 import seas from './water/sea.wgsl?raw';
 import { type Tides, Water } from './water/Water.ts';
+import kinds from './water/kinds.wgsl?raw';
+import type { Swell } from './water/Swell.ts';
 import wet from './water/water.wgsl?raw';
 
 /** the first of the sun's squares that also has the trees that are drawn from their pictures, and the first that has all trees so and nothing whole */
@@ -87,7 +89,7 @@ export class OpenWorld {
 	private count = 0;
 	private last: { still: Matrix; shift: [ number, number ]; time: number } | null = null;
 
-	constructor( kit: Kit, cooked: Cooked, list: readonly Tile[], read: Read, from: FromAbove, surfaces: Surfaces, things: Things, green: readonly number[], sky: Sky ) {
+	constructor( kit: Kit, cooked: Cooked, list: readonly Tile[], read: Read, from: FromAbove, surfaces: Surfaces, things: Things, green: readonly number[], sky: Sky, swell: Swell ) {
 
 		this.kit = kit;
 		this.surfaces = surfaces;
@@ -109,7 +111,7 @@ export class OpenWorld {
 		kit.device.queue.writeTexture( { texture: lottery }, Uint8Array.from( { length: LOTS * LOTS }, ( _, k ) => { let h = Math.imul( k + 1, 0x9e3779b1 ); h = Math.imul( h ^ h >>> 15, 0x85ebca77 ); h = Math.imul( h ^ h >>> 13, 0xc2b2ae3d ); return ( h ^ h >>> 16 ) & 255; } ), { bytesPerRow: LOTS }, [ LOTS, LOTS, 1 ] );
 		this.bare = { maps: this.maps, smoothly: this.smoothly, lottery, rolling: kit.sampler( 'rolling', true, 'repeat', 'repeat' ) };
 		this.lawn = new Lawn( kit, green, this.bare );
-		this.water = new Water( kit, from.tides, this.heights, this.lawn.highs, from.rivers, cooked.sea ?? - 1e4 );
+		this.water = new Water( kit, swell, from.tides, this.heights, this.lawn.highs, from.rivers, cooked.sea ?? - 1e4 );
 		this.told = new Told( kit, things.lists );
 		this.told.heard = ( { full } ) => { this.fine = full > FULL ? Math.min( AT_ALL, this.fine * Math.min( 1.3, Math.sqrt( full / NEARLY ) ) ) : full < NEARLY ? Math.max( LIMIT, this.fine * 0.995 ) : this.fine; };
 
@@ -215,6 +217,8 @@ export class OpenWorld {
 			things.shade( encoder, pieces.filter( ( { k } ) => k < FAR ).map( ( { k, square, planes } ) => ( { matrix: square.matrix, planes, texel: 2 * SQUARES[ k ].half / SUNS, view: this.sunViews[ square.layer ] } ) ), sun, still, this.fine );
 
 		} );
+		// ( where none has been seen for a while its waves need not move; that they do again comes a few pictures late )
+		if ( ! last || this.told.dry < DRY ) water.move( look.time, last ? Math.max( 0, look.time - last.time ) : 0 ); else water.rest();
 		kit.submit( 'eye', ( encoder ) => {
 
 			far.find( encoder, 'eye', still.clip, still, false, last && things.hiding );
@@ -241,15 +245,8 @@ export class OpenWorld {
 			things.settle( encoder, uniform, t.colours, t.facing, t.moves );
 			// eslint-disable-next-line ponlai/history-on-graph -- this frame has no graph: its passes stand here in their order
 			encoder.copyTextureToTexture( { texture: t.depth }, { texture: t.front }, [ width, height, 1 ] );
-			// ( where none has been seen for a while its waves need not move; that they do again comes a few pictures late )
-			if ( ! last || this.told.dry < DRY ) {
-
-				const waves = encoder.beginComputePass( { label: 'waves' } );
-				water.move( waves, look.time, last ? Math.max( 0, look.time - last.time ) : 0, lawn.nears );
-				waves.end();
-
-			}
-			water.draw( encoder, uniform, t.faces, t.front, this.told.water, this.told.dry >= DRY );
+			water.near( lawn.nears );
+			water.draw( encoder, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY );
 
 		} );
 		const beyond = sky.beyondIt( view, shift, [ width, height ] );
@@ -269,8 +266,8 @@ export class OpenWorld {
 			run( 'fog gather', [ ...aloft, fog ], { last: this.fog[ now ], cells: this.fog[ 2 ] }, 20, 12, 1, 'gather', RIMS );
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows }, ...half );
 			this.hollowed = hollows;
-			run( 'light', [ ...aloft, seas, WGSL.spread, light ], { ...water.lies, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps }, ...whole, 1, 'main', RIMS );
-			run( 'water', [ ...aloft, wet ], { lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
+			run( 'light', [ ...aloft, kinds, seas, WGSL.spread, light ], { ...water.lies, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps }, ...whole, 1, 'main', RIMS );
+			run( 'water', [ ...aloft, kinds, wet ], { lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
 			run( 'free', [ ...aloft, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
 			run( 'heaven', [ ...aloft, heaven ], { fronts: t.front, before: t.wetted, after: t.lit, ...beyond }, ...whole, 1, 'main', RIMS );
 			run( 'steady', [ frame, steady ], { lit: t.lit, depths: t.front, moves: t.moves, last: t.steady[ was ], steady: t.steady[ now ] }, Math.ceil( wide / 8 ), Math.ceil( high / 8 ) );

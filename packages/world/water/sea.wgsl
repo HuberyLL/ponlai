@@ -4,7 +4,7 @@
 //
 // `coast` holds, for places over the whole world, how many seconds the swell takes to get there ( tools/world/tides.mjs ) and how
 // much of it does. Lines of the same second are crests, so they bend round headlands by themselves.
-struct Tides { sizes: vec4f, turns: vec4f, period: f32, high: f32, shares: vec2f }       // the waves' tiles; the swell at the coast: seconds from one to the next, how high it comes in; what the tiles are worth on rivers
+struct Tides { tiles: array<vec4f, 5>, period: f32, high: f32, spare: vec2f }       // the waves' tiles, the longest first: side, turn; the swell at the coast: seconds from one to the next, how high it comes in
 @group( 0 ) @binding( 30 ) var<uniform> tides: Tides;
 @group( 0 ) @binding( 31 ) var waves: texture_2d_array<f32>;
 @group( 0 ) @binding( 32 ) var slopes: texture_2d_array<f32>;
@@ -42,7 +42,7 @@ fn softly( at: vec2f, own: f32 ) -> f32 {
 
 /** The swell at the coast: how high it stands, how much of it is broken, how high the last one has run up, and how much of its foam is left. */
 struct Surf { high: f32, broken: f32, ran: f32, left: f32 }
-fn surfAt( at: vec2f, deep: f32 ) -> Surf {
+fn surfAt( at: vec2f, deep: f32, time: f32 ) -> Surf {
 
 	let uv = at / ( 2 * frame.world.x ) + 0.5;
 	let c = textureSampleLevel( coast, evenly, uv, 0 );
@@ -51,7 +51,7 @@ fn surfAt( at: vec2f, deep: f32 ) -> Surf {
 	// ( no crest is straight for long, and none is like the last )
 	let along = ( at.x * 0.7 + at.y * 0.71 ) / 46.0;
 	let late = ( soft1( along, 1 ) - 0.5 ) * 2.6 + ( soft1( along * 3.1, 2 ) - 0.5 ) * 0.9;
-	let t = ( frame.eye.w - c.x + late ) / tides.period + 400;
+	let t = ( time - c.x + late ) / tides.period + 400;
 	let i = floor( t );
 	let q = t - i;
 	let size = tides.high * c.y * mix( 0.5, 1.25, lot1( i ) ) * mix( 0.6, 1.2, soft1( along * 1.7, 3 + i % 7 ) );
@@ -80,19 +80,24 @@ fn surfAt( at: vec2f, deep: f32 ) -> Surf {
 
 }
 
-/** how much of each tile's waves is left in water so deep */
-fn leftOf( deep: f32 ) -> vec4f { return smoothstep( vec4f( 0.4, 0.2, 0.06, 0.0 ), vec4f( 14, 5, 1.6, 0.35 ), vec4f( deep ) ); }
+/** how much of a tile's waves is left in water so deep */
+fn leftOf( k: i32, deep: f32 ) -> f32 {
+
+	const NONE = array<f32, 5>( 0.4, 0.2, 0.06, 0.0, 0.0 );
+	const ALL = array<f32, 5>( 14.0, 5.0, 1.6, 0.35, 0.1 );
+	return smoothstep( NONE[ k ], ALL[ k ], deep );
+
+}
 
 /** The sea's surface over a place: how far a point of it is moved. `wide`: how far the points lie apart. */
-fn seaAt( at: vec2f, wide: f32, deep: f32 ) -> vec3f {
+fn seaAt( moved: texture_2d_array<f32>, at: vec2f, wide: f32, deep: f32 ) -> vec3f {
 
-	let left = leftOf( deep );
 	var o = vec3f( 0 );
-	for ( var k = 0; k < 3; k ++ ) {
+	for ( var k = 0; k < 4; k ++ ) {
 
-		let own = turnedBy( at, -tides.turns[ k ] ) / tides.sizes[ k ];
-		let s = textureSampleLevel( waves, again, own, k, log2( max( 1.0, wide * 1.4 / tides.sizes[ k ] * 256 ) ) );
-		o += vec3f( s.x, s.z, s.y ) * left[ k ];
+		let t = tides.tiles[ k ];
+		let s = textureSampleLevel( moved, again, turnedBy( at, -t.y ) / t.x, k, log2( max( 1.0, wide * 1.4 / t.x * 512 ) ) );
+		o += vec3f( s.x, s.z, s.y ) * leftOf( k, deep );
 
 	}
 	return o;

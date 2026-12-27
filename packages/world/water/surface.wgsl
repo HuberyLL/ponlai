@@ -1,60 +1,81 @@
 // needs: frame.wgsl, sea.wgsl
-// The water's face: a net laid from the eye over the sea, as fine near by as far off, and bands along the rivers. It writes
+// The water's face: a net over the sea, finer near the eye, and bands along the rivers. It writes
 // down which way the water faces, how rough it is below what a pixel shows, and how much foam lies on it; water.wgsl lights it.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
 @group( 0 ) @binding( 1 ) var<storage, read> bands: array<vec4f>;         // rivers: where, half as wide; which way it runs, how fast, how far along
 @group( 0 ) @binding( 2 ) var lace: texture_2d<f32>;
-override ACROSS = 480u;
-override DOWN = 300u;
+@group( 0 ) @binding( 3 ) var waves_before: texture_2d_array<f32>;
+/** quads along a ring's side, and how wide those of the first are; how many rings there are */
+override MESH = 192i;
+const NEAREST = 19.2;
+/** higher than this over the sea no swell runs up */
+const HIGHEST = 2.0;
+const RINGS = 13u;
 
-struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) rest: vec2f, @location( 2 ) flow: vec4f, @location( 3 ) deep: f32 }
+struct Out {
+	@builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @location( 1 ) rest: vec2f, @location( 2 ) flow: vec4f, @location( 3 ) deep: f32,
+	@location( 4 ) moved: vec3f,                             // how far it has gone since the last picture
+	@location( 5 ) @interpolate( flat ) inner: vec3f,        // the square that the next finer ring fills: its middle, half its side
+}
 
-@vertex fn sea( @builtin( vertex_index ) vertex: u32 ) -> Out {
+/** where a point of the still sea is at a second */
+fn lifted( moved: texture_2d_array<f32>, rest: vec2f, wide: f32, ground: f32, time: f32 ) -> vec3f {
 
-	let quad = vertex / 6;
-	let corner = array<vec2u, 6>( vec2u( 0, 0 ), vec2u( 1, 0 ), vec2u( 1, 1 ), vec2u( 0, 0 ), vec2u( 1, 1 ), vec2u( 0, 1 ) )[ vertex % 6 ];
-	let p = vec2u( quad % ACROSS, quad / ACROSS ) + corner;
 	let level = frame.lens.w;
-	let over = max( frame.eye.y - level, 0.05 );
-	// from under the picture up to the horizon, or as far up as the picture goes
-	let x = ( f32( p.x ) / f32( ACROSS ) * 2 - 1 ) * 1.25;
-	let mid = wayOf( &frame, vec2f( 0.5, 0.5 ) );
-	let up = wayOf( &frame, vec2f( 0.5, 0.0 ) );
-	let low = wayOf( &frame, vec2f( 0.5, 1.0 ) );
-	// ( where a way straight on that does not rise or fall meets the picture )
-	let level_ = normalize( vec3f( mid.x, 0, mid.z ) + vec3f( 0, 1e-6, 0 ) );
-	let h = frame.still * vec4f( frame.eye.xyz + level_ * 1000, 1 );
-	let horizon = select( select( -2.0, 2.0, mid.y < 0 ), h.y / h.w, h.w > 0 );
-	let top = min( horizon - 0.0004, 1.25 );
-	let y = mix( -1.35, top, f32( p.y ) / f32( DOWN ) );
-	let way = normalize( ( frame.fromClip * vec4f( x, y, 0, 1 ) ).xyz );
-	let far = min( over / max( -way.y, 1e-5 ), 60000.0 );
-	let rest = frame.eye.xz + way.xz * far;
-	let wide = far * 2.7 / f32( ACROSS ) + far * far / over * 2.2 / f32( DOWN ) * 0.25;
-	var o: Out;
-	let ground = groundUnder( rest );
 	let deep = level - ground;
-	let m = seaAt( rest, wide, deep );
-	let near = 1 - smoothstep( 500.0, 900.0, far );
-	let s = surfAt( rest, deep );
+	let m = seaAt( moved, rest, wide, deep );
+	let near = 1 - smoothstep( 500.0, 900.0, distance( vec3f( rest.x, level, rest.y ), frame.eye.xyz ) );
 	var at = vec3f( rest.x + m.x, level + m.y, rest.y + m.z );
+	if ( near <= 0 || deep < -HIGHEST ) { return at; }
+	let s = surfAt( rest, deep, time );
 	at.y += s.high * near;
 	// the sheet that has run up the sand lies on it, thinner and thinner
-	if ( deep < 0.8 && near > 0 ) {
+	if ( deep < 0.8 ) {
 
-		let film = level + s.ran * near - select( ground, softly( rest, ground ), far < 200 );
+		let film = level + s.ran * near - ground;
 		at.y = max( at.y, ground + clamp( film * 0.6, -0.2, 0.06 ) );
 		let k = clamp( deep / 0.8, 0.0, 1.0 );
 		at.x = mix( rest.x, at.x, k );
 		at.z = mix( rest.y, at.z, k );
 
 	}
-	o.at = at;
+	return at;
+
+}
+
+// The sea is a net in square rings round the eye, each with quads twice as wide as the last. Its points stand at places of the world and
+// not of the picture, so none slides over the waves as the eye goes; towards a ring's edge every other point moves over to its
+// neighbour, so that it meets the next one ( Strugar 2009 ).
+@vertex fn sea( @builtin( vertex_index ) vertex: u32, @builtin( instance_index ) ring: u32 ) -> Out {
+
+	let level = frame.lens.w;
+	let over = frame.eye.y - level;
+	let side = NEAREST * exp2( f32( ring ) );
+	let s = 2 * side / f32( MESH );
+	var o: Out;
+	o.clip = vec4f( 0, 0, -1, 1 );
+	// ( from so high up all of it would have moved over )
+	if ( over < 0.06 || ( over > 0.95 * side && ring + 1 < RINGS ) ) { return o; }
+	let v = i32( vertex );
+	let g = vec2i( floor( frame.eye.xz / ( 2 * s ) + 0.5 ) ) * 2 + vec2i( v % ( MESH + 1 ), v / ( MESH + 1 ) ) - MESH / 2;
+	let from_eye = abs( vec2f( g ) * s - frame.eye.xz );
+	let away = max( max( from_eye.x, from_eye.y ), over );
+	let rest = ( vec2f( g ) - vec2f( g & vec2i( 1 ) ) * clamp( ( away / side - 0.7 ) / 0.25, 0.0, 1.0 ) ) * s;
+	o.inner = vec3f( floor( frame.eye.xz / s + 0.5 ) * s, select( 0.0, 0.5 * side - 0.25 * s, ring > 0 && over <= 0.475 * side ) );
 	o.rest = rest;
 	o.flow = vec4f( 0, 0, 0, -1 );
-	o.deep = deep;
-	o.clip = frame.toClip * vec4f( at, 1 );
-	if ( over < 0.06 || horizon < -1.3 ) { o.clip = vec4f( 0, 0, -1, 1 ); }
+	o.at = vec3f( rest.x, level, rest.y );
+	o.clip = frame.toClip * vec4f( o.at, 1 );
+	// ( what is far from being seen need not be known )
+	let room = 1.2 * abs( o.clip.w ) + 12 + 4 * s;
+	if ( o.clip.w < -12 - 4 * s || abs( o.clip.x ) > room || abs( o.clip.y ) > room ) { return o; }
+	let wide = max( 0.2, away * 2.4 / f32( MESH ) );
+	var ground = groundUnder( rest );
+	if ( level - ground < 0.8 && away < 200 ) { ground = softly( rest, ground ); }
+	o.deep = level - ground;
+	o.at = lifted( waves, rest, wide, ground, frame.eye.w );
+	o.moved = o.at - lifted( waves_before, rest, wide, ground, frame.was.x );
+	o.clip = frame.toClip * vec4f( o.at, 1 );
 	return o;
 
 }
@@ -83,8 +104,8 @@ struct Out { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @locati
 
 fn slopeOf( k: i32, at: vec2f, dx: vec2f, dy: vec2f ) -> vec4f {
 
-	let a = -tides.turns[ k ];
-	let one = 1 / tides.sizes[ k ];
+	let a = -tides.tiles[ k ].y;
+	let one = 1 / tides.tiles[ k ].x;
 	return textureSampleGrad( slopes, again, turnedBy( at, a ) * one, k, turnedBy( dx, a ) * one, turnedBy( dy, a ) * one );
 
 }
@@ -99,8 +120,11 @@ fn laced( at: vec2f, dx: vec2f, dy: vec2f, much: f32 ) -> f32 {
 
 }
 
-/** x, y: the way it faces, laid flat; z: how rough; w: how much of it is foam, and 2 more where it is a river's */
-@fragment fn fs( i: Out ) -> @location( 0 ) vec4f {
+struct Told {
+	@location( 0 ) face: vec4f,          // x, y: the way it faces, laid flat; z: how rough; w: how much of it is foam, and 2 more where it is a river's
+	@location( 1 ) moved: vec4f,
+}
+@fragment fn fs( i: Out ) -> Told {
 
 	let dx = dpdx( i.rest );
 	let dy = dpdy( i.rest );
@@ -113,33 +137,35 @@ fn laced( at: vec2f, dx: vec2f, dy: vec2f, much: f32 ) -> f32 {
 	// ( where the water ends, and how fast it gets deeper there: a metre from its lip is a metre on flat sand and on steep )
 	var ground = groundUnder( i.rest );
 	if ( i.flow.w < 0 && i.deep < 1.2 ) { ground = softly( i.rest, ground ); }
+	let dry = i.flow.w < 0 && ground > frame.lens.w + HIGHEST;
 	let gx = dpdx( ground );
 	let gy = dpdy( ground );
 	let turned = dx.x * dy.y - dx.y * dy.x;
 	let leans = max( 0.012, length( vec2f( gx * dy.y - gy * dx.y, gy * dx.x - gx * dy.x ) ) / max( abs( turned ), 1e-12 ) );
 	if ( i.flow.w < 0 ) {
 
-		let left = leftOf( i.deep );
+		if ( dry || all( abs( i.rest - i.inner.xy ) < vec2f( i.inner.z ) ) ) { discard; }
 		// gusts: the finest waves stand in patches
 		let gust = 0.55 + 0.9 * soft2( i.rest / 90 + frame.eye.w * 0.03 );
-		for ( var k = 0; k < 4; k ++ ) {
+		for ( var k = 0; k < 5; k ++ ) {
 
 			let t = slopeOf( k, i.rest, dx, dy );
-			let w = left[ k ] * select( 1.0, gust, k > 1 );
+			let w = leftOf( k, i.deep ) * select( 1.0, gust, k > 2 );
 			s += t.xy * w;
 			rough += max( 0.0, t.z - dot( t.xy, t.xy ) ) * w * w;
 
 		}
-		for ( var k = 0; k < 3; k ++ ) { foam += textureSampleGrad( waves, again, turnedBy( i.rest, -tides.turns[ k ] ) / tides.sizes[ k ], k, dx / tides.sizes[ k ], dy / tides.sizes[ k ] ).w * left[ k ] * left.x; }
+		for ( var k = 0; k < 4; k ++ ) { let t = tides.tiles[ k ]; foam += textureSampleGrad( waves, again, turnedBy( i.rest, -t.y ) / t.x, k, turnedBy( dx, -t.y ) / t.x, turnedBy( dy, -t.y ) / t.x ).w * leftOf( k, i.deep ) * leftOf( 0, i.deep ); }
 		foam = min( foam, 1.0 ) * 0.8;
 		if ( distance( i.at, frame.eye.xyz ) < 900 ) {
 
-			let surf = surfAt( i.rest, i.deep );
+			let surf = surfAt( i.rest, i.deep, frame.eye.w );
 			let e = 0.4;
-			let hx = surfAt( i.rest + vec2f( e, 0 ), i.deep ).high - surf.high;
-			let hz = surfAt( i.rest + vec2f( 0, e ), i.deep ).high - surf.high;
+			let hx = surfAt( i.rest + vec2f( e, 0 ), i.deep, frame.eye.w ).high - surf.high;
+			let hz = surfAt( i.rest + vec2f( 0, e ), i.deep, frame.eye.w ).high - surf.high;
 			s += vec2f( hx, hz ) / e * smoothstep( 0.0, 0.5, i.deep );
-			foam = max( foam, surf.broken );
+			// ( where only a sheet of it still runs up the sand its foam has torn open )
+			foam = max( foam, surf.broken * mix( 0.42, 1.0, smoothstep( -0.1, 0.7, i.deep ) ) );
 			// foam at the lip of what runs up, and a net of it that is left behind, which breaks up until the next one comes
 			let film = frame.lens.w + surf.ran - ground;
 			if ( film < 0 && i.deep < 1.2 ) { discard; }
@@ -163,7 +189,7 @@ fn laced( at: vec2f, dx: vec2f, dy: vec2f, much: f32 ) -> f32 {
 			let w = 1 - abs( 2 * q - 1 );
 			let at = i.rest - way * ( q - 0.5 ) * 2.4 + f32( k ) * 7.7 + floor( t + f32( k ) * 0.5 ) * vec2f( 3.1, 1.7 );
 			let wild = clamp( 0.3 + speed * 0.42, 0.3, 1.7 );
-			for ( var j = 2; j < 4; j ++ ) { let u = slopeOf( j, at, dx, dy ); s += u.xy * w * wild; rough += max( 0.0, u.z - dot( u.xy, u.xy ) ) * w * wild * wild; }
+			for ( var j = 3; j < 5; j ++ ) { let u = slopeOf( j, at, dx, dy ); s += u.xy * w * wild; rough += max( 0.0, u.z - dot( u.xy, u.xy ) ) * w * wild * wild; }
 			foam += w * laced( at, dx, dy, clamp( ( speed - 1.6 ) * 0.33 + 0.12 * i.flow.w * i.flow.w, 0.0, 0.85 ) );
 
 		}
@@ -176,7 +202,7 @@ fn laced( at: vec2f, dx: vec2f, dy: vec2f, much: f32 ) -> f32 {
 	// ( no face that is seen turns away from the eye )
 	let c = dot( n, v );
 	if ( c < 0.02 ) { n = normalize( n + v * ( 0.02 - c ) ); }
-	return vec4f( flat8( n ), rough, clamp( foam, 0.0, 1.0 ) + select( 0.0, 2.0, i.flow.w >= 0 ) );
+	return Told( vec4f( flat8( n ), rough, clamp( foam, 0.0, 1.0 ) + select( 0.0, 2.0, i.flow.w >= 0 ) ), vec4f( i.moved, 0 ) );
 
 }
 fn soft2( p: vec2f ) -> f32 {

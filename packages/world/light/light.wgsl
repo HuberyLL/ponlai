@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, spread.wgsl ( of the detail system )
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, sea.wgsl, kinds.wgsl, spread.wgsl ( of the detail system )
 // Puts the light together: what the sun, the sky and the ground beside it give each place that is seen, and what the
 // air between takes of that and adds. Where nothing is seen there stands nothing yet: heaven.wgsl puts the sky there.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -33,12 +33,12 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 	let d = min( deep, 9.0 ) * 0.25;
 	let e = 0.05 + 0.03 * deep;
 	var j = vec4f( 0 );
-	for ( var k = 1; k < 4; k ++ ) {
+	for ( var k = 2; k < 5; k ++ ) {
 
-		let own = 1 / tides.sizes[ k ];
-		let lod = log2( max( 1.0, ( e + 0.012 * deep * deep ) * own * 256 ) );
-		let a = -tides.turns[ k ];
-		let w = leftOf( deep )[ k ];
+		let own = 1 / tides.tiles[ k ].x;
+		let lod = log2( max( 1.0, ( e + 0.012 * deep * deep ) * own * 512 ) );
+		let a = -tides.tiles[ k ].y;
+		let w = leftOf( k, deep );
 		j += w * vec4f( textureSampleLevel( slopes, again, turnedBy( at + vec2f( e, 0 ), a ) * own, k, lod ).xy - textureSampleLevel( slopes, again, turnedBy( at - vec2f( e, 0 ), a ) * own, k, lod ).xy,
 			textureSampleLevel( slopes, again, turnedBy( at + vec2f( 0, e ), a ) * own, k, lod ).xy - textureSampleLevel( slopes, again, turnedBy( at - vec2f( 0, e ), a ) * own, k, lod ).xy ) / ( 2 * e );
 
@@ -79,8 +79,8 @@ fn netted( at: vec2f, deep: f32 ) -> f32 {
 
 		let deep = max( 0.0, placeOf( &frame, uv, front ).y - p.y );
 		let c = sqrt( 1 - ( 1 - sun.y * sun.y ) / 1.796 );
-		left = exp( -vec3f( 0.36, 0.068, 0.043 ) * deep * 1.15 );
-		sunny *= exp( -vec3f( 0.36, 0.068, 0.043 ) * deep / c ) * ( 1 - fresnel( max( sun.y, 0.0 ), 0.02 ) ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep );
+		left = exp( -TAKES * deep * 1.15 );
+		sunny *= exp( -TAKES * deep / c ) * ( 1 - fresnel( max( sun.y, 0.0 ), 0.02 ) ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep );
 
 	}
 	let leaf = throughOf( more.w );

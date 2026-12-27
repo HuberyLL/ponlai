@@ -75,7 +75,9 @@ beside the island, which it knows nothing of.
   and how the swell reaches its coast. The page `world.html` (`app/open/`) walks and flies through
   it. It has a frame of its own on WebGPU, without three.js, and takes the detail system and the
   sky that runs (`packages/render/heavens/`) from the render pipeline: the land's light, its haze,
-  the clouds' shade and the exposure all come from that sky (`air/Sky.ts`). It draws nothing
+  the clouds' shade and the exposure all come from that sky (`air/Sky.ts`). Its sea moves by the
+  waves of the new water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
+  that breaks at the coast, are its own. It draws nothing
   further than a pixel from the finest, however long a picture takes: only where a list of what is
   drawn would run over is it coarser (`Told.ts` hears how full they were). A cooked world is never
   in git: `tools/world/` makes it into `artifacts/world/`, where the sky's grown clouds lie too.

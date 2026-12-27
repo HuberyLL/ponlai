@@ -9,7 +9,6 @@ import { Beyond, boltIn, dayAt, Grading, HALO, LiveSky, RAINBOW, SHADERS, stroke
 import type { Vec, View } from '../maths.ts';
 import aloft from './aloft.wgsl?raw';
 
-export type { SkyName } from '../../render/heavens/index.ts';
 /** The hour a sky begins with, its weather, and how many hours go by in one of its seconds. */
 export interface Weather { hour: number; weather: SkyName; hours: number }
 type SkyView = ReturnType<typeof viewOf>;

@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl
 // Lights the water: a part of the light is mirrored by its face, the rest goes down, loses its red in every metre, meets the
 // ground, and comes back with what the water itself has scattered on the way. Foam lies on it, white as it is thick.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -9,12 +9,6 @@
 @group( 0 ) @binding( 5 ) var faces: texture_2d<f32>;
 @group( 0 ) @binding( 8 ) var wetted: texture_storage_2d<rgba16float, write>;
 @group( 0 ) @binding( 6 ) var fog: texture_3d<f32>;
-
-/** What a metre of water takes of light, and what it scatters back: a clear coast's, and a river's, browner. */
-const TAKES = vec3f( 0.36, 0.068, 0.043 );
-const GIVES = vec3f( 0.0005, 0.0026, 0.0026 );
-const RIVER_TAKES = vec3f( 0.55, 0.29, 0.36 );
-const RIVER_GIVES = vec3f( 0.0046, 0.0078, 0.0048 );
 
 fn mirrored( c: f32, rough: f32 ) -> f32 { return 0.02 + 0.98 * pow( 1 - c, 5 * exp( -2.69 * rough ) ) / ( 1 + 22.7 * pow( rough, 1.5 ) ); }
 
@@ -89,7 +83,7 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	let turn = woven( vec2f( at.xy ), frame.lens.z );
 	let sun = frame.sun.xyz;
 	let takes = select( TAKES, RIVER_TAKES, river );
-	let gives = select( GIVES, RIVER_GIVES, river );
+	let fills = select( FILLS, RIVER_FILLS, river );
 
 	// ---- down into it: bent at the face, so what lies there is seen beside where it is
 	var spot = at.xy;
@@ -120,7 +114,7 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	let light = ( sunny * max( sun.y, 0.0 ) * ( 1 - mirrored( max( sun.y, 0.0 ), 0.1 ) ) + above * 0.94 ) / PI;
 	// ( light that is on its way down is lost as well as what comes back: about twice the way )
 	let gone = exp( -takes * long );
-	let own = light * gives / ( takes * 0.72 ) * ( 1 - exp( -takes * long * 1.7 ) ) * 1.45;
+	let own = light * select( OWN, RIVER_OWN, river ) * ( 1 - exp( -fills * long ) );
 	var c = select( vec3f( 0 ), textureLoad( lit, spot, 0 ).rgb, ground > 0 ) * gone + own;
 	// where a wave stands thin before the sun its light comes through
 	let through_ = pow( max( 0.0, dot( way, normalize( sun + n * 0.35 ) ) ), 4.0 ) * max( 0.0, 1 - n.y ) * 2.4;
@@ -147,7 +141,7 @@ fn standing( p: vec3f, way: vec3f, turn: f32, v: vec3f ) -> vec4f {
 	if ( foam > 0 ) {
 
 		// ( thin foam is only half white: the water shows through its bubbles )
-		let white = mix( 0.42, 0.8, foam ) * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
+		let white = mix( THIN, THICK, foam ) * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
 		c = mix( c, white, foam * 0.92 );
 
 	}

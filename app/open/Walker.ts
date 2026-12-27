@@ -1,5 +1,6 @@
 // Moves the eye through the open world: on foot, in the air, or from above as a game's camera does.
-import type { Sight, SkyName, OpenWorld } from '../../packages/world/index.ts';
+import type { SkyName } from '../../packages/render/heavens/index.ts';
+import type { Sight, OpenWorld } from '../../packages/world/index.ts';
 
 type Way = 'walk' | 'fly' | 'above';
 type Vec = Sight[ 'eye' ];
