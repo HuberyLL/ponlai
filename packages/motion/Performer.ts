@@ -406,7 +406,8 @@ export class Performer {
 	/** `dt` seconds go by. `ground`: its height at a point (m). */
 	step( dt: number, intent: Intent, ground: Ground ): void {
 
-		if ( ! ( dt > 0 ) ) return;
+		// (one that was just put somewhere is to be seen there, though no time has passed)
+		if ( ! ( dt > 0 ) && ! this.fresh ) return;
 		this.early -= dt;
 		intent.with?.goes( this, dt );
 		while ( this.early < EARLY ) {
