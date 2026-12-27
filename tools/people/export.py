@@ -494,11 +494,21 @@ def make( who, most=720000 ):
 		on_arm = (
 			np.bincount( own_, on_arm ) / np.maximum( np.bincount( own_ ), 1 ) > .8
 		)[ own_ ] & ( g[ 3 ][ :, 0 ] != 0 )
-		calm = Tree(
-			pv,
-			np.concatenate( [ T[ ~arm_[ T ].any( 1 ) ], g[ 4 ][ ~on_arm[ g[ 4 ] ].any( 1 ) ] + len( V ) ] )
+		calm_ = np.concatenate(
+			[ T[ ~arm_[ T ].any( 1 ) ], g[ 4 ][ ~on_arm[ g[ 4 ] ].any( 1 ) ] + len( V ) ]
 		)
+		calm = Tree( pv, calm_ )
 		hw = horizon( calm, Op, np_, 8, leaks( a_ ), along=there( n_, cloth_ ) )
+		# ( a cord over a shoulder sinks into it where the arm is raised, and stood black on whoever let it
+		# hang: a cord lies as open as the opener of the two leaves it )
+		cord = np.nonzero( g[ 3 ][ :, 0 ] == KIND[ 'cord' ] )[ 0 ]
+		if len( cord ):
+			O, n, t = O_[ cord ], n_[ cord ], frame( n_[ cord ] )[ 0 ]
+			hangs_ = Tree( gv, calm_ )
+			a_[ cord ] = np.maximum( a_[ cord ], open_( O, n, tree=Tree( gv, TT ) ) )
+			hw[ cord ] = np.minimum(
+				hw[ cord ], horizon( hangs_, O, n, 8, leaks( a_[ cord ] ), along=( t, np.cross( t, n ) ) )
+			)
 	# ( jade and shell let the light through: they do not stand in their own way, nothing of them is
 	# closed, and what comes in at one place comes out at another; or the narrow sides of a ring would be
 	# black )
