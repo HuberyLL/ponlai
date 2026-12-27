@@ -42,10 +42,10 @@ export function sharedSkin( folder ) {
 		return each;
 
 	} );
-	// ( sculpted open at the bottom, its nostril and its ear let one see into the mouth where they are wide: they are closed with triangles between the points that they have, told after all others )
+	// ( sculpted open at the bottom, its nostril and its ear let one see into the mouth where they are wide: they are closed with triangles between the points that they have, told after all others; so many corners are `sculpted` )
 	const eye = SHARED.places.eye.reduce( ( s, v ) => add( s, v, 1 / SHARED.places.eye.length ), [ 0, 0, 0 ] ), ends = skin.rims.filter( ( r ) => size( sub( r.reduce( ( s, i ) => add( s, [ skin.P[ i * 3 ], skin.P[ i * 3 + 1 ], skin.P[ i * 3 + 2 ] ], 1 / r.length ), [ 0, 0, 0 ] ), eye ) ) > 12 );
 	const closed = ends.flatMap( ( r ) => { const out = []; for ( let a = 0, b = r.length - 1, k = 0; b - a > 1; k ++ ) out.push( ...k % 2 ? [ r[ a ], r[ b - 1 ], r[ b -- ] ] : [ r[ a ], r[ a + 1 ], r[ b ] ] ), k % 2 || a ++; return out; } );
-	return { ...skin, I: Uint32Array.from( [ ...skin.I, ...closed ] ), rims: skin.rims.filter( ( r ) => ! ends.includes( r ) ), bones, names, each, down: Object.fromEntries( Object.entries( FEET ).map( ( [ leg, foot ] ) => [ leg, downFrom( skin.P, bones, foot, ( i ) => names.reduce( ( s, b, k ) => s + ( foot.of.test( b ) ? each[ k ][ i ] : 0 ), 0 ) > 0.5 ) ] ) ) };
+	return { ...skin, I: Uint32Array.from( [ ...skin.I, ...closed ] ), sculpted: skin.I.length, rims: skin.rims.filter( ( r ) => ! ends.includes( r ) ), bones, names, each, down: Object.fromEntries( Object.entries( FEET ).map( ( [ leg, foot ] ) => [ leg, downFrom( skin.P, bones, foot, ( i ) => names.reduce( ( s, b, k ) => s + ( foot.of.test( b ) ? each[ k ][ i ] : 0 ), 0 ) > 0.5 ) ] ) ) };
 
 }
 

@@ -107,11 +107,12 @@ const TRUNK = [ 'pelvis', 'spine', 'loin', 'back', 'chest' ], chainOf = ( name )
  * than to any other, each distance counted by how thick the flesh is there, and that look away from it. The spine
  * runs along the top of a trunk, so for its flesh the trunk's own middle stands in for it. The bones of a chain that
  * bends in a curve ( the trunk, the neck, the tail ) count as one here, their first one; what follows it is shared out
- * among them by `chains`: each a list of bones and the line through their joints, for evenAlong.
+ * among them by `chains`: each a list of bones and the line through their joints, for evenAlong. `tall`: how high the shoulder
+ * would stand, where there is a head alone.
  */
-export function pinsOn( { P, I, N, n, middle, tree }, bones ) {
+export function pinsOn( { P, I, N, n, middle, tree }, bones, tall = null ) {
 
-	const blade = bones.find( ( b ) => b.name === 'scapula' ), high = ( blade ?? bones.find( ( b ) => b.name === 'wing1' ) ).from[ 1 ], thick = blade ? FLESH : PLUCKED, stem = ( name ) => name.replace( /\d+$/, '' ), flesh = ( name ) => high * ( thick[ name ] ?? thick[ stem( name ) ] );
+	const blade = bones.find( ( b ) => b.name === 'scapula' ), high = tall ?? ( blade ?? bones.find( ( b ) => b.name === 'wing1' ) ).from[ 1 ], thick = blade || tall ? FLESH : PLUCKED, stem = ( name ) => name.replace( /\d+$/, '' ), flesh = ( name ) => high * ( thick[ name ] ?? thick[ stem( name ) ] );
 	const inside = ( v ) => { const at = [ Math.max( v[ 0 ], 0.01 * high ), v[ 1 ], v[ 2 ] ], [ up, down ] = [ 1, - 1 ].map( ( s ) => tree.met( at, [ 0, s, 0 ], 0, Infinity )?.far ?? 0 ); return [ v[ 0 ], v[ 1 ] + ( up - down ) / 2, v[ 2 ] ]; };
 	const known = bones.filter( ( b ) => thick[ b.name ] ?? thick[ stem( b.name ) ] ).map( ( b ) => { const chain = chainOf( b.name ), [ from, to ] = chain === 'trunk' ? [ b.from, b.to ].map( inside ) : [ b.from, b.to ], d = sub( to, from ); return { name: b.name, chain, from, d, long: dot( d, d ) || 1, flesh: flesh( b.name ) }; } ), first = new Map();
 	for ( const b of known ) if ( ! first.has( b.chain ) ) first.set( b.chain, b.name );
@@ -134,6 +135,6 @@ export function pinsOn( { P, I, N, n, middle, tree }, bones ) {
 
 	}
 	const [ trunk, tail ] = [ 'trunk', 'tail' ].map( ( of ) => bones.filter( ( b ) => chainOf( b.name ) === of ) );
-	return { pins, chains: [ { bones: trunk.map( ( b ) => b.name ), path: [ trunk[ 0 ].to, ...trunk.slice( 1 ).map( ( b ) => b.from ), trunk.at( - 1 ).to ] }, ...tail.length > 1 ? [ { bones: tail.map( ( b ) => b.name ), path: [ tail[ 0 ].from, ...tail.map( ( b ) => b.to ) ] } ] : [] ] };
+	return { pins, chains: [ ...trunk.length ? [ { bones: trunk.map( ( b ) => b.name ), path: [ trunk[ 0 ].to, ...trunk.slice( 1 ).map( ( b ) => b.from ), trunk.at( - 1 ).to ] } ] : [], ...tail.length > 1 ? [ { bones: tail.map( ( b ) => b.name ), path: [ tail[ 0 ].from, ...tail.map( ( b ) => b.to ) ] } ] : [] ] };
 
 }
