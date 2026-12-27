@@ -312,7 +312,7 @@ points, files that hold only re-exports ([tools/repo/layers.json](../../tools/re
   [ui/sentences.ts](../../packages/ui/sentences.ts),
   [game/sim/index.ts](../../packages/game/sim/index.ts).
 
-The render pipeline has twelve more. Its setup entry point
+The render pipeline has thirteen more. Its setup entry point
 ([render/setup.ts](../../packages/render/setup.ts)) holds the settings and the quality tiers, which
 the app's first module installs before the render pipeline's other modules read them, and the
 look's types and neutral set, which the app picks from. Its weather entry point
@@ -322,7 +322,9 @@ to the chain leaves the world generator's pin alone. Its plants, ground and reef
 ([render/plants.ts](../../packages/render/plants.ts),
 [render/ground.ts](../../packages/render/ground.ts),
 [render/reef.ts](../../packages/render/reef.ts)) hold what the numbers of a grown plant, of a grown
-ground and of a grown sea floor are made of, apart for the same reason. Its browser entry point
+ground and of a grown sea floor are made of, apart for the same reason, and its creatures entry
+point ([render/creatures.ts](../../packages/render/creatures.ts)) what an animal is told by. Its
+browser entry point
 ([render/browser.ts](../../packages/render/browser.ts), rule 13) holds the browser host. The detail
 system has two of its own while it stands beside the pipeline and nothing of the pipeline uses it:
 [render/detail/index.ts](../../packages/render/detail/index.ts) for a page, and, headless,
