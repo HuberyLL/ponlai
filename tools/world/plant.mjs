@@ -10,7 +10,7 @@ import path from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 const root = path.resolve( new URL( '../../', import.meta.url ).pathname ), load = ( file ) => import( `${ root }/packages/world/${ file }` );
-const { ACROSS, BEFORE, bytesOf, MAP, readTiles, sideOf, TALL } = await load( 'land/format.ts' ), { riversNear } = await load( 'land/rivers.ts' ), { CELL, CROWDS, LEAST, MOST, ONE } = await load( 'things/format.ts' ), { SORTS } = await load( 'things/growth.ts' );
+const { ACROSS, BEFORE, bytesOf, MAP, readTiles, sideOf, TALL, VERTEX } = await load( 'land/format.ts' ), { riversNear } = await load( 'land/rivers.ts' ), { CELL, CROWDS, LEAST, MOST, ONE } = await load( 'things/format.ts' ), { SORTS } = await load( 'things/growth.ts' );
 const ramp = ( v, none, all ) => { const t = Math.min( 1, Math.max( 0, ( v - none ) / ( all - none ) ) ); return t * t * ( 3 - 2 * t ); };
 const mixed = ( h ) => { h = Math.imul( h ^ h >>> 15, 2246822519 ); h = Math.imul( h ^ h >>> 13, 3266489917 ); return ( h ^ h >>> 16 ) >>> 0; }, lot = ( i, j, k ) => mixed( Math.imul( i, 1597334677 ) ^ Math.imul( j, 3812015801 ) ^ Math.imul( k, 668265263 ) ) / 4294967296;
 const mess = ( x, z ) => { const i = Math.floor( x ), j = Math.floor( z ), f = x - i, g = z - j, u = f * f * ( 3 - 2 * f ), v = g * g * ( 3 - 2 * g ), at = ( a, b ) => lot( i + a, j + b, 9 ); return ( at( 0, 0 ) * ( 1 - u ) + at( 1, 0 ) * u ) * ( 1 - v ) + ( at( 0, 1 ) * ( 1 - u ) + at( 1, 1 ) * u ) * v; };
@@ -34,8 +34,8 @@ if ( ! isMainThread ) {
 			if ( level > 0 && known.has( `${ level - 1 } ${ i * 2 } ${ j * 2 }` ) ) { for ( let k = 0; k < 4; k ++ ) under( level - 1, i * 2 + ( k & 1 ), j * 2 + ( k >> 1 ) ); return; }
 			const bytes = Buffer.alloc( bytesOf( t ) );
 			readSync( file, bytes, 0, bytes.length, t.at );
-			const d = new Uint32Array( bytes.buffer, bytes.byteOffset, t.vertices * 3 ), q = new Uint16Array( bytes.buffer, bytes.byteOffset + t.vertices * 12, t.quads * 4 ), step = side / ACROSS;
-			const X = ( v ) => ( ( ( d[ v * 3 ] & 0xffff ) - BEFORE ) * step + tx - x0 ) / G + HEM - 0.5, Z = ( v ) => ( ( ( d[ v * 3 + 1 ] & 0xffff ) - BEFORE ) * step + tz - z0 ) / G + HEM - 0.5, Y = ( v ) => t.base + ( d[ v * 3 ] >>> 16 ) * step * TALL, L = ( v ) => ( d[ v * 3 + 2 ] >>> 16 & 255 ) / 255;
+			const d = new Uint32Array( bytes.buffer, bytes.byteOffset, t.vertices * VERTEX ), q = new Uint16Array( bytes.buffer, bytes.byteOffset + t.vertices * VERTEX * 4, t.quads * 4 ), step = side / ACROSS;
+			const X = ( v ) => ( ( ( d[ v * VERTEX ] & 0xffff ) - BEFORE ) * step + tx - x0 ) / G + HEM - 0.5, Z = ( v ) => ( ( ( d[ v * VERTEX + 1 ] & 0xffff ) - BEFORE ) * step + tz - z0 ) / G + HEM - 0.5, Y = ( v ) => t.base + ( d[ v * VERTEX ] >>> 16 ) * step * TALL, L = ( v ) => ( d[ v * VERTEX + 2 ] >>> 16 & 255 ) / 255;
 			for ( let k = 0; k < q.length; k += 4 ) for ( const [ a, b, c ] of [ [ q[ k ], q[ k + 1 ], q[ k + 2 ] ], [ q[ k ], q[ k + 2 ], q[ k + 3 ] ] ] ) {
 
 				const ax = X( a ), az = Z( a ), bx = X( b ) - ax, bz = Z( b ) - az, cx = X( c ) - ax, cz = Z( c ) - az, e = bx * cz - bz * cx;

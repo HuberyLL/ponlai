@@ -1,11 +1,12 @@
 // The ground, a tile at a time: what is needed for a view is fetched, kept on the graphics card while it is, and drawn.
 //
-// The tree of tiles ( format.ts ) is gone down from its widest to those that are as fine as the eye can tell. They are asked
-// for at once, whatever lies between is there or not, and what is seen first; until all are there that cover a tile, the
-// tile itself is drawn, or the next coarser one that is. So there is always ground, and it only ever gets finer.
+// Each level of the ground ( format.ts ) goes so far from the eye and no farther, twice as far as the finer one, and over the
+// last third of that way it turns into the coarser one ( corner.wgsl ). Where a tile is not there yet its whole level goes
+// only as far as there is no gap in it, and from there on it grows out again by and by. So there is always ground, it has no
+// seam, and nothing of it ever changes at once: neither where the eye moves on nor when a tile comes in.
 import { BUFFER, type GpuBuffer, type Kit, type RenderPass } from '../../render/detail/index.ts';
 import { shows, type Vec } from '../maths.ts';
-import { ACROSS, BEFORE, bytesOf, sideOf, TALL, type Tile, TOP, VERTEX } from './format.ts';
+import { ACROSS, BEFORE, bytesOf, cellOf, sideOf, TALL, type Tile, TOP, VERTEX } from './format.ts';
 
 /** Where a world's tiles are read from: so many bytes from a place on. */
 export type Read = ( at: number, bytes: number ) => Promise<ArrayBuffer>;
@@ -65,7 +66,7 @@ function partsOf( data: Uint32Array, faces: Uint16Array, part: ( v: number ) => 
 		let x0 = 65535, x1 = 0, z0 = 65535, z1 = 0;
 		for ( let k = q; k < q + 4; k ++ ) {
 
-			const x = data[ faces[ k ] * 3 ] & 0xffff, z = data[ faces[ k ] * 3 + 1 ] & 0xffff;
+			const x = data[ faces[ k ] * VERTEX ] & 0xffff, z = data[ faces[ k ] * VERTEX + 1 ] & 0xffff;
 			if ( x < x0 ) x0 = x;
 			if ( x > x1 ) x1 = x;
 			if ( z < z0 ) z0 = z;
@@ -86,18 +87,20 @@ function partsOf( data: Uint32Array, faces: Uint16Array, part: ( v: number ) => 
 
 }
 
-export interface Ground { tile: Tile; x: number; z: number; side: number; held: Held | null; waiting: boolean; /** its finer ones were drawn last */ parted: boolean; under: Ground[] }
+export interface Ground { tile: Tile; x: number; z: number; side: number; held: Held | null; waiting: boolean; under: Ground[] }
+/** A tile that is drawn, and which of its quarters, one bit each: the others are drawn finer. */
+export interface Shown { ground: Ground; quarters: number }
 
-/** how many corners, sides of triangles and tiles there is room for */
-const CORNERS = 9e6, SIDES = 5.4e7, SLOTS = 2048;
+/** how many corners, sides of triangles and tiles there is room for: all that the levels reach, and a third more */
+const CORNERS = 12e6, SIDES = 7.2e7, SLOTS = 2048;
 /** how many tiles are fetched at once */
 const HANDS = 16;
 /** how many quads are put in their place in one picture, or one tile if that has more: some milliseconds' work */
 const AT_ONCE = 60000;
-/** how much more is asked of a tile than of one that has parted already, so that none goes to and fro where the eye stands on the brink */
-const STAYS = 0.85;
-/** what is out of sight waits behind what is in sight as if it were so many times finer than it need be */
-const UNSEEN = 0.2;
+/** How far a level goes, in its own cells: there each is less than two pixels wide at the finest picture this is drawn for. The next one, twice as wide, begins to turn into the one after that only where every tile of this one has ended. */
+const REACH = 512, TURNS = 0.7, BESIDE = 95;
+/** by so much more than that it is fetched, so that it is there when it is needed; and in so many pictures it grows out to its whole reach */
+const AHEAD = 1.15, GROWS = 90;
 
 export class Tiles {
 
@@ -117,10 +120,13 @@ export class Tiles {
 	private wanted: { ground: Ground; need: number }[] = [];
 	private busy = 0;
 	private frame = 0;
-	/** how many times as coarse as asked the ground is, because there was no room for finer */
-	private coarser = 1;
+	private readonly all: Ground[];
+	/** nothing of what was seen before is looked at any more: what is there may be drawn at once */
+	private jumped = true;
+	/** how far from the eye each level goes now, metres; the widest without end */
+	readonly reaches = new Float32Array( 8 ).fill( 1e9 );
 	/** what is drawn now */
-	shown: Ground[] = [];
+	shown: Shown[] = [];
 
 	constructor( kit: Kit, list: readonly Tile[], size: number, read: Read ) {
 
@@ -134,25 +140,34 @@ export class Tiles {
 		for ( const tile of list ) {
 
 			const side = sideOf( tile.level );
-			all.set( key( tile.level, tile.i, tile.j ), { tile, side, x: tile.i * side - this.half, z: tile.j * side - this.half, held: null, waiting: false, parted: false, under: [] } );
+			all.set( key( tile.level, tile.i, tile.j ), { tile, side, x: tile.i * side - this.half, z: tile.j * side - this.half, held: null, waiting: false, under: [] } );
 
 		}
 		for ( const g of all.values() ) all.get( key( g.tile.level + 1, g.tile.i >> 1, g.tile.j >> 1 ) )?.under.push( g );
 		for ( const g of all.values() ) if ( g.under.length !== 4 ) g.under = [];
-		this.top = [ ...all.values() ].filter( ( g ) => g.tile.level === TOP );
+		this.all = [ ...all.values() ];
+		this.top = this.all.filter( ( g ) => g.tile.level === TOP );
+		this.reaches.fill( 0, 0, TOP );
 
 	}
 
-	/** how far it is from the eye to the nearest of a tile */
+	/** how far it is from the eye to the nearest of a tile ( its first row lies in the cell before its corner ) */
 	private static far( g: Ground, eye: Readonly<Vec> ): number {
 
-		const dx = Math.max( g.x - eye[ 0 ], 0, eye[ 0 ] - g.x - g.side ), dz = Math.max( g.z - eye[ 2 ], 0, eye[ 2 ] - g.z - g.side ), dy = Math.max( g.tile.low - eye[ 1 ], 0, eye[ 1 ] - g.tile.high );
+		const more = 2 * cellOf( g.tile.level ), dx = Math.max( g.x - more - eye[ 0 ], 0, eye[ 0 ] - g.x - g.side - more ), dz = Math.max( g.z - more - eye[ 2 ], 0, eye[ 2 ] - g.z - g.side - more ), dy = Math.max( g.tile.low - eye[ 1 ], 0, eye[ 1 ] - g.tile.high );
 		return Math.sqrt( dx * dx + dy * dy + dz * dz );
 
 	}
 
-	/** Chooses what is drawn from a place: `focal` is how many pixels a metre is at a metre's distance, `limit` how many pixels off the ground may lie; `planes`: of what is in sight, which is fetched first. */
-	choose( eye: Readonly<Vec>, focal: number, limit: number, planes?: ArrayLike<number> ): void {
+	/** All that is seen from now on is new. */
+	jump(): void {
+
+		this.jumped = true;
+
+	}
+
+	/** Chooses what is drawn from a place. */
+	choose( eye: Readonly<Vec> ): void {
 
 		this.frame ++;
 		// ( so much and no more in one picture, that none takes longer than the others )
@@ -164,43 +179,37 @@ export class Tiles {
 			ground.waiting = false;
 
 		}
-		this.shown = [];
+		// how far each level is there without a gap
+		const { reaches } = this, whole = Array.from( { length: TOP }, ( _, level ) => REACH * cellOf( level ) );
 		this.wanted = [];
-		this.coarser = Math.max( 1, this.coarser * 0.9995 );
-		const { shown, coarser } = this;
-		// whether what is there covers a tile as finely as it is needed; `above`: how many levels up the next is that is there
-		const visit = ( g: Ground, above: number ): boolean => {
+		for ( const g of this.all ) {
 
-			if ( g.held ) g.held.used = this.frame;
-			const need = g.tile.error * focal / Math.max( 0.5, Tiles.far( g, eye ) ) / limit / coarser;
-			const seen = planes && ! shows( planes, g.x, g.tile.low, g.z, g.x + g.side, g.tile.high, g.z + g.side ) ? UNSEEN : 1;
-			const last = need <= ( g.parted ? STAYS : 1 ) || ! g.under.length;
-			g.parted = ! last;
-			if ( ! last ) {
+			const { level } = g.tile, far = level === TOP ? 0 : Tiles.far( g, eye ), most = level === TOP ? 1 : REACH * cellOf( level );
+			if ( far > AHEAD * most ) continue;
+			if ( g.held ) { g.held.used = this.frame; continue; }
+			if ( level < TOP ) whole[ level ] = Math.min( whole[ level ], far );
+			// ( a finer level goes nowhere without the coarser one )
+			if ( ! g.waiting ) this.wanted.push( { ground: g, need: far / most + ( TOP - level ) * 0.25 } );
 
-				const from = shown.length;
-				let all = true;
-				for ( const u of g.under ) if ( ! visit( u, g.held ? 1 : above + 1 ) ) all = false;
-				if ( all ) return true;
-				shown.length = from;
+		}
+		this.wanted.sort( ( a, b ) => a.need - b.need );
+		this.fetch();
+		for ( let level = TOP - 1; level >= 0; level -- ) {
 
-			}
-			if ( g.held ) { shown.push( g ); return true; }
-			// ( one that will not do for long is fetched all the same where only a much coarser one is there )
-			if ( last || above > 2 ) this.want( g, seen * ( last ? need : need * 4 ) * ( above > 2 ? 16 : 1 ) );
-			return false;
+			const most = Math.max( 0, Math.min( whole[ level ], TURNS * reaches[ level + 1 ] - BESIDE * cellOf( level ) ) );
+			reaches[ level ] = this.jumped ? most : Math.min( most, reaches[ level ] + REACH * cellOf( level ) / GROWS );
+
+		}
+		if ( this.missing === 0 ) this.jumped = false;
+		this.shown = [];
+		const visit = ( g: Ground ): void => {
+
+			let quarters = 15;
+			for ( const u of g.under ) if ( Tiles.far( u, eye ) < reaches[ u.tile.level ] ) { quarters &= ~ ( 1 << ( u.tile.i & 1 ) + 2 * ( u.tile.j & 1 ) ); visit( u ); }
+			if ( quarters && g.held ) this.shown.push( { ground: g, quarters } );
 
 		};
-		this.top.forEach( ( g ) => { if ( ! visit( g, 9 ) ) this.want( g, 1e9 ); } );
-		this.wanted.sort( ( a, b ) => b.need - a.need );
-		this.fetch();
-
-	}
-
-	/** Names the tiles that are drawn within so far of a place, seen from above: another name, other ground. */
-	within( x: number, z: number, half: number ): string {
-
-		return this.shown.filter( ( g ) => g.x < x + half && g.x + g.side > x - half && g.z < z + half && g.z + g.side > z - half ).map( ( g ) => g.tile.at ).join();
+		for ( const g of this.top ) visit( g );
 
 	}
 
@@ -211,9 +220,10 @@ export class Tiles {
 
 	}
 
-	private want( g: Ground, need: number ): void {
+	/** Whether the ground is all as it stays while the eye does. */
+	get settled(): boolean {
 
-		if ( ! g.waiting ) this.wanted.push( { ground: g, need } );
+		return this.missing === 0 && Array.from( { length: TOP } ).every( ( _, level ) => this.reaches[ level ] >= REACH * cellOf( level ) * 0.999 );
 
 	}
 
@@ -246,8 +256,7 @@ export class Tiles {
 			if ( vertex >= 0 && index >= 0 && this.spare.length ) break;
 			if ( ! this.drop() ) {
 
-				// (everything there is, is in use: all of it is made coarser until this has room, too)
-				this.coarser = Math.min( 8, this.coarser * 1.1 );
+				// (everything there is, is in use: its level goes only as far as it is there)
 				if ( vertex >= 0 ) this.corners.give( vertex, tile.vertices );
 				if ( index >= 0 ) this.sides.give( index, sides );
 				return;
@@ -294,7 +303,6 @@ export class Tiles {
 
 		const inside = ( g: Ground ): boolean => x >= g.x && x < g.x + g.side && z >= g.z && z < g.z + g.side;
 		const down: Ground[] = [];
-		// ( a level between may never have been fetched, though the finer one under it is there )
 		for ( let at = this.top.find( inside ); at; at = at.under.find( inside ) ) if ( at.held ) down.push( at );
 		// ( the finest knows; a coarser one is asked only where that has none )
 		for ( let k = down.length - 1; k >= 0; k -- ) { const y = Tiles.under( down[ k ], x, z, under ); if ( y !== null ) return y; }
@@ -306,7 +314,7 @@ export class Tiles {
 
 		const { data, faces } = held!, step = side / ACROSS, px = ( x - x0 ) / step + BEFORE, pz = ( z - z0 ) / step + BEFORE;
 		let most: number | null = null;
-		const X = ( k: number ): number => data[ k * 3 ] & 0xffff, Y = ( k: number ): number => data[ k * 3 ] >>> 16, Z = ( k: number ): number => data[ k * 3 + 1 ] & 0xffff;
+		const X = ( k: number ): number => data[ k * VERTEX ] & 0xffff, Y = ( k: number ): number => data[ k * VERTEX ] >>> 16, Z = ( k: number ): number => data[ k * VERTEX + 1 ] & 0xffff;
 		const part = ( v: number ): number => Math.min( PARTS - 1, Math.max( 0, Math.floor( ( v - BEFORE ) / ACROSS * PARTS ) ) ), { begins, list } = held!.parts ??= partsOf( data, faces, part ), k = part( pz ) * PARTS + part( px );
 		const look = ( a: number, b: number, c: number ): void => {
 
@@ -332,19 +340,23 @@ export class Tiles {
 	/** Draws the tiles that lie on the inner side of all planes, the nearest first. The step is set before. */
 	draw( pass: RenderPass, planes: ArrayLike<number>, from?: Readonly<Vec> ): number {
 
-		const list = this.shown.filter( ( g ) => shows( planes, g.x - 2, g.tile.low, g.z - 2, g.x + g.side + 2, g.tile.high, g.z + g.side + 2 ) );
+		const list = this.shown.filter( ( { ground: g } ) => shows( planes, g.x - 2 * cellOf( g.tile.level ), g.tile.low, g.z - 2 * cellOf( g.tile.level ), g.x + g.side + 2, g.tile.high, g.z + g.side + 2 ) );
 		if ( from ) {
 
-			const far = new Map( list.map( ( g ) => [ g, Tiles.far( g, from ) ] ) );
+			const far = new Map( list.map( ( s ) => [ s, Tiles.far( s.ground, from ) ] ) );
 			list.sort( ( a, b ) => far.get( a )! - far.get( b )! );
 
 		}
 		pass.setIndexBuffer( this.indices, 'uint16' );
 		let quads = 0;
-		for ( const { tile, held } of list ) {
+		for ( const { ground: { tile, held }, quarters } of list ) for ( let k = 0, first = 0; k < 4; ) {
 
-			pass.drawIndexed( tile.quads * 6, 1, held!.index, held!.vertex, held!.slot );
-			quads += tile.quads;
+			// ( those that follow each other go in one )
+			let count = 0;
+			const drawn = quarters >> k & 1;
+			for ( ; k < 4 && ( quarters >> k & 1 ) === drawn; k ++ ) count += tile.quarters[ k ];
+			if ( drawn && count ) { pass.drawIndexed( count * 6, 1, held!.index + first * 6, held!.vertex, held!.slot ); quads += count; }
+			first += count;
 
 		}
 		return quads;
