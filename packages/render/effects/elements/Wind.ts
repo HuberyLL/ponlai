@@ -29,18 +29,19 @@ import laid from './windover.wgsl?raw';
 import borne from './windborne.wgsl?raw';
 import leaf from './windleaf.wgsl?raw';
 
-/** What an energy says of it beside what every energy says (Energy.ts): how many films there are at a time; how wide the whirls are that roll them up, metres, and how often one has turned when its film is gone; how much light a film stops that is seen from straight ahead; what part of its smoke lies in lines; how flat films lie on the shape, 0 to 1; what part of them go round the way the event goes, not along the shape's lines (where the lines go every way, as those of a ball do, all of them), and how far they climb then for each metre; how many leaves it carries, how long the largest is, metres, how many grains of dust; and what part of the films are veils, that are broad and roll up; how far the tail of a film has come off the shape, over how long the film is; and how brightly it shines by itself, over its colour (`hot`). */
-export interface Blows { films: number; rolls: number; turns: number; thick: number; combed: number; flat: number; orbits: number; climbs: number; leaves: number; leaf: number; dust: number; veils: number; trails: number; glows: number }
+/** What an energy says of it beside what every energy says (Energy.ts): how many films there are at a time; how wide the whirls are that roll them up, metres, and how often one has turned when its film is gone; how much light its thickest lines stop, and how much what lies between them does, over that; how flat films lie on the shape, 0 to 1; what part of them go round the way the event goes, not along the shape's lines (where the lines go every way, as those of a ball do, all of them), and how far they climb then for each metre; how many leaves it carries, how long the largest is, metres, how many grains of dust; and what part of the films are veils, that are broad and roll up; how far the tail of a film has come off the shape, over how long the film is (of one that goes round: over how far out that is, for each radian it is behind); and how brightly it shines by itself, over its colour (`hot`). */
+export interface Blows { films: number; rolls: number; turns: number; thick: number; gauze: number; flat: number; orbits: number; climbs: number; leaves: number; leaf: number; dust: number; veils: number; trails: number; glows: number }
 
-export const wind = element<Blows>( 'wind', { films: 56, rolls: 0.12, turns: 2, thick: 0.2, combed: 0.6, flat: 0.6, orbits: 0, climbs: 0.1, leaves: 10, leaf: 0.07, dust: 150, veils: 0.25, trails: 0.08, glows: 0.004, hot: nightly( [ 0.8, 0.94, 1 ] ), runs: 3, long: 0.7, lives: 1.2, broad: 0.1, lifts: 0.05, curls: 0.8, throws: 2 } );
+export const wind = element<Blows>( 'wind', { films: 56, rolls: 0.12, turns: 2, thick: 3.5, gauze: 0.25, flat: 0.6, orbits: 0, climbs: 0.1, leaves: 10, leaf: 0.07, dust: 150, veils: 0.25, trails: 0.08, glows: 0.0015, hot: nightly( [ 0.8, 0.94, 1 ] ), runs: 3, long: 2.4, lives: 1.2, broad: 0.1, fine: 0.0012, lifts: 0.05, curls: 0.08, throws: 2 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const windOn: Fits<typeof wind> = {
+	ball: [ { what: { films: 32, climbs: 0, long: 0.8, fine: 8e-4, curls: 0.03, trails: 0.14, leaf: 0.045, leaves: 8 } } ],
 	person: [ { what: { orbits: 0.6, climbs: 0.25, lifts: 0.1 } } ],
 };
 
-/** The most films, energies, leaves and grains at a time; the numbers of an energy, of a film, of a place of one, and of a leaf; rows, places along each and places where light is asked for (windflow.wgsl); corners of a leaf (windleaf.wgsl), and places on a shape that tell how far they may be. */
-const MOST = 192, ENERGIES = 32, LEAVES = 64, MOTES = 2048, NUMBERS = 20, FILM = 23, WOVEN = 8, LEAF = 16, ROWS = 9, ALONG = 385, ASKED = 16, CORNERS = 8 * 4 * 6, PLACES = 12;
+/** The most films, energies, leaves and grains at a time; the numbers of an energy, of a film and of a leaf; lines of a film, places along each and places where light is asked for (windflow.wgsl); corners of a leaf (windleaf.wgsl), and places on a shape that tell how far they may be. */
+const MOST = 192, ENERGIES = 32, LEAVES = 64, MOTES = 2048, NUMBERS = 20, FILM = 27, LEAF = 16, ROWS = 22, ALONG = 193, ASKED = 16, CORNERS = 8 * 4 * 6, PLACES = 12;
 const FINDS = [ common, volume, shape, power, curled, lumps, speck, flow, finds ];
 const BORNE = [ common, shape, power, curled, lumps, speck, flow, borne ];
 const leafWith = ( writes: Writes ) => [ common, volume, writes.code, castmap, castown, leaf ];
@@ -72,7 +73,6 @@ export class Wind implements Drawer {
 	private readonly blowings: GpuBuffer;
 	private readonly films: GpuBuffer;
 	private readonly places: GpuBuffer;
-	private readonly woven: GpuBuffer;
 	private readonly asked: Specks;
 	private readonly leaves: GpuBuffer;
 	private readonly motes: Specks;
@@ -86,7 +86,6 @@ export class Wind implements Drawer {
 		this.blowings = kit.buffer( 'winds', ENERGIES * NUMBERS * 4, BUFFER.STORAGE | BUFFER.COPY_DST );
 		this.films = kit.buffer( 'films', MOST * FILM * 4, BUFFER.STORAGE );
 		this.places = kit.buffer( 'places of films', MOST * ROWS * ALONG * 16, BUFFER.STORAGE );
-		this.woven = kit.buffer( 'films, drawn', MOST * ROWS * ALONG * WOVEN * 4, BUFFER.STORAGE );
 		this.asked = new Specks( kit, MOST * ASKED );
 		this.leaves = kit.buffer( 'leaves in the wind', LEAVES * LEAF * 4, BUFFER.STORAGE );
 		this.motes = new Specks( kit, MOTES );
@@ -100,9 +99,9 @@ export class Wind implements Drawer {
 		this.count = this.leafy = 0;
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { films, rolls, turns, thick, combed, flat, orbits, climbs, leaves, leaf: long, dust, veils, trails, glows } = one.held.what as typeof wind, leafs = Math.min( leaves, LEAVES - this.leafy ), all_ = Math.round( films * Math.min( Math.sqrt( one.much ), 2 ) ), many = Math.min( all_, MOST - this.count ), flung = Math.min( Math.round( all_ * 0.8 * one.course.goes.whole ), MOST - this.count - many );
+			const { films, rolls, turns, thick, gauze, flat, orbits, climbs, leaves, leaf: long, dust, veils, trails, glows } = one.held.what as typeof wind, leafs = Math.min( leaves, LEAVES - this.leafy ), all_ = Math.round( films * Math.min( Math.sqrt( one.much ), 2 ) ), many = Math.min( all_, MOST - this.count ), flung = Math.min( Math.round( all_ * 0.8 * one.course.goes.whole ), MOST - this.count - many );
 			whole.set( [ form, this.count, many, flung ], i * NUMBERS );
-			numbers.set( [ Math.min( rolls, 0.2 * one.shape.size ) * one.size, turns, thick, combed, flat, astray( one.shape ) ? 1 : orbits, climbs, leafs, long, dust, veils, trails, glows ], i * NUMBERS + 4 );
+			numbers.set( [ Math.min( rolls, 0.2 * one.shape.size ) * one.size, turns, thick, gauze, flat, astray( one.shape ) ? 1 : orbits, climbs, leafs, long, dust, veils, trails, glows ], i * NUMBERS + 4 );
 			this.count += many + flung;
 			this.leafy += leafs;
 
@@ -116,7 +115,7 @@ export class Wind implements Drawer {
 
 	find( { time, long }: Moment ): void {
 
-		const { lent: { kit, told, uneven }, now, blowings, films, places, woven, asked, count, leaves, motes } = this, bindings = { ...told(), ...uneven, now, blowings, films, places, woven, asked: asked.all, leaves, motes: motes.all };
+		const { lent: { kit, told, uneven }, now, blowings, films, places, asked, count, leaves, motes } = this, bindings = { ...told(), ...uneven, now, blowings, films, places, asked: asked.all, leaves, motes: motes.all };
 		this.time = time;
 		if ( ! this.there ) return;
 		kit.device.queue.writeBuffer( now, 0, Float32Array.of( time, this.all.length, long, 0 ) );
@@ -125,7 +124,6 @@ export class Wind implements Drawer {
 
 			kit.compute( 'films of wind', FINDS, 'begins' ).run( pass, bindings, MOST / 64 );
 			kit.compute( 'where they are', FINDS, 'spreads' ).run( pass, bindings, groups );
-			kit.compute( 'how thick they are', FINDS, 'faces' ).run( pass, bindings, groups );
 			kit.compute( 'the light on them', FINDS, 'asks' ).run( pass, bindings, MOST * ASKED / 64 );
 			kit.compute( 'leaves in the wind', BORNE, 'leafs' ).run( pass, bindings, LEAVES / 64 );
 			kit.compute( 'dust in the wind', BORNE, 'dusts' ).run( pass, bindings, MOTES / 64 );
@@ -162,7 +160,7 @@ export class Wind implements Drawer {
 
 	lay( over: Over ): void {
 
-		const { lent: { kit, uneven }, films, woven, asked, motes, count } = this, { light, seen, frame, turn, sees: eye } = over, { width, height } = seen;
+		const { lent: { kit, told }, films, places, asked, motes, count } = this, { light, seen, frame, turn, sees: eye } = over, { width, height } = seen;
 		if ( ! this.there ) return;
 		if ( this.pictures[ 0 ]?.width !== width || this.pictures[ 0 ].height !== height ) {
 
@@ -175,8 +173,8 @@ export class Wind implements Drawer {
 		kit.submit( 'wind', ( encoder ) => {
 
 			const pass = encoder.beginRenderPass( { label: 'wind', colorAttachments: this.pictures.map( ( picture ) => ( { view: picture.createView(), loadOp: 'clear', storeOp: 'store' } ) ), depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
-			kit.render( 'wind', DRAWN, { primitive: { topology: 'triangle-strip' }, targets: this.pictures.map( ( { format } ) => ( { format, blend: { color: more, alpha: more } } ) ), depth: BEHIND_THINGS } ).set( pass, { eye, woven, films, asked: asked.all, ...uneven, ...light.mist } );
-			pass.draw( 2 * ALONG, count * ( ROWS - 1 ) );
+			kit.render( 'wind', DRAWN, { primitive: { topology: 'triangle-strip' }, targets: this.pictures.map( ( { format } ) => ( { format, blend: { color: more, alpha: more } } ) ), depth: BEHIND_THINGS } ).set( pass, { ...told(), eye, places, films, asked: asked.all, ...light.mist } );
+			pass.draw( 2 * ALONG, count * ROWS );
 			pass.end();
 
 		} );
@@ -186,6 +184,6 @@ export class Wind implements Drawer {
 
 	}
 
-	destroy(): void { for ( const one of [ this.now, this.blowings, this.films, this.places, this.woven, this.asked, this.leaves, this.motes, ...this.pictures ] ) one.destroy(); }
+	destroy(): void { for ( const one of [ this.now, this.blowings, this.films, this.places, this.asked, this.leaves, this.motes, ...this.pictures ] ) one.destroy(); }
 
 }

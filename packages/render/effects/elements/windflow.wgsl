@@ -1,6 +1,7 @@
 // needs: common.wgsl, shape.wgsl, curled.wgsl, lumps.wgsl, power.wgsl
-// What wind is seen by: films of smoke as thin as silk, each a metre or so long, that go along a shape side by side. Where the air
-// shears, they roll up: whirls stand across the way they go, one behind the other, and all films that pass one are turned by it.
+// What wind is seen by: films of smoke as thin as silk, each of many lines side by side, that go along a shape. Most stay smooth, for
+// what is fast is in order. Where the air shears, at the outer edge, they roll up: whirls stand across the way they go, one behind
+// the other, and all films that pass one are turned by it.
 //
 // Nothing is kept from frame to frame and nothing is summed up over time. A whirl here ends at its own edge and turns what is in it by
 // an angle that hangs only on how far that is from its middle. Such a turn neither squeezes nor stretches the air
@@ -14,8 +15,8 @@ struct Blowing {
 	flung: u32,
 	rolls: f32,       // how wide its whirls are, from the middle to the edge, metres
 	turns: f32,       // how often the middle of one has turned when the film is gone
-	thick: f32,       // how much light a film stops that is seen from straight ahead
-	combed: f32,      // what part of the smoke of a veil lies in fine lines, not evenly
+	thick: f32,       // how much light the thickest lines stop
+	gauze: f32,       // and how much what lies between its lines does, over that
 	flat_: f32,       // how flat films lie on the shape: 1 flat, 0 every way
 	orbits: f32,      // what part of its films go round the way the event goes, not along the shape's lines, and how far they climb for each metre that they go
 	climbs: f32,
@@ -39,6 +40,7 @@ struct Film {
 	age: f32,         // seconds since it began
 	orbits: f32,      // 1: it goes round, not along a line; and how far it climbs then for each metre
 	climbs: f32,
+	arms: f32,        // and how much farther out its tail goes round, for each turn that it is behind
 	much: f32,        // how much of it there is; 0: it is not there
 	half: f32,        // half how long it is, and half how broad, metres
 	broad: f32,
@@ -50,13 +52,16 @@ struct Film {
 	wide: f32,        // how wide those are
 	among: f32,       // where among them its middle is, counted from whirl to whirl, and after how many they are the same again
 	round: f32,
-	combed: f32,      // what part of its smoke lies in lines
+	whole: f32,       // how long the way is that it goes along, metres
+	gauze: f32,       // how much what lies between its lines stops, over what they do
+	rough: f32,       // how far it is from flat before anything turns it, over how wide the whirls are
+	frays: f32,       // how much broader it is where an open shape begins: there it goes apart
 	glows: f32,       // how brightly it shines by itself
 }
 
-/** Rows of a film from edge to edge, places along each, and places where it is asked how much light falls on it. */
-const ROWS = 9u;
-const ALONG = 385u;
+/** Lines of a film from edge to edge, places along each, and places where it is asked how much light falls on it. */
+const ROWS = 22u;
+const ALONG = 193u;
 const ASKED = 16u;
 
 /** How places are strewn over a whirl: closer together toward its middle, where what goes through it is bent the most. */
@@ -94,7 +99,7 @@ fn rolled( film: Film, along: f32, across: f32 ) -> vec2f {
 	let more = chances( whirl, 1 );
 	var d = vec2f( ( 2 * ( q - cell ) - 1 ) * wide, 0 );
 	// (it is not quite flat to begin with)
-	d.y += 0.3 * wide * lumpsAt( vec3f( along / wide * 0.055, across * 0.05, f32( film.own % 977 ) * 0.137 ) ).x;
+	d.y += film.rough * wide * lumpsAt( vec3f( along / wide * 0.055, across * 0.05, f32( film.own % 977 ) * 0.137 ) ).x;
 	// a small whirl in each third of a large one, that is carried round by it; and the large one
 	let third = clamp( floor( ( d.x / wide + 1 ) * 1.5 ), 0, 2 );
 	let small = chances( whirl + vec3u( 0, 0, 1 + u32( third ) ), film.own % 3 );
@@ -114,20 +119,25 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 	var s = spotOf( f, film.line_, film.begins, 0, film.copy, film.stands );
 	let now = standing( f, film.copy, film.stands );
 	let middle = vec3f( now[ 0 ].w, now[ 1 ].w, now[ 2 ].w );
-	let axis = axisOf( e );
+	let axis = axisOf( e, f );
 	let out = s.at - middle;
 	let high = dot( out, axis );
 	let aside = out - axis * high;
 	let a = run / max( length( aside ), 0.08 * f.size );
-	let round = aside * cos( a ) + cross( axis, aside ) * sin( a );
-	s.at = middle + axis * ( high + film.climbs * run ) + round;
+	// (it winds inward: so its tail stands off as an arm, and one sees which way it turns)
+	let arm = film.arms * pow( min( max( film.ahead + 0.6 * film.half - run, 0 ) / max( length( aside ), 0.3 * f.size ), 9 ), 1.25 );
+	let round = ( aside * cos( a ) + cross( axis, aside ) * sin( a ) ) * ( 1 + arm );
+	s.at = middle + axis * ( high * ( 1 - 0.35 * min( arm, 1 ) ) + film.climbs * run ) + round;
 	s.off = normalize( round + select( vec3f( 0 ), axis * high, f.round > 0 ) );
 	s.along = normalize( cross( axis, round ) + axis * ( film.climbs * length( round ) ) );
 	return s;
 
 }
-/** What such films go round: nearly the way the event goes. */
-fn axisOf( e: Power ) -> vec3f { return normalize( e.toward + 0.5 * ( chances( vec3u( 83, 1, e.seed ), 0 ) - 0.5 ) ); }
+/** What such films go round: nearly the way the event goes; in a ball aslant, so that one sees into it. */
+fn axisOf( e: Power, f: Form ) -> vec3f { return normalize( e.toward + select( 0.3, 1.4, f.round > 0 ) * ( chances( vec3u( 83, 1, e.seed ), 0 ) - 0.5 ) ); }
+
+/** How far along an open shape a place of it is, 0 where that begins to 1. */
+fn wentOf( film: Film, along: f32 ) -> f32 { return film.begins + ( film.ahead + along ) / film.whole; }
 
 /** Where a place of a film is in the world. */
 fn filmAt( film: Film, e: Power, along: f32, across: f32 ) -> vec3f {
@@ -145,7 +155,8 @@ fn filmAt( film: Film, e: Power, along: f32, across: f32 ) -> vec3f {
 	let drawn = 1 + 0.6 * lumpsAt( vec3f( ( film.begins * 7.31 + run ) * 0.16, f32( film.line_ ) * 0.071, film.stands * 0.04 ) ).y;
 	// (what is thrown off is what has been there the longest: its tail)
 	let behind = clamp( 0.5 - 0.5 * along / film.half, 0, 1 );
-	var at = s.at + over * ( across * film.broad * drawn ) + up * to.y + s.off * ( film.lift + film.trail * behind * behind );
+	let apart = 1 + film.frays * ( 1 - smoothstep( 0.0, 0.45, wentOf( film, along ) ) );
+	var at = s.at + over * ( across * film.broad * drawn * apart ) + up * to.y + s.off * ( film.lift + film.trail * behind * behind );
 	let wide = min( f.size, 1.6 );
 	let q = at - f.flow * ( e.runs * film.age );
 	at += curled( q / ( 1.3 * wide ) + vec3f( 0, 0.21 * film.stands, 0 ) ) * ( 0.17 * e.curls * wide * ( 1 - exp( - 1.6 * film.age / sqrt( wide ) ) ) );
