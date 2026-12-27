@@ -14,7 +14,8 @@ fn keep( what: u32, id: vec3u, terms: ptr<function, array<vec4f, 9>>, most: vec4
 
 	let own = keptProbe( part.level, id );
 	let first = own == vec3u( 0 );
-	let edge = first | ( own == PROBES - 1 );
+	let wide = probesOf( part.level );
+	let edge = first | ( own == wide - 1 );
 	let whole = max( ( *terms )[ 0 ], vec4f( 0 ) );
 	let over = free / max( whole * most, vec4f( 1e-12 ) );
 	for ( var c = 0u; c < 8; c ++ ) {
@@ -22,7 +23,7 @@ fn keep( what: u32, id: vec3u, terms: ptr<function, array<vec4f, 9>>, most: vec4
 		let turned = ( vec3u( c, c >> 1, c >> 2 ) & vec3u( 1 ) ) == vec3u( 1 );
 		if ( any( turned & ! edge ) ) { continue; }
 		let at = probeTexel( part.level, what, 0, id );
-		let there = select( at, select( at - PROBES, at + PROBES, first ), turned );
+		let there = select( at, select( at - wide, at + wide, first ), turned );
 		textureStore( probes, there, whole * free );
 		for ( var k = 1u; k < 9; k ++ ) { textureStore( leans, there + ROOM * vec3u( 0, 0, k - 1 ), ( *terms )[ k ] * over ); }
 

@@ -8,25 +8,31 @@
 // what has left on the other. A cell or a probe is counted here from the window's low corner.
 @group( 3 ) @binding( 0 ) var<uniform> volume: Volume;
 
-fn keptCell( level: u32, c: vec3u ) -> vec3u { return ( c + volume.turns[ level ].xyz ) & ( CELLS - 1 ); }
-fn keptProbe( level: u32, c: vec3u ) -> vec3u { return ( c + volume.turns[ level ].xyz / 2 ) & ( PROBES - 1 ); }
+/** How many cells a level has each way, and probes; and how many half levels lie before it in a store. */
+fn cellsOf( level: u32 ) -> vec3u { return select( CELLS, CELLS / vec3u( 1, 2, 1 ), level >= FLAT && level < FLAT + FLATS ); }
+fn probesOf( level: u32 ) -> vec3u { return cellsOf( level ) / 2; }
+fn halvesBefore( level: u32 ) -> u32 { return 2 * level - clamp( level, FLAT, FLAT + FLATS ) + FLAT; }
+
+fn keptCell( level: u32, c: vec3u ) -> vec3u { return ( c + volume.turns[ level ].xyz ) & ( cellsOf( level ) - 1 ); }
+fn keptProbe( level: u32, c: vec3u ) -> vec3u { return ( c + volume.turns[ level ].xyz / 2 ) & ( probesOf( level ) - 1 ); }
 
 /** A spot on the ground is kept as the cells over it are. */
 fn keptSpot( level: u32, c: vec2u ) -> vec2u { return ( c + volume.turns[ level ].xz ) & ( CELLS.xz - 1 ); }
 
 /** A cell's number in the buffers, and a probe's. */
-fn cellAt( level: u32, c: vec3u ) -> u32 { return level * CELLS.x * CELLS.y * CELLS.z + boxAt( keptCell( level, c ), CELLS ); }
-fn probeAt( level: u32, c: vec3u ) -> u32 { return level * PROBES.x * PROBES.y * PROBES.z + boxAt( keptProbe( level, c ), PROBES ); }
+fn cellAt( level: u32, c: vec3u ) -> u32 { return halvesBefore( level ) * ( CELLS.x * CELLS.y * CELLS.z / 2 ) + boxAt( keptCell( level, c ), cellsOf( level ) ); }
+fn probeAt( level: u32, c: vec3u ) -> u32 { return halvesBefore( level ) * ( PROBES.x * PROBES.y * PROBES.z / 2 ) + boxAt( keptProbe( level, c ), probesOf( level ) ); }
 
 /** Where the textures have what a cell stops of the high things' (the low things' lies LOW_THINGS beside it), and how much of the sun the mist round a probe sees. */
 const LOW_THINGS = vec3u( CELLS.x, 0, 0 );
-fn stopsAt( level: u32, c: vec3u ) -> vec3u { return keptCell( level, c ) + vec3u( 0, 0, level * CELLS.z ); }
+fn stopsAt( level: u32, c: vec3u ) -> vec3u { return keptCell( level, c ) + vec3u( 0, halvesBefore( level ) * CELLS.y / 2, 0 ); }
 fn mistAt( level: u32, c: vec3u ) -> vec3u { return keptProbe( level, c ) + vec3u( 0, 0, level * PROBES.z ); }
 
 /** The room of a level's part and term in the probes' textures: its probes, with those of the far side once more round
  * them, for what blends over the edge of the store. */
 const ROOM = PROBES + 2;
-fn probeTexel( level: u32, part: u32, term: u32, c: vec3u ) -> vec3u { return keptProbe( level, c ) + 1 + ROOM * vec3u( part, level, term ); }
+fn roomOf( level: u32, part: u32, term: u32 ) -> vec3u { return vec3u( ROOM.x * part, halvesBefore( level ) * PROBES.y / 2 + 2 * level, ROOM.z * term ); }
+fn probeTexel( level: u32, part: u32, term: u32, c: vec3u ) -> vec3u { return keptProbe( level, c ) + 1 + roomOf( level, part, term ); }
 
 /** Whether the sky's maps hold all that stands round a place: farther out the probes tell how much of its light comes there. */
 fn skyMapped( p: vec3f ) -> bool { return length( p.xz - volume.mapped.xy ) < volume.mapped.z; }

@@ -8,6 +8,9 @@
 
 const CELLS = vec3u( 128, 64, 128 );
 const PROBES = vec3u( 64, 32, 64 );
+/** So many levels from this one on are half as tall: wide as they are, all that stands on the land round them lies in that. The widest is not, since it tells of whatever no other does. */
+const FLAT = 5u;
+const FLATS = 3u;
 const LEVELS = 9u;
 const OPEN = 16u;      // numbers in which a probe keeps what it sees of the sky's directions (skyopen.wgsl)
 const FLOORS = 12u;    // the ground's light: a layer for each level, then the widest again, blended over ever wider squares

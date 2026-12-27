@@ -13,7 +13,8 @@ fn among( level: u32, p: vec3f ) -> vec3f {
 
 	let own = volume.levels[ level ];
 	let q = clamp( ( p - own.xyz ) / own.w, volume.begins[ level ].xyz + 1, volume.ends[ level ].xyz - 1 ) * 0.5 + vec3f( volume.turns[ level ].xyz / 2 );
-	return q - vec3f( PROBES ) * floor( q / vec3f( PROBES ) ) + 1;
+	let wide = vec3f( probesOf( level ) );
+	return q - wide * floor( q / wide ) + 1;
 
 }
 
@@ -24,10 +25,10 @@ fn fieldAt( level: u32, part: u32, p: vec3f, free: f32 ) -> array<vec4f, 9> {
 	let q = among( level, p );
 	let size = vec3f( textureDimensions( leans ) );
 	var out: array<vec4f, 9>;
-	out[ 0 ] = textureSampleLevel( probes, blend, ( q + vec3f( ROOM * vec3u( part, level, 0 ) ) ) / vec3f( textureDimensions( probes ) ), 0 );
+	out[ 0 ] = textureSampleLevel( probes, blend, ( q + vec3f( roomOf( level, part, 0 ) ) ) / vec3f( textureDimensions( probes ) ), 0 );
 	// (WHOLE and the light of ALL are told by the whole sphere's own terms)
 	let most = out[ 0 ] * vec4f( vec3f( PART ), select( 1.0, PART, part == WHOLE ) ) / free;
-	for ( var k = 1u; k < 9; k ++ ) { out[ k ] = textureSampleLevel( leans, blend, ( q + vec3f( ROOM * vec3u( part, level, k - 1 ) ) ) / size, 0 ) * most; }
+	for ( var k = 1u; k < 9; k ++ ) { out[ k ] = textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, part, k - 1 ) ) ) / size, 0 ) * most; }
 	return out;
 
 }
@@ -35,7 +36,7 @@ fn fieldAt( level: u32, part: u32, p: vec3f, free: f32 ) -> array<vec4f, 9> {
 /** The first of a part's terms alone, blended the same way. */
 fn firstAt( level: u32, part: u32, p: vec3f ) -> vec4f {
 
-	return textureSampleLevel( probes, blend, ( among( level, p ) + vec3f( ROOM * vec3u( part, level, 0 ) ) ) / vec3f( textureDimensions( probes ) ), 0 );
+	return textureSampleLevel( probes, blend, ( among( level, p ) + vec3f( roomOf( level, part, 0 ) ) ) / vec3f( textureDimensions( probes ) ), 0 );
 
 }
 

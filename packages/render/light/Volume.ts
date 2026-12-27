@@ -45,13 +45,18 @@ import skytaken from './skytaken.wgsl?raw';
 
 export const CELLS: Vec = [ 128, 64, 128 ];
 const PROBES: Vec = [ 64, 32, 64 ];
+/** Which levels are half as tall (volume.wgsl). */
+const FLAT = 5, FLATS = 3;
 /** How wide the finest cells are, metres. Each level's are twice as wide as those of the one within it, and all levels are always there, so that nothing changes when the camera draws near or goes away. */
 const CELL = 0.1;
-/** How many cells of a level lie before its middle, by how many at a time it follows the camera, and how far from its ends it is asked, so that the edge where it is goes with the camera and not by steps. */
-const UNDER: Vec = [ 64, 16, 64 ], STEP: Vec = [ 8, 4, 8 ], SPARE: Vec = [ 10, 5, 10 ];
+/** How many cells of a level lie before its middle, of one that is half as tall too, by how many at a time it follows the camera, and how far from its ends it is asked, so that the edge where it is goes with the camera and not by steps. */
+const UNDER: Vec = [ 64, 16, 64 ], UNDER_FLAT: Vec = [ 64, 12, 64 ], STEP: Vec = [ 8, 4, 8 ], SPARE: Vec = [ 10, 5, 10 ];
 const LEVELS = 9, FLOORS = 12, PARTS = 6, TERMS = 9, SET = 8;
 /** All the levels, the finest first. */
 export const ALL: readonly number[] = Array.from( { length: LEVELS }, ( _, level ) => level );
+const isFlat = ( level: number ) => level >= FLAT && level < FLAT + FLATS;
+/** How many cells a level has each way; and what stands for all of them in a store that has one level after another. */
+const cellsOf = ( level: number ): Vec => isFlat( level ) ? [ CELLS[ 0 ], CELLS[ 1 ] / 2, CELLS[ 2 ] ] : CELLS, TOGETHER = LEVELS - FLATS / 2;
 /** A level's parts, which go on one at a time: so many cells each way, and so many parts. */
 const PART: Vec = [ 64, 64, 16 ];
 export const PARTS_OF_A_LEVEL = CELLS.reduce( ( n, c, a ) => n * c / PART[ a ], 1 );
@@ -126,7 +131,7 @@ export class Volume {
 	/** and those it walks through the cells with (walk.wgsl) */
 	readonly cells: Bindings;
 	/** where each level stands over the grid of its cells */
-	private readonly windows = Array.from( { length: LEVELS }, ( _, level ) => new Window( CELL * 2 ** level, CELLS, UNDER, STEP ) );
+	private readonly windows = Array.from( { length: LEVELS }, ( _, level ) => new Window( CELL * 2 ** level, cellsOf( level ), isFlat( level ) ? UNDER_FLAT : UNDER, STEP ) );
 	private middle: Vec = [ 0, 0, 0 ];
 	/** how far round the middle the sky's maps hold everything, metres: what lies farther out asks the probes for the sky's light */
 	private mapped = 0;
@@ -160,15 +165,15 @@ export class Volume {
 
 		const cells = CELLS[ 0 ] * CELLS[ 1 ] * CELLS[ 2 ], count = PROBES[ 0 ] * PROBES[ 1 ] * PROBES[ 2 ], usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
 		const flat = ( label: string, layers: number ) => kit.texture( label, 'rgba16float', [ CELLS[ 0 ], CELLS[ 2 ], layers ], usage | TEXTURE.COPY_DST );
-		this.stops = kit.texture( 'cells, what they stop', 'rgba8unorm', [ CELLS[ 0 ] * 2, CELLS[ 1 ], CELLS[ 2 ] * LEVELS ], usage, '3d' );
-		const terms = ( label: string, format: string, many: number ) => kit.texture( label, format, [ ( PROBES[ 0 ] + 2 ) * PARTS, ( PROBES[ 1 ] + 2 ) * LEVELS, ( PROBES[ 2 ] + 2 ) * many ], usage, '3d' );
+		this.stops = kit.texture( 'cells, what they stop', 'rgba8unorm', [ CELLS[ 0 ] * 2, CELLS[ 1 ] * TOGETHER, CELLS[ 2 ] ], usage, '3d' );
+		const terms = ( label: string, format: string, many: number ) => kit.texture( label, format, [ ( PROBES[ 0 ] + 2 ) * PARTS, PROBES[ 1 ] * TOGETHER + 2 * LEVELS, ( PROBES[ 2 ] + 2 ) * many ], usage, '3d' );
 		this.probes = terms( 'probes', 'rgba16float', 1 );
 		this.leans = terms( 'probes, their other terms', 'rgba8snorm', TERMS - 1 );
 		this.levels = kit.uniform( 'volume', new Float32Array( LEVELS * 16 + 4 ) );
-		this.faces = kit.buffer( 'cells, the way they face', cells * LEVELS * FACE_WORDS * 4 );
+		this.faces = kit.buffer( 'cells, the way they face', cells * TOGETHER * FACE_WORDS * 4 );
 		this.scratch = kit.buffer( 'cells being counted', Math.max( COUNTED * COVERS, AT_ONCE * SENT ) * 4 );
-		this.glow = kit.buffer( 'cells, their light', cells * LEVELS * LIGHT_WORDS * 4 );
-		this.skyOpen = kit.buffer( 'probes, the directions they see', count * LEVELS * OPEN_IN_ALL / 4 );
+		this.glow = kit.buffer( 'cells, their light', cells * TOGETHER * LIGHT_WORDS * 4 );
+		this.skyOpen = kit.buffer( 'probes, the directions they see', count * TOGETHER * OPEN_IN_ALL / 4 );
 		this.skyPast = kit.buffer( 'some probes, the sky they see', AT_ONCE / 8 * TERMS * 16 );
 		this.sway = stuff.sway ?? STILL;
 		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 3 );
@@ -179,7 +184,7 @@ export class Volume {
 		this.taps = kit.sampler( 'probe taps', false );
 		this.mist = kit.uniform( 'mist', new Float32Array( 12 ) );
 		this.sunMist = kit.texture( 'the sun the mist sees', 'r32float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * LEVELS ], usage, '3d' );
-		this.mistGlow = kit.buffer( 'the light of the mist', count * LEVELS * 8 );
+		this.mistGlow = kit.buffer( 'the light of the mist', count * TOGETHER * 8 );
 		this.bindings = { volume: this.levels, mist: this.mist, probes: this.probes, leans: this.leans, blend: kit.sampler( 'probes blend', true, 'repeat', 'repeat' ) };
 		this.cells = { ...this.floor.bindings, stops: this.stops, faces: this.faces, glow: this.glow, floorGlow: this.floorGlow, mistGlow: this.mistGlow };
 		const step = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
@@ -244,13 +249,13 @@ export class Volume {
 	private tell(): void {
 
 		const { middle, mapped } = this, numbers = new Float32Array( LEVELS * 16 + 4 ), whole = new Uint32Array( numbers.buffer );
-		this.windows.forEach( ( { low, held, cell }, level ) => {
+		this.windows.forEach( ( { low, held, cell, size, under }, level ) => {
 
 			numbers.set( [ ...low.map( ( v ) => v * cell ), cell ], level * 4 );
-			whole.set( low.map( ( v, a ) => ( v % CELLS[ a ] + CELLS[ a ] ) % CELLS[ a ] ), ( LEVELS + level ) * 4 );
-			const first = middle.map( ( m, a ) => m / cell - UNDER[ a ] );
+			whole.set( low.map( ( v, a ) => ( v % size[ a ] + size[ a ] ) % size[ a ] ), ( LEVELS + level ) * 4 );
+			const first = middle.map( ( m, a ) => m / cell - under[ a ] );
 			numbers.set( held.from.map( ( v, a ) => Math.max( v, first[ a ] + SPARE[ a ] ) - low[ a ] ), ( LEVELS * 2 + level ) * 4 );
-			numbers.set( held.to.map( ( v, a ) => Math.min( v, first[ a ] + CELLS[ a ] - SPARE[ a ] ) - low[ a ] ), ( LEVELS * 3 + level ) * 4 );
+			numbers.set( held.to.map( ( v, a ) => Math.min( v, first[ a ] + size[ a ] - SPARE[ a ] ) - low[ a ] ), ( LEVELS * 3 + level ) * 4 );
 
 		} );
 		numbers.set( [ middle[ 0 ], middle[ 2 ], mapped, 0 ], LEVELS * 16 );
@@ -406,7 +411,7 @@ export class Volume {
 
 		const { count } = maps.options;
 		if ( count % OPEN_EACH > 0 || first + count > OPEN_IN_ALL ) throw new Error( `light: ${ count } directions of the sky after ${ first }` );
-		for ( const level of which ) this.level( 'sky past things', this.steps.skyopen, 'ask', new Uint32Array( [ level, count, map, first ] ), { volume: this.levels, taps: this.taps, highMaps: maps.depth, highs: maps.numbers, skyOpen: this.skyOpen }, PROBES.map( ( c ) => c / 4 ) as unknown as Vec );
+		for ( const level of which ) this.level( 'sky past things', this.steps.skyopen, 'ask', new Uint32Array( [ level, count, map, first ] ), { volume: this.levels, taps: this.taps, highMaps: maps.depth, highs: maps.numbers, skyOpen: this.skyOpen }, cellsOf( level ).map( ( c ) => c / 8 ) as unknown as Vec );
 
 	}
 
@@ -422,8 +427,8 @@ export class Volume {
 	/** Which cells of a level its i-th part has, by their numbers in the world. */
 	part( level: number, i: number ): Box {
 
-		const { low } = this.windows[ level ], [ x, y ] = CELLS.map( ( c, a ) => c / PART[ a ] ), at = [ i % x, Math.floor( i / x ) % y, Math.floor( i / x / y ) ];
-		return { from: low.map( ( l, a ) => l + at[ a ] * PART[ a ] ) as unknown as Vec, to: low.map( ( l, a ) => l + ( at[ a ] + 1 ) * PART[ a ] ) as unknown as Vec };
+		const { low, size } = this.windows[ level ], [ x, y ] = CELLS.map( ( c, a ) => c / PART[ a ] ), at = [ i % x, Math.floor( i / x ) % y, Math.floor( i / x / y ) ];
+		return { from: low.map( ( l, a ) => l + at[ a ] * PART[ a ] ) as unknown as Vec, to: low.map( ( l, a ) => l + Math.min( size[ a ], ( at[ a ] + 1 ) * PART[ a ] ) ) as unknown as Vec };
 
 	}
 

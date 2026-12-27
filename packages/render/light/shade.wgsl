@@ -85,10 +85,10 @@ fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, does: ptr<function,
 			var under = below;
 			if ( k > 0 ) {
 
-				high *= textureSampleLevel( leans, blend, ( q + vec3f( ROOM * vec3u( HIGH_, level, k - 1 ) ) ) / size, 0 ) * over;
-				past *= textureSampleLevel( leans, blend, ( q + vec3f( ROOM * vec3u( SKY, level, k - 1 ) ) ) / size, 0 ).rgb * over;
-				if ( ! tree ) { things *= textureSampleLevel( leans, blend, ( q + vec3f( ROOM * vec3u( LOW, level, k - 1 ) ) ) / size, 0 ) * over; }
-				under *= textureSampleLevel( leans, blend, ( q + vec3f( ROOM * vec3u( BELOW, level, k - 1 ) ) ) / size, 0 ) * over;
+				high *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, HIGH_, k - 1 ) ) ) / size, 0 ) * over;
+				past *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, SKY, k - 1 ) ) ) / size, 0 ).rgb * over;
+				if ( ! tree ) { things *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, LOW, k - 1 ) ) ) / size, 0 ) * over; }
+				under *= textureSampleLevel( leans, blend, ( q + vec3f( roomOf( level, BELOW, k - 1 ) ) ) / size, 0 ) * over;
 
 			}
 			past += high.rgb;
