@@ -15,7 +15,7 @@ const BROWNED = vec3f( 0.17, 0.13, 0.125 );
 /** How wide the light on an edge is, over the width of the piece. */
 const LINE = 0.018;
 /** How bright an edge is against the sun, over what that brings to a card that faces it. */
-const OUTLINE = 0.22;
+const OUTLINE = 0.15;
 /** How bright the air is round the sun and the moon, over what they bring to a card that faces them. */
 const GLARE = 2.0;
 /** The open sky over the shoulder of whoever looks: how bright, and where from the eye's own way, up and to its left. By night it is what makes steel white. */
@@ -180,9 +180,11 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	let askew = vec2f( dot( whet, between_ ), dot( whet, normalize( eyed + mist.toward ) ) );
 	let square = pow( 1 - askew * askew, vec2f( 24.0, 60.0 ) );
 	let keen = edges[ 0 ].rgb * mix( select( 0.2, 0.7, locks ), 1.4, square.x ) + mist.light * ( 4 * square.y );
-	// against the light an edge turns it to the eye, whatever its face mirrors: what stands before the sun has a bright outline, most where the shape turns away
-	let against = smoothstep( 0.42, 0.62, - dot( eyed, mist.toward ) ) * mix( 1.0, 0.25, abs( dot( outward.xyz, eyed ) ) );
-	let outline = ( 1 - smoothstep( 0.0, max( 0.1 * p.wide, 1.6 * pixel ), edge ) ) * min( 0.08 * p.wide / pixel, 1 ) * seam * against;
+	// Against the sun the edges turn its light to the eye, whatever the faces mirror: a shape has a bright outline there. (That of all of it, where it turns away, and not one round each piece; and
+	// the moon is too weak for it.)
+	let turned = pow( 1 - abs( dot( outward.xyz, eyed ) ), 3.0 ) * dot( outward.xyz, outward.xyz );
+	let against = smoothstep( 0.5, 0.75, - dot( eyed, mist.toward ) ) * smoothstep( 0.3, 1.5, mist.light.y ) * turned;
+	let outline = ( 1 - smoothstep( 0.0, max( 0.07 * p.wide, 1.4 * pixel ), edge ) ) * min( 0.06 * p.wide / pixel, 1 ) * against;
 	// (of one that is only a few pixels wide a pixel sees many ways at once: the light on all of them is one band, not a dot on each)
 	let rough = mix( select( 0.18, 0.24, blade || locks ) + 0.08 * temper, 0.1, ground_ ) + 0.04 * ( 1 - shown ) + 0.16 * smoothstep( 0.06, 0.5, pixel / p.wide );
 	let wide = clamp( u32( round( 4000 * p.wide ) ), 1, 255 ) << 8;
