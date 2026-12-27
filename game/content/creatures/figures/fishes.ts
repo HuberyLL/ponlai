@@ -61,20 +61,6 @@ const ROUND_EYE = ( iris: Triple, inner: Triple ): EyeLook => ( { iris, inner, b
 const HIDE = ( skin: Triple, fin: Leather ): Record<string, Leather> => ( { skin: { colour: skin, rough: 0.26, grain: [ 0.12, 0.9 ], wet: 0.5 }, lid: { colour: skin, rough: 0.3, wet: 0.5 }, mouth: { colour: [ 0.34, 0.16, 0.13 ], rough: 0.36, wet: 0.6 }, fin } );
 
 export const FISHES: readonly Fish[] = [
-	// A koi in white with red clouds ( kohaku ).
-	{
-		name: 'koi', thick: 0.11,
-		body: { parts: { trunk: 'carp', head: 'goldfish', neck: { goldfish: 0.5, carp: 0.5 } }, line: 0, girth: FLAT, fins: carps(), eyes: { proud: 0.36, size: 0.86 } },
-		scales: scales( 22, {
-			tones: {
-				milk: { along: [ [ 0.3, 0.27, 0.24 ], [ 0.56, 0.53, 0.49 ], [ 0.74, 0.72, 0.68 ], [ 0.82, 0.8, 0.76 ], [ 0.7, 0.67, 0.63 ] ], vary: 0.06, lustre: 0.8 },
-				scarlet: { along: [ [ 0.2, 0.02, 0.006 ], [ 0.42, 0.05, 0.01 ], [ 0.62, 0.09, 0.014 ], [ 0.7, 0.12, 0.02 ], [ 0.6, 0.1, 0.02 ] ], vary: 0.12, lustre: 0.5 },
-			},
-			paint: [ { tones: { milk: 1 } }, { tones: { scarlet: 1 }, where: { high: [ - 0.1, 1 ], soft: 0.08, ragged: 0.14, grain: 0.05 }, spots: { apart: 230, size: 0.86, uneven: 0.5, soft: 0.02 } } ],
-		} ),
-		flesh: { tones: { milk: [ 0.78, 0.72, 0.66 ], scarlet: [ 0.62, 0.085, 0.014 ], rose: [ 0.7, 0.42, 0.34 ] }, paint: [ { tones: { milk: 1 } }, { tones: { scarlet: 1 }, where: { on: 'head', along: [ 0.7, 2 ], high: [ 0.3, 1 ], soft: 0.06, ragged: 0.06, grain: 0.02 } }, { tones: { rose: 1 }, where: { on: 'head', along: [ 0, 0.3 ], soft: 0.14 }, share: 0.5 } ] },
-		eyes: ROUND_EYE( [ 0.2, 0.15, 0.09 ], [ 0.42, 0.34, 0.2 ] ), hide: HIDE( [ 0.78, 0.72, 0.66 ], { colour: [ 0.74, 0.66, 0.58 ], edge: [ 0.7, 0.66, 0.6 ], ray: 1.1, thin: 0.86, rough: 0.3, wet: 0.4 } ),
-	},
 	// A goldfish with long fins, red gold all over.
 	{
 		name: 'goldfish', thick: 0.05, speed: 90, beats: 1.1,

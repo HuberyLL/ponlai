@@ -3,7 +3,7 @@
 // and a scaled tail longer than its body that ends in a tuft. Its shoulder is 1.3 m high. Its numbers are the
 // units of the goat it is made of ( game/tools/creatures/measures/qilin.mjs ).
 import { MANE, type Creature, type EyeLook, type PlateShape, type Scales } from '../../../packages/render/creatures.ts';
-import { FOX_HIDE } from './Fox.ts';
+import { BARE } from './Coats.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { gallop, hoofed, trot } from './Gaits.ts';
 import { look } from './Acts.ts';
@@ -78,7 +78,7 @@ export const QILIN: Creature = {
 	} },
 	eyes: EYE,
 	flesh: { tones: { dark: [ 0.012, 0.016, 0.013 ], ear: [ 0.09, 0.034, 0.027 ], root: [ 0.03, 0.013, 0.011 ], brow: [ 0.045, 0.03, 0.02 ] }, paint: [ { tones: { dark: 1 } }, { tones: { brow: 1 }, where: { on: 'head', along: [ 0, 0.6 ], soft: 0.2 } }, { tones: { ear: 1 }, where: { on: 'ear', inner: true } }, { tones: { root: 1 }, where: { on: 'ear', inner: true, along: [ 0, 0.3 ], soft: 0.2 }, share: 0.8 } ] },
-	hide: { ...FOX_HIDE, skin: { colour: [ 0.012, 0.016, 0.013 ], rough: 0.55, grain: [ 0.5, 1.1 ] }, nose: { colour: [ 0.06, 0.034, 0.026 ], rough: 0.45, grain: [ 0.8, 1.1 ], wet: 0.2 }, hoof: { colour: [ 0.02, 0.016, 0.013 ], rough: 0.5 } },
+	hide: { ...BARE, skin: { colour: [ 0.012, 0.016, 0.013 ], rough: 0.55, grain: [ 0.5, 1.1 ] }, nose: { colour: [ 0.06, 0.034, 0.026 ], rough: 0.45, grain: [ 0.8, 1.1 ], wet: 0.2 }, hoof: { colour: [ 0.02, 0.016, 0.013 ], rough: 0.5 } },
 	horn: {
 		antler: { tones: [ [ 0.05, 0.038, 0.027 ], [ 0.036, 0.027, 0.02 ], [ 0.03, 0.023, 0.018 ], [ 0.085, 0.066, 0.048 ] ], furrow: 0.3, rough: [ 0.62, 0.38 ] },
 		tusk: { tones: [ [ 0.42, 0.33, 0.2 ], [ 0.62, 0.54, 0.4 ], [ 0.7, 0.64, 0.52 ] ], furrow: 0.75, rough: [ 0.35, 0.22 ] },

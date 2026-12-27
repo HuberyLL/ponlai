@@ -134,16 +134,12 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   WebGPU and is published there under its MIT licence. `public/clouds/baseShape64.bin`.
 - The creatures' bodies (`game/content/creatures/`, `game/tools/creatures/`) are measured on, and
   pulled into shape from, models that are not in the repository, all
-  [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The red fox: the
-  bare body *Canine model*, Lova Dahn,
-  [Sketchfab](https://sketchfab.com/3d-models/5e9bd77e509c4b58aebab6385feae68c), changed to the
-  measures of a fox; the skull *Red Fox (Vulpes vulpes)*, rasmus_allesoee,
-  [Sketchfab](https://sketchfab.com/3d-models/3c1916acb5184d9cbebb182ea0b12a4d); and *Test scan of
-  taxidermy fox*, Jakob.Normand,
-  [Sketchfab](https://sketchfab.com/3d-models/b961f8be18fd4765be1fccfe47ee2512). The other
-  creatures: the bare bodies *Goat Model*, *Cat Model*, *Raven Model* and *Equine Model*, Lova Dahn,
-  Sketchfab, each changed to the build of its creature. The beasts that are told on cards
-  (`game/content/creatures/cards/`) stand on the skins of those and of: *Lioness*, Pedro B.
+  [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The bare bodies *Canine model*
+  ([Sketchfab](https://sketchfab.com/3d-models/5e9bd77e509c4b58aebab6385feae68c)), *Goat Model*,
+  *Cat Model*, *Raven Model* and *Equine Model*, Lova Dahn, Sketchfab, of which the qilin, the
+  dragon and the jingwei are changed from the goat, the cat and the raven. The other beasts on four
+  legs that the tools read (`game/tools/creatures/bases/`), of which those on cards
+  (`game/content/creatures/cards/`) keep the skins: *Lioness*, Pedro B.
   Goulart, [Sketchfab](https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677); *Bull*,
   ETH Library, Collections,
   [Sketchfab](https://sketchfab.com/3d-models/1a5e6e0b43414222b2721ed5e54d62bd); *Bear*, Pat

@@ -3,7 +3,6 @@
 // are the cards': the top of the shoulder blade stands 452 above the ground.
 import { MANE, PLUSH, SLEEK, type Fur, type Layer, type Leather, type EyeLook, type More, type Place, type Row, type HornLook, type HairTuft, type Triple } from '../../../packages/render/creatures.ts';
 import type { Frame } from './Card.ts';
-import { FOX_HIDE } from './Fox.ts';
 
 const each = ( places: Place[], more: More ): Partial<Record<Place, More>> => Object.fromEntries( places.map( ( p ) => [ p, more ] ) );
 
@@ -162,14 +161,25 @@ export const EYES: Record<'wolf' | 'fox' | 'tiger' | 'leopard' | 'ice' | 'deer' 
 	jade: { iris: [ 0.05, 0.12, 0.09 ], inner: [ 0.2, 0.36, 0.24 ], broad: 0.82, pupil: [ 0.26, 0.42 ], white: [ 0.03, 0.026, 0.022 ], threads: 1 },
 };
 
+/** Bare skin as a dog's kin has it. */
+export const BARE: Record<string, Leather> = {
+	skin: { colour: [ 0.13, 0.09, 0.07 ], rough: 0.9 },
+	nose: { colour: [ 0.009, 0.008, 0.0085 ], rough: 0.42, grain: [ 1, 0.55 ], wet: 0.12 },
+	nostril: { colour: [ 0.002, 0.002, 0.002 ], rough: 1 },
+	lip: { colour: [ 0.012, 0.01, 0.01 ], rough: 0.5 },
+	lid: { colour: [ 0.022, 0.015, 0.012 ], rough: 0.55 },
+	mouth: { colour: [ 0.2, 0.08, 0.07 ], rough: 0.5, wet: 0.5 },
+	pad: { colour: [ 0.02, 0.017, 0.016 ], rough: 0.7, grain: [ 0.7, 0.6 ] },
+};
+
 const MOUTH: Record<string, Leather> = { gum: { colour: [ 0.1, 0.032, 0.036 ], rough: 0.36, wet: 0.7 }, tongue: { colour: [ 0.36, 0.12, 0.11 ], rough: 0.4, wet: 0.7, grain: [ 0.7, 0.9 ] }, whisker: { colour: [ 0.7, 0.66, 0.6 ], rough: 0.4 }, claw: { colour: [ 0.06, 0.046, 0.036 ], rough: 0.42 } };
 
 /** A dark nose on dark lips, as dogs have; a cat's of brown leather; what goes on hooves; and all of it pale, for a white beast. */
 export const HIDES = {
-	hound: { ...FOX_HIDE, ...MOUTH },
-	cat: { ...FOX_HIDE, ...MOUTH, skin: { colour: [ 0.16, 0.09, 0.06 ], rough: 0.8 }, nose: { colour: [ 0.15, 0.078, 0.066 ], rough: 0.5, grain: [ 0.8, 1 ], wet: 0.3 }, lid: { colour: [ 0.012, 0.009, 0.008 ], rough: 0.4 }, lip: { colour: [ 0.012, 0.009, 0.01 ], rough: 0.36, wet: 0.6 } },
-	hoofed: { ...FOX_HIDE, ...MOUTH, skin: { colour: [ 0.11, 0.075, 0.058 ], rough: 0.7 }, nose: { colour: [ 0.016, 0.0135, 0.013 ], rough: 0.46, grain: [ 0.7, 1.1 ], wet: 0.35 }, lid: { colour: [ 0.016, 0.012, 0.011 ], rough: 0.4 }, hoof: { colour: [ 0.15, 0.122, 0.096 ], edge: [ 0.052, 0.043, 0.035 ], turns: [ 0.02, 0.28 ], rough: 0.42, grain: [ 0.2, 2 ] } },
-	white: { ...FOX_HIDE, ...MOUTH, skin: { colour: [ 0.34, 0.25, 0.22 ], rough: 0.8 }, nose: { colour: [ 0.03, 0.022, 0.022 ], rough: 0.44, grain: [ 0.8, 0.8 ], wet: 0.25 }, lid: { colour: [ 0.012, 0.009, 0.009 ], rough: 0.45 }, lip: { colour: [ 0.03, 0.018, 0.018 ], rough: 0.4, wet: 0.5 }, hoof: { colour: [ 0.05, 0.042, 0.036 ], rough: 0.4, grain: [ 0.2, 2 ] } },
+	hound: { ...BARE, ...MOUTH },
+	cat: { ...BARE, ...MOUTH, skin: { colour: [ 0.16, 0.09, 0.06 ], rough: 0.8 }, nose: { colour: [ 0.15, 0.078, 0.066 ], rough: 0.5, grain: [ 0.8, 1 ], wet: 0.3 }, lid: { colour: [ 0.012, 0.009, 0.008 ], rough: 0.4 }, lip: { colour: [ 0.012, 0.009, 0.01 ], rough: 0.36, wet: 0.6 } },
+	hoofed: { ...BARE, ...MOUTH, skin: { colour: [ 0.11, 0.075, 0.058 ], rough: 0.7 }, nose: { colour: [ 0.016, 0.0135, 0.013 ], rough: 0.46, grain: [ 0.7, 1.1 ], wet: 0.35 }, lid: { colour: [ 0.016, 0.012, 0.011 ], rough: 0.4 }, hoof: { colour: [ 0.15, 0.122, 0.096 ], edge: [ 0.052, 0.043, 0.035 ], turns: [ 0.02, 0.28 ], rough: 0.42, grain: [ 0.2, 2 ] } },
+	white: { ...BARE, ...MOUTH, skin: { colour: [ 0.34, 0.25, 0.22 ], rough: 0.8 }, nose: { colour: [ 0.03, 0.022, 0.022 ], rough: 0.44, grain: [ 0.8, 0.8 ], wet: 0.25 }, lid: { colour: [ 0.012, 0.009, 0.009 ], rough: 0.45 }, lip: { colour: [ 0.03, 0.018, 0.018 ], rough: 0.4, wet: 0.5 }, hoof: { colour: [ 0.05, 0.042, 0.036 ], rough: 0.4, grain: [ 0.2, 2 ] } },
 } satisfies Record<string, Record<string, Leather>>;
 
 export const STUFFS: Record<'claw' | 'tooth' | 'tusk' | 'antler' | 'horn' | 'ivory' | 'jade', HornLook> = {
