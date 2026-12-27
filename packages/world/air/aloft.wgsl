@@ -59,7 +59,6 @@ fn airTo( d: vec3f, far: f32 ) -> Air {
 
 }
 
-const NEAR_SEA = 5000.0;		// m: farther off the sky tells itself what stands before the water ( water.wgsl )
 
 // The moon is shown dimmer than it lights the world. What stands before it has to be dimmed as well, or it would outshine it; behind a closed
 // sky there is nothing to hold back.

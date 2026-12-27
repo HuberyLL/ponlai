@@ -74,6 +74,11 @@ fn unpacked( v: vec4u, frame: u32 ) -> Shot {
 
 }
 
+// What stands in the place of a look at a tile that nobody sees ( pick.wgsl ): for fuse.wgsl none of this frame.
+const NO_LOOK = 2u;
+fn no_look( frame: u32 ) -> vec4u { return vec4u( 0u, 0u, ( ( frame + 128u ) & 0xffu ) << 24u, 0xffffffffu ); }
+fn is_no_look( v: vec4u, frame: u32 ) -> bool { return v.w == 0xffffffffu && ( v.z >> 24u ) == ( ( frame + 128u ) & 0xffu ); }
+
 const SKY = 20000.0;		// m: as far off as this counts what has no cloud
 
 // Where in the frame before stood what is at a place now, 0 to 1 across and down; less than 0 if it was behind. kind: the air it rides on.

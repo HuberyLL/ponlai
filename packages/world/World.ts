@@ -292,6 +292,7 @@ export class OpenWorld {
 			water.draw( encoder, uniform, t.faces, t.moves, t.front, this.told.water, this.told.dry >= DRY );
 
 		} );
+		sky.looks( t.front, view.near );
 		kit.computing( 'sunken', ( pass ) => kit.compute( 'sunken', [ frame, kinds, ...SHALLOWS, sunken ] ).run( pass, { ...water.lies, frame: uniform, smoothly, depths: t.depth, fronts: t.front, faces: t.faces, sunken: t.wetted }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 		const round = this.around?.shade( still, shift, { ...t, sunken: t.wetted }, wide / width, n ) ?? 0;
 		kit.device.queue.writeBuffer( this.nearer, 0, Float32Array.of( round, 0, 0, 0 ) );

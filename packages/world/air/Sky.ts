@@ -13,8 +13,10 @@ import aloft from './aloft.wgsl?raw';
 export interface Weather { hour: number; weather: SkyName; hours: number }
 type SkyView = ReturnType<typeof viewOf>;
 
+/** m: farther off the sky's picture tells itself what stands before the water ( water.wgsl ) */
+const NEAR_SEA = 5000;
 /** what every shader that asks the sky begins with, and the constants it is given */
-export const ALOFT = shadersOf( { ...SHADERS, 'aloft.wgsl': aloft } )( 'aloft.wgsl' ), RIMS = { RIM };
+export const ALOFT = `const NEAR_SEA = ${ NEAR_SEA }.0;\n` + shadersOf( { ...SHADERS, 'aloft.wgsl': aloft } )( 'aloft.wgsl' ), RIMS = { RIM };
 /** the clouds' own seconds in one of ours, and the wind that carries them, m/s */
 const PACE = 10, WIND = [ 5, - 2 ] as const;
 /** the level pictures of the sky alone that the exposure goes by, one after the other all round: the same however much sky the camera sees and whichever way it looks, or all that is seen would get brighter and darker as one turns */
@@ -171,7 +173,7 @@ export class Sky {
 
 	}
 
-	/** Goes on by so many seconds to the next picture. `still`: as the camera stands without the picture's own shift. */
+	/** Goes on by so many seconds to the next picture. `still`: as the camera stands without the picture's own shift. Before the clouds are asked for as the camera sees them comes `looks`. */
 	go( seconds: number, still: View, sea: number ): void {
 
 		const live = this.live!, next = this.s + seconds;
@@ -179,9 +181,18 @@ export class Sky {
 		this.look( still, sea );
 		// ( where the next clouds have not come yet it waits for them )
 		if ( live.ready( next ) ) this.s = next;
-		live.frame( { s: this.s, seconds, view: this.view!, pace: this.hasty > 0 ? HASTE : undefined } );
+		live.frame( { s: this.s, seconds, view: this.view!, pace: this.hasty > 0 ? HASTE : undefined, waits: true } );
 		this.hasty --;
 		this.tell();
+
+	}
+
+	/** The clouds as the camera sees them, past what stands before them: `depth`, as large as the picture, 1 at `near` metres. */
+	looks( depth: GpuTexture, near: number ): void {
+
+		// ( the ring round the moon asks the clouds a degree round a place: heaven.wgsl )
+		const { rings } = this.live!.now.day, reach = rings[ 0 ] > 0 ? 1 + Math.ceil( Math.tan( Math.PI / 180 ) / ( 2 * Math.hypot( ...this.view!.up ) ) * depth.height / 8 ) : 1;
+		this.live!.looks( { depth, near, reach, far: NEAR_SEA } );
 
 	}
 

@@ -26,6 +26,7 @@
 @group( 0 ) @binding( 86 ) var shift_far: texture_2d<f32>;
 
 override STRUCK: bool = false;	// whether there is one
+override COVERED: bool = false;	// whether anything stands before the sky ( pick.wgsl )
 override NEAR: f32 = 1.6;		// how fast a look's say falls with the square of how many texels away it is
 const WIDE = 0.1;				// and that of its little say, where nothing better is known
 const LITTLE = 0.002;
@@ -103,7 +104,7 @@ fn compare( @builtin( global_invocation_id ) g: vec3u ) {
 
 	if ( any( g.xy >= E.tiles ) ) { return; }
 	let i = g.y * E.tiles.x + g.x;
-	let looks = select( 1u, FEW, crowded[ i ] > 0u );
+	let looks = select( 1u, FEW, crowded[ i ] == 1u );
 	var all_ = News( vec4f( 0.0 ), vec3f( 0.0 ), 0.0, vec3f( 0.0 ), 0.0, vec2f( 0.0 ), vec2f( 0.0 ) );
 	for ( var n = 0u; n < looks; n ++ ) {
 
@@ -181,6 +182,17 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 	if ( any( g.xy >= E.size ) ) { return; }
 	let p = vec2f( g.xy ) + 0.5;
 	let tile = vec2i( g.xy / SIDE );
+	if ( COVERED && crowded[ u32( tile.y ) * E.tiles.x + u32( tile.x ) ] == NO_LOOK ) {
+
+		// ( nothing is known here any more; its light stays only so that what lies beside it is not mixed with black )
+		let same = min( vec2u( p * vec2f( E.size0 ) / vec2f( E.size ) ), E.size0 - 1u );
+		textureStore( light_out, g.xy, textureLoad( light0, same, 0 ) * vec4f( vec3f( E.gain ), 1.0 ) );
+		textureStore( kept_out, g.xy, textureLoad( kept0, same, 0 ) );
+		textureStore( far_out, g.xy, vec4f( 0.0 ) );
+		if ( STRUCK ) { textureStore( flash_out, g.xy, vec4f( 0.0 ) ); }
+		return;
+
+	}
 	let side = select( vec2i( - 1 ), vec2i( 1 ), ( g.xy % SIDE ) >= vec2u( SIDE / 2u ) );
 	let round_ = E.ahead.w > 0.0;
 	var light = vec4f( 0.0 );
@@ -205,7 +217,7 @@ fn fuse( @builtin( global_invocation_id ) g: vec3u ) {
 
 		}
 		if ( any( q < vec2i( 0 ) ) || any( q >= vec2i( E.tiles ) ) ) { continue; }
-		let looks = select( 1u, FEW, crowded[ u32( q.y ) * E.tiles.x + u32( q.x ) ] > 0u );
+		let looks = select( 1u, FEW, crowded[ u32( q.y ) * E.tiles.x + u32( q.x ) ] == 1u );
 		for ( var n = 0u; n < looks; n ++ ) {
 
 			let shot = shot_at( vec2u( q ), n );

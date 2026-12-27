@@ -13,6 +13,7 @@ import brisk from './brisk.wgsl?raw';
 import cells from './cells.wgsl?raw';
 import clear from './clear.wgsl?raw';
 import common from './common.wgsl?raw';
+import covers from './covers.wgsl?raw';
 import crest from './crest.wgsl?raw';
 import develop from './develop.wgsl?raw';
 import fill from './fill.wgsl?raw';
@@ -47,7 +48,7 @@ import veil from './veil.wgsl?raw';
 import wants from './wants.wgsl?raw';
 
 export const FILES: Readonly<Record<string, string>> = {
-	'about.wgsl': about, 'apart.wgsl': apart, 'asks.wgsl': asks, 'bake.wgsl': bake, 'before.wgsl': before, 'between.wgsl': between, 'bricks.wgsl': bricks, 'brisk.wgsl': brisk, 'cells.wgsl': cells, 'clear.wgsl': clear, 'common.wgsl': common, 'crest.wgsl': crest, 'develop.wgsl': develop, 'fill.wgsl': fill, 'fuse.wgsl': fuse, 'glance.wgsl': glance, 'glow.wgsl': glow, 'grains.wgsl': grains, 'keep.wgsl': keep, 'lamp.wgsl': lamp, 'lay.wgsl': lay, 'look.wgsl': look, 'nets.wgsl': nets, 'noise.wgsl': noise, 'open.wgsl': open, 'pick.wgsl': pick, 'pour.wgsl': pour, 'rain.wgsl': rain, 'ride.wgsl': ride, 'roam.wgsl': roam, 'sea.wgsl': sea, 'shade.wgsl': shade, 'shape.wgsl': shape, 'shower.wgsl': shower, 'sight.wgsl': sight, 'sky.wgsl': sky, 'steady.wgsl': steady, 'steps.wgsl': steps, 'stock.wgsl': stock, 'strides.wgsl': strides, 'trail.wgsl': trail, 'veil.wgsl': veil, 'wants.wgsl': wants,
+	'about.wgsl': about, 'apart.wgsl': apart, 'asks.wgsl': asks, 'bake.wgsl': bake, 'before.wgsl': before, 'between.wgsl': between, 'bricks.wgsl': bricks, 'brisk.wgsl': brisk, 'cells.wgsl': cells, 'clear.wgsl': clear, 'common.wgsl': common, 'covers.wgsl': covers, 'crest.wgsl': crest, 'develop.wgsl': develop, 'fill.wgsl': fill, 'fuse.wgsl': fuse, 'glance.wgsl': glance, 'glow.wgsl': glow, 'grains.wgsl': grains, 'keep.wgsl': keep, 'lamp.wgsl': lamp, 'lay.wgsl': lay, 'look.wgsl': look, 'nets.wgsl': nets, 'noise.wgsl': noise, 'open.wgsl': open, 'pick.wgsl': pick, 'pour.wgsl': pour, 'rain.wgsl': rain, 'ride.wgsl': ride, 'roam.wgsl': roam, 'sea.wgsl': sea, 'shade.wgsl': shade, 'shape.wgsl': shape, 'shower.wgsl': shower, 'sight.wgsl': sight, 'sky.wgsl': sky, 'steady.wgsl': steady, 'steps.wgsl': steps, 'stock.wgsl': stock, 'strides.wgsl': strides, 'trail.wgsl': trail, 'veil.wgsl': veil, 'wants.wgsl': wants,
 };
 
 /** Tells a shader by its file's name, with all that it builds on. */

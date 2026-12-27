@@ -11,7 +11,7 @@ import type { CloudLight, Flash, Sheet, Shower } from './Clouds.ts';
 import { ACROSS, BLOCK, HIGH, NETS, netsRound, type Round, type View } from './Lists.ts';
 import { RIM, ROUND, Rounds, type Todo } from './Rounds.ts';
 import { shader } from './shaders.ts';
-import type { Between, Sight } from './Sight.ts';
+import type { Before, Between, Sight } from './Sight.ts';
 import { CLOUD, heightsOf, sheetPage, type Slice } from './Slices.ts';
 import { Stock, type StockOptions } from './Stock.ts';
 import { eddiesOf, turnsOf, type Turns } from './Tables.ts';
@@ -110,6 +110,8 @@ export class LiveClouds {
 	private slice: Staged | null = null;
 	private readonly staged = new Map<Slice, Staged>();
 	private frame_ = 0;
+	/** what is still to be done of this frame */
+	private waits: ( ( before?: Before ) => void ) | null = null;
 	/** whether every block was looked at once: before that a brick of the stock would be worked out without the clouds that are not known yet */
 	private whole = false;
 	/** in which frame that was */
@@ -184,9 +186,11 @@ export class LiveClouds {
 
 	}
 
-	/** One frame. Every picture is looked at from its own view. The first frames look at nothing yet. */
-	frame( now: Now, views: readonly { sight: Sight; view: View | Round }[], pace: Pace = PACE ): void {
+	/** One frame. Every picture is looked at from its own view. The first frames look at nothing yet. `waits`: the first of the pictures and what comes after the looks wait for `looks`. */
+	frame( now: Now, views: readonly { sight: Sight; view: View | Round }[], pace: Pace = PACE, waits = false ): void {
 
+		// ( one that nobody ended )
+		this.looks();
 		const { kit, book, clear, slice, buffers: b, numbers: n, smooth, around, stock } = this, n_ = ++ this.frame_;
 		if ( ! slice ) throw new Error( 'clouds: no slice of time yet' );
 		const { lit, winds } = now, own = ( ( n_ * 0x9e3779b1 ) >>> 8 ), showers = now.showers.slice( 0, MANY_SHOWERS );
@@ -198,6 +202,14 @@ export class LiveClouds {
 		const deeper = [ b.deeper0, b.deeper1 ], [ asks, answers ] = [ deeper[ n_ & 1 ], deeper[ n_ & 1 ^ 1 ] ], rain = { F: n.F, rain: this.rain };
 		const step = ( file: string, entry: string, constants: Record<string, number> = {} ) => kit.compute( `clouds, ${ entry }`, shader( file ), entry, constants ), RIMS = { RIM };
 
+		const seen = { ...lamp, ...book_, ...stock.bindings, ...rain, grams: this.grams, shade: this.shade, glow: this.glow, roams: b.roams, asked: b.asked, struck: struck?.glow ?? this.nothing };
+		type Part = ( name: string, run: ( pass: ComputePass ) => void ) => void;
+		const parts = ( encoder: Encoder ): Part => ( name, run ) => passed( encoder, { label: `clouds, ${ name }` }, run ), late = ( { sight }: { sight: Sight } ): boolean => waits && sight === views[ 0 ].sight, look = ( part: Part, { sight }: { sight: Sight }, k: number, before?: Before ): void => {
+
+			part( `look ${ k }`, ( pass ) => sight.look( pass, seen, { ...RIMS, ...burning }, before ) );
+			part( `fuse ${ k }`, ( pass ) => sight.fuse( pass, smooth ) );
+
+		};
 		kit.submit( 'clouds, live', ( encoder ) => {
 
 			encoder.clearBuffer( b.asked, 0, 16 );
@@ -213,8 +225,7 @@ export class LiveClouds {
 			}
 			encoder.clearBuffer( stock.free, 0, 8 );
 			for ( const { sight } of sights ) encoder.clearBuffer( sight.wiped, 0, 8 );
-			const part = ( name: string, run: ( pass: ComputePass ) => void ) => passed( encoder, { label: `clouds, ${ name }` }, run );
-
+			const part = parts( encoder );
 			part( 'cells', ( pass ) => {
 
 				step( 'ride.wgsl', 'ride' ).run( pass, { R: n.ride, begins: slice.begins, ends_: slice.ends, clouds_out: b.clouds, later_out: b.clouds1 }, Math.ceil( slice.of.clouds / 64 ) );
@@ -231,10 +242,14 @@ export class LiveClouds {
 
 			} );
 			part( 'shade', ( pass ) => step( 'shade.wgsl', 'hide', RIMS ).run( pass, { ...lamp, grams: this.grams, peak: b.peak, todo: b.todo, frame: n.C, shade_out: this.shade }, todo.all - todo.shade ) );
-			const seen = { ...lamp, ...book_, ...stock.bindings, ...rain, grams: this.grams, shade: this.shade, glow: this.glow, roams: b.roams, asked: b.asked, struck: struck?.glow ?? this.nothing };
 			sights.forEach( ( { sight }, k ) => part( `air ${ k }`, ( pass ) => sight.veil( pass, seen, { ...RIMS, ...burning } ) ) );
-			sights.forEach( ( { sight }, k ) => part( `look ${ k }`, ( pass ) => sight.look( pass, seen, { ...RIMS, ...burning } ) ) );
-			sights.forEach( ( { sight }, k ) => part( `fuse ${ k }`, ( pass ) => sight.fuse( pass, smooth ) ) );
+			sights.forEach( ( one, k ) => { if ( ! late( one ) ) look( part, one, k ); } );
+
+		} );
+		this.waits = ( before ) => kit.submit( 'clouds, live', ( encoder ) => {
+
+			const part = parts( encoder );
+			sights.forEach( ( one, k ) => { if ( late( one ) ) look( part, one, k, before ); } );
 			// the light inside the clouds: who gets a path, where that begins, how it goes on, and what those find that end
 			const follow = ( name: string, turns: readonly { R: GpuBuffer; grains: GpuBuffer; ALL: number }[], known: Bindings, ways: number, constants: Record<string, number>, first?: ( pass: ComputePass ) => void ) => {
 
@@ -253,6 +268,17 @@ export class LiveClouds {
 			part( 'bricks', ( pass ) => stock.fill( pass, step( 'bake.wgsl', 'bake', RIMS ), step( 'keep.wgsl', 'sweep' ), step( 'keep.wgsl', 'pace' ), { ...shapes, N: n.N, grams: this.grams, B: n.B }, b.asked, pace.bricks ) );
 
 		} );
+		if ( ! waits ) this.looks();
+
+	}
+
+	/** The rest of a frame that waited: the camera's own picture, when it is known what stands before the sky, and the light and the bricks that the looks asked for. */
+	looks( before?: Omit<Before, 'foot'> ): void {
+
+		// ( rain hangs down to the ground )
+		const { foot = 0, rain = 1 } = this.slice?.of ?? {};
+		this.waits?.( before && { ...before, foot: rain > 0 ? 0 : foot - TALL } );
+		this.waits = null;
 
 	}
 
