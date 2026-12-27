@@ -32,7 +32,7 @@ struct Shore {
 	calms: f32,			// how fast waves too short for one layer die, as a share of the depth squared, 1/s
 	steepest: f32,		// a surface that drops more than so much for each metre drives the water no harder: over a sill it falls, it is not pushed ( what climbs is held back by all of it )
 	squeezed: f32,		// 0 … 1: how much a flow that is squeezed keeps its energy instead of its momentum
-	slack: f32,
+	open: vec2f,		// where the still water is deeper than the first of these the outer sea is let in too, all of it from the second on; the same twice: nowhere
 };
 
 const DRY = 0.0005;
@@ -359,14 +359,15 @@ fn black( @builtin( global_invocation_id ) id: vec3u ) {
 
 }
 
-// How much of the outer sea is let in here: all of it at an open edge, none past the rim's breadth.
+// How much of the outer sea is let in here: all of it at an open edge, none past the rim's breadth; and all of it out where it is deep.
 fn let_in( q: vec2i ) -> f32 {
 
 	let p = vec2f( q ) + 0.5;
 	let n = vec2f( P.cells );
 	let d = vec4f( p.x, n.x - p.x, p.y, n.y - p.y ) + ( 1.0 - P.sides ) * 1e6;
-	let t = clamp( 1.0 - min( min( d.x, d.y ), min( d.z, d.w ) ) / P.rim, 0.0, 1.0 );
-	return ( exp( pow( t, 3.5 ) ) - 1.0 ) / 1.71828;
+	let edge = clamp( 1.0 - min( min( d.x, d.y ), min( d.z, d.w ) ) / P.rim, 0.0, 1.0 );
+	let deep = select( 0.0, clamp( ( - bed[ index( q ) ].x - P.open.x ) / max( P.open.y - P.open.x, 1e-3 ), 0.0, 1.0 ), P.open.y > P.open.x );
+	return ( exp( pow( max( edge, deep ), 3.5 ) ) - 1.0 ) / 1.71828;
 
 }
 

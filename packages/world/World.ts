@@ -135,7 +135,7 @@ export class OpenWorld {
 		kit.device.queue.writeTexture( { texture: lottery }, Uint8Array.from( { length: LOTS * LOTS }, ( _, k ) => { let h = Math.imul( k + 1, 0x9e3779b1 ); h = Math.imul( h ^ h >>> 15, 0x85ebca77 ); h = Math.imul( h ^ h >>> 13, 0xc2b2ae3d ); return ( h ^ h >>> 16 ) & 255; } ), { bytesPerRow: LOTS }, [ LOTS, LOTS, 1 ] );
 		this.bare = { maps: this.maps, smoothly: this.smoothly, lottery, rolling: kit.sampler( 'rolling', true, 'repeat', 'repeat' ) };
 		this.lawn = new Lawn( kit, green, this.bare );
-		this.water = new Water( kit, swell, from.tides, this.heights, this.lawn.highs, from.rivers, cooked.sea ?? - 1e4 );
+		this.water = new Water( kit, swell, things, { tides: from.tides, heights: this.heights, height: from.height, highs: this.lawn.highs, rivers: from.rivers, level: cooked.sea ?? - 1e4, size: cooked.size } );
 		this.around = surfaced && new Around( kit, things, this.tiles, this.frame, surfaced, from.height, this.heights, cooked.size );
 		this.nearer = kit.uniform( 'nearer', new Float32Array( 4 ) );
 		this.told = new Told( kit, things.lists );
@@ -177,10 +177,10 @@ export class OpenWorld {
 
 	}
 
-	/** Whether the light round the eye is all there. */
-	get lit(): boolean { return this.around?.ready ?? true; }
+	/** Whether the light round the eye is all there, and the water there moves as it does. */
+	get lit(): boolean { return ( this.around?.ready ?? true ) && this.water.shallows.ready; }
 
-	/** All that was gathered from the last pictures is forgotten; `light`: and the light round the eye, as when the eye leaps. */
+	/** All that was gathered from the last pictures is forgotten; `light`: and the light and the water round the eye, as when the eye leaps. */
 	jump( light = true ): void {
 
 		this.last = null;
@@ -189,7 +189,9 @@ export class OpenWorld {
 		this.tiles.jump();
 		this.things.jump();
 		this.sky.jump();
-		if ( light ) this.around?.jump();
+		if ( ! light ) return;
+		this.around?.jump();
+		this.water.shallows.jump();
 
 	}
 
@@ -251,7 +253,12 @@ export class OpenWorld {
 		} );
 		things.blow( BLOWS, 1, look.time, look.eye, view.focal );
 		// ( where none has been seen for a while its waves need not move; that they do again comes a few pictures late )
-		if ( ! last || this.told.dry < DRY ) water.move( look.time, last ? Math.max( 0, look.time - last.time ) : 0 ); else water.rest();
+		if ( ! last || this.told.dry < DRY || ! water.shallows.ready ) {
+
+			water.move( look.time, last ? Math.max( 0, look.time - last.time ) : 0 );
+			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.missing );
+
+		} else water.rest();
 		kit.submit( 'eye', ( encoder ) => {
 
 			far.find( encoder, 'eye', still.clip, still, false );
