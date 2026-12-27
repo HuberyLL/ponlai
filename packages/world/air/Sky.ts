@@ -146,6 +146,13 @@ export class Sky {
 
 	}
 
+	/** The next sky that is asked for begins at its first second, were it the same one. */
+	again(): void {
+
+		this.told = null;
+
+	}
+
 	/** The eye has leapt: what the clouds knew round the old place is worth little. */
 	jump(): void {
 

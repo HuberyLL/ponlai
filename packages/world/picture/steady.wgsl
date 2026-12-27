@@ -1,4 +1,4 @@
-// needs: frame.wgsl
+// needs: frame.wgsl, soft.wgsl
 // Many pictures, each shifted by a part of a pixel, gathered into a steady one ( Karis 2014 ): what was seen of a place before
 // is found where that place was then, and kept as far as it still fits what lies round it now. What is gathered may have more
 // pixels than each picture: as each looks at other places between them, they are filled one after the other.
@@ -20,9 +20,6 @@
 @group( 0 ) @binding( 7 ) var knew: texture_2d<f32>;                     // of each place: how far its pictures have been from what was gathered; one over how far off the nearest there was; and how far that had gone over the picture since the one before, pixels
 @group( 0 ) @binding( 8 ) var knows: texture_storage_2d<rgba16float, write>;
 
-// ( weighed by one over its brightness, a bright speck does not outweigh all round it )
-fn soft( c: vec3f ) -> vec3f { return c / ( 1 + max( c.r, max( c.g, c.b ) ) * frame.sunlight.w ); }
-fn hard( c: vec3f ) -> vec3f { return c / max( 1e-4, 1 - max( c.r, max( c.g, c.b ) ) * frame.sunlight.w ); }
 fn toY( c: vec3f ) -> vec3f { return vec3f( dot( c, vec3f( 0.25, 0.5, 0.25 ) ), c.r * 0.5 - c.b * 0.5, dot( c, vec3f( -0.25, 0.5, -0.25 ) ) ); }
 fn fromY( c: vec3f ) -> vec3f { return vec3f( c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z ); }
 

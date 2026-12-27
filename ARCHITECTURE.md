@@ -70,7 +70,10 @@ from `game/`.
   and how the swell reaches its coast. The page `world.html` (`demos/open/`) walks and flies through
   it. It has a frame of its own on WebGPU, without three.js, and takes the detail system and the
   sky that runs (`packages/render/heavens/`) from the render pipeline: the land's light, its haze,
-  the clouds' shade and the exposure all come from that sky (`air/Sky.ts`). Its sea moves by the
+  the clouds' shade and the exposure all come from that sky (`air/Sky.ts`). Whatever it draws hands
+  over the same of each pixel: its colour, which way it faces, how far off it is and how far it has
+  moved. The light is laid on that, and the last pictures are gathered into one as large as it is
+  shown, by its own way or by the FSR 3 upscaler (`picture/Gathers.ts`). Its sea moves by the
   waves of the new water (`packages/render/sea/`, `water/Swell.ts`); how it is lit, and the swell
   that breaks at the coast, are its own. It draws nothing
   further than a pixel from the finest, however long a picture takes: only where a list of what is

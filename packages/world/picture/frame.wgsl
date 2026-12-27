@@ -15,7 +15,7 @@ struct Frame {
 	wind: vec4f,            // the way it blows over the ground, how hard; the fourth: how thick the mist is that lies low
 	squares: array<mat4x4f, SQUARES>,           // from the world into each of the sun's squares
 	reach: array<vec4f, SQUARES>,               // how wide a square is, metres, how deep, and one over its texels
-	was: vec4f,             // the second it was in the last picture
+	was: vec4f,             // the second it was in the last picture; whether the plain mean of all pictures goes on ( truth.wgsl )
 	shown: vec4f,           // the finished picture's width and height, and one over them: it may be larger than what is drawn ( `size` ), and is gathered from many of those
 	grounds: array<vec4f, 2>,                   // how far from the eye the ground of each level goes ( land/Tiles.ts )
 }

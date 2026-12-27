@@ -5,3 +5,4 @@ export { Sky } from './air/Sky.ts';
 export { surfacesOf, type Baked } from './land/Surfaces.ts';
 export { Things, type Built } from './things/Things.ts';
 export { Swell } from './water/Swell.ts';
+export type { Way } from './picture/Gathers.ts';
