@@ -303,7 +303,8 @@ export class LiveClouds {
 
 		// the rain, a part of its map in every frame
 		this.dry = showers.length > 0 ? 0 : this.dry + 1;
-		if ( showers.length > 0 ) put( b.showers, Float32Array.from( showers.flatMap( ( q ) => [ ...q.at, ...q.lean, q.base, q.wide, q.thick, q.seed, q.uneven, 0 ] ) ) );
+		// ( one without rain ends the list: whoever reads all of it need go no further )
+		if ( this.dry < 2 ) put( b.showers, Float32Array.from( [ ...showers.flatMap( ( q ) => [ ...q.at, ...q.lean, q.base, q.wide, q.thick, q.seed, q.uneven, 0 ] ), ...showers.length < MANY_SHOWERS ? Array<number>( SHOWER ).fill( 0 ) : [] ] ) );
 		const base = showers.length > 0 ? Math.max( ...showers.map( ( q ) => q.base ) ) : 0, turn = frame % ( ( NETS - 1 ) * RAIN / ROWS );
 		put( n.F, new Uint8Array( words( [ ...showers[ 0 ]?.lean ?? [ 0, 0 ], base ], [ showers.length, 1 + Math.floor( turn / ( RAIN / ROWS ) ), turn % ( RAIN / ROWS ) * ROWS, 0, 0 ] ) ) );
 

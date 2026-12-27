@@ -3,7 +3,7 @@
 //!use lamp.wgsl
 //!use shower.wgsl
 
-@group( 0 ) @binding( 9 ) var<storage, read> showers: array<Shower>;
+@group( 0 ) @binding( 9 ) var<storage, read> showers: array<Shower>;		// up to the first that has no rain in it
 @group( 0 ) @binding( 42 ) var<storage, read> turned_back: array<vec4f>;	// how much of the light falling rain sends a way, beside what it would if it sent it evenly all round, for every eighth of a degree from the point opposite the sun ( RainbowTable.data.ts )
 
 fn bow( o: vec3f, d: vec3f, far: f32 ) -> vec3f {
@@ -18,7 +18,7 @@ fn bow( o: vec3f, d: vec3f, far: f32 ) -> vec3f {
 	for ( var k = 0u; k < arrayLength( &showers ); k ++ ) {
 
 		let s = showers[ k ];
-		if ( s.thick <= 0.0 ) { continue; }
+		if ( s.thick <= 0.0 ) { break; }
 
 		// the stretch of the look that lies in it
 		let m = s.at + s.lean * s.base * 0.5 - o.xy;
