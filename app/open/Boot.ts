@@ -5,7 +5,7 @@ import { Kit, RASTER, TEXTURE, type Device, type GpuTexture } from '../../packag
 import { type Cooked, ENTRY, MAP, ONE, readTiles } from '../../packages/world/data.ts';
 import { type Baked, type Built, Ease, LIMIT, surfacesOf, Things, OpenWorld, type Sight } from '../../packages/world/index.ts';
 import show from '../../packages/world/picture/show.wgsl?raw';
-import { Clock } from '../scenes/detail/Clock.ts';
+import { Clock } from '../scenes/Clock.ts';
 import { Beat } from './Beat.ts';
 import { Walker } from './Walker.ts';
 

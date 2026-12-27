@@ -22,14 +22,17 @@ export const APP_SETTINGS = {
 	autoQualitySlow: { type: 'number', default: '1', range: [ 0.01, Infinity ], about: 'scales the GPU timing\'s measured time' },
 	// debug
 	renderLook: { type: 'choice', default: 'the app\'s own', values: [ 'neutral', 'ponlai' ], debug: true, about: 'the look the render pipeline draws with, over the app\'s own: `neutral` (the render pipeline\'s) on the island\'s page, `ponlai` (the island\'s) on the test scenes\'' },
-	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants', 'instances', 'campfire', 'detail' ], about: 'the test scene `scenes.html` shows' },
-	place: { type: 'text', default: 'none', about: 'the address the `detail` scene reads its built things from and sends its pictures to' },
+	scene: { type: 'choice', default: 'none', values: [ 'ball', 'empty', 'sea', 'plants', 'instances', 'campfire', 'detail', 'wood', 'sky' ], about: 'the test scene `scenes.html` shows' },
+	place: { type: 'text', default: 'none', about: 'the address the `detail`, `wood` and `sky` scenes read what they draw from and send their pictures to' },
 	// the motion preview (motions.html)
 	motion: { type: 'choice', default: 'Idle', values: [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp', 'sit', 'lie', 'walk', 'kneel', 'wake' ], about: 'what `motions.html` plays: one of the islanders\' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`)' },
 	motionView: { type: 'choice', default: 'three-quarter', values: [ 'front', 'side', 'top', 'three-quarter' ], about: 'the side `motions.html` looks at the islander from' },
 	joints: { type: 'switch', default: 'off', about: 'shows the islander\'s joints on `motions.html`' },
 	motionClose: { type: 'switch', default: 'off', about: 'frames the islander as it is at the shown time on `motions.html`, not the whole motion' },
 	motionReport: { type: 'text', default: 'none', about: 'the address of a motion check\'s report, whose flags `motions.html` marks' },
+	// the camera page (cameras.html)
+	shot: { type: 'text', default: 'none', about: 'the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began' },
+	shotAt: { type: 'text', default: '0,2,0', about: 'where the person stands whom that shot is on: x and z (m) and the way they face (degrees)' },
 	// the page: the game, or the art-review scene
 	review: { type: 'switch', default: 'off (the game)', about: 'the art-review scene (one islander walking a loop, the GUI) instead of the game' },
 	opening: { type: 'choice', default: 'the title alone, or over the world one names', values: [ 'sea', 'title', 'play' ], about: 'where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play' },

@@ -337,7 +337,7 @@ export class Things {
 
 			}
 			const pass = encoder.beginRenderPass( { label: 'things', colorAttachments: [], depthStencilAttachment: { view: target, depthLoadOp: 'load', depthStoreOp: 'store' } } );
-			detail.draw( pass, suns, look, false, 1, k, { depthBias: - 1, depthBiasSlopeScale: - SLOPE }, sorts );
+			detail.draw( pass, suns, look, false, 1, k, { depth: { depthBias: - 1, depthBiasSlopeScale: - SLOPE }, close: sorts } );
 			if ( sorts ) detail.drawSorted( pass, suns, look, own, { depthBias: - 1, depthBiasSlopeScale: - SLOPE } );
 			pass.end();
 
@@ -370,7 +370,7 @@ export class Things {
 
 			}
 			const pass = encoder.beginRenderPass( { label: 'things', colorAttachments: [ { view: ids.createView(), clearValue: [ 0xffffffff, 0, 0, 0 ], loadOp: go === 1 ? 'clear' : 'load', storeOp: 'store' } ], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'load', depthStoreOp: 'store' } } );
-			if ( things.count ) detail.draw( pass, this.eyes, look, true, go, 0, undefined, own !== null );
+			if ( things.count ) detail.draw( pass, this.eyes, look, true, go, 0, { close: own !== null } );
 			if ( own && things.count ) detail.drawSorted( pass, this.eyes, look, own );
 			pass.end();
 

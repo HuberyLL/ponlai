@@ -16,6 +16,7 @@ Contents:
 - [Tunable parameters](#tunable-parameters)
 - [The test scenes](#the-test-scenes)
 - [The motion preview](#the-motion-preview)
+- [The camera page](#the-camera-page)
 - [Ambient light, occlusion and other views](#ambient-light-occlusion-and-other-views)
 - [Wind and haze](#wind-and-haze)
 - [Islanders](#islanders)
@@ -533,6 +534,21 @@ the island's or the game's.
   - `detail`: the detail system's own page (`packages/render/detail/`). It draws built things with
     WebGPU alone, without the render pipeline, and reads them from the file server that `place`
     gives the address of. A tool asks it for pictures through `window.__DETAIL__.shoot( job )`.
+  - `wood`: a small wood lit by the new light alone (`packages/render/light/`), without the render
+    pipeline that runs, so none of the options below or above apply to it. `place` is the address of
+    the file server it reads the wood from and sends its pictures back to; the wood itself is not in
+    the repository. The page waits for a tool to ask for pictures through
+    `window.__WOOD__.shoot( job )` (`app/scenes/wood/WoodPage.ts`).
+  - `sky`: the new sky alone (`packages/render/clouds/`, `packages/render/heavens/`) over a plain sea,
+    without the render pipeline that runs, so none of the options below or above apply to it. `place`
+    is the address of the file server it reads the grown clouds from and sends its pictures back to;
+    the grown clouds themselves are not in the repository. The page waits for a tool to ask for
+    pictures through `window.__SKY__.shoot( job )` (`app/scenes/sky/SkyPage.ts`). With `live` it
+    shows the sky as it goes on (`packages/render/heavens/LiveSky.ts`): a drag turns the camera, the
+    wheel brings things nearer, the space bar stops the time. `seed`, `hour`, `pace` (seconds of the
+    clouds' own in one of the scene's), `takes` (s that a weather takes to come over) and `weathers`,
+    each from which second on (`fair;12:storm`), say which sky; `wide` and `high` (px), `way`, `up`
+    and `fov` (degrees) how it is seen; `timed` tells how long the graphics card works at each pass.
 - `renderLook=ponlai` (debug pages only) loads the scenes with the island's look instead of the
   render pipeline's neutral one, to compare a scene with the island's own values.
 - The page mounts the same handles as the island's page, on the same pages: `window.__PONLAI__`
@@ -580,6 +596,24 @@ camera's side, the joints and the sequences' walking speed. The keys: space play
 left and right arrows step a frame. While the page is paused, the motion stays at its time.
 `__PONLAI__.motionPage` holds `state`, `show( motion, time )` and `setView( side )`.
 `tools/island/motion-sheet.mjs` captures a stretch of a clip frame by frame as one contact sheet.
+
+## The camera page
+
+`cameras.html` is a fourth page: two people in a yard with everything a camera has trouble with (a
+rock with a tunnel, a house, a narrow lane, posts, steps, a grove), for trying the camera system
+(`packages/camera/`) by hand (`app/cameras/`). Its buttons, or the number keys, pass from one view to
+the next and show a film's moves over them; the line above the buttons says how the view that is on is
+worked, and the panel's sliders set the numbers of its shot. It is served as the motion preview is, and
+accepts the render pipeline's options. The lens's depth of field is on, since the shots say what is
+sharp (`tier.effects.depthOfField=0` turns it off). For a still:
+
+- `shot` holds one shot, by its name in `packages/camera/shots.ts` (`tactical`, `shoulder`, `eyes`,
+  `overShoulder`, `closeUp`, `vertigo` and the others), `t` seconds after it began.
+- `shotAt` is where the person stands whom it is on, and the way they face: `x,z,degrees`. The other
+  stands before them, at a talk's distance.
+
+`__PONLAI__.cameraPage` holds the `camera`, the `hand`, the page's `shots`, `choose( name )` and
+`still( name, [ x, z, degrees ], seconds )`.
 
 ## Ambient light, occlusion and other views
 
@@ -972,13 +1006,15 @@ the two equal).
 | `graphicsStore` | `on`, `off` | on (off in an automated browser) | app | whether the page reads and writes the player's settings and language |
 | `autoQualitySlow` | a number from 0.01 | 1 | app | scales the GPU timing's measured time |
 | `renderLook` | `neutral`, `ponlai` | the app's own | app | the look the render pipeline draws with, over the app's own: `neutral` (the render pipeline's) on the island's page, `ponlai` (the island's) on the test scenes' (debug pages only) |
-| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail` | none | app | the test scene `scenes.html` shows |
-| `place` | text | none | app | the address the `detail` scene reads its built things from and sends its pictures to |
+| `scene` | `ball`, `empty`, `sea`, `plants`, `instances`, `campfire`, `detail`, `wood`, `sky` | none | app | the test scene `scenes.html` shows |
+| `place` | text | none | app | the address the `detail`, `wood` and `sky` scenes read what they draw from and send their pictures to |
 | `motion` | `Idle`, `Walk`, `Jog`, `Reach`, `KneelDown`, `Kneel`, `KneelUp`, `SitDown`, `Sit`, `StandUp`, `LieDown`, `GetUp`, `sit`, `lie`, `walk`, `kneel`, `wake` | Idle | app | what `motions.html` plays: one of the islanders' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`) |
 | `motionView` | `front`, `side`, `top`, `three-quarter` | three-quarter | app | the side `motions.html` looks at the islander from |
 | `joints` | named (its value unread) | off | app | shows the islander's joints on `motions.html` |
 | `motionClose` | named (its value unread) | off | app | frames the islander as it is at the shown time on `motions.html`, not the whole motion |
 | `motionReport` | text | none | app | the address of a motion check's report, whose flags `motions.html` marks |
+| `shot` | text | none | app | the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began |
+| `shotAt` | text | 0,2,0 | app | where the person stands whom that shot is on: x and z (m) and the way they face (degrees) |
 | `review` | named (its value unread) | off (the game) | app | the art-review scene (one islander walking a loop, the GUI) instead of the game |
 | `opening` | `sea`, `title`, `play` | the title alone, or over the world one names | app | where the game opens: the title alone before any world (`sea`), the title over the world (`title`), or straight into play |
 | `loadingView` | a number, 0 to 1 | off | app | shows the loading screen again over the loaded page as it stood at this share of the bar, for a capture (debug pages only) |

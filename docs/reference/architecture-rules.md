@@ -265,11 +265,11 @@ The code has four layers: the render pipeline ([packages/render/](../../packages
 island ([packages/island/](../../packages/island/)), the game
 ([packages/game/](../../packages/game/)) and the app layer ([app/](../../app/)). A file's folder is
 its layer. A layer imports only from its own layer and the layers below it. The lowest layer has a
-second package, the terrain generator ([packages/terrain/](../../packages/terrain/)): it and the
-render pipeline do not import each other. Where a lower layer needs something an upper one has (the
-ground's albedo for the bounced light, the land's extent for the sea, a pass of the island's in the
-frame), the lower layer declares the interface and the upper one fills it when the app assembles the
-layers.
+second package and a third, the camera system ([packages/camera/](../../packages/camera/)) and the
+terrain generator ([packages/terrain/](../../packages/terrain/)): they and the render pipeline do
+not import each other. Where a lower layer needs something an upper one has (the ground's albedo for
+the bounced light, the land's extent for the sea, a pass of the island's in the frame), the lower
+layer declares the interface and the upper one fills it when the app assembles the layers.
 
 The rule also holds where no import shows the dependency. A lower layer never tells an upper
 layer's objects apart by a name. A key a layer names in an object's `userData` is one that the
@@ -301,9 +301,10 @@ of the `userData` object or by a computed name.
 
 ## Rule 11: A package is imported through its entry points
 
-The render pipeline, the island and the game are packages (so is the terrain generator, which
-offers no entry point until another package uses it). Each offers two entry points, files that hold
-only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json), `entryPoints`):
+The render pipeline, the camera system, the island and the game are packages (so is the terrain
+generator, which offers no entry point until another package uses it). Each offers two entry points,
+files that hold only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json),
+`entryPoints`); the camera system's are one file, since all of it is free of three.js:
 
 - the main one, for the app layer: [render/index.ts](../../packages/render/index.ts),
   [island/index.ts](../../packages/island/index.ts), [game/index.ts](../../packages/game/index.ts);
@@ -311,7 +312,7 @@ only re-exports ([tools/repo/layers.json](../../tools/repo/layers.json), `entryP
   [render/data.ts](../../packages/render/data.ts), [island/land.ts](../../packages/island/land.ts),
   [game/sim/index.ts](../../packages/game/sim/index.ts).
 
-The render pipeline has seven more. Its setup entry point
+The render pipeline has twelve more. Its setup entry point
 ([render/setup.ts](../../packages/render/setup.ts)) holds the settings and the quality tiers, which
 the app's first module installs before the render pipeline's other modules read them, and the
 look's types and neutral set, which the app picks from. Its weather entry point
@@ -325,9 +326,15 @@ ground and of a grown sea floor are made of, apart for the same reason. Its brow
 ([render/browser.ts](../../packages/render/browser.ts), rule 13) holds the browser host. The detail
 system has two of its own while it stands beside the pipeline and nothing of the pipeline uses it:
 [render/detail/index.ts](../../packages/render/detail/index.ts) for a page, and, headless,
-[render/detail/data.ts](../../packages/render/detail/data.ts) for what builds things ahead. The game
-has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the loading
-screen, which the app shows before the game loads. Each entry point exports only the names another
+[render/detail/data.ts](../../packages/render/detail/data.ts) for what builds things ahead. Its light
+entry point ([render/light/index.ts](../../packages/render/light/index.ts)) holds the new light, which
+stands on its own beside the running pipeline and is loaded by the page it is built on alone; its
+effects entry point ([render/effects/index.ts](../../packages/render/effects/index.ts)) holds the
+effects, which that light lights, on the same page alone. The new sky has two as well
+([render/clouds/index.ts](../../packages/render/clouds/index.ts),
+[render/heavens/index.ts](../../packages/render/heavens/index.ts)), loaded by a page of its own alone.
+The game has one more, its front-end entry point ([game/front.ts](../../packages/game/front.ts)): the
+loading screen, which the app shows before the game loads. Each entry point exports only the names another
 package takes, and each name comes from one entry point.
 Another package, or the app layer, imports a package only through them. The modules the app loads
 on demand (the debug probes and the game itself) are lazy entry points, imported dynamically, so

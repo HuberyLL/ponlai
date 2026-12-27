@@ -86,7 +86,9 @@ import { preExposedRGBA, preExposedScalar } from './PreExposure.ts';
 // state, the histories), so nothing moves across it. The app's sites ask for it through their scene
 // events (SceneEvents.ts, whose table says which cut). The camera's own jumps that no event covers
 // are found here: in one rendered frame more than 8 m, more than 30 degrees, or a field of view
-// changed by more than 2 %.
+// changed by more than 2 %. A camera that is thrown round from one view into another says which way it
+// looked a frame ago ( `turnedFrom` ): the histories still start over where it jumps, and the picture
+// moves by that turn, which is its motion blur.
 
 /** The classes a surface writes in the velocity's b. */
 export const MOTION_CLASS = { opaque: 0, vegetation: 0.25, water: 0.5, clearWater: 0.625, character: 0.75, sky: 1 } as const;
@@ -152,7 +154,7 @@ onSceneDispose( 'motion', () => {
 	camera.valid = false;
 
 } );
-const _position = new THREE.Vector3(), _quaternion = new THREE.Quaternion(), _scale = new THREE.Vector3(), _viewProjection = new THREE.Matrix4();
+const _position = new THREE.Vector3(), _quaternion = new THREE.Quaternion(), _turned = new THREE.Quaternion(), _scale = new THREE.Vector3(), _viewProjection = new THREE.Matrix4();
 
 /**
  * Asks for a cut: the next frame rendered has no motion from the one before and the histories start
@@ -173,11 +175,15 @@ export function onTaaCut( listener: ( reason: string ) => void ): void {
 
 const fovOf = ( p: THREE.Matrix4 ) => 2 * Math.atan( 1 / p.elements[ 5 ] );
 
+/** Which way a camera looks, as a quaternion. */
+export interface Heading { x: number; y: number; z: number; w: number }
+
 /**
  * At the start of a rendered frame, with its camera unjittered: the view-projections, the camera's
- * jumps and any cut asked for.
+ * jumps and any cut asked for. `turnedFrom` is the way the camera looked a frame ago from where it now
+ * stands, when the last frame does not say it.
  */
-export function beginMotionFrame( view: THREE.Camera ): void {
+export function beginMotionFrame( view: THREE.Camera, turnedFrom?: Heading ): void {
 
 	motionState.frame ++;
 	_viewProjection.multiplyMatrices( view.projectionMatrix, view.matrixWorldInverse );
@@ -206,7 +212,8 @@ export function beginMotionFrame( view: THREE.Camera ): void {
 	// (`flags.mv.camera = false` leaves the camera's motion out)
 	const still = cut !== null || ! camera.valid || debugFlags.mv.camera === false;
 	u.previousViewProjection.value.copy( still ? _viewProjection : u.viewProjection.value );
-	u.previousCameraPosition.value.copy( still ? _position : camera.position );
+	u.previousCameraPosition.value.copy( still || turnedFrom ? _position : camera.position );
+	if ( turnedFrom ) u.previousViewProjection.value.compose( _position, _turned.copy( turnedFrom as THREE.Quaternion ), _scale ).invert().premultiply( view.projectionMatrix );
 	u.viewProjection.value.copy( _viewProjection );
 	camera.position.copy( _position );
 	camera.quaternion.copy( _quaternion );

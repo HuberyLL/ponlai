@@ -21,6 +21,14 @@ fn cornerAt( p: Place, b: Block, corner: u32 ) -> vec3f {
 
 }
 
+/** The way the surface faces at a corner, in its thing's own room. */
+fn normalAt( b: Block, corner: u32 ) -> vec3f {
+
+	let n = corners[ ( b.corner + corner ) * CORNER_WORDS + 2 ];
+	return vec3f( vec3i( vec3u( n << 22, n << 12, n << 2 ) ) >> vec3u( 22 ) ) / 511;
+
+}
+
 /** Whether a block's triangle is left out: where something else takes the thing's place, and right before the eye. */
 fn gone( p: Place, b: Block, block: u32, t: u32, material: u32 ) -> bool {
 

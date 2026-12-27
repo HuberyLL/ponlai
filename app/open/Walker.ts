@@ -1,7 +1,8 @@
 // Moves the eye through the open world: on foot, in the air, or from above as a game's camera does.
-import type { Sight, Vec, OpenWorld } from '../../packages/world/index.ts';
+import type { Sight, OpenWorld } from '../../packages/world/index.ts';
 
 type Way = 'walk' | 'fly' | 'above';
+type Vec = Sight[ 'eye' ];
 /** how high the eye is over the ground on foot, and how near the ground it may ever come, metres */
 const TALL = 1.7, NEAR = 0.5;
 /** from above: nearest and farthest, metres, and how far down it looks there, radians */

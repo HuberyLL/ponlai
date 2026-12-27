@@ -5,7 +5,7 @@
 import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Depths, Detail, Kit, Picks, TEXTURE, gpuDevice, idTarget, SKIN, skinOf, SKINS, STRAYS, type Device, type Encoder, type GpuBuffer, type GpuTexture, type Hiding, type Motion, type Room, type Seen, type SkinNumbers, type Standing } from '../../../packages/render/detail/index.ts';
 import type { Packed } from '../../../packages/render/detail/data.ts';
-import { Clock } from './Clock.ts';
+import { Clock } from '../Clock.ts';
 import { Lights, type Lit, SUNLIGHT, SUNWARD, add, cross, dot, fromRows, unit, type Vec } from './Lights.ts';
 import ask from '../../../packages/render/detail/ask.wgsl?raw';
 import format from '../../../packages/render/detail/format.wgsl?raw';

@@ -69,7 +69,7 @@ import type { SubmergedSubset } from './lighting/CasterFormat.ts';
 import type { Bounds, ShoreField } from './RenderTypes.ts';
 import type { SurfCoast } from './ocean/ShoreWaveField.ts';
 import type { FrameProfiler } from './debug/FrameProfiler.ts';
-import { motionUniforms, MOTION_CLASS, motionCheck } from './post/Motion.ts';
+import { motionUniforms, MOTION_CLASS, motionCheck, type Heading } from './post/Motion.ts';
 import { SceneHistory } from './post/SceneHistory.ts';
 import { jitter } from './post/Jitter.ts';
 import { preExposure } from './post/PreExposure.ts';
@@ -207,6 +207,17 @@ export interface RenderParts extends RenderHost {
 	 * the layer that owns the camera's controls (the island's: its orbit's target, none in free
 	 * flight); without one the screen centre's depth */
 	focusTarget?: () => THREE.Vector3 | undefined;
+	/** how wide the camera's lens is open (the diameter, m), from the same layer: with the camera's field
+	 * of view it makes the depth of field a real lens's, 0 leaves all of the picture sharp; without one
+	 * the graphics option's own (post/LensEffects.ts) */
+	lensOpening?: () => number | undefined;
+	/** how long the camera's shutter is open, as a share of a frame's time (0.5 is film's 180 degrees), from
+	 * the same layer: the motion blur is then as long as it comes out, 0 is none; without one the graphics
+	 * option's own (post/LensEffects.ts) */
+	shutter?: () => number | undefined;
+	/** which way the camera looked a frame ago from where it now stands, while it is thrown round from one
+	 * view into another: the picture's motion is then that turn, across the change too (post/Motion.ts) */
+	turnedFrom?: () => Heading | undefined;
 	localLights: LocalLights;
 	ambientGrade: AmbientGrade;
 	history: SceneHistory;

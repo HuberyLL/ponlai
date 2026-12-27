@@ -127,6 +127,7 @@ const quick = [
 	...byFiles( 'island', 'appendages' ),
 	...checks( 'render', 'graphics-options' ),
 	...byFiles( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params', 'detail' ),
+	...byFiles( 'camera', 'camera' ),
 	...( list === 'full' || markdownStaged() ? [ [ 'lint:docs', npm( 'lint:docs' ) ] ] : [] ),
 ];
 // each spreads its own work over the cores, so they run one at a time. Run bare, a check takes the least

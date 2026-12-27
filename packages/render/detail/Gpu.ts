@@ -1,4 +1,4 @@
-// WebGPU as the detail system uses it: the few types it needs, and pipelines whose bindings are given by name.
+// WebGPU as the detail system, the light and the new sky use it: the few types they need, and pipelines whose bindings are given by name.
 //
 // It runs on the renderer's own device (three/Backend.ts `gpuDevice`) with shaders in .wgsl
 // files. The project builds without @webgpu/types, so the members used are typed here.
@@ -6,6 +6,7 @@
 // A step (one pipeline) reads its bindings from the shader's own declarations: the caller hands over
 // a record of resources by the names the shader gives them. A name the shader declares and the caller
 // leaves out is an error with that name in it, where WebGPU would report a layout that does not match.
+// A file may hold several entry points: each asks only for what it reaches.
 
 export interface GpuBuffer { readonly size: number; readonly label: string; destroy(): void; mapAsync( mode: number ): Promise<void>; getMappedRange(): ArrayBuffer; unmap(): void }
 export interface GpuView { readonly label: string }
@@ -25,8 +26,8 @@ export interface RenderPass {
 export interface Encoder {
 	beginComputePass( descriptor?: object ): ComputePass; beginRenderPass( descriptor: object ): RenderPass; finish(): object;
 	copyBufferToBuffer( from: GpuBuffer, fromOffset: number, to: GpuBuffer, toOffset: number, size: number ): void;
-	copyTextureToBuffer( from: object, to: object, size: number[] ): void; copyTextureToTexture( from: object, to: object, size: number[] ): void; clearBuffer( buffer: GpuBuffer, offset?: number, size?: number ): void;
-	resolveQuerySet( set: QuerySet, first: number, count: number, to: GpuBuffer, offset: number ): void;
+	copyTextureToBuffer( from: object, to: object, size: number[] ): void; copyBufferToTexture( from: object, to: object, size: number[] ): void; copyTextureToTexture( from: object, to: object, size: number[] ): void;
+	clearBuffer( buffer: GpuBuffer, offset?: number, size?: number ): void; resolveQuerySet( set: QuerySet, first: number, count: number, to: GpuBuffer, offset: number ): void;
 }
 export interface Device {
 	readonly queue: { submit( commands: object[] ): void; writeBuffer( buffer: GpuBuffer, offset: number, data: ArrayBufferView | ArrayBuffer, dataOffset?: number, size?: number ): void; writeTexture( to: object, data: ArrayBufferView, layout: object, size: number[] ): void; onSubmittedWorkDone(): Promise<void> };
@@ -49,20 +50,43 @@ export type Bindings = Readonly<Record<string, Resource>>;
 interface Declared { group: number; binding: number; space: string; name: string; type: string }
 const DECLARATION = /@group\(\s*(\d+)\s*\)\s*@binding\(\s*(\d+)\s*\)\s*var(?:<([^>]*)>)?\s+(\w+)\s*:\s*([^;]+);/g;
 
-/** What a shader's entries read and write: its declarations, but for those that nothing on the way from an entry names, so that a file may hold several entries. */
-function declared( code: string, entries: readonly string[] ): Declared[] {
+function declared( code: string ): Declared[] {
 
-	const bare = code.replace( /\/\*[\s\S]*?\*\//g, '' ).replace( /\/\/[^\n]*/g, '' );
-	const all = [ ...bare.matchAll( DECLARATION ) ].map( ( [ , group, binding, space, name, type ] ) => ( { group: Number( group ), binding: Number( binding ), space: ( space ?? '' ).replace( /\s/g, '' ), name, type: type.trim() } ) );
-	const bodies = new Map( bare.replace( DECLARATION, '' ).split( /(?=\bfn\s+\w+\s*\()/ ).slice( 1 ).map( ( text ) => [ text.match( /^fn\s+(\w+)/ )![ 1 ], text ] ) ), reached = new Set<string>(), used = new Set<string>(), next = [ ...entries ];
-	for ( let name = next.pop(); name !== undefined; name = next.pop() ) {
+	const bare = code.replace( /\/\/[^\n]*/g, '' );
+	return [ ...bare.matchAll( DECLARATION ) ].map( ( [ , group, binding, space, name, type ] ) => ( { group: Number( group ), binding: Number( binding ), space: ( space ?? '' ).replace( /\s/g, '' ), name, type: type.trim() } ) );
 
-		if ( reached.has( name ) ) continue;
-		reached.add( name );
-		for ( const [ word ] of bodies.get( name )?.matchAll( /\b[A-Za-z_]\w*\b/g ) ?? [] ) { used.add( word ); if ( bodies.has( word ) ) next.push( word ); }
+}
+
+/** The bindings that entry points reach, themselves or through what they call. */
+function reached( code: string, entries: readonly string[] ): Declared[] {
+
+	const bare = code.replace( /\/\/[^\n]*/g, '' ), bodies = new Map<string, string>(), words = new Set<string>( entries ), left = [ ...entries ];
+	for ( const { 1: name, index } of bare.matchAll( /\bfn\s+(\w+)/g ) ) {
+
+		let at = bare.indexOf( '{', index ), deep = 0;
+		do {
+
+			if ( bare[ at ] === '{' ) deep ++;
+			else if ( bare[ at ] === '}' ) deep --;
+			at ++;
+
+		} while ( deep > 0 && at < bare.length );
+		bodies.set( name, bare.slice( index, at ) );
 
 	}
-	return all.filter( ( d ) => used.has( d.name ) );
+	while ( left.length > 0 ) {
+
+		// a function's own variables and parameters may be called like a binding, or a member of something, and are not it
+		const body = bodies.get( left.pop()! ) ?? '', own = new Set( [ ...body.matchAll( /\b(?:let|var|const)(?:<\w+>)?\s+(\w+)/g ), ...body.slice( 0, body.indexOf( '{' ) ).matchAll( /(\w+)\s*:/g ) ].map( ( [ , name ] ) => name ) );
+		for ( const [ word ] of body.matchAll( /(?<![.\w])[A-Za-z_]\w*/g ) ) if ( ! words.has( word ) && ! own.has( word ) ) {
+
+			words.add( word );
+			if ( bodies.has( word ) ) left.push( word );
+
+		}
+
+	}
+	return declared( code ).filter( ( d ) => words.has( d.name ) );
 
 }
 
@@ -92,9 +116,12 @@ function layoutEntry( d: Declared, resource: Resource, stages: number, filterabl
 
 class Step {
 
-	private readonly declared: Declared[];
+	/** what it binds, group by group */
+	private readonly groups: Declared[][];
 	private layouts: object[] | null = null;
 	private pipeline: Pipeline | null = null;
+	/** what was bound to each group last, and as what: most of it is the same from one picture to the next */
+	private readonly bound: { resources: readonly Resource[]; group: BindGroup }[] = [];
 	private readonly device: Device;
 	readonly label: string;
 	private readonly stages: number;
@@ -106,30 +133,37 @@ class Step {
 		this.label = label;
 		this.stages = stages;
 		this.build = build;
-		this.declared = declared( code, entries );
+		const all = reached( code, entries );
+		this.groups = Array.from( { length: Math.max( - 1, ...all.map( ( d ) => d.group ) ) + 1 }, ( _, g ) => all.filter( ( d ) => d.group === g ) );
 
 	}
 
 	/** Sets the pipeline and the bindings, of which it takes those it names; the pipeline is built on its first use, from what is bound. */
 	set( pass: ComputePass | RenderPass, bindings: Bindings ): void {
 
-		const { device, label } = this, groups = Math.max( - 1, ...this.declared.map( ( d ) => d.group ) ) + 1;
+		const { device, label, groups, bound } = this;
 		const given = ( d: Declared ) => {
 
 			const r = bindings[ d.name ];
-			if ( ! r ) throw new Error( `detail: '${ label }' needs '${ d.name }'` );
+			if ( ! r ) throw new Error( `gpu: '${ label }' needs '${ d.name }'` );
 			return r;
 
 		};
 		if ( ! this.pipeline ) {
 
 			const filterable = device.features.has( 'float32-filterable' );
-			this.layouts = Array.from( { length: groups }, ( _, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: this.declared.filter( ( d ) => d.group === g ).map( ( d ) => layoutEntry( d, given( d ), this.stages, filterable ) ) } ) );
+			this.layouts = groups.map( ( own, g ) => device.createBindGroupLayout( { label: `${ label } ${ g }`, entries: own.map( ( d ) => layoutEntry( d, given( d ), this.stages, filterable ) ) } ) );
 			this.pipeline = this.build( device.createPipelineLayout( { label, bindGroupLayouts: this.layouts } ) );
 
 		}
 		pass.setPipeline( this.pipeline );
-		for ( let g = 0; g < groups; g ++ ) pass.setBindGroup( g, device.createBindGroup( { label, layout: this.layouts![ g ], entries: this.declared.filter( ( d ) => d.group === g ).map( ( d ) => ( { binding: d.binding, resource: resourceOf( given( d ), d ) } ) ) } ) );
+		groups.forEach( ( own, g ) => {
+
+			const resources = own.map( given ), had = bound[ g ];
+			if ( ! had || resources.some( ( r, k ) => r !== had.resources[ k ] ) ) bound[ g ] = { resources, group: device.createBindGroup( { label, layout: this.layouts![ g ], entries: own.map( ( d, k ) => ( { binding: d.binding, resource: resourceOf( resources[ k ], d ) } ) ) } ) };
+			pass.setBindGroup( g, bound[ g ].group );
+
+		} );
 
 	}
 
@@ -167,13 +201,22 @@ export class RenderStep extends Step {}
 
 export interface RenderState { vertex?: string; fragment?: string | null; buffers?: object[]; targets?: object[]; primitive?: object; depth?: object; constants?: Record<string, number> }
 
+/** Formats that not every card can write to from a shader (those of `texture-formats-tier1`), and the wider ones that stand in for them there. */
+const WIDER: Readonly<Record<string, string>> = { r8unorm: 'rgba8unorm', rg8unorm: 'rgba8unorm', r16float: 'r32float', rg16float: 'rgba16float' };
+
+/** A shader, or its parts one after another. */
+export type Code = string | readonly string[];
+const STEP = Symbol( 'step' );
+interface Shelf extends Map<string | typeof STEP, Shelf | Step> {}
+
 /** Makes buffers, textures and steps on one device. A shader asked for again in the same way is the same step: its pipeline is built once. */
 export class Kit {
 
 	readonly device: Device;
 	/** stands between what is encoded and the encoder, to time the passes; `what` is what was submitted */
 	watch: ( ( encoder: Encoder, what: string ) => Encoder ) | null = null;
-	private readonly steps = new Map<string, Step>();
+	/** by how they are made, then by each part of their code in turn: a part is found at once, being the same string each time */
+	private readonly steps: Shelf = new Map();
 
 	constructor( device: Device ) {
 
@@ -181,11 +224,18 @@ export class Kit {
 
 	}
 
-	private once<T extends Step>( how: unknown, code: string, make: () => T ): T {
+	private once<T extends Step>( how: string, code: Code, make: ( code: string ) => T ): T {
 
-		const key = JSON.stringify( how ) + code;
-		if ( ! this.steps.has( key ) ) this.steps.set( key, make() );
-		return this.steps.get( key ) as T;
+		const parts = typeof code === 'string' ? [ code ] : code;
+		let shelf = this.steps;
+		for ( const key of [ how, ...parts ] ) {
+
+			if ( ! shelf.has( key ) ) shelf.set( key, new Map() );
+			shelf = shelf.get( key ) as Shelf;
+
+		}
+		if ( ! shelf.has( STEP ) ) shelf.set( STEP, make( this.written( parts.join( '\n' ) ) ) );
+		return shelf.get( STEP ) as T;
 
 	}
 
@@ -213,7 +263,20 @@ export class Kit {
 	/** `levels`: how many times it is there, each half as large as the last. */
 	texture( label: string, format: string, size: readonly number[], usage: number = TEXTURE.SAMPLED | TEXTURE.STORAGE, dimension: '2d' | '3d' = '2d', levels = 1 ): GpuTexture {
 
-		return this.device.createTexture( { label, format, size, usage, dimension, mipLevelCount: levels } );
+		return this.device.createTexture( { label, format: this.wider && usage & TEXTURE.STORAGE ? WIDER[ format ] ?? format : format, size, usage, dimension, mipLevelCount: levels } );
+
+	}
+
+	/** Whether the wider formats stand in for those that a shader cannot write to here. */
+	private get wider(): boolean {
+
+		return ! this.device.features.has( 'texture-formats-tier1' );
+
+	}
+
+	private written( code: string ): string {
+
+		return this.wider ? code.replace( /(texture_storage_\w+<\s*)(\w+)/g, ( whole, before: string, format: string ) => WIDER[ format ] ? before + WIDER[ format ] : whole ) : code;
 
 	}
 
@@ -226,17 +289,17 @@ export class Kit {
 
 	}
 
-	compute( label: string, code: string, entryPoint = 'main', constants: Record<string, number> = {} ): ComputeStep {
+	compute( label: string, code: Code, entryPoint = 'main', constants: Record<string, number> = {} ): ComputeStep {
 
 		const { device } = this;
-		return this.once( [ entryPoint, constants ], code, () => new ComputeStep( device, label, code, [ entryPoint ], STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
+		return this.once( `${ label } ${ entryPoint } ${ JSON.stringify( constants ) }`, code, ( code ) => new ComputeStep( device, label, code, [ entryPoint ], STAGE.compute, ( layout ) => device.createComputePipeline( { label, layout, compute: { module: device.createShaderModule( { label, code } ), entryPoint, constants } } ) ) );
 
 	}
 
-	render( label: string, code: string, state: RenderState ): RenderStep {
+	render( label: string, code: Code, state: RenderState ): RenderStep {
 
 		const { device } = this;
-		return this.once( state, code, () => new RenderStep( device, label, code, [ state.vertex ?? 'vs', ...( state.fragment === null ? [] : [ state.fragment ?? 'fs' ] ) ], STAGE.vertex | STAGE.fragment, ( layout ) => {
+		return this.once( `${ label } ${ JSON.stringify( state ) }`, code, ( code ) => new RenderStep( device, label, code, [ state.vertex ?? 'vs', ...( state.fragment === null ? [] : [ state.fragment ?? 'fs' ] ) ], STAGE.vertex | STAGE.fragment, ( layout ) => {
 
 			const module = device.createShaderModule( { label, code } );
 			return device.createRenderPipeline( {

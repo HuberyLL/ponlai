@@ -43,9 +43,9 @@ The two halves meet in five places only:
 The code has four layers, lowest first. The first three are packages, each a folder under
 `packages/`; the fourth, the app layer, is `app/`. A file's folder is its layer. A layer imports
 only from itself and the layers below it (rule 10), and imports a package only through that
-package's entry points (rule 11). Two packages stand beside these: the terrain generator in the
-lowest layer beside the render pipeline, and the open world beside the island, which it knows
-nothing of.
+package's entry points (rule 11). Three packages stand beside these: the camera system and the terrain
+generator in the lowest layer beside the render pipeline, and the open world beside the island, which
+it knows nothing of.
 
 - **The render pipeline** (`packages/render/`) holds what any open-air scene needs, and nothing
   specific to this island. It owns the environment (the sky, the day cycle, the weather and the
@@ -56,6 +56,15 @@ nothing of.
   pipeline's stages and the caller's content, with the frame loop, the scene jump and the debug
   handles that tools use), its registries (rule 18), and the data formats a scene supplies. For a
   scene that supplies no data, it has neutral defaults in those formats.
+- **The camera system** (`packages/camera/`) works out where the camera stands, for any view: from
+  above on a group, over someone's shoulder, through their eyes, across a talk, a film's move. A view
+  is data (a shot: what is looked at, what the picture of it is, what the hand may change, how it
+  moves), and one code shows them all, passes from one to the next and keeps the camera out of what is
+  solid. A list of shots over a scene (a reel) cuts a film of it. A land is filmed from a sentence, in
+  cuts or in one take: `land/` finds what the land has to show and the best way to show it from its
+  heights alone. For all else the system asks the world one thing, how far the nearest solid is. It
+  is plain TypeScript without three.js, and it and the render pipeline do not import each other. Only
+  its page (`cameras.html`) uses it yet; the game still has the island's camera.
 - **The terrain generator** (`packages/terrain/`) works out the land that a recipe leaves in an
   area. A recipe is data: the rock, the laws (which way is down, whether what has no hold falls,
   how high the sea stands) and what happened there, from the large and slow to the small and quick.
@@ -107,7 +116,9 @@ nothing of.
   drive. A second browser page (`app/scenes/`, loaded from `scenes.html`) assembles the render
   pipeline alone into small test scenes, on the render pipeline's neutral data and look. A third
   (`app/motions/`, loaded from `motions.html`) assembles the render pipeline on the same neutral
-  data with one of the island's islanders, posed by the game's view, to preview its clips.
+  data with one of the island's islanders, posed by the game's view, to preview its clips. A fourth
+  (`app/cameras/`, loaded from `cameras.html`) has two of them walk about a yard full of obstacles,
+  to try the camera system by hand.
 
 ### Why the layers are split this way
 
@@ -181,6 +192,8 @@ The folders, with what each holds. For the files in a folder, run
 | `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the layers' quality merged with the graphics menu's records, the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
 | `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander playing its clips and the game's sequences of them. |
+| `app/cameras/` | The camera page, a fourth browser page loaded from `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
+| `packages/camera/` | The camera system: the picture and the camera that takes it, the shots, how they move and change, the player's hand, and what the camera does about walls. |
 | `packages/render/` | The render pipeline's stages, entry points, settings, quality tiers (its own table and options, and the merge every layer's go through), extension declarations and neutral inputs. |
 | `packages/render/assemble/` | The assembly: a running scene built from the render pipeline's stages and the caller's content, with its frame loop, scene jump, debug handles and browser host. |
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
@@ -188,6 +201,10 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/fire/` | The campfires: a baked flame and smoke played back over the scene, and their light. |
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
+| `packages/render/clouds/` | The new clouds: how they are grown from moist air, the book of grown ones, who is up at a time, and their light, worked out by following it through them: anew for every picture (`Clouds.ts`), or a little in each frame of a sky that goes on (`Live.ts`), which is held against the other. They stand on their own, on a page of their own (`app/scenes/sky/`), until they take the place of the clouds in `sky/`. |
+| `packages/render/heavens/` | The rest of the new sky, beside them until then: the weathers and the hours, the moon, the stars, the Milky Way, shooting stars and coloured light, lightning, rainbows and halos, and the colour step. `LiveSky.ts` is the one place to ask for all of it, frame by frame: the picture, how bright the sky is any way, the lamps, the clouds' shadow, the stroke that burns. |
+| `packages/render/light/` | The new light: the sun, the sky, the light things pass on to each other, the gloss and the mist, on what is dry, wet or no larger than a mote, worked out and never set by hour or weather. It stands on its own, on a page of its own (`app/scenes/wood/`), until it takes the place of `lighting/`. |
+| `packages/render/effects/` | What happens and is soon over: dust, smoke, sparks, debris, spells. An effect is a set of numbers: what an event lets go and how it stirs the air, or an energy, the shape that holds it, and how it comes and goes; how that flies, flows, lands, cools and is drawn is one law for all of it. Lit by the new light, and like it on the page `app/scenes/wood/` alone for now. |
 | `packages/render/materials/` | The generic materials, procedural textures and wet surfaces. |
 | `packages/render/vegetation/` | What every plant kind shares: the registry, the default plant, the instances, the culling, the levels of detail and the wind's motion. |
 | `packages/render/detail/` | The detail system: any mesh, however fine, built ahead into levels of small blocks, of which the graphics card picks for each view what a pixel can tell apart. It stands on its own, on a page of its own (`app/scenes/detail/`), and draws nothing of the island. |
@@ -225,7 +242,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/` | Checks, captures, probes, profiling and the GPU lock ([Tools](docs/reference/tools.md)). |
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
-| `tools/render/`, `tools/terrain/`, `tools/world/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
+| `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
 | `tools/characters/` | The islanders' clips, rebuilt from motion-capture takes in Blender, and their comparison with the takes. |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |

@@ -3,7 +3,7 @@
 // A pass counts under what was submitted and its own label. On a card that draws in tiles a pass's begin and end
 // may lie over another's, so the sums are shares of a frame and not its length: that is `whole`, from the first
 // begin to the last end. What other pages draw meanwhile is in both, so the least of many frames is the one to read.
-import type { Encoder, Kit } from '../../../packages/render/detail/index.ts';
+import type { Encoder, Kit } from '../../packages/render/detail/index.ts';
 
 const MOST = 1024, RESOLVE = 0x200, COPY_SRC = 4;
 interface Queries { resolveQuerySet( set: object, first: number, count: number, to: object, offset: number ): void }
@@ -11,18 +11,18 @@ interface Queries { resolveQuerySet( set: object, first: number, count: number, 
 export class Clock {
 
 	private readonly kit: Kit;
-	private readonly set: object;
+	private readonly set: { destroy(): void };
 	private readonly labels: string[] = [];
 
 	constructor( kit: Kit ) {
 
 		this.kit = kit;
-		this.set = ( kit.device as unknown as { createQuerySet( d: object ): object } ).createQuerySet( { type: 'timestamp', count: MOST } );
+		this.set = ( kit.device as unknown as { createQuerySet( d: object ): { destroy(): void } } ).createQuerySet( { type: 'timestamp', count: MOST } );
 
 	}
 
 	/** Runs one frame; how long each kind of pass took, milliseconds. */
-	async time( frame: () => void ): Promise<Record<string, number>> {
+	async time( frame: () => void | Promise<void> ): Promise<Record<string, number>> {
 
 		const { kit, labels, set } = this;
 		labels.length = 0;
@@ -31,7 +31,7 @@ export class Clock {
 			const timed = ( descriptor?: { label?: string } ) => {
 
 				const at = labels.length * 2;
-				if ( at + 2 > MOST ) throw new RangeError( `detail: more than ${ MOST / 2 } passes to time` );
+				if ( at + 2 > MOST ) throw new RangeError( `more than ${ MOST / 2 } passes to time` );
 				labels.push( `${ what }: ${ descriptor?.label ?? 'draw' }` );
 				return { ...descriptor, timestampWrites: { querySet: set, beginningOfPassWriteIndex: at, endOfPassWriteIndex: at + 1 } };
 
@@ -46,7 +46,7 @@ export class Clock {
 			} } );
 
 		};
-		frame();
+		await frame();
 		kit.watch = null;
 		const count = labels.length * 2, times = kit.buffer( 'times', count * 8, RESOLVE | COPY_SRC );
 		kit.submit( 'times', ( encoder: Encoder ) => ( encoder as unknown as Queries ).resolveQuerySet( set, 0, count, times, 0 ) );
@@ -62,5 +62,27 @@ export class Clock {
 		return { whole: Number( last - first ) / 1e6, ...out };
 
 	}
+
+	destroy(): void {
+
+		this.set.destroy();
+
+	}
+
+}
+
+/**
+ * What many frames took, each kind of pass by its share of a frame, milliseconds. `mean`: as it was; `free`: what a quarter of the frames
+ * stayed under, which is about what they take where nothing else is at work on the card.
+ */
+export function timesOf( frames: readonly Record<string, number>[] ): { mean: Record<string, number>; free: Record<string, number> } {
+
+	const labels = [ ...new Set( frames.flatMap( ( frame ) => Object.keys( frame ) ) ) ], told = ( of: ( all: number[] ) => number ) => Object.fromEntries( labels.map( ( label ) => {
+
+		const all = frames.flatMap( ( frame ) => frame[ label ] ?? [] );
+		return [ label, Math.round( of( all ) * all.length / frames.length * 100 ) / 100 ];
+
+	} ) );
+	return { mean: told( ( all ) => all.reduce( ( p, q ) => p + q, 0 ) / all.length ), free: told( ( all ) => all.sort( ( p, q ) => p - q )[ Math.floor( all.length / 4 ) ] ) };
 
 }
