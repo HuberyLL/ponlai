@@ -381,5 +381,5 @@ export function ribsOf( s: Surface, { way, count, apart = 1, short = 0, row: [ r
 
 }
 
-/** Its face as one of a vault's, for whatever is laid on those: courses of stone, tiles, straw. It must nowhere turn its back on the way its middle looks. */
-export const shellOf = ( s: Surface, inside = false ): Shell => { const p = s.at( 0.5, 0.5 ), w = s.look( 0.5, 0.5 ), e = - 1e3; return { patch: ( u, v ) => s.at( u, v, inside ? - s.thick( u, v ) : 0 ), round: s.round, faces: [ p[ 0 ] + e * w[ 0 ], p[ 1 ] + e * w[ 1 ], p[ 2 ] + e * w[ 2 ] ], away: ! inside }; };
+/** Its face as one of a vault's, for whatever is laid on those: courses of stone, tiles, straw. */
+export const shellOf = ( s: Surface, inside = false ): Shell => { const p = s.at( 0.5, 0.5 ), w = s.look( 0.5, 0.5 ), e = - 1e3; return { patch: ( u, v ) => s.at( u, v, inside ? - s.thick( u, v ) : 0 ), round: s.round, faces: [ p[ 0 ] + e * w[ 0 ], p[ 1 ] + e * w[ 1 ], p[ 2 ] + e * w[ 2 ] ], away: ! inside, looks: ( u, v ) => { const l = s.look( u, v ), k = inside ? - 1 : 1; return [ k * l[ 0 ], k * l[ 1 ], k * l[ 2 ] ]; } }; };

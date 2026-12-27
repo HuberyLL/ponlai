@@ -206,11 +206,13 @@ function pieced( s: Structure, f: Surface, name: string, kit: Pieced ): void {
 	const shell = shellOf( f ), flat = ( v: number, by = 0.01 ) => Math.max( by, Math.round( v / by ) * by );
 	if ( kit.as === 'stones' ) {
 
-		const { stone, bed, joint, back, long } = kit, [ usual, tall, deep ] = stone.size, next = long && ( () => long[ Math.floor( s.rng() * long.length ) ] );
-		for ( const [ n, into, sink, all ] of [ [ stone, deep, 0, stonesOn( shell, { long: usual, tall, joint, next } ) ], [ bed, 0.05, back, stonesOn( shell, { long: Math.min( 0.5, usual ), tall: Math.min( 0.3, tall ), joint: - 0.024 } ) ] ] as const ) for ( const { at, along, out, long: l, high, face, bows } of all ) {
+		const { stone, bed, joint, back, long } = kit, [ usual, tall, deep ] = stone.size, next = long && ( () => long[ Math.floor( s.rng() * long.length ) ] ), bends = [ 0.1, 0.3, 0.5, 0.7, 0.9 ].flatMap( ( u ) => [ 0.1, 0.3, 0.5, 0.7 ].map( ( v ) => Math.max( ...f.bend( u, v ).map( Math.abs ) ) ) ).sort( ( a, b ) => a - b ),
+			// ( a piece of mortar is flat: so small that where the face is bent its ends stay behind the stones )
+			flatter = Math.max( 0.12, Math.sqrt( 5 * back / Math.max( 1e-3, bends[ 15 ] ) ) );
+		for ( const [ n, into, sink, all ] of [ [ stone, deep, 0, stonesOn( shell, { long: usual, tall, joint, next } ) ], [ bed, 0.05, back, stonesOn( shell, { long: Math.min( 0.5, usual, flatter ), tall: Math.min( 0.3, tall, flatter ), joint: - 0.024 } ) ] ] as const ) for ( const { at, along, out, long: l, high, face, bows } of all ) {
 
-			// ( of a hollow the mortar follows the deepest place )
-			const mortar = n === bed, up = cross( out, along ), place = from( at, out, - into / 2 - sink + ( mortar ? Math.min( 0, bows ) : jog( s, 0.003 ) ) ), part = `${ name } ${ mortar ? 'mortar' : 'stone' }`;
+			// ( a stone's flat face touches the surface in its middle; of a hollow the mortar follows the deepest place )
+			const mortar = n === bed, up = cross( out, along ), place = from( at, out, - into / 2 - sink + ( mortar ? Math.min( 0, bows ) : Math.max( 0, bows ) + jog( s, 0.003 ) ) ), part = `${ name } ${ mortar ? 'mortar' : 'stone' }`;
 			s.place( face ? cutBlock( s, part, n, face.map( ( [ x, y ] ): Point => [ Math.round( x * 100 ) / 100, Math.round( y * 100 ) / 100 ] ), into, 1 ) : block( s, part, { ...n, size: [ flat( l ), flat( high ), into ] }, mortar ? 1 : 4 ), place, along, up, { older: jog( s, 0.18 ) } );
 
 		}
