@@ -60,6 +60,8 @@ export interface Rimed {
 	deep: number;
 	/** where it is thickest, in the shape's own room, and how far round there: x, y, z and that, metres, eight at the most; and after those, below 0: there is none, nor any frost. Only frost lies elsewhere. Without: it is as thick all over */
 	thickest: readonly ( readonly [ x: number, y: number, z: number, far: number ] )[];
+	/** so many of those places, the last that have ice, have a thin crust and nothing that stands */
+	shells: number;
 	/** what part of the crystals is clear, how much frost settles on them, and what part of the shape stays bare: 0 to 1 each */
 	clear: number;
 	rime: number;
@@ -70,14 +72,16 @@ export interface Rimed {
 	sweeps: readonly [ x: number, y: number, z: number ];
 	/** how much longer the one that leads a herd is than the others are for it: 1 a little, 4 it stands alone with small ones round its foot */
 	leads: number;
-	/** how much smaller and fewer they are where the lines of the shape begin than where they end, 0 to 1 */
+	/** how much smaller and fewer they are where the lines of the shape begin than where they end, 0 to 1; below 0: where they end */
 	tapers: number;
 	/** how thick the tall ones are, over how wide: below 1 they are blades that lie flat on the shape */
 	flat: number;
 	/** 1: they stand on the ground under the shape */
 	roots: number;
-	/** how white the seam is that runs up the middle of the tall ones, 0 to 1: the shaft of a feather, the heart of a blade */
+	/** how white the seam is that runs up the middle of the tall ones: 1 as the shaft of a feather, 2 as the heart of a blade */
 	seams: number;
+	/** how much the colour of each thins out from its foot to its tip, 0 to 1 */
+	pales: number;
 	/** how far the ground sinks in between the herds, metres: valleys, where only the crust lies */
 	dips: number;
 	/** how fast all of it turns about the middle of its shape, radians a second, so that light goes from face to face */
@@ -95,7 +99,7 @@ const cold = ( breath: number, dust: number ): Release[] => [
 	{ of: STEAM, leaves: 'goes', sizes: [ 2e-5, 1.4e-4 ], mass: dust, speed: [ 0.1, 0.9 ], opens: 0.8, lives: 2.2 },
 ];
 
-export const ice = element<Rimed>( 'ice', { spires: 480, herd: 16, tall: 0.34, slim: 0.09, splays: 0.8, druse: 3600, short: 0.08, crust: 2000, plate: 0.06, thick: 0.014, frost: 2000, frond: 0.06, creeps: 0.25, dust: 200, deep: 0.12, thickest: [], clear: 0.75, rime: 0.4, bare: 0, leans: 0.35, sweeps: [ 0, 0, 0 ], leads: 1, tapers: 0, flat: 1, roots: 0, seams: 0, grows: 0.7, stays: 0, dips: 0, turns: 0, glows: 0.0016, lives: 0.8, sparks: cold( 2e-3, 3e-3 ) } );
+export const ice = element<Rimed>( 'ice', { spires: 480, herd: 16, tall: 0.34, slim: 0.09, splays: 0.8, druse: 3600, short: 0.08, crust: 2000, plate: 0.06, thick: 0.014, frost: 2000, frond: 0.06, creeps: 0.25, dust: 200, deep: 0.12, thickest: [], shells: 0, clear: 0.75, rime: 0.4, bare: 0, leans: 0.35, sweeps: [ 0, 0, 0 ], leads: 1, tapers: 0, flat: 1, roots: 0, seams: 0, pales: 0, grows: 0.7, stays: 0, dips: 0, turns: 0, glows: 0.0016, lives: 0.8, sparks: cold( 2e-3, 3e-3 ) } );
 
 /** Lines from a middle outward, all as long: what runs over the ground comes to all sides at once. */
 const SPOKES = Array.from( { length: 48 }, ( _, i ) => [ [ 0, 0 ], [ 0.5 * Math.cos( i / 24 * Math.PI ), 0.5 * Math.sin( i / 24 * Math.PI ) ] ] );
@@ -103,20 +107,20 @@ const SPOKES = Array.from( { length: 48 }, ( _, i ) => [ [ 0, 0 ], [ 0.5 * Math.
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const iceOn: Fits<typeof ice> = {
 	ball: [ { what: { spires: 110, herd: 22, tall: 0.3, slim: 0.09, splays: 0.7, druse: 1500, short: 0.065, crust: 900, plate: 0.034, thick: 0.007, frost: 500, frond: 0.035, dust: 200, leans: 0, dips: 0.055, turns: 0.22, sparks: cold( 7e-4, 1e-3 ) } } ],
-	stream: [ { what: { stays: 2.2, grows: 0.5, spires: 1600, tall: 0.6, druse: 6400, short: 0.12, crust: 3000, plate: 0.08, dust: 1200, leans: 1.1, sparks: cold( 4e-3, 4e-3 ) } } ],
-	person: [ { what: { spires: 144, herd: 24, tall: 0.25, slim: 0.08, splays: 0.35, druse: 270, short: 0.03, crust: 1500, plate: 0.045, thick: 0.003, frost: 350, frond: 0.09, clear: 1, rime: 0.04, deep: 0, leans: 0.2, sweeps: [ 0.9, 0.5, 0 ], thickest: [ [ 0.1, 1.44, 0.2, 0.11 ], [ - 0.06, 1.44, - 0.18, 0.11 ], [ - 0.38, 1.4, 0, 0.12 ], [ 0.1, 0.96, 0.24, 0.12 ], [ 0.14, 0.35, 0.1, 0.15 ], [ 0.03, 0.35, - 0.12, 0.15 ], [ - 0.1, 1.6, 0.03, - 0.16 ] ] } } ],
-	ring: [ { what: { spires: 660, herd: 6, tall: 0.46, slim: 0.07, splays: 0.45, druse: 700, short: 0.07, crust: 500, plate: 0.03, thick: 0.006, leans: 1.7, tapers: 0.7, turns: - 0.5, frost: 600, sparks: cold( 1.2e-3, 2e-3 ) } } ],
-	blade: [ { where: blade( 1.1, 0.17 ), what: { spires: 20, herd: 20, tall: 1.4, slim: 0.06, flat: 0.4, seams: 0.8, splays: 1, leads: 3.5, druse: 1100, short: 0.05, crust: 0, leans: 40, frost: 0, dust: 60, clear: 1, rime: 0.25, sparks: cold( 2e-4, 1e-3 ) } } ],
-	wave: [ { where: going( figure( 3.2, SPOKES ), swells( () => 1, [ 0, - 0.9, 0 ] ) ), how: { points: [ [ 0, 0 ], [ 0.55, 1 ], [ 1.5, 1 ], [ 3.4, 0 ] ] }, what: { spires: 1680, herd: 7, tall: 1.3, slim: 0.065, splays: 0.3, druse: 3600, short: 0.12, crust: 3600, plate: 0.15, deep: 0.14, leans: 0.9, tapers: 0.85, roots: 1, grows: 0.3, creeps: 0.1, sparks: cold( 6e-3, 6e-3 ) } } ],
+	stream: [ { what: { stays: 2.2, grows: 0.3, spires: 2400, tall: 0.6, druse: 7200, short: 0.14, crust: 1200, plate: 0.045, deep: 0.08, clear: 0.92, dust: 1200, leans: 1.1, sparks: cold( 4e-3, 4e-3 ) } } ],
+	person: [ { what: { spires: 432, herd: 24, tall: 0.26, slim: 0.085, splays: 0.5, druse: 540, short: 0.05, crust: 1300, plate: 0.065, thick: 0.003, frost: 700, frond: 0.09, clear: 1, rime: 0.04, deep: 0.05, leans: 0.2, sweeps: [ 0.9, 0.5, 0 ], thickest: [ [ 0.1, 1.44, 0.2, 0.11 ], [ - 0.06, 1.44, - 0.18, 0.11 ], [ - 0.38, 1.4, 0, 0.12 ], [ 0.1, 0.96, 0.24, 0.12 ], [ 0.14, 0.35, 0.1, 0.13 ], [ 0.03, 0.35, - 0.12, 0.13 ], [ - 0.1, 1.28, 0.03, 0.15 ], [ - 0.1, 1.6, 0.03, - 0.16 ] ], shells: 1, sparks: cold( 7e-4, 3e-3 ) } } ],
+	ring: [ { what: { spires: 660, herd: 6, tall: 0.46, slim: 0.07, splays: 0.45, druse: 700, short: 0.07, crust: 500, plate: 0.03, thick: 0.006, leans: 1.7, tapers: 0.7, turns: - 0.5, frost: 600, deep: 0.08, clear: 0.9, sparks: cold( 1.2e-3, 2e-3 ) } } ],
+	blade: [ { where: blade( 1.1, 0.17 ), what: { spires: 20, herd: 20, tall: 1.4, slim: 0.06, flat: 0.4, seams: 2, pales: 0.6, splays: 1, leads: 3.5, tapers: - 1, druse: 1100, short: 0.05, crust: 0, leans: 40, frost: 0, dust: 60, clear: 1, rime: 0.25, sparks: cold( 2e-4, 1e-3 ) } } ],
+	wave: [ { where: going( figure( 3.2, SPOKES ), swells( () => 1, [ 0, - 0.9, 0 ] ) ), how: { points: [ [ 0, 0 ], [ 0.25, 1 ], [ 2.2, 1 ], [ 4, 0 ] ] }, what: { spires: 1680, herd: 7, tall: 1.3, slim: 0.065, splays: 0.3, druse: 3600, short: 0.12, crust: 3600, plate: 0.15, deep: 0.07, pales: 1, clear: 1, dust: 900, leans: 0.9, tapers: 0.85, roots: 1, grows: 0.18, creeps: 0.1, sparks: cold( 2e-2, 6e-3 ) } } ],
 	phoenix: [
 		{ what: { spires: 520, herd: 1, tall: 1.1, slim: 0.036, flat: 0.2, seams: 1, druse: 180, short: 0.08, crust: 0, leans: 12, frost: 0, clear: 1, rime: 0.3, grows: 0.5 } },
-		{ what: { spires: 1300, herd: 1, tall: 0.17, slim: 0.17, flat: 0.35, seams: 0.4, druse: 0, crust: 2200, plate: 0.045, thick: 0.012, deep: 0.16, leans: 3, frost: 0, grows: 0.5, sparks: [] } },
+		{ what: { spires: 1300, herd: 1, tall: 0.17, slim: 0.17, flat: 0.35, seams: 0.4, druse: 0, crust: 2200, plate: 0.045, thick: 0.012, deep: 0.12, leans: 3, frost: 0, grows: 0.5, sparks: [] } },
 		{ what: { spires: 400, herd: 1, tall: 0.8, slim: 0.036, flat: 0.2, seams: 1, druse: 90, short: 0.06, crust: 0, leans: 14, frost: 0, clear: 1, rime: 0.3, grows: 0.5, sparks: [] } },
 	],
 };
 
 /** The most crystals and energies at a time; the numbers of a crystal and of an energy; the corners of one (ice.wgsl); and the same of ferns (icefern.wgsl). */
-const MOST = 12288, ENERGIES = 16, CRYSTAL = 124, NUMBERS = 68, CORNERS = 54, FERNS = 6144, FERN = 12, FROND = 108, MOTES = 2048;
+const MOST = 12288, ENERGIES = 16, CRYSTAL = 128, NUMBERS = 72, CORNERS = 54, FERNS = 6144, FERN = 12, FROND = 108, MOTES = 2048;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 12;
 const GROWS = [ common, floor, shape, power, lumps, speck, crystal, fern, grown ], OVER = [ faces, shown, behind, seenpast, lumps, crystal, inner, overCode ];
@@ -161,15 +165,15 @@ export class Ice implements Drawer {
 		this.count = this.fronds = 0;
 		this.all.forEach( ( { form, one: { held: { what }, size, much } }, i ) => {
 
-			const { spires, herd, tall, slim, splays, druse, short, crust, plate, thick, clear, rime, bare, leans, grows, stays, frost, frond, creeps, dust, deep, turns, glows, dips, sweeps, leads, tapers, flat, roots, seams, thickest } = what as typeof ice, own = Math.floor( frost * much * room ), hangs = Math.min( dust, MOTES - grains ), many = [ spires, druse, crust ].map( ( n ) => Math.floor( n * much * fits ) );
+			const { spires, herd, tall, slim, splays, druse, short, crust, plate, thick, clear, rime, bare, leans, grows, stays, frost, frond, creeps, dust, deep, turns, glows, dips, sweeps, leads, tapers, flat, roots, seams, pales, shells, thickest } = what as typeof ice, own = Math.floor( frost * much * room ), hangs = Math.min( dust, MOTES - grains ), many = [ spires, druse, crust ].map( ( n ) => Math.floor( n * much * fits ) );
 			whole.set( [ form, this.count, ...many, Math.max( Math.round( herd ), 1 ) ], i * NUMBERS );
 			numbers.set( [ tall * size, slim, short * size, plate * size, thick * size, clear, leans, splays, grows * Math.sqrt( size ), stays * Math.sqrt( size ), bare, rime ], i * NUMBERS + 6 );
 			whole.set( [ this.fronds, own ], i * NUMBERS + 18 );
 			numbers.set( [ frond * size, creeps ], i * NUMBERS + 20 );
 			whole.set( [ grains, hangs ], i * NUMBERS + 22 );
 			numbers.set( [ deep * size, turns, glows, dips * size ], i * NUMBERS + 24 );
-			numbers.set( [ ...sweeps, leads, tapers, flat, roots, seams ], i * NUMBERS + 28 );
-			numbers.set( thickest.slice( 0, 8 ).flat(), i * NUMBERS + 36 );
+			numbers.set( [ ...sweeps, leads, tapers, flat, roots, seams, pales, shells ], i * NUMBERS + 28 );
+			numbers.set( thickest.slice( 0, 8 ).flat(), i * NUMBERS + 40 );
 			this.fronds += own;
 			grains += hangs;
 			this.count += many.reduce( ( a, b ) => a + b, 0 );

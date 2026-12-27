@@ -86,6 +86,7 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 	let cracked = ice[ which ].cracked;
 	let long = ice[ which ].long;
 	let wide = ice[ which ].wide;
+	let pales = ice[ which ].pales;
 	let stands_ = standsOf( which );
 	let pixel = distance( p, eye.at.xyz ) * 2 * length( eye.up.xyz ) / eye.up.w;
 	var out = Inner( vec3f( 0 ), vec3f( 1 ), p, d0, 0 );
@@ -114,7 +115,9 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 			let white = whiteAt( which, mix( a, z, ( f32( s ) + turn ) / f32( steps ) ), lot );
 			let hides = 1 - exp( - white * part );
 			out.milk += out.left * WHITE * hides;
-			out.left *= ( 1 - hides ) * exp( - TAKES * part );
+			// (what froze last is the clearest)
+			let high = mix( a.z, z.z, ( f32( s ) + turn ) / f32( steps ) ) / long;
+			out.left *= ( 1 - hides ) * exp( - TAKES * ( part * mix( 1.0, mix( 1.5, 0.08, smoothstep( 0.05, 0.85, high ) ), pales ) ) );
 
 		}
 		// the sheets that lie across the way
