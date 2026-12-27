@@ -1,4 +1,4 @@
-// needs: frame.wgsl, sea.wgsl and what answers wetAt
+// needs: frame.wgsl, sea.wgsl, shallows.wgsl and what answers wetAt
 // How wet the sea has left a place on its shore, and how what is wet shines.
 
 /** how rough what is damp shines, and what stands under a film */

@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl, facets.wgsl and what that needs, sea.wgsl and what answers frothAt
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl, facets.wgsl and what that needs, sea.wgsl, shallows.wgsl and what answers frothAt
 // Lights the water: a part of the light is mirrored by its face, the rest goes down, loses its red in every metre, meets the
 // ground, and comes back with what the water itself has scattered on the way. Foam lies on it, white as it is thick.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;

@@ -1,4 +1,4 @@
-// needs: frame.wgsl, kinds.wgsl, sea.wgsl and what answers shallowAt
+// needs: frame.wgsl, kinds.wgsl, sea.wgsl, shallows.wgsl
 // What of the lamp's light comes down through the water to each pixel that shows what lies under it, and how deep that is: the same for
 // the light round the eye and for that of what lies far off.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -8,7 +8,7 @@
 @group( 0 ) @binding( 3 ) var sunken: texture_storage_2d<rgba16float, write>;
 
 /** The sun's light on the ground under waves: gathered where they are lenses, spread where they are not. */
-fn netted( at: vec2f, deep: f32, river: bool ) -> f32 {
+fn netted( at: vec2f, deep: f32 ) -> f32 {
 
 	if ( deep < 0.02 ) { return 1; }
 	let d = min( deep, 9.0 ) * 0.25;
@@ -24,8 +24,8 @@ fn netted( at: vec2f, deep: f32, river: bool ) -> f32 {
 			textureSampleLevel( slopes, again, turnedBy( at + vec2f( 0, e ), a ) * own, k, lod ).xy - textureSampleLevel( slopes, again, turnedBy( at - vec2f( 0, e ), a ) * own, k, lod ).xy ) / ( 2 * e );
 
 	}
-	// ( and near the shore the long waves themselves, which stand steep there )
-	if ( ! river && deep < 6 ) {
+	// ( and near the eye the water's own waves, which stand steep where it is shallow )
+	if ( deep < 6 ) {
 
 		let own = shallowAt( at );
 		if ( own.part > 0 ) {
@@ -54,6 +54,6 @@ fn netted( at: vec2f, deep: f32, river: bool ) -> f32 {
 	let c = sqrt( 1 - ( 1 - sun.y * sun.y ) / 1.796 );
 	let past = 0.02 + 0.98 * pow( 1 - max( sun.y, 0.0 ), 5.0 );
 	let told = deepTold( deep, textureLoad( faces, at.xy, 0 ).w >= 1.5 );
-	textureStore( sunken, at.xy, vec4f( exp( -takesAt( told ) * deep / c ) * ( 1 - past ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep, told < 0 ), told ) );
+	textureStore( sunken, at.xy, vec4f( exp( -takesAt( told ) * deep / c ) * ( 1 - past ) * netted( p.xz - sun.xz / max( sun.y, 0.2 ) * deep * 0.6, deep ), told ) );
 
 }

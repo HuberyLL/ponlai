@@ -40,6 +40,7 @@ import { Far, STILL } from './things/Far.ts';
 import { SQUARES, Squares, SUNS } from './light/Squares.ts';
 import type { Things } from './things/Things.ts';
 import { Told } from './Told.ts';
+import seas from './water/sea.wgsl?raw';
 import { type Tides, Water } from './water/Water.ts';
 import kinds from './water/kinds.wgsl?raw';
 import type { Swell } from './water/Swell.ts';
@@ -136,7 +137,7 @@ export class OpenWorld {
 		kit.device.queue.writeTexture( { texture: lottery }, Uint8Array.from( { length: LOTS * LOTS }, ( _, k ) => { let h = Math.imul( k + 1, 0x9e3779b1 ); h = Math.imul( h ^ h >>> 15, 0x85ebca77 ); h = Math.imul( h ^ h >>> 13, 0xc2b2ae3d ); return ( h ^ h >>> 16 ) & 255; } ), { bytesPerRow: LOTS }, [ LOTS, LOTS, 1 ] );
 		this.bare = { maps: this.maps, smoothly: this.smoothly, lottery, rolling: kit.sampler( 'rolling', true, 'repeat', 'repeat' ) };
 		this.lawn = new Lawn( kit, green, this.bare );
-		this.water = new Water( kit, swell, from.tides, this.heights, this.lawn.highs, from.rivers, cooked.sea ?? - 1e4 );
+		this.water = new Water( kit, swell, things, { tides: from.tides, heights: this.heights, height: from.height, highs: this.lawn.highs, rivers: from.rivers, level: cooked.sea ?? - 1e4, side: cooked.size } );
 		this.around = surfaced && new Around( kit, things, this.tiles, this.frame, surfaced, from.height, this.heights, cooked.size );
 		this.nearer = kit.uniform( 'nearer', new Float32Array( 4 ) );
 		this.told = new Told( kit, things.lists );
@@ -178,10 +179,10 @@ export class OpenWorld {
 
 	}
 
-	/** Whether the light round the eye is all there. */
-	get lit(): boolean { return this.around?.ready ?? true; }
+	/** Whether the light round the eye is all there, and the water there moves as it does. */
+	get lit(): boolean { return ( this.around?.ready ?? true ) && this.water.shallows.ready; }
 
-	/** All that was gathered from the last pictures is forgotten; `light`: and the light round the eye, as when the eye leaps. */
+	/** All that was gathered from the last pictures is forgotten; `light`: and the light and the water round the eye, as when the eye leaps. */
 	jump( light = true ): void {
 
 		this.last = null;
@@ -190,7 +191,9 @@ export class OpenWorld {
 		this.tiles.jump();
 		this.things.jump();
 		this.sky.jump();
-		if ( light ) this.around?.jump();
+		if ( ! light ) return;
+		this.around?.jump();
+		this.water.shallows.jump();
 
 	}
 
@@ -252,7 +255,12 @@ export class OpenWorld {
 		} );
 		things.blow( BLOWS, 1, look.time, look.eye, view.focal );
 		// ( where none has been seen for a while its waves need not move; that they do again comes a few pictures late )
-		if ( ! last || this.told.dry < DRY ) water.move( look.time, last ? Math.max( 0, look.time - last.time ) : 0 ); else water.rest();
+		if ( ! last || this.told.dry < DRY || ! water.shallows.ready ) {
+
+			water.move( look.time, last ? Math.max( 0, look.time - last.time ) : 0 );
+			water.shallows.go( look.eye, look.time, last ? Math.max( 0, look.time - last.time ) : 0, this.tiles.settled && things.whole && ! things.missing );
+
+		} else water.rest();
 		kit.submit( 'eye', ( encoder ) => {
 
 			far.find( encoder, 'eye', still.clip, still, false );
@@ -310,7 +318,7 @@ export class OpenWorld {
 			run( 'fog gather', [ ...aloft, fog ], { last: this.fog[ now ], cells: this.fog[ 2 ] }, 20, 12, 1, 'gather', RIMS );
 			run( 'hollow', [ frame, hollow ], { depths: t.depth, facing: t.facing, last: this.hollowed ?? t.hollows[ hollows === t.hollows[ 0 ] ? 1 : 0 ], hollows }, ...half );
 			this.hollowed = hollows;
-			run( 'light', [ ...aloft, kinds, ...SHALLOWS, SOAKED, WGSL.spread, light ], { ...water.lies, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', RIMS );
+			run( 'light', [ ...aloft, kinds, seas, SOAKED, WGSL.spread, light ], { ...water.lies, moves: t.moves, fronts: t.front, colours: t.colours, facing: t.facing, depths: t.depth, lit: t.lit, hollows, fog: this.fog[ 2 ], maps: this.maps, near: t.near, nearer: this.nearer, sunken: t.wetted }, ...whole, 1, 'main', RIMS );
 			run( 'water', [ ...aloft, kinds, ...FACETS, ...SHALLOWS, wet ], { ...water.lies, met: t.met, lit: t.lit, depths: t.depth, fronts: t.front, faces: t.faces, wetted: t.wetted, watered: t.watered, fog: this.fog[ 2 ] }, ...whole, 1, 'main', RIMS );
 			run( 'free', [ ...aloft, heaven ], { free_out: sky.lies.free }, 1, 1, 1, 'stand_free', RIMS );
 			run( 'heaven', [ ...aloft, heaven ], { fronts: t.front, before: t.wetted, after: t.lit, ...beyond }, ...whole, 1, 'main', RIMS );
