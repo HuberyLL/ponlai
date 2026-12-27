@@ -72,8 +72,9 @@ const DEEP = { over: 0.5, chance: 0.4 };
  * (`into`). Fitted to path-traced heads of black hair, long and short, in the sun from the
  * front, from above and from behind. */
 const SHINE = { most: 0.75, into: 2.2, round: 0.35 };
-/** what a lash mirrors, as a share of what any other short hair does: they stand side by side in one line, and
- * with a hair's shine the sun turns all their roots grey at once, a pale rim round the eye */
+/** what a lash and a hair of a beard mirror, as a share of what any other hair does: they stand side by side in
+ * one line, and with a hair's shine the sun turns them all grey at once, a pale rim round the eye or a white
+ * upper lip */
 const DULL = 0.25;
 /** black hair lets so much more light through than one strand does by itself: some of it comes through
  * several (path-traced heads with the sun behind) */
@@ -343,7 +344,7 @@ export function hairMaterial( clouds: HairClouds ): THREE.MeshStandardNodeMateri
 	const toLight = dot( outward, l ), slanting = wide.div( wide.add( SAME_WAY ) ).div( clamp( toLight.add( 0.25 ).div( 1.25 ), 0.02, 1 ) );
 	const deep = mix( float( 1 ), under( slanting as unknown as F ), buried ), past = exp( taken.x.add( taken.y ).negate() );
 	const onTop = under( float( SHINE.into ).div( clamp( toLight.add( SHINE.round ).div( 1 + SHINE.round ), 0.01, 1 ) ) as unknown as F ).mul( SHINE.most );
-	const dull = select( kind.equal( LASH ), float( DULL ), float( 1 ) );
+	const dull = select( kind.equal( LASH ).or( kind.equal( BEARD ) ), float( DULL ), float( 1 ) );
 	// (off the surface, through the strands, handed on, as far as the hair there: PeopleLighting.ts `shares`)
 	const shares = varying( select( onHead, vec4( past.mul( mix( float( 1 ), onTop, buried ) ), past.mul( deep ), exp( taken.x.mul( mass.w ).add( taken.y ).negate() ).mul( pow( deep, mass.w ) ), past ), vec4( dull.mul( 0.45 ), 1, 1, 1 ) )
 		.mul( select( isHair, float( 1 ), overSkin ) ), 'vShares' ) as unknown as V4;
