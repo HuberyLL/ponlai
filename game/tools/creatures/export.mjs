@@ -1,10 +1,10 @@
 // Grows a creature's coat and its scales on its skin and writes them all as raw arrays for Blender:
-// export.mjs <out folder> <kind> [--least <width>] [--near <place>:<reach>:<width>] [--within <place>:<reach>] [--coat <file>] [--seed <n>] [--as <name>]
+// export.mjs <out folder> <kind> [--least <width>] [--most <hairs>] [--near <place>:<reach>:<width>] [--within <place>:<reach>] [--coat <file>] [--seed <n>] [--as <name>]
 //
 // The skin is read from <out>/bodies/<kind>.skin, which pull.mjs writes. <kind>.bin holds every array one
 // after another, <kind>.json where each lies in it, the bones, the coat's tones and what else the kind has.
 // Lengths are metres, x to the creature's left, y up, z ahead. `--least`: no hair thinner than this, in the
-// kind's own unit, and fewer instead ( a feather's barbs may be half as thin ); `--near`: but down to that width within a reach of a place ( the body's
+// kind's own unit, and fewer instead ( a feather's barbs may be half as thin ); `--most`: no more hairs than about so many, all of them thicker if need be; `--near`: but down to that width within a reach of a place ( the body's
 // own, by name: `head`, `nose`; or its <x>:<y>:<z> ), for a picture from near by. `--within`: hair only near a
 // place, for a picture that shows no more. `--coat`: a module whose default export takes the kind's coat
 // and gives the one to grow instead, for a trial of other numbers. `--as`: the files' name.
@@ -22,7 +22,7 @@ import { whiskersOn } from '../../../packages/render/creature/Whiskers.ts';
 import { KINDS } from '../../content/creatures/index.ts';
 
 const args = process.argv.slice( 2 ), option = ( name ) => args.includes( name ) ? args.splice( args.indexOf( name ), 2 )[ 1 ] : null;
-const least = Number( option( '--least' ) ?? 0 ), within = option( '--within' ), near = option( '--near' ), seed = Number( option( '--seed' ) ?? 1 ), as = option( '--as' ), other = option( '--coat' );
+const least = Number( option( '--least' ) ?? 0 ), most = Number( option( '--most' ) ?? Infinity ), within = option( '--within' ), near = option( '--near' ), seed = Number( option( '--seed' ) ?? 1 ), as = option( '--as' ), other = option( '--coat' );
 const [ out, name ] = args, kind = KINDS[ name ];
 if ( ! kind ) throw new Error( `no kind '${ name }'; there are ${ Object.keys( KINDS ).join( ', ' ) }` );
 const begun = performance.now(), say = ( what ) => console.log( `${ ( ( performance.now() - begun ) / 1000 ).toFixed( 1 ) } s  ${ what }` );
@@ -73,7 +73,7 @@ if ( coat ) {
 	if ( lie.hang.some( ( h ) => h > 0.01 ) ) add( 'hang', lie.hang );
 	say( 'the coat laid' );
 	const placeOf = ( w ) => w.length === 1 ? marks[ w[ 0 ] ] : w.map( Number ), w = within?.split( ':' ), q = near?.split( ':' );
-	const hair = growCoat( skin, sort, lie, { seed, least, within: w && { at: placeOf( w.slice( 0, - 1 ) ), reach: Number( w.at( - 1 ) ) }, near: q && { at: placeOf( q.slice( 0, - 2 ) ), reach: Number( q.at( - 2 ) ), fine: Number( q.at( - 1 ) ) } } );
+	const hair = growCoat( skin, sort, lie, { seed, least, most, within: w && { at: placeOf( w.slice( 0, - 1 ) ), reach: Number( w.at( - 1 ) ) }, near: q && { at: placeOf( q.slice( 0, - 2 ) ), reach: Number( q.at( - 2 ) ), fine: Number( q.at( - 1 ) ) } } );
 	add( 'hair', scaled( hair.point ) ); add( 'triangle', hair.triangle ); add( 'corner', hair.corner ); add( 'tone', hair.tone ); add( 'outer', hair.outer ); add( 'width', scaled( hair.width ) ); add( 'shade', hair.shade ); add( 'length', scaled( hair.length ) );
 	head.coat = { steps: hair.steps, count: hair.count, ...( sort.fibre && { fibre: sort.fibre } ), tones: lie.toneNames.map( ( t ) => ( { name: t, ...coat.tones[ t ] } ) ) };
 	say( `${ hair.count } hairs` );

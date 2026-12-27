@@ -14,15 +14,15 @@ const FACE: Place[] = [ 'nose', 'lip', 'bridge', 'face' ], FEET: Place[] = [ 'fo
 
 /** Long guard hairs over deep wool, longest round the neck and on the tail: a wolf's. */
 export const WINTER: Fur = { sort: PLUSH, sag: 0.45, long: {
-	nose: 1.6, lip: 3, chin: 4.5, bridge: 3.4, face: 6, brow: 10, crown: 22, cheek: 42, jowl: 38, jaw: 12, throat: 40,
+	nose: 1.5, lip: 2.2, chin: 3.5, bridge: 2, face: 4, brow: 6, crown: 14, cheek: 42, jowl: 36, jaw: 8, throat: 40,
 	nape: 56, ruff: 58, bib: 54, back: 42, rump: 38, flank: 35, breast: 50, belly: 38,
 	arm: 28, elbow: 17, foreleg: 9, forefoot: 7, thigh: 32, knee: 18, shank: 10, hindfoot: 7,
 	tailRoot: 38, tail: 54, tailTip: 48, earRoot: 13, ear: 5, earTip: 3.6, innerRoot: 22, innerEar: 16, innerTip: 7,
-}, but: { crown: { lift: 1.3 }, cheek: { wild: 1.3, lift: 1.15, lock: 1.2 }, throat: { wild: 1.4 }, bib: { wild: 1.5, lock: 1.2 }, breast: { wild: 1.5, lock: 1.2 }, tail: { stout: 1.3 }, tailTip: { lift: 0.62, stout: 1.3 }, innerRoot: { thick: 1.8 }, innerEar: { thick: 1.8 }, innerTip: { thick: 1.6 } } };
+}, but: { crown: { lift: 0.9 }, cheek: { wild: 1.3, lift: 1.15, lock: 1.2 }, throat: { wild: 1.4 }, bib: { wild: 1.5, lock: 1.2 }, breast: { wild: 1.5, lock: 1.2 }, tail: { stout: 1.3 }, tailTip: { lift: 0.62, stout: 1.3 }, innerRoot: { thick: 1.8 }, innerEar: { thick: 1.8 }, innerTip: { thick: 1.6 } } };
 
 /** Short and close, a little longer under the belly and on the cheeks: a tiger's. */
 export const CLOSE: Fur = { sort: SLEEK, sag: 0.4, long: {
-	nose: 1.6, lip: 3, chin: 8, bridge: 3, face: 5, brow: 7, crown: 9, cheek: 24, jowl: 26, jaw: 9, throat: 16,
+	nose: 1.4, lip: 2.4, chin: 6, bridge: 2, face: 3.2, brow: 4.4, crown: 7, cheek: 22, jowl: 24, jaw: 8, throat: 16,
 	nape: 12, ruff: 16, bib: 17, back: 8.5, rump: 8.5, flank: 9, breast: 15, belly: 19,
 	arm: 9, elbow: 12, foreleg: 6.5, forefoot: 4, thigh: 9, knee: 8, shank: 6.5, hindfoot: 4,
 	tailRoot: 9, tail: 10, tailTip: 10, earRoot: 10, ear: 5, earTip: 5, innerRoot: 20, innerEar: 14, innerTip: 7,
@@ -66,8 +66,8 @@ export const mane = ( long: number, { up = false, wide = 0.05 } = {} ): HairTuft
 
 /** All round the neck, from a line over the brow and behind the cheeks to the shoulders: a lion's. */
 export const collar = ( long: number, { hang = 0.4, lift = 1.05 } = {} ): HairTuft[] => [
-	{ where: { on: 'head', along: [ 1.2, 2 ], high: [ [ [ 1.2, 0.86 ], [ 1.4, 0.35 ], [ 1.62, - 0.6 ], [ 1.9, - 1 ] ], 1 ], soft: 0.09, ragged: 0.14, grain: 0.05 }, long: 0.68 * long, hang: 0.4 * hang, but: { lift: 1.1 * lift } },
-	{ where: [ { on: 'neck' }, { on: 'trunk', along: [ 0, 0.18 ], soft: 0.08 }, { on: 'fore', along: [ 0, 0.14 ], soft: 0.06 } ], long, hang, but: { lift } },
+	{ where: { on: 'head', along: [ 1.2, 2 ], high: [ [ [ 1.2, 0.86 ], [ 1.4, 0.35 ], [ 1.62, - 0.6 ], [ 1.9, - 1 ] ], 1 ], soft: 0.09, ragged: 0.14, grain: 0.05 }, long: 0.68 * long, hang: 0.4 * hang, but: { lift: 1.1 * lift, wild: 1.4, lock: 1.6 } },
+	{ where: [ { on: 'neck' }, { on: 'trunk', along: [ 0, 0.18 ], soft: 0.08 }, { on: 'fore', along: [ 0, 0.14 ], soft: 0.06 } ], long, hang, but: { lift, wild: 1.5, lock: 1.9 } },
 ];
 
 /** Upright along the spine from the poll to the loins: a boar's when it is angry. */
