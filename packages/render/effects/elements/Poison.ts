@@ -40,8 +40,16 @@ export interface Brewed {
 	rolls: number;
 	/** what part of the sheets hang open, as cloth does */
 	veils: number;
-	/** how brightly it glows where it is thin */
+	/** what part of them creeps over the ground under it */
+	pools: number;
+	/** what part of it stays on a shape that goes by; the rest is left hanging where that was */
+	rides: number;
+	/** on how much of each line of a shape it is let go, from where the line begins: a body's lines run on into the air above it, as flames do, and ink does not */
+	among: number;
+	/** how thin it is where it comes apart, and how brightly its edges glow there (in `hot`), and all of it (in `cool`) */
+	tears: number;
 	glow: number;
+	smoulders: number;
 	/** how much of it lies in fine streaks */
 	fine: number;
 	/** the light it turns back, and how much it takes of red, green and blue */
@@ -56,16 +64,16 @@ export interface Brewed {
 }
 
 export const poison = element<Brewed>( 'poison', {
-	many: 120, thick: 1.2, sinks: 0.15, rolls: 2, veils: 0.2, glow: 0.004, fine: 0.6, body: [ 0.12, 0.05, 0.14 ], takes: [ 1, 1.4, 0.75 ],
-	sheen: 0.5, bubbles: 14, drops: 6, blisters: 0.035,
-	broad: 0.055, lifts: 0.11, runs: 0.05, long: 0.8, lives: 1.5, clings: 3, curls: 1, frays: 0.6,
-	hot: nightly( [ 0.62, 0.85, 0.08 ] ), cool: nightly( [ 0.4, 0.6, 0.05 ] ), gives: 0.0004,
+	many: 90, thick: 1.4, sinks: 0.17, rolls: 2.6, veils: 0.25, pools: 0, rides: 0.5, among: 1, tears: 0.15, glow: 0.016, smoulders: 0.0004, fine: 0.5, body: [ 0.22, 0.08, 0.26 ], takes: [ 1, 1.4, 0.85 ],
+	sheen: 0.4, bubbles: 8, drops: 6, blisters: 0.07,
+	broad: 0.065, lifts: 0.11, runs: 0.1, long: 0.8, lives: 1.6, clings: 3, curls: 1, frays: 0.6,
+	hot: nightly( [ 0.5, 0.95, 0.05 ] ), cool: nightly( [ 0.3, 0.03, 0.42 ] ), gives: 0.0004,
 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const poisonOn: Fits<typeof poison> = {
-	stream: [ { what: { many: 620, broad: 0.09, lifts: 0.2, sinks: 0.25, bubbles: 40, drops: 16 } } ],
-	person: [ { what: { many: 600, broad: 0.06, runs: - 0.12, lifts: 0.05, bubbles: 30, drops: 12 } } ],
+	stream: [ { what: { many: 900, broad: 0.1, lifts: 0.14, sinks: 0.26, veils: 0.4, lives: 1.8, bubbles: 24, drops: 12 } } ],
+	person: [ { what: { many: 520, broad: 0.07, runs: 0.3, lifts: 0.05, sinks: 0.24, pools: 0.2, among: 0.12, bubbles: 24, drops: 12 } } ],
 	ring: [ { what: { many: 420 } } ],
 	blade: [ { what: { many: 260 } } ],
 	wave: [ { what: { many: 700 } } ],
@@ -73,8 +81,10 @@ export const poisonOn: Fits<typeof poison> = {
 };
 
 /** The most sheets and energies at a time; corners to a sheet, places on it at which light is asked for, numbers of an energy, and cells each way in which it shades itself (poison.wgsl). */
-const SHEETS = 1024, ENERGIES = 32, ROUND = 24, ALONG = 32, ASKS = 4, NUMBERS = 16, CELLS = 48;
-const CORNERS = ROUND * ALONG, EACH = ( ALONG - 1 ) * ROUND * 6;
+const SHEETS = 1024, ENERGIES = 32, ROUND = 24, ALONG = 32, ASKS = 4, NUMBERS = 28, CELLS = 48;
+const CORNERS = ROUND * ALONG;
+/** The corners of every square of a sheet, two triangles each; as it is drawn a sheet has one corner more round it (poison.wgsl `cornerOf`). */
+const SQUARES = Uint16Array.from( Array.from( { length: ( ALONG - 1 ) * ROUND }, ( _, n ) => { const a = Math.floor( n / ROUND ) * ( ROUND + 1 ) + n % ROUND, b = a + ROUND + 1; return [ a, a + 1, b + 1, a, b + 1, b ]; } ).flat() );
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 24;
 const FLOWS = [ common, shape, power, curled, volume, floor, brewed, flow ], SKINS = [ common, volume, writes, shape, power, speck, brewed, skin ], DRAWN = [ common, lumps, castmap, brewed, drawn ], OVER = [ speck, brewed, overCode ];
@@ -97,12 +107,13 @@ export class Poison implements Drawer {
 	private readonly summed: GpuBuffer;
 	private readonly lights: GpuBuffer;
 	private readonly shade: GpuTexture;
+	private readonly squares: GpuBuffer;
 	private readonly asked: Specks;
 	private pictures: GpuTexture[] = [];
 
 	constructor( private readonly lent: Lent ) {
 
-		const { kit } = lent, { STORAGE, COPY_DST } = BUFFER;
+		const { kit } = lent, { STORAGE, COPY_DST, INDEX } = BUFFER;
 		this.now = kit.uniform( 'now, for ink', new Float32Array( 4 ) );
 		this.toward = kit.uniform( 'toward the sun, for ink', new Float32Array( 4 ) );
 		this.box = kit.uniform( 'round ink', new Float32Array( 4 ) );
@@ -115,6 +126,8 @@ export class Poison implements Drawer {
 		this.summed = kit.buffer( 'cells of ink', CELLS ** 3 * 4, STORAGE | COPY_DST );
 		this.lights = kit.buffer( 'light on ink', SHEETS * ASKS * 32, STORAGE );
 		this.shade = kit.texture( 'ink in its own shade', 'rgba16float', [ CELLS, CELLS, CELLS ], TEXTURE.SAMPLED | TEXTURE.STORAGE, '3d' );
+		this.squares = kit.buffer( 'squares of ink', SQUARES.byteLength, INDEX | COPY_DST );
+		kit.device.queue.writeBuffer( this.squares, 0, SQUARES );
 		this.asked = new Specks( kit, SHEETS * ASKS );
 
 	}
@@ -126,9 +139,9 @@ export class Poison implements Drawer {
 		const wanted = this.all.map( ( { one } ) => Math.round( ( one.held.what as typeof poison ).many * Math.min( Math.sqrt( one.much ), 2 ) ) ), small = this.all.reduce( ( n, { one } ) => { const { bubbles, drops } = one.held.what as typeof poison; return n + bubbles + drops; }, 0 ), fits = Math.min( ( SHEETS - small ) / Math.max( wanted.reduce( ( a, b ) => a + b, 0 ), 1 ), 1 );
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { thick, sinks, rolls, veils, glow, fine, body, takes, sheen, blisters, bubbles, drops } = one.held.what as typeof poison, count = Math.floor( wanted[ i ] * fits );
+			const { hot, cool, thick, sinks, rolls, veils, pools, rides, among, tears, glow, smoulders, fine, body, takes, sheen, blisters, bubbles, drops } = one.held.what as typeof poison, count = Math.floor( wanted[ i ] * fits );
 			whole.set( [ form, count ], i * NUMBERS );
-			numbers.set( [ thick, sinks * Math.sqrt( one.size ), rolls, veils, glow, fine, ...body, blisters * one.size, ...takes, sheen ], i * NUMBERS + 2 );
+			numbers.set( [ thick, sinks * Math.sqrt( one.size ), rolls, veils, pools, fine, ...body, blisters * one.size, ...takes, sheen, ...hot.map( ( v ) => v * glow ), tears, ...cool.map( ( v ) => v * smoulders ), rides, among ], i * NUMBERS + 2 );
 			[ count, bubbles, drops ].forEach( ( n, what ) => { for ( let own = 0; own < n; own ++ ) sheets.push( i, own, what, 0 ); } );
 
 		} );
@@ -213,7 +226,14 @@ export class Poison implements Drawer {
 		const { lent: { kit }, corners, skins, toward } = this;
 		if ( this.there.length === 0 || this.count === 0 ) return;
 		kit.render( 'ink as the sun sees it', DRAWN, { vertex: 'sunward', fragment: 'shaded', depth: SUNWARD } ).set( pass, { ...sun, corners, skins, toward } );
-		pass.draw( EACH, this.count );
+		this.sheetsOf( pass );
+
+	}
+
+	private sheetsOf( pass: RenderPass ): void {
+
+		pass.setIndexBuffer( this.squares, 'uint16' );
+		pass.drawIndexed( SQUARES.length, this.count );
 
 	}
 
@@ -242,7 +262,7 @@ export class Poison implements Drawer {
 
 			const pass = encoder.beginRenderPass( { label, colorAttachments: into.map( ( picture ) => ( { view: picture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ clear, clear, clear, clear ] } ) ), depthStencilAttachment: { view: seen.depth.createView(), depthReadOnly: true } } );
 			kit.render( label, DRAWN, { fragment, targets: into.map( ( { format } ) => ( { format, blend } ) ), depth: BEHIND_THINGS } ).set( pass, bindings );
-			pass.draw( EACH, this.count );
+			this.sheetsOf( pass );
 			pass.end();
 
 		} );
@@ -253,6 +273,6 @@ export class Poison implements Drawer {
 
 	}
 
-	destroy(): void { for ( const one of [ this.now, this.toward, this.box, this.takes, this.airy, this.brews, this.sheets, this.corners, this.skins, this.summed, this.lights, this.shade, this.asked, ...this.pictures ] ) one.destroy(); }
+	destroy(): void { for ( const one of [ this.now, this.toward, this.box, this.takes, this.airy, this.brews, this.sheets, this.corners, this.skins, this.summed, this.lights, this.shade, this.squares, this.asked, ...this.pictures ] ) one.destroy(); }
 
 }

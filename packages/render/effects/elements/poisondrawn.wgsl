@@ -25,6 +25,7 @@ struct Shown {
 	@location( 4 ) even: vec3f,        // the light it turns toward the eye, were it white
 	@location( 5 ) beam: vec3f,
 	@location( 6 ) @interpolate( flat ) which: vec3u,
+	@location( 7 ) fresh: f32,         // how much of its ink is still there, however far it has been drawn out
 }
 
 fn cellAt( p: vec3f ) -> vec3f { return ( p - box.low ) / ( box.cell * f32( CELLS_ ) ); }
@@ -32,23 +33,15 @@ fn cellAt( p: vec3f ) -> vec3f { return ( p - box.low ) / ( box.cell * f32( CELL
 @vertex fn vs( @builtin( vertex_index ) v: u32, @builtin( instance_index ) sheet: u32 ) -> Shown {
 
 	var out: Shown;
-	out.clip = vec4f( 0, 0, 2, 1 );
-	let square = v / 6;
-	let i = square % ROUND;
-	let j = square / ROUND;
-	let first = sheet * CORNERS;
-	if ( corners[ first + j * ROUND + i ].ink < 0 && i + 1 == ROUND ) { return out; }
-	let right = ( i + 1 ) % ROUND;
-	if ( skins[ first + j * ROUND + i ].thick + skins[ first + j * ROUND + right ].thick + skins[ first + ( j + 1 ) * ROUND + i ].thick + skins[ first + ( j + 1 ) * ROUND + right ].thick <= 0 ) { return out; }
-	let k = v % 6;
-	let u = select( 0u, 1u, k == 1 || k == 2 || k == 4 );
-	let w = select( 0u, 1u, k == 2 || k == 4 || k == 5 );
-	let n = first + ( j + w ) * ROUND + ( i + u ) % ROUND;
+	let i = v % DRAWN_;
+	let j = v / DRAWN_;
+	let n = cornerOf( sheet * CORNERS, i, j, corners[ sheet * CORNERS + j * ROUND ].ink < 0 );
 	out.at = corners[ n ].at;
 	out.faces = unfolded( unpack2x16snorm( skins[ n ].faces ) );
 	out.thick = skins[ n ].thick;
-	out.spot = vec2f( f32( i + u ) / f32( ROUND ), f32( j + w ) / f32( ALONG - 1 ) );
-	let along = clamp( ( f32( j + w ) - 3 ) / 9, 0, f32( ASKS - 1 ) );
+	out.fresh = smoothstep( 0.05, 0.6, abs( corners[ n ].ink ) );
+	out.spot = vec2f( f32( i ) / f32( ROUND ), f32( j ) / f32( ALONG - 1 ) );
+	let along = clamp( ( f32( j ) - 3 ) / 9, 0, f32( ASKS - 1 ) );
 	let a = 2 * ( sheet * ASKS + min( u32( along ), ASKS - 2 ) );
 	let t = along - f32( min( u32( along ), ASKS - 2 ) );
 	let left = textureSampleLevel( shade, softly, cellAt( out.at ), 0 );
@@ -61,34 +54,37 @@ fn cellAt( p: vec3f ) -> vec3f { return ( p - box.low ) / ( box.cell * f32( CELL
 
 }
 
-/** How deep the ink lies along the ray: streaks are drawn out along the way it went. */
-fn deepAt( s: Shown ) -> f32 {
+/** How deep the ink lies along the ray, and how much of the light of its edges is seen there. Its skin glows: so that light, too, lies deepest where a fold turns its side to the eye, and draws the fold as one long line; a little of it runs along where the skin has become too thin and comes apart. */
+struct Deep { deep: f32, edge: f32 }
+fn deepAt( s: Shown ) -> Deep {
 
 	let b = brews[ s.which.x ];
-	let d = normalize( s.at - eye.at.xyz );
-	let q = vec3f( s.spot.x * 2, s.spot.y * 0.16, f32( s.which.y ) * 0.137 );
+	let faces = abs( dot( normalize( s.faces ), normalize( s.at - eye.at.xyz ) ) );
+	let c = max( faces, 0.12 );
+	// (streaks are drawn out along the way it went)
+	let lumps = lumpsAt( vec3f( s.spot.x * 2, s.spot.y * 0.16, f32( s.which.y ) * 0.137 ) );
 	let wide = fwidth( s.spot.x ) * 2;
-	let lumps = lumpsAt( q );
-	let fine = select( 0, b.fine * clamp( 1.6 - 24 * wide, 0, 1 ), s.which.z == SHEET );
-	let thick = s.thick * exp( fine * 2.4 * lumps.x );
-	return thick / max( abs( dot( normalize( s.faces ), d ) ), 0.12 );
+	let thick = s.thick * exp( b.fine * clamp( 1.6 - 24 * wide, 0, 1 ) * 2.4 * lumps.x );
+	let l = log( max( s.thick, 1e-5 ) / b.tears ) + 0.9 * b.fine * lumps.x;
+	// (a line no thinner than a pixel, and as much the fainter as it is wider than it should be)
+	let line_ = max( 1.2 * fwidth( l ), 0.1 );
+	let torn = pow( max( 1 - abs( l ) / line_, 0 ), 2 ) * min( 0.2 / line_, 1 );
+	// (bright here and there, and most of it hardly at all)
+	let bright = mix( 0.06, 1, smoothstep( 0.0, 0.5, lumpsAt( vec3f( s.spot.x, s.spot.y * 0.5, f32( s.which.y ) * 0.271 + 0.3 ) ).y ) );
+	// (what lies flat on the ground is all seen from the side: it would be nothing but light)
+	let lies = 1 - smoothstep( 0.8, 0.97, abs( normalize( s.faces ).y ) );
+	if ( s.which.z != SHEET ) { return Deep( s.thick / c, 0.2 * pow( 1 - faces, 3 ) * smoothstep( 0.0, 0.3, s.thick ) ); }
+	return Deep( thick * mix( 0.25, 1, smoothstep( - 0.6, 0.6, l ) ) / c, ( pow( 1 - faces, 5 ) * exp( - 0.8 * s.thick ) * ( 1 - exp( - 3 * s.thick ) ) * lies + 0.15 * torn ) * bright * s.fresh );
 
 }
 
-/** Veins: where a noise that is drawn out along the sheet goes through 0, no thinner than a pixel, some bright and most faint. */
-fn veins( s: Shown ) -> f32 {
-
-	let a = lumpsAt( vec3f( s.spot.x * 2, s.spot.y * 0.22, f32( s.which.y ) * 0.211 + 0.4 ) );
-	let wide = max( 1.3 * fwidth( a.y ), 0.035 );
-	let line_ = max( 1 - abs( a.y ) / wide, 0 );
-	return select( 0, line_ * line_ * ( 0.035 / wide ) * ( 0.15 + 3 * smoothstep( 0.0, 0.6, a.w ) ), s.which.z == SHEET );
-
-}
-const GREEN = vec3f( 2.2, 2.55, 0.04 );
+/** So thin it is not there: what has not been let go yet, or is over. */
+const NONE = 1e-4;
 
 /** From where to where it lies, metres off. */
 @fragment fn ranged( s: Shown ) -> @location( 0 ) vec4f {
 
+	if ( s.thick < NONE ) { discard; }
 	let far = distance( s.at, eye.at.xyz );
 	return vec4f( - far, far, 0, 0 );
 
@@ -100,7 +96,8 @@ struct Told { @location( 0 ) nearer: vec4f, @location( 1 ) farther: vec4f }
 /** Of each how much of it lies before the end of every slice. */
 @fragment fn summed( s: Shown ) -> Told {
 
-	let deep = deepAt( s );
+	let deep = deepAt( s ).deep;
+	if ( s.thick < NONE ) { discard; }
 	let at = sliceOf( s, textureLoad( ranges, vec2u( s.clip.xy ), 0 ).xy );
 	return Told( deep * clamp( vec4f( 1, 2, 3, 4 ) - at, vec4f( 0 ), vec4f( 1 ) ), deep * clamp( vec4f( 5, 6, 7, 8 ) - at, vec4f( 0 ), vec4f( 1 ) ) );
 
@@ -131,7 +128,9 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 
 	let b = brews[ s.which.x ];
 	let pixel = vec2u( s.clip.xy );
-	let deep = deepAt( s );
+	let ink = deepAt( s );
+	if ( s.thick < NONE ) { discard; }
+	let deep = ink.deep;
 	let at = min( sliceOf( s, textureLoad( ranges, pixel, 0 ).xy ), SLICES - 1e-3 );
 	let a = textureLoad( nearer, pixel, 0 );
 	let c = textureLoad( farther, pixel, 0 );
@@ -141,11 +140,14 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 	// (less what it has told of itself)
 	let before = max( mix( sums[ k ], sums[ k + 1 ], f ) - deep * f * ( 1 - f ), 0 );
 	let own = 1 - exp( - b.takes * deep );
-	// (hardly at all as a whole: what glows are fine veins in it, that run the way it went)
-	let shines = b.glow * ( 0.03 * exp( - 2.5 * s.thick ) * own + veins( s ) * ( 1 - exp( - 5 * s.thick ) ) * exp( - 0.4 * deep ) );
-	let sends = b.body * ( s.even + s.beam );
-	let sheen = select( b.sheen * own, vec3f( 1 ), s.which.z != SHEET ) * sheenOf( b, s, normalize( s.at - eye.at.xyz ), select( 0.0, 1.0, s.which.z != SHEET ) );
-	return vec4f( ( sends * own + shines * GREEN + sheen ) * exp( - b.takes * before ), 0 );
+	// Light that comes back from deep in it has gone through it twice: where there is much of it it is black, where there is
+	// little a grey breath, and only between the two does it show its colour.
+	let grey = dot( b.body, vec3f( 0.35 ) ) * vec3f( 0.95, 0.88, 1.1 );
+	let sends = mix( grey, b.body, smoothstep( 0.1, 0.9, deep ) ) * exp( - 0.5 * deep ) * ( s.even + s.beam ) + b.core * exp( - 0.35 * deep );
+	let d = normalize( s.at - eye.at.xyz );
+	let small = s.which.z != SHEET;
+	let sheen = select( b.sheen * own, vec3f( 1 ), small ) * sheenOf( b, s, d, select( 0.0, 1.0, small ) );
+	return vec4f( ( sends * own + b.edge * ink.edge + sheen ) * exp( - b.takes * before ), 0 );
 
 }
 
@@ -154,13 +156,8 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 @vertex fn sunward( @builtin( vertex_index ) v: u32, @builtin( instance_index ) sheet: u32 ) -> Shown {
 
 	var out: Shown;
-	out.clip = vec4f( 0, 0, 2, 1 );
-	let i = v / 6 % ROUND;
-	let j = v / 6 / ROUND;
-	let first = sheet * CORNERS;
-	if ( corners[ first + j * ROUND + i ].ink < 0 && i + 1 == ROUND ) { return out; }
-	let k = v % 6;
-	let n = first + ( j + select( 0u, 1u, k == 2 || k == 4 || k == 5 ) ) * ROUND + ( i + select( 0u, 1u, k == 1 || k == 2 || k == 4 ) ) % ROUND;
+	let j = v / DRAWN_;
+	let n = cornerOf( sheet * CORNERS, v % DRAWN_, j, corners[ sheet * CORNERS + j * ROUND ].ink < 0 );
 	out.at = corners[ n ].at;
 	out.faces = unfolded( unpack2x16snorm( skins[ n ].faces ) );
 	out.thick = skins[ n ].thick;

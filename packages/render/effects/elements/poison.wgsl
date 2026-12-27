@@ -8,12 +8,20 @@ struct Brew {
 	sinks: f32,       // how fast it comes to sink, metres a second
 	rolls: f32,       // how much its heads roll up, over how fast they go
 	veils: f32,       // what part of the sheets hang open, as cloth does; the others close round as a finger does
-	glow: f32,        // how brightly it glows where it is thin
+	pools: f32,       // what part of them creeps over the ground under the shape
 	fine: f32,        // how much of it lies in fine streaks
 	body: vec3f,      // the light it turns back where it is thick
 	blisters: f32,    // how large its largest bubble is, across, metres
 	takes: vec3f,     // how much it takes of red, green and blue, over `thick`
 	sheen: f32,       // how wet it looks
+	edge: vec3f,      // the light of its edges, where it is so thin that it comes apart
+	tears: f32,       // how thin that is
+	core: vec3f,      // and the light of the rest of it
+	rides: f32,       // what part of it stays on a shape that goes by, and is not left behind
+	among: f32,       // on how much of each line it is let go, from where that begins
+	spare: f32,
+	spare_: f32,
+	spare__: f32,
 }
 /** One of its sheets, one of its bubbles or one of its drops, and which of these it is. */
 struct Sheet { brew: u32, own: u32, what: u32, spare: u32 }
@@ -31,6 +39,9 @@ struct Box { low: vec3f, cell: f32 }
 const ROUND = 24u;
 const ALONG = 32u;
 const CORNERS = ROUND * ALONG;
+/** As it is drawn it has one more round it: the first again where it closes, the last again where it hangs open, so that nothing lies between. */
+const DRAWN_ = ROUND + 1;
+fn cornerOf( first: u32, i: u32, j: u32, open: bool ) -> u32 { return first + j * ROUND + select( i % ROUND, min( i, ROUND - 1 ), open ); }
 /** Places along a sheet at which light is asked for. */
 const ASKS = 4u;
 const CELLS_ = 48u;
