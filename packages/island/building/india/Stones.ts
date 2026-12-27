@@ -37,6 +37,13 @@ export const REDBRICK = stoned( SANDSTONE, [ [ 0.42, 0.165, 0.085 ], [ 0.37, 0.1
 
 /** One colour laid on plaster, a little faded: what a tower's figures are painted in, and lime. */
 export const painted = ( colour: Colour, worn = 0.12 ): Look => { const k = ( f: number, w = 0 ): Colour => colour.map( ( v ) => v * f + w ) as unknown as Colour; return { ...SANDSTONE.cut, surface: 'gypsum', chips: undefined, skin: { ...SANDSTONE.cut.skin, beds: [ k( 1 ), k( 0.9 ), k( 0.94, 0.03 ) ], differ: 0.05, coats: [ { colour: [ k( 0.55, 0.03 ), k( 0.4, 0.03 ) ], share: worn + 0.1, cover: 0.4, length: 0.25, streak: 3, roughness: 0.95 }, { colour: [ k( 0.7, 0.2 ), k( 0.65, 0.16 ) ], share: worn, cover: 0.45, length: 0.09, roughness: 0.95 } ] }, fresh: { colour: [ 0.6, 0.56, 0.48 ], share: 0.2 } }; };
+/** The same as a thin coat, for a thing whose pieces have colours of their own ( `hue` ): what runs down it only darkens each of them. */
+export const coated = ( colour: Colour ): Look => {
+
+	const k = ( f: number ): Colour => colour.map( ( v ) => v * f ) as unknown as Colour, under = painted( [ 0.62, 0.57, 0.48 ] );
+	return { ...under, layers: [ { thick: 0.0002, off: { share: 0.04, flake: 0.02, length: 0.3, ragged: 0.8, rubbed: 0.3 }, skin: { ...under.skin, beds: [ k( 1 ), k( 0.9 ), k( 1.06 ) ], coats: [ { colour: [ k( 0.62 ), k( 0.48 ) ], share: 0.24, cover: 0.5, length: 0.25, streak: 3, roughness: 0.95 }, { colour: [ k( 1.18 ), k( 1.08 ) ], share: 0.14, cover: 0.5, length: 0.09, roughness: 0.95 } ] } } ] };
+
+};
 export const PAINTS = { blue: [ 0.12, 0.33, 0.5 ], sky: [ 0.32, 0.55, 0.63 ], green: [ 0.12, 0.38, 0.24 ], leaf: [ 0.33, 0.5, 0.24 ], yellow: [ 0.72, 0.5, 0.13 ], cream: [ 0.72, 0.6, 0.4 ], rose: [ 0.65, 0.27, 0.23 ], red: [ 0.45, 0.075, 0.045 ], skin: [ 0.6, 0.36, 0.22 ], violet: [ 0.32, 0.2, 0.4 ], white: [ 0.72, 0.7, 0.63 ], pink: [ 0.72, 0.42, 0.36 ] } as const satisfies Readonly<Record<string, Colour>>;
 /** Gold leaf on what lies under it: whole on a roof's ornaments, thin where hands reach. */
 export const GOLD: Look = { ...CAST, layers: CAST.layers?.map( ( l ) => ( { ...l, skin: { ...LEAF_GOLD, ...l.skin }, off: l.off && { ...l.off, share: 0.03 } } ) ), chips: undefined };

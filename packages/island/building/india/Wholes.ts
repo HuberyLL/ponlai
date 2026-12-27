@@ -59,7 +59,7 @@ export const INDIA_WHOLE_SAMPLES: Readonly<Record<string, Sample<typeof INDIA>>>
 	spiretemple: ( build, numbers, seed ) => whole( build, numbers, seed, 'manytowers', 8 ),
 	spiretempleruin: ( build, numbers, seed ) => whole( build, numbers, seed, 'manytowers', 8, { age: 0.6, decay: RUIN } ),
 	/** the bands of figures on the wall of its shrine, from close by */
-	figurebands: ( build, numbers, seed ) => whole( build, numbers, seed, 'manytowers', 3.4, { near: ( [ x, y, z ] ) => x > - 8 && x < 3 && y > 2 && y < 14.6 && z > 3 } ),
+	figurebands: ( build, numbers, seed ) => whole( build, numbers, seed, 'manytowers', 3, { near: ( [ x, y, z ] ) => x > - 8 && x < 3 && y > 2 && y < 14.6 && z > 3 } ),
 	figuregate: ( build, numbers, seed ) => whole( build, numbers, seed, 'gatetower', 7 ),
 	/** a corner of the painted storeys */
 	paintedcorner: ( build, numbers, seed ) => whole( build, numbers, seed, 'gatetower', 1.3, { near: ( [ x, y, z ] ) => x > 3 && y > 11 && y < 27 && z > - 3 } ),
