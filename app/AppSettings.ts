@@ -26,11 +26,12 @@ export const APP_SETTINGS = {
 	place: { type: 'text', default: 'none', about: 'the address the `detail`, `wood`, `cove`, `glade` and `sky` scenes read what they draw from and send their pictures to; for `ui`, the interface it shows, as `town`' },
 	who: { type: 'list', default: 'seven of all ages', about: 'who stands in the test scene `people`, by the names of their files' },
 	// the motion preview (motions.html)
-	motion: { type: 'choice', default: 'Idle', values: [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp', 'sit', 'lie', 'walk', 'kneel', 'wake' ], about: 'what `motions.html` plays: one of the islanders\' clips, or a sequence the game joins (`sit`, `lie`, `walk`, `kneel`, `wake`)' },
+	motion: { type: 'text', default: 'free', about: 'the way of moving `motions.html` shows, one of the motion library\'s (`tools/motion/library.json`)' },
+	motionThing: { type: 'text', default: '', about: 'the thing the islander holds on `motions.html`, one of `app/motions/things.ts` (none: what the way of moving is shown with)' },
+	motionSex: { type: 'choice', default: 'male', values: [ 'male', 'female' ], about: 'the sex of the islander on `motions.html`' },
+	motionAge: { type: 'number', default: '30', range: [ 2, 100 ], about: 'the age of the islander on `motions.html` (years)' },
 	motionView: { type: 'choice', default: 'three-quarter', values: [ 'front', 'side', 'top', 'three-quarter' ], about: 'the side `motions.html` looks at the islander from' },
 	joints: { type: 'switch', default: 'off', about: 'shows the islander\'s joints on `motions.html`' },
-	motionClose: { type: 'switch', default: 'off', about: 'frames the islander as it is at the shown time on `motions.html`, not the whole motion' },
-	motionReport: { type: 'text', default: 'none', about: 'the address of a motion check\'s report, whose flags `motions.html` marks' },
 	// the camera page (cameras.html)
 	shot: { type: 'text', default: 'none', about: 'the shot `cameras.html` holds, by its name in packages/camera/shots.ts, `t` seconds after it began' },
 	shotAt: { type: 'text', default: '0,2,0', about: 'where the person stands whom that shot is on: x and z (m) and the way they face (degrees)' },

@@ -18,7 +18,7 @@ import type { BuildingState, Items } from '../types.ts';
 const needsText = ( needs: Items ) => Object.keys( needs ).map( ( kind ) => `${ needs[ kind ] } ${ kind }` ).join( ', ' );
 
 register( { options: [
-	{ id: 'put', at: 'building', motion: 'hands', make: ( b: BuildingState ) => ( {
+	{ id: 'put', at: 'building', motion: 'grab', make: ( b: BuildingState ) => ( {
 		open: () => Object.keys( siteNeeds( b ) ).length > 0,
 		start: ( sim, body, args ) => {
 
@@ -34,7 +34,7 @@ register( { options: [
 
 		},
 	} ) },
-	{ id: 'build', at: 'building', motion: 'crouch', make: ( b: BuildingState ) => ( {
+	{ id: 'build', at: 'building', motion: 'low', make: ( b: BuildingState ) => ( {
 		open: () => ! isBuilt( b ) && Object.keys( siteNeeds( b ) ).length === 0,
 		start: () => {
 

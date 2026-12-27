@@ -4,18 +4,20 @@ import { type Body, type Sex } from '../../island/land.ts';
 import type { EntityId } from '../sim/types.ts';
 import type { Sim } from '../sim/Sim.ts';
 import { stageOf } from '../sim/buildings.ts';
+import { pileKind } from '../sim/piles.ts';
 import { buildingKind, buildingKinds } from '../sim/registry.ts';
 import { isRunning } from '../sim/supply.ts';
 import { isHeavy } from '../sim/work.ts';
-import type { BuildingState, Villager } from '../sim/types.ts';
+import type { BuildingState, PileState, Villager } from '../sim/types.ts';
 import { standIn } from './StandIn.ts';
 import { BedView, deckAbove, sleeperAt } from './BedView.ts';
 import { CampfireView, FLAME_SCALE, type Fires } from './CampfireView.ts';
 import { ChestView } from './ChestView.ts';
-import { PileView, groupPiles } from './PileView.ts';
+import type { HeapAt } from './Pieces.ts';
+import { PileView, groupPiles, heapOf } from './PileView.ts';
 import { hashAt } from './Props.ts';
 import { SiteView } from './SiteView.ts';
-import { VillagerView, disposeFigure, type Carry, type Rest } from './VillagerView.ts';
+import { VillagerView, alike, disposeFigure, type Carry, type Heap, type Rest } from './VillagerView.ts';
 
 // The game drawn into the island scene: its islanders, construction sites and buildings.
 //
@@ -85,10 +87,10 @@ export function propSamples(): THREE.Object3D[] {
 		const sample = ( done: number ): BuildingState => ( { id: kind, kind, x: 0, z: 0, worked: { heavy: work.heavy * done, fine: work.fine * done }, items: {}, stored: 1 } );
 		samples.push( modelOf( sample( 1 ), 0, null ).mesh );
 		// half built, so it shows the marks, the frame and a heap
-		samples.push( new SiteView( sample( 0.5 ), 0 ).mesh );
+		samples.push( new SiteView( sample( 0.5 ), () => 0 ).mesh );
 
 	}
-	samples.push( new PileView( { id: 'pile', x: 0, z: 0, items: { stone: 1 } }, 0 ).mesh );
+	samples.push( new PileView( { id: 'pile', x: 0, z: 0, items: { stone: 1 } }, () => 0 ).mesh );
 	return samples;
 
 }
@@ -107,17 +109,18 @@ const MODELS: Readonly<Record<string, ( b: BuildingState, ground: number, fires:
 
 function modelOf( b: BuildingState, ground: number, fires: Fires | null ): BuildingModel {
 
-	return Object.hasOwn( MODELS, b.kind ) ? MODELS[ b.kind ]( b, ground, fires ) : new SiteView( b, ground );
+	return Object.hasOwn( MODELS, b.kind ) ? MODELS[ b.kind ]( b, ground, fires ) : new SiteView( b, () => ground );
 
 }
 
 /** the seats round a fire, and how near its middle (m) the feet of one sitting or lying there come:
  * outside its stones and its flame (CampfireView.ts) */
 const SEATS = 6, FEET = 0.55;
-/** how far ahead of its root a seated figure's feet reach (m: the clip Sit, a leg stretched out),
- * and how far to its root's left a lying one's soles lie (m: the clip LieDown's end; they lie down
- * to their right) */
-const SITTING_REACH = 0.65, LYING_SOLES = 0.2;
+/** how far ahead of its hips the feet of a body sitting or lying on its back reach (m) */
+const SITTING_REACH = 0.9, LYING_REACH = 0.95;
+
+/** how far from where it stands (m) an islander goes to take a thing from its heap, or to lay it there */
+const REACH = 1.6;
 
 /** The heavy kind its bag holds most of; null: nothing heavy. */
 function carryOf( v: Readonly<Villager> ): Carry | null {
@@ -215,7 +218,8 @@ export class GameView {
 
 	}
 
-	/** True once the view has drawn a frame and every islander shows something (its figure or a stand-in). */
+	/** True once the view has drawn a frame and every islander shows something (its figure or a
+	 * stand-in). */
 	get ready(): boolean {
 
 		return this.stamp > 0 && this.villagers.every( ( v ) => v.drawn );
@@ -241,7 +245,10 @@ export class GameView {
 
 			const body = this.options.body( v ), view = this.viewOf( v );
 			view.stamp = stamp;
-			if ( view.update( v, body.age, grid, this.above, sim.alpha, realDt, factor, swap, this.restOf( v ), carryOf( v ), kindOf ) ) swap = false;
+			const carry = carryOf( v );
+			if ( ! alike( carry, view.carries ) ) view.heap = this.heapBy( v, view.carries, carry );
+			view.carries = carry;
+			if ( view.update( v, body.age, grid, this.above, sim.alpha, realDt, factor, swap, this.restOf( v ), carry, kindOf ) ) swap = false;
 			view.record( state.systems.clock.tick + sim.alpha, this.options.ticksPerSecond() );
 
 		}
@@ -359,8 +366,8 @@ export class GameView {
 
 		}
 		seat.stamp = this.stamp;
-		const a = base + seat.k * step, r = FEET + ( lying ? LYING_SOLES : SITTING_REACH );
-		return { x: fire.x + Math.sin( a ) * r, z: fire.z + Math.cos( a ) * r, turn: a + ( lying ? Math.PI / 2 : Math.PI ) };
+		const a = base + seat.k * step, r = FEET + ( lying ? LYING_REACH : SITTING_REACH );
+		return { x: fire.x + Math.sin( a ) * r, z: fire.z + Math.cos( a ) * r, turn: a + Math.PI };
 
 	}
 
@@ -404,13 +411,54 @@ export class GameView {
 
 	}
 
+	// The heap that a thing lies in which an islander has just taken up, or comes to lie in which it
+	// has put down: the pile's or the site's its last call named, or the nearest pile of the kind for
+	// the ground.
+	private heapBy( v: Readonly<Villager>, had: Carry | null, has: Carry | null ): Heap | null {
+
+		const { piles, buildings } = this.options.sim.state, { place } = ( v.last?.call.args ?? {} ) as { place?: unknown };
+		const far = ( at: { x: number; z: number } ) => Math.hypot( at.x - v.pos.x, at.z - v.pos.z );
+		const heap = ( id: string, at: HeapAt | null ): Heap => ( { id, at: at && far( at ) < REACH ? at : null } );
+		if ( has && ( ! had || has.n > had.n ) ) {
+
+			// (as it was drawn: the pile may be gone with what was taken)
+			const from = typeof place === 'string' ? this.piles.get( place ) : undefined;
+			return from ? heap( place as string, from.heap ) : null;
+
+		}
+		if ( ! had ) return null;
+		const site = buildings.find( ( b ) => b.id === place ), drawn = site && this.buildings.get( site.id )?.site;
+		if ( site ) return drawn ? heap( site.id, drawn.heapOf( site, had.kind ) ) : null;
+		const pile = piles.filter( ( p ) => pileKind( p ) === had.kind && far( p ) < REACH ).sort( ( a, b ) => far( a ) - far( b ) )[ 0 ];
+		return pile ? heap( pile.id, heapOf( groupPiles( piles ).get( pile.id )! ) ) : null;
+
+	}
+
+	// The buildings and the piles as they are drawn: the rules have a thing in its heap as soon as it is
+	// put down, and until the hands have laid it there it is in them alone.
+	private laid(): { buildings: readonly BuildingState[]; piles: readonly PileState[] } {
+
+		let { buildings, piles }: { buildings: readonly BuildingState[]; piles: readonly PileState[] } = this.options.sim.state;
+		for ( const { bears, carries, heap } of this.villagers ) {
+
+			if ( ! heap || ! bears || alike( bears, carries ) ) continue;
+			const { kind } = bears, n = bears.n - ( carries?.kind === kind ? carries.n : 0 );
+			if ( n <= 0 ) continue;
+			const without = <T extends BuildingState | PileState>( p: T ): T => p.id === heap.id ? { ...p, items: { ...p.items, [ kind ]: Math.max( ( p.items[ kind ] ?? 0 ) - n, 0 ) } } : p;
+			buildings = buildings.map( without );
+			piles = piles.map( without ).filter( ( p ) => p.items[ pileKind( p ) ] > 0 );
+
+		}
+		return { buildings, piles };
+
+	}
+
 	/** True when what casts a shadow changed. */
 	private syncPlaces( stamp: number ): boolean {
 
-		const { sim } = this.options;
-		const state = sim.state, grid = sim.grid;
+		const { grid } = this.options.sim, { buildings, piles } = this.laid(), height = ( x: number, z: number ) => grid.height( x, z );
 		let changed = false;
-		for ( const b of state.buildings ) {
+		for ( const b of buildings ) {
 
 			let draw = this.buildings.get( b.id );
 			// a different building under the same id (a loaded game's) is drawn anew
@@ -439,7 +487,7 @@ export class GameView {
 
 			} else if ( ! draw.site ) {
 
-				draw.site = new SiteView( b, ground );
+				draw.site = new SiteView( b, height );
 				this.add( draw.site.mesh );
 				changed = true;
 
@@ -454,8 +502,8 @@ export class GameView {
 			changed = true;
 
 		}
-		const groups = groupPiles( state.piles );
-		for ( const p of state.piles ) {
+		const groups = groupPiles( piles );
+		for ( const p of piles ) {
 
 			let draw = this.piles.get( p.id );
 			const group = groups.get( p.id )!;
@@ -465,17 +513,17 @@ export class GameView {
 				draw = undefined;
 
 			}
-			if ( draw ) changed = draw.update( p, group ) || changed;
+			if ( draw ) changed = draw.update( p, height, group ) || changed;
 			else {
 
-				this.piles.set( p.id, draw = new PileView( p, grid.height( p.x, p.z ), group ) );
+				this.piles.set( p.id, draw = new PileView( p, height, group ) );
 				this.add( draw.mesh );
 				changed = true;
 
 			}
 
 		}
-		if ( this.piles.size > state.piles.length ) for ( const [ id, draw ] of this.piles ) if ( ! state.piles.some( ( p ) => p.id === id ) ) {
+		if ( this.piles.size > piles.length ) for ( const [ id, draw ] of this.piles ) if ( ! piles.some( ( p ) => p.id === id ) ) {
 
 			draw.dispose();
 			this.piles.delete( id );

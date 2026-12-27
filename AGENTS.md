@@ -26,10 +26,10 @@ more: a save that no longer loads, an unlicensed asset, a secret or a binary in 
   rule 4). A picture has no such promise beyond looking the same.
 - **Four layers, one direction:** `packages/render/` (the render pipeline, without the island) ←
   `packages/island/` ← `packages/game/` (its rules in `sim/`, headless) ← `app/`. Beside
-  `packages/render/` stand `packages/camera/`, the camera system, `packages/ui/`, the interface system,
-  and `packages/terrain/`, a terrain generator; beside the island `packages/world/`, an open world with
-  a page of its own (`world.html`). Only `app/` touches the browser's globals. A package is imported
-  through its entry points.
+  `packages/render/` stand `packages/motion/` (how people move), `packages/camera/`, the camera system,
+  `packages/ui/`, the interface system, and `packages/terrain/`, a terrain generator; beside the island
+  `packages/world/`, an open world with a page of its own (`world.html`). Only `app/` touches the
+  browser's globals. A package is imported through its entry points.
 - What is placed on the island derives from the land and seeded fields, never from coordinates typed
   by hand.
 - The look is judged by three things: the reference images, the owner's word, and whether it is good

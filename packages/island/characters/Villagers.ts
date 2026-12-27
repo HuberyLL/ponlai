@@ -4,12 +4,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { KIND } from './CharacterMaterial.ts';
 import { makeFeatherMaterial, makeLitFigureMaterial, makeWeaveMaterial } from './FigureSurfaces.ts';
 import { pointedEars } from './Ears.ts';
-import { Arms } from './Arms.ts';
-import { Legs } from './Legs.ts';
+import { relaxHands } from './Hands.ts';
+import { KIT_RIG, loadMotions } from './Motions.ts';
 import { reproportion, PROPORTIONS, type Proportions } from './Proportions.ts';
-import { FigureAge, derivedShapeKeys, mergeShapeKeys, strideSteps, takeShapeKeys, type ShapeKeys } from './FigureAge.ts';
-import { runSteps } from '../../render/data.ts';
-import { assetUrl, MovingShadows } from '../../render/index.ts';
+import { FigureAge, derivedShapeKeys, mergeShapeKeys, takeShapeKeys, type ShapeKeys } from './FigureAge.ts';
+import { Performer, Rig, type MotionChoice, type Intent } from '../../motion/index.ts';
+import { MovingShadows } from '../../render/index.ts';
 import { elderAt, type Body, type Sex } from './Ages.ts';
 import { GROWN } from './LookFeatures.ts';
 import type { TrampleWalker } from '../world/Trample.ts';
@@ -21,22 +21,18 @@ import type { TrampleWalker } from '../world/Trample.ts';
 // island's palette as vertex colours and merged into one skinned mesh; the textured parts (`surface`)
 // draw as meshes of their own on the same skeleton, re-proportioned with it.
 //
-// The clips are a file of their own on the same rig (`MOTIONS`), shared by every look, all cut from
-// people's captured motion (CMU's motion capture database, CREDITS.md) by the clips' build
-// (tools/characters/README.md). The walk and the jog are one stride each, held on the spot, so they
-// play at about their captured rate; the stand, the hands' work, the sitting and the low work are
-// stretches that loop. No clip is turned into the next: the game blends each change for as long as the
-// two poses need (the game's view/Blend.ts).
+// A figure is posed by a performer (packages/motion), from the library of its sex (Motions.ts): its bones
+// are a person's joints (`rig`), and it has no motion of its own.
 //
-// The scene's walker: its place on the loop is a function of the scene clock; its clips cross-fade on
-// the frame delta, which a paused clock holds, so a scene jump restarts them (`reset`). It parts the
-// meadow (world/Trample.ts): its track there is its schedule at the scene clock's earlier times
-// (`track`), so the trail behind it is a function of the clock as well.
+// The scene's walker: its place on the loop is a function of the scene clock. Its performer goes on by
+// the frame delta, which a paused clock holds; a fresh one, and one after a scene jump (`reset`), plays
+// the last seconds before the clock first, so what a paused scene shows is a function of the clock. It
+// parts the meadow (world/Trample.ts): its track there is its schedule at the scene clock's earlier
+// times (`track`), so the trail behind it is a function of the clock as well.
 //
 // The figures cast into the shadow map of what moves, which is multiplied into the sun's (render's
 // lighting/MovingShadows.ts). A figure loaded with a body (a sex and an age: Ages.ts) takes its age's
-// shape and proportions instead of a fixed build (FigureAge.ts), and must animate through `animate`,
-// which lays the old's stoop on its clips. The paint is baked into the vertices once, so a beard
+// shape and proportions instead of a fixed build (FigureAge.ts). The paint is baked into the vertices once, so a beard
 // (`grown`) and grey hair are of the load: a figure that ages keeps them until it loads again.
 
 export type GroundFn = ( x: number, z: number ) => number;
@@ -56,28 +52,17 @@ export interface PartSpec {
 
 /** the height of a figure without a body, feet to crown (m) */
 export const FIGURE_HEIGHT = 1.68;
-const FADE = 0.35;
 const GREY = new THREE.Color( '#b4aea4' );
-/** the clips the islanders play, of the motions file */
-export const CLIPS = [ 'Idle', 'Walk', 'Jog', 'Reach', 'KneelDown', 'Kneel', 'KneelUp', 'SitDown', 'Sit', 'StandUp', 'LieDown', 'GetUp' ] as const;
-export type Clip = typeof CLIPS[ number ];
-const MOTIONS = 'characters/motions/Motions.gltf';
-
 export interface Villager {
 	group: THREE.Group;
-	mixer: THREE.AnimationMixer;
-	actions: Record<string, THREE.AnimationAction>;
-	/** its walk's ground speed (m per second of the clip) */
-	readonly strideSpeed: number;
-	/** its jog's */
-	readonly jogSpeed: number;
+	/** its bones as a person's joints, which a performer poses */
+	readonly rig: Rig;
+	/** what it moves by */
+	readonly motions: MotionChoice;
 	/** feet to crown as it stands (m), hat left out: the game's interface hangs its marks over it */
 	readonly height: number;
 	/** its body's age (a figure loaded with a body), else null */
 	age: FigureAge | null;
-	/** its legs */
-	legs: Legs;
-	arms: Arms;
 	readonly baked: string;
 }
 
@@ -87,17 +72,6 @@ export interface Villager {
 export function bakedFor( body?: Readonly<Body> ): string {
 
 	return body ? `${ body.age >= GROWN ? 'grown' : 'young' } ${ Math.round( elderAt( body.age ) * 20 ) }` : '';
-
-}
-
-/** Animate a figure by `dt` seconds of its clips. The order matters: its legs are joined to its feet
- * in the pose the clips mix to, and its age's stoop is laid on that. */
-export function animate( figure: Villager, dt: number ): void {
-
-	figure.age?.unbend();
-	figure.mixer.update( dt );
-	figure.legs.join();
-	figure.age?.bend();
 
 }
 
@@ -146,38 +120,10 @@ function paintPart( mesh: THREE.SkinnedMesh, paint: PartSpec[ 'paint' ], hands?:
 
 }
 
-let motions: Promise<THREE.AnimationClip[]> | null = null;
-
-function loadMotions(): Promise<THREE.AnimationClip[]> {
-
-	motions ??= new GLTFLoader().loadAsync( assetUrl( MOTIONS ) ).then( ( file ) => CLIPS.flatMap( ( name ) => {
-
-		const clip = file.animations.find( ( c ) => c.name === name );
-		if ( ! clip ) throw new Error( `${ MOTIONS } has no clip ${ name }` );
-		// The file keys every bone's place, turn and size. Only the body and the feet are moved, and
-		// nothing is scaled: a place that holds the bone's rest all along says what the rest
-		// does, and goes, so a body's own proportions move the bone (Proportions.ts rerig).
-		clip.tracks = clip.tracks.filter( ( track ) => {
-
-			if ( track.name.endsWith( '.scale' ) ) return false;
-			if ( ! track.name.endsWith( '.position' ) ) return true;
-			const rest = file.scene.getObjectByName( track.name.slice( 0, - '.position'.length ) )!.position;
-			return track.values.some( ( v, i ) => Math.abs( v - rest.getComponent( i % 3 ) ) > 1e-5 );
-
-		} );
-		return [ clip ];
-
-	} ) );
-	// a load that failed is tried again by the next figure, not kept as every figure's failure
-	motions.catch( () => { motions = null; } );
-	return motions;
-
-}
-
 /**
- * Assemble parts on the rig of the first part's file, with the islanders' clips (`CLIPS`), and
- * re-proportion the figure (Proportions.ts; the kit's own proportions by default), or give it a
- * body's sex and age, its proportions those of its age against these (FigureAge.ts).
+ * Assemble parts on the rig of the first part's file and re-proportion the figure (Proportions.ts;
+ * the kit's own proportions by default), or give it a body's sex and age, its proportions those of
+ * its age against these (FigureAge.ts).
  */
 export async function loadVillager( base: string, parts: PartSpec[], proportions: Proportions = PROPORTIONS.stock, body?: Body ): Promise<Villager> {
 
@@ -186,10 +132,11 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 	const worn = parts.filter( ( p ) => ( ! p.sex || p.sex === ( body?.sex ?? 'male' ) ) && ( ! p.grown || ! body || body.age >= GROWN ) );
 	// the old's hair, brows and beard are grey, as far as the body is old
 	const grey = body ? elderAt( body.age ) : 0;
+	const moving = loadMotions( body?.sex ?? 'male' );
 	for ( const name of new Set( [ base, ...worn.map( ( p ) => p.from ) ] ) ) files.set( name, await loader.loadAsync( name ) );
-	const rig = files.get( base )!;
-	rig.animations = ( await loadMotions() ).map( ( c ) => c.clone() );
-	const model = rig.scene;
+	const motions = await moving;
+	const model = files.get( base )!.scene;
+	relaxHands( model );
 	let bound: THREE.SkinnedMesh | null = null;
 	// the painted geometries and their shape keys, in the order they merge
 	const geometries: THREE.BufferGeometry[] = [];
@@ -267,69 +214,70 @@ export async function loadVillager( base: string, parts: PartSpec[], proportions
 	const group = new THREE.Group();
 	group.add( model );
 	let age: FigureAge | null = null;
-	let legs: Legs | null = null;
+	let rig: Rig | null = null;
 	if ( body ) {
 
 		const ageing: { mesh: THREE.SkinnedMesh; keys: ShapeKeys }[] = [ { mesh, keys: mergeShapeKeys( geometries.map( ( geometry, i ) => ( { geometry, keys: keyed[ i ] } ) ), merged ) } ];
 		surfaces.forEach( ( s, i ) => ageing.push( { mesh: meshes[ i + 1 ], keys: s.keys } ) );
-		// (each body it puts on has legs of its own length)
-		age = new FigureAge( { model, meshes: ageing, clips: rig.animations, build: proportions, rested: () => legs?.measure() }, body.sex );
+		// (each body it puts on has limbs of its own length)
+		age = new FigureAge( { model, meshes: ageing, build: proportions, rested: () => rig?.measure() }, body.sex );
 		age.set( body.age );
 
 	} else {
 
-		reproportion( meshes, rig.animations, proportions );
+		reproportion( meshes, proportions );
 		model.updateMatrixWorld( true );
 		const box = new THREE.Box3().setFromObject( mesh, true );
 		model.scale.setScalar( FIGURE_HEIGHT / ( box.max.y - box.min.y ) );
 		model.position.y = - box.min.y * model.scale.y;
 
 	}
-	legs = new Legs( model );
-	const mixer = new THREE.AnimationMixer( model );
-	const actions: Record<string, THREE.AnimationAction> = {};
-	for ( const clip of rig.animations ) actions[ clip.name ] = mixer.clipAction( clip );
-	const stride = age ? 0 : runSteps( strideSteps( model, actions.Walk.getClip() ) );
-	const jog = age ? 0 : runSteps( strideSteps( model, actions.Jog.getClip() ) );
-	const figure: Villager = { group, mixer, actions, get strideSpeed() {
-
-		return age ? age.strideSpeed : stride;
-
-	}, get jogSpeed() {
-
-		return age ? age.jogSpeed : jog;
-
-	}, get height() {
+	rig = new Rig( model, KIT_RIG );
+	rig.body.bearing = age?.bearing ?? null;
+	const figure: Villager = { group, rig, motions, get height() {
 
 		return age ? age.height : FIGURE_HEIGHT;
 
-	}, age, legs, arms: new Arms( model ), baked: bakedFor( body ) };
+	}, age, baked: bakedFor( body ) };
 	return figure;
 
 }
 
-const _track = new THREE.Vector3();
+const _track = new THREE.Vector3(), _ahead = new THREE.Vector3();
+/** seconds a fresh walker has already walked, and the steps (s) it is played in */
+const BEFORE = 6, STEP = 1 / 30;
 
 export class Villagers implements TrampleWalker {
 
 	readonly group = new THREE.Group();
-	readonly walker: Villager;
+	walker: Villager;
+	private performer: Performer;
 	private readonly path: THREE.CatmullRomCurve3;
 	private readonly length: number;
 	private readonly ground: GroundFn;
 	private readonly speed: number;
-	private walking = false;
-	private heading = NaN;
+	private fresh = true;
 	private time = 0;
+	// the scene time its performer has been played to, which the way ahead is counted from
+	private played = 0;
+	// (where it is to be: at its place on the loop, facing along it)
+	private readonly to = { x: 0, z: 0, turn: 0 };
+	private readonly intent: Intent = { by: 'free', way: 'free', to: this.to, where: ( ahead, out ) => {
+
+		const p = this.at( this.played + ahead, _ahead );
+		out[ 0 ] = p.x;
+		out[ 1 ] = p.z;
+
+	} };
 
 	constructor( walker: Villager, waypoints: [ number, number ][], ground: GroundFn, speed = 0.9 ) {
 
 		this.walker = walker;
+		this.performer = new Performer( walker.motions, walker.rig.body );
 		this.ground = ground;
 		this.speed = speed;
 		( { path: this.path, length: this.length } = Villagers.loop( waypoints ) );
 		this.group.add( walker.group );
-		walker.actions.Idle.play();
 
 	}
 
@@ -341,24 +289,12 @@ export class Villagers implements TrampleWalker {
 
 	}
 
-	/** Swap the walking figure (another build of it), keeping its place on the loop and its clips' phase. */
+	/** Swap the walking figure (another build of it), keeping its place on the loop. */
 	setWalker( next: Villager ): void {
 
 		const old = this.walker;
-		for ( const name in old.actions ) {
-
-			const from = old.actions[ name ], to = next.actions[ name ];
-			if ( ! to || ! from.isRunning() ) continue;
-			to.reset().play();
-			to.time = from.time;
-			to.setEffectiveWeight( from.getEffectiveWeight() );
-
-		}
-		next.group.position.copy( old.group.position );
-		next.group.rotation.copy( old.group.rotation );
 		this.group.remove( old.group );
 		this.group.add( next.group );
-		old.mixer.stopAllAction();
 		old.group.traverse( ( o ) => {
 
 			const mesh = o as THREE.SkinnedMesh;
@@ -367,21 +303,17 @@ export class Villagers implements TrampleWalker {
 			( mesh.material as THREE.Material ).dispose();
 
 		} );
-		( this as { walker: Villager } ).walker = next;
+		this.walker = next;
+		this.performer = new Performer( next.motions, next.rig.body );
+		this.reset();
 
 	}
 
-	/** The walker as constructed: standing, its clips from their start, its heading taken afresh on
-	 * the next update (a scene jump, packages/render/assemble/SceneJump.ts `establishScene`: a paused clock never finishes a
-	 * cross-fade the scene before began). */
+	/** The walker as constructed: its performer is played afresh on the next update (a scene jump,
+	 * packages/render/assemble/SceneJump.ts `establishScene`). */
 	reset(): void {
 
-		const w = this.walker;
-		w.mixer.stopAllAction();
-		w.mixer.setTime( 0 );
-		w.actions.Idle.reset().play();
-		this.walking = false;
-		this.heading = NaN;
+		this.fresh = true;
 
 	}
 
@@ -396,53 +328,61 @@ export class Villagers implements TrampleWalker {
 	 * schedule on the loop it walks now (Trample.ts). */
 	track( age: number, out: THREE.Vector2 ): void {
 
-		const { s } = this.schedule( this.time - age );
-		const p = this.path.getPointAt( ( ( s / this.length ) % 1 + 1 ) % 1, _track );
+		const p = this.at( this.time - age, _track );
 		out.set( p.x, p.z );
 
 	}
 
 	/** Distance along the loop at time t: walk 9 s, stand 4 s. */
-	private schedule( t: number ): { s: number; walking: boolean } {
+	private schedule( t: number ): number {
 
 		const walk = 9, pause = 4, period = walk + pause;
 		const k = Math.floor( t / period ), r = t - k * period;
-		return { s: this.speed * ( k * walk + Math.min( r, walk ) ), walking: r < walk };
+		return this.speed * ( k * walk + Math.min( r, walk ) );
+
+	}
+
+	private along( t: number ): number {
+
+		return ( ( this.schedule( t ) / this.length ) % 1 + 1 ) % 1;
+
+	}
+
+	private at( t: number, out: THREE.Vector3 ): THREE.Vector3 {
+
+		return this.path.getPointAt( this.along( t ), out );
 
 	}
 
 	update( time: number, dt: number ): void {
 
-		const w = this.walker;
+		const { walker, performer, intent } = this;
 		this.time = time;
-		const { s, walking } = this.schedule( time );
-		const u = ( ( s / this.length ) % 1 + 1 ) % 1;
-		const p = this.path.getPointAt( u );
-		const tan = this.path.getTangentAt( u );
-		w.group.position.set( p.x, this.ground( p.x, p.z ), p.z );
-		// turn toward the path heading over a few frames rather than snapping
-		const target = Math.atan2( tan.x, tan.z );
-		if ( Number.isNaN( this.heading ) || dt <= 0 ) this.heading = target;
-		else {
-
-			const d = Math.atan2( Math.sin( target - this.heading ), Math.cos( target - this.heading ) );
-			this.heading += d * Math.min( 1, dt * 6 );
-
-		}
-		w.group.rotation.y = this.heading;
-		if ( walking !== this.walking ) {
-
-			const from = this.walking ? w.actions.Walk : w.actions.Idle;
-			const to = walking ? w.actions.Walk : w.actions.Idle;
-			to.reset().play();
-			from.crossFadeTo( to, FADE, false );
-			this.walking = walking;
-
-		}
 		// a body prepared for an age that has moved on (FigureAge.ts)
-		if ( w.age?.ready ) w.age.swap();
-		w.actions.Walk.timeScale = this.speed / w.strideSpeed;
-		animate( w, Math.max( dt, 0 ) );
+		if ( walker.age?.ready ) walker.age.swap();
+		if ( this.fresh ) {
+
+			this.played = time - BEFORE;
+			const p = this.at( this.played, _track ), way = this.path.getTangentAt( this.along( this.played ) );
+			performer.put( { x: p.x, z: p.z, turn: Math.atan2( way.x, way.z ) }, 'free', 0, null, this.ground );
+			this.fresh = false;
+
+		} else this.played = time - Math.max( dt, 0 );
+		while ( time - this.played > 1e-6 ) {
+
+			const step = Math.min( time - this.played, STEP );
+			this.played += step;
+			const p = this.at( this.played, _track ), way = this.path.getTangentAt( this.along( this.played ) );
+			this.to.x = p.x;
+			this.to.z = p.z;
+			this.to.turn = Math.atan2( way.x, way.z );
+			performer.step( step, intent, this.ground );
+
+		}
+		const { shown } = performer;
+		walker.rig.pose( shown );
+		walker.group.position.set( shown.place.x, shown.height, shown.place.z );
+		walker.group.rotation.y = shown.place.turn;
 
 	}
 

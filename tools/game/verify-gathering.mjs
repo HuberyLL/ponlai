@@ -108,7 +108,7 @@ import { SECONDS_PER_GAME_DAY } from '../../packages/game/sim/types.ts';
 import { OLD_AGE } from '../../packages/game/sim/health.ts';
 import { Session } from '../../packages/game/Session.ts';
 import { FAULTS_TOO } from './planted-faults.mjs';
-import { HOUR, eventsOf, placeFirst, run, showAround, supply, unanswered, without, worldInput } from './game-steps.mjs';
+import { HOUR, eventsOf, placeFirst, run, showAround, standBefore, supply, unanswered, without, worldInput } from './game-steps.mjs';
 
 const DAY = SECONDS_PER_GAME_DAY;
 const USAGE = 'usage: node tools/game/verify-gathering.mjs [--worlds 2:small,7:large] (see the header)';
@@ -528,7 +528,8 @@ function storyE( land, { early, stood } = {} ) {
 	act( sim, v.id, [ { tool: 'wait', args: { seconds: 4 * quarry.regrow } } ] );
 	waits( 'a body' );
 	if ( list.length ) return { list, text: text.join( '; ' ) };
-	// a pile put down where the body stands, the body walking off
+	// a pile put down there by a body beside it, which walks off
+	standBefore( sim, v, cell );
 	v.bag = { stone: 1 };
 	assert.equal( run( sim, { tool: 'do', args: { action: 'put', place: 'ground', item: 'stone' } } ).ok, true );
 	assert.ok( sim.state.piles.some( ( p ) => sim.grid.indexAt( p.x, p.z ) === sim.grid.indexAt( block.x, block.z ) ), 'the pile lies on the block\'s ground' );

@@ -1,13 +1,16 @@
 // Someone who walks about in the yard: where they are, how fast they go, and the figure that shows it.
-import { animate, bareLook, loadVillager, PROPORTIONS } from '../../packages/island/index.ts';
+import { bareLook, loadMotions, loadVillager, PROPORTIONS } from '../../packages/island/index.ts';
+import { Performer, type MotionChoice, type Intent } from '../../packages/motion/index.ts';
 import type { SubjectPose, Vec3 } from '../../packages/camera/index.ts';
 import { groundHeight, walk } from './yard.ts';
 
 export const WALK = 1.45, RUN = 3.6;
 // how fast someone gets to their pace (m/s²), and how long they take to turn (s)
 const GATHER = 7, TURN = 0.11;
-// a clip passes to the next in this long (s)
-const PASS = 0.22;
+// from this pace on they run (m/s)
+const RUNS = 2.3;
+// how far the place they are to be at is ahead of the body at most (m): a body sets off and stops as people do, and it waits for it
+const LEADS = 0.5;
 
 type Figure = Awaited<ReturnType<typeof loadVillager>>;
 
@@ -15,29 +18,42 @@ export class Walker {
 
 	at: Vec3 = { x: 0, y: groundHeight( 0, 0 ), z: 0 };
 	facing = 0;
-	/** the way they go now, over the ground (m/s) */
+	/** the way they are to go now, over the ground (m/s) */
 	private readonly going = { x: 0, z: 0 };
 	/** what the camera is told of them */
 	readonly pose: SubjectPose = { x: 0, y: 0, z: 0, height: 1.7, facing: 0 };
 	/** a place they walk to on their own, at `pace` */
 	goal: { x: number; z: number; pace: number; near: number } | null = null;
 	readonly figure: Figure;
-	// the share of each clip
-	private readonly share = { Idle: 1, Walk: 0, Jog: 0 };
-	private stuck = 0;
+	private readonly performer: Performer;
+	// where the body is to be: where they are now, and on from there as they go now
+	private readonly to = { x: 0, z: 0, turn: 0 };
+	private readonly intent: Intent = { way: 'free', by: 'free', to: this.to, where: ( ahead, out ) => {
 
-	private constructor( figure: Figure ) {
+		out[ 0 ] = this.at.x + this.going.x * ahead;
+		out[ 1 ] = this.at.z + this.going.z * ahead;
+
+	} };
+	// what is under a foot: the ground, or as high as they stand over it (on a step, a wall)
+	private readonly ground = ( x: number, z: number ): number => groundHeight( x, z ) + this.pose.y - groundHeight( this.at.x, this.at.z );
+	private stuck = 0;
+	private sent = false;
+
+	private constructor( figure: Figure, motions: MotionChoice ) {
 
 		this.figure = figure;
 		this.pose.height = figure.height;
-		for ( const name of [ 'Idle', 'Walk', 'Jog' ] as const ) figure.actions[ name ].play().setEffectiveWeight( name === 'Idle' ? 1 : 0 );
+		this.performer = new Performer( motions, figure.rig.body );
+		this.put();
 
 	}
 
 	static async load( look: number, sex: 'male' | 'female' ): Promise<Walker> {
 
 		const dress = bareLook( look, { shorts: true } );
-		return new Walker( await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex, age: 26 } ) );
+		// (running is of the further set)
+		const [ figure, motions ] = await Promise.all( [ loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex, age: 26 } ), loadMotions( sex, true ) ] );
+		return new Walker( figure, motions );
 
 	}
 
@@ -49,6 +65,14 @@ export class Walker {
 		this.facing = facing;
 		this.going.x = this.going.z = 0;
 		this.goal = null;
+		this.put();
+
+	}
+
+	private put(): void {
+
+		this.pose.y = this.at.y;
+		this.performer.put( { x: this.at.x, z: this.at.z, turn: this.facing }, 'free', 0, null, this.ground );
 
 	}
 
@@ -70,15 +94,28 @@ export class Walker {
 		const wx = x - going.x, wz = z - going.z, w = Math.hypot( wx, wz ), k = w > 0 ? Math.min( GATHER * dt / w, 1 ) : 0;
 		going.x += wx * k;
 		going.z += wz * k;
-		const from = this.at;
-		if ( dt > 0 && this.pace > 1e-3 ) {
+		const from = this.at, { pace, performer: { place } } = this, sent = x !== 0 || z !== 0;
+		if ( this.sent && ! sent && ! goal ) {
 
-			this.at = walk( from, going.x * dt, going.z * dt );
-			// (what a wall takes from the pace is gone)
-			going.x = ( this.at.x - from.x ) / dt;
-			going.z = ( this.at.z - from.z ) / dt;
+			// (who is let go of stops where a person does who went as fast)
+			const to = this.performer.stops();
+			this.at = walk( from, to.x - from.x, to.z - from.z );
+			going.x = going.z = 0;
+
+		} else if ( dt > 0 && pace > 1e-3 ) {
+
+			const leads = ( ( from.x - place.x ) * going.x + ( from.z - place.z ) * going.z ) / pace, by = Math.min( Math.max( 2 - 2 * leads / LEADS, 0 ), 1 ) * dt;
+			if ( by > 0 ) {
+
+				this.at = walk( from, going.x * by, going.z * by );
+				// (what a wall takes from the pace is gone)
+				going.x = ( this.at.x - from.x ) / by;
+				going.z = ( this.at.z - from.z ) / by;
+
+			}
 
 		}
+		this.sent = sent;
 		if ( face !== null ) this.facing = face;
 		else if ( Math.hypot( x, z ) > 0.1 ) this.turnTo( Math.atan2( x, z ), dt );
 
@@ -91,27 +128,24 @@ export class Walker {
 
 	}
 
-	/** The figure as it now stands, `dt` seconds on in its clips. */
+	/** The figure as it now stands, `dt` seconds on. */
 	show( dt: number ): void {
 
-		const { figure, share, pose, at, pace } = this, { actions, group } = figure;
-		const wants = pace < 0.25 ? 'Idle' : pace < 2.3 ? 'Walk' : 'Jog';
-		for ( const name of [ 'Idle', 'Walk', 'Jog' ] as const ) {
-
-			share[ name ] = Math.min( Math.max( share[ name ] + ( name === wants ? 1 : - 1 ) * dt / PASS, 0 ), 1 );
-			actions[ name ].setEffectiveWeight( share[ name ] );
-
-		}
-		actions.Walk.timeScale = Math.max( pace, 0.4 ) / figure.strideSpeed;
-		actions.Jog.timeScale = Math.max( pace, 1.5 ) / figure.jogSpeed;
-		animate( figure, dt );
-		pose.x = at.x;
+		const { figure: { rig, group }, performer, intent, to, pose, at } = this;
+		to.x = at.x;
+		to.z = at.z;
+		to.turn = this.facing;
+		intent.by = intent.way = this.pace > RUNS ? 'run' : 'free';
 		// (up a step at a leg's pace, not at once)
 		pose.y = pose.y === 0 || Math.abs( at.y - pose.y ) > 0.7 ? at.y : pose.y + ( at.y - pose.y ) * ( 1 - Math.exp( - dt / 0.07 ) );
-		pose.z = at.z;
-		pose.facing = this.facing;
-		group.position.set( pose.x, pose.y, pose.z );
-		group.rotation.y = this.facing;
+		performer.step( dt, intent, this.ground );
+		const { shown } = performer;
+		rig.pose( shown );
+		pose.x = shown.place.x;
+		pose.z = shown.place.z;
+		pose.facing = shown.place.turn;
+		group.position.set( shown.place.x, shown.height, shown.place.z );
+		group.rotation.y = shown.place.turn;
 		group.updateMatrixWorld( true );
 
 	}

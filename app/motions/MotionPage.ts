@@ -1,9 +1,10 @@
-// The motion preview: one islander playing its clips on plain lit ground, for reading them up close.
+// The motion preview: one islander on plain lit ground, moving in one of the library's ways, or two at something
+// they do together, for reading it up close.
 //
 // It lives in the app layer because only the app builds across the packages (ARCHITECTURE.md, rule
 // 12). The address chooses what it shows (docs/reference/url-options.md, The motion preview); `t`
-// is the motion's time, so `?paused&motion=Sit&t=4.2` is a still of Sit at 4.2 s, and a scene jump
-// draws what a fresh load of it draws (tools/island/motion-sheet.mjs captures any frame).
+// is the motion's time, so `?paused&motion=sit&t=6` is a still, and a scene jump draws what a fresh load
+// of it draws (tools/island/motion-sheet.mjs captures any frame).
 //
 // A change of pose that playing does not make is a scene event (`motion seek`), so a paused page
 // settles again on the new frame. The page keeps the island page's contract with the tools:
@@ -15,19 +16,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startScene, bakeRainCollision, createMovingShadows, declareSceneEvents, defaultPlant, neutralFields, neutralLattice, placeVegetation, renderEvent, Vegetation, type SceneContent } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
 import type { Look } from '../../packages/render/setup.ts';
-import { bareLook, loadVillager, PROPORTIONS } from '../../packages/island/index.ts';
+import { bareLook, loadMotions, loadVillager, PROPORTIONS } from '../../packages/island/index.ts';
 import { settings } from '../AppSettings.ts';
 import { groundDisc, surface } from '../scenes/TestScene.ts';
-import { MOTIONS, MotionPlayer, frameOf, type Motion } from './MotionPlayer.ts';
+import { MotionPlayer, frameOf } from './MotionPlayer.ts';
+import { isThing } from './things.ts';
 import { MotionPanel, VIEWS, type MotionState, type MotionView } from './MotionPanel.ts';
 
 /** the ground's height over the sea (m) and its albedo (linear) */
 const GROUND = 2, GREY = 0.2;
 const FOV = 30;
-/** how far the camera's frame reaches beyond the joints (m): the top of the head, the feet's soles */
-const MARGIN = 0.16;
+/** what the camera's frame holds: the islander on its feet, its arms up or a leg out (m, half its
+ * width and its height) */
+const WIDE = 0.75, TALL = 2.1;
 /** what a jump may change on this page: the render pipeline's scene options and the motion's */
-const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock', 'motion', 'motionView', 'motionClose' ];
+const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock', 'motion', 'motionThing', 'motionView' ];
 
 // the directions the camera looks from, toward the islander (it faces +z, its left is +x)
 const SIDES: Record<MotionView, THREE.Vector3> = {
@@ -42,8 +45,9 @@ const motionEvent = declareSceneEvents( {
 	'motion seek': true,
 } );
 
-const motionOf = ( name: string | null ): Motion => ( MOTIONS as readonly string[] ).includes( name ?? '' ) ? name as Motion : 'Idle';
 const viewOf = ( name: string | null ): MotionView => ( VIEWS as readonly string[] ).includes( name ?? '' ) ? name as MotionView : 'three-quarter';
+
+const thingOf = ( name: string | null | undefined ): MotionPlayer[ 'holds' ] => isThing( name ) ? name : null;
 
 /** Thin lines every 10 cm (faded out where they would crowd), strong ones every metre, the x axis
  * reddish and the z axis bluish, so a foot that slides or a body that drifts shows against it. */
@@ -100,7 +104,8 @@ class Joints {
 			d.renderOrder = 11;
 			this.dots.push( d );
 			this.group.add( d );
-			// (no stick from the rig's root bone, on the ground, to the bones it places: the body and the feet)
+			// (no stick from the rig's root bone, on the ground, to the bones it places: the body and
+			// the feet)
 			if ( ( bone.parent?.parent as THREE.Bone | null )?.isBone ) {
 
 				const s = new THREE.Mesh( stick, yellow );
@@ -145,18 +150,14 @@ class Joints {
 export async function startMotionPage( look: Look ): Promise<void> {
 
 	const host = browserHost( { canvasHost: document.getElementById( 'app' )!, loading: document.getElementById( 'loading' ) } );
-	// the game's code is a lazy entry point
-	const game = await import( '../../packages/game/index.ts' );
 
 	const state: MotionState = {
-		motion: motionOf( settings.get( 'motion' ) ),
+		motion: settings.get( 'motion' ) ?? 'free',
 		time: 0,
 		playing: true,
 		speed: 1,
 		view: viewOf( settings.get( 'motionView' ) ),
 		joints: settings.has( 'joints' ),
-		close: settings.has( 'motionClose' ),
-		follow: false,
 	};
 	const FIELD_HALF = 64;
 	let neutral!: ReturnType<typeof neutralFields>;
@@ -171,50 +172,19 @@ export async function startMotionPage( look: Look ): Promise<void> {
 	// what the pose shows (motion and time), and the frame's target the camera follows from
 	let shown = '';
 	const followed = new THREE.Vector3();
-	let reportPending = false;
 	let camera!: THREE.PerspectiveCamera;
 	// the scene clock (s) at the last frame
 	let sceneTime = () => 0;
 	let clockAt = 0;
 	let scene!: THREE.Scene;
 
-	// The orbit's target: the middle of the motion's box.
 	const target = new THREE.Vector3();
 	function frame(): void {
 
-		// the box of every joint over the whole motion, relative to the islander's root where the
-		// camera follows it
-		state.follow = player.moves;
-		const box = new THREE.Box3(), at = new THREE.Vector3(), root = new THREE.Vector3();
-		const bones: THREE.Object3D[] = [];
-		player.figure.group.traverse( ( o ) => { if ( ( o as THREE.Bone ).isBone ) bones.push( o ); } );
-		// (close: the joints as they are at the shown time alone, so a still fills the frame)
-		const steps = state.close ? 0 : Math.max( 1, Math.ceil( player.length * 10 ) );
-		for ( let i = 0; i <= steps; i ++ ) {
-
-			player.show( state.close ? state.time : player.length * i / steps * 0.9999 );
-			if ( state.follow ) player.root.getWorldPosition( root );
-			for ( const bone of bones ) box.expandByPoint( bone.getWorldPosition( at ).sub( root ) );
-
-		}
 		player.show( state.time );
-		box.expandByScalar( MARGIN );
-		box.getCenter( target );
-		if ( state.follow ) target.add( player.root.getWorldPosition( root ) );
-		// the nearest distance along the side's direction from which every corner of the box is in
-		// the frame, horizontally and vertically
-		const back = SIDES[ state.view ];
-		const right = new THREE.Vector3().crossVectors( new THREE.Vector3( 0, 1, 0 ), back ).normalize();
-		const up = new THREE.Vector3().crossVectors( back, right );
-		const tanV = Math.tan( THREE.MathUtils.degToRad( FOV / 2 ) ), tanH = tanV * camera.aspect;
-		const centre = box.getCenter( new THREE.Vector3() );
-		let distance = 0;
-		for ( let k = 0; k < 8; k ++ ) {
-
-			at.set( k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z ).sub( centre );
-			distance = Math.max( distance, at.dot( back ) + Math.abs( at.dot( right ) ) / tanH, at.dot( back ) + Math.abs( at.dot( up ) ) / tanV );
-
-		}
+		followPoint( target );
+		const back = SIDES[ state.view ], tanV = Math.tan( THREE.MathUtils.degToRad( FOV / 2 ) );
+		const wide = player.two ? WIDE * 2 : WIDE, distance = Math.max( TALL / 2 / tanV, wide / tanV / camera.aspect ) + wide;
 		camera.fov = FOV;
 		camera.up.set( 0, 1, 0 );
 		camera.position.copy( target ).addScaledVector( back, distance );
@@ -223,21 +193,22 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		camera.updateMatrixWorld();
 		controls.target.copy( target );
 		controls.update();
-		followed.copy( followPoint( at ) );
+		followed.copy( target );
 		renderEvent( 'view jump' );
 
 	}
-	// the point the camera follows as the islander walks off: its root, at hip height
+	// the point the camera follows as the islander walks: its root, at hip height
 	function followPoint( out: THREE.Vector3 ): THREE.Vector3 {
 
-		return player.root.getWorldPosition( out ).add( new THREE.Vector3( 0, 0.85, 0 ) );
+		return player.middle( out ).add( new THREE.Vector3( 0, 0.85, 0 ) );
 
 	}
 
-	function setMotion( motion: Motion ): void {
+	// (a way the library lacks shows the stand and the walk)
+	function setMotion( motion: string ): void {
 
-		state.motion = motion;
-		player.set( motion );
+		state.motion = player.motions.includes( motion ) ? motion : 'free';
+		player.set( state.motion );
 		state.time = player.wrap( state.time );
 		frame();
 		panel.motionChanged();
@@ -271,14 +242,15 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		async afterAmbient( { render, shared } ) {
 
 			// (as the game's islanders load: app/main.ts)
-			const dress = bareLook( 0 );
-			const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex: 'male', age: 30 } );
+			const dress = bareLook( 0 ), sex = settings.get( 'motionSex' ) === 'female' ? 'female' : 'male', years = Number( settings.get( 'motionAge' ) ?? 30 );
+			const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex, age: years } );
 			const root = new THREE.Group();
 			root.name = 'islander';
 			stage.add( root );
-			player = new MotionPlayer( root, figure, game );
-			// (a clip the motions file lacks shows the stand)
-			if ( ! player.motions.includes( state.motion ) ) state.motion = 'Idle';
+			const theirs = sex === 'male' ? 'female' : 'male', partner = { figure: await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex: theirs, age: 30 } ), further: await loadMotions( theirs, true ) };
+			player = new MotionPlayer( root, figure, await loadMotions( sex, true ), { sex, years }, partner );
+			if ( ! player.motions.includes( state.motion ) ) state.motion = 'free';
+			player.holds = thingOf( settings.get( 'motionThing' ) );
 			player.set( state.motion );
 			state.time = player.wrap( render.simTime );
 			clockAt = render.simTime;
@@ -310,26 +282,15 @@ export async function startMotionPage( look: Look ): Promise<void> {
 
 				},
 				setJoints: showJoints,
-				setWalkSpeed: ( speed ) => {
+				setPlayer: ( to ) => {
 
-					player.walkSpeed = speed;
-					if ( player.sequence ) setMotion( state.motion );
+					Object.assign( player, to );
+					setMotion( state.motion );
 
 				},
 				gui: ! render.paused,
 			} );
 			frame();
-			const report = settings.get( 'motionReport' );
-			if ( report ) {
-
-				reportPending = true;
-				panel.loadReport( report ).finally( () => {
-
-					reportPending = false;
-
-				} );
-
-			}
 
 		},
 		frame: () => ( {
@@ -349,24 +310,15 @@ export async function startMotionPage( look: Look ): Promise<void> {
 						// a pose that playing did not make is a jump of the scene
 						if ( ! ( state.playing && dt > 0 ) ) motionEvent( 'motion seek' );
 						shown = key;
-						if ( state.follow ) {
-
-							const now = followPoint( new THREE.Vector3() ), by = now.clone().sub( followed );
-							camera.position.add( by );
-							controls.target.add( by );
-							camera.updateMatrixWorld();
-							followed.copy( now );
-
-						}
+						const now = followPoint( new THREE.Vector3() ), by = now.clone().sub( followed );
+						camera.position.add( by );
+						controls.target.add( by );
+						camera.updateMatrixWorld();
+						followed.copy( now );
 
 					}
 					joints?.update();
 					panel.update();
-
-				},
-				pending( reasons: string[] ) {
-
-					if ( reportPending ) reasons.push( 'motion report' );
 
 				},
 			} ),
@@ -379,9 +331,9 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			jump( query ) {
 
 				state.view = viewOf( query.get( 'motionView' ) );
-				state.close = query.has( 'motionClose' );
-				state.motion = motionOf( query.get( 'motion' ) );
-				if ( ! player.motions.includes( state.motion ) ) state.motion = 'Idle';
+				const motion = query.get( 'motion' ) ?? '';
+				state.motion = player.motions.includes( motion ) ? motion : 'free';
+				player.holds = thingOf( query.get( 'motionThing' ) );
 				player.set( state.motion );
 				state.time = player.wrap( render.simTime );
 				clockAt = render.simTime;
@@ -396,8 +348,8 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			handles: () => ( {
 				motionPage: {
 					get motions() { return player.motions; },
-					get state() { return { ...state, length: player.length, frame: frameOf( state.time ), shares: player.shares() }; },
-					show( motion: Motion, time: number ) {
+					get state() { return { ...state, length: player.length, frame: frameOf( state.time ), shows: player.shows }; },
+					show( motion: string, time: number ) {
 
 						state.playing = false;
 						if ( motion !== state.motion ) setMotion( motion );

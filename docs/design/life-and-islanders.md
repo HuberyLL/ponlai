@@ -436,31 +436,22 @@ before dawn. Someone close makes it dart backwards, as a lobster's tail flick do
   `packages/island/characters/Proportions.ts`).
 - They are built in Blender on the character kit's rig, never modelled in code
   (`packages/island/characters/looks.ts`).
-- They move with a few clips that every islander and every job shares: a stand, a walk, a jog, one
-  movement for each class of work (work low on one knee: building, felling by hand at a trunk's
-  foot, picking things up off the ground; work with the hands in front: picking, putting, taking,
-  giving, feeding a fire), and two postures, sitting and lying, each a way down, a way of being there
-  and a way up. The low work has a way down onto the knee and a way up from it too (`KneelDown`,
-  `KneelUp`), played as a posture's are. Each job names its class, so new work needs no new clip
-  (`packages/game/sim/registry.ts`, `Motion`). Every clip is cut from people's captured motion, so
-  they move as people do. With no axe, felling is the work low down at the trunk's foot: an
-  empty-handed chop read as a blow of the fist.
+- They move as people do, from a library of people's captured motion
+  ([the motion package](../../packages/motion/README.md)): at each moment a body goes on from how it
+  stands and how fast it goes to the nearest thing a person did next. A man moves by a man's
+  captures and a woman by a woman's, a child or an old body in its own measures. Each job names how
+  the body moves for it (`packages/game/sim/registry.ts`, `MOTIONS`), never a motion of its own. With
+  no axe, felling is the work low down at the trunk's foot: an empty-handed chop read as a blow of
+  the fist.
 - They walk at people's speeds, not sped up for the game: an ordinary adult at their peak at a
   usual walking pace, 1.3 m a second on screen ([Attributes and
-  abilities](game-design.md#attributes-and-abilities)), and catching up at a fast walk, up to 1.3
-  times their pace, never a run (`packages/game/view/Pose.ts`, `FAST_WALK`).
+  abilities](game-design.md#attributes-and-abilities)). A body left behind (it had to get up first)
+  catches up at a quicker walk, never a run.
 - Asleep they lie down on their back, on a bed's deck or where they are: they stand side on to the
   bed or the fire and lie down to their right, along the bed or away from the fire, their soles
   toward it. Waiting in a lit fire's warmth they sit down round it, each at a seat of their own,
-  facing it, a leg stretched toward it. What heavy thing they carry is in their
-  arms: a log or a culm on the right shoulder, stones before the chest.
-- Their motion never cuts or stops dead. A figure sets off from a stand over about a step, as a
-  person does, and stops over about a step; it turns no quicker than people turn and rounds its
-  corners; its clips share its pose and pass into one another over a blend as long as the two
-  poses need, so no limb turns quicker than people turn it; its stride covers the ground it covers,
-  at any speed, so its feet barely slide as it starts or stops; it never slides in a posture or at
-  its low work, and catches up a few strides after it; and its legs stay on its feet whatever is
-  mixed
-  (`packages/game/view/Drawn.ts`, `packages/game/view/Gait.ts`, `packages/game/view/Pose.ts`,
-  `packages/game/view/Blend.ts`, `packages/island/characters/Legs.ts`,
-  `packages/island/characters/Arms.ts`).
+  facing it. What heavy thing they carry is in their
+  hands: a log or a culm on the right shoulder, stones before the chest.
+- Their motion never cuts, stops dead or glides: their own steps carry them, and their feet stay where
+  they are put down. A load is taken up by hand from where it lies and laid by hand where it is to
+  lie, and stands on the ground while they work or rest (`packages/game/view/Drawn.ts`, `packages/game/view/VillagerView.ts`).

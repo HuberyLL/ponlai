@@ -43,8 +43,8 @@ Contents:
 - [Camera: the camera system's tools (`tools/camera/`)](#camera-the-camera-systems-tools-toolscamera)
 - [Island: the island's tools (`tools/island/`)](#island-the-islands-tools-toolsisland)
 - [Game: the game's tools (`tools/game/`)](#game-the-games-tools-toolsgame)
-- [Characters: the islanders' clips
-  (`tools/characters/`)](#characters-the-islanders-clips-toolscharacters)
+- [Motion: the library people move by
+  (`tools/motion/`)](#motion-the-library-people-move-by-toolsmotion)
 - [Terrain: the terrain generator's tools
   (`tools/terrain/`)](#terrain-the-terrain-generators-tools-toolsterrain)
 - [Repo: the repository's checks (`tools/repo/`,
@@ -149,7 +149,6 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | How dense the sea's life is (groups per area, ranges, prey per predator) and what the game's views of it show by the time of day | `tools/island/verify-sea-life.mjs --ecology` |
 | How much CPU time a frame the sea's life takes, and at the game's views where it goes | `tools/island/sea-life-cpu.mjs` (`--views`) |
 | Whether every fin, flipper and oral arm of the sea's creatures is a closed solid whose root lies inside the body and never moves | `tools/island/verify-appendages.mjs` |
-| Whether the islanders' clips move without defects, read from their data alone: one- and two-frame spikes, jerks, a loop's seam, the joins `Pose.ts` plays, the ground, sliding and floating feet, arms and legs inside the body, a head held turned or tilted, knees and elbows past their range, shaking joints, and each clip's pacing; with a self-test that plants one fault of each kind | `tools/island/verify-motions.mjs` |
 | Whether a plant built from tidewater's code (the broadleaf tree, its crowns' variants, the shrub, the fern, the banana, the coconut palm, the monstera, elephant ear, heliconia and bird of paradise) keeps tidewater's shape value for value | `tools/island/verify-plant-shapes.mjs` |
 | How a beast's bare body comes out of its card or its table of measures | `tools/island/creature/pull.mjs` |
 | How a new model's table of joints, lips, lids and ears is made from some twenty places read off one side picture | `tools/island/creature/measure.mjs` |
@@ -160,7 +159,7 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | A beast's hair, scales and feathers grown, and its bones as it walks, looks round or roars, as arrays for Blender | `tools/island/creature/export.mjs`, `tools/island/creature/move.mjs` |
 | The parity views, their groups and their crop anchors | `tools/island/parity/views.mjs` |
 | The named clips | `tools/island/parity/clips.mjs` |
-| What an islander's clip does frame by frame over a stretch of it (a pose that jumps for a frame, a head that swings back), as one contact sheet of stills | `tools/island/motion-sheet.mjs` |
+| How an islander goes into a way of moving, through it and out of it, frame by frame, as one contact sheet of stills | `tools/island/motion-sheet.mjs` |
 | Whether a scene jump draws what a fresh load draws | `tools/island/verify-scene-jump.mjs` |
 | The world generator's chunks: determinism, seams, locality | `tools/island/verify-world-chunks.mjs` |
 | A world's name: the seed's text, the generator's seed and the generator's pinned version | `tools/island/verify-world-seed.mjs` |
@@ -207,7 +206,9 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | Whether a marked pine or clump is felled by hand, whether a felled pine grows back through its sizes, and whether a bed is built from the wood and slept in | `tools/game/verify-felling.mjs` |
 | Whether a building that runs on a supply (the campfire on fuel, and a facility the check registers itself) is fed, burns down, goes out and lights again as its numbers say, warms the air only while lit, draws the islanders in the cold, and whether ten days of a fire kept by the player end with nobody dead and play the same after a load | `tools/game/verify-supply.mjs` |
 | The game's save: a round trip of the simulation, the save file and its shape, defaults, the upgrade chain, the slot's writes and backups, the sample saves | `tools/game/verify-save.mjs` |
-| Whether an islander's figure starts, stops, turns, sits, lies down and gets up smoothly, frame by frame, blends from clip to clip no quicker than people turn, and starts from rest and catches up after a posture | `tools/game/verify-gait.mjs` |
+| Whether the islanders' figures move as bodies do through a day of walking, carrying, working, sitting and sleeping: no joint jumps, planted feet hold, no half step is made over and over, each goes its way without stopping or hurrying on it, arrives, rests where it is to, stands beside what lies there and shows what it does | `tools/game/verify-bodies.mjs` |
+| Whether a thing of any shape, size and weight is held as people hold it, by a man, a woman, a left-handed man and a child: the palms on it and turned to it, the fingers closed on it, what is open upright, no jump, no wrung arm, clear of the legs, laid on the ground; and whether each takes a thing up in time from wherever it stands about it | `tools/motion/verify-holds.mjs` |
+| Whether any motion the preview shows goes wrong as no person's does, on a man, a woman and a boy, read from the skin that is drawn: a part of the body through another, through what it holds or the ground, a standing foot that hovers or slides, a sudden start or a twitch the captured person did not make, a whole body that is shoved or turned at once, one that goes to and fro between captures, nearly stops on its way, hurries or stoops before the captured person does, a jerk, a wrung arm; and of two who do something together, that they do not begin, are not where they are to be from each other, do not touch what they are to, or go through each other (`--all` every motion on every figure, `--table` each one's worst moment) | `tools/motion/verify-moves.mjs` |
 | Whether the page builds and plays a saved game's island from the save's record, not from today's generator | `tools/game/verify-saved-island.mjs` |
 | No player-facing word in the code, and each language's drift | `tools/game/verify-i18n.mjs` |
 | The settings menu's words, values, keys and stored record | `tools/game/verify-player-settings.mjs` |
@@ -216,16 +217,16 @@ tools only for what these profilers do not give: automation, A/B statistics and 
 | The interface's ink effect on strokes drawn the way the app draws them | `tools/game/verify-ink.mjs` |
 | Whether every item has a picture drawn from its own model, whole and the same each time | `tools/game/verify-item-pictures.mjs` |
 
-## Characters: the islanders' clips (`tools/characters/`)
+## Motion: the library people move by (`tools/motion/`)
 
-How the clips are made, the manifest and the comparison: `tools/characters/README.md`.
+What the manifest says and how motion is added: `tools/motion/README.md`.
 
 | Question | Tool |
 | --- | --- |
-| Rebuild the islanders' clips from the motion-capture takes the manifest names, and how each clip differs from its take (a bone turning faster, the body's speed, a hand's place) and which step explains it | `tools/characters/build-motions.mjs` |
-| Find where to cut the clips (a loop's two ends, the frames where one clip hands over to the next, nearest by the game's blend) and write them into the manifest | `tools/characters/build-motions.mjs --search` (the measure: `tools/characters/poses.mjs`) |
-| Cut a stretch or one stride cycle out of a motion-capture take, as a BVH at 30 frames a second | `tools/characters/cut.py` |
-| Repeat a build's Blender half from the plan it left | `tools/characters/blender/build.py` |
+| Build the library of motion from the takes its manifest names, and how long each set shows each way of moving | `tools/motion/build-library.mjs` (`--report`) |
+| Turn motion published as `.fbx` bones or `.c3d` markers into takes the library reads | `tools/motion/convert/` (`tools/motion/README.md`, Takes of another kind) |
+| What a person does in a motion-capture take, as a sheet of stick figures | `tools/motion/sticks.mjs` |
+| Which stances a take goes through, with their seconds | `tools/motion/stance.mjs` |
 
 ## Terrain: the terrain generator's tools (`tools/terrain/`)
 

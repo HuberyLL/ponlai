@@ -41,7 +41,7 @@ jobs:
         with:
           tool: lychee
       - run: npm ci
-      # its build pulls the assets from the release assets.lock.json names, through gh
+      # it pulls the assets from the release assets.lock.json names, through gh
       - run: npm run check -- --full
         env:
           GH_TOKEN: ${{ github.token }}

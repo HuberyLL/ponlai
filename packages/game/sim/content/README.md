@@ -32,8 +32,8 @@ header.
      options open wherever one stands are registered at the kind `ground`, [sleep.ts](sleep.ts));
    - an option at a kind of place (`OptionDef`, with `open`, `start`, `holds` when standing at the
      place is not enough, `during` and `finish`, `marked` when the player may mark a building for
-     it, [marks.ts](../marks.ts), and its `motion`: the class of movement the body makes while it
-     runs, one of the few every job shares, which only the view reads, `unaware` when whoever
+     it, [marks.ts](../marks.ts), and its `motion`: the way the body moves while it
+     runs, one of `MOTIONS` ([registry.ts](../registry.ts)), which only the view reads, `unaware` when whoever
      does it hears and sees nothing, and `restores`, the need it gives back while it runs: sleep);
    - a kind of building (`BuildingDef`: its footprint, its `work`, heavy and fine
      ([buildings.ts](../buildings.ts) says how the two go), its store, and the `materials` a site

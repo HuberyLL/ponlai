@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { J, JOINTS } from '../../motion/index.ts';
 import { ADULT_HEIGHT, STOOP, builtAge, elderAt, growth, type Sex } from './Ages.ts';
 import { planProportions, reshape, rerig, type Proportions } from './Proportions.ts';
 import { boundsSteps } from '../../render/index.ts';
@@ -14,14 +15,13 @@ import { runSteps } from '../../render/data.ts';
 //   no morph targets: every figure draws with its look's material and vertex layout, whatever its age,
 //   so no age builds a pipeline;
 // - the bones' proportions are solved on the bind skeleton for the curves' shares of the height, the
-//   widths and lengths kept to the height's scale (Proportions.ts, which also moves the clips' keys);
+//   widths and lengths kept to the height's scale (Proportions.ts);
 // - the figure is scaled so that its height before the old's loss is the curve's, its soles on the
-//   ground, and its walk's and its jog's ground speeds with it;
-// - the old's stoop is laid on the clips' pose after each mixer update (`bend`) and taken off before
-//   the next (`unbend`).
+//   ground;
+// - the old's stoop is how the body holds itself in whatever it does (`bearing`).
 //
 // The body is built again when the age leaves the one it was built for (Ages.ts builtAge); between
-// builds the height, the stride and the stoop follow the age itself, so a child grows smoothly. A build
+// builds the height and the stoop follow the age itself, so a child grows smoothly. A build
 // took about 16 ms at once, so it is prepared in idle time, the figures' builds one after another, in
 // slices of at most SLICE ms of steps of a few tenths of a millisecond, on copies of the meshes' arrays
 // and of the skeleton (`shadow`). The owner then puts it on in one frame (`swap`). The first body is
@@ -107,45 +107,12 @@ export function mergeShapeKeys( parts: { geometry: THREE.BufferGeometry; keys: S
 
 }
 
-/** A walk's or a run's ground speed: how fast a planted foot moves back under the hips, in the
- * model's parent's frame (whatever its place and heading), its clip sampled on a mixer of its own,
- * in steps. A foot moves back fastest while it is planted (once the heel lifts, the ankle is slower
- * than the ground), so the speed is the one a tenth of the cycle's samples exceed: a run's short
- * contact holds as many, and the lowest samples would miss it, since a runner lands on the ball
- * of the foot. The model's bones are as before when it ends. */
-export function* strideSteps( model: THREE.Object3D, clip: THREE.AnimationClip ): Generator<void, number> {
-
-	const foot = model.getObjectByName( 'FootL' )!;
-	const mixer = new THREE.AnimationMixer( model );
-	const walk = mixer.clipAction( clip ).play();
-	const z: number[] = [];
-	const p = new THREE.Vector3();
-	const frame = model.parent ? model.parent.matrixWorld.clone().invert() : new THREE.Matrix4();
-	const n = 120;
-	for ( let i = 0; i <= n; i ++ ) {
-
-		mixer.setTime( clip.duration * i / n );
-		model.updateMatrixWorld( true );
-		z.push( foot.getWorldPosition( p ).applyMatrix4( frame ).z );
-		if ( i % 20 === 19 ) yield;
-
-	}
-	walk.stop();
-	mixer.uncacheRoot( model );
-	const back: number[] = [];
-	for ( let i = 1; i <= n; i ++ ) back.push( ( z[ i - 1 ] - z[ i ] ) * n / clip.duration );
-	back.sort( ( a, b ) => a - b );
-	return Math.max( back[ Math.floor( n * 0.9 ) ], 1e-3 );
-
-}
-
 /** What of a figure ages: its meshes on one skeleton with their keys (the painted body first,
- * whose top is the crown and whose bottom the soles), the model they hang in, its clips, and the
- * look's build (Proportions.ts), the adult man the curves are relative to. */
+ * whose top is the crown and whose bottom the soles), the model they hang in, and the look's build
+ * (Proportions.ts), the adult man the curves are relative to. */
 export interface AgeingParts {
 	model: THREE.Object3D;
 	meshes: { mesh: THREE.SkinnedMesh; keys: ShapeKeys }[];
-	clips: THREE.AnimationClip[];
 	/** called when the bones have been put at a body's rest pose (`swap`) */
 	rested?: () => void;
 	build: Proportions;
@@ -155,13 +122,9 @@ interface Body {
 	age: number;
 	ref: number;
 	kept: number;
-	/** the walk's and the jog's ground speeds at scale 1 */
-	stride: number;
-	jog: number;
 	meshes: { position: Float32Array; normal: Float32Array; box: THREE.Box3; sphere: THREE.Sphere }[];
 	rest: { position: THREE.Vector3; quaternion: THREE.Quaternion; scale: THREE.Vector3 }[];
 	inverses: THREE.Matrix4[];
-	tracks: THREE.KeyframeTrack[][];
 }
 
 /** the hats' Small key: their brim at this share of its radius (with its bound rim) */
@@ -211,7 +174,7 @@ function schedule(): void {
 
 }
 
-const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion();
+const _v = new THREE.Vector3();
 
 /** A copy of an object's frames and bones, without its meshes. */
 function frames( o: THREE.Object3D ): THREE.Object3D {
@@ -233,35 +196,27 @@ export class FigureAge {
 	age = NaN;
 	/** feet to crown as the body stands (m), the hat left out */
 	height = 0;
-	/** the walk's ground speed (m per second of its clip) */
-	strideSpeed = 1;
-	/** the jog's */
-	jogSpeed = 1;
+	/** how far each joint leans forward (rad): the old's stoop (packages/motion Performer.ts `BodyFigure`) */
+	readonly bearing = new Float32Array( JOINTS.length );
 	private readonly parts: AgeingParts;
 	private readonly skeleton: THREE.Skeleton;
-	// the file's rest pose, bind pose and clips
+	// the file's rest pose and bind pose
 	private readonly rest: { position: THREE.Vector3; quaternion: THREE.Quaternion; scale: THREE.Vector3 }[];
 	private readonly inverses: THREE.Matrix4[];
-	private readonly tracks: THREE.KeyframeTrack[][];
 	// the model's frames and bones copied, under a parent at the origin: a preparation's rig
 	private readonly shadow: { model: THREE.Object3D; skeleton: THREE.Skeleton };
 	// the rig's heights at the bind pose (its units, y up): the feet's and hip joints' origins, the
 	// hips', neck's and head's, the crown over the head and the soles
 	private readonly rig: { foot: number; hip: number; hips: number; neck: number; head: number; crown: number; sole: number };
-	// the adult man's crown at the bind pose, the body built's before the old's loss, the share of
-	// it the old's spine keeps, and the walk's ground speed at scale 1
+	// the adult man's crown at the bind pose, the body built's before the old's loss, and the share of
+	// it the old's spine keeps
 	private readonly adult: number;
 	private ref = 1;
 	private kept = 1;
-	private stride = 1;
-	private jog = 1;
 	// the age the body is built for (Ages.ts builtAge), and a body being prepared or ready
 	private built = NaN;
 	private preparing = NaN;
 	private body: Body | null = null;
-	private readonly stoop: { bone: THREE.Bone; degrees: number; saved: THREE.Quaternion }[];
-	private elder = 0;
-	private bent = false;
 
 	constructor( parts: AgeingParts, sex: Sex ) {
 
@@ -271,7 +226,6 @@ export class FigureAge {
 		const bones = skeleton.bones;
 		this.rest = bones.map( ( b ) => ( { position: b.position.clone(), quaternion: b.quaternion.clone(), scale: b.scale.clone() } ) );
 		this.inverses = skeleton.boneInverses.map( ( m ) => m.clone() );
-		this.tracks = parts.clips.map( ( c ) => c.tracks.map( ( t ) => t.clone() ) );
 		const model = frames( parts.model );
 		new THREE.Group().add( model );
 		this.shadow = { model, skeleton: new THREE.Skeleton( bones.map( ( b ) => model.getObjectByName( b.name ) as THREE.Bone ), this.inverses.map( ( m ) => m.clone() ) ) };
@@ -288,7 +242,6 @@ export class FigureAge {
 		const head = y( 'Head' );
 		this.rig = { foot: ( y( 'FootL' ) + y( 'FootR' ) ) / 2, hip: ( y( 'UpperLegL' ) + y( 'UpperLegR' ) ) / 2, hips: y( 'Hips' ), neck: y( 'Neck' ), head, crown: top - head, sole: bottom };
 		this.adult = this.crown( parts.build.legs, 1, parts.build.neck, parts.build.head );
-		this.stoop = Object.entries( STOOP ).map( ( [ name, degrees ] ) => ( { bone: bones.find( ( b ) => b.name === name )!, degrees, saved: new THREE.Quaternion() } ) );
 
 	}
 
@@ -306,7 +259,7 @@ export class FigureAge {
 
 	}
 
-	/** Show the figure at an age (years): its height, stride and stoop follow at once, its body once
+	/** Show the figure at an age (years): its height and stoop follow at once, its body once
 	 * it is prepared and put on (`swap`; the first one is built and put on here). */
 	set( age: number ): void {
 
@@ -352,9 +305,8 @@ export class FigureAge {
 		model.scale.setScalar( s );
 		model.position.y = - this.rig.sole * s;
 		this.height = h * this.kept;
-		this.strideSpeed = this.stride * s;
-		this.jogSpeed = this.jog * s;
-		this.elder = elderAt( this.age );
+		const elder = THREE.MathUtils.degToRad( elderAt( this.age ) );
+		for ( const [ joint, degrees ] of Object.entries( STOOP ) ) this.bearing[ J[ joint as keyof typeof J ] ] = degrees * elder;
 
 	}
 
@@ -372,7 +324,7 @@ export class FigureAge {
 		// widths and lengths keep their share of the height (before the old's spine shrinks)
 		const rel = ref / this.adult;
 		const p: Proportions = {
-			head, neck: g.neck, spine: g.spine, legs, arms: g.arms * rel, armsOut: b.armsOut,
+			head, neck: g.neck, spine: g.spine, legs, arms: g.arms * rel,
 			torso: g.torso * rel, hips: g.hips * rel, limbs: g.limbs * rel, hands: g.hands * rel, feet: g.feet * rel,
 		};
 		// a hat keeps its share of the height (the adult man's hat at his height): the head bone
@@ -382,7 +334,7 @@ export class FigureAge {
 		const weights: Record<string, number> = { Female: g.female, Child: g.child, Elder: g.elder, Small: THREE.MathUtils.clamp( ( 1 - hat ) / ( 1 - SMALL_HAT ), 0, 1 ) };
 
 		// the plan, on the copy of the skeleton at the file's poses
-		const { model, skeleton } = this.shadow;
+		const { skeleton } = this.shadow;
 		skeleton.bones.forEach( ( bone, i ) => {
 
 			bone.position.copy( this.rest[ i ].position );
@@ -421,21 +373,11 @@ export class FigureAge {
 
 		}
 
-		const clips = this.parts.clips.map( ( c, i ) => new THREE.AnimationClip( c.name, c.duration, this.tracks[ i ].map( ( t ) => t.clone() ) ) );
-		rerig( skeleton, clips, plan );
+		rerig( skeleton, plan );
 		const rest = skeleton.bones.map( ( b ) => ( { position: b.position.clone(), quaternion: b.quaternion.clone(), scale: b.scale.clone() } ) );
-		yield;
-
-		// the walk's ground speed, at this age's height
-		const s = g.height / ref;
-		model.scale.setScalar( s );
-		model.position.y = - r.sole * s;
-		const stride = ( yield* strideSteps( model, clips.find( ( c ) => c.name === 'Walk' )! ) ) / s;
-		const jog = ( yield* strideSteps( model, clips.find( ( c ) => c.name === 'Jog' )! ) ) / s;
 		return {
-			age, ref, kept: this.crown( legs, g.spine, g.neck, head ) / ref, stride, jog, meshes, rest,
+			age, ref, kept: this.crown( legs, g.spine, g.neck, head ) / ref, meshes, rest,
 			inverses: skeleton.boneInverses.map( ( m ) => m.clone() ),
-			tracks: clips.map( ( c ) => c.tracks ),
 		};
 
 	}
@@ -446,29 +388,12 @@ export class FigureAge {
 		const body = this.body;
 		if ( ! body ) return;
 		this.body = null;
-		this.unbend();
 		this.skeleton.bones.forEach( ( bone, i ) => {
 
 			bone.position.copy( body.rest[ i ].position );
 			bone.quaternion.copy( body.rest[ i ].quaternion );
 			bone.scale.copy( body.rest[ i ].scale );
 			this.skeleton.boneInverses[ i ].copy( body.inverses[ i ] );
-
-		} );
-		this.parts.rested?.();
-		// The first body's tracks replace the file's. Every body's tracks are alike (the same
-		// tracks, keyed at the same times: Proportions.ts rerig moves values, and resamples the legs
-		// at the union of the file's keys), so a later one's keys are written into them, where the
-		// actions' interpolants read them: the actions run on, a cross-fade with them.
-		this.parts.clips.forEach( ( clip, i ) => {
-
-			if ( Number.isNaN( this.built ) ) clip.tracks = body.tracks[ i ];
-			else clip.tracks.forEach( ( track, k ) => {
-
-				track.times.set( body.tracks[ i ][ k ].times );
-				track.values.set( body.tracks[ i ][ k ].values );
-
-			} );
 
 		} );
 		this.parts.meshes.forEach( ( { mesh }, i ) => {
@@ -487,40 +412,8 @@ export class FigureAge {
 		this.built = body.age;
 		this.ref = body.ref;
 		this.kept = body.kept;
-		this.stride = body.stride;
-		this.jog = body.jog;
 		this.show();
-
-	}
-
-	/** The old's stoop on the pose the mixer just set: each bone of the back, neck, head and upper
-	 * arms turned about the body's sideways axis, parents first (a parent's turn carries its
-	 * children). */
-	bend(): void {
-
-		if ( this.elder <= 0 || this.bent ) return;
-		const model = this.parts.model;
-		for ( const s of this.stoop ) {
-
-			// the model's sideways axis in the bone's parent's frame
-			_q.identity();
-			for ( let o = s.bone.parent; o && o !== model; o = o.parent ) _q.premultiply( o.quaternion );
-			_v.set( 1, 0, 0 ).applyQuaternion( _q.invert() );
-			s.saved.copy( s.bone.quaternion );
-			s.bone.quaternion.premultiply( _r.setFromAxisAngle( _v, THREE.MathUtils.degToRad( s.degrees * this.elder ) ) );
-
-		}
-		this.bent = true;
-
-	}
-
-	/** Take the stoop off again, before the mixer's next update (which sets only the bones its
-	 * clips move). */
-	unbend(): void {
-
-		if ( ! this.bent ) return;
-		for ( const s of this.stoop ) s.bone.quaternion.copy( s.saved );
-		this.bent = false;
+		this.parts.rested?.();
 
 	}
 

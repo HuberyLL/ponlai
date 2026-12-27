@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { landMiddle } from '../../packages/island/world/Terrain.ts';
 import { storedInput } from './land-store.mjs';
-export { HOUR, acquaint, cellNear, farthestOpen, placeFirst, run, seenAll, showAround, supply, without, worldInput } from './game-steps.mjs';
+export { HOUR, acquaint, cellNear, farthestOpen, placeFirst, run, seenAll, showAround, standBefore, supply, without, worldInput } from './game-steps.mjs';
 
 /** Standing on its record as a page's game does: the walkable ground, the start and the resources
  * the land's job places on it, and the record a session's saves keep. */

@@ -17,8 +17,9 @@
 // counted in kilograms; a chest's capacity in kilograms and taking from it within the load limit;
 // the load limit of an ordinary adult at their peak; walking falling in a straight line with the
 // load to LOADED_WALK at the limit and no lower past it; a bag past its limit taking nothing more
-// and keeping what it holds; putting down on the cell at the feet and what that cell cannot take on
-// an open cell beside it, nothing lost; a pile seen from afar with what it holds; a blueprint
+// and keeping what it holds; putting down on the cell before the feet, or on theirs where that is
+// closed, and what that cell cannot take on an open cell beside it, nothing lost; a pile seen from
+// afar with what it holds; a blueprint
 // refused over a pile; taking from a pile refused past the load limit and past what it holds, no
 // more put down than carried, nothing taken from a pile by one not at it, and piles taken empty
 // gone; what the dead carried falling where they stood, a pile a kind, under new ids, saved and
@@ -136,13 +137,15 @@ const teleport = ( sim, b, k ) => {
 	assert.equal( weightOf( v.bag ), LOAD_AT_PEAK + 10, 'and keeps what it holds' );
 
 	const spot = placeFirst( loadGame( sim.save(), input ) );
-	const home = sim.grid.indexAt( spot.x, spot.z );
+	const home = sim.grid.indexAt( spot.x, spot.z ), ahead = home + 1;
 	moveTo( v, home );
+	assert.ok( sim.grid.open[ ahead ] === 1 && sim.grid.region[ ahead ] === sim.grid.region[ home ], 'open ground beside it' );
+	v.facing = { x: 1, z: 0 };
 	v.bag = { branch: PILE_CAPACITY + 10 };
 	assert.deepEqual( act( sim, v.id, [ { tool: 'do', args: { action: 'put', item: 'branch', count: PILE_CAPACITY + 10 } } ] )[ 0 ], { ok: true, value: `put ${ PILE_CAPACITY + 10 } branch down` } );
 	const [ first, second ] = sim.state.piles;
 	assert.deepEqual( [ v.bag, first.items, second.items ], [ {}, { branch: PILE_CAPACITY }, { branch: 10 } ], 'a cell takes PILE_CAPACITY, the rest goes next door' );
-	assert.equal( sim.grid.indexAt( first.x, first.z ), home, 'the first on the cell at the feet' );
+	assert.equal( sim.grid.indexAt( first.x, first.z ), ahead, 'the first on the cell before the feet' );
 	const step = Math.hypot( second.x - first.x, second.z - first.z );
 	assert.ok( step > 0 && step <= sim.grid.size * Math.SQRT2 + 1e-9 && sim.grid.openAt( second.x, second.z ), 'the second on an open cell beside it' );
 	assert.equal( branchesAll(), PILE_CAPACITY + 10, 'nothing lost' );
@@ -158,6 +161,16 @@ const teleport = ( sim, b, k ) => {
 	assert.equal( run( sim, { tool: 'do', args: { action: 'take', place: first.id, item: 'branch', count: LOAD_AT_PEAK } } ).ok, true );
 	assert.equal( run( sim, { tool: 'do', args: { action: 'put', item: 'branch', count: LOAD_AT_PEAK } } ).ok, true, 'put down again' );
 	assert.equal( branchesAll(), PILE_CAPACITY + 10, 'nothing lost' );
+
+	sim.grid.open[ ahead ] = 0;
+	moveTo( v, home );
+	v.facing = { x: 1, z: 0 };
+	v.bag = { weight: 1 };
+	assert.equal( run( sim, { tool: 'do', args: { action: 'put', item: 'weight', count: 1 } } ).ok, true );
+	const fallen = sim.state.piles.find( ( p ) => p.items.weight );
+	assert.equal( sim.grid.indexAt( fallen.x, fallen.z ), home, 'at the feet where the ground before them is closed' );
+	sim.grid.open[ ahead ] = 1;
+	sim.state.piles = sim.state.piles.filter( ( p ) => p !== fallen );
 
 	const lying = JSON.stringify( sim.state.piles );
 	v.bag = { branch: 2 };

@@ -3,7 +3,7 @@ import { progressOf } from '../sim/buildings.ts';
 import { buildingKind } from '../sim/registry.ts';
 import type { BuildingDef } from '../sim/registry.ts';
 import type { BuildingState } from '../sim/types.ts';
-import { layHeap, lengthOf, shownOf, type HeapAt } from './Pieces.ts';
+import { layHeap, lengthOf, lieHeap, shownOf, type HeapAt } from './Pieces.ts';
 import { BOX, LOG, PropBuilder, at, buildingMaterial, hashAt } from './Props.ts';
 import type { RGB } from './Props.ts';
 
@@ -180,16 +180,18 @@ export class SiteView {
 	readonly x: number;
 	readonly z: number;
 	private readonly plan: ReturnType<typeof sitePlan>;
+	private readonly ground: ( x: number, z: number ) => number;
 	private key = '';
 
-	constructor( site: BuildingState, ground: number ) {
+	constructor( site: BuildingState, ground: ( x: number, z: number ) => number ) {
 
 		this.x = site.x;
 		this.z = site.z;
 		this.plan = sitePlan( site );
+		this.ground = ground;
 		this.mesh = new THREE.Mesh( new THREE.BufferGeometry(), buildingMaterial() );
 		this.mesh.name = `site:${ site.id }`;
-		this.mesh.position.set( site.x, ground, site.z );
+		this.mesh.position.set( site.x, ground( site.x, site.z ), site.z );
 		// the front (+z) faces the island's middle, as the finished building's
 		this.mesh.rotation.y = Math.atan2( - site.x, - site.z );
 		this.mesh.castShadow = true;
@@ -198,26 +200,50 @@ export class SiteView {
 
 	}
 
+	// Its heaps, by the kinds it holds: one after another along the side; long things (logs, culms) each
+	// along the whole side, one heap further out than the last. Used up as the frame rises, in the order
+	// its kind lists its materials.
+	private heaps( { items }: BuildingState ): Map<string, HeapAt> {
+
+		const { heap } = this.plan, kinds = Object.keys( items ).filter( ( k ) => items[ k ] > 0 );
+		const short = kinds.filter( ( k ) => lengthOf( k ) === 0 ), long = kinds.filter( ( k ) => lengthOf( k ) > 0 );
+		return new Map( kinds.map( ( k ) => [ k, lengthOf( k ) > 0
+			? { ...heap, x: heap.x - LONG_HEAP * long.indexOf( k ) }
+			: { ...heap, x: heap.x - LONG_HEAP * long.length, z: ( short.indexOf( k ) - ( short.length - 1 ) / 2 ) * 0.6 } ] ) );
+
+	}
+
+	/** Where its heap of a kind lies (world); null while it holds none. */
+	heapOf( site: BuildingState, kind: string ): HeapAt | null {
+
+		const heap = this.heaps( site ).get( kind );
+		if ( ! heap ) return null;
+		const { rotation: { y: turn } } = this.mesh, c = Math.cos( turn ), s = Math.sin( turn );
+		return { x: this.x + heap.x * c + heap.z * s, z: this.z + heap.z * c - heap.x * s, turn: heap.turn + turn, y: 0 };
+
+	}
+
 	/** True when what it shows, and so its shadow, changed. */
 	update( site: BuildingState ): boolean {
 
 		const progress = progressOf( site ), total = this.plan.pieces.length;
 		const shown = progress > 0 ? Math.min( total, Math.max( 1, Math.ceil( progress * total ) ) ) : 0;
-		// used up as the frame rises, in the order its kind lists its materials
-		const kinds = Object.keys( site.items ).filter( ( k ) => site.items[ k ] > 0 );
-		const heaps = kinds.map( ( k ) => [ k, Math.max( 1, Math.round( shownOf( k, site.items[ k ] ) * ( 1 - progress ) ) ) ] as const );
-		const key = `${ shown }|${ heaps.join( ';' ) }`;
+		const heaps = this.heaps( site ), left = [ ...heaps.keys() ].map( ( k ) => [ k, Math.max( 1, Math.round( shownOf( k, site.items[ k ] ) * ( 1 - progress ) ) ) ] as const );
+		const key = `${ shown }|${ left.join( ';' ) }`;
 		if ( key === this.key ) return false;
 		this.key = key;
 		const b = new PropBuilder();
 		for ( const p of this.plan.marks ) b.add( p.template, p.colour, p.matrix );
 		for ( let k = 0; k < shown; k ++ ) b.add( this.plan.pieces[ k ].template, this.plan.pieces[ k ].colour, this.plan.pieces[ k ].matrix );
-		// one after another along the side; long things (logs, culms) each along the whole side,
-		// one heap further out than the last
-		const { heap } = this.plan, hash = ( k: number ) => hashAt( site.x, site.z, k );
-		const short = heaps.filter( ( [ kind ] ) => lengthOf( kind ) === 0 ), long = heaps.filter( ( [ kind ] ) => lengthOf( kind ) > 0 );
-		short.forEach( ( [ kind, n ], i ) => layHeap( b, kind, n, ( k ) => hash( 500 + 50 * heaps.indexOf( short[ i ] ) + k ), { ...heap, x: heap.x - LONG_HEAP * long.length, z: ( i - ( short.length - 1 ) / 2 ) * 0.6 } ) );
-		long.forEach( ( [ kind, n ], i ) => layHeap( b, kind, n, ( k ) => hash( 500 + 50 * heaps.indexOf( long[ i ] ) + k ), { ...heap, x: heap.x - LONG_HEAP * i } ) );
+		// (each on the ground where it lies: the site itself stands level)
+		const { mesh } = this, level = new THREE.Matrix4().makeRotationY( mesh.rotation.y ).setPosition( this.x, 0, this.z );
+		const stands = level.clone().setPosition( mesh.position ).invert();
+		left.forEach( ( [ kind, n ], i ) => {
+
+			b.frame = lieHeap( kind, this.heapOf( site, kind )!, this.ground ).premultiply( stands ).multiply( level );
+			layHeap( b, kind, n, ( k ) => hashAt( site.x, site.z, 500 + 50 * i + k ), heaps.get( kind )! );
+
+		} );
 		this.mesh.geometry.dispose();
 		this.mesh.geometry = b.geometry( 'site' );
 		return true;

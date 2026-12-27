@@ -125,7 +125,7 @@ beside the island, which it knows nothing of.
   drive. A second browser page (`app/scenes/`, loaded from `scenes.html`) assembles the render
   pipeline alone into small test scenes, on the render pipeline's neutral data and look. A third
   (`app/motions/`, loaded from `motions.html`) assembles the render pipeline on the same neutral
-  data with one of the island's islanders, posed by the game's view, to preview its clips. A fourth
+  data with one of the island's islanders, moved by the motion package, to preview how it moves. A fourth
   (`app/cameras/`, loaded from `cameras.html`) has two of them walk about a yard full of obstacles,
   to try the camera system by hand.
 
@@ -200,7 +200,8 @@ The folders, with what each holds. For the files in a folder, run
 | --- | --- |
 | `app/` | The app layer: its entry module, its content for the render pipeline's assembly (the island's stages, its per-frame work, the scene jump and the debug handles), the layers' quality merged with the graphics menu's records, the title's page before any world with its backdrop, and the GUI. |
 | `app/scenes/` | The render pipeline's test scenes, a second browser page loaded from `scenes.html`. |
-| `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander playing its clips and the game's sequences of them. |
+| `app/motions/` | The motion preview, a third browser page loaded from `motions.html`: an islander moving in any of the motion library's ways. |
+| `packages/motion/` | How a figure of a person moves: the library of captured motion, the choice of the moment to go on from, the inertia between two, and the fit to the figure's own proportions, its feet on the ground and its hands on what they hold ([README.md](packages/motion/README.md)). |
 | `app/cameras/` | The camera page, a fourth browser page loaded from `cameras.html`: a yard, two people in it, and every view and move of the camera system. |
 | `app/ui/` | The interface system's page, `scenes.html?scene=ui`: ten interfaces of different games, played by hand or by a script. |
 | `packages/ui/` | The interface system: the sentences, their layout and what they answer, the letters and strokes, the ink style and the shaders. |
@@ -256,7 +257,7 @@ The folders, with what each holds. For the files in a folder, run
 | `tools/kit/` | What the other tools share: servers, captures, image work, the GPU lock and jobs. |
 | `tools/repo/` | The repository's own checks, the code lint, the code map and the assets. |
 | `tools/render/`, `tools/camera/`, `tools/terrain/`, `tools/world/`, `tools/island/`, `tools/game/` | The tools and checks for each package. |
-| `tools/characters/` | The islanders' clips, rebuilt from motion-capture takes in Blender, and their comparison with the takes. |
+| `tools/motion/` | The library of motion, built from motion-capture takes ([README.md](tools/motion/README.md)). |
 | `docs/` | The documentation by kind ([docs/README.md](docs/README.md)). |
 | `skills/` | Methods as skills, linked from `.claude/skills/`. |
 | `public/` | The assets, git-ignored, filled from the release that `assets.lock.json` pins. |

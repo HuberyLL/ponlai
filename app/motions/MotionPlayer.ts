@@ -1,127 +1,168 @@
-// What the motion preview's islander shows at a time: one of its clips, or a sequence the game joins.
+// Draws what the motion preview's islander does at a time (MotionPlay.ts), and what it holds.
 //
-// A sequence is the islander standing, taking a posture or walking, posed by the game's own code,
-// which joins the clips as a game does:
-// - `sit`: a seat wanted until SitDown and one loop of Sit have played (then StandUp after the
-//   pose's grace);
-// - `lie`: lying wanted until LieDown and HOLD seconds of its last frame have played (then GetUp);
-// - `walk`: a walk of WALK seconds straight ahead between two stands;
-// - `kneel`: the low work under way until its way down and WORK seconds of it have played; a figure
-//   whose clips lack the ways plays Kneel alone, in and out through the pose's spring;
-// - `wake`: lying, then sent off at once on a walk of WAKE seconds, as the rules send off a sleeper
-//   as it wakes (GetUp, the start from rest, the catch-up at a fast walk, Idle).
-//
-// A sequence is a stepped simulation: a fixed step (STEP) from its start, so the pose at a time is
-// the same whatever showed before it (a seek back starts it over). The motion's time is in [ 0, its
-// length): a time past the end wraps round, so a loop's seam shows as it plays.
-import type * as THREE from 'three/webgpu';
-import { animate, CLIPS, type Clip, type Villager } from '../../packages/island/index.ts';
-import type { Rest } from '../../packages/game/index.ts';
+// A seek back starts the play over; a time past the end wraps round.
+import * as THREE from 'three/webgpu';
+import { Performer, type MotionChoice, type Load } from '../../packages/motion/index.ts';
+import type { Villager } from '../../packages/island/index.ts';
+import { TogetherPlay, actsOf } from './TogetherPlay.ts';
+import { MotionPlay, SHOWN, STEP, shownBy, waysOf, type Showing } from './MotionPlay.ts';
+import type { ThingName } from './things.ts';
 
-type GameView = typeof import( '../../packages/game/index.ts' );
-
-export const SEQUENCES = [ 'sit', 'lie', 'walk', 'kneel', 'wake' ] as const;
-export type Sequence = typeof SEQUENCES[ number ];
-export type Motion = Clip | Sequence;
-export const MOTIONS: readonly Motion[] = [ ...CLIPS, ...SEQUENCES ];
-
-/** the frames a second the preview counts (the clips' own rate) */
+/** the frames a second the preview counts (the library's own) */
 export const FRAME_RATE = 30;
-/** a sequence's step (s): the game's figures step at the display's rate */
-const STEP = 1 / 60;
-/** seconds standing before a sequence's posture or walk, and after it */
-const LEAD = 0.5, TAIL = 1.5;
-/** seconds the lying sequence holds LieDown's last frame, and the waking sequence lies before it wakes */
-const HOLD = 2;
-/** seconds the walking sequence walks, the low work lasts after its way down, and the body walks
- * off in the waking sequence */
-const WALK = 3, WORK = 3, WAKE = 4;
-/** seconds the waking sequence gives the figure to catch up with its body once it has stopped */
-const CATCH = 3;
-/** the game's walk (m/s) at its day of 1440 s (the game's sim/types.ts WALK_SPEED) */
-export const GAME_WALK = 1.3;
-/** the work the kneeling sequence does (the rules' option, whose class is the low work) */
-const BUILD = { call: { tool: 'do', args: { action: 'build', place: 'site' } }, until: null };
 
 export const frameOf = ( time: number ) => Math.floor( time * FRAME_RATE + 1e-6 );
 
-// `rest`: what the body rests in at a time; `z`: where it is (m); `action`: what it does (null:
-// nothing); `moves`: whether the camera follows it.
-interface Script { length: number; rest( s: number ): Rest | null; z( s: number ): number; action( s: number ): typeof BUILD | null; moves: boolean }
+/** A thing drawn plainly, from what it says of itself: its body, and its handle on two posts, or the haft it is the
+ * head of. */
+function drawn( { half: [ wide, tall, long ], shape = 'box', open, handle }: Load ): THREE.BufferGeometry[] {
+
+	const haft = handle !== undefined && handle.at[ 1 ] <= tall / 2, head = haft ? Math.min( wide, long ) : long, out: THREE.BufferGeometry[] = [];
+	let body: THREE.BufferGeometry;
+	if ( shape === 'ball' ) body = new THREE.SphereGeometry( 1, 32, 20 );
+	else if ( shape === 'roll' ) body = new THREE.CylinderGeometry( 1, 1, 2, 32 ).rotateX( Math.PI / 2 );
+	else if ( shape === 'jar' ) body = open || handle ? new THREE.LatheGeometry( [ [ 0, - 1 ], [ 0.97, - 1 ], [ 1, - 0.97 ], [ 1, 1 ], [ 0.92, 1 ], [ 0.9, - 0.85 ], [ 0, - 0.85 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ), 40 ) : new THREE.CylinderGeometry( 1, 1, 2, 40 );
+	else body = new THREE.BoxGeometry( 2, 2, 2 );
+	out.push( body.scale( wide, tall, head ).translate( 0, 0, haft ? long - head : 0 ) );
+	if ( ! handle ) return out;
+	const { at: [ x, y, z ], thick, axis } = handle, reach = haft ? long : [ wide, tall, long ][ axis ] * 0.95;
+	const bar = new THREE.CylinderGeometry( thick, thick, reach * 2, 16 );
+	if ( axis === 0 ) bar.rotateZ( Math.PI / 2 );
+	else if ( axis === 2 ) bar.rotateX( Math.PI / 2 );
+	out.push( haft ? bar : bar.translate( x, y, z ) );
+	if ( ! haft ) for ( const side of [ - 1, 1 ] ) out.push( new THREE.CylinderGeometry( thick, thick, y - tall, 12 ).translate( x + ( axis === 0 ? side * reach : 0 ), ( y + tall ) / 2, z + ( axis === 2 ? side * reach : 0 ) ) );
+	return out;
+
+}
+
+/** what a thing two do together is called among the motions; and what goes from hand to hand in it: a ball (m) */
+const TWO = 'two ', BALL = 0.055;
+
+/** Something two do together, up to its end. */
+class Two {
+
+	readonly performer: Performer;
+	readonly load = null;
+	readonly length: number;
+	readonly other: Performer;
+	/** where what goes from hand to hand is, if anything does */
+	readonly at = new Float64Array( 3 );
+	passes = false;
+	private play: TogetherPlay;
+	private readonly begin: () => TogetherPlay;
+
+	constructor( begin: () => TogetherPlay, length = 0 ) {
+
+		// (how long it is shows once it has been played)
+		if ( ! length ) for ( const once = begin(); ! once.over; length = once.steps * STEP ) once.step();
+		this.length = length;
+		this.begin = begin;
+		this.play = begin();
+		[ this.performer, this.other ] = this.play.performers;
+
+	}
+
+	get steps(): number {
+
+		return this.play.steps;
+
+	}
+
+	/** (only back to its start) */
+	again(): Two {
+
+		return new Two( this.begin, this.length );
+
+	}
+
+	step(): void {
+
+		this.play.step();
+		this.passes = this.play.together.thing( BALL, () => 0, this.at );
+
+	}
+
+}
 
 export class MotionPlayer {
 
 	readonly root: THREE.Group;
 	readonly figure: Villager;
-	/** each clip's length (s) */
-	readonly lengths: Readonly<Record<string, number>>;
-	walkSpeed = GAME_WALK;
-	private readonly game: GameView;
-	private motion: Motion = 'Idle';
-	private script: Script | null = null;
-	private drawn: InstanceType<GameView[ 'Drawn' ]> | null = null;
-	// the length of a blend between two of the figure's clips' frames, as the game reads it
-	private readonly blends: ReturnType<GameView[ 'clipBlends' ]>;
-	private stepped = 0;
+	/** what is to be shown (MotionPlay.ts `Showing`) */
+	walkSpeed = SHOWN.walkSpeed;
+	stays = SHOWN.stays;
+	holds: ThingName | null = SHOWN.holds;
+	body = SHOWN.body;
+	private readonly further: MotionChoice;
+	private readonly who: Pick<Showing, 'sex' | 'years'>;
+	private play: MotionPlay | Two;
+	private readonly partner: { root: THREE.Group; figure: Villager; further: MotionChoice };
+	private readonly thing = new THREE.Group();
+	private readonly material = new THREE.MeshStandardNodeMaterial( { color: 0x8a6a48, roughness: 0.8, side: THREE.DoubleSide } );
 
-	constructor( root: THREE.Group, figure: Villager, game: GameView ) {
+	/** `partner`: who does with it what two do together, and what that one moves by. */
+	constructor( root: THREE.Group, figure: Villager, further: MotionChoice, who: Pick<Showing, 'sex' | 'years'>, partner: { figure: Villager; further: MotionChoice } ) {
 
 		this.root = root;
 		this.figure = figure;
-		this.game = game;
-		const lengths: Record<string, number> = {};
-		for ( const [ name, action ] of Object.entries( figure.actions ) ) {
+		this.further = further;
+		this.who = who;
+		this.partner = { root: new THREE.Group(), ...partner };
+		this.partner.root.name = 'partner';
+		this.partner.root.add( partner.figure.group );
+		root.parent?.add( this.partner.root );
+		this.play = this.playOf( SHOWN.way );
+		root.add( figure.group );
+		this.thing.name = 'load';
+		root.parent?.add( this.thing );
 
-			lengths[ name ] = action.getClip().duration;
-			// every clip plays all along, at the share and time each frame gives it (VillagerView.ts `attach`)
-			action.reset().setEffectiveWeight( 0 ).play();
-			action.timeScale = 0;
+	}
+
+	/** The libraries' ways of moving. */
+	get motions(): string[] {
+
+		return [ ...waysOf( this.further ), ...actsOf( this.further.library ).map( ( act ) => TWO + act ) ];
+
+	}
+
+	private playOf( way: string ): MotionPlay | Two {
+
+		if ( way.startsWith( TWO ) ) {
+
+			const { figure, further, partner, body } = this;
+			return new Two( () => new TogetherPlay( [ new Performer( further, figure.rig.body ), new Performer( partner.further, partner.figure.rig.body ) ], way.slice( TWO.length ), ( body - 0.5 ) * 0.618 % 1 ) );
 
 		}
-		this.lengths = lengths;
-		this.blends = game.clipBlends( figure );
-		root.add( figure.group );
+
+		const { figure: { motions, rig }, further, who, walkSpeed, stays, holds, body } = this;
+		return new MotionPlay( new Performer( shownBy( way, motions, further ), rig.body ), { way, holds, walkSpeed, stays, body, ...who } );
 
 	}
 
-	get name(): Motion {
+	/** Set again, a motion starts over: the way to take a new walk speed, stay, body or thing. */
+	set( way: string ): void {
 
-		return this.motion;
+		this.play = this.playOf( way );
+		for ( const o of [ ...this.thing.children ] as THREE.Mesh[] ) {
 
-	}
+			o.removeFromParent();
+			o.geometry.dispose();
 
-	get sequence(): boolean {
+		}
+		if ( this.play instanceof Two ) this.thing.add( new THREE.Mesh( new THREE.SphereGeometry( BALL, 32, 20 ), this.material ) );
+		else if ( this.play.load ) for ( const geometry of drawn( this.play.load ) ) {
 
-		return this.script !== null;
+			const mesh = new THREE.Mesh( geometry, this.material );
+			mesh.castShadow = mesh.receiveShadow = true;
+			this.thing.add( mesh );
 
-	}
-
-	get moves(): boolean {
-
-		return this.script?.moves ?? false;
-
-	}
-
-	/** A clip the motions file lacks is left out. */
-	get motions(): Motion[] {
-
-		return MOTIONS.filter( ( m ) => ( SEQUENCES as readonly string[] ).includes( m ) || this.figure.actions[ m ] );
-
-	}
-
-	/** Set again, a motion starts over: the way to take a new walk speed. */
-	set( motion: Motion ): void {
-
-		this.motion = motion;
-		this.script = ( SEQUENCES as readonly string[] ).includes( motion ) ? this.scriptOf( motion as Sequence ) : null;
-		this.drawn = null;
-		this.stepped = 0;
+		}
 
 	}
 
 	get length(): number {
 
-		return this.script ? this.script.length : this.lengths[ this.motion ];
+		return this.play.length;
 
 	}
 
@@ -132,96 +173,73 @@ export class MotionPlayer {
 
 	}
 
+	/** The way it moves in now, and the capture it follows. */
+	get shows(): { way: string | null; take: string; frame: number; mirrored: boolean } {
+
+		const { way, moment } = this.play.performer.shown;
+		return { way, ...moment };
+
+	}
+
+	private again( play: Two, time: number ): void {
+
+		this.play = play.again();
+		this.show( time );
+
+	}
+
+	/** the middle of who is seen */
+	middle( out: THREE.Vector3 ): THREE.Vector3 {
+
+		this.root.getWorldPosition( out );
+		return this.play instanceof Two ? out.lerp( this.partner.root.getWorldPosition( new THREE.Vector3() ), 0.5 ) : out;
+
+	}
+
+	/** whether two are seen */
+	get two(): boolean {
+
+		return this.play instanceof Two;
+
+	}
+
 	/** `time` is wrapped into the motion. */
 	show( time: number ): void {
 
-		const f = this.figure, a = f.actions, t = this.wrap( time );
-		if ( ! this.script ) {
+		const n = Math.max( Math.round( this.wrap( time ) / STEP ), 1 ), { root, play } = this;
+		if ( n < play.steps ) {
 
-			for ( const name in a ) a[ name ].setEffectiveWeight( 0 );
-			a[ this.motion ].setEffectiveWeight( 1 );
-			a[ this.motion ].time = t;
-			this.root.position.set( 0, 0, 0 );
-			this.root.rotation.y = 0;
-
-		} else {
-
-			const n = Math.round( t / STEP );
-			if ( ! this.drawn || n < this.stepped ) {
-
-				this.drawn = new this.game.Drawn();
-				this.stepped = 0;
-
-			}
-			while ( this.stepped < n ) this.step( this.drawn, this.script, this.stepped ++ );
-			const drawn = this.drawn;
-			this.game.poseFigure( f, drawn.pose, this.lengths );
-			a.Idle.time = ( n * STEP ) % this.lengths.Idle;
-			this.root.position.set( drawn.x, drawn.y, drawn.z );
-			this.root.rotation.y = drawn.heading;
+			if ( play instanceof Two ) return this.again( play, time );
+			play.steps = 0;
 
 		}
-		animate( f, 0 );
-		this.root.updateMatrixWorld( true );
+		while ( play.steps < n ) play.step();
+		const { shown } = play.performer, { partner } = this;
+		pose( root, this.figure, shown );
+		partner.root.visible = this.thing.visible = play instanceof Two;
+		if ( play instanceof Two ) {
+
+			pose( partner.root, partner.figure, play.other.shown );
+			this.thing.visible = play.passes;
+			this.thing.position.fromArray( play.at );
+			this.thing.updateMatrixWorld( true );
+
+		}
+		if ( ! play.load ) return;
+		this.thing.visible = true;
+		this.thing.position.fromArray( shown.at );
+		this.thing.quaternion.fromArray( shown.turned );
+		this.thing.updateMatrixWorld( true );
 
 	}
 
-	/** Largest share first; times in s. */
-	shares(): { clip: string; share: number; time: number }[] {
+}
 
-		const out: { clip: string; share: number; time: number }[] = [];
-		for ( const [ clip, action ] of Object.entries( this.figure.actions ) ) {
+function pose( root: THREE.Group, { rig }: Villager, shown: Performer[ 'shown' ] ): void {
 
-			const share = action.getEffectiveWeight();
-			if ( share > 0.005 ) out.push( { clip, share, time: action.time } );
-
-		}
-		return out.sort( ( x, y ) => y.share - x.share );
-
-	}
-
-	private step( drawn: NonNullable<MotionPlayer[ 'drawn' ]>, script: Script, k: number ): void {
-
-		const s0 = k * STEP, s1 = ( k + 1 ) * STEP;
-		// (its path goes on while it walks on after this step)
-		const body = { prev: { x: 0, z: script.z( s0 ) }, pos: { x: 0, z: script.z( s1 ) }, path: script.z( s1 + STEP ) !== script.z( s1 ) ? [] : null, facing: { x: 0, z: 1 }, action: script.action( s1 ), last: null };
-		const measures = { strides: { walk: this.figure.strideSpeed, jog: this.figure.jogSpeed, walkCycle: this.lengths.Walk, jogCycle: this.lengths.Jog }, lengths: this.lengths, blends: this.blends };
-		// (the stand at the step's time: a blend from or to it reads it there)
-		this.figure.actions.Idle.time = s0 % this.lengths.Idle;
-		// (a tick a step: the body's speed is its step over the step's time)
-		drawn.step( body, 1, script.rest( s1 ), STEP, measures, 1 / STEP, () => 0 );
-
-	}
-
-	private scriptOf( sequence: Sequence ): Script {
-
-		const L = this.lengths, { GRACE, POSTURES } = this.game;
-		const still = () => 0, none = () => null, speed = this.walkSpeed;
-		if ( sequence === 'walk' ) return { length: LEAD * 2 + WALK + TAIL, rest: () => null, z: ( s ) => speed * Math.min( Math.max( s - LEAD * 2, 0 ), WALK ), action: none, moves: true };
-		if ( sequence === 'kneel' ) {
-
-			// (without its ways, the work's clip comes in through the spring)
-			const down = L.KneelDown ?? 0, up = L.KneelUp ?? 1;
-			return { length: LEAD + down + WORK + GRACE + up + TAIL, rest: () => null, z: still, action: ( s ) => s >= LEAD && s < LEAD + down + WORK ? BUILD : null, moves: false };
-
-		}
-		if ( sequence === 'wake' ) {
-
-			const lie: Rest = { posture: 'lie' };
-			return { length: HOLD + GRACE + L.GetUp + WAKE + CATCH + TAIL, rest: ( s ) => s < HOLD ? lie : null, z: ( s ) => speed * Math.min( Math.max( s - HOLD, 0 ), WAKE ), action: none, moves: true };
-
-		}
-		const p = POSTURES[ sequence ];
-		const wanted = sequence === 'sit' ? L[ p.down ] + L[ p.there! ] : L[ p.down ] + HOLD;
-		const rest: Rest = { posture: sequence };
-		return {
-			length: LEAD + wanted + GRACE + L[ p.up ] + TAIL,
-			rest: ( s ) => s >= LEAD && s < LEAD + wanted ? rest : null,
-			z: still,
-			action: none,
-			moves: false,
-		};
-
-	}
+	rig.pose( shown );
+	root.position.set( shown.place.x, shown.height, shown.place.z );
+	root.rotation.y = shown.place.turn;
+	root.updateMatrixWorld( true );
 
 }

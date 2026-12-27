@@ -16,7 +16,7 @@ export type { SceneContent, SceneContext, SceneFrameSpec } from './assemble/Star
 export type { SceneFrame } from './assemble/SceneFrame.ts';
 export type { SceneJumpContent } from './assemble/SceneJump.ts';
 export type { SceneHandlesContent } from './assemble/SceneHandles.ts';
-export { assetUrl } from './FetchAsset.ts';
+export { assetUrl, fetchAsset } from './FetchAsset.ts';
 export { OPEN_SEA_SHORE, neutralFields, neutralLattice, neutralSeaLattice } from './NeutralInputs.ts';
 export { classifyBy } from './debug/Classes.ts';
 export type { ClassRule } from './debug/Classes.ts';

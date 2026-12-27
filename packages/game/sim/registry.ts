@@ -79,10 +79,11 @@ export interface PlaceKindDef {
 	knownTo?( sim: Sim, body: Villager ): boolean;
 }
 
-/** How a body moves as it works: a few movements stand for every job. `crouch` works low on one
- * knee, `hands` stands with the hands in front. The rules never read it; whatever draws an islander
- * does (view/Pose.ts). */
-export type Motion = 'crouch' | 'hands';
+/** The movement a body makes as it works, whatever the work is: a way of moving of the motion library
+ * (tools/motion/library.json, which says what each is). The rules never read it; whatever draws an
+ * islander does (view/Drawn.ts). tools/game/verify-bodies.mjs holds that the library shows each. */
+export const MOTIONS = [ 'grab', 'low', 'hands', 'mouth', 'reach', 'swing', 'scoop', 'tap', 'tap.low', 'saw', 'rake', 'sweep', 'cast', 'offer' ] as const;
+export type Motion = typeof MOTIONS[ number ];
 
 /** An option at a kind of place (`at`); `make` builds it for one place of that kind from what the
  * place is: the simulation for the ground, the islander for a person, the building's state for a
@@ -98,7 +99,8 @@ export interface OptionDef<S = never> {
 	marked?: boolean;
 	/** whoever is at it hears and sees nothing round them (senses.ts): asleep */
 	unaware?: true;
-	/** the need it gives back for as long as it runs, so the need does not fall meanwhile: energy, asleep */
+	/** the need it gives back for as long as it runs, so the need does not fall meanwhile: energy,
+	 * asleep */
 	restores?: string;
 }
 

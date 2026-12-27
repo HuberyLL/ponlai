@@ -11,7 +11,7 @@ export const KIND = { cloth: 0, skin: 1, hair: 2, leather: 3, metal: 4 } as cons
 // ---- motion vectors (the temporal modes: Antialiasing.ts, Motion.ts)
 
 // A figure's motion is its object's (the walk moves and turns the figure's group: Motion.ts takes
-// its world matrix a rendered frame ago) and its skin's (the clips move the bones under it).
+// its world matrix a rendered frame ago) and its skin's (its motion moves the bones under it).
 // three's skinning gives the vertex skinned by the previous frame's bones (`positionPrevious`,
 // whenever the draw needs previous data), but in the mesh's CURRENT space: in the attached bind
 // mode the bones' matrices are world matrices, so they carry the walk too, and three's
@@ -19,7 +19,7 @@ export const KIND = { cloth: 0, skin: 1, hair: 2, leather: 3, metal: 4 } as cons
 // Motion's previous model matrix, the walk would count twice. It is rebased here into the mesh's
 // space a rendered frame ago, inverse( previous world ) x world now, so the previous world point
 // is the previous bones' and the two motions stay apart: `flags.mv.object = false` leaves the walk
-// out, `flags.mv.skin = false` the clips (the previous skinned vertex is the current one). Across
+// out, `flags.mv.skin = false` its motion (the previous skinned vertex is the current one). Across
 // a cut (`taaCut`), or when the figure was not drawn in the previous rendered frame, its skin does
 // not move either: three's previous bones are then those of whenever it was last drawn.
 

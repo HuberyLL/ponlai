@@ -23,10 +23,10 @@ Contents: [Drawn state](#drawn-state), [Thresholds](#thresholds), [Trace](#trace
 - The crabs: `packages/island/life/crabs/CrabsMotion.ts` `drawn`, a crab's sample between its
   last two steps (its fields in `ShoreCrabs.ts` `SAMPLE`), and `placeOf`, where the page draws
   it (a coconut crab or a lobster backed into its den). The crabs step 60 times a second (`RATE`).
-- The islanders: `packages/game/view/Drawn.ts` (where the figure is drawn, its heading, and how a
-  rest holds it), `Gait.ts` (its place, heading and speed as drawn) and `Pose.ts` (each clip's share
-  of its pose and its time). `tools/game/verify-gait.mjs` steps them with the simulation at 60
-  frames a second; its header holds its limits.
+- The islanders: `packages/game/view/Drawn.ts` steps a `Performer` (`packages/motion/Performer.ts`), whose
+  `shown` (`Shown.ts`) is what the page draws. `tools/game/verify-bodies.mjs` steps them
+  with the simulation at 60 frames a second and reads every joint; its header holds its limits. How
+  such a figure is built is [another skill's](building-motion-libraries.md).
 - `tools/island/verify-sea-life.mjs` reads them every frame of its first run at 60 frames a second:
   `--schools` for the swimmers, `--birds` for the birds, `--crabs` for the crabs (their scare tests
   too, where they flee and flick).
@@ -70,17 +70,6 @@ The fixes made here, by the skill's list:
   (`Schools.ts` BEND_LAG, two stages over the yaw rate, divided by at least the cruise); the large
   swimmers bend through the same filter and keep their turn rate for their steering apart
   (`Pack.ts`).
-- A figure held for a posture (sitting, lying) while its body walked on: once up it follows at a
-  capped speed and a capped acceleration (`Gait.ts` `limit`, ACCELERATION), so it catches up over a
-  few strides; released only once the clip has stood it up, and with the cap held at the body's
-  last walking speed, it had leapt to its body in a frame, then slowed at once as the body stopped.
-  Out of a posture or a movement it starts from rest (`Gait.ts` `rise`): its stride's share comes
-  in as the posture or the movement goes out, and its speed follows at a person's start
-  (START_SLIDE, START_ACCELERATION); at the general cap it had gone from standing to a jog in a
-  quarter of a second, its feet sliding some 25 cm.
-- A change of clip as a blend whose length fits the two poses (`Blend.ts`): with one fixed lag
-  from the stand, a figure getting up turned its head at about twice the rate people turn it, and
-  a cut from sitting to standing up, at about nine times.
 - No division by a small speed: a stepped member's drawn pitch is its climb over at least a fifth
   of its group's speed (`SeaMotion.ts` `drawnPitch`); a turtle resting or rising for a breath had
   flipped its pitch to its most and back.
@@ -112,11 +101,7 @@ The fixes made here, by the skill's list:
 - A swimmer at its water's edge: remove the line `ny *= …` in `Pack.ts`, run small 2
   (`--sizes small --seeds 2 --schools`): a turtle fails with "its pitch changed its rate by 0.42
   rad in a frame". With `ny *= got / v` instead, on medium 3, one fails with 0.46.
-- An islander: `verify-gait.mjs` plants its own (the body drawn as it is, a pose cut from clip to
-  clip, a posture that slides with its body, a figure facing as its body does, blends all of the
-  shortest length, a figure setting off at once as it stands up) and must see each. Releasing a
-  posture's hold only once its share is gone, with no acceleration cap, failed with "a step of
-  0.0 mm, then 32.3 mm".
+- An islander: `verify-bodies.mjs --faults` plants its own and must see each.
 - A clip of the game page: `capture-clip.mjs --clip shot --view "<name>:game&opening=play&new"
   --setup "s.game.sim.paused = false; ..."` steps the game at a fixed frame, its islanders included.
 
