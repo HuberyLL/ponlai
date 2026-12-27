@@ -223,10 +223,10 @@ function fallsAway( side: Side, whole: number ): number {
 	return Math.max( 0, falls.reduce( ( all, v ) => all + v, 0 ) / falls.length );
 
 }
-/** Straw bent as the roof is: on a slope that bulges its tufts would stand off it like shingles. */
-function bentTo( straw: Straw, { sides }: Roof ): Straw {
+/** Straw bent as the roof is: on a slope that bulges its tufts would stand off it like shingles. `step`: roofs seen from afar bend theirs by one of a few amounts, so that a whole village shares its tufts. */
+function bentTo( straw: Straw, { sides }: Roof, step = 0 ): Straw {
 
-	const falls = Math.max( ...sides.map( ( side ) => side.round ? 0 : fallsAway( side, straw.of.tuft.length[ 1 ] ) ) ), bent = ( tuft: Bundle ): Bundle => ( { ...tuft, hangs: tuft.hangs + 0.85 * falls } );
+	const own = Math.max( ...sides.map( ( side ) => side.round ? 0 : fallsAway( side, straw.of.tuft.length[ 1 ] ) ) ), falls = step ? step * Math.round( own / step ) : own, bent = ( tuft: Bundle ): Bundle => ( { ...tuft, hangs: tuft.hangs + 0.85 * falls } );
 	return falls < 0.02 ? straw : { ...straw, of: { ...straw.of, tuft: bent( straw.of.tuft ) }, ridge: { ...straw.ridge, tuft: bent( straw.ridge.tuft ) } };
 
 }
@@ -236,7 +236,7 @@ export function roofed( s: Structure, roof: Roof, kit: TribeRoof ): Stick[] {
 	const sticks = ribbed( s, roof, kit ), bed = bedOf( kit );
 	if ( kit.as === 'grass' ) {
 
-		const straw = bentTo( isLoose( s ) ? thinned( kit.straw ) : kit.straw, roof );
+		const straw = bentTo( isLoose( s ) ? thinned( kit.straw ) : kit.straw, roof, isLoose( s ) ? 0.12 : 0 );
 		covered( s, { ...roof, rafter: bed }, { cover: straw } );
 		for ( const side of roof.sides ) { hipped( s, side, straw, strawTop( side, straw, bed ) ); fringed( s, side, straw, bed ); }
 		if ( kit.press ) pressed( s, roof, kit.press, ( side ) => strawTop( side, straw, bed ) );
