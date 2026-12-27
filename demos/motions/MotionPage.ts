@@ -265,8 +265,9 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			if ( state.joints ) showJoints( true );
 			const vegetation = new Vegetation( ( sites, kindName ) => defaultPlant( shared, sites, kindName ) );
 			placeVegetation( render, vegetation, { ground: [ ground ] } );
-			// (the figure casts into the map of what moves only; the sun's map is given a box to fit)
-			render.sunShadow.setCasters( new THREE.Box3( new THREE.Vector3( - 3, GROUND, - 3 ), new THREE.Vector3( 3, GROUND + 2, 3 ) ) );
+			// (the figure casts into the map of what moves only; but that is read where the sun's map lies, which so is given all
+			// the ground the figure may go to)
+			render.sunShadow.setCasters( new THREE.Box3( new THREE.Vector3( - FIELD_HALF, GROUND, - FIELD_HALF ), new THREE.Vector3( FIELD_HALF, GROUND + 2, FIELD_HALF ) ) );
 			bakeRainCollision( render, vegetation, { ground: [ ground ], area: neutral.bounds } );
 
 		},
