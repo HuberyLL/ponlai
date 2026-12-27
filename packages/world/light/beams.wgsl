@@ -12,6 +12,20 @@
 
 fn countsAt( far: f32 ) -> f32 { return gives.z * ( 1 - smoothstep( gives.x, gives.y, far ) ); }
 
+/** How much of the lamp's light gets to a place, past what stands low and high; `faces`: which way the surface there looks, none in the air; `turn`: any number, another for each that asks. */
+fn reaching( p: vec3f, faces: vec3f, turn: u32 ) -> f32 {
+
+	var sum = 0.0;
+	for ( var i = turn % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
+
+		let own = select( vec4f( beamToward( i ), WIDE ), vec4f( faces, 0.05 ), any( faces != vec3f( 0 ) ) );
+		sum += dot( beamLight( i, p, own, vec3f( 0 ) ), vec3f( 1 ) ) * f32( BEAM_TURNS );
+
+	}
+	return min( sum / max( gives.w, 1e-9 ), 1 );
+
+}
+
 /** The fog's own cells, as many of them as lie near enough. */
 @compute @workgroup_size( 4, 4, 4 ) fn air( @builtin( global_invocation_id ) at: vec3u ) {
 
@@ -23,7 +37,9 @@ fn countsAt( far: f32 ) -> f32 { return gives.z * ( 1 - smoothstep( gives.x, giv
 	let far = asks.y * ( exp2( ( f32( at.z ) + turn ) / 96 * log2( 1 + asks.z / asks.y ) ) - 1 );
 	let counts = countsAt( far );
 	if ( counts == 0 ) { textureStore( airs, at, vec4f( 0 ) ); return; }
-	textureStore( airs, at, vec4f( beamReaching( eye.at.xyz + way * far, u32( asks.x ) + at.x + at.y * 3 + at.z * 5 ), counts, 0, 0 ) );
+	let one = u32( asks.x ) + at.x + at.y * 3 + at.z * 5;
+	sparing( one );
+	textureStore( airs, at, vec4f( reaching( eye.at.xyz + way * far, vec3f( 0 ), one ), counts, 0, 0 ) );
 
 }
 
@@ -38,8 +54,6 @@ fn countsAt( far: f32 ) -> f32 { return gives.z * ( 1 - smoothstep( gives.x, giv
 	let p = eye.at.xyz + ray * ( eye.at.w / front );
 	let counts = countsAt( length( ray ) * eye.at.w / front );
 	if ( counts == 0 ) { textureStore( faces_, at.xy, vec4f( 0 ) ); return; }
-	var sum = 0.0;
-	for ( var i = ( at.x + at.y * 2 + u32( asks.x ) ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) { sum += dot( beamLight( i, p + vec3f( 0, asks.w, 0 ), vec4f( 0, 1, 0, 0.05 ), vec3f( 0 ) ), vec3f( 1 ) ) * f32( BEAM_TURNS ); }
-	textureStore( faces_, at.xy, vec4f( min( sum / max( gives.w, 1e-9 ), 1 ), counts, 0, 0 ) );
+	textureStore( faces_, at.xy, vec4f( reaching( p + vec3f( 0, asks.w, 0 ), vec3f( 0, 1, 0 ), at.x + at.y * 2 + u32( asks.x ) ), counts, 0, 0 ) );
 
 }

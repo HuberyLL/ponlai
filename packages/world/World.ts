@@ -46,8 +46,8 @@ import kinds from './water/kinds.wgsl?raw';
 import type { Swell } from './water/Swell.ts';
 import wet from './water/water.wgsl?raw';
 
-/** the first of the sun's squares that also has the trees that are drawn from their pictures, and the first that has all trees so and nothing whole */
-const PICTURES = 1, FAR = 3;
+/** the first of the sun's squares that has all trees as their pictures and nothing whole */
+const FAR = 1;
 /** how far what is drawn may lie from the finest, pixels: always the same, however long the card takes. Only where the lists of what is drawn are fuller than FULL would something be left out: there it is more, at most AT_ALL, until they are emptier than NEARLY */
 const LIMIT = 0.7, FULL = 0.92, NEARLY = 0.75, AT_ALL = 6;
 /** the side of the square of lots that the ground wanders by ( shares.wgsl ) */
@@ -233,32 +233,26 @@ export class OpenWorld {
 		this.last = { still: still.clip, shift, time: look.time };
 		const { vertices, slots } = this.tiles, lies = { frame: uniform, vertices, slots, ...this.surfaces, ...this.bare, repeating: this.repeating };
 		let quads = 0;
-		this.around?.go( still, sky, sea );
-
 		const { things, far, lawn, water } = this, name = ( k: number ): string => `sun ${ k }`;
-		// ( nothing stirs in the far squares: Squares.ts )
-		for ( const stirs of [ false, true ] ) {
+		// ( nothing stirs in what the light keeps: what the wind has moved is asked for where it would rest )
+		things.blow( BLOWS, 0, look.time, look.eye, view.focal );
+		this.around?.go( still, sky, sea );
+		if ( turns.length ) kit.submit( 'sun', ( encoder ) => {
 
-			const some = turns.filter( ( { k } ) => ( SQUARES[ k ].lasts === undefined ) === stirs );
-			if ( ! some.length ) continue;
-			things.blow( BLOWS, stirs ? 1 : 0, look.time, look.eye, view.focal );
-			kit.submit( 'sun', ( encoder ) => {
+			for ( const { k, matrix, planes } of turns ) {
 
-				for ( const { k, matrix, planes } of some ) {
+				far.find( encoder, name( k ), matrix, still, k >= FAR );
+				const pass = encoder.beginRenderPass( { label: 'ground', colorAttachments: [], depthStencilAttachment: { view: this.sunViews[ k ], depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
+				kit.render( 'ground, sun', frame + corner + shadow, { fragment: null, constants: { SQUARE: k }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', depthBias: - 1, depthBiasSlopeScale: - 1.5 } } ).set( pass, lies );
+				this.tiles.draw( pass, planes );
+				far.draw( pass, name( k ), uniform, smoothly, k, k >= FAR );
+				pass.end();
 
-					if ( k >= PICTURES ) far.find( encoder, name( k ), matrix, still, k >= FAR );
-					const pass = encoder.beginRenderPass( { label: 'ground', colorAttachments: [], depthStencilAttachment: { view: this.sunViews[ k ], depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' } } );
-					kit.render( 'ground, sun', frame + corner + shadow, { fragment: null, constants: { SQUARE: k }, depth: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'greater', depthBias: - 1, depthBiasSlopeScale: - 1.5 } } ).set( pass, lies );
-					this.tiles.draw( pass, planes );
-					if ( k >= PICTURES ) far.draw( pass, name( k ), uniform, smoothly, k, k >= FAR );
-					pass.end();
+			}
+			things.shade( encoder, turns.filter( ( { k } ) => k < FAR ).map( ( { k, matrix, planes } ) => ( { matrix, planes, texel: 2 * SQUARES[ k ].half / SUNS, view: this.sunViews[ k ] } ) ), sun, still, this.fine );
 
-				}
-				things.shade( encoder, some.filter( ( { k } ) => k < FAR ).map( ( { k, matrix, planes } ) => ( { matrix, planes, texel: 2 * SQUARES[ k ].half / SUNS, view: this.sunViews[ k ] } ) ), sun, still, this.fine );
-
-			} );
-
-		}
+		} );
+		things.blow( BLOWS, 1, look.time, look.eye, view.focal );
 		// ( where none has been seen for a while its waves need not move; that they do again comes a few pictures late )
 		if ( ! last || this.told.dry < DRY ) water.move( look.time, last ? Math.max( 0, look.time - last.time ) : 0 ); else water.rest();
 		kit.submit( 'eye', ( encoder ) => {
