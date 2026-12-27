@@ -31,8 +31,7 @@ export const AP1: Primaries = { r: [ 0.713, 0.293 ], g: [ 0.165, 0.830 ], b: [ 0
 // The curve space's red primary (x; y stays AP1's): Patry's, which kept the low sun's reds from
 // turning yellow without changing how yellows (a golden meadow) roll off.
 export const TONE_RED_X = 0.75;
-// Of Hill's fit, in the curve's space.
-export const HILL_SATURATION = { rrt: 0.96, odt: 0.93 };
+
 // None: see the header.
 const CURVE_SATURATION = { rrt: 1, odt: 1 };
 

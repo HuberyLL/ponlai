@@ -1,5 +1,5 @@
 // Someone who walks about in the yard: where they are, how fast they go, and the figure that shows it.
-import { bareLook, loadMotions, loadVillager, PROPORTIONS } from '../../packages/island/index.ts';
+import { figureLook, loadFigure, loadMotions, type FigureBody } from '../../packages/figure/index.ts';
 import { Performer, type MotionChoice, type Intent } from '../../packages/motion/index.ts';
 import type { SubjectPose, Vec3 } from '../../packages/camera/index.ts';
 import { groundHeight, walk } from './yard.ts';
@@ -12,8 +12,6 @@ const RUNS = 2.3;
 // how far the place they are to be at is ahead of the body at most (m): a body sets off and stops as people do, and it waits for it
 const LEADS = 0.5;
 
-type Figure = Awaited<ReturnType<typeof loadVillager>>;
-
 export class Walker {
 
 	at: Vec3 = { x: 0, y: groundHeight( 0, 0 ), z: 0 };
@@ -24,7 +22,7 @@ export class Walker {
 	readonly pose: SubjectPose = { x: 0, y: 0, z: 0, height: 1.7, facing: 0 };
 	/** a place they walk to on their own, at `pace` */
 	goal: { x: number; z: number; pace: number; near: number } | null = null;
-	readonly figure: Figure;
+	readonly figure: FigureBody;
 	private readonly performer: Performer;
 	// where the body is to be: where they are now, and on from there as they go now
 	private readonly to = { x: 0, z: 0, turn: 0 };
@@ -39,7 +37,7 @@ export class Walker {
 	private stuck = 0;
 	private sent = false;
 
-	private constructor( figure: Figure, motions: MotionChoice ) {
+	private constructor( figure: FigureBody, motions: MotionChoice ) {
 
 		this.figure = figure;
 		this.pose.height = figure.height;
@@ -50,9 +48,8 @@ export class Walker {
 
 	static async load( look: number, sex: 'male' | 'female' ): Promise<Walker> {
 
-		const dress = bareLook( look, { shorts: true } );
 		// (running is of the further set)
-		const [ figure, motions ] = await Promise.all( [ loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex, age: 26 } ), loadMotions( sex, true ) ] );
+		const [ figure, motions ] = await Promise.all( [ loadFigure( figureLook( look, true ), { sex, age: 26 } ), loadMotions( sex, true ) ] );
 		return new Walker( figure, motions );
 
 	}

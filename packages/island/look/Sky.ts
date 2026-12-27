@@ -12,7 +12,7 @@ import type { LandSkyRow, Rgb, SkyLook } from '../../render/setup.ts';
 // at about half its night brightness. The light the sky lends the island takes a gain per sun
 // elevation, and a cast about the sunset, ISLAND_SKY: the environment's source panorama, which lights
 // the terrain and plants, in its bake (its haze without the fog layer: `fogEnvironment`), and the
-// islanders' sky fill (`landIrradianceNode`, the irradiance probe graded the same way). The seen sky,
+// figures' sky fill (`landIrradianceNode`, the irradiance probe graded the same way). The seen sky,
 // the panorama the sea reflects and the irradiance probe itself, which lights the sea's body, keep the
 // atmosphere's own. Each row is an elevation (degrees, descending): the colour the light is drawn
 // toward (linear, at the light's own luminance), how far, and the gain; rows interpolate linearly and

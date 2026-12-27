@@ -115,7 +115,7 @@ export function useLightLayer( model: THREE.LightingModel ): void {
 	if ( LIGHT_ONLY > 0 ) {
 
 		// before the lights and the ambient read the albedo (three's physical model reads
-		// diffuseContribution, the vegetation's transmission and the islanders' model diffuseColor)
+		// diffuseContribution, the vegetation's transmission and the figures' model diffuseColor)
 		const start = m.start.bind( model );
 		m.start = ( builder ) => {
 

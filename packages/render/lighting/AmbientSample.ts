@@ -19,7 +19,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   the output texture sampled once, filtered (trilinear between the eight probes round the point),
 //   and the harmonics evaluated at the normal (`irradianceL1`, `irradianceL2`), clamped at zero per
 //   channel (the relight's deringing holds the luminance, not each channel). The island's receivers
-//   (the ground, the meadow, the culms, the leaves, the Hanming islanders) take degree 2, as
+//   (the ground, the meadow, the culms, the leaves, the figures) take degree 2, as
 //   Patry's probes are second-order harmonics throughout ("Real-Time Samurai Cinema", p. 16): at
 //   degree 1 the relight's directionality boost turns light that comes from below (the lit meadow's
 //   bounce) against a face turned up, which degree 2's quadratic band gives back
@@ -90,9 +90,9 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //   luminances' ratio, lum( E_px( n ) ) / lum( E_env( n ) ), at most RELIGHT_MAX: a grove's floor
 //   and a cliff's foot stop mirroring a sky they do not see, and open ground by the bright sea,
 //   which takes more than the sky alone gives, reflects a little more. Measured over every lit
-//   receiver of the island views (fair noon, golden hour, overcast, the meadow at 24 m, an islander
+//   receiver of the island views (fair noon, golden hour, overcast, the meadow at 24 m, a person
 //   close up, the cliffs from the water): the median 0.3 to 1.2, the 99th percentile at most 1.8
-//   (2.7 for the leaves close up), the culms at most 2.9 and an islander's jaw 2.0; above 4 only
+//   (2.7 for the leaves close up), the culms at most 2.9 and a figure's jaw 2.0; above 4 only
 //   about twenty texels of a golden hour's frame, at a cliff's foot by the sunlit sea, up to 4.3,
 //   with no highlight to see there. The cap keeps a point lit by far more than the sky from a
 //   mirror brighter than any reflection of it. E_px is the volume's irradiance at the point read
@@ -129,8 +129,7 @@ import { onSceneDispose } from '../SceneDispose.ts';
 //
 // Load flags (debug builds, `flags=`): `ambientVolume:0` (or false) builds every material on the
 // environment's irradiance alone; `canopyShadow` keeps the canopy's shadowing beside it (the A/B of
-// the double darkening; the world's chunks are baked with it, so the flag is part of their cache
-// key: world/WorldChunks.ts); `ambientVolumeOff:<kinds>` sends the receivers named (`/` between
+// the double darkening); `ambientVolumeOff:<kinds>` sends the receivers named (`/` between
 // them; `all` every one) back to the environment's irradiance, the rest unchanged, to time each
 // one's read of the volume (`AmbientReceiver.kind`: terrain, stones, meadow, culms, leaves, figures
 // (both looks), else the material's name, such as yunpeng or fish). It is for timing only: the
@@ -142,9 +141,6 @@ type V3 = THREE.Node<'vec3'>;
 type V4 = THREE.Node<'vec4'>;
 
 export const AMBIENT_VOLUME = debugFlags.ambientVolume !== false && debugFlags.ambientVolume !== 0;
-/** The bamboo's canopy darkens the sky light of what stands under it on its own (see the header):
- * without the volume, or with `flags=canopyShadow`. */
-export const CANOPY_SHADE = ! AMBIENT_VOLUME || debugFlags.canopyShadow === true || debugFlags.canopyShadow === 1;
 
 const OFF = new Set( typeof debugFlags.ambientVolumeOff === 'string' ? debugFlags.ambientVolumeOff.split( '/' ) : [] );
 

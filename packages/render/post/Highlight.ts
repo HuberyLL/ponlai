@@ -10,7 +10,7 @@ import type { ResourceHandle } from './graph/GraphCompiler.ts';
 
 // The highlight of what the player points at: the object itself lit up over the finished image.
 //
-// The design is in docs/design/ui.md. The object's own pixels grow brighter and keep their texture,
+// The object's own pixels grow brighter and keep their texture,
 // more so toward its silhouette, and a faint glow lies round it. It is laid over the finished image
 // at the canvas's size, so no exposure, bloom or grade changes it. Its passes run only while
 // something is highlighted.

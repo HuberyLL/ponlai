@@ -137,8 +137,7 @@ An inline `Fn( ... )()` (no layout) is set up again in every shader stage that a
 If its value reaches a varying, its statements run in the fragment stage too, and what it reads
 there becomes more varyings (under the temporal modes, the meadow went past WebGPU's limit of
 sixteen). Write a branch whose result reaches a varying as a `Fn( ... ).setLayout( ... )` that takes
-its uniforms as arguments (for this reason, `packages/island/world/Grass.ts` builds the vertex of
-its blade from plain nodes).
+its uniforms as arguments, or build it from plain nodes.
 
 Check: `tools/render/wgsl-build.mjs` reports a stage over WebGPU's limits.
 
@@ -306,8 +305,7 @@ Check: `tools/render/verify-framegraph.mjs` (the MRT and its target),
 
 The same triangles drawn in one draw or split over several (a mesh per chunk, or draw ranges)
 shade about 1 % of their pixels one or two levels apart, because multisampled fragments and
-derivative quads form within a draw. Byte comparisons hold between equal splits only
-(`packages/island/world/World.ts`).
+derivative quads form within a draw. Byte comparisons hold between equal splits only.
 
 Derivative quads are not deterministic either. While the GPU is busy with other work, the same
 draw with the same inputs can compute `dFdx` / `dFdy` one last bit apart from one run to the next.
@@ -359,8 +357,7 @@ the camera's world matrix), and it emits different code from the later builds. A
 builds these nodes before the loop (`three/ThreePatches.ts` `primeSharedNodes`). As a result, a
 receiver's code, and the pipeline count of a kind, do not depend on which draw comes first.
 
-Check: the byte comparison of the parity captures (`tools/kit/parity/capture-set.mjs`) and the
-scene jump check (`tools/island/verify-scene-jump.mjs`).
+Check: the byte comparison of the parity captures (`tools/kit/parity/capture-set.mjs`).
 
 ### Draws skipped while compiling
 
@@ -493,5 +490,5 @@ padding before it returns (`WebGPUTextureUtils.copyTextureToBuffer`). Code that 
 with a padded stride places every texel of a target whose row is not a multiple of 256 bytes
 wrongly, with no error. **r187.** Before r187 the rows came back padded.
 
-Check: `debug/RadianceAov.ts` `readTexture` and `tools/island/meadow-light.mjs` throw when the
+Check: `debug/RadianceAov.ts` `readTexture` throws when the
 result's length is not `width * height * channels`. Read a target through `readTexture`.

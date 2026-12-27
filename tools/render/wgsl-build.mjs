@@ -31,7 +31,7 @@
 //                      `--q "flags=ambientVolume:0"`, without (packages/render/lighting/AmbientSample.ts)
 //   gtao               the ambient occlusion's depth, slices and blur (packages/render/post/GTAO.ts)
 //   local-lights       the clusters kernel and the lit materials that bind the most with their lookup
-//                      (the islanders' figure; packages/render/lighting/LocalLights.ts)
+//                      (the lit figure; packages/render/lighting/LocalLights.ts)
 //   haze               the volumetric haze's light kernel and the dome's haze (packages/render/weather/VolumetricHaze.ts)
 //   night              the moon on the dome, the flare and its visibility, the composite's rods' colour
 //                      (packages/render/sky/NightSky.ts, packages/render/post/Flare.ts, packages/render/post/Purkinje.ts)

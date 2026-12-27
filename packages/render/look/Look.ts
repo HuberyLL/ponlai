@@ -22,9 +22,9 @@ import type { SwellParams } from '../ocean/OceanSpectrum.ts';
 // headless game reads too), the sea's chlorophyll (ocean/SeaOptics.ts, which the chunk workers
 // read, so a change to it rebuilds the world's cache) and the quality table (Quality.ts). A few
 // numbers that sit between a method's constants and the look stay in their modules too: the ambient
-// occlusion kernel's reach (post/GTAO.ts), the meadow canopy's depths (lighting/MeadowCanopy.ts),
+// occlusion kernel's reach (post/GTAO.ts),
 // the march of the meadow's screen-space shadows (post/MeadowShadows.ts), the gust field's scale and evolution
-// (weather/Wind.ts) and each plant part's answer to the wind (vegetation/Deform.ts).
+// (weather/Wind.ts).
 
 /** A span of the sun's elevation (degrees): [ whole, none ] or [ from, to ], as its reader says. */
 export type Span = readonly [ number, number ];
@@ -305,18 +305,6 @@ export interface LocalLightsLook {
 	gain: number;
 }
 
-// ---- the meadow's canopy (shared.ts `createShared`, read by lighting/MeadowCanopy.ts)
-
-/** A canopy's medium: its extinction per metre along the key's ray, and the share of the key that
- * passes between its blades whatever the path. */
-export type CanopyMedium = { density: number; open: number };
-export interface MeadowCanopyLook {
-	/** The level canopy over every point of the meadow. */
-	canopy: CanopyMedium;
-	/** The crowns that stand over their neighbours and over the ground. */
-	cast: CanopyMedium;
-}
-
 // ---- the wind on the plants (shared.ts `createShared`, read by weather/Wind.ts `windResponse`)
 
 export interface WindLook {
@@ -346,6 +334,5 @@ export interface Look {
 	sky: SkyLook;
 	occlusion: OcclusionLook;
 	localLights: LocalLightsLook;
-	meadowCanopy: MeadowCanopyLook;
 	wind: WindLook;
 }

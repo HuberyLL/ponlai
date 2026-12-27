@@ -4,8 +4,7 @@ Every page of the documentation, the skills and the rules files. The project's s
 [ARCHITECTURE.md](../ARCHITECTURE.md); the third-party sources whose licences ask for a credit are
 in [CREDITS.md](../CREDITS.md).
 
-Contents: [Rules files](#rules-files), [Skills](#skills), [Design](#design),
-[Reference](#reference).
+Contents: [Rules files](#rules-files), [Skills](#skills), [Reference](#reference).
 
 ## Rules files
 
@@ -14,7 +13,7 @@ The rules an agent or a contributor follows, loaded as the work reaches their fo
 - [AGENTS.md](../AGENTS.md): the index and the rules every change follows.
 - [The render pipeline's rules](../packages/render/AGENTS.md): the shader and pass rules of
   `packages/render/` alone, and its checks run by hand.
-- [The island's rules](../packages/island/AGENTS.md): the world in chunks.
+- [The island's rules](../packages/island/AGENTS.md): content told in numbers.
 - [The tools' rules](../tools/AGENTS.md): what a new tool in `tools/` does first.
 - [Contributing](../.github/CONTRIBUTING.md): questions, bug reports and how to send a change.
 - [Code of Conduct](../.github/CODE_OF_CONDUCT.md): the Contributor Covenant 2.1.
@@ -51,15 +50,6 @@ Methods for one kind of task, each with this project's facts in its binding (`do
   ([binding](bindings/writing-tsl-and-passes.md)): shaders, compute kernels, passes and GPU buffers
   without the failures that give no error, and how a new material is lit.
 
-## Design
-
-What the island and the game are, and why.
-
-- [The island](design/island.md): the land, the coast, the sea floor, the plants, the stone, the wind.
-- [Life and islanders](design/life-and-islanders.md): the creatures and the people.
-- [Game design](design/game-design.md): the game, the page at `/`.
-- [Game UI](design/ui.md): the player's interface.
-
 ## Reference
 
 Facts to look up.
@@ -72,12 +62,9 @@ Facts to look up.
 - [GPU lock](reference/gpu-lock.md): the lock every tool that renders takes, long jobs and waiting,
   process priority and headed runs.
 - [Debug handles and keys](reference/debug-handles-and-keys.md): the debug handles the tools drive,
-  the keys, the island camera's controls and the performance readout.
+  the keys and the performance readout.
 - [Frame profiler](reference/profile-frame.md): what `tools/render/profile-frame.mjs` measures and
   how to read its results.
-- [Play tool](reference/play-game.md): how `tools/game/play-game.mjs` plays an agent and records it.
-- [Sea-life check](reference/sea-life-check.md): what `tools/island/verify-sea-life.mjs` holds in
-  its stepped runs, its ecology census, its birds' runs and its crabs' runs.
 - [Extension points](reference/extension-points.md): where a plant kind, a kind of local light, an
   extra pass of the frame, a scene event or a history is registered, and what each takes.
 - [Architecture rules](reference/architecture-rules.md): the rules across the layers in full, each
@@ -91,5 +78,3 @@ Facts to look up.
 - [Blank project](../templates/blank/README.md): the template to copy for a project of your own.
 - [three.js internals](../packages/render/three/README.md): the render pipeline's dependencies on
   three.js internals, and how to upgrade three.js.
-- [Game content](../packages/game/sim/content/README.md): adding a need, an item, a place or a
-  building.

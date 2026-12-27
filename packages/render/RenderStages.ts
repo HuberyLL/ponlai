@@ -84,7 +84,6 @@ import { installOpaquePrepass, opaquePrepassScene } from './post/OpaquePrepass.t
 import { installWindMotionFlag } from './vegetation/WindMotion.ts';
 import { GTAO, applyScreenAO, setGtaoSteps } from './post/GTAO.ts';
 import { setDetailDistance } from './vegetation/Lod.ts';
-import { setMaterialQuality } from './materials/MaterialQuality.ts';
 import { SS_SHADOW, setScreenShade } from './post/MeadowShadows.ts';
 import { setTextureFiltering } from './materials/TextureFiltering.ts';
 import { HDR } from './post/HdrOutput.ts';
@@ -474,8 +473,6 @@ export function createLight( render: RenderParts, { look }: { look: LocalLightsT
 	qualityLayer.add( 'textureFiltering', ( q ) => { if ( setTextureFiltering( render.renderer, q.textureFiltering ) ) redrawSunShadow(); } );
 	// the plants' detail distance (vegetation/Lod.ts): their switches and thinning from the next draw on
 	qualityLayer.add( 'detail', ( q ) => setDetailDistance( q.detailDistance ) );
-	// the materials' quality (materials/MaterialQuality.ts): a uniform their branches read
-	qualityLayer.add( 'materials', ( q ) => setMaterialQuality( q.materialQuality ) );
 	render.applyQuality( quality );
 	scene.add( sky.dome, sky.lightning.group );
 	render.lighting = { skyFill: 1 };
@@ -639,8 +636,6 @@ export function createEnvironment( render: RenderParts ) {
 		keyChroma.value = sky.keyIsMoon ? 0 : 1;
 		const cosI = Math.max( sky.keyDir.y, 0 );
 		shared.sunIntoWater.value = sky.keyDir.y > 0 ? 1 - fresnel( cosI, 1.333 ) : 0;
-		const eta = 1 / 1.333;
-		shared.muSun.value = Math.sqrt( 1 - eta * eta * ( 1 - cosI * cosI ) );
 		applySkyFill();
 
 	}
@@ -691,7 +686,7 @@ export function createEnvironment( render: RenderParts ) {
 	// A value the environment's bakes depend on has changed since they ran (sky/SkyRetune.ts: a
 	// tunable's mark, or a haze setting the bake reads: VolumetricHaze.ts `bakeStale`): bake again
 	// explicitly, as the load does, and raise the `retune` event. Run by the `tune` handle's `set` and
-	// before each frame (`tick`, `loop.step`), so the GUI and scripts take the same path; true when it
+	// before each frame (`tick`, `loop.step`), so a panel and scripts take the same path; true when it
 	// started a bake.
 	function retuneSky(): boolean {
 
@@ -940,7 +935,7 @@ export function createAmbient( render: RenderParts, { ambientData, world }: { am
 	const { qualityLayer, ambientSky } = staged( render );
 	// The probes' light (lighting/AmbientRelight.ts) is what every lit island material reads for its
 	// ambient diffuse (lighting/AmbientSample.ts), so it is installed before any of them builds; their
-	// debug view (`ambientProbes=sky|bounce|irradiance` on a debug page, the GUI's Ground folder) is built
+	// debug view (`ambientProbes=sky|bounce|irradiance` on a debug page) is built
 	// on first show.
 	const ambient = new AmbientVolume( ambientData );
 	render.ambient = ambient;

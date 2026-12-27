@@ -225,13 +225,13 @@ const named = definitions.filter( ( d ) => d.file.startsWith( 'packages/island/'
 const PLANTS = [ ...new Set( [ ...FIXED_PLANTS, ...named.filter( ( w ) => w !== '' && ! GENERIC.includes( w ) ) ] ) ];
 
 const OWNERS = {
-	'Extensions.ts': [ ...PLANTS, 'leaves', 'sealife', 'islander', 'game' ],
+	'Extensions.ts': [ ...PLANTS, 'leaves', 'sealife', 'figure', 'npc' ],
 	'vegetation/Registry.ts': [ ...PLANTS, 'leaves' ],
 	'vegetation/DefaultPlant.ts': PLANTS,
 	'lighting/LocalLights.ts': [ ...PLANTS, 'leaves', 'lantern' ],
 	'post/ExtraPass.ts': [ ...PLANTS, 'leaves', 'fallingLeaves', 'leavesPass' ],
 	'post/SceneEvents.ts': [ 'game', 'world', 'island' ],
-	'post/SceneHistory.ts': [ ...PLANTS, 'leaves', 'sealife', 'islander', 'islanders', 'characters', 'lightning', 'storm', 'wind', 'haze', 'bounce', 'pacer' ],
+	'post/SceneHistory.ts': [ ...PLANTS, 'leaves', 'sealife', 'figure', 'characters', 'lightning', 'storm', 'wind', 'haze', 'bounce', 'pacer' ],
 	// the kinds' own names, FIT_CLASSES, are the view's: grass, leaves, wood, figure
 	'debug/Classes.ts': [ 'yunpeng', 'bamboo', 'culms', 'rocks', 'seabed', 'feathers', 'weave', 'hanming', 'topY', 'terrainVariant' ],
 };

@@ -13,8 +13,7 @@
 // What it checks, each a failure when broken:
 // - Every rule of the plugin has a fixture, tools/repo/lint/fixtures/<rule>.ts, and every fixture
 //   names a rule of the plugin.
-// - A fixture is linted as if it were a file at its rule's place in the code (FIXTURE_PATHS: a
-//   path inside the rule's `files`; the default a file under packages/render/post/), with the
+// - A fixture is linted as if it were a file under packages/render/post/, with the
 //   repository's config, type information included. Every line it marks with the comment
 //   `// reported` is reported by its rule, and nothing else is reported: no line it leaves unmarked
 //   (the correct forms beside the wrong ones, such as three's `MathUtils.smoothstep` and a class's
@@ -47,10 +46,6 @@ if ( process.argv.length > 2 ) {
 
 }
 
-// the file need not exist
-const FIXTURE_PATHS = {
-	'chunk-normals': 'packages/island/world/lint-fixture.ts',
-};
 const DEFAULT_PATH = 'packages/render/post/lint-fixture.ts';
 
 const rules = Object.keys( plugin.rules );
@@ -60,7 +55,7 @@ for ( const f of fixtures ) if ( ! rules.includes( f ) ) failures.push( `fixture
 
 // The fixtures' paths are not on disk, so tsconfig.json's project does not hold them: the project
 // service hosts them in its default project, built from tsconfig.json's options.
-const virtual = [ ...new Set( [ DEFAULT_PATH, ...Object.values( FIXTURE_PATHS ) ] ) ];
+const virtual = [ DEFAULT_PATH ];
 const eslint = new ESLint( {
 	cwd: ROOT,
 	overrideConfig: { languageOptions: { parserOptions: { projectService: { allowDefaultProject: virtual, defaultProject: 'tsconfig.json' } } } },
@@ -80,7 +75,7 @@ for ( const rule of rules ) {
 		if ( /\/\/ reported\s*$/.test( line ) ) expected.add( i + 1 );
 
 	} );
-	const [ result ] = await eslint.lintText( text, { filePath: path.join( ROOT, FIXTURE_PATHS[ rule ] ?? DEFAULT_PATH ) } );
+	const [ result ] = await eslint.lintText( text, { filePath: path.join( ROOT, DEFAULT_PATH ) } );
 	const problems = [];
 	const seen = new Set();
 	for ( const m of result.messages ) {

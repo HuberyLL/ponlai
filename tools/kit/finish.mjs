@@ -266,7 +266,7 @@ function digests( dir ) {
 
 // the views a changed folder keeps of its own, when the base has them too
 const inBase = ( file ) => spawnSync( 'git', [ 'cat-file', '-e', `${ base }:${ file }` ], { cwd: ROOT } ).status === 0;
-const ownViews = [ ...new Set( changed.map( ( f ) => f.match( FINISH.ownViews )?.[ 0 ] ).filter( Boolean ) ) ].map( ( dir ) => `${ dir }views.json` )
+const ownViews = [ ...new Set( ( FINISH.ownViews ? changed : [] ).map( ( f ) => f.match( FINISH.ownViews )?.[ 0 ] ).filter( Boolean ) ) ].map( ( dir ) => `${ dir }views.json` )
 	.filter( ( f ) => existsSync( path.join( ROOT, f ) ) && inBase( f ) ).flatMap( ( f ) => JSON.parse( readFileSync( path.join( ROOT, f ), 'utf8' ) ) );
 const handName = ( view ) => view.split( ':' )[ 0 ];
 

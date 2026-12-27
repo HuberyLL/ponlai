@@ -1,12 +1,11 @@
-// The scene page: one test scene on the render pipeline alone, assembled as main.ts does the island.
+// The scene page: one test scene on the render pipeline alone, assembled by the pipeline's own start (assemble/StartScene.ts).
 //
-// It draws no island, no game and no GUI: neutral inputs (NeutralInputs.ts) stand where the island
-// hands its world's.
-// - The scene's options are the island page's and read the same way (render/RenderStages.ts
-//   `sceneOptions`).
+// It draws no world and no GUI: neutral inputs (NeutralInputs.ts) stand where a world
+// hands its own.
+// - The scene's options are read by the render pipeline (render/RenderStages.ts `sceneOptions`).
 // - The frame runs at the tier's nominal render scale (no dynamic scale: the scenes are captured
 //   paused).
-// - It keeps the island page's contract with the tools: the URL options, `window.__PONLAI__` and
+// - It keeps the pages' contract with the tools: the URL options, `window.__PONLAI__` and
 //   `window.__THREE_GAME_DIAGNOSTICS__` with its `settled` signal, on the dev server or with
 //   `?debug` / `?profile`.
 // - Ground has no end, so its sea is never seen: the water's surface is built, as the frame's
@@ -50,7 +49,7 @@ export async function startScenePage( name: string, look: Look, who: string[] = 
 	let reach!: THREE.Box3;
 	const seaLevelOf = ( scene: SceneContext ) => scene.shared.waterLevel.value;
 
-	// noon where the query names no hour; the island page's length of day
+	// noon where the query names no hour
 	const running = await startScene( host, { look, defaults: { hour: 12, dayLength: 2880 }, dynamicScale: false }, {
 		afterSky( { render } ) {
 

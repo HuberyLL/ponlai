@@ -3,15 +3,14 @@
 
 import path from 'node:path';
 import { sampleGpuUtilisation } from '../../kit/gpu-lock.mjs';
-import { BLOCK, BLOCKS, CPU_PROFILE, DISPLAY, GAME_PAGE, GPU_DONE, INSTRUMENTS, PLAY, QUALITY, FRESH, LAG, MIN_SLICES, MOTION, ORDER, OUT, RAW, REPEAT, SCALE_LOG, SCALE_SETTLE, SCENES, SCREENSHOTS, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, TIMESTAMP_MODE, VSYNC, WARMUP, sceneNames } from './options.mjs';
+import { BLOCK, BLOCKS, CPU_PROFILE, DISPLAY, GPU_DONE, INSTRUMENTS, FRESH, LAG, MIN_SLICES, ORDER, OUT, RAW, REPEAT, SCALE_LOG, SCALE_SETTLE, SCENES, SCREENSHOTS, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, TIMESTAMP_MODE, VSYNC, WARMUP, sceneNames } from './options.mjs';
 import { state } from './state.mjs';
 import { r2, sliceStats, summarise, welch } from './stats.mjs';
 import { beginScene, checkState, newRun, progress, sceneDone, step } from './guard.mjs';
 import { holdScene, loadIdle, nextScene, sleep, stopPages } from './machine.mjs';
 import { Frames, expired, load, measure, prepare, scaleChanges, scaleLogText, scaleState, settleScale, warm } from './page.mjs';
-import { displayLog, displayStats, driveUser, lateShare, poolDisplay, r3, startSamples, startTrace } from './display.mjs';
+import { displayLog, displayStats, lateShare, poolDisplay, r3, startSamples, startTrace } from './display.mjs';
 import { topGroups } from './report.mjs';
-import { play } from './play.mjs';
 import { recordTrace, tracePasses } from './instruments.mjs';
 import { startCpuProfile } from '../../kit/cpuprofile.mjs';
 
@@ -103,7 +102,7 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 	await page.goto( 'about:blank' );
 	const gpuIdle = await loadIdle( log );
 	const loaded = await load( page, base, SCENES[ names[ 0 ] ].q, timestamps );
-	log( `loaded ${ loaded.url } in ${ ( loaded.loadMs / 1000 ).toFixed( 1 ) } s (world cache ${ JSON.stringify( loaded.startup.diagnostics.worldCache ) })` );
+	log( `loaded ${ loaded.url } in ${ ( loaded.loadMs / 1000 ).toFixed( 1 ) } s` );
 	const entry = { scenes: names, loadMs: loaded.loadMs, url: loaded.url, gpuIdle, startup: loaded.startup, hooks: loaded.hooks };
 	out.loads.push( entry );
 	if ( SCALE_LOG ) await scaleChanges( page );
@@ -133,10 +132,7 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 		}, { change: def.change ?? null } );
 		const recording = INSTRUMENTS ? recordTrace( INSTRUMENTS, OUT, scene, SECONDS, shotSuffix ) : null;
 		const cpu = CPU_PROFILE ? await startCpuProfile( page ) : null;
-		const [ utilisation, regained, marks ] = await Promise.all( [ sampleGpuUtilisation( Math.max( SECONDS - 0.5, 0.5 ) ), MOTION === 'user' ? driveUser( page, SECONDS ) : sleep( SECONDS * 1000 ),
-			PLAY ? play( page, SECONDS, { quality: QUALITY, game: GAME_PAGE } ) : [] ] );
-		if ( marks.length ) log( `${ scene.padEnd( 20 ) } played: ${ marks.map( ( m ) => `${ m.name }${ m.result ? ` (${ m.result })` : '' } at ${ ( ( m.at - t0 ) / 1000 ).toFixed( 1 ) } s` ).join( ', ' ) }` );
-		if ( regained ) log( `${ scene.padEnd( 20 ) } a drag lost its pointer to an event the run did not send (the system cursor's?) ${ regained } time(s); pressed again` );
+		const [ utilisation ] = await Promise.all( [ sampleGpuUtilisation( Math.max( SECONDS - 0.5, 0.5 ) ), sleep( SECONDS * 1000 ) ] );
 		const t1 = await frames.now();
 		const cpuProfile = cpu ? await cpu.stop() : null;
 		const sampled = sampler ? await sampler.stop() : null;
@@ -154,10 +150,9 @@ export async function runPage( page, base, evalJs, log, names = sceneNames, shot
 		} );
 		const list = frames.in( t0, t1 );
 		const origin = await frames.origin();
-		const r = { ...summarise( list, { refresh: displayed?.refresh ?? ( VSYNC ? HEADLESS_REFRESH : null ), marks } ), profiler: { ...info, utilisation }, switch: sw, gpuIdle: sceneIdle.idle?.mean ?? null, contended: sceneIdle.contended, window: { at: [ origin + t0, origin + t1 ] } };
+		const r = { ...summarise( list, { refresh: displayed?.refresh ?? ( VSYNC ? HEADLESS_REFRESH : null ) } ), profiler: { ...info, utilisation }, switch: sw, gpuIdle: sceneIdle.idle?.mean ?? null, contended: sceneIdle.contended, window: { at: [ origin + t0, origin + t1 ] } };
 		if ( displayed ) r.display = displayed;
 		if ( cpuProfile ) r.cpuProfile = cpuProfile.write( path.join( OUT, `${ scene }${ shotSuffix }.cpuprofile` ), r.frames );
-		if ( marks.length ) r.play = marks.map( ( m ) => ( { ...m, t: r2( ( m.at - t0 ) / 1000 ) } ) );
 		if ( recording ) {
 
 			// xctrace ends its recording at its time limit and then writes the file; only a Metal
@@ -236,7 +231,7 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 		step( `page ${ 'AB'[ v ] }'s load` );
 		await pages[ v ].bringToFront();
 		loaded[ v ] = await load( pages[ v ], bases[ v ], SCENES[ names[ 0 ] ].q, timestamps );
-		log( `${ 'AB'[ v ] } loaded ${ loaded[ v ].url } in ${ ( loaded[ v ].loadMs / 1000 ).toFixed( 1 ) } s (world cache ${ JSON.stringify( loaded[ v ].startup.diagnostics.worldCache ) }; runtime hooks ${ JSON.stringify( loaded[ v ].hooks ) })` );
+		log( `${ 'AB'[ v ] } loaded ${ loaded[ v ].url } in ${ ( loaded[ v ].loadMs / 1000 ).toFixed( 1 ) } s (runtime hooks ${ JSON.stringify( loaded[ v ].hooks ) })` );
 		if ( v === 0 ) await pages[ 0 ].evaluate( async () => {
 
 			window.__PONLAI__.dynamicClock?.suspend();
@@ -414,7 +409,6 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 			}
 
 		};
-		const dragged = [ 0, 0 ];
 		let stop = null;
 		for ( let i = 0; i < SLICES && ! stop; i ++ ) {
 
@@ -434,17 +428,8 @@ export async function runPair( context, bases, evals, log, names = sceneNames, t
 			// its queue fills meanwhile
 			if ( switched ) await sleep( SETTLE * 1000 );
 			const t0 = await frames[ v ].now();
-			// the camera dragged through the slice alone, not the settle, on from the page's last
-			// slice: A's k-th slice and B's see the same drags from the same view, whether a slice
-			// follows a switch or not
-			const motion = MOTION === 'user' ? driveUser( pages[ v ], SLICE, dragged[ v ] ) : null;
-			dragged[ v ] += SLICE;
-			// a hang closes the browser under the drags: their failure is the hang's
-			motion?.catch( () => {} );
 			await sleep( SLICE * 1000 );
 			const t1 = await frames[ v ].now();
-			const regained = await motion;
-			if ( regained ) log( `${ scene.padEnd( 20 ) } ${ 'AB'[ v ] } slice ${ i }: a drag lost its pointer to an event the run did not send (the system cursor's?) ${ regained } time(s); pressed again` );
 			const w = { scene, slice: i, t0, t1 };
 			if ( sampler ) traced.push( Object.assign( w, { sampled: await sampler.stop() } ) );
 			windows[ v ].push( w );
@@ -521,7 +506,7 @@ export async function runToggle( page, base, evalJs, toggles, log, names = scene
 	await page.goto( 'about:blank' );
 	const gpuIdle = await loadIdle( log );
 	const loaded = await load( page, base, SCENES[ names[ 0 ] ].q, timestamps );
-	log( `loaded ${ loaded.url } in ${ ( loaded.loadMs / 1000 ).toFixed( 1 ) } s (world cache ${ JSON.stringify( loaded.startup.diagnostics.worldCache ) })` );
+	log( `loaded ${ loaded.url } in ${ ( loaded.loadMs / 1000 ).toFixed( 1 ) } s` );
 	for ( const t of toggles ) {
 
 		runs[ t.name ] ??= [ newRun(), newRun() ];

@@ -4,7 +4,7 @@
 // `?<query>` would draw it, from any scene before: once the caller has rendered a frame at the
 // jump's camera and then run what it runs after a load (a view's eval), the paused frame equals the
 // fresh load's, to the byte wherever the fresh load is itself reproducible
-// (tools/island/verify-scene-jump.mjs checks every parity view from several scenes before).
+// (tools/render/scenes.mjs `--verify` checks it on the test scenes).
 // - The scene's options come from the query, each one left out at its load default
 //   (RenderStages.ts `sceneOptions`, with the app's defaults): the weather established (wet in
 //   rain; auto weather without `weather`), the day clock (hour or preset, moon phase, day length,

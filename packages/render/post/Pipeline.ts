@@ -19,7 +19,7 @@ import { FSR3, TEMPORAL } from './Antialiasing.ts';
 import { beginMotionFrame, METER_LIGHT, type Heading } from './Motion.ts';
 import { preExposure } from './PreExposure.ts';
 import { jitter } from './Jitter.ts';
-import { MEADOW_SHADOWS, SS_SHADOW, contactShadowsOn, meadowDepthMap, meadowDepthMaterial, meadowGroundView, meadowShadows, meadowShadowsOn, meadowShadowMaterial, screenShadowView } from './MeadowShadows.ts';
+import { MEADOW_SHADOWS, SS_SHADOW, contactShadowsOn, meadowDepthMaterial, meadowShadows, screenShadeSize, meadowShadowsOn, meadowShadowMaterial, screenShadowView } from './MeadowShadows.ts';
 import { GTAO, gtaoBlurMaterial, gtaoDepthMaterial, gtaoMap, gtaoMaterial, gtaoOn, gtaoProjection, gtaoView } from './GTAO.ts';
 import { Settled, type SettleFrame } from './Settled.ts';
 import type { Fsr3Upscaler } from './fsr3/Fsr3Upscaler.ts';
@@ -64,7 +64,6 @@ import { LensEffects } from './LensEffects.ts';
 //     it) and its light kernel, which integrates each column into the light volume
 //   sky constants: the clouds' mean transmittance over the sun's and the moon's discs, which the
 //     flare's visibility reads
-//   displacement field (vegetation/Displacement.ts), which the passes that draw the meadow read
 //   the scene's extra passes (`ExtraPass`, the constructor's list): passes the pipeline does not
 //     know, ahead of the scene passes that draw what they prepare. The island gives the falling
 //     leaves' births and fixed steps (world/FallingLeaves.ts)
@@ -556,7 +555,6 @@ export class Pipeline {
 			g.renderTarget( [ meadowDepth ] );
 			g.renderTarget( [ meadowShadowMap ] );
 			meadowShadows.value = g.texture( meadowShadowMap );
-			meadowDepthMap.value = g.texture( meadowDepth );
 
 		}
 		if ( gtaoOpaque && gtaoOpaqueDepth ) g.renderTarget( [ gtaoOpaque ], gtaoOpaqueDepth );
@@ -613,9 +611,7 @@ export class Pipeline {
 			const opaque = SS_SHADOW && gtaoOpaque ? { map: g.texture( gtaoOpaque ), halfSize: g.extent( half ) } : undefined;
 			this.meadowDepthQuad = new THREE.QuadMesh( meadowDepthMaterial( g.texture( sceneDepth ), renderSize, u.projInv, opaque ) );
 			this.meadowShadowQuad = new THREE.QuadMesh( meadowShadowMaterial( g.texture( meadowDepth ), renderSize, u.proj, u.projInv, u.keyView ) );
-			meadowGroundView.size.value = renderSize.value;
-			meadowGroundView.proj.value = u.proj.value;
-			meadowGroundView.key.value = u.keyView.value;
+			screenShadeSize.value = renderSize.value;
 
 		}
 		if ( gtaoOpaque && gtaoDepth && gtaoRaw && gtaoBlur ) {
@@ -682,7 +678,6 @@ export class Pipeline {
 	shoreWaves: ShoreWaves | null = null;
 
 	// null without a field
-	displacement: { field: ResourceHandle; previous: ResourceHandle | null } | null = null;
 
 	/**
 	 * Whether the clip tools step a clip (assemble/StartScene.ts): the exposure then snaps every
@@ -800,7 +795,7 @@ export class Pipeline {
 
 	/**
 	 * Sets `changes` over the first table's grade and fills the table anew; the caller raises the
-	 * scene event (assemble/SceneHandles.ts `setGrade`, the GUI's).
+	 * scene event (assemble/SceneHandles.ts `setGrade`).
 	 */
 	setGrade( changes: GradeChanges = {} ): void {
 
@@ -916,7 +911,7 @@ export class Pipeline {
 			this.toneCurveKey = key;
 			const k = solveToneCurve( C );
 			// a set the solve cannot meet (a pole or a fold in range: settings far from the
-			// default, as the GUI can reach) keeps the last good curve; the default must pass
+			// default, as a panel can reach) keeps the last good curve; the default must pass
 			const failed = checkToneCurve( k, C.white );
 			if ( failed && DEV && key === `${ D.toneCurve.toe } ${ D.toneCurve.mid } ${ D.toneCurve.white }` ) throw new Error( `tone curve ${ key }: ${ failed }` );
 			if ( failed ) console.warn( `tone curve ${ key }: ${ failed }; the last good curve stays` );

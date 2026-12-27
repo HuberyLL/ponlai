@@ -9,7 +9,7 @@ export const QUALITY_TIERS = [ 'low', 'medium', 'high', 'ultra' ] as const;
 export type QualityTier = typeof QUALITY_TIERS[ number ];
 // the reference tier: what a page without `quality` loads where nothing else chooses, and every tool's default
 export const DEFAULT_QUALITY: QualityTier = 'ultra';
-/** Tiers out of the default choice, the GUI and the menu; still loaded by name. */
+/** Tiers out of the default choice, a panel and the menu; still loaded by name. */
 export const PARKED_QUALITY: ReadonlyArray<QualityTier> = [];
 export const isParkedQuality = ( tier: string ): boolean => ( PARKED_QUALITY as readonly string[] ).includes( tier );
 export const ACTIVE_QUALITY: ReadonlyArray<QualityTier> = QUALITY_TIERS.filter( ( tier ) => ! isParkedQuality( tier ) );

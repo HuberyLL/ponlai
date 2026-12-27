@@ -23,11 +23,3 @@ export function selectVec3( condition: THREE.Node<'bool'>, a: V3, b: V3 ): V3 {
 	return select( bvec3( condition ) as unknown as THREE.Node<'bool'>, a, b );
 
 }
-
-/** Each channel of `a` where that channel of `condition` (a `bvec3`, such as a vector `lessThan`)
- * holds, else of `b`. */
-export function selectEach( condition: THREE.Node, a: V3, b: V3 ): V3 {
-
-	return select( condition as unknown as THREE.Node<'bool'>, a, b );
-
-}

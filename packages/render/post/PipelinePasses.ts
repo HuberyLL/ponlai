@@ -12,7 +12,6 @@ import { SS_SHADOW, contactShadowsOn, meadowShadowsOn, screenShadowView } from '
 import { gtaoOn, gtaoView } from './GTAO.ts';
 import { highlight } from './Highlight.ts';
 import { FrameGraph, type ResourceHandle } from './graph/FrameGraph.ts';
-import { displacementField } from '../vegetation/Displacement.ts';
 import { declareExtraPasses } from './ExtraPass.ts';
 import { waveMapsPass } from '../ocean/WaveMaps.ts';
 import { shoreSurfacePass } from '../ocean/ShoreWaves.ts';
@@ -30,16 +29,6 @@ import type { PassBuilder, Pipeline, PipelineFrame } from './Pipeline.ts';
 // what the water pass draws in a frame without water: nothing
 const NO_WATER = new THREE.Scene();
 const waterBefore = ( f: PipelineFrame ) => f.water?.prepare( f.sun );
-
-// The blades read the displacement field in every pass that draws the meadow, and under the
-// temporal modes the previous frame's for their previous position.
-function readDisplacement( p: Pipeline, b: PassBuilder ): void {
-
-	if ( ! p.displacement ) return;
-	b.read( p.displacement.field );
-	if ( p.displacement.previous ) b.read( p.displacement.previous );
-
-}
 
 // The frame's passes, in order. The water draws into the same target as the opaque scene,
 // depth-tested against it, so each pixel keeps the opaque surface or the sea, whichever is nearer,
@@ -63,18 +52,15 @@ export function declarePasses( p: Pipeline ): void {
 		return { label: 'sky constants', quad: skyConstantsQuad };
 
 	} );
-	p.displacement = displacementField ? displacementField.declare( g ) : null;
 	declareExtraPasses( g, p.extraPasses );
 	shoreSurfacePass( g, () => p.shoreWaves );
 	waveMapsPass( g, () => p.waveMaps );
 	swimmerShadowsPass( g, p.renderer, () => shared.swimmerShadows, () => p.waveMaps );
 	localLightsPass( g );
-	// the sea's mirror, drawn with the scene's materials, which read the haze and the displacement
-	// field
+	// the sea's mirror, drawn with the scene's materials, which read the haze
 	const mirror = p.seaMirror.passes( g, ( b ) => {
 
 		for ( const h of hazeReads ) b.read( h );
-		readDisplacement( p, b );
 
 	} );
 	const readMirror = ( b: PassBuilder ) => {
@@ -93,7 +79,6 @@ export function declarePasses( p: Pipeline ): void {
 
 			before.reads( b );
 			for ( const h of hazeReads ) b.read( h );
-			readDisplacement( p, b );
 			sceneColor = b.write( sceneColor, { clear: true } );
 			meterLight = b.write( meterLight, { clear: true } );
 			sceneDepth = b.depth( sceneDepth, { write: true, clear: ! before.drawn } );
@@ -303,7 +288,6 @@ function declareScreenShade( p: Pipeline ): { sceneDepth: ResourceHandle; drawn:
 
 		g.addPass( 'meadowDepth', 'scene', ( b ) => {
 
-			readDisplacement( p, b );
 			meadowCoverage = b.write( meadowCoverage!, { clear: true } );
 			sceneDepth = b.depth( sceneDepth, { write: true, clear: true } );
 			return { label: 'vegetation depth', jittered: TEMPORAL, scene: ( f ) => f.prepassScene!, camera: ( f ) => f.camera };
@@ -414,7 +398,6 @@ function declareTemporalScene( p: Pipeline, hazeReads: ResourceHandle[], readMir
 
 		// (the sky dome reads the haze's light volume)
 		for ( const h of hazeReads ) b.read( h );
-		readDisplacement( p, b );
 		sceneColor = b.write( sceneColor, { clear: true } );
 		velocity = b.write( velocity, { clear: true } );
 		meterLight = b.write( meterLight, { clear: true } );

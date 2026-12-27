@@ -1,13 +1,13 @@
-// The motion preview: one islander on plain lit ground, moving in one of the library's ways, or two at something
+// The motion preview: one figure on plain lit ground, moving in one of the library's ways, or two at something
 // they do together, for reading it up close.
 //
 // It lives in the app layer because only the app builds across the packages (ARCHITECTURE.md, rule
 // 12). The address chooses what it shows (docs/reference/url-options.md, The motion preview); `t`
 // is the motion's time, so `?paused&motion=sit&t=6` is a still, and a scene jump draws what a fresh load
-// of it draws (tools/island/motion-sheet.mjs captures any frame).
+// of it draws (tools/motion/motion-sheet.mjs captures any frame).
 //
 // A change of pose that playing does not make is a scene event (`motion seek`), so a paused page
-// settles again on the new frame. The page keeps the island page's contract with the tools:
+// settles again on the new frame. The page keeps the pages' contract with the tools:
 // `window.__PONLAI__` (with `motionPage`) and `window.__THREE_GAME_DIAGNOSTICS__`, on the dev
 // server or with `?debug`.
 import * as THREE from 'three/webgpu';
@@ -16,7 +16,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startScene, bakeRainCollision, createMovingShadows, declareSceneEvents, defaultPlant, neutralFields, neutralLattice, placeVegetation, renderEvent, Vegetation, type SceneContent } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
 import type { Look } from '../../packages/render/setup.ts';
-import { bareLook, loadMotions, loadVillager, PROPORTIONS } from '../../packages/island/index.ts';
+import { figureLook, loadFigure, loadMotions } from '../../packages/figure/index.ts';
 import { settings } from '../AppSettings.ts';
 import { groundDisc, surface } from '../scenes/TestScene.ts';
 import { MotionPlayer, frameOf } from './MotionPlayer.ts';
@@ -26,13 +26,13 @@ import { MotionPanel, VIEWS, type MotionState, type MotionView } from './MotionP
 /** the ground's height over the sea (m) and its albedo (linear) */
 const GROUND = 2, GREY = 0.2;
 const FOV = 30;
-/** what the camera's frame holds: the islander on its feet, its arms up or a leg out (m, half its
+/** what the camera's frame holds: the figure on its feet, its arms up or a leg out (m, half its
  * width and its height) */
 const WIDE = 0.75, TALL = 2.1;
 /** what a jump may change on this page: the render pipeline's scene options and the motion's */
 const SCENE_OPTIONS = [ 'weather', 'wind', 'windDir', 'preset', 'hour', 'moon', 't', 'clouds', 'dayLength', 'paused', 'clock', 'motion', 'motionThing', 'motionView' ];
 
-// the directions the camera looks from, toward the islander (it faces +z, its left is +x)
+// the directions the camera looks from, toward the figure (it faces +z, its left is +x)
 const SIDES: Record<MotionView, THREE.Vector3> = {
 	'front': new THREE.Vector3( 0, 0.18, 1 ).normalize(),
 	'side': new THREE.Vector3( 1, 0.18, 0 ).normalize(),
@@ -197,7 +197,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		renderEvent( 'view jump' );
 
 	}
-	// the point the camera follows as the islander walks: its root, at hip height
+	// the point the camera follows as the figure walks: its root, at hip height
 	function followPoint( out: THREE.Vector3 ): THREE.Vector3 {
 
 		return player.middle( out ).add( new THREE.Vector3( 0, 0.85, 0 ) );
@@ -241,13 +241,12 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		ambient: () => ( { ambientData: neutralLattice( { ground: GROUND, albedo: [ GREY, GREY, GREY ] } ), world: { group: stage } } ),
 		async afterAmbient( { render, shared } ) {
 
-			// (as the game's islanders load: app/main.ts)
-			const dress = bareLook( 0 ), sex = settings.get( 'motionSex' ) === 'female' ? 'female' : 'male', years = Number( settings.get( 'motionAge' ) ?? 30 );
-			const figure = await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex, age: years } );
+			const look = figureLook( 0 ), sex = settings.get( 'motionSex' ) === 'female' ? 'female' : 'male', years = Number( settings.get( 'motionAge' ) ?? 30 );
+			const figure = await loadFigure( look, { sex, age: years } );
 			const root = new THREE.Group();
-			root.name = 'islander';
+			root.name = 'figure';
 			stage.add( root );
-			const theirs = sex === 'male' ? 'female' : 'male', partner = { figure: await loadVillager( dress.base, dress.parts, PROPORTIONS[ dress.build ?? 'real' ], { sex: theirs, age: 30 } ), further: await loadMotions( theirs, true ) };
+			const theirs = sex === 'male' ? 'female' : 'male', partner = { figure: await loadFigure( look, { sex: theirs, age: 30 } ), further: await loadMotions( theirs, true ) };
 			player = new MotionPlayer( root, figure, await loadMotions( sex, true ), { sex, years }, partner );
 			if ( ! player.motions.includes( state.motion ) ) state.motion = 'free';
 			player.holds = thingOf( settings.get( 'motionThing' ) );
@@ -258,7 +257,7 @@ export async function startMotionPage( look: Look ): Promise<void> {
 			if ( state.joints ) showJoints( true );
 			const vegetation = new Vegetation( ( sites, kindName ) => defaultPlant( shared, sites, kindName ) );
 			placeVegetation( render, vegetation, { ground: [ ground ] } );
-			// (the islander casts into the map of what moves only; the sun's map is given a box to fit)
+			// (the figure casts into the map of what moves only; the sun's map is given a box to fit)
 			render.sunShadow.setCasters( new THREE.Box3( new THREE.Vector3( - 3, GROUND, - 3 ), new THREE.Vector3( 3, GROUND + 2, 3 ) ) );
 			bakeRainCollision( render, vegetation, { ground: [ ground ], area: neutral.bounds } );
 

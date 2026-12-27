@@ -54,7 +54,7 @@ type V4 = THREE.Node<'vec4'>;
 // `cliffSurface`), so the soil among the blades, a grove's litter and a culm's foot take none of
 // this wherever the sky a slice leaves is above about a third. The detailed people (people/), whose
 // own openness is measured at every point, take it only from far enough for it to reach past their
-// own bodies (`receiveScreenAO`'s `counted`). The islanders and the game's props
+// own bodies (`receiveScreenAO`'s `counted`). The figures and what is added while a scene runs
 // do not take it: they are not in the depth it reads (post/OpaquePrepass.ts). That depth holds the
 // blades themselves, so on a blade it counts a second time the occlusion the blade's own term
 // already holds; the cutoff (below) keeps that count small.

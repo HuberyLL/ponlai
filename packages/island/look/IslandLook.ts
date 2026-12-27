@@ -8,7 +8,6 @@ import { HAZE } from './Haze.ts';
 import { SKY } from './Sky.ts';
 import { OCCLUSION } from './Occlusion.ts';
 import { LOCAL_LIGHTS } from './LocalLights.ts';
-import { MEADOW_CANOPY } from './MeadowCanopy.ts';
 import { WIND } from './Wind.ts';
 
 // The island's look: its numbers for every table of the render pipeline's look, gathered in one object.
@@ -16,4 +15,4 @@ import { WIND } from './Wind.ts';
 // One file per system beside this one, each holding numbers and pure functions of numbers and importing
 // only the render pipeline's types. The comments beside the numbers say what each does on screen and
 // how it was set; the reader modules (packages/render/look/) say what each table is.
-export const ISLAND_LOOK: Look = { sea: SEA, day: DAY, ambient: AMBIENT, exposure: EXPOSURE, display: DISPLAY, haze: HAZE, sky: SKY, occlusion: OCCLUSION, localLights: LOCAL_LIGHTS, meadowCanopy: MEADOW_CANOPY, wind: WIND };
+export const ISLAND_LOOK: Look = { sea: SEA, day: DAY, ambient: AMBIENT, exposure: EXPOSURE, display: DISPLAY, haze: HAZE, sky: SKY, occlusion: OCCLUSION, localLights: LOCAL_LIGHTS, wind: WIND };

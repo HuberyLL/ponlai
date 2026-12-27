@@ -12,7 +12,7 @@
 //
 // Usage:
 //   node tools/render/frame-draws.mjs [url] [--views a,b] [--view "name:query[::js]"]... [--views-file f.json] [options]
-//   node tools/render/frame-draws.mjs http://127.0.0.1:5190/ --view "first:seed=4&size=large&weather=fair&hour=12"
+//   node tools/render/frame-draws.mjs http://127.0.0.1:5190/ --view "noon:scene=plants&weather=fair&hour=12"
 //   node tools/render/frame-draws.mjs --compare before.json after.json
 //
 // Options:
@@ -109,7 +109,7 @@ const { selectViews, viewQuery } = await import( '../kit/parity/adhoc.mjs' );
 const { viewTable: { viewEval } } = await import( '../kit/parity/tables.mjs' );
 const { acquireGpuLock, releaseGpuLock } = await import( '../kit/gpu-lock.mjs' );
 const { launchCapture, reservePage, waitForScene, waitForSettled, waitForStable } = await import( '../kit/capture-browser.mjs' );
-const { reviewUrl } = await import( '../kit/page-query.mjs' );
+const { pageUrl } = await import( '../kit/page-query.mjs' );
 if ( ! o.views && ! o.view.length && ! o[ 'views-file' ] ) usage( 'no view' );
 let names;
 try { names = selectViews( { views: o.views, view: o.view, 'views-file': o[ 'views-file' ] } ); } catch ( error ) { usage( error.message ); }
@@ -264,7 +264,7 @@ try {
 	if ( o.memory ) await page.addInitScript( watchMemory );
 	const load = async ( q ) => {
 
-		await page.goto( reviewUrl( `${ url }?${ q }` ), { waitUntil: 'domcontentloaded', timeout } );
+		await page.goto( pageUrl( `${ url }?${ q }` ), { waitUntil: 'domcontentloaded', timeout } );
 		await page.waitForFunction( ( p ) => window[ p.handle ] && window[ p.diagnostics ], PROJECT.page, { timeout, polling: 500 } );
 		await waitForScene( page, { frames: 2, timeout } );
 		await page.evaluate( install, PROJECT.page.handle );

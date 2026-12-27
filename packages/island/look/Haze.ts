@@ -61,9 +61,9 @@ import type { FullKey, HazeLook } from '../../render/setup.ts';
 //   beam already gone). The parked rain and storm count as clouded and lose their droplets with it; the
 //   parked fog weather counts as clouded too but keeps its droplets by its share (`hazeKeyAt`'s
 //   `fogWeather`: exact at rest and on a front between the fog and the cloudy or overcast sky). The
-//   layer is a switch (`hazeKeyAt`'s `dayFog`: `?dayFog`, the GUI's `day fog`), off by default: off,
+//   layer is a switch (`hazeKeyAt`'s `dayFog`: `?dayFog`), off by default: off,
 //   every key holds no fog (NO_FOG), so a clear or fair day keeps the thin haze alone.
-// - a deep sea fog (`seaFog`) is a switch beside the weather (`?seaFog`, the GUI's `sea fog`), by its
+// - a deep sea fog (`seaFog`) is a switch beside the weather (`?seaFog`), by its
 //   share at every hour and under any sky: its density falls off through the island view's height
 //   rather than ending at a line, and its banks break up higher than the day layer's (`coverHigh`, the
 //   threshold at its top: FogNoise.ts). The distance it fades over is what layers the frame: the island

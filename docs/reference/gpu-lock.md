@@ -62,11 +62,6 @@ tools already waiting follow it.
 - A tool that opens a page takes its place first (`reservePage`) and the GPU lock after it. The other
   way round, tools could wait for each other for ever.
 
-A page loads faster when its world is made already. The dev servers of all worktrees share one store
-of generated worlds
-([tools/repo/vite-world-store.mjs](../../tools/repo/vite-world-store.mjs)), so a world is generated once
-for each state of the generator's sources.
-
 ## Work for the CPU
 
 Threads that ask for more cores than the machine has make everything on it late, a virtual machine
@@ -74,10 +69,7 @@ beside them first. The tools bound how much runs at once, and the checks keep th
 ([Process priority](#process-priority)):
 
 - One `npm run check` at a time, on a little over half of the cores (`tools/check.mjs`).
-- One verifier that spreads its work over the cores at a time (`worldTurn` in
-  [tools/island/verify-cache.mjs](../../tools/island/verify-cache.mjs)). A new one calls it after its record
-  did not let it skip.
-- A captured page is told it has 8 cores, so it generates a world with 6 workers.
+- A captured page is told it has 8 cores.
 
 A program started by hand has no such bound: give it one of its own (`blender -t 8`).
 

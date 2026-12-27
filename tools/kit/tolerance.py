@@ -25,7 +25,7 @@ The model (all levels are 8-bit code values of the PNG, per channel):
 Calibration: every temporal A/A pair of one build recorded (quiet and contended GPU; forced strike,
 storm, rain; vegPrepass=0), and synthetic regressions cut into those frames (a 1-level change over a
 48 px square, a recoloured flower patch, a 0.25 px shift of a 384 px crop, a missing 6 px flower or
-the islander's head) that must fail. The worst A/A pair (dense vegetation on a busy GPU) uses 0.43
+a person's head) that must fail. The worst A/A pair (dense vegetation on a busy GPU) uses 0.43
 of the tolerance (`use`: the largest measurement / threshold); the weakest regression 3.9 times it.
 Each threshold sits at two to four times the worst A/A value of its measurement. Windows are W x W
 at a stride of W / 2, so any square of 1.5 W lies whole inside one.

@@ -8,8 +8,8 @@
 // switch has four levels too, low's off. The menu shows what a game's does, the sea's reflections
 // and the haze among them even where a level saves little, and an option may set several fields
 // that make one thing (the clouds' view, dome, march and shadow; the sky's light and its cadences).
-// What is not the profile's (the controls, the interface, the brightness) is the game's
-// (packages/game/settings/PlayerSettings.ts).
+// What is not the profile's (the controls, the interface, the brightness) is the
+// app's own.
 //
 // Each layer declares its part of the quality as a `QualityLayer`, beside its own code. An app
 // merges the layers it builds (`createGraphics`), and every function of the menu is a member of the
@@ -17,7 +17,7 @@
 //
 // `resolveGraphics` turns a stored choice into the tier to build and the `tier.*` overrides that
 // carry the player's own choices (the options that differ from its base tier's row); the app
-// installs them with the URL's settings (app/GraphicsSettings.ts), so every module reads them
+// installs them with the URL's settings, so every module reads them
 // through its layer's profile as it reads an A/B override, and an override in the URL, given after
 // them, wins. A stored record that is not exactly of this version's shape (another version, an
 // unknown option or choice, a missing one) resolves to nothing: the app drops it. A layer's profile
@@ -137,9 +137,6 @@ const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	option( 'upscale', 'image', [ 'render.dynamic.upscale' ], choices( 'render.dynamic.upscale', [ [ 'native', 1 ], [ 'quality', 1.5 ], [ 'balanced', 1.7 ], [ 'performance', 2 ], [ 'ultraPerformance', 3 ] ] ), { preset: true } ),
 	option( 'sharpening', 'image', [ 'sharpening' ], choices( 'sharpening', [ [ 'off', 0 ], [ 'low', 0.5 ], [ 'medium', 1 ], [ 'high', 1.75 ] ] ), { preset: false } ),
 	option( 'filtering', 'image', [ 'textureFiltering' ], levels( QUALITY, [ 'textureFiltering' ] ), { preset: true } ),
-	// which of the materials' costly parts are drawn (the stone's and soil's tiles, the ground's
-	// marched shade)
-	option( 'materials', 'image', [ 'materialQuality' ], levels( QUALITY, [ 'materialQuality' ] ), { preset: true } ),
 	option( 'shadowMap', 'shadows', [ 'sunShadowMap' ], levels( QUALITY, [ 'sunShadowMap' ] ), { preset: true } ),
 	// the meadow's screen-space shadows; without them the ambient occlusion is off too (it reads their prepass)
 	option( 'meadowShadows', 'shadows', [ 'meadowShadows' ], levels( QUALITY, [ 'meadowShadows' ] ), { preset: true } ),
@@ -147,7 +144,7 @@ const RENDER_OPTIONS: readonly GraphicsOption[] = [
 	option( 'contactShadows', 'shadows', [ 'contactShadows' ], levels( QUALITY, [ 'contactShadows' ] ), { preset: true } ),
 	// the sun's soft shadow's samples: its penumbra's grain, not its width
 	option( 'shadowFilter', 'shadows', [ 'shadowFilter' ], levels( QUALITY, [ 'shadowFilter' ] ), { preset: true } ),
-	// the shadows of what moves (the birds, the crabs, the islanders): their map's size, low's none
+	// the shadows of what moves (the birds, the crabs, the people): their map's size, low's none
 	option( 'movingShadows', 'shadows', [ 'movingShadowMap' ], levels( QUALITY, [ 'movingShadowMap' ] ), { preset: true } ),
 	option( 'ao', 'lighting', [ 'ao', 'aoSteps' ], levels( QUALITY, [ 'ao', 'aoSteps' ] ), { preset: true } ),
 	// the sky's light as the scene takes it: the environment's source, how often the sky is baked
@@ -181,7 +178,7 @@ export const RENDER_GRAPHICS: QualityLayer<QualityProfile, typeof RUNTIME_PARTS>
 
 export type GraphicsPreset = QualityTier | 'custom';
 
-/** What the app stores for the player (app/GraphicsSettings.ts). */
+/** What the app stores for the player. */
 export interface GraphicsRecord {
 	v: number;
 	preset: GraphicsPreset;

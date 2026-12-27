@@ -9,7 +9,7 @@
 // file names; a key reached through an alias of the bag (`const data = material.userData`) is not
 // seen.
 //
-// A mark the island's or the game's code keeps to itself (set and read above the render pipeline)
+// A mark a layer above keeps to itself (set and read above the render pipeline)
 // is not the render pipeline's: it is listed on that layer's own list (tools/repo/layers.json,
 // `userData`; the island's in world/IslandUserData.ts).
 //
@@ -162,5 +162,3 @@ export const USER_DATA = {
 		means: 'on a camera: true where it is not the scene camera, so its draws read no screen-space result of the scene\'s frame',
 	},
 } as const satisfies Record<string, UserDataKey>;
-
-export type UserDataName = keyof typeof USER_DATA;

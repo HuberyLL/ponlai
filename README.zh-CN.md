@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 MD033 MD041 -->
 <div align="center">
 
-<img src="https://github.com/user-attachments/assets/3e5ff102-f817-4f03-9ffe-b141263a4218" alt="小岛的下午、日落和午夜" width="100%">
+<img src="https://github.com/user-attachments/assets/3e5ff102-f817-4f03-9ffe-b141263a4218" alt="用 Ponlai 渲染的小岛：下午、日落和午夜" width="100%">
 
 # Ponlai
 
@@ -18,7 +18,9 @@
 </div>
 <!-- markdownlint-enable MD033 -->
 
-Ponlai 是一套基于物理的 Web 渲染管线，基于 three.js 和 WebGPU 开发。本仓库用它渲染了一座大海中的小岛：清澈的深水、嶙峋的礁石、随风起伏的草甸，全部由基于物理的太阳和天空照明。
+Ponlai 是一套基于物理的 Web 渲染管线，基于 three.js 和 WebGPU 开发。本仓库除了管线，还有搭建游戏世界要用的各个部分：边走边加载的开放世界，由数字生成的植物、地面、建筑、人物和动物，真人动作捕捉的动作库，镜头系统，界面系统，以及 NPC 的 AI。
+
+上面的图和下面的影片是用它做的第一个场景，一座小岛；后来的版本里已经没有它了（保留在标签 `old-picture` 下）。
 
 <!-- markdownlint-disable-next-line MD034 -->
 https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d
@@ -27,7 +29,7 @@ https://github.com/user-attachments/assets/3d383d7f-1f63-4c0b-93e5-de34c9e9061d
 
 ### 渲染
 
-- **海洋**：FFT 波浪、近岸浪、泡沫、折射、对天空与岛屿的平面反射
+- **海洋**：FFT 波浪、近岸浪、泡沫、折射、对天空与陆地的平面反射
 - **天空**：基于物理的大气、体积云和云影、昼夜循环，以及使用真实星表、带月亮的夜空
 - **光照**：柔和的太阳阴影、环境光探针（含反弹光）、分簇局部光源、GTAO、体积光
 - **雾**：随距离和高度变化的体积雾
@@ -47,7 +49,7 @@ Ponlai 希望让每个和 AI 编程智能体一起工作的人，都能做出 3A
 
 ## 现状
 
-Ponlai 目前只在高画质预设、原生 4K 分辨率、晴天和少云天气下，从白天、日落到夜晚的全天各个时刻调校和测试。游戏设置菜单里的中、低预设以画质换取约四分之一和五分之二的 GPU 帧时间。其他天气（`cloudy`、`overcast`、`rain`、`storm`、`fog`）仍然可以加载，但最近没有调校，画面可能更差，运行也可能更慢。根路径 `/` 是岛上的早期游戏原型；`?review` 只显示岛屿本身。
+Ponlai 目前只在 ultra 画质预设、原生 4K 分辨率、晴天和少云天气下，从白天、日落到夜晚的全天各个时刻调校和测试。high、medium、low 三档（`?quality=`）以较低的分辨率渲染再放大，并调低各项设置。其他天气（`cloudy`、`overcast`、`rain`、`storm`、`fog`）仍然可以加载，但最近没有调校，画面可能更差，运行也可能更慢。目前还没有可以玩的游戏：每个部分有自己的页面，根路径 `/` 列出了所有页面。一套按电影水准新做的光照、天空和水，暂时放在各自的页面上，以后会取代旧的。这些页面和开放世界用到的数据要先在你自己的机器上生成，资源包里没有（见[测试场景](docs/reference/url-options.md)和 `tools/world/`）。
 
 ## 快速开始
 
@@ -60,16 +62,17 @@ npm ci
 npm run dev
 ```
 
-然后打开 <http://127.0.0.1:5190/>。开发服务器第一次启动时，会把资源（贴图、天空数据、角色）下载到 `public/` 目录，这个目录不进 git。
+然后打开 <http://127.0.0.1:5190/>。开发服务器第一次启动时，会把资源（贴图、天空数据、人物和动作）下载到 `public/` 目录，这个目录不进 git。
 
 可以试试这些页面：
 
 | 地址 | 你会看到 |
 | --- | --- |
-| <http://127.0.0.1:5190/?review&weather=fair&preset=sunset> | 美术审阅场景：少云天气下日落时的小岛 |
-| <http://127.0.0.1:5190/?review&paused&t=12> | 暂停在第 12 秒的美术审阅场景，和工具截图时一样 |
-| <http://127.0.0.1:5190/> | 游戏：先是标题画面，然后进入游戏 |
-| <http://127.0.0.1:5190/scenes.html?scene=ball> | 没有小岛的测试场景（`ball`、`empty`、`sea` 或 `plants`） |
+| <http://127.0.0.1:5190/> | 页面的列表 |
+| <http://127.0.0.1:5190/scenes.html?scene=sea&weather=fair&preset=sunset> | 渲染管线的测试场景（`ball`、`empty`、`sea` 或 `plants`），日落时分 |
+| <http://127.0.0.1:5190/cameras.html> | 镜头系统：院子里的两个人，以及所有视角和运镜 |
+| <http://127.0.0.1:5190/motions.html> | 人物用动作库里的各种方式运动 |
+| <http://127.0.0.1:5190/world.html> | 开放世界，可以在里面走（要先生成地形） |
 
 全部选项见 [URL 选项](docs/reference/url-options.md)（英文）。
 
@@ -108,7 +111,7 @@ claude plugin install ponlai@ponlai
 
 ## 项目结构
 
-代码按层组织，从下到上依次是：渲染管线（`packages/render/`）、小岛（`packages/island/`）、游戏（`packages/game/`）和应用（`app/`）。每一层只从它下面的层导入。[架构文档](ARCHITECTURE.md)介绍了各层、数据在层间如何流动，以及跨层的规则；[文档索引](docs/README.md)列出了所有页面。文档都是英文的。
+代码分三层，从下到上依次是：渲染管线（`packages/render/`）和它旁边的各个系统（动作、镜头、界面、地形、NPC），内容和开放世界（`packages/island/`、`packages/figure/`、`packages/world/`），以及页面（`app/`）。每一层只从它下面的层导入。[架构文档](ARCHITECTURE.md)介绍了各层、数据在层间如何流动，以及跨层的规则；[文档索引](docs/README.md)列出了所有页面。文档都是英文的。
 
 ## 参与贡献
 
@@ -116,6 +119,6 @@ claude plugin install ponlai@ponlai
 
 ## 许可证
 
-Ponlai 以 MIT 许可证发布（[LICENSE](LICENSE)），包括代码、游戏内容（玩家读到的文字、图标，以及资源包里 Ponlai 自己的文件）和文档（skills 也在内）。以前以其他许可证发布的版本，也同样可以按 MIT 许可证使用。
+Ponlai 以 MIT 许可证发布（[LICENSE](LICENSE)），包括代码、内容（文字、图标，以及资源包里 Ponlai 自己的文件）和文档（skills 也在内）。以前以其他许可证发布的版本，也同样可以按 MIT 许可证使用。
 
 许可证不授予 Ponlai（蓬莱）这个名字的使用权：欢迎发布修改版，但请用自己的名字。第三方的代码、字体和资源保留各自的许可证，[致谢](CREDITS.md)列出了它们。

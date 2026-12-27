@@ -77,9 +77,8 @@ A material's values (albedo, roughness, what light passes through) come from the
 
 - Choose the material's layer (`ARCHITECTURE.md`, rules 10 and 11). A material any scene could use
   (a generic ground, the rain's wet film) belongs to the render pipeline, in
-  `packages/render/materials/`, and imports the lighting modules directly. A material of this
-  island (its terrain, a plant kind, an islander's fabric) belongs to the island, in
-  `packages/island/materials/` or beside the kind it draws. It reaches the lighting model only
+  `packages/render/materials/`, and imports the lighting modules directly. A material of one
+  package's own content belongs to that package, beside what it draws. It reaches the lighting model only
   through the render pipeline's entry point, `packages/render/index.ts`; if it needs a name that the
   entry point does not export, add the name there. Either way, the values chosen for the look come
   from the code that reads the look (`packages/render/look/`) and are never written into the
@@ -159,9 +158,7 @@ node tools/render/wgsl-build.mjs <entry> [--out <dir>] [--q "<query>"] [--featur
   - the frame graph's compile path, MRT layouts and warm-up:
     `tools/render/verify-frame-graph-gpu.mjs`;
   - storage buffers that grow: `tools/render/verify-storage-realloc.mjs`;
-  - a history and scene jumps: `tools/island/verify-scene-jump.mjs`;
-  - the island's still frames against references: `tools/island/parity/` and
-    `tools/kit/parity/capture-set.mjs` with `--check`.
+  - still frames against references: `tools/kit/parity/capture-set.mjs` with `--check`.
 - WebGPU validation errors: the page's console (`tools/kit/probe.mjs --console`).
 
 ## Record

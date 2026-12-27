@@ -45,21 +45,7 @@ function stutterLines( scenes ) {
 		for ( const [ label, st ] of [ [ '', r.stutters ], [ ' (shown)', r.display?.stutters ] ] ) {
 
 			if ( ! st?.list.length ) continue;
-			lines.push( `${ scene }${ label }${ st.list.length < st.count ? ` (the ${ st.list.length } that missed the most)` : '' }: ` + st.list.map( ( e ) => `${ e.t } s ${ e.worst } ms (${ e.missed } missed at pace ${ e.pace }, ${ e.cause }${ e.near ? `; near ${ e.near.join( ', ' ) }` : '' })` ).join( '; ' ), '' );
-
-		}
-
-	}
-	if ( Object.values( scenes ).some( ( r ) => r.play ) ) {
-
-		for ( const [ scene, r ] of Object.entries( scenes ) ) if ( r.play ) lines.push( `${ scene } played: ${ r.play.map( ( m ) => `${ m.name }${ m.result ? ` (${ m.result })` : '' } at ${ m.t } s` ).join( ', ' ) }`, '' );
-		for ( const [ scene, r ] of Object.entries( scenes ) ) {
-
-			for ( const [ label, st ] of [ [ '', r.stutters ], [ ' (shown)', r.display?.stutters ] ] ) {
-
-				if ( st?.phases ) lines.push( `${ scene }${ label } by stretch (from the action that began it: stutters, per minute): ${ st.phases.map( ( p ) => `${ p.from } at ${ p.t } s for ${ p.seconds } s: ${ p.count }, ${ fmt( p.perMinute ) }` ).join( '; ' ) }`, '' );
-
-			}
+			lines.push( `${ scene }${ label }${ st.list.length < st.count ? ` (the ${ st.list.length } that missed the most)` : '' }: ` + st.list.map( ( e ) => `${ e.t } s ${ e.worst } ms (${ e.missed } missed at pace ${ e.pace }, ${ e.cause })` ).join( '; ' ), '' );
 
 		}
 
@@ -114,7 +100,7 @@ function instrumentsLines( scenes ) {
 export function markdownProfile( meta, runs ) {
 
 	const lines = [ `# Frame profile: ${ meta.label }`, '', `${ meta.url } at ${ meta.viewport.width }x${ meta.viewport.height } CSS, DPR ${ meta.viewport.scale }, quality ${ meta.quality }; ` +
-		`render ${ meta.render ?? '?' }; warm-up ${ meta.warmup } s, ${ meta.seconds } s measured per scene, ${ meta.motion === 'user' ? 'the camera dragged like a player\'s' : meta.motion === 'none' ? 'the camera still' : `orbit ${ meta.orbit } deg/s` }${ meta.play ? ', played (wind, weather and preset changed; play.mjs)' : '' }${ meta.display ? ', headed on the real display at its own refresh' : '' }; ` +
+		`render ${ meta.render ?? '?' }; warm-up ${ meta.warmup } s, ${ meta.seconds } s measured per scene, ${ meta.motion === 'none' ? 'the camera still' : `orbit ${ meta.orbit } deg/s` }${ meta.display ? ', headed on the real display at its own refresh' : '' }; ` +
 		`${ idleLine( meta.gpuIdle ) }; GPU timestamps ${ meta.timestamps === 'both' ? 'both (frame intervals without them, passes with them)' : meta.timestamps === 'auto' ? 'auto (frame intervals without them; passes with them for the scenes that did not pass, – for the others)' : meta.timestamps ? 'on' : 'off' }.`, '',
 		`Frame interval in ms (rAF to rAF, ${ meta.display ? 'at the display\'s refresh' : meta.vsync ? 'under vsync at 60 Hz' : 'uncapped' }). ` +
 		'GPU busy: the time the frame\'s passes add to the GPU\'s timeline (median); ' +
@@ -235,8 +221,7 @@ function medianStartup( list ) {
 		interval: pick( ( s ) => s.startup?.frames?.[ i ]?.interval ), wait: pick( ( s ) => s.startup?.frames?.[ i ]?.wait ), done: pick( ( s ) => s.startup?.frames?.[ i ]?.done ),
 	} ) );
 	return {
-		marks: Object.fromEntries( [ 'renderer', 'sky', 'world', 'meshes', 'villagers', 'loop' ].map( ( k ) => [ k, pick( ( s ) => s.marks?.[ k ] ) ] ) ),
-		diagnostics: { timings: { total: pick( ( s ) => s.diagnostics?.timings?.total ) } },
+		marks: Object.fromEntries( [ 'renderer', 'sky', 'loop' ].map( ( k ) => [ k, pick( ( s ) => s.marks?.[ k ] ) ] ) ),
 		startup: {
 			firstFrame: Object.fromEntries( [ 'at', 'js', 'wait', 'pipelines', 'pipelineMs', 'done' ].map( ( k ) => [ k, pick( ( s ) => s.startup?.firstFrame?.[ k ] ) ] ) ),
 			frames,
@@ -253,8 +238,7 @@ function startupLine( s ) {
 	// frames[ i ].interval: from tick i - 1's start to tick i's
 	const next10 = frames.slice( 2, 12 ).reduce( ( a, x ) => a + x.interval, 0 );
 	const tickEnd = ( f?.at ?? NaN ) + ( f?.js ?? 0 ) + ( f?.wait ?? 0 );
-	return `since navigation: renderer ${ fmt( m.renderer ) } ms, sky lit ${ fmt( m.sky ) }, world ${ fmt( m.world ) } (generation ${ fmt( s.diagnostics?.timings?.total ) } in the worker), ` +
-		`meshes ${ fmt( m.meshes ) }, villagers ${ fmt( m.villagers ) }, first tick ${ fmt( f?.at ) }, first frame done on the GPU ${ fmt( f?.done ) }, tenth ${ fmt( frames[ 9 ]?.done ) }. ` +
+	return `since navigation: renderer ${ fmt( m.renderer ) } ms, sky lit ${ fmt( m.sky ) }, first tick ${ fmt( f?.at ) }, first frame done on the GPU ${ fmt( f?.done ) }, tenth ${ fmt( frames[ 9 ]?.done ) }. ` +
 		`The first tick took ${ fmt( ( f?.js ?? 0 ) + ( f?.wait ?? 0 ) ) } ms (building the materials' shaders; ${ f?.pipelines ?? '?' } pipelines, ${ fmt( f?.pipelineMs ) } ms of it in createRenderPipeline), ` +
 		`then the GPU process compiled and ran it for ${ fmt( f?.done - tickEnd ) } ms; the next 10 ticks ${ fmt( next10 ) } ms`;
 
@@ -311,7 +295,7 @@ export function sliceMarkdown( meta, reports ) {
 	const lines = [ `# Frame profile ${ meta.mode === 'toggle' ? 'toggle' : 'compare' }: ${ meta.label }`, '',
 		`A: ${ c.A }${ c.evalA ? ` (eval ${ c.evalA })` : '' }`, `B: ${ c.B }${ c.evalB ? ` (eval ${ c.evalB })` : '' }`, '',
 		`${ meta.viewport.width }x${ meta.viewport.height } CSS, DPR ${ meta.viewport.scale }, quality ${ meta.quality }; render at load ${ meta.renderB && meta.renderB !== meta.render ? `A ${ meta.render ?? '?' }, B ${ meta.renderB }` : meta.render ?? '?' }; ${ how }` +
-		`${ meta.display ? `, headed on the real display at its own refresh, ${ meta.motion === 'user' ? 'the camera dragged like a player\'s in each slice' : meta.motion === 'none' ? 'the camera still' : `orbit ${ meta.orbit } deg/s` }` : '' }. ` +
+		`${ meta.display ? `, headed on the real display at its own refresh, ${ meta.motion === 'none' ? 'the camera still' : `orbit ${ meta.orbit } deg/s` }` : '' }. ` +
 		`Scenes are switched at runtime and warmed ${ meta.warmup } s and until no pipeline compiled for a second. Each cell: A -> B (B - A ± its 95 % interval over the slices); * marks a delta beyond it. ` +
 		`B/A follows each delta as a ratio (x0.9: B takes 10 % less). Decide on GPU busy and the passes (GPU time per frame); take frame rates from the run without timestamps. ${ meta.wallSeconds ? `Wall time ${ Math.round( meta.wallSeconds ) } s.` : '' }`, '',
 		`${ idleLine( meta.gpuIdle ) }.${ contendedNote( reports.flatMap( ( x ) => Object.values( x.report ) ) ) }`, '' ];

@@ -15,8 +15,8 @@ Every command that renders in a browser runs under the GPU lock, and every wait 
 - Serve the checkout with `node tools/kit/serve.mjs dev`. `--sha <rev>` serves another commit, for a
   before-and-after comparison or a bisection.
 - The cheapest views are the render pipeline's test scenes (`scenes.html`: `ball`, `empty`,
-  `plants`, `sea`), captured with `tools/render/scenes.mjs` (its header). On the island, capture one
-  view with `tools/kit/capture.mjs`, or a list of views on one warm page with
+  `plants`, `sea`), captured with `tools/render/scenes.mjs` (its header). Capture one
+  view of any page with `tools/kit/capture.mjs`, or a list of views on one warm page with
   `tools/kit/parity/capture-set.mjs`.
 
   ```sh
@@ -39,10 +39,7 @@ Check a fingerprint against these first (the commits give the measurements):
   (`packages/render/lighting/SolarShadow.ts`, `337fe7d2`).
 - The vegetation gone for one frame after a render-scale step: depth was cleared before the pass
   that loads it (the frame graph, `a693f742`).
-- A green band streaked across the shore on the shallows off every beach, still there with the
-  water hidden: the cliff's moss laid over the beach's sand, whose depth below the wall's column top
-  fell in the moss's ledge range (`packages/island/materials/TerrainMaterial.ts`, `e286d39d`).
-- A NaN bounding box from zero matrices in the padding of the meadow's instance pool (`96facdae`).
+- A NaN bounding box from zero matrices in the padding of an instance pool (`96facdae`).
 - The sea's reflection gone over part of the frame while the camera orbits or pans, whole at rest
   and in a turn in place: the mirror camera's `lookAt` read last frame's position
   (`docs/reference/three-behaviour.md`, lookAt and manual matrices).

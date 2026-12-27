@@ -84,16 +84,6 @@ function tmaCorrection( omega: number, depth: number ): number {
 
 }
 
-function normalisationFactor( s: number ): number {
-
-	// Tidewater's fit keeps cos^(2s) direction distributions comparable in energy as
-	// their width changes with frequency; spread must not double as an amplitude dial.
-	const s2 = s * s, s3 = s2 * s, s4 = s3 * s;
-	return s < 5 ? - 0.000564 * s4 + 0.00776 * s3 - 0.044 * s2 + 0.192 * s + 0.163
-		: - 4.80e-8 * s4 + 1.07e-5 * s3 - 9.53e-4 * s2 + 0.059 * s + 0.393;
-
-}
-
 /** A wave system's spectral terms (tidewater's `updateSpectrumUniforms`): the JONSWAP scale
  * (times the system's own scale) and peak frequency, the heading in radians, the spreading blend,
  * the directional concentration, the peak enhancement and the short waves' squared fade length. */
@@ -145,30 +135,6 @@ export function significantHeight( settings: WaveSpectrumSettings, depth: number
 
 	}
 	return 4 * Math.sqrt( m0 );
-
-}
-
-/** Returns the two-dimensional k-space energy density, including the omega-to-k Jacobian (the
- * GPU's is OceanFFT's `waveEnergy`, the same formulas). */
-export function createWaveSpectrum( settings: WaveSpectrumSettings, depth: number ): ( kx: number, kz: number ) => number {
-
-	if ( ! Number.isFinite( depth ) || depth <= 0 ) throw new RangeError( 'Ocean depth must be positive and finite.' );
-	const terms = waveSystemTerms( settings );
-	const { peakOmega, angle, spread, concentration } = terms;
-	return ( kx, kz ) => {
-
-		const k = Math.hypot( kx, kz );
-		if ( k < 1e-6 ) return 0;
-		const ratio = dispersion( k, depth ) / peakOmega;
-		const spreadPower = ( ratio > 1 ? 9.77 * ratio ** - 2.5 : 6.97 * ratio ** 5 )
-			+ Math.tanh( Math.min( ratio, 20 ) ) * 16 * concentration * concentration;
-		const theta = Math.atan2( kz, kx ) - angle, c = Math.cos( theta );
-		const broad = c > 0 ? c * c * 2 / Math.PI : 0;
-		const narrow = normalisationFactor( spreadPower ) * Math.abs( Math.cos( theta * 0.5 ) ) ** ( 2 * spreadPower );
-		const direction = broad + ( narrow - broad ) * spread;
-		return radialEnergy( k, depth, terms ) * direction / k;
-
-	};
 
 }
 

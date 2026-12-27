@@ -19,8 +19,7 @@
 // - The render scale: the output over a tier's upscale per axis (high renders 1440p at 4K output,
 //   960p at 2K output).
 // - The stored record: one of another version, with an unknown option or choice, or with an option
-//   missing, is refused whole; a URL override given after the stored ones wins
-//   (app/GraphicsSettings.ts `withStoredOverrides`).
+//   missing, is refused whole; a URL override given after the stored ones wins.
 // - The overrides: a layer's profile skips another layer's and refuses a wrong path under its own
 //   field, and the merged model names those no layer declares.
 // - The runtime parts' registry (packages/render/QualityParts.ts): it calls a layer's parts in
@@ -55,7 +54,9 @@ import { QUALITY_TIERS } from '../../packages/render/QualityTiers.ts';
 import { QualityParts } from '../../packages/render/QualityParts.ts';
 import { OUTPUT_PIXEL_RATIO_CAP, dynamicRange } from '../../packages/render/post/RenderScale.ts';
 import { GRAPHICS } from '../../app/Graphics.ts';
-import { withStoredOverrides } from '../../app/GraphicsSettings.ts';
+
+// as an app loads a stored choice: its overrides first, so the URL's own win
+const withStoredOverrides = ( search, record ) => [ new URLSearchParams( GRAPHICS.resolveGraphics( record ).overrides ).toString(), search.replace( /^\?/, '' ) ].join( '&' );
 
 const same = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b );
 const { table, options, runtimeSettings } = GRAPHICS;

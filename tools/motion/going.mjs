@@ -1,6 +1,6 @@
 // How a body keeps to the way it is sent on: whether it nearly stops on it, and whether it hurries though nothing is behind.
 //
-// The checks of how people move (verify-moves.mjs, tools/game/verify-bodies.mjs) read it here, so that it is one and the same
+// The checks of how people move (verify-moves.mjs) read it here, so that it is one and the same
 // in both. A module; it is no command of its own:
 //
 //   halts( ways, asked, 1 / 60, leg )[ 0 ]; // the share of its pace by which it goes slower at the most

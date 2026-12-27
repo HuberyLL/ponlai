@@ -43,7 +43,7 @@ r187, each with the check that detects it.
    the new one (its header), and note which shaders changed and why.
 6. Run the checks that need no GPU: `npm run check -- --full`.
 7. Run the GPU check that compares two paths of the same code, which must still pass byte for
-   byte: the scene jump (`tools/island/verify-scene-jump.mjs`). The app must also start without an
+   byte (`tools/render/scenes.mjs --verify`). The app must also start without an
    error from `packages/render/three/`.
 8. Compare the rendered output with captures from before the upgrade
    (`tools/kit/parity/capture-set.mjs`). An upgrade need not match byte for byte: judge it within
@@ -60,4 +60,4 @@ r187, each with the check that detects it.
     it.
 12. Update the comments that name the old version (search for `r187`, the current revision). If
     three.js ships a newer meshoptimizer simplifier, update its notice in
-    `packages/island/world/IslandSimplify.ts` and its line in `CREDITS.md`.
+    `packages/render/detail/` and its line in `CREDITS.md`.

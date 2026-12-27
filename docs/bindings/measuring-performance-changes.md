@@ -19,8 +19,8 @@ means. Read them there; never start the tool to see its options. Every wait goes
   weathers are clear and fair; the scenes of the parked weathers run only when you name them.
 - To see the profiler's scenes, run `node tools/render/profile-frame.mjs --list`. It prints them and
   renders nothing. The default set of scenes is the standard set; `--scenes` names others.
-- Count stutters (frames that miss a display refresh their pace made) with `--play`, which plays
-  each window as a player does, under vsync, and names each stutter's cause. Find what a part
+- Count stutters (frames that miss a display refresh their pace made) with `--play`, which runs
+  each window under vsync and names each stutter's cause. Find what a part
   of the scene costs by hiding it with `--toggle`.
 - Judge whether a given frame rate holds with `--accept --target <ms>` (under vsync), never from
   uncapped frame intervals. Judge it at the tier's own settings, with its dynamic render scale
@@ -71,13 +71,12 @@ node tools/kit/job.mjs start --wait -- \
 
 ## Rendered output
 
-- Check that the rendered output is unchanged. For the island's still frames, use
+- Check that the rendered output is unchanged. For still frames, use
   `tools/kit/parity/capture-set.mjs` (`--check` against the starting commit's references). For the
   render pipeline's own passes, use the test scenes with `tools/render/scenes.mjs --verify --check`
   ([verifying-rendering-changes](verifying-rendering-changes.md), Compare).
 - The test scenes are small. The `sea` scene's reflected objects stand within a few tens of
-  metres, so a change to the water's reflection range shows only in the island's views over the
-  sea (`tools/island/parity/views.mjs` names them). To capture each value of a setting, pass the
+  metres, so a change to the water's reflection range does not show in it. To capture each value of a setting, pass the
   same override: `--q "tier.<setting>=..."` for `scenes.mjs`, or `--sweep` for `capture-set.mjs`.
 - To score a sweep of a setting with a perceptual metric, capture clips of each value with
   `tools/kit/parity/capture-clip.mjs`, and score them against the default with
@@ -89,5 +88,5 @@ node tools/kit/job.mjs start --wait -- \
 - Results go in the commit body as relative numbers (`AGENTS.md`, Rules: a
   performance change is measured before and after, and contended runs are reported as such).
 - A new quality setting that governs a cost is a field of the quality table of the layer that
-  reads it (`packages/render/Quality.ts`, `packages/island/IslandQuality.ts`). Its comment gives
+  reads it (`packages/render/Quality.ts`). Its comment gives
   its value and the sweep that chose it.

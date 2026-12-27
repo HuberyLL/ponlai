@@ -23,13 +23,12 @@ Contents:
   is its header: `node <tool> --help`, `--help --full` for the whole header, and
   `uv run <tool>.py --help` for a Python tool. Never start a GPU tool to see its options.
 - `node tools/repo/code-map.mjs` lists every file with its header's first line, the tools included.
-- Views by name: `tools/island/parity/views.mjs` holds the named views and their crops; it is the
+- Views by name: `tools/render/views.mjs` holds the named views and their crops; it is the
   table `tools/kit/parity/capture-set.mjs` (`--views`) and `tools/kit/parity/capture-clip.mjs` read.
-  `tools/kit/probe.mjs` takes URL queries only: `node tools/island/parity/views.mjs query <view>`
-  prints a view's query. A view whose camera is set by an eval needs capture-set.
+  `tools/kit/probe.mjs` takes URL queries only: a view whose camera is set by an eval needs capture-set.
 - A one-off script stays in the task's folder under the git-ignored `artifacts/`; a tool goes in
   `tools/`, in its group: `kit/` (generic, no part of this project named), `render/`, `island/`,
-  `game/`, `motion/` (the library people move by), `repo/` (the repository's own
+  `npc/`, `camera/`, `terrain/`, `world/`, `motion/` (the library people move by), `repo/` (the repository's own
   checks).
 
 ## Manual
@@ -106,11 +105,9 @@ The app's interfaces. A tool reaches the app only through these three:
   and listed in `docs/reference/url-options.md`. A tool sets the app's state through them
   (`--q`). A node tool that loads the modules installs them as the app does (`installSettings(
   parseSettings( query ) )`, `tools/render/wgsl-build.mjs` `--q`).
-- The debug handles the app mounts on `window` on debug pages: `__PONLAI__` (the app's parts and its
-  controls), `__PONLAI_WORLD__` (`ready` and `ms`, set as the world starts: `app/WorldBoot.ts`),
-  `__PONLAI_LOAD__` (the loading screen, whose `timeline()` is the load's events with their times:
-  `app/LoadingScreen.ts`) and, with `?profile`, `__PONLAI_PROFILE__` (the frame profiler's
-  readings). The test-scenes page mounts the same handles (`app/scenes/ScenePage.ts`).
+- The debug handles the app mounts on `window` on debug pages: `__PONLAI__` (the page's parts and its
+  controls) and, with `?profile`, `__PONLAI_PROFILE__` (the frame profiler's
+  readings). The test scenes' page mounts them (`app/scenes/ScenePage.ts`).
 - `__THREE_GAME_DIAGNOSTICS__.settled`, true once a paused frame is final
   (`packages/render/post/Settled.ts`; `docs/reference/debug-handles-and-keys.md`).
 
@@ -136,8 +133,7 @@ internals are listed in `tools/repo/verify-three-internals.mjs` (`TOOLS_KNOWN`),
 shrinks.
 
 Some render-pipeline systems take the look's tables. A node tool that creates one passes it the set
-of tables it needs, as the app's stages do. For the values the island renders with, that is the
-island's set (`ISLAND_LOOK`, `packages/island/look/IslandLook.ts`), as in
+of tables it needs, as the app's stages do. For Ponlai's own values, that is (`ISLAND_LOOK`, `packages/island/look/IslandLook.ts`), as in
 `createExposure( ISLAND_LOOK )` or `createDayWindows( ISLAND_LOOK.day )`
 (`tools/render/verify-day-cycle.mjs`).
 

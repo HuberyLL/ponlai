@@ -1,7 +1,7 @@
-// The islanders' figures in plain node, as the page loads and poses them, and how deep a part of one is in another part, in
+// The figures in plain node, as the page loads and poses them, and how deep a part of one is in another part, in
 // what it holds or in the ground.
 //
-// It measures by the skin that is drawn, on the bones as the game poses them (packages/motion Rig.ts), and asks nothing of
+// It measures by the skin that is drawn, on the bones as a page poses them (packages/motion Rig.ts), and asks nothing of
 // the package's own idea of how thick a body is (Volume.ts), so that a fault in either shows here. The page's modules load as
 // they are, their files from public/; a figure's textures are left out, since nothing of its shape is in them. No bundler
 // is asked, so that a check which uses this is one of its files alone (tools/repo/read-passes.mjs). A module; it is no command
@@ -125,14 +125,14 @@ class Solid {
 }
 const round = ( a, b ) => ( Math.atan2( b, a ) / Math.PI / 2 + 1 ) % 1 * AROUND;
 
-/** A figure as the game loads it, whose skin can be asked where it is. */
+/** A figure as a page loads it, whose skin can be asked where it is. */
 class Figured {
 
-	/** `villager`: as loaded (packages/island/characters/Villagers.ts); `names`: which of its bones are which joints; `further`:
-	 * what it moves by with the ways no job of the game asks for. */
-	constructor( villager, names, further ) {
+	/** `figure`: as loaded (packages/figure/Figure.ts); `names`: which of its bones are which joints; `further`:
+	 * what it moves by with the ways seldom asked for. */
+	constructor( figure, names, further ) {
 
-		const { group, rig, motions } = villager, { body } = rig, meshes = [];
+		const { group, rig, motions } = figure, { body } = rig, meshes = [];
 		Object.assign( this, { group, rig, body, motions, further } );
 		// at the T pose
 		const turns = new Float64Array( COUNT * 4 ), places = new Float64Array( COUNT * 3 ), still = new Float64Array( COUNT * 4 );
@@ -372,13 +372,12 @@ export async function openFigures() {
 	installSettings( parseSettings( '' ) );
 	const { createShared, installShared } = await page( 'packages/render/shared.ts' ), { ISLAND_LOOK } = await page( 'packages/island/look/IslandLook.ts' );
 	installShared( createShared( ISLAND_LOOK ) );
-	const [ { loadVillager }, { bareLook }, { PROPORTIONS }, { KIT_RIG, loadMotions } ] = await Promise.all( [ 'Villagers', 'looks', 'Proportions', 'Motions' ].map( ( name ) => page( `packages/island/characters/${ name }.ts` ) ) );
+	const [ { loadFigure }, { figureLook }, { KIT_RIG, loadMotions } ] = await Promise.all( [ 'Figure', 'looks', 'Motions' ].map( ( name ) => page( `packages/figure/${ name }.ts` ) ) );
 	return {
 		/** One as the motion preview shows it (app/motions/MotionPage.ts). */
 		async load( sex, age ) {
 
-			const { base, parts, build } = bareLook( 0 );
-			return new Figured( await loadVillager( base, parts.filter( ( { surface } ) => ! surface ), PROPORTIONS[ build ?? 'real' ], { sex, age } ), KIT_RIG, await loadMotions( sex, true ) );
+			return new Figured( await loadFigure( figureLook( 0 ), { sex, age } ), KIT_RIG, await loadMotions( sex, true ) );
 
 		},
 		async close() {

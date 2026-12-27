@@ -138,7 +138,7 @@ assert.notDeepEqual( cur( step ), last );
 step.update( 0, 7 );
 assert.deepEqual( prev( step ), cur( step ), 'A paused frame has no motion' );
 // Motion vectors read the previous frame's wind (`previous`): every value the sway reads, as the
-// last RENDERED frame drew it. main.ts updates the wind once per tick and every tick renders, so
+// last RENDERED frame drew it. The frame updates the wind once per tick and every tick renders, so
 // before each update the current state is the frame just drawn. `response` is no uniform: the
 // look's numbers, one object both states share.
 const state = ( w ) => Object.fromEntries( Object.entries( w ).filter( ( [ k ] ) => k !== 'response' ).map( ( [ k, u ] ) => [ k, typeof u.value === 'number' ? u.value : u.value.toArray() ] ) );
@@ -204,8 +204,6 @@ for ( const [ file, text ] of sources ) {
 	assert.ok( ! /gustScroll|gustTime/.test( text ), `${ file }: a wind scroll read outside Wind.ts` );
 
 }
-// the grass's blades read them, so the scan must find some
-assert.ok( reads >= 1, `found ${ reads } wind clock reads` );
 assert.throws( () => plantWave( createWindUniforms(), 0.0951, null, null ), RangeError, 'plantWave takes whole cycles per clock period' );
 assert.throws( () => flutterWave( createWindUniforms(), 2.6001, null ), RangeError, 'flutterWave takes whole cycles per clock period' );
 assert.throws( () => wave( createWindUniforms().clock, 2.6001 ), RangeError, 'wave takes whole cycles per clock period' );

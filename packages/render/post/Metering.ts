@@ -95,7 +95,7 @@ export class Metering {
 	/** H_M then H_Y, METER_BINS counts each. */
 	readonly buffer: THREE.StorageBufferAttribute;
 	/**
-	 * The exposure's keys (look/ExposureLook.ts `keysAt`), the GUI's offset (stops), the
+	 * The exposure's keys (look/ExposureLook.ts `keysAt`), the offset (stops), the
 	 * adaptation's step (the scene clock's, seconds) and its time constants rising and falling
 	 * (seconds), and the reset (1: the state takes the target).
 	 */

@@ -41,9 +41,6 @@
 // - `windFreeze = true` holds the vegetation's wind while the scene clock runs (Wind.ts): the
 //   plants stand in one pose with no motion, for clips where only the shadows or the jitter should
 //   move.
-// - `trample = false` leaves the islanders' trail through the meadow (world/Trample.ts) out when
-//   set at load (no displacement field, no sprites, the blades read none), and empties its walkers
-//   when set at run time.
 // - Read whenever the sky tracks the clock: `skyGain = false` leaves the sun's in-scattered sky
 //   light as the atmosphere gives it (sky/Sky.ts `look.skyLight`; it shows an environment bake
 //   later, `refreshEnvironment()` while paused), `lowKey = false` the low sun's key as its
@@ -51,9 +48,6 @@
 //   without its gain against the key (sky/Sky.ts `look.clearSky`; an environment bake later).
 //   `keyLift = false` keeps the direct light and the sun's shadows on the low key's own direction
 //   (lighting/KeyLift.ts), read at each publish of the lighting.
-// - `grassSunMap = false` (at load) keeps the sun's shadow map off the blades, their own shades
-//   kept (world/Grass.ts). `grassMask = 'lean'` is `'exact'` with each leaf's lean in green and
-//   blue (tools/island/meadow-light.mjs).
 // - `ambientRelight = false` (or 0) skips the ambient light's relight (lighting/AmbientRelight.ts):
 //   the output keeps the last frame's; the first relight runs whatever the flag, so off at load
 //   keeps the first relight's.
@@ -63,8 +57,7 @@
 //   its prepass skipped unless the occlusion runs, and the receivers other than the meadow read 1.
 //   `meadowShadows` at run time overrides the tier's setting the same way (`meadowShadowsOn`).
 // - `hazeKernels = false` skips the volumetric haze's two kernels (weather/VolumetricHaze.ts): the
-//   composite then reads the volumes as they last were. `fallingLeaves = false` skips the falling
-//   leaves' pass and hides them (world/FallingLeaves.ts). `cloudHazeEnd = false` marches the low
+//   composite then reads the volumes as they last were. `cloudHazeEnd = false` marches the low
 //   deck's view through its whole shell instead of ending where the haze closes
 //   (sky/CloudKernels.ts `makeMarch`; the haze's copy of its medium, weather/VolumetricHaze.ts
 //   `prepareMedium`).
@@ -73,16 +66,6 @@ import { settings } from '../Settings.ts';
 
 export interface MotionSourceFlags { camera?: boolean; object?: boolean; skin?: boolean; wind?: boolean; sea?: boolean; foam?: boolean }
 export const debugFlags: Record<string, boolean | number | string | MotionSourceFlags | undefined> & { mv: MotionSourceFlags } = { mv: {} };
-
-/**
- * Sets a flag from code of another layer (the island's wind probe, a URL option that stands for a
- * flag).
- */
-export function setDebugFlag( name: string, value: boolean | number | string | MotionSourceFlags | undefined ): void {
-
-	debugFlags[ name ] = value;
-
-}
 
 // `flags=<name>:<value>,...` in the URL (docs/reference/url-options.md, Debug flags) sets flags as
 // this module loads, before any module reads them. Under node, as the plain verify tools run

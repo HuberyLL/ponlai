@@ -45,11 +45,6 @@ export default [
 		ignores: [ 'packages/render/post/graph/**', 'packages/render/three/**' ],
 		rules: { 'ponlai/history-on-graph': 'error' },
 	},
-	// a chunk's content is built here
-	{
-		files: [ 'packages/island/world/**/*.ts' ],
-		rules: { 'ponlai/chunk-normals': 'error' },
-	},
 	// the timestamps' owner, the profiler that takes them over while it times passes, and three's
 	// wrappers
 	{
@@ -57,12 +52,10 @@ export default [
 		ignores: [ 'packages/render/post/GpuFrameTimer.ts', 'packages/render/debug/FrameProfiler.ts', 'packages/render/three/**' ],
 		rules: { 'ponlai/timestamp-owner': 'error' },
 	},
-	// everything but the diagnostics and the profiling, which measure the wall clock on purpose:
-	// the debug folders, the page's diagnostics, the game's debug folder and the GPU timing that
-	// picks the quality tier
+	// everything but the diagnostics and the profiling, which measure the wall clock on purpose
 	{
 		files: CODE,
-		ignores: [ 'packages/render/debug/**', 'packages/island/debug/**', 'packages/game/GameDebug.ts', 'app/QualityDetect.ts' ],
+		ignores: [ 'packages/render/debug/**' ],
 		rules: { 'ponlai/scene-clock': 'error' },
 	},
 ];

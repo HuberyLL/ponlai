@@ -1,6 +1,6 @@
 // Passes of a check, each kept with every file the check read: it runs again only when one of them changed.
 //
-// Most checks of the game's rules read a few hundred sources and none of the shaders, the materials or the
+// Most checks of plain code read a few hundred sources and none of the shaders, the materials or the
 // look, so a change to the picture need not prove the rules again. What a check reads is taken from the
 // run itself (tools/kit/note-reads.mjs), never from a list written by hand: a run whose every read finds
 // what it found then does the same and passes again. That holds for a check whose verdict is its files'

@@ -30,7 +30,7 @@
 //   2. key: an entry carries only when A's manifest key equals the key B asks for (tool hash,
 //      browser build, tier, aa, size, query, clip, view, sampling, anchors); the checks use the
 //      gates' size (1920x1080@1) with no extra query only;
-//   3. motion (wind, the islanders' walk, the sea, lightning, anything under a running clock, the
+//   3. motion (wind, a figure's walk, the sea, lightning, anything under a running clock, the
 //      stepper) is invisible to a paused frame, so `motionWatch`, a watch list (the configuration's
 //      `reference.watch.motion`) on the diff, plus `spot` for the clips: the first SPOT.frames
 //      frames of SPOT.clips (the clips table's CARRY_SPOT), whole, under aa=off (one sample and no

@@ -1,13 +1,13 @@
-// Counts the render and compute pipelines a loaded page still creates in each step a player may take.
+// Counts the render and compute pipelines a loaded page still creates in each step a page may take.
 //
 // A frame that creates a pipeline stalls on it, so once the page has loaded (its warm-up and first
-// frames behind it) no step a player or the GUI may take should create one (docs/reference/three-behaviour.md,
+// frames behind it) no step should create one (docs/reference/three-behaviour.md,
 // Pipeline precompilation). Run it after a change that adds a material, a pass or a kernel, or changes
 // when one is built. The frame time itself is measured by tools/render/profile-frame.mjs.
 //
 // Usage:
 //   node tools/render/verify-first-use.mjs --url <base> [--quality ultra] [--aa taa,off]
-//       [--q "extra&query"] [--steps rest,events,wind,idle,gui,camera,scale,resize,presets,pause]
+//       [--q "extra&query"] [--steps rest,events,wind,idle,camera,scale,resize,presets,pause]
 //       [--frames 20] [--out file.json] [--compare ref.json] [--strict] [--fresh]
 //   node tools/render/verify-first-use.mjs --url http://127.0.0.1:5191/ --aa taa,off --quality ultra,high,medium,low
 //
@@ -16,7 +16,7 @@
 //   --quality t    a tier or a list of tiers (default ultra, the reference; the others by name)
 //   --aa m         an anti-aliasing mode or a list (default: the page's own mode)
 //   --q query      extra URL options for every page
-//   --steps list   the steps to run, in order (default rest,events,wind,idle,gui,camera,scale,resize,presets,pause);
+//   --steps list   the steps to run, in order (default rest,events,wind,idle,camera,scale,resize,presets,pause);
 //                  also weather, bolt, preset:<name>, weather:<name> and quality:<tier>
 //   --frames n     the frames each step's counting window waits beyond its fixed 31 (default 20, at least 4)
 //   --out file     writes the results as JSON
@@ -25,22 +25,22 @@
 //   --fresh        loads in a throwaway browser profile instead of a capture profile slot
 //
 // Steps. The load is judged first, as the step `load`: the first frame may build what nothing
-// warmed (the world's materials), but no frame of the 60 after it may create a pipeline
+// warmed (the scene's materials), but no frame of the 60 after it may create a pipeline
 // synchronously, nor may the first frame's draws into the sun's shadow map (found by their stack:
 // `SunShadow.update`; packages/render/lighting/SunShadow.ts compiles its casters asynchronously and
 // draws once they exist, and an asynchronous creation does not stall the frame). Then the steps,
 // which count every creation, asynchronous ones included: the first pause and the temporal rest it
 // settles into (`rest`), scene events (`events`: a time preset and a jump to clear, paused and
 // running), the wind's levels and headings (`wind`: each level jumped to with a turned heading,
-// then changes over seconds), idle frames, the GUI's exposure offset moved and back, the camera's
-// modes and views, a sweep of the render scale (upscaled and not), a resized window, the time
+// then changes over seconds), idle frames, the scene's
+// views, a sweep of the render scale (upscaled and not), a resized window, the time
 // presets, and a pause and the rest after it. The rest and the events come first, so the first use
 // of what they draw is counted there. `weather` (every weather jumped to and changing over seconds)
 // and `bolt` (a forced bolt in a storm) reach the parked weathers (packages/render/sky/Weather.ts
 // PARKED_WEATHER). `preset:<name>` and `weather:<name>` jump to one preset or weather, so a load
 // with `--q preset=midnight` and `--steps preset:sunrise` checks the switch from night to day.
 // `quality:<tier>` applies that tier's row of the graphics table on the running page
-// (`__PONLAI__.applyQuality`, as the settings menu's preset does), so a load with `--quality low`
+// (`__PONLAI__.applyQuality`), so a load with `--quality low`
 // and `--steps quality:ultra` counts what a switch up builds. The steps' waits are part of what is
 // measured and stay fixed: the 60 frames, every step's seconds of running, the sky's bakes and the
 // counting window.
@@ -63,14 +63,11 @@
 //
 // GPU lock and browser: takes the GPU lock shared (docs/reference/gpu-lock.md), since it measures
 // no time. It opens headless Chrome (CHROME_PATH, else Playwright's Chromium) with vsync on, in a
-// profile slot of the captures (tools/kit/capture-browser.mjs `launchCapture`), so the island loads
-// from the world cache. The cache is per slot and per origin: the first run on a new preview port
-// in a slot still generates the island. The slot's shader cache does not change the counts: they
+// profile slot of the captures (tools/kit/capture-browser.mjs `launchCapture`). The slot's shader cache does not change the counts: they
 // are the page's create*Pipeline calls, made whether the browser then compiles or finds the shader
 // in its cache.
 //
-// Cost: a page load per run (from the world cache about half the time of a generating load; the
-// island's generation takes a minute under a busy CPU), then each step's fixed seconds.
+// Cost: a page load per run, then each step's fixed seconds.
 //
 // Exit codes: 0 done; 1 a page error or console error in any run, or with `--strict` a FAIL against
 // the reference (without `--compare`, any step that created a pipeline); 2 no `--url`.
@@ -82,7 +79,7 @@ import { acquireGpuLock } from '../kit/gpu-lock.mjs';
 import { launchCapture } from '../kit/capture-browser.mjs';
 import { installScript } from './pipeline-trace.mjs';
 import { installWaitFrames } from '../kit/page-eval.mjs';
-import { reviewUrl } from '../kit/page-query.mjs';
+import { pageUrl } from '../kit/page-query.mjs';
 import { DEFAULT_QUALITY } from '../../packages/render/QualityTiers.ts';
 import { GRAPHICS } from '../../app/Graphics.ts';
 
@@ -104,7 +101,7 @@ const QUALITIES = opt( 'quality', DEFAULT_QUALITY ).split( ',' ).filter( Boolean
 const MODES = ( opt( 'aa' ) ?? '' ).split( ',' ).filter( Boolean );
 const EXTRA = opt( 'q', '' );
 const FRAMES = Math.max( 4, Number( opt( 'frames', 20 ) ) );
-const STEPS = ( opt( 'steps', 'rest,events,wind,idle,gui,camera,scale,resize,presets,pause' ) ).split( ',' ).filter( Boolean );
+const STEPS = ( opt( 'steps', 'rest,events,wind,idle,camera,scale,resize,presets,pause' ) ).split( ',' ).filter( Boolean );
 const OUT = opt( 'out' );
 const COMPARE = opt( 'compare' );
 const STRICT = args.includes( '--strict' );
@@ -115,7 +112,7 @@ const VIEWPORT = { width: 1920, height: 1080 };
 // and the app's stack are recorded once `__PONLAI__` exists.
 const COUNTER = installScript( { early: true } );
 
-function pageUrl( quality, aa ) {
+function runUrl( quality, aa ) {
 
 	const url = new URL( base );
 	url.search = [ url.search.slice( 1 ), 'debug', `quality=${ quality }`, aa ? `aa=${ aa }` : '', EXTRA ].filter( Boolean ).join( '&' );
@@ -202,7 +199,7 @@ process.exitCode = results.some( ( r ) => r.errors.length > 0 ) || ( STRICT && f
 async function runOne( quality, aa ) {
 
 	const errors = [];
-	const result = { url: pageUrl( quality, aa ), quality, aa: aa ?? 'default', frames: FRAMES, profile, load: null, steps: [] };
+	const result = { url: runUrl( quality, aa ), quality, aa: aa ?? 'default', frames: FRAMES, profile, load: null, steps: [] };
 	const t0 = performance.now();
 	const ms = ( t ) => Math.round( performance.now() - t );
 	const page = await newPage();
@@ -212,7 +209,7 @@ async function runOne( quality, aa ) {
 		page.on( 'pageerror', ( e ) => errors.push( `pageerror: ${ e.message }` ) );
 		page.on( 'console', ( m ) => { if ( m.type() === 'error' ) errors.push( `console: ${ m.text() }` ); } );
 		await page.addInitScript( COUNTER );
-		await page.goto( reviewUrl( result.url ) );
+		await page.goto( pageUrl( result.url ) );
 		await page.waitForFunction( () => window.__PONLAI__?.renderer?.info && document.getElementById( 'loading' )?.classList.contains( 'done' ), null, { timeout: 600000, polling: 'raf' } );
 		const ready = ms( t0 );
 		// the steps count from after the 60; the `load` step judges what they built
@@ -239,7 +236,6 @@ async function runOne( quality, aa ) {
 				loadPipelines: log.filter( ( p ) => ! p.async && ( p.frame > firstFrame || ( p.frame === firstFrame && ( p.stack ?? [] ).some( ( s ) => s.startsWith( 'SunShadow.update ' ) ) ) ) ),
 				render: d.render, canvas: d.canvas, upscaled: d.upscaled, quality: d.quality, aa: d.aa ?? null,
 				warm: window.__PONLAI__.pipeline?.graph?.warmStats ?? null,
-				worldCache: d.worldCache ?? null,
 			};
 
 		} );
@@ -301,6 +297,19 @@ async function run( page, seconds, n = FRAMES ) {
 
 }
 
+// holds the scene's clock or lets it go on, by a step of no frames
+async function clock( page, how ) {
+
+	await page.evaluate( async ( how ) => {
+
+		const { loop } = window.__PONLAI__;
+		await loop.step( { frames: 0, clock: how } );
+		loop.start();
+
+	}, how );
+
+}
+
 // the sky's bakes (whole and spread over frames) have landed
 async function settled( page ) {
 
@@ -359,34 +368,17 @@ async function apply( page, step, notes ) {
 		case 'idle':
 			await run( page, 0.5 );
 			break;
-		case 'gui': {
-
-			const done = await page.evaluate( async () => {
-
-				const s = window.__PONLAI__, p = s.pipeline, S = p.settings;
-				const wait = ( n ) => window.__waitFrames( n );
-				const offset = S.exposureOffset;
-				S.exposureOffset = offset + 1; await wait( 3 ); S.exposureOffset = offset;
-				return true;
-
-			} );
-			if ( ! done ) notes.push( 'gui: not applied' );
-			await run( page, 0.3 );
-			break;
-
-		}
 		case 'camera':
-			for ( const js of [ "s.setCameraMode( 'free' )", "s.setCameraMode( 'orbit' )", "s.setCameraView?.( 'horizon' )", "s.setCameraView?.( 'sky' )", "s.setCameraView?.( 'island' )" ] ) {
+			for ( const view of await page.evaluate( () => window.__PONLAI__.scenePage.views ) ) {
 
-				await page.evaluate( `( () => { const s = window.__PONLAI__; ${ js }; } )()` );
+				await page.evaluate( ( view ) => window.__PONLAI__.scenePage.setView( view ), view );
 				await run( page, 0.3 );
 
 			}
 			break;
 		case 'scale': {
 
-			// the render at the canvas's size and below it (upscaled), as the dynamic resolution and
-			// the GUI's full resolution set it, then back to the scale the page chose
+			// the render at the canvas's size and below it (upscaled), as the dynamic resolution sets it, then back to the scale the page chose
 			const restore = await page.evaluate( () => [ window.__PONLAI__.pipeline.width, window.__PONLAI__.pipeline.height ] );
 			for ( const k of [ 1, 0.75, 0.6, 0.9, 1 ] ) {
 
@@ -513,10 +505,10 @@ async function apply( page, step, notes ) {
 		case 'rest':
 			// held until the temporal rest has converged: the rest's sequence and its show pass run
 			// only then
-			await page.keyboard.press( 'Space' );
+			await clock( page, 'paused' );
 			if ( ! await converged( page ) ) notes.push( 'rest: did not converge' );
 			await run( page, 0.5, 40 );
-			await page.keyboard.press( 'Space' );
+			await clock( page, 'running' );
 			await run( page, 0.5 );
 			break;
 		case 'events': {
@@ -524,7 +516,7 @@ async function apply( page, step, notes ) {
 			// each event restarts the rest on the new scene, and the temporal modes cut their
 			// history. The jump goes into clear, the other kept weather: the page loads fair
 			const initial = await page.evaluate( () => window.__PONLAI__.weather.target );
-			await page.keyboard.press( 'Space' );
+			await clock( page, 'paused' );
 			for ( const [ fn, arg ] of [ [ 'setPreset', 'golden-hour' ], [ 'setWeather', 'clear' ] ] ) {
 
 				await page.evaluate( ( [ fn, arg ] ) => fn === 'setWeather' ? window.__PONLAI__.setWeather( arg, 0 ) : window.__PONLAI__.setPreset( arg ), [ fn, arg ] );
@@ -532,7 +524,7 @@ async function apply( page, step, notes ) {
 				if ( ! await converged( page ) ) notes.push( `${ fn } ${ arg }: the rest did not converge` );
 
 			}
-			await page.keyboard.press( 'Space' );
+			await clock( page, 'running' );
 			await run( page, 0.5 );
 			await page.evaluate( () => window.__PONLAI__.setPreset( 'noon' ) );
 			await settled( page );
@@ -544,9 +536,9 @@ async function apply( page, step, notes ) {
 
 		}
 		case 'pause':
-			await page.keyboard.press( 'Space' );
+			await clock( page, 'paused' );
 			await run( page, 1.5, 40 );
-			await page.keyboard.press( 'Space' );
+			await clock( page, 'running' );
 			await run( page, 0.5 );
 			break;
 		default:

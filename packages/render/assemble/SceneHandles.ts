@@ -156,7 +156,7 @@ export function createSceneDiagnostics( render: RenderParts, shared: Shared, hos
 			skyTransitioning: sky.transitioning,
 			quality: qualityTier,
 			weather: weather.target,
-			// the ambient grade's values (lighting/AmbientGrade.ts) and whether the GUI overrides them
+			// the ambient grade's values (lighting/AmbientGrade.ts) and whether a panel overrides them
 			ambient: { ...render.ambientGrade.current, override: render.ambientGrade.override },
 			weatherProgress: + weather.progress.toFixed( 3 ),
 			rain: + sky.weather.rain.toFixed( 3 ),
@@ -214,11 +214,9 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 		ambientVolume: ambient,
 		// their relight (lighting/AmbientRelight.ts): `readback()` and `hash()` of its output
 		ambientRelight,
-		// the look's parameters from a script (the GUI's raise their own events): the first table's grade
-		// (GradeLut.ts), the leaves' albedo (shared.leafGain)
+		// the look's parameters from a script: the first table's grade
+		// (GradeLut.ts)
 		setGrade: ( changes?: GradeChanges ) => { pipeline.setGrade( changes ); renderEvent( 'retune' ); },
-		setLeafGain: ( gain: number ) => { shared.leafGain.value = gain; renderEvent( 'retune' ); },
-		meadowCanopy: shared.meadowCanopy,
 		dayCycle, weather, wind, rain: render.rain, setWeather, setWind,
 		// the scene jump (SceneJump.ts) and the options it may change
 		establishScene: jump.establishScene, sceneJump: SCENE_JUMP_VERSION, sceneOptions: jump.sceneOptions, setTime: jump.setTime,
@@ -244,8 +242,8 @@ export function exposeSceneHandles( render: RenderParts, shared: Shared, host: S
 		// calls back for each draw handed to the GPU, from now on (tools/render/frame-draws.mjs)
 		watchDraws: ( seen: ( draw: DrawCall ) => void ) => watchDraws( renderer, seen ),
 		quality, dynamicResolution, pacer, submitBatch, jitter, motion: motionState, taaCut, motionCheck: () => motionCheck( motionPasses() ),
-		// the runtime settings of any layer over each layer's loaded profile, as the settings menu
-		// applies them (app/GraphicsControl.ts): the frame's sizing takes the render's resolution,
+		// the runtime settings of any layer over each layer's loaded profile, as a settings menu
+		// applies them: the frame's sizing takes the render's resolution,
 		// upscaling and dynamic resolution, the rest their registered parts (QualityParts.ts
 		// `applyOver`; the pacer's rate is the frame's own: `pacer`)
 		applyQuality: ( overrides: Readonly<Record<string, unknown>> ) => {

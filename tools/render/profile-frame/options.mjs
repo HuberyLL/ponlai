@@ -16,7 +16,7 @@ import { dynamicRange, OUTPUT_PIXEL_RATIO_CAP } from '../../../packages/render/p
 const argv = process.argv.slice( 2 );
 export const flags = new Set( argv.filter( ( a ) => a.startsWith( '--' ) ) );
 const VALUE_FLAGS = new Set( [ 'report', 'scenes', 'scene', 'w', 'h', 'scale', 'quality', 'warmup', 'seconds', 'orbit', 'eval', 'eval-a', 'eval-b', 'repeat', 'out', 'label', 'q', 'compare', 'idle-wait', 'idle-threshold', 'timestamps', 'hooks',
-	'mode', 'toggle', 'world-cache', 'slices', 'min-slices', 'stop-margin', 'stop-width', 'slice', 'settle', 'block', 'blocks', 'lag', 'profile-dir', 'target', 'scales', 'scale-settle', 'motion', 'preload-wait', 'hang', 'load-timeline', 'window', 'instruments' ] );
+	'mode', 'toggle', 'slices', 'min-slices', 'stop-margin', 'stop-width', 'slice', 'settle', 'block', 'blocks', 'lag', 'profile-dir', 'target', 'scales', 'scale-settle', 'motion', 'preload-wait', 'hang', 'load-timeline', 'window', 'instruments' ] );
 export const opt = ( name, fallback ) => {
 
 	const i = argv.indexOf( '--' + name );
@@ -25,37 +25,29 @@ export const opt = ( name, fallback ) => {
 };
 const positional = argv.filter( ( a, i ) => ! a.startsWith( '--' ) && ! ( i > 0 && VALUE_FLAGS.has( argv[ i - 1 ].slice( 2 ) ) ) );
 
-// Every scene runs its clock with fixed weather, the camera moving as in play: a paused, still
-// scene settles its clouds once and skips the march and the shadow steps, so it measures too
-// little. `change` scenes run last. The parked weathers' scenes (`parked: true`;
-// packages/render/sky/Weather.ts PARKED_WEATHER) and the `byName` ones are left out of the default
-// matrix and of --accept's. The clouded skies' views are the low deck's march where it costs, and
-// its horizon, where the sky fills half the frame.
+// Every scene is the test scene of plants on open ground (app/scenes/plants.ts) under a sky, or the
+// one a `scene=` in the url names, its clock running with fixed weather and the camera orbiting: a
+// paused, still scene settles its clouds once and skips the march and the shadow steps, so it
+// measures too little. `view` is one of the test scene's views (its first where it has none of that
+// name). `change` scenes run last. The parked weathers' scenes (`parked: true`;
+// packages/render/sky/Weather.ts PARKED_WEATHER) are left out of the default matrix and of --accept's.
 export const SCENES = {
-	'island-fair-noon': { q: 'weather=fair&preset=noon', view: 'island' },
-	'island-clear-golden': { q: 'weather=clear&preset=golden-hour', view: 'island', faceSun: true },
-	'horizon-fair-noon': { q: 'weather=fair&preset=noon', view: 'horizon' },
-	'sky-fair': { q: 'weather=fair&preset=noon', view: 'sky' },
-	'sky-cloudy': { parked: true, q: 'weather=cloudy&preset=noon', view: 'sky' },
-	'island-overcast': { parked: true, q: 'weather=overcast&preset=noon', view: 'island' },
-	'island-cloudy': { parked: true, q: 'weather=cloudy&preset=noon', view: 'island' },
-	'horizon-cloudy': { parked: true, q: 'weather=cloudy&preset=noon', view: 'horizon' },
-	'horizon-overcast': { parked: true, q: 'weather=overcast&preset=noon', view: 'horizon' },
-	'horizon-clear-noon': { byName: true, q: 'weather=clear&preset=noon', view: 'horizon' },
-	'island-rain': { parked: true, q: 'weather=rain&preset=noon', view: 'island' },
-	'island-storm': { parked: true, q: 'weather=storm&preset=noon', view: 'island' },
-	'horizon-storm': { parked: true, q: 'weather=storm&preset=noon', view: 'horizon' },
-	'island-fog-dawn': { parked: true, q: 'weather=fog&preset=dawn', view: 'island' },
-	'island-night-clear': { q: 'weather=clear&preset=midnight', view: 'island' },
-	// eye height over the meadow near the rim, looking out over the lip
-	'meadow-close': { q: 'weather=fair&preset=noon', view: 'meadow' },
+	'high-fair-noon': { q: 'weather=fair&preset=noon', view: 'high' },
+	'front-fair-noon': { q: 'weather=fair&preset=noon', view: 'front' },
+	'front-clear-golden': { q: 'weather=clear&preset=golden-hour', view: 'front' },
+	'front-night-clear': { q: 'weather=clear&preset=midnight', view: 'front' },
+	'front-cloudy': { parked: true, q: 'weather=cloudy&preset=noon', view: 'front' },
+	'front-overcast': { parked: true, q: 'weather=overcast&preset=noon', view: 'front' },
+	'front-rain': { parked: true, q: 'weather=rain&preset=noon', view: 'front' },
+	'front-storm': { parked: true, q: 'weather=storm&preset=noon', view: 'front' },
+	'front-fog-dawn': { parked: true, q: 'weather=fog&preset=dawn', view: 'front' },
 	// a front from fair to rain sweeps in during the measurement: pipeline compiles, bakes
-	'weather-change': { parked: true, q: 'weather=fair&preset=noon', view: 'island', change: { weather: 'rain', seconds: 6 } },
+	'weather-change': { parked: true, q: 'weather=fair&preset=noon', view: 'front', change: { weather: 'rain', seconds: 6 } },
 };
 
 if ( flags.has( '--list' ) ) {
 
-	for ( const [ name, s ] of Object.entries( SCENES ) ) console.log( name.padEnd( 22 ), s.q, s.view, s.change ? `-> ${ s.change.weather }` : '', s.parked ? '(parked: by name only)' : s.byName ? '(by name only)' : '' );
+	for ( const [ name, s ] of Object.entries( SCENES ) ) console.log( name.padEnd( 22 ), s.q, s.view, s.change ? `-> ${ s.change.weather }` : '', s.parked ? '(parked: by name only)' : '' );
 	process.exit( 0 );
 
 }
@@ -65,18 +57,17 @@ export const WINDOW = opt( 'window', '' );
 if ( WINDOW && ! ( DISPLAY && /^\d+x\d+$/.test( WINDOW ) ) ) throw new Error( '--window WxH goes with --display' );
 export const GPU_DONE = flags.has( '--gpu-done' );
 if ( GPU_DONE && ! DISPLAY ) throw new Error( '--gpu-done goes with --display' );
-export const PLAY = flags.has( '--play' );
 export const INSTRUMENTS = opt( 'instruments', '' );
 if ( INSTRUMENTS && ! [ 'metal', 'hitches' ].includes( INSTRUMENTS ) ) throw new Error( '--instruments metal | hitches' );
 export const CPU_PROFILE = flags.has( '--cpu-profile' );
-export const MOTION = opt( 'motion', DISPLAY || PLAY ? 'user' : 'orbit' );
-if ( ! [ 'user', 'orbit', 'none' ].includes( MOTION ) ) throw new Error( '--motion user | orbit | none' );
+export const MOTION = opt( 'motion', 'orbit' );
+if ( ! [ 'orbit', 'none' ].includes( MOTION ) ) throw new Error( '--motion orbit | none' );
 export const MODE = opt( 'mode', 'page' );
 if ( ! [ 'page', 'reload' ].includes( MODE ) ) throw new Error( '--mode page | reload' );
 export const TOGGLE = opt( 'toggle', '' );
 export const W = Number( opt( 'w', 1920 ) ), H = Number( opt( 'h', 1080 ) ), SCALE = Number( opt( 'scale', 2 ) );
 export const QUALITY = opt( 'quality', DEFAULT_QUALITY );
-export const WARMUP = Number( opt( 'warmup', MODE === 'reload' ? 3 : 1.5 ) ), SECONDS = Number( opt( 'seconds', PLAY ? 180 : DISPLAY ? 20 : 7 ) ), ORBIT = Number( opt( 'orbit', 3 ) );
+export const WARMUP = Number( opt( 'warmup', MODE === 'reload' ? 3 : 1.5 ) ), SECONDS = Number( opt( 'seconds', DISPLAY ? 20 : 7 ) ), ORBIT = Number( opt( 'orbit', 3 ) );
 export const SLICES = Math.max( 2, Number( opt( 'slices', 8 ) ) ), SLICE = Number( opt( 'slice', 1.5 ) ), SETTLE = Number( opt( 'settle', 1 ) );
 // the width test only with 4 slices a side: from 2 a side the interval can come out near zero by
 // chance (docs/reference/profile-frame.md, A/B comparisons, has the defaults' source)
@@ -85,16 +76,13 @@ export const STOP_MARGIN = Number( opt( 'stop-margin', DISPLAY ? 0.1 : 0.2 ) ), 
 export const BLOCK = Math.max( 4, Number( opt( 'block', 60 ) ) ), BLOCKS = Math.max( 2, Number( opt( 'blocks', 8 ) ) ), LAG = Number( opt( 'lag', 30 ) );
 // the order of slices and toggle blocks: balanced against a drift over the run (0 = A, 1 = B)
 export const ORDER = [ 0, 1, 1, 0, 1, 0, 0, 1 ];
-export const WORLD_CACHE = opt( 'world-cache', 'on' ) !== 'off';
 export const SCALE_SETTLE = Number( opt( 'scale-settle', DISPLAY && argv.includes( '--compare' ) ? 2 : 0 ) );
 export const PROFILE_DIR = opt( 'profile-dir', path.join( os.tmpdir(), 'ponlai-profile-frame-chrome' ) );
 export const PRELOAD_WAIT = Number( opt( 'preload-wait', 60 ) );
 export const REPEAT = Math.max( 1, Number( opt( 'repeat', 1 ) ) );
 export const EXTRA_Q = opt( 'q', '' );
-// else the art-review scene
-export const GAME_PAGE = new URLSearchParams( EXTRA_Q ).has( 'game' );
 export const ACCEPT = flags.has( '--accept' );
-export const VSYNC = flags.has( '--vsync' ) || ACCEPT || DISPLAY || PLAY;
+export const VSYNC = flags.has( '--vsync' ) || ACCEPT || DISPLAY;
 export const STRICT = flags.has( '--strict' );
 if ( STRICT && ! ACCEPT ) throw new Error( '--strict goes with --accept' );
 // the frame interval to hold (ms), the slack allowed on its median and p95 (vblank timestamps
@@ -121,17 +109,13 @@ export const HANG_SECONDS = Number( opt( 'hang', 180 ) );
 const compareIndex = argv.indexOf( '--compare' );
 export const COMPARE = compareIndex >= 0 ? [ argv[ compareIndex + 1 ], argv[ compareIndex + 2 ] ] : null;
 export const URL_A = COMPARE ? COMPARE[ 0 ] : positional[ 0 ] ?? 'http://127.0.0.1:5191/';
-export const sceneNames = ( opt( 'scenes', opt( 'scene', '' ) ) || Object.keys( SCENES ).filter( ( name ) => ! SCENES[ name ].parked && ! SCENES[ name ].byName ).join( ',' ) ).split( ',' ).map( ( s ) => s.trim() ).filter( Boolean );
+export const sceneNames = ( opt( 'scenes', opt( 'scene', '' ) ) || Object.keys( SCENES ).filter( ( name ) => ! SCENES[ name ].parked ).join( ',' ) ).split( ',' ).map( ( s ) => s.trim() ).filter( Boolean );
 for ( const name of sceneNames ) if ( ! SCENES[ name ] ) throw new Error( `unknown scene ${ name } (--list)` );
 const stamp = new Date().toISOString().replace( /[:.]/g, '-' ).slice( 0, 19 );
 export const LABEL = opt( 'label', COMPARE ? `compare-${ stamp }` : TOGGLE ? `toggle-${ stamp }` : `profile-${ stamp }` );
 if ( COMPARE && TOGGLE ) throw new Error( '--toggle A/Bs inside one page: give one url, not --compare' );
 if ( TOGGLE && MODE === 'reload' ) throw new Error( '--toggle needs --mode page' );
-// the camera is dragged through page mode's windows and an A/B's slices; a reload or a toggle has
-// no window to drag it through
-if ( MOTION === 'user' && ( MODE === 'reload' || TOGGLE ) ) throw new Error( '--motion user and --play drive the page mode\'s window: no --mode reload or --toggle' );
 if ( INSTRUMENTS && ( COMPARE || TOGGLE || ACCEPT || SCALES.length || MODE === 'reload' || TIMESTAMP_MODE !== 'on' ) ) throw new Error( '--instruments records one page\'s windows in page mode with timestamps on: no --compare, --toggle, --accept, --scales, --mode reload or --timestamps' );
-if ( PLAY && ( COMPARE || ACCEPT || SCALES.length ) ) throw new Error( '--play measures one page: no --compare, --accept or --scales' );
 if ( DISPLAY && ( TOGGLE || ACCEPT || SCALES.length || MODE === 'reload' ) ) throw new Error( '--display is for profile runs and --compare in page mode (no --toggle, --accept, --scales or --mode reload)' );
 // a headed window takes over the user's screen: only while they allow it (tools/kit/display-gate.mjs)
 if ( DISPLAY ) requireDisplayAllowed( 'profile-frame --display' );

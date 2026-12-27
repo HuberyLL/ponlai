@@ -469,7 +469,7 @@ export interface HazeGrid { width: number; height: number; depth: number }
 
 export const DEFAULT_HAZE_GRID: Readonly<HazeGrid> = { width: 160, height: 90, depth: 64 };
 
-/** The haze's parameters (the GUI's Haze folder, `__PONLAI__.pipeline.air.settings`). The shadow's
+/** The haze's parameters (`__PONLAI__.pipeline.air.settings`). The shadow's
  * temporal filter and the composite's filters are the talk's, the slices fitted to the island's
  * camera (see the header; the medium's shape is the hour's key's, HazeKeys.ts), the phases from how
  * the air brightens toward the sun, the shares' weight and the gain by eye on a few points of the sky

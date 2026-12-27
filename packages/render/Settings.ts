@@ -19,7 +19,7 @@ import type { WeatherName, WindLevel } from './sky/Weather.ts';
 //   merged table does not declare and each value outside its range (`settingProblems`: a console
 //   warning `?name=value: why`, the option keeping whatever its reader makes of it), chooses the
 //   quality tier and installs both (`installSettings`) before any other module loads. No other
-//   module parses the address. (This repository's entries: app/PageSettings.ts, app/ScenesBoot.ts.)
+//   module parses the address. (This repository's entries: app/*Boot.ts.)
 // - Where nobody installed them (node under the tools, Vite's server-side loads, a worker), every
 //   option reads as absent: each reader takes its own default, as on a page without the option, and
 //   nothing throws. A tool that builds what a page with options builds installs them first
@@ -72,9 +72,9 @@ export const RENDER_SETTINGS = {
 	t: { type: 'number', default: '0', range: [ 0, Infinity ], about: 'the scene time (s)' },
 	dpr: { type: 'number', default: 'the display\'s ratio, capped', range: [ 0, Infinity ], about: 'pins the canvas\'s pixel ratio' },
 	// sky and weather
-	hour: { type: 'number', default: '8 (golden-hour under `review`)', about: 'the hour of the day' },
+	hour: { type: 'number', default: '8 (12 on `scenes.html`)', about: 'the hour of the day' },
 	preset: { type: 'choice', default: 'golden-hour', values: PRESETS, about: 'the hour by its sun' },
-	dayLength: { type: 'number', default: '1440 (2880 under `review`)', range: [ 30, Infinity ], about: 'seconds per day' },
+	dayLength: { type: 'number', default: '1440 (2880 on `scenes.html`)', range: [ 30, Infinity ], about: 'seconds per day' },
 	moon: { type: 'number', default: '0.5', about: 'the moon\'s phase (0.5 full)' },
 	clock: { type: 'choice', default: 'running', values: [ 'paused' ], about: '`paused`: freezes the day clock only' },
 	weather: { type: 'choice', default: 'auto, from fair', values: WEATHERS, about: 'holds this weather (the parked ones on debug pages only)' },

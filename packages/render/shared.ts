@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { float, uniform, vec3 } from 'three/tsl';
 import { createWindUniforms, windResponse } from './weather/Wind.ts';
-import { displacementUniforms } from './vegetation/Displacement.ts';
 import { ABSORPTION, BACKSCATTER, FORWARD_ANGLE } from './ocean/SeaOptics.ts';
 import type { Look } from './look/Look.ts';
 import { onSceneDispose } from './SceneDispose.ts';
@@ -20,20 +19,13 @@ import { SwimmerShadows } from './lighting/SwimmerShadows.ts';
 //   (its stack names the reader): unlike the settings and the look, the uniforms have no defaults
 //   a reader could take instead.
 // - The look's numbers every material's shader reads take their tables here, as an argument
-//   (look/Look.ts; the entry hands over the set it installs): the ambient occlusion's floor, the
-//   meadow canopy's media and the wind's look, which the wind's states carry (weather/Wind.ts
+//   (look/Look.ts; the entry hands over the set it installs): the ambient occlusion's floor and
+//   the wind's look, which the wind's states carry (weather/Wind.ts
 //   `windResponse`). So two objects made from two sets hold their own
 //   (tools/render/verify-look-params.mjs).
 export const createShared = ( look: SharedTables ) => ( {
 	time: uniform( 0 ),
 	wind: createWindUniforms( windResponse( look.wind ) ),
-	// the displacement field the islanders part the meadow through (world/Trample.ts): the
-	// base nodes the blades sample it by (vegetation/Displacement.ts)
-	displacement: displacementUniforms,
-	// the trees' leaves' albedo against their atlas (vegetation/TreeSurfaces.ts leafMaterial:
-	// the bamboo's crowns); 1 the atlas as it is: the leaves about 1.5 times the meadow's albedo
-	// (about 0.12), so a crown parts from the sward under it under overcast and by night
-	leafGain: uniform( 1 ),
 	// the weather's share of a cloudy or overcast sky: 0 under a clear or fair one, 1 under a closed one
 	clouded: uniform( 0 ),
 	// what the sward's ambient diffuse is multiplied by (materials/SwardTint.ts); white under a clear
@@ -54,7 +46,6 @@ export const createShared = ( look: SharedTables ) => ( {
 	swimmerShadows: new SwimmerShadows(),
 	// Storm strength: whitecaps on breaking crests (0 calm).
 	storm: uniform( 0 ),
-	muSun: uniform( 1 ), // cosine of the refracted sun below the surface
 	shoreXform: uniform( new THREE.Vector4() ), // x0, z0, 1 / width, 1 / depth of the shoreline field
 	sunDir: uniform( new THREE.Vector3( 0, 1, 0 ) ),
 	// the sky's key, linear rgb (RenderStages.ts publishLighting): the sea's and the water's, which the
@@ -96,15 +87,9 @@ export const createShared = ( look: SharedTables ) => ( {
 	// the least ambient occlusion a surface keeps where its own and the screen's multiply (the
 	// look's floor: post/GTAO.ts `floorOcclusion`), a number, which the shaders take as a constant
 	aoFloor: look.occlusion.floor,
-	// the media the key crosses inside a meadow (lighting/MeadowCanopy.ts): the level canopy over
-	// every point of it and the crowns that stand over their neighbours, each its extinction per
-	// metre along the key's ray and the share of the key that passes between the blades whatever the
-	// path (the look's)
-	meadowCanopy: { density: uniform( look.meadowCanopy.canopy.density ), open: uniform( look.meadowCanopy.canopy.open ) },
-	meadowCast: { density: uniform( look.meadowCanopy.cast.density ), open: uniform( look.meadowCanopy.cast.open ) },
 } );
 
-export type SharedTables = Pick<Look, 'occlusion' | 'meadowCanopy' | 'wind'>;
+export type SharedTables = Pick<Look, 'occlusion' | 'wind'>;
 
 export type Shared = ReturnType<typeof createShared>;
 

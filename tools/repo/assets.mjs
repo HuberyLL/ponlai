@@ -344,7 +344,7 @@ export function releaseAssets( root, { notes = '', attach = [], local = false } 
 	const lines = ( title, list ) => list.length ? [ `${ title }:`, ...list.map( ( n ) => `- ${ n }` ), '' ] : [];
 	const body = [
 		...( notes ? [ notes, '' ] : [] ),
-		`The game's assets, version ${ version }: unpack into public/, or let the dev server and the build pull them (tools/repo/assets.mjs). Third-party files and their licences are listed in CREDITS.md.`,
+		`Ponlai's assets, version ${ version }: unpack into public/, or let the dev server and the build pull them (tools/repo/assets.mjs). Third-party files and their licences are listed in CREDITS.md.`,
 		'',
 		...lines( 'Added', added ), ...lines( 'Changed', changed ), ...lines( 'Removed', removed ),
 	].join( '\n' );
@@ -365,7 +365,7 @@ export function publishAssets( root, { attach = [] } = {} ) {
 	const dir = join( cacheRoot( root ), lock.release );
 	const archive = join( dir, lock.archive.name );
 	if ( ! existsSync( archive ) || statSync( archive ).size !== lock.archive.size || sha256( archive ) !== lock.archive.sha256 ) throw new Error( `${ lock.archive.name } in the cache does not match assets.lock.json: ${ lock.release } was not packed on this machine` );
-	if ( ! existsSync( join( dir, 'notes.md' ) ) ) writeFileSync( join( dir, 'notes.md' ), `The game's assets, version ${ versionOf( lock ) } (tools/repo/assets.mjs).` );
+	if ( ! existsSync( join( dir, 'notes.md' ) ) ) writeFileSync( join( dir, 'notes.md' ), `Ponlai's assets, version ${ versionOf( lock ) } (tools/repo/assets.mjs).` );
 	const held = heldBack( root, Object.keys( lock.files ) );
 	if ( held.length > 0 ) throw new Error( `${ lock.release } holds ${ held.length } file(s) that are not to be published:\n${ held.map( ( h ) => `  ${ h.name }: ${ h.why }` ).join( '\n' ) }\nmark them to ship (tools/repo/library.mjs), or \`release\` packs a set without them` );
 	upload( root, lock, attach );

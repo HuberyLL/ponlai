@@ -13,7 +13,6 @@ Contents:
 
 - [Scenes](#scenes)
 - [Builds and the render scale](#builds-and-the-render-scale)
-- [The presets' frame times](#the-presets-frame-times)
 - [Timestamps](#timestamps)
 - [Modes](#modes)
 - [A/B comparisons](#ab-comparisons)
@@ -25,35 +24,28 @@ Contents:
 
 ## Scenes
 
-Every scene runs its clock with a fixed weather, and the camera moves as in play: a slow orbit
-around the target, or in place for the sky and meadow views. A paused scene settles its clouds
-once and skips the clouds' ray march and the shadow map's stepped redraws, so it would measure
-less than the scene costs. `--list` prints the scenes with their queries and views.
+Every scene is the test scene `plants` (`scenes.html?scene=plants`) with its clock running under a
+fixed weather, seen from one of the scene's views while the camera turns slowly around its target. A
+paused scene settles its clouds once and skips the clouds' ray march and the shadow map's stepped
+redraws, so it would measure less than the scene costs. `--list` prints the scenes with their queries
+and views.
 
 | Scene | Weather and time | View | Runs |
 | --- | --- | --- | --- |
-| `island-fair-noon` | fair, noon | island | by default |
-| `island-clear-golden` | clear, golden hour | island, facing the sun | by default |
-| `horizon-fair-noon` | fair, noon | horizon | by default |
-| `sky-fair` | fair, noon | sky | by default |
-| `island-night-clear` | clear, midnight | island | by default |
-| `meadow-close` | fair, noon | eye height over the meadow near the rim | by default |
-| `horizon-clear-noon` | clear, noon | horizon without a cloud deck | by name |
-| `sky-cloudy` | cloudy, noon | sky | by name (parked) |
-| `island-overcast`, `island-cloudy` | overcast, cloudy, noon | island | by name (parked) |
-| `horizon-cloudy`, `horizon-overcast` | cloudy, overcast, noon | horizon | by name (parked) |
-| `island-rain`, `island-storm` | rain, storm, noon | island | by name (parked) |
-| `horizon-storm` | storm, noon | horizon | by name (parked) |
-| `island-fog-dawn` | fog, dawn | island | by name (parked) |
-| `weather-change` | fair, noon, a front to rain over 6 s | island | by name (parked) |
+| `high-fair-noon` | fair, noon | high | by default |
+| `front-fair-noon` | fair, noon | front | by default |
+| `front-clear-golden` | clear, golden hour | front | by default |
+| `front-night-clear` | clear, midnight | front | by default |
+| `front-cloudy`, `front-overcast` | cloudy, overcast, noon | front | by name (parked) |
+| `front-rain`, `front-storm` | rain, storm, noon | front | by name (parked) |
+| `front-fog-dawn` | fog, dawn | front | by name (parked) |
+| `weather-change` | fair, noon, a front to rain | front | by name (parked) |
 
 The scenes of the parked weathers (`packages/render/sky/Weather.ts` `PARKED_WEATHER`) are left out
-of the default set and of the set `--accept` runs. `--scenes` selects them, and `?profile` makes
-them load on a production build. The horizon views under cloud are where the low cloud deck's ray
-march costs the most, since the sky fills half the frame there; `horizon-clear-noon` is the same
-view without a deck. `meadow-close` places the camera on the camera controls' ground
-(`controls.ground`). `weather-change` measures a weather front sweeping in, with its pipeline
-compiles and bakes. Scenes with a weather change run last.
+of the default set and of the set `--accept` runs. `--scenes` selects them. `weather-change` measures
+a weather front sweeping in, with its pipeline compiles and bakes. Scenes with a weather change run
+last. The pages that draw with a frame of their own (the open world, the wood, the water, the sky)
+time themselves; this tool does not run on them.
 
 ## Builds and the render scale
 
@@ -74,30 +66,6 @@ profiles and A/Bs measure at the level every trade-off is judged at.
 `--unpinned` keeps the tier's own rule, with the dynamic render scale adjusting itself. Add
 `--scale-settle 5 --scale-log` to see where it settles. `--accept` (the frame rate a player sees),
 `--display`, `--scales`, and a `dpr` in the URL or in `--q` are never pinned.
-
-## The presets' frame times
-
-The settings menu's presets are the quality tiers (`packages/render/Quality.ts`). Measured on a
-production build at their baselines, with GPU timestamps, at 4K output, the GPU time per frame
-relative to high's on the same view:
-
-| View | Ultra | Medium | Low |
-| --- | --- | --- | --- |
-| island-fair-noon | 1.67 | 0.83 | 0.57 |
-| island-clear-golden | 1.70 | 0.84 | 0.57 |
-| horizon-fair-noon | 1.53 | 0.76 | 0.53 |
-| sky-fair | 1.63 | 0.86 | 0.60 |
-| island-night-clear | 1.68 | 0.83 | 0.56 |
-| meadow-close | 1.65 | 0.82 | 0.57 |
-
-Two thirds of high's frame at its baseline does not follow the pixel count (a sweep of each tier's
-render scale fits high at about 11 ms plus 3.1 ms times the scale squared on the island at noon;
-`app/QualityDetect.ts`), so a lower upscale ratio saves less than its pixel count suggests. Ultra
-renders 2.25 times high's pixels and raises its fixed passes: its clouds, sun shadow map and mirror
-cost 0.5 to 1.4 ms each over high's. Medium and low save in the fixed passes their rows turn down:
-the sea's mirror (low reflects the sky alone), the meadow's screen-space shadows with their prepass,
-the ambient occlusion and the plants' swaying shadows (all three off on low) and the clouds. Measure
-a preset again with `profile-frame.mjs --quality medium` (or another tier) after a change to its row.
 
 ## Timestamps
 
@@ -131,8 +99,8 @@ The default (`--mode page`) loads each variant once. Each scene is set up at run
 rain), the time preset, the clock from 0, the camera view and its motion. The loop is stopped
 meanwhile, so no frame mixes two scenes. The scene then warms up for `--warmup` seconds (1.5), and
 until no pipeline has been created for a second. A new weather compiles its pipelines on first
-use; that compile time is reported per scene, outside the measured window. Most of a page load is
-the island's generation, so switching scenes is far cheaper than loading them.
+use; that compile time is reported per scene, outside the measured window. Switching scenes
+is far cheaper than loading them.
 
 ### Reload mode
 
@@ -168,7 +136,7 @@ fall on vblanks.
 ### Stutters
 
 A stutter is a frame shown later than the frames around it. Under vsync each frame lasts a whole
-number of display refreshes. A profile run under vsync (`--vsync`, `--play`, `--accept`,
+number of display refreshes. A profile run under vsync (`--vsync`, `--accept`,
 `--display`; not an A/B) counts, per frame, the refreshes it lasted against the pace of the 2 s
 around it (the median count), so a scene that holds 30 fps throughout has a pace of 2 and no
 stutters, while one frame of three refreshes at that pace is one. Late frames at most two frames
@@ -180,7 +148,7 @@ the display, the frames the compositor presented are judged too ([Display mode](
 
 The older hitch rule, a frame over 25 ms and over 1.5 times the median, misses a refresh missed at a
 pace of 2 (a 50 ms frame among 33 ms ones, which it catches only when jitter makes it 50.1 ms)
-and every hitch under 25 ms. Uncapped, it reports pacing noise: a 60 s window of the island at
+and every hitch under 25 ms. Uncapped, it reports pacing noise: a 60 s window at
 ultra reported 769 hitches uncapped, where the same window under vsync counted 21 stutters.
 Without vsync no stutters are counted, since the intervals then measure the queue, not the display.
 
@@ -189,32 +157,13 @@ periodic bakes drawn whole in one frame, the old path (`packages/render/sky/SkyB
 they run, spread over frames:
 
 ```bash
-node tools/render/profile-frame.mjs --scenes island-fair-noon --seconds 60 --vsync --motion user \
+node tools/render/profile-frame.mjs --scenes front-fair-noon --seconds 60 --vsync \
   --eval "s.flags.skyWholeBake = true"
-node tools/render/profile-frame.mjs --scenes island-fair-noon --seconds 60 --vsync --motion user
+node tools/render/profile-frame.mjs --scenes front-fair-noon --seconds 60 --vsync
 ```
 
 At ultra, the first run counted 117 stutters in the minute, 108 of them caused by the sky bake; the
 second counted 3, none of them the sky's.
-
-### Play run
-
-`--play` measures what a player sees while playing. Each scene's window is 180 s by default, under
-vsync, with the camera dragged, turned and zoomed as a player does (`--motion user`, which also runs
-headless). At fixed shares of the window, the run turns the wind up, sends a front to the clear sky,
-places a building (on the game's page only, `--q game`), applies another tier's runtime settings and
-then the loaded tier's again (`applyQuality`, as the settings menu does), sends a front back to fair
-and calms the wind (`tools/render/profile-frame/play.mjs`). A stutter in the 1.5 s after one of
-these actions is named with it. The summary also counts the stutters of each stretch between two
-actions, named by the action that began it, so the stretch at the other tier's settings reads apart
-from the loaded tier's. The sky's periodic bakes run on wall time, so a long window covers many of
-them.
-
-Run it in three ways: with the render scale pinned (the default), with the dynamic resolution
-steering (`--unpinned`), and with a frame cap on a 120 Hz display (`--display --q frameRate=40`,
-which takes the screen). A cap that does not divide the display's refresh, such as 40 fps at 60 Hz
-headless, alternates frames of one and two refreshes, so its stutters are judged only on a display
-it divides.
 
 ### Instruments
 
@@ -231,7 +180,7 @@ stays in the run's folder for Instruments to open (shader stages, memory traffic
 
 A trace is large and slow to write: a 5 s window at native 4K, uncapped, wrote 3.4 GB and took over
 two minutes after the window. Keep the window to a few seconds under vsync, for example
-`--scenes island-fair-noon --seconds 2 --vsync --instruments metal`, which writes about 150 MB.
+`--scenes front-fair-noon --seconds 2 --vsync --instruments metal`, which writes about 150 MB.
 
 Instruments shows only the GPU's time. In Blit Command encoders, which Dawn records for copies and
 queue writes, the trace listed about 100 encoders and 1 to 2.4 ms per frame, but most last about
@@ -389,21 +338,17 @@ report.
 
 Headless at 60 Hz shows whether the GPU holds 60 fps, not how a faster display paces the frames.
 Every scene once passed headless while a 120 Hz display showed an uneven cadence and a restless
-dynamic scale under a player's camera drags. `--display` measures that on the real display, in a
+dynamic scale. `--display` measures that on the real display, in a
 headed browser. It needs the display gate (`tools/kit/display-gate.mjs`; [GPU lock](gpu-lock.md)).
 Run headed only for what a screen alone shows: frame pacing and cadence, late frames, the frame
-pacer's rate, and the dynamic scale under a player's drags. Measure GPU cost and tune settings
+pacer's rate, and the dynamic scale. Measure GPU cost and tune settings
 headless.
 
 Chrome (the system's Chrome, without the switches the headless runs use) opens full screen
 (`--kiosk`) at the display's own size, pixel ratio and refresh rate, so a 120 Hz display runs
 animation frames at 120 Hz. `--window WxH` opens a normal window of that outer size instead, as a
-player's would be, with its tab strip and toolbar and the other windows on screen. The camera is
-dragged like a player's through Chrome's input for `--seconds` (20) per scene. That is
-`--motion user`, the default here, which loads the pages with `cameraInput`: drags of 30 to 200
-deg/s with pauses, a wheel zoom and a flick. `orbit` keeps the slow orbit, and `none` holds the
-camera still. If a drag loses its pointer to an event the run did not send (the system cursor's
-events, which reach the headed page), the run presses again and logs it.
+player's would be, with its tab strip and toolbar and the other windows on screen. Each scene lasts
+`--seconds` (20). `--motion orbit` keeps the slow orbit, and `none` holds the camera still.
 
 Besides the usual figures, each scene reports, counted in display refreshes, the intervals between
 the frames the scene rendered and between the frames the compositor presented (from a trace of
@@ -435,16 +380,13 @@ a window, and a hundredth behind full screen.
 
 Bringing a page to the front gives Chrome the keyboard focus, so keys typed for another window
 reach it. Every page of a `--display` run stops key events (keydown, keyup, keypress) on the window
-in the capture phase, before the page's own listeners; the tool sends no keys. Pointer and wheel
-events stay open for the drags.
+in the capture phase, before the page's own listeners; the tool sends no keys.
 
 ### Display compare
 
 `--display --compare urlA urlB` interleaves A and B in the same slices as the headless comparison,
 so the drift between separate headed runs (a millisecond or two) cancels. The running page is
-brought to the front, since a background tab gets no animation frames. The drags run in the
-measured slices only. Each page's drags continue from where its last slice left them, so the k-th
-slices of A and B see the same motion from the same view. The screen changes to the other page's
+brought to the front, since a background tab gets no animation frames. The screen changes to the other page's
 view at every switch; this is expected.
 
 A scene switch never shows the previous scene. Each page switches with its loop stopped, out of
@@ -474,10 +416,8 @@ while the request waits.
 
 - Preload: a build this browser profile has not loaded yet (a new bundle, port or browser version)
   is first loaded once in a browser opened inside a shared slot of the lock, and closed before the
-  slot is released. The loads under the exclusive lock then find the world cache and the shader
-  cache warm. The preload is skipped when no slot frees within `--preload-wait` seconds (60). On a
-  cache miss, the app generates the island: seconds when the CPU is idle, a minute under a busy
-  CPU.
+  slot is released. The loads under the exclusive lock then find the shader
+  cache warm. The preload is skipped when no slot frees within `--preload-wait` seconds (60).
 - Under the exclusive lock: the idle check, then the browser's launch, each load, and each scene's
   switch, warm-up, scale settle and measured window. The pages' loops stop before the lock is
   released. The GPU name, the files and the browser's close come after the release.
@@ -574,9 +514,5 @@ stops with the finished scenes written (`meta.spoiled`, and a section of summary
 ## Browser and caches
 
 Chrome comes from `CHROME_PATH`, else the system Chrome, else Playwright's Chromium, with a browser
-profile of its own kept between runs (`--profile-dir`). Every page keeps the generated island's
-chunks in IndexedDB in that browser profile while the generator's sources are unchanged. Builds
-that predate the cache load it only with `?worldCache`, which is added to every URL.
-`--world-cache off` loads with `worldCache=off` instead, so the island is generated as on a first
-visit. The run does not launch on a browser profile that another Chrome holds (another run's): it
+profile of its own kept between runs (`--profile-dir`). The run does not launch on a browser profile that another Chrome holds (another run's): it
 takes a temporary one, with cold caches.

@@ -1,6 +1,6 @@
 // The motion preview's controls and readout: the panel, the time and frame shown, and the timeline.
 //
-// The panel is hidden in the test mode, so a capture holds the islander, the readout and the timeline. It
+// The panel is hidden in the test mode, so a capture holds the figure, the readout and the timeline. It
 // is a developer's tool: its words are English and not the player's interface.
 import GUI from 'lil-gui';
 import { FRAME_RATE, frameOf, type MotionPlayer } from './MotionPlayer.ts';

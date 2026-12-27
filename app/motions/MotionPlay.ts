@@ -1,19 +1,18 @@
-// What the motion preview's islander does, moment by moment: it stands, goes in the way shown, or goes to a place
+// What the motion preview's figure does, moment by moment: it stands, goes in the way shown, or goes to a place
 // and does there what is shown, and goes off and stands.
 //
-// The figure is asked as the game asks it (packages/motion Performer.ts), by a script of a few lines, and to walk as fast
-// as the game has the mean islander of its age go with what it carries. A way that goes with travelling is shown over a
+// The figure is asked as a game asks it (packages/motion Performer.ts), by a script of a few lines, and to walk as fast
+// as the mean person of its age goes with what they carry. A way that goes with travelling is shown over a
 // long way with corners to both sides, at the pace its captures have: nobody runs as slowly as they walk. One made on the
 // spot is made at a place a few steps off, so its taking up and its leaving show too. One that holds something in both
 // hands, or on a shoulder, is shown with a box or a log, taken up at the start and put down at the end. Any thing of the
-// general set (things.ts) may be chosen instead: the islander takes it up, does with it what a hand that holds something
+// general set (things.ts) may be chosen instead: the figure takes it up, does with it what a hand that holds something
 // may do on the spot, and carries it off, each held as its shape and weight say. It is stepped at a fixed step from its
 // start, so the pose at a time is the same whatever showed before it.
 //
 // The preview draws it (MotionPlayer.ts), and tools/motion/verify-moves.mjs reads the same plays for what no
 // person's body does.
-import { usualWalk } from '../../packages/game/sim/index.ts';
-import type { Sex } from '../../packages/island/land.ts';
+import { usualWalk, type Sex } from '../../packages/figure/data.ts';
 import { holdOf, singly, type MotionChoice, type Load, type Performer, type BodyPlace } from '../../packages/motion/index.ts';
 import { THINGS, type ThingName } from './things.ts';
 
@@ -21,10 +20,10 @@ import { THINGS, type ThingName } from './things.ts';
 export const STEP = 1 / 60;
 /** seconds standing first, and last; those in which a load is taken up first, and put down last */
 const LEAD = 1, TAIL = 2, TAKES = 4, LETS = 5;
-/** the game's walk (m/s) at its day of 1440 s (the game's sim/types.ts WALK_SPEED) */
-export const GAME_WALK = 1.3;
+/** an ordinary adult's walk (m/s) */
+export const WALK = 1.3;
 
-/** Corners to go round (m at the game's walk), and how long that is. */
+/** Corners to go round (m at that walk), and how long that is. */
 interface Way { by: readonly ( readonly [ number, number ] )[]; long: number }
 const wayBy = ( ...by: [ number, number ][] ): Way => ( { by, long: by.slice( 1 ).reduce( ( far, [ x, z ], i ) => far + Math.hypot( x - by[ i ][ 0 ], z - by[ i ][ 1 ] ), 0 ) } );
 /** to where it stops first, or does what is shown; from there off, and off with what goes with travelling */
@@ -41,7 +40,7 @@ export interface Showing {
 	way: string;
 	/** what it is to hold (null: what the way is shown with, if it holds anything) */
 	holds: ThingName | null;
-	/** m/s, of a grown one with its hands empty: a child, an old one and one with a load on it go slower, as in the game. In
+	/** m/s, of a grown one with its hands empty: a child, an old one and one with a load on it go slower. In
 	 * another way it goes as its captures do */
 	walkSpeed: number;
 	/** seconds it moves as asked at the place */
@@ -53,12 +52,12 @@ export interface Showing {
 	years: number;
 }
 
-export const SHOWN: Readonly<Showing> = { way: 'free', holds: null, walkSpeed: GAME_WALK, stays: 10, body: 1, sex: 'male', years: 30 };
+export const SHOWN: Readonly<Showing> = { way: 'free', holds: null, walkSpeed: WALK, stays: 10, body: 1, sex: 'male', years: 30 };
 
 /** The ways of moving a library has captures of. */
 export const waysOf = ( { library: { ways, runs } }: MotionChoice ): string[] => ways.filter( ( _, i ) => runs[ i ].length > 0 );
 
-/** The library a way is shown by: the game's own, or the further one, of what no job of the game asks for (Motions.ts). */
+/** The library a way is shown by: its sex's own, or the further one, of the ways seldom asked for (packages/figure/Motions.ts). */
 export const shownBy = ( way: string, own: MotionChoice, further: MotionChoice ): MotionChoice => waysOf( own ).includes( way ) ? own : further;
 
 /** The point `far` along a way whose corners are `wide` times as far apart. */
@@ -112,7 +111,7 @@ export class MotionPlay {
 		this.shows = ! load || library.keeps[ i ] && singly( holdOf( load, leg ) );
 		this.travels = ! load && library.travels[ i ];
 		this.pace = this.travels && way !== 'free' ? performer.paceOf( way ) : walkSpeed * usualWalk( sex, years, load?.weight ?? 0 );
-		this.wide = this.pace / GAME_WALK;
+		this.wide = this.pace / WALK;
 		this.round = load || this.travels ? AROUND : OFF;
 		this.lead = LEAD + ( load ? TAKES : 0 );
 		this.off = this.lead + THERE.long * this.wide / this.pace + ( this.travels || ! this.shows ? 1.5 : stays );

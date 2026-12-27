@@ -30,7 +30,7 @@ import path from 'node:path';
 import PROJECT from '../project.mjs';
 import { launchCapture, waitForScene, waitForSettled, waitForStable, startLoop, stopLoop, pngCapturer, STABLE } from './capture-browser.mjs';
 import { runInPage } from './page-eval.mjs';
-import { reviewUrl } from './page-query.mjs';
+import { pageUrl } from './page-query.mjs';
 import { playing } from './playing.mjs';
 
 const PAGE = PROJECT.page;
@@ -263,7 +263,7 @@ export class LookPage {
 
 			// (beside the user's game the world's generation waits for its turn too)
 			if ( playing() ) started += await this.slot();
-			await orFail( page.goto( reviewUrl( `${ this.base }?${ query }` ), { waitUntil: 'domcontentloaded' } ) );
+			await orFail( page.goto( pageUrl( `${ this.base }?${ query }` ), { waitUntil: 'domcontentloaded' } ) );
 			// a start that failed says so at once, not when the wait for its parts runs out
 			if ( PAGE.failed ) page.waitForSelector( PAGE.failed, { state: 'attached', timeout: this.timeout * 5 } )
 				.then( () => this.fail?.( new Error( `the page did not start:\n${ this.errors.join( '\n' ) }` ) ), () => {} );

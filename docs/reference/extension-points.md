@@ -3,7 +3,7 @@
 The render pipeline's extension points: where a plant kind, a kind of local light, a campfire, an
 extra pass of the frame, a scene event or a history is registered, and what each registration
 takes. The render pipeline names none of these: each is a definition registered from the layer that
-owns it (the island, or a test scene). Why it works this way:
+owns it, such as a test scene. Why it works this way:
 [Architecture rules](architecture-rules.md), rule 18. Before writing a shader or a pass:
 [three.js and WebGPU behaviour](three-behaviour.md).
 
@@ -29,7 +29,7 @@ it (`packages/render/Extensions.ts`):
 
 | Field | Value | Meaning |
 | --- | --- | --- |
-| `cost` | a field of a layer's quality table (the render pipeline's `packages/render/Quality.ts`, the island's `packages/island/IslandQuality.ts`), or `'none'` | The quality setting that governs its cost; `'none'` when no tier changes it. The kind has no version per tier: the shared code that draws its kind applies the setting. A new setting is a new field in the table of the layer that reads it; the app merges the layers' tables (`app/Graphics.ts`). |
+| `cost` | a field of a layer's quality table (the render pipeline's is `packages/render/Quality.ts`), or `'none'` | The quality setting that governs its cost; `'none'` when no tier changes it. The kind has no version per tier: the shared code that draws its kind applies the setting. A new setting is a new field in the table of the layer that reads it; the app merges the layers' tables (`app/Graphics.ts`). |
 | `testMode` | `'stateless'`, or `{ held, by, settled }` | Its test-mode behaviour. `'stateless'` when what it draws is a function of the scene alone, with no history. Otherwise: whether the test mode freezes it or turns it off (`held`), the switch or site that does so (`by`), and what the page's `settled` signal waits for (`settled`). |
 
 The declarations are statements that the registry checks for, not hooks. A history-dependent
@@ -65,20 +65,14 @@ The registry:
 - Each page makes one registry (`new Vegetation( defaultRoot )`) and adds every kind with `add`, in
   the order the scene draws them. `placeVegetation` (`packages/render/RenderStages.ts`) places the
   kinds and closes the registry; a kind added after it throws.
-- On the island the kinds are added in `createVegetation` (`packages/island/IslandStages.ts`):
-  each plant's through its thing (`packages/island/things/Drawn.ts`). On the test scenes' page, a
+- On the test scenes' page, a
   scene returns its kinds from `build()` as `plants`, and `app/scenes/ScenePage.ts` adds them.
 - A kind drawn with the default plant (`packages/render/vegetation/DefaultPlant.ts`) is a merged
-  mesh of leaf cards: it does not move in the wind, read the displacement field or thin with
-  distance. A kind with those has a `root` of its own.
+  mesh of leaf cards: it does not move in the wind or thin with
+  distance. A kind that does has a `root` of its own.
 - The plant patch scene shows a kind on its own:
   `node tools/render/scenes.mjs <baseUrl> <outDir> --scenes plants`
   ([verifying-rendering-changes](../bindings/verifying-rendering-changes.md#kinds)).
-- The plant bed shows a kind on the island, in its light, wind and camera: the island page with
-  `plantBed` plants one plant and a patch of each kind on an open stretch of the
-  land (`packages/island/world/PlantBed.ts`), and the parity views `bed-near`, `bed-mid`, `bed-far`
-  and `bed-island` frame it. A thing takes a slot there by its `bed`
-  (`packages/island/things/Placed.ts`).
 
 ## Kinds of local light
 
@@ -100,8 +94,7 @@ render.localLights.add( {
   has made the light table. The table reads the kind's sources when it is added.
 - A kind with `moves` is read again every frame the lights are on, and the table is rewritten when
   a source changed; by day nothing is read. Its sources must be a function of the scene clock, so
-  that a paused frame and a scene jump read what a fresh load reads. The moon jellies
-  (`seaLifeLights` in `packages/island/life/SeaLife.ts`) are such a kind.
+  that a paused frame and a scene jump read what a fresh load reads.
 - Every kind's light is scaled by the table's single strength, which the app sets each frame through
   the render pipeline's frame stages (`lightNight`), and by the look's art gain, unless the kind sets
   `always`: its sources then shine at their own intensity at every hour, by day too, and the pass
@@ -115,7 +108,7 @@ under the fire's middle, which returns the fire's handle (null while `MAX_FIRES`
 `remove( handle )` puts that fire out and `clear()` takes every fire away. `preload()` loads the
 asset and puts its textures on the GPU before any fire is lit, for a page that may light one at any
 moment. `setScale( s )` draws every fire at `s` times the bake's size, its
-clock at one over the square root of `s` (the game's campfires burn at 0.5). At the bake's size each
+clock at one over the square root of `s`. At the bake's size each
 fire is a box round what its flame and smoke hold, at most about 2.4 x 4.8 x 2.4 m, and its light
 reaches 12 m.
 
@@ -141,19 +134,18 @@ render.campfires.remove( fire );
 The type is `ExtraPass` in `packages/render/post/ExtraPass.ts`. Its fields are `name`, the two
 declarations and `declare( graph )`, which adds the pass to the frame graph with `addPass`,
 declaring its size class, when it runs and every texture it reads. `declare` runs when the graph is
-built, so it cannot read a frame's data; the pass reads its state when it runs. `leavesPass` in
-`packages/island/world/FallingLeaves.ts` is a compute pass written this way.
+built, so it cannot read a frame's data; the pass reads its state when it runs.
 
 - The app passes its extra passes to the render pipeline in a list, returned from its content's
   `passes` slot (`startScene`, `packages/render/assemble/StartScene.ts`), which the assembly gives
   to the stage that builds the frame's passes. The list is fixed there:
 
   ```ts
-  passes: () => ( { rainCeiling, extraPasses: [ leavesPass( () => island.fallingLeaves ) ] } ),
+  passes: () => ( { rainCeiling, extraPasses: [ leavesPass( () => leaves ) ] } ),
   ```
 
 - The passes run in the list's order, after the shadow map of what moves (the frame graph's first
-  pass), the haze's, the sky's constants and the displacement field's passes, and before the
+  pass), the haze's and the sky's constants, and before the
   shore's surface field's, the wave maps' and the swimmers' shadows' passes, ahead of the scene's
   passes.
 - A draw that shows only at times (a mesh that appears later) has its pipeline precompiled as a
@@ -183,18 +175,17 @@ The render pipeline's table of how each history is cleared is `render.history`
   temporal history is reset.
 - `onJump( name, clear )` clears it on a scene jump; `'after bake'` marks an entry that needs the
   lighting that the jump's sky bake publishes.
-- The island's jump entries are registered in `registerIslandHistories`
-  (`packages/island/IslandStages.ts`), which the scene jump calls in order with the render
-  pipeline's (`packages/render/assemble/SceneJump.ts`, through the app's `app/Scene.ts`). Each list
+- A page's own jump entries are registered by its jump content's `registerHistories`, which the scene
+  jump calls in order with the render pipeline's (`packages/render/assemble/SceneJump.ts`). Each list
   runs in the order registered.
-- `node tools/island/verify-scene-jump.mjs` checks that a page after a scene jump draws what a fresh
+- `node tools/render/scenes.mjs --verify` checks that a page after a scene jump draws what a fresh
   load draws (its header).
 
 ## What checks a registration
 
 - `npm run check` runs `tools/render/verify-extensions.mjs`. It registers definitions of its own at
   every point, checks that one without its declarations is refused, and searches the registries'
-  owners for the names of the island's definitions: a registry that names a kind fails it.
+  owners for the names of a scene's definitions: a registry that names a kind fails it.
 - The same tool reads every definition in `packages/` and `app/`: a `cost` that names no field of a
   layer's quality table fails it, and so does a bare `'none'` in a file that reads a quality setting
   (its header lists the readers it recognises).

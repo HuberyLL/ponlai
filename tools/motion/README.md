@@ -20,12 +20,12 @@ body (`packages/motion/Fit.ts`, `Touch.ts`, `Volume.ts`, `Limb.ts`) and that wei
 
 A set is one performer's, so that all of a figure's motion has one body's weight and pace: `man`, `woman`,
 and `work`, the work with tools, most of the low work and a log's lifting, which both share, by other
-performers. A figure is given its own set and `work` together (`packages/island/characters/Motions.ts`).
+performers. A figure is given its own set and `work` together (`packages/figure/Motions.ts`).
 
-`man.more` and `woman.more` hold the ways no job of the game asks for yet (running, pushing, a load shared by
+`man.more` and `woman.more` hold the ways nothing asks for yet (running, pushing, a load shared by
 two, dancing, fighting, balancing). `feats` holds what neither performer did and both share: a fighter's blows and
-wards, falls, climbing, swimming, tumbling, pushes, and the manners of walking of one actor. The motion preview shows them, and the game does not load them. A
-job that comes to need one moves its stretches to a set that the game loads.
+wards, falls, climbing, swimming, tumbling, pushes, and the manners of walking of one actor. The motion preview shows them. A
+job that comes to need one moves its stretches to a set that is loaded from the start.
 
 ## The manifest
 
@@ -150,6 +150,6 @@ that weighs this does not get into such a moment by the way.
    own. Build with `--report`: the build fails where a stretch does not show what it says, or where a
    joint of it is turned as no person's is or jerks, or a step of it is not marked (`sound.mjs`), and names
    the second.
-4. Read the way on the islanders: `node tools/motion/verify-moves.mjs --all --table` prints the worst moment of
-   every way and names its second; `node tools/island/motion-sheet.mjs <way> 0 14 --every 6` shows it. Then run
-   `node tools/game/verify-bodies.mjs` and `node tools/motion/verify-holds.mjs`.
+4. Read the way on the figures: `node tools/motion/verify-moves.mjs --all --table` prints the worst moment of
+   every way and names its second; `node tools/motion/motion-sheet.mjs <way> 0 14 --every 6` shows it. Then run
+   `node tools/motion/verify-holds.mjs`.

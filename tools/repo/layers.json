@@ -2,7 +2,7 @@
 	"entryPoints": {
 		"motion": { "main": "packages/motion/index.ts", "headless": "packages/motion/index.ts" },
 		"render": { "main": "packages/render/index.ts", "headless": "packages/render/data.ts", "setup": "packages/render/setup.ts",
-			"weather": "packages/render/weather.ts", "plants": "packages/render/plants.ts", "ground": "packages/render/ground.ts",
+			"plants": "packages/render/plants.ts", "ground": "packages/render/ground.ts",
 			"reef": "packages/render/reef.ts", "building": "packages/render/building.ts", "creatures": "packages/render/creatures.ts", "browser": "packages/render/browser.ts", "detail": "packages/render/detail/index.ts",
 			"details": "packages/render/detail/data.ts", "light": "packages/render/light/index.ts",
 			"effects": "packages/render/effects/index.ts", "sea": "packages/render/sea/index.ts",
@@ -10,19 +10,16 @@
 		"camera": { "main": "packages/camera/index.ts", "headless": "packages/camera/index.ts", "browser": "packages/camera/browser.ts" },
 		"world": { "main": "packages/world/index.ts", "headless": "packages/world/data.ts" },
 		"ui": { "main": "packages/ui/index.ts", "headless": "packages/ui/sentences.ts" },
-		"island": { "main": "packages/island/index.ts", "headless": "packages/island/land.ts" },
-		"game": { "main": "packages/game/index.ts", "headless": "packages/game/sim/index.ts", "front": "packages/game/front.ts" }
+		"figure": { "main": "packages/figure/index.ts", "headless": "packages/figure/data.ts" },
+		"island": { "main": "packages/island/data.ts", "headless": "packages/island/data.ts" }
 	},
 	"userData": {
-		"render": { "file": "packages/render/UserData.ts", "list": "USER_DATA" },
-		"island": { "file": "packages/island/world/IslandUserData.ts", "list": "ISLAND_USER_DATA" }
+		"render": { "file": "packages/render/UserData.ts", "list": "USER_DATA" }
 	},
 	"lazy": [
-		"packages/render/debug/AmbientProbe.ts",
 		"packages/render/debug/FrameProfiler.ts",
 		"packages/render/debug/PipelineCounter.ts",
 		"packages/render/debug/Radiance.ts",
-		"packages/render/post/fsr3/Alone.ts",
-		"packages/game/index.ts"
+		"packages/render/post/fsr3/Alone.ts"
 	]
 }

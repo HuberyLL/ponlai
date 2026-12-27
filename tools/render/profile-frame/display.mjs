@@ -1,9 +1,8 @@
-// tools/render/profile-frame.mjs's display mode: the trace of Chrome's frame pipeline, a player's
-// camera drags, and the cadence and late frames read from them (docs/reference/profile-frame.md,
+// tools/render/profile-frame.mjs's display mode: the trace of Chrome's frame
+// pipeline, and the cadence and late frames read from them (docs/reference/profile-frame.md,
 // Display mode).
 
 import { quantile, r2, stutterEvents } from './stats.mjs';
-import { sleep } from './machine.mjs';
 
 // ------------------------------------------------------------------ display mode
 
@@ -93,115 +92,6 @@ export async function startSamples( page, { gpuDone = false } = {} ) {
 
 }
 
-// Through Chrome's input (CDP mouse events, dispatched once per display refresh as real ones are):
-// turning drags of 30 to 200 degrees a second with pauses, a wheel zoom in and out and a flick it
-// glides on from, repeated, for `seconds` from `from` seconds into the sequence. A drag cut at the
-// end rests before its release, so it leaves no glide to turn the camera after the window. The
-// macOS cursor's own events reach a headed page too: one can cancel a drag mid-slice, and the
-// camera would stand still for the rest of it. A drag whose pointer capture is lost without its
-// release is pressed again where it was; returns how many times that happened.
-// times that happened.
-export async function driveUser( page, seconds, from = 0 ) {
-
-	// the island camera turns with the right button, by its turn per window height dragged, and
-	// zooms by its own step a wheel notch; older builds' OrbitControls with the left, a full circle
-	// per window height, 5 % a notch. The zoom takes the notches that make the same 0.95^8.
-	const view = await page.evaluate( () => {
-
-		const c = window.__PONLAI__.controls, island = c.isIslandCamera === true;
-		window.__pfInput ??= ( () => {
-
-			const state = { down: false, lost: 0 };
-			addEventListener( 'pointerdown', () => { state.down = true; }, true );
-			addEventListener( 'pointerup', () => { state.down = false; }, true );
-			addEventListener( 'lostpointercapture', () => { if ( state.down ) { state.down = false; state.lost ++; } }, true );
-			return state;
-
-		} )();
-		return { w: innerWidth, h: innerHeight, button: island ? 'right' : 'left', perHeight: island ? c.turnPerHeight * 180 / Math.PI : 360,
-			notches: island ? Math.max( 1, Math.round( - 8 * Math.log( 0.95 ) / c.wheelZoom ) ) : 8, lost: window.__pfInput.lost };
-
-	} );
-	const cx = view.w * 0.45, cy = view.h / 2;
-	const pxPerDeg = view.h / view.perHeight;
-	const end = Date.now() + seconds * 1000;
-	const left = () => end - Date.now();
-	let lost = view.lost, regained = 0;
-	// the sequence, by step: its kind, its length (s) and what it does
-	const steps = [
-		[ 'pause', 0.6 ], [ 'drag', 2, - 60, 0 ], [ 'pause', 0.6 ], [ 'drag', 1.5, 120, 0 ], [ 'pause', 0.5 ], [ 'drag', 1, 0, 30 ], [ 'drag', 1.5, - 90, - 10 ],
-		[ 'pause', 0.8 ], [ 'wheel', 1, - 1 ], [ 'pause', 0.4 ], [ 'wheel', 1, 1 ], [ 'drag', 2, 90, 0 ], [ 'pause', 0.8 ], [ 'drag', 0.4, - 200, 0 ], [ 'pause', 1.5 ],
-	];
-	const cycle = steps.reduce( ( a, s ) => a + s[ 1 ], 0 );
-	const pause = ( s ) => sleep( Math.max( Math.min( s * 1000, left() ), 0 ) );
-	const drag = async ( degX, degY, s ) => {
-
-		if ( left() <= 0 ) return;
-		const cut = s > left() / 1000;
-		s = Math.min( s, left() / 1000 );
-		const dx = degX * pxPerDeg * s, dy = degY * pxPerDeg * s;
-		// starting where the whole drag fits, clear of the GUI's corner
-		const x0 = Math.min( Math.max( cx - dx / 2, 40 ), view.w * 0.75 ), y0 = Math.min( Math.max( cy - dy / 2, 40 ), view.h - 40 );
-		await page.mouse.move( x0, y0 );
-		await page.mouse.down( { button: view.button } );
-		const started = Date.now();
-		let checked = started;
-		for ( ;; ) {
-
-			const f = Math.min( ( Date.now() - started ) / 1000 / s, 1 );
-			await page.mouse.move( x0 + dx * f, y0 + dy * f );
-			if ( f >= 1 ) break;
-			if ( Date.now() - checked >= 100 ) {
-
-				checked = Date.now();
-				const now = await page.evaluate( () => window.__pfInput.lost );
-				if ( now !== lost ) {
-
-					lost = now;
-					regained ++;
-					await page.mouse.up( { button: view.button } );
-					await page.mouse.down( { button: view.button } );
-
-				}
-
-			}
-			await sleep( 4 );
-
-		}
-		// at rest before the release (IslandCameraControls' RELEASE_STILL), so a cut drag does not glide
-		if ( cut ) await sleep( 60 );
-		await page.mouse.up( { button: view.button } );
-
-	};
-	const wheel = async ( notches, s, dir ) => {
-
-		await page.mouse.move( cx, cy );
-		for ( let i = 0; i < notches && left() > 0; i ++ ) {
-
-			await page.mouse.wheel( 0, dir * 100 );
-			await sleep( s * 1000 / notches );
-
-		}
-
-	};
-	// the step `from` falls in, and how far into it
-	let k = 0, skip = from % cycle;
-	while ( skip >= steps[ k ][ 1 ] ) skip -= steps[ k ++ ][ 1 ];
-	while ( left() > 0 ) {
-
-		const [ kind, s, a, b ] = steps[ k ];
-		const notches = kind === 'wheel' ? Math.round( view.notches * ( s - skip ) / s ) : 0;
-		if ( kind === 'pause' || ( kind === 'wheel' && notches === 0 ) ) await pause( s - skip );
-		else if ( kind === 'drag' ) await drag( a, b, s - skip );
-		else await wheel( notches, s - skip, a );
-		skip = 0;
-		k = ( k + 1 ) % steps.length;
-
-	}
-	return regained;
-
-}
-
 export const r3 = ( x ) => Number.isFinite( x ) ? Math.round( x * 1000 ) / 1000 : null;
 
 // By display refreshes (1, 2, 3, 4 or more), as shares; and the share of intervals that differ from
@@ -237,7 +127,7 @@ export function displayStats( events, { mark: name, sync, samples, pacing }, t0,
 	const rendered = samples.filter( ( k, i ) => i > 0 && k[ 1 ] !== samples[ i - 1 ][ 1 ] && k[ 0 ] >= t0 && k[ 0 ] < t1 );
 	const renderedIntervals = rendered.slice( 1 ).map( ( k, i ) => k[ 0 ] - rendered[ i ][ 0 ] );
 	// the camera's turning speed from one rendered frame to the next (frames turning at 20 deg/s or
-	// more): a steady drag should turn it by the same amount per unit of time
+	// more): a steady turn should turn it by the same amount per unit of time
 	const speeds = [];
 	for ( let i = 1; i < rendered.length; i ++ ) {
 

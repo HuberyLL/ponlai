@@ -1,27 +1,28 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 	<meta charset="utf-8" />
-	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<title>Ponlai</title>
 	<link rel="icon" href="data:," />
 	<style>
 		:root { color-scheme: dark; }
-		html, body { margin: 0; height: 100%; background: #0b1a1f; overflow: hidden; }
-		#app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-		#loading {
-			position: fixed; inset: 0; display: grid; place-items: center;
-			background: radial-gradient( ellipse at center, #17343b 0%, #0b1a1f 70% );
-			color: #cfe3e6; font: 500 14px/1.4 ui-sans-serif, system-ui, -apple-system, "PingFang SC", sans-serif;
-			letter-spacing: 0.04em; transition: opacity 0.8s ease 0.2s; z-index: 10;
-		}
-		#loading.done { opacity: 0; pointer-events: none; }
-		.lil-gui.root { --width: 280px; }
+		body { margin: 12vh auto; max-width: 34rem; padding: 0 1.5rem; background: #0b1a1f; color: #cfe3e6; font: 16px/1.7 ui-sans-serif, system-ui, sans-serif; }
+		a { color: #8fd3d8; }
+		li { margin: 0.4em 0; }
 	</style>
 </head>
 <body>
-	<div id="app"></div>
-	<div id="loading"><span></span></div>
-	<script type="module" src="/app/Boot.ts"></script>
+	<h1>Ponlai</h1>
+	<ul>
+		<li><a href="world.html">The open world</a>: some kilometres of land to walk and fly through (cooked on this machine first: tools/world/)</li>
+		<li><a href="cameras.html">Cameras</a>: a yard to walk about in, and the shots</li>
+		<li><a href="motions.html">Motion</a>: people moving in every way of the motion library</li>
+		<li>The render pipeline's test scenes:
+			<a href="scenes.html?scene=ball">ball</a>, <a href="scenes.html?scene=empty">empty</a>, <a href="scenes.html?scene=sea">sea</a>,
+			<a href="scenes.html?scene=plants">plants</a>, <a href="scenes.html?scene=instances">instances</a>, <a href="scenes.html?scene=campfire">campfire</a>,
+			<a href="scenes.html?scene=people">people</a></li>
+		<li>The new light, sky, water, detail and interface have scenes too, which take data made on this machine: docs/reference/url-options.md</li>
+	</ul>
 </body>
 </html>

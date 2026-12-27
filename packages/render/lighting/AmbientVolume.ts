@@ -44,8 +44,7 @@ import { onSceneCut, renderEvent } from '../post/SceneEvents.ts';
 //   bounce (ProbeFormat.ts LAMP_INDEX), LAMP_VEC4S vec4 each, a second read-only buffer the relight
 //   adds from. It starts as one record of zeros (none is named); a larger set takes a new buffer of
 //   the next power of two records, set as the node's value (no new pipeline).
-// - The debug view (`ambientProbes=sky|bounce|irradiance` on a debug page, the GUI's Ground
-//   folder): a small sphere at every probe of the box, at the point it was baked at, coloured at
+// - The debug view (`ambientProbes=sky|bounce|irradiance` on a debug page): a small sphere at every probe of the box, at the point it was baked at, coloured at
 //   its normal by: `sky` the sky visibility convolved with the cosine lobe, over pi (white where a
 //   side sees the whole sky); `bounce` the bounced sky visibility likewise (eight times brighter);
 //   `irradiance` the relight's output (times its storage scale), E( n ) / pi, the light a white Lambertian surface would

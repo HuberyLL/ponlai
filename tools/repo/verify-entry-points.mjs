@@ -12,7 +12,7 @@
 // Options: none.
 //
 // What it checks, each a failure when broken:
-// - Every entry point but the main ones, the game's front-end one and the render pipeline's detail, light, effects
+// - Every entry point but the main ones and the render pipeline's detail, light, effects
 //   and sea ones and the new sky's two loads in plain node, with its types stripped and nothing installed first, without throwing, and
 //   every value name it re-exports is defined once it has loaded. The main entry points do not load
 //   in node, and need not: some of their modules read `import.meta.env`, which the bundler provides,
@@ -164,8 +164,7 @@ const lines = [];
 const read = new Set();
 for ( const [ pkg, sides ] of Object.entries( entryPoints ) ) for ( const [ side, entry ] of Object.entries( sides ) ) {
 
-	// the game's front-end entry point is a browser page's, read as a main one
-	if ( ! [ 'main', 'front', 'detail', 'light', 'effects', 'sea', 'clouds', 'heavens' ].includes( side ) ) try {
+	if ( ! [ 'main', 'detail', 'light', 'effects', 'sea', 'clouds', 'heavens' ].includes( side ) ) try {
 
 		const module = await import( pathToFileURL( path.join( SRC, entry ) ).href );
 		const missing = valueNames( entry ).filter( ( name ) => module[ name ] === undefined );

@@ -1,0 +1,25 @@
+// How long an NPC's writing may be, counted as the language it writes in is counted.
+//
+// Chinese is counted in characters, a language that puts spaces between its words in words, so one
+// limit is two numbers (Most): the same thought takes about 0.6 English words for each Chinese
+// character. A Chinese character among such words is a word of its own, so writing without spaces
+// is counted too.
+
+export interface Most { characters: number; words: number }
+
+/** `language`: a tag (zh-CN). */
+export const countedBy = ( language: string ): keyof Most => language.startsWith( 'zh' ) ? 'characters' : 'words';
+
+export function lengthOf( language: string, text: string ): number {
+
+	return countedBy( language ) === 'characters' ? Array.from( text ).length : ( text.match( /\p{Script=Han}|[^\s\p{Script=Han}]+/gu ) ?? [] ).length;
+
+}
+
+/** Why a text is too long, or null where it fits. */
+export function tooLong( language: string, text: string, most: Most ): string | null {
+
+	const by = countedBy( language ), n = lengthOf( language, text );
+	return n > most[ by ] ? `holds ${ most[ by ] } ${ by }, and this has ${ n }` : null;
+
+}

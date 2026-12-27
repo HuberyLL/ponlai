@@ -5,7 +5,7 @@ import { NEUTRAL_LOOK } from './render/setup.ts';
 import { ISLAND_LOOK as PONLAI_LOOK } from './looks/ponlai/IslandLook.ts';
 
 // The look the scene starts from, one of two:
-// - PONLAI_LOOK (recommended): Ponlai's own light, air and image values, as the island is drawn.
+// - PONLAI_LOOK (recommended): Ponlai's own light, air and image values.
 // - NEUTRAL_LOOK: every gain 1, no haze, bloom or grade: a plain start for a look of your own.
 const LOOK = PONLAI_LOOK;
 

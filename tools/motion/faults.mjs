@@ -1,5 +1,5 @@
 // Bodies with a fault planted in them, by which the checks of how people move are seen to fail (verify-holds.mjs,
-// verify-moves.mjs, tools/game/verify-bodies.mjs).
+// verify-moves.mjs).
 //
 // Each is a Performer (packages/motion) of which one part of a step does something else. A module; it is no command of its
 // own.

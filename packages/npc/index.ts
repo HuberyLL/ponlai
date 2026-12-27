@@ -1,0 +1,15 @@
+export * from './Perception.ts';
+export * from './World.ts';
+export { register } from './kinds.ts';
+export type { Kinds } from './kinds.ts';
+export { registerSample } from './sample.ts';
+export type { NpcEvent } from './mind/events.ts';
+export { timeOf, tickAt } from './mind/clock.ts';
+export { Minds } from './mind/Minds.ts';
+export { TYPING_HOLD } from './mind/Speech.ts';
+export { Brain } from './brain/Brain.ts';
+export { JEV } from './brain/Jev.ts';
+export { LiveMinds } from './brain/LiveMinds.ts';
+export type { MindsDown } from './brain/LiveMinds.ts';
+export { MODELS } from './brain/Waking.ts';
+export { mindPages, wordsReading } from './page/Reading.ts';

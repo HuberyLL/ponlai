@@ -38,7 +38,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import path from 'node:path';
 import { acquireGpuLock, releaseGpuLock } from '../kit/gpu-lock.mjs';
 import { launchCapture, orLost, pngCapturer, reservePage, waitForScene } from '../kit/capture-browser.mjs';
-import { reviewUrl } from '../kit/page-query.mjs';
+import { pageUrl } from '../kit/page-query.mjs';
 import PROJECT from '../project.mjs';
 
 const args = process.argv.slice( 2 ), places = [], scenes = [];
@@ -119,7 +119,7 @@ async function open( p ) {
 
 	p.on( 'console', ( m ) => { if ( m.type() === 'error' || m.type() === 'warning' ) errors.push( `${ m.type() }: ${ m.text() }` ); } );
 	p.on( 'pageerror', ( e ) => errors.push( `pageerror: ${ e.message }` ) );
-	await p.goto( reviewUrl( url ) );
+	await p.goto( pageUrl( url ) );
 	await p.waitForFunction( ( g ) => window[ g.handle ]?.cameraPage && window[ g.diagnostics ], PROJECT.page, { timeout: 240000 } );
 	await waitForScene( p, { frames: 4, wait: 0, settle: 0, timeout: 240000 } );
 	return p;

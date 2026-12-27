@@ -12,29 +12,26 @@
 //   node tools/render/profile-frame.mjs --compare urlA urlB [--eval-a js] [--eval-b js] [options]
 //   node tools/render/profile-frame.mjs [url] --toggle "js using s and on" [options]
 //   node tools/render/profile-frame.mjs [url] --accept [--strict]
-//   node tools/render/profile-frame.mjs [url] --play --scenes island-fair-noon [--q game] [--unpinned]
-//   node tools/render/profile-frame.mjs [url] --instruments metal --scenes island-fair-noon --seconds 5
+//   node tools/render/profile-frame.mjs [url] --instruments metal --scenes high-fair-noon --seconds 5
 //   node tools/render/profile-frame.mjs --display [--window WxH] [--compare urlA urlB]
 //   node tools/render/profile-frame.mjs --report <dir> | <dir>/profile.json | <dir>/scenes.jsonl
 //   node tools/render/profile-frame.mjs --list
-//   node tools/render/profile-frame.mjs --compare http://127.0.0.1:5191/ http://127.0.0.1:5192/ --scenes sky-fair
+//   node tools/render/profile-frame.mjs --compare http://127.0.0.1:5191/ http://127.0.0.1:5192/ --scenes front-fair-noon
 //
 // Options:
 //   url                    the page (default http://127.0.0.1:5191/, `npm run preview`)
-//   --scenes a,b, --scene a  the scenes (default: all but the parked and by-name ones; --list)
+//   --scenes a,b, --scene a  the scenes (default: all but the parked ones; --list)
 //   --w, --h, --scale      viewport in CSS pixels and its pixel ratio (default 1920, 1080, 2)
 //   --quality name         the tier (default the reference tier, ultra)
 //   --unpinned             leave the tier's dynamic render scale unpinned (default: pinned at its baseline)
 //   --timestamps mode      on | off | both | auto (default on; off with --display; auto with --accept)
 //   --warmup s             warm-up per scene (default 1.5; 3 in reload mode)
-//   --seconds s            measured window per scene (default 7; 20 with --display; 180 with --play)
+//   --seconds s            measured window per scene (default 7; 20 with --display)
 //   --orbit deg/s          the camera's orbit speed (default 3)
-//   --motion kind          user | orbit | none (default user with --display or --play, else orbit)
+//   --motion kind          orbit | none (default orbit)
 //   --mode page|reload     scenes switched in one page, or a page load per scene group (default page)
 //   --fresh                in reload mode, a fresh page load per scene
-//   --vsync                keep Chrome's vsync and 60 Hz limit (implied by --accept, --display, --play)
-//   --play                 each window played: camera dragged, weather, wind and preset changed, a
-//                          building placed on the game's page (`--q game`); stutters by cause
+//   --vsync                keep Chrome's vsync and 60 Hz limit (implied by --accept, --display)
 //   --instruments t        metal | hitches: an Xcode Instruments trace of each window (Metal System
 //                          Trace or Animation Hitches), the GPU's encoders named by our passes
 //   --cpu-profile          sample the page's main thread over each window: a .cpuprofile and the
@@ -62,7 +59,6 @@
 //   --preload-wait s       the longest wait for a shared slot to preload in (default 60)
 //   --hang s               a scene with no progress for s seconds is lost (default 180)
 //   --hooks off            leave out ?profile: frame intervals only (default on)
-//   --world-cache off      generate the island as on a first visit (default on)
 //   --profile-dir dir      Chrome's profile (default <os tmpdir>/ponlai-profile-frame-chrome)
 //   --repeat n             run the whole set n times (default 1)
 //   --detail, --raw        each pass's own time, every frame
@@ -91,7 +87,7 @@
 //   which needs the display gate. `--report` and `--list` take no lock and open no browser.
 //
 // Cost:
-//   A page load, then per scene a warm-up and the measured window: a default run of six scenes takes
+//   A page load, then per scene a warm-up and the measured window: a default run of four scenes takes
 //   about a minute under the lock; a compare about twice its slices' time per scene.
 //
 // Exit codes:
@@ -110,7 +106,7 @@ import { withGpuLock } from '../kit/gpu-lock.mjs';
 import { announceHeadedRun } from '../kit/display-gate.mjs';
 import { startLoadTimeline } from '../kit/load-timeline.mjs';
 import { playing, stopForPlay } from '../kit/playing.mjs';
-import { ACCEPT, ACCEPT_MAX, BLOCK, BLOCKS, CHROME_ARGS, COMPARE, CONTENDED_OK, DISPLAY, EXIT_CONTENDED, EXTRA_Q, FRESH, H, HANG_SECONDS, HOOKS, IDLE_THRESHOLD, IDLE_WAIT, LABEL, LAG, LOAD_TIMELINE, MIN_SLICES, MODE, MOTION, ORBIT, PLAY, OUT, QUALITY, REPEAT, SCALE, SCALES, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, STRICT, TARGET, TARGET_SLACK, TIMESTAMP_MODE, TOGGLE, URL_A, VSYNC, W, WARMUP, WORLD_CACHE, executablePath, flags, opt, sceneNames } from './profile-frame/options.mjs';
+import { ACCEPT, ACCEPT_MAX, BLOCK, BLOCKS, CHROME_ARGS, COMPARE, CONTENDED_OK, DISPLAY, EXIT_CONTENDED, EXTRA_Q, FRESH, H, HANG_SECONDS, HOOKS, IDLE_THRESHOLD, IDLE_WAIT, LABEL, LAG, LOAD_TIMELINE, MIN_SLICES, MODE, MOTION, ORBIT, OUT, QUALITY, REPEAT, SCALE, SCALES, SECONDS, SETTLE, SLICE, SLICES, STOP_MARGIN, STOP_WIDTH, STRICT, TARGET, TARGET_SLACK, TIMESTAMP_MODE, TOGGLE, URL_A, VSYNC, W, WARMUP, executablePath, flags, opt, sceneNames } from './profile-frame/options.mjs';
 import { state } from './profile-frame/state.mjs';
 import { acceptance, r2 } from './profile-frame/stats.mjs';
 import { guarded, hung, newRun, progress, progressAt, spoiled } from './profile-frame/guard.mjs';
@@ -151,7 +147,7 @@ async function main() {
 
 		await close( browser );
 		await openRun();
-		console.error( `[profile] Chrome opened again, ${ browser.temporary ? 'on a temporary profile (cold world and shader caches)' : 'on its profile' }` );
+		console.error( `[profile] Chrome opened again, ${ browser.temporary ? 'on a temporary profile (cold shader cache)' : 'on its profile' }` );
 		progress();
 
 	};
@@ -217,7 +213,7 @@ async function main() {
 			const meta = {
 				label: LABEL, url: URL_A, viewport: { width: W, height: H, scale: SCALE }, quality: QUALITY, warmup: WARMUP, seconds: SECONDS, orbit: ORBIT,
 				chrome: version, args: CHROME_ARGS, gpuIdle, started: new Date().toISOString(), fresh: FRESH, eval: opt( 'eval', '' ), extraQuery: EXTRA_Q,
-				mode: TOGGLE ? 'toggle' : MODE, worldCache: WORLD_CACHE, vsync: VSYNC, timestampMode: TIMESTAMP_MODE, hooks: HOOKS, display: DISPLAY, motion: MOTION, play: PLAY, preload: preloaded,
+				mode: TOGGLE ? 'toggle' : MODE, vsync: VSYNC, timestampMode: TIMESTAMP_MODE, hooks: HOOKS, display: DISPLAY, motion: MOTION, preload: preloaded,
 			};
 			const evals = [ opt( 'eval-a', opt( 'eval', '' ) ), opt( 'eval-b', opt( 'eval', '' ) ) ];
 			const tsModes = TIMESTAMP_MODE === 'both' ? [ true, false ] : [ TIMESTAMP_MODE !== 'off' ];

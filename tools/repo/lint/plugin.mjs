@@ -20,15 +20,13 @@
 //   ending in `.renderer`, unless the file is on the rule's shrink-only list (`OFF_GRAPH_DRAWS`; a
 //   listed file without such a call is reported too). It does not see a draw on a renderer by
 //   another name (`r.render(`, `quad.render( renderer )`): only its `.setRenderTarget(` catches it.
-// - `ponlai/chunk-normals`: `computeVertexNormals`. packages/island/world/ only.
 // - `ponlai/no-dynamic-draw`: `DynamicDrawUsage`. All code.
 // - `ponlai/timestamp-owner`: `trackTimestamp` and three's timestamp pools (`timestampPools`,
 //   `takeTimestamps`, `resolveTimestamps`, `resolveTimestampsAsync`). All code but
 //   packages/render/post/GpuFrameTimer.ts, packages/render/debug/FrameProfiler.ts and
 //   packages/render/three/.
 // - `ponlai/scene-clock`: the wall clock: `performance.now()`, `Date.now()`, `new Date()`, `Date()`.
-//   All code but the debug folders (packages/render/debug/, packages/island/debug/),
-//   packages/game/GameDebug.ts and app/QualityDetect.ts.
+//   All code but packages/render/debug/.
 // - `ponlai/vegetation-tag`: reading `alphaToCoverage` (setting it is fine). All code.
 //
 // An exception is a comment on the line above the one it excepts, naming the rule and a reason a
@@ -38,7 +36,7 @@
 // A real violation that cannot be fixed yet is excepted the same way, its reason starting with
 // `known violation:`. A disable comment that no longer suppresses anything is an error, so the
 // exceptions stay true. For `ponlai/scene-clock`, a reading that only measures how long something
-// took, budgets a slice of work, times out a wait or paces the game's interface in the player's
+// took, budgets a slice of work, times out a wait or paces an interface in the player's
 // time (its animations, the wheel's repeat limit: they go on while the scene is paused) is an
 // exception; one that decides what the scene shows is a violation.
 //
@@ -252,14 +250,6 @@ const passOnGraph = {
 	},
 };
 
-// ---- chunk-normals
-
-const chunkNormals = selectorRule(
-	'no computeVertexNormals on a chunk\'s own triangles',
-	[ 'CallExpression > MemberExpression.callee[computed=false][property.name="computeVertexNormals"]' ],
-	'computeVertexNormals on a chunk\'s geometry averages only that chunk\'s triangles, so the normals on a chunk\'s border differ from its neighbour\'s and the seam shows. Data on a chunk border must be bit-identical in both chunks: take normals and curvature from a world-anchored lattice or field (central differences of the function, as SeabedTile.ts does) or from the apron round the chunk. Read the header of packages/island/world/Chunks.ts.',
-);
-
 // ---- no-dynamic-draw
 
 const noDynamicDraw = selectorRule(
@@ -329,7 +319,6 @@ export default {
 		'tsl-only': tslOnly,
 		'history-on-graph': historyOnGraph,
 		'pass-on-graph': passOnGraph,
-		'chunk-normals': chunkNormals,
 		'no-dynamic-draw': noDynamicDraw,
 		'timestamp-owner': timestampOwner,
 		'scene-clock': sceneClock,

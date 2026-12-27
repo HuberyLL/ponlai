@@ -31,7 +31,7 @@ the 8-bit sRGB-encoded values (0-255 levels): differences in levels are what the
 see.
 
 Frames: metrics against the GT use the frames present on both sides (the GT may be sampled: every
-4th frame of a long clip plus dense runs, tools/island/parity/clips.mjs gtSampling). The test's own
+4th frame of a long clip plus dense runs, the clips table's gtSampling). The test's own
 metrics use every frame it captured. The temporal metrics against the GT pair consecutive frames
 only, so they read the GT's dense runs.
 
@@ -487,7 +487,7 @@ def edge_width( lum, ref, rng=4.0, step=0.25, max_edges=1500 ):
 
 def is_edge_crop( crop ):
 
-	return any( k in crop for k in ( 'cliff-edge', 'horizon', 'islander', 'moon' ) )
+	return any( k in crop for k in ( 'cliff-edge', 'horizon', 'moon' ) )
 
 
 def safe_ratio( a, b ):
@@ -762,7 +762,7 @@ def redraws_of( clip ):
 #           GT's.
 #   peak    the largest rise of the crop's mean L over its median across the GT frames / the GT's
 #           (a lightning flash's brightness); only where the GT's rise exceeds 2 levels.
-#   edgeW   edge width (crops named cliff-edge, horizon, islander or moon): the median 10-90 % rise
+#   edgeW   edge width (crops named cliff-edge, horizon or moon): the median 10-90 % rise
 #           distance in GT pixels of the clip's L across the GT's strongest edges, sampled along the
 #           GT's gradient normals (non-maximum suppressed, Sobel above 24, rises of at least 12
 #           levels), mean over frames. edgeWgt: edgeW minus the GT's own width across the same
