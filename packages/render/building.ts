@@ -71,10 +71,16 @@ export { type Pile, type SteppedPlan, type StoreyLayer, type StoreyPiece, facing
 export { drum, ironLadder, mainOn, ringWalk } from './building/plan/Vessels.ts';
 export { type Dressing, DRESSINGS, dressed } from './building/plan/Windows.ts';
 export { type Winding, winding, windingTo } from './building/plan/Winding.ts';
+export { bow, cornered, hoop, mirroredSurface, outlines, overBall, ribbon, ring as oval, turnedBody } from './building/plan/Curves.ts';
+export { type Lattice, ballOfCells, beyond, bracedNet, clippedNet, latticeOn, meeting } from './building/plan/Nets.ts';
+export { type Curved, type Parting, type Rim, type Share, type Surface, along as profileAlong, curveThrough, parts, ribsOf, shellOf, surfaceOf, trackOn } from './building/plan/Surfaces.ts';
+export { type CellPane, growBentPane, growCellPane, growFoil } from './building/Cell.ts';
+export { growSwept } from './building/Swept.ts';
 export { type FaceStone, type Vault, stonesOn, vaultOf } from './building/plan/Vaults.ts';
 export { bentAt, drawnIn, growPipe, limp, wayOf } from './building/Pipe.ts';
 export { type LaidRope, layRope } from './building/Rope.ts';
 export { type Laid, type Sheet as ThinSheet, growSheet } from './building/Sheet.ts';
+export { growTrimmed } from './building/Trimmed.ts';
 export { type Thatch, thatch } from './building/Thatch.ts';
 export { type Solid, groundOf, layLine } from './building/Tie.ts';
 export { type Timber, growTimber } from './building/Timber.ts';
