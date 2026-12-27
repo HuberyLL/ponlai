@@ -32,6 +32,8 @@ struct Shore {
 	calms: f32,			// how fast waves too short for one layer die, as a share of the depth squared, 1/s
 	steepest: f32,		// a surface that drops more than so much for each metre drives the water no harder: over a sill it falls, it is not pushed ( what climbs is held back by all of it )
 	squeezed: f32,		// 0 … 1: how much a flow that is squeezed keeps its energy instead of its momentum
+	keeps: f32,			// 1: no cell gives away more water than it has, and the pressure is let go where the bed is too jagged for it. Without that a cliff makes water out of nothing, without end
+	slack: f32,
 	open: vec2f,		// where the still water is deeper than the first of these the outer sea is let in too, all of it from the second on; the same twice: nowhere
 };
 
@@ -119,7 +121,10 @@ fn depth_across( q: vec2i, d: vec2i, u: f32 ) -> f32 {
 
 	}
 
-	return max( s - sill, 0.0 );
+	let deep = max( s - sill, 0.0 );
+	// ( through none of its four sides more than a quarter of what a cell holds: on a cliff the surface's slope makes of a film a depth of metres )
+	if ( P.keeps > 0.0 && u != 0.0 ) { return min( deep, last[ select( j, i, u > 0.0 ) ].x * 0.25 * P.cell / ( P.dt * abs( u ) ) ); }
+	return deep;
 
 }
 
@@ -324,6 +329,17 @@ fn weigh( @builtin( global_invocation_id ) id: vec3u ) {
 		let t = 0.5 * lean( i, j );		// towards the neighbour, whichever side it lies on
 		whole += ( half - t ) / P.cell;
 		w[ k ] = ( half + t ) / P.cell;
+
+	}
+
+	// Under a ledge or on a jagged cliff the neighbours weigh more than the cell itself: the sweeps would then drive the pressure up without end. Water that falls there has none.
+	if ( P.keeps > 0.0 && w.x + w.y + w.z + w.w > whole ) {
+
+		weights[ i ] = vec4f( 0.0 );
+		source[ i ] = 0.0;
+		press[ i ] = 0.0;
+		next[ i ].w = lifted( is - 0.5 * h * spread, h );
+		return;
 
 	}
 
