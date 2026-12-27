@@ -1,25 +1,25 @@
-// Runs the checks a change waits for, in seconds, and the slow ones apart, which nothing waits for.
+// Runs the checks a change waits for, in seconds.
 //
 // Usage:
 //   npm run check                 before a commit: types, lint, the layers' borders, the rules' tests
 //   npm run check -- --full       before a merge: the same, the docs' lint and both builds
-//   npm run check -- --slow       after a push, on GitHub: what takes longer
 //
 // Options:
 //   --full        adds `npm run build`, `npm run build:template` (templates/blank/, the render
 //                 pipeline in a project of its own) and the docs' lint
-//   --slow        the slow list alone
 //   --force       runs what a record says passed before
 //
-// What a mistake costs decides which list holds its check. One that a revert takes back is worth
-// seconds of waiting, never minutes; a failure of the slow list on GitHub
-// (.github/workflows/check.yml) is fixed first thing next. A new check joins the first list when it
-// needs no GPU and takes a few seconds, else the slow one. A check's planted faults are in no list:
+// A mistake that a revert takes back is worth seconds of waiting, never minutes: a new check joins the
+// list when it needs no GPU and takes a few seconds. A check's planted faults are in no list:
 // whoever writes or changes the check runs them (tools/npc/planted-faults.mjs).
 //
 // A tree that passed a list skips it: when the working tree holds exactly what is staged, the key
 // is that tree's hash with the node version (tools/repo/pass-record.mjs). And a check whose verdict is the
 // files it reads runs only when one it read at its last pass has changed (tools/repo/read-passes.mjs).
+//
+// GitHub runs the full list after each push to main (.github/workflows/check.yml), from what is
+// published alone. While the release assets.lock.json names is not, that machine (`CI`) builds without the
+// assets and leaves out the checks that read them, and says so; everywhere else their lack is a failure.
 //
 // One check runs at a time on the machine; the others wait their turn, first come, first served. Its
 // processes keep the ordinary priority (docs/reference/gpu-lock.md, Process priority).
@@ -49,11 +49,11 @@ let list = 'commit', force = false;
 for ( let i = 2; i < process.argv.length; i ++ ) {
 
 	const a = process.argv[ i ];
-	if ( a === '--full' || a === '--slow' ) list = a.slice( 2 );
+	if ( a === '--full' ) list = 'full';
 	else if ( a === '--force' ) force = true;
 	else {
 
-		console.error( `check: bad option '${ a }' (--full, --slow, --force)` );
+		console.error( `check: bad option '${ a }' (--full, --force)` );
 		process.exit( 1 );
 
 	}
@@ -107,12 +107,12 @@ const checks = ( folder, ...names ) => names.map( ( name ) => [ `verify-${ name 
 const byFiles = ( folder, ...names ) => checks( folder, ...names ).map( ( [ name, command ] ) => [ name, command, readPasses( storeDir(), command[ 1 ] ) ] );
 
 // the longest first
-const quick = [
+const all = [
 	...byFiles( 'npc', 'npc' ),
 	// (the build type-checks first; into a folder of its own, since a server may be serving dist/)
-	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build && npm run --silent build:template' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
+	list === 'full' ? [ 'builds', [ 'sh', [ '-c', 'npm run --silent build -- --outDir artifacts/check-build && rm -rf artifacts/check-build && if [ -z "$PONLAI_WITHOUT_ASSETS" ]; then npm run --silent build:template; else npx tsc -p templates/blank && node -e "$TEMPLATE"; fi' ] ] ] : [ 'typecheck', npm( 'typecheck' ) ],
 	[ 'lint', npm( 'lint' ) ],
-	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations', 'library' ),
+	...checks( 'repo', 'layers', 'entry-points', 'settings', 'three-internals', 'licences', 'translations', 'library', 'lint' ),
 	[ 'verify-no-binaries', node( 'verify-no-binaries.mjs' ) ],
 	...byFiles( 'motion', 'moves', 'holds' ),
 	...checks( 'render', 'graphics-options' ),
@@ -120,8 +120,9 @@ const quick = [
 	...byFiles( 'camera', 'camera' ),
 	...( list === 'full' || markdownStaged() ? [ [ 'lint:docs', npm( 'lint:docs' ) ] ] : [] ),
 ];
-const slow = checks( 'repo', 'lint' );
-const chosen = list === 'slow' ? slow : quick;
+
+// the checks that read public/
+const READ_ASSETS = new Set( [ 'verify-moves', 'verify-holds' ] );
 
 // with the applications' priority they would hold back whatever has the ordinary one (kit/qos.mjs)
 const env = { ...process.env, [ `${ PROJECT.machine.envPrefix }QOS` ]: 'off' };
@@ -156,7 +157,16 @@ const main = ( () => {
 await takeTurn( path.join( outputDir( main, 'jobs' ), 'check-turns' ), { onWait: ( ahead ) => console.log( `[check] another check runs on this machine: waiting, ${ ahead } before this one` ) } );
 
 // a check and the build read the assets: those that public/ lacks are pulled once, before either
-if ( list !== 'slow' ) await ensureAssets( ROOT, console );
+const without = await ensureAssets( ROOT, console ) > 0 && Boolean( process.env.CI );
+const leftOut = without ? all.filter( ( [ name ] ) => READ_ASSETS.has( name ) ) : [], chosen = all.filter( ( c ) => ! leftOut.includes( c ) );
+if ( without ) {
+
+	env.PONLAI_WITHOUT_ASSETS = '1';
+	// the template's public/ is links to the assets: with none to follow, it is not copied
+	env.TEMPLATE = "import( 'vite' ).then( ( vite ) => vite.build( { root: 'templates/blank', build: { copyPublicDir: false } } ) )";
+
+}
+
 
 const show = ( r ) => r.out && process.stdout.write( `\n[check] ${ r.name }\n${ r.out }` );
 const start = performance.now();
@@ -183,7 +193,8 @@ await Promise.all( Array.from( { length: Math.min( slots, chosen.length ) }, asy
 const results = done, failed = results.filter( ( r ) => ! r.ok );
 console.log( `\n[check] ${ list } checks: ${ results.length - failed.length } passed, ${ failed.length } failed, ${ ( ( performance.now() - start ) / 1000 ).toFixed( 1 ) } s` );
 for ( const r of results ) console.log( `  ${ r.ok ? 'pass' : 'FAIL' }  ${ r.name.padEnd( 24 ) } ${ r.seconds.toFixed( 1 ).padStart( 6 ) } s${ r.why ? `  (${ r.why })` : '' }` );
-if ( tree && ! failed.length && tree === checkedTree() ) {
+for ( const [ name ] of leftOut ) console.log( `  left out  ${ name }: the assets it reads are not published` );
+if ( tree && ! failed.length && ! without && tree === checkedTree() ) {
 
 	record( list ).write( { check: list, list, tree, node: process.version, time: new Date().toISOString().replace( /\.\d+Z$/, 'Z' ) } );
 	console.log( `  pass recorded for this tree (${ tree.slice( 0, 12 ) })` );

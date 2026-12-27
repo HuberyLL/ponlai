@@ -13,7 +13,7 @@ show the parts.
    checks, compares the views with `main`, and leaves one sheet and one page. A visual change shows
    what was meant and no other visible difference.
 3. **Merge** from that page. What takes minutes goes on by itself and nothing waits for it: the checks
-   that render and the frame's time in the same run, `npm run check -- --slow` on GitHub after the
+   that render and the frame's time in the same run, `npm run check -- --full` on GitHub after the
    push. A failure there is fixed first thing next.
 
 A mistake that a revert takes back is worth seconds of checking. Only what cannot be undone is worth

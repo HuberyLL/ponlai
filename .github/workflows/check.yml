@@ -1,5 +1,5 @@
 # `check`: what a merge passes (tools/check.mjs --full), from a clean machine.
-# `slow`: what takes longer (tools/check.mjs --slow). Nothing waits for it; a failure is fixed first thing next.
+# Nothing waits for it; a failure is fixed first thing next.
 # The checks that render run on a machine with WebGPU (AGENTS.md, Checks that render).
 name: check
 
@@ -33,23 +33,7 @@ jobs:
         with:
           tool: lychee
       - run: npm ci
-      # it pulls the assets from the release assets.lock.json names, through gh
+      # it pulls the assets from the release assets.lock.json names, through gh, where that is published
       - run: npm run check -- --full
         env:
           GH_TOKEN: ${{ github.token }}
-
-  slow:
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    concurrency:
-      group: slow-${{ github.ref }}
-      cancel-in-progress: true
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npm run check -- --slow
