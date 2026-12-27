@@ -10,13 +10,15 @@ import went from './went.wgsl?raw';
 
 /** An upscaler that makes its passes itself ( render/post/fsr3/Alone.ts ): `inputs` are written before it runs, `output` holds what comes of them. */
 export interface Upscales {
+	/** ( both are others after `resize` ) */
 	readonly inputs: { colour: object; depth: object; moved: object };
 	readonly output: object;
 	/** Hands back how far to shift the next picture, in its own pixels, right and up. */
 	begin( view: { eye: readonly number[]; target: readonly number[]; fov: number; near: number }, time: number, step: number ): [ x: number, y: number ];
 	reset(): void;
 	run(): void;
-	destroy(): void;
+	/** Takes other sizes, and forgets the pictures before. */
+	resize( drawn: Size, shown: Size ): void;
 }
 interface Size { width: number; height: number }
 interface Seen { eye: Vec; toward: Vec; angle: number; near: number }
@@ -32,7 +34,7 @@ export interface Gathers {
 }
 const same = ( a: Size, b: Size ): boolean => a.width === b.width && a.height === b.height;
 
-/** The upscaler for the size that is drawn just now: another size is another upscaler, whose shaders are made anew. */
+/** The upscaler, at the size that is drawn just now. */
 export class Upscaled implements Gathers {
 
 	private one: { by: Upscales; drawn: Size; shown: Size } | null = null;
@@ -43,8 +45,9 @@ export class Upscaled implements Gathers {
 
 		if ( ! this.one || ! same( this.one.drawn, drawn ) || ! same( this.one.shown, shown ) ) {
 
-			this.one?.by.destroy();
-			this.one = { by: this.make( drawn, shown ), drawn, shown };
+			const by = this.one?.by;
+			by?.resize( drawn, shown );
+			this.one = { by: by ?? this.make( drawn, shown ), drawn, shown };
 
 		}
 		const [ x, y ] = this.one.by.begin( { eye, target: eye.map( ( v, k ) => v + toward[ k ] ), fov: angle, near }, time, step );
