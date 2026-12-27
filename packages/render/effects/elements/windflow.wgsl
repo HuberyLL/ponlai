@@ -22,11 +22,13 @@ struct Blowing {
 	climbs: f32,
 	leaves: f32,      // how many leaves it carries, and how long the largest is, metres
 	leaf: f32,
-	dust: f32,        // and how many grains of dust
+	dust: f32,        // and how many grains of dust, and how large the largest is, metres
+	grit: f32,
 	rolled: f32,      // what part of the films go along outside and roll up
 	trails: f32,      // how far the tail of a film has come off the shape, over how long the film is
 	glows: f32,       // how brightly it shines by itself
 	streams: f32,     // how many main streams most films keep to; 0: they are all over it
+	mains: f32,       // how many go all along the shape, one in the middle of each stream, broader in line and brighter than the others
 	airs: f32,        // what part of the films are the body of air between the others: broad, even and faint
 	lies: f32,        // more than 0: what goes round a ball goes round upright, as wide as that is, and so far below its middle, metres
 	tips: f32,        // 1: what rolls up does so at the ends of an open shape
@@ -73,6 +75,7 @@ struct Film {
 	rough: f32,       // how far it is from flat before anything turns it, over how wide the whirls are
 	frays: f32,       // how much broader it is where an open shape begins: there it goes apart
 	glows: f32,       // how brightly it shines by itself
+	stout: f32,       // how broad its lines are, over how broad they are in the others
 }
 
 /** Lines of a film from edge to edge, places along each, and places where it is asked how much light falls on it. */
@@ -192,13 +195,16 @@ fn roundAt( aside: f32, f: Form ) -> f32 { return sqrt( aside * aside + 0.36 * f
 /** What such films go round: the way the event goes; in most balls aslant, so that one sees into them. */
 fn axisOf( e: Power, lies: f32 ) -> vec3f { return normalize( e.toward + select( 1.4, 0.0, lies > 0 ) * ( chances( vec3u( 83, 1, e.seed ), 0 ) - 0.5 ) ); }
 
+/** How long something went along with a shape that moves, of so many seconds that it is there: after that it is left where it is. */
+fn clung( age: f32, clings: f32 ) -> f32 { return select( clings * ( 1 - exp( - age / clings ) ), age, clings > 1e3 ); }
+
 /** Which of the lines a film goes along, or which way round a body, 0 to 1: most films keep to the main streams, close together in their middle and loose at their edges. */
 fn gathered( b: Blowing, lot: vec2f ) -> f32 {
 
 	if ( b.streams == 0 || lot.y > 0.9 ) { return lot.x; }
 	let k = floor( lot.x * b.streams );
 	let aside = 2 * ( lot.x * b.streams - k ) - 1;
-	return fract( ( k + 0.5 ) / b.streams + 0.24 * aside * abs( aside ) );
+	return fract( ( k + 0.5 + 0.24 * aside * abs( aside ) ) / b.streams );
 
 }
 

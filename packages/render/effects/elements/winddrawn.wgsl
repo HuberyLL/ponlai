@@ -61,7 +61,7 @@ fn shownAt( n: u32, half: vec2f ) -> Shown {
 	gap /= select( 1.0, 2.0, row > 0 && row + 1 < ROWS );
 	// (few are as thick as they may be)
 	let lot = chances( vec3u( film.own, row, 88 ), 0 ).x;
-	let fine = powers[ film.form ].fine * mix( 0.4, 1.2, lot * lot ) * pixels;
+	let fine = powers[ film.form ].fine * mix( 0.4, 1.2, lot * lot ) * film.stout * pixels;
 	out.wide = vec2f( max( fine, LEAST ), max( gap, 2 * LEAST ) );
 	// What is drawn out grows thin; but not as thin as that, for it has drawn in smoke from beside it.
 	let was = placeAlong( film, f32( after ) / f32( ALONG - 1 ) ) - placeAlong( film, f32( before ) / f32( ALONG - 1 ) );

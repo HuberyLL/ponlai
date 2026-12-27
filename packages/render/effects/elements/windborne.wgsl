@@ -1,6 +1,6 @@
 // needs: common.wgsl, shape.wgsl, curled.wgsl, lumps.wgsl, power.wgsl, speck.wgsl, windflow.wgsl
 // What the wind carries: a few leaves, and dust. They tell how fast it is and that it turns: each rolls along in a whirl of its own.
-struct Leaf { x: vec4f, y: vec4f, z: vec4f, spare: vec4f }       // three rows, a place on it to one in the world; spare: x: its tint, 0 to 1, y: how large it is, 0: it is not there
+struct Leaf { x: vec4f, y: vec4f, z: vec4f, spare: vec4f }       // three rows, a place on it to one in the world; spare: x: its tint, 0 to 1, y: how large it is, 0: it is not there, z: how broad for its length: a leaf, or a blade of grass
 
 @group( 0 ) @binding( 0 ) var<uniform> now: vec4f;                      // x: the second; y: how many energies there are; z: how long the frame is open
 @group( 0 ) @binding( 1 ) var<storage, read> blowings: array<Blowing>;
@@ -51,12 +51,14 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 		let now_ = since - f32( j ) * before;
 		let free = select( 0, now_ - max( f.until, born ), f.until > 0 && now_ > f.until );
 		let t = age - f32( j ) * before - free;
-		film.stands = f.begins + born + t * exp( - t / e.clings );
+		film.stands = f.begins + born + clung( t, e.clings );
 		let s = wayAt( film, f, e, run * ( t - select( 0.5 * life, 0.0, f.round > 0 ) ) );
 		let side = cross( s.along, s.off );
 		let round = 2 * PI * d.x + turns * t;
 		let out = normalize( s.off + 0.7 * ( d.y - 0.5 ) * side );
-		let p = s.at + s.off * ( 0.02 + e.lifts * t + 0.6 * wide ) + ( out * cos( round ) - s.along * sin( round ) ) * wide + normalize( s.along + 0.4 * out ) * ( max( e.throws * mix( 0.6, 1.3, d.z ), run ) * ( 1 - exp( - 1.5 * free ) ) / 1.5 ) - vec3f( 0, heavy * ( 0.12 * t * t + 1.2 * free * free ), 0 );
+		// (what runs along the ground tears up what lies there)
+		let up = select( 0.0, mix( 0.3, 2.4, d.z * d.z ) * ( 1 - exp( - 2.5 * ( t + free ) ) ) / 2.5, b.lies > 0 );
+		let p = s.at + s.off * ( 0.02 + e.lifts * t + 0.6 * wide ) + ( out * cos( round ) - s.along * sin( round ) ) * wide + normalize( s.along + 0.4 * out ) * ( max( e.throws * mix( 0.6, 1.3, d.z ), run ) * ( 1 - exp( - 1.5 * free ) ) / 1.5 ) - vec3f( 0, heavy * ( 0.12 * t * t + 1.2 * free * free ) - up, 0 );
 		let large = min( f.size, 1.6 );
 		at[ j ] = p + curled( ( p - f.flow * ( e.runs * t ) ) / large + vec3f( 0, 0.21 * f32( k % 7 ), 0 ) ) * ( 0.2 * e.curls * large * ( 1 - exp( - 1.6 * t / sqrt( large ) ) ) );
 
@@ -88,8 +90,8 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 		let flat_ = cross( aside, long );
 		let x = aside * cos( a ) + flat_ * sin( a );
 		let z = flat_ * cos( a ) - aside * sin( a );
-		let large = blowings[ i ].leaf * mix( 0.45, 1, more.y * more.y ) * one.there;
-		leaves[ id.x ] = Leaf( vec4f( vec3f( x.x, long.x, z.x ) * large, one.at.x ), vec4f( vec3f( x.y, long.y, z.y ) * large, one.at.y ), vec4f( vec3f( x.z, long.z, z.z ) * large, one.at.z ), vec4f( more.z, large, 0, 0 ) );
+		let large = blowings[ i ].leaf * mix( 0.6, 1, more.y ) * one.there;
+		leaves[ id.x ] = Leaf( vec4f( vec3f( x.x, long.x, z.x ) * large, one.at.x ), vec4f( vec3f( x.y, long.y, z.y ) * large, one.at.y ), vec4f( vec3f( x.z, long.z, z.z ) * large, one.at.z ), vec4f( more.z, large, select( 0.9, 0.22, lot.y > 0.55 ), 0 ) );
 		return;
 
 	}
@@ -107,7 +109,8 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 		if ( k >= many ) { k -= many; continue; }
 		let one = borne( k, many, 95, i, 0.1, now.z );
 		let lot = chances( vec3u( k, 96, i ), 0 );
-		if ( one.there > 0 ) { out = Speck( one.was, mix( 2.5e-4, 1.4e-3, lot.x * lot.x * lot.x ), one.at, one.there, vec3f( 0 ), 0.5, 0.6, 0.9, id.x, pack4x8unorm( vec4f( mix( vec3f( 0.95, 0.9, 0.8 ), vec3f( 0.7, 0.6, 0.45 ), lot.y ), 1 ) ) ); }
+		let large = lot.x * lot.x * lot.x;
+		if ( one.there > 0 ) { out = Speck( one.was, mix( 2.5e-4, blowings[ i ].grit, large ), one.at, one.there, vec3f( 0 ), 0.5, 0.6, 0.9, id.x, pack4x8unorm( vec4f( mix( mix( vec3f( 0.95, 0.9, 0.8 ), vec3f( 0.7, 0.6, 0.45 ), lot.y ), vec3f( 0.3, 0.23, 0.14 ), smoothstep( 1e-3, 4e-3, blowings[ i ].grit * large ) ), 1 ) ) ); }
 		break;
 
 	}
