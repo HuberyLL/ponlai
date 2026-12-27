@@ -1,0 +1,74 @@
+// What every shader of a picture knows: where it is seen from, where the light comes from, and how the sun's shadows lie.
+const SQUARES = 5u;
+struct Frame {
+	toClip: mat4x4f,        // with the picture's shift
+	fromClip: mat4x4f,
+	still: mat4x4f,         // without it
+	before: mat4x4f,        // the last picture's, without it
+	eye: vec4f,             // the fourth: the second it is
+	sun: vec4f,             // the way to the sun, or at night to the great moon; the fourth: half its width, as a slope
+	sunlight: vec4f,        // the fourth: what the picture will be multiplied by, about
+	size: vec4f,            // the picture's width and height, and one over them
+	shift: vec4f,           // of this picture and of the last, in parts of the picture
+	lens: vec4f,            // near, pixels a metre is at a metre's distance, how many pictures there were before, the sea's level
+	world: vec4f,           // half the world's side; the fourth: whether the last picture is worth anything
+	wind: vec4f,            // the way it blows over the ground, how hard; the fourth: how thick the mist is that lies low
+	squares: array<mat4x4f, SQUARES + 1>,       // from the world into each of the sun's squares, and into the one that is being drawn
+	reach: array<vec4f, SQUARES + 1>,           // how wide a square is, metres, how deep, one over its texels, and its layer
+	was: vec4f,             // the second it was in the last picture
+	shown: vec4f,           // the finished picture's width and height, and one over them: it may be larger than what is drawn ( `size` ), and is gathered from many of those
+}
+
+fn placeOf( f: ptr<uniform, Frame>, uv: vec2f, depth: f32 ) -> vec3f {
+
+	let p = ( *f ).fromClip * vec4f( uv.x * 2 - 1, 1 - uv.y * 2, depth, 1 );
+	return p.xyz / p.w;
+
+}
+/** the way a pixel looks */
+fn wayOf( f: ptr<uniform, Frame>, uv: vec2f ) -> vec3f {
+
+	// ( as a place without end, not as one just before the eye less the eye itself: that is lost among kilometres )
+	return normalize( ( ( *f ).fromClip * vec4f( uv.x * 2 - 1, 1 - uv.y * 2, 0, 1 ) ).xyz );
+
+}
+
+/** where a way stands in a picture without the shift */
+fn straightAt( f: ptr<uniform, Frame>, way: vec3f ) -> vec2f {
+
+	let p = ( *f ).still * vec4f( way, 0 );
+	return p.xy / p.w * vec2f( 0.5, -0.5 ) + 0.5;
+
+}
+
+/** A direction on the eight sides of an octahedron laid flat, -1 to 1, y up. */
+fn flat8( n: vec3f ) -> vec2f {
+
+	let p = n.xz / ( abs( n.x ) + abs( n.y ) + abs( n.z ) );
+	return select( p, ( 1 - abs( p.yx ) ) * select( vec2f( -1 ), vec2f( 1 ), p >= vec2f( 0 ) ), n.y < 0 );
+
+}
+fn round8( e: vec2f ) -> vec3f {
+
+	var n = vec3f( e.x, 1 - abs( e.x ) - abs( e.y ), e.y );
+	let t = max( -n.y, 0.0 );
+	n.x += select( t, -t, n.x >= 0 );
+	n.z += select( t, -t, n.z >= 0 );
+	return normalize( n );
+
+}
+
+fn hash1( p: vec2u ) -> f32 {
+
+	var h = ( p.x * 1597334677u ) ^ ( p.y * 3812015801u );
+	h = ( h ^ ( h >> 15 ) ) * 2246822519u;
+	return f32( h ^ ( h >> 13 ) ) / 4294967296.0;
+
+}
+/** evenly spread noise over the picture, another one each time ( Jimenez 2014 ) */
+fn woven( pixel: vec2f, turn: f32 ) -> f32 { return fract( 52.9829189 * fract( dot( pixel + 5.588238 * ( turn % 64 ), vec2f( 0.06711056, 0.00583715 ) ) ) ); }
+
+/** How much light comes through a surface and how far the ways that are gathered in it agree, in one number, and back. */
+fn toldOf( through: f32, agree: f32 ) -> f32 { return 2 * round( clamp( agree, 0, 1 ) * 15 ) + 0.98 * clamp( through, 0, 1 ); }
+fn throughOf( told: f32 ) -> f32 { return ( told - 2 * floor( told / 2 ) ) / 0.98; }
+fn agreeOf( told: f32 ) -> f32 { return floor( told / 2 ) / 15; }

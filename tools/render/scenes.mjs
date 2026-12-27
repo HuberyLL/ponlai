@@ -164,8 +164,10 @@ async function open( query ) {
 	const errors = [];
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' ) errors.push( 'error: ' + m.text() ); } );
 	page.on( 'pageerror', ( e ) => errors.push( 'pageerror: ' + e.message ) );
+	// (a page that throws while it loads never comes up: waiting for it would hold the GPU until the time is up)
+	const broken = new Promise( ( _, stop ) => page.on( 'pageerror', stop ) );
 	await page.goto( `${ base }scenes.html?${ query }` );
-	await page.waitForFunction( () => window.__PONLAI__?.scenePage && window.__THREE_GAME_DIAGNOSTICS__, null, { timeout } );
+	await Promise.race( [ broken, page.waitForFunction( () => window.__PONLAI__?.scenePage && window.__THREE_GAME_DIAGNOSTICS__, null, { timeout } ) ] );
 	return { page, errors };
 
 }
