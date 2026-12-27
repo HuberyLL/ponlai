@@ -2,7 +2,7 @@
 // ground under it. The ground's own conversation makes the real one.
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type RenderPass } from '../../../packages/render/detail/index.ts';
 import type { Vec } from '../../../packages/render/light/index.ts';
-import { level, NEARER, pour, pyramid, wide, type Block, type Drawer, type Given, type Heaven, type Heights, type Kernels, type SeenAs, type Shade, type StandingBy, type WaterKind, type Work } from '../../../packages/render/sea/index.ts';
+import { level, NEARER, pour, pyramid, wide, type Block, type Drawer, type Given, type SkyOverWater, type Heights, type Kernels, type SeenAs, type Shade, type StandingBy, type WaterKind, type Work } from '../../../packages/render/sea/index.ts';
 
 /** What a bed's file tells; its numbers follow in another, the heights and then the colours in half floats, four to a cell. */
 interface BedFile { corner: [ number, number ]; cell: number; cells: [ number, number ] }
@@ -39,7 +39,7 @@ export class Relief {
 	private readonly clean: GpuTexture;
 	private readonly crown: GpuBuffer;
 
-	constructor( private readonly kernels: Kernels, private readonly bed: Bed, private readonly heaven: Heaven, { absorb, over = [ 0.46, 0.49, 0.59 ], white = [ 0.86, 0.88, 0.89 ], milk = [ 0.05, 0.3, 0.36 ] }: WaterKind, deep: Vec, still = 0 ) {
+	constructor( private readonly kernels: Kernels, private readonly bed: Bed, private readonly heaven: SkyOverWater, { absorb, over = [ 0.46, 0.49, 0.59 ], white = [ 0.86, 0.88, 0.89 ], milk = [ 0.05, 0.3, 0.36 ] }: WaterKind, deep: Vec, still = 0 ) {
 
 		const { kit } = kernels, { corner, cell, cells } = bed, count = cells[ 0 ] * cells[ 1 ], usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
 		this.levels = Math.max( Math.floor( Math.log2( Math.min( ...cells ) ) ) - 2, 1 );
@@ -123,7 +123,7 @@ export class Ground implements StandingBy {
 	private readonly left: Given;
 
 	/** `below`: what lights things in the water (WaterDepths.given). */
-	constructor( private readonly kernels: Kernels, private readonly bed: Bed, private readonly heaven: Heaven, private readonly below: Given, left?: Given, private readonly lit: Vines = [ 0, 0, 1, 1 ] ) {
+	constructor( private readonly kernels: Kernels, private readonly bed: Bed, private readonly heaven: SkyOverWater, private readonly below: Given, left?: Given, private readonly lit: Vines = [ 0, 0, 1, 1 ] ) {
 
 		const nothing = ( layers: number ) => kernels.kit.texture( 'nothing', 'rgba16float', [ 1, 1, layers ], TEXTURE.SAMPLED );
 		this.low = bed.low;

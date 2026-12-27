@@ -3,7 +3,7 @@
 import { TEXTURE, type GpuBuffer, type GpuTexture } from '../detail/Gpu.ts';
 import type { Heights } from './Depths.ts';
 import { Cover, type CoverLook, type FoamField } from './Foam.ts';
-import { wide, type Heaven } from './Heaven.ts';
+import { wide, type SkyOverWater } from './Heaven.ts';
 import { level, pyramid, type Block, type Given, type Kernels, type Work } from './Kernels.ts';
 import type { Square } from './Ripples.ts';
 import type { WaterKind } from './Sea.ts';
@@ -125,7 +125,7 @@ export class Surf {
 	}
 
 	/** What water.wgsl shades by. */
-	given( water: WaterKind, { white }: Heaven ): Given {
+	given( water: WaterKind, { white }: SkyOverWater ): Given {
 
 		const { cover, rings, silt, none, ringed, look: { crumbs }, coast: { foam, corner, cells, cell } } = this, light = water.silt ?? [ 0, 0, 0 ];
 		return { ...cover.given, R: { rings: rings && crumbs ? [ ...foam.corner, ringed[ 0 ] * crumbs.cell, ringed[ 1 ] * crumbs.cell ] : [ 0, 0, 0, 0 ], hung: silt ? [ ...corner, cells[ 0 ] * cell, cells[ 1 ] * cell ] : [ 0, 0, 0, 0 ], sand: [ ...light.map( ( c, i ) => c * white[ i ] ), 1.6 ] }, rings: rings ?? none, silt: silt ? this.silt! : none };

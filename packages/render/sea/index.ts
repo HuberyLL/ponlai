@@ -10,7 +10,7 @@ export { Whitecaps, type Breaking, type FoamField, type FoamOptions } from './Fo
 export { WaterDepths, type Heights, type Shade } from './Depths.ts';
 export { Flying, type FlyingLook } from './Flying.ts';
 export { everywhere, type Tiles } from './Lively.ts';
-export { Heaven, narrow, wide, type AirKind, type Photo } from './Heaven.ts';
+export { SkyOverWater, narrow, wide, type AirKind, type Photo } from './Heaven.ts';
 export { Nearest } from './Nearest.ts';
 export { into, NEARER, places } from './Picture.ts';
 export { lightOf, Sea, Surface, type WaterParts, type SeenAs, type StandingBy, type WaterKind } from './Sea.ts';

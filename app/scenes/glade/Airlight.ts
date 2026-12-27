@@ -1,7 +1,7 @@
 // The light in the wood's air, for what flies in it (packages/render/sea/aloft.wgsl): the wood is asked with white cards that hang in every cell of a box (Cards.ts).
 import { TEXTURE, type GpuTexture } from '../../../packages/render/detail/index.ts';
 import type { Light, Shining, Vec } from '../../../packages/render/light/index.ts';
-import type { Breath, Given, Heaven, Kernels } from '../../../packages/render/sea/index.ts';
+import type { Breath, Given, SkyOverWater, Kernels } from '../../../packages/render/sea/index.ts';
 import type { Basin } from './Basin.ts';
 import { Cards, HIGH, NEAR } from './Cards.ts';
 import { TO_WIDE } from './colours.ts';
@@ -18,10 +18,10 @@ export class Airlight {
 	private readonly aloft: GpuTexture;
 	/** where nothing falls so far that the air is known */
 	private readonly none: GpuTexture;
-	private readonly heaven: Heaven;
+	private readonly heaven: SkyOverWater;
 
 	/** A box from one corner to the other, metres in the water's own room, in cells of so many. */
-	constructor( private readonly kernels: Kernels, heaven: Heaven, private readonly from: Vec, to: Vec, private readonly cell = 0.2 ) {
+	constructor( private readonly kernels: Kernels, heaven: SkyOverWater, private readonly from: Vec, to: Vec, private readonly cell = 0.2 ) {
 
 		const [ x, y, z ] = this.cells = to.map( ( q, a ) => Math.ceil( ( q - from[ a ] ) / cell ) ) as unknown as Vec;
 		this.heaven = heaven;

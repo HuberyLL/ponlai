@@ -1,7 +1,7 @@
 // The water in the air as a picture shows it: the drops one by one (drops.wgsl) and the mist of all that are too fine for that (mist.wgsl, fog.wgsl),
 // with the light that goes about in it (scatter.wgsl).
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type RenderPass } from '../detail/Gpu.ts';
-import { wide, type Heaven } from './Heaven.ts';
+import { wide, type SkyOverWater } from './Heaven.ts';
 import type { Block, Drawer, Given, Kernels, Work } from './Kernels.ts';
 import type { Vec } from './View.ts';
 
@@ -46,7 +46,7 @@ export class Flying {
 	private readonly haze: GpuBuffer | null = null;
 
 	/** `list`: spray.wgsl's drops, eight numbers to each. */
-	constructor( private readonly kernels: Kernels, private readonly heaven: Heaven, private readonly drops: { list: GpuBuffer; count: number }, private readonly look: FlyingLook ) {
+	constructor( private readonly kernels: Kernels, private readonly heaven: SkyOverWater, private readonly drops: { list: GpuBuffer; count: number }, private readonly look: FlyingLook ) {
 
 		const { kit } = kernels, { mist } = look;
 		if ( ! mist ) return;

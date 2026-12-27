@@ -2,7 +2,7 @@
 // in the water, bent. All three are the wood's own things under its own light.
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../../../packages/render/detail/index.ts';
 import type { Light, Mist, Sway, Vapour } from '../../../packages/render/light/index.ts';
-import { Nearest, WaterView, type Block, type Breath, type Given, type Heaven, type Kernels, type Work } from '../../../packages/render/sea/index.ts';
+import { Nearest, WaterView, type Block, type Breath, type Given, type SkyOverWater, type Kernels, type Work } from '../../../packages/render/sea/index.ts';
 import weather from '../wood/weather.wgsl?raw';
 import cloudy from '../wood/cloudy.wgsl?raw';
 import type { Place, PlaceView } from '../wood/Place.ts';
@@ -105,7 +105,7 @@ export class Round {
 	 * Draws one frame of all three and lights them. `shift`: how far the picture is moved, pixels; `below`: the light in the water (WaterDepths.given); `fly`: draws what flies, for the mirror's picture;
 	 * `over`: lays the water over what stands there, before the mist in front of both shines.
 	 */
-	draw( light: Light, { turn, shift: [ x, y ], heaven, mist, below, level, fly, over }: { turn: number; shift: readonly [ number, number ]; heaven: Heaven; mist: Mist | null; below: Given; level: number; fly?: ( work: Work, into: GpuTexture, depth: GpuTexture, mirror: boolean ) => void; over?: () => void } ): void {
+	draw( light: Light, { turn, shift: [ x, y ], heaven, mist, below, level, fly, over }: { turn: number; shift: readonly [ number, number ]; heaven: SkyOverWater; mist: Mist | null; below: Given; level: number; fly?: ( work: Work, into: GpuTexture, depth: GpuTexture, mirror: boolean ) => void; over?: () => void } ): void {
 
 		const { kernels, standing, twin, inside, view, vapour } = this, take = ( part: Part, into: GpuTexture, flying: GpuTexture ) => {
 

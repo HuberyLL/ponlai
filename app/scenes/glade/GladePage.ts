@@ -5,7 +5,7 @@
 import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Kit, TEXTURE, gpuDevice, type Device, type GpuBuffer, type GpuTexture } from '../../../packages/render/detail/index.ts';
 import { Light, middleOf, sunward, type Mist, type Panorama, type Shining, type Vec } from '../../../packages/render/light/index.ts';
-import { WaterDepths, Kernels, lawn, lightOf, places, WaterSheet, Surf, Surface, type Breakers, type Heaven, type WaterParts, type SurfLook, type SeaWeather, type Work } from '../../../packages/render/sea/index.ts';
+import { WaterDepths, Kernels, lawn, lightOf, places, WaterSheet, Surf, Surface, type Breakers, type SkyOverWater, type WaterParts, type SurfLook, type SeaWeather, type Work } from '../../../packages/render/sea/index.ts';
 import { Day } from '../wood/Day.ts';
 import { Place, type PlaceView } from '../wood/Place.ts';
 import type { Weathered } from '../wood/Weather.ts';
@@ -244,7 +244,7 @@ export async function startGlade( address: string ): Promise<void> {
 		place.weather.set( { wet: 0.12, ...weather, pools: wet }, held!.middle );
 		place.paint( 'real' );
 		place.blow( null );
-		const shines = await shining( sun, mist ), heaven: Heaven = heavenOf( kernels, shines ), moonlit = !! shines.seen?.face, kind = inModel( WATERS[ what ], model ), deep = lightOf( kind, heaven );
+		const shines = await shining( sun, mist ), heaven: SkyOverWater = heavenOf( kernels, shines ), moonlit = !! shines.seen?.face, kind = inModel( WATERS[ what ], model ), deep = lightOf( kind, heaven );
 		heaven.bake( deep );
 		light.shine( shines );
 		for ( const { run } of light.work( { bounces } ) ) {

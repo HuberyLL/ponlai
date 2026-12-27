@@ -1,6 +1,6 @@
 // The light in the water: the net that the waves throw on the ground (net.wgsl), and what of the sky gets down there (depths.wgsl).
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture } from '../detail/Gpu.ts';
-import type { Heaven } from './Heaven.ts';
+import type { SkyOverWater } from './Heaven.ts';
 import { level, pyramid, type Block, type Given, type Kernels, type Work } from './Kernels.ts';
 import type { Vec } from './View.ts';
 
@@ -57,7 +57,7 @@ export class WaterDepths {
 	private readonly clean: GpuTexture;
 	private bent = 0;
 
-	constructor( private readonly kernels: Kernels, private readonly heaven: Heaven, private readonly dims: Dimming, private readonly deep: Vec, private readonly kind: NetKind = {} ) {
+	constructor( private readonly kernels: Kernels, private readonly heaven: SkyOverWater, private readonly dims: Dimming, private readonly deep: Vec, private readonly kind: NetKind = {} ) {
 
 		const { kit } = kernels, { size = 1, ground } = kind, cells = ground ? ground.cells.map( ( n ) => Math.floor( n / size ) ) as [ number, number ] : [ 1, 1 ] as const;
 		this.cells = cells;

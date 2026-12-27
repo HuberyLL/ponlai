@@ -51,7 +51,7 @@ export interface HeavenKind {
 /** A map's cells: across it the way round, up it the root of the height. */
 const MAP = [ 4096, 1024 ] as const, LEVELS = 9, FOLDED = 64;
 
-export class Heaven {
+export class SkyOverWater {
 
 	/** the sky as the sea mirrors it (heavens.wgsl); how bright a facing is (lit.wgsl) */
 	readonly map: GpuTexture;

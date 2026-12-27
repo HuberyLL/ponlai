@@ -2,7 +2,7 @@
 import { TEXTURE, type GpuTexture, type RenderPass } from '../detail/Gpu.ts';
 import type { WaterDepths, Shade } from './Depths.ts';
 import type { Flying } from './Flying.ts';
-import { wide, type Heaven } from './Heaven.ts';
+import { wide, type SkyOverWater } from './Heaven.ts';
 import type { Block, Drawer, Given, Kernels, Work } from './Kernels.ts';
 import { Nearest } from './Nearest.ts';
 import { into, NEARER, Picture, places } from './Picture.ts';
@@ -47,7 +47,7 @@ export interface WaterParts { mirrored?: number; through?: number; glints?: numb
 
 export interface Taken {
 	view: WaterView;
-	heaven: Heaven;
+	heaven: SkyOverWater;
 	water: WaterKind;
 	waves: Waves;
 	/** how much of each tile the grid carries; one below nothing is read for each pixel */
@@ -152,7 +152,7 @@ export class Surface {
 
 }
 
-export const lightOf = ( water: WaterKind, heaven: Heaven ): Vec => [ 0, 1, 2 ].map( ( i ) => water.deep[ i ] * heaven.white[ i ] ) as unknown as Vec;
+export const lightOf = ( water: WaterKind, heaven: SkyOverWater ): Vec => [ 0, 1, 2 ].map( ( i ) => water.deep[ i ] * heaven.white[ i ] ) as unknown as Vec;
 
 export class Sea {
 

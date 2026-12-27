@@ -2,7 +2,7 @@
 // and the light's lights them. Each point's light is worked out once, before the pictures.
 import { BUFFER, TEXTURE, type GpuBuffer, type GpuTexture, type Kit, type RenderPass } from '../../../packages/render/detail/index.ts';
 import type { Vec } from '../../../packages/render/light/index.ts';
-import { into, NEARER, pour, wide, type Block, type Drawer, type Given, type Heaven, type Kernels, type SeenAs, type Shade, type StandingBy } from '../../../packages/render/sea/index.ts';
+import { into, NEARER, pour, wide, type Block, type Drawer, type Given, type SkyOverWater, type Kernels, type SeenAs, type Shade, type StandingBy } from '../../../packages/render/sea/index.ts';
 
 /** A stone stood somewhere: turned (degrees) and stretched, with its own moss, brightness and the height above which woods grow on it; `lit`: it is a fire, of that light. */
 export interface Copy { at: Vec; scale: Vec; turn: number; moss: number; light: number; wood?: number; lit?: Vec }
@@ -76,7 +76,7 @@ export class Stones implements StandingBy {
 	}
 
 	/** The shade that they throw on the still water within a box ( west, south, east, north ). */
-	shade( { toward }: Heaven, [ west, south, east, north ]: readonly [ number, number, number, number ] ): Shade {
+	shade( { toward }: SkyOverWater, [ west, south, east, north ]: readonly [ number, number, number, number ] ): Shade {
 
 		const { kernels, all, level } = this, side = [ east - west, north - south ] as const, map = kernels.kit.texture( 'shade of the stones', 'rgba8unorm', side.map( ( q ) => Math.round( SIDE * q / Math.max( ...side ) ) ), TEXTURE.TARGET | TEXTURE.SAMPLED ), dark = kernels.drawer( 'stones.wgsl', { vertex: 'laid', fragment: 'darkened', targets: [ { format: 'rgba8unorm' } ] } );
 		kernels.work( 'shade of the stones' ).draw( { colorAttachments: [ { view: map.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [ 1, 1, 1, 1 ] } ] }, ( pass, set ) => {
@@ -89,7 +89,7 @@ export class Stones implements StandingBy {
 	}
 
 	/** Works out what light every point gets and sends back. `deep`: the water's own light; `below`: what lights things in it (WaterDepths.given). */
-	async light( heaven: Heaven, deep: Vec, below: Given ): Promise<this> {
+	async light( heaven: SkyOverWater, deep: Vec, below: Given ): Promise<this> {
 
 		const { kernels, all } = this, { kit } = kernels, hides = kit.texture( 'stones along a ray', 'depth32float', [ SIDE, SIDE ], TEXTURE.TARGET | TEXTURE.SAMPLED );
 		const got = all.map( ( { stone } ) => kit.buffer( 'stone light', stone.count * 16 ) ), sunny = all.map( ( { stone } ) => kit.buffer( 'stone sun', stone.count * 4 ) );

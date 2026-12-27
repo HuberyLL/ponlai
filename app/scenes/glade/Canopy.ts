@@ -2,7 +2,7 @@
 // cell of the water's surface (Cards.ts).
 import { TEXTURE, type GpuBuffer, type GpuTexture } from '../../../packages/render/detail/index.ts';
 import type { Light, Shining } from '../../../packages/render/light/index.ts';
-import type { Heaven, Kernels, Shade } from '../../../packages/render/sea/index.ts';
+import type { SkyOverWater, Kernels, Shade } from '../../../packages/render/sea/index.ts';
 import { Cards, HIGH, NEAR } from './Cards.ts';
 import { TO_WIDE } from './colours.ts';
 
@@ -21,7 +21,7 @@ export class Canopy {
 	}
 
 	/** `shining`: what shines on the wood now; `water`: the surface over each cell, two for each (Sheet.ts). */
-	ask( light: Light, shining: Shining, water: GpuBuffer, heaven: Heaven ): void {
+	ask( light: Light, shining: Shining, water: GpuBuffer, heaven: SkyOverWater ): void {
 
 		const { kernels, cells, cards, shade: { map, land } } = this, { mist } = shining, high = Math.max( heaven.toward[ 2 ], 0 );
 		cards.ask( light, shining, [ 'asking.wgsl', 'ask' ], { P: { cells, high: HIGH, near: NEAR }, water } );

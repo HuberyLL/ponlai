@@ -5,7 +5,7 @@
 import { WebGPURenderer } from 'three/webgpu';
 import { BUFFER, Kit, gpuDevice, type Device } from '../../../packages/render/detail/index.ts';
 import type { Vec } from '../../../packages/render/light/index.ts';
-import { ALL, Breakers, WaterDepths, Flying, Heaven, Kernels, lawn, lightOf, narrow, pour, Sea, WaterSheet, Surf, WaterView, Waves, Whitecaps, type FanOptions, type Heights, type WaterParts, type Photo } from '../../../packages/render/sea/index.ts';
+import { ALL, Breakers, WaterDepths, Flying, SkyOverWater, Kernels, lawn, lightOf, narrow, pour, Sea, WaterSheet, Surf, WaterView, Waves, Whitecaps, type FanOptions, type Heights, type WaterParts, type Photo } from '../../../packages/render/sea/index.ts';
 import { grow, runs } from './coasts.ts';
 import { Bed, Ground, Relief } from './Ground.ts';
 import ground from './ground.wgsl?raw';
@@ -99,7 +99,7 @@ export async function startCove( address: string ): Promise<void> {
 		const shot = SHOTS[ which ], t0 = now();
 		if ( ! shot ) throw new Error( `cove: there is no shot ${ which }; there are ${ Object.keys( SHOTS ).join( ', ' ) }` );
 		const [ width, height ] = shot.size.map( ( n ) => Math.round( n * scale ) ), view = new WaterView( shot.camera, width, height ), { file, photo } = await skyOf( shot.sky.name );
-		const heaven = new Heaven( kernels, { photo, at: file.u, height: shot.sky.height === undefined ? file.elevation : shot.sky.height * Math.PI / 180, way: shot.sky.way * Math.PI / 180, sun: file.sun.map( ( c ) => c * sun * ( shot.sky.gain ?? 1 ) ) as unknown as Vec, sky: file.sky, air: shot.air } );
+		const heaven = new SkyOverWater( kernels, { photo, at: file.u, height: shot.sky.height === undefined ? file.elevation : shot.sky.height * Math.PI / 180, way: shot.sky.way * Math.PI / 180, sun: file.sun.map( ( c ) => c * sun * ( shot.sky.gain ?? 1 ) ) as unknown as Vec, sky: file.sky, air: shot.air } );
 		const deep = lightOf( shot.water, heaven );
 		heaven.bake( deep );
 		const coast = 'shore' in shot.sea ? run || runs( shot.sea.shore ) ? await grow( kernels, address, shot.sea.shore, till ) : await Saved.load( kernels, address, shot.sea.shore ) : undefined, waves = 'waves' in shot.sea ? await Waves.draw( kernels, shot.sea.waves ) : coast!.waves, from = 'time' in shot.sea ? shot.sea.time : coast!.time;
