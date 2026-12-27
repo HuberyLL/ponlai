@@ -22,13 +22,13 @@ const SHOULDER = 0.05;
 const BAND = 1.3;
 const OVER = vec2f( 0.28, - 0.35 );
 /** How steep the broad planes fall from the ridge, and the ground ones to the edge: of blunt scales, of pointed ones, of blades and of what is locked. (On mail they are nearly flat: what lies side by side mirrors the same, and the light runs along the body.) */
-const FALLS_ = vec4f( 0.13, 0.24, 0.3, 0.42 );
+const FALLS_ = vec4f( 0.09, 0.24, 0.3, 0.42 );
 const GROUND_ = vec4f( 0.35, 0.5, 0.62, 0.8 );
 /** How much farther up they look than they lie: there is more of the sky in steel then, and less of the ground. */
-const SKYWARD = vec4f( 0.12, 0.06, 0.06, 0.2 );
+const SKYWARD = vec4f( 0.16, 0.06, 0.06, 0.2 );
 /** How much higher a lame lies at its point than where it is held, over its width, on both sides; and how wide the gap round its point is. */
 const LIFTS = 0.07;
-const GAP = 0.03;
+const GAP = 0.045;
 
 /** A corner of the outline: how far along it is, and how wide it is there, over the most. No two pieces have them in the same places. */
 fn corner( p: Found, row: u32 ) -> vec2f {
@@ -150,7 +150,10 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	let hides = select( mix( 1.0, mix( 0.1, 1.0, smoothstep( 0.1, 0.55, v ) ), p.shut ), 1.0, locks );
 	// (round the point of a lame there is a gap to the one under it, as fine as a hair and black; where it is finer than a pixel, so much less black)
 	let gap = GAP * p.wide;
-	let seam = select( 1.0, 1 - ( 1 - smoothstep( 0.5 * gap, max( gap, 1.5 * pixel ), ( i.on.z - abs( across ) ) / sqrt( 1 + i.slopes * i.slopes ) ) ) * min( gap / pixel, 1 ), cut && i.slopes < 0 );
+	let fore = select( 1e3, ( i.on.z - abs( across ) ) / sqrt( 1 + i.slopes * i.slopes ), cut && i.slopes < 0 );
+	let seam = 1 - ( 1 - smoothstep( 0.5 * gap, max( gap, 1.5 * pixel ), fore ) ) * min( gap / pixel, 1 );
+	// (and behind it a lip, ground as the edge is)
+	let lip = smoothstep( 0.6 * gap, max( gap, pixel ), fore ) * ( 1 - smoothstep( 1.3 * gap, max( 2 * gap, 2.4 * pixel ), fore ) ) * min( gap / pixel, 1 );
 	let sides_ = select( mix( 1.0, 0.35, p.shut ), 1.0, side > 0 || locks );
 	// (and one that is turned into the shape mirrors the others there, that see as little of the sky)
 	let sent = reflect( - eyed, faced );
@@ -178,7 +181,7 @@ fn grain( x: f32, own: u32 ) -> f32 {
 	// (of one that is only a few pixels wide a pixel sees many ways at once: the light on all of them is one band, not a dot on each)
 	let rough = mix( select( 0.18, 0.24, blade || locks ) + 0.08 * temper, 0.1, ground_ ) + 0.04 * ( 1 - shown ) + 0.16 * smoothstep( 0.06, 0.5, pixel / p.wide );
 	let wide = clamp( u32( round( 4000 * p.wide ) ), 1, 255 ) << 8;
-	return stands( Solid( colour * free, rough, vec3f( 0 ), 1, faced, flat_, METAL | FIRM | wide, 1, keen * ( line_ * p.shines ) + edges[ 1 ].rgb * ( 5 * line_ * p.heat ) + colour * free * bright ) );
+	return stands( Solid( colour * free, rough, vec3f( 0 ), 1, faced, flat_, METAL | FIRM | wide, 1, keen * ( ( line_ + 0.4 * lip * smoothstep( 0.0, 0.5, sunny ) ) * p.shines ) + edges[ 1 ].rgb * ( 5 * line_ * p.heat ) + colour * free * bright ) );
 
 }
 

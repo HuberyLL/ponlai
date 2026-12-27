@@ -87,7 +87,7 @@ export const metalOn: Fits<typeof metal> = {
 	person: [ { what: { scale: 0.042, row: 0.032, sharp: 0.35, fills: 1, dark: 0.1, blades: 0, filings: 2500, spreads: 0.05, heads: - 1, away: 0.03, opens: 0.04, swells: 0.3, varied: 0.2, upTo: 0.77 } } ],
 	ring: [ { what: { scale: 0.045, row: 0.036, blades: 40, blade: 0.42, away: 0.1, runs: 1.2 } } ],
 	blade: [ { what: { scale: 0.13, row: 0.17, fills: 1, dark: 0, locks: 1, blades: 0, filings: 1500, spreads: 0.05, opens: 0, swells: 0, varied: 0, edge: 0.02 } } ],
-	wave: [ { what: { scale: 0.09, row: 0.11, fills: 1, blades: 40, blade: 0.72, away: 0.25, opens: 1, darts: 1 } } ],
+	wave: [ { what: { scale: 0.1, row: 0.12, fills: 1, blades: 35, blade: 0.9, away: 0.25, opens: 1, darts: 1 } } ],
 	phoenix: [
 		{ what: { scale: 0.05, row: 0.06, fills: 1, blades: 60, blade: 0.5, away: 0.05, opens: 0.1, swells: 0.4 } },
 		{ what: { scale: 0.035, row: 0.03, fills: 1, blades: 0, filings: 2000, opens: 0.05, swells: 0.3 } },

@@ -158,7 +158,7 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 		let rests = since - due;
 		let ring = 0.22 * exp( - 13 * rests ) * sin( 75 * rests );
 		h.l = Lies( h.l.at, h.l.x, h.l.y * cos( ring ) + h.l.z * sin( ring ), h.l.z * cos( ring ) - h.l.y * sin( ring ) );
-		heat = max( heat, exp( - 9 * rests ) * ( 1 - 0.9 * k.darts ) );
+		heat = max( heat, exp( - 9 * rests ) );
 
 	} else {
 
