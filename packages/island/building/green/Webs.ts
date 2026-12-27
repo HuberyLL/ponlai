@@ -7,7 +7,7 @@ import { type Look, coarseOf } from '../Drawn.ts';
 import { type Grow, growing, pane, rod } from '../dense/Shapes.ts';
 import { type Eye, type Spread, inEye } from './Place.ts';
 import { posed, tubed } from './Strands.ts';
-import { BLADE, CELL, DAUB, SHINGLE, TRUNK, WITHY } from './Stuffs.ts';
+import { BANK, BLADE, CELL, DAUB, SHINGLE, TRUNK, WITHY } from './Stuffs.ts';
 import { X, Y } from '../Laying.ts';
 
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], cross = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ], unit = ( v: Readonly<Vec> ): Vec => { const l = Math.hypot( ...v ) || 1; return [ v[ 0 ] / l, v[ 1 ] / l, v[ 2 ] / l ]; }, far = ( a: Readonly<Vec>, b: Readonly<Vec> ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ), tidy = ( v: number, k = 200 ) => Math.round( v * k ) / k;
@@ -34,7 +34,7 @@ function over( g: Grow, look: Look, w: Web, [ i0, i1, k0, k1 ]: readonly [ numbe
 
 	const long = w.long * ( k1 - k0 ) / w.places, tall = w.tall * ( i1 - i0 ) / w.rows, row = ( v: number ) => i0 + ( v / tall + 0.5 ) * ( i1 - i0 ), place = ( u: number ) => k0 + ( u / long + 0.5 ) * ( k1 - k0 ), turn = ( () => { const i = ( i0 + i1 ) / 2, k = ( k0 + k1 ) / 2, n = cross( less( w.at( i + 0.05, k ), w.at( i - 0.05, k ) ), less( w.at( i, k + 0.05 ), w.at( i, k - 0.05 ) ) ), o = w.out( i, k ); return n[ 0 ] * o[ 0 ] + n[ 1 ] * o[ 1 ] + n[ 2 ] * o[ 2 ]; } )(), u0 = turn > 0 ? - 1 : 1;
 	// ( `pane` looks the way along × across goes; the side one sees must be the outer one )
-	const laid: Laid = ( u, v ) => less( lifted( w, row( v ), place( u0 * u ), off + ( rough ? rough * ( noise3( u / 0.5, v / 0.5, g.own % 91 ) + 0.5 * noise3( u / 0.15, v / 0.15, 7 ) ) : 0 ) ), at );
+	const laid: Laid = ( u, v ) => { const i = row( v ), k = place( u0 * u ); let by = off; /* ( told by the place itself, or the next piece of the skin would not meet this one ) */ if ( rough ) { const [ x, y, z ] = w.at( i, k ); by += rough * ( noise3( x / 0.5, y / 0.5, z / 0.5 ) + 0.5 * noise3( x / 0.15, y / 0.15, z / 0.15 + 7 ) ); } return less( lifted( w, i, k, by ), at ); };
 	pane( g, look, [ long, tall ], laid, { thick, fine, hole: hole && ( ( u, v ) => hole( row( v ), place( u0 * u ) ) ) } );
 
 }
@@ -101,8 +101,9 @@ export function spread( s: Structure, skin: Spread ): void {
 	const parts = Math.max( 1, Math.round( w.long / 3 ) ), step = w.places / parts;
 	for ( let p = 0; p < parts; p ++ ) s.place( s.kind( of, [ ...key, p ], 1, ( mesh, own ) => {
 
-		const g = growing( mesh, own, 0.05 ), k0 = p * step, k1 = ( p + 1 ) * step;
-		if ( of === 'plaster' ) { over( g, DAUB, w, [ 0, w.rows, k0, k1 ], at, { thick, fine: 0.05 * k, hole, rough: 0.012 } ); return; }
+		const g = growing( mesh, own, 0.05 ), k0 = p * step, k1 = ( p + 1 ) * step, lap = parts > 1 && ( w.closed || p < parts - 1 ) ? 0.06 * w.places / w.long : 0;
+		if ( of === 'bank' ) { over( g, BANK, w, [ 0, w.rows, k0, k1 + lap ], at, { fine: 0.13 * k, rough: 0.16 } ); return; }
+		if ( of === 'plaster' ) { over( g, DAUB, w, [ 0, w.rows, k0, k1 + lap ], at, { thick, off: p % 2 ? - 0.003 : 0, fine: 0.05 * k, hole, rough: 0.012 } ); return; }
 		// ( stakes, rods woven between them, and behind both a coat of clay the draught does not come through )
 		over( g, DAUB, w, [ 0, w.rows, k0, k1 ], at, { thick: 0.02, off: - thick * 0.42, fine: 0.09 * k, hole } );
 		const stakes = Math.max( 3, Math.round( w.long / parts / 0.27 ) ), rows = Math.round( w.tall / 0.034 );

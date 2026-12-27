@@ -39,14 +39,21 @@ export function abbey( kept: Kept ): GreenPlace {
 
 }
 
-/** A merchant's house of Huizhou: a tall hall and its court behind white walls without a window one could look in at. Somebody who tends it leaves the white empty: one old pine from the court looks over the wall, and a low bed lies at its foot. */
+/**
+ * A merchant's house of Huizhou: a tall hall and its court behind white walls without a window one could look in at, a
+ * lane of flagstones before it. Somebody who tends it leaves the white empty: one old pine at the corner reaches over the
+ * wall's head, and a low bed lies at its foot.
+ */
 export function whiteHouse( kept: Kept ): GreenPlace {
 
-	const house = wellHouse(), front = Math.max( ...house.walls.map( ( w ) => Math.max( w.from[ 2 ], w.to[ 2 ] ) ) ), wall = front + 0.2;
-	const low: SoilBed[] = [ [ - 4.7, - 1.75 ], [ 3.6, 4.7 ] ].map( ( [ a, b ] ) => bed( 'roof bed', a, b, wall + 0.04, wall + 0.62, 0, 0.2, { rim: 0.07, kinds: 'box violet-grass shield-fern round-leaf' } ) );
-	return { climate: 'mild', seed: 3, parts: [ { by: 'white tall', house }, { by: 'garden', house: lawn( 60, 50, [ 0, 4 ] ) } ],
-		set: kept === 'tended' ? [ plant( 'tiered-pine', [ 2.7, 0.2, front - 1.5 ], 0.86, 2.2, 2, [ 0.03, 0.16 ] ) ] : [ plant( 'tiered-pine', [ 2.7, 0.2, front - 1.5 ], 0.95, 2.2, 2, [ 0.05, 0.2 ] ) ],
-		green: [ kept === 'left' ? { on: [ 'white tall' ], much: 0.72, wild: 1, step: 0.32 } : { on: [ 'white tall' ], much: 1, wild: 0.05, step: 0.3, adds: [], beds: low, bare: true, close: 1.2 }, about( kept, 'mild', ( x, z ) => z > wall + ( kept === 'left' ? 0.6 : 3.4 ) && z < wall + 16 && Math.abs( x ) < 16 ) ] };
+	const house = wellHouse(), side = Math.max( ...house.walls.map( ( w ) => Math.max( w.from[ 0 ], w.to[ 0 ] ) ) ), front = Math.max( ...house.walls.map( ( w ) => Math.max( w.from[ 2 ], w.to[ 2 ] ) ) ), wall = front + 0.2;
+	const by = kept === 'tended' ? 'white tall, limed' : 'white tall', lane = 3.6;
+	const low: SoilBed[] = [ [ - 4.7, - 1.75 ], [ 3.2, 4.7 ] ].map( ( [ a, b ] ) => bed( 'kerb bed', a, b, wall + 0.04, wall + 0.62, 0, 0.2, { rim: 0.1, kinds: 'box violet-grass shield-fern round-leaf' } ) );
+	// ( three rows of long stones, no two joints in a line )
+	const flags = bones( { floors: [ 0, 1, 2 ].flatMap( ( r ) => Array.from( { length: 17 }, ( _, k ) => { const x0 = - 13 + 1.7 * k + 0.6 * r + 0.3 * lotAt( [ k, r, 1 ], 9 ), x1 = - 13 + 1.7 * ( k + 1 ) + 0.6 * r + 0.3 * lotAt( [ k + 1, r, 1 ], 9 ) - 0.02, z = wall + 0.7 + r * 0.92; return { as: 'floor' as const, corners: box( x1 - x0, 0.9, [ ( x0 + x1 ) / 2, z + 0.45 ] ), holes: [], top: 0.03 + 0.015 * lotAt( [ k, r, 2 ], 9 ), thick: 0.14, way: [ 1, 0, 0 ] as Vec, of: 'rock flag' }; } ) ) } );
+	return { climate: 'mild', seed: 3, parts: [ { by, house }, { by: 'rock flags', house: flags }, { by: 'garden', house: lawn( 60, 50, [ 0, 4 ] ) } ],
+		set: [ plant( 'tiered-pine', [ side + 2.7, - 0.1, front - 2.6 ], kept === 'tended' ? 0.94 : 1.02, 2.2, 2, [ - 0.13, 0.05 ] ) ],
+		green: [ kept === 'left' ? { on: [ by ], much: 0.72, wild: 1, step: 0.32 } : { on: [ by ], much: 1, wild: 0.05, step: 0.3, adds: [], beds: low, bare: true, close: 1.2 }, about( kept, 'mild', ( x, z ) => z > wall + ( kept === 'left' ? 0.6 : lane ) && z < wall + 16 && Math.abs( x ) < 16 ) ] };
 
 }
 

@@ -4,7 +4,7 @@
 //
 // Beds, wires, felt, strands and woven skins are the same whatever the building is of, and have no list ( Beds.ts,
 // Strands.ts, Webs.ts ).
-import type { Colour } from '../../../render/building.ts';
+import type { Coat, Colour } from '../../../render/building.ts';
 import { type Look, type Member, oblong, strip, tube } from '../Drawn.ts';
 import type { FrontKit } from '../Fronts.ts';
 import type { GroundKit } from '../Masses.ts';
@@ -80,14 +80,33 @@ const rendered = ( c: Colour, fronts: FrontKit = WINDOWS.wooden ): Hands[] => ow
 // ---- stone that a forest has had for eight hundred years
 
 const mossed = <T>( v: T ): T => { const at = ( o: unknown ): unknown => Array.isArray( o ) ? o.map( at ) : o && typeof o === 'object' ? 'skin' in o && 'surface' in o ? LICHENED( Object.fromEntries( Object.entries( o ).map( ( [ k, w ] ) => [ k, k === 'skin' ? w : at( w ) ] ) ) as unknown as Look ) : Object.fromEntries( Object.entries( o ).map( ( [ k, w ] ) => [ k, at( w ) ] ) ) : o; return at( v ) as T; };
-const TEMPLE = mossed( ANCIENT.sandstone ) as AncientKit, STONE = LICHENED( STONE_GREY ), KHMER: Hands[] = [ { as: 'ancient', kit: { ...TEMPLE, grounds: { ...TEMPLE.grounds, 'sandstone block': { as: 'whole', stone: { ...( TEMPLE.grounds!.other as unknown as { face: { block: object } } ).face.block, fine: 0.022, edge: 0.03, wears: 0.3 } as never } } } }, { as: 'city', kit: { roofs: { other: { cover: { as: 'lines', name: 'stone roof rib', thick: 0.12, shows: 0.24, most: 0.9, older: 0.3, variants: 8, member: [ strip( STONE, Array.from( { length: 12 }, ( _, k ) => { const t = k / 11 * Math.PI; return [ - 0.12 + 0.12 * Math.sin( t ), 0.12 - 0.122 * Math.cos( t ) ] as const; } ), { rain: 0.5, dust: 0.3 }, 0.004, { fine: 0.022, along: 0.06 } ) ] }, under: { ...plateSkin( STONE, 'vault stone', { cell: 0.06 } ), thick: 0.02 }, ridge: [ strip( STONE, oblong( - 0.13, 0.13, - 0.02, 0.2 ), { rain: 0.4 }, 0.03, { fine: 0.02, along: 0.05 } ) ], verge: [ strip( STONE, oblong( - 0.2, 0.06, - 0.25, 0.1 ), { rain: 0.4 }, 0.02, { fine: 0.022, along: 0.05 } ) ] } }, fronts: { other: { cells: {}, other: { as: 'panel', skin: BALUSTERS( STONE ), at: 0.1 } } } } } ];
-const ROCK: GroundKit = { as: 'whole', stone: { ...( ANCIENT.forest.grounds!.other as unknown as { face: { block: object } } ).face.block, ...LICHENED( { ...STONE_GREY } ), fine: 0.05, edge: 0.12, wears: 0.6, chips: undefined } as never };
+const TEMPLE = mossed( ANCIENT.sandstone ) as AncientKit, STONE = LICHENED( STONE_GREY ), KHMER: Hands[] = [ { as: 'ancient', kit: { ...TEMPLE, grounds: { ...TEMPLE.grounds, 'sandstone block': { as: 'whole', stone: { ...( TEMPLE.grounds!.other as unknown as { face: { block: object } } ).face.block, fine: 0.016, edge: 0.03, wears: 0.3 } as never } } } }, { as: 'city', kit: { roofs: { other: { cover: { as: 'lines', name: 'stone roof rib', thick: 0.12, shows: 0.24, most: 0.9, older: 0.3, variants: 8, member: [ strip( STONE, Array.from( { length: 12 }, ( _, k ) => { const t = k / 11 * Math.PI; return [ - 0.12 + 0.12 * Math.sin( t ), 0.12 - 0.122 * Math.cos( t ) ] as const; } ), { rain: 0.5, dust: 0.3 }, 0.004, { fine: 0.022, along: 0.06 } ) ] }, under: { ...plateSkin( STONE, 'vault stone', { cell: 0.06 } ), thick: 0.02 }, ridge: [ strip( STONE, oblong( - 0.13, 0.13, - 0.02, 0.2 ), { rain: 0.4 }, 0.03, { fine: 0.02, along: 0.05 } ) ], verge: [ strip( STONE, oblong( - 0.2, 0.06, - 0.25, 0.1 ), { rain: 0.4 }, 0.02, { fine: 0.022, along: 0.05 } ) ] } }, fronts: { other: { cells: {}, other: { as: 'panel', skin: BALUSTERS( STONE ), at: 0.1 } } } } } ];
 
+/** A step cut from the rock of the place. */
+const ROCK_STEP: GroundKit = { as: 'whole', stone: { ...( ANCIENT.forest.grounds!.other as unknown as { face: { block: object } } ).face.block, ...LICHENED( STONE_GREY ), fine: 0.022, edge: 0.03, wears: 0.6 } as never };
 /** Leaves of a palm or long grass tied on in shocks, old and brown, ragged where they hang over the eave. */
-const TIED = ( ANCIENT.mountain.roofs!.other as unknown as { cover: Straw } ).cover, RAGGED: Straw = { ...TIED, of: { ...TIED.of, reach: 0.5, strays: 0.12, uneven: 0.09, tuft: { ...TIED.of.tuft, age: [ 0.62, 0.95 ], stray: 0.09, bent: 0.2, hangs: 0.09 } }, ridge: { ...TIED.ridge, reach: 0.36, strays: 0.11, uneven: 0.08, tuft: { ...TIED.ridge.tuft, age: [ 0.62, 0.95 ], stray: 0.09, bent: 0.2, hangs: 0.09 } } };
+const TIED = ( ANCIENT.mountain.roofs!.other as unknown as { cover: Straw } ).cover, RAGGED: Straw = { ...TIED, of: { ...TIED.of, reach: 0.5, strays: 0.12, uneven: 0.09, tuft: { ...TIED.of.tuft, age: [ 0.28, 0.72 ], stray: 0.09, bent: 0.2, hangs: 0.09 } }, ridge: { ...TIED.ridge, reach: 0.36, strays: 0.11, uneven: 0.08, tuft: { ...TIED.ridge.tuft, age: [ 0.28, 0.72 ], stray: 0.09, bent: 0.2, hangs: 0.09 } } };
 
-/** A white house as one sees it from its lane and not from an arm's length: its plaster is one skin over a whole wall, in a net four times as wide. */
-const WHITE_HOUSE = { ...HOUSES.south, ...Object.fromEntries( ( [ 'walls', 'below' ] as const ).map( ( k ) => { const m = HOUSES.south[ k ] as Masonry; return [ k, { ...m, bands: m.bands.map( ( b ) => b.coat ? { ...b, coat: { ...b.coat, fine: 4 * b.coat.fine } } : b ) } ]; } ) ) } as HouseKit;
+/**
+ * A white house as one sees it from its lane and not from an arm's length: its plaster is one skin over a whole wall, in
+ * a net five times as wide, the bricks under it are coarser, and the rain's black tongues down it are as broad as an arm. `limed`: it is limed again
+ * every few years, so that none of it has come off and the rain has marked it only under the coping.
+ */
+const whiteHouse = ( limed: boolean ): HouseKit => {
+
+	const seen = ( c: Coat ): Coat => {
+
+		const [ pale, tongues, coping, damp ] = c.skin.coats;
+		return { ...c, fine: 5 * c.fine, off: { ...c.off, length: 1.1, share: limed ? - 0.2 : 0.1 }, skim: { ...c.skim, share: limed ? 0 : 0.1 }, skin: { ...c.skin, coats: [
+			{ ...pale, share: limed ? 0.16 : 0.34, length: 0.5 }, ...limed ? [] : [ { ...tongues, share: 0.3, length: 0.13, streak: 11, from: [ 0.6, 1.12 ] as const } ],
+			{ ...coping, share: limed ? 0.3 : 0.62, length: 0.12, streak: 5 }, { ...damp, share: limed ? 0.24 : 0.6, length: 0.3 },
+		] } };
+
+	};
+	const walls = ( m: Masonry ): Masonry => ( { ...m, bands: m.bands.map( ( b ) => b.coat ? { ...b, block: { ...b.block, fine: 2.5 * b.block.fine }, bed: { ...b.bed, fine: 2.5 * b.bed.fine }, coat: seen( b.coat ) } : b ) } );
+	return { ...HOUSES.south, walls: walls( HOUSES.south.walls as Masonry ), below: walls( HOUSES.south.below as Masonry ) } as HouseKit;
+
+};
 
 /** Each part by its name. */
 export const HANDS: Readonly<Record<string, readonly Hands[]>> = {
@@ -95,9 +114,9 @@ export const HANDS: Readonly<Record<string, readonly Hands[]>> = {
 	layered: own( { walls: { other: faced( plateSkin( dyed( CAST_GREY, [ 0.17, 0.15, 0.125 ] ), 'core wall' ) ) }, posts: { other: { look: dyed( CAST_GREY, [ 0.5, 0.44, 0.37 ] ), wear: { rain: 0.3 } } }, fronts: { other: WINDOWS.shop } } ), 'glass wings': own( {} ), 'pale street': own( {} ), 'white steps': own( { fronts: { other: WINDOWS.caps }, rooms: { ...ROOMS } } ), 'pale frame': own( {} ), curtain: own( {} ),
 	'coloured flats': own( { fronts: { other: WINDOWS.wooden }, floors: { roof: FLOORS.felted } } ), 'white tower': rendered( [ 0.66, 0.65, 0.61 ] ), 'white blind': rendered( [ 0.55, 0.53, 0.48 ] ), brick: own( {} ), rust: own( {} ), dark: own( {} ), plaza: own( {} ), 'concrete core': own( { posts: { other: { look: STONE_GREY, wear: { rain: 0.5 } }, concrete: { look: STONE_GREY, wear: { rain: 0.5 } } } } ), 'yellow walk': own( {} ),
 	'concrete feet': own( {} ), 'wood court': own( {} ), turf: own( {} ), garden: own( {} ), 'rock flags': own( { floors: { other: { slab: { look: STONE, wear: { rain: 0.3, dust: 0.3 }, round: 0.05 } }, 'rock flag': { slab: { look: STONE, wear: { rain: 0.3, dust: 0.3 }, round: 0.05 } } } } ),
-	'steel cube': own( { posts: { other: { look: ZINC }, steel: { look: ZINC } }, floors: { 'steel grille': { joists: { member: flatBar( ZINC, - 0.0025, 0.0025, - 0.035, 0, { dust: 0.3 } ), apart: 0.034 }, edge: flatBar( ZINC, - 0.006, 0, - 0.05, 0.004 ) } } } ), 'pale yard': own( {} ), wood: own( { fronts: { other: windowOf( WOODEN, paint( [ 0.5, 0.29, 0.07 ], 0.05, 0.55 ) ) }, grounds: { 'rock step': { as: 'whole', stone: { ...( ROCK as { stone: object } ).stone, fine: 0.022, edge: 0.03 } as never } } } ), bark: own( { bars: { other: { look: TRUNK }, wood: { look: TRUNK } } } ),
+	'steel cube': own( { posts: { other: { look: ZINC }, steel: { look: ZINC } }, floors: { 'steel grille': { joists: { member: flatBar( ZINC, - 0.0025, 0.0025, - 0.035, 0, { dust: 0.3 } ), apart: 0.034 }, edge: flatBar( ZINC, - 0.006, 0, - 0.05, 0.004 ) } } } ), 'pale yard': own( {} ), wood: own( { fronts: { other: windowOf( WOODEN, paint( [ 0.5, 0.29, 0.07 ], 0.05, 0.55 ) ) }, grounds: { 'rock step': ROCK_STEP } } ), bark: own( { bars: { other: { look: TRUNK }, wood: { look: TRUNK } } } ),
 	'ragged thatch': [ { as: 'ancient', kit: { walls: {}, roofs: { other: { cover: RAGGED } } } as unknown as AncientKit } ],
 	sandstone: KHMER, 'sandstone blocks': KHMER, 'dark deck': own( {} ), 'brick a': bricks( BRICKED.red ), 'brick b': bricks( BRICKED.brown ), 'pale block': own( { walls: { other: faced( CASTS.fair ), parapet: headed( faced( GREY_FACE ), coping( STONE_GREY, 0.25 ) ) }, fronts: { other: WINDOWS.steel } } ), road: own( {} ),
 	'brick old': bricks( BRICKED.red, WINDOWS.wooden ), 'cream old': rendered( [ 0.55, 0.47, 0.32 ] ), 'red old': rendered( [ 0.4, 0.17, 0.11 ] ), 'white old': rendered( [ 0.62, 0.6, 0.54 ] ), timber: own( {} ), glass: own( {} ), 'timber things': own( {} ), paved: own( {} ),
-	panels: [ { as: 'city', kit: CITY_LISTS.panels } ], abbey: [ { as: 'europe', kit: EUROPE_LISTS.abbey } ], 'white tall': [ { as: 'china', kit: WHITE_HOUSE } ], forest: [ { as: 'ancient', kit: ANCIENT.forest as AncientKit } ],
+	panels: [ { as: 'city', kit: CITY_LISTS.panels } ], abbey: [ { as: 'europe', kit: EUROPE_LISTS.abbey } ], 'white tall': [ { as: 'china', kit: whiteHouse( false ) } ], 'white tall, limed': [ { as: 'china', kit: whiteHouse( true ) } ], forest: [ { as: 'ancient', kit: ANCIENT.forest as AncientKit } ],
 };

@@ -9,7 +9,7 @@ import { type Look, type Member, coarseOf, drawn, drawnAlong, oblong, strip } fr
 import { X, Y } from '../Laying.ts';
 import { BAMBOOS, straight } from '../china/Bamboos.ts';
 import { type Grow, body, growing } from '../dense/Shapes.ts';
-import { BOULDER, CABLE, FIBRE, GILT, GLAZED, ROOT, SILVER_ROOT, SPRAYED, STEM, TRUNK, WITHY } from './Stuffs.ts';
+import { BOULDER, CABLE, FIBRE, GILT, GLAZED, MOSSY_ROOT, ROOT, SILVER_ROOT, SPRAYED, STEM, TRUNK, WITHY } from './Stuffs.ts';
 
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], far = ( a: Readonly<Vec>, b: Readonly<Vec> ) => Math.hypot( a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ), tidy = ( v: number, k = 200 ) => Math.round( v * k ) / k;
 /** Places as they are from the first of them, turned about the upright so that the farthest lies along x: two that differ only in where they stand are the same. */
@@ -34,7 +34,7 @@ const STEEL = SPRAYED( [ 0.23, 0.075, 0.1 ] ), GREY_STEEL = SPRAYED( [ 0.2, 0.2,
 /** What is one even tube from end to end. */
 const TUBES: Readonly<Record<string, { look: Look; sides: number; step: number; flutes?: number }>> = {
 	rib: { look: STEEL, sides: 10, step: 0.35 }, ring: { look: STEEL, sides: 8, step: 0.35 }, cable: { look: CABLE, sides: 6, step: 1 }, rod: { look: GREY_STEEL, sides: 10, step: 0.12 },
-	root: { look: ROOT, sides: 12, step: 0.1, flutes: 0.34 }, trunk: { look: TRUNK, sides: 14, step: 0.09, flutes: 0.3 }, pole: { look: TRUNK, sides: 11, step: 0.12, flutes: 0.12 }, withy: { look: WITHY, sides: 6, step: 0.07, flutes: 0.1 },
+	root: { look: ROOT, sides: 12, step: 0.1, flutes: 0.34 }, 'mossy root': { look: MOSSY_ROOT, sides: 11, step: 0.1, flutes: 0.38 }, trunk: { look: TRUNK, sides: 14, step: 0.09, flutes: 0.3 }, pole: { look: TRUNK, sides: 11, step: 0.12, flutes: 0.12 }, withy: { look: WITHY, sides: 6, step: 0.07, flutes: 0.1 },
 };
 /** Bodies turned round an upright: a dome of leaf gold, columns of glazed clay, the head of a column that opens into a bowl. */
 const TURNED: Readonly<Record<string, Look>> = { gilt: GILT, 'glazed blue': GLAZED( [ 0.03, 0.09, 0.32 ] ), 'glazed red': GLAZED( [ 0.34, 0.045, 0.03 ] ), bowl: FIBRE.white };
@@ -59,7 +59,7 @@ export function stranded( s: Structure, strands: readonly CreptStrand[] ): void 
 
 			// ( what a stream has rolled: a few round lumps run into one, then worn; the second place says how it lies )
 			const [ at, to ] = line, way = less( to, at ), l = Math.hypot( ...way ) || 1;
-			s.place( s.kind( 'boulder', [ tidy( coarse ) ], 9, ( mesh, own ) => { const rng = mulberry32( own ), some = Array.from( { length: 5 }, () => { const a = 6.28 * rng(), q = 0.42 * Math.sqrt( rng() ), p: Vec = [ 1.25 * q * Math.cos( a ), 0.3 * ( rng() - 0.55 ), q * Math.sin( a ) ], r = 0.34 + 0.2 * rng(); return { line: [ p, [ p[ 0 ] + 0.3 * ( rng() - 0.5 ), p[ 1 ], p[ 2 ] + 0.3 * ( rng() - 0.5 ) ] as Vec ], radius: [ r, 0.9 * r ] }; } ); growMolten( mesh, strip( BOULDER, [], undefined, 0, { fine: 0.05 * k } ).look, some, own, { fills: 0.14, furrows: 0.09 } ); } ), at, way.map( ( v ) => v / l ) as Vec, Y, { size: radius[ 0 ], older: 0.3 * s.rng() } );
+			s.place( s.kind( 'boulder', [ tidy( coarse ) ], 9, ( mesh, own ) => { const rng = mulberry32( own ), some = Array.from( { length: 5 }, ( _, i ) => { const a = 1.26 * i + rng(), q = 0.25 + 0.2 * rng(), t = a + 1.2 + 0.7 * rng(), l = 0.3 + 0.35 * rng(), p: Vec = [ 1.2 * q * Math.cos( a ), 0.34 * ( rng() - 0.6 ), q * Math.sin( a ) ], r = 0.24 + 0.16 * rng(); return { line: [ p, [ p[ 0 ] + l * Math.cos( t ), p[ 1 ] + 0.2 * ( rng() - 0.5 ), p[ 2 ] + l * Math.sin( t ) ] as Vec ], radius: [ r, ( 0.65 + 0.4 * rng() ) * r ] }; } ); growMolten( mesh, strip( BOULDER, [], undefined, 0, { fine: 0.05 * k } ).look, some, own, { fills: 0.09, furrows: 0.2 } ); } ), at, way.map( ( v ) => v / l ) as Vec, Y, { size: radius[ 0 ], older: 0.3 * s.rng() } );
 			return;
 
 		}

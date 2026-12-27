@@ -32,7 +32,7 @@ export interface Green {
 	/** where climbers are rooted, if not where they come by themselves */
 	climbs?: readonly Vec[];
 	/** trees that sit on the building and let their roots down: where, how large */
-	stranglers?: ReadonlyArray<{ at: Vec; size: number; roots: number; /** which tree, if not a small fig */ of?: string; /** how thick its roots are at most, metres */ most?: number }>;
+	stranglers?: ReadonlyArray<{ at: Vec; size: number; roots: number; /** which tree, if not a small fig */ of?: string; /** how thick its roots are at most, metres */ most?: number; /** its roots only: the tree itself stands there already */ rootsOnly?: boolean }>;
 	/** only plants that are good for this ( the characters' `kinds` ) */
 	kinds?: string;
 	/** how many times as often one is chosen, by its name */
@@ -155,12 +155,12 @@ export function greenOn( house: Skeleton, green: Green, aging?: Aging, beside: r
 	const sits = [ ...green.stranglers ?? [] ], splits = lives.filter( ( c ) => c.kinds?.split( ' ' ).includes( 'splits' ) ), figs = splits.some( ( c ) => c.of === 'little-fig' );
 	if ( ! green.stranglers && wild > 0.55 ) { const heads = all.filter( ( s ) => ( s.on === 'head' || s.on === 'roof' && s.out[ 1 ] > 0.8 || s.on === 'body' && s.out[ 1 ] > 0.8 ) && s.sky > 0.55 && ! s.gap && s.at[ 1 ] > base + 2 && s.room > 4 ).sort( ( a, b ) => lotAt( a.at, 61 + seed ) - lotAt( b.at, 61 + seed ) ); const room = heads.reduce( ( a, s ) => a + s.size ** 2, 0 ); for ( const s of heads ) { if ( sits.length >= 0.35 + ( much * wild - 0.35 ) * 0.09 * room || sits.length > ( s.on === 'body' ? 25 : 14 ) ) break; if ( sits.every( ( q ) => Math.hypot( q.at[ 0 ] - s.at[ 0 ], q.at[ 1 ] - s.at[ 1 ], q.at[ 2 ] - s.at[ 2 ] ) > 5.5 ) && much > 0.4 ) if ( ! figs && splits.length ) { const c = splits[ Math.floor( lotAt( s.at, 67 ) * splits.length ) ]; sits.push( { of: c.of, at: s.at, size: c.sizes[ 0 ] + ( c.sizes[ 1 ] - c.sizes[ 0 ] ) * 0.8 * much * lotAt( s.at, 62 ), roots: Math.floor( 3 * lotAt( s.at, 63 ) ), most: 0.05 } ); } else sits.push( { ...s.on === 'body' && lotAt( s.at, 67 ) < 0.55 ? { of: 'laurel-tree' } : {}, at: s.at, size: ( s.on === 'body' && lotAt( s.at, 67 ) >= 0.55 ? 1.5 : 1 ) * ( 0.45 + 0.75 * much * lotAt( s.at, 62 ) ), roots: 3 + Math.round( 8 * much * lotAt( s.at, 63 ) ) } ); } }
 	const trees: PlantPut[] = [];
-	for ( const { at, size, roots, of, most = 0.15 * size } of sits ) {
+	for ( const { at, size, roots, of, most = 0.15 * size, rootsOnly } of sits ) {
 
 		// ( they go out to every side and come down where each meets the ground, most of them not far off )
 		const from = nearestSteads( all, at, 4, ( s ) => s.on !== 'ground' ), ends = Array.from( { length: roots }, ( _, k ) => { const a = 2 * Math.PI * ( k + 0.8 * lotAt( at, 70 + k ) ) / roots, r = size * ( 0.35 + 1.9 * lotAt( at, 120 + k ) ** 1.4 ); return nearestSteads( all, [ at[ 0 ] + r * Math.cos( a ) * 1.3, base, at[ 2 ] + r * Math.sin( a ) ], 1, ( s ) => s.on === 'ground' && s.sky > 0.05 )[ 0 ]; } ).filter( ( e, k, are ) => e !== undefined && are.indexOf( e ) === k );
 		strands.push( ...rootedOver( all, { of: 'root', roots: from, ends, count: roots, far: 60, rises: - 0.35, wanders: 0.75, joins: roots > 16 ? 0.12 : 0.32, apart: 0.1, tip: Math.min( 0.018 * size + 0.02, 0.45 * most ), swells: 0.55, most, seed, eases: ( s ) => s.gap ? 0.5 : s.on === 'ground' ? 0.7 : s.out[ 1 ] < - 0.3 ? 0.15 : 1 } ) );
-		trees.push( { of: of ?? 'little-fig', seed: 1 + Math.floor( 3 * lotAt( at, 64 ) ), at: [ at[ 0 ], at[ 1 ] - 0.05, at[ 2 ] ], x: [ Math.cos( 6.28 * lotAt( at, 65 ) ), 0, Math.sin( 6.28 * lotAt( at, 65 ) ) ], y: [ 0, 1, 0 ], size } );
+		if ( ! rootsOnly ) trees.push( { of: of ?? 'little-fig', seed: 1 + Math.floor( 3 * lotAt( at, 64 ) ), at: [ at[ 0 ], at[ 1 ] - 0.05, at[ 2 ] ], x: [ Math.cos( 6.28 * lotAt( at, 65 ) ), 0, Math.sin( 6.28 * lotAt( at, 65 ) ) ], y: [ 0, 1, 0 ], size } );
 
 	}
 

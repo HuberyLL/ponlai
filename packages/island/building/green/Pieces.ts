@@ -28,7 +28,7 @@ castBy( {
 	mat: ( s, { thick }, [ w, h ], at, p, cut ) => s.place( s.kind( 'turf mat', [ w, h, coarseOf( s ) ], cut ? 1 : 5, ( mesh, own ) => {
 
 		const o = own % 193, g = growing( mesh, own, 0.05 * Math.sqrt( coarseOf( s ) ) );
-		pane( g, THATCH, [ w + 0.03, h + 0.05 ], ( u, v ) => { const e = Math.min( w / 2 + 0.015 - Math.abs( u ), v + h / 2 + 0.025 ); return [ u, v, - thick * ( 0.12 + 0.9 * ( 1 - smoothstep( 0, 0.05, e ) ) ) + 0.018 * noise3( u / 0.22 + o, v / 0.22, 1 ) + 0.012 * noise3( u / 0.07, v / 0.07 + o, 2 ) ]; }, {} );
+		pane( g, THATCH, [ w + 0.03, h + 0.05 ], ( u, v ) => { const e = Math.min( w / 2 + 0.015 - Math.abs( u ), v + h / 2 + 0.025 ); return [ u, v, - thick * ( 0.12 + 0.32 * ( 1 - smoothstep( 0, 0.07 + 0.05 * noise3( u / 0.11, o, v / 0.11 ), e ) ) ) + 0.034 * noise3( u / 0.22 + o, v / 0.22, 1 ) + 0.012 * noise3( u / 0.07, v / 0.07 + o, 2 ) ]; }, {} );
 
 	} ), at, p.along, p.up, { older: 0.3 * s.rng() } ),
 	/** a bar turned on a lathe, ring over ring, from sill to lintel */
