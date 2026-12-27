@@ -2,7 +2,7 @@
 // Where every scale and every blade is at a second. Those that lie on the shape open and shut as a wave goes by, one after
 // the other; blades fly beside it, and roll as a shoal does when it turns. A piece comes in on an arc, faster and faster, and stops dead;
 // one that is let go flies on with what speed the shape had, and falls. Behind each blade hangs what light it has just drawn.
-struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32 }
+struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shines: f32, blade: f32, shut: f32, lot: f32, bend: f32, sharp: f32, outward: u32, heat: f32, locks: f32 }
 
 @group( 0 ) @binding( 0 ) var<uniform> now: Now;
 @group( 0 ) @binding( 1 ) var<storage, read> keen: array<Keen>;
@@ -10,7 +10,7 @@ struct Found { root: vec3f, wide: f32, ahead: vec3f, long: f32, off: vec3f, shin
 @group( 0 ) @binding( 3 ) var<storage, read> pieces: array<Piece>;
 @group( 0 ) @binding( 4 ) var<storage, read_write> found: array<Found>;
 @group( 0 ) @binding( 5 ) var<storage, read_write> filings: array<Speck>;
-@group( 0 ) @binding( 6 ) var<uniform> gold: vec4f;
+@group( 0 ) @binding( 6 ) var<uniform> edges: array<vec4f, 2>;
 
 /** Metres a second each second: a little less than a stone falls, for steel this thin planes. */
 const FALLS = 7.0;
@@ -27,7 +27,7 @@ fn crest( phase: f32 ) -> f32 {
 }
 
 /** How a piece is held at a second, while the shape has it: where its root is, and which way it lies. `open`: how far it stands off its neighbours. */
-struct Held_ { l: Lies, open: f32, crest: f32, outward: vec3f }
+struct Held_ { l: Lies, open: f32, crest: f32, outward: vec3f, heat: f32 }
 fn heldPiece( k: Keen, f: Form, p: Piece, blade: bool, long: f32, a: vec3f, b: vec3f, second: f32 ) -> Held_ {
 
 	let t = second - f.begins;
@@ -49,12 +49,24 @@ fn heldPiece( k: Keen, f: Form, p: Piece, blade: bool, long: f32, a: vec3f, b: v
 	let high = crest( phase + 0.03 * ( a.x - 0.5 ) );
 	// (all that lie side by side turn by the same wave, each a few degrees after the one before it and hardly any on its own: so what light they turn back is one band that goes over them)
 	let rolls = sin( 2 * PI * 0.7 * phase );
+	// (where a crest goes by a few scrape on one another, each time others: their edges are hot, and soon cold again)
+	let scrapes = chances( vec3u( p.lot, 83, u32( floor( phase ) + 64 ) ), 0 ).x;
+	let heat = select( 0.0, exp( - 9 * fract( phase ) / max( k.pace, 0.05 ) ), scrapes < 0.1 );
 	var ahead = l.y * k.heads;
 	var side = l.x * k.heads;
+	// (toward its end it comes apart, and what is left of it there flies by itself)
+	let frays = max( 1 - select( 1 - p.on, p.on, k.heads > 0 ) / max( k.frays, 1e-3 ), 0 );
+	l.at += l.z * ( frays * frays * k.away * ( 0.5 + 2.5 * a.z ) ) + side * ( frays * k.away * 2 * ( b.y - 0.5 ) );
 	var open = 1.0;
 	var tilt: f32;
 	var roll: f32;
-	if ( blade ) {
+	if ( k.locks > 0 ) {
+
+		open = 0;
+		tilt = 0.03;
+		roll = 0.05 * sin( 2 * PI * 0.6 * phase + 1 );
+
+	} else if ( blade ) {
 
 		// a shoal: all beside one another, and each rolls a little after the one before it
 		roll = 0.6 * rolls + 0.08 * ( b.x - 0.5 );
@@ -74,11 +86,13 @@ fn heldPiece( k: Keen, f: Form, p: Piece, blade: bool, long: f32, a: vec3f, b: v
 		l.at += l.z * ( 0.05 * k.row + loose * k.away * ( 0.1 + 0.9 * a.z * a.z ) ) + ahead * ( loose * long * 1.4 * ( a.x - 0.5 ) ) + side * ( loose * k.wide * 1.6 * ( b.y - 0.5 ) );
 
 	}
+	// (what flies straight ahead spins about its way)
+	roll += k.darts * 2 * PI * ( t * ( 1.0 + 2.0 * a.z ) + b.x );
 	let off = l.z * cos( roll ) + side * sin( roll );
 	let up = ahead * cos( tilt ) + off * sin( tilt );
 	let faces = normalize( off - up * dot( off, up ) );
 	// (told from its root on; it lies about its middle)
-	return Held_( Lies( l.at - up * ( 0.5 * long ), cross( up, faces ), up, faces ), open, high, outward );
+	return Held_( Lies( l.at - up * ( 0.5 * long ), cross( up, faces ), up, faces ), open, high, outward, heat );
 
 }
 
@@ -98,15 +112,17 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 	// how large it is: of blades few are long
 	var long = 2.2 * k.row * p.size * mix( 0.94, 1.1, a.x );
 	var wide = 0.6 * k.wide * p.size * f32( p.of_ >> 24 ) / 255;
+	if ( k.locks > 0 ) { long = 2.2 * k.row; }
 	if ( blade ) {
 
-		long = k.blade * mix( 0.5, 1, a.y * a.y );
+		long = k.blade * mix( 0.6, 1, a.y );
 		wide = long * mix( 0.055, 0.085, a.x );
 
 	}
 
 	// when it comes, and when it goes: one after the other along the shape, a few out of turn
-	let turn_ = clamp( mix( p.on, c.x, select( 0.22, 0.6, blade ) ), 0, 1 );
+	let turn_ = clamp( mix( p.on, c.x, select( select( 0.22, 0.6, blade ), 0.0, k.locks > 0 ) ), 0, 1 );
+	if ( c.z < 0.75 * ( 1 - select( 1 - p.on, p.on, k.heads > 0 ) / max( k.frays, 1e-3 ) ) ) { return none; }
 	var due = - 1e3;
 	if ( f.comes > 0.02 ) { due = dueAt( f, false, turn_ * 0.999 ).x; }
 	var ends = 1e6;
@@ -118,7 +134,8 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 	var h = heldPiece( k, f, p, blade, long, a, b, select( second, f.begins + ends, gone > 0 ) );
 	// (what swims is slim, as a fish is; what lies shut has to cover)
 	if ( ! blade ) { let loose = smoothstep( 0.3, 1.0, h.open ); wide *= 1 - 0.45 * loose; long *= 1 + 0.35 * loose; }
-	var shines = 0.3 + 2.5 * h.crest;
+	var shines = 0.4 + 0.9 * h.crest;
+	var heat = h.heat;
 	if ( comes < 1 && gone <= 0 ) {
 
 		// on its way in: along the shape and down onto it
@@ -129,7 +146,7 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 		h.l = Lies( h.l.at, round_( h.l.x, h.l.y, tumbles ), h.l.y, round_( h.l.z, h.l.y, tumbles ) );
 		wide *= smoothstep( 0.0, 0.3, comes );
 		long *= smoothstep( 0.0, 0.2, comes );
-		shines = 0.6 + left;
+		heat = 0;
 		h.open = 1;
 
 	} else if ( gone <= 0 ) {
@@ -138,7 +155,7 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 		let rests = since - due;
 		let ring = 0.22 * exp( - 13 * rests ) * sin( 75 * rests );
 		h.l = Lies( h.l.at, h.l.x, h.l.y * cos( ring ) + h.l.z * sin( ring ), h.l.z * cos( ring ) - h.l.y * sin( ring ) );
-		shines += 2.5 * exp( - 8 * rests );
+		heat = max( heat, exp( - 9 * rests ) );
 
 	} else {
 
@@ -154,11 +171,12 @@ fn pieceAt( p: Piece, k: Keen, second: f32 ) -> Found {
 		wide *= 1 - smoothstep( 0.2, 0.95, old );
 		long *= 1 - 0.6 * smoothstep( 0.6, 1.0, old );
 		h.l.at -= h.l.y * ( 0.5 * long );
-		shines = ( 0.6 + 2 * exp( - 6 * gone ) ) * ( 1 - smoothstep( 0.6, 1.0, old ) );
+		shines = 1 - smoothstep( 0.6, 1.0, old );
+		heat = select( 0.0, exp( - 7 * gone ), c.x < 0.4 );
 		h.open = 1;
 
 	}
-	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge, select( 0.0, 1.0, blade ), 1 - h.open, a.z, 0.3 * ( b.z - 0.5 ), k.sharp, pack4x8snorm( vec4f( h.outward, 0 ) ) );
+	return Found( h.l.at, wide, h.l.y, long, h.l.z, shines * k.edge * select( 0.3, 1.0, k.locks > 0 ), select( 0.0, 1.0, blade ), 1 - h.open, a.z, 0.3 * ( b.z - 0.5 ), k.sharp, pack4x8snorm( vec4f( h.outward, select( 0.0, 1.0, ! blade && k.blades > 0 ) ) ), heat * k.edge, k.locks * select( 1.0, 2.0, p.on > 0.9 ) );
 
 }
 
@@ -189,7 +207,7 @@ const LASTS = 0.13;
 		let b = pieceAt( p, k, now.time - ( part + 1 ) * step_ );
 		let left = 1 - ( part + 0.5 ) / f32( DRAWN_OUT );
 		var out: Speck;
-		if ( a.wide > 0 && b.wide > 0 ) { out = Speck( a.root, 0.06 * a.wide * left, b.root, left * left, mix( gold.rgb, vec3f( brightness( gold.rgb ) ), 0.5 ) * k.trail, 0.2, 0, 0, id.x, 0 ); }
+		if ( a.wide > 0 && b.wide > 0 ) { out = Speck( a.root, 0.06 * a.wide * left, b.root, left * left, edges[ 0 ].rgb * k.trail, 0.2, 0, 0, id.x, 0 ); }
 		filings[ id.x ] = out;
 		return;
 

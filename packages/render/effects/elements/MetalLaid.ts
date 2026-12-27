@@ -139,7 +139,7 @@ export function laid( shape: Shape, { wide, long, most, varied = 0, upTo = 1 }: 
 
 		const there = known.get( i );
 		if ( there ) return there;
-		const p = at3( at, i ), own = at3( off, i ), way = [ 0, 0, 0 ], sum = [ 0, 0, 0, 0, 0, 0 ], mean = [ 0, 0, 0 ];
+		const p = at3( at, i ), own = at3( off, i ), way = [ 0, 0, 0 ], every = [ 0, 0, 0 ], sum = [ 0, 0, 0, 0, 0, 0 ], mean = [ 0, 0, 0 ];
 		let n = 0, bends = 0, same = 0;
 		near.each( p, reach, ( j, far ) => {
 
@@ -147,6 +147,7 @@ export function laid( shape: Shape, { wide, long, most, varied = 0, upTo = 1 }: 
 			n ++;
 			for ( let c = 0; c < 3; c ++ ) mean[ c ] += q[ c ] - p[ c ];
 			for ( let r = 0, k = 0; r < 3; r ++ ) for ( let c = r; c < 3; c ++, k ++ ) sum[ k ] += ( q[ r ] - p[ r ] ) * ( q[ c ] - p[ c ] );
+			for ( let c = 0; c < 3; c ++ ) every[ c ] += a[ c ];
 			if ( facing < 0.2 ) return;
 			same ++;
 			for ( let c = 0; c < 3; c ++ ) way[ c ] += a[ c ];
@@ -158,11 +159,11 @@ export function laid( shape: Shape, { wide, long, most, varied = 0, upTo = 1 }: 
 		// (on the edge of something thin a piece does not lie across it: it stands on it, and is the edge)
 		const edge = flat > 0.6 && Math.abs( facing ) < 0.4, z = edge ? thin : own;
 		const agree = Math.hypot( ...way ) / Math.max( same, 1 ), t = Math.min( Math.max( ( agree - TOGETHER[ 0 ] ) / ( TOGETHER[ 1 ] - TOGETHER[ 0 ] ), 0 ), 1 ), swirls = 1 - t * t * ( 3 - 2 * t );
-		const round = cross( [ 0.12, 1, 0.3 ], p.map( ( v, c ) => v - middle[ c ] ) as unknown as Vec ), ahead = way.map( ( v, c ) => v / Math.max( same, 1 ) * ( 1 - swirls ) + unit( round.map( ( r ) => r + 1e-9 ) as unknown as Vec )[ c ] * swirls );
+		const round = cross( [ 0.12, 1, 0.3 ], p.map( ( v, c ) => v - middle[ c ] ) as unknown as Vec ), ahead = way.map( ( v, c ) => ( flat > 0.6 ? every[ c ] / n : v / Math.max( same, 1 ) ) * ( 1 - swirls ) + unit( round.map( ( r ) => r + 1e-9 ) as unknown as Vec )[ c ] * swirls );
 		const y = unit( ahead.map( ( v, c ) => v - z[ c ] * dot( ahead as unknown as Vec, z ) ) as unknown as Vec ), x = cross( y, z );
 		const least = edge || swirls > 0.5 ? 1 : BENDS / Math.max( bends / Math.max( same, 1 ) * wide, 1e-6 ), size = Math.min( Math.max( least, SMALLEST ), 1 ) * 2 ** ( varied * patches( p, 9 * wide ) );
 		let extent = 0;
-		near.each( p, reach, ( j ) => { const d = at3( at, j ).map( ( v, c ) => v - p[ c ] ) as unknown as Vec; if ( Math.abs( dot( d, y ) ) < 0.4 * long ) extent = Math.max( extent, Math.abs( dot( d, x ) ) ); } );
+		near.each( p, reach, ( j ) => { const d = at3( at, j ).map( ( v, c ) => v - p[ c ] ) as unknown as Vec; if ( Math.abs( dot( d, y ) ) < long ) extent = Math.max( extent, Math.abs( dot( d, x ) ) ); } );
 		const how = { x, y, z, swirls, size, fits: Math.min( Math.max( 1.8 * extent / ( wide * size ), 0.15 ), 1 ) };
 		known.set( i, how );
 		return how;

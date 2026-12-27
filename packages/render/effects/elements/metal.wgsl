@@ -29,7 +29,9 @@ struct Keen {
 	trail: f32,       // how bright the light is that a blade draws behind it
 	sharp: f32,       // how pointed its scales are: 0 blunt, as on armour, 1 straight to a point
 	darts: f32,       // 1: each points the way it moves, whichever way the shape's lines go
-	more: f32,
+	locks: f32,       // 1: they lock into one another, all in one plane, and make one thing with one edge
+	frays: f32,       // over what part of its way it comes apart toward its end
+	spare: vec3f,
 }
 /** Where a piece belongs: a line and how far along that, how it is turned there, how large it is over the others of its kind, how far on it is on the way that all go; `of`: which metal it is, from the ninth bit on which copy of the shape, and in the last eight how much narrower it is than its length says. */
 struct Piece { line_: u32, along: f32, turn: vec2u, size: f32, on: f32, of_: u32, lot: u32 }
