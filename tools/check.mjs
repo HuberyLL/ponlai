@@ -120,6 +120,7 @@ const all = [
 	...byFiles( 'render', 'slope-variance', 'framegraph', 'day-cycle', 'frame-pacer', 'weather-state', 'wind', 'local-lights', 'extensions', 'look-params', 'detail' ),
 	...byFiles( 'camera', 'camera' ),
 	...byFiles( 'state', 'state' ),
+	...byFiles( 'game/tools/items', 'items' ),
 	...( list === 'full' || markdownStaged() ? [ [ 'lint:docs', npm( 'lint:docs' ) ] ] : [] ),
 ];
 

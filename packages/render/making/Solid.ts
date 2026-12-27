@@ -40,6 +40,8 @@ export interface Layer {
 	levels?: number;
 	/** it ran while it was soft: the colour where it gathered in the hollows, and where it is thin on what stands out */
 	ran?: { low: Rgb; high: Rgb };
+	/** the part was dipped in it or had it poured over, and it covers only what lies beyond `to` along x, metres. There it ran down before it set: how far its border wanders, how many drops ran out of it round the part, how far the longest, and how thick it gathered along that border, metres */
+	poured?: { to: number; wanders: number; drops: number; long: number; bead: number };
 }
 
 /** What a solid part is made of and how it was finished. */
@@ -197,6 +199,22 @@ function flaked( n: Layer, seed: number ): ( x: number, y: number, z: number, so
 
 }
 
+/** How far above the border of what was poured over a part a place lies, metres, below 0 where none came. */
+function border( { to, wanders, drops, long }: NonNullable<Layer[ 'poured' ]>, x: number, y: number, z: number, seed: number ): number {
+
+	const own = chance( seed, 8 ) * 200, r = Math.hypot( y, z ) || 1e-9, c = y / r, s = z / r, turn = ( Math.atan2( s, c ) / ( 2 * Math.PI ) + 0.5 ) * drops, i = Math.floor( turn ), apart = 2 * Math.PI * r / Math.max( 1, drops );
+	let down = 0;
+	if ( drops ) for ( let k = i - 1; k <= i + 1; k ++ ) {
+
+		// (most of them stop at once; one that went on is a narrow tongue, round at its end, and draws the border down with it)
+		const h = key( ( k + drops ) % drops, 3, 1, seed ), wide = 0.0026 + 0.003 * chance( h, 1 ), off = Math.abs( turn - k - 0.2 - 0.6 * chance( h, 2 ) ) * apart / wide, far = long * chance( h, 3 ) ** 1.8;
+		down = Math.max( down, 0.3 * far * Math.exp( - 0.16 * off * off ), off < 1 ? far * ( 1 - off ** 4 ) ** 0.35 : 0 );
+
+	}
+	return x - to + down - wanders * ( noise3( 1.6 * c + own, 1.6 * s, 0.3 ) + 0.4 * noise3( 5 * c, 5 * s + own, 0.7 ) );
+
+}
+
 /** Round a stalk of straw that was trodden flat, across and up, as shares of its half width. */
 const STALK = [ [ - 1, 0 ], [ 0, 0.4 ], [ 1, 0 ], [ 0, - 0.4 ] ] as const;
 
@@ -251,6 +269,7 @@ function coated( n: Face, shape: Shape, { points, normals, faces, moved, torn, o
 	const sharp = Math.min( 1, 0.006 / reach );
 	// (as soft as the net asks, but never wider than a flake: on a coarse net a whole coat would come out half gone. A flake smaller than the net's cell fills only a part of it, and shows as much less)
 	const edges = layers.map( ( l ) => Math.min( 0.45 * n.fine, 0.3 * l.off.flake ) ), shows = layers.map( ( l ) => Math.min( 1, 1.5 * l.off.flake / n.fine ) ), painted = shape.paint ? new Float32Array( count * 5 ) : null, colours = new Float64Array( 5 );
+	const gathers = layers.map( ( l ) => l.poured ? new Float32Array( count ) : null );
 	let gilt = false;
 	for ( let p = 0; p < count; p ++ ) {
 
@@ -261,6 +280,14 @@ function coated( n: Face, shape: Shape, { points, normals, faces, moved, torn, o
 
 			if ( left <= 0 ) return;
 			left *= mix( 1, smoothstep( edges[ k ], - edges[ k ], gone[ k ]( x, y, z, sooner - ( l.off.rubbed ?? 0 ) * sharp * low[ p ] * 2 ) ), shows[ k ] );
+			if ( l.poured ) {
+
+				const over = border( l.poured, x, y, z, seed + 419 * ( k + 1 ) );
+				left *= smoothstep( - 0.5 * n.fine, 0.5 * n.fine, over );
+				gathers[ k ]![ p ] = over > 0 ? Math.exp( - ( ( ( over - 0.0012 ) / 0.0022 ) ** 2 ) ) : 0;
+				up += l.poured.bead * left * gathers[ k ]![ p ];
+
+			}
 			lies[ k ][ p ] = left;
 			let c = 0;
 			if ( l.cracks ) c = split[ k ]![ p ] = left * cracked( { ...l.cracks, deep: 0 }, x, y, z, own + 17 * k, seed + 733 + 31 * k, n.fine );
@@ -293,6 +320,8 @@ function coated( n: Face, shape: Shape, { points, normals, faces, moved, torn, o
 			spot.crack = Math.min( 1, 1.3 * ( split[ k ]?.[ p ] ?? 0 ) );
 			skins[ k ]( spot, own6 );
 			if ( l.ran ) for ( let c = 0; c < 3; c ++ ) own6[ c ] *= mix( 1, spot.hollow[ 0 ] > 0 ? l.ran.low[ c ] : l.ran.high[ c ], Math.min( 1, 1.6 * Math.abs( spot.hollow[ 0 ] ) ) );
+			// (it is deepest in colour where it stood thickest)
+			if ( l.ran && gathers[ k ] ) for ( let c = 0; c < 3; c ++ ) own6[ c ] *= mix( 1, l.ran.low[ c ], 0.8 * gathers[ k ]![ p ] );
 			// (a painter's colour takes the place of the coat's own, but not of what has settled on it)
 			if ( painted && k === last ) {
 

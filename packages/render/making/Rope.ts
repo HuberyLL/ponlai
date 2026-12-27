@@ -28,7 +28,7 @@ export interface LaidRope {
 	uneven: number;
 	/** fibres that stand off: on a metre, their length, metres, and how thick one is */
 	fuzz: { per: number; length: Span; thick: number };
-	/** the length over which an end has come apart, metres */
+	/** the length over which an end has come apart, metres; 0 where it was tucked away, waxed or burnt together */
 	frayed: number;
 	/** 0 new, 1 rotten; how unlike two strands are in tone */
 	age: number;
@@ -82,7 +82,7 @@ export function layRope( mesh: GrownMesh, rope: LaidRope, points: readonly Vec[]
 
 			const s = i * stride, open = parted( rope, s, line.length ), a = phase + turnsAt[ i ] + 0.1 * rope.uneven * noise3( s / D * 0.5, o, 2.2 ), d = centre * D * ( 1 + 0.16 * rope.uneven * noise3( s / D * 0.35, o, 3.3 ) + 2.2 * open ** 1.5 ), side = cross( line.t[ i ], line.n[ i ] );
 			middle.push( along( along( line.p[ i ], line.n[ i ], d * Math.cos( a ) + open * D * 0.8 * noise3( s / D * 0.4, o, 5 ) ), side, d * Math.sin( a ) + open * D * 0.8 * noise3( s / D * 0.4, o, 8 ) ) );
-			swell.push( thick * D * ( 1 + 0.13 * rope.uneven * noise3( s / D * 0.6, o, 4.4 ) + 0.07 * rope.uneven * noise3( s / D * 2.3, o, 5.5 ) ) * ( 1 - 0.45 * open ) );
+			swell.push( thick * D * ( 1 + 0.13 * rope.uneven * noise3( s / D * 0.6, o, 4.4 ) + 0.07 * rope.uneven * noise3( s / D * 2.3, o, 5.5 ) ) * ( 1 - 0.45 * open ) * ( rope.frayed > 0 ? 1 : Math.sqrt( smoothstep( - 0.05, 0.6, Math.min( s, line.length - s ) / D ) ) ) );
 
 		}
 		// (no two yarns are as thick as one another: where each begins round the strand, and how high it stands)
@@ -112,7 +112,8 @@ export function layRope( mesh: GrownMesh, rope: LaidRope, points: readonly Vec[]
 
 		}
 		out.grid( first, n, sides );
-		for ( const e of [ 0, 1 ] as const ) brush( mesh, rope, strand, swell, e, tone, rng );
+		// (one that was sealed has run together at its ends)
+		if ( rope.frayed > 0 ) for ( const e of [ 0, 1 ] as const ) brush( mesh, rope, strand, swell, e, tone, rng );
 
 	}
 	addFuzz( mesh.surface( rope.fibre ), rope, line, rng );
@@ -165,6 +166,7 @@ const parted = ( rope: LaidRope, s: number, length: number ) => rope.frayed > 0 
 export function addFibre( out: SurfaceMesh, at: Readonly<Vec>, way: Readonly<Vec>, up: Readonly<Vec>, length: number, radius: number, lift: number, tone: Readonly<Tone>, rng: Rng, rows = 5 ): void {
 
 	const first = out.count, side = cross( way, up ), curl = gauss( rng ) * 0.6, wave = gauss( rng ) * 0.35, p: Vec[] = [];
+	let n: Vec = [ up[ 0 ], up[ 1 ], up[ 2 ] ];
 	for ( let k = 0; k <= rows; k ++ ) {
 
 		const u = k / rows;
@@ -173,7 +175,10 @@ export function addFibre( out: SurfaceMesh, at: Readonly<Vec>, way: Readonly<Vec
 	}
 	for ( let k = 0; k <= rows; k ++ ) {
 
-		const a = p[ Math.max( 0, k - 1 ) ], b = p[ Math.min( rows, k + 1 ) ], t = unit( [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ] ), n = squareTo( up, t ), s = cross( t, n ), r = radius * ( 1 - 0.6 * k / rows );
+		const a = p[ Math.max( 0, k - 1 ) ], b = p[ Math.min( rows, k + 1 ) ], t = unit( [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ] ), r = radius * ( 1 - 0.6 * k / rows );
+		// (carried on from the one before, or it would turn over where the hair comes to stand upright)
+		n = squareTo( n, t );
+		const s = cross( t, n );
 		for ( let j = 0; j <= 3; j ++ ) {
 
 			const q = ( j % 3 ) / 3 * ROUND, d = along( [ n[ 0 ] * Math.cos( q ), n[ 1 ] * Math.cos( q ), n[ 2 ] * Math.cos( q ) ], s, Math.sin( q ) );

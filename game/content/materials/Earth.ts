@@ -51,6 +51,8 @@ export const GLAZES = {
 	/** in the sun of a dry land; dulled by feet; nearly dull, as on the tiles of a front; white, on a bathroom's; on the small cubes of a mosaic */
 	dryGlaze: { ...glaze, finish: { shine: 0.75, grain: 0.05 }, weathering: { ...glaze.weathering, grime: { colour: [ 0.3, 0.23, 0.15 ], open: 0.05, low: 0.35 }, lichen: { ...glaze.weathering.lichen, share: 0 }, moss: 0.05 } },
 	troddenGlaze: { ...glaze, finish: { shine: 0.42, grain: 0.2 }, weathering: { ...glaze.weathering, grime: { colour: [ 0.1, 0.08, 0.055 ], open: 0.1, low: 0.6 }, lichen: { ...glaze.weathering.lichen, share: 0 } } },
+	/** clay fired until it closed, so that it holds water by itself: even, with a faint sheen of the salt thrown into the fire; and what was dipped of it has a glaze */
+	stoneware: { ...glaze, shine: 0.46, finish: { shine: 0.8, grain: 0.05 }, grain: { side: 0.08, texels: 1024, rough: { length: 0.004, high: 0.000015, fall: 0.7 }, grains: [ { size: 0.0008, high: 0.000006, differ: 0.08, share: 0.5 } ], pits: [ { every: 0.007, radius: [ 0.0001, 0.0004 ], deep: 0.6, share: 0.3 } ], shade: 0.14, stain: 0.05 } },
 	satinGlaze: { ...glaze, finish: { shine: 0.5, grain: 0.2 }, weathering: { ...glaze.weathering, grime: { colour: [ 0.1, 0.09, 0.075 ], open: 0.12, low: 0.5 }, lichen: NONE, moss: 0.1 } },
 	whiteGlaze: { ...glaze, finish: { shine: 0.8, grain: 0 }, weathering: { ...glaze.weathering, grime: { colour: [ 0.2, 0.17, 0.12 ], open: 0.03, low: 0.4 }, lichen: NONE, moss: 0 } },
 	tessera: { ...glaze, finish: { shine: 0.75, grain: 0.05 }, weathering: { ...glaze.weathering, grime: { colour: [ 0.12, 0.11, 0.09 ], open: 0.07, low: 0.5 }, lichen: NONE, moss: 0 } },

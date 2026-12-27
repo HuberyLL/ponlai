@@ -8,6 +8,7 @@ import { mulberry32, noise3, smoothstep, type Rng } from '../util/noise.ts';
 import { type Vec, cross, gauss, mix, unit, vary } from '../vegetation/grown/Axis.ts';
 import type { GrownMesh } from '../vegetation/grown/GrownMesh.ts';
 import { type Chips, type Scoop, scoopAt, scooped } from './Chips.ts';
+import { type Flakes, scarred, struck } from './Flaked.ts';
 import { type Carving, type Form, type Lying, lieOf } from './Form.ts';
 import { type Body, netOf, trusted } from './Net.ts';
 import { type Face, growSolid } from './Solid.ts';
@@ -21,6 +22,10 @@ export interface Carved extends Face {
 	warped?: { length: number; high: number };
 	/** what its edges have lost */
 	chips?: Chips;
+	/** what was struck off it, for a stone that was made so */
+	flakes?: Flakes;
+	/** only so far from its cutting edge has it been ground ( a form with an edge, Form.ts ), metres: beyond that it is as it was struck or forged, which its `torn` says. `fades`: over how many metres the one goes over into the other, `ragged`: how far that line wanders */
+	ground?: { wide: number; fades: number; ragged: number };
 	/** the length over which it is worn here and fresh there, metres */
 	wears: number;
 	/** how much sooner than elsewhere its coats go at its foot: so much at the very end where x is least, fading out over so many metres */
@@ -76,6 +81,20 @@ function edgesOf( lies: Lying, fine: number ): Edges {
 
 }
 
+/** Places on a form's rim, where it looks neither to one of its broad faces nor to the other, and the way each looks. */
+function rimOf( lies: Lying ): { at: number[]; way: number[] } {
+
+	const size = lies.low.map( ( v, a ) => lies.high[ a ] - v ), thin = size.indexOf( Math.min( ...size ) ), { points, normals } = netOf( lies.far, lies.low, lies.high, Math.min( 0.0025, size[ thin ] / 5 ) ), at: number[] = [], way: number[] = [];
+	for ( let p = 0; p < points.length; p += 3 ) if ( Math.abs( normals[ p + thin ] ) < 0.5 ) for ( let k = 0; k < 3; k ++ ) {
+
+		at.push( points[ p + k ] );
+		way.push( normals[ p + k ] );
+
+	}
+	return { at, way };
+
+}
+
 function chipsOf( { per, deep, long }: Chips, { at, way, long: all }: Edges, rng: Rng ): Scoop[] {
 
 	const out: Scoop[] = [], count = at.length / 3;
@@ -95,6 +114,16 @@ export function growCarved( mesh: GrownMesh, n: Carved, seed: number ): void {
 	let has = known.get( n.form );
 	if ( ! has || has.carved !== n.carved || has.edge !== n.edge || has.fine !== n.fine ) known.set( n.form, has = { carved: n.carved, edge: n.edge, fine: n.fine, lies: lieOf( n.form, n.carved, n.edge, n.fine ), edges: null } );
 	const { lies } = has, { warped } = n, chipped = n.chips && n.chips.per > 0 ? scooped( chipsOf( n.chips, has.edges ??= edgesOf( lieOf( n.form, undefined, n.edge, n.fine, true ), n.fine ), rng ), lies.low, lies.high, trusted( n.fine ) ) : null;
+	const { ground, flakes } = n, struckOff = flakes ? scarred( struck( flakes, rimOf( lies ), lies.far, lies.low, lies.high, rng ), flakes.ripples ?? 0, lies.low, lies.high, trusted( n.fine ) ) : null;
+	/** How far beyond the ground part of it a place lies, 0 to 1. */
+	const rough = ( x: number, y: number, z: number ): number => ground && lies.edge ? smoothstep( - ground.fades, ground.fades, lies.edge( x, y, z ) - ground.wide + ground.ragged * ( noise3( x / 0.012 + own, y / 0.012, z / 0.02 ) + 0.5 * noise3( x / 0.004, y / 0.004 + own, z / 0.01 ) ) ) : 1;
+	const scars = ( x: number, y: number, z: number ): number => {
+
+		const d = struckOff!( x, y, z );
+		// (what was struck off near the edge has been ground away again)
+		return d > - trusted( n.fine ) && ground ? d - 0.003 * ( 1 - rough( x, y, z ) ) : d;
+
+	};
 	const q: Vec = [ 0, 0, 0 ], unwarped = ( x: number, y: number, z: number ) => {
 
 		q[ 0 ] = x;
@@ -110,7 +139,8 @@ export function growCarved( mesh: GrownMesh, n: Carved, seed: number ): void {
 	const body: Body = ( x, y, z ) => {
 
 		unwarped( x, y, z );
-		const d = lies.far( q[ 0 ], q[ 1 ], q[ 2 ] );
+		let d = lies.far( q[ 0 ], q[ 1 ], q[ 2 ] );
+		if ( struckOff ) d = Math.max( d, scars( q[ 0 ], q[ 1 ], q[ 2 ] ) );
 		return chipped ? Math.max( d, chipped( q[ 0 ], q[ 1 ], q[ 2 ] ) ) : d;
 
 	};
@@ -122,6 +152,8 @@ export function growCarved( mesh: GrownMesh, n: Carved, seed: number ): void {
 			unwarped( x, y, z );
 			lies.at( q[ 0 ], q[ 1 ], q[ 2 ], look, to );
 			to[ 6 ] = chipped ? smoothstep( - 0.0002, 0.0006, chipped( q[ 0 ], q[ 1 ], q[ 2 ] ) - lies.far( q[ 0 ], q[ 1 ], q[ 2 ] ) ) : 0;
+			if ( ground ) to[ 6 ] = Math.max( to[ 6 ], rough( q[ 0 ], q[ 1 ], q[ 2 ] ) );
+			else if ( struckOff ) to[ 6 ] = Math.max( to[ 6 ], smoothstep( - 0.0002, 0.0003, scars( q[ 0 ], q[ 1 ], q[ 2 ] ) - lies.far( q[ 0 ], q[ 1 ], q[ 2 ] ) ) );
 			to[ 7 ] = smoothstep( - 0.35, 0.5, noise3( x / n.wears + own, y / n.wears, z / n.wears - own ) );
 
 		},

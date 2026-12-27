@@ -27,6 +27,8 @@ export const CLOTHS = {
 	haircloth: { ...dry( earth, 0.1 ), shine: 0.12, through: { colour: [ 1, 0.8, 0.55 ], share: 0.03 } },
 	silk: { ...thin, shine: 0.35, through: { colour: [ 0.9, 0.05, 0.018 ], share: 0.5 }, weathering: { grime: { colour: [ 0.14, 0.05, 0.03 ], open: 0.25, low: 0.6 }, lichen: NONE, soaked: [ 0.5, 0.4, 0.4 ], slick: 0.2, moss: 0 } },
 	canvas,
+	/** cotton duck, what tents, sails and bags are sewn of: thick yarn beaten so close that no light comes through */
+	duck: { ...canvas, shine: 0.14, through: undefined, grain: { ...canvas.grain, grains: [ { size: 0.0007, high: 0.00012, differ: 0.26, share: 0.95 } ], shade: 0.3, stain: 0.05 } },
 	tarpaulin: { ...canvas, shine: 0.3 },
 	/** wool beaten to felt; what a gardener lays under his earth */
 	woolFelt: { ...wool, shine: 0.05 },
@@ -45,7 +47,10 @@ export const PAPERS = {
 export const HIDES = {
 	hide: { ...dry( lime, 0.2 ), shine: 0.2, through: { colour: [ 1.1, 0.78, 0.42 ], share: 0.14 } },
 	parchment: { ...thin, shine: 0.4, through: { colour: [ 0.95, 0.72, 0.4 ], share: 0.5 }, weathering: { grime: { colour: [ 0.33, 0.21, 0.09 ], open: 0.2, low: 0.45 }, lichen: NONE, soaked: [ 0.6, 0.55, 0.46 ], slick: 0.2, moss: 0 } },
-	leather: { ...lime, shine: 0.3 },
+	/** tanned, its grain side out, oiled and rubbed: pores, and between them the fine creases of a skin that has been bent */
+	leather: { ...lime, shine: 0.36, grain: { side: 0.06, texels: 1024, rough: { length: 0.003, high: 0.00005, fall: 0.8 }, grains: [ { size: 0.0011, high: 0.00004, differ: 0.07, share: 0.9 } ], pits: [ { every: 0.0024, radius: [ 0.00008, 0.00022 ], deep: 0.5, share: 0.5 } ], cracks: { size: 0.0045, width: 0.00014, deep: 0.00005, share: 0.55 }, shade: 0.18, stain: 0.05 }, weathering: { ...lime.weathering, lichen: NONE, moss: 0 } },
+	/** pressed under a hot plate until it stands in small pebbles, so that a wet hand holds it: a ball, a grip */
+	pebbled: { ...lime, shine: 0.36, grain: { side: 0.06, texels: 1024, rough: { length: 0.003, high: 0.00003, fall: 0.8 }, grains: [ { size: 0.0019, high: 0.00016, differ: 0.12, share: 1 } ], pits: [], cracks: { size: 0.0021, width: 0.0006, deep: 0.00022, share: 1 }, shade: 0.42, stain: 0.05 }, weathering: { ...lime.weathering, lichen: NONE, moss: 0 } },
 	bone: { ...wool, shine: 0.24 },
 	shell: { ...wool, shine: 0.34 },
 	// the flat valve of the window-pane oyster: it shimmers, and a grey light comes through it
