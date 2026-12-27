@@ -11,6 +11,21 @@ import { mulberry32 } from '../../../packages/render/data.ts';
 import { type Plane, block, jog, seenBy, spot, way } from './Laying.ts';
 import type { Flat } from './Skins.ts';
 
+/** The part of an outline that lies no further along `n` than `far`. */
+export function clipped( line: readonly Point[], n: Point, far: number ): Point[] {
+
+	const out: Point[] = [], d = line.map( ( p ) => p[ 0 ] * n[ 0 ] + p[ 1 ] * n[ 1 ] - far );
+	line.forEach( ( a, k ) => {
+
+		const m = ( k + 1 ) % line.length, b = line[ m ];
+		if ( d[ k ] <= 0 ) out.push( a );
+		if ( d[ k ] * d[ m ] < 0 ) out.push( [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * d[ k ] / ( d[ k ] - d[ m ] ), a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * d[ k ] / ( d[ k ] - d[ m ] ) ] );
+
+	} );
+	return out;
+
+}
+
 /** What two faces share at a corner: a number of its own, and which of the two has the first long stone. */
 export interface Quoin { seed: number; first: boolean }
 

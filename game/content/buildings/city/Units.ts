@@ -11,7 +11,8 @@ import { arc, bentAt, drawnIn, growCarved, growPipe, growSheet, limp, runsAt, to
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Sample, X, Y } from '../Laying.ts';
 import { RUST, TONES, box, bright, enamelled, outward, sharp } from '../Making.ts';
-import { type Mesh, type Sides, EVEN, RUBBER, alone, bell, DUST, clamped, dusted, growBar, growFrame, growLight, growStrands, growWall, milled, oblong, plastic, rendered, rimmed, rusted, shaded, sheeted, threads, tinted, uneven } from './Glass.ts';
+import { EVEN, plastic, rendered, sheeted } from '../Finishes.ts';
+import { type Mesh, type Sides, RUBBER, alone, bell, DUST, clamped, dusted, growBar, growFrame, growLight, growStrands, growWall, milled, oblong, rimmed, rusted, shaded, threads, tinted, uneven } from './Glass.ts';
 
 // ---- the numbers
 

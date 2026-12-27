@@ -10,7 +10,7 @@ import { arc, disc, growBlock, laid, pathOf, petal, scroll, touched } from '../.
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, boarded, carved, jog, laidInCourses, standing, timber } from '../Laying.ts';
-import { CAST, GREEN_BRONZE, JOINER, TARNISH, TONES, box, bright, forged, hoop, outward, sharp } from '../Making.ts';
+import { CAST, GREEN_BRONZE, JOINER, SOOTED, TARNISH, TONES, box, bright, hoop, outward, sharp, smithed } from '../Making.ts';
 import { sized } from '../china/Beasts.ts';
 
 const { dressed, mortar, nail } = COMMON;
@@ -20,8 +20,6 @@ const BOARD = oak( [ 0.9, 0.034, 0.24 ], { heart: { up: [ - 0.16, - 0.06 ], acro
 /** how far behind a door's face the middle of its boards lies */
 const BACK = - 0.0178;
 
-/** Black iron with brown rust in its hollows. */
-const smithed = ( form: Form, more: Partial<Carved> = {} ): Carved => forged( form, { skin: { ...nail.skin, beds: [ [ 0.04, 0.036, 0.034 ], [ 0.054, 0.046, 0.041 ], [ 0.032, 0.03, 0.03 ] ], coats: [ { colour: [ [ 0.105, 0.054, 0.032 ], [ 0.075, 0.042, 0.028 ] ], share: 0.42, cover: 0.65, length: 0.03, roughness: 0.9 }, { colour: [ [ 0.2, 0.098, 0.045 ], [ 0.15, 0.07, 0.034 ] ], share: 0.13, cover: 0.6, length: 0.008, sharp: 2, roughness: 0.95 } ], roughness: [ 0.56, 0.4 ] }, ...more } );
 /** A nail's head beaten to four slopes, so broad. */
 const rose = ( wide: number, high = 0.33 * wide ): Carved => { const r = wide / 2, line: Point[] = [ [ - r, - r ], [ r, - 0.94 * r ], [ 0.96 * r, r ], [ - 0.95 * r, 0.97 * r ] ]; return smithed( { kind: 'sawn', straight: true, line, thick: 0.35 * high }, { edge: 0.0015, fine: 0.0007, warped: { length: 0.012, high: 0.0005 }, carved: [ { on: 'front', of: [ { line, straight: true, filled: true, high: 0.8 * high, over: 0.86 * r, swell: 'crest' } ] } ] } ); };
 /** A nail's round head, a little flat where the hammer has met it. */
@@ -228,13 +226,12 @@ const CRESSET = ( () => {
 
 	const line: Point[] = [ [ 0.05, - 0.012 ], [ 0.092, 0.012 ], [ 0.128, 0.075 ], [ 0.143, 0.16 ], [ 0.15, 0.25 ], [ 0.158, 0.31 ], [ 0.178, 0.345 ], [ 0.2, 0.348 ] ], path = pathOf( line ), at = ( y: number ) => { for ( let t = 0; t <= 1; t += 0.004 ) { const { p } = path.at( t ); if ( p[ 1 ] >= y ) return p[ 0 ]; } return 0.15; }, half = 0.0032, off = ( e: number ): Point[] => Array.from( { length: 25 }, ( _, k ) => { const { p, way } = path.at( k / 24 ), h = e * half * ( k > 21 ? 0.75 : 1 ); return [ p[ 0 ] - Math.sin( way ) * h, p[ 1 ] + Math.cos( way ) * h ]; } );
 	const band = ( y: number, high: number ): Carved => { const r = at( y ) + half; return smithed( { kind: 'turned', hollow: true, line: sharp( [ - high / 2, r - 0.0005 ], [ high / 2, r ], [ high / 2, r + 0.0046 ], [ - high / 2, r + 0.0042 ] ) }, { edge: 0.0011, fine: 0.0011, warped: { length: 0.08, high: 0.0014 } } ); };
-	const burnt: Partial<Carved> = { skin: { ...nail.skin, beds: [ [ 0.075, 0.062, 0.055 ], [ 0.1, 0.075, 0.06 ], [ 0.055, 0.05, 0.048 ] ], coats: [ { colour: [ [ 0.15, 0.12, 0.1 ], [ 0.19, 0.155, 0.13 ] ], share: 0.35, cover: 0.55, length: 0.025, roughness: 0.92 }, { colour: [ [ 0.16, 0.07, 0.04 ], [ 0.11, 0.05, 0.032 ] ], share: 0.3, cover: 0.6, length: 0.02, roughness: 0.94 } ], roughness: [ 0.85, 0.3 ] } };
 	return {
-		ribs: 9, bands: [ 0.035, 0.155, 0.285 ].map( ( y ) => ( { y, r: at( y ) + 2 * half, form: { ...band( y, y === 0.155 ? 0.019 : 0.023 ), ...burnt } as Carved } ) ),
-		rib: { ...smithed( { kind: 'joined', soft: 0.001, of: [ { form: { kind: 'sawn', thick: 0.017, line: [ ...sharp( off( 1 )[ 0 ] ), ...off( 1 ).slice( 1, - 1 ), ...sharp( off( 1 )[ 24 ], off( - 1 )[ 24 ] ), ...off( - 1 ).slice( 1, - 1 ).reverse(), ...sharp( off( - 1 )[ 0 ] ) ] } }, ball( [ 0.202, 0.347, 0 ], [ 0.02, 0.016, 0.02 ] ) ] }, { edge: 0.0013, fine: 0.001 } ), ...burnt } as Carved,
+		ribs: 9, bands: [ 0.035, 0.155, 0.285 ].map( ( y ) => ( { y, r: at( y ) + 2 * half, form: { ...band( y, y === 0.155 ? 0.019 : 0.023 ), ...SOOTED } as Carved } ) ),
+		rib: { ...smithed( { kind: 'joined', soft: 0.001, of: [ { form: { kind: 'sawn', thick: 0.017, line: [ ...sharp( off( 1 )[ 0 ] ), ...off( 1 ).slice( 1, - 1 ), ...sharp( off( 1 )[ 24 ], off( - 1 )[ 24 ] ), ...off( - 1 ).slice( 1, - 1 ).reverse(), ...sharp( off( - 1 )[ 0 ] ) ] } }, ball( [ 0.202, 0.347, 0 ], [ 0.02, 0.016, 0.02 ] ) ] }, { edge: 0.0013, fine: 0.001 } ), ...SOOTED } as Carved,
 		// the foot: a dish that the ribs are riveted to, a grate over it, the stem it stands on
 		foot: smithed( { kind: 'turned', line: [ [ - 0.075, 0 ], ...sharp( [ - 0.075, 0.011 ] ), [ - 0.045, 0.0115 ], [ - 0.04, 0.019 ], [ - 0.034, 0.0195 ], [ - 0.028, 0.0125 ], [ - 0.02, 0.022 ], [ - 0.012, 0.06 ], ...sharp( [ - 0.004, 0.066 ], [ 0.002, 0.066 ] ), [ 0.002, 0 ] ] }, { fine: 0.001 } ),
-		grate: smithed( { kind: 'limb', line: [ [ - 0.098, 0, 0, 0.0055 ], [ 0.098, 0, 0, 0.0055 ] ] }, burnt ),
+		grate: smithed( { kind: 'limb', line: [ [ - 0.098, 0, 0, 0.0055 ], [ 0.098, 0, 0, 0.0055 ] ] }, SOOTED ),
 		// the arm out of the wall, its brace wound at both ends, and the plate they are riveted to
 		arm: smithed( { kind: 'joined', soft: 0.0015, of: [ box( [ 0.42, 0.026, 0.026 ], [ 0.2, 0, 0 ] ), { form: { kind: 'turned', line: [ [ - 0.018, 0 ], [ - 0.018, 0.02 ], [ 0.018, 0.02 ], [ 0.018, 0 ] ] }, at: [ 0.36, 0, 0 ], turn: [ 0, 0, Math.PI / 2 ] }, ball( [ 0.418, 0, 0 ], [ 0.032, 0.036, 0.036 ] ) ] }, { edge: 0.0025, fine: 0.0012 } ),
 		brace: ( () => { const low = scroll( 0.047, - 0.232, 0.034, 0.011, Math.PI, 1.35 ), high = scroll( 0.262, - 0.052, 0.034, 0.011, Math.PI / 2, - 1.35 ); return smithed( { kind: 'pierced', thick: 0.017, of: [ { line: [ ...[ ...low ].reverse(), [ 0.022, - 0.168 ], [ 0.072, - 0.085 ], [ 0.155, - 0.031 ], ...high ], wide: 0.0048, high: 0.0005, swell: 'flat' }, ...[ low, high ].map( ( l ) => disc( ...l[ l.length - 1 ], 0.0095, { high: 0.003 } ) ) ] }, { edge: 0.0016, fine: 0.001 } ); } )(),

@@ -3,13 +3,13 @@
 // that stand about; everything else goes the way the other kinds' does ( ../others/Building.ts ).
 //
 // Nothing of theirs is cut to fit, so in the end every place where two sticks meet is found and tied ( Ties.ts ).
+import { named } from '../Named.ts';
 import { type Bearing, type StructureBuild as Build, type Bundle, type Mat, type Structure, type MadeVec as Vec, growBundle, weaveMat } from '../../../../packages/render/making.ts';
 import { type Decay, type Floor, type Post, type Skeleton, type Wall, headAt } from '../../../../packages/render/building.ts';
 import { type Aged, type Sort, aged } from '../Aged.ts';
 import { X, Y, carved, from, jog } from '../Laying.ts';
-import type { By } from '../europe/Building.ts';
-import { CORE } from '../europe/Masonries.ts';
-import { EUROPE_WOODS } from '../europe/Woods.ts';
+import type { By } from '../Named.ts';
+import { MENDED } from '../europe/Masonries.ts';
 import { type OthersKit, roofNetted, stood } from '../others/Building.ts';
 import { type Banked, banked } from './Bank.ts';
 import { type TribeRoof, bedOf, jointed, roofed } from './Covers.ts';
@@ -35,7 +35,6 @@ export interface TribeKit extends Omit<OthersKit, 'walls' | 'posts' | 'bars' | '
 	ties?: TieKit;
 }
 
-const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
 const isOwn = <T extends { as: string }>( k: object | null, ...as: Array<T[ 'as' ]> ): k is T => k !== null && 'as' in k && as.includes( k.as as T[ 'as' ] );
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ], long = ( v: Readonly<Vec> ) => Math.hypot( v[ 0 ], v[ 1 ], v[ 2 ] );
 
@@ -146,6 +145,6 @@ export function builtByHand( build: Build, bearing: Bearing, seed: number, house
 	stood( build, bearing, seed, { ...house, walls: [ ...house.walls.filter( ( w ) => ! own.includes( w ) ), ...under ], posts: house.posts.filter( ( p ) => ! stuckPosts.includes( p ) && ! things.includes( p ) ), bars: house.bars.filter( ( b ) => ! stuckBars.includes( b ) ), floors: house.floors.filter( ( f ) => ! ownFloors.includes( f ) ), roofs: house.roofs.filter( ( r ) => ! ownRoofs.includes( r ) ) }, kit as OthersKit, decay );
 	// ( what has come down lies at its foot )
 	const stones = own.map( wallOf ).find( ( w ) => isOwn<Extract<TribeWall, { as: 'found' }>>( w, 'found' ) ) as Extract<TribeWall, { as: 'found' }> | undefined;
-	old?.settled( build, bearing, ( seed + 16384 ) * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] }, stones?.stone ?? CORE );
+	old?.settled( build, bearing, ( seed + 16384 ) * 64 + 56, stones ? { ...MENDED, core: stones.stone } : MENDED );
 
 }

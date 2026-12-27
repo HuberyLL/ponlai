@@ -10,8 +10,8 @@ import { mulberry32, noise3, smoothstep } from '../../../../packages/render/data
 import { type Look, type Member, coarseOf, drawn, drawnAlong, keyOf, oblong, strip, tube } from '../Drawn.ts';
 import { X, Y, timber } from '../Laying.ts';
 import type { Wear } from '../Wear.ts';
-import { CAST_DARK, ZINC } from '../city/Looks.ts';
-import { body, box, growing, pane, rod } from '../dense/Shapes.ts';
+import { CAST_DARK, ZINC } from '../Finishes.ts';
+import { body, box, growing, pane, rod } from '../Grown.ts';
 import type { Water } from './Place.ts';
 import type { Wires } from './Planting.ts';
 import { BOARD, CABLE, CHIP, FELT, FIBRE, HOSE, SOIL, TERRACOTTA, THATCH, WATER, WEATHERED, WITHY } from './Stuffs.ts';

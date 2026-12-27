@@ -7,7 +7,8 @@ import type { Bundle, Cane, Carved, Colour, LaidRope, Lashing, Log, Mat, ThinShe
 import { plainSkin } from '../Making.ts';
 import type { Rough } from '../Rubble.ts';
 import { TRIBE } from '../Tribe.ts';
-import { COVERS, type Straw } from '../europe/Coverings.ts';
+import { type Straw } from '../Coverings.ts';
+import { COVERS } from '../europe/Covers.ts';
 import { EUROPE_MASONRIES } from '../europe/Masonries.ts';
 import { EUROPE_ROUGH } from '../europe/Rough.ts';
 import { EUROPE_ROOFS } from '../europe/Roofs.ts';

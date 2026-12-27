@@ -9,9 +9,11 @@ import type { Behind, Filling, FrontKit, Sash } from '../Fronts.ts';
 import type { Sample } from '../Laying.ts';
 import { box } from '../Making.ts';
 import type { Lines } from '../Skins.ts';
-import { type CityKit, type RoomKit, built } from './Building.ts';
+import { type StoreyedKit, type RoomKit, built } from '../Storeyed.ts';
 import { milled } from './Glass.ts';
-import { ALLOY, BRICKED, BRONZED, CASTS, CLOTHS, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PANES, PLASTER, PVC, RENDERS, RUBBER, SCREED, STONE_GREY, TILED, TILE_BED, ZINC, beam, coping, flatBar, folded, frameBar, lineBar, paint, planed, plateSkin } from './Looks.ts';
+import { ALLOY, BRONZED, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PLASTER, PVC, RENDERS, RUBBER, SCREED, STONE_GREY, ZINC, paint, plateSkin } from '../Finishes.ts';
+import { beam, coping, flatBar, folded, frameBar, lineBar, planed } from '../Sections.ts';
+import { BRICKED, CASTS, CLOTHS, PANES, TILED, TILE_BED } from './Looks.ts';
 
 // ---- what is small: handles, rails, blinds
 
@@ -82,11 +84,11 @@ export const WINDOWS = {
 
 export const CITY_FRONTS = {
 	/** four walls to try a window in */
-	tiled: { walls: { other: { front: TILED.white, bed: TILE_BED, back: PLASTER } }, fronts: { other: WINDOWS.sliding }, rooms: { other: ROOM } } as CityKit,
-	swinging: { walls: { other: { front: RENDERS.pink, back: PLASTER } }, fronts: { other: WINDOWS.plastic }, rooms: { other: ROOM } } as CityKit,
-	factory: { walls: { other: { masonry: BRICKED.red, back: PLASTER } }, fronts: { other: WINDOWS.steel }, rooms: { other: ROOM } } as CityKit,
-	tower: { fronts: { other: WINDOWS.caps }, rooms: { other: { ...ROOM, past: - 0.05, under: 0, over: 0, open: true } }, floors: { other: { slab: { look: STONE_GREY }, under: PLASTER } } } as CityKit,
-	shop: { walls: { other: { front: CASTS.dark, bed: GREY_FACE, back: PLASTER, coping: coping( STONE_GREY, 0.3 ) } }, fronts: { other: WINDOWS.shop }, rooms: { other: ROOM } } as CityKit,
+	tiled: { walls: { other: { front: TILED.white, bed: TILE_BED, back: PLASTER } }, fronts: { other: WINDOWS.sliding }, rooms: { other: ROOM } } as StoreyedKit,
+	swinging: { walls: { other: { front: RENDERS.pink, back: PLASTER } }, fronts: { other: WINDOWS.plastic }, rooms: { other: ROOM } } as StoreyedKit,
+	factory: { walls: { other: { masonry: BRICKED.red, back: PLASTER } }, fronts: { other: WINDOWS.steel }, rooms: { other: ROOM } } as StoreyedKit,
+	tower: { fronts: { other: WINDOWS.caps }, rooms: { other: { ...ROOM, past: - 0.05, under: 0, over: 0, open: true } }, floors: { other: { slab: { look: STONE_GREY }, under: PLASTER } } } as StoreyedKit,
+	shop: { walls: { other: { front: CASTS.dark, bed: GREY_FACE, back: PLASTER, coping: coping( STONE_GREY, 0.3 ) } }, fronts: { other: WINDOWS.shop }, rooms: { other: ROOM } } as StoreyedKit,
 };
 export const CITY_FRONT_SAMPLES: Readonly<Record<string, Sample<typeof CITY_FRONTS>>> = {
 	// two bays of tiled wall round a corner, a window in each

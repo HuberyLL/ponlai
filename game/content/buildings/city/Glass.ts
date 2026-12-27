@@ -16,6 +16,7 @@ import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { bell, clamped, dusted, rusted, threads, tinted, uneven } from '../Wear.ts';
 import { type Sample, X, Y } from '../Laying.ts';
 import { TONES, box, bright, enamelled, outward, plainSkin, sharp } from '../Making.ts';
+import { EVEN, plastic, rendered, sheeted } from '../Finishes.ts';
 
 export { DUST, bell, clamped, dusted, rusted, shaded, threads, tinted, uneven } from '../Wear.ts';
 export type Mesh = Parameters<typeof growSheet>[ 0 ];
@@ -27,11 +28,8 @@ export const ORIGIN: Vec = [ 0, 0, 0 ];
 /** Something of which there is one, grown where it stands. */
 export const alone = ( s: Structure, name: string, grow: ( mesh: Mesh, seed: number ) => void ): void => s.place( s.kind( name, [], 1, grow ), ORIGIN, X, Y );
 
-export const EVEN = { face: {}, torn: {}, marks: [], fresh: { colour: [ 0.4, 0.4, 0.39 ], share: 0 } } as const;
-/** a skin of something: a sheet, a bar, a tube; and a piece moulded, cast or cut */
-export const sheeted = ( look: Look, more: Partial<ThinSheet> = {} ): ThinSheet => ( { ...EVEN, thick: 0, waves: [], fine: 0.0009, along: 0.005, ...look, ...more } );
+/** A piece moulded, cast or cut. */
 export const milled = ( form: Form, look: Look, more: Partial<Carved> = {} ): Carved => ( { ...EVEN, edge: 0.0008, wears: 0.05, fine: 0.001, form, ...look, ...more } );
-export const plastic = ( beds: Colour[], rough = 0.4 ): Look => ( { surface: 'plastic', skin: plainSkin( beds, { drift: [ 0.25, 0.03 ], mottle: [ [ 0.03, 0.015 ], [ 0.005, 0.015 ] ], grime: { colour: [ 0.17, 0.145, 0.11 ], most: 0.4, from: 0.16 }, roughness: [ rough, 0.2 ] } ) } );
 export const RUBBER = plastic( [ [ 0.016, 0.016, 0.017 ], [ 0.02, 0.02, 0.02 ] ], 0.62 );
 
 const cross = ( a: Vec, b: Vec ): Vec => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ], dot = ( a: Vec, b: Vec ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
@@ -179,9 +177,6 @@ export function growWall( mesh: Mesh, n: ThinSheet, wide: number, high: number, 
 	if ( touch ) touched( mesh, n.surface, ( p ) => { if ( p.nz > 0.3 ) touch( p ); } );
 
 }
-/** Render with paint on it: its colours, and those of the dirt that has run down it. */
-const dimmed = ( [ r, g, b ]: Colour, k: number ): Colour => [ k * r, k * g, k * b ];
-export const rendered = ( beds: Colour[], dark: readonly [ Colour, Colour ] = [ [ 0.3, 0.28, 0.24 ], [ 0.22, 0.205, 0.175 ] ], much = 0.24 ): ThinSheet => sheeted( { surface: 'render', skin: plainSkin( beds, { differ: 0.02, drift: [ 0.3, 0.05 ], mottle: [ [ 0.06, 0.02 ], [ 0.012, 0.02 ] ], grime: { colour: dark[ 1 ], most: 0.45, from: 0.14 }, roughness: [ 0.88, 0.35 ], coats: [ { colour: dark, share: much, cover: 0.24, length: 0.022, streak: 26, gather: [ 0.4, 0.5 ], roughness: 0.92 }, { colour: [ dimmed( beds[ 0 ], 0.8 ), dimmed( beds[ 0 ], 0.7 ) ], share: 0.3, cover: 0.3, length: 0.2, roughness: 0.9 } ] } ) }, { thick: 0.07, fine: 0.0021, along: 0.0021, waves: [ { long: 0.5, wide: 0.4, high: 0.0016 }, { long: 0.09, wide: 0.08, high: 0.0004 } ], face: { grain: { length: 0.03, high: 0.00035, fall: 0.8, least: 0.004 } } } );
 
 // ---- the numbers
 

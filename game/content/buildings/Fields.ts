@@ -3,9 +3,9 @@
 //
 // Whole repeats are one part laid many times. What is left along the edges, where an arch or a corner cuts it, is
 // cut to that and grown as one part for the whole field, so an arcade of ten equal arches needs it once.
-import { type Inlay, type Point, type Structure, type ThinSheet, type MadeVec as Vec, growInlay, growSheet } from '../../../../packages/render/making.ts';
-import { type Area, type Comb, type Honeycomb, type Spot, type Vault, boundsOf, cellsOf, growCell, halfAt, vaultOf, within } from '../../../../packages/render/building.ts';
-import { X, Y, from, jog, seenBy } from '../Laying.ts';
+import { type Inlay, type Point, type Structure, type ThinSheet, type MadeVec as Vec, growInlay, growSheet } from '../../../packages/render/making.ts';
+import { type Area, type Comb, type Honeycomb, type Spot, type Vault, boundsOf, cellsOf, growCell, halfAt, vaultOf, within } from '../../../packages/render/building.ts';
+import { X, Y, from, jog, seenBy } from './Laying.ts';
 
 /** A face: the place its area is measured from, to the right along it, up it and out of it. */
 export interface Frame { at: Vec; along: Vec; up: Vec; out: Vec }

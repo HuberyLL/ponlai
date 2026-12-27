@@ -20,11 +20,14 @@ import type { IronKit, PlateKit } from '../Riveted.ts';
 import type { Skin } from '../Skins.ts';
 import type { Cladding } from '../Walled.ts';
 import type { Dressings, Paned } from '../Windows.ts';
-import { ROOFS, seamed, slates } from '../city/Covers.ts';
-import { BRICKED, CAST_GREY, COLOURS, CLOTHS, PANES, PLASTER, ZINC, dyed, flatBar, paint, planed, plateSkin, spread } from '../city/Looks.ts';
-import type { By } from '../europe/Building.ts';
-import type { RoofKit } from '../europe/Coverings.ts';
-import { boxLight, lampLight } from '../dense/Stuffs.ts';
+import { seamed, slates } from '../Sheets.ts';
+import { ROOFS } from '../city/Covers.ts';
+import { CAST_GREY, COLOURS, PLASTER, ZINC, dyed, paint, plateSkin, spread } from '../Finishes.ts';
+import { flatBar, planed } from '../Sections.ts';
+import { BRICKED, CLOTHS, PANES } from '../city/Looks.ts';
+import type { By } from '../Named.ts';
+import type { RoofKit } from '../Coverings.ts';
+import { boxLight, lampLight } from '../Finishes.ts';
 import { lettered } from '../others/Letters.ts';
 import { WHITE_COTTON, woven } from '../others/Stuffs.ts';
 import { built } from '../rome/Lists.ts';
@@ -119,7 +122,7 @@ const MILLBRICK = bricked( BRICKED.red, buff.cut, [ [ 0.37, 0.115, 0.062 ], [ 0.
 const CREAM = plastered( HUES_1500.white ), LIMED = plastered( [ 0.8, 0.79, 0.75 ] ), YELLOW = plastered( HUES_1500.yellow ), VILLA = plastered( HUES_1500.cream ), FAIR = plastered( [ 0.66, 0.64, 0.58 ] );
 
 const RED_MARBLE: Stone = { ...ROME_STONES.marble.cut, skin: { ...ROME_STONES.marble.cut.skin, beds: [ [ 0.21, 0.115, 0.1 ], [ 0.165, 0.085, 0.078 ], [ 0.29, 0.18, 0.155 ] ] } };
-const PINE_CLOTH = woven( 'curtain', [ [ 0.045, 0.13, 0.09 ], [ 0.04, 0.115, 0.08 ], [ 0.052, 0.145, 0.1 ] ], [ [ 0.09, 0.16, 0.12 ], [ 0.07, 0.12, 0.09 ] ] );
+const PINE_CLOTH = woven( 'curtain', [ [ 0.045, 0.13, 0.09 ], [ 0.04, 0.115, 0.08 ], [ 0.052, 0.145, 0.1 ] ], [ [ 0.09, 0.16, 0.12 ], [ 0.07, 0.12, 0.09 ] ] ), WHITE_CLOTH = { ...WHITE_COTTON, surface: 'curtain' };
 const SNAIL = snail( { ...YELLOW.stone, fine: 0.02 }, { ...poured( [ 0.06, 0.065, 0.055 ], 0.02, 0.02 ) }, 1.05, 0.8 );
 const sign = ( text: string, ground: readonly [ number, number, number ], ink: readonly [ number, number, number ], high: number, long: number ): PieceKit => ( { as: 'piece', of: lettered( { ...poured( ground, 0.02 ) }, text, high, ground, ink, long ).of } );
 
@@ -175,7 +178,7 @@ export const LISTS_1500: Readonly<Record<string, Kit1500>> = {
 	boulevard: classical( pale, {
 		walls: { other: rusticated( pale, RUSTICATED.fine, 'smooth block' ), fine: rusticated( pale, RUSTICATED.fine, 'smooth block' ), grooved: rusticated( pale, RUSTICATED.grooved, 'grooved block' ), party: STOCK, 'lead dormer': skin( plateSkin( ZINC, 'dormer sheet' ) ), 'lead dormer side': skin( plateSkin( ZINC, 'dormer sheet' ) ) },
 		openings: { 'noble window': dressing( DRESSINGS.bowed, pale.cut, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ), 'level window': dressing( DRESSINGS.level, pale.cut, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ), 'keyed window': dressing( DRESSINGS.keyed, pale.cut, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ), 'band window': dressing( DRESSINGS.framed, pale.cut, paned( WHITE, [ 2, 3 ], { drapes: LINEN } ) ), 'mezzanine window': dressing( DRESSINGS.band, pale.cut, paned( WHITE, [ 2, 2 ], { drapes: LINEN } ) ), 'dormer window': dressing( DRESSINGS.dormer, poured( [ 0.42, 0.43, 0.43 ] ), paned( WHITE, [ 2, 3 ], { set: 0.1 } ) ), 'carriage door': dressing( DRESSINGS.keyed, pale.cut, leaves( paint( [ 0.035, 0.07, 0.06 ], 0 ), { set: 0.3 } ), { door: true } ) },
-		roofs: { other: SLATED, mansard: SLATED }, rails: { other: RAILINGS.scrolls, 'long balcony rail': RAILINGS.scrolls, 'window rail': RAILINGS.scrolls }, fronts: { other: shopFront( paint( [ 0.04, 0.07, 0.075 ], 0.01 ) ) }, cloths: { awning: { looks: [ PINE_CLOTH, WHITE_COTTON ], strip: { wide: 0.21, along: false, lap: 0.01 } }, 'awning skirt': { looks: [ PINE_CLOTH ], scallop: { wide: 0.21, deep: 0.07 } } }, bars: { 'blind arm': { as: 'rod', look: IRONS.black } }, vessels: { 'slate dome': domed( SLATE, { thick: 0.012, lap: 0.04 } ) },
+		roofs: { other: SLATED, mansard: SLATED }, rails: { other: RAILINGS.scrolls, 'long balcony rail': RAILINGS.scrolls, 'window rail': RAILINGS.scrolls }, fronts: { other: shopFront( paint( [ 0.04, 0.07, 0.075 ], 0.01 ) ) }, cloths: { awning: { looks: [ PINE_CLOTH, WHITE_CLOTH ], strip: { wide: 0.21, along: false, lap: 0.01 } }, 'awning skirt': { looks: [ PINE_CLOTH ], scallop: { wide: 0.21, deep: 0.07 } } }, bars: { 'blind arm': { as: 'rod', look: IRONS.black } }, vessels: { 'slate dome': domed( SLATE, { thick: 0.012, lap: 0.04 } ) },
 	} ),
 	/** plaster painted like stone, marble below, white iron and glass above */
 	arcade: classical( pale, {

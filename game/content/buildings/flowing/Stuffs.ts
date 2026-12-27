@@ -4,8 +4,8 @@
 import type { Colour, ThinSheet } from '../../../../packages/render/making.ts';
 import type { Look } from '../Drawn.ts';
 import { plainSkin } from '../Making.ts';
-import { sheeted } from '../city/Glass.ts';
-import { dyed } from '../city/Looks.ts';
+import { sheeted } from '../Finishes.ts';
+import { dyed } from '../Finishes.ts';
 
 const near = ( c: Colour, k: number ): Colour[] => [ c, c.map( ( v ) => v * ( 1 - k ) ) as unknown as Colour, c.map( ( v ) => v * ( 1 + k ) ) as unknown as Colour ];
 /** Coated metal of a colour, and as matt as it was ordered. */

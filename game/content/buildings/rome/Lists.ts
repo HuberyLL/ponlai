@@ -7,9 +7,10 @@ import { MOULDINGS, moulding, pedestal, plainPedestal, scrollBlock } from '../Mo
 import { type PieceKit, type Stone, inOrder } from '../Orders.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { PitchedKit } from '../Pitched.ts';
-import type { By, EuropeKit } from '../europe/Building.ts';
+import type { By } from '../Named.ts';
+import type { CarriedKit } from '../Carried.ts';
 import { EUROPE_LISTS } from '../europe/Lists.ts';
-import type { OpeningKit } from '../europe/Openings.ts';
+import type { OpeningKit } from '../Openings.ts';
 import { EUROPE_FRAMES } from '../europe/Frames.ts';
 import { DARK_BRONZE, GREEN_BRONZE, CAST } from '../Making.ts';
 import { ROME_FLOORS, slabs } from './Floors.ts';
@@ -36,12 +37,12 @@ const DOORS: By<OpeningKit> = { other: null, 'bronze door': { set: 0.45, panels:
 const PLAIN_DOORS: By<OpeningKit> = { ...DOORS, window: null };
 
 // ---- roofs and floors
-const roof = ( kit: PitchedKit ): EuropeKit[ 'roofs' ] => ( { other: { cover: { as: 'skin', kit }, rafter: { wood: oak( 0.12, 0.12 ), apart: 0.55, wide: 0.12 } } } );
+const roof = ( kit: PitchedKit ): CarriedKit[ 'roofs' ] => ( { other: { cover: { as: 'skin', kit }, rafter: { wood: oak( 0.12, 0.12 ), apart: 0.55, wide: 0.12 } } } );
 const BOARDED = ( EUROPE_LISTS.weald.floors as Record<string, FloorKit> ).other, cast = ( look: Stone ): FloorKit => ( { slab: { look } } );
 const SAND = cast( { ...brickwork, surface: 'earth', skin: { ...brickwork.skin, beds: [ [ 0.5, 0.41, 0.28 ], [ 0.46, 0.37, 0.25 ], [ 0.54, 0.45, 0.32 ] ] } } );
 
 /** What a list says that is built of one stone all through. `courses`: how its walls are laid. */
-export const built = ( quarry: Quarry, { courses, roofed = ROME_ROOFS.plain, more = {}, plainColumns = false }: { courses?: Parameters<typeof squaredWall>[ 1 ]; roofed?: PitchedKit; more?: Partial<EuropeKit>; plainColumns?: boolean } = {} ): EuropeKit => {
+export const built = ( quarry: Quarry, { courses, roofed = ROME_ROOFS.plain, more = {}, plainColumns = false }: { courses?: Parameters<typeof squaredWall>[ 1 ]; roofed?: PitchedKit; more?: Partial<CarriedKit>; plainColumns?: boolean } = {} ): CarriedKit => {
 
 	const wall = squaredWall( quarry, courses ), step = squaredWall( quarry, { name: 'step block', high: [ 0.45 ], long: 1.4, deep: 0.5, low: 0.16 } ), orders = Object.values( ORDERS ).map( ( o ) => inOrder( o, quarry.cut, { plain: plainColumns && o.shaft.flutes !== undefined } ) );
 	return {
@@ -54,13 +55,13 @@ export const built = ( quarry: Quarry, { courses, roofed = ROME_ROOFS.plain, mor
 
 };
 /** Walls of brick with the parts of the orders in another stone. */
-const bricked = ( quarry: Quarry, walls: By<Masonry | NonNullable<EuropeKit[ 'walls' ][ string ]>>, more: Partial<EuropeKit> = {}, plainColumns = false ): EuropeKit => { const own = built( quarry, { plainColumns } ); return { ...own, ...more, walls: { ...own.walls, ...walls }, posts: { ...own.posts, ...more.posts }, floors: { ...own.floors, ...more.floors }, bands: { ...own.bands, ...more.bands }, corbels: { ...own.corbels, ...more.corbels } }; };
+const bricked = ( quarry: Quarry, walls: By<Masonry | NonNullable<CarriedKit[ 'walls' ][ string ]>>, more: Partial<CarriedKit> = {}, plainColumns = false ): CarriedKit => { const own = built( quarry, { plainColumns } ); return { ...own, ...more, walls: { ...own.walls, ...walls }, posts: { ...own.posts, ...more.posts }, floors: { ...own.floors, ...more.floors }, bands: { ...own.bands, ...more.bands }, corbels: { ...own.corbels, ...more.corbels } }; };
 /** Lead gone pale, over a dome: sheets that lap, all of one grey. */
 const SHEET: Stone = { ...concrete, skin: { ...concrete.skin, beds: [ [ 0.33, 0.34, 0.34 ], [ 0.345, 0.352, 0.35 ], [ 0.32, 0.33, 0.33 ] ] } };
 const NETTED = { as: 'skins', front: net, ends: net } as const, STUCCO: Stone = { ...limestone.cut, surface: 'limewash', skin: { ...limestone.cut.skin, beds: [ [ 0.67, 0.61, 0.5 ], [ 0.62, 0.56, 0.455 ] ] } }, DYED: Stone = { ...STUCCO, skin: { ...STUCCO.skin, beds: [ [ 0.34, 0.07, 0.038 ], [ 0.39, 0.095, 0.05 ] ] } };
 const FRONT = painted( [ 1.45, 'red' ], [ undefined, 'white' ] ), ROOM = painted( [ 0.55, 'black' ], [ 2.4, 'red' ], [ undefined, 'white' ] ), WALK: FloorKit = slabs( travertine, [ 0.9, 0.6 ], 'walk slab' );
 
-export const ROME_LISTS: Readonly<Record<string, EuropeKit>> = {
+export const ROME_LISTS: Readonly<Record<string, CarriedKit>> = {
 	/** white marble gone to honey, tiles of marble too */
 	marble: built( marble, { roofed: ROME_ROOFS.marble, courses: { high: [ 0.52 ], long: 1.22 } } ),
 	/** the coarse stone of the south, full of shells */

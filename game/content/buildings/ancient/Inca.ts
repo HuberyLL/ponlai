@@ -6,7 +6,7 @@
 // wall under it.
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Bar, type Corner, type Ground, type Recess, type Skeleton, type Wall, bones, box, carried, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
-import { mass, oblong } from './Shapes.ts';
+import { mass, oblong } from '../Bodies.ts';
 
 /** `wide`, `deep`: outside at its foot; `high`: its walls; `thick`; `pitch`: degrees; `doors`: how many in its front, how wide at the foot and the head, how high; `niches`: how many along the back inside, the same of each and how high over the floor; `open`: the front has no wall but a pier in its middle. */
 export interface NichePlan { wide: number; deep: number; high: number; thick: number; pitch: number; doors: readonly [ count: number, foot: number, head: number, high: number ]; niches: readonly [ count: number, foot: number, head: number, high: number, sill: number ]; open?: boolean; roofed?: boolean; /** its roof falls to all four sides */ hips?: boolean }

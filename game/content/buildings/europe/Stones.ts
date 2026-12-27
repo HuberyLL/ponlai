@@ -5,6 +5,7 @@
 // Sizes are those measured on churches and castles of 1150 to 1450: courses of 200 to 350, joints of 5 to 10,
 // voussoirs 300 high in two orders, mullions near 100 broad, risers of 180. Whatever is modelled stands
 // upright as it stands in the wall, so that rain and soot find the sides they find there.
+import { clipped } from '../Fitted.ts';
 import type { MasonryBlock as Block, Carved, Colour, Form, Placed, Point, DrawnStroke as Stroke, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { arc, disc, laid, ringed } from '../../../../packages/render/making.ts';
 import { hash3i } from '../../../../packages/render/data.ts';
@@ -141,21 +142,6 @@ export function cellOf( at: readonly Point[], i: number, reach: number, joint: n
 	return line;
 
 }
-/** The part of an outline that lies no further along `n` than `far`. */
-export function clipped( line: readonly Point[], n: Point, far: number ): Point[] {
-
-	const out: Point[] = [], d = line.map( ( p ) => p[ 0 ] * n[ 0 ] + p[ 1 ] * n[ 1 ] - far );
-	line.forEach( ( a, k ) => {
-
-		const m = ( k + 1 ) % line.length, b = line[ m ];
-		if ( d[ k ] <= 0 ) out.push( a );
-		if ( d[ k ] * d[ m ] < 0 ) out.push( [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * d[ k ] / ( d[ k ] - d[ m ] ), a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * d[ k ] / ( d[ k ] - d[ m ] ) ] );
-
-	} );
-	return out;
-
-}
-
 /** Courses of squared stone, each of its own height, the joints of one never over those of the last. `cut` is taken out of whatever it meets. */
 interface Walling { wide: number; courses: readonly number[]; long?: readonly [ number, number ]; joint?: number; deep?: number; cut?: ( x: number, y: number ) => boolean; less?: Placed; at?: ( row: number ) => readonly number[]; marked?: Readonly<Record<string, readonly Stroke[]>>; skin?: ( x: number, y: number ) => Skin | undefined }
 function walled( s: Structure, p: Plane, name: string, { ashlar, squared }: { ashlar: Block; squared: Omit<Carved, 'form'> }, { wide, courses, long = [ 1.2, 2.4 ], joint = 0.005, deep = ashlar.size[ 2 ], cut, less, at, marked = {}, skin }: Walling ): void {

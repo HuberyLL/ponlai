@@ -1,17 +1,18 @@
 // What is fixed to a finished building by a rule: machines under the windows, cages before them, awnings over the
 // shops, pipes down the walls, machines and pipes on the roof. The rule stands in the list of materials. No skeleton
 // has to say where a pipe goes, and the same building has none in one country and a hundred in another.
-import type { Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
-import { type Facade, type Floor, type Skeleton, type Wall, boundsOf, heaped, within } from '../../../../packages/render/building.ts';
-import { type Fitting, type Member, drawn, fitted } from '../Drawn.ts';
-import { planeOfFront } from '../Fronts.ts';
-import { X, Y } from '../Laying.ts';
-import { type RailKit, railed } from '../Rails.ts';
-import { type ReadyName, readied } from './Ready.ts';
+import type { Structure, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { type Facade, type Floor, type Skeleton, type Wall, boundsOf, heaped, within } from '../../../packages/render/building.ts';
+import { type Fitting, type Member, drawn, fitted } from './Drawn.ts';
+import { planeOfFront } from './Fronts.ts';
+import { X, Y } from './Laying.ts';
+import { type RailKit, railed } from './Rails.ts';
+import { readied } from './Ready.ts';
+import { type Ready } from './Ready.ts';
 
 export type Thing =
 	/** something that was made by itself, `foot` and `head` where it begins and ends over its 0 */
-	{ as: 'ready'; of: ReadyName; foot: number; head: number; wide: number; seeds?: number } |
+	{ as: 'ready'; of: Ready; foot: number; head: number; wide: number; seeds?: number } |
 	/** bars that stand out before a window, a sheet over them */
 	{ as: 'cage'; bars: RailKit; out: number; past: number; floor?: Member; every?: number; roof?: Member } |
 	/** a member as broad as the opening: a small roof over a window, a board under it */
@@ -22,7 +23,7 @@ export type Fixture =
 	/** down the walls from head to foot: so far from the corner, and again so far on, wherever no opening is in the way */
 	{ as: 'down'; on?: readonly string[]; pipe: Member; clip?: Member; off: number; every: number; radius: number } |
 	/** scattered over flat roofs, so far apart, so far from the edge */
-	{ as: 'roof'; on?: readonly string[]; apart: number; within: number; share: number; ready?: ReadyName; stands?: number; post?: Member; high?: number; cap?: Fitting };
+	{ as: 'roof'; on?: readonly string[]; apart: number; within: number; share: number; ready?: Ready; stands?: number; post?: Member; high?: number; cap?: Fitting };
 
 type Plane = ReturnType<typeof planeOfFront>;
 const on = ( p: Plane, a: number, b: number, c: number ): Vec => [ 0, 1, 2 ].map( ( e ) => p.at[ e ] + p.along[ e ] * a + p.up[ e ] * b + p.out[ e ] * c ) as Vec;
@@ -71,7 +72,7 @@ function hungOn( s: Structure, o: Opened, thing: Thing, put: 'under' | 'over' | 
 	const { plane: p, wide, high } = o;
 	if ( thing.as === 'ready' ) {
 
-		const { of, foot, head, wide: broad, seeds } = thing, w = of === 'awning' ? wide + 0.3 : broad, shift = put === 'under' && wide > broad + 0.2 ? ( s.rng() - 0.5 ) * ( wide - broad ) : 0;
+		const { of, foot, head, wide: broad, seeds } = thing, w = of.spans ? wide + 0.3 : broad, shift = put === 'under' && wide > broad + 0.2 ? ( s.rng() - 0.5 ) * ( wide - broad ) : 0;
 		// ( beside an opening it hangs with its middle at the opening's )
 		const a = put === 'beside' ? wide + off + broad / 2 : wide / 2 + shift, b = put === 'under' ? - off - head : put === 'over' ? high + off - foot : put === 'beside' ? high / 2 - ( foot + head ) / 2 : 0;
 		const room = ( a: number ) => freeAt( o, [ a - w / 2, a + w / 2, b + foot, b + head ], 0.4, house, all ), place = room( a ) ? a : put === 'beside' && room( - off - broad / 2 ) ? - off - broad / 2 : null;

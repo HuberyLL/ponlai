@@ -184,7 +184,8 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/light/`, `packages/world/picture/` | How the light is put together, and how a picture is steadied and finished. |
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
 | `game/content/materials/` | What things are made of: every stone, wood, clay, metal, glass, cloth and paint by its one name. |
-| `game/content/buildings/` | The parts and houses of many ages, a folder an age. |
+| `game/content/buildings/` | How houses of any age are put together: walls, roofs, openings, floors, and the builders that lay a whole skeleton by a list of materials (`Carried.ts`, `Coated.ts`, `Massed.ts`, `Storeyed.ts`). |
+| `game/content/buildings/<age>/` | The parts, lists, plans and houses of one age. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
 | `packages/figure/` | The two plain figures the motion and camera pages move. |
 | `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |

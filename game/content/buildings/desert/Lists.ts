@@ -8,14 +8,14 @@ import type { FloorKit } from '../Floors.ts';
 import type { Spread } from '../Skins.ts';
 import type { CoatedTimber } from '../Laying.ts';
 import { box, sharp } from '../Making.ts';
-import type { By } from '../europe/Building.ts';
-import type { Column, Finial } from '../europe/Columns.ts';
+import type { By } from '../Named.ts';
+import type { Column, Finial } from '../Columns.ts';
 import { EUROPE_LISTS } from '../europe/Lists.ts';
 import { OPENINGS } from '../europe/Openings.ts';
-import type { Crest, DesertKit, Faced, Paving, Ring } from './Building.ts';
-import type { Lay } from './Fields.ts';
-import type { Blind, Lattice, Latticed, Oriel, Rope, Screen } from './Fillings.ts';
-import type { MudKit } from './Mud.ts';
+import type { Crest, CoatedKit, Faced, Paving, Ring } from '../Coated.ts';
+import type { Lay } from '../Fields.ts';
+import type { Blind, Lattice, Latticed, Oriel, Rope, Screen } from '../Fillings.ts';
+import type { MudKit } from '../Mud.ts';
 import type { Inlay } from '../../../../packages/render/making.ts';
 import type { Honeycomb, Tinge } from '../../../../packages/render/building.ts';
 import { BRICKWORK, LEADS, PAVINGS, STILL, STONEWORK, TILES, boarded, chequered, garland, lozengeNet, lozenges, meshed, raised, scrolls, starNet, starTile, stucco, whitened } from './Patterns.ts';
@@ -89,17 +89,17 @@ const blind = ( of: Inlay, set: number, door?: Blind[ 'door' ] ): Blind => ( { a
 const paving = ( of: Inlay | Spread, more: Partial<Paving> = {} ): Paving => ( { as: 'paving', over: 'as' in of ? of : { of }, ...more } );
 /** Ground trodden hard, a roof of earth: one coat, coarser than on a wall. */
 const trodden = ( name: string, look: Spread[ 'look' ] ): Spread => ( { ...spread( name, { ...look, waves: [ { long: 2.6, wide: 1.9, high: 0.02 }, { long: 0.7, wide: 0.5, high: 0.006 } ] } ), cell: 0.05 } ), MUD_FLOOR = trodden( 'trodden mud', STRAW_MUD ), RED_FLOOR = trodden( 'trodden red mud', RED_MUD ), GYPSUM_FLOOR = trodden( 'trodden gypsum', GYPSUM );
-const FLOORS: DesertKit[ 'floors' ] = { other: { ...EUROPE_LISTS.weald.floors!.other } as FloorKit, roof: paving( PAVINGS.brick ), earth: paving( MUD_FLOOR ), paved: paving( PAVINGS.stone ), water: paving( STILL ), counter: paving( PAVINGS.brick ), lid: paving( PAVINGS.brick, { under: { of: BRICKWORK.buff } } ), balcony: { as: 'paving', over: { of: PAVINGS.brick }, under: { of: TWELVE }, rim: { of: CHAIN, turned: true, across: true } }, ceiling: { as: 'paving', under: { of: boarded( { on: '4.8.8', angle: 67.5, wide: 1.1, band: 0.03 } ) } } };
+const FLOORS: CoatedKit[ 'floors' ] = { other: { ...EUROPE_LISTS.weald.floors!.other } as FloorKit, roof: paving( PAVINGS.brick ), earth: paving( MUD_FLOOR ), paved: paving( PAVINGS.stone ), water: paving( STILL ), counter: paving( PAVINGS.brick ), lid: paving( PAVINGS.brick, { under: { of: BRICKWORK.buff } } ), balcony: { as: 'paving', over: { of: PAVINGS.brick }, under: { of: TWELVE }, rim: { of: CHAIN, turned: true, across: true } }, ceiling: { as: 'paving', under: { of: boarded( { on: '4.8.8', angle: 67.5, wide: 1.1, band: 0.03 } ) } } };
 
 /** What is the same in every list. */
 const COMMON = {
 	openings: {
 		other: null, bare: null, slot: null, horseshoe: null, shop: null, loop: null, niche: blind( BRICKWORK.buff, 0.35 ), cell: blind( BRICKWORK.buff, 1, CELL_DOOR ), screen: PLASTER_SCREEN, glazed: WOOD_GLASS, fanlight: FANLIGHT, latticed: LATTICED, oriel: ORIEL, rope: ROPE, door: { ...OPENINGS.gate, grille: undefined }, gate: { ...OPENINGS.gate, grille: undefined, set: 0.35 }, housedoor: OPENINGS.housedoor, earthdoor: { ...OPENINGS.housedoor, set: 0.28 }, grated: OPENINGS.grated, grille: OPENINGS.grated, mihrab: blind( EIGHT, 0.9 ), shuttered: { ...OPENINGS.shuttered, glass: undefined, bars: OPENINGS.bars.bars },
-	} as DesertKit[ 'openings' ],
-	posts: { other: TEAK, column: STOUT, finial: BALLS, pinnacle: PINNACLE, horn: HORN, vent: VENT } as DesertKit[ 'posts' ], bars: { other: PALM, toron: PALM }, floors: FLOORS, flights: { other: { slab: { look: CUT_STONE, thick: 0.2 } } },
+	} as CoatedKit[ 'openings' ],
+	posts: { other: TEAK, column: STOUT, finial: BALLS, pinnacle: PINNACLE, horn: HORN, vent: VENT } as CoatedKit[ 'posts' ], bars: { other: PALM, toron: PALM }, floors: FLOORS, flights: { other: { slab: { look: CUT_STONE, thick: 0.2 } } },
 	bands: { other: EUROPE_LISTS.minster.bands!.string }, combs: { other: WHITE_COMB }, copings: { other: null }, panels: { other: null },
-} as const satisfies Partial<DesertKit>;
-const list = ( walls: DesertKit[ 'walls' ], more: Partial<DesertKit> = {} ): DesertKit => ( { ...COMMON, roofs: EUROPE_LISTS.tuscan.roofs, ...more, walls, openings: { ...COMMON.openings, ...more.openings }, posts: { ...COMMON.posts, ...more.posts }, floors: { ...FLOORS, ...more.floors } } );
+} as const satisfies Partial<CoatedKit>;
+const list = ( walls: CoatedKit[ 'walls' ], more: Partial<CoatedKit> = {} ): CoatedKit => ( { ...COMMON, roofs: EUROPE_LISTS.tuscan.roofs, ...more, walls, openings: { ...COMMON.openings, ...more.openings }, posts: { ...COMMON.posts, ...more.posts }, floors: { ...FLOORS, ...more.floors } } );
 /** Bricks in a net, dark green tiles in its meshes, a little white and turquoise in their middles. */
 const GATE_NET = meshed( { on: '4', angle: 58, wide: 0.62, band: 0.05 }, [ T.green, T.dark, T.green ], T.turquoise );
 const STEPS_OF_MUD = crest( { ...MOULDED_MUD, fine: 0.012 }, steps( 0.7, 1, 4 ), 0.7, 1, 0.3, 0.12 ), STEPS_OF_STONE = crest( { ...PLASTERED, surface: 'gypsum', skin: OCHRE_WASH.skin, fine: 0.01 }, steps( 0.8, 1, 4 ), 0.8, 1, 0.45, 0.3 );
@@ -130,4 +130,4 @@ export const DESERT_LISTS = {
 	lace: list( { other: WHITE_WALL, lace: { ...faced( stucco( { on: '4', angle: 62, wide: 0.13, band: 0.006 }, CREAM, 0.008 ), GYPSUM ), faces: 'both' }, inner: WHITE_WALL, wall: faced( spread( 'ochre', OCHRE_WASH ), OCHRE_WASH ), basin: SQUARED }, { panels: { other: null, lace: lay( stucco( { on: '4.8.8', angle: 67.5, wide: 0.36, band: 0.009 } ), { proud: 0.004 } ), frieze: lay( stucco( { on: '4.6.12', angle: 60, wide: 0.6, band: 0.01 } ), { proud: 0.006 } ), dado: lay( starTile( { on: '4.8.8', angle: 67.5, wide: 0.34, band: 0.006 }, { fields: [ T.turquoise, T.dark, T.green, T.yellow ], heart: [ T.white, T.yellow ] } ) ) }, posts: { column: REED }, floors: { paved: paving( PAVINGS.marble ) }, openings: { screen: PLASTER_SCREEN } } ),
 	/** walls washed with ochre, a gate of stone and tile */
 	ochre: list( { other: OCHRE_WALL, portal: { ...OCHRE_WALL, ring: STONE_RING }, tower: { ...OCHRE_WALL, ring: STONE_RING }, steps: STEPS_OF_STONE }, { panels: { ...TILED_BANDS, spandrel: lay( raised( scrolls( { wide: 1.05, ground: T.buff, vine: T.dark, leaves: [ T.dark, T.green, T.dark ], blossom: [ T.dark, T.green ], heart: T.buff } ), 0.02 ) ), edging: lay( lozenges( 0.36, [ T.dark, T.buff, T.buff, T.green ] ), { across: true } ), border: lay( GATE_NET, { across: true } ), net: lay( GATE_NET, { across: true } ), dado: lay( EIGHT ) }, openings: { 'tower niche': blind( BRICKWORK.buff, 0.8 ) } } ),
-} as const satisfies Readonly<Record<string, DesertKit>>;
+} as const satisfies Readonly<Record<string, CoatedKit>>;

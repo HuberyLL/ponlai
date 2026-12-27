@@ -2,7 +2,7 @@
 // small bush, a creeper that hangs down, and the vegetables in a box of foam. Every leaf is one strip a few cells
 // long, bent and folded along its middle; a street has a thousand of them and none is looked at for itself.
 import type { Colour, MadeVec as Vec } from '../../../../packages/render/making.ts';
-import { type Grow, body, rod } from './Shapes.ts';
+import { type Grow, body, rod } from '../Grown.ts';
 import { EARTH, leaf } from './Stuffs.ts';
 
 const DARK: Colour = [ 0.03, 0.095, 0.022 ], MID: Colour = [ 0.055, 0.15, 0.03 ], PALE: Colour = [ 0.13, 0.24, 0.05 ], GREY: Colour = [ 0.075, 0.14, 0.075 ], STALK = leaf( [ 0.09, 0.12, 0.04 ] );

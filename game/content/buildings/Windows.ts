@@ -12,7 +12,7 @@ import { type OrderKit, type Stone, inOrder, ordered } from './Orders.ts';
 import { type Glazing, glazed } from './Panes.ts';
 import { type Spread, skinned } from './Skins.ts';
 import type { Wear } from './Wear.ts';
-import { type OpeningKit, opened as filledIn } from './europe/Openings.ts';
+import { type OpeningKit, opened as filledIn } from './Openings.ts';
 
 type Opened = Skeleton[ 'openings' ][ number ];
 /** What stands in an opening: a frame with panes. `stile`: how broad and how deep what goes round it is, `bar`: the same of what parts the panes; `panes`: how many side by side and one over the other; `set`: how far behind the wall's face; `parts`: it is one piece, two leaves that meet in its middle, or two halves that slide past one another; `light`: over it a fixed light, a share of its height; `kicks`: so much of it from below is a panel, as in a shop's door; `fan`: bars like rays in its round head; `behind`: what one sees through it, so far behind; `drapes`: cloth to both sides, a share of its breadth each. */

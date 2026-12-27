@@ -4,7 +4,7 @@
 // Each is an inlay whose pieces are the painted fields ( packages/render/making/Inlay.ts ), drawn on sheets of
 // bark: what lies between two fields is the bark itself.
 import type { Colour, Inlay, InlayPiece, InlayTint, Point } from '../../../../packages/render/making.ts';
-import type { Lay } from '../desert/Fields.ts';
+import type { Lay } from '../Fields.ts';
 import { EARTH_PAINT } from '../others/Stuffs.ts';
 
 const tint = ( colours: readonly Colour[] ): InlayTint => ( { colours, rough: 0.95, gone: 1 } as InlayTint ), TINTS = [ tint( EARTH_PAINT.red ), tint( EARTH_PAINT.black ), tint( EARTH_PAINT.white ), tint( [ [ 0.42, 0.27, 0.075 ], [ 0.37, 0.235, 0.06 ] ] ) ], RED = 0, BLACK = 1, WHITE = 2, YELLOW = 3;

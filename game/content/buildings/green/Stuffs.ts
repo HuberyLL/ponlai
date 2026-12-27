@@ -5,7 +5,7 @@ import type { Colour } from '../../../../packages/render/making.ts';
 import type { Look } from '../Drawn.ts';
 import type { CoatedTimber } from '../Laying.ts';
 import { JOINER, plainSkin } from '../Making.ts';
-import { CAST_DARK, CAST_GREY, CAST_WHITE, STONE_GREY, dyed } from '../city/Looks.ts';
+import { CAST_DARK, CAST_GREY, CAST_WHITE, STONE_GREY, dyed } from '../Finishes.ts';
 
 const about = ( c: Colour, k: number ): Colour[] => [ 1, 1 - k, 1 + k, 1 - 0.5 * k ].map( ( m ) => c.map( ( v ) => v * m ) as unknown as Colour );
 type Coats = Look[ 'skin' ][ 'coats' ];

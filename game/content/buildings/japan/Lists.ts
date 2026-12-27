@@ -7,7 +7,7 @@ import { woodOf } from '../../materials/index.ts';
 import type { Carved, Point } from '../../../../packages/render/making.ts';
 import { type CoatedTimber, treated } from '../Laying.ts';
 import { ADZED } from '../Making.ts';
-import type { RoofKit as Covering } from '../europe/Coverings.ts';
+import type { RoofKit as Covering } from '../Coverings.ts';
 import type { HouseKit } from '../china/Building.ts';
 import { CAPS } from '../china/Caps.ts';
 import type { Joinery } from '../china/Joinery.ts';

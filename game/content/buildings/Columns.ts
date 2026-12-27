@@ -1,8 +1,8 @@
 // A column of stone, wherever one stands: under an arcade, in the open, in the corner of a doorway's jamb. Its
 // shaft is as long as it has to be; its foot and its capital are drawn once and laid as large as it is thick.
-import type { Carved, Point, Structure } from '../../../../packages/render/making.ts';
-import type { Post } from '../../../../packages/render/building.ts';
-import { type CoatedTimber, X, Y, carved, from, jog, timber } from '../Laying.ts';
+import type { Carved, Point, Structure } from '../../../packages/render/making.ts';
+import type { Post } from '../../../packages/render/building.ts';
+import { type CoatedTimber, X, Y, carved, from, jog, timber } from './Laying.ts';
 
 /** A column of round stones between a foot and a capital, drawn for a shaft `radius` thick and laid as large as the skeleton's; `high`: how high the two are, drawn. */
 export interface Column { as: 'column'; look: Omit<Carved, 'form'>; radius: number; foot: Carved; head: Carved; high: readonly [ foot: number, head: number ]; drum: number; sides?: number }

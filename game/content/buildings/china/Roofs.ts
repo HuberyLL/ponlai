@@ -8,7 +8,7 @@ import type { Carved, Form, Point, Structure, Timber, MadeVec as Vec } from '../
 import { type Bar, type Lap, type RoofLayer as Layer, type Loose, type Side, type Skeleton, climbed, crossed, frameOf, lapped, levelOn, levelsOn, onSide, outOf, raftersOf, reachAt, risesOf, rowOn, runsOf, seenAt, seenRuns, strung, tipOf, trackOf, valleysOf } from '../../../../packages/render/building.ts';
 import { type CoatedTimber, type Sample, X, Y, Z, carved, cutTo, from, jog, timber } from '../Laying.ts';
 import { FIRED } from '../Making.ts';
-import { type RoofKit as Covering, covered } from '../europe/Coverings.ts';
+import { type RoofKit as Covering, covered } from '../Coverings.ts';
 import { NANCHAN, courtHouse, pavilion, turned } from './Houses.ts';
 import { METALS } from './Metals.ts';
 import { TILES, type TileSet } from './Tiles.ts';

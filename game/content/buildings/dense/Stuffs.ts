@@ -3,11 +3,9 @@
 import type { Colour } from '../../../../packages/render/making.ts';
 import type { Look } from '../Drawn.ts';
 import { plainSkin } from '../Making.ts';
-import { plastic } from '../city/Glass.ts';
-import { COLOURS, paint } from '../city/Looks.ts';
+import { plastic } from '../Finishes.ts';
+import { COLOURS, paint } from '../Finishes.ts';
 
-const lit = ( surface: string, c: Colour ): Look => ( { surface, skin: plainSkin( [ c ], { differ: 0, drift: [ 1, 0.03 ], mottle: [], grime: { colour: [ 0.2, 0.15, 0.1 ], most: 0.1, from: 0.3 }, roughness: [ 0.3, 0 ] } ) } );
-export const boxLight = ( c: Colour ) => lit( 'lightBox', c ), tubeLight = ( c: Colour ) => lit( 'tubeLight', c ), lampLight = ( c: Colour ) => lit( 'lampLight', c );
 const near = ( c: Colour, k = 0.06 ): Colour[] => [ c, c.map( ( v ) => v * ( 1 - k ) ) as unknown as Colour, c.map( ( v ) => v * ( 1 + k ) ) as unknown as Colour ];
 const matt = ( surface: string, c: Colour, k = 0.08, rough = 0.88 ): Look => ( { surface, skin: plainSkin( near( c, k ), { roughness: [ rough, 0.12 ] } ) } );
 export const CARD = matt( 'cardboard', [ 0.36, 0.235, 0.13 ] ), CARD_OLD = matt( 'cardboard', [ 0.3, 0.21, 0.13 ] ), FOAM = matt( 'cardboard', [ 0.72, 0.72, 0.7 ], 0.03 ), EARTH = matt( 'cardboard', [ 0.05, 0.035, 0.024 ], 0.3 ), FIRED = matt( 'cardboard', [ 0.36, 0.15, 0.08 ], 0.12 ), BAMBOO = matt( 'cardboard', [ 0.5, 0.35, 0.17 ], 0.14, 0.6 ), PLANK = matt( 'cardboard', [ 0.34, 0.215, 0.12 ], 0.14, 0.7 );

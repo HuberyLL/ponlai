@@ -7,11 +7,11 @@ import { mulberry32, noise3, smoothstep } from '../../../../packages/render/data
 import { type Look, coarseOf, oblong } from '../Drawn.ts';
 import { X, Y } from '../Laying.ts';
 import type { Mesh } from '../city/Glass.ts';
-import { ALLOY, COLOURS, OLD_ALLOY, RUBBER, paint } from '../city/Looks.ts';
+import { ALLOY, COLOURS, OLD_ALLOY, RUBBER, paint } from '../Finishes.ts';
 import type { Shown, Sign } from './Added.ts';
 import { NAMES, nameFor, written } from './Glyphs.ts';
-import { type Grow, bar, body, box, growing, pane, rod } from './Shapes.ts';
-import { boxLight, lampLight, tubeLight } from './Stuffs.ts';
+import { type Grow, bar, body, box, growing, pane, rod } from '../Grown.ts';
+import { boxLight, lampLight, tubeLight } from '../Finishes.ts';
 
 /** Gases and powders by what they shine like. */
 const TUBES: Readonly<Record<string, Colour>> = { red: [ 1, 0.05, 0.025 ], orange: [ 1, 0.2, 0.03 ], pink: [ 1, 0.1, 0.3 ], yellow: [ 1, 0.5, 0.07 ], green: [ 0.07, 1, 0.3 ], cyan: [ 0.08, 0.7, 1 ], blue: [ 0.05, 0.14, 1 ], white: [ 1, 0.86, 0.68 ], violet: [ 0.42, 0.08, 1 ] };

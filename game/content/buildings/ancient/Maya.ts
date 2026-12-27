@@ -7,7 +7,7 @@
 // that all the ornament there is.
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Corner, type Ground, type Panel, type Recess, type Skeleton, type Wall, bones, oblongArea, ringAt } from '../../../../packages/render/building.ts';
-import { about, apart, crowned, flight, mass, oblong, roundedOff, sunk } from './Shapes.ts';
+import { about, apart, crowned, flight, mass, oblong, roundedOff, sunk } from '../Bodies.ts';
 
 /** A stair up a side of a body from the ground, a slope of stone on either side of it: `out`: how far its foot stands before the body's. */
 function ascent( to: Vec, away: readonly [ number, number ], run: number, wide: number, rise: number, cheek: number, proud: number, of = 'stair' ): Skeleton[ 'flights' ] {

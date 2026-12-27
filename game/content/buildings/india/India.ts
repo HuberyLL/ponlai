@@ -6,7 +6,7 @@
 // front toward + z.
 import type { Point } from '../../../../packages/render/making.ts';
 import { type Corner, type Pile, type Skeleton, type SteppedPlan, type StoreyLayer, type StoreyPiece, bones, carried, fourfold, moved, pileHigh, piled, steppedRing, tapered, skeletonsTogether as together } from '../../../../packages/render/building.ts';
-import { about, crowned, flight, mass, oblong } from '../ancient/Shapes.ts';
+import { about, crowned, flight, mass, oblong } from '../Bodies.ts';
 import { arched, basin, domed, paved, portal, slender } from '../desert/Planning.ts';
 import { SPIRE_CURVE } from './Copies.ts';
 import { along, coursed, domeRings, ngon, put, round, spread } from './Shapes.ts';

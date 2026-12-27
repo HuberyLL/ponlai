@@ -1,15 +1,16 @@
-// A building of the desert: a skeleton and a list of what it is made of, as in medieval Europe
-// ( ../europe/Building.ts ), with what only this age has: faces covered with tile or patterned brick, honeycombs,
-// domes in rows of glazed brick or lead, walls coated with mud by hand, lattices before the windows.
+// A building whose faces are covered: with tile or patterned brick, with a coat, with mud by hand; with honeycombs,
+// domes in rows of glazed brick or lead, lattices before the windows.
 //
 // What a list names one of these for is laid here; everything else in the skeleton, doors, columns, beams, roofs
-// of tile, is laid the way Europe's is.
-import { type Bearing, type StructureBuild as Build, type Carved, type Inlay, type InlayTint, type Point, type Structure, type ThinSheet, type MadeVec as Vec, growInlay, growSheet } from '../../../../packages/render/making.ts';
-import { type Decay, type Floor, type Hole, type Honeycomb, type Panel, type Skeleton, type Spot, type Wall, alongRun, archArea, facesOfWalls, longOf, outlineOf, straightened, within } from '../../../../packages/render/building.ts';
-import { X, Y, carved, from, jog, seenBy } from '../Laying.ts';
-import { type Spread, skinned } from '../Skins.ts';
-import type { FloorKit } from '../Floors.ts';
-import { type By, type EuropeKit, housed } from '../europe/Building.ts';
+// of tile, is laid as in any house whose walls carry ( Carried.ts ).
+import type { Years } from './Aged.ts';
+import { type By, named } from './Named.ts';
+import { type Bearing, type StructureBuild as Build, type Carved, type Inlay, type InlayTint, type Point, type Structure, type ThinSheet, type MadeVec as Vec, growInlay, growSheet } from '../../../packages/render/making.ts';
+import { type Floor, type Hole, type Honeycomb, type Panel, type Skeleton, type Spot, type Wall, alongRun, archArea, facesOfWalls, longOf, outlineOf, straightened, within } from '../../../packages/render/building.ts';
+import { X, Y, carved, from, jog, seenBy } from './Laying.ts';
+import { type Spread, skinned } from './Skins.ts';
+import type { FloorKit } from './Floors.ts';
+import { type CarriedKit, housed } from './Carried.ts';
 import { type DomeSkin, type Frame, type Lay, combed, domeLaid, fieldLaid, isFar, keyed, roundLaid, vaultLaid } from './Fields.ts';
 import { type Blind, type Filling, fillingIn } from './Fillings.ts';
 import { type MudKit, mudded, outlineIn } from './Mud.ts';
@@ -22,17 +23,16 @@ export interface Faced { as: 'faced'; of: Inlay | Spread; ring?: Ring; lining: T
 export interface Crest { as: 'crest'; piece: Carved; wide: number; high: number; gap: number; sill?: Lay }
 /** A floor covered from above ( with one coat, or with pieces ), from below, round its rim. */
 export interface Paving { as: 'paving'; over?: Lay | Spread; under?: Lay; rim?: Lay }
-export interface VaultLay { as: 'lined'; of: Inlay; seen?: 'inside' | 'outside' | 'both' }
-export interface DesertKit extends Omit<EuropeKit, 'walls' | 'openings' | 'floors' | 'vaults'> {
-	walls: By<NonNullable<EuropeKit[ 'walls' ][ string ]> | Faced | MudKit | Crest>;
-	openings?: By<NonNullable<NonNullable<EuropeKit[ 'openings' ]>[ string ]> | Filling>;
+interface VaultLay { as: 'lined'; of: Inlay; seen?: 'inside' | 'outside' | 'both' }
+export interface CoatedKit extends Omit<CarriedKit, 'walls' | 'openings' | 'floors' | 'vaults'> {
+	walls: By<NonNullable<CarriedKit[ 'walls' ][ string ]> | Faced | MudKit | Crest>;
+	openings?: By<NonNullable<NonNullable<CarriedKit[ 'openings' ]>[ string ]> | Filling>;
 	floors?: By<FloorKit | Paving>;
-	vaults?: By<NonNullable<NonNullable<EuropeKit[ 'vaults' ]>[ string ]> | DomeSkin | VaultLay>;
+	vaults?: By<NonNullable<NonNullable<CarriedKit[ 'vaults' ]>[ string ]> | DomeSkin | VaultLay>;
 	combs?: By<Honeycomb>;
 	/** a band's name with ` level` after it is what lies across; the same on its side if not said */
 	panels?: By<Lay>;
 }
-const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
 const isOwn = ( k: object | null, ...as: string[] ) => k !== null && 'as' in k && as.includes( k.as as string );
 const up = ( a: Vec, k: number ): Vec => [ a[ 0 ], a[ 1 ] + k, a[ 2 ] ], /** What is kept by the place where it stands: looked for among all within three centimetres, since the same place worked out in two ways is not the same number. */
 	placed = <T>( all: ReadonlyArray<readonly [ Vec, T ]>, p: Vec ): T | undefined => all.find( ( [ q ] ) => Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ) < 0.03 )?.[ 1 ];
@@ -144,8 +144,8 @@ function panelled( s: Structure, { of, at, along, out, area, round }: Panel, all
 
 }
 
-/** Lays a building; `seed` and `decay` as in Europe: what time does is done to what is laid as Europe lays it, not to coats and coverings. */
-export function erected( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: DesertKit, decay?: Decay ): void {
+/** Lays a building; `seed` and `time` as in Carried.ts: what time does is done to what is laid there, not to coats and coverings. */
+export function erected( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: CoatedKit, time?: Years ): void {
 
 	let k = 0;
 	const next = () => build.structure( bearing, ( seed + 4096 ) * 64 + k ++ ), { walls, openings, floors, vaults, combs, panels } = kit, wallOf = ( w: Wall ) => named( walls, w.of, w.as ), openingOf = ( o: Skeleton[ 'openings' ][ number ] ) => named( openings, o.of && `${ o.of } ${ o.as }`, o.as ), floorOf = ( f: Floor ) => named( floors, f.of, f.as ), vaultKit = ( v: Skeleton[ 'vaults' ][ number ] ) => named( vaults, v.of, v.as );
@@ -169,6 +169,6 @@ export function erected( build: Build, bearing: Bearing, seed: number, house: Sk
 	if ( domes.length ) { const s = next(); for ( const v of domes ) { const one = vaultKit( v ) as DomeSkin | VaultLay, seen = one.seen ?? v.seen ?? ( one.as === 'lined' ? 'inside' : 'outside' ), name = v.of ?? 'vault'; if ( one.as === 'lined' ) { vaultLaid( s, name, one, v ); continue; } for ( const side of [ 'inside', 'outside' ] ) if ( seen === side || seen === 'both' ) domeLaid( s, side === 'inside' ? `${ name } inside` : name, one, v, side === 'inside' ); } }
 	if ( house.combs.length ) { const s = next(); for ( const c of house.combs ) { const one = named( combs, c.of ); if ( one ) combed( s, c.of ?? 'comb', one, c ); } }
 	if ( panels && house.panels.length ) { const s = next(); for ( const p of house.panels ) panelled( s, p, panels ); }
-	housed( build, bearing, seed, { ...house, walls: house.walls.filter( ( w ) => ! isOwn( wallOf( w ), 'faced', 'mud', 'crest' ) ), openings: house.openings.filter( ( o ) => ! fills.includes( o ) && ! ( o.as === 'niche' && muds.has( o.of ) ) ), floors: house.floors.filter( ( f ) => ! paved.includes( f ) ), vaults: house.vaults.filter( ( v ) => ! domes.includes( v ) ), combs: [], panels: [] }, kit as unknown as EuropeKit, decay );
+	housed( build, bearing, seed, { ...house, walls: house.walls.filter( ( w ) => ! isOwn( wallOf( w ), 'faced', 'mud', 'crest' ) ), openings: house.openings.filter( ( o ) => ! fills.includes( o ) && ! ( o.as === 'niche' && muds.has( o.of ) ) ), floors: house.floors.filter( ( f ) => ! paved.includes( f ) ), vaults: house.vaults.filter( ( v ) => ! domes.includes( v ) ), combs: [], panels: [] }, kit as unknown as CarriedKit, time );
 
 }

@@ -2,6 +2,7 @@
 // and paint on them, glazes, washes of lime, thin sheets; and a few helpers for drawing a form.
 import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Colour, Form, PartMaterial, Placed, Point, Structure, ThinSheet, Timber, MadeVec as Vec } from '../../../packages/render/making.ts';
 import { growCoat } from '../../../packages/render/making.ts';
+import type { MaterialName } from '../materials/index.ts';
 import { COMMON } from './Common.ts';
 import { X, bedded, laidInCourses, standing } from './Laying.ts';
 
@@ -23,6 +24,22 @@ export const GREAT_STEM = { ...beam.stem, radius: 0.3, year: 0.0026, knots: { pe
 export const JOINER: Timber = { ...beam, stem: GREAT_STEM, size: [ 1, 0.1, 0.1 ], differ: [ 0, 0, 0 ], heart: { up: [ - 0.09, 0.09 ], across: [ 0.02, 0.12 ] }, broad: PLANED, narrow: PLANED, ends: SAWN, askew: 0, bowed: 0.0008, wound: 0.002, edge: [ 0.0009, 0.0036 ], wears: 0.12, checks: { per: 2, long: [ 0.05, 0.4 ], wide: [ 0.0005, 0.0024 ], deep: [ 0.1, 0.5 ] }, fine: [ 0.0028, 0.0012 ] };
 /** Fir that lay under a coat for a hundred years and then in the rain. */
 export const OLD_WOOD: Skin = { beds: [ [ 0.3, 0.2, 0.125 ], [ 0.18, 0.115, 0.07 ], [ 0.37, 0.265, 0.175 ], [ 0.24, 0.155, 0.095 ], [ 0.14, 0.092, 0.06 ] ], band: 0.0034, differ: 0.1, drift: [ 0.2, 0.16 ], mottle: [ [ 0.012, 0.07 ], [ 0.003, 0.08 ] ], grime: { colour: [ 0.045, 0.033, 0.024 ], most: 0.8, from: 0.12 }, edge: 0.12, top: 0, coats: [ { colour: [ [ 0.36, 0.33, 0.29 ], [ 0.3, 0.28, 0.25 ] ], share: 0.4, cover: 0.55, length: 0.12, roughness: 0.92 } ], roughness: [ 0.86, 0.3 ] };
+
+/** where a look says what it is of */
+const MADE = new Set( [ 'surface', 'wood', 'end', 'stalk', 'blade' ] );
+/** The same thing of other materials: whatever in it is of a material that `names` names is of the other one instead. For what is borrowed from another country, where the same clay or wood has seen another weather. */
+export const madeOf = <T>( thing: T, names: Partial<Record<MaterialName, MaterialName>> ): T => {
+
+	const other = ( key: string, v: unknown ): unknown => {
+
+		if ( typeof v === 'string' ) return MADE.has( key ) ? ( names as Record<string, string> )[ v ] ?? v : v;
+		if ( Array.isArray( v ) ) return v.map( ( w ) => other( '', w ) );
+		return v && Object.getPrototypeOf( v ) === Object.prototype ? Object.fromEntries( Object.entries( v ).map( ( [ k, w ] ) => [ k, other( k, w ) ] ) ) : v;
+
+	};
+	return other( '', thing ) as T;
+
+};
 
 // ---- metal: its bright face is a coat a hair thick over what has become of it, so that one number says how much is left
 
@@ -52,6 +69,10 @@ export const outward = ( line: Point[], at: Vec = [ 0, 0, 0 ], more: Partial<Pla
 /** Iron from the forge: the scale, the hammer's marks, the rust. */
 export const forged = ( form: Form, more: Partial<Carved> = {} ): Carved => ( { surface: 'iron', face: nail.face, torn: {}, marks: [], skin: nail.skin, fresh: nail.fresh, form, edge: 0.0007, wears: 0.06, fine: 0.0008, ...more } );
 
+/** Black iron with brown rust in its hollows. */
+export const smithed = ( form: Form, more: Partial<Carved> = {} ): Carved => forged( form, { skin: { ...nail.skin, beds: [ [ 0.04, 0.036, 0.034 ], [ 0.054, 0.046, 0.041 ], [ 0.032, 0.03, 0.03 ] ], coats: [ { colour: [ [ 0.105, 0.054, 0.032 ], [ 0.075, 0.042, 0.028 ] ], share: 0.42, cover: 0.65, length: 0.03, roughness: 0.9 }, { colour: [ [ 0.2, 0.098, 0.045 ], [ 0.15, 0.07, 0.034 ] ], share: 0.13, cover: 0.6, length: 0.008, sharp: 2, roughness: 0.95 } ], roughness: [ 0.56, 0.4 ] }, ...more } );
+/** What fire and smoke make of it: grey scale, dull rust. */
+export const SOOTED: Partial<Carved> = { skin: { ...nail.skin, beds: [ [ 0.075, 0.062, 0.055 ], [ 0.1, 0.075, 0.06 ], [ 0.055, 0.05, 0.048 ] ], coats: [ { colour: [ [ 0.15, 0.12, 0.1 ], [ 0.19, 0.155, 0.13 ] ], share: 0.35, cover: 0.55, length: 0.025, roughness: 0.92 }, { colour: [ [ 0.16, 0.07, 0.04 ], [ 0.11, 0.05, 0.032 ] ], share: 0.3, cover: 0.6, length: 0.02, roughness: 0.94 } ], roughness: [ 0.85, 0.3 ] } };
 /** Rust out in the rain for years: orange where it is young, brown where it is old. */
 export const RUST: Skin = { beds: [ [ 0.2, 0.08, 0.031 ], [ 0.145, 0.056, 0.025 ], [ 0.26, 0.115, 0.046 ] ], band: 40, differ: 0.08, drift: [ 0.1, 0.12 ], mottle: [ [ 0.012, 0.16 ], [ 0.003, 0.18 ] ], grime: { colour: [ 0.04, 0.02, 0.012 ], most: 0.6, from: 0.14 }, edge: 0.1, top: 0, coats: [ { colour: [ [ 0.36, 0.16, 0.055 ], [ 0.42, 0.21, 0.08 ] ], share: 0.35, cover: 0.7, length: 0.02, roughness: 0.96 }, { colour: [ [ 0.075, 0.04, 0.026 ], [ 0.055, 0.034, 0.025 ] ], share: 0.35, cover: 0.7, length: 0.03, roughness: 0.9 } ], roughness: [ 0.92, 0.3 ] };
 /** How much of a metal's face or of the paint on it is gone, in what flakes, over what length these gather, whether it goes first from what stands out ( above 0 ) or stays there, how rough it is, and what is under it. */

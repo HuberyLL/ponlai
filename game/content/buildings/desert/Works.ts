@@ -3,7 +3,7 @@
 import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
 import { type Skeleton, arcade, bones, box, carried, framing, moved, oblongArea, spandrels, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { type DesertKit, erected } from './Building.ts';
+import { type CoatedKit, erected } from '../Coated.ts';
 import { columnCourt, courtHouse, marketStreet, windTower } from './Courts.ts';
 import { earthCastle, earthMosque } from './Earth.ts';
 import { DESERT_LISTS } from './Lists.ts';
@@ -14,7 +14,7 @@ import { orielHouse, towerHouse, townGate } from './Towns.ts';
 /** The lists with the materials of every trade: what is not of this age's own ( doors, hinges, glass, boards ) is medieval Europe's. */
 export const DESERT_WORKS = { ...DESERT_LISTS };
 type Lists = typeof DESERT_LISTS;
-const piece = ( build: Build, numbers: typeof DESERT_WORKS, seed: number, list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 1.8, age = 0.35, damp = 0.03 }: { turn?: number } & Partial<Bearing> = {} ): void => erected( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as DesertKit );
+const piece = ( build: Build, numbers: typeof DESERT_WORKS, seed: number, list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 1.8, age = 0.35, damp = 0.03 }: { turn?: number } & Partial<Bearing> = {} ): void => erected( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as CoatedKit );
 
 /** A piece of wall, its front at z 0, covered with a frame of bands and a field. */
 const fieldOn = ( wide: number, high: number, bands: ReadonlyArray<readonly [ of: string, wide: number ]>, of: string ): Skeleton => {

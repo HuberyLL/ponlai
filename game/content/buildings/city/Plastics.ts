@@ -10,7 +10,8 @@ import { arc, bentAt, drawnIn, growCarved, growPipe, growSheet, limp, runsAt, to
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Sample, X, Y } from '../Laying.ts';
 import { TONES, box, bright, enamelled, outward, plainSkin, sharp } from '../Making.ts';
-import { type Light, type Mesh, type Sides, EVEN, ORIGIN, RUBBER, alone, bell, DUST, clamped, dusted, growBar, growLight, growWall, milled, oblong, plastic, rendered, rusted, shaded, sheeted, threads, tinted, uneven } from './Glass.ts';
+import { EVEN, plastic, rendered, sheeted } from '../Finishes.ts';
+import { type Light, type Mesh, type Sides, ORIGIN, RUBBER, alone, bell, DUST, clamped, dusted, growBar, growLight, growWall, milled, oblong, rusted, shaded, threads, tinted, uneven } from './Glass.ts';
 
 // ---- what is long and round
 

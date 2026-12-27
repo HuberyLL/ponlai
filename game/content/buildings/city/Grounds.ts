@@ -9,7 +9,8 @@ import { growBlock } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Sample, X, Y, bedded, carved, jog, lying, spot, way } from '../Laying.ts';
 import { TONES } from '../Making.ts';
-import { BARE, JOINT_SAND, PAVER, PEBBLE, type Plate, ROAD, type Relief, type Road, type Tint, blend, clamp, colour, mix, plate, plated, roadOf, shade, tinted, waves } from './Concrete.ts';
+import { BARE } from '../Finishes.ts';
+import { JOINT_SAND, PAVER, PEBBLE, type Plate, ROAD, type Relief, type Road, type Tint, blend, clamp, colour, mix, plate, plated, roadOf, shade, tinted, waves } from './Concrete.ts';
 
 const STREET: Road = { ...ROAD, track: [ - 0.42, 0.3 ], line: { at: 0.02, wide: 0.15, colour: [ 0.66, 0.65, 0.61 ], left: 0.56 }, crack: { from: [ - 0.9, - 0.38 ], to: [ 0.9, - 0.02 ], wide: 0.015 }, patch: { from: [ 0.36, 0.02 ], to: [ 3, 3 ] } };
 

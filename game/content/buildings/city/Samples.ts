@@ -3,7 +3,7 @@
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type FrontBay, type Opening, type Skeleton, balconyOn, bones, curtained, insetBy, moved, parted, pitchedOver, sideOf, stairs, street, skeletonsTogether as together, walledIn } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { built } from './Building.ts';
+import { built } from '../Storeyed.ts';
 import { capeCod, crate, escapeOn, flats, office, rampTower, school, stagedFront } from './Houses.ts';
 import { CITY_BUILDINGS } from './Lists.ts';
 

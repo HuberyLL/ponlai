@@ -8,7 +8,7 @@ import type { Bearing, StructureBuild as Build } from '../../../../packages/rend
 import type { Outfit } from '../../../../packages/render/building.ts';
 import { type HeapKit, heaped } from '../Heaped.ts';
 import { type Wrap, wrappedFacet, wrappedShell } from '../Wrapped.ts';
-import type { By } from '../europe/Building.ts';
+import type { By } from '../Named.ts';
 import { type SurfaceKit, surfaced } from '../Surfaced.ts';
 import { type Kit1500, raised } from '../europe1500/Building.ts';
 import type { Palette } from './Stuffs.ts';

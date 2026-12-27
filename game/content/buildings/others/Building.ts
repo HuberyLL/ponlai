@@ -1,18 +1,20 @@
 // A building of one of the five small kinds: a skeleton and a list of what it is made of, laid as the desert's are
-// ( ../desert/Building.ts ), with what only these have: cloths hung between poles, walls of crossing rods, domes and
+// ( ../Coated.ts ), with what only these have: cloths hung between poles, walls of crossing rods, domes and
 // keel-shaped roofs under shingles or straw, coats raised in ribs, nets of ropes.
 //
 // What a list names one of these for is laid here; everything else in the skeleton is laid the way the desert's and
 // medieval Europe's is.
+import { named } from '../Named.ts';
 import { type Bearing, type MasonryBlock as Block, type StructureBuild as Build, type LaidRope, type Structure, type ThinSheet, type MadeVec as Vec, growSheet, layRope, limp } from '../../../../packages/render/making.ts';
 import { type Cord, type Decay, type Held, type Hung, type Roof, type Skeleton, type Wall, alongRun, reachAt, levelsOn, longOf, offCloth, onCloth, rowOn, tautOf, tipOf } from '../../../../packages/render/building.ts';
 import { mulberry32, noise3 } from '../../../../packages/render/data.ts';
 import { X, Y, block, from, jog, seenBy } from '../Laying.ts';
-import { type DesertKit, erected } from '../desert/Building.ts';
-import { isFar, keyed } from '../desert/Fields.ts';
+import { type CoatedKit, erected } from '../Coated.ts';
+import { isFar, keyed } from '../Fields.ts';
 import { type HouseKit, housed } from '../china/Building.ts';
-import type { By } from '../europe/Building.ts';
-import { strawTop } from '../europe/Coverings.ts';
+import type { By } from '../Named.ts';
+import { strawTop } from '../Coverings.ts';
+import { MENDED } from '../europe/Masonries.ts';
 import { type Braced, type Lace, type Sash, type Swinging, braced, laced, windowed } from './Windows.ts';
 import { type Net, type Rows, type Shaped, piped, rowsLaid, shapedLaid } from './Rows.ts';
 
@@ -24,20 +26,19 @@ export interface CordKit { look: ThinSheet; laid?: LaidRope }
 export interface Folding { as: 'folding'; look: ThinSheet; thick: number; apart: number; leans: number; tie?: number }
 /** Slabs set aslant in rows, each row the other way: `lean` radians. */
 export interface Slanted { as: 'slanted'; block: Block; rows: number; lean: number }
-export interface OthersKit extends Omit<DesertKit, 'walls' | 'vaults' | 'openings' | 'bars'> {
-	walls: By<NonNullable<DesertKit[ 'walls' ][ string ]> | Folding | Slanted>;
-	vaults?: By<NonNullable<NonNullable<DesertKit[ 'vaults' ]>[ string ]> | Rows | Shaped>;
+export interface OthersKit extends Omit<CoatedKit, 'walls' | 'vaults' | 'openings' | 'bars'> {
+	walls: By<NonNullable<CoatedKit[ 'walls' ][ string ]> | Folding | Slanted>;
+	vaults?: By<NonNullable<NonNullable<CoatedKit[ 'vaults' ]>[ string ]> | Rows | Shaped>;
 	cloths?: By<ClothKit>;
 	cords?: By<CordKit>;
 	/** ropes over a roof, by the roof's name */
 	/** ( a window of panes, two leaves that swing, the doors of a barn: Windows.ts ) */
-	openings?: By<NonNullable<NonNullable<DesertKit[ 'openings' ]>[ string ]> | Sash | Swinging | Braced>;
-	bars?: By<NonNullable<NonNullable<DesertKit[ 'bars' ]>[ string ]> | Lace>;
+	openings?: By<NonNullable<NonNullable<CoatedKit[ 'openings' ]>[ string ]> | Sash | Swinging | Braced>;
+	bars?: By<NonNullable<NonNullable<CoatedKit[ 'bars' ]>[ string ]> | Lace>;
 	/** a house of posts and ties is laid as the houses of the far east are, of what this says */
 	framed?: HouseKit;
 	nets?: By<Net>;
 }
-const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
 const isOwn = ( k: object | null, ...as: string[] ) => k !== null && 'as' in k && as.includes( k.as as string );
 
 /** The places where a cloth is pulled at one point, on it, in metres. */
@@ -145,6 +146,6 @@ export function stood( build: Build, bearing: Bearing, seed: number, house: Skel
 	if ( lace.length ) { const s = next(); for ( const b of lace ) laced( s, b.of ?? 'lace', [ b ], named( bars!, b.of, b.as ) as Lace ); }
 	const rest = { ...house, bars: house.bars.filter( ( b ) => ! lace.includes( b ) ), openings: house.openings.filter( ( o ) => ! mine.includes( o ) ), walls: house.walls.filter( ( w ) => ! folding.includes( w ) ), vaults: house.vaults.filter( ( v ) => ! own.includes( v ) ), cloths: [] };
 	if ( kit.framed ) housed( build, bearing, seed, rest, kit.framed );
-	else erected( build, bearing, seed, rest, kit as unknown as DesertKit, decay );
+	else erected( build, bearing, seed, rest, kit as unknown as CoatedKit, decay && { ...MENDED, decay } );
 
 }

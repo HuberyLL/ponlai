@@ -6,7 +6,7 @@ import type { OutfitThing as Thing } from '../../../../packages/render/building.
 import { noise3 } from '../../../../packages/render/data.ts';
 import { type Look, coarseOf, keyOf, oblong } from '../Drawn.ts';
 import { X, Y, Z } from '../Laying.ts';
-import { type Grow, ROUND, SQUARE, bar, body, box, growing, pane, rod } from '../dense/Shapes.ts';
+import { type Grow, ROUND, SQUARE, bar, body, box, growing, pane, rod } from '../Grown.ts';
 import { tinted } from '../Wear.ts';
 import { touched } from '../../../../packages/render/making.ts';
 import type { Palette } from './Stuffs.ts';

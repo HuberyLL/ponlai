@@ -1,22 +1,16 @@
-// A building of the first ages of stone, Egypt and Mesopotamia on the one hand, the Maya and the Inca on the other:
-// a skeleton and a list of what it is made of, as in medieval Europe ( ../europe/Building.ts ) and the desert
-// ( ../desert/Building.ts ), with what only these ages have.
-//
-// Most of what they built is no house of walls and roofs but a body with a face: masses, walls that lean, stairs
-// of blocks ( ../Masses.ts ). Beside those only beams of one stone, long round things in the air ( a mast, a
-// bundle of reeds, a cable ), and pieces that fill a panel. Columns and mouldings are tables ( Columns.ts ) and laid
-// as every order is; everything else in a skeleton is laid as the desert or Europe lays it.
-import type { Bearing, StructureBuild as Build, Carved, Placed, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
-import { type Bar, type Decay, type Ground, type Panel, type Skeleton, type Wall, boundsOf } from '../../../../packages/render/building.ts';
-import { aged } from '../Aged.ts';
-import { X, Y, carved, from, jog } from '../Laying.ts';
-import { type Picture, alongBeam } from '../Pictures.ts';
-import { type BlockStair, type Fill, type GroundKit, type LeaningKit, type MassKit, blockSteps, filled, isStone, leaningWalls, massed, wedgeOf } from '../Masses.ts';
-import type { By } from '../europe/Building.ts';
-import { CORE } from '../europe/Masonries.ts';
-import { EUROPE_WOODS } from '../europe/Woods.ts';
-import { type DesertKit, erected } from '../desert/Building.ts';
-import type { Lay } from '../desert/Fields.ts';
+// A building that is no house of walls and roofs but a body with a face: masses, walls that lean, stairs of blocks
+// ( Masses.ts ), as pyramids, terraces and temple towers are. Beside those only beams of one stone, long round things
+// in the air ( a mast, a bundle of reeds, a cable ), and pieces that fill a panel. Columns and mouldings are laid as
+// every order is; everything else in a skeleton is laid as in Coated.ts and Carried.ts.
+import { type By, named, sorted } from './Named.ts';
+import type { Bearing, StructureBuild as Build, Carved, Placed, Structure, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { type Bar, type Ground, type Panel, type Skeleton, type Wall, boundsOf } from '../../../packages/render/building.ts';
+import { type Years, aged } from './Aged.ts';
+import { X, Y, carved, from, jog } from './Laying.ts';
+import { type Picture, alongBeam } from './Pictures.ts';
+import { type BlockStair, type Fill, type GroundKit, type LeaningKit, type MassKit, blockSteps, filled, isStone, leaningWalls, massed, wedgeOf } from './Masses.ts';
+import { type CoatedKit, erected } from './Coated.ts';
+import type { Lay } from './Fields.ts';
 
 type Look = Omit<Carved, 'form'>;
 /** Something long and round: `ribs`: a bundle, `bands`: ropes about it, so far apart; `tapers`: how much thinner its far end is, a share. */
@@ -25,20 +19,17 @@ export interface Rod { as: 'rod'; look: Look; ribs?: { count: number; deep: numb
 export interface Beam { as: 'beam'; look: Look; picture?: Picture }
 /** What covers a panel with whole pieces, each as it is drawn so wide and high: one that fills the panel's width, or as many as go into it side by side and over one another. */
 export interface Relief { as: 'relief'; of: Carved; wide: number; high: number; fits: 'whole' | 'repeat'; proud?: number; variants?: number }
-export interface AncientKit extends Omit<DesertKit, 'walls' | 'flights' | 'bars' | 'panels'> {
+export interface MassedKit extends Omit<CoatedKit, 'walls' | 'flights' | 'bars' | 'panels'> {
 	grounds?: By<GroundKit>;
-	walls: By<NonNullable<DesertKit[ 'walls' ][ string ]> | LeaningKit>;
-	flights?: By<NonNullable<NonNullable<DesertKit[ 'flights' ]>[ string ]> | BlockStair>;
-	bars?: By<NonNullable<NonNullable<DesertKit[ 'bars' ]>[ string ]> | Rod | Beam>;
+	walls: By<NonNullable<CoatedKit[ 'walls' ][ string ]> | LeaningKit>;
+	flights?: By<NonNullable<NonNullable<CoatedKit[ 'flights' ]>[ string ]> | BlockStair>;
+	bars?: By<NonNullable<NonNullable<CoatedKit[ 'bars' ]>[ string ]> | Rod | Beam>;
 	panels?: By<Lay | Relief>;
 	/** what its bodies are filled with, seen where one has fallen in */
 	fill?: Fill;
 }
-const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
 const is = <K extends string>( k: object | null, ...as: K[] ): boolean => k !== null && 'as' in k && as.includes( k.as as K );
 const tidy = ( v: number, by = 0.001 ) => Math.round( v / by ) * by;
-/** The things of one sort by what is taken for them, in the order they come. */
-function sorted<T, K extends object>( all: readonly T[], kitOf: ( one: T ) => K | null ): Map<K, T[]> { const out = new Map<K, T[]>(); for ( const one of all ) { const kit = kitOf( one ); if ( ! kit ) continue; const has = out.get( kit ); if ( has ) has.push( one ); else out.set( kit, [ one ] ); } return out; }
 
 function laidOver( s: Structure, { from: a, to: b, high, wide, of = 'beam' }: Bar, { look, picture }: Beam ): void {
 
@@ -67,9 +58,10 @@ function relieved( s: Structure, { of, at, along, out, area }: Panel, { of: piec
 
 }
 
-/** Lays a building; `seed` and `decay` as in Europe. */
-export function raised( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: AncientKit, decay?: Decay ): void {
+/** Lays a building; `seed` and `time` as in Carried.ts. */
+export function raised( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: MassedKit, time?: Years ): void {
 
+	const decay = time?.decay;
 	let k = 0;
 	// (where bodies have a fill the stairs on them are bodies too)
 	const known = kit.fill && decay?.fallen ? { ...house, grounds: [ ...house.grounds, ...house.flights.filter( ( f ) => ! f.open ).map( wedgeOf ) ] } : house, old = decay && aged( known, decay, seed ), next = ( sort: 'grounds' | 'walls' | 'flights' | 'bars' | 'bands' ) => build.structure( old ? old.bearing( bearing, sort ) : bearing, ( seed + 8192 ) * 64 + k ++ ), { grounds, walls, flights, bars, panels } = kit;
@@ -86,7 +78,7 @@ export function raised( build: Build, bearing: Bearing, seed: number, house: Ske
 	for ( const [ one, all ] of sorted( house.panels, reliefOf ) ) { const s = next( 'bands' ); for ( const p of all ) relieved( s, p, one ); }
 	const rest: Skeleton = { ...house, grounds: [], walls: house.walls.filter( ( w ) => ! wallOf( w ) ), flights: house.flights.filter( ( f ) => ! flightOf( f ) ), bars: house.bars.filter( ( b ) => ! barOf( b ) ), panels: house.panels.filter( ( p ) => ! reliefOf( p ) ) }, bare = old && house.grounds.some( ( g ) => g.in !== undefined ) && ! rest.walls.length && ! rest.posts.length && ! rest.roofs.length;
 	// (where nothing else stands, what lies on the bodies goes with them)
-	erected( build, bare ? old.bearing( bearing, 'bands' ) : bearing, seed, rest, kit as unknown as DesertKit, bare ? undefined : decay );
-	old?.settled( build, bearing, ( seed + 8192 ) * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] }, CORE );
+	erected( build, bare ? old.bearing( bearing, 'bands' ) : bearing, seed, rest, kit as unknown as CoatedKit, bare ? undefined : time );
+	if ( time ) old?.settled( build, bearing, ( seed + 8192 ) * 64 + 56, time );
 
 }

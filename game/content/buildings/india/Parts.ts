@@ -3,7 +3,7 @@
 import type { StructureBuild as Build } from '../../../../packages/render/making.ts';
 import { type Skeleton, bones, moved } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { about, crowned, mass } from '../ancient/Shapes.ts';
+import { about, crowned, mass } from '../Bodies.ts';
 import { risen } from './Building.ts';
 import { INDIA } from './Lists.ts';
 import { put } from './Shapes.ts';

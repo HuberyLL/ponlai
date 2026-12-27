@@ -10,7 +10,8 @@ import { TONES, bright } from '../Making.ts';
 import type { Band, Masonry } from '../Masonry.ts';
 import type { Stone } from '../Orders.ts';
 import type { Spread } from '../Skins.ts';
-import { COLOURS, PANES, paint, plateSkin, renderOf } from '../city/Looks.ts';
+import { COLOURS, paint, plateSkin, renderOf } from '../Finishes.ts';
+import { PANES } from '../city/Looks.ts';
 import { type Quarry, ROME_STONES } from '../rome/Stones.ts';
 import { solid } from '../others/Lists.ts';
 

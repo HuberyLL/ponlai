@@ -1,23 +1,21 @@
-// A building of the city: a skeleton and a list of what it is made of. Nothing here knows what kind of building
+// A building of storeys, its floors carried by walls or by a frame, its faces covered from outside: a skeleton and a list of what it is made of. Nothing here knows what kind of building
 // it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under that name
 // what is taken for it; a list can leave out what its building does not have.
-import type { Bearing, StructureBuild as Build, Point, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
-import { type Area, type Bar, type Facade, type Post, type Skeleton, type Wall, boundsOf, facesOfWalls, heaped, levelsOf, within } from '../../../../packages/render/building.ts';
-import { type Fitting, type Look, type Member, drawn, drawnAlong, fitted, oblong, strip, tube } from '../Drawn.ts';
-import { type FloorKit, floored } from '../Floors.ts';
-import { type FrontKit, fronted, planeOfFront } from '../Fronts.ts';
-import { type CoatedTimber, Y, jog, timber } from '../Laying.ts';
-import { type Masonry, masoned } from '../Masonry.ts';
-import { type PitchedKit, pitched } from '../Pitched.ts';
-import { type RailKit, railed } from '../Rails.ts';
-import { type Flat, type Skin, type Spread, skinned } from '../Skins.ts';
-import { type StairKit, made, stepped } from '../Stairs.ts';
-import type { Wear } from '../Wear.ts';
+import type { Bearing, StructureBuild as Build, Point, Structure, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { type Area, type Bar, type Facade, type Post, type Skeleton, type Wall, boundsOf, facesOfWalls, heaped, levelsOf, within } from '../../../packages/render/building.ts';
+import { type Fitting, type Look, type Member, drawn, drawnAlong, fitted, oblong, strip, tube } from './Drawn.ts';
+import { type FloorKit, floored } from './Floors.ts';
+import { type FrontKit, fronted, planeOfFront } from './Fronts.ts';
+import { type CoatedTimber, Y, jog, timber } from './Laying.ts';
+import { type Masonry, masoned } from './Masonry.ts';
+import { type By, saidOf } from './Named.ts';
+import { type PitchedKit, pitched } from './Pitched.ts';
+import { type RailKit, railed } from './Rails.ts';
+import { type Flat, type Skin, type Spread, skinned } from './Skins.ts';
+import { type StairKit, made, stepped } from './Stairs.ts';
+import type { Wear } from './Wear.ts';
 import { type Fixture, fixedTo } from './Fixed.ts';
 
-/** What is said for each name: `other` for those that are not in it, `null` for a name that gets nothing. */
-export type By<T> = Readonly<Record<string, T | null>>;
-const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null | undefined => { if ( ! of ) return undefined; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other; };
 
 /** What a wall is covered with: in front, behind, round its openings. `masonry`: it is laid of blocks, and `front` is then only what is put over them, if anything. */
 export interface WallKit {
@@ -37,9 +35,9 @@ export interface WallKit {
 	lines?: ReadonlyArray<{ at: number; member: Member; side?: 'front' | 'back' }>;
 }
 /** A post or a beam: a section of its own, or what the skeleton's sizes are cast or built of. `base`, `head`: what it stands on and what it ends in. */
-export interface BearerKit { member?: Member; look?: Look; timber?: CoatedTimber; wear?: Wear; base?: Fitting; head?: Fitting; round?: number }
+interface BearerKit { member?: Member; look?: Look; timber?: CoatedTimber; wear?: Wear; base?: Fitting; head?: Fitting; round?: number }
 
-export interface CityKit {
+export interface StoreyedKit {
 	walls?: By<WallKit>;
 	posts?: By<BearerKit>;
 	bars?: By<BearerKit>;
@@ -188,21 +186,21 @@ function clearedFor( front: Facade, { walls, floors, fronts }: Skeleton, kit: Ro
 }
 
 /** Puts up a building. What a list has nothing for is left out. */
-export function built( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: CityKit ): void {
+export function built( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: StoreyedKit ): void {
 
 	// ( each sort of thing draws its own lots: with other windows every brick stays where it was )
 	const own = ( k: number ) => build.structure( bearing, seed * 64 + k ), walls = own( 0 ), rest = own( 1 ), floors = own( 2 ), stairs = own( 3 ), rails = own( 4 ), fronts = own( 5 );
 	const groups = new Map<WallKit, Wall[]>();
-	for ( const w of house.walls ) { const k = named( kit.walls, w.of, w.as ); if ( k ) groups.set( k, [ ...groups.get( k ) ?? [], w ] ); }
+	for ( const w of house.walls ) { const k = saidOf( kit.walls, w.of, w.as ); if ( k ) groups.set( k, [ ...groups.get( k ) ?? [], w ] ); }
 	for ( const [ k, of ] of groups ) walled( walls, of, k );
-	for ( const p of house.posts ) { const k = named( kit.posts, p.of ); if ( k ) posted( rest, p, k ); }
-	for ( const b of house.bars ) { const k = named( kit.bars, b.of, b.as ); if ( k ) barred( rest, b, k ); }
-	for ( const f of house.floors ) { const k = named( kit.floors, f.of, f.as ); if ( k ) floored( floors, f, k ); }
-	for ( const r of house.roofs ) { const k = named( kit.roofs, r.of ); if ( k ) pitched( rest, r, k ); }
-	for ( const f of house.flights ) { const k = named( kit.flights, f.of ); if ( k ) stepped( stairs, f, k ); }
+	for ( const p of house.posts ) { const k = saidOf( kit.posts, p.of ); if ( k ) posted( rest, p, k ); }
+	for ( const b of house.bars ) { const k = saidOf( kit.bars, b.of, b.as ); if ( k ) barred( rest, b, k ); }
+	for ( const f of house.floors ) { const k = saidOf( kit.floors, f.of, f.as ); if ( k ) floored( floors, f, k ); }
+	for ( const r of house.roofs ) { const k = saidOf( kit.roofs, r.of ); if ( k ) pitched( rest, r, k ); }
+	for ( const f of house.flights ) { const k = saidOf( kit.flights, f.of ); if ( k ) stepped( stairs, f, k ); }
 	for ( const r of house.rails ) {
 
-		const k = named( kit.rails, r.of, r.as );
+		const k = saidOf( kit.rails, r.of, r.as );
 		if ( ! k ) continue;
 		if ( ! ( 'wall' in k ) ) { railed( rails, r, k ); continue; }
 		// ( a rail one cannot see through is a low wall, its outer face on the line )
@@ -211,7 +209,7 @@ export function built( build: Build, bearing: Bearing, seed: number, house: Skel
 	}
 	for ( const f of house.fronts ) {
 
-		const k = named( kit.fronts, f.of ), room = named( kit.rooms, f.of );
+		const k = saidOf( kit.fronts, f.of ), room = saidOf( kit.rooms, f.of );
 		if ( k ) fronted( fronts, f, k );
 		const free = room && ( room.open ? { ...room, sides: [ room.past ?? 0, room.past ?? 0 ] as const } : clearedFor( f, house, room ) );
 		if ( free ) roomed( rest, f, free );

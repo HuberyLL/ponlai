@@ -7,13 +7,13 @@ import { coarseOf, keyOf, strip } from '../Drawn.ts';
 import { Y } from '../Laying.ts';
 import { ledIn } from '../Led.ts';
 import { weathered } from '../Wear.ts';
-import { built } from '../city/Building.ts';
+import { built } from '../Storeyed.ts';
 import type { Slung } from './Added.ts';
 import type { Place } from './Houses.ts';
 import type { DenseKit } from './Lists.ts';
-import { type Grow, box, growing, pane } from './Shapes.ts';
+import { type Grow, box, growing, pane } from '../Grown.ts';
 import { shoneAlong, signed } from './Signs.ts';
-import { boxLight, lampLight } from './Stuffs.ts';
+import { boxLight, lampLight } from '../Finishes.ts';
 import { stood } from './Things.ts';
 
 /** `lit`: at which share of the windows a lamp burns, 0 by day; `wet`: how much water stands on the ground, 0 to 1. */

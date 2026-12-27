@@ -6,7 +6,7 @@ import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Look, coarseOf } from '../Drawn.ts';
 import { Z } from '../Laying.ts';
 import { type Cast, castBy } from '../Skins.ts';
-import { bar, body, growing, pane } from '../dense/Shapes.ts';
+import { bar, body, growing, pane } from '../Grown.ts';
 import { SOD, THATCH } from './Stuffs.ts';
 
 const round = ( a: number, b: number, n = 10 ): Point[] => Array.from( { length: n }, ( _, k ): Point => { const t = ( k + 0.5 ) / n * 2 * Math.PI, c = Math.cos( t ), d = Math.sin( t ); return [ a * Math.sign( c ) * Math.abs( c ) ** 0.7, b * Math.sign( d ) * Math.abs( d ) ** 0.7 ]; } );

@@ -8,12 +8,16 @@ import type { FrontKit } from '../Fronts.ts';
 import type { LedKit, StrandKit } from '../Led.ts';
 import { bright } from '../Making.ts';
 import type { Set, Skin } from '../Skins.ts';
-import type { By, CityKit, WallKit } from '../city/Building.ts';
-import { CLAD, ROOFS, cassettes, ribbed, waved } from '../city/Covers.ts';
+import type { By } from '../Named.ts';
+import type { StoreyedKit, WallKit } from '../Storeyed.ts';
+import { cassettes, ribbed, waved } from '../Sheets.ts';
+import { CLAD, ROOFS } from '../city/Covers.ts';
 import { FLOORS } from '../city/Floors.ts';
 import { ROOM, WINDOWS, rolling } from '../city/Fronts.ts';
 import { CITY_LISTS } from '../city/Lists.ts';
-import { BRICKED, CASTS, CAST_DARK, CAST_GREY, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PLASTER, PVC, RENDERS, RUBBER, SCREED, STONE_GREY, TILED, TILE_BED, ZINC, coping, flatBar, neglected, paint, pipe, plateSkin, renderOf } from '../city/Looks.ts';
+import { CAST_DARK, CAST_GREY, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PLASTER, PVC, RENDERS, RUBBER, SCREED, STONE_GREY, ZINC, neglected, paint, plateSkin, renderOf } from '../Finishes.ts';
+import { coping, flatBar, pipe } from '../Sections.ts';
+import { BRICKED, CASTS, TILED, TILE_BED } from '../city/Looks.ts';
 import { FLIGHTS, LANDINGS, RAILS } from '../city/Stairs.ts';
 import { FACTORY, IRONS, PLASTICS } from './Stuffs.ts';
 
@@ -28,7 +32,7 @@ const SHOP = over( WINDOWS.shop, { half: rolling( ZINC, [ 0.3, 0.6, 1, 1 ] ), sh
 /** The tiles that shops were given: 200 by 100 mm, glazed, as a kitchen has them. */
 const larger = ( of: Set ): Set => ( { ...of, name: 'shop tile', block: { ...of.block, size: [ 0.2, 0.1, 0.009 ], fine: 0.0032 }, thick: 0.014, joint: [ 0.004, 0.004 ], shift: 0 } ), BROWN = larger( TILED.brown ), GREEN = larger( TILED.green ), GREYISH = larger( TILED.grey ), WHITE = larger( TILED.white );
 /** A plain house of the last century under this coat, its shops under that one. */
-function coated( coat: Skin, shops: Skin = BROWN, more: Partial<CityKit> = {}, windows: FrontKit = WINDOWS.sliding ): CityKit {
+function coated( coat: Skin, shops: Skin = BROWN, more: Partial<StoreyedKit> = {}, windows: FrontKit = WINDOWS.sliding ): StoreyedKit {
 
 	const parapet = { ...faced( coat ), back: RENDERS.grey, coping: coping( CAST_GREY, 0.2 ) };
 	return {
@@ -46,9 +50,9 @@ function coated( coat: Skin, shops: Skin = BROWN, more: Partial<CityKit> = {}, w
 const BAYS: readonly Colour[] = [ [ 0.6, 0.58, 0.53 ], [ 0.62, 0.42, 0.1 ], [ 0.42, 0.075, 0.05 ], [ 0.25, 0.4, 0.5 ], [ 0.6, 0.4, 0.31 ], [ 0.42, 0.43, 0.42 ], [ 0.6, 0.58, 0.52 ] ];
 const NARROW: readonly Colour[] = [ [ 0.3, 0.29, 0.26 ], [ 0.33, 0.13, 0.1 ], [ 0.18, 0.24, 0.24 ], [ 0.42, 0.33, 0.2 ] ];
 const STEEL = { look: FACTORY.steel, wear: { rust: 0.15, rain: 0.4, dust: 0.3 } } as const, DULL = paint( [ 0.42, 0.435, 0.45 ], 0, 0.3 ), STAINLESS = { ...cassettes( bright( [ [ 0.6, 0.6, 0.59 ], [ 0.57, 0.57, 0.565 ], [ 0.63, 0.63, 0.62 ] ], { gone: 0, rough: 0.34 } ), [ 1.2, 0.9 ] ), name: 'steel panel' };
-const crated = ( c: Colour ): CityKit => { const look = paint( c, 0.05 ), wall = faced( ribbed( look, 0.278, 0.036, 4, { rain: 0.5, dust: 0.3, rust: 0.2 } ), { reveal: plateSkin( look, 'crate reveal' ) } ); return { ...coated( RENDERS.grey ), walls: { other: wall }, posts: { other: { look } }, bars: { other: { look } }, floors: { box: { slab: { look }, cover: { ...ribbed( look, 0.278, 0.036, 4 ), name: 'crate roof' }, under: PLASTER }, other: LANDINGS.plate }, fronts: { shop: over( WINDOWS.sliding, {}, { sill: undefined } ), other: over( WINDOWS.sliding, {}, { sill: undefined } ) } }; };
+const crated = ( c: Colour ): StoreyedKit => { const look = paint( c, 0.05 ), wall = faced( ribbed( look, 0.278, 0.036, 4, { rain: 0.5, dust: 0.3, rust: 0.2 } ), { reveal: plateSkin( look, 'crate reveal' ) } ); return { ...coated( RENDERS.grey ), walls: { other: wall }, posts: { other: { look } }, bars: { other: { look } }, floors: { box: { slab: { look }, cover: { ...ribbed( look, 0.278, 0.036, 4 ), name: 'crate roof' }, under: PLASTER }, other: LANDINGS.plate }, fronts: { shop: over( WINDOWS.sliding, {}, { sill: undefined } ), other: over( WINDOWS.sliding, {}, { sill: undefined } ) } }; };
 
-export const COATS: Readonly<Record<string, CityKit>> = {
+export const COATS: Readonly<Record<string, StoreyedKit>> = {
 	/** renders that hold the soot, and two neighbours in tiles */
 	plain: coated( neglected( RENDERS.beige ), BROWN ), mint: coated( neglected( RENDERS.mint ), GREEN, {}, WINDOWS.green ), ochre: coated( neglected( RENDERS.ochre ), BROWN ), grey: coated( neglected( RENDERS.grey ), GREYISH ), tiled: coated( larger( TILED.pinkish ), BROWN ), rose: coated( larger( TILED.buff ), GREEN, {}, WINDOWS.green ), bare: coated( { ...GREY_FACE, wear: { rain: 0.9 }, drips: 1, foot: 0.7 }, GREYISH ),
 	/** a yard of many colours; the crowded alleys' two storeys of sheet, plank and render */
@@ -82,7 +86,7 @@ export const COATS: Readonly<Record<string, CityKit>> = {
 
 const SHEETS = [ IRONS.cream, IRONS.green, IRONS.bare, IRONS.rust, IRONS.blue ] as const, GRATE = paint( [ 0.24, 0.245, 0.24 ], 0.24, 0.55 );
 const CAGE: RailKit = { posts: { member: flatBar( GRATE, - 0.011, 0.011, - 0.011, 0.011, { rust: 0.3, dust: 0.4 } ), every: 1.1 }, top: flatBar( GRATE, - 0.009, 0.009, - 0.009, 0.009, { rust: 0.3, dust: 0.5 } ), lines: { member: flatBar( GRATE, - 0.008, 0.008, - 0.008, 0.008, { rust: 0.3, dust: 0.5 } ), at: [ 0, 0.42 ] }, bars: { member: pipe( GRATE, 0.006, 0, 0, { rust: 0.3 } ), apart: 0.12, from: 0, under: 0 } };
-export const ADDED: CityKit = {
+export const ADDED: StoreyedKit = {
 	walls: { ...Object.fromEntries( SHEETS.map( ( look, k ) => [ `added${ k }`, { front: { ...waved( look, 0.076, 0.018, 10, { rain: 0.6, dust: 0.2, rust: k === 3 ? 0.5 : 0.24 } ), name: `added sheet ${ k }` }, back: PLASTER, reveal: plateSkin( GRATE, 'added reveal' ) } satisfies WallKit ] ) ), other: faced( CLAD.waved ) },
 	posts: { other: { look: ANGLE, wear: WORN } },
 	bars: { bracket: { look: ANGLE, wear: WORN }, cage: { look: GRATE, wear: WORN }, pole: { member: pipe( OLD_ALLOY, 0.014, 0, 0, { dust: 0.5 } ) }, signarm: { look: IRON, wear: WORN }, stand: { look: ANGLE, wear: WORN }, freight: STEEL, steel: STEEL, other: { look: IRON, wear: WORN } },
@@ -114,7 +118,7 @@ export const LEADS: LedKit = {
 /** What hangs free between two places. */
 export const SLUNG: Readonly<Record<string, StrandKit>> = { cable: { look: RUBBER }, line: { look: PLASTICS.white }, pipe: { look: OLD_ALLOY, wear: { dust: 0.4 } }, stay: { look: ANGLE, wear: { rust: 0.3 } }, other: { look: RUBBER } };
 
-export interface DenseKit { coats: By<CityKit>; added: CityKit; leads: LedKit; slung: Readonly<Record<string, StrandKit>> }
+export interface DenseKit { coats: By<StoreyedKit>; added: StoreyedKit; leads: LedKit; slung: Readonly<Record<string, StrandKit>> }
 const kit: DenseKit = { coats: { ...COATS, other: COATS.plain }, added: ADDED, leads: LEADS, slung: SLUNG };
 /** The crowded city with a house of that coat where a place does not say which. */
 export const DENSE_LISTS = { crowded: kit, towers: { ...kit, coats: { ...COATS, other: COATS.boxes } }, court: { ...kit, coats: { ...COATS, other: COATS.yard } }, outside: { ...kit, coats: { ...COATS, other: COATS.worn } }, brick: { ...kit, coats: { ...COATS, other: COATS.redbrick } }, strips: { ...kit, coats: { ...COATS, other: COATS.flats } } } as const satisfies Record<string, DenseKit>;

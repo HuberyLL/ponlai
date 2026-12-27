@@ -4,10 +4,10 @@
 // Such a wall is not laid of pieces. Its face, its rounded head and a little of what is behind that are one sheet
 // that runs round the corner as far as the line where the next wall's begins, so a tower is four sheets without a
 // seam. An opening is a hole with a soft lip and a sheet of its own round its sides.
-import { type Structure, type ThinSheet, type MadeVec as Vec, growSheet } from '../../../../packages/render/making.ts';
-import { type Area, type Hole, type Spot, type Wall, archArea, straightened, within } from '../../../../packages/render/building.ts';
-import { noise3, smoothstep } from '../../../../packages/render/data.ts';
-import { Y, from, seenBy } from '../Laying.ts';
+import { type Structure, type ThinSheet, type MadeVec as Vec, growSheet } from '../../../packages/render/making.ts';
+import { type Area, type Hole, type Spot, type Wall, archArea, straightened, within } from '../../../packages/render/building.ts';
+import { noise3, smoothstep } from '../../../packages/render/data.ts';
+import { Y, from, seenBy } from './Laying.ts';
 import { keyed } from './Fields.ts';
 
 /** `lean`: how much thinner to its outside a wall is for every metre of its height; `round`: how round its corners are, `head` its head, `lip` the edge of an opening, metres; `sunk`: how deep a blind opening goes; `drawn`: the head follows the line the wall says instead of lying level at its highest place; `swells`: how far the hand has left it uneven, over what length, metres. */

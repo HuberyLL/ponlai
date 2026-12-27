@@ -5,20 +5,21 @@
 import type { Carved, Colour, Inlay, InlayPiece, Placed, Point } from '../../../../packages/render/making.ts';
 import type { Order } from '../../../../packages/render/building.ts';
 import type { Fitted, Hewn } from '../Fitted.ts';
-import { box } from '../Making.ts';
+import { box, madeOf } from '../Making.ts';
 import { CORE as RUBBLE_CORE } from '../europe/Masonries.ts';
 import type { BlockStair, Fill, LeaningKit, MassKit, WholeKit } from '../Masses.ts';
 import type { Spread } from '../Skins.ts';
 import { moulding } from '../Mouldings.ts';
 import type { MouldBand, OrderKit, PedestalKit } from '../Orders.ts';
-import { COVERS, type Straw } from '../europe/Coverings.ts';
-import type { Crest } from '../desert/Building.ts';
+import { type Straw } from '../Coverings.ts';
+import { COVERS } from '../europe/Covers.ts';
+import type { Crest } from '../Coated.ts';
 import { EUROPE_LISTS } from '../europe/Lists.ts';
 import { BRICKWORK, PAVINGS } from '../desert/Patterns.ts';
 import { DESERT_LISTS } from '../desert/Lists.ts';
 import { CUT_STONE, GLAZED, LAPIS, STRAW_MUD, spread } from '../desert/Stuffs.ts';
 import { EUROPE_ROOFS } from '../europe/Roofs.ts';
-import type { AncientKit, Beam, Relief, Rod } from './Building.ts';
+import type { MassedKit, Beam, Relief, Rod } from '../Massed.ts';
 import type { Pictured } from '../Pictures.ts';
 import { ANCIENT_MOULDINGS, ANCIENT_ORDERS } from './Columns.ts';
 import { BEAM_SIGNS, CATS, COLUMN_PICTURES, FOREST_PANEL, GATE_BEASTS, GATE_BORDERS, SNAKES, TEMPLE_ROWS, TEMPLE_WALL, WINGED, COMB_LORD } from './Scenes.ts';
@@ -89,8 +90,8 @@ const rope = ( thick: number ): Rod => ( { as: 'rod', look: REEDS, ribs: { count
 /** Grass of the mountains, thick as an arm is long, tied on in shocks and never cut: it hangs over the wall as it grew. */
 const { straw: THATCH } = EUROPE_ROOFS, SHAGGY: Straw = { ...COVERS.straw, high: 0.75, band: 1.2, of: { ...THATCH.roof, thick: 0.46, laths: 0.17, reach: 0.34, strays: 0.055, askew: 0.13, uneven: 0.05, aged: 0.14, tuft: { ...THATCH.roof.tuft, bevel: 0.5, loose: 0.42, stray: 0.05, bent: 0.14, hangs: 0.05, tips: [ 0.07, 0.03 ] } }, ridge: { ...THATCH.ridge, thick: 0.24, reach: 0.26, strays: 0.07, askew: 0.15, uneven: 0.05, tuft: { ...THATCH.ridge.tuft, bevel: 0.5, loose: 0.42, stray: 0.05, bent: 0.14, hangs: 0.05 } } };
 const grassy: Spread = { ...spread( 'turf', STRAW_MUD ), cell: 0.25 }, RED_PLASTER: Spread = { ...spread( 'red plaster', STRAW_MUD ), cell: 0.08 };
-const PLAIN: Pick<AncientKit, 'openings' | 'floors' | 'roofs'> = { openings: { other: null }, floors: { ...DESERT_LISTS.straw.floors, other: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } }, roof: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } } }, roofs: { other: null } };
-const list = ( kit: AncientKit ): AncientKit => ( { ...PLAIN, ...kit } );
+const PLAIN: Pick<MassedKit, 'openings' | 'floors' | 'roofs'> = { openings: { other: null }, floors: { ...DESERT_LISTS.straw.floors, other: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } }, roof: { as: 'paving', over: { of: PAVINGS.stone }, under: { of: PAVINGS.stone } } }, roofs: { other: null } };
+const list = ( kit: MassedKit ): MassedKit => ( { ...PLAIN, ...kit } );
 export const ANCIENT = {
 	/** the sandstone of the Nile: blocks, columns, one hollow cornice */
 	sandstone: list( { grounds: { other: mass( BLOCKS ), tower: mass( pictured( 'pictured block', TEMPLE_WALL, SANDSTONE, 0.4, 0.014 ), { top: BLOCKS, backs: { other: BLOCKS }, cheeks: BLOCKS } ), jamb: mass( pictured( 'pictured jamb', TEMPLE_ROWS, SANDSTONE, 0.3, 0.012 ), { top: BLOCKS } ), needle: whole( RED_GRANITE ), 'needle tip': whole( RED_GRANITE ), pedestal: whole( RED_GRANITE ), plinth: whole( RED_GRANITE ), seated: seatedKing( GRANITE ), sphinx: lyingLion( SANDSTONE ) }, walls: { other: walls( BLOCKS ), pictured: walls( pictured( 'pictured wall', TEMPLE_ROWS, SANDSTONE, 0.3, 0.01 ), { top: BLOCKS, cheeks: BLOCKS } ) }, posts: { other: order( ANCIENT_ORDERS.shutBud, SANDSTONE, { pictures: COLUMN_PICTURES } ), openFlower: order( ANCIENT_ORDERS.openFlower, SANDSTONE, { pictures: COLUMN_PICTURES } ), budBundle: order( ANCIENT_ORDERS.budBundle, SANDSTONE ), palm: order( ANCIENT_ORDERS.palm, SANDSTONE ) }, bars: { other: beam( SANDSTONE, { picture: BEAM_SIGNS } ), roll: { as: 'rod', look: SANDSTONE.cut, long: 1.8 }, mast: MAST }, bands: { other: hollow( SANDSTONE ) }, panels: { lattice: STONE_LATTICE, winged: relief( WINGED( { ...SANDSTONE.cut, chips: undefined, fine: 0.01 } ), 5.2, 1.1 ) } } ),
@@ -111,9 +112,9 @@ export const ANCIENT = {
 	/** plaster over everything */
 	plastered: list( { grounds: { other: mass( RED_PLASTER ), 'snake tier': mass( RED_PLASTER, { backs: { panel: pictured( 'snake panel', SNAKES, LIMESTONE, 0.2, 0.012, { surface: 'gypsum' } ) } } ), 'cat tier': mass( RED_PLASTER, { backs: { panel: pictured( 'cat panel', CATS, LIMESTONE, 0.2, 0.012, { surface: 'gypsum' } ) } } ) }, walls: { other: walls( mud ) }, flights: { other: stair( STEP_BLOCK, { slope: RED_PLASTER, side: RED_PLASTER } ) } } ),
 	/** granite of the mountains, straw */
-	mountain: list( { grounds: { other: mass( FIELDSTONE, { top: grassy } ), house: mass( CUSHIONS ) }, walls: { other: walls( CUSHIONS, { lean: 0.05, top: CUSHIONS } ) }, roofs: { other: { cover: SHAGGY, rafter: { ...EUROPE_LISTS.weald.roofs!.other!.rafter!, apart: 0.6 } } } } ),
+	mountain: list( { grounds: { other: mass( FIELDSTONE, { top: grassy } ), house: mass( CUSHIONS ) }, walls: { other: walls( CUSHIONS, { lean: 0.05, top: CUSHIONS } ) }, roofs: { other: madeOf( { cover: SHAGGY, rafter: { ...EUROPE_LISTS.weald.roofs!.other!.rafter!, apart: 0.6 } }, { hazel: 'roofHazel', oak: 'roofOak', oakEnd: 'roofOakEnd' } ) } } ),
 	/** stones larger than a man */
 	giant: list( { grounds: { other: mass( GIANTS, { top: grassy } ) }, walls: { other: walls( GIANTS ) } } ),
 	/** cables braided from grass */
 	grass: list( { grounds: { other: mass( FIELDSTONE, { top: grassy } ) }, walls: { other: walls( FIELDSTONE ) }, bars: { cable: rope( 0.18 ), 'hand rope': rope( 0.1 ), other: { as: 'rod', look: REEDS, long: 3 } } } ),
-} as const satisfies Readonly<Record<string, AncientKit>>;
+} as const satisfies Readonly<Record<string, MassedKit>>;

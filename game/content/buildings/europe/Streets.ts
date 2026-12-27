@@ -1,8 +1,9 @@
 // A street of cobbles: river stones set on end, one against the other, falling from both sides to a gutter of
 // flat stones that runs along its middle. It follows any line, as broad as is asked for.
+import { clipped } from '../Fitted.ts';
 import type { MasonryBlock as Block, Point, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { block, carved, jog } from '../Laying.ts';
-import { BROAD, EUROPE_STONES, cellOf, clipped, middle, rounded } from './Stones.ts';
+import { BROAD, EUROPE_STONES, cellOf, middle, rounded } from './Stones.ts';
 
 export interface Street { wide: number; /** breadth of the gutter */ gutter?: number; /** how much it rises to either side, a metre of breadth */ fall?: number; /** how high its gutter lies */ level?: number }
 

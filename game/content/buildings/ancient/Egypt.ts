@@ -7,7 +7,7 @@
 // so many hands across for each ell up: the Great Pyramid's five and a half to seven.
 import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Bar, type Corner, type Floor, type Ground, type Panel, type Post, type Skeleton, type Wall, bones, oblongArea, ringAt, skeletonsTogether as together } from '../../../../packages/render/building.ts';
-import { about, apart, crowned, flight, mass, oblong, rolled, sunk } from './Shapes.ts';
+import { about, apart, crowned, flight, mass, oblong, rolled, sunk } from '../Bodies.ts';
 
 /** Two towers with a gate between them. `wide`, `high`: the whole front; `deep`: a tower at its foot; `gate`: how wide the way through is, how high, how high its own walls stand; `masts`: how many before each tower; `needle`: how high the two before it are, their pedestal not counted; `seated`: how high the figures on either side of the way are. */
 export interface PylonPlan { wide: number; high: number; deep: number; gate: readonly [ wide: number, high: number, walls: number ]; masts: number; mast: number; needle?: number; seated?: number; lean?: number }

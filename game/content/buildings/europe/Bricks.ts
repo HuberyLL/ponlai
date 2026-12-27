@@ -9,7 +9,7 @@ import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, bedded, block, carved, jog, lying, spot, standing, timber, way } from '../Laying.ts';
 import { ADZED, GREAT_STEM, JOINER, glazed } from '../Making.ts';
 
-const { brick, mortar } = COMMON;
+const { mortar } = COMMON, brick: Block = { ...COMMON.brick, surface: 'cleanClay' };
 
 /** The brick of a northern church, 285 by 140 by 95 mm: clay thrown into a sanded box by hand and struck off, from orange to violet by its place in the kiln. */
 const GOTHIC: Block = {
@@ -101,7 +101,7 @@ const floorTile = ( of: readonly Stroke[], gone: number ): Carved => {
 
 	const glaze = glazed( [ [ 0.2, 0.056, 0.022 ], [ 0.235, 0.074, 0.028 ], [ 0.165, 0.046, 0.02 ], [ 0.21, 0.066, 0.022 ] ], [ 0.75, 0.7, 0.65 ], [ 1.15, 1.2, 1.25 ], gone ), layer = glaze.layers![ 0 ], drawing: Carving = { on: 'top', of: laid( [ FIELD, ...of ], { size: TILE_SIDE / 2 } ), paints: TILE_PAINTS, ground: 0 };
 	return {
-		...glaze, surface: 'troddenStone', marks: [], form: { kind: 'box', size: [ TILE_SIDE, 0.022, TILE_SIDE ] }, carved: [ drawing ], edge: 0.0016, wears: 0.05, warped: { length: 0.05, high: 0.0008 }, chips: { per: 5, deep: [ 0.0005, 0.0055 ], long: [ 3, 8 ] }, cracks: { size: 0.1, wide: 0.0007, deep: 0.0015, share: 0.1 },
+		...glaze, surface: 'troddenGlaze', marks: [], form: { kind: 'box', size: [ TILE_SIDE, 0.022, TILE_SIDE ] }, carved: [ drawing ], edge: 0.0016, wears: 0.05, warped: { length: 0.05, high: 0.0008 }, chips: { per: 5, deep: [ 0.0005, 0.0055 ], long: [ 3, 8 ] }, cracks: { size: 0.1, wide: 0.0007, deep: 0.0015, share: 0.1 },
 		face: { grain: { length: 0.06, high: 0.0005, fall: 0.8, least: 0.0014 }, pits: [ { every: 0.012, radius: [ 0.0004, 0.0014 ], deep: 0.6, share: 0.2, crowd: 0.05 } ] },
 		skin: { ...GOTHIC.skin, beds: [ [ 0.27, 0.088, 0.045 ], [ 0.24, 0.078, 0.042 ], [ 0.3, 0.105, 0.055 ] ], coats: [], grime: { colour: [ 0.1, 0.07, 0.048 ], most: 0.7, from: 0.1 } }, fresh: { colour: [ 0.3, 0.1, 0.05 ], share: 0.4 },
 		layers: [ { ...layer, thick: 0.0002, cracks: { size: 0.014, wide: 0.0002, share: 0.12 }, off: { share: gone, flake: 0.005, length: 0.07, ragged: 0.9, rubbed: 0.9 }, skin: { ...layer.skin, differ: 0.2, drift: [ 0.05, 0.16 ], mottle: [ [ 0.014, 0.1 ], [ 0.004, 0.09 ] ], coats: [ { colour: [ [ 0.2, 0.13, 0.08 ], [ 0.26, 0.18, 0.115 ] ], share: 0.3 + 0.8 * gone, cover: 0.34, length: 0.035, gather: [ 0.2, 0.6 ], roughness: 0.72 } ], roughness: [ 0.2, 0.08 ] } } ],

@@ -1,52 +1,18 @@
-// The palette of a modern city: metals and paints by their colours, render, plaster, tile, felt, glass, and the
-// sections that most of its things are drawn, rolled or folded to. The lists of its structures are written in
-// these words, so that a colour or a profile is changed in one place.
-import type { MasonryBlock as Block, Carved, Colour, Point, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
+// The palette of a modern city: its tiles, bricks, cast faces, panes and cloths. The lists of its structures are written
+// in these words and in those of ../Finishes.ts and ../Sections.ts.
+import type { MasonryBlock as Block, Carved, Colour, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { COMMON } from '../Common.ts';
-import { type Look, type Member, type Strip, channel, oblong, rolled, strip, tube } from '../Drawn.ts';
 import type { CoatedTimber } from '../Laying.ts';
 import type { Masonry } from '../Masonry.ts';
-import { JOINER, TONES, bright, enamelled, plainSkin } from '../Making.ts';
+import { JOINER, plainSkin } from '../Making.ts';
 import type { Glazing } from '../Panes.ts';
-import type { Cast, Set, Spread } from '../Skins.ts';
-import type { Wear } from '../Wear.ts';
+import type { Cast, Set } from '../Skins.ts';
 import './Cast.ts';
-import { BARE, CITY_CONCRETE } from './Concrete.ts';
-import { plastic, rendered, sheeted } from './Glass.ts';
+import { CAST_GREY, BARE } from '../Finishes.ts';
+import { CITY_CONCRETE } from './Concrete.ts';
+import { sheeted } from '../Finishes.ts';
 import { CITY_TILES } from './Tiles.ts';
-
-const about = ( c: Colour, k = 0.05 ): Colour[] => [ c, c.map( ( v ) => v * ( 1 - k ) ) as unknown as Colour, c.map( ( v ) => v * ( 1 + k ) ) as unknown as Colour ];
-/** Paint on steel or on a folded sheet: whole, or `gone` with the rust under it. */
-export const paint = ( c: Colour, gone = 0, rough = 0.42 ): Look => enamelled( about( c ), { gone, rough, flake: 0.02, length: 0.2, rubbed: 0.5 } );
-export const COLOURS = {
-	white: [ 0.72, 0.72, 0.69 ], cream: [ 0.66, 0.6, 0.47 ], grey: [ 0.3, 0.31, 0.31 ], dark: [ 0.045, 0.048, 0.052 ], black: [ 0.016, 0.016, 0.017 ], green: [ 0.05, 0.17, 0.1 ], blue: [ 0.05, 0.13, 0.3 ], red: [ 0.4, 0.045, 0.03 ], yellow: [ 0.62, 0.38, 0.03 ], brown: [ 0.1, 0.06, 0.04 ],
-	teal: [ 0.08, 0.24, 0.24 ], sand: [ 0.5, 0.42, 0.31 ], pink: [ 0.55, 0.3, 0.26 ], ochre: [ 0.5, 0.32, 0.12 ], sky: [ 0.3, 0.45, 0.54 ], mint: [ 0.33, 0.5, 0.42 ], beige: [ 0.55, 0.49, 0.39 ], orange: [ 0.6, 0.2, 0.04 ],
-} as const satisfies Record<string, Colour>;
-export const ALLOY = bright( TONES.aluminium, { gone: 0, rough: 0.36 } ), OLD_ALLOY = bright( [ [ 0.5, 0.505, 0.505 ], [ 0.46, 0.465, 0.465 ], [ 0.54, 0.545, 0.545 ] ], { gone: 0, rough: 0.5 } ), BRONZED = bright( [ [ 0.075, 0.058, 0.044 ], [ 0.066, 0.051, 0.039 ], [ 0.086, 0.066, 0.05 ] ], { gone: 0, rough: 0.36 } ), INOX = bright( [ [ 0.56, 0.545, 0.52 ], [ 0.53, 0.515, 0.49 ], [ 0.59, 0.575, 0.55 ] ], { gone: 0, rough: 0.26 } );
-/** Steel out of a bath of zinc: grey, dull, a little spotted. */
-export const ZINC: Look = { ...bright( [ [ 0.36, 0.372, 0.38 ], [ 0.31, 0.322, 0.33 ], [ 0.41, 0.422, 0.43 ] ], { gone: 0, rough: 0.5 } ), surface: 'zinc' };
-export const PVC = plastic( about( [ 0.74, 0.74, 0.72 ], 0.02 ), 0.3 ), RUBBER = plastic( about( [ 0.018, 0.018, 0.019 ] ), 0.62 );
-/** Concrete out of a steel form, as a beam, a slab's edge or a stair has it: hardly a mark, darker where it stayed wet. */
-export const CAST_GREY: Look = { surface: 'concrete', skin: { beds: about( [ 0.33, 0.322, 0.3 ], 0.12 ), band: 40, differ: 0.08, drift: [ 0.4, 0.16 ], mottle: [ [ 0.09, 0.1 ], [ 0.02, 0.06 ], [ 0.004, 0.05 ] ], grime: { colour: [ 0.12, 0.112, 0.096 ], most: 0.5, from: 0.15 }, edge: 0.05, top: 0, coats: [ { colour: [ [ 0.2, 0.193, 0.178 ], [ 0.15, 0.145, 0.133 ] ], share: 0.35, cover: 0.4, length: 0.12, roughness: 0.93 }, { colour: [ [ 0.46, 0.45, 0.425 ], [ 0.52, 0.51, 0.485 ] ], share: 0.25, cover: 0.35, length: 0.09, roughness: 0.94 } ], roughness: [ 0.88, 0.3 ] } };
-/** The same stuff in another colour. */
-export const dyed = ( look: Look, c: Colour ): Look => ( { ...look, skin: { ...look.skin, beds: about( c, 0.1 ), coats: look.skin.coats.map( ( o, k ) => ( { ...o, colour: [ c.map( ( v ) => v * ( k ? 1.35 : 0.6 ) ), c.map( ( v ) => v * ( k ? 1.5 : 0.45 ) ) ] as unknown as readonly [ Colour, Colour ] } ) ) } } );
-export const CAST_WHITE = dyed( CAST_GREY, [ 0.6, 0.585, 0.545 ] ), CAST_DARK = dyed( CAST_GREY, [ 0.2, 0.195, 0.185 ] ), STONE_GREY = dyed( CAST_GREY, [ 0.42, 0.405, 0.375 ] ), REDDISH = dyed( CAST_GREY, [ 0.33, 0.12, 0.075 ] );
-
-// ---- what covers a face from edge to edge
-
-const LEVEL = { waves: [ { long: 0.7, wide: 0.6, high: 0.0012 }, { long: 0.12, wide: 0.12, high: 0.0003 } ] };
-export const spread = ( name: string, look: ThinSheet, thick: number, more: Partial<Spread> = {} ): Spread => ( { as: 'spread', name, look: { ...look, ...LEVEL }, thick, cell: 0.012, ...more } );
-/** Render of a colour. */
-export const renderOf = ( c: Colour ): Spread => spread( 'render', rendered( about( c, 0.03 ) ), 0.015, { wear: { rain: 0.35 }, drips: 0.6, foot: 0.35 } );
-/** Render, or masonry paint on concrete: with the years the rain draws dirt down it. */
-export const RENDERS = ( ( of: Record<string, Colour> ) => Object.fromEntries( Object.entries( of ).map( ( [ k, c ] ) => [ k, renderOf( c ) ] ) ) as Record<keyof typeof COLOURS, Spread> )( COLOURS );
-const washedOver = ( s: Spread, wear: Wear, drips: number, foot: number ): Spread => ( { ...s, wear, drips, foot } );
-/** the same wall kept clean, and left alone for thirty years */
-export const kept = ( s: Spread ): Spread => washedOver( s, { rain: 0.08 }, 0.15, 0.06 ), neglected = ( s: Spread ): Spread => washedOver( s, { rain: 0.8 }, 1, 0.7 );
-/** Plaster in a room, with paint on it. */
-export const PLASTER = spread( 'plaster', rendered( about( [ 0.62, 0.6, 0.55 ], 0.02 ) ), 0.012, { cell: 0.03 } ), GREY_FACE = spread( 'concrete face', sheeted( CAST_GREY ), 0.008, { wear: { rain: 0.4 }, drips: 0.8, foot: 0.4 } ), PALE_FACE = spread( 'concrete face', sheeted( STONE_GREY ), 0.008, { wear: { rain: 0.4 }, drips: 0.8, foot: 0.4 } ), WHITE_FACE = spread( 'concrete face', sheeted( CAST_WHITE ), 0.008, { wear: { rain: 0.25 }, drips: 0.6, foot: 0.3 } ), SCREED = spread( 'screed', sheeted( dyed( CAST_GREY, [ 0.36, 0.35, 0.325 ] ) ), 0.02, { cell: 0.02, wear: { worn: 0.4, dust: 0.3 } } );
-/** A sheet of metal folded back at its edges, and one of board painted all over. */
-export const plateSkin = ( look: Look, name = 'plate', more: Partial<Spread> = {} ): Spread => spread( name, sheeted( look ), 0.003, { cell: 0.03, ...more } );
+import { STONE_GREY, about, spread } from '../Finishes.ts';
 
 // ---- what is set in pieces
 
@@ -95,23 +61,7 @@ export const PANES = {
 	clear: { surface: 'windowpane', thick: 0.006, dust: 0.45 }, bare: { surface: 'floatGlass', thick: 0.004, dust: 0.6, bow: 0.001 }, coated: { surface: 'coatedGlass', thick: 0.008, dust: 0.3, bow: 0.002, tilt: 0.003 }, wired: { surface: 'wiredGlass', thick: 0.006 }, rolled: { surface: 'rolledGlass', thick: 0.005 }, safe: { surface: 'windowpane', thick: 0.012, dust: 0.35, bow: 0.0002 },
 } as const satisfies Record<string, Glazing>;
 
-// ---- sections
+// ---- cloth
 
-const lined = ( look: Look, wear?: Wear, round = 0.001 ) => ( ...lines: ReadonlyArray<readonly Point[]> ): Strip[] => lines.map( ( line ) => strip( look, line, wear, round ) );
-/** A frame's bar: `deep` from the front backwards from `at`, `wide` in from the edge; with a rubber beside the pane. */
-export const frameBar = ( look: Look, wide: number, deep: number, at = 0, glass = 0.022, wear: Wear = { dust: 0.4 } ): Member => [ ...lined( look, wear )( oblong( at - deep, at, 0, wide ) ), ...lined( RUBBER )( oblong( - glass - 0.012, - glass + 0.006, wide - 0.001, wide + 0.004 ) ) ];
-/** The same between two panes, its middle on the line. */
-export const lineBar = ( look: Look, wide: number, deep: number, at = 0, glass = 0.022, wear: Wear = { dust: 0.4 } ): Member => [ ...lined( look, wear )( oblong( at - deep, at, - wide / 2, wide / 2 ) ), ...lined( RUBBER )( oblong( - glass - 0.012, - glass + 0.006, - wide / 2 - 0.004, wide / 2 + 0.004 ) ) ];
-export const flatBar = ( look: Look, a0: number, a1: number, b0: number, b1: number, wear?: Wear, round = 0.001 ): Member => lined( look, wear, round )( oblong( a0, a1, b0, b1 ) );
-export const pipe = ( look: Look, r: number, a = 0, b = 0, wear?: Wear ): Member => [ { ...strip( look, tube( r, a, b, r > 0.03 ? 20 : r > 0.008 ? 14 : 8 ), wear, 0 ) } ];
-/** Rolled steel by its height and breadth, its middle at 0. */
-export const beam = ( look: Look, h: number, b: number, web = 0.007, flange = 0.011, wear: Wear = { dust: 0.3 } ): Member => lined( look, wear, 0.0015 )( rolled( h, b, web, flange ) );
-export const trough = ( look: Look, h: number, b: number, thick = 0.006, wear?: Wear ): Member => lined( look, wear, 0.0015 )( channel( h, b, thick, thick * 1.3 ) );
-/** A coping or a drip of folded sheet over a wall's head: `wide` of the wall, its outer face at 0, `down` in front, its fall inward. */
-export const folded = ( look: Look, wide: number, down: number, over = 0.03, wear: Wear = { dust: 0.5, rain: 0.2 } ): Member => lined( look, wear, 0.001 )( [ [ over, - down ], [ over, 0.012 ], [ - wide - over, - 0.004 ], [ - wide - over, - down ], [ - wide - over + 0.002, - down ], [ - wide - over + 0.002, - 0.006 ], [ over - 0.002, 0.01 ], [ over - 0.002, - down ] ] );
-/** A length of concrete or stone laid on a wall's head, with a groove for the drip under each edge. */
-export const coping = ( look: Look, wide: number, high = 0.06, over = 0.05, wear: Wear = { dust: 0.6, rain: 0.5 } ): Member => lined( look, wear, 0.004 )( [ [ over, 0 ], [ over, high ], [ - wide / 2, high * 1.25 ], [ - wide - over, high ], [ - wide - over, 0 ], [ - wide - over + 0.014, 0 ], [ - wide - over + 0.018, 0.008 ], [ - wide - over + 0.026, 0.008 ], [ - wide - over + 0.03, 0 ], [ over - 0.03, 0 ], [ over - 0.026, 0.008 ], [ over - 0.018, 0.008 ], [ over - 0.014, 0 ] ] );
-/** Wood for a frame, a rail or a tread: planed, painted if a colour is said. */
-export const planed = ( size: Vec, c?: Colour, gone = 0.02 ): CoatedTimber => ( { ...JOINER, size, fine: [ 0.02, 0.004 ], ...c && { coat: { ...BARE, ...enamelled( about( c ), { gone, rough: 0.5 } ), face: {}, edge: 0.0025, wears: 0.05, fine: 0.006 } as Omit<Carved, 'form'> } } );
 /** Panel, shutter and cloth. */
 export const CLOTHS = { white: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.62, 0.6, 0.55 ], 0.03 ) ) }, { fine: 0.02, along: 0.02 } ), sand: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.5, 0.42, 0.3 ], 0.05 ) ) }, { fine: 0.02, along: 0.02 } ), blue: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.12, 0.17, 0.25 ], 0.06 ) ) }, { fine: 0.02, along: 0.02 } ), red: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.3, 0.07, 0.05 ], 0.06 ) ) }, { fine: 0.02, along: 0.02 } ), green: sheeted( { surface: 'curtain', skin: plainSkin( about( [ 0.1, 0.19, 0.12 ], 0.06 ) ) }, { fine: 0.02, along: 0.02 } ) } as const;

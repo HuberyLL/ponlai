@@ -7,7 +7,7 @@ import { type Bundle, type Carved, type Structure, type ThinSheet, type MadeVec 
 import { type Roof, type Side, acrossOf, levelsOn, onSide, outOf, reachAt, rowOn, seenAt, tipOf } from '../../../../packages/render/building.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { Y, carved, from, jog, seenBy } from '../Laying.ts';
-import { type Straw, covered, strawTop } from '../europe/Coverings.ts';
+import { type Straw, covered, strawTop } from '../Coverings.ts';
 import { type Stick, type Wood, isLoose, stuck, thickness } from './Sticks.ts';
 
 export interface Ribs { wood: Wood; r: number; apart: number; /** how far it goes on past where the roof ends, below and at the top */ past?: readonly [ low: number, top: number ] }

@@ -4,6 +4,7 @@
 //
 // What a list names one of these for is laid here; everything else in the skeleton, walls of brick and stone,
 // columns, roofs of slate, is laid the way the older ages' is.
+import { named } from '../Named.ts';
 import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
 import type { Decay, Led, Skeleton } from '../../../../packages/render/building.ts';
 import { type FrontKit, fronted } from '../Fronts.ts';
@@ -11,7 +12,7 @@ import { type LedKit, ledIn } from '../Led.ts';
 import { type Balustrade, type CastRail, balustered, castRailed } from '../Railings.ts';
 import { type IronKit, type PlateKit, ironed, vesselled } from '../Riveted.ts';
 import { type Dressings, type Paned, dressedIn, paned } from '../Windows.ts';
-import type { By } from '../europe/Building.ts';
+import type { By } from '../Named.ts';
 import { type OthersKit, stood } from '../others/Building.ts';
 
 /** A house with what is led along its walls. */
@@ -27,7 +28,6 @@ export interface Kit1500 extends Omit<OthersKit, 'openings' | 'bars' | 'rails' |
 	/** pipes led along walls, and what holds them */
 	leads?: LedKit;
 }
-const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
 const IRON = [ 'flat', 'angle', 'tee', 'beam', 'box', 'rod' ], isOwn = <T extends object>( k: object | null, as: readonly string[] ): k is T => k !== null && 'as' in k && as.includes( k.as as string );
 
 /** Lays a building; `seed` and `decay` as in the older ages. */

@@ -7,7 +7,7 @@ import type { Fitted, Hewn, Quoin } from './Fitted.ts';
 import { Y, carved, from, jog, seenBy } from './Laying.ts';
 import { type Pictured, picturedOn } from './Pictures.ts';
 import { type Rough, roughStone } from './Rubble.ts';
-import { type Lay, fieldLaid } from './desert/Fields.ts';
+import { type Lay, fieldLaid } from './Fields.ts';
 import { type Flat, type Skin, type Spread, skinned } from './Skins.ts';
 
 /** A face covered with repeats of flat pieces in a bed ( render/making/Inlay.ts ): bricks too many to lay one by one. */

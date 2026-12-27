@@ -166,7 +166,7 @@ const gold = ( () => {
 
 } )();
 // ---- the hall: tiles in fields of colour
-const tint = ( beds: Colour[], low: Colour = [ 0.55, 0.45, 0.4 ], high: Colour = [ 1.3, 1.3, 1.4 ] ): Look => ( { ...glazed( beds, low, high, 0.05 ), marks: [] } );
+const tint = ( beds: Colour[], low: Colour = [ 0.55, 0.45, 0.4 ], high: Colour = [ 1.3, 1.3, 1.4 ] ): Look => ( { ...glazed( beds, low, high, 0.05 ), surface: 'dryGlaze', marks: [] } );
 const layered = ( () => {
 
 	const orange = tint( [ [ 0.62, 0.225, 0.02 ], [ 0.68, 0.27, 0.03 ], [ 0.56, 0.19, 0.016 ] ] ), green = tint( [ [ 0.02, 0.15, 0.06 ], [ 0.03, 0.19, 0.08 ] ] ), gilded = ( of: readonly Placed[], fine = 0.011 ) => cut( GOLD, of, fine ), marbleWall = mass( { as: 'inlaid', name: 'marble slab', of: WHITE_SLABS } ), white: Look = { ...WHITE_MARBLE.cut, chips: undefined }, red: Look = painted( [ 0.3, 0.03, 0.02 ], 0.05 ), dark: Look = painted( [ 0.05, 0.045, 0.06 ], 0.05 );

@@ -9,8 +9,8 @@ import type { Colour } from '../../../../packages/render/making.ts';
 import type { Look } from '../Drawn.ts';
 import { bright, enamelled, plainSkin } from '../Making.ts';
 import type { Wear } from '../Wear.ts';
-import { COLOURS, INOX, OLD_ALLOY, RUBBER, ZINC, paint } from '../city/Looks.ts';
-import { boxLight, lampLight } from '../dense/Stuffs.ts';
+import { COLOURS, INOX, OLD_ALLOY, RUBBER, ZINC, paint } from '../Finishes.ts';
+import { boxLight, lampLight } from '../Finishes.ts';
 
 const about = ( c: Colour, k = 0.05 ): Colour[] => [ c, c.map( ( v ) => v * ( 1 - k ) ) as unknown as Colour, c.map( ( v ) => Math.min( 0.95, v * ( 1 + k ) ) ) as unknown as Colour ];
 const foil = ( c: Colour, rough: number, k = 0.12 ): Look => ( { ...bright( about( c, k ), { gone: 0, rough } ), surface: 'gilt' } );

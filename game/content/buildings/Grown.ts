@@ -1,13 +1,13 @@
-// How the small things of the crowded city are grown: bars, bodies of a round or a square section, tubes and bent
+// How small things made in a works are grown: bars, bodies of a round or a square section, tubes and bent
 // sheets, one after another into one part. A pot, a stool and a cooker are pressed, blown or folded in a works, so
-// a few such bodies with the wear of the street on them are enough; none of them is carved.
-import { type Laid, type Point, type MadeVec as Vec, growDrawn, growPipe, growSheet, touched, wayOf } from '../../../../packages/render/making.ts';
-import { mulberry32 } from '../../../../packages/render/data.ts';
-import { type Look, oblong, strip } from '../Drawn.ts';
-import { X, Y } from '../Laying.ts';
-import type { Mesh } from '../city/Glass.ts';
-import { type Wear, weathered } from '../Wear.ts';
+// a few such bodies with the wear of their place on them are enough; none of them is carved.
+import { type Laid, type Point, type MadeVec as Vec, growDrawn, growPipe, growSheet, touched, wayOf } from '../../../packages/render/making.ts';
+import { mulberry32 } from '../../../packages/render/data.ts';
+import { type Look, oblong, strip } from './Drawn.ts';
+import { X, Y } from './Laying.ts';
+import { type Wear, weathered } from './Wear.ts';
 
+type Mesh = Parameters<typeof growSheet>[ 0 ];
 /** What a thing is grown into. `cell`: how far its points lie apart, metres; `rng`: its own lots. */
 export interface Grow { mesh: Mesh; own: number; cell: number; rng: () => number }
 export const growing = ( mesh: Mesh, own: number, cell: number ): Grow => ( { mesh, own, cell, rng: mulberry32( own ) } );

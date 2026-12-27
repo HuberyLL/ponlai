@@ -1,36 +1,31 @@
-// A building of medieval Europe: a skeleton and a list of what it is made of. Nothing here knows what kind of
-// building it is. Every thing in a skeleton has a name, its own or that of its sort, and the list says under
-// that name what is taken for it; `other` stands for what it does not name.
-import type { Bearing, StructureBuild as Build, Log, Structure, MadeVec as Vec } from '../../../../packages/render/making.ts';
-import { type Decay, type Swelled, type Wall, shortened, straightened } from '../../../../packages/render/building.ts';
-import { type Sort, aged } from '../Aged.ts';
-import { type FloorKit, floored } from '../Floors.ts';
-import { type CoatedTimber, X, from } from '../Laying.ts';
-import { type Masonry, masoned } from '../Masonry.ts';
-import { type CofferKit, coffered } from '../Coffers.ts';
-import { type MouldBand, type OrderBand, type OrderKit, type PedestalKit, type PieceKit, entabled, ordered, pedestalled, pieced } from '../Orders.ts';
-import { type CellKit, celled } from '../Paving.ts';
-import { type RailKit, railed } from '../Rails.ts';
-import { type PoleRail, type RoundWall, poled, poles, roundWalls, trunks } from '../RoundWood.ts';
-import { swelled } from '../SetDown.ts';
-import { type StairKit, stepped } from '../Stairs.ts';
-import { type CopingKit, type CorbelKit, type Course, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from '../Stones.ts';
-import { type VaultKit, vaulted } from '../Vaults.ts';
-import { type Cladding, walled } from '../Walled.ts';
+// A building whose walls carry it, of stone, brick, logs or a frame of timbers, with or without columns and vaults:
+// a skeleton and a list of what it is made of. Nothing here knows what kind of building it is or of what age. The list
+// says under a thing's name what is taken for it ( Named.ts ).
+import type { Bearing, StructureBuild as Build, Log, Structure, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { type Swelled, type Wall, shortened, straightened } from '../../../packages/render/building.ts';
+import { type By, named, sorted } from './Named.ts';
+import { type Sort, type Years, aged } from './Aged.ts';
+import { type FloorKit, floored } from './Floors.ts';
+import { type CoatedTimber, X, from } from './Laying.ts';
+import { type Masonry, masoned } from './Masonry.ts';
+import { type CofferKit, coffered } from './Coffers.ts';
+import { type MouldBand, type OrderBand, type OrderKit, type PedestalKit, type PieceKit, entabled, ordered, pedestalled, pieced } from './Orders.ts';
+import { type CellKit, celled } from './Paving.ts';
+import { type RailKit, railed } from './Rails.ts';
+import { type PoleRail, type RoundWall, poled, poles, roundWalls, trunks } from './RoundWood.ts';
+import { swelled } from './SetDown.ts';
+import { type StairKit, stepped } from './Stairs.ts';
+import { type CopingKit, type CorbelKit, type Course, type CoverKit, type WinderKit, banded, coped, corbelled, weathered, wound } from './Stones.ts';
+import { type VaultKit, vaulted } from './Vaults.ts';
+import { type Cladding, walled } from './Walled.ts';
 import { type Column, type Finial, raised } from './Columns.ts';
 import { type RoofKit, covered } from './Coverings.ts';
 import { type FrameKit, beamed, framedUp, posted } from './Frames.ts';
 import { type Chain, type Group, type Hauled, chained, grouped, hauled } from './Hung.ts';
-import { CORE } from './Masonries.ts';
-import { EUROPE_WOODS } from './Woods.ts';
 import { type OpeningKit, opened } from './Openings.ts';
 
-/** What is said for each name: `other` for those that are not in it, `null` for nothing at all. */
-export type By<T> = Readonly<Record<string, T | null>>;
-const named = <T>( of: By<T> | undefined, ...names: ReadonlyArray<string | undefined> ): T | null => { if ( ! of ) return null; for ( const n of names ) if ( n !== undefined && of[ n ] !== undefined ) return of[ n ]; return of.other ?? null; };
-
 type WallsOf = Masonry | FrameKit | Cladding | RoundWall;
-export interface EuropeKit {
+export interface CarriedKit {
 	walls: By<WallsOf>;
 	/** what lies on the heads of walls that stand free and of gables that go up past the roof */
 	copings?: By<CopingKit>;
@@ -49,15 +44,6 @@ export interface EuropeKit {
 	windings?: By<WinderKit>;
 }
 const isFrame = ( k: object ): k is FrameKit => 'pattern' in k;
-
-/** The things of one sort by what is taken for them, in the order they come. */
-function sorted<T, K>( all: readonly T[], kitOf: ( one: T ) => K | null ): Map<K, T[]> {
-
-	const out = new Map<K, T[]>();
-	for ( const one of all ) { const kit = kitOf( one ); if ( kit === null ) continue; const has = out.get( kit ); if ( has ) has.push( one ); else out.set( kit, [ one ] ); }
-	return out;
-
-}
 
 function wallsOf( s: Structure, walls: readonly Wall[], kit: WallsOf ): void {
 
@@ -92,9 +78,10 @@ function grounded( house: Swelled ): Swelled {
 
 }
 
-/** Lays a building. Each sort of thing is a structure of its own, and a building's `seed` leaves it room for 64 of them. `decay`: what time has done to it since. */
-export function housed( build: Build, bearing: Bearing, seed: number, whole: Swelled, kit: EuropeKit, decay?: Decay ): void {
+/** Lays a building. Each sort of thing is a structure of its own, and a building's `seed` leaves it room for 64 of them. `time`: what has been done to it since, and what it was mended with. */
+export function housed( build: Build, bearing: Bearing, seed: number, whole: Swelled, kit: CarriedKit, time?: Years ): void {
 
+	const decay = time?.decay;
 	let k = 0;
 	if ( whole.swells ) bearing = swelled( bearing, whole.swells );
 	if ( decay?.fallen ) whole = grounded( whole );
@@ -120,6 +107,6 @@ export function housed( build: Build, bearing: Bearing, seed: number, whole: Swe
 	for ( const [ one, all ] of sorted( house.vaults, ( v ) => named( vaults, v.of, v.as ) ) ) { const s = next( 'vaults' ), { seen = 'inside', ...stones } = one; for ( const v of all ) if ( 'as' in stones ) coffered( s, v, stones, seen === 'outside' ? seen : 'inside' ); else vaulted( s, v, stones, seen ); }
 	for ( const [ one, all ] of sorted( house.windings, () => named( windings, 'winding' ) ) ) { const s = next( 'windings' ); for ( const w of all ) wound( s, 'winder', one, w ); }
 	for ( const [ one, all ] of sorted( house.roofs, ( r ) => named( roofs, r.of ) ) ) { const s = next( 'roofs' ); for ( const r of all ) covered( s, r, one ); }
-	old?.settled( build, bearing, seed * 64 + 56, { ...EUROPE_WOODS.frame.beam, size: [ 1, 0.024, 0.18 ] }, CORE );
+	if ( time ) old?.settled( build, bearing, seed * 64 + 56, time );
 
 }

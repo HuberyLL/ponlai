@@ -2,10 +2,12 @@
 // laid so close that only a finger's breadth of each is seen and the roof is one smooth back with a thick, clean
 // edge; and reed or straw half a metre thick, combed down and cut along the eave.
 import type { Thatch } from '../../../../packages/render/building.ts';
-import { COVERS, type Scales, type Straw } from '../europe/Coverings.ts';
+import { type Scales, type Straw } from '../Coverings.ts';
+import { madeOf } from '../Making.ts';
+import { COVERS } from '../europe/Covers.ts';
 import { PIECE } from '../china/Woods.ts';
 
-const { of: straw, ridge, hazel } = COVERS.straw, thin = { ...PIECE, wood: 'woodBark', end: 'woodBarkEnd', askew: 0, bowed: 0.004, edge: [ 0.0006, 0.002 ] as const, checks: { ...PIECE.checks, per: 0.4 }, fine: [ 0.007, 0.0026 ] as const };
+const { of: straw, ridge, hazel } = madeOf( COVERS.straw, { hazel: 'roofHazel' } ), thin = { ...PIECE, wood: 'woodBark', end: 'woodBarkEnd', askew: 0, bowed: 0.004, edge: [ 0.0006, 0.002 ] as const, checks: { ...PIECE.checks, per: 0.4 }, fine: [ 0.007, 0.0026 ] as const };
 /** A layer of bark, or of thin shingles, as broad as one sees them run through: several courses in one piece. */
 const layered = ( name: string, wood: string, [ long, broad, thick, shown ]: readonly [ number, number, number, number ] ): Scales => ( { as: 'scales', name, piece: { wood: { ...thin, wood, end: `${ wood }End` } }, courses: [ [ long, broad, thick, shown ] ], breadths: [ 0.7, 0.85, 1, 1.2, 1.35 ], gap: 0.002, hangs: 0.05, variants: 8, loose: 0.55, split: true } );
 

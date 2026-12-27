@@ -4,7 +4,7 @@
 import type { Bearing, StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Opens, type Skeleton, arcade, bones, box, bridge, carried, evenly, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { type EuropeKit, housed } from './Building.ts';
+import { type CarriedKit, housed } from '../Carried.ts';
 import { dovecote, postMill } from './Castles.ts';
 import { staveChurch } from './Churches.ts';
 import { BATTLED, across, arched, chimney, cruckHouse, gabledHouse, opens, pitched, smithy, walledYard, wealden, well } from './Houses.ts';
@@ -15,7 +15,7 @@ import { cobbled } from './Streets.ts';
 export const EUROPE_WORKS = { ...EUROPE_LISTS };
 type Lists = typeof EUROPE_LISTS;
 
-const piece = ( build: Build, numbers: typeof EUROPE_WORKS, seed: number, list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 2.6, age = 0.45, damp = 0.08 }: { turn?: number } & Partial<Bearing> = {} ): void => housed( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as EuropeKit );
+const piece = ( build: Build, numbers: typeof EUROPE_WORKS, seed: number, list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 2.6, age = 0.45, damp = 0.08 }: { turn?: number } & Partial<Bearing> = {} ): void => housed( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as CarriedKit );
 const RAD = Math.PI / 180, window_ = ( at: number, foot = 0.95, high = 1 ): Opens => opens( 'casement', at, 1.05, foot, high );
 
 /** The end of a small house under a roof: the wall only as high as it takes to see the eave from below. */

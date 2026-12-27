@@ -4,9 +4,10 @@
 import type { Bearing, StructureBuild as Build } from '../../../../packages/render/making.ts';
 import type { Skeleton } from '../../../../packages/render/building.ts';
 import { type NetKit, type SurfaceKit, netted, surfaced } from '../Surfaced.ts';
-import { type By, type CityKit, built } from '../city/Building.ts';
+import { type By } from '../Named.ts';
+import { type StoreyedKit, built } from '../Storeyed.ts';
 
-export interface FlowingKit extends CityKit { surfaces?: By<SurfaceKit>; /** nets that lie on no surface */ nets?: By<NetKit> }
+export interface FlowingKit extends StoreyedKit { surfaces?: By<SurfaceKit>; /** nets that lie on no surface */ nets?: By<NetKit> }
 
 /** Puts it up. What a list has nothing for is left out. */
 export function flowed( build: Build, bearing: Bearing, seed: number, house: Skeleton, kit: FlowingKit ): void {

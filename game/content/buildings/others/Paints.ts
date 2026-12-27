@@ -3,7 +3,7 @@
 // Each is drawn as an inlay whose pieces are the painted fields ( packages/render/making/Inlay.ts ): the lines
 // between them are pressed into the mud before the colour is put on, so a joint is right for that too.
 import type { Inlay, InlayPiece, InlayTint, Point } from '../../../../packages/render/making.ts';
-import type { Lay } from '../desert/Fields.ts';
+import type { Lay } from '../Fields.ts';
 import { EARTH_PAINT } from './Stuffs.ts';
 
 const tint = ( colours: InlayTint[ 'colours' ] ): InlayTint => ( { colours, rough: 0.93, gone: 1 } ), TINTS = [ tint( EARTH_PAINT.red ), tint( EARTH_PAINT.black ), tint( EARTH_PAINT.white ) ], RED = 0, BLACK = 1, WHITE = 2;

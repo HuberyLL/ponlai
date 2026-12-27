@@ -8,7 +8,8 @@ import type { MasonryBlock as Block, Bundle, Cane, PlasterCoat as Coat, Log, Tim
 import type { CoatedTimber } from '../Laying.ts';
 import type { Hurdled, Logged, Paled, PoleRail } from '../RoundWood.ts';
 import { TRIBE } from '../Tribe.ts';
-import { COVERS, type Scales, type Turf } from './Coverings.ts';
+import { type Scales, type Turf } from '../Coverings.ts';
+import { COVERS } from './Covers.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
 import { EUROPE_WALLS } from './Walls.ts';
 

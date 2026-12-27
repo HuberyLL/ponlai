@@ -15,6 +15,7 @@ import { hash3i, noise3, smoothstep } from '../../../../packages/render/data.ts'
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, bedded, block, carved, jog, laidInCourses, lying } from '../Laying.ts';
 import { BRASS, RUST, TONES, box, bright, sharp } from '../Making.ts';
+import { BARE, PLAIN } from '../Finishes.ts';
 
 const { mortar } = COMMON;
 
@@ -166,9 +167,6 @@ export function plate( mesh: Mesh, n: ThinSheet, { wide, high, rim, round }: Pla
 /** The kind of a plate, grown by `grow` from a number of its own. */
 export const plated = ( s: Structure, name: string, form: ReadonlyArray<number | string>, variants: number, grow: ( mesh: Mesh, own: number ) => void ): number => s.kind( name, form, variants, grow );
 
-/** What a plate starts from: no marks, no stains, a thin sheet of points; its rule says the rest. */
-export const PLAIN: Skin = { beds: [ [ 0.35, 0.34, 0.32 ] ], band: 40, differ: 0, drift: [ 0.3, 0 ], mottle: [], grime: { colour: [ 0.1, 0.09, 0.075 ], most: 0.3, from: 0.3 }, edge: 0.02, top: 0, coats: [], roughness: [ 0.85, 0.3 ] };
-export const BARE: Omit<ThinSheet, 'surface'> = { thick: 0, waves: [], face: {}, torn: {}, marks: [], skin: PLAIN, fresh: { colour: [ 0.4, 0.39, 0.37 ], share: 0 }, fine: 0.0015 };
 
 // ---- what it is made of
 

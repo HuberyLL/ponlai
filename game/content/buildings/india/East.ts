@@ -4,7 +4,7 @@
 // made of stands in a list ( Lists.ts ). Everything has its front toward + z.
 import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
 import { type Bar, type Corner, type Pile, type Roof, type Side, type Skeleton, type SteppedPlan, bones, fourfold, moved, onSide, pileHigh, piled, reachAt, roofOver, steppedRing, tapered, tipOf, skeletonsTogether as together } from '../../../../packages/render/building.ts';
-import { about, flight, mass, oblong } from '../ancient/Shapes.ts';
+import { about, flight, mass, oblong } from '../Bodies.ts';
 import { along, coursed, ngon, put, round, spread } from './Shapes.ts';
 
 const roof = ( of: string, sides: Side[], closing: Roof[ 'closing' ] = 'gables' ): Roof => ( { of, sides, closing, purlins: [], rafter: 0.12, thick: 0.1 } ), STILL: Side[ 'lifted' ] = { corner: 0, over: 1 }, NO_SWEEP: Side[ 'sweep' ] = { out: 0, up: 0, reach: 0 };

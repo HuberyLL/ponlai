@@ -4,11 +4,11 @@ import type { StructureBuild as Build } from '../../../../packages/render/making
 import { type Ground, type Post, bones } from '../../../../packages/render/building.ts';
 import { type Sample, X, Y, carved } from '../Laying.ts';
 import { type Picture, tablet } from '../Pictures.ts';
-import { raised } from './Building.ts';
+import { raised } from '../Massed.ts';
 import { ANCIENT_ORDERS } from './Columns.ts';
 import { ANCIENT } from './Lists.ts';
 import { CATS, FOREST_SIGNS, LORDS, SAMPLER, SNAKES } from './Scenes.ts';
-import { about, mass } from './Shapes.ts';
+import { about, mass } from '../Bodies.ts';
 import { GRANITE, LIMESTONE, SANDSTONE } from './Stones.ts';
 import { lyingLion, seatedKing, snakeHead } from './Statues.ts';
 

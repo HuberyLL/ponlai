@@ -4,7 +4,7 @@
 import { type Laid, type Structure, type MadeVec as Vec, seedOf } from '../../../../packages/render/making.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { type Look, coarseOf } from '../Drawn.ts';
-import { type Grow, growing, pane, rod } from '../dense/Shapes.ts';
+import { type Grow, growing, pane, rod } from '../Grown.ts';
 import { type Eye, type Spread, inEye } from './Place.ts';
 import { posed, tubed } from './Strands.ts';
 import { BANK, BLADE, CELL, DAUB, SHINGLE, TRUNK, WITHY } from './Stuffs.ts';

@@ -5,7 +5,7 @@ import type { MasonryBlock as Block, Carved, Colour, Form, Placed, Point, DrawnS
 import { oblong, strip } from '../Drawn.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { CoatedTimber, Finish } from '../Laying.ts';
-import { ADZED, TONES, bright, hoop, sharp } from '../Making.ts';
+import { ADZED, TONES, bright, hoop, madeOf, sharp } from '../Making.ts';
 import type { Masonry } from '../Masonry.ts';
 import type { RailKit } from '../Rails.ts';
 import type { Course } from '../Stones.ts';
@@ -19,18 +19,20 @@ import { ROOFS } from '../china/Roofs.ts';
 import type { TileSet } from '../china/Tiles.ts';
 import type { Rough } from '../Rubble.ts';
 import { WALLS } from '../china/Walls.ts';
-import { clapboards } from '../city/Covers.ts';
-import type { Faced } from '../desert/Building.ts';
+import { clapboards } from '../Sheets.ts';
+import type { Faced } from '../Coated.ts';
 import { DESERT_LISTS } from '../desert/Lists.ts';
-import type { MudKit } from '../desert/Mud.ts';
-import type { By } from '../europe/Building.ts';
-import type { Column, Finial } from '../europe/Columns.ts';
-import { COVERS, type RoofKit } from '../europe/Coverings.ts';
+import type { MudKit } from '../Mud.ts';
+import type { By } from '../Named.ts';
+import type { Column, Finial } from '../Columns.ts';
+import { type RoofKit } from '../Coverings.ts';
+import { COVERS } from '../europe/Covers.ts';
 import { EUROPE_LISTS } from '../europe/Lists.ts';
 import { EUROPE_MASONRIES } from '../europe/Masonries.ts';
 import { EUROPE_ROUGH } from '../europe/Rough.ts';
 import { EUROPE_METALS } from '../europe/Metals.ts';
-import { OPENINGS, type OpeningKit } from '../europe/Openings.ts';
+import { type OpeningKit } from '../Openings.ts';
+import { OPENINGS } from '../europe/Openings.ts';
 import type { HouseKit } from '../china/Building.ts';
 import type { ClothKit, CordKit, Folding, OthersKit } from './Building.ts';
 import { JAPAN } from '../japan/Lists.ts';
@@ -129,6 +131,8 @@ const RICE = ( () => { const { straw } = COVERS, gold = ( of: typeof straw.of ) 
 /** what a farmer has at hand: brown stones in pale mud */
 const FARM = inMud( [ [ 0.37, 0.27, 0.165 ], [ 0.33, 0.24, 0.145 ], [ 0.41, 0.305, 0.19 ] ], 0.022, { rough: { ...BROOK, colours: [ [ [ 0.3, 0.22, 0.14 ], [ 0.36, 0.27, 0.175 ] ], [ [ 0.23, 0.17, 0.115 ], [ 0.28, 0.21, 0.14 ] ], [ [ 0.35, 0.29, 0.21 ], [ 0.3, 0.25, 0.18 ] ] ] }, stones: { long: [ 0.8, 1, 1.25, 1.5 ], high: [ 0.13, 0.1, 0.16 ] } } );
 const COTTAGE: HouseKit = { ...KOREAN, named: { ...KOREAN.named, lane: { walls: FARM }, chimney: { walls: FARM } }, roof: { ...KOREAN.roof, cover: { cover: RICE } }, walls: { as: 'skins', front: limed( KOREAN_CLAY.skin ), thick: 0.08 }, below: { as: 'skins', front: limed( KOREAN_CLAY.skin ), thick: 0.08 } };
+/** the same grey clay where the air is drier: hardly any lichen on it */
+const DRIER = { clay: 'cleanClay' } as const;
 const PAINTED_HALL: HouseKit = ( () => {
 
 	const { palace } = HOUSES;
@@ -223,11 +227,11 @@ export const OTHERS_LISTS = {
 	/** adobe under lime, hollow tiles */
 	mission: kit( { other: LIMED, front: WASHED, bells: WASHED }, { roofs: { other: HOLLOW }, posts: { bell: BRONZE, 'iron cross': IRON_CROSS }, bars: { other: BOARD }, openings: { plankdoor: ROOM_DOOR, deepwindow: { ...sash( [ 2, 3 ], trimmed( 'dark' ), { set: 0.45 } ), casing: { wood: trimmed( 'dark' ), broad: 0.03, thick: 0.004 } } as Sash, churchdoor: { set: 0.55, door: { ...OPENINGS.door.door, strap: STRAP, leaves: 2, straps: 3 } } as OpeningKit } } ),
 	/** a gentleman's house: pine, white clay, paper, grey tiles */
-	hanok: kit( {}, { framed: KOREAN } ),
+	hanok: kit( {}, { framed: madeOf( KOREAN, DRIER ) } ),
 	/** a farmer's: clay as it is dug, straw under a net of ropes */
-	choga: kit( {}, { framed: COTTAGE, nets: { other: null, straw: { look: STRAW_ROPE, thick: 0.022, apart: 0.42, off: - 0.018, aslant: true, upon: RICE } } } ),
+	choga: kit( {}, { framed: madeOf( COTTAGE, DRIER ), nets: { other: null, straw: { look: STRAW_ROPE, thick: 0.022, apart: 0.42, off: - 0.018, aslant: true, upon: RICE } } } ),
 	/** a king's hall: dark red posts, green above them, granite */
-	throne: kit( {}, { framed: PAINTED_HALL } ),
+	throne: kit( {}, { framed: madeOf( PAINTED_HALL, DRIER ) } ),
 	/** felt, hides, goat's hair and canvas on poles */
 	tent: TENT,
 	/** red brown mud painted red, black and white; straw */

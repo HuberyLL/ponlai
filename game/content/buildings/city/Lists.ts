@@ -6,15 +6,20 @@ import type { FloorKit } from '../Floors.ts';
 import type { FrontKit } from '../Fronts.ts';
 import type { RailKit } from '../Rails.ts';
 import type { Skin, Spread } from '../Skins.ts';
-import type { By, CityKit, RoomKit, WallKit } from './Building.ts';
-import { CLAD, DARK, ROOFS, cassettes, interlocking, ribbed, storeyPanels, upright } from './Covers.ts';
-import type { Fixture } from './Fixed.ts';
+import type { By } from '../Named.ts';
+import type { StoreyedKit, RoomKit, WallKit } from '../Storeyed.ts';
+import { DARK, cassettes, interlocking, ribbed, storeyPanels, upright } from '../Sheets.ts';
+import { CLAD, ROOFS } from './Covers.ts';
+import type { Fixture } from '../Fixed.ts';
 import { FLOORS } from './Floors.ts';
 import { ROOM, WINDOWS } from './Fronts.ts';
-import { ALLOY, BRICKED, BRONZED, CASTS, CAST_GREY, CAST_WHITE, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PLASTER, PVC, RENDERS, RUBBER, SCREED, PALE_FACE, STONE_GREY, TILED, TILE_BED, WHITE_FACE, ZINC, beam, coping, dyed, flatBar, folded, kept, neglected, paint, pipe, planed, plateSkin, renderOf } from './Looks.ts';
+import { ALLOY, BRONZED, CAST_GREY, CAST_WHITE, COLOURS, GREY_FACE, INOX, OLD_ALLOY, PLASTER, PVC, RENDERS, RUBBER, SCREED, PALE_FACE, STONE_GREY, WHITE_FACE, ZINC, dyed, kept, neglected, paint, plateSkin, renderOf } from '../Finishes.ts';
+import { beam, coping, flatBar, folded, pipe, planed } from '../Sections.ts';
+import { BRICKED, CASTS, TILED, TILE_BED } from './Looks.ts';
 import { FLIGHTS, LANDINGS, RAILS } from './Stairs.ts';
+import { READY } from './Ready.ts';
 
-type Rails = NonNullable<CityKit[ 'rails' ]>;
+type Rails = NonNullable<StoreyedKit[ 'rails' ]>;
 /** A wall of this inside and out, and the same with a coping, for a parapet. */
 const faced = ( front: Skin, more: Partial<WallKit> = {} ): WallKit => ( { front, back: PLASTER, ...front.as === 'set' || front.as === 'cast' ? { bed: TILE_BED } : front.as === 'panels' ? { bed: DARK, reveal: front.of } : {}, ...more } ), headed = ( w: WallKit, cope: Member, back: Skin | undefined = w.front ): WallKit => ( { ...w, back, coping: cope } );
 /** Of brick, plastered inside. */
@@ -44,13 +49,13 @@ const TRAY: Member = [ strip( ALLOY, oblong( - 0.02, 0.02, - 0.03, 0.03 ) ) ];
 // ---- what is hung on a wall and stood on a roof
 
 const TRIM = paint( COLOURS.grey, 0.12 ), GRID: RailKit = { posts: { member: flatBar( OLD_ALLOY, - 0.009, 0.009, - 0.009, 0.009, { rust: 0.1, dust: 0.3 } ), every: 1.1 }, top: flatBar( OLD_ALLOY, - 0.008, 0.008, - 0.008, 0.008, { dust: 0.4 } ), lines: { member: flatBar( OLD_ALLOY, - 0.007, 0.007, - 0.007, 0.007, { dust: 0.4 } ), at: [ 0, 0.45 ] }, bars: { member: pipe( OLD_ALLOY, 0.0055 ), apart: 0.12, from: 0, under: 0 } };
-const cooler = ( share: number ): Fixture => ( { as: 'openings', at: 'windows', on: [ 'front' ], share, put: 'under', off: 0.06, thing: { as: 'ready', of: 'cooler', foot: 0.09, head: 0.99, wide: 1.1, seeds: 2 } } );
+const cooler = ( share: number ): Fixture => ( { as: 'openings', at: 'windows', on: [ 'front' ], share, put: 'under', off: 0.06, thing: { as: 'ready', of: READY.cooler, foot: 0.09, head: 0.99, wide: 1.1, seeds: 2 } } );
 const caged = ( share: number ): Fixture => ( { as: 'openings', at: 'windows', on: [ 'front' ], share, put: 'before', off: 0, thing: { as: 'cage', bars: GRID, out: 0.42, past: 0.06, floor: flatBar( OLD_ALLOY, - 0.006, 0.006, - 0.006, 0.006, { dust: 0.4 } ), roof: flatBar( ALLOY, 0, 0.5, 0, 0.004, { rain: 0.6, dust: 0.6 } ) } } );
 const shaded = ( share: number ): Fixture => ( { as: 'openings', at: 'windows', on: [ 'front' ], share, put: 'over', off: 0.1, thing: { as: 'strip', past: 0.12, member: [ strip( TRIM, [ [ 0, 0.004 ], [ 0, 0 ], [ 0.55, - 0.16 ], [ 0.55, - 0.2 ], [ 0.553, - 0.2 ], [ 0.553, - 0.156 ] ], { rain: 0.6, dust: 0.5, rust: 0.1 } ) ] } } );
-const awnings = ( share: number ): Fixture => ( { as: 'openings', at: 'doors', share, put: 'over', off: 0.02, most: 5, thing: { as: 'ready', of: 'awning', foot: 1.3, head: 1.95, wide: 2, seeds: 2 } } );
+const awnings = ( share: number ): Fixture => ( { as: 'openings', at: 'doors', share, put: 'over', off: 0.02, most: 5, thing: { as: 'ready', of: READY.awning, foot: 1.3, head: 1.95, wide: 2, seeds: 2 } } );
 const drained = ( look: typeof GREY, every: number, radius = 0.055 ): Fixture => ( { as: 'down', pipe: pipe( look, radius, 0, 0, { rain: 0.3, dust: 0.3 } ), clip: flatBar( ZINC, 0.02, 0.03 + 2 * radius + 0.004, - 0.012, 0.012, { rust: 0.2 } ), off: 0.35, every, radius } );
 /** pipes that let the air out of drains, and machines on their own feet */
-const VENTS: Fixture = { as: 'roof', on: [ 'roof' ], apart: 4.5, within: 1.2, share: 0.5, post: pipe( GREY, 0.055, 0, 0, { dust: 0.4 } ), high: 0.7 }, MACHINES: Fixture = { as: 'roof', on: [ 'roof' ], apart: 3, within: 1.6, share: 0.35, ready: 'roofcooler', stands: 0.39 };
+const VENTS: Fixture = { as: 'roof', on: [ 'roof' ], apart: 4.5, within: 1.2, share: 0.5, post: pipe( GREY, 0.055, 0, 0, { dust: 0.4 } ), high: 0.7 }, MACHINES: Fixture = { as: 'roof', on: [ 'roof' ], apart: 3, within: 1.6, share: 0.35, ready: READY.roofcooler, stands: 0.39 };
 
 const GIVEN = {
 	// ---- glass and steel
@@ -124,7 +129,7 @@ const GIVEN = {
 	glasshouse: { walls: { base: faced( GREY_FACE, { back: GREY_FACE } ), glassgable: {} }, posts: { other: box( ZINC, 0.06, 0.1 ) }, bars: { gutter: { member: flatBar( ALLOY, - 0.09, 0.09, - 0.04, 0.04, { dust: 0.4 } ) }, other: { member: TRAY } }, fronts: { other: over( WINDOWS.caps, { window: { as: 'pane', glass: { surface: 'windowpane', thick: 0.004, dust: 0.5, bow: 0.0008 }, at: 0.004 } }, { behind: undefined, upright: flatBar( ALLOY, - 0.03, 0.008, - 0.012, 0.012 ), level: flatBar( ALLOY, - 0.03, 0.008, - 0.012, 0.012 ), most: undefined } ) } },
 	/** ribbed steel in the colours of ships' lines */
 	freight: { walls: { box: faced( CLAD.box, { reveal: null } ), boxtwo: faced( CLAD.boxtwo, { reveal: null } ), other: faced( CLAD.box ) }, posts: { boxtwo: box( paint( [ 0.04, 0.13, 0.26 ], 0.05 ), 0.16 ), other: box( paint( [ 0.32, 0.075, 0.03 ], 0.05 ), 0.16 ) }, floors: { roof: { slab: { look: IRON }, cover: CLAD.box }, floor: { slab: { look: IRON }, cover: FLOORS.oak.cover } }, flights: { other: FLIGHTS.plate }, rails: { other: RAILS.tubes }, fronts: { other: over( WINDOWS.shop, { gates: WINDOWS.gates.other } ) }, rooms: { other: { ...ROOM, past: 0, under: 0, over: 0 } } },
-} satisfies Record<string, CityKit>;
+} satisfies Record<string, StoreyedKit>;
 /** A panel of render under a window. */
 const breast = ( c: readonly [ number, number, number ] ) => ( { as: 'panel' as const, skin: neglected( renderOf( c ) ), at: 0.02 } );
 const LEAF = dyed( CAST_GREY, [ 0.2, 0.3, 0.05 ] ), PALE_LEAF = dyed( CAST_GREY, [ 0.36, 0.45, 0.22 ] );
@@ -156,7 +161,7 @@ export const CITY_LISTS = {
 	redfreight: { ...GIVEN.freight, walls: { other: faced( ribbed( RED, 0.278, 0.036, 4, { rain: 0.3, dust: 0.2, rust: 0.06 } ), { reveal: null } ) }, posts: { other: box( RED, 0.16 ) }, floors: { ...GIVEN.freight.floors, roof: { slab: { look: IRON }, cover: ribbed( RED, 0.278, 0.036, 4 ) } } },
 	parking: { ...GIVEN.decks, posts: { outer: { look: CAST_RED, wear: { rain: 0.3 }, round: 0.03 }, other: { look: CAST_GREY, wear: { rain: 0.2 }, round: 0.02 } }, floors: { ...GIVEN.decks.floors, rampring: ledge( SHEET ) }, roofs: { other: { ...ROOFS.seamed, under: undefined, cover: ribbed( paint( [ 0.5, 0.51, 0.52 ], 0.01 ), 0.3, 0.04, 1, { rain: 0.5, dust: 0.3, rust: 0.05 } ) } }, rails: { ...GIVEN.decks.rails, band: low( { front: WHITE_FACE, back: GREY_FACE, coping: folded( ZINC, 0.15, 0.03, 0.01 ) }, 0.15 ), rail: RAILS.zinc, rampband: { top: flatBar( CAST_WHITE, - 0.16, 0, - 1.05, 0, { rain: 0.6, dust: 0.3 }, 0.01 ), most: 60 }, ramprail: { ...RAILS.bars, posts: { ...RAILS.bars.posts!, every: 2.2 } } } },
 	elevated: { ...GIVEN.street, posts: { ...GIVEN.street.posts, other: GIVEN.road.posts.other }, bars: { ...GIVEN.street.bars, other: GIVEN.road.bars.other }, floors: { ...GIVEN.street.floors, deck: GIVEN.road.floors.other }, rails: { ...GIVEN.street.rails, other: GIVEN.road.rails.other } },
-} satisfies Record<string, CityKit>;
+} satisfies Record<string, StoreyedKit>;
 /** Copper gone green, or paint of that colour, on a cornice. */
 function dyedGreen() { return paint( COLOURS.mint, 0.03 ); }
 export const CITY_BUILDINGS = { ...CITY_LISTS };

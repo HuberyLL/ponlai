@@ -13,7 +13,7 @@ import type { Band, Masonry } from '../Masonry.ts';
 import type { Rough } from '../Rubble.ts';
 import type { Lines, Set, Spread } from '../Skins.ts';
 import type { VaultKit } from '../Vaults.ts';
-import { COVERS } from '../europe/Coverings.ts';
+import { COVERS } from '../europe/Covers.ts';
 import { BAMBOOS, straight } from './Bamboos.ts';
 import { BRICKS } from './Bricks.ts';
 import { type HouseKit, housed } from './Building.ts';

@@ -9,9 +9,9 @@ import type { RailKit } from '../Rails.ts';
 import type { IronKit, PlateKit } from '../Riveted.ts';
 import type { Wear } from '../Wear.ts';
 import type { Wrap } from '../Wrapped.ts';
-import { pipe } from '../city/Looks.ts';
+import { pipe } from '../Sections.ts';
 import { FLIGHTS, LANDINGS, RAILS } from '../city/Stairs.ts';
-import type { By } from '../europe/Building.ts';
+import type { By } from '../Named.ts';
 import type { SpaceKit } from './Building.ts';
 import { BLUE_CELL, CLEAR, COATS, DARK_CELL, DARK_GLASS, DUSTS, EARTHS, FOILS, INOX, OLD_ALLOY, RUBBER, WOVEN, VISOR, ZINC, paletteOf } from './Stuffs.ts';
 
