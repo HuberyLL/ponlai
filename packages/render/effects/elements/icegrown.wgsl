@@ -29,7 +29,10 @@ struct Rimed {
 	creeps: f32,      // how long before the ice they are there, seconds
 	dusts: u32,       // the first of the grains that hang round it, and how many
 	dust: u32,
+	deep: f32,        // how much more ice there seems to be under the crust, metres
+	thickest: array<vec4f, PLACES>,      // where it is thickest, in the shape's own room, and how far round there; that below 0: there is none; 0: no more of them
 }
+const PLACES = 8u;
 @group( 0 ) @binding( 0 ) var<uniform> now: vec4f;                    // x: the second; y: how many energies there are; z: how long the frame is open, seconds
 @group( 0 ) @binding( 1 ) var<storage, read> rimed: array<Rimed>;
 @group( 0 ) @binding( 2 ) var<storage, read> powers: array<Power>;
@@ -76,8 +79,35 @@ fn turnOf( f: Form, spot: Spot, along: f32, lot: f32 ) -> f32 {
 /** How much grows at a place, about 0 to 1: a few parts of a shape have most of it, and between them it is quiet. */
 fn lushAt( f: Form, spot: Spot ) -> f32 { return clamp( 0.5 + 1.1 * lumpsAt( spot.own / ( 0.5 * clamp( f.size, 0.2, 1.5 ) ) + 0.7 ).z, 0, 1 ); }
 
+/** How much of the ice there is at a place, 0 to 1, where its numbers say where it is thickest: all of it, where they do not. */
+fn thickAt( r: Rimed, spot: Spot ) -> f32 {
+
+	if ( r.thickest[ 0 ].w == 0 ) { return 1; }
+	let ragged = 0.3 * lumpsAt( spot.own * 9 ).x;
+	var most = 0.0;
+	var free = 1.0;
+	for ( var i = 0u; i < PLACES; i ++ ) {
+
+		let own = r.thickest[ i ];
+		let near = 1 - smoothstep( 0.6, 1.1, distance( spot.own, own.xyz ) / max( abs( own.w ), 1e-3 ) + ragged );
+		if ( own.w > 0 ) { most = max( most, near ); }
+		if ( own.w < 0 ) { free = min( free, 1 - near ); }
+
+	}
+	return most * free;
+
+}
+
+/** Whether a place is one of those that stay free of all ice, frost too. */
+fn freeAt( r: Rimed, spot: Spot ) -> bool {
+
+	for ( var i = 0u; i < PLACES; i ++ ) { if ( distance( spot.own, r.thickest[ i ].xyz ) < - 0.9 * r.thickest[ i ].w ) { return true; } }
+	return false;
+
+}
+
 /** A place for something on a shape, by chance: on its surface, for the lines of a body go on above it as flames would, and there the way along them is the way off it. `seeks`: out of some places it takes the one where most grows. */
-fn foundOn( f: Form, who: vec3u, copy: u32, from_: f32, to: f32, second: f32, seeks: bool ) -> Spot {
+fn foundOn( r: Rimed, f: Form, who: vec3u, copy: u32, from_: f32, to: f32, second: f32, seeks: bool ) -> Spot {
 
 	var best: Spot;
 	var most = - 100.0;
@@ -86,7 +116,7 @@ fn foundOn( f: Form, who: vec3u, copy: u32, from_: f32, to: f32, second: f32, se
 		let c = chances( who, 10 + n );
 		let spot = spotOf( f, min( u32( c.x * f32( f.lines ) ), f.lines - 1 ), mix( from_, to, c.y ), 0, copy, second );
 		let on = abs( dot( spot.off, spot.along ) ) < 0.45;
-		let good = select( - 10.0, 0.0, on ) + select( 0.0, lushAt( f, spot ), seeks );
+		let good = select( - 10.0, 0.0, on ) + select( 0.0, lushAt( f, spot ) + 3 * thickAt( r, spot ), seeks );
 		if ( good > most ) {
 
 			most = good;
@@ -116,7 +146,7 @@ fn placed( r: Rimed, f: Form, k: u32, kind: u32, seed: u32 ) -> Grown {
 		let born = ( floor( round_ ) - a.y ) * r.stays;
 		who = vec3u( k, kind + 64 * u32( max( floor( round_ ), 0 ) ), seed );
 		let c = chances( who, 2 );
-		out.spot = foundOn( f, who, copy, 0.72, 0.88, born, kind == 1 );
+		out.spot = foundOn( r, f, who, copy, 0.72, 0.88, born, kind == 1 );
 		out.begins = born;
 		out.ends = min( born + r.stays * mix( 0.86, 0.98, c.z ) - 0.35, f.begins + dueAt( f, true, c.z ).x );
 		out.there = muchAt( f, born - f.begins ).x > a.z;
@@ -124,7 +154,7 @@ fn placed( r: Rimed, f: Form, k: u32, kind: u32, seed: u32 ) -> Grown {
 		return out;
 
 	}
-	out.spot = foundOn( f, who, copy, 0, 1, now.x, kind == 1 );
+	out.spot = foundOn( r, f, who, copy, 0, 1, now.x, kind == 1 || ( kind < 4 && r.thickest[ 0 ].w != 0 ) );
 	let turn = turnOf( f, out.spot, a.y, a.z );
 	out.begins = f.begins + dueAt( f, false, turn ).x;
 	out.ends = f.begins + dueAt( f, true, clamp( 0.65 * turn + 0.35 * a.z, 0, 0.999 ) ).x;
@@ -163,7 +193,7 @@ fn cut( i: u32, c: Crystal, taper: f32, tip: f32, slants: f32 ) {
 		let turn = 2 * PI * ( f32( k ) + 0.42 * ( lots[ k ].x - 0.5 ) ) / 6;
 		let far = c.wide * mix( 0.8, 1.12, lots[ k ].y );
 		let q = vec2f( cos( turn ), flat_ * sin( turn ) ) * far;
-		let shoulder = c.long - high * ( 1 - slants * cos( turn - leans ) + 0.22 * ( lots[ k ].z - 0.5 ) );
+		let shoulder = c.long - high * ( 1 - slants * cos( turn - leans ) + 0.7 * ( lots[ k ].z - 0.5 ) );
 		let foot = 1 + sunk / point;
 		let top = 1 - clamp( shoulder, 0, 0.98 * c.long ) / point;
 		p[ k ] = c.at + ( c.side * q.x + up * q.y ) * foot - c.axis * sunk;
@@ -191,6 +221,7 @@ fn cut( i: u32, c: Crystal, taper: f32, tip: f32, slants: f32 ) {
 	ice[ i ].clear = c.clear;
 	ice[ i ].seed = c.seed;
 	ice[ i ].glass = c.glass;
+	ice[ i ].deep = c.deep;
 	ice[ i ].cracked = c.cracked;
 	ice[ i ].rime = c.rime;
 
@@ -247,38 +278,38 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 		let turn = 2.39996 * f32( n ) + 6 * a2.x;
 		let u = normalize( cross( way, select( vec3f( 0, 1, 0 ), vec3f( 1, 0, 0 ), abs( way.y ) > 0.9 ) ) );
 		let out = u * cos( turn ) + cross( way, u ) * sin( turn );
-		let slim = select( 0.13, r.slim, tall );
-		let foot = large * slim * sqrt( f32( many ) );
+		// (some herds are of slender ones, some of stout ones; and the smaller, the stouter)
+		let stout = select( mix( 0.13, 0.26, a2.y ), r.slim * mix( 0.6, 1.7, a2.z * a2.z ), tall );
 		if ( tall ) {
 
-			c.long = large * select( mix( 0.9, 0.2, rank ) * mix( 0.65, 1.15, b.x ), 1.0, n == 0 );
-			c.wide = clamp( c.long * slim * mix( 0.8, 1.7, b.y * b.y ), 0.003, 0.055 );
-			c.axis = astray( normalize( way + out * ( r.splays * far ) ), 0.2 * b.z, 2 * PI * d.x );
-			c.at = g.spot.at + out * ( 0.95 * foot * far ) - c.axis * ( 0.12 * c.long * far );
-			// (columns with blunt ends, and splinters that run out into a point)
-			let splinter = d.y > 0.62;
-			taper = select( mix( 0.05, 0.32, b.x ), mix( 0.5, 0.82, b.x ), splinter );
-			tip = select( mix( 0.8, 1.7, b.z ), mix( 1.4, 3.2, b.z ), splinter );
-			slants = mix( 0.15, 0.85, d.z );
-			c.glass = select( 0u, 1u, d.x < r.clear );
-			c.clear = select( mix( 0.1, 0.6, b.y ), mix( 0.5, 1.0, b.y ), c.glass == 1 );
+			// from the one that leads down to those that hide its foot they go without a break: the crust is what the least of them are
+			c.long = large * select( mix( 0.95, 0.1, pow( rank, 0.55 ) ) * mix( 0.7, 1.2, b.x ), 1.0, n == 0 );
+			c.wide = clamp( c.long * stout * mix( 1.0, 2.4, rank ) * mix( 0.8, 1.25, b.y ), 0.003, 0.09 );
+			let apart = large * stout * 0.72 * sqrt( f32( n ) );
+			c.axis = astray( normalize( way + out * ( r.splays * ( 0.25 * far + 1.1 * rank ) ) ), 0.16 * b.z, 2 * PI * d.x );
+			c.at = g.spot.at + out * apart - way * ( 0.3 * apart ) - c.axis * ( 0.1 * c.long );
+			taper = mix( 0.04, 0.3, b.x * b.x );
+			tip = mix( 0.7, 2.0, b.z );
+			slants = mix( 0.35, 0.95, d.z );
+			c.glass = select( 0u, 1u, d.x < r.clear + 0.25 * ( 1 - rank ) );
+			c.clear = mix( 0.95, 0.15, clamp( rank + 0.4 * ( b.y - 0.5 ), 0, 1 ) );
 
 		} else {
 
-			c.long = large * mix( 0.5, 1.0, b.x ) * ( 1 - 0.35 * far );
-			c.wide = large * mix( 0.075, 0.15, b.y );
-			c.axis = astray( normalize( way + out * ( 0.3 * far ) ), 0.12 * b.z, 2 * PI * d.x );
-			c.at = g.spot.at + out * ( 0.8 * foot * far ) + g.spot.off * ( 0.25 * r.thick ) - c.axis * ( 0.1 * large );
-			taper = mix( 0.03, 0.22, b.z );
-			tip = mix( 0.35, 1.0, d.y );
+			c.long = large * mix( 0.5, 1.0, b.x ) * ( 1 - 0.5 * far );
+			c.wide = c.long * stout * mix( 0.8, 1.3, b.y );
+			c.axis = astray( normalize( way + out * ( 0.55 * far ) ), 0.2 * b.z, 2 * PI * d.x );
+			c.at = g.spot.at + out * ( large * stout * 0.62 * sqrt( f32( n ) ) ) - c.axis * ( 0.16 * c.long );
+			taper = mix( 0.03, 0.3, b.z );
+			tip = mix( 0.6, 1.5, d.y );
 			slants = mix( 0.3, 1.0, d.z );
 			takes *= 0.5;
-			c.glass = select( 0u, 1u, a2.y < 0.6 * r.clear );
-			c.clear = mix( 0.25, 0.95, a2.z );
+			c.glass = select( 0u, 1u, d.x < 0.8 * r.clear );
+			c.clear = mix( 0.1, 0.8, a2.z * b.y );
 
 		}
 		g.begins += takes * 0.35 * ( rank + 0.3 * d.x );
-		if ( covered( f, g.spot, r.bare ) < select( a2.z, 0.6, tall ) ) { c.long = 0; }
+		if ( min( covered( f, g.spot, r.bare ), thickAt( r, g.spot ) ) < select( 0.1 + 0.8 * a2.z, 0.6, tall ) ) { c.long = 0; }
 
 	} else {
 
@@ -287,10 +318,10 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 		let a = chances( vec3u( k, g.who.y + 5, e.seed + 9 ), 0 );
 		let b = chances( vec3u( k, g.who.y + 5, e.seed + 9 ), 1 );
 		let sinks = 0.3 * r.plate;
-		let stands_ = r.thick * mix( 0.5, 1.6, a.y );
+		let stands_ = r.thick * mix( 0.4, 1.3, a.y ) * mix( 0.6, 2.4, lushAt( f, g.spot ) );
 		c.wide = r.plate * mix( 0.4, 1.0, a.x );
 		c.long = sinks + stands_;
-		c.axis = astray( g.spot.off, 0.22 * a.z, 2 * PI * b.x );
+		c.axis = astray( g.spot.off, 0.34 * a.z, 2 * PI * b.x );
 		c.at = g.spot.at - c.axis * sinks;
 		c.side = normalize( cross( cross( c.axis, astray( g.spot.along, 0.5 * b.y, 2 * PI * a.z ) ), c.axis ) );
 		c.glass = select( 0u, 1u, b.z < r.clear );
@@ -299,7 +330,7 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 		tip = 0.6 * stands_ / c.wide;
 		slants = mix( 0.2, 1.0, b.y );
 		takes *= 0.35;
-		if ( covered( f, g.spot, r.bare ) < 0.2 + 0.6 * b.y ) { c.long = 0; }
+		if ( min( covered( f, g.spot, r.bare ), thickAt( r, g.spot ) ) < 0.2 + 0.6 * b.y ) { c.long = 0; }
 
 	}
 	let since = now.x - g.begins;
@@ -314,6 +345,7 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 	if ( k < r.spires + r.druse ) { c.side = across; }
 	c.seed = g.who.x * 7 + g.who.y * 131 + g.who.z * 1021 + 1;
 	c.rime = r.rime;
+	c.deep = r.deep;
 	// it cracks, breaks off, falls, turns over as it does, and lies there for a moment
 	let gone = now.x - g.ends;
 	c.cracked = smoothstep( - 0.22, 0.0, gone );
@@ -333,8 +365,11 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 		let at = middle + fast * t - vec3f( 0, 0.5 * FALLS * t * t, 0 );
 		c.axis = turnedAbout( c.axis, turns, by );
 		c.side = normalize( turnedAbout( c.side, turns, by ) );
-		c.long *= shrinks;
-		c.wide *= shrinks;
+		// (a plate goes to pieces as it comes off)
+		let whole = shrinks * select( 1.0, mix( 1.0, 0.45, smoothstep( 0.0, 0.12, gone ) ), k >= r.spires + r.druse );
+		c.long *= whole;
+		c.wide *= whole;
+		c.deep = 0;
 		c.at = at - c.axis * ( 0.45 * c.long );
 
 	}
@@ -367,7 +402,7 @@ fn turnedAbout( v: vec3f, axis: vec3f, by: f32 ) -> vec3f { return v * cos( by )
 		let g = placed( r, f, k / BRANCHES, 4, e.seed );
 		let a = chances( vec3u( g.who.x, g.who.y + 9, e.seed ), 0 );
 		let b = chances( vec3u( k, g.who.y + 9, e.seed ), 1 );
-		if ( ! g.there || now.x > g.ends ) { return; }
+		if ( ! g.there || now.x > g.ends || freeAt( r, g.spot ) ) { return; }
 		// (it goes on over the bend of the shape: where it is a little farther on tells how that bends)
 		let turned = 1.1 * ( 2 * a.x - 1 );
 		let across = cross( g.spot.off, g.spot.along );

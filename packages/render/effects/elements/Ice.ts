@@ -52,6 +52,10 @@ export interface Rimed {
 	creeps: number;
 	/** how many grains of ice hang in the air round it */
 	dust: number;
+	/** how much more ice there seems to be under the crust, metres: the more, the bluer and the darker it is; on something that is to be seen through it, none */
+	deep: number;
+	/** where it is thickest, in the shape's own room, and how far round there: x, y, z and that, metres, eight at the most; below 0: there is none, nor any frost. Only frost lies elsewhere. Without: it is as thick all over */
+	thickest: readonly ( readonly [ x: number, y: number, z: number, far: number ] )[];
 	/** what part of the crystals is clear, how much frost settles on them, and what part of the shape stays bare: 0 to 1 each */
 	clear: number;
 	rime: number;
@@ -63,13 +67,13 @@ export interface Rimed {
 	stays: number;
 }
 
-export const ice = element<Rimed>( 'ice', { spires: 210, herd: 6, tall: 0.34, slim: 0.1, splays: 0.5, druse: 2700, short: 0.07, crust: 2600, plate: 0.06, thick: 0.014, frost: 2000, frond: 0.06, creeps: 0.25, dust: 200, clear: 0.7, rime: 0.4, bare: 0, leans: 0.35, grows: 0.5, stays: 0, lives: 0.6 } );
+export const ice = element<Rimed>( 'ice', { spires: 480, herd: 16, tall: 0.34, slim: 0.09, splays: 0.8, druse: 3600, short: 0.08, crust: 2000, plate: 0.06, thick: 0.014, frost: 2000, frond: 0.06, creeps: 0.25, dust: 200, deep: 0.12, thickest: [], clear: 0.75, rime: 0.4, bare: 0, leans: 0.35, grows: 0.5, stays: 0, lives: 0.6 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const iceOn: Fits<typeof ice> = {
-	ball: [ { what: { spires: 24, tall: 0.27, slim: 0.085, druse: 450, short: 0.055, crust: 420, plate: 0.055, thick: 0.01, frost: 900, frond: 0.04, dust: 80, leans: 0 } } ],
-	stream: [ { what: { stays: 2.2, spires: 420, tall: 0.42, druse: 3600, crust: 4200, plate: 0.08, leans: 1.5 } } ],
-	person: [ { what: { spires: 120, tall: 0.16, druse: 2700, short: 0.03, crust: 4200, plate: 0.04, thick: 0.006, frond: 0.05, bare: 0.45 } } ],
+	ball: [ { what: { spires: 128, tall: 0.27, druse: 2700, short: 0.07, crust: 200, plate: 0.05, thick: 0.008, frost: 700, frond: 0.035, dust: 80, leans: 0 } } ],
+	stream: [ { what: { stays: 2.2, spires: 1600, tall: 0.6, druse: 5400, short: 0.13, crust: 3000, plate: 0.08, leans: 1.1 } } ],
+	person: [ { what: { spires: 320, tall: 0.17, druse: 3600, short: 0.045, crust: 1600, plate: 0.05, thick: 0.006, frost: 5000, frond: 0.045, clear: 0.85, rime: 0.3, deep: 0.02, thickest: [ [ 0.08, 1.4, 0.17, 0.13 ], [ - 0.07, 1.4, - 0.15, 0.13 ], [ - 0.45, 1.38, - 0.02, 0.13 ], [ 0.06, 0.92, 0.21, 0.14 ], [ 0.1, 0.33, 0.07, 0.16 ], [ - 0.01, 0.33, - 0.14, 0.16 ], [ - 0.1, 1.6, 0.03, - 0.14 ] ] } } ],
 	ring: [ { what: { spires: 420, tall: 0.24, druse: 4500, short: 0.055, crust: 2600, leans: 0.8 } } ],
 	blade: [ { what: { spires: 210, tall: 0.16, slim: 0.08, druse: 2700, short: 0.03, crust: 1800, plate: 0.022, thick: 0.006, leans: 1.6, frond: 0.035 } } ],
 	wave: [ { what: { spires: 560, tall: 0.5, druse: 4500, short: 0.09, crust: 2600, plate: 0.06, grows: 0.25, creeps: 0.1 } } ],
@@ -81,7 +85,7 @@ export const iceOn: Fits<typeof ice> = {
 };
 
 /** The most crystals and energies at a time; the numbers of a crystal and of an energy; the corners of one (ice.wgsl); and the same of ferns (icefern.wgsl). */
-const MOST = 12288, ENERGIES = 16, CRYSTAL = 120, NUMBERS = 24, CORNERS = 54, FERNS = 6144, FERN = 12, FROND = 108, MOTES = 2048;
+const MOST = 12288, ENERGIES = 16, CRYSTAL = 124, NUMBERS = 60, CORNERS = 54, FERNS = 6144, FERN = 12, FROND = 108, MOTES = 2048;
 /** So many places on a shape tell how far all of it reaches. */
 const PLACES = 12;
 const GROWS = [ common, floor, shape, power, lumps, speck, crystal, fern, grown ], OVER = [ faces, shown, behind, seenpast, lumps, crystal, inner, overCode ];
@@ -126,12 +130,14 @@ export class Ice implements Drawer {
 		this.count = this.fronds = 0;
 		this.all.forEach( ( { form, one: { held: { what }, size, much } }, i ) => {
 
-			const { spires, herd, tall, slim, splays, druse, short, crust, plate, thick, clear, rime, bare, leans, grows, stays, frost, frond, creeps, dust } = what as typeof ice, own = Math.floor( frost * much * room ), hangs = Math.min( dust, MOTES - grains ), many = [ spires, druse, crust ].map( ( n ) => Math.floor( n * much * fits ) );
+			const { spires, herd, tall, slim, splays, druse, short, crust, plate, thick, clear, rime, bare, leans, grows, stays, frost, frond, creeps, dust, deep, thickest } = what as typeof ice, own = Math.floor( frost * much * room ), hangs = Math.min( dust, MOTES - grains ), many = [ spires, druse, crust ].map( ( n ) => Math.floor( n * much * fits ) );
 			whole.set( [ form, this.count, ...many, Math.max( Math.round( herd ), 1 ) ], i * NUMBERS );
 			numbers.set( [ tall * size, slim, short * size, plate * size, thick * size, clear, leans, splays, grows * Math.sqrt( size ), stays * Math.sqrt( size ), bare, rime ], i * NUMBERS + 6 );
 			whole.set( [ this.fronds, own ], i * NUMBERS + 18 );
 			numbers.set( [ frond * size, creeps ], i * NUMBERS + 20 );
 			whole.set( [ grains, hangs ], i * NUMBERS + 22 );
+			numbers[ i * NUMBERS + 24 ] = deep * size;
+			numbers.set( thickest.slice( 0, 8 ).flat(), i * NUMBERS + 28 );
 			this.fronds += own;
 			grains += hangs;
 			this.count += many.reduce( ( a, b ) => a + b, 0 );

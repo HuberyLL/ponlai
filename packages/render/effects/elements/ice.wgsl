@@ -10,6 +10,7 @@ struct Crystal {
 	clear: f32,       // how clear it is: 1 one looks through it, 0 it is white inside
 	seed: u32,
 	glass: u32,       // 1: drawn as something that is seen through, 0: among the scene's things
+	deep: f32,        // how much more ice there seems to be under its foot, metres
 	cracked: f32,     // how far it has cracked, 0 to 1: just before it breaks
 	rime: f32,        // how much frost has settled on it
 	corners: array<vec4f, 13>,      // six round its foot, six where its tip begins, and the tip

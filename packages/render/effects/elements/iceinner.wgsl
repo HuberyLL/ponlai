@@ -6,8 +6,8 @@
 /** How much slower light is in ice. */
 const SLOWS = 1.31;
 /** What a metre of it takes of red, green and blue. (Clear ice takes a hundredth of that: this is ice as deep as it looks.) */
-const TAKES = vec3f( 8.5, 2.4, 1.15 );
-const WHITE = vec3f( 0.92, 0.965, 1.0 );
+const TAKES = vec3f( 9.0, 2.0, 1.55 );
+const WHITE = vec3f( 0.95, 0.97, 0.98 );
 /** So many times it is thrown back at the most. */
 const THROWN = 4;
 
@@ -32,20 +32,38 @@ fn whiteAt( which: u32, q: vec3f, lot: vec3f ) -> f32 {
 	// (wisps that were drawn out as it grew: long ones, along it)
 	let wisps = lumpsAt( vec3f( q.xy * 11, q.z * 2.6 ) + lot );
 	let fine = lumpsAt( vec3f( q.xy * 31, q.z * 12 ) + lot.yzx );
-	let foot = 1 - smoothstep( 0.0, mix( 0.6, 0.28, clear ) * long, q.z );
+	// at its foot it is as white as it is thick there, and that thins out into wisps on the way up
+	let foot = 1 - smoothstep( 0.0, mix( 0.75, 0.42, clear ), q.z / long + 0.22 * wisps.y + 0.1 * fine.z );
 	let core = smoothstep( mix( - 0.1, 0.28, clear ), 0.6, wisps.x + 0.35 * fine.y );
-	return 34 * foot * foot * clamp( 0.6 + 0.8 * fine.x, 0, 1 ) * mix( 1.0, 0.6, clear ) + 60 * core * mix( 1.0, 0.12, clear );
+	return 1.3 / ice[ which ].wide * foot * foot * clamp( 0.7 + 0.8 * fine.x, 0.1, 1.2 ) + 60 * core * mix( 1.0, 0.1, clear );
 
 }
 
-/** One sheet that crosses it: a crack, or bubbles that were caught as it froze. `at`: where along it, `faces`: the way the sheet lies. What part of the light it turns back at a place. */
-fn cracksAt( q: vec3f, lot: vec3f ) -> f32 {
+/** A crack, or bubbles that were caught in one sheet as it froze: what part of the light it turns back at a place of its plane; `mid`: the middle of it, `wide`: how far it reaches. */
+fn cracksAt( q: vec3f, mid: vec3f, wide: f32, lot: vec3f ) -> f32 {
 
-	let a = lumpsAt( q * 7 + lot );
-	let b = lumpsAt( q * vec3f( 26, 26, 26 ) + lot.zxy );
-	// (it runs so far and ends in a ragged edge; ribs lie across it)
-	let runs = smoothstep( 0.02, 0.16, a.y + 0.3 * b.x );
-	return runs * ( 0.35 + 0.65 * smoothstep( - 0.1, 0.35, b.y + 0.5 * a.z ) );
+	let a = lumpsAt( q * 9 + lot );
+	let b = lumpsAt( q * vec3f( 34, 34, 34 ) + lot.zxy );
+	// (it runs so far and ends in a ragged edge; ribs lie across it, and its rim is whitest)
+	let runs = length( q - mid ) / wide + 0.55 * a.y + 0.2 * b.x;
+	return ( 1 - smoothstep( 0.92, 1.0, runs ) ) * mix( 0.45, 1.0, max( smoothstep( 0.7, 0.95, runs ), smoothstep( 0.0, 0.35, b.y + 0.5 * a.z ) ) );
+
+}
+
+/** Bubbles that rose one after another as it froze, drawn out along it: what part of the light the one turns back that lies on the way from `a` to `z`. */
+fn stringAt( a: vec3f, z: vec3f, wide: f32, long: f32, lot: vec3f ) -> f32 {
+
+	let line = ( lot.xy - 0.5 ) * wide;
+	let d = z - a;
+	let t = clamp( dot( line - a.xy, d.xy ) / max( dot( d.xy, d.xy ), 1e-9 ), 0, 1 );
+	let q = a + d * t;
+	let gap = mix( 0.16, 0.34, lot.z ) * wide;
+	let n = floor( q.z / gap );
+	let own = chances( vec3u( u32( i32( n ) + 999 ), u32( lot.z * 9999 ), 77 ), 0 );
+	if ( q.z < 0.15 * long || q.z > mix( 0.5, 0.85, lot.x ) * long || own.x < 0.25 ) { return 0; }
+	let round_ = gap * mix( 0.12, 0.42, own.y * own.y );
+	let off = length( vec3f( q.xy - line - ( own.yz - 0.5 ) * 0.12 * wide, ( q.z - ( n + 0.5 ) * gap ) * 0.55 ) ) / round_;
+	return ( 1 - smoothstep( 0.85, 1.0, off ) ) * mix( 0.25, 0.9, off * off );
 
 }
 
@@ -55,7 +73,7 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 	let lot = chances( seed, 0 );
 	let cracked = ice[ which ].cracked;
 	let long = ice[ which ].long;
-	let foot = ice[ which ].at;
+	let wide = ice[ which ].wide;
 	var out = Inner( vec3f( 0 ), vec3f( 1 ), p, d0, 0 );
 	var d = refract( d0, n, 1 / SLOWS );
 	for ( var b = 0; b < THROWN; b ++ ) {
@@ -91,23 +109,30 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 			let own = chances( seed, 3 + j );
 			let level = j == 3;                    // (the last is a sheet of bubbles, and lies across the whole)
 			let turned = 2 * PI * own.x;
-			let slant = select( mix( 0.2, 1.35, own.y ), 0.06, level );
+			let slant = select( mix( 0.5, 1.25, own.y ), 0.06, level );
 			let faces_ = vec3f( cos( turned ) * sin( slant ), sin( turned ) * sin( slant ), cos( slant ) );
-			let mid = vec3f( 0, 0, long * mix( 0.12, 0.8, own.z ) );
+			let mid = vec3f( ( own.xy - 0.5 ) * wide, long * mix( 0.12, 0.7, own.z ) );
 			let c = dot( z - a, faces_ );
 			let s = dot( mid - a, faces_ ) / select( c, 1e-6, abs( c ) < 1e-6 );
 			if ( s <= 0 || s >= 1 ) { continue; }
 			let q = mix( a, z, s );
-			var much = cracksAt( q, own * 3 );
+			var much = cracksAt( q, mid, wide * select( mix( 0.7, 1.7, own.y ), 1.2, level ), own * 3 );
 			// (a crack is a gap of air: the flatter one looks along it, the more it turns back)
 			let look = abs( c ) / max( length( z - a ), 1e-6 );
-			much *= select( mix( 0.05, 0.8, pow( 1 - look, 3 ) ), 0.16, level );
+			much *= select( mix( 0.16, 0.85, pow( 1 - look, 2 ) ), 0.3, level );
 			// (as it breaks, a crack runs through all of it)
 			if ( j == 0 ) { much = max( much, 0.85 * cracked ); }
 			out.milk += out.left * WHITE * much;
 			out.left *= 1 - much;
 
 		}
+		if ( b < 2 && wide > 0.006 ) { for ( var j = 0u; j < 2; j ++ ) {
+
+			let much = stringAt( a, z, wide, long, chances( seed, 11 + j ) );
+			out.milk += out.left * WHITE * much;
+			out.left *= 1 - much;
+
+		} }
 		out.at += d * far;
 		out.long += far;
 		let m = ice[ which ].faces[ last ].xyz;
@@ -119,6 +144,8 @@ fn inner( which: u32, p: vec3f, n: vec3f, d0: vec3f, turn: f32 ) -> Inner {
 			return out;
 
 		}
+		// (under its foot there is more ice)
+		if ( last == 12 ) { out.left *= exp( - TAKES * ice[ which ].deep ); }
 		if ( last == 12 || max( out.left.x, max( out.left.y, out.left.z ) ) < 0.02 ) { break; }
 		d = reflect( d, m );
 

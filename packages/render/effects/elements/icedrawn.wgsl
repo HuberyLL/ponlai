@@ -16,8 +16,8 @@ struct Corner { @builtin( position ) clip: vec4f, @location( 0 ) at: vec3f, @loc
 
 }
 
-/** How the skin of a crystal lies at a place on one of its faces: steps that it grew by, and edges that are not quite sharp. `worn`: how near an edge is, 0 to 1. */
-struct Skin { n: vec3f, worn: f32 }
+/** How the skin of a crystal lies at a place on one of its faces: steps that it grew by, and edges that are not quite sharp. `worn`: how near an edge is, 0 to 1; `turns`: how much of the turn from one face to the next a pixel holds there. */
+struct Skin { n: vec3f, worn: f32, turns: f32 }
 fn skinAt( which: u32, face: u32, p: vec3f, off: f32 ) -> Skin {
 
 	let own = ice[ which ].faces[ face ];
@@ -32,7 +32,9 @@ fn skinAt( which: u32, face: u32, p: vec3f, off: f32 ) -> Skin {
 
 		if ( k == face ) { continue; }
 		let f = ice[ which ].faces[ k ];
-		let near = 1 - smoothstep( 0.0, edge, ( f.w - dot( f.xyz, p ) ) / max( length( cross( f.xyz, own.xyz ) ), 0.05 ) );
+		// (faces that hardly differ have no edge between them)
+		let bends = length( cross( f.xyz, own.xyz ) );
+		let near = smoothstep( 0.2, 0.5, bends ) * ( 1 - smoothstep( 0.0, edge, ( f.w - dot( f.xyz, p ) ) / max( bends, 0.05 ) ) );
 		n += f.xyz * ( 0.8 * near );
 		worn = max( worn, near );
 
@@ -43,14 +45,14 @@ fn skinAt( which: u32, face: u32, p: vec3f, off: f32 ) -> Skin {
 	let step_ = pow( abs( fract( steps ) * 2 - 1 ), 8 ) * smoothstep( - 0.05, 0.3, lumps.y );
 	let fades = clamp( 1 - off * 260, 0, 1 );
 	n += ice[ which ].axis * ( 0.16 * step_ * fades * select( 0.35, 1.0, face < 6 ) );
-	n += ( lumpsAt( q * 17 + lot.yzx ).xyz ) * 0.035 + ( lot - 0.5 ) * 0.05;
-	return Skin( normalize( n ), worn );
+	n += lumpsAt( q * 17 + lot.yzx ).xyz * ( 0.035 * ( 1 - 0.8 * worn ) ) + ( lot - 0.5 ) * 0.05;
+	return Skin( normalize( n ), worn, worn * min( off / edge, 1 ) );
 
 }
 
 /** What one sees where light does not come through: more ice behind this, as deep as it goes. */
-const DEEP = vec3f( 0.05, 0.17, 0.235 );
-const SNOW = vec3f( 0.86, 0.9, 0.93 );
+const DEEP = vec3f( 0.05, 0.19, 0.22 );
+const SNOW = vec3f( 0.88, 0.91, 0.92 );
 /** Ice turns back about a quarter of what wax does of the light that falls straight on it (gloss.wgsl `STRAIGHT_ON`). */
 const SHINE = 0.27;
 
@@ -74,11 +76,11 @@ fn iced( i: Corner, past: vec3f ) -> Solid {
 	let rime = ice[ which ].rime * smoothstep( 0.35, 0.75, 0.55 * ( 1 - q.z / max( ice[ which ].long, 1e-3 ) ) + 0.22 * flat_.y + 0.3 * skin.worn + 0.55 * grain.x + 0.2 * grain.z ) * mix( 1.0, 0.45, clear );
 	// (an edge is a little rough: it sends light every way, and draws the crystal's outline)
 	let edged = 0.4 * skin.worn;
-	// (a face is as smooth as it grew: one flashes as a mirror does, another over a broad part of a turn)
-	let polished = mix( 0.06, 0.2, chances( vec3u( ice[ which ].seed, i.face, 23 ), 0 ).x );
+	// (an edge that is finer than a pixel turns its light over all of that: a line then, not a row of dots. A face is as smooth as it grew: one flashes as a mirror does, another over a broad part of a turn)
+	let polished = mix( 0.1, 0.24, chances( vec3u( ice[ which ].seed, i.face, 23 ), 0 ).x );
 	let colour = mix( mix( within_.milk + within_.left * past, SNOW, edged ), SNOW, rime );
 	let wide = clamp( u32( round( 4000 * ice[ which ].wide ) ), 1, 255 ) << 8;
-	return Solid( colour * 0.62, mix( mix( polished, 0.3, skin.worn ), 0.62, rime ), colour * 0.42, SHINE, n, flat_, LEAF | FIRM | wide, 1, vec3f( 0 ) );
+	return Solid( colour * 0.62, mix( mix( polished, mix( 0.16, 0.29, skin.turns ), skin.worn ), 0.62, rime ), colour * 0.42, SHINE, n, flat_, LEAF | FIRM | wide, 1, vec3f( 0 ) );
 
 }
 
