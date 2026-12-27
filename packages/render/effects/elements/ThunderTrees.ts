@@ -334,22 +334,26 @@ export type Frame = readonly { a: number; b: number; ribs: readonly number[] }[]
 const RIBS = 8, SHORTEST = 0.15;
 export function framed( cloud: Cloud ): Frame {
 
-	const { count, along, at } = cloud, even = () => 1, seen = new Uint8Array( count ), out: { a: number; b: number; ribs: number[] }[] = [];
+	const { count, along, at } = cloud, even = () => 1, seen = new Uint8Array( count ), out: { a: number; b: number; ribs: number[] }[] = [], middle = [ 0, 1, 2 ].map( ( k ) => { let sum = 0; for ( let n = 0; n < count; n ++ ) sum += at[ n * 3 + k ]; return sum / count; } ), off = ( n: number ) => Math.hypot( ...middle.map( ( m, k ) => at[ n * 3 + k ] - m ) );
 	for ( let n = 0; n < count; n ++ ) {
 
 		if ( seen[ n ] ) continue;
 		const all = easiest( cloud, [ n ], even );
 		all.long.forEach( ( far, m ) => { if ( far < Infinity ) seen[ m ] = 1; } );
 		if ( all.met < 0.04 * count ) continue;
-		const a = all.last, { last: b, by, long } = easiest( cloud, [ a ], even ), way = back( by, b );
+		const a = all.last, { last, by, long } = easiest( cloud, [ a ], even );
+		// (a great part among others belongs to them where it is nearest to them, as a wing does at its shoulder)
+		let b = last;
+		if ( all.met > 0.25 * count && all.met < 0.75 * count ) for ( let n = 0; n < count; n ++ ) if ( long[ n ] < Infinity && long[ n ] > 0.8 * long[ last ] && off( n ) < off( b ) ) b = n;
+		const way = back( by, b );
 		const goes = along ? way.slice( 1 ).reduce( ( sum, n, i ) => sum + [ 0, 1, 2 ].reduce( ( s, k ) => s + along[ n * 3 + k ] * ( at[ n * 3 + k ] - at[ way[ i ] * 3 + k ] ), 0 ), 0 ) : 1;
 		const told = there( cloud, a, b, even ), ribs: number[] = [];
 		while ( ribs.length < RIBS ) {
 
-			const off = easiest( cloud, told, even );
-			if ( off.long[ off.last ] < SHORTEST * long[ b ] ) break;
-			ribs.push( off.last );
-			told.push( ...back( off.by, off.last ) );
+			const over = easiest( cloud, told, even );
+			if ( over.long[ over.last ] < SHORTEST * long[ b ] ) break;
+			ribs.push( over.last );
+			told.push( ...back( over.by, over.last ) );
 
 		}
 		out.push( goes < 0 ? { a: b, b: a, ribs } : { a, b, ribs } );

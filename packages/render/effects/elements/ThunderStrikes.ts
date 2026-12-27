@@ -112,7 +112,7 @@ const BACK = 0.09;
 /** How long it feels its way, how long until a third is left of a stroke's flash, of what still flows after it and of its afterglow, and how long after that nothing is seen, seconds. */
 const FEELS = 0.05, FLASH = 0.016, FLOWS = 0.05, GLOWS = 0.09, OUT = 0.36;
 /** How long an arc that tells a shape keeps to one way, how often it is struck anew where the shape is by then, how long what runs along it takes, and how bright one along a rib is, over one along the whole. */
-const KEEPS = 0.55, ANEW = 0.05, RUNS = 0.16, RIB = 0.35;
+const KEEPS = 0.55, ANEW = 0.05, RUNS = 0.16, RIB = 0.24;
 /** What is fainter than this, over a trunk when it strikes, is not seen. */
 const SEEN = 0.0015;
 /** While one great arc is young no other strikes where it is: how long that is, seconds. */

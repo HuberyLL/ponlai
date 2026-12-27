@@ -76,9 +76,9 @@ export const thunderOn: Fits<typeof thunder> = {
 	// (one arc from hilt to point, as crooked as a discharge and yet straight; what makes it as broad as a blade are short arcs that dart out of that)
 	blade: [ { where: blade( 1.1, 0.03 ), what: { knots: 0.03, strays: 0.3, spine: 0.35, strikes: 0, leaps: 44, darts: 0.95, ferns: 2, brushes: 4, tall: 0.14, far: 0.6, kinks: 0.9 } } ],
 	// (arcs along its wings, its feathers, its body and its tail tell the bird, and all else is far less)
-	phoenix: [ { what: { spine: 0.35, ribs: 4, strikes: 0, leaps: 6, darts: 0.8, tall: 0.2, ferns: 4, brushes: 6 } }, { what: { spine: 0.35, ribs: 1, strikes: 0, leaps: 2, ferns: 4, brushes: 4 } }, { what: { spine: 0.3, ribs: 2, strikes: 0, leaps: 4, darts: 0.8, tall: 0.2, ferns: 3, brushes: 5 } } ],
+	phoenix: [ { what: { spine: 0.35, ribs: 4, strikes: 0, leaps: 6, darts: 0.8, tall: 0.2, ferns: 4, brushes: 6 } }, { what: { spine: 0.35, ribs: 1, strikes: 0, leaps: 6, darts: 0.4, tall: 0.15, far: 0.6, ferns: 4, brushes: 4 } }, { what: { spine: 0.3, ribs: 2, strikes: 0, leaps: 4, darts: 0.8, tall: 0.2, ferns: 3, brushes: 5 } } ],
 	// (a ring that runs out over the ground: its front is one arc, others leave it in high bows, and hairs creep behind)
-	wave: [ { where: going( ring( 0.3, 0.03 ), outward( 0.87 ) ), what: { spine: 0.6, strikes: 0, leaps: 24, ferns: 8, brushes: 6, far: 0.7, bows: 0.9, each: 0.5 } } ],
+	wave: [ { where: going( ring( 0.3, 0.03 ), outward( 0.87 ) ), what: { spine: 0.6, strikes: 0, leaps: 18, ferns: 12, brushes: 6, far: 0.7, bows: 0.65, each: 0.5 } } ],
 };
 
 /** The most blocks of stretches at a time, and energies; nine points to a stretch, eight pieces between them, and half as many of its coat; numbers to an energy; and the spots its light comes from. */
