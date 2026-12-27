@@ -30,15 +30,21 @@ fn spreadOf( pixel: vec2u, layer: u32, eye: Eye ) -> f32 {
 	let one = met[ 2 * k + layer ];
 	let n = facesAs( one.faces );
 	var turns = 0.0;
+	var asked = 0.0;
 	for ( var i = 0u; i < 4; i ++ ) {
 
 		let to = vec2i( pixel ) + select( vec2i( 0, 1 ), vec2i( 1, 0 ), i < 2 ) * select( - 1, 1, ( i & 1 ) == 0 );
 		if ( any( to < vec2i( 0 ) ) || any( to >= vec2i( size ) ) ) { continue; }
 		let other = met[ 2 * ( u32( to.y ) * size.x + u32( to.x ) ) + layer ];
-		let by = select( 0.8, distance( n, facesAs( other.faces ) ), other.in_ > 0 && abs( other.in_ - one.in_ ) < 0.05 );
-		turns += 0.25 * by * by;
+		if ( other.in_ <= 0 || abs( other.in_ - one.in_ ) > 0.05 ) { continue; }
+		let by = distance( n, facesAs( other.faces ) );
+		turns += by * by;
+		asked += 1;
 
 	}
-	return clamp( sqrt( 0.0004 + 0.2 * turns + 1.3 * WAVES * WAVES * unpack4x8unorm( one.skin ).w ), 0.017, 0.6 );
+	// (what fills a pixel or two shows all that is round it at once)
+	if ( asked < 1.5 ) { return 0.6; }
+	turns /= asked;
+	return clamp( sqrt( 0.0009 + 0.2 * turns + 1.3 * WAVES * WAVES * unpack4x8unorm( one.skin ).w ), 0.03, 0.6 );
 
 }

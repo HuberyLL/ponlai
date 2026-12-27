@@ -26,7 +26,7 @@ fn pictured( p: vec3f ) -> vec3f {
 	let b = knots[ first + 1 ];
 	let c = knots[ first + 2 ];
 	let wide = max( max( a.wide, b.wide ), c.wide );
-	if ( wide <= 1e-5 ) { return; }
+	if ( wide <= 1e-5 || ! told( a ) || ! told( b ) || ! told( c ) ) { return; }
 	let begins = 0.5 * ( a.at + b.at );
 	let ends = 0.5 * ( b.at + c.at );
 	let broad = max( max( a.broad, b.broad ), c.broad );

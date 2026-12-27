@@ -1,18 +1,18 @@
-// needs: common.wgsl, waterknots.wgsl, waterfield.wgsl, watermet.wgsl
+// needs: common.wgsl, waterknots.wgsl, waterfield.wgsl, watermet.wgsl, still.wgsl, faces.wgsl, shown.wgsl
 // Finds the water's skin along the ray of every pixel: where the ray goes in and where it comes out again, which way the skin faces at both, and
 // the same once more for what lies behind that. The skin is where the distance to it is nothing, and a ray may always go on by as much
 // as it is off (Hart, Sphere Tracing, 1996); each tile asks only the pieces that may be seen in it.
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<storage, read> knots: array<Knot>;
 @group( 0 ) @binding( 2 ) var<storage, read> heads: array<u32>;
-@group( 0 ) @binding( 3 ) var<storage, read> links: array<vec2u>;
-@group( 0 ) @binding( 4 ) var<storage, read_write> met: array<Met>;                   // two for each pixel
-@group( 0 ) @binding( 5 ) var scene: texture_depth_2d;
-@group( 0 ) @binding( 6 ) var<uniform> now: vec4f;                    // x: the second
+@group( 0 ) @binding( 10 ) var<storage, read> links: array<vec2u>;
+@group( 0 ) @binding( 11 ) var<storage, read_write> met: array<Met>;                   // two for each pixel
+@group( 0 ) @binding( 12 ) var scene: texture_depth_2d;
+@group( 0 ) @binding( 13 ) var<uniform> now: vec4f;                    // x: the second
 
 const TILE = 8u;
 /** The most pieces that one tile looks at: of more it takes the nearest. */
-const MOST = 96u;
+const MOST = 128u;
 
 var<workgroup> pieces: array<Piece, MOST>;
 var<workgroup> listed: array<u32, MOST>;
@@ -58,7 +58,7 @@ fn opened_( piece: u32 ) -> Piece {
 	let middle = 0.5 * ( begins + ends );
 	// (one that is thinner than a pixel is drawn as wide as one, and fainter)
 	let least = 0.55 * 2 * length( eye.up.xyz ) / eye.up.w * length( middle );
-	let shown = max( vec3f( 0.5 * ( a.wide + b.wide ), b.wide, 0.5 * ( b.wide + c.wide ) ), vec3f( select( 0.0, least, b.wide > 0 ) ) );
+	let shown = max( vec3f( 0.5 * ( a.wide + b.wide ), b.wide, 0.5 * ( b.wide + c.wide ) ), vec3f( select( 0.0, least, b.wide > 0 && b.rim < 1.5 ) ) );
 	let broad = max( max( a.broad, b.broad ), c.broad );
 	var out: Piece;
 	out.a = begins;
@@ -67,18 +67,17 @@ fn opened_( piece: u32 ) -> Piece {
 	out.wideA = shown.x;
 	out.wideB = shown.y;
 	out.wideC = shown.z;
-	out.acrossA = 0.5 * ( a.across + b.across );
-	out.acrossB = 0.5 * ( b.across + c.across );
+	out.acrossA = foldedAs( normalize( a.across + b.across + vec3f( 0, 1e-9, 0 ) ) );
+	out.acrossB = foldedAs( normalize( b.across + c.across + vec3f( 0, 1e-9, 0 ) ) );
 	out.broadA = 0.5 * ( a.broad + b.broad );
 	out.broadB = 0.5 * ( b.broad + c.broad );
 	out.middle = middle;
 	out.far = 0.5 * distance( begins, ends ) + 0.5 * distance( knot, middle ) + broad + max( max( shown.x, shown.y ), shown.z ) * ( 1.9 + 0.5 * JOINS );
 	out.beadsA = 0.5 * ( a.beads + b.beads );
 	out.beadsB = 0.5 * ( b.beads + c.beads );
-	out.partedA = 0.5 * ( a.parted + b.parted );
-	out.partedB = 0.5 * ( b.parted + c.parted );
+	out.parted = pack2x16unorm( 0.5 * vec2f( a.parted + b.parted, b.parted + c.parted ) );
 	out.long = distance( begins, ends ) + 0.3 * distance( knot, middle );
-	out.skin = pack4x8unorm( vec4f( b.froth, min( b.wide / max( shown.y, 1e-6 ), 1 ), b.airy, 0 ) );
+	out.skin = pack4x8unorm( vec4f( b.froth, min( b.wide / max( shown.y, 1e-6 ), 1 ), b.airy, 0.5 * b.rim ) );
 	out.strand = k.y;
 	out.onA = 0.5 * ( a.on + b.on );
 	out.onB = 0.5 * ( b.on + c.on );
@@ -86,7 +85,7 @@ fn opened_( piece: u32 ) -> Piece {
 
 }
 
-var<private> asked: vec3u;      // the pieces that this ray may meet, a bit each
+var<private> asked: vec4u;      // the pieces that this ray may meet, a bit each
 
 /** How far a place is from all of them. */
 fn off( p: vec3f ) -> Near {
@@ -94,7 +93,7 @@ fn off( p: vec3f ) -> Near {
 	var all = Near( 1e3, 0 );
 	var one = Near( 1e3, 0 );      // of the strand that is just being asked
 	var of_ = 0xffffffffu;
-	for ( var w = 0u; w < 3; w ++ ) {
+	for ( var w = 0u; w < 4; w ++ ) {
 
 		var bits = asked[ w ];
 		while ( bits != 0 ) {
@@ -120,40 +119,55 @@ fn off( p: vec3f ) -> Near {
 
 }
 
+/** Small waves are so much longer along a strand than across it: what flows is drawn out. */
+const LONGER = 0.15;
+
 /** Small waves on one piece: how they lean, by the slope of uneven lumps that are longer along it than across; they go with the water and slide over it. The finest are not seen from afar: what is lost of their steepness, squared, comes last. */
 fn wavesOn( q: ptr<workgroup, Piece>, p: vec3f, pixel: f32 ) -> vec4f {
 
 	let t = nearestOn( q, p );
 	let goes = normalize( ( *q ).b + 2 * t * ( *q ).c + vec3f( 0, 1e-9, 0 ) );
-	let turned = mix( ( *q ).acrossA, ( *q ).acrossB, t );
-	let across = normalize( turned - goes * dot( turned, goes ) + vec3f( 1e-9, 0, 0 ) );
+	let across = acrossAt( q, t, goes );
 	let third = cross( goes, across );
 	let off = p - ( *q ).a - ( ( *q ).c * t + ( *q ).b ) * t;
-	let at = vec3f( 0.3 * mix( ( *q ).onA, ( *q ).onB, t ), dot( off, across ), dot( off, third ) ) + vec3f( 0.05, 0.03, - 0.02 ) * now.x;
+	let at = vec3f( LONGER * mix( ( *q ).onA, ( *q ).onB, t ), dot( off, across ), dot( off, third ) ) + vec3f( 0.05, 0.03, - 0.02 ) * now.x;
 	var lean = vec3f( 0 );
 	var lost = 0.0;
-	var fine = 10.0;
+	var fine = 12.0;
 	var steep = 1.0;
 	for ( var o = 0u; o < 3; o ++ ) {
 
-		let seen = smoothstep( 2.0, 6.0, 1 / ( fine * pixel ) );
-		if ( seen > 0 ) { lean += ( seen * steep ) * steepAt( at * fine + 9.1 * f32( o ) + f32( ( *q ).strand ) ); }
+		let seen = smoothstep( 2.5, 7.0, 1 / ( fine * pixel ) );
+		if ( seen > 0 ) { lean += ( seen * steep ) * lumpsOf( at * fine + 9.1 * f32( o ) + f32( ( *q ).strand ) ).xyz; }
 		lost += ( 1 - seen * seen ) * steep * steep;
 		fine *= 2.7;
-		steep *= 0.6;
+		steep *= 0.5;
 
 	}
-	return vec4f( goes * ( 0.3 * lean.x ) + across * lean.y + third * lean.z, lost );
+	return vec4f( goes * ( LONGER * lean.x ) + across * lean.y + third * lean.z, lost );
 
 }
 
-/** What the skin is like at a place on it: how much of it is foam, how much of a pixel it fills, how much air is under it, and how uneven it is beyond what is seen; and how it leans with its waves: what all that is near has a part in. */
-struct Skin { like_: vec4f, lean: vec3f }
-fn skinOf( p: vec3f, pixel: f32 ) -> Skin {
+/** How much of a place on a piece is foam, of what part of it there is any: patches that are drawn out along it, with holes in them. */
+fn foamOn( q: ptr<workgroup, Piece>, p: vec3f, much: f32, pixel: f32 ) -> f32 {
 
-	var out = Skin( vec4f( 0 ), vec3f( 0 ) );
+	if ( much < 0.02 ) { return 0; }
+	let t = nearestOn( q, p );
+	let off = p - ( *q ).a - ( ( *q ).c * t + ( *q ).b ) * t;
+	let at = off + normalize( ( *q ).b + vec3f( 0, 1e-9, 0 ) ) * ( 0.35 * mix( ( *q ).onA, ( *q ).onB, t ) ) + f32( ( *q ).strand );
+	let holes = lumpsOf( at * 130 ).w * smoothstep( 1.0, 3.0, 1 / ( 130 * pixel ) );
+	let high = 0.5 + 0.5 * ( lumpsOf( at * 26 ).w + 0.5 * lumpsOf( at * 58 ).w ) - 0.45 * abs( holes );
+	return smoothstep( 0.9 - 0.75 * much, 1.1 - 0.75 * much, high );
+
+}
+
+/** What the skin is like at a place on it: how much of it is foam, how much of a pixel it fills, how much air is under it, and how uneven it is beyond what is seen; how it leans with its waves; and whether it is of something so small that a pixel holds all of it: what all that is near has a part in. `slant`: how the picture shortens it there. */
+struct Skin { like_: vec4f, lean: vec3f, tiny: f32 }
+fn skinOf( p: vec3f, pixel: f32, slant: f32 ) -> Skin {
+
+	var out = Skin( vec4f( 0 ), vec3f( 0 ), 0 );
 	var sum = 1e-9;
-	for ( var w = 0u; w < 3; w ++ ) {
+	for ( var w = 0u; w < 4; w ++ ) {
 
 		var bits = asked[ w ];
 		while ( bits != 0 ) {
@@ -164,20 +178,59 @@ fn skinOf( p: vec3f, pixel: f32 ) -> Skin {
 			let much = exp( - max( own.off, 0 ) / ( 0.15 * own.wide + 1e-4 ) );
 			if ( much < 0.03 ) { continue; }
 			// (small drops are drawn round by their skin)
-			let waves = wavesOn( &pieces[ i ], p, pixel ) * min( own.wide / 0.01, 1 );
-			out.like_ += much * vec4f( unpack4x8unorm( pieces[ i ].skin ).xyz, waves.w );
+			let waves = wavesOn( &pieces[ i ], p, pixel / slant ) * min( own.wide / 0.01, 1 );
+			let own_ = unpack4x8unorm( pieces[ i ].skin );
+			out.like_ += much * vec4f( foamOn( &pieces[ i ], p, own_.x, pixel ), own_.yz, waves.w );
 			out.lean += much * waves.xyz;
+			out.tiny += much * smoothstep( 1.5, 0.6, ( own.wide + pieces[ i ].broadA ) / pixel );
 			sum += much;
 
 		}
 
 	}
-	return Skin( out.like_ / sum, out.lean / sum );
+	return Skin( out.like_ / sum, out.lean / sum, out.tiny / sum );
 
 }
 
 /** A way out of the water as its waves turn it. */
 fn waved( n: vec3f, lean: vec3f ) -> vec3f { return normalize( n - WAVES * ( lean - n * dot( lean, n ) ) ); }
+
+/** Water that lies on what is there as a film: how thick it is at a place on that, which way its skin faces, and how uneven it is beyond what is seen. */
+struct Film { thick: f32, faces: vec3f, lost: f32 }
+fn filmAt( n: u32, p: vec3f, faces: vec3f, pixel: f32 ) -> Film {
+
+	/** the most there is of it, metres */
+	const MOST_ = 0.005;
+	var thick = 0.0;
+	var steep = vec3f( 0 );
+	var lean = vec3f( 0 );
+	var lost = 0.0;
+	for ( var i = 0u; i < n; i ++ ) {
+
+		if ( rimOf( pieces[ i ].skin ) < 1.5 ) { continue; }
+		let m = p - pieces[ i ].middle;
+		if ( dot( m, m ) > pieces[ i ].far * pieces[ i ].far ) { continue; }
+		let t = nearestOn( &pieces[ i ], p );
+		let off = m + pieces[ i ].middle - pieces[ i ].a - ( pieces[ i ].c * t + pieces[ i ].b ) * t;
+		let wide = max( mix( pieces[ i ].broadA, pieces[ i ].broadB, t ), 1e-4 );
+		let k = dot( off, off ) / ( wide * wide );
+		if ( k >= 1 ) { continue; }
+		// (two pieces of one strand share its middle: neither ends where the other begins)
+		let own = mix( pieces[ i ].wideA, pieces[ i ].wideC, t ) * ( 1 - k );
+		let waves = wavesOn( &pieces[ i ], p, pixel );
+		thick += own * ( 1 - k );
+		steep -= off * ( 4 * own / ( wide * wide ) );
+		lean += waves.xyz * own;
+		lost += waves.w * own;
+
+	}
+	// (much of it is even in the end)
+	let left = exp( - thick / MOST_ );
+	let sum = max( thick, 1e-6 );
+	let all = steep * left + lean * ( WAVES * min( sum / 0.002, 1 ) / sum );
+	return Film( MOST_ * ( 1 - left ), normalize( faces - ( all - faces * dot( all, faces ) ) ), lost / sum );
+
+}
 
 /** The way out of the water at a place on its skin: from four places round it. */
 fn outward( p: vec3f, e: f32 ) -> vec3f {
@@ -215,8 +268,11 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 	let pixel = 2 * length( eye.up.xyz ) / eye.up.w;
 	var from_ = 1e6;
 	var to = 0.0;
-	asked = vec3u( 0 );
+	asked = vec4u( 0 );
+	var films = false;
 	for ( var i = 0u; i < n; i ++ ) {
+
+		if ( rimOf( pieces[ i ].skin ) > 1.5 ) { films = true; continue; }
 
 		let m = pieces[ i ].middle;
 		let far = pieces[ i ].far;
@@ -235,8 +291,9 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 
 	}
 	to = min( to, behind );
+	var layer = 0u;
 	var t = max( from_, 0.05 );
-	for ( var layer = 0u; layer < 2; layer ++ ) {
+	for ( ; layer < 2; layer ++ ) {
 
 		var found = false;
 		for ( var i = 0; i < 40 && t < to; i ++ ) {
@@ -246,11 +303,15 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 			t += max( o, 0.25 * pixel * t );
 
 		}
-		if ( ! found ) { return; }
+		if ( ! found ) { break; }
 		t = max( t + off( d * t ).off, 0.05 );
 		let e = clamp( 0.35 * pixel * t, 1.5e-4, 2e-3 );
-		let skin = skinOf( d * t, pixel * t );
-		var one = Met( t, 0, foldedAs( waved( outward( d * t, e ), skin.lean ) ), 0, pack4x8unorm( vec4f( skin.like_.xyz, 0.4 * skin.like_.w ) ) );
+		// (a wave that is seen at a slant is so much shorter in the picture)
+		let faces = outward( d * t, e );
+		let skin = skinOf( d * t, pixel * t, clamp( - dot( faces, d ), 0.15, 1 ) );
+		// (what is no larger than a pixel sends to it what comes from everywhere round it, and no glint fills that: it is as air is, and faces the eye)
+		let whole = mix( waved( faces, skin.lean ), - d, 0.95 * skin.tiny );
+		var one = Met( t, 0, foldedAs( normalize( whole ) ), 0, pack4x8unorm( vec4f( skin.like_.xy, max( skin.like_.z, 0.35 * skin.tiny ), 0.4 * skin.like_.w ) ) );
 		t += max( 2 * e, 0.3 * pixel * t );
 		for ( var i = 0; i < 32 && t < to; i ++ ) {
 
@@ -261,9 +322,18 @@ fn outward( p: vec3f, e: f32 ) -> vec3f {
 		}
 		// (water that lies on something comes out nowhere: `back` is nothing then)
 		one.out_ = min( t, to );
-		if ( t < to || to < behind ) { one.back = foldedAs( waved( outward( d * t, e ), skinOf( d * t, pixel * t ).lean ) ); } else { one.back = LIES; }
+		if ( t < to || to < behind ) { one.back = foldedAs( normalize( mix( waved( outward( d * t, e ), skinOf( d * t, pixel * t, 1 ).lean ), d, 0.95 * skin.tiny ) ) ); } else { one.back = LIES; }
 		met[ k + layer ] = one;
 		t += max( 4 * e, pixel * t );
+
+	}
+	// what lies on the thing that is seen there, behind all that is before it
+	if ( films && layer < 2 && behind < 500 ) {
+
+		let faces = shownAt( id.xy ).normal;
+		let slant = clamp( - dot( faces, d ), 0.15, 1 );
+		let film = filmAt( n, d * behind, faces, pixel * behind / slant );
+		if ( film.thick > 2e-4 ) { met[ k + layer ] = Met( behind - film.thick / slant, behind, foldedAs( film.faces ), LIES, pack4x8unorm( vec4f( 0, smoothstep( 2e-4, 1.2e-3, film.thick ), 0, 0.4 * film.lost ) ) ); }
 
 	}
 

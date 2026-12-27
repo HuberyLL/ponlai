@@ -5,13 +5,24 @@ struct Piece {
 	a: vec3f, wideA: f32,         // the curve, a + b t + c t t from its beginning to its end, and how thick and how broad it is on the way
 	b: vec3f, wideB: f32,
 	c: vec3f, wideC: f32,
-	acrossA: vec3f, broadA: f32,
-	acrossB: vec3f, broadB: f32,
 	middle: vec3f, far: f32,      // a ball that holds all of it, with what it may run together with
-	beadsA: f32, beadsB: f32, partedA: f32, partedB: f32,
-	long: f32, skin: u32, strand: u32,
-	onA: f32, onB: f32,      // how long it is; how much of its skin is foam, how much of a pixel it fills, how much air is in it; which strand it is of; and how far along that it is, as the water counts
+	broadA: f32, broadB: f32, beadsA: f32, beadsB: f32,
+	onA: f32, onB: f32,           // how far along it is, as the water counts
+	long: f32, parted: u32,       // how long it is; how far it has parted at both ends
+	acrossA: u32, acrossB: u32,   // the way in which it lies flat at both (`foldedAs`)
+	skin: u32, strand: u32,       // how much of its skin is foam, how much of a pixel it fills, how much air is in it, and what it is where it is flat (`rimOf`); which strand it is of
 }
+/** What a piece is where it is flat, as the last byte of `skin` has it (waterknots.wgsl `rim`), over what 2 would be. */
+fn rimOf( skin: u32 ) -> f32 { return 2 * unpack4x8unorm( skin ).w; }
+
+/** The way in which a piece lies flat, so far along it, square to the way it goes there. */
+fn acrossAt( q: ptr<workgroup, Piece>, t: f32, goes: vec3f ) -> vec3f {
+
+	let turned = mix( facesAs( ( *q ).acrossA ), facesAs( ( *q ).acrossB ), t );
+	return normalize( turned - goes * dot( turned, goes ) + vec3f( 1e-9, 0, 0 ) );
+
+}
+
 /** How far off the skin is, and how thick the water is there. */
 struct Near { off: f32, wide: f32 }
 
@@ -56,15 +67,18 @@ fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
 	let wide = max( mix( ( *q ).wideA, ( *q ).wideC, t ) + 2 * t * ( 1 - t ) * ( ( *q ).wideB - 0.5 * ( ( *q ).wideA + ( *q ).wideC ) ), 0 );
 	let broad = mix( ( *q ).broadA, ( *q ).broadB, t );
 	let z = dot( off, goes );
-	let parted = mix( ( *q ).partedA, ( *q ).partedB, t );
+	let ends = unpack2x16unorm( ( *q ).parted );
+	let parted = mix( ends.x, ends.y, t );
 	if ( parted > 0 ) {
 
 		// beads on a thread that thins out between them until there is none
 		let bead = mix( ( *q ).beadsA, ( *q ).beadsB, t );
 		let apart = ( *q ).long / max( ( *q ).beadsB - ( *q ).beadsA, 1e-4 );
-		let along = ( bead - round( bead ) ) * apart + z;
+		// (no two of them are alike)
+		let lot = fract( ( round( bead ) + 7.3 * f32( ( *q ).strand ) ) * 0.618034 );
+		let along = ( bead - round( bead ) + 0.3 * ( lot - 0.5 ) * parted ) * apart + z;
 		let round_ = length( off - goes * z );
-		let ball = wide * mix( 1.0, 1.85, parted );
+		let ball = wide * mix( 1.0, 1.2 + 1.0 * fract( 7.7 * lot ), parted );
 		let longer = mix( 0.6 * apart, ball, smoothstep( 0.0, 0.8, parted ) );
 		let shrunk = vec2f( round_, along * ball / longer );
 		let drop = Near( ( length( shrunk ) - ball ) * mix( 0.7, 1.0, parted ), ball );
@@ -73,16 +87,17 @@ fn offPiece( q: ptr<workgroup, Piece>, p: vec3f ) -> Near {
 
 	}
 	// a rope is not round but rounded: two ribs run along it, and three, and turn as it does. The farther it goes to its sides, the thinner
-	// it is between them: a veil with a rim round it, never quite flat
-	let turned = mix( ( *q ).acrossA, ( *q ).acrossB, t );
-	let across = normalize( turned - goes * dot( turned, goes ) + vec3f( 1e-9, 0, 0 ) );
+	// it is between them: a veil with a rim round it, never quite flat; or it is domed and lies on something
+	let across = acrossAt( q, t, goes );
 	let x = dot( off, across );
 	let y = dot( off, cross( goes, across ) );
 	let flat_ = smoothstep( 0.2, 2.5, broad / max( wide, 1e-6 ) );
 	let r = max( length( vec2f( x, y ) ), 1e-6 );
 	let ribs = ( 0.13 * ( x * x - y * y ) / ( r * r ) + 0.09 * x * ( x * x - 3 * y * y ) / ( r * r * r ) ) * ( 1 - flat_ );
-	let bent = 0.3 * flat_ * ( x * x / max( broad, 1e-5 ) - 0.33 * broad );
-	let thick = wide * ( 1 + ribs ) * mix( 1, 0.22, flat_ * smoothstep( 1.0, 0.5, abs( x ) / max( broad, 1e-5 ) ) );
+	let rim = min( rimOf( ( *q ).skin ), 1 );
+	let bent = 0.3 * flat_ * rim * ( x * x / max( broad, 1e-5 ) - 0.33 * broad );
+	let k = min( abs( x ) / max( broad, 1e-5 ), 1 );
+	let thick = wide * ( 1 + ribs ) * ( 1 - flat_ * mix( 0.9 * k * k, 0.78 * smoothstep( 1.0, 0.5, k ), rim ) );
 	return Near( ( length( vec3f( max( abs( x ) - broad, 0 ), y - bent, z ) ) - thick ) * 0.86, thick );
 
 }

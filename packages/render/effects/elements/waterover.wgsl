@@ -1,17 +1,18 @@
 // needs: what Light.ts `looking` has, behind.wgsl, seenpast.wgsl, watermet.wgsl
-// Water over the frame: what is seen through it, bent as it goes in and again as it comes out, a little of its red lost on the way; what its
-// skin mirrors (Layer.ts `lit`, for the first of the two; the one behind it finds that here, coarsely); the sun or the moon where they are seen through it; and what
-// the air in it scatters.
+// Water over the frame: what is seen through it, bent as it goes in and again as it comes out, a little of its red lost on
+// the way; what its skin mirrors, which near its edge is what stands right behind it; the sun or the moon in it, both
+// mirrored and seen through it; and what the air in it and the foam on it scatter, and a little light of its own if it has any.
 @group( 0 ) @binding( 0 ) var<uniform> eye: Eye;
 @group( 0 ) @binding( 1 ) var<storage, read> met: array<Met>;
 @group( 0 ) @binding( 2 ) var scene: texture_depth_2d;
-@group( 0 ) @binding( 7 ) var<storage, read> lit: array<vec4f>;
 @group( 0 ) @binding( 8 ) var<storage, read_write> frame: array<vec4f>;
-@group( 0 ) @binding( 9 ) var<uniform> tint: vec4f;                    // what a metre of it takes of the light; w: any number, another for each frame
+@group( 0 ) @binding( 9 ) var<uniform> tint: array<vec4f, 2>;          // what a metre of it takes of the light; w: any number, another for each frame; and the light that it gives where it is thick
 // LAYER: 0: the first water that a ray meets, 1: what lies behind that
 
 /** How much slower light is in water. */
 const SLOWS = 1.333;
+/** What lies under water is darker, for some of the light that it turns back never leaves the water (Lekner and Dorf, Why Some Things Are Darker When Wet, 1988). */
+const WETS = 0.72;
 
 fn pixelOf( p: vec3f ) -> vec2i { return vec2i( spotIn( eye, p ) * vec2f( eye.right.w, eye.up.w ) ); }
 
@@ -30,56 +31,68 @@ fn pixelOf( p: vec3f ) -> vec2i { return vec2i( spotIn( eye, p ) * vec2f( eye.ri
 	var n = facesAs( m.faces );
 	n = normalize( n - d * max( dot( n, d ) + 0.02, 0 ) );
 	let spread = spreadOf( id.xy, LAYER, eye );
+	let lies = m.back == LIES;
+	let veil = veilBefore( eye, id.xy, m.in_ );
+	let near = p + n * 0.02;
+	let falls = beamOn( near, u32( tint[ 0 ].w ) );
+	let past = max( behind - m.in_, 0.05 );
 
 	// in: bent at the skin, and on to the far side, whose skin is known where this ray's own pixel sees it (Wyman, An Approximate Image-Space Approach for Interactive Refraction, 2005)
 	let deep = max( m.out_ - m.in_, 1e-4 );
 	let inside = refract( d, n, 1 / SLOWS );
 	let q = p + inside * deep;
-	let at = pixelOf( q );
-	var far = facesAs( m.back );
-	if ( all( at >= vec2i( 0 ) ) && all( at < vec2i( size ) ) ) {
+	let shine = glossOf( n, - d, sqrt( spread ), 0.3 );
+	var goes = inside;
+	var left = 1.0;
+	if ( lies ) { left = WETS; } else {
 
-		let other = met[ 2 * ( u32( at.y ) * size.x + u32( at.x ) ) + LAYER ];
-		if ( other.out_ > 0 && abs( other.out_ - distance( q, eye.at.xyz ) ) < 0.6 * deep + 0.02 ) { far = facesAs( other.back ); }
+		let at = pixelOf( q );
+		var far = facesAs( m.back );
+		if ( all( at >= vec2i( 0 ) ) && all( at < vec2i( size ) ) ) {
+
+			let other = met[ 2 * ( u32( at.y ) * size.x + u32( at.x ) ) + LAYER ];
+			if ( other.in_ > 0 && other.back != LIES && abs( other.out_ - distance( q, eye.at.xyz ) ) < 0.6 * deep + 0.02 ) { far = facesAs( other.back ); }
+
+		}
+		far = normalize( far - inside * min( dot( far, inside ) - 0.02, 0 ) );
+		goes = refract( inside, - far, SLOWS );
+		// (where it meets the far side too flat, all of it is turned back in, and leaves somewhere else)
+		if ( dot( goes, goes ) < 0.5 ) { goes = reflect( inside, far ); left = 0.92; } else { left = 1 - mirrors( SLOWS, max( dot( goes, far ), 0.02 ) ); }
 
 	}
-	far = normalize( far - inside * min( dot( far, inside ) - 0.02, 0 ) );
-	var goes = refract( inside, - far, SLOWS );
-	var left = 1.0;
-	let lies = m.back == LIES;
-	// (where it meets the far side too flat, all of it is turned back in, and leaves somewhere else)
-	if ( lies ) { goes = inside; } else if ( dot( goes, goes ) < 0.5 ) { goes = reflect( inside, far ); left = 0.92; } else { left = 1 - mirrors( SLOWS, max( dot( goes, far ), 0.02 ) ); }
-	let shine = glossOf( n, - d, 0.04, 0.3 );
-	let through = left * ( 1 - shine.taken ) * exp( - tint.rgb * deep );
-	let blur = clamp( 0.8 * spread, 0.01, 0.4 );
-	var light = seenPast( eye, q, goes, select( max( behind - m.in_, 0.05 ), 0.004, lies ), blur ) * through;
+	let through = left * ( 1 - shine.taken ) * exp( - tint[ 0 ].rgb * deep );
+	let blur = clamp( 0.5 * spread, 0.01, 0.3 );
+	var light = seenPast( eye, q, goes, select( past, 0.004, lies ), blur ) * through;
 
 	// the sun or the moon, seen through it as through a lens: where it throws them toward the eye
-	let sharp = max( blur, 0.04 );
+	let sharp = max( blur, 0.05 );
 	let off = distance( goes, mist.toward );
 	let glow = exp( - off * off / ( sharp * sharp ) ) / ( PI * sharp * sharp );
-	let veil = veilBefore( eye, id.xy, m.in_ );
-	let near = p + n * 0.02;
-	if ( glow > 1e-3 && ! lies ) { light += beamOn( near, u32( tint.w ) ) * through * ( min( glow, 30 ) * veil.left ); }
+	if ( glow > 1e-3 && ! lies ) { light += falls * through * ( min( glow, 10 ) * veil.left ); }
 
 	// the air in it
 	let airy = 1 - exp( - 60 * skin.z * deep );
 	if ( airy > 0.004 ) {
 
 		let ahead = dot( d, mist.toward );
-		let falls = fallsOn( near, n ) * 0.7 + fallsOn( near, - n ) * 0.3 + beamOn( near, u32( tint.w ) ) * ( 0.25 + 0.6 * pow( max( 0.5 + 0.5 * ahead, 0 ), 6 ) );
-		light = mix( light, ( falls * vec3f( 0.8, 0.95, 1 ) * veil.left + veil.light ) * ( 1 - shine.taken ), airy );
+		let about = fallsOn( near, n ) * 0.6 + fallsOn( near, - n ) * 0.4 + falls * ( 0.3 + 0.7 * pow( max( 0.5 + 0.5 * ahead, 0 ), 6 ) );
+		light = mix( light, ( about * veil.left + veil.light ) * ( 1 - shine.taken ), airy );
 
 	}
-	light *= 1 - skin.x;
-	if ( LAYER == 0 ) { light += lit[ k ].rgb; } else {
 
-		let up = reflect( d, n );
-		light += ( glimpse( p, up, max( spread, 0.05 ) ) * shine.taken + beamOn( near, u32( tint.w ) ) * glossToward( shine, mist.toward, spread ) ) * veil.left;
-		light += skin.x * 0.85 * veil.left * ( fallsOn( near, n ) + beamOn( near, u32( tint.w ) ) * max( dot( n, mist.toward ), 0.15 ) );
+	// what shines in it, more where there is air to be lit by it
+	light += tint[ 1 ].rgb * ( ( 0.4 * ( 1 - exp( - 14 * deep ) ) + airy ) * ( 1 - shine.taken ) * veil.left );
 
-	}
-	light += veil.light * ( shine.taken + ( 1 - shine.taken ) * skin.x );
+	// what it mirrors: near its edge what is right behind it, which the picture shows; else what is round about
+	let up = reflect( d, n );
+	let onward = smoothstep( 0.5, 0.85, dot( up, d ) );
+	var mirrored_ = vec3f( 0 );
+	if ( onward > 0 ) { mirrored_ += onward * seenPast( eye, p, up, past, blur ); }
+	if ( onward < 1 ) { mirrored_ += ( 1 - onward ) * ( glimpse( p, up, max( spread, 0.05 ) ) * veil.left + veil.light ); }
+	light += mirrored_ * shine.taken + falls * ( min( glossToward( shine, mist.toward, spread ), 4 ) * veil.left );
+
+	// foam
+	if ( skin.x > 0 ) { light = mix( light, ( fallsOn( near, n ) + falls * max( dot( n, mist.toward ), 0.2 ) ) * ( 0.85 * veil.left ) + veil.light, skin.x ); }
 	frame[ k ] = vec4f( mix( frame[ k ].rgb, light, skin.y ), frame[ k ].a );
 
 }

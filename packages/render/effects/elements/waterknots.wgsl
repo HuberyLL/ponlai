@@ -10,8 +10,8 @@ struct Knot {
 	parted: f32,      // how far it has parted into them: 0 not at all, 1 altogether
 	froth: f32,       // how much of its skin is foam
 	airy: f32,        // how much air is in it, as fine bubbles
-	goes: vec3f,      // how it moves, metres a second
 	on: f32,          // how far along it this is, metres, as the water itself counts, which moves
+	rim: f32,         // where it is flat: 1: thin between two rims, as a veil in the air is, 0: domed; 2: it is no body but a film on what is there, `wide` thick in its middle and gone `broad` off that
 }
 /** Knots to a strand and to a drop. The curve goes smoothly past them, from the middle between two to the next middle (a quadratic spline). */
 const KNOTS = 24u;
@@ -27,6 +27,9 @@ fn knotOf( piece: u32 ) -> vec2u {
 	return vec2u( STRANDS * KNOTS + ( piece - all ) * 3, STRANDS + piece - all );
 
 }
+
+/** Whether there is a knot at all: a strand may have fewer than it has room for. */
+fn told( k: Knot ) -> bool { return dot( k.across, k.across ) > 0; }
 
 /** Water that meets water runs together over this much of how thick the thinner of the two is. */
 const JOINS = 1.1;
