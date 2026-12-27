@@ -8,8 +8,8 @@
 // person's left, y up from the ground, z ahead of the face.
 
 export type Triple = [ number, number, number ];
-type Kinds = { uint8: Uint8Array; int8: Int8Array; uint16: Uint16Array; int16: Int16Array; uint32: Uint32Array; float32: Float32Array };
-type Kind = keyof Kinds;
+export type Kinds = { uint8: Uint8Array; int8: Int8Array; uint16: Uint16Array; int16: Int16Array; uint32: Uint32Array; float32: Float32Array };
+export type Kind = keyof Kinds;
 /** `lies`: an array lies row by row, or, where that packs better, as planes (the first number of every
  * row, then the second of every row …), or as planes of steps, each number from the one before it. */
 interface Entry { type: Kind; at: number; shape: number[]; lies?: 'planes' | 'steps' }
@@ -168,7 +168,8 @@ export interface PersonNumbers {
 }
 
 export type SharedFile = PeopleFile<SharedNumbers>;
-export type PersonFile = PeopleFile<PersonNumbers>;
+/** One person: a file, or one that is being made to a player's choices (Shaping.ts). */
+export type PersonFile = Pick<PeopleFile<PersonNumbers>, 'numbers' | 'has' | 'shape' | 'array'>;
 
 /** A normal from the two numbers a file holds of it: the sphere laid out on a square (Cigolle et al. 2014,
  * "A Survey of Efficient Representations for Independent Unit Vectors", its octahedron). */
@@ -183,8 +184,9 @@ export function unfold( u: number, v: number ): Triple {
 /** The strands' points, eight to a piece: x, y and z in the hair's box and how far followers stray from
  * there, 16 bits each. In the file a piece is where it begins from the end of the one before, its first
  * step, and by how little each next step differs from the last: bytes, which pack to a third. */
-export function strandPoints( person: PersonFile ): Uint16Array {
+export function strandPoints( person: Pick<PersonFile, 'has' | 'array'> & { numbers: { hair: Pick<PersonNumbers[ 'hair' ], 'pieces' | 'bend'> } } ): Uint16Array {
 
+	if ( person.has( 'strand' ) ) return person.array( 'strand', 'uint16' );
 	const { pieces, bend } = person.numbers.hair, begins = person.array( 'begins', 'int16' ), first = person.array( 'first', 'int16' );
 	const bends = person.array( 'bends', 'int8' ), strays = person.array( 'strays', 'uint8' ), out = new Uint16Array( pieces * 32 );
 	for ( let k = 0; k < strays.length; k ++ ) out[ k * 4 + 3 ] = strays[ k ] * 257;

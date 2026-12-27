@@ -5,3 +5,5 @@
 // render/index.ts.
 export { hash3i, mulberry32, noise3, smoothstep } from './util/noise.ts';
 export { runSteps } from './util/RunSteps.ts';
+export { greyAt } from './people/Shaping.ts';
+export type { Fold, Look as PersonLook, Palette as PersonPalette, Part, Sex as PersonSex } from './people/Shaping.ts';

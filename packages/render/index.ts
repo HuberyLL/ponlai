@@ -20,6 +20,7 @@ export { SurfaceLightingModel } from './lighting/SurfaceLighting.ts';
 export { meterKey, writeMeter } from './lighting/MeterLight.ts';
 export { MovingShadows } from './lighting/MovingShadows.ts';
 export { UnderwaterLightingModel, underwaterLight } from './lighting/Underwater.ts';
+export { PersonMaker } from './people/Maker.ts';
 export { People, readPerson, readShared } from './people/People.ts';
 export type { PersonFile, SharedFile } from './people/PeopleFile.ts';
 export { TEMPORAL } from './post/Antialiasing.ts';

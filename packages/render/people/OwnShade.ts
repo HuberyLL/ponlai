@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, abs, asin, atan, bool, clamp, dot, exp, float, fract, max, mat3, min, modelWorldMatrix, normalize, select, smoothstep, step, texture3D, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { liftKeyWorld } from '../lighting/KeyLift.ts';
 import { shared } from '../shared.ts';
-import type { PersonFile } from './PeopleFile.ts';
+import type { PersonFile, Triple } from './PeopleFile.ts';
 import type { PersonUniforms } from './PeopleMaterial.ts';
 
 // What of the key light reaches a point past its own body and through its hair.
@@ -87,48 +87,65 @@ export class HairClouds {
 	readonly around: THREE.Data3DTexture;
 	readonly slots: HairCloud[];
 
-	constructor( people: PersonFile[] ) {
+	/** `room`: the cells the largest cloud has that one of them may be given later (`set`). */
+	constructor( people: PersonFile[], room: Triple = [ 0, 0, 0 ] ) {
 
 		// side by side along x, each with an empty cell round it
-		const shapes = people.map( ( p ) => p.numbers.hair.cells ), width = shapes.reduce( ( w, s ) => w + s[ 0 ] + 1, 0 );
+		const shapes = people.map( ( p ) => p.numbers.hair.cells.map( ( c, k ) => Math.max( c, room[ k ] ) ) ), width = shapes.reduce( ( w, s ) => w + s[ 0 ] + 1, 0 );
 		const height = Math.max( ...shapes.map( ( s ) => s[ 1 ] ) ), depth = Math.max( ...shapes.map( ( s ) => s[ 2 ] ) );
-		const volume = ( name: 'cloud' | 'around', channels: number ): THREE.Data3DTexture => {
+		const volume = ( name: string, channels: number ): THREE.Data3DTexture => {
 
-			const data = new Uint8Array( width * height * depth * channels );
-			let x0 = 0;
-			people.forEach( ( p, i ) => {
-
-				const own = p.array( name, 'uint8' ), [ w, h, d ] = shapes[ i ];
-				// (the file's cells run along the breadth first, then the height, then the depth)
-				for ( let z = 0; z < d; z ++ ) for ( let y = 0; y < h; y ++ ) {
-
-					const from = ( z * h + y ) * w * channels;
-					data.set( own.subarray( from, from + w * channels ), ( ( z * height + y ) * width + x0 ) * channels );
-
-				}
-				x0 += w + 1;
-
-			} );
-			const t = new THREE.Data3DTexture( data, width, height, depth );
+			const t = new THREE.Data3DTexture( new Uint8Array( width * height * depth * channels ), width, height, depth );
 			t.format = channels === 2 ? THREE.RGFormat : THREE.RGBAFormat;
 			t.minFilter = t.magFilter = THREE.LinearFilter;
 			t.unpackAlignment = 1;
 			t.name = `the hair as clouds: ${ name }`;
-			t.needsUpdate = true;
 			return t;
 
 		};
 		this.texture = volume( 'cloud', 2 );
 		this.around = volume( 'around', 4 );
 		let x0 = 0;
-		this.slots = people.map( ( p, i ) => {
+		this.slots = shapes.map( ( [ w ] ) => {
 
-			const [ w, h, d ] = shapes[ i ], { hair } = p.numbers;
-			const slot = { lo: new THREE.Vector3( ...hair.lo ), cells: new THREE.Vector3( w, h, d ), at: new THREE.Vector3( x0, 0, 0 ), inverseCell: 1 / hair.cell, thick: hair.thick };
+			const slot = { lo: new THREE.Vector3(), cells: new THREE.Vector3(), at: new THREE.Vector3( x0, 0, 0 ), inverseCell: 1, thick: 0 };
 			x0 += w + 1;
 			return slot;
 
 		} );
+		people.forEach( ( p, i ) => this.set( i, p ) );
+
+	}
+
+	/** Gives the i-th slot a person's cloud. */
+	set( i: number, person: PersonFile ): void {
+
+		const [ w, h, d ] = person.numbers.hair.cells, x0 = this.slots[ i ].at.x;
+		for ( const [ name, texture, channels ] of [ [ 'cloud', this.texture, 2 ], [ 'around', this.around, 4 ] ] as const ) {
+
+			const own = person.array( name, 'uint8' ), { data, width, height } = texture.image as { data: Uint8Array; width: number; height: number };
+			// (the file's cells run along the breadth first, then the height, then the depth)
+			for ( let z = 0; z < d; z ++ ) for ( let y = 0; y < h; y ++ ) {
+
+				const from = ( z * h + y ) * w * channels;
+				data.set( own.subarray( from, from + w * channels ), ( ( z * height + y ) * width + x0 ) * channels );
+
+			}
+			texture.needsUpdate = true;
+
+		}
+		this.place( i, person );
+
+	}
+
+	/** Puts the i-th cloud where the person's head is. */
+	place( i: number, { numbers: { hair } }: PersonFile ): void {
+
+		const slot = this.slots[ i ];
+		slot.lo.set( ...hair.lo );
+		slot.cells.set( ...hair.cells );
+		slot.inverseCell = 1 / hair.cell;
+		slot.thick = hair.thick;
 
 	}
 

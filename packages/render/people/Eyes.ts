@@ -61,12 +61,22 @@ export function eyeballs(): { position: THREE.BufferAttribute; side: THREE.Buffe
  * (the file's `eyeHorizon`, `eyeFan` and `eyeOpen`). */
 export function eyesGeometry( balls: ReturnType<typeof eyeballs>, person: PersonFile ): THREE.BufferGeometry {
 
-	const g = new THREE.BufferGeometry(), { centre, radius } = person.numbers.eye;
+	const g = new THREE.BufferGeometry();
 	g.setAttribute( 'position', balls.position );
 	g.setAttribute( 'side', balls.side );
 	g.setIndex( balls.index );
+	const rows = new THREE.InterleavedBuffer( new Uint8Array( balls.position.count * 28 ), 28 );
+	[ 'stands0', 'stands1', 'stands2', 'stands3', 'fan0', 'fan1', 'open' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( rows, 4, k * 4, true ) ) );
+	layEyes( g, person );
+	return g;
+
+}
+
+/** Writes what the head leaves each point of the eyes of the light. */
+export function layEyes( g: THREE.BufferGeometry, person: PersonFile ): void {
+
+	const { centre, radius } = person.numbers.eye, rows = ( g.getAttribute( 'open' ) as THREE.InterleavedBufferAttribute ).data, row = rows.array as Uint8Array;
 	const horizon = person.array( 'eyeHorizon', 'uint8' ), fan = person.array( 'eyeFan', 'uint8' ), open = person.array( 'eyeOpen', 'uint8' );
-	const row = new Uint8Array( open.length * 28 );
 	for ( let i = 0; i < open.length; i ++ ) {
 
 		row.set( horizon.subarray( i * 16, i * 16 + 16 ), i * 28 );
@@ -74,12 +84,10 @@ export function eyesGeometry( balls: ReturnType<typeof eyeballs>, person: Person
 		row[ i * 28 + 24 ] = open[ i ];
 
 	}
-	const rows = new THREE.InterleavedBuffer( row, 28 );
-	[ 'stands0', 'stands1', 'stands2', 'stands3', 'fan0', 'fan1', 'open' ].forEach( ( name, k ) => g.setAttribute( name, new THREE.InterleavedBufferAttribute( rows, 4, k * 4, true ) ) );
+	rows.needsUpdate = true;
 	// (the vertex stage sets the pair in the head)
 	g.boundingBox = new THREE.Box3().setFromPoints( centre.map( ( c ) => new THREE.Vector3( ...c ) ) ).expandByScalar( radius[ 0 ] * APEX );
 	g.boundingSphere = g.boundingBox.getBoundingSphere( new THREE.Sphere() );
-	return g;
 
 }
 

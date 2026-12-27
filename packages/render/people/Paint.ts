@@ -12,7 +12,8 @@
 import type { PersonNumbers, SharedFile, Triple } from './PeopleFile.ts';
 
 // a skin without pigment, and what a full measure of melanin and of blood dims it by, by colour
-const WHITE: Triple = [ 0.655, 0.445, 0.345 ], MELANIN: Triple = [ 1.33, 1.66, 2.02 ], BLOOD: Triple = [ 0.06, 0.50, 0.40 ];
+const WHITE: Triple = [ 0.655, 0.445, 0.345 ];
+export const MELANIN: Triple = [ 1.33, 1.66, 2.02 ], BLOOD: Triple = [ 0.06, 0.50, 0.40 ];
 
 const smooth = ( a: number, b: number, x: number ): number => {
 
