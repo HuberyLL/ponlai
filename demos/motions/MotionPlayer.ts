@@ -3,7 +3,7 @@
 // A seek back starts the play over; a time past the end wraps round.
 import * as THREE from 'three/webgpu';
 import { Performer, type MotionChoice, type Load } from '../../packages/motion/index.ts';
-import type { FigureBody } from '../../packages/figure/index.ts';
+import type { FigureBody, Figures } from '../../packages/figure/index.ts';
 import { TogetherPlay, actsOf } from './TogetherPlay.ts';
 import { MotionPlay, SHOWN, STEP, shownBy, waysOf, type Showing } from './MotionPlay.ts';
 import type { ThingName } from './things.ts';
@@ -95,21 +95,24 @@ export class MotionPlayer {
 	body = SHOWN.body;
 	private readonly further: MotionChoice;
 	private readonly who: Pick<Showing, 'sex' | 'years'>;
+	private readonly people: Figures;
 	private play: MotionPlay | Two;
 	private readonly partner: { root: THREE.Group; figure: FigureBody; further: MotionChoice };
 	private readonly thing = new THREE.Group();
 	private readonly material = new THREE.MeshStandardNodeMaterial( { color: 0x8a6a48, roughness: 0.8, side: THREE.DoubleSide } );
 
-	/** `partner`: who does with it what two do together, and what that one moves by. */
-	constructor( root: THREE.Group, figure: FigureBody, further: MotionChoice, who: Pick<Showing, 'sex' | 'years'>, partner: { figure: FigureBody; further: MotionChoice } ) {
+	/** `people`: who is shown, and who does with them what two do together, loaded with the further ways. */
+	constructor( root: THREE.Group, people: Figures ) {
 
+		const [ figure, partner ] = people.figures;
 		this.root = root;
+		this.people = people;
 		this.figure = figure;
-		this.further = further;
-		this.who = who;
-		this.partner = { root: new THREE.Group(), ...partner };
+		this.further = figure.further!;
+		this.who = { sex: figure.sex, years: figure.age };
+		this.partner = { root: new THREE.Group(), figure: partner, further: partner.further! };
 		this.partner.root.name = 'partner';
-		this.partner.root.add( partner.figure.group );
+		this.partner.root.add( partner.group );
 		root.parent?.add( this.partner.root );
 		this.play = this.playOf( SHOWN.way );
 		root.add( figure.group );
@@ -213,7 +216,9 @@ export class MotionPlayer {
 			play.steps = 0;
 
 		}
+		const from = play.steps;
 		while ( play.steps < n ) play.step();
+		this.people.pass( ( n - from ) * STEP );
 		const { shown } = play.performer, { partner } = this;
 		pose( root, this.figure, shown );
 		partner.root.visible = this.thing.visible = play instanceof Two;

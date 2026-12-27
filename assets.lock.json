@@ -1,59 +1,39 @@
 {
 	"repo": "HuberyLL/ponlai",
-	"release": "assets-2026.12.27.3",
+	"release": "assets-2026.12.27.5",
 	"archive": {
-		"name": "ponlai-assets-2026.12.27.3.tar.gz",
-		"size": 63061635,
-		"sha256": "362a83d58a6689159b1bb211b2f007936f1a98efad6555b972d0f9a87c6b03f3"
+		"name": "ponlai-assets-2026.12.27.5.tar.gz",
+		"size": 343278682,
+		"sha256": "92fbcf69aef82bb832f1ae694d9179a5f819c1b4255ec3aeb00101f0710f76cd"
 	},
 	"files": {
-		"characters/hanming-hips/Hanming.bin": {
-			"size": 5303276,
-			"sha256": "40eedf0daf4a4fda88462b65de5b2c2de0d515bd9307b491cc0ea04356052f04"
-		},
-		"characters/hanming-hips/Hanming.gltf": {
-			"size": 139107,
-			"sha256": "b04fdd94fdb53799a6c54623c8453d96f59951e707f8249673029c41d30db248"
-		},
-		"characters/hanming-hips/textures/feather-atlas.png": {
-			"size": 1502081,
-			"sha256": "dc8ff6cbaffee46754155b6d1a1549f4db075ad6eaae97e6327e0027d92887f7"
-		},
-		"characters/hanming-hips/textures/wicker-color.jpg": {
-			"size": 47635,
-			"sha256": "931ecf32051ddb0468be17b966106e9d9cc1299d7528101a783b045a51054471"
-		},
-		"characters/hanming-hips/textures/wicker-normalgl.jpg": {
-			"size": 83369,
-			"sha256": "f891515ad697a6199ee616b2d27a03724110993ff129047e34cc62051c6596cb"
-		},
-		"characters/hanming-hips/textures/wicker-roughness.png": {
-			"size": 297624,
-			"sha256": "910ee2028c6a914c74aa569b4ba7f37c84d06ef613400fe5062124bb34c27321"
+		"characters/motions/blows.motion": {
+			"size": 210746,
+			"sha256": "ed0619827970782209317a0761ce155aab7e99421d8d532cc21649942468f5a5"
 		},
 		"characters/motions/feats.motion": {
-			"size": 15252556,
-			"sha256": "bbbd3db512c7f891ecd417ca453cac3758dd8e32c477d8a6ee51e5d3bf44fd4c"
+			"size": 15257764,
+			"sha256": "cf4e100044c7900692c9efc0e0f7b9e73ce3c1bc2388f8ddf675f9c928a91c38"
 		},
 		"characters/motions/man.more.motion": {
-			"size": 11712172,
-			"sha256": "09bf9fc6cefbe5b0826fe5e7eaeed7f9aa47a22c7e255601b9d74a55c39c9f9e"
+			"size": 11710700,
+			"sha256": "fbbc460f19e2954e8af9ad79997db1fb6a758b3e41dd37e197c91f8b4b9c657a"
 		},
 		"characters/motions/man.motion": {
-			"size": 4654882,
-			"sha256": "4c9267ba385cfcf483af9662feb67e6ca05eea5bc11a97045e9d3b25fff2edcf"
+			"size": 4652623,
+			"sha256": "216ca102ab6867fabba49f194dd1177bf55ddf3d1278602c4ba14dba18cdcc3c"
 		},
 		"characters/motions/woman.more.motion": {
-			"size": 11450429,
-			"sha256": "1e24f97ba51ee93ab4426d512e81b2ed5f399c268452642082978dfaea52ad18"
+			"size": 11458545,
+			"sha256": "278946061a280b9a5b44043f07b818a94a76fde317fd0cdf224a03a58d648a30"
 		},
 		"characters/motions/woman.motion": {
-			"size": 4839742,
-			"sha256": "2b335bc675ca6492241e736c2490e3360f7eb3c54ebb4d405ed8be5fe85f44e3"
+			"size": 4835966,
+			"sha256": "e43509c3b83a4d94fbf013e06878710e96b2eb62cc2c7355f638ae44ceaa9791"
 		},
 		"characters/motions/work.motion": {
-			"size": 1627173,
-			"sha256": "f2235f8a350c5dc603a511457584140aa0182bbc176abdd440fb1b7596e290f8"
+			"size": 1626743,
+			"sha256": "9c32979d90e71d95aa719d54b788dc67d900bba7a223e6c5b8ba9ef9603ec28f"
 		},
 		"clouds/baseShape64.bin": {
 			"size": 908287,
@@ -62,6 +42,246 @@
 		"effects/campfire.bin": {
 			"size": 8681819,
 			"sha256": "68a31a4fef5011e838e1f5cccf3eaffc5741c012685749e02824d5e5772b3c65"
+		},
+		"people/cg13.bin": {
+			"size": 4712839,
+			"sha256": "5a8d93f06342ca95e7ab3f00cc9100949812e05a6b0ece70c9fde20d5ac6fc00"
+		},
+		"people/cg5.bin": {
+			"size": 4734463,
+			"sha256": "46b639ddec64b3e902b10a412c07c77a548576d89082bec2a02fcac2b0d3aa8f"
+		},
+		"people/cg8.bin": {
+			"size": 4485514,
+			"sha256": "100d2cc55b1ba600bef0b8bccdb7a4cafbb00c271d7041d08c74f504949d9c0e"
+		},
+		"people/fa1.bin": {
+			"size": 5701437,
+			"sha256": "419874e07bf12d00c386ad37f6c95361c7739be82bca58383e71a9967e6d59cb"
+		},
+		"people/fk1.bin": {
+			"size": 4594603,
+			"sha256": "4c748dbc7a668c215b682b63678769f5aa5035048331a356773957c70531c20e"
+		},
+		"people/fk2.bin": {
+			"size": 4647889,
+			"sha256": "93b8122410b6ee0f1780016894bfbdd86bab24cec0789ed81ab71f347d7f0110"
+		},
+		"people/fk3.bin": {
+			"size": 4588782,
+			"sha256": "50d6408b99daf2382ef6a132a5803e08bbaae0af5a9c46920066775fbd128058"
+		},
+		"people/fk4.bin": {
+			"size": 4487526,
+			"sha256": "e2eccaf5c59a3a2a6faa9bfebbacb653cd2012a835d6a945a3501e8b5841e9bf"
+		},
+		"people/gm1.bin": {
+			"size": 4126594,
+			"sha256": "c812eaa3753dec1c1f3416df36d9df5cc04095b3f2a44b7ecdbaf146fd1d2407"
+		},
+		"people/gm2.bin": {
+			"size": 4799691,
+			"sha256": "778229c9065127c3c86ff7e4f421d43ca363b5805a3f5bf6d19f4bc1ffbd7245"
+		},
+		"people/gm3.bin": {
+			"size": 4843702,
+			"sha256": "b1ee44274e5ce0f8e83278e37e7f834c81cfe7ea70a52e4f9bd1ee7d189eced1"
+		},
+		"people/gm4.bin": {
+			"size": 4550165,
+			"sha256": "4dcfaa5dbcc803eff3cdf246515d180f04f8cf4757ae0b358cee668a5c39c0ca"
+		},
+		"people/gw1.bin": {
+			"size": 4312787,
+			"sha256": "9893a2b8b947957719ba6ee8ec3a123cbae18d25fe8aec5ade8eda3e4981391a"
+		},
+		"people/gw2.bin": {
+			"size": 4516631,
+			"sha256": "33f625f9275d47dc7310fbf7068385e26e929b3536dc40ec56e946e8011982ca"
+		},
+		"people/gw3.bin": {
+			"size": 4017046,
+			"sha256": "d39b02b3b4c57a1edb4cbe3b02c563294f855a50583a56f552c91f53a9f75fab"
+		},
+		"people/gw4.bin": {
+			"size": 4278687,
+			"sha256": "4942f81eacd5d3e0be0a5a514e3f4782014da9d17b9ebd36d363563fe4168711"
+		},
+		"people/hm1.bin": {
+			"size": 4061968,
+			"sha256": "7449579cd24f6700bef86b8d929ed1505dfa36ff5743f90bd26477beeacc4b70"
+		},
+		"people/hm10.bin": {
+			"size": 5086205,
+			"sha256": "6962c1fec4e797d27df0ae0a63654ea8aab5a68127121dd4b703cf448f10287a"
+		},
+		"people/hm11.bin": {
+			"size": 4559238,
+			"sha256": "4ee7952cb026207d39bd8853d98379d35eab5702b2622be2f637ad4ac9372429"
+		},
+		"people/hm12.bin": {
+			"size": 4311966,
+			"sha256": "4bbb9672a343c2de534476bf5c7f391203a469b4d2304e2e402478ce7503b777"
+		},
+		"people/hm2.bin": {
+			"size": 4183873,
+			"sha256": "1f525b43b44395403777eb486aa2885efd73c0c0206cdccb89993d0bb5541a9e"
+		},
+		"people/hm3.bin": {
+			"size": 4471775,
+			"sha256": "0e346a1e32f4e470342766e7a5d3911aa052b701b1eb22e08206b7abdb8d950c"
+		},
+		"people/hm4.bin": {
+			"size": 4448862,
+			"sha256": "37f12d9b2d29cfce086237fdeee79d77f7b6413514874ffa64931b8b957e38d6"
+		},
+		"people/hm5.bin": {
+			"size": 4915514,
+			"sha256": "225d658f7d8e6173bce7b1f6440bfef5db8db4a4cc077d3d467d50bcb7d1fe3f"
+		},
+		"people/hm6.bin": {
+			"size": 4370858,
+			"sha256": "b481eb446f574d8e5b541a85efa0b88720fdc6d4259ebdb166fb3c610b1e5091"
+		},
+		"people/hm7.bin": {
+			"size": 3441506,
+			"sha256": "a44c6c70a84c9aa8b8673167b8cc53e50c531c78ba16e00117181bc81e73b8dd"
+		},
+		"people/hm8.bin": {
+			"size": 4562840,
+			"sha256": "10966bfd8b049aed8866884602b6836a49d38761e9b1e388fee529e9bb886ced"
+		},
+		"people/hm9.bin": {
+			"size": 4087225,
+			"sha256": "222d937e4f8a0dd9f4525afb7914b22a3419ef3e29a98287ae04b04292e9c812"
+		},
+		"people/hw1.bin": {
+			"size": 4285027,
+			"sha256": "7a8936c7633ad21f3f415ee27aaa87fb1724133e13905403a392d1d43358ac7c"
+		},
+		"people/hw10.bin": {
+			"size": 4700728,
+			"sha256": "3dbef0635d83605a3eb3771e95bb17159c06ad8d8d867e211e8f9d09c5568487"
+		},
+		"people/hw11.bin": {
+			"size": 4552271,
+			"sha256": "61bcf6cb5dc3f37e982ad95ead7abec90785d47e3ac303f8b4fd6207f2cad47d"
+		},
+		"people/hw12.bin": {
+			"size": 4418287,
+			"sha256": "17028b18b03039e382b5c9da74c8116a68795a97cd07270d84bce850ae8451a2"
+		},
+		"people/hw2.bin": {
+			"size": 4350472,
+			"sha256": "7064aa69e1e4e2a503a202ca0abd402e9e8065425c5460c4ea7dcdd0ebaa4209"
+		},
+		"people/hw3.bin": {
+			"size": 4468988,
+			"sha256": "c6628ccdc7d98921989a5c7595174ccb433f2e7fb376a26f1f1e82d8caa02cb9"
+		},
+		"people/hw4.bin": {
+			"size": 4432464,
+			"sha256": "994ae47addd39335f8072c1ec23c60127837d86f6f45ffb81c4b87c18a79d1b5"
+		},
+		"people/hw5.bin": {
+			"size": 4269041,
+			"sha256": "e5a2a7e705e9895d024f42d886e521634014006421afca865239f9b848b002c3"
+		},
+		"people/hw6.bin": {
+			"size": 4529524,
+			"sha256": "0606d6d02bbe5bdf04e52fc9d3562a07e51e5542aec5ee26d64ec74cce7cd193"
+		},
+		"people/hw7.bin": {
+			"size": 4538326,
+			"sha256": "4f05c0b997da9b2fd43fa9e8476157271c7ddc0faeb4bf72bcf8485876cb25d8"
+		},
+		"people/hw8.bin": {
+			"size": 4409242,
+			"sha256": "db9655031dd919c8b820656657aa463fbaec5dff928b84f36488c198b71b11ed"
+		},
+		"people/hw9.bin": {
+			"size": 5042500,
+			"sha256": "2aee9dea96a2e8581a6008871379641c5a373c5099bf680803a0d0fb8eabd16e"
+		},
+		"people/mo1.bin": {
+			"size": 4294952,
+			"sha256": "3db76ff8563648698f8693a5af17fc670bc0abc3215ce1c7287594ddbc984802"
+		},
+		"people/om27.bin": {
+			"size": 4585466,
+			"sha256": "be540ef107f3fae724267290e33aaaaeff11920631db7183c0ed8712fe8fde5c"
+		},
+		"people/om50.bin": {
+			"size": 6059908,
+			"sha256": "355154a704f885e3f467e337de5aebd29b302e6a17e630c4880cdae8ca90d0ff"
+		},
+		"people/om74.bin": {
+			"size": 7128081,
+			"sha256": "85ba1a98d750279f16549ef48bbd98df53f8937724c4d668bcf94e617dee0fa4"
+		},
+		"people/ow27.bin": {
+			"size": 4606122,
+			"sha256": "ecb7d413ab4b7a52e6d538bfdb78586f60783277f84676d1c657a3e899aef803"
+		},
+		"people/ow48.bin": {
+			"size": 5731462,
+			"sha256": "01c315ce62b30c05e83b458f06da7a3b23c4346c5b82ac0c8cfdac6a2b8ebc0a"
+		},
+		"people/ow74.bin": {
+			"size": 6539941,
+			"sha256": "ebf0923aa1e818d0a90c6857b5d28fdc1bd1f44cc8bde9571c3056a56389d87a"
+		},
+		"people/p01.bin": {
+			"size": 4283859,
+			"sha256": "572e68ce67d709444bd53c20db86438dc08e743d86d5e37a13a57aba87b13a30"
+		},
+		"people/p02.bin": {
+			"size": 4167756,
+			"sha256": "4dc2dff0a3a546d887caf726f1eb0e24501dad8ec7a88f267e1ab1857ad9c5c3"
+		},
+		"people/p03.bin": {
+			"size": 4328297,
+			"sha256": "f599b6b2d1b9f755ee026e56bdef1b60543b38732c424e32a4d32c235a940880"
+		},
+		"people/p04.bin": {
+			"size": 4243400,
+			"sha256": "1737f1a2f6e701a4dc53c85133f3e61447716c7984a88fa1f2093b04bd46b6d0"
+		},
+		"people/p05.bin": {
+			"size": 4597234,
+			"sha256": "d68bea9c849872c9f5b7489f11b67ea43fa2a49350363b34ffbe95c9088eeb7f"
+		},
+		"people/p06.bin": {
+			"size": 4164706,
+			"sha256": "f681a732692b8d681d24d53162d55d10828f39c72e722db4bb3457038f4cbef1"
+		},
+		"people/p07.bin": {
+			"size": 5330588,
+			"sha256": "6cb2087ea4f0c2d3a7fe1356a863b7c4b2344cea66d3daf9b731a5d4f007dcae"
+		},
+		"people/p08.bin": {
+			"size": 6005902,
+			"sha256": "5945def311378cd4dd855f38f8b722a3ac31819a0e20e2b86193fb9c6bad7dd1"
+		},
+		"people/p09.bin": {
+			"size": 4083627,
+			"sha256": "400ab07aa17e4a54052d2cd56a52e259c7eb6b6cf2a065bb9a5ac26afa937dcf"
+		},
+		"people/p10.bin": {
+			"size": 4067932,
+			"sha256": "3a94d3907af05c335d181d77948a3e7a7e3370c310620e4e45c39d8ffa9bbba9"
+		},
+		"people/p11.bin": {
+			"size": 6624902,
+			"sha256": "66210ae31699493bf69b02ad23bf12d5af5d60fb4d5563f65e9c4eea1163c9fb"
+		},
+		"people/p12.bin": {
+			"size": 6910960,
+			"sha256": "6867ed80353a95e12a826d0250b93a73fe5f078a0746da220977e26554a92aa9"
+		},
+		"people/shared.bin": {
+			"size": 6108881,
+			"sha256": "db0279b3771e308bef398875a3bf1d3a77f5fbc8b688da2c36baa4267910ead6"
 		},
 		"sky/milkyway.png": {
 			"size": 174545,

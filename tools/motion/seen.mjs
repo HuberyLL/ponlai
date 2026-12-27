@@ -13,7 +13,6 @@
 // Lengths are in m and times in s, unless one says legs (packages/motion Skeleton.ts).
 import { SOLE } from '../../packages/motion/Feet.ts';
 import { gapTo, lowest } from '../../packages/motion/Load.ts';
-import { PALM } from '../../packages/motion/Library.ts';
 import { COUNT, J, JOINTS, PARENT } from '../../packages/motion/Skeleton.ts';
 import { Space } from '../../packages/motion/Space.ts';
 import { from, seenFrom, toVector, turn, wrap } from '../../packages/motion/quat.ts';
@@ -174,9 +173,9 @@ export class Seen {
 	/** How a hand (0 the left one) is at that: how far its palm is from it, and how squarely it faces it, from 1 to -1 (away from
 	 * it). `tool`: which point of the hand is meant (legs; the left one's, from the wrist); `alone`: it holds it by itself, by
 	 * the handle if there is one. */
-	palm( i, tool = PALM, alone = false ) {
+	palm( i, tool, alone = false ) {
 
-		const { turns, places } = this.shown, leg = this.#leg, j = HANDS[ i ], p = [ i ? - tool[ 0 ] : tool[ 0 ], tool[ 1 ], tool[ 2 ] ?? 0 ];
+		const { turns, places } = this.shown, leg = this.#leg, j = HANDS[ i ], p = [ i ? - tool[ 0 ] : tool[ 0 ], tool[ 1 ], tool[ 2 ] ];
 		turn( p, 0, turns, j * 4, p, 0 );
 		for ( let k = 0; k < 3; k ++ ) p[ k ] = p[ k ] * leg + places[ j * 3 + k ];
 		const off = this.gap( p, alone ), h = 1e-3;

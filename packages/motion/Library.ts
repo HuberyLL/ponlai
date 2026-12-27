@@ -98,8 +98,10 @@ const STOOD = 0.92, SETS = 0.85;
 /** the mean pace (legs a second) from which a way of moving goes with travelling; and the share of a way's seconds that are slower than
  * what it mostly goes at, and than the quickest that is gone in it */
 const TRAVELS = 0.17, MOSTLY = 0.5, QUICKEST = 0.99;
-/** the middle of the palm from the wrist, along the arm and under it (legs) */
-export const PALM: readonly [ number, number ] = [ 0.1, - 0.02 ];
+/** a point of a left hand, from its wrist at the T pose (legs) */
+export type Tool = readonly [ number, number, number ];
+/** the middle of a captured person's palm, along the arm and under it */
+export const PALM: Tool = [ 0.1, - 0.02, 0 ];
 /** how far before the palm the middle of what one hand touches is taken to be (legs) */
 const UNDER = 0.04;
 /** the joints of each leg from the knee down, how thick it is about them (legs), and the ball of the foot, which its toes get
@@ -894,14 +896,14 @@ export function spaced( far: number ): number {
  * come, or past each other, as they do when they have it by one end, it does not turn round for that. */
 export const across = ( palms: ArrayLike<number> ): number => Math.atan2( palms[ 5 ] - palms[ 2 ], spaced( palms[ 0 ] - palms[ 3 ] ) );
 
-/** Where the palms are, the left and the right, of a body whose joints turn and are placed so. */
-export function palmsOf( turns: ArrayLike<number>, places: ArrayLike<number>, out: Floats, o: number ): void {
+/** Where the palms are, the left and the right, of a body whose joints turn and are placed so; `palm`: where its own is. */
+export function palmsOf( turns: ArrayLike<number>, places: ArrayLike<number>, out: Floats, o: number, palm: Tool = PALM ): void {
 
 	for ( const [ i, j ] of [ J.leftHand, J.rightHand ].entries() ) {
 
-		_v[ 0 ] = i ? - PALM[ 0 ] : PALM[ 0 ];
-		_v[ 1 ] = PALM[ 1 ];
-		_v[ 2 ] = 0;
+		_v[ 0 ] = i ? - palm[ 0 ] : palm[ 0 ];
+		_v[ 1 ] = palm[ 1 ];
+		_v[ 2 ] = palm[ 2 ];
 		turn( out, o + i * 3, turns, j * 4, _v, 0 );
 		for ( let k = 0; k < 3; k ++ ) out[ o + i * 3 + k ] += places[ j * 3 + k ];
 

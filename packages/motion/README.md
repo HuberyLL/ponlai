@@ -61,6 +61,7 @@ joint is turned, and what touches what. The second is asked of the figure in its
   of the figure's own. How thick each part is comes from the figure's skin ([Volume.ts](Volume.ts));
 - its feet ([Feet.ts](Feet.ts)): one that stands stays where it was put down, on the ground as it lies there, and
   one in the air goes as the captured one does, making up what it is off that by in step with the way it still goes.
+  It is laid as far aside from the hips as his is, so that legs that pass each other do not meet.
   It goes over an edge, and over what lies low on its way, but is lifted no quicker than people lift a foot: it goes on
   as it gets there. And it comes down beside what lies there;
 - its hands and what they hold ([Hands.ts](Hands.ts)), which is fitted along with the body.
@@ -115,7 +116,9 @@ What holds all three together ([Hands.ts](Hands.ts)):
 
 - While hands hold it, the thing is where they carry it, clear of the belly, the head, the legs and the feet
   by its own size, and what is open stays upright. So neither is ever where the other is not, whatever the
-  captured person held.
+  captured person held. Which way a shaft lies in the fist is read from the captured person's thumb, never from the
+  figure's own, which is turned by the shaft already. And what both hands have before the body is looked for before
+  him, though he may hold nothing there (`before`, [Touch.ts](Touch.ts)): from inside him no side of it is the near one.
 - Before they take hold the hands go to it along with the captured ones: of what they have further to go they have
   done as much as those have of their own way (`near`). So a body stoops when the captured one does, and as far as its
   own thing asks. A palm turns to it whichever way round an arm turns about its length.
@@ -139,7 +142,8 @@ of the library, and what its hands are at.
   Who sits stays, and so does who has stood for a while: the other comes to him.
 - **They begin at one moment**, by the choice's own question asked of both at once: the moment of the act nearest to how the two are
   and how they stand to each other, with time enough for both to be in their places when the first of them touches the other. So
-  they may begin as they still walk. Until then the longer they stand, the less near does.
+  they may begin as they still walk. Until then the longer they stand, the less near does. What is done once, as a dance, begins at
+  its beginning; what can be gone on with, anywhere in its first third.
 - **Each is drawn into its place** with the least jerk, from the speed it has, and in no less time than that takes.
 - **What touches, touches.** Hands that meet come to the middle between where the two have theirs, or as near to it as the smaller one's
   arm gets; a hand that lies on the other comes to the same place of the skin that one has. It is one more thing asked of the whole body

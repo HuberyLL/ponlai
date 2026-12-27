@@ -16,7 +16,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { startScene, bakeRainCollision, createMovingShadows, declareSceneEvents, defaultPlant, neutralFields, neutralLattice, placeVegetation, renderEvent, Vegetation, type SceneContent } from '../../packages/render/index.ts';
 import { browserHost } from '../../packages/render/browser.ts';
 import type { Look } from '../../packages/render/setup.ts';
-import { figureLook, loadFigure, loadMotions } from '../../packages/figure/index.ts';
+import { loadFigures } from '../../packages/figure/index.ts';
 import { settings } from '../AppSettings.ts';
 import { groundDisc, surface } from '../scenes/TestScene.ts';
 import { MotionPlayer, frameOf } from './MotionPlayer.ts';
@@ -26,6 +26,8 @@ import { MotionPanel, VIEWS, type MotionState, type MotionView } from './MotionP
 /** the ground's height over the sea (m) and its albedo (linear) */
 const GROUND = 2, GREY = 0.2;
 const FOV = 30;
+/** who is shown when the address names nobody */
+const MAN = 'p10', WOMAN = 'p03';
 /** what the camera's frame holds: the figure on its feet, its arms up or a leg out (m, half its
  * width and its height) */
 const WIDE = 0.75, TALL = 2.1;
@@ -241,13 +243,19 @@ export async function startMotionPage( look: Look ): Promise<void> {
 		ambient: () => ( { ambientData: neutralLattice( { ground: GROUND, albedo: [ GREY, GREY, GREY ] } ), world: { group: stage } } ),
 		async afterAmbient( { render, shared } ) {
 
-			const look = figureLook( 0 ), sex = settings.get( 'motionSex' ) === 'female' ? 'female' : 'male', years = Number( settings.get( 'motionAge' ) ?? 30 );
-			const figure = await loadFigure( look, { sex, age: years } );
+			const who = settings.get( 'motionWho' ) ?? MAN;
+			let people = await loadFigures( [ who, settings.get( 'motionWith' ) ?? WOMAN ], true );
+			// (by default a man and a woman)
+			if ( ! settings.get( 'motionWith' ) && people.figures[ 0 ].sex === 'female' ) {
+
+				people.dispose();
+				people = await loadFigures( [ who, MAN ], true );
+
+			}
 			const root = new THREE.Group();
 			root.name = 'figure';
 			stage.add( root );
-			const theirs = sex === 'male' ? 'female' : 'male', partner = { figure: await loadFigure( look, { sex: theirs, age: 30 } ), further: await loadMotions( theirs, true ) };
-			player = new MotionPlayer( root, figure, await loadMotions( sex, true ), { sex, years }, partner );
+			player = new MotionPlayer( root, people );
 			if ( ! player.motions.includes( state.motion ) ) state.motion = 'free';
 			player.holds = thingOf( settings.get( 'motionThing' ) );
 			player.set( state.motion );

@@ -53,7 +53,7 @@ function rollOf( turn: THREE.Quaternion, axis: THREE.Vector3, share: number, out
 }
 
 /** One person's bones, in their group. */
-class Skeleton {
+export class PersonSkeleton {
 
 	readonly joints: THREE.Bone[];
 	readonly root: THREE.Bone;
@@ -89,6 +89,17 @@ class Skeleton {
 	 * `seconds` to fall since they were last written, and where places lie to the hips and legs. */
 	write( out: Float32Array, at: number, seconds: number ): void {
 
+		const { helpers } = this.numbers;
+		this.writeBody( out, at );
+		this.hanging?.fall( out, at, seconds );
+		this.hanging?.write( out, at + ( this.joints.length + helpers.length ) * 12 );
+		this.hanging?.writeBody( out, at + ( this.joints.length + helpers.length + this.numbers.knots ) * 12 );
+
+	}
+
+	/** The joints' and the helpers' rows alone, which are all that the skin goes with. */
+	writeBody( out: Float32Array, at: number ): void {
+
 		const { parents, helpers } = this.numbers;
 		this.joints.forEach( ( bone, j ) => {
 
@@ -105,9 +116,6 @@ class Skeleton {
 			rows( _matrix.premultiply( this.now[ on ] ).multiply( back( this.rest[ on ] ) ), out, at + ( this.joints.length + k ) * 12 );
 
 		} );
-		this.hanging?.fall( out, at, seconds );
-		this.hanging?.write( out, at + ( this.joints.length + helpers.length ) * 12 );
-		this.hanging?.writeBody( out, at + ( this.joints.length + helpers.length + this.numbers.knots ) * 12 );
 
 	}
 
@@ -153,7 +161,7 @@ export class Bones {
 	private readonly parts: number;
 	/** the numbers of one person's bones, for one frame */
 	private readonly size: number;
-	private readonly skeletons: Skeleton[] = [];
+	private readonly skeletons: PersonSkeleton[] = [];
 	private readonly buffer: THREE.StorageBufferAttribute;
 	private readonly read: Rows;
 	/** where the drawn person's rows begin, how many a frame has, and from where on down each thigh counts */
@@ -201,7 +209,7 @@ export class Bones {
 	 * where a place on the standing head is as the last frame was drawn. */
 	add( group: THREE.Group, person: PersonFile ): { row: THREE.Vector4; onHead: ( p: THREE.Vector3, out: THREE.Vector3 ) => THREE.Vector3 } {
 
-		const skeleton = new Skeleton( this.numbers, person ), slot = this.skeletons.length;
+		const skeleton = new PersonSkeleton( this.numbers, person ), slot = this.skeletons.length;
 		if ( ( slot + 1 ) * 2 * this.size > this.buffer.array.length ) throw new Error( `people: more of them than there are bones for (${ slot })` );
 		this.skeletons.push( skeleton );
 		group.add( skeleton.root );

@@ -24,7 +24,8 @@ performers. A figure is given its own set and `work` together (`packages/figure/
 
 `man.more` and `woman.more` hold the ways nothing asks for yet (running, pushing, a load shared by
 two, dancing, fighting, balancing). `feats` holds what neither performer did and both share: a fighter's blows and
-wards, falls, climbing, swimming, tumbling, pushes, and the manners of walking of one actor. The motion preview shows them. A
+wards, falls, climbing, swimming, tumbling, pushes, and the manners of walking of one actor. `blows` holds what one more
+performer did for fights: being hit, a blade in one hand, spells, blows and kicks. The motion preview shows them. A
 job that comes to need one moves its stretches to a set that is loaded from the start.
 
 ## The manifest
@@ -32,9 +33,10 @@ job that comes to need one moves its stretches to a set that is loaded from the 
 - `sources`: where a take is downloaded from (`url`, or the one `archive` that holds every take), or what made it from
   files of another kind (`made`, see [Takes of another kind](#takes-of-another-kind)), what was
   tracked beside it (`things`), and the low-pass its motion is given (Hz). How a source writes its
-  takes, its joints' names and its T pose, is `take.mjs` `SOURCES`.
+  takes, its joints' names, its T pose and which way is up, is `take.mjs` `SOURCES`.
 - `ways`: the ways of moving, each with what the body does in it. A way says how a body moves, never
-  what for: the test of a new one is that two unlike jobs could use it.
+  what for: the test of a new one is that two unlike jobs could use it. `free` is with the hands down: whoever has one
+  up before the body is at something, and a frame of that is between two ways unless the stretch says what it is.
 - `resting`: the ways a body stays in as long as asked, to and fro through the capture. In any other
   made on the spot it does something, and goes on to another stretch of it.
 - `through`: the ways that are one act, as a fall or a somersault: begun at the beginning and gone through to the end; so are a kick and a form of fighting. In any

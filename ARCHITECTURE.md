@@ -88,8 +88,9 @@ from `game/`.
 - **The game's content** (`game/content/`) is what a world is made of, as numbers for the render
   pipeline's makers: the plants (`plants/`), the ground (`ground/`), the sea floor (`reef/`), the
   buildings of many ages (`buildings/`) and the creatures (`creatures/`).
-- **The figures** (`packages/figure/`) are two plain people, a man and a woman, that the motion and
-  camera pages move. The people meant for a game are the render pipeline's (`packages/render/people/`).
+- **The figures** (`packages/figure/`) join the render pipeline's people (`packages/render/people/`) to the
+  motion library: which bone is which joint, which motions are whose, how thick each part of a body is. The
+  motion and camera pages move them.
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
   a page. It owns the URL and the browser's storage, installs the settings and picks the look. Its
   pages on the render pipeline build through the pipeline's assembly: the test scenes (`demos/scenes/`)
@@ -183,7 +184,7 @@ The folders, with what each holds. For the files in a folder, run
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
 | `game/content/buildings/` | The parts and houses of many ages, a folder an age. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
-| `packages/figure/` | The two plain figures the motion and camera pages move. |
+| `packages/figure/` | The people as bodies that move by the motion library. |
 | `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |
 | `game/npc/mind/` | Who is asked what and when, what is said and heard, what is remembered. |
 | `game/npc/brain/` | The decision model, the language models, and the server's side that holds their keys. |

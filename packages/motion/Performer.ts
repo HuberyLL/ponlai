@@ -1,5 +1,5 @@
 import { COMING, EACH, MAKES_UP, ROAD, folded, type MotionChoice, type Found, type Goal } from './Choice.ts';
-import { AHEAD, BETWEEN, FEATURES, FROM, Library, NEAR, TURNING, legsOf, newPose, palmsOf, spotOf, type Arrival, type Pose } from './Library.ts';
+import { AHEAD, BETWEEN, FEATURES, FROM, Library, NEAR, TURNING, legsOf, newPose, palmsOf, spotOf, type Arrival, type Pose, type Tool } from './Library.ts';
 import { Feet, smooth, type Ground } from './Feet.ts';
 import { Fit } from './Fit.ts';
 import type { Fingers } from './Fingers.ts';
@@ -90,6 +90,8 @@ export interface BodyFigure {
 	fingers?: readonly [ Fingers, Fingers ] | null;
 	/** how thick its parts are (null: as a mean person's) */
 	volume?: Volume | null;
+	/** the middle of its left hand's palm, on the skin, from the wrist (null: as a captured person's, `PALM`) */
+	palm?: Tool | null;
 }
 
 const GOLDEN = 0.6180339887498949;
@@ -391,7 +393,7 @@ export class Performer {
 		this.lent = this.took = false;
 		this.part = null;
 		this.weighed = - 1;
-		this.hands.reset( load, leg, single ? goes || library.keeps[ asked ] : this.laden );
+		this.hands.reset( load, this.body, single ? goes || library.keeps[ asked ] : this.laden );
 		this.touches.reset();
 		if ( load && ! this.holding ) this.beside( load, place, ground );
 		this.fresh = true;
@@ -538,7 +540,7 @@ export class Performer {
 			// another load than the one that lies there: it lies where it is said to, or where that did, or
 			// before a body that goes off with it, or beside one that stays
 			const had = hands.load;
-			hands.has( load, body.leg );
+			hands.has( load, body );
 			if ( load && lies ) hands.lay( lies.x, lies.z, lies.turn, ground );
 			else if ( load && had ) hands.lay( hands.at[ 0 ], hands.at[ 2 ], hands.turn, ground );
 			else if ( load ) this.beside( load, goes ? place : intent.to ?? place, ground, goes );
@@ -954,7 +956,8 @@ export class Performer {
 		// (one that is a step from where it is to stand is to go, however little further that is; and one that is still getting up to go
 		// does what it can)
 		const goes = fast > GOES || Math.hypot( _n[ 0 ] - place.x, _n[ 1 ] - place.z ) > THERE * leg;
-		this.stalled = bound || ! goes || ! this.goesBy( wish.by ) || this.stirs > Math.max( fast, GOES ) * HARDLY ? 0 : Math.min( this.stalled + dt, LONG );
+		// (a shuffle on the spot is not going: what has added up only wears off while it goes)
+		this.stalled = bound || ! goes || ! this.goesBy( wish.by ) ? 0 : this.stirs > Math.max( fast, GOES ) * HARDLY ? Math.max( this.stalled - dt, 0 ) : Math.min( this.stalled + dt, LONG );
 		const pace = Math.hypot( ox, oz ), went = ( ( ex * C - ez * S ) * ox + ( ex * S + ez * C ) * oz ) / Math.max( pace, 1e-6 );
 		const longer = smooth( pace / 0.4 ) * within( went / Math.max( pace, 0.1 ) - 1, 0.35 );
 		this.stride += ( longer - this.stride ) * ( 1 - 2 ** ( - dt / LENGTHENS ) );
@@ -984,8 +987,8 @@ export class Performer {
 		const goal = this.seen( wish ), restless = here !== null && here === this.arrival && here.still && frame >= here.at && this.rounds >= ROUNDS;
 		// (and by one into the way it travels in)
 		const into = arrival && arrival !== here && frame < arrival.at && entering.includes( arrival ) ? arrival : null;
-		const coming = ! here ? Infinity : restless ? OTHER : choice.coming( here, frame, mirrored, goal, 0 );
-		if ( here && ( coming < FINE || anew && this.arrival === here ) ) {
+		const comes = ! here ? Infinity : restless ? OTHER : choice.coming( here, frame, mirrored, goal, 0 ), bound = here !== null && here !== this.arrival && frame < here.at && ! goal && library.travels[ wish.way ];
+		if ( here && ( comes < FINE && ! bound || anew && this.arrival === here ) ) {
 
 			this.arrival = here;
 			return;
@@ -1000,6 +1003,8 @@ export class Performer {
 
 		this.asks( rate );
 		this.look( rate, ground );
+		// (one it has just come by, that leads nowhere in particular, costs what it goes off its way by until there, as those it looks for do)
+		const coming = bound ? comes + choice.leads( query, here!, frame, mirrored ) : comes;
 		const away = AWAY + this.waited * IMPATIENT, off = choice.passing( query, frame, mirrored ), onward = into ? choice.into( query, into, frame, mirrored ) + off + away : ending ? Infinity : choice.onward( query, frame, mirrored, run?.end ?? frame ) + away + this.late * LATE;
 		const now = Math.min( coming + off, onward );
 		if ( shown && onward - away < WORTH && onward <= coming && Math.hypot( start.x - place.x, start.z - place.z ) > SIGHT * body.leg ) {
@@ -1276,7 +1281,7 @@ export class Performer {
 		const { share, palms: to, space, turns, places } = this;
 		if ( ! this.part ) return void share.fill( 0 );
 		this.intent!.with!.reaches( this, this.early, ground, to, share );
-		palmsOf( turns, places, _palms, 0 );
+		palmsOf( turns, places, _palms, 0, this.body.palm ?? undefined );
 		for ( let i = 0; i < 2; i ++ ) if ( share[ i ] ) {
 
 			space.into( to, i * 3, to, i * 3 );
@@ -1290,7 +1295,7 @@ export class Performer {
 
 		const { share, palms: to, whole } = this;
 		if ( ! share[ 0 ] && ! share[ 1 ] ) return;
-		palmsOf( whole.turns, whole.places, _palms, 0 );
+		palmsOf( whole.turns, whole.places, _palms, 0, this.body.palm ?? undefined );
 		for ( let i = 0; i < 2; i ++ ) if ( share[ i ] ) {
 
 			const o = i * 3, at = _palms.subarray( o, o + 3 );

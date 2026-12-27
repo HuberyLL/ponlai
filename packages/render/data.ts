@@ -4,4 +4,3 @@
 // node (tools/repo/verify-entry-points.mjs). A name is in one entry point only: these are not in
 // render/index.ts.
 export { hash3i, mulberry32, noise3, smoothstep } from './util/noise.ts';
-export { runSteps } from './util/RunSteps.ts';

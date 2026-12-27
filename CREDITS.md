@@ -76,9 +76,6 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   Astronomical Data Center, NASA Goddard Space Flight Center, from the CDS catalogue
   [V/50](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50), no licence stated; the CDS asks for an
   acknowledgement, which this is. `public/sky/stars.bin`.
-- *Ultimate Modular Men Pack*, Quaternius,
-  [quaternius.com](https://quaternius.com/packs/ultimatemodularcharacters.html), CC0-1.0:
-  `public/characters/hanming-hips/` is built from it, and Ponlai's changes to it are MIT.
 - *RoboMoCap*, BitRobot, [huggingface.co/datasets/BitRobot/robomocap](https://huggingface.co/datasets/BitRobot/robomocap)
   ([arXiv 2611.10994](https://arxiv.org/abs/2611.10994)), [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/):
   `public/characters/motions/man.motion`, `woman.motion`, `man.more.motion` and `woman.more.motion`
@@ -110,6 +107,9 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
   `public/characters/motions/work.motion` (the work at the ground of the mastic growers), whose takes
   `tools/motion/library.json` names; changed: cut, low-passed, the hands, the feet and the floor put
   right, and fitted to one skeleton.
+- *Motion Capture footage by Haley Tuffles*, [haleytuffles.com](https://haleytuffles.com/motioncapture), free to use,
+  personally or commercially: `public/characters/motions/blows.motion`, whose takes `tools/motion/library.json` names;
+  changed: cut, low-passed, the feet and the floor put right, fitted to one skeleton.
 - *CMU Graphics Lab Motion Capture Database*, Carnegie Mellon University,
   [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/), through Bruce Hahne's MotionBuilder-friendly BVH
   release: free for all uses, and it may be included in products but not resold directly, even
@@ -123,11 +123,6 @@ Ponlai's own work in them is game content; in the releases up to `assets-2026.12
 - *Human Base Meshes* 1.4.1, Blender Studio,
   [blender.org](https://www.blender.org/download/demo-files/#assets), CC0-1.0: the body of that mesh,
   in `public/people/`.
-- *A single white feather closeup*, João Estevão Andrade de Freitas,
-  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
-  public domain: `public/characters/hanming-hips/textures/feather-atlas.png`.
-- *Wicker 005*, Lennart Demes, [ambientCG](https://ambientcg.com/view?id=Wicker005), CC0-1.0:
-  `public/characters/hanming-hips/textures/wicker-*`.
 - Cloud shape noise, © 2026 DRG Software Solutions LLC, from
   [tidewater](https://github.com/dgreenheck/tidewater) (`public/clouds/baseShape64.bin` at commit
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro

@@ -1,6 +1,6 @@
 // tools/render/wgsl-build.mjs's entry for the local lights (packages/render/lighting/LocalLights.ts): the clusters'
 // kernel, then the lit material whose fragment stage binds the most, which the light table and the
-// clusters add two storage buffers to: the lit figure (packages/figure/), over the
+// clusters add two storage buffers to: a person's skin (packages/render/people/), over the
 // ambient volume as the page builds them (packages/render/lighting/AmbientSample.ts).
 //
 // Stand-ins: one directional light, no environment, a small ambient lattice
@@ -14,11 +14,11 @@ import { AmbientVolume } from '../../../packages/render/lighting/AmbientVolume.t
 import { installAmbientVolume, installEnvironmentHarmonics } from '../../../packages/render/lighting/AmbientSample.ts';
 import { AmbientRelight, AmbientSky } from '../../../packages/render/lighting/AmbientRelight.ts';
 import { PROBE_STRIDE } from '../../../packages/render/lighting/ProbeFormat.ts';
-import { makeLitFigureMaterial } from '../../../packages/figure/FigureSurfaces.ts';
 import { shared } from '../../../packages/render/shared.ts';
 import { createDayWindows } from '../../../packages/render/look/DayLook.ts';
 import { createAmbientTables } from '../../../packages/render/look/AmbientLook.ts';
 import { NEUTRAL_LOOK } from '../../../packages/render/look/NeutralLook.ts';
+import { standIns } from './people.mjs';
 
 export default function ( { renderer } ) {
 
@@ -34,10 +34,10 @@ export default function ( { renderer } ) {
 	light.position.set( 1, 2, 1 );
 	scene.add( light );
 	const camera = new THREE.PerspectiveCamera();
-	const draw = ( material ) => ( { material, object: new THREE.Mesh( new THREE.BoxGeometry(), material ), scene, camera } );
+	const skin = standIns().children.find( ( { name } ) => name.endsWith( ' skin' ) );
 	return [
 		[ 'clusters', localLightsKernel ],
-		[ 'figure', draw( makeLitFigureMaterial() ) ],
+		[ 'skin', { material: skin.material, object: skin, scene, camera } ],
 	];
 
 }

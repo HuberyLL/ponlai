@@ -32,10 +32,14 @@ const LIMBS = sided( { Shoulder: 'Shoulder', UpperArm: 'Arm', LowerArm: 'ForeArm
 /** the joints of the Ohio State University's motion-capture lab */
 const LAB = { hips: 'Hips', spine: 'Spine', chest: 'Spine1', neck: 'Neck', head: 'Head', ...LIMBS };
 
+/** which of the package's axes, and which way along it, each of a file's is: of one that has y up as the package does, and of one with z up whose
+ * people face against y (Blender's) */
+const AXES = [ 'X', 'Y', 'Z' ], Y_UP = { X: [ 0, 1 ], Y: [ 1, 1 ], Z: [ 2, 1 ] }, Z_UP = { X: [ 0, 1 ], Y: [ 2, - 1 ], Z: [ 1, 1 ] };
+
 /** Each library's own way of writing a take: which of its joints each of the body's is, the length
  * of its unit (m), whether its T pose is its joints at no turn or its first frame, whether the arms hang
  * (`hangs`) where its joints have no turn, how a joint's frame lies in the T pose where that is not along the world's axes
- * (`rests`), and whether it was captured by a suit's sensors (`suit`) and not by markers, which can be lost. */
+ * (`rests`), how its axes lie where y is not up (`axes`), and whether it was captured by a suit's sensors (`suit`) and not by markers, which can be lost. */
 export const SOURCES = {
 	robomocap: { names: { hips: 'Hips', spine: 'Spine1', chest: 'Spine3', neck: 'Neck', head: 'Head', ...LIMBS }, unit: 0.01, first: false },
 	// (its unit is an inch over 0.45)
@@ -52,6 +56,7 @@ export const SOURCES = {
 // (its second man, who fights, was solved on a skeleton that rests as the first one's)
 SOURCES[ 'accad.fighter' ] = SOURCES[ 'accad.man' ];
 SOURCES[ '100style' ] = { names: { hips: 'Hips', spine: 'Chest', chest: 'Chest4', neck: 'Neck', head: 'Head', ...sided( { Shoulder: 'Collar', UpperArm: 'Shoulder', LowerArm: 'Elbow', Hand: 'Wrist', UpperLeg: 'Hip', LowerLeg: 'Knee', Foot: 'Ankle', Toes: 'Toe' } ) }, unit: 0.01, first: false, suit: true };
+SOURCES.haley = { names: { hips: 'Hip', spine: 'LowerSpine', chest: 'Chest', neck: 'Neck', head: 'Head', ...Object.fromEntries( [ 'left', 'right' ].flatMap( ( side ) => Object.entries( { Shoulder: 'Clavicle', UpperArm: 'Shoulder', LowerArm: 'Forearm', Hand: 'Hand', UpperLeg: 'Thigh', LowerLeg: 'Shin', Foot: 'Foot', Toes: 'Toe' } ).map( ( [ part, name ] ) => [ side + part, side[ 0 ].toUpperCase() + name ] ) ) ) }, unit: 0.01, first: false, axes: Z_UP };
 // (what the converters in tools/motion/convert write)
 SOURCES.rocketbox = SOURCES.pushes = { names: LAB, unit: 0.01, first: false };
 
@@ -689,7 +694,7 @@ function mend( local, n, rate, cutoff, empty, pressed, suit ) {
  * of it that are wanted, where the rest need not be put on the standard body with care. */
 export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, uneven = false, cuts = [ [ 0, Infinity ] ] } = {} ) {
 
-	const { names, unit, first, hangs, suit, rests } = SOURCES[ source ];
+	const { names, unit, first, hangs, suit, rests, axes = Y_UP } = SOURCES[ source ];
 	const bvh = readBVH( path ), n = bvh.count, rate = 1 / bvh.step, bones = bvh.joints.length;
 	if ( bvh.joints.every( ( j ) => j.offset.every( ( v ) => v === 0 ) ) ) {
 
@@ -703,7 +708,8 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 	if ( index.includes( undefined ) ) throw new Error( `${ path }: no joint ${ names[ JOINTS[ index.indexOf( undefined ) ] ] }` );
 
 	// every joint's turn in the world at a row of the file
-	const world = new Float64Array( bones * 4 ), one = new Float64Array( 4 ), axis = { X: 0, Y: 1, Z: 2 };
+	const world = new Float64Array( bones * 4 ), one = new Float64Array( 4 );
+	for ( const j of bvh.joints ) j.offset = AXES.reduce( ( out, a, k ) => ( out[ axes[ a ][ 0 ] ] = j.offset[ k ] * axes[ a ][ 1 ], out ), [ 0, 0, 0 ] );
 	const turnsAt = ( row ) => bvh.joints.forEach( ( j, i ) => {
 
 		const o = i * 4;
@@ -712,9 +718,9 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 		j.channels.forEach( ( c, k ) => {
 
 			if ( c.endsWith( 'position' ) ) return;
-			const h = bvh.values[ row * bvh.channels + j.first + k ] * Math.PI / 360;
+			const h = bvh.values[ row * bvh.channels + j.first + k ] * Math.PI / 360, [ to, sign ] = axes[ c[ 0 ] ];
 			one.fill( 0 );
-			one[ axis[ c[ 0 ] ] ] = Math.sin( h );
+			one[ to ] = Math.sin( h ) * sign;
 			one[ 3 ] = Math.cos( h );
 			mul( world, o, world, o, one, 0 );
 
@@ -767,7 +773,8 @@ export function readTake( path, { source = 'robomocap', cutoff = 6, skeleton, un
 		turnsAt( last );
 		bvh.joints[ 0 ].channels.forEach( ( c, k ) => {
 
-			if ( c.endsWith( 'position' ) ) hips[ f * 3 + axis[ c[ 0 ] ] ] = bvh.values[ last * bvh.channels + k ] * unit;
+			const [ to, sign ] = axes[ c[ 0 ] ] ;
+			if ( c.endsWith( 'position' ) ) hips[ f * 3 + to ] = bvh.values[ last * bvh.channels + k ] * unit * sign;
 
 		} );
 		for ( let j = 0; j < COUNT; j ++ ) mul( all, ( f * COUNT + j ) * 4, world, index[ j ] * 4, back, index[ j ] * 4 );

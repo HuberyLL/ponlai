@@ -16,7 +16,8 @@ export class Space {
 	/** its turn in the world, and the way up in the world as seen from it */
 	readonly turned = Float64Array.of( 0, 0, 0, 1 );
 	readonly up = Float64Array.of( 0, 1, 0 );
-	private leg = 1;
+	/** the length of its leg (m) */
+	leg = 1;
 
 	set( { x, z, turn: way }: Readonly<BodyPlace>, height: number, ahead: number, left: number, leg: number ): void {
 

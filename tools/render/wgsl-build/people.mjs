@@ -57,7 +57,8 @@ function file( numbers, arrays ) {
 
 const box = { lo: [ 0, 0, 0 ], size: [ 1, 1, 1 ] };
 
-function standIns() {
+/** A person of stand-in files, for whoever builds their materials. */
+export function standIns() {
 
 	const bones = { names: [ 'hips', 'spine', 'chest', 'neck', 'head' ], parents: [ - 1, 0, 1, 2, 3 ], helpers: [ [ 3, 4, 4, 0.5 ] ], knots: 0 };
 	const everybody = file( { masks: MASKS, points: 3, corners: 3, child: 3, bones, scale: { pale: 0.4, oil: 1.7, pore: 1.2, moles: 2, line: 0.5 } }, {

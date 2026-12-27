@@ -40,8 +40,8 @@ Contents: [Ways](#ways), [Takes](#takes), [Build](#build), [Runtime](#runtime), 
   into another in `Inertia.ts`, how easily each joint gives way and how far it goes in `Fit.ts`, what counts as
   touching in `Touch.ts`, the feet's in `Feet.ts`, the hands' and the load's in `Hands.ts`, how a thing is held in
   `Load.ts`, how far a finger goes in `Fingers.ts`, over how long the fit's changes are averaged in `Shown.ts`.
-- The figures: `packages/figure/` (`Motions.ts`: which files, which bone is which joint; `Figure.ts`:
-  the body that is drawn).
+- The figures: `packages/figure/` (`Motions.ts`: which files; `Body.ts`: which bone of the people of
+  `packages/render/people/` is which joint, and their skin; `Figure.ts`: those that are drawn).
 
 ## Check
 

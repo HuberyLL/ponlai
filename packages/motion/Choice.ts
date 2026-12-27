@@ -300,7 +300,14 @@ export class MotionChoice {
 	/** What it costs a body to go on by the arrival it follows, into another way of moving: as `toward` has it of others. */
 	into( query: Float32Array, arrival: Arrival, frame: number, mirrored: boolean ): number {
 
-		return this.coming( arrival, frame, mirrored, null, 0 ) + this.leading( this.seen( query, mirrored ), arrival, frame, mirrored );
+		return this.coming( arrival, frame, mirrored, null, 0 ) + this.leads( query, arrival, frame, mirrored );
+
+	}
+
+	/** What it costs a body that the arrival it follows does not go where it is to: as `toward` has it of others. */
+	leads( query: Float32Array, arrival: Arrival, frame: number, mirrored: boolean ): number {
+
+		return this.leading( this.seen( query, mirrored ), arrival, frame, mirrored );
 
 	}
 
