@@ -3,7 +3,8 @@
 // `draw` takes where the eye is, the hour and the picture's size, and does everything in the order it is needed:
 //
 //   choose   the tiles, the plants and the sizes of what will be seen, by where the eye is and what hour it is alone
-//   near     the light round the eye goes on: what casts shade there, and what one thing sends another ( light/Around.ts )
+//   near     the light round the eye goes on: what casts shade there, and what one thing sends another ( light/Around.ts );
+//            the water round it runs on, with its foam and the ground it wets ( water/Shallows.ts, water/Foams.ts )
 //   sun      all of it as the sun sees it ( light/Squares.ts )
 //   eye      all of it as the eye does: the ground's depth, the grass and the far trees, what stands near, the ground, the water
 //   light    the haze, the hollows, the light on the land and on the water, and the sky behind and before it
