@@ -176,9 +176,7 @@ async function start(): Promise<void> {
 			look.time += 1 / 60;
 			if ( job.speed ) {
 
-				look.eye[ 0 ] += Math.sin( look.turn ) * job.speed / 60;
-				look.eye[ 2 ] -= Math.cos( look.turn ) * job.speed / 60;
-				if ( job.y === undefined ) look.eye[ 1 ] += ( Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( look.eye[ 0 ], look.eye[ 2 ] ) ?? 0 ) + over - look.eye[ 1 ] ) * 0.2;
+				onward( look, job, over );
 				await tick();
 
 			}
@@ -313,6 +311,14 @@ async function start(): Promise<void> {
 		return { shares, where: map, worst: pictures, at: where, missing };
 
 	}
+	/** One picture's way on for an eye that goes where it looks. */
+	const onward = ( { eye, turn }: Sight, { speed = 0, y }: Job, over: number ): void => {
+
+		eye[ 0 ] += Math.sin( turn ) * speed / 60;
+		eye[ 2 ] -= Math.cos( turn ) * speed / 60;
+		if ( y === undefined ) eye[ 1 ] += ( Math.max( cooked.sea ?? - 1e4, world.tiles.highAt( eye[ 0 ], eye[ 2 ] ) ?? 0 ) + over - eye[ 1 ] ) * 0.2;
+
+	};
 	/** How long the graphics card works on each pass of a picture, milliseconds: the middle one of many. */
 	async function time( job: Job ): Promise<Record<string, number>> {
 
@@ -332,17 +338,20 @@ async function start(): Promise<void> {
 		const less = ( job.without ?? [] ).map( ( w ) => ( { w, all: [] as number[] } ) ), least = ( of: number[] ): number => of.sort( ( a, b ) => a - b )[ Math.floor( of.length / 4 ) ];
 		for ( let k = 0; k < frames; k ++ ) {
 
-			const next = async ( without: string[] = [] ) => { look.time += 1 / 60; return clock.time( () => { world.draw( look, width, height, scale ); }, without ); };
+			const next = async ( without: string[] = [] ) => { look.time += 1 / 60; if ( job.speed ) onward( look, job, over ); return clock.time( () => { world.draw( look, width, height, scale ); }, without ); };
 			all.push( await next() );
 			for ( const one of less ) { one.all.push( ( await next( one.w.split( '|' ) ) ).whole ); all.push( await next() ); }
 
 		}
 		const names = [ ...new Set( all.flatMap( ( a ) => Object.keys( a ) ) ) ], out: Record<string, number> = {};
 		// ( what is not in every picture counts as nothing in the others: of each the middle one )
-		for ( const name of names ) out[ name ] = + all.map( ( a ) => a[ name ] ?? 0 ).sort( ( a, b ) => a - b )[ Math.floor( all.length / 2 ) ].toFixed( 3 );
+		// ( what goes only now and then on the way of an eye that walks is told by its mean )
+		for ( const name of names ) out[ name ] = + ( job.speed && name !== 'whole' ? all.reduce( ( sum, a ) => sum + ( a[ name ] ?? 0 ), 0 ) / all.length : all.map( ( a ) => a[ name ] ?? 0 ).sort( ( a, b ) => a - b )[ Math.floor( all.length / 2 ) ] ).toFixed( 3 );
 		out.together = names.filter( ( n ) => n !== 'whole' ).reduce( ( a, n ) => a + out[ n ], 0 );
 		// ( others on the card only ever add to it: how long one of the quickest tenth took )
 		out.quick = all.map( ( a ) => a.whole ).sort( ( a, b ) => a - b )[ Math.floor( all.length / 10 ) ];
+		// ( and one of the slowest tenth: what a picture may cost where more of the work falls on it )
+		out.slow = all.map( ( a ) => a.whole ).sort( ( a, b ) => a - b )[ Math.floor( all.length * 0.9 ) ];
 		const whole = least( all.map( ( a ) => a.whole ) );
 		for ( const { w, all: of } of less ) out[ `adds, ${ w }` ] = + ( whole - least( of ) ).toFixed( 3 );
 		return out;
