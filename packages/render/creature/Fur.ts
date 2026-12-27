@@ -4,7 +4,7 @@
 import type { Growing, Lie } from './Coat.ts';
 import { besideOf, flowOf, within, type Ground, type Part, type Regions, type Where } from './Regions.ts';
 import { add, blend, clamp, dot, mix, smooth, squareTo, times, unit, type Vec } from './Vec.ts';
-import { spread } from './Skin.ts';
+import { HELD, spread } from './Skin.ts';
 
 /** The places a length is given at, each by its part of the body: how far along it, and how high between belly and back ( Regions.ts ). */
 const PLACES = {
@@ -24,7 +24,7 @@ const PLACES = {
 export type Place = keyof typeof PLACES;
 
 /** How far a place's say carries, along its part and in height. */
-const CARRY: Record<Part, [ number, number ]> = { head: [ 0.24, 0.42 ], ear: [ 0.22, 0.3 ], barbel: [ 0.4, 9 ], neck: [ 1, 0.4 ], trunk: [ 0.3, 0.45 ], fore: [ 0.12, 9 ], hind: [ 0.12, 9 ], tail: [ 0.22, 9 ], wing: [ 0.3, 0.5 ], shell: [ 1, 9 ] };
+const CARRY: Record<Part, [ number, number ]> = { head: [ 0.17, 0.36 ], ear: [ 0.22, 0.3 ], barbel: [ 0.4, 9 ], neck: [ 1, 0.4 ], trunk: [ 0.3, 0.45 ], fore: [ 0.12, 9 ], hind: [ 0.12, 9 ], tail: [ 0.22, 9 ], wing: [ 0.3, 0.5 ], shell: [ 1, 9 ] };
 
 /** What a place's hair has more or less of than its sort's, by its length: factors. */
 export interface More { lift?: number; lock?: number; wild?: number; thick?: number; stout?: number; droop?: number; curl?: number }
@@ -43,6 +43,8 @@ export interface Sort {
 	outer: Growing & { many?: number };
 	wool: Growing & { long: number };
 	stray: [ number, number ];
+	/** the few hairs that stand out over the rest: which share of the outer ones, and by how much of their length ( Coat.ts ) */
+	guard?: { share?: number; long?: number };
 	arc?: number;
 	/** it swings to one side and back: over what length, how far, and how much of that a whole lock does together, 0 to 1 */
 	wave?: [ number, number, number? ];
@@ -83,8 +85,19 @@ export interface Fur {
 
 const RAD = Math.PI / 180, MORE = [ 'lift', 'lock', 'wild', 'thick', 'stout', 'droop', 'curl' ] as const;
 
+/** What of the head goes with the lower jaw alone, and what never does: by its height alone the lip under the nose would wear the chin's beard. */
+const JAWS: Partial<Record<Place, boolean>> = { chin: true, jaw: true, nose: false };
+
+/** How much of each point goes with the lower jaw; none of a body that has no bone for it. */
+function jawOf( { skin, bones }: Ground ): Float32Array | null {
+
+	const jaw = bones.names.indexOf( 'jaw' );
+	return jaw < 0 ? null : Float32Array.from( { length: skin.position.length / 3 }, ( _, i ) => { let w = 0; for ( let j = i * HELD; j < ( i + 1 ) * HELD; j ++ ) if ( skin.bone[ j ] === jaw ) w += skin.held[ j ]; return smooth( 0.2, 0.7, w ); } );
+
+}
+
 /** Every place's share at each point, and what follows of it. */
-function among( { skin, regions }: { skin: Ground['skin']; regions: Regions }, places: Place[], i: number, out: Float64Array ) {
+function among( { skin, regions }: { skin: Ground['skin']; regions: Regions }, places: Place[], i: number, out: Float64Array, jaw: Float32Array | null = null ) {
 
 	let all = 0;
 	for ( let k = 0; k < places.length; k ++ ) {
@@ -93,7 +106,7 @@ function among( { skin, regions }: { skin: Ground['skin']; regions: Regions }, p
 		out[ k ] = 0;
 		if ( share < 1e-3 ) continue;
 		const [ a, h ] = CARRY[ part ], x = ( regions.along[ part ][ i ] - along ) / a, y = ( ( part === 'ear' ? skin.inner[ i ] : skin.high[ i ] ) - high ) / h;
-		out[ k ] = Math.exp( - 0.5 * Math.min( 60, x * x + y * y ) ) + 1e-12;
+		out[ k ] = Math.exp( - 0.5 * Math.min( 60, x * x + y * y ) ) * ( jaw && places[ k ] in JAWS ? JAWS[ places[ k ] ] ? jaw[ i ] : 1 - jaw[ i ] : 1 ) + 1e-12;
 
 	}
 	// ( within a part they add up to its share )
@@ -131,10 +144,11 @@ export function layFur( ground: Ground, fur: Fur, { names, shares }: { names: st
 	const more = places.map( ( p ) => MORE.map( ( m ) => fur.but?.[ p ]?.[ m ] ?? 1 ) ), long = places.map( ( p ) => Math.log( fur.long[ p ]! ) );
 	// ( towards a bare part it grows short; towards an eye still shorter )
 	const bald = parts.map( ( name, k ) => k && ! [ 'mouth', 'lid', 'gum', 'tongue' ].includes( name ) ? besideOf( skin, k, 1.2 * sort.long ) : null );
+	const jaw = jawOf( ground );
 	let all: Float32Array = new Float32Array( n * W );
 	for ( let i = 0; i < n; i ++ ) {
 
-		const sum = among( ground, places, i, w ) || 1, o = i * W;
+		const sum = among( ground, places, i, w, jaw ) || 1, o = i * W;
 		let L = 0;
 		for ( let k = 0; k < places.length; k ++ ) if ( w[ k ] ) { L += w[ k ] / sum * long[ k ]; for ( let m = 0; m < MORE.length; m ++ ) all[ o + 1 + m ] += w[ k ] / sum * more[ k ][ m ]; }
 		L = Math.exp( L );
@@ -198,7 +212,7 @@ export function layFur( ground: Ground, fur: Fur, { names, shares }: { names: st
 export const SLEEK: Sort = {
 	long: 9, lift: 38, lie: 0.3, lock: [ 0.05, 0.24 ], fine: 0.7,
 	outer: { width: [ 0.036, 0.006, 0.1 ], cover: 2.1, many: 1.3 }, wool: { width: [ 0.034, 0.002, 0.06 ], cover: 3.4, long: 0.62 },
-	stray: [ 0.1, 0.05 ], arc: 0.02, tuft: { apart: [ 0.16, 0.9, 3 ], grip: 0.35 }, fibre: { core: 0.42 },
+	stray: [ 0.1, 0.05 ], arc: 0.02, wave: [ 110, 6, 0.5 ], tuft: { apart: [ 0.16, 0.9, 3 ], grip: 0.35 }, fibre: { core: 0.42 },
 };
 
 /** A winter coat: long and thick, standing off the body over deep wool. A fox's, a snow leopard's, a squirrel's. */

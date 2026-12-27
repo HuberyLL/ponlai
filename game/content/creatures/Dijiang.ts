@@ -1,7 +1,7 @@
 // The dijiang ( 帝江, Shanhaijing: "its shape is like a yellow sack, red as cinnabar fire, six feet, four wings, all of a
 // piece and without a face; it knows how to sing and dance" ). A round furry beast as long as a big cat, honey yellow
 // below and red along its back; where another has a face there is one stroke of the same red that winds in; six short legs, and two pairs of wings.
-// Its numbers are millimetres ( game/tools/creatures/measures/dijiang.mjs ).
+// Its numbers are millimetres.
 import { PLUSH, type Act, type Fan, type Gait, type Hold, type Creature, type Tone, type Tread, type Wing } from '../../../packages/render/creatures.ts';
 import { TONES } from './Palette.ts';
 import { coverts, feather } from './Quills.ts';
