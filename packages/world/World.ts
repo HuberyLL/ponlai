@@ -141,7 +141,7 @@ export class OpenWorld {
 			const large = ( name: string, format: string, usage = own ): GpuTexture => texture( name, format, 1, usage, wide, high );
 			this.last = null;
 			this.whole = {
-				width: wide, height: high, steady: [ 0, 1 ].map( ( k ) => large( `steady ${ k }`, 'rgba16float' ) ), knows: [ 0, 1 ].map( ( k ) => large( `known ${ k }`, 'rg32float' ) ), sharp: large( 'sharp', 'rgba16float' ), shown: large( 'shown', 'rgba8unorm', own | TEXTURE.COPY_SRC ),
+				width: wide, height: high, steady: [ 0, 1 ].map( ( k ) => large( `steady ${ k }`, 'rgba16float' ) ), knows: [ 0, 1 ].map( ( k ) => large( `known ${ k }`, 'rgba16float' ) ), sharp: large( 'sharp', 'rgba16float' ), shown: large( 'shown', 'rgba8unorm', own | TEXTURE.COPY_SRC ),
 			};
 
 		}
