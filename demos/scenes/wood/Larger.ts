@@ -1,7 +1,7 @@
 // A picture drawn small and brought to its full size, with what the pictures before it have shown: by the game's own
 // upscaler (packages/render/post/fsr3/), since the light's cost is counted by the pixel.
 import type { WebGPURenderer } from 'three/webgpu';
-import { BUFFER, type Encoder, type GpuBuffer, type GpuTexture, type Kit } from '../../../packages/render/detail/index.ts';
+import { BUFFER, type GpuBuffer, type GpuTexture, type Kit } from '../../../packages/render/detail/index.ts';
 import type { Alone } from '../../../packages/render/post/fsr3/Alone.ts';
 import common from '../../../packages/render/light/common.wgsl?raw';
 import type { Place, PlaceView } from './Place.ts';
@@ -70,25 +70,8 @@ export class Larger {
 		kit.device.queue.writeBuffer( this.last, 0, Float32Array.of( ...this.was ?? now, this.step, this.light, 0, 0 ) );
 		this.was = now;
 		kit.computing( 'before', ( pass ) => kit.compute( 'before', [ common, place.sway.code, before ] ).run( pass, { eye, before: this.last, depth, facing, kind, frame, lit: inputs.colour, ahead: inputs.depth, went: inputs.moved, ...place.sway.bindings }, Math.ceil( w / 8 ), Math.ceil( h / 8 ) ) );
-		this.watched( () => fsr.run() );
+		kit.others( 'larger', () => fsr.run() );
 		kit.computing( 'full', ( pass ) => kit.compute( 'full', full ).run( pass, { bright, larger: output, sum: this.sum }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
-
-	}
-
-	/** The upscaler makes its passes itself: they are timed under one name, where passes are. */
-	private watched( run: () => void ): void {
-
-		const { kit: { device, watch } } = this, make = device.createCommandEncoder;
-		if ( ! watch ) return run();
-		device.createCommandEncoder = ( ...how ) => {
-
-			const encoder: Encoder = watch( make.apply( device, how ), 'larger' ), begins = encoder.beginComputePass;
-			encoder.beginComputePass = ( pass = {} ) => begins( { ...pass, label: 'larger' } );
-			return encoder;
-
-		};
-		run();
-		device.createCommandEncoder = make;
 
 	}
 

@@ -35,7 +35,8 @@ export class Alone {
 	private readonly sharpen: THREE.ComputeNode;
 	private readonly owned: THREE.Texture[] = [];
 
-	constructor( private readonly renderer: THREE.WebGPURenderer, private readonly small: Size, private readonly full: Size ) {
+	/** `gathers`: whether the sky is gathered like all else, or taken as each picture has it (Specialised.ts `skyPassThrough`), which is only for a sky that is steady by itself; and whether the colours are handed over between 0 and 1. */
+	constructor( private readonly renderer: THREE.WebGPURenderer, private readonly small: Size, private readonly full: Size, gathers: { sky?: boolean; bounded?: boolean } = {} ) {
 
 		const colour = this.texture( 'fsr colour', small, THREE.RGBAFormat, THREE.HalfFloatType ), depth = this.texture( 'fsr depth', small, THREE.RedFormat, THREE.FloatType ), moved = this.texture( 'fsr motion', small, THREE.RGBAFormat, THREE.HalfFloatType );
 		const output = this.texture( 'fsr sharpened', full, THREE.RGBAFormat, THREE.HalfFloatType ), handle = ( texture: THREE.Texture ) => ( { texture } );
@@ -47,7 +48,7 @@ export class Alone {
 		} as unknown as FrameGraph<unknown>;
 		const inputs = { hdr: handle( colour ), surfaceDepth: handle( depth ), velocity: handle( moved ), veilReactive: null, opaqueVelocity: null, linearDepth: handle( depth ), sceneColor: handle( colour ), opaqueColor: handle( colour ) } as unknown as Fsr3GraphInputs;
 		const settings = { ...structuredClone( QUALITY[ DEFAULT_QUALITY ].taa ), restSettle: Infinity };
-		const fsr = this.fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, exposure: () => float( 1 ), debugView: false } );
+		const fsr = this.fsr = new Fsr3Upscaler( renderer, graph, inputs, { settings, exposure: () => float( 1 ), debugView: false, skyPassThrough: ! gathers.sky, bounded: gathers.bounded } );
 		fsr.declare( graph, inputs );
 		for ( const resize of sized ) resize( full.width, full.height );
 		const last = ivec2( full.width - 1, full.height - 1 ), con = FsrRcasCon( 2 - 2 * settings.sharpness );
@@ -92,6 +93,13 @@ export class Alone {
 		jitter.prepare( camera, s.width, s.height, f.width / s.width, f.width );
 		fsr.prepareFrame( camera, s.width, s.height, f.width, f.height );
 		return [ - jitter.px.x, jitter.px.y ];
+
+	}
+
+	/** Forgets the pictures before the next one. */
+	reset(): void {
+
+		this.fsr.requestReset( 'asked' );
 
 	}
 

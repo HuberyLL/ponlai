@@ -77,10 +77,11 @@ export interface Fsr3PassKernels {
 type Size = { width: number, height: number };
 
 /**
- * `sampleColor` samples the input colour at a render uv (Specialised.ts `skyPassThrough`). `useLut`
+ * `sampleColor` samples the input colour at a render uv (Specialised.ts `skyPassThrough`); null
+ * accumulates the sky as all else. `useLut`
  * picks the Lanczos LUT for the history reprojection (upstream's choice on AMD hardware; Host.ts).
  */
-export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpscaleSize: Size, sampleColor: ( uv: N ) => N, useLut = false ): Fsr3PassKernels {
+export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpscaleSize: Size, sampleColor: ( ( uv: N ) => N ) | null, useLut = false ): Fsr3PassKernels {
 
 	const flags = b.flags;
 	const kernels = new Map<number, THREE.ComputeNode>();
@@ -166,7 +167,9 @@ export function createPassKernels( b: Fsr3Bindings, maxRenderSize: Size, maxUpsc
 
 				skipWorkgroupsOutside( dstGroups() );
 				const iPxHrPos = ivec2( globalId.xy );
-				skyPassThrough( b, iPxHrPos, sampleColor, () => AccumulatePixel( b, o, iPxHrPos ) );
+				const accumulate = () => AccumulatePixel( b, o, iPxHrPos );
+				if ( sampleColor ) skyPassThrough( b, iPxHrPos, sampleColor, accumulate );
+				else accumulate();
 
 			} );
 			case FFX_FSR3UPSCALER_PASS_DEBUG_VIEW: return kernel( 'DebugView', [ 8, 8 ], dst, () => {

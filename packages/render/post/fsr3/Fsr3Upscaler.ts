@@ -112,6 +112,11 @@ export interface Fsr3Options {
 	exposure: () => THREE.Node<'float'>;
 	// DRAW_DEBUG_VIEW over FSR's output: `?fsrDebug`, debug builds
 	debugView: boolean;
+	// the sky's pixels taken without a history (Specialised.ts `skyPassThrough`), the default: only for
+	// a sky that is steady by itself
+	skyPassThrough?: boolean;
+	// the colours lie between 0 and 1: FSR runs without its HDR flag and maps no tones itself
+	bounded?: boolean;
 }
 
 type Size = { width: number; height: number };
@@ -179,7 +184,8 @@ export class Fsr3Upscaler {
 	lastReset: string | null = null;
 	private readonly renderer: THREE.WebGPURenderer;
 	private readonly options: Fsr3Options;
-	private readonly flags = H.FFX_FSR3UPSCALER_ENABLE_HIGH_DYNAMIC_RANGE | H.FFX_FSR3UPSCALER_ENABLE_DEPTH_INVERTED | H.FFX_FSR3UPSCALER_ENABLE_DEPTH_INFINITE;
+	private readonly flags: number;
+	private static readonly FLAGS = H.FFX_FSR3UPSCALER_ENABLE_DEPTH_INVERTED | H.FFX_FSR3UPSCALER_ENABLE_DEPTH_INFINITE;
 	private context: H.Fsr3UpscalerContext;
 	// (until the canvas's size is known: large enough for SPD_MIPS's six levels)
 	private maxSize: Size = { width: 64, height: 64 };
@@ -212,6 +218,7 @@ export class Fsr3Upscaler {
 		this.renderer = renderer;
 		this.options = options;
 		this.settings = options.settings;
+		this.flags = Fsr3Upscaler.FLAGS | ( options.bounded ? 0 : H.FFX_FSR3UPSCALER_ENABLE_HIGH_DYNAMIC_RANGE );
 		const autoReactive = options.settings.autoReactive || debugFlags.fsrAutoReactive === true;
 		this.context = this.newContext();
 		// the internal resources, at a placeholder size until the canvas's is known, in upstream's
@@ -277,7 +284,7 @@ export class Fsr3Upscaler {
 		} );
 		const sampleColor = ( at: N ) => texture( g.texture( inputs.hdr ), at ).level( float( 0 ) );
 		this.bindings = new Fsr3Bindings( { ...description(), inputs: fsrInputs } );
-		this.kernels = createPassKernels( this.bindings, this.maxSize, this.maxSize, sampleColor );
+		this.kernels = createPassKernels( this.bindings, this.maxSize, this.maxSize, options.skyPassThrough === false ? null : sampleColor );
 		if ( autoReactive ) {
 
 			const tScene = texture( g.texture( inputs.sceneColor ) ), tOpaque = texture( g.texture( inputs.opaqueColor ) );
@@ -503,7 +510,8 @@ export class Fsr3Upscaler {
 
 	}
 
-	private requestReset( reason: string ): void {
+	/** The next frame starts without a history. */
+	requestReset( reason: string ): void {
 
 		this.resetReason ??= reason;
 
