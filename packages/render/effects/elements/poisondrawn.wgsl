@@ -28,6 +28,7 @@ struct Shown {
 	@location( 7 ) fresh: f32,         // how much of its ink is still there, however far it has been drawn out
 	@location( 8 ) hides: f32,         // how much of the light from all round is left there
 	@location( 9 ) @interpolate( flat ) gleams: vec3f,        // the way its skin has to face for its edges to glow
+	@location( 10 ) @interpolate( flat ) long: f32,           // how long a stroke is, metres
 }
 
 fn cellAt( p: vec3f ) -> vec3f { return ( p - box.low ) / ( box.cell * f32( CELLS_ ) ); }
@@ -52,6 +53,10 @@ fn cellAt( p: vec3f ) -> vec3f { return ( p - box.low ) / ( box.cell * f32( CELL
 	out.hides = left.y;
 	let lot = chances( vec3u( sheets[ sheet ].own, 71, sheets[ sheet ].brew ), 0 );
 	out.gleams = normalize( vec3f( lot.x, 0.8 * lot.y, lot.z ) * 2 - vec3f( 1, 1, 1 ) + 1e-3 );
+	// (what rolls over the ground is seen from above)
+	if ( brews[ sheets[ sheet ].brew ].pools > 0.5 ) { out.gleams.y = abs( out.gleams.y ); }
+	if ( sheets[ sheet ].what == SHEET && corners[ n ].ink < 0 ) { out.gleams *= 0.4; }
+	out.long = distance( corners[ sheet * CORNERS + ROUND / 2 ].at, corners[ sheet * CORNERS + CORNERS - ROUND / 2 ].at );
 	out.which = vec3u( sheets[ sheet ].brew, sheets[ sheet ].own, sheets[ sheet ].what );
 	out.clip = eye.toClip * vec4f( out.at, 1 );
 	out.clip += vec4f( eye.jitter.xy * out.clip.w, 0, 0 );
@@ -61,15 +66,48 @@ fn cellAt( p: vec3f ) -> vec3f { return ( p - box.low ) / ( box.cell * f32( CELL
 
 /** How deep the ink lies along the ray, and how much of the light of its edges is seen there (just within an outline: on the outline itself one would see the corners, as beads). Its skin glows: so that light, too, lies deepest where a fold turns its side to the eye, and draws the fold as one long line; a little of it runs along where the skin has become too thin and comes apart. */
 struct Deep { deep: f32, edge: f32 }
+
+/** How the ink of a stroke lies, over how much the brush gave: deepest along the shaft where it bore down, from there it has run out to both sides along the barbs, uneven, and stands a little thicker where it stopped (y: that rim alone); toward the tip the brush is dry, and its hairs part. */
+fn strokeAt( s: Shown, pen: f32 ) -> vec2f {
+
+	let a = clamp( 2 * s.spot.x * f32( ROUND ) / f32( ROUND - 1 ) - 1, - 1, 1 );
+	let from_shaft = abs( a );
+	let y = s.spot.y;
+	let own = f32( s.which.y ) * 0.137 + select( 0.0, 0.5, a < 0 );
+	let creeps = 0.03 * toward.w;
+	let m = y * s.long - 1.1 * from_shaft * pen;
+	let barbs = lumpsAt( vec3f( m * 5, from_shaft * 0.3 - creeps, own ) ).x + 0.8 * lumpsAt( vec3f( m * 15, from_shaft * 0.35 - creeps, own + 0.3 ) ).y;
+	let ends = 0.74 + 0.34 * lumpsAt( vec3f( y * s.long * 2.2, 0.2 * creeps, own + 0.6 ) ).z + 0.12 * barbs;
+	let wash = smoothstep( ends + 0.3, ends - 0.2, from_shaft );
+	let stopped = exp( - pow( ( from_shaft - ends ) / 0.08, 2 ) );
+	let shaft = exp( - pow( a / ( 0.13 + 0.1 * y ), 2 ) ) * ( 1 - 0.5 * y );
+	let hairs = lumpsAt( vec3f( y * 0.3, a * 1.7, f32( s.which.y ) * 0.211 ) ).w;
+	let dry = mix( 1, smoothstep( - 0.3, 0.25, hairs + 1.1 * ( 0.8 - y ) ), smoothstep( 0.6, 0.95, y ) );
+	let there = dry * smoothstep( 1.0, 0.93, from_shaft );
+	return vec2f( 1.7 * shaft + wash * ( 0.7 * exp( 1.2 * barbs ) + 0.3 * stopped ), stopped * wash ) * there;
+
+}
+
 fn deepAt( s: Shown ) -> Deep {
 
 	let b = brews[ s.which.x ];
 	let faces = abs( dot( normalize( s.faces ), normalize( s.at - eye.at.xyz ) ) );
-	let c = max( faces, 0.12 );
-	// (streaks are drawn out along the way it went)
-	let lumps = lumpsAt( vec3f( s.spot.x * 2, s.spot.y * 0.16, f32( s.which.y ) * 0.137 ) );
-	let wide = fwidth( s.spot.x ) * 2;
-	let thick = s.thick * exp( b.fine * clamp( 1.6 - 24 * wide, 0, 1 ) * 2.4 * lumps.x );
+	// How far it is in from where it turns away, metres, as the eye sees it: on a round thing the facing grows as the root of
+	// that. So a rim is as wide on a large sheet as on a small one, and never less than a pixel.
+	let pixel = distance( s.at, eye.at.xyz ) * 2 * length( eye.right.xyz ) / eye.right.w;
+	let inward = faces * pixel / max( 2 * fwidth( faces ), 1e-4 );
+	let narrow = 0.0022 + 0.6 * pixel;
+	let rim = exp( - inward / narrow ) * smoothstep( 0.0, 0.15, faces ) * sqrt( 0.004 / narrow );
+	// (a veil has a soft rim, and only what is thick a sharp one)
+	let c = max( faces, mix( 0.35, 0.12, smoothstep( 0.1, 0.6, s.thick ) ) );
+	// Ink is not even: it lies in threads that are drawn out along the way it went, broad ones, finer ones on them, and hair on
+	// those (each only where a pixel can show it). Where the sheet is thin they are all there is of it, and lie farther apart.
+	let own = f32( s.which.y ) * 0.137;
+	let lumps = lumpsAt( vec3f( s.spot.x * 2, s.spot.y * 0.16, own ) );
+	let wide = fwidth( s.spot.x );
+	let hair = vec2f( lumpsAt( vec3f( s.spot.x * 6 + 0.15 * lumps.y, s.spot.y * 0.3, own + 0.3 ) ).z, lumpsAt( vec3f( s.spot.x * 17 + 0.3 * lumps.y, s.spot.y * 0.5, own + 0.7 ) ).w ) * clamp( vec2f( 1.5 - 60 * wide, 1.5 - 170 * wide ), vec2f( 0 ), vec2f( 1 ) );
+	let threads = lumps.x + 0.8 * hair.x + 0.6 * hair.y;
+	let thick = s.thick * exp( 2.4 * b.fine * threads ) * mix( smoothstep( - 0.5, 0.6, threads ), 1, smoothstep( 0.1, 1.0, s.thick ) );
 	let l = log( max( s.thick, 1e-5 ) / b.tears ) + 0.9 * b.fine * lumps.x;
 	// (a line no thinner than a pixel, and as much the fainter as it is wider than it should be)
 	let line_ = max( 1.2 * fwidth( l ), 0.1 );
@@ -79,18 +117,35 @@ fn deepAt( s: Shown ) -> Deep {
 	let n = normalize( s.faces );
 	let arc = smoothstep( 0.3, 0.95, dot( n, s.gleams ) );
 	let comes = smoothstep( - 0.1, 0.5, lumpsAt( vec3f( s.spot.x * 1.5, s.spot.y * 0.8 - 0.12 * toward.w, f32( s.which.y ) * 0.271 + 0.3 ) ).y );
-	let bright = comes * mix( 0.03, 1, arc );
+	// (and only on the cap: a stem is seen from the side all along)
+	// Where it does not glow it does not end either, but goes over into what is round it, over two centimetres or three:
+	// only a rolled up edge is sharp.
+	let ends = mix( mix( 0.06, 1, smoothstep( 0.0, 0.026, inward ) ), 1, smoothstep( 0.2, 0.7, dot( n, s.gleams ) ) );
+	let bright = comes * mix( 0.03, 1, arc ) * ( 1 - smoothstep( 0.3, 0.6, s.spot.y ) );
 	// (what lies flat on the ground is all seen from the side: it would be nothing but light)
 	let lies = 1 - smoothstep( 0.8, 0.97, abs( normalize( s.faces ).y ) );
 	if ( s.which.z == BUBBLE ) {
 
 		// (a wall so thin that only its rim shows, just within the outline: on the outline itself the corners would)
-		let rim = pow( 1 - faces, 3 ) * smoothstep( 0.0, 0.3, faces );
-		return Deep( s.thick * ( 0.4 + 3 * rim ), 0.05 * rim );
+		let wall = pow( 1 - faces, 3 ) * smoothstep( 0.0, 0.3, faces );
+		return Deep( s.thick * ( 0.4 + 3 * wall ), 0.05 * wall );
 
 	}
-	if ( s.which.z != SHEET ) { return Deep( s.thick / c, 0.07 * pow( 1 - faces, 3 ) * smoothstep( 0.0, 0.3, s.thick ) ); }
-	return Deep( thick * mix( 0.25, 1, smoothstep( - 0.6, 0.6, l ) ) / c, ( 2.2 * pow( 1 - faces, 5 ) * smoothstep( 0.0, 0.22, faces ) * exp( - 0.8 * s.thick ) * ( 1 - exp( - 3 * s.thick ) ) * lies + 0.08 * torn ) * bright * s.fresh );
+	if ( s.which.z == STROKE ) {
+
+		let ink = strokeAt( s, b.pen );
+		let lies_ = s.thick * ink.x;
+		// (toward its tip its rim glows in short lines, now one side and now the other: in the dark that is seen, and that it is
+		// darker than what lies behind it)
+		let rolled = rim * ( 1 - exp( - 3 * lies_ ) ) * exp( - 0.4 * lies_ ) * mix( 0.05, 1, arc );
+		let line = smoothstep( 0.15, 0.55, lumpsAt( vec3f( s.spot.x * 0.5, s.spot.y * 1.6 - 0.1 * toward.w, own + 0.45 ) ).y );
+		return Deep( lies_ / max( faces, 0.25 ), ( 0.8 * rolled * comes + 0.5 * ink.y * ink.y * line ) * smoothstep( 0.55, 0.85, s.spot.y ) );
+
+	}
+	// (what it wells up in comes apart in streaks, and is not only fainter and fainter)
+	if ( s.which.z == WELL ) { return Deep( s.thick * smoothstep( - 0.35, 0.35, 0.8 * lumps.x + 1.5 * lumpsAt( s.at * 2.5 ).y + 1.1 * s.thick - 1.6 ) * smoothstep( 0.0, 0.6, faces ) / c, 0 ); }
+	if ( s.which.z != SHEET ) { return Deep( 1.6 * s.thick / c, 0 ); }
+	return Deep( thick * ends * mix( 0.25, 1, smoothstep( - 0.6, 0.6, l ) ) / c, ( 1.3 * rim * exp( - 0.5 * s.thick ) * ( 1 - exp( - 3 * s.thick ) ) * lies + 0.08 * torn ) * bright * s.fresh );
 
 }
 
@@ -162,13 +217,17 @@ fn sheenOf( b: Brew, s: Shown, d: vec3f, wet: f32 ) -> vec3f {
 	// Light that comes back from deep in it has gone through it twice: where there is much of it it is black, where there is
 	// little a grey breath, and only between the two does it show its colour.
 	let grey = dot( b.body, vec3f( 0.35 ) ) * vec3f( 0.95, 0.88, 1.1 );
-	let sends = mix( grey, b.body, smoothstep( 0.1, 0.9, deep ) ) * exp( - 0.5 * deep ) * ( s.even + s.beam ) + b.core * exp( - 0.35 * deep );
+	// And however much there is, a little comes back from its skin, brown as dried blood, so that one sees how deep it is.
+	let hue = mix( mix( grey, b.body, smoothstep( 0.1, 0.9, deep ) ) * exp( - 0.5 * deep ), b.body * vec3f( 0.5, 0.42, 0.3 ), smoothstep( 1.0, 4.0, deep ) * ( 0.55 + 0.45 * lumpsAt( vec3f( s.spot.x * 6, s.spot.y * 0.6, f32( s.which.y ) * 0.23 ) ).x ) );
+	// (what is turned to the eye is open to the light from there, however much lies behind it)
+	let sends = hue * ( s.even * ( ( 0.25 + 0.75 * s.hides ) / max( s.hides, 0.02 ) ) + s.beam ) + b.core * exp( - 0.35 * deep );
 	let d = normalize( s.at - eye.at.xyz );
-	let small = s.which.z != SHEET;
+	let small = s.which.z == BUBBLE || s.which.z == DROP || s.which.z == WELL;
 	// (a thread is too thin to mirror anything one could see)
 	let thread = s.which.z == DROP && s.spot.y < f32( THREAD ) / f32( ALONG );
 	let faces = abs( dot( normalize( s.faces ), d ) );
-	let wet = select( select( 0.6, 0.05, thread ), 0.35 * smoothstep( 0.0, 0.3, faces ), s.which.z == BUBBLE );
+	// (its rim is left dark: a drop is not a ring)
+	let wet = smoothstep( 0.0, 0.35, faces ) * select( select( 0.45, 0.03, thread ) * ( 1 - exp( - deep ) ), 0.35, s.which.z == BUBBLE );
 	let sheen = select( b.sheen * own * mix( 1, 0.4, smoothstep( 0.8, 0.97, abs( normalize( s.faces ).y ) ) ), vec3f( wet ), small ) * sheenOf( b, s, d, select( 0.0, 1.0, small ) );
 	return vec4f( ( sends * own + b.edge * ink.edge + sheen ) * exp( - b.takes * before ), 0 );
 

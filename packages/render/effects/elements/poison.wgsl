@@ -18,16 +18,22 @@ struct Brew {
 	tears: f32,       // how thin that is
 	core: vec3f,      // and the light of the rest of it
 	rides: f32,       // what part of it stays on a shape that goes by, and is not left behind
-	among: f32,       // on how much of each line it is let go, from where that begins
+	among: f32,       // on how much of each line it is let go, from where that begins; less than 0: from its end
 	hearts: f32,      // what part of it hardly goes anywhere, and lies thick in the middle of the shape
 	parts: f32,       // how strongly the caps come apart into smaller ones
-	spare: f32,
+	apart: f32,       // every so many-th line of the shape bears a stroke
+	pen: f32,         // how wide a stroke is at most, half across, metres
+	wells: f32,       // how many drops it wells up in at first
 }
-/** One of its sheets, one of its bubbles or one of its drops, and which of these it is. */
+/** One of its sheets, bubbles, drops or strokes, and which of these it is. */
 struct Sheet { brew: u32, own: u32, what: u32, spare: u32 }
 const SHEET = 0u;
 const BUBBLE = 1u;
 const DROP = 2u;
+/** What it wells up in at first, thick and round, before anything rolls off it. */
+const WELL = 3u;
+/** A stroke of a brush along one line of the shape: what a feather is in a painting. */
+const STROKE = 4u;
 /** So many rows of a drop are the thread it hangs from. */
 const THREAD = 18u;
 /** Where a corner is, and how much ink a sheet has there, as it was let go: less than 0 on one that hangs open, whose first and last corners round it are its edges. */

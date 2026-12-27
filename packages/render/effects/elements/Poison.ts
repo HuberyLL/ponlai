@@ -48,8 +48,14 @@ export interface Brewed {
 	hearts: number;
 	/** how strongly the caps come apart into smaller ones */
 	parts: number;
-	/** on how much of each line of a shape it is let go, from where the line begins: a body's lines run on into the air above it, as flames do, and ink does not */
+	/** on how much of each line of a shape it is let go, from where the line begins (a body's lines run on into the air above it, as flames do, and ink does not), or, less than 0, from where it ends */
 	among: number;
+	/** how many strokes of a brush lie on the shape, each along one of its lines and going with it: on every so many-th line (`apart`: a feather may be told by three), and how wide one is at most, half across, metres */
+	strokes: number;
+	apart: number;
+	pen: number;
+	/** how many thick drops it wells up in at first; 0: it is there at once */
+	wells: number;
 	/** how thin it is where it comes apart, and how brightly its edges glow there (in `hot`), and all of it (in `cool`) */
 	tears: number;
 	glow: number;
@@ -68,24 +74,29 @@ export interface Brewed {
 }
 
 export const poison = element<Brewed>( 'poison', {
-	many: 140, thick: 1.4, sinks: 0.09, rolls: 14, veils: 0.12, pools: 0, rides: 0.5, hearts: 0.25, parts: 1, among: 1, tears: 0.06, glow: 0.024, smoulders: 0.0004, fine: 0.4, body: [ 0.22, 0.08, 0.26 ], takes: [ 1, 1.4, 0.85 ],
+	many: 140, thick: 2.6, sinks: 0.09, rolls: 14, veils: 0.12, pools: 0, rides: 0.5, hearts: 0.25, parts: 1, among: 1, strokes: 0, apart: 1, pen: 0.05, wells: 3, tears: 0.06, glow: 0.024, smoulders: 0.0004, fine: 0.6, body: [ 0.22, 0.08, 0.26 ], takes: [ 1, 1.4, 0.85 ],
 	sheen: 0.9, bubbles: 8, drops: 5, blisters: 0.07,
-	broad: 0.05, lifts: 0.12, runs: 0.1, long: 1, lives: 2.2, clings: 3, curls: 0.4, frays: 0.5,
+	broad: 0.05, lifts: 0.12, runs: 0.1, long: 1, lives: 2.2, clings: 3, curls: 0.4, frays: 0.28,
 	hot: nightly( [ 0.5, 0.95, 0.05 ] ), cool: nightly( [ 0.3, 0.03, 0.42 ] ), gives: 0.00012,
 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const poisonOn: Fits<typeof poison> = {
-	stream: [ { what: { many: 730, broad: 0.095, lifts: 0.14, sinks: 0.2, veils: 0.2, lives: 1.8, hearts: 0.2, bubbles: 24, drops: 6 } } ],
-	person: [ { what: { many: 640, broad: 0.045, runs: 0.3, lifts: 0.05, sinks: 0.17, pools: 0.22, hearts: 0, among: 0.12, bubbles: 24, drops: 6 } } ],
-	ring: [ { what: { many: 420, hearts: 0.1 } } ],
-	blade: [ { what: { many: 260, broad: 0.028, hearts: 0.1 } } ],
-	wave: [ { what: { many: 700, broad: 0.14, glow: 0.12, pools: 0.85, rides: 1, hearts: 0, long: 0.4, lives: 1.2 } } ],
-	phoenix: [ { what: { many: 500, hearts: 0 } }, { what: { many: 180 } }, { what: { many: 320 } } ],
+	stream: [ { what: { many: 1200, broad: 0.05, thick: 1.8, frays: 0.5, lifts: 0.14, sinks: 0.17, veils: 0.2, lives: 1.8, hearts: 0.1, glow: 0.05, bubbles: 24, drops: 6, wells: 0 } } ],
+	person: [ { what: { many: 640, thick: 1.6, frays: 0.5, broad: 0.045, runs: 0.3, lifts: 0.05, sinks: 0.17, pools: 0.22, hearts: 0, among: 0.12, bubbles: 24, drops: 6, wells: 0 } } ],
+	ring: [ { what: { many: 420, hearts: 0.1, wells: 0 } } ],
+	blade: [ { what: { many: 260, broad: 0.028, hearts: 0.1, wells: 0 } } ],
+	wave: [ { what: { many: 640, broad: 0.3, thick: 4, rolls: 22, glow: 0.2, smoulders: 0.0006, pools: 1, bubbles: 0, drops: 0, rides: 1, hearts: 0, long: 0.4, lives: 1.2, wells: 0 } } ],
+	// (each feather is one stroke, and only its tip lets anything go)
+	phoenix: [
+		{ what: { strokes: 55, apart: 3, pen: 0.072, thick: 2, glow: 0.07, smoulders: 0.0002, gives: 0.00003, many: 90, broad: 0.032, among: - 0.12, hearts: 0, veils: 0, bubbles: 0, drops: 12, wells: 0 } },
+		{ what: { strokes: 38, apart: 1, pen: 0.055, thick: 3.5, glow: 0.05, smoulders: 0.0001, gives: 0.00003, many: 40, broad: 0.036, among: - 0.45, hearts: 0, veils: 0, bubbles: 4, drops: 3, wells: 0 } },
+		{ what: { strokes: 9, apart: 5, pen: 0.085, thick: 2, glow: 0.07, smoulders: 0.0002, gives: 0.00003, many: 60, broad: 0.032, among: - 0.2, hearts: 0, veils: 0, bubbles: 0, drops: 9, wells: 0 } },
+	],
 };
 
 /** The most sheets and energies at a time; corners to a sheet, places on it at which light is asked for, numbers of an energy, and cells each way in which it shades itself (poison.wgsl). */
-const SHEETS = 768, ENERGIES = 32, ROUND = 32, ALONG = 48, ASKS = 4, NUMBERS = 28, CELLS = 48;
+const SHEETS = 1280, ENERGIES = 32, ROUND = 32, ALONG = 48, ASKS = 4, NUMBERS = 32, CELLS = 48;
 const CORNERS = ROUND * ALONG;
 /** The corners of every square of a sheet, two triangles each; as it is drawn a sheet has one corner more round it (poison.wgsl `cornerOf`). */
 const SQUARES = Uint16Array.from( Array.from( { length: ( ALONG - 1 ) * ROUND }, ( _, n ) => { const a = Math.floor( n / ROUND ) * ( ROUND + 1 ) + n % ROUND, b = a + ROUND + 1; return [ a, a + 1, b + 1, a, b + 1, b ]; } ).flat() );
@@ -106,6 +117,7 @@ export class Poison implements Drawer {
 	private readonly airy: GpuBuffer;
 	private readonly brews: GpuBuffer;
 	private readonly sheets: GpuBuffer;
+	private readonly laid: GpuBuffer;
 	private readonly corners: GpuBuffer;
 	private readonly skins: GpuBuffer;
 	private readonly summed: GpuBuffer;
@@ -125,6 +137,7 @@ export class Poison implements Drawer {
 		this.airy = kit.uniform( 'which frame, for ink', new Uint32Array( 4 ) );
 		this.brews = kit.buffer( 'brews', ENERGIES * NUMBERS * 4, STORAGE | COPY_DST );
 		this.sheets = kit.buffer( 'sheets of ink', SHEETS * 16, STORAGE | COPY_DST );
+		this.laid = kit.buffer( 'corners of ink as they flow', SHEETS * CORNERS * 16, STORAGE );
 		this.corners = kit.buffer( 'corners of ink', SHEETS * CORNERS * 16, STORAGE );
 		this.skins = kit.buffer( 'skins of ink', SHEETS * CORNERS * 8, STORAGE );
 		this.summed = kit.buffer( 'cells of ink', CELLS ** 3 * 4, STORAGE | COPY_DST );
@@ -140,13 +153,13 @@ export class Poison implements Drawer {
 
 		const numbers = new Float32Array( ENERGIES * NUMBERS ), whole = new Uint32Array( numbers.buffer ), sheets: number[] = [], { queue } = this.lent.kit.device;
 		this.all = all.slice( 0, ENERGIES );
-		const wanted = this.all.map( ( { one } ) => Math.round( ( one.held.what as typeof poison ).many * Math.min( Math.sqrt( one.much ), 2 ) ) ), small = this.all.reduce( ( n, { one } ) => { const { bubbles, drops } = one.held.what as typeof poison; return n + bubbles + drops; }, 0 ), fits = Math.min( ( SHEETS - small ) / Math.max( wanted.reduce( ( a, b ) => a + b, 0 ), 1 ), 1 );
+		const wanted = this.all.map( ( { one } ) => Math.round( ( one.held.what as typeof poison ).many * Math.min( Math.sqrt( one.much ), 2 ) ) ), small = this.all.reduce( ( n, { one } ) => { const { bubbles, drops, wells, strokes } = one.held.what as typeof poison; return n + bubbles + drops + wells + strokes; }, 0 ), fits = Math.min( ( SHEETS - small ) / Math.max( wanted.reduce( ( a, b ) => a + b, 0 ), 1 ), 1 );
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { hot, cool, thick, sinks, rolls, veils, pools, rides, hearts, parts, among, tears, glow, smoulders, fine, body, takes, sheen, blisters, bubbles, drops } = one.held.what as typeof poison, count = Math.floor( wanted[ i ] * fits );
+			const { hot, cool, thick, sinks, rolls, veils, pools, rides, hearts, parts, among, apart, pen, wells, strokes, tears, glow, smoulders, fine, body, takes, sheen, blisters, bubbles, drops } = one.held.what as typeof poison, count = Math.floor( wanted[ i ] * fits );
 			whole.set( [ form, count ], i * NUMBERS );
-			numbers.set( [ thick, sinks * Math.sqrt( one.size ), rolls, veils, pools, fine, ...body, blisters * one.size, ...takes, sheen, ...hot.map( ( v ) => v * glow ), tears, ...cool.map( ( v ) => v * smoulders ), rides, among, hearts, parts ], i * NUMBERS + 2 );
-			[ count, bubbles, drops ].forEach( ( n, what ) => { for ( let own = 0; own < n; own ++ ) sheets.push( i, own, what, 0 ); } );
+			numbers.set( [ thick, sinks * Math.sqrt( one.size ), rolls, veils, pools, fine, ...body, blisters * one.size, ...takes, sheen, ...hot.map( ( v ) => v * glow ), tears, ...cool.map( ( v ) => v * smoulders ), rides, among, hearts, parts, apart, pen * one.size, wells ], i * NUMBERS + 2 );
+			[ count, bubbles, drops, wells, strokes ].forEach( ( n, what ) => { for ( let own = 0; own < n; own ++ ) sheets.push( i, own, what, 0 ); } );
 
 		} );
 		this.count = sheets.length / 4;
@@ -182,14 +195,14 @@ export class Poison implements Drawer {
 
 	find( { time, light, drift }: Moment ): void {
 
-		const { lent: { kit, told }, now, brews, sheets, corners, skins, box, summed, toward, shade } = this, { queue } = kit.device;
+		const { lent: { kit, told }, now, brews, sheets, laid, corners, skins, box, summed, toward, shade } = this, { queue } = kit.device;
 		this.time = time;
 		const { there } = this;
 		if ( there.length === 0 || this.count === 0 ) return;
 		queue.writeBuffer( now, 0, Float32Array.of( time, this.count, drift[ 0 ], drift[ 2 ] ) );
 		queue.writeBuffer( toward, 0, Float32Array.of( ...light.toward, time ) );
 		queue.writeBuffer( box, 0, this.around( there ) );
-		const bindings = { ...told(), ...light.ground, now, brews, sheets, corners, skins, box, summed, toward, shade, asked: this.asked.all }, groups = this.count * CORNERS / 64;
+		const bindings = { ...told(), ...light.ground, now, brews, sheets, laid, corners, skins, box, summed, toward, shade, asked: this.asked.all }, groups = this.count * CORNERS / 64;
 		kit.submit( 'no ink', ( encoder ) => encoder.clearBuffer( summed ) );
 		kit.computing( 'ink flows', ( pass ) => kit.compute( 'ink flows', FLOWS ).run( pass, bindings, groups ) );
 		kit.computing( 'skin of ink', ( pass ) => {
@@ -277,6 +290,6 @@ export class Poison implements Drawer {
 
 	}
 
-	destroy(): void { for ( const one of [ this.now, this.toward, this.box, this.takes, this.airy, this.brews, this.sheets, this.corners, this.skins, this.summed, this.lights, this.shade, this.squares, this.asked, ...this.pictures ] ) one.destroy(); }
+	destroy(): void { for ( const one of [ this.now, this.toward, this.box, this.takes, this.airy, this.brews, this.sheets, this.laid, this.corners, this.skins, this.summed, this.lights, this.shade, this.squares, this.asked, ...this.pictures ] ) one.destroy(); }
 
 }

@@ -6,13 +6,14 @@
 @group( 0 ) @binding( 1 ) var<storage, read> brews: array<Brew>;
 @group( 0 ) @binding( 2 ) var<storage, read> powers: array<Power>;
 @group( 0 ) @binding( 3 ) var<storage, read> sheets: array<Sheet>;
-@group( 0 ) @binding( 4 ) var<storage, read> corners: array<Corner>;
+@group( 0 ) @binding( 4 ) var<storage, read_write> corners: array<Corner>;
 @group( 0 ) @binding( 5 ) var<storage, read_write> skins: array<Skin>;
 @group( 0 ) @binding( 6 ) var<uniform> box: Box;
 @group( 0 ) @binding( 7 ) var<storage, read_write> summed: array<atomic<u32>>;
 @group( 0 ) @binding( 8 ) var<storage, read_write> asked: array<Speck>;
 @group( 0 ) @binding( 9 ) var shade: texture_storage_3d<rgba16float, write>;
 @group( 0 ) @binding( 10 ) var<uniform> toward: vec4f;                // where the sun or the moon stands
+@group( 0 ) @binding( 11 ) var<storage, read> laid: array<Corner>;      // the corners as the flow laid them
 
 const WHOLE_ = 4096.0;
 
@@ -26,20 +27,30 @@ const WHOLE_ = 4096.0;
 	let i = id.x % ROUND;
 	let j = id.x % CORNERS / ROUND;
 	let here = sheet * CORNERS;
-	let c = corners[ id.x ];
+	let c = laid[ id.x ];
 	let open = c.ink < 0;
-	let left = corners[ here + j * ROUND + select( ( i + ROUND - 1 ) % ROUND, max( i, 1 ) - 1, open ) ].at;
-	let right = corners[ here + j * ROUND + select( ( i + 1 ) % ROUND, min( i + 1, ROUND - 1 ), open ) ].at;
-	let before = corners[ here + ( max( j, 1 ) - 1 ) * ROUND + i ].at;
-	let after = corners[ here + min( j + 1, ALONG - 1 ) * ROUND + i ].at;
-	let faces = cross( right - left, after - before );
+	// A film has no crease: it bends as round as it is thick. So each corner lies between those round it, and faces as they do.
+	let l = select( ( i + ROUND - 1 ) % ROUND, max( i, 1 ) - 1, open );
+	let r = select( ( i + 1 ) % ROUND, min( i + 1, ROUND - 1 ), open );
+	let rows = array<u32, 3>( here + ( max( j, 1 ) - 1 ) * ROUND, here + j * ROUND, here + min( j + 1, ALONG - 1 ) * ROUND );
+	let a0 = laid[ rows[ 0 ] + l ].at;
+	let a1 = laid[ rows[ 0 ] + i ].at;
+	let a2 = laid[ rows[ 0 ] + r ].at;
+	let b0 = laid[ rows[ 1 ] + l ].at;
+	let b2 = laid[ rows[ 1 ] + r ].at;
+	let c0 = laid[ rows[ 2 ] + l ].at;
+	let c1 = laid[ rows[ 2 ] + i ].at;
+	let c2 = laid[ rows[ 2 ] + r ].at;
+	corners[ id.x ] = c;
+	if ( own.what == SHEET ) { corners[ id.x ].at = ( 4 * c.at + 2 * ( a1 + b0 + b2 + c1 ) + a0 + a2 + c0 + c2 ) / 16; }
+	let faces = cross( 0.25 * ( a2 - a0 + c2 - c0 ) + 0.5 * ( b2 - b0 ), 0.25 * ( c0 - a0 + c2 - a2 ) + 0.5 * ( c1 - a1 ) );
 	let area = 0.25 * length( faces );
 	// (as it was let go: a ring's worth round it, and as far along it as it went on the way)
 	let whole = ( 2 * PI * 0.7 * 0.4 * e.broad / f32( ROUND ) ) * ( 0.5 * ( b.sinks + 2 * b.rolls * e.broad ) * e.long / f32( ALONG ) );
-	// (bubbles and drops say themselves how much there is of them)
-	let thick = select( abs( c.ink ), b.thick * abs( c.ink ) * min( whole / max( area, 1e-9 ), 3.5 ), own.what == SHEET );
+	// (the others say themselves how much there is of them)
+	let thick = select( select( 1.0, b.thick, own.what == STROKE ) * abs( c.ink ), b.thick * abs( c.ink ) * min( whole / max( area, 1e-9 ), 3.5 ), own.what == SHEET );
 	skins[ id.x ] = Skin( pack2x16snorm( folded( normalize( faces + vec3f( 0, 1e-12, 0 ) ) ) ), thick );
-	if ( thick <= 0 || own.what != SHEET ) { return; }
+	if ( thick <= 0 || own.what == BUBBLE || own.what == DROP ) { return; }
 	let q = vec3i( floor( ( c.at - box.low ) / box.cell ) );
 	if ( any( q < vec3i( 0 ) ) || any( q >= vec3i( i32( CELLS_ ) ) ) ) { return; }
 	atomicAdd( &summed[ boxAt( vec3u( q ), vec3u( CELLS_ ) ) ], u32( WHOLE_ * min( thick * area / ( box.cell * box.cell ), 64 ) ) );

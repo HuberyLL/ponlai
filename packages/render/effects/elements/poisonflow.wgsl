@@ -10,7 +10,7 @@
 @group( 0 ) @binding( 1 ) var<storage, read> brews: array<Brew>;
 @group( 0 ) @binding( 2 ) var<storage, read> powers: array<Power>;
 @group( 0 ) @binding( 3 ) var<storage, read> sheets: array<Sheet>;
-@group( 0 ) @binding( 4 ) var<storage, read_write> corners: array<Corner>;
+@group( 0 ) @binding( 4 ) var<storage, read_write> laid: array<Corner>;
 
 const STEPS = 14u;
 const DOWN = vec3f( 0, - 1, 0 );
@@ -97,6 +97,69 @@ fn stirredAt( c: Carried, q: vec3f, second: f32 ) -> vec3f {
 
 }
 
+/** Where on a line something is let go, 0 to 1. */
+fn placeOn( b: Brew, lot: f32 ) -> f32 { return select( lot * b.among, 1 + lot * b.among, b.among < 0 ); }
+
+/** What it wells up in at first: a thick drop that swells, sags a little, and comes apart as the first of it rolls off. */
+fn welled( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
+
+	let t = now.x - f.begins;
+	let a = chances( vec3u( own.own, 61, e.seed ), 0 );
+	let l = chances( vec3u( own.own, 61, e.seed ), 1 );
+	let line_ = min( u32( a.x * f32( f.lines ) ), f.lines - 1 );
+	let copy = min( u32( a.z * f32( f.copies ) ), f.copies - 1 );
+	let from_line = placeOn( b, a.y );
+	let p = spotOf( f, line_, from_line, 0, copy, max( now.x, f.begins ) );
+	// (they lie in the middle of what is round there, so that they are one drop)
+	let other = spotOf( f, line_, fract( from_line + 0.27 ), 0, copy, max( now.x, f.begins ) );
+	let deep = min( distance( p.at, other.at ) / max( distance( p.off, other.off ), 0.1 ), 3 * e.broad );
+	let tip = PI * f32( j ) / f32( ALONG - 1 );
+	let round = 2 * PI * f32( i ) / f32( ROUND );
+	let way = vec3f( cos( round ) * sin( tip ), cos( tip ), sin( round ) * sin( tip ) );
+	// (it is never quite round: it wobbles as what it is filled with comes in)
+	let bulges = 1 + 0.12 * sin( 3 * way.x + 4 * l.x + 5 * t ) + 0.1 * sin( 3.7 * way.z + 2.1 * way.y + 6 * l.y - 4 * t ) + 0.6 * smoothstep( 0.35, 1.2, t ) * dot( curled( 1.3 * way + 7 * l ), way ) * 0.35;
+	let swells = smoothstep( 0.0, 0.5, t ) * ( 1 + 0.35 * smoothstep( 0.4, 1.3, t ) );
+	let r = e.broad * mix( 1.2, 1.9, l.z ) * swells * bulges;
+	let sinks = b.sinks * 0.7 * max( t - 0.3, 0 );
+	let at = p.at - p.off * deep + ( l - 0.5 ) * vec3f( 1.4, 0.7, 1.4 ) * e.broad * swells + way * vec3f( 1.12, 1, 1.12 ) * r - vec3f( 0, 0.4 * e.broad + sinks, 0 );
+	return Corner( at, 4 * smoothstep( 1.4, 0.5, t ) * step( 1e-3, t ) * min( muchAt( f, t ).x * 4, 1 ) );
+
+}
+
+/** A stroke of a brush: it lies along a line of the shape and goes with it, its end and its rims a little late, as in water. The line is where the brush bore down; both rims curl over here and there. */
+fn stroked( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
+
+	let apart = max( u32( b.apart ), 1 );
+	let n = own.own * apart + apart / 2;
+	let line_ = n % f.lines;
+	let copy = n / f.lines % f.copies;
+	let since = now.x - f.begins;
+	let x = f32( j ) / f32( ALONG - 1 );
+	let a = 2 * f32( i ) / f32( ROUND - 1 ) - 1;
+	let lot = chances( vec3u( own.own, 81, e.seed ), 0 );
+	let second = max( now.x - 0.12 * x * x - 0.05 * a * a, f.begins );
+	let p = spotOf( f, line_, x, 0, copy, second );
+	let side = normalize( cross( p.along, p.off ) + vec3f( 0, 0, 1e-5 ) );
+	// (where the lines lie close together, at the root of a wing or round a neck, so do the strokes)
+	let next = spotOf( f, ( line_ + apart ) % f.lines, x, 0, copy, second ).at;
+	let wide = clamp( 1.5 * distance( p.at, next ), 0.22 * b.pen, b.pen * mix( 0.85, 1.15, lot.x ) ) * mix( 0.35, 1, smoothstep( 0.0, 0.35, x ) ) * pow( max( 1 - x * x * x * x, 0 ), 0.8 ) + 1e-4;
+	let curl = 0.02 + 2.8 * smoothstep( 0.2, 0.95, sin( 8 * x + 6.3 * lot.y + 2.1 * sign( a ) - 0.7 * now.x ) ) * smoothstep( 0.05, 0.4, x );
+	let turn = curl * max( abs( a ) - 0.62, 0 ) / 0.38;
+	let r = 0.38 * wide / curl;
+	let across = sign( a ) * ( min( abs( a ), 0.62 ) * wide + r * sin( turn ) );
+	let up = r * ( 1 - cos( turn ) ) + 0.2 * wide * ( 1 - a * a );
+	let much = muchAt( f, since ).x;
+	let goes = select( 0, 1 - much, since > f.until );
+	var at = p.at + side * across + p.off * ( up + 0.003 * f32( own.own % 5 ) );
+	at += curled( p.own / 0.4 + vec3f( 0.1, - 0.3, 0.2 ) * now.x + 0.6 * lot ) * ( 0.03 * ( 0.15 * x + 0.6 * x * x + 0.3 * a * a ) * ( 1 + 3 * goes ) );
+	// (when it is over it comes off, its end first, and sinks)
+	at.y -= goes * goes * ( 0.15 + 0.35 * x );
+	// it is painted from its root to its tip
+	let painted = select( smoothstep( 0.85 * x, 0.85 * x + 0.15, much ), pow( much, 0.7 ), since > f.until );
+	return Corner( at, - max( painted * mix( 1.15, 0.7, x ), 1e-6 ) );
+
+}
+
 /** A bubble that swells on it and bursts; or a drop that hangs from it by a thread, tears off and falls. */
 fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner {
 
@@ -114,7 +177,7 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	let t = since - begins;
 	let part = t / period;
 	let round = 2 * PI * f32( i ) / f32( ROUND );
-	let p = spotOf( f, line_, a.y * b.among, 0, copy, f.begins + max( begins, 0 ) + select( t, e.clings * ( 1 - exp( - t / e.clings ) ), drop ) );
+	let p = spotOf( f, line_, placeOn( b, a.y ), 0, copy, f.begins + max( begins, 0 ) + select( t, e.clings * ( 1 - exp( - t / e.clings ) ), drop ) );
 	let there = muchAt( f, begins ).x * select( 0.0, 1.0, begins > 0 );
 	if ( ! drop ) {
 
@@ -162,7 +225,9 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	let f = formOf( b.form );
 	if ( own.what != SHEET ) {
 
-		corners[ id.x ] = blistered( b, e, f, own, id.x % ROUND, id.x % CORNERS / ROUND );
+		let i = id.x % ROUND;
+		let j = id.x % CORNERS / ROUND;
+		if ( own.what == STROKE ) { laid[ id.x ] = stroked( b, e, f, own, i, j ); } else if ( own.what == WELL ) { laid[ id.x ] = welled( b, e, f, own, i, j ); } else { laid[ id.x ] = blistered( b, e, f, own, i, j ); }
 		return;
 
 	}
@@ -176,13 +241,14 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	let period = long + life;
 	let once = f.until <= f.holds && f.lasts < period;
 	let turn = select( floor( since / period + first.x ), 0, once );
-	var begins = select( ( turn - first.x ) * period, 0.6 * first.x * f.lasts, once );
+	var begins = select( ( turn - first.x ) * period, 0.35 * first.x * f.lasts, once );
 	if ( turn == 0 && ! once ) {
 
 		// Each is somewhere in its turn at any time, so at the first moment most would have to have begun before that. Those begin
 		// at once instead, and are over the sooner, in time for their next turn.
 		let when = chances( vec3u( own.own, 22, e.seed ), 0 ).x;
-		begins = 1.3 * when * when;
+		// (where it wells up first, it rolls off that)
+		begins = 1.3 * when * when + select( 0.0, 0.38, b.wells > 0 );
 		let left = clamp( ( 1 - first.x ) - begins / period, 0.05, 1 );
 		long *= left;
 		life *= left;
@@ -213,13 +279,15 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	// straight threads if it were let go all along the way, so it is poured out at one place, and hardly comes along. Some of it
 	// stays on the shape itself, and slides back over it: the dense body that goes ahead of what hangs in the air behind.
 	let starts = f.begins + max( begins, 0 );
-	var from_line = a.y * b.among;
+	var from_line = placeOn( b, a.y );
 	let was = spotOf( f, line_, from_line, 0, copy, starts );
 	let fast = distance( spotOf( f, line_, from_line, 0, copy, starts + 0.04 ).at, was.at ) / 0.04;
 	let rides = fast * long > 6 * wide && o.y < b.rides;
 	// (most of that toward its head, where nothing hangs behind yet)
 	if ( rides ) { from_line = 1 - pow( 1 - from_line, 1.7 ); }
-	let pours = min( 1, 2.5 * wide / max( fast * long, 1e-4 ) );
+	// (so that each lies along the way it went, twice as long as it is wide, and what was let go last is a veil behind it)
+	let pours = min( 1, 5 * wide / max( fast * long, 1e-4 ) );
+	let trails = smoothstep( 3.0, 8.0, fast * long / wide );
 	let clings = min( e.clings, 1.5 * wide / max( fast, 1e-4 ) );
 	// (it runs down along what it is on, whichever way that lies)
 	let run = select( - was.along.y * e.runs, - 0.3 * fast, rides ) * mix( 0.5, 1.5, m.z );
@@ -234,7 +302,16 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	if ( pools ) {
 
 		// what has come down creeps away over the ground, in the same fingers
-		let from_there = select( was.at, h.at, rides );
+		var from_there = select( was.at, h.at, rides );
+		if ( rides ) {
+
+			// (what runs out runs out in front: on something round, all of it is let go near the rim)
+			let other = spotOf( f, line_, fract( from_line + 0.27 ), 0, copy, now.x );
+			let far = distance( h.at, other.at ) / max( distance( h.off, other.off ), 0.1 );
+			let flat_ = max( length( h.off.xz ), 1e-3 );
+			from_there += vec3f( h.off.x, 0, h.off.z ) * ( ( 1 / flat_ - 1 ) * mix( 0.6, 1.0, g.z ) * far );
+
+		}
 		let low = floorAt( from_there );
 		near = smoothstep( 2.4, 1.4, from_there.y - low );
 		let away = normalize( vec3f( was.off.x, 0, was.off.z ) + 0.6 * vec3f( l.x - 0.5, 0, l.y - 0.5 ) + vec3f( 1e-4, 0, 0 ) );
@@ -274,7 +351,7 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	// (wide ones that turn fast let go more; and what comes last is less and less, so that no stem ends as a pipe does)
 	var ink = wide / e.broad * ( b.sinks + 2 * c.turns ) / ( b.sinks + 2 * b.rolls * e.broad ) * smoothstep( 1.0, select( 0.8, 0.3, heart ), x );
 	// (one in three is a veil, through which the next is seen)
-	ink *= select( select( 0.7 + 0.8 * g.x, 0.25, g.x < 0.35 ), 4.0, heart );
+	ink *= select( select( 0.7 + 0.8 * g.x, 0.3, g.x < 0.35 ), 4.0, heart );
 	if ( open ) {
 
 		foot = c.u * ( across * 2.2 * wide ) + c.v * ( 0.6 * wide * sin( 2.6 * across + 6 * n.z ) ) + c.axis * ( 0.3 * wide * sin( 3.7 * across + 6 * n.y ) );
@@ -282,10 +359,15 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 
 	} else {
 
-		// a cap first, then the stem that hangs from it, thinner and thinner until it comes off
+		// A cap first; then the stem that hangs from it, thin, now a little more of it and now less, let go from a place that wanders,
+		// so that it hangs bent; and before long there is only a wisp that comes and goes, and then none.
 		let cap = min( x / 0.2, 1 );
-		let far = sqrt( 1 - ( 1 - cap ) * ( 1 - cap ) ) * mix( 1, 0.35, smoothstep( 0.15, 1.0, x ) );
+		let stem = smoothstep( 0.15, 0.6, x );
+		let far = sqrt( 1 - ( 1 - cap ) * ( 1 - cap ) ) * mix( 1, mix( 0.2, 0.75, trails ) * ( 1 + mix( 0.55, 0.2, trails ) * sin( 11 * x + 6 * n.y ) ), stem );
 		foot = ( c.u * cos( round ) + c.v * sin( round ) ) * ( FOOT * wide * far * ( 1 + 0.14 * sin( 2 * round + 6 * n.y ) + 0.09 * sin( 3 * round + 6 * n.z ) ) );
+		foot += ( c.u * sin( 6 * x + 6 * n.z ) + c.v * sin( 4.7 * x + 6 * m.z ) - c.u * sin( 6 * n.z ) - c.v * sin( 6 * m.z ) ) * ( 0.45 * wide * x );
+		ink *= mix( 1, smoothstep( 1.0, 0.6, x ) * smoothstep( - 0.7, 0.3, sin( 17 * x + 6 * n.y ) + 1.6 * ( 0.7 - x ) + 2 * trails ) * mix( 1, 0.4, trails ), stem );
+		if ( heart ) { ink *= 1 - smoothstep( 0.12, 0.45, x ); }
 		ink *= far;
 
 	}
@@ -329,6 +411,6 @@ fn blistered( b: Brew, e: Power, f: Form, own: Sheet, i: u32, j: u32 ) -> Corner
 	}
 	ink *= smoothstep( 1.0, 0.45, part ) * smoothstep( 0.0, 0.03, age ) * muchAt( f, leaves ).x;
 	ink = select( max( ink, 1e-6 ), 0, part >= 1 || since < leaves );
-	corners[ id.x ] = Corner( at, select( ink, - ink, open ) );
+	laid[ id.x ] = Corner( at, select( ink, - ink, open ) );
 
 }
