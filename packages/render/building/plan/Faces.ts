@@ -6,6 +6,7 @@
 // two pieces ever stand in the same place. Which of the two it is, is said for each end ( `ends` ).
 import { type Vec } from '../../vegetation/grown/Axis.ts';
 import type { Area, Oblong } from './Areas.ts';
+import { outlineOf } from './Arches.ts';
 import { type Hole, type Stretch, alongRun, headAt, joined, longOf } from './Courses.ts';
 import type { Wall } from './Skeleton.ts';
 
@@ -39,8 +40,16 @@ export function straightened<S extends Sided>( r: S, share = 0.4, most = 0.7 ): 
 
 }
 
-/** Every face of these walls. `out` of a wall, where it has one, says which of its two sides is the front; the left hand of its way otherwise. A wall in a curve has the faces of short straight ones. */
-export function facesOfWalls( walls: readonly Sided[] ): Face[] {
+/** The edge of an opening's head, from its left springing over the crown to the right one, or all round one that is a whole circle: along the wall, about its middle, and up from the springing. */
+function bowOf( { wide, rise = 0, arch, round }: Hole ): Array<readonly [ number, number ]> {
+
+	if ( ! arch || rise <= 0 ) return [];
+	const half = outlineOf( { as: arch, wide, rise }, 0, Math.max( 0.05, wide / 12 ) ), over = [ ...half.map( ( [ x, y ] ) => [ - x, y ] as const ), ...[ ...half ].reverse().slice( half[ half.length - 1 ][ 0 ] < 1e-6 ? 1 : 0 ) ];
+	return round ? [ ...over, ...over.slice( 1, - 1 ).map( ( [ x, y ] ) => [ - x, - y ] as const ), over[ 0 ] ] : over;
+
+}
+/** Every face of these walls. `out` of a wall, where it has one, says which of its two sides is the front; the left hand of its way otherwise. A wall in a curve has the faces of short straight ones. `arched`: an opening with an arch is open up to its crown and has a face under it, in short flat ones; otherwise a wall is only open up to where the arch springs. */
+export function facesOfWalls( walls: readonly Sided[], arched = false ): Face[] {
 
 	const all: Face[] = [];
 	for ( const chain of joined( walls.flatMap( ( w ) => straightened( w ) ) ) ) {
@@ -69,19 +78,22 @@ export function facesOfWalls( walls: readonly Sided[] ): Face[] {
 				const line = level ? [ [ long, high ], [ 0, high ] ] as const : [ ...r.head ].map( ( [ s, h ] ) => [ Math.max( 0, Math.min( long, on( s ) ) ), h ] as const ).sort( ( p, q ) => q[ 0 ] - p[ 0 ] ), roof = level ? line : [ [ long, headAt( r.head, back ? s0 : s1 ) ] as const, ...line.filter( ( [ s ] ) => s > 1e-3 && s < long - 1e-3 ), [ 0, headAt( r.head, back ? s1 : s0 ) ] as const ];
 				// (at an outer corner the wall whose way ends there goes through)
 				const ends = back ? [ end.outer ? 1 : 0, start.outer ? before < 0 ? 1 : - 1 : 0, 0, 1 ] as const : [ start.outer ? before < 0 ? 1 : - 1 : 0, end.outer ? 1 : 0, 0, 1 ] as const;
-				all.push( { as: hand === front ? 'front' : 'back', at, along, up: [ 0, 1, 0 ], out, long, high, area: { corners: [ [ 0, 0 ], [ long, 0 ], ...roof ], holes: holes.map( ringOf ) }, holes, ends, run: i } );
+				all.push( { as: hand === front ? 'front' : 'back', at, along, up: [ 0, 1, 0 ], out, long, high, area: { corners: [ [ 0, 0 ], [ long, 0 ], ...roof ], holes: arched ? ( r.holes ?? [] ).filter( ( h ) => h.head > h.foot || h.round ).map( ( h ) => { const bow = bowOf( h ), [ p, q ] = [ h.at - h.wide / 2, h.at + h.wide / 2 ]; return [ ...h.round ? [] : [ [ p, h.foot ], ...bow.length ? [] : [ [ p, h.head ], [ q, h.head ] ] ], ...bow.slice( 0, h.round ? - 1 : undefined ).map( ( [ x, y ] ) => [ h.at + x, h.head + y ] ), ...h.round ? [] : [ [ q, h.foot ] ] ].map( ( [ a, b ] ) => [ on( a ), Math.min( b, high ) ] as const ); } ) : holes.map( ringOf ) }, holes, ends, run: i } );
 
 			}
 			const shut = ( as: Face[ 'as' ], at: Vec, along: Vec, up: Vec, out: Vec, long: number, high: number ): void => { if ( long > 1e-3 && high > 1e-3 ) all.push( { as, at, along, up, out, long, high, area: { corners: ringOf( [ 0, long, 0, high ] ), holes: [] }, holes: [], ends: [ - 1, - 1, as === 'end' ? 0 : as === 'jamb' ? 0 : - 1, as === 'end' ? 1 : as === 'jamb' ? 0 : - 1 ], run: i } ); };
 			const half = r.thick / 2, back: Vec = [ - d[ 0 ], 0, - d[ 2 ] ], right: Vec = [ - left[ 0 ], 0, - left[ 2 ] ];
 			if ( before < 0 ) shut( 'end', plus( r.from, left, half ), right, [ 0, 1, 0 ], back, r.thick, headAt( r.head, 0 ) );
 			if ( next < 0 ) shut( 'end', plus( r.to, left, - half ), left, [ 0, 1, 0 ], d, r.thick, headAt( r.head, l ) );
-			for ( const { at: m, wide, foot, head } of r.holes ?? [] ) {
+			for ( const hole of r.holes ?? [] ) {
+				const { at: m, wide, foot, head } = hole, bow = arched ? bowOf( hole ) : [];
+				for ( let k = 1; k < bow.length; k ++ ) { const [ [ x0, y0 ], [ x1, y1 ] ] = [ bow[ k - 1 ], bow[ k ] ], far = Math.hypot( x1 - x0, y1 - y0 ), [ u, v ] = [ ( x1 - x0 ) / far, ( y1 - y0 ) / far ]; shut( 'head', plus( plus( r.from, d, m + x0, left, half ), [ 0, 1, 0 ], head + y0 ), [ d[ 0 ] * u, v, d[ 2 ] * u ], right, [ d[ 0 ] * v, - u, d[ 2 ] * v ], far, r.thick ); }
+				if ( arched && hole.round ) continue;
 
 				const a = plus( r.from, d, m - wide / 2, [ 0, 1, 0 ], foot ), b = plus( r.from, d, m + wide / 2, [ 0, 1, 0 ], foot ), tall = Math.min( head, high ) - foot;
 				shut( 'jamb', plus( a, left, - half ), left, [ 0, 1, 0 ], d, r.thick, tall );
 				shut( 'jamb', plus( b, left, half ), right, [ 0, 1, 0 ], back, r.thick, tall );
-				if ( head < high - 1e-3 ) shut( 'head', plus( a, left, half, [ 0, 1, 0 ], tall ), d, right, [ 0, - 1, 0 ], wide, r.thick );
+				if ( head < high - 1e-3 && ! bow.length ) shut( 'head', plus( a, left, half, [ 0, 1, 0 ], tall ), d, right, [ 0, - 1, 0 ], wide, r.thick );
 				if ( foot > 1e-3 ) shut( 'sill', plus( a, right, half ), d, left, [ 0, 1, 0 ], wide, r.thick );
 
 			}

@@ -42,6 +42,7 @@ import { EUROPE_WALLS, EUROPE_WALL_SAMPLES } from './europe/Walls.ts';
 import { EUROPE_WOODS, EUROPE_WOOD_SAMPLES } from './europe/Woods.ts';
 import { EUROPE_METALS, EUROPE_METAL_SAMPLES } from './europe/Metals.ts';
 import { EUROPE_GLASS, EUROPE_GLASS_SAMPLES } from './europe/Glass.ts';
+import { DENSE_WORKS, DENSE_WORK_SAMPLES } from './dense/Works.ts';
 import { DESERT_WORKS, DESERT_WORK_SAMPLES } from './desert/Works.ts';
 import { EUROPE_WORKS, EUROPE_WORK_SAMPLES } from './europe/Works.ts';
 import { ANCIENT } from './ancient/Lists.ts';
@@ -60,6 +61,8 @@ import { JAPAN_PART_SAMPLES } from './japan/Parts.ts';
 import { JAPAN_WHOLE_SAMPLES } from './japan/Wholes.ts';
 import { EUROPE_FOLK_SAMPLES } from './europe/Folk.ts';
 import { OTHERS_WORKS, OTHERS_WORK_SAMPLES } from './others/Works.ts';
+import { EUROPE1500_SCENE_SAMPLES } from './europe1500/Scenes.ts';
+import { EUROPE1500_WHOLE_SAMPLES, EUROPE1500_WORKS } from './europe1500/Wholes.ts';
 import type { Sample } from './Laying.ts';
 import { type Era, TRIBE } from './Tribe.ts';
 
@@ -191,6 +194,7 @@ export const TABLES = apart( {
 	desertWorks: { numbers: DESERT_WORKS, samples: DESERT_WORK_SAMPLES },
 	othersWorks: { numbers: OTHERS_WORKS, samples: OTHERS_WORK_SAMPLES },
 	europeFolk: { numbers: EUROPE_WORKS, samples: EUROPE_FOLK_SAMPLES },
+	denseWorks: { numbers: DENSE_WORKS, samples: DENSE_WORK_SAMPLES },
 	cityConcrete: { numbers: CITY_CONCRETE, samples: CITY_CONCRETE_SAMPLES },
 	cityTiles: { numbers: CITY_TILES, samples: CITY_TILE_SAMPLES },
 	cityGrounds: { numbers: CITY_GROUNDS, samples: CITY_GROUND_SAMPLES },
@@ -208,6 +212,7 @@ export const TABLES = apart( {
 	romeRoofs: { numbers: ROME_ROOFS, samples: ROME_ROOF_SAMPLES },
 	romeFloors: { numbers: ROME_FLOORS, samples: ROME_FLOOR_SAMPLES },
 	romeWholes: { numbers: ROME_WORKS, samples: ROME_WHOLE_SAMPLES },
+	europe1500Wholes: { numbers: EUROPE1500_WORKS, samples: { ...EUROPE1500_WHOLE_SAMPLES, ...EUROPE1500_SCENE_SAMPLES } },
 	ancientWholes: { numbers: ANCIENT, samples: ANCIENT_WHOLE_SAMPLES },
 	ancientParts: { numbers: ANCIENT, samples: ANCIENT_PART_SAMPLES },
 	indiaWholes: { numbers: INDIA, samples: INDIA_WHOLE_SAMPLES },
