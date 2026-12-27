@@ -52,6 +52,8 @@ async function start(): Promise<void> {
 		console.error( event.error.message );
 
 	} );
+	// ( asked for first, for it comes while the world does )
+	const upscaler = Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/post/fsr3/Alone.ts' ) ] );
 	const place = `artifacts/world/${ query.get( 'world' ) ?? 'coast' }/`, file = async ( name: string, headers: Record<string, string> = {}, at = place, cache: RequestCache = 'default' ): Promise<ArrayBuffer> => {
 
 		const r = await fetch( at + name, { headers, cache } );
@@ -82,7 +84,7 @@ async function start(): Promise<void> {
 	// ( the grown clouds of the sky lie beside the worlds: 0.7 GB that no release holds yet )
 	const book = 'artifacts/world/sky/packed/', sky = await Sky.over( kit, JSON.parse( new TextDecoder().decode( await file( 'index.json', {}, book ) ) ) as BookFile, bookAt( new URL( book, location.href ).href ), await file( 'stars.bin', {}, `${ import.meta.env.BASE_URL }sky/` ) );
 	// ( the upscaler, FSR 3, makes its shaders with three.js on the same device. The clouds behind the picture are shifted with it and have no past of their own: the sky is gathered like all else )
-	const [ { WebGPURenderer }, { Alone } ] = await Promise.all( [ import( 'three/webgpu' ), import( '../../packages/render/post/fsr3/Alone.ts' ) ] ), renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
+	const [ { WebGPURenderer }, { Alone } ] = await upscaler, renderer = new WebGPURenderer( { device, canvas: document.createElement( 'canvas' ), antialias: false } as object );
 	await renderer.init();
 	const world = new OpenWorld( kit, cooked, readTiles( new Float64Array( list ) ), ( from, bytes ) => some( 'tiles.bin', from, bytes ), { height: new Float32Array( heights ), above: new Uint8Array( above ), tides: cooked.sea === null ? null : new Float32Array( await file( 'tides.bin' ) ), rivers: new Float32Array( rivers ) }, surfaces, things, baked.layers.find( ( l ) => l.name === 'turf' )!.mean, sky, await Swell.draw( kit ), ( drawn, shown ) => new Alone( renderer, drawn, shown, { sky: true, bounded: true } ) );
 
