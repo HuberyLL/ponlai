@@ -29,6 +29,9 @@ export interface DapplesOptions {
 const LAG = 0.0018;
 /** And over so much of a level's reach the eye goes on until most of its picture is new: what came in at its edge may have been told by a coarser map. */
 const RENEWS = 0.25;
+/** A level of whose picture less than this would be new waits for its next turn: nothing is drawn while eye and sun stand still, and to one who walks a level goes on
+ * once for each twenty-fifth of its reach. Till then it ends so much nearer before them, where the next one tells the same. */
+const LEAST = 0.15;
 /** Which levels take turns to be drawn: the finest every other time. And over so many pictures each is spread, all that one costs the same. */
 const TURNS = [ 0, 1, 0, 2 ];
 const SPREAD = 4;
@@ -113,6 +116,7 @@ export class Dapples {
 			const c = onTexels( [ middle[ 0 ], middle[ 1 ] - deep + high / 2, middle[ 2 ] ], u, v, half.map( ( h ) => 2 * h / size ), old ? stands[ level ].middle : undefined );
 			// (a level that has not been drawn for a while has further to go)
 			const was = stands[ level ], off = ( a: Vec, b: Vec ) => Math.hypot( ...a.map( ( v, i ) => v - b[ i ] ) ), share = old ? 1 - Math.exp( - off( toward, was.toward ) / LAG - off( c, was.middle ) / ( RENEWS * reach ) ) : 1;
+			if ( share < LEAST ) return;
 			stands[ level ] = { middle: c, toward };
 			// (it is drawn where there is room, and takes that place when it is done)
 			const { rooms } = this, last = rooms[ old ? level : levels.length ] * SHEETS / 4, layer = rooms[ old ? levels.length : level ] * SHEETS / 4;
@@ -141,12 +145,13 @@ export class Dapples {
 			}
 
 		} );
-		if ( old ) {
+		if ( ! old ) this.told( packed );
+		else if ( this.ones.length ) {
 
 			this.going = { level: own, numbers: packed, done: 0 };
 			queue.writeBuffer( this.coming, 0, packed );
 
-		} else this.told( packed );
+		}
 
 	}
 
@@ -172,6 +177,7 @@ export class Dapples {
 	draw(): void {
 
 		const { going, ones, rooms } = this, levels = this.maps.options.levels.length;
+		if ( ! ones.length ) return;
 		if ( ! going ) {
 
 			this.landing( this.numbers, this.lands );
