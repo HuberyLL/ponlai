@@ -146,6 +146,14 @@ export function tieHead( mesh: GrownMesh, tie: Lashing, solids: readonly Solid[]
 
 }
 
+/** Ties two round things that lie side by side along x, one on the other: the lower with its top at the height 0, the upper with its underside there. The rope goes round both, turn beside turn. */
+export function tieBeside( mesh: GrownMesh, tie: Lashing, solids: readonly Solid[], lower: number, upper: number, seed: number ): Vec[] {
+
+	const rng = mulberry32( seed ), own = rng() * 100, d = tie.rope.thick, turns = 2 * tie.turns + tie.round, wide = Math.max( lower, upper ) + tie.spread;
+	return draw( mesh, tie, wound( [ { turns, at: ( angle, turn ) => { const s = Math.sin( angle ); return [ ( turn - turns / 2 ) * d * 1.04 + 0.6 * d * noise3( turn * 1.1, own, 3.1 ), s > 0 ? s * ( 2 * upper + d ) : s * ( 2 * lower + d ), wide * Math.cos( angle ) ]; } } ] ), solids, rng );
+
+}
+
 /** Pulls the line taut, its two ends drawn away from the logs, and lays the rope in it. Returns where it came to lie. */
 function draw( mesh: GrownMesh, tie: Lashing, line: Vec[], solids: readonly Solid[], rng: Rng ): Vec[] {
 

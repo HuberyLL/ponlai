@@ -36,6 +36,8 @@ export interface LaidRope {
 	/** the mesh: metres between two rows along it, and columns to a yarn */
 	fine: number;
 	columns: number;
+	/** laid as one tube whose skin winds as its strands do, so many columns to a strand ( even ), with no yarn or fibre of its own: a hundredth of the triangles, for whoever stands a stride away or further */
+	whole?: number;
 }
 
 /** The line through points, its points `step` apart, its corners rounded within a step or two. */
@@ -61,6 +63,7 @@ export function evenly( points: readonly Vec[], step: number ): Vec[] {
 /** Lays a rope along a line. */
 export function layRope( mesh: GrownMesh, rope: LaidRope, points: readonly Vec[], seed: number ): void {
 
+	if ( rope.whole ) { layWhole( mesh, rope, rope.whole, points, seed ); return; }
 	const rng = mulberry32( seed ), own = rng() * 200, D = rope.thick, line = axisThrough( evenly( points, rope.fine ), [ 0.31, 0.9, 0.3 ] ), n = line.steps, stride = line.length / n;
 	// (three strands of 0.26 of it lie a little into one another, as pressed ones do)
 	const thick = rope.strands === 3 ? 0.262 : rope.strands === 2 ? 0.29 : 0.21, centre = 0.5 - thick, sides = rope.yarns * rope.columns, out = mesh.surface( rope.yarn ), m = sides + 1;
@@ -113,6 +116,45 @@ export function layRope( mesh: GrownMesh, rope: LaidRope, points: readonly Vec[]
 
 	}
 	addFuzz( mesh.surface( rope.fibre ), rope, line, rng );
+
+}
+
+/** A rope as one tube: round its section a lobe for each strand, and the lobes go round it as the strands do. Where its rows lie too far apart to follow them it is plainly round. */
+function layWhole( mesh: GrownMesh, { yarn, thick, strands, pitch, uneven, age, motley, fine }: LaidRope, columns: number, points: readonly Vec[], seed: number ): void {
+
+	const rng = mulberry32( seed ), own = rng() * 200, line = axisThrough( evenly( points, fine ), [ 0.31, 0.9, 0.3 ] ), n = line.steps, stride = line.length / n, once = pitch * thick;
+	const parts = 1 - smoothstep( 0.16, 0.3, stride / once ), sides = parts > 0 ? strands * columns : Math.max( 5, strands * 2 ), out = mesh.surface( yarn ), m = sides + 1, first = out.count, r = strands === 2 ? 0.27 : 0.262, c = 0.5 - r, tile = ROUND * r * thick;
+	const tones = Array.from( { length: strands }, (): Tone => [ Math.max( 0, Math.min( 1, age + 0.1 * motley * gauss( rng ) ) ), vary( rng, 0.12 * motley ), 0.3 * motley * gauss( rng ), rng() ] ), grid: Vec[] = [], dark: number[] = [];
+	for ( let i = 0, turn = rng() * ROUND; i <= n; i ++ ) {
+
+		const s = i * stride, side = cross( line.t[ i ], line.n[ i ] ), swell = thick * ( 1 + 0.09 * uneven * noise3( s / thick * 0.4, own, 4.4 ) ) * ( Math.min( i, n - i ) ? 1 : 0.55 );
+		turn += parts > 0 ? ROUND * stride / once * ( 1 + 0.5 * uneven * noise3( s / thick * 0.12, own, 1.1 ) ) : 0;
+		for ( let j = 0; j <= sides; j ++ ) {
+
+			// (from the middle of the nearest strand, and how far out its skin lies there)
+			const a = ( j % sides ) / sides * ROUND, off = Math.abs( a / ROUND * strands - Math.round( a / ROUND * strands ) ) / strands * ROUND, lobe = c * Math.cos( off ) + Math.sqrt( Math.max( 0, r * r - ( c * Math.sin( off ) ) ** 2 ) ), q = swell * mix( 0.47, lobe, parts ), b = a + turn;
+			grid.push( along( along( line.p[ i ], line.n[ i ], q * Math.cos( b ) ), side, q * Math.sin( b ) ) );
+			dark.push( 0.5 * parts * ( off / Math.PI * strands ) ** 3 );
+
+		}
+
+	}
+	const normals = gridNormals( grid, n, sides, true );
+	for ( let i = 0; i < grid.length; i ++ ) {
+
+		const s = Math.floor( i / m ) * stride, j = i % m, tone = tones[ Math.round( ( j % sides ) / sides * strands ) % strands ], worn = 0.2 * noise3( s / thick * 0.35, own + j * 0.4, 9.9 );
+		out.vertex( grid[ i ], normals[ i ], j / sides * strands, s / tile + own, [ Math.max( 0, Math.min( 1, tone[ 0 ] + dark[ i ] + worn ) ), tone[ 1 ], tone[ 2 ], tone[ 3 ] ], s, 0, tone[ 3 ] );
+
+	}
+	out.grid( first, n, sides );
+	for ( const e of [ 0, 1 ] as const ) {
+
+		const i = e * n, t = line.t[ i ], back: Vec = e ? t : [ - t[ 0 ], - t[ 1 ], - t[ 2 ] ], q = out.count, tone: Tone = [ Math.min( 1, age + 0.2 ), 1, 0, 0.5 ];
+		out.vertex( line.p[ i ], back, 0.5, own, tone, 0, 0, 0.5 );
+		for ( let j = 0; j <= sides; j ++ ) out.vertex( grid[ i * m + j ], back, 0.5 + 0.2 * Math.cos( j ), own + 0.2 * Math.sin( j ), tone, 0, 0, 0.5 );
+		for ( let j = 0; j < sides; j ++ ) if ( e ) out.index.push( q, q + 1 + j, q + 2 + j ); else out.index.push( q, q + 2 + j, q + 1 + j );
+
+	}
 
 }
 
