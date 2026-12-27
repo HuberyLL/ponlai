@@ -1,4 +1,4 @@
-// needs: frame.wgsl, format.wgsl, wind.wgsl, ask.wgsl, paint.wgsl, spread.wgsl
+// needs: frame.wgsl, format.wgsl, wind.wgsl, ask.wgsl, paint.wgsl, spread.wgsl, damp.wgsl and washed.wgsl ( of the water )
 // Asks the triangle behind each pixel what is seen there, and writes it down as the ground does it: colour, roughness, the
 // way it faces, how much comes through it and how far what is gathered in it agrees.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -33,6 +33,7 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 	let face = select( 1, faceSeen( a.normal / max( long, 1e-4 ), agree, v ), sheet );
 	let p = painted( a, face );
 	var colour = p.front;
+	var rough = p.rough;
 	var through = 0.0;
 	var n = p.normal;
 	if ( p.sheet ) {
@@ -41,8 +42,15 @@ fn grey( c: vec3f ) -> f32 { return dot( c, vec3f( 0.25, 0.65, 0.1 ) ); }
 		through = clamp( grey( p.through ) / max( grey( colour ), 1e-3 ) / 1.15, 0, 1 );
 		if ( dot( n, v ) < 0 ) { n = -n; }
 
+	} else if ( a.rest.y < frame.lens.w + 4 ) {
+
+		// ( a stone on the shore is wet as the ground that it lies on )
+		let wet = washedAt( a.rest, a.rest.y - groundUnder( a.rest.xz ) );
+		colour = mix( colour, dampOf( colour, PORES_ROCK ), wet.y );
+		rough = roughOf( rough, vec2f( wet.x * wet.y, wet.y ) );
+
 	}
-	textureStore( colours, at.xy, vec4f( sqrt( max( colour, vec3f( 0 ) ) ), p.rough ) );
+	textureStore( colours, at.xy, vec4f( sqrt( max( colour, vec3f( 0 ) ) ), rough ) );
 	let now = movedAt( a.rest, a.sway, frame.eye.w );
 	textureStore( moves, at.xy, vec4f( now - movedAt( a.rest, a.sway, frame.was.x ), f32( a.material + 3 ) ) );
 	let own = select( a.flat_, - a.flat_, dot( a.flat_, v ) < 0 );

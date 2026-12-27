@@ -1,4 +1,4 @@
-// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl, facets.wgsl and what that needs
+// needs: aloft.wgsl, frame.wgsl, shadows.wgsl, kinds.wgsl, facets.wgsl and what that needs, sea.wgsl and what answers frothAt
 // Lights the water: a part of the light is mirrored by its face, the rest goes down, loses its red in every metre, meets the
 // ground, and comes back with what the water itself has scattered on the way. Foam lies on it, white as it is thick.
 @group( 0 ) @binding( 0 ) var<uniform> frame: Frame;
@@ -13,6 +13,8 @@
 
 @group( 0 ) @binding( 60 ) var met: texture_2d<f32>;                      // what stands where it mirrors ( mirrors.wgsl )
 
+/** how much more of the light that comes through water goes on almost straight than is turned any other way, about 30 degrees round the sun */
+const FORWARD = 5.0;
 /** how many pixels tell one what it mirrors, and which */
 const ASKS = 5;
 const NEXT = array<vec2i, 9>( vec2i( 0, 0 ), vec2i( 1, 0 ), vec2i( -1, 0 ), vec2i( 0, 1 ), vec2i( 0, -1 ), vec2i( 1, 1 ), vec2i( -1, -1 ), vec2i( 1, -1 ), vec2i( -1, 1 ) );
@@ -83,9 +85,24 @@ fn mirroredAt( pixel: vec2u, v: vec3f ) -> Mirrored {
 	let gone = exp( -takes * long );
 	let own = light * select( OWN, RIVER_OWN, river ) * ( 1 - exp( -fills * long ) );
 	var c = select( vec3f( 0 ), textureLoad( lit, spot, 0 ).rgb, ground > 0 ) * gone + own;
-	// where a wave stands thin before the sun its light comes through
-	let through_ = pow( max( 0.0, dot( way, normalize( sun + n * 0.35 ) ) ), 4.0 ) * max( 0.0, 1 - n.y ) * 2.4;
-	c += sunny * vec3f( 0.02, 0.12, 0.1 ) * through_ * select( 1.0, 0.2, river );
+	// where a crest stands before the sun its light comes through: what enters at the back of so much water is scattered on, forward most of all
+	let crest = p.y - frame.lens.w;
+	if ( ! river && crest > 0.05 ) {
+
+		let level_way = normalize( vec3f( way.x, 0, way.z ) );
+		let back_lit = max( dot( level_way, sun ), 0.0 ) * smoothstep( 0.02, 0.3, dot( n.xz, -level_way.xz ) );
+		let thick = 2 * crest / max( length( n.xz ) / max( n.y, 0.1 ), 0.25 );
+		c += sunny / PI * back_lit * OWN * FORWARD * ( 1 - exp( -FILLS * thick ) ) * exp( -TAKES * thick );
+
+	}
+
+	// ---- what the air in it does: water full of bubbles is milky, and sends the light back before it gets down
+	var froth = vec4f( 0 );
+	if ( far < 900 ) { froth = frothAt( p.xz, far * frame.size.z * 0.5 ); }
+	// ( farther off, and on a river, only how much foam there is is known: where it is close it is thick )
+	froth = max( froth, vec4f( 0, 0, foam, smoothstep( 0.5, 1.0, foam ) * 0.7 ) );
+	let shoal = 1 - smoothstep( 0.08, 0.5, long );
+	if ( froth.y > 0 ) { c = mix( c, select( mix( MILK, OVER_FOAM, shoal ), mix( RIVER_MILK, RIVER_OVER, shoal ), river ) * light, froth.y ); }
 
 	// ---- and what its face mirrors: one of its small faces in each picture and those that its neighbours drew, or it would be a grain that no
 	// upscaler gathers
@@ -110,18 +127,21 @@ fn mirroredAt( pixel: vec2u, v: vec3f ) -> Mirrored {
 	// ( the sun is too small to be met so: how many of them send it to the eye is worked out; its own width counts as roughness )
 	let h = normalize( v + sun );
 	let o_ = max( dot( v, h ), 0.05 );
-	let R = r + frame.sun.w * frame.sun.w / ( 2 * o_ );
+	let R = r + 0.003 * froth.w + frame.sun.w * frame.sun.w / ( 2 * o_ );
 	let ns = dot( n, sun );
 	var glint = vec3f( 0 );
 	if ( ns > 0 ) { glint = sunny * fresnel( o_, WATER ) * facets( dot( n, h ), R ) / ( 4 * nv * ( 1 + hidden( nv, R ) + hidden( ns, R ) ) ); }
-	c = c * many.stood / max( counted, 1 ) + seen + min( glint, vec3f( 400.0 ) * lamp_ );
+	let glint_ = min( glint, vec3f( 400.0 ) * lamp_ );
+	c = c * many.stood / max( counted, 1 ) + seen + glint_;
 
-	// ---- foam, thick where it is much
+	// ---- foam: thin it lets the water show through its bubbles, thick it is white; one side of it is turned to a low sun; and what tumbles
+	// is white with the air in it and has the shine of water all the same
 	if ( foam > 0 ) {
 
-		// ( thin foam is only half white: the water shows through its bubbles )
-		let white = mix( THIN_FOAM, THICK_FOAM, foam ) * ( sunny * max( mix( sun.y, dot( n, sun ), 0.5 ), 0.05 ) + above ) / PI;
-		c = mix( c, white, foam * 0.92 );
+		let thin = select( mix( THIN_FOAM, OVER_FOAM, shoal ), mix( RIVER_THIN, RIVER_OVER, shoal ), river );
+		let colour = mix( thin, select( THICK_FOAM, RIVER_THICK, river ), max( froth.w, froth.z * 0.6 ) );
+		let given = ( sunny * max( mix( sun.y, dot( n, sun ), 0.7 ), 0.04 ) + mix( above, skyLight( n ), 0.7 ) ) / PI;
+		c = mix( c, colour * given + froth.w * ( seen + glint_ ), foam );
 
 	}
 	// ( no hard edge where the water ends )

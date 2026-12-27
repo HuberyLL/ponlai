@@ -16,6 +16,7 @@ import { shows, type View } from '../maths.ts';
 import frame from '../picture/frame.wgsl?raw';
 import waters from '../water/kinds.wgsl?raw';
 import { MIRRORS } from '../water/mirrors.ts';
+import { SOAKED } from '../water/damp.ts';
 import above from './above.wgsl?raw';
 import beams from './beams.wgsl?raw';
 import breeze from './breeze.wgsl?raw';
@@ -55,7 +56,7 @@ const FOG = [ 160, 90 ] as const, FOGS = 56, FOG_FINE = 12, FOG_FAR = 12000;
 /** from here on this light gives way to that of what lies far off, and to here, metres ( light.wgsl ) */
 const GIVES = [ 280, 390 ] as const;
 
-const READER: Reader = { faces, shown: waters + shown };
+const READER: Reader = { faces, shown: waters + SOAKED + shown };
 
 export class Around implements Stuff<Found>, Stands {
 

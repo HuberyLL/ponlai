@@ -1,4 +1,4 @@
-// needs: frame.wgsl, shares.wgsl
+// needs: frame.wgsl, shares.wgsl, damp.wgsl and washed.wgsl ( of the water )
 // What the ground is at a place: the surfaces that lie there, by how steep and wet it is, what grows over it and how near the
 // sea is, laid into each other by their height, so that sand fills the gaps between stones and turf stands over both.
 //
@@ -241,10 +241,12 @@ fn groundAt( at: vec3f, n: vec3f, what: vec4f, dx: vec3f, dy: vec3f, far: f32 ) 
 
 	}
 
-	// what is wet is darker and shines
-	let wet = clamp( max( soaked * smoothstep( -2.4, -0.2, over ), smoothstep( 0.62, 0.95, what.w ) ), 0.0, 1.0 );
-	colour *= mix( vec3f( 1 ), vec3f( 0.52, 0.5, 0.48 ), wet * ( 1 - 0.7 * through ) );
-	rough = mix( rough, max( 0.22, rough * 0.45 ), wet );
+	// what is wet is darker, and where the last wave has just run off it still shines: there water fills what is uneven
+	var wet = washedAt( at, 0 );
+	wet = vec2f( wet.x * smoothstep( 0.6, 0.9, n.y ), clamp( max( max( wet.y, soaked ), smoothstep( 0.62, 0.95, what.w ) ), 0.0, 1.0 ) );
+	colour = mix( colour, dampOf( colour, mix( PORES_SAND, PORES_ROCK, bare ) ), wet.y * ( 1 - 0.7 * through ) );
+	rough = roughOf( rough, wet );
+	bump *= 1 - 0.8 * wet.x;
 	let faces = normalize( n - ( bump - n * dot( n, bump ) ) );
 	return Surface( colour, rough, faces, open, through );
 

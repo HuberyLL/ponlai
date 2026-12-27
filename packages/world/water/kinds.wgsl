@@ -8,9 +8,15 @@ const OWN = vec3f( 0.0, 0.0748, 0.0959 );
 const RIVER_TAKES = vec3f( 0.32, 0.075, 0.07 );
 const RIVER_FILLS = vec3f( 0.8, 0.3, 0.3 );
 const RIVER_OWN = vec3f( 0.0063, 0.025, 0.0219 );
-/** foam that lies thin, which lets the water's own light through, and thick */
+/** water full of bubbles; foam that lies thin, which lets the water's own light through, the same over ground just under it, and foam that lies thick */
+const MILK = vec3f( 0.13, 0.46, 0.52 );
 const THIN_FOAM = vec3f( 0.64, 0.77, 0.8 );
+const OVER_FOAM = vec3f( 0.6, 0.62, 0.64 );
 const THICK_FOAM = vec3f( 0.86, 0.88, 0.89 );
+const RIVER_MILK = vec3f( 0.36, 0.5, 0.48 );
+const RIVER_THIN = vec3f( 0.62, 0.68, 0.68 );
+const RIVER_OVER = vec3f( 0.6, 0.63, 0.62 );
+const RIVER_THICK = vec3f( 0.84, 0.86, 0.86 );
 
 /** How deep something lies in the water, told with which water it is, and what a metre of that takes. */
 fn deepTold( deep: f32, river: bool ) -> f32 { return select( deep, -deep - 1e-3, river ); }
