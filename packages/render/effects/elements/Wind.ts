@@ -29,10 +29,10 @@ import laid from './windover.wgsl?raw';
 import borne from './windborne.wgsl?raw';
 import leaf from './windleaf.wgsl?raw';
 
-/** What an energy says of it beside what every energy says (Energy.ts): how many films there are at a time; how wide the whirls are that roll them up, metres, and how often one has turned when its film is gone; how much light its thickest lines stop, and how much what lies between them does, over that; how flat films lie on the shape, 0 to 1; what part of them go round the way the event goes, not along the shape's lines (where the lines go every way, as those of a ball do, all of them), and how far they climb then for each metre; how many leaves it carries, how long the largest is, metres, how many grains of dust; and what part of the films are veils, that are broad and roll up; how far the tail of a film has come off the shape, over how long the film is (of one that goes round: over how far out that is, for each radian it is behind); and how brightly it shines by itself, over its colour (`hot`). */
-export interface Blows { films: number; rolls: number; turns: number; thick: number; gauze: number; flat: number; orbits: number; climbs: number; leaves: number; leaf: number; dust: number; veils: number; trails: number; glows: number }
+/** What an energy says of it beside what every energy says (Energy.ts): how many films there are at a time; how wide the whirls are that roll them up, metres, and how often one has turned when its film is gone; how much light its thickest lines stop, and how much what lies between them does, over that; how flat films lie on the shape, 0 to 1; what part of them go round the way the event goes, not along the shape's lines (where the lines go every way, as those of a ball do, all of them), and how far they climb then for each metre; how many leaves it carries, how long the largest is, metres, how many grains of dust; and what part of the films go along outside and roll up; how far the tail of a film has come off the shape, over how long the film is (of one that goes round: over how far out that is, for each radian it is behind); and how brightly it shines by itself, over its colour (`hot`). */
+export interface Blows { films: number; rolls: number; turns: number; thick: number; gauze: number; flat: number; orbits: number; climbs: number; leaves: number; leaf: number; dust: number; rolled: number; trails: number; glows: number }
 
-export const wind = element<Blows>( 'wind', { films: 56, rolls: 0.12, turns: 2, thick: 3.5, gauze: 0.25, flat: 0.6, orbits: 0, climbs: 0.1, leaves: 10, leaf: 0.07, dust: 150, veils: 0.25, trails: 0.08, glows: 0.0015, hot: nightly( [ 0.8, 0.94, 1 ] ), runs: 3, long: 2.4, lives: 1.2, broad: 0.1, fine: 0.0012, lifts: 0.05, curls: 0.08, throws: 2 } );
+export const wind = element<Blows>( 'wind', { films: 56, rolls: 0.12, turns: 1.9, thick: 3.5, gauze: 0.25, flat: 1, orbits: 0, climbs: 0.1, leaves: 10, leaf: 0.07, dust: 150, rolled: 0.25, trails: 0.08, glows: 0.0015, hot: nightly( [ 0.8, 0.94, 1 ] ), runs: 3, long: 2.4, lives: 1.2, broad: 0.1, fine: 0.0012, lifts: 0.05, curls: 0.08, throws: 2 } );
 
 /** What of it is other on the shapes it is tried on (trials.ts), where it has to be. */
 export const windOn: Fits<typeof wind> = {
@@ -99,9 +99,9 @@ export class Wind implements Drawer {
 		this.count = this.leafy = 0;
 		this.all.forEach( ( { form, one }, i ) => {
 
-			const { films, rolls, turns, thick, gauze, flat, orbits, climbs, leaves, leaf: long, dust, veils, trails, glows } = one.held.what as typeof wind, leafs = Math.min( leaves, LEAVES - this.leafy ), all_ = Math.round( films * Math.min( Math.sqrt( one.much ), 2 ) ), many = Math.min( all_, MOST - this.count ), flung = Math.min( Math.round( all_ * 0.8 * one.course.goes.whole ), MOST - this.count - many );
+			const { films, rolls, turns, thick, gauze, flat, orbits, climbs, leaves, leaf: long, dust, rolled, trails, glows } = one.held.what as typeof wind, leafs = Math.min( leaves, LEAVES - this.leafy ), all_ = Math.round( films * Math.min( Math.sqrt( one.much ), 2 ) ), many = Math.min( all_, MOST - this.count ), flung = Math.min( Math.round( all_ * 0.8 * one.course.goes.whole ), MOST - this.count - many );
 			whole.set( [ form, this.count, many, flung ], i * NUMBERS );
-			numbers.set( [ Math.min( rolls, 0.2 * one.shape.size ) * one.size, turns, thick, gauze, flat, astray( one.shape ) ? 1 : orbits, climbs, leafs, long, dust, veils, trails, glows ], i * NUMBERS + 4 );
+			numbers.set( [ Math.min( rolls, 0.2 * one.shape.size ) * one.size, turns, thick, gauze, flat, astray( one.shape ) ? 1 : orbits, climbs, leafs, long, dust, rolled, trails, glows ], i * NUMBERS + 4 );
 			this.count += many + flung;
 			this.leafy += leafs;
 

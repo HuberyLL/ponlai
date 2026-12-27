@@ -49,10 +49,10 @@
 		let c = chances( who, 1 );
 		let d = chances( who, 2 );
 		let part = age / life;
-		// Some are veils, that go along outside of the others, and roll up. The most are combs: longer, and hardly turned. And
-		// some of those are narrow and fast, and run ahead.
+		// Some go along outside of the others, where the air shears, and roll up into a row of whirls. The most are longer and
+		// hardly turned; and some of those are narrow and fast, and run ahead.
 		let sort = chances( who, 42 ).x;
-		let veil = sort < b.veils;
+		let rolls = sort < b.rolled;
 		let thread = sort > 0.75;
 		var film: Film;
 		film.form = b.form;
@@ -75,7 +75,7 @@
 
 				let line_ = min( u32( chances( who, 3 + t ).x * f32( f.lines ) ), f.lines - 1 );
 				let out = spotOf( f, line_, film.begins, 0, film.copy, film.stands ).at - middle;
-				let aside = length( out - axisOf( e, f ) * dot( out, axisOf( e, f ) ) );
+				let aside = max( length( out - axisOf( e, f ) * dot( out, axisOf( e, f ) ) ), select( 0, 0.13 * f.size, f.round == 0 ) );
 				let far = select( - aside, length( out ), f.round > 0 );
 				if ( far > most ) {
 
@@ -89,12 +89,12 @@
 
 		}
 		let run = e.runs * mix( 0.8, 1.2, c.x ) * select( 1.0, 1.25, thread );
-		film.half = min( select( 0.5 * run * e.long, 6 * b.rolls, veil ) * mix( 0.7, 1.4, c.z ), select( 0.47, 0.8, film.orbits > 0 ) * whole );
+		film.half = min( select( 0.5 * run * e.long, 6 * b.rolls, rolls ) * mix( 0.7, 1.4, c.z ), select( 0.47, 0.8, film.orbits > 0 ) * whole );
 		film.whole = whole;
 		// (an open line is passed by as many at its foot as at its end)
 		let closed = f.round > 0 || film.orbits > 0;
 		film.ahead = run * ( age - select( 0.5 * life, 0, closed ) );
-		film.broad = e.broad * select( select( mix( 0.25, 0.6, d.y ), mix( 0.12, 0.32, d.y ), thread ), mix( 0.6, 1, d.y ), veil );
+		film.broad = e.broad * select( select( mix( 0.25, 0.6, d.y ), mix( 0.12, 0.32, d.y ), thread ), mix( 0.25, 0.45, d.y ), rolls );
 		film.lean = ( d.x * 2 - 1 ) * mix( PI, 0.4, b.flat_ ) * abs( d.x * 2 - 1 );
 		film.slant = 0.5 * ( d.z * 2 - 1 ) * film.broad;
 		// the whirls go along more slowly than what goes through them. Round a shape there is a whole number of them
@@ -110,20 +110,20 @@
 		film.among = ( film.begins * whole + film.ahead - 0.45 * e.runs * since ) / each + f32( film.line_ ) / f32( f.lines ) + 0.12 * a.z;
 		let more = chances( who, 40 );
 		// (along an open shape they have turned the farther, the farther they are behind its end)
-		let behind = select( mix( 1.3, 0.25, clamp( film.begins + film.ahead / whole, 0, 1 ) ), 1, closed );
-		film.winding = - 2 * PI * b.turns * smoothstep( 0.0, 1.1, part ) * behind * select( mix( 0.01, 0.03, more.x ), mix( 0.6, 1.2, more.x ), veil );
-		film.lift = 0.016 * f.size + e.lifts * age * mix( 0.3, 1.7, more.y ) * select( 1.0, 2.0, veil ) + select( 0.0, 0.6 * film.wide, veil );
+		let behind = select( mix( 1.3, 0.7, clamp( film.begins + film.ahead / whole, 0, 1 ) ), 1, closed );
+		film.winding = - 2 * PI * b.turns * smoothstep( 0.0, 0.7, part ) * behind * select( mix( 0.01, 0.03, more.x ), mix( 0.6, 1.2, more.x ), rolls );
+		film.lift = 0.016 * f.size + e.lifts * age * mix( 0.3, 1.7, more.y ) * select( 1.0, 2.0, rolls ) + select( 0.0, film.wide, rolls );
 		let trails = b.trails * mix( 0.2, 1.5, more.z * more.z );
 		film.trail = select( 2 * film.half * trails * smoothstep( 0.0, 0.6, part ), 0, film.orbits > 0 );
 		film.arms = select( 0, trails, film.orbits > 0 );
 		if ( goes ) { film.lift += e.throws * pow( rate, 0.72 ) * mix( 0.15, 1, c.x ) * ( 1 - exp( - 2.4 * age ) ) / 2.4; }
 		film.glows = b.glows;
-		film.gauze = b.gauze * select( 1.0, 2.0, veil );
-		film.rough = select( 0.02, 0.3, veil );
+		film.gauze = b.gauze * select( 1.0, 2.0, rolls );
+		film.rough = select( 0.02, 0.3, rolls );
 		film.frays = select( 2.0, 0.0, closed );
 		// (a few are thick and many hardly there)
 		let lot = chances( who, 41 ).x;
-		film.much = b.thick * there * mix( 0.15, 1, lot * lot * lot ) * select( 1.0, 0.5, thread ) * smoothstep( 0.0, 0.25, part ) * smoothstep( 1.0, 0.55, part );
+		film.much = b.thick * there * mix( 0.15, 1, lot * lot * lot ) * select( select( 1.0, 0.5, thread ), 2.5, rolls ) * smoothstep( 0.0, 0.25, part ) * smoothstep( 1.0, 0.55, part );
 		films[ id.x ] = film;
 		return;
 
@@ -144,8 +144,10 @@
 	// (they do not lie evenly: some close together, some apart)
 	let across = ( f32( row ) + 0.5 + 0.9 * ( lot.x - 0.5 ) ) / f32( ROWS ) * 2 - 1;
 	// It has a head and a long tail, so one sees which way it goes; and its lines do not all begin and end at one place. Few of them are strong.
-	let behind = 0.5 - 0.5 * along / film.half - 0.3 * lot.y * lot.y;
-	var much = film.much * mix( 0.06, 1, lot.z * lot.z * lot.z ) * smoothstep( 0.0, 0.07, behind ) * smoothstep( 0.95 - 0.3 * lot.y, 0.1, behind );
+	let behind = 0.5 - 0.5 * along / film.half - 0.45 * lot.y;
+	var much = film.much * mix( 0.06, 1, lot.z * lot.z * lot.z ) * smoothstep( 0.0, 0.2, behind ) * smoothstep( 0.95 - 0.3 * lot.y, 0.1, behind );
+	// (and none is alike all along)
+	much *= 0.5 + 0.9 * smoothstep( - 0.3, 0.4, lumpsAt( vec3f( along * 0.35 / sqrt( film.half ), lot.x, f32( film.own % 911 ) * 0.383 ) ).z );
 	// (an open shape is thin where it begins, and nothing shoots out over its end)
 	if ( film.frays > 0 ) { let went = wentOf( film, along ); much *= smoothstep( - 0.12, 0.3, went ) * smoothstep( 1.04, 0.93, went ); }
 	places[ id.x ] = vec4f( filmAt( film, powers[ film.form ], along, across ), much );

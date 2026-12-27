@@ -20,7 +20,7 @@ fn thickAt( st: vec2f, by: vec2f ) -> f32 { return textureSampleLevel( sends, so
 	if ( own.w <= 1e-5 && dot( slope, slope ) <= 1e-10 ) { return; }
 	let k = id.y * size.x + id.x;
 	let left = exp( - own.w );
-	let bent = slope * f32( size.y ) * 0.03 / ( 1 + 2 * length( slope ) );
+	let bent = slope * f32( size.y ) * 0.016 / ( 1 + 2 * length( slope ) );
 	let behind = lightBehind( st + bent * one, 1 );
 	let off = textureLoad( lies, id.xy, 0 ).x / max( own.w, 1e-6 );
 	let light = own.rgb / max( own.w, 1e-6 ) + veilBefore( eye, id.xy, off ).light;

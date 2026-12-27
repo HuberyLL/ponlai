@@ -23,7 +23,7 @@ struct Blowing {
 	leaves: f32,      // how many leaves it carries, and how long the largest is, metres
 	leaf: f32,
 	dust: f32,        // and how many grains of dust
-	veils: f32,       // what part of the films are veils
+	rolled: f32,      // what part of the films go along outside and roll up
 	trails: f32,      // how far the tail of a film has come off the shape, over how long the film is
 	glows: f32,       // how brightly it shines by itself
 	spare: array<f32, 3>,
@@ -122,7 +122,9 @@ fn wayAt( film: Film, f: Form, e: Power, run: f32 ) -> Spot {
 	let axis = axisOf( e, f );
 	let out = s.at - middle;
 	let high = dot( out, axis );
-	let aside = out - axis * high;
+	var aside = out - axis * high;
+	// (round a body no nearer than its trunk is wide: one that went through it would be cut off)
+	if ( f.round == 0 ) { aside *= max( 1, 0.13 * f.size / max( length( aside ), 1e-4 ) ); }
 	let a = run / max( length( aside ), 0.08 * f.size );
 	// (it winds inward: so its tail stands off as an arm, and one sees which way it turns)
 	let arm = film.arms * pow( min( max( film.ahead + 0.6 * film.half - run, 0 ) / max( length( aside ), 0.3 * f.size ), 9 ), 1.25 );

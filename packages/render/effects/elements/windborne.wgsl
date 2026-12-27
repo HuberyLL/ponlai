@@ -96,7 +96,7 @@ fn borne( k: u32, many: u32, room: u32, i: u32, heavy: f32, before: f32 ) -> Bor
 		if ( k >= many ) { k -= many; continue; }
 		let one = borne( k, many, 95, i, 0.1, now.z );
 		let lot = chances( vec3u( k, 96, i ), 0 );
-		if ( one.there > 0 ) { out = Speck( one.was, mix( 1.5e-4, 7e-4, lot.x * lot.x * lot.x ), one.at, one.there, vec3f( 0 ), 0.5, 0.6, 0.9, id.x, pack4x8unorm( vec4f( mix( vec3f( 0.95, 0.9, 0.8 ), vec3f( 0.7, 0.6, 0.45 ), lot.y ), 1 ) ) ); }
+		if ( one.there > 0 ) { out = Speck( one.was, mix( 2.5e-4, 1.4e-3, lot.x * lot.x * lot.x ), one.at, one.there, vec3f( 0 ), 0.5, 0.6, 0.9, id.x, pack4x8unorm( vec4f( mix( vec3f( 0.95, 0.9, 0.8 ), vec3f( 0.7, 0.6, 0.45 ), lot.y ), 1 ) ) ); }
 		break;
 
 	}
