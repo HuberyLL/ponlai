@@ -22,6 +22,20 @@ struct One { level: u32, first: u32, row: u32, size: u32, spread: f32 }     // f
 @group( 0 ) @binding( 5 ) var drawn: texture_storage_2d<rgba16float, write>;     // the rows that are drawn now
 @group( 0 ) @binding( 6 ) var<storage, read> lands: array<f32>;
 
+/** Whether one of the disc's directions is seen from a place, by a level's map: by a wider one's where that lags behind the eye and does not reach there, and by the single ones farther out in the end. */
+fn seenFrom( p: vec3f, level: u32, i: u32, directions: u32 ) -> f32 {
+
+	let high = arrayLength( &falls ) * directions;
+	for ( var k = level * directions + i; k < arrayLength( &suns ); k = select( max( k + 1, high ), k + directions, k + directions < high ) ) {
+
+		let at = mapped( suns[ k ], p );
+		if ( holds( at ) ) { return seen( maps, taps, suns[ k ], k, at, vec4f( 0, 1, 0, WIDE ) ); }
+
+	}
+	return 1;
+
+}
+
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) within: vec3u ) {
 
 	let id = within + vec3u( 0, one.row, 0 );
@@ -38,10 +52,8 @@ struct One { level: u32, first: u32, row: u32, size: u32, spread: f32 }     // f
 		let p = line + fall.toward.xyz * ( ( height - line.y ) / fall.toward.y );
 		for ( var i = 0u; i < directions; i ++ ) {
 
-			let layer = one.level * directions + i;
-			let toward = suns[ layer ].toward.xyz;
-			let at = mapped( suns[ layer ], p - fall.toward.xyz * UNDER + toward * ( down / toward.y ) );
-			open[ k ] += select( 1.0, seen( maps, taps, suns[ layer ], layer, at, vec4f( 0, 1, 0, WIDE ) ), holds( at ) );
+			let toward = suns[ one.level * directions + i ].toward.xyz;
+			open[ k ] += seenFrom( p - fall.toward.xyz * UNDER + toward * ( down / toward.y ), one.level, i, directions );
 
 		}
 

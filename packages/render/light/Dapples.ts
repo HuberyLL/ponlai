@@ -27,6 +27,8 @@ export interface DapplesOptions {
 /** So far may the last pictures lag behind, or their edges widen what the sun's own width makes soft: the
  * sun's way, in radians (its disc is .0093 wide). */
 const LAG = 0.0018;
+/** And over so much of a level's reach the eye goes on until most of its picture is new: what came in at its edge may have been told by a coarser map. */
+const RENEWS = 0.25;
 /** Which levels take turns to be drawn: the finest every other time. And over so many pictures each is spread, all that one costs the same. */
 const TURNS = [ 0, 1, 0, 2 ];
 const SPREAD = 4;
@@ -101,8 +103,6 @@ export class Dapples {
 		}
 		const packed = old ? old.slice() : new Float32Array( levels.length * FLOATS ), own = TURNS[ this.turn ++ % TURNS.length ] % levels.length;
 		this.drop();
-		// (a level that has not been drawn for a while has further to go)
-		const share = old ? 1 - Math.exp( - Math.hypot( ...toward.map( ( c, i ) => c - stands[ own ].toward[ i ] ) ) / LAG ) : 1;
 		if ( old ) queue.writeBuffer( this.before, 0, old );
 		levels.forEach( ( { reach, tall, deep = 0 }, level ) => {
 
@@ -111,6 +111,8 @@ export class Dapples {
 			const soften = Math.max( blend * size / 2 / reach, 0.55 );
 			const high = tall + deep, half = halfOf( toward, reach, high );
 			const c = onTexels( [ middle[ 0 ], middle[ 1 ] - deep + high / 2, middle[ 2 ] ], u, v, half.map( ( h ) => 2 * h / size ), old ? stands[ level ].middle : undefined );
+			// (a level that has not been drawn for a while has further to go)
+			const was = stands[ level ], off = ( a: Vec, b: Vec ) => Math.hypot( ...a.map( ( v, i ) => v - b[ i ] ) ), share = old ? 1 - Math.exp( - off( toward, was.toward ) / LAG - off( c, was.middle ) / ( RENEWS * reach ) ) : 1;
 			stands[ level ] = { middle: c, toward };
 			// (it is drawn where there is room, and takes that place when it is done)
 			const { rooms } = this, last = rooms[ old ? level : levels.length ] * SHEETS / 4, layer = rooms[ old ? levels.length : level ] * SHEETS / 4;
