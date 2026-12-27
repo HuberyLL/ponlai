@@ -10,7 +10,7 @@ export const TAOTIE: Card = {
 	name: 'taotie', tall: 1.3,
 	body: {
 		// ( the guardian's head, drawn larger; under it all shoulder )
-		host: 'lioness', pull: { body: [ 'bear', 0.8 ] }, head: 'guardian',
+		host: 'lioness', claws: { long: 2.5, thick: 1.9, bent: 50, out: 1, stuff: 'claw' }, pull: { body: [ 'bear', 0.8 ] }, head: 'guardian',
 		grow: { head: 1.5, ear: 0.7, tail: 0.8, paws: 1.2 }, neck: 20, nose: 6, eyes: { long: 1.1, open: 0.62, slant: 12 },
 		horns: [
 			// ( out of the skull, up, back, down and forward again )

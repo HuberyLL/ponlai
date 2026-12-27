@@ -27,13 +27,14 @@ import '../../../tools/kit/qos.mjs';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { skeletonOf } from '../../../packages/render/creature/Bones.ts';
-import { writeBody } from '../../../packages/render/creature/Skin.ts';
+import { normalsOf, writeBody } from '../../../packages/render/creature/Skin.ts';
 import { add, size, sub } from '../../../packages/render/creature/Vec.ts';
 import { CARDS } from '../../content/creatures/cards/index.ts';
 import { FIGURES } from '../../content/creatures/figures/index.ts';
 import { readBase } from './base.mjs';
 import { bodyOf } from './body.mjs';
 import { buildOf, rebuilt, rounded } from './build.mjs';
+import { feetOf, legsOf, lumps } from './claws.mjs';
 import { cutsOf } from './cuts.mjs';
 import { finish, hornBuilt } from './finish.mjs';
 import { allHorn, grownHorns, hornOn } from './horn.mjs';
@@ -45,6 +46,7 @@ import { offSkin, pull } from './pins.mjs';
 import { sproutedWing } from './plucked.mjs';
 import { shut } from './shut.mjs';
 import { rootOf } from './sprout.mjs';
+import { refine } from './refine.mjs';
 import { framesOf } from './volume.ts';
 import { splicedOf } from './spliced.mjs';
 import { wholeOf } from './whole.mjs';
@@ -91,11 +93,20 @@ if ( plan.first ) { const b = buildOf( bones, plan.first ); places = rebuilt( pl
 if ( plan.round ) places = rounded( places, weights, names, bones, plan.round );
 if ( ! plan.marks.tail ) plan = { ...plan, marks: { ...plan.marks, tail: [ '', ...bones.findLast( ( b ) => b.name.startsWith( 'tail' ) ).to ] } };
 
+// ( claws and hooves are read off the skin as it stands now )
+let shape = { I: base.I, middle: base.middle, inside: base.inside, rest: base.P, weights };
+const coarse = card ? lumps( legsOf( told ), bones ) : [];
+if ( coarse.length ) { const s = refine( { P: places, I: base.I, middle: base.middle, fields: { weights: { wide, data: weights }, inside: { wide: 1, data: Float64Array.from( base.inside ) }, rest: { wide: 3, data: base.P } } }, ( x, y, z ) => coarse.reduce( ( least, { at, reach, cell } ) => Math.hypot( x - at[ 0 ], y - at[ 1 ], z - at[ 2 ] ) < reach ? Math.min( least, cell ) : least, 1e3 ) ); places = s.P; shape = { I: s.I, middle: s.middle, inside: s.fields.inside.data, rest: s.fields.rest.data, weights: s.fields.weights.data }; }
+const feet = card && feetOf( { P: places, I: shape.I, N: normalsOf( places, shape.I ) }, shape.weights, names, bones, legsOf( told ), told.claws );
+if ( feet ) { ( { places } = feet ); plan = { ...plan, bare: { ...plan.bare, ...feet.bare }, soft: { claw: 0.4, ...plan.soft, ...feet.bare.hoof && { hoof: 0.7 } }, fine: [ ...plan.fine ?? [], ...feet.fine ] }; if ( feet.say ) say( `feet: ${ feet.say }` ); }
+
 const grown = limbs.map( ( l ) => ( { ...l, bones: l.path.slice( 1 ).map( ( _, k ) => names.indexOf( `${ l.name }${ k + 1 }.L` ) ) } ) );
 if ( limbs.length ) console.log( `  limbs begin ${ limbs.slice( 1 ).map( ( l, i ) => size( sub( l.path[ 0 ], limbs[ i ].path[ 0 ] ) ).toFixed( 1 ) ).join( ', ' ) } apart` );
-const horn = [ ...mixed?.claws?.( names ) ?? [], ...from.horn ? [ hornOn( file, from, base, places, weights, wide ) ] : [], ...mouth.teeth, ...grownHorns( plan.horns ?? [], names ) ];
+const horn = [ ...mixed?.claws?.( names ) ?? [], ...from.horn ? [ hornOn( file, from, base, places, weights, wide ) ] : [], ...mouth.teeth, ...grownHorns( [ ...plan.horns ?? [], ...feet?.horns ?? [] ], names ) ];
 if ( plan.horns ) say( `horn: ${ horn.map( ( h ) => `${ h.stuff } of ${ h.bone.length } points` ).join( ', ' ) }` );
-const half = finish( { P: places, I: base.I, middle: base.middle, inside: base.inside, rest: base.P, weights }, names, { ...plan, bones, credit: mixed?.credit ?? [ from.credit ] }, grown, frames, horn.length ? allHorn( horn ) : null, mouth.linings );
+const half = finish( { P: places, ...shape }, names, { ...plan, bones, credit: mixed?.credit ?? [ from.credit ] }, grown, frames, horn.length ? allHorn( horn ) : null, mouth.linings );
+// ( how far down its wall each place of a hoof is: its colour goes by that )
+if ( feet?.bare.hoof ) { const { position: Q, part, inner } = half.skin, hoof = half.parts.indexOf( 'hoof' ); part.forEach( ( p, i ) => { if ( p === hoof ) inner[ i ] = feet.down( [ Q[ i * 3 ], Q[ i * 3 + 1 ], Q[ i * 3 + 2 ] ] ); } ); }
 say( `${ half.skin.position.length / 3 } points in the left half, of the base's ${ base.n }` );
 mkdirSync( out, { recursive: true } );
 const body = writeBody( half );

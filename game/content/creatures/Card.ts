@@ -3,6 +3,7 @@
 // makes this one. Its places are told on one animal, the cat ( game/tools/creatures/yardstick.mjs ), and carried from there to the beast's own skin: so what
 // is told of a place on the head lies on any head there. On every beast the top of the shoulder blade stands 452 above the ground.
 import type { Coat, Creature, Leather, EyeLook, Plumage, Row, Scales, HornLook, Trail, Triple } from '../../../packages/render/creatures.ts';
+import type { STUFFS } from './Coats.ts';
 import { look, roar, spreading, type Bears } from './Acts.ts';
 import { FOUR_LEGS } from './FourLegs.ts';
 import { winged, type Shape, type Spliced, type Wings } from './Figure.ts';
@@ -11,8 +12,16 @@ import { gallop, hoofed, trot, walk } from './Gaits.ts';
 /** How high the top of the shoulder blade stands on every card. */
 export const HIGH = 452;
 
+/**
+ * A beast's claws against those that such feet have as a rule ( game/tools/creatures/claws.mjs ), one at the end of each toe that its skin shows: so many times as `long` and as `thick`; how steeply they leave the toe ( `down` ) and how far they turn
+ * down from there to the tip ( `bent` ), degrees; how much of them is `out`, 1 all; and of what `stuff` they are.
+ */
+export interface Claws { long?: number; thick?: number; down?: number; bent?: number; out?: number; stuff?: keyof typeof STUFFS }
+
 /** What every beast's body can have besides its flesh. */
 interface Worn {
+	/** its claws, where the usual ones of such feet do not serve; `false`: none */
+	claws?: Claws | false;
 	/** how its eyes are cut against those of the animals it is of: so many times as long and as wide open, their outer corners so many degrees higher ( lids.ts ) */
 	eyes?: { long?: number; open?: number; slant?: number; /** of a body joined by its bones: how large the ball is and how far it stands out */ size?: number; proud?: number };
 	/** a bird's wings; their feathers are the card's `plumage` */
@@ -23,7 +32,7 @@ interface Worn {
 }
 
 /** A body joined of any animals by their bones, part by part ( game/tools/creatures/spliced.mjs ): for what no one animal can lend its skin to. */
-export interface Frame extends Spliced, Worn {}
+export interface Frame extends Omit<Spliced, 'claws'>, Worn {}
 
 /** A body on the skin of one of the library's animals, its `host` ( game/tools/creatures/body.mjs ): pulled towards another's form, or with another's head. */
 export interface Hosted extends Worn, Pick<Spliced, 'horns' | 'limbs'> {

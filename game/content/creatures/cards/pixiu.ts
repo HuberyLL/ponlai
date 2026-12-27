@@ -19,7 +19,7 @@ const SHOULDER: Where = { on: 'fore', along: [ 0.04, 0.2 ], high: [ 0.1, 1 ], so
 export const PIXIU: Card = {
 	name: 'pixiu', tall: 1.2,
 	body: {
-		host: 'lioness', pull: { body: [ 'bear', 0.25 ] }, head: 'roarer',
+		host: 'lioness', claws: { long: 1.7, thick: 1.5, out: 1, stuff: 'claw' }, pull: { body: [ 'bear', 0.25 ] }, head: 'roarer',
 		grow: { head: 1.3, ear: 0.7, paws: 1.2 }, neck: 46, nose: 6, eyes: { long: 1.24, open: 0.56, slant: 15 },
 		horns: [
 			// ( in the middle of its brow, swept back )

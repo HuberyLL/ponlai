@@ -9,7 +9,7 @@ const INK = { black: 0.88, umber: 0.12 };
 export const WHITE_TIGER: Card = {
 	name: 'baihu', tall: 1.16,
 	body: {
-		host: 'lioness', pull: { body: [ 'tiger', 0.7 ], head: [ 'tiger', 0.6, { eye: 0, upper: 0.1, lower: 0.1, chin: 0.2 } ] }, grow: { head: 1.18, ear: 0.8 }, flews: 0.085,
+		host: 'lioness', claws: { long: 1.9, thick: 1.45, out: 1, stuff: 'claw' }, pull: { body: [ 'tiger', 0.7 ], head: [ 'tiger', 0.6, { eye: 0, upper: 0.1, lower: 0.1, chin: 0.2 } ] }, grow: { head: 1.18, ear: 0.8 }, flews: 0.085,
 		horns: fangs( 0.75 ), neck: 18, nose: 14, eyes: { long: 1.25, open: 0.64, slant: 9 },
 		build: { girth: { chest: [ 1.06, 1.04 ], neck1: 1.08, neck2: 1.12, neck3: 1.12, neck4: 1.06, humerus: 1.1, radius: 1.12, hand: 1.12, fingers: 1.15, foot: 1.08, toes: 1.12 } },
 	},

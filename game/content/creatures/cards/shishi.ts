@@ -12,7 +12,7 @@ const MANE = [ { on: 'head', along: [ 1.08, 2 ], high: [ [ [ 1.08, 0.94 ], [ 1.2
 export const SHISHI: Card = {
 	name: 'shishi', tall: 1.35,
 	body: {
-		host: 'lioness', pull: { body: [ 'tiger', 0.25 ], head: [ 'leo', 0.7, { eye: 0.2, ear: 0, skull: 0.15 } ] },
+		host: 'lioness', claws: { long: 1.8, thick: 1.6, out: 1, stuff: 'claw' }, pull: { body: [ 'tiger', 0.25 ], head: [ 'leo', 0.7, { eye: 0.2, ear: 0, skull: 0.15 } ] },
 		grow: { head: 1.3, ear: 0.7, paws: 1.2 }, flews: 0.05, neck: 28, nose: 12, eyes: { long: 1.2, open: 0.6, slant: 11 },
 		horns: fangs( 1.1 ),
 		build: { girth: { chest: [ 1.1, 1.06 ], neck1: 1.12, neck2: 1.14, neck3: 1.12, humerus: 1.12, radius: 1.16, tail6: 1.3, tail7: 1.5, tail8: 1.3 } },

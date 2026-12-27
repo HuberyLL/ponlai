@@ -14,7 +14,7 @@ const CHAR: Tone = { at: [ 0, 0.5, 0.88, 1 ], along: [ [ 0.009, 0.008, 0.008 ], 
 export const QIONGQI: Card = {
 	name: 'qiongqi', tall: 1.3,
 	body: {
-		host: 'tiger', pull: { body: [ 'bear', 0.25 ] }, head: 'roarer',
+		host: 'tiger', claws: { long: 2.2, thick: 1.5, bent: 56, out: 1, stuff: 'claw' }, pull: { body: [ 'bear', 0.25 ] }, head: 'roarer',
 		grow: { head: 1.24, ear: 0.66, paws: 1.15 }, neck: 6, nose: 10, eyes: { long: 1.2, open: 0.62, slant: 14 },
 		horns: fangs( 1.35 ),
 		wings: { long: 500, hand: 1.05, broad: 1.1, many: [ 10, 14, 5 ], flesh: 0.5, slope: - 4, out: 30, roll: 56 },

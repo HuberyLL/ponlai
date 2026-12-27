@@ -16,7 +16,7 @@ const FACE: Place[] = [ 'nose', 'lip', 'bridge', 'face' ], FEET: Place[] = [ 'fo
 export const WINTER: Fur = { sort: PLUSH, sag: 0.45, long: {
 	nose: 1.5, lip: 2.2, chin: 3.5, bridge: 2, face: 4, brow: 6, crown: 14, cheek: 42, jowl: 36, jaw: 8, throat: 40,
 	nape: 56, ruff: 58, bib: 54, back: 42, rump: 38, flank: 35, breast: 50, belly: 38,
-	arm: 28, elbow: 17, foreleg: 9, forefoot: 7, thigh: 32, knee: 18, shank: 10, hindfoot: 7,
+	arm: 28, elbow: 17, foreleg: 9, forefoot: 3.6, thigh: 32, knee: 18, shank: 10, hindfoot: 3.6,
 	tailRoot: 38, tail: 54, tailTip: 48, earRoot: 13, ear: 5, earTip: 3.6, innerRoot: 22, innerEar: 16, innerTip: 7,
 }, but: { crown: { lift: 0.9 }, cheek: { wild: 1.3, lift: 1.15, lock: 1.2 }, throat: { wild: 1.4 }, bib: { wild: 1.5, lock: 1.2 }, breast: { wild: 1.5, lock: 1.2 }, tail: { stout: 1.3 }, tailTip: { lift: 0.62, stout: 1.3 }, innerRoot: { thick: 1.8 }, innerEar: { thick: 1.8 }, innerTip: { thick: 1.6 } } };
 
@@ -24,7 +24,7 @@ export const WINTER: Fur = { sort: PLUSH, sag: 0.45, long: {
 export const CLOSE: Fur = { sort: SLEEK, sag: 0.4, long: {
 	nose: 1.4, lip: 2.4, chin: 6, bridge: 2, face: 3.2, brow: 4.4, crown: 7, cheek: 22, jowl: 24, jaw: 8, throat: 16,
 	nape: 12, ruff: 16, bib: 17, back: 8.5, rump: 8.5, flank: 9, breast: 15, belly: 19,
-	arm: 9, elbow: 12, foreleg: 6.5, forefoot: 4, thigh: 9, knee: 8, shank: 6.5, hindfoot: 4,
+	arm: 9, elbow: 12, foreleg: 6.5, forefoot: 2.4, thigh: 9, knee: 8, shank: 6.5, hindfoot: 2.4,
 	tailRoot: 9, tail: 10, tailTip: 10, earRoot: 10, ear: 5, earTip: 5, innerRoot: 20, innerEar: 14, innerTip: 7,
 } };
 
@@ -40,12 +40,12 @@ export const SHORT: Fur = { sort: { ...SLEEK, long: 7.4, lift: 26, lie: 0.3, dro
 export const BRISTLES: Fur = { sort: { ...PLUSH, long: 12, lift: 40, lie: 0.42, lock: [ 0.05, 0.42 ], fine: 1.05, outer: { width: [ 0.055, 0.007, 0.15 ], cover: 1.9, many: 1 }, wool: { width: [ 0.045, 0.002, 0.07 ], cover: 3.2, long: 0.5 }, stray: [ 0.16, 0.12 ] }, sag: 0.5, long: {
 	nose: 1.6, lip: 5, chin: 9, bridge: 6, face: 9, brow: 13, crown: 26, cheek: 26, jowl: 28, jaw: 15, throat: 24,
 	nape: 38, ruff: 30, bib: 26, back: 34, rump: 26, flank: 25, breast: 26, belly: 20,
-	arm: 22, elbow: 15, foreleg: 9, forefoot: 6, thigh: 22, knee: 14, shank: 9, hindfoot: 6,
+	arm: 22, elbow: 15, foreleg: 9, forefoot: 4.5, thigh: 22, knee: 14, shank: 9, hindfoot: 4.5,
 	tailRoot: 10, tail: 8, tailTip: 40, earRoot: 13, ear: 10, earTip: 12, innerRoot: 18, innerEar: 14, innerTip: 10,
 } };
 
 /** Silky and longer everywhere, hanging in fine strands: a white fox's. */
-export const DOWN: Fur = { ...WINTER, sag: 0.85, long: { ...WINTER.long, crown: 40, cheek: 70, jowl: 58, jaw: 24, throat: 86, nape: 62, ruff: 80, bib: 96, back: 40, rump: 40, flank: 40, breast: 90, belly: 52, arm: 36, elbow: 24, foreleg: 17, forefoot: 11, thigh: 38, knee: 24, shank: 18, hindfoot: 11, tailRoot: 42, tail: 110, tailTip: 100 } };
+export const DOWN: Fur = { ...WINTER, sag: 0.85, long: { ...WINTER.long, crown: 40, cheek: 70, jowl: 58, jaw: 24, throat: 86, nape: 62, ruff: 80, bib: 96, back: 40, rump: 40, flank: 40, breast: 90, belly: 52, arm: 36, elbow: 24, foreleg: 17, forefoot: 4.4, thigh: 38, knee: 24, shank: 18, hindfoot: 4.4, tailRoot: 42, tail: 110, tailTip: 100 } };
 
 /** A coat of these lengths by a factor, and what this beast has of its own in it. */
 export function fur( of: Fur, by = 1, { long, but, tufts, ...own }: Partial<Fur> = {} ): Fur {
@@ -162,13 +162,13 @@ export const EYES: Record<'wolf' | 'fox' | 'tiger' | 'leopard' | 'ice' | 'deer' 
 	jade: { iris: [ 0.05, 0.12, 0.09 ], inner: [ 0.2, 0.36, 0.24 ], broad: 0.82, pupil: [ 0.26, 0.42 ], white: [ 0.03, 0.026, 0.022 ], threads: 1 },
 };
 
-const MOUTH: Record<string, Leather> = { gum: { colour: [ 0.1, 0.032, 0.036 ], rough: 0.36, wet: 0.7 }, tongue: { colour: [ 0.36, 0.12, 0.11 ], rough: 0.4, wet: 0.7, grain: [ 0.7, 0.9 ] }, whisker: { colour: [ 0.7, 0.66, 0.6 ], rough: 0.4 } };
+const MOUTH: Record<string, Leather> = { gum: { colour: [ 0.1, 0.032, 0.036 ], rough: 0.36, wet: 0.7 }, tongue: { colour: [ 0.36, 0.12, 0.11 ], rough: 0.4, wet: 0.7, grain: [ 0.7, 0.9 ] }, whisker: { colour: [ 0.7, 0.66, 0.6 ], rough: 0.4 }, claw: { colour: [ 0.06, 0.046, 0.036 ], rough: 0.42 } };
 
 /** A dark nose on dark lips, as dogs have; a cat's of brown leather; what goes on hooves; and all of it pale, for a white beast. */
 export const HIDES = {
 	hound: { ...FOX_HIDE, ...MOUTH },
 	cat: { ...FOX_HIDE, ...MOUTH, skin: { colour: [ 0.16, 0.09, 0.06 ], rough: 0.8 }, nose: { colour: [ 0.15, 0.078, 0.066 ], rough: 0.5, grain: [ 0.8, 1 ], wet: 0.3 }, lid: { colour: [ 0.012, 0.009, 0.008 ], rough: 0.4 }, lip: { colour: [ 0.012, 0.009, 0.01 ], rough: 0.36, wet: 0.6 } },
-	hoofed: { ...FOX_HIDE, ...MOUTH, skin: { colour: [ 0.11, 0.075, 0.058 ], rough: 0.7 }, nose: { colour: [ 0.016, 0.0135, 0.013 ], rough: 0.46, grain: [ 0.7, 1.1 ], wet: 0.35 }, lid: { colour: [ 0.016, 0.012, 0.011 ], rough: 0.4 }, hoof: { colour: [ 0.03, 0.024, 0.02 ], rough: 0.42, grain: [ 0.2, 2 ] } },
+	hoofed: { ...FOX_HIDE, ...MOUTH, skin: { colour: [ 0.11, 0.075, 0.058 ], rough: 0.7 }, nose: { colour: [ 0.016, 0.0135, 0.013 ], rough: 0.46, grain: [ 0.7, 1.1 ], wet: 0.35 }, lid: { colour: [ 0.016, 0.012, 0.011 ], rough: 0.4 }, hoof: { colour: [ 0.15, 0.122, 0.096 ], edge: [ 0.052, 0.043, 0.035 ], turns: [ 0.02, 0.28 ], rough: 0.42, grain: [ 0.2, 2 ] } },
 	white: { ...FOX_HIDE, ...MOUTH, skin: { colour: [ 0.34, 0.25, 0.22 ], rough: 0.8 }, nose: { colour: [ 0.03, 0.022, 0.022 ], rough: 0.44, grain: [ 0.8, 0.8 ], wet: 0.25 }, lid: { colour: [ 0.012, 0.009, 0.009 ], rough: 0.45 }, lip: { colour: [ 0.03, 0.018, 0.018 ], rough: 0.4, wet: 0.5 }, hoof: { colour: [ 0.05, 0.042, 0.036 ], rough: 0.4, grain: [ 0.2, 2 ] } },
 } satisfies Record<string, Record<string, Leather>>;
 

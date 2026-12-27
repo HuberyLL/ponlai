@@ -19,7 +19,7 @@ const PALE_ANTLER: HornLook = { tones: [ [ 0.07, 0.066, 0.062 ], [ 0.13, 0.12, 0
 export const YINGLONG: Card = {
 	name: 'yinglong', tall: 1.7,
 	body: {
-		parts: { body: { tiger: 0.6, horse: 0.4 }, legs: 'lioness', tail: 'monitor', head: 'dragon' }, size: 108, cell: 3, grow: { head: 1.6, tail: 0.8, fore: [ 1, 1, 1.05, 1.2, 1.35 ], hind: [ 1, 1, 1.05, 1.2, 1.35 ] }, long: { neck: 1.3, tail: 1.5 }, line: { neck: [ 44, 60 ] }, claws: { fore: { many: 4, spread: 30, long: 26, r: 6 }, hind: { many: 4, spread: 26, long: 24, r: 6 } },
+		parts: { body: { tiger: 0.6, horse: 0.4 }, legs: 'lioness', tail: 'monitor', head: 'dragon' }, size: 108, cell: 3, grow: { head: 1.6, tail: 0.8, fore: [ 1, 1, 1.05, 1.2, 1.35 ], hind: [ 1, 1, 1.05, 1.2, 1.35 ] }, long: { neck: 1.3, tail: 1.5 }, line: { neck: [ 44, 60 ] }, claws: { long: 2, thick: 1.5, bent: 58, out: 1, stuff: 'claw' },
 		eyes: { size: 1.12, long: 1.4, open: 0.32, proud: 0.24, slant: 18 },
 		horns: [ ANTLERS, SPIKES ], limbs: [ WHISKER ], wings: { long: 500, hand: 1.05, broad: 1.15, many: [ 10, 14, 4 ], at: [ 'breast', 0.2 ], high: 0.2, slope: 4, out: 78, roll: 66 },
 	},
