@@ -4,7 +4,8 @@
 //
 // One skeleton stands for all these houses. What makes one of them different from the next is what it has: props,
 // a balcony, an outside stair, a turret at a corner, dormers, a beam to hoist by, a sign, a lantern.
-import { type Bar, type CarriedStorey, type Corner, type Opens, type Post, type Skeleton, type BuildingVec as Vec, bones, box, carried, evenly, married, ringOf, skeletonsTogether as together, wheel } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type CarriedStorey, type Corner, type Opens, type Post, type Skeleton, bones, box, carried, evenly, married, ringOf, skeletonsTogether as together, wheel } from '../../../../packages/render/building.ts';
 import { across, chimney, opens, pitched } from './Houses.ts';
 import { laid, upright } from './Village.ts';
 

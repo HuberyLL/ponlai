@@ -9,14 +9,15 @@
 //
 // Sizes: Japanese formwork 900 by 1800 with its ties 600 and 450 apart, a tie's hole 30 across; a block 390
 // by 190 by 190 with walls of 32; a half-battered kerb 125 by 255 by 915; cladding 30 thick, its joints 8.
-import type { MasonryBlock as Block, Carved, Colour, Form, PartMaterial, Placed, Point, Structure, ThinSheet, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { growCarved, growSheet } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, Colour, Form, Placed, Point, Structure, ThinSheet, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { growCarved, growSheet } from '../../../../packages/render/making.ts';
 import { hash3i, noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Sample, X, Y, Z, bedded, block, carved, jog, laidInCourses, lying } from '../Laying.ts';
-import { type Mineral, BRASS, METAL, RUST, TONES, box, bright, sharp } from '../Making.ts';
+import { BRASS, RUST, TONES, box, bright, sharp } from '../Making.ts';
+import { BARE, PLAIN } from '../Finishes.ts';
 
-const { mortar } = COMMON, stone = COMMON.materials.stone as Mineral, lime = COMMON.materials.lime as Mineral;
+const { mortar } = COMMON;
 
 // ---- a plate: one rule for its relief, one for its colour
 
@@ -166,49 +167,26 @@ export function plate( mesh: Mesh, n: ThinSheet, { wide, high, rim, round }: Pla
 /** The kind of a plate, grown by `grow` from a number of its own. */
 export const plated = ( s: Structure, name: string, form: ReadonlyArray<number | string>, variants: number, grow: ( mesh: Mesh, own: number ) => void ): number => s.kind( name, form, variants, grow );
 
-/** What a plate starts from: no marks, no stains, a thin sheet of points; its rule says the rest. */
-export const PLAIN: Skin = { beds: [ [ 0.35, 0.34, 0.32 ] ], band: 40, differ: 0, drift: [ 0.3, 0 ], mottle: [], grime: { colour: [ 0.1, 0.09, 0.075 ], most: 0.3, from: 0.3 }, edge: 0.02, top: 0, coats: [], roughness: [ 0.85, 0.3 ] };
-export const BARE: Omit<ThinSheet, 'surface'> = { thick: 0, waves: [], face: {}, torn: {}, marks: [], skin: PLAIN, fresh: { colour: [ 0.4, 0.39, 0.37 ], share: 0 }, fine: 0.0015 };
 
 // ---- what it is made of
-
-const CEMENT: Mineral = {
-	...lime, shine: 0.25, grain: { ...lime.grain, rough: { length: 0.008, high: 0.00016, fall: 0.75 }, grains: [ { size: 0.0009, high: 0.0001, differ: 0.12, share: 0.7 }, { size: 0.0024, high: 0.00008, differ: 0.1, share: 0.3 } ], pits: [ { every: 0.009, radius: [ 0.0002, 0.0009 ], deep: 0.9, share: 0.25 } ], cracks: undefined, shade: 0.2, stain: 0.07 },
-	weathering: { grime: { colour: [ 0.13, 0.12, 0.1 ], open: 0.1, low: 0.5 }, lichen: { colours: [ [ 0.3, 0.32, 0.25 ], [ 0.42, 0.4, 0.3 ] ], share: 0 }, soaked: [ 0.52, 0.51, 0.5 ], slick: 0.25, moss: 0.4 },
-};
-/** Polished stone: a mirror with hardly any grain; where the finish has gone, the stone as it was sawn. */
-const POLISHED: Mineral = { ...stone, shine: 0.45, finish: { shine: 0.5, grain: 0.015 }, grain: { ...stone.grain, rough: { length: 0.006, high: 0.00016, fall: 0.8 }, grains: [ { size: 0.0016, high: 0.00016, differ: 0.12, share: 0.8 } ], pits: [ { every: 0.008, radius: [ 0.0003, 0.0009 ], deep: 0.6, share: 0.2 } ], shade: 0.2, stain: 0.05 }, weathering: { ...CEMENT.weathering, grime: { colour: [ 0.2, 0.185, 0.16 ], open: 0.02, low: 0.1 }, moss: 0 } };
-export const CITY_MINERALS = {
-	concrete: CEMENT, polished: POLISHED,
-	// what lay against a varnished board: the skin of the cement, as smooth as that was
-	smooth: { ...CEMENT, shine: 0.32, grain: { ...CEMENT.grain, rough: { length: 0.012, high: 0.00004, fall: 0.8 }, grains: [ { size: 0.0012, high: 0.00001, differ: 0.06, share: 0.6 } ], pits: [ { every: 0.007, radius: [ 0.0002, 0.0007 ], deep: 0.8, share: 0.16 } ], shade: 0.16, stain: 0.06 } } as Mineral,
-	// the coarse face of a block pressed from an almost dry mix: more holes than skin
-	pressed: { ...CEMENT, shine: 0.2, grain: { ...CEMENT.grain, side: 0.16, rough: { length: 0.006, high: 0.0004, fall: 0.6 }, grains: [ { size: 0.0013, high: 0.0004, differ: 0.2, share: 0.85 }, { size: 0.003, high: 0.0005, differ: 0.2, share: 0.4 } ], pits: [ { every: 0.0045, radius: [ 0.0004, 0.0013 ], deep: 0.9, share: 0.45 } ], shade: 0.42 } } as Mineral,
-	// stones washed or worn clean
-	gravel: { ...stone, shine: 0.4, grain: { ...stone.grain, rough: { length: 0.006, high: 0.00005, fall: 0.8 }, grains: [ { size: 0.0009, high: 0.00002, differ: 0.1, share: 0.7 } ], pits: [ { every: 0.007, radius: [ 0.0002, 0.0007 ], deep: 0.6, share: 0.2 } ], shade: 0.24, stain: 0.08 }, weathering: { ...CEMENT.weathering, moss: 0.3 } } as Mineral,
-	// asphalt, and the tar in its cracks where it is whole
-	asphalt: { ...stone, shine: 0.32, finish: { shine: 0.5, grain: 0.25 }, grain: { ...stone.grain, side: 0.16, rough: { length: 0.005, high: 0.0003, fall: 0.6 }, grains: [ { size: 0.0011, high: 0.0003, differ: 0.3, share: 0.8 }, { size: 0.0026, high: 0.0003, differ: 0.25, share: 0.4 } ], pits: [ { every: 0.005, radius: [ 0.0003, 0.0012 ], deep: 0.8, share: 0.4 } ], shade: 0.4, stain: 0.08 }, weathering: { ...CEMENT.weathering, grime: { colour: [ 0.15, 0.135, 0.11 ], open: 0.12, low: 0.3 }, moss: 0.2 } } as Mineral,
-	lime: lime, earth: COMMON.materials.earth, steel: METAL.steel, bronze: METAL.bronze, iron: COMMON.materials.iron,
-} as const satisfies Record<string, PartMaterial>;
-const MATERIALS: Record<string, PartMaterial> = CITY_MINERALS;
 
 // ---- the numbers
 
 const RUSTY: Colour = [ 0.255, 0.125, 0.056 ], SOOT: Colour = [ 0.085, 0.082, 0.073 ];
-const FAIRFACE = { sheet: { ...BARE, surface: 'smooth', fine: 0.0014 } as ThinSheet, wide: 1.9, high: 1.42, panel: [ 1.8, 0.9 ], seam: [ 0.42, - 0.3 ], ties: { across: [ 0.3, 0.9, 1.5 ], up: [ 0.225, 0.675 ], radius: 0.015, deep: 0.0075 }, tone: [ 0.375, 0.366, 0.345 ] as Colour, dark: [ 0.215, 0.21, 0.198 ] as Colour, pale: [ 0.5, 0.49, 0.462 ] as Colour };
+const FAIRFACE = { sheet: { ...BARE, surface: 'smoothConcrete', fine: 0.0014 } as ThinSheet, wide: 1.9, high: 1.42, panel: [ 1.8, 0.9 ], seam: [ 0.42, - 0.3 ], ties: { across: [ 0.3, 0.9, 1.5 ], up: [ 0.225, 0.675 ], radius: 0.015, deep: 0.0075 }, tone: [ 0.375, 0.366, 0.345 ] as Colour, dark: [ 0.215, 0.21, 0.198 ] as Colour, pale: [ 0.5, 0.49, 0.462 ] as Colour };
 /** What the cone at a tie's end left, closed with mortar a little behind the face; it lies along x, its mouth at 0. */
 const CUP: Carved = {
-	...BARE, surface: 'smooth', form: { kind: 'turned', straight: true, line: sharp( [ - 0.03, 0 ], [ - 0.03, 0.0195 ], [ - 0.0014, 0.0195 ], [ - 0.0009, 0.0152 ], [ - FAIRFACE.ties.deep, 0.0138 ], [ - FAIRFACE.ties.deep + 0.0008, 0 ] ) }, edge: 0.0004, wears: 0.02, warped: { length: 0.014, high: 0.0006 }, fine: 0.0007,
+	...BARE, surface: 'smoothConcrete', form: { kind: 'turned', straight: true, line: sharp( [ - 0.03, 0 ], [ - 0.03, 0.0195 ], [ - 0.0014, 0.0195 ], [ - 0.0009, 0.0152 ], [ - FAIRFACE.ties.deep, 0.0138 ], [ - FAIRFACE.ties.deep + 0.0008, 0 ] ) }, edge: 0.0004, wears: 0.02, warped: { length: 0.014, high: 0.0006 }, fine: 0.0007,
 	skin: { ...PLAIN, beds: [ [ 0.3, 0.292, 0.274 ], [ 0.25, 0.243, 0.228 ], [ 0.34, 0.332, 0.312 ] ], differ: 0.12, mottle: [ [ 0.006, 0.08 ] ], grime: { colour: [ 0.09, 0.085, 0.075 ], most: 0.75, from: 0.06 } },
 };
-const BOARDED = { sheet: { ...BARE, surface: 'smooth', fine: 0.0012 } as ThinSheet, wide: 1.6, high: 1.2, boards: [ 0.118, 0.142, 0.105, 0.13, 0.15, 0.11, 0.136, 0.122, 0.146, 0.108, 0.128 ], year: 0.0052, tone: [ 0.35, 0.337, 0.31 ] as Colour, dark: [ 0.17, 0.162, 0.147 ] as Colour, pale: [ 0.47, 0.455, 0.425 ] as Colour };
+const BOARDED = { sheet: { ...BARE, surface: 'smoothConcrete', fine: 0.0012 } as ThinSheet, wide: 1.6, high: 1.2, boards: [ 0.118, 0.142, 0.105, 0.13, 0.15, 0.11, 0.136, 0.122, 0.146, 0.108, 0.128 ], year: 0.0052, tone: [ 0.35, 0.337, 0.31 ] as Colour, dark: [ 0.17, 0.162, 0.147 ] as Colour, pale: [ 0.47, 0.455, 0.425 ] as Colour };
 const AGGREGATE = {
 	sheet: { ...BARE, surface: 'gravel', fine: 0.00115 } as ThinSheet, high: 1.06, joint: 0.018, border: 0.038, matrix: [ 0.4, 0.375, 0.325 ] as Colour,
 	stones: [ { every: 0.026, radius: [ 0.0095, 0.0175 ], share: 0.8, sides: 0 }, { every: 0.0165, radius: [ 0.0062, 0.0108 ], share: 0.85, sides: 0 }, { every: 0.0092, radius: [ 0.003, 0.0055 ], share: 0.55, sides: 0 } ] as Strewn[],
 	colours: [ [ 0.42, 0.37, 0.29 ], [ 0.52, 0.48, 0.4 ], [ 0.29, 0.21, 0.145 ], [ 0.27, 0.265, 0.25 ], [ 0.56, 0.54, 0.49 ], [ 0.36, 0.25, 0.155 ], [ 0.16, 0.155, 0.145 ], [ 0.45, 0.41, 0.34 ], [ 0.34, 0.33, 0.3 ], [ 0.3, 0.2, 0.15 ], [ 0.38, 0.36, 0.32 ], [ 0.23, 0.22, 0.205 ], [ 0.48, 0.45, 0.39 ] ] as Colour[],
 };
 const TERRAZZO = {
-	sheet: { ...BARE, surface: 'polished', fine: 0.00095 } as ThinSheet, strip: { ...BRASS, form: { kind: 'box', size: [ 1, 0.02, 0.003 ] }, face: {}, torn: {}, marks: [], fresh: { colour: [ 0.6, 0.42, 0.18 ], share: 0 }, edge: 0.0003, wears: 0.1, fine: 0.0008 } as Carved,
+	sheet: { ...BARE, surface: 'polishedStone', fine: 0.00095 } as ThinSheet, strip: { ...BRASS, form: { kind: 'box', size: [ 1, 0.02, 0.003 ] }, face: {}, torn: {}, marks: [], fresh: { colour: [ 0.6, 0.42, 0.18 ], share: 0 }, edge: 0.0003, wears: 0.1, fine: 0.0008 } as Carved,
 	field: { cement: [ 0.44, 0.43, 0.4 ] as Colour, chips: [ { every: 0.02, radius: [ 0.004, 0.0105 ], share: 0.8, sides: 6 }, { every: 0.0095, radius: [ 0.002, 0.0048 ], share: 0.88, sides: 6 }, { every: 0.0046, radius: [ 0.0009, 0.002 ], share: 0.65, sides: 5 } ] as Strewn[], colours: [ [ 0.71, 0.69, 0.64 ], [ 0.66, 0.63, 0.57 ], [ 0.055, 0.055, 0.056 ], [ 0.74, 0.725, 0.69 ], [ 0.23, 0.24, 0.225 ], [ 0.5, 0.36, 0.235 ], [ 0.68, 0.66, 0.62 ], [ 0.11, 0.105, 0.1 ] ] as Colour[] },
 	band: { cement: [ 0.21, 0.075, 0.05 ] as Colour, chips: [ { every: 0.017, radius: [ 0.0035, 0.0085 ], share: 0.72, sides: 6 }, { every: 0.0085, radius: [ 0.0018, 0.0042 ], share: 0.85, sides: 6 }, { every: 0.0046, radius: [ 0.0009, 0.002 ], share: 0.6, sides: 5 } ] as Strewn[], colours: [ [ 0.66, 0.6, 0.51 ], [ 0.42, 0.2, 0.14 ], [ 0.72, 0.68, 0.61 ], [ 0.065, 0.055, 0.05 ], [ 0.52, 0.31, 0.22 ] ] as Colour[] },
 };
@@ -229,7 +207,7 @@ const HOLLOW = ( () => {
 
 	const [ long, tall, deep ] = [ 0.39, 0.19, 0.19 ], a = 0.0765, b = 0.063, r = 0.024, core = ( x: number ): Placed => ( { less: true, soft: 0.001, turn: [ Math.PI / 2, 0, 0 ], at: [ x, 0, 0 ], form: { kind: 'sawn', thick: 0.3, line: ( [ [ 1, 1 ], [ - 1, 1 ], [ - 1, - 1 ], [ 1, - 1 ] ] as const ).flatMap( ( [ p, q ] ): Point[] => { const one: Point = [ p * a, q * ( b - r ) ], bend: Point = [ p * ( a - 0.3 * r ), q * ( b - 0.3 * r ) ], two: Point = [ p * ( a - r ), q * b ]; return p * q > 0 ? [ one, one, bend, two, two ] : [ two, two, bend, one, one ]; } ) } } );
 	return {
-		surface: 'pressed', form: { kind: 'joined', of: [ box( [ long, tall, deep ], [ 0, 0, 0 ] ), core( - 0.091 ), core( 0.091 ) ] } as Form, edge: 0.0022, wears: 0.05, warped: { length: 0.05, high: 0.0007 }, chips: { per: 5, deep: [ 0.001, 0.009 ], long: [ 2.5, 6 ] }, fine: 0.0016,
+		surface: 'pressedConcrete', form: { kind: 'joined', of: [ box( [ long, tall, deep ], [ 0, 0, 0 ] ), core( - 0.091 ), core( 0.091 ) ] } as Form, edge: 0.0022, wears: 0.05, warped: { length: 0.05, high: 0.0007 }, chips: { per: 5, deep: [ 0.001, 0.009 ], long: [ 2.5, 6 ] }, fine: 0.0016,
 		face: { dishes: [ { size: 0.0062, deep: 0.0007, worn: 1 } ], grain: { length: 0.012, high: 0.0006, fall: 0.5, least: 0.001 }, pits: [ { every: 0.0085, radius: [ 0.001, 0.0036 ], deep: 0.8, share: 0.55, crowd: 0.05 } ] }, torn: { dishes: [ { size: 0.008, deep: 0.002, worn: 1 } ], grain: { length: 0.01, high: 0.0012, fall: 0.5, least: 0.001 } }, marks: [],
 		skin: { ...PLAIN, beds: [ [ 0.35, 0.34, 0.317 ], [ 0.31, 0.302, 0.283 ], [ 0.385, 0.373, 0.345 ], [ 0.33, 0.315, 0.285 ] ], differ: 0.12, drift: [ 0.12, 0.1 ], mottle: [ [ 0.02, 0.05 ], [ 0.005, 0.08 ] ], grime: { colour: [ 0.12, 0.112, 0.098 ], most: 0.7, from: 0.12 }, edge: 0.12, coats: [ { colour: [ [ 0.24, 0.23, 0.205 ], [ 0.19, 0.182, 0.16 ] ], share: 0.22, cover: 0.4, length: 0.09, roughness: 0.94 } ], roughness: [ 0.94, 0.35 ] }, fresh: { colour: [ 0.42, 0.41, 0.38 ], share: 0.5 },
 	} as const satisfies Carved;
@@ -258,14 +236,14 @@ const KERB = ( () => {
 /** Granite by its crystals: how large, metres, the colours of the pale ones, of the clear ones and of the black, and the share of the last two. */
 export interface Granite { size: number; pale: Colour[]; clear: Colour; black: Colour; shares: [ number, number ] }
 const GRANITE = {
-	sheet: { ...BARE, surface: 'polished', fine: 0.001 } as ThinSheet, slab: [ 0.9, 0.6 ], joint: 0.008,
+	sheet: { ...BARE, surface: 'polishedStone', fine: 0.001 } as ThinSheet, slab: [ 0.9, 0.6 ], joint: 0.008,
 	dark: { size: 0.0037, pale: [ [ 0.075, 0.075, 0.078 ], [ 0.055, 0.056, 0.059 ], [ 0.105, 0.104, 0.105 ], [ 0.045, 0.046, 0.048 ] ], clear: [ 0.034, 0.035, 0.037 ], black: [ 0.015, 0.015, 0.016 ], shares: [ 0.25, 0.26 ] } as Granite,
 	light: { size: 0.0056, pale: [ [ 0.47, 0.44, 0.405 ], [ 0.41, 0.385, 0.355 ], [ 0.54, 0.51, 0.475 ], [ 0.45, 0.4, 0.35 ] ], clear: [ 0.24, 0.232, 0.22 ], black: [ 0.055, 0.052, 0.05 ], shares: [ 0.3, 0.17 ] } as Granite,
 	seal: { ...JOINTED, surface: 'concrete', warped: undefined, form: { kind: 'box', size: [ 1, 1, 1 ] }, edge: 0.001, fine: 0.0014, face: { grain: { length: 0.05, high: 0.0004, fall: 0.8, least: 0.002 } }, skin: { ...PLAIN, beds: [ [ 0.085, 0.083, 0.079 ] ], roughness: [ 0.6, 0.3 ] } } as Carved,
 	back: { ...mortar, surface: 'concrete', skin: { ...PLAIN, beds: [ [ 0.2, 0.192, 0.175 ] ] } } as Block, metal: { ...TIE, ...bright( TONES.steel, { gone: 0.02 } ), warped: undefined, face: {} } as Omit<Carved, 'form'>,
 };
 const MARBLE = {
-	sheet: { ...BARE, surface: 'polished', fine: 0.0011 } as ThinSheet, side: 0.6, band: 0.13, joint: 0.0012, ground: [ 0.725, 0.715, 0.69 ] as Colour, cloud: [ 0.46, 0.465, 0.465 ] as Colour, vein: [ 0.19, 0.187, 0.18 ] as Colour, gold: [ 0.5, 0.385, 0.225 ] as Colour, black: [ 0.017, 0.017, 0.018 ] as Colour, white: [ 0.64, 0.625, 0.59 ] as Colour,
+	sheet: { ...BARE, surface: 'polishedStone', fine: 0.0011 } as ThinSheet, side: 0.6, band: 0.13, joint: 0.0012, ground: [ 0.725, 0.715, 0.69 ] as Colour, cloud: [ 0.46, 0.465, 0.465 ] as Colour, vein: [ 0.19, 0.187, 0.18 ] as Colour, gold: [ 0.5, 0.385, 0.225 ] as Colour, black: [ 0.017, 0.017, 0.018 ] as Colour, white: [ 0.64, 0.625, 0.59 ] as Colour,
 	grout: { ...mortar, surface: 'concrete', size: [ 1, 1, 0.04 ], skin: { ...PLAIN, beds: [ [ 0.33, 0.31, 0.27 ] ] } } as Block,
 };
 
@@ -379,14 +357,14 @@ export function roadOf( n: Road, own: number ): { up: Relief; tint: Tint } {
 const KERB_ROAD: Road = { ...ROAD, worn: 0.34 };
 /** Small pavers of concrete, a coarse face on a coarse body, and the sand between them. */
 export const PAVER: Block = {
-	surface: 'pressed', size: [ 0.1975, 0.06, 0.0975 ], differ: 0.0008, askew: 0.0015, bowed: 0.0002, twisted: 0, edge: [ 0.002, 0.0042 ], wears: 0.05, chips: { per: 5, deep: [ 0.0006, 0.0075 ], long: [ 3, 7 ], corners: 0.09, corner: [ 0.002, 0.012 ] }, fine: 0.0011,
+	surface: 'pressedConcrete', size: [ 0.1975, 0.06, 0.0975 ], differ: 0.0008, askew: 0.0015, bowed: 0.0002, twisted: 0, edge: [ 0.002, 0.0042 ], wears: 0.05, chips: { per: 5, deep: [ 0.0006, 0.0075 ], long: [ 3, 7 ], corners: 0.09, corner: [ 0.002, 0.012 ] }, fine: 0.0011,
 	face: { dishes: [ { size: 0.0042, deep: 0.00055, worn: 1 } ], grain: { length: 0.012, high: 0.0005, fall: 0.5, least: 0.001 }, pits: [ { every: 0.0055, radius: [ 0.0007, 0.0022 ], deep: 0.85, share: 0.6, crowd: 0 } ] }, torn: { dishes: [ { size: 0.006, deep: 0.0016, worn: 1 } ], grain: { length: 0.01, high: 0.0012, fall: 0.5, least: 0.001 } }, marks: [],
 	skin: { ...PLAIN, beds: [ [ 0.235, 0.228, 0.212 ], [ 0.2, 0.195, 0.182 ], [ 0.265, 0.255, 0.236 ] ], differ: 0.14, drift: [ 0.1, 0.1 ], mottle: [ [ 0.02, 0.05 ], [ 0.0036, 0.12 ] ], grime: { colour: [ 0.1, 0.09, 0.074 ], most: 0.75, from: 0.1 }, edge: 0.12, coats: [ { colour: [ [ 0.2, 0.185, 0.155 ], [ 0.15, 0.14, 0.12 ] ], share: 0.42, cover: 0.5, length: 0.08, roughness: 0.93 } ], roughness: [ 0.93, 0.35 ] }, fresh: { colour: [ 0.36, 0.345, 0.315 ], share: 0.5 },
 };
 export const JOINT_SAND: Block = { ...mortar, surface: 'earth', size: [ 1, 1, 0.05 ], face: { grain: { length: 0.03, high: 0.0032, fall: 0.6, least: 0.002 } }, skin: { ...mortar.skin, beds: [ [ 0.19, 0.155, 0.11 ], [ 0.14, 0.115, 0.082 ], [ 0.24, 0.2, 0.145 ] ] } };
 export const PEBBLE: Carved = { surface: 'gravel', form: { kind: 'ball', size: [ 0.011, 0.0065, 0.0085 ] }, edge: 0.001, wears: 0.02, warped: { length: 0.008, high: 0.002 }, face: {}, torn: {}, marks: [], skin: { ...PLAIN, beds: [ [ 0.27, 0.255, 0.23 ], [ 0.18, 0.172, 0.16 ], [ 0.36, 0.33, 0.28 ] ], differ: 0.3 }, fresh: { colour: [ 0.4, 0.4, 0.4 ], share: 0 }, fine: 0.0008 };
 
-export const CITY_CONCRETE = { materials: MATERIALS, asphalt: ROAD, fairface: FAIRFACE, cup: CUP, boarded: BOARDED, aggregate: AGGREGATE, terrazzo: TERRAZZO, column: COLUMN, bar: BAR_SHEET, tie: TIE, hollow: HOLLOW as Carved, jointed: JOINTED, core: { ...mortar, surface: 'concrete', skin: PLAIN } as Block, kerbstone: KERB, road: KERB_ROAD, paver: PAVER, sand: JOINT_SAND, pebble: PEBBLE, granite: GRANITE, marble: MARBLE };
+export const CITY_CONCRETE = { asphalt: ROAD, fairface: FAIRFACE, cup: CUP, boarded: BOARDED, aggregate: AGGREGATE, terrazzo: TERRAZZO, column: COLUMN, bar: BAR_SHEET, tie: TIE, hollow: HOLLOW as Carved, jointed: JOINTED, core: { ...mortar, surface: 'concrete', skin: PLAIN } as Block, kerbstone: KERB, road: KERB_ROAD, paver: PAVER, sand: JOINT_SAND, pebble: PEBBLE, granite: GRANITE, marble: MARBLE };
 
 // ---- their rules
 

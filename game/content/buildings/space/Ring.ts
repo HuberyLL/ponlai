@@ -5,7 +5,8 @@
 // Up is toward the ring's middle, so whatever stands here is told on level ground first and then stood where it
 // belongs: `at` says where a place lies, so far along the ring ( an angle ), so far across, so high over its rim. The
 // valley is one surface, and everything asks it how high it lies there; nothing is set down by hand.
-import { type Curved, type Facet, type Outfit, type Point, type BuildingVec as Vec, boxFacets, gatheredOutfits, outfit, outfitAt, standAt, thingAt } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Curved, type Facet, type Outfit, boxFacets, gatheredOutfits, outfit, outfitAt, standAt, thingAt } from '../../../../packages/render/building.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { facets, plus, run, strut, times, turned } from './Bits.ts';
 

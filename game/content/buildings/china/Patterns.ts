@@ -3,7 +3,7 @@
 // The round ends of the tiles over the centuries: the clouds and the words of the Han, the lotus of the
 // Tang, the beast and the dragon of the Qing. The rest of the ornament stands with the trade that uses
 // it.
-import { type Point, type DrawnStroke as Stroke, beads, cloud, curl, disc, doubled, laid, leaf, lobedPetal, peony, peonyLeaf, ring, ringed, scroll } from '../../../../packages/render/building.ts';
+import { type Point, type DrawnStroke as Stroke, beads, cloud, curl, disc, doubled, laid, leaf, lobedPetal, peony, peonyLeaf, ring, ringed, scroll } from '../../../../packages/render/making.ts';
 import { dragon, dyed, flame, pearl } from './Dragon.ts';
 
 const TAU = 2 * Math.PI;

@@ -87,7 +87,8 @@ from `game/`.
   without three.js, and nothing in the repository gives it a world yet.
 - **The game's content** (`game/content/`) is what a world is made of, as numbers for the render
   pipeline's makers: the plants (`plants/`), the ground (`ground/`), the sea floor (`reef/`), the
-  buildings of many ages (`buildings/`) and the creatures (`creatures/`).
+  materials things are made of (`materials/`), the buildings of many ages (`buildings/`) and the
+  creatures (`creatures/`).
 - **The figures** (`packages/figure/`) are two plain people, a man and a woman, that the motion and
   camera pages move. The people meant for a game are the render pipeline's (`packages/render/people/`).
 - **The app layer** (`demos/`) is the one place that assembles the packages into pages (rule 12), a folder
@@ -154,7 +155,8 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/render/sky/` | The atmosphere, the clouds, the day cycle, the weathers and the night sky. |
 | `packages/render/weather/` | The wind, the haze, the rain, the puddles and the lightning. |
 | `packages/render/fire/` | The campfires: a baked flame and smoke played back over the scene, and their light. |
-| `packages/render/ground/`, `packages/render/reef/`, `packages/render/building/`, `packages/render/creature/` | How a ground, a sea floor, a building's parts and an animal are made from numbers. |
+| `packages/render/making/` | What things are made of and how a piece of one is made, whatever it is a piece of: materials, forms, ropes, cloth, mats, what holds pieces together, what use and weather leave. |
+| `packages/render/ground/`, `packages/render/reef/`, `packages/render/building/`, `packages/render/creature/` | How a ground, a sea floor, a building and an animal are made from numbers. |
 | `packages/render/ocean/` | The FFT sea, the shore's waves and the water's optics. |
 | `packages/render/people/` | The people, near enough to count their lashes: the one mesh they share, and their skin, eyes, hair and what they wear, each person a file of numbers. |
 | `packages/render/lighting/` | The shared lighting every material receives, and the lighting models that use it. |
@@ -181,7 +183,9 @@ The folders, with what each holds. For the files in a folder, run
 | `packages/world/lawn/`, `packages/world/water/`, `packages/world/air/` | The grass; the sea, the swell at the coast and the rivers; the sky as the world takes it, and the haze. |
 | `packages/world/light/`, `packages/world/picture/` | How the light is put together, and how a picture is steadied and finished. |
 | `game/content/plants/`, `game/content/ground/`, `game/content/reef/` | The plants, the grounds and rock faces, and the sea floor, each as the numbers it is made from. |
-| `game/content/buildings/` | The parts and houses of many ages, a folder an age. |
+| `game/content/materials/` | What things are made of: every stone, wood, clay, metal, glass, cloth and paint by its one name. |
+| `game/content/buildings/` | How houses of any age are put together: walls, roofs, openings, floors, and the builders that lay a whole skeleton by a list of materials (`Carried.ts`, `Coated.ts`, `Massed.ts`, `Storeyed.ts`). |
+| `game/content/buildings/<age>/` | The parts, lists, plans and houses of one age. |
 | `game/content/creatures/` | The animals and the beasts of legend: a card each, and how each kind stands and moves. |
 | `packages/figure/` | The two plain figures the motion and camera pages move. |
 | `game/npc/` | The NPCs' minds: what they ask of a world (`World.ts`), what an NPC perceives (`Perception.ts`) and the kinds a world registers (`kinds.ts`). |

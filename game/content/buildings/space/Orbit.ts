@@ -4,7 +4,8 @@
 // Nothing is heavy there, so a beam is as thin and as long as its use wants it, and what is where follows from three
 // things: the sun, which feeds the wings; home below, to which the dishes and the windows look; and the cold behind,
 // into which the white plates look with their edge to the sun.
-import { type DoorLink, type Module, type Outfit, type Point, type BuildingVec as Vec, MODULE_DOOR, ballModule, blownModule, bodiesOfModules, boxFacets, cellWing, dockedModules, drumModule, gatheredOutfits, latticeBars, lockModule, loftedFacets, nodeModule, outfit, radiatorWing, cornersAbout, servedModules, standAt, outfitAt, thingAt, tunnelModule } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type DoorLink, type Module, type Outfit, MODULE_DOOR, ballModule, blownModule, bodiesOfModules, boxFacets, cellWing, dockedModules, drumModule, gatheredOutfits, latticeBars, lockModule, loftedFacets, nodeModule, outfit, radiatorWing, cornersAbout, servedModules, standAt, outfitAt, thingAt, tunnelModule } from '../../../../packages/render/building.ts';
 import { arm, ball, bulge, cross, facets, lookoutModule, mid, plus, run, shipModule, strut, times, turned, unit } from './Bits.ts';
 
 const Q = Math.PI / 2;

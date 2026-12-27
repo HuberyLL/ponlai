@@ -1,6 +1,7 @@
 // What the planners of both halves have in common: a storey's courses told in metres, a band along a line, things in
 // a row, a stair up a body.
-import { type Banding, type Corbel, type Corner, type Point, type Skeleton, type StoreyLayer, type Stretch, type BuildingVec as Vec, bones, facing } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Banding, type Corbel, type Corner, type Skeleton, type StoreyLayer, type Stretch, bones, facing } from '../../../../packages/render/building.ts';
 
 type Course = readonly [ as: 'mass' | 'band', of: string, high: number, more?: Omit<StoreyLayer, 'as' | 'of' | 'high'> ];
 /** The courses of one storey by their heights in metres, from below, and how high it is with all of them. */

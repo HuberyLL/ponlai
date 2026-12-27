@@ -8,7 +8,8 @@
 //
 // Few parts of a bent surface are alike, so nothing is gained by placing one again and again. Neighbours are grown
 // together, a few dozen panels or bars a part, about their own middle.
-import { type MasonryBlock as Block, type CellPane, type Curved, type Lattice, type Parting, type Point, type Rim, type Run, type Share, type Structure, type CurvedSurface as Surface, type ThinSheet, type BuildingVec as Vec, growBentPane, growCellPane, growDrawn, growFoil, growSheet, growSwept, growTrimmed, latticeOn, oblongSection, parts, profileAlong, ribsOf, runsAt, seedOf, shellOf, stonesOn, surfaceOf, touched, trackOn } from '../../../packages/render/building.ts';
+import { type MasonryBlock as Block, type CellPane, type Point, type Run, type Structure, type ThinSheet, type MadeVec as Vec, growBentPane, growCellPane, growDrawn, growFoil, growSheet, growSwept, growTrimmed, oblongSection, runsAt, seedOf, touched } from '../../../packages/render/making.ts';
+import { type Curved, type Lattice, type Parting, type Rim, type Share, type CurvedSurface as Surface, latticeOn, parts, profileAlong, ribsOf, shellOf, stonesOn, surfaceOf, trackOn } from '../../../packages/render/building.ts';
 import { noise3, smoothstep } from '../../../packages/render/data.ts';
 import { type Fitting, type Look, coarseOf, fitted, keyOf, tube } from './Drawn.ts';
 import { type CoatedTimber, X, Y, block, cutBlock, from, jog, timber } from './Laying.ts';

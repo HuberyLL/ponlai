@@ -4,7 +4,8 @@
 // into one another, with rooms woven between them.
 //
 // The front looks to z, x goes to the right, the ground is at 0.
-import { type SoilBed, type Corner, type Opening, type Skeleton, type CreptStrand, type BuildingVec as Vec, blockOf, bones, box, curtained, insetBy, lotAt, pitchedOver, skeletonsTogether as together, within } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type SoilBed, type Corner, type Opening, type Skeleton, type CreptStrand, blockOf, bones, box, curtained, insetBy, lotAt, pitchedOver, skeletonsTogether as together, within } from '../../../../packages/render/building.ts';
 import { type Eye, type GreenPart, type GreenPlace, type Spread, bed, bow, curved, eyed, placeMoved, plant, strand } from './Place.ts';
 
 const lot = ( a: number, b = 0, c = 0 ) => lotAt( [ a, b, c ], 8 ), TURN = 2 * Math.PI;

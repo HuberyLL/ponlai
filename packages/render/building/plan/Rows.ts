@@ -8,7 +8,7 @@
 //
 // Neither knows what a piece is. It asks for one, so long, and puts it where it belongs.
 import { type Vec, along, cross, squareTo, unit } from '../../vegetation/grown/Axis.ts';
-import type { Structure } from '../Build.ts';
+import type { Structure } from '../../making/Build.ts';
 import { type Over, type Side, levelOn, levelsOn, onSide, reachAt, rowOn, spansOf, tipOf, widest } from './Roof.ts';
 
 /** A line of places that can be asked by its length: where it is so far along, and which way it goes from there to so much further. */

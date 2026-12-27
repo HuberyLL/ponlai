@@ -12,7 +12,7 @@
 // these to the next door and over the joint. So a station that grows grows its wings with it, and what stands on a
 // hull has a reason one can name.
 import { type Vec, along, cross, dot, squareTo, turn, unit } from '../../vegetation/grown/Axis.ts';
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import { type LedFace, Leads } from './Leads.ts';
 import { type Hull, type Outfit, type Stand, type Thing, apart, gatheredOutfits, outfit, placeIn, standAt, outfitAt, thingAt, wayIn } from './Outfit.ts';
 import type { Vessel } from './Vessels.ts';

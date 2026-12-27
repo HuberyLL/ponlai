@@ -1,6 +1,7 @@
 // What has been laid as one is moved as one: a house set down in its street, one whose long walls swell. The way
 // it is laid knows nothing of it; each piece is asked where it is now when it is put in its place.
-import { type Bearing, type Swelling, type BuildingVec as Vec, swollen } from '../../../packages/render/building.ts';
+import type { Bearing, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { type Swelling, swollen } from '../../../packages/render/building.ts';
 import { fromFoot, sizeOf } from './Aged.ts';
 import { from } from './Laying.ts';
 

@@ -3,7 +3,8 @@
 //
 // How high and how wide each storey is makes the kind: a few of them, each smaller than the last, or one tall
 // one and a dozen so low that their eaves lie one on the other.
-import { type Corner, type FramePlan, type Hole, type Skeleton, type BuildingVec as Vec, type Wall, bones, frameOf, rectangle, ringOf, terraced, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type FramePlan, type Hole, type Skeleton, type Wall, bones, frameOf, rectangle, ringOf, terraced, skeletonsTogether as together, widened } from '../../../../packages/render/building.ts';
 import { greatHall, stepped, sweptQing } from './Frames.ts';
 import { opened } from './Works.ts';
 

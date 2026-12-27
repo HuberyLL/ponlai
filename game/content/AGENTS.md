@@ -1,17 +1,25 @@
 # The content's rules
 
 `game/content/` is what stands, lies, grows and lives in a world, each thing told in numbers: the
-plants (`plants/`), the grounds and rock faces (`ground/`), the sea floor (`reef/`), the parts and houses
-of many ages (`buildings/`) and the animals (`creatures/`). These rules apply to this folder alone; the root `AGENTS.md` holds the rules every change
+plants (`plants/`), the grounds and rock faces (`ground/`), the sea floor (`reef/`), what things are
+made of (`materials/`), the parts and houses of many ages (`buildings/`) and the animals
+(`creatures/`). These rules apply to this folder alone; the root `AGENTS.md` holds the rules every change
 follows.
 
 - A thing here is data. How a plant, a ground, a coral, a house or an animal is made from its numbers
-  is in the render pipeline (`packages/render/vegetation/grown/`, `ground/`, `reef/`, `building/`,
-  `creature/`), and reached only through the entry points `packages/render/plants.ts`, `ground.ts`,
-  `reef.ts`, `building.ts` and `creatures.ts`. What a new thing needs and the numbers cannot say is
+  is in the render pipeline (`packages/render/vegetation/grown/`, `ground/`, `reef/`, `making/`,
+  `building/`, `creature/`), and reached only through the entry points `packages/render/plants.ts`, `ground.ts`,
+  `reef.ts`, `making.ts`, `building.ts` and `creatures.ts`. What a new thing needs and the numbers cannot say is
   added there, for every thing of its kind.
 - Sizes, counts and colours are those of the real thing, and a file's header names it. A colour is a
   linear reflectance in white light, never one that makes up for the light of a picture.
 - What several things share has a name and is told once (`Common.ts`, `Coats.ts`, `Ground.ts`).
+- A way of building stands at the root of `buildings/`, whatever age it was first made for, and imports nothing
+  from an age's folder. An age's folder holds its numbers, its lists of materials, its plans and its samples.
+- A piece that is made once and used in many buildings is kept by `buildings/Kept.ts`, so that a house does not
+  hang on the houses grown before it.
+- What people make names its materials from the catalogue (`materials/`) and brings none of its own. One
+  name is one material: a substance in another state (`oak`, `roofOak`, `oakVarnished`) has another name.
+  What is borrowed from another age comes in that age's materials; `madeOf` gives it others.
 - Each folder's `index.ts` lists what it holds by name; `game/tools/<folder>/export.mjs` makes any of
   it into files a modelling program opens, to be looked at.

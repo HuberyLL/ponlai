@@ -4,14 +4,15 @@
 //
 // Both are fitted to the opening the skeleton tells of, whatever its size and however its head is struck, so a list
 // says once "gabled, of travertine, with leaves of six panes" and that does for every window of the name.
-import { type Dressing, type Form, ORDERS, type Point, type Skeleton, type Structure, type BuildingVec as Vec, dressed, halfAt, mouldingLine, outlineOf, topOf } from '../../../packages/render/building.ts';
+import type { Form, Point, Structure, MadeVec as Vec } from '../../../packages/render/making.ts';
+import { type Dressing, ORDERS, type Skeleton, dressed, halfAt, mouldingLine, outlineOf, topOf } from '../../../packages/render/building.ts';
 import { type Look, type Member, drawn, oblong, strip } from './Drawn.ts';
 import { Y, carved, from, jog } from './Laying.ts';
 import { type OrderKit, type Stone, inOrder, ordered } from './Orders.ts';
 import { type Glazing, glazed } from './Panes.ts';
 import { type Spread, skinned } from './Skins.ts';
 import type { Wear } from './Wear.ts';
-import { type OpeningKit, opened as filledIn } from './europe/Openings.ts';
+import { type OpeningKit, opened as filledIn } from './Openings.ts';
 
 type Opened = Skeleton[ 'openings' ][ number ];
 /** What stands in an opening: a frame with panes. `stile`: how broad and how deep what goes round it is, `bar`: the same of what parts the panes; `panes`: how many side by side and one over the other; `set`: how far behind the wall's face; `parts`: it is one piece, two leaves that meet in its middle, or two halves that slide past one another; `light`: over it a fixed light, a share of its height; `kicks`: so much of it from below is a panel, as in a shop's door; `fan`: bars like rays in its round head; `behind`: what one sees through it, so far behind; `drapes`: cloth to both sides, a share of its breadth each. */

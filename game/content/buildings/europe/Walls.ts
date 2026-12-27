@@ -4,24 +4,15 @@
 // Rods in a wall are 15 to 25 mm thick, the staves they are woven round 300 mm apart, and the daub covers them
 // by an inch; a lift of cob is no higher than 0.6 m, on a foot of stone; the stones that a painter draws on a
 // plastered wall are about 0.36 by 0.18 m, their joints in two lines of red.
-import type { MasonryBlock as Block, Cane, Carved, PlasterCoat as Coat, Colour, Paint, PartMaterial, Point, DrawnStroke as Stroke, Structure, Timber, BuildingVec as Vec } from '../../../../packages/render/building.ts';
-import { arc, disc, growCane, growCoat, laid, ringed } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Cane, Carved, PlasterCoat as Coat, Colour, Paint, Point, DrawnStroke as Stroke, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { arc, disc, growCane, growCoat, laid, ringed } from '../../../../packages/render/making.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { COMMON } from '../Common.ts';
 import { type Plane, type Sample, X, Y, Z, bedded, block, carved, jog, spot, standing, timber } from '../Laying.ts';
-import { type Mineral, OAK, WASH, washed } from '../Making.ts';
+import { washed } from '../Making.ts';
 import { DAUB, EUROPE_WOODS, rinceau, trail } from './Woods.ts';
 
-const { rubble, mortar, lime, mudBrick } = COMMON, plain = COMMON.materials.lime as Mineral, bark = COMMON.materials.cane as Extract<PartMaterial, { kind: 'rind' }>;
-
-const MATERIALS: Record<string, PartMaterial> = {
-	oak: OAK[ 0 ], oakEnd: OAK[ 1 ], stone: COMMON.materials.stone, lime: plain, wash: WASH,
-	earth: { ...COMMON.materials.earth as Mineral, weathering: { ...( COMMON.materials.earth as Mineral ).weathering, moss: 0.4 } },
-	// hazel with its bark on, cut in winter
-	hazel: { ...bark, gloss: 0.7, shine: 0.3, ages: [ [ 0.46, 0.33, 0.2 ], [ 0.34, 0.235, 0.14 ], [ 0.235, 0.16, 0.105 ], [ 0.165, 0.118, 0.082 ], [ 0.105, 0.078, 0.057 ], [ 0.035, 0.026, 0.02 ] ] },
-	// colours laid on wet lime: they are in it, not on it
-	fresco: { ...plain, shine: 0.14, grain: { ...plain.grain, shade: 0.12 }, weathering: { ...plain.weathering, grime: { colour: [ 0.3, 0.25, 0.18 ], open: 0.05, low: 0.4 }, lichen: { ...plain.weathering.lichen, share: 0 }, moss: 0.3 } },
-};
+const { rubble, mortar, lime, mudBrick } = COMMON;
 
 const chance = ( k: number, own = 0 ): number => { const v = Math.sin( ( k + 1 ) * 127.1 + own * 311.7 ) * 43758.5453; return v - Math.floor( v ); };
 /** Stones as they came from the field, the flattest side of each outward, in rows that are only half level. `name`: the wall's own, for every stone is a part by itself. */
@@ -222,7 +213,7 @@ const PAINTING = ( () => {
 
 } )();
 
-export const EUROPE_WALLS = { materials: MATERIALS, wattle: WATTLE, render: RENDER, parget: PARGET, cob: COB, painting: PAINTING };
+export const EUROPE_WALLS = { wattle: WATTLE, render: RENDER, parget: PARGET, cob: COB, painting: PAINTING };
 
 type Numbers = typeof EUROPE_WALLS;
 

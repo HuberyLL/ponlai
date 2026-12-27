@@ -1,6 +1,6 @@
 // What one walks on in a Roman house and before it, and what hangs over a great room: small stones that make a
 // drawing, plates of coloured marble, slabs along a street, the sunk panels of a vault.
-import type { MasonryBlock as Block, Colour, PartMaterial } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Colour } from '../../../../packages/render/making.ts';
 import { ringOf } from '../../../../packages/render/building.ts';
 import { type CofferKit, coffered } from '../Coffers.ts';
 import type { FloorKit } from '../Floors.ts';
@@ -12,9 +12,9 @@ import { EUROPE_STONES } from '../europe/Stones.ts';
 import { type Quarry, ROME_STONES } from './Stones.ts';
 import { ROME_WALLS } from './Walls.ts';
 
-const { ashlar } = EUROPE_STONES, { marble, road } = ROME_STONES, MATERIALS: Record<string, PartMaterial> = ROME_WALLS.materials;
-const dyed = ( beds: readonly Colour[], surface = 'romeMarble' ): Block => ( { ...marble.block, surface, size: [ 0.013, 0.012, 0.013 ], differ: 0.12, edge: [ 0.0006, 0.0018 ], ragged: { size: 0.003, high: 0.0004 }, chips: { per: 3, deep: [ 0.0004, 0.002 ], long: [ 2, 5 ], corners: 0.3, corner: [ 0.001, 0.003 ] }, cracks: undefined, face: { grain: { length: 0.01, high: 0.0002, fall: 0.6, least: 0.001 } }, fine: 0.0011, skin: { ...marble.block.skin, beds, coats: [ { colour: [ [ 0.3, 0.26, 0.2 ], [ 0.22, 0.19, 0.145 ] ], share: 0.3, cover: 0.3, length: 0.05, roughness: 0.8 } ] } } );
-const WHITE = 0, BLACK = 1, RED = 2, GOLD = 3, CUBES: Block[] = [ dyed( [ [ 0.62, 0.57, 0.47 ], [ 0.55, 0.5, 0.41 ], [ 0.67, 0.62, 0.53 ] ] ), dyed( [ [ 0.06, 0.057, 0.055 ], [ 0.085, 0.08, 0.075 ], [ 0.045, 0.043, 0.042 ] ], 'romeLava' ), dyed( [ [ 0.33, 0.12, 0.08 ], [ 0.38, 0.16, 0.105 ] ] ), dyed( [ [ 0.52, 0.36, 0.16 ], [ 0.57, 0.42, 0.21 ] ] ) ];
+const { ashlar } = EUROPE_STONES, { marble, road } = ROME_STONES;
+const dyed = ( beds: readonly Colour[], surface = 'antiqueMarble' ): Block => ( { ...marble.block, surface, size: [ 0.013, 0.012, 0.013 ], differ: 0.12, edge: [ 0.0006, 0.0018 ], ragged: { size: 0.003, high: 0.0004 }, chips: { per: 3, deep: [ 0.0004, 0.002 ], long: [ 2, 5 ], corners: 0.3, corner: [ 0.001, 0.003 ] }, cracks: undefined, face: { grain: { length: 0.01, high: 0.0002, fall: 0.6, least: 0.001 } }, fine: 0.0011, skin: { ...marble.block.skin, beds, coats: [ { colour: [ [ 0.3, 0.26, 0.2 ], [ 0.22, 0.19, 0.145 ] ], share: 0.3, cover: 0.3, length: 0.05, roughness: 0.8 } ] } } );
+const WHITE = 0, BLACK = 1, RED = 2, GOLD = 3, CUBES: Block[] = [ dyed( [ [ 0.62, 0.57, 0.47 ], [ 0.55, 0.5, 0.41 ], [ 0.67, 0.62, 0.53 ] ] ), dyed( [ [ 0.06, 0.057, 0.055 ], [ 0.085, 0.08, 0.075 ], [ 0.045, 0.043, 0.042 ] ], 'lava' ), dyed( [ [ 0.33, 0.12, 0.08 ], [ 0.38, 0.16, 0.105 ] ] ), dyed( [ [ 0.52, 0.36, 0.16 ], [ 0.57, 0.42, 0.21 ] ] ) ];
 /** Waves that run round the edge, a plait within them, a star of lozenges with a flower in the middle. */
 const drawn = ( half: number ) => ( x: number, z: number ): number => {
 
@@ -46,7 +46,7 @@ const DOME: CofferKit = { as: 'coffers', stone: { ...ROME_WALLS.concrete, fine: 
 /** Where two barrels go through one another: cast on boards, whose lines it keeps. */
 const GROIN: VaultKit = { stone: { ...ashlar, surface: ROME_WALLS.concrete.surface, skin: ROME_WALLS.concrete.skin, marks: [], size: [ 2.6, 0.45, 0.4 ], fine: 0.01 }, bed: { ...ROME_WALLS.bed, fine: 0.02 }, joint: 0.012, back: 0.008, long: [ 0.7, 1, 1.3 ], loose: [ 0.002, 0.004, 0.003 ] };
 
-export const ROME_FLOORS = { materials: MATERIALS, cubes: CUBES, bed: { ...ROME_WALLS.bed, fine: 0.004 } as Block, plates: PLATES, field: FIELD, road, dome: DOME, barrel: BARREL, groin: GROIN };
+export const ROME_FLOORS = { cubes: CUBES, bed: { ...ROME_WALLS.bed, fine: 0.004 } as Block, plates: PLATES, field: FIELD, road, dome: DOME, barrel: BARREL, groin: GROIN };
 type Numbers = typeof ROME_FLOORS;
 export const ROME_FLOOR_SAMPLES: Readonly<Record<string, Sample<Numbers>>> = {
 	romemosaic: ( build, { cubes, bed }, seed ) => tessellated( build.structure( { age: 0.4, damp: 0.05 }, seed ), [ 1.3, 1.3 ], 0.04, { stones: cubes, bed, size: 0.0125, joint: 0.0022, of: drawn( 0.65 ) } ),

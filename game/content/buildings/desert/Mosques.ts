@@ -3,7 +3,8 @@
 //
 // They are planned by the measures by which their like differ, and drawn after real ones, whose published
 // measures are the numbers they have if nothing else is said.
-import { type Hole, type Skeleton, type BuildingVec as Vec, type Wall, archArea, bones, box, carried, moved, oblongArea, outlineOf, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Hole, type Skeleton, type Wall, archArea, bones, box, carried, moved, oblongArea, outlineOf, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { arched, basin, bayed, domed, fronted, girdled, opens, paved, portal, ringed, slender } from './Planning.ts';
 
 /** The front of a court: a portal as high as a tower with a honeycomb in its niche, a dome that swells out behind it, a tower on either hand, walls of arches in two storeys beside them that turn forward round the court. */

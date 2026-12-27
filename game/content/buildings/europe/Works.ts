@@ -1,28 +1,21 @@
 // Pieces of medieval buildings, two to five metres each, that show how the structures are laid: the field, the
 // edge, the corner. Every one is a small skeleton under one of the lists; one whose name ends in `turned` is the
 // same way of laying at another length, in another direction, under another seed.
-import { type Bearing, type StructureBuild as Build, type Opens, type Skeleton, type BuildingVec as Vec, arcade, bones, box, bridge, carried, evenly, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Opens, type Skeleton, arcade, bones, box, bridge, carried, evenly, moved, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { EUROPE_BRICKS } from './Bricks.ts';
-import { type EuropeKit, housed } from './Building.ts';
-import { EUROPE_GLASS } from './Glass.ts';
+import { type CarriedKit, housed } from '../Carried.ts';
 import { dovecote, postMill } from './Castles.ts';
 import { staveChurch } from './Churches.ts';
 import { BATTLED, across, arched, chimney, cruckHouse, gabledHouse, opens, pitched, smithy, walledYard, wealden, well } from './Houses.ts';
 import { EUROPE_LISTS } from './Lists.ts';
-import { EUROPE_METALS } from './Metals.ts';
-import { EUROPE_ROOFS } from './Roofs.ts';
-import { EUROPE_ROUGH } from './Rough.ts';
-import { EUROPE_STONES } from './Stones.ts';
 import { cobbled } from './Streets.ts';
-import { EUROPE_WALLS } from './Walls.ts';
-import { EUROPE_WOODS } from './Woods.ts';
 
 /** The lists with the materials of every trade. ( where two trades say another thing of a stone or a wood, the mason and the carpenter have the last word ) */
-export const EUROPE_WORKS = { materials: { ...EUROPE_GLASS.materials, ...EUROPE_BRICKS.materials, ...EUROPE_ROOFS.materials, ...EUROPE_ROUGH.materials, ...EUROPE_METALS.materials, ...EUROPE_WALLS.materials, ...EUROPE_STONES.materials, ...EUROPE_WOODS.materials }, ...EUROPE_LISTS };
+export const EUROPE_WORKS = { ...EUROPE_LISTS };
 type Lists = typeof EUROPE_LISTS;
 
-const piece = ( build: Build, numbers: typeof EUROPE_WORKS, seed: number, list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 2.6, age = 0.45, damp = 0.08 }: { turn?: number } & Partial<Bearing> = {} ): void => housed( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as EuropeKit );
+const piece = ( build: Build, numbers: typeof EUROPE_WORKS, seed: number, list: keyof Lists, plan: () => Skeleton, { turn = 0, coarse = 2.6, age = 0.45, damp = 0.08 }: { turn?: number } & Partial<Bearing> = {} ): void => housed( build, { age, damp, coarse }, seed, turn ? moved( plan(), [ 0, 0, 0 ], turn ) : plan(), numbers[ list ] as CarriedKit );
 const RAD = Math.PI / 180, window_ = ( at: number, foot = 0.95, high = 1 ): Opens => opens( 'casement', at, 1.05, foot, high );
 
 /** The end of a small house under a roof: the wall only as high as it takes to see the eave from below. */

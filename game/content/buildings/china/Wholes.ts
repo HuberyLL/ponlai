@@ -1,6 +1,7 @@
 // Whole buildings of old China as samples: each is a skeleton with its own numbers and a list of materials, and
 // nothing else. They are laid as coarse as one sees them from across the road.
-import { type StructureBuild as Build, type Skeleton, bones, frameOf, rectangle, terraced, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build } from '../../../../packages/render/making.ts';
+import { type Skeleton, bones, frameOf, rectangle, terraced, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
 import { type HouseKit, housed } from './Building.ts';
 import { memorial } from './Gates.ts';

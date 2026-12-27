@@ -1,7 +1,8 @@
 // What was built of wood to be held: a stockade with a walk behind it, its gate, a tower to look out from, the
 // boards hung out before a wall's head when an army was seen, a bridge that is drawn up on chains.
 // ( what the numbers mean: Houses.ts; a trunk, a wall that stands by itself: Village.ts )
-import { type Bar, type Corner, type Post, type Skeleton, type BuildingVec as Vec, bones, box, carried, evenly, moved, roofed, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Corner, type Post, type Skeleton, bones, box, carried, evenly, moved, roofed, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { loop, opens, pitched } from './Houses.ts';
 import { free, laid, upright } from './Village.ts';
 

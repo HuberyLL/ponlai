@@ -4,21 +4,16 @@
 //
 // A wall whose stones stand out of their joints is one table: how wide a groove is, how deep, and how round or how
 // rough what stands between two of them. Colours are reflectances told from photographs of what still stands.
-import type { MasonryBlock as Block, Colour, PartMaterial } from '../../../../packages/render/building.ts';
-import { type Look } from '../Drawn.ts';
+import type { MasonryBlock as Block, Colour } from '../../../../packages/render/making.ts';
+import type { Look } from '../Drawn.ts';
 import { TONES, bright } from '../Making.ts';
 import type { Band, Masonry } from '../Masonry.ts';
 import type { Stone } from '../Orders.ts';
 import type { Spread } from '../Skins.ts';
-import { CITY_SURFACES, COLOURS, PANES, paint, plateSkin, renderOf } from '../city/Looks.ts';
-import { ROME_ROOFS } from '../rome/Roofs.ts';
+import { COLOURS, paint, plateSkin, renderOf } from '../Finishes.ts';
+import { PANES } from '../city/Looks.ts';
 import { type Quarry, ROME_STONES } from '../rome/Stones.ts';
-import { ROME_WALLS } from '../rome/Walls.ts';
-import { EUROPE_WORKS } from '../europe/Works.ts';
 import { solid } from '../others/Lists.ts';
-import { OTHERS_MATERIALS } from '../others/Stuffs.ts';
-
-export const MATERIALS_1500: Readonly<Record<string, PartMaterial>> = { ...OTHERS_MATERIALS, ...CITY_SURFACES, ...EUROPE_WORKS.materials, ...ROME_ROOFS.materials, ...ROME_WALLS.materials };
 
 /** A quarry's stone in other colours. */
 const inColours = ( { cut, block, bed }: Quarry, beds: readonly Colour[], more: Partial<Block> = {} ): Quarry => ( { cut: { ...cut, skin: { ...cut.skin, beds } }, block: { ...block, skin: { ...block.skin, beds }, ...more }, bed: { ...bed, skin: { ...bed.skin, beds: beds.map( ( c ) => c.map( ( v ) => 0.6 * v ) as unknown as Colour ) } } } );
@@ -56,7 +51,7 @@ export const rusticated = ( { block, bed }: Quarry, { groove, deep, edge, rough,
 };
 
 /** Plaster painted a colour, on a wall and as what an order's parts are run in. */
-export const plastered = ( c: Colour ): { wall: Spread; stone: Stone } => ( { wall: { ...renderOf( c ), wear: { rain: 0.3 }, drips: 0.45, foot: 0.25 }, stone: { ...limestone.cut, surface: 'wash', skin: { ...limestone.cut.skin, beds: [ c, c.map( ( v ) => 0.95 * v ) as unknown as Colour, c.map( ( v ) => 1.04 * v ) as unknown as Colour ] }, fine: 0.006 } } );
+export const plastered = ( c: Colour ): { wall: Spread; stone: Stone } => ( { wall: { ...renderOf( c ), wear: { rain: 0.3 }, drips: 0.45, foot: 0.25 }, stone: { ...limestone.cut, surface: 'limewash', skin: { ...limestone.cut.skin, beds: [ c, c.map( ( v ) => 0.95 * v ) as unknown as Colour, c.map( ( v ) => 1.04 * v ) as unknown as Colour ] }, fine: 0.006 } } );
 export const HUES_1500 = { cream: [ 0.66, 0.58, 0.43 ], white: [ 0.7, 0.67, 0.6 ], yellow: [ 0.72, 0.52, 0.27 ], paleyellow: [ 0.68, 0.53, 0.29 ], rose: [ 0.52, 0.31, 0.22 ] } as const satisfies Record<string, Colour>;
 
 /** Iron as a carver takes it: poured, painted, its edges soft with coats of paint. */
@@ -72,4 +67,4 @@ export const IRONS = {
 
 /** What is seen of a room by day: nothing. */
 export const DUSK: Spread = plateSkin( paint( [ 0.022, 0.02, 0.018 ], 0, 0.9 ), 'room dark', { cell: 0.4 } );
-export const OLD_PANE = { ...PANES.bare, surface: 'glass', bow: 0.0014, tilt: 0.004, dust: 0.5 } as const;
+export const OLD_PANE = { ...PANES.bare, surface: 'glassBlock', bow: 0.0014, tilt: 0.004, dust: 0.5 } as const;

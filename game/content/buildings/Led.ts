@@ -4,7 +4,8 @@
 //
 // Straight lengths and bends are parts like any other and stand many times over; a cable is grown in one piece,
 // since no two hang alike.
-import { type LeadHold as Hold, type Led, type LedStrand, type Structure, type BuildingVec as Vec, bentAt, growPipe, limp, touched, wayOf } from '../../../packages/render/building.ts';
+import { type Structure, type MadeVec as Vec, bentAt, growPipe, limp, touched, wayOf } from '../../../packages/render/making.ts';
+import type { LeadHold as Hold, Led, LedStrand } from '../../../packages/render/building.ts';
 import { type Look, type Member, coarseOf, drawn, keyOf, strip, tube } from './Drawn.ts';
 import { X, Y } from './Laying.ts';
 import { type Wear, weathered } from './Wear.ts';

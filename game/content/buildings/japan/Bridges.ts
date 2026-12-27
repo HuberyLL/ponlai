@@ -3,7 +3,8 @@
 // An arch is a few ribs side by side, each a stack of beams that grows thicker toward its feet; every beam is a
 // straight piece a few metres long that lies half over the one below, so that all of them together make the curve.
 // The road is boards across, with steps where it is steep, and a rail follows it.
-import { type Corner, type Skeleton, type BuildingVec as Vec, bones, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Corner, type Skeleton, bones, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { rampart } from './Castles.ts';
 
 /** One field of the bridge, from the face of one pier to that of the next: an arch so high in its middle, or a flat bow that stands on posts in the shallow water. */

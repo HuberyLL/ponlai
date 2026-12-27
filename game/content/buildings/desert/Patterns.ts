@@ -1,10 +1,10 @@
 // Patterns as inlays: stars and bands cut in tile, the same drawing in brick, in plaster and as a net of glazed
 // bricks; scrolls with leaves and flowers; plain courses of brick and of stone; sheets of lead; paving.
 //
-// One drawing of stars and bands ( render/building/plan/Stars.ts ) serves all of them. What differs is what the
+// One drawing of stars and bands ( render/making/Stars.ts ) serves all of them. What differs is what the
 // maker does with it: a tile cutter fills its fields with colours, a plasterer raises its bands, a bricklayer asks
 // which of his bricks its lines go through, a joiner keeps the lines and leaves the fields open ( Fillings.ts ).
-import { type Colour, type Inlay, type InlayPiece, type InlayTint, type Point, type StarPlan, insetRing, onGrid, starsOf } from '../../../../packages/render/building.ts';
+import { type Colour, type Inlay, type InlayPiece, type InlayTint, type Point, type StarPlan, insetRing, onGrid, starsOf } from '../../../../packages/render/making.ts';
 import { mulberry32 } from '../../../../packages/render/data.ts';
 import { BUFF, CHALK, COBALT, CREAM, DARK, GREEN, LAPIS, LEADEN, MARBLE, RED, SANDSTONE, TAN, TURQUOISE, WHITE, YELLOW } from './Stuffs.ts';
 
@@ -13,7 +13,7 @@ const glaze = ( colours: readonly Colour[], lost = 0 ): InlayTint => ( { colours
 /** A tile cutter's colours, by their numbers. */
 export const TILES = { cobalt: 0, turquoise: 1, white: 2, yellow: 3, dark: 4, buff: 5, green: 6, lapis: 7 } as const;
 const TILE_TINTS: readonly InlayTint[] = [ glaze( COBALT, 0.002 ), glaze( TURQUOISE, 0.002 ), glaze( WHITE, 0.002 ), glaze( YELLOW, 0.002 ), glaze( DARK ), bare( BUFF ), glaze( GREEN ), glaze( LAPIS, 0.002 ) ];
-const TILED = { surface: 'glaze', tints: TILE_TINTS, bed: TILE_BED, joint: 0.0009, edge: [ 0.0014, 0.0007 ], leans: 0.006, differ: 0.16 } as const satisfies Omit<Inlay, 'size' | 'pieces'>;
+const TILED = { surface: 'dryGlaze', tints: TILE_TINTS, bed: TILE_BED, joint: 0.0009, edge: [ 0.0014, 0.0007 ], leans: 0.006, differ: 0.16 } as const satisfies Omit<Inlay, 'size' | 'pieces'>;
 
 const middleOf = ( line: readonly Point[] ): Point => [ line.reduce( ( s, p ) => s + p[ 0 ], 0 ) / line.length, line.reduce( ( s, p ) => s + p[ 1 ], 0 ) / line.length ];
 const ringed = ( n: number, r: number, [ x, y ]: Point = [ 0, 0 ], turn = 0 ): Point[] => Array.from( { length: n }, ( _, k ): Point => { const a = turn + 2 * Math.PI * k / n; return [ x + r * Math.cos( a ), y + r * Math.sin( a ) ]; } );
@@ -94,7 +94,7 @@ export const corded = ( wide: number, tints: readonly number[] ): Inlay => { con
 export const chequered = ( side: number, tints: readonly number[], of: Omit<Inlay, 'size' | 'pieces'> = TILED ): Inlay => { const n = tints.length, d = side * Math.SQRT2, L = n * d; return { ...of, size: [ L, d ], pieces: Array.from( { length: n }, ( _, i ) => [ 0, 1 ].map( ( j ): InlayPiece => { const x = ( i + 0.5 + j / 2 ) * d - L / 2, y = ( j - 1 ) * d / 2 + d / 4; return { line: [ [ x, y - d / 2 ], [ x + d / 2, y ], [ x, y + d / 2 ], [ x - d / 2, y ] ], tint: tints[ ( i + j * Math.ceil( n / 2 ) ) % n ] }; } ) ).flat() }; };
 
 // ---- brick
-const BRICKED = { surface: 'brick', bed: { surface: 'gypsum', colour: LIME, deep: 0.007 }, joint: 0.0045, edge: [ 0.004, 0.0016 ], leans: 0.012, differ: 0.2 } as const satisfies Omit<Inlay, 'size' | 'pieces' | 'tints'>;
+const BRICKED = { surface: 'dryClay', bed: { surface: 'gypsum', colour: LIME, deep: 0.007 }, joint: 0.0045, edge: [ 0.004, 0.0016 ], leans: 0.012, differ: 0.2 } as const satisfies Omit<Inlay, 'size' | 'pieces' | 'tints'>;
 /** Courses of a wall: how long and how high one is with its joint, how much each goes on from the one below; so many long and so many courses to a repeat. `odd`: a share of them are of the second tint. */
 export function coursed( [ l, h ]: readonly [ number, number ], tints: readonly InlayTint[], { across = 6, up = 20, shift = 0.5, odd = 0.12, of = BRICKED, lengths, seed = 3 }: { across?: number; up?: number; shift?: number; odd?: number; of?: Omit<Inlay, 'size' | 'pieces' | 'tints'>; lengths?: readonly number[]; seed?: number } = {} ): Inlay {
 
@@ -135,10 +135,10 @@ export function whitened( picture: readonly string[], cell: number, brick: reado
 }
 
 // ---- stone, plaster, lead
-const DRESSED = { surface: 'pale', bed: { surface: 'gypsum', colour: [ 0.5, 0.43, 0.32 ] as Colour, deep: 0.004 }, joint: 0.003, edge: [ 0.006, 0.002 ], leans: 0.004, differ: 0.16 } as const satisfies Omit<Inlay, 'size' | 'pieces' | 'tints'>;
+const DRESSED = { surface: 'desertStone', bed: { surface: 'gypsum', colour: [ 0.5, 0.43, 0.32 ] as Colour, deep: 0.004 }, joint: 0.003, edge: [ 0.006, 0.002 ], leans: 0.004, differ: 0.16 } as const satisfies Omit<Inlay, 'size' | 'pieces' | 'tints'>;
 export const BRICKWORK = { buff: coursed( [ 0.235, 0.062 ], [ bare( BUFF ), bare( [ [ 0.4, 0.25, 0.14 ], [ 0.56, 0.44, 0.3 ] ] ) ] ), tan: coursed( [ 0.215, 0.058 ], [ bare( TAN ), bare( RED ) ], { odd: 0.2, seed: 5 } ), mud: coursed( [ 0.33, 0.105 ], [ bare( [ [ 0.38, 0.24, 0.14 ], [ 0.34, 0.21, 0.12 ] ] ) ], { across: 4, up: 12, seed: 7 } ) }, STONEWORK = { squared: coursed( [ 0.66, 0.36 ], [ bare( SANDSTONE, 0.88 ), bare( [ [ 0.4, 0.33, 0.23 ], [ 0.58, 0.5, 0.37 ] ], 0.88 ) ], { across: 4, up: 6, odd: 0.2, of: DRESSED, lengths: [ 0.7, 0.9, 1, 1.2, 1.35 ], seed: 9 } ), grey: coursed( [ 0.7, 0.38 ], [ bare( [ [ 0.4, 0.36, 0.29 ], [ 0.36, 0.325, 0.265 ], [ 0.44, 0.4, 0.33 ] ], 0.88 ), bare( [ [ 0.32, 0.29, 0.24 ] ], 0.9 ) ], { across: 4, up: 6, odd: 0.15, of: DRESSED, lengths: [ 0.7, 0.9, 1, 1.2, 1.35 ], seed: 13 } ), rough: coursed( [ 0.42, 0.21 ], [ bare( [ [ 0.3, 0.24, 0.17 ], [ 0.25, 0.2, 0.145 ], [ 0.35, 0.285, 0.21 ] ], 0.92 ), bare( [ [ 0.2, 0.165, 0.13 ] ], 0.92 ) ], { across: 5, up: 8, odd: 0.25, of: { ...DRESSED, bed: { ...DRESSED.bed, deep: 0.012 }, joint: 0.009, edge: [ 0.02, 0.009 ], leans: 0.03 }, lengths: [ 0.6, 0.8, 1, 1.3, 1.6 ], seed: 17 } ) } as const;
 /** Slabs of marble, square, and bricks laid on their side in a floor. */
-export const PAVINGS = { marble: coursed( [ 0.62, 0.62 ], [ bare( MARBLE, 0.42 ), bare( [ [ 0.52, 0.5, 0.46 ] ], 0.45 ) ], { across: 3, up: 3, shift: 0, odd: 0.2, of: { ...DRESSED, surface: 'marble', joint: 0.002, edge: [ 0.003, 0.0012 ] }, seed: 21 } ), brick: coursed( [ 0.26, 0.26 ], [ bare( BUFF ), bare( TAN ) ], { across: 5, up: 5, shift: 0, odd: 0.25, of: { ...BRICKED, joint: 0.005 }, seed: 23 } ), stone: coursed( [ 0.52, 0.34 ], [ bare( SANDSTONE, 0.85 ), bare( [ [ 0.38, 0.32, 0.23 ] ], 0.85 ) ], { across: 4, up: 6, odd: 0.25, of: DRESSED, lengths: [ 0.75, 1, 1.3 ], seed: 27 } ) } as const;
+export const PAVINGS = { marble: coursed( [ 0.62, 0.62 ], [ bare( MARBLE, 0.42 ), bare( [ [ 0.52, 0.5, 0.46 ] ], 0.45 ) ], { across: 3, up: 3, shift: 0, odd: 0.2, of: { ...DRESSED, surface: 'dryMarble', joint: 0.002, edge: [ 0.003, 0.0012 ] }, seed: 21 } ), brick: coursed( [ 0.26, 0.26 ], [ bare( BUFF ), bare( TAN ) ], { across: 5, up: 5, shift: 0, odd: 0.25, of: { ...BRICKED, joint: 0.005 }, seed: 23 } ), stone: coursed( [ 0.52, 0.34 ], [ bare( SANDSTONE, 0.85 ), bare( [ [ 0.38, 0.32, 0.23 ] ], 0.85 ) ], { across: 4, up: 6, odd: 0.25, of: DRESSED, lengths: [ 0.75, 1, 1.3 ], seed: 27 } ) } as const;
 /** Bands of stars raised in plaster over a sunk ground, a flower in each star: carved while it is soft. */
 export function stucco( plan: StarPlan, colours: readonly Colour[] = CREAM, deep = 0.014 ): Inlay {
 
@@ -173,8 +173,8 @@ export function meshed( plan: StarPlan, fields: readonly number[], heart: number
 /** The same drawing with what lies on its ground cut so high out of it. */
 export const raised = ( of: Inlay, deep: number ): Inlay => ( { ...of, pieces: of.pieces.map( ( p ): InlayPiece => p.over ? { ...p, lies: deep + 0.002 * p.over } : p ) } );
 /** Sheets of lead, each beaten over the next on a roll. */
-export const LEADS: Inlay = ( () => { const W = 0.62, H = 1.7, r = 0.026; return { surface: 'leads', size: [ W, H ] as const, tints: [ { colours: LEADEN, rough: 0.6 } ], bed: { surface: 'leads', colour: [ 0.1, 0.11, 0.12 ] as Colour, deep: 0.012 }, joint: 0.001, edge: [ 0.012, 0.009 ] as const, leans: 0.004, differ: 0.12, pieces: [ { line: [ [ - W / 2, - H / 2 ], [ W / 2, - H / 2 ], [ W / 2, H / 2 ], [ - W / 2, H / 2 ] ] as Point[], tint: 0 }, { line: [ [ - W / 2 - r, - H / 2 ], [ - W / 2 + r, - H / 2 ], [ - W / 2 + r, H / 2 ], [ - W / 2 - r, H / 2 ] ] as Point[], tint: 0, lies: 0.034 } ] }; } )();
+export const LEADS: Inlay = ( () => { const W = 0.62, H = 1.7, r = 0.026; return { surface: 'dullLead', size: [ W, H ] as const, tints: [ { colours: LEADEN, rough: 0.6 } ], bed: { surface: 'dullLead', colour: [ 0.1, 0.11, 0.12 ] as Colour, deep: 0.012 }, joint: 0.001, edge: [ 0.012, 0.009 ] as const, leans: 0.004, differ: 0.12, pieces: [ { line: [ [ - W / 2, - H / 2 ], [ W / 2, - H / 2 ], [ W / 2, H / 2 ], [ - W / 2, H / 2 ] ] as Point[], tint: 0 }, { line: [ [ - W / 2 - r, - H / 2 ], [ - W / 2 + r, - H / 2 ], [ - W / 2 + r, H / 2 ], [ - W / 2 - r, H / 2 ] ] as Point[], tint: 0, lies: 0.034 } ] }; } )();
 /** Water that stands still, dark over tiles. */
-export const STILL: Inlay = { surface: 'glaze', size: [ 1, 1 ], tints: [ { colours: [ [ 0.012, 0.055, 0.06 ] ], rough: 0.03 } ], bed: { surface: 'glaze', colour: [ 0.01, 0.04, 0.045 ], deep: 0.01 }, joint: 0, edge: [ 0, 0 ], leans: 0, differ: 0, pieces: [ { line: [ [ - 0.5, - 0.5 ], [ 0.5, - 0.5 ], [ 0.5, 0.5 ], [ - 0.5, 0.5 ] ], tint: 0 } ] };
+export const STILL: Inlay = { surface: 'dryGlaze', size: [ 1, 1 ], tints: [ { colours: [ [ 0.012, 0.055, 0.06 ] ], rough: 0.03 } ], bed: { surface: 'dryGlaze', colour: [ 0.01, 0.04, 0.045 ], deep: 0.01 }, joint: 0, edge: [ 0, 0 ], leans: 0, differ: 0, pieces: [ { line: [ [ - 0.5, - 0.5 ], [ 0.5, - 0.5 ], [ 0.5, 0.5 ], [ - 0.5, 0.5 ] ], tint: 0 } ] };
 /** Boards of a flat ceiling with a painted net of stars, dark between: cedar. */
 export const boarded = ( plan: StarPlan ): Inlay => ( { ...stucco( plan, [ [ 0.2, 0.115, 0.06 ], [ 0.17, 0.095, 0.05 ] ], 0.02 ), tints: [ bare( [ [ 0.22, 0.125, 0.065 ], [ 0.19, 0.105, 0.055 ] ], 0.7 ), bare( [ [ 0.34, 0.1, 0.05 ], [ 0.05, 0.11, 0.1 ] ], 0.75 ) ] } );

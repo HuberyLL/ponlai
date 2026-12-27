@@ -5,10 +5,26 @@
 // Both are skins ( Skins.ts ), so a wall, a terrace, a pyramid, the back of a niche take either. What a corner
 // needs is told by the face: where two faces stand square to one another their stones go round it turn about, long
 // on the one side and short on the other, and the end of the one is seen in the other's face.
-import { type Area, type MasonryBlock as Block, type Colour, type FittedPlan, type Fixed, type Point, type Spot, type Structure, type BuildingVec as Vec, boundsOf, crossingsAt, fitted, growBent, growCarved, growBlock, growLeaned, insetRing, leftOf, seedOf } from '../../../packages/render/building.ts';
+import { type MasonryBlock as Block, type Colour, type Point, type Structure, type MadeVec as Vec, growBent, growCarved, growBlock, growLeaned, insetRing, seedOf } from '../../../packages/render/making.ts';
+import { type Area, type FittedPlan, type Fixed, type Spot, boundsOf, crossingsAt, fitted, leftOf } from '../../../packages/render/building.ts';
 import { mulberry32 } from '../../../packages/render/data.ts';
 import { type Plane, block, jog, seenBy, spot, way } from './Laying.ts';
 import type { Flat } from './Skins.ts';
+
+/** The part of an outline that lies no further along `n` than `far`. */
+export function clipped( line: readonly Point[], n: Point, far: number ): Point[] {
+
+	const out: Point[] = [], d = line.map( ( p ) => p[ 0 ] * n[ 0 ] + p[ 1 ] * n[ 1 ] - far );
+	line.forEach( ( a, k ) => {
+
+		const m = ( k + 1 ) % line.length, b = line[ m ];
+		if ( d[ k ] <= 0 ) out.push( a );
+		if ( d[ k ] * d[ m ] < 0 ) out.push( [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * d[ k ] / ( d[ k ] - d[ m ] ), a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * d[ k ] / ( d[ k ] - d[ m ] ) ] );
+
+	} );
+	return out;
+
+}
 
 /** What two faces share at a corner: a number of its own, and which of the two has the first long stone. */
 export interface Quoin { seed: number; first: boolean }

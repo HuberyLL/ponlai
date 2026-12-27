@@ -5,7 +5,7 @@
 // any: what lies beyond a plane is cut off it ( `clippedNet` ), a second net is hung under it and braced to it
 // ( `bracedNet` ), and every cell is filled with whatever a list says.
 import { type Vec, cross, dot, unit } from '../../vegetation/grown/Axis.ts';
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import { type Netting, type Surface, paced } from './Surfaces.ts';
 
 const less = ( a: Readonly<Vec>, b: Readonly<Vec> ): Vec => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ];

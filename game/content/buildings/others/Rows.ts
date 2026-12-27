@@ -4,9 +4,10 @@
 //
 // All of it asks the vault only for its faces ( plan/Vaults.ts ), each a patch from its foot to its crown, so
 // what lies on an onion lies on the keel-shaped roof of a gable as well.
-import { type Bundle, type Point, type Structure, type ThinSheet, type Vault, type BuildingVec as Vec, growBundle, growPipe, growSheet, vaultOf, wayOf } from '../../../../packages/render/building.ts';
-import { keyed } from '../desert/Fields.ts';
-import type { Straw } from '../europe/Coverings.ts';
+import { type Bundle, type Point, type Structure, type ThinSheet, type MadeVec as Vec, growBundle, growPipe, growSheet, wayOf } from '../../../../packages/render/making.ts';
+import { type Vault, vaultOf } from '../../../../packages/render/building.ts';
+import { keyed } from '../Fields.ts';
+import type { Straw } from '../Coverings.ts';
 import { type CoatedTimber, X, Y, from, jog, seenBy, timber } from '../Laying.ts';
 
 /** Pieces in rows, each row on the head of the one below. `piece`: a shingle by its outline, its foot at 0 and x up, or a tuft; `shows`: how much of a row is seen; `wide`: how broad a piece is. */

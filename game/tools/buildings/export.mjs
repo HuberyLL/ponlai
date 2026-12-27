@@ -2,7 +2,7 @@
 //
 // One folder a sample and seed: parts.bin with every array one after another, and parts.json: where
 // each array lies in it (`kinds`: each part once, `lines`: the list of what stands where, as Build in
-// packages/render/building/Build.ts lays it out), the materials and their painted sheets. The sheets
+// packages/render/making/Build.ts lays it out), the materials it is made of, from game/content/materials, and their painted sheets. The sheets
 // go to sheets/ as 16-bit PNGs: a painted one with its four channels (solid wood has two of them, its
 // years and its fibres, glass none), the finest grain of stone and
 // clay as its height (red: 0.5 is even, 0 and 1 the grain's `reach`, which stands with the material) and
@@ -21,8 +21,9 @@ import zlib from 'node:zlib';
 
 const root = new URL( '../../../packages/', import.meta.url ).pathname;
 const { TABLES } = await import( `${ root }../game/content/buildings/index.ts` );
-const { Build, Stock } = await import( `${ root }render/building/Build.ts` );
-const { paintPart } = await import( `${ root }render/building/Paint.ts` );
+const { MATERIALS } = await import( `${ root }../game/content/materials/index.ts` );
+const { Build, Stock } = await import( `${ root }render/making/Build.ts` );
+const { paintPart } = await import( `${ root }render/making/Paint.ts` );
 const { growGrain } = await import( `${ root }render/ground/Grain.ts` );
 const { paintBlade, paintRind } = await import( `${ root }render/vegetation/grown/Paint.ts` );
 
@@ -85,10 +86,12 @@ function turnedIn( { position, normal, index } ) {
 // (one of several that grow a sample's parts between them: which one, of how many)
 const HANDS = 4, share = process.env.SHARE?.split( '/' ).map( Number ), args = process.argv.slice( 2 ), given = [ ...args ], out = args.shift(), at = args.indexOf( '--variants' ), variants = at < 0 ? {} : JSON.parse( readFileSync( args.splice( at, 2 )[ 1 ], 'utf8' ) );
 const sheets = join( out, 'sheets' ), hash = ( ...parts ) => createHash( 'sha1' ).update( parts.join( '\n' ) ).digest( 'hex' ).slice( 0, 12 ), read = ( f ) => readFileSync( f, 'utf8' );
+// (where a file takes something from is no part of what it does: a file that moves grows nothing anew)
+const told = ( f ) => read( f ).replace( /^import [^;]*;$/gm, '' );
 const folder = ( dir ) => readdirSync( dir ).filter( ( f ) => f.endsWith( '.ts' ) ).sort().map( ( f ) => join( dir, f ) );
-const grown = join( root, 'render/vegetation/grown' ), built = join( root, 'render/building' ), ground = join( root, 'render/ground' );
+const grown = join( root, 'render/vegetation/grown' ), made = join( root, 'render/making' ), built = join( root, 'render/building' ), ground = join( root, 'render/ground' );
 // (what only its materials are made of changes no shape, nor does the list it stands in)
-const engine = hash( ...[ ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ) ].filter( ( f ) => ! /(Build|Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( read ) ), brush = hash( ...[ join( built, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
+const engine = hash( ...[ ...folder( made ), ...folder( built ), ...folder( grown ), ...[ 'Mass', 'Relief', 'Skin' ].map( ( f ) => join( ground, `${ f }.ts` ) ) ].filter( ( f ) => ! /(Build|Paint|Material|Surface|Glow)\.ts$/.test( f ) ).map( told ) ), brush = hash( ...[ join( made, 'Paint.ts' ), join( grown, 'Paint.ts' ), join( grown, 'Tiled.ts' ), join( ground, 'Grain.ts' ) ].map( read ) );
 const stored = join( out, 'kinds' );
 mkdirSync( sheets, { recursive: true } );
 mkdirSync( stored, { recursive: true } );
@@ -122,16 +125,16 @@ function judged( of, mesh ) {
 }
 
 /** The text a part's growing hangs on: the files that hold the functions it names, and every other of the render package these take something from. A way of growing that is new leaves what the others grew as it is. */
-const growers = new Map(), shapes = folder( built ).filter( ( f ) => ! basename( f ).startsWith( 'Build' ) );
+const growers = new Map(), shapes = [ ...folder( made ), ...folder( built ) ].filter( ( f ) => ! basename( f ).startsWith( 'Build' ) );
 function growerOf( grow ) {
 
 	const text = String( grow ), names = [ ...new Set( text.match( /\b(?:grow|lay|weave|hang|tie)[A-Z]\w*(?=\()/g ) ) ].sort(), key = names.join();
 	if ( ! growers.has( key ) ) {
 
 		const files = new Set( names.map( ( name ) => shapes.find( ( f ) => new RegExp( `^export function ${ name }\\(`, 'm' ).test( read( f ) ) ) ) );
-		if ( files.size === 0 || files.has( undefined ) ) throw new Error( `no file of ${ built } grows a part by '${ text }'` );
+		if ( files.size === 0 || files.has( undefined ) ) throw new Error( `no file of ${ made } or ${ built } grows a part by '${ text }'` );
 		for ( const f of files ) for ( const [ , to ] of read( f ).matchAll( /^import (?!type )[^;]*from '(\.[^']+\.ts)'/gm ) ) files.add( join( dirname( f ), to ) );
-		growers.set( key, hash( ...[ ...files ].sort().map( read ) ) );
+		growers.set( key, hash( ...[ ...files ].sort( ( a, b ) => basename( a ) < basename( b ) ? - 1 : 1 ).map( told ) ) );
 
 	}
 	return hash( growers.get( key ), text );
@@ -256,11 +259,19 @@ for ( const want of new Set( args ) ) {
 	const [ key, seed = '1' ] = want.split( ':' ), [ name, variant ] = key.split( '~' ), all = Object.values( TABLES ), table = all.find( ( t ) => name in t.samples ), t0 = performance.now();
 	if ( ! table ) throw new Error( `no sample '${ name }' (${ all.flatMap( ( t ) => Object.keys( t.samples ) ).join( ', ' ) })` );
 	if ( variant && ! variants[ variant ] ) throw new Error( `no variant ${ variant }` );
-	const numbers = variant ? changed( table.numbers, variants[ variant ] ) : table.numbers, made = numbers.materials, code = hash( engine, layingOf( name ) ), stampOf = ( reads ) => hash( JSON.stringify( reads.map( ( k ) => numbers[ k ] ) ), code, seed ), materials = Object.fromEntries( Object.entries( made ).map( ( [ k, m ] ) => [ k, m.grain ? { ...m, reach: reachOf( m.grain ) } : m ] ) ), dir = join( out, `${ key }-${ seed }` ), about = join( dir, 'parts.json' );
-	const painted = Object.fromEntries( Object.entries( materials ).map( ( [ k, m ] ) => [ k, m.kind === 'glass' ? null : m.kind === 'wood' ? [ paint( m.paint ), paint( m.fibre ) ] : paint( m.paint ?? m.grain, m.kind ) ] ) ), before = existsSync( about ) ? JSON.parse( read( about ) ) : null;
+	const whole = { ...table.numbers, materials: MATERIALS }, { materials: made, ...numbers } = variant ? changed( whole, variants[ variant ] ) : whole;
+	const code = hash( engine, layingOf( name ) ), stampOf = ( reads ) => hash( JSON.stringify( reads.map( ( k ) => numbers[ k ] ) ), code, seed ), dir = join( out, `${ key }-${ seed }` ), about = join( dir, 'parts.json' ), before = existsSync( about ) ? JSON.parse( read( about ) ) : null;
+	// (only what it is made of: the catalogue holds every material there is)
+	const described = ( kinds ) => {
+
+		const names = [ ...new Set( kinds.flatMap( ( k ) => Object.keys( k.surfaces ) ) ) ].sort(), each = ( of ) => Object.fromEntries( names.map( ( k ) => [ k, of( made[ k ] ) ] ) );
+		for ( const k of names ) if ( ! ( k in made ) ) throw new Error( `${ want } has a surface '${ k }' that the catalogue of materials does not name` );
+		return { materials: each( ( m ) => m.grain ? { ...m, reach: reachOf( m.grain ) } : m ), sheets: each( ( m ) => m.kind === 'glass' ? null : m.kind === 'wood' ? [ paint( m.paint ), paint( m.fibre ) ] : paint( m.paint ?? m.grain, m.kind ) ) };
+
+	};
 	if ( before?.reads && before.stamp === stampOf( before.reads ) ) {
 
-		writeFileSync( about, JSON.stringify( { ...before, materials, sheets: painted } ) );
+		writeFileSync( about, JSON.stringify( { ...before, ...described( before.kinds ) } ) );
 		continue;
 
 	}
@@ -282,8 +293,7 @@ for ( const want of new Set( args ) ) {
 
 	} } ), Number( seed ) );
 	if ( share ) continue;
-	const reads = [ ...asked ].filter( ( k ) => k !== 'materials' ).sort(), used = new Set( stock.kinds.flatMap( ( k ) => Object.keys( k.surfaces ?? k.mesh.arrays() ) ) );
-	for ( const k of used ) if ( ! ( k in made ) ) throw new Error( `${ want } has a surface '${ k }' that its table's materials do not name` );
+	const reads = [ ...asked ].sort();
 	mkdirSync( dir, { recursive: true } );
 	// (a part that was grown and stands nowhere is left out)
 	const stands = [ ...new Set( build.lines.map( ( l ) => l.kind ) ) ].sort( ( a, b ) => a - b ), place = new Map( stands.map( ( k, i ) => [ k, i ] ) );
@@ -299,7 +309,7 @@ for ( const want of new Set( args ) ) {
 	// (what grows on it, for whoever grows the plants: a list of its own, and none where nothing does)
 	if ( build.plants.length ) writeFileSync( join( dir, 'plants.json' ), JSON.stringify( build.plants ) );
 	const triangles = kinds.reduce( ( sum, k ) => sum + Object.values( k.surfaces ).reduce( ( a, s ) => a + s.index[ 1 ] / 3, 0 ), 0 );
-	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), reads, stamp: stampOf( reads ), kinds, lines, materials, sheets: painted } ) );
+	writeFileSync( about, JSON.stringify( { name, seed: Number( seed ), reads, stamp: stampOf( reads ), kinds, lines, ...described( kinds ) } ) );
 	console.log( `${ want } ${ build.lines.length } lines of ${ kinds.length } parts, ${ lacked + kinds.filter( ( k ) => ! k.file ).length } of them grown now, ${ Math.round( triangles / 1000 ) }k triangles, ${ Math.round( performance.now() - t0 ) } ms` );
 
 }

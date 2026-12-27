@@ -6,7 +6,8 @@
 // The last step carries one arm across, the nose of a beam and the plate under the purlin. A set at a
 // corner sends its arms out to both sides and slantwise between them. The Song and the Qing differ in how
 // far a step goes, in whether every step has its arms across, and in which arms end in a beak.
-import { type Bearing, type Brackets, type StructureBuild as Build, type Skeleton, type Timber, type BuildingVec as Vec, frameOf } from '../../../../packages/render/building.ts';
+import type { Bearing, StructureBuild as Build, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Brackets, type Skeleton, frameOf } from '../../../../packages/render/building.ts';
 import { type Finish, type Sample, Y, from, jog, timber, treated } from '../Laying.ts';
 import { NANCHAN, palaceHall, turned } from './Houses.ts';
 import { type BracketParts, WOODS, beamOf, bracketsOf } from './Woods.ts';
@@ -112,7 +113,7 @@ export function crowned( build: Build, bearing: Bearing, seed: number, skeleton:
 		let known = PARTS.get( kit );
 		if ( ! known ) PARTS.set( kit, known = new Map() );
 		let parts = known.get( size );
-		if ( ! parts ) known.set( size, parts = bracketsOf( plan.part, ( n, as ) => { const finish = kit[ as ]; return finish ? treated( n, finish ) : n; } ) );
+		if ( ! parts ) known.set( size, parts = bracketsOf( size, ( n, as ) => { const finish = kit[ as ]; return finish ? treated( n, finish ) : n; } ) );
 		bracketed( build, bearing, seed + 101 * i, { ...skeleton, brackets, walls: friezes.filter( ( { of } ) => of === k ).map( ( { wall } ) => wall ) }, plan, parts );
 
 	} );
@@ -121,7 +122,6 @@ export function crowned( build: Build, bearing: Bearing, seed: number, skeleton:
 
 /** The set of the hall of 782: two arms out, the first with nothing across; and one of a Qing palace, three steps, two of them beaks. */
 export const SETS = {
-	materials: WOODS.materials,
 	nanchan: hallSet( 0.0165, 2 ),
 	palace: palaceSet( 0.08, 2 ),
 	gate: palaceSet( 0.05, 1 ),

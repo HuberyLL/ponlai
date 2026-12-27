@@ -3,13 +3,15 @@
 //
 // Where all of it lies the skeleton says ( packages/render/building/plan/Ceilings.ts ); the brackets of a well
 // are laid with those of the eaves ( Brackets.ts ).
-import { type Carved, type Ceiling, type Point, type Structure, type Timber, type BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import { woodOf } from '../../materials/index.ts';
+import type { Carved, Point, Structure, Timber, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Ceiling } from '../../../../packages/render/building.ts';
 import { type CoatedTimber, type Finish, X, Y, Z, carved, jog, timber, treated } from '../Laying.ts';
-import { CAST, METAL } from '../Making.ts';
-import { type SetKit } from './Brackets.ts';
+import { CAST } from '../Making.ts';
+import type { SetKit } from './Brackets.ts';
 import { dragon } from './Dragon.ts';
 import { COATED, PAINTINGS, VERMILION, lacquered } from './Paints.ts';
-import { PIECE, of } from './Woods.ts';
+import { PIECE } from './Woods.ts';
 
 /** `fields`: two that take turns, as large as they are drawn; `edge`: what is left between the last bar and the beam, the boards behind a well's brackets and over its corners; `ring`: the beams its brackets stand on. */
 export interface CeilingKit { fields: readonly [ Carved, Carved ]; bar: Carved; /** from bar to bar as they are drawn */ step: number; edge: CoatedTimber; ring: CoatedTimber; crown: Carved; pearl?: Carved; /** the brackets of a well, if not as the eaves' */ sets?: SetKit }
@@ -87,9 +89,8 @@ const PEARL: Carved = { ...CAST, fine: 0.002, form: { kind: 'turned', line: [ [ 
 const { ceiling } = PAINTINGS, board = ( finish: Finish ): CoatedTimber => treated( { ...PIECE, size: [ 1, 0.03, 0.2 ] } as Timber, finish );
 const square = ( size: Vec, finish: Finish ): Carved => { const n = { ...COATED, form: { kind: 'box', size } } as Carved; return 'layers' in finish || 'surface' in finish ? { ...n, ...finish } as Carved : n; };
 export const CEILINGS = {
-	materials: { ...PAINTINGS.materials, gilt: METAL.gilt },
 	/** painted: dragons and lotuses by turns on green, wells in red and blue */
-	painted: { fields: [ ceiling.dragon, ceiling.lotus ], bar: ceiling.bar, step: 0.575, edge: board( { ...COATED, layers: BLUE } ), ring: board( { ...COATED, layers: lacquered( VERMILION, { gesso: 0, lacquer: 0.02, dull: 0.3, rough: 0.35 } ) } ), crown: CROWN, pearl: PEARL, sets: { style: 'palace', arm: of( 'gilt' ), block: of( 'gilt' ) } } as CeilingKit,
+	painted: { fields: [ ceiling.dragon, ceiling.lotus ], bar: ceiling.bar, step: 0.575, edge: board( { ...COATED, layers: BLUE } ), ring: board( { ...COATED, layers: lacquered( VERMILION, { gesso: 0, lacquer: 0.02, dull: 0.3, rough: 0.35 } ) } ), crown: CROWN, pearl: PEARL, sets: { style: 'palace', arm: woodOf( 'woodGilt' ), block: woodOf( 'woodGilt' ) } } as CeilingKit,
 	/** one colour all over, the boards and the bars */
 	plain: ( finish: Finish ): CeilingKit => { const field = square( [ 0.5, 0.02, 0.5 ], finish ); return { fields: [ field, field ], bar: square( [ 0.575, 0.075, 0.075 ], finish ), step: 0.575, edge: board( finish ), ring: board( finish ), crown: CROWN }; },
 };

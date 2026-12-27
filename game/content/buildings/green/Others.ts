@@ -1,6 +1,7 @@
 // The same way of planting on buildings of other ages, each twice: with a gardener, and long after the last one went. The
 // skeletons are those of their own ages, asked for as they are; only the two numbers and the state they are in differ.
-import { type SoilBed, type Decay, type Skeleton, type BuildingVec as Vec, bones, box, lotAt } from '../../../../packages/render/building.ts';
+import type { MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type SoilBed, type Decay, type Skeleton, bones, box, lotAt } from '../../../../packages/render/building.ts';
 import { noise3 } from '../../../../packages/render/data.ts';
 import { ANCIENT_WHOLES } from '../ancient/Wholes.ts';
 import { wellHouse } from '../china/Yards.ts';
@@ -14,7 +15,7 @@ import type { Climate } from './Plants.ts';
 export type Kept = 'tended' | 'left';
 const lawn = ( w: number, d: number, at: readonly [ number, number ] = [ 0, 0 ], of = 'garden' ): Skeleton => bones( { floors: [ { as: 'floor', corners: box( w, d, at ), holes: [], top: - 0.01, thick: 0.3, way: [ 1, 0, 0 ], of } ] } );
 /** The ground about a building: short grass where it is mown; where it is not one mixed meadow, worn through to the earth here and there, with a path that somebody still takes to the door. */
-const about = ( kept: Kept, climate: Climate, reach: ( x: number, z: number ) => boolean, door = 0 ) => ( {
+export const about = ( kept: Kept, climate: Climate, reach: ( x: number, z: number ) => boolean, door = 0 ) => ( {
 	on: [ 'garden' ], much: 1, wild: kept === 'left' ? 1 : 0.15, adds: [], around: 0, step: 0.5, climbs: [], stranglers: [], ...kept === 'left' ? MEADOWS[ climate ] : { kinds: 'young-turf' },
 	only: ( [ x, , z ]: Readonly<Vec> ) => reach( x, z ) && ( kept === 'tended' || Math.abs( x - door - 1.1 * noise3( 0.5, 3.1, z / 5 ) - 0.12 * Math.max( 0, z - 8 ) ) > 0.38 + 0.25 * noise3( x / 0.7, 1, z / 0.7 ) && noise3( x / 3.3, 7.7, z / 2.1 ) + 0.5 * noise3( x / 0.9, 2.2, z / 0.9 ) < 0.36 ),
 } );

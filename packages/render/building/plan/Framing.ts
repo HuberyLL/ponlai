@@ -6,7 +6,7 @@
 //
 // All is drawn on the wall's face: so far along it from its beginning, so high over its foot. A field is the
 // whole space between two uprights and two rails; a brace crosses it and lies over what fills it.
-import type { Point } from '../Drawing.ts';
+import type { Point } from '../../making/Drawing.ts';
 import { type Hole, type Stretch, headAt } from './Courses.ts';
 
 /** `arch`: from a post up to the beam over it, hollow below; `down`: from a post to the beam under it, hollow above; `long`: a straight strut nearly as high as the storey, its foot away from the post; `man`: two long ones to a post from below, two short ones from it up; `cross`: two that cross between two uprights; `lozenge`: short ones round the middle of a field. */

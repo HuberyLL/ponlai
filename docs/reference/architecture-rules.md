@@ -195,9 +195,10 @@ The render pipeline has more, for two reasons. Some hold what a page needs befor
 setup entry point ([render/setup.ts](../../packages/render/setup.ts)) the settings, the quality tiers
 and the look's types and neutral set, and the browser entry point
 ([render/browser.ts](../../packages/render/browser.ts), rule 13) the browser host. The others hold a
-part that stands on its own: what the numbers of a grown plant, a ground, a sea floor, a building's
-parts and an animal are made of ([render/plants.ts](../../packages/render/plants.ts),
+part that stands on its own: what the numbers of a grown plant, a ground, a sea floor, the pieces
+any thing is made of, a building and an animal are read by ([render/plants.ts](../../packages/render/plants.ts),
 [render/ground.ts](../../packages/render/ground.ts), [render/reef.ts](../../packages/render/reef.ts),
+[render/making.ts](../../packages/render/making.ts),
 [render/building.ts](../../packages/render/building.ts),
 [render/creatures.ts](../../packages/render/creatures.ts)); and the detail system, the new light, the
 effects, the new water and the new sky (`detail/`, `light/`, `effects/`, `sea/`, `clouds/`, `heavens/`,

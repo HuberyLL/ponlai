@@ -4,7 +4,7 @@
 // A list says nothing of a building's size or shape ( Houses.ts, Churches.ts, Castles.ts ), only what is taken
 // for a wall, a foot, a gable, a tower, a roof, so any building may be laid under any list. Most lists are
 // another one with a few entries changed.
-import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Point } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block, Carved, PlasterCoat as Coat, Point } from '../../../../packages/render/making.ts';
 import { oblong, strip } from '../Drawn.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { CoatedTimber } from '../Laying.ts';
@@ -15,16 +15,19 @@ import type { Lines, Skin } from '../Skins.ts';
 import type { StairKit } from '../Stairs.ts';
 import type { CopingKit, Course } from '../Stones.ts';
 import type { Cladding } from '../Walled.ts';
-import type { EuropeKit } from './Building.ts';
-import type { Column, Finial } from './Columns.ts';
-import { COVERS, CRESTS, type RoofKit } from './Coverings.ts';
+import type { CarriedKit } from '../Carried.ts';
+import type { Column, Finial } from '../Columns.ts';
+import { type RoofKit } from '../Coverings.ts';
+import { COVERS, CRESTS } from './Covers.ts';
 import { EUROPE_BRICKS } from './Bricks.ts';
-import { DAUBED, EUROPE_FRAMES, type FrameKit, PATTERNS } from './Frames.ts';
-import { LEAD } from './Glass.ts';
+import { type FrameKit } from '../Frames.ts';
+import { DAUBED, EUROPE_FRAMES, PATTERNS } from './Frames.ts';
+import { LEAD } from '../Leaded.ts';
 import { EUROPE_HUNG } from './Hung.ts';
 import { EUROPE_MASONRIES } from './Masonries.ts';
 import { EUROPE_METALS } from './Metals.ts';
-import { OPENINGS, type OpeningKit } from './Openings.ts';
+import { type OpeningKit } from '../Openings.ts';
+import { OPENINGS } from './Openings.ts';
 import { EUROPE_ROOFS } from './Roofs.ts';
 import { EUROPE_ROUGH, riven } from './Rough.ts';
 import { EUROPE_STONES } from './Stones.ts';
@@ -109,10 +112,10 @@ const HEWN: NonNullable<OpeningKit[ 'door' ]> = { ...OPENINGS.door.door, board: 
 
 /** What is the same in every list. */
 const COMMON = {
-	openings: { ...OPENINGS, portal: { ...OPENINGS.portal, shafts: { of: COLUMN, radius: 0.058 } }, stockadegate: { set: 0.1, door: { ...HEWN, leaves: 2, straps: 3 } } } as Record<string, OpeningKit | null>, posts: { other: oak( 0.3, 0.3 ), column: COLUMN, colonnette: COLUMN, pier: PIER, pinnacle: PINNACLED, knob: KNOB, cock: COCK, cross: CROSS, trunk, crooked, pole, sign: signs.shield, jug: signs.jug, boot: signs.boot, fish: signs.fish, lantern, tackle } as EuropeKit[ 'posts' ], bars: { other: wood, trunk, crooked, pole, chain, rope } as EuropeKit[ 'bars' ], floors: { other: BOARDED, paved: FLAGGED, deck: DECKED }, flights: { other: LADDER }, rails: { other: RAILED, fence: splitFence, poles: poleFence } as EuropeKit[ 'rails' ],
+	openings: { ...OPENINGS, portal: { ...OPENINGS.portal, shafts: { of: COLUMN, radius: 0.058 } }, stockadegate: { set: 0.1, door: { ...HEWN, leaves: 2, straps: 3 } } } as Record<string, OpeningKit | null>, posts: { other: oak( 0.3, 0.3 ), column: COLUMN, colonnette: COLUMN, pier: PIER, pinnacle: PINNACLED, knob: KNOB, cock: COCK, cross: CROSS, trunk, crooked, pole, sign: signs.shield, jug: signs.jug, boot: signs.boot, fish: signs.fish, lantern, tackle } as CarriedKit[ 'posts' ], bars: { other: wood, trunk, crooked, pole, chain, rope } as CarriedKit[ 'bars' ], floors: { other: BOARDED, paved: FLAGGED, deck: DECKED }, flights: { other: LADDER }, rails: { other: RAILED, fence: splitFence, poles: poleFence } as CarriedKit[ 'rails' ],
 	vaults: { other: { ...EUROPE_VAULTINGS.stone }, ribs: EUROPE_VAULTINGS.ribbed }, bands: { string, plinth, cornice, other: string } as Record<string, Course>, corbels: { other: corbel }, covers: { other: cover }, windings: { other: winder }, copings: { other: coping } as Record<string, CopingKit | null>,
-} as const satisfies Partial<EuropeKit>;
-const list = ( walls: EuropeKit[ 'walls' ], roofs: EuropeKit[ 'roofs' ], more: Partial<EuropeKit> = {} ): EuropeKit => ( { ...COMMON, ...more, walls: { ...ROUND, ...walls }, copings: { ...UNCOPED, ...more.copings ?? COMMON.copings }, roofs } );
+} as const satisfies Partial<CarriedKit>;
+const list = ( walls: CarriedKit[ 'walls' ], roofs: CarriedKit[ 'roofs' ], more: Partial<CarriedKit> = {} ): CarriedKit => ( { ...COMMON, ...more, walls: { ...ROUND, ...walls }, copings: { ...UNCOPED, ...more.copings ?? COMMON.copings }, roofs } );
 const ROUGHLY = { openings: { ...COMMON.openings, housedoor: { ...OPENINGS.housedoor, door: HEWN } } };
 const STONY = { chimney: brick, pillar: brick } as const;
 
@@ -158,4 +161,4 @@ export const EUROPE_LISTS = {
 	camp: list( { other: ROUGH }, { other: BOARDS_ON }, ROUGHLY ),
 	/** a road over a river */
 	bridge: list( { other: { ...PLAIN_ASHLAR } }, { other: PAVED, cap: SPIRED } ),
-} as const satisfies Readonly<Record<string, EuropeKit>>;
+} as const satisfies Readonly<Record<string, CarriedKit>>;

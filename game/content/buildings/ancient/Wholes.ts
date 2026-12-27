@@ -1,9 +1,11 @@
 // Whole buildings of the first ages of stone: each is a skeleton with its own numbers and the name of a list, and
 // nothing else. They go by real ones, whose sizes stand beside them; where no published size was found the number
 // is a guess from a photograph or from the rest.
-import type { StructureBuild as Build, Decay, Skeleton, BuildingVec as Vec } from '../../../../packages/render/building.ts';
+import type { StructureBuild as Build, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import type { Decay, Skeleton } from '../../../../packages/render/building.ts';
 import type { Sample } from '../Laying.ts';
-import { raised } from './Building.ts';
+import { raised } from '../Massed.ts';
+import { MENDED } from '../europe/Masonries.ts';
 import { columnHall, pylon, pyramid, terraces } from './Egypt.ts';
 import { type NichePlan, ropeBridge, terraceVillage, zigzag } from './Inca.ts';
 import { ANCIENT } from './Lists.ts';
@@ -55,7 +57,7 @@ export const ANCIENT_WHOLES = {
 function whole( build: Build, numbers: typeof ANCIENT, seed: number, name: keyof typeof ANCIENT_WHOLES, coarse: number, { age = 0.4, near, decay }: { age?: number; near?: ( at: Vec ) => boolean; decay?: Decay } = {} ): void {
 
 	const { list, plan } = ANCIENT_WHOLES[ name ];
-	raised( build, { age, damp: 0.05, coarse }, seed, plan(), numbers[ list ], decay );
+	raised( build, { age, damp: 0.05, coarse }, seed, plan(), numbers[ list ], decay && { ...MENDED, decay } );
 	if ( near ) build.lines.splice( 0, build.lines.length, ...build.lines.filter( ( { at } ) => near( at as unknown as Vec ) ) );
 
 }

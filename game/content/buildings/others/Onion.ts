@@ -5,7 +5,8 @@
 // Two shapes do nearly all of it. An onion stands on a neck narrower than itself, so that rain drips clear of what is
 // under it. A barrel whose sides swell and run up into a ridge ( `bochka` ) is an onion drawn out along a line: as a
 // roof it carries an onion on its ridge, as a gable over a wall it is only as deep as a hand.
-import { type Bar, type Corner, type Hole, type Opens, type Point, type Post, type Skeleton, type BuildingVec as Vec, type Wall, bones, box, carried, moved, roofed, skeletonsTogether as together } from '../../../../packages/render/building.ts';
+import type { Point, MadeVec as Vec } from '../../../../packages/render/making.ts';
+import { type Bar, type Corner, type Hole, type Opens, type Post, type Skeleton, type Wall, bones, box, carried, moved, roofed, skeletonsTogether as together } from '../../../../packages/render/building.ts';
 import { arched, bayed, opens, ringed, tipped } from '../desert/Planning.ts';
 
 type Opened = Skeleton[ 'openings' ][ number ];

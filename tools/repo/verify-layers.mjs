@@ -21,8 +21,8 @@
 //   that is headless throughout (motion) offers this one alone.
 // - setup (the render pipeline's): what the app needs before the pipeline's other modules load (the
 //   settings, the look, the quality tiers and the render scale they set).
-// - plants, ground, reef, building (the render pipeline's): the grown plants' numbers, the ground's, the
-//   sea floor's and the buildings', apart from the headless one likewise.
+// - plants, ground, reef, making, building (the render pipeline's): the grown plants' numbers, the
+//   ground's, the sea floor's, those of the pieces things are made of and the buildings', apart from the headless one likewise.
 // - detail, details (the render pipeline's): the detail system, for a page of its own and for what builds things ahead
 //   (it takes three.js's copy of meshoptimizer), checked as main ones.
 // - browser (the render pipeline's and the camera's): the host a running scene takes from a browser

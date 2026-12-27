@@ -3,20 +3,21 @@
 // A list says nothing of a building's size or shape ( Mosques.ts, Courts.ts, Towns.ts, Earth.ts ), only what is
 // taken for its walls, its bands, its domes. Most are another one with a few entries changed, so a court house may
 // be laid of mud, of brick or of stone.
-import type { Carved, Form, Placed, Point, StarPlan } from '../../../../packages/render/building.ts';
+import type { Carved, Form, Placed, Point, StarPlan } from '../../../../packages/render/making.ts';
 import type { FloorKit } from '../Floors.ts';
 import type { Spread } from '../Skins.ts';
 import type { CoatedTimber } from '../Laying.ts';
 import { box, sharp } from '../Making.ts';
-import type { By } from '../europe/Building.ts';
-import type { Column, Finial } from '../europe/Columns.ts';
+import type { By } from '../Named.ts';
+import type { Column, Finial } from '../Columns.ts';
 import { EUROPE_LISTS } from '../europe/Lists.ts';
 import { OPENINGS } from '../europe/Openings.ts';
-import type { Crest, DesertKit, Faced, Paving, Ring } from './Building.ts';
-import type { Lay } from './Fields.ts';
-import type { Blind, Lattice, Latticed, Oriel, Rope, Screen } from './Fillings.ts';
-import type { MudKit } from './Mud.ts';
-import type { Honeycomb, Inlay, Tinge } from '../../../../packages/render/building.ts';
+import type { Crest, CoatedKit, Faced, Paving, Ring } from '../Coated.ts';
+import type { Lay } from '../Fields.ts';
+import type { Blind, Lattice, Latticed, Oriel, Rope, Screen } from '../Fillings.ts';
+import type { MudKit } from '../Mud.ts';
+import type { Inlay } from '../../../../packages/render/making.ts';
+import type { Honeycomb, Tinge } from '../../../../packages/render/building.ts';
 import { BRICKWORK, LEADS, PAVINGS, STILL, STONEWORK, TILES, boarded, chequered, garland, lozengeNet, lozenges, meshed, raised, scrolls, starNet, starTile, stucco, whitened } from './Patterns.ts';
 import { BUFF, BURNT, CHALK, COBALT, CREAM, CUT_STONE, GILT, GLAZED, GYPSUM, LAPIS, MARBLED, MOULDED_MUD, OCHRE_WASH, PALM, PLASTERED, RED, RED_MUD, RIVER_LUMP, RIVER_MUD, SANDSTONE, STRAW_MUD, TEAK, TURNED, TURQUOISE, WHITE, YELLOW, spread } from './Stuffs.ts';
 
@@ -26,10 +27,10 @@ const T = TILES;
 const bare = ( colours: Ring[ 'tints' ][ number ][ 'colours' ] ) => ( { colours, rough: 0.93, gone: 1 } );
 const LIMED = { surface: 'gypsum', colour: [ 0.52, 0.45, 0.35 ], deep: 0.004 } as const;
 /** An arch of bricks on edge; of stones of two colours by turns. */
-const BRICK_RING: Ring = { surface: 'brick', tints: [ bare( BUFF ) ], turn: [ 0 ], each: 0.066, joint: 0.004, bed: LIMED }, TAN_RING: Ring = { ...BRICK_RING, tints: [ bare( CHALK ) ] }, TWO_COLOURED: Ring = { surface: 'pale', tints: [ bare( [ [ 0.62, 0.52, 0.38 ], [ 0.58, 0.48, 0.35 ] ] ), bare( RED ) ], turn: [ 1, 0 ], each: 0.17, joint: 0.002, proud: 0.008, bed: LIMED }, STONE_RING: Ring = { surface: 'pale', tints: [ bare( SANDSTONE ), bare( [ [ 0.36, 0.17, 0.1 ], [ 0.4, 0.2, 0.12 ] ] ) ], turn: [ 0, 1 ], each: 0.3, joint: 0.003, proud: 0.01, bed: LIMED };
+const BRICK_RING: Ring = { surface: 'dryClay', tints: [ bare( BUFF ) ], turn: [ 0 ], each: 0.066, joint: 0.004, bed: LIMED }, TAN_RING: Ring = { ...BRICK_RING, tints: [ bare( CHALK ) ] }, TWO_COLOURED: Ring = { surface: 'desertStone', tints: [ bare( [ [ 0.62, 0.52, 0.38 ], [ 0.58, 0.48, 0.35 ] ] ), bare( RED ) ], turn: [ 1, 0 ], each: 0.17, joint: 0.002, proud: 0.008, bed: LIMED }, STONE_RING: Ring = { surface: 'desertStone', tints: [ bare( SANDSTONE ), bare( [ [ 0.36, 0.17, 0.1 ], [ 0.4, 0.2, 0.12 ] ] ) ], turn: [ 0, 1 ], each: 0.3, joint: 0.003, proud: 0.01, bed: LIMED };
 const faced = ( of: Faced[ 'of' ], lining: Faced[ 'lining' ], more: Partial<Faced> = {} ): Faced => ( { as: 'faced', of, lining, ...more } );
-const BUFF_LINING = { ...STRAW_MUD, surface: 'brick' };
-export const BUFF_BRICK = faced( BRICKWORK.buff, BUFF_LINING, { ring: BRICK_RING } ), TAN_BRICK = faced( BRICKWORK.tan, GYPSUM, { ring: TAN_RING } ), WHITE_WALL = faced( spread( 'gypsum', GYPSUM ), GYPSUM ), OCHRE_WALL = faced( spread( 'ochre', OCHRE_WASH ), OCHRE_WASH ), STRAW_WALL = faced( spread( 'straw mud', STRAW_MUD ), STRAW_MUD ), SQUARED = faced( STONEWORK.squared, { ...GYPSUM, surface: 'pale', skin: CUT_STONE.skin }, { ring: { ...STONE_RING, turn: [ 0 ] } } ), GREY_STONE = faced( STONEWORK.grey, { ...GYPSUM, surface: 'pale', skin: CUT_STONE.skin }, { ring: { ...STONE_RING, turn: [ 0 ] } } ), ROUGH = faced( STONEWORK.rough, { ...GYPSUM, surface: 'pale', skin: CUT_STONE.skin } );
+const BUFF_LINING = { ...STRAW_MUD, surface: 'dryClay' };
+export const BUFF_BRICK = faced( BRICKWORK.buff, BUFF_LINING, { ring: BRICK_RING } ), TAN_BRICK = faced( BRICKWORK.tan, GYPSUM, { ring: TAN_RING } ), WHITE_WALL = faced( spread( 'gypsum', GYPSUM ), GYPSUM ), OCHRE_WALL = faced( spread( 'ochre', OCHRE_WASH ), OCHRE_WASH ), STRAW_WALL = faced( spread( 'straw mud', STRAW_MUD ), STRAW_MUD ), SQUARED = faced( STONEWORK.squared, { ...GYPSUM, surface: 'desertStone', skin: CUT_STONE.skin }, { ring: { ...STONE_RING, turn: [ 0 ] } } ), GREY_STONE = faced( STONEWORK.grey, { ...GYPSUM, surface: 'desertStone', skin: CUT_STONE.skin }, { ring: { ...STONE_RING, turn: [ 0 ] } } ), ROUGH = faced( STONEWORK.rough, { ...GYPSUM, surface: 'desertStone', skin: CUT_STONE.skin } );
 /** Mud put on by hand, with much of it; and rammed earth, whose edges the rain has rounded. */
 const MUDDY: MudKit = { as: 'mud', look: RIVER_MUD, swells: [ { long: 1.7, high: 0.03 }, { long: 0.5, high: 0.012 } ], lean: 0.03, round: 0.22, head: 0.28, lip: 0.07, sunk: 0.3 }, RAMMED: MudKit = { ...MUDDY, look: RED_MUD, swells: [ { long: 1.5, high: 0.018 }, { long: 0.4, high: 0.007 } ], lean: 0.02, round: 0.09, head: 0.1, lip: 0.035, sunk: 0.16 };
 
@@ -52,8 +53,8 @@ const TILED_BANDS: By<Lay> = { edging: lay( CHAIN, { across: true } ), border: l
 
 // ---- honeycombs
 const tinge = ( [ r, g, b ]: readonly [ number, number, number ], glaze = true ): Tinge => ( { colour: [ r, g, b ], rough: glaze ? 0.12 : 0.92, gone: glaze ? 0 : 1 } );
-const TILED_COMB: Honeycomb = { surface: 'glaze', fine: 0.012, facet: [ tinge( COBALT[ 0 ] ), tinge( TURQUOISE[ 0 ] ), tinge( LAPIS[ 0 ] ) ], flat: tinge( TURQUOISE[ 1 ] ), line: { of: tinge( WHITE[ 0 ] ), wide: 0.02 }, flower: tinge( YELLOW[ 2 ] ), uneven: 0.001 };
-const WHITE_COMB: Honeycomb = { surface: 'gypsum', fine: 0.012, facet: [ tinge( CHALK[ 0 ], false ), tinge( CREAM[ 2 ], false ) ], flat: tinge( CHALK[ 1 ], false ), uneven: 0.0025 }, STONE_COMB: Honeycomb = { ...WHITE_COMB, surface: 'pale', facet: [ tinge( SANDSTONE[ 0 ], false ), tinge( SANDSTONE[ 2 ], false ) ], flat: tinge( SANDSTONE[ 1 ], false ) }, BRICK_COMB: Honeycomb = { ...WHITE_COMB, surface: 'brick', facet: [ tinge( BUFF[ 0 ], false ), tinge( BUFF[ 2 ], false ) ], flat: tinge( BUFF[ 1 ], false ), line: { of: tinge( TURQUOISE[ 0 ] ), wide: 0.02 } };
+const TILED_COMB: Honeycomb = { surface: 'dryGlaze', fine: 0.012, facet: [ tinge( COBALT[ 0 ] ), tinge( TURQUOISE[ 0 ] ), tinge( LAPIS[ 0 ] ) ], flat: tinge( TURQUOISE[ 1 ] ), line: { of: tinge( WHITE[ 0 ] ), wide: 0.02 }, flower: tinge( YELLOW[ 2 ] ), uneven: 0.001 };
+const WHITE_COMB: Honeycomb = { surface: 'gypsum', fine: 0.012, facet: [ tinge( CHALK[ 0 ], false ), tinge( CREAM[ 2 ], false ) ], flat: tinge( CHALK[ 1 ], false ), uneven: 0.0025 }, STONE_COMB: Honeycomb = { ...WHITE_COMB, surface: 'desertStone', facet: [ tinge( SANDSTONE[ 0 ], false ), tinge( SANDSTONE[ 2 ], false ) ], flat: tinge( SANDSTONE[ 1 ], false ) }, BRICK_COMB: Honeycomb = { ...WHITE_COMB, surface: 'dryClay', facet: [ tinge( BUFF[ 0 ], false ), tinge( BUFF[ 2 ], false ) ], flat: tinge( BUFF[ 1 ], false ), line: { of: tinge( TURQUOISE[ 0 ] ), wide: 0.02 } };
 
 // ---- what stands free
 const turned = ( line: Point[], at: Placed[ 'at' ] = [ 0, 0, 0 ] ): Placed => ( { form: { kind: 'turned', line }, at, turn: [ 0, 0, Math.PI / 2 ] } ), standing = ( ...of: Placed[] ): Form => ( { kind: 'joined', soft: 0.002, of } );
@@ -72,8 +73,8 @@ const STOUT: Column = ( () => { const r = 0.2, look = { ...MARBLED, skin: { ...M
 const FACETED: Column = { ...STOUT, look: MARBLED, radius: 0.3, high: [ 0.2, 0.55 ], foot: { ...MARBLED, form: standing( box( [ 0.86, 0.1, 0.86 ], [ 0, 0.05, 0 ] ), turned( [ [ 0.08, 0 ], [ 0.08, 0.42 ], [ 0.12, 0.44 ], [ 0.16, 0.38 ], [ 0.2, 0.3 ], [ 0.2, 0 ] ] ) ) }, head: { ...MARBLED, form: standing( ...[ 0, 1, 2, 3 ].map( ( k ): Placed => ( { form: { kind: 'turned', line: [ ...sharp( [ 0.12 * k, 0 ], [ 0.12 * k, 0.3 + 0.045 * k ] ), ...sharp( [ 0.12 * k + 0.1, 0.35 + 0.045 * k ], [ 0.12 * k + 0.12, 0.35 + 0.045 * k ], [ 0.12 * k + 0.12, 0 ] ) ] }, turn: [ 0, 0, Math.PI / 2 ] } ) ), box( [ 0.92, 0.08, 0.92 ], [ 0, 0.51, 0 ] ) ) } };
 
 // ---- what stands in an opening
-const DARK_ROOM = { surface: 'gypsum', colours: [ [ 0.012, 0.011, 0.01 ] ] } as const, PANES = { surface: 'glaze', colours: [ [ 0.3, 0.03, 0.02 ], [ 0.03, 0.07, 0.28 ], [ 0.4, 0.2, 0.02 ], [ 0.02, 0.15, 0.08 ], [ 0.35, 0.33, 0.27 ] ] } as const;
-const TILE_SCREEN: Screen = { as: 'screen', look: GLAZED, plan: { on: '4.8.8', angle: 67.5, wide: 0.34 }, rib: 0.032, thick: 0.05, rim: 0.1, set: 0.18, behind: DARK_ROOM }, PLASTER_SCREEN: Screen = { ...TILE_SCREEN, look: PLASTERED, plan: { on: '4.6.12', angle: 60, wide: 0.42 }, rib: 0.022, rim: 0.07, thick: 0.045, set: 0.16 }, WOOD_GLASS: Screen = { ...TILE_SCREEN, look: TURNED, plan: { on: '4.8.8', angle: 60, wide: 0.4 }, rib: 0.02, thick: 0.03, rim: 0.09, set: 0.2, behind: PANES }, LEADED: Screen = { ...PLASTER_SCREEN, plan: { on: '6', angle: 60, wide: 0.19 }, rib: 0.02, rim: 0.06, behind: { surface: 'glaze', colours: [ [ 0.02, 0.035, 0.05 ], [ 0.028, 0.045, 0.06 ], [ 0.015, 0.03, 0.045 ] ] } };
+const DARK_ROOM = { surface: 'gypsum', colours: [ [ 0.012, 0.011, 0.01 ] ] } as const, PANES = { surface: 'dryGlaze', colours: [ [ 0.3, 0.03, 0.02 ], [ 0.03, 0.07, 0.28 ], [ 0.4, 0.2, 0.02 ], [ 0.02, 0.15, 0.08 ], [ 0.35, 0.33, 0.27 ] ] } as const;
+const TILE_SCREEN: Screen = { as: 'screen', look: GLAZED, plan: { on: '4.8.8', angle: 67.5, wide: 0.34 }, rib: 0.032, thick: 0.05, rim: 0.1, set: 0.18, behind: DARK_ROOM }, PLASTER_SCREEN: Screen = { ...TILE_SCREEN, look: PLASTERED, plan: { on: '4.6.12', angle: 60, wide: 0.42 }, rib: 0.022, rim: 0.07, thick: 0.045, set: 0.16 }, WOOD_GLASS: Screen = { ...TILE_SCREEN, look: TURNED, plan: { on: '4.8.8', angle: 60, wide: 0.4 }, rib: 0.02, thick: 0.03, rim: 0.09, set: 0.2, behind: PANES }, LEADED: Screen = { ...PLASTER_SCREEN, plan: { on: '6', angle: 60, wide: 0.19 }, rib: 0.02, rim: 0.06, behind: { surface: 'dryGlaze', colours: [ [ 0.02, 0.035, 0.05 ], [ 0.028, 0.045, 0.06 ], [ 0.015, 0.03, 0.045 ] ] } };
 /** A half round of coloured glass over a window, in a drawing of plaster. */
 const FANLIGHT: Screen = { ...PLASTER_SCREEN, plan: { on: '6', angle: 55, wide: 0.26 }, rib: 0.02, thick: 0.05, rim: 0.05, set: 0.05, behind: PANES };
 const SPINDLES: Lattice = { stick: TURNED, apart: 0.042, thick: 0.017, every: 7 }, FRAMED: CoatedTimber = { ...TEAK, size: [ 1, 0.055, 0.055 ] }, PLANK: CoatedTimber = { ...TEAK, size: [ 1, 0.03, 0.2 ] };
@@ -88,17 +89,17 @@ const blind = ( of: Inlay, set: number, door?: Blind[ 'door' ] ): Blind => ( { a
 const paving = ( of: Inlay | Spread, more: Partial<Paving> = {} ): Paving => ( { as: 'paving', over: 'as' in of ? of : { of }, ...more } );
 /** Ground trodden hard, a roof of earth: one coat, coarser than on a wall. */
 const trodden = ( name: string, look: Spread[ 'look' ] ): Spread => ( { ...spread( name, { ...look, waves: [ { long: 2.6, wide: 1.9, high: 0.02 }, { long: 0.7, wide: 0.5, high: 0.006 } ] } ), cell: 0.05 } ), MUD_FLOOR = trodden( 'trodden mud', STRAW_MUD ), RED_FLOOR = trodden( 'trodden red mud', RED_MUD ), GYPSUM_FLOOR = trodden( 'trodden gypsum', GYPSUM );
-const FLOORS: DesertKit[ 'floors' ] = { other: { ...EUROPE_LISTS.weald.floors!.other } as FloorKit, roof: paving( PAVINGS.brick ), earth: paving( MUD_FLOOR ), paved: paving( PAVINGS.stone ), water: paving( STILL ), counter: paving( PAVINGS.brick ), lid: paving( PAVINGS.brick, { under: { of: BRICKWORK.buff } } ), balcony: { as: 'paving', over: { of: PAVINGS.brick }, under: { of: TWELVE }, rim: { of: CHAIN, turned: true, across: true } }, ceiling: { as: 'paving', under: { of: boarded( { on: '4.8.8', angle: 67.5, wide: 1.1, band: 0.03 } ) } } };
+const FLOORS: CoatedKit[ 'floors' ] = { other: { ...EUROPE_LISTS.weald.floors!.other } as FloorKit, roof: paving( PAVINGS.brick ), earth: paving( MUD_FLOOR ), paved: paving( PAVINGS.stone ), water: paving( STILL ), counter: paving( PAVINGS.brick ), lid: paving( PAVINGS.brick, { under: { of: BRICKWORK.buff } } ), balcony: { as: 'paving', over: { of: PAVINGS.brick }, under: { of: TWELVE }, rim: { of: CHAIN, turned: true, across: true } }, ceiling: { as: 'paving', under: { of: boarded( { on: '4.8.8', angle: 67.5, wide: 1.1, band: 0.03 } ) } } };
 
 /** What is the same in every list. */
 const COMMON = {
 	openings: {
 		other: null, bare: null, slot: null, horseshoe: null, shop: null, loop: null, niche: blind( BRICKWORK.buff, 0.35 ), cell: blind( BRICKWORK.buff, 1, CELL_DOOR ), screen: PLASTER_SCREEN, glazed: WOOD_GLASS, fanlight: FANLIGHT, latticed: LATTICED, oriel: ORIEL, rope: ROPE, door: { ...OPENINGS.gate, grille: undefined }, gate: { ...OPENINGS.gate, grille: undefined, set: 0.35 }, housedoor: OPENINGS.housedoor, earthdoor: { ...OPENINGS.housedoor, set: 0.28 }, grated: OPENINGS.grated, grille: OPENINGS.grated, mihrab: blind( EIGHT, 0.9 ), shuttered: { ...OPENINGS.shuttered, glass: undefined, bars: OPENINGS.bars.bars },
-	} as DesertKit[ 'openings' ],
-	posts: { other: TEAK, column: STOUT, finial: BALLS, pinnacle: PINNACLE, horn: HORN, vent: VENT } as DesertKit[ 'posts' ], bars: { other: PALM, toron: PALM }, floors: FLOORS, flights: { other: { slab: { look: CUT_STONE, thick: 0.2 } } },
+	} as CoatedKit[ 'openings' ],
+	posts: { other: TEAK, column: STOUT, finial: BALLS, pinnacle: PINNACLE, horn: HORN, vent: VENT } as CoatedKit[ 'posts' ], bars: { other: PALM, toron: PALM }, floors: FLOORS, flights: { other: { slab: { look: CUT_STONE, thick: 0.2 } } },
 	bands: { other: EUROPE_LISTS.minster.bands!.string }, combs: { other: WHITE_COMB }, copings: { other: null }, panels: { other: null },
-} as const satisfies Partial<DesertKit>;
-const list = ( walls: DesertKit[ 'walls' ], more: Partial<DesertKit> = {} ): DesertKit => ( { ...COMMON, roofs: EUROPE_LISTS.tuscan.roofs, ...more, walls, openings: { ...COMMON.openings, ...more.openings }, posts: { ...COMMON.posts, ...more.posts }, floors: { ...FLOORS, ...more.floors } } );
+} as const satisfies Partial<CoatedKit>;
+const list = ( walls: CoatedKit[ 'walls' ], more: Partial<CoatedKit> = {} ): CoatedKit => ( { ...COMMON, roofs: EUROPE_LISTS.tuscan.roofs, ...more, walls, openings: { ...COMMON.openings, ...more.openings }, posts: { ...COMMON.posts, ...more.posts }, floors: { ...FLOORS, ...more.floors } } );
 /** Bricks in a net, dark green tiles in its meshes, a little white and turquoise in their middles. */
 const GATE_NET = meshed( { on: '4', angle: 58, wide: 0.62, band: 0.05 }, [ T.green, T.dark, T.green ], T.turquoise );
 const STEPS_OF_MUD = crest( { ...MOULDED_MUD, fine: 0.012 }, steps( 0.7, 1, 4 ), 0.7, 1, 0.3, 0.12 ), STEPS_OF_STONE = crest( { ...PLASTERED, surface: 'gypsum', skin: OCHRE_WASH.skin, fine: 0.01 }, steps( 0.8, 1, 4 ), 0.8, 1, 0.45, 0.3 );
@@ -129,4 +130,4 @@ export const DESERT_LISTS = {
 	lace: list( { other: WHITE_WALL, lace: { ...faced( stucco( { on: '4', angle: 62, wide: 0.13, band: 0.006 }, CREAM, 0.008 ), GYPSUM ), faces: 'both' }, inner: WHITE_WALL, wall: faced( spread( 'ochre', OCHRE_WASH ), OCHRE_WASH ), basin: SQUARED }, { panels: { other: null, lace: lay( stucco( { on: '4.8.8', angle: 67.5, wide: 0.36, band: 0.009 } ), { proud: 0.004 } ), frieze: lay( stucco( { on: '4.6.12', angle: 60, wide: 0.6, band: 0.01 } ), { proud: 0.006 } ), dado: lay( starTile( { on: '4.8.8', angle: 67.5, wide: 0.34, band: 0.006 }, { fields: [ T.turquoise, T.dark, T.green, T.yellow ], heart: [ T.white, T.yellow ] } ) ) }, posts: { column: REED }, floors: { paved: paving( PAVINGS.marble ) }, openings: { screen: PLASTER_SCREEN } } ),
 	/** walls washed with ochre, a gate of stone and tile */
 	ochre: list( { other: OCHRE_WALL, portal: { ...OCHRE_WALL, ring: STONE_RING }, tower: { ...OCHRE_WALL, ring: STONE_RING }, steps: STEPS_OF_STONE }, { panels: { ...TILED_BANDS, spandrel: lay( raised( scrolls( { wide: 1.05, ground: T.buff, vine: T.dark, leaves: [ T.dark, T.green, T.dark ], blossom: [ T.dark, T.green ], heart: T.buff } ), 0.02 ) ), edging: lay( lozenges( 0.36, [ T.dark, T.buff, T.buff, T.green ] ), { across: true } ), border: lay( GATE_NET, { across: true } ), net: lay( GATE_NET, { across: true } ), dado: lay( EIGHT ) }, openings: { 'tower niche': blind( BRICKWORK.buff, 0.8 ) } } ),
-} as const satisfies Readonly<Record<string, DesertKit>>;
+} as const satisfies Readonly<Record<string, CoatedKit>>;

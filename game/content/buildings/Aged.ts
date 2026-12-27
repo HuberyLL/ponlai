@@ -5,7 +5,8 @@
 // What becomes of a place is worked out from the skeleton ( packages/render/building/plan/Decay.ts ); here each
 // piece is asked what it is, since a tile goes long before the rafter it hung on and plaster before the post
 // beside it. A piece is looked at where it was first put, so what stands in a ruin is what stood in the house.
-import { Aging, type Asked, type Bearing, type StructureBuild as Build, type Decay, type Fate, type Form, type PieceLine, type Skeleton, type BuildingVec as Vec, acrossOf, alongRun, growCarved, lieOf, onSide, tipOf } from '../../../packages/render/building.ts';
+import { type Asked, type Bearing, type StructureBuild as Build, type Fate, type Form, type PieceLine, type MadeVec as Vec, growCarved, lieOf } from '../../../packages/render/making.ts';
+import { Aging, type Decay, type Skeleton, acrossOf, alongRun, onSide, tipOf } from '../../../packages/render/building.ts';
 import { noise3 } from '../../../packages/render/data.ts';
 import { type Block, apart, blockOf, borne } from './Borne.ts';
 import { columned, dirsOf } from './Columned.ts';
@@ -96,12 +97,16 @@ interface Left {
 	touches( at: Vec ): boolean;
 }
 
+/** The boards somebody nails over a hole, and the rough stone in the middle of a broken wall. */
+export interface Mended { boards: CoatedTimber; core: Rough }
+/** What the years have done to a house, and what it was mended with. */
+export interface Years extends Mended { decay: Decay }
 export interface Aged {
 	aging: Aging;
 	/** what everything of one sort in it bears */
 	bearing( bearing: Bearing, sort: Sort ): Bearing;
 	/** what lies where it has fallen, the rough middle of its broken walls and the boards over what is left open: asked for when everything else has been laid */
-	settled( build: Build, bearing: Bearing, seed: number, boards: CoatedTimber, core: Rough ): void;
+	settled( build: Build, bearing: Bearing, seed: number, mended: Mended ): void;
 }
 
 /** What time does to a house. */
@@ -166,7 +171,7 @@ export function aged( house: Skeleton, decay: Decay, seed: number ): Aged {
 		return stays( sort, first, line, role, size, part, last( along || off ? { ...now, at: from( now.at, now.x, - along, now.y, - off ) } : now ) );
 
 	};
-	return { aging, bearing: ( bearing, sort ) => ( { ...bearing, fate: fateOf( sort, bearing.fate ) } ), settled: ( build, bearing, own, boards, core ) => {
+	return { aging, bearing: ( bearing, sort ) => ( { ...bearing, fate: fateOf( sort, bearing.fate ) } ), settled: ( build, bearing, own, { boards, core } ) => {
 
 		if ( fallen && lost.length ) {
 

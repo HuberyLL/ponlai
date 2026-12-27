@@ -1,11 +1,12 @@
 // What the walls of old China are laid of: grey brick rubbed and fitted below, rougher above, a footing of
 // stone, a beam of fir over a window, bricks on edge over an arch. ( how a wall is laid: ../Masonry.ts )
-import { type MasonryBlock as Block, type Stretch } from '../../../../packages/render/building.ts';
+import type { MasonryBlock as Block } from '../../../../packages/render/making.ts';
+import type { Stretch } from '../../../../packages/render/building.ts';
 import { COMMON } from '../Common.ts';
-import { type Sample } from '../Laying.ts';
+import type { Sample } from '../Laying.ts';
 import { type Masonry, masoned } from '../Masonry.ts';
 import { BRICKS } from './Bricks.ts';
-import { PIECE, WOODS } from './Woods.ts';
+import { PIECE } from './Woods.ts';
 
 const { greyBrick, dressed } = COMMON;
 /** A pale hard stone, cut square and dressed with a broad chisel: footings, sills, the slabs a pillar stands on. */
@@ -19,7 +20,6 @@ const FITTED_BAND = { name: 'fitted brick', block: BRICKS.fitted, bed: BRICKS.sl
 const HOLES = { lintel: { ...PIECE, fine: [ 0.006, 0.0016 ] } as typeof PIECE, voussoir: { ...PLAIN, size: [ 0.27, 0.058, 0.18 ] } as Block, sill: { block: { ...FOOTING, size: [ 1, 0.08, 0.4 ], chips: { ...FOOTING.chips, per: 5, deep: [ 0.001, 0.007 ], corners: 0.3, corner: [ 0.003, 0.012 ] } } as Block, high: 0.085, out: 0.035 } };
 
 export const MASONRIES = {
-	materials: { ...BRICKS.materials, ...WOODS.materials, ...COMMON.materials },
 	/** a house of a courtyard: fitted brick to the height of one's hip, the rest a finger's breadth behind it */
 	courtyard: { ...HOLES, bands: [ { ...STONE_BAND, upto: 0.2 }, { ...FITTED_BAND, upto: 0.95 }, { ...PLAIN_BAND, inset: 0.009 } ] } as Masonry,
 	plain: { ...HOLES, bands: [ PLAIN_BAND ] } as Masonry,

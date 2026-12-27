@@ -4,7 +4,7 @@
 //
 // Where two faces meet at an outer corner one goes through to the edge and the other stops behind it, so that no
 // two pieces ever stand in the same place. Which of the two it is, is said for each end ( `ends` ).
-import { type Vec } from '../../vegetation/grown/Axis.ts';
+import type { Vec } from '../../vegetation/grown/Axis.ts';
 import type { Area, Oblong } from './Areas.ts';
 import { outlineOf } from './Arches.ts';
 import { type Hole, type Stretch, alongRun, headAt, joined, longOf } from './Courses.ts';

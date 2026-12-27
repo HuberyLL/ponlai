@@ -2,16 +2,16 @@
 // lamp over them, and, the one thing nobody can make yet, a sheet as thin as cloth that shines all over and lies
 // round corners. A sign is as large as its wall gives it and says one of the made-up names on the list; no two are
 // alike, so each is grown once.
-import { type Colour, type Point, type Structure, type BuildingVec as Vec, bentAt, growPipe, touched, wayOf } from '../../../../packages/render/building.ts';
+import { type Colour, type Point, type Structure, type MadeVec as Vec, bentAt, growPipe, touched, wayOf } from '../../../../packages/render/making.ts';
 import { mulberry32, noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Look, coarseOf, oblong } from '../Drawn.ts';
 import { X, Y } from '../Laying.ts';
 import type { Mesh } from '../city/Glass.ts';
-import { ALLOY, COLOURS, OLD_ALLOY, RUBBER, paint } from '../city/Looks.ts';
+import { ALLOY, COLOURS, OLD_ALLOY, RUBBER, paint } from '../Finishes.ts';
 import type { Shown, Sign } from './Added.ts';
 import { NAMES, nameFor, written } from './Glyphs.ts';
-import { type Grow, bar, body, box, growing, pane, rod } from './Shapes.ts';
-import { boxLight, lampLight, tubeLight } from './Stuffs.ts';
+import { type Grow, bar, body, box, growing, pane, rod } from '../Grown.ts';
+import { boxLight, lampLight, tubeLight } from '../Finishes.ts';
 
 /** Gases and powders by what they shine like. */
 const TUBES: Readonly<Record<string, Colour>> = { red: [ 1, 0.05, 0.025 ], orange: [ 1, 0.2, 0.03 ], pink: [ 1, 0.1, 0.3 ], yellow: [ 1, 0.5, 0.07 ], green: [ 0.07, 1, 0.3 ], cyan: [ 0.08, 0.7, 1 ], blue: [ 0.05, 0.14, 1 ], white: [ 1, 0.86, 0.68 ], violet: [ 0.42, 0.08, 1 ] };
@@ -138,7 +138,7 @@ export function shoneAlong( s: Structure, { line, high, picture, seed, older }: 
 	const at = line[ 0 ], own = line.map( ( p ) => p.map( ( v, e ) => Math.round( ( v - at[ e ] ) * 100 ) / 100 ) as Vec ), coarse = coarseOf( s ), H = Math.round( high * 100 ) / 100;
 	s.place( s.kind( 'sheet that shines', [ ...own.flat(), H, picture, seed % 5, coarse ], 1, ( mesh, k ) => {
 
-		const g = growing( mesh, k, 0.05 * coarse ), way = wayOf( own.length > 2 ? bentAt( own, 0.4, 8 ) : [ own[ 0 ], own[ 0 ].map( ( v, e ) => ( v + own[ 1 ][ e ] ) / 2 ) as Vec, own[ 1 ] ], [ 0, - 1, 0 ] ), W = way.long, cell = Math.max( 0.016, Math.min( 0.03, H / 70 ) ) * Math.max( 1, 0.8 * coarse ), nu = Math.ceil( W / cell ), nv = Math.ceil( H / cell ), m = mesh.surface( 'screenlight' ), first = m.count, shows = PICTURES[ picture % PICTURES.length ]( W, H );
+		const g = growing( mesh, k, 0.05 * coarse ), way = wayOf( own.length > 2 ? bentAt( own, 0.4, 8 ) : [ own[ 0 ], own[ 0 ].map( ( v, e ) => ( v + own[ 1 ][ e ] ) / 2 ) as Vec, own[ 1 ] ], [ 0, - 1, 0 ] ), W = way.long, cell = Math.max( 0.016, Math.min( 0.03, H / 70 ) ) * Math.max( 1, 0.8 * coarse ), nu = Math.ceil( W / cell ), nv = Math.ceil( H / cell ), m = mesh.surface( 'screenLight' ), first = m.count, shows = PICTURES[ picture % PICTURES.length ]( W, H );
 		const outs = Array.from( { length: nu + 1 }, ( _, i ) => { const l = i / nu * W, a = way.at( Math.max( 0, l - 0.01 ) ).p, b = way.at( Math.min( W, l + 0.01 ) ).p, x = b[ 0 ] - a[ 0 ], z = b[ 2 ] - a[ 2 ], d = Math.hypot( x, z ) || 1; return { p: way.at( l ).p, out: [ - z / d, 0, x / d ] as Vec }; } );
 		const bellies = ( x: number, y: number ) => 0.012 * Math.sin( Math.PI * y / H ) * Math.sin( x / 0.9 + seed );
 		for ( let j = 0; j <= nv; j ++ ) for ( let i = 0; i <= nu; i ++ ) {

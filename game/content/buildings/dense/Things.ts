@@ -2,17 +2,19 @@
 // covers, what cools and airs, what holds water and gas, what is sold and eaten, what lights. Each is grown to the
 // size it is asked for, its 0 the middle of its foot: on the wall for what hangs there, below its middle for what
 // stands. Two are nobody's yet: the deck and the hatch where small freight comes in by air, and what carries it.
-import { type Colour, type Point, type Structure, type BuildingVec as Vec, bentAt, touched } from '../../../../packages/render/building.ts';
+import { type Colour, type Point, type Structure, type MadeVec as Vec, bentAt, touched } from '../../../../packages/render/making.ts';
 import { noise3, smoothstep } from '../../../../packages/render/data.ts';
 import { type Look, coarseOf, oblong } from '../Drawn.ts';
 import { X, Y, Z } from '../Laying.ts';
-import { COLOURS, INOX, OLD_ALLOY, RUBBER, ZINC, paint } from '../city/Looks.ts';
-import { readied } from '../city/Ready.ts';
+import { COLOURS, INOX, OLD_ALLOY, RUBBER, ZINC, paint } from '../Finishes.ts';
+import { readied } from '../Ready.ts';
 import { clamped, rusted, tinted } from '../Wear.ts';
 import type { Put } from './Added.ts';
 import { PLANTS, cabbage, earth } from './Green.ts';
-import { type Grow, ROUND, SQUARE, bar, body, box, growing, pane, rod } from './Shapes.ts';
-import { BAMBOO, CARD, CARD_OLD, FACTORY, FIRED, FOAM, IRONS, PLANK, PLASTICS, boxLight, cloth, lampLight, tarpaulin } from './Stuffs.ts';
+import { type Grow, ROUND, SQUARE, bar, body, box, growing, pane, rod } from '../Grown.ts';
+import { boxLight, lampLight } from '../Finishes.ts';
+import { READY } from '../city/Ready.ts';
+import { BAMBOO, CARD, CARD_OLD, FACTORY, FIRED, FOAM, IRONS, PLANK, PLASTICS, cloth, tarpaulin } from './Stuffs.ts';
 
 /** How many of it differ, how fine its mesh is, metres, to which step its size is rounded, and how it is grown: to a size, and `down` is where the ground lies as the thing sees it. */
 interface Thing { of: number; cell: number; step?: number; grow: ( g: Grow, size: Readonly<Vec>, down: Readonly<Vec> ) => void }
@@ -146,7 +148,7 @@ function bottle( g: Grow, at: Vec, h: number, r: number, look: Look ): void { bo
 export function stood( s: Structure, p: Put ): void {
 
 	const { of, at, along, up, older, seed } = p, coarse = coarseOf( s );
-	if ( of === 'cooler' ) { const size = p.wide / 0.84; readied( s, 'cooler', at.map( ( v, e ) => v - up[ e ] * 0.436 * size ) as Vec, along, up, { seeds: 2, size } ); return; }
+	if ( of === 'cooler' ) { const size = p.wide / 0.84; readied( s, READY.cooler, at.map( ( v, e ) => v - up[ e ] * 0.436 * size ) as Vec, along, up, { seeds: 2, size } ); return; }
 	const thing = THINGS[ of ];
 	if ( ! thing ) throw new Error( `the crowded city has no "${ of }"` );
 	const step = thing.step ?? 0.05, tidy = ( v: number, least: number ) => Math.max( least, Math.round( v / step ) * step ), covers = of === 'canvas' || of === 'waved' || of === 'sheet', size: Vec = [ tidy( p.wide, 0.01 ), covers ? tidy( p.high, 0.05 ) : Math.round( p.high * 100 ) / 100, Math.round( p.deep * 100 ) / 100 ], out: Vec = [ along[ 1 ] * up[ 2 ] - along[ 2 ] * up[ 1 ], along[ 2 ] * up[ 0 ] - along[ 0 ] * up[ 2 ], along[ 0 ] * up[ 1 ] - along[ 1 ] * up[ 0 ] ], down: Vec = of === 'canvas' ? [ 0, - Math.round( up[ 1 ] * 5 ) / 5, - Math.round( out[ 1 ] * 5 ) / 5 ] : [ 0, - 1, 0 ];

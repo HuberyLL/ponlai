@@ -1,6 +1,6 @@
 // Boards with writing on them: block letters as a painter of signs sets them out with a rule, each a few straight
 // strokes of one breadth with a foot across their ends.
-import type { Carved, Point, DrawnStroke as Stroke } from '../../../../packages/render/building.ts';
+import type { Carved, Point, DrawnStroke as Stroke } from '../../../../packages/render/making.ts';
 import type { CoatedTimber } from '../Laying.ts';
 
 /** Each on a field 0.7 wide and 1 high: its strokes, from point to point. */
