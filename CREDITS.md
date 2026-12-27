@@ -1,6 +1,6 @@
 # Credits
 
-Ponlai's own code, content and documentation are MIT (`LICENSE`). This page lists the third-party
+Ponlai's own technology is MIT and its game content PolyForm Noncommercial (`LICENSE`). This page lists the third-party
 sources whose licences ask for a notice or a credit. The repository follows the
 [REUSE specification](https://reuse.software/spec-3.3/): a file holding third-party code carries
 that code's SPDX copyright and licence tags in its `/*! */` notice, `REUSE.toml` covers the files
@@ -64,6 +64,7 @@ and carries the notice.
 
 Not in the repository: they ship in the assets release that `assets.lock.json` names, at the paths
 given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in the tool's header.
+Ponlai's own work in them is game content; in the releases up to `assets-2026.12.18.8` it is MIT.
 
 - *CGI Moon Kit*, Ernie Wright, NASA's Scientific Visualization Studio,
   [SVS 4720](https://svs.gsfc.nasa.gov/4720/), public domain; credit: NASA's Scientific
@@ -79,7 +80,7 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   [quaternius.com](https://quaternius.com/packs/ultimatemodularcharacters.html), CC0-1.0:
   `public/characters/hanming-hips/` is built from it, and Ponlai's changes to it are MIT.
 - *RoboMoCap*, BitRobot, [huggingface.co/datasets/BitRobot/robomocap](https://huggingface.co/datasets/BitRobot/robomocap)
-  ([arXiv 2611.10994](https://arxiv.org/abs/2611.10994)), CC-BY-4.0:
+  ([arXiv 2611.10994](https://arxiv.org/abs/2611.10994)), [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/):
   `public/characters/motions/man.motion`, `woman.motion`, `man.more.motion` and `woman.more.motion`
   are built from its takes, and part of `work.motion` (the lifting of logs, and work at the ground),
   which `tools/motion/library.json` names; changed: cut, low-passed, the hands, the feet and the
@@ -132,7 +133,8 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   `4811ba4`), MIT: tidewater's credits say its cloud noise comes from the same holder's Sky Pro
   WebGPU and is published there under its MIT licence. `public/clouds/baseShape64.bin`.
 - The creatures' bodies (`packages/island/creature/`, `tools/island/creature/`) are measured on, and
-  pulled into shape from, models that are not in the repository, all CC-BY-4.0. The red fox: the
+  pulled into shape from, models that are not in the repository, all
+  [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/). The red fox: the
   bare body *Canine model*, Lova Dahn,
   [Sketchfab](https://sketchfab.com/3d-models/5e9bd77e509c4b58aebab6385feae68c), changed to the
   measures of a fox; the skull *Red Fox (Vulpes vulpes)*, rasmus_allesoee,
@@ -230,11 +232,5 @@ From npm, shipped with their licence texts.
   ([googlefonts/mashanzheng](https://github.com/googlefonts/mashanzheng), npm
   `@fontsource/ma-shan-zheng`), OFL-1.1:
   [`packages/ui/fonts/MaShanZheng.OFL.txt`](packages/ui/fonts/MaShanZheng.OFL.txt).
-
-## Documents
-
-- The [Code of Conduct](.github/CODE_OF_CONDUCT.md) is the
-  [Contributor Covenant](https://www.contributor-covenant.org), version 2.1, CC-BY-4.0
-  ([`LICENSES/CC-BY-4.0.txt`](LICENSES/CC-BY-4.0.txt)).
 
 <!-- REUSE-IgnoreEnd -->

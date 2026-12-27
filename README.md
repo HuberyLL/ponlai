@@ -11,7 +11,7 @@
 **English** | [简体中文](README.zh-CN.md)
 
 [![Check](https://github.com/HuberyLL/ponlai/actions/workflows/check.yml/badge.svg)](https://github.com/HuberyLL/ponlai/actions/workflows/check.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Licence: MIT, content PolyForm Noncommercial](https://img.shields.io/badge/licence-MIT%20%2B%20noncommercial%20content-blue)](LICENSE)
 [![three.js r187](https://img.shields.io/badge/three.js-r187-black?logo=threedotjs)](https://threejs.org/)
 [![WebGPU](https://img.shields.io/badge/WebGPU-required-005a9c)](https://www.w3.org/TR/webgpu/)
 [![Node.js 26](https://img.shields.io/badge/Node.js-26-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
@@ -122,8 +122,8 @@ how to set up the tools.
 To add the tools to an existing project, see [the tools' README](tools/kit/README.md). The agent
 skills work in any project ([see below](#agent-skills)).
 
-To contribute to Ponlai itself, [Contributing](.github/CONTRIBUTING.md) lists the extra programs
-the checks and tools need.
+To work on Ponlai itself, [Joining in](.github/CONTRIBUTING.md) lists the extra programs the checks
+and tools need.
 
 ### Agent skills
 
@@ -158,18 +158,28 @@ through them and the rules that span them, and [the docs index](docs/README.md) 
 
 ## Contribute
 
-Ask questions and share ideas in [Discussions](https://github.com/HuberyLL/ponlai/discussions);
-report bugs and request features in the issues. [Contributing](.github/CONTRIBUTING.md) explains how
-to set up and submit a change, and everyone taking part follows the [Code of
-Conduct](.github/CODE_OF_CONDUCT.md). To report a security issue, see [Security](.github/SECURITY.md).
+GitHub is Ponlai's community for now, in English or Chinese. Found a bug or want one concrete thing?
+Open an [issue](https://github.com/HuberyLL/ponlai/issues). Questions, ideas, what you made, or just a
+chat: [Discussions](https://github.com/HuberyLL/ponlai/discussions). Code is welcome for everything
+under the MIT License; [Joining in](.github/CONTRIBUTING.md) is one short page.
 
 ## Licence
 
-Ponlai is released under the MIT License ([LICENSE](LICENSE)): the code, the content (the
-words, the icons, Ponlai's own files in the assets release) and the documentation, the skills among
-them. Versions published earlier under other licences are also available under the
-MIT License.
+Ponlai is in two parts, each with a licence of its own ([LICENSE](LICENSE)):
 
-The licence does not grant the use of the name Ponlai (蓬莱): a modified version is welcome under a
+- **The technology is open source, under the MIT License**: the render pipeline, the open world's
+  engine and terrain, the motion, camera and interface systems, the pages, the tools, the skills and
+  the documentation. Use it in anything, commercial work included.
+- **The game's content is source-available, under the
+  [PolyForm Noncommercial License 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt)**: the plants,
+  grounds, buildings and animals (`packages/island/` but its `look/`), the NPCs' minds
+  (`packages/npc/`), their tools, and Ponlai's own files in the assets release. You may study it,
+  change it, make mods and share them, for any noncommercial purpose. To sell it or use it in
+  commercial work, ask first.
+
+This is a summary; the licences' texts decide. What was published under the MIT License before stays
+under it.
+
+The licences do not grant the use of the name Ponlai (蓬莱): a modified version is welcome under a
 name of its own. Third-party code, fonts and assets keep their own licences; [Credits](CREDITS.md)
 lists them.

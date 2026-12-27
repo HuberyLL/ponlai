@@ -1,8 +1,10 @@
-// Checks the repository's licensing: REUSE compliance, and SPDX tags in every third-party notice.
+// Checks the repository's licensing: REUSE compliance, SPDX tags in every third-party notice, and that
+// no MIT package leans on the game's content.
 //
 // Ponlai follows the REUSE specification 3.3 (https://reuse.software/spec-3.3/): every file says
 // who holds its copyright and under which licence, and LICENSES/ holds the text of each licence
-// used, named by its SPDX id. Ponlai's own files get theirs in bulk from REUSE.toml. A file holding
+// used, named by its SPDX id. Ponlai's own files get theirs in bulk from REUSE.toml: the technology is
+// MIT, the game's content PolyForm Noncommercial (LICENSE). A file holding
 // third-party code carries that code's copyright and licence as SPDX-FileCopyrightText and
 // SPDX-License-Identifier tags inside its /*! */ notice (the notice the build keeps in the bundle).
 // The bulk entry aggregates with them, so `reuse lint` alone passes a notice whose tags were
@@ -21,6 +23,8 @@
 //   ("Copyright" or the copyright sign) is a copyright tag. A notice that is not the file's own
 //   licensing (one that travels with bundled npm code) holds REUSE-IgnoreStart and REUSE-IgnoreEnd
 //   (or lies between them) and is skipped.
+// - No file of the technology under packages/ imports one of the content, so that whoever takes the MIT
+//   packages needs nothing else. The pages (app/) and the tools show and test both and may.
 //
 // The REUSE tool runs through uv, pinned (REUSE below), offline once it is in uv's cache; the
 // first run on a machine fetches it (a few megabytes) and says so.
@@ -107,6 +111,25 @@ for ( const file of tracked ) {
 			if ( /\bCopyright\b|\u00a9/.test( l ) && ! l.startsWith( COPYRIGHT_TAG ) ) failures.push( `${ file }:${ line + i }: a copyright line outside a ${ COPYRIGHT_TAG } tag: ${ l.trim() }` );
 
 		} );
+
+	}
+
+}
+
+// the last table of REUSE.toml that names a file holds, as in REUSE itself
+const tables = readFileSync( path.join( ROOT, 'REUSE.toml' ), 'utf8' ).split( '[[annotations]]' ).slice( 1 ).map( ( t ) => ( {
+	paths: [ .../^path = (.*)$/m.exec( t )[ 1 ].matchAll( /"([^"]+)"/g ) ].map( ( m ) => m[ 1 ] ), content: t.includes( `${ LICENCE_TAG.slice( 0, - 1 ) } = "PolyForm-Noncommercial-1.0.0"` ),
+} ) );
+const isContent = ( file ) => tables.findLast( ( t ) => t.paths.some( ( p ) => path.matchesGlob( file, p ) ) )?.content ?? false;
+if ( ! tables.some( ( t ) => t.content ) ) failures.push( 'REUSE.toml: no table holds the content' );
+for ( const file of tracked ) if ( file.startsWith( 'packages/' ) && ! isContent( file ) ) {
+
+	let text;
+	try { text = readFileSync( path.join( ROOT, file ), 'utf8' ); } catch { continue; }
+	for ( const [ , from ] of text.matchAll( /(?:\bfrom\s*|\bimport\s*\(?\s*)'(\.[^']+)'/g ) ) {
+
+		const to = path.posix.join( path.posix.dirname( file ), from );
+		if ( isContent( to ) ) failures.push( `${ file }: a file of the technology ( MIT ) imports ${ to }, which is content ( noncommercial )` );
 
 	}
 

@@ -10,7 +10,7 @@
 [English](README.md) | **简体中文**
 
 [![Check](https://github.com/HuberyLL/ponlai/actions/workflows/check.yml/badge.svg)](https://github.com/HuberyLL/ponlai/actions/workflows/check.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![许可证：技术 MIT，内容禁止商用](https://img.shields.io/badge/licence-MIT%20%2B%20noncommercial%20content-blue)](LICENSE)
 [![three.js r187](https://img.shields.io/badge/three.js-r187-black?logo=threedotjs)](https://threejs.org/)
 [![WebGPU](https://img.shields.io/badge/WebGPU-required-005a9c)](https://www.w3.org/TR/webgpu/)
 [![Node.js 26](https://img.shields.io/badge/Node.js-26-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
@@ -92,7 +92,7 @@ npm run dev
 
 要在已有项目里使用这些工具，请看[工具的 README](tools/kit/README.md)（英文）。智能体技能在任何项目里都能用（[见下文](#智能体技能)）。
 
-如果想参与 Ponlai 本身的开发，[贡献指南](.github/CONTRIBUTING.md)（英文）列出了检查和工具额外需要的程序。
+如果想参与 Ponlai 本身的开发，[参与说明](.github/CONTRIBUTING.md)（英文）列出了检查和工具额外需要的程序。
 
 ### 智能体技能
 
@@ -113,12 +113,17 @@ claude plugin install ponlai@ponlai
 
 代码分三层，从下到上依次是：渲染管线（`packages/render/`）和它旁边的各个系统（动作、镜头、界面、地形、NPC），内容和开放世界（`packages/island/`、`packages/figure/`、`packages/world/`），以及页面（`app/`）。每一层只从它下面的层导入。[架构文档](ARCHITECTURE.md)介绍了各层、数据在层间如何流动，以及跨层的规则；[文档索引](docs/README.md)列出了所有页面。文档都是英文的。
 
-## 参与贡献
+## 一起玩
 
-提问和分享想法请到 [Discussions](https://github.com/HuberyLL/ponlai/discussions)，报告 bug 和提需求请开 issue，中文或英文都可以。[贡献指南](.github/CONTRIBUTING.md)介绍了如何搭建环境和提交改动，所有参与者都要遵守[行为准则](.github/CODE_OF_CONDUCT.md)。报告安全问题请看[安全策略](.github/SECURITY.md)。
+现在 GitHub 就是 Ponlai 的社区，中文英文都可以。发现 bug，或者想要某个具体的功能，开一个 [issue](https://github.com/HuberyLL/ponlai/issues)。提问、想法、晒作品，或者只是聊聊，都去[讨论区](https://github.com/HuberyLL/ponlai/discussions)。MIT 部分的代码都欢迎来改，[参与说明](.github/CONTRIBUTING.md)（英文）只有短短一页。
 
 ## 许可证
 
-Ponlai 以 MIT 许可证发布（[LICENSE](LICENSE)），包括代码、内容（文字、图标，以及资源包里 Ponlai 自己的文件）和文档（skills 也在内）。以前以其他许可证发布的版本，也同样可以按 MIT 许可证使用。
+Ponlai 分成两部分，各有各的许可证（[LICENSE](LICENSE)）：
+
+- **技术部分开源，用 MIT 许可证**：渲染管线、开放世界的引擎和地形、动作、镜头和界面系统、演示页面、工具、skills 和文档。可以用在任何地方，包括商业项目。
+- **游戏内容公开源码，但禁止商用，用 [PolyForm Noncommercial 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt)**：植物、地面、建筑和动物（`packages/island/`，其中的 `look/` 除外）、NPC 的头脑（`packages/npc/`）、它们的工具，以及资源包里 Ponlai 自己的文件。只要不是商业用途，都可以学习、修改、做 mod 和分享。想出售或用于商业项目，请先征得作者同意。
+
+以上是概括，以许可证原文为准。以前按 MIT 许可证发布过的内容，仍然可以按 MIT 使用。
 
 许可证不授予 Ponlai（蓬莱）这个名字的使用权：欢迎发布修改版，但请用自己的名字。第三方的代码、字体和资源保留各自的许可证，[致谢](CREDITS.md)列出了它们。

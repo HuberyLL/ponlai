@@ -1,8 +1,5 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Question or idea
+  - name: Anything else 聊点别的
     url: https://github.com/HuberyLL/ponlai/discussions
-    about: Ask a question, share what you made or float an idea in Discussions, in English or Chinese.
-  - name: Security issue
-    url: https://github.com/HuberyLL/ponlai/security/advisories/new
-    about: Report a vulnerability privately, never in a public issue.
+    about: Questions, ideas, what you made, or just a chat. 提问、想法、晒作品、闲聊，都在讨论区。
