@@ -69,7 +69,9 @@ export const thunderOn: Fits<typeof thunder> = {
 	ball: [ { what: { spine: 0 } } ],
 	person: [ { what: { spine: 0 } } ],
 	// (its great arc runs along both edges and turns at the point: little beside that, so slim it is)
-	blade: [ { what: { spine: 0.25, strikes: 1, ferns: 4, brushes: 14, far: 0.35, lifts: 0.03 } } ],
+	blade: [ { what: { spine: 0.18, strikes: 1, ferns: 8, brushes: 20, far: 0.35, lifts: 0.03, kinks: 1 } } ],
+	// (a skin that runs out, round as a ball is, and gone in a moment: arcs and webs all over it, one hard after another)
+	wave: [ { what: { spine: 0, strikes: 10, leaps: 2, ferns: 20, each: 0.6, faint: 0.3 } } ],
 };
 
 /** The most blocks of stretches at a time, and energies; nine points to a stretch, eight pieces between them, and half as many of its coat; numbers to an energy; and the spots its light comes from. */
