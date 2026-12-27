@@ -369,14 +369,13 @@ fn glimpsed( p: vec3f, g: vec3f, tree: bool, h: vec3f, d: vec3f, shine: Gloss, r
 
 		var lit: Lit;
 		let own = surface( t.rest.faces, t.kind );
-		let by = stirred( t.rest.place, t.kind );
 		// (neighbours ask different parts of a great moon, and each pixel others in the next frame)
 		for ( var i = ( id.x + id.y * 2 + choice.turn ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
 
 			let toward = beamToward( i );
 			let c = dot( t.normal, toward );
 			if ( c <= 0 && ! any( t.through > vec3f( 0 ) ) ) { continue; }
-			let light = beamLight( i, t.rest.place, own, by ) * f32( BEAM_TURNS );
+			let light = beamLight( i, t.rest.place, own, t.by ) * t.beam * f32( BEAM_TURNS );
 			lit.front += light * max( c, 0 );
 			lit.back += light * max( - c, 0 );
 			if ( t.shine.sent > 0 ) { lit.gloss += light * ( glossToward( t.shine, toward, max( t.shine.alpha, beamWide() ) ) * t.shine.more ); }
@@ -395,9 +394,9 @@ fn glimpsed( p: vec3f, g: vec3f, tree: bool, h: vec3f, d: vec3f, shine: Gloss, r
 
 				var round = around( id.xy, t, d, keen );
 				if ( keen ) { glimpsed( t.place, t.flat_, isTree( t.kind ), h, d, t.shine, &round ); }
-				let shut = sent( t, round.shut );
-				more = sent( t, round.open ) - shut;
-				lit = Lit( lit.front + round.round.front, lit.back + round.round.back, lit.gloss + round.round.gloss );
+				let shut = sent( t, round.shut ) * t.round;
+				more = sent( t, round.open ) * t.round - shut;
+				lit = Lit( lit.front + round.round.front * t.round, lit.back + round.round.back * t.round, lit.gloss + round.round.gloss * t.round );
 				out = vec4f( shut, 0 );
 				share = sharesAs( vec2f( round.found, round.all ) / max( brightness( max( more + shut, vec3f( 0 ) ) ), 1e-9 ), isTree( t.kind ) );
 

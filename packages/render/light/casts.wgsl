@@ -11,7 +11,6 @@
 	let t = thingAt( id.xy );
 	if ( ! t.there ) { return; }
 	let own = surface( t.rest.faces, t.kind );
-	let by = stirred( t.rest.place, t.kind );
 	var lit: Lit;
 	var shaded = false;
 	for ( var i = ( id.x + id.y * 2 + choice.turn ) % BEAM_TURNS; i < beamParts(); i += BEAM_TURNS ) {
@@ -21,7 +20,7 @@
 		if ( gone < 0.004 ) { continue; }
 		shaded = true;
 		let c = dot( t.normal, toward );
-		let light = beamLight( i, t.rest.place, own, by ) * ( f32( BEAM_TURNS ) * gone );
+		let light = beamLight( i, t.rest.place, own, t.by ) * ( t.beam * f32( BEAM_TURNS ) * gone );
 		lit.front += light * max( c, 0 );
 		lit.back += light * max( - c, 0 );
 		if ( t.shine.sent > 0 ) { lit.gloss += light * ( glossToward( t.shine, toward, max( t.shine.alpha, beamWide() ) ) * t.shine.more ); }

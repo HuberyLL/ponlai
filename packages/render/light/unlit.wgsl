@@ -22,7 +22,7 @@ struct Behind {
 	let size = textureDimensions( depth );
 	if ( any( id.xy >= size ) ) { return; }
 	var light = vec3f( 0 );
-	if ( textureLoad( kind, id.xy, 0 ).x > 0 ) { light = opened( textureLoad( glow, id.xy, 0 ).x ); }
+	if ( kindAt( id.xy ).x > 0 ) { light = opened( textureLoad( glow, id.xy, 0 ).x ); }
 	else if ( behind.sky > 0 ) {
 
 		let d = normalize( rayOf( eye, id.xy ) );

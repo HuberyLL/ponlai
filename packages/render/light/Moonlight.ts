@@ -5,6 +5,7 @@ import { discDirections, type Vec } from './Directions.ts';
 import { EVERYTHING, Maps, type Casters, type Level } from './Maps.ts';
 import type { Beam, Beams } from './Sunlight.ts';
 import code from './moon.wgsl?raw';
+import unveiled from './unveiled.wgsl?raw';
 
 /** So far may a map's direction have turned from where it belongs, over how far apart they lie on the disc: the moon is wide, and so are the edges of its shadows. */
 const TURNS = 0.25;
@@ -25,17 +26,18 @@ export interface MoonlightOptions {
 
 export class Moonlight implements Beams {
 
-	readonly code = code;
+	readonly code: string;
 	readonly bindings: Bindings;
 	private readonly maps: Maps;
 	private readonly moony: GpuBuffer;
 
 	constructor( private readonly kit: Kit, casters: Casters, private readonly options: MoonlightOptions ) {
 
-		const { directions, size, levels, beyond, over, slack } = options;
+		const { directions, size, levels, beyond, over, slack } = options, { veil } = casters;
+		this.code = `${ veil?.code ?? unveiled }\n${ code }`;
 		this.maps = new Maps( kit, casters, { label: 'moon, everything', size, count: directions, levels, beyond, over, slack, which: EVERYTHING } );
 		this.moony = kit.uniform( 'moony', new Uint32Array( 4 ) );
-		this.bindings = { taps: kit.sampler( 'taps', false ), moony: this.moony, moonMaps: this.maps.depth, moons: this.maps.numbers };
+		this.bindings = { taps: kit.sampler( 'taps', false ), moony: this.moony, moonMaps: this.maps.depth, moons: this.maps.numbers, ...veil?.bindings };
 
 	}
 

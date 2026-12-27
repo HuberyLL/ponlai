@@ -25,6 +25,9 @@ export const EVERYTHING: Which = [ 'low', 'firm', 'high', 'ground' ];
 export interface Sway { code: string; bindings: Bindings }
 export const STILL: Sway = { code: still, bindings: {} };
 
+/** What stands before the sun and the moon and is in no map, clouds: a shader file with the function of unveiled.wgsl, and what it binds, in group 2 from 40 on. */
+export interface Veil { code: string; bindings: Bindings }
+
 /** One map as `Fine` is told of it: its half spaces, the way to the light, how far from where it is may a surface be drawn, metres, and its numbers u, v and d (common.wgsl `Map`), twelve;
  * its layer, and some layer that still holds an older map with that one's numbers: of about the same things, seen from about there. Null where there is none. */
 export interface FineMap { planes: readonly Plane[]; toward: Vec; flat: number; numbers: readonly number[]; layer: number; past: { layer: number; numbers: readonly number[] } | null }
@@ -48,6 +51,8 @@ export interface Casters<List extends { instances: GpuBuffer } = { instances: Gp
 	readonly materials: GpuBuffer;
 	/** how it moves; by default it does not. The maps hold all of it as it rests */
 	readonly sway?: Sway;
+	/** what the sun's and the moon's light has come through before it reaches the maps (unveiled.wgsl); by default nothing */
+	readonly veil?: Veil;
 	/** the box all of it stands in */
 	readonly bounds: { lo: Vec; hi: Vec };
 	/** most of them, for the maps of things at rest */

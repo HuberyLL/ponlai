@@ -1,4 +1,4 @@
-// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, still.wgsl
+// needs: common.wgsl, volume.wgsl, levels.wgsl, mist.wgsl, still.wgsl, unveiled.wgsl
 // The sun, or a moon as small: how much of it a place sees. Declares its bindings itself, in a group of
 // their own.
 //
@@ -271,10 +271,10 @@ fn beamWide() -> f32 { return 0.0025; }
 
 /** What a part brings to a card that faces it, past all that stands in its way and through the mist. `p`: where the place
  * rests, `by`: how far the wind has moved it from there (still.wgsl `stirred`), `g`: its own surface as it rests. */
-fn beamLight( i: u32, p: vec3f, g: vec4f, by: vec3f ) -> vec3f { return falls[ 0 ].light.rgb * ( sunSeen( p, g, by ) * beamAt( p, sunny.toward ) ); }
+fn beamLight( i: u32, p: vec3f, g: vec4f, by: vec3f ) -> vec3f { return falls[ 0 ].light.rgb * ( sunSeen( p, g, by ) * beamAt( p, sunny.toward ) * veiled( p ) ); }
 
 /** How much of all of it reaches a place in the air. `turn`: any number, another for each that asks. */
-fn beamReaching( p: vec3f, turn: u32 ) -> f32 { return sunInAir( p ) * beamAt( p, mist.toward ); }
+fn beamReaching( p: vec3f, turn: u32 ) -> f32 { return sunInAir( p ) * beamAt( p, mist.toward ) * veiled( p ); }
 
 /** And how much of it the mist there turns toward one who looks along `d`, for each steradian. */
 fn beamTurned( p: vec3f, d: vec3f, turn: u32 ) -> f32 { return beamReaching( p, turn ) * turnedBy( dot( d, mist.toward ), mist.ahead ); }

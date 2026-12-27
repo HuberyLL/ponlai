@@ -1,4 +1,4 @@
-// needs: common.wgsl, sky.wgsl, mist.wgsl, gloss.wgsl, still.wgsl, thing.wgsl, lent.wgsl
+// needs: common.wgsl, sky.wgsl, mist.wgsl, gloss.wgsl, still.wgsl, faces.wgsl, shown.wgsl, thing.wgsl, lent.wgsl
 // What each pixel asks of the sky's maps itself: whether it sees the sky in one direction in eight (lent.wgsl).
 @group( 0 ) @binding( 7 ) var nearMaps: texture_depth_2d_array;      // the sky's directions, low things alone
 @group( 0 ) @binding( 8 ) var<storage, read> nears: array<Map>;
@@ -21,10 +21,10 @@ fn pastLow( i: u32, p: vec3f, g: vec4f ) -> f32 {
 @compute @workgroup_size( 8, 8 ) fn main( @builtin( global_invocation_id ) id: vec3u ) {
 
 	if ( any( id.xy >= textureDimensions( depth ) ) ) { return; }
-	let shown = textureLoad( kind, id.xy, 0 );
+	let shown = kindAt( id.xy );
 	if ( shown.x == 0 || skies.directions == 0 ) { textureStore( lending, id.xy, vec4u( 0 ) ); return; }
 	let what = ( shown.x - 1 ) | ( shown.z << 8 );
-	let rest = rested( eye.at.xyz + rayOf( eye, id.xy ) * ( eye.at.w / textureLoad( depth, id.xy, 0 ) ), unfolded( textureLoad( facing, id.xy, 0 ).zw ), what );
+	let rest = restAt( id.xy, eye.at.xyz + rayOf( eye, id.xy ) * ( eye.at.w / textureLoad( depth, id.xy, 0 ) ), flatAt( id.xy ), what );
 	let own = surface( rest.faces, what );
 	let tree = isTree( what );
 	let share = shareOf( id.xy, choice.turn );

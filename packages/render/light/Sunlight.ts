@@ -4,6 +4,7 @@ import { Dapples } from './Dapples.ts';
 import { discDirections, type Vec } from './Directions.ts';
 import { Maps, type Casters, type Level } from './Maps.ts';
 import code from './sun.wgsl?raw';
+import unveiled from './unveiled.wgsl?raw';
 
 /** A light far off: toward its middle, how bright a white card is that faces it, and half the angle its disc is wide, radians (the sun's by default). */
 export interface Beam { toward: Vec; light: Vec; half?: number }
@@ -31,7 +32,7 @@ export interface SunlightOptions {
 
 export class Sunlight implements Beams {
 
-	readonly code = code;
+	readonly code: string;
 	private readonly fixed: Bindings;
 	private readonly low: Maps;
 	private readonly high: Maps;
@@ -44,12 +45,13 @@ export class Sunlight implements Beams {
 		// (a map's texel is as wide as the gaps between the disc's directions at the height its things stand:
 		// fine for what grows on the ground, coarser for the crowns, or the edge of each direction shows.
 		// The low ones hold only what sways, and as what sways low they are asked: a stone's shade stays where it is)
-		const { directions, size, fallen, low, high, beyond, over, blend, crowns } = options;
+		const { directions, size, fallen, low, high, beyond, over, blend, crowns } = options, { veil } = casters;
+		this.code = `${ veil?.code ?? unveiled }\n${ code }`;
 		this.low = new Maps( kit, casters, { label: 'sun, low things', size, count: directions, levels: low, over, which: [ 'low' ] } );
 		this.high = new Maps( kit, casters, { label: 'sun, high things', size, count: directions, levels: high, beyond, over, which: [ 'high', 'firm', 'ground' ] } );
 		this.dapples = new Dapples( kit, this.high, ground, { size: fallen, step: 3, blend, crowns } );
 		this.sunny = kit.uniform( 'sunny', new Uint32Array( 8 ) );
-		this.fixed = { taps: kit.sampler( 'taps', false ), soft: kit.sampler( 'soft', true ), sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers };
+		this.fixed = { taps: kit.sampler( 'taps', false ), soft: kit.sampler( 'soft', true ), sunny: this.sunny, lowSunMaps: this.low.depth, lowSuns: this.low.numbers, highSunMaps: this.high.depth, highSuns: this.high.numbers, falls: this.dapples.numbers, ...veil?.bindings };
 
 	}
 

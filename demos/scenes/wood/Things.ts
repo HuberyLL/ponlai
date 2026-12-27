@@ -68,6 +68,9 @@ export class Things {
 
 	}
 
+	/** The same as the light asks for it (Light.ts `Seen`). */
+	get told(): Bindings { return { front: this.front, through: this.through, facing: this.facing, kind: this.kind, glow: this.glow }; }
+
 	/** Stands the camera; what lies outside its picture is left out from here on. `above`: a height under which nothing is shown, and `beneath`: how high what is shown lies at the most; `head`: -1 stands it on its head. */
 	look( view: PlaceView, { above = BOTTOM, beneath, head = 1 }: { above?: number; beneath?: Beneath; head?: 1 | - 1 } = {} ): void {
 

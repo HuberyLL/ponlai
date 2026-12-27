@@ -7,7 +7,7 @@ import common from './common.wgsl?raw';
 import code from './heights.wgsl?raw';
 
 const SIZE = 2048;
-/** How far round the middle each of the maps goes, metres. */
+/** How far round the middle each of the maps goes, metres. In high land each tells of heights as far from the middle's as twice that: all it has is spread over them. */
 const REACHES = [ 64, 512, 2048 ];
 
 export class Floor {
@@ -22,7 +22,7 @@ export class Floor {
 	constructor( private readonly kit: Kit, casters: Casters, private readonly lowest: number, private readonly highest: number ) {
 
 		const relief = highest - lowest;
-		this.maps = new Maps( kit, casters, { label: 'the ground from above', size: SIZE, count: 1, levels: REACHES.map( ( reach ) => ( { reach, tall: relief, deep: relief } ) ), which: [ 'ground' ], slack: 0.12 } );
+		this.maps = new Maps( kit, casters, { label: 'the ground from above', size: SIZE, count: 1, levels: REACHES.map( ( reach ) => { const span = Math.min( relief, 2 * reach ); return { reach, tall: span, deep: span }; } ), which: [ 'ground' ], slack: 0.12 } );
 		this.heights = kit.texture( 'the ground, heights', 'r32float', [ SIZE, SIZE, REACHES.length ], TEXTURE.SAMPLED | TEXTURE.STORAGE );
 		this.span = kit.uniform( 'the ground, span', new Float32Array( REACHES.length * 4 + 4 ) );
 		this.step = kit.compute( 'the ground, heights', common + code );

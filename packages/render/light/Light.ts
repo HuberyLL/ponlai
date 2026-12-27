@@ -29,6 +29,8 @@ import nobeam from './nobeam.wgsl?raw';
 import skyCode from './sky.wgsl?raw';
 import glossCode from './gloss.wgsl?raw';
 import probesCode from './probes.wgsl?raw';
+import facesCode from './faces.wgsl?raw';
+import shownCode from './shown.wgsl?raw';
 import thingCode from './thing.wgsl?raw';
 import lentCode from './lent.wgsl?raw';
 import glances from './glances.wgsl?raw';
@@ -69,8 +71,12 @@ export interface Shining {
 	mist?: Mist | null;
 }
 
-/** One picture as the scene wrote it down, without any light (thing.wgsl). */
-export interface Seen { readonly width: number; readonly height: number; readonly eye: GpuBuffer; readonly depth: GpuTexture; readonly front: GpuTexture; readonly through: GpuTexture; readonly facing: GpuTexture; readonly kind: GpuTexture; readonly glow: GpuTexture }
+/** One picture as the scene wrote it down, without any light: how large it is, the eye that sees it, how deep each pixel lies, and what else its `reader` reads. */
+export interface Seen { readonly width: number; readonly height: number; readonly eye: GpuBuffer; readonly depth: GpuTexture; readonly told: Bindings; readonly reader?: Reader }
+
+/** How what a picture shows is read: files with the functions of faces.wgsl and shown.wgsl, which stand in for them where a scene keeps something else than `front`, `through`, `facing` and `kind`. They bind in group 0: 3 to 6, and from 24 on. */
+export interface Reader { readonly faces: string; readonly shown: string; /** whether anything in it glows of itself, or the sky behind it is to be drawn */ readonly unlit?: boolean }
+const READER: Reader = { faces: facesCode, shown: shownCode, unlit: true };
 
 /** Vapour that drifts, low mist or smoke: how thick it is where (vapour.wgsl says what is asked), and what that code is asked with. It may ask how high the ground is (floor.wgsl). */
 export interface Vapour { code: string; bindings: Bindings; /** its code says itself what fires and lamps send through it (`cells`) */ lamplit?: boolean }
@@ -201,9 +207,9 @@ export class Light {
 	private get near(): readonly Near[] { return [ this.lamps, this.glows ]; }
 
 	/** The steps of a picture, for whatever shines from far off or from near by (each is built once: Gpu.ts). `beams` and `sway`: others than its own. */
-	private step( which: 'glances' | 'shade' | 'unlit' | 'shafts' | 'hazed' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near }, { beams = this.beams, sway = this.sway }: { beams?: Beams; sway?: Sway } = {} ): ComputeStep {
+	private step( which: 'glances' | 'shade' | 'unlit' | 'shafts' | 'hazed' | 'airlit' | { before: Vapour } | { of: Near; which: 'lamplit' | 'haloes' | 'airlamps' | 'celllamps' } | { vapour: Vapour; of?: Near }, { beams = this.beams, sway = this.sway, how = READER }: { beams?: Beams; sway?: Sway; how?: Reader } = {} ): ComputeStep {
 
-		const { kit } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, ...code ] ), thing = [ sway.code, thingCode ];
+		const { kit } = this, make = ( label: string, ...code: string[] ) => kit.compute( label, [ common, ...code ] ), thing = [ sway.code, how.faces, how.shown, thingCode ];
 		if ( which === 'shade' ) return make( 'shade', volumeCode, levelsCode, floorCode, mistCode, walkCode, beams.code, skyCode, glossCode, probesCode, ...thing, lentCode, shade );
 		if ( which === 'glances' ) return make( 'glances', volumeCode, mistCode, skyCode, glossCode, ...thing, lentCode, glances );
 		if ( which === 'unlit' ) return make( 'unlit', volumeCode, mistCode, glossCode, ...thing, unlit );
@@ -396,25 +402,25 @@ export class Light {
 	 * the picture shows them, for one that is seen bent, as through water. */
 	shade( seen: Seen, sum: GpuBuffer, { first = true, turn = 0, glossOnly = false, backdrop = true, over, beam = true, sway = this.sway }: { first?: boolean; turn?: number; glossOnly?: boolean; backdrop?: boolean; over?: () => void; beam?: boolean; sway?: Sway } = {} ): void {
 
-		const { kit, skylight, volume, near, shining: { mist, sun, seen: behind } } = this, beams = beam ? this.beams : this.dark, { eye, depth, front, through, facing, kind, glow } = seen, { skyPicture, skyBlend } = skylight.bindings;
-		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { eye, depth, front, through, facing, kind, choice: this.choice, glossTable: this.gloss, sum, ...sway.bindings };
-		const run = ( which: Parameters<Light[ 'step' ]>[ 0 ], bindings: Bindings ) => kit.computing( typeof which === 'string' ? which : 'which' in which ? which.which : 'wisps', ( pass ) => this.step( which, which === 'shade' ? { beams, sway } : { sway } ).run( pass, bindings, ...groups ) );
+		const { kit, skylight, volume, near, shining: { mist, sun, seen: behind } } = this, beams = beam ? this.beams : this.dark, { eye, depth, told: shown, reader: how = READER } = seen, { skyPicture, skyBlend } = skylight.bindings;
+		const queue = kit.device.queue, groups = [ Math.ceil( seen.width / 8 ), Math.ceil( seen.height / 8 ) ] as const, things = { ...shown, eye, depth, choice: this.choice, glossTable: this.gloss, sum, ...sway.bindings };
+		const run = ( which: Parameters<Light[ 'step' ]>[ 0 ], bindings: Bindings ) => kit.computing( typeof which === 'string' ? which : 'which' in which ? which.which : 'wisps', ( pass ) => this.step( which, which === 'shade' ? { beams, sway, how } : { sway, how } ).run( pass, bindings, ...groups ) );
 		queue.writeBuffer( this.choice, 0, new Uint32Array( [ first ? 1 : 0, skylight.nearLevels, glossOnly ? 1 : 0, turn ] ) );
 		const { lent, told, shares } = this.kept( seen );
 		run( 'glances', { ...skylight.bindings, ...volume.bindings, ...things, lending: lent } );
 		run( 'shade', { ...beams.bindings, ...skylight.bindings, ...volume.bindings, ...volume.cells, ...things, lent, told, shares } );
-		kit.computing( 'skylent', ( pass ) => kit.compute( 'skylent', [ common, lentCode, skylent ] ).run( pass, { eye, depth, facing, sum, told, shares }, ...groups ) );
+		kit.computing( 'skylent', ( pass ) => kit.compute( 'skylent', [ common, how.faces, lentCode, skylent ] ).run( pass, { ...shown, eye, depth, sum, told, shares }, ...groups ) );
 		const shines = near.filter( ( n ) => n.any );
 		for ( const of of shines ) {
 
 			run( { of, which: 'lamplit' }, { ...volume.bindings, ...volume.cells, ...of.bindings, ...things, told } );
-			kit.computing( 'lamplent', ( pass ) => kit.compute( 'lamplent', [ common, lentCode, lamplent ] ).run( pass, { eye, depth, facing, sum, told }, ...groups ) );
+			kit.computing( 'lamplent', ( pass ) => kit.compute( 'lamplent', [ common, how.faces, lentCode, lamplent ] ).run( pass, { ...shown, eye, depth, sum, told }, ...groups ) );
 
 		}
 		if ( glossOnly ) return;
 		const toward = sun?.toward ?? [ 0, 1, 0 ], right = unit( cross( toward, [ 0, 1, 1e-9 ] ) ), up = cross( right, toward ), across = behind?.face && sun?.half ? 1 / Math.tan( sun.half ) : 0;
 		queue.writeBuffer( this.behind, 0, Float32Array.from( [ ...toward, across, ...right, backdrop ? behind?.sky ?? 1 : 0, ...up, 0 ] ) );
-		run( 'unlit', { ...volume.bindings, ...things, glow, behind: this.behind, face: this.face, skyPicture, skyBlend, smooth_: this.smooth } );
+		if ( how.unlit ) run( 'unlit', { ...volume.bindings, ...things, behind: this.behind, face: this.face, skyPicture, skyBlend, smooth_: this.smooth } );
 		over?.();
 		if ( ! mist ) return;
 		this.turn( mist, turn );
@@ -431,10 +437,10 @@ export class Light {
 	}
 
 	/** Takes the sun's light from what lies behind things that none of its maps knows (`before` says what they leave: open.wgsl), in a frame that has just been shaded. */
-	casts( before: Vapour, { width, height, eye, depth, front, through, facing, kind }: Seen, frame: GpuBuffer ): void {
+	casts( before: Vapour, { width, height, eye, depth, told, reader: how }: Seen, frame: GpuBuffer ): void {
 
 		const { kit, beams, volume } = this;
-		if ( this.shining.sun ) kit.computing( 'casts', ( pass ) => this.step( { before } ).run( pass, { ...beams.bindings, ...volume.bindings, eye, depth, front, through, facing, kind, choice: this.choice, glossTable: this.gloss, sum: frame, ...this.sway.bindings, ...before.bindings }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
+		if ( this.shining.sun ) kit.computing( 'casts', ( pass ) => this.step( { before }, { how } ).run( pass, { ...told, ...beams.bindings, ...volume.bindings, eye, depth, choice: this.choice, glossTable: this.gloss, sum: frame, ...this.sway.bindings, ...before.bindings }, Math.ceil( width / 8 ), Math.ceil( height / 8 ) ) );
 
 	}
 
