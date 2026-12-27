@@ -58,7 +58,7 @@ const samples = {
 	// ---- the houses. The Li's house like a boat turned over: 14.7 m long, its roof 6 m wide and 3.2 m high
 	tribeboat: ( build, numbers, seed ) => whole( build, numbers, seed, 'boat', { coarse: 3 } ),
 	tribeboatraised: ( build, numbers, seed ) => whole( build, numbers, seed, 'boatraised', { coarse: 3 } ),
-	tribepiled: ( build, numbers, seed ) => whole( build, numbers, seed, 'piled', { coarse: 4, age: 0.8 } ),
+	tribepiled: ( build, numbers, seed ) => whole( build, numbers, seed, 'piled', { coarse: 4, age: 0.5 } ),
 	// The houses on piles in Lake Constance, as they were built again: 7 by 10 m, 2 to 5 m of water under them
 	tribelake: ( build, numbers, seed ) => whole( build, numbers, seed, 'lake', { coarse: 3.4, age: 0.6 } ),
 	// A longhouse of the Iroquois: 6 to 7 m wide, about 4.6 m high, a fire every 6 to 7 m

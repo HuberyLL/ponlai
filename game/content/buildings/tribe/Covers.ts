@@ -189,18 +189,54 @@ function fringed( s: Structure, side: Side, { of: { tuft, thick } }: Straw, bed:
 		}
 
 	}
+	// ( over an open gable's edge it hangs too, outward and down, all through its thickness; straw cut by a thatcher does not )
+	if ( tuft.stray > 0.03 && ! side.round ) for ( const which of [ 0, 1 ] as const ) {
+
+		const end = side.ends[ which ], way = which ? 1 : - 1;
+		if ( 'over' in end ? end.over < 0.3 : end.hip >= 0 ) continue;
+		for ( let d = tip + 0.12; d < side.top - 0.04; ) {
+
+			const a = way * ( reachAt( side, which, d ) - 0.06 - 0.16 * s.rng() ), { out, down } = slopeAt( side, a, d ), along = unit( less( onSide( side, a + 0.02, d ), onSide( side, a - 0.02, d ) ) ), much = 0.6 + 0.8 * noise3( d * 1.1, own, 11 + which );
+			s.place( s.kind( 'eave bunch', [], 6, ( mesh, seed ) => growBundle( mesh, of, seed ), of ), from( onSide( side, a, d ), out, bed + ( 0.1 + 0.95 * s.rng() ) * thick ), unit( from( from( down, Y, - 0.2 ), along, way * ( 0.42 + jog( s, 0.34 ) ) ) ), out, { size: 0.6 + 0.5 * s.rng() * Math.max( 0.4, Math.min( 1.2, much ) ), older: 0.05 + jog( s, 0.3 ) } );
+			d += 0.085 * Math.max( 0.3, Math.hypot( down[ 0 ], down[ 2 ] ) ) * ( 0.7 + 0.6 * s.rng() );
+
+		}
+
+	}
 
 }
 
 /** Half as many blades, each so much broader: for a roof among many. */
 const thinned = ( straw: Straw ): Straw => { const less = ( of: Bundle ): Bundle => ( { ...of, blades: Math.round( of.blades / 2 ), stalks: Math.round( of.stalks / 2 ), width: [ 1.7 * of.width[ 0 ], 1.7 * of.width[ 1 ] ] } ); return { ...straw, of: { ...straw.of, tuft: less( straw.of.tuft ) }, ridge: { ...straw.ridge, tuft: less( straw.ridge.tuft ) } }; };
+/** How far a slope falls away below a tuft that runs on straight from where it hangs, metres: nothing where it is flat or hollow. */
+function fallsAway( side: Side, whole: number ): number {
+
+	const tip = tipOf( side ), falls = [ 0.55, 0.7, 0.85 ].map( ( t ) => {
+
+		const d = tip + t * ( side.top - tip ), head = onSide( side, 0, d ), { out } = slopeAt( side, 0, d );
+		let low = d;
+		while ( low > tip && long( less( onSide( side, 0, low ), head ) ) < 0.9 * whole ) low -= 0.03;
+		const way = less( onSide( side, 0, low ), head );
+		return - ( way[ 0 ] * out[ 0 ] + way[ 1 ] * out[ 1 ] + way[ 2 ] * out[ 2 ] );
+
+	} );
+	return Math.max( 0, falls.reduce( ( all, v ) => all + v, 0 ) / falls.length );
+
+}
+/** Straw bent as the roof is: on a slope that bulges its tufts would stand off it like shingles. */
+function bentTo( straw: Straw, { sides }: Roof ): Straw {
+
+	const falls = Math.max( ...sides.map( ( side ) => side.round ? 0 : fallsAway( side, straw.of.tuft.length[ 1 ] ) ) ), bent = ( tuft: Bundle ): Bundle => ( { ...tuft, hangs: tuft.hangs + 0.85 * falls } );
+	return falls < 0.02 ? straw : { ...straw, of: { ...straw.of, tuft: bent( straw.of.tuft ) }, ridge: { ...straw.ridge, tuft: bent( straw.ridge.tuft ) } };
+
+}
 /** Lays a roof; gives its wood, for whoever ties it. */
 export function roofed( s: Structure, roof: Roof, kit: TribeRoof ): Stick[] {
 
 	const sticks = ribbed( s, roof, kit ), bed = bedOf( kit );
 	if ( kit.as === 'grass' ) {
 
-		const straw = isLoose( s ) ? thinned( kit.straw ) : kit.straw;
+		const straw = bentTo( isLoose( s ) ? thinned( kit.straw ) : kit.straw, roof );
 		covered( s, { ...roof, rafter: bed }, { cover: straw } );
 		for ( const side of roof.sides ) { hipped( s, side, straw, strawTop( side, straw, bed ) ); fringed( s, side, straw, bed ); }
 		if ( kit.press ) pressed( s, roof, kit.press, ( side ) => strawTop( side, straw, bed ) );
