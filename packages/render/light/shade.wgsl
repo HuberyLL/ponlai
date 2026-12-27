@@ -53,8 +53,8 @@ struct Fields {
 fn fieldsAt( p: vec3f, off: vec3f, walled: bool, tree: bool, does: ptr<function, array<vec4f, 9>>, own: ptr<function, array<array<vec4f, 9>, 2>> ) -> Fields {
 
 	var out: Fields;
-	let first = min( levelOf( p ), LEVELS - 1 );
-	let near = select( clamp( inside( first, p ) / 8, 0, 1 ), 1, first == LEVELS - 1 );
+	let first = min( levelOf( p ), widest() );
+	let near = select( clamp( inside( first, p ) / 8, 0, 1 ), 1, first == widest() );
 	let size = vec3f( textureDimensions( leans ) );
 	for ( var i = 0u; i < 2; i ++ ) {
 
@@ -145,7 +145,7 @@ fn groundFrom( p: vec3f, u: Under, d: vec3f, blur: f32 ) -> vec3f {
 	let q = p.xz + d.xz * t;
 	let wide = blur * t;
 	var level = 0u;
-	for ( ; level < LEVELS - 1; level ++ ) {
+	for ( ; level < widest(); level ++ ) {
 
 		let own = volume.levels[ level ];
 		let at = ( q - own.xz ) / own.w;
@@ -153,10 +153,10 @@ fn groundFrom( p: vec3f, u: Under, d: vec3f, blur: f32 ) -> vec3f {
 
 	}
 	let own = volume.levels[ level ];
-	if ( level == LEVELS - 1 ) { level += u32( clamp( ceil( log2( wide / own.w ) ), 0, f32( FLOORS - LEVELS ) ) ); }
+	let blended = select( 0, u32( clamp( ceil( log2( wide / own.w ) ), 0, f32( FLOORS - LEVELS ) ) ), level == widest() );
 	// (it is kept by its place in the world: levels.wgsl)
 	let wide_ = vec2f( CELLS.xz );
-	return textureSampleLevel( floorGlow, blend, ( clamp( ( q - own.xz ) / own.w, vec2f( 0.5 ), wide_ - 0.5 ) + vec2f( volume.turns[ min( level, LEVELS - 1 ) ].xz ) ) / wide_, level, 0 ).rgb;
+	return textureSampleLevel( floorGlow, blend, ( clamp( ( q - own.xz ) / own.w, vec2f( 0.5 ), wide_ - 0.5 ) + vec2f( volume.turns[ level ].xz ) ) / wide_, select( level, LEVELS - 1 + blended, blended > 0 ), 0 ).rgb;
 
 }
 
@@ -341,7 +341,7 @@ fn glimpseShare( c: f32, shine: Gloss ) -> f32 { return exp( 40 * ( c - 1 ) ) * 
 fn mirrored( p: vec3f, g: vec3f, shine: Gloss ) -> vec3f {
 
 	let d = reflect( - shine.v, shine.n );
-	let level = min( levelOf( p ), LEVELS - 1 );
+	let level = min( levelOf( p ), widest() );
 	let met = walk( p + g * volume.levels[ level ].w, d, level, max( 2 * shine.alpha, 0.02 ) );
 	return met.all.rgb + select( vec3f( 0 ), skyToward( d, 2 * shine.alpha ), skies.directions > 0 ) * ( met.clear * ( 1 - met.all.w ) );
 
@@ -351,7 +351,7 @@ fn mirrored( p: vec3f, g: vec3f, shine: Gloss ) -> vec3f {
  * tell what it meets, and what of the small things close by is in its way is known leaf by leaf (`around`, of which this tells the gloss). */
 fn glimpsed( p: vec3f, g: vec3f, tree: bool, h: vec3f, d: vec3f, shine: Gloss, round: ptr<function, Round> ) {
 
-	let level = min( levelOf( p ), LEVELS - 1 );
+	let level = min( levelOf( p ), widest() );
 	let met = walk( p + g * volume.levels[ level ].w, d, level, max( 2 * shine.alpha, 0.02 ) );
 	let much = mirrors( shine.eta, max( dot( shine.v, h ), 0 ) ) * leaves( shine.alpha, max( dot( shine.n, d ), 0.01 ) ) * shine.more;
 	if ( d.y > 0 && skies.directions > 0 ) {

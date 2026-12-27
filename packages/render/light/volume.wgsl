@@ -8,10 +8,10 @@
 
 const CELLS = vec3u( 128, 64, 128 );
 const PROBES = vec3u( 64, 32, 64 );
-/** So many levels from this one on are half as tall: wide as they are, all that stands on the land round them lies in that. The widest is not, since it tells of whatever no other does. */
+/** So many levels from this one on are half as tall: wide as they are, all that stands on the land round them lies in that. The ninth is not, since it tells of whatever no other does. */
 const FLAT = 5u;
 const FLATS = 3u;
-const LEVELS = 9u;
+const LEVELS = 9u;      // the most there are (levels.wgsl `widest`)
 const OPEN = 16u;      // numbers in which a probe keeps what it sees of the sky's directions (skyopen.wgsl)
 const FLOORS = 12u;    // the ground's light: a layer for each level, then the widest again, blended over ever wider squares
 // What a probe holds, nine terms of each. The first four are fitted to half the sphere alone: there is
@@ -31,7 +31,7 @@ struct Volume {
 	turns: array<vec4u, LEVELS>,      // the number of that corner's cell in the world, as far as the store is wide
 	begins: array<vec4f, LEVELS>,     // from where to where it is asked, in cells from that corner: no farther than it is filled, and
 	ends: array<vec4f, LEVELS>,       // just so far round the camera, or its edge would be seen to jump each time the window does
-	mapped: vec4f,                    // xy: round which place, along x and z, and z: how far the sky's own maps hold everything (sky.wgsl)
+	mapped: vec4f,                    // xy: round which place, along x and z, and z: how far the sky's own maps hold everything (sky.wgsl); w: how many levels there are
 }
 
 /** Some of a level's cells, whose light goes on: the first of them, counted from the window's low corner, and how many there are

@@ -9,7 +9,7 @@
 /** What one sends to who looks along `d`, were it white and all that is seen there. */
 fn airlight( p: vec3f, d: vec3f, ahead: f32, turn: u32 ) -> vec3f {
 
-	let level = min( levelOf( p ), LEVELS - 1 );
+	let level = min( levelOf( p ), widest() );
 	let free = max( freeAt( level, p ), 0.02 );
 	let field = fieldAt( level, ALL, p, free );
 	let terms = termsOf( d );

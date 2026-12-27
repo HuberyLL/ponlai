@@ -8,6 +8,9 @@
 // what has left on the other. A cell or a probe is counted here from the window's low corner.
 @group( 3 ) @binding( 0 ) var<uniform> volume: Volume;
 
+/** The last of the levels there are. */
+fn widest() -> u32 { return u32( volume.mapped.w ) - 1; }
+
 /** How many cells a level has each way, and probes; and how many half levels lie before it in a store. */
 fn cellsOf( level: u32 ) -> vec3u { return select( CELLS, CELLS / vec3u( 1, 2, 1 ), level >= FLAT && level < FLAT + FLATS ); }
 fn probesOf( level: u32 ) -> vec3u { return cellsOf( level ) / 2; }
@@ -46,11 +49,11 @@ fn inside( level: u32, p: vec3f ) -> f32 {
 
 }
 
-/** The finest level a place lies in; LEVELS if none. */
+/** The finest level a place lies in; one more than the widest if none. */
 fn levelOf( p: vec3f ) -> u32 {
 
 	var l = 0u;
-	while ( l < LEVELS && inside( l, p ) < 0 ) { l ++; }
+	while ( l <= widest() && inside( l, p ) < 0 ) { l ++; }
 	return l;
 
 }
@@ -59,7 +62,7 @@ fn levelOf( p: vec3f ) -> u32 {
 fn levelFrom( first: u32, p: vec3f ) -> u32 {
 
 	var l = first;
-	while ( l < LEVELS - 1 && inside( l, p ) < 0 ) { l ++; }
+	while ( l < widest() && inside( l, p ) < 0 ) { l ++; }
 	return l;
 
 }

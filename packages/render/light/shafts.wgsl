@@ -62,7 +62,7 @@ const LOOKS_IN = 4u;
 		if ( t0 < t1 && clear > 0.003 ) {
 
 			let p = eye.at.xyz + d * ( span.x + ( t0 + t1 ) / 2 );
-			let level = min( levelOf( p ), LEVELS - 1 );
+			let level = min( levelOf( p ), widest() );
 			let free = max( freeAt( level, p ), 0.02 );
 			let round = fieldAt( level, ALL, p, free );
 			let at = ( f32( z ) + 0.5 ) / f32( size.z ) * f32( KNOTS - 1 );

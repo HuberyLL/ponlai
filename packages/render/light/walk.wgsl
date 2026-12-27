@@ -45,8 +45,8 @@ fn walk( p: vec3f, d: vec3f, finest: u32, spread: f32 ) -> Walked {
 			size = volume.levels[ level ].w;
 			q = ( p + d * ( t + size * 0.5 ) - volume.levels[ level ].xyz ) / size;
 			let held = all( q >= volume.begins[ level ].xyz ) && all( q < volume.ends[ level ].xyz );
-			if ( held && ( size >= t * spread || level == LEVELS - 1 ) ) { break; }
-			if ( level == LEVELS - 1 ) {
+			if ( held && ( size >= t * spread || level == widest() ) ) { break; }
+			if ( level == widest() ) {
 
 				gone = true;
 				break;

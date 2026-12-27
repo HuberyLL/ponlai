@@ -52,11 +52,11 @@ const CELL = 0.1;
 /** How many cells of a level lie before its middle, of one that is half as tall too, by how many at a time it follows the camera, and how far from its ends it is asked, so that the edge where it is goes with the camera and not by steps. */
 const UNDER: Vec = [ 64, 16, 64 ], UNDER_FLAT: Vec = [ 64, 12, 64 ], STEP: Vec = [ 8, 4, 8 ], SPARE: Vec = [ 10, 5, 10 ];
 const LEVELS = 9, FLOORS = 12, PARTS = 6, TERMS = 9, SET = 8;
-/** All the levels, the finest first. */
-export const ALL: readonly number[] = Array.from( { length: LEVELS }, ( _, level ) => level );
 const isFlat = ( level: number ) => level >= FLAT && level < FLAT + FLATS;
-/** How many cells a level has each way; and what stands for all of them in a store that has one level after another. */
-const cellsOf = ( level: number ): Vec => isFlat( level ) ? [ CELLS[ 0 ], CELLS[ 1 ] / 2, CELLS[ 2 ] ] : CELLS, TOGETHER = LEVELS - FLATS / 2;
+/** How many cells a level has each way. */
+const cellsOf = ( level: number ): Vec => isFlat( level ) ? [ CELLS[ 0 ], CELLS[ 1 ] / 2, CELLS[ 2 ] ] : CELLS;
+/** So many levels as whole ones, in a store that has one after another. */
+const together = ( levels: number ) => levels - Math.min( FLATS, Math.max( 0, levels - FLAT ) ) / 2;
 /** A level's parts, which go on one at a time: so many cells each way, and so many parts. */
 const PART: Vec = [ 64, 64, 16 ];
 export const PARTS_OF_A_LEVEL = CELLS.reduce( ( n, c, a ) => n * c / PART[ a ], 1 );
@@ -131,7 +131,9 @@ export class Volume {
 	/** and those it walks through the cells with (walk.wgsl) */
 	readonly cells: Bindings;
 	/** where each level stands over the grid of its cells */
-	private readonly windows = Array.from( { length: LEVELS }, ( _, level ) => new Window( CELL * 2 ** level, cellsOf( level ), isFlat( level ) ? UNDER_FLAT : UNDER, STEP ) );
+	private readonly windows: readonly Window[];
+	/** all the levels, the finest first */
+	readonly all: readonly number[];
 	private middle: Vec = [ 0, 0, 0 ];
 	/** how far round the middle the sky's maps hold everything, metres: what lies farther out asks the probes for the sky's light */
 	private mapped = 0;
@@ -161,19 +163,23 @@ export class Volume {
 	private misty = false;
 	private readonly taps;
 
-	constructor( private readonly kit: Kit, private readonly stuff: Stuff, private readonly floor: Floor ) {
+	/** `count`: how many levels there are, nine at the most: the first reaches 6.4 metres round the middle, each other twice as far as the one before it. */
+	constructor( private readonly kit: Kit, private readonly stuff: Stuff, private readonly floor: Floor, count: number = LEVELS ) {
 
-		const cells = CELLS[ 0 ] * CELLS[ 1 ] * CELLS[ 2 ], count = PROBES[ 0 ] * PROBES[ 1 ] * PROBES[ 2 ], usage = TEXTURE.SAMPLED | TEXTURE.STORAGE;
+		if ( ! ( count >= 1 && count <= LEVELS ) ) throw new RangeError( `light: ${ count } levels` );
+		this.all = Array.from( { length: count }, ( _, level ) => level );
+		this.windows = this.all.map( ( level ) => new Window( CELL * 2 ** level, cellsOf( level ), isFlat( level ) ? UNDER_FLAT : UNDER, STEP ) );
+		const cells = CELLS[ 0 ] * CELLS[ 1 ] * CELLS[ 2 ], each = PROBES[ 0 ] * PROBES[ 1 ] * PROBES[ 2 ], usage = TEXTURE.SAMPLED | TEXTURE.STORAGE, whole = together( count );
 		const flat = ( label: string, layers: number ) => kit.texture( label, 'rgba16float', [ CELLS[ 0 ], CELLS[ 2 ], layers ], usage | TEXTURE.COPY_DST );
-		this.stops = kit.texture( 'cells, what they stop', 'rgba8unorm', [ CELLS[ 0 ] * 2, CELLS[ 1 ] * TOGETHER, CELLS[ 2 ] ], usage, '3d' );
-		const terms = ( label: string, format: string, many: number ) => kit.texture( label, format, [ ( PROBES[ 0 ] + 2 ) * PARTS, PROBES[ 1 ] * TOGETHER + 2 * LEVELS, ( PROBES[ 2 ] + 2 ) * many ], usage, '3d' );
+		this.stops = kit.texture( 'cells, what they stop', 'rgba8unorm', [ CELLS[ 0 ] * 2, CELLS[ 1 ] * whole, CELLS[ 2 ] ], usage, '3d' );
+		const terms = ( label: string, format: string, many: number ) => kit.texture( label, format, [ ( PROBES[ 0 ] + 2 ) * PARTS, PROBES[ 1 ] * whole + 2 * count, ( PROBES[ 2 ] + 2 ) * many ], usage, '3d' );
 		this.probes = terms( 'probes', 'rgba16float', 1 );
 		this.leans = terms( 'probes, their other terms', 'rgba8snorm', TERMS - 1 );
 		this.levels = kit.uniform( 'volume', new Float32Array( LEVELS * 16 + 4 ) );
-		this.faces = kit.buffer( 'cells, the way they face', cells * TOGETHER * FACE_WORDS * 4 );
+		this.faces = kit.buffer( 'cells, the way they face', cells * whole * FACE_WORDS * 4 );
 		this.scratch = kit.buffer( 'cells being counted', Math.max( COUNTED * COVERS, AT_ONCE * SENT ) * 4 );
-		this.glow = kit.buffer( 'cells, their light', cells * TOGETHER * LIGHT_WORDS * 4 );
-		this.skyOpen = kit.buffer( 'probes, the directions they see', count * TOGETHER * OPEN_IN_ALL / 4 );
+		this.glow = kit.buffer( 'cells, their light', cells * whole * LIGHT_WORDS * 4 );
+		this.skyOpen = kit.buffer( 'probes, the directions they see', each * whole * OPEN_IN_ALL / 4 );
 		this.skyPast = kit.buffer( 'some probes, the sky they see', AT_ONCE / 8 * TERMS * 16 );
 		this.sway = stuff.sway ?? STILL;
 		this.floorStraight = flat( 'the ground, lit straight', LEVELS * 3 );
@@ -183,8 +189,8 @@ export class Volume {
 		this.soil = { soilMap: 'half' in stuff.soil ? stuff.soil.map : this.white, soilBlend: kit.sampler( 'soil blend', true ) };
 		this.taps = kit.sampler( 'probe taps', false );
 		this.mist = kit.uniform( 'mist', new Float32Array( 12 ) );
-		this.sunMist = kit.texture( 'the sun the mist sees', 'r32float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * LEVELS ], usage, '3d' );
-		this.mistGlow = kit.buffer( 'the light of the mist', count * TOGETHER * 8 );
+		this.sunMist = kit.texture( 'the sun the mist sees', 'r32float', [ PROBES[ 0 ], PROBES[ 1 ], PROBES[ 2 ] * count ], usage, '3d' );
+		this.mistGlow = kit.buffer( 'the light of the mist', each * whole * 8 );
 		this.bindings = { volume: this.levels, mist: this.mist, probes: this.probes, leans: this.leans, blend: kit.sampler( 'probes blend', true, 'repeat', 'repeat' ) };
 		this.cells = { ...this.floor.bindings, stops: this.stops, faces: this.faces, glow: this.glow, floorGlow: this.floorGlow, mistGlow: this.mistGlow };
 		const step = ( label: string, ...code: string[] ) => kit.compute( label, [ common, volume_, ...code ] );
@@ -258,7 +264,7 @@ export class Volume {
 			numbers.set( held.to.map( ( v, a ) => Math.min( v, first[ a ] + size[ a ] - SPARE[ a ] ) - low[ a ] ), ( LEVELS * 3 + level ) * 4 );
 
 		} );
-		numbers.set( [ middle[ 0 ], middle[ 2 ], mapped, 0 ], LEVELS * 16 );
+		numbers.set( [ middle[ 0 ], middle[ 2 ], mapped, this.all.length ], LEVELS * 16 );
 		this.kit.device.queue.writeBuffer( this.levels, 0, numbers );
 
 	}
@@ -475,7 +481,7 @@ export class Volume {
 			ground( 'light straight on the ground', make( 'light straight on the ground', levels, mistCode, floorCode, STILL.code, beams.code, sky, soil, floorlit ), level, { ...floor.bindings, ...lights, straight: floorStraight } );
 			near.forEach( ( { code, bindings }, i ) => ground( 'light from near by on the ground', make( 'light from near by on the ground', levels, floorCode, mistCode, code, soil, lampfloor ), LEVELS * ( i + 1 ) + level, { ...this.bindings, ...this.cells, ...bindings, straight: floorStraight } ) );
 			if ( ! still ) ground( 'glow of the ground', steps.floorglow, level, { ...this.bindings, ...floor.bindings, straight: floorStraight, floorGlow } );
-			if ( level === LEVELS - 1 && ! still ) {
+			if ( level === this.all.length - 1 && ! still ) {
 
 				const layers = ( at: number, count: number ) => ( { texture: floorGlow, view: floorGlow.createView( { dimension: '2d-array', baseArrayLayer: at, arrayLayerCount: count } ) } );
 				for ( let i = 0; i < FLOORS - LEVELS; i ++ ) this.level( 'glow of the ground, blended', steps.floorfar, 'wide', new Uint32Array( [ i, 2 ** i, 0, 0 ] ), { volume, levelGlow: layers( 0, LEVELS ), farGlow: layers( LEVELS, FLOORS - LEVELS ) }, [ CELLS[ 0 ] / 8, CELLS[ 2 ] / 8, 1 ] );

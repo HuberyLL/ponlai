@@ -91,7 +91,7 @@ fn passedOn( deep: f32, c: f32 ) -> f32 {
 /** What it sends on of the light from everywhere, as the mist does. */
 fn evenly( p: vec3f, terms: array<f32, 9> ) -> vec3f {
 
-	let level = min( levelOf( p ), LEVELS - 1 );
+	let level = min( levelOf( p ), widest() );
 	let free = max( freeAt( level, p ), 0.02 );
 	let field = fieldAt( level, ALL, p, free );
 	var even = vec3f( 0 );

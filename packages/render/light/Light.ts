@@ -17,7 +17,7 @@ import { Moonlight } from './Moonlight.ts';
 import { sharedOut, type Panorama } from './Sky.ts';
 import { Skylight } from './Skylight.ts';
 import { Sunlight, type Beam, type Beams } from './Sunlight.ts';
-import { ALL, PARTS_OF_A_LEVEL, Volume, type Mist, type Near, type Stuff } from './Volume.ts';
+import { PARTS_OF_A_LEVEL, Volume, type Mist, type Near, type Stuff } from './Volume.ts';
 import type { Box } from './Window.ts';
 import common from './common.wgsl?raw';
 import volumeCode from './volume.wgsl?raw';
@@ -102,8 +102,6 @@ const LAGS = 0.12;
 const SETTLED = 8;
 /** Which level goes on with a picture, one part of it: the three finest, which lie before the eye, twice as often as the next three and four times as often as the widest, where light changes only as slowly as the sun goes. */
 const TURNS = [ 2, 1, 0, 5, 4, 3, 8, 2, 1, 0, 7, 6, 2, 1, 0, 5, 4, 3, 2, 1, 0 ];
-/** The parts of all levels. */
-const PARTS = ALL.length * PARTS_OF_A_LEVEL;
 /** How high trees stand, and how far round the middle the maps of them reach, metres: a branch's shadow is lost where a texel is as wide as the branch. */
 const TALL = 26, RINGS = [ 16, 32, 64 ];
 /** And how far the sun's and the moon's go beyond them, one direction each. */
@@ -136,6 +134,7 @@ export class Light {
 	private readonly relief: number;
 	private readonly skylight: Skylight;
 	private readonly past: Maps;
+	private readonly pasts: typeof PASTS;
 	private readonly volume: Volume;
 	private lamps: Lamps;
 	private glows: Glows;
@@ -153,25 +152,36 @@ export class Light {
 	private middle: Vec = [ 0, 0, 0 ];
 	private moved = true;
 	/** for each level of the maps with which the probes ask the sky: how many more times it is to be asked, some directions each time, and which are next; and which level was asked last */
-	private asks = PASTS.map( () => 0 );
-	private next = PASTS.map( () => 0 );
+	private readonly asks: number[];
+	private readonly next: number[];
 	private asked = 0;
 	/** how many parts of the volume yet are to go on, each in its turn, since something has changed; which turn was the last; and how many parts of each level have had theirs */
 	private unsettled = 0;
 	private turned = 0;
-	private readonly served = ALL.map( () => 0 );
+	private readonly served: number[];
+	/** the parts of all levels, and which of them goes on with a picture */
+	private readonly parts: number;
+	private readonly turns: readonly number[];
 	/** the sky's light as the probes ask it, and as they look along their rays; the same until the sky is another */
 	private told: { sky: Panorama; asked: { toward: Vec; sky: Vec }[]; rays: { toward: Vec; sky: Vec }[] } | null = null;
 	private shining: Shining = { sun: null, sky: { width: 4, height: 2, data: new Float32Array( 32 ) } };
 
-	constructor( private readonly kit: Kit, private readonly stuff: Stuff ) {
+	/** `levels`: how many the light between things has, all nine by default. The last of nine reaches 1638 metres round the middle and each one before it half as far. What lies beyond the last sends no light to anything, and gets what comes to that one's edge: with fewer, the distance is darker unless something else lights it. */
+	constructor( private readonly kit: Kit, private readonly stuff: Stuff, { levels }: { levels?: number } = {} ) {
 
 		this.dark = { code: nobeam, bindings: { taps: kit.sampler( 'taps', false ) } };
 		const [ lowest, highest ] = stuff.floor, relief = this.relief = highest - lowest;
 		this.floor = new Floor( kit, stuff, lowest, highest );
 		this.skylight = new Skylight( kit, stuff, { ...SKY, near: levelsOf( [ 8, 22 ], [ 4, TALL ], relief ), wide: levelsOf( RINGS, TALL, relief ), over: OVER, slack: LAGS } );
-		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, levels: levelsOf( PASTS.map( ( p ) => p.reach ), PASTS.map( ( p ) => p.tall ), relief, true ), over: OVER, which: [ 'high', 'ground' ], coarse: PAST.coarse, shared: true } );
-		this.volume = new Volume( kit, stuff, this.floor );
+		this.volume = new Volume( kit, stuff, this.floor, levels );
+		const { all } = this.volume;
+		this.served = all.map( () => 0 );
+		this.parts = all.length * PARTS_OF_A_LEVEL;
+		this.turns = TURNS.filter( ( level ) => level < all.length );
+		this.pasts = PASTS.map( ( p ) => ( { ...p, serves: p.serves.filter( ( level ) => level < all.length ) } ) ).filter( ( p ) => p.serves.length > 0 );
+		this.asks = this.pasts.map( () => 0 );
+		this.next = this.pasts.map( () => 0 );
+		this.past = new Maps( kit, stuff, { label: 'sky past the high things', size: PAST.size, count: PAST.together, levels: levelsOf( this.pasts.map( ( p ) => p.reach ), this.pasts.map( ( p ) => p.tall ), relief, true ), over: OVER, which: [ 'high', 'ground' ], coarse: PAST.coarse, shared: true } );
 		this.sway = stuff.sway ?? STILL;
 		this.lamps = new Lamps( kit, stuff, NONE );
 		this.glows = new Glows( kit, NONE, this.sway );
@@ -260,7 +270,7 @@ export class Light {
 			if ( seen?.face ) kit.device.queue.writeTexture( { texture: this.face }, seen.face.data, { bytesPerRow: seen.face.size * 8 }, [ seen.face.size, seen.face.size ] );
 
 		}
-		if ( ! alike( shining, this.shining ) ) this.unsettled = SETTLED * PARTS;
+		if ( ! alike( shining, this.shining ) ) this.unsettled = SETTLED * this.parts;
 		const { relief } = this, far = { beyond: levelsOf( BEYOND, TALL, relief, true ), over: OVER };
 		// (what takes over from the other starts anew all the same, and only one is ever in the sky)
 		if ( sun && great( sun ) ) {
@@ -284,11 +294,11 @@ export class Light {
 	private due(): { level: number; part: number } | null {
 
 		// (what glows waxes and wanes all the time)
-		if ( this.glows.any ) this.unsettled = SETTLED * PARTS;
+		if ( this.glows.any ) this.unsettled = SETTLED * this.parts;
 		if ( this.unsettled === 0 ) return null;
 		this.unsettled --;
-		this.turned = ( this.turned + 1 ) % TURNS.length;
-		const level = TURNS[ this.turned ];
+		this.turned = ( this.turned + 1 ) % this.turns.length;
+		const level = this.turns[ this.turned ];
 		return { level, part: this.served[ level ] = ( this.served[ level ] + 1 ) % PARTS_OF_A_LEVEL };
 
 	}
@@ -336,7 +346,7 @@ export class Light {
 			past.want( ASKED.slice( first, first + PAST.together ), ASKED.slice( 0, PAST.together ).map( () => [ 0, 0, 0 ] ), middle, { only: map } );
 			past.aim();
 			past.draw();
-			volume.askSky( past, map, first, PASTS[ map ].serves );
+			volume.askSky( past, map, first, this.pasts[ map ].serves );
 
 		};
 		if ( moved ) {
@@ -347,7 +357,7 @@ export class Light {
 				volume.fill();
 
 			} );
-			for ( let first = 0; first < ASKED.length; first += PAST.together ) PASTS.forEach( ( _, map ) => piece( 'sky past', () => askPast( map, first ) ) );
+			for ( let first = 0; first < ASKED.length; first += PAST.together ) this.pasts.forEach( ( _, map ) => piece( 'sky past', () => askPast( map, first ) ) );
 			this.asks.fill( 0 );
 			this.next.fill( 0 );
 
@@ -356,19 +366,19 @@ export class Light {
 			piece( 'cells', () => {
 
 				came = volume.follow( middle );
-				if ( came !== null ) this.asks[ PASTS.findIndex( ( p ) => p.serves.includes( came!.level ) ) ] = ASKED.length / PAST.together;
+				if ( came !== null ) this.asks[ this.pasts.findIndex( ( p ) => p.serves.includes( came!.level ) ) ] = ASKED.length / PAST.together;
 
 			} );
 			piece( 'sky past', () => {
 
 				// (one level of the maps for a picture, each in its turn)
-				const { asks, next } = this, map = PASTS.map( ( _, i ) => ( this.asked + 1 + i ) % PASTS.length ).find( ( i ) => asks[ i ] > 0 );
+				const { asks, next } = this, map = this.pasts.map( ( _, i ) => ( this.asked + 1 + i ) % this.pasts.length ).find( ( i ) => asks[ i ] > 0 );
 				if ( map === undefined ) return;
 				askPast( map, next[ map ] );
 				asks[ map ] --;
 				next[ map ] = ( next[ map ] + PAST.together ) % ASKED.length;
 				this.asked = map;
-				this.unsettled = Math.max( this.unsettled, 2 * PARTS );
+				this.unsettled = Math.max( this.unsettled, 2 * this.parts );
 
 			} );
 
@@ -393,7 +403,7 @@ export class Light {
 			// (without bounces the mist alone passes its own light on)
 			const rounds = bounces > 0 ? bounces + 2 : 6;
 			// (the widest cells first: the finer ones' rays end there)
-			for ( let k = 0; k < rounds; k ++ ) for ( const level of [ ...ALL ].reverse() ) piece( 'passes', () => { for ( let n = 0; n < PARTS_OF_A_LEVEL; n ++ ) volume.pass( level, volume.part( level, n ), { alone: k === 0, still: bounces === 0 } ); } );
+			for ( let k = 0; k < rounds; k ++ ) for ( const level of [ ...volume.all ].reverse() ) piece( 'passes', () => { for ( let n = 0; n < PARTS_OF_A_LEVEL; n ++ ) volume.pass( level, volume.part( level, n ), { alone: k === 0, still: bounces === 0 } ); } );
 			this.unsettled = 0;
 
 		} else piece( 'passes', () => {
