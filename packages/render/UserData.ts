@@ -97,6 +97,18 @@ export const USER_DATA = {
 		on: 'material', sets: 'MeadowShadows.ts receiveScreenShadow', reads: 'SunShadow.ts',
 		means: 'the material takes the key light\'s screen-space shadow',
 	},
+	person: {
+		on: 'object', sets: 'people/People.ts', reads: 'people/PeopleMaterial.ts, people/OwnShade.ts',
+		means: 'the numbers a person\'s meshes set for each draw of a material everybody shares, and the place of their hair\'s cloud',
+	},
+	prepassUnread: {
+		on: 'material', sets: 'people/Hair.ts', reads: 'OpaquePrepass.ts',
+		means: 'the opaque prepass leaves the material\'s meshes out: strands finer than its pixels',
+	},
+	movingShadowApart: {
+		on: 'material', sets: 'people/PeopleMaterial.ts', reads: 'MovingShadows.ts',
+		means: 'a node of how far (m) toward the light the material reads the shadow map of what moves: past its own body, whose parts are finer than the map\'s texels',
+	},
 	screenShadowUnread: {
 		on: 'material', sets: 'MeadowShadows.ts readsNoScreenShadow', reads: 'OpaquePrepass.ts',
 		means: 'no receiver reads the screen-space shadow at the material\'s pixels, so the march skips them',
@@ -108,6 +120,10 @@ export const USER_DATA = {
 	screenAO: {
 		on: 'material', sets: 'GTAO.ts receiveScreenAO', reads: 'AmbientGrade.ts',
 		means: 'the material\'s ambient light takes the screen-space ambient occlusion',
+	},
+	screenAOCounted: {
+		on: 'material', sets: 'GTAO.ts receiveScreenAO', reads: 'AmbientGrade.ts',
+		means: 'how far (m) round a point the material\'s own occlusion counts already: the screen\'s counts only past that',
 	},
 	keyThrough: {
 		on: 'material', sets: 'a tree\'s leaf material (the bamboo\'s)', reads: 'SunShadow.ts, vegetation/LeafLight.ts',

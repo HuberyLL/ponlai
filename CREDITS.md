@@ -109,6 +109,12 @@ given in `public/` (`tools/repo/assets.mjs`). A file made by a tool says how in 
   (the stand), 77_07 (kneeling down, the work low down and rising), 80_20 (the work with the
   hands), 82_05 (sitting) and 113_08 (sitting down, standing up, lying down and getting up),
   carried over to the kit's rig, and keep these terms rather than Ponlai's.
+- [ICT-FaceKit](https://github.com/USC-ICT/ICT-FaceKit), © 2020 USC Institute for Creative
+  Technologies, MIT ([`LICENSES/MIT.txt`](LICENSES/MIT.txt)): the head of the mesh all people share
+  and the ways faces differ, in `public/people/`.
+- *Human Base Meshes* 1.4.1, Blender Studio,
+  [blender.org](https://www.blender.org/download/demo-files/#assets), CC0-1.0: the body of that mesh,
+  in `public/people/`.
 - *A single white feather closeup*, João Estevão Andrade de Freitas,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:A_single_white_feather_closeup.jpg),
   public domain: `public/characters/hanming/textures/feather-atlas.png` and its copy in
